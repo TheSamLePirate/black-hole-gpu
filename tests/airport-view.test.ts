@@ -1,7 +1,16 @@
 import { describe, expect, test } from "bun:test";
 import { AIRPORT_SHOTS, type AirportShot, AirportDirector, autoShot, framing, type Lander, type RunwayWay } from "../src/cine/airport";
 import { add3, dot3, len3, scale3, sub3, unit3, type V3 } from "../src/cine/rig";
-import { criticalMovement, type Arrival, arrivalsOf, departuresOf, etaOf, movementsOf } from "../src/controller/airportview";
+import {
+  AirportSequence,
+  nextMovement,
+  criticalMovement,
+  type Arrival,
+  arrivalsOf,
+  departuresOf,
+  etaOf,
+  movementsOf,
+} from "../src/controller/airportview";
 import type { TrafficCraft } from "../src/controller/traffic";
 
 // The airport view (docs/PLAN-AEROPORT-AAA.md V1–V2): its director films an airliner landing — every frame the
@@ -225,7 +234,7 @@ describe("the airport's arrivals", () => {
 
   test("the departures (PLAN-AEROPORT-AAA V7): lined up still, rolling for the take-off, climbing out — by their seconds to lift-off; a landing's rollout, one taxiing across, an arrival: left out", () => {
     const list = [
-      craft("lined", 60, 3, 0, [0, 0, 0], true, "parked"),
+      craft("lined", 60, 3, 0, [0, 0, 0], true, "parked", 4),
       craft("roll", 600, -2, 0, scale3(W.d, 40), true, "takeoff"),
       craft("climb", 3300, 10, 120, add3(scale3(W.d, 80), W.up, 9), false, "climb"),
       craft("rollout", 1200, 1, 0, scale3(W.d, 45), true, "landing", 8),
@@ -267,4 +276,109 @@ test("the director prioritises imminent runway events, not a departure waiting f
   expect(criticalMovement(movement(10, true, 0))).toBe(false);
   expect(criticalMovement(movement(60, false, 70))).toBe(false);
   expect(criticalMovement(movement(-20, false, 30))).toBe(false);
+});
+
+describe("complete airport sequences", () => {
+  const movement = (dep: boolean, t = -60): Arrival => ({
+    c: {
+      ...lander(t),
+      id: dep ? "departure" : "arrival",
+      cs: "TEST",
+      reg: "",
+      type: "A320",
+      mesh: "a320t",
+      span: 34,
+      alt: 0,
+      msl: 0,
+      phase: "approach",
+      gear: 1,
+      gearWanted: 1,
+      runway: null,
+      bank: 0,
+      age: 0,
+      alpha: 0,
+      pitch: 0,
+      sinceTd: NaN,
+      landing: null,
+    },
+    way: W,
+    a: 0,
+    cross: 0,
+    eta: -t,
+    dep,
+  });
+  test("an arrival stays selected through slowdown and a taxiway turn, then releases after taxi", () => {
+    const a = movement(false),
+      seq = new AirportSequence(a);
+    const urgent = { ...movement(true), c: { ...a.c, id: "other" }, eta: 1 };
+    expect(seq.step([a.c, urgent.c], [a, urgent], 30)?.c.id).toBe(a.c.id);
+    const roll = { ...a.c, ...lander(15) }; // slower than the old 20 m/s cutoff
+    expect(seq.step([roll], [], 15)?.c.id).toBe(a.c.id);
+    const taxi = { ...roll, p: place(1500, 100, 4), v: scale3(W.r, 7) };
+    expect(seq.step([taxi], [], 10)?.c.id).toBe(a.c.id);
+    expect(seq.step([taxi], [], 3)).toBeUndefined();
+  });
+  test("arrival stop is held, missing traffic is released, and go-around is followed", () => {
+    const a = movement(false),
+      seq = new AirportSequence(a);
+    const stopped = { ...a.c, ...lander(40) };
+    expect(seq.step([stopped], [], 3)).toBeDefined();
+    expect(seq.step([stopped], [], 6)).toBeUndefined();
+    expect(new AirportSequence(a).step([], [], 1)).toBeUndefined();
+    const climb = { ...a.c, v: add3(scale3(W.d, 85), W.up, 8) };
+    const go = new AirportSequence(a);
+    expect(go.step([climb], [], 20)).toBeDefined();
+    expect(go.step([climb], [], 11)).toBeUndefined();
+  });
+  test("departure waits aligned, rolls, rotates and keeps the climb despite leaving the queue", () => {
+    const a = movement(true);
+    a.c = { ...a.c, p: place(100, 0, 4), v: [0, 0, 0], gnd: true };
+    const seq = new AirportSequence(a);
+    expect(seq.step([a.c], [a], 90)?.c.id).toBe(a.c.id);
+    const roll = { ...a.c, v: scale3(W.d, 65) };
+    expect(seq.step([roll], [{ ...a, c: roll, eta: 4 }], 20)?.eta).toBe(4);
+    const climb = { ...roll, gnd: false, over: 400, v: add3(scale3(W.d, 85), W.up, 8) };
+    expect(seq.step([climb], [], 35)?.eta).toBe(-35);
+    expect(seq.step([climb], [], 20)?.c.id).toBe(a.c.id);
+    expect(seq.step([climb], [], 6)).toBeUndefined();
+  });
+  test("next sequence catches urgent events, otherwise an aligned departure before a distant final", () => {
+    const arrival = movement(false, -90),
+      dep = movement(true, -50);
+    dep.c = { ...dep.c, gnd: true };
+    expect(nextMovement([arrival, dep], new Set())?.c.id).toBe(dep.c.id);
+    expect(nextMovement([{ ...arrival, eta: 10 }, dep], new Set())?.c.id).toBe(arrival.c.id);
+    expect(nextMovement([arrival, dep], new Set([dep.c.id]))?.c.id).toBe(arrival.c.id);
+  });
+  test("Auto and Cinema show the aligned aircraft, its roll, rotation and climb in order", () => {
+    for (const mode of ["auto", "cinema"] as const) {
+      const dir = new AirportDirector();
+      dir.mode = mode;
+      dir.follow("takeoff");
+      const L = { ...lander(0), dep: true, eta: 50, v: [0, 0, 0] as V3 };
+      expect(dir.step(4, W, place, L).shot).toBe("lineup");
+      const roll = dir.step(4, W, place, { ...L, eta: 22, v: scale3(W.d, 30) }).shot;
+      expect(["chase", "wing"]).toContain(roll);
+      expect(dir.step(4, W, place, { ...L, eta: 8, v: scale3(W.d, 60) }).shot).toBe("rotation");
+      expect(dir.step(4, W, place, { ...L, eta: -8, gnd: false }).shot).toBe("climbout");
+      expect(["chase", "wing", "drone"]).toContain(dir.step(20, W, place, { ...L, eta: -30, gnd: false }).shot);
+    }
+  });
+  test("moving-camera composition is invariant to aircraft translation and respects the runway side", () => {
+    for (const mode of ["chase", "wing", "drone"] as const) {
+      const a = new AirportDirector(),
+        b = new AirportDirector();
+      a.mode = b.mode = mode;
+      let error = 0;
+      for (let i = 0; i < 300; i++) {
+        const L = lander(-60),
+          offset = scale3(W.d, i * 4);
+        const A = a.step(1 / 30, W, place, L),
+          B = b.step(1 / 30, W, place, { ...L, p: add3(L.p, offset) });
+        error = Math.max(error, len3(sub3(sub3(B.aim, B.eye), sub3(A.aim, A.eye))));
+        expect(dot3(sub3(A.eye, L.p), W.r)).toBeGreaterThan(0);
+      }
+      expect(error).toBeLessThan(1e-6);
+    }
+  });
 });

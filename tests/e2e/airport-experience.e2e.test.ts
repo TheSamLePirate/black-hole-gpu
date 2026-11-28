@@ -3,7 +3,7 @@ import observations from "../../docs/progress/airport-motion/observations.json";
 import { mkdirSync } from "node:fs";
 import { App, E2E, stopServer } from "./lib/app";
 // Deterministic airport experience: real-weather authority, labelled provenance, the Airbus, CRJ and Boeing representations,
-// traffic lamps in the depth-tested GPU pass, and restoring the weather when the mode is left.
+// traffic lamps in the depth-tested GPU pass, automatic departure continuity through a SID turn, and weather restoration.
 // Duration: ~2 min (Earth and aircraft compilation; no live ADS-B required).
 // Done when: the airport panel shows its fixture METAR, the aircraft have valid poses, GPU lamps render without errors.
 const OUT = "remote-results/airport-experience";
@@ -146,17 +146,30 @@ describe.skipIf(!E2E)("airport experience: weather and traffic integration", () 
     await app.waitFor(`__bh.settings.weather==="fair"`, 5000);
     expect(app.cdp.errors).toEqual([]);
   }, 200_000);
-  test("five-minute Heathrow observation replay: delayed departure rolls before lifting off", async () => {
+  test("five-minute Heathrow observation replay: automatic director keeps the departure from lineup through climb", async () => {
     const history = observations.tracks["4b1806"];
     const i = history.findIndex((p, i) => i > 0 && !p.gnd && history[i - 1]!.gnd);
     const a = history[i - 1]!,
       b = history[i]!;
-    await app.js(`__bh.airport.start("EGLL", "wing")`);
+    await app.js(`__bh.airport.start("EGLL", "auto")`);
+    await app.js(`(__bh.game.setDate("2026-06-21T12:00:00Z"),true)`);
     await app.js(
-      `(()=>{const c=__bh.camera,h=${JSON.stringify(history)}.map(p=>({...p,type:'A320',cs:'REPLAY SWR46K'}));globalThis.__motionT=${a.t + 5};c.trafficClock=()=>globalThis.__motionT+120;c.s.trafficDelay=120;c.s.weather='fair';c.traffic={planes:new Map([['4b1806',{p:h.at(-1),prev:h.at(-2),hist:h,heard:${b.t}}]]),ships:new Map()};__bh.airport.activity(false);__bh.refresh();return true})()`,
+      `(()=>{const c=__bh.camera,h=${JSON.stringify(history)}.filter(p=>p.t<=${b.t + 80}).map(p=>({...p,type:'A320',cs:'REPLAY SWR46K'}));globalThis.__motionHistory=h;globalThis.__motionT=h[0].t+0.1;c.trafficClock=()=>globalThis.__motionT+120;c.s.trafficDelay=120;c.s.weather='fair';c.traffic={planes:new Map([['4b1806',{p:h[0],prev:null,hist:[h[0]],heard:${b.t}}]]),ships:new Map()};__bh.airport.activity(false);__bh.refresh();return true})()`,
     );
     await app.waitFor(`!!document.querySelector('[data-testid=airport-ui-row-4b1806]')`, 10000);
-    await app.js(`(document.querySelector('[data-testid=airport-ui-row-4b1806]').click(),true)`);
+    await app.step("4. automatic departure sequence: aligned, starting roll, rotation and climb");
+    console.log(
+      "observed lineup",
+      await app.js(
+        `({state:__bh.airport.state(), craft:__bh.camera.trafficNow().map(c=>({id:c.id,phase:c.phase,gnd:c.gnd,speed:Math.hypot(...c.v),sinceTd:c.sinceTd}))})`,
+      ),
+    );
+    await app.waitFor(`__bh.airport.state().current === '4b1806' && __bh.airport.state().shot === 'lineup'`, 15000);
+    await app.settled(60000);
+    await app.shot(`${OUT}/director-lineup.png`);
+    await app.js(
+      `(()=>{const track=__bh.camera.traffic.planes.get("4b1806"),h=globalThis.__motionHistory;track.p=h.at(-1);track.prev=h.at(-2);track.hist=h;globalThis.__motionT=${a.t + 5};return true})()`,
+    );
     await app.waitFor(`__bh.camera.trafficNow().find(c=>c.id==='4b1806')?.phase === 'takeoff'`, 30000);
     const early = await app.js<{ gnd: boolean; over: number }>(
       `(()=>{const c=__bh.camera.trafficNow().find(c=>c.id==='4b1806');return {gnd:c.gnd,over:c.over}})()`,
@@ -180,7 +193,14 @@ describe.skipIf(!E2E)("airport experience: weather and traffic integration", () 
       10000,
     );
     await app.waitFor(`parseFloat(document.querySelector('.au-card .au-telemetry > div:last-child strong')?.textContent ?? '') > 1`, 10000);
+    expect(await app.js<string>(`__bh.airport.state().current`)).toBe("4b1806");
     await app.shot(`${OUT}/observed-departure-air.png`);
+    // The observed SID turns away from the runway queue; sequence ownership must survive it.
+    await app.js(`(globalThis.__motionT=${b.t + 65},true)`);
+    await app.waitFor(`!__bh.airport.state().queue.some(x=>x.id==='4b1806')`, 10000);
+    expect(await app.js<string>(`__bh.airport.state().current`)).toBe("4b1806");
+    await app.waitFor(`__bh.airport.state().shot === 'chase'`, 15000);
+    await app.shot(`${OUT}/director-climb-turn.png`);
     expect(app.cdp.errors).toEqual([]);
     await app.js(`(__bh.airport.stop(),true)`);
   }, 180000);

@@ -474,6 +474,7 @@ expect(r.log.some((l) => /Hard landing|collapsed|tipped/.test(l))).toBe(false);
 
 | Symptôme | Cause | Remède |
 |---|---|---|
+| Un replay Airport commence en croisière au lieu du départ historique | `pathOf` ne conserve que les 200 dernières secondes des relevés fournis ; charger cinq minutes futures exclut le début attendu | fournir d’abord le snapshot observé à l’arrêt, puis une fenêtre de relevés contenant l’instant dessiné ; vérifier phase, `gnd`, vitesse et sujet courant avant chaque capture (`airport-experience`, 28 nov. 2026) |
 | Le jet plane jusqu'au sol, manette à 0 | `flyAt` laisse la manette à 0 ; l'autothrottle n'a pas pris (refusé avant le premier pas en mode avion, ou basculé deux fois) | quelques pas après `flyAt`, puis `apSet({ ap: true, athr: true, … })` ; vérifier `jetModes.spd !== null` et `pilot.engineNow > 0` |
 | L'autopilote se coupe au second appel | `jetToggle` bascule | forme gardée ou `apSet` |
 | Au départ d'un vol (titre › Vol libre), le cockpit regarde le siège (`shipLookPitch` −85) | une scène chargée juste avant (le décor du titre) visait son astre une image plus tard (`main.ts` `aimAt`, asynchrone) et écrasait le regard remis devant par `setMount` | corrigé le 12 nov. 2026 : `aimAt` abandonnée dès qu'une nouvelle visée, un `setMount` ou un `placeShip` la suit (`aimGen`) ; `title-departure` vérifie le regard au lever du voile |

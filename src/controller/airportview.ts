@@ -79,7 +79,58 @@ export const ARRIVALS = {
   done: 45,
 } as const;
 
+/** Ownership of one observed movement, independent of runway queue membership and changing ETA estimates.
+ * Turning onto a taxiway or into the departure SID must not silently end the film. Times use the view clock. */
+export class AirportSequence {
+  movement: Arrival;
+  private ground = 0;
+  private stopped = 0;
+  private airborne = 0;
+  private taxi = 0;
+  private rolling = false;
+  private goAround = 0;
+  constructor(movement: Arrival) {
+    this.movement = movement;
+  }
+  step(all: readonly TrafficCraft[], queue: readonly Arrival[], dt: number): Arrival | undefined {
+    const old = this.movement;
+    const c = all.find((x) => x.id === old.c.id);
+    if (!c) return undefined;
+    const live = queue.find((x) => x.c.id === c.id && !!x.dep === !!old.dep);
+    const q = sub(c.p, old.way.o);
+    const a = dot(q, old.way.d),
+      cr = dot(q, old.way.r),
+      speed = Math.hypot(...c.v);
+    this.ground = c.gnd ? this.ground + dt : 0;
+    this.stopped = c.gnd && speed < 2 ? this.stopped + dt : 0;
+    this.airborne = c.gnd ? 0 : this.airborne + dt;
+    if (c.gnd && speed > 25) this.rolling = true;
+    this.taxi = c.gnd && (Math.abs(cr) > 65 || a > old.way.len + 50) ? this.taxi + dt : 0;
+    this.goAround = !old.dep && !c.gnd && dot(c.v, old.way.up) > 2 ? this.goAround + dt : 0;
+    if (old.dep) {
+      // An aborted roll ends after the stop; an aligned aircraft waiting for clearance stays selected.
+      if ((!c.gnd && (c.over > DEPARTURES.high || this.airborne > 60)) || this.taxi > 12 || (this.rolling && this.stopped > 6))
+        return undefined;
+    } else if ((this.ground > 8 && (this.stopped > 4 || this.taxi > 12)) || this.ground > 120 || this.goAround > 30) return undefined;
+    this.movement = {
+      ...old,
+      c,
+      a,
+      cross: cr,
+      eta: old.dep && !c.gnd ? -this.airborne : !old.dep && c.gnd ? -this.ground : (live?.eta ?? old.eta - dt),
+    };
+    return this.movement;
+  }
+}
+
+/** At the next sequence boundary, catch an event already imminent, then an aligned departure before its roll. */
+export function nextMovement(queue: readonly Arrival[], done: ReadonlySet<string>): Arrival | undefined {
+  const available = queue.filter((x) => !done.has(x.c.id) && !finished(x) && x.eta > -2);
+  return available.find(criticalMovement) ?? available.find((x) => x.dep && x.c.gnd) ?? available[0];
+}
+
 interface AirportState {
+  sequence?: AirportSequence;
   presented?: Arrival;
   transitionTo?: string;
   transitionUntil?: number;
@@ -96,8 +147,6 @@ interface AirportState {
   shot: AirportShot;
   /** the field the view had before [deg] */
   fov0: number | null;
-  /** the one filmed still on its runway this long [s] (a departure waiting) */
-  still: number;
   obstructed: number;
   /** the one chosen in the list (its id): followed whatever it does, until let go (null: the director's choice) */
   pinned: string | null;
@@ -260,8 +309,8 @@ export function departuresOf(list: readonly TrafficCraft[], ways: readonly Runwa
         if (a < -P.short || a > W.len - 300 || Math.abs(cr) > P.cross) continue;
         // (rolling: its take-off's roll only — one taxiing along the runway, a landing slowing on it, is none)
         if (speed > 3 && c.phase !== "takeoff") continue;
-        // (a landing's rollout — touched down not long ago —: not a departure)
-        if (Number.isFinite(c.sinceTd) && c.sinceTd < 120) continue;
+        // sinceTd also initializes on aircraft first seen parked: it is not evidence of a landing.
+        // Actual landing phases are excluded above; airportStep remembers observed arrivals.
         eta = speed > 3 ? Math.max(P.vr - speed, 0) / P.accel : P.waiting;
       } else {
         const climb = dot(c.v, W.up);
@@ -328,7 +377,6 @@ export function airportStart(c: CameraController, f: Airfield, mode: AirportMode
     queue: [],
     shot: "tower",
     fov0: v.s.fov,
-    still: 0,
     obstructed: 0,
     pinned: null,
     others: [],
@@ -363,12 +411,14 @@ export function airportNext() {
   if (!S) return;
   if (S.current) S.done.add(S.current);
   S.current = null;
+  S.sequence = undefined;
   S.pinned = null;
 }
 
 /** An aircraft chosen in the list followed (its id; null: back to the director's choice). */
 export function airportFollow(id: string | null) {
   if (!S) return;
+  S.sequence = undefined;
   S.pinned = id;
   if (id) {
     S.current = id;
@@ -420,7 +470,11 @@ export function airportStep(view: CameraController, dt: number): boolean {
   }
   // (one chosen in the list: followed — in a queue its movement's shots, else behind it and about it —, gone from the traffic:
   // the director's choice again)
-  if (S.pinned && !all.some((c) => c.id === S!.pinned)) S.pinned = null;
+  if (S.pinned && !all.some((c) => c.id === S!.pinned)) {
+    S.pinned = null;
+    S.current = null;
+    S.sequence = undefined;
+  }
   if (S.pinned) S.current = S.pinned;
   let A = S.queue.find((x) => x.c.id === S!.current);
   if (S.pinned && !A) {
@@ -428,38 +482,21 @@ export function airportStep(view: CameraController, dt: number): boolean {
     const W0 = [...S.ways].sort((x, y) => Math.hypot(...sub(c.p, x.o)) - Math.hypot(...sub(c.p, y.o)))[0]!;
     A = { c, way: W0, eta: c.gnd ? 999 : -999, a: dot(sub(c.p, W0.o), W0.d), cross: dot(sub(c.p, W0.o), W0.r), free: true };
   }
-  if (S.current && !S.pinned && finished(A)) {
-    S.done.add(S.current);
-    S.current = null;
-    A = undefined;
-  }
-  // (a departure lined up and still for a minute — waiting for its clearance —: given up for a movement due within 20 s, taken
-  // again later)
-  S.still = A && A.dep && A.c.gnd && Math.hypot(...A.c.v) < 3 ? S.still + dt : 0;
-  if (A && S.still > 60) {
-    const soon = S.queue.find((x) => x.c.id !== A!.c.id && !S!.done.has(x.c.id) && !finished(x) && x.eta > -2 && x.eta < 20);
-    if (soon) {
+  if (!S.pinned && S.sequence) {
+    A = S.sequence.step(all, S.queue, dt);
+    if (!A) {
+      S.done.add(S.sequence.movement.c.id);
       S.current = null;
-      S.still = 0;
-      A = undefined;
+      S.sequence = undefined;
     }
   }
-  // Never abandon a pinned subject or a critical event already on screen. Preempt uneventful cruising/waiting
-  // only for a confirmed runway movement.
-
-  if (!S.pinned && (S.dir.mode === "auto" || S.dir.mode === "cinema") && (!A || !criticalMovement(A))) {
-    const urgent = S.queue
-      .filter((x) => !S!.done.has(x.c.id) && !finished(x) && criticalMovement(x))
-      .sort((a, b) => Math.abs(a.eta) - Math.abs(b.eta))[0];
-    if (urgent && urgent.c.id !== S.current && (!A || Math.abs(A.eta) > 35)) {
-      S.current = urgent.c.id;
-      A = urgent;
-    }
-  }
+  // A sequence owns its subject through touchdown, runway exit, rotation and the initial climb.
+  // Other imminent events wait for the boundary; the user's Next/Follow actions always take precedence.
   if (!S.current) {
-    A = S.queue.find((x) => !S!.done.has(x.c.id) && !finished(x) && x.eta > -2);
+    A = nextMovement(S.queue, S.done);
     S.current = A?.c.id ?? null;
   }
+  if (A && !S.pinned && !S.sequence) S.sequence = new AirportSequence(A);
   // (none due — Cinema —: one of those moving about the airport filmed meanwhile — taxiing, flying near —, the same while it moves)
   const prevFiller = S.filler;
   S.filler = null;
@@ -542,7 +579,7 @@ export function airportCaption(): {
   free: boolean;
 } | null {
   if (!S) return null;
-  const A = S.queue.find((x) => x.c.id === S!.current);
+  const A = S.presented ?? S.sequence?.movement ?? S.queue.find((x) => x.c.id === S!.current);
   if (!A) {
     // (one chosen in no movement: its name, its phase)
     const c = S.pinned ? airportCraft(S.pinned) : S.filler ? airportCraft(S.filler) : null;
@@ -562,9 +599,9 @@ export function airportCaption(): {
     title: [callsignOf(c), c.type].filter(Boolean).join(" · "),
     line: c.reg,
     eta: A.eta,
-    runway: A.way.name,
+    runway: A.free ? "" : A.way.name,
     shot: S.shot,
     dep: !!A.dep,
-    free: false,
+    free: !!A.free,
   };
 }

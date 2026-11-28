@@ -92,7 +92,7 @@ followed with the views above — whether a craft is flown or not.
 
 An airport chosen (the camera panel › Airport, or `__bh.airport.start("KLAX")` or the title screen’s Airport card): its real
 arrivals and departures, one after the other, filmed by a director — **Director** (Auto: a landing from the tower, behind it, under
-it at the threshold, its touchdown from the runway's side; a take-off from the tower, its rotation from the runway's side, under its
+it at the threshold, its touchdown from the runway's side; a take-off from behind the lined-up aircraft, its early roll in chase, its rotation from the runway's side near predicted lift-off, then its
 climb-out), or one shot held: Tower, Threshold, Runway side, Rotation, Climb-out, Chase, Cockpit, Drone. The game's HUD and panels
 are hidden (the top bar stays, toggled as ever); a panel at the right lists the **arrivals**, the **departures** and the aircraft
 **about the airport** — one clicked is followed (clicked again: the director chooses again) and its card shown —; a broadcast
@@ -100,6 +100,8 @@ caption at the bottom left names the one filmed, its runway and its seconds to t
 the moment the live traffic is drawn at: the light is the place's own. **Its radio** (`src/traffic/atc.ts`): the tower and the crews
 talk over each movement — the final's call and « cleared to land », « line up and wait », « cleared for takeoff », the hand-offs to Ground
 and Departure — in ICAO English, through the radio's band (Settings › Voices on); the last lines on the panel. docs/PLAN-AEROPORT-AAA.md.
+
+Auto and Cinema keep one aircraft for its complete available sequence: approach, touchdown, braking, then stop or runway exit followed by 12 s of taxi; lineup, waiting, acceleration, rotation and climb (up to 1,200 m AGL or 60 s airborne). Other imminent events wait for this sequence to finish. Next and manual selection override it. At a sequence boundary, an aligned departure takes priority over a distant final. Aborted takeoffs and go-arounds are followed before release. Coverage depends on available observations; a missing beginning is not replayed.
 
 The panel shows real airport weather and its METAR. Airport mode uses that weather for aircraft attitudes
 and restores your previous weather selection on exit. Observed flights have priority; inferred segments

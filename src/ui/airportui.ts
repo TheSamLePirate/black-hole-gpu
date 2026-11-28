@@ -313,7 +313,15 @@ export class AirportUi {
     if (!this.collapsed) {
       const filmed = S.presented?.c.id ?? S.pinned ?? S.current ?? S.filler;
       const cur = filmed ? airportCraft(filmed) : null;
-      if (cur) body.push(this.card(cur, S.queue.find((q) => q.c.id === cur.id) ?? null, S.pinned === cur.id, U));
+      if (cur)
+        body.push(
+          this.card(
+            cur,
+            S.presented?.c.id === cur.id ? S.presented : (S.queue.find((q) => q.c.id === cur.id) ?? null),
+            S.pinned === cur.id,
+            U,
+          ),
+        );
       // the radio: its last lines (the tower amber, the crews white)
       const traffic = h("div", "au-traffic");
       const R = this.d.radio?.() ?? [];

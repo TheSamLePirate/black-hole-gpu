@@ -28,3 +28,21 @@ Tests : `tests/traffic-observed-motion.test.ts` rejoue ces relevés, vérifie le
 L’inspection des captures a également corrigé la vitesse verticale de la fiche Airport : elle était projetée sur l’axe haut de l’avion incliné, au lieu de la normale géodésique WGS84. Une montée pouvait ainsi apparaître comme une descente. Le replay vérifie aussi l’affichage positif en montée. L’en-tête de repli reste monté pendant les rafraîchissements, comme le dock caméra, pour conserver les cibles des clics.
 
 Vérification finale : 34 tests ciblés (1 428 assertions), 2 e2e Airport (63 assertions, aucune erreur GPU), TypeScript et Biome passent. [Planche de preuve](index.html), [roulage](roll.png), [montée](climb.png). Coût GPU non mesuré ; la scène de replay a signalé des tuiles relief indisponibles dans la bannière, ce qui interdit d’en déduire une validation exhaustive du terrain de Heathrow.
+
+
+## Réalisateur continu — 28 novembre 2026
+
+Version de travail au-dessus de `c526dfc5`, MacBook Pro local, WebGPU Apple. `airport-experience` : deux tests passent, 66 assertions, aucune erreur CDP/GPU ; rapport `remote-results/e2e-reports/20261128-204406-MacBook-Pro-de-olivier`. Le deuxième rejoue les positions SWR46K observées avec un A320 représentatif (type absent du relevé), à 120 s de différé : snapshot initial arrêté, fenêtre historique contenant la course/envol, puis virage hors de la file de piste. Le sujet automatique reste `4b1806`. Captures de jour (date d’éclairage choisie pour la lisibilité, horloge civile réelle de l’aéroport distincte) :
+
+- [Alignement, 0 m/s](director-lineup.png).
+- [Course, plan Rotation, 49 m/s](director-roll.png).
+- [Montée et virage, poursuite, 82 m/s](director-climb-turn.png).
+
+Ces images prouvent le choix de plans et la rétention du sujet ; elles ne constituent pas une mesure de performance ni une validation du décor. Le bandeau de streaming signale des chargements de relief incomplets sur les captures, bien que le bilan disque/réseau du harnais termine sans échec de donnée.
+
+18 tests ciblés du réalisateur et de l’horloge passent (997 assertions) : approche/toucher, arrêt et taxi, attente alignée, course, montée, remise de gaz, disparition du trafic, ordre des plans Auto/Cinéma, invariance du pointage à la translation et côté de piste. Les atterrissages complets sont couverts ici par tests unitaires ; aucun nouvel e2e d’arrivée réelle n’est revendiqué.
+
+Premiers essais du replay : échec de l’attente d’alignement. Une fixture contenant cinq minutes futures avait évincé le début de la fenêtre spline de 200 s ; elle sert maintenant d’abord le snapshot arrêté puis les relevés utiles. Le test a aussi conduit à couvrir le compteur `sinceTd` initialisé au stationnement : il ne doit pas exclure un départ. Le replay corrigé passe seul et dans le fichier complet.
+
+
+Contrôles globaux : `bun run check` passe (86/86 shaders Apple). Une suite complète lancée pendant le lot termine à 2 986 passants / 2 153 ignorés / 2 échecs : témoin d’avion aligné chargé avant la correction, puis timeout de la rentrée Lander à 25 km. Le premier repasse dans les 18 tests finaux ; le second repasse isolément (1 test, 13,4 s). Sources locales : `/tmp/airport-director-alltests.log`, `/tmp/airport-director-unit-final.log`, `/tmp/airport-entry-recheck.log`. Cette campagne intermédiaire n’est pas une CI finale verte ; aucune seconde suite complète finale n’est revendiquée.

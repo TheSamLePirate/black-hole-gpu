@@ -43,7 +43,10 @@ interface Repertoire {
 export function repertoire(L: Lander): Repertoire {
   if (L.free) return { shots: ["chase", "wing", "drone"], hold: [10, 14] };
   if (L.dep) {
-    if (L.eta > DIRECTOR.roll + 10) return { shots: ["lineup", "tower", "cockpit"], hold: [6, 10] };
+    if (!L.gnd && L.over > DIRECTOR.climbedHeight) return { shots: ["chase", "wing", "drone"], hold: [10, 14] };
+    if (!L.gnd && L.over > DIRECTOR.airborneHeight) return { shots: ["climbout"], hold: [30, 30] };
+    if (L.gnd && len3(L.v) < 8) return { shots: ["lineup"], hold: [30, 30] };
+    if (L.gnd && L.eta > DIRECTOR.roll) return { shots: ["chase", "wing"], hold: [9, 12] };
     if (L.eta > -DIRECTOR.airborne) return { shots: ["rotation"], hold: [30, 30] };
     if (L.eta > -DIRECTOR.climbed) return { shots: ["climbout"], hold: [30, 30] };
     return { shots: ["chase", "wing", "drone"], hold: [7, 10] };
@@ -122,15 +125,17 @@ export const DIRECTOR = {
   tower: [0.45, 520, 42] as const,
   threshold: [-380, 55, 1.7] as const,
   touchdown: [650, 115, 1.7] as const,
-  /** a departure's: the runway's side where it rotates (along [m], at most this share of the runway), under its climb-out past
-   *  the far end (along past it [m]) */
-  rotation: [1500, 0.5, 120, 1.7] as const,
+  /** Rotation camera across the predicted lift-off point [m], height [m]; climb-out beyond the runway. */
+  rotation: [120, 1.7] as const,
   climbout: [700, 70, 1.7] as const,
   /** a departure's Auto by the seconds to its lift-off: the tower before, the rotation's side down to, under the climb-out
    *  until this long after it, then behind it */
   roll: 14,
   airborne: 4,
   climbed: 26,
+  /** Observed height also advances the shot when a delayed report skips over rotation [m AGL]. */
+  airborneHeight: 30,
+  climbedHeight: 300,
   /** a departure lined up seen from behind it, low at the runway's start (along [m] before it, across, height); beside it in
    *  formation (out of the wing by its lengths, up, ahead) */
   lineup: [-160, 14, 3] as const,
@@ -154,7 +159,10 @@ export function autoShot(L: Lander, t = 0): AirportShot {
   // (one chosen, in no movement: behind it, then the drone about it, by turns of 12 s)
   if (L.free) return Math.floor(t / 12) % 2 ? "drone" : "chase";
   if (L.dep) {
-    if (L.eta > DIRECTOR.roll) return "tower";
+    if (!L.gnd && L.over > DIRECTOR.climbedHeight) return "chase";
+    if (!L.gnd && L.over > DIRECTOR.airborneHeight) return "climbout";
+    if (L.gnd && len3(L.v) < 8) return "lineup";
+    if (L.gnd && L.eta > DIRECTOR.roll) return "chase";
     if (L.eta > -DIRECTOR.airborne) return "rotation";
     if (L.eta > -DIRECTOR.climbed) return "climbout";
     return "chase";
@@ -190,6 +198,7 @@ export class AirportDirector {
   private rep = "";
   private holdFor = 0;
   private drawn = 0;
+  private rotationAlong = 1500;
 
   /** A new aircraft: the next shot a cut. */
   follow(id: string) {
@@ -198,6 +207,8 @@ export class AirportDirector {
       this.since = 1e9;
       this.aim.reset();
       this.chase.reset();
+      this.rep = "";
+      this.avoidUntil = 0;
     }
   }
 
@@ -234,6 +245,12 @@ export class AirportDirector {
     }
     if (this.since > 1e8) cut = true;
     if (cut) {
+      if (L && this.shot === "rotation") {
+        // Place the camera near this aircraft's predicted rotation, not a fixed point for every runway/type.
+        const along = dot3(sub3(L.p, W.o), W.d);
+        const seconds = clamp(L.eta, 0, D.roll);
+        this.rotationAlong = clamp(along + Math.max(0, dot3(L.v, W.d)) * seconds + seconds * seconds, 200, W.len - 150);
+      }
       this.since = 0;
       this.aim.reset();
       this.chase.reset();
@@ -281,7 +298,7 @@ export class AirportDirector {
         }
         case "rotation": {
           // (a departure: the runway's side where it rotates, the lens on its nose as it lifts)
-          eye = place(Math.min(D.rotation[0], W.len * D.rotation[1]), s * D.rotation[2], D.rotation[3]);
+          eye = place(this.rotationAlong, s * D.rotation[0], D.rotation[1]);
           target = add3(L.p, L.fwd, 0.1 * L.len);
           fov = framing(L.len, len3(sub3(target, eye)), 0.6, 5, 55);
           hand = 0.08;
@@ -326,7 +343,9 @@ export class AirportDirector {
         }
         case "chase": {
           // (behind it and a little above, on the ground cameras' side; its turns followed with a lag)
-          const back = add3(add3(scale3(dir, -2.6 * L.len), W.up, 0.32 * L.len), L.right, s * 0.55 * L.len);
+          const push = Math.sin((Math.min(this.since / 12, 1) * Math.PI) / 2) ** 2;
+          const side = unit3(cross3(dir, W.up));
+          const back = add3(add3(scale3(dir, (-2.9 + 0.3 * push) * L.len), W.up, (0.38 - 0.06 * push) * L.len), side, s * 0.55 * L.len);
           const off = this.chase.step(back, 0.9, dt);
           eye = add3(L.p, off);
           target = add3(L.p, L.fwd, 0.35 * L.len);
@@ -348,7 +367,7 @@ export class AirportDirector {
           // (the drone: a slow crane about it, rising, a third of a turn a minute)
           const push = Math.sin((Math.min(this.since / 8, 1) * Math.PI) / 2) ** 2;
           const a = 0.6 + 0.32 * Math.sin(this.since * 0.045);
-          const h = cross3(W.up, dir);
+          const h = scale3(unit3(cross3(dir, W.up)), s);
           const radius = (2.9 - 0.35 * push) * L.len;
           const ring = add3(scale3(dir, Math.cos(a) * radius), h, Math.sin(a) * radius);
           const off = this.chase.step(add3(ring, W.up, (0.45 + 0.18 * push) * L.len), 1.2, dt);
@@ -361,7 +380,10 @@ export class AirportDirector {
       }
     }
     // (the operator's aim: behind the aircraft by a fraction of a second — none aboard; the hand's tremor)
-    let aim = tau > 0 ? this.aim.step(target, tau, dt) : target;
+    // Stabilize the composition in the moving camera's frame: smoothing a world-space target while
+    // translating the eye with the aircraft creates speed-dependent drift (especially during rotation).
+    const aboard = ["wing", "chase", "drone"].includes(this.shot) && !!L;
+    let aim = tau > 0 ? (aboard ? add3(eye, this.aim.step(sub3(target, eye), tau, dt)) : this.aim.step(target, tau, dt)) : target;
     if (hand > 0) {
       const dist = len3(sub3(aim, eye));
       const side = unit3(cross3(sub3(aim, eye), W.up));

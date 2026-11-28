@@ -92,14 +92,16 @@ feux, leurs noms) depuis la vue et peuvent être suivis par les vues ci-dessus �
 
 Un aéroport choisi (panneau caméra › Aéroport, ou `__bh.airport.start("KLAX")` ou carte Aéroport de l’écran titre) : ses vraies
 arrivées et ses vrais départs, l'un après l'autre, filmés par un réalisateur. **Réalisateur** (Auto) filme un atterrissage depuis la
-tour, derrière lui, dessous au seuil, puis le toucher depuis le bord de piste ; un décollage depuis la tour, sa rotation depuis le bord
-de piste, puis dessous pendant sa montée initiale. On peut aussi tenir un seul plan : Tour, Seuil, Bord de piste, Rotation, Montée
+tour, derrière lui, dessous au seuil, puis le toucher depuis le bord de piste ; un décollage dès l’alignement vu de derrière, son accélération en poursuite, sa rotation depuis le bord
+de piste près de l’envol prévu, puis sa montée initiale. On peut aussi tenir un seul plan : Tour, Seuil, Bord de piste, Rotation, Montée
 initiale, Poursuite, Cockpit, Drone.
 
 Le HUD et les panneaux du jeu sont cachés ; la barre du haut reste et se masque comme d'habitude. À droite, un panneau liste les
 **arrivées**, les **départs** et les avions **autour de l'aéroport**. Un avion cliqué est suivi, et sa fiche s'affiche ; cliqué à
 nouveau, il est rendu au réalisateur. En bas à gauche, un bandeau télé nomme l'avion filmé, sa piste et le temps restant avant le
 toucher ou l'envol.
+
+Auto et Cinéma conservent le même avion pendant la séquence : approche, toucher, freinage puis arrêt ou sortie de piste suivie de 12 s de taxi ; alignement, attente, accélération, rotation et montée (jusqu’à 1 200 m sol ou 60 s en l’air). Un autre mouvement imminent attend la fin de cette séquence. « Suivant » et le choix manuel d’un avion gardent la priorité. Un départ aligné est préféré à une finale lointaine lors du choix suivant. Une interruption de décollage et une remise de gaz sont accompagnées avant de rendre la main. Le suivi dépend des observations disponibles ; il ne recrée pas un début de vol absent.
 
 L'heure du jeu est réglée sur l'instant du trafic dessiné, donc la lumière est celle du lieu.
 
