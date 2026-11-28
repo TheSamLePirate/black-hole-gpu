@@ -9194,6 +9194,7 @@ async function main() {
     settings,
     quit: () => panel.toast(t("Airport view left — the free camera stays here")),
     radio: () => airportRadio,
+    network: () => camera.trafficAirport?.net ?? null,
     activity: (enabled) => airportExperience(camera, enabled),
     weather: airportWeather,
     cameraSettings: () => camPanel?.toggle(true),

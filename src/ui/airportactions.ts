@@ -1,0 +1,27 @@
+import { tr } from "../i18n";
+export const actionLabel = (key: string): string =>
+  ({
+    rotation: tr({ fr: "Rotation", en: "Rotation" }),
+    liftoff: tr({ fr: "Envol", en: "Liftoff" }),
+    "nose-down": tr({ fr: "Roulette au sol", en: "Nose gear down" }),
+    "go-around": tr({ fr: "Remise de gaz", en: "Go-around" }),
+    "rejected-takeoff": tr({ fr: "Décollage interrompu", en: "Rejected takeoff" }),
+    approach: tr({ fr: "Approche", en: "Approach" }),
+    descent: tr({ fr: "Descente", en: "Descent" }),
+    climb: tr({ fr: "Montée", en: "Climb" }),
+    takeoff: tr({ fr: "Course au décollage", en: "Takeoff roll" }),
+    landing: tr({ fr: "Atterrissage", en: "Landing" }),
+    touchdown: tr({ fr: "Toucher principal", en: "Main gear touchdown" }),
+    taxi: tr({ fr: "Roulage", en: "Taxi" }),
+    parked: tr({ fr: "Arrêt", en: "Stopped" }),
+    cruise: tr({ fr: "Vol stabilisé", en: "Level flight" }),
+    "gear-down": tr({ fr: "Sortie du train", en: "Gear extending" }),
+    "gear-up": tr({ fr: "Rentrée du train", en: "Gear retracting" }),
+    "gear-locked": tr({ fr: "Train sorti", en: "Gear down" }),
+    "gear-stowed": tr({ fr: "Train rentré", en: "Gear stowed" }),
+    "flaps-set": tr({ fr: "Volets en position", en: "Flaps set" }),
+    "flaps-out": tr({ fr: "Déploiement des volets", en: "Flaps extending" }),
+    "flaps-in": tr({ fr: "Rentrée des volets", en: "Flaps retracting" }),
+    spoilers: tr({ fr: "Spoilers déployés", en: "Spoilers deployed" }),
+    reverse: tr({ fr: "Inverseurs déployés", en: "Reverse deployed" }),
+  })[key] ?? key;

@@ -46,3 +46,10 @@ Premiers essais du replay : échec de l’attente d’alignement. Une fixture co
 
 
 Contrôles globaux : `bun run check` passe (86/86 shaders Apple). Une suite complète lancée pendant le lot termine à 2 986 passants / 2 153 ignorés / 2 échecs : témoin d’avion aligné chargé avant la correction, puis timeout de la rentrée Lander à 25 km. Le premier repasse dans les 18 tests finaux ; le second repasse isolément (1 test, 13,4 s). Sources locales : `/tmp/airport-director-alltests.log`, `/tmp/airport-director-unit-final.log`, `/tmp/airport-entry-recheck.log`. Cette campagne intermédiaire n’est pas une CI finale verte ; aucune seconde suite complète finale n’est revendiquée.
+
+
+## Mini-carte, configuration et actions partagées — 28 novembre 2026
+
+Lot AV1–AV3, base `901b2654` + modifications locales. Canvas avec réseau réel de Heathrow, clic d’avion raccordé au suivi commun, configuration estimée et journal au même instant retardé que les surfaces. Captures : [départ et train en mouvement](shared-departure.png), [atterrissage, spoilers et inverseurs](shared-arrival.png). Les types absents des relevés sont représentés par un A320 ; positions de SWR46K et BAW93DU issues de la collecte de cinq minutes. Éclairage de jour choisi pour la lisibilité ; horloge civile actuelle distincte. Pas de nouvelle mesure de cadence ni de validation du décor (chargements incomplets visibles sur certaines captures).
+
+109 tests ciblés (38 056 assertions) passent ; fichier e2e complet 3/3 (76 assertions) puis recontrôles ciblés après ajustements d’horloge et présentation. Sources : `remote-results/e2e-reports/20261128-212724-MacBook-Pro-de-olivier`, `20261128-212900-MacBook-Pro-de-olivier` et journaux locaux `/tmp/airport-av-unit-final.log`, `/tmp/airport-av-all-proof.log`, `/tmp/airport-av-clock-proof.log`. TypeScript/Biome et 86/86 shaders passent. Spray limité aux roues chargées et initialisation sans faux toucher testés en unitaire ; aucune nouvelle campagne d’occlusion ni coût GPU des effets mesuré.

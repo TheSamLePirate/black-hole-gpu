@@ -94,6 +94,22 @@ describe("A320 effects", () => {
     expect(out[9]).toBeGreaterThan(0.1);
   });
 
+  test("a traffic aircraft first seen already rolling emits spray, without a phantom tyre touchdown", () => {
+    const fx = new A320Fx();
+    const input = base({ onGround: true, gs: 60, speed: 60, wet: 1, legs: [1000, 20000, 20000] });
+    const first = fx.step({ ...input, primeContacts: true });
+    expect(first.some((x) => x.kind === 8)).toBe(false);
+    expect(first.some((x) => x.kind === 7)).toBe(true);
+    expect(fx.step(input).some((x) => x.kind === 8)).toBe(false);
+  });
+
+  test("wet rollout spray follows loaded wheels, not a nose wheel still airborne", () => {
+    const fx = new A320Fx();
+    const s = fx.step(base({ onGround: true, gs: 60, speed: 60, wet: 1, legs: [0, 20000, 20000], primeContacts: true }));
+    expect(s.some((x) => x.key === "a320w0")).toBe(false);
+    expect(s.some((x) => x.key === "a320w1")).toBe(true);
+    expect(s.some((x) => x.key === "a320w2")).toBe(true);
+  });
   test("the tyres' smoke at a 3 m/s touchdown: the mains, 0.8 s", () => {
     const F = new A320Fx();
     const air = { gs: 70, vz: -3, speed: 70 };

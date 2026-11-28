@@ -1,3 +1,7 @@
+import { AirportMap } from "./airportmap";
+import { actionLabel } from "./airportactions";
+import { trafficPresented } from "../controller/traffic";
+import type { AirportNet } from "../game/airportnet";
 import { cartToGeodetic, WGS84_A, WGS84_F } from "../system/ellipsoid";
 import "./airportui.css";
 // The airport mode's interface (docs/PLAN-AEROPORT-AAA.md V8 — Sam, 26 Nov 2026: « dans ce mode, pas de HUD ni d'UI, à part le menu
@@ -50,6 +54,7 @@ const nameOf = (c: TrafficCraft) => `${c.provenance === "synthetic" ? `${t("Synt
 
 export interface AirportUiDeps {
   settings: { units?: "metric" | "imperial"; weather?: WeatherPreset; wind?: 0 | 1 | 2 | 3 };
+  network?(): AirportNet | null;
   cameraSettings?(): void;
   changeWeather?(preset: WeatherPreset, wind?: 0 | 1 | 2 | 3): void;
   activity?(enabled?: boolean): { enabled: boolean; network: unknown };
@@ -62,6 +67,7 @@ export interface AirportUiDeps {
 
 export class AirportUi {
   readonly root: HTMLElement;
+  private map: AirportMap;
   private key = "";
   private at = -1;
   private interacting = false;
@@ -128,6 +134,11 @@ export class AirportUi {
     window.addEventListener("blur", () => {
       this.interacting = false;
     });
+    this.map = new AirportMap((id) => {
+      airportFollow(id);
+      this.key = "";
+    });
+    this.root.append(this.map.root);
     document.body.append(this.root);
   }
 
@@ -142,6 +153,17 @@ export class AirportUi {
       this.key = "";
       return;
     }
+    this.map.update(
+      nowMs,
+      S.code,
+      S.lat,
+      S.lon,
+      S.ways,
+      this.d.network?.() ?? null,
+      [...S.queue.map((q) => q.c), ...S.others],
+      S.presented?.c.id ?? S.current ?? S.filler,
+    );
+    this.fitMap();
     if (this.interacting || nowMs - this.at < 250) return;
     this.at = nowMs;
     const clock = this.root.querySelector(".au-clock b");
@@ -169,12 +191,25 @@ export class AirportUi {
       S.queue.map((q) => `${q.c.id}:${Math.round(q.eta)}:${q.c.gnd}`).join(","),
       S.others.map((c) => `${c.id}:${c.phase}`).join(","),
       cur ? `${Math.round(U.alt(cur.msl) / 10)}:${Math.round(U.spd(Math.hypot(...cur.v)))}` : "",
+      cur ? JSON.stringify(trafficPresented(cur.id)?.pose) : "",
       this.d.radio?.().length ?? 0,
       this.d.radio?.().at(-1)?.text ?? "",
     ].join("|");
     if (key === this.key) return;
     this.key = key;
     this.build();
+    this.fitMap();
+  }
+
+  private fitMap() {
+    const card = this.root.querySelector<HTMLElement>(".au-card");
+    if (!card || innerWidth <= 620) return;
+    const map = this.map.root.getBoundingClientRect(),
+      dock = this.dock?.getBoundingClientRect();
+    if (dock) {
+      const bottom = this.root.getBoundingClientRect().bottom - parseFloat(getComputedStyle(card).bottom);
+      card.style.maxHeight = `${Math.max(120, bottom - map.bottom - 12)}px`;
+    }
   }
 
   private build() {
@@ -520,6 +555,30 @@ export class AirportUi {
       h("div", "au-card-title", `${pinned ? "• " : ""}${nameOf(c)}`),
       h("div", "au-card-sub", [al, c.reg, c.type].filter(Boolean).join(" · ")),
     );
+    const presented = trafficPresented(c.id);
+    if (presented) {
+      const state = h("div", "au-configuration");
+      state.dataset.testid = "airport-configuration";
+      const label = tr({ fr: "Configuration estimée", en: "Estimated configuration" });
+      state.title = label;
+      state.append(
+        h("small", "", label),
+        h(
+          "span",
+          "",
+          `${tr({ fr: "Train", en: "Gear" })} ${Math.round(c.gear * 100)}% · ${tr({ fr: "Volets", en: "Flaps" })} ${Math.round(presented.pose.flap * 100)}% · ${tr({ fr: "Inverseurs", en: "Reverse" })} ${Math.round(presented.pose.rev * 100)}%`,
+        ),
+      );
+      const events = h("ol", "au-events");
+      events.dataset.testid = "airport-events";
+      events.setAttribute("aria-label", tr({ fr: "Actions estimées de l’avion", en: "Estimated aircraft actions" }));
+      for (const e of presented.journal.history.slice(-3).reverse()) {
+        const row = h("li", "");
+        row.append(h("span", "", actionLabel(e.key)), h("small", "", `${Math.max(0, Math.floor(presented.at - e.at))}s`));
+        events.append(row);
+      }
+      box.append(state, events);
+    }
     const geo = cartToGeodetic(WGS84_A, WGS84_F, c.p as [number, number, number]);
     const vertical = [Math.cos(geo.lat) * Math.cos(geo.lon), Math.cos(geo.lat) * Math.sin(geo.lon), Math.sin(geo.lat)];
     const vs = c.gnd ? 0 : c.v.reduce((sum, value, i) => sum + value * vertical[i]!, 0);
@@ -599,7 +658,9 @@ export class AirportUi {
       badge.setAttribute("aria-label", badge.title);
       box.querySelector(".au-card-title")?.append(badge);
     }
-    box.append(telemetry);
+    const configuration = box.querySelector(".au-configuration");
+    if (configuration) box.insertBefore(telemetry, configuration);
+    else box.append(telemetry);
     const dl = h("dl", "au-facts");
     for (const [k, v] of rows) dl.append(h("dt", "", k), h("dd", v === "●" ? "au-reconstruction" : "", v));
     const details = h("details", "au-flight-details");

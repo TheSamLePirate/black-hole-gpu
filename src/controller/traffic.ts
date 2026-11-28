@@ -1,3 +1,4 @@
+import { AircraftEvents } from "../traffic/events";
 import { observedDeparture, observedStop } from "../traffic/observed-motion";
 import type { TrafficPose } from "../traffic/rig";
 import { trafficLightVisibility } from "../traffic/lights";
@@ -705,6 +706,10 @@ function trafficNow(this: CameraController): TrafficCraft[] {
         landings.delete(k);
         posers.delete(k);
       }
+  for (const c of out) {
+    drawnTimes.set(c, td);
+    trafficPresentation(c, td);
+  }
   cache = { at: now, list: out, of: F, scene, weather: scene?.weather, net: scene?.net, enabled: scene?.activity?.enabled };
   return out;
 }
@@ -879,7 +884,7 @@ export function trafficConfig(c: TrafficCraft): {
 
 const animationPoses = new Map<string, TrafficPose>();
 /** The configuration's bounded actuator motion, shared by visible surfaces and their emissions. */
-export function trafficAnimation(c: TrafficCraft, now: number): TrafficPose {
+function animateTraffic(c: TrafficCraft, now: number): TrafficPose {
   const k = trafficConfig(c);
   const target: TrafficPose = {
     flap: k.flapLever / 4,
@@ -895,7 +900,7 @@ export function trafficAnimation(c: TrafficCraft, now: number): TrafficPose {
   if (previous && now >= previous.time && now - previous.time < 20) {
     const dt = now - previous.time;
     for (const [key, rate] of [
-      ["flap", 0.125],
+      ["flap", 1 / { light: 15, regional: 22, narrow: 30, heavy: 35 }[profileOf(c.type, c.len).family]],
       ["spoiler", 1],
       ["rev", 0.65],
       ["n1", 12],
@@ -908,15 +913,51 @@ export function trafficAnimation(c: TrafficCraft, now: number): TrafficPose {
   return target;
 }
 
+const drawnTimes = new WeakMap<TrafficCraft, number>();
+const presentations = new Map<
+  string,
+  { craft: TrafficCraft; at: number; pose: TrafficPose; config: ReturnType<typeof trafficConfig>; journal: AircraftEvents }
+>();
+/** The single delayed configuration read by the map, surfaces, sound and effects. */
+export function trafficPresentation(c: TrafficCraft, now: number) {
+  now = drawnTimes.get(c) ?? now;
+  const previous = presentations.get(c.id);
+  if (previous?.craft === c && previous.at === now) return previous;
+  const journal = previous?.journal ?? new AircraftEvents();
+  const pose = animateTraffic(c, now),
+    config = trafficConfig(c);
+  journal.step(
+    { phase: c.phase, gnd: c.gnd, gear: c.gear, gearWanted: c.gearWanted, flapWanted: config.flapLever / 4, nose: config.nose, ...pose },
+    now,
+  );
+  const state = { craft: c, at: now, pose, config, journal };
+  presentations.set(c.id, state);
+  if (presentations.size > 256) for (const [id, p] of presentations) if (Math.abs(now - p.at) > 120) presentations.delete(id);
+  return state;
+}
+export const trafficPresented = (id: string) => presentations.get(id);
+export const trafficAnimation = (c: TrafficCraft, now: number): TrafficPose => trafficPresentation(c, now).pose;
+
+/** Interpolate the shared flap actuator through configuration angles (degrees). */
+export function trafficFlapAngle(flap: number) {
+  const f = Math.max(0, Math.min(1, flap)) * 4,
+    i = Math.min(3, Math.floor(f));
+  const angles = [0, 10, 15, 20, 35];
+  return angles[i]! + (angles[i + 1]! - angles[i]!) * (f - i);
+}
 export function trafficRig(c: TrafficCraft, now: number) {
+  now = drawnTimes.get(c) ?? now;
   let R = posers.get(c.id);
+  if (R && (now < R.at || now - R.at > 20)) R = undefined;
   if (!R) posers.set(c.id, (R = { P: new A320Poser(), at: now - 10 }));
   const dt = Math.min(Math.max(now - R.at, 0), 10);
   R.at = now;
   const gs = Math.hypot(c.v[0]!, c.v[1]!, c.v[2]!);
-  const K = trafficConfig(c);
-  const { flapLever, rev, spoil, nose } = K;
-  return R.P.step({
+  const state = trafficPresentation(c, now);
+  const K = state.config;
+  const { flapLever, nose } = K;
+  const { rev, spoiler: spoil, n1 } = state.pose;
+  const result = R.P.step({
     dt,
     pitch: Math.max(-0.4, Math.min(0.4, c.alpha / (15 * D))),
     yaw: Math.max(-0.5, Math.min(0.5, (c.crab ?? 0) / (20 * D))),
@@ -932,11 +973,21 @@ export function trafficRig(c: TrafficCraft, now: number) {
     groundSpeed: c.gnd ? gs : 0,
     steer:
       c.gnd && gs > 0.3 ? Math.max(-1, Math.min(1, Math.atan((profileOf(c.type, c.len).wheelbase * (c.yawRate ?? 0)) / gs) / (70 * D))) : 0,
-    n1: [K.n1, K.n1],
+    n1: [n1, n1],
     reverser: [rev, rev],
     alpha: c.alpha / D,
     landingLights: K.lights,
   });
+  // The A320 and FGAddon readers consume the same actuator positions, with their own property mappings.
+  result.props["sim/multiplay/generic/float[12]"] = trafficFlapAngle(state.pose.flap) / 40;
+  const f = state.pose.flap * 4,
+    i = Math.min(3, Math.floor(f)),
+    slats = [0, 18, 22, 22, 27];
+  result.props["sim/multiplay/generic/float[11]"] = (slats[i]! + (slats[i + 1]! - slats[i]!) * (f - i)) / 27;
+  for (let i = 0; i < 2; i++) result.props[`engines/engine[${i}]/reverser-pos-norm`] = rev;
+  if (c.gnd)
+    for (let i = 1; i <= 5; i++) for (const side of ["l", "r"]) result.props[`systems/fcs/spoiler-${side}${i}/final-deg`] = spoil * 50;
+  return result;
 }
 
 /** An airliner as the renderer draws it: its mesh, its place and axes on the view's camera; the A320's rig moving
@@ -987,7 +1038,7 @@ function trafficSounds(
     .sort((a, b) => rank(a) - rank(b))
     .slice(0, 2)
     .map((c) => {
-      const K = trafficConfig(c);
+      const K = trafficPresented(c.id)?.pose ?? trafficAnimation(c, 0);
       const r = [c.p[0]! - E.p0[0], c.p[1]! - E.p0[1], c.p[2]! - E.p0[2]];
       const l = Math.hypot(r[0]!, r[1]!, r[2]!) || 1;
       return {

@@ -108,3 +108,27 @@ body.airport-mode #cam-pop { z-index: 42; }
 .airport-transition span { font: 13px var(--mono); color: var(--dim); }
 .airport-transition.playing { animation: airport-flight-change 1.1s both; }
 @keyframes airport-flight-change { 0% { opacity: 0; } 18%, 70% { opacity: 1; } 100% { opacity: 0; } }
+/* The airport diagram is an instrument of the HUD, retained across telemetry rebuilds. */
+.airport-ui .au-map { position:absolute; top:150px; left:0; width:330px; background:linear-gradient(100deg,#090d14e8,#090d1490); border-left:1px solid var(--au-line); border-top:1px solid var(--au-line); }
+.airport-ui .au-map-head { display:flex; align-items:center; border-bottom:1px solid var(--au-line); }
+.airport-ui .au-map-head span { flex:1; padding-left:10px; color:var(--accent); font:9px var(--mono); letter-spacing:.12em; }
+.airport-ui .au-map-head button { padding:6px; font:11px var(--mono); }
+.airport-ui .au-map-head button[aria-pressed=true] { color:var(--accent); background:#ffb35c15; }
+.airport-ui .au-map canvas { display:block; width:100%; height:190px; touch-action:none; cursor:crosshair; }
+.airport-ui .au-map > small { display:block; padding:4px 9px 7px; font:8px var(--mono); color:#aeb9c8; }
+.airport-ui .au-configuration { display:flex; flex-direction:column; gap:5px; margin-top:12px; font:10px var(--mono); }
+.airport-ui .au-configuration small { color:#aeb9c8; font-size:9px; }
+.airport-ui .au-events { list-style:none; margin:8px 0 0; padding:0 0 0 9px; border-left:1px solid var(--accent); font:10px var(--mono); }
+.airport-ui .au-events li { display:flex; justify-content:space-between; gap:10px; padding:3px 0; }
+.airport-ui .au-events small { color:#aeb9c8; }
+@media (max-height:780px), (max-width:1000px) { .airport-ui .au-map { top:125px; width:260px; } .airport-ui .au-map canvas { height:150px; } }
+@media (max-width:620px) { .airport-ui .au-map { position:relative; top:auto; width:100%; margin:8px 0; } }
+
+.airport-ui .au-card { box-sizing:border-box; }
+/* Keep primary flight figures above the action journal in the compact instrument. */
+.airport-ui .au-card-title { font-size:28px; }
+.airport-ui .au-telemetry { margin:10px 0 8px; }
+.airport-ui .au-configuration { margin-top:8px; gap:3px; line-height:1.2; }
+.airport-ui .au-configuration small { font-size:8px; }
+.airport-ui .au-events { margin-top:6px; line-height:1.2; }
+.airport-ui .au-events li { padding:2px 0; }

@@ -1,3 +1,5 @@
+import { profileOf } from "../traffic/profile";
+import { cartToGeodetic, WGS84_A, WGS84_F } from "../system/ellipsoid";
 // The CameraController — the flight computer's operations.
 // (Its methods, out of controls.ts: installed on its prototype — `this` the controller.)
 import { earthView } from "./netcraft";
@@ -20,7 +22,7 @@ import type { Burn, FcContext, OpResult } from "../fc/ops";
 import { contrailPersistence, engineTrail, sheetTrail, tipTrail, type ContrailSource } from "../contrails";
 import { A320Fx, humidityOf } from "../a320/effects";
 import { ATTACHMENTS, attachmentScale, attachmentOffset, effectPoint } from "../traffic/attachments";
-import { trafficConfig, trafficAnimation } from "./traffic";
+import { trafficPresentation, trafficFlapAngle } from "./traffic";
 import { airportState } from "./airportview";
 import { MISSILES } from "../game/combat";
 import {
@@ -1655,33 +1657,40 @@ function contrailsFrame(this: CameraController): { data: Float32Array<ArrayBuffe
       .slice(0, 6);
     const hum = humidityOf(this.weatherNow);
     const wet = this.weatherNow?.rain ?? 0;
-    const FLAP_DEG = [0, 10, 15, 20, 40];
     for (const c of near) {
+      const presented = trafficPresentation(c, this.trafficClock?.() ?? Date.now() / 1000);
       let T = this.trafficFx.get(c.id);
+      if (T?.drawnAt !== undefined && (presented.at < T.drawnAt || presented.at - T.drawnAt > 20)) T = undefined;
+      const primeContacts = !T;
       if (!T) this.trafficFx.set(c.id, (T = { fx: new A320Fx(), at: fr.now }));
-      const dt = Math.min(Math.max(fr.now - T.at, 0), 0.25);
+      const dt = Math.min(Math.max(presented.at - (T.drawnAt ?? presented.at), 0), 0.25);
+      T.drawnAt = presented.at;
       T.at = fr.now;
-      const K = trafficConfig(c);
+      const K = { ...presented.config, n1: presented.pose.n1, rev: presented.pose.rev };
       const air = airAt(atm, Math.max(c.alt, 0));
-      const speed = Math.hypot(...c.v);
+      const gs = Math.hypot(...c.v);
+      const speed = c.airspeed ?? gs;
       const A = attachmentScale(c.mesh!, c.len, rigs.has(c.id));
       const k = A.scale;
-      const pose = trafficMatrices(A.model, c.gear, trafficAnimation(c, this.trafficClock?.() ?? Date.now() / 1000));
-      // (its lift: its weight — an A320's 62 t scaled to its size — over the dynamic pressure on its wing, 122.6 m² scaled)
+      const pose = trafficMatrices(A.model, c.gear, presented.pose);
+      // Estimated family wing loading and bank load, in the shared traffic profile; airspeed for condensation, ground speed for wheels.
       const q = 0.5 * air.rho * speed * speed;
-      const W = 62_000 * k * k * 9.81;
-      const vz = c.v[0]! * c.up[0]! + c.v[1]! * c.up[1]! + c.v[2]! * c.up[2]!;
-      const cl = c.gnd || q < 50 ? 0 : (W * Math.cos(c.pitch - c.alpha)) / (q * 122.6 * k * k);
+      const W = profileOf(c.type, c.len).wingLoad * 122.6 * k * k;
+      const geo = cartToGeodetic(WGS84_A, WGS84_F, c.p as Vec3);
+      const normal = [Math.cos(geo.lat) * Math.cos(geo.lon), Math.cos(geo.lat) * Math.sin(geo.lon), Math.sin(geo.lat)];
+      const vz = c.gnd ? 0 : c.v.reduce((sum, v, i) => sum + v * normal[i]!, 0);
+      const cl = c.gnd || q < 50 ? 0 : (W * Math.cos(c.pitch - c.alpha)) / (q * 122.6 * k * k * Math.max(0.5, Math.cos(c.bank)));
       for (const f of T.fx.step({
+        primeContacts,
         dt,
         cl,
         rho: air.rho,
         T: air.T,
         speed,
         humidity: hum,
-        flap: FLAP_DEG[K.flapLever] ?? 0,
+        flap: trafficFlapAngle(presented.pose.flap),
         onGround: c.gnd,
-        gs: speed,
+        gs,
         vz,
         engines: [
           { n1: K.n1, rev: K.rev },

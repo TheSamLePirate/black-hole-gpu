@@ -55,6 +55,14 @@ describe.skipIf(!E2E)("airport experience: weather and traffic integration", () 
     const caption = await app.js<string>(`document.querySelector("[data-testid=airport-caption]")?.textContent ?? ""`);
     expect(caption).not.toContain("Landed");
     await app.shot(`${OUT}/airport.png`);
+    await app.step("1b. canvas aircraft selection uses the shared follow action");
+    const mapHit = await app.js<{ x: number; y: number }>(
+      `(()=>{const c=document.querySelector('[data-testid=airport-map-canvas]'),r=c.getBoundingClientRect(),p=c.getContext('2d').getImageData(0,0,c.width,c.height).data;for(let y=0;y<c.height;y++)for(let x=0;x<c.width;x++){const i=(y*c.width+x)*4;if(p[i]===142&&p[i+1]===217&&p[i+2]===202&&p[i+3]>240)return{x:r.left+x*r.width/c.width,y:r.top+y*r.height/c.height}}throw Error('no selectable airborne glyph')})()`,
+    );
+    await app.cdp.send("Input.dispatchMouseEvent", { type: "mousePressed", ...mapHit, button: "left", clickCount: 1 });
+    await app.cdp.send("Input.dispatchMouseEvent", { type: "mouseReleased", ...mapHit, button: "left", clickCount: 1 });
+    await app.waitFor(`!document.querySelector('[data-testid=airport-ui-release]').disabled`, 5000);
+    await app.click("[data-testid=airport-ui-release]");
     const weatherHit = await app.hit("[data-testid=airport-weather-game]");
     await app.cdp.send("Input.dispatchMouseEvent", { type: "mouseMoved", ...weatherHit });
     await app.cdp.send("Input.dispatchMouseEvent", { type: "mousePressed", ...weatherHit, button: "left", clickCount: 1 });
@@ -166,6 +174,18 @@ describe.skipIf(!E2E)("airport experience: weather and traffic integration", () 
     );
     await app.waitFor(`__bh.airport.state().current === '4b1806' && __bh.airport.state().shot === 'lineup'`, 15000);
     await app.settled(60000);
+    await app.waitFor(`document.querySelector('[data-testid=airport-map-canvas]')?.dataset.subject === '4b1806'`, 10000);
+    expect(
+      await app.js<boolean>(
+        `(()=>{const c=document.querySelector('[data-testid=airport-map-canvas]');return c.width>0&&c.getContext('2d').getImageData(0,0,c.width,c.height).data.some((v,i)=>i%4===3&&v>0)})()`,
+      ),
+    ).toBe(true);
+    expect(await app.js<string>(`document.querySelector('[data-testid=airport-configuration]').textContent`)).toContain("Estimated");
+    expect(
+      await app.js<boolean>(
+        `(()=>{const a=document.querySelector('.au-map').getBoundingClientRect(),b=document.querySelector('.au-card').getBoundingClientRect();return a.bottom+8<=b.top})()`,
+      ),
+    ).toBe(true);
     await app.shot(`${OUT}/director-lineup.png`);
     await app.js(
       `(()=>{const track=__bh.camera.traffic.planes.get("4b1806"),h=globalThis.__motionHistory;track.p=h.at(-1);track.prev=h.at(-2);track.hist=h;globalThis.__motionT=${a.t + 5};return true})()`,
@@ -194,14 +214,43 @@ describe.skipIf(!E2E)("airport experience: weather and traffic integration", () 
     );
     await app.waitFor(`parseFloat(document.querySelector('.au-card .au-telemetry > div:last-child strong')?.textContent ?? '') > 1`, 10000);
     expect(await app.js<string>(`__bh.airport.state().current`)).toBe("4b1806");
+    await app.waitFor(`document.querySelectorAll('[data-testid=airport-events] li').length>0`, 10000);
+    expect(
+      await app.js<boolean>(
+        `(()=>{const a=document.querySelector('.au-map').getBoundingClientRect(),b=document.querySelector('.au-card').getBoundingClientRect();return a.bottom+8<=b.top})()`,
+      ),
+    ).toBe(true);
     await app.shot(`${OUT}/observed-departure-air.png`);
     // The observed SID turns away from the runway queue; sequence ownership must survive it.
     await app.js(`(globalThis.__motionT=${b.t + 65},true)`);
     await app.waitFor(`!__bh.airport.state().queue.some(x=>x.id==='4b1806')`, 10000);
     expect(await app.js<string>(`__bh.airport.state().current`)).toBe("4b1806");
     await app.waitFor(`__bh.airport.state().shot === 'chase'`, 15000);
+    expect(await app.js<boolean>(`!!__bh.airport.activity().aircraft.find(c=>c.id==='4b1806')?.presentation?.estimated`)).toBe(true);
     await app.shot(`${OUT}/director-climb-turn.png`);
     expect(app.cdp.errors).toEqual([]);
     await app.js(`(__bh.airport.stop(),true)`);
   }, 180000);
+  test("observed arrival publishes one touchdown with shared configuration", async () => {
+    const history = observations.tracks["407534"].slice(0, 5);
+    await app.step("5. observed BAW93DU arrival: approach, contact and configuration events");
+    await app.js(`__bh.airport.start("EGLL","wing")`);
+    await app.js(
+      `(()=>{const c=__bh.camera,h=${JSON.stringify(history)}.map(p=>({...p,type:'A320',cs:'REPLAY BAW93DU'}));globalThis.__motionT=h[0].t;c.trafficClock=()=>globalThis.__motionT+120;c.s.trafficDelay=120;c.traffic={planes:new Map([['407534',{p:h.at(-1),prev:h.at(-2),hist:h,heard:h.at(-1).t}]]),ships:new Map()};__bh.airport.activity(false);__bh.game.setDate("2026-06-21T12:00:00Z");__bh.refresh();return true})()`,
+    );
+    await app.waitFor(`__bh.camera.trafficNow().some(c=>c.id==='407534'&&!c.gnd)`, 15000);
+    await app.settled(60000);
+    await app.shot(`${OUT}/map-arrival-approach.png`);
+    const result = await app.js<{ ground: boolean; gear: number; touches: number; flap: number; reverse: number }>(
+      `(()=>{const c=__bh.camera;let touch=null;for(let t=${history[0]!.t};t<${history[3]!.t + 1};t+=.1){globalThis.__motionT=t;const p=c.trafficNow().find(x=>x.id==='407534');if(p?.gnd){touch??=t;if(t>touch+3)break}}const p=c.trafficNow().find(x=>x.id==='407534'),s=__bh.airport.activity().aircraft.find(x=>x.id==='407534').presentation;return{ground:p.gnd,gear:p.gear,touches:s.events.filter(e=>e.key==='touchdown').length,flap:s.flap,reverse:s.reverse}})()`,
+    );
+    expect(result.ground).toBe(true);
+    expect(result.gear).toBeGreaterThan(0.99);
+    expect(result.touches).toBe(1);
+    expect(result.flap).toBeGreaterThan(0.7);
+    await app.waitFor(`!!document.querySelector('[data-testid=airport-events] li')`, 10000);
+    await app.shot(`${OUT}/map-arrival-touchdown.png`);
+    expect(app.cdp.errors).toEqual([]);
+    await app.js(`(__bh.airport.stop(),true)`);
+  }, 120000);
 });

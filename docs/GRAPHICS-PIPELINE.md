@@ -37,6 +37,10 @@ avec l'interface masquée (dont le mode aéroport), masque seulement leurs étiq
 cache sur les positions/couleurs/opacités des lampes. Les types ICAO restent représentés par ces
 modèles mis à l'échelle ; ce correctif n'ajoute pas de géométrie propre à chaque type réel.
 
+### État présenté et effets du trafic (28 novembre 2026)
+
+`trafficPresentation` (`controller/traffic.ts`) prépare une pose d’actionneurs et un journal borné par avion à l’instant retardé dessiné ; les gréements A320/FGAddon, l’audio, les émissions et la fiche UI lisent cet état. Les propriétés A320 de volets/slats, spoilers au sol et inverseurs sont mappées à ces positions communes. Les effets utilisent la vitesse air pour la condensation, la vitesse sol pour les roues, la charge alaire de la famille et l’inclinaison. Spray seulement aux roues chargées ; premier affichage d’un avion déjà roulant initialisé sans faux toucher. Attaches et occlusion réutilisées. Aucun shader, format, ressource ou passe GPU ajouté. La mini-carte est un Canvas 2D à DPR ≤2, cadence bornée à 10 Hz, géométrie du réseau préparée à son changement ; ce coût CPU n’a pas été mesuré.
+
 ### Feux du trafic dans la profondeur réelle (27 novembre 2026)
 
 La passe **`traffic lamps`** (`src/traffic/light-renderer.ts`, `src/shaders/traffic-lights.wgsl`) est encodée
@@ -1680,7 +1684,7 @@ Paris jusqu'à `earthSettled` » chronométré par étape.
 
 <!-- pipeline-inventory:begin (bun scripts/pipeline-inventory.ts --write) -->
 
-_Généré le 2026-11-28T20:49:52Z sur `c526dfc5` (arbre de travail). Ne pas éditer à la main : relancer l'outil._
+_Généré le 2026-11-28T21:30:36Z sur `901b2654` (arbre de travail). Ne pas éditer à la main : relancer l'outil._
 
 **131 sites de création de pipeline** (87 rendu, 44 calcul, dont 66 asynchrones) et 44 `createShaderModule` dans 33 fichiers ; **45 programmes WGSL** (17 fichiers .wgsl, 28 chaînes dans le TypeScript) ; **67 libellés de passes** du profileur GPU (+ 11 sites à libellé dynamique).
 

@@ -223,3 +223,68 @@ Limites : séquences disponibles à partir de l’entrée dans le mode et des ob
 
 
 Preuves de ce lot : 18 tests ciblés/horloge (997 assertions), deux e2e Airport (66 assertions, zéro erreur CDP/GPU), TypeScript/Biome et 86 shaders passent. [Captures de jour et limites](progress/airport-motion/README.md#réalisateur-continu--28-novembre-2026). La suite globale intermédiaire a vu le témoin de départ avant sa correction et un timeout Lander ; les deux cas repassent ciblés, sans revendiquer une CI complète finale.
+
+
+## Analyse du 28 novembre 2026 — observatoire aéroportuaire (proposition, non implémentée)
+
+Périmètre : enrichir le mode existant, conserver ses douze modes caméra, météo réelle/jeu, horloge civile, fiche du vol, transitions et suivi engagé. L’état historique du 26 novembre en tête ne décrit pas les derniers gréements : les ajouts datés et le code font foi. Cette section propose les prochains lots, sans les déclarer livrés.
+
+### Constats du code
+
+- `game/airportnet.ts` possède déjà pistes, graphe de taxiways/taxilanes nommés, points d’attente, stands/gates et source cartographique. `airportfetch.ts` fournit ce réseau. Il ne contient pas les polygones des terminaux. La couverture varie : la mini-carte doit se dégrader vers les seules pistes, sans inventer une route au sol.
+- `controller/traffic.ts` expose phase, train actuel/commandé, hauteur, vitesse, attitude, piste et provenance. `trafficConfig` estime volets, N1, inverseurs, spoilers et feux ; `trafficAnimation` amortit ces états pour les surfaces et émissions. Les seuils de phase/hauteur ne sont pas des commandes avion observées.
+- `a320/effects.ts` décrit déjà condensation, vortex d’entrée moteur, fumée des pneus et spray. Les attaches et l’occlusion ont été travaillées. Avant d’ajouter un effet, vérifier son activation, sa visibilité et sa cohérence pour chaque représentation ; ne pas créer une seconde chaîne d’effets Airport.
+- Le réalisateur engage déjà des séquences ; il ne dispose pas d’un journal commun des actions de configuration et des événements. Les listes et fiches ne remplacent pas une chronologie.
+
+### AV1 — Plan d’aéroport Canvas intégré au HUD
+
+Petit instrument escamotable, ambre du sujet filmé, fond discret, traits hiérarchisés ; aucune décoration radar tournante. Pistes avec identifiants/seuils, taxiways nommés à zoom suffisant, points d’attente, stands ; silhouettes d’avions orientées et traînée courte au sol. Piste du vol sélectionné mise en évidence ; flèche/étiquette pour une finale hors cadre. Orientation nord par défaut, option axe de piste. Cliquer un avion utilise `airportFollow`, jamais une nouvelle autorité de sélection. Survol ou sélection affiche indicatif, phase, vitesse et hauteur ; zoom/panoramique et recentrage automatique seulement hors interaction utilisateur. Filtres arrivées/départs/sol/SIM, état de fraîcheur, crédit de la source.
+
+Réutiliser les coordonnées locales WGS84 du réseau, conserver les altitudes dans leur contrat existant. Géométrie statique préparée et mise en cache par révision ; couche mobile séparée, résolution bornée avec le DPR, libellés désencombrés, rafraîchissement mobile indépendant du DOM. Terminals/aires : seulement après raccordement à une source existante vérifiée. Pas de requête cartographique dans la boucle de dessin. Alternative DOM accessible pour choisir les vols et utiliser TARS.
+
+### AV2 — État présenté et journal d’événements communs (socle prioritaire)
+
+Consolider les lecteurs existants : un état présenté par avion et par instant retardé, partagé par animation, effets, carte, fiche, réalisateur et radio. Journal borné avec identité de vol, type d’événement, temps accepté, provenance et confiance. Transitions persistantes et hystérésis : pas de faux toucher ni de notification répétée sur un relevé qui oscille. Initialiser un avion déjà configuré sans annoncer de faux déploiement. Pause, saut temporel et relecture doivent avoir une politique explicite de remise à zéro/rejeu.
+
+Événements : descente, entrée en approche, configuration volets, commande/mouvement/verrouillage du train, arrondi, toucher principal puis nez, spoilers, inverseurs, décélération, sortie de piste, taxi, arrêt ; au départ pushback/taxi lorsqu’établis, attente, alignement, mise en puissance estimée, course, rotation, envol, rentrée du train et des volets, montée ; remise de gaz et décollage interrompu. Ne pas annoncer V1, autorisation ATC réelle ou freinage mesuré sans donnée correspondante. La radio actuelle reste une mise en scène.
+
+Afficher une frise compacte limitée à l’événement présent et aux étapes utiles ; détails dépliables. Commande de train distincte de position actuelle et de verrouillage. Les informations déduites restent identifiables ; volets/N1/inverseurs actuels estimés, aucune prétention de télémétrie réelle. Anticipation depuis les observations futures disponibles dans le différé, bornée à leur couverture ; au-delà, estimation discrète, aucune promesse de séquence complète si la source manque.
+
+### AV3 — Effets contextuels et détails de mouvement
+
+Auditer d’abord les effets livrés sur A320, CRJ et Boeing, par conditions sèche/humide, proche/loin, vue Aile/Tour. Priorités proposées : fumée brève au vrai contact des roues, spray lié à l’eau de piste et au vent, condensation liée aux conditions/charge, souffle/miroitement thermique si le pipeline existant peut le recevoir proprement. Ni condensation permanente ni fumée systématique. Poussière seulement si surface et contexte connus.
+
+Détails à examiner par gréement : rotation et braquage des roues, amortisseurs au toucher, dérotation du nez, volets/slats progressifs selon type, spoilers, inverseurs, flexion des ailes et allumage des feux. Certaines animations existent déjà : compléter les canaux manquants et leurs profils, ne pas les réimplémenter. Vérifier que les effets restent attachés, occultés par l’avion et le décor, sans flash au changement de LOD/sujet. Coûts à mesurer avant d’adopter un nouveau passage thermique ; aucun budget gagné supposé.
+
+### AV4 — Réalisateur et son pilotés par les événements
+
+Utiliser AV2 pour préparer le plan avant rotation/toucher et garder l’action lisible : ne pas couper pendant le contact, la rentrée du train ou le déploiement des inverseurs. Éviter le gros plan indisponible ou masqué ; sélectionner selon taille apparente, visibilité et terrain. Garder le mouvement complet engagé. Une action secondaire enrichit le cadrage sans multiplier les coupes.
+
+Ambiance aéroport : distance et directivité des moteurs/inverseurs, contact pneus, roulement, pluie/vent ; mix radio qui laisse entendre les moments forts. Réutiliser l’audio spatial du trafic. Prévoir un mode spectateur calme et un mode spotter sans musique/annonces ajoutées.
+
+### AV5 — Propositions complémentaires
+
+- Relecture glissante d’un événement manqué pendant qu’un autre vol est suivi ; mémoire bornée, trafic/météo/horloge de relecture cohérents, indication claire du temps affiché. Plus complexe qu’un simple retour arrière de caméra.
+- Liste des moments à venir avec niveau de confiance et possibilité de réserver le prochain sujet ; résoudre ainsi les événements simultanés sans casser la séquence engagée.
+- Mode pédagogique optionnel expliquant l’action en une ligne, unités et vocabulaire adaptés ; aucune surcharge en mode cinéma.
+- Favoris de points spotter, aéroports et filtres de types/compagnies ; retour à un point de vue personnel et mode photo propre.
+- Météo sur les axes de piste : composante traversière, vent/rafales, visibilité et âge du METAR ; piste observée utilisée distincte d’une piste seulement suggérée par le vent.
+- Qualité du flux : zone mal couverte, âge des observations, début/fin de reconstruction ; si un avion disparaît, transition propre plutôt qu’immobilisation prolongée inexpliquée.
+
+### Ordre et critères proposés
+
+1. AV2 + version minimale AV1 : même avion sélectionné sur carte, fiche et caméra ; train/volets cohérents au même instant.
+2. AV3 : audit puis compléments des effets/gréements sur les familles livrées.
+3. AV4 : plans et mix audio déclenchés par les actions communes.
+4. AV5 : relecture et réservation des événements, puis personnalisation.
+
+Preuves à produire lors de l’implémentation : séquences arrivée/départ par type représenté, conditions humide/sèche, vue éloignée et rapprochée ; absence de doubles événements aux lacunes et sauts temporels ; occlusion et attaches des effets ; carte cliquable sans gêner le HUD ni le tactile ; comportement sans réseau cartographique. Mesurer séparément coût CPU carte, ressources et coût GPU des nouveaux effets sur les machines cibles. Analyse de code seulement à ce stade : aucun test, capture de prototype, campagne ou gain de qualité/performance nouveau revendiqué.
+
+
+### 28 novembre 21:31 UTC — AV1–AV3 livrés : carte, état présenté et effets coordonnés
+
+- **AV1 implémenté** : `ui/airportmap.ts`, Canvas persistant à 10 Hz maximum et DPR ≤2, réseau réel existant + pistes de repli, points d’attente/stands, silhouettes, sujet ambre, trace récente et indicateur hors cadre ; zoom, déplacement, recentrage, filtre sol, repli (initial sur écran bas). Sélection via `airportFollow`, alternative accessible par les listes. Étiquettes désencombrées et espace réservé entre carte et fiche ; télémétrie avant journal, détails scrollables. Géométrie mise en cache à changement du réseau/code. Les terminaux/polygones et une orientation suivant l’axe ne sont pas ajoutés.
+- **AV2 implémenté** : `trafficPresentation` prépare tous les avions au temps retardé dessiné ; lecteurs de gréement, effets, son, fiche et télémétrie TARS réutilisent la configuration. `traffic/events.ts` conserve 12 événements estimés par avion, trois visibles : phases stabilisées 0,6 s, rotation, envol, toucher stabilisé 0,2 s, abaissement du nez, train commandé/arrivé, volets en mouvement/en position, spoilers, inverseurs, remise de gaz/décollage interrompu. Initialisation silencieuse, absence de doublon au même instant, remise à zéro au retour temporel ou lacune >20 s. Un événement par trajet de volets, pas à chaque degré. Les effets réinitialisent leur mémoire de contact aux mêmes sauts.
+- **AV3 amélioré** : positions d’actionneurs communes aux A320/FGAddon et aux attaches d’effets. Volets à vitesse estimée par famille (15/22/30/35 s pour un trajet complet), slats et inverseurs A320 mappés aux positions communes ; N1 et inverseurs progressifs également dans les effets/audio. Condensation calculée avec vitesse air, charge alaire de la famille et charge en virage ; spray avec vitesse sol et roues chargées uniquement. Pas de fumée de toucher au premier affichage d’un avion déjà roulant. Vitesse verticale des effets sur la normale WGS84. Attaches/occlusion existantes préservées ; aucune passe thermique ni nouvelle géométrie générale ajoutée.
+- **Preuves** : 109 tests ciblés, 38 056 assertions, zéro échec ; trois scénarios e2e Airport passent (fichier complet : 76 assertions) : clic sur silhouette Canvas et suivi partagé, carte rendue/sujet cohérent, absence de chevauchement carte/fiche, quatre Boeing, douze modes caméra, replay départ SWR46K et arrivée BAW93DU avec un seul toucher et configuration partagée. Replays A320 représentatifs, type absent des relevés. Recontrôles ciblés après ajustements de présentation/horloge. TypeScript/Biome et 86 shaders passent. Rapports locaux `20261128-212724-MacBook-Pro-de-olivier` (complet), `20261128-212900-MacBook-Pro-de-olivier` (recontrôle arrivée/départ).
+- **Limites** : configuration et événements estimés, pas des commandes ADS-B reçues ; charge/angles par profils visuels, pas données certifiées. Météo de surface utilisée pour l’humidité/pluie ; stockage d’eau sur la piste non ajouté. Pas de nouveau miroitement thermique, replay utilisateur, réservation de sujet ni nouveau montage réalisateur AV4/AV5. Aucun coût CPU/GPU mesuré ni certification de qualité/cadence globale revendiquée. Décor incomplet signalé sur certaines captures, hors de ce lot.

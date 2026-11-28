@@ -103,6 +103,10 @@ and Departure — in ICAO English, through the radio's band (Settings › Voices
 
 Auto and Cinema keep one aircraft for its complete available sequence: approach, touchdown, braking, then stop or runway exit followed by 12 s of taxi; lineup, waiting, acceleration, rotation and climb (up to 1,200 m AGL or 60 s airborne). Other imminent events wait for this sequence to finish. Next and manual selection override it. At a sequence boundary, an aligned departure takes priority over a distant final. Aborted takeoffs and go-arounds are followed before release. Coverage depends on available observations; a missing beginning is not replayed.
 
+The Canvas airport plan shows runways and, where available, taxiways, holding points and stands. Click an aircraft glyph to pin the same follow action as the lists. Wheel or +/− zooms, drag pans, ⌖ recenters, Ground filters and the arrow folds the plan. The filmed subject is amber, with a recent trace and an offscreen marker. Short displays start with the plan folded. Missing ground networks fall back to runways only.
+
+The flight card shows estimated animated configuration (gear, flaps, reverse) and its last three actions. Phase changes are stabilized; time seeks or gaps over 20 s initialize a new silent journal. These states describe visual reconstruction, not commands received from the crew.
+
 The panel shows real airport weather and its METAR. Airport mode uses that weather for aircraft attitudes
 and restores your previous weather selection on exit. Observed flights have priority; inferred segments
 are labelled Reconstructed and supplemental aircraft Synthetic. The Supplemental traffic button enables

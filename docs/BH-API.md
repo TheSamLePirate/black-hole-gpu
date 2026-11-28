@@ -462,7 +462,7 @@ its own panel (the queues, the card of the one filmed) and its broadcast caption
 - `activity(enabled?: boolean)` → `{ active, code?, enabled, network, weather, aircraft }` : lit l'expérience
   aéroport ; active/désactive les mouvements complémentaires seulement. Réseau `osm|tiles|null`, météo avec
   source/bulletin/vent ; chaque avion donne `id`, `type`, `source` (`observed|reconstructed|synthetic`), phase,
-  `crabDeg`, vitesse dans l'air [m/s], âge des données [s]. `state().experience` donne le même état et
+  `crabDeg`, vitesse dans l'air [m/s], âge des données [s]. `presentation` contient `{ at, estimated:true, gear, gearWanted, flap, spoiler, reverse, n1, events:[{key,at,estimated}] }` : temps retardé en secondes Unix ; positions normalisées 0…1, N1 en %, événements estimés bornés à 12, remis à zéro aux sauts temporels/lacunes >20 s. `state().experience` donne le même état et
   `state().queue[].provenance` distingue les mouvements. L'outil TARS `airport_activity` utilise la même action.
 - Pendant ce mode, la météo réelle fait autorité ; l'ancien préréglage est restauré à la sortie. Le vent en
   altitude est un profil estimé à partir du vent de surface, pas une observation ADS-B.

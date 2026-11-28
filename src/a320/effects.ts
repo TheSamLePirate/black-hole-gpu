@@ -22,6 +22,8 @@ export interface FxSource {
 
 /** A frame's figures. */
 export interface FxIn {
+  /** First view of an already rolling aircraft is not a new tyre contact. */
+  primeContacts?: boolean;
   dt: number;
   /** the lift coefficient, the air's density [kg/m³] and temperature [K], the airspeed [m/s], the relative
    *  humidity 0…1, the flaps' angle [deg] */
@@ -138,7 +140,7 @@ export class A320Fx {
     const L = i.legs;
     for (let k = 0; k < 3; k++) {
       const now = L?.[k] ?? 0;
-      if (now > 0 && (this.last[k] ?? 0) <= 0 && i.gs > 25) {
+      if (!i.primeContacts && now > 0 && (this.last[k] ?? 0) <= 0 && i.gs > 25) {
         const hard = 0.75 + 0.25 * smooth(0.4, 2.5, -i.vz);
         this.spin[k] = { t: k === 0 ? 0.4 : 0.8, str: smooth(25, 70, i.gs) * hard * (k === 0 ? 0.5 : 1) };
       }
@@ -154,7 +156,10 @@ export class A320Fx {
       const w = smooth(0.02, 0.4, i.wet);
       const sp = w * smooth(15, 55, i.gs);
       if (sp > 0.01)
-        LEGS.forEach((p, k) => out.push({ key: `a320w${k}`, q: [p[0], p[1] + 0.15, p[2] - 1.2], kind: 7, str: sp * (k === 0 ? 0.6 : 1) }));
+        LEGS.forEach((p, k) => {
+          if (i.legs && !(i.legs[k]! > 0)) return;
+          out.push({ key: `a320w${k}`, q: [p[0], p[1] + 0.15, p[2] - 1.2], kind: 7, str: sp * (k === 0 ? 0.6 : 1) });
+        });
       i.engines.forEach((e, k) => {
         const r = w * smooth(0.3, 0.9, e.rev) * smooth(10, 35, i.gs) * smooth(40, 75, e.n1);
         const x = k === 0 ? INLET_X : -INLET_X;

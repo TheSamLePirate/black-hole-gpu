@@ -103,6 +103,10 @@ toucher ou l'envol.
 
 Auto et Cinéma conservent le même avion pendant la séquence : approche, toucher, freinage puis arrêt ou sortie de piste suivie de 12 s de taxi ; alignement, attente, accélération, rotation et montée (jusqu’à 1 200 m sol ou 60 s en l’air). Un autre mouvement imminent attend la fin de cette séquence. « Suivant » et le choix manuel d’un avion gardent la priorité. Un départ aligné est préféré à une finale lointaine lors du choix suivant. Une interruption de décollage et une remise de gaz sont accompagnées avant de rendre la main. Le suivi dépend des observations disponibles ; il ne recrée pas un début de vol absent.
 
+Le plan Canvas intégré au HUD montre les pistes et, si disponibles, taxiways, points d’attente et stands. Cliquer une silhouette épingle le même suivi que les listes. Molette ou +/− pour zoomer, glisser pour déplacer, ⌖ pour recentrer, Sol pour filtrer, flèche pour replier. Le sujet filmé est ambre ; sa trace récente et un indicateur hors cadre facilitent son repérage. Sur écran bas, le plan démarre replié. Sans réseau détaillé, seules les pistes sont dessinées.
+
+La fiche montre la configuration animée estimée (train, volets, inverseurs) et les trois dernières actions. Les phases sont stabilisées avant notification ; un saut temporel ou une lacune de plus de 20 s réinitialise ce journal sans inventer les actions manquées. Ces actions et pourcentages décrivent la reconstruction visuelle, pas une télémétrie de commandes reçue de l’équipage.
+
 L'heure du jeu est réglée sur l'instant du trafic dessiné, donc la lumière est celle du lieu.
 
 **Sa radio** (`src/traffic/atc.ts`) : la tour et les équipages se parlent à chaque mouvement, en anglais OACI et en bande radio
