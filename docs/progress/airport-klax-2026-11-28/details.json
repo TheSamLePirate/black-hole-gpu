@@ -1,0 +1,500 @@
+{
+  "common": {
+    "pairedPolls": 21,
+    "maxPairTimeDifferenceSeconds": 5.313,
+    "relay": {
+      "aircraftPerPoll": {
+        "n": 21,
+        "p50": 72,
+        "p95": 76,
+        "max": 78
+      },
+      "groundPerPoll": {
+        "n": 21,
+        "p50": 11,
+        "p95": 16,
+        "max": 16
+      }
+    },
+    "direct": {
+      "aircraftPerPoll": {
+        "n": 21,
+        "p50": 104,
+        "p95": 111,
+        "max": 112
+      },
+      "groundPerPoll": {
+        "n": 21,
+        "p50": 34,
+        "p95": 37,
+        "max": 39
+      }
+    }
+  },
+  "coverage": {
+    "relay": {
+      "records": 927,
+      "fields": {
+        "alt": 927,
+        "baro": 1,
+        "cat": 927,
+        "cs": 904,
+        "gnd": 927,
+        "gs": 927,
+        "hdg": 0,
+        "id": 927,
+        "lat": 927,
+        "lon": 927,
+        "reg": 0,
+        "roll": 0,
+        "src": 927,
+        "t": 927,
+        "trk": 927,
+        "type": 0,
+        "vs": 927
+      }
+    },
+    "direct": {
+      "records": 2036,
+      "fields": {
+        "alert": 1811,
+        "alt_baro": 2036,
+        "alt_geom": 1544,
+        "baro_rate": 1480,
+        "category": 2025,
+        "dbFlags": 213,
+        "dir": 2036,
+        "dst": 2036,
+        "emergency": 1733,
+        "flight": 2012,
+        "geom_rate": 1322,
+        "gs": 2036,
+        "gva": 1491,
+        "hex": 2036,
+        "lat": 2036,
+        "lon": 2036,
+        "mag_heading": 63,
+        "messages": 2036,
+        "mlat": 2036,
+        "nac_p": 2010,
+        "nac_v": 1916,
+        "nav_altitude_fms": 42,
+        "nav_altitude_mcp": 581,
+        "nav_heading": 425,
+        "nav_modes": 270,
+        "nav_qnh": 675,
+        "nic": 2036,
+        "nic_baro": 1494,
+        "r": 2001,
+        "rc": 2036,
+        "rssi": 2036,
+        "sda": 1860,
+        "seen": 2036,
+        "seen_pos": 2036,
+        "sil": 2010,
+        "sil_type": 2034,
+        "spi": 1811,
+        "squawk": 1717,
+        "t": 1943,
+        "tas": 19,
+        "tisb": 2036,
+        "track": 1649,
+        "true_heading": 350,
+        "type": 2036,
+        "version": 1664,
+        "wd": 19,
+        "ws": 19
+      }
+    }
+  },
+  "replays": [
+    {
+      "label": "UAL1962-direct",
+      "frames": 318,
+      "first": {
+        "t": 1795902191.826,
+        "p": [
+          -2518605.305986561,
+          -4659970.2094125785,
+          3540815.7529427814
+        ],
+        "v": [
+          -51.35876022716928,
+          22.18720578994965,
+          -7.28276887114094
+        ],
+        "gnd": true,
+        "over": 0,
+        "msl": 30.711458885595945,
+        "phase": "takeoff",
+        "mesh": "a320t",
+        "type": "",
+        "gear": 1,
+        "pitch": 0,
+        "bank": 0,
+        "runway": {
+          "key": "KLAX:KLAX 7L<",
+          "a": 968.5265891470538,
+          "c": -2.9783572989020826,
+          "pull": 1
+        },
+        "provenance": "observed",
+        "lat": 33.938820629821336,
+        "lon": -118.39018849780581,
+        "speed3DKt": 109.66864291053348,
+        "speedKt": 109.66864291053346,
+        "alongM": 968.5000504643687,
+        "crossM": 0.13391097904327864
+      },
+      "last": {
+        "t": 1795902223.5259697,
+        "p": [
+          -2521047.1257594633,
+          -4659098.756101802,
+          3540707.51326276
+        ],
+        "v": [
+          -94.2248585441844,
+          28.862212548314435,
+          0.12082490374719185
+        ],
+        "gnd": false,
+        "over": 267.35995214776995,
+        "msl": 298.0714110334177,
+        "phase": "climb",
+        "mesh": "a320t",
+        "type": "",
+        "gear": 0,
+        "pitch": 0.22671252159059233,
+        "bank": -0.0012258956568693155,
+        "runway": {
+          "key": "KLAX:KLAX 7L<",
+          "a": 3549.5939730044975,
+          "c": 11.240440112610997,
+          "pull": 0.6606244009881757
+        },
+        "provenance": "observed",
+        "lat": 33.93602300362151,
+        "lon": -118.4179037976716,
+        "speed3DKt": 191.558775369033,
+        "speedKt": 188.9493520486593,
+        "alongM": 3549.5676904293796,
+        "crossM": 3.8323249128519024
+      },
+      "firstAirTime": 1795902199.9259923,
+      "groundFrames": 81,
+      "phases": [
+        "takeoff",
+        "climb",
+        "cruise",
+        "landing"
+      ],
+      "provenances": [
+        "observed"
+      ],
+      "checkpoints": [
+        {
+          "sourceTime": 1795902199.826,
+          "renderTime": 1795902199.8259923,
+          "deltaTimeSeconds": -0.00000762939453125,
+          "positionDifferenceM": 43.34018340303113,
+          "altitudeDifferenceM": null,
+          "sourceGround": true,
+          "renderGround": true,
+          "sourceSpeedKt": 131,
+          "renderSpeedKt": 136.75097519024365,
+          "render3DSpeedKt": 136.75097524707255,
+          "renderCross25RM": 0.11103962136907342,
+          "renderAlong25RM": 1476.0128461033976,
+          "provenance": "observed"
+        },
+        {
+          "sourceTime": 1795902215.611,
+          "renderTime": 1795902215.6259773,
+          "deltaTimeSeconds": 0.014977216720581055,
+          "positionDifferenceM": 70.6715540042577,
+          "altitudeDifferenceM": -10.05062042055846,
+          "sourceGround": false,
+          "renderGround": false,
+          "sourceSpeedKt": 177.1,
+          "renderSpeedKt": 181.87107384803332,
+          "render3DSpeedKt": 184.3997566187332,
+          "renderCross25RM": 0.05172367399032396,
+          "renderAlong25RM": 2792.2283052044304,
+          "provenance": "observed"
+        }
+      ]
+    },
+    {
+      "label": "UAL1962-relay",
+      "frames": 318,
+      "first": {
+        "t": 1795902191.826,
+        "p": [
+          -2518313.6795779904,
+          -4660102.981722474,
+          3540848.23512363
+        ],
+        "v": [
+          -83.86045684783817,
+          38.5241459848002,
+          -8.961715985996955
+        ],
+        "gnd": false,
+        "over": 5.033051567138178e-11,
+        "msl": 30.71145888661647,
+        "phase": "landing",
+        "mesh": "a320t",
+        "type": "",
+        "gear": 1,
+        "pitch": 0.056840329119461463,
+        "bank": 0,
+        "runway": {
+          "key": "KLAX:KLAX 7L<",
+          "a": 646.455665195327,
+          "c": -6.099299673707115,
+          "pull": 1
+        },
+        "provenance": "reconstructed",
+        "lat": 33.939173545146836,
+        "lon": -118.38673062367363,
+        "speed3DKt": 180.23341704830847,
+        "speedKt": 180.23339609099597,
+        "alongM": 646.4290934090001,
+        "crossM": 0.14842529815312844
+      },
+      "last": {
+        "t": 1795902223.5259697,
+        "p": [
+          -2521081.624024464,
+          -4659081.512650384,
+          3540702.3664628183
+        ],
+        "v": [
+          -89.65950835818781,
+          28.108994075550335,
+          -0.46606573597026
+        ],
+        "gnd": false,
+        "over": 265.5268182363635,
+        "msl": 296.23827712288676,
+        "phase": "climb",
+        "mesh": "a320t",
+        "type": "",
+        "gear": 0,
+        "pitch": 0.22045187600297636,
+        "bank": 0,
+        "runway": {
+          "key": "KLAX:KLAX 7L<",
+          "a": 3588.457995653741,
+          "c": 10.823042530694579,
+          "pull": 0.6693312467291263
+        },
+        "provenance": "reconstructed",
+        "lat": 33.935978206337744,
+        "lon": -118.41832071609497,
+        "speed3DKt": 182.65080565482714,
+        "speedKt": 180.4232089636073,
+        "alongM": 3588.431701255594,
+        "crossM": 3.5946843719560775
+      },
+      "firstAirTime": 1795902191.826,
+      "groundFrames": 0,
+      "phases": [
+        "landing",
+        "climb"
+      ],
+      "provenances": [
+        "reconstructed"
+      ],
+      "checkpoints": []
+    },
+    {
+      "label": "VIR7B-direct",
+      "frames": 322,
+      "first": {
+        "t": 1795902173.4759998,
+        "p": [
+          -2519453.172813029,
+          -4658600.878150032,
+          3542007.3239177107
+        ],
+        "v": [
+          -66.91497589765255,
+          29.98847401850332,
+          -8.100337100118365
+        ],
+        "gnd": true,
+        "over": 0,
+        "msl": 31.303342174900145,
+        "phase": "landing",
+        "mesh": "a320t",
+        "type": "A35K",
+        "gear": 1,
+        "pitch": 0,
+        "bank": 0,
+        "runway": {
+          "key": "KLAX:KLAX 6L<",
+          "a": 311.94955172579796,
+          "c": -2.9484657205247977,
+          "pull": 1
+        },
+        "provenance": "observed",
+        "lat": 33.95176629696952,
+        "lon": -118.40530123572216,
+        "speed3DKt": 143.40445059648846,
+        "speedKt": 143.40445059648846,
+        "alongM": 2180.6197366902124,
+        "crossM": 1595.3013348844943
+      },
+      "last": {
+        "t": 1795902205.5759692,
+        "p": [
+          -2520857.9578852886,
+          -4657960.746020484,
+          3541850.6522892597
+        ],
+        "v": [
+          -18.543606896115733,
+          8.452200921248226,
+          -2.0696086002415437
+        ],
+        "gnd": true,
+        "over": 0,
+        "msl": 31.303342174484285,
+        "phase": "landing",
+        "mesh": "a320t",
+        "type": "A35K",
+        "gear": 1,
+        "pitch": 0,
+        "bank": 0,
+        "runway": {
+          "key": "KLAX:KLAX 6L<",
+          "a": 1863.638777576653,
+          "c": -10.808518514851272,
+          "pull": 1
+        },
+        "provenance": "observed",
+        "lat": 33.950063833743386,
+        "lon": -118.42196275365086,
+        "speed3DKt": 39.817464132469055,
+        "speedKt": 39.8174641150563,
+        "alongM": 3732.308993463737,
+        "crossM": 1595.3690928651363
+      },
+      "firstAirTime": null,
+      "groundFrames": 322,
+      "phases": [
+        "landing"
+      ],
+      "provenances": [
+        "observed"
+      ],
+      "checkpoints": [
+        {
+          "sourceTime": 1795902185.4759998,
+          "renderTime": 1795902185.4759884,
+          "deltaTimeSeconds": -0.000011444091796875,
+          "positionDifferenceM": 17.620012924255978,
+          "altitudeDifferenceM": -19.711979780417778,
+          "sourceGround": false,
+          "renderGround": true,
+          "sourceSpeedKt": 115.9,
+          "renderSpeedKt": 112.44648653139272,
+          "render3DSpeedKt": 112.446486576141,
+          "renderCross25RM": 1595.3364396536108,
+          "renderAlong25RM": 2984.2650663196832,
+          "provenance": "observed"
+        },
+        {
+          "sourceTime": 1795902197.6009998,
+          "renderTime": 1795902197.5759768,
+          "deltaTimeSeconds": -0.02502298355102539,
+          "positionDifferenceM": 13.5739061675266,
+          "altitudeDifferenceM": null,
+          "sourceGround": true,
+          "renderGround": true,
+          "sourceSpeedKt": 61.5,
+          "renderSpeedKt": 62.47706036778593,
+          "render3DSpeedKt": 62.47706039433406,
+          "renderCross25RM": 1595.360121594441,
+          "renderAlong25RM": 3526.7383763743364,
+          "provenance": "observed"
+        }
+      ]
+    }
+  ],
+  "depGate": {
+    "gapSeconds": 15.785000085830688,
+    "distanceAlongM": 1430.1501613753428,
+    "speed0Mps": 67.39216400000001,
+    "speed1Mps": 91.1080324,
+    "accelerationStart": 5.817317719863606,
+    "accelerationEnd": -2.812456361479658,
+    "limitMps2": 4,
+    "accepted": false,
+    "heightOverRest": 144.2208875487744,
+    "groundRestAssumption": "published runway-end average MSL + shipped geoid + 3.9m representative wheel rest; not renderer ground truth"
+  },
+  "defects": {
+    "geoidAtKLAX": -35.805014399999976,
+    "traceDatum": {
+      "inputAltitudeMSL": 1000,
+      "outputAltitude": 1000,
+      "outputBaro": null,
+      "expectedEllipsoid": 964.1949856,
+      "currentEllipsoid": 1000,
+      "datumDifferenceM": 35.805014400000005
+    },
+    "surfaceVehicle": {
+      "id": "a53b77",
+      "callsign": "B07",
+      "category": "C2",
+      "records": 13,
+      "model": "a320t"
+    },
+    "lowQualityLastDeparture": {
+      "hex": "a657f4",
+      "type": "adsb_icao",
+      "flight": "DAL1647 ",
+      "r": "N508DA",
+      "t": "A21N",
+      "alt_baro": 150,
+      "alt_geom": 25,
+      "gs": 68.5,
+      "track": 262.88,
+      "true_heading": 261.56,
+      "geom_rate": 64,
+      "category": "A3",
+      "lat": 33.949383,
+      "lon": -118.409672,
+      "nic": 8,
+      "rc": 186,
+      "seen_pos": 1.571,
+      "version": 2,
+      "nac_p": 0,
+      "nac_v": 0,
+      "sil": 0,
+      "sil_type": "perhour",
+      "sda": 3,
+      "alert": 0,
+      "spi": 0,
+      "mlat": [],
+      "tisb": [
+        "callsign",
+        "alt_geom",
+        "track",
+        "geom_rate",
+        "nac_p",
+        "nac_v",
+        "sil",
+        "sil_type"
+      ],
+      "messages": 711,
+      "seen": 0.1,
+      "rssi": -15.7,
+      "dst": 0.421,
+      "dir": 349.3
+    }
+  }
+}

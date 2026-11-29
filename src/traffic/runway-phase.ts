@@ -264,6 +264,8 @@ export function phaseOf(
     if (prev === "landing" && M && M.w > 0.5) return "landing";
     return "taxi";
   }
+  // Preserve an observed departure through sparse vertical-rate reports at rotation.
+  if ((prev === "takeoff" || prev === "climb") && s.vu >= -R.sink && s.gs > R.rollGs) return "climb";
   // (just over its runway, not climbing: flaring, rolled out)
   if (M && M.w > 0.5 && M.a > -60 && M.a < M.way.len && s.over < R.rollHigh && s.vu < R.rollClimb && prev !== "takeoff" && prev !== "climb")
     return "landing";

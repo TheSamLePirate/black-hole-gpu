@@ -1,0 +1,47 @@
+bun test v1.3.14 (0d9b296a)
+
+tests/traffic-audit.test.ts:
+(pass) audit disabled witness and one accepted sample per aircraft/second [0.44ms]
+(pass) audit bounded queue reports loss and reset clears it [1.02ms]
+
+tests/traffic-selection.test.ts:
+(pass) airport subject keeps a bounded mesh/light slot despite a crowded apron and long distance [4.57ms]
+(pass) effects follow each mesh's wing, wheels and rear or underwing engines [0.73ms]
+(pass) articulated A320 light anchors match the shipped rig's own lamps [131.02ms]
+
+tests/airport-view.test.ts:
+(pass) the airport's director > the lens frames the aircraft: its length a share of the field, within limits [0.31ms]
+(pass) the airport's director > Auto by the phase: the tower far out, the chase on final, the threshold on short final, the touchdown zone, the chase rolling out [0.43ms]
+  tower@-80.0 → chase@-40.0 → threshold@-18.0 → touchdown@-6.0 → chase@8.0; the aircraft at 64 % of the half field off the centre at worst; the shortest shot 12.0 s
+(pass) the airport's director > Auto filming a landing at 30 images a second: the aircraft in the frame every image, each shot held 3 s, the ground cameras on one side [33.59ms]
+  drone@-150 → chase@-140 → drone@-127 → chase@-114 → tower@-104 → drone@-94 → tower@-84 → drone@-73 → tower@-61 → wing@-53 → tower@-47 → wing@-40 → chase@-33 → wing@-26 → threshold@-18 → touchdown@-6 → chase@8 → tower@15; worst 63 %, shortest 6.3 s
+(pass) the airport's director > Cinema filming a landing (V9): its shots drawn by turns — four at least, never the same twice running, each 3 s at least —, the threshold and the touchdown never missed, the aircraft in the frame [30.23ms]
+  tower: the aircraft at 29 % of the half field off the centre at worst
+  threshold: the aircraft at 57 % of the half field off the centre at worst
+  touchdown: the aircraft at 64 % of the half field off the centre at worst
+  rotation: the aircraft at 73 % of the half field off the centre at worst
+  climbout: the aircraft at 6 % of the half field off the centre at worst
+  lineup: the aircraft at 57 % of the half field off the centre at worst
+  wing: the aircraft at 36 % of the half field off the centre at worst
+  chase: the aircraft at 13 % of the half field off the centre at worst
+  drone: the aircraft at 22 % of the half field off the centre at worst
+(pass) the airport's director > each shot on its own: the aircraft framed from far final to the rollout [98.04ms]
+(pass) the airport's director > none landing: the tower looking down the approach [1.29ms]
+(pass) the airport's arrivals > its seconds to touchdown: by the way left far out, by its height and sink close in [0.70ms]
+  rolling TEST 09 -5 s · near TEST 09 40 s · far TEST 09 125 s
+(pass) the airport's arrivals > those on final by their seconds to touchdown, one rolling out; a departure, one off the axis, one too high, one passing over: left out [1.70ms]
+  climb -15 s · roll 17 s · lined 50 s
+(pass) the airport's arrivals > the departures (PLAN-AEROPORT-AAA V7): lined up still, rolling for the take-off, climbing out — by their seconds to lift-off; a landing's rollout, one taxiing across, an arrival: left out [1.46ms]
+(pass) automatic cameras change view when obstructed, manual cameras stay selected [0.27ms]
+(pass) the director prioritises imminent runway events, not a departure waiting for clearance [0.22ms]
+(pass) complete airport sequences > an arrival stays selected through slowdown and a taxiway turn, then releases after taxi [0.47ms]
+(pass) complete airport sequences > arrival stop is held, missing traffic is released, and go-around is followed [0.12ms]
+(pass) complete airport sequences > departure waits aligned, rolls, rotates and keeps the climb despite leaving the queue [0.12ms]
+(pass) complete airport sequences > next sequence catches urgent events, otherwise an aligned departure before a distant final [0.25ms]
+(pass) complete airport sequences > Auto and Cinema show the aligned aircraft, its roll, rotation and climb in order [0.31ms]
+(pass) complete airport sequences > moving-camera composition is invariant to aircraft translation and respects the runway side [6.18ms]
+
+ 22 pass
+ 0 fail
+ 1057 expect() calls
+Ran 22 tests across 3 files. [1460.00ms]

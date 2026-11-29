@@ -1,0 +1,5370 @@
+{
+  "surfaceCategories": [
+    {
+      "id": "a586be",
+      "category": "C2",
+      "type": "",
+      "cs": "B10",
+      "gameSamples": 284
+    },
+    {
+      "id": "ac5288",
+      "category": "C2",
+      "type": "",
+      "cs": "B03",
+      "gameSamples": 448
+    },
+    {
+      "id": "a55f3f",
+      "category": "C2",
+      "type": "",
+      "cs": "B08",
+      "gameSamples": 255
+    }
+  ],
+  "rawFieldCoverage": {
+    "states": 4718,
+    "source:adsb.lol": 4718,
+    "present:reg": 4492,
+    "present:type": 4389,
+    "present:cat": 4589,
+    "present:hdg": 661,
+    "present:roll": 0,
+    "present:rate": 0,
+    "present:baro": 74,
+    "category:A5": 240,
+    "within45km": 1914,
+    "category:A3": 1279,
+    "category:": 129,
+    "category:A7": 378,
+    "category:A1": 2185,
+    "category:A2": 445,
+    "category:C2": 24,
+    "category:A6": 25,
+    "category:A4": 13
+  },
+  "rawAgeSeconds": {
+    "p50": 15.341000080108643,
+    "p95": 28.521999835968018,
+    "max": 75.93299984931946
+  },
+  "sourceGroundTransitions": [
+    {
+      "id": "a7b7fb",
+      "cs": "LXJ597",
+      "distanceKLAXkm": 29.965736115567942,
+      "kind": "air-to-ground",
+      "gapSeconds": 30.437999963760376,
+      "before": {
+        "id": "a7b7fb",
+        "cs": "LXJ597",
+        "reg": "N597FX",
+        "type": "CL35",
+        "cat": "A2",
+        "lat": 34.216919,
+        "lon": -118.49108,
+        "alt": 228.60000000000002,
+        "gs": 64.4598332,
+        "trk": 175.88,
+        "hdg": null,
+        "vs": -3.5763200000000004,
+        "roll": null,
+        "rate": null,
+        "gnd": false,
+        "t": 1795911575.734,
+        "src": "adsb.lol"
+      },
+      "after": {
+        "id": "a7b7fb",
+        "cs": "LXJ597",
+        "reg": "N597FX",
+        "type": "CL35",
+        "cat": "A2",
+        "lat": 34.203312,
+        "lon": -118.489763,
+        "alt": 0,
+        "gs": 19.806094,
+        "trk": 175.36,
+        "hdg": 174.38,
+        "vs": -0.65024,
+        "roll": null,
+        "rate": null,
+        "gnd": true,
+        "t": 1795911606.172,
+        "src": "adsb.lol"
+      },
+      "gameAtAfter": {
+        "drawnTime": 1795911606.237,
+        "wall": 1795911726253,
+        "phase": "taxi",
+        "gnd": true,
+        "provenance": "observed",
+        "filmed": false,
+        "msl": 233.25166990856866,
+        "over": 0,
+        "speed": 20.6453614356627
+      },
+      "matchingGameTransitions": [
+        {
+          "id": "a7b7fb",
+          "cs": "LXJ597",
+          "fromGround": false,
+          "drawnTime": 1795911606.237,
+          "wall": 1795911726253,
+          "phase": "taxi",
+          "gnd": true,
+          "provenance": "observed",
+          "filmed": false,
+          "msl": 233.25166990856866,
+          "over": 0,
+          "speed": 20.6453614356627
+        }
+      ]
+    },
+    {
+      "id": "ab1557",
+      "cs": "N813JP",
+      "distanceKLAXkm": 30.162632670731103,
+      "kind": "air-to-ground",
+      "gapSeconds": 27.513999938964844,
+      "before": {
+        "id": "ab1557",
+        "cs": "N813JP",
+        "reg": "N813JP",
+        "type": "S22T",
+        "cat": "A1",
+        "lat": 34.21124,
+        "lon": -118.490524,
+        "alt": 205.74,
+        "gs": 38.686188800000004,
+        "trk": 175.43,
+        "hdg": null,
+        "vs": -1.6256,
+        "roll": null,
+        "rate": null,
+        "gnd": false,
+        "t": 1795911319.459,
+        "src": "adsb.lol"
+      },
+      "after": {
+        "id": "ab1557",
+        "cs": "N813JP",
+        "reg": "N813JP",
+        "type": "S22T",
+        "cat": "A1",
+        "lat": 34.205051,
+        "lon": -118.490183,
+        "alt": 0,
+        "gs": 14.147210000000001,
+        "trk": 189.78,
+        "hdg": 191.25,
+        "vs": 0,
+        "roll": null,
+        "rate": null,
+        "gnd": true,
+        "t": 1795911346.973,
+        "src": "adsb.lol"
+      },
+      "gameAtAfter": {
+        "drawnTime": 1795911347.197,
+        "wall": 1795911467226,
+        "phase": "taxi",
+        "gnd": true,
+        "provenance": "observed",
+        "filmed": false,
+        "msl": 234.00008975868232,
+        "over": 0,
+        "speed": 13.083721579769923
+      },
+      "matchingGameTransitions": [
+        {
+          "id": "ab1557",
+          "cs": "N813JP",
+          "fromGround": false,
+          "drawnTime": 1795911347.197,
+          "wall": 1795911467226,
+          "phase": "taxi",
+          "gnd": true,
+          "provenance": "observed",
+          "filmed": false,
+          "msl": 234.00008975868232,
+          "over": 0,
+          "speed": 13.083721579769923
+        }
+      ]
+    },
+    {
+      "id": "a214bd",
+      "cs": "",
+      "distanceKLAXkm": 31.578908272204593,
+      "kind": "ground-to-air",
+      "gapSeconds": 534.9679999351501,
+      "before": {
+        "id": "a214bd",
+        "cs": "N233ME",
+        "reg": "N233ME",
+        "type": "C82S",
+        "cat": "A1",
+        "lat": 34.218933,
+        "lon": -118.492636,
+        "alt": 0,
+        "gs": 4.7328848,
+        "trk": 354.38,
+        "hdg": null,
+        "vs": 0,
+        "roll": null,
+        "rate": null,
+        "gnd": true,
+        "t": 1795911297.148,
+        "src": "adsb.lol"
+      },
+      "after": {
+        "id": "a214bd",
+        "cs": "",
+        "reg": "N233ME",
+        "type": "C82S",
+        "cat": "A1",
+        "lat": 34.21799,
+        "lon": -118.491154,
+        "alt": 243.84,
+        "baro": true,
+        "gs": 4.5271072000000006,
+        "trk": 143.44,
+        "hdg": null,
+        "vs": 0,
+        "roll": null,
+        "rate": null,
+        "gnd": false,
+        "t": 1795911832.116,
+        "src": "adsb.lol"
+      },
+      "gameAtAfter": {
+        "drawnTime": 1795911832.1878004,
+        "wall": 1795911952213,
+        "phase": "cruise",
+        "gnd": false,
+        "provenance": "observed",
+        "filmed": false,
+        "msl": 243.89924038401085,
+        "over": 0,
+        "speed": 4.721056175404655
+      },
+      "matchingGameTransitions": [
+        {
+          "id": "a214bd",
+          "cs": "N233ME",
+          "fromGround": true,
+          "drawnTime": 1795911832.1878004,
+          "wall": 1795911952213,
+          "phase": "cruise",
+          "gnd": false,
+          "provenance": "observed",
+          "filmed": false,
+          "msl": 243.89924038401085,
+          "over": 0,
+          "speed": 4.721056175404655
+        }
+      ]
+    },
+    {
+      "id": "aa77b3",
+      "cs": "N7738Y",
+      "distanceKLAXkm": 30.602796992999817,
+      "kind": "ground-to-air",
+      "gapSeconds": 281.4389998912811,
+      "before": {
+        "id": "aa77b3",
+        "cs": "N7738Y",
+        "reg": "N7738Y",
+        "type": "PA30",
+        "cat": "A1",
+        "lat": 34.219231,
+        "lon": -118.492425,
+        "alt": 0,
+        "gs": 0,
+        "trk": 0,
+        "hdg": null,
+        "vs": 0,
+        "roll": null,
+        "rate": null,
+        "gnd": true,
+        "t": 1795911189.562,
+        "src": "adsb.lol"
+      },
+      "after": {
+        "id": "aa77b3",
+        "cs": "N7738Y",
+        "reg": "N7738Y",
+        "type": "PA30",
+        "cat": "A1",
+        "lat": 34.209091,
+        "lon": -118.490408,
+        "alt": 274.32,
+        "gs": 41.7728528,
+        "trk": 176.47,
+        "hdg": null,
+        "vs": 6.5024,
+        "roll": null,
+        "rate": null,
+        "gnd": false,
+        "t": 1795911471.001,
+        "src": "adsb.lol"
+      },
+      "gameAtAfter": {
+        "drawnTime": 1795911471.195,
+        "wall": 1795911591231,
+        "phase": "climb",
+        "gnd": false,
+        "provenance": "observed",
+        "filmed": false,
+        "msl": 309.871922853245,
+        "over": 65.68138443635078,
+        "speed": 41.77256918359515
+      },
+      "matchingGameTransitions": [
+        {
+          "id": "aa77b3",
+          "cs": "N7738Y",
+          "fromGround": true,
+          "drawnTime": 1795911352.148,
+          "wall": 1795911472212,
+          "phase": "cruise",
+          "gnd": false,
+          "provenance": "reconstructed",
+          "filmed": false,
+          "msl": 274.7346892476014,
+          "over": 7.48609837507214e-13,
+          "speed": 42.08149581691491
+        }
+      ]
+    },
+    {
+      "id": "acb536",
+      "cs": "SIS918",
+      "distanceKLAXkm": 30.336306073240735,
+      "kind": "ground-to-air",
+      "gapSeconds": 29.795000076293945,
+      "before": {
+        "id": "acb536",
+        "cs": "SIS918",
+        "reg": "N918JL",
+        "type": "H25B",
+        "cat": "A2",
+        "lat": 34.218409,
+        "lon": -118.491225,
+        "alt": 0,
+        "gs": 6.070439200000001,
+        "trk": 165.94,
+        "hdg": 165.94,
+        "vs": 0,
+        "roll": null,
+        "rate": null,
+        "gnd": true,
+        "t": 1795911380.322,
+        "src": "adsb.lol"
+      },
+      "after": {
+        "id": "acb536",
+        "cs": "SIS918",
+        "reg": "N918JL",
+        "type": "H25B",
+        "cat": "A2",
+        "lat": 34.206677,
+        "lon": -118.490124,
+        "alt": 236.22,
+        "gs": 82.053818,
+        "trk": 175.33,
+        "hdg": 177.19,
+        "vs": 12.67968,
+        "roll": null,
+        "rate": null,
+        "gnd": false,
+        "t": 1795911410.117,
+        "src": "adsb.lol"
+      },
+      "gameAtAfter": {
+        "drawnTime": 1795911410.1658,
+        "wall": 1795911530213,
+        "phase": "climb",
+        "gnd": false,
+        "provenance": "observed",
+        "filmed": false,
+        "msl": 322.28085545636424,
+        "over": 86.32386005607364,
+        "speed": 80.51123176066066
+      },
+      "matchingGameTransitions": [
+        {
+          "id": "acb536",
+          "cs": "SIS918",
+          "fromGround": true,
+          "drawnTime": 1795911381.0983,
+          "wall": 1795911501213,
+          "phase": "cruise",
+          "gnd": false,
+          "provenance": "observed",
+          "filmed": false,
+          "msl": 245.9882679815189,
+          "over": 0,
+          "speed": 8.048309992664421
+        }
+      ]
+    },
+    {
+      "id": "ab75f9",
+      "cs": "N8379L",
+      "distanceKLAXkm": 31.574391382805665,
+      "kind": "ground-to-air",
+      "gapSeconds": 33.62600016593933,
+      "before": {
+        "id": "ab75f9",
+        "cs": "N8379L",
+        "reg": "N8379L",
+        "type": "C172",
+        "cat": "A1",
+        "lat": 34.217251,
+        "lon": -118.496153,
+        "alt": 0,
+        "gs": 5.7617728,
+        "trk": 278.44,
+        "hdg": null,
+        "vs": 0,
+        "roll": null,
+        "rate": null,
+        "gnd": true,
+        "t": 1795911625.5119998,
+        "src": "adsb.lol"
+      },
+      "after": {
+        "id": "ab75f9",
+        "cs": "N8379L",
+        "reg": "N8379L",
+        "type": "C172",
+        "cat": "A1",
+        "lat": 34.216507,
+        "lon": -118.497806,
+        "alt": 213.36,
+        "gs": 6.2247724,
+        "trk": 228.37,
+        "hdg": null,
+        "vs": 29.911040000000003,
+        "roll": null,
+        "rate": null,
+        "gnd": false,
+        "t": 1795911659.138,
+        "src": "adsb.lol"
+      },
+      "gameAtAfter": {
+        "drawnTime": 1795911659.2500005,
+        "wall": 1795911779290,
+        "phase": "climb",
+        "gnd": false,
+        "provenance": "observed",
+        "filmed": false,
+        "msl": 300.5754539255561,
+        "over": 14.628746562180027,
+        "speed": 19.449266184368582
+      },
+      "matchingGameTransitions": [
+        {
+          "id": "ab75f9",
+          "cs": "N8379L",
+          "fromGround": true,
+          "drawnTime": 1795911626.2241998,
+          "wall": 1795911746302,
+          "phase": "cruise",
+          "gnd": false,
+          "provenance": "observed",
+          "filmed": false,
+          "msl": 245.89550517307396,
+          "over": 0,
+          "speed": 5.744546873160246
+        }
+      ]
+    },
+    {
+      "id": "a13b99",
+      "cs": "N179LC",
+      "distanceKLAXkm": 30.729962264647323,
+      "kind": "air-to-ground",
+      "gapSeconds": 22.200999975204468,
+      "before": {
+        "id": "a13b99",
+        "cs": "N179LC",
+        "reg": "N179LC",
+        "type": "C162",
+        "cat": "A1",
+        "lat": 34.214265,
+        "lon": -118.489609,
+        "alt": 205.74,
+        "gs": 27.368420800000003,
+        "trk": 175.68,
+        "hdg": null,
+        "vs": -0.32512,
+        "roll": null,
+        "rate": null,
+        "gnd": false,
+        "t": 1795911289.973,
+        "src": "adsb.lol"
+      },
+      "after": {
+        "id": "a13b99",
+        "cs": "N179LC",
+        "reg": "N179LC",
+        "type": "C162",
+        "cat": "A1",
+        "lat": 34.210522,
+        "lon": -118.489216,
+        "alt": 0,
+        "gs": 6.5848832,
+        "trk": 174.38,
+        "hdg": null,
+        "vs": 0,
+        "roll": null,
+        "rate": null,
+        "gnd": true,
+        "t": 1795911312.174,
+        "src": "adsb.lol"
+      },
+      "gameAtAfter": {
+        "drawnTime": 1795911312.165,
+        "wall": 1795911432212,
+        "phase": "cruise",
+        "gnd": false,
+        "provenance": "observed",
+        "filmed": false,
+        "msl": 238.3402155106096,
+        "over": 0,
+        "speed": 7.059104510613908
+      },
+      "matchingGameTransitions": [
+        {
+          "id": "a13b99",
+          "cs": "N179LC",
+          "fromGround": false,
+          "drawnTime": 1795911312.8024995,
+          "wall": 1795911433212,
+          "phase": "taxi",
+          "gnd": true,
+          "provenance": "observed",
+          "filmed": false,
+          "msl": 238.39515059122658,
+          "over": 0,
+          "speed": 8.333454295727881
+        }
+      ]
+    },
+    {
+      "id": "a2e70d",
+      "cs": "N2863G",
+      "distanceKLAXkm": 30.585533780485505,
+      "kind": "air-to-ground",
+      "gapSeconds": 28.76199984550476,
+      "before": {
+        "id": "a2e70d",
+        "cs": "N2863G",
+        "reg": "N2863G",
+        "type": "T6",
+        "cat": "A1",
+        "lat": 34.212479,
+        "lon": -118.490744,
+        "alt": 205.74,
+        "gs": 26.8539768,
+        "trk": 174.51,
+        "hdg": null,
+        "vs": -0.32512,
+        "roll": null,
+        "rate": null,
+        "gnd": false,
+        "t": 1795911664.782,
+        "src": "adsb.lol"
+      },
+      "after": {
+        "id": "a2e70d",
+        "cs": "N2863G",
+        "reg": "N2863G",
+        "type": "T6",
+        "cat": "A1",
+        "lat": 34.208874,
+        "lon": -118.490674,
+        "alt": 0,
+        "gs": 9.00277,
+        "trk": 202.5,
+        "hdg": null,
+        "vs": 0,
+        "roll": null,
+        "rate": null,
+        "gnd": true,
+        "t": 1795911693.544,
+        "src": "adsb.lol"
+      },
+      "gameAtAfter": {
+        "drawnTime": 1795911693.2048998,
+        "wall": 1795911813241,
+        "phase": "cruise",
+        "gnd": false,
+        "provenance": "observed",
+        "filmed": false,
+        "msl": 234.68872896683277,
+        "over": 0.0014876863146652413,
+        "speed": 7.834982753916373
+      },
+      "matchingGameTransitions": [
+        {
+          "id": "a2e70d",
+          "cs": "N2863G",
+          "fromGround": false,
+          "drawnTime": 1795911694.2317,
+          "wall": 1795911814247,
+          "phase": "taxi",
+          "gnd": true,
+          "provenance": "observed",
+          "filmed": false,
+          "msl": 234.36969643307026,
+          "over": 0,
+          "speed": 7.248395849066041
+        }
+      ]
+    },
+    {
+      "id": "aae6a7",
+      "cs": "N801M",
+      "distanceKLAXkm": 8.843017264108266,
+      "kind": "ground-to-air",
+      "gapSeconds": 39.23799991607666,
+      "before": {
+        "id": "aae6a7",
+        "cs": "N801M",
+        "reg": "",
+        "type": "",
+        "cat": "A1",
+        "lat": 34.019025,
+        "lon": -118.447552,
+        "alt": 0,
+        "gs": 1.4404432,
+        "trk": 219.38,
+        "hdg": 219.38,
+        "vs": 0,
+        "roll": null,
+        "rate": null,
+        "gnd": true,
+        "t": 1795911280.9720001,
+        "src": "adsb.lol"
+      },
+      "after": {
+        "id": "aae6a7",
+        "cs": "N801M",
+        "reg": "",
+        "type": "",
+        "cat": "A1",
+        "lat": 34.010742,
+        "lon": -118.457224,
+        "alt": 121.92,
+        "gs": 70.94182760000001,
+        "trk": 223.53,
+        "hdg": 225,
+        "vs": 15.280640000000002,
+        "roll": null,
+        "rate": null,
+        "gnd": false,
+        "t": 1795911320.21,
+        "src": "adsb.lol"
+      },
+      "gameAtAfter": {
+        "drawnTime": 1795911320.2127001,
+        "wall": 1795911440261,
+        "phase": "climb",
+        "gnd": false,
+        "provenance": "observed",
+        "filmed": false,
+        "msl": 211.3073128166054,
+        "over": 178.07643245269205,
+        "speed": 71.94071737632704
+      },
+      "matchingGameTransitions": [
+        {
+          "id": "aae6a7",
+          "cs": "N801M",
+          "fromGround": true,
+          "drawnTime": 1795911281.162,
+          "wall": 1795911401218,
+          "phase": "cruise",
+          "gnd": false,
+          "provenance": "observed",
+          "filmed": false,
+          "msl": 46.39051856509374,
+          "over": 0,
+          "speed": 3.2313670552227407
+        }
+      ]
+    },
+    {
+      "id": "a6d0ea",
+      "cs": "N5383D",
+      "distanceKLAXkm": 9.112240500488396,
+      "kind": "ground-to-air",
+      "gapSeconds": 30.574000120162964,
+      "before": {
+        "id": "a6d0ea",
+        "cs": "",
+        "reg": "N5383D",
+        "type": "C172",
+        "cat": "A1",
+        "lat": 34.019051,
+        "lon": -118.447107,
+        "alt": 0,
+        "gs": 3.7039968,
+        "trk": 312.19,
+        "hdg": null,
+        "vs": 0,
+        "roll": null,
+        "rate": null,
+        "gnd": true,
+        "t": 1795911377.28,
+        "src": "adsb.lol"
+      },
+      "after": {
+        "id": "a6d0ea",
+        "cs": "N5383D",
+        "reg": "N5383D",
+        "type": "C172",
+        "cat": "A1",
+        "lat": 34.016465,
+        "lon": -118.450527,
+        "alt": 15.24,
+        "gs": 35.6509692,
+        "trk": 223.83,
+        "hdg": null,
+        "vs": 1.9507200000000002,
+        "roll": null,
+        "rate": null,
+        "gnd": false,
+        "t": 1795911407.854,
+        "src": "adsb.lol"
+      },
+      "gameAtAfter": {
+        "drawnTime": 1795911408.2078998,
+        "wall": 1795911528214,
+        "phase": "climb",
+        "gnd": false,
+        "provenance": "observed",
+        "filmed": false,
+        "msl": 64.761794280293,
+        "over": 19.688226414740818,
+        "speed": 34.29222587106164
+      },
+      "matchingGameTransitions": []
+    },
+    {
+      "id": "a6d0ea",
+      "cs": "N5383D",
+      "distanceKLAXkm": 8.90023455470543,
+      "kind": "air-to-ground",
+      "gapSeconds": 34.81499981880188,
+      "before": {
+        "id": "a6d0ea",
+        "cs": "N5383D",
+        "reg": "N5383D",
+        "type": "C172",
+        "cat": "A1",
+        "lat": 34.014725,
+        "lon": -118.452516,
+        "alt": -15.24,
+        "gs": 16.71943,
+        "trk": 225,
+        "hdg": null,
+        "vs": -1.30048,
+        "roll": null,
+        "rate": null,
+        "gnd": false,
+        "t": 1795911778.1130002,
+        "src": "adsb.lol"
+      },
+      "after": {
+        "id": "a6d0ea",
+        "cs": "N5383D",
+        "reg": "N5383D",
+        "type": "C172",
+        "cat": "A1",
+        "lat": 34.012871,
+        "lon": -118.453973,
+        "alt": 0,
+        "gs": 0.0514444,
+        "trk": 225,
+        "hdg": null,
+        "vs": -1.30048,
+        "roll": null,
+        "rate": null,
+        "gnd": true,
+        "t": 1795911812.928,
+        "src": "adsb.lol"
+      },
+      "gameAtAfter": {
+        "drawnTime": 1795911812.5286,
+        "wall": 1795911933648,
+        "phase": "taxi",
+        "gnd": true,
+        "provenance": "reconstructed",
+        "filmed": false,
+        "msl": 45.07356250831254,
+        "over": 0,
+        "speed": 1.3301301754914947
+      },
+      "matchingGameTransitions": []
+    },
+    {
+      "id": "a69487",
+      "cs": "N523ER",
+      "distanceKLAXkm": 35.08882330414973,
+      "kind": "air-to-ground",
+      "gapSeconds": 5.994999885559082,
+      "before": {
+        "id": "a69487",
+        "cs": "N523ER",
+        "reg": "N523ER",
+        "type": "C172",
+        "cat": "A1",
+        "lat": 34.257843,
+        "lon": -118.411541,
+        "alt": 266.7,
+        "gs": 3.7554412,
+        "trk": 74.05,
+        "hdg": null,
+        "vs": 0.32512,
+        "roll": null,
+        "rate": null,
+        "gnd": false,
+        "t": 1795911259.634,
+        "src": "adsb.lol"
+      },
+      "after": {
+        "id": "a69487",
+        "cs": "N523ER",
+        "reg": "N523ER",
+        "type": "C172",
+        "cat": "A1",
+        "lat": 34.258048,
+        "lon": -118.411474,
+        "alt": 0,
+        "gs": 1.9548872,
+        "trk": 53.44,
+        "hdg": null,
+        "vs": 0.32512,
+        "roll": null,
+        "rate": null,
+        "gnd": true,
+        "t": 1795911265.629,
+        "src": "adsb.lol"
+      },
+      "gameAtAfter": {
+        "drawnTime": 1795911265.1226,
+        "wall": 1795911385216,
+        "phase": "parked",
+        "gnd": true,
+        "provenance": "observed",
+        "filmed": false,
+        "msl": 296.7826427642241,
+        "over": 0,
+        "speed": 0.35052689401489445
+      },
+      "matchingGameTransitions": [
+        {
+          "id": "a69487",
+          "cs": "N523ER",
+          "fromGround": false,
+          "drawnTime": 1795911260.1701996,
+          "wall": 1795911380217,
+          "phase": "taxi",
+          "gnd": true,
+          "provenance": "observed",
+          "filmed": false,
+          "msl": 296.85347499777083,
+          "over": 0,
+          "speed": 2.039325483532199
+        }
+      ]
+    },
+    {
+      "id": "a69487",
+      "cs": "N523ER",
+      "distanceKLAXkm": 35.31633510309835,
+      "kind": "ground-to-air",
+      "gapSeconds": 52.17200016975403,
+      "before": {
+        "id": "a69487",
+        "cs": "N523ER",
+        "reg": "N523ER",
+        "type": "C172",
+        "cat": "A1",
+        "lat": 34.258048,
+        "lon": -118.411474,
+        "alt": 0,
+        "gs": 1.9548872,
+        "trk": 53.44,
+        "hdg": null,
+        "vs": 0.32512,
+        "roll": null,
+        "rate": null,
+        "gnd": true,
+        "t": 1795911265.629,
+        "src": "adsb.lol"
+      },
+      "after": {
+        "id": "a69487",
+        "cs": "N523ER",
+        "reg": "N523ER",
+        "type": "C172",
+        "cat": "A1",
+        "lat": 34.260073,
+        "lon": -118.41362,
+        "alt": 274.32,
+        "gs": 7.665215600000001,
+        "trk": 317.73,
+        "hdg": null,
+        "vs": 0,
+        "roll": null,
+        "rate": null,
+        "gnd": false,
+        "t": 1795911317.801,
+        "src": "adsb.lol"
+      },
+      "gameAtAfter": {
+        "drawnTime": 1795911318.119,
+        "wall": 1795911438212,
+        "phase": "taxi",
+        "gnd": true,
+        "provenance": "observed",
+        "filmed": false,
+        "msl": 305.3233762953349,
+        "over": 0,
+        "speed": 9.264269447817064
+      },
+      "matchingGameTransitions": []
+    },
+    {
+      "id": "a57d21",
+      "cs": "N4529D",
+      "distanceKLAXkm": 31.17520952913219,
+      "kind": "air-to-ground",
+      "gapSeconds": 13.984000205993652,
+      "before": {
+        "id": "a57d21",
+        "cs": "N4529D",
+        "reg": "N4529D",
+        "type": "AA5",
+        "cat": "A1",
+        "lat": 34.218475,
+        "lon": -118.489959,
+        "alt": 213.36,
+        "gs": 36.6284128,
+        "trk": 175.97,
+        "hdg": null,
+        "vs": -2.60096,
+        "roll": null,
+        "rate": null,
+        "gnd": false,
+        "t": 1795911529.9689999,
+        "src": "adsb.lol"
+      },
+      "after": {
+        "id": "a57d21",
+        "cs": "N4529D",
+        "reg": "N4529D",
+        "type": "AA5",
+        "cat": "A1",
+        "lat": 34.214568,
+        "lon": -118.489609,
+        "alt": 0,
+        "gs": 25.979422,
+        "trk": 174.38,
+        "hdg": null,
+        "vs": -0.32512,
+        "roll": null,
+        "rate": null,
+        "gnd": true,
+        "t": 1795911543.953,
+        "src": "adsb.lol"
+      },
+      "gameAtAfter": {
+        "drawnTime": 1795911544.1503994,
+        "wall": 1795911664220,
+        "phase": "taxi",
+        "gnd": true,
+        "provenance": "observed",
+        "filmed": false,
+        "msl": 240.62370696886327,
+        "over": 0,
+        "speed": 26.710357356051787
+      },
+      "matchingGameTransitions": [
+        {
+          "id": "a57d21",
+          "cs": "N4529D",
+          "fromGround": false,
+          "drawnTime": 1795911544.1503994,
+          "wall": 1795911664220,
+          "phase": "taxi",
+          "gnd": true,
+          "provenance": "observed",
+          "filmed": false,
+          "msl": 240.62370696886327,
+          "over": 0,
+          "speed": 26.710357356051787
+        }
+      ]
+    },
+    {
+      "id": "8964b4",
+      "cs": "UAE9GR",
+      "distanceKLAXkm": 1.3308506723672706,
+      "kind": "ground-to-air",
+      "gapSeconds": 31.609999895095825,
+      "before": {
+        "id": "8964b4",
+        "cs": "UAE9GR",
+        "reg": "A6-EVF",
+        "type": "A388",
+        "cat": "A5",
+        "lat": 33.950151,
+        "lon": -118.402205,
+        "alt": 0,
+        "gs": 26.493866,
+        "trk": 264.38,
+        "hdg": 264.38,
+        "vs": 0,
+        "roll": null,
+        "rate": null,
+        "gnd": true,
+        "t": 1795911544.39,
+        "src": "adsb.lol"
+      },
+      "after": {
+        "id": "8964b4",
+        "cs": "UAE9GR",
+        "reg": "A6-EVF",
+        "type": "A388",
+        "cat": "A5",
+        "lat": 33.948212,
+        "lon": -118.420678,
+        "alt": 0,
+        "gs": 79.84170879999999,
+        "trk": 262.97,
+        "hdg": 264.38,
+        "vs": 0,
+        "roll": null,
+        "rate": null,
+        "gnd": false,
+        "t": 1795911576,
+        "src": "adsb.lol"
+      },
+      "gameAtAfter": {
+        "drawnTime": 1795911576.2514,
+        "wall": 1795911696264,
+        "phase": "landing",
+        "gnd": false,
+        "provenance": "observed",
+        "filmed": true,
+        "msl": 46.66038775230138,
+        "over": 4.85099722575079,
+        "speed": 80.04828753338808
+      },
+      "matchingGameTransitions": [
+        {
+          "id": "8964b4",
+          "cs": "UAE9GR",
+          "fromGround": true,
+          "drawnTime": 1795911572.6651,
+          "wall": 1795911693234,
+          "phase": "landing",
+          "gnd": false,
+          "provenance": "observed",
+          "filmed": true,
+          "msl": 41.86183345698423,
+          "over": 0.05244159008614524,
+          "speed": 76.07436887415346
+        }
+      ]
+    },
+    {
+      "id": "a44d85",
+      "cs": "DAL1897",
+      "distanceKLAXkm": 1.1746442649541837,
+      "kind": "ground-to-air",
+      "gapSeconds": 33.95099997520447,
+      "before": {
+        "id": "a44d85",
+        "cs": "DAL1897",
+        "reg": "N3768",
+        "type": "B738",
+        "cat": "A3",
+        "lat": 33.950372,
+        "lon": -118.399987,
+        "alt": 0,
+        "gs": 12.089434,
+        "trk": 261.56,
+        "hdg": 261.56,
+        "vs": 0,
+        "roll": null,
+        "rate": null,
+        "gnd": true,
+        "t": 1795911436.938,
+        "src": "adsb.lol"
+      },
+      "after": {
+        "id": "a44d85",
+        "cs": "DAL1897",
+        "reg": "N3768",
+        "type": "B738",
+        "cat": "A3",
+        "lat": 33.948486,
+        "lon": -118.418492,
+        "alt": 7.62,
+        "gs": 80.35615279999999,
+        "trk": 263.01,
+        "hdg": 261.56,
+        "vs": 0.32512,
+        "roll": null,
+        "rate": null,
+        "gnd": false,
+        "t": 1795911470.889,
+        "src": "adsb.lol"
+      },
+      "gameAtAfter": {
+        "drawnTime": 1795911471.195,
+        "wall": 1795911591231,
+        "phase": "climb",
+        "gnd": false,
+        "provenance": "observed",
+        "filmed": false,
+        "msl": 82.75030972443673,
+        "over": 44.10191406603693,
+        "speed": 82.0294035139556
+      },
+      "matchingGameTransitions": [
+        {
+          "id": "a44d85",
+          "cs": "DAL1897",
+          "fromGround": true,
+          "drawnTime": 1795911437.1451998,
+          "wall": 1795911557213,
+          "phase": "landing",
+          "gnd": false,
+          "provenance": "observed",
+          "filmed": false,
+          "msl": 43.5078142226965,
+          "over": 4.8916593557522114,
+          "speed": 14.277796948815912
+        }
+      ]
+    },
+    {
+      "id": "a52171",
+      "cs": "EJM34",
+      "distanceKLAXkm": 1.1466059889236095,
+      "kind": "ground-to-air",
+      "gapSeconds": 29.848999977111816,
+      "before": {
+        "id": "a52171",
+        "cs": "EJM34",
+        "reg": "N43GX",
+        "type": "GL5T",
+        "cat": "A3",
+        "lat": 33.937317,
+        "lon": -118.383179,
+        "alt": 0,
+        "gs": 1.6462208,
+        "trk": 258.84,
+        "hdg": 258.84,
+        "vs": 0,
+        "roll": null,
+        "rate": null,
+        "gnd": true,
+        "t": 1795911349.749,
+        "src": "adsb.lol"
+      },
+      "after": {
+        "id": "a52171",
+        "cs": "EJM34",
+        "reg": "N43GX",
+        "type": "GL5T",
+        "cat": "A3",
+        "lat": 33.93576,
+        "lon": -118.398593,
+        "alt": 22.86,
+        "gs": 82.8769284,
+        "trk": 263.23,
+        "hdg": 261.65,
+        "vs": 5.20192,
+        "roll": null,
+        "rate": null,
+        "gnd": false,
+        "t": 1795911379.598,
+        "src": "adsb.lol"
+      },
+      "gameAtAfter": {
+        "drawnTime": 1795911379.1321998,
+        "wall": 1795911499212,
+        "phase": "climb",
+        "gnd": false,
+        "provenance": "observed",
+        "filmed": false,
+        "msl": 91.52897231331767,
+        "over": 53.02413205550035,
+        "speed": 82.43798121258752
+      },
+      "matchingGameTransitions": [
+        {
+          "id": "a52171",
+          "cs": "EJM34",
+          "fromGround": true,
+          "drawnTime": 1795911350.2229998,
+          "wall": 1795911470239,
+          "phase": "landing",
+          "gnd": false,
+          "provenance": "observed",
+          "filmed": false,
+          "msl": 46.48607599726534,
+          "over": 7.9812383869349475,
+          "speed": 5.286722932537575
+        }
+      ]
+    },
+    {
+      "id": "a890fe",
+      "cs": "FFT3155",
+      "distanceKLAXkm": 0.9709712271717863,
+      "kind": "air-to-ground",
+      "gapSeconds": 23.393999814987183,
+      "before": {
+        "id": "a890fe",
+        "cs": "FFT3155",
+        "reg": "N651FR",
+        "type": "A21N",
+        "cat": "A3",
+        "lat": 33.937042,
+        "lon": -118.386037,
+        "alt": 0,
+        "gs": 75.16026839999999,
+        "trk": 262.92,
+        "hdg": null,
+        "vs": -4.22656,
+        "roll": null,
+        "rate": null,
+        "gnd": false,
+        "t": 1795911289.1620002,
+        "src": "adsb.lol"
+      },
+      "after": {
+        "id": "a890fe",
+        "cs": "FFT3155",
+        "reg": "N651FR",
+        "type": "A21N",
+        "cat": "A3",
+        "lat": 33.935417,
+        "lon": -118.401844,
+        "alt": 0,
+        "gs": 46.814404,
+        "trk": 263.29,
+        "hdg": 261.56,
+        "vs": -4.22656,
+        "roll": null,
+        "rate": null,
+        "gnd": true,
+        "t": 1795911312.556,
+        "src": "adsb.lol"
+      },
+      "gameAtAfter": {
+        "drawnTime": 1795911312.8024995,
+        "wall": 1795911433212,
+        "phase": "landing",
+        "gnd": true,
+        "provenance": "reconstructed",
+        "filmed": true,
+        "msl": 39.200800163692236,
+        "over": 0,
+        "speed": 46.96697650926872
+      },
+      "matchingGameTransitions": [
+        {
+          "id": "a890fe",
+          "cs": "FFT3155",
+          "fromGround": false,
+          "drawnTime": 1795911289.165,
+          "wall": 1795911409212,
+          "phase": "landing",
+          "gnd": true,
+          "provenance": "reconstructed",
+          "filmed": true,
+          "msl": 39.22735829489491,
+          "over": 0,
+          "speed": 73.86975790865985
+        }
+      ]
+    },
+    {
+      "id": "780a64",
+      "cs": "CPA882",
+      "distanceKLAXkm": 1.7082542370037672,
+      "kind": "air-to-ground",
+      "gapSeconds": 26.461999893188477,
+      "before": {
+        "id": "780a64",
+        "cs": "CPA882",
+        "reg": "B-KQP",
+        "type": "B77W",
+        "cat": "A5",
+        "lat": 33.951141,
+        "lon": -118.411541,
+        "alt": 7.62,
+        "gs": 81.4879296,
+        "trk": 262.38,
+        "hdg": null,
+        "vs": -0.65024,
+        "roll": null,
+        "rate": null,
+        "gnd": false,
+        "t": 1795911347.075,
+        "src": "adsb.lol"
+      },
+      "after": {
+        "id": "780a64",
+        "cs": "CPA882",
+        "reg": "B-KQP",
+        "type": "B77W",
+        "cat": "A5",
+        "lat": 33.94978,
+        "lon": -118.424307,
+        "alt": 0,
+        "gs": 22.378314,
+        "trk": 258.75,
+        "hdg": null,
+        "vs": -0.9753600000000001,
+        "roll": null,
+        "rate": null,
+        "gnd": true,
+        "t": 1795911373.537,
+        "src": "adsb.lol"
+      },
+      "gameAtAfter": {
+        "drawnTime": 1795911374.1980002,
+        "wall": 1795911494221,
+        "phase": "landing",
+        "gnd": true,
+        "provenance": "observed",
+        "filmed": false,
+        "msl": 41.71366051027056,
+        "over": 0,
+        "speed": 18.738202737281345
+      },
+      "matchingGameTransitions": []
+    },
+    {
+      "id": "a8b7c5",
+      "cs": "N66083",
+      "distanceKLAXkm": 15.791466444273029,
+      "kind": "air-to-ground",
+      "gapSeconds": 26.05399990081787,
+      "before": {
+        "id": "a8b7c5",
+        "cs": "N66083",
+        "reg": "N66083",
+        "type": "C172",
+        "cat": "A1",
+        "lat": 33.889618,
+        "lon": -118.245233,
+        "alt": 0,
+        "gs": 29.323308,
+        "trk": 270,
+        "hdg": null,
+        "vs": 0,
+        "roll": null,
+        "rate": null,
+        "gnd": false,
+        "t": 1795911433.64,
+        "src": "adsb.lol"
+      },
+      "after": {
+        "id": "a8b7c5",
+        "cs": "N66083",
+        "reg": "N66083",
+        "type": "C172",
+        "cat": "A1",
+        "lat": 33.889435,
+        "lon": -118.249213,
+        "alt": 0,
+        "gs": 1.6462208,
+        "trk": 268.32,
+        "hdg": 270,
+        "vs": 0,
+        "roll": null,
+        "rate": null,
+        "gnd": true,
+        "t": 1795911459.694,
+        "src": "adsb.lol"
+      },
+      "gameAtAfter": {
+        "drawnTime": 1795911460.173,
+        "wall": 1795911580214,
+        "phase": "taxi",
+        "gnd": true,
+        "provenance": "observed",
+        "filmed": false,
+        "msl": 35.63080090344307,
+        "over": 0,
+        "speed": 1.8940015656136577
+      },
+      "matchingGameTransitions": [
+        {
+          "id": "a8b7c5",
+          "cs": "N66083",
+          "fromGround": true,
+          "drawnTime": 1795911435.2171001,
+          "wall": 1795911555228,
+          "phase": "landing",
+          "gnd": false,
+          "provenance": "observed",
+          "filmed": false,
+          "msl": 35.57356353578361,
+          "over": 0,
+          "speed": 26.324854887857402
+        },
+        {
+          "id": "a8b7c5",
+          "cs": "N66083",
+          "fromGround": false,
+          "drawnTime": 1795911452.5469906,
+          "wall": 1795911573213,
+          "phase": "landing",
+          "gnd": true,
+          "provenance": "observed",
+          "filmed": false,
+          "msl": 35.58360049100378,
+          "over": 0,
+          "speed": 8.66512715767593
+        },
+        {
+          "id": "a8b7c5",
+          "cs": "N66083",
+          "fromGround": true,
+          "drawnTime": 1795911454.7444894,
+          "wall": 1795911575211,
+          "phase": "landing",
+          "gnd": false,
+          "provenance": "observed",
+          "filmed": false,
+          "msl": 35.58082022390068,
+          "over": 0.007256687398188355,
+          "speed": 6.234012480832989
+        },
+        {
+          "id": "a8b7c5",
+          "cs": "N66083",
+          "fromGround": false,
+          "drawnTime": 1795911460.173,
+          "wall": 1795911580214,
+          "phase": "taxi",
+          "gnd": true,
+          "provenance": "observed",
+          "filmed": false,
+          "msl": 35.63080090344307,
+          "over": 0,
+          "speed": 1.8940015656136577
+        }
+      ]
+    },
+    {
+      "id": "a8b7c5",
+      "cs": "N66083",
+      "distanceKLAXkm": 15.805635061778737,
+      "kind": "ground-to-air",
+      "gapSeconds": 326.25800013542175,
+      "before": {
+        "id": "a8b7c5",
+        "cs": "N66083",
+        "reg": "N66083",
+        "type": "C172",
+        "cat": "A1",
+        "lat": 33.889435,
+        "lon": -118.249213,
+        "alt": 0,
+        "gs": 1.6462208,
+        "trk": 268.32,
+        "hdg": 270,
+        "vs": 0,
+        "roll": null,
+        "rate": null,
+        "gnd": true,
+        "t": 1795911459.694,
+        "src": "adsb.lol"
+      },
+      "after": {
+        "id": "a8b7c5",
+        "cs": "N66083",
+        "reg": "N66083",
+        "type": "C172",
+        "cat": "A1",
+        "lat": 33.889657,
+        "lon": -118.24894,
+        "alt": 22.86,
+        "gs": 41.15552,
+        "trk": 270.72,
+        "hdg": null,
+        "vs": 2.9260800000000002,
+        "roll": null,
+        "rate": null,
+        "gnd": false,
+        "t": 1795911785.9520001,
+        "src": "adsb.lol"
+      },
+      "gameAtAfter": {
+        "drawnTime": 1795911786.1917992,
+        "wall": 1795911906271,
+        "phase": "climb",
+        "gnd": false,
+        "provenance": "observed",
+        "filmed": false,
+        "msl": 60.8182916533653,
+        "over": 25.240853011102576,
+        "speed": 40.73018625817144
+      },
+      "matchingGameTransitions": [
+        {
+          "id": "a8b7c5",
+          "cs": "N66083",
+          "fromGround": true,
+          "drawnTime": 1795911454.7444894,
+          "wall": 1795911575211,
+          "phase": "landing",
+          "gnd": false,
+          "provenance": "observed",
+          "filmed": false,
+          "msl": 35.58082022390068,
+          "over": 0.007256687398188355,
+          "speed": 6.234012480832989
+        },
+        {
+          "id": "a8b7c5",
+          "cs": "N66083",
+          "fromGround": false,
+          "drawnTime": 1795911460.173,
+          "wall": 1795911580214,
+          "phase": "taxi",
+          "gnd": true,
+          "provenance": "observed",
+          "filmed": false,
+          "msl": 35.63080090344307,
+          "over": 0,
+          "speed": 1.8940015656136577
+        },
+        {
+          "id": "a8b7c5",
+          "cs": "N66083",
+          "fromGround": true,
+          "drawnTime": 1795911668.2707,
+          "wall": 1795911788295,
+          "phase": "cruise",
+          "gnd": false,
+          "provenance": "reconstructed",
+          "filmed": false,
+          "msl": 21.3096134772045,
+          "over": 7.48609837507214e-13,
+          "speed": 41.20304341916545
+        }
+      ]
+    },
+    {
+      "id": "a254f7",
+      "cs": "UAL199",
+      "distanceKLAXkm": 1.456469626772932,
+      "kind": "air-to-ground",
+      "gapSeconds": 28.997000217437744,
+      "before": {
+        "id": "a254f7",
+        "cs": "UAL199",
+        "reg": "N24980",
+        "type": "B789",
+        "cat": "A5",
+        "lat": 33.952057,
+        "lon": -118.402181,
+        "alt": 15.24,
+        "gs": 81.9509292,
+        "trk": 262.79,
+        "hdg": null,
+        "vs": 0,
+        "roll": null,
+        "rate": null,
+        "gnd": false,
+        "t": 1795911539.429,
+        "src": "adsb.lol"
+      },
+      "after": {
+        "id": "a254f7",
+        "cs": "UAL199",
+        "reg": "N24980",
+        "type": "B789",
+        "cat": "A5",
+        "lat": 33.95018,
+        "lon": -118.42079,
+        "alt": 0,
+        "gs": 33.696082000000004,
+        "trk": 250.31,
+        "hdg": 264.47,
+        "vs": 0,
+        "roll": null,
+        "rate": null,
+        "gnd": true,
+        "t": 1795911568.426,
+        "src": "adsb.lol"
+      },
+      "gameAtAfter": {
+        "drawnTime": 1795911568.2289996,
+        "wall": 1795911688251,
+        "phase": "approach",
+        "gnd": false,
+        "provenance": "observed",
+        "filmed": false,
+        "msl": 41.36654355955983,
+        "over": 0.002489237902008414,
+        "speed": 34.21733222048524
+      },
+      "matchingGameTransitions": [
+        {
+          "id": "a254f7",
+          "cs": "UAL199",
+          "fromGround": false,
+          "drawnTime": 1795911569.232949,
+          "wall": 1795911689246,
+          "phase": "taxi",
+          "gnd": true,
+          "provenance": "observed",
+          "filmed": false,
+          "msl": 41.37696269515103,
+          "over": 0,
+          "speed": 31.599200967753923
+        }
+      ]
+    },
+    {
+      "id": "a58c29",
+      "cs": "AAL1110",
+      "distanceKLAXkm": 0.9655488618482203,
+      "kind": "air-to-ground",
+      "gapSeconds": 20.750999927520752,
+      "before": {
+        "id": "a58c29",
+        "cs": "AAL1110",
+        "reg": "N527AM",
+        "type": "A21N",
+        "cat": "A3",
+        "lat": 33.93663,
+        "lon": -118.390241,
+        "alt": 0,
+        "gs": 75.16026839999999,
+        "trk": 262.92,
+        "hdg": null,
+        "vs": -2.60096,
+        "roll": null,
+        "rate": null,
+        "gnd": false,
+        "t": 1795911470.889,
+        "src": "adsb.lol"
+      },
+      "after": {
+        "id": "a58c29",
+        "cs": "AAL1110",
+        "reg": "N527AM",
+        "type": "A21N",
+        "cat": "A3",
+        "lat": 33.935452,
+        "lon": -118.401886,
+        "alt": 0,
+        "gs": 34.210526,
+        "trk": 262.26,
+        "hdg": 264.38,
+        "vs": 0,
+        "roll": null,
+        "rate": null,
+        "gnd": true,
+        "t": 1795911491.6399999,
+        "src": "adsb.lol"
+      },
+      "gameAtAfter": {
+        "drawnTime": 1795911491.134,
+        "wall": 1795911611214,
+        "phase": "landing",
+        "gnd": true,
+        "provenance": "reconstructed",
+        "filmed": true,
+        "msl": 39.200795757273134,
+        "over": 0,
+        "speed": 30.110429754174852
+      },
+      "matchingGameTransitions": [
+        {
+          "id": "a58c29",
+          "cs": "AAL1110",
+          "fromGround": false,
+          "drawnTime": 1795911466.2163,
+          "wall": 1795911586253,
+          "phase": "landing",
+          "gnd": true,
+          "provenance": "observed",
+          "filmed": true,
+          "msl": 39.20172061024434,
+          "over": 0,
+          "speed": 77.99302713574636
+        }
+      ]
+    },
+    {
+      "id": "a82824",
+      "cs": "N6245D",
+      "distanceKLAXkm": 27.36354585938218,
+      "kind": "air-to-ground",
+      "gapSeconds": 21.03499984741211,
+      "before": {
+        "id": "a82824",
+        "cs": "N6245D",
+        "reg": "N6245D",
+        "type": "C172",
+        "cat": "A1",
+        "lat": 33.813916,
+        "lon": -118.151722,
+        "alt": -22.86,
+        "gs": 26.751088,
+        "trk": 271.1,
+        "hdg": null,
+        "vs": 0,
+        "roll": null,
+        "rate": null,
+        "gnd": false,
+        "t": 1795911574.295,
+        "src": "adsb.lol"
+      },
+      "after": {
+        "id": "a82824",
+        "cs": "N6245D",
+        "reg": "N6245D",
+        "type": "C172",
+        "cat": "A1",
+        "lat": 33.813835,
+        "lon": -118.155142,
+        "alt": 0,
+        "gs": 4.7328848,
+        "trk": 0,
+        "hdg": null,
+        "vs": 0.32512,
+        "roll": null,
+        "rate": null,
+        "gnd": true,
+        "t": 1795911595.33,
+        "src": "adsb.lol"
+      },
+      "gameAtAfter": {
+        "drawnTime": 1795911595.1095002,
+        "wall": 1795911715222,
+        "phase": "cruise",
+        "gnd": false,
+        "provenance": "observed",
+        "filmed": false,
+        "msl": 13.70926533515916,
+        "over": 0.0006792226412157832,
+        "speed": 4.637577667623684
+      },
+      "matchingGameTransitions": [
+        {
+          "id": "a82824",
+          "cs": "N6245D",
+          "fromGround": false,
+          "drawnTime": 1795911596.2296004,
+          "wall": 1795911716242,
+          "phase": "taxi",
+          "gnd": true,
+          "provenance": "observed",
+          "filmed": false,
+          "msl": 13.701237510252525,
+          "over": 0,
+          "speed": 3.0863428525252816
+        }
+      ]
+    },
+    {
+      "id": "a82824",
+      "cs": "N6245D",
+      "distanceKLAXkm": 26.861054735403723,
+      "kind": "ground-to-air",
+      "gapSeconds": 16.43400001525879,
+      "before": {
+        "id": "a82824",
+        "cs": "N6245D",
+        "reg": "N6245D",
+        "type": "C172",
+        "cat": "A1",
+        "lat": 33.813904,
+        "lon": -118.15454,
+        "alt": 0,
+        "gs": 36.525524000000004,
+        "trk": 270,
+        "hdg": null,
+        "vs": 1.30048,
+        "roll": null,
+        "rate": null,
+        "gnd": true,
+        "t": 1795911816.5,
+        "src": "adsb.lol"
+      },
+      "after": {
+        "id": "a82824",
+        "cs": "N6245D",
+        "reg": "N6245D",
+        "type": "C172",
+        "cat": "A1",
+        "lat": 33.813823,
+        "lon": -118.161564,
+        "alt": 30.48,
+        "gs": 41.669964,
+        "trk": 270,
+        "hdg": null,
+        "vs": 2.60096,
+        "roll": null,
+        "rate": null,
+        "gnd": false,
+        "t": 1795911832.934,
+        "src": "adsb.lol"
+      },
+      "gameAtAfter": {
+        "drawnTime": 1795911832.1878004,
+        "wall": 1795911952213,
+        "phase": "climb",
+        "gnd": false,
+        "provenance": "observed",
+        "filmed": false,
+        "msl": 59.91775671366081,
+        "over": 42.966428821366506,
+        "speed": 41.722273684923
+      },
+      "matchingGameTransitions": [
+        {
+          "id": "a82824",
+          "cs": "N6245D",
+          "fromGround": true,
+          "drawnTime": 1795911817.1998,
+          "wall": 1795911937231,
+          "phase": "cruise",
+          "gnd": false,
+          "provenance": "observed",
+          "filmed": false,
+          "msl": 14.302475339257185,
+          "over": 0.03789884942631423,
+          "speed": 37.33601989840803
+        }
+      ]
+    },
+    {
+      "id": "acae9f",
+      "cs": "CXK386",
+      "distanceKLAXkm": 27.380468696694518,
+      "kind": "air-to-ground",
+      "gapSeconds": 13.464999914169312,
+      "before": {
+        "id": "acae9f",
+        "cs": "CXK386",
+        "reg": "N916TA",
+        "type": "C72R",
+        "cat": "A1",
+        "lat": 33.813858,
+        "lon": -118.155212,
+        "alt": -15.24,
+        "gs": 4.7328848,
+        "trk": 229.4,
+        "hdg": null,
+        "vs": 0,
+        "roll": null,
+        "rate": null,
+        "gnd": false,
+        "t": 1795911289.882,
+        "src": "adsb.lol"
+      },
+      "after": {
+        "id": "acae9f",
+        "cs": "CXK386",
+        "reg": "N916TA",
+        "type": "C72R",
+        "cat": "A1",
+        "lat": 33.813412,
+        "lon": -118.15524,
+        "alt": 0,
+        "gs": 0.9774436,
+        "trk": 180,
+        "hdg": null,
+        "vs": 0,
+        "roll": null,
+        "rate": null,
+        "gnd": true,
+        "t": 1795911303.347,
+        "src": "adsb.lol"
+      },
+      "gameAtAfter": {
+        "drawnTime": 1795911302.9825995,
+        "wall": 1795911423220,
+        "phase": "taxi",
+        "gnd": true,
+        "provenance": "observed",
+        "filmed": false,
+        "msl": 13.641191309396824,
+        "over": 0,
+        "speed": 1.6010279829467187
+      },
+      "matchingGameTransitions": [
+        {
+          "id": "acae9f",
+          "cs": "CXK386",
+          "fromGround": false,
+          "drawnTime": 1795911290.124,
+          "wall": 1795911410213,
+          "phase": "taxi",
+          "gnd": true,
+          "provenance": "observed",
+          "filmed": false,
+          "msl": 13.831561613256824,
+          "over": 0,
+          "speed": 4.764394505243703
+        }
+      ]
+    },
+    {
+      "id": "acae9f",
+      "cs": "CXK386",
+      "distanceKLAXkm": 26.811497618643564,
+      "kind": "ground-to-air",
+      "gapSeconds": 423.09499979019165,
+      "before": {
+        "id": "acae9f",
+        "cs": "CXK386",
+        "reg": "N916TA",
+        "type": "C72R",
+        "cat": "A1",
+        "lat": 33.813412,
+        "lon": -118.15524,
+        "alt": 0,
+        "gs": 0.9774436,
+        "trk": 180,
+        "hdg": null,
+        "vs": 0,
+        "roll": null,
+        "rate": null,
+        "gnd": true,
+        "t": 1795911303.3470001,
+        "src": "adsb.lol"
+      },
+      "after": {
+        "id": "acae9f",
+        "cs": "CXK386",
+        "reg": "N916TA",
+        "type": "C72R",
+        "cat": "A1",
+        "lat": 33.814056,
+        "lon": -118.162022,
+        "alt": 53.34,
+        "gs": 35.0336364,
+        "trk": 272.53,
+        "hdg": null,
+        "vs": 2.27584,
+        "roll": null,
+        "rate": null,
+        "gnd": false,
+        "t": 1795911726.442,
+        "src": "adsb.lol"
+      },
+      "gameAtAfter": {
+        "drawnTime": 1795911726.2568994,
+        "wall": 1795911846274,
+        "phase": "climb",
+        "gnd": false,
+        "provenance": "reconstructed",
+        "filmed": false,
+        "msl": 88.73361609747546,
+        "over": 74.49162714720372,
+        "speed": 35.10831381092402
+      },
+      "matchingGameTransitions": [
+        {
+          "id": "acae9f",
+          "cs": "CXK386",
+          "fromGround": true,
+          "drawnTime": 1795911608.2429993,
+          "wall": 1795911728290,
+          "phase": "cruise",
+          "gnd": false,
+          "provenance": "reconstructed",
+          "filmed": false,
+          "msl": 8.45202431107817,
+          "over": 1.7441112406844625e-10,
+          "speed": 35.07064844779771
+        }
+      ]
+    },
+    {
+      "id": "a584c3",
+      "cs": "VAR455",
+      "distanceKLAXkm": 27.653363495069147,
+      "kind": "air-to-ground",
+      "gapSeconds": 41.95099973678589,
+      "before": {
+        "id": "a584c3",
+        "cs": "VAR455",
+        "reg": "N455AV",
+        "type": "SR20",
+        "cat": "A1",
+        "lat": 33.812427,
+        "lon": -118.144913,
+        "alt": -30.48,
+        "gs": 34.930747600000004,
+        "trk": 315,
+        "hdg": null,
+        "vs": 0,
+        "roll": null,
+        "rate": null,
+        "gnd": false,
+        "t": 1795911396.8030002,
+        "src": "adsb.lol"
+      },
+      "after": {
+        "id": "a584c3",
+        "cs": "VAR455",
+        "reg": "N455AV",
+        "type": "SR20",
+        "cat": "A1",
+        "lat": 33.815697,
+        "lon": -118.15012,
+        "alt": 0,
+        "gs": 0.1028888,
+        "trk": 225,
+        "hdg": 225,
+        "vs": 0,
+        "roll": null,
+        "rate": null,
+        "gnd": true,
+        "t": 1795911438.754,
+        "src": "adsb.lol"
+      },
+      "gameAtAfter": {
+        "drawnTime": 1795911439.205,
+        "wall": 1795911559248,
+        "phase": "parked",
+        "gnd": true,
+        "provenance": "reconstructed",
+        "filmed": false,
+        "msl": 12.875525965661126,
+        "over": 0,
+        "speed": 3.1050023569576375
+      },
+      "matchingGameTransitions": [
+        {
+          "id": "a584c3",
+          "cs": "VAR455",
+          "fromGround": false,
+          "drawnTime": 1795911402.8510501,
+          "wall": 1795911523212,
+          "phase": "landing",
+          "gnd": true,
+          "provenance": "observed",
+          "filmed": false,
+          "msl": 12.832842624087498,
+          "over": 0,
+          "speed": 29.228884740959426
+        },
+        {
+          "id": "a584c3",
+          "cs": "VAR455",
+          "fromGround": true,
+          "drawnTime": 1795911412.8616498,
+          "wall": 1795911533213,
+          "phase": "cruise",
+          "gnd": false,
+          "provenance": "observed",
+          "filmed": false,
+          "msl": 12.369813019664484,
+          "over": 0.49782920348923576,
+          "speed": 19.88671705909607
+        },
+        {
+          "id": "a584c3",
+          "cs": "VAR455",
+          "fromGround": false,
+          "drawnTime": 1795911420.177,
+          "wall": 1795911540212,
+          "phase": "taxi",
+          "gnd": true,
+          "provenance": "observed",
+          "filmed": false,
+          "msl": 13.193986342313856,
+          "over": 0,
+          "speed": 12.35327394145385
+        },
+        {
+          "id": "a584c3",
+          "cs": "VAR455",
+          "fromGround": true,
+          "drawnTime": 1795911427.1280003,
+          "wall": 1795911547213,
+          "phase": "landing",
+          "gnd": false,
+          "provenance": "observed",
+          "filmed": false,
+          "msl": 14.225489664331654,
+          "over": 0.004476417011542805,
+          "speed": 7.272259290838965
+        },
+        {
+          "id": "a584c3",
+          "cs": "VAR455",
+          "fromGround": false,
+          "drawnTime": 1795911439.205,
+          "wall": 1795911559248,
+          "phase": "parked",
+          "gnd": true,
+          "provenance": "reconstructed",
+          "filmed": false,
+          "msl": 12.875525965661126,
+          "over": 0,
+          "speed": 3.1050023569576375
+        }
+      ]
+    },
+    {
+      "id": "a61b14",
+      "cs": "N49285",
+      "distanceKLAXkm": 39.987376755288494,
+      "kind": "air-to-ground",
+      "gapSeconds": 34.97500014305115,
+      "before": {
+        "id": "a61b14",
+        "cs": "N49285",
+        "reg": "N49285",
+        "type": "C152",
+        "cat": "A1",
+        "lat": 33.871594,
+        "lon": -117.982121,
+        "alt": -7.62,
+        "gs": 9.00277,
+        "trk": 256.76,
+        "hdg": null,
+        "vs": 0,
+        "roll": null,
+        "rate": null,
+        "gnd": false,
+        "t": 1795911750.629,
+        "src": "adsb.lol"
+      },
+      "after": {
+        "id": "a61b14",
+        "cs": "N49285",
+        "reg": "N49285",
+        "type": "C152",
+        "cat": "A1",
+        "lat": 33.870978,
+        "lon": -117.983179,
+        "alt": 0,
+        "gs": 0.0514444,
+        "trk": 146.25,
+        "hdg": null,
+        "vs": 0,
+        "roll": null,
+        "rate": null,
+        "gnd": true,
+        "t": 1795911785.604,
+        "src": "adsb.lol"
+      },
+      "gameAtAfter": {
+        "drawnTime": 1795911785.1933994,
+        "wall": 1795911905280,
+        "phase": "taxi",
+        "gnd": true,
+        "provenance": "observed",
+        "filmed": false,
+        "msl": 29.261607405854313,
+        "over": 0,
+        "speed": 0.6376271316252023
+      },
+      "matchingGameTransitions": [
+        {
+          "id": "a61b14",
+          "cs": "N49285",
+          "fromGround": false,
+          "drawnTime": 1795911751.2486002,
+          "wall": 1795911871269,
+          "phase": "taxi",
+          "gnd": true,
+          "provenance": "observed",
+          "filmed": false,
+          "msl": 26.714732575197807,
+          "over": 0,
+          "speed": 6.726124578517523
+        }
+      ]
+    },
+    {
+      "id": "a24529",
+      "cs": "UAL374",
+      "distanceKLAXkm": 1.0675696107626407,
+      "kind": "air-to-ground",
+      "gapSeconds": 26.003000020980835,
+      "before": {
+        "id": "a24529",
+        "cs": "UAL374",
+        "reg": "N24513",
+        "type": "A21N",
+        "cat": "A3",
+        "lat": 33.93728,
+        "lon": -118.383293,
+        "alt": 15.24,
+        "gs": 73.1024924,
+        "trk": 262.73,
+        "hdg": null,
+        "vs": -3.2512,
+        "roll": null,
+        "rate": null,
+        "gnd": false,
+        "t": 1795911785.095,
+        "src": "adsb.lol"
+      },
+      "after": {
+        "id": "a24529",
+        "cs": "UAL374",
+        "reg": "N24513",
+        "type": "A21N",
+        "cat": "A3",
+        "lat": 33.935612,
+        "lon": -118.399938,
+        "alt": 0,
+        "gs": 35.753858,
+        "trk": 263.38,
+        "hdg": 264.38,
+        "vs": -0.32512,
+        "roll": null,
+        "rate": null,
+        "gnd": true,
+        "t": 1795911811.098,
+        "src": "adsb.lol"
+      },
+      "gameAtAfter": {
+        "drawnTime": 1795911811.1862993,
+        "wall": 1795911931212,
+        "phase": "landing",
+        "gnd": true,
+        "provenance": "reconstructed",
+        "filmed": true,
+        "msl": 38.10079575625387,
+        "over": 0,
+        "speed": 36.39363960966908
+      },
+      "matchingGameTransitions": [
+        {
+          "id": "a24529",
+          "cs": "UAL374",
+          "fromGround": false,
+          "drawnTime": 1795911789.2716997,
+          "wall": 1795911909283,
+          "phase": "landing",
+          "gnd": true,
+          "provenance": "reconstructed",
+          "filmed": true,
+          "msl": 38.114385484290935,
+          "over": 0,
+          "speed": 72.41495806289176
+        }
+      ]
+    },
+    {
+      "id": "a5ff76",
+      "cs": "LXJ486",
+      "distanceKLAXkm": 31.006400001555335,
+      "kind": "ground-to-air",
+      "gapSeconds": 29.413000106811523,
+      "before": {
+        "id": "a5ff76",
+        "cs": "LXJ486",
+        "reg": "N486FX",
+        "type": "GLF4",
+        "cat": "A2",
+        "lat": 34.218613,
+        "lon": -118.491248,
+        "alt": 0,
+        "gs": 0,
+        "trk": 174.38,
+        "hdg": 174.38,
+        "vs": 0,
+        "roll": null,
+        "rate": null,
+        "gnd": true,
+        "t": 1795911755.953,
+        "src": "adsb.lol"
+      },
+      "after": {
+        "id": "a5ff76",
+        "cs": "LXJ486",
+        "reg": "N486FX",
+        "type": "GLF4",
+        "cat": "A2",
+        "lat": 34.212776,
+        "lon": -118.490696,
+        "alt": 213.36,
+        "gs": 67.5979416,
+        "trk": 175.63,
+        "hdg": 174.38,
+        "vs": -0.32512,
+        "roll": null,
+        "rate": null,
+        "gnd": false,
+        "t": 1795911785.3660002,
+        "src": "adsb.lol"
+      },
+      "gameAtAfter": {
+        "drawnTime": 1795911785.1933994,
+        "wall": 1795911905280,
+        "phase": "climb",
+        "gnd": false,
+        "provenance": "observed",
+        "filmed": false,
+        "msl": 351.7388213026052,
+        "over": 111.98068941333658,
+        "speed": 65.25535082562052
+      },
+      "matchingGameTransitions": [
+        {
+          "id": "a5ff76",
+          "cs": "LXJ486",
+          "fromGround": true,
+          "drawnTime": 1795911756.0287495,
+          "wall": 1795911876264,
+          "phase": "cruise",
+          "gnd": false,
+          "provenance": "observed",
+          "filmed": false,
+          "msl": 247.2524396024034,
+          "over": 0,
+          "speed": 1.914742371807079
+        }
+      ]
+    },
+    {
+      "id": "acadd3",
+      "cs": "JSX403",
+      "distanceKLAXkm": 27.4964074799734,
+      "kind": "ground-to-air",
+      "gapSeconds": 62.8989999294281,
+      "before": {
+        "id": "acadd3",
+        "cs": "",
+        "reg": "N916JX",
+        "type": "E145",
+        "cat": "",
+        "lat": 34.212182,
+        "lon": -118.360405,
+        "alt": 0,
+        "gs": 2.1606648,
+        "trk": 121.07,
+        "hdg": 121.07,
+        "vs": 0,
+        "roll": null,
+        "rate": null,
+        "gnd": true,
+        "t": 1795911257.2580001,
+        "src": "adsb.lol"
+      },
+      "after": {
+        "id": "acadd3",
+        "cs": "JSX403",
+        "reg": "N916JX",
+        "type": "E145",
+        "cat": "A2",
+        "lat": 34.185636,
+        "lon": -118.353653,
+        "alt": 434.34000000000003,
+        "gs": 83.4428168,
+        "trk": 172.92,
+        "hdg": null,
+        "vs": 14.630400000000002,
+        "roll": null,
+        "rate": null,
+        "gnd": false,
+        "t": 1795911320.157,
+        "src": "adsb.lol"
+      },
+      "gameAtAfter": {
+        "drawnTime": 1795911320.2127001,
+        "wall": 1795911440261,
+        "phase": "climb",
+        "gnd": false,
+        "provenance": "observed",
+        "filmed": false,
+        "msl": 521.4803074993862,
+        "over": 317.435021832728,
+        "speed": 90.6676828296795
+      },
+      "matchingGameTransitions": [
+        {
+          "id": "acadd3",
+          "cs": "JSX403",
+          "fromGround": true,
+          "drawnTime": 1795911258.125,
+          "wall": 1795911378218,
+          "phase": "cruise",
+          "gnd": false,
+          "provenance": "observed",
+          "filmed": false,
+          "msl": 237.43705346970776,
+          "over": 0,
+          "speed": 5.566153511547391
+        }
+      ]
+    },
+    {
+      "id": "ab25e3",
+      "cs": "N8171L",
+      "distanceKLAXkm": 37.68409732981153,
+      "kind": "ground-to-air",
+      "gapSeconds": 53.56099987030029,
+      "before": {
+        "id": "ab25e3",
+        "cs": "N8171L",
+        "reg": "N8171L",
+        "type": "C172",
+        "cat": "A1",
+        "lat": 34.08094,
+        "lon": -118.037067,
+        "alt": 0,
+        "gs": 3.1895528,
+        "trk": 225,
+        "hdg": null,
+        "vs": 0,
+        "roll": null,
+        "rate": null,
+        "gnd": true,
+        "t": 1795911582.118,
+        "src": "adsb.lol"
+      },
+      "after": {
+        "id": "ab25e3",
+        "cs": "N8171L",
+        "reg": "N8171L",
+        "type": "C172",
+        "cat": "A1",
+        "lat": 34.083344,
+        "lon": -118.036437,
+        "alt": 53.34,
+        "gs": 30.1464184,
+        "trk": 25.25,
+        "hdg": null,
+        "vs": 0,
+        "roll": null,
+        "rate": null,
+        "gnd": false,
+        "t": 1795911635.679,
+        "src": "adsb.lol"
+      },
+      "gameAtAfter": {
+        "drawnTime": 1795911635.2184,
+        "wall": 1795911755232,
+        "phase": "cruise",
+        "gnd": false,
+        "provenance": "observed",
+        "filmed": false,
+        "msl": 91.27043123932476,
+        "over": 1.3783823547026108,
+        "speed": 29.53636857695531
+      },
+      "matchingGameTransitions": [
+        {
+          "id": "ab25e3",
+          "cs": "N8171L",
+          "fromGround": true,
+          "drawnTime": 1795911582.2544992,
+          "wall": 1795911702264,
+          "phase": "cruise",
+          "gnd": false,
+          "provenance": "observed",
+          "filmed": false,
+          "msl": 87.58394474033213,
+          "over": 0,
+          "speed": 7.6563545358866785
+        }
+      ]
+    }
+  ],
+  "gameGroundTransitions": [
+    {
+      "id": "aa12df",
+      "cs": "N74819",
+      "fromGround": false,
+      "drawnTime": 1795911236.2359,
+      "wall": 1795911356244,
+      "phase": "parked",
+      "gnd": true,
+      "provenance": "observed",
+      "filmed": false,
+      "msl": 27.620845270166903,
+      "over": 0,
+      "speed": 30.654926077173478
+    },
+    {
+      "id": "a584c3",
+      "cs": "VAR455",
+      "fromGround": false,
+      "drawnTime": 1795911258.125,
+      "wall": 1795911378218,
+      "phase": "parked",
+      "gnd": true,
+      "provenance": "observed",
+      "filmed": false,
+      "msl": 12.631469214755718,
+      "over": 0,
+      "speed": 42.95309138263883
+    },
+    {
+      "id": "acadd3",
+      "cs": "JSX403",
+      "fromGround": true,
+      "drawnTime": 1795911258.125,
+      "wall": 1795911378218,
+      "phase": "cruise",
+      "gnd": false,
+      "provenance": "observed",
+      "filmed": false,
+      "msl": 237.43705346970776,
+      "over": 0,
+      "speed": 5.566153511547391
+    },
+    {
+      "id": "a69487",
+      "cs": "N523ER",
+      "fromGround": false,
+      "drawnTime": 1795911260.1701996,
+      "wall": 1795911380217,
+      "phase": "taxi",
+      "gnd": true,
+      "provenance": "observed",
+      "filmed": false,
+      "msl": 296.85347499777083,
+      "over": 0,
+      "speed": 2.039325483532199
+    },
+    {
+      "id": "a584c3",
+      "cs": "VAR455",
+      "fromGround": true,
+      "drawnTime": 1795911261.2217999,
+      "wall": 1795911381240,
+      "phase": "approach",
+      "gnd": false,
+      "provenance": "observed",
+      "filmed": false,
+      "msl": 292.74676014943066,
+      "over": 289.37483607180474,
+      "speed": 37.55389475788298
+    },
+    {
+      "id": "acae9f",
+      "cs": "CXK386",
+      "fromGround": false,
+      "drawnTime": 1795911262.1979995,
+      "wall": 1795911382257,
+      "phase": "landing",
+      "gnd": true,
+      "provenance": "observed",
+      "filmed": false,
+      "msl": 14.556270397687115,
+      "over": 0,
+      "speed": 22.619401787086066
+    },
+    {
+      "id": "acae9f",
+      "cs": "CXK386",
+      "fromGround": true,
+      "drawnTime": 1795911270.073,
+      "wall": 1795911390215,
+      "phase": "landing",
+      "gnd": false,
+      "provenance": "observed",
+      "filmed": false,
+      "msl": 14.671699532009143,
+      "over": 0.12959640970964337,
+      "speed": 16.96630022040837
+    },
+    {
+      "id": "aae6a7",
+      "cs": "N801M",
+      "fromGround": true,
+      "drawnTime": 1795911281.162,
+      "wall": 1795911401218,
+      "phase": "cruise",
+      "gnd": false,
+      "provenance": "observed",
+      "filmed": false,
+      "msl": 46.39051856509374,
+      "over": 0,
+      "speed": 3.2313670552227407
+    },
+    {
+      "id": "a890fe",
+      "cs": "FFT3155",
+      "fromGround": false,
+      "drawnTime": 1795911289.165,
+      "wall": 1795911409212,
+      "phase": "landing",
+      "gnd": true,
+      "provenance": "reconstructed",
+      "filmed": true,
+      "msl": 39.22735829489491,
+      "over": 0,
+      "speed": 73.86975790865985
+    },
+    {
+      "id": "acae9f",
+      "cs": "CXK386",
+      "fromGround": false,
+      "drawnTime": 1795911290.124,
+      "wall": 1795911410213,
+      "phase": "taxi",
+      "gnd": true,
+      "provenance": "observed",
+      "filmed": false,
+      "msl": 13.831561613256824,
+      "over": 0,
+      "speed": 4.764394505243703
+    },
+    {
+      "id": "ac36ef",
+      "cs": "SWA3067",
+      "fromGround": true,
+      "drawnTime": 1795911290.124,
+      "wall": 1795911410213,
+      "phase": "cruise",
+      "gnd": false,
+      "provenance": "observed",
+      "filmed": false,
+      "msl": 16.00734993891961,
+      "over": 0,
+      "speed": 31.66185578926746
+    },
+    {
+      "id": "a58c29",
+      "cs": "AAL1110",
+      "fromGround": false,
+      "drawnTime": 1795911299.1446002,
+      "wall": 1795911419212,
+      "phase": "parked",
+      "gnd": true,
+      "provenance": "observed",
+      "filmed": false,
+      "msl": 39.20472805512071,
+      "over": 0,
+      "speed": 99.89788303989735
+    },
+    {
+      "id": "a13b99",
+      "cs": "N179LC",
+      "fromGround": false,
+      "drawnTime": 1795911312.8024995,
+      "wall": 1795911433212,
+      "phase": "taxi",
+      "gnd": true,
+      "provenance": "observed",
+      "filmed": false,
+      "msl": 238.39515059122658,
+      "over": 0,
+      "speed": 8.333454295727881
+    },
+    {
+      "id": "a58c29",
+      "cs": "AAL1110",
+      "fromGround": true,
+      "drawnTime": 1795911320.2127001,
+      "wall": 1795911440261,
+      "phase": "approach",
+      "gnd": false,
+      "provenance": "observed",
+      "filmed": false,
+      "msl": 650.5236685862052,
+      "over": 609.7219797104375,
+      "speed": 16.359083754008804
+    },
+    {
+      "id": "ab271c",
+      "cs": "N818AH",
+      "fromGround": false,
+      "drawnTime": 1795911330.174,
+      "wall": 1795911450211,
+      "phase": "landing",
+      "gnd": true,
+      "provenance": "observed",
+      "filmed": false,
+      "msl": 31.120250940864942,
+      "over": 0,
+      "speed": 26.94813460358195
+    },
+    {
+      "id": "780a64",
+      "cs": "CPA882",
+      "fromGround": false,
+      "drawnTime": 1795911340.166,
+      "wall": 1795911460212,
+      "phase": "landing",
+      "gnd": true,
+      "provenance": "observed",
+      "filmed": false,
+      "msl": 41.71630176275778,
+      "over": 0,
+      "speed": 82.98066417971232
+    },
+    {
+      "id": "ab1557",
+      "cs": "N813JP",
+      "fromGround": false,
+      "drawnTime": 1795911347.197,
+      "wall": 1795911467226,
+      "phase": "taxi",
+      "gnd": true,
+      "provenance": "observed",
+      "filmed": false,
+      "msl": 234.00008975868232,
+      "over": 0,
+      "speed": 13.083721579769923
+    },
+    {
+      "id": "a52171",
+      "cs": "EJM34",
+      "fromGround": true,
+      "drawnTime": 1795911350.2229998,
+      "wall": 1795911470239,
+      "phase": "landing",
+      "gnd": false,
+      "provenance": "observed",
+      "filmed": false,
+      "msl": 46.48607599726534,
+      "over": 7.9812383869349475,
+      "speed": 5.286722932537575
+    },
+    {
+      "id": "aa77b3",
+      "cs": "N7738Y",
+      "fromGround": true,
+      "drawnTime": 1795911352.148,
+      "wall": 1795911472212,
+      "phase": "cruise",
+      "gnd": false,
+      "provenance": "reconstructed",
+      "filmed": false,
+      "msl": 274.7346892476014,
+      "over": 7.48609837507214e-13,
+      "speed": 42.08149581691491
+    },
+    {
+      "id": "a6d0ea",
+      "cs": "N5383D",
+      "fromGround": true,
+      "drawnTime": 1795911354.22,
+      "wall": 1795911474234,
+      "phase": "cruise",
+      "gnd": false,
+      "provenance": "observed",
+      "filmed": false,
+      "msl": 51.971825326490496,
+      "over": 0.0002181967296726151,
+      "speed": 5.196441244209537
+    },
+    {
+      "id": "aa8604",
+      "cs": "N7774Z",
+      "fromGround": false,
+      "drawnTime": 1795911376.1944,
+      "wall": 1795911496216,
+      "phase": "taxi",
+      "gnd": true,
+      "provenance": "reconstructed",
+      "filmed": false,
+      "msl": 22.99314252403086,
+      "over": 0,
+      "speed": 41.04040815857725
+    },
+    {
+      "id": "acb536",
+      "cs": "SIS918",
+      "fromGround": true,
+      "drawnTime": 1795911381.0983,
+      "wall": 1795911501213,
+      "phase": "cruise",
+      "gnd": false,
+      "provenance": "observed",
+      "filmed": false,
+      "msl": 245.9882679815189,
+      "over": 0,
+      "speed": 8.048309992664421
+    },
+    {
+      "id": "a584c3",
+      "cs": "VAR455",
+      "fromGround": false,
+      "drawnTime": 1795911382.135,
+      "wall": 1795911502219,
+      "phase": "landing",
+      "gnd": true,
+      "provenance": "observed",
+      "filmed": false,
+      "msl": 12.835208843874767,
+      "over": 0,
+      "speed": 39.31307371547771
+    },
+    {
+      "id": "a69487",
+      "cs": "N523ER",
+      "fromGround": true,
+      "drawnTime": 1795911384.163,
+      "wall": 1795911504212,
+      "phase": "cruise",
+      "gnd": false,
+      "provenance": "observed",
+      "filmed": false,
+      "msl": 327.41202099354285,
+      "over": 7.48609837507214e-13,
+      "speed": 8.882348406724507
+    },
+    {
+      "id": "a254f7",
+      "cs": "UAL199",
+      "fromGround": false,
+      "drawnTime": 1795911388.2115,
+      "wall": 1795911508241,
+      "phase": "parked",
+      "gnd": true,
+      "provenance": "observed",
+      "filmed": false,
+      "msl": 41.42194890829337,
+      "over": 0,
+      "speed": 96.63899663050357
+    },
+    {
+      "id": "a584c3",
+      "cs": "VAR455",
+      "fromGround": true,
+      "drawnTime": 1795911390.1906,
+      "wall": 1795911510219,
+      "phase": "approach",
+      "gnd": false,
+      "provenance": "observed",
+      "filmed": false,
+      "msl": 16.213755424777794,
+      "over": 6.275258980323186,
+      "speed": 37.062803459637706
+    },
+    {
+      "id": "a1904a",
+      "cs": "N20GK",
+      "fromGround": false,
+      "drawnTime": 1795911398.1653998,
+      "wall": 1795911518213,
+      "phase": "taxi",
+      "gnd": true,
+      "provenance": "observed",
+      "filmed": false,
+      "msl": 346.25559331924205,
+      "over": 0,
+      "speed": 17.717994847595893
+    },
+    {
+      "id": "a584c3",
+      "cs": "VAR455",
+      "fromGround": false,
+      "drawnTime": 1795911402.8510501,
+      "wall": 1795911523212,
+      "phase": "landing",
+      "gnd": true,
+      "provenance": "observed",
+      "filmed": false,
+      "msl": 12.832842624087498,
+      "over": 0,
+      "speed": 29.228884740959426
+    },
+    {
+      "id": "a254f7",
+      "cs": "UAL199",
+      "fromGround": true,
+      "drawnTime": 1795911411.1660001,
+      "wall": 1795911531213,
+      "phase": "approach",
+      "gnd": false,
+      "provenance": "observed",
+      "filmed": false,
+      "msl": 618.4638285165505,
+      "over": 571.3500050754709,
+      "speed": 3.700799942016602
+    },
+    {
+      "id": "a584c3",
+      "cs": "VAR455",
+      "fromGround": true,
+      "drawnTime": 1795911412.8616498,
+      "wall": 1795911533213,
+      "phase": "cruise",
+      "gnd": false,
+      "provenance": "observed",
+      "filmed": false,
+      "msl": 12.369813019664484,
+      "over": 0.49782920348923576,
+      "speed": 19.88671705909607
+    },
+    {
+      "id": "a584c3",
+      "cs": "VAR455",
+      "fromGround": false,
+      "drawnTime": 1795911420.177,
+      "wall": 1795911540212,
+      "phase": "taxi",
+      "gnd": true,
+      "provenance": "observed",
+      "filmed": false,
+      "msl": 13.193986342313856,
+      "over": 0,
+      "speed": 12.35327394145385
+    },
+    {
+      "id": "a8b7c5",
+      "cs": "N66083",
+      "fromGround": false,
+      "drawnTime": 1795911421.1109998,
+      "wall": 1795911541213,
+      "phase": "landing",
+      "gnd": true,
+      "provenance": "observed",
+      "filmed": false,
+      "msl": 35.574896015770236,
+      "over": 0,
+      "speed": 34.771342228364276
+    },
+    {
+      "id": "a584c3",
+      "cs": "VAR455",
+      "fromGround": true,
+      "drawnTime": 1795911427.1280003,
+      "wall": 1795911547213,
+      "phase": "landing",
+      "gnd": false,
+      "provenance": "observed",
+      "filmed": false,
+      "msl": 14.225489664331654,
+      "over": 0.004476417011542805,
+      "speed": 7.272259290838965
+    },
+    {
+      "id": "a8b7c5",
+      "cs": "N66083",
+      "fromGround": true,
+      "drawnTime": 1795911435.2171001,
+      "wall": 1795911555228,
+      "phase": "landing",
+      "gnd": false,
+      "provenance": "observed",
+      "filmed": false,
+      "msl": 35.57356353578361,
+      "over": 0,
+      "speed": 26.324854887857402
+    },
+    {
+      "id": "a44d85",
+      "cs": "DAL1897",
+      "fromGround": true,
+      "drawnTime": 1795911437.1451998,
+      "wall": 1795911557213,
+      "phase": "landing",
+      "gnd": false,
+      "provenance": "observed",
+      "filmed": false,
+      "msl": 43.5078142226965,
+      "over": 4.8916593557522114,
+      "speed": 14.277796948815912
+    },
+    {
+      "id": "a584c3",
+      "cs": "VAR455",
+      "fromGround": false,
+      "drawnTime": 1795911439.205,
+      "wall": 1795911559248,
+      "phase": "parked",
+      "gnd": true,
+      "provenance": "reconstructed",
+      "filmed": false,
+      "msl": 12.875525965661126,
+      "over": 0,
+      "speed": 3.1050023569576375
+    },
+    {
+      "id": "a8b7c5",
+      "cs": "N66083",
+      "fromGround": false,
+      "drawnTime": 1795911452.5469906,
+      "wall": 1795911573213,
+      "phase": "landing",
+      "gnd": true,
+      "provenance": "observed",
+      "filmed": false,
+      "msl": 35.58360049100378,
+      "over": 0,
+      "speed": 8.66512715767593
+    },
+    {
+      "id": "a8b7c5",
+      "cs": "N66083",
+      "fromGround": true,
+      "drawnTime": 1795911454.7444894,
+      "wall": 1795911575211,
+      "phase": "landing",
+      "gnd": false,
+      "provenance": "observed",
+      "filmed": false,
+      "msl": 35.58082022390068,
+      "over": 0.007256687398188355,
+      "speed": 6.234012480832989
+    },
+    {
+      "id": "a8b7c5",
+      "cs": "N66083",
+      "fromGround": false,
+      "drawnTime": 1795911460.173,
+      "wall": 1795911580214,
+      "phase": "taxi",
+      "gnd": true,
+      "provenance": "observed",
+      "filmed": false,
+      "msl": 35.63080090344307,
+      "over": 0,
+      "speed": 1.8940015656136577
+    },
+    {
+      "id": "a58c29",
+      "cs": "AAL1110",
+      "fromGround": false,
+      "drawnTime": 1795911466.2163,
+      "wall": 1795911586253,
+      "phase": "landing",
+      "gnd": true,
+      "provenance": "observed",
+      "filmed": true,
+      "msl": 39.20172061024434,
+      "over": 0,
+      "speed": 77.99302713574636
+    },
+    {
+      "id": "a24de2",
+      "cs": "N248BT",
+      "fromGround": false,
+      "drawnTime": 1795911471.195,
+      "wall": 1795911591231,
+      "phase": "taxi",
+      "gnd": true,
+      "provenance": "observed",
+      "filmed": false,
+      "msl": 18.624236998701413,
+      "over": 0,
+      "speed": 9.24598485118948
+    },
+    {
+      "id": "a1c1fe",
+      "cs": "N212LV",
+      "fromGround": false,
+      "drawnTime": 1795911478.126,
+      "wall": 1795911598212,
+      "phase": "taxi",
+      "gnd": true,
+      "provenance": "observed",
+      "filmed": false,
+      "msl": 239.41466689549208,
+      "over": 0,
+      "speed": 15.666772787782865
+    },
+    {
+      "id": "aa0296",
+      "cs": "N744ND",
+      "fromGround": false,
+      "drawnTime": 1795911525.2338002,
+      "wall": 1795911645250,
+      "phase": "taxi",
+      "gnd": true,
+      "provenance": "reconstructed",
+      "filmed": false,
+      "msl": 24.72651414490514,
+      "over": 0,
+      "speed": 34.97904284384649
+    },
+    {
+      "id": "a1b212",
+      "cs": "MS4",
+      "fromGround": false,
+      "drawnTime": 1795911531.216,
+      "wall": 1795911651240,
+      "phase": "taxi",
+      "gnd": true,
+      "provenance": "observed",
+      "filmed": false,
+      "msl": 377.96679025120284,
+      "over": 0,
+      "speed": 11.958209803280646
+    },
+    {
+      "id": "a57d21",
+      "cs": "N4529D",
+      "fromGround": false,
+      "drawnTime": 1795911544.1503994,
+      "wall": 1795911664220,
+      "phase": "taxi",
+      "gnd": true,
+      "provenance": "observed",
+      "filmed": false,
+      "msl": 240.62370696886327,
+      "over": 0,
+      "speed": 26.710357356051787
+    },
+    {
+      "id": "a254f7",
+      "cs": "UAL199",
+      "fromGround": false,
+      "drawnTime": 1795911569.232949,
+      "wall": 1795911689246,
+      "phase": "taxi",
+      "gnd": true,
+      "provenance": "observed",
+      "filmed": false,
+      "msl": 41.37696269515103,
+      "over": 0,
+      "speed": 31.599200967753923
+    },
+    {
+      "id": "8964b4",
+      "cs": "UAE9GR",
+      "fromGround": true,
+      "drawnTime": 1795911572.6651,
+      "wall": 1795911693234,
+      "phase": "landing",
+      "gnd": false,
+      "provenance": "observed",
+      "filmed": true,
+      "msl": 41.86183345698423,
+      "over": 0.05244159008614524,
+      "speed": 76.07436887415346
+    },
+    {
+      "id": "a6d0ea",
+      "cs": "N5383D",
+      "fromGround": false,
+      "drawnTime": 1795911579.2403996,
+      "wall": 1795911699248,
+      "phase": "parked",
+      "gnd": true,
+      "provenance": "observed",
+      "filmed": false,
+      "msl": 45.08023007996187,
+      "over": 0,
+      "speed": 31.754445241360656
+    },
+    {
+      "id": "ab25e3",
+      "cs": "N8171L",
+      "fromGround": true,
+      "drawnTime": 1795911582.2544992,
+      "wall": 1795911702264,
+      "phase": "cruise",
+      "gnd": false,
+      "provenance": "observed",
+      "filmed": false,
+      "msl": 87.58394474033213,
+      "over": 0,
+      "speed": 7.6563545358866785
+    },
+    {
+      "id": "a82824",
+      "cs": "N6245D",
+      "fromGround": false,
+      "drawnTime": 1795911596.2296004,
+      "wall": 1795911716242,
+      "phase": "taxi",
+      "gnd": true,
+      "provenance": "observed",
+      "filmed": false,
+      "msl": 13.701237510252525,
+      "over": 0,
+      "speed": 3.0863428525252816
+    },
+    {
+      "id": "a7b7fb",
+      "cs": "LXJ597",
+      "fromGround": false,
+      "drawnTime": 1795911606.237,
+      "wall": 1795911726253,
+      "phase": "taxi",
+      "gnd": true,
+      "provenance": "observed",
+      "filmed": false,
+      "msl": 233.25166990856866,
+      "over": 0,
+      "speed": 20.6453614356627
+    },
+    {
+      "id": "a6d0ea",
+      "cs": "N5383D",
+      "fromGround": true,
+      "drawnTime": 1795911607.2256,
+      "wall": 1795911727251,
+      "phase": "approach",
+      "gnd": false,
+      "provenance": "observed",
+      "filmed": false,
+      "msl": 414.98593661044606,
+      "over": 377.48983856956005,
+      "speed": 3.3999996185302725
+    },
+    {
+      "id": "ab84ff",
+      "cs": "EJA841",
+      "fromGround": false,
+      "drawnTime": 1795911607.2256,
+      "wall": 1795911727251,
+      "phase": "taxi",
+      "gnd": true,
+      "provenance": "observed",
+      "filmed": false,
+      "msl": 22.929398867074,
+      "over": 0,
+      "speed": 45.32678471471517
+    },
+    {
+      "id": "acae9f",
+      "cs": "CXK386",
+      "fromGround": true,
+      "drawnTime": 1795911608.2429993,
+      "wall": 1795911728290,
+      "phase": "cruise",
+      "gnd": false,
+      "provenance": "reconstructed",
+      "filmed": false,
+      "msl": 8.45202431107817,
+      "over": 1.7441112406844625e-10,
+      "speed": 35.07064844779771
+    },
+    {
+      "id": "a24529",
+      "cs": "UAL374",
+      "fromGround": false,
+      "drawnTime": 1795911611.2517986,
+      "wall": 1795911731263,
+      "phase": "parked",
+      "gnd": true,
+      "provenance": "observed",
+      "filmed": false,
+      "msl": 39.202024043296426,
+      "over": 0,
+      "speed": 101.21092491465056
+    },
+    {
+      "id": "a713f7",
+      "cs": "N555WE",
+      "fromGround": true,
+      "drawnTime": 1795911623.7791002,
+      "wall": 1795911744219,
+      "phase": "cruise",
+      "gnd": false,
+      "provenance": "observed",
+      "filmed": false,
+      "msl": 9.978410803432112,
+      "over": 0,
+      "speed": 3.9794605594294237
+    },
+    {
+      "id": "ab75f9",
+      "cs": "N8379L",
+      "fromGround": true,
+      "drawnTime": 1795911626.2241998,
+      "wall": 1795911746302,
+      "phase": "cruise",
+      "gnd": false,
+      "provenance": "observed",
+      "filmed": false,
+      "msl": 245.89550517307396,
+      "over": 0,
+      "speed": 5.744546873160246
+    },
+    {
+      "id": "a24529",
+      "cs": "UAL374",
+      "fromGround": true,
+      "drawnTime": 1795911641.2152,
+      "wall": 1795911761243,
+      "phase": "descent",
+      "gnd": false,
+      "provenance": "observed",
+      "filmed": false,
+      "msl": 642.7685981386692,
+      "over": 600.3098441118176,
+      "speed": 6.696800231933601
+    },
+    {
+      "id": "a8b7c5",
+      "cs": "N66083",
+      "fromGround": true,
+      "drawnTime": 1795911668.2707,
+      "wall": 1795911788295,
+      "phase": "cruise",
+      "gnd": false,
+      "provenance": "reconstructed",
+      "filmed": false,
+      "msl": 21.3096134772045,
+      "over": 7.48609837507214e-13,
+      "speed": 41.20304341916545
+    },
+    {
+      "id": "a2e70d",
+      "cs": "N2863G",
+      "fromGround": false,
+      "drawnTime": 1795911694.2317,
+      "wall": 1795911814247,
+      "phase": "taxi",
+      "gnd": true,
+      "provenance": "observed",
+      "filmed": false,
+      "msl": 234.36969643307026,
+      "over": 0,
+      "speed": 7.248395849066041
+    },
+    {
+      "id": "ac9b2a",
+      "cs": "",
+      "fromGround": false,
+      "drawnTime": 1795911697.2815998,
+      "wall": 1795911817321,
+      "phase": "parked",
+      "gnd": true,
+      "provenance": "reconstructed",
+      "filmed": false,
+      "msl": 1039.2667681047562,
+      "over": 0,
+      "speed": 0.0
+    },
+    {
+      "id": "a5f953",
+      "cs": "N484VC",
+      "fromGround": false,
+      "drawnTime": 1795911715.1625001,
+      "wall": 1795911835233,
+      "phase": "parked",
+      "gnd": true,
+      "provenance": "observed",
+      "filmed": false,
+      "msl": 30.554909833040895,
+      "over": 0,
+      "speed": 40.87239921961242
+    },
+    {
+      "id": "a24ade",
+      "cs": "JSX1071",
+      "fromGround": false,
+      "drawnTime": 1795911716.0519497,
+      "wall": 1795911836288,
+      "phase": "parked",
+      "gnd": true,
+      "provenance": "observed",
+      "filmed": false,
+      "msl": 36.08599562152029,
+      "over": 0,
+      "speed": 98.36316052412418
+    },
+    {
+      "id": "a39994",
+      "cs": "N331AP",
+      "fromGround": true,
+      "drawnTime": 1795911719.1435993,
+      "wall": 1795911839212,
+      "phase": "cruise",
+      "gnd": false,
+      "provenance": "observed",
+      "filmed": false,
+      "msl": 12.962032054276321,
+      "over": 0.004886156315572986,
+      "speed": 15.870703760397651
+    },
+    {
+      "id": "a61b14",
+      "cs": "N49285",
+      "fromGround": false,
+      "drawnTime": 1795911721.2628496,
+      "wall": 1795911841297,
+      "phase": "landing",
+      "gnd": true,
+      "provenance": "reconstructed",
+      "filmed": false,
+      "msl": 28.27240757584118,
+      "over": 0,
+      "speed": 28.926222662088453
+    },
+    {
+      "id": "a85e46",
+      "cs": "N6383S",
+      "fromGround": false,
+      "drawnTime": 1795911727.2536993,
+      "wall": 1795911847271,
+      "phase": "taxi",
+      "gnd": true,
+      "provenance": "observed",
+      "filmed": false,
+      "msl": 189.50768478968945,
+      "over": 0,
+      "speed": 4.4336086469795175
+    },
+    {
+      "id": "a61b14",
+      "cs": "N49285",
+      "fromGround": true,
+      "drawnTime": 1795911737.2809,
+      "wall": 1795911857294,
+      "phase": "cruise",
+      "gnd": false,
+      "provenance": "observed",
+      "filmed": false,
+      "msl": 26.914985091190154,
+      "over": 0,
+      "speed": 11.587805797790883
+    },
+    {
+      "id": "4bb149",
+      "cs": "THY9",
+      "fromGround": false,
+      "drawnTime": 1795911747.236,
+      "wall": 1795911867287,
+      "phase": "parked",
+      "gnd": true,
+      "provenance": "observed",
+      "filmed": true,
+      "msl": 42.02070227773575,
+      "over": 0,
+      "speed": 100.0971399026239
+    },
+    {
+      "id": "a61b14",
+      "cs": "N49285",
+      "fromGround": false,
+      "drawnTime": 1795911751.2486002,
+      "wall": 1795911871269,
+      "phase": "taxi",
+      "gnd": true,
+      "provenance": "observed",
+      "filmed": false,
+      "msl": 26.714732575197807,
+      "over": 0,
+      "speed": 6.726124578517523
+    },
+    {
+      "id": "a5f953",
+      "cs": "N484VC",
+      "fromGround": true,
+      "drawnTime": 1795911756.0287495,
+      "wall": 1795911876264,
+      "phase": "approach",
+      "gnd": false,
+      "provenance": "observed",
+      "filmed": false,
+      "msl": 512.4713191636303,
+      "over": 492.7050355547844,
+      "speed": 7.556087349783298
+    },
+    {
+      "id": "a24ade",
+      "cs": "JSX1071",
+      "fromGround": true,
+      "drawnTime": 1795911756.0287495,
+      "wall": 1795911876264,
+      "phase": "approach",
+      "gnd": false,
+      "provenance": "observed",
+      "filmed": false,
+      "msl": 583.702763914961,
+      "over": 541.9224403911923,
+      "speed": 3.474354204867354
+    },
+    {
+      "id": "a5ff76",
+      "cs": "LXJ486",
+      "fromGround": true,
+      "drawnTime": 1795911756.0287495,
+      "wall": 1795911876264,
+      "phase": "cruise",
+      "gnd": false,
+      "provenance": "observed",
+      "filmed": false,
+      "msl": 247.2524396024034,
+      "over": 0,
+      "speed": 1.914742371807079
+    },
+    {
+      "id": "a6d0ea",
+      "cs": "N5383D",
+      "fromGround": false,
+      "drawnTime": 1795911758.172,
+      "wall": 1795911878237,
+      "phase": "landing",
+      "gnd": true,
+      "provenance": "reconstructed",
+      "filmed": false,
+      "msl": 45.08501685139088,
+      "over": 0,
+      "speed": 32.82187862428842
+    },
+    {
+      "id": "4bb149",
+      "cs": "THY9",
+      "fromGround": true,
+      "drawnTime": 1795911787.1921003,
+      "wall": 1795911907232,
+      "phase": "approach",
+      "gnd": false,
+      "provenance": "observed",
+      "filmed": false,
+      "msl": 646.8691140412535,
+      "over": 600.0121286806179,
+      "speed": 4.838097009417625
+    },
+    {
+      "id": "a24529",
+      "cs": "UAL374",
+      "fromGround": false,
+      "drawnTime": 1795911789.2716997,
+      "wall": 1795911909283,
+      "phase": "landing",
+      "gnd": true,
+      "provenance": "reconstructed",
+      "filmed": true,
+      "msl": 38.114385484290935,
+      "over": 0,
+      "speed": 72.41495806289176
+    },
+    {
+      "id": "a9d70d",
+      "cs": "N733JW",
+      "fromGround": true,
+      "drawnTime": 1795911816.1098497,
+      "wall": 1795911936286,
+      "phase": "cruise",
+      "gnd": false,
+      "provenance": "observed",
+      "filmed": false,
+      "msl": 492.8231224185566,
+      "over": 0,
+      "speed": 19.73888860540063
+    },
+    {
+      "id": "a82824",
+      "cs": "N6245D",
+      "fromGround": true,
+      "drawnTime": 1795911817.1998,
+      "wall": 1795911937231,
+      "phase": "cruise",
+      "gnd": false,
+      "provenance": "observed",
+      "filmed": false,
+      "msl": 14.302475339257185,
+      "over": 0.03789884942631423,
+      "speed": 37.33601989840803
+    },
+    {
+      "id": "ac9b2a",
+      "cs": "N911J",
+      "fromGround": true,
+      "drawnTime": 1795911828.2460995,
+      "wall": 1795911948275,
+      "phase": "cruise",
+      "gnd": false,
+      "provenance": "observed",
+      "filmed": false,
+      "msl": 1096.9266894414461,
+      "over": 0,
+      "speed": 459.23892296766064
+    },
+    {
+      "id": "a214bd",
+      "cs": "N233ME",
+      "fromGround": true,
+      "drawnTime": 1795911832.1878004,
+      "wall": 1795911952213,
+      "phase": "cruise",
+      "gnd": false,
+      "provenance": "observed",
+      "filmed": false,
+      "msl": 243.89924038401085,
+      "over": 0,
+      "speed": 4.721056175404655
+    }
+  ],
+  "filmingByFlight": {
+    "87304a": {
+      "samples": 43,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "a5ec61": {
+      "samples": 73,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "~29a154": {
+      "samples": 599,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "a99db0": {
+      "samples": 510,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "a9d5be": {
+      "samples": 599,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "a97f4f": {
+      "samples": 599,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "a13227": {
+      "samples": 599,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "a621b5": {
+      "samples": 255,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "aa0296": {
+      "samples": 330,
+      "filmed": 0,
+      "criticalSamples": 204,
+      "criticalFilmed": 0
+    },
+    "a945d5": {
+      "samples": 225,
+      "filmed": 0,
+      "criticalSamples": 220,
+      "criticalFilmed": 0
+    },
+    "a8adda": {
+      "samples": 599,
+      "filmed": 0,
+      "criticalSamples": 301,
+      "criticalFilmed": 0
+    },
+    "acb650": {
+      "samples": 599,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "a42e48": {
+      "samples": 599,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "aa8604": {
+      "samples": 164,
+      "filmed": 0,
+      "criticalSamples": 135,
+      "criticalFilmed": 0
+    },
+    "a03b3f": {
+      "samples": 299,
+      "filmed": 0,
+      "criticalSamples": 238,
+      "criticalFilmed": 0
+    },
+    "a07991": {
+      "samples": 599,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "a94c35": {
+      "samples": 420,
+      "filmed": 0,
+      "criticalSamples": 253,
+      "criticalFilmed": 0
+    },
+    "a0f6dc": {
+      "samples": 599,
+      "filmed": 0,
+      "criticalSamples": 3,
+      "criticalFilmed": 0
+    },
+    "a1deaa": {
+      "samples": 599,
+      "filmed": 0,
+      "criticalSamples": 230,
+      "criticalFilmed": 0
+    },
+    "a2570b": {
+      "samples": 599,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "06a2e3": {
+      "samples": 510,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "a61f05": {
+      "samples": 599,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "a0dc9d": {
+      "samples": 599,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "a27e62": {
+      "samples": 164,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "aad899": {
+      "samples": 599,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "ac9d54": {
+      "samples": 599,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "ad79e8": {
+      "samples": 391,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "a7b7fb": {
+      "samples": 569,
+      "filmed": 0,
+      "criticalSamples": 178,
+      "criticalFilmed": 0
+    },
+    "ac205f": {
+      "samples": 450,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "a80cc9": {
+      "samples": 599,
+      "filmed": 0,
+      "criticalSamples": 101,
+      "criticalFilmed": 0
+    },
+    "a7fd3f": {
+      "samples": 599,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "a3f88e": {
+      "samples": 599,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "a31a7d": {
+      "samples": 599,
+      "filmed": 0,
+      "criticalSamples": 154,
+      "criticalFilmed": 0
+    },
+    "a114f4": {
+      "samples": 599,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "ab1557": {
+      "samples": 450,
+      "filmed": 0,
+      "criticalSamples": 93,
+      "criticalFilmed": 0
+    },
+    "a214bd": {
+      "samples": 253,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "a34ddf": {
+      "samples": 14,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "aa77b3": {
+      "samples": 494,
+      "filmed": 0,
+      "criticalSamples": 30,
+      "criticalFilmed": 0
+    },
+    "acb536": {
+      "samples": 599,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "ab75f9": {
+      "samples": 314,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "a13b99": {
+      "samples": 284,
+      "filmed": 0,
+      "criticalSamples": 61,
+      "criticalFilmed": 0
+    },
+    "a0fc23": {
+      "samples": 599,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "a1c1fe": {
+      "samples": 299,
+      "filmed": 0,
+      "criticalSamples": 95,
+      "criticalFilmed": 0
+    },
+    "ad8514": {
+      "samples": 599,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "a3651c": {
+      "samples": 540,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "ad6fdd": {
+      "samples": 599,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "ac9700": {
+      "samples": 599,
+      "filmed": 0,
+      "criticalSamples": 206,
+      "criticalFilmed": 0
+    },
+    "a59662": {
+      "samples": 599,
+      "filmed": 0,
+      "criticalSamples": 288,
+      "criticalFilmed": 0
+    },
+    "a280fe": {
+      "samples": 569,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "aa0ec5": {
+      "samples": 599,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "ad0074": {
+      "samples": 599,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "a2e70d": {
+      "samples": 599,
+      "filmed": 0,
+      "criticalSamples": 281,
+      "criticalFilmed": 0
+    },
+    "ab129a": {
+      "samples": 599,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "a1c85e": {
+      "samples": 43,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "aae6a7": {
+      "samples": 599,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "a6d0ea": {
+      "samples": 599,
+      "filmed": 0,
+      "criticalSamples": 202,
+      "criticalFilmed": 0
+    },
+    "a2a03b": {
+      "samples": 599,
+      "filmed": 0,
+      "criticalSamples": 98,
+      "criticalFilmed": 0
+    },
+    "ab9f54": {
+      "samples": 540,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "a54bab": {
+      "samples": 540,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "a76c79": {
+      "samples": 450,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "a33328": {
+      "samples": 420,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "aa4421": {
+      "samples": 599,
+      "filmed": 0,
+      "criticalSamples": 109,
+      "criticalFilmed": 0
+    },
+    "a586be": {
+      "samples": 284,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "a6b47c": {
+      "samples": 599,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "a99b56": {
+      "samples": 103,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "a76516": {
+      "samples": 599,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "a69487": {
+      "samples": 599,
+      "filmed": 0,
+      "criticalSamples": 178,
+      "criticalFilmed": 0
+    },
+    "a57d21": {
+      "samples": 599,
+      "filmed": 0,
+      "criticalSamples": 215,
+      "criticalFilmed": 0
+    },
+    "a992e4": {
+      "samples": 599,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "0d121d": {
+      "samples": 361,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "4b191e": {
+      "samples": 164,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "ac5288": {
+      "samples": 448,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "71c521": {
+      "samples": 43,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "c010ea": {
+      "samples": 134,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "8964b4": {
+      "samples": 599,
+      "filmed": 114,
+      "criticalSamples": 43,
+      "criticalFilmed": 43
+    },
+    "a13501": {
+      "samples": 599,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "a44d85": {
+      "samples": 599,
+      "filmed": 0,
+      "criticalSamples": 30,
+      "criticalFilmed": 0
+    },
+    "a64e2a": {
+      "samples": 599,
+      "filmed": 24,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "acb2ba": {
+      "samples": 134,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "a52171": {
+      "samples": 599,
+      "filmed": 0,
+      "criticalSamples": 14,
+      "criticalFilmed": 0
+    },
+    "a8c815": {
+      "samples": 599,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "a6b7f8": {
+      "samples": 599,
+      "filmed": 0,
+      "criticalSamples": 63,
+      "criticalFilmed": 0
+    },
+    "a5f953": {
+      "samples": 599,
+      "filmed": 0,
+      "criticalSamples": 147,
+      "criticalFilmed": 0
+    },
+    "abae2c": {
+      "samples": 599,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "ad3cde": {
+      "samples": 599,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "a1a37a": {
+      "samples": 599,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "a890fe": {
+      "samples": 299,
+      "filmed": 109,
+      "criticalSamples": 114,
+      "criticalFilmed": 90
+    },
+    "a651e1": {
+      "samples": 510,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "ab271c": {
+      "samples": 164,
+      "filmed": 0,
+      "criticalSamples": 120,
+      "criticalFilmed": 0
+    },
+    "a03611": {
+      "samples": 599,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "a08f6b": {
+      "samples": 599,
+      "filmed": 0,
+      "criticalSamples": 23,
+      "criticalFilmed": 0
+    },
+    "780a64": {
+      "samples": 479,
+      "filmed": 0,
+      "criticalSamples": 144,
+      "criticalFilmed": 0
+    },
+    "a98166": {
+      "samples": 599,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "a1f0d8": {
+      "samples": 599,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "a8b7c5": {
+      "samples": 448,
+      "filmed": 0,
+      "criticalSamples": 148,
+      "criticalFilmed": 0
+    },
+    "aa2792": {
+      "samples": 599,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "a3ccbd": {
+      "samples": 599,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "a214a0": {
+      "samples": 599,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "a688ff": {
+      "samples": 599,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "a03ad5": {
+      "samples": 599,
+      "filmed": 0,
+      "criticalSamples": 209,
+      "criticalFilmed": 0
+    },
+    "ab834e": {
+      "samples": 599,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "abac2a": {
+      "samples": 391,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "a864e1": {
+      "samples": 599,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "0d0e11": {
+      "samples": 450,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "a23a96": {
+      "samples": 599,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "a254f7": {
+      "samples": 599,
+      "filmed": 0,
+      "criticalSamples": 174,
+      "criticalFilmed": 0
+    },
+    "a58c29": {
+      "samples": 540,
+      "filmed": 160,
+      "criticalSamples": 191,
+      "criticalFilmed": 137
+    },
+    "a82824": {
+      "samples": 556,
+      "filmed": 0,
+      "criticalSamples": 196,
+      "criticalFilmed": 0
+    },
+    "adab83": {
+      "samples": 194,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "a89c68": {
+      "samples": 194,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "acae9f": {
+      "samples": 358,
+      "filmed": 0,
+      "criticalSamples": 61,
+      "criticalFilmed": 0
+    },
+    "a6f5b5": {
+      "samples": 479,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "a7ecb2": {
+      "samples": 103,
+      "filmed": 0,
+      "criticalSamples": 45,
+      "criticalFilmed": 0
+    },
+    "a744b3": {
+      "samples": 420,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "a6bc8f": {
+      "samples": 583,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "a584c3": {
+      "samples": 420,
+      "filmed": 0,
+      "criticalSamples": 168,
+      "criticalFilmed": 0
+    },
+    "a364d7": {
+      "samples": 599,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "a32095": {
+      "samples": 391,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "a519ea": {
+      "samples": 73,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "394a04": {
+      "samples": 330,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "a687c8": {
+      "samples": 599,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "a01fee": {
+      "samples": 420,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "ad4bcf": {
+      "samples": 194,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "aa12df": {
+      "samples": 73,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "a24ade": {
+      "samples": 599,
+      "filmed": 0,
+      "criticalSamples": 87,
+      "criticalFilmed": 0
+    },
+    "a99f36": {
+      "samples": 599,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "ad3959": {
+      "samples": 599,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "ab84ff": {
+      "samples": 599,
+      "filmed": 0,
+      "criticalSamples": 193,
+      "criticalFilmed": 0
+    },
+    "a703eb": {
+      "samples": 450,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "aa7ee4": {
+      "samples": 599,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "~29a283": {
+      "samples": 14,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "ac1c88": {
+      "samples": 599,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "a31462": {
+      "samples": 599,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "ac7ce1": {
+      "samples": 599,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "a05483": {
+      "samples": 225,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "a29d93": {
+      "samples": 599,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "a713f7": {
+      "samples": 599,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "a39994": {
+      "samples": 599,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "ac922d": {
+      "samples": 599,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "a3dde5": {
+      "samples": 192,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "a61b14": {
+      "samples": 599,
+      "filmed": 0,
+      "criticalSamples": 244,
+      "criticalFilmed": 0
+    },
+    "ac6596": {
+      "samples": 599,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "ac36ef": {
+      "samples": 599,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "a526e2": {
+      "samples": 599,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "a379d3": {
+      "samples": 510,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "a85ce8": {
+      "samples": 225,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "a24de2": {
+      "samples": 420,
+      "filmed": 0,
+      "criticalSamples": 190,
+      "criticalFilmed": 0
+    },
+    "a7fa37": {
+      "samples": 599,
+      "filmed": 0,
+      "criticalSamples": 206,
+      "criticalFilmed": 0
+    },
+    "a9e8ce": {
+      "samples": 284,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "06a12d": {
+      "samples": 284,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "a31830": {
+      "samples": 599,
+      "filmed": 0,
+      "criticalSamples": 176,
+      "criticalFilmed": 0
+    },
+    "a126cc": {
+      "samples": 225,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "a56be4": {
+      "samples": 599,
+      "filmed": 0,
+      "criticalSamples": 49,
+      "criticalFilmed": 0
+    },
+    "ad08d7": {
+      "samples": 284,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "a8ae3d": {
+      "samples": 599,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "a409f7": {
+      "samples": 599,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "a743a4": {
+      "samples": 420,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "aaec2d": {
+      "samples": 599,
+      "filmed": 0,
+      "criticalSamples": 305,
+      "criticalFilmed": 0
+    },
+    "a24529": {
+      "samples": 599,
+      "filmed": 76,
+      "criticalSamples": 180,
+      "criticalFilmed": 76
+    },
+    "a6c94f": {
+      "samples": 599,
+      "filmed": 0,
+      "criticalSamples": 113,
+      "criticalFilmed": 0
+    },
+    "a9eeb8": {
+      "samples": 599,
+      "filmed": 0,
+      "criticalSamples": 265,
+      "criticalFilmed": 0
+    },
+    "a1769c": {
+      "samples": 599,
+      "filmed": 0,
+      "criticalSamples": 27,
+      "criticalFilmed": 0
+    },
+    "a9ed3a": {
+      "samples": 599,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "a6ca2f": {
+      "samples": 599,
+      "filmed": 0,
+      "criticalSamples": 32,
+      "criticalFilmed": 0
+    },
+    "a9d886": {
+      "samples": 599,
+      "filmed": 0,
+      "criticalSamples": 250,
+      "criticalFilmed": 0
+    },
+    "a4ed40": {
+      "samples": 599,
+      "filmed": 0,
+      "criticalSamples": 14,
+      "criticalFilmed": 0
+    },
+    "a79625": {
+      "samples": 510,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "~29a222": {
+      "samples": 599,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "a5bd82": {
+      "samples": 599,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "abd621": {
+      "samples": 599,
+      "filmed": 0,
+      "criticalSamples": 135,
+      "criticalFilmed": 0
+    },
+    "a0f46f": {
+      "samples": 164,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "a145f7": {
+      "samples": 599,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "a97978": {
+      "samples": 569,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "aa1b22": {
+      "samples": 43,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "a154d3": {
+      "samples": 599,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "a85e46": {
+      "samples": 569,
+      "filmed": 0,
+      "criticalSamples": 345,
+      "criticalFilmed": 0
+    },
+    "4bb149": {
+      "samples": 599,
+      "filmed": 116,
+      "criticalSamples": 46,
+      "criticalFilmed": 0
+    },
+    "a48a83": {
+      "samples": 420,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "a30e58": {
+      "samples": 599,
+      "filmed": 0,
+      "criticalSamples": 40,
+      "criticalFilmed": 0
+    },
+    "a2f7d7": {
+      "samples": 599,
+      "filmed": 0,
+      "criticalSamples": 98,
+      "criticalFilmed": 0
+    },
+    "ac9b2a": {
+      "samples": 239,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "~29a136": {
+      "samples": 599,
+      "filmed": 0,
+      "criticalSamples": 61,
+      "criticalFilmed": 0
+    },
+    "a5808a": {
+      "samples": 164,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "aca529": {
+      "samples": 599,
+      "filmed": 0,
+      "criticalSamples": 302,
+      "criticalFilmed": 0
+    },
+    "ab222c": {
+      "samples": 359,
+      "filmed": 0,
+      "criticalSamples": 80,
+      "criticalFilmed": 0
+    },
+    "a1b190": {
+      "samples": 599,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "a46e6a": {
+      "samples": 599,
+      "filmed": 0,
+      "criticalSamples": 137,
+      "criticalFilmed": 0
+    },
+    "a1904a": {
+      "samples": 450,
+      "filmed": 0,
+      "criticalSamples": 128,
+      "criticalFilmed": 0
+    },
+    "a1b212": {
+      "samples": 510,
+      "filmed": 0,
+      "criticalSamples": 103,
+      "criticalFilmed": 0
+    },
+    "a44502": {
+      "samples": 599,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "ab615a": {
+      "samples": 599,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "a9238a": {
+      "samples": 43,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "aa58ea": {
+      "samples": 73,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "acf0da": {
+      "samples": 599,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "c010f6": {
+      "samples": 599,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "a0c7e6": {
+      "samples": 599,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "a11da1": {
+      "samples": 599,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "a5ff76": {
+      "samples": 554,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "a94ae3": {
+      "samples": 599,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "acadd3": {
+      "samples": 599,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "aa44dc": {
+      "samples": 599,
+      "filmed": 0,
+      "criticalSamples": 13,
+      "criticalFilmed": 0
+    },
+    "abb7b4": {
+      "samples": 599,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "ac712d": {
+      "samples": 599,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "ad9d59": {
+      "samples": 599,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "a55f3f": {
+      "samples": 255,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "ab349c": {
+      "samples": 599,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "a80556": {
+      "samples": 599,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "899160": {
+      "samples": 599,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "ab9de9": {
+      "samples": 523,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "a98219": {
+      "samples": 599,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "a9a5a2": {
+      "samples": 599,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "a63855": {
+      "samples": 599,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "a2450b": {
+      "samples": 571,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "a143e9": {
+      "samples": 361,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "a68214": {
+      "samples": 571,
+      "filmed": 0,
+      "criticalSamples": 55,
+      "criticalFilmed": 0
+    },
+    "a2b12e": {
+      "samples": 571,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "adf1ef": {
+      "samples": 571,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "ad7e6f": {
+      "samples": 571,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "a9cff2": {
+      "samples": 540,
+      "filmed": 0,
+      "criticalSamples": 37,
+      "criticalFilmed": 0
+    },
+    "a6c6c8": {
+      "samples": 540,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "a6b53e": {
+      "samples": 540,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "ac3b0f": {
+      "samples": 510,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "a074bc": {
+      "samples": 510,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "a9ec8c": {
+      "samples": 510,
+      "filmed": 0,
+      "criticalSamples": 174,
+      "criticalFilmed": 0
+    },
+    "a20eb0": {
+      "samples": 361,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "aa7ba6": {
+      "samples": 510,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "a1204a": {
+      "samples": 480,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "a33a93": {
+      "samples": 480,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "ad2e57": {
+      "samples": 450,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "a7dcdc": {
+      "samples": 450,
+      "filmed": 0,
+      "criticalSamples": 68,
+      "criticalFilmed": 0
+    },
+    "a85597": {
+      "samples": 420,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "3a4dc0": {
+      "samples": 360,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "a76066": {
+      "samples": 390,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "a7e318": {
+      "samples": 420,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "a5bb1b": {
+      "samples": 420,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "~29a205": {
+      "samples": 420,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "0d08fd": {
+      "samples": 420,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "a0faf3": {
+      "samples": 405,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "a15f32": {
+      "samples": 375,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "a9bcb4": {
+      "samples": 375,
+      "filmed": 0,
+      "criticalSamples": 30,
+      "criticalFilmed": 0
+    },
+    "a2cc9e": {
+      "samples": 375,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "ab25e3": {
+      "samples": 375,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "aaa616": {
+      "samples": 375,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "a84e3f": {
+      "samples": 375,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "a526e6": {
+      "samples": 345,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "a5d74d": {
+      "samples": 315,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "ac9e23": {
+      "samples": 315,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "a6ee6c": {
+      "samples": 315,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "ab35b6": {
+      "samples": 315,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "ac9e77": {
+      "samples": 315,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "aaf974": {
+      "samples": 284,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "a5e383": {
+      "samples": 284,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "ac04c2": {
+      "samples": 284,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "a9bb70": {
+      "samples": 284,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "ac7317": {
+      "samples": 284,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "ab5002": {
+      "samples": 255,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "a725eb": {
+      "samples": 255,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "a0e1e8": {
+      "samples": 255,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "a54aae": {
+      "samples": 224,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "a32ad5": {
+      "samples": 224,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "a802dc": {
+      "samples": 224,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "0d116a": {
+      "samples": 224,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "a9d70d": {
+      "samples": 195,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "a01880": {
+      "samples": 165,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "sim-KLAX-1-000001": {
+      "samples": 5,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "sim-KLAX-1-000002": {
+      "samples": 8,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "aacfed": {
+      "samples": 164,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "a82a44": {
+      "samples": 164,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "a804ed": {
+      "samples": 164,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "a81bcc": {
+      "samples": 164,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "a8b883": {
+      "samples": 164,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "a8d489": {
+      "samples": 164,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "ac18fe": {
+      "samples": 164,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "ad8b28": {
+      "samples": 164,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "a6aa6e": {
+      "samples": 136,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "~29a352": {
+      "samples": 136,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "ab0ce6": {
+      "samples": 136,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "aa4535": {
+      "samples": 136,
+      "filmed": 0,
+      "criticalSamples": 113,
+      "criticalFilmed": 0
+    },
+    "~29a1eb": {
+      "samples": 136,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "a978e4": {
+      "samples": 136,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "ad42fa": {
+      "samples": 119,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "a6c9d8": {
+      "samples": 89,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "ac72d2": {
+      "samples": 89,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "a1f136": {
+      "samples": 89,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "~29a36a": {
+      "samples": 89,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "a6049b": {
+      "samples": 89,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "a0190c": {
+      "samples": 89,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "a9af3e": {
+      "samples": 89,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "ab351f": {
+      "samples": 59,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "~29a36d": {
+      "samples": 59,
+      "filmed": 0,
+      "criticalSamples": 59,
+      "criticalFilmed": 0
+    },
+    "a9fb67": {
+      "samples": 59,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "a37260": {
+      "samples": 59,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "a68f88": {
+      "samples": 29,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    },
+    "a2af91": {
+      "samples": 29,
+      "filmed": 0,
+      "criticalSamples": 0,
+      "criticalFilmed": 0
+    }
+  }
+}

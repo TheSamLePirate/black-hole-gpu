@@ -218,6 +218,7 @@ export function fromOpenSkyTrack(hex: string, j: { callsign?: string; path?: unk
       lat: w.lat,
       lon: w.lon,
       alt: w.gnd ? 0 : w.alt,
+      ...(!w.gnd ? { baro: true } : {}),
       gs: (km(a, b) * 1000) / dt,
       trk: w.trk,
       hdg: null,

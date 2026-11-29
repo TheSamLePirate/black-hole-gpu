@@ -472,7 +472,7 @@ export interface Settings {
   seaLife: boolean; // the sea's own life where the AIS shows no ship near (game/seasim.ts): cargo ships, tankers, ferries, fishing and sailing boats, at anchor
   seaFft: boolean; // the sea's waves by FFT (sea/fft-gpu.ts: three cascades, their foam and relief) — off: the twelve trains
   tcas: boolean; // the TCAS for every craft in the air (PLAN-RADAR-AAA RD4): the transponders about graded, TA and RA shown and said
-  trafficDelay: number; // the real aircraft drawn this far behind the real time [s] (0: live, carried on from their last report; a minute: on their smoothed path)
+  trafficDelay: number; // the real aircraft drawn this far behind the real time [s] (0: live, carried on from their last report; two minutes: on their smoothed path)
   f35EnemyMissiles: boolean; // the aggressors' and the SAM's missiles fired
   f35Radar: boolean; // the radar's scope on the helmet in a fight
   f35RadarRange: "auto" | "10" | "20" | "40" | "80" | "160"; // its range [km]
@@ -877,7 +877,7 @@ export function defaultSettings(): Settings {
     wingmen: 0,
     traffic: true,
     seaLife: true,
-    trafficDelay: 60,
+    trafficDelay: 120,
     tcas: true,
     seaFft: true,
     f35EnemyMissiles: true,

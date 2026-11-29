@@ -447,7 +447,7 @@ liveries, shadows and their costs since 24 Nov 2026).
 
 Puts the camera out of the ship as a free spectator (`on: true`; the ship goes on flying) or back into it (`false`). Returns whether the spectator is out. Refused with a toast ("fly one first (K)") when no craft is being flown: the spectator starts only from a piloted ship (`startSpectator` in `controller/spectator.ts`). No e2e test calls it.
 
-### `__bh.airport` → { start, stop, mode, next, caption, state, activity }
+### `__bh.airport` → { start, stop, mode, next, caption, state, activity, audit }
 
 The airport view (`src/controller/airportview.ts`, `src/cine/airport.ts`, `src/ui/airportui.ts` — docs/PLAN-AEROPORT-AAA.md): an
 airport's real arrivals and departures filmed one after the other by a director, the game's HUD and panels hidden (`body.airport-mode`),
@@ -464,6 +464,7 @@ its own panel (the queues, the card of the one filmed) and its broadcast caption
   source/bulletin/vent ; chaque avion donne `id`, `type`, `source` (`observed|reconstructed|synthetic`), phase,
   `crabDeg`, vitesse dans l'air [m/s], âge des données [s]. `presentation` contient `{ at, estimated:true, gear, gearWanted, flap, spoiler, reverse, n1, events:[{key,at,estimated}] }` : temps retardé en secondes Unix ; positions normalisées 0…1, N1 en %, événements estimés bornés à 12, remis à zéro aux sauts temporels/lacunes >20 s. `state().experience` donne le même état et
   `state().queue[].provenance` distingue les mouvements. L'outil TARS `airport_activity` utilise la même action.
+- `audit(enabled?: boolean)` → `{ enabled, rateHz:1, dropped, frames }` : sonde désactivée par défaut. `audit(true)` active et remet à zéro ; `audit(false)` désactive et vide. **Chaque appel draine** les enregistrements. Une capture par avion et seconde du temps accepté, avant/après contraintes sol/piste : rapport reçu, couverture historique, ajustement, reconstruction d'atterrissage, pose avant piste, placement piste et état final. Tampon borné à 4 096 éléments ; `dropped` compte les pertes depuis la dernière activation. Diagnostic de comparaison, pas une autorité de simulation. Exemple : activer, puis drainer toutes les secondes pendant une observation réelle.
 - Pendant ce mode, la météo réelle fait autorité ; l'ancien préréglage est restauré à la sortie. Le vent en
   altitude est un profil estimé à partir du vent de surface, pas une observation ADS-B.
 - `camera.trafficAirport` porte `code`, `net`, `weather`, `activity` ; `TrafficCraft` ajoute `provenance`,

@@ -1,0 +1,13 @@
+{
+  "start": "2026-11-28T21:40:16.824Z",
+  "durationSeconds": 360,
+  "intervalSeconds": 15,
+  "centre": {
+    "lat": 33.9425,
+    "lon": -118.4081
+  },
+  "radiusKm": 45,
+  "endpoint": "https://stream.samlepirate.org/traffic/air?lat=33.9425&lon=-118.4081&r=45",
+  "commit": "3f60ff0c",
+  "purpose": "Raw relay observation, no synthetic flights or aircraft type substitutions"
+}

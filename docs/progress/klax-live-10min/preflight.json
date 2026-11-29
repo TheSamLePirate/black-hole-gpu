@@ -1,0 +1,10 @@
+{
+  "terrain": true,
+  "ortho": true,
+  "surface": "satellite",
+  "finest": 17,
+  "orthoFinest": 18,
+  "pending": 11,
+  "orthoPending": 0,
+  "standIns": 0
+}

@@ -1,0 +1,30 @@
+{
+  "start": "2026-11-29T00:15:52.223Z",
+  "end": "2026-11-29T00:25:55.089Z",
+  "durationSeconds": 602.866,
+  "screenshots": 61,
+  "delay": 120,
+  "preflight": {
+    "terrain": true,
+    "ortho": true,
+    "surface": "satellite",
+    "finest": 17,
+    "orthoFinest": 18,
+    "pending": 11,
+    "orthoPending": 0,
+    "standIns": 0
+  },
+  "errors": [],
+  "machine": "MacBook-Pro-de-olivier",
+  "head": "3f60ff0c2bd95b5daab6ca5058885b6c9041e215",
+  "localChanges": "120-second default, opt-in diagnostic probe and capture test; flight physics unchanged",
+  "captureIntervalsSeconds": {
+    "min": 3.3079999999999927,
+    "p50": 9.966500000000003,
+    "max": 18.494000000000028
+  },
+  "captureLagSeconds": {
+    "p50": 2.850999999999999,
+    "max": 19.36099999999999
+  }
+}

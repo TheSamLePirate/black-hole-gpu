@@ -1017,3 +1017,7 @@ Références : [BH-API.md](BH-API.md) (section « The aircraft's members »), re
 | [aviation/en/f35.md](aviation/en/f35.md) | train limité à 250 kt | aucune limite appliquée |
 | [aviation/](aviation/en/f35.md) | — | aucune page A320 (prévue au plan A18) ; `basics`, `emergencies`, `ils` décrivent le F-35 ou un avion générique |
 | [PLAN-A320.md](PLAN-A320.md) | corde moyenne 4,19 m | 7,68 m |
+
+### Trafic Airport : reconstruction retardée (29 novembre 2026)
+
+Le chemin de trafic garde les observations couvrant le temps dessiné, même avec une fin de roulage prédite. Son repli interpole les rapports à ce même instant. Un intervalle observé sol→air accélérant est traité comme départ ; les avions de ligne restent au sol sous 45 m/s dans cet intervalle (garde minimale, pas VR par modèle). La montée conserve sa phase lors d'un vario momentanément nul ; une descente franche reste reconnue. Les catégories ADS-B de véhicules de surface ne sont plus rendues en avions. Ces changements concernent le trafic observé, pas les commandes de l'avion piloté.

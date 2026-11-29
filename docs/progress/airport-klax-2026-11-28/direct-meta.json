@@ -1,0 +1,13 @@
+{
+  "start": "2026-11-28T21:40:50.094Z",
+  "durationSeconds": 300,
+  "intervalSeconds": 15,
+  "centre": {
+    "lat": 33.9425,
+    "lon": -118.4081
+  },
+  "radiusNm": 25,
+  "endpoint": "https://api.adsb.lol/v2/lat/33.9425/lon/-118.4081/dist/25",
+  "commit": "3f60ff0c",
+  "purpose": "Raw relay observation, no synthetic flights or aircraft type substitutions"
+}

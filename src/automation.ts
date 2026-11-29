@@ -1,3 +1,4 @@
+import { trafficAudit } from "./traffic/audit";
 import { airportExperience } from "./traffic/experience";
 // The automation handle, globalThis.__bh: what the devtools, the end-to-end tests (tests/e2e), the
 // benchmark and the scripts (scripts/*.ts) drive the app with — the scenes, the settings, the
@@ -1081,6 +1082,10 @@ export function installBh(c: BhContext) {
       /** the airport view (controller/airportview.ts — PLAN-AEROPORT-AAA): its arrivals and departures filmed one after the other —
        *  await __bh.airport.start("LFPG", "auto"), .mode("tower"), .next(), .state(), .caption(), .stop() */
       airport: {
+        audit: (enabled?: boolean) => {
+          if (enabled !== undefined) trafficAudit.toggle(enabled);
+          return trafficAudit.drain();
+        },
         start: async (code?: string, mode: AirportMode = "cinema") => {
           const f = await airportByCode(c.camera, code);
           if (!f) throw new Error(`no airport ${code ?? "near"}`);

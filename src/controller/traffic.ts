@@ -1,3 +1,4 @@
+import { trafficAudit } from "../traffic/audit";
 import { AircraftEvents } from "../traffic/events";
 import { observedDeparture, observedStop } from "../traffic/observed-motion";
 import type { TrafficPose } from "../traffic/rig";
@@ -240,7 +241,10 @@ export class FitBudget {
 export const FIT_MS = 1.5;
 const fitBudget = new FitBudget(FIT_MS);
 const paths = new Map<string, { key: string; S: FlightPath; t: number[]; lat: number; lon: number; gnd: boolean[] }>();
-function pathOf(hist: readonly Plane[], rest: (q: Plane) => number, made = "") {
+function pathOf(hist: readonly Plane[], rest: (q: Plane) => number, made = "", at = hist.at(-1)?.t ?? 0) {
+  // Keep the accepted epoch and its future bracket; a predicted rollout must not evict the delayed approach.
+  let end = hist.findIndex((q) => q.t > at + 60);
+  if (end >= 0) hist = hist.slice(0, end + 1);
   const n = hist.length;
   if (n < 2) return null;
   const last = hist[n - 1]!;
@@ -408,6 +412,8 @@ function trafficNow(this: CameraController): TrafficCraft[] {
       : undefined) ?? [];
   for (const T of [...observed, ...supplemental]) {
     const p = T.p;
+    // ADS-B surface vehicles are not airframes.
+    if (p.cat.startsWith("C")) continue;
     const timed = reportAt(T.hist, p, td);
     const profile = profileOf(p.type, airframeOf(p.type, p.cat).len);
     // (taken over by a mission — controller/mission.ts —: flown by the game from there, not by its reports)
@@ -423,7 +429,7 @@ function trafficNow(this: CameraController): TrafficCraft[] {
     // (its landing made up through the gap in its reports — onto the runway it lined up with, not across the grass —:
     // flown on its path live too, as far as it goes)
     const H = landingOf(T, restAt);
-    const path = td < now || H.key ? pathOf(H.hist, (q) => restAt(q.lat, q.lon), H.key) : null;
+    const path = td < now || H.key ? pathOf(H.hist, (q) => restAt(q.lat, q.lon), H.key, td) : null;
     const f = path ? flightAt(path.S, td) : null;
     let L: ReturnType<typeof enuAt>, key: string, gnd: boolean, la: number, lo: number, altR: number, sure: boolean;
     let ve: number, vn: number, vu: number, ae: number, an: number, au: number, omega: number;
@@ -460,7 +466,7 @@ function trafficNow(this: CameraController): TrafficCraft[] {
       const first = T.hist[0];
       const back = first !== undefined && td < first.t;
       // (past its made-up landing: from where it left it — braked to a stop on the runway)
-      const pl = H.key ? H.hist.at(-1)! : p;
+      const pl = reportAt(H.hist, timed, td);
       const q = back ? first : pl;
       const rate = back ? rateOf(q, null) : rateOf(pl, T.prev);
       const pc = E0 && !q.gnd && !back ? { ...q, gs: q.gs + E0.vb } : q;
@@ -478,6 +484,17 @@ function trafficNow(this: CameraController): TrafficCraft[] {
       omega = c.down ? 0 : rate;
       key = `${back ? "b" : "c"}${q.t}`;
     }
+    const audit = trafficAudit.wants(p.id, now)
+      ? {
+          id: p.id,
+          time: now,
+          drawnTime: td,
+          received: p,
+          coverage: { first: T.hist[0]?.t, last: T.hist.at(-1)?.t, count: T.hist.length },
+          fitted: { lat: la, lon: lo, altEllipsoid: altR, gnd, ve, vn, vu, ae, an, au, omega, key, ramp, sure },
+          landing: { from: H.from, touchdown: H.td, way: H.way?.key },
+        }
+      : undefined;
     const ground =
       T.groundPose ??
       (A ? (observedStop(T.hist, td) ?? observedDeparture(T.hist, td, EARTH_RUNWAYS, restAt)) : null) ??
@@ -502,6 +519,27 @@ function trafficNow(this: CameraController): TrafficCraft[] {
     // (against the runways — traffic/runway-phase.ts, the one owner of its runway, its phase, its gear —: on the axis of
     // the one it lines up with, onto its glide, rolled out on it; its wheels never under the ground — high enough, no
     // ground to ask: Everest 8 849 m)
+    const beforeRunway = audit
+      ? { lat: la, lon: lo, altEllipsoid: altR, gnd, ve, vn, vu, ae, an, au, omega, groundOverride: ground }
+      : undefined;
+    let observedIndex = 0;
+    while (observedIndex + 1 < T.hist.length && T.hist[observedIndex + 1]!.t <= td) observedIndex++;
+    const groundReport = T.hist[observedIndex],
+      airReport = T.hist[observedIndex + 1];
+    const departureInterval =
+      !!af.mesh &&
+      !!groundReport?.gnd &&
+      !!airReport &&
+      !airReport.gnd &&
+      td >= groundReport.t &&
+      airReport.t - groundReport.t <= GAP_MAX &&
+      airReport.gs > 40 &&
+      airReport.gs > groundReport.gs;
+    // A mixed spline segment must not lift a transport while it is still taxiing.
+    if (departureInterval && Math.hypot(ve, vn) < 45) {
+      gnd = true;
+      vu = 0;
+    }
     const low = gnd || altR < FLOOR_CHECK;
     const g0 = low ? restAt(la, lo) : 0;
     const over0 = gnd ? 0 : !low ? altR : ramp < 1 ? Math.max(altR - g0, 0) * ramp : altR - g0;
@@ -509,7 +547,7 @@ function trafficNow(this: CameraController): TrafficCraft[] {
     const RP = runwayPlace(
       { lat: la, lon: lo, over: over0, gnd, ve, vn, vu, acc: gsH > 0.1 ? (ae * ve + an * vn) / gsH : 0, rotor: !af.mesh, sure },
       low && over0 < RUNWAY_LOW ? EARTH_RUNWAYS : [],
-      E0?.phase ?? null,
+      departureInterval ? "takeoff" : (E0?.phase ?? null),
     );
     const g = RP.lat !== la || RP.lon !== lo ? restAt(RP.lat, RP.lon) : g0;
     const alt = low ? g + RP.over : altR;
@@ -697,6 +735,7 @@ function trafficNow(this: CameraController): TrafficCraft[] {
       runway: RP.rwy ? { key: RP.rwy.way.key, a: RP.rwy.a, c: RP.rwy.c, pull: RP.wLat } : null,
       landing: H.way && H.td !== undefined ? { way: H.way, td: H.td } : null,
     });
+    if (audit) trafficAudit.publish({ ...audit, beforeRunway, runwayPlacement: RP, final: out.at(-1) });
   }
   if (easing.size > 4 * F.planes.size + 50)
     for (const k of easing.keys())
