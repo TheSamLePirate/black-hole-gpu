@@ -1,6 +1,7 @@
+import os
 """Independent source bracketing and kinematic consistency; interpolation is a comparator, not ground truth."""
 import json,math,pathlib,collections,statistics,csv
-p=pathlib.Path('docs/progress/klax-live-10min'); prev={}; mismatches=[]; residuals=[]; jumps=[]; covered=collections.Counter(); events={}; radios=[]; sourceStates={}; subjects={}; sampleCount=0
+p=pathlib.Path(os.environ.get('KLAX_AUDIT_ROOT','docs/progress/klax-live-10min')); prev={}; mismatches=[]; residuals=[]; jumps=[]; covered=collections.Counter(); events={}; radios=[]; sourceStates={}; subjects={}; sampleCount=0
 A=6378137;E2=0.0066943799901413165
 
 def xyz(lat,lon,h):

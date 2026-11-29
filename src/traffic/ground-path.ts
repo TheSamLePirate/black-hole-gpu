@@ -103,7 +103,11 @@ export function observedGround(net: AirportNet, hist: readonly Plane[], t: numbe
               const [x, y] = local(net.origin, p.lat, p.lon);
               return { x, y };
             });
-        const candidate = groundPath([{ x: ax, y: ay }, ...pts, { x: bx, y: by }], 6);
+        // Round taxiway junctions for the observed pace, bounded by their corridor.
+        // The old fixed 6 m radius caused sharp velocity rotations at ordinary taxi speeds.
+        const pace = Math.max(a.gs, b.gs, Math.hypot(bx - ax, by - ay) / (b.t - a.t));
+        const radius = Math.max(6, Math.min(30, (pace * pace) / 2.5));
+        const candidate = groundPath([{ x: ax, y: ay }, ...pts, { x: bx, y: by }], radius);
         if (candidate.length / (b.t - a.t) < 15 && candidate.length < 3000) path = candidate;
       }
     }

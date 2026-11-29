@@ -1,0 +1,22 @@
+$ bun scripts/e2e.ts airport-klax-audit
+e2e: 1 file: airport-klax-audit.e2e.test.ts
+bun test v1.3.14 (0d9b296a)
+
+tests/e2e/airport-klax-audit.e2e.test.ts:
+e2e reports: remote-results/e2e-reports/20261129-012037-MacBook-Pro-de-olivier
+  … the page's start: 10 s — splash « SAMLEPIRATE présentepresents KERR Un vol à travers l'espace-temps de Kerr — jusqu'à Gargan »
+  ▶ airport-klax-audit #1/1 · Étape 1/1 · KLAX audit · load real airport and replay captured reports · MacBook-Pro-de-olivier
+  … the scene's shaders: 13 s — compiling the sky's discs (weather) (2 pending) · relief 414 tiles · photos 3 tiles · scenery cover
+  ▶ airport-klax-audit #1/1 · Étape 2/2 · KLAX audit · SKW5744 · 25 source reports · MacBook-Pro-de-olivier
+  [shot] airport-klax-audit #1/1 · Étape 2/2 · KLAX audit · SKW5744 · 25 source reports → docs/progress/airport-contact-fixes/SKW5744.png
+  ▶ airport-klax-audit #1/1 · Étape 3/3 · KLAX audit · AAL1459 · 8 source reports · MacBook-Pro-de-olivier
+  [shot] airport-klax-audit #1/1 · Étape 3/3 · KLAX audit · AAL1459 · 8 source reports → docs/progress/airport-contact-fixes/AAL1459.png
+  ▶ airport-klax-audit #1/1 · Étape 4/4 · KLAX audit · AAL1021 · 25 source reports · MacBook-Pro-de-olivier
+  [shot] airport-klax-audit #1/1 · Étape 4/4 · KLAX audit · AAL1021 · 25 source reports → docs/progress/airport-contact-fixes/AAL1021.png
+  e2e Earth data (on, /Users/olivierveinand/Documents/DEV/earth-data): 2218 from the disk (218.1 MiB), 0 fetched and kept (0.0 MiB), 0 failed
+(pass) KLAX observed traffic audit: source versus rendered trajectory [186674.63ms]
+
+ 1 pass
+ 0 fail
+ 9 expect() calls
+Ran 1 test across 1 file. [186.95s]

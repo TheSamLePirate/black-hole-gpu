@@ -5,7 +5,16 @@ import { cartToGeodetic, geodeticToCart, WGS84_A, WGS84_F } from "../src/system/
 import { setGroundRelief } from "../src/system/our-surface";
 import { type Plane, TrafficFeed } from "../src/traffic/feed";
 import { type Way, waysOf } from "../src/traffic/landing";
-import { GEAR, gearStep, gearTarget, matchRunway, RUNWAY_PHASE, runwayPlace, type TrafficPhase } from "../src/traffic/runway-phase";
+import {
+  GEAR,
+  gearStep,
+  gearTarget,
+  matchRunway,
+  phaseOf,
+  RUNWAY_PHASE,
+  runwayPlace,
+  type TrafficPhase,
+} from "../src/traffic/runway-phase";
 import { TRAFFIC_RIG, trafficRig } from "../src/controller/traffic";
 import { geoidDeg } from "../src/system/geoid-grid";
 import { MESH } from "../src/game/airtypes";
@@ -504,4 +513,11 @@ describe("the weather on the traffic (PLAN-AEROPORT-AAA V17)", () => {
     expect(Math.abs(ang - 10)).toBeLessThan(1);
     expect(cu).toBeLessThan(0);
   });
+});
+
+test("an accepted landing roll cannot become takeoff on a noisy positive acceleration", () => {
+  const rwy = { way: W28L, a: 1000, c: 0, w: 1 };
+  const state = { gnd: true, over: 0, vu: 0, gs: 39, acc: 1.2, rwy, onAxis: 1 };
+  expect(phaseOf(state, "landing")).toBe("landing");
+  expect(phaseOf(state, "takeoff")).toBe("takeoff");
 });

@@ -535,8 +535,46 @@ function trafficNow(this: CameraController): TrafficCraft[] {
       airReport.t - groundReport.t <= GAP_MAX &&
       airReport.gs > 40 &&
       airReport.gs > groundReport.gs;
+    let lastGround = observedIndex;
+    while (lastGround >= 0 && !T.hist[lastGround]!.gnd) lastGround--;
+    const departureGround = T.hist[lastGround],
+      firstAir = T.hist[lastGround + 1];
+    const departureSequence =
+      departureInterval ||
+      (!!af.mesh &&
+        !!departureGround &&
+        !!firstAir &&
+        !firstAir.gnd &&
+        firstAir.t - departureGround.t <= GAP_MAX &&
+        td >= firstAir.t &&
+        td - firstAir.t < 60 &&
+        firstAir.gs > 40 &&
+        firstAir.gs > departureGround.gs &&
+        firstAir.vs >= -0.5);
     // A mixed spline segment must not lift a transport while it is still taxiing.
-    if (departureInterval && Math.hypot(ve, vn) < 45) {
+    if (departureInterval && !ground) {
+      const speed = Math.hypot(ve, vn),
+        base = restAt(la, lo);
+      const u = Math.max(0, Math.min(1, (speed - (profile.vr - 10)) / 10));
+      const weight = smooth(u),
+        acceleration = speed > 0.1 ? (ae * ve + an * vn) / speed : 0;
+      vu = vu * weight + (Math.max(0, altR - base) * 6 * u * (1 - u) * acceleration) / 10;
+      altR = base + Math.max(0, altR - base) * weight;
+      if (u === 0) {
+        gnd = true;
+        vu = 0;
+      }
+    }
+    // Accepted landing contact survives centimetric spline/flag oscillations. A real
+    // departure or sustained positive climb can release it; time jumps reset the latch.
+    const continuousContact =
+      E0 &&
+      now >= E0.drawn &&
+      now - E0.drawn < CUT &&
+      Number.isFinite(E0.tdAt) &&
+      (E0.phase === "landing" || E0.phase === "taxi" || E0.phase === "parked");
+    const releaseContact = departureSequence || (vu > 1.5 && altR - restAt(la, lo) > 8);
+    if (continuousContact && !releaseContact) {
       gnd = true;
       vu = 0;
     }
@@ -547,8 +585,11 @@ function trafficNow(this: CameraController): TrafficCraft[] {
     const RP = runwayPlace(
       { lat: la, lon: lo, over: over0, gnd, ve, vn, vu, acc: gsH > 0.1 ? (ae * ve + an * vn) / gsH : 0, rotor: !af.mesh, sure },
       low && over0 < RUNWAY_LOW ? EARTH_RUNWAYS : [],
-      departureInterval ? "takeoff" : (E0?.phase ?? null),
+      departureSequence ? "takeoff" : (E0?.phase ?? null),
     );
+    if (departureSequence && (!RP.gnd || (RP.rwy && RP.rwy.w > 0.5))) {
+      RP.phase = RP.gnd ? (gsH > profile.taxi ? "takeoff" : "taxi") : "climb";
+    }
     const g = RP.lat !== la || RP.lon !== lo ? restAt(RP.lat, RP.lon) : g0;
     const alt = low ? g + RP.over : altR;
     const over = low ? RP.over : altR;

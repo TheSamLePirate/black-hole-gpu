@@ -1,0 +1,118 @@
+diff --git a/src/controller/airportview.ts b/src/controller/airportview.ts
+index 9496aa50..3c04274c 100644
+--- a/src/controller/airportview.ts
++++ b/src/controller/airportview.ts
+@@ -245,6 +245,7 @@ export function placeOn(W: RunwayWay): Place {
+ export function arrivalsOf(list: readonly TrafficCraft[], ways: readonly RunwayWay[], now: number): Arrival[] {
+   const out: Arrival[] = [];
+   for (const c of list) {
++    if (c.phase === "takeoff" || c.phase === "climb") continue;
+     const speed = Math.hypot(...c.v);
+     let best: Arrival | null = null;
+     for (const W of ways) {
+@@ -262,7 +263,7 @@ export function arrivalsOf(list: readonly TrafficCraft[], ways: readonly RunwayW
+       if (c.gnd) {
+         if (a < -100 || Math.abs(cr) > 60 || speed < 8) continue;
+         // (a rollout only: touched down not long ago, or in its landing's phase — a take-off's roll is a departure's, 26 Nov 2026)
+-        if (c.phase === "takeoff" || (!(c.sinceTd < 120) && c.phase !== "landing")) continue;
++        if (!(c.sinceTd < 120) && c.phase !== "landing") continue;
+         eta = Number.isFinite(c.sinceTd) ? -c.sinceTd : -ARRIVALS.done;
+       } else {
+         if (Math.abs(cr) > ARRIVALS.cross + 0.06 * Math.max(-a, 0) || c.over > ARRIVALS.high || dot(c.v, W.up) > 0.5) continue;
+diff --git a/src/controller/traffic.ts b/src/controller/traffic.ts
+index 3da8eb78..13a3f768 100644
+--- a/src/controller/traffic.ts
++++ b/src/controller/traffic.ts
+@@ -535,8 +535,46 @@ function trafficNow(this: CameraController): TrafficCraft[] {
+       airReport.t - groundReport.t <= GAP_MAX &&
+       airReport.gs > 40 &&
+       airReport.gs > groundReport.gs;
++    let lastGround = observedIndex;
++    while (lastGround >= 0 && !T.hist[lastGround]!.gnd) lastGround--;
++    const departureGround = T.hist[lastGround],
++      firstAir = T.hist[lastGround + 1];
++    const departureSequence =
++      departureInterval ||
++      (!!af.mesh &&
++        !!departureGround &&
++        !!firstAir &&
++        !firstAir.gnd &&
++        firstAir.t - departureGround.t <= GAP_MAX &&
++        td >= firstAir.t &&
++        td - firstAir.t < 60 &&
++        firstAir.gs > 40 &&
++        firstAir.gs > departureGround.gs &&
++        firstAir.vs >= -0.5);
+     // A mixed spline segment must not lift a transport while it is still taxiing.
+-    if (departureInterval && Math.hypot(ve, vn) < 45) {
++    if (departureInterval && !ground) {
++      const speed = Math.hypot(ve, vn),
++        base = restAt(la, lo);
++      const u = Math.max(0, Math.min(1, (speed - (profile.vr - 10)) / 10));
++      const weight = smooth(u),
++        acceleration = speed > 0.1 ? (ae * ve + an * vn) / speed : 0;
++      vu = vu * weight + (Math.max(0, altR - base) * 6 * u * (1 - u) * acceleration) / 10;
++      altR = base + Math.max(0, altR - base) * weight;
++      if (u === 0) {
++        gnd = true;
++        vu = 0;
++      }
++    }
++    // Accepted landing contact survives centimetric spline/flag oscillations. A real
++    // departure or sustained positive climb can release it; time jumps reset the latch.
++    const continuousContact =
++      E0 &&
++      now >= E0.drawn &&
++      now - E0.drawn < CUT &&
++      Number.isFinite(E0.tdAt) &&
++      (E0.phase === "landing" || E0.phase === "taxi" || E0.phase === "parked");
++    const releaseContact = departureSequence || (vu > 1.5 && altR - restAt(la, lo) > 8);
++    if (continuousContact && !releaseContact) {
+       gnd = true;
+       vu = 0;
+     }
+@@ -547,8 +585,11 @@ function trafficNow(this: CameraController): TrafficCraft[] {
+     const RP = runwayPlace(
+       { lat: la, lon: lo, over: over0, gnd, ve, vn, vu, acc: gsH > 0.1 ? (ae * ve + an * vn) / gsH : 0, rotor: !af.mesh, sure },
+       low && over0 < RUNWAY_LOW ? EARTH_RUNWAYS : [],
+-      departureInterval ? "takeoff" : (E0?.phase ?? null),
++      departureSequence ? "takeoff" : (E0?.phase ?? null),
+     );
++    if (departureSequence && (!RP.gnd || (RP.rwy && RP.rwy.w > 0.5))) {
++      RP.phase = RP.gnd ? (gsH > profile.taxi ? "takeoff" : "taxi") : "climb";
++    }
+     const g = RP.lat !== la || RP.lon !== lo ? restAt(RP.lat, RP.lon) : g0;
+     const alt = low ? g + RP.over : altR;
+     const over = low ? RP.over : altR;
+diff --git a/src/traffic/ground-path.ts b/src/traffic/ground-path.ts
+index ca5e9624..bd1ce3c7 100644
+--- a/src/traffic/ground-path.ts
++++ b/src/traffic/ground-path.ts
+@@ -103,7 +103,11 @@ export function observedGround(net: AirportNet, hist: readonly Plane[], t: numbe
+               const [x, y] = local(net.origin, p.lat, p.lon);
+               return { x, y };
+             });
+-        const candidate = groundPath([{ x: ax, y: ay }, ...pts, { x: bx, y: by }], 6);
++        // Round taxiway junctions for the observed pace, bounded by their corridor.
++        // The old fixed 6 m radius caused sharp velocity rotations at ordinary taxi speeds.
++        const pace = Math.max(a.gs, b.gs, Math.hypot(bx - ax, by - ay) / (b.t - a.t));
++        const radius = Math.max(6, Math.min(30, (pace * pace) / 2.5));
++        const candidate = groundPath([{ x: ax, y: ay }, ...pts, { x: bx, y: by }], radius);
+         if (candidate.length / (b.t - a.t) < 15 && candidate.length < 3000) path = candidate;
+       }
+     }
+diff --git a/src/traffic/runway-phase.ts b/src/traffic/runway-phase.ts
+index 9bf2d53f..b3c0b12c 100644
+--- a/src/traffic/runway-phase.ts
++++ b/src/traffic/runway-phase.ts
+@@ -255,9 +255,9 @@ export function phaseOf(
+     // (rolling fast down a runway: accelerating a take-off, braking a landing's rollout; neither, as it was — after its
+     // approach a landing, else a take-off)
+     if (M && M.w > 0.5 && s.gs > R.rollGs && M.a > -60 && M.a < M.way.len + 60) {
++      if (prev === "landing" || prev === "approach") return "landing";
+       if (s.acc > 0.3) return "takeoff";
+       if (s.acc < -0.3) return "landing";
+-      if (prev === "approach" || prev === "landing") return "landing";
+       return "takeoff";
+     }
+     // (slowed down on it after landing: still its landing until it taxis off)

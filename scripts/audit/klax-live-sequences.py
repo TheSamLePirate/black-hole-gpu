@@ -1,5 +1,6 @@
+import os
 import json,pathlib,collections,math,statistics,csv
-p=pathlib.Path('docs/progress/klax-live-10min');raw={};counts=collections.Counter();ages=[]
+p=pathlib.Path(os.environ.get('KLAX_AUDIT_ROOT','docs/progress/klax-live-10min'));raw={};counts=collections.Counter();ages=[]
 for line in open(p/'network.jsonl'):
  if not line.strip():continue
  r=json.loads(line)
@@ -34,10 +35,11 @@ for ident,h in hist.items():
   if math.hypot((after['lat']-33.9425)*111.195,(after['lon']+118.408)*111.195*math.cos(math.radians(33.9425)))>45:continue
   if not times or after['t']<min(times) or before['t']>max(times):continue
   near=min(tracks.get(ident,[]),key=lambda c:abs(c['drawnTime']-after['t']),default=None)
-  sourceChanges.append({'id':ident,'cs':after.get('cs'),'distanceKLAXkm':math.hypot((after['lat']-33.9425)*111.195,(after['lon']+118.408)*111.195*math.cos(math.radians(33.9425))),'kind':'ground-to-air' if before['gnd'] else 'air-to-ground','gapSeconds':after['t']-before['t'],'before':before,'after':after,'gameAtAfter':near,'matchingGameTransitions':[x for x in gameChanges if x['id']==ident and before['t']-5<=x['drawnTime']<=after['t']+5]})
+  if near and abs(near['drawnTime']-after['t'])>2:near=None
+  sourceChanges.append({'id':ident,'cs':after.get('cs'),'leftCensored':before['t']<min(times),'rightCensored':after['t']>max(times),'distanceKLAXkm':math.hypot((after['lat']-33.9425)*111.195,(after['lon']+118.408)*111.195*math.cos(math.radians(33.9425))),'kind':'ground-to-air' if before['gnd'] else 'air-to-ground','gapSeconds':after['t']-before['t'],'before':before,'after':after,'gameAtAfter':near,'matchingGameTransitions':[x for x in gameChanges if x['id']==ident and before['t']-5<=x['drawnTime']<=after['t']+5]})
 with open(p/'raw-source-states.csv','w') as f:
  fields=sorted({k for q in raw.values() for k in q});w=csv.DictWriter(f,fieldnames=fields);w.writeheader();w.writerows(raw.values())
 vehicles=[{'id':ident,'category':h[-1].get('cat'),'type':h[-1].get('type'),'cs':h[-1].get('cs'),'gameSamples':len(tracks.get(ident,[]))} for ident,h in hist.items() if h[-1].get('cat','').startswith('C')]
-out={'surfaceCategories':vehicles,'rawFieldCoverage':counts,'rawAgeSeconds':{'p50':statistics.median(ages),'p95':sorted(ages)[int(len(ages)*.95)],'max':max(ages)} if ages else None,'sourceGroundTransitions':sourceChanges,'gameGroundTransitions':gameChanges,'filmingByFlight':{k:{'samples':len(h),'filmed':sum(x['filmed'] for x in h),'criticalSamples':sum(x['phase'] in ['takeoff','landing','approach'] for x in h),'criticalFilmed':sum(x['phase'] in ['takeoff','landing','approach'] and x['filmed'] for x in h)} for k,h in tracks.items()}}
+out={'rawAircraft':len(hist),'surfaceCategories':vehicles,'rawFieldCoverage':counts,'rawAgeSeconds':{'p50':statistics.median(ages),'p95':sorted(ages)[int(len(ages)*.95)],'max':max(ages)} if ages else None,'sourceGroundTransitions':sourceChanges,'gameGroundTransitions':gameChanges,'filmingByFlight':{k:{'samples':len(h),'filmed':sum(x['filmed'] for x in h),'criticalSamples':sum(x['phase'] in ['takeoff','landing','approach'] for x in h),'criticalFilmed':sum(x['phase'] in ['takeoff','landing','approach'] and x['filmed'] for x in h)} for k,h in tracks.items()}}
 json.dump(out,open(p/'sequences.json','w'),indent=2)
 print(json.dumps({'rawFieldCoverage':counts,'sourceTransitions':len(sourceChanges),'gameTransitions':len(gameChanges)},indent=2))

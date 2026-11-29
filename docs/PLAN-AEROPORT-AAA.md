@@ -309,3 +309,17 @@ E2E final 1/1, 22 tests ciblés, TypeScript/Biome/inventaire passent. Captures n
 ## Correctifs de reconstruction — 29 novembre 2026
 
 La fenêtre du fit conserve désormais l'instant retardé et sa future borne (au plus un point après +60 s) ; le repli utilise `reportAt` au même instant, jamais l'arrêt futur par défaut. Un intervalle observé sol→air accélérant conserve une intention de départ et reste au sol sous 45 m/s pour les avions maillés ; ce seuil conservateur n'est pas une vitesse de rotation par modèle. La phase climb persiste à vario nul après takeoff/climb, mais une descente franche redevient approach. Les catégories de véhicules C sont exclues des avions ; les traces OpenSky portent leur datum barométrique. Les vitesses de rotation exactes et la preuve prolongée de tous les types restent ouvertes.
+
+## Contre-vérification réelle après correctifs — 29 novembre 2026
+
+[Capture intégrale et diagnostic](progress/klax-live-postfix-2026-11-29/README.md), commit `0e7f9fc1` : 604,058 s, 263 identités reçues = 259 avions présentés + 4 véhicules C2 exclus. Aucun avion reçu manquant. 602 instantanés, 118 839 enregistrements internes, 61 PNG, satellite/relief réels ; E2E 1/1 / 5 assertions, zéro erreur CDP.
+
+Huit départs en file, aucun saut kilométrique détecté. Restent : AAL1021 (3 touchers, 2 faux retours en l’air ; cabré 11,19° à 41,21 m/s au sol), SKW5744 départ→approach/landing, AAL1459 rollout→takeoff ; sept relevés de trois départs dans la file arrivée. Le propriétaire commun de séquence/contact reste nécessaire. 23 alertes position/vitesse, 163 accélérations vectorielles >8 m/s² à dépister ; cinq maillages pour 89 types déclarés/inconnus, silhouettes génériques à remplacer progressivement.
+
+Complétude vérifiée par ensembles d’identités ; métriques calibrées A/A et injection. Les axes rendus n’existent que pour les 259 derniers prélèvements de cette campagne (ajout de sonde à +344,04 s) : `viewPose` seul n’était pas ces axes. Télémétrie 1 Hz nominal (gap max 1,949 s), screenshots à 10 s nominal (intervalle max 19,744 s). Aucune vérité terrain indépendante ni promesse de vols parfaits. Physique inchangée pendant la campagne.
+
+## Contacts et séquences stabilisés — 29 novembre 2026
+
+[Lot et preuves](progress/airport-contact-fixes/README.md) : contact conservé sur une chronologie continue ; phase de départ gardée dans l'intervalle observé puis 60 s après le premier rapport air admissible ; arrivée au roulage prioritaire sur l'accélération instantanée ; climb/takeoff exclus de la file d'arrivées. Raccord vertical progressif selon le profil, rayon de taxi 6…30 m adapté à la vitesse. Ancien seuil abrupt réfuté par un saut de 16,21 m, corrigé avant validation (témoin à 0,01 m).
+
+Replay avec disponibilité des rapports respectée (première présence à 1 Hz), 10 Hz : AAL1021 1 toucher/0 retour air/0° après dérotation, SKW5744 taxi→takeoff→climb, AAL1459 approach→landing→taxi. E2E 1/1, 9 assertions, satellite/relief réels ; 42 tests ciblés. Pas de nouvelle observation réelle prolongée ni de mesure du gain global de roulage/CPU/GPU. Profils estimés, séquences atypiques et données incertaines restent à étendre.

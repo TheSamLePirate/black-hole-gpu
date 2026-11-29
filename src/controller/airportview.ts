@@ -245,6 +245,7 @@ export function placeOn(W: RunwayWay): Place {
 export function arrivalsOf(list: readonly TrafficCraft[], ways: readonly RunwayWay[], now: number): Arrival[] {
   const out: Arrival[] = [];
   for (const c of list) {
+    if (c.phase === "takeoff" || c.phase === "climb") continue;
     const speed = Math.hypot(...c.v);
     let best: Arrival | null = null;
     for (const W of ways) {
@@ -262,7 +263,7 @@ export function arrivalsOf(list: readonly TrafficCraft[], ways: readonly RunwayW
       if (c.gnd) {
         if (a < -100 || Math.abs(cr) > 60 || speed < 8) continue;
         // (a rollout only: touched down not long ago, or in its landing's phase — a take-off's roll is a departure's, 26 Nov 2026)
-        if (c.phase === "takeoff" || (!(c.sinceTd < 120) && c.phase !== "landing")) continue;
+        if (!(c.sinceTd < 120) && c.phase !== "landing") continue;
         eta = Number.isFinite(c.sinceTd) ? -c.sinceTd : -ARRIVALS.done;
       } else {
         if (Math.abs(cr) > ARRIVALS.cross + 0.06 * Math.max(-a, 0) || c.over > ARRIVALS.high || dot(c.v, W.up) > 0.5) continue;

@@ -1,0 +1,89 @@
+bun test v1.3.14 (0d9b296a)
+
+tests/traffic-landing.test.ts:
+  lost 94 m up, -150 m off: 30 made up — touchdown 300 m past the threshold, -0.0 m off, 34.3 s on; stopped 1517 m down, at 0.0 m/s
+(pass) its landing made up through the gap > lost 80 m up, 150 m off the axis: down the axis onto the runway, braked to a stop on it [2.78ms]
+  34 made up between its report on final and its first on the ground; on the runway within 0.0 m of its axis; turned off 2204 m down at 90 s (heard at 100 s)
+(pass) its landing made up through the gap > heard again 100 s on, taxiing off the runway 120 m north: down it, rolled out to its turn-off, then to where heard [0.26ms]
+(pass) its landing made up through the gap > a go-around (climbing on after its low report), a report heard soon after, one not lined up: none made [0.09ms]
+  drawn: its origin 3.21 m over the ground at lowest; within 0.6 m of the axis rolling, 0.6 m the last 15 m down, 0 frames off the runway's ends; 67 m/s at touchdown sinking 1.29 m/s, its nose 6.3° up then lowered at 3.2°/s at most (0.0° at the end); its rig {"gearFinal":1,"flapsFinal":35,"revRoll":1,"splRoll":50,"revSlow":0}; its speed's change 4.0 m/s² at most; at the end 1517 m down, 0.02 m/s
+(pass) its landing made up through the gap > drawn a minute behind: lost 80 m up and 150 m off — on the runway's axis from touchdown, stopped on it, never under it [90.51ms]
+
+tests/traffic-runway.test.ts:
+  a -8000: approach, off 35.0 m (pull 0.00), over 460.0 m (glide 435.0)
+  a -4000: approach, off 9.1 m (pull 0.74), over 247.0 m (glide 225.4)
+  a -2500: approach, off 0.5 m (pull 0.99), over 149.2 m (glide 146.7)
+  a -1500: approach, off 0.0 m (pull 1.00), over 87.3 m (glide 94.3)
+  a -800: approach, off 0.0 m (pull 1.00), over 49.9 m (glide 57.6)
+  a -300: approach, off -0.0 m (pull 1.00), over 23.7 m (glide 31.4)
+  a 0: landing, off 0.0 m (pull 1.00), over 8.3 m (glide 15.7)
+  a 150: landing, off -0.0 m (pull 1.00), over 2.9 m (glide 7.9)
+  a 300: landing, off 0.0 m (pull 1.00), over 0.0 m (glide 0.0)
+(pass) the owner: a runway, a phase, a gear (pure) > landing on 28L, 35 m off its axis, 25 m high: on its axis low down, on its glide, its wheels on the runway at touchdown [0.40ms]
+(pass) the owner: a runway, a phase, a gear (pure) > rolled out on 28L, its report still « airborne » 12 m up, level: on the runway, landing [0.05ms]
+(pass) the owner: a runway, a phase, a gear (pure) > the take-off roll on 01R, 15 m off its axis: on its axis, taking off, gear down; up at a positive climb past 10 m, down never in cruise [0.06ms]
+(pass) the owner: a runway, a phase, a gear (pure) > the gear's travel: GEAR.travel seconds, never past its ends [0.03ms]
+(pass) the owner: a runway, a phase, a gear (pure) > left alone: a helicopter by the runway, an aircraft over the bay beside the final, one crossing the field [0.10ms]
+  1941 frames: phases approach → landing; its origin 3.21 m over the ground at lowest (wheels 3.21); within 0.00 m of the axis the last 15 m down, 0.00 m rolling; touchdown 300 m past the threshold; a frame's step 0.00 m past its speed's at most; the gear under 300 m 1.00 at least
+(pass) drawn by the controller (controller/traffic.ts), a minute behind > an approach to 28L 35 m off and 25 m high, reported every 2 s: on its axis, down onto the runway, no jump, gear down [70.62ms]
+  phases takeoff → climb; within 0.00 m of the axis rolling, 0.00 m climbing under 100 m; its origin 3.21 m over the ground at lowest; gear wanted up at 35.0 s, up at 43.3 s; a frame's step 0.01 m past its speed's at most; rotated to 9.0° on the roll, the pitch moved 4.0°/s at most
+(pass) drawn by the controller (controller/traffic.ts), a minute behind > a take-off from 01R 15 m off its axis, its climb 20 m high: on its axis rolling, its gear up at a positive climb past 10 m, moved over its travel; rotated before the lift-off, no pitch jump [28.65ms]
+  N796UA: reported -61 m baro; drawn -22.32 m over the ellipsoid, the ground at -28 m, its wheels 5.68 m under its origin — parked, gear 1
+(pass) drawn by the controller (controller/traffic.ts), a minute behind > N796UA parked at SFO, alt_baro −200 ft: on the ground — its wheels on the world's, not under it —, parked, gear down [4.25ms]
+  reported -17 m over the ellipsoid (the ground at -28 m): drawn -9.5 m — its wheels 15.1 m over the runway, approach, gear 1; label « UAL2623 · N27266 · B38M · -10 m »
+  reported -60 m over the ellipsoid (the ground at -28 m): drawn -10.7 m — its wheels 13.9 m over the runway, approach, gear 1; label « UAL2623 · N27266 · B38M · -17 m »
+(pass) drawn by the controller (controller/traffic.ts), a minute behind > UAL2623 on short final to 28L at −17 m over the ellipsoid (campaign 2, kerr-mini): flying, over the runway, gear down, labelled over the sea; at −60 m: not under the ground [8.13ms]
+(pass) drawn by the controller (controller/traffic.ts), a minute behind > the rig near the view: the A320's gear as its phase wants it; at most TRAFFIC_RIG.max rigged [0.75ms]
+  crab 10.0°, its nose right of its track
+(pass) the weather on the traffic (PLAN-AEROPORT-AAA V17) > a crosswind's crab: its nose on its reported heading — 10° right of its track — in the air; none on the ground [11.20ms]
+(pass) an accepted landing roll cannot become takeoff on a noisy positive acceleration [0.05ms]
+
+tests/airport-view.test.ts:
+(pass) the airport's director > the lens frames the aircraft: its length a share of the field, within limits [0.08ms]
+(pass) the airport's director > Auto by the phase: the tower far out, the chase on final, the threshold on short final, the touchdown zone, the chase rolling out [0.17ms]
+  tower@-80.0 → chase@-40.0 → threshold@-18.0 → touchdown@-6.0 → chase@8.0; the aircraft at 64 % of the half field off the centre at worst; the shortest shot 12.0 s
+(pass) the airport's director > Auto filming a landing at 30 images a second: the aircraft in the frame every image, each shot held 3 s, the ground cameras on one side [7.48ms]
+  drone@-150 → chase@-140 → drone@-127 → chase@-114 → tower@-104 → drone@-94 → tower@-84 → drone@-73 → tower@-61 → wing@-53 → tower@-47 → wing@-40 → chase@-33 → wing@-26 → threshold@-18 → touchdown@-6 → chase@8 → tower@15; worst 63 %, shortest 6.3 s
+(pass) the airport's director > Cinema filming a landing (V9): its shots drawn by turns — four at least, never the same twice running, each 3 s at least —, the threshold and the touchdown never missed, the aircraft in the frame [7.54ms]
+  tower: the aircraft at 29 % of the half field off the centre at worst
+  threshold: the aircraft at 57 % of the half field off the centre at worst
+  touchdown: the aircraft at 64 % of the half field off the centre at worst
+  rotation: the aircraft at 73 % of the half field off the centre at worst
+  climbout: the aircraft at 6 % of the half field off the centre at worst
+  lineup: the aircraft at 57 % of the half field off the centre at worst
+  wing: the aircraft at 36 % of the half field off the centre at worst
+  chase: the aircraft at 13 % of the half field off the centre at worst
+  drone: the aircraft at 22 % of the half field off the centre at worst
+(pass) the airport's director > each shot on its own: the aircraft framed from far final to the rollout [21.87ms]
+(pass) the airport's director > none landing: the tower looking down the approach [0.12ms]
+(pass) the airport's arrivals > its seconds to touchdown: by the way left far out, by its height and sink close in [0.05ms]
+  rolling TEST 09 -5 s · near TEST 09 40 s · far TEST 09 125 s
+(pass) the airport's arrivals > those on final by their seconds to touchdown, one rolling out; a departure, one off the axis, one too high, one passing over: left out [0.40ms]
+  climb -15 s · roll 17 s · lined 50 s
+(pass) the airport's arrivals > the departures (PLAN-AEROPORT-AAA V7): lined up still, rolling for the take-off, climbing out — by their seconds to lift-off; a landing's rollout, one taxiing across, an arrival: left out [0.31ms]
+(pass) automatic cameras change view when obstructed, manual cameras stay selected [0.10ms]
+(pass) the director prioritises imminent runway events, not a departure waiting for clearance [0.04ms]
+(pass) complete airport sequences > an arrival stays selected through slowdown and a taxiway turn, then releases after taxi [0.36ms]
+(pass) complete airport sequences > arrival stop is held, missing traffic is released, and go-around is followed [0.08ms]
+(pass) complete airport sequences > departure waits aligned, rolls, rotates and keeps the climb despite leaving the queue [0.06ms]
+(pass) complete airport sequences > next sequence catches urgent events, otherwise an aligned departure before a distant final [0.11ms]
+(pass) complete airport sequences > Auto and Cinema show the aligned aircraft, its roll, rotation and climb in order [0.22ms]
+(pass) complete airport sequences > moving-camera composition is invariant to aircraft translation and respects the runway side [3.09ms]
+
+tests/traffic-ground.test.ts:
+  N796UA: reported -61 m baro, SFO's ground 4.0 m over the ellipsoid → gnd true
+(pass) a report the source did not flag on the ground > parked: N796UA, 0.7 kt, alt_baro −200 ft at SFO — on the ground, at the airfield's height [1.53ms]
+(pass) a report the source did not flag on the ground > taxiing at 15 kt, its geometric altitude a few metres off the field: on the ground [1.21ms]
+(pass) a report the source did not flag on the ground > its source's flag: on the ground whatever the field [1.20ms]
+(pass) a report the source did not flag on the ground > rotating at 140 kt, alt_baro 0: flying (its speed) [1.20ms]
+(pass) a report the source did not flag on the ground > a low approach at 135 kt, 200 ft over the field, descending: flying [1.20ms]
+(pass) a report the source did not flag on the ground > a helicopter hovering at 30 ft by the field (A7): flying, as its source says [1.15ms]
+(pass) a report the source did not flag on the ground > slow but high (30 kt into the wind at 5 000 ft), or slow with no airfield known: flying [2.27ms]
+(pass) a report the source did not flag on the ground > the rule's bounds: 35 kt, level, the barometric margin wider than the geometric one [0.04ms]
+  reported -22.9 m over the ellipsoid, the ground at 12 m: drawn at 17.7 m
+(pass) drawn > a flying report under the world's ground: drawn on its wheels on it, not under it [16.49ms]
+
+ 42 pass
+ 0 fail
+ 1257 expect() calls
+Ran 42 tests across 4 files. [624.00ms]

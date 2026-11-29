@@ -255,9 +255,9 @@ export function phaseOf(
     // (rolling fast down a runway: accelerating a take-off, braking a landing's rollout; neither, as it was — after its
     // approach a landing, else a take-off)
     if (M && M.w > 0.5 && s.gs > R.rollGs && M.a > -60 && M.a < M.way.len + 60) {
+      if (prev === "landing" || prev === "approach") return "landing";
       if (s.acc > 0.3) return "takeoff";
       if (s.acc < -0.3) return "landing";
-      if (prev === "approach" || prev === "landing") return "landing";
       return "takeoff";
     }
     // (slowed down on it after landing: still its landing until it taxis off)

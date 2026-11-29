@@ -1,6 +1,7 @@
+import os
 """Analyze the actual synchronized in-game KLAX capture; no synthetic reference data."""
 import json, pathlib, collections, math, statistics, csv
-p=pathlib.Path('docs/progress/klax-live-10min')
+p=pathlib.Path(os.environ.get('KLAX_AUDIT_ROOT','docs/progress/klax-live-10min'))
 def geo(v):
  x,y,z=v; lon=math.atan2(y,x);r=math.hypot(x,y);lat=math.atan2(z,r*(1-0.0066943799901413165))
  for _ in range(6):
@@ -8,7 +9,7 @@ def geo(v):
  return math.degrees(lat),math.degrees(lon)
 trackFile=open(p/'tracks.csv','w');track=csv.writer(trackFile);track.writerow(['wall_ms','id','callsign','lat_deg','lon_deg','msl_m','ellipsoid_m','speed_mps','ground','phase','provenance','runway','along_m','cross_m','gear','track_deg','vertical_mps','pitch_deg','bank_deg'])
 stageFile=open(p/'stages.csv','w');stage=csv.writer(stageFile);stage.writerow(['wall_ms','drawn_time','id','fit_lat','fit_lon','fit_ellipsoid_m','fit_speed_mps','fit_vertical_mps','fit_ground','before_lat','before_lon','before_ellipsoid_m','before_ground','final_ellipsoid_m','final_msl_m','final_ground','final_phase'])
-by={}; events={}; changes=[]; last={}; states=collections.Counter(); conflicts=[];captionConflicts=[]; radio=[]; directors=[]; prev=None; timeline=[]; audits=collections.Counter(); discrepancies=[]; errors=[]; gaps=[]; previous=None; sourceages=[]; coverage=collections.Counter(); stageDistance=[]; tileRows=[]; count=0; first=None; end=None; delays=collections.Counter(); poses=0;effectiveDelays=[]
+by={}; events={}; changes=[]; last={}; states=collections.Counter(); conflicts=[];captionConflicts=[];captionSubjectMismatches=[]; radio=[]; directors=[]; prev=None; timeline=[]; audits=collections.Counter(); discrepancies=[]; errors=[]; gaps=[]; previous=None; sourceages=[]; coverage=collections.Counter(); stageDistance=[]; tileRows=[]; count=0; first=None; end=None; delays=collections.Counter(); poses=0;effectiveDelays=[]
 for text in open(p/'samples.jsonl'):
  if not text.strip():continue
  row=json.loads(text);count+=1;w=row['wall'];first=first or w;end=w
@@ -27,7 +28,9 @@ for text in open(p/'samples.jsonl'):
    change={'wall':w,'id':ident,'cs':c.get('cs'),'from':{k:old.get(k) for k in ['phase','gnd','provenance']},'to':{k:c.get(k) for k in ['phase','gnd','provenance']}};changes.append(change);f['transitions'].append(change)
   last[ident]=c
  a=row.get('airport') or {};caption=row.get('caption') or {};current=crafts.get(a.get('current'))
- if current and ((caption.get('dep') and current.get('phase') in ['approach','landing','descent']) or (not caption.get('dep') and current.get('phase') in ['takeoff'])):captionConflicts.append({'wall':w,'id':current['id'],'cs':current.get('cs'),'phase':current.get('phase'),'provenance':current.get('provenance'),'caption':caption})
+ captionMatches=bool(current and (caption.get('title')or'').startswith(current.get('cs')or current['id']))
+ if current and caption and not captionMatches:captionSubjectMismatches.append({'wall':w,'current':current['id'],'cs':current.get('cs'),'caption':caption})
+ if captionMatches and ((caption.get('dep') and current.get('phase') in ['approach','landing','descent']) or (not caption.get('dep') and current.get('phase') in ['takeoff'])):captionConflicts.append({'wall':w,'id':current['id'],'cs':current.get('cs'),'phase':current.get('phase'),'provenance':current.get('provenance'),'caption':caption})
  key=(a.get('current'),a.get('shot'),a.get('mode'))
  if key!=prev:directors.append({'wall':w,'subject':key[0],'shot':key[1],'mode':key[2],'craft':crafts.get(key[0])});prev=key
  for q in a.get('queue',[]):
@@ -54,7 +57,7 @@ for line in open(p/'network.jsonl'):
   r=json.loads(line);n+=1;net[str(r.get('status','error'))]+=1;urls[r.get('url','').split('?')[0]]+=1
 quant=lambda v: {'min':min(v),'p50':statistics.median(v),'p95':sorted(v)[min(len(v)-1,int(len(v)*.95))],'max':max(v)} if v else None
 flights=sorted(by.values(),key=lambda f:-f['samples'])
-out={'sampleCount':count,'networkCount':n,'networkStatus':net,'urls':urls,'start':first,'end':end,'sampleGapsSeconds':quant(gaps),'delays':delays,'effectiveDelaySeconds':quant(effectiveDelays),'cameraPoseSamples':poses,'aircraft':len(by),'phases':states,'events':list(events.values()),'queueConflicts':conflicts,'captionConflicts':captionConflicts,'director':directors,'radio':radio,'changes':changes,'flights':flights,'timeline':timeline,'audit':audits,'coverage':coverage,'sourceAgeSeconds':quant(sourceages),'fitToFinalHorizontalM':quant(stageDistance),'stageDiscrepancies':discrepancies,'sampleErrors':errors,'tileSummary':{'samples':len(tileRows),'terrainFinest':quant([t.get('finest',0) for t in tileRows]),'orthoFinest':quant([t.get('orthoFinest',0) for t in tileRows]),'standIns':quant([t.get('standIns',0) for t in tileRows]),'pending':quant([t.get('pending',0) for t in tileRows]),'orthoPending':quant([t.get('orthoPending',0) for t in tileRows])}}
+out={'sampleCount':count,'networkCount':n,'networkStatus':net,'urls':urls,'start':first,'end':end,'sampleGapsSeconds':quant(gaps),'delays':delays,'effectiveDelaySeconds':quant(effectiveDelays),'cameraPoseSamples':poses,'aircraft':len(by),'phases':states,'events':list(events.values()),'queueConflicts':conflicts,'captionConflicts':captionConflicts,'captionSubjectMismatches':captionSubjectMismatches,'director':directors,'radio':radio,'changes':changes,'flights':flights,'timeline':timeline,'audit':audits,'coverage':coverage,'sourceAgeSeconds':quant(sourceages),'fitToFinalHorizontalM':quant(stageDistance),'stageDiscrepancies':discrepancies,'sampleErrors':errors,'tileSummary':{'fineSatelliteAbsentSamples':sum(t.get('orthoFinest',0)==0 for t in tileRows),'samples':len(tileRows),'terrainFinest':quant([t.get('finest',0) for t in tileRows]),'orthoFinest':quant([t.get('orthoFinest',0) for t in tileRows]),'standIns':quant([t.get('standIns',0) for t in tileRows]),'pending':quant([t.get('pending',0) for t in tileRows]),'orthoPending':quant([t.get('orthoPending',0) for t in tileRows])}}
 json.dump(out,open(p/'analysis.json','w'),indent=2)
 with open(p/'flights.csv','w') as file:
  writer=csv.DictWriter(file,fieldnames=['id','cs','type','samples','start','end','minMSL','maxMSL','ground','maxSpeed','phases','provenances']);writer.writeheader()

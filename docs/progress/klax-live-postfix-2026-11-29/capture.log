@@ -1,0 +1,209 @@
+$ bun scripts/e2e.ts airport-klax-live
+e2e: 1 file: airport-klax-live.e2e.test.ts
+bun test v1.3.14 (0d9b296a)
+
+tests/e2e/airport-klax-live.e2e.test.ts:
+e2e reports: remote-results/e2e-reports/20261129-005001-MacBook-Pro-de-olivier
+  ▶ airport-klax-live #1/1 · Étape 1/1 · KLAX · preparing live airport, 120-second presentation delay · MacBook-Pro-de-olivier
+  ▶ airport-klax-live #1/1 · Étape 2/2 · KLAX · building two-minute live history · 5 s · MacBook-Pro-de-olivier
+  ▶ airport-klax-live #1/1 · Étape 3/3 · KLAX · building two-minute live history · 16 s · MacBook-Pro-de-olivier
+  ▶ airport-klax-live #1/1 · Étape 4/4 · KLAX · building two-minute live history · 26 s · MacBook-Pro-de-olivier
+  ▶ airport-klax-live #1/1 · Étape 5/5 · KLAX · building two-minute live history · 36 s · MacBook-Pro-de-olivier
+  ▶ airport-klax-live #1/1 · Étape 6/6 · KLAX · building two-minute live history · 46 s · MacBook-Pro-de-olivier
+  ▶ airport-klax-live #1/1 · Étape 7/7 · KLAX · building two-minute live history · 56 s · MacBook-Pro-de-olivier
+  ▶ airport-klax-live #1/1 · Étape 8/8 · KLAX · building two-minute live history · 66 s · MacBook-Pro-de-olivier
+  ▶ airport-klax-live #1/1 · Étape 9/9 · KLAX · building two-minute live history · 76 s · MacBook-Pro-de-olivier
+  ▶ airport-klax-live #1/1 · Étape 10/10 · KLAX · building two-minute live history · 86 s · MacBook-Pro-de-olivier
+  ▶ airport-klax-live #1/1 · Étape 11/11 · KLAX · building two-minute live history · 96 s · MacBook-Pro-de-olivier
+  ▶ airport-klax-live #1/1 · Étape 12/12 · KLAX · building two-minute live history · 106 s · MacBook-Pro-de-olivier
+  ▶ airport-klax-live #1/1 · Étape 13/13 · KLAX · building two-minute live history · 116 s · MacBook-Pro-de-olivier
+  ▶ airport-klax-live #1/1 · Étape 14/14 · KLAX · live 0/600 s · all traffic, director, radio and camera · MacBook-Pro-de-olivier
+  [shot] airport-klax-live #1/1 · Étape 14/14 · KLAX · live 0/600 s · all traffic, director, radio and camera → docs/progress/klax-live-postfix-2026-11-29/frame-000.png
+KLAX_CAPTURE 0 4054 0 24
+  ▶ airport-klax-live #1/1 · Étape 15/15 · KLAX · live 10/600 s · all traffic, director, radio and camera · MacBook-Pro-de-olivier
+  [shot] airport-klax-live #1/1 · Étape 15/15 · KLAX · live 10/600 s · all traffic, director, radio and camera → docs/progress/klax-live-postfix-2026-11-29/frame-001.png
+KLAX_CAPTURE 1 11837 10 1
+  ▶ airport-klax-live #1/1 · Étape 16/16 · KLAX · live 20/600 s · all traffic, director, radio and camera · MacBook-Pro-de-olivier
+  [shot] airport-klax-live #1/1 · Étape 16/16 · KLAX · live 20/600 s · all traffic, director, radio and camera → docs/progress/klax-live-postfix-2026-11-29/frame-002.png
+KLAX_CAPTURE 2 21692 10 2
+  ▶ airport-klax-live #1/1 · Étape 17/17 · KLAX · live 30/600 s · all traffic, director, radio and camera · MacBook-Pro-de-olivier
+  [shot] airport-klax-live #1/1 · Étape 17/17 · KLAX · live 30/600 s · all traffic, director, radio and camera → docs/progress/klax-live-postfix-2026-11-29/frame-003.png
+KLAX_CAPTURE 3 31514 10 2
+  ▶ airport-klax-live #1/1 · Étape 18/18 · KLAX · live 40/600 s · all traffic, director, radio and camera · MacBook-Pro-de-olivier
+  [shot] airport-klax-live #1/1 · Étape 18/18 · KLAX · live 40/600 s · all traffic, director, radio and camera → docs/progress/klax-live-postfix-2026-11-29/frame-004.png
+KLAX_CAPTURE 4 42284 10 1
+  ▶ airport-klax-live #1/1 · Étape 19/19 · KLAX · live 50/600 s · all traffic, director, radio and camera · MacBook-Pro-de-olivier
+  [shot] airport-klax-live #1/1 · Étape 19/19 · KLAX · live 50/600 s · all traffic, director, radio and camera → docs/progress/klax-live-postfix-2026-11-29/frame-005.png
+KLAX_CAPTURE 5 52230 10 2
+  ▶ airport-klax-live #1/1 · Étape 20/20 · KLAX · live 60/600 s · all traffic, director, radio and camera · MacBook-Pro-de-olivier
+  [shot] airport-klax-live #1/1 · Étape 20/20 · KLAX · live 60/600 s · all traffic, director, radio and camera → docs/progress/klax-live-postfix-2026-11-29/frame-006.png
+KLAX_CAPTURE 6 62390 10 2
+  ▶ airport-klax-live #1/1 · Étape 21/21 · KLAX · live 70/600 s · all traffic, director, radio and camera · MacBook-Pro-de-olivier
+  [shot] airport-klax-live #1/1 · Étape 21/21 · KLAX · live 70/600 s · all traffic, director, radio and camera → docs/progress/klax-live-postfix-2026-11-29/frame-007.png
+KLAX_CAPTURE 7 72311 10 1
+  ▶ airport-klax-live #1/1 · Étape 22/22 · KLAX · live 80/600 s · all traffic, director, radio and camera · MacBook-Pro-de-olivier
+  [shot] airport-klax-live #1/1 · Étape 22/22 · KLAX · live 80/600 s · all traffic, director, radio and camera → docs/progress/klax-live-postfix-2026-11-29/frame-008.png
+KLAX_CAPTURE 8 82395 10 2
+  ▶ airport-klax-live #1/1 · Étape 23/23 · KLAX · live 90/600 s · all traffic, director, radio and camera · MacBook-Pro-de-olivier
+  [shot] airport-klax-live #1/1 · Étape 23/23 · KLAX · live 90/600 s · all traffic, director, radio and camera → docs/progress/klax-live-postfix-2026-11-29/frame-009.png
+KLAX_CAPTURE 9 92341 10 2
+  ▶ airport-klax-live #1/1 · Étape 24/24 · KLAX · live 100/600 s · all traffic, director, radio and camera · MacBook-Pro-de-olivier
+  [shot] airport-klax-live #1/1 · Étape 24/24 · KLAX · live 100/600 s · all traffic, director, radio and camera → docs/progress/klax-live-postfix-2026-11-29/frame-010.png
+KLAX_CAPTURE 10 102342 10 1
+  ▶ airport-klax-live #1/1 · Étape 25/25 · KLAX · live 110/600 s · all traffic, director, radio and camera · MacBook-Pro-de-olivier
+  [shot] airport-klax-live #1/1 · Étape 25/25 · KLAX · live 110/600 s · all traffic, director, radio and camera → docs/progress/klax-live-postfix-2026-11-29/frame-011.png
+KLAX_CAPTURE 11 112385 10 2
+  ▶ airport-klax-live #1/1 · Étape 26/26 · KLAX · live 120/600 s · all traffic, director, radio and camera · MacBook-Pro-de-olivier
+  [shot] airport-klax-live #1/1 · Étape 26/26 · KLAX · live 120/600 s · all traffic, director, radio and camera → docs/progress/klax-live-postfix-2026-11-29/frame-012.png
+KLAX_CAPTURE 12 122739 10 2
+  ▶ airport-klax-live #1/1 · Étape 27/27 · KLAX · live 130/600 s · all traffic, director, radio and camera · MacBook-Pro-de-olivier
+  [shot] airport-klax-live #1/1 · Étape 27/27 · KLAX · live 130/600 s · all traffic, director, radio and camera → docs/progress/klax-live-postfix-2026-11-29/frame-013.png
+KLAX_CAPTURE 13 132640 10 1
+  ▶ airport-klax-live #1/1 · Étape 28/28 · KLAX · live 140/600 s · all traffic, director, radio and camera · MacBook-Pro-de-olivier
+  [shot] airport-klax-live #1/1 · Étape 28/28 · KLAX · live 140/600 s · all traffic, director, radio and camera → docs/progress/klax-live-postfix-2026-11-29/frame-014.png
+KLAX_CAPTURE 14 142774 10 2
+  ▶ airport-klax-live #1/1 · Étape 29/29 · KLAX · live 150/600 s · all traffic, director, radio and camera · MacBook-Pro-de-olivier
+  [shot] airport-klax-live #1/1 · Étape 29/29 · KLAX · live 150/600 s · all traffic, director, radio and camera → docs/progress/klax-live-postfix-2026-11-29/frame-015.png
+KLAX_CAPTURE 15 152699 10 2
+  ▶ airport-klax-live #1/1 · Étape 30/30 · KLAX · live 160/600 s · all traffic, director, radio and camera · MacBook-Pro-de-olivier
+  [shot] airport-klax-live #1/1 · Étape 30/30 · KLAX · live 160/600 s · all traffic, director, radio and camera → docs/progress/klax-live-postfix-2026-11-29/frame-016.png
+KLAX_CAPTURE 16 162424 10 1
+  ▶ airport-klax-live #1/1 · Étape 31/31 · KLAX · live 170/600 s · all traffic, director, radio and camera · MacBook-Pro-de-olivier
+  [shot] airport-klax-live #1/1 · Étape 31/31 · KLAX · live 170/600 s · all traffic, director, radio and camera → docs/progress/klax-live-postfix-2026-11-29/frame-017.png
+KLAX_CAPTURE 17 172297 10 2
+  ▶ airport-klax-live #1/1 · Étape 32/32 · KLAX · live 180/600 s · all traffic, director, radio and camera · MacBook-Pro-de-olivier
+  [shot] airport-klax-live #1/1 · Étape 32/32 · KLAX · live 180/600 s · all traffic, director, radio and camera → docs/progress/klax-live-postfix-2026-11-29/frame-018.png
+KLAX_CAPTURE 18 182559 10 2
+  ▶ airport-klax-live #1/1 · Étape 33/33 · KLAX · live 190/600 s · all traffic, director, radio and camera · MacBook-Pro-de-olivier
+  [shot] airport-klax-live #1/1 · Étape 33/33 · KLAX · live 190/600 s · all traffic, director, radio and camera → docs/progress/klax-live-postfix-2026-11-29/frame-019.png
+KLAX_CAPTURE 19 192708 10 1
+  ▶ airport-klax-live #1/1 · Étape 34/34 · KLAX · live 200/600 s · all traffic, director, radio and camera · MacBook-Pro-de-olivier
+  [shot] airport-klax-live #1/1 · Étape 34/34 · KLAX · live 200/600 s · all traffic, director, radio and camera → docs/progress/klax-live-postfix-2026-11-29/frame-020.png
+KLAX_CAPTURE 20 202815 10 2
+  ▶ airport-klax-live #1/1 · Étape 35/35 · KLAX · live 210/600 s · all traffic, director, radio and camera · MacBook-Pro-de-olivier
+  [shot] airport-klax-live #1/1 · Étape 35/35 · KLAX · live 210/600 s · all traffic, director, radio and camera → docs/progress/klax-live-postfix-2026-11-29/frame-021.png
+KLAX_CAPTURE 21 212873 10 2
+  ▶ airport-klax-live #1/1 · Étape 36/36 · KLAX · live 220/600 s · all traffic, director, radio and camera · MacBook-Pro-de-olivier
+  [shot] airport-klax-live #1/1 · Étape 36/36 · KLAX · live 220/600 s · all traffic, director, radio and camera → docs/progress/klax-live-postfix-2026-11-29/frame-022.png
+KLAX_CAPTURE 22 222695 10 1
+  ▶ airport-klax-live #1/1 · Étape 37/37 · KLAX · live 230/600 s · all traffic, director, radio and camera · MacBook-Pro-de-olivier
+  [shot] airport-klax-live #1/1 · Étape 37/37 · KLAX · live 230/600 s · all traffic, director, radio and camera → docs/progress/klax-live-postfix-2026-11-29/frame-023.png
+KLAX_CAPTURE 23 232741 10 2
+  ▶ airport-klax-live #1/1 · Étape 38/38 · KLAX · live 240/600 s · all traffic, director, radio and camera · MacBook-Pro-de-olivier
+  [shot] airport-klax-live #1/1 · Étape 38/38 · KLAX · live 240/600 s · all traffic, director, radio and camera → docs/progress/klax-live-postfix-2026-11-29/frame-024.png
+KLAX_CAPTURE 24 243038 10 2
+  ▶ airport-klax-live #1/1 · Étape 39/39 · KLAX · live 250/600 s · all traffic, director, radio and camera · MacBook-Pro-de-olivier
+  [shot] airport-klax-live #1/1 · Étape 39/39 · KLAX · live 250/600 s · all traffic, director, radio and camera → docs/progress/klax-live-postfix-2026-11-29/frame-025.png
+KLAX_CAPTURE 25 252512 10 1
+  ▶ airport-klax-live #1/1 · Étape 40/40 · KLAX · live 260/600 s · all traffic, director, radio and camera · MacBook-Pro-de-olivier
+  [shot] airport-klax-live #1/1 · Étape 40/40 · KLAX · live 260/600 s · all traffic, director, radio and camera → docs/progress/klax-live-postfix-2026-11-29/frame-026.png
+KLAX_CAPTURE 26 262642 10 2
+  ▶ airport-klax-live #1/1 · Étape 41/41 · KLAX · live 270/600 s · all traffic, director, radio and camera · MacBook-Pro-de-olivier
+  [shot] airport-klax-live #1/1 · Étape 41/41 · KLAX · live 270/600 s · all traffic, director, radio and camera → docs/progress/klax-live-postfix-2026-11-29/frame-027.png
+KLAX_CAPTURE 27 272664 10 2
+  ▶ airport-klax-live #1/1 · Étape 42/42 · KLAX · live 280/600 s · all traffic, director, radio and camera · MacBook-Pro-de-olivier
+  [shot] airport-klax-live #1/1 · Étape 42/42 · KLAX · live 280/600 s · all traffic, director, radio and camera → docs/progress/klax-live-postfix-2026-11-29/frame-028.png
+KLAX_CAPTURE 28 282798 10 1
+  ▶ airport-klax-live #1/1 · Étape 43/43 · KLAX · live 290/600 s · all traffic, director, radio and camera · MacBook-Pro-de-olivier
+  [shot] airport-klax-live #1/1 · Étape 43/43 · KLAX · live 290/600 s · all traffic, director, radio and camera → docs/progress/klax-live-postfix-2026-11-29/frame-029.png
+KLAX_CAPTURE 29 293199 10 2
+  ▶ airport-klax-live #1/1 · Étape 44/44 · KLAX · live 300/600 s · all traffic, director, radio and camera · MacBook-Pro-de-olivier
+  [shot] airport-klax-live #1/1 · Étape 44/44 · KLAX · live 300/600 s · all traffic, director, radio and camera → docs/progress/klax-live-postfix-2026-11-29/frame-030.png
+KLAX_CAPTURE 30 303515 10 2
+  ▶ airport-klax-live #1/1 · Étape 45/45 · KLAX · live 310/600 s · all traffic, director, radio and camera · MacBook-Pro-de-olivier
+  [shot] airport-klax-live #1/1 · Étape 45/45 · KLAX · live 310/600 s · all traffic, director, radio and camera → docs/progress/klax-live-postfix-2026-11-29/frame-031.png
+KLAX_CAPTURE 31 315504 11 1
+  ▶ airport-klax-live #1/1 · Étape 46/46 · KLAX · live 320/600 s · all traffic, director, radio and camera · MacBook-Pro-de-olivier
+  [shot] airport-klax-live #1/1 · Étape 46/46 · KLAX · live 320/600 s · all traffic, director, radio and camera → docs/progress/klax-live-postfix-2026-11-29/frame-032.png
+KLAX_CAPTURE 32 322651 9 2
+  ▶ airport-klax-live #1/1 · Étape 47/47 · KLAX · live 330/600 s · all traffic, director, radio and camera · MacBook-Pro-de-olivier
+  [shot] airport-klax-live #1/1 · Étape 47/47 · KLAX · live 330/600 s · all traffic, director, radio and camera → docs/progress/klax-live-postfix-2026-11-29/frame-033.png
+KLAX_CAPTURE 33 337249 10 2
+  ▶ airport-klax-live #1/1 · Étape 48/48 · KLAX · live 340/600 s · all traffic, director, radio and camera · MacBook-Pro-de-olivier
+  [shot] airport-klax-live #1/1 · Étape 48/48 · KLAX · live 340/600 s · all traffic, director, radio and camera → docs/progress/klax-live-postfix-2026-11-29/frame-034.png
+KLAX_CAPTURE 34 347317 10 1
+  ▶ airport-klax-live #1/1 · Étape 49/49 · KLAX · live 350/600 s · all traffic, director, radio and camera · MacBook-Pro-de-olivier
+  [shot] airport-klax-live #1/1 · Étape 49/49 · KLAX · live 350/600 s · all traffic, director, radio and camera → docs/progress/klax-live-postfix-2026-11-29/frame-035.png
+KLAX_CAPTURE 35 354515 10 2
+  ▶ airport-klax-live #1/1 · Étape 50/50 · KLAX · live 360/600 s · all traffic, director, radio and camera · MacBook-Pro-de-olivier
+  [shot] airport-klax-live #1/1 · Étape 50/50 · KLAX · live 360/600 s · all traffic, director, radio and camera → docs/progress/klax-live-postfix-2026-11-29/frame-036.png
+KLAX_CAPTURE 36 362858 10 2
+  ▶ airport-klax-live #1/1 · Étape 51/51 · KLAX · live 370/600 s · all traffic, director, radio and camera · MacBook-Pro-de-olivier
+  [shot] airport-klax-live #1/1 · Étape 51/51 · KLAX · live 370/600 s · all traffic, director, radio and camera → docs/progress/klax-live-postfix-2026-11-29/frame-037.png
+KLAX_CAPTURE 37 382602 11 1
+  ▶ airport-klax-live #1/1 · Étape 52/52 · KLAX · live 380/600 s · all traffic, director, radio and camera · MacBook-Pro-de-olivier
+  [shot] airport-klax-live #1/1 · Étape 52/52 · KLAX · live 380/600 s · all traffic, director, radio and camera → docs/progress/klax-live-postfix-2026-11-29/frame-038.png
+KLAX_CAPTURE 38 398015 11 2
+  ▶ airport-klax-live #1/1 · Étape 53/53 · KLAX · live 390/600 s · all traffic, director, radio and camera · MacBook-Pro-de-olivier
+  [shot] airport-klax-live #1/1 · Étape 53/53 · KLAX · live 390/600 s · all traffic, director, radio and camera → docs/progress/klax-live-postfix-2026-11-29/frame-039.png
+KLAX_CAPTURE 39 404460 15 3
+  ▶ airport-klax-live #1/1 · Étape 54/54 · KLAX · live 400/600 s · all traffic, director, radio and camera · MacBook-Pro-de-olivier
+  [shot] airport-klax-live #1/1 · Étape 54/54 · KLAX · live 400/600 s · all traffic, director, radio and camera → docs/progress/klax-live-postfix-2026-11-29/frame-040.png
+KLAX_CAPTURE 40 407231 6 1
+  ▶ airport-klax-live #1/1 · Étape 55/55 · KLAX · live 410/600 s · all traffic, director, radio and camera · MacBook-Pro-de-olivier
+  [shot] airport-klax-live #1/1 · Étape 55/55 · KLAX · live 410/600 s · all traffic, director, radio and camera → docs/progress/klax-live-postfix-2026-11-29/frame-041.png
+KLAX_CAPTURE 41 415101 6 1
+  ▶ airport-klax-live #1/1 · Étape 56/56 · KLAX · live 420/600 s · all traffic, director, radio and camera · MacBook-Pro-de-olivier
+  [shot] airport-klax-live #1/1 · Étape 56/56 · KLAX · live 420/600 s · all traffic, director, radio and camera → docs/progress/klax-live-postfix-2026-11-29/frame-042.png
+KLAX_CAPTURE 42 425345 11 2
+  ▶ airport-klax-live #1/1 · Étape 57/57 · KLAX · live 430/600 s · all traffic, director, radio and camera · MacBook-Pro-de-olivier
+  [shot] airport-klax-live #1/1 · Étape 57/57 · KLAX · live 430/600 s · all traffic, director, radio and camera → docs/progress/klax-live-postfix-2026-11-29/frame-043.png
+KLAX_CAPTURE 43 433758 9 1
+  ▶ airport-klax-live #1/1 · Étape 58/58 · KLAX · live 440/600 s · all traffic, director, radio and camera · MacBook-Pro-de-olivier
+  [shot] airport-klax-live #1/1 · Étape 58/58 · KLAX · live 440/600 s · all traffic, director, radio and camera → docs/progress/klax-live-postfix-2026-11-29/frame-044.png
+KLAX_CAPTURE 44 443577 10 2
+  ▶ airport-klax-live #1/1 · Étape 59/59 · KLAX · live 450/600 s · all traffic, director, radio and camera · MacBook-Pro-de-olivier
+  [shot] airport-klax-live #1/1 · Étape 59/59 · KLAX · live 450/600 s · all traffic, director, radio and camera → docs/progress/klax-live-postfix-2026-11-29/frame-045.png
+KLAX_CAPTURE 45 453781 10 2
+  ▶ airport-klax-live #1/1 · Étape 60/60 · KLAX · live 460/600 s · all traffic, director, radio and camera · MacBook-Pro-de-olivier
+  [shot] airport-klax-live #1/1 · Étape 60/60 · KLAX · live 460/600 s · all traffic, director, radio and camera → docs/progress/klax-live-postfix-2026-11-29/frame-046.png
+KLAX_CAPTURE 46 463896 10 1
+  ▶ airport-klax-live #1/1 · Étape 61/61 · KLAX · live 470/600 s · all traffic, director, radio and camera · MacBook-Pro-de-olivier
+  [shot] airport-klax-live #1/1 · Étape 61/61 · KLAX · live 470/600 s · all traffic, director, radio and camera → docs/progress/klax-live-postfix-2026-11-29/frame-047.png
+KLAX_CAPTURE 47 473234 10 2
+  ▶ airport-klax-live #1/1 · Étape 62/62 · KLAX · live 480/600 s · all traffic, director, radio and camera · MacBook-Pro-de-olivier
+  [shot] airport-klax-live #1/1 · Étape 62/62 · KLAX · live 480/600 s · all traffic, director, radio and camera → docs/progress/klax-live-postfix-2026-11-29/frame-048.png
+KLAX_CAPTURE 48 482942 10 2
+  ▶ airport-klax-live #1/1 · Étape 63/63 · KLAX · live 490/600 s · all traffic, director, radio and camera · MacBook-Pro-de-olivier
+  [shot] airport-klax-live #1/1 · Étape 63/63 · KLAX · live 490/600 s · all traffic, director, radio and camera → docs/progress/klax-live-postfix-2026-11-29/frame-049.png
+KLAX_CAPTURE 49 492761 10 1
+  ▶ airport-klax-live #1/1 · Étape 64/64 · KLAX · live 500/600 s · all traffic, director, radio and camera · MacBook-Pro-de-olivier
+  [shot] airport-klax-live #1/1 · Étape 64/64 · KLAX · live 500/600 s · all traffic, director, radio and camera → docs/progress/klax-live-postfix-2026-11-29/frame-050.png
+KLAX_CAPTURE 50 504468 10 2
+  ▶ airport-klax-live #1/1 · Étape 65/65 · KLAX · live 510/600 s · all traffic, director, radio and camera · MacBook-Pro-de-olivier
+  [shot] airport-klax-live #1/1 · Étape 65/65 · KLAX · live 510/600 s · all traffic, director, radio and camera → docs/progress/klax-live-postfix-2026-11-29/frame-051.png
+KLAX_CAPTURE 51 513674 10 2
+  ▶ airport-klax-live #1/1 · Étape 66/66 · KLAX · live 520/600 s · all traffic, director, radio and camera · MacBook-Pro-de-olivier
+  [shot] airport-klax-live #1/1 · Étape 66/66 · KLAX · live 520/600 s · all traffic, director, radio and camera → docs/progress/klax-live-postfix-2026-11-29/frame-052.png
+KLAX_CAPTURE 52 523655 10 1
+  ▶ airport-klax-live #1/1 · Étape 67/67 · KLAX · live 530/600 s · all traffic, director, radio and camera · MacBook-Pro-de-olivier
+  [shot] airport-klax-live #1/1 · Étape 67/67 · KLAX · live 530/600 s · all traffic, director, radio and camera → docs/progress/klax-live-postfix-2026-11-29/frame-053.png
+KLAX_CAPTURE 53 534248 10 2
+  ▶ airport-klax-live #1/1 · Étape 68/68 · KLAX · live 540/600 s · all traffic, director, radio and camera · MacBook-Pro-de-olivier
+  [shot] airport-klax-live #1/1 · Étape 68/68 · KLAX · live 540/600 s · all traffic, director, radio and camera → docs/progress/klax-live-postfix-2026-11-29/frame-054.png
+KLAX_CAPTURE 54 543819 10 2
+  ▶ airport-klax-live #1/1 · Étape 69/69 · KLAX · live 550/600 s · all traffic, director, radio and camera · MacBook-Pro-de-olivier
+  [shot] airport-klax-live #1/1 · Étape 69/69 · KLAX · live 550/600 s · all traffic, director, radio and camera → docs/progress/klax-live-postfix-2026-11-29/frame-055.png
+KLAX_CAPTURE 55 553870 10 1
+  ▶ airport-klax-live #1/1 · Étape 70/70 · KLAX · live 560/600 s · all traffic, director, radio and camera · MacBook-Pro-de-olivier
+  [shot] airport-klax-live #1/1 · Étape 70/70 · KLAX · live 560/600 s · all traffic, director, radio and camera → docs/progress/klax-live-postfix-2026-11-29/frame-056.png
+KLAX_CAPTURE 56 563690 10 2
+  ▶ airport-klax-live #1/1 · Étape 71/71 · KLAX · live 570/600 s · all traffic, director, radio and camera · MacBook-Pro-de-olivier
+  [shot] airport-klax-live #1/1 · Étape 71/71 · KLAX · live 570/600 s · all traffic, director, radio and camera → docs/progress/klax-live-postfix-2026-11-29/frame-057.png
+KLAX_CAPTURE 57 572885 10 2
+  ▶ airport-klax-live #1/1 · Étape 72/72 · KLAX · live 580/600 s · all traffic, director, radio and camera · MacBook-Pro-de-olivier
+  [shot] airport-klax-live #1/1 · Étape 72/72 · KLAX · live 580/600 s · all traffic, director, radio and camera → docs/progress/klax-live-postfix-2026-11-29/frame-058.png
+KLAX_CAPTURE 58 582726 10 1
+  ▶ airport-klax-live #1/1 · Étape 73/73 · KLAX · live 590/600 s · all traffic, director, radio and camera · MacBook-Pro-de-olivier
+  [shot] airport-klax-live #1/1 · Étape 73/73 · KLAX · live 590/600 s · all traffic, director, radio and camera → docs/progress/klax-live-postfix-2026-11-29/frame-059.png
+KLAX_CAPTURE 59 593417 10 2
+  ▶ airport-klax-live #1/1 · Étape 74/74 · KLAX · live 600/600 s · all traffic, director, radio and camera · MacBook-Pro-de-olivier
+  [shot] airport-klax-live #1/1 · Étape 74/74 · KLAX · live 600/600 s · all traffic, director, radio and camera → docs/progress/klax-live-postfix-2026-11-29/frame-060.png
+KLAX_CAPTURE 60 603575 10 2
+  e2e Earth data (on, /Users/olivierveinand/Documents/DEV/earth-data): 8983 from the disk (686.0 MiB), 271 fetched and kept (9.3 MiB), 0 failed
+(pass) KLAX live ten-minute synchronized audit [740607.87ms]
+
+ 1 pass
+ 0 fail
+ 5 expect() calls
+Ran 1 test across 1 file. [740.98s]

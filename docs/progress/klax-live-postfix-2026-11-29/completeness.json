@@ -1,0 +1,20 @@
+{
+  "rawIdentities": 263,
+  "presentedIdentities": 259,
+  "surfaceVehicleIdentities": [
+    "a53409",
+    "a53b77",
+    "a55f3f",
+    "ac5288"
+  ],
+  "rawNotPresented": [
+    "a53409",
+    "a53b77",
+    "a55f3f",
+    "ac5288"
+  ],
+  "presentedWithoutRaw": [],
+  "allNonVehicleReceivedIdentitiesPresented": true,
+  "unexplainedMissing": [],
+  "unexpectedVehiclePresented": []
+}

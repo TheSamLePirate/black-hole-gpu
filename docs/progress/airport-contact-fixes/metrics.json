@@ -1,0 +1,50 @@
+[
+  {
+    "flight": "SKW5744",
+    "samples": 6013,
+    "phases": {
+      "taxi": 668,
+      "takeoff": 77,
+      "climb": 5268
+    },
+    "transitions": [
+      {
+        "time": 1795913491.2999282,
+        "ground": false
+      }
+    ]
+  },
+  {
+    "flight": "AAL1459",
+    "samples": 2722,
+    "phases": {
+      "approach": 1461,
+      "landing": 485,
+      "taxi": 776
+    },
+    "transitions": [
+      {
+        "time": 1795913567.4998555,
+        "ground": true
+      }
+    ]
+  },
+  {
+    "flight": "AAL1021",
+    "samples": 6013,
+    "phases": {
+      "descent": 2812,
+      "approach": 1591,
+      "cruise": 143,
+      "landing": 544,
+      "taxi": 923
+    },
+    "transitions": [
+      {
+        "time": 1795913876.299561,
+        "ground": true
+      }
+    ],
+    "maxPitchAfter10s": 0.0
+  }
+]
