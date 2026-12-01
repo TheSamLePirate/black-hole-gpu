@@ -64,6 +64,7 @@ and pick its view in the camera panel:
 | **Chase** | behind it and a little above, its turns followed with a lag (wheel = distance, drag swings round it) |
 | **Cockpit** | at its post — the cockpit, the bridge —, looking along its nose (drag turns the head) |
 | **Tower** | set down ahead of its way — on the ground, or in space moving with it —, turning to follow it, the lens drawn in on it; set down again ahead once it is past and far |
+| *Group* (scripted, no tile) | the craft followed and others with it in one picture (`camera.subject.group`: ids `wing:k`, `trf:…`, `self`): the eye set back from their middle along the yaw/pitch asked, at the distance their spread needs in the field (× 1.12, the wheel's zoom), eased over half a second, carried at their mean speed; the films' two-shots (PLAN-GUERRE-AAA, 1 Dec 2026) |
 
 Choosing one of these views stops the free camera following your own craft. The craft followed has its ground held by the world
 as your own has (PLAN-J2 J2-2, 12 Nov 2026): an airliner of the traffic parked or rolling, seen from 3 km, stands on the same ground as

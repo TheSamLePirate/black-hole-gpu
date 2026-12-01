@@ -118,6 +118,16 @@ Chaque lot (mode normal) : tests unitaires du code touché, `tsc`, Biome, `check
   autour d'un avion qui vire), une place « devant » lue comme dépassée, la poussée d'un gros-porteur non mise à l'échelle.
   Vérifié : unitaires `intercept-ops` (7) ; e2e `war-intercept` (détournement → ILS 04R de Nice engagé) ; flight-lab
   `war-intercept-divert` (posé à Nice à 3 m de l'axe).
+- **Lot caméra (1ᵉʳ déc., hors W1–W12, demande de Sam : « la visée, des zooms animés, des plans avec plusieurs avions, que chaque vue
+  soit cohérente, des vues cockpit F-35 où on voit les instruments, la visée, le HUD — AAA »)** — vue sujet « groupe »
+  (`camera/subjectcam.ts` : plusieurs appareils dans un plan, distance tirée de leurs écarts projetés sur les axes de l'œil et de l'objectif
+  visé, 80 % du cadre, si bien qu'un zoom avant grossit) ; `camera.inView(ids)` ; réalisateur (`tests/e2e/lib/director.ts`) : plans
+  `group`, `cockpit` (HUD et écrans du F-35 gardés dans l'image, seulement le F-35), `from` (zoom animé), `play(shot)`, cohérence (membre
+  perdu sauté, groupe de moins de deux → orbite, cadrage vérifié 1,5 s après chaque coupe, regard par les vitres seulement) ; le bandeau
+  e2e hors du film. Corrigé en route : **la flotte n'était pas dessinée dans la caméra libre** (`sim.ts` : `wingShips(vc)` placée depuis la
+  vue — les plans à deux montraient le pilote seul alors que le cadrage mesuré était juste), le HUD du F-35 resté dans l'A320 incarné, le
+  regard du cockpit perdu à la bascule d'appareil. Vérifié : e2e `war-cinema` sur kerr-mini (captures et film). Suite : plan
+  cinéma (vidéos scénarisées de qualité promotionnelle).
 
 ## 5. Risques et limites connus
 

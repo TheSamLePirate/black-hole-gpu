@@ -165,10 +165,10 @@ export class Simulation {
         : null;
     // the condensation trails (kept in the air: paused, as they were) — and a fight's missiles' smoke
     r.shipContrails = c.contrailsFrame();
-    // a fight's aircraft (controller/combat.ts); a spectator out (its view not the craft's): the Earth's traffic about it — the
-    // fight's and the wingmen's are placed from the craft, not drawn in a spectator's view (as before)
+    // a fight's aircraft (controller/combat.ts); a spectator out (its view not the craft's): the Earth's traffic about it and the air
+    // fleet (wingmen, members, the room's — placed from the view, 1 Dec 2026); the fight's are placed from the craft, not drawn there
     r.combatOthers = c.spectating
-      ? earthOthers()
+      ? [...earthOthers(), ...c.wingShips(vc)]
       : [...c.carrierShips(), ...c.combatShips(), ...c.wingShips(), ...c.trafficShips(), ...c.seaShips(), ...als()];
     r.othersFromView = c.spectating;
     // (its flares burning, its chaff's glints — PLAN-RADAR-AAA RD8a)

@@ -1117,10 +1117,14 @@ function wingOrder(this: CameraController, o: Order) {
 /** Our wingmen for the renderer: their place and axes on the camera's (from the flown craft), at rest, gear up. */
 function wingShips(
   this: CameraController,
+  view: CameraController = this,
 ): ({ id: "f35"; rel: Vec3; axes: [Vec3, Vec3, Vec3]; jet: F35Pose; hidden: boolean } | TrafficInstance)[] {
   const Wg = this.wing;
   if (!Wg?.list.length && !this.remoteWings.size) return [];
-  const E = earthView(this);
+  // (placed about the eye that draws them: the pilot's, or the free camera's — a group's shot, a chase of a wingman —, as the
+  // traffic's are; drawn from the craft's own eye only, the free camera saw none of them — the films' two-shots of 1 Dec 2026
+  // showed the pilot alone, his wingmen measured in the frame)
+  const E = earthView(view);
   if (!E) return [];
   const pose: F35Pose = { ...restPose(), gear: 0, canopy: 0 };
   const cam = (b: readonly number[]) => E.toCam(E.toHome(b as Vec3));

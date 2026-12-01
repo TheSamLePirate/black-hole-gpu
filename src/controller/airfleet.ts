@@ -20,6 +20,7 @@ import { tr } from "../i18n";
 import { cartToGeodetic, WGS84_A, WGS84_F } from "../system/ellipsoid";
 import { FLEET_MAX, memberName, memberSlot, nameOf, poseOf, typeOf, type Wingman } from "./wingmen";
 import type { CameraController } from "../controls";
+import { earthView } from "./netcraft";
 
 declare module "../controls" {
   interface CameraController {
@@ -36,6 +37,7 @@ declare module "../controls" {
     interceptAct: typeof interceptAct;
     hijackComply: typeof hijackComply;
     hijackStep: typeof hijackStep;
+    inView: typeof inView;
     /** the pilot intercepted and told to land (W3): the field, by whom, since when [s], warned, followed */
     hijack?: { field: LandField; by: number; since: number; warned: boolean; complied: boolean; engine: boolean } | null;
     /** the page's placing of the pilot in another craft of the fleet (main.ts): its type flown, its pose (fixed to the
@@ -537,6 +539,35 @@ function hijackStep(this: CameraController, dt: number) {
   if (!H.engine && H.since > HIJACK.engine) this.fleetKillEngine(1, H.by);
 }
 
+/**
+ * Where craft are in the picture the view draws now (the films' check — tests/e2e/lib/director.ts —, TARS's « is it in view »): for each
+ * id — « self » (the pilot's craft) or a member `wing:<k>` —, its place on the screen in the field's halves (x right, y up: within ±1, in
+ * the frame), ahead of the eye or not, its distance [m]; null: unknown or not near the Earth.
+ */
+function inView(this: CameraController, ids: string[]): Record<string, { x: number; y: number; ahead: boolean; dist: number } | null> {
+  const vc = this.viewController();
+  const E = earthView(vc);
+  const out: Record<string, { x: number; y: number; ahead: boolean; dist: number } | null> = {};
+  const half = Math.tan(((vc.s.fov || 45) * Math.PI) / 360);
+  const aspect = typeof innerWidth === "number" && innerHeight > 0 ? innerWidth / innerHeight : 16 / 9;
+  for (const id of ids) {
+    const p = id === "self" ? this.netOwn()?.p : this.wing?.list.find((w) => `wing:${w.k}` === id && w.alive)?.jet.p;
+    if (!E || !p) {
+      out[id] = null;
+      continue;
+    }
+    const r = E.toCam(E.toHome([p[0]! - E.p0[0], p[1]! - E.p0[1], p[2]! - E.p0[2]] as V3));
+    const z = r[2];
+    out[id] = {
+      x: z > 0 ? r[0] / (z * half * aspect) : 9,
+      y: z > 0 ? r[1] / (z * half) : 9,
+      ahead: z > 0,
+      dist: Math.round(Math.hypot(...r)),
+    };
+  }
+  return out;
+}
+
 export function installAirfleet(C: { prototype: CameraController }) {
   Object.assign(C.prototype, {
     fleetAdd,
@@ -552,5 +583,6 @@ export function installAirfleet(C: { prototype: CameraController }) {
     interceptAct,
     hijackComply,
     hijackStep,
+    inView,
   });
 }

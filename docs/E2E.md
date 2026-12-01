@@ -516,6 +516,14 @@ be filmed by a `Director` with the game's own cameras:
   game's C — `viewController().setLookAt(true)` with `settings.target` that craft, `wing:k` too) and the lens drawn in (`camera.setFov`,
   20–30°) — a shot of its own (`kind: "look"`), cut to when a craft joins, before and after a take-over, in the playlist; the look and the
   field given back before any other view (and by `aboard()`). **Only through the windows** (Sam, 1 Dec 2026: « qu'on regarde seulement par les fenêtres en A320 »): `seenThroughWindows(target)` — the craft's bearing and elevation on the pilot's own axes within his glass (the A320's windscreen and side windows ±115°, −12° … +18°; the F-35's canopy ±150°, −20° … +80°); outside it, filmed from outside instead.
+- **Several craft in one shot, animated zooms, the F-35's HUD** (Sam, 1 Dec 2026: « des plans avec plusieurs avions, des zooms animés, des
+  vues cockpit F-35 où on voit les instruments, la visée, le HUD »): `kind: "group"` (the game's group subject view: the craft named
+  framed together, yaw/pitch of the eye), any shot's `from` (the lens opens at `from`° and draws in to `fov` over the shot's first
+  seconds — `camera.setFov`), `kind: "cockpit"` (the pilot's seat, head yaw/pitch, wide enough for the HUD and the panel: the HUD's
+  canvas `canvas.fl-hud` kept in the frame — `body.film-cockpit` — and only then).
+- **Each shot coherent**: a shot of a lost craft is skipped, a group of fewer than two becomes an orbit; 1.5 s after each cut its craft
+  are checked in the picture (`camera.inView`) — `cuts.json` records `framed` — and a shot whose craft left the frame is cut away from.
+  `cine.play(shot)` plays one shot now (a test's, a scripted film's), checked the same way. Proof: `war-cinema.e2e.test.ts`.
 - **The film's frame**: while it rolls, the image alone — `body.film-clean` keeps the render's canvas and its lights' overlay, hides the
   rest (toasts, the status pill, the minimap, the test's banner; the game's H, `hide-ui`, left them).
 - **Cut on events**: `cine.cue({ kind })` — `start` (establishing, wide), `join` (the newcomer, then the flight), `formed`,

@@ -1237,7 +1237,12 @@ export class CameraController {
     tower: Tower | null;
     /** the field before the tower drew the lens in (given back after) */
     fov0: number | null;
-  } = { yaw: 0, pitch: 0, zoom: 1, q: null, tower: null, fov0: null };
+    /** the group view's other craft (the target first), its framing's place eased (home frame [M]) and the room it keeps [m] */
+    group: string[];
+    gX?: [number, number, number] | null;
+    /** the last group framed: craft found, their spread and the eye's distance [m] */
+    gInfo?: { n: number; spread: number; dist: number } | null;
+  } = { yaw: 0, pitch: 0, zoom: 1, q: null, tower: null, fov0: null, group: [] };
   /** a cut made on purpose (a montage's): told to the camera's sensor */
   onCut: (() => void) | null = null;
   /** whose settings hold the clock (a spectator's: the ship's — its own copy synced from them each frame) */

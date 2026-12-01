@@ -5,7 +5,10 @@
 // - "chase":  behind it and a little above, on its own axes, lagging its turns as a chase car's camera does;
 // - "aboard": at its eye — the cockpit, the bridge —, looking along its nose (the drag turns the head);
 // - "tower":  set down ahead of it — on the ground under its way, or fixed in the space it flies through —, turning to
-//             follow it, set down again ahead once it is far.
+//             follow it, set down again ahead once it is far;
+// - "group":  several craft framed together — the target and `subject.group` (a formation, an interceptor beside its airliner, the
+//             pilot's craft and the one it follows) —: the eye flying with them on the side the yaw and pitch choose about the target's
+//             heading, as far as their spread asks for them to fill the field (PLAN-GUERRE-AAA: the films' two-shots), its place eased.
 // The craft's place, velocity and axes asked of the targeting (craftSubjects, the fleet, the station's tracker).
 // (Its methods: installed on the controller's prototype — `this` the controller.)
 import { airportState, airportStep } from "../controller/airportview";
@@ -94,7 +97,8 @@ function subjectActive(this: CameraController): boolean {
     s.subjectView = "around";
   }
   return (
-    ((s.subjectView === "chase" || s.subjectView === "aboard" || s.subjectView === "tower") && isCraftLike(s.target)) ||
+    ((s.subjectView === "chase" || s.subjectView === "aboard" || s.subjectView === "tower" || s.subjectView === "group") &&
+      isCraftLike(s.target)) ||
     (s.issView !== "off" && s.target === "iss")
   );
 }
@@ -173,6 +177,49 @@ function subjectStep(this: CameraController, dt: number): boolean {
     fwd = h.f;
     upV = h.u;
     L.q = null;
+  } else if (s.subjectView === "group") {
+    // the group: their centre (each one's place), their spread [m] — the farthest from it, its own half length beyond —, the eye on the
+    // side chosen (the yaw and pitch about the target's nose and up: 0, 0 behind it, 90 its right…), as far as fills nine tenths of the
+    // field's height at the lens's own field (`zoom` farther), never nearer than five of the target's lengths; flying with them (their
+    // mean velocity), its place eased over half a second — a member joining or leaving no jump
+    const all = [P, ...L.group.filter((id) => id !== s.target).map((id) => subjectPose(s, id as Body, t))].filter(
+      (x): x is SubjectPose => !!x,
+    );
+    const C = all.reduce((a, q) => a.map((x, i) => x + q.X[i]! / all.length) as Vec3, [0, 0, 0] as Vec3);
+    const V = all.reduce((a, q) => a.map((x, i) => x + q.V[i]! / all.length) as Vec3, [0, 0, 0] as Vec3);
+    const spread = Math.max(...all.map((q) => len(sub(q.X, C)) * M_METRES + 0.5 * Math.max(q.length, 5)));
+    const h = turn(nose, up, L.yaw, L.pitch);
+    // (the distance their picture needs at the lens's field once drawn in — the narrower of the field now and the one it goes to —:
+    // a push-in grows them, as a lens drawn in does, rather than the eye backing off as it closes; each craft's offset from the
+    // middle on the eye's own axes — its side within 80 % of the half width, its height of the half height, its half length
+    // beyond —, the sides by the screen's shape: a flight spread wide fills the wide frame)
+    const fovNow = Math.min(s.fov || 45, this.fovTarget || s.fov || 45);
+    const tv = Math.tan((fovNow * Math.PI) / 360);
+    const th = tv * (typeof innerWidth === "number" && innerHeight > 0 ? innerWidth / innerHeight : 16 / 9);
+    const right = unit(cross(h.f, h.u));
+    let need = 0;
+    for (const q of all) {
+      const o = sub(q.X, C).map((x) => x * M_METRES) as Vec3;
+      const m = 0.5 * Math.max(q.length, 5);
+      const f = o[0] * h.f[0] + o[1] * h.f[1] + o[2] * h.f[2];
+      const r = Math.abs(o[0] * right[0] + o[1] * right[1] + o[2] * right[2]) + m;
+      const u = Math.abs(o[0] * h.u[0] + o[1] * h.u[1] + o[2] * h.u[2]) + m;
+      need = Math.max(need, -f + r / (0.8 * th), -f + u / (0.8 * tv));
+    }
+    const dist = Math.max(need * L.zoom, 5 * lenM);
+    const want = [0, 1, 2].map((i) => C[i]! - (h.f[i]! * dist) / M_METRES) as Vec3;
+    const k = 1 - Math.exp(-dt / 0.5);
+    // (eased about the group's own motion: carried with it, then pulled towards the place wanted)
+    const prev = L.gX ? ([0, 1, 2].map((i) => L.gX![i]! + V[i]! * dt * timeRate(s)) as Vec3) : want;
+    X = L.gX && len(sub(prev, want)) * M_METRES < 4 * dist ? ([0, 1, 2].map((i) => prev[i]! + (want[i]! - prev[i]!) * k) as Vec3) : want;
+    if (P.kind !== "space") X = aboveEarthGround(X, t, 3);
+    L.gX = X;
+    // (what the group framed: how many found, their spread and the eye's distance [m] — the films' checks read it)
+    L.gInfo = { n: all.length, spread: Math.round(spread), dist: Math.round(dist) };
+    fwd = unit(sub(C, X));
+    upV = unit(cross(cross(fwd, up), fwd));
+    L.q = null;
+    void left;
   } else if (s.subjectView === "chase") {
     // behind and above on the craft's axes — its turns followed with a lag (a quarter second), the drag swinging round
     const k = 1 - Math.exp(-dt / 0.28);

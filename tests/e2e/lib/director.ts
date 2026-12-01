@@ -44,7 +44,12 @@ export type Shot =
     }
   /** from the pilot's seat, his look locked on another craft (the game's C — `lookAt` — on its target) and the lens drawn in (Sam, 1 Dec
    *  2026: « la vue cockpit avec le regard vers l'objectif et le zoom ») — its field [°] */
-  | { kind: "look"; target: string; fov: number; hold: number; label: string };
+  | { kind: "look"; target: string; fov: number; from?: number; hold: number; label: string }
+  /** several craft framed together (the game's « group » view — camera/subjectcam.ts): the first the one the side is chosen about; the
+   *  lens pushed in from `from` to `fov` [°] (an animated zoom) */
+  | { kind: "group"; targets: string[]; yaw: number; pitch: number; zoom?: number; fov: number; from?: number; hold: number; label: string }
+  /** the pilot's seat, the head a little down — the HUD (its symbology, the sight), the instruments, the canopy's frame in the shot */
+  | { kind: "cockpit"; yaw: number; pitch: number; fov: number; hold: number; label: string };
 
 /** The events a flight announces. */
 export type CineEvent =
@@ -79,7 +84,9 @@ export class Director {
   private n = 0;
   /** the members to film between events (`wing:k`) */
   members: string[] = [];
-  readonly cuts: { t: number; label: string; why: string; pipeline: string | null }[] = [];
+  readonly cuts: { t: number; label: string; why: string; pipeline: string | null; framed?: boolean | null }[] = [];
+  /** the shot's framing checked (1.5 s after its cut: its craft in the picture — camera.inView) */
+  private checked = false;
   private t0 = now();
   private film: { dir: string; frames: { file: string; t: number }[]; off: () => void } | null = null;
 
@@ -99,61 +106,82 @@ export class Director {
 
   /** The sequence an event cuts to. */
   shotsFor(e: CineEvent): Shot[] {
+    const me = "self";
+    const all = [me, ...this.members];
     switch (e.kind) {
       case "start":
         return [
           {
-            kind: "own",
-            mount: "around",
-            yaw: 150,
-            pitch: 16,
-            dist: this.wide(3),
-            hold: 7,
-            label: "establishing — the flight from behind and above",
+            kind: "group",
+            targets: all,
+            yaw: 160,
+            pitch: 14,
+            fov: 34,
+            from: 60,
+            hold: 8,
+            label: "establishing — the whole flight, the lens pushed in",
           },
-          { kind: "own", mount: "director", cine: "orbit", hold: 9, label: "director: orbit" },
+          { kind: "cockpit", yaw: 0, pitch: -9, fov: 62, hold: 6, label: "the cockpit — the HUD, the instruments" },
+          { kind: "own", mount: "director", cine: "orbit", hold: 8, label: "director: orbit" },
         ];
       case "formed":
         return [
-          { kind: "own", mount: "around", yaw: 200, pitch: 10, dist: this.wide(), hold: 8, label: "the formation held, from the side" },
-          { kind: "own", mount: "director", cine: "pass", hold: 9, label: "director: fly-by" },
+          {
+            kind: "group",
+            targets: all,
+            yaw: 250,
+            pitch: 6,
+            fov: 30,
+            from: 44,
+            hold: 9,
+            label: "the formation, from its left, zooming in",
+          },
+          { kind: "own", mount: "director", cine: "pass", hold: 8, label: "director: fly-by" },
         ];
       case "join":
         return [
-          { kind: "look", target: e.target, fov: 28, hold: 5, label: `${e.target} joining — from the cockpit, the lens on it` },
+          { kind: "look", target: e.target, fov: 24, from: 50, hold: 5, label: `${e.target} joining — from the cockpit, the lens on it` },
+          {
+            kind: "group",
+            targets: [e.target, me],
+            yaw: 120,
+            pitch: 10,
+            fov: 32,
+            from: 48,
+            hold: 7,
+            label: `${e.target} and the pilot — the two together`,
+          },
           { kind: "subject", target: e.target, view: "chase", zoom: 1, hold: 6, label: `${e.target} joining — behind it` },
-          { kind: "own", mount: "around", yaw: 170, pitch: 20, dist: this.wide(), hold: 7, label: "the flight, the newcomer in its place" },
         ];
       case "before-takeover":
         return [
-          { kind: "look", target: e.target, fov: 20, hold: 4, label: `${e.target} — from the cockpit, zoomed on it` },
+          { kind: "look", target: e.target, fov: 20, from: 45, hold: 4, label: `${e.target} — from the cockpit, zooming on it` },
           {
-            kind: "subject",
-            target: e.target,
-            view: "around",
-            yaw: 35,
+            kind: "group",
+            targets: [e.target, me],
+            yaw: 200,
             pitch: 8,
-            zoom: 1.2,
+            fov: 30,
+            from: 40,
             hold: 5,
-            label: `${e.target} — about to be taken over`,
+            label: `${e.target} about to be taken over — with the pilot`,
           },
         ];
       case "takeover":
         return [
-          { kind: "own", mount: "cockpit", hold: 4, label: "the new craft — its cockpit" },
-          { kind: "look", target: e.left, fov: 30, hold: 5, label: `${e.left} — the craft left, from the new cockpit` },
-          { kind: "own", mount: "director", cine: "pass", hold: 8, label: "director: fly-by of the craft taken" },
+          { kind: "cockpit", yaw: 0, pitch: -9, fov: 62, hold: 5, label: "the new craft — its cockpit, its instruments" },
+          { kind: "look", target: e.left, fov: 30, from: 50, hold: 5, label: `${e.left} — the craft left, from the new cockpit` },
           {
-            kind: "subject",
-            target: e.left,
-            view: "around",
-            yaw: 200,
-            pitch: 10,
-            zoom: 1.2,
-            hold: 6,
-            label: `${e.left} — the craft left, flown on by the AI`,
+            kind: "group",
+            targets: [me, e.left],
+            yaw: 135,
+            pitch: 12,
+            fov: 32,
+            from: 50,
+            hold: 7,
+            label: "the craft taken and the craft left",
           },
-          { kind: "own", mount: "around", yaw: 140, pitch: 14, dist: this.wide(), hold: 7, label: "the flight again" },
+          { kind: "own", mount: "director", cine: "pass", hold: 8, label: "director: fly-by of the craft taken" },
         ];
       case "landed":
         return [{ kind: "own", mount: "director", cine: "tracking", hold: 10, label: "director: tracking the rollout" }];
@@ -163,7 +191,16 @@ export class Director {
           : [{ kind: "own", mount: "director", cine: "tracking", hold: 8, label: "director: the loss, from afar" }];
       case "end":
         return [
-          { kind: "own", mount: "around", yaw: 160, pitch: 22, dist: this.wide(3.5), hold: 6, label: "closing — the flight pulls away" },
+          {
+            kind: "group",
+            targets: all,
+            yaw: 170,
+            pitch: 20,
+            fov: 50,
+            from: 30,
+            hold: 7,
+            label: "closing — the flight, the lens drawn out",
+          },
         ];
     }
   }
@@ -175,20 +212,32 @@ export class Director {
     const m = this.members.length ? this.members[k % this.members.length]! : null;
     const list: Shot[] = [
       { kind: "own", mount: "director", cine: "auto", hold, label: "director: its own choice" },
+      ...(this.members.length
+        ? [
+            {
+              kind: "group" as const,
+              targets: ["self", ...this.members],
+              yaw: 90 + ((k * 67) % 180),
+              pitch: 6 + ((k * 11) % 16),
+              fov: 32,
+              from: 46,
+              hold,
+              label: "the flight together",
+            },
+          ]
+        : []),
+      ...(m ? [{ kind: "look" as const, target: m, fov: 26, from: 44, hold, label: `${m} — from the cockpit, the lens on it` }] : []),
+      { kind: "cockpit", yaw: 0, pitch: -9, fov: 62, hold, label: "the cockpit — the HUD, the instruments" },
       ...(m ? [{ kind: "subject" as const, target: m, view: "chase" as const, zoom: 1, hold, label: `${m} — behind it` }] : []),
-      ...(m ? [{ kind: "look" as const, target: m, fov: 24, hold, label: `${m} — from the cockpit, the lens on it` }] : []),
-      {
-        kind: "own",
-        mount: "around",
-        yaw: 120 + ((k * 47) % 120),
-        pitch: 8 + ((k * 13) % 20),
-        dist: this.wide(),
-        hold,
-        label: "the flight, wide",
-      },
       { kind: "own", mount: "chase", hold, label: "the chase" },
     ];
     return list[k % list.length]!;
+  }
+
+  /** One shot now, as asked (a test's, a scripted film's), then the playlist — its framing checked as any other's. */
+  async play(shot: Shot) {
+    this.queue = [shot];
+    await this.next("asked");
   }
 
   /** An event: its shots now (the queue's rest dropped). */
@@ -200,11 +249,54 @@ export class Director {
 
   /** The clock's turn (called each second or so): the shot held its time — the next. */
   async tick() {
-    if (!this.current || now() - this.since >= this.current.hold) await this.next("its time");
+    if (!this.current || now() - this.since >= this.current.hold) return this.next("its time");
+    // (coherent: 1.5 s after the cut, the shot's craft in the picture — else the next shot at once)
+    if (!this.checked && now() - this.since > 1.5) {
+      this.checked = true;
+      const ids = this.framedIds(this.current);
+      if (!ids.length) return;
+      const framed = await this.framed(ids);
+      const cut = this.cuts.at(-1);
+      if (cut) cut.framed = framed;
+      if (framed === false) {
+        this.say(`🎬 ⚠ ${this.current.label}: its craft out of the picture — the next shot`);
+        await this.next("out of frame");
+      }
+    }
+  }
+
+  /** The craft a shot must show (its group, its subject, a look's target). */
+  private framedIds(s: Shot): string[] {
+    return s.kind === "group" ? s.targets : s.kind === "look" || s.kind === "subject" ? [s.target] : [];
+  }
+
+  /** Whether all these craft are in the picture now (within the frame, ahead of the eye); null: not known. */
+  async framed(ids: string[]): Promise<boolean | null> {
+    const r = await this.page
+      .js<Record<string, { x: number; y: number; ahead: boolean } | null>>(`__bh.camera.inView(${JSON.stringify(ids)})`)
+      .catch(() => null);
+    if (!r) return null;
+    const v = Object.values(r);
+    if (v.some((x) => x === null)) return null;
+    return v.every((x) => !!x && x.ahead && Math.abs(x.x) <= 1.05 && Math.abs(x.y) <= 1.05);
   }
 
   private async next(why: string) {
     let s = this.queue.shift() ?? this.playlist();
+    // (coherent: a shot names only craft there and alive — the others dropped from a group, a member gone skipped)
+    const alive = await this.page
+      .js<string[]>(`(__bh.camera.wing?.list ?? []).filter((w) => w.alive).map((w) => "wing:" + w.k)`)
+      .catch(() => [] as string[]);
+    const there = (id: string) => id === "self" || alive.includes(id);
+    if (s.kind === "group") {
+      const t = s.targets.filter(there);
+      s =
+        t.length >= 2
+          ? { ...s, targets: t }
+          : { kind: "own", mount: "around", yaw: s.yaw, pitch: s.pitch, dist: this.wide(), hold: s.hold, label: `${s.label} (alone)` };
+    } else if ((s.kind === "look" || s.kind === "subject") && !there(s.target)) {
+      s = { kind: "own", mount: "director", cine: "auto", hold: s.hold, label: "director: its own choice (the craft gone)" };
+    }
     // (a look from the cockpit only where its windows look — Sam, 1 Dec 2026: « qu'on regarde seulement par les fenêtres en A320 » —:
     // a craft behind or above the airliner's windscreen and side windows is filmed from outside instead)
     if (s.kind === "look" && !(await this.seenThroughWindows(s.target))) {
@@ -223,6 +315,7 @@ export class Director {
     await this.apply(s).catch((e) => this.say(`🎬 shot failed (${s.label}): ${e}`));
     this.current = s;
     this.since = now();
+    this.checked = false;
     const pipeline = await this.pipeline();
     this.cuts.push({ t: Math.round((now() - this.t0) * 10) / 10, label: s.label, why, pipeline });
     this.say(`🎬 cut → ${s.label}${pipeline && pipeline !== "raster" ? ` ⚠ drawn ${pipeline}, not raster` : ""}`);
@@ -257,16 +350,48 @@ export class Director {
   }
 
   private apply(s: Shot) {
+    // (the HUD kept in the frame only from the cockpit — its symbology, the sight —, the rest of the interface hidden: film-clean)
+    const hud = s.kind === "look" || s.kind === "cockpit" || (s.kind === "own" && s.mount === "cockpit");
+    // (the F-35's alone: an airliner's instruments are its panel's own, drawn in the scene — its seat showed the fighter's
+    // runway box and azimuth bar over the A320's windscreen, 1 Dec 2026)
+    const frame = `document.body.classList.toggle("film-cockpit", ${hud} && __bh.fleet.active === "f35");`;
+    // (an animated zoom: the lens set at once to its wide field, then eased in — the controller's spring, camera/lens.ts)
+    const zoom = (from: number | undefined, to: number, who: string) =>
+      from === undefined
+        ? `${who}.setFov(${to});`
+        : `${who}.s.fov = ${from}; ${who}.setFov(${from}); setTimeout(() => ${who}.setFov(${to}), 350);`;
+    // (the pilot's own craft: « self » — its id in the fleet)
+    const ids = (t: string[]) => `${JSON.stringify(t)}.map((x) => (x === "self" ? __bh.fleet.active : x))`;
     if (s.kind === "look")
-      return this.page.js(`(() => {
+      return this.page.js(`(() => { ${frame}
         if (__bh.camera.spectating) __bh.spectate(false);
         const vc = __bh.camera.viewController();
         window.__filmLook ??= { fov: __bh.settings.fov, target: vc.s.target };
         __bh.settings.shipMount = "cockpit"; __bh.refresh(); __bh.camera.viewReset();
-        __bh.settings.target = vc.s.target = ${JSON.stringify(s.target)}; vc.setLookAt(true); __bh.camera.setFov(${s.fov});
+        __bh.settings.target = vc.s.target = ${JSON.stringify(s.target)}; vc.setLookAt(true); ${zoom(s.from, s.fov, "__bh.camera")}
+        return true; })()`);
+    if (s.kind === "cockpit")
+      return this.page.js(`(() => { ${UNLOOK} ${frame}
+        if (__bh.camera.spectating) __bh.spectate(false);
+        window.__filmLook ??= { fov: __bh.settings.fov, target: __bh.camera.viewController().s.target };
+        __bh.settings.shipMount = "cockpit"; __bh.refresh(); __bh.camera.viewReset();
+        __bh.camera.setLook(${s.yaw}, ${s.pitch}); __bh.camera.setFov(${s.fov});
+        // (again once a craft just taken has its seat: the switch of craft resets the look after this — 1 Dec 2026, the A320's
+        // first shot looked up into its windscreen's pillar)
+        setTimeout(() => { if (__bh.settings.shipMount === "cockpit" && !__bh.camera.spectating) __bh.camera.setLook(${s.yaw}, ${s.pitch}); }, 900);
+        return true; })()`);
+    if (s.kind === "group")
+      return this.page.js(`(() => { ${UNLOOK} ${frame}
+        const ids = ${ids(s.targets)};
+        __bh.spectate(true); const vc = __bh.camera.viewController();
+        window.__filmLook ??= { fov: __bh.settings.fov, target: vc.s.target };
+        __bh.settings.target = vc.s.target = ids[0]; __bh.settings.subjectView = vc.s.subjectView = "group";
+        __bh.camera.setSpectatorFollow?.(false);
+        vc.subject.group = ids; vc.subject.yaw = ${s.yaw}; vc.subject.pitch = ${s.pitch}; vc.subject.zoom = ${s.zoom ?? 1}; vc.subject.gX = null;
+        ${zoom(s.from, s.fov, "vc")}
         return true; })()`);
     if (s.kind === "subject")
-      return this.page.js(`(() => { ${UNLOOK}
+      return this.page.js(`(() => { ${UNLOOK} ${frame}
         __bh.spectate(true); const vc = __bh.camera.viewController();
         __bh.settings.target = vc.s.target = ${JSON.stringify(s.target)}; __bh.settings.subjectView = vc.s.subjectView = ${JSON.stringify(s.view)};
         __bh.camera.setSpectatorFollow?.(false);
@@ -279,7 +404,7 @@ export class Director {
           ? `Object.assign(__bh.camera.outside, { yaw: ${s.yaw}, pitch: ${s.pitch}, dist: ${s.dist} });`
           : "";
     // (the mount set as the game sets it, its look reset; the outside view's angles after the reset)
-    return this.page.js(`(() => { ${UNLOOK}
+    return this.page.js(`(() => { ${UNLOOK} ${frame}
       if (__bh.camera.spectating) __bh.spectate(false);
       __bh.settings.shipMount = ${JSON.stringify(s.mount)}; __bh.refresh(); __bh.camera.viewReset();
       ${extra} return true; })()`);
@@ -308,7 +433,9 @@ export class Director {
       // (a film's frame: the image alone — the render and its lights' overlay —; the toasts, the status pill, the minimap, the test's banner
       // hidden while it rolls (the game's H leaves them: the first films showed them, 1 Dec 2026))
       if (!document.getElementById("film-clean")) { const st = document.createElement("style"); st.id = "film-clean";
-        st.textContent = "body.film-clean > *:not(#view):not(#overlay) { visibility: hidden !important; }"; document.head.append(st); }
+        st.textContent = "body.film-clean > *:not(#view):not(#overlay):not(canvas.fl-hud) { visibility: hidden !important; }"
+          + " body.film-clean:not(.film-cockpit) > canvas.fl-hud { visibility: hidden !important; }"
+          + " body.film-clean ~ * { visibility: hidden !important; }"; document.head.append(st); }
       document.body.classList.add("film-clean");
       __bh.freeze(false); __bh.refresh(); return true; })()`);
     await cdp.send("Page.startScreencast", { format: "jpeg", quality: 82, everyNthFrame: 1 });
@@ -325,7 +452,7 @@ export class Director {
     // (the page as it was: its interface, its blends — the test goes on)
     await this.page
       .js(
-        `(() => { document.body.classList.remove("hide-ui", "film-clean"); const b = window.__filmBlend; if (b) { __bh.settings.camBlend = b[0]; __bh.settings.camBlendTime = b[1]; } return true; })()`,
+        `(() => { document.body.classList.remove("hide-ui", "film-clean", "film-cockpit"); const b = window.__filmBlend; if (b) { __bh.settings.camBlend = b[0]; __bh.settings.camBlendTime = b[1]; } return true; })()`,
       )
       .catch(() => {});
     writeFileSync(join(F.dir, "cuts.json"), `${JSON.stringify(this.cuts, null, 1)}\n`);
