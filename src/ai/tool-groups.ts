@@ -9,7 +9,20 @@ import type { Tool } from "./agent";
 
 export const TOOL_GROUPS = {
   aircraft: {
-    tools: ["f35", "flight_lead", "traffic", "weapons", "jet_autopilot", "jet_mode", "approach", "carrier", "flight_plan", "lesson", "pcd"],
+    tools: [
+      "f35",
+      "flight_lead",
+      "fleet",
+      "traffic",
+      "weapons",
+      "jet_autopilot",
+      "jet_mode",
+      "approach",
+      "carrier",
+      "flight_plan",
+      "lesson",
+      "pcd",
+    ],
     about:
       "the F-35's and the A320's own: their flights and flight school, the flight lead and wingmen, the traffic about us, the weapons and radar, the jet autopilot and its modes, approaches, the carriers, the flight plan, lessons, the panoramic display",
   },

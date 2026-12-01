@@ -122,6 +122,95 @@ export const WAR: Scenario[] = [
     },
   },
   {
+    id: "war-fleet-orders",
+    title: "Air fleet orders — off Hyères: an A320 lands at the nearest field on its own, an F-35 orbits, another flies a plan",
+    tags: ["war", "fleet", "a320", "f35", "orders", "landing"],
+    minutes: 6,
+    tiles: true,
+    async run(lab): Promise<Verdict> {
+      const m: Record<string, unknown> = {};
+      const fails: string[] = [];
+      const check = (ok: boolean, what: string) => {
+        if (!ok) fails.push(what);
+        lab.note("note", `${ok ? "✓" : "✗"} ${what}`);
+      };
+      // (south-east of Hyères, 25 km out, at 3 000 m: the field nearest Toulon-Hyères — LFTH)
+      await place(lab, "f35", 0);
+      await lab.js(`(() => { const c = __bh.camera; c.fleetAdd("a320"); c.fleetAdd("f35"); c.fleetAdd("f35"); return true; })()`);
+      await lab.cast(["wing:5", "wing:6", "wing:7"]);
+      await lab.cue({ kind: "start" });
+      const land = await lab.js<string | null>(`__bh.camera.fleetLand(5)`);
+      const field = await lab.js<string>(`__bh.camera.fleetMembers().find((x) => x.k === 5).order`);
+      check(land === null, `Five sent to land: ${land ?? field}`);
+      check(
+        (await lab.js<string | null>(
+          `__bh.camera.fleetOrder(6, { kind: "orbit", fix: { lat: 43.0, lon: 6.3 }, radius: 4000, alt: 3500, spd: 200, dir: 1 })`,
+        )) === null,
+        "Six orbiting",
+      );
+      check(
+        (await lab.js<
+          string | null
+        >(`__bh.camera.fleetOrder(7, { kind: "route", plan: { cruiseAlt: 4000, cruiseSpd: 220, reserveKg: 900, wps: [
+          { name: "A", lat: 43.15, lon: 6.5, alt: 4000 }, { name: "B", lat: 43.35, lon: 6.7, alt: 5000 }, { name: "C", lat: 43.2, lon: 6.95 } ] }, loop: true })`)) ===
+          null,
+        "Seven on a looped plan",
+      );
+      // (the A320 flown to its stop on the runway — ten simulated minutes at most)
+      const e = await lab.fixed({
+        until: `(() => { const w = c.wing.list.find((x) => x.k === 5); return !!w && !!w.jet.gnd && w.jet.V < 3; })()`,
+        maxSim: 900,
+        maxWall: 420,
+        every: 30,
+        fail: "!T.fleet || T.fleet.some((w) => !w.alive)",
+      });
+      const r = await lab.js<{
+        lat: number;
+        lon: number;
+        gear: number;
+        phase: string;
+        mode: string;
+        field: string;
+        across: number;
+        along: number;
+      }>(`(() => {
+        const w = __bh.camera.wing.list.find((x) => x.k === 5), f = w.order?.field ?? {};
+        const g = __bh.camera.fleetMembers().find((x) => x.k === 5);
+        const k = Math.PI / 180, h = (f.hdg ?? 0) * k;
+        const e = (g.lon - f.lon) * 111195 * Math.cos(f.lat * k), n = (g.lat - f.lat) * 111195;
+        return { lat: g.lat, lon: g.lon, gear: w.vis?.gear ?? -1, phase: w.ord?.phase ?? "", mode: w.mode, field: f.name ?? "?",
+          along: Math.round(e * Math.sin(h) + n * Math.cos(h)), across: Math.round(e * Math.cos(h) - n * Math.sin(h)) }; })()`);
+      lab.note(
+        "note",
+        `Five: ${r.mode} at ${r.field}, ${r.along} m along its runway from the threshold, ${r.across} m off its axis, gear ${r.gear}`,
+      );
+      await lab.cue({ kind: "landed" });
+      await lab.hold(8);
+      await lab.shot("five-landed", true);
+      check(e.end === "until", `Five stopped on the ground (${e.why})`);
+      check(
+        Math.abs(r.across) < 30 && r.along > -100 && r.along < 3500,
+        `Five on its runway: ${r.along} m along, ${r.across} m off the axis`,
+      );
+      check(r.gear === 1, "Five's gear down");
+      const s = await lab.js<{ k: number; phase: string; alive: boolean }[]>(
+        `__bh.camera.fleetMembers().map((x) => ({ k: x.k, phase: x.phase, alive: x.alive }))`,
+      );
+      check(s.find((x) => x.k === 6)?.phase === "orbit", `Six still orbiting (${s.find((x) => x.k === 6)?.phase})`);
+      check(/^wp /.test(s.find((x) => x.k === 7)?.phase ?? ""), `Seven on its plan (${s.find((x) => x.k === 7)?.phase})`);
+      check(
+        s.every((x) => x.alive),
+        "every craft alive",
+      );
+      m.five = r;
+      return {
+        ok: !fails.length,
+        why: fails.length ? fails.join("; ") : `Five landed at ${r.field} on its axis (${r.across} m), the others on their orders`,
+        metrics: m,
+      };
+    },
+  },
+  {
     id: "war-fleet-a320-lead",
     title: "Air fleet — an A320 leading three F-35s for 5 min off Toulon (its AP holding), their places held",
     tags: ["war", "fleet", "a320", "formation"],

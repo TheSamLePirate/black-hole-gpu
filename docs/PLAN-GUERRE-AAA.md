@@ -102,6 +102,13 @@ Chaque lot (mode normal) : tests unitaires du code touché, `tsc`, Biome, `check
   pose) — **les surfaces et les feux des appareils de la flotte dans Crew (vues 3D/instruments d'un autre appareil) restent à faire en
   W10** ; les feux des membres ne sont pas encore dessinés par l'overlay (celui du trafic ne lit que le flux ADS-B).
 
+- **W2 (1ᵉʳ déc.)** — gestion de flotte : `game/fleetorders.ts` (orbite, aller à, plan de vol par la `Lnav` du joueur, suivre, entrée
+  d'approche), `controller/airfleet.ts` (`fleetOrder`, `fleetLand`, `fleetRemove`, rôle *ailier*/*autonome*, plan transmis à
+  l'incarnation), `controller/wingmen.ts` (mode `order`, approche vers la piste du membre), panneau Flotte (`ui/fleetpanel.ts` : carte,
+  liste, ordres d'un clic), roue (un sous-menu par appareil), outil TARS `fleet`. Unitaires : orbite stable (5 207–5 214 m pour 5 000 —
+  4 % au-dessus du rayon, réglage à reprendre), aller à puis orbite, plan de 3 points aux hauteurs (P2 quitté à 4 499 m pour 4 500),
+  suivi à 1 974 m pour 2 000, atterrissage arrêté à 17 m de l'axe ; e2e `war-fleet-orders` et flight-lab `war-fleet-orders` sur kerr-mini.
+
 ## 5. Risques et limites connus
 
 - **Coût CPU** : chaque membre IA est un point matériel (pas un JSBSim complet) ; le modèle complet est réservé à l'appareil

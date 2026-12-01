@@ -163,6 +163,9 @@ La famille `war` vole la flotte aérienne ([PLAN-GUERRE-AAA](PLAN-GUERRE-AAA.md)
   6 s de pas d'abord — l'AP1 est refusé dans les 5 s d'un placement) ; jugé sur l'écart maximal de chacun à sa place (< 150 m), tous
   vivants, l'AP tenu tout du long et la vitesse air au-dessus de 200 m/s (le chef volé comme demandé, pas une lente dérive que
   l'escorte suivrait — défaut vu au premier vol : AP jamais engagé, 220 → 103 m/s).
+- `war-fleet-orders` *(W2)* : au large de Hyères, un A320 envoyé atterrir au terrain le plus proche (`fleetLand` — Toulon-Hyères, relief
+  réel), un F-35 en orbite, un autre sur un plan de vol en boucle ; jugé sur l'A320 arrêté sur sa piste (moins de 30 m de l'axe, train
+  sorti), les autres toujours sur leurs ordres, tous vivants.
 - Chaque incarnation est suivie des tenues engagées sur le nouvel appareil (`HELD_JS`), vérifiées.
 
 **La télémétrie** porte en plus `fleet` (chaque membre : `k`, `type`, `name`, `alive`, `dist` à sa place [m], `mode`) — dans

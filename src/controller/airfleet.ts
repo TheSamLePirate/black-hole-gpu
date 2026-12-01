@@ -6,6 +6,11 @@
 // (Its methods, out of controls.ts: installed on its prototype — `this` the controller.)
 
 import { AI_PROFILES, AiJet, headingOf } from "../game/aijet";
+import { type FleetOrder, orderLabel } from "../game/fleetorders";
+import { gcDist } from "../game/flightplan";
+import { holdRadius } from "../game/racetrack";
+import { runwaySitesNear } from "../world/fieldsite";
+import { lang } from "../i18n";
 import { crossTurnNew } from "../game/formflow";
 import { fleet } from "../fleet";
 import { tr } from "../i18n";
@@ -18,6 +23,9 @@ declare module "../controls" {
     fleetAdd: typeof fleetAdd;
     fleetMembers: typeof fleetMembers;
     possess: typeof possess;
+    fleetOrder: typeof fleetOrder;
+    fleetRemove: typeof fleetRemove;
+    fleetLand: typeof fleetLand;
     /** the page's placing of the pilot in another craft of the fleet (main.ts): its type flown, its pose (fixed to the
      *  Earth [m, m/s]), its throttle, gear and fuel — why not, or null */
     onPossess?: (q: PossessTo) => string | null;
@@ -48,6 +56,14 @@ export interface FleetMember {
   you: boolean;
   dist: number;
   mode: string;
+  /** its role (a wingman, or on its own), its order said, its progress; its place (geodetic [°], over the sea [m]) and speed [m/s] */
+  role: "wing" | "auto";
+  order: string;
+  phase: string;
+  lat: number;
+  lon: number;
+  alt: number;
+  spd: number;
 }
 
 type V3 = [number, number, number];
@@ -140,6 +156,7 @@ function fleetAdd(this: CameraController, type: "f35" | "a320", cs?: string): st
 
 /** The fleet as shown: the pilot's craft (k 1), then each member. */
 function fleetMembers(this: CameraController): FleetMember[] {
+  const g = this.geoNow();
   const you: FleetMember = {
     k: 1,
     name: tr({ fr: "Vous", en: "You" }),
@@ -148,7 +165,15 @@ function fleetMembers(this: CameraController): FleetMember[] {
     you: true,
     dist: 0,
     mode: "lead",
+    role: "wing",
+    order: tr({ fr: "pilote", en: "pilot" }),
+    phase: "",
+    lat: g?.lat ?? Number.NaN,
+    lon: g?.lon ?? Number.NaN,
+    alt: Math.round(this.jetFigures()?.h ?? g?.alt ?? 0),
+    spd: Math.round(g?.gs ?? 0),
   };
+  const fr = lang === "fr";
   return [
     you,
     ...(this.wing?.list ?? []).map((w) => ({
@@ -159,6 +184,11 @@ function fleetMembers(this: CameraController): FleetMember[] {
       you: false,
       dist: Math.round(w.dist),
       mode: w.mode,
+      role: w.role ?? "wing",
+      order: orderLabel(w.role === "auto" ? w.order : null, fr),
+      phase: w.ord?.phase ?? "",
+      ...geo(w.jet.p),
+      spd: Math.round(w.jet.V),
     })),
   ];
 }
@@ -193,6 +223,12 @@ function possess(this: CameraController, k: number): string | null {
   };
   const why = this.onPossess(to);
   if (why) return why;
+  // (its flight plan, if it flew one: the pilot's now — his NAV flies it once engaged; the craft he leaves a wingman in the place)
+  const route = w.order?.kind === "route" ? structuredClone(w.order.plan) : null;
+  if (route) {
+    this.nav.route = route;
+    this.routeChanged();
+  }
   // (the craft left: an AI member in the place taken — the airliner's callsign carried with it, the place's name else)
   const name = memberName(w);
   const left_ = member(k, left, from === "a320" ? (this.possessCs ?? "AFR001") : undefined);
@@ -201,11 +237,88 @@ function possess(this: CameraController, k: number): string | null {
   W.list[W.list.indexOf(w)] = left_;
   // (the leader's place moved by the swap — tens of metres —: not a placing, his flight kept)
   W.lastP = [...to.p];
-  this.onPilotMessage?.(tr({ fr: `Vous pilotez ${name}`, en: `You fly ${name}` }));
+  this.onPilotMessage?.(
+    route
+      ? tr({
+          fr: `Vous pilotez ${name} — son plan de vol est le vôtre (NAV pour le suivre)`,
+          en: `You fly ${name} — its flight plan is yours (NAV to fly it)`,
+        })
+      : tr({ fr: `Vous pilotez ${name}`, en: `You fly ${name}` }),
+  );
   this.onRadio?.(tr({ fr: `${nameOf(k)} reprend votre place`, en: `${nameOf(k)} takes your place` }), "wingman");
   return null;
 }
 
+/** A place fixed to the Earth: geodetic latitude, longitude [°], its height over the ellipsoid [m]. */
+function geo(p: readonly number[]) {
+  const g = cartToGeodetic(WGS84_A, WGS84_F, p as V3);
+  return { lat: (g.lat * 180) / Math.PI, lon: (g.lon * 180) / Math.PI, alt: Math.round(g.h) };
+}
+
+/**
+ * An order to member k (W2 — game/fleetorders.ts): `form` back in the formation as a wingman; any other and it flies on its own (its role
+ * `auto`: the leader's flight orders no longer its) — hold (a racetrack over its fix), orbit, goto, route (a flight plan), follow, land;
+ * `rtb` lands at the nearest field. Why not, or null.
+ */
+function fleetOrder(this: CameraController, k: number, o: FleetOrder): string | null {
+  const w = this.wing?.list.find((x) => x.k === k);
+  if (!w) return tr({ fr: `Aucun appareil ${nameOf(k)} dans la flotte`, en: `No craft ${nameOf(k)} in the fleet` });
+  if (!w.alive) return tr({ fr: `${memberName(w)} est perdu`, en: `${memberName(w)} is lost` });
+  if (o.kind === "rtb") return this.fleetLand(k);
+  if (o.kind === "follow" && (o.target === k || (o.target !== 1 && !this.wing?.list.some((x) => x.k === o.target && x.alive))))
+    return tr({ fr: "Personne à suivre là", en: "Nobody to follow there" });
+  if (o.kind === "route" && o.plan.wps.length < 1) return tr({ fr: "Plan de vol vide", en: "Empty flight plan" });
+  w.mem = { iA: 0, iU: 0 };
+  w.phase = "run";
+  w.td = null;
+  w.ord = { phase: "" };
+  if (o.kind === "form") {
+    w.role = "wing";
+    w.order = null;
+    w.mode = "form";
+    w.hold = null;
+  } else {
+    w.role = "auto";
+    w.order = structuredClone(o);
+    if (o.kind === "hold") {
+      w.mode = "hold";
+      w.alt = o.alt;
+      w.hold = { fix: o.fix, R: { inbound: headingOf(w.jet.p, w.jet.v), leg: 8000, radius: holdRadius(o.spd) } };
+    } else w.mode = "order";
+  }
+  const said = orderLabel(o, lang === "fr");
+  this.onRadio?.(`${memberName(w)}, ${said}`, "wingman");
+  this.onPilotMessage?.(`${memberName(w)} : ${said}`);
+  return null;
+}
+
+/** Member k lands at the nearest field with a runway it can use (within 300 km). Why not, or null. */
+function fleetLand(this: CameraController, k: number): string | null {
+  const w = this.wing?.list.find((x) => x.k === k && x.alive);
+  if (!w) return tr({ fr: `Aucun appareil ${nameOf(k)} dans la flotte`, en: `No craft ${nameOf(k)} in the fleet` });
+  const g = geo(w.jet.p);
+  // (an airliner's runway: 1 800 m at least; the F-35's 1 200)
+  const fields = runwaySitesNear(g.lat, g.lon, 300_000, w.jet.prof.id === "a320" ? 1800 : 1200).filter((f) => Number.isFinite(f.rwy));
+  if (!fields.length) return tr({ fr: "Aucun terrain à moins de 300 km", en: "No field within 300 km" });
+  const f = fields.reduce((a, b) => (gcDist(g, a) <= gcDist(g, b) ? a : b));
+  return this.fleetOrder(k, {
+    kind: "land",
+    field: { name: f.icao ?? f.name, lat: f.lat, lon: f.lon, elev: f.elev ?? 0, hdg: f.rwy ?? 0 },
+  });
+}
+
+/** Member k sent away (out of the fleet). */
+function fleetRemove(this: CameraController, k: number): string | null {
+  const W = this.wing;
+  const w = W?.list.find((x) => x.k === k);
+  if (!W || !w) return tr({ fr: `Aucun appareil ${nameOf(k)} dans la flotte`, en: `No craft ${nameOf(k)} in the fleet` });
+  W.list = W.list.filter((x) => x !== w);
+  // (one of the setting's wingmen: their count one less, so it is not mustered again)
+  if (!w.extra && (this.s.wingmen ?? 0) > 0) this.s.wingmen = Math.max(0, (this.s.wingmen ?? 0) - 1);
+  this.onPilotMessage?.(tr({ fr: `${memberName(w)} quitte la flotte`, en: `${memberName(w)} leaves the fleet` }));
+  return null;
+}
+
 export function installAirfleet(C: { prototype: CameraController }) {
-  Object.assign(C.prototype, { fleetAdd, fleetMembers, possess });
+  Object.assign(C.prototype, { fleetAdd, fleetMembers, possess, fleetOrder, fleetRemove, fleetLand });
 }

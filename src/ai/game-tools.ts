@@ -1927,6 +1927,123 @@ export function gameTools(h: GameHost): Tool[] {
       }),
     },
     {
+      name: "fleet",
+      description:
+        "The player's air fleet (PLAN-GUERRE-AAA W1–W2): the craft flying with him — his AI wingmen and the craft added (an A320 airliner or an F-35), each by its place k (2–8; 1 is the player). status: each its place, name (an airliner's callsign), type, role (wing: in his formation; auto: on its own order), order, phase, altitude over the sea [m], speed [m/s]. add: an A320 or an F-35 (type) joins the formation. possess: the player takes over place k in flight (his own craft flown on by the AI in that place). order: place k given an order — form (back in his formation), hold (a racetrack over where it is; alt m, speed m/s), orbit (about a point lat/lon, radius m, alt, speed), goto (to lat/lon at alt, speed, then an orbit there), follow (behind place target — 1 the player — at dist m), route (the points given in `points` [{lat, lon, alt?, speed?}], loop?), myplan (the player's own flight plan copied), land (the nearest field with a runway), rtb (the same). remove: place k sent away. Heights over the sea [m], speeds [m/s].",
+      params: {
+        action: { type: "string", enum: ["status", "add", "possess", "order", "remove"] },
+        k: { type: "number", minimum: 2, maximum: 8 },
+        type: { type: "string", enum: ["a320", "f35"] },
+        order: { type: "string", enum: ["form", "hold", "orbit", "goto", "follow", "route", "myplan", "land", "rtb"] },
+        lat: { type: "number", minimum: -90, maximum: 90 },
+        lon: { type: "number", minimum: -180, maximum: 180 },
+        alt: { type: "number", minimum: 0, maximum: 20_000 },
+        speed: { type: "number", minimum: 0, maximum: 700 },
+        radius: { type: "number", minimum: 500, maximum: 100_000 },
+        target: { type: "number", minimum: 1, maximum: 8 },
+        dist: { type: "number", minimum: 100, maximum: 50_000 },
+        loop: { type: "boolean" },
+        points: {
+          type: "array",
+          items: {
+            type: "object",
+            properties: {
+              lat: { type: "number", minimum: -90, maximum: 90 },
+              lon: { type: "number", minimum: -180, maximum: 180 },
+              alt: { type: "number", minimum: 0, maximum: 20_000 },
+              speed: { type: "number", minimum: 0, maximum: 700 },
+            },
+            required: ["lat", "lon"],
+          },
+        },
+      },
+      required: ["action"],
+      run: act((a) => {
+        const c = h.camera;
+        if (a.action === "status")
+          return c.fleetMembers().map((m) => ({
+            place: m.k,
+            name: m.name,
+            type: m.type,
+            role: m.you ? "pilot" : m.role,
+            order: m.order,
+            phase: m.phase,
+            altM: Math.round(m.alt),
+            speedMs: Math.round(m.spd),
+            alive: m.alive,
+          }));
+        if (a.action === "add") return c.fleetAdd(a.type === "f35" ? "f35" : "a320") ?? "added";
+        const k = Number(a.k);
+        if (!Number.isFinite(k)) throw new Error(`${a.action} needs k (the craft's place, 2–8)`);
+        if (a.action === "possess") return c.possess(k) ?? `flying place ${k}`;
+        if (a.action === "remove") return c.fleetRemove(k) ?? `place ${k} sent away`;
+        const m = c.fleetMembers().find((x) => x.k === k);
+        if (!m) throw new Error(`no craft at place ${k}`);
+        const alt = Number.isFinite(Number(a.alt)) ? Number(a.alt) : m.alt;
+        const spd = Number.isFinite(Number(a.speed)) ? Number(a.speed) : Math.max(140, Math.min(m.spd, m.type === "a320" ? 230 : 300));
+        const at = () => {
+          if (!Number.isFinite(Number(a.lat)) || !Number.isFinite(Number(a.lon))) throw new Error(`${a.order} needs lat and lon`);
+          return { lat: Number(a.lat), lon: Number(a.lon) };
+        };
+        let why: string | null;
+        switch (a.order) {
+          case "form":
+            why = c.fleetOrder(k, { kind: "form" });
+            break;
+          case "hold":
+            why = c.fleetOrder(k, { kind: "hold", fix: { lat: m.lat, lon: m.lon }, alt, spd });
+            break;
+          case "orbit":
+            why = c.fleetOrder(k, {
+              kind: "orbit",
+              fix: at(),
+              radius: Number(a.radius) || (m.type === "a320" ? 7000 : 4000),
+              alt,
+              spd,
+              dir: 1,
+            });
+            break;
+          case "goto":
+            why = c.fleetOrder(k, { kind: "goto", to: at(), alt, spd });
+            break;
+          case "follow":
+            why = c.fleetOrder(k, {
+              kind: "follow",
+              target: Number(a.target) || 1,
+              dist: Number(a.dist) || (m.type === "a320" ? 3000 : 1500),
+            });
+            break;
+          case "route": {
+            const pts = (Array.isArray(a.points) ? a.points : []) as { lat?: number; lon?: number; alt?: number; speed?: number }[];
+            const wps = pts
+              .filter((p) => Number.isFinite(p.lat) && Number.isFinite(p.lon))
+              .map((p, i) => ({
+                name: `WP${String(i + 1).padStart(2, "0")}`,
+                lat: p.lat!,
+                lon: p.lon!,
+                ...(Number.isFinite(p.alt) ? { alt: p.alt } : {}),
+                ...(Number.isFinite(p.speed) ? { spd: p.speed } : {}),
+              }));
+            if (!wps.length) throw new Error("route needs points [{lat, lon, alt?, speed?}]");
+            why = c.fleetOrder(k, { kind: "route", plan: { wps, cruiseAlt: alt, cruiseSpd: spd, reserveKg: 900 }, loop: !!a.loop });
+            break;
+          }
+          case "myplan":
+            if (!c.nav.route.wps.length) throw new Error("the player has no flight plan");
+            why = c.fleetOrder(k, { kind: "route", plan: structuredClone(c.nav.route) });
+            break;
+          case "land":
+          case "rtb":
+            why = c.fleetLand(k);
+            break;
+          default:
+            throw new Error("order needs an order");
+        }
+        if (why) throw new Error(why);
+        return `place ${k}: ${c.fleetMembers().find((x) => x.k === k)?.order ?? a.order}`;
+      }),
+    },
+    {
       name: "traffic",
       description:
         "The aircraft about the player (the real traffic heard, the room's pilots, the wingmen, a fight's craft — the radar's picture in the F-35 in the air, else the traffic heard): « quels avions autour ? », « intercepte l'AFR123 ». list: the nearest (maxKm, else 60; n, else 12) — callsign, type, registration, distM, bearing, clock (12 the nose), altM (over the sea) and altDiffM, heading, speedMs, aspect (hot: towards us). info: one by its callsign (name). intercept: the F-35's intercept flown on it (name) — the run, the rejoin, the shadow 300 m behind it on its left; it flies the throttle and the stick itself (touching the controls lets it go: leave them). join: in formation on it (an airliner: at our place in the formation chosen; another: its shadow). stop: the intercept or formation let go (altitude, heading and speed held).",

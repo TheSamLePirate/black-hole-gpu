@@ -147,6 +147,8 @@ export interface BhContext {
   flight?: {
     hub: { open(): void };
     route: { open(): void };
+    /** the air fleet's panel (ui/fleetpanel.ts — PLAN-GUERRE-AAA W2): its map, the members' orders */
+    fleet?: { open(): void; shut(): void; isOpen: boolean };
     challenges: { open(): void };
     missions?: unknown;
     school?: unknown;

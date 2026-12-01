@@ -90,7 +90,9 @@ export const AI_PROFILES: Record<AiProfile["id"], AiProfile> = {
     nMax: 2.5,
     nMin: -1,
     alphaMax: 14 * D,
-    alphaMin: -4 * D,
+    // (its flaps lift: at 100 m/s in CONF 2 its 1 g needs −3° — at −4° the law had no room to descend, it climbed on its arrival
+    // from 870 to 2 380 m, 1 Dec 2026)
+    alphaMin: -8 * D,
     pMax: 15 * D,
     bankMax: 33 * D,
     kN: 0.25,

@@ -8,6 +8,8 @@
 // (Its methods, out of controls.ts: installed on its prototype — `this` the controller.)
 import { runwaySitesNear } from "../world/fieldsite";
 import { AI_PROFILES, AiJet, type AiCmd, type Ground, headingOf } from "../game/aijet";
+import { type FleetOrder, orderCmd, type OrderState } from "../game/fleetorders";
+import { geoidDeg } from "../system/geoid";
 import { airlinerInstance, type TrafficCraft, type TrafficInstance } from "./traffic";
 import { bankAccel, type FormCraft, type FormSlot, formationBank } from "../game/formation";
 import { type CrossTurn, crossTurnNew, crossTurnStep, easeSlot, landingSlot, TAKEOFF, TAKEOFF_SLOTS } from "../game/formflow";
@@ -18,13 +20,13 @@ import { altHoldGamma, hdgHoldBank, wrapPi } from "../game/jet";
 import { BREAK_BANK, type Order } from "../game/orders";
 import { holdRadius, type Racetrack, racetrackHeading } from "../game/racetrack";
 import { enu } from "../game/challenges";
-import { gcCourse, gcDist } from "../game/flightplan";
+import { gcCourse, gcDest, gcDist } from "../game/flightplan";
 import { SITES } from "../game/sites";
 import type { RadarObject } from "../game/radar";
 import { restPose, type F35Pose } from "../f35/model";
 import { JetPoser } from "../f35/pose";
 import { tr } from "../i18n";
-import { cartToGeodetic, geodeticNormal, WGS84_A, WGS84_F } from "../system/ellipsoid";
+import { cartToGeodetic, geodeticNormal, geodeticToCart, WGS84_A, WGS84_F } from "../system/ellipsoid";
 import { fallStep, startFall, type WreckFall } from "../game/wreckfall";
 import { bodyFixedOf, groundRelief } from "../system/our-surface";
 import { solarBody } from "../system/solar";
@@ -64,7 +66,20 @@ export const FLEET_MAX = 8;
 /** the wingspans the formation's places are made for: the F-35's [m]; the others' places scaled by theirs */
 const SPAN: Record<"f35" | "a320", number> = { f35: 10.7, a320: 35.8 };
 
-export type WingMode = "form" | "free" | "break" | "hold" | "rtb" | "cover" | "attack" | "engage" | "ground" | "approach" | "rollout";
+export type WingMode =
+  | "form"
+  | "free"
+  | "break"
+  | "hold"
+  | "rtb"
+  | "cover"
+  | "attack"
+  | "engage"
+  | "ground"
+  | "approach"
+  | "rollout"
+  /** flying its own order (PLAN-GUERRE-AAA W2 — game/fleetorders.ts: orbit, goto, route, follow, land) */
+  | "order";
 
 /** An AI wingman: its place (2…4), its craft, what it does, its state for each mode, its health and stores. */
 export interface Wingman {
@@ -77,6 +92,12 @@ export interface Wingman {
   /** what it shows (its gear moving, flaps, brakes, thrust, surfaces, lights — memberVis): drawn here, sent to the room,
    *  recorded — Sam, 1 Dec 2026: « chaque donnée des avions doit être transmise … pour qu'ils soient bien affichés » */
   vis?: MemberVis;
+  /** its role (W2): a wingman in the leader's formation (the leader's orders its), or on its own (`auto`: its order alone);
+   *  its order and its progress; its own runway when it lands at a field (its approach's touchdown — the leader's else) */
+  role?: "wing" | "auto";
+  order?: FleetOrder | null;
+  ord?: OrderState;
+  td?: { p: number[]; hdg: number } | null;
   mode: WingMode;
   phase: IcptPhase;
   mem: { iA: number; iU: number };
@@ -140,9 +161,10 @@ function memberVis(w: Wingman, dt: number, leaderGear: boolean): MemberVis {
   const ground = !!J.gnd;
   // (in formation the gear goes down with the leader's — the flight's signal —; on its own approach and on the ground, its own)
   J.gearDown = ground || w.mode === "approach" || w.mode === "rollout" || w.mode === "ground" || (leaderGear && w.mode === "form");
-  // (the flaps by speed, its approach's: the A320 CONF 1 under 1.6 × its approach speed, CONF 2 under 1.35, FULL under 1.15)
+  // (the flaps by speed, its approach's: CONF 1 under 1.9 × its approach speed, CONF 2 under 1.5, FULL under 1.25 — early enough that a
+  // clean airliner on its glide can still slow down: set by the speed it had to lose first, it touched down at 136 m/s, 1 Dec 2026)
   const V = J.V;
-  J.flap = ground && V < 5 ? 0 : V < P.approach * 1.15 ? 1 : V < P.approach * 1.35 ? 0.5 : V < P.approach * 1.6 ? 0.25 : 0;
+  J.flap = ground && V < 5 ? 0 : V < P.approach * 1.25 ? 1 : V < P.approach * 1.5 ? 0.5 : V < P.approach * 1.9 ? 0.25 : 0;
   const prev = w.vis;
   const target = J.gearDown ? 1 : 0;
   const step = dt / GEAR_TIME[P.id];
@@ -464,6 +486,97 @@ function holdCmd(w: Wingman, hdg: number, alt: number, spd: number, bankMax = 30
   };
 }
 
+/** The pilot's craft (place 1) or a member, fixed to the Earth: its place and velocity; null: gone. */
+function craftOf(
+  c: CameraController,
+  k: number,
+  L: { p: readonly number[]; v: readonly number[] } | null,
+): { p: readonly number[]; v: readonly number[] } | null {
+  if (k === 1) return L;
+  const m = c.wing?.list.find((x) => x.k === k && x.alive);
+  return m ? { p: m.jet.p, v: m.jet.v } : null;
+}
+
+/**
+ * A frame of a member's own order (W2 — game/fleetorders.ts): orbit, goto, route flown by the pure module; follow (behind another craft,
+ * the pursuit's law), land (to its approach's entry, 12 km out on the runway's axis 900 m above it, then the final — the approach mode,
+ * its own touchdown). Null: none (held where it is).
+ */
+function memberOrderCmd(
+  c: CameraController,
+  w: Wingman,
+  L: { p: readonly number[]; v: readonly number[] } | null,
+  g: { lat: number; lon: number; alt: number; agl: number },
+  dt: number,
+): AiCmd | null {
+  const o = w.order;
+  const J = w.jet;
+  if (!o) return null;
+  const S = (w.ord ??= { phase: "" });
+  const m = { lat: g.lat, lon: g.lon, alt: g.alt, agl: g.agl, trk: headingOf(J.p, J.v), V: J.V, prof: J.prof };
+  if (o.kind === "follow") {
+    const T = craftOf(c, o.target, L);
+    if (!T) return null;
+    S.phase = "follow";
+    const r = interceptStep(
+      { p: J.p, v: J.v, fwd: J.axes().fwd },
+      J.V,
+      g.alt,
+      { p: [...T.p] as V3, v: [...T.v] as V3 },
+      w.phase,
+      { right: 0, back: o.dist, up: 0 },
+      w.mem,
+      dt,
+      true,
+    );
+    w.phase = r.phase === "shadow" ? "join" : r.phase;
+    w.dist = r.dist;
+    return { bank: r.bank, gamma: r.gamma, spd: r.spd };
+  }
+  if (o.kind === "land") {
+    // (an arrival as a crew flies one — 1 Dec 2026, after three crashes the flight lab's replay explained —: to a gate on the runway's
+    // extended axis 16 km out; the axis intercepted as a localizer is, slowed to 1.45 × its approach speed (its flaps out by its speed) and
+    // brought to its glide's height; the final taken 12.5 km out or nearer, within 400 m of the axis, slow and at its height — else round
+    // again by the gate. Heights over the sea in the field's data, over the ellipsoid here: the geoid added — CLAUDE.md)
+    const f = o.field;
+    const N = geoidDeg(f.lat, f.lon);
+    const h = (f.hdg * Math.PI) / 180;
+    // (its place about the threshold: along the landing direction [m], across it — right > 0)
+    const kx = 111_195 * Math.cos((f.lat * Math.PI) / 180);
+    const e = (g.lon - f.lon) * kx,
+      n = (g.lat - f.lat) * 111_195;
+    const along = e * Math.sin(h) + n * Math.cos(h);
+    const across = e * Math.cos(h) - n * Math.sin(h);
+    const glide = (x: number) => f.elev + N + Math.max(-x, 0) * Math.tan((3 * Math.PI) / 180) + 30;
+    const spd = J.prof.approach * 1.45;
+    const ready = J.V < J.prof.approach * 1.55 && Math.abs(g.alt - glide(along)) < 150;
+    if (along > -12_500 && along < -3000 && Math.abs(across) < 400 && ready) {
+      // (the final: its own runway's touchdown, 300 m past the threshold — the approach and the rollout the wingmen's)
+      const ground = groundRelief("earth", bodyFixedOf("earth", f.lat, f.lon, 0));
+      const th = geodeticToCart(WGS84_A, WGS84_F, (f.lat * Math.PI) / 180, (f.lon * Math.PI) / 180, ground);
+      const R = enuAxes(th);
+      const fwd = [0, 1, 2].map((i) => R.E[i]! * Math.sin(h) + R.N[i]! * Math.cos(h));
+      w.td = { p: th.map((x, i) => x + fwd[i]! * 300), hdg: h };
+      w.mode = "approach";
+      S.phase = "final";
+      return null;
+    }
+    // (the intercept: in front of the runway, 6–30 km out, within 15 km of its axis — the heading to the axis by the offset over 2.5 km,
+    // 60° at most; the height its glide's where it is — the 3° line, joined before the final)
+    const inFront = along < -6000 && along > -30_000 && Math.abs(across) < 15_000;
+    if (S.phase === "intercept" ? along < -3000 && Math.abs(across) < 15_000 : inFront && S.phase !== "gate-out") {
+      S.phase = "intercept";
+      const hdg = h - Math.max(-60 * D, Math.min(60 * D, Math.atan2(across, 2500)));
+      return { bank: hdgHoldBank(m.trk, hdg, J.prof.bankMax), gamma: altHoldGamma(g.alt, glide(along), J.V), spd };
+    }
+    // (the gate, 16 km out on the axis: flown to, then the intercept — from behind it, past it or too close, round again)
+    const G = gcDest({ lat: f.lat, lon: f.lon }, h + Math.PI, 16_000);
+    S.phase = gcDist(m, G) < 3000 ? "intercept" : "gate";
+    return { bank: hdgHoldBank(m.trk, gcCourse(m, G), J.prof.bankMax), gamma: altHoldGamma(g.alt, glide(-16_000), J.V), spd };
+  }
+  return orderCmd(o, S, m);
+}
+
 /**
  * A frame of the wingmen [s]: mustered while an F-35 flies in the Earth's air (gone 5 s after it no longer does),
  * each flown by its mode, the fight's part (placed in it, its hits, its shots), the contacts called.
@@ -579,25 +692,51 @@ function wingStep(this: CameraController, dt: number) {
       case "approach": {
         // its own approach to the leader's touchdown (its place across kept): the runway's line, 3° down to it, the
         // flare under 12 m, 75 m/s
-        const T = Wg.td!;
+        const T = w.td ?? Wg.td;
+        if (!T) {
+          w.mode = "form";
+          cmd = formCmd();
+          break;
+        }
         const E = enuAxes(T.p);
         const fwdR = [0, 1, 2].map((i) => E.E[i]! * Math.sin(T.hdg) + E.N[i]! * Math.cos(T.hdg));
         const rightR = [0, 1, 2].map((i) => E.E[i]! * Math.cos(T.hdg) - E.N[i]! * Math.sin(T.hdg));
         const off = [0, 1, 2].map((i) => J.p[i]! - T.p[i]!);
         const along = dot(off, fwdR);
-        const lat = dot(off, rightR) - landingSlot(w.k).right;
+        const lat = dot(off, rightR) - (w.td ? 0 : landingSlot(w.k).right);
         const want = Math.max(-along, 0) * Math.tan(3 * D);
-        const flare = g.agl < 12;
-        const gamma = flare ? -0.8 * D : Math.max(-6 * D, Math.min(1 * D, -3 * D + ((want - g.agl) / Math.max(J.V, 50)) * 0.8));
-        const hdg = T.hdg - Math.max(-15 * D, Math.min(15 * D, 0.004 * lat + (0.04 * dot(J.v, rightR)) / Math.max(J.V, 1)));
+        // (the flare: the A320's from 16 m — its sink at 70 m/s on 3°, 3.7 m/s, taken off over more height than the F-35's)
+        const flare = g.agl < (J.prof.id === "a320" ? 16 : 12);
+        // (the glide held: the F-35's gain 0.8; the A320's 0.25 — slower to answer, at 0.8 it swung −6° ↔ +1° every 10 s and met the
+        // ground at −8 m/s, 1 Dec 2026)
+        const kGlide = J.prof.id === "a320" ? 0.25 : 0.8;
+        const gamma = flare ? -0.8 * D : Math.max(-6 * D, Math.min(1 * D, -3 * D + ((want - g.agl) / Math.max(J.V, 50)) * kGlide));
+        // (its own runway — a field it was sent to, W2 —: the axis intercepted as a localizer is, the heading to the axis by the offset
+        // over a look-ahead of 15 s of flight — converging without the S-turns the formation's law made from kilometres out (that law
+        // kept for the wingmen landing beside their leader, already on his axis))
+        const hdg = w.td
+          ? T.hdg - Math.max(-30 * D, Math.min(30 * D, Math.atan2(lat, Math.max(J.V * 15, 600))))
+          : T.hdg - Math.max(-15 * D, Math.min(15 * D, 0.004 * lat + (0.04 * dot(J.v, rightR)) / Math.max(J.V, 1)));
         cmd = { bank: hdgHoldBank(headingOf(J.p, J.v), hdg, 25 * D), gamma, spd: J.prof.approach };
         break;
       }
-      case "rollout":
-        // (on the runway: braked to a stop, its heading kept)
-        cmd = { bank: 0, gamma: 0, spd: 0, brake: true, gHdg: J.gnd?.hdg };
+      case "rollout": {
+        // (on the runway: braked to a stop, its heading kept — on its own runway, steered back onto its axis as a localizer is:
+        // left on its touchdown's heading it drifted 113 m off over a long rollout, 1 Dec 2026)
+        let gHdg = J.gnd?.hdg;
+        if (w.td && J.gnd) {
+          const E = enuAxes(w.td.p);
+          const rightR = [0, 1, 2].map((i) => E.E[i]! * Math.cos(w.td!.hdg) - E.N[i]! * Math.sin(w.td!.hdg));
+          const off = dot(
+            [0, 1, 2].map((k) => J.p[k]! - w.td!.p[k]!),
+            rightR,
+          );
+          gHdg = w.td.hdg - Math.max(-8 * D, Math.min(8 * D, Math.atan2(off, Math.max(J.V * 4, 40))));
+        }
+        cmd = { bank: 0, gamma: 0, spd: 0, brake: true, gHdg };
         if (!J.gnd) w.mode = "form";
         break;
+      }
       case "cover":
         // (the combat spread, high and wide: eyes on the leader's six)
         cmd = formCmd("spread", "normal");
@@ -616,6 +755,10 @@ function wingStep(this: CameraController, dt: number) {
         const e = (g.lon - H.fix.lon) * D * R_MEAN * Math.cos(H.fix.lat * D),
           n = (g.lat - H.fix.lat) * D * R_MEAN;
         cmd = holdCmd(w, racetrackHeading(H.R, [e, n], Math.max(J.V, 100) * 10).hdg, w.alt, 200);
+        break;
+      }
+      case "order": {
+        cmd = memberOrderCmd(this, w, L, g, dt) ?? holdCmd(w, w.hdg, w.alt, Math.max(150, J.V));
         break;
       }
       case "rtb": {
@@ -827,7 +970,8 @@ function shoot(c: CameraController, w: Wingman, target: number, Tp: number[]) {
 function wingOrder(this: CameraController, o: Order) {
   const Wg = this.wing;
   if (!Wg) return;
-  const live = Wg.list.filter((w) => w.alive);
+  // (the leader's orders to his wingmen — not to the craft flying their own: W2)
+  const live = Wg.list.filter((w) => w.alive && w.role !== "auto");
   if (!live.length) return;
   const g0 = this.geoNow();
   for (const w of live) {

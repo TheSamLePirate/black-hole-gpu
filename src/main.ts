@@ -118,6 +118,7 @@ import { MissionSelect } from "./ui/missions";
 import { PlacePanel } from "./ui/placepanel";
 import { MissionPlanPanel } from "./ui/missionplan";
 import { RoutePanel } from "./ui/routepanel";
+import { FleetPanel } from "./ui/fleetpanel";
 import { CHALLENGES } from "./game/challenges";
 import { SCENARIOS } from "./game/scenarios";
 import { bests as challengeBests } from "./controller/challenge";
@@ -5650,22 +5651,66 @@ async function main() {
    *  F-35 added to the formation — the F-35's wheel and the A320's alike. */
   const fleetSector = (): WheelItem => {
     const say = (s: string | null) => s && panel.toast(s);
-    const members = camera.fleetMembers().filter((m) => !m.you);
+    const members = camera.fleetMembers().filter((m) => !m.you && m.alive);
     const kind = (m: { type: string }) => (m.type === "a320" ? "A320" : "F-35");
+    const here = () => camera.geoNow();
     return {
       label: { fr: "Flotte", en: "Fleet" },
-      hint: {
-        fr: `${members.filter((m) => m.alive).length} appareil(s) avec vous`,
-        en: `${members.filter((m) => m.alive).length} craft with you`,
-      },
+      hint: { fr: `${members.length} appareil(s) avec vous`, en: `${members.length} craft with you` },
       sub: [
-        ...members
-          .filter((m) => m.alive)
-          .map((m) => ({
-            label: { fr: `Incarner ${m.name} (${kind(m)})`, en: `Take over ${m.name} (${kind(m)})` },
-            hint: { fr: "Vous pilotez cet appareil ; l'IA reprend le vôtre", en: "You fly this craft; the AI takes yours" },
-            run: () => say(camera.possess(m.k)),
-          })),
+        {
+          label: { fr: "Gestion de flotte…", en: "Fleet management…" },
+          hint: { fr: "Carte, ordres, plans de vol", en: "Map, orders, flight plans" },
+          run: () => fleetPanel.open(),
+        },
+        // (each craft its own orders — PLAN-GUERRE-AAA W2 —: taken over, back in the formation, held, following, landing, sent away)
+        ...members.map((m) => ({
+          label: { fr: `${m.name} (${kind(m)})`, en: `${m.name} (${kind(m)})` },
+          hint: { fr: m.order, en: m.order },
+          sub: [
+            { label: { fr: "Incarner", en: "Take over" }, run: () => say(camera.possess(m.k)) },
+            {
+              label: { fr: "En formation", en: "In formation" },
+              on: m.role === "wing",
+              run: () => say(camera.fleetOrder(m.k, { kind: "form" })),
+            },
+            {
+              label: { fr: "Tenir ici", en: "Hold here" },
+              run: () => {
+                const g = here();
+                if (g)
+                  say(camera.fleetOrder(m.k, { kind: "hold", fix: { lat: m.lat, lon: m.lon }, alt: m.alt, spd: Math.max(140, m.spd) }));
+              },
+            },
+            {
+              label: { fr: "Orbite ici", en: "Orbit here" },
+              run: () =>
+                say(
+                  camera.fleetOrder(m.k, {
+                    kind: "orbit",
+                    fix: { lat: m.lat, lon: m.lon },
+                    radius: m.type === "a320" ? 7000 : 4000,
+                    alt: m.alt,
+                    spd: Math.max(140, Math.min(m.spd, 220)),
+                    dir: 1,
+                  }),
+                ),
+            },
+            {
+              label: { fr: "Me suivre", en: "Follow me" },
+              run: () => say(camera.fleetOrder(m.k, { kind: "follow", target: 1, dist: m.type === "a320" ? 3000 : 1500 })),
+            },
+            {
+              label: { fr: "Mon plan de vol", en: "My flight plan" },
+              run: () =>
+                camera.nav.route.wps.length
+                  ? say(camera.fleetOrder(m.k, { kind: "route", plan: structuredClone(camera.nav.route) }))
+                  : say(t("NAV: no flight plan — make one (the plan's panel)")),
+            },
+            { label: { fr: "Atterrir (le plus proche)", en: "Land (nearest)" }, run: () => say(camera.fleetLand(m.k)) },
+            { label: { fr: "Retirer", en: "Send away" }, run: () => say(camera.fleetRemove(m.k)) },
+          ],
+        })),
         { label: { fr: "Ajouter un A320", en: "Add an A320" }, run: () => say(camera.fleetAdd("a320")) },
         { label: { fr: "Ajouter un F-35", en: "Add an F-35" }, run: () => say(camera.fleetAdd("f35")) },
       ],
@@ -6424,6 +6469,8 @@ async function main() {
   flightHud.onPlace = () => placePanel.open();
   // a plane's flight plan (ui/routepanel.ts, PLAN-F35 F8): its waypoints on the map, NAV flying it
   const routePanel = new RoutePanel({ camera, toast: (s) => panel.toast(s) });
+  // the air fleet (ui/fleetpanel.ts, PLAN-GUERRE-AAA W2): its craft on the map, their orders, the one flown chosen
+  const fleetPanel = new FleetPanel({ camera, toast: (s) => panel.toast(s) });
   // (the fleet's Endurance on Gargantua's side, near: drawn at its true size — controller/holeendurance.ts)
   holeFleet.source = () => camera.holeCraft();
   // a spacecraft's mission plan (ui/missionplan.ts, PLAN-VAISSEAUX X1e): its timeline, its Δv, executed from it
@@ -8753,6 +8800,8 @@ async function main() {
       hub: flightHub,
       hud: flightHud,
       route: routePanel,
+      /** the air fleet's panel (ui/fleetpanel.ts — PLAN-GUERRE-AAA W2) */
+      fleet: fleetPanel,
       challenges: challengePanel,
       missions: airMissions,
       views: { open: () => openViews(viewsHost), fly: (id: string) => viewsHost.fly(id), list: () => EXCEPTIONAL_VIEWS.map((v) => v.id) },

@@ -662,6 +662,17 @@ l'A320.
 - Les tenues (altitude, cap, vitesse) **ne suivent pas** : au changement, l'avion est en pilotage manuel — le F-35 et
   l'A320 gardent leur trajectoire manche au neutre ; réengagez les tenues (« ' », ⇧').
 - Au sol, l'incarnation est refusée (en vol seulement, pour l'instant).
+- **Donner des ordres** *(W2)* : Tab maintenu › **Flotte** › un appareil › *En formation*, *Tenir ici*, *Orbite ici*, *Me suivre*,
+  *Mon plan de vol* (il vole une copie de votre plan), *Atterrir (le plus proche)*, *Retirer* ; ou **Gestion de flotte…** : la carte
+  avec chaque appareil et son ordre dessiné (son plan de vol, son orbite, son point, son terrain), la liste de la flotte (son rôle :
+  *ailier* dans votre formation ou *autonome* sur son ordre ; où il en est ; son altitude, sa vitesse), et pour l'appareil choisi :
+  *Orbite…* et *Aller à…* d'un clic sur la carte, *Plan de vol…* point par point sur la carte puis *Envoyer le plan* (l'altitude et la
+  vitesse des deux champs, dans vos unités). Un appareil autonome n'obéit plus aux ordres de patrouille (cassure, attente…) ; *En
+  formation* le ramène.
+- **Incarner un appareil qui suit un plan de vol** : son plan devient le vôtre — engagez NAV (A320 : AP1 et NAV ; F-35 : ⇧M) pour le
+  suivre. L'appareil que vous quittez rejoint votre formation.
+- Un appareil envoyé atterrir rejoint l'axe de la piste la plus proche (1 800 m au moins pour l'A320, 1 200 pour le F-35) 12 km avant
+  le seuil à 900 m au-dessus, puis se pose seul et s'arrête sur l'axe.
 - **Avec un A320 dans la formation, menez-la à sa vitesse** : sous sa VMO (350 kt indiqués) — 170 m/s à 3 000 m (≈ 285 kt
   indiqués) va bien. Plus vite, l'A320 incarné cabre de lui-même (protection de grande vitesse) et son pilote automatique,
   engagé à ce moment, garde la montée.

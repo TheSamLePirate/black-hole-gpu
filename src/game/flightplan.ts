@@ -49,7 +49,7 @@ export interface FlightPlan {
 
 export const newPlan = (): FlightPlan => ({ wps: [], cruiseAlt: 9000, cruiseSpd: 240, reserveKg: 900 });
 
-type LL = { lat: number; lon: number };
+export type LL = { lat: number; lon: number };
 
 /** The great-circle distance [m] (haversine). */
 export function gcDist(a: LL, b: LL): number {
