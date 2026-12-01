@@ -1191,7 +1191,10 @@ function flyShip(this: CameraController, dt: number, pad: ReturnType<GamepadInpu
   this.ejectFrame(dtPilot);
   const dfx = this.damageFx();
   // (our AI wingmen: flown, in the fight — controller/wingmen.ts)
+  // (the A320 a tanker — PLAN-GUERRE-AAA W8 —: its hoses, then its receivers placed in their contact after the wingmen's step)
+  this.tank320Step?.(dtPilot);
   this.wingStep?.(dtPilot);
+  this.tank320Fly?.(dtPilot);
   // (the real traffic: on the radar — controller/traffic.ts)
   this.trafficStep?.(dtPilot);
   this.seaStep?.();

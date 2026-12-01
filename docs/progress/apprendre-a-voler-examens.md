@@ -238,3 +238,10 @@ l'approche, la récupération Case III armée par l'approche, le transit au-del�
 20261201-193553) : R91 premier des terrains (45 km), choisi, armé « inbound, 45 km », Case III engagée à 35,0 km. **Ouvert** : la Case III
 n'est pas volée jusqu'aux brins depuis 35 km dans cet e2e (les brins le sont depuis une finale à 2,5 km, brin 1, « Fair ») ; le B par
 l'approche n'est pas volé.
+
+## 2026-12-01 — Avions, leçon 17 : l'A320 ravitailleur (écrite et volée par son e2e)
+
+Leçon 17 nouvelle (VOL-AVIONS partie I, apprendre-avions.html `#l17`) avec PLAN-GUERRE-AAA W8. Volée par `war-tanker.e2e.test.ts`
+(kerr-mini) : l'A320 incarné, tuyaux déroulés, hippodrome au pilote automatique, Deux et Trois au contact ensemble, 1 200 kg chacun,
+dégagés et revenus en formation. **Ouvert** : l'hippodrome piloté à la main pendant un contact n'est pas volé ; un virage pendant un
+contact n'est pas éprouvé.

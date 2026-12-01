@@ -223,6 +223,20 @@ Chaque lot (mode normal) : tests unitaires du code touché, `tsc`, Biome, `check
   normal) — un bandit poursuivi en vol réel a esquivé quatre missiles d'affilée ; l'e2e tire donc depuis ses six, en munitions
   illimitées, bandits « faciles ». **Suite** : W8, l'A320 ravitailleur.
 
+- **W8a (1ᵉʳ déc.)** — l'A320 du joueur ravitailleur (`controller/a320tanker.ts`) : deux nacelles tuyau-panier sous ses ailes (`aar-pod`,
+  la nacelle du MRTT seule, posée sur l'A320 FlightGear par le décalage mesuré entre les deux maillages), tuyaux déroulés en 8 s, feux ;
+  l'hippodrome au pilote automatique (6 100 m, 140 m/s, demi-tour toutes les 150 s) ou à la main ; les F-35 de la flotte envoyés aux
+  tuyaux (mode `refuel`) : observation puis pré-contact par la loi de formation, puis le contact volé comme le mode « auto » du joueur —
+  tenu derrière le panier jusqu'à l'autorisation du tuyau, au pas dans le panier, le tuyau rentré de 2,2 m —, le transfert (20 kg/s, pris
+  dans les réservoirs de l'A320), le dégagement, le retour en formation. Roue de l'A320 › *Ravitailleur* ; `__bh.camera.tankerTrail`,
+  `tankerRefuel`, `tank320Info`. Défauts trouvés en route et corrigés : le décalage entre les maillages d'abord inversé (nacelles 5,6 m
+  derrière et 4,3 m sous l'aile) ; un « raté » signalé pendant le pré-contact faisait lever une exception à chaque image — le pas de vol
+  mis de côté par `game/frame.ts`, le temps figé — ; l'approche finale visait le panier lui-même et ne le traversait jamais. Vérifié : e2e
+  `war-tanker` sur kerr-mini (Deux et Trois au contact ensemble, 1 200 kg chacun, dégagés, revenus en formation, le pas de vol jamais mis
+  de côté). **Limites** : le plan de contact filmé est mal cadré (la vue extérieure suit le cap du monde, l'A320 en demi-tour) ; un virage
+  pendant un contact n'est pas éprouvé ; coût non mesuré. **Suite** : W8b — TEXACO, le ravitailleur IA, en A320 de la flotte (vrai modèle
+  de vol, incarnable).
+
 ## 5. Risques et limites connus
 
 - **Coût CPU** : chaque membre IA est un point matériel (pas un JSBSim complet) ; le modèle complet est réservé à l'appareil

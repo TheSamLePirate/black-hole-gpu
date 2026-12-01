@@ -168,8 +168,17 @@ export class Simulation {
     // a fight's aircraft (controller/combat.ts); a spectator out (its view not the craft's): the Earth's traffic about it, the fight's
     // aircraft, missiles and ground units, and the air fleet — all placed from the view (Sam, 1 Dec 2026: every view shows every detail)
     r.combatOthers = c.spectating
-      ? [...earthOthers(), ...c.combatShips(vc), ...c.wingShips(vc), ...c.ejectShips(vc)]
-      : [...c.carrierShips(), ...c.combatShips(), ...c.wingShips(), ...c.ejectShips(), ...c.trafficShips(), ...c.seaShips(), ...als()];
+      ? [...earthOthers(), ...c.combatShips(vc), ...c.wingShips(vc), ...c.ejectShips(vc), ...c.tank320Ships(vc)]
+      : [
+          ...c.carrierShips(),
+          ...c.combatShips(),
+          ...c.wingShips(),
+          ...c.ejectShips(),
+          ...c.tank320Ships(),
+          ...c.trafficShips(),
+          ...c.seaShips(),
+          ...als(),
+        ];
     r.othersFromView = c.spectating;
     // (its flares burning, its chaff's glints — PLAN-RADAR-AAA RD8a)
     // (and the engines burning — PLAN-GUERRE-AAA W4, controller/damage.ts —: their flames)

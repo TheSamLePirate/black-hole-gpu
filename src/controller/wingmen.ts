@@ -82,7 +82,9 @@ export type WingMode =
   | "approach"
   | "rollout"
   /** flying its own order (PLAN-GUERRE-AAA W2 — game/fleetorders.ts: orbit, goto, route, follow, land) */
-  | "order";
+  | "order"
+  /** on the A320 tanker's hose (W8 — controller/a320tanker.ts): to its slots on the formation's law, the contact flown there */
+  | "refuel";
 
 /** An AI wingman: its place (2…4), its craft, what it does, its state for each mode, its health and stores. */
 export interface Wingman {
@@ -774,6 +776,10 @@ function wingStep(this: CameraController, dt: number) {
     switch (w.mode) {
       case "form":
         cmd = formCmd();
+        break;
+      case "refuel":
+        // (to its hose's slots — controller/a320tanker.ts —; in the contact placed there after the step: its command a level one)
+        cmd = this.tank320Cmd(w, L, g.alt, dt) ?? { bank: 0, gamma: 0, spd: J.V };
         break;
       case "ground": {
         // the formation take-off: the brakes on until the leader rolls (the second element 8 s after him), then

@@ -72,6 +72,7 @@ import { installWingmen, type RemoteWing, type WingState } from "./controller/wi
 import { installAirfleet } from "./controller/airfleet";
 import { installDamage } from "./controller/damage";
 import { installEject } from "./controller/eject";
+import { installA320Tanker } from "./controller/a320tanker";
 import { installTraffic } from "./controller/traffic";
 import type { Landed } from "./controller/motion";
 import { installSeaTraffic } from "./controller/seatraffic";
@@ -1838,6 +1839,7 @@ installWingmen(CameraController);
 installAirfleet(CameraController);
 installDamage(CameraController);
 installEject(CameraController);
+installA320Tanker(CameraController);
 installTraffic(CameraController);
 installSeaTraffic(CameraController);
 installCarriers(CameraController);

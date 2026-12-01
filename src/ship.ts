@@ -100,6 +100,7 @@ import frigateUrl from "../assets/traffic/frigate.bin";
 import mrttUrl from "../assets/traffic/mrtt.bin";
 import drogueUrl from "../assets/traffic/drogue.bin";
 import probeUrl from "../assets/traffic/probe.bin";
+import aarPodUrl from "../assets/traffic/aar-pod.bin";
 import lampRedUrl from "../assets/traffic/lamp-red.bin";
 import gsTugUrl from "../assets/traffic/gs-tug.bin";
 import gsStairsUrl from "../assets/traffic/gs-stairs.bin";
@@ -164,7 +165,7 @@ export type ShipTypeId = "cargo" | "tanker" | "ferry" | "trawler" | "sailboat" |
 export type CarrierId = "ford" | "kiev" | "implacable" | "cdg";
 /** The air refuelling's (scripts/build-tanker.ts, game/aar.ts): the tanker, its hose and drogue, the F-35's probe, the
  *  pods' lights. */
-export type AarMeshId = "mrtt" | "drogue" | "probe" | "lamp-red" | "lamp-amber" | "lamp-green";
+export type AarMeshId = "mrtt" | "drogue" | "probe" | "lamp-red" | "lamp-amber" | "lamp-green" | "aar-pod";
 /** The A320's ground vehicles (scripts/build-a320-services.py — FlightGear's Models/Services): the pushback tug, the
  *  stairs, the external power box, the fuel truck, the catering loader and its box, the chocks, the de-icing
  *  truck, the baggage belt — coloured per vertex (material 90, as the carriers' flat parts). */
@@ -204,6 +205,7 @@ const TRAFFIC_MESHES: Record<TrafficMeshId, string> = {
   mrtt: mrttUrl,
   drogue: drogueUrl,
   probe: probeUrl,
+  "aar-pod": aarPodUrl,
   "lamp-red": lampRedUrl,
   "lamp-amber": lampAmberUrl,
   "lamp-green": lampGreenUrl,
@@ -2368,6 +2370,7 @@ export class ShipRenderer {
       frigate: 14,
       mrtt: 15,
       drogue: 16,
+      "aar-pod": 16,
       probe: 17,
       "lamp-red": 18,
       "lamp-amber": 19,

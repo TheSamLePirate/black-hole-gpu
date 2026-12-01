@@ -85,4 +85,20 @@ export default {
   "{0}: vertical landing on its deck": "{0} : appontage vertical sur son pont",
   "{0}: carrier approach by instruments (Case III)": "{0} : approche aux instruments du porte-avions (Cas III)",
   "a carrier at sea — its recovery by instruments (Case III)": "un porte-avions en mer — son approche aux instruments (Cas III)",
+  // (the A320 a tanker — W8, controller/a320tanker.ts)
+  "Tanker: the A320's": "Ravitailleur : celui de l'A320",
+  "Tanker: hoses reeled in": "Ravitailleur : tuyaux rentrés",
+  "Tanker: hoses trailing — receivers cleared to the observation position":
+    "Ravitailleur : tuyaux déroulés — receveurs autorisés en position d'observation",
+  "Tanker: hoses trailing, the racetrack on the autopilot": "Ravitailleur : tuyaux déroulés, hippodrome au pilote automatique",
+  "Tanker: hoses trailing": "Ravitailleur : tuyaux déroulés",
+  "{0} to the {1}": "{0} au {1}",
+  "Tanker: no F-35 wingman free for the hoses": "Ravitailleur : aucun ailier F-35 libre pour les tuyaux",
+  "Tanker: {0}": "Ravitailleur : {0}",
+  "{0}, astern the {1} hose": "{0}, en attente derrière le tuyau {1}",
+  "{0}, cleared contact": "{0}, autorisé au contact",
+  "{0}, contact": "{0}, contact",
+  "{0}, fuel flowing": "{0}, transfert en cours",
+  "{0}, complete — {1} t": "{0}, plein terminé — {1} t",
+  "{0}, clear of the hose": "{0}, dégagé du tuyau",
 };

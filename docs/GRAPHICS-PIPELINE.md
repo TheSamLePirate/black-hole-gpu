@@ -2159,3 +2159,11 @@ l'élévation de la menace (`GROUND_UNITS["gu-aaa"].lays`, `groundPose` reçoit 
 du combat (`combatGlares` : une sur deux, les dix plus proches dans 12 km, et l'éclair de bouche) — dans la même limite de 24 reflets
 (`MAX_GLARES`, triés par distance), donc visibles dans toutes les vues. Les convois roulent (`Target.drive`) : leur pose change à chaque
 pas, rien de nouveau côté GPU. **Coût non mesuré.**
+
+### L'A320 ravitailleur : nacelles, tuyaux, paniers — 1ᵉʳ décembre 2026
+
+PLAN-GUERRE-AAA W8. Aucune passe nouvelle. Un maillage de plus, `aar-pod` (une nacelle tuyau-panier seule, 392 triangles,
+`scripts/build-tanker.ts`, la même que celles du MRTT, type 16), posé deux fois sous les ailes de l'A320 FlightGear du joueur, plus les
+tuyaux et paniers (`drogue`) et les feux (`lamp-*`) déjà existants : instances de `controller/a320tanker.ts tank320Ships`, ajoutées à
+`combatOthers` dans `sim.ts` (vue pilote et spectateur), placées depuis l'œil de la vue. Le repère des nacelles est celui du maillage
+du trafic décalé sur celui de FlightGear (`FG_FROM_TRAFFIC`, mesuré sur les deux ailes). **Coût non mesuré.**

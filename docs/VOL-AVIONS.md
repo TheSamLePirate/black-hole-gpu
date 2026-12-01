@@ -780,6 +780,24 @@ Patrouille › *Engager*) combattent avec la même intelligence, au canon et aux
 **Par `__bh`** : `game.fight("dogfight")`, `camera.flightOrder("engage")`, `camera.combat.world.bfmOf(id)` (la manœuvre en cours, celles
 volées), `camera.wing.list[i].bfm` ([BH-API](BH-API.md)) ; e2e `war-dogfight`.
 
+## Leçon 17 — L'A320 ravitailleur : vos F-35 sur ses tuyaux
+
+*(Depuis le 1ᵉʳ décembre 2026 — [PLAN-GUERRE-AAA](PLAN-GUERRE-AAA.md) W8.)*
+
+Aux commandes de l'A320 (leçon 12 : ajoutez-le à la flotte, puis incarnez-le), Tab › **Ravitailleur** : *Dérouler les tuyaux* sort
+les deux paniers des nacelles sous les ailes (8 s ; feux orange : prêts) ; *Hippodrome au pilote automatique* tient 6 100 m et 140 m/s
+et fait demi-tour toutes les 150 s ; *Ailiers au ravitaillement* envoie les F-35 de la flotte, Deux au tuyau droit, Trois au gauche.
+
+Chacun vient d'abord en **observation** (à l'extérieur de son tuyau, une vingtaine de mètres derrière), puis **derrière son panier**
+(la perche 5 m en arrière), y reste stable — le tuyau l'autorise —, avance au pas dans le panier : **contact**, le tuyau rentre de 2 m,
+**feu vert** : le carburant passe (20 kg/s, 1,2 t par minute), pris dans les réservoirs de l'A320. Plein fait, il recule, se dégage
+du tuyau et reprend sa place. Les deux tuyaux servent en même temps.
+
+**Ce qu'il faut faire** : un vol stable et en palier — l'hippodrome automatique le fait ; évitez les virages pendant un contact.
+
+**Par `__bh`** : `camera.tankerTrail({ on, orbit, alt, spd })`, `camera.tankerRefuel(k?)`, `camera.tank320Info()` (les tuyaux, leurs
+receveurs, leurs étapes, leurs feux, le carburant donné) ([BH-API](BH-API.md)) ; e2e `war-tanker`.
+
 ## Vérifié en jeu
 
 Les recettes de ce cours ont été volées telles quelles par l'e2e `tests/e2e/apprendre-avions.e2e.test.ts`

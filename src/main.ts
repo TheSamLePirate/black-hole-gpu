@@ -5778,6 +5778,28 @@ async function main() {
   };
   /** Interceptions (PLAN-GUERRE-AAA W3 — controller/airfleet.ts): from the A320, F-35s asked to intercept it (escort, diversion, an engine)
    *  and the order followed; from the F-35, the craft locked — a real flight or one of the fleet — taken, escorted, diverted, an engine shot. */
+  // (the A320 a tanker — PLAN-GUERRE-AAA W8, controller/a320tanker.ts —: its hoses, its racetrack, the F-35 wingmen sent to them)
+  const tankerSector = (): WheelItem => {
+    const say = (s: string | null) => s && panel.toast(s);
+    const T = camera.tank320;
+    return {
+      label: { fr: "Ravitailleur", en: "Tanker" },
+      on: !!T?.trail,
+      hint: { fr: "Dérouler les tuyaux, ravitailler les F-35 de la flotte", en: "Trail the hoses, refuel the fleet's F-35s" },
+      sub: [
+        {
+          label: T?.trail ? { fr: "Rentrer les tuyaux", en: "Reel the hoses in" } : { fr: "Dérouler les tuyaux", en: "Trail the hoses" },
+          run: () => say(camera.tankerTrail({ on: !T?.trail })),
+        },
+        {
+          label: { fr: "Hippodrome au pilote automatique", en: "Racetrack on the autopilot" },
+          on: !!T?.orbit,
+          run: () => say(camera.tankerTrail({ on: true, orbit: true })),
+        },
+        { label: { fr: "Ailiers au ravitaillement", en: "Wingmen to the hoses" }, run: () => say(camera.tankerRefuel()) },
+      ],
+    };
+  };
   const interceptSector = (): WheelItem => {
     const say = (s: string | null) => s && panel.toast(s);
     const H = camera.hijack;
@@ -5847,7 +5869,7 @@ async function main() {
   const wheelItems = (): WheelItem[] => {
     if (camera.ejection) return [];
     if (flying() && fleet.active === "f35") return [...fireItems(), ...jetWheel(), fleetSector(), interceptSector(), ejectSector()];
-    if (flying() && fleet.active === "a320") return [...a320WheelNow(), fleetSector(), interceptSector()];
+    if (flying() && fleet.active === "a320") return [...a320WheelNow(), fleetSector(), interceptSector(), tankerSector()];
     if (flying()) return spaceWheelNow();
     return [
       { label: { fr: "Vue", en: "View" }, key: "V", run: () => nextView(1) },

@@ -214,14 +214,15 @@ const tanker = mesh();
   }
   tanker.idx.push(...new Uint32Array(buf, 40 + nv * 40, ni));
 }
-for (const side of [1, -1]) {
+/** A hose-and-drogue pod (its centre at `c`): a body of revolution — a rounded nose, its ram-air turbine ahead, a tapered tail with
+ *  the hose's exit —, its pylon up to `wingY` (the wing's underside). */
+function pod(m: Mesh, c: V3, wingY: number) {
   const P = AAR.pod;
-  const x = side * P.x;
-  // (the pod: a body of revolution — a rounded nose, its ram-air turbine ahead, a tapered tail with the hose's exit)
-  const nose: V3 = [x, P.y, P.z + P.len / 2];
-  const tail: V3 = [x, P.y, P.z - P.len / 2];
+  const [x, y, z] = c;
+  const nose: V3 = [x, y, z + P.len / 2];
+  const tail: V3 = [x, y, z - P.len / 2];
   lathe(
-    tanker,
+    m,
     tail,
     nose,
     [
@@ -238,7 +239,7 @@ for (const side of [1, -1]) {
   );
   // (the hose's exit: a dark ring at the tail)
   lathe(
-    tanker,
+    m,
     add(tail, [0, 0, -0.05]),
     add(tail, [0, 0, 0.02]),
     [
@@ -252,7 +253,7 @@ for (const side of [1, -1]) {
   // (the ram-air turbine: its hub and four blades)
   const hub = add(nose, [0, 0, 0.12]);
   lathe(
-    tanker,
+    m,
     add(nose, [0, 0, -0.05]),
     add(hub, [0, 0, 0.12]),
     [
@@ -267,12 +268,19 @@ for (const side of [1, -1]) {
   for (let k = 0; k < 4; k++) {
     const th = (k * Math.PI) / 2 + 0.4;
     const d: V3 = [Math.cos(th), Math.sin(th), 0];
-    blade(tanker, add(hub, mul(d, 0.06)), add(hub, mul(d, 0.42)), [0, 0, -0.07], 0.012, 90, DARK);
+    blade(m, add(hub, mul(d, 0.06)), add(hub, mul(d, 0.42)), [0, 0, -0.07], 0.012, 90, DARK);
   }
   // (the pylon: from the wing's underside to the pod's back)
-  box(tanker, [x - 0.07, P.y + P.r * 0.6, P.z - 0.9], [x + 0.07, P.wingY + 0.15, P.z + 0.6], 90, GREY);
+  box(m, [x - 0.07, y + P.r * 0.6, z - 0.9], [x + 0.07, wingY + 0.15, z + 0.6], 90, GREY);
 }
+for (const side of [1, -1]) pod(tanker, [side * AAR.pod.x, AAR.pod.y, AAR.pod.z], AAR.pod.wingY);
 await write("mrtt", tanker);
+
+// ---- a pod alone (PLAN-GUERRE-AAA W8: the player's A320 as a tanker — its own mesh, FlightGear's, carries none): its centre at the
+// origin, its pylon up to the wing (as the MRTT's: its height over the pod's axis)
+const podOnly = mesh();
+pod(podOnly, [0, 0, 0], AAR.pod.wingY - AAR.pod.y);
+await write("aar-pod", podOnly);
 
 // ---- the hose and its drogue: the hose from the pod's tail back along −z, the coupling, the basket's canopy
 const drogue = mesh();
