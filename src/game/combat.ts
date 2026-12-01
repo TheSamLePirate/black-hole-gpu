@@ -374,7 +374,7 @@ export type CombatEvent =
       at?: V3;
       from?: V3;
     }
-  | { kind: "kill"; target: number; name: string; by: MissileKind | "gun" | "jdam" }
+  | { kind: "kill"; target: number; name: string; by: MissileKind | "gun" | "jdam"; friendly?: boolean }
   | { kind: "miss"; missile: number }
   | { kind: "decoyed"; missile: number }
   | { kind: "explode"; p: V3; size: number }
@@ -978,7 +978,8 @@ export class CombatWorld {
     if (q.hp <= 0 && q.alive) {
       q.alive = false;
       q.diedAt = this.t;
-      ev.push({ kind: "kill", target: q.id, name: q.name, by });
+      // (one of ours lost — a wingman, an escorted cargo —: told as a loss, not a kill)
+      ev.push({ kind: "kill", target: q.id, name: q.name, by, friendly: q.friendly || undefined });
       // (an aircraft: the hit's burst, then out of control to its crash — wreckStep; the ground's at once)
       // (a ground unit's flash on the screen smaller — its fireball, its debris and its smoke drawn in 3D: controller/combat.ts
       // combatGlares, controller/computer.ts)

@@ -356,6 +356,7 @@ function combatStep(this: CameraController, dt: number) {
   C.events.push(...ev);
   for (const e of ev) {
     if (e.kind === "explode") C.booms.push({ p: e.p, t: C.t, size: e.size });
+    else if (e.kind === "kill" && e.friendly) C.say = tf("Lost — {0}", e.name);
     else if (e.kind === "kill") {
       C.say = tf("Splash — {0}", e.name);
       C.killAt = C.t;

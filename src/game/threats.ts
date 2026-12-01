@@ -152,7 +152,7 @@ export function threatStep(W: ThreatWatch, F: ThreatFrame, alt: number, u: Units
       W.queue.push({ kind: "defeated", priority: 2, text: e.kind === "decoyed" ? t("Missile decoyed") : t("Missile defeated") });
     } else if (e.kind === "hit" && e.on === "player" && e.damage > 0)
       out.push({ kind: "hit", priority: 1, text: tf("We're hit — damage {0} %", Math.round(e.damage)) });
-    else if (e.kind === "kill") W.queue.push({ kind: "kill", priority: 2, text: tf("Splash one — {0}", e.name) });
+    else if (e.kind === "kill" && !e.friendly) W.queue.push({ kind: "kill", priority: 2, text: tf("Splash one — {0}", e.name) });
   }
   // (a missile no longer at us and not ended by an event: forgotten quietly)
   const live = new Set(F.missiles.map((m) => m.id));
