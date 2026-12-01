@@ -22,7 +22,12 @@ const WALL: Record<string, { n: number; why: string }> = {
   "controller/piloting.ts": { n: 4, why: "the interface (the last activity) and the space picture's display" },
   "controller/computer.ts": { n: 1, why: "the display (the flames' last firing, pilot.ts fired.at)" },
   "controller/docking.ts": { n: 2, why: "the network (another's host craft carried on from its last sample)" },
-  "controller/wingmen.ts": { n: 1, why: "the network (another's wingmen, their samples' age)" },
+  "controller/wingmen.ts": {
+    n: 2,
+    why: "the network (another's wingmen, their samples' age) and the display (a member's moving parts eased frame to frame, memberPose)",
+  },
+  "controller/damage.ts": { n: 1, why: "the display (the engines' flames flickering)" },
+  "controller/eject.ts": { n: 1, why: "the interface (the handle pulled twice within 2 s)" },
   "controller/formation.ts": { n: 1, why: "the network (a leader's samples and their grace)" },
   "controller/traffic.ts": {
     n: 4,

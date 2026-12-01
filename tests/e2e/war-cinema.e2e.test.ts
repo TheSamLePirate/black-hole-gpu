@@ -88,7 +88,7 @@ describe.skipIf(!E2E)("the films' shots: groups, zooms, the cockpit's HUD, each 
       c.apSet({ ap: true, athr: true, alt: Math.round(c.geoNow().alt), hdg: Math.PI / 2, spd: 170 });
       __bh.settings.wingmen = 2; c.fleetAdd("a320"); return 1; })()`);
     await app.waitFor(`__bh.camera.wing?.list.length === 3`, 15_000);
-    await app.waitFor(`__bh.camera.wing.list.every((w) => w.dist < 80)`, 150_000);
+    await app.waitFor(`__bh.camera.wing.list.every((w) => w.dist < 80)`, 120_000);
     const ks = await app.js<{ k: number; liner: boolean }[]>(
       `__bh.camera.wing.list.map((w) => ({ k: w.k, liner: !!w.airliner || w.jet?.prof?.ab === false }))`,
     );

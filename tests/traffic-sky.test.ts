@@ -173,6 +173,8 @@ describe("in formation with an airliner", () => {
     const run = cruise(3000, 160, 0.6);
     const { c, fly } = run;
     c.s.wind = 0;
+    // (drawn a minute behind — the default is two minutes since 29 Nov 2026: the geometry below is set for one)
+    c.s.trafficDelay = 60;
     c.jetToggle("ap");
     c.jetToggle("athr");
     const g = c.geoNow()!;
