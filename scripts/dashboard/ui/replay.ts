@@ -1,0 +1,595 @@
+// The flight replayed in the dashboard (Sam, 1 Dec 2026: « voir les traces 3D de chaque avion et rejouer le vol — un slider pour voir
+// chaque moment et la progression du vol ; un visualisateur avec toutes les données pour vérifier les vols plus facilement, pour un
+// LLM et pour moi »). A report's flight (/api/report/replay — tests/flight/lib/replay.ts): each craft's track in 3D (east, north, up
+// about the pilot's first place), orbited and zoomed with the mouse, the craft at the moment chosen (the slider, played at ×1…×64,
+// each event a mark on it — a click on an event goes there), what every craft and the pilot's instruments read then, the events
+// about it; the replay as text for an LLM (copied, or replay.txt).
+// The widget owns its node (`data-own`: the page's repaint leaves it alone — app.ts morph); mounted once per report.
+
+type V3 = [number, number, number];
+type CraftAt = [number, number, number, number, number, number, number, 0 | 1];
+interface Frame {
+  t: number;
+  wall: number | null;
+  at: Record<string, CraftAt>;
+  info: Record<string, unknown>;
+  fleet: {
+    k: number;
+    type: string;
+    name: string | null;
+    dist: number;
+    mode: string;
+    alive: boolean;
+    vis?: Record<string, number> | null;
+  }[];
+  vis?: Record<string, number | boolean> | null;
+}
+interface Replay {
+  origin: { lat: number; lon: number; h: number } | null;
+  crafts: { id: string; name: string; types: string[] }[];
+  frames: Frame[];
+  events: { t: number; kind: string; text: string }[];
+  bounds: { min: V3; max: V3 } | null;
+}
+
+/** The lights' bits in words (controller/wingmen.ts LIGHT). */
+const lightsOf = (b: number) =>
+  (
+    [
+      [1, "nav"],
+      [2, "beacon"],
+      [4, "strobe"],
+      [8, "landing"],
+      [16, "taxi"],
+    ] as const
+  )
+    .filter(([k]) => b & k)
+    .map(([, n]) => n)
+    .join("+") || "off";
+
+const COLORS = ["#7aa2ff", "#3ddc97", "#ffbd4a", "#a58bff", "#5fd0ff", "#ff8fa3", "#f0e68c", "#e6e9ef"];
+const D = Math.PI / 180;
+
+/** The holder the report page puts where the replay goes (its contents the widget's own). */
+export function replayHolder(dir: string): HTMLElement {
+  const el = document.createElement("div");
+  el.className = "section";
+  el.setAttribute("data-own", `replay:${dir}`);
+  return el;
+}
+
+/** Each holder in `root` not yet mounted: its replay fetched and drawn. */
+export function mountReplays(root: ParentNode) {
+  for (const el of root.querySelectorAll<HTMLElement>("[data-own^='replay:']")) {
+    if (el.dataset.mounted) continue;
+    el.dataset.mounted = "1";
+    const dir = el.getAttribute("data-own")!.slice("replay:".length);
+    el.textContent = "Reading the replay…";
+    fetch(`/api/report/replay?dir=${encodeURIComponent(dir)}`)
+      .then((r) => r.json())
+      .then((R: Replay) => {
+        el.textContent = "";
+        if (!R.frames?.length || !R.bounds) {
+          el.append(tag("div", "faint", "No replay: this flight's telemetry has no craft places (recorded before 1 Dec 2026)."));
+          return;
+        }
+        build(el, R, { dir });
+      })
+      .catch((e) => (el.textContent = `Replay: ${e}`));
+  }
+  // (a running campaign's flight, live: the samples asked every 2 s from those it has — a new scenario starts afresh)
+  for (const el of root.querySelectorAll<HTMLElement>("[data-own^='replay-live:']")) {
+    if (el.dataset.mounted) continue;
+    el.dataset.mounted = "1";
+    const [, where, port] = el.getAttribute("data-own")!.split(":");
+    let view: { update(m: Partial<Replay> & { frames: Frame[]; events: Replay["events"] }): void } | null = null;
+    let id: string | null = null,
+      have = 0,
+      ehave = 0;
+    el.textContent = "Waiting for the flight's first places…";
+    const poll = async () => {
+      if (!el.isConnected) return;
+      try {
+        const r = await fetch(`/api/flight/live-replay?where=${where}&port=${port}&from=${have}&efrom=${ehave}`);
+        const R = (await r.json()) as Replay & { id: string | null; title?: string; total: number; etotal: number };
+        if (R.id && R.id !== id) {
+          // (another scenario: its replay from its start)
+          id = R.id;
+          view = null;
+          have = ehave = 0;
+          el.textContent = "";
+          setTimeout(poll, 0);
+          return;
+        }
+        if (R.id && R.frames?.length && R.bounds) {
+          if (!view) {
+            el.textContent = "";
+            el.append(tag("div", "faint", `Live — ${R.title ?? R.id}`));
+            view = build(el, R, { live: true });
+          } else view.update(R);
+          have = R.total;
+          ehave = R.etotal;
+        }
+      } catch {
+        /* the campaign between two scenarios, or gone */
+      }
+      setTimeout(poll, 2000);
+    };
+    void poll();
+  }
+}
+
+/** The holder for a running campaign's flight replayed live (its machine and control port). */
+export function liveReplayHolder(where: "here" | "mini", port: number): HTMLElement {
+  const el = document.createElement("div");
+  el.className = "section";
+  el.setAttribute("data-own", `replay-live:${where}:${port}`);
+  return el;
+}
+
+function tag<K extends keyof HTMLElementTagNameMap>(name: K, cls = "", text = ""): HTMLElementTagNameMap[K] {
+  const e = document.createElement(name);
+  if (cls) e.className = cls;
+  if (text) e.textContent = text;
+  return e;
+}
+
+/** The frame at time t (the last at or before it), and the fraction to the next. */
+function frameAt(F: Frame[], t: number): { i: number; a: number } {
+  let lo = 0,
+    hi = F.length - 1;
+  if (t <= F[0]!.t) return { i: 0, a: 0 };
+  if (t >= F[hi]!.t) return { i: hi, a: 0 };
+  while (hi - lo > 1) {
+    const m = (lo + hi) >> 1;
+    if (F[m]!.t <= t) lo = m;
+    else hi = m;
+  }
+  return { i: lo, a: (t - F[lo]!.t) / Math.max(F[hi]!.t - F[lo]!.t, 1e-6) };
+}
+
+/** A craft's state at t, eased between two samples (its heading the short way round). */
+function craftAt(F: Frame[], id: string, t: number): CraftAt | null {
+  const { i, a } = frameAt(F, t);
+  const A = F[i]!.at[id];
+  const B = F[Math.min(i + 1, F.length - 1)]!.at[id];
+  if (!A) return null;
+  if (!B || a === 0) return A;
+  const lerp = (x: number, y: number) => x + (y - x) * a;
+  let dh = B[3] - A[3];
+  if (dh > 180) dh -= 360;
+  if (dh < -180) dh += 360;
+  return [
+    lerp(A[0], B[0]),
+    lerp(A[1], B[1]),
+    lerp(A[2], B[2]),
+    (A[3] + dh * a + 360) % 360,
+    lerp(A[4], B[4]),
+    lerp(A[5], B[5]),
+    lerp(A[6], B[6]),
+    A[7],
+  ];
+}
+
+function build(root: HTMLElement, R: Replay, o: { dir?: string; live?: boolean }) {
+  const dir = o.dir ?? "";
+  const F = R.frames;
+  const T0 = F[0]!.t;
+  let T1 = F.at(-1)!.t;
+  const colour = new Map(R.crafts.map((c, k) => [c.id, COLORS[k % COLORS.length]!]));
+  // the head: the title, play, the speed, follow, the text for an LLM
+  const head = tag("div", "row");
+  head.style.gap = "8px";
+  head.style.marginBottom = "8px";
+  head.append(tag("h2", "", "Replay"));
+  const play = tag("button", "btn sm", "▶ Play");
+  const speed = tag("select", "input");
+  for (const k of [1, 4, 16, 64]) {
+    const o = tag("option", "", `×${k}`);
+    o.value = String(k);
+    speed.append(o);
+  }
+  speed.value = "4";
+  const followL = tag("label", "check");
+  const follow = tag("input");
+  follow.type = "checkbox";
+  follow.checked = true;
+  followL.append(follow, " follow the pilot");
+  const vexL = tag("label", "check");
+  const vex = tag("input");
+  vex.type = "checkbox";
+  vexL.append(vex, " heights ×5");
+  const copy = tag("button", "btn sm", "Copy for an LLM");
+  const txt = tag("a", "btn sm", "replay.txt");
+  txt.href = `/api/report/replay?dir=${encodeURIComponent(dir)}&format=text`;
+  txt.target = "_blank";
+  const legend = tag("span", "faint");
+  const drawLegend = () => {
+    legend.replaceChildren();
+    for (const c of R.crafts) {
+      if (!colour.has(c.id)) colour.set(c.id, COLORS[colour.size % COLORS.length]!);
+      const s = tag("span", "", `● ${c.id === "you" ? "pilot" : c.id} (${c.types.join("→")})  `);
+      s.style.color = colour.get(c.id)!;
+      legend.append(s);
+    }
+  };
+  drawLegend();
+  // (live: the moment shown kept at the flight's end as it grows — unticked, the slider is yours)
+  const liveL = tag("label", "check");
+  const liveOn = tag("input");
+  liveOn.type = "checkbox";
+  liveOn.checked = !!o.live;
+  liveL.append(liveOn, " live (the latest moment)");
+  const grow = tag("span", "grow");
+  head.append(play, speed, followL, vexL, ...(o.live ? [liveL] : [copy, txt]), grow, legend);
+  // the view
+  const canvas = tag("canvas");
+  canvas.style.width = "100%";
+  canvas.style.height = "480px";
+  canvas.style.borderRadius = "10px";
+  canvas.style.background = "var(--bg2)";
+  canvas.style.cursor = "grab";
+  // the slider, its time, the events' marks under it
+  const bar = tag("div");
+  bar.style.position = "relative";
+  bar.style.margin = "8px 0 2px";
+  const slider = tag("input");
+  slider.type = "range";
+  slider.min = String(T0);
+  slider.max = String(T1);
+  slider.step = "0.1";
+  slider.value = String(T0);
+  slider.style.width = "100%";
+  const marks = tag("div");
+  marks.style.position = "relative";
+  marks.style.height = "10px";
+  const drawMarks = () => {
+    marks.replaceChildren();
+    for (const e of R.events) {
+      if (e.kind !== "cue" && e.kind !== "phase" && !/^✗|^✓/.test(e.text)) continue;
+      const m = tag("div");
+      m.title = `${e.t.toFixed(1)} s · ${e.kind} · ${e.text}`;
+      m.style.cssText = `position:absolute;top:0;width:2px;height:10px;cursor:pointer;left:${((e.t - T0) / Math.max(T1 - T0, 1)) * 100}%;background:${e.text.startsWith("✗") ? "var(--bad)" : e.kind === "cue" ? "var(--accent2)" : "var(--warn)"}`;
+      m.onclick = () => go(e.t);
+      marks.append(m);
+    }
+  };
+  drawMarks();
+  const clock = tag("div", "mono faint");
+  bar.append(slider, marks, clock);
+  // the readings and the events
+  const cols = tag("div", "grid g2");
+  cols.style.marginTop = "8px";
+  const now = tag("div", "card");
+  const evBox = tag("div", "card");
+  evBox.style.maxHeight = "320px";
+  evBox.style.overflow = "auto";
+  cols.append(now, evBox);
+  const evRow = (e: Replay["events"][number]) => {
+    const r = tag("div", "mono", `${e.t.toFixed(1).padStart(7)}  ${e.kind}  ${e.text}`);
+    r.style.cssText = "font-size:12px;cursor:pointer;white-space:pre-wrap;padding:1px 4px;border-radius:4px";
+    r.onclick = () => go(e.t);
+    evBox.append(r);
+    return r;
+  };
+  const evRows = R.events.map(evRow);
+  root.append(head, canvas, bar, cols);
+
+  // the camera: orbit about a target (the pilot followed, else the tracks' centre), its yaw, pitch, distance
+  const B = { min: [...R.bounds!.min] as V3, max: [...R.bounds!.max] as V3 };
+  let centre: V3 = [(B.min[0] + B.max[0]) / 2, (B.min[1] + B.max[1]) / 2, (B.min[2] + B.max[2]) / 2];
+  let span = Math.max(B.max[0] - B.min[0], B.max[1] - B.min[1], 400);
+  const cam = { yaw: -35, pitch: 28, dist: Math.max(600, span * 0.18), pan: [0, 0, 0] as V3 };
+  let t = T0;
+  let playing = false;
+  let floor = B.min[2] - 60;
+
+  const draw = () => {
+    const dpr = window.devicePixelRatio || 1;
+    const W = canvas.clientWidth,
+      H = canvas.clientHeight;
+    if (canvas.width !== Math.round(W * dpr)) canvas.width = Math.round(W * dpr);
+    if (canvas.height !== Math.round(H * dpr)) canvas.height = Math.round(H * dpr);
+    const g = canvas.getContext("2d")!;
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    g.clearRect(0, 0, W, H);
+    const k = vex.checked ? 5 : 1;
+    const Z = (q: V3): V3 => [q[0], q[1], floor + (q[2] - floor) * k];
+    const you = craftAt(F, "you", t);
+    const tg: V3 = follow.checked && you ? Z([you[0], you[1], you[2]]) : Z(centre);
+    const target: V3 = [tg[0] + cam.pan[0], tg[1] + cam.pan[1], tg[2] + cam.pan[2]];
+    const cp = Math.cos(cam.pitch * D),
+      sp = Math.sin(cam.pitch * D),
+      cy = Math.cos(cam.yaw * D),
+      sy = Math.sin(cam.yaw * D);
+    const back: V3 = [cp * sy, -cp * cy, sp];
+    const eye: V3 = [target[0] + back[0] * cam.dist, target[1] + back[1] * cam.dist, target[2] + back[2] * cam.dist];
+    const fwd: V3 = [-back[0], -back[1], -back[2]];
+    const right: V3 = [cy, sy, 0];
+    const up: V3 = [right[1] * fwd[2] - right[2] * fwd[1], right[2] * fwd[0] - right[0] * fwd[2], right[0] * fwd[1] - right[1] * fwd[0]];
+    const f = H / (2 * Math.tan(25 * D));
+    const P = (q: V3): [number, number] | null => {
+      const v = [q[0] - eye[0], q[1] - eye[1], q[2] - eye[2]];
+      const z = v[0]! * fwd[0] + v[1]! * fwd[1] + v[2]! * fwd[2];
+      if (z < 1) return null;
+      return [
+        W / 2 + (f * (v[0]! * right[0] + v[1]! * right[1] + v[2]! * right[2])) / z,
+        H / 2 - (f * (v[0]! * up[0] + v[1]! * up[1] + v[2]! * up[2])) / z,
+      ];
+    };
+    // the floor's grid (its step a round figure for the view's distance), its north
+    const step = 10 ** Math.floor(Math.log10(cam.dist / 2)) * (cam.dist / 10 ** Math.floor(Math.log10(cam.dist)) > 5 ? 5 : 1);
+    const gx = Math.round(target[0] / step) * step,
+      gy = Math.round(target[1] / step) * step;
+    g.strokeStyle = "rgba(138,147,166,0.16)";
+    g.lineWidth = 1;
+    for (let i = -12; i <= 12; i++) {
+      for (const [a, b] of [
+        [
+          [gx + i * step, gy - 12 * step, floor],
+          [gx + i * step, gy + 12 * step, floor],
+        ],
+        [
+          [gx - 12 * step, gy + i * step, floor],
+          [gx + 12 * step, gy + i * step, floor],
+        ],
+      ] as [V3, V3][]) {
+        const p = P(a),
+          q = P(b);
+        if (!p || !q) continue;
+        g.beginPath();
+        g.moveTo(p[0], p[1]);
+        g.lineTo(q[0], q[1]);
+        g.stroke();
+      }
+    }
+    const nPt = P([gx, gy + 11 * step, floor]);
+    if (nPt) {
+      g.fillStyle = "rgba(138,147,166,0.7)";
+      g.font = "12px sans-serif";
+      g.fillText("N", nPt[0] - 4, nPt[1]);
+    }
+    g.fillStyle = "rgba(138,147,166,0.7)";
+    g.fillText(`grid ${step >= 1000 ? `${step / 1000} km` : `${step} m`}${k > 1 ? " · heights ×5" : ""}`, 10, H - 10);
+    // each craft's track: flown (bright) up to now, to come (faint)
+    for (const c of R.crafts) {
+      const col = colour.get(c.id)!;
+      for (const past of [false, true]) {
+        g.strokeStyle = col;
+        g.globalAlpha = past ? 0.95 : 0.22;
+        g.lineWidth = past ? 2 : 1;
+        g.beginPath();
+        let pen = false;
+        for (const Fr of F) {
+          if (past ? Fr.t > t : Fr.t < t) continue;
+          const a = Fr.at[c.id];
+          const p = a ? P(Z([a[0], a[1], a[2]])) : null;
+          if (!p) {
+            pen = false;
+            continue;
+          }
+          if (pen) g.lineTo(p[0], p[1]);
+          else g.moveTo(p[0], p[1]);
+          pen = true;
+        }
+        g.stroke();
+      }
+      g.globalAlpha = 1;
+      // the craft now: its shadow's line to the floor, its arrow (nose, wings — its bank), its name
+      const a = craftAt(F, c.id, t);
+      if (!a) continue;
+      const pos = Z([a[0], a[1], a[2]]);
+      const p = P(pos),
+        pf = P([pos[0], pos[1], floor]);
+      if (!p) continue;
+      if (pf) {
+        g.strokeStyle = col;
+        g.globalAlpha = 0.35;
+        g.setLineDash([3, 4]);
+        g.beginPath();
+        g.moveTo(p[0], p[1]);
+        g.lineTo(pf[0], pf[1]);
+        g.stroke();
+        g.setLineDash([]);
+        g.globalAlpha = 1;
+      }
+      const h = a[3] * D,
+        pi = a[4] * D,
+        b = a[5] * D;
+      const L = Math.max(12, cam.dist * 0.035);
+      const nose: V3 = [Math.sin(h) * Math.cos(pi), Math.cos(h) * Math.cos(pi), Math.sin(pi)];
+      const r0: V3 = [Math.cos(h), -Math.sin(h), 0];
+      const u0: V3 = [r0[1] * nose[2] - r0[2] * nose[1], r0[2] * nose[0] - r0[0] * nose[2], r0[0] * nose[1] - r0[1] * nose[0]];
+      const wing: V3 = [
+        r0[0] * Math.cos(b) - u0[0] * Math.sin(b),
+        r0[1] * Math.cos(b) - u0[1] * Math.sin(b),
+        r0[2] * Math.cos(b) - u0[2] * Math.sin(b),
+      ];
+      const at = (s: number, w: number): V3 => [
+        pos[0] + nose[0] * s * L + wing[0] * w * L,
+        pos[1] + nose[1] * s * L + wing[1] * w * L,
+        pos[2] + nose[2] * s * L + wing[2] * w * L,
+      ];
+      const pts = [at(1, 0), at(-0.4, 0.6), at(-0.2, 0), at(-0.4, -0.6)].map(P);
+      if (pts.every(Boolean)) {
+        g.fillStyle = a[7] ? col : "#ff5d6c";
+        g.beginPath();
+        g.moveTo(pts[0]![0], pts[0]![1]);
+        for (const q of pts.slice(1)) g.lineTo(q![0], q![1]);
+        g.closePath();
+        g.fill();
+      }
+      g.fillStyle = col;
+      g.font = "12px sans-serif";
+      const name = c.id === "you" ? `pilot · ${String(F[frameAt(F, t).i]!.info.vessel ?? "")}` : c.name;
+      g.fillText(`${name}${a[7] ? "" : " (down)"}`, p[0] + 8, p[1] - 8);
+    }
+  };
+
+  /** The readings at t: the pilot's instruments, each craft's place, heading, speed; the fleet's places held. */
+  const readings = () => {
+    const { i } = frameAt(F, t);
+    const Fr = F[i]!;
+    const I = Fr.info as Record<string, unknown> & { ap?: Record<string, unknown> | null };
+    const lines: [string, string][] = [
+      ["time", `${t.toFixed(1)} s (sample ${i + 1}/${F.length}${Fr.wall !== null ? `, wall ${(Fr.wall / 1000).toFixed(1)} s` : ""})`],
+      [
+        "pilot's craft",
+        `${I.vessel ?? "?"} · ${I.altM ?? "?"} m over the sea · ${I.airspeed ?? "?"} m/s air · Mach ${I.mach ?? "?"} · ${I.g ?? "?"} g · α ${I.alpha ?? "?"}°`,
+      ],
+      [
+        "autopilot",
+        I.ap
+          ? `AP ${I.ap.ap ? "on" : "off"} · A/THR ${I.ap.athr ? "on" : "off"} · ${I.ap.lat ?? ""}/${I.ap.vert ?? ""} · FCU ${I.ap.alt ?? "?"} ft ${I.ap.hdg ?? "?"}°`
+          : `${I.auto ?? "none"} · throttle ${I.throttle ?? "?"}`,
+      ],
+      [
+        "config",
+        Fr.vis
+          ? `gear ${Fr.vis.gear} · flaps ${Fr.vis.flaps} · brake ${Fr.vis.brake}${Fr.vis.spoilers ? " · spoilers" : ""} · throttle ${Fr.vis.throttle}${Fr.vis.ab ? " · AB" : ""}${Fr.vis.navLights ? " · nav lights" : ""}${I.landed ? " · landed" : ""}`
+          : `gear ${I.gear ? "down" : "up"} · flaps ${I.flaps ?? "?"}${I.landed ? " · landed" : ""}`,
+      ],
+      ["frame", `${I.fps ?? "?"} fps · GPU ${I.gpuMs ?? "?"} ms`],
+    ];
+    for (const c of R.crafts) {
+      const a = craftAt(F, c.id, t);
+      if (!a) continue;
+      const m = Fr.fleet.find((w) => `wing:${w.k}` === c.id);
+      lines.push([
+        c.id === "you" ? "pilot" : c.id,
+        `${a[0].toFixed(0)} E ${a[1].toFixed(0)} N ${a[2].toFixed(0)} U m · hdg ${a[3].toFixed(0)}° pitch ${a[4].toFixed(1)}° bank ${a[5].toFixed(1)}° · ${a[6].toFixed(0)} m/s${m ? ` · ${m.type} ${m.mode} ${m.dist} m from its place` : ""}${m?.vis ? ` · gear ${m.vis.gear} flaps ${m.vis.flaps} thr ${m.vis.throttle} lights ${lightsOf(m.vis.lights ?? 0)}` : ""}${a[7] ? "" : " · DOWN"}`,
+      ]);
+    }
+    now.replaceChildren(tag("h3", "", "At this moment"));
+    for (const [k, v] of lines) {
+      const r = tag("div", "row");
+      r.style.gap = "8px";
+      r.style.fontSize = "12px";
+      const kk = tag("span", "faint", k);
+      kk.style.minWidth = "92px";
+      r.append(kk, tag("span", "mono", v));
+      now.append(r);
+    }
+    // (the events: those past dimmed, those within 2 s lit)
+    R.events.forEach((e, k) => {
+      const r = evRows[k]!;
+      r.style.opacity = e.t > t ? "0.45" : "1";
+      r.style.background = Math.abs(e.t - t) < 2 ? "var(--accbg)" : "";
+    });
+    clock.textContent = `${(t - T0).toFixed(1)} / ${(T1 - T0).toFixed(1)} s`;
+  };
+
+  const render = () => {
+    draw();
+    readings();
+  };
+  const go = (to: number) => {
+    t = Math.min(Math.max(to, T0), T1);
+    slider.value = String(t);
+    render();
+  };
+  slider.oninput = () => go(Number(slider.value));
+  follow.onchange = () => ((cam.pan = [0, 0, 0]), render());
+  vex.onchange = render;
+  let last = 0;
+  const tick = (ms: number) => {
+    if (!playing || !root.isConnected) return;
+    const dt = last ? (ms - last) / 1000 : 0;
+    last = ms;
+    go(t + dt * Number(speed.value));
+    if (t >= T1) {
+      playing = false;
+      play.textContent = "▶ Play";
+      return;
+    }
+    requestAnimationFrame(tick);
+  };
+  play.onclick = () => {
+    playing = !playing;
+    play.textContent = playing ? "❚❚ Pause" : "▶ Play";
+    if (playing) {
+      if (t >= T1) t = T0;
+      last = 0;
+      requestAnimationFrame(tick);
+    }
+  };
+  copy.onclick = async () => {
+    const text = await (await fetch(`/api/report/replay?dir=${encodeURIComponent(dir)}&format=text`)).text();
+    await navigator.clipboard.writeText(text).catch(() => {});
+    copy.textContent = `Copied (${Math.round(text.length / 1000)} kB)`;
+    setTimeout(() => (copy.textContent = "Copy for an LLM"), 2500);
+  };
+  // the mouse: drag to turn about, shift-drag (or the right button) to move, the wheel to come nearer
+  let drag: { x: number; y: number; pan: boolean } | null = null;
+  canvas.onmousedown = (e) => {
+    drag = { x: e.clientX, y: e.clientY, pan: e.shiftKey || e.button === 2 };
+    canvas.style.cursor = "grabbing";
+  };
+  canvas.oncontextmenu = (e) => e.preventDefault();
+  window.addEventListener("mouseup", () => {
+    drag = null;
+    canvas.style.cursor = "grab";
+  });
+  window.addEventListener("mousemove", (e) => {
+    if (!drag || !root.isConnected) return;
+    const dx = e.clientX - drag.x,
+      dy = e.clientY - drag.y;
+    drag.x = e.clientX;
+    drag.y = e.clientY;
+    if (drag.pan) {
+      const s = cam.dist / 600;
+      const cy = Math.cos(cam.yaw * D),
+        sy = Math.sin(cam.yaw * D);
+      cam.pan = [cam.pan[0] - (dx * cy - dy * sy) * s, cam.pan[1] - (dx * sy + dy * cy) * s, cam.pan[2]];
+    } else {
+      cam.yaw += dx * 0.4;
+      cam.pitch = Math.min(89, Math.max(-10, cam.pitch + dy * 0.3));
+    }
+    draw();
+  });
+  canvas.addEventListener(
+    "wheel",
+    (e) => {
+      e.preventDefault();
+      cam.dist = Math.min(Math.max(cam.dist * Math.exp(e.deltaY * 0.0015), 40), span * 4 + 2000);
+      draw();
+    },
+    { passive: false },
+  );
+  canvas.ondblclick = () => {
+    cam.pan = [0, 0, 0];
+    cam.yaw = -35;
+    cam.pitch = 28;
+    cam.dist = Math.max(600, span * 0.18);
+    render();
+  };
+  new ResizeObserver(() => draw()).observe(canvas);
+  render();
+  return {
+    /** More of the flight (live): its samples and events appended, its craft and bounds grown, the slider's end moved. */
+    update(m: Partial<Replay> & { frames: Frame[]; events: Replay["events"] }) {
+      if (!m.frames.length && !m.events.length) return;
+      F.push(...m.frames);
+      for (const e of m.events) {
+        R.events.push(e);
+        evRows.push(evRow(e));
+      }
+      if (m.crafts) {
+        R.crafts = m.crafts;
+        drawLegend();
+      }
+      if (m.bounds) {
+        for (let k = 0; k < 3; k++) (B.min[k] = Math.min(B.min[k]!, m.bounds.min[k]!)), (B.max[k] = Math.max(B.max[k]!, m.bounds.max[k]!));
+        centre = [(B.min[0] + B.max[0]) / 2, (B.min[1] + B.max[1]) / 2, (B.min[2] + B.max[2]) / 2];
+        span = Math.max(B.max[0] - B.min[0], B.max[1] - B.min[1], 400);
+        floor = B.min[2] - 60;
+      }
+      T1 = F.at(-1)!.t;
+      slider.max = String(T1);
+      drawMarks();
+      if (liveOn.checked && !playing) go(T1);
+      else render();
+      if (liveOn.checked) evBox.scrollTop = evBox.scrollHeight;
+    },
+  };
+}

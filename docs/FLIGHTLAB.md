@@ -11,12 +11,26 @@ bun scripts/flightlab.ts list                               # les scénarios, le
 bun scripts/flightlab.ts run --tags smoke                   # les 3 vols de contrôle (~1 min)
 bun scripts/flightlab.ts run --only 'dock|glide'            # par expression sur l'id ou le titre
 bun scripts/flightlab.ts run --shard 1/2                    # la moitié de la campagne, ici
+bun scripts/flightlab.ts run --only '^war-' --realtime     # en temps réel (la boucle d'images de la page), au lieu de la simulation accélérée
 bun scripts/remote.ts run --detach --name lab -- bun scripts/flightlab.ts run --shard 2/2   # l'autre, sur le mini
 bun scripts/remote.ts doctor                                # le mini : joignable, internet, écran, bun, veille
 ```
 
 - **Répartition :** les scénarios sont répartis par durée estimée, du plus long au plus court. La répartition est identique sur chaque machine, donc `1/2` ici et `2/2` là-bas couvrent tout une seule fois.
 - **Chrome :** il tourne en headless sur ce Mac et en plein écran sur le mini (le choix habituel de `remote.ts`).
+- **Temps réel ou simulation accélérée** (décision de Sam, 1ᵉʳ déc. 2026) : par défaut, les phases `lab.fixed` volent en pas fixes,
+  la page gelée — la **simulation accélérée**, plus rapide que le temps réel, sans image entre deux échantillons. `--realtime`
+  (dans le tableau de bord : *Time › Real time*) vole les mêmes phases dans la boucle d'images de la page (`lab.live`), comme un
+  joueur : au rythme de l'horloge (le warp des autopilotes s'applique toujours), rendu à chaque image, échantillon chaque seconde.
+  Le plafond simulé d'une phase devient un plafond d'horloge (×1,5 + 1 min, 1 h au plus), la limite du scénario est ×4, et le
+  `summary.json` de la campagne porte `mode: "realtime" | "accelerated"`. Les phases déjà `lab.live` ne changent pas.
+- **Le film (temps réel)** (demande de Sam, 1ᵉʳ déc. 2026) : un vol en temps réel est **filmé par le réalisateur**
+  (`tests/e2e/lib/director.ts`, [E2E.md](E2E.md) « Filming a real-time flight ») — les vraies caméras du jeu (la vue Director et ses
+  plans, le cockpit, l'orbite, la caméra-sujet sur les ailiers et membres de la flotte), coupées sur les événements que le scénario
+  annonce (`lab.cue`, `lab.cast`, `lab.hold`, `lab.aboard`), un programme de plans entre eux ; le film est l'image **raster en temps
+  réel** de la page (screencast, `earthPipeline: "raster"`), écrit dans `<scénario>/film/film.mp4` avec `cuts.json` (chaque plan et le
+  pipeline effectivement dessiné), son chemin dans les mesures (`film`). `--no-cinema` (tableau de bord : la case *Cinematic*) : non
+  filmé. En simulation accélérée, les annonces sont seulement notées.
 
 ## Dans le tableau de bord e2e
 
@@ -58,6 +72,35 @@ La sortie affiche aussi une ligne toutes les 10 s (phase, hauteur, vitesse, auto
 | `report.html` | Le rapport graphique (ci-dessous). |
 
 `bun scripts/flightlab.ts report <dossier>` régénère les rapports.
+
+## Rejouer un vol (tableau de bord, 1ᵉʳ déc. 2026)
+
+Demande de Sam : « voir les traces 3D de chaque avion et rejouer le vol — un slider pour voir chaque moment et la progression du
+vol ; un visualisateur avec toutes les données pour vérifier les vols plus facilement, pour un LLM et pour moi ». Le rapport d'un vol
+(scénario ou test e2e, tableau de bord › le rapport) porte une section **Replay** (`scripts/dashboard/ui/replay.ts`) :
+
+- **Les traces 3D** de chaque appareil — l'appareil piloté (`you`, ses types au fil des incarnations) et chaque membre de la flotte
+  (`wing:k`) — dans un repère local est, nord, haut [m] autour de la première position du pilote (la normale WGS84 là), sur une grille
+  au sol ; déjà volé en trait plein, à venir en pâle ; chaque appareil à l'instant choisi (une flèche : nez, ailes, inclinaison) et son
+  ombre portée jusqu'au sol. Glisser : tourner autour ; Maj-glisser (ou bouton droit) : déplacer ; molette : distance ; double clic :
+  vue d'origine ; *suivre le pilote* ; *hauteurs ×5* pour lire les écarts verticaux d'une formation.
+- **Le curseur du temps** (temps simulé), lu à ×1, ×4, ×16 ou ×64, les positions interpolées entre deux échantillons ; les annonces
+  (`cue`), les moments et les vérifications (✓ ✗) marqués dessous — un clic y va.
+- **À cet instant** : l'appareil du pilote (type, altitude sur la mer, vitesse air, Mach, g, α, pilote automatique et modes, train,
+  volets, images/s, GPU), chaque appareil (position, cap, assiette, inclinaison, vitesse, son écart à sa place, son mode) ; la liste des
+  événements, ceux passés estompés, ceux à moins de 2 s éclairés.
+- **Pour un LLM** : *Copy for an LLM* copie le rejeu en texte (`/api/report/replay?dir=…&format=text`), et chaque rapport de scénario
+  écrit `replay.txt` à côté de `report.html` : verdict, appareils, événements datés, puis un tableau de chaque appareil à intervalles
+  réguliers et à chaque événement (`tests/flight/lib/replay.ts`, `replayText`).
+- **La donnée** : le sampler enregistre depuis le 1ᵉʳ déc. `own` (position fixée à la Terre, nez, dessus, vitesse de l'appareil piloté,
+  et `own.vis` : train sorti, volets, aérofreins, spoilers, manette, postcombustion, feux de navigation) et, pour chaque membre de `fleet`,
+  `p`, `fwd`, `up`, `v` et `vis` (manette, PC, train 0–1, volets, frein, commandes, α, feux — `MemberVis`) ; les vols plus anciens n'ont
+  pas de rejeu.
+- **En direct** (demande de Sam) : la carte d'une campagne en cours (vue Flight lab › *In flight now*, ici ou sur kerr-mini) porte le
+  même visualiseur, alimenté toutes les 2 s par le serveur de contrôle de la campagne (`/replay?from=…&efrom=…` — les échantillons et
+  événements nouveaux seulement ; `/api/flight/live-replay` ; par SSH pour le mini) ; *live* garde l'instant affiché au dernier
+  échantillon, décoché le curseur est libre ; un nouveau scénario repart de zéro. Les e2e lancés sur le mini n'ont pas de direct
+  (leur télémétrie revient à la fin du job).
 
 ## Les graphiques (`report.html`)
 
@@ -106,6 +149,26 @@ avec l'A320, soit 8 scénarios (`--only '^approach-lfth'`, ~6–7 min chacun).
   l'axe, la distance au seuil —, plus les mesures `q_…`.
 - **La télémétrie** porte en plus `ils` (piste, aiguilles en points, distance, phase), `fmgc` (modes de l'A320), `cfg`
   (volets, train) et `ilsLast`.
+
+## La guerre : la flotte aérienne (`war.ts`, PLAN-GUERRE-AAA W1, 1ᵉʳ décembre 2026)
+
+La famille `war` vole la flotte aérienne ([PLAN-GUERRE-AAA](PLAN-GUERRE-AAA.md)) au large de Toulon, à 3 000 m, par calme
+(`--only '^war-'` — `war` seul attrape aussi « Edwards » et « warp » ; 2 scénarios, ~4 min chacun) :
+
+- `war-fleet-possess` : un F-35, deux ailiers IA et un A320 ajouté (`camera.fleetAdd`) ; Deux, l'A320, puis le F-35 quitté
+  incarnés tour à tour (`camera.possess`). Jugé : le pilote posé à moins de 5 m de la pose du membre et à sa vitesse (±1 m/s),
+  l'appareil quitté devenu un membre IA de son type là où était le pilote, la formation retrouvée après chaque échange, l'indicatif
+  de l'A320 gardé.
+- `war-fleet-a320-lead` : un A320 mène trois F-35 cinq minutes, son AP1 et son A/THR engagés (`HELD_JS` de `tests/e2e/lib/held.ts` :
+  6 s de pas d'abord — l'AP1 est refusé dans les 5 s d'un placement) ; jugé sur l'écart maximal de chacun à sa place (< 150 m), tous
+  vivants, l'AP tenu tout du long et la vitesse air au-dessus de 200 m/s (le chef volé comme demandé, pas une lente dérive que
+  l'escorte suivrait — défaut vu au premier vol : AP jamais engagé, 220 → 103 m/s).
+- Chaque incarnation est suivie des tenues engagées sur le nouvel appareil (`HELD_JS`), vérifiées.
+
+**La télémétrie** porte en plus `fleet` (chaque membre : `k`, `type`, `name`, `alive`, `dist` à sa place [m], `mode`) — dans
+les e2e aussi, le sampler étant commun. Deux moments s'ajoutent à tous les vols : `vessel` (l'appareil piloté change — une
+incarnation, un changement d'appareil) et `fleet` (le nombre de membres vivants change), chacun noté et capturé. Le rapport
+trace « Fleet: distance from the formation's places » (le plus loin, le plus près).
 
 ## L'attente sur la progression de la page (5 novembre 2026)
 

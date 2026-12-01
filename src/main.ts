@@ -5646,9 +5646,34 @@ async function main() {
       },
     );
   };
+  /** The air fleet (PLAN-GUERRE-AAA W1 — controller/airfleet.ts): each member taken over (« Incarner »), an A320 or an
+   *  F-35 added to the formation — the F-35's wheel and the A320's alike. */
+  const fleetSector = (): WheelItem => {
+    const say = (s: string | null) => s && panel.toast(s);
+    const members = camera.fleetMembers().filter((m) => !m.you);
+    const kind = (m: { type: string }) => (m.type === "a320" ? "A320" : "F-35");
+    return {
+      label: { fr: "Flotte", en: "Fleet" },
+      hint: {
+        fr: `${members.filter((m) => m.alive).length} appareil(s) avec vous`,
+        en: `${members.filter((m) => m.alive).length} craft with you`,
+      },
+      sub: [
+        ...members
+          .filter((m) => m.alive)
+          .map((m) => ({
+            label: { fr: `Incarner ${m.name} (${kind(m)})`, en: `Take over ${m.name} (${kind(m)})` },
+            hint: { fr: "Vous pilotez cet appareil ; l'IA reprend le vôtre", en: "You fly this craft; the AI takes yours" },
+            run: () => say(camera.possess(m.k)),
+          })),
+        { label: { fr: "Ajouter un A320", en: "Add an A320" }, run: () => say(camera.fleetAdd("a320")) },
+        { label: { fr: "Ajouter un F-35", en: "Add an F-35" }, run: () => say(camera.fleetAdd("f35")) },
+      ],
+    };
+  };
   const wheelItems = (): WheelItem[] => {
-    if (flying() && fleet.active === "f35") return jetWheel();
-    if (flying() && fleet.active === "a320") return a320WheelNow();
+    if (flying() && fleet.active === "f35") return [...jetWheel(), fleetSector()];
+    if (flying() && fleet.active === "a320") return [...a320WheelNow(), fleetSector()];
     if (flying()) return spaceWheelNow();
     return [
       { label: { fr: "Vue", en: "View" }, key: "V", run: () => nextView(1) },
@@ -6344,6 +6369,35 @@ async function main() {
           "TSD",
         );
     }
+  };
+  // the air fleet's craft taken over (controller/airfleet.ts, PLAN-GUERRE-AAA W1): its type flown — switched at once,
+  // not lined up on a runway (the F-35's start) —, the pilot put in its pose, its throttle, gear and fuel
+  camera.onPossess = (q) => {
+    if (q.type !== fleet.active) {
+      const old = fleet.active;
+      const start = camera.onJetStart;
+      camera.onJetStart = () => {};
+      fleet.fuel[q.type] = q.fuel;
+      // (an A320 taken in flight: its systems made anew — in the air, its engines running: controller/a320.ts)
+      if (q.type === "a320") camera.a320 = null;
+      settings.vessel = q.type;
+      onSettingsChange(["vessel"]);
+      const why = camera.switchVessel(q.type);
+      camera.onJetStart = start;
+      // (the craft left is the fleet's AI member now — not one coasting on as a craft left is)
+      delete fleet.free[old];
+      if (why) return why;
+    } else fleet.fuel[q.type] = q.fuel;
+    const place = camera.netPlaceEarth(q.p, q.v, q.fwd, q.up);
+    if (!place) return t("Near the Earth only");
+    tools.placeAt({ ...place, frame: "ours", note: "the air fleet: a craft taken over" });
+    if (camera.pilot.auto !== "none") camera.pilot.setAuto(camera.pilot.auto);
+    camera.pilot.auto = "none";
+    camera.gearInit = true;
+    camera.gearDown = q.gearDown;
+    camera.gearExt = q.gearDown ? 1 : 0;
+    camera.pilot.throttle = q.throttle;
+    return null;
   };
   camera.onJetStart = () => {
     try {

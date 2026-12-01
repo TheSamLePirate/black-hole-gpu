@@ -7,10 +7,12 @@
 // the datalink, sent to the room (the host flies them).
 // (Its methods, out of controls.ts: installed on its prototype — `this` the controller.)
 import { runwaySitesNear } from "../world/fieldsite";
-import { AiJet, AIJET, type AiCmd, type Ground, headingOf } from "../game/aijet";
+import { AI_PROFILES, AiJet, type AiCmd, type Ground, headingOf } from "../game/aijet";
+import { airlinerInstance, type TrafficCraft, type TrafficInstance } from "./traffic";
 import { bankAccel, type FormCraft, type FormSlot, formationBank } from "../game/formation";
 import { type CrossTurn, crossTurnNew, crossTurnStep, easeSlot, landingSlot, TAKEOFF, TAKEOFF_SLOTS } from "../game/formflow";
 import { formSlotFor } from "./formation";
+import type { FormationId, Spacing } from "../game/formations";
 import { type IcptPhase, interceptStep } from "../game/intercept";
 import { altHoldGamma, hdgHoldBank, wrapPi } from "../game/jet";
 import { BREAK_BANK, type Order } from "../game/orders";
@@ -20,6 +22,7 @@ import { gcCourse, gcDist } from "../game/flightplan";
 import { SITES } from "../game/sites";
 import type { RadarObject } from "../game/radar";
 import { restPose, type F35Pose } from "../f35/model";
+import { JetPoser } from "../f35/pose";
 import { tr } from "../i18n";
 import { cartToGeodetic, geodeticNormal, WGS84_A, WGS84_F } from "../system/ellipsoid";
 import { fallStep, startFall, type WreckFall } from "../game/wreckfall";
@@ -51,7 +54,15 @@ const NAMES: Record<number, { fr: string; en: string }> = {
   2: { fr: "Deux", en: "Two" },
   3: { fr: "Trois", en: "Three" },
   4: { fr: "Quatre", en: "Four" },
+  5: { fr: "Cinq", en: "Five" },
+  6: { fr: "Six", en: "Six" },
+  7: { fr: "Sept", en: "Seven" },
+  8: { fr: "Huit", en: "Eight" },
 };
+/** the air fleet's members at most (the leader, three F-35 wingmen, the others added — PLAN-GUERRE-AAA W1) */
+export const FLEET_MAX = 8;
+/** the wingspans the formation's places are made for: the F-35's [m]; the others' places scaled by theirs */
+const SPAN: Record<"f35" | "a320", number> = { f35: 10.7, a320: 35.8 };
 
 export type WingMode = "form" | "free" | "break" | "hold" | "rtb" | "cover" | "attack" | "engage" | "ground" | "approach" | "rollout";
 
@@ -59,6 +70,13 @@ export type WingMode = "form" | "free" | "break" | "hold" | "rtb" | "cover" | "a
 export interface Wingman {
   k: number;
   jet: AiJet;
+  /** added to the air fleet (W1: an A320, an F-35 left by the pilot for another) — not one of the setting's wingmen,
+   *  kept whatever their count; its callsign (an airliner's) */
+  extra?: boolean;
+  cs?: string;
+  /** what it shows (its gear moving, flaps, brakes, thrust, surfaces, lights — memberVis): drawn here, sent to the room,
+   *  recorded — Sam, 1 Dec 2026: « chaque donnée des avions doit être transmise … pour qu'ils soient bien affichés » */
+  vis?: MemberVis;
   mode: WingMode;
   phase: IcptPhase;
   mem: { iA: number; iU: number };
@@ -86,6 +104,73 @@ export interface Wingman {
   turn: CrossTurn;
 }
 
+/** The lights' bits (MemberVis.lights). */
+export const LIGHT = { NAV: 1, BEACON: 2, STROBE: 4, LANDING: 8, TAXI: 16 } as const;
+
+/**
+ * What a member shows, as a player's craft sends it (net/proto.ts Visual's figures) and its lights: the throttle 0…1, the afterburner
+ * (1 dry … 2.5), the gear out 0…1 (moving over its time), the flaps 0…1, the air brake / spoilers 0…1, the commands −1…1 (pitch: nose
+ * up, roll: right, yaw: nose right), the angle of attack [°], the lights' bits (LIGHT).
+ */
+export interface MemberVis {
+  throttle: number;
+  boost: number;
+  gear: number;
+  flaps: number;
+  brake: number;
+  pitch: number;
+  roll: number;
+  yaw: number;
+  alpha: number;
+  lights: number;
+}
+
+/** the gear's travel [s]: the F-35's, the A320's */
+const GEAR_TIME = { f35: 6, a320: 10 } as const;
+
+/**
+ * A member's configuration as a crew sets it, then what it shows (a frame `dt` [s]): the gear down on the ground, on its approach, and
+ * in formation with its leader's (the flight's signal) — moved over its time —; the flaps by its speed (its approach's), the spoilers braking on
+ * the ground; the commands from what the AI asks against what it flies; the lights (navigation and beacon always, the strobes in the
+ * air, the landing lights under 3 000 m or the gear down, the taxi light rolling).
+ */
+function memberVis(w: Wingman, dt: number, leaderGear: boolean): MemberVis {
+  const J = w.jet;
+  const P = J.prof;
+  const ground = !!J.gnd;
+  // (in formation the gear goes down with the leader's — the flight's signal —; on its own approach and on the ground, its own)
+  J.gearDown = ground || w.mode === "approach" || w.mode === "rollout" || w.mode === "ground" || (leaderGear && w.mode === "form");
+  // (the flaps by speed, its approach's: the A320 CONF 1 under 1.6 × its approach speed, CONF 2 under 1.35, FULL under 1.15)
+  const V = J.V;
+  J.flap = ground && V < 5 ? 0 : V < P.approach * 1.15 ? 1 : V < P.approach * 1.35 ? 0.5 : V < P.approach * 1.6 ? 0.25 : 0;
+  const prev = w.vis;
+  const target = J.gearDown ? 1 : 0;
+  const step = dt / GEAR_TIME[P.id];
+  const gear = prev
+    ? Math.min(Math.max(prev.gear + Math.sign(target - prev.gear) * step, Math.min(prev.gear, target)), Math.max(prev.gear, target))
+    : target;
+  const c = w.cmd;
+  const clamp1 = (x: number) => Math.max(-1, Math.min(1, x));
+  const lights =
+    LIGHT.NAV |
+    LIGHT.BEACON |
+    (ground ? 0 : LIGHT.STROBE) |
+    (J.gearDown || (!ground && J.h < 3000) ? LIGHT.LANDING : 0) |
+    (ground && V > 2 ? LIGHT.TAXI : 0);
+  return {
+    throttle: J.throttle,
+    boost: 1 + J.ab * 1.5,
+    gear,
+    flaps: J.flap,
+    brake: ground && c?.brake ? 1 : 0,
+    pitch: clamp1((J.n - 1) * 0.4),
+    roll: c ? clamp1((c.bank - J.phi) * 1.5) : 0,
+    yaw: 0,
+    alpha: (J.alpha * 180) / Math.PI,
+    lights,
+  };
+}
+
 /** Another's AI wingman as the room sends it (10 times a second): its place, its velocity, its nose and top. */
 export interface RemoteWing {
   k: number;
@@ -95,6 +180,32 @@ export interface RemoteWing {
   u: number[];
   /** shot down, falling to its crash */
   x?: 1;
+  /** its type when not an F-35 (an A320 of the air fleet — PLAN-GUERRE-AAA W1), its callsign (an airliner's) */
+  t?: "a320";
+  cs?: string;
+  /** what it shows, packed (visPack): throttle, boost, gear, flaps, brake, pitch, roll, yaw, alpha, lights */
+  s?: number[];
+}
+
+/** A member's visual state packed for the room (2 decimals; the lights' bits) and read back (untrusted: bounded). */
+export const visPack = (v: MemberVis): number[] =>
+  [v.throttle, v.boost, v.gear, v.flaps, v.brake, v.pitch, v.roll, v.yaw, v.alpha].map((x) => Math.round(x * 100) / 100).concat(v.lights);
+export function visRead(s: unknown): MemberVis | null {
+  if (!Array.isArray(s) || s.length !== 10 || !s.every((x) => Number.isFinite(x))) return null;
+  const c = (x: number, a: number, b: number) => Math.min(Math.max(x, a), b);
+  const n = s as number[];
+  return {
+    throttle: c(n[0]!, 0, 1),
+    boost: c(n[1]!, 1, 2.5),
+    gear: c(n[2]!, 0, 1),
+    flaps: c(n[3]!, 0, 1),
+    brake: c(n[4]!, 0, 1),
+    pitch: c(n[5]!, -1, 1),
+    roll: c(n[6]!, -1, 1),
+    yaw: c(n[7]!, -1, 1),
+    alpha: c(n[8]!, -30, 60),
+    lights: c(Math.round(n[9]!), 0, 31),
+  };
 }
 
 /** A wingman's wreck still falling (shot down, not yet crashed). */
@@ -120,6 +231,9 @@ export function wingsOut(c: CameraController): RemoteWing[] {
         f: P.fwd.map((x) => r(x, 1000)),
         u: P.up.map((x) => r(x, 1000)),
         ...(w.alive ? {} : { x: 1 as const }),
+        ...(typeOf(w) === "a320" ? { t: "a320" as const } : {}),
+        ...(w.cs ? { cs: w.cs } : {}),
+        ...(w.vis ? { s: visPack(w.vis) } : {}),
       };
     });
 }
@@ -143,6 +257,30 @@ export interface WingState {
 }
 
 export const nameOf = (k: number) => tr(NAMES[k] ?? { fr: `${k}`, en: `${k}` });
+/** A member's name: its callsign (an airliner's), else its place in the flight. */
+export const memberName = (w: Pick<Wingman, "k" | "cs">) => w.cs ?? nameOf(w.k);
+/** The leader's type: the flown craft's (an A320 or an F-35). */
+const leaderType = (): "f35" | "a320" => (fleet.active === "a320" ? "a320" : "f35");
+/** A member's type (its AI craft's profile). */
+export const typeOf = (w: Wingman) => w.jet.prof.id;
+
+/**
+ * A member's place in the formation (behind and beside the leader [m]): the table's for Two to Four; the others in a
+ * second echelon behind, alternately right and left — each scaled by the wider wingspan of the leader and the member
+ * (the table's are the F-35's: an A320 in it, or leading it, flies three times as far out).
+ */
+export function memberSlot(shape: FormationId, k: number, spacing: Spacing, leader: "f35" | "a320", member: "f35" | "a320"): FormSlot {
+  const kspan = Math.max(SPAN[leader], SPAN[member]) / SPAN.f35;
+  if (k <= 4) {
+    const s = formSlotFor(shape, k, spacing, kspan);
+    // (the open formations' places are wide already — but never nearer than a wingspan and a half of the wider)
+    const min = 1.5 * Math.max(SPAN[leader], SPAN[member]);
+    return Math.hypot(s.right, s.back) < min ? { right: Math.sign(s.right || 1) * min, back: Math.max(s.back, min * 0.5), up: s.up } : s;
+  }
+  const row = Math.floor((k - 5) / 2);
+  const side = k % 2 === 1 ? 1 : -1;
+  return { right: side * (25 + 20 * row) * kspan, back: (40 + 30 * row) * kspan, up: -3 * (row + 1) };
+}
 
 /** Its place now: geodetic latitude, longitude [°], its altitude over the sea (the WGS84 ellipsoid — the Earth's
  *  figure) and its height over the ground [m] (the relief over that figure). */
@@ -259,7 +397,7 @@ function muster(c: CameraController, L: FormCraft & { ground: boolean; hdg: numb
   if (W.lastP && Math.hypot(...[0, 1, 2].map((k) => L.p[k]! - W.lastP![k]!)) > 3000) W.list = [];
   W.lastP = [...L.p];
   const want = Math.min(Math.max(Math.round(S.wingmen ?? 0), 0), 3);
-  W.list = W.list.filter((w) => w.k <= want + 1);
+  W.list = W.list.filter((w) => w.extra || w.k <= want + 1);
   const o = c.netOwn()!;
   // (on the ground: mustered only stopped — lined up for a formation take-off, on the runway beside and behind him)
   const vL = Math.hypot(o.v[0]!, o.v[1]!, o.v[2]!);
@@ -269,7 +407,7 @@ function muster(c: CameraController, L: FormCraft & { ground: boolean; hdg: numb
   const rightG = [0, 1, 2].map((i) => R.E[i]! * Math.cos(L.hdg) - R.N[i]! * Math.sin(L.hdg));
   for (let k = 2; k <= want + 1; k++) {
     if (W.list.some((w) => w.k === k)) continue;
-    const slot = L.ground ? TAKEOFF_SLOTS[k]! : formSlotFor(S.formShape, k, S.formSpacing);
+    const slot = L.ground ? TAKEOFF_SLOTS[k]! : memberSlot(S.formShape, k, S.formSpacing, leaderType(), "f35");
     let p = L.ground
       ? [0, 1, 2].map((i) => o.p[i]! + rightG[i]! * slot.right - fwdG[i]! * slot.back)
       : [0, 1, 2].map((i) => o.p[i]! + o.right[i]! * slot.right - o.fwd[i]! * slot.back + o.up[i]! * slot.up);
@@ -278,7 +416,7 @@ function muster(c: CameraController, L: FormCraft & { ground: boolean; hdg: numb
       W.runway = { p0: [...o.p], hdg: L.hdg, rollAt: null };
       // (on its wheels on the ground there, stopped, the brakes on)
       const l = Math.hypot(...p);
-      const above = geoOf(p).agl - AIJET.gear;
+      const above = geoOf(p).agl - AI_PROFILES.f35.gear;
       p = p.map((x) => (x / l) * (l - above));
       J.p = p;
       J.gnd = { hdg: L.hdg };
@@ -332,12 +470,14 @@ function holdCmd(w: Wingman, hdg: number, alt: number, spd: number, bankMax = 30
  */
 function wingStep(this: CameraController, dt: number) {
   const S = this.s;
-  const L = fleet.active === "f35" && (S.wingmen ?? 0) > 0 ? leaderOf(this) : null;
+  // (the leader an F-35 or an A320 — PLAN-GUERRE-AAA W1 —; the flight the setting's wingmen and those added)
+  const any = (S.wingmen ?? 0) > 0 || !!this.wing?.list.some((w) => w.extra && (w.alive || fallingW(w)));
+  const L = (fleet.active === "f35" || fleet.active === "a320") && any ? leaderOf(this) : null;
   const W = this.wing;
   if (!L) {
     if (W) {
       W.away += dt;
-      if (W.away > 5 || !(S.wingmen ?? 0)) this.wing = null;
+      if (W.away > 5 || !any) this.wing = null;
     }
     this.radarSources.delete("wng");
     return;
@@ -384,7 +524,7 @@ function wingStep(this: CameraController, dt: number) {
     const formCmd = (shape = S.formShape, spacing = S.formSpacing): AiCmd => {
       // (on his final: the landing's places; else the formation's — a tactical one's sides swapped in his turns —,
       // the slot flown moving to it without a jump, across him under and behind)
-      const base = L.final ? landingSlot(w.k) : formSlotFor(shape, w.k, spacing);
+      const base = L.final ? landingSlot(w.k) : memberSlot(shape, w.k, spacing, leaderType(), typeOf(w));
       const target = L.final ? base : crossTurnStep(w.turn, shape, L.hdg, L.aLat ?? 0, base);
       w.now = easeSlot(w.now ?? target, target, dt);
       const slot = w.now;
@@ -450,7 +590,7 @@ function wingStep(this: CameraController, dt: number) {
         const flare = g.agl < 12;
         const gamma = flare ? -0.8 * D : Math.max(-6 * D, Math.min(1 * D, -3 * D + ((want - g.agl) / Math.max(J.V, 50)) * 0.8));
         const hdg = T.hdg - Math.max(-15 * D, Math.min(15 * D, 0.004 * lat + (0.04 * dot(J.v, rightR)) / Math.max(J.V, 1)));
-        cmd = { bank: hdgHoldBank(headingOf(J.p, J.v), hdg, 25 * D), gamma, spd: 75 };
+        cmd = { bank: hdgHoldBank(headingOf(J.p, J.v), hdg, 25 * D), gamma, spd: J.prof.approach };
         break;
       }
       case "rollout":
@@ -531,6 +671,8 @@ function wingStep(this: CameraController, dt: number) {
     }
     w.cmd = cmd;
     J.step(dt, cmd, atm, groundAt);
+    // (what it shows: its configuration set, its gear moving, its surfaces, its lights)
+    w.vis = memberVis(w, dt, !!this.gearDown);
     // (the ground: lost)
     if (J.crashed) {
       w.alive = false;
@@ -578,7 +720,8 @@ function wingStep(this: CameraController, dt: number) {
           rcs: 4,
           kind: "air",
           iff: "friend",
-          name: nameOf(w.k).toUpperCase(),
+          name: memberName(w).toUpperCase(),
+          type: typeOf(w) === "a320" ? "A320" : "F-35",
           squawk: true,
           offboard: true,
           colour: "rgba(110, 200, 255, 1)",
@@ -750,7 +893,9 @@ function wingOrder(this: CameraController, o: Order) {
 }
 
 /** Our wingmen for the renderer: their place and axes on the camera's (from the flown craft), at rest, gear up. */
-function wingShips(this: CameraController): { id: "f35"; rel: Vec3; axes: [Vec3, Vec3, Vec3]; jet: F35Pose; hidden: boolean }[] {
+function wingShips(
+  this: CameraController,
+): ({ id: "f35"; rel: Vec3; axes: [Vec3, Vec3, Vec3]; jet: F35Pose; hidden: boolean } | TrafficInstance)[] {
   const Wg = this.wing;
   if (!Wg?.list.length && !this.remoteWings.size) return [];
   const E = earthView(this);
@@ -761,27 +906,28 @@ function wingShips(this: CameraController): { id: "f35"; rel: Vec3; axes: [Vec3,
     const l = Math.hypot(...v) || 1;
     return [v[0] / l, v[1] / l, v[2] / l];
   };
-  const ship = (p: readonly number[], fwd: readonly number[], up: readonly number[]) => {
+  const ship = (p: readonly number[], fwd: readonly number[], up: readonly number[], jet: F35Pose = pose) => {
     const left = [up[1]! * fwd[2]! - up[2]! * fwd[1]!, up[2]! * fwd[0]! - up[0]! * fwd[2]!, up[0]! * fwd[1]! - up[1]! * fwd[0]!];
     return {
       id: "f35" as const,
       rel: cam([0, 1, 2].map((k) => p[k]! - E.p0[k]!)),
       axes: [n(cam(left)), n(cam(up)), n(cam(fwd))] as [Vec3, Vec3, Vec3],
-      jet: pose,
+      jet,
       hidden: false,
     };
   };
-  // (ours flying, and those shot down falling to their crash)
-  const out = (Wg?.list ?? [])
+  // (ours flying, and those shot down falling to their crash — an A320 drawn as the traffic's are: its rig, its livery)
+  const now = performance.now() / 1000;
+  const out: ({ id: "f35"; rel: Vec3; axes: [Vec3, Vec3, Vec3]; jet: F35Pose; hidden: boolean } | TrafficInstance)[] = (Wg?.list ?? [])
     .filter((w) => w.alive || fallingW(w))
     .map((w) => {
       const A = poseOf(w);
-      return ship(A.p, A.fwd, A.up);
+      if (typeOf(w) === "a320") return airlinerInstance(linerCraft(w, A), E, now, true);
+      return ship(A.p, A.fwd, A.up, memberPose(`own:${w.k}`, w.alive ? w.vis : null, !!w.jet.gnd, w.jet.V));
     });
   // (the room's others': carried on from their last sample — a second at most —, drawn smoothed: the place carried
   // on by its velocity frame to frame and eased onto each new sample's over a quarter second, the attitude eased so;
   // a sample's step — 20 a second, the network's jitter — no longer a jump)
-  const now = performance.now() / 1000;
   const live = new Set<string>();
   for (const [slot, R] of this.remoteWings) {
     const age = Math.min(now - R.at, 1);
@@ -803,11 +949,147 @@ function wingShips(this: CameraController): { id: "f35"; rel: Vec3; axes: [Vec3,
         S.u = n(S.u.map((x, k) => x + (w.u[k]! - x) * b) as Vec3);
         S.t = now;
       }
-      out.push(ship(S.p, S.f, S.u));
+      // (an A320 of his air fleet: drawn as the traffic's airliners are — its rig, its livery)
+      const V = visRead(w.s);
+      if (w.t === "a320") out.push(airlinerInstance(remoteLiner(key, w.cs ?? "", S.p, w.v, S.f, S.u, V), E, now, true));
+      else
+        out.push(
+          ship(S.p, S.f, S.u, memberPose(`rwg:${key}`, w.x ? null : V, !!V && V.gear > 0.9 && geoOf(S.p).agl < 4, Math.hypot(...w.v))),
+        );
     }
   }
   for (const k of drawn.keys()) if (!live.has(k)) drawn.delete(k);
   return out;
+}
+
+/**
+ * An AI A320 of the fleet as the traffic's presentation reads an airliner (its rig, livery, gear, lights — traffic.ts):
+ * its place (the plain mesh's origin 3.22 m over its wheels, the AI's 1.74 m — vessels.ts), its attitude, its phase.
+ */
+export function linerCraft(w: Wingman, A = poseOf(w)): TrafficCraft {
+  const J = w.jet;
+  const up = A.up;
+  const right = [A.fwd[1]! * up[2]! - A.fwd[2]! * up[1]!, A.fwd[2]! * up[0]! - A.fwd[0]! * up[2]!, A.fwd[0]! * up[1]! - A.fwd[1]! * up[0]!];
+  const g = geoOf(A.p);
+  const lift = 3.22 - AI_PROFILES.a320.gear;
+  const U = A.p.map((x) => x / Math.hypot(...A.p));
+  const vs = dot(A.v, U);
+  return {
+    provenance: "synthetic",
+    id: `wing:${w.k}`,
+    cs: w.cs ?? "",
+    reg: "",
+    type: "A320",
+    mesh: "a320t",
+    len: 37.57,
+    span: 35.8,
+    p: A.p.map((x, i) => x + up[i]! * lift),
+    v: A.v,
+    fwd: A.fwd,
+    up,
+    right,
+    alt: g.alt,
+    msl: g.alt,
+    gnd: !!J.gnd,
+    bank: J.phi,
+    age: 0,
+    over: Math.max(0, g.agl - AI_PROFILES.a320.gear),
+    alpha: J.alpha,
+    pitch: Math.asin(Math.max(-1, Math.min(1, dot(A.fwd, U)))),
+    sinceTd: Number.NaN,
+    phase: J.gnd ? "taxi" : vs > 4 ? "climb" : vs < -4 ? (J.gearDown ? "approach" : "descent") : "cruise",
+    gear: w.vis?.gear ?? (J.gearDown || J.gnd ? 1 : 0),
+    gearWanted: J.gearDown || J.gnd ? 1 : 0,
+    runway: null,
+    landing: null,
+    ...(w.vis ? { cfg: linerCfg(w.vis) } : {}),
+  };
+}
+
+/** An airliner's configuration from what it shows (its flap lever by its flaps, its N1 by its throttle, its landing lights). */
+const linerCfg = (v: MemberVis) => ({
+  flapLever: Math.round(v.flaps * 4),
+  n1: Math.round(20 + 80 * v.throttle),
+  spoil: v.brake,
+  lights: (v.lights & LIGHT.LANDING) !== 0,
+});
+
+/** Each F-35 member's moving parts (f35/pose.ts — its gear, its surfaces, its nozzle's petals), by its key; from what it shows. */
+const jetPosers = new Map<string, { P: JetPoser; at: number }>();
+function memberPose(key: string, v: MemberVis | null | undefined, onGround: boolean, speed: number): F35Pose {
+  if (!v) return { ...restPose(), gear: onGround ? 1 : 0, canopy: 0 };
+  const now = performance.now() / 1000;
+  let J = jetPosers.get(key);
+  if (!J) jetPosers.set(key, (J = { P: new JetPoser(), at: now - 1 / 30 }));
+  const dt = Math.min(Math.max(now - J.at, 0), 0.25);
+  J.at = now;
+  if (jetPosers.size > 64) for (const [k, x] of jetPosers) if (now - x.at > 30) jetPosers.delete(k);
+  return {
+    ...J.P.step({
+      dt,
+      torque: [0, 0, 0],
+      rates: [v.pitch, v.yaw, v.roll],
+      throttle: v.throttle,
+      afterburner: v.boost > 1.01,
+      alpha: (v.alpha * Math.PI) / 180,
+      flaps: v.flaps,
+      brake: v.brake,
+      gear: v.gear,
+      comp: onGround ? [0.08, 0.08, 0.08] : [0, 0, 0],
+      onGround,
+      groundSpeed: onGround ? speed : 0,
+      steer: 0,
+      parked: onGround && speed < 0.5,
+    }),
+    canopy: 0,
+  };
+}
+
+/** Another player's AI A320 as the traffic's presentation reads an airliner (from its place as drawn, its velocity, nose, top). */
+function remoteLiner(
+  key: string,
+  cs: string,
+  p: readonly number[],
+  v: readonly number[],
+  f: readonly number[],
+  u: readonly number[],
+  vis: MemberVis | null,
+): TrafficCraft {
+  const g = geoOf(p);
+  const U = p.map((x) => x / Math.hypot(...p));
+  const vs = dot(v, U);
+  const lift = 3.22 - AI_PROFILES.a320.gear;
+  const right = [f[1]! * u[2]! - f[2]! * u[1]!, f[2]! * u[0]! - f[0]! * u[2]!, f[0]! * u[1]! - f[1]! * u[0]!];
+  return {
+    provenance: "synthetic",
+    id: `rwg:${key}`,
+    cs,
+    reg: "",
+    type: "A320",
+    mesh: "a320t",
+    len: 37.57,
+    span: 35.8,
+    p: p.map((x, i) => x + u[i]! * lift),
+    v: [...v],
+    fwd: [...f],
+    up: [...u],
+    right,
+    alt: g.alt,
+    msl: g.alt,
+    gnd: g.agl < AI_PROFILES.a320.gear + 0.5,
+    bank: Math.atan2(-dot(right, U), dot(u, U)),
+    age: 0,
+    over: Math.max(0, g.agl - AI_PROFILES.a320.gear),
+    alpha: 0,
+    pitch: Math.asin(Math.max(-1, Math.min(1, dot(f, U)))),
+    sinceTd: Number.NaN,
+    phase: vs > 4 ? "climb" : vs < -4 ? "descent" : "cruise",
+    gear: vis?.gear ?? 0,
+    gearWanted: vis && vis.gear > 0.5 ? 1 : 0,
+    runway: null,
+    landing: null,
+    ...(vis ? { cfg: linerCfg(vis) } : {}),
+  };
 }
 
 /** The others' AI wingmen as drawn (their smoothed place and attitude, when) — by their player's slot and number. */

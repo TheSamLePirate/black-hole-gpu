@@ -301,7 +301,10 @@ function pictureStep(this: CameraController, fix: RadarFix, radarOn: boolean) {
   });
   // (the TCAS — RD4 —: the transponders heard graded, TCAS II's way; the RAs inhibited low, and while refuelling — TA ONLY,
   // as the receiver sets it: the tanker's closing a few metres off called "Climb, climb!" through the contact)
-  const heard = this.picture.tracks.filter((T) => T.sensors & SENSOR.TCAS && T.side !== "dead");
+  // (our own flight's members — the AI wingmen, the air fleet's craft: PLAN-GUERRE-AAA W1 — not: in a formation the wingmen's
+  // transponders are on standby, the leader's alone answers; flown 40–150 m off by design, closing in a join or a take-over, they
+  // were called « Traffic, traffic » and given RAs. Still drawn and on the datalink.)
+  const heard = this.picture.tracks.filter((T) => T.sensors & SENSOR.TCAS && T.side !== "dead" && !T.id.startsWith("wng:"));
   // (TA ONLY held past the session's end until clear of the tanker — radar/tcas.ts aarTaOnly —: it ended a few
   // metres behind it)
   const hold = this.aarTaHold ?? null;

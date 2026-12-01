@@ -201,3 +201,12 @@ est passé loin de l'axe ou à court (`controller/computer.ts` approach). VOL-VA
 (`tests/entry-glide.test.ts`, 5/5). `apprendre-vaisseaux.e2e.test.ts` relancé sur kerr-mini après le changement : **9/9**, la leçon 8 posée à 0,23 m/s.
 **Ouvert** : aucune capture de la leçon refaite pour la page.
 
+
+## 2026-12-01 — Avions, leçon 12 : la flotte, l'A320 ajouté, changer d'avion en vol (écrite et volée par son e2e)
+
+Leçon 12 nouvelle (VOL-AVIONS partie I, apprendre-avions.html `#l12`) avec PLAN-GUERRE-AAA W1. **Revolé** :
+`war-fleet.e2e.test.ts` sur ce Mac (1 pass, 160 s) — l'A320 ajouté tient sa place (< 80 m), Deux incarné à 9 m de sa pose
+(ΔV 0,03 m/s), l'A320 puis le F-35 quitté incarnés à 0,0 m (ΔV 0), l'appareil quitté à ≤ 11 m de là où était le pilote, tous vivants,
+formation revenue après chaque échange. Une capture gardée (`docs/progress/guerre/w1/w1-formation.jpg`, le plafond de 700 Mo de binaires) ; les autres hors du dépôt. **Ouvert** : la recette passe par `__bh`, pas par les
+clics de la roue ; `apprendre-avions.e2e.test.ts` ne vole pas encore la leçon 12 ; l'A320 incarné sans tenue est monté de 3 000 à
+3 593 m pendant l'escorte (pas d'AP engagé par la recette).

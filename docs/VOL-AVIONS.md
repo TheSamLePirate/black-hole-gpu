@@ -647,6 +647,32 @@ chacune avec son schéma, ses étapes chiffrées et ses erreurs courantes.
 « Atterrissage » et « Approche ILS » ; passer en Réaliste ; le F-35B (stationnaire), le F-35C (porte-avions) ;
 l'A320.
 
+## Leçon 12 — La flotte : un A320 avec vous, changer d'avion en vol
+
+*(Depuis le 1ᵉʳ décembre 2026 — [PLAN-GUERRE-AAA](PLAN-GUERRE-AAA.md) W1.)* En F-35 ou en A320, **en vol**, Tab maintenu ›
+**Flotte** :
+
+- **Ajouter un A320** (ou **un F-35**) : l'appareil rejoint la formation à la place suivante (Cinq, Six…), piloté par l'IA
+  sur son propre modèle de vol — l'A320 garde ses limites d'avion de ligne (2,5 g, 33° d'inclinaison) et vole trois fois
+  plus loin qu'un F-35, à cause de son envergure. Il porte un indicatif (AFR105…). Il reste avec vous même si vous
+  réglez les ailiers IA à zéro.
+- **Incarner …** : vous passez aux commandes de cet appareil, là où il est, à sa vitesse, avec sa manette et son train ;
+  l'IA reprend **votre** avion à sa place exacte, dans la place de la formation que vous quittez. Tous les appareils
+  continuent d'exister. Les ailiers suivent toujours le chef : c'est vous, que vous soyez en F-35 ou en A320.
+- Les tenues (altitude, cap, vitesse) **ne suivent pas** : au changement, l'avion est en pilotage manuel — le F-35 et
+  l'A320 gardent leur trajectoire manche au neutre ; réengagez les tenues (« ' », ⇧').
+- Au sol, l'incarnation est refusée (en vol seulement, pour l'instant).
+- **Avec un A320 dans la formation, menez-la à sa vitesse** : sous sa VMO (350 kt indiqués) — 170 m/s à 3 000 m (≈ 285 kt
+  indiqués) va bien. Plus vite, l'A320 incarné cabre de lui-même (protection de grande vitesse) et son pilote automatique,
+  engagé à ce moment, garde la montée.
+- **Le TCAS ignore votre propre flotte** : comme dans une vraie patrouille (seul le leader répond, les ailiers ont leur
+  transpondeur en veille), vos ailiers et les appareils de la flotte ne déclenchent ni « Traffic, traffic » ni RA, même en
+  se rapprochant pendant une jonction ou un échange ; ils restent affichés par la liaison de données. Les autres avions restent
+  surveillés.
+
+**Par `__bh`** : `__bh.camera.fleetAdd("a320")`, `__bh.camera.fleetMembers()`, `__bh.camera.possess(k)` ([BH-API](BH-API.md)) ;
+e2e : `war-fleet.e2e.test.ts`.
+
 ## Vérifié en jeu
 
 Les recettes de ce cours ont été volées telles quelles par l'e2e `tests/e2e/apprendre-avions.e2e.test.ts`
@@ -676,7 +702,7 @@ main, la catapulte et les brins du F-35C, la navigation (leçon 9), le démarrag
 | `f35` | F-35B (défaut) ou F-35C (`settings.f35Variant`: `"B"` \| `"C"` ; **pas de F-35A**) | aérodynamique maison (boîte newtonienne, aile en deux moitiés, dérive, **tables de haute incidence**) + moteur F135 + loi de chasseur de `pilot.ts` | `vessels.ts` (`f35`), `f35/variant.ts` (le C modifie `VESSELS.f35`) |
 | `a320` | A320-214 | coefficients **JSBSim** du modèle A320-family de FlightGear (GPL v2) évalués comme JSBSim, branchés par `AERO_MODELS.a320` ; FADEC ; lois Airbus (`a320/fbw.ts`) ; FMGC ; systèmes JSBSim + Nasal portés | `vessels.ts` (`a320`), `src/a320/*` |
 | `ranger` | le vaisseau ailé | aérodynamique générique + fusée ; vole avec la loi avion (`isPlane`) | [VOL-VAISSEAUX.md](VOL-VAISSEAUX.md) |
-| ailiers IA | `AiJet` (`game/aijet.ts`) | point matériel sur l'ECEF WGS84, aéro et F135 du F-35 ; +7/−2 g, α 25°, rotation à 70 m/s | `controller/wingmen.ts` |
+| ailiers IA et flotte | `AiJet` (`game/aijet.ts`, profils `AI_PROFILES`) | point matériel sur l'ECEF WGS84 ; **F-35** : aéro et F135 du F-35, +7/−2 g, α 25°, rotation à 70 m/s ; **A320** (depuis le 1ᵉʳ déc. 2026, PLAN-GUERRE-AAA W1) : aéro JSBSim (`a320Forces`) et CFM56, +2,5/−1 g, 33° d'inclinaison tenue, 15°/s de roulis, α 14°, sans postcombustion ; un avion de ligne d'une autre famille vole ce profil mis à l'échelle de sa masse (`massScale`) ; `thrustShare` (part de poussée restante, dégâts W4) | `controller/wingmen.ts`, `controller/airfleet.ts` |
 | cibles de combat | drones, chasseurs, avions de ligne, le ravitailleur TEXACO 11 | cinématiques, dans le repère plat E/N/U du combat | `game/combat.ts` |
 | trafic aéroport | ADS-B lissé sur une chronologie commune ; activité complémentaire identifiée | profils visuels par famille, vent réel estimé en altitude, crabe/décrabage, contact et roulage sur le réseau ; silhouettes A320/CRJ de substitution | `controller/traffic.ts`, `traffic/profile.ts`, `traffic/airport-activity.ts` |
 

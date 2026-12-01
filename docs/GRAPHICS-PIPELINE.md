@@ -1438,6 +1438,15 @@ pas — le cache du pilote répond en ~45 ms ; il faut une branche vivante sur u
   maillage (`assets/a320/a320.bin`, 107 449 triangles, cartes KTX2) demandé au premier avion proche, l'avion simple
   (`a320t`, champ `alt`) dessiné en attendant (`combatShips`). Coût CPU sous bun (200 avions, 4 pistes de SFO) : +0,15 à
   0,25 ms médiane par image contre `main` (ce Mac, A/B intercalé, charge partagée).
+- **Simulation → rendu, la flotte aérienne** (1ᵉʳ déc. 2026, [PLAN-GUERRE-AAA](PLAN-GUERRE-AAA.md) W1) : les A320 pilotés par l'IA
+  dans la formation (`controller/wingmen.ts` `wingShips`) sont donnés dans `combatOthers` comme le trafic — un `TrafficCraft`
+  synthétique (`linerCraft`) passé à `airlinerInstance` (`controller/traffic.ts`, factorisé de `trafficShips`) : l'A320 du jeu et
+  son gréement, toujours gréé (hors du compte `TRAFFIC_RIG.max` du trafic), même passe E12, mêmes emplacements `JET_SLOTS`. Aucune
+  passe, cible ni pipeline nouveau ; coût non mesuré. Le même jour, **ce que chaque membre montre** (`MemberVis`) : les F-35 IA ne
+  sont plus dessinés au repos (train rentré, gouvernes neutres) mais par leur propre `JetPoser` (train qui sort en 6 s, gouvernes,
+  volets, pétales de tuyère — `memberPose`), les A320 IA par `TrafficCraft.cfg` (levier de volets, N1, spoilers, phares) au lieu de
+  la configuration devinée par la phase ; les ailiers d'un autre joueur de même (événement `wng`, champ `s`). Même passe E12 ; coût non
+  mesuré.
   **Train, livrées, ombres du trafic (24 nov. 2026, branche d'agent)** — toujours dans E12/E12a, sans passe ni pipeline
   nouveaux : (1) **le train des maillages simples** (`a320t`, `crj900`) — ils n'en montraient aucun (l'A320 fourni construit
   train rentré, celui du CRJ coupé par `build-airliners.ts`) — est celui de l'A320 FlightGear du jeu, cuit dans leurs `.bin`

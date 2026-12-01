@@ -5,8 +5,10 @@
 // the flight path (the incidence driven to give it, within the law's limits), the autothrottle's speed. A point
 // of mass with its attitude made of its velocity, its incidence and its bank; fixed to the Earth [m, m/s]. Pure.
 
-import { aeroForces, airAt, type Atmosphere, type V3 } from "../aero";
-import { dryThrust, F135, fuelFlow, wetThrust } from "../f35/engine";
+import { type AeroConfig, aeroForces, airAt, type Atmosphere, type V3 } from "../aero";
+import { restSurfaces } from "../a320/aero";
+import { CFM56_PAIR } from "../a320/engine";
+import { dryThrust, F135, fuelFlow, type TurbofanDef, wetThrust } from "../f35/engine";
 import { cartToGeodetic, WGS84_A, WGS84_F } from "../system/ellipsoid";
 import { VESSELS } from "../vessels";
 import { Autothrottle, JET } from "./jet";
@@ -49,6 +51,66 @@ export const AIJET = {
   sinkMax: 4,
 } as const;
 
+/**
+ * An AI craft's type (docs/PLAN-GUERRE-AAA.md, W1): the law's limits, its wheels, its engine — the F-35's (AIJET) or the
+ * A320's (Airbus's normal law: +2.5 / −1 g, 33° of bank held, 15°/s of roll; its CFM56s; its own JSBSim aerodynamics —
+ * a320/aero.ts). An airliner of another family flies the A320's, scaled to its mass (Sam, 1 Dec 2026).
+ */
+export interface AiProfile {
+  id: "f35" | "a320";
+  nMax: number;
+  nMin: number;
+  alphaMax: number;
+  alphaMin: number;
+  pMax: number;
+  /** the bank it is flown to at most by the holds [rad] */
+  bankMax: number;
+  kN: number;
+  kGamma: number;
+  kPhi: number;
+  gear: number;
+  muRoll: number;
+  muBrake: number;
+  steer: number;
+  alphaRot: number;
+  rotRate: number;
+  sinkMax: number;
+  engine: TurbofanDef;
+  /** an afterburner */
+  ab: boolean;
+  /** its cruise and approach speeds [m/s] (the holds') */
+  cruise: number;
+  approach: number;
+}
+
+export const AI_PROFILES: Record<AiProfile["id"], AiProfile> = {
+  f35: { id: "f35", ...AIJET, bankMax: 75 * D, engine: F135, ab: true, cruise: 230, approach: 75 },
+  a320: {
+    id: "a320",
+    nMax: 2.5,
+    nMin: -1,
+    alphaMax: 14 * D,
+    alphaMin: -4 * D,
+    pMax: 15 * D,
+    bankMax: 33 * D,
+    kN: 0.25,
+    kGamma: 0.8,
+    kPhi: 1.5,
+    // (the wheels 1.74 m under its belly — the craft's origin: vessels.ts)
+    gear: 1.74,
+    muRoll: 0.02,
+    muBrake: 0.35,
+    steer: 4 * D,
+    alphaRot: 8 * D,
+    rotRate: 3 * D,
+    sinkMax: 3,
+    engine: CFM56_PAIR,
+    ab: false,
+    cruise: 230,
+    approach: 70,
+  },
+};
+
 /** The commands: the bank [rad], the flight path angle [rad], the speed [m/s] (the autothrottle's), the
  *  afterburner wanted. */
 export interface AiCmd {
@@ -79,17 +141,42 @@ export class AiJet {
   /** on the ground (its heading [rad]; null: flying); touched the ground too hard or off a runway: crashed */
   gnd: { hdg: number } | null = null;
   crashed = false;
+  /** its type's law, wheels and engine; its mass's scale (an airliner of another family on the A320's — W1) */
+  readonly prof: AiProfile;
+  massScale = 1;
+  /** its configuration: the gear down, the flaps 0…1 (the A320's slats and flaps — its approach's) */
+  gearDown = false;
+  flap = 0;
+  /** the thrust's share each engine still gives (W4's damage: an engine out → 0); the A320's two, the F-35's one */
+  thrustShare = 1;
   private athr = new Autothrottle();
 
-  constructor(p: readonly number[], v: readonly number[], fuel = VESSELS.f35.fuelKg ?? 6000) {
+  constructor(p: readonly number[], v: readonly number[], fuel?: number, profile: AiProfile = AI_PROFILES.f35) {
     this.p = [...p];
     this.v = [...v];
-    this.fuel = fuel;
+    this.prof = profile;
+    this.fuel = fuel ?? VESSELS[profile.id].fuelKg ?? 6000;
   }
 
   get mass() {
-    const V = VESSELS.f35;
-    return V.mass - (V.fuelKg ?? 0) + Math.max(this.fuel, 0);
+    const V = VESSELS[this.prof.id];
+    return (V.mass - (V.fuelKg ?? 0)) * this.massScale + Math.max(this.fuel, 0);
+  }
+
+  /** the air's forces on it (ship frame: x its left, y its top, z its nose) — its own type's aerodynamics */
+  private forces(vs: V3, air: ReturnType<typeof airAt>, agl?: number) {
+    const cfg: AeroConfig = { gear: this.gearDown || !!this.gnd, flaps: this.flap, agl };
+    if (this.prof.id === "a320") {
+      const S = restSurfaces();
+      S.gear = this.gearDown || this.gnd ? 1 : 0;
+      S.slat = 22 * Math.min(this.flap * 2, 1) + 5 * Math.max(this.flap * 2 - 1, 0);
+      S.flap = 40 * this.flap;
+      cfg.a320 = S;
+    }
+    const out = aeroForces(VESSELS[this.prof.id].aero, vs, air, [0, 0, 0], cfg);
+    // (a heavier airliner on the A320's: its wing as much bigger — its loading, its speeds the same)
+    if (this.massScale !== 1) for (let k = 0; k < 3; k++) out.F[k] = out.F[k]! * this.massScale;
+    return out;
   }
 
   /** its altitude over the sea [m] (the WGS84 ellipsoid's — CLAUDE.md) */
@@ -146,6 +233,7 @@ export class AiJet {
   /** On its wheels: steered to its heading, its thrust against the drag and the wheels' friction (the brakes'),
    *  rotated past its speed; airborne once its lift carries it. */
   private roll(dt: number, cmd: AiCmd, atm: Atmosphere | null | undefined, ground?: Ground) {
+    const P = this.prof;
     const G0 = this.gnd!;
     const L = enu(this.p);
     const air = airAt(atm, ground ? ground(this.p).alt : this.h);
@@ -153,85 +241,82 @@ export class AiJet {
     this.mach = V / air.a;
     this.q = 0.5 * air.rho * V * V;
     const m = this.mass;
-    G0.hdg += clamp(wrap((cmd.gHdg ?? G0.hdg) - G0.hdg), -AIJET.steer * dt, AIJET.steer * dt);
+    G0.hdg += clamp(wrap((cmd.gHdg ?? G0.hdg) - G0.hdg), -P.steer * dt, P.steer * dt);
     this.phi = 0;
-    this.alpha = cmd.rotate ? Math.min(this.alpha + AIJET.rotRate * dt, AIJET.alphaRot) : Math.max(this.alpha - AIJET.rotRate * dt, 0);
+    this.alpha = cmd.rotate ? Math.min(this.alpha + P.rotRate * dt, P.alphaRot) : Math.max(this.alpha - P.rotRate * dt, 0);
     const d = [0, 1, 2].map((k) => L.E[k]! * Math.sin(G0.hdg) + L.N[k]! * Math.cos(G0.hdg));
     this.v = scale(d, V);
     const A = this.axes();
     const left = scale(A.right, -1);
-    const out = aeroForces(VESSELS.f35.aero, [dot(this.v, left), dot(this.v, A.up), dot(this.v, A.fwd)] as V3, air);
+    const out = this.forces([dot(this.v, left), dot(this.v, A.up), dot(this.v, A.fwd)] as V3, air);
     const Fw = [0, 1, 2].map((k) => left[k]! * out.F[0] + A.up[k]! * out.F[1] + A.fwd[k]! * out.F[2]);
     const lift = dot(Fw, L.U);
     const drag = -dot(Fw, d);
     const sigma = air.rho / 1.225;
-    const dry = dryThrust(F135, this.mach, sigma);
-    const wet = wetThrust(F135, this.mach, sigma);
+    const dry = this.thrustShare * dryThrust(P.engine, this.mach, sigma);
+    const wet = this.thrustShare * wetThrust(P.engine, this.mach, sigma);
     // (the take-off's run: full power at once — the autothrottle's eased acceleration is a cruise's)
     this.throttle = cmd.brake
       ? 0
       : cmd.spd > V + 60
-        ? Math.min(1, this.throttle + dt / F135.spool)
+        ? Math.min(1, this.throttle + dt / P.engine.spool)
         : this.athr.step(this.throttle, V, cmd.spd, dry / m, dt);
-    const wantAb = !cmd.brake && (cmd.ab ?? false);
-    this.ab = clamp(this.ab + (wantAb ? 1 : -1) * (dt / F135.light), 0, 1);
+    const wantAb = P.ab && !cmd.brake && (cmd.ab ?? false);
+    this.ab = clamp(this.ab + (wantAb ? 1 : -1) * (dt / (P.engine.light || 1)), 0, 1);
     const T = this.fuel > 0 ? this.throttle * dry + this.ab * (wet - dry) : 0;
-    this.fuel -= fuelFlow(F135, T, dry, sigma, this.mach) * dt;
+    this.fuel -= fuelFlow(P.engine, T, dry, sigma, this.mach) * dt;
     const W = m * G;
-    const fric = (cmd.brake ? AIJET.muBrake : AIJET.muRoll) * Math.max(W - lift, 0);
+    const fric = (cmd.brake ? P.muBrake : P.muRoll) * Math.max(W - lift, 0);
     const Vn = Math.max(0, V + ((T * Math.cos(this.alpha) - drag - (V > 0.1 ? fric : 0)) / m) * dt);
     this.v = scale(d, Vn);
     for (let k = 0; k < 3; k++) this.p[k] = this.p[k]! + this.v[k]! * dt;
     // (kept on its wheels over the ground)
     if (ground) {
-      const r = len(this.p) - (ground(this.p).agl - AIJET.gear);
+      const r = len(this.p) - (ground(this.p).agl - P.gear);
       this.p = scale(unit(this.p), r);
     }
     // (its lift past its weight, rotated: airborne)
-    if (lift > W * 1.02 && this.alpha > AIJET.alphaRot * 0.6) {
+    if (lift > W * 1.02 && this.alpha > P.alphaRot * 0.6) {
       this.gnd = null;
       this.v = [0, 1, 2].map((k) => this.v[k]! + L.U[k]! * 1);
     }
   }
 
   private sub(dt: number, cmd: AiCmd, atm: Atmosphere | null | undefined, ground?: Ground) {
+    const P = this.prof;
     const air = airAt(atm, ground ? ground(this.p).alt : this.h);
     const V = this.V;
     this.mach = V / air.a;
     this.q = 0.5 * air.rho * V * V;
     const m = this.mass;
     // the bank: towards its command at the roll rate the law allows (less in thin, slow air)
-    const pMax = AIJET.pMax * clamp(this.q / 20_000, 0.15, 1);
-    this.phi += clamp(AIJET.kPhi * wrap(cmd.bank - this.phi), -pMax, pMax) * dt;
+    const pMax = P.pMax * clamp(this.q / 20_000, 0.15, 1);
+    this.phi += clamp(P.kPhi * wrap(cmd.bank - this.phi), -pMax, pMax) * dt;
     // the load asked: the flight path's (its turn in the vertical, the weight's share) over the bank's cosine
     const g = this.gamma();
-    const nCmd = clamp(
-      (Math.cos(g) + (V / G) * AIJET.kGamma * (cmd.gamma - g)) / Math.max(Math.cos(this.phi), 0.15),
-      AIJET.nMin,
-      AIJET.nMax,
-    );
+    const nCmd = clamp((Math.cos(g) + (V / G) * P.kGamma * (cmd.gamma - g)) / Math.max(Math.cos(this.phi), 0.15), P.nMin, P.nMax);
     // the air's forces at the incidence now (the ship's frame: x its left, y its top, z its nose)
     const A = this.axes();
     const left = scale(A.right, -1);
     const vs = [dot(this.v, left), dot(this.v, A.up), dot(this.v, A.fwd)] as V3;
-    const out = aeroForces(VESSELS.f35.aero, vs, air);
+    const out = this.forces(vs, air);
     const Fw = [0, 1, 2].map((k) => left[k]! * out.F[0] + A.up[k]! * out.F[1] + A.fwd[k]! * out.F[2]);
     // (the load: the force across the flight path, upwards in the wings' frame)
     const u = unit(this.v);
     const lift = unit(cross(cross(u, A.up), u));
     this.n = dot(Fw, lift) / (m * G);
     // the incidence driven to give the load asked
-    this.alpha = clamp(this.alpha + AIJET.kN * (nCmd - this.n) * dt, AIJET.alphaMin, AIJET.alphaMax);
+    this.alpha = clamp(this.alpha + P.kN * (nCmd - this.n) * dt, P.alphaMin, P.alphaMax);
     // the engine: the autothrottle's throttle, the afterburner past the dry engine's full
     const sigma = air.rho / 1.225;
-    const dry = dryThrust(F135, this.mach, sigma);
-    const wet = wetThrust(F135, this.mach, sigma);
+    const dry = this.thrustShare * dryThrust(P.engine, this.mach, sigma);
+    const wet = this.thrustShare * wetThrust(P.engine, this.mach, sigma);
     const aFull = dry / m;
     this.throttle = this.athr.step(this.throttle, V, cmd.spd, aFull, dt);
-    const wantAb = cmd.ab ?? (this.throttle >= 0.98 && cmd.spd - V > 8);
-    this.ab = clamp(this.ab + (wantAb ? 1 : -1) * (dt / F135.light), 0, 1);
+    const wantAb = P.ab && (cmd.ab ?? (this.throttle >= 0.98 && cmd.spd - V > 8));
+    this.ab = clamp(this.ab + (wantAb ? 1 : -1) * (dt / (P.engine.light || 1)), 0, 1);
     const T = this.fuel > 0 ? this.throttle * dry + this.ab * (wet - dry) : 0;
-    this.fuel -= fuelFlow(F135, T, dry, sigma, this.mach) * dt;
+    this.fuel -= fuelFlow(P.engine, T, dry, sigma, this.mach) * dt;
     // gravity (toward the centre, by the distance)
     const r = len(this.p);
     const gv = scale(unit(this.p), -GM / (r * r));
@@ -242,11 +327,11 @@ export class AiJet {
     }
     // (the ground reached: on its wheels if gently — a landing —, else crashed)
     if (ground) {
-      const above = ground(this.p).agl - AIJET.gear;
+      const above = ground(this.p).agl - P.gear;
       if (above < 0) {
         const U = unit(this.p);
         const sink = -dot(this.v, U);
-        if (sink < AIJET.sinkMax && Math.abs(this.phi) < 15 * D) {
+        if (sink < P.sinkMax && Math.abs(this.phi) < 15 * D) {
           this.gnd = { hdg: headingOf(this.p, this.v) };
           this.p = scale(U, len(this.p) - above);
           this.v = [0, 1, 2].map((k) => this.v[k]! + U[k]! * sink);

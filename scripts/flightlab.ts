@@ -3,6 +3,10 @@
 //
 //   bun scripts/flightlab.ts list [--only <re>] [--tags a,b] [--shard i/n]
 //   bun scripts/flightlab.ts run  [--only <re>] [--tags a,b] [--shard i/n] [--port 4711] [--out <dir>] [--retries n] [--over 3]
+//                                  [--realtime]   (the flights in the page's own frame loop, at the wall's pace — default: the
+//                                                  accelerated sim, fixed steps with the page frozen)
+//                                  [--no-cinema]  (real time: not filmed — by default a real-time flight is filmed by the director,
+//                                                  tests/e2e/lib/director.ts: shots cut on its events, <scenario>/film/film.mp4)
 //   bun scripts/flightlab.ts ctl  [--host kerr-mini] [--port 4711] status | shot [label] [--to file.png] | eval <js>
 //                                  | pause | resume | skip | abort | note <text>
 //   bun scripts/flightlab.ts report <dir>        (the charts and the index written again from a campaign's folder)
@@ -21,6 +25,7 @@ import { hostname } from "node:os";
 import { campaignReport, scenarioReport } from "../tests/flight/lib/charts";
 import { Lab, type Event, type Sample } from "../tests/flight/lib/lab";
 import { quality } from "../tests/flight/lib/quality";
+import { buildReplay } from "../tests/flight/lib/replay";
 import { SCENARIOS, type Scenario } from "../tests/flight/scenarios/index";
 import { stopServer } from "../tests/e2e/lib/app";
 import { LAB_DIR } from "./lib/chrome-lock";
@@ -93,6 +98,10 @@ async function run() {
   // (a scenario over this many times its estimate is ended — an await that never settles must not hold the
   // campaign, its Chrome and the machine's lock: --over 3, at least 5 min)
   const over = Number(val("over") ?? 3);
+  // (real time — Sam, 1 Dec 2026 —: each phase flown live; its time limit four times the accelerated one's)
+  const realtime = argv.includes("--realtime");
+  const cinema = realtime && !argv.includes("--no-cinema");
+  if (realtime) console.log("flight lab: real time — the flights in the page's own loop (slower; --realtime off: the accelerated sim)");
   // (the control port asked, or the next free one: two campaigns on one Mac no longer collide — the monitor
   // finds each through its registration)
   const want = Number(val("port") ?? 4711);
@@ -161,6 +170,25 @@ async function run() {
             events: state.events.slice(-12).map((e) => `${Math.round(e.t)}s ${e.kind} ${e.text}`),
             T: state.T,
           });
+        // (the flight under way replayed — the dashboard's live 3D, ui/replay.ts —: its craft and the samples and events from
+        // those it already has; a new scenario: from the start)
+        case "/replay": {
+          if (!state.lab || !state.current) return json({ id: null });
+          const R = buildReplay(state.lab.o.dir);
+          const from = Math.max(0, Number(u.searchParams.get("from") ?? 0) || 0);
+          const efrom = Math.max(0, Number(u.searchParams.get("efrom") ?? 0) || 0);
+          return json({
+            id: state.current.id,
+            title: state.current.title,
+            origin: R.origin,
+            crafts: R.crafts,
+            bounds: R.bounds,
+            total: R.frames.length,
+            frames: R.frames.slice(from),
+            etotal: R.events.length,
+            events: R.events.slice(efrom),
+          });
+        }
         case "/shot": {
           if (!state.lab) return new Response("no flight", { status: 409 });
           const png = await state.lab.png();
@@ -190,7 +218,7 @@ async function run() {
           return json({ ok: true });
         }
       }
-      return new Response("status | shot | eval | pause | resume | skip | abort | note", { status: 404 });
+      return new Response("status | replay | shot | eval | pause | resume | skip | abort | note", { status: 404 });
     },
   });
   // (registered for scripts/lab-monitor.ts: found, then asked through its control server)
@@ -237,6 +265,8 @@ async function run() {
           dir,
           hash: sc.hash,
           tiles: sc.tiles,
+          realtime,
+          cinema,
           control: () => state.control,
           onSample: (T) => {
             state.T = T;
@@ -253,7 +283,7 @@ async function run() {
           },
         });
         state.lab = lab;
-        const limitMin = Math.max(sc.minutes * over, 5);
+        const limitMin = Math.max(sc.minutes * over, 5) * (realtime ? 4 : 1);
         let watchdog: Timer | undefined;
         const r = await Promise.race([
           sc.run(lab),
@@ -270,6 +300,9 @@ async function run() {
         await lab?.shot("error", true).catch(() => {});
       }
       const wallS = (Date.now() - state.started) / 1000;
+      // (the film closed — its last shot, the .mp4 made — before the summary)
+      const film = lab ? await lab.endFilm().catch((e) => (lab?.note("cinema", `film failed: ${e}`), null)) : null;
+      if (film) metrics = { ...metrics, film };
       if (lab) {
         await lab.saveGraphs().catch(() => {});
         // (how well it flew, whatever the scenario judged: the q_… measures)
@@ -310,7 +343,10 @@ async function run() {
         break;
       }
     }
-    writeFileSync(`${out}/summary.json`, `${JSON.stringify({ machine: MACHINE, rows, notes: state.notes }, null, 1)}\n`);
+    writeFileSync(
+      `${out}/summary.json`,
+      `${JSON.stringify({ machine: MACHINE, mode: realtime ? "realtime" : "accelerated", rows, notes: state.notes }, null, 1)}\n`,
+    );
     campaignReport(out, rows);
   }
   server.stop(true);

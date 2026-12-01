@@ -503,6 +503,30 @@ Poll it instead and fail fast on the first sign it is stuck — `tests/e2e/schoo
 
 ---
 
+### Filming a real-time flight — the director (`tests/e2e/lib/director.ts`, 1 Dec 2026)
+
+Sam's request (1 Dec 2026): « les e2e temps réel, rends les cinématiques en créant des beaux plans caméra — full cinematic, mode
+réalisateur, plans sélectionnés sur les événements » and « s'assurer de la faire en raster temps réel ». A test flown in real time can
+be filmed by a `Director` with the game's own cameras:
+
+- **Its shots**: the craft flown by the Director view (`shipMount: "director"` — `cine/brain.ts`: chase, orbit, pass, tracking, auto)
+  or its mounts (cockpit, chase, the orbit about it — `around` with yaw, pitch, distance); another craft (a wingman `wing:k`, an
+  airliner `trf:…`) by the free camera's subject views (chase, aboard, tower, around — `camera/subjectcam.ts`).
+- **Cut on events**: `cine.cue({ kind })` — `start` (establishing, wide), `join` (the newcomer, then the flight), `formed`,
+  `before-takeover` / `takeover` (the member about to be taken, the new cockpit, a fly-by, the craft left), `landed`, `lost`, `end`;
+  between events `cine.tick()` (call it each second or so) runs a varied playlist (held 7–12 s). `cine.members` names the craft
+  to show between events. `cine.aboard()` puts the pilot's own view back before any action that moves his craft (a take-over,
+  a placing).
+- **The film**: `cine.record()` starts DevTools' screencast — the page's **live frames, in the raster pipeline** (`earthPipeline`
+  set to `"raster"`, the page running; never `__bh.render`'s traced stills) —, `cine.stop()` writes `film.mp4` (ffmpeg, the frames
+  timed as they came, 30 images/s) and `cuts.json` (each cut: time, shot, why, the pipeline actually drawing — a cut not drawn in
+  raster is said in the log). Without ffmpeg the frames are kept.
+- **Where**: `E2E_FILM` (a folder); on kerr-mini, any folder under the tree comes back in `remote-results/<id>/artifacts/`. Films are
+  not committed (size): link them from the report, put a still in `docs/progress/` if it is to be kept.
+- **Off**: `E2E_CINEMA=0` (the test then waits for nothing more than its own steps). The flight lab films its real-time flights the
+  same way (docs/FLIGHTLAB.md, `--realtime`, `--no-cinema`).
+- First user: `war-fleet.e2e.test.ts`.
+
 ## 5. Exploring the page without writing a test
 
 The automation handle is documented in [BH-API.md](BH-API.md). To see it live:

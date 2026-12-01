@@ -129,6 +129,9 @@ export interface TrafficCraft {
   /** where it lands, made up through the gap in its reports (traffic/landing.ts): its runway's way, its touchdown [s,
    *  the traffic's clock] */
   landing: { way: Way; td: number } | null;
+  /** its configuration as its crew sets it, when known (an AI airliner of the air fleet — PLAN-GUERRE-AAA W1: its flap lever
+   *  0…4, its engines' N1 [%], its spoilers 0…1, its landing lights) — over the one guessed from its phase (trafficConfig) */
+  cfg?: { flapLever: number; n1: number; spoil: number; lights: boolean };
 }
 
 /** the turn rate kept at most [rad/s]; carried on at most [s] */
@@ -243,7 +246,7 @@ const fitBudget = new FitBudget(FIT_MS);
 const paths = new Map<string, { key: string; S: FlightPath; t: number[]; lat: number; lon: number; gnd: boolean[] }>();
 function pathOf(hist: readonly Plane[], rest: (q: Plane) => number, made = "", at = hist.at(-1)?.t ?? 0) {
   // Keep the accepted epoch and its future bracket; a predicted rollout must not evict the delayed approach.
-  let end = hist.findIndex((q) => q.t > at + 60);
+  const end = hist.findIndex((q) => q.t > at + 60);
   if (end >= 0) hist = hist.slice(0, end + 1);
   const n = hist.length;
   if (n < 2) return null;
@@ -933,6 +936,9 @@ export function trafficConfig(c: TrafficCraft): {
   nose: boolean;
   lights: boolean;
 } {
+  // (known — an AI airliner of the fleet, its own crew's —: as it is set)
+  if (c.cfg)
+    return { flapLever: c.cfg.flapLever, n1: c.cfg.n1, rev: 0, spoil: c.cfg.spoil, nose: c.gnd && c.alpha < 0.3 * D, lights: c.cfg.lights };
   const gs = Math.hypot(c.v[0]!, c.v[1]!, c.v[2]!);
   const since = Number.isFinite(c.sinceTd) ? c.sinceTd : Number.POSITIVE_INFINITY;
   const landing = c.phase === "landing";
@@ -1135,11 +1141,6 @@ function trafficShips(this: CameraController, view: CameraController = this): Tr
   if (!list.length) return [];
   const E = earthView(view);
   if (!E) return [];
-  const cam = (b: readonly number[]) => E.toCam(E.toHome(b as Vec3));
-  const n = (v: Vec3, k: number): Vec3 => {
-    const l = Math.hypot(...v) || 1;
-    return [(v[0] / l) * k, (v[1] / l) * k, (v[2] / l) * k];
-  };
   const now = this.trafficClock ? this.trafficClock() : (this.trafficT ?? Date.now() / 1000);
   const out: TrafficInstance[] = [];
   let rigged = 0;
@@ -1151,42 +1152,59 @@ function trafficShips(this: CameraController, view: CameraController = this): Tr
     12,
     list.find((c) => c.mesh && c.id === filmedId),
   )) {
-    const s = c.len / MESH[c.mesh!].len;
-    const plain = {
-      id: c.mesh!,
-      rel: cam([c.p[0]! - E.p0[0], c.p[1]! - E.p0[1], c.p[2]! - E.p0[2]]),
-      axes: [n(cam([-c.right[0]!, -c.right[1]!, -c.right[2]!]), s), n(cam(c.up), s), n(cam(c.fwd), s)] as [Vec3, Vec3, Vec3],
-    };
     const d = Math.hypot(c.p[0]! - E.p0[0], c.p[1]! - E.p0[1], c.p[2]! - E.p0[2]);
-    // (its gear as its phase wants it, its airline's colours by its callsign — the plain mesh's and the game's A320's alike)
-    const own = {
-      cast: c.gnd || c.over < CAST_OVER,
-      traffic: { gear: c.gear, livery: liveryOf(c.cs, c.reg), pose: trafficAnimation(c, now) },
-    };
     // (the one the airport view films: its rig whatever its distance — the tower's long lens, a final 8 km out: its flaps, its gear,
     // its lights moving; the renderer still shows the plain mesh when it is a few pixels on the image — PLAN-AEROPORT-AAA V15)
     const filmed = c.id === filmedId;
-    if (c.mesh === "a320t" && (filmed || (d < TRAFFIC_RIG.near && rigged < (this.trafficRigMax ?? TRAFFIC_RIG.max)))) {
-      if (!filmed) rigged++;
-      // (the game's A320 — its origin its belly, its wheels 1.59 m under it, the plain mesh's 3.9 m —, its rig)
-      const k = c.len / A320_LEN;
-      const down = (MESH.a320t.wheels * c.len) / MESH.a320t.len - A320_WHEELS * k;
-      out.push({
-        id: "a320",
-        rel: cam([0, 1, 2].map((i) => c.p[i]! - c.up[i]! * down - E.p0[i]!)),
-        axes: [n(cam([-c.right[0]!, -c.right[1]!, -c.right[2]!]), k), n(cam(c.up), k), n(cam(c.fwd), k)],
-        hidden: false,
-        far: true,
-        a320: trafficRig(c, now),
-        alt: plain,
-        uid: c.id,
-        ...own,
-      });
-      continue;
-    }
-    out.push({ ...plain, hidden: false, far: true, ...own });
+    const rig = c.mesh === "a320t" && (filmed || (d < TRAFFIC_RIG.near && rigged < (this.trafficRigMax ?? TRAFFIC_RIG.max)));
+    if (rig && !filmed) rigged++;
+    out.push(airlinerInstance(c, E, now, rig));
   }
   return out;
+}
+
+/**
+ * An airliner as the renderer draws it from the view `E` (its place and axes on the view's camera, scaled to its type's
+ * length): the plain mesh, or the game's A320 with its rig moving (`rig`: the A320's family near the view) — the traffic's,
+ * and the air fleet's AI A320s (controller/wingmen.ts, PLAN-GUERRE-AAA W1) drawn the same way.
+ */
+export function airlinerInstance(
+  c: TrafficCraft,
+  E: NonNullable<ReturnType<typeof earthView>>,
+  now: number,
+  rig: boolean,
+): TrafficInstance {
+  const cam = (b: readonly number[]) => E.toCam(E.toHome(b as Vec3));
+  const n = (v: Vec3, k: number): Vec3 => {
+    const l = Math.hypot(...v) || 1;
+    return [(v[0] / l) * k, (v[1] / l) * k, (v[2] / l) * k];
+  };
+  const s = c.len / MESH[c.mesh!].len;
+  const plain = {
+    id: c.mesh!,
+    rel: cam([c.p[0]! - E.p0[0], c.p[1]! - E.p0[1], c.p[2]! - E.p0[2]]),
+    axes: [n(cam([-c.right[0]!, -c.right[1]!, -c.right[2]!]), s), n(cam(c.up), s), n(cam(c.fwd), s)] as [Vec3, Vec3, Vec3],
+  };
+  // (its gear as its phase wants it, its airline's colours by its callsign — the plain mesh's and the game's A320's alike)
+  const own = {
+    cast: c.gnd || c.over < CAST_OVER,
+    traffic: { gear: c.gear, livery: liveryOf(c.cs, c.reg), pose: trafficAnimation(c, now) },
+  };
+  if (!rig) return { ...plain, hidden: false, far: true, ...own };
+  // (the game's A320 — its origin its belly, its wheels 1.59 m under it, the plain mesh's 3.9 m —, its rig)
+  const k = c.len / A320_LEN;
+  const down = (MESH.a320t.wheels * c.len) / MESH.a320t.len - A320_WHEELS * k;
+  return {
+    id: "a320",
+    rel: cam([0, 1, 2].map((i) => c.p[i]! - c.up[i]! * down - E.p0[i]!)),
+    axes: [n(cam([-c.right[0]!, -c.right[1]!, -c.right[2]!]), k), n(cam(c.up), k), n(cam(c.fwd), k)],
+    hidden: false,
+    far: true,
+    a320: trafficRig(c, now),
+    alt: plain,
+    uid: c.id,
+    ...own,
+  };
 }
 
 /** A label and its lights for the overlay: on the camera's axes [m] (x right, y up, z ahead). */

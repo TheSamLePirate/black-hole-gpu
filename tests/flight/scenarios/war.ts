@@ -1,0 +1,190 @@
+// The war mode's flights (docs/PLAN-GUERRE-AAA.md): the air fleet first (W1 — controller/airfleet.ts). An F-35 off Toulon with two AI
+// wingmen and an A320 added, the members taken over in turn (Two, the A320, the F-35 left), the formation flown at fixed steps between;
+// an A320 leading three F-35s for five minutes. Judged on the poses taken (the pilot put at the member's, at its speed), the craft
+// left (an AI member of its type where the pilot was), the formation's places held, every member alive. The telemetry carries the
+// fleet (`fleet`: each member's type, distance from its place, mode) and the craft flown (`vessel`); the report draws the fleet's
+// distances, the take-overs marked as `vessel` moments.
+import { HELD_JS } from "../../e2e/lib/held";
+import type { Lab } from "../lib/lab";
+import type { Scenario, Verdict } from "./helpers";
+
+type V = number[];
+const gap = (a: V, b: V) => Math.hypot(a[0]! - b[0]!, a[1]! - b[1]!, a[2]! - b[2]!);
+const speed = (v: V) => Math.hypot(v[0]!, v[1]!, v[2]!);
+const r1 = (x: number) => Math.round(x * 10) / 10;
+
+/** Over the sea south of Toulon, 3 000 m, east at 170 m/s (≈ 285 kt indicated: an A320 in the formation is held under its VMO of 350 kt — at 220 m/s its high-speed protection pitched it up into a climb its AP then held in V/S, 1 Dec 2026), in `craft`; its holds engaged where it flies (e2e/lib/held.ts: a few steps
+ *  first — the A320's AP1 refused 5 s after a placing, the F-35's holds before its first step); calm, noon. */
+async function place(lab: Lab, craft: "f35" | "a320", wingmen: number) {
+  await lab.js(`(() => {
+    Object.assign(__bh.settings, { vessel: "${craft}", flightMode: "plane", traffic: false, damage: false, weather: "fair", wind: 0,
+      sound: false, wingmen: 0, formShape: "diamond", formSpacing: "normal" });
+    return true;
+  })()`);
+  await lab.app.waitProgress(`__bh.fleet.active === "${craft}"`, `the ${craft}`);
+  await lab.js(`(__bh.game.setDate("2026-07-10T10:30:00Z"), true)`);
+  await lab.js(`(() => { __bh.freeze(true); __bh.game.flyAt(42.85, 5.95, 3000, 90, 170); return true; })()`);
+  await held(lab);
+  await lab.js(`(__bh.settings.wingmen = ${wingmen}, true)`);
+  await lab.ready("Toulon's sea and coast");
+}
+
+/** The holds engaged where the flown craft is (its altitude, track, ground speed) — checked: the autopilot and the autothrottle on. */
+async function held(lab: Lab) {
+  await lab.js(HELD_JS);
+  const on = await lab.js<{ ap: boolean; athr: boolean }>(`(() => { const c = __bh.camera, F = c.a320Fmgc, M = c.jetModes;
+    return __bh.fleet.active === "a320" ? { ap: !!F?.ap, athr: !!F?.athr } : { ap: M.alt !== null, athr: M.spd !== null }; })()`);
+  lab.note("note", `${on.ap && on.athr ? "✓" : "✗"} holds engaged: AP ${on.ap}, A/THR ${on.athr}`);
+  return on.ap && on.athr;
+}
+
+type Pose = { own: { type: string; p: V; v: V }; m: { type: string; p: V; v: V; alive: boolean } | null };
+
+/** Member k taken over in one page call — the poses read just before and just after it, no frame between (exact in real time as
+ *  in fixed steps): its answer, the pilot's and the member's poses before and after (fixed to the Earth [m, m/s]). */
+async function takeOver(lab: Lab, k: number) {
+  return lab.js<{ why: string | null; before: Pose; after: Pose }>(`(() => {
+    const read = () => { const o = __bh.camera.netOwn(), w = __bh.camera.wing?.list.find((x) => x.k === ${k});
+      return { own: { type: __bh.fleet.active, p: [...o.p], v: [...o.v] },
+        m: w ? { type: w.jet.prof.id, p: [...w.jet.p], v: [...w.jet.v], alive: w.alive } : null }; };
+    const before = read(); const why = __bh.camera.possess(${k}); const after = read();
+    return { why, before, after };
+  })()`);
+}
+
+/** The whole fleet in its places: every member alive within `m` [m] (fixed steps, 3 simulated minutes at most). */
+function formed(lab: Lab, m: number) {
+  return lab.fixed({ until: `!!T.fleet && T.fleet.every((w) => w.alive && w.dist < ${m})`, maxSim: 180, maxWall: 240, every: 15 });
+}
+
+export const WAR: Scenario[] = [
+  {
+    id: "war-fleet-possess",
+    title: "Air fleet — F-35, two wingmen and an A320 off Toulon; Two, the A320, then the F-35 left taken over",
+    tags: ["war", "fleet", "f35", "a320", "formation"],
+    minutes: 4,
+    tiles: true,
+    async run(lab): Promise<Verdict> {
+      const m: Record<string, unknown> = {};
+      const fails: string[] = [];
+      const check = (ok: boolean, what: string) => {
+        if (!ok) fails.push(what);
+        lab.note("note", `${ok ? "✓" : "✗"} ${what}`);
+      };
+      await place(lab, "f35", 2);
+      // (real time, filmed: the flight's opening shots, then the director's own between events)
+      await lab.cast(["wing:2", "wing:3"]);
+      await lab.cue({ kind: "start" });
+      await lab.hold(8);
+      const added = await lab.js<string | null>(`__bh.camera.fleetAdd("a320")`);
+      check(added === null, `the A320 added${added ? `: ${added}` : ""}`);
+      await lab.cast(["wing:2", "wing:3", "wing:5"]);
+      await lab.cue({ kind: "join", target: "wing:5" });
+      let e = await formed(lab, 80);
+      check(e.end === "until", `the formation with the A320 (${e.why})`);
+      await lab.cue({ kind: "formed" });
+      await lab.hold(10);
+      await lab.shot("formation-f35-lead", true);
+      // the take-overs, each followed by the formation held again
+      for (const [k, want, hold] of [
+        [2, "f35", 80],
+        [5, "a320", 120],
+        [5, "f35", 100],
+      ] as const) {
+        // (filmed: the member about to be taken, then the pilot's own view back before he moves)
+        await lab.cue({ kind: "before-takeover", target: `wing:${k}` });
+        await lab.hold(3);
+        await lab.aboard();
+        const { why, before, after } = await takeOver(lab, k);
+        await lab.cue({ kind: "takeover", left: `wing:${k}` });
+        const off = before.m ? gap(after.own.p, before.m.p) : Number.NaN;
+        const dV = before.m ? Math.abs(speed(after.own.v) - speed(before.m.v)) : Number.NaN;
+        const left = after.m ? gap(after.m.p, before.own.p) : Number.NaN;
+        const tag = `take-over ${k} → ${want}`;
+        lab.note(
+          "note",
+          `${tag}: ${r1(off)} m from its pose, ΔV ${r1(dV)} m/s; the ${after.m?.type} left ${r1(left)} m from the pilot's place`,
+        );
+        check(why === null && after.own.type === want, `${tag}${why ? `: ${why}` : ""}`);
+        check(off < 5 && dV < 1, `${tag}: put at its pose (${r1(off)} m, ΔV ${r1(dV)} m/s)`);
+        check(after.m?.type === before.own.type && left < 5, `${tag}: the craft left an AI ${after.m?.type} where he was (${r1(left)} m)`);
+        m[`${k}-${want}`] = { offM: r1(off), dVms: r1(dV), leftM: r1(left) };
+        check(await held(lab), `${tag}: the new craft's holds engaged`);
+        e = await formed(lab, hold);
+        check(e.end === "until", `${tag}: the formation held again (${e.why})`);
+        await lab.hold(12);
+        await lab.shot(`after-${k}-${want}`, true);
+      }
+      const name = await lab.js<string | null>(`__bh.camera.wing.list.find((w) => w.k === 5)?.cs ?? null`);
+      check(name === "AFR105", `the A320 keeps its callsign (${name})`);
+      m.fleet = lab.T.fleet;
+      return { ok: !fails.length, why: fails.length ? fails.join("; ") : "every take-over at its pose, the formation held", metrics: m };
+    },
+  },
+  {
+    id: "war-fleet-a320-lead",
+    title: "Air fleet — an A320 leading three F-35s for 5 min off Toulon (its AP holding), their places held",
+    tags: ["war", "fleet", "a320", "formation"],
+    minutes: 4,
+    tiles: true,
+    async run(lab): Promise<Verdict> {
+      await place(lab, "a320", 3);
+      await lab.cast(["wing:2", "wing:3", "wing:4"]);
+      await lab.cue({ kind: "start" });
+      const ap = await lab.js<boolean>(`!!__bh.camera.a320Fmgc?.ap && !!__bh.camera.a320Fmgc?.athr`);
+      if (!ap) return { ok: false, why: "the A320's AP1 and A/THR not engaged" };
+      const e0 = await formed(lab, 120);
+      if (e0.end !== "until") return { ok: false, why: `not formed: ${e0.why}` };
+      await lab.cue({ kind: "formed" });
+      // (five minutes held: the worst distance of each member from its place, sampled)
+      let worst = 0;
+      const e = await lab.fixed({
+        until: "false",
+        maxSim: 300,
+        maxWall: 400,
+        every: 30,
+        fail: "!T.fleet || T.fleet.some((w) => !w.alive)",
+      });
+      const tel = (await Bun.file(`${lab.o.dir}/telemetry.jsonl`).text())
+        .trim()
+        .split("\n")
+        .map(
+          (l) =>
+            JSON.parse(l) as {
+              fleet?: { dist: number; alive: boolean }[] | null;
+              air?: { aspeed?: number } | null;
+              alt?: number | null;
+              fmgc?: { ap?: boolean } | null;
+            },
+        );
+      let slow = Number.POSITIVE_INFINITY,
+        apLost = 0,
+        lo = Number.POSITIVE_INFINITY,
+        hi = Number.NEGATIVE_INFINITY;
+      for (const T of tel.slice(-300)) {
+        for (const w of T.fleet ?? []) if (w.alive) worst = Math.max(worst, w.dist);
+        if (typeof T.air?.aspeed === "number") slow = Math.min(slow, T.air.aspeed);
+        if (T.fmgc && !T.fmgc.ap) apLost++;
+        if (typeof T.alt === "number") (lo = Math.min(lo, T.alt * 1000)), (hi = Math.max(hi, T.alt * 1000));
+      }
+      await lab.shot("a320-lead-5min", true);
+      // (the leader flown as asked: its AP held throughout, its speed kept — not a slow drift the escort happens to follow)
+      // (its level held: 3 000 m within 150 m — the first runs climbed to 9 km in V/S, the escort following)
+      const ok = e.end === "cap" && worst < 150 && apLost === 0 && slow > 150 && lo > 2850 && hi < 3150;
+      return {
+        ok,
+        why: ok
+          ? `three F-35s within ${r1(worst)} m of their places for 5 min; the A320's AP held, ${Math.round(lo)}–${Math.round(hi)} m, airspeed ≥ ${r1(slow)} m/s`
+          : `${e.why}; worst ${r1(worst)} m; AP off in ${apLost} samples; least airspeed ${r1(slow)} m/s; ${Math.round(lo)}–${Math.round(hi)} m`,
+        metrics: {
+          worstM: r1(worst),
+          leastAirspeed: r1(slow),
+          altLo: Math.round(lo),
+          altHi: Math.round(hi),
+          apLostSamples: apLost,
+          fleet: lab.T.fleet,
+        },
+      };
+    },
+  },
+];

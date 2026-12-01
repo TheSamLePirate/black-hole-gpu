@@ -447,6 +447,10 @@ export interface FlightRequest {
   retries?: number;
   /** a scenario stopped past this many times its estimate */
   over?: number;
+  /** flown in real time (the page's own loop) — default the accelerated sim (fixed steps) */
+  realtime?: boolean;
+  /** real time not filmed (by default a real-time flight is filmed by the director) */
+  noCinema?: boolean;
 }
 
 /** A flight-lab campaign started (two with "both"), streamed like any run. */
@@ -456,6 +460,8 @@ export function startFlight(req: FlightRequest, emit: Emit): Run[] {
   if (req.tags?.length) sel.push("--tags", req.tags.map((t) => t.replace(/[^\w-]/g, "")).join(","));
   if (req.retries) sel.push("--retries", String(Math.min(5, Math.max(0, req.retries))));
   if (req.over) sel.push("--over", String(Math.min(10, Math.max(1, req.over))));
+  if (req.realtime) sel.push("--realtime");
+  if (req.realtime && req.noCinema) sel.push("--no-cinema");
   const one = (where: "here" | "mini", shard?: string): Run => {
     const id = `${stamp()}-${where}-flight${shard ? `-${shard.replace("/", "of")}` : ""}`;
     mkdirSync(join(DASH, id), { recursive: true });
@@ -467,7 +473,7 @@ export function startFlight(req: FlightRequest, emit: Emit): Run[] {
     const run: Run = {
       id,
       source: "dash",
-      title: `flight lab${req.ids?.length ? `: ${req.ids.length === 1 ? req.ids[0] : `${req.ids.length} scenarios`}` : req.tags?.length ? `: ${req.tags.join(", ")}` : ": all"}${shard ? ` (${shard})` : ""}`,
+      title: `flight lab${req.realtime ? " (real time)" : ""}${req.ids?.length ? `: ${req.ids.length === 1 ? req.ids[0] : `${req.ids.length} scenarios`}` : req.tags?.length ? `: ${req.tags.join(", ")}` : ": all"}${shard ? ` (${shard})` : ""}`,
       where: where === "mini" ? "kerr-mini" : "here",
       cmd: args.join(" "),
       state: "running",

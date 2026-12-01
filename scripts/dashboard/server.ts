@@ -13,6 +13,7 @@ import type { ServerWebSocket } from "bun";
 import index from "./ui/index.html";
 import { doctor, flightCtl, heat, lab, peek, pollHere, pollMini, pollPc } from "./lab";
 import { campaigns, e2eReports, report, reportRootOf, safeDir, scenarios, series } from "./reports";
+import { buildReplay, replayText } from "../../tests/flight/lib/replay";
 import { type Timeline, timeline } from "./timeline";
 import { evalProbe, inputProbe, probeErrors, probeState, sceneProbe, shotProbe, startProbe, stopProbe } from "./probe";
 import {
@@ -197,6 +198,16 @@ const server = Bun.serve<{ frames: boolean }>({
       const dir = safeDir(new URL(req.url).searchParams.get("dir") ?? "");
       return dir ? json(report(dir)) : json({ error: "no such report" }, 404);
     },
+    // (a flight replayed — tests/flight/lib/replay.ts: each craft's track, the events; ?format=text: for an LLM)
+    "/api/report/replay": (req: Req) => {
+      const u = new URL(req.url);
+      const dir = safeDir(u.searchParams.get("dir") ?? "");
+      if (!dir) return json({ error: "no such report" }, 404);
+      const R = buildReplay(dir);
+      return u.searchParams.get("format") === "text"
+        ? new Response(replayText(R), { headers: { "content-type": "text/plain; charset=utf-8" } })
+        : json(R);
+    },
     "/api/report/series": (req: Req) => {
       const u = new URL(req.url);
       const dir = safeDir(u.searchParams.get("dir") ?? "");
@@ -213,6 +224,15 @@ const server = Bun.serve<{ frames: boolean }>({
     "/api/flight/scenarios": () => json(scenarios()),
     "/api/flight/campaigns": () => json(campaigns()),
     "/api/flight/run": { POST: (req: Req) => guard(async () => json(startFlight(await body<FlightRequest>(req), emit))) },
+    // (a running campaign's flight replayed live — ui/replay.ts: the samples and events from those the page has)
+    "/api/flight/live-replay": (req: Req) =>
+      guard(async () => {
+        const u = new URL(req.url);
+        const where = u.searchParams.get("where") === "mini" ? "mini" : "here";
+        const from = Math.max(0, Number(u.searchParams.get("from") ?? 0) || 0);
+        const efrom = Math.max(0, Number(u.searchParams.get("efrom") ?? 0) || 0);
+        return json(await flightCtl(where, Number(u.searchParams.get("port")), "replay", undefined, `from=${from}&efrom=${efrom}`));
+      }),
     "/api/flight/ctl": {
       POST: (req: Req) =>
         guard(async () => {

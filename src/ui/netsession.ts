@@ -52,7 +52,7 @@ import { formationLabel, formSlotFor } from "../controller/formation";
 import { orderOf } from "../game/orders";
 import { checkMission, type MissionSpec } from "../game/mission";
 import type { MissionShared } from "../controller/mission";
-import { type RemoteWing, wingsOut } from "../controller/wingmen";
+import { FLEET_MAX, type RemoteWing, visRead, wingsOut } from "../controller/wingmen";
 import { type RadioRole, SHARED_ROLES } from "../game/radio";
 import { type RoomResult, refTitle, resultOf, resultText } from "../net/roomboard";
 import { COOP_MISSIONS, coopVerdict, type RoleState } from "../game/coopmissions";
@@ -472,7 +472,8 @@ export class NetSession {
               rcs: 4,
               kind: "air" as const,
               iff: "friend" as const,
-              name: `${R.name} ${w.k}`,
+              name: w.cs ? `${R.name} ${w.cs}` : `${R.name} ${w.k}`,
+              type: w.t === "a320" ? "A320" : "F-35",
               squawk: true,
               offboard: true,
             })),
@@ -553,7 +554,21 @@ export class NetSession {
           this.d.camera.remoteWings.set(from, {
             at: performance.now() / 1000,
             name: this.nameOf(from),
-            list: (list as RemoteWing[]).filter((w) => Number.isFinite(w.k) && ok(w.p) && ok(w.v) && ok(w.f) && ok(w.u)).slice(0, 3),
+            // (his air fleet whole — up to FLEET_MAX's places, PLAN-GUERRE-AAA W1 —, each its type and callsign, read safely)
+            list: (list as RemoteWing[])
+              .filter((w) => Number.isFinite(w.k) && ok(w.p) && ok(w.v) && ok(w.f) && ok(w.u))
+              .slice(0, FLEET_MAX)
+              .map((w) => ({
+                k: w.k,
+                p: w.p,
+                v: w.v,
+                f: w.f,
+                u: w.u,
+                ...(w.x ? { x: 1 as const } : {}),
+                ...(w.t === "a320" ? { t: "a320" as const } : {}),
+                ...(typeof w.cs === "string" ? { cs: w.cs.slice(0, 12) } : {}),
+                ...(visRead(w.s) ? { s: w.s } : {}),
+              })),
           });
         } else if (e.kind === "cv") {
           // (another's carriers — M2: each kind the one set off first, the room's)

@@ -25,7 +25,7 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 - Suite : prochaine étape proposée, distincte du travail réalisé.
 ```
 
-## État courant (tenu à jour à chaque lot — dernière mise à jour : 29 nov. 01:25 UTC)
+## État courant (tenu à jour à chaque lot — dernière mise à jour : 1ᵉʳ déc. 12:55 UTC)
 
 Un écran pour savoir où on en est (décision de Sam, 13 novembre 2026). Chaque session met à jour **ses lignes** à chaque lot ; le détail et
 les preuves restent dans les entrées datées du journal, dessous. Ce qui est fermé quitte le tableau « En cours » pour la ligne « Fermé récemment ».
@@ -46,6 +46,7 @@ J4 (fermé, sortie non atteinte), J5 et J6 (fermés).
 | Session (T3) | Lot | État |
 |---|---|---|
 | Mode Aéroport (27–28 nov.) | [PLAN-AEROPORT-AAA](docs/PLAN-AEROPORT-AAA.md) — trafic réel filmé, arrivées et départs | **V18–V24 implémentés** : météo réelle, crabe progressif, chronologie, activité SIM cartographiée, attaches communes et feux occultés ; 133 tests ciblés et deux e2e WebGPU passent. Attaches recalées sur les triangles et trois planches de contrôle (27 nov.) ; quatre Boeing et CRJ900 FGAddon articulés ; repère WGS84 des émissions, occlusion de toutes les silhouettes et adresse du gréement A320 corrigés ; carlingues rapprochées et vitrage CRJ revérifiés en vue Aile ; captures humide/croisière par représentation ; coût GPU non mesuré ; ancien V12 sur trafic vivant non rejoué ; **28 nov. : cinq minutes de trafic observées, roulage/décollage retardé et arrêts reconstruits, courbure/attitude et vitesse verticale UI corrigées ; replay WebGPU 63 assertions et 34 tests ciblés passent** ; **réalisateur continu** : départ dès l’alignement, arrivée jusqu’à arrêt/taxi, rétention hors de la file de piste, pointage relatif et plan Rotation adapté ; 18 tests ciblés et 2 e2e Airport passent, captures de jour conservées ; cadence non mesurée ; **AV1–AV3** : mini-carte Canvas, pose/journal estimés partagés, animations et effets coordonnés ; 109 tests ciblés et trois scénarios e2e passent ; coût non mesuré ; **audit KLAX** : 6 min enregistrées, défauts de couverture/datum/départ chiffrés ; rapport et trois replays, correctifs à mener ; **29 nov. : audit synchronisé 602,866 s, 61 captures, relief/satellite réels ; repli sur un arrêt futur et phase départ→landing confirmés, premiers correctifs appliqués (fenêtre/repli, départ, phase, catégories/datum), replay ciblé vert ; **contre-vérification 604 s / 259 avions reçus tous couverts** : départs présents, faux contacts/phase encore observés, nouveau diagnostic documenté ; **contact/séquences corrigés et vérifiés sur les 3 cas à disponibilité respectée**, nouvelle campagne vivante à faire** |
+| Mode Guerre AAA (1ᵉʳ déc.) | [PLAN-GUERRE-AAA](docs/PLAN-GUERRE-AAA.md) — flotte, interceptions F-35 ↔ A320, dégâts, éjection, IA de combat, théâtre France, ravitailleur A320, réseau, éditeur ; **mode normal** | **W1 fait** (flotte et incarnation : `AiJet` à profils F-35/A320, A320 IA dans la formation, incarnation par la roue et `possess`) ; TCAS sans fausses alertes de flotte ; flight-lab `war` (accéléré 2/2 sur kerr-mini) + option temps réel + réalisateur filmé ; e2e `war-fleet` vert ici et sur kerr-mini ; coût GPU/CPU non mesuré ; **suite W2** (gestion de flotte : plans de vol et instructions) |
 | A320 AAA (26 nov.) | [PLAN-A320-VOL-AAA](docs/PLAN-A320-VOL-AAA.md) — vol mesuré, physique, molettes, roue, assistance, outils, instruments, navigation | **V0 PASS** (vol de ligne complet 20/20), **K1, W1 faits ; W2, G1 en partie** ; I1/I2 commencés ; **N1 fait** (base de navigation, MCDU, ND VOR.D/NDB/WPT) ; **N2 : AIRWAYS, SID, STAR faits** (CIFP, 755 aéroports US) — discontinuités, HOLD, e2e au poste à faire ; **N3 fait en simulation** (profil vertical, T/D, DES sur chemin, DECEL ; ND, F-PLN, PFD) — vol au banc V2 à faire |
 | Rentrée du Ranger (26 nov.) | Demande de Sam : la rentrée automatique se pose mal ; zone d'arrivée chargée avant 10–20 km ; enregistreur de vol | **Fait et poussé (26 nov.)** : guidage vers le site d'abord, énergie de l'approche (loin de l'axe ou à court), zone d'arrivée préchargée, `camera.entryLog`. Edwards et Le Bourget posés en vol réel (avant : Edwards 4 écrasés sur 4) ; « Relief failed » de l'IGN non reproduit (e2e servi par le disque) ; apprendre-vaisseaux 9/9 ; golden périmé depuis le 20 oct. (pas par ce lot) |
 | Linux OBC embarqué (22–24 nov.) | [PLAN-LINUX-OBC](docs/PLAN-LINUX-OBC.md) — OBC-0 à OBC-21 (unkernel aarch64, Alpine/Debian, suite Rust/Ratatui, `/dev/fb0`, pont `__bh`/TARS, cockpits 3D) | **Sécurisé le 24 nov.** ([audit](docs/AUDIT-2026-11-24.md)) : relais Wisp à garde numérique, Origin exigée, ports et débits bornés ; pont invité sur racines explicites ; COOP/COEP sur demande ; FR/EN, unités du joueur. Tests unitaires 94/94 ; **e2e en cours** |
@@ -81,6 +82,35 @@ l'état d'une mission ou d'un combat **non sauvé, dit** ; le réseau **« entre
 **Décidé par Sam (16 nov., 15:58 UTC)** : J8-4 allumée par défaut (quads sous 8 px), J8-5 avec une jonction choisie sur captures, J8-1b suspendu, l'e2e de J8-6 par la voie (b), J8-9 ajouté ([PLAN-J8](docs/PLAN-J8-BATIMENTS.md) §6 point 6). **But fixé par Sam (16 nov., ~16:19 UTC)** : [J8-A](docs/PLAN-J8-BATIMENTS.md), un vol Paris et Toulon-Hyères, de jour et de nuit, tous les bâtiments, lampadaires, voitures (J8-L) et rivières (J8-E) chargés avant le vol, en « high » partout, sans différence visible entre les qualités. **Décidé par Sam (16 nov., ~21:40 UTC)** : J8-8 ouvert (le proche en cellules), la jonction à 0, l'éclat de nuit lointain gardé ([PLAN-J8](docs/PLAN-J8-BATIMENTS.md) §6 point 11). **Décidé par Sam (17 nov., ~08:00 UTC)** : J8-8b ouvert, les arbres par cellule, après un vol de référence à froid sur le M1 Max (§6 point 12). **Mode speed pour finir J8, J8-VB compris** (Sam, 17 nov. ~09:20 UTC ; [CLAUDE.md](CLAUDE.md), modes de travail ; §6 point 13) : contrôles rapides par lot, un gros e2e J8-A à la fin sur kerr-mini et le M1 Max. **J8-RP, les routes et les ponts AAA** (Sam, 17 nov. ~10:20 UTC ; [PLAN-J8](docs/PLAN-J8-BATIMENTS.md) §3 bis) : ajouté à J8 en mode speed, RP1 (les routes et marquages visibles sous l'orthophoto) en tête. **Attend Sam** : les quatre premières questions de PLAN-J8 §6, réglées provisoirement (même contenu sur les deux machines, retour si > 3 ms sur le mini ; portée au pixel ; J7 en pause, les arbres proches deviennent J9 ; pas de préparation côté serveur pour l'instant) ; les trois questions de [PLAN-J7](docs/PLAN-J7-FLUIDITE.md) §4, réglées provisoirement (les 40 ms du mini en dernier, J7-6 ; les arbres proches en géométrie ensuite, désormais J9 ; l'aplanissement du détail sous les trouées jusqu'à la FAF ou 10 km) ; les seuils du mini attendent la reprise de la cible 40 ms.
 
 ## Journal
+
+### 2026-12-01 12:55 UTC — Mode Guerre AAA : le plan, puis W1 (la flotte et l'incarnation)
+
+- Contribution à la destination : expérience complète (stratégie §19 — fonctions produit, parcours joueur) ; une responsabilité
+  commune avant plusieurs lecteurs (la flotte aérienne possède les appareils simulés près de la Terre ; le joueur en incarne un).
+- Réalisé : [PLAN-GUERRE-AAA](docs/PLAN-GUERRE-AAA.md) (inventaire du combat existant, décisions de Sam du 1ᵉʳ déc., lots W1–W12).
+  **W1** : `game/aijet.ts` à profils (`AI_PROFILES` F-35 et A320 — aéro JSBSim `a320Forces`, CFM56, loi Airbus ; `massScale`,
+  `thrustShare` préparés pour les vols réels et les dégâts) ; `controller/airfleet.ts` (`fleetAdd`, `fleetMembers`, `possess`) ;
+  `controller/wingmen.ts` (chef A320 possible, membres ajoutés `extra`, places par envergure `memberSlot`, A320 dessiné comme le
+  trafic via `linerCraft`) ; `controller/traffic.ts` (`airlinerInstance` factorisé) ; `main.ts` (`onPossess`, secteur « Flotte » des
+  roues F-35 et A320). Docs : BH-API, VOL-AVIONS (leçon 12, tableau des appareils), apprendre-avions.html `#l12`,
+  GRAPHICS-PIPELINE §6, E2E-CATALOGUE, carte docs/README, examens d'apprendre à voler.
+- Preuves : tests unitaires `aijet-profiles` (5) et `airfleet` (6) verts, `wingmen`/`formation(s)` inchangés verts ; tsc, Biome,
+  `pipeline-inventory --check`, garde e2e (règle 13) verts. **Observé** : `war-fleet.e2e.test.ts` sur ce Mac (headless) —
+  A320 en place < 80 m, Deux incarné à 9 m de sa pose (ΔV 0,03 m/s), l'A320 puis le F-35 incarnés à 0,0 m (ΔV 0), quitté ≤ 11 m,
+  tous vivants ; une capture gardée dans `docs/progress/guerre/w1/` (plafond de 700 Mo de binaires : les autres hors du dépôt). Images/s affichées sur les captures (48 puis 44) : **pas une mesure**.
+- Limites / transitions : coût CPU de N membres et coût GPU de l'A320 gréé non mesurés ; incarnation au sol refusée ; les tenues ne
+  suivent pas l'incarnation ; la roue elle-même n'est pas cliquée par l'e2e ; un avion de ligne réel n'est pas encore incarnable (W3) ;
+  pas de réseau (W10).
+- Suite : W2 (gestion de flotte : plans de vol et instructions par membre), puis W3 (interceptions).
+- **Complément du même jour (demandes de Sam en cours de session)** : flight-lab compatible — famille `war`
+  (`tests/flight/scenarios/war.ts` : `war-fleet-possess`, `war-fleet-a320-lead`), télémétrie `fleet`, moments `vessel`/`fleet`,
+  graphique de flotte ; **option temps réel** du flight-lab (`--realtime`, tableau de bord *Time*, défaut : simulation accélérée) ;
+  **réalisateur** des vols temps réel (`tests/e2e/lib/director.ts` : plans choisis sur les événements, vraies caméras du jeu, film
+  raster temps réel en `.mp4` + `cuts.json`, `--no-cinema`, `E2E_CINEMA=0`) ; **TCAS** : la flotte exclue des avis (témoin : RA sans
+  le filtre, aucun avec) ; formations mixtes à 170 m/s (A320 sous sa VMO : à 220 m/s sa protection cabrait et l'AP1 tenait la montée
+  en V/S jusqu'à 9 km) ; tenues engagées par `HELD_JS` ; incarnation lue de façon atomique (exacte en temps réel). **Observé sur
+  kerr-mini** : flight-lab accéléré 2/2 (A320 de tête 2 987–2 992 m, ≥ 173 m/s, escorte ≤ 3,7 m) ; e2e `war-fleet` vert (incarnations
+  0,0 m). Films : voir l'entrée suivante ou le compte rendu. Les e2e se font désormais sur kerr-mini (Sam).
 
 ### 2026-11-26 19:24 UTC — A320 V2 : vol n° 8 — le localizer capté à contresens sur le vent arrière ; l'arrivée de KLAX reproduite en simulation
 

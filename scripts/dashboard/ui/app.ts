@@ -7,6 +7,7 @@ import type { E2eLive } from "../../../tests/e2e/lib/live";
 import type { ThermalBrief, ThermalSeries } from "../../lib/thermal";
 import { chartEl, clearZooms, fmt, setZoomListener, type Timeline, timelineEl } from "./charts";
 import { gauge, levelBands, lineChart, PRESSURE_COLOR, PRESSURE_NAMES, pill, wireSparks } from "./spark";
+import { liveReplayHolder, mountReplays, replayHolder } from "./replay";
 
 // ------------------------------------------------------------------------------------------- types
 
@@ -552,6 +553,8 @@ function paint(fresh = true) {
   }
   lastView = v;
   lastKey = `${v}/${arg()}`;
+  // (the widgets that own their node, mounted once: the flight's replay)
+  mountReplays(main);
   setFrames(v === "page");
   // (the wall — the Monitor full screen — only while it is shown)
   document.body.classList.toggle("wall", v === "monitor" && arg() === "wall");
@@ -570,6 +573,8 @@ function morph(old: Node, next: Node): Node {
     return old;
   }
   if (!(old instanceof Element) || !(next instanceof Element)) return old;
+  // (a widget that owns its node — the flight's replay, ui/replay.ts —: left as it is while it is the same one)
+  if (old.hasAttribute("data-own") && old.getAttribute("data-own") === next.getAttribute("data-own")) return old;
   // (a <details>' open or closed is the user's once shown)
   const mine = (name: string) => name === "open" && old instanceof HTMLDetailsElement;
   for (const a of [...old.attributes]) if (!next.hasAttribute(a.name) && !mine(a.name)) old.removeAttribute(a.name);
@@ -1208,6 +1213,49 @@ function runPage() {
             ),
           ),
           h("div", { class: "faint", style: { fontSize: "12px" } }, macLine(S.lab[S.where])),
+        ),
+        h(
+          "div",
+          { class: "opt" },
+          h("label", { class: "l" }, "Time"),
+          h(
+            "div",
+            { class: "seg" },
+            ([false, true] as const).map((rt) =>
+              h(
+                "button",
+                {
+                  class: FL.realtime === rt ? "on" : "",
+                  "data-testid": rt ? "fl-realtime" : "fl-accelerated",
+                  onclick: () => {
+                    FL.realtime = rt;
+                    paint(false);
+                  },
+                },
+                rt ? "Real time" : "Accelerated sim",
+              ),
+            ),
+          ),
+          h(
+            "div",
+            { class: "faint", style: { fontSize: "12px" } },
+            FL.realtime
+              ? "Each phase flown in the page's own loop, as a player sees it — at the wall's pace (the autopilots' warp still applies); the time limit ×4."
+              : "Fixed steps with the page frozen (the default): faster than real time, no frames drawn between samples.",
+          ),
+          FL.realtime
+            ? h(
+                "label",
+                { class: "check" },
+                h("input", {
+                  type: "checkbox",
+                  checked: FL.cinema,
+                  "data-testid": "fl-cinema",
+                  onchange: (e: Event) => (FL.cinema = (e.target as HTMLInputElement).checked),
+                }),
+                "Cinematic — the director films it (shots cut on its events, the raster film in <scenario>/film/film.mp4)",
+              )
+            : null,
         ),
         h(
           "div",
@@ -2894,6 +2942,8 @@ function reportPage() {
       ),
     ),
     heatReport(dir, sum),
+    // (the flight replayed: each craft's track in 3D, the slider, the readings, the events — ui/replay.ts)
+    rep.samples ? replayHolder(dir) : null,
     h(
       "div",
       { class: "grid g2", style: { marginBottom: "16px" } },
@@ -3178,6 +3228,10 @@ const FL = {
   q: "",
   retries: 0,
   over: 3,
+  /** real time (the page's own loop) or the accelerated sim (fixed steps, the default) */
+  realtime: false,
+  /** real time filmed by the director (its shots cut on the flight's events, the film recorded) */
+  cinema: true,
   evalOut: "" as string,
 };
 const vClass = (v: string) => (v === "PASS" ? "ok" : v === "FAIL" ? "bad" : "warn");
@@ -3235,6 +3289,8 @@ function campaignCard(where: "here" | "mini", c: ReturnType<typeof liveCampaigns
       btn("■ Abort", "abort", "danger"),
       btn("📷 Shot", "shot"),
     ),
+    // (the flight under way in 3D, live — each craft's track, the slider at its latest moment: ui/replay.ts)
+    port ? liveReplayHolder(where, port) : null,
     h(
       "div",
       { class: "grid g4", style: { marginBottom: "10px" } },
@@ -3341,6 +3397,8 @@ function flightPage() {
         ids: sel.length ? sel.map((s) => s.id) : shown.length < all.length ? shown.map((s) => s.id) : undefined,
         retries: FL.retries || undefined,
         over: FL.over,
+        realtime: FL.realtime || undefined,
+        noCinema: FL.realtime && !FL.cinema ? true : undefined,
       });
       for (const r of runs) liveOf(r);
       toast(`Flight lab started: ${runs.map((r) => r.where).join(" + ")}`, "ok");

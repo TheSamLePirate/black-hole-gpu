@@ -15,6 +15,7 @@
 // docs/FLIGHTLAB.md).
 import { mkdirSync, appendFileSync, writeFileSync } from "node:fs";
 import { App } from "../../e2e/lib/app";
+import { type CineEvent, Director } from "../../e2e/lib/director";
 import { LAB_PAGE as PAGE } from "./sampler";
 
 export type { Sample } from "./sampler";
@@ -45,6 +46,13 @@ export interface LabOptions {
   onEvent?(e: Event): void;
   /** the campaign's controls, asked between chunks */
   control?(): "run" | "pause" | "skip" | "abort";
+  /** real time (Sam, 1 Dec 2026): the fixed steps' phases flown in the page's own frame loop instead, as a player flies them — the
+   *  sim at the wall's pace (the autopilots' own warp still applying), rendered, slower; off (the default): the accelerated sim,
+   *  fixed steps with the page frozen */
+  realtime?: boolean;
+  /** filmed (real time only; on by default there — Sam, 1 Dec 2026): the director's shots cut on the flight's events
+   *  (tests/e2e/lib/director.ts), the film recorded in `<dir>/film/` (film.mp4, cuts.json) */
+  cinema?: boolean;
 }
 
 /** The keys whose change is a moment worth a picture. */
@@ -60,6 +68,10 @@ const MOMENTS: [string, (T: Sample) => unknown][] = [
   ["mission", (T) => T.mission],
   ["landed", (T) => T.landed],
   ["docked", (T) => T.docked],
+  // (the craft flown: a take-over in the air fleet — PLAN-GUERRE-AAA W1 —, a switch)
+  ["vessel", (T) => T.vessel],
+  // (the fleet's members alive: one lost, one added)
+  ["fleet", (T) => (T.fleet ? T.fleet.filter((w: { alive: boolean }) => w.alive).length : null)],
 ];
 
 export class Lab {
@@ -75,6 +87,9 @@ export class Lab {
   private wall0 = Date.now();
 
   private constructor(readonly o: LabOptions) {}
+  private rtSaid = false;
+  /** the film's director (real time, filmed): null otherwise */
+  director: Director | null = null;
 
   static async open(o: LabOptions) {
     const lab = new Lab(o);
@@ -84,6 +99,54 @@ export class Lab {
     await lab.app.waitProgress("typeof __bh !== 'undefined' && !!__bh.camera && __bh.renderer.firstFrameDoneAt > 0", "the lab's page");
     await lab.app.js(PAGE);
     return lab;
+  }
+
+  /** The director at work (real time, filmed): made and recording at its first call. */
+  private async film(): Promise<Director | null> {
+    if (!this.o.realtime || this.o.cinema === false) return null;
+    if (!this.director) {
+      this.director = new Director(this.app, { filmDir: `${this.o.dir}/film`, span: 150, log: (t) => this.note("cinema", t) });
+      await this.director.record();
+    }
+    return this.director;
+  }
+
+  /** An event of the flight, filmed (real time): the director cuts to its shots — and noted, whatever the mode. */
+  async cue(e: CineEvent) {
+    this.note("cue", e.kind);
+    await (await this.film())?.cue(e);
+  }
+
+  /** The members the director films between events (`wing:k`). */
+  async cast(members: string[]) {
+    const d = await this.film();
+    if (d) d.members = members;
+  }
+
+  /** A pause in the flight's own time (real time: the page flying on, the director cutting; accelerated: none). */
+  async hold(seconds: number) {
+    if (!this.o.realtime) return;
+    await this.app.js("(__bh.freeze(false), true)");
+    const end = Date.now() + seconds * 1000;
+    while (Date.now() < end) {
+      await Bun.sleep(Math.min(1000, end - Date.now()));
+      await this.director?.tick();
+    }
+  }
+
+  /** The pilot's own view before an action that moves his craft (the director's free camera let go). */
+  async aboard() {
+    await this.director?.aboard();
+  }
+
+  /** The film ended (its .mp4 made); null: none. */
+  async endFilm(): Promise<string | null> {
+    const d = this.director;
+    this.director = null;
+    if (!d) return null;
+    await d.cue({ kind: "end" }).catch(() => {});
+    await Bun.sleep(4000);
+    return d.stop();
   }
 
   /** The place's data in and the shaders compiled, on their progress (App.dataSettled: the relief's and the photographs'
@@ -204,6 +267,13 @@ export class Lab {
     chunk?: number;
     fail?: string;
   }): Promise<ChunkEnd> {
+    // (real time: the same phase flown live — its simulated cap turned into the wall's, half again with a minute's margin, an hour at most)
+    if (this.o.realtime) {
+      if (!this.rtSaid) this.note("mode", "real time: the fixed-step phases flown in the page's own loop");
+      this.rtSaid = true;
+      const wall = Math.max(o.maxWall ?? 600, Math.min((o.maxSim ?? 0) * 1.5 + 60, 3600));
+      return this.live({ until: o.until, maxWall: wall, everyMs: 1000, fail: o.fail });
+    }
     const dt = o.dt ?? 1 / 30,
       every = o.every ?? 30,
       chunk = o.chunk ?? 150;
@@ -264,6 +334,7 @@ export class Lab {
       const ctl = await this.gate();
       if (ctl) return this.end(ctl, ctl);
       await Bun.sleep(o.everyMs ?? 1000);
+      await (await this.film())?.tick();
       const T = await this.take();
       const met = await this.app.js<boolean>(`((T, c) => !!(${o.until}))(window.__lab.sample(), __bh.camera)`);
       const f =

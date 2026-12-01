@@ -1,0 +1,111 @@
+# Plan — le mode Guerre AAA (flotte, interceptions, dégâts, éjection, théâtre France, réseau)
+
+Date : **1ᵉʳ décembre 2026**. Base : `main` à `5ca05fa2`. Demandé par Sam : « Mission war (solo avec ailiers IA et réseau),
+décollage porte-avions, destruction de cibles au sol et d'avions de ligne, bateaux, chars, dogfight, appontage (France,
+Alpes, Côte d'Azur) ; outil de création de mission et modèles ; interactions F-35 ↔ A320 (formation, détournement,
+moteur détruit, incarner un autre avion de la formation par la roue) ; gestion de flotte ; A320 ravitailleur ; A320 en
+guerre (cargo, ravitailleur, bombardier) ; dégâts (mitrailleuse, surfaces perdues, feu moteur) ; éjection du F-35 ; tout
+en réseau ; de super e2e pour confirmer. »
+
+**Statut : plan écrit le 1ᵉʳ déc., W1 en cours.**
+**Mode de travail : normal** (Sam, 1ᵉʳ déc.) : chaque lot vérifié au fil de l'eau (unitaires, e2e ciblé, captures montrées).
+
+## 1. Décisions de Sam (1ᵉʳ déc. 2026)
+
+| Question | Décision |
+|---|---|
+| Mode de travail | **Normal** |
+| Ordre | **Le socle flotte d'abord** : flotte et incarnation → A320 IA et interceptions → dégâts, éjection, IA de combat → théâtre France → ravitailleur A320 → réseau → éditeur et modèles → gros e2e |
+| Avion de ligne réel intercepté (non A320) | **Modèle de vol A320 pour toutes les familles** : il garde son maillage et son indicatif, vole avec le modèle A320 mis à l'échelle de sa masse ; incarné, il a le poste A320 marqué « modèle A320 » |
+| Après l'éjection | **Parachute, puis la roue** : caméra sur le parachute jusqu'au sol ou à l'eau, puis incarner un appareil restant de la flotte ; aucun : débriefing. En réseau, les autres voient le parachute |
+
+## 2. Ce qui existe déjà (inventaire du 1ᵉʳ déc., `5ca05fa2`)
+
+Le combat du F-35 est déjà riche ; le mode Guerre le **réutilise** et ne le réécrit pas.
+
+- **Armes et combat** — `src/game/combat.ts` (`CombatWorld`) : AIM-120, AIM-9X, JSM, SAM, R-73, canon 220 coups, JDAM et
+  cratères, leurres, radar/verrouillage, événements ; `src/controller/combat.ts` (pilotage, HUD, boules de feu), viseur
+  (`gunsight.ts`), interception (`intercept.ts`), APG-81 (`game/radar.ts`), missiles 3D, unités au sol (`ground-units.ts`).
+  Limite : monde de combat plat E/N/U de quelques dizaines de km ; armes du F-35 seulement.
+- **Ailiers IA** — `src/controller/wingmen.ts` : 1 à 3 F-35 sur `AiJet` (`src/game/aijet.ts`, point matériel avec l'aéro et
+  le F135 réels), modes form/free/break/hold/rtb/cover/attack/engage, ordres (`game/orders.ts`), 8 formations, décollage et
+  atterrissage en patrouille. **Ailiers F-35 seulement, chef F-35 seulement.**
+- **Ennemis** — `CombatWorld.stepAi` : machine à états sur point matériel (C4 du plan aviation ouvert).
+- **Dégâts** — un nombre 0…100 pour le joueur, **sans effet sur le vol** ; épaves (`wreckfall.ts`). Les pannes A320
+  (`src/a320/failures.ts` : feu moteur, extinction, hydraulique, lois) ne sont pas reliées aux coups. **Aucune éjection.**
+- **Porte-avions** — Ford, Kiev, Implacable (`game/carrier.ts`, `controller/carriers.ts`), catapulte et brins
+  (`game/trap.ts`), F-35B vertical (`deckland.ts`), escortes. **Charles de Gaulle : asset fourni, non construit.**
+- **Cibles** — drone, chasseur, SAM, char, camion, bunker, avion de ligne, navire ; scénarios `war` et `war-airbase`
+  **au Mojave** ; unités au sol immobiles.
+- **Trafic réel** — ADS-B (`traffic/feed.ts`, `controller/traffic.ts`), prise en main en mission (`kind:"traffic"`,
+  `trafficTaken`) en cible point matériel. **Pas pilotable, pas sur le modèle A320.**
+- **A320** — joueur seulement (`fleet.active === "a320"`) ; ravitaillement en vol : ravitailleur IA « TEXACO 11 »
+  (point matériel), receveur F-35 seul.
+- **Flotte** — `src/fleet.ts` (vaisseaux laissés en orbite / au sol), `switchVessel`, roue générique (`ui/wheel.ts`),
+  roue F-35 (`main.ts` `jetWheel`) et A320 (`ui/a320wheel.ts`). **Aucune incarnation d'un ailier, un seul avion simulé
+  complètement à la fois, aucun plan de vol pour un avion non piloté.**
+- **Missions** — `game/mission.ts` (objectifs, déclencheurs, débriefing), 11 missions (`game/airmissions.ts`, surtout en
+  France), éditeur (`game/missionedit.ts`, `ui/missioneditor.ts`).
+- **Réseau** — échantillons d'appareils (`net/proto.ts`), événements de combat (`ui/netmatch.ts`), ailiers et formations
+  (`ui/netsession.ts`), modes coop/ffa/équipes, combat libre (`controller/fightproxy.ts`).
+- **e2e existants** — `f35-combat`, `f35-gunsight`, `missile-cues`, `war-mode`, `war-airbase`, `f35-wingmen`,
+  `net-wing-fight`, `traffic-formation`, `aar`, `carriers`, `trap`, `deckland`, `mission`, `missioneditor`, `s1-missions`.
+
+## 3. Architecture retenue
+
+**Une responsabilité commune avant plusieurs lecteurs** (CLAUDE.md) : *la flotte aérienne* (`src/game/airfleet.ts`, pur)
+possède la liste des appareils simulés près de la Terre — leur type, indicatif, camp, rôle, modèle de vol, état de dégâts.
+Le joueur incarne **un** membre ; les autres sont pilotés par l'IA (`AiJet` à profil : F-35 ou A320). L'incarnation
+**échange** : le membre choisi devient l'appareil du joueur (vrai modèle de vol complet : FCS F-35 ou JSBSim/FBW A320), celui
+qu'on quitte devient un membre IA à sa pose, sa vitesse, son carburant. Tous continuent d'exister.
+
+- **Repères** : positions fixées à la Terre (ECEF, WGS84 pour hauteurs et contact — CLAUDE.md), comme les ailiers.
+- **Un modèle IA à profils** : `AiJet` reçoit un profil (`AIJET_F35`, `AIJET_A320`) : aéro (tables F-35 ou `a320Forces`),
+  moteur (F135 ou `CFM56_PAIR`), masses, limites de loi (A320 : 2,5 g, 33° d'inclinaison normale, 67° max). Un avion de
+  ligne d'une autre famille prend le profil A320 mis à l'échelle de sa masse (décision de Sam).
+- **Les dégâts** ont un propriétaire unique par appareil (`DamageState` par zones) lu par le modèle de vol (joueur et IA),
+  le rendu (fumée, feu, pièces), le HUD/ECAM et le réseau.
+- **Le réseau** : chaque membre a un propriétaire (le joueur qui le simule) ; l'incarnation en salle passe la propriété.
+
+## 4. Les lots
+
+Chaque lot (mode normal) : tests unitaires du code touché, `tsc`, Biome, `check-wgsl` si shader, `pipeline-inventory
+--check` ; **un e2e ciblé** avec captures montrées à Sam ; BH-API, VOL-AVIONS (cours compris), E2E-CATALOGUE tenus.
+
+| Lot | Contenu | Preuve attendue |
+|---|---|---|
+| **W1 — Flotte et incarnation** | `AiJet` à profils (F-35, A320) ; registre `airfleet` ; avions de ligne IA ajoutés à la flotte ; incarnation par la roue (F-35 et A320) et `__bh.camera.possess` ; ailiers F-35 qui escortent un A320 joueur ; le quitté devient IA à sa pose | e2e `war-fleet` : patrouille F-35 + A320 IA, incarner Deux puis l'A320 puis revenir ; poses continues, tous vivants, formation tenue |
+| **W2 — Gestion de flotte** | Ajouter/retirer des appareils (F-35, A320), rôle *ailier* ou *autonome* ; plans de vol (points, altitude, vitesse) et instructions (tenir, suivre, aller à, atterrir à, orbite) pour chaque membre ; panneau de flotte sur la carte | e2e : deux A320 autonomes sur deux plans, incarnation au vol |
+| **W3 — Interceptions F-35 ↔ A320** | Depuis l'A320 : « Interception » — une patrouille IA rejoint ; signaux d'interception OACI ; trois issues : **formation**, **détournement** (l'avion de ligne suivi jusqu'à l'aéroport proche, posé), **moteur détruit** (canon sur un moteur → feu, extinction, ECAM). Depuis le F-35 : n'importe quel vol réel pris en main (modèle A320), mêmes trois ordres ; incarner l'avion de ligne en formation | e2e A320 → interceptions (3 issues) ; e2e F-35 sur un vol réel |
+| **W4 — Dégâts par zones** | `DamageState` : moteurs (feu, extinction), ailes/ailerons, profondeur, dérive, volets, train, réservoirs (fuite), hydraulique ; coups de canon (zone touchée par le point d'impact), éclats de missile ; effets sur le vol (F-35 : autorité et loi réduites, roulis asymétrique ; A320 : pannes de `failures.ts`) ; fumée, feu, pièces manquantes ; HUD/PCD/ECAM | unitaires zone→effet ; e2e : aile touchée → roulis, feu moteur → alarme et poussée perdue |
+| **W5 — Éjection** | Poignée (touche + roue), séquence verrière/siège/fusée, parachute physique (WGS84), avion abandonné en épave ; caméra parachute ; au sol/à l'eau : roue d'incarnation ou débriefing ; réseau | e2e : éjection en vol, parachute posé, incarnation d'un ailier |
+| **W6 — IA de combat (C4)** | Adversaires sur `AiJet` (vrai modèle) ; BFM : break, ciseaux, yo-yo, extension, gestion de l'énergie ; niveaux ; ailiers en combat sur la même IA | unitaires de manœuvre ; e2e dogfight 2v2 |
+| **W7 — Théâtre France** | Charles de Gaulle construit et placé au large de Toulon ; Alpes et Côte d'Azur : chars et convois mobiles sur routes, DCA/SAM, bases, frégates ciblables ; mission « Guerre Méditerranée » : catapulte → frappes → dogfight → appontage | e2e de mission complète |
+| **W8 — A320 ravitailleur** | A320 en ravitailleur (nacelles tuyau-panier) : joueur ravitailleur (orbite automatique ou assistée) avec F-35 IA/joueurs ; A320 IA ravitailleur à la place du point matériel TEXACO | e2e : F-35 ravitaillé par l'A320 IA ; A320 joueur ravitaillant un ailier |
+| **W9 — A320 en guerre** | Cargo à protéger/détruire/détourner ; ravitailleur ; bombardier ami/ennemi (largage) ; camps | e2e : escorte cargo attaqué |
+| **W10 — Réseau et Crew** | **Tous les appareils du théâtre d'opérations sur le réseau et dans Crew** (demande de Sam, 1ᵉʳ déc.) : membres de la flotte (F-35, A320, avions de ligne pris en main) avec type, indicatif, pose, dégâts par zone, rôle ; ennemis IA, cibles, navires, chars et convois, ravitailleurs, cargos, bombardiers ; parachutes ; tous dans l'image tactique de chacun et dans la console Crew (radar, ND, carte) ; incarnation en salle (propriété passée) ; interceptions | e2e deux machines (ici + kerr-mini), Crew ouvert : chaque appareil du théâtre visible et typé |
+| **W11 — Éditeur et modèles** | Éditeur : flotte, rôles, plans de vol, interceptions, cargo/ravitailleur/bombardier, théâtre France ; 6 modèles de missions de guerre | e2e éditeur → mission jouée |
+| **W12 — Gros e2e de guerre** | Campagne : porte-avions → frappes Alpes → dogfight → appontage ; interception A320 ; ravitaillement ; éjection ; réseau | captures, chiffres, coûts |
+
+## 4 bis. Journal des lots
+
+- **W1 (1ᵉʳ déc.)** — flotte et incarnation ; flight-lab `war` (2 scénarios) et option temps réel du flight-lab (`--realtime`,
+  demande de Sam) ; **TCAS** : les membres de la flotte (`wng:`) exclus des avis (remarque de Sam : des alertes apparaissaient en
+  formation) — témoin : sans le filtre, RA sur Deux, Trois et l'A320 pendant une jonction ; avec, aucun (`tests/airfleet.test.ts`).
+  **Réseau et Crew dès W1** : l'événement `wng` portait 3 ailiers au plus et aucun type — l'A320 de flotte était coupé ou dessiné en
+  F-35 chez les autres ; il porte maintenant toute la flotte (8 places), son type (`t: "a320"`) et son indicatif (`cs`), dessinés
+  comme les avions de ligne du trafic ; l'image tactique (que Crew affiche) type chaque membre (« A320 », « F-35 ») et nomme
+  l'avion de ligne par son indicatif. Vérifié en unitaire (`wingsOut`, l'image) ; **pas encore vu sur deux machines** (W10).
+  **Flight-lab / dashboard** : rejeu 3D et texte pour un LLM (section Replay des rapports), et sa version en direct (demandes de Sam).
+  **Tout l'état visuel transmis** (demande de Sam : « surfaces, train, volets, lumières… pour qu'ils soient bien affichés ») :
+  `MemberVis` par membre — dessiné ici, envoyé au réseau, enregistré au flight-lab ; Crew reçoit l'image tactique (type, indicatif,
+  pose) — **les surfaces et les feux des appareils de la flotte dans Crew (vues 3D/instruments d'un autre appareil) restent à faire en
+  W10** ; les feux des membres ne sont pas encore dessinés par l'overlay (celui du trafic ne lit que le flux ADS-B).
+
+## 5. Risques et limites connus
+
+- **Coût CPU** : chaque membre IA est un point matériel (pas un JSBSim complet) ; le modèle complet est réservé à l'appareil
+  incarné. Budget à mesurer à W1 (membres × pas à 60 Hz).
+- **Monde de combat plat** (`CombatWorld`) : suffisant sur quelques dizaines de km ; le théâtre France (Toulon → Alpes,
+  ~150 km) demande des ancres de combat locales ou un passage du monde de combat en ECEF (à trancher à W7).
+- **Coût GPU** des fumées/feux/parachute : non mesuré ; à mesurer au lot qui les ajoute.

@@ -80,6 +80,21 @@ export const LAB_PAGE = `(() => {
       dock: c.dockAuto?.phase ?? null,
       dockInfo: c.dockInfo ? { range: r(c.dockInfo.range, 100), lateral: r(c.dockInfo.lateral, 100), closing: r(c.dockInfo.closing, 1000), angle: r(c.dockInfo.angle, 10) } : null,
       docked: !!c.docked, links: safe(() => __bh.fleet?.links?.length ?? null),
+      // (the air fleet — PLAN-GUERRE-AAA W1 —: each member flown by the AI beside the pilot's craft, its type, its distance from its
+      // place in the formation [m], alive; the craft flown is \`vessel\`: a take-over changes it)
+      fleet: safe(() => { const L = c.wing?.list; return L && L.length ? L.map((w) => {
+        // (its pose for the replay — fixed to the Earth [m], its nose and top: the craft alive, its wreck falling)
+        const F = !w.alive && w.wreck ? w.wreck : null, A = F ? null : w.jet.axes();
+        return { k: w.k, type: w.jet.prof.id, name: w.cs ?? null, alive: !!w.alive, dist: r(w.dist, 10), mode: w.mode,
+          p: (F ? F.p : w.jet.p).map((x) => r(x, 10)), fwd: (F ? F.fwd : A.fwd).map((x) => r(x, 1000)), up: (F ? F.up : A.up).map((x) => r(x, 1000)),
+          v: (F ? F.v : w.jet.v).map((x) => r(x, 10)),
+          // (what it shows — its gear moving, flaps, brakes, thrust, surfaces, lights: controller/wingmen.ts memberVis)
+          vis: w.vis ? Object.fromEntries(Object.entries(w.vis).map(([k, x]) => [k, r(x, 100)])) : null }; }) : null; }),
+      // (the craft flown, for the replay: its place fixed to the Earth [m], its nose and top, its velocity over the ground [m/s])
+      own: safe(() => { const o = c.netOwn(); return o ? { p: o.p.map((x) => r(x, 10)), fwd: o.fwd.map((x) => r(x, 1000)), up: o.up.map((x) => r(x, 1000)), v: o.v.map((x) => r(x, 10)),
+        // (what it shows, as the room is sent it — ui/netsession.ts vis —: the gear out, flaps, air brake, spoilers, thrust, lights)
+        vis: { gear: r(c.gearExt, 100), flaps: r(c.airFlight?.cfg?.flaps ?? 0, 100), brake: r(c.airFlight?.cfg?.brake ?? 0, 100),
+          spoilers: c.groundSpoilers ? 1 : 0, throttle: r(p.throttle, 100), ab: c.jetModes?.ab ? 1 : 0, navLights: !!s.navLights } } : null; }),
       nodes: c.plan?.nodes?.length ?? 0,
       refine: safe(() => { const q = c.lastRefine; if (!q) return null; const n = q.result && q.result.node; return { role: q.role, at: r(q.at, 1), err: (q.result && q.result.error) || null, node: n ? { t: r(n.t, 1), dvMps: r(Math.hypot(...n.dv) * 299792458, 10), aim: n.aim ? { ok: n.aim.ok, passKm: r(n.aim.passKm, 10) } : null } : null }; }), burning: i.plan?.burning ?? null, xfer: c.transfer?.stage ?? null,
       fuel: r(i.engine?.fuel?.fraction, 1000), spent: r(c.spent * 299792458, 10),

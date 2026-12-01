@@ -11,6 +11,7 @@ import { MISSIONS_FC } from "./missions";
 import { ORBIT } from "./orbit";
 import { SMOKE } from "./smoke";
 import { VERTICAL } from "./vertical";
+import { WAR } from "./war";
 import { WEATHER } from "./weather";
 
 export type { Scenario, Verdict } from "./helpers";
@@ -27,4 +28,5 @@ export const SCENARIOS: Scenario[] = [
   ...MISSIONS_FC,
   ...DOCK,
   ...GARGANTUA,
+  ...WAR,
 ];

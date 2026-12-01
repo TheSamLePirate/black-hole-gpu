@@ -148,10 +148,11 @@ export async function doctor(key: keyof typeof REMOTES = "mini") {
  * pause, resume, skip, abort, note — here by fetch, on the mini by curl over ssh. A shot's PNG kept in
  * remote-results/dash/flight-shots/ (its path returned).
  */
-export async function flightCtl(where: "here" | "mini", port: number, verb: string, body?: string) {
-  if (!/^(status|shot|eval|pause|resume|skip|abort|note)$/.test(verb)) throw new Error(`no such control: ${verb}`);
+export async function flightCtl(where: "here" | "mini", port: number, verb: string, body?: string, query = "") {
+  if (!/^(status|replay|shot|eval|pause|resume|skip|abort|note)$/.test(verb)) throw new Error(`no such control: ${verb}`);
   if (!Number.isInteger(port) || port < 1024 || port > 65535) throw new Error("a campaign's port");
-  const url = `http://127.0.0.1:${port}/${verb}`;
+  if (!/^[\w=&]*$/.test(query)) throw new Error("a control's query");
+  const url = `http://127.0.0.1:${port}/${verb}${query ? `?${query}` : ""}`;
   let bytes: Uint8Array;
   if (where === "mini") {
     const p = Bun.spawn(["ssh", ...SSH, HOST, `curl -s --max-time 60 ${body !== undefined ? "--data-binary @-" : ""} '${url}'`], {

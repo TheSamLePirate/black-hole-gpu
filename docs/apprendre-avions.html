@@ -519,6 +519,17 @@ c.ilsStart("LFPB");      // l'A320 passe la main à son FMGC : la suivre par c.a
 __bh.flight.school.state();            // { step, steps, name, stepT, left, stalled, … } — à lire toutes les 2 s</pre></details>
 </section>
 
+<section id="l12">
+<h2>Leçon 12 — La flotte : un A320 avec vous, changer d'avion en vol</h2>
+<p>En F-35 ou en A320, <b>en vol</b>, Tab maintenu › <b>Flotte</b>. <b>Ajouter un A320</b> (ou un F-35) : il rejoint la formation à la place suivante, piloté par l'IA sur son propre modèle de vol (2,5 g, 33° d'inclinaison), trois fois plus loin qu'un F-35 à cause de son envergure, avec un indicatif (AFR105…). <b>Incarner …</b> : vous prenez les commandes de cet appareil là où il est, à sa vitesse ; l'IA reprend le vôtre à sa place exacte. Tous les appareils continuent d'exister ; les ailiers suivent toujours le chef, c'est-à-dire vous.</p>
+<figure><img src="progress/guerre/w1/w1-formation.jpg" alt="L'A320 incarné, trois F-35 en escorte" loading="lazy"><figcaption>L'A320 incarné : les trois F-35 — dont celui que vous avez quitté — l'escortent.</figcaption></figure>
+<p><b>À savoir</b> : les tenues d'altitude, de cap et de vitesse ne suivent pas le changement — l'avion part en pilotage manuel (manche au neutre, il garde sa trajectoire) ; réengagez-les. Au sol, l'incarnation est refusée.</p>
+<details><summary>Par <code>__bh</code></summary>
+<pre>__bh.camera.fleetAdd("a320");     // un A320 dans la formation (place 5)
+__bh.camera.fleetMembers();       // [{ k, name, type, alive, you, dist, mode }]
+__bh.camera.possess(5);           // vous pilotez la place 5 ; null = fait, sinon la raison</pre></details>
+</section>
+
 <section id="clavier">
 <h2>Aide-mémoire — le clavier</h2>
 <figure>

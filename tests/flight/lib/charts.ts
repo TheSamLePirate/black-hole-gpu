@@ -7,6 +7,7 @@
 //     with the craft's points on it, sample by sample, coloured by its verdict;
 //   - the approach: the runway seen from above (across against along) and the vertical profile;
 //   - the docking: range, lateral offset and closing speed.
+import { buildReplay, replayText } from "./replay";
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import type { Sample } from "./lab";
 
@@ -220,6 +221,17 @@ export function buildCharts(
     ["apoapsis", (S) => ((S.orbit?.ap ?? 0) < 1e6 ? S.orbit?.ap : null), { dash: true }],
   );
   ts("Target distance", "km", ["range", (S) => S.target?.km]);
+  // (the air fleet — PLAN-GUERRE-AAA W1 —: the farthest member alive from its place in the formation, and the nearest)
+  const fleetDist = (S: Sample, f: (a: number[]) => number) => {
+    const d = (S.fleet ?? []).filter((w: { alive: boolean }) => w.alive).map((w: { dist: number }) => w.dist);
+    return d.length ? f(d) : null;
+  };
+  ts(
+    "Fleet: distance from the formation's places",
+    "m",
+    ["farthest", (S) => fleetDist(S, (a) => Math.max(...a))],
+    ["nearest", (S) => fleetDist(S, (a) => Math.min(...a)), { dash: true }],
+  );
   const warp = ser(T, ax.x, (S) => S.warp).filter((p) => p[1] > 0);
   if (warp.some((p) => p[1] !== warp[0]![1]))
     charts.push({
@@ -389,11 +401,16 @@ export function scenarioReport(dir: string): number {
   const metrics = Object.entries(sum.metrics ?? {})
     .map(([k, v]) => `<tr><th>${esc(k)}</th><td>${esc(typeof v === "number" ? fmt(v) : JSON.stringify(v))}</td></tr>`)
     .join("");
+  // (the director's film — a real-time flight filmed: tests/e2e/lib/director.ts)
+  const film = existsSync(`${dir}/film/film.mp4`)
+    ? { cuts: existsSync(`${dir}/film/cuts.json`) ? JSON.parse(readFileSync(`${dir}/film/cuts.json`, "utf8")).length : 0 }
+    : null;
   const section = (title: string, cs: Chart[]) => (cs.length ? `<h2>${title}</h2><div class="grid2">${cs.map(svg).join("")}</div>` : "");
   const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(sum.id ?? "flight")}</title><style>${CSS}</style></head>
 <body><div class="viz-root"><h1>${esc(sum.title ?? sum.id ?? dir)} <span class="verdict ${verdict === "PASS" ? "pass" : verdict === "FAIL" ? "fail" : "other"}">${esc(verdict)}</span></h1>
 <div style="color:var(--text-secondary)">${esc(sum.why ?? "")} · ${esc(String(sum.wallS ?? "?"))} s wall · ${T.length} samples</div>
 ${metrics ? `<h2>Measures</h2><table>${metrics}</table>` : ""}
+${film ? `<h2>Film</h2><p class="muted">The director's cut (real time, raster) — ${film.cuts} cuts.</p><video controls preload="metadata" src="film/film.mp4" style="width:100%;max-width:1100px;border-radius:8px"></video>` : ""}
 ${section("Corridors (the assistants' graphs)", corridors)}${section("Commanded against flown", commanded)}${section("Approach", approach)}${section("Docking", docking)}${section("Telemetry", charts)}
 ${shots.length ? `<h2>Moments</h2><div class="shots">${shots.map((f) => `<figure><a href="shots/${f}"><img loading="lazy" src="shots/${f}" alt="${esc(f)}"></a><figcaption>${esc(f.replace(/\.png$/, ""))}</figcaption></figure>`).join("")}</div>` : ""}
 <h2>Events</h2><div class="ev">${ev
@@ -402,6 +419,12 @@ ${shots.length ? `<h2>Moments</h2><div class="shots">${shots.map((f) => `<figure
     .join("<br>")}</div>
 </div><script>${HOVER}</script></body></html>`;
   writeFileSync(`${dir}/report.html`, html);
+  // (the flight's replay as text, beside it: for a reader without eyes — tests/flight/lib/replay.ts)
+  try {
+    writeFileSync(`${dir}/replay.txt`, replayText(buildReplay(dir)));
+  } catch {
+    /* no telemetry */
+  }
   return corridors.length + commanded.length + approach.length + docking.length + charts.length;
 }
 
