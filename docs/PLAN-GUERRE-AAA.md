@@ -206,6 +206,23 @@ Chaque lot (mode normal) : tests unitaires du code touché, `tsc`, Biome, `check
   250 m reste grossière en montagne pour les impacts (la bombe a percuté une crête à 440 m de la cible depuis 1 400 m sol, 3,5 km) ;
   coût CPU/GPU non mesuré. **Suite** : W7c, la mission « Guerre Méditerranée ».
 
+- **W7c–W7d (1ᵉʳ déc.)** — la mission « Guerre Méditerranée » (`guerre-med`, `src/game/airmissions.ts`) et son e2e complet. Départ sur le
+  pont du Charles de Gaulle au large de Toulon (`start.carrier: "cdg"`, F-35C, emport air-sol, un ailier), catapulte ; le SA-11 de
+  Cuers-Pierrefeu (ses deux canons en bonus) ; puis la colonne de la Route Napoléon (six véhicules sur la vraie route, `road` — les unités
+  de mission peuvent désormais rouler sur une route du jeu et être des `aaa`), arrêtée à son char de tête, le canon du col ; alors deux
+  chasseurs du nord-est, un dogfight ; enfin l'appontage. Le monde de combat de la mission couvre 100 km (Toulon → Castellane) sur un
+  seul repère : positions est-nord tirées de la latitude et de la longitude, hauteurs sur l'ellipsoïde — cohérent pour les cibles, les
+  armes et le dessin ; seuls les chasseurs (AiJet) volent dans le plan tangent de l'ancre, juste à quelques dizaines de km (§5 tranché
+  pour ce théâtre). **Défaut trouvé et corrigé** : un appontage aux brins ne comptait pas comme « posé » pour les missions — le F-35C
+  roule sur un pont qui avance face au vent, sa vitesse air au-dessus de 15 m/s, jamais garé — : l'objectif `land` d'un porte-avions
+  n'était atteignable qu'en poser vertical ; désormais roulant sur le pont, brin relâché, il est à bord. **Second défaut** : un ailier au
+  départ d'un pont était aligné « sur la piste » à côté du chef — sur la mer — et s'écrasait aussitôt ; il rejoint maintenant en vol,
+  après la catapulte. Vérifié : unitaire (la mission
+  contrôlée, ses objectifs dans l'ordre) ; e2e `war-mission` sur kerr-mini. **Constat à trancher par Sam** : depuis les six heures à
+  1,5 km, un AIM-9X est leurré par les flares d'un bandit une fois sur deux (12 % par flare vue, cumulés ; mesuré 5 sur 10, novice comme
+  normal) — un bandit poursuivi en vol réel a esquivé quatre missiles d'affilée ; l'e2e tire donc depuis ses six, en munitions
+  illimitées, bandits « faciles ». **Suite** : W8, l'A320 ravitailleur.
+
 ## 5. Risques et limites connus
 
 - **Coût CPU** : chaque membre IA est un point matériel (pas un JSBSim complet) ; le modèle complet est réservé à l'appareil

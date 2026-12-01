@@ -110,6 +110,7 @@ export default {
   "JSM away": "JSM parti",
   "Mission: {0} — your role: {1}": "Mission : {0} — votre rôle : {1}",
   "Enemy ship": "Navire ennemi",
+  "Anti-aircraft gun": "Canon antiaérien",
   "anti-ship": "antinavire",
   "{0} AI wingmen": "{0} ailiers IA",
   Roles: "Rôles",

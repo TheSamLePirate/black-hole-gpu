@@ -19,6 +19,8 @@ const LFKJ = { lat: 41.9236, lon: 8.8029 };
 const LFMN = { lat: 43.6584, lon: 7.2159 };
 const LFMY = { lat: 43.6064, lon: 5.1093 };
 const FORD_AT = { lat: 42.6, lon: 7.4 };
+/** the Charles de Gaulle's waters off Toulon (W7) */
+const CDG_AT = { lat: 42.95, lon: 6.0 };
 
 /** A carrier qualification as a mission: the F-35C 7 km astern of the Ford, its passes flown and graded. */
 function qualMission(id: "day" | "night" | "sea"): MissionSpec {
@@ -567,6 +569,117 @@ export const AIR_MISSIONS: { id: string; make: () => MissionSpec }[] = [
         })),
       ],
       limit: 1200,
+    }),
+  },
+  {
+    // (PLAN-GUERRE-AAA W7c — the war's French theatre in one sortie: off the Charles de Gaulle's catapult off Toulon, the Cuers-Pierrefeu
+    // base's SA-11 and its guns, the armoured column driving the Route Napoléon — OpenStreetMap's D 4085, src/game/war-routes.json —
+    // stopped at its head, its gun at the col; then two fighters up from the north-east, a dogfight; back aboard on the wires)
+    id: "guerre-med",
+    make: () => ({
+      v: 1,
+      id: "guerre-med",
+      title: L("Guerre Méditerranée", "Mediterranean War"),
+      brief: L(
+        "Catapultez-vous du Charles de Gaulle au large de Toulon, avec votre ailier. La base de Cuers-Pierrefeu est tombée : détruisez son SA-11 (ses deux canons antiaériens en bonus). Puis montez vers Castellane : une colonne blindée remonte la route Napoléon — arrêtez-la en détruisant son char de tête, gare au canon du col des Lèques. Deux chasseurs viendront alors du nord-est : abattez-les, puis appontez sur le Charles de Gaulle.",
+        "Catapult off the Charles de Gaulle off Toulon, with your wingman. The Cuers-Pierrefeu base has fallen: destroy its SA-11 (its two anti-aircraft guns for a bonus). Then head up to Castellane: an armoured column is climbing the Route Napoléon — stop it by destroying its lead tank, beware of the gun at the Col des Lèques. Two fighters will then come from the north-east: shoot them down, then land aboard the Charles de Gaulle.",
+      ),
+      start: { lat: CDG_AT.lat, lon: CDG_AT.lon, alt: 0, hdg: 0, speed: 0, variant: "C", loadout: "ag", carrier: "cdg", wingmen: 1 },
+      time: { localHour: 10 },
+      weather: { preset: "fair", wind: 1, clouds: 0.25 },
+      units: [
+        { id: "cdg", kind: "carrier", carrier: "cdg", at: CDG_AT },
+        { id: "cuers-sam", kind: "sam", name: "SA-11 CUERS", at: { lat: 43.26582, lon: 6.141 } },
+        { id: "cuers-aaa1", kind: "aaa", name: L("Canon ouest", "West gun"), at: { lat: 43.25217, lon: 6.11382 } },
+        { id: "cuers-aaa2", kind: "aaa", name: L("Canon est", "East gun"), at: { lat: 43.24307, lon: 6.13949 } },
+        ...(["tank", "tank", "aaa", "tank", "truck", "truck"] as const).map((kind, k) => ({
+          id: `col${k + 1}`,
+          kind,
+          name: `${L("Colonne", "Column")} ${k + 1}`,
+          road: { id: "napoleon", s: 2600 - 45 * k, speed: 9, convoy: "napoleon" },
+        })),
+        { id: "col-aaa", kind: "aaa", name: L("Canon du col", "The col's gun"), at: { lat: 43.87024, lon: 6.44819 } },
+        { id: "b1", kind: "fighter", name: "BANDIT 1", at: { lat: 43.75, lon: 6.95, alt: 6000 }, hdg: 220, speed: 240, later: true },
+        { id: "b2", kind: "fighter", name: "BANDIT 2", at: { lat: 43.78, lon: 6.98, alt: 6300 }, hdg: 220, speed: 240, later: true },
+      ],
+      objectives: [
+        { id: "sam", kind: "destroy", units: ["cuers-sam"], text: L("Détruire le SA-11 de Cuers", "Destroy the SA-11 at Cuers") },
+        {
+          id: "guns",
+          kind: "destroy",
+          units: ["cuers-aaa1", "cuers-aaa2"],
+          optional: true,
+          points: 40,
+          text: L("Détruire les canons de Cuers (bonus)", "Destroy the guns at Cuers (bonus)"),
+        },
+        {
+          id: "column",
+          kind: "destroy",
+          units: ["col1"],
+          after: "sam",
+          text: L("Arrêter la colonne : son char de tête", "Stop the column: its lead tank"),
+        },
+        {
+          id: "bandits",
+          kind: "destroy",
+          units: ["b1", "b2"],
+          after: "column",
+          text: L("Abattre les deux chasseurs", "Shoot down both fighters"),
+        },
+        {
+          id: "home",
+          kind: "land",
+          carrier: "cdg",
+          after: "bandits",
+          text: L("Apponter sur le Charles de Gaulle", "Land aboard the Charles de Gaulle"),
+        },
+      ],
+      triggers: [
+        {
+          id: "say-mother",
+          when: { time: 2 },
+          do: [
+            {
+              say: L(
+                "Mother : catapulte 1 pour vous, Deux sur la 2. Cap au nord, Cuers à 35 km.",
+                "Mother: cat 1 for you, Two on cat 2. Head north, Cuers 35 km.",
+              ),
+            },
+          ],
+        },
+        {
+          id: "road",
+          when: { done: "sam" },
+          do: [
+            {
+              say: L(
+                "SA-11 détruit. AWACS : la colonne remonte la route Napoléon au nord de Castellane, un canon tient le col des Lèques.",
+                "SA-11 down. AWACS: the column is climbing the Route Napoléon north of Castellane, a gun holds the Col des Lèques.",
+              ),
+            },
+          ],
+        },
+        {
+          id: "scramble",
+          when: { done: "column" },
+          do: [
+            {
+              say: L(
+                "Route bloquée. AWACS : deux chasseurs décollent du nord-est, ils viennent sur vous.",
+                "Road blocked. AWACS: two fighters are up from the north-east, coming at you.",
+              ),
+            },
+            { spawn: "b1" },
+            { spawn: "b2" },
+          ],
+        },
+        {
+          id: "rtb",
+          when: { done: "bandits" },
+          do: [{ say: L("Ciel clair. Retour au Charles de Gaulle, Case I.", "Skies clear. Back to the Charles de Gaulle, Case I.") }],
+        },
+      ],
+      limit: 3600,
     }),
   },
 ];

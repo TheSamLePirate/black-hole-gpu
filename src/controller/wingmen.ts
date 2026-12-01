@@ -458,12 +458,20 @@ function muster(c: CameraController, L: FormCraft & { ground: boolean; hdg: numb
   // (the leader placed elsewhere — moved 3 km in a frame —: his wingmen with him, at their places)
   if (W.lastP && Math.hypot(...[0, 1, 2].map((k) => L.p[k]! - W.lastP![k]!)) > 3000) W.list = [];
   W.lastP = [...L.p];
+  // (a mission starting on a deck: none until the leader is set down on it — its first frames flown at the start's height, the sea's)
+  if (c.mission?.deckStart) {
+    W.list = W.list.filter((w) => w.extra);
+    return;
+  }
   const want = Math.min(Math.max(Math.round(S.wingmen ?? 0), 0), 3);
   W.list = W.list.filter((w) => w.extra || w.k <= want + 1);
   const o = c.netOwn()!;
   // (on the ground: mustered only stopped — lined up for a formation take-off, on the runway beside and behind him)
   const vL = Math.hypot(o.v[0]!, o.v[1]!, o.v[2]!);
   if (L.ground && vL > 5) return;
+  // (on a carrier's deck: none lined up beside him — that was the sea, the wingman set down on it crashed at once, W7c's mission off the
+  // Charles de Gaulle —; mustered in the air once he is off the catapult, at their places about him)
+  if (L.ground && (c.ourLanded?.deck || c.catRun || c.deckRun)) return;
   const R = enuAxes(o.p);
   const fwdG = [0, 1, 2].map((i) => R.E[i]! * Math.sin(L.hdg) + R.N[i]! * Math.cos(L.hdg));
   const rightG = [0, 1, 2].map((i) => R.E[i]! * Math.cos(L.hdg) - R.N[i]! * Math.sin(L.hdg));

@@ -7,6 +7,7 @@
 // a file, the editor, TARS.
 
 import type { CarrierId } from "./carrier";
+import ROUTES from "./war-routes.json";
 
 export type Side = "hostile" | "friend" | "neutral";
 export interface GeoPt {
@@ -19,7 +20,7 @@ export interface Zone extends GeoPt {
   radius: number;
 }
 
-export type UnitKind = "carrier" | "drone" | "fighter" | "sam" | "tank" | "truck" | "bunker" | "airliner" | "traffic" | "ship";
+export type UnitKind = "carrier" | "drone" | "fighter" | "sam" | "tank" | "truck" | "bunker" | "airliner" | "traffic" | "ship" | "aaa";
 
 export interface MissionUnit {
   id: string;
@@ -38,6 +39,9 @@ export interface MissionUnit {
   match?: { callsign?: string; hex?: string };
   /** set only when a trigger asks for it */
   later?: boolean;
+  /** a ground unit driving a road of the war's (src/game/war-routes.json — W7: « napoleon », « cuers »): from `s` metres along it, at
+   *  `speed` [m/s], in its convoy (halted together under fire); `at` then not needed */
+  road?: { id: string; s: number; speed?: number; convoy?: string };
 }
 
 interface ObjectiveBase {
@@ -153,7 +157,9 @@ export function checkMission(x: unknown): { spec: MissionSpec | null; errors: st
   for (const u of units) {
     if (!u?.id || ids.has(u.id)) errors.push(`unit ${u?.id ?? "?"}: an id of its own`);
     ids.add(u?.id);
-    if (u.kind !== "traffic" && u.kind !== "carrier") geo(u.at, `unit ${u.id}`);
+    if (u.road) {
+      if (!(u.road.id in ROUTES)) errors.push(`unit ${u.id}: no road ${u.road.id}`);
+    } else if (u.kind !== "traffic" && u.kind !== "carrier") geo(u.at, `unit ${u.id}`);
     if (u.kind === "carrier" && !u.carrier) errors.push(`unit ${u.id}: which carrier`);
   }
   const objectives = Array.isArray(m.objectives) ? m.objectives : [];

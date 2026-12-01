@@ -3,6 +3,8 @@ import { AAA, CombatWorld, LOADOUTS, roadAt, roadLengths, type TargetSpec } from
 import { GROUND_UNITS, groundPose } from "../src/game/ground-units";
 import { besideRoad, convoy, roadIn, SCENARIOS } from "../src/game/scenarios";
 import ROUTES from "../src/game/war-routes.json";
+import { AIR_MISSIONS } from "../src/game/airmissions";
+import { checkMission } from "../src/game/mission";
 
 // The war's ground in the French theatre (docs/PLAN-GUERRE-AAA.md, W7): convoys driving on OpenStreetMap's roads (scripts/build-war-routes.ts
 // — the Route Napoléon, the D 14 by Cuers-Pierrefeu), halted under fire, blocked by their own wreck; the anti-aircraft gun's bursts on what
@@ -157,5 +159,27 @@ describe("the French theatre's scenarios", () => {
     const at = besideRoad(pts, 9200, 60);
     const on = roadAt(pts, roadLengths(pts), 9200);
     expect(Math.hypot(at[0] - on.e, at[1] - on.n)).toBeCloseTo(60, 3);
+  });
+});
+
+describe("the mission « Guerre Méditerranée » (W7c)", () => {
+  test("checked whole: off the Charles de Gaulle's deck, its column on the Route Napoléon, its objectives in their order", () => {
+    const spec = AIR_MISSIONS.find((m) => m.id === "guerre-med")!.make();
+    const { spec: ok, errors } = checkMission(spec);
+    expect(errors).toEqual([]);
+    expect(ok!.start.carrier).toBe("cdg");
+    expect(ok!.start.variant).toBe("C");
+    expect(ok!.units.filter((u) => u.road?.id === "napoleon").length).toBe(6);
+    expect(ok!.units.filter((u) => u.kind === "aaa").length).toBe(4);
+    expect(ok!.objectives.map((o) => [o.id, o.after ?? null])).toEqual([
+      ["sam", null],
+      ["guns", null],
+      ["column", "sam"],
+      ["bandits", "column"],
+      ["home", "bandits"],
+    ]);
+    // (a road unknown: said)
+    const bad = { ...spec, units: [...spec.units, { id: "x", kind: "truck" as const, road: { id: "nowhere", s: 0 } }] };
+    expect(checkMission(bad).errors.join()).toContain("no road nowhere");
   });
 });

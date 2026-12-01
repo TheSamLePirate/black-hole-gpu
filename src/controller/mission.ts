@@ -17,13 +17,15 @@ import {
   newRun,
   type ObjState,
 } from "../game/mission";
-import type { Scenario } from "../game/scenarios";
-import { MISSILES } from "../game/combat";
+import { roadIn, type Scenario } from "../game/scenarios";
+import ROUTES from "../game/war-routes.json";
+import { MISSILES, type TargetKind } from "../game/combat";
 import { t, tf } from "../i18n";
 import { cartToGeodetic, geodeticToCart, WGS84_A, WGS84_F } from "../system/ellipsoid";
 import type { CameraController } from "../controls";
 import { enuAt } from "./traffic";
-import { bodyFixedOf, groundRelief } from "../system/our-surface";
+import { bodyFixedOf, groundRelief, platformUnder } from "../system/our-surface";
+import { M_METRES } from "../units";
 import { sunHidden } from "../eclipse/earth-moon";
 import { utcOf } from "../system/solar";
 import { geoidDeg } from "../system/geoid-grid";
@@ -187,6 +189,17 @@ function spawnUnit(c: CameraController, u: MissionUnit, last = false) {
     }
     if (!at) return;
   }
+  // (a convoy's vehicle on its road — W7)
+  if (u.road && u.road.id in ROUTES) {
+    live.target = W.addTarget({
+      kind: u.kind as TargetKind,
+      at: [0, 0, 0],
+      name,
+      friendly: u.side === "friend",
+      road: { pts: roadIn(u.road.id as keyof typeof ROUTES, M.anchor), s: u.road.s, speed: u.road.speed ?? 10, convoy: u.road.convoy },
+    });
+    return;
+  }
   if (!at) return;
   const [e, n] = toEn(M.anchor, at);
   const kind = u.kind === "traffic" ? "airliner" : u.kind;
@@ -219,7 +232,12 @@ function worldOf(c: CameraController, M: MissionState): MissionWorld {
   const g = c.geoNow();
   const W = c.combat?.world;
   const carriers = c.carrierNow();
-  const deckKind = c.ourLanded?.deck?.pl.key ?? null;
+  // (on a deck: parked on it — the F-35B set down —, or rolling on it, the wire let go — the F-35C's trap: the carrier steaming into the
+  // wind, the air over its deck at 20 m/s and more, it never counted as landed before 1 Dec 2026, W7c's « Guerre Méditerranée » not won
+  // aboard)
+  const own = c.rolling && !c.trapWire && !c.trapRun ? c.netOwn() : null;
+  const under = own ? platformUnder("earth", [own.p[0]! / M_METRES, own.p[1]! / M_METRES, own.p[2]! / M_METRES], c.nowTime()) : null;
+  const deckKind = c.ourLanded?.deck?.pl.key ?? under?.pl.key ?? null;
   const air = c.airFlight.last?.speed ?? 0;
   // (its height in the fight's frame, as its units': over the ground's own measure)
   const P = c.combat?.last;
@@ -229,7 +247,7 @@ function worldOf(c: CameraController, M: MissionState): MissionWorld {
       lon: g?.lon ?? M.anchor.lon,
       alt: P ? P.p[2] : (g?.alt ?? 0),
       agl: P && W ? P.p[2] - W.groundZ(P.p[0], P.p[1]) : undefined,
-      landed: !!c.ourLanded || (!!c.rolling && air < 15),
+      landed: !!c.ourLanded || (!!c.rolling && (air < 15 || !!under)),
       lost: !!c.airFlight.failure || c.combat?.status === "lost",
     },
     // (S1: the display's formation, the qualification ended since it began)

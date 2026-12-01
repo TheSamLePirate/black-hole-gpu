@@ -40,6 +40,7 @@ const TOOLS: Tool[] = [
   "sam",
   "truck",
   "bunker",
+  "aaa",
   "ship",
   "drone",
   "fighter",
@@ -304,6 +305,7 @@ export class MissionEditor {
       traffic: t("Real flight"),
       carrier: t("Carrier"),
       ship: t("Enemy ship"),
+      aaa: t("Anti-aircraft gun"),
     };
     return n[k];
   }
