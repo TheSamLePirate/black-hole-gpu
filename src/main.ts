@@ -5716,9 +5716,50 @@ async function main() {
       ],
     };
   };
+  /** Interceptions (PLAN-GUERRE-AAA W3 — controller/airfleet.ts): from the A320, F-35s asked to intercept it (escort, diversion, an engine)
+   *  and the order followed; from the F-35, the craft locked — a real flight or one of the fleet — taken, escorted, diverted, an engine shot. */
+  const interceptSector = (): WheelItem => {
+    const say = (s: string | null) => s && panel.toast(s);
+    const H = camera.hijack;
+    if (fleet.active === "a320")
+      return {
+        label: { fr: "Interception", en: "Interception" },
+        on: !!H,
+        hint: H
+          ? { fr: `Atterrir à ${H.field.name}`, en: `Land at ${H.field.name}` }
+          : { fr: "Des F-35 viennent vous intercepter", en: "F-35s come to intercept you" },
+        sub: [
+          ...(H && !H.complied
+            ? [
+                {
+                  label: { fr: `Obéir (atterrir à ${H.field.name})`, en: `Comply (land at ${H.field.name})` },
+                  run: () => say(camera.hijackComply()),
+                },
+              ]
+            : []),
+          { label: { fr: "Demander : escorte", en: "Ask: escort" }, run: () => say(camera.interceptRequest("escort")) },
+          { label: { fr: "Demander : détournement", en: "Ask: diversion" }, run: () => say(camera.interceptRequest("divert")) },
+          { label: { fr: "Demander : moteur détruit", en: "Ask: engine shot" }, run: () => say(camera.interceptRequest("engine")) },
+        ],
+      };
+    return {
+      label: { fr: "Interception", en: "Interception" },
+      hint: { fr: "L'appareil verrouillé (Tab)", en: "The craft locked (Tab)" },
+      sub: [
+        { label: { fr: "Intercepter (autopilote)", en: "Intercept (autopilot)" }, on: !!camera.icpt, run: () => say(camera.icptStart()) },
+        { label: { fr: "Prendre en flotte", en: "Take into the fleet" }, run: () => say(camera.interceptAct("take")) },
+        { label: { fr: "Formation avec moi", en: "Formation with me" }, run: () => say(camera.interceptAct("escort")) },
+        {
+          label: { fr: "Détourner (terrain le plus proche)", en: "Divert (nearest field)" },
+          run: () => say(camera.interceptAct("divert")),
+        },
+        { label: { fr: "Détruire un moteur", en: "Shoot an engine" }, run: () => say(camera.interceptAct("engine")) },
+      ],
+    };
+  };
   const wheelItems = (): WheelItem[] => {
-    if (flying() && fleet.active === "f35") return [...jetWheel(), fleetSector()];
-    if (flying() && fleet.active === "a320") return [...a320WheelNow(), fleetSector()];
+    if (flying() && fleet.active === "f35") return [...jetWheel(), fleetSector(), interceptSector()];
+    if (flying() && fleet.active === "a320") return [...a320WheelNow(), fleetSector(), interceptSector()];
     if (flying()) return spaceWheelNow();
     return [
       { label: { fr: "Vue", en: "View" }, key: "V", run: () => nextView(1) },

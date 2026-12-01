@@ -211,6 +211,68 @@ export const WAR: Scenario[] = [
     },
   },
   {
+    id: "war-intercept-divert",
+    title: "Interception — an AI F-35 intercepts an airliner of the fleet off Nice, diverts it; it lands at the nearest field",
+    tags: ["war", "fleet", "intercept", "a320", "f35", "landing"],
+    minutes: 6,
+    tiles: true,
+    async run(lab): Promise<Verdict> {
+      const fails: string[] = [];
+      const check = (ok: boolean, what: string) => {
+        if (!ok) fails.push(what);
+        lab.note("note", `${ok ? "✓" : "✗"} ${what}`);
+      };
+      // (the pilot's F-35 off Nice at 3 000 m; an A320 of the fleet 12 km ahead flying west on its own; an F-35 sent to intercept it)
+      await lab.js(
+        `(() => { Object.assign(__bh.settings, { vessel: "f35", flightMode: "plane", traffic: false, damage: false, weather: "fair", wind: 0, sound: false, wingmen: 0 }); return true; })()`,
+      );
+      await lab.app.waitProgress(`__bh.fleet.active === "f35"`, "the f35");
+      await lab.js(`(__bh.game.setDate("2026-07-10T10:30:00Z"), __bh.freeze(true), __bh.game.flyAt(43.35, 7.6, 3000, 270, 170), true)`);
+      await held(lab);
+      await lab.js(`(() => { const c = __bh.camera; c.fleetAdd("a320"); c.fleetAdd("f35");
+        const A = c.wing.list.find((w) => w.k === 5), o = c.netOwn();
+        A.jet.p = A.jet.p.map((x, i) => x + o.fwd[i] * 12000);
+        c.fleetOrder(5, { kind: "goto", to: { lat: 43.35, lon: 6.4 }, alt: 3000, spd: 170 });
+        c.fleetOrder(6, { kind: "intercept", target: 5, outcome: "divert" }); return true; })()`);
+      await lab.ready("Nice's sea and coast");
+      await lab.cast(["wing:5", "wing:6"]);
+      await lab.cue({ kind: "start" });
+      const e1 = await lab.fixed({
+        until: `(() => { const w = c.wing.list.find((x) => x.k === 5); return w?.order?.kind === "land"; })()`,
+        maxSim: 600,
+        maxWall: 300,
+        every: 30,
+      });
+      const field = await lab.js<string | null>(
+        `(() => { const w = __bh.camera.wing.list.find((x) => x.k === 5); return w?.order?.field?.name ?? null; })()`,
+      );
+      const ph = await lab.js<string>(`__bh.camera.wing.list.find((x) => x.k === 6)?.ord?.phase ?? ""`);
+      check(e1.end === "until" && !!field, `the airliner intercepted and diverted (${field ?? e1.why}); the interceptor ${ph}`);
+      const e2 = await lab.fixed({
+        until: `(() => { const w = c.wing.list.find((x) => x.k === 5); return !!w && !!w.jet.gnd && w.jet.V < 3; })()`,
+        maxSim: 1200,
+        maxWall: 420,
+        every: 30,
+        fail: "!T.fleet || T.fleet.some((w) => !w.alive)",
+      });
+      const r = await lab.js<{ along: number; across: number }>(`(() => {
+        const w = __bh.camera.wing.list.find((x) => x.k === 5), f = w.order?.field ?? {}, g = __bh.camera.fleetMembers().find((x) => x.k === 5);
+        const k = Math.PI / 180, h = (f.hdg ?? 0) * k, e = (g.lon - f.lon) * 111195 * Math.cos(f.lat * k), n = (g.lat - f.lat) * 111195;
+        return { along: Math.round(e * Math.sin(h) + n * Math.cos(h)), across: Math.round(e * Math.cos(h) - n * Math.sin(h)) }; })()`);
+      lab.note("note", `landed at ${field}: ${r.along} m along, ${r.across} m off the axis`);
+      await lab.cue({ kind: "landed" });
+      await lab.hold(8);
+      await lab.shot("diverted-landed", true);
+      check(e2.end === "until", `the airliner stopped on the ground (${e2.why})`);
+      check(Math.abs(r.across) < 30 && r.along > -100 && r.along < 3500, `on its runway: ${r.along} m along, ${r.across} m off`);
+      return {
+        ok: !fails.length,
+        why: fails.length ? fails.join("; ") : `intercepted, diverted and landed at ${field} (${r.across} m off the axis)`,
+        metrics: { field, ...r },
+      };
+    },
+  },
+  {
     id: "war-fleet-a320-lead",
     title: "Air fleet — an A320 leading three F-35s for 5 min off Toulon (its AP holding), their places held",
     tags: ["war", "fleet", "a320", "formation"],

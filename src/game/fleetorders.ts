@@ -25,7 +25,21 @@ export type FleetOrder =
   | { kind: "route"; plan: FlightPlan; loop?: boolean }
   | { kind: "follow"; target: number; dist: number }
   | { kind: "land"; field: { name: string; lat: number; lon: number; elev: number; hdg: number } }
-  | { kind: "rtb" };
+  | { kind: "rtb" }
+  /** an interception (W3 — ICAO's procedure): run to the target, alongside on its left a little ahead, the wings rocked (« follow me »),
+   *  then the outcome — an escort; a diversion to the nearest field (the target led there, landed); an engine destroyed, then diverted */
+  | { kind: "intercept"; target: number; outcome: InterceptOutcome };
+
+export type InterceptOutcome = "escort" | "divert" | "engine";
+
+/** The interceptor's places about its target (right, back, up [m] in the target's frame): alongside on its left (abeam — the intercept law
+ *  joins a place beside or behind; one ahead read as overshot, it turned away for good, 1 Dec 2026) and
+ *  above (ICAO's: in the target pilot's view); behind it for a gun pass at an engine. */
+export const ICPT_SLOT = { right: -120, back: 20, up: 15 } as const;
+export const GUN_SLOT = { right: -8, back: 450, up: -5 } as const;
+/** the signal: the wings rocked ±20° for this long [s]; the warnings to a target not following, then its engine [s] */
+export const ROCK = { amp: (20 * Math.PI) / 180, period: 2, time: 6 } as const;
+export const HIJACK = { warn: 90, engine: 150 } as const;
 
 export type OrderKind = FleetOrder["kind"];
 
@@ -33,6 +47,8 @@ export type OrderKind = FleetOrder["kind"];
 export interface OrderState {
   lnav?: Lnav;
   phase: string;
+  /** the time in this phase [s] (an interception's: close, the signal, the gun pass) */
+  t?: number;
   /** the waypoint now (a route's), its count */
   active?: number;
   done?: boolean;
@@ -165,6 +181,22 @@ export function orderLabel(o: FleetOrder | null | undefined, fr: boolean): strin
       return fr ? `atterrissage à ${o.field.name}` : `landing at ${o.field.name}`;
     case "rtb":
       return fr ? "retour au terrain" : "returning to base";
+    case "intercept": {
+      const who = o.target === 1 ? (fr ? "le pilote" : "the pilot") : fr ? `la place ${o.target}` : `place ${o.target}`;
+      const what =
+        o.outcome === "escort"
+          ? fr
+            ? "escorte"
+            : "escort"
+          : o.outcome === "divert"
+            ? fr
+              ? "détournement"
+              : "diversion"
+            : fr
+              ? "moteur"
+              : "engine";
+      return fr ? `interception de ${who} (${what})` : `intercepting ${who} (${what})`;
+    }
   }
 }
 

@@ -143,7 +143,8 @@ export class AiJet {
   /** on the ground (its heading [rad]; null: flying); touched the ground too hard or off a runway: crashed */
   gnd: { hdg: number } | null = null;
   crashed = false;
-  /** its type's law, wheels and engine; its mass's scale (an airliner of another family on the A320's — W1) */
+  /** its type's law, wheels and engine; its mass's scale (an airliner of another family on the A320's — W1: its wing's lift and its
+   *  engines' thrust scaled with it — the thrust left at the A320's, an A380 could not hold 200 m/s, 1 Dec 2026) */
   readonly prof: AiProfile;
   massScale = 1;
   /** its configuration: the gear down, the flaps 0…1 (the A320's slats and flaps — its approach's) */
@@ -255,8 +256,8 @@ export class AiJet {
     const lift = dot(Fw, L.U);
     const drag = -dot(Fw, d);
     const sigma = air.rho / 1.225;
-    const dry = this.thrustShare * dryThrust(P.engine, this.mach, sigma);
-    const wet = this.thrustShare * wetThrust(P.engine, this.mach, sigma);
+    const dry = this.thrustShare * this.massScale * dryThrust(P.engine, this.mach, sigma);
+    const wet = this.thrustShare * this.massScale * wetThrust(P.engine, this.mach, sigma);
     // (the take-off's run: full power at once — the autothrottle's eased acceleration is a cruise's)
     this.throttle = cmd.brake
       ? 0
@@ -311,8 +312,8 @@ export class AiJet {
     this.alpha = clamp(this.alpha + P.kN * (nCmd - this.n) * dt, P.alphaMin, P.alphaMax);
     // the engine: the autothrottle's throttle, the afterburner past the dry engine's full
     const sigma = air.rho / 1.225;
-    const dry = this.thrustShare * dryThrust(P.engine, this.mach, sigma);
-    const wet = this.thrustShare * wetThrust(P.engine, this.mach, sigma);
+    const dry = this.thrustShare * this.massScale * dryThrust(P.engine, this.mach, sigma);
+    const wet = this.thrustShare * this.massScale * wetThrust(P.engine, this.mach, sigma);
     const aFull = dry / m;
     this.throttle = this.athr.step(this.throttle, V, cmd.spd, aFull, dt);
     const wantAb = P.ab && (cmd.ab ?? (this.throttle >= 0.98 && cmd.spd - V > 8));

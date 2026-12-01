@@ -8,9 +8,10 @@
 // (Its methods, out of controls.ts: installed on its prototype — `this` the controller.)
 import { runwaySitesNear } from "../world/fieldsite";
 import { AI_PROFILES, AiJet, type AiCmd, type Ground, headingOf } from "../game/aijet";
-import { type FleetOrder, orderCmd, type OrderState } from "../game/fleetorders";
+import { type FleetOrder, GUN_SLOT, ICPT_SLOT, orderCmd, type OrderState, ROCK } from "../game/fleetorders";
 import { geoidDeg } from "../system/geoid";
 import { airlinerInstance, type TrafficCraft, type TrafficInstance } from "./traffic";
+import type { AirlinerId } from "../ship";
 import { bankAccel, type FormCraft, type FormSlot, formationBank } from "../game/formation";
 import { type CrossTurn, crossTurnNew, crossTurnStep, easeSlot, landingSlot, TAKEOFF, TAKEOFF_SLOTS } from "../game/formflow";
 import { formSlotFor } from "./formation";
@@ -95,9 +96,14 @@ export interface Wingman {
   /** its role (W2): a wingman in the leader's formation (the leader's orders its), or on its own (`auto`: its order alone);
    *  its order and its progress; its own runway when it lands at a field (its approach's touchdown — the leader's else) */
   role?: "wing" | "auto";
+  /** a real flight taken over (W3 — controller/airfleet.ts fleetTakeTraffic): its type, its mesh and length (drawn as it was, its
+   *  livery by its callsign and registration), flown on the A320's aerodynamics scaled to its mass (Sam, 1 Dec 2026) */
+  airliner?: { type: string; mesh: AirlinerId; len: number; span: number; reg: string; hex: string } | null;
   order?: FleetOrder | null;
   ord?: OrderState;
   td?: { p: number[]; hdg: number } | null;
+  /** an engine destroyed (W3: its thrust halved — W4 makes the damage its zones') */
+  engineOut?: boolean;
   mode: WingMode;
   phase: IcptPhase;
   mem: { iA: number; iU: number };
@@ -490,12 +496,23 @@ function holdCmd(w: Wingman, hdg: number, alt: number, spd: number, bankMax = 30
 function craftOf(
   c: CameraController,
   k: number,
-  L: { p: readonly number[]; v: readonly number[] } | null,
-): { p: readonly number[]; v: readonly number[] } | null {
-  if (k === 1) return L;
+  L: { p: readonly number[]; v: readonly number[]; fwd?: readonly number[]; aLat?: number } | null,
+): { p: readonly number[]; v: readonly number[]; fwd?: readonly number[]; a?: number[] } | null {
+  // (its acceleration across its track too — the intercept law's lead on a turning target: without it, chasing an airliner in its turn,
+  // it read every crossing of its track as an overshoot and flew S-turns away, 1 Dec 2026)
+  const across = (p: readonly number[], v: readonly number[], aLat: number) => {
+    const U = unitOf(p);
+    const r = unitOf([v[1]! * U[2]! - v[2]! * U[1]!, v[2]! * U[0]! - v[0]! * U[2]!, v[0]! * U[1]! - v[1]! * U[0]!]);
+    return r.map((x) => x * aLat);
+  };
+  if (k === 1) return L ? { p: L.p, v: L.v, fwd: L.fwd, a: across(L.p, L.v, L.aLat ?? 0) } : null;
   const m = c.wing?.list.find((x) => x.k === k && x.alive);
-  return m ? { p: m.jet.p, v: m.jet.v } : null;
+  return m ? { p: m.jet.p, v: m.jet.v, fwd: m.jet.axes().fwd, a: across(m.jet.p, m.jet.v, 9.81 * Math.tan(m.jet.phi)) } : null;
 }
+const unitOf = (a: readonly number[]) => {
+  const l = Math.hypot(a[0]!, a[1]!, a[2]!) || 1;
+  return [a[0]! / l, a[1]! / l, a[2]! / l];
+};
 
 /**
  * A frame of a member's own order (W2 — game/fleetorders.ts): orbit, goto, route flown by the pure module; follow (behind another craft,
@@ -532,6 +549,65 @@ function memberOrderCmd(
     w.phase = r.phase === "shadow" ? "join" : r.phase;
     w.dist = r.dist;
     return { bank: r.bank, gamma: r.gamma, spd: r.spd };
+  }
+  if (o.kind === "intercept") {
+    // (ICAO's interception — W3 —: the run to the target, alongside on its left a little ahead and above; held there 4 s, the wings rocked
+    // 6 s — « follow me » —, the outcome: alongside (escort), the target sent to the nearest field and led there (divert), a gun pass
+    // behind it at an engine, then diverted (engine))
+    const T = craftOf(c, o.target, L);
+    if (!T) return null;
+    S.t = (S.t ?? 0) + dt;
+    const slot = S.phase === "gun" ? GUN_SLOT : ICPT_SLOT;
+    const r = interceptStep(
+      { p: J.p, v: J.v, fwd: J.axes().fwd },
+      J.V,
+      g.alt,
+      { p: [...T.p] as V3, v: [...T.v] as V3, ...(T.fwd ? { fwd: [...T.fwd] as V3 } : {}), ...(T.a ? { a: T.a as V3 } : {}) },
+      w.phase,
+      { ...slot },
+      w.mem,
+      dt,
+      true,
+    );
+    w.phase = r.phase === "shadow" ? "join" : r.phase;
+    w.dist = r.dist;
+    const cmd: AiCmd = { bank: r.bank, gamma: r.gamma, spd: r.spd, ab: r.acc > 1.2 ? true : undefined };
+    const tgt = o.target === 1 ? null : c.wing?.list.find((x) => x.k === o.target);
+    const who = tgt ? memberName(tgt) : tr({ fr: "l'appareil intercepté", en: "intercepted aircraft" });
+    const say = (fr: string, en: string) => radio(c, tr({ fr: `${memberName(w)} : ${fr}`, en: `${memberName(w)}: ${en}` }));
+    if (!S.phase || S.phase === "run") {
+      S.phase = "run";
+      if (r.dist < 150) {
+        if (S.t > 4) {
+          S.phase = "signal";
+          S.t = 0;
+          say(`${who}, interception, suivez-moi`, `${who}, intercepted, follow me`);
+        }
+      } else S.t = 0;
+    } else if (S.phase === "signal") {
+      // (the wings rocked about the bank the slot asks)
+      cmd.bank += ROCK.amp * Math.sin((2 * Math.PI * S.t) / ROCK.period);
+      if (S.t > ROCK.time) {
+        S.t = 0;
+        if (o.outcome === "escort") {
+          S.phase = "escort";
+          say("escorte en place", "escorting");
+        } else if (o.outcome === "divert") {
+          S.phase = "lead";
+          c.fleetDivert(o.target, w.k);
+        } else {
+          S.phase = "gun";
+          say("passe canon sur un moteur", "gun pass on an engine");
+        }
+      }
+    } else if (S.phase === "gun" && r.dist < 120 && S.t > 4) {
+      // (the burst: an engine out — then the diversion)
+      c.fleetKillEngine(o.target, w.k);
+      c.fleetDivert(o.target, w.k);
+      S.phase = "lead";
+      S.t = 0;
+    }
+    return cmd;
   }
   if (o.kind === "land") {
     // (an arrival as a crew flies one — 1 Dec 2026, after three crashes the flight lab's replay explained —: to a gate on the runway's
@@ -871,6 +947,8 @@ function wingStep(this: CameraController, dt: number) {
         }),
       ),
   );
+  // (the pilot intercepted and told to land: his course watched — W3)
+  this.hijackStep(dt);
   // the contacts: a hostile or unknown new on our radar, called by the first wingman (every 8 s at most)
   if (Wg.t - Wg.callAt > 8) {
     const first = Wg.list.find((w) => w.alive);
@@ -1066,7 +1144,10 @@ function wingShips(
     .filter((w) => w.alive || fallingW(w))
     .map((w) => {
       const A = poseOf(w);
-      if (typeOf(w) === "a320") return airlinerInstance(linerCraft(w, A), E, now, true);
+      if (typeOf(w) === "a320") {
+        const T = linerCraft(w, A);
+        return airlinerInstance(T, E, now, T.mesh === "a320t");
+      }
       return ship(A.p, A.fwd, A.up, memberPose(`own:${w.k}`, w.alive ? w.vis : null, !!w.jet.gnd, w.jet.V));
     });
   // (the room's others': carried on from their last sample — a second at most —, drawn smoothed: the place carried
@@ -1122,11 +1203,11 @@ export function linerCraft(w: Wingman, A = poseOf(w)): TrafficCraft {
     provenance: "synthetic",
     id: `wing:${w.k}`,
     cs: w.cs ?? "",
-    reg: "",
-    type: "A320",
-    mesh: "a320t",
-    len: 37.57,
-    span: 35.8,
+    reg: w.airliner?.reg ?? "",
+    type: w.airliner?.type ?? "A320",
+    mesh: w.airliner?.mesh ?? "a320t",
+    len: w.airliner?.len ?? 37.57,
+    span: w.airliner?.span ?? 35.8,
     p: A.p.map((x, i) => x + up[i]! * lift),
     v: A.v,
     fwd: A.fwd,

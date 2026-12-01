@@ -361,6 +361,8 @@ let cache: {
   weather?: WeatherState | null;
   net?: AirportNet | null;
   enabled?: boolean;
+  /** the flights taken out of the feed then (a mission's, the air fleet's — W3): one more taken, the list made again */
+  taken?: number;
 } = { at: -1, list: [], of: null };
 function trafficNow(this: CameraController): TrafficCraft[] {
   const F = this.traffic;
@@ -375,7 +377,8 @@ function trafficNow(this: CameraController): TrafficCraft[] {
     cache.scene === scene &&
     cache.weather === scene?.weather &&
     cache.net === scene?.net &&
-    cache.enabled === scene?.activity?.enabled
+    cache.enabled === scene?.activity?.enabled &&
+    cache.taken === (this.trafficTaken?.size ?? 0)
   )
     return cache.list;
   const td = now - Math.max(0, this.s.trafficDelay ?? 0);
@@ -793,7 +796,16 @@ function trafficNow(this: CameraController): TrafficCraft[] {
     drawnTimes.set(c, td);
     trafficPresentation(c, td);
   }
-  cache = { at: now, list: out, of: F, scene, weather: scene?.weather, net: scene?.net, enabled: scene?.activity?.enabled };
+  cache = {
+    at: now,
+    list: out,
+    of: F,
+    scene,
+    weather: scene?.weather,
+    net: scene?.net,
+    enabled: scene?.activity?.enabled,
+    taken: this.trafficTaken?.size ?? 0,
+  };
   return out;
 }
 

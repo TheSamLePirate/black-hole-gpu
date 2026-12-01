@@ -6,7 +6,10 @@
 // (Its methods, out of controls.ts: installed on its prototype — `this` the controller.)
 
 import { AI_PROFILES, AiJet, headingOf } from "../game/aijet";
-import { type FleetOrder, orderLabel } from "../game/fleetorders";
+import { type FleetOrder, HIJACK, type InterceptOutcome, orderLabel } from "../game/fleetorders";
+import { gcCourse, gcDest } from "../game/flightplan";
+import { MESH } from "../game/airtypes";
+import { profileOf } from "../traffic/profile";
 import { gcDist } from "../game/flightplan";
 import { holdRadius } from "../game/racetrack";
 import { runwaySitesNear } from "../world/fieldsite";
@@ -26,6 +29,15 @@ declare module "../controls" {
     fleetOrder: typeof fleetOrder;
     fleetRemove: typeof fleetRemove;
     fleetLand: typeof fleetLand;
+    fleetTakeTraffic: typeof fleetTakeTraffic;
+    fleetDivert: typeof fleetDivert;
+    fleetKillEngine: typeof fleetKillEngine;
+    interceptRequest: typeof interceptRequest;
+    interceptAct: typeof interceptAct;
+    hijackComply: typeof hijackComply;
+    hijackStep: typeof hijackStep;
+    /** the pilot intercepted and told to land (W3): the field, by whom, since when [s], warned, followed */
+    hijack?: { field: LandField; by: number; since: number; warned: boolean; complied: boolean; engine: boolean } | null;
     /** the page's placing of the pilot in another craft of the fleet (main.ts): its type flown, its pose (fixed to the
      *  Earth [m, m/s]), its throttle, gear and fuel — why not, or null */
     onPossess?: (q: PossessTo) => string | null;
@@ -231,6 +243,11 @@ function possess(this: CameraController, k: number): string | null {
   }
   // (the craft left: an AI member in the place taken — the airliner's callsign carried with it, the place's name else)
   const name = memberName(w);
+  // (a real flight of another family flown on the A320's model — Sam, 1 Dec 2026: said)
+  const model =
+    w.airliner && !/^A3[12]/.test(w.airliner.type)
+      ? tr({ fr: ` — ${w.airliner.type}, modèle de vol A320`, en: ` — ${w.airliner.type}, A320 flight model` })
+      : "";
   const left_ = member(k, left, from === "a320" ? (this.possessCs ?? "AFR001") : undefined);
   left_.extra = true;
   this.possessCs = w.cs ?? null;
@@ -243,7 +260,7 @@ function possess(this: CameraController, k: number): string | null {
           fr: `Vous pilotez ${name} — son plan de vol est le vôtre (NAV pour le suivre)`,
           en: `You fly ${name} — its flight plan is yours (NAV to fly it)`,
         })
-      : tr({ fr: `Vous pilotez ${name}`, en: `You fly ${name}` }),
+      : tr({ fr: `Vous pilotez ${name}${model}`, en: `You fly ${name}${model}` }),
   );
   this.onRadio?.(tr({ fr: `${nameOf(k)} reprend votre place`, en: `${nameOf(k)} takes your place` }), "wingman");
   return null;
@@ -296,15 +313,9 @@ function fleetOrder(this: CameraController, k: number, o: FleetOrder): string | 
 function fleetLand(this: CameraController, k: number): string | null {
   const w = this.wing?.list.find((x) => x.k === k && x.alive);
   if (!w) return tr({ fr: `Aucun appareil ${nameOf(k)} dans la flotte`, en: `No craft ${nameOf(k)} in the fleet` });
-  const g = geo(w.jet.p);
-  // (an airliner's runway: 1 800 m at least; the F-35's 1 200)
-  const fields = runwaySitesNear(g.lat, g.lon, 300_000, w.jet.prof.id === "a320" ? 1800 : 1200).filter((f) => Number.isFinite(f.rwy));
-  if (!fields.length) return tr({ fr: "Aucun terrain à moins de 300 km", en: "No field within 300 km" });
-  const f = fields.reduce((a, b) => (gcDist(g, a) <= gcDist(g, b) ? a : b));
-  return this.fleetOrder(k, {
-    kind: "land",
-    field: { name: f.icao ?? f.name, lat: f.lat, lon: f.lon, elev: f.elev ?? 0, hdg: f.rwy ?? 0 },
-  });
+  const f = nearestField(w.jet.p, w.jet.prof.id === "a320");
+  if (!f) return tr({ fr: "Aucun terrain à moins de 300 km", en: "No field within 300 km" });
+  return this.fleetOrder(k, { kind: "land", field: f });
 }
 
 /** Member k sent away (out of the fleet). */
@@ -319,6 +330,227 @@ function fleetRemove(this: CameraController, k: number): string | null {
   return null;
 }
 
+/** A field to land at (its threshold, its landing heading [°], its elevation over the sea [m]). */
+type LandField = Extract<FleetOrder, { kind: "land" }>["field"];
+
+/** The nearest field a craft at `p` (fixed to the Earth) lands on — an airliner's 1 800 m of runway, an F-35's 1 200 —; null: none in 300 km. */
+function nearestField(p: readonly number[], airliner: boolean): LandField | null {
+  const g = geo(p);
+  const fields = runwaySitesNear(g.lat, g.lon, 300_000, airliner ? 1800 : 1200).filter((f) => Number.isFinite(f.rwy));
+  if (!fields.length) return null;
+  const f = fields.reduce((a, b) => (gcDist(g, a) <= gcDist(g, b) ? a : b));
+  return { name: f.icao ?? f.name, lat: f.lat, lon: f.lon, elev: f.elev ?? 0, hdg: f.rwy ?? 0 };
+}
+
+/** the mass of a family's airliner over the A320's (its aerodynamics scaled: game/aijet.ts massScale) */
+const FAMILY_MASS = { light: 0.1, regional: 0.6, narrow: 1, heavy: 3.6 } as const;
+
+/**
+ * A real flight taken over (W3 — Sam: « n'importe quel vol »): out of the feed (`trafficTaken`), into the fleet at its place, speed
+ * and heading, flown by the AI on the A320's aerodynamics scaled to its family's mass, drawn as it was (its mesh, its callsign's
+ * livery); flying on its way (a point 300 km ahead at its height and speed) — on its own. Its place in the fleet, or why not.
+ */
+function fleetTakeTraffic(this: CameraController, id: string): number | string {
+  const want = id.replace(/^trf:/, "").trim().toUpperCase();
+  const T = this.trafficNow().find((x) => x.id.toUpperCase() === want || x.cs.trim().toUpperCase() === want);
+  if (!T) return tr({ fr: `Aucun vol ${id} entendu`, en: `No flight ${id} heard` });
+  if (T.gnd) return tr({ fr: `${T.cs || T.id} est au sol`, en: `${T.cs || T.id} is on the ground` });
+  const o = this.netOwn();
+  if (!o) return tr({ fr: "Près de la Terre seulement", en: "Near the Earth only" });
+  const W = (this.wing ??= { list: [], called: new Set(), callAt: -1e9, t: 0, away: 0, lastP: [...o.p] });
+  const used = new Set(W.list.map((w) => w.k));
+  let k = 5;
+  while (used.has(k) && k <= FLEET_MAX) k++;
+  if (k > FLEET_MAX) return tr({ fr: "La flotte est complète", en: "The fleet is full" });
+  // (its place: the plain mesh's origin is 3.22 m over its wheels, the AI's 1.74 — controller/wingmen.ts linerCraft)
+  const lift = 3.22 - AI_PROFILES.a320.gear;
+  const p = T.p.map((x, i) => x - T.up[i]! * lift);
+  const J = new AiJet(p, T.v, undefined, AI_PROFILES.a320);
+  J.massScale = FAMILY_MASS[profileOf(T.type, T.len).family];
+  J.throttle = 0.7;
+  const cs = T.cs.trim() || T.id.toUpperCase();
+  const m = member(k, J, cs);
+  m.airliner = { type: T.type || "A320", mesh: T.mesh ?? "a320t", len: T.len || MESH.a320t.len, span: T.span || 34, reg: T.reg, hex: T.id };
+  W.list.push(m);
+  W.list.sort((a, b) => a.k - b.k);
+  (this.trafficTaken ??= new Set()).add(T.id);
+  const g = geo(p);
+  const V = Math.hypot(...T.v);
+  this.fleetOrder(k, {
+    kind: "goto",
+    to: gcDest(g, headingOf(p, T.v), 300_000),
+    alt: Math.max(1500, T.alt),
+    spd: Math.max(120, Math.min(V, 240)),
+  });
+  this.onPilotMessage?.(
+    tr({ fr: `${cs} (${T.type || "?"}) pris en main — place ${k}`, en: `${cs} (${T.type || "?"}) taken over — place ${k}` }),
+  );
+  return k;
+}
+
+/** The target (the pilot: 1, a member: k) told to land at the nearest field, led there by `by`; a member flies there itself. */
+function fleetDivert(this: CameraController, target: number, by: number) {
+  const byW = this.wing?.list.find((x) => x.k === by);
+  const byName = by === 1 || !byW ? tr({ fr: "Vous", en: "You" }) : memberName(byW);
+  if (target === 1) {
+    const o = this.netOwn();
+    const f = o ? nearestField(o.p, fleet.active === "a320") : null;
+    if (!f) return;
+    this.hijack = { field: f, by, since: 0, warned: false, complied: false, engine: !!this.hijack?.engine };
+    const msg = tr({
+      fr: `${byName} : suivez-moi, atterrissez à ${f.name} — Roue › Interception › Obéir`,
+      en: `${byName}: follow me, land at ${f.name} — Wheel › Interception › Comply`,
+    });
+    this.onRadio?.(msg, "wingman");
+    this.onPilotMessage?.(msg);
+    return;
+  }
+  const w = this.wing?.list.find((x) => x.k === target && x.alive);
+  if (!w) return;
+  const f = nearestField(w.jet.p, w.jet.prof.id === "a320");
+  if (!f) return;
+  this.fleetOrder(target, { kind: "land", field: f });
+  this.onRadio?.(
+    tr({
+      fr: `${memberName(w)} : bien reçu, nous suivons, atterrissage à ${f.name}`,
+      en: `${memberName(w)}: roger, following, landing at ${f.name}`,
+    }),
+    "wingman",
+  );
+}
+
+/** An engine of the target destroyed by a gun burst (W3; W4 makes it a hit on its zone): the pilot's A320 its engine 1 on fire and
+ *  out; a member's thrust halved. */
+function fleetKillEngine(this: CameraController, target: number, by: number) {
+  const byW = this.wing?.list.find((x) => x.k === by);
+  const byName = by === 1 || !byW ? tr({ fr: "Vous", en: "You" }) : memberName(byW);
+  if (target === 1) {
+    if (fleet.active === "a320" && this.a320Fail) {
+      this.a320Fail.fail(this.a320Props, "eng1-fire");
+      this.a320Fail.fail(this.a320Props, "eng1-fail");
+    }
+    if (this.hijack) this.hijack.engine = true;
+    this.onPilotMessage?.(tr({ fr: `${byName} a tiré : moteur 1 en feu`, en: `${byName} fired: engine 1 on fire` }));
+    this.onRadio?.(tr({ fr: "Tir au but, moteur touché", en: "Splash, engine hit" }), "wingman");
+    return;
+  }
+  const w = this.wing?.list.find((x) => x.k === target && x.alive);
+  if (!w) return;
+  w.jet.thrustShare = Math.min(w.jet.thrustShare, 0.5);
+  w.engineOut = true;
+  this.onRadio?.(tr({ fr: `${byName} : moteur de ${memberName(w)} touché`, en: `${byName}: ${memberName(w)}'s engine hit` }), "wingman");
+}
+
+/**
+ * The pilot asks to be intercepted (W3 — from the A320, Sam: « un mode où des F-35 interceptent l'A320 »): two F-35s of the fleet
+ * come from 20 km behind on his left at his height, the first intercepting him with the outcome asked, the second following it.
+ */
+function interceptRequest(this: CameraController, outcome: InterceptOutcome, from = 20_000): string | null {
+  const o = this.netOwn();
+  if (!o || this.ourLanded || this.rolling) return tr({ fr: "En vol près de la Terre seulement", en: "In flight near the Earth only" });
+  const ks: number[] = [];
+  for (let i = 0; i < 2; i++) {
+    const why = this.fleetAdd("f35");
+    if (why) return why;
+    ks.push(Math.max(...this.wing!.list.map((w) => w.k)));
+  }
+  ks.forEach((k, i) => {
+    const w = this.wing!.list.find((x) => x.k === k)!;
+    w.jet.p = [0, 1, 2].map((j) => o.p[j]! - o.fwd[j]! * (from + 1500 * i) - o.right[j]! * (from / 5 + 600 * i));
+    w.jet.v = o.v.map((x) => x * 1.35);
+  });
+  this.fleetOrder(ks[0]!, { kind: "intercept", target: 1, outcome });
+  this.fleetOrder(ks[1]!, { kind: "follow", target: ks[0]!, dist: 800 });
+  this.hijack = null;
+  this.onPilotMessage?.(
+    tr({
+      fr: `Deux F-35 viennent vous intercepter (${Math.round(from / 1000)} km derrière)`,
+      en: `Two F-35s come to intercept you (${Math.round(from / 1000)} km behind)`,
+    }),
+  );
+  return null;
+}
+
+/**
+ * The pilot of an F-35 intercepts the craft locked (or the one his INTERCEPT shadows — Sam: « détourner n'importe quel vol, détruire un
+ * moteur, voler en formation, l'incarner ») within 8 km: a real flight taken into the fleet first; then « take » (on its way, his
+ * fleet's), « escort » (in his formation — then it can be taken over), « divert » (to the nearest field, landed), « engine » (a gun
+ * burst within 1.5 km of it: an engine out, then diverted). Why not, or null.
+ */
+function interceptAct(this: CameraController, act: "take" | "escort" | "divert" | "engine"): string | null {
+  const id = this.icpt?.id ?? this.radar?.lock ?? null;
+  if (!id) return tr({ fr: "Verrouillez un appareil (Tab) ou interceptez-le d'abord", en: "Lock a craft (Tab) or intercept it first" });
+  const o = this.netOwn();
+  if (!o) return tr({ fr: "En vol près de la Terre seulement", en: "In flight near the Earth only" });
+  let k: number;
+  if (id.startsWith("wng:")) k = Number(id.slice(4));
+  else if (id.startsWith("trf:")) {
+    const T = this.trafficNow().find((x) => `trf:${x.id}` === id);
+    if (!T) return tr({ fr: "Vol perdu", en: "Flight lost" });
+    if (Math.hypot(...T.p.map((x, i) => x - o.p[i]!)) > 8000) return tr({ fr: "Trop loin : 8 km au plus", en: "Too far: 8 km at most" });
+    const r = this.fleetTakeTraffic(T.id);
+    if (typeof r === "string") return r;
+    k = r;
+  } else return tr({ fr: "Un avion de ligne ou un appareil de la flotte", en: "An airliner or a craft of the fleet" });
+  const w = this.wing?.list.find((x) => x.k === k && x.alive);
+  if (!w) return tr({ fr: "Appareil perdu", en: "Craft lost" });
+  const d = Math.hypot(...w.jet.p.map((x, i) => x - o.p[i]!));
+  if (this.icpt) this.icptOff();
+  if (act === "escort") return this.fleetOrder(k, { kind: "form" });
+  if (act === "divert") return this.fleetDivert(k, 1), null;
+  if (act === "engine") {
+    if (d > 1500) return tr({ fr: "Trop loin pour le canon : 1,5 km au plus", en: "Too far for the gun: 1.5 km at most" });
+    this.fleetKillEngine(k, 1);
+    this.fleetDivert(k, 1);
+  }
+  return null;
+}
+
+/** The pilot follows the interceptor's order: the approach to the field engaged (the A320's FMGC, the F-35's ILS). */
+function hijackComply(this: CameraController): string | null {
+  const H = this.hijack;
+  if (!H) return tr({ fr: "Aucune interception en cours", en: "No interception under way" });
+  H.complied = true;
+  const said = this.ilsStart(H.field.name);
+  this.onRadio?.(
+    tr({ fr: `Bien reçu, nous vous escortons jusqu'à ${H.field.name}`, en: `Roger, escorting you to ${H.field.name}` }),
+    "wingman",
+  );
+  return said;
+}
+
+/** A frame of an interception of the pilot [s]: his course to the field watched — not followed, warned, then an engine fired at. */
+function hijackStep(this: CameraController, dt: number) {
+  const H = this.hijack;
+  if (!H || H.complied) return;
+  H.since += dt;
+  const g = this.geoNow();
+  if (g && H.since > 20 && Math.abs(((((g.track - gcCourse(g, H.field)) * 180) / Math.PI + 540) % 360) - 180) < 30) {
+    H.complied = true;
+    this.onRadio?.(tr({ fr: `Bien reçu, cap sur ${H.field.name}`, en: `Roger, heading for ${H.field.name}` }), "wingman");
+    return;
+  }
+  if (!H.warned && H.since > HIJACK.warn) {
+    H.warned = true;
+    this.onRadio?.(tr({ fr: "Dernier avertissement : suivez-moi ou nous tirons", en: "Final warning: follow me or we fire" }), "wingman");
+  }
+  if (!H.engine && H.since > HIJACK.engine) this.fleetKillEngine(1, H.by);
+}
+
 export function installAirfleet(C: { prototype: CameraController }) {
-  Object.assign(C.prototype, { fleetAdd, fleetMembers, possess, fleetOrder, fleetRemove, fleetLand });
+  Object.assign(C.prototype, {
+    fleetAdd,
+    fleetMembers,
+    possess,
+    fleetOrder,
+    fleetRemove,
+    fleetLand,
+    fleetTakeTraffic,
+    fleetDivert,
+    fleetKillEngine,
+    interceptRequest,
+    interceptAct,
+    hijackComply,
+    hijackStep,
+  });
 }

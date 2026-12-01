@@ -1929,9 +1929,15 @@ export function gameTools(h: GameHost): Tool[] {
     {
       name: "fleet",
       description:
-        "The player's air fleet (PLAN-GUERRE-AAA W1–W2): the craft flying with him — his AI wingmen and the craft added (an A320 airliner or an F-35), each by its place k (2–8; 1 is the player). status: each its place, name (an airliner's callsign), type, role (wing: in his formation; auto: on its own order), order, phase, altitude over the sea [m], speed [m/s]. add: an A320 or an F-35 (type) joins the formation. possess: the player takes over place k in flight (his own craft flown on by the AI in that place). order: place k given an order — form (back in his formation), hold (a racetrack over where it is; alt m, speed m/s), orbit (about a point lat/lon, radius m, alt, speed), goto (to lat/lon at alt, speed, then an orbit there), follow (behind place target — 1 the player — at dist m), route (the points given in `points` [{lat, lon, alt?, speed?}], loop?), myplan (the player's own flight plan copied), land (the nearest field with a runway), rtb (the same). remove: place k sent away. Heights over the sea [m], speeds [m/s].",
+        "The player's air fleet (PLAN-GUERRE-AAA W1–W2): the craft flying with him — his AI wingmen and the craft added (an A320 airliner or an F-35), each by its place k (2–8; 1 is the player). status: each its place, name (an airliner's callsign), type, role (wing: in his formation; auto: on its own order), order, phase, altitude over the sea [m], speed [m/s]. add: an A320 or an F-35 (type) joins the formation. possess: the player takes over place k in flight (his own craft flown on by the AI in that place). order: place k given an order — form (back in his formation), hold (a racetrack over where it is; alt m, speed m/s), orbit (about a point lat/lon, radius m, alt, speed), goto (to lat/lon at alt, speed, then an orbit there), follow (behind place target — 1 the player — at dist m), route (the points given in `points` [{lat, lon, alt?, speed?}], loop?), myplan (the player's own flight plan copied), land (the nearest field with a runway), rtb (the same). remove: place k sent away. take: a real flight heard (callsign) taken into the fleet — on its way, the A320's flight model whatever its type. intercept_request (in the A320): two F-35s of the fleet intercept the player — outcome escort, divert (led to the nearest field to land; comply follows it — its approach engaged), engine (an engine shot, then diverted); not complying, he is warned, then an engine is shot. intercept (in the F-35): the craft he has locked (Tab) or shadows — a real flight or one of the fleet, within 8 km — act take, escort (in his formation: then it can be taken over), divert, engine (within 1.5 km). Heights over the sea [m], speeds [m/s].",
       params: {
-        action: { type: "string", enum: ["status", "add", "possess", "order", "remove"] },
+        action: {
+          type: "string",
+          enum: ["status", "add", "possess", "order", "remove", "take", "intercept_request", "intercept", "comply"],
+        },
+        callsign: { type: "string", maxLength: 12 },
+        outcome: { type: "string", enum: ["escort", "divert", "engine"] },
+        act: { type: "string", enum: ["take", "escort", "divert", "engine"] },
         k: { type: "number", minimum: 2, maximum: 8 },
         type: { type: "string", enum: ["a320", "f35"] },
         order: { type: "string", enum: ["form", "hold", "orbit", "goto", "follow", "route", "myplan", "land", "rtb"] },
@@ -1973,6 +1979,23 @@ export function gameTools(h: GameHost): Tool[] {
             alive: m.alive,
           }));
         if (a.action === "add") return c.fleetAdd(a.type === "f35" ? "f35" : "a320") ?? "added";
+        if (a.action === "take") {
+          if (!a.callsign) throw new Error("take needs a callsign");
+          const r = c.fleetTakeTraffic(String(a.callsign));
+          if (typeof r === "string") throw new Error(r);
+          return `taken over: place ${r}`;
+        }
+        if (a.action === "intercept_request") {
+          const why = c.interceptRequest((a.outcome as "escort" | "divert" | "engine") ?? "escort");
+          if (why) throw new Error(why);
+          return `two F-35s intercepting (${a.outcome ?? "escort"})`;
+        }
+        if (a.action === "intercept") {
+          const why = c.interceptAct((a.act as "take" | "escort" | "divert" | "engine") ?? "take");
+          if (why) throw new Error(why);
+          return `intercept: ${a.act ?? "take"}`;
+        }
+        if (a.action === "comply") return c.hijackComply() ?? "complying";
         const k = Number(a.k);
         if (!Number.isFinite(k)) throw new Error(`${a.action} needs k (the craft's place, 2–8)`);
         if (a.action === "possess") return c.possess(k) ?? `flying place ${k}`;

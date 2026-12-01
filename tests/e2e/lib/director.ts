@@ -41,7 +41,10 @@ export type Shot =
       zoom?: number;
       hold: number;
       label: string;
-    };
+    }
+  /** from the pilot's seat, his look locked on another craft (the game's C — `lookAt` — on its target) and the lens drawn in (Sam, 1 Dec
+   *  2026: « la vue cockpit avec le regard vers l'objectif et le zoom ») — its field [°] */
+  | { kind: "look"; target: string; fov: number; hold: number; label: string };
 
 /** The events a flight announces. */
 export type CineEvent =
@@ -63,6 +66,10 @@ export interface DirectorOptions {
 }
 
 const now = () => performance.now() / 1000;
+
+/** The look and lens a « look » shot set, given back — the field the page had, the look free, its target — before any other view. */
+const UNLOOK = `if (window.__filmLook) { const vc = __bh.camera.viewController(); vc.setLookAt(false); __bh.camera.setFov(window.__filmLook.fov);
+  __bh.settings.target = vc.s.target = window.__filmLook.target; window.__filmLook = null; }`;
 
 export class Director {
   /** the shots queued by the last event, then the playlist's */
@@ -113,11 +120,13 @@ export class Director {
         ];
       case "join":
         return [
+          { kind: "look", target: e.target, fov: 28, hold: 5, label: `${e.target} joining — from the cockpit, the lens on it` },
           { kind: "subject", target: e.target, view: "chase", zoom: 1, hold: 6, label: `${e.target} joining — behind it` },
           { kind: "own", mount: "around", yaw: 170, pitch: 20, dist: this.wide(), hold: 7, label: "the flight, the newcomer in its place" },
         ];
       case "before-takeover":
         return [
+          { kind: "look", target: e.target, fov: 20, hold: 4, label: `${e.target} — from the cockpit, zoomed on it` },
           {
             kind: "subject",
             target: e.target,
@@ -125,13 +134,14 @@ export class Director {
             yaw: 35,
             pitch: 8,
             zoom: 1.2,
-            hold: 3,
+            hold: 5,
             label: `${e.target} — about to be taken over`,
           },
         ];
       case "takeover":
         return [
           { kind: "own", mount: "cockpit", hold: 4, label: "the new craft — its cockpit" },
+          { kind: "look", target: e.left, fov: 30, hold: 5, label: `${e.left} — the craft left, from the new cockpit` },
           { kind: "own", mount: "director", cine: "pass", hold: 8, label: "director: fly-by of the craft taken" },
           {
             kind: "subject",
@@ -166,6 +176,7 @@ export class Director {
     const list: Shot[] = [
       { kind: "own", mount: "director", cine: "auto", hold, label: "director: its own choice" },
       ...(m ? [{ kind: "subject" as const, target: m, view: "chase" as const, zoom: 1, hold, label: `${m} — behind it` }] : []),
+      ...(m ? [{ kind: "look" as const, target: m, fov: 24, hold, label: `${m} — from the cockpit, the lens on it` }] : []),
       {
         kind: "own",
         mount: "around",
@@ -193,13 +204,44 @@ export class Director {
   }
 
   private async next(why: string) {
-    const s = this.queue.shift() ?? this.playlist();
+    let s = this.queue.shift() ?? this.playlist();
+    // (a look from the cockpit only where its windows look — Sam, 1 Dec 2026: « qu'on regarde seulement par les fenêtres en A320 » —:
+    // a craft behind or above the airliner's windscreen and side windows is filmed from outside instead)
+    if (s.kind === "look" && !(await this.seenThroughWindows(s.target))) {
+      this.say(`🎬 ${s.target} not in the cockpit's windows — from outside instead`);
+      s = {
+        kind: "subject",
+        target: s.target,
+        view: "around",
+        yaw: 30,
+        pitch: 8,
+        zoom: 1.2,
+        hold: s.hold,
+        label: `${s.target} — from outside (not in the windows)`,
+      };
+    }
     await this.apply(s).catch((e) => this.say(`🎬 shot failed (${s.label}): ${e}`));
     this.current = s;
     this.since = now();
     const pipeline = await this.pipeline();
     this.cuts.push({ t: Math.round((now() - this.t0) * 10) / 10, label: s.label, why, pipeline });
     this.say(`🎬 cut → ${s.label}${pipeline && pipeline !== "raster" ? ` ⚠ drawn ${pipeline}, not raster` : ""}`);
+  }
+
+  /** Whether the craft `target` (`wing:k`) lies in the pilot's windows: its bearing and elevation on his craft's own axes within his
+   *  cockpit's glass — the A320's windscreen and side windows (±115°, −12° … +18°), the F-35's bubble canopy (±150°, −20° … +80°). */
+  seenThroughWindows(target: string) {
+    return this.page
+      .js<boolean>(`(() => {
+        const o = __bh.camera.netOwn(), k = Number(${JSON.stringify(target)}.replace(/^wing:/, ""));
+        const w = __bh.camera.wing?.list.find((x) => x.k === k);
+        if (!o || !w) return false;
+        const d = [0, 1, 2].map((i) => w.jet.p[i] - o.p[i]), dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+        const f = dot(d, o.fwd), r = dot(d, o.right), u = dot(d, o.up);
+        const az = Math.abs(Math.atan2(r, f)) * 180 / Math.PI, el = Math.atan2(u, Math.hypot(f, r)) * 180 / Math.PI;
+        return __bh.fleet.active === "a320" ? az <= 115 && el >= -12 && el <= 18 : az <= 150 && el >= -20 && el <= 80;
+      })()`)
+      .catch(() => false);
   }
 
   /** The near Earth's pipeline drawing now ("raster" | "trace"; null: not known). */
@@ -209,14 +251,22 @@ export class Director {
       .catch(() => null);
   }
 
-  /** The pilot's own view, before an action that moves his craft (a take-over, a placing). */
+  /** The pilot's own view, before an action that moves his craft (a take-over, a placing): his look and lens given back too. */
   async aboard() {
-    await this.page.js(`(() => { if (__bh.camera.spectating) __bh.spectate(false); return true; })()`);
+    await this.page.js(`(() => { if (__bh.camera.spectating) __bh.spectate(false); ${UNLOOK} return true; })()`);
   }
 
   private apply(s: Shot) {
-    if (s.kind === "subject")
+    if (s.kind === "look")
       return this.page.js(`(() => {
+        if (__bh.camera.spectating) __bh.spectate(false);
+        const vc = __bh.camera.viewController();
+        window.__filmLook ??= { fov: __bh.settings.fov, target: vc.s.target };
+        __bh.settings.shipMount = "cockpit"; __bh.refresh(); __bh.camera.viewReset();
+        __bh.settings.target = vc.s.target = ${JSON.stringify(s.target)}; vc.setLookAt(true); __bh.camera.setFov(${s.fov});
+        return true; })()`);
+    if (s.kind === "subject")
+      return this.page.js(`(() => { ${UNLOOK}
         __bh.spectate(true); const vc = __bh.camera.viewController();
         __bh.settings.target = vc.s.target = ${JSON.stringify(s.target)}; __bh.settings.subjectView = vc.s.subjectView = ${JSON.stringify(s.view)};
         __bh.camera.setSpectatorFollow?.(false);
@@ -229,7 +279,7 @@ export class Director {
           ? `Object.assign(__bh.camera.outside, { yaw: ${s.yaw}, pitch: ${s.pitch}, dist: ${s.dist} });`
           : "";
     // (the mount set as the game sets it, its look reset; the outside view's angles after the reset)
-    return this.page.js(`(() => {
+    return this.page.js(`(() => { ${UNLOOK}
       if (__bh.camera.spectating) __bh.spectate(false);
       __bh.settings.shipMount = ${JSON.stringify(s.mount)}; __bh.refresh(); __bh.camera.viewReset();
       ${extra} return true; })()`);
@@ -255,6 +305,11 @@ export class Director {
     // interface hidden — the game's own H, body.hide-ui —, the views cut, not blended over 1.2 s — camBlend, as a director cuts)
     await this.page.js(`(() => { __bh.settings.earthPipeline = "raster"; window.__filmBlend = [__bh.settings.camBlend, __bh.settings.camBlendTime];
       __bh.settings.camBlend = "cut"; __bh.settings.camBlendTime = 0.05; document.body.classList.add("hide-ui");
+      // (a film's frame: the image alone — the render and its lights' overlay —; the toasts, the status pill, the minimap, the test's banner
+      // hidden while it rolls (the game's H leaves them: the first films showed them, 1 Dec 2026))
+      if (!document.getElementById("film-clean")) { const st = document.createElement("style"); st.id = "film-clean";
+        st.textContent = "body.film-clean > *:not(#view):not(#overlay) { visibility: hidden !important; }"; document.head.append(st); }
+      document.body.classList.add("film-clean");
       __bh.freeze(false); __bh.refresh(); return true; })()`);
     await cdp.send("Page.startScreencast", { format: "jpeg", quality: 82, everyNthFrame: 1 });
     this.say(`🎬 recording → ${dir} (the page's live frames; pipeline ${await this.pipeline()})`);
@@ -270,7 +325,7 @@ export class Director {
     // (the page as it was: its interface, its blends — the test goes on)
     await this.page
       .js(
-        `(() => { document.body.classList.remove("hide-ui"); const b = window.__filmBlend; if (b) { __bh.settings.camBlend = b[0]; __bh.settings.camBlendTime = b[1]; } return true; })()`,
+        `(() => { document.body.classList.remove("hide-ui", "film-clean"); const b = window.__filmBlend; if (b) { __bh.settings.camBlend = b[0]; __bh.settings.camBlendTime = b[1]; } return true; })()`,
       )
       .catch(() => {});
     writeFileSync(join(F.dir, "cuts.json"), `${JSON.stringify(this.cuts, null, 1)}\n`);

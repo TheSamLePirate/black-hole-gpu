@@ -109,6 +109,16 @@ Chaque lot (mode normal) : tests unitaires du code touché, `tsc`, Biome, `check
   4 % au-dessus du rayon, réglage à reprendre), aller à puis orbite, plan de 3 points aux hauteurs (P2 quitté à 4 499 m pour 4 500),
   suivi à 1 974 m pour 2 000, atterrissage arrêté à 17 m de l'axe ; e2e `war-fleet-orders` et flight-lab `war-fleet-orders` sur kerr-mini.
 
+- **W3 (1ᵉʳ déc.)** — interceptions : ordre `intercept` (course, à gauche de la cible, ailes balancées, puis escorte, détournement ou
+  passe canon et moteur perdu), `interceptRequest` / `hijack` / `hijackComply` (l'A320 intercepté, l'ordre d'atterrir, l'approche du FMGC ;
+  avertissement puis moteur détruit s'il n'obéit pas), `interceptAct` (le F-35 sur un vol réel ou un membre : prendre, formation,
+  détourner, moteur), `fleetTakeTraffic` (un vol réel du flux dans la flotte, maillage, indicatif et immatriculation gardés, modèle A320
+  mis à l'échelle de sa masse — portance **et** poussée), « modèle A320 » dit à l'incarnation ; roues (secteur Interception), TARS
+  (`fleet` : take, intercept_request, intercept, comply). Corrigé en route : la loi d'interception sans l'accélération de la cible (S
+  autour d'un avion qui vire), une place « devant » lue comme dépassée, la poussée d'un gros-porteur non mise à l'échelle.
+  Vérifié : unitaires `intercept-ops` (7) ; e2e `war-intercept` (détournement → ILS 04R de Nice engagé) ; flight-lab
+  `war-intercept-divert` (posé à Nice à 3 m de l'axe).
+
 ## 5. Risques et limites connus
 
 - **Coût CPU** : chaque membre IA est un point matériel (pas un JSBSim complet) ; le modèle complet est réservé à l'appareil

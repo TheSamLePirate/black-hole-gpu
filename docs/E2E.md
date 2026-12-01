@@ -512,6 +512,12 @@ be filmed by a `Director` with the game's own cameras:
 - **Its shots**: the craft flown by the Director view (`shipMount: "director"` — `cine/brain.ts`: chase, orbit, pass, tracking, auto)
   or its mounts (cockpit, chase, the orbit about it — `around` with yaw, pitch, distance); another craft (a wingman `wing:k`, an
   airliner `trf:…`) by the free camera's subject views (chase, aboard, tower, around — `camera/subjectcam.ts`).
+  **From the cockpit, the look on the objective, zoomed** (Sam, 1 Dec 2026): the pilot's seat, its look locked on another craft (the
+  game's C — `viewController().setLookAt(true)` with `settings.target` that craft, `wing:k` too) and the lens drawn in (`camera.setFov`,
+  20–30°) — a shot of its own (`kind: "look"`), cut to when a craft joins, before and after a take-over, in the playlist; the look and the
+  field given back before any other view (and by `aboard()`). **Only through the windows** (Sam, 1 Dec 2026: « qu'on regarde seulement par les fenêtres en A320 »): `seenThroughWindows(target)` — the craft's bearing and elevation on the pilot's own axes within his glass (the A320's windscreen and side windows ±115°, −12° … +18°; the F-35's canopy ±150°, −20° … +80°); outside it, filmed from outside instead.
+- **The film's frame**: while it rolls, the image alone — `body.film-clean` keeps the render's canvas and its lights' overlay, hides the
+  rest (toasts, the status pill, the minimap, the test's banner; the game's H, `hide-ui`, left them).
 - **Cut on events**: `cine.cue({ kind })` — `start` (establishing, wide), `join` (the newcomer, then the flight), `formed`,
   `before-takeover` / `takeover` (the member about to be taken, the new cockpit, a fly-by, the craft left), `landed`, `lost`, `end`;
   between events `cine.tick()` (call it each second or so) runs a varied playlist (held 7–12 s). `cine.members` names the craft

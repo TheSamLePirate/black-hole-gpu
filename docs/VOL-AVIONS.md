@@ -684,6 +684,33 @@ l'A320.
 **Par `__bh`** : `__bh.camera.fleetAdd("a320")`, `__bh.camera.fleetMembers()`, `__bh.camera.possess(k)` ([BH-API](BH-API.md)) ;
 e2e : `war-fleet.e2e.test.ts`.
 
+## Leçon 13 — Les interceptions : être intercepté, intercepter
+
+*(Depuis le 1ᵉʳ décembre 2026 — [PLAN-GUERRE-AAA](PLAN-GUERRE-AAA.md) W3.)*
+
+**En A320** — Tab › **Interception** › *Demander : escorte*, *détournement* ou *moteur détruit* : deux F-35 de votre flotte arrivent
+de 20 km derrière vous. Le premier se place sur votre gauche, un peu au-dessus, et **balance des ailes** (le signal OACI « suivez-moi »).
+Puis, selon votre choix :
+- *escorte* : il reste à vos côtés ;
+- *détournement* : il vous ordonne d'atterrir au terrain le plus proche (dit à la radio et à l'écran). **Tab › Interception › Obéir** engage
+  l'approche du FMGC vers ce terrain ; virer vers lui suffit aussi. Si vous ne suivez pas : un dernier avertissement à 90 s, puis à 150 s
+  **votre moteur 1 est détruit** (feu, extinction, alarmes ECAM) ;
+- *moteur détruit* : il passe derrière vous et tire : moteur 1 en feu et éteint, puis le détournement.
+
+**En F-35** — verrouillez un avion de ligne (Tab) — un vol réel du trafic, ou un appareil de votre flotte — ou interceptez-le
+(INTERCEPT), puis Tab › **Interception** :
+- *Prendre en flotte* : le vol quitte le trafic réel et devient un appareil de votre flotte (son indicatif, son type, sa livrée gardés),
+  qui continue sa route ; *Formation avec moi* : il rejoint votre formation — et vous pouvez alors l'**incarner** (Flotte › Incarner) :
+  un avion d'un autre type que l'A320 vole avec le **modèle de vol de l'A320**, mis à l'échelle de sa masse, et c'est dit ;
+- *Détourner* : il est envoyé atterrir au terrain le plus proche, et s'y pose seul ;
+- *Détruire un moteur* : à moins de 1,5 km, une rafale — un moteur perdu (sa poussée divisée par deux) —, puis le détournement.
+
+Les dégâts sont pour l'instant un effet (le moteur perdu) ; la mitrailleuse qui touche une zone de l'avion vient au lot suivant (W4).
+
+**Par `__bh`** : `camera.interceptRequest(outcome, fromM?)`, `camera.hijackComply()`, `camera.hijack`, `camera.interceptAct(act)`,
+`camera.fleetTakeTraffic(callsign)`, l'ordre `{ kind: "intercept", target, outcome }` ([BH-API](BH-API.md)) ; e2e `war-intercept`,
+flight-lab `war-intercept-divert`.
+
 ## Vérifié en jeu
 
 Les recettes de ce cours ont été volées telles quelles par l'e2e `tests/e2e/apprendre-avions.e2e.test.ts`

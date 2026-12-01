@@ -86,6 +86,14 @@ describe("the AI's A320", () => {
     expect(J.V).toBeLessThan(236);
   });
 
+  test("a heavy airliner (an A380, ×3.6) climbs and holds 220 m/s as the A320 does — its thrust scaled with its mass", () => {
+    const J = at(3000, 200);
+    J.massScale = 3.6;
+    hold(J, 90 * D, 4000, 220, 120);
+    expect(Math.abs(altOf(J) - 4000)).toBeLessThan(60);
+    expect(Math.abs(J.V - 220)).toBeLessThan(5);
+  });
+
   test("a heavier airliner on the A320's: its mass scaled, its cruise held the same", () => {
     const J = at(10_000, 230);
     J.massScale = 1.6;
