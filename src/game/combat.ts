@@ -234,6 +234,8 @@ export interface Target {
     rollMax?: number;
     /** its course held straight and level, its route left aside until let go (a tanker while it refuels) */
     straight?: boolean;
+    /** the target it goes after (W9 — a cargo it was sent to shoot down), not the nearest player */
+    prey?: number;
     /** the lift's part across the path flown now [m/s²]; its bank [rad, + right], its vertical pull [m/s²] (eased
      *  towards the turn asked at its roll and pull rates) */
     lat?: V3;
@@ -276,8 +278,10 @@ export interface Target {
   drive?: { pts: [number, number][]; cum: number[]; s: number; speed: number; convoy?: string; halt: number };
   /** an anti-aircraft gun's: its bursts' phase [s] (each gun its own) */
   aaa?: { phase: number };
-  /** a stand-in for a member of the air fleet (TEXACO — W8, controller/texaco.ts): placed from it each frame, not flown here */
+  /** a stand-in for a member of the air fleet (TEXACO — W8, a cargo — W9; controller/texaco.ts): placed from it each frame, not flown
+   *  here; drawn by the fight (TEXACO's MRTT) or by the fleet (`fleetDrawn` false: the member's own A320) */
   fleetK?: number;
+  fleetDrawn?: boolean;
 }
 
 export interface Missile {
@@ -929,6 +933,17 @@ export class CombatWorld {
             r.t = Infinity;
             break;
           }
+      } else if (
+        this.targets.some((q) => {
+          if (!q.alive || !q.friendly || q.peer !== undefined || !hitOn(q.p, q.mesh === "a320t" || q.fleetK !== undefined ? 14 : GUN.hitR))
+            return false;
+          // (a friend in the stream — W9: the cargo the bandits were sent after, a tanker, our wingmen —: hit)
+          this.damageTarget(q, r.aaa ? AAA.damage : GUN.damage * 0.8, "gun", ev, true);
+          r.t = Infinity;
+          return true;
+        })
+      ) {
+        // (spent on the friend)
       } else if (hitOn(P.p, GUN.hitR)) {
         // (where it struck: the round's path's nearest point to him, in his craft's frame — its zone's, game/damage.ts)
         const ab = sub(r.p, p0);
@@ -1361,12 +1376,15 @@ export class CombatWorld {
       if (o.decoy)
         this.decoys.push({ id: this.nextId++, p: [...q.p], v: mul(q.v, 0.8), t: 0, kind: threat?.kind === "aim9x" ? "flare" : "chaff" });
       // (its gun: the brain's trigger — in its envelope, the pipper on him —, twenty rounds a second)
+      // (along its flight path — the line its brain lays on the lead, game/bfm.ts —: along its nose, its angle of attack above it, the
+      // rounds passed 20 to 40 m over a target 500 m off, none hit — W6's « weak gun », found by W9's cargo)
+      const gl = unit(q.v);
       if (o.gun && Math.floor(this.t * 20) !== Math.floor((this.t - dt) * 20))
         this.rounds.push({
-          p: add(q.p, mul(q.fwd, 8)),
+          p: add(q.p, mul(gl, 8)),
           v: add(
             q.v,
-            mul(unit(add(q.fwd, [0, 1, 2].map(() => (this.rand() - 0.5) * 0.01 * SKILL[this.opts.skill].spread) as V3)), GUN.muzzle),
+            mul(unit(add(gl, [0, 1, 2].map(() => (this.rand() - 0.5) * 0.01 * SKILL[this.opts.skill].spread) as V3)), GUN.muzzle),
           ),
           t: 0,
           owner: "red",
@@ -1451,7 +1469,9 @@ export class CombatWorld {
     };
     for (const q of this.targets) {
       if (!q.alive || q.remote || q.peer !== undefined || q.proxy || q.fleetK !== undefined) continue;
-      const T = nearest(q.p);
+      // (its prey — W9: a craft it was sent after, a cargo, a tanker —: that one while it lives, else the nearest player)
+      const prey = q.ai?.prey !== undefined ? this.target(q.ai.prey) : undefined;
+      const T = prey?.alive ? { p: prey.p, v: prey.v, ref: prey.id } : nearest(q.p);
       if (!T) continue;
       const P = T;
       if (q.site) {
@@ -1498,7 +1518,8 @@ export class CombatWorld {
       const threat = this.missiles.find((m) => m.alive && m.owner === "blue" && m.target === q.id && len(sub(m.p, q.p)) < 12_000);
       // (engaged within 40 km, left beyond 45: no flicker between the two at the edge)
       if (q.kind === "fighter" && !q.friendly)
-        A.mode = threat ? "defend" : d < (A.mode === "engage" ? 45_000 : 40_000) ? "engage" : "patrol";
+        // (sent after a prey — W9 —: after it from wherever it is, not patrolling till it comes within 40 km)
+        A.mode = threat ? "defend" : prey?.alive || d < (A.mode === "engage" ? 45_000 : 40_000) ? "engage" : "patrol";
       // (a hostile fighter: on the real flight model, its brain flying it — W6)
       if (q.kind === "fighter" && !q.friendly && A.mode !== "course" && A.bankMax === undefined) {
         // (its missile: the target before its nose within reach — as before)

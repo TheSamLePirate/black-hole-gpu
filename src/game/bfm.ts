@@ -52,6 +52,8 @@ export interface BfmState {
   reversedAt: number;
   /** the manoeuvres flown (their counts) — the tests', the debrief's */
   seen: Partial<Record<BfmMove, number>>;
+  /** its last decoy dropped [s of the fight] */
+  decoyAt: number;
 }
 
 export const bfmState = (): BfmState => ({
@@ -60,6 +62,7 @@ export const bfmState = (): BfmState => ({
   decidedAt: -Infinity,
   side: 1,
   reversedAt: -Infinity,
+  decoyAt: -Infinity,
   seen: {},
 });
 
@@ -221,7 +224,10 @@ export function bfmStep(S: BfmState, me: BfmSelf, b: BfmBandit, level: BfmLevel,
       const side = unit(cross(los, UP));
       want = unit(add(dot(side, u) > 0 ? side : mul(side, -1), [0, 0, me.agl > 2500 ? -0.1 : 0.05]));
       fly(want, aFull, 0.6);
-      decoy = Math.floor(t) !== Math.floor(t - 0.05);
+      // (once a second of the fight's clock, whatever its steps: tested as « a second's boundary within the last 0.05 s », it dropped one
+      // each step inside that window — two or three a second at the game's frame rate, the missiles drawn off far more than in the tests)
+      decoy = t - S.decoyAt >= 1;
+      if (decoy) S.decoyAt = t;
       break;
     }
     case "recover":

@@ -175,25 +175,31 @@ function combatStart(this: CameraController, def: Scenario, net: { host: boolean
     const P = C?.last;
     if (!C || !P) return [];
     const W = C.world;
-    return W.targets
-      .filter((q) => q.alive && !q.proxy)
-      .map((q) => ({
-        id: `cmb:${q.id}`,
-        // (from the fight's flat frame to ours, exactly — PLAN-RADAR-AAA constat 11)
-        r: this.combatToLocal(fix, q.p) as V3,
-        v: [...q.v] as V3,
-        rcs: q.rcs,
-        kind: q.kind === "ship" ? ("sea" as const) : isGround(q) ? ("ground" as const) : ("air" as const),
-        iff: q.friendly ? ("friend" as const) : q.neutral ? ("neutral" as const) : ("hostile" as const),
-        name: q.name,
-        // (what it is — the crew's lists: the tanker an A330 MRTT, the others their kind)
-        type: q.name === TANKER ? "A330 MRTT" : String(q.kind ?? "").slice(0, 16),
-        squawk: (!!q.friendly || q.kind === "airliner") && !q.squawkOff,
-        known: true,
-        offboard: !!q.friendly,
-        colour: q.peer === undefined ? undefined : q.friendly ? "rgba(110, 200, 255, 1)" : "rgba(255, 140, 110, 1)",
-        agl: q.p[2] - W.groundZ(q.p[0], q.p[1]),
-      }));
+    return (
+      W.targets
+        // (a cargo's stand-in — W9 —: its member's own track shows it — ours, its transponder our flight's —; heard twice, the TCAS called
+        // « Traffic » on it each time the pilot came close)
+        // (nor our own wingmen — the world's peers −k, game/combat.ts setWingmen —: their « wng: » tracks are them; heard here too, the
+        // TCAS called « Descend, descend! » on Two flying beside us, Sam saw it, 1 Dec 2026)
+        .filter((q) => q.alive && !q.proxy && !(q.fleetK !== undefined && !q.fleetDrawn) && !(q.peer !== undefined && q.peer < 0))
+        .map((q) => ({
+          id: `cmb:${q.id}`,
+          // (from the fight's flat frame to ours, exactly — PLAN-RADAR-AAA constat 11)
+          r: this.combatToLocal(fix, q.p) as V3,
+          v: [...q.v] as V3,
+          rcs: q.rcs,
+          kind: q.kind === "ship" ? ("sea" as const) : isGround(q) ? ("ground" as const) : ("air" as const),
+          iff: q.friendly ? ("friend" as const) : q.neutral ? ("neutral" as const) : ("hostile" as const),
+          name: q.name,
+          // (what it is — the crew's lists: the tanker an A320 of the fleet with the MRTT's pods (W8), the others their kind)
+          type: q.name === TANKER ? "A320 TANKER" : String(q.kind ?? "").slice(0, 16),
+          squawk: (!!q.friendly || q.kind === "airliner") && !q.squawkOff,
+          known: true,
+          offboard: !!q.friendly,
+          colour: q.peer === undefined ? undefined : q.friendly ? "rgba(110, 200, 255, 1)" : "rgba(255, 140, 110, 1)",
+          agl: q.p[2] - W.groundZ(q.p[0], q.p[1]),
+        }))
+    );
   });
   this.radarSweep = true;
 }
@@ -330,6 +336,8 @@ function combatStep(this: CameraController, dt: number) {
   // (an outside craft hit, destroyed: another's wingman's hit his; the real one gone, the room told)
   for (const e of ev) {
     const q = e.kind === "kill" || e.kind === "hit" ? W.target(e.kind === "kill" ? e.target : (e.on as number)) : undefined;
+    // (a fleet member's stand-in hit — W9's cargo —: its damage by zones on the member, its smoke and fires shown)
+    if (q?.fleetK !== undefined && e.kind === "hit" && e.damage > 0) this.damageMember?.(q.fleetK, "blast", e.damage);
     if (!q?.proxy) continue;
     if (e.kind === "hit") this.onProxyHit?.(q.proxy, e.damage, e.by);
     else {
@@ -523,8 +531,9 @@ function combatShips(
     far?: boolean;
   }[] = [];
   for (const q of C.world.targets) {
-    // (an outside craft taken in: its own drawing while alive — its wreck the fight's)
-    if (!q.ai || (q.proxy && q.alive)) continue;
+    // (an outside craft taken in: its own drawing while alive — its wreck the fight's; a fleet member's stand-in drawn by the fleet — W9's
+    // cargo —, TEXACO's by the fight)
+    if (!q.ai || (q.proxy && q.alive) || (q.fleetK !== undefined && !q.fleetDrawn)) continue;
     // (a wreck: drawn as it falls, gone in its explosion as it hits the ground; else 20 s after it died)
     if (!q.alive && (q.wreck ? q.wreck.crashedAt < C.world.t - 0.4 || C.world.t - q.diedAt > 240 : C.world.t - q.diedAt > 20)) continue;
     const r: V3 = [q.p[0] - P.p[0], q.p[1] - P.p[1], q.p[2] - P.p[2]];

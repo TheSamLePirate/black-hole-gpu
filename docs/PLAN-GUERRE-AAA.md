@@ -249,6 +249,21 @@ Chaque lot (mode normal) : tests unitaires du code touché, `tsc`, Biome, `check
   TEXACO incarné, le F-35 quitté au contact, 333 kg). **Limites** : incarné, l'A320 prend la livrée du joueur (aucune livrée grise pour
   l'A320 FlightGear) ; coût non mesuré. **Suite** : W9, l'A320 en guerre.
 
+- **W9a (2 déc.)** — l'A320 en guerre : le cargo à escorter. La doublure de TEXACO généralisée (`controller/texaco.ts` `standIn`,
+  `fleetAirliner`) : un avion de ligne de mission marqué `fleet` vole en A320 de la flotte (son vrai modèle, ordre `goto` vers son
+  rendez-vous), sa doublure dans le combat (300 points de vie) prend les coups — les dégâts par zones montrés sur le membre — et, abattue,
+  abat le membre ; dessiné par la flotte (`fleetDrawn` faux), une seule piste radar. Un chasseur marqué `prey` va sur cette proie où
+  qu'elle soit (plus de patrouille tant qu'elle est à plus de 40 km), son canon et ses missiles sur elle ; les obus ennemis touchent
+  désormais les amis dans leur gerbe. Mission « Escorte d'un cargo » (`cargo-escorte`). **Défauts trouvés en route et corrigés** : le
+  canon de l'IA tirait dans l'axe du nez, l'incidence au-dessus de la visée (obus 20 à 40 m trop hauts à 500 m — la « visée faible » du
+  W6) : il tire désormais dans l'axe de sa trajectoire ; la cadence des leurres de l'IA dépendait de la fréquence d'images (« une
+  seconde » testée sur une fenêtre de 0,05 s : deux à trois leurres par seconde en jeu — c'était la cause des AIM-9X leurrés une fois sur
+  deux, question laissée à Sam au W7 : un bandit abattu au premier tir depuis) ; replacer le pilote de plus de 3 km vidait toute la flotte
+  (le cargo, TEXACO perdus) : seuls les membres en formation sont remis ; la doublure du cargo était entendue par le TCAS en plus de son
+  membre (alertes à chaque rapprochement — Sam l'a vu). L'e2e vole la mission depuis le cockpit du F-35 (demande de Sam) et tire comme un
+  pilote : piste radar sélectionnée, Tab, arme, repère SHOOT du HUD attendu (la distance dans son domaine), tir. **Limites** : le
+  bombardier (largage) et les camps sont à faire (W9b) ; coûts non mesurés.
+
 ## 5. Risques et limites connus
 
 - **Coût CPU** : chaque membre IA est un point matériel (pas un JSBSim complet) ; le modèle complet est réservé à l'appareil

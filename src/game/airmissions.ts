@@ -21,6 +21,8 @@ const LFMY = { lat: 43.6064, lon: 5.1093 };
 const FORD_AT = { lat: 42.6, lon: 7.4 };
 /** the Charles de Gaulle's waters off Toulon (W7) */
 const CDG_AT = { lat: 42.95, lon: 6.0 };
+/** the cargo's rendezvous out to sea, 65 km south-east of Toulon (W9) */
+const CARGO_RDV = { lat: 42.73, lon: 6.72 };
 
 /** A carrier qualification as a mission: the F-35C 7 km astern of the Ford, its passes flown and graded. */
 function qualMission(id: "day" | "night" | "sea"): MissionSpec {
@@ -680,6 +682,84 @@ export const AIR_MISSIONS: { id: string; make: () => MissionSpec }[] = [
         },
       ],
       limit: 3600,
+    }),
+  },
+  {
+    // (PLAN-GUERRE-AAA W9 — the A320 at war: a cargo — an A320 of the fleet on its own flight model, hit in the fight through its stand-in —
+    // bound out to sea from Toulon, two fighters sent after it, not after you; escort it to its rendezvous)
+    id: "cargo-escorte",
+    make: () => ({
+      v: 1,
+      id: "cargo-escorte",
+      title: L("Escorte d'un cargo", "Cargo escort"),
+      brief: L(
+        "Un A320 cargo quitte Toulon vers le large, cap au sud-est. Escortez-le à moins de 60 km jusqu'à son rendez-vous, 65 km plus loin. Deux chasseurs ennemis vont le prendre pour cible — pas vous : interceptez-les avant qu'ils ne l'atteignent.",
+        "A cargo A320 leaves Toulon out to sea, heading south-east. Escort it within 60 km to its rendezvous 65 km on. Two enemy fighters will go after it — not you: intercept them before they reach it.",
+      ),
+      start: { lat: 43.0, lon: 5.95, alt: 6000, hdg: 115, speed: 220, variant: "B", loadout: "aa", wingmen: 1 },
+      time: { localHour: 15 },
+      weather: { preset: "fair", wind: 1, clouds: 0.2 },
+      units: [
+        {
+          id: "cargo",
+          kind: "airliner",
+          fleet: true,
+          side: "friend",
+          name: "CARGO 01",
+          at: { lat: 42.985, lon: 6.02, alt: 6000 },
+          hdg: 115,
+          speed: 190,
+          route: [{ ...CARGO_RDV, alt: 6000 }],
+        },
+        {
+          id: "b1",
+          kind: "fighter",
+          name: "BANDIT 1",
+          at: { lat: 42.62, lon: 6.98, alt: 6500 },
+          hdg: 300,
+          speed: 240,
+          prey: "cargo",
+          later: true,
+        },
+        {
+          id: "b2",
+          kind: "fighter",
+          name: "BANDIT 2",
+          at: { lat: 42.6, lon: 7.02, alt: 6800 },
+          hdg: 300,
+          speed: 240,
+          prey: "cargo",
+          later: true,
+        },
+      ],
+      objectives: [
+        {
+          id: "escort",
+          kind: "escort",
+          unit: "cargo",
+          until: { ...CARGO_RDV, radius: 15_000 },
+          within: 60_000,
+          text: L("Escorter le cargo jusqu'à son rendez-vous", "Escort the cargo to its rendezvous"),
+        },
+        { id: "bandits", kind: "destroy", units: ["b1", "b2"], text: L("Abattre les deux chasseurs", "Shoot down both fighters") },
+      ],
+      triggers: [
+        {
+          id: "raid",
+          when: { time: 40 },
+          do: [
+            {
+              say: L(
+                "AWACS : deux chasseurs au sud-est, 70 km, ils se dirigent vers le cargo.",
+                "AWACS: two fighters south-east, 70 km, heading for the cargo.",
+              ),
+            },
+            { spawn: "b1" },
+            { spawn: "b2" },
+          ],
+        },
+      ],
+      limit: 1500,
     }),
   },
 ];

@@ -168,7 +168,10 @@ function tankerStart(this: CameraController, o: { near?: boolean; side?: AarSide
   const q = W.target(id);
   if (q) {
     const k = this.texacoAdd({ lat: anchor.lat, lon: anchor.lon, h: q.p[2] }, h, MODES.tankerV, TANKER, id);
-    if (k !== null) q.fleetK = k;
+    if (k !== null) {
+      q.fleetK = k;
+      q.fleetDrawn = true;
+    }
   }
   this.tankerPending = id;
   this.tankerSide = side;

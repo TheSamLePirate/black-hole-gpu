@@ -19,6 +19,7 @@ import {
 } from "../game/mission";
 import { roadIn, type Scenario } from "../game/scenarios";
 import ROUTES from "../game/war-routes.json";
+import { fleetAirliner, standIn } from "./texaco";
 import { MISSILES, type TargetKind } from "../game/combat";
 import { t, tf } from "../i18n";
 import { cartToGeodetic, geodeticToCart, WGS84_A, WGS84_F } from "../system/ellipsoid";
@@ -222,6 +223,21 @@ function spawnUnit(c: CameraController, u: MissionUnit, last = false) {
   });
   const q = W.targets.find((x) => x.id === live.target);
   if (q) q.neutral = u.side === "neutral" || (u.side === undefined && kind === "airliner");
+  // (a cargo — W9 —: an A320 of the fleet on its own flight model, to its route's last point at its height and speed; the target above its
+  // stand-in — hit, shot down there, the member with it)
+  if (q && u.fleet && kind === "airliner" && at) {
+    const end = u.route?.at(-1);
+    const w = fleetAirliner(c, { lat: at.lat, lon: at.lon, h: q.p[2] }, hdg * D, speed ?? 200, name);
+    if (w) {
+      standIn(c, w.k, q.id);
+      if (end) c.fleetOrder(w.k, { kind: "goto", to: { lat: end.lat, lon: end.lon }, alt: q.p[2], spd: speed ?? 200 });
+    }
+  }
+  // (a fighter sent after a unit — W9: the cargo —, not the player)
+  if (q?.ai && u.prey) {
+    const prey = M.units.get(u.prey)?.target;
+    if (prey !== undefined) q.ai.prey = prey;
+  }
 }
 
 const dot = (a: readonly number[], b: readonly number[]) => a[0]! * b[0]! + a[1]! * b[1]! + a[2]! * b[2]!;

@@ -325,15 +325,18 @@ export class Director {
     this.say(`🎬 cut → ${s.label}${pipeline && pipeline !== "raster" ? ` ⚠ drawn ${pipeline}, not raster` : ""}`);
   }
 
-  /** Whether the craft `target` (`wing:k`) lies in the pilot's windows: its bearing and elevation on his craft's own axes within his
+  /** Whether the craft `target` (`wing:k`, a fight's `cbt:<id>`) lies in the pilot's windows: its bearing and elevation on his craft's own axes within his
    *  cockpit's glass — the A320's windscreen and side windows (±115°, −12° … +18°), the F-35's bubble canopy (±150°, −20° … +80°). */
   seenThroughWindows(target: string) {
     return this.page
       .js<boolean>(`(() => {
-        const o = __bh.camera.netOwn(), k = Number(${JSON.stringify(target)}.replace(/^wing:/, ""));
-        const w = __bh.camera.wing?.list.find((x) => x.k === k);
-        if (!o || !w) return false;
-        const d = [0, 1, 2].map((i) => w.jet.p[i] - o.p[i]), dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+        const o = __bh.camera.netOwn(), id = ${JSON.stringify(target)};
+        // (a member of the fleet, or a fight's craft — cbt:<id>, W9's bandits —: its place fixed to the Earth)
+        const W = __bh.camera.combat?.world, q = id.startsWith("cbt:") && W ? W.target(Number(id.slice(4))) : null;
+        const w = id.startsWith("wing:") ? __bh.camera.wing?.list.find((x) => x.k === Number(id.slice(5))) : null;
+        const p = q ? W.earthOf(q.p) : w ? w.jet.p : null;
+        if (!o || !p) return false;
+        const d = [0, 1, 2].map((i) => p[i] - o.p[i]), dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
         const f = dot(d, o.fwd), r = dot(d, o.right), u = dot(d, o.up);
         const az = Math.abs(Math.atan2(r, f)) * 180 / Math.PI, el = Math.atan2(u, Math.hypot(f, r)) * 180 / Math.PI;
         return __bh.fleet.active === "a320" ? az <= 115 && el >= -12 && el <= 18 : az <= 150 && el >= -20 && el <= 80;

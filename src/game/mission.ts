@@ -42,6 +42,11 @@ export interface MissionUnit {
   /** a ground unit driving a road of the war's (src/game/war-routes.json — W7: « napoleon », « cuers »): from `s` metres along it, at
    *  `speed` [m/s], in its convoy (halted together under fire); `at` then not needed */
   road?: { id: string; s: number; speed?: number; convoy?: string };
+  /** an airliner flown as an A320 of the fleet (W9 — a cargo: its own flight model, to its route's last point; hit in the fight
+   *  through its stand-in) */
+  fleet?: boolean;
+  /** a fighter sent after that unit (its id — W9: the cargo), not after the player */
+  prey?: string;
 }
 
 interface ObjectiveBase {
@@ -161,6 +166,7 @@ export function checkMission(x: unknown): { spec: MissionSpec | null; errors: st
       if (!(u.road.id in ROUTES)) errors.push(`unit ${u.id}: no road ${u.road.id}`);
     } else if (u.kind !== "traffic" && u.kind !== "carrier") geo(u.at, `unit ${u.id}`);
     if (u.kind === "carrier" && !u.carrier) errors.push(`unit ${u.id}: which carrier`);
+    if (u.fleet && u.kind !== "airliner") errors.push(`unit ${u.id}: an airliner only flown by the fleet`);
   }
   const objectives = Array.isArray(m.objectives) ? m.objectives : [];
   if (!objectives.length) errors.push("an objective at least");

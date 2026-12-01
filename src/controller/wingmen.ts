@@ -461,7 +461,10 @@ function muster(c: CameraController, L: FormCraft & { ground: boolean; hdg: numb
   const S = c.s;
   const W = (c.wing ??= { list: [], called: new Set(), callAt: -1e9, t: 0, away: 0, lastP: null });
   // (the leader placed elsewhere — moved 3 km in a frame —: his wingmen with him, at their places)
-  if (W.lastP && Math.hypot(...[0, 1, 2].map((k) => L.p[k]! - W.lastP![k]!)) > 3000) W.list = [];
+  // (those on their own — W2's orders, TEXACO, a mission's cargo (W9) — fly on where they are: before 1 Dec 2026 the whole fleet went, the
+  // cargo lost the moment the pilot was placed elsewhere)
+  if (W.lastP && Math.hypot(...[0, 1, 2].map((k) => L.p[k]! - W.lastP![k]!)) > 3000)
+    W.list = W.list.filter((w) => w.role === "auto" && w.alive);
   W.lastP = [...L.p];
   // (a mission starting on a deck: none until the leader is set down on it — its first frames flown at the start's height, the sea's)
   if (c.mission?.deckStart) {
@@ -958,8 +961,8 @@ function wingStep(this: CameraController, dt: number) {
         shoot(this, w, tg.id, T.p);
         // (its gun: the brain's trigger — twenty rounds a second from its nose, the world's blue rounds)
         if (o.gun && myP && Math.floor(CW.t * 20) !== Math.floor((CW.t - dt) * 20)) {
-          const A = J.axes();
-          const f = loc(A.fwd);
+          // (along its flight path — the brain's line, as the aggressors' (game/combat.ts) —: along its nose the rounds went high)
+          const f = loc(unitOf(J.v));
           CW.rounds.push({
             p: [myP[0] + f[0] * 8, myP[1] + f[1] * 8, myP[2] + f[2] * 8],
             v: [vL[0] + f[0] * 1040, vL[1] + f[1] * 1040, vL[2] + f[2] * 1040],
@@ -1016,7 +1019,8 @@ function wingStep(this: CameraController, dt: number) {
   // the radar: our wingmen by the datalink
   this.radarSources.set("wng", (fix) =>
     Wg.list
-      .filter((w) => w.alive)
+      // (TEXACO seen through its stand-in — the fight's tanker, the one locked for the rendezvous —: one track, not two)
+      .filter((w) => w.alive && !w.texaco)
       .map(
         (w): RadarObject => ({
           id: `wng:${w.k}`,
@@ -1426,4 +1430,4 @@ export function installWingmen(C: { prototype: CameraController }) {
   Object.assign(C.prototype, { wingStep, wingShips, wingOrder, wingCount, wingHurt });
 }
 
-export { geoOf as geoOfP, fightP as fightPoint };
+export { geoOf as geoOfP, fightP as fightPoint, wingDown as memberDown };

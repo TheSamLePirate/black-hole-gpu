@@ -12,7 +12,7 @@ import { geodeticToCart, WGS84_A, WGS84_F } from "../system/ellipsoid";
 import type { CameraController } from "../controls";
 import { fleet } from "../fleet";
 import type { AiCmd } from "../game/aijet";
-import { enuAxes, fightPoint, geoOfP, type Wingman } from "./wingmen";
+import { enuAxes, fightPoint, geoOfP, memberDown, type Wingman } from "./wingmen";
 
 const D = Math.PI / 180;
 /** the racetrack's legs [m], its turns' bank [rad] and roll rate [rad/s] (the point-mass tanker's: 25°, 3°/s) */
@@ -64,6 +64,29 @@ declare module "../controls" {
  * ellipsoid [m]) flying `hdg` [rad] at `spd` [m/s] — the start of its racetrack's inbound leg —, its fight target `target`. Its number;
  * null: the fleet full (the tanker left to the fight's own flight).
  */
+/**
+ * An A320 added to the fleet and set at a geodetic point (lat, lon [°], its height over the ellipsoid [m]) flying `hdg` [rad] at `spd`
+ * [m/s], its callsign `name`: its member; null: the fleet full. (TEXACO's, a mission's cargo's — W9.)
+ */
+export function fleetAirliner(
+  c: CameraController,
+  at: { lat: number; lon: number; h: number },
+  hdg: number,
+  spd: number,
+  name: string,
+): Wingman | null {
+  if (c.fleetAdd("a320", name) !== null) return null;
+  const w = c.wing?.list.filter((x) => x.jet.prof.id === "a320" && x.cs === name).at(-1);
+  if (!w) return null;
+  const p = geodeticToCart(WGS84_A, WGS84_F, at.lat * D, at.lon * D, at.h);
+  const E = enuAxes(p);
+  w.jet.p = [...p];
+  w.jet.v = [0, 1, 2].map((i) => (E.E[i]! * Math.sin(hdg) + E.N[i]! * Math.cos(hdg)) * spd);
+  w.jet.phi = 0;
+  w.jet.throttle = 0.65;
+  return w;
+}
+
 function texacoAdd(
   this: CameraController,
   at: { lat: number; lon: number; h: number },
@@ -72,16 +95,9 @@ function texacoAdd(
   name: string,
   target: number,
 ): number | null {
-  if (this.fleetAdd("a320", name) !== null) return null;
-  const w = this.wing?.list.filter((x) => x.jet.prof.id === "a320" && x.cs === name).at(-1);
+  const w = fleetAirliner(this, at, hdg, spd, name);
   if (!w) return null;
-  const p = geodeticToCart(WGS84_A, WGS84_F, at.lat * D, at.lon * D, at.h);
-  const E = enuAxes(p);
-  const v = [0, 1, 2].map((i) => (E.E[i]! * Math.sin(hdg) + E.N[i]! * Math.cos(hdg)) * spd);
-  w.jet.p = [...p];
-  w.jet.v = v;
-  w.jet.phi = 0;
-  w.jet.throttle = 0.65;
+  const p = w.jet.p;
   w.role = "auto";
   w.mode = "tanker";
   // (its racetrack: the fix at the inbound leg's end, 40 km ahead — it starts at the leg's far end, where it is set)
@@ -131,13 +147,34 @@ export function texacoSteady(w: Wingman, dt: number) {
   T.bank = 0;
 }
 
+/**
+ * A member of the fleet given a stand-in in the fight (W9 — a cargo, an airliner of a mission: the bandits' prey, the escort's charge): the
+ * fight's target `target` placed from it each frame (texacoSync), hit and shot down there — its member down with it —, drawn by the
+ * fleet (its own A320). The member found by its number.
+ */
+export function standIn(c: CameraController, k: number, target: number) {
+  const q = c.combat?.world.target(target);
+  if (!q) return;
+  q.fleetK = k;
+  q.fleetDrawn = false;
+  // (an airliner's hull: some 40 rounds of 25 mm, a missile's burst and a half — an airliner target's 80 went in a second's burst of
+  // two fighters, the escort lost before it could act)
+  q.hp = 300;
+}
+
 /** Each frame before the fight's step: the fight's TEXACO placed where the fleet's flies (its place, velocity, nose and top). */
 function texacoSync(this: CameraController, dt = 0) {
   const W = this.combat?.world;
   if (!W) return;
   for (const q of W.targets) {
     if (q.fleetK === undefined) continue;
-    const w = this.wing?.list.find((x) => x.k === q.fleetK && x.alive && x.texaco);
+    const w = this.wing?.list.find((x) => x.k === q.fleetK && x.alive && (x.texaco || !q.fleetDrawn));
+    // (shot down in the fight — W9: the cargo the bandits got —: its member down with it, its wreck the fleet's; the stand-in gone)
+    if (w && !q.alive) {
+      memberDown(this, w);
+      W.targets = W.targets.filter((x) => x !== q);
+      continue;
+    }
     // (its member gone — taken over, lost —: the fight's stand-in gone with it)
     if (!w) {
       W.targets = W.targets.filter((x) => x !== q);
