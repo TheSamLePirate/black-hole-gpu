@@ -4,6 +4,7 @@
 // and the HUD; the room's time at ×1; a place beside another (the teleport of the tests). The client itself
 // (src/net/) is the network module's, loaded when a room was asked for.
 
+import { damageRead } from "../game/damage";
 import { fmtFactor, realTimeSpeed, roomPace } from "../clock";
 import { crewFamilies, fitSnapshot, crewSnapshot, picCatchUp } from "./crew-feed";
 import { store } from "../util/storage";
@@ -568,6 +569,7 @@ export class NetSession {
                 ...(w.t === "a320" ? { t: "a320" as const } : {}),
                 ...(typeof w.cs === "string" ? { cs: w.cs.slice(0, 12) } : {}),
                 ...(visRead(w.s) ? { s: w.s } : {}),
+                ...(damageRead(w.t === "a320" ? "a320" : "f35", w.d) ? { d: w.d } : {}),
               })),
           });
         } else if (e.kind === "cv") {

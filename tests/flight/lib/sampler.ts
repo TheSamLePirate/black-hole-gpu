@@ -89,12 +89,16 @@ export const LAB_PAGE = `(() => {
           p: (F ? F.p : w.jet.p).map((x) => r(x, 10)), fwd: (F ? F.fwd : A.fwd).map((x) => r(x, 1000)), up: (F ? F.up : A.up).map((x) => r(x, 1000)),
           v: (F ? F.v : w.jet.v).map((x) => r(x, 10)),
           // (what it shows — its gear moving, flaps, brakes, thrust, surfaces, lights: controller/wingmen.ts memberVis)
-          vis: w.vis ? Object.fromEntries(Object.entries(w.vis).map(([k, x]) => [k, r(x, 100)])) : null }; }) : null; }),
+          vis: w.vis ? Object.fromEntries(Object.entries(w.vis).map(([k, x]) => [k, r(x, 100)])) : null,
+          // (its damage by zones — W4, game/damage.ts —: each zone's share, its engines' fire)
+          dmg: w.dmg ? { hp: w.dmg.hp, fire: w.dmg.eng.map((e) => e.fire !== null), out: w.dmg.eng.map((e) => e.out) } : null }; }) : null; }),
       // (the craft flown, for the replay: its place fixed to the Earth [m], its nose and top, its velocity over the ground [m/s])
       own: safe(() => { const o = c.netOwn(); return o ? { p: o.p.map((x) => r(x, 10)), fwd: o.fwd.map((x) => r(x, 1000)), up: o.up.map((x) => r(x, 1000)), v: o.v.map((x) => r(x, 10)),
         // (what it shows, as the room is sent it — ui/netsession.ts vis —: the gear out, flaps, air brake, spoilers, thrust, lights)
         vis: { gear: r(c.gearExt, 100), flaps: r(c.airFlight?.cfg?.flaps ?? 0, 100), brake: r(c.airFlight?.cfg?.brake ?? 0, 100),
-          spoilers: c.groundSpoilers ? 1 : 0, throttle: r(p.throttle, 100), ab: c.jetModes?.ab ? 1 : 0, navLights: !!s.navLights } } : null; }),
+          spoilers: c.groundSpoilers ? 1 : 0, throttle: r(p.throttle, 100), ab: c.jetModes?.ab ? 1 : 0, navLights: !!s.navLights },
+        // (its damage — W4, controller/damage.ts damageInfo —: zones, engines, effects)
+        dmg: c.damageInfo() } : null; }),
       nodes: c.plan?.nodes?.length ?? 0,
       refine: safe(() => { const q = c.lastRefine; if (!q) return null; const n = q.result && q.result.node; return { role: q.role, at: r(q.at, 1), err: (q.result && q.result.error) || null, node: n ? { t: r(n.t, 1), dvMps: r(Math.hypot(...n.dv) * 299792458, 10), aim: n.aim ? { ok: n.aim.ok, passKm: r(n.aim.passKm, 10) } : null } : null }; }), burning: i.plan?.burning ?? null, xfer: c.transfer?.stage ?? null,
       fuel: r(i.engine?.fuel?.fraction, 1000), spent: r(c.spent * 299792458, 10),

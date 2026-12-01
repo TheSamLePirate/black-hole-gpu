@@ -703,13 +703,36 @@ Puis, selon votre choix :
   qui continue sa route ; *Formation avec moi* : il rejoint votre formation — et vous pouvez alors l'**incarner** (Flotte › Incarner) :
   un avion d'un autre type que l'A320 vole avec le **modèle de vol de l'A320**, mis à l'échelle de sa masse, et c'est dit ;
 - *Détourner* : il est envoyé atterrir au terrain le plus proche, et s'y pose seul ;
-- *Détruire un moteur* : à moins de 1,5 km, une rafale — un moteur perdu (sa poussée divisée par deux) —, puis le détournement.
-
-Les dégâts sont pour l'instant un effet (le moteur perdu) ; la mitrailleuse qui touche une zone de l'avion vient au lot suivant (W4).
+- *Détruire un moteur* : à moins de 1,5 km, une rafale sur le moteur 1 — en feu, sa poussée qui tombe, en panne (les dégâts par zones,
+  leçon 14) —, puis le détournement.
 
 **Par `__bh`** : `camera.interceptRequest(outcome, fromM?)`, `camera.hijackComply()`, `camera.hijack`, `camera.interceptAct(act)`,
 `camera.fleetTakeTraffic(callsign)`, l'ordre `{ kind: "intercept", target, outcome }` ([BH-API](BH-API.md)) ; e2e `war-intercept`,
 flight-lab `war-intercept-divert`.
+
+## Leçon 14 — Voler endommagé
+
+*(Depuis le 1ᵉʳ décembre 2026 — [PLAN-GUERRE-AAA](PLAN-GUERRE-AAA.md) W4. Seulement avec les dégâts activés — Réglages, `damage`.)*
+
+Un obus ou l'éclat d'un missile touche **une zone** de l'avion : le moteur (les deux de l'A320), une demi-aile, la profondeur, la dérive,
+le fuselage (réservoirs, hydraulique), le train. Chaque zone change le vol :
+
+- **Une aile touchée** perd une partie de sa portance : l'avion **roule vers elle**. En F-35, le calculateur de vol le tient à plat avec ce
+  qui reste de ses ailerons — vous le sentez à un roulis plus lent vers la bonne aile, et à la limite de facteur de charge abaissée
+  (*STRUCTURE · LIMITE G*). Sans calculateur (loi directe), l'avion se couche seul : contrez au manche, inclinaison vers la bonne aile,
+  gardez de la vitesse (les ailerons sont plus efficaces vite), posez-vous vite et à plat. Une aile percée fuit (*FUITE CARBURANT*).
+- **Un moteur en feu** (*FEU MOTEUR*, alarme rouge, fumée noire et flammes derrière l'avion) brûle et se ronge : sa poussée tombe, il tombe
+  en panne en une dizaine de secondes. **Réduisez les gaz, déclenchez l'extincteur** : en F-35, la roue (Tab) affiche *Extincteur* en tête
+  tant qu'il brûle (une seule bouteille ; le feu éteint neuf fois sur dix, le moteur coupé) ; en A320, la procédure de l'ECAM (THR LEVER
+  IDLE, ENG MASTER OFF, ENG FIRE P/B, AGENT 1, puis AGENT 2 si le feu tient) — ou `__bh.camera.extinguish()`, qui fait le même geste.
+- **Moteur perdu** : en F-35, planez vers le terrain le plus proche ; en A320, l'autre moteur vous ramène.
+- **Profondeur, dérive, hydraulique** : l'avion répond plus mollement (*COMMANDES DE VOL %*) ; **le train touché** se bloque où il est.
+
+Vos ailiers et les appareils de votre flotte prennent aussi leurs dégâts : touchés, ils fument, ralentissent, se couchent s'ils perdent une
+aile ; incarner un appareil endommagé, c'est hériter de ses dégâts. Un nouveau vol (placement, scène) répare l'avion.
+
+**Par `__bh`** : `camera.damageHit(zone, part, by?, { fire? })`, `camera.damageInfo()`, `camera.extinguish()`, `camera.damageMember(k, …)`,
+`camera.damageRepair()` ([BH-API](BH-API.md)) ; e2e `war-damage`.
 
 ## Vérifié en jeu
 
@@ -1028,7 +1051,8 @@ La loi avion exige le mode `"plane"`, **q > 300 Pa** et aucun maintien.
 - Aucune vitesse de train, de volets ni VMO n'endommage un avion. L'A320 n'a que des alarmes ECAM (VLE 284 kt, VFE + 4 kt,
   survitesse) — **choix de Sam (11 novembre 2026) : laissé ainsi**, comme les masses ci-dessous.
 - Aucune masse maximale (MTOW, MLW) vérifiée.
-- Le F-35 n'a pas de pannes de systèmes.
+- Le F-35 n'a pas de pannes de systèmes hors des **dégâts de combat** (depuis le 1ᵉʳ déc. 2026, W4 : moteur en feu ou en panne, aile,
+  gouvernes, fuite, train — leçon 14), actifs seulement avec `settings.damage`.
 
 ### 5.3 Perte de l'appareil
 

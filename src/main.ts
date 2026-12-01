@@ -3376,6 +3376,9 @@ async function main() {
    *  not up on the ground, not at all on the belly; said when the setting or an autopilot holds it. */
   function setGear(down: boolean) {
     if (camera.onBelly) return panel.toast(t("Landing gear jammed: the craft is on its belly"));
+    // (hit — PLAN-GUERRE-AAA W4 —: jammed where it is; an A320's gear its systems' own — its gravity extension)
+    if (fleet.active === "f35" && camera.damageFx().gearJammed && camera.gearDown !== down)
+      return panel.toast(t("Landing gear damaged: jammed"));
     if (!down && (camera.rolling || camera.landed)) return panel.toast(t("Landing gear locked down on the ground"));
     const a = camera.pilot.auto;
     if (settings.autoGear || a === "entry" || a === "land" || a === "takeoff")
@@ -5757,8 +5760,20 @@ async function main() {
       ],
     };
   };
+  // (an engine burning — PLAN-GUERRE-AAA W4 —: the extinguisher, first on the F-35's wheel while it burns; an A320's fire its ECAM's)
+  const fireItems = (): WheelItem[] =>
+    fleet.active === "f35" && camera.damageInfo()?.engines.some((e) => e.fire)
+      ? [
+          {
+            label: { fr: "Extincteur", en: "Extinguisher" },
+            on: true,
+            hint: { fr: "Feu moteur : l'éteindre (le moteur coupé)", en: "Engine fire: put it out (the engine shut down)" },
+            run: () => camera.extinguish(),
+          },
+        ]
+      : [];
   const wheelItems = (): WheelItem[] => {
-    if (flying() && fleet.active === "f35") return [...jetWheel(), fleetSector(), interceptSector()];
+    if (flying() && fleet.active === "f35") return [...fireItems(), ...jetWheel(), fleetSector(), interceptSector()];
     if (flying() && fleet.active === "a320") return [...a320WheelNow(), fleetSector(), interceptSector()];
     if (flying()) return spaceWheelNow();
     return [

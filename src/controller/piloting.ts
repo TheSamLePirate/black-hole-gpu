@@ -202,6 +202,8 @@ function modGate(c: CameraController, which: "up" | "down", held: boolean): bool
  */
 function newFlight(this: CameraController) {
   this.flightGen++;
+  // (a new flight: a sound craft — PLAN-GUERRE-AAA W4; a take-over gives the member's own back after — controller/airfleet.ts possess)
+  this.damageRepair();
   // (a placement: the weather as it is, no source's arrival fading in — weather.ts weatherHere)
   weatherFadeCut();
   this.jetResume = null;
@@ -1181,6 +1183,9 @@ function flyShip(this: CameraController, dt: number, pad: ReturnType<GamepadInpu
   this.courseFrame(dtPilot);
   // (the instructor: what is flown watched — controller/instructor.ts)
   this.instrFrame(dtPilot);
+  // (the damage by zones — controller/damage.ts, PLAN-GUERRE-AAA W4 —: the fires burning on, the leaks, the effects set where they act)
+  this.damageFrame(dtPilot);
+  const dfx = this.damageFx();
   // (our AI wingmen: flown, in the fight — controller/wingmen.ts)
   this.wingStep?.(dtPilot);
   // (the real traffic: on the radar — controller/traffic.ts)
@@ -1212,7 +1217,8 @@ function flyShip(this: CameraController, dt: number, pad: ReturnType<GamepadInpu
           // its wings' own damping, 14 rad/s² at most; a spacecraft's 4)
           // (at high incidence blanketed by the wing and the fuselage: aero.highAlpha's ctrl60 at 60°)
           // (the A320: its surfaces' own authority — the FDM's control derivatives at full travel, src/a320/aero.ts)
-          auth: a320
+          // (hit — W4 —: what is left of the surfaces' authority on each axis, the hydraulics' share)
+          auth: (a320
             ? a320Authority(
                 LA0.u.map((x) => x * LA0.speed) as Vec3,
                 LA0.air,
@@ -1224,7 +1230,8 @@ function flyShip(this: CameraController, dt: number, pad: ReturnType<GamepadInpu
                 const HA = AV.highAlpha;
                 const kept = HA ? highAlphaAuthority(HA, LA0.out.alpha, LA0.out.mach)[i]! : 1;
                 return Math.min((k * LA0.out.q) / 1000, VESSELS[fleet.active].fbw ? 14 : 4) * kept;
-              }) as Vec3),
+              }) as Vec3)
+          ).map((x, i) => x * dfx.auth[i]!) as Vec3,
           path: this.airFlight.pathRate.map((x) => -x) as Vec3,
           ground: onWheels0,
           stall: AV.wing?.stall ?? 0.35,
@@ -1239,7 +1246,9 @@ function flyShip(this: CameraController, dt: number, pad: ReturnType<GamepadInpu
             fleet.active === "f35" && VESSELS.f35.fbw
               ? {
                   ...VESSELS.f35.fbw,
-                  gMax: this.gearDown ? Math.min(4, s.f35GLimit) : s.f35GLimit,
+                  // (hit — W4 —: the load its structure still bears)
+                  gMax: (this.gearDown ? Math.min(4, s.f35GLimit) : s.f35GLimit) * dfx.gScale,
+                  gMin: VESSELS.f35.fbw.gMin * dfx.gScale,
                   // (assisted, beginner: 20° of incidence at most — the stall kept well away — controller/assistlevel.ts)
                   alphaMax:
                     s.f35Assist === "assisted" || s.f35Assist === "beginner"

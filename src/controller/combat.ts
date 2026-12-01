@@ -8,6 +8,8 @@
 import { TANKER } from "./jetmodes";
 import { cameraFrame } from "../camera";
 import { fleet } from "../fleet";
+import { zoneAt } from "../game/damage";
+import { VESSELS } from "../vessels";
 import { restPose, type F35Pose } from "../f35/model";
 import {
   CombatWorld,
@@ -345,7 +347,17 @@ function combatStep(this: CameraController, dt: number) {
       C.killAt = C.t;
     } else if (e.kind === "hit" && e.on !== "player" && e.damage > 0) C.hitAt = C.t;
     else if (e.kind === "launch" && e.who === "red") C.say = e.missile === "sam" ? t("SAM launch! Defend") : t("Missile launch! Defend");
-    else if (e.kind === "hit" && e.on === "player") C.say = tf("Hit — damage {0} %", Math.round(W.damage));
+    else if (e.kind === "hit" && e.on === "player") {
+      C.say = tf("Hit — damage {0} %", Math.round(W.damage));
+      // (its zone — PLAN-GUERRE-AAA W4, controller/damage.ts —: where the round struck, the burst's side, else anywhere)
+      if (e.damage > 0) {
+        const T = fleet.active === "a320" ? "a320" : "f35";
+        // (the fight's player is his craft's centre of mass: the model's frame from it)
+        const com = VESSELS[T].com ?? [0, 0, 0];
+        if (e.at) this.damageHit(zoneAt(T, [e.at[0] + com[0]!, e.at[1] + com[1]!, e.at[2] + com[2]!]), e.damage / 100, e.by);
+        else this.damageBlast(e.from ?? [Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5], e.damage / 100, e.by);
+      }
+    }
   }
   C.booms = C.booms.filter((b) => C.t - b.t < 8);
   // (a match's fight: its end the match's — the host's call —, the player shot down waits to fly again)

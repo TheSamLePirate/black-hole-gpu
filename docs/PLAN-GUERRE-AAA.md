@@ -129,6 +129,22 @@ Chaque lot (mode normal) : tests unitaires du code touché, `tsc`, Biome, `check
   regard du cockpit perdu à la bascule d'appareil. Vérifié : e2e `war-cinema` sur kerr-mini (captures et film). Suite : plan
   cinéma (vidéos scénarisées de qualité promotionnelle).
 
+- **W4 (1ᵉʳ déc.)** — dégâts par zones : modèle pur `src/game/damage.ts` (zones `eng1`/`eng2`/`wingL`/`wingR`/`tail`/`fin`/`body`/`gear`,
+  `zoneAt`, `hitZone`, `blastHit`, feu qui ronge le moteur, `extinguish`, `effectsOf` : poussée par moteur, portance perdue par demi-aile,
+  autorité par axe et hydraulique, traînée, limite de charge, fuite, train bloqué ; `damageAero` : le roulis par le moment de la demi-aile
+  perdue ; `damagePack`/`damageRead` pour la salle ; `smokePoints`). Contrôleur `controller/damage.ts` : l'avion piloté (`craftDamage`)
+  et chaque membre (`Wingman.dmg`), transmis à l'incarnation ; F-35 : `AirFlight.damage`, autorité et `gMax` dans `piloting.ts`, poussée
+  dans `thrustMax`, fuite, train bloqué (G refusé), extincteur (roue) ; A320 : ses pannes posées depuis l'état (`eng1-fire`, `eng1-fail`,
+  `fuel-leak-l/r`, `hyd-g/b-leak`, `fctl-ths`, `fctl-yd`, `gear-ext`), son extincteur par ses propres agents (bouton FIRE, AGENT 1 puis 2 :
+  `fire.ts`) ; IA (`AiJet.damage`) : portance, dérive en roulis au-delà de ses ailerons, poussée, charge. Les vrais coups : l'obus touche la
+  zone de son point d'impact (`CombatEvent` `at`, `toCraft`), le missile le côté de son éclat (`from`), les ailiers touchés par l'IA ou un
+  joueur ; la passe canon de l'interception passe par la zone moteur. Alarmes (`alertsOf` : `dmg-fire`, `dmg-out`, `dmg-wing`, `dmg-fctl`,
+  `dmg-leak`, `dmg-gear`, `dmg-g`, avec leurs explications) ; fumée (traînées, **type 10 noir** nouveau) et flammes (reflets) ; salle :
+  `wng` `d` ; flight-lab : `fleet[i].dmg`, `own.dmg`. Vérifié : unitaires `damage` (16), `intercept-ops` (6) ; e2e `war-damage` 3/3 sur
+  kerr-mini (aile gauche : loi normale tenue à 0,2°, loi directe couchée à −119° en 5 s ; feu : poussée ×0,49, panne, extincteur ; ailier :
+  poussée ×0,51, fumée ; A320 : ENG 1 FIRE à l'ECAM, éteint par l'agent 1). **Pas encore** : pièces manquantes à l'image (une aile qui
+  disparaît), flammes en vue de spectateur, dégâts de l'avion piloté envoyés à la salle (W10), coût non mesuré.
+
 ## 5. Risques et limites connus
 
 - **Coût CPU** : chaque membre IA est un point matériel (pas un JSBSim complet) ; le modèle complet est réservé à l'appareil

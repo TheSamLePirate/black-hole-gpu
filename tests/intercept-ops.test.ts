@@ -87,13 +87,16 @@ describe("an AI F-35 intercepting an airliner of the fleet", () => {
     expect(member(c, 6).ord?.phase).toBe("lead");
   }, 120_000);
 
-  test("engine: a gun pass behind it — its thrust halved — then diverted", () => {
+  test("engine: a gun pass behind it — its engine 1 hit in its zone, on fire, its thrust cut (W4) — then diverted", () => {
     const { c, phases } = intercept("engine", (c) => !!member(c, 5).engineOut);
     console.log(`  phases: ${phases.join(" → ")}`);
     expect(phases).toContain("gun");
     const A = member(c, 5);
     expect(A.engineOut).toBeTrue();
-    expect(A.jet.thrustShare).toBe(0.5);
+    expect(A.dmg?.hp.eng1).toBeGreaterThan(0.5);
+    expect(A.dmg?.eng[0].fire !== null || A.dmg?.eng[0].out).toBeTrue();
+    expect(A.jet.damage.engine[0]).toBeLessThan(0.75);
+    expect(A.jet.damage.engine[1]).toBe(1);
     expect(A.order?.kind).toBe("land");
   }, 120_000);
 });

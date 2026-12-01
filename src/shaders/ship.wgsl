@@ -1989,6 +1989,8 @@ fn trailFs(in: TOut) -> @location(0) vec4f {
   if (in.kind > 6.5) { sc = select(1.6, 1.1, in.kind > 7.5); }
   // (a wing's veil: torn in tatters, as a fighter's sheet)
   if (in.kind > 8.5) { sc = 2.2; }
+  // (a burning engine's black smoke — W4 —: billowing puffs, as a missile's)
+  if (in.kind > 9.5) { sc = 10.0; }
   let nz = vnoise(vec3f(in.s / sc, x * 1.7, in.kind * 7.3)) * 0.65 + vnoise(vec3f(in.s / (0.3 * sc), x * 4.1, 3.1)) * 0.35;
   let edge = smoothstep(0.0, 0.35, chord - 0.25 * (nz - 0.5));
   var tau = in.tau * chord * edge * (0.55 + 0.9 * nz);
@@ -2008,7 +2010,8 @@ fn trailFs(in: TOut) -> @location(0) vec4f {
   let hg = (1.0 - g * g) / pow(1.0 + g * g - 2.0 * g * ct, 1.5);
   let Ea = 0.5 * (irradiance(vdir) + irradiance(-vdir));
   // (a tyre's smoke: a bluish grey — burnt rubber, a duller scatterer than ice or water)
-  let alb = select(0.85, 0.72, in.kind > 7.5 && in.kind < 8.5);
+  // (a burning engine's smoke: soot — it scatters little, the sky seen dark through it — W4)
+  let alb = select(select(0.85, 0.72, in.kind > 7.5 && in.kind < 8.5), 0.07, in.kind > 9.5);
   let L = (alb / PI) * (Ek * (0.35 + 0.65 * hg) + Ea);
   // (J3-2: the air between it and the eye — the haze of its distance, from the aerial table; was exp(−d / 120 km) on its opacity)
   return shipAir(in.p, vec4f(L * S.light.x * a, a));

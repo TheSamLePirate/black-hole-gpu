@@ -340,7 +340,16 @@ export interface NetHit {
 /** What happened in a step (for the sounds, the voices, the HUD). */
 export type CombatEvent =
   | { kind: "launch"; who: "blue" | "red"; missile: MissileKind; id: number }
-  | { kind: "hit"; on: number | "player"; by: MissileKind | "gun" | "jdam"; damage: number }
+  | {
+      kind: "hit";
+      on: number | "player";
+      by: MissileKind | "gun" | "jdam";
+      damage: number;
+      /** on the player (PLAN-GUERRE-AAA W4, its zones — game/damage.ts): where a round struck, in his craft's own frame (x its left,
+       *  y its top, z its nose [m]); a burst's direction there */
+      at?: V3;
+      from?: V3;
+    }
   | { kind: "kill"; target: number; name: string; by: MissileKind | "gun" | "jdam" }
   | { kind: "miss"; missile: number }
   | { kind: "decoyed"; missile: number }
@@ -738,7 +747,11 @@ export class CombatWorld {
             break;
           }
       } else if (hitOn(P.p, GUN.hitR)) {
-        this.hurtPlayer(GUN.damage * 0.8, "gun", ev);
+        // (where it struck: the round's path's nearest point to him, in his craft's frame — its zone's, game/damage.ts)
+        const ab = sub(r.p, p0);
+        const L2 = dot(ab, ab);
+        const c = add(p0, mul(ab, L2 > 0 ? clamp(dot(sub(P.p, p0), ab) / L2, 0, 1) : 0));
+        this.hurtPlayer(GUN.damage * 0.8, "gun", ev, { at: toCraft(P, sub(c, P.p)) });
         r.t = Infinity;
       } else
         for (const q of this.targets)
@@ -962,14 +975,14 @@ export class CombatWorld {
     return this.missiles.filter((m) => m.alive && !m.remote);
   }
 
-  private hurtPlayer(dmg: number, by: MissileKind | "gun", ev: CombatEvent[]) {
+  private hurtPlayer(dmg: number, by: MissileKind | "gun", ev: CombatEvent[], where: { at?: V3; from?: V3 } = {}) {
     if (!this.alive) return;
     if (this.opts.invulnerable) {
       ev.push({ kind: "hit", on: "player", by, damage: 0 });
       return;
     }
     this.damage = Math.min(100, this.damage + dmg);
-    ev.push({ kind: "hit", on: "player", by, damage: dmg });
+    ev.push({ kind: "hit", on: "player", by, damage: dmg, ...where });
     if (!this.alive) ev.push({ kind: "playerDown" });
   }
 
@@ -1027,7 +1040,7 @@ export class CombatWorld {
           m.end = "splash";
           m.diedAt = this.t;
           ev.push({ kind: "explode", p: [...m.p], size: 0.6 });
-          if (m.target === -1) this.hurtPlayer(M.damage * (1 - (close / M.fuze) * 0.4), m.kind, ev);
+          if (m.target === -1) this.hurtPlayer(M.damage * (1 - (close / M.fuze) * 0.4), m.kind, ev, { from: toCraft(P, sub(m.p, P.p)) });
           else if (m.target !== null && m.target > 0) {
             const q = this.target(m.target);
             if (q) this.damageTarget(q, M.damage * (1 - (close / M.fuze) * 0.4), m.kind, ev, m.owner === "red");
@@ -1310,6 +1323,12 @@ const LOST_DESTRUCT = 6;
 export const isGround = (q: Target) => !q.ai && q.peer === undefined;
 
 /** The least distance from c to the segment a → b. */
+/** A vector of the fight's frame (east, north, up) in the player's craft's own (x its left, y its top, z its nose). */
+export function toCraft(P: Player, r: V3): V3 {
+  const left = cross(P.up, P.fwd);
+  return [dot(r, left), dot(r, P.up), dot(r, P.fwd)];
+}
+
 export function segDist(a: V3, b: V3, c: V3): number {
   const ab = sub(b, a);
   const L = dot(ab, ab);

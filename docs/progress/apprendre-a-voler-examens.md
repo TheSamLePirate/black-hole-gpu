@@ -210,3 +210,10 @@ Leçon 12 nouvelle (VOL-AVIONS partie I, apprendre-avions.html `#l12`) avec PLAN
 formation revenue après chaque échange. Une capture gardée (`docs/progress/guerre/w1/w1-formation.jpg`, le plafond de 700 Mo de binaires) ; les autres hors du dépôt. **Ouvert** : la recette passe par `__bh`, pas par les
 clics de la roue ; `apprendre-avions.e2e.test.ts` ne vole pas encore la leçon 12 ; l'A320 incarné sans tenue est monté de 3 000 à
 3 593 m pendant l'escorte (pas d'AP engagé par la recette).
+
+## 2026-12-01 — Avions, leçon 14 : voler endommagé (écrite et volée par son e2e)
+
+Leçon 14 nouvelle (VOL-AVIONS partie I, apprendre-avions.html `#l14`) avec PLAN-GUERRE-AAA W4. **Revolé** : `war-damage.e2e.test.ts` sur
+kerr-mini (3 pass) — l'aile gauche touchée : tenue à plat par la loi normale (0,3° au plus), couchée à −119° en 5 s en loi directe ; le
+feu moteur : alarme, poussée ×0,49, panne, extincteur ; l'A320 : ENG 1 FIRE puis éteint par l'agent 1. **Ouvert** : la recette passe par
+`__bh` (`damageHit`, `extinguish`), pas par un vrai combat ni la roue ; `apprendre-avions.e2e.test.ts` ne la vole pas.

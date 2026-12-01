@@ -164,6 +164,36 @@ function helpOf(id: string): { why: string; todo: string } {
           "⇧[ ⇧]: its turn a revolution a minute lower or higher — 5 rpm gives 0.84 g; past 7 rpm its structure is strained. To dock at its hub, match its turn.",
         ),
       };
+    case "dmg-fire0":
+    case "dmg-fire1":
+      return {
+        why: t("A hit set the engine on fire: it burns on, eating the engine — its thrust falling, failed past three quarters."),
+        todo: t(
+          "Throttle back, fire the extinguisher (the wheel, or __bh.camera.extinguish()) — an A320: the ECAM's procedure, its agents.",
+        ),
+      };
+    case "dmg-out0":
+    case "dmg-out1":
+      return {
+        why: t("The engine is out: hit, or burnt out."),
+        todo: t("Glide: keep the best glide speed, turn towards the nearest field."),
+      };
+    case "dmg-wing":
+      return {
+        why: t("A half wing hit has lost its lift: the craft rolls towards it, the ailerons holding it back while they can."),
+        todo: t("Keep the speed up — the ailerons stronger —, the bank towards the good wing; land fast and flat."),
+      };
+    case "dmg-fctl":
+      return {
+        why: t("The control surfaces, or their hydraulics, are hit: the craft answers slower, less."),
+        todo: t("Fly gently, ahead of it."),
+      };
+    case "dmg-leak":
+      return { why: t("A tank is holed: the fuel runs out of it."), todo: t("Head for the nearest field — the fuel will not last.") };
+    case "dmg-gear":
+      return { why: t("The landing gear is hit: it no longer moves."), todo: t("Up: a belly landing on a long runway, or eject.") };
+    case "dmg-g":
+      return { why: t("The structure is hit: it bears less load."), todo: t("No hard turns: the load limit is lowered.") };
     case "wheels":
       return { why: t("Rolling on the ground."), todo: t("Keep straight; the brakes come once the nose wheel is down.") };
     case "landed":
@@ -180,7 +210,7 @@ export type AlertInput = Pick<
   FlightInfo,
   "path" | "landed" | "surface" | "air" | "ergo" | "region" | "r" | "photon" | "isco" | "auto" | "target" | "engine"
 > &
-  Partial<Pick<FlightInfo, "spaceGuard" | "ring" | "systems">> & {
+  Partial<Pick<FlightInfo, "spaceGuard" | "ring" | "systems" | "damage">> & {
     status?: { soi: string; status: string } | null;
     landedOn?: FlightInfo["landedOn"];
     /** the time running */
@@ -275,6 +305,24 @@ export function alertsOf(i: AlertInput): Alert[] {
     else if (Y.o2Hours < 24) add("sys-o2", "caution", tf("O₂ {0} H LEFT", Math.round(Y.o2Hours)));
     if (Y.scrubDays < 1)
       add("sys-scrub", Y.scrubDays <= 0 ? "warning" : "caution", tf("CO₂ SCRUBBERS {0} H", Math.round(Y.scrubDays * 24)));
+  }
+  // an aircraft's damage (controller/damage.ts, PLAN-GUERRE-AAA W4): its engines' fire and failure, its surfaces, its tanks, its gear
+  const Dg = i.damage;
+  if (Dg) {
+    const one = Dg.engines.length === 1;
+    Dg.engines.forEach((e, k) => {
+      const n = one ? t("ENGINE") : tf("ENG {0}", k + 1);
+      if (e.fire) add(`dmg-fire${k}`, "warning", tf("{0} FIRE", n));
+      else if (e.out) add(`dmg-out${k}`, "warning", tf("{0} FAILED", n));
+    });
+    const [lL, lR] = Dg.liftLoss;
+    if (Math.max(lL, lR) > 0.15)
+      add("dmg-wing", Math.max(lL, lR) > 0.45 ? "warning" : "caution", lL >= lR ? t("LEFT WING DAMAGED") : t("RIGHT WING DAMAGED"));
+    const worst = Math.min(...Dg.auth);
+    if (worst < 0.85) add("dmg-fctl", worst < 0.5 ? "warning" : "caution", tf("FLIGHT CONTROLS {0} %", Math.round(worst * 100)));
+    if (Dg.leak > 0.05) add("dmg-leak", "caution", tf("FUEL LEAK {0} KG/MIN", Math.round(Dg.leak * 60)));
+    if (Dg.gearJammed) add("dmg-gear", "caution", t("GEAR DAMAGED · JAMMED"));
+    if (Dg.gScale < 0.9) add("dmg-g", "caution", tf("STRUCTURE · G LIMIT {0} %", Math.round(Dg.gScale * 100)));
   }
   // the Endurance's ring: its turn, the weight in its modules (a caution past its structure's comfort)
   const Rg = i.ring;

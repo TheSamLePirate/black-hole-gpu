@@ -1,4 +1,6 @@
 import { profileOf } from "../traffic/profile";
+import { damaged, damageRead, smokePoints } from "../game/damage";
+import { poseOf } from "./wingmen";
 import { cartToGeodetic, WGS84_A, WGS84_F } from "../system/ellipsoid";
 // The CameraController — the flight computer's operations.
 // (Its methods, out of controls.ts: installed on its prototype — `this` the controller.)
@@ -1729,6 +1731,54 @@ function contrailsFrame(this: CameraController): { data: Float32Array<ArrayBuffe
       }
     }
     if (this.trafficFx.size > 40) for (const id of this.trafficFx.keys()) if (!TR.some((c) => c.id === id)) this.trafficFx.delete(id);
+  }
+  // (the damage — PLAN-GUERRE-AAA W4, game/damage.ts —: a burning engine's black plume, a holed wing's or tank's trail; the flown
+  // craft's from its own frame, each fleet member's from its place)
+  if (LA && LA.air.rho > 0) {
+    for (const m of smokePoints(this.damageOn ? this.craftDamage : null))
+      src.push({ key: `dm${m.key}`, p: at(m.q), kind: m.kind, str: m.str });
+    // (ours, and the room's others' — their damage sent with them, W4)
+    const Wd: {
+      k: string;
+      P: { p: readonly number[]; fwd: readonly number[]; up: readonly number[] };
+      d: Parameters<typeof smokePoints>[0];
+    }[] = [
+      ...(this.wing?.list ?? []).filter((w) => w.alive && w.dmg && damaged(w.dmg)).map((w) => ({ k: `${w.k}`, P: poseOf(w), d: w.dmg })),
+      ...[...this.remoteWings].flatMap(([slot, R]) =>
+        R.list
+          .filter((w) => !w.x && w.d)
+          .map((w) => ({ k: `r${slot}:${w.k}`, P: { p: w.p, fwd: w.f, up: w.u }, d: damageRead(w.t === "a320" ? "a320" : "f35", w.d) })),
+      ),
+    ];
+    const sfd = Wd.length ? this.sfFrame(cam) : null;
+    const owd = sfd ? this.netOwn() : null;
+    if (sfd && owd) {
+      const [E, N, U] = [sfd.east, sfd.north, sfd.up].map((v) => fr.fromLocal(sfd.toLocal(v as Vec3))) as [Vec3, Vec3, Vec3];
+      const Uo = owd.p.map((c) => c / Math.hypot(...owd.p));
+      const Eo = [-Uo[1]!, Uo[0]!, 0].map((c, _, a) => c / (Math.hypot(a[0]!, a[1]!) || 1));
+      const No = [Uo[1]! * Eo[2]! - Uo[2]! * Eo[1]!, Uo[2]! * Eo[0]! - Uo[0]! * Eo[2]!, Uo[0]! * Eo[1]! - Uo[1]! * Eo[0]!];
+      for (const w of Wd) {
+        const P = w.P;
+        const left = [
+          P.up[1]! * P.fwd[2]! - P.up[2]! * P.fwd[1]!,
+          P.up[2]! * P.fwd[0]! - P.up[0]! * P.fwd[2]!,
+          P.up[0]! * P.fwd[1]! - P.up[1]! * P.fwd[0]!,
+        ];
+        for (const m of smokePoints(w.d)) {
+          const r = P.p.map((v, k) => v + left[k]! * m.q[0] + P.up[k]! * m.q[1] + P.fwd[k]! * m.q[2] - owd.p[k]!);
+          if (Math.hypot(r[0]!, r[1]!, r[2]!) > 40_000) continue;
+          const re = r[0]! * Eo[0]! + r[1]! * Eo[1]! + r[2]! * Eo[2]!,
+            rn = r[0]! * No[0]! + r[1]! * No[1]! + r[2]! * No[2]!,
+            ru = r[0]! * Uo[0]! + r[1]! * Uo[1]! + r[2]! * Uo[2]!;
+          src.push({
+            key: `dw${w.k}${m.key}`,
+            p: [0, 1, 2].map((k) => x[k]! + E[k]! * re + N[k]! * rn + U[k]! * ru) as Vec3,
+            kind: m.kind,
+            str: m.str,
+          });
+        }
+      }
+    }
   }
   // (the room's AI wingmen shot down — controller/wingmen.ts, their host's —: burning as their wrecks fall, from their
   // tails)

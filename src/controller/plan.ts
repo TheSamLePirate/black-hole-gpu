@@ -1727,7 +1727,10 @@ function thrustMax(this: CameraController) {
   if (J.turbofan) {
     if ((fleet.fuel[fleet.active] ?? J.fuelKg ?? 1) <= 0) return 0;
     const e = this.jetAir();
-    return ((dryThrust(J.turbofan, e.mach, e.sigma) / fleet.massProps().mass) * 1476.625 * s.massSolar) / C_MPS ** 2;
+    // (hit — PLAN-GUERRE-AAA W4 —: what the engine still gives, burning or failed — controller/damage.ts)
+    return (
+      (((dryThrust(J.turbofan, e.mach, e.sigma) * this.damageFx().thrust) / fleet.massProps().mass) * 1476.625 * s.massSolar) / C_MPS ** 2
+    );
   }
   if (fuelOn(s) && tank(s, this.spent).empty) return 0;
   // (the craft flown: its own engines' force — a share of the crew setting's at full tanks —, over its

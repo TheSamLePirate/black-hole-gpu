@@ -6,6 +6,7 @@
 // their radio — the orders acknowledged, the contacts called, Fox, Splash, hit, down —; drawn, on the radar by
 // the datalink, sent to the room (the host flies them).
 // (Its methods, out of controls.ts: installed on its prototype — `this` the controller.)
+import { damagePack } from "../game/damage";
 import { runwaySitesNear } from "../world/fieldsite";
 import { AI_PROFILES, AiJet, type AiCmd, type Ground, headingOf } from "../game/aijet";
 import { type FleetOrder, GUN_SLOT, ICPT_SLOT, orderCmd, type OrderState, ROCK } from "../game/fleetorders";
@@ -104,6 +105,8 @@ export interface Wingman {
   td?: { p: number[]; hdg: number } | null;
   /** an engine destroyed (W3: its thrust halved — W4 makes the damage its zones') */
   engineOut?: boolean;
+  /** its damage by zones (game/damage.ts, W4): its AI flown with its effects; passed on with it at a take-over */
+  dmg?: import("../game/damage").DamageState;
   mode: WingMode;
   phase: IcptPhase;
   mem: { iA: number; iU: number };
@@ -213,6 +216,8 @@ export interface RemoteWing {
   cs?: string;
   /** what it shows, packed (visPack): throttle, boost, gear, flaps, brake, pitch, roll, yaw, alpha, lights */
   s?: number[];
+  /** its damage, packed (game/damage.ts damagePack — W4): its zones, its engines' fire — its smoke and flames drawn here */
+  d?: number[];
 }
 
 /** A member's visual state packed for the room (2 decimals; the lights' bits) and read back (untrusted: bounded). */
@@ -262,6 +267,7 @@ export function wingsOut(c: CameraController): RemoteWing[] {
         ...(typeOf(w) === "a320" ? { t: "a320" as const } : {}),
         ...(w.cs ? { cs: w.cs } : {}),
         ...(w.vis ? { s: visPack(w.vis) } : {}),
+        ...(w.alive && damagePack(w.dmg) ? { d: damagePack(w.dmg)! } : {}),
       };
     });
 }
@@ -342,7 +348,11 @@ function wingHurt(this: CameraController, k: number, damage: number, by: string)
   const w = this.wing?.list.find((x) => x.k === k && x.alive);
   if (!w) return;
   w.hp -= damage;
-  if (w.hp > 0) return radio(this, tr({ fr: `${nameOf(w.k)}, touché par ${by} !`, en: `${nameOf(w.k)}, hit by ${by}!` }));
+  if (w.hp > 0) {
+    // (its zones — W4)
+    this.damageMember(w.k, "blast", damage / 100, by);
+    return radio(this, tr({ fr: `${nameOf(w.k)}, touché par ${by} !`, en: `${nameOf(w.k)}, hit by ${by}!` }));
+  }
   radio(this, tr({ fr: `${nameOf(w.k)} abattu par ${by} !`, en: `${nameOf(w.k)} shot down by ${by}!` }));
   wingDown(this, w);
 }
@@ -693,6 +703,8 @@ function wingStep(this: CameraController, dt: number) {
         const w = Wg.list.find((x) => x.k === -h.peer! && x.alive);
         if (w) {
           w.hp -= h.damage;
+          // (its zones — W4 —: the hit on its side, its flight changed with it)
+          if (w.hp > 0) this.damageMember(w.k, "blast", h.damage / 100, h.by);
           if (w.hp <= 0) {
             radio(this, tr({ fr: `${nameOf(w.k)} est abattu !`, en: `${nameOf(w.k)} is down!` }));
             wingDown(this, w);

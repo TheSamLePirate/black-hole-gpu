@@ -2118,3 +2118,14 @@ Le vitrage CRJ utilise la même teinte sombre et le même matériau 158 que les 
 La prépasse depthVs exclut aussi les décals A320 105 : leurs rectangles comportent de l’alpha,
 et ne doivent pas empêcher la nacelle opaque de se dessiner derrière leurs zones transparentes.
 Le test GPU traffic-trails comprend cette régression de prépasse.
+
+### Dégâts de combat : fumée et flammes — 1ᵉʳ décembre 2026
+
+PLAN-GUERRE-AAA W4. Aucune passe ni pipeline nouveau : la fumée d'un appareil endommagé (le piloté, chaque membre de la flotte, ceux
+de la salle) entre dans les traînées existantes (`ship: thrusters and plasma`, `trailVs`/`trailFs`) comme sources de
+`contrailsFrame` (`controller/computer.ts`, clés `dm…` et `dw…`, `game/damage.ts smokePoints`) ; un **type de traînée 10** (fumée
+noire d'un moteur en feu : `contrails.ts` KIND[10], vie 40 s ; `ship.wgsl trailFs` albédo 0,07, bouffées de 10 m) ; l'aile percée garde
+le type 4 (vapeur blanche). Les flammes d'un moteur en feu passent par les reflets des lampes (`renderer.combatGlares`, `damageGlares`
+ajouté à `combatGlares` dans `sim.ts`), sauf en vue de spectateur. Vérifié : `check-wgsl` 86/86 ; e2e `war-damage` (kerr-mini) — la
+source `dme0` de type 10 et une lueur présentes, captures. **Coût non mesuré** (au plus une poignée de sources et de reflets par
+appareil touché).

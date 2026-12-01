@@ -172,7 +172,8 @@ export class Simulation {
       : [...c.carrierShips(), ...c.combatShips(), ...c.wingShips(), ...c.trafficShips(), ...c.seaShips(), ...als()];
     r.othersFromView = c.spectating;
     // (its flares burning, its chaff's glints — PLAN-RADAR-AAA RD8a)
-    r.combatGlares = c.combatGlares();
+    // (and the engines burning — PLAN-GUERRE-AAA W4, controller/damage.ts —: their flames)
+    r.combatGlares = [...c.combatGlares(), ...c.damageGlares()];
     // the ships' wakes on the sea (controller/seatraffic.ts; trace.wgsl seaWake)
     // (the flown craft's own mark first — low over the sea: its downwash, its spray — N6b)
     r.seaWakes = [...ourWake(c), ...c.carrierWakes(), ...c.seaWakes(vc)];

@@ -6,6 +6,7 @@
 // (Its methods, out of controls.ts: installed on its prototype — `this` the controller.)
 
 import { AI_PROFILES, AiJet, headingOf } from "../game/aijet";
+import { damaged, effectsOf } from "../game/damage";
 import { type FleetOrder, HIJACK, type InterceptOutcome, orderLabel } from "../game/fleetorders";
 import { gcCourse, gcDest } from "../game/flightplan";
 import { MESH } from "../game/airtypes";
@@ -235,8 +236,12 @@ function possess(this: CameraController, k: number): string | null {
     gearDown: w.jet.gearDown,
     fuel: w.jet.fuel,
   };
+  // (the damage goes with each craft — W4 —: the pilot's to the craft he leaves, the member's to him)
+  const mine = this.craftDamage ?? null;
   const why = this.onPossess(to);
   if (why) return why;
+  this.craftDamage = w.dmg ?? null;
+  this.damageA320();
   // (its flight plan, if it flew one: the pilot's now — his NAV flies it once engaged; the craft he leaves a wingman in the place)
   const route = w.order?.kind === "route" ? structuredClone(w.order.plan) : null;
   if (route) {
@@ -252,6 +257,10 @@ function possess(this: CameraController, k: number): string | null {
       : "";
   const left_ = member(k, left, from === "a320" ? (this.possessCs ?? "AFR001") : undefined);
   left_.extra = true;
+  if (mine && damaged(mine)) {
+    left_.dmg = mine;
+    left_.jet.damage = effectsOf(mine);
+  }
   this.possessCs = w.cs ?? null;
   W.list[W.list.indexOf(w)] = left_;
   // (the leader's place moved by the swap — tens of metres —: not a placing, his flight kept)
@@ -307,7 +316,7 @@ function fleetOrder(this: CameraController, k: number, o: FleetOrder): string | 
   }
   const said = orderLabel(o, lang === "fr");
   this.onRadio?.(`${memberName(w)}, ${said}`, "wingman");
-  this.onPilotMessage?.(`${memberName(w)} : ${said}`);
+  this.onPilotMessage?.(tr({ fr: `${memberName(w)} : ${said}`, en: `${memberName(w)}: ${said}` }));
   return null;
 }
 
@@ -421,16 +430,21 @@ function fleetDivert(this: CameraController, target: number, by: number) {
   );
 }
 
-/** An engine of the target destroyed by a gun burst (W3; W4 makes it a hit on its zone): the pilot's A320 its engine 1 on fire and
- *  out; a member's thrust halved. */
+/** An engine of the target hit by a gun burst (W3, W4: a hit on its engine's zone — on fire, failing as the burst's rounds say): the
+ *  pilot's craft (its A320's engine 1: its ECAM's fire), or a member's. */
 function fleetKillEngine(this: CameraController, target: number, by: number) {
   const byW = this.wing?.list.find((x) => x.k === by);
   const byName = by === 1 || !byW ? tr({ fr: "Vous", en: "You" }) : memberName(byW);
+  // (a burst of eight rounds on the left engine: its fire, its failure — the fire certain, a gunner's aim at the engine)
+  const burst = (hit: (z: "eng1", a: number) => string[]) => {
+    for (let i = 0; i < 8; i++) hit("eng1", 0.05);
+  };
   if (target === 1) {
-    if (fleet.active === "a320" && this.a320Fail) {
-      this.a320Fail.fail(this.a320Props, "eng1-fire");
-      this.a320Fail.fail(this.a320Props, "eng1-fail");
-    }
+    burst((z, a) => this.damageHit(z, a, "gun"));
+    // (the engine burning whatever the dice: the pass was at it)
+    if (this.craftDamage && this.craftDamage.eng[0].fire === null && !this.craftDamage.eng[0].out)
+      this.craftDamage.eng[0].fire = this.craftDamage.t;
+    this.damageA320();
     if (this.hijack) this.hijack.engine = true;
     this.onPilotMessage?.(tr({ fr: `${byName} a tiré : moteur 1 en feu`, en: `${byName} fired: engine 1 on fire` }));
     this.onRadio?.(tr({ fr: "Tir au but, moteur touché", en: "Splash, engine hit" }), "wingman");
@@ -438,7 +452,8 @@ function fleetKillEngine(this: CameraController, target: number, by: number) {
   }
   const w = this.wing?.list.find((x) => x.k === target && x.alive);
   if (!w) return;
-  w.jet.thrustShare = Math.min(w.jet.thrustShare, 0.5);
+  burst((z, a) => this.damageMember(w.k, z, a, "gun"));
+  if (w.dmg && w.dmg.eng[0].fire === null && !w.dmg.eng[0].out) w.dmg.eng[0].fire = w.dmg.t;
   w.engineOut = true;
   this.onRadio?.(tr({ fr: `${byName} : moteur de ${memberName(w)} touché`, en: `${byName}: ${memberName(w)}'s engine hit` }), "wingman");
 }

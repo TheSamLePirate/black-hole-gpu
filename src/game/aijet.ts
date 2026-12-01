@@ -5,6 +5,7 @@
 // the flight path (the incidence driven to give it, within the law's limits), the autothrottle's speed. A point
 // of mass with its attitude made of its velocity, its incidence and its bank; fixed to the Earth [m, m/s]. Pure.
 
+import { damageAero, NO_EFFECTS, type DamageEffects } from "./damage";
 import { type AeroConfig, aeroForces, airAt, type Atmosphere, type V3 } from "../aero";
 import { restSurfaces } from "../a320/aero";
 import { CFM56_PAIR } from "../a320/engine";
@@ -152,6 +153,9 @@ export class AiJet {
   flap = 0;
   /** the thrust's share each engine still gives (W4's damage: an engine out → 0); the A320's two, the F-35's one */
   thrustShare = 1;
+  /** its damage's effects (game/damage.ts, W4 — set by its owner each step): the lift each half wing lost — the roll it can no longer
+   *  hold past its ailerons' authority —, the drag, the load its structure bears */
+  damage: DamageEffects = NO_EFFECTS;
   private athr = new Autothrottle();
 
   constructor(p: readonly number[], v: readonly number[], fuel?: number, profile: AiProfile = AI_PROFILES.f35) {
@@ -176,7 +180,11 @@ export class AiJet {
       S.flap = 40 * this.flap;
       cfg.a320 = S;
     }
-    const out = aeroForces(VESSELS[this.prof.id].aero, vs, air, [0, 0, 0], cfg);
+    const AV = VESSELS[this.prof.id].aero;
+    const out = aeroForces(AV, vs, air, [0, 0, 0], cfg);
+    const sp = Math.hypot(vs[0], vs[1], vs[2]);
+    if (this.damage !== NO_EFFECTS && AV.wing && sp > 0)
+      damageAero(out, [vs[0] / sp, vs[1] / sp, vs[2] / sp], this.damage, { S: AV.wing.S, span: Math.sqrt(AV.wing.AR * AV.wing.S) });
     // (a heavier airliner on the A320's: its wing as much bigger — its loading, its speeds the same)
     if (this.massScale !== 1) for (let k = 0; k < 3; k++) out.F[k] = out.F[k]! * this.massScale;
     return out;
@@ -256,8 +264,8 @@ export class AiJet {
     const lift = dot(Fw, L.U);
     const drag = -dot(Fw, d);
     const sigma = air.rho / 1.225;
-    const dry = this.thrustShare * this.massScale * dryThrust(P.engine, this.mach, sigma);
-    const wet = this.thrustShare * this.massScale * wetThrust(P.engine, this.mach, sigma);
+    const dry = this.thrustShare * this.damage.thrust * this.massScale * dryThrust(P.engine, this.mach, sigma);
+    const wet = this.thrustShare * this.damage.thrust * this.massScale * wetThrust(P.engine, this.mach, sigma);
     // (the take-off's run: full power at once — the autothrottle's eased acceleration is a cruise's)
     this.throttle = cmd.brake
       ? 0
@@ -294,10 +302,26 @@ export class AiJet {
     const m = this.mass;
     // the bank: towards its command at the roll rate the law allows (less in thin, slow air)
     const pMax = P.pMax * clamp(this.q / 20_000, 0.15, 1);
-    this.phi += clamp(P.kPhi * wrap(cmd.bank - this.phi), -pMax, pMax) * dt;
+    // (damaged — W4 —: its ailerons' authority what is left of them; a half wing's lost lift rolls it towards that side, at a rate its
+    // wings' own damping settles — the difference over the lift's half, a full half's 1.5 rad/s —; what the ailerons cannot hold
+    // back, it rolls on — a wing gone, it goes down spinning)
+    const Dm = this.damage;
+    // (the ailerons' physical reach, not the law's 15°/s: an airliner's against a holed wing, half a radian a second at most)
+    const pAuth = Math.max(pMax, Dm === NO_EFFECTS ? 0 : 0.5 * clamp(this.q / 20_000, 0.15, 1)) * Dm.auth[2];
+    const drift = Dm === NO_EFFECTS ? 0 : 1.5 * (Dm.liftLossR - Dm.liftLossL) * clamp(this.q / 20_000, 0.15, 1);
+    // (the law's own rate asked; the ailerons give what makes it with the drift, within their reach — the drift they cannot hold
+    // back rolls it on)
+    const asked = clamp(P.kPhi * wrap(cmd.bank - this.phi), -pMax, pMax);
+    const ail = clamp(asked - drift, -pAuth, pAuth);
+    this.phi += (ail + drift) * dt;
+    if (Dm !== NO_EFFECTS) this.phi = wrap(this.phi);
     // the load asked: the flight path's (its turn in the vertical, the weight's share) over the bank's cosine
     const g = this.gamma();
-    const nCmd = clamp((Math.cos(g) + (V / G) * P.kGamma * (cmd.gamma - g)) / Math.max(Math.cos(this.phi), 0.15), P.nMin, P.nMax);
+    const nCmd = clamp(
+      (Math.cos(g) + (V / G) * P.kGamma * (cmd.gamma - g)) / Math.max(Math.cos(this.phi), 0.15),
+      P.nMin * Dm.gScale,
+      P.nMax * Dm.gScale,
+    );
     // the air's forces at the incidence now (the ship's frame: x its left, y its top, z its nose)
     const A = this.axes();
     const left = scale(A.right, -1);
@@ -312,8 +336,8 @@ export class AiJet {
     this.alpha = clamp(this.alpha + P.kN * (nCmd - this.n) * dt, P.alphaMin, P.alphaMax);
     // the engine: the autothrottle's throttle, the afterburner past the dry engine's full
     const sigma = air.rho / 1.225;
-    const dry = this.thrustShare * this.massScale * dryThrust(P.engine, this.mach, sigma);
-    const wet = this.thrustShare * this.massScale * wetThrust(P.engine, this.mach, sigma);
+    const dry = this.thrustShare * this.damage.thrust * this.massScale * dryThrust(P.engine, this.mach, sigma);
+    const wet = this.thrustShare * this.damage.thrust * this.massScale * wetThrust(P.engine, this.mach, sigma);
     const aFull = dry / m;
     this.throttle = this.athr.step(this.throttle, V, cmd.spd, aFull, dt);
     const wantAb = P.ab && (cmd.ab ?? (this.throttle >= 0.98 && cmd.spd - V > 8));

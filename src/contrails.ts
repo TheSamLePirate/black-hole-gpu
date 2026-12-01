@@ -69,12 +69,14 @@ const KIND = [
   { life: 1.5, w0: 0.6, spread: 2.2, tau: 1.2, wRef: 1.2, form: 0.03 },
   // (an airliner's wing condensing over its flaps on a humid approach: a white veil, torn off within a second)
   { life: 0.3, w0: 0.7, spread: 1.3, tau: 0.3, wRef: 1.2, form: 0.03 },
+  // (an engine on fire, a craft hit — PLAN-GUERRE-AAA W4 —: black smoke, soot, thick and billowing, drifting off over forty seconds)
+  { life: 40, w0: 1.6, spread: 4, tau: 2.8, wRef: 1.8, form: 0.03 },
 ] as const;
 
 /** The trails' kinds: 0 an engine's, 1 a wingtip's, 2 a wing's vapour sheet, 3 a fighter's wingtip thread, 4 a
  *  missile's (or a fire's) smoke, 5 a flare's smoke, 6 a chaff bundle's cloud, 7 a wet runway's spray, 8 a tyre's
- *  smoke, 9 an airliner's wing's veil. */
-export type TrailKind = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9;
+ *  smoke, 9 an airliner's wing's veil, 10 a burning engine's black smoke (W4). */
+export type TrailKind = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10;
 
 /** The most points a trail keeps, the most segments drawn. */
 const MAX_PTS = 700;
@@ -236,7 +238,18 @@ export class Contrails {
       const head = P[P.length - 1];
       const prev = P[P.length - 2];
       // (a new point when the head is far enough from the one before it — else the head moved on)
-      const step = s.kind === 0 ? 12 : s.kind === 2 || s.kind === 9 ? 0.8 : s.kind === 4 ? 8 : s.kind === 5 ? 2 : s.kind === 8 ? 1 : 1.5;
+      const step =
+        s.kind === 0
+          ? 12
+          : s.kind === 2 || s.kind === 9
+            ? 0.8
+            : s.kind === 4 || s.kind === 10
+              ? 8
+              : s.kind === 5
+                ? 2
+                : s.kind === 8
+                  ? 1
+                  : 1.5;
       if (!head || !prev || dist(head.p, prev.p) > step || now - prev.t > 0.5)
         P.push({ p: s.p, t: now, str: s.str, s: head ? head.s + dist(head.p, s.p) : 0 });
       else {

@@ -26,6 +26,7 @@ import {
 import { VESSELS, type VesselId } from "./vessels";
 import { G0 } from "./units";
 import { dot } from "./math/vec3";
+import { damageAero, NO_EFFECTS, type DamageEffects } from "./game/damage";
 
 /** Below this dynamic pressure [Pa] the air is a trace: the time warp is free, the turns the pilot's. */
 export const Q_FREE = 1;
@@ -55,6 +56,8 @@ export class AirFlight {
   heatPeak = 0;
   /** the configuration (flaps, brake, gear) */
   cfg: AeroConfig = {};
+  /** the damage's share of the forces (game/damage.ts — PLAN-GUERRE-AAA W4): the lift each half wing lost, the drag, the fin's */
+  damage: DamageEffects = NO_EFFECTS;
   /** a limit passed: why (the craft is lost) */
   failure: string | null = null;
   private overG = 0;
@@ -96,6 +99,12 @@ export class AirFlight {
       const v: V3 = [dot(va, axes[0]), dot(va, axes[1]), dot(va, axes[2])];
       const out = aeroForces(A, v, air, w, this.cfg);
       const speed = Math.hypot(...v);
+      if (this.damage !== NO_EFFECTS && A.wing && speed > 0)
+        // (aero.ts's still air — its shared zero, q 0 — is left alone: damageAero returns at once)
+        damageAero(out, [v[0] / speed, v[1] / speed, v[2] / speed], this.damage, {
+          S: A.wing.S,
+          span: Math.sqrt(A.wing.AR * A.wing.S),
+        });
       this.last = { air, out, u: speed > 0 ? [v[0] / speed, v[1] / speed, v[2] / speed] : [0, 0, 1], speed, h };
       const vf = Math.hypot(...va);
       this.uFrame = vf > 0 ? [va[0] / vf, va[1] / vf, va[2] / vf] : null;

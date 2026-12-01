@@ -114,6 +114,8 @@ export interface FlightInfo {
   rcsTranslate?: boolean;
   /** the spacecraft's systems: consumables, failures (controller/systems.ts) */
   systems?: import("./systems").SystemsInfo | null;
+  /** the flown aircraft's damage by zones (controller/damage.ts, PLAN-GUERRE-AAA W4); null: untouched */
+  damage?: ReturnType<import("../controls").CameraController["damageInfo"]>;
   /** the flown craft's docking port's axis, seen from the eye (camera coordinates): the COAS's boresight */
   dockBore?: Vec3 | null;
   /** the spacecraft's own panel (game/craftpanel.ts): the Lander's descent, the Endurance's mothership's */
@@ -368,6 +370,7 @@ function flightInfo(this: CameraController): FlightInfo {
     ring: this.ringInfo(),
     craftPanel: null,
     systems: this.systemsInfo(),
+    damage: this.damageInfo(),
     /** what holds the rails' warp back ("" : nothing) */
     railsNote: this.railsNote,
     rollAlign: this.pilot.rollAlign,
