@@ -58,6 +58,7 @@ export type KeyAction =
   | "stopFlight"
   | "ack"
   | "leaveShip"
+  | "eject"
   | "characterJump"
   // time
   | "playPause"
@@ -425,7 +426,12 @@ export const KEYMAP: KeySection[] = [
       {
         keys: "⌫ Backspace",
         text: "Releases the controls: stops the mission, the hold and the autopilot",
-        bind: [fly("Backspace", "stopFlight")],
+        bind: [fly("Backspace", "stopFlight", off)],
+      },
+      {
+        keys: "⇧⌫ ⇧⌫",
+        text: "The F-35's ejection handle: twice within 2 s — the seat, the canopy; the aircraft lost",
+        bind: [fly("Backspace", "eject", on)],
       },
       {
         keys: "Enter",

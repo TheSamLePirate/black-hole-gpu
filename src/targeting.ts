@@ -50,8 +50,8 @@ export const netTargets: {
 } = { list: () => [], state: () => null, name: (id) => id, colour: () => "255, 255, 255" };
 
 /** Anything else that flies or sails, as a target (docs/PLAN-CAMERA-AAA.md CAM8): "trf:<icao>" an airliner of the
- *  traffic, "ais:<mmsi>" a ship at sea, "wing:<k>" a wingman — a Body at run time, as another player's craft is */
-export const isSubject = (b: Body | string) => typeof b === "string" && /^(trf|ais|wing):/.test(b);
+ *  traffic, "ais:<mmsi>" a ship at sea, "wing:<k>" a wingman, "ejc:me" the pilot ejected (W5) — a Body at run time, as another player's craft is */
+export const isSubject = (b: Body | string) => typeof b === "string" && /^(trf|ais|wing|ejc):/.test(b);
 /** Any craft one can follow with the camera: the fleet's, the station, JWST, another player's, the traffic's, a ship */
 export const isCraftLike = (b: Body | string) => isCraft(b as Body) || b === "iss" || b === "jwst" || isNetTarget(b) || isSubject(b);
 /** A Lagrange libration point target ("lag:<secondary>:<1..5>") */

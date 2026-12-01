@@ -119,6 +119,11 @@ import mslAim9xUrl from "../assets/traffic/msl-aim9x.bin";
 import mslSamUrl from "../assets/traffic/msl-sam.bin";
 import mslJsmUrl from "../assets/traffic/msl-jsm.bin";
 import mslGbu32Url from "../assets/traffic/msl-gbu32.bin";
+import ejSeatUrl from "../assets/traffic/ej-seat.bin";
+import ejSeat0Url from "../assets/traffic/ej-seat0.bin";
+import ejChuteUrl from "../assets/traffic/ej-chute.bin";
+import ejGroundUrl from "../assets/traffic/ej-ground.bin";
+import ejWaterUrl from "../assets/traffic/ej-water.bin";
 import guTelUrl from "../assets/traffic/gu-tel.bin";
 import guTankUrl from "../assets/traffic/gu-tank.bin";
 import guTruckUrl from "../assets/traffic/gu-truck.bin";
@@ -133,6 +138,7 @@ import { gearUniform } from "./traffic/airliner-gear";
 import { type Livery, liveryRecord, TRAFFIC_PAINT_GEO } from "./traffic/livery";
 import { shadowGroup } from "./ship-casters";
 import { MISSILE_SHAPES, type MissileMeshId } from "./game/missile-models";
+import type { EjectMeshId } from "./game/eject";
 import cargoHullUrl from "../assets/traffic/cargo-hull.jpg";
 import cargoBridgeUrl from "../assets/traffic/cargo-bridge.jpg";
 import cargoBoxesUrl from "../assets/traffic/cargo-boxes.jpg";
@@ -171,7 +177,7 @@ export type GroundMeshId =
   | "gs-chock-right"
   | "gs-deice"
   | "gs-belt";
-export type TrafficMeshId = AirlinerId | ShipTypeId | CarrierId | AarMeshId | GroundMeshId | MissileMeshId | GroundUnitId;
+export type TrafficMeshId = AirlinerId | ShipTypeId | CarrierId | AarMeshId | GroundMeshId | MissileMeshId | GroundUnitId | EjectMeshId;
 /** A mesh the craft's pass draws: a craft's, an airliner's, a ship's. */
 export type ShipMeshId = VesselId | TrafficMeshId;
 const TRAFFIC_MESHES: Record<TrafficMeshId, string> = {
@@ -213,6 +219,12 @@ const TRAFFIC_MESHES: Record<TrafficMeshId, string> = {
   "msl-sam": mslSamUrl,
   "msl-jsm": mslJsmUrl,
   "msl-gbu32": mslGbu32Url,
+  // (the ejection's — PLAN-GUERRE-AAA W5, scripts/build-eject.ts)
+  "ej-seat": ejSeatUrl,
+  "ej-seat0": ejSeat0Url,
+  "ej-chute": ejChuteUrl,
+  "ej-ground": ejGroundUrl,
+  "ej-water": ejWaterUrl,
   "gu-tel": guTelUrl,
   "gu-tank": guTankUrl,
   "gu-truck": guTruckUrl,
@@ -2369,6 +2381,12 @@ export class ShipRenderer {
       "msl-sam": 23,
       "msl-jsm": 23,
       "msl-gbu32": 23,
+      // (the ejection's: a flat paint, as the missiles')
+      "ej-seat": 23,
+      "ej-seat0": 23,
+      "ej-chute": 23,
+      "ej-ground": 23,
+      "ej-water": 23,
       "gu-tel": 24,
       "gu-tank": 24,
       "gu-truck": 24,

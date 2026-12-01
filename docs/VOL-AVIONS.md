@@ -734,6 +734,24 @@ aile ; incarner un appareil endommagé, c'est hériter de ses dégâts. Un nouve
 **Par `__bh`** : `camera.damageHit(zone, part, by?, { fire? })`, `camera.damageInfo()`, `camera.extinguish()`, `camera.damageMember(k, …)`,
 `camera.damageRepair()` ([BH-API](BH-API.md)) ; e2e `war-damage`.
 
+## Leçon 15 — S'éjecter
+
+*(Depuis le 1ᵉʳ décembre 2026 — [PLAN-GUERRE-AAA](PLAN-GUERRE-AAA.md) W5. Le F-35 seulement : l'A320 n'a pas de siège éjectable.)*
+
+Quand l'avion ne se pilote plus — une aile partie, plus de moteur trop bas pour planer jusqu'à une piste, le feu qui ne s'éteint pas —,
+**tirez la poignée** : **⇧⌫ deux fois en 2 secondes**, ou la roue (Tab) › *Éjection* › *S'éjecter !*. Le siège (un Martin-Baker US16E)
+fait tout seul : la verrière part, la fusée vous sort de l'avion (16 g un tiers de seconde), un petit parachute stabilise le siège, puis le
+siège se détache et la voile principale s'ouvre — en moins de trois secondes à basse altitude ; au-dessus de 4 500 m, le siège vous
+laisse d'abord descendre sous le petit parachute jusqu'à un air respirable. Sous la voile, vous descendez à environ 7 m/s ; la caméra
+vous suit, l'avion abandonné s'écrase plus loin (sa colonne de fumée). Le siège marche aussi **au sol, à l'arrêt** (zéro-zéro) : la
+fusée vous monte assez haut pour que la voile s'ouvre.
+
+Posé — au sol, ou dans l'eau avec votre canot —, **la roue s'ouvre** : incarnez un appareil de votre flotte encore en vol
+(*Incarner Deux*…) et reprenez le combat. Sans flotte, c'est le débriefing (« Éjecté — posé sain et sauf »).
+
+**Par `__bh`** : `camera.eject()`, `camera.ejectInfo()` (phase, hauteur, vitesse de descente, eau), `camera.possess(k)` une fois posé
+([BH-API](BH-API.md)) ; e2e `war-eject`.
+
 ## Vérifié en jeu
 
 Les recettes de ce cours ont été volées telles quelles par l'e2e `tests/e2e/apprendre-avions.e2e.test.ts`
@@ -874,6 +892,7 @@ la Terre. Un crash en solo met la partie en pause (§5.3).
 | Train (8 s par sens) | G |
 | Décollage · atterrissage automatiques (sur une piste : le décollage automatique ; près d'un porte-avions : opérations de pont du B, catapulte et brins du C ; ailleurs, F7 : l'approche ILS sur la piste la plus proche) | U · F7 |
 | Tout relâcher — la mission, le maintien, et sur un avion ses modes : approche (ILS, pont), course au décollage, formation, interception, orbite, suivi de terrain, ravitaillement, NAV, AP et A/THR (l'A320 par son FCU) ; ce qui est coupé est dit | Retour arrière |
+| Éjection du F-35 (la poignée : deux fois en 2 s — depuis le 1ᵉʳ déc. 2026, W5, leçon 15) | ⇧ Retour arrière ×2 |
 
 Les touches de vol sont tout ou rien (±1). Manette de jeu du F-35 (`input/jetpad.ts`) : stick gauche tangage et roulis,
 RT/LT manette, LB/RB palonnier, L3 postcombustion, croix train, volets, leurres, aérofrein. Celle de l'A320 (la même, en

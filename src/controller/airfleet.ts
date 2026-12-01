@@ -219,12 +219,15 @@ function possess(this: CameraController, k: number): string | null {
   if (!W || !w) return tr({ fr: `Aucun appareil ${nameOf(k)} dans la flotte`, en: `No craft ${nameOf(k)} in the fleet` });
   if (!w.alive) return tr({ fr: `${memberName(w)} est perdu`, en: `${memberName(w)} is lost` });
   if (fleet.active !== "f35" && fleet.active !== "a320") return tr({ fr: "Un F-35 ou un A320 en vol", en: "An F-35 or an A320 in flight" });
-  if (this.ourLanded || this.rolling || w.jet.gnd)
+  // (ejected — W5 —: the pilot under his canopy or landed, his own craft a wreck: taken into another, none left behind)
+  const ejected = !!this.ejection;
+  if (!ejected && (this.ourLanded || this.rolling))
     return tr({ fr: "En vol seulement (pas au sol)", en: "In flight only (not on the ground)" });
+  if (w.jet.gnd) return tr({ fr: `${memberName(w)} est au sol`, en: `${memberName(w)} is on the ground` });
   if (!this.onPossess) return tr({ fr: "Indisponible ici", en: "Not available here" });
   const from = fleet.active === "a320" ? "a320" : "f35";
-  const left = fromPilot(this, from);
-  if (!left) return tr({ fr: "En vol près de la Terre seulement", en: "In flight near the Earth only" });
+  const left = ejected ? null : fromPilot(this, from);
+  if (!left && !ejected) return tr({ fr: "En vol près de la Terre seulement", en: "In flight near the Earth only" });
   const P = poseOf(w);
   const to: PossessTo = {
     type: typeOf(w),
@@ -237,7 +240,9 @@ function possess(this: CameraController, k: number): string | null {
     fuel: w.jet.fuel,
   };
   // (the damage goes with each craft — W4 —: the pilot's to the craft he leaves, the member's to him)
-  const mine = this.craftDamage ?? null;
+  const mine = ejected ? null : (this.craftDamage ?? null);
+  // (the ejection over first: the camera back aboard, the wreck's placing let go — controller/eject.ts)
+  if (ejected) this.ejectEnd();
   const why = this.onPossess(to);
   if (why) return why;
   this.craftDamage = w.dmg ?? null;
@@ -255,6 +260,15 @@ function possess(this: CameraController, k: number): string | null {
     w.airliner && !/^A3[12]/.test(w.airliner.type)
       ? tr({ fr: ` — ${w.airliner.type}, modèle de vol A320`, en: ` — ${w.airliner.type}, A320 flight model` })
       : "";
+  if (!left) {
+    // (ejected: the member taken out of the fleet — the pilot in it now, nobody left behind)
+    this.possessCs = w.cs ?? null;
+    W.list.splice(W.list.indexOf(w), 1);
+    W.lastP = [...to.p];
+    this.onPilotMessage?.(tr({ fr: `Vous pilotez ${name}${model}`, en: `You fly ${name}${model}` }));
+    this.onRadio?.(tr({ fr: `${nameOf(k)} : vous avez les commandes`, en: `${nameOf(k)}: you have control` }), "wingman");
+    return null;
+  }
   const left_ = member(k, left, from === "a320" ? (this.possessCs ?? "AFR001") : undefined);
   left_.extra = true;
   if (mine && damaged(mine)) {

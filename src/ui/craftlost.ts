@@ -17,8 +17,8 @@ export interface CraftLostActions {
   resume: (() => void) | null;
   /** the point a recent one: how long ago [s] (null: the entry's) */
   resumeAgo?: number | null;
-  /** on, the damage off */
-  undamaged: () => void;
+  /** on, the damage off (none: not offered — an ejection's debrief) */
+  undamaged: (() => void) | null;
   /** the scene from its start */
   restart: (() => void) | null;
 }
@@ -30,18 +30,24 @@ export class CraftLost {
     return !!this.root;
   }
 
-  show(why: string, a: CraftLostActions) {
+  /** `look`: another screen than a loss's — an ejection's debrief (PLAN-GUERRE-AAA W5): its own code and title, its figures, a calm
+   *  tint, its resume button's words */
+  show(
+    why: string,
+    a: CraftLostActions,
+    look?: { kind: "eject"; code: string; title: string; figures: [string, string][]; resume?: string },
+  ) {
     this.hide();
     const r = document.createElement("div");
-    r.className = "craft-lost";
+    r.className = look ? `craft-lost cl-${look.kind}` : "craft-lost";
     const box = document.createElement("div");
     box.className = "cl-box";
     const code = document.createElement("div");
     code.className = "cl-code";
-    code.textContent = tr(T.code);
+    code.textContent = look?.code ?? tr(T.code);
     const h = document.createElement("div");
     h.className = "cl-title";
-    h.textContent = tr(T.title);
+    h.textContent = look?.title ?? tr(T.title);
     const p = document.createElement("div");
     p.className = "cl-why";
     p.textContent = why;
@@ -59,10 +65,25 @@ export class CraftLost {
       };
       row.append(b);
     };
-    btn("resume", a.resumeAgo != null ? tr(T.resumeAgo).replace("{0}", String(a.resumeAgo)) : tr(T.resume), a.resume, true);
+    btn(
+      "resume",
+      look?.resume ?? (a.resumeAgo != null ? tr(T.resumeAgo).replace("{0}", String(a.resumeAgo)) : tr(T.resume)),
+      a.resume,
+      true,
+    );
     btn("undamaged", tr(T.undamaged), a.undamaged);
     btn("restart", tr(T.restart), a.restart);
-    box.append(code, h, p, row);
+    // (an ejection's figures: the handle's height and speed, the load, the canopy, the descent, where he landed, the wreck)
+    const figs = document.createElement("dl");
+    figs.className = "cl-figs";
+    for (const [k, v] of look?.figures ?? []) {
+      const dt = document.createElement("dt");
+      dt.textContent = k;
+      const dd = document.createElement("dd");
+      dd.textContent = v;
+      figs.append(dt, dd);
+    }
+    box.append(code, h, p, ...(look?.figures.length ? [figs] : []), row);
     r.append(box);
     document.body.append(r);
     this.root = r;

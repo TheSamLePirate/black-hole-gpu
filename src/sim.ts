@@ -168,12 +168,12 @@ export class Simulation {
     // a fight's aircraft (controller/combat.ts); a spectator out (its view not the craft's): the Earth's traffic about it and the air
     // fleet (wingmen, members, the room's — placed from the view, 1 Dec 2026); the fight's are placed from the craft, not drawn there
     r.combatOthers = c.spectating
-      ? [...earthOthers(), ...c.wingShips(vc)]
-      : [...c.carrierShips(), ...c.combatShips(), ...c.wingShips(), ...c.trafficShips(), ...c.seaShips(), ...als()];
+      ? [...earthOthers(), ...c.wingShips(vc), ...c.ejectShips(vc)]
+      : [...c.carrierShips(), ...c.combatShips(), ...c.wingShips(), ...c.ejectShips(), ...c.trafficShips(), ...c.seaShips(), ...als()];
     r.othersFromView = c.spectating;
     // (its flares burning, its chaff's glints — PLAN-RADAR-AAA RD8a)
     // (and the engines burning — PLAN-GUERRE-AAA W4, controller/damage.ts —: their flames)
-    r.combatGlares = [...c.combatGlares(), ...c.damageGlares()];
+    r.combatGlares = [...c.combatGlares(), ...c.damageGlares(), ...c.ejectGlares()];
     // the ships' wakes on the sea (controller/seatraffic.ts; trace.wgsl seaWake)
     // (the flown craft's own mark first — low over the sea: its downwash, its spray — N6b)
     r.seaWakes = [...ourWake(c), ...c.carrierWakes(), ...c.seaWakes(vc)];

@@ -1750,13 +1750,38 @@ function contrailsFrame(this: CameraController): { data: Float32Array<ArrayBuffe
           .map((w) => ({ k: `r${slot}:${w.k}`, P: { p: w.p, fwd: w.f, up: w.u }, d: damageRead(w.t === "a320" ? "a320" : "f35", w.d) })),
       ),
     ];
-    const sfd = Wd.length ? this.sfFrame(cam) : null;
+    const EJ = this.ejection;
+    const sfd = Wd.length || EJ ? this.sfFrame(cam) : null;
     const owd = sfd ? this.netOwn() : null;
     if (sfd && owd) {
       const [E, N, U] = [sfd.east, sfd.north, sfd.up].map((v) => fr.fromLocal(sfd.toLocal(v as Vec3))) as [Vec3, Vec3, Vec3];
       const Uo = owd.p.map((c) => c / Math.hypot(...owd.p));
       const Eo = [-Uo[1]!, Uo[0]!, 0].map((c, _, a) => c / (Math.hypot(a[0]!, a[1]!) || 1));
       const No = [Uo[1]! * Eo[2]! - Uo[2]! * Eo[1]!, Uo[2]! * Eo[0]! - Uo[0]! * Eo[2]!, Uo[0]! * Eo[1]! - Uo[1]! * Eo[0]!];
+      // (an Earth-fixed point [m] in this frame)
+      const here = (q: readonly number[]): Vec3 | null => {
+        const r = q.map((v, k) => v - owd.p[k]!);
+        if (Math.hypot(r[0]!, r[1]!, r[2]!) > 40_000) return null;
+        const re = r[0]! * Eo[0]! + r[1]! * Eo[1]! + r[2]! * Eo[2]!,
+          rn = r[0]! * No[0]! + r[1]! * No[1]! + r[2]! * No[2]!,
+          ru = r[0]! * Uo[0]! + r[1]! * Uo[1]! + r[2]! * Uo[2]!;
+        return [0, 1, 2].map((k) => x[k]! + E[k]! * re + N[k]! * rn + U[k]! * ru) as Vec3;
+      };
+      // (an ejection — W5 —: the seat's rocket's smoke, its first second; the wreck's crash, a column of black smoke rising a minute
+      // and a half)
+      if (EJ) {
+        if (EJ.E.t < 1.2 && EJ.E.t > 0.15) {
+          const q = here(EJ.E.p.map((v, k) => v - EJ.E.up[k]! * 0.5));
+          if (q) src.push({ key: "ejr", p: q, kind: 4, str: EJ.E.t < 0.6 ? 1 : 0.4 });
+        }
+        const C = EJ.crash;
+        const age = C ? EJ.t - C.t : -1;
+        if (C && age >= 0 && age < 90) {
+          const nrm = C.p.map((v) => v / Math.hypot(...C.p));
+          const q = here(C.p.map((v, k) => v + nrm[k]! * (3 + Math.min(age * 6, 320))));
+          if (q) src.push({ key: "ejx", p: q, kind: 10, str: 1 });
+        }
+      }
       for (const w of Wd) {
         const P = w.P;
         const left = [

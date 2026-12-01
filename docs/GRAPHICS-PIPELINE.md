@@ -2129,3 +2129,11 @@ le type 4 (vapeur blanche). Les flammes d'un moteur en feu passent par les refle
 ajouté à `combatGlares` dans `sim.ts`), sauf en vue de spectateur. Vérifié : `check-wgsl` 86/86 ; e2e `war-damage` (kerr-mini) — la
 source `dme0` de type 10 et une lueur présentes, captures. **Coût non mesuré** (au plus une poignée de sources et de reflets par
 appareil touché).
+
+### Éjection : siège, voile, pilote — 1ᵉʳ décembre 2026
+
+PLAN-GUERRE-AAA W5. Aucune passe nouvelle : cinq maillages procéduraux (`scripts/build-eject.ts` → `assets/traffic/ej-seat.bin`,
+`ej-seat0`, `ej-chute`, `ej-ground`, `ej-water`, 200 à 950 triangles, format TRFC, matériau 92) ajoutés à `TRAFFIC_MESHES` et dessinés
+dans la passe des appareils comme les missiles (type d'instance 23) ; chargés au premier dessin. Placés depuis l'œil de la vue
+(`controller/eject.ts ejectShips`, ajoutés à `combatOthers` dans `sim.ts`, en vue pilote et de spectateur) ; la fusée du siège par un
+reflet (`ejectGlares`) et une traînée de type 4 ; l'écrasement de l'épave par une colonne de traînée de type 10. **Coût non mesuré.**

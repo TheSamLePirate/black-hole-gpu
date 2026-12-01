@@ -204,6 +204,8 @@ function newFlight(this: CameraController) {
   this.flightGen++;
   // (a new flight: a sound craft — PLAN-GUERRE-AAA W4; a take-over gives the member's own back after — controller/airfleet.ts possess)
   this.damageRepair();
+  // (and no ejection under way: the pilot back in a craft — W5)
+  this.ejectEnd();
   // (a placement: the weather as it is, no source's arrival fading in — weather.ts weatherHere)
   weatherFadeCut();
   this.jetResume = null;
@@ -1185,6 +1187,8 @@ function flyShip(this: CameraController, dt: number, pad: ReturnType<GamepadInpu
   this.instrFrame(dtPilot);
   // (the damage by zones — controller/damage.ts, PLAN-GUERRE-AAA W4 —: the fires burning on, the leaks, the effects set where they act)
   this.damageFrame(dtPilot);
+  // (an ejection under way — controller/eject.ts, W5 —: the pilot's fall, the wreck's)
+  this.ejectFrame(dtPilot);
   const dfx = this.damageFx();
   // (our AI wingmen: flown, in the fight — controller/wingmen.ts)
   this.wingStep?.(dtPilot);

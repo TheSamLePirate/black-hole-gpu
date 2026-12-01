@@ -1,6 +1,7 @@
 // The CameraController — the lens and the telescope.
 // (Its methods, out of controls.ts: installed on its prototype — `this` the controller.)
 import { timeRate } from "../clock";
+import { AIR_WARP } from "../flightair";
 import { cameraFrame } from "../camera";
 import { horizon } from "../physics";
 import type { Settings } from "../settings";
@@ -362,8 +363,22 @@ function advanceMethod(this: CameraController, dt: number, time?: number): boole
     if (this.voyage) {
       // (carried: placed by voyageStep below)
     } else if (!this.puppetStep()) this.flyShip(dt, pad);
-    // (a fight's clock and world run on while a puppet — the kill cam's wait)
-    else if (this.combat) this.combatStep(dt);
+    else {
+      // (a fight's clock and world run on while a puppet — the kill cam's wait)
+      if (this.combat) this.combatStep(dt);
+      // (an ejection — W5 —: the wreck placed as the puppet, the pilot, the damage's fires, the fleet and the traffic flown on, at the
+      // air's time — as flyShip's own, ×4 at most)
+      if (this.ejection) {
+        const Msec = 4.925490947e-6 * s.massSolar;
+        const d = s.animate && timeRate(s) > 0 ? dt * Math.min(timeRate(s) * Msec, AIR_WARP) : 0;
+        if (d > 0) {
+          this.damageFrame(d);
+          this.ejectFrame(d);
+          this.wingStep?.(d);
+          this.trafficStep?.(d);
+        }
+      }
+    }
     this.flyVel = [0, 0, 0];
   } else if (this.travel || this.voyage || this.cineVoyage) {
     // (travelling to a body or a craft: placed at the frame's end — travelStep, voyageStep, below)

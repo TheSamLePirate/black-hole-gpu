@@ -2855,6 +2855,9 @@ async function main() {
           const P = poseOf(w);
           m.set(`wing:${w.k}`, { p: P.p, v: P.v, fwd: P.fwd, up: P.up, len: 16, name: nameOf(w.k) });
         }
+      // (the pilot ejected — W5 —: under his canopy, followed by the free camera's subject views)
+      const ej = camera.ejection?.E;
+      if (ej) m.set("ejc:me", { p: ej.p, v: ej.v, fwd: ej.fwd, up: ej.up, len: ej.mainAt !== null ? 6 : 3, name: t("Pilot") });
       return m;
     };
     let cache: { at: number; m: Map<string, Ecef> } = { at: -1, m: new Map() };
@@ -4478,6 +4481,11 @@ async function main() {
     },
     missions: () => openMissions(),
     stopFlight: () => releaseControls(),
+    eject: (e) => {
+      if (e.repeat) return;
+      const said = camera.ejectArm();
+      if (said) panel.toast(said);
+    },
     ack: () => (camera.combat?.status === "run" ? combatSay(camera.combatTrigger("fire")) : flightHud.acknowledge()),
     combat: (_, a) => {
       if (a === "padlock") {
@@ -5772,8 +5780,24 @@ async function main() {
           },
         ]
       : [];
+  // (the F-35's ejection handle — PLAN-GUERRE-AAA W5 —: its own sector, a second choice to pull it)
+  const ejectSector = (): WheelItem => ({
+    label: { fr: "Éjection", en: "Eject" },
+    hint: { fr: "La poignée : confirmer pour s'éjecter", en: "The handle: confirm to eject" },
+    sub: [
+      {
+        label: { fr: "S'éjecter !", en: "Eject!" },
+        hint: { fr: "Le siège, le parachute ; l'avion perdu", en: "The seat, the canopy; the aircraft lost" },
+        run: () => {
+          const why = camera.eject();
+          if (why) panel.toast(why);
+        },
+      },
+    ],
+  });
   const wheelItems = (): WheelItem[] => {
-    if (flying() && fleet.active === "f35") return [...fireItems(), ...jetWheel(), fleetSector(), interceptSector()];
+    if (camera.ejection) return [];
+    if (flying() && fleet.active === "f35") return [...fireItems(), ...jetWheel(), fleetSector(), interceptSector(), ejectSector()];
     if (flying() && fleet.active === "a320") return [...a320WheelNow(), fleetSector(), interceptSector()];
     if (flying()) return spaceWheelNow();
     return [
@@ -6473,7 +6497,81 @@ async function main() {
   };
   // the air fleet's craft taken over (controller/airfleet.ts, PLAN-GUERRE-AAA W1): its type flown — switched at once,
   // not lined up on a runway (the F-35's start) —, the pilot put in its pose, its throttle, gear and fuel
+  // (an ejection — PLAN-GUERRE-AAA W5, controller/eject.ts —: the eye on the pilot under his canopy; landed, the wheel of the fleet's
+  // craft still flying to take over — Sam, 1 Dec 2026: « parachute, puis la roue » —, none: the debrief)
+  camera.onEjectView = () => {
+    setSpectator(true);
+    const vc = camera.viewController();
+    camera.setSpectatorFollow?.(false);
+    settings.target = vc.s.target = "ejc:me" as Target;
+    settings.subjectView = vc.s.subjectView = "chase";
+    Object.assign(vc.subject, { yaw: 150, pitch: 12, zoom: 1.6 });
+  };
+  camera.onEjectLanded = (water) => {
+    // (the eye on the pilot landed: a little higher and farther — he, his canopy lying by him, his raft)
+    if (camera.spectating) Object.assign(camera.viewController().subject, { yaw: 135, pitch: 24, zoom: 2.6 });
+    // (those flying: a member on the ground cannot be taken from here)
+    const flyingK = new Set((camera.wing?.list ?? []).filter((w) => w.alive && !w.jet.gnd).map((w) => w.k));
+    const members = camera.fleetMembers().filter((m) => !m.you && m.alive && flyingK.has(m.k));
+    if (members.length) {
+      wheel.open(
+        members.map((m) => ({
+          label: { fr: `Incarner ${m.name}`, en: `Take over ${m.name}` },
+          hint: { fr: m.order, en: m.order },
+          run: () => {
+            const why = camera.possess(m.k);
+            if (why) panel.toast(why);
+          },
+        })),
+        water
+          ? { fr: "À l'eau — la flotte", en: "In the water — the fleet" }
+          : { fr: "Au sol — la flotte", en: "On the ground — the fleet" },
+      );
+      return;
+    }
+    // (none: the debrief — the pilot safe, the flight's figures; resumed before the handle, or the scene again — no loss's alarm)
+    const why = water ? t("Ejected — picked up from the sea") : t("Ejected — landed safely");
+    const I = camera.ejectInfo();
+    const u = unitsFor(settings);
+    const mmss = (x: number) => `${Math.floor(x / 60)} min ${String(Math.round(x % 60)).padStart(2, "0")} s`;
+    settings.animate = false;
+    onSettingsChange(["animate"]);
+    const point = resumePoints.pick(camera.flightGen, fleet.active);
+    craftLost.show(
+      why,
+      {
+        resume: point
+          ? () => {
+              tools.load(point.save, { quiet: true });
+              camera.airFlight.reset(fleet.active);
+              resumePoints.adopt(point, camera.flightGen);
+              settings.animate = true;
+              onSettingsChange(["animate"]);
+            }
+          : null,
+        undamaged: null,
+        restart: currentScene ? () => applyPreset(currentScene!) : null,
+      },
+      {
+        kind: "eject",
+        code: t("EJECTION · PILOT RECOVERED"),
+        title: t("PILOT SAFE"),
+        resume: t("Resume before the ejection"),
+        figures: I
+          ? [
+              [t("Ejected at"), `${u.fAlt(I.start.alt)} · ${u.fSpd(I.start.speed)}`],
+              [t("Seat"), tf("{0} g at most · canopy at {1} s", I.gPeak.toFixed(0), (I.mainAt ?? 0).toFixed(1))],
+              [t("Descent"), mmss(I.landedAt ?? 0)],
+              [t("Landed"), water ? t("in the sea, the raft out") : t("on the ground")],
+              ...(I.crash ? ([[t("The aircraft"), tf("crashed {0} km away", I.crash.km.toFixed(1))]] as [string, string][]) : []),
+            ]
+          : [],
+      },
+    );
+  };
   camera.onPossess = (q) => {
+    // (the wheel that offered it — the ejection's, the fleet's — closed: the pilot in his craft again)
+    if (wheel.isOpen) wheel.close();
     if (q.type !== fleet.active) {
       const old = fleet.active;
       const start = camera.onJetStart;

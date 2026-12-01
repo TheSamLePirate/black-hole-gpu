@@ -211,8 +211,9 @@ export interface RemoteWing {
   u: number[];
   /** shot down, falling to its crash */
   x?: 1;
-  /** its type when not an F-35 (an A320 of the air fleet — PLAN-GUERRE-AAA W1), its callsign (an airliner's) */
-  t?: "a320";
+  /** its type when not an F-35 (an A320 of the air fleet — PLAN-GUERRE-AAA W1; « ejc » a pilot ejected — W5: `s` his phase 0 seat, 2
+   *  canopy, 3 landed, and his water), its callsign (an airliner's) */
+  t?: "a320" | "ejc";
   cs?: string;
   /** what it shows, packed (visPack): throttle, boost, gear, flaps, brake, pitch, roll, yaw, alpha, lights */
   s?: number[];
@@ -255,7 +256,7 @@ export function wingsOut(c: CameraController): RemoteWing[] {
   const r = (x: number, k = 10) => Math.round(x * k) / k;
   return (c.wing?.list ?? [])
     .filter((w) => w.alive || fallingW(w))
-    .map((w) => {
+    .map((w): RemoteWing => {
       const P = poseOf(w);
       return {
         k: w.k,
@@ -269,7 +270,27 @@ export function wingsOut(c: CameraController): RemoteWing[] {
         ...(w.vis ? { s: visPack(w.vis) } : {}),
         ...(w.alive && damagePack(w.dmg) ? { d: damagePack(w.dmg)! } : {}),
       };
-    });
+    })
+    .concat(ejectOut(c));
+}
+
+/** Our pilot ejected as the room is sent him (W5): place 99, type « ejc », `s` [his phase — 0 seat, 2 canopy, 3 landed —, his water]. */
+function ejectOut(c: CameraController): RemoteWing[] {
+  const E = c.ejection?.E;
+  if (!E) return [];
+  const r = (x: number, k = 10) => Math.round(x * k) / k;
+  const ph = E.phase === "landed" ? 3 : E.mainAt !== null && E.t - E.mainAt > 0.8 ? 2 : 0;
+  return [
+    {
+      k: 99,
+      p: E.p.map((x) => r(x)),
+      v: E.v.map((x) => r(x)),
+      f: E.fwd.map((x) => r(x, 1000)),
+      u: E.up.map((x) => r(x, 1000)),
+      t: "ejc",
+      s: [ph, E.water ? 1 : 0],
+    },
+  ];
 }
 
 /** The wingmen flying (null when none), the contacts already called (by radar id), the last call's time. */
@@ -1173,6 +1194,8 @@ function wingShips(
   for (const [slot, R] of this.remoteWings) {
     const age = Math.min(now - R.at, 1);
     for (const w of R.list) {
+      // (a pilot ejected — W5 —: his seat or his canopy, drawn by controller/eject.ts ejectShips)
+      if (w.t === "ejc") continue;
       const key = `${slot}:${w.k}`;
       live.add(key);
       const want = w.p.map((x, k) => x + w.v[k]! * age);

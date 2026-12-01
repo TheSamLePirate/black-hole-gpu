@@ -98,7 +98,9 @@ export const LAB_PAGE = `(() => {
         vis: { gear: r(c.gearExt, 100), flaps: r(c.airFlight?.cfg?.flaps ?? 0, 100), brake: r(c.airFlight?.cfg?.brake ?? 0, 100),
           spoilers: c.groundSpoilers ? 1 : 0, throttle: r(p.throttle, 100), ab: c.jetModes?.ab ? 1 : 0, navLights: !!s.navLights },
         // (its damage — W4, controller/damage.ts damageInfo —: zones, engines, effects)
-        dmg: c.damageInfo() } : null; }),
+        dmg: c.damageInfo(),
+        // (an ejection — W5, controller/eject.ts ejectInfo —: its phase, the pilot's height and descent, the wreck)
+        eject: c.ejectInfo() } : null; }),
       nodes: c.plan?.nodes?.length ?? 0,
       refine: safe(() => { const q = c.lastRefine; if (!q) return null; const n = q.result && q.result.node; return { role: q.role, at: r(q.at, 1), err: (q.result && q.result.error) || null, node: n ? { t: r(n.t, 1), dvMps: r(Math.hypot(...n.dv) * 299792458, 10), aim: n.aim ? { ok: n.aim.ok, passKm: r(n.aim.passKm, 10) } : null } : null }; }), burning: i.plan?.burning ?? null, xfer: c.transfer?.stage ?? null,
       fuel: r(i.engine?.fuel?.fraction, 1000), spent: r(c.spent * 299792458, 10),

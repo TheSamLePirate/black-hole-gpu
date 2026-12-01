@@ -2385,6 +2385,19 @@ body.mobile.portrait .tf-right { right: calc(14px + env(safe-area-inset-right));
 .cl-row button:hover { box-shadow: inset 0 0 0 1px rgba(255, 140, 100, 0.8); }
 .cl-row button:focus-visible { outline: 2px solid #ffb35c; outline-offset: 2px; }
 .cl-row button.cl-main { color: #160805; background: #ff7a4a; box-shadow: none; }
+/* (an ejection's debrief — PLAN-GUERRE-AAA W5 —: the pilot safe, not a loss: a calm tint, its figures) */
+.craft-lost.cl-eject {
+  background:
+    repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.03) 0 1px, transparent 1px 3px),
+    radial-gradient(ellipse at center, rgba(10, 30, 40, 0.45), rgba(0, 0, 0, 0.8));
+}
+.cl-eject .cl-box { box-shadow: inset 0 0 0 1px rgba(255, 190, 90, 0.55); }
+.cl-eject .cl-code { color: #ffc15c; animation: none; }
+.cl-eject .cl-title { color: #ffd27a; }
+.cl-eject .cl-row button.cl-main { background: #ffc15c; }
+.cl-figs { display: grid; grid-template-columns: max-content 1fr; gap: 4px 14px; margin: -8px 0 18px; font: 500 13px/1.4 var(--mono); color: #d9d2c4; }
+.cl-figs dt { color: #9c958a; }
+.cl-figs dd { margin: 0; }
 @keyframes cl-blink { 50% { opacity: 0.2; } }
 @keyframes cl-in { from { opacity: 0; } }
 

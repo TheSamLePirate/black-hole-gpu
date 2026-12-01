@@ -426,7 +426,8 @@ export class NetSession {
     // (our orders as the flight's leader: sent to the room)
     if (!c.orderSinks.has("net")) c.orderSinks.set("net", (o) => this.net?.room && this.net.event({ kind: "order", o }));
     // (our AI wingmen sent to the room, 20 times a second — we fly them; the others' heard, a stale host's dropped)
-    if (c.wing?.list.length && now - this.wingSent > 0.05) {
+    // (and our pilot ejected — W5 —: his seat, his canopy, his landing seen by the room)
+    if ((c.wing?.list.length || c.ejection) && now - this.wingSent > 0.05) {
       this.wingSent = now;
       net.event({ kind: "wng", w: wingsOut(c) });
     }
@@ -461,7 +462,8 @@ export class NetSession {
         [...c.remoteWings.entries()].flatMap(([slot, R]) =>
           // (one shot down, falling to its crash: no longer a track)
           R.list
-            .filter((w) => !w.x)
+            // (nor a pilot under his canopy — W5: no aircraft)
+            .filter((w) => !w.x && w.t !== "ejc")
             .map((w) => ({
               id: `rwg:${slot}:${w.k}`,
               r: fix.toLocal(w.p as [number, number, number]),
@@ -566,7 +568,7 @@ export class NetSession {
                 f: w.f,
                 u: w.u,
                 ...(w.x ? { x: 1 as const } : {}),
-                ...(w.t === "a320" ? { t: "a320" as const } : {}),
+                ...(w.t === "a320" ? { t: "a320" as const } : w.t === "ejc" ? { t: "ejc" as const } : {}),
                 ...(typeof w.cs === "string" ? { cs: w.cs.slice(0, 12) } : {}),
                 ...(visRead(w.s) ? { s: w.s } : {}),
                 ...(damageRead(w.t === "a320" ? "a320" : "f35", w.d) ? { d: w.d } : {}),
@@ -2130,7 +2132,7 @@ export class NetSession {
   freePlace(lead: number): number {
     const c = this.d.camera;
     const taken = new Set<number>();
-    for (const w of c.remoteWings.get(lead)?.list ?? []) taken.add(w.k);
+    for (const w of c.remoteWings.get(lead)?.list ?? []) if (w.t !== "ejc") taken.add(w.k);
     const me = this.net?.room?.slot;
     for (const [slot, F] of this.formOf) if (slot !== me && F.lead === lead) taken.add(F.pos);
     for (const p of [2, 3, 4]) if (!taken.has(p)) return p;

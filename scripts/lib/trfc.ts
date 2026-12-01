@@ -174,7 +174,7 @@ export const ogive = (R: number, tip: number, n = 10): [number, number][] =>
     return [t, tip + (R - tip) * Math.sqrt(Math.max(0, 1 - t * t)) ** 0.9 * (1 - 0.15 * t * t)] as [number, number];
   });
 
-export function write(name: string, m: Mesh, out = "assets/traffic") {
+export function write(name: string, m: Mesh, out = "assets/traffic", gzip = false) {
   const nv = m.pos.length / 3,
     ni = m.idx.length;
   const lo = [Infinity, Infinity, Infinity],
@@ -209,7 +209,8 @@ export function write(name: string, m: Mesh, out = "assets/traffic") {
       i * 10,
     );
   new Uint32Array(buf, 40 + nv * 40, ni).set(m.idx);
-  return Bun.write(`${out}/${name}.bin`, buf).then(() =>
+  // (`gzip`: compressed — ship.ts inflates what starts with gzip's bytes, util/inflate.ts; the binaries' budget, docs/ASSETS.md)
+  return Bun.write(`${out}/${name}.bin`, gzip ? Bun.gzipSync(new Uint8Array(buf), { level: 9 }) : buf).then(() =>
     console.log(
       `${name}: ${nv} vertices, ${ni / 3} triangles, ${(hi[0]! - lo[0]!).toFixed(2)} × ${(hi[1]! - lo[1]!).toFixed(2)} × ${(hi[2]! - lo[2]!).toFixed(2)} m`,
     ),

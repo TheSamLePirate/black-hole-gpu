@@ -217,3 +217,10 @@ Leçon 14 nouvelle (VOL-AVIONS partie I, apprendre-avions.html `#l14`) avec PLAN
 kerr-mini (3 pass) — l'aile gauche touchée : tenue à plat par la loi normale (0,3° au plus), couchée à −119° en 5 s en loi directe ; le
 feu moteur : alarme, poussée ×0,49, panne, extincteur ; l'A320 : ENG 1 FIRE puis éteint par l'agent 1. **Ouvert** : la recette passe par
 `__bh` (`damageHit`, `extinguish`), pas par un vrai combat ni la roue ; `apprendre-avions.e2e.test.ts` ne la vole pas.
+
+## 2026-12-01 — Avions, leçon 15 : s'éjecter (écrite et volée par son e2e)
+
+Leçon 15 nouvelle (VOL-AVIONS partie I, apprendre-avions.html `#l15`) avec PLAN-GUERRE-AAA W5. **Revolé** : `war-eject.e2e.test.ts` sur
+kerr-mini (2 pass) — en mer avec Deux : voile à 1,5 s, 20 g, 8,1 m/s, posé dans l'eau, Deux en orbite puis incarné ; seul sur le plateau de
+Canjuers : posé au sol, le débriefing d'éjection. **Ouvert** : la poignée passée par `__bh.camera.eject()`, pas par ⇧⌫ ni la roue ;
+`apprendre-avions.e2e.test.ts` ne la vole pas.

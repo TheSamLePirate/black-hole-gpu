@@ -145,6 +145,20 @@ Chaque lot (mode normal) : tests unitaires du code touché, `tsc`, Biome, `check
   poussée ×0,51, fumée ; A320 : ENG 1 FIRE à l'ECAM, éteint par l'agent 1). **Pas encore** : pièces manquantes à l'image (une aile qui
   disparaît), flammes en vue de spectateur, dégâts de l'avion piloté envoyés à la salle (W10), coût non mesuré.
 
+- **W5 (1ᵉʳ déc.)** — éjection : modèle `src/game/eject.ts` (séquence US16E : verrière 0,2 s, fusée 0,3 s à 16 g, extracteur 0,5 s,
+  voile principale dès 1,5 s sous 4 500 m et 110 m/s, remplie en 2,5 s ; chute WGS84 jusqu'au sol ou à la mer ; siège qui tombe à part) ;
+  contrôleur `controller/eject.ts` (poignée : ⇧⌫ deux fois, roue › Éjection › S'éjecter !, `__bh.camera.eject()` ; l'avion en épave —
+  `wreckfall`, `puppet`, commandes coupées ; les ailiers en orbite au-dessus du pilote ; la caméra derrière l'avion puis sur le pilote —
+  vue sujet `ejc:me` ; posé : la roue « Incarner <membre> », `possess` sans appareil laissé derrière ; sans flotte, un débriefing
+  d'éjection — écran « PILOTE SAIN ET SAUF » et ses chiffres, sans alarme de perte) ; maillages procéduraux `scripts/build-eject.ts`
+  (siège, siège vide, voile, au sol, canot) dessinés comme les missiles ; lueur et fumée de la fusée, colonne de l'épave ; salle (`wng`
+  type `ejc`) ; flight-lab `own.eject`. Corrigé en route : le pas de l'éjection non appelé quand l'épave est le `puppet` (lens.ts), l'attente
+  après l'atterrissage sur l'horloge du pilote arrêtée, les ailiers suivant l'épave jusqu'au sol (d'où un « Craft lost » vu par Sam), la
+  roue restée ouverte, l'écran générique de perte (vu par Sam) remplacé. Vérifié : unitaires `eject` (5) ; e2e `war-eject` 2/2 sur
+  kerr-mini (voile 1,5 s, 20 g, 8,1 m/s, en mer, Deux incarné à ~1 100 m ; seul à Canjuers, posé au sol, débriefing). **Limites** : un lac
+  n'est pas de l'eau (la mer seulement) ; pas de vent sur la voile ; la verrière n'est pas montrée s'envolant (le F-35 abandonné garde
+  la sienne) ; coût non mesuré.
+
 ## 5. Risques et limites connus
 
 - **Coût CPU** : chaque membre IA est un point matériel (pas un JSBSim complet) ; le modèle complet est réservé à l'appareil
