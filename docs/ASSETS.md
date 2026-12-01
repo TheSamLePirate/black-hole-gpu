@@ -83,6 +83,10 @@ preview comes to some 100 MB beside main (the run's summary says how many were l
 gallery's videos (`docs/video/*.mp4`). A rebuild of those no longer grows every clone: Git keeps a
 pointer, the object goes to GitHub's LFS store.
 
+- **1 December 2026 (Sam's decision: « fichiers en LFS »)**: the progress captures (`docs/progress/**` png, jpg, webp, gif, mp4 —
+  every lot adds some, the app never loads them) and the carriers' meshes (`assets/carriers/*.bin`: the Charles de Gaulle comes with
+  PLAN-GUERRE-AAA W7) moved to LFS — 305.5 MB, 1 515 files, the Git binaries from 699.9 MB (the budget reached: W5's push refused at
+  700.1 MB) to some 394 MB. The history keeps their earlier blobs (not rewritten).
 - **Setting up a clone**: `git lfs install` once per machine (Homebrew: `brew install git-lfs`), then
   `git lfs pull` in a clone made before. Without it the files are their pointers (a few lines of text):
   the app shows no regional surface, no astronaut. kerr-mini has no git-lfs yet — its clone pulled by

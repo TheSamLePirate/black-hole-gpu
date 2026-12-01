@@ -22,3 +22,12 @@ gallery/img/paysages/*.jpg filter=lfs diff=lfs merge=lfs -text
 assets/detail/*.ktx2 filter=lfs diff=lfs merge=lfs -text
 # J9: generated shared tree geometry, content-addressed; manifest stays in plain Git.
 assets/vegetation/*.bin filter=lfs diff=lfs merge=lfs -text
+# Sam's decision (1 Dec 2026): the progress captures (every lot adds some; the app never loads them) and the carriers' meshes (W7 adds
+# the Charles de Gaulle) — the Git binaries had reached the 700 MB budget.
+docs/progress/**/*.png filter=lfs diff=lfs merge=lfs -text
+docs/progress/**/*.jpg filter=lfs diff=lfs merge=lfs -text
+docs/progress/**/*.jpeg filter=lfs diff=lfs merge=lfs -text
+docs/progress/**/*.webp filter=lfs diff=lfs merge=lfs -text
+docs/progress/**/*.gif filter=lfs diff=lfs merge=lfs -text
+docs/progress/**/*.mp4 filter=lfs diff=lfs merge=lfs -text
+assets/carriers/*.bin filter=lfs diff=lfs merge=lfs -text
