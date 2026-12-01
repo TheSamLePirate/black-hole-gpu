@@ -132,6 +132,7 @@ import guHasUrl from "../assets/traffic/gu-has.bin";
 import guTowerUrl from "../assets/traffic/gu-tower.bin";
 import guFuelUrl from "../assets/traffic/gu-fuel.bin";
 import guCraterUrl from "../assets/traffic/gu-crater.bin";
+import guAaaUrl from "../assets/traffic/gu-aaa.bin";
 import { GROUND_UNITS, type GroundUnitId } from "./game/ground-units";
 import { MESH as AIRLINER_MESH } from "./game/airtypes";
 import { gearUniform } from "./traffic/airliner-gear";
@@ -236,6 +237,7 @@ const TRAFFIC_MESHES: Record<TrafficMeshId, string> = {
   "gu-tower": guTowerUrl,
   "gu-fuel": guFuelUrl,
   "gu-crater": guCraterUrl,
+  "gu-aaa": guAaaUrl,
 };
 /** The traffic's colour maps, a layer each (ship.wgsl: the materials 40, 41, 44–46); the carriers' after them
  *  (80–86), added with the first carrier drawn. */
@@ -2400,6 +2402,7 @@ export class ShipRenderer {
       "gu-tower": 24,
       "gu-fuel": 24,
       "gu-crater": 24,
+      "gu-aaa": 24,
     } as const;
     let jetSlot = 0;
     // (the missiles' records written — up to the last one's instance —, their motors burning)

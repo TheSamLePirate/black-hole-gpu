@@ -265,8 +265,9 @@ function fightShips(c: CameraController): { p: Vec3; port: Vec3; up: Vec3; bow: 
       const f = q.fwd;
       const bow = [0, 1, 2].map((i) => E[i]! * f[0] + N[i]! * f[1]) as Vec3;
       const stb = [0, 1, 2].map((i) => E[i]! * f[1] - N[i]! * f[0]);
-      const sink = q.alive ? 0 : q.p[2] - C.world.groundZ(q.p[0], q.p[1]);
-      const p = geodeticToCart(WGS84_A, WGS84_F, la, lo, sink) as Vec3;
+      // (on the sea — the geoid, its height over the ellipsoid the world's ground there (max(H, 0) + N) —, a sunk one settling under it.
+      // Before 1 Dec 2026: at the ellipsoid's 0 — off Toulon 48 m under the sea, the frigates never seen (W7))
+      const p = geodeticToCart(WGS84_A, WGS84_F, la, lo, q.p[2]) as Vec3;
       const speed = q.alive ? Math.hypot(q.v[0], q.v[1]) : 0;
       return { p, port: stb.map((x) => -x) as Vec3, up: U, bow, v: bow.map((x) => x * speed) as Vec3, speed };
     });

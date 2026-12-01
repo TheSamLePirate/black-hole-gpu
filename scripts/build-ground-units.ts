@@ -697,6 +697,112 @@ const EARTH = flat(150, 128, 98);
     box(m, [x0!, 0, z0!], [x1!, 1.4, z1!], CONCRETE, CONC_DARK);
   await write(id, m);
 }
+// ---- a self-propelled anti-aircraft gun (W7, a ZSU-23-4 « Shilka »'s kind): its low hull on six road wheels a side, its wide flat
+// turret — its sloped front, its commander's hatch —, its four 23 mm barrels in two pairs laid together, its fire-control radar's
+// dish on its mast behind
+{
+  const id: GroundUnitId = "gu-aaa";
+  const U = GROUND_UNITS[id];
+  const m = mesh();
+  track(m, 1.3, 6.3, 0.48, 0.9, 6, 0.33);
+  track(m, -1.3, 6.3, 0.48, 0.9, 6, 0.33);
+  frustum(m, [-1.15, 0.45, -3.2], [1.15, 1.55, 3.25], 0.14, PAINT, OLIVE);
+  // (the hull's sloped nose plate and its fenders)
+  extrudeX(
+    m,
+    [
+      [0.5, 3.0],
+      [0.9, 3.55],
+      [1.5, 3.25],
+      [1.5, 2.9],
+    ],
+    -1.1,
+    1.1,
+    PAINT,
+    OLIVE,
+  );
+  for (const sx of [-1, 1]) box(m, [sx * 1.55 - 0.03, 0.88, -3.2], [sx * 1.55 + 0.03, 0.96, 3.25], PAINT, OLIVE_DARK);
+  // (the turret: a wide flat box, its front sloping down, its hatch)
+  const tz = U.turretZ;
+  extrudeY(
+    m,
+    [
+      [-1.45, tz - 1.6],
+      [1.45, tz - 1.6],
+      [1.45, tz + 1.2],
+      [0.9, tz + 1.65],
+      [-0.9, tz + 1.65],
+      [-1.45, tz + 1.2],
+    ],
+    1.55,
+    2.35,
+    TURRET,
+    OLIVE,
+    0.12,
+  );
+  box(m, [-0.95, 2.35, tz - 0.9], [-0.35, 2.47, tz - 0.3], TURRET, OLIVE_DARK);
+  // (the radar's mast and dish behind, facing forward and up)
+  box(m, [-0.08, 2.35, tz - 1.45], [0.08, 3.05, tz - 1.3], TURRET, STEEL);
+  const d0 = mark(m);
+  lathe(
+    m,
+    0,
+    0.25,
+    [
+      [0, 0.04],
+      [0.4, 0.55],
+      [1, 0.62],
+    ],
+    20,
+    TURRET,
+    flat(110, 112, 104),
+  );
+  transform(
+    m,
+    d0,
+    (p) => {
+      // (tilted 25° up, its back on the mast's top)
+      const c = Math.cos(-0.44),
+        sn = Math.sin(-0.44);
+      const y = p[1] * c - p[2] * sn,
+        z = p[1] * sn + p[2] * c;
+      return [p[0], 3.15 + y, tz - 1.35 + z];
+    },
+    (n) => {
+      const c = Math.cos(-0.44),
+        sn = Math.sin(-0.44);
+      return [n[0], n[1] * c - n[2] * sn, n[1] * sn + n[2] * c];
+    },
+  );
+  // (the guns: their mantlet, then four barrels — a pair stacked either side — pitched together about the trunnion)
+  box(m, [-0.95, U.armY - 0.28, U.armZ - 0.2], [0.95, U.armY + 0.28, U.armZ + 0.35], ARM, OLIVE_DARK);
+  for (const x of [-0.62, 0.62])
+    for (const dy of [-0.13, 0.13]) {
+      const b0 = mark(m);
+      lathe(
+        m,
+        0,
+        2.25,
+        [
+          [0, 0.07],
+          [0.25, 0.05],
+          [0.9, 0.045],
+          [0.92, 0.06],
+          [1, 0.06],
+        ],
+        10,
+        ARM,
+        STEEL,
+      );
+      transform(
+        m,
+        b0,
+        (p) => [x + p[0], U.armY + dy + p[1], U.armZ + 0.3 + p[2]],
+        (n) => n,
+      );
+    }
+  await write(id, m);
+}
 {
   const id: GroundUnitId = "gu-crater";
   const m = mesh();

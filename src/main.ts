@@ -2859,7 +2859,21 @@ async function main() {
       const CW = camera.combat?.status === "run" ? camera.combat.world : null;
       if (CW) {
         for (const q of CW.targets) {
-          if (!q.alive || q.peer !== undefined || (q.kind !== "fighter" && q.kind !== "drone" && q.kind !== "airliner")) continue;
+          if (q.peer !== undefined || q.proxy) continue;
+          // (the ground's units and the ships too — W7's films: the convoys, the guns, the frigates —, on the relief, a wreck while it burns)
+          const air = q.kind === "fighter" || q.kind === "drone" || q.kind === "airliner";
+          if (air ? !q.alive : !q.alive && CW.t - q.diedAt > 60) continue;
+          if (!air) {
+            m.set(`cbt:${q.id}`, {
+              p: CW.earthOf(q.kind === "ship" ? q.p : [q.p[0], q.p[1], CW.groundExact(q.p[0], q.p[1])]),
+              v: CW.earthDirOf(q.v, q.p),
+              fwd: CW.earthDirOf(q.fwd, q.p),
+              up: CW.earthDirOf([0, 0, 1], q.p),
+              len: q.kind === "ship" ? 135 : q.kind === "bunker" ? 20 : 8,
+              name: q.name,
+            });
+            continue;
+          }
           m.set(`cbt:${q.id}`, {
             p: CW.earthOf(q.p),
             v: CW.earthDirOf(q.v, q.p),

@@ -3,7 +3,8 @@
 // targets (game/combat.ts). Won when every target that counts is destroyed; lost when the player is.
 
 import type { Text } from "../i18n";
-import type { Loadout, TargetSpec } from "./combat";
+import { type Loadout, roadAt, roadLengths, type TargetKind, type TargetSpec } from "./combat";
+import ROUTES from "./war-routes.json";
 
 export interface Scenario {
   id: string;
@@ -20,6 +21,58 @@ export interface Scenario {
   /** a mission's fight (controller/mission.ts): won or lost by its objectives, not by its targets all down */
   mission?: boolean;
 }
+
+/** The mean radius the fight's frame maps east and north with (controller/combat.ts globeMap, groundAt; CombatWorld.earthOf) [m]. */
+const R_MAP = 6_371_008.8;
+const RAD = Math.PI / 180;
+
+/** A road of src/game/war-routes.json (scripts/build-war-routes.ts — OpenStreetMap's) in a fight's frame: its points east, north [m] of
+ *  the anchor, as the frame maps them. */
+export function roadIn(id: keyof typeof ROUTES, anchor: { lat: number; lon: number }): [number, number][] {
+  return ROUTES[id].pts.map(([la, lo]) => [
+    (lo! - anchor.lon) * RAD * R_MAP * Math.cos(anchor.lat * RAD),
+    (la! - anchor.lat) * RAD * R_MAP,
+  ]);
+}
+
+/** A convoy on a road (W7): its vehicles in a column from `s` metres along it — the first ahead —, `gap` metres apart, at `speed`. */
+export function convoy(
+  pts: [number, number][],
+  name: string,
+  kinds: TargetKind[],
+  o: { s: number; gap?: number; speed?: number },
+): TargetSpec[] {
+  const gap = o.gap ?? 45;
+  const count: Partial<Record<TargetKind, number>> = {};
+  return kinds.map((kind, k) => {
+    count[kind] = (count[kind] ?? 0) + 1;
+    return {
+      kind,
+      at: [0, 0, 0],
+      name: `${name} ${kind === "aaa" ? "AAA" : kind.toUpperCase()} ${count[kind]}`,
+      road: { pts, s: Math.max(o.s - k * gap, 0), speed: o.speed ?? 11, convoy: name },
+    };
+  });
+}
+
+/** A place beside a road: `s` metres along it, `side` metres off to its left (+) or right (−); east, north [m]. */
+export function besideRoad(pts: [number, number][], s: number, side: number): [number, number, number] {
+  const on = roadAt(pts, roadLengths(pts), s);
+  return [on.e - on.dir[1] * side, on.n + on.dir[0] * side, 0];
+}
+
+// (the war's French theatre — PLAN-GUERRE-AAA W7 —: the Alps' convoy on the Route Napoléon out of Castellane, the Cuers-Pierrefeu naval
+// air base by its runway 11/29 — its axis at 110° —, the frigates off Toulon)
+const ALPS = { lat: 43.88, lon: 6.46 };
+const NAPOLEON = roadIn("napoleon", ALPS);
+const CUERS = { lat: 43.247615, lon: 6.126654 };
+const D14 = roadIn("cuers", CUERS);
+/** Cuers-Pierrefeu's runway frame: `a` metres along its axis (110°, east-south-east), `n` metres off it to the north-north-east */
+const lftf = (a: number, n: number): [number, number, number] => {
+  const ax = [Math.sin(110 * RAD), Math.cos(110 * RAD)],
+    nx = [Math.sin(20 * RAD), Math.cos(20 * RAD)];
+  return [ax[0]! * a + nx[0]! * n, ax[1]! * a + nx[1]! * n, 0];
+};
 
 export const SCENARIOS: Scenario[] = [
   {
@@ -165,6 +218,72 @@ export const SCENARIOS: Scenario[] = [
       { kind: "bunker", at: [-1000, -350, 0], hdg: 0, name: "FUEL 1", mesh: "gu-fuel" },
       { kind: "bunker", at: [-975, -385, 0], hdg: 0, name: "FUEL 2", mesh: "gu-fuel" },
       { kind: "truck", at: [-860, -300, 0], hdg: 90, name: "TANKER TRUCK" },
+    ],
+    limit: 900,
+  },
+  {
+    // (W7 — the Alps: an armoured column on the Route Napoléon — OpenStreetMap's D 4085, out of Castellane over the Col des Lèques —,
+    // driving; its anti-aircraft gun in the column, another at the col, an SA-11 above the road)
+    id: "alpes-convoi",
+    title: { fr: "Guerre : convoi sur la route Napoléon", en: "War: convoy on the Route Napoléon" },
+    brief: {
+      fr: "Une colonne blindée monte la route Napoléon depuis Castellane vers le col des Lèques. Un canon antiaérien roule avec elle, un autre tient le col, un SA-11 couvre la vallée. Arrivez bas par les gorges, frappez la tête de colonne pour bloquer la route, restez hors des 2,5 km des canons.",
+      en: "An armoured column climbs the Route Napoléon from Castellane to the Col des Lèques. An anti-aircraft gun drives with it, another holds the col, an SA-11 covers the valley. Come in low up the gorges, hit the column's head to block the road, stay beyond the guns' 2.5 km.",
+    },
+    anchor: ALPS,
+    start: { e: 4000, n: -38_000, agl: 700, hdg: 355, speed: 230 },
+    loadout: "ag",
+    targets: [
+      ...convoy(NAPOLEON, "COLUMN", ["tank", "tank", "aaa", "tank", "truck", "truck", "tank", "truck"], { s: 2600, speed: 10 }),
+      { kind: "aaa", at: besideRoad(NAPOLEON, 9200, 60), hdg: 150, name: "AAA COL" },
+      { kind: "sam", at: besideRoad(NAPOLEON, 6200, -700), hdg: 160, name: "SA-11 VERDON" },
+    ],
+    limit: 900,
+  },
+  {
+    // (W7 — the coast: the Cuers-Pierrefeu naval air base taken — its shelters, its tower, its fuel by its runway 11/29 —, two
+    // anti-aircraft guns at its ends, an SA-11 north of it; its supply convoy driving the D 14 from Cuers)
+    id: "cuers-base",
+    title: { fr: "Guerre : la base de Cuers-Pierrefeu", en: "War: Cuers-Pierrefeu airbase" },
+    brief: {
+      fr: "La base aéronavale de Cuers-Pierrefeu est tombée : abris, tour et carburant le long de sa piste, deux canons antiaériens à ses extrémités, un SA-11 au nord ; son ravitaillement arrive par la D 14. Venez de la mer, le SA-11 d'abord, puis la base et le convoi.",
+      en: "The Cuers-Pierrefeu naval air base has fallen: shelters, tower and fuel along its runway, two anti-aircraft guns at its ends, an SA-11 to the north; its supply comes up the D 14. Come in from the sea, the SA-11 first, then the base and the convoy.",
+    },
+    anchor: CUERS,
+    start: { e: 3000, n: -36_000, agl: 500, hdg: 355, speed: 230 },
+    loadout: "ag",
+    targets: [
+      { kind: "sam", at: lftf(400, 2300), hdg: 200, name: "SA-11 CUERS" },
+      { kind: "aaa", at: lftf(-1150, 120), hdg: 200, name: "AAA WEST" },
+      { kind: "aaa", at: lftf(1150, -120), hdg: 20, name: "AAA EAST" },
+      ...[0, 1, 2].map((k) => ({
+        kind: "bunker" as const,
+        at: lftf(-500 + 60 * k, 230),
+        hdg: 200,
+        name: `SHELTER ${k + 1}`,
+        mesh: "gu-has",
+      })),
+      { kind: "bunker", at: lftf(150, 180), hdg: 200, name: "TOWER", mesh: "gu-tower" },
+      { kind: "bunker", at: lftf(650, 260), hdg: 0, name: "FUEL 1", mesh: "gu-fuel" },
+      { kind: "bunker", at: lftf(690, 280), hdg: 0, name: "FUEL 2", mesh: "gu-fuel" },
+      ...convoy(D14, "SUPPLY", ["truck", "truck", "aaa", "truck"], { s: 900, speed: 12 }),
+    ],
+    limit: 900,
+  },
+  {
+    // (W7 — the sea: two frigates off Toulon, under way, their own surface-to-air missiles; the JSM's)
+    id: "fregates",
+    title: { fr: "Guerre : frégates au large de Toulon", en: "War: frigates off Toulon" },
+    brief: {
+      fr: "Deux frégates ennemies font route au large de Toulon, leurs missiles sol-air prêts. Verrouillez-les au radar (Tab) et tirez les JSM de loin, à basse altitude ; gardez les AIM-9X pour l'escorte.",
+      en: "Two enemy frigates are under way off Toulon, their surface-to-air missiles ready. Lock them on the radar (Tab) and fire the JSMs from afar, low; keep the AIM-9X for the escort.",
+    },
+    anchor: { lat: 42.85, lon: 6.05 },
+    start: { e: -5000, n: -60_000, agl: 300, hdg: 5, speed: 240 },
+    loadout: "as",
+    targets: [
+      { kind: "ship", at: [0, 0, 0], hdg: 250, speed: 9, name: "FRIGATE 1" },
+      { kind: "ship", at: [1800, 1200, 0], hdg: 250, speed: 9, name: "FRIGATE 2" },
     ],
     limit: 900,
   },

@@ -187,6 +187,25 @@ Chaque lot (mode normal) : tests unitaires du code touché, `tsc`, Biome, `check
   dit enfin la variante (« F-35B » en dur avant). **Limites** : la Case III n'est pas volée jusqu'aux brins depuis 35 km par l'e2e ;
   coût GPU de la couche de carte ajoutée (≈ 21 Mio calculés) non mesuré. **Suite** : W7b (cibles au sol, convois, frégates).
 
+- **W7b (1ᵉʳ déc.)** — le sol et la mer du théâtre France. **Convois sur de vraies routes** : `scripts/build-war-routes.ts` tire
+  d'OpenStreetMap (tuiles OpenFreeMap, couche `transportation_name`, par `ref`) la Route Napoléon (D 4085, Castellane → Senez, 17,4 km)
+  et la D 14 de Cuers à Pierrefeu, figées dans `src/game/war-routes.json` ; une unité au sol suit sa route (`TargetSpec.road`,
+  `Target.drive`), son convoi s'arrête 25 s quand l'un est touché, un véhicule reste bloqué derrière l'épave de son convoi. **DCA** : le
+  type `aaa` (canon automoteur, maillage procédural `gu-aaa`, tourelle et tubes pointés en site et en gisement), rafales d'obus rouges sur
+  ce qui vole à moins de 2,5 km, à plus de 15 m du sol et en vue (pas derrière une crête), touchant par zones comme les obus des
+  chasseurs ; ses traçantes dans les reflets du combat (toutes les vues). **JDAM** : sur un véhicule qui roule, le point visé anticipé le
+  long de sa route d'après le vrai temps de vol de la bombe (`dropAim`, la bombe guidée simulée). **Scénarios** : `alpes-convoi`
+  (colonne de 8 dont une DCA, une DCA au col, un SA-11), `cuers-base` (abris, tour, carburant le long de la piste 11/29, deux DCA, un
+  SA-11, le convoi de ravitaillement sur la D 14), `fregates` (deux frégates au large de Toulon, JSM). En chemin : les frégates du combat
+  posées sur le géoïde (elles l'étaient sur l'ellipsoïde, 48 m sous la mer au large de Toulon : invisibles depuis S1) ; la grille de sol du
+  combat relue toutes les 8 s (lue avant le relief fin : 290 m au-dessus de la route dans les Alpes) ; les unités du combat dessinées
+  depuis l'œil de la vue (un spectateur loin de l'avion les voit) ; unités au sol et navires sujets de caméra (`cbt:`) ; le réalisateur
+  des e2e rejoint un sujet lointain avant d'orbiter. Vérifié : unitaires `war-ground` (9) ; e2e `war-france` sur kerr-mini (colonne
+  50 m en 5 s, DCA 18 à 22 obus en l'air tubes à 20–25°, tête détruite par la JDAM et la suivante arrêtée, convoi de Cuers 49 m en 4 s,
+  deux frégates en route, JSM en vol). **Limites** : véhicules à plat sur les pentes (pas de tangage le long de la route) ; la grille de
+  250 m reste grossière en montagne pour les impacts (la bombe a percuté une crête à 440 m de la cible depuis 1 400 m sol, 3,5 km) ;
+  coût CPU/GPU non mesuré. **Suite** : W7c, la mission « Guerre Méditerranée ».
+
 ## 5. Risques et limites connus
 
 - **Coût CPU** : chaque membre IA est un point matériel (pas un JSBSim complet) ; le modèle complet est réservé à l'appareil

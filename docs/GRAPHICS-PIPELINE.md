@@ -2150,3 +2150,12 @@ depuis l'œil de la vue (`globeMap(c, view)`, `sim.ts`) ; `renderer.glaresNow` p
 chasseurs du combat (sources `aw…`, `ab…`), et tous les points fixés à la Terre (ces sources, la fumée de dégâts, l'éjection, les missiles)
 passent par le repère du jeu (`earthView.toHome` puis `sfFrame`) — avant, des axes est-nord-haut refaits à la main décalaient les
 traînées de leurs appareils. Vérifié à l'image (e2e `war-dogfight`, kerr-mini) ; **coût non mesuré**.
+
+### Théâtre France : la DCA et ses traçantes, les convois — 1ᵉʳ décembre 2026
+
+PLAN-GUERRE-AAA W7b. Aucune passe nouvelle. Un maillage d'unité au sol de plus, `gu-aaa` (canon antiaérien automoteur, 1 448 triangles,
+`scripts/build-ground-units.ts`, type 24 comme les autres `gu-*`) : sa tourelle (matériau 75) tourne vers le jet et ses tubes (76) prennent
+l'élévation de la menace (`GROUND_UNITS["gu-aaa"].lays`, `groundPose` reçoit alors est, nord, haut). Ses traçantes passent par les reflets
+du combat (`combatGlares` : une sur deux, les dix plus proches dans 12 km, et l'éclair de bouche) — dans la même limite de 24 reflets
+(`MAX_GLARES`, triés par distance), donc visibles dans toutes les vues. Les convois roulent (`Target.drive`) : leur pose change à chaque
+pas, rien de nouveau côté GPU. **Coût non mesuré.**

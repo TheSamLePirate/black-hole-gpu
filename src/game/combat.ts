@@ -160,6 +160,8 @@ export interface CombatOptions {
   /** the aggressors: their turn's g, their reactions, their shots' pace */
   skill: "easy" | "normal" | "ace";
   enemyMissiles: boolean;
+  /** the anti-aircraft guns firing (W7; undefined: they do) */
+  enemyGuns?: boolean;
   /** a match's (docs/PLAN-RESEAU.md R3): one's own team's craft hurt by one's shots */
   friendlyFire?: boolean;
 }
@@ -194,7 +196,7 @@ export const loadoutMass = (l: Loadout) =>
 
 // ------------------------------------------------------------------------------------ the world's things
 
-export type TargetKind = "drone" | "fighter" | "sam" | "tank" | "truck" | "bunker" | "airliner" | "ship";
+export type TargetKind = "drone" | "fighter" | "sam" | "tank" | "truck" | "bunker" | "airliner" | "ship" | "aaa";
 
 export interface Target {
   id: number;
@@ -269,6 +271,11 @@ export interface Target {
   syncAt?: number;
   /** (drawn) a ground unit's turret and arm as they last were [rad], the world's time then (src/game/ground-units.ts) */
   gpose?: { yaw: number; pitch: number; at: number };
+  /** a ground unit driving along a road (W7 — a convoy's): its points (east, north [m]) and their running lengths, how far along it is
+   *  [m], its speed [m/s], its convoy (its members halt together when one is hit), stopped until [s of the world] */
+  drive?: { pts: [number, number][]; cum: number[]; s: number; speed: number; convoy?: string; halt: number };
+  /** an anti-aircraft gun's: its bursts' phase [s] (each gun its own) */
+  aaa?: { phase: number };
 }
 
 export interface Missile {
@@ -317,6 +324,8 @@ export interface Round {
   v: V3;
   t: number;
   owner: "blue" | "red";
+  /** an anti-aircraft gun's (W7): its damage AAA.damage, its tracers drawn in every view */
+  aaa?: boolean;
 }
 
 export interface Decoy {
@@ -386,6 +395,9 @@ export interface TargetSpec {
   /** its bank at most [°] (a tanker's: 25), its roll rate at most [°/s] (a tanker's: 3) */
   bankMax?: number;
   rollMax?: number;
+  /** a ground unit on a road (W7): the road's points (east, north [m] from the anchor), where it starts along it [m], its speed [m/s],
+   *  its convoy's name; `at` then unused */
+  road?: { pts: [number, number][]; s: number; speed: number; convoy?: string };
 }
 
 const SPEC: Record<TargetKind, { hp: number; rcs: number; speed: number; gMax: number; missiles: number }> = {
@@ -399,7 +411,45 @@ const SPEC: Record<TargetKind, { hp: number; rcs: number; speed: number; gMax: n
   airliner: { hp: 80, rcs: 40, speed: 220, gMax: 1.4, missiles: 0 },
   // (a frigate — S1 —: under way at 9 m/s, its own surface-to-air missiles)
   ship: { hp: 250, rcs: 5000, speed: 9, gMax: 0, missiles: 6 },
+  // (a self-propelled anti-aircraft gun — W7 —: light armour, its radar's return)
+  aaa: { hp: 60, rcs: 12, speed: 0, gMax: 0, missiles: 0 },
 };
+
+/** The anti-aircraft gun (W7 — a ZSU-23-4's kind): its reach [m], its rounds' muzzle speed [m/s], the rounds a second drawn (its four
+ *  barrels' 3 400 a minute stand for: each drawn round the damage of a few), its bursts — firing `on` of each `cycle` [s] —, its spread [rad] */
+export const AAA = { reach: 2500, muzzle: 970, rate: 14, on: 1.6, cycle: 4, spread: 4e-3, damage: 6 };
+
+/** A road's running lengths [m] (its points' distances from its first, along it). */
+export function roadLengths(pts: readonly (readonly [number, number])[]): number[] {
+  const c = [0];
+  for (let k = 1; k < pts.length; k++) c.push(c[k - 1]! + Math.hypot(pts[k]![0] - pts[k - 1]![0], pts[k]![1] - pts[k - 1]![1]));
+  return c;
+}
+
+/** Where on a road `s` metres along it is (clamped to its ends): east, north [m] and its heading's direction there (unit, east, north). */
+export function roadAt(
+  pts: readonly (readonly [number, number])[],
+  cum: readonly number[],
+  s: number,
+): { e: number; n: number; dir: [number, number] } {
+  const L = cum.at(-1) ?? 0;
+  const x = Math.min(Math.max(s, 0), L);
+  let lo = 0,
+    hi = cum.length - 1;
+  while (hi - lo > 1) {
+    const m = (lo + hi) >> 1;
+    if (cum[m]! <= x) lo = m;
+    else hi = m;
+  }
+  const a = pts[lo]!,
+    b = pts[hi] ?? a;
+  const seg = Math.max(cum[hi]! - cum[lo]!, 1e-6);
+  const f = Math.min(Math.max((x - cum[lo]!) / seg, 0), 1);
+  const dx = b[0] - a[0],
+    dy = b[1] - a[1];
+  const l = Math.hypot(dx, dy) || 1;
+  return { e: a[0] + dx * f, n: a[1] + dy * f, dir: [dx / l, dy / l] };
+}
 
 export class CombatWorld {
   t = 0;
@@ -431,7 +481,7 @@ export class CombatWorld {
   private frame: { base: V3; E: V3; N: V3; U: V3; key: string } | null = null;
   private nextId = 1;
   private gunAcc = 0;
-  private ground = new Map<string, number>();
+  private ground = new Map<string, { z: number; at: number }>();
 
   /**
    * @param groundAt the ground's height [m, the frame's] at east, north [m] — sampled on a 250 m grid, kept
@@ -450,9 +500,13 @@ export class CombatWorld {
   addTarget(s: TargetSpec): number {
     const S = SPEC[s.kind];
     const air = s.kind === "drone" || s.kind === "fighter" || s.kind === "airliner";
-    const h = (s.hdg ?? 0) * D;
+    // (on a road: its place and heading there)
+    const cum = s.road ? roadLengths(s.road.pts) : null;
+    const on = s.road && cum ? roadAt(s.road.pts, cum, s.road.s) : null;
+    const at: [number, number, number] = on ? [on.e, on.n, 0] : s.at;
+    const h = on ? Math.atan2(on.dir[0], on.dir[1]) : (s.hdg ?? 0) * D;
     const fwd: V3 = [Math.sin(h), Math.cos(h), 0];
-    const p: V3 = [s.at[0], s.at[1], this.groundZ(s.at[0], s.at[1]) + (air ? s.at[2] : 0)];
+    const p: V3 = [at[0], at[1], this.groundZ(at[0], at[1]) + (air ? at[2] : 0)];
     const speed = air || s.kind === "ship" ? (s.speed ?? S.speed) : 0;
     const id = this.nextId++;
     const airliner = s.kind === "airliner";
@@ -487,6 +541,18 @@ export class CombatWorld {
           }
         : undefined,
       site: s.kind === "sam" || s.kind === "ship" ? { nextShot: 8, missiles: S.missiles } : undefined,
+      drive:
+        s.road && cum
+          ? {
+              pts: s.road.pts.map(([e, n]) => [e, n] as [number, number]),
+              cum,
+              s: s.road.s,
+              speed: s.road.speed,
+              convoy: s.road.convoy,
+              halt: 0,
+            }
+          : undefined,
+      aaa: s.kind === "aaa" ? { phase: this.rand() * AAA.cycle } : undefined,
     });
     return id;
   }
@@ -521,12 +587,14 @@ export class CombatWorld {
 
   private groundNode(i: number, j: number): number {
     const k = `${i},${j}`;
-    let z = this.ground.get(k);
-    if (z === undefined) {
-      z = this.groundAt(i * 250, j * 250);
-      this.ground.set(k, z);
+    let g = this.ground.get(k);
+    // (read again each 8 s of the fight: the relief's finer tiles come in after its start — in the Alps the first reading, the coarse
+    // relief's, stood 290 m over the road the convoy drives, W7)
+    if (g === undefined || this.t - g.at > 8) {
+      g = { z: this.groundAt(i * 250, j * 250), at: this.t };
+      this.ground.set(k, g);
     }
-    return z;
+    return g.z;
   }
 
   get alive() {
@@ -621,6 +689,32 @@ export class CombatWorld {
   }
 
   /** A JDAM released towards a point (the lock's, or where it would fall unguided). */
+  /**
+   * Where a bomb dropped now should aim at a target (W7): its place — a vehicle driving a road, where it will be along it when the bomb
+   * arrives (the time of the fall reckoned from the drop's height and distance at the bomb's mean speed; its halt not foreseen) — and
+   * `lift` metres up (a building's middle).
+   */
+  dropAim(P: Player, q: Target, lift = 0): V3 {
+    const R = q.drive;
+    if (!R || !q.alive || this.t < R.halt || R.s >= R.cum.at(-1)!) return [q.p[0], q.p[1], q.p[2] + lift];
+    // (the bomb's time to its point flown ahead — its own guidance, 0.1 s steps —, the point moved along the road by it; twice)
+    const fall = (aim: V3) => {
+      const b = { p: add(P.p, mul(P.up, -1.5)), v: [...P.v] as V3, aim };
+      for (let k = 0; k < 1200; k++) {
+        guideBomb(b, 0.1);
+        if (b.p[2] <= aim[2] || len(sub(b.p, aim)) < 4) return (k + 1) * 0.1;
+      }
+      return 120;
+    };
+    let tof = 0;
+    for (let k = 0; k < 3; k++) {
+      const on = roadAt(R.pts, R.cum, R.s + R.speed * tof);
+      tof = fall([on.e, on.n, this.groundZ(on.e, on.n) + lift]);
+    }
+    const on = roadAt(R.pts, R.cum, R.s + R.speed * tof);
+    return [on.e, on.n, this.groundZ(on.e, on.n) + lift];
+  }
+
   drop(P: Player, aim: V3): Bomb | null {
     if (this.stores.jdam <= 0) return null;
     if (!this.opts.infinite) this.stores.jdam--;
@@ -649,6 +743,7 @@ export class CombatWorld {
     if (!this.radarFed) this.scan(P);
     this.stepGun(dt, P);
     this.stepAi(dt, P, ev);
+    this.stepDrive(dt);
     // (the ships under way on their heading, on the sea)
     for (const q of this.targets)
       if (q.kind === "ship" && q.alive && !q.proxy) {
@@ -675,6 +770,79 @@ export class CombatWorld {
    * A destroyed aircraft out of control: its wings no longer lifting, it falls — the air's drag to some 170 m/s down —,
    * its nose dropping to where it goes and rolling round it; on the ground (or the sea) it explodes, once.
    */
+  /**
+   * The convoys on their roads (W7): each vehicle on, at its speed, its heading the road's; a convoy halted for 25 s once one of it is hit
+   * (its crews under fire); a vehicle with a wreck of its convoy within 30 m ahead of it stays where it is (the road blocked). At the
+   * road's end, it stops.
+   */
+  private stepDrive(dt: number) {
+    for (const q of this.targets) {
+      // (a unit standing — a gun, a launcher, a building —: on the ground as it is read now)
+      if (!q.drive && !q.ai && q.kind !== "ship" && q.alive && !q.proxy && !q.remote && q.peer === undefined)
+        q.p[2] = this.groundZ(q.p[0], q.p[1]);
+      const R = q.drive;
+      if (!R || !q.alive || q.proxy || q.remote) continue;
+      if (this.t < R.halt) {
+        q.v = [0, 0, 0];
+        continue;
+      }
+      const blocked = this.targets.some(
+        (o) => o !== q && !o.alive && R.convoy !== undefined && o.drive?.convoy === R.convoy && o.drive.s > R.s && o.drive.s - R.s < 30,
+      );
+      const end = R.cum.at(-1)!;
+      if (blocked || R.s >= end) {
+        q.v = [0, 0, 0];
+        continue;
+      }
+      R.s = Math.min(R.s + R.speed * dt, end);
+      const on = roadAt(R.pts, R.cum, R.s);
+      q.p = [on.e, on.n, this.groundZ(on.e, on.n)];
+      q.fwd = [on.dir[0], on.dir[1], 0];
+      q.v = [on.dir[0] * R.speed, on.dir[1] * R.speed, 0];
+    }
+  }
+
+  /**
+   * An anti-aircraft gun's fire (W7): on what flies within its reach, over 15 m above the ground and in its sight (no ridge between),
+   * its bursts — `AAA.on` seconds in each `AAA.cycle` —, its rounds laid ahead of it (where it will be after their flight, their fall
+   * allowed for), spread as its crew's skill. Its rounds are the aggressors' (red): they hit as theirs do (stepRounds, by zones).
+   */
+  private fireAaa(q: Target, P: { p: V3; v: V3 }, dt: number) {
+    if (this.opts.enemyGuns === false) return;
+    const gun: V3 = add(q.p, [0, 0, 2.4]);
+    const r = sub(P.p, gun);
+    const d = len(r);
+    if (d > AAA.reach || P.p[2] - this.groundZ(P.p[0], P.p[1]) < 15) return;
+    for (let k = 1; k < 12; k++) {
+      const f = k / 12;
+      if (gun[2] + r[2] * f < this.groundZ(gun[0] + r[0] * f, gun[1] + r[1] * f) - 1) return;
+    }
+    const ph = (this.t + q.aaa!.phase) % AAA.cycle;
+    if (ph > AAA.on) return;
+    // (the rounds this step: the rate's, carried over between steps)
+    const n = Math.floor(this.t * AAA.rate) - Math.floor((this.t - dt) * AAA.rate);
+    if (n <= 0) return;
+    let tof = d / AAA.muzzle;
+    for (let k = 0; k < 4; k++) tof = len(sub(add(P.p, mul(P.v, tof)), gun)) / (AAA.muzzle * (1 - 0.12 * tof));
+    const aim = unit(add(sub(add(P.p, mul(P.v, tof)), gun), [0, 0, 0.5 * G * tof * tof]));
+    const sp = AAA.spread * SKILL[this.opts.skill].spread;
+    for (let k = 0; k < Math.min(n, 4); k++)
+      this.rounds.push({
+        p: add(gun, mul(aim, 3)),
+        v: mul(unit(add(aim, [0, 1, 2].map(() => (this.rand() - 0.5) * 2 * sp) as V3)), AAA.muzzle),
+        t: 0,
+        owner: "red",
+        aaa: true,
+      });
+  }
+
+  /** A convoy's members halted (one of them hit): for `for` seconds from now. */
+  private haltConvoy(q: Target, secs = 25) {
+    const c = q.drive?.convoy;
+    if (!c) return;
+    for (const o of this.targets) if (o.drive?.convoy === c) o.drive.halt = Math.max(o.drive.halt, this.t + secs);
+  }
+
   /** events seen between steps (a remote wreck's crash), given with the next step's */
   private later: CombatEvent[] = [];
 
@@ -764,7 +932,7 @@ export class CombatWorld {
         const ab = sub(r.p, p0);
         const L2 = dot(ab, ab);
         const c = add(p0, mul(ab, L2 > 0 ? clamp(dot(sub(P.p, p0), ab) / L2, 0, 1) : 0));
-        this.hurtPlayer(GUN.damage * 0.8, "gun", ev, { at: toCraft(P, sub(c, P.p)) });
+        this.hurtPlayer(r.aaa ? AAA.damage : GUN.damage * 0.8, "gun", ev, { at: toCraft(P, sub(c, P.p)) });
         r.t = Infinity;
       } else
         for (const q of this.targets)
@@ -789,6 +957,7 @@ export class CombatWorld {
     }
     q.hp -= dmg;
     ev.push({ kind: "hit", on: q.id, by, damage: dmg });
+    this.haltConvoy(q);
     if (q.hp <= 0 && q.alive) {
       q.alive = false;
       q.diedAt = this.t;
@@ -1097,27 +1266,8 @@ export class CombatWorld {
   private stepBombs(dt: number, ev: CombatEvent[]) {
     for (const b of this.bombs) {
       if (!b.alive) continue;
-      // (its fins steer it onto the point by proportional navigation — the line of sight's turn rate —, gravity's
-      // pull across its path offset: it glides; no push along its path)
-      const r = sub(b.aim, b.p);
-      const vr = mul(b.v, -1);
-      const R2 = Math.max(dot(r, r), 1);
-      const omega = mul(cross(r, vr), 1 / R2);
-      const vc = -dot(r, vr) / Math.sqrt(R2);
-      const u = unit(b.v);
-      const gp = sub([0, 0, G] as V3, mul(u, u[2] * G));
-      // (its last 600 m flown harder — the gain 4, its fins to near twice their pull —: at 3 the bomb passed its aim 10 m off,
-      // seen to miss the building it destroyed — Sam)
-      const near = Math.sqrt(R2) < 600;
-      let a: V3 = add(mul(cross(omega, u), 4 * Math.max(vc, 30)), gp);
-      const sp = len(b.v);
-      const al = len(a);
-      const gm = JDAM.gMax * (near ? 1.8 : 1) * G;
-      if (al > gm) a = mul(a, gm / al);
-      b.lat = a;
       const was: V3 = [...b.p];
-      b.v = add(b.v, mul(add(add(a, [0, 0, -G]), mul(b.v, -JDAM.cd * sp)), dt));
-      b.p = add(b.p, mul(b.v, dt));
+      guideBomb(b, dt);
       const gz = this.groundZ(b.p[0], b.p[1]);
       // (its fuze: the ground, or its aim point passed within 4 m along the step — a building's middle: it bursts there, in it; a
       // crater only on the ground)
@@ -1257,6 +1407,10 @@ export class CombatWorld {
   // (as the renderer places them — controller/combat.ts globeMap: east and north as the anchor's latitude and longitude moved over the
   // mean radius, the height over the WGS84 ellipsoid —, not through the flight model's tangent plane: thirty metres apart 20 km out —
   // the trails, the camera's subject, on the craft drawn)
+  /** The ground's height at east, north [m] as the relief gives it (not the 250 m grid's — a ground unit's place for the camera, W7). */
+  groundExact(e: number, n: number): number {
+    return this.groundAt(e, n);
+  }
   earthOf(p: V3): V3 {
     const lat = this.geo.lat + p[1] / (D * 6_371_008.8);
     const lon = this.geo.lon + p[0] / (D * 6_371_008.8 * Math.cos(this.geo.lat * D));
@@ -1328,6 +1482,10 @@ export class CombatWorld {
           this.missiles.push(m);
           ev.push({ kind: "launch", who: "red", missile: "sam", id: m.id });
         }
+        continue;
+      }
+      if (q.aaa && !q.friendly) {
+        this.fireAaa(q, P, dt);
         continue;
       }
       const A = q.ai;
@@ -1514,6 +1672,29 @@ export function segDist(a: V3, b: V3, c: V3): number {
   const L = dot(ab, ab);
   const k = L > 0 ? clamp(dot(sub(c, a), ab) / L, 0, 1) : 0;
   return len(sub(add(a, mul(ab, k)), c));
+}
+
+/** A guided bomb's step [s]: its fins steer it onto its aim point by proportional navigation — the line of sight's turn rate —,
+ *  gravity's pull across its path offset (it glides; no push along its path), its drag; its lateral acceleration kept (its fins). */
+export function guideBomb(b: { p: V3; v: V3; aim: V3; lat?: V3 }, dt: number) {
+  const r = sub(b.aim, b.p);
+  const vr = mul(b.v, -1);
+  const R2 = Math.max(dot(r, r), 1);
+  const omega = mul(cross(r, vr), 1 / R2);
+  const vc = -dot(r, vr) / Math.sqrt(R2);
+  const u = unit(b.v);
+  const gp = sub([0, 0, G] as V3, mul(u, u[2] * G));
+  // (its last 600 m flown harder — the gain 4, its fins to near twice their pull —: at 3 the bomb passed its aim 10 m off,
+  // seen to miss the building it destroyed — Sam)
+  const near = Math.sqrt(R2) < 600;
+  let a: V3 = add(mul(cross(omega, u), 4 * Math.max(vc, 30)), gp);
+  const sp = len(b.v);
+  const al = len(a);
+  const gm = JDAM.gMax * (near ? 1.8 : 1) * G;
+  if (al > gm) a = mul(a, gm / al);
+  b.lat = a;
+  b.v = add(b.v, mul(add(add(a, [0, 0, -G]), mul(b.v, -JDAM.cd * sp)), dt));
+  b.p = add(b.p, mul(b.v, dt));
 }
 
 /** The gun's lead: where to put the pipper — the target's place after the rounds' time of flight, their fall

@@ -18,6 +18,7 @@ import {
   launchZone,
   LOADOUTS,
   loadoutMass,
+  AAA,
   MISSILES,
   type CombatEvent,
   type CombatOptions,
@@ -274,7 +275,8 @@ function combatTrigger(this: CameraController, what: "fire" | "lock" | "weapon" 
     // (on a ground unit, its middle — a tower's shaft, not its foot: the bomb went through the building to the ground beside it,
     // its burst seen past it — Sam)
     const gm = q ? groundMeshOf(q) : undefined;
-    const aim = q ? ([q.p[0], q.p[1], q.p[2] + (gm ? (GROUND_UNITS[gm].aimH ?? 0) : 0)] as V3) : fallPoint(P, (e, n) => W.groundZ(e, n));
+    // (a vehicle on a road: led to where it will be — W7's convoys)
+    const aim = q ? W.dropAim(P, q, gm ? (GROUND_UNITS[gm].aimH ?? 0) : 0) : fallPoint(P, (e, n) => W.groundZ(e, n));
     const b = W.drop(P, aim);
     return b ? tf("JDAM away — {0}", q?.name ?? t("on the fall point")) : t("No JDAM left");
   }
@@ -503,6 +505,9 @@ function combatShips(
   // craft's eye only: none in a spectator's)
   const G = globeMap(this, view);
   if (!G && view !== this) return [];
+  // (how far from the view's eye — a spectator's far from the craft sees what is about him: W7's films of a convoy 40 km off —; the
+  // flat frame's distance from the craft where there is no globe)
+  const fromEye = (p: V3, r: V3) => (G ? Math.hypot(...G.pos(p)) : Math.hypot(...r));
   const pose: F35Pose = { ...restPose(), gear: 0, canopy: 0 };
   const out: {
     id: ShipMeshId;
@@ -521,14 +526,14 @@ function combatShips(
     // (a wreck: drawn as it falls, gone in its explosion as it hits the ground; else 20 s after it died)
     if (!q.alive && (q.wreck ? q.wreck.crashedAt < C.world.t - 0.4 || C.world.t - q.diedAt > 240 : C.world.t - q.diedAt > 20)) continue;
     const r: V3 = [q.p[0] - P.p[0], q.p[1] - P.p[1], q.p[2] - P.p[2]];
-    if (Math.hypot(...r) > 60_000) continue;
+    if (fromEye(q.p, r) > 60_000) continue;
     // (the craft's axes: x its left — up × nose —, y its top, z its nose)
     const f = q.fwd,
       u = q.up;
     const left: V3 = [u[1] * f[2] - u[2] * f[1], u[2] * f[0] - u[0] * f[2], u[0] * f[1] - u[1] * f[0]];
-    // (behind a ridge: the line of sight under the ground somewhere along it)
+    // (behind a ridge: the line of sight under the ground somewhere along it — from the craft; a spectator elsewhere: the depth test)
     let hidden = false;
-    for (let k = 1; k < 16 && !hidden; k++) {
+    for (let k = 1; k < 16 && !hidden && view === this; k++) {
       const s = k / 16;
       const x = P.p[0] + r[0] * s,
         y = P.p[1] + r[1] * s;
@@ -551,8 +556,9 @@ function combatShips(
   const near = W.missiles
     .filter((m) => m.alive)
     .map((m) => ({ m, r: [m.p[0] - P.p[0], m.p[1] - P.p[1], m.p[2] - P.p[2]] as V3 }))
-    .filter((e) => Math.hypot(...e.r) < 30_000)
-    .sort((a, b) => Math.hypot(...a.r) - Math.hypot(...b.r))
+    .map((e) => ({ ...e, d: fromEye(e.m.p, e.r) }))
+    .filter((e) => e.d < 30_000)
+    .sort((a, b) => a.d - b.d)
     .slice(0, 12);
   for (const { m, r } of near) {
     const id = MISSILE_MESH[m.kind];
@@ -567,7 +573,7 @@ function combatShips(
     m.fin = (m.fin ?? cmd).map((f, i) => f + (cmd[i]! - f) * k);
     m.finAt = W.t;
     let hidden = false;
-    for (let s = 1; s < 16 && !hidden; s++) {
+    for (let s = 1; s < 16 && !hidden && view === this; s++) {
       const f = s / 16;
       hidden = P.p[2] + r[2] * f < W.groundZ(P.p[0] + r[0] * f, P.p[1] + r[1] * f);
     }
@@ -585,7 +591,7 @@ function combatShips(
   // (the bombs falling within 25 km: the GBU-32's body, its tail kit's fins steering it as its guidance asks)
   for (const b of W.bombs.filter((x) => x.alive).slice(-6)) {
     const r: V3 = [b.p[0] - P.p[0], b.p[1] - P.p[1], b.p[2] - P.p[2]];
-    if (Math.hypot(...r) > 25_000) continue;
+    if (fromEye(b.p, r) > 25_000) continue;
     const shape = MISSILE_SHAPES["msl-gbu32"];
     const axes = missileAxes(b.v, b.lat);
     const cmd = finCommand(shape, axes, b.lat, Math.hypot(...b.v), airDensity(b.p[2]), W.t);
@@ -607,8 +613,9 @@ function combatShips(
   const units = W.targets
     .filter((q) => GROUND_MESH[q.kind] && !q.proxy && (q.alive || W.t - q.diedAt < 600))
     .map((q) => ({ q, r: [q.p[0] - P.p[0], q.p[1] - P.p[1], q.p[2] - P.p[2]] as V3 }))
-    .filter((e) => Math.hypot(...e.r) < 25_000)
-    .sort((a, b) => Math.hypot(...a.r) - Math.hypot(...b.r))
+    .map((e) => ({ ...e, d: fromEye(e.q.p, e.r) }))
+    .filter((e) => e.d < 25_000)
+    .sort((a, b) => a.d - b.d)
     .slice(0, 16);
   for (const { q, r } of units) {
     const id = groundMeshOf(q)!;
@@ -619,8 +626,9 @@ function combatShips(
     const left: V3 = [-fwd[1], fwd[0], 0];
     const d = Math.hypot(...r);
     // (engaging: alive, within its reach — a SAM's, a tank's 4 km)
-    const reach = q.kind === "sam" ? MISSILES.sam.rMax : q.kind === "tank" ? 4000 : 0;
-    const threat: [number, number] | null = q.alive && d < reach ? [-r[0], -r[1]] : null;
+    // (an anti-aircraft gun's — W7 —: its guns laid on us, their elevation too)
+    const reach = q.kind === "sam" ? MISSILES.sam.rMax : q.kind === "tank" ? 4000 : q.kind === "aaa" ? AAA.reach * 1.6 : 0;
+    const threat: number[] | null = q.alive && d < reach ? [-r[0], -r[1], -r[2]] : null;
     const dt = q.gpose ? Math.max(W.t - q.gpose.at, 0) : 0;
     const g = groundPose(
       shape,
@@ -633,7 +641,7 @@ function combatShips(
     );
     q.gpose = { yaw: g.yaw, pitch: g.pitch, at: W.t };
     let hidden = false;
-    for (let s = 1; s < 16 && !hidden; s++) {
+    for (let s = 1; s < 16 && !hidden && view === this; s++) {
       const k = s / 16;
       hidden = P.p[2] + (r[2] + 2) * k < W.groundZ(P.p[0] + r[0] * k, P.p[1] + r[1] * k);
     }
@@ -650,7 +658,7 @@ function combatShips(
   }
   // (the bombs' craters within 15 km, the nearest twelve: scorched ground and its rim, on the relief drawn)
   const cr = W.craters
-    .map((k) => ({ k, d: Math.hypot(k.p[0] - P.p[0], k.p[1] - P.p[1]) }))
+    .map((k) => ({ k, d: fromEye(k.p, [k.p[0] - P.p[0], k.p[1] - P.p[1], k.p[2] - P.p[2]]) }))
     .filter((e) => e.d < 15_000)
     .sort((a, b) => a.d - b.d)
     .slice(0, 12);
@@ -683,6 +691,8 @@ function combatGlares(this: CameraController, view: CameraController = this): { 
   // (from the view's eye — a spectator's too)
   const G = globeMap(this, view);
   if (!G && view !== this) return [];
+  // (how far from the view's eye — as combatShips)
+  const fromEye = (p: V3, r: V3) => (G ? Math.hypot(...G.pos(p)) : Math.hypot(...r));
   const out: { rel: Vec3; r: number; rgb: Vec3; d: number }[] = [];
   const t = C.world.t;
   // (a ground unit destroyed — the war mode —: its fireball, a white flash swelling to an orange ball in half a second, dark
@@ -692,7 +702,7 @@ function combatGlares(this: CameraController, view: CameraController = this): { 
     const age = t - q.diedAt;
     if (!(age >= 0 && age < 60)) continue;
     const r: V3 = [q.p[0] - P.p[0], q.p[1] - P.p[1], q.p[2] - P.p[2]];
-    const d = Math.hypot(...r);
+    const d = fromEye(q.p, r);
     if (d > 30_000) continue;
     const big = q.kind === "bunker" ? 2 : q.kind === "sam" ? 1.5 : 1;
     if (age < 3.5) {
@@ -714,9 +724,28 @@ function combatGlares(this: CameraController, view: CameraController = this): { 
       out.push({ rel: G ? G.pos(q.p, true, 1.6) : M([r[0], r[1], r[2] + 1.6]), r: 1.6 * big, rgb: [14 * w, 6 * w, 1.6 * w], d });
     }
   }
+  // (the anti-aircraft guns' tracers — W7 —: every second round an orange-red streak's head, burning out at 2.5 s — the nearest ten —; the
+  // gun's muzzle flash while it fires; seen from every view, as the rest)
+  const tr = C.world.rounds
+    .filter((x, k) => x.aaa && k % 2 === 0 && x.t < 2.5)
+    .map((x) => ({ x, r: [x.p[0] - P.p[0], x.p[1] - P.p[1], x.p[2] - P.p[2]] as V3 }))
+    .map((e) => ({ ...e, d: fromEye(e.x.p, e.r) }))
+    .filter((e) => e.d < 12_000)
+    .sort((a, b) => a.d - b.d)
+    .slice(0, 10);
+  for (const { x, r, d } of tr) {
+    const w = 1 - Math.max(0, (x.t - 2) / 0.5);
+    out.push({ rel: G ? G.pos(x.p) : M(r), r: 0.5, rgb: [16 * w, 5 * w, 1.3 * w], d });
+  }
+  for (const x of C.world.rounds)
+    if (x.aaa && x.t < 0.04) {
+      const r: V3 = [x.p[0] - P.p[0], x.p[1] - P.p[1], x.p[2] - P.p[2]];
+      const d = fromEye(x.p, r);
+      if (d < 12_000) out.push({ rel: G ? G.pos(x.p) : M(r), r: 1.6, rgb: [40, 24, 8], d });
+    }
   for (const q of C.world.decoys) {
     const r: V3 = [q.p[0] - P.p[0], q.p[1] - P.p[1], q.p[2] - P.p[2]];
-    const d = Math.hypot(...r);
+    const d = fromEye(q.p, r);
     if (d > 30_000) continue;
     if (q.kind === "flare") {
       const k = Math.min(q.t / 0.1, 1) * (1 - Math.min(Math.max((q.t - 3.5) / 1.5, 0), 1));

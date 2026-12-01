@@ -7,7 +7,7 @@
 
 import type { TargetKind } from "./combat";
 
-export type GroundUnitId = "gu-tel" | "gu-tank" | "gu-truck" | "gu-bunker" | "gu-has" | "gu-tower" | "gu-fuel" | "gu-crater";
+export type GroundUnitId = "gu-tel" | "gu-tank" | "gu-truck" | "gu-bunker" | "gu-has" | "gu-tower" | "gu-fuel" | "gu-crater" | "gu-aaa";
 
 export interface GroundUnitShape {
   turretZ: number;
@@ -19,6 +19,9 @@ export interface GroundUnitShape {
   rails: number;
   /** where a guided bomb aims on it: its middle's height over the ground [m] (a tower's shaft, not its foot) */
   aimH?: number;
+  /** its guns laid on the threat — their elevation its own, not a fixed raise (an anti-aircraft gun's: W7) —; its turret's slew [rad/s] */
+  lays?: boolean;
+  slew?: number;
 }
 
 export const GROUND_UNITS: Record<GroundUnitId, GroundUnitShape> = {
@@ -30,6 +33,9 @@ export const GROUND_UNITS: Record<GroundUnitId, GroundUnitShape> = {
   "gu-tower": { turretZ: 0, armY: 0, armZ: 0, rest: 0, raised: 0, rails: 0, aimH: 12 },
   "gu-fuel": { turretZ: 0, armY: 0, armZ: 0, rest: 0, raised: 0, rails: 0, aimH: 4 },
   "gu-crater": { turretZ: 0, armY: 0, armZ: 0, rest: 0, raised: 0, rails: 0 },
+  // (a self-propelled anti-aircraft gun — W7, a ZSU-23-4 « Shilka »'s kind: its tracked hull, its wide turret, its four 23 mm barrels
+  // laid on the jet, its radar dish behind —: quick, 80°/s round, 45°/s up)
+  "gu-aaa": { turretZ: -0.2, armY: 2.05, armZ: 0.9, rest: 0.05, raised: 0.6, rails: 0, aimH: 1.6, lays: true, slew: 1.4 },
 };
 
 /** a target's mesh: its own (a mission's, a scenario's — a bunker drawn as a shelter, a tower, a fuel tank) when it is a ground
@@ -43,29 +49,36 @@ export const GROUND_MESH: Partial<Record<TargetKind, GroundUnitId>> = {
   tank: "gu-tank",
   truck: "gu-truck",
   bunker: "gu-bunker",
+  aaa: "gu-aaa",
 };
 
 /**
- * A unit's pose now: its turret turned from its heading `hdg` towards `threat` (east, north from it [m]; null none) — eased at
+ * A unit's pose now: its turret turned from its heading `hdg` towards `threat` (east, north — and up, a gun laid — from it [m]; null none) — eased at
  * `slew` rad/s from its last —, its arm raised while it engages, the rails' missiles left, burnt once dead (over 3 s).
  */
 export function groundPose(
   shape: GroundUnitShape,
   hdg: number,
-  threat: [number, number] | null,
+  threat: readonly number[] | null,
   last: { yaw: number; pitch: number } | undefined,
   dt: number,
   left: number,
   deadFor: number | null,
 ): { yaw: number; pitch: number; left: number; burnt: number } {
-  const slew = 0.6;
+  const slew = shape.slew ?? 0.6;
   // (its turret's yaw about its own up: + to its left — the mesh's x —, the threat's bearing less its heading)
-  const want = threat ? wrap(hdg - Math.atan2(threat[0], threat[1])) : 0;
+  const want = threat ? wrap(hdg - Math.atan2(threat[0]!, threat[1]!)) : 0;
   const y0 = last?.yaw ?? want;
   const yaw = y0 + Math.max(-slew * dt, Math.min(slew * dt, wrap(want - y0)));
-  const pWant = threat && deadFor === null ? shape.raised : shape.rest;
+  // (a gun laid on it — `lays`, the threat's height given —: its elevation, 0 to 85°; else the arm's fixed raise)
+  const lay =
+    shape.lays && threat && threat.length > 2
+      ? Math.min(1.48, Math.max(0, Math.atan2(threat[2]!, Math.hypot(threat[0]!, threat[1]!))))
+      : null;
+  const pWant = threat && deadFor === null ? (lay ?? shape.raised) : shape.rest;
   const p0 = last?.pitch ?? pWant;
-  const pitch = p0 + Math.max(-0.3 * dt, Math.min(0.3 * dt, pWant - p0));
+  const ps = shape.lays ? 0.8 : 0.3;
+  const pitch = p0 + Math.max(-ps * dt, Math.min(ps * dt, pWant - p0));
   return { yaw, pitch, left, burnt: deadFor === null ? 0 : Math.min(1, deadFor / 3) };
 }
 const wrap = (a: number) => a - 2 * Math.PI * Math.round(a / (2 * Math.PI));

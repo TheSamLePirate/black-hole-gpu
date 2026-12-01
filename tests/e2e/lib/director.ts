@@ -394,12 +394,17 @@ export class Director {
         vc.subject.group = ids; vc.subject.yaw = ${s.yaw}; vc.subject.pitch = ${s.pitch}; vc.subject.zoom = ${s.zoom ?? 1}; vc.subject.gX = null;
         ${zoom(s.from, s.fov, "vc")}
         return true; })()`);
+    // (« around » is the rig's orbit from where the camera already is — a subject 38 km off orbited 38 km off, nothing seen (W7's convoys):
+    // the chase first, which takes the camera to it, then the orbit from there, 1.5 s later)
     if (s.kind === "subject")
       return this.page.js(`(() => { ${UNLOOK} ${frame}
         __bh.spectate(true); const vc = __bh.camera.viewController();
-        __bh.settings.target = vc.s.target = ${JSON.stringify(s.target)}; __bh.settings.subjectView = vc.s.subjectView = ${JSON.stringify(s.view)};
+        const view = ${JSON.stringify(s.view)}, target = ${JSON.stringify(s.target)};
+        __bh.settings.target = vc.s.target = target; __bh.settings.subjectView = vc.s.subjectView = view === "around" ? "chase" : view;
         __bh.camera.setSpectatorFollow?.(false);
         vc.subject.yaw = ${s.yaw ?? 0}; vc.subject.pitch = ${s.pitch ?? 0}; vc.subject.zoom = ${s.zoom ?? 1};
+        if (view === "around")
+          setTimeout(() => { if (vc.s.target === target && vc.s.subjectView === "chase") __bh.settings.subjectView = vc.s.subjectView = "around"; }, 1500);
         return true; })()`);
     const extra =
       s.mount === "director"
