@@ -276,6 +276,8 @@ export interface Target {
   drive?: { pts: [number, number][]; cum: number[]; s: number; speed: number; convoy?: string; halt: number };
   /** an anti-aircraft gun's: its bursts' phase [s] (each gun its own) */
   aaa?: { phase: number };
+  /** a stand-in for a member of the air fleet (TEXACO — W8, controller/texaco.ts): placed from it each frame, not flown here */
+  fleetK?: number;
 }
 
 export interface Missile {
@@ -1448,7 +1450,7 @@ export class CombatWorld {
       return best;
     };
     for (const q of this.targets) {
-      if (!q.alive || q.remote || q.peer !== undefined || q.proxy) continue;
+      if (!q.alive || q.remote || q.peer !== undefined || q.proxy || q.fleetK !== undefined) continue;
       const T = nearest(q.p);
       if (!T) continue;
       const P = T;

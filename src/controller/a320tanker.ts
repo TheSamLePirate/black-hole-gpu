@@ -134,7 +134,8 @@ function tankerRefuel(this: CameraController, k?: number): string {
   if (fleet.active !== "a320") return t("Tanker: the A320's");
   const T = this.tank320;
   if (!T?.trail) this.tankerTrail({ on: true });
-  const H = this.tank320!;
+  const H = this.tank320;
+  if (!H) return t("Tanker: in the air");
   const list = (this.wing?.list ?? []).filter((w) => w.alive && w.jet.prof.id === "f35" && !w.jet.gnd && (k === undefined || w.k === k));
   const sent: string[] = [];
   for (const w of list) {

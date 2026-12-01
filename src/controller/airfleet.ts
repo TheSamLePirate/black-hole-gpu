@@ -245,6 +245,8 @@ function possess(this: CameraController, k: number): string | null {
   if (ejected) this.ejectEnd();
   const why = this.onPossess(to);
   if (why) return why;
+  // (TEXACO taken over — W8 —: the pilot the tanker's captain once the swap is made)
+  const tanker = !!w.texaco;
   this.craftDamage = w.dmg ?? null;
   this.damageA320();
   // (its flight plan, if it flew one: the pilot's now — his NAV flies it once engaged; the craft he leaves a wingman in the place)
@@ -288,6 +290,7 @@ function possess(this: CameraController, k: number): string | null {
       : tr({ fr: `Vous pilotez ${name}${model}`, en: `You fly ${name}${model}` }),
   );
   this.onRadio?.(tr({ fr: `${nameOf(k)} reprend votre place`, en: `${nameOf(k)} takes your place` }), "wingman");
+  if (tanker) this.texacoTaken(k);
   return null;
 }
 

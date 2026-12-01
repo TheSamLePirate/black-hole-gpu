@@ -6,6 +6,7 @@
 // their radio — the orders acknowledged, the contacts called, Fox, Splash, hit, down —; drawn, on the radar by
 // the datalink, sent to the room (the host flies them).
 // (Its methods, out of controls.ts: installed on its prototype — `this` the controller.)
+import { texacoCmd, texacoSteady } from "./texaco";
 import { bfmState, bfmStep, bfmToCmd } from "../game/bfm";
 import { damagePack } from "../game/damage";
 import { runwaySitesNear } from "../world/fieldsite";
@@ -84,7 +85,9 @@ export type WingMode =
   /** flying its own order (PLAN-GUERRE-AAA W2 — game/fleetorders.ts: orbit, goto, route, follow, land) */
   | "order"
   /** on the A320 tanker's hose (W8 — controller/a320tanker.ts): to its slots on the formation's law, the contact flown there */
-  | "refuel";
+  | "refuel"
+  /** TEXACO, the tanker (W8 — controller/texaco.ts): its racetrack flown, the fight's stand-in placed from it */
+  | "tanker";
 
 /** An AI wingman: its place (2…4), its craft, what it does, its state for each mode, its health and stores. */
 export interface Wingman {
@@ -353,7 +356,7 @@ function geoOf(p: readonly number[]): { lat: number; lon: number; agl: number; a
 }
 
 /** The local east, north, up at a place (fixed to the Earth). */
-function enuAxes(p: readonly number[]) {
+export function enuAxes(p: readonly number[]) {
   const l = Math.hypot(p[0]!, p[1]!, p[2]!);
   const U = [p[0]! / l, p[1]! / l, p[2]! / l];
   const e = [-U[1]!, U[0]!, 0];
@@ -777,6 +780,11 @@ function wingStep(this: CameraController, dt: number) {
       case "form":
         cmd = formCmd();
         break;
+      case "tanker":
+        cmd = w.texaco
+          ? texacoCmd(w, holdCmd, dt, !!CW?.target(w.texaco.target)?.ai?.straight)
+          : holdCmd(w, w.hdg, w.alt, Math.max(150, J.V));
+        break;
       case "refuel":
         // (to its hose's slots — controller/a320tanker.ts —; in the contact placed there after the step: its command a level one)
         cmd = this.tank320Cmd(w, L, g.alt, dt) ?? { bank: 0, gamma: 0, spd: J.V };
@@ -966,6 +974,8 @@ function wingStep(this: CameraController, dt: number) {
     }
     w.cmd = cmd;
     J.step(dt, cmd, atm, groundAt);
+    // (TEXACO on its steady leg while it refuels — controller/texaco.ts)
+    if (w.mode === "tanker") texacoSteady(w, dt);
     // (what it shows: its configuration set, its gear moving, its surfaces, its lights)
     w.vis = memberVis(w, dt, !!this.gearDown);
     // (the ground: lost)
@@ -1230,7 +1240,8 @@ function wingShips(
   // (ours flying, and those shot down falling to their crash — an A320 drawn as the traffic's are: its rig, its livery)
   const now = performance.now() / 1000;
   const out: ({ id: "f35"; rel: Vec3; axes: [Vec3, Vec3, Vec3]; jet: F35Pose; hidden: boolean } | TrafficInstance)[] = (Wg?.list ?? [])
-    .filter((w) => w.alive || fallingW(w))
+    // (TEXACO drawn as the fight's tanker — its pods, the MRTT's mesh —, not twice)
+    .filter((w) => (w.alive || fallingW(w)) && !(w.alive && w.texaco))
     .map((w) => {
       const A = poseOf(w);
       if (typeOf(w) === "a320") {
@@ -1414,3 +1425,5 @@ const drawn = new Map<string, { p: number[]; f: number[]; u: number[]; t: number
 export function installWingmen(C: { prototype: CameraController }) {
   Object.assign(C.prototype, { wingStep, wingShips, wingOrder, wingCount, wingHurt });
 }
+
+export { geoOf as geoOfP, fightP as fightPoint };

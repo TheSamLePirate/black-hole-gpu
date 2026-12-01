@@ -1,7 +1,8 @@
 // The CameraController — the F-35's new autopilot modes (game/jetmodes.ts, A3): the orbit over a point (its heading
 // set on the heading hold each frame, the altitude held), the hold on a racetrack over a point (controller/orders.ts),
 // the terrain following (its flight path in place of the altitude hold's: the ground ahead cleared by the height
-// asked), the rendezvous with a tanker (one set flying its racetrack ahead — an A330 MRTT's hoses under its wings —,
+// asked), the rendezvous with a tanker (one set flying its racetrack ahead — an A320 of the fleet with an MRTT's hoses under its wings,
+// controller/texaco.ts —,
 // friendly, the intercept to the observation slot behind the hose given, then the refuelling: controller/aar.ts). The
 // stick's roll lets the orbit and the hold go, its pitch the terrain following for as long as it is held.
 // (Its methods, out of controls.ts: installed on its prototype — `this` the controller.)
@@ -162,6 +163,13 @@ function tankerStart(this: CameraController, o: { near?: boolean; side?: AarSide
     bankMax: 25,
     rollMax: 3,
   });
+  // (flown by the fleet — PLAN-GUERRE-AAA W8: an A320 on its own aerodynamics and engines, its racetrack the same, taken over like any
+  // member —; the fight's target its stand-in, placed from it each frame — controller/texaco.ts. The fleet full: the fight flies it)
+  const q = W.target(id);
+  if (q) {
+    const k = this.texacoAdd({ lat: anchor.lat, lon: anchor.lon, h: q.p[2] }, h, MODES.tankerV, TANKER, id);
+    if (k !== null) q.fleetK = k;
+  }
   this.tankerPending = id;
   this.tankerSide = side;
   this.aarBegin(id, TANKER, side);

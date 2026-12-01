@@ -324,6 +324,8 @@ function combatStep(this: CameraController, dt: number) {
   W.firing = C.downAt === null && (this.codes.has("Space") || this.gunTrigger || burst || !!this.jetPadOut?.gun);
   // (the free fight: the outside craft near, and the one locked, in the world as targets)
   proxyStep(this);
+  // (TEXACO, a member of the fleet: the fight's stand-in placed where it flies — controller/texaco.ts)
+  this.texacoSync?.(dt);
   const ev = W.step(dt, P);
   // (an outside craft hit, destroyed: another's wingman's hit his; the real one gone, the room told)
   for (const e of ev) {

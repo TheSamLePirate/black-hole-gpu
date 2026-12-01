@@ -2166,4 +2166,4 @@ PLAN-GUERRE-AAA W8. Aucune passe nouvelle. Un maillage de plus, `aar-pod` (une n
 `scripts/build-tanker.ts`, la même que celles du MRTT, type 16), posé deux fois sous les ailes de l'A320 FlightGear du joueur, plus les
 tuyaux et paniers (`drogue`) et les feux (`lamp-*`) déjà existants : instances de `controller/a320tanker.ts tank320Ships`, ajoutées à
 `combatOthers` dans `sim.ts` (vue pilote et spectateur), placées depuis l'œil de la vue. Le repère des nacelles est celui du maillage
-du trafic décalé sur celui de FlightGear (`FG_FROM_TRAFFIC`, mesuré sur les deux ailes). **Coût non mesuré.**
+du trafic décalé sur celui de FlightGear (`FG_FROM_TRAFFIC`, mesuré sur les deux ailes). **Coût non mesuré.** TEXACO (W8b), désormais un A320 de la flotte, reste dessiné une seule fois : par sa cible de combat (maillage `mrtt`, `combatShips`), son membre exclu de `wingShips`.

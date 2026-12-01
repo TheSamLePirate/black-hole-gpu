@@ -247,7 +247,8 @@ function tracksOf(c: CameraController, here: { lat: number; lon: number; alt: nu
       name: q.name.slice(0, 32),
       kind: isGround(q) ? (q.kind === "ship" ? "sea" : "ground") : "air",
       side: !q.alive ? "dead" : q.friendly ? "friend" : q.neutral ? "neutral" : "hostile",
-      type: q.name === TANKER ? "A330 MRTT" : String(q.kind ?? "").slice(0, 16),
+      // (an A320 of the fleet carrying the MRTT's pods — PLAN-GUERRE-AAA W8)
+      type: q.name === TANKER ? "A320 TANKER" : String(q.kind ?? "").slice(0, 16),
       ...(pic(`cmb:${q.id}`, q.v) ?? at(q.p, q.v)),
     });
   }

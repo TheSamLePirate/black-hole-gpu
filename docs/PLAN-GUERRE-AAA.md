@@ -237,6 +237,18 @@ Chaque lot (mode normal) : tests unitaires du code touché, `tsc`, Biome, `check
   pendant un contact n'est pas éprouvé ; coût non mesuré. **Suite** : W8b — TEXACO, le ravitailleur IA, en A320 de la flotte (vrai modèle
   de vol, incarnable).
 
+- **W8b (1ᵉʳ déc.)** — TEXACO, le ravitailleur IA, est un A320 de la flotte (`controller/texaco.ts`) : posé par `tankerStart`, il vole
+  sur son propre modèle (game/aijet.ts) son hippodrome — branches de 40 km, virages à 25° pris à 3°/s comme le point matériel —, et en
+  palier parfaitement tenu pendant qu'il ravitaille (cap, hauteur, vitesse, ailes à plat : la loi de l'A320 faisait bouger le panier de
+  quelques décimètres) ; la cible de combat que lisent le ravitaillement et le radar n'est plus que sa doublure, placée là où il sera à la
+  fin du pas, sa vitesse celle du repère du combat (deux décalages trouvés en route : une image de retard — 2,3 m —, et 0,3 % sur la vitesse
+  par l'échelle du repère — de l'ordre de la vitesse de contact —, qui faisaient manquer le panier). Incarné (`possess`) : le joueur en est
+  le commandant — tuyaux déroulés, hippodrome au pilote automatique —, le F-35 qu'il quitte va se ravitailler sur son panier (W8a). Le
+  point matériel ne reste qu'en repli, flotte complète. Vérifié : `tests/aar.test.ts` (5/5 avec le nouveau TEXACO) ; e2e `aar` sur
+  kerr-mini (3/3, plein fait, aucun avis de résolution TCAS) ; e2e `war-texaco` (le F-35 au contact derrière l'A320 de la flotte, puis
+  TEXACO incarné, le F-35 quitté au contact, 333 kg). **Limites** : incarné, l'A320 prend la livrée du joueur (aucune livrée grise pour
+  l'A320 FlightGear) ; coût non mesuré. **Suite** : W9, l'A320 en guerre.
+
 ## 5. Risques et limites connus
 
 - **Coût CPU** : chaque membre IA est un point matériel (pas un JSBSim complet) ; le modèle complet est réservé à l'appareil

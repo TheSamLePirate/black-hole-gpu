@@ -795,6 +795,11 @@ du tuyau et reprend sa place. Les deux tuyaux servent en même temps.
 
 **Ce qu'il faut faire** : un vol stable et en palier — l'hippodrome automatique le fait ; évitez les virages pendant un contact.
 
+**Incarner TEXACO** : le ravitailleur que vous appelez en F-35 (*Ravitaillement en vol* › *Ravitailleur tout près* / *à 25 km*) est un
+A320 de la flotte, piloté par l'IA sur son propre modèle de vol (hippodrome de 40 km, virages à 25°, palier parfaitement tenu pendant
+qu'il vous ravitaille). Prenez-le comme tout membre (Tab › Flotte › *Incarner TEXACO 11*) : vous voilà son commandant de bord, ses tuyaux
+déroulés, son hippodrome au pilote automatique, et le F-35 que vous quittez vient se ravitailler sur votre panier.
+
 **Par `__bh`** : `camera.tankerTrail({ on, orbit, alt, spd })`, `camera.tankerRefuel(k?)`, `camera.tank320Info()` (les tuyaux, leurs
 receveurs, leurs étapes, leurs feux, le carburant donné) ([BH-API](BH-API.md)) ; e2e `war-tanker`.
 
