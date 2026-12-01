@@ -2137,3 +2137,14 @@ PLAN-GUERRE-AAA W5. Aucune passe nouvelle : cinq maillages procéduraux (`script
 dans la passe des appareils comme les missiles (type d'instance 23) ; chargés au premier dessin. Placés depuis l'œil de la vue
 (`controller/eject.ts ejectShips`, ajoutés à `combatOthers` dans `sim.ts`, en vue pilote et de spectateur) ; la fusée du siège par un
 reflet (`ejectGlares`) et une traînée de type 4 ; l'écrasement de l'épave par une colonne de traînée de type 10. **Coût non mesuré.**
+
+### Le combat dans toutes les vues ; traînées des appareils IA — 1ᵉʳ décembre 2026
+
+PLAN-GUERRE-AAA W6, demandes de Sam (« toutes les vues, même spectateur ou suivi, doivent montrer tous les détails », « pareil pour les
+traînées, effets », « les traînées ne sont pas bien placées »). Aucune passe nouvelle. En vue de spectateur, `combatOthers` reçoit aussi
+`combatShips(vc)` (bandits, missiles et leurs moteurs, unités au sol, cratères) et `combatGlares`, `damageGlares`, `ejectGlares` sont placés
+depuis l'œil de la vue (`globeMap(c, view)`, `sim.ts`) ; `renderer.glaresNow` prend l'œil comme `combatShips` (l'appareil, sinon zéro quand
+`othersFromView`). Les traînées (`contrailsFrame`) reçoivent les moteurs, bouts d'ailes et voiles de vapeur des membres de la flotte et des
+chasseurs du combat (sources `aw…`, `ab…`), et tous les points fixés à la Terre (ces sources, la fumée de dégâts, l'éjection, les missiles)
+passent par le repère du jeu (`earthView.toHome` puis `sfFrame`) — avant, des axes est-nord-haut refaits à la main décalaient les
+traînées de leurs appareils. Vérifié à l'image (e2e `war-dogfight`, kerr-mini) ; **coût non mesuré**.

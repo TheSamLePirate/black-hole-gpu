@@ -10,6 +10,11 @@ export type V3 = [number, number, number];
 
 import { GROUND_UNITS, groundMeshOf } from "./ground-units";
 import { roundStep } from "./gunsight";
+import { AI_PROFILES, AiJet } from "./aijet";
+import { type BfmLevel, bfmState, type BfmState, bfmStep, bfmToCmd } from "./bfm";
+import { altHoldGamma, hdgHoldBank } from "./jet";
+import { solarBody } from "../system/solar";
+import { geodeticToCart, WGS84_A, WGS84_F } from "../system/ellipsoid";
 
 const add = (a: V3, b: V3): V3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
 const sub = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
@@ -233,6 +238,10 @@ export interface Target {
     phi?: number;
     av?: number;
   };
+  /** a fighter flown on the real flight model (W6): its AiJet — fixed to the Earth through the world's frame (CombatWorld.geo) —, its
+   *  fight's brain (game/bfm.ts) and the manoeuvre it flies */
+  jet?: AiJet;
+  bfm?: BfmState;
   /** the mesh it is drawn with (a mission's airliner: "a320t"; else the F-35's) */
   mesh?: string;
   /** neither friend nor foe (a mission's airliner, until it turns hostile); its transponder off */
@@ -416,6 +425,10 @@ export class CombatWorld {
   opts: CombatOptions = { infinite: false, invulnerable: false, skill: "normal", enemyMissiles: true };
   /** the hits on targets others run, to send (docs/PLAN-RESEAU.md R3) — taken by the controller */
   netHits: NetHit[] = [];
+  /** where the world's frame is anchored (its east, north, up a tangent plane there, its heights the ground's — the controller sets it):
+   *  the fighters' flight model (AiJet, fixed to the Earth) placed through it (W6) */
+  geo: { lat: number; lon: number } = { lat: 43, lon: 6 };
+  private frame: { base: V3; E: V3; N: V3; U: V3; key: string } | null = null;
   private nextId = 1;
   private gunAcc = 0;
   private ground = new Map<string, number>();
@@ -1132,6 +1145,139 @@ export class CombatWorld {
   /** The aggressors: patrol an orbit, engage the player in its range — pursuit, a lead for the gun —, defend
    *  against a missile chasing (beam it, decoys), fire their missiles and their gun; the SAM site fires on what
    *  flies over 150 m above the ground within its reach. */
+  /** The world's tangent frame at its anchor (fixed to the Earth): its point on the ellipsoid, its east, north, up. */
+  private tangent() {
+    const key = `${this.geo.lat},${this.geo.lon}`;
+    if (this.frame?.key === key) return this.frame;
+    const la = this.geo.lat * D,
+      lo = this.geo.lon * D;
+    const base = geodeticToCart(WGS84_A, WGS84_F, la, lo, 0) as V3;
+    this.frame = {
+      key,
+      base,
+      E: [-Math.sin(lo), Math.cos(lo), 0],
+      N: [-Math.sin(la) * Math.cos(lo), -Math.sin(la) * Math.sin(lo), Math.cos(la)],
+      U: [Math.cos(la) * Math.cos(lo), Math.cos(la) * Math.sin(lo), Math.sin(la)],
+    };
+    return this.frame;
+  }
+  private toEarth(p: V3): V3 {
+    const F = this.tangent();
+    return [0, 1, 2].map((k) => F.base[k]! + F.E[k]! * p[0] + F.N[k]! * p[1] + F.U[k]! * p[2]) as V3;
+  }
+  private dirToEarth(v: V3): V3 {
+    const F = this.tangent();
+    return [0, 1, 2].map((k) => F.E[k]! * v[0] + F.N[k]! * v[1] + F.U[k]! * v[2]) as V3;
+  }
+  private fromEarth(x: readonly number[]): V3 {
+    const F = this.tangent();
+    const d: V3 = [x[0]! - F.base[0], x[1]! - F.base[1], x[2]! - F.base[2]];
+    return [dot(d, F.E), dot(d, F.N), dot(d, F.U)];
+  }
+  private dirFromEarth(x: readonly number[]): V3 {
+    const F = this.tangent();
+    const v: V3 = [x[0]!, x[1]!, x[2]!];
+    return [dot(v, F.E), dot(v, F.N), dot(v, F.U)];
+  }
+
+  /**
+   * A fighter on the real flight model (W6 — docs/PLAN-GUERRE-AAA.md): its AiJet (the F-35's aerodynamics and engine, its energy its
+   * own — the speed a turn bleeds, the height a dive gives) placed through the world's frame; in a fight its brain's manoeuvres
+   * (game/bfm.ts: breaks, yo-yos, scissors, extensions, guns — its level the skill's), else its patrol or its missile's defence; its gun
+   * fired where the brain says. Its pose back in the world's frame.
+   */
+  private flyJet(q: Target, A: NonNullable<Target["ai"]>, P: { p: V3; v: V3 }, threat: Missile | undefined, dt: number, ev: CombatEvent[]) {
+    if (!q.jet) {
+      q.jet = new AiJet(this.toEarth(q.p), this.dirToEarth(q.v), undefined, AI_PROFILES.f35);
+      q.jet.throttle = 0.8;
+      q.bfm = bfmState();
+    }
+    const J = q.jet;
+    const level: BfmLevel = this.opts.skill === "easy" ? "novice" : this.opts.skill === "ace" ? "ace" : "normal";
+    const agl = q.p[2] - this.groundZ(q.p[0], q.p[1]);
+    let cmd: { bank: number; gamma: number; n?: number; spd: number; ab?: boolean };
+    if (A.mode === "engage" || A.mode === "defend") {
+      const o = bfmStep(
+        q.bfm!,
+        { p: q.p, v: q.v, nMax: A.gMax * SKILL[this.opts.skill].g, corner: 185, agl },
+        P,
+        level,
+        this.t,
+        threat ? { p: threat.p } : null,
+      );
+      cmd = bfmToCmd(o, q.v);
+      if (o.decoy)
+        this.decoys.push({ id: this.nextId++, p: [...q.p], v: mul(q.v, 0.8), t: 0, kind: threat?.kind === "aim9x" ? "flare" : "chaff" });
+      // (its gun: the brain's trigger — in its envelope, the pipper on him —, twenty rounds a second)
+      if (o.gun && Math.floor(this.t * 20) !== Math.floor((this.t - dt) * 20))
+        this.rounds.push({
+          p: add(q.p, mul(q.fwd, 8)),
+          v: add(
+            q.v,
+            mul(unit(add(q.fwd, [0, 1, 2].map(() => (this.rand() - 0.5) * 0.01 * SKILL[this.opts.skill].spread) as V3)), GUN.muzzle),
+          ),
+          t: 0,
+          owner: "red",
+        });
+    } else {
+      // (patrol: a circle of 5 km about its centre, its height held — headings and heights as an autopilot's)
+      const c = sub(A.centre, q.p);
+      const tang = unit(cross([0, 0, 1], unit([c[0], c[1], 0])));
+      const radial = len([c[0], c[1], 0]) - 5000;
+      const w = unit(add(mul(tang, -1), mul(unit([c[0], c[1], 0]), clamp(radial / 3000, -1, 1))));
+      const hdg = Math.atan2(q.v[0], q.v[1]);
+      cmd = {
+        bank: hdgHoldBank(hdg, Math.atan2(w[0], w[1]), 45 * D),
+        gamma: altHoldGamma(q.p[2], Math.max(A.centre[2], this.groundZ(q.p[0], q.p[1]) + 600), len(q.v)),
+        spd: A.speed,
+      };
+    }
+    const atm = solarBody("earth")!.atmosphere;
+    J.step(dt, cmd, atm, (x) => {
+      const l = this.fromEarth(x);
+      return { alt: l[2], agl: l[2] - this.groundZ(l[0], l[1]) };
+    });
+    q.p = this.fromEarth(J.p);
+    q.v = this.dirFromEarth(J.v);
+    const ax = J.axes();
+    q.fwd = unit(this.dirFromEarth(ax.fwd));
+    q.up = unit(this.dirFromEarth(ax.up));
+    // (flown into the ground: lost)
+    if (J.crashed && q.alive) {
+      q.hp = 0;
+      q.alive = false;
+      q.diedAt = this.t;
+      ev.push({ kind: "kill", target: q.id, name: q.name, by: "gun" });
+      ev.push({ kind: "explode", p: [...q.p], size: 0.6 });
+    }
+  }
+
+  /** A place [m] and a direction of the world's frame fixed to the Earth (through its tangent frame at `geo`): its aircraft and missiles
+   *  followed by the free camera's subject views (main.ts craftSubjects: « cbt:<id> », « msl:<id> » — W6's films) */
+  // (as the renderer places them — controller/combat.ts globeMap: east and north as the anchor's latitude and longitude moved over the
+  // mean radius, the height over the WGS84 ellipsoid —, not through the flight model's tangent plane: thirty metres apart 20 km out —
+  // the trails, the camera's subject, on the craft drawn)
+  earthOf(p: V3): V3 {
+    const lat = this.geo.lat + p[1] / (D * 6_371_008.8);
+    const lon = this.geo.lon + p[0] / (D * 6_371_008.8 * Math.cos(this.geo.lat * D));
+    return geodeticToCart(WGS84_A, WGS84_F, lat * D, lon * D, p[2]) as V3;
+  }
+  earthDirOf(v: V3, at?: V3): V3 {
+    if (!at) return this.dirToEarth(v);
+    const la = (this.geo.lat + at[1] / (D * 6_371_008.8)) * D,
+      lo = (this.geo.lon + at[0] / (D * 6_371_008.8 * Math.cos(this.geo.lat * D))) * D;
+    const E: V3 = [-Math.sin(lo), Math.cos(lo), 0];
+    const N: V3 = [-Math.sin(la) * Math.cos(lo), -Math.sin(la) * Math.sin(lo), Math.cos(la)];
+    const U: V3 = [Math.cos(la) * Math.cos(lo), Math.cos(la) * Math.sin(lo), Math.sin(la)];
+    return [0, 1, 2].map((k) => E[k]! * v[0] + N[k]! * v[1] + U[k]! * v[2]) as V3;
+  }
+
+  /** The manoeuvres a fighter flies (its brain's — W6): its current one and the counts of those it flew; null: not on the brain. */
+  bfmOf(id: number): { move: string; seen: Partial<Record<string, number>> } | null {
+    const q = this.target(id);
+    return q?.bfm ? { move: q.bfm.move, seen: { ...q.bfm.seen } } : null;
+  }
+
   private stepAi(dt: number, Pl: Player, ev: CombatEvent[]) {
     // (the players it may go after: this one — while alive — and the others in a match; the nearest)
     const players: { p: V3; v: V3; ref: number }[] = [
@@ -1193,6 +1339,40 @@ export class CombatWorld {
       // (engaged within 40 km, left beyond 45: no flicker between the two at the edge)
       if (q.kind === "fighter" && !q.friendly)
         A.mode = threat ? "defend" : d < (A.mode === "engage" ? 45_000 : 40_000) ? "engage" : "patrol";
+      // (a hostile fighter: on the real flight model, its brain flying it — W6)
+      if (q.kind === "fighter" && !q.friendly && A.mode !== "course" && A.bankMax === undefined) {
+        // (its missile: the target before its nose within reach — as before)
+        if (A.mode === "engage") {
+          const off = Math.acos(clamp(dot(unit(r), q.fwd), -1, 1));
+          if (
+            this.opts.enemyMissiles &&
+            A.missiles > 0 &&
+            this.t > A.nextShot &&
+            d < MISSILES.r73.rMax * 0.8 &&
+            d > MISSILES.r73.rMin &&
+            off < 25 * D
+          ) {
+            A.missiles--;
+            A.nextShot = this.t + 18 * SKILL[this.opts.skill].reload;
+            const m: Missile = {
+              id: this.nextId++,
+              kind: "r73",
+              owner: "red",
+              from: q.id,
+              p: add(q.p, mul(q.up, -2)),
+              v: [...q.v],
+              t: 0,
+              target: T.ref,
+              alive: true,
+              seen: new Set(),
+            };
+            this.missiles.push(m);
+            ev.push({ kind: "launch", who: "red", missile: "r73", id: m.id });
+          }
+        }
+        this.flyJet(q, A, P, threat, dt, ev);
+        continue;
+      }
       let want: V3;
       if (A.mode === "course") {
         // (a course: its heading and height — or its route's next point, the last held —, no fight; held straight

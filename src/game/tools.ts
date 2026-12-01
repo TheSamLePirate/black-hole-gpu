@@ -98,6 +98,11 @@ export class GameTools {
   private errors: string[] = [];
   private lastStatus: { soi: string; status: string } | null = null;
   lastAudit: AuditReport | null = null;
+  /** A fight started by its id (game/scenarios.ts — « dogfight », « guns »…: the craft placed at its start, the fight on — the page sets
+   *  it, as the fights' cards do; PLAN-GUERRE-AAA W6) */
+  fight: (id: string) => void = () => {
+    throw new Error("no fights here");
+  };
 
   constructor(private ctx: GameContext) {
     addEventListener("error", (e) => this.error((e as ErrorEvent).message));

@@ -159,6 +159,22 @@ Chaque lot (mode normal) : tests unitaires du code touché, `tsc`, Biome, `check
   n'est pas de l'eau (la mer seulement) ; pas de vent sur la voile ; la verrière n'est pas montrée s'envolant (le F-35 abandonné garde
   la sienne) ; coût non mesuré.
 
+- **W6 (1ᵉʳ déc.)** — IA de combat : cerveau BFM pur `src/game/bfm.ts` (géométrie — distance, ATA, aspect, son ATA, rapprochement —,
+  manœuvres `pursuit`, `lead`, `lag`, `highYoyo`, `lowYoyo`, `break`, `scissors`, `extend`, `guns`, `defendMissile`, `recover` ; pilotées
+  par le vecteur portance — inclinaison et facteur de charge, `AiCmd.n` nouveau dans `aijet.ts` — ; énergie : charge limitée sous la
+  vitesse de virage, vitesse de poursuite sur celle du bandit ; plancher prévu à 8 s ; visée canon au vrai temps de vol des obus et leur
+  chute ; niveaux novice / normal / as) ; les chasseurs hostiles de `CombatWorld` sur `AiJet` (vrai modèle) via le plan tangent de
+  l'ancrage (`geo`), leurs R-73 comme avant ; les ailiers engagés sur le même cerveau (as), leur canon ; le combat « dogfight » au large de
+  Toulon ; `__bh.game.fight(id)`. Demandes de Sam pendant le lot, faites : l'e2e en temps réel (contrôlé : ×0,99), plus cinématique
+  (sujets de caméra `cbt:` et `msl:`, vues missiles, vue cockpit des tirs, coupes sur les abattages), **toutes les vues montrent tous les
+  détails** (le combat, ses missiles, ses lueurs placés depuis l'œil de la vue — spectateur compris), **le tremblement de la vue qui suit
+  un avion** (le cache des sujets réglé sur le temps de la simulation : 0 saut mesuré en 6 s), **les traînées et effets** des ailiers IA
+  et des bandits (moteurs, bouts d'ailes, voile de vapeur), **les traînées mal placées** (les points terrestres convertis par le repère
+  du jeu, comme ceux des autres joueurs — plus d'axes est-nord-haut refaits à la main ; vérifié à l'image). Vérifié : unitaires `bfm` (12 :
+  décisions, combat simulé — l'as offensif 21 s contre 7 au novice —, agresseur du monde de combat derrière le joueur 59 s sur 120) ; e2e
+  `war-dogfight` sur kerr-mini (2 contre 2 IA, temps réel, film). **Limites** : la visée — peu de touches au canon en deux minutes, les
+  victoires surtout aux AIM-9X ; le joueur n'est pas piloté par l'IA dans l'e2e (il observe) ; coût CPU non mesuré.
+
 ## 5. Risques et limites connus
 
 - **Coût CPU** : chaque membre IA est un point matériel (pas un JSBSim complet) ; le modèle complet est réservé à l'appareil

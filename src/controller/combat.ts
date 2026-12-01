@@ -139,6 +139,8 @@ function groundAt(anchor: { lat: number; lon: number }) {
 function combatStart(this: CameraController, def: Scenario, net: { host: boolean; rules: MatchRules } | null = null) {
   const L = LOADOUTS[def.loadout];
   const world = new CombatWorld(def.targets, L, groundAt(def.anchor));
+  // (its frame's anchor: the fighters' real flight model placed through it — W6)
+  world.geo = { lat: def.anchor.lat, lon: def.anchor.lon };
   // (the F-35's settings: the stores, the damage, the aggressors' skill and missiles — a match's: its rules)
   const s = this.s;
   world.opts = net
@@ -421,12 +423,17 @@ export function enuToCam(c: CameraController, Cm: (v: Vec3 | null) => Vec3 | nul
  * place. The flat frame's vector taken in the craft's axes had put a unit 5 km off some 30 m from where it stood — the frames
  * part by 0.36° 40 km from the anchor —, sliding as the craft flew, floating or sunk on the 250 m grid's ground.
  */
-export function globeMap(c: CameraController): {
+export function globeMap(
+  c: CameraController,
+  // (the eye placing it: the flown craft's, or a spectator's view — every view shows the fight: Sam, 1 Dec 2026, « toutes les vues, même
+  // spectateur ou suivi, doivent montrer tous les détails »)
+  view: CameraController = c,
+): {
   pos: (p: V3, onGround?: boolean, lift?: number) => Vec3;
   dir: (at: V3, v: V3) => Vec3;
 } | null {
   const C = c.combat;
-  const E = C ? earthView(c) : null;
+  const E = C ? earthView(view) : null;
   if (!C || !E) return null;
   const a = C.def.anchor;
   const ll = (p: V3) => [a.lat + p[1] / (D * R_EARTH), a.lon + p[0] / (D * R_EARTH * Math.cos(a.lat * D))] as const;
@@ -473,7 +480,10 @@ function camMap(c: CameraController) {
 /** The fight's aircraft for the renderer: each an F-35 (the aggressors', the drones' — the only fighter mesh
  *  there is), its place from the flown craft and its axes on the camera's, gear up, its surfaces at rest;
  *  within 30 km, alive or falling. */
-function combatShips(this: CameraController): {
+function combatShips(
+  this: CameraController,
+  view: CameraController = this,
+): {
   id: ShipMeshId;
   rel: Vec3;
   axes: [Vec3, Vec3, Vec3];
@@ -489,8 +499,10 @@ function combatShips(this: CameraController): {
   if (!C || !P) return [];
   const M = enuToCam(this, camMap(this));
   if (!M) return [];
-  // (each placed on the globe — globeMap —; the flat frame's mapping where the Earth's view is not there)
-  const G = globeMap(this);
+  // (each placed on the globe — globeMap —, from the view's eye; the flat frame's mapping where the Earth's view is not there — the flown
+  // craft's eye only: none in a spectator's)
+  const G = globeMap(this, view);
+  if (!G && view !== this) return [];
   const pose: F35Pose = { ...restPose(), gear: 0, canopy: 0 };
   const out: {
     id: ShipMeshId;
@@ -662,13 +674,15 @@ function combatShips(this: CameraController): {
  * each chaff bundle's first seconds a silver glint as it blooms; the nearest first, within 30 km, ours, the
  * aggressors', the others' in a room alike (game/combat.ts decoys). Their smoke: the trails (computer.ts).
  */
-function combatGlares(this: CameraController): { rel: Vec3; r: number; rgb: Vec3 }[] {
+function combatGlares(this: CameraController, view: CameraController = this): { rel: Vec3; r: number; rgb: Vec3 }[] {
   const C = this.combat;
   const P = C?.last;
   if (!C || !P) return [];
   const M = enuToCam(this, camMap(this));
   if (!M) return [];
-  const G = globeMap(this);
+  // (from the view's eye — a spectator's too)
+  const G = globeMap(this, view);
+  if (!G && view !== this) return [];
   const out: { rel: Vec3; r: number; rgb: Vec3; d: number }[] = [];
   const t = C.world.t;
   // (a ground unit destroyed — the war mode —: its fireball, a white flash swelling to an orange ball in half a second, dark

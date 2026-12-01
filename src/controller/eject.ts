@@ -289,12 +289,11 @@ function ejectShips(this: CameraController, view: CameraController = this): Ejec
   return out;
 }
 
-/** The seat's rocket burning (its first 0.6 s): its flame under the seat — a white-orange glare, from the craft's eye (not in a
- *  spectator's view, as the fight's glares). */
-function ejectGlares(this: CameraController): { rel: Vec3; r: number; rgb: Vec3 }[] {
+/** The seat's rocket burning (its first 0.6 s): its flame under the seat — a white-orange glare, from the view's eye. */
+function ejectGlares(this: CameraController, view: CameraController = this): { rel: Vec3; r: number; rgb: Vec3 }[] {
   const R = this.ejection;
-  if (!R || this.spectating || R.E.t > EJECT.canopy + EJECT.rocket + 0.15 || R.E.t < EJECT.canopy) return [];
-  const E0 = earthView(this);
+  if (!R || R.E.t > EJECT.canopy + EJECT.rocket + 0.15 || R.E.t < EJECT.canopy) return [];
+  const E0 = earthView(view);
   if (!E0) return [];
   const below = R.E.p.map((x, k) => x - R.E.up[k]! * 0.4);
   const rel = E0.toCam(E0.toHome([below[0]! - E0.p0[0]!, below[1]! - E0.p0[1]!, below[2]! - E0.p0[2]!] as Vec3));

@@ -125,6 +125,9 @@ export interface AiCmd {
   gHdg?: number;
   brake?: boolean;
   rotate?: boolean;
+  /** the load asked [g] — a fight's (game/bfm.ts: the lift vector's — the bank and the pull, as a fighter pilot flies); its law's limits
+   *  still hold. None: the flight path angle's law */
+  n?: number;
 }
 
 export class AiJet {
@@ -314,11 +317,12 @@ export class AiJet {
     const asked = clamp(P.kPhi * wrap(cmd.bank - this.phi), -pMax, pMax);
     const ail = clamp(asked - drift, -pAuth, pAuth);
     this.phi += (ail + drift) * dt;
-    if (Dm !== NO_EFFECTS) this.phi = wrap(this.phi);
+    // (within ±180°: a fight's rolls go on through the inverted — game/bfm.ts)
+    this.phi = wrap(this.phi);
     // the load asked: the flight path's (its turn in the vertical, the weight's share) over the bank's cosine
     const g = this.gamma();
     const nCmd = clamp(
-      (Math.cos(g) + (V / G) * P.kGamma * (cmd.gamma - g)) / Math.max(Math.cos(this.phi), 0.15),
+      cmd.n ?? (Math.cos(g) + (V / G) * P.kGamma * (cmd.gamma - g)) / Math.max(Math.cos(this.phi), 0.15),
       P.nMin * Dm.gScale,
       P.nMax * Dm.gScale,
     );

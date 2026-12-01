@@ -55,6 +55,24 @@ export const SCENARIOS: Scenario[] = [
     limit: 420,
   },
   {
+    // (the war mode's dogfight — PLAN-GUERRE-AAA W6, over the Mediterranean off Toulon: two aggressors on the real flight model, their
+    // brain's manoeuvres — game/bfm.ts —, against the pilot and his wingman; guns and short-range missiles)
+    id: "dogfight",
+    title: { fr: "Dogfight à deux contre deux — Méditerranée", en: "Two-versus-two dogfight — Mediterranean" },
+    brief: {
+      fr: "Au large de Toulon, deux agresseurs arrivent de face. Votre ailier (réglage Ailiers) engage avec vous. Ils cassent, font des yo-yo et des ciseaux : gardez votre vitesse, coupez à l'intérieur, canon et AIM-9X.",
+      en: "Off Toulon, two aggressors come head-on. Your wingman (the Wingmen setting) engages with you. They break, yo-yo and scissor: keep your speed, cut inside, the gun and the AIM-9X.",
+    },
+    anchor: { lat: 42.95, lon: 6.0 },
+    start: { e: 0, n: -14_000, agl: 4500, hdg: 0, speed: 230 },
+    loadout: "aa",
+    targets: [
+      { kind: "fighter", at: [-1500, 9000, 4600], hdg: 180, speed: 230, name: "BANDIT 1" },
+      { kind: "fighter", at: [1500, 10_500, 4300], hdg: 180, speed: 230, name: "BANDIT 2" },
+    ],
+    limit: 600,
+  },
+  {
     id: "bvr",
     title: { fr: "Interception à deux contre un", en: "Two-ship intercept" },
     brief: {

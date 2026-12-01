@@ -752,6 +752,25 @@ Posé — au sol, ou dans l'eau avec votre canot —, **la roue s'ouvre** : inca
 **Par `__bh`** : `camera.eject()`, `camera.ejectInfo()` (phase, hauteur, vitesse de descente, eau), `camera.possess(k)` une fois posé
 ([BH-API](BH-API.md)) ; e2e `war-eject`.
 
+## Leçon 16 — Le combat tournoyant : ce que font les agresseurs, ce que font vos ailiers
+
+*(Depuis le 1ᵉʳ décembre 2026 — [PLAN-GUERRE-AAA](PLAN-GUERRE-AAA.md) W6. Combat « Dogfight à deux contre deux — Méditerranée ».)*
+
+Les chasseurs adverses volent désormais avec le vrai modèle de vol du F-35 : un virage serré leur coûte de la vitesse, un piqué leur en
+rend. Ils pilotent comme un pilote de chasse, par le **vecteur portance** — l'inclinaison et le facteur de charge —, et choisissent leur
+manœuvre selon la géométrie : **cassure** si vous êtes dans leurs six heures et proche (tout le facteur de charge vers vous), **yo-yo haut**
+s'ils arrivent trop vite à l'intérieur de votre virage (ils montent pour ne pas vous dépasser), **yo-yo bas** s'ils sont trop lents ou
+dehors (ils piquent à l'intérieur pour couper), **ciseaux** quand vous êtes tous les deux lents et côte à côte (les as seulement),
+**dégagement** s'ils ont perdu leur vitesse, puis **canon** dans leur enveloppe. Leur niveau (Réglages, F-35, l'habileté des agresseurs) :
+le novice tire moins de g et réagit lentement ; l'as tient sa vitesse de virage et connaît toutes les manœuvres.
+
+**Ce qu'il faut faire** : gardez votre vitesse près de la vitesse de virage optimale (≈ 185 m/s, 360 kt), ne tirez pas tout le facteur de
+charge si vous perdez de la vitesse, coupez à l'intérieur de leur virage, et ne restez jamais devant leur nez. Vos ailiers (Tab ›
+Patrouille › *Engager*) combattent avec la même intelligence, au canon et aux missiles.
+
+**Par `__bh`** : `game.fight("dogfight")`, `camera.flightOrder("engage")`, `camera.combat.world.bfmOf(id)` (la manœuvre en cours, celles
+volées), `camera.wing.list[i].bfm` ([BH-API](BH-API.md)) ; e2e `war-dogfight`.
+
 ## Vérifié en jeu
 
 Les recettes de ce cours ont été volées telles quelles par l'e2e `tests/e2e/apprendre-avions.e2e.test.ts`

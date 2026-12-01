@@ -9708,8 +9708,12 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
 
   /** The fight's flares as the lamps' glares: their place from the eye (as the fight's aircraft's). */
   private glaresNow(s: Settings): { c: Vec3; r: number; rgb: Vec3 }[] {
-    if (!this.combatGlares.length || !s.ship || !this.shipPose) return [];
-    const eye = shipToCamera(this.shipPose, s.shipLookYaw, s.shipLookPitch).t;
+    if (!this.combatGlares.length) return [];
+    // (the eye as the fight's aircraft's — combatShips below —: the craft's, or none when they were placed from the view's own place; a
+    // spectator's view shows them too, Sam, 1 Dec 2026)
+    const eye: Vec3 | null =
+      s.ship && this.shipPose ? shipToCamera(this.shipPose, s.shipLookYaw, s.shipLookPitch).t : this.othersFromView ? [0, 0, 0] : null;
+    if (!eye) return [];
     return this.combatGlares.map((g) => ({ c: [g.rel[0] + eye[0], g.rel[1] + eye[1], g.rel[2] + eye[2]] as Vec3, r: g.r, rgb: g.rgb }));
   }
 

@@ -1475,6 +1475,21 @@ function contrailsFrame(this: CameraController): { data: Float32Array<ArrayBuffe
   // (a ship-frame point in the body's frame)
   const at = (q: Vec3): Vec3 => [0, 1, 2].map((k) => x[k]! + ax[0][k]! * q[0] + ax[1][k]! * q[1] + ax[2][k]! * q[2]) as Vec3;
   const src: ContrailSource[] = [];
+  // (an Earth-fixed point [m] in this frame, the home frame's way — the room's others' (netcraft relHome) —; null: no Earth view, or
+  // over 40 km)
+  const sfE = this.sfFrame(cam);
+  const EVE = sfE ? earthView(this) : null;
+  const ecefHere = (q: readonly number[]): Vec3 | null => {
+    if (!sfE || !EVE) return null;
+    const r = [q[0]! - EVE.p0[0]!, q[1]! - EVE.p0[1]!, q[2]! - EVE.p0[2]!] as Vec3;
+    const l = Math.hypot(r[0], r[1], r[2]);
+    if (l > 40_000) return null;
+    if (l < 1e-6) return [...x] as Vec3;
+    const h = EVE.toHome(r);
+    const hl = Math.hypot(...h);
+    const d = fr.fromLocal(sfE.toLocal(lin(h, 1 / hl, h, 0))).map((c) => c * hl);
+    return [0, 1, 2].map((k) => x[k]! + d[k]!) as Vec3;
+  };
   const LA = this.airFlight.last;
   const V = VESSELS[fleet.active];
   if (LA && LA.air.rho > 0) {
@@ -1751,22 +1766,105 @@ function contrailsFrame(this: CameraController): { data: Float32Array<ArrayBuffe
       ),
     ];
     const EJ = this.ejection;
-    const sfd = Wd.length || EJ ? this.sfFrame(cam) : null;
+    // (the AI's aircraft — the fleet's members, a fight's fighters on their flight model —: their engines' trails, their wingtips'
+    // threads, their vapour sheets pulling hard, as the room's others' — Sam, 1 Dec 2026: « pareil pour les traînées, effets » — every
+    // craft shows them, in every view)
+    const CWt = this.combat?.status === "run" ? this.combat.world : null;
+    const AIc: {
+      key: string;
+      P: { p: readonly number[]; fwd: readonly number[]; up: readonly number[] };
+      throttle: number;
+      n: number;
+      V: number;
+      alpha: number;
+      m: number;
+    }[] = [
+      ...(this.wing?.list ?? [])
+        .filter((w) => w.alive && w.jet.prof.id === "f35")
+        .map((w) => ({
+          key: `aw${w.k}`,
+          P: poseOf(w),
+          throttle: w.vis?.throttle ?? w.jet.throttle,
+          n: w.jet.n,
+          V: w.jet.V,
+          alpha: w.jet.alpha,
+          m: w.jet.mass,
+        })),
+      ...(CWt
+        ? CWt.targets
+            .filter((q) => q.alive && q.jet)
+            .map((q) => ({
+              key: `ab${q.id}`,
+              // (where the craft is drawn — the world's globe mapping, not its flight model's tangent plane)
+              P: { p: CWt.earthOf(q.p), fwd: CWt.earthDirOf(q.fwd, q.p), up: CWt.earthDirOf(q.up, q.p) },
+              throttle: q.jet!.throttle + q.jet!.ab,
+              n: q.jet!.n,
+              V: q.jet!.V,
+              alpha: q.jet!.alpha,
+              m: q.jet!.mass,
+            }))
+        : []),
+    ];
+    const sfd = Wd.length || EJ || AIc.length ? this.sfFrame(cam) : null;
     const owd = sfd ? this.netOwn() : null;
-    if (sfd && owd) {
-      const [E, N, U] = [sfd.east, sfd.north, sfd.up].map((v) => fr.fromLocal(sfd.toLocal(v as Vec3))) as [Vec3, Vec3, Vec3];
-      const Uo = owd.p.map((c) => c / Math.hypot(...owd.p));
-      const Eo = [-Uo[1]!, Uo[0]!, 0].map((c, _, a) => c / (Math.hypot(a[0]!, a[1]!) || 1));
-      const No = [Uo[1]! * Eo[2]! - Uo[2]! * Eo[1]!, Uo[2]! * Eo[0]! - Uo[0]! * Eo[2]!, Uo[0]! * Eo[1]! - Uo[1]! * Eo[0]!];
-      // (an Earth-fixed point [m] in this frame)
+    const EVd = sfd ? earthView(this) : null;
+    if (sfd && owd && EVd) {
+      // (an Earth-fixed point [m] in this frame: its offset from us into the home frame (the Earth's axes now), then the frame's — the
+      // room's others' own way (netcraft relHome, above), not an east-north-up rebuilt by hand: the trails left beside their craft, 1 Dec
+      // 2026 — « les traînées ne sont pas bien placées »)
       const here = (q: readonly number[]): Vec3 | null => {
-        const r = q.map((v, k) => v - owd.p[k]!);
-        if (Math.hypot(r[0]!, r[1]!, r[2]!) > 40_000) return null;
-        const re = r[0]! * Eo[0]! + r[1]! * Eo[1]! + r[2]! * Eo[2]!,
-          rn = r[0]! * No[0]! + r[1]! * No[1]! + r[2]! * No[2]!,
-          ru = r[0]! * Uo[0]! + r[1]! * Uo[1]! + r[2]! * Uo[2]!;
-        return [0, 1, 2].map((k) => x[k]! + E[k]! * re + N[k]! * rn + U[k]! * ru) as Vec3;
+        const r = [q[0]! - EVd.p0[0]!, q[1]! - EVd.p0[1]!, q[2]! - EVd.p0[2]!] as Vec3;
+        const l = Math.hypot(r[0], r[1], r[2]);
+        if (l > 40_000) return null;
+        if (l < 1e-6) return [...x] as Vec3;
+        const h = EVd.toHome(r);
+        const hl = Math.hypot(...h);
+        const d = fr.fromLocal(sfd.toLocal(lin(h, 1 / hl, h, 0))).map((c) => c * hl);
+        return [0, 1, 2].map((k) => x[k]! + d[k]!) as Vec3;
       };
+      // (the AI's aircraft's trails — the F-35's own figures: its exits, its wingtips, its vapour sheet's root to tip)
+      if (LA && LA.air.rho > 0 && AIc.length) {
+        const OV = VESSELS.f35;
+        const S = OV.aero.wing?.S ?? 42.7;
+        for (const a of AIc) {
+          const left = [
+            a.P.up[1]! * a.P.fwd[2]! - a.P.up[2]! * a.P.fwd[1]!,
+            a.P.up[2]! * a.P.fwd[0]! - a.P.up[0]! * a.P.fwd[2]!,
+            a.P.up[0]! * a.P.fwd[1]! - a.P.up[1]! * a.P.fwd[0]!,
+          ];
+          const at = (q: readonly number[]) => here(a.P.p.map((v, k) => v + left[k]! * q[0]! + a.P.up[k]! * q[1]! + a.P.fwd[k]! * q[2]!));
+          const e = engineTrail(Math.min(a.throttle, 1), LA.air.rho, LA.air.T, LA.air.gas.R);
+          if (e > 0)
+            OV.jets.forEach((J, i) => {
+              const q = J.main ? at(lin(J.p, 1, J.d, 2)) : null;
+              if (q) src.push({ key: `${a.key}e${i}`, p: q, kind: 0, str: e });
+            });
+          const qd = 0.5 * LA.air.rho * a.V * a.V;
+          const cl = qd > 0 ? Math.abs(a.n * a.m * 9.80665) / (qd * S) : 0;
+          const tip = OV.wingtip;
+          if (tip && a.V > 30) {
+            const tt = tipTrail(cl, LA.air.rho, LA.air.T, a.V);
+            if (tt > 0)
+              for (const sx of [1, -1]) {
+                const q = at([tip[0] * sx, tip[1], tip[2]]);
+                if (q) src.push({ key: `${a.key}t${sx}`, p: q, kind: OV.vapour ? 3 : 1, str: tt });
+              }
+            const vp = this.s.f35Vapour === false ? undefined : OV.vapour;
+            const sh = vp ? sheetTrail(cl, LA.air.rho, LA.air.T, a.V) : 0;
+            if (vp && sh > 0)
+              for (const sx of [1, -1])
+                for (let k = 0; k < 6; k++) {
+                  const f = k / 5;
+                  const q = at([
+                    (vp.root[0] + (vp.tip[0] - vp.root[0]) * f) * sx,
+                    vp.root[1] + (vp.tip[1] - vp.root[1]) * f,
+                    vp.root[2] + (vp.tip[2] - vp.root[2]) * f,
+                  ]);
+                  if (q) src.push({ key: `${a.key}v${sx}${k}`, p: q, kind: 2, str: sh * (0.7 + 0.3 * Math.sin(3 * f)) });
+                }
+          }
+        }
+      }
       // (an ejection — W5 —: the seat's rocket's smoke, its first second; the wreck's crash, a column of black smoke rising a minute
       // and a half)
       if (EJ) {
@@ -1790,14 +1888,11 @@ function contrailsFrame(this: CameraController): { data: Float32Array<ArrayBuffe
           P.up[0]! * P.fwd[1]! - P.up[1]! * P.fwd[0]!,
         ];
         for (const m of smokePoints(w.d)) {
-          const r = P.p.map((v, k) => v + left[k]! * m.q[0] + P.up[k]! * m.q[1] + P.fwd[k]! * m.q[2] - owd.p[k]!);
-          if (Math.hypot(r[0]!, r[1]!, r[2]!) > 40_000) continue;
-          const re = r[0]! * Eo[0]! + r[1]! * Eo[1]! + r[2]! * Eo[2]!,
-            rn = r[0]! * No[0]! + r[1]! * No[1]! + r[2]! * No[2]!,
-            ru = r[0]! * Uo[0]! + r[1]! * Uo[1]! + r[2]! * Uo[2]!;
+          const q = here(P.p.map((v, k) => v + left[k]! * m.q[0] + P.up[k]! * m.q[1] + P.fwd[k]! * m.q[2]));
+          if (!q) continue;
           src.push({
             key: `dw${w.k}${m.key}`,
-            p: [0, 1, 2].map((k) => x[k]! + E[k]! * re + N[k]! * rn + U[k]! * ru) as Vec3,
+            p: q,
             kind: m.kind,
             str: m.str,
           });
@@ -1836,9 +1931,14 @@ function contrailsFrame(this: CameraController): { data: Float32Array<ArrayBuffe
       if (!m.alive || m.t > MISSILES[m.kind].burn + 0.5) continue;
       const r0 = [m.p[0] - P.p[0], m.p[1] - P.p[1], m.p[2] - P.p[2]];
       if (Math.hypot(r0[0]!, r0[1]!, r0[2]!) > 40_000) continue;
-      // (on the globe where the missile is drawn — controller/combat.ts combatEnu —, else the flat frame's difference)
-      const r = combatEnu(this, m.p) ?? r0;
-      const q = [0, 1, 2].map((k) => x[k]! + E[k]! * r[0]! + N[k]! * r[1]! + U[k]! * r[2]!) as Vec3;
+      // (where the missile is drawn — the world's globe mapping, CombatWorld.earthOf —, through the home frame as the others' trails;
+      // else the flat frame's difference)
+      const q =
+        ecefHere(CB.world.earthOf(m.p)) ??
+        (() => {
+          const r = combatEnu(this, m.p) ?? r0;
+          return [0, 1, 2].map((k) => x[k]! + E[k]! * r[0]! + N[k]! * r[1]! + U[k]! * r[2]!) as Vec3;
+        })();
       src.push({ key: `m${m.id}`, p: q, kind: 4, str: 1 });
     }
     // (the decoys — PLAN-RADAR-AAA RD8a —: a flare's white rope while it burns, a chaff bundle's puff as it blooms)

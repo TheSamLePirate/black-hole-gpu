@@ -6,6 +6,7 @@
 // their radio — the orders acknowledged, the contacts called, Fox, Splash, hit, down —; drawn, on the radar by
 // the datalink, sent to the room (the host flies them).
 // (Its methods, out of controls.ts: installed on its prototype — `this` the controller.)
+import { bfmState, bfmStep, bfmToCmd } from "../game/bfm";
 import { damagePack } from "../game/damage";
 import { runwaySitesNear } from "../world/fieldsite";
 import { AI_PROFILES, AiJet, type AiCmd, type Ground, headingOf } from "../game/aijet";
@@ -105,6 +106,8 @@ export interface Wingman {
   td?: { p: number[]; hdg: number } | null;
   /** an engine destroyed (W3: its thrust halved — W4 makes the damage its zones') */
   engineOut?: boolean;
+  /** its fight's brain (game/bfm.ts, W6): the manoeuvre it flies, those it flew */
+  bfm?: import("../game/bfm").BfmState;
   /** its damage by zones (game/damage.ts, W4): its AI flown with its effects; passed on with it at a take-over */
   dmg?: import("../game/damage").DamageState;
   mode: WingMode;
@@ -901,21 +904,47 @@ function wingStep(this: CameraController, dt: number) {
           cmd = formCmd();
           break;
         }
-        // (its six at 900 m: the run, then the pursuit — the formation law on a slot behind it)
-        const r = interceptStep(
-          { p: J.p, v: J.v, fwd: J.axes().fwd },
-          J.V,
-          g.alt,
-          { p: T.p, v: T.v },
-          w.phase,
-          { right: 0, back: 900, up: 0 },
-          w.mem,
-          dt,
-          true,
+        // (the fight: its brain's manoeuvres — game/bfm.ts, W6: the same as the aggressors' —, in its own local frame; an ace's)
+        const R = enuAxes(J.p);
+        const loc = (x: readonly number[]): V3 => [dot(x, R.E), dot(x, R.N), dot(x, R.U)];
+        const rel = loc([0, 1, 2].map((k) => T.p[k]! - J.p[k]!));
+        const meL: V3 = [0, 0, g.alt];
+        const vL = loc(J.v);
+        // (a missile coming at it: the nearest red one chasing it within 12 km — its defence first)
+        const myP = fightP(this, J.p);
+        // (a red missile within 6 km flying at it — its velocity on it within 15°)
+        const thr = myP
+          ? CW.missiles.find((m) => {
+              if (!m.alive || m.owner !== "red") return false;
+              const d: V3 = [myP[0] - m.p[0], myP[1] - m.p[1], myP[2] - m.p[2]];
+              const dl = Math.hypot(...d);
+              const vl = Math.hypot(...m.v) || 1;
+              return dl < 6000 && (d[0] * m.v[0] + d[1] * m.v[1] + d[2] * m.v[2]) / (dl * vl) > Math.cos(15 * D);
+            })
+          : undefined;
+        w.bfm ??= bfmState();
+        const o = bfmStep(
+          w.bfm,
+          { p: meL, v: vL, nMax: J.prof.nMax * J.damage.gScale, corner: 185, agl: groundAt(J.p).agl },
+          { p: [rel[0], rel[1], rel[2] + g.alt], v: loc(T.v) },
+          "ace",
+          CW.t,
+          thr && myP ? { p: [thr.p[0] - myP[0], thr.p[1] - myP[1], thr.p[2] - myP[2] + g.alt] } : null,
         );
-        w.phase = r.phase === "shadow" ? "join" : r.phase;
-        cmd = { bank: r.bank, gamma: r.gamma, spd: Math.max(r.spd, 200), ab: r.acc > 1.2 ? true : undefined };
+        const c0 = bfmToCmd(o, vL);
+        cmd = { bank: c0.bank, gamma: c0.gamma, n: c0.n, spd: c0.spd, ab: c0.ab };
         shoot(this, w, tg.id, T.p);
+        // (its gun: the brain's trigger — twenty rounds a second from its nose, the world's blue rounds)
+        if (o.gun && myP && Math.floor(CW.t * 20) !== Math.floor((CW.t - dt) * 20)) {
+          const A = J.axes();
+          const f = loc(A.fwd);
+          CW.rounds.push({
+            p: [myP[0] + f[0] * 8, myP[1] + f[1] * 8, myP[2] + f[2] * 8],
+            v: [vL[0] + f[0] * 1040, vL[1] + f[1] * 1040, vL[2] + f[2] * 1040],
+            t: 0,
+            owner: "blue",
+          });
+        }
         break;
       }
       default:

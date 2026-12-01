@@ -269,15 +269,14 @@ function damageRepair(this: CameraController, k?: number) {
   }
 }
 
-/** The flames of the engines burning (the flown craft's, each member's): a flickering orange glare at each nozzle, from the craft (the
- *  renderer's glares — controller/combat.ts combatGlares' convention: the craft's eye's camera axes). None in a spectator's view (its
- *  glares are placed from the craft: its smoke tells the fire there). */
-function damageGlares(this: CameraController): { rel: Vec3; r: number; rgb: Vec3 }[] {
-  if (this.spectating) return [];
+/** The flames of the engines burning (the flown craft's, each member's): a flickering orange glare at each nozzle, placed from the view's
+ *  eye (the flown craft's, or a spectator's — the renderer told so: othersFromView). */
+function damageGlares(this: CameraController, view: CameraController = this): { rel: Vec3; r: number; rgb: Vec3 }[] {
   const own = this.damageOn ? smokePoints(this.craftDamage).filter((m) => m.fire) : [];
   const members = (this.wing?.list ?? []).filter((w) => w.alive && w.dmg?.eng.some((e) => e.fire !== null));
   if (!own.length && !members.length) return [];
-  const E = earthView(this);
+  // (from the view's eye — the flown craft's, or a spectator's: every view shows the flames)
+  const E = earthView(view);
   const O = E ? this.netOwn() : null;
   if (!E || !O) return [];
   const now = performance.now() / 1000;

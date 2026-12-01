@@ -2855,24 +2855,59 @@ async function main() {
           const P = poseOf(w);
           m.set(`wing:${w.k}`, { p: P.p, v: P.v, fwd: P.fwd, up: P.up, len: 16, name: nameOf(w.k) });
         }
+      // (a fight's aircraft and its missiles in flight — W6's films —: the bandits, the drones, each missile, from the world's frame)
+      const CW = camera.combat?.status === "run" ? camera.combat.world : null;
+      if (CW) {
+        for (const q of CW.targets) {
+          if (!q.alive || q.peer !== undefined || (q.kind !== "fighter" && q.kind !== "drone" && q.kind !== "airliner")) continue;
+          m.set(`cbt:${q.id}`, {
+            p: CW.earthOf(q.p),
+            v: CW.earthDirOf(q.v, q.p),
+            fwd: CW.earthDirOf(q.fwd, q.p),
+            up: CW.earthDirOf(q.up, q.p),
+            len: 16,
+            name: q.name,
+          });
+        }
+        for (const x of CW.missiles) {
+          if (!x.alive || x.remote) continue;
+          const f = Math.hypot(...x.v) > 1 ? x.v.map((c) => c / Math.hypot(...x.v)) : [0, 1, 0];
+          const side = Math.abs(f[2]!) < 0.9 ? [0, 0, 1] : [1, 0, 0];
+          const l = [f[1]! * side[2]! - f[2]! * side[1]!, f[2]! * side[0]! - f[0]! * side[2]!, f[0]! * side[1]! - f[1]! * side[0]!];
+          const up = [l[1]! * f[2]! - l[2]! * f[1]!, l[2]! * f[0]! - l[0]! * f[2]!, l[0]! * f[1]! - l[1]! * f[0]!];
+          m.set(`msl:${x.id}`, {
+            p: CW.earthOf(x.p),
+            v: CW.earthDirOf(x.v, x.p),
+            fwd: CW.earthDirOf(f as [number, number, number], x.p),
+            up: CW.earthDirOf(up as [number, number, number], x.p),
+            len: 4,
+            name: x.kind.toUpperCase(),
+          });
+        }
+      }
       // (the pilot ejected — W5 —: under his canopy, followed by the free camera's subject views)
       const ej = camera.ejection?.E;
       if (ej) m.set("ejc:me", { p: ej.p, v: ej.v, fwd: ej.fwd, up: ej.up, len: ej.mainAt !== null ? 6 : 3, name: t("Pilot") });
       return m;
     };
-    let cache: { at: number; m: Map<string, Ecef> } = { at: -1, m: new Map() };
+    // (read once per step of the simulation, at its time: their places and the time they hold for together — keyed before on the GPU's
+    // completed frames, read with the clock of the call: a frame's lag between the two, the craft followed jumped back and forth by a
+    // frame's flight — 10 m at 200 m/s —, the spectator's chase shaking: Sam, 1 Dec 2026, « la vue spectateur quand elle suit un avion
+    // tremble »)
+    let cache: { at: number; m: Map<string, Ecef> } = { at: Number.NaN, m: new Map() };
     const fresh = () => {
-      const f = renderer.completedFrames;
+      const f = sim.time;
       if (cache.at !== f) cache = { at: f, m: now() };
-      return cache.m;
+      return cache;
     };
-    craftSubjects.list = () => [...fresh().keys()] as Target[];
-    craftSubjects.name = (id) => fresh().get(String(id))?.name ?? String(id);
+    craftSubjects.list = () => [...fresh().m.keys()] as Target[];
+    craftSubjects.name = (id) => fresh().m.get(String(id))?.name ?? String(id);
     craftSubjects.state = (id, t) => {
-      const c = fresh().get(String(id));
+      const F = fresh();
+      const c = F.m.get(String(id));
       if (!c) return null;
-      // (known now: carried to t at its velocity — the traffic's clock is the wall's)
-      const t0 = sim.time;
+      // (known at the step's time: carried from it to t at its velocity — the traffic's clock is the wall's)
+      const t0 = F.at;
       const A = bodyAxes(solarBody("earth")!, t0);
       const home = (q: readonly number[]): Vec3 => [0, 1, 2].map((k) => q[0]! * A[0][k]! + q[1]! * A[1][k]! + q[2]! * A[2][k]!) as Vec3;
       const X0 = fromBodyFixed("earth", [c.p[0]! / M_METRES, c.p[1]! / M_METRES, c.p[2]! / M_METRES], t0);
@@ -6200,7 +6235,13 @@ async function main() {
     fps: () => fps,
     renderScale: () => governor.renderScale,
     scene: { get: () => currentScene, set: (n) => (currentScene = n && presets[n] ? n : null) },
-  });
+  }); // (a fight by its id — the title's « Combat » cards, `__bh.game.fight(id)`: placed at its start, on)
+  tools.fight = (id) => {
+    const f = SCENARIOS.find((d) => d.id === id);
+    if (!f) throw new Error(`no fight "${id}"`);
+    placeShip(() => (flyFight(challengeHost, f), ""));
+  };
+
   const toolsWin = new GameToolsWindow(tools, settings);
   // the gamepad's rumble in flight (docs/PLAN-AVIATION-AAA.md, V5): the wing's buffet, a touchdown, at most every 150 ms
   let padFeltAt = 0;
@@ -10783,11 +10824,7 @@ async function main() {
         else void fieldByCode(c.field).then(go, (e) => panel.toast(String((e as Error).message ?? e)));
       },
       mission: (id) => airMissions.brief(id),
-      fight: (id) => {
-        const f = SCENARIOS.find((d) => d.id === id);
-        if (!f) throw new Error(`no fight "${id}"`);
-        placeShip(() => (flyFight(challengeHost, f), ""));
-      },
+      fight: (id) => tools.fight(id),
       lesson: (id, how) => {
         if (!LESSONS.some((L) => L.id === id)) throw new Error(`no lesson "${id}"`);
         lessonPlace(id as LessonId, how === "demo" ? true : how === "try" ? false : "guided");
