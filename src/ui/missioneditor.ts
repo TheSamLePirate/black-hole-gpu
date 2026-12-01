@@ -537,6 +537,7 @@ export class MissionEditor {
               ["ford", "Gerald R. Ford"],
               ["kiev", "Kiev"],
               ["implacable", "Implacable"],
+              ["cdg", "Charles de Gaulle"],
             ],
             (v) => (u.carrier = v),
           ),

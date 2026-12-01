@@ -25,6 +25,12 @@ export const CATS: Partial<Record<CarrierId, { x: number; z: number; dir: [numbe
     { x: -11, z: 58, dir: [0, 1], len: 94 },
     { x: 11, z: 58, dir: [0, 1], len: 94 },
   ],
+  // (the Charles de Gaulle's two C-13-3 — 75 m strokes —: one forward of its island along the bow, one in its angled deck's waist, angled
+  // with it)
+  cdg: [
+    { x: -3, z: 50, dir: [0, 1], len: 73 },
+    { x: 14, z: -15, dir: [Math.sin((8.3 * Math.PI) / 180), Math.cos((8.3 * Math.PI) / 180)], len: 73 },
+  ],
 };
 export const CAT_END = 72;
 

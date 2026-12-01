@@ -78,4 +78,11 @@ export default {
   "on the ground": "au sol",
   "The aircraft": "L'avion",
   "crashed {0} km away": "écrasé à {0} km",
+  // ---- carriers as approaches (W7 — controller/ils.ts, ui/approach-wheel.ts)
+  "{0}: no carrier landing in this aircraft": "{0} : pas d'appontage avec cet appareil",
+  "{0}: not at sea here": "{0} : pas en mer ici",
+  "{0}: inbound, {1} km — the recovery by instruments within 35 km": "{0} : en route, {1} km — l'approche aux instruments à moins de 35 km",
+  "{0}: vertical landing on its deck": "{0} : appontage vertical sur son pont",
+  "{0}: carrier approach by instruments (Case III)": "{0} : approche aux instruments du porte-avions (Cas III)",
+  "a carrier at sea — its recovery by instruments (Case III)": "un porte-avions en mer — son approche aux instruments (Cas III)",
 };

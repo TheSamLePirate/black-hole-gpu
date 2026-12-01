@@ -15,6 +15,8 @@ export const VL_SPOT: Record<CarrierId, [number, number]> = {
   ford: [10, -40],
   kiev: [-4, -95],
   implacable: [0, -55],
+  // (the Charles de Gaulle: aft of its island, starboard of the angled deck's axis)
+  cdg: [-14, -40],
 };
 
 /** The recovery's figures: the gate astern on its port quarter (out [m] to port, back [m] astern, its height
@@ -113,6 +115,8 @@ export const STO_LANE: Record<CarrierId, [number, number]> = {
   ford: [10, -60],
   kiev: [4, -105],
   implacable: [3, -90],
+  // (the Charles de Gaulle: along its bow catapult's lane, aft of it)
+  cdg: [-3, -20],
 };
 
 /** The F-35B's short take-off from a deck (STO): the lift fan's conversion braked; the run, the nozzle aft (all

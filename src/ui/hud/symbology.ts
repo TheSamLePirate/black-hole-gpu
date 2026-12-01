@@ -7,6 +7,7 @@
 // axes Info.S): at infinity, so right from any mount. In the views from outside the ship only the
 // markers and their arrows are drawn (the instruments belong to the pilot's seat and the chase).
 
+import { f35Variant } from "../../f35/variant";
 import type { Settings } from "../../settings";
 import type { FutureView, RunwayView } from "../../controls";
 import { COL, FONT, MONO, marker } from "../hudkit";
@@ -3581,7 +3582,7 @@ function drawAvionics(
   ctx.strokeStyle = G(0.35);
   ctx.lineWidth = 1 * dpr;
   ctx.strokeRect(x - 8 * dpr, y - 16 * dpr, w + 16 * dpr, h + 4 * dpr);
-  text("F-35B · AVIONICS", x, y - 4 * dpr, G(0.7), 10, "left", true);
+  text(`F-35${f35Variant()} · AVIONICS`, x, y - 4 * dpr, G(0.7), 10, "left", true);
   y += lh;
   for (const l of lines) l();
 }

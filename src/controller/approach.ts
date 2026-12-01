@@ -5,6 +5,7 @@
 // nearest ahead; its end and approach the one picked (game/approach-choice.ts) — the reason said.
 // (Its methods, out of controls.ts: installed on its prototype — `this` the controller.)
 
+import { CARRIER, carrierByCode } from "../game/carrier";
 import { type Asker, type Choice, chooseApproach, chooseField, type Wind } from "../game/approach-choice";
 import { fromRunway, glideClearance, glideHeight, type IlsRunway, runwayId } from "../game/ils";
 import { RUNWAY_LENGTH, reciprocal, type Site, SITES } from "../game/sites";
@@ -174,6 +175,14 @@ function approachSelect(this: CameraController, sel: Partial<ApproachSel>, by = 
   // (another approach: its transition back to « auto » unless given with it)
   if (sel.via === undefined && (next.approach !== this.approachSel.approach || next.field !== this.approachSel.field)) next.via = "auto";
   next.via ??= "auto";
+  // (a carrier at sea — W7 —: its recovery's own approach, by instruments; no runway, no procedure to pick)
+  const cv = next.field !== "auto" ? carrierByCode(next.field) : null;
+  if (cv) {
+    this.approachSel = { ...AUTO_SEL, field: CARRIER[cv].code };
+    this.approachGen++;
+    const what = tf("{0}: carrier approach by instruments (Case III)", CARRIER[cv].name);
+    return by ? tf("Approach: {0} ({1})", what, by) : tf("Approach: {0}", what);
+  }
   if (next.field !== "auto") {
     const f = fieldNamed(next.field, () => this.approachSelect(sel, by));
     if (f === "loading") return tf("Approach: {0} — its data coming", next.field);
@@ -263,10 +272,19 @@ function approachPreview(
 
 /** The airfields an approach could go to now (the wheel's « Airfield »): the plan's destination, the one selected, the nearest
  *  ahead (5 at most) — each once, with why and its distance [m]. */
-function approachFields(this: CameraController): { code: string; name: string; why: "plan" | "selected" | "ahead"; dist: number }[] {
+function approachFields(
+  this: CameraController,
+): { code: string; name: string; why: "plan" | "selected" | "ahead" | "carrier"; dist: number }[] {
   const asker = askerOf(this);
   if (!asker) return [];
-  const out: { code: string; name: string; why: "plan" | "selected" | "ahead"; dist: number }[] = [];
+  const out: { code: string; name: string; why: "plan" | "selected" | "ahead" | "carrier"; dist: number }[] = [];
+  // (the carriers at sea within 150 km — PLAN-GUERRE-AAA W7, Sam: « les porte-avions doivent aussi être sélectionnables comme piste
+  // d'atterrissage, approche aux instruments » —: their approach the recovery's, its Case III by instruments; first, the nearest)
+  for (const c of this.carrierNow?.() ?? []) {
+    const d = wgs84Inverse(asker.lat, asker.lon, c.P.lat, c.P.lon).d;
+    if (d < 150_000) out.push({ code: CARRIER[c.sp.kind].code, name: CARRIER[c.sp.kind].name, why: "carrier", dist: d });
+  }
+  out.sort((a, b) => a.dist - b.dist);
   const add = (f: Airfield | null, why: "plan" | "selected" | "ahead") => {
     const code = f ? f.icao || f.ident : "";
     if (!f || !code || out.some((x) => x.code === code)) return;
@@ -308,6 +326,8 @@ function pick(
   let f: Airfield | null = null,
     fieldWhy = "named";
   const named = o.name ?? (S.field !== "auto" ? S.field : c.nav.route?.wps.at(-1)?.field?.icao);
+  if (named && carrierByCode(named))
+    return { say: tf("{0}: carrier approach by instruments (Case III)", CARRIER[carrierByCode(named)!].name) };
   if (named) {
     const x = fieldNamed(named, ready);
     if (x === "loading") return "loading";

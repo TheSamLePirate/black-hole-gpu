@@ -8,7 +8,8 @@
 //     other part flat in its material's mean colour (material 90, the colour in its UV);
 //   - its top surface as a height map a metre a cell (DECK: its flight deck, island, guns — what the gear meets and
 //     the craft hits).
-//   bun scripts/build-carriers.ts <dir of the GLBs> (ford.glb, kiev.glb, implacable.glb and their .colours.json)
+//   bun scripts/build-carriers.ts <dir of the GLBs> [ids…] (ford.glb, kiev.glb, implacable.glb, cdg.glb and their .colours.json; the
+//   ids given: those alone — the others' GLBs need not be there)
 
 const dir = process.argv[2] ?? "/tmp/models";
 const out = "assets/carriers";
@@ -29,6 +30,9 @@ const CARRIERS = [
     maps: ["bsa008_implacable_1945_deckhouse_a", "bsa008_implacable_1945_a"],
     layer: 5,
   },
+  // (the Charles de Gaulle — PLAN-GUERRE-AAA W7: 261.5 m, its flight deck some 16 m over its waterline; its FBX's map not embedded — the
+  // supplied diffuse given beside: `mapFiles`, in the zip's source/)
+  { id: "cdg", len: 261.5, freeboard: 16, bow: 1, maps: ["Charles De gulles"], layer: 7, mapFiles: ["CHarles de gulllis diffuse.jpg"] },
 ] as const;
 /** a material drawn translucent in its model (railings, nets): left out */
 const DROP_BLEND = true;
@@ -83,7 +87,9 @@ function write(name: string, m: Mesh) {
   );
 }
 
+const only = process.argv.slice(3);
 for (const C of CARRIERS) {
+  if (only.length && !only.includes(C.id)) continue;
   const buf = await Bun.file(`${dir}/${C.id}.glb`).arrayBuffer();
   const colours = (await Bun.file(`${dir}/${C.id}.colours.json`).json()) as Record<string, [number, number, number]>;
   const dv = new DataView(buf);
@@ -115,6 +121,12 @@ for (const C of CARRIERS) {
   };
   // the maps: from the GLB's images, at 2048²
   for (let k = 0; k < C.maps.length; k++) {
+    // (a map supplied beside the model — not in its GLB —: taken from the GLBs' directory)
+    const ext = "mapFiles" in C ? C.mapFiles[k] : undefined;
+    if (ext) {
+      await Bun.$`sips -s format jpeg -s formatOptions 85 -z 2048 2048 ${`${dir}/${ext}`} --out ${`${out}/${C.id}-${k}.jpg`}`.quiet();
+      continue;
+    }
     const mi = J.materials.findIndex((_: unknown, i: number) => layerOf(i) === C.layer + k);
     const t = J.materials[mi].pbrMetallicRoughness.baseColorTexture.index;
     const im = J.images[J.textures[t].source];

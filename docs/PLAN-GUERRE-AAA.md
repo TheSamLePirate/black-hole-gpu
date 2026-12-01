@@ -175,6 +175,18 @@ Chaque lot (mode normal) : tests unitaires du code touché, `tsc`, Biome, `check
   `war-dogfight` sur kerr-mini (2 contre 2 IA, temps réel, film). **Limites** : la visée — peu de touches au canon en deux minutes, les
   victoires surtout aux AIM-9X ; le joueur n'est pas piloté par l'IA dans l'e2e (il observe) ; coût CPU non mesuré.
 
+- **W7a (1ᵉʳ déc.)** — le *Charles de Gaulle* (R91), premier sous-lot du théâtre France : maillage fourni par Sam converti
+  (`scripts/build-carriers.ts` — entrée `cdg`, carte externe ; `assets/carriers/cdg.bin` 3 387 triangles, `cdg-0.jpg`, `cdg.deck.bin`, LFS),
+  matériau 87 ; sa zone d'appontage (piste oblique 8,3°, trois brins, la lentille à bâbord), ses deux catapultes, son point d'appontage
+  vertical et sa voie de décollage court relevés sur la carte du pont. **Demande de Sam pendant le lot** : « les porte-avions
+  sélectionnables comme piste d'atterrissage, approche aux instruments ILS » — un porte-avions en mer à moins de 150 km est en tête des
+  terrains de l'approche (code `R91`, `CVN78`…, `carrierByCode`), choisi comme un terrain (`approachSelect`), armé par `ilsStart` /
+  F7 : sa récupération aux instruments (Case III du F-35C, appontage vertical du B, refus en A320), au-delà de 35 km l'autopilote y vole
+  d'abord (`cvTransit`, angels 6). Vérifié : e2e `war-cdg` sur kerr-mini (20261201-193553, 5/5 — catapulte 99 m et +14,5 m/s ; brin 1
+  « Fair » ; le B posé sur le pont ; R91 choisi à 45 km, Case III engagée à 35,0 km). Le titre du pavé avionique du HUD et du PCD
+  dit enfin la variante (« F-35B » en dur avant). **Limites** : la Case III n'est pas volée jusqu'aux brins depuis 35 km par l'e2e ;
+  coût GPU de la couche de carte ajoutée (≈ 21 Mio calculés) non mesuré. **Suite** : W7b (cibles au sol, convois, frégates).
+
 ## 5. Risques et limites connus
 
 - **Coût CPU** : chaque membre IA est un point matériel (pas un JSBSim complet) ; le modèle complet est réservé à l'appareil

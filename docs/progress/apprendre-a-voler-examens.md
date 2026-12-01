@@ -230,3 +230,11 @@ Canjuers : posé au sol, le débriefing d'éjection. **Ouvert** : la poignée pa
 Leçon 16 nouvelle (VOL-AVIONS partie I, apprendre-avions.html `#l16`) avec PLAN-GUERRE-AAA W6. Ce qu'elle dit des agresseurs et des ailiers
 est vérifié par `war-dogfight.e2e.test.ts` (kerr-mini) et `tests/bfm.test.ts`. **Ouvert** : ses conseils au pilote (vitesse, couper à
 l'intérieur) ne sont pas volés par un e2e — le joueur n'y est pas piloté.
+
+## 2026-12-01 — Avions, leçon 8 : le porte-avions comme terrain d'approche aux instruments (écrite et volée par son e2e)
+
+Ajout à la leçon 8 (VOL-AVIONS partie I, apprendre-avions.html `#l8`) avec PLAN-GUERRE-AAA W7 : le porte-avions dans les terrains de
+l'approche, la récupération Case III armée par l'approche, le transit au-delà de 35 km. Volé par `war-cdg.e2e.test.ts` (kerr-mini,
+20261201-193553) : R91 premier des terrains (45 km), choisi, armé « inbound, 45 km », Case III engagée à 35,0 km. **Ouvert** : la Case III
+n'est pas volée jusqu'aux brins depuis 35 km dans cet e2e (les brins le sont depuis une finale à 2,5 km, brin 1, « Fair ») ; le B par
+l'approche n'est pas volé.

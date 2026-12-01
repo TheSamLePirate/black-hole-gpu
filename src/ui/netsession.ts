@@ -580,7 +580,7 @@ export class NetSession {
           if (!Array.isArray(list)) return;
           const cam = this.d.camera;
           const ok = (x: CarrierSpawn) =>
-            ["ford", "kiev", "implacable"].includes(x?.kind) &&
+            ["ford", "kiev", "implacable", "cdg"].includes(x?.kind) &&
             [x.lat, x.lon, x.heading, x.speed, x.t0, x.seed].every((v) => Number.isFinite(v));
           const mine = new Map((cam.carriers ?? []).map((x) => [x.kind, x]));
           for (const x of (list as CarrierSpawn[]).filter(ok).slice(0, 3)) {

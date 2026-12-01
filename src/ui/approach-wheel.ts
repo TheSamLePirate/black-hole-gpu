@@ -65,7 +65,7 @@ export function approachWheel(H: ApproachWheelHost): WheelItem {
           (x): WheelItem => ({
             label: both(`${x.code} · ${u.fDist(x.dist, 0)}`),
             hint: both(
-              `${x.name} — ${x.why === "plan" ? t("the plan's destination") : x.why === "selected" ? t("selected") : t("the nearest ahead")}`,
+              `${x.name} — ${x.why === "plan" ? t("the plan's destination") : x.why === "selected" ? t("selected") : x.why === "carrier" ? t("a carrier at sea — its recovery by instruments (Case III)") : t("the nearest ahead")}`,
             ),
             on: S.field === x.code,
             run: sel({ field: x.code }),

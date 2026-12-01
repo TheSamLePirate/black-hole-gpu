@@ -5,6 +5,7 @@
 // flight controls (the surfaces as they stand), the engine, the fuel, the STOVL, the navigation, the standby
 // attitude, the checklists. Pure drawing from a PcdData — no state of the flight read here.
 
+import { f35Variant } from "./variant";
 import { drawApproach, type MapApproach } from "../world/approach-draw";
 import { drawFields } from "../world/runwaydraw";
 import { type Airfield, fieldShown } from "../world/runways";
@@ -982,7 +983,7 @@ export class Pcd {
     const hh = String(d.time.getUTCHours()).padStart(2, "0"),
       mm = String(d.time.getUTCMinutes()).padStart(2, "0"),
       ss = String(d.time.getUTCSeconds()).padStart(2, "0");
-    this.text(`F-35B`, 48, TOP / 2, C.cyan, 28, "left", true);
+    this.text(`F-35${f35Variant()}`, 48, TOP / 2, C.cyan, 28, "left", true);
     this.text(`${hh}:${mm}:${ss}Z`, 180, TOP / 2, C.white, 26);
     // (the warnings and cautions, the gravest first)
     const w = d.alerts.filter((a) => a.level !== "advisory").slice(0, 3);

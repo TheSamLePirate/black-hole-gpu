@@ -143,6 +143,8 @@ import cargoHullUrl from "../assets/traffic/cargo-hull.jpg";
 import cargoBridgeUrl from "../assets/traffic/cargo-bridge.jpg";
 import cargoBoxesUrl from "../assets/traffic/cargo-boxes.jpg";
 import fordUrl from "../assets/carriers/ford.bin";
+import cdgUrl from "../assets/carriers/cdg.bin";
+import cdg0Url from "../assets/carriers/cdg-0.jpg";
 import kievUrl from "../assets/carriers/kiev.bin";
 import implacableUrl from "../assets/carriers/implacable.bin";
 import ford0Url from "../assets/carriers/ford-0.jpg";
@@ -158,7 +160,7 @@ import implacable1Url from "../assets/carriers/implacable-1.jpg";
 export type AirlinerId = import("./game/airtypes").AirlinerMesh;
 export type ShipTypeId = "cargo" | "tanker" | "ferry" | "trawler" | "sailboat" | "frigate";
 /** The carriers (scripts/build-carriers.ts, docs/PLAN-AVIATION-AAA.md M2). */
-export type CarrierId = "ford" | "kiev" | "implacable";
+export type CarrierId = "ford" | "kiev" | "implacable" | "cdg";
 /** The air refuelling's (scripts/build-tanker.ts, game/aar.ts): the tanker, its hose and drogue, the F-35's probe, the
  *  pods' lights. */
 export type AarMeshId = "mrtt" | "drogue" | "probe" | "lamp-red" | "lamp-amber" | "lamp-green";
@@ -195,6 +197,7 @@ const TRAFFIC_MESHES: Record<TrafficMeshId, string> = {
   sailboat: sailboatUrl,
   frigate: frigateUrl,
   ford: fordUrl,
+  cdg: cdgUrl,
   kiev: kievUrl,
   implacable: implacableUrl,
   mrtt: mrttUrl,
@@ -238,7 +241,8 @@ const TRAFFIC_MESHES: Record<TrafficMeshId, string> = {
  *  (80–86), added with the first carrier drawn. */
 const TRAFFIC_MAPS = [a320MapUrl, crj900MapUrl, cargoHullUrl, cargoBridgeUrl, cargoBoxesUrl];
 const BOEING_MAPS = [b738Map, b777Map, b744Map];
-const CARRIER_MAPS = [ford0Url, ford1Url, ford2Url, kiev0Url, kiev1Url, implacable0Url, implacable1Url];
+// (their layers in this order: material 80 + the index — the Charles de Gaulle's 87, PLAN-GUERRE-AAA W7)
+const CARRIER_MAPS = [ford0Url, ford1Url, ford2Url, kiev0Url, kiev1Url, implacable0Url, implacable1Url, cdg0Url];
 /** The A320's liveries (assets/a320/liveries.json — scripts/build-a320-maps.py): its fuselage's paint (layer 0) and its
  *  engines' (layer 2's first cell). */
 export const A320_LIVERIES: Record<string, [string, string]> = {
@@ -249,7 +253,7 @@ export const A320_LIVERIES: Record<string, [string, string]> = {
   DAL: [liveryDal, liveryDalEng],
   AAL: [liveryAal, liveryAalEng],
 };
-const isCarrier = (id: ShipMeshId): id is CarrierId => id === "ford" || id === "kiev" || id === "implacable";
+const isCarrier = (id: ShipMeshId): id is CarrierId => id === "ford" || id === "kiev" || id === "implacable" || id === "cdg";
 const isTraffic = (id: ShipMeshId): id is TrafficMeshId => id in TRAFFIC_MESHES;
 import { jetLevel } from "./jets";
 import { cross, dot, sub } from "./math/vec3";
@@ -2358,6 +2362,7 @@ export class ShipRenderer {
       ford: 11,
       kiev: 12,
       implacable: 13,
+      cdg: 25,
       frigate: 14,
       mrtt: 15,
       drogue: 16,

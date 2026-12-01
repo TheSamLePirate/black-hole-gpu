@@ -41,6 +41,7 @@ import type { CameraController } from "../controls";
 import fordDeckUrl from "../../assets/carriers/ford.deck.bin";
 import kievDeckUrl from "../../assets/carriers/kiev.deck.bin";
 import implacableDeckUrl from "../../assets/carriers/implacable.deck.bin";
+import cdgDeckUrl from "../../assets/carriers/cdg.deck.bin";
 
 declare module "../controls" {
   interface CameraController {
@@ -58,7 +59,7 @@ declare module "../controls" {
   }
 }
 
-const DECK_URLS: Record<CarrierId, string> = { ford: fordDeckUrl, kiev: kievDeckUrl, implacable: implacableDeckUrl };
+const DECK_URLS: Record<CarrierId, string> = { ford: fordDeckUrl, kiev: kievDeckUrl, implacable: implacableDeckUrl, cdg: cdgDeckUrl };
 /** the decks' maps, loaded with their first carrier (a test's own getter) */
 const decks = new Map<CarrierId, DeckMap>();
 const loading = new Set<CarrierId>();

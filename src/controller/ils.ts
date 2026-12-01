@@ -4,6 +4,8 @@
 // only shown (the stick taken: the needles stay); its calls; its grade. The arrival's and departure's fixes for a
 // flight plan, and its end: the approach engaged as the plan reaches its runway.
 // (Its methods, out of controls.ts: installed on its prototype — `this` the controller.)
+import { frameNow } from "../frameclock";
+import { CARRIER, carrierByCode } from "../game/carrier";
 import { fieldCached } from "../world/runways";
 import { groundJoinMsl, groundMsl, sayResolved } from "./approach";
 import { worldRunwaySites, worldSite } from "../world/fieldsite";
@@ -45,6 +47,8 @@ declare module "../controls" {
     ilsOff: typeof ilsOff;
     ilsJet: typeof ilsJet;
     ilsFrame: typeof ilsFrame;
+    /** inbound to a carrier chosen beyond its recovery's reach (W7): its kind, the last steer [ms] */
+    cvTransit?: { kind: import("../game/carrier").CarrierId; at: number } | null;
     ilsInfo: typeof ilsInfo;
     ilsClear: typeof ilsClear;
     ilsGoAround: typeof ilsGoAround;
@@ -187,6 +191,25 @@ function ilsStart(
   if (!isAircraft(fleet.active)) return t("ILS: the F-35, the A320");
   const g = this.geoNow();
   if (!g || this.rolling || this.ourLanded) return t("ILS: in the air");
+  // (a carrier chosen — its code or name, or the approach's selection (PLAN-GUERRE-AAA W7: « les porte-avions sélectionnables comme piste
+  // d'atterrissage, approche aux instruments ») —: its recovery — the F-35C's by instruments, Case III (marshal, penetration, the final
+  // on the ball, the wires); the F-35B's vertical landing on its deck; none for the A320)
+  const cv = carrierByCode(name ?? (this.approachSel.field !== "auto" ? this.approachSel.field : null));
+  if (cv) {
+    const nm = CARRIER[cv].name;
+    if (fleet.active !== "f35") return tf("{0}: no carrier landing in this aircraft", nm);
+    if (!this.carrierNow().some((c) => c.sp.kind === cv)) return tf("{0}: not at sea here", nm);
+    // (far — over 35 km —: flown to it first, angels 6, the recovery taken over within reach — ilsFrame's)
+    const o = this.netOwn();
+    const c = this.carrierNow().find((x) => x.sp.kind === cv)!;
+    const d = o ? Math.hypot(...[0, 1, 2].map((k) => c.P.p[k]! - o.p[k]!)) : 0;
+    if (d > 35_000) {
+      this.cvTransit = { kind: cv, at: 0 };
+      return tf("{0}: inbound, {1} km — the recovery by instruments within 35 km", nm, Math.round(d / 1000));
+    }
+    if (this.s.f35Variant === "B") return this.deckLand(cv) ?? tf("{0}: vertical landing on its deck", nm);
+    return this.trapLand(cv, { case: "III" }) ?? tf("{0}: carrier approach by instruments (Case III)", nm);
+  }
   // (the approach chosen — PLAN-APPROCHES AP1, controller/approach.ts —: the field selected, else the plan's destination, else the
   // nearest ahead; its end and approach selected or picked by the wind, the aid and the way in. Before 15 Nov 2026: the nearest
   // field's longest runway, its first end in fair weather — from the other side, flown over and turned back)
@@ -422,6 +445,34 @@ function ilsJet(this: CameraController, inp: PilotInput): { gamma: number; bank:
 /** A frame of the approach outside the jet's step: the flare's throttle cut, on the wheels the rollout braked to a
  *  stop (the throttle at 0 sets the brakes), its end graded. */
 function ilsFrame(this: CameraController) {
+  // (inbound to a carrier chosen far — W7 —: its bearing flown at angels 6, each second; within 35 km, its recovery)
+  const T = this.cvTransit;
+  if (T) {
+    const c = this.carrierNow().find((x) => x.sp.kind === T.kind);
+    const o = this.netOwn();
+    if (!c || !o || this.rolling || this.ourLanded) this.cvTransit = null;
+    else {
+      const d = Math.hypot(...[0, 1, 2].map((k) => c.P.p[k]! - o.p[k]!));
+      if (d < 35_000) {
+        this.cvTransit = null;
+        const said = this.s.f35Variant === "B" ? this.deckLand(T.kind) : this.trapLand(T.kind, { case: "III" });
+        if (said) this.onPilotMessage?.(said);
+      } else if (frameNow() - T.at > 1000) {
+        T.at = frameNow();
+        const g = this.geoNow();
+        if (g) {
+          const la1 = (g.lat * Math.PI) / 180,
+            la2 = (c.P.lat * Math.PI) / 180,
+            dl = ((c.P.lon - g.lon) * Math.PI) / 180;
+          const brg = Math.atan2(
+            Math.sin(dl) * Math.cos(la2),
+            Math.cos(la1) * Math.sin(la2) - Math.sin(la1) * Math.cos(la2) * Math.cos(dl),
+          );
+          this.apSet({ ap: true, athr: true, hdg: brg, alt: 1830, spd: 200 });
+        }
+      }
+    }
+  }
   const R = this.ilsRun;
   if (!R) return;
   if (!isAircraft(fleet.active)) return this.ilsOff();

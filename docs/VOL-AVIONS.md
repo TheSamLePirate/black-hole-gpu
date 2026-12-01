@@ -445,6 +445,13 @@ l'appontage vertical (le long du bord, au-dessus du pont, descente), **U** le d�
 **F-35C** : **U** sur la catapulte (72 m/s en bout de course), **F7** pour l'appontage aux brins (pente 3,5° sur le
 porte-avions *Ford*, le « ball » de l'officier d'appontage, le brin arrête l'avion en 100 m à 4,5 g au plus).
 
+**Le porte-avions comme terrain d'approche aux instruments** (1ᵉʳ déc. 2026, PLAN-GUERRE-AAA W7) : un porte-avions en mer à moins
+de 150 km apparaît en tête des terrains de l'approche (roue d'approche › Terrain, son code : **R91** le *Charles de Gaulle*, **CVN78**
+le *Ford*), marqué « porte-avions en mer ». Le choisir puis armer l'approche (F7, ou la roue) engage sa récupération aux instruments :
+le **F-35C** en **Case III** (marshal, pénétration, finale sur le ball, les brins), le **F-35B** en appontage vertical ; refusée en A320.
+Au-delà de 35 km, l'autopilote y vole d'abord, cap sur le navire à 1 830 m (angels 6) et 200 m/s, et passe la main à la récupération
+à 35 km. Le *Charles de Gaulle* : 261,5 m, piste oblique à 8,3°, trois brins, deux catapultes (avant et sur la piste oblique).
+
 **Attention** : `carrierSpawn` pose le navire au niveau de la mer **4 km devant, où que l'on soit** (à Edwards, le
 pont serait sous le désert) : se placer d'abord en mer, ou `carrierSpawn("ford", { lat, lon })`. `deckLand` attend la
 carte du pont (« still loading ») : réessayer. L'état STOVL : `c.stovl.on`, `.conv` (0…1), `.hover`.
@@ -452,6 +459,8 @@ carte du pont (« still loading ») : réessayer. L'état STOVL : `c.stovl.on`, 
 **Par `__bh`** : `c.carrierSpawn("ford")` ; `c.carrierFinal("ford", 3500, 90)` ; `__bh.fleet.fuel.f35 = 1800`
 (assez léger pour le stationnaire) ; F-35B `c.deckLand("ford")` puis `c.deckLast` (`dx`, `dz`, `sink`, `grade`) ;
 F-35C (`__bh.settings.f35Variant = "C"`, une image plus tard) `c.catLaunch(0)`, `c.trapLand("ford")`, `c.trapLast`.
+Porte-avions par l'approche : `c.approachFields()` (`why: "carrier"`), `c.approachSelect({ field: "R91" })`, `c.ilsStart()` puis
+`c.cvTransit` (en route) et `c.trapRun.case === "III"` (récupération engagée).
 `c.stovlToggle()` hors porte-avions (sous 128 m/s).
 
 ## Leçon 9 — Naviguer : le plan de vol et la NAV

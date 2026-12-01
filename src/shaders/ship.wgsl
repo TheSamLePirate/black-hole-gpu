@@ -1277,7 +1277,7 @@ fn fs(in: VOut, @builtin(front_facing) front: bool) -> @location(0) vec4f {
     case 54u: { albedo = vec3f(0.16, 0.17, 0.18); metal = 0.0; rough = 0.55 + 0.15 * grime; coat = 0.1 * coat; }
     // the carriers (scripts/build-carriers.ts): their decks, hulls, islands on their maps (the traffic's array, after
     // its five layers); every other part flat, its colour in its UV (r, g packed in u — 0…255 each —, b in v)
-    case 80u, 81u, 82u, 83u, 84u, 85u, 86u: {
+    case 80u, 81u, 82u, 83u, 84u, 85u, 86u, 87u: {
       albedo = textureSampleGrad(trafficAlbedo, mapSamp, in.uv, 8 + i32(part) - 80, duvx, duvy).rgb;
       metal = 0.1;
       rough = 0.6 + 0.15 * grime;

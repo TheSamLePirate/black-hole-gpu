@@ -8,15 +8,29 @@ import { geodeticToCart, WGS84_A, WGS84_F } from "../system/ellipsoid";
 import { shipMotion } from "./shiptypes";
 import { geoidN } from "../system/geoid-grid";
 
-export type CarrierId = "ford" | "kiev" | "implacable";
+export type CarrierId = "ford" | "kiev" | "implacable" | "cdg";
 
 /** Each carrier: its name, length and beam [m], its flight deck's height over its waterline [m], its speed into
  *  the wind [m/s], whether it launches with catapults and recovers on wires (else: vertical landings, short take-offs). */
-export const CARRIER: Record<CarrierId, { name: string; len: number; beam: number; deck: number; speed: number; cats: boolean }> = {
-  ford: { name: "USS Gerald R. Ford (CVN-78)", len: 333, beam: 78, deck: 18.5, speed: 14.4, cats: true },
-  kiev: { name: "Kiev", len: 273, beam: 53, deck: 15, speed: 13.4, cats: false },
-  implacable: { name: "HMS Implacable", len: 233.6, beam: 29, deck: 13, speed: 13.9, cats: false },
+export const CARRIER: Record<
+  CarrierId,
+  { name: string; code: string; len: number; beam: number; deck: number; speed: number; cats: boolean }
+> = {
+  ford: { name: "USS Gerald R. Ford (CVN-78)", code: "CVN78", len: 333, beam: 78, deck: 18.5, speed: 14.4, cats: true },
+  kiev: { name: "Kiev", code: "KIEV", len: 273, beam: 53, deck: 15, speed: 13.4, cats: false },
+  implacable: { name: "HMS Implacable", code: "R86", len: 233.6, beam: 29, deck: 13, speed: 13.9, cats: false },
+  // (the French Navy's — PLAN-GUERRE-AAA W7: 261.5 m, 64.4 m over its deck, 27 kt; two C-13-3 steam catapults, three wires)
+  cdg: { name: "Charles de Gaulle (R91)", code: "R91", len: 261.5, beam: 64.4, deck: 16, speed: 13.9, cats: true },
 };
+
+/** A carrier by its code (« R91 », « CVN78 »: the approach's choice of a field — PLAN-GUERRE-AAA W7) or its name; null: none. */
+export function carrierByCode(code: string | null | undefined): CarrierId | null {
+  if (!code) return null;
+  const c = code.trim().toUpperCase().replace(/[\s-]/g, "");
+  for (const [k, v] of Object.entries(CARRIER) as [CarrierId, (typeof CARRIER)[CarrierId]][])
+    if (v.code === c || k.toUpperCase() === c || v.name.toUpperCase().replace(/[\s-]/g, "").includes(c)) return k;
+  return null;
+}
 
 /**
  * A carrier's landing area (its ship frame [m]: x its port, z its bow, y over the waterline): its axis — from its
@@ -48,6 +62,21 @@ export const LANDING: Partial<Record<CarrierId, LandingArea>> = {
     aim: [4.0, -94],
     glide: 3.5,
     iflols: [38, 20, -60],
+  },
+  // (the Charles de Gaulle's — measured on its model's deck map, scripts/build-carriers.ts: the stern ramp near its centreline, the angled
+  // deck 8.3° to port, three wires 50 to 74 m up from the ramp, the optical landing aid on the port side abeam them)
+  cdg: {
+    ramp: [-2, -128],
+    angle: 8.3,
+    half: 13,
+    wires: [
+      [5.3, -78],
+      [7.05, -66],
+      [8.8, -54],
+    ],
+    aim: [6.2, -72],
+    glide: 3.5,
+    iflols: [33, 17.5, -70],
   },
 };
 
