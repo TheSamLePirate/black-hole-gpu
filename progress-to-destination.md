@@ -83,6 +83,19 @@ l'état d'une mission ou d'un combat **non sauvé, dit** ; le réseau **« entre
 
 ## Journal
 
+### 2026-12-02 00:55 UTC — Le combat dans le visualiseur 3D du Flight Lab ; l'horloge du rejeu monotone
+
+- Contribution à la destination : outillage de vérification (§19 — voir un combat comme il s'est déroulé, en direct et après coup) ;
+  demande de Sam pendant W9.
+- Réalisé : `fight` dans le sampler (`tests/flight/lib/sampler.ts` : appareils et unités, missiles, leurres, obus, explosions) ; le
+  constructeur de rejeu en tire des traces (`cbt:`, `msl:`, rôle et camp) et les effets de chaque instant (`tests/flight/lib/replay.ts`) ;
+  le visualiseur les dessine par camp, avec une légende commune (`scripts/dashboard/ui/replay.ts`) ; horloge du rejeu monotone (une date
+  réglée en vol cassait l'ordre des échantillons) ; `?t=` et `?d=` dans l'adresse ; tests `flight-replay` (4) ; FLIGHTLAB.md.
+- Preuves : tsc, Biome, unitaires ; **observé** : le rejeu de `war-cargo` (20261202-003517, 340 échantillons, 2 bandits, 8 missiles, 75
+  instants d'effets) dans une instance du tableau de bord, capture `docs/progress/guerre/w9/replay-combat.jpg`. Les e2e lancés sur le
+  mini n'ont toujours pas de direct (leur télémétrie revient à la fin du job) — le direct ne vaut que pour les campagnes du Flight Lab.
+- Suite : W9b (bombardier, camps).
+
 ### 2026-12-02 00:35 UTC — Mode Guerre AAA : W9a, le cargo escorté ; le canon et les leurres de l'IA corrigés
 
 - Contribution à la destination : expérience complète (§19 — une escorte jouable de bout en bout, des combats justes) ; jalon W9 du

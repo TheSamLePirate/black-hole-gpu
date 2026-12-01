@@ -23,10 +23,12 @@ interface Frame {
     vis?: Record<string, number> | null;
   }[];
   vis?: Record<string, number | boolean> | null;
+  /** the fight's effects now (W9): decoys, rounds, explosions */
+  fx?: { flares: V3[]; chaff: V3[]; rounds: { p: V3; red: boolean }[]; booms: { p: V3; size: number }[] } | null;
 }
 interface Replay {
   origin: { lat: number; lon: number; h: number } | null;
-  crafts: { id: string; name: string; types: string[] }[];
+  crafts: { id: string; name: string; types: string[]; role?: "fight" | "ground" | "missile"; side?: string }[];
   frames: Frame[];
   events: { t: number; kind: string; text: string }[];
   bounds: { min: V3; max: V3 } | null;
@@ -176,7 +178,20 @@ function build(root: HTMLElement, R: Replay, o: { dir?: string; live?: boolean }
   const F = R.frames;
   const T0 = F[0]!.t;
   let T1 = F.at(-1)!.t;
-  const colour = new Map(R.crafts.map((c, k) => [c.id, COLORS[k % COLORS.length]!]));
+  // (the fight's by their side — W9: theirs red, ours blue, the neutral grey; our missiles cyan, theirs orange —, the fleet's by turn)
+  const sideColour = (c: Replay["crafts"][number]) =>
+    c.role === "missile"
+      ? c.side === "friend"
+        ? "#5fd0ff"
+        : "#ff9a4a"
+      : c.side === "friend"
+        ? "#7aa2ff"
+        : c.side === "neutral"
+          ? "#b8bcc8"
+          : "#ff5d6c";
+  let turn = 0;
+  const colourOf = (c: Replay["crafts"][number]) => (c.role ? sideColour(c) : COLORS[turn++ % COLORS.length]!);
+  const colour = new Map(R.crafts.map((c) => [c.id, colourOf(c)]));
   // the head: the title, play, the speed, follow, the text for an LLM
   const head = tag("div", "row");
   head.style.gap = "8px";
@@ -207,10 +222,29 @@ function build(root: HTMLElement, R: Replay, o: { dir?: string; live?: boolean }
   const drawLegend = () => {
     legend.replaceChildren();
     for (const c of R.crafts) {
-      if (!colour.has(c.id)) colour.set(c.id, COLORS[colour.size % COLORS.length]!);
-      const s = tag("span", "", `● ${c.id === "you" ? "pilot" : c.id} (${c.types.join("→")})  `);
+      if (!colour.has(c.id)) colour.set(c.id, colourOf(c));
+      // (the fight's missiles: one line for all, below — not one each)
+      if (c.role === "missile") continue;
+      const s = tag(
+        "span",
+        "",
+        `${c.role === "ground" ? "■" : "●"} ${c.id === "you" ? "pilot" : c.role ? c.name : c.id} (${c.types.join("→")})  `,
+      );
       s.style.color = colour.get(c.id)!;
       legend.append(s);
+    }
+    if (R.crafts.some((c) => c.role === "missile") || F.some((Fr) => Fr.fx)) {
+      for (const [txt, col] of [
+        ["— our missiles", "#5fd0ff"],
+        ["— theirs", "#ff9a4a"],
+        ["• flares", "#ffcf5a"],
+        ["• chaff", "#c9ced8"],
+        ["✸ hits", "#ff7b3a"],
+      ] as const) {
+        const s = tag("span", "", `${txt}  `);
+        s.style.color = col;
+        legend.append(s);
+      }
     }
   };
   drawLegend();
@@ -279,8 +313,18 @@ function build(root: HTMLElement, R: Replay, o: { dir?: string; live?: boolean }
   const B = { min: [...R.bounds!.min] as V3, max: [...R.bounds!.max] as V3 };
   let centre: V3 = [(B.min[0] + B.max[0]) / 2, (B.min[1] + B.max[1]) / 2, (B.min[2] + B.max[2]) / 2];
   let span = Math.max(B.max[0] - B.min[0], B.max[1] - B.min[1], 400);
-  const cam = { yaw: -35, pitch: 28, dist: Math.max(600, span * 0.18), pan: [0, 0, 0] as V3 };
-  let t = T0;
+  // (?d=<m>: the view's distance asked with the moment — a fight's few kilometres in a flight of hundreds)
+  const askedD = Number(new URL(location.href).searchParams.get("d"));
+  const cam = {
+    yaw: -35,
+    pitch: 28,
+    dist: Number.isFinite(askedD) && askedD > 50 ? askedD : Math.max(600, span * 0.18),
+    pan: [0, 0, 0] as V3,
+  };
+  // (a moment asked in the page's address — ?t=<s>: a link to a moment of the flight, a capture of it)
+  const asked = Number(new URL(location.href).searchParams.get("t"));
+  let t = Number.isFinite(asked) && asked > T0 ? Math.min(asked, T1) : T0;
+  slider.value = String(t);
   let playing = false;
   let floor = B.min[2] - 60;
 
@@ -354,10 +398,11 @@ function build(root: HTMLElement, R: Replay, o: { dir?: string; live?: boolean }
     // each craft's track: flown (bright) up to now, to come (faint)
     for (const c of R.crafts) {
       const col = colour.get(c.id)!;
-      for (const past of [false, true]) {
+      const msl = c.role === "missile";
+      for (const past of msl ? [true] : [false, true]) {
         g.strokeStyle = col;
         g.globalAlpha = past ? 0.95 : 0.22;
-        g.lineWidth = past ? 2 : 1;
+        g.lineWidth = msl ? 1.2 : past ? 2 : 1;
         g.beginPath();
         let pen = false;
         for (const Fr of F) {
@@ -382,6 +427,20 @@ function build(root: HTMLElement, R: Replay, o: { dir?: string; live?: boolean }
       const p = P(pos),
         pf = P([pos[0], pos[1], floor]);
       if (!p) continue;
+      // (a missile now: its head, a dot; a ground unit: a square, its name)
+      if (msl || c.role === "ground") {
+        g.fillStyle = a[7] ? col : "#ff5d6c";
+        if (msl) {
+          g.beginPath();
+          g.arc(p[0], p[1], 3, 0, Math.PI * 2);
+          g.fill();
+        } else {
+          g.fillRect(p[0] - 4, p[1] - 4, 8, 8);
+          g.font = "11px sans-serif";
+          g.fillText(`${c.name}${a[7] ? "" : " (destroyed)"}`, p[0] + 7, p[1] - 6);
+        }
+        continue;
+      }
       if (pf) {
         g.strokeStyle = col;
         g.globalAlpha = 0.35;
@@ -424,6 +483,33 @@ function build(root: HTMLElement, R: Replay, o: { dir?: string; live?: boolean }
       const name = c.id === "you" ? `pilot · ${String(F[frameAt(F, t).i]!.info.vessel ?? "")}` : c.name;
       g.fillText(`${name}${a[7] ? "" : " (down)"}`, p[0] + 8, p[1] - 8);
     }
+    drawFx(g, P, Z);
+  };
+
+  /** The fight's effects at t (W9): its flares and chaff burning, the rounds in the air, its explosions — the sample's at or before t. */
+  const drawFx = (g: CanvasRenderingContext2D, P: (q: V3) => [number, number] | null, Z: (q: V3) => V3) => {
+    const X = F[frameAt(F, t).i]?.fx;
+    if (!X) return;
+    const dot = (q: V3, r: number, col: string) => {
+      const p = P(Z(q));
+      if (!p) return;
+      g.fillStyle = col;
+      g.beginPath();
+      g.arc(p[0], p[1], r, 0, Math.PI * 2);
+      g.fill();
+    };
+    for (const q of X.flares) dot(q, 2.6, "#ffcf5a");
+    for (const q of X.chaff) dot(q, 2, "#c9ced8");
+    for (const r of X.rounds) dot(r.p, 1.4, r.red ? "#ff7b6b" : "#9fd4ff");
+    for (const b of X.booms) {
+      const p = P(Z(b.p));
+      if (!p) continue;
+      g.strokeStyle = "#ff7b3a";
+      g.lineWidth = 2;
+      g.beginPath();
+      g.arc(p[0], p[1], 6 + 4 * b.size, 0, Math.PI * 2);
+      g.stroke();
+    }
   };
 
   /** The readings at t: the pilot's instruments, each craft's place, heading, speed; the fleet's places held. */
@@ -452,6 +538,8 @@ function build(root: HTMLElement, R: Replay, o: { dir?: string; live?: boolean }
       ["frame", `${I.fps ?? "?"} fps · GPU ${I.gpuMs ?? "?"} ms`],
     ];
     for (const c of R.crafts) {
+      // (the missiles drawn, not listed: a fight fires dozens)
+      if (c.role === "missile") continue;
       const a = craftAt(F, c.id, t);
       if (!a) continue;
       const m = Fr.fleet.find((w) => `wing:${w.k}` === c.id);

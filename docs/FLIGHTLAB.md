@@ -101,6 +101,18 @@ vol ; un visualisateur avec toutes les données pour vérifier les vols plus fac
   événements nouveaux seulement ; `/api/flight/live-replay` ; par SSH pour le mini) ; *live* garde l'instant affiché au dernier
   échantillon, décoché le curseur est libre ; un nouveau scénario repart de zéro. Les e2e lancés sur le mini n'ont pas de direct
   (leur télémétrie revient à la fin du job).
+- **Le combat** (Sam, 2 déc. 2026 : « tout le combat, les missiles, les flares… visibles en temps réel et historique dans le visualiseur
+  3D ») : le sampler enregistre `fight` — chaque appareil et unité du combat (pas nos ailiers, déjà dans `fleet` ; pas la doublure d'un
+  cargo), chaque missile en vol (son type, son camp), chaque leurre allumé (flares, paillettes), un obus sur trois (40 au plus) et les
+  explosions des deux dernières secondes, fixés à la Terre comme le jeu les dessine. Dans le visualiseur : les appareils ennemis en
+  rouge, amis en bleu, neutres en gris (`cbt:<id>`), les unités au sol en carrés, nos missiles en cyan et les leurs en orange (`msl:<id>`,
+  leur trace jusqu'à l'instant et leur tête), les flares en orange, les paillettes en argent, les obus en points, les coups en cercles ;
+  une légende commune pour les missiles et les effets. Direct et historique : le même constructeur (`buildReplay`).
+- **L'horloge du rejeu** : monotone depuis le 2 déc. 2026 — une date réglée en cours de vol (une mission, une scène) faisait reculer ou
+  sauter le temps simulé de jours, les échantillons hors d'ordre et le curseur inutilisable ; un tel saut prend désormais le pas de
+  l'horloge murale, les événements recalés sur l'échantillon le plus proche.
+- **Un instant par l'adresse** : `?t=<s>&d=<m>` ouvre le rejeu à cet instant et à cette distance de vue (un lien vers un moment, une
+  capture d'un combat de quelques kilomètres dans un vol de centaines).
 
 ## Les graphiques (`report.html`)
 

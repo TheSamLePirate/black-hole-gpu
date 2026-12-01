@@ -101,6 +101,23 @@ export const LAB_PAGE = `(() => {
         dmg: c.damageInfo(),
         // (an ejection — W5, controller/eject.ts ejectInfo —: its phase, the pilot's height and descent, the wreck)
         eject: c.ejectInfo() } : null; }),
+      // (the fight — Sam, 2 Dec 2026: « tout le combat, les missiles, les flares… visibles en temps réel et historique dans le visualiseur
+      // 3D » —: each craft and unit of it (not our own wingmen — the fleet's above —, not a member's stand-in drawn by the fleet), each
+      // missile in flight, each decoy burning, a share of the rounds (tracers), fixed to the Earth [m] as the game draws them)
+      fight: safe(() => { const C = c.combat; if (!C) return null; const W = C.world, E = (p) => W.earthOf(p).map((x) => r(x, 10)),
+        Ed = (v, at) => W.earthDirOf(v, at).map((x) => r(x, 1000)), Ev = (v, at) => W.earthDirOf(v, at).map((x) => r(x, 10)),
+        ground = (q) => !q.ai && q.kind !== "ship";
+        return {
+          targets: W.targets.filter((q) => q.peer === undefined && !q.proxy && !(q.fleetK !== undefined && !q.fleetDrawn) && (q.alive || W.t - q.diedAt < 30)).slice(0, 48)
+            .map((q) => ({ id: q.id, name: q.name, kind: q.kind, side: q.friendly ? "friend" : q.neutral ? "neutral" : "hostile", alive: !!q.alive,
+              p: E(ground(q) ? [q.p[0], q.p[1], W.groundExact(q.p[0], q.p[1])] : q.p), fwd: Ed(q.fwd, q.p), up: Ed(q.up ?? [0, 0, 1], q.p),
+              v: Ev(q.v, q.p) })),
+          missiles: W.missiles.filter((m) => m.alive && !m.remote).slice(0, 24).map((m) => ({ id: m.id, kind: m.kind, owner: m.owner,
+            p: E(m.p), v: Ev(m.v, m.p), target: m.target })),
+          decoys: W.decoys.slice(-40).map((d) => ({ kind: d.kind, p: E(d.p) })),
+          rounds: W.rounds.filter((x, k) => k % 3 === 0).slice(-40).map((x) => ({ owner: x.owner, aaa: !!x.aaa, p: E(x.p) })),
+          booms: (C.booms ?? []).filter((b) => C.t - b.t < 2).map((b) => ({ p: E(b.p), size: b.size })),
+        }; }),
       nodes: c.plan?.nodes?.length ?? 0,
       refine: safe(() => { const q = c.lastRefine; if (!q) return null; const n = q.result && q.result.node; return { role: q.role, at: r(q.at, 1), err: (q.result && q.result.error) || null, node: n ? { t: r(n.t, 1), dvMps: r(Math.hypot(...n.dv) * 299792458, 10), aim: n.aim ? { ok: n.aim.ok, passKm: r(n.aim.passKm, 10) } : null } : null }; }), burning: i.plan?.burning ?? null, xfer: c.transfer?.stage ?? null,
       fuel: r(i.engine?.fuel?.fraction, 1000), spent: r(c.spent * 299792458, 10),

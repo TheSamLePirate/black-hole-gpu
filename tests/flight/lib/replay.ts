@@ -22,6 +22,18 @@ export interface ReplayCraft {
   name: string;
   /** its types over the flight (the pilot's changes with each take-over) */
   types: string[];
+  /** a fight's (W9 — the dashboard's combat): a craft or a unit of the fight, a missile; its side (friend, hostile, neutral), its
+   *  owner's (a missile: blue ours, red theirs) */
+  role?: "fight" | "ground" | "missile";
+  side?: string;
+}
+
+/** A moment's effects of a fight: the decoys burning (flares, chaff), a share of the rounds in the air (red: theirs), the explosions. */
+export interface ReplayFx {
+  flares: V3[];
+  chaff: V3[];
+  rounds: { p: V3; red: boolean }[];
+  booms: { p: V3; size: number }[];
 }
 
 export interface ReplayFrame {
@@ -44,6 +56,8 @@ export interface ReplayFrame {
   }[];
   /** what the pilot's craft shows (gear, flaps, brakes, spoilers, thrust, lights) */
   vis?: Record<string, unknown> | null;
+  /** the fight's effects now */
+  fx?: ReplayFx | null;
 }
 
 export interface Replay {
@@ -110,8 +124,8 @@ export function buildReplay(dir: string): Replay {
     ];
   };
   const craft = new Map<string, ReplayCraft>();
-  const seen = (id: string, name: string, type: string) => {
-    const c = craft.get(id) ?? { id, name, types: [] };
+  const seen = (id: string, name: string, type: string, role?: ReplayCraft["role"], side?: string) => {
+    const c = craft.get(id) ?? { id, name, types: [], ...(role ? { role } : {}), ...(side ? { side } : {}) };
     if (c.types.at(-1) !== type) c.types.push(type);
     craft.set(id, c);
   };
@@ -121,8 +135,20 @@ export function buildReplay(dir: string): Replay {
     for (let k = 0; k < 3; k++) (min[k] = Math.min(min[k]!, q[k]!)), (max[k] = Math.max(max[k]!, q[k]!));
   };
   const frames: ReplayFrame[] = [];
+  // (the replay's own clock, never going back: each sample's step of simulated time — a date set (a mission's, a scene's) jumps it back
+  // or ahead by days: then the wall's step instead; before 2 Dec 2026 such a flight's samples came out of order, its slider unusable)
+  let clock = 0,
+    lastT: number | null = null,
+    lastWall: number | null = null;
+  const marks: { sim: number; at: number }[] = [];
   for (const S of T) {
     if (typeof S.t !== "number") continue;
+    const dSim = lastT === null ? 0 : S.t - lastT;
+    const dWall = lastWall !== null && typeof S.wall === "number" ? (S.wall - lastWall) / 1000 : 0;
+    clock += dSim >= 0 && dSim < 120 ? dSim : Math.max(dWall, 0);
+    lastT = S.t;
+    if (typeof S.wall === "number") lastWall = S.wall;
+    marks.push({ sim: S.t, at: clock });
     const at: Record<string, CraftAt> = {};
     if (S.own?.p) {
       const q = local(S.own.p);
@@ -140,9 +166,45 @@ export function buildReplay(dir: string): Replay {
       grow(q);
       seen(id, w.name ?? `place ${w.k}`, String(w.type));
     }
+    // (the fight — W9 —: its crafts and units, its missiles as tracks; its decoys, rounds and explosions as the moment's effects)
+    const FG = S.fight;
+    let fx: ReplayFx | null = null;
+    if (FG) {
+      for (const q of FG.targets ?? []) {
+        if (!q.p) continue;
+        const id = `cbt:${q.id}`;
+        const L = local(q.p);
+        const [h, pi, b] = att(q.fwd ?? [0, 1, 0], q.up ?? [0, 0, 1]);
+        at[id] = [r1(L[0]), r1(L[1]), r1(L[2]), r1(h!), r1(pi!), r1(b!), r1(Math.hypot(...((q.v ?? [0, 0, 0]) as V3))), q.alive ? 1 : 0];
+        grow(L);
+        const ground = q.kind !== "fighter" && q.kind !== "drone" && q.kind !== "airliner";
+        seen(id, String(q.name ?? id), String(q.kind), ground ? "ground" : "fight", String(q.side ?? "hostile"));
+      }
+      for (const m of FG.missiles ?? []) {
+        if (!m.p) continue;
+        const id = `msl:${m.id}`;
+        const L = local(m.p);
+        const v = (m.v ?? [0, 1, 0]) as V3;
+        const [h, pi] = att(unit(v), [0, 0, 1]);
+        at[id] = [r1(L[0]), r1(L[1]), r1(L[2]), r1(h!), r1(pi!), 0, r1(Math.hypot(...v)), 1];
+        seen(
+          id,
+          `${String(m.kind).toUpperCase()} ${m.owner === "blue" ? "(ours)" : "(theirs)"}`,
+          String(m.kind),
+          "missile",
+          m.owner === "blue" ? "friend" : "hostile",
+        );
+      }
+      fx = {
+        flares: (FG.decoys ?? []).filter((d: Row) => d.kind === "flare").map((d: Row) => local(d.p).map(r1) as V3),
+        chaff: (FG.decoys ?? []).filter((d: Row) => d.kind !== "flare").map((d: Row) => local(d.p).map(r1) as V3),
+        rounds: (FG.rounds ?? []).map((x: Row) => ({ p: local(x.p).map(r1) as V3, red: x.owner === "red" })),
+        booms: (FG.booms ?? []).map((x: Row) => ({ p: local(x.p).map(r1) as V3, size: Number(x.size) || 1 })),
+      };
+    }
     const F = S.fmgc;
     frames.push({
-      t: r1(S.t - t0),
+      t: r1(clock),
       wall: typeof S.wall === "number" ? S.wall : null,
       at,
       info: {
@@ -173,11 +235,21 @@ export function buildReplay(dir: string): Replay {
         vis: w.vis ?? null,
       })),
       vis: S.own?.vis ?? null,
+      fx,
     });
   }
   const events = ev
     .filter((e) => typeof e.t === "number" && e.kind !== "shot")
-    .map((e) => ({ t: r1(e.t - t0), kind: String(e.kind), text: String(e.text) }));
+    // (on the replay's clock: the sample nearest in simulated time — after a date's jump, its own epoch's)
+    .map((e) => {
+      let best = marks[0],
+        bd = Infinity;
+      for (const m of marks) {
+        const d = Math.abs(m.sim - e.t);
+        if (d < bd) (bd = d), (best = m);
+      }
+      return { t: r1(best ? best.at + (e.t - best.sim) : e.t - t0), kind: String(e.kind), text: String(e.text) };
+    });
   return {
     origin: { lat: r1(g0.lat * D * 1e4) / 1e4, lon: r1(g0.lon * D * 1e4) / 1e4, h: Math.round(g0.h) },
     crafts: [...craft.values()],
