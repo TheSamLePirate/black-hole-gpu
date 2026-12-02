@@ -13,6 +13,8 @@ export interface MapFleetRow {
   alive: boolean;
   lat: number;
   lon: number;
+  /** its height over the sea [m] */
+  alt?: number;
   order: string;
   path?: { kind: string; pts: [number, number][]; r?: number };
   tgt?: { name: string; lat: number; lon: number };

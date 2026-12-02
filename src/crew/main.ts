@@ -1,3 +1,4 @@
+import { defaultCam3d, type Frame3d } from "./draw/view3d";
 import type { MapFleetRow } from "./draw/fleet";
 import { ecamAction } from "../a320/ecam-acts";
 import { fieldByCode, runwaysEvents, setRunwaysBase } from "../world/runways";
@@ -370,6 +371,10 @@ const NOTES: Record<CrewView, [string, string]> = {
     "Ordinateur de bord Linux embarqué · terminal en direct et scripts avioniques",
     "Embedded Linux On-Board Computer · live terminal and avionics scripts",
   ],
+  v3d: [
+    "L’avion à son attitude, la flotte autour, l’approche de côté · glisser pour tourner, pincer pour zoomer",
+    "The craft at its attitude, the fleet about it, the approach from the side · drag to turn, pinch to zoom",
+  ],
   command: [
     "Tout ce que le pilote peut faire, sauf piloter · roue, flotte, réglages, outils",
     "Anything the pilot can do but fly · wheel, fleet, settings, tools",
@@ -397,7 +402,30 @@ function controls() {
   const bar = $("view-controls");
   bar.replaceChildren();
   const v = views.view;
-  if (v === "system") {
+  if (v === "v3d") {
+    // (CK6) the 3D view's framing — the craft's attitude, the formation, the approach from its side —, and the camera set back
+    bar.append(
+      segmented<Frame3d>(
+        [
+          ["attitude", L("Attitude", "Attitude")],
+          ["formation", L("Formation", "Formation")],
+          ["approach", L("Approche", "Approach")],
+        ],
+        views.cam3d.frame,
+        L("Cadrage", "Framing"),
+        (f) => {
+          // (the approach: level, square to the final — a profile; the others from behind and above)
+          views.cam3d = {
+            ...defaultCam3d(),
+            frame: f,
+            yaw: f === "approach" ? 0 : 0.5,
+            pitch: f === "approach" ? 0 : f === "attitude" ? 0.25 : 0.35,
+          };
+          views.request();
+        },
+      ),
+    );
+  } else if (v === "system") {
     // the system map (PLAN-VAISSEAUX K3): its centre, its scale, the views from above and edge-on, the prediction
     const M = views.map3d;
     bar.append(
@@ -726,6 +754,7 @@ const ICONS: Record<CrewView, string> = {
   pfd: '<circle cx="12" cy="12" r="9"/><path d="M3 13h18M8 12h-3M19 12h-3M10 12l2 2 2-2"/>',
   nd: '<path d="M4 18a9 9 0 0 1 16 0"/><path d="M12 18l-2.5-6L12 4l2.5 8z"/>',
   approach: '<path d="M4 20h16"/><path d="M12 20V9"/><path d="M5 6l7 3 7-3"/>',
+  v3d: '<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/>',
   map: '<path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z"/><path d="M9 4v14M15 6v14"/>',
   globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/>',
   radar: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><path d="M12 12l6-6"/>',
@@ -2667,7 +2696,7 @@ net.on("event", ({ from, ev }) => {
   }
 });
 setInterval(() => {
-  if (!net.room || model.selected === null || profile !== "jet" || !["map", "air", "nd"].includes(views.view)) return;
+  if (!net.room || model.selected === null || profile !== "jet" || !["map", "air", "nd", "v3d"].includes(views.view)) return;
   if (Date.now() - fleetAsked < 2000) return;
   fleetAsked = Date.now();
   net.event({ kind: "crew-tools-ask", to: model.selected, what: "fleet" });

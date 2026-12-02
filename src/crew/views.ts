@@ -1,6 +1,7 @@
 // The console's displays on one canvas: each view drawn by its module (draw/), the dashboard several at once.
 // Drawn on demand — new data, a gesture, the easing of the 4 Hz figures —; only the radar's sweep and a blinking alert
 // keep it running, at 30 frames a second at most.
+import { type Cam3d, defaultCam3d, type Drawn3d, drawView3d } from "./draw/view3d";
 import { drawFleet, type MapFleetRow } from "./draw/fleet";
 import { relative, type CrewModel } from "./model";
 import type { InstrumentKey } from "../net/instruments";
@@ -58,6 +59,7 @@ const VIEW_WORDS: Record<CrewView, [string, string]> = {
   telemetry: ["Télémétrie", "Telemetry"],
   obc: ["OBC Linux", "Linux OBC"],
   command: ["Commande", "Command"],
+  v3d: ["Vue 3D", "3D view"],
 };
 /** a view's name in the console's language */
 export const viewName = (v: CrewView) => L(...VIEW_WORDS[v]);
@@ -81,6 +83,9 @@ export const RANGE_STEPS = [1_000, 2_000, 5_000, 10_000, 20_000, 40_000, 80_000,
 
 export class CrewViews {
   view: CrewView = "dash";
+  /** (CK6) the 3D view's camera and its last cost */
+  cam3d: Cam3d = defaultCam3d();
+  cost3d: Drawn3d = { segs: 0, ms: 0 };
   /** (CK4) the pilot's air fleet as last told (crew-fleet): its members' orders and targets drawn on the map */
   fleet: MapFleetRow[] | null = null;
   zoom = 1;
@@ -270,7 +275,11 @@ export class CrewViews {
       } else if (this.view === "telemetry") this.scrub(e.clientX);
       else if (this.view === "schematic" || this.view === "plan") this.scrollBy(-dy);
       else if (this.view === "map") this.panPx(dx, dy);
-      else if (this.view === "system") {
+      else if (this.view === "v3d") {
+        this.cam3d.yaw -= dx * 0.008;
+        this.cam3d.pitch = clamp(this.cam3d.pitch + dy * 0.008, -0.2, 1.5);
+        this.request();
+      } else if (this.view === "system") {
         const C3 = this.map3d.cam;
         C3.yaw -= dx * 0.008;
         C3.pitch = clamp(C3.pitch + dy * 0.008, -1.55, 1.55);
@@ -477,6 +486,7 @@ export class CrewViews {
     else if (this.view === "map") this.zoom = clamp(this.zoom + Math.log2(k), 2, 18);
     else if (this.view === "globe") this.zoom = clamp(this.zoom * k, 0.7, 40);
     else if (this.view === "system") this.map3d.cam.zoom = clamp(this.map3d.cam.zoom * k, 0.02, 5000);
+    else if (this.view === "v3d") this.cam3d.zoom = clamp(this.cam3d.zoom * k, 0.2, 8);
     else if (this.view === "schematic" || this.view === "plan") this.scrollBy(k > 1 ? -120 : 120);
     this.request();
   }
@@ -649,6 +659,10 @@ export class CrewViews {
           });
           this.fleetOver(r, this.zoom);
         }
+        break;
+      case "v3d":
+        this.cost3d = drawView3d(p, r, sc, this.cam3d, this.fleet);
+        animate = true;
         break;
       case "radar":
         drawRadar(p, r, sc, { range: this.range, north: this.north, sensor: this.sensor, selected: this.selectedContact, pick });

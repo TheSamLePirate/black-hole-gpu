@@ -20,7 +20,7 @@ export interface JetPost {
 /** The aircraft's posts: what each looks at, by phase. A ground station (FLIGHT, CAPCOM…) on an aircraft: every view, the air picture. */
 export const JET_POSTS: Partial<Record<StationId, JetPost>> = {
   copilot: {
-    views: ["pfd", "nd", "approach", "plan", "air", "map", "dash", "command"],
+    views: ["pfd", "nd", "approach", "v3d", "plan", "air", "map", "dash", "command"],
     phase: { ground: "dash", takeoff: "pfd", cruise: "nd", combat: "air", approach: "approach" },
   },
   nav: {
@@ -36,7 +36,7 @@ export const JET_POSTS: Partial<Record<StationId, JetPost>> = {
     phase: { ground: "radar", takeoff: "radar", cruise: "radar", combat: "air", approach: "radar" },
   },
   fleet: {
-    views: ["command", "map", "air", "radar", "plan"],
+    views: ["command", "map", "air", "v3d", "radar", "plan"],
     phase: { ground: "command", takeoff: "command", cruise: "command", combat: "air", approach: "map" },
   },
   radio: {

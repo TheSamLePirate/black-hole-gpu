@@ -1,7 +1,7 @@
 # Plan — Crew, l'interface secondaire complète (tablettes, poste de pilotage)
 
 Date : **2 décembre 2026**. Base : `main` après W10 du [PLAN-GUERRE-AAA](PLAN-GUERRE-AAA.md).
-**Statut : validé par Sam le 2 déc. 2026 (§4) — mode normal ; commencé après W13/W14 du mode Guerre. CK1 à CK5 faits (2 déc.).**
+**Statut : validé par Sam le 2 déc. 2026 (§4) — mode normal ; commencé après W13/W14 du mode Guerre. CK1 à CK6 faits (2 déc.) ; CK7 « plus tard ».**
 
 ## 1. La demande de Sam (2 déc. 2026, pendant W10)
 
@@ -126,6 +126,22 @@ son e2e en cadre Crew (clics réels — `tests/e2e/lib/crew.ts`) avec captures m
     tablette en Wi-Fi n'est pas mesurée ;
   - la reprise par le pilote n'est détectée qu'au prochain ordre de l'équipage ;
   - pas de trims (les commandes électriques trimment seules).
+
+- **CK6 (2 déc.)** — **la vue 3D légère** (`crew/draw/view3d.ts`, vue `v3d` du profil avion, aux postes copilote et LEAD), avec trois
+  cadrages : attitude (anneau d'horizon), formation (cadrée sur l'écart des membres), approche (vue de côté, hauteurs ×4). Elle est
+  dessinée au canevas, sans la vue du jeu.
+  Vérifié : **e2e `crew-3d` vert sur kerr-mini**, avec l'avion en virage, deux ailiers et l'approche de Hyères choisie depuis la
+  tablette. Coût mesuré sur environ 110 images par cadrage : médiane 0,1 ms, 95ᵉ centile 0,2 à 0,3 ms, maximum 0,9 ms. La résolution
+  du chronomètre du navigateur est de 0,1 ms. Planche `docs/progress/crew/ck6-vue-3d.jpg`.
+  Quatre défauts vus sur les captures et corrigés :
+  - en formation, la caméra était trop loin ;
+  - les noms des ailiers se chevauchaient ;
+  - en approche, la vue en plongée faisait passer le relief lointain au-dessus de la pente ;
+  - la silhouette en fil de fer se lisait mal.
+  Limites :
+  - pas de porte-avions dans la vue (aucune donnée de pont dans l'instantané) ;
+  - les ailiers sont dessinés au cap du pilote (les lignes de flotte ne portent pas le leur) ;
+  - le coût est mesuré sur kerr-mini, pas sur une vraie tablette.
 
 ## 4. Décisions de Sam (2 déc. 2026)
 

@@ -413,6 +413,19 @@ Le manche, le palonnier et les touches restent interdits (`NEVER`).
 - jusqu'au retour de la valeur sur la tablette : médiane 478 ms, 95ᵉ centile 534 ms. Le retour attend l'instantané suivant
   (quatre par seconde).
 
+## La vue 3D d'un avion (CK6, 2 déc. 2026)
+
+**Vue 3D** (`crew/draw/view3d.ts`), chez le copilote, le chef de patrouille et sur tout poste au sol. C'est une petite 3D dessinée au
+canevas, sans carte graphique, ni tuile, ni maillage. Trois cadrages au choix dans la barre de la vue :
+- **Attitude** : l'avion de près, avec son assiette et son inclinaison, un anneau d'horizon à sa hauteur et sa trajectoire ;
+- **Formation** : les membres de la flotte à leurs places et leurs hauteurs, avec un trait jusqu'au sol. La caméra se cadre sur leur
+  écart ; les silhouettes grossissent avec lui, les places restent exactes ;
+- **Approche** : l'approche choisie vue de côté et à l'horizontale, avec la piste, la pente de 3°, le relief sous la finale et
+  l'avion. Les **hauteurs sont exagérées ×4**, et la vue l'indique.
+
+On glisse pour tourner, on pince pour zoomer. **Coût mesuré** sur kerr-mini (e2e `crew-3d`, environ 110 images par cadrage) :
+0,1 ms de dessin par image en médiane, 0,2 à 0,3 ms au 95ᵉ centile, pour 90 à 150 segments.
+
 ## Les actions vaisseau (K6)
 
 Sous chaque vue de la console vaisseau, l'ordinateur de vol propose ses panneaux. Le premier est celui du poste, mis en
