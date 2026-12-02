@@ -85,6 +85,17 @@ l'état d'une mission ou d'un combat **non sauvé, dit** ; le réseau **« entre
 
 ## Journal
 
+### 2026-12-02 18:57 UTC — Luxembourg AAA LU-8 : saisons (`ortho_2025_winter` en hiver, `LUX_WINTER_FIT`)
+
+- **Contribution** : §19 (cohérence saisonnière : imagerie d'hiver accordée aux arbres nus d'hiver), [PLAN-LUXEMBOURG-AAA](docs/PLAN-LUXEMBOURG-AAA.md) LU-8.
+- **Changements** :
+  - `src/system/national.ts` : `isLuxWinterDate` (déc.–fév.), `setLuxWinter`, `LUX_WINTER_FIT` (`tone: [0.88, 1.75]`, recalé sur 12 tuiles z 14 d'hiver), `luxOrthoUrl` basculant entre `ortho_latest` et `ortho_2025_winter` ;
+  - `src/system/earth-tiles.ts`, `src/renderer.ts` : `earthTiles.setSeason(utcOf(time))` appelé à côté de `earthScenery.season(...)` ; invalide les emplacements ortho luxembourgeois au changement de saison ;
+  - `src/system/sources.ts` : déclaration `lux-ortho-winter` ;
+  - `tests/national.test.ts`.
+- **Preuves** : tests unitaires (`national`, `sources`), Biome, `tsc --noEmit`, `pipeline-inventory --check`. **Non mesuré en e2e.**
+- **Suite** : LU-R (tenue complète des références `DATA-SOURCES-MONDE.md`, `PLAN-LUXEMBOURG-AAA.md`).
+
 ### 2026-12-02 18:06 UTC — Luxembourg AAA LU-F : gros e2e headless sur M1 Max (2/2 vert, captures jour/nuit/ELLX)
 
 - **Contribution** : §19 (validation complète en jeu WebGPU), [PLAN-LUXEMBOURG-AAA](docs/PLAN-LUXEMBOURG-AAA.md) LU-F.

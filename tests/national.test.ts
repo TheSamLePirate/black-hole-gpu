@@ -14,13 +14,16 @@ import { inIgnBox } from "../src/system/ign-canopy";
 import {
   insideOutline,
   inTileRanges,
+  isLuxWinterDate,
   LUX_FIT,
+  LUX_WINTER_FIT,
   luxOrthoUrl,
   luxTerrainLevel,
   luxTerrainUrl,
   meshSuspect,
   SWISS_FIT,
   SWISSTOPO,
+  setLuxWinter,
   sourceAt,
   sourcesBox,
   swissTerrainLevel,
@@ -189,13 +192,23 @@ test("SWISSIMAGE: its WMTS in Web Mercator; its colours fitted as the IGN's, nea
   }
 });
 
-test("ACT Luxembourg ortho_latest: WMTS in Web Mercator, colours fitted near IGN/EOX (LU-1)", () => {
+test("ACT Luxembourg ortho_latest & seasonal ortho_2025_winter (LU-1 / LU-8)", () => {
+  setLuxWinter(false);
   expect(luxOrthoUrl(18, 135539, 89552)).toBe(
     "https://wmts1.geoportail.lu/opendata/wmts/ortho_latest/GLOBAL_WEBMERCATOR_4_V3/18/135539/89552.jpeg",
   );
-  expect(LUX.orthoUrl).toBe(luxOrthoUrl);
+  expect(LUX.orthoUrl?.(18, 135539, 89552)).toBe(luxOrthoUrl(18, 135539, 89552, false));
   expect(LUX.fit).toBe(LUX_FIT);
   expect(LUX.orthoZ1).toBe(18);
+  expect(isLuxWinterDate(new Date("2026-07-10T10:30:00Z"))).toBe(false);
+  expect(isLuxWinterDate(new Date("2026-01-15T10:30:00Z"))).toBe(true);
+  expect(isLuxWinterDate(new Date("2026-12-20T10:30:00Z"))).toBe(true);
+  setLuxWinter(true);
+  expect(LUX.orthoUrl?.(18, 135539, 89552)).toBe(
+    "https://wmts1.geoportail.lu/opendata/wmts/ortho_2025_winter/GLOBAL_WEBMERCATOR_4_V3/18/135539/89552.jpeg",
+  );
+  expect(LUX.fit).toBe(LUX_WINTER_FIT);
+  setLuxWinter(false);
   const [wr, wg, wb] = orthoColour(255, 255, 255, LUX_FIT);
   expect(wr).toBeGreaterThan(220);
   expect(wg).toBeGreaterThan(220);

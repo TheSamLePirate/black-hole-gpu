@@ -4477,6 +4477,7 @@ export class Renderer {
       );
       this.earthScenery.shadows = s.earthSceneryShadows;
       this.earthScenery.season(utcOf(time));
+      this.earthTiles.setSeason(utcOf(time));
       // (imagery come in over tiles already drawn — their heights unchanged, no onChange: a still view kept
       // its colours without them —: a converged view drawn anew, at most every half second, once for all those
       // in. Not one still refining: restarted at each arrival, on a slow machine whose tiles stream for minutes it

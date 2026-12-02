@@ -31,12 +31,16 @@ import { cartToGeodetic, geodeticDirAt, squashedScale, WGS84_A, WGS84_F } from "
 import { IGN_GATE_SW } from "./scenery-data";
 import {
   insideOutline,
+  isLuxWinter,
+  isLuxWinterDate,
   LUX_FIT,
+  LUX_WINTER_FIT,
   luxOrthoUrl,
   luxTerrain,
   type NationalSource,
   type OrthoFit,
   SWISSTOPO,
+  setLuxWinter,
   sourceAt,
   sourcesBox,
   tileSource,
@@ -963,12 +967,14 @@ export const MAPTERHORN_NZ = mapterhornRelief({ west: 166, east: 179, south: -47
  *  with transparent per-tile & whole-source fallback to Mapterhorn (2019 0.5 m). */
 export const LUX: NationalSource = {
   id: "lux",
-  declares: ["lux-ortho", "lux-heights", "lux-surface", "lux-canopy", "mapterhorn-world"],
+  declares: ["lux-ortho", "lux-ortho-winter", "lux-heights", "lux-surface", "lux-canopy", "mapterhorn-world"],
   box: LUX_BOX,
   holds: inLuxembourg,
-  orthoUrl: luxOrthoUrl,
+  orthoUrl: (z, x, y) => luxOrthoUrl(z, x, y),
   orthoZ1: ORTHO_Z1,
-  fit: LUX_FIT,
+  get fit(): OrthoFit {
+    return isLuxWinter() ? LUX_WINTER_FIT : LUX_FIT;
+  },
   heightsFrom: 11,
   heightUrls: (z, x, y) => [
     ...luxTerrain.urls(z, x, y),
@@ -1759,6 +1765,19 @@ export class EarthTiles {
    *  Paris's towers, the forests' tops — on the ground; switched: every tile taken again */
   hlodOn = true;
   private hlodWas = true;
+  /** PLAN-LUXEMBOURG-AAA LU-8: update seasonal orthophoto selection (summer vs winter) from the game's UTC timestamp [ms] */
+  setSeason(utcMs: number): void {
+    const changed = setLuxWinter(isLuxWinterDate(new Date(utcMs)));
+    if (changed && this.nationalAt === "lux") {
+      // Drop cached Luxembourg ortho slots so the new season streams in immediately
+      for (const O of this.ortho) {
+        O.valid = null;
+        O.key.fill(null);
+        O.pubKey.fill(null);
+      }
+      this.orthoLoaded = 0;
+    }
+  }
   /** the national source under the camera (I7: "ign", "swisstopo"; null none) — its credit shown while its tiles are */
   nationalAt: NationalSource["id"] | null = null;
   /** the boxes of the national sources near the camera, as one (nationalBoxNear; null: none) — the tracer's */
