@@ -446,6 +446,10 @@ export class NetSession {
     c.assignSink ??= (slot, a) => {
       if (this.net?.room) this.net.event({ kind: "assign", to: slot, a });
     };
+    // (W14f — our SPI to the whole room)
+    c.spiSink ??= (s) => {
+      if (this.net?.room) this.net.event({ kind: "spi", s });
+    };
     // (our AI wingmen sent to the room, 20 times a second — we fly them; the others' heard, a stale host's dropped)
     // (and our pilot ejected — W5 —: his seat, his canopy, his landing seen by the room)
     if ((c.wing?.list.length || c.ejection) && now - this.wingSent > 0.05) {
@@ -686,6 +690,20 @@ export class NetSession {
           });
           cam.onPilotMessage?.(said);
           cam.onRadio?.(said);
+        } else if (e.kind === "spi") {
+          // (W14f — a player's sensor point of interest: kept, shown, said; null: let go)
+          const w = (ev as unknown as { s?: unknown }).s;
+          const ok =
+            w === null ||
+            (!!w &&
+              typeof w === "object" &&
+              typeof (w as Record<string, unknown>).name === "string" &&
+              ["lat", "lon", "h"].every((k) => Number.isFinite((w as Record<string, unknown>)[k])));
+          if (!ok) return;
+          const s = w as import("../controller/spi").SpiWire | null;
+          const cam = this.d.camera;
+          const said = cam.spiHeard(s && { ...s, name: s.name.slice(0, 40) }, { name: this.nameOf(from), slot: from });
+          cam.onPilotMessage?.(said);
         } else if (e.kind === "board" && typeof e.to === "number") {
           this.aboard.set(from, e.to);
           // (his craft handed over — N3: gone, his last samples no craft any more; the one he boards flown again)

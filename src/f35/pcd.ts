@@ -79,6 +79,9 @@ export type PcdAction =
    *  let go), the fight's targets shared out among the team, every target let go */
   | { kind: "assign"; member: string; target?: string | null }
   | { kind: "assignAuto" }
+  /** (W14f) our SPI shared with the team (`clear`: let go); the EOTS slaved to the last SPI heard */
+  | { kind: "spi"; clear?: boolean }
+  | { kind: "spiSlave" }
   /** (W14e) the team's time on target planned (`clear`: let go) */
   | { kind: "tot"; clear?: boolean }
   /** (W14d) the extinguisher on the burning engine */
@@ -312,6 +315,8 @@ export interface PcdData {
     eta?: number | null;
     slot?: number | null;
   }[];
+  /** (W14f) the sensor points of interest: ours shared (`own`), the room's players' (by whom), WGS84 */
+  spis?: { name: string; by: string; lat: number; lon: number; own: boolean }[];
   /** (W14e) the team's time on target, seconds from now (negative: passed); null: none planned */
   tot?: number | null;
   /** (W14b) the fused tracks (radar/picture.ts — one by object, every sensor's knowledge merged): what it is, what knows it (SENSOR bits),
@@ -1121,6 +1126,12 @@ export class Pcd {
           { label: "ZOOM +", act: () => this.eotsZoom(1) },
           { label: this.eotsMode(), act: () => this.eotsCycle() },
           { label: "HMD", on: E.hmd, act: () => ((E.hmd = !E.hmd), E.hmd ? "HMD ON" : "HMD OFF") },
+          // (W14f — the EOTS on the last SPI a team-mate shared)
+          {
+            label: "SPI",
+            on: (this.data?.spis ?? []).some((x) => !x.own),
+            act: (this.data?.spis ?? []).some((x) => !x.own) ? () => this.act?.({ kind: "spiSlave" }) ?? null : undefined,
+          },
           {
             label: E.point ? "PT TRK" : E.slave ? "SLAVE" : "BORE",
             on: !!E.point || E.slave,
@@ -1193,6 +1204,7 @@ export class Pcd {
           { label: "CLR ALL", act: () => this.act?.({ kind: "assignClear" }) ?? null },
           { label: "TOT", on: this.data?.tot != null, act: () => this.act?.({ kind: "tot" }) ?? null },
           { label: "TOT CLR", act: this.data?.tot != null ? () => this.act?.({ kind: "tot", clear: true }) ?? null : undefined },
+          { label: "SPI SHR", on: (this.data?.spis ?? []).some((x) => x.own), act: () => this.act?.({ kind: "spi" }) ?? null },
           { label: "LOCK", act: () => this.act?.({ kind: "lock" }) ?? null },
         ];
       case "RWR":
@@ -2030,6 +2042,8 @@ export class Pcd {
       g.setLineDash([]);
       if (m.kind === "zone" || rr > 20) this.text(m.label.slice(0, 22), x + rr * 0.72 + 6, y - rr * 0.72, col, 20);
     }
+    // (W14f — the SPIs: ours shared, the team's)
+    this.spiMarks(d, where);
     // the route: its legs (the active magenta), its points (diamonds, their names); the active's bearing,
     // distance and time
     const rt = d.route;
@@ -2741,6 +2755,25 @@ export class Pcd {
     this.text(t, x, at, colour, size);
   }
 
+  /** (W14f) The SPIs on a map: a square with a cross, ours green, the team's magenta, « SPI » and whose. `at` its place on the screen. */
+  private spiMarks(d: PcdData, at: (lat: number, lon: number) => [number, number]) {
+    const g = this.g;
+    for (const S of d.spis ?? []) {
+      const [x, y] = at(S.lat, S.lon);
+      const col = S.own ? K.TONE.ok : K.TONE.team;
+      g.strokeStyle = col;
+      g.lineWidth = 2.5;
+      g.strokeRect(x - 10, y - 10, 20, 20);
+      g.beginPath();
+      g.moveTo(x - 17, y);
+      g.lineTo(x + 17, y);
+      g.moveTo(x, y - 17);
+      g.lineTo(x, y + 17);
+      g.stroke();
+      this.text(`SPI ${S.own ? "" : S.by.toUpperCase().slice(0, 8)}`.trim(), x + 14, y + 18, col, 14, "left", true);
+    }
+  }
+
   /** A blink at 2 Hz (a launch's symbol, a missile at us). */
   private blink() {
     return Math.floor(performance.now() / 250) % 2 === 0;
@@ -2935,6 +2968,7 @@ export class Pcd {
         if (L.NAMES) this.label(T.name.slice(0, 10), x + 13, y - 12, T.colour ?? symColour({ kind: "air", side }), 15);
       }
     }
+    if (L.EOTS) this.spiMarks(d, where);
     // (the EOTS's line of sight from the craft, and the point it tracks)
     const V = this.eotsView;
     if (L.EOTS && V && performance.now() - V.at < 3000) {
@@ -3534,6 +3568,12 @@ export class Pcd {
       drawSym(g, q.px, q.py, { kind: "air", side: m.kind === "net" ? "player" : "friend", colour: m.colour }, 10, 2.5);
       this.label(m.name.slice(0, 10), q.px + 12, q.py + 14, m.colour ?? C.cyan, 15);
     }
+    this.spiMarks(d, (la, lo) => {
+      const t = tgtEN({ lat: la, lon: lo });
+      const b = hu(t.e, t.n);
+      const q = P(b.x, b.y);
+      return [q.px, q.py];
+    });
     if (!team.length) this.text("NO TEAM — WINGMEN OR A ROOM", cx, cy + R * 0.5, C.grey, 18, "center", true);
     // the rows: a member each, its target, its buttons
     const lx = wide ? r.x + S + 36 : r.x + 16,

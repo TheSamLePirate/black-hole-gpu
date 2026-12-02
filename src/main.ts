@@ -5804,6 +5804,7 @@ async function main() {
         },
         ...(camera.tot != null ? [{ label: { fr: "Annuler le TOT", en: "Clear the TOT" }, run: () => say(camera.planTot(null)) }] : []),
         { label: { fr: "Annuler les cibles", en: "Clear targets" }, run: () => say(camera.assignClear()) },
+        { label: { fr: "Partager mon SPI", en: "Share my SPI" }, on: !!camera.spiOut, run: () => say(camera.spiShare()) },
         {
           label: { fr: "Page TEAM", en: "TEAM page" },
           run: () => {
@@ -6714,6 +6715,16 @@ async function main() {
         return camera.assignAuto();
       case "assignClear":
         return camera.assignClear();
+      case "spi":
+        return camera.spiShare(!!a.clear);
+      case "spiSlave": {
+        // (W14f — the EOTS on the last SPI heard: its point tracked, the JDAM's aim with it)
+        const s = camera.spiLast();
+        if (!s) return tr({ fr: "Aucun SPI reçu", en: "No SPI heard" });
+        Object.assign(jetPcd.eots, { point: { lat: s.lat, lon: s.lon, h: s.h }, slew: null, slave: true });
+        camera.eotsPoint = { lat: s.lat, lon: s.lon, h: s.h };
+        return `EOTS · SPI ${s.by}`;
+      }
       case "tot":
         return camera.planTot(a.clear ? null : undefined);
       case "extinguish":

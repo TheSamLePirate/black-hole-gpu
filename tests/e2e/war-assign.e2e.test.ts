@@ -72,6 +72,7 @@ describe.skipIf(!E2E)("the team's targets: assigned to an AI wingman and to a pl
       "les deux combats, l'équipe d'Ana",
       "le SA-11 à Deux",
       "un canon à Ben",
+      "le SPI d'Ana : l'EOTS de Ben dessus",
       "AUTO : le reste réparti",
       "la carte tactique : clic, fiche, → Trois",
       "le TOT : un temps sur cible commun",
@@ -123,6 +124,27 @@ describe.skipIf(!E2E)("the team's targets: assigned to an AI wingman and to a pl
     await pcdShot(b, "b1-ben-team-tasked");
     await shot(b, "b1-ben-cockpit");
     await a.stepDone(`Ben : cible ${bt.sel}, de ${bt.by}`);
+
+    await a.step("le SPI d'Ana : l'EOTS de Ben dessus");
+    // (W14f — Ana's EOTS on the tower, her SPI shared; Ben's EOTS slaved to it — each looks with its own sensor)
+    const tw = await a.js<{ lat: number; lon: number }>(
+      `(() => { const T = __bh.camera.picture.tracks.find((t) => t.name === "TOWER"); return { lat: T.lat, lon: T.lon }; })()`,
+    );
+    await tool(a, "pcd", { action: "eots", mode: "point", lat: tw.lat, lon: tw.lon });
+    console.log(`  Ana: ${JSON.stringify(await tool<string>(a, "pcd", { action: "spi_share" }))}`);
+    await b.waitFor(`!!__bh.camera.spiLast()`, 10_000);
+    await b.js(`(() => { const p = __bh.pcd.pcd; p.pages = ["EOTS", "EOTS", "TSD", "FCR"]; p.halves = ["full", "split"]; return 1; })()`);
+    console.log(`  Ben: ${JSON.stringify(await tool<string>(b, "pcd", { action: "spi_slave" }))}`);
+    const bp = await b.js<{ d: number; jdam: boolean }>(`(() => { const P = __bh.pcd.pcd.eots.point, D = Math.PI / 180, R = 6371008.8;
+      return { d: Math.hypot((P.lat - ${tw.lat}) * D * R, (P.lon - ${tw.lon}) * D * R * Math.cos(P.lat * D)), jdam: !!__bh.camera.eotsPoint }; })()`);
+    console.log(`  Ben's EOTS point ${bp.d.toFixed(1)} m from the tower; his JDAM's aim set: ${bp.jdam}`);
+    expect(bp.d).toBeLessThan(5);
+    expect(bp.jdam).toBeTrue();
+    await b.waitFor(`__bh.renderer.eotsLive === true`, 30_000);
+    await Bun.sleep(1500);
+    await pcdShot(b, "b2-ben-eots-spi");
+    await shot(b, "b2-ben-cockpit-spi");
+    await a.stepDone(`l'EOTS de Ben à ${bp.d.toFixed(1)} m du SPI d'Ana`);
 
     await a.step("AUTO : le reste réparti");
     expect(await tool<string>(a, "pcd", { action: "key", page: "TEAM", key: "AUTO" })).toBeTruthy();

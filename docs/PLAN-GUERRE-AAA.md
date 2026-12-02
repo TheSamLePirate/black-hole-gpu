@@ -468,6 +468,12 @@ vérifié, e2e sur kerr-mini, captures montrées).
   Vérifié : e2e `war-assign` vert sur kerr-mini — **la bombe de Deux à 4,5 s de son créneau** (avant correction : 55 s d'avance — il
   larguait dès la portée atteinte). Limites : le TOT d'un joueur est affiché, pas imposé ; crochet simple.
 
+- **W14f (2 déc.)** — le SPI partagé (`controller/spi.ts`) : notre point d'intérêt capteur (le point de l'EOTS, sinon la sélection) envoyé
+  à la salle (événement `spi`, vérifié à l'arrivée) ; ceux des autres gardés ; sur TSD, ATK (couche EOTS) et TEAM (carré à croix, le
+  nôtre vert, ceux de l'équipe magenta) ; touche SPI de l'EOTS : l'EOTS asservi au dernier SPI reçu (et la JDAM sur lui) ; SPI SHR sur
+  TEAM, la roue, l'outil `pcd` (`spi_share`, `spi_clear`, `spi_slave`). Pas de flux vidéo : chacun regarde avec son propre capteur.
+  Vérifié : e2e `war-assign` vert sur kerr-mini (l'EOTS de Ben à 0,0 m de la tour désignée par Ana). TEAM remise en colonnes.
+
 ## 5. Risques et limites connus
 
 - **Coût CPU** : chaque membre IA est un point matériel (pas un JSBSim complet) ; le modèle complet est réservé à l'appareil

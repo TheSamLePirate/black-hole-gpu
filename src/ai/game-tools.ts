@@ -3406,9 +3406,12 @@ export function gameTools(h: GameHost): Tool[] {
     {
       name: "pcd",
       description:
-        "The F-35's panoramic cockpit display (its two halves, four portals left to right 1–4): status — each portal's page, each side split or full; show (portal 1–4, page): TSD (the tactical situation), FCR (the radar), SMS (the stores), EOTS (the targeting camera), ATK (the air-to-ground attack: the bomb's aim, in range or not, its time of fall, its reach), RWR (the radar warning: the radars lighting us — search, lock, launch), DAS (the missile warning all round: the missiles at us, their clock, time to go), LINK (Link 16: the flight's members and the tracks they share), AP (the autopilot's panel), MSN (the mission), FCS (the flight controls), ENG, FUEL, STOVL, CNI (radios, navigation), ADI (the attitude), CKL (the checklists), ICAWS (the warnings); full (side: left or right, on): a side shown as one large portal (its first page) or as two; read (page): what that page shows, as data (whether it is shown or not) — ask the RWR, the DAS, the ATK when the pilot asks what they say; key (page, key): a key of that page pressed by its label, as the pilot's touch (keys: the page's labels, e.g. ATK « GBU-32 », « JSM », « LOCK », « RNG − », « RNG + », « AUTO », « PT CLR », and its map's layers shown or hidden by their names — RELIEF, FIELDS (airfields, runways), ROADS, UNITS (ground units, ships), AIR, THREAT (the SAMs' and guns' reach), WPN (aim, bombs, missiles, craters), EOTS, TRAIL, NAMES; RWR « SRCH », « CM »; DAS « AIR », « CM »; LINK « RNG +»; TSD « RNG − », « DCLT »; FCR « TWS », « LOCK »; without key: the page's keys listed); select (target: a track's id or name): a track designated on the TSD (selected; a second select locks it).",
+        "The F-35's panoramic cockpit display (its two halves, four portals left to right 1–4): status — each portal's page, each side split or full; show (portal 1–4, page): TSD (the tactical situation), FCR (the radar), SMS (the stores), EOTS (the targeting camera), ATK (the air-to-ground attack: the bomb's aim, in range or not, its time of fall, its reach), RWR (the radar warning: the radars lighting us — search, lock, launch), DAS (the missile warning all round: the missiles at us, their clock, time to go), LINK (Link 16: the flight's members and the tracks they share), AP (the autopilot's panel), MSN (the mission), FCS (the flight controls), ENG, FUEL, STOVL, CNI (radios, navigation), ADI (the attitude), CKL (the checklists), ICAWS (the warnings); full (side: left or right, on): a side shown as one large portal (its first page) or as two; read (page): what that page shows, as data (whether it is shown or not) — ask the RWR, the DAS, the ATK when the pilot asks what they say; key (page, key): a key of that page pressed by its label, as the pilot's touch (keys: the page's labels, e.g. ATK « GBU-32 », « JSM », « LOCK », « RNG − », « RNG + », « AUTO », « PT CLR », and its map's layers shown or hidden by their names — RELIEF, FIELDS (airfields, runways), ROADS, UNITS (ground units, ships), AIR, THREAT (the SAMs' and guns' reach), WPN (aim, bombs, missiles, craters), EOTS, TRAIL, NAMES; RWR « SRCH », « CM »; DAS « AIR », « CM »; LINK « RNG +»; TSD « RNG − », « DCLT »; FCR « TWS », « LOCK »; without key: the page's keys listed); select (target: a track's id or name): a track designated on the TSD (selected; a second select locks it); spi_share: our sensor point of interest (the EOTS's point, else the selection) sent to the team, spi_clear; spi_slave: our EOTS on the last SPI a team-mate shared.",
       params: {
-        action: { type: "string", enum: ["status", "show", "full", "eots", "read", "key", "select"] },
+        action: {
+          type: "string",
+          enum: ["status", "show", "full", "eots", "read", "key", "select", "spi_share", "spi_clear", "spi_slave"],
+        },
         key: { type: "string", maxLength: 24 },
         target: { type: "string", maxLength: 60 },
         portal: { type: "number", minimum: 1, maximum: 4, integer: true },
@@ -3472,6 +3475,10 @@ export function gameTools(h: GameHost): Tool[] {
           if (!a.key) return { page: a.page, keys: P.keyList(a.page as never) };
           return P.press(a.page as never, String(a.key)) ?? "done";
         }
+        // (W14f — the sensor point of interest: ours shared with the team — the EOTS's point, else the selection —, let go; our EOTS on
+        // the last one a team-mate shared)
+        if (a.action === "spi_share" || a.action === "spi_clear" || a.action === "spi_slave")
+          return P.act?.(a.action === "spi_slave" ? { kind: "spiSlave" } : { kind: "spi", clear: a.action === "spi_clear" }) ?? "done";
         if (a.action === "select") {
           const want = fold(String(a.target ?? ""));
           const T = (P.pcdData?.tracks ?? []).find((x) => x.id === a.target || fold(x.name) === want);

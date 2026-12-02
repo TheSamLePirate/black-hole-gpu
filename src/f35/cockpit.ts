@@ -257,6 +257,11 @@ export function pcdData(
       };
     }),
     tot: c.tot != null && c.combat ? c.tot - c.combat.world.t : null,
+    // (W14f — the SPIs: ours shared, the room's)
+    spis: [
+      ...(c.spiOut ? [{ name: c.spiOut.name, by: c.spiOut.by, lat: c.spiOut.lat, lon: c.spiOut.lon, own: true }] : []),
+      ...[...(c.spiIn?.values() ?? [])].map((s) => ({ name: s.name, by: s.by, lat: s.lat, lon: s.lon, own: false })),
+    ],
     tasked: c.assignedToMe ? { name: c.assignedToMe.name, by: c.assignedToMe.by, lat: c.assignedToMe.lat, lon: c.assignedToMe.lon } : null,
     // (the weapons, SMS: a fight running, the weapon chosen, the stores left)
     arms: c.combat

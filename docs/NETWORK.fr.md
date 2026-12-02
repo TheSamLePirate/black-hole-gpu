@@ -327,6 +327,8 @@ vérifiée).
   propre image (par son id, sinon la plus proche de son genre à moins de 500 m — les miroirs d'un théâtre partagé ont leurs propres ids),
   l'annonce à la radio et l'affiche sur la page TEAM de son PCD (« TASKED BY … »). Un joueur est informé, jamais piloté ; le message est
   vérifié à son arrivée.
+- **Le SPI** (`spi`, W14f) : le point d'intérêt capteur d'un joueur (le point de son EOTS, sinon sa sélection : place WGS84 et nom ;
+  `null` le retire), à toute la salle ; montré sur la TSD, l'ATK et TEAM des autres, leur EOTS asservi à lui par la touche SPI.
 - **Les ordres** (`sorder` / `sorder-ack`) : « Rejoins-moi », « Maintiens-toi sur moi », « Amarre-toi à moi »,
   depuis l'onglet Flotte ou la roue du vaisseau (Flotte › Flotte de la salle, puis le pilote ciblé). L'autre reçoit
   une carte (Accepter / Refuser, 30 s) ; accepté, son vaisseau cible le nôtre et son autopilote s'amarre ou maintient

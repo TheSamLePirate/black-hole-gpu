@@ -308,6 +308,8 @@ schema, as the crew's) and the instruments' `others` block (bounded, its colour 
   track id, name, kind, WGS84 place; `null` lets it go). The player's page selects the same target on its own picture (by its id, else
   the nearest of its kind within 500 m — a shared theatre's mirrors have their own ids), says it on the radio and shows it on his PCD's
   TEAM page (« TASKED BY … »). A player is told, never flown; the payload is checked at its arrival.
+- **SPI** (`spi`, W14f): a player's sensor point of interest (its EOTS's point, else its selection: WGS84 place and name; `null` lets
+  it go), to the whole room; shown on the others' TSD, ATK and TEAM, their EOTS slaved to it by its SPI key.
 - **Orders** (`sorder` / `sorder-ack`): *Come to me*, *Hold on me*, *Dock to me*, from the Fleet tab or the craft's
   wheel (Fleet › Room fleet, then the pilot targeted). The other gets a card (Accept / Refuse, 30 s); accepted, his
   craft targets ours and his autopilot docks or keeps station when within its reach (3 km), else it targets and
