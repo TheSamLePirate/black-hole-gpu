@@ -457,6 +457,35 @@ export const ACTS = {
       return { fr: `FCU : ${fr[op] ?? k}`, en: `FCU: ${en[op] ?? k}` };
     },
   },
+  // (an aircraft's systems — PLAN-CREW-COCKPIT CK3: an ECAM procedure's line done, the ECAM's control panel, the extinguisher)
+  "sys.ecam": {
+    fam: "config",
+    params: {
+      line: { type: "number", minimum: 0, maximum: 23, integer: true },
+      text: { type: "string" },
+      button: { type: "string", enum: ["clr", "rcl", "sts", "emerCanc", "masterWarn", "masterCaut"] },
+    },
+    say: (a) => {
+      if (a.button) {
+        const B: Record<string, string> = {
+          clr: "CLR",
+          rcl: "RCL",
+          sts: "STS",
+          emerCanc: "EMER CANC",
+          masterWarn: "MASTER WARN",
+          masterCaut: "MASTER CAUT",
+        };
+        return { fr: `ECAM : ${B[String(a.button)]}`, en: `ECAM: ${B[String(a.button)]}` };
+      }
+      const t = String(a.text ?? "")
+        .trim()
+        .replace(/^-\s*/, "")
+        .replace(/\.{2,}/, " ")
+        .slice(0, 28);
+      return { fr: `ECAM : ${t}`, en: `ECAM: ${t}` };
+    },
+  },
+  "sys.extinguish": { fam: "config", say: () => ({ fr: "extincteur", en: "extinguisher" }) },
   // the spacecraft's flight computer: its holds, its autopilots, the manoeuvres previewed then flown, a mission
   "sp.hold": {
     fam: "space",

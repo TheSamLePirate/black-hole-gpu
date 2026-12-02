@@ -348,6 +348,32 @@ vitesse, supprimer, glisser pour déplacer ; et depuis CK2, **attente sur ce poi
 d'arrivée selon la branche qui y mène). Pour le F-35 seulement : l'attente de l'A320 est celle de son MCDU, qui le dit. Les procédures
 et l'approche (choisir, armer, ILS, remise de gaz) sont dans le panneau APP.
 
+## Les systèmes d'un avion : ECAM, pannes, dégâts (CK3, 2 déc. 2026)
+
+Sous la vue **Systèmes** d'un avion (le synoptique), la console montre un panneau **Systèmes** (`controller/jsys-acts.ts`, bloc `jsys`
+de l'instantané) :
+
+- **l'ECAM de l'A320**, comme son E/WD :
+  - les voyants **MASTER WARN** (rouge) et **MASTER CAUT** (ambre), qui s'éteignent d'un appui ;
+  - les alarmes et leurs procédures, aux couleurs de l'ECAM, avec les mémos à droite ;
+  - le panneau de commande : **CLR, RCL, STS, EMER CANC** ;
+  - la page **STATUS** et les systèmes inopérants, puis les pannes en cours.
+- **Chaque ligne de procédure faisable a son bouton FAIRE** (`a320/ecam-acts.ts`). La ligne est lue avec l'alarme dont elle relève :
+  « -AGENT 1....DISCH » sous ENG 1 FIRE, c'est l'agent 1 du moteur 1, même sous une condition « •IF FIRE AFTER 23 S: ». Le bouton
+  agit sur l'interrupteur du panneau supérieur que la ligne nomme : ENG MASTER, FIRE P/B, AGENT des moteurs et de l'APU, DISCH des
+  soutes. **Les manettes restent au pilote** : leur ligne est marquée PILOTE (« tout sauf le manche » les lui garde jusqu'à CK5).
+- **Le jeu du pilote vérifie chaque ordre contre son ECAM du moment.** La ligne doit encore y être, avec le même texte ; sinon il
+  répond « No longer on the ECAM », et l'équipier appuie de nouveau quand sa tablette s'est mise à jour (elle a un quart de seconde
+  de retard). Un bouton-poussoir est relâché après la première image des systèmes qui l'a vu, et non au bout d'un délai ;
+  l'extincteur du jeu fait désormais de même.
+- **Les dégâts par zone** (F-35, A320) : intégrité de chaque zone, feu ou arrêt de chaque moteur, bouteilles, fuite, train bloqué,
+  et le bouton **Extincteur** (`sys.extinguish`, l'action `extinguish` de TARS).
+- **Le synoptique de l'A320** a ses propres cartes : les deux moteurs (N1 sur cadran, N2, EGT, débit ; un moteur arrêté en ambre),
+  l'hydraulique (vert, bleu, jaune, en psi) et l'électrique (AC 1, AC 2, AC ESS, DC 1, DC 2, DC ESS) ; le voyant STOVL ne s'affiche
+  que sur le F-35.
+
+TARS a les mêmes actions (outil `ecam` : lire, faire une ligne, presser un bouton).
+
 ## Les actions vaisseau (K6)
 
 Sous chaque vue de la console vaisseau, l'ordinateur de vol propose ses panneaux. Le premier est celui du poste, mis en

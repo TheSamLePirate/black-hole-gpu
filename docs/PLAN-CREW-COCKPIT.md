@@ -1,7 +1,7 @@
 # Plan — Crew, l'interface secondaire complète (tablettes, poste de pilotage)
 
 Date : **2 décembre 2026**. Base : `main` après W10 du [PLAN-GUERRE-AAA](PLAN-GUERRE-AAA.md).
-**Statut : validé par Sam le 2 déc. 2026 (§4) — mode normal ; commencé après W13/W14 du mode Guerre. CK1 et CK2 faits (2 déc.).**
+**Statut : validé par Sam le 2 déc. 2026 (§4) — mode normal ; commencé après W13/W14 du mode Guerre. CK1, CK2 et CK3 faits (2 déc.).**
 
 ## 1. La demande de Sam (2 déc. 2026, pendant W10)
 
@@ -70,6 +70,27 @@ son e2e en cadre Crew (clics réels — `tests/e2e/lib/crew.ts`) avec captures m
   captures `docs/progress/crew/ck2-*.jpg`. Corrigé en passant : CK1 avait écrasé l'e2e `crew-posts` (les postes du Ranger) — restauré,
   celui de CK1 renommé `crew-tablets`. Limites : l'attente de l'A320 reste celle de son MCDU (la réponse du pilote le dit) ; le
   MCDU lui-même est CK7 ; coût du panneau non mesuré (DOM, 4 Hz).
+
+- **CK3 (2 déc.)** — **les systèmes d'un avion sur la tablette** : le panneau Systèmes sous le synoptique (`controller/jsys-acts.ts`,
+  bloc `jsys`). Il montre l'ECAM de l'A320 (voyants maîtres, E/WD, mémos, CLR/RCL/STS/EMER CANC, STATUS, pannes) et donne à chaque
+  ligne de procédure faisable un bouton FAIRE (`a320/ecam-acts.ts` : la ligne lue avec son alarme, l'interrupteur du panneau supérieur
+  qu'elle nomme ; les manettes au pilote). Il montre aussi les dégâts par zone et l'extincteur (F-35, A320). Le synoptique a les cartes
+  de l'A320 : deux moteurs, hydraulique, électrique. TARS a l'outil `ecam`. Les vaisseaux avaient déjà leurs pannes et checklists
+  (K6). Vérifié : unitaires `crew-ecam` (3, dont un feu moteur éteint sur le banc de vol de l'A320 par le chemin de l'équipage),
+  `crew`, `tars-tools`, gardes e2e ; **e2e `crew-ecam-fire` vert sur kerr-mini**. Le feu du moteur 1 y est traité depuis la tablette
+  du mécanicien par vrais clics (ENG MASTER 1, FIRE P/B, AGENT 1), le feu s'éteint, l'alarme quitte les deux ECAM, et STATUS
+  s'affiche. Captures `docs/progress/crew/ck3-*.jpg`. Trois défauts trouvés en route et corrigés :
+  - Le bouton visé par son rang : la liste se décale quand une ligne est faite, et l'appui tombait sur une autre ligne. Il est
+    maintenant repéré par le texte de sa ligne.
+  - Une condition « •IF FIRE AFTER 23 S: » prise pour le titre : l'agent 2 n'avait plus de bouton.
+  - Un bouton-poussoir relâché au bout de 400 ms de temps réel : l'appui se perdait si la simulation ne tournait pas. Il est relâché
+    après la première image des systèmes, y compris pour l'extincteur existant.
+  Limites :
+  - le chemin de l'agent 2 n'est vérifié qu'en unitaire (l'agent 1 éteint le feu neuf fois sur dix) ;
+  - l'extincteur du F-35 depuis la tablette n'a pas d'e2e ;
+  - les autres pages SD (bleed, pressurisation, portes, commandes de vol) ne sont pas sur la tablette ;
+  - le panneau occupe une grande part de la vue Systèmes ;
+  - coût non mesuré.
 
 ## 4. Décisions de Sam (2 déc. 2026)
 

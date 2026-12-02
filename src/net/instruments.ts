@@ -205,6 +205,9 @@ export interface InstrumentSnapshot extends InstrumentSpace {
   aar?: InstrumentAar | null;
   /** the A320's FCU and FMA (PLAN-CREW-COCKPIT CK2 — controller/fcu-acts.ts): its windows, lamps and modes; absent: not the A320 */
   fcu?: FcuState | null;
+  /** an aircraft's systems (PLAN-CREW-COCKPIT CK3): the A320's ECAM — its E/WD's warnings and procedures, its memos, the STATUS page,
+   *  the master lights, the failures active —, the damage by zones (F-35, A320 — game/damage.ts); absent: none (another craft) */
+  jsys?: InstrumentJsys | null;
   /** the crew's orders (net/crewcmd.ts): the pilot's lock open, the families that can be done now */
   caps?: {
     on: boolean;
@@ -388,6 +391,110 @@ function readAar(x: unknown): InstrumentAar | null {
   };
 }
 
+/** An aircraft's systems (CK3): the ECAM (the A320's) and the damage. */
+export interface InstrumentJsys {
+  ecam: {
+    ew: { t: string; c: string }[];
+    memo: { t: string; c: string }[];
+    sts: { left: { t: string; c: string }[]; right: { t: string; c: string }[] };
+    mw: boolean;
+    mc: boolean;
+    page: string | null;
+    fails: { id: string; name: string; cat: string }[];
+  } | null;
+  /** the A320's own figures (its SD's): each engine's N1, N2 [%], EGT [°C], fuel flow [kg/h], running; the tanks [kg] — left outer,
+   *  left inner, centre, right inner, right outer —; the hydraulic systems' pressures [psi] — green, blue, yellow —; the buses [V] */
+  a320?: {
+    eng: { n1: number; n2: number; egt: number; ff: number; on: boolean }[];
+    tanks: number[];
+    hyd: number[];
+    bus: Record<string, number>;
+  } | null;
+  dmg: {
+    hp: Record<string, number>;
+    fire: boolean[];
+    out: boolean[];
+    bottles: number;
+    leak: number;
+    gearJammed: boolean;
+  } | null;
+}
+const rows = (x: unknown, n = 24) =>
+  Array.isArray(x)
+    ? x
+        .slice(0, n)
+        .filter(record)
+        .map((r) => ({ t: label(r.t, 32), c: label(r.c, 1) }))
+    : [];
+/** An aircraft's systems read back (every line short, every figure finite; null: none or malformed). */
+export function readJsys(x: unknown): InstrumentJsys | null {
+  if (!record(x)) return null;
+  const e = record(x.ecam) ? x.ecam : null;
+  const d = record(x.dmg) && record(x.dmg.hp) ? x.dmg : null;
+  const bools = (v: unknown) => (Array.isArray(v) ? v.slice(0, 2).map((b) => b === true) : []);
+  const A = record(x.a320) ? x.a320 : null;
+  const nums = (v: unknown, n: number) => (Array.isArray(v) ? v.slice(0, n).map((k) => (finite(k) ? k : 0)) : []);
+  return {
+    a320: A
+      ? {
+          eng: Array.isArray(A.eng)
+            ? A.eng
+                .slice(0, 2)
+                .filter(record)
+                .map((g) => ({ n1: num(g.n1) ?? 0, n2: num(g.n2) ?? 0, egt: num(g.egt) ?? 0, ff: num(g.ff) ?? 0, on: g.on === true }))
+            : [],
+          tanks: nums(A.tanks, 5),
+          hyd: nums(A.hyd, 3),
+          bus: record(A.bus)
+            ? (numbers<Record<string, number>>(A.bus as Record<string, unknown>, [
+                "ac-1",
+                "ac-2",
+                "ac-ess",
+                "dc-1",
+                "dc-2",
+                "dc-ess",
+              ]) as Record<string, number>)
+            : {},
+        }
+      : null,
+    ecam: e
+      ? {
+          ew: rows(e.ew),
+          memo: rows(e.memo),
+          sts: { left: rows(record(e.sts) ? e.sts.left : null), right: rows(record(e.sts) ? e.sts.right : null) },
+          mw: e.mw === true,
+          mc: e.mc === true,
+          page: typeof e.page === "string" ? e.page.slice(0, 24) : null,
+          fails: Array.isArray(e.fails)
+            ? e.fails
+                .slice(0, 16)
+                .filter(record)
+                .map((f) => ({ id: label(f.id, 24), name: label(f.name, 48), cat: label(f.cat, 24) }))
+            : [],
+        }
+      : null,
+    dmg: d
+      ? {
+          hp: numbers<Record<string, number>>(d.hp as Record<string, unknown>, [
+            "eng1",
+            "eng2",
+            "wingL",
+            "wingR",
+            "tail",
+            "fin",
+            "body",
+            "gear",
+          ]) as Record<string, number>,
+          fire: bools(d.fire),
+          out: bools(d.out),
+          bottles: Math.max(0, Math.round(num(d.bottles) ?? 0)),
+          leak: Math.max(0, num(d.leak) ?? 0),
+          gearJammed: d.gearJammed === true,
+        }
+      : null,
+  };
+}
+
 const FCU_NUMS = ["spd", "mach", "hdg", "alt", "altStep", "vs", "fpa"] as const;
 const FCU_FLAGS = [
   "machMode",
@@ -499,6 +606,7 @@ export function readInstruments(x: unknown): InstrumentSnapshot | null {
       : null,
     apprMap: readMapApproach(x.apprMap),
     ...(x.fcu !== undefined ? { fcu: readFcu(x.fcu) } : {}),
+    ...(x.jsys !== undefined ? { jsys: readJsys(x.jsys) } : {}),
     appr:
       ap && apSel
         ? {

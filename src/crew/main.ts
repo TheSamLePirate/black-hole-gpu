@@ -1,3 +1,4 @@
+import { ecamAction } from "../a320/ecam-acts";
 import { fieldByCode, runwaysEvents, setRunwaysBase } from "../world/runways";
 import { type Approach, approachesForAsync, setApproachesBase } from "../world/approaches";
 import { approachText } from "../world/approach-draw";
@@ -698,7 +699,7 @@ function setView(view: CrewView) {
   // (the spacecraft's flight computer under every view of its console — K6: each station acts from its own)
   // (the aircraft's MCP or FCU under its flight views — CK2: the ND and the approach too, where the copilot sets the plan's guidance and arms
   // the approach)
-  mcp.hidden = profile !== "space" && !["pfd", "dash", "radar", "air", "nd", "approach"].includes(view);
+  mcp.hidden = profile !== "space" && !["pfd", "dash", "radar", "air", "nd", "approach", "schematic"].includes(view);
   syncMcpKind();
   $("views").querySelector<HTMLElement>(`[data-view=${view}]`)?.scrollIntoView({ block: "nearest", inline: "nearest" });
   controls();
@@ -1072,19 +1073,22 @@ function syncMcpKind() {
   if (views.view === "radar" || views.view === "air") mcp.hidden = !fam.includes("weapons");
   if (mcp.hidden) return;
   const kind =
-    views.view === "radar" || views.view === "air"
-      ? "arms"
-      : fam.includes("space") && !fam.includes("jet")
-        ? "space"
-        : snapNow()?.fcu
-          ? "a320"
-          : "jet";
+    views.view === "schematic" && !(fam.includes("space") && !fam.includes("jet"))
+      ? "jsys"
+      : views.view === "radar" || views.view === "air"
+        ? "arms"
+        : fam.includes("space") && !fam.includes("jet")
+          ? "space"
+          : snapNow()?.fcu
+            ? "a320"
+            : "jet";
   // (the spacecraft's panel rebuilt for another station or craft — its pops' order, the Endurance's ring)
   const sig =
     kind === "space" ? `space:${station.id}:${snapNow()?.craft?.id ?? ""}:${!!snapNow()?.craft?.ring}:${!!snapNow()?.desc}` : kind;
   if ((mcp.dataset.sig ?? mcp.dataset.kind) === sig && mcp.childElementCount) return;
   // (its kind said plainly — "arms", "space", "jet" —, its signature beside it)
-  if (kind === "arms") buildArms();
+  if (kind === "jsys") buildJsys();
+  else if (kind === "arms") buildArms();
   else if (kind === "space") buildFc();
   else buildMcp();
   mcp.dataset.sig = sig;
@@ -1548,6 +1552,140 @@ function syncFcu() {
     out.dataset.state = n ? "turning" : managed ? "managed" : "selected";
   }
 }
+// ---- an aircraft's systems (PLAN-CREW-COCKPIT CK3 — Sam: « pages systèmes vivantes, pannes et checklists, actions des checklists »):
+// under the synoptic, the A320's ECAM — its master lights, its E/WD's warnings and procedures (each line the cockpit's switches can do:
+// its button; the thrust levers: the pilot's), its memos, its control panel, the STATUS page, the failures active — and the damage by
+// zones with the extinguisher (F-35, A320). Rebuilt when the pilot's systems change (4 Hz at most).
+let jsysKey = "";
+function buildJsys() {
+  mcp.replaceChildren();
+  mcp.dataset.kind = "jsys";
+  const box = el("div", "", "jsys");
+  box.id = "jsys";
+  mcp.append(box);
+  jsysKey = "";
+  syncJsys();
+}
+const ECOL: Record<string, string> = { r: "red", a: "amber", g: "green", c: "cyan", w: "white", m: "magenta" };
+function ecamLine(r: { t: string; c: string }, extra?: HTMLElement) {
+  const d = el("div", "", "ecam-line");
+  d.append(el("span", r.t, `ecam-t ecam-${ECOL[r.c] ?? "white"}`));
+  if (extra) d.append(extra);
+  return d;
+}
+function syncJsys() {
+  const box = document.getElementById("jsys");
+  if (!box) return;
+  const J = snapNow()?.jsys ?? null;
+  const key = JSON.stringify(J);
+  if (key === jsysKey) return;
+  jsysKey = key;
+  const parts: HTMLElement[] = [];
+  const E = J?.ecam;
+  if (E) {
+    const head = el("div", "", "mcp-sw jsys-head");
+    const mw = actButton("MASTER WARN", "sys.ecam", { button: "masterWarn" }, "ecam-mw");
+    mw.dataset.lit = E.mw ? "red" : "";
+    const mc = actButton("MASTER CAUT", "sys.ecam", { button: "masterCaut" }, "ecam-mc");
+    mc.dataset.lit = E.mc ? "amber" : "";
+    head.append(
+      mw,
+      mc,
+      actButton("CLR", "sys.ecam", { button: "clr" }, "ecam-clr"),
+      actButton("RCL", "sys.ecam", { button: "rcl" }, "ecam-rcl"),
+      actButton("STS", "sys.ecam", { button: "sts" }, "ecam-sts"),
+      actButton("EMER CANC", "sys.ecam", { button: "emerCanc" }, "ecam-emer"),
+    );
+    parts.push(head);
+    const ew = el("div", "", "ecam-ew");
+    ew.id = "ecam-ew";
+    const left = el("div", "", "ecam-col");
+    E.ew.forEach((r, i) => {
+      const D = ecamAction(E.ew, i);
+      let x: HTMLElement | undefined;
+      if (D?.kind === "set") {
+        // (found by its line's words, not its place: the list moves as lines are done — a press on the line read)
+        x = actButton(L("FAIRE", "DO"), "sys.ecam", { line: i, text: r.t });
+        x.classList.add("ecam-do");
+        x.dataset.line = r.t.trim();
+        x.title = D.what;
+      } else if (D?.kind === "pilot") x = el("em", L("PILOTE", "PILOT"), "ecam-pilot");
+      left.append(ecamLine(r, x));
+    });
+    if (!E.ew.length) left.append(el("span", L("Aucune alarme", "No warning"), "muted small"));
+    const right = el("div", "", "ecam-col ecam-memo");
+    for (const r of E.memo) right.append(ecamLine(r));
+    ew.append(left, right);
+    parts.push(ew);
+    if (E.sts.left.length > 1 || E.sts.right.length) {
+      const st = el("div", "", "ecam-ew ecam-sts");
+      const a = el("div", "", "ecam-col"),
+        b = el("div", "", "ecam-col ecam-memo");
+      a.append(el("strong", "STATUS"));
+      for (const r of E.sts.left) a.append(ecamLine(r));
+      b.append(el("strong", "INOP SYS"));
+      for (const r of E.sts.right) b.append(ecamLine(r));
+      st.append(a, b);
+      parts.push(st);
+    }
+    if (E.fails.length) {
+      const f = el("div", "", "jsys-fails");
+      f.append(el("span", L("Pannes", "Failures"), "seg-title"), ...E.fails.map((x) => el("span", x.name, "jsys-fail")));
+      parts.push(f);
+    }
+  }
+  const Dm = J?.dmg;
+  if (Dm) {
+    const card = el("div", "", "jsys-dmg");
+    const names: Record<string, [string, string]> = {
+      eng1: [L("Moteur 1", "Engine 1"), ""],
+      eng2: [L("Moteur 2", "Engine 2"), ""],
+      wingL: [L("Aile G", "Wing L"), ""],
+      wingR: [L("Aile D", "Wing R"), ""],
+      tail: [L("Empennage", "Tail"), ""],
+      fin: [L("Dérive", "Fin"), ""],
+      body: [L("Fuselage", "Body"), ""],
+      gear: [L("Train", "Gear"), ""],
+    };
+    // (the A320's two engines; the F-35's one)
+    const twin = !!E;
+    const chip = (text: string, tone = "") => {
+      const c = el("span", text, "jsys-chip");
+      c.dataset.tone = tone;
+      return c;
+    };
+    for (const [k, v] of Object.entries(Dm.hp)) {
+      if (k === "eng2" && !twin) continue;
+      const row = el("div", "", "jsys-zone");
+      const bar = el("i", "", "jsys-bar");
+      bar.style.setProperty("--f", String(Math.max(0, 1 - v)));
+      bar.dataset.tone = v > 0.6 ? "red" : v > 0.25 ? "amber" : "green";
+      row.append(el("span", names[k]?.[0] ?? k), bar, el("b", `${Math.round((1 - v) * 100)} %`));
+      card.append(row);
+    }
+    const st = el("div", "", "mcp-sw jsys-fire");
+    Dm.fire.forEach((on, i) => {
+      if (i && !twin) return;
+      st.append(
+        chip(
+          on ? L(`FEU MOT ${i + 1}`, `ENG ${i + 1} FIRE`) : Dm.out[i] ? L(`MOT ${i + 1} COUPÉ`, `ENG ${i + 1} OUT`) : `ENG ${i + 1} OK`,
+          on ? "red" : Dm.out[i] ? "amber" : "green",
+        ),
+      );
+    });
+    st.append(
+      chip(`${L("Bouteilles", "Bottles")} ${Dm.bottles}`),
+      ...(Dm.leak > 0.01 ? [chip(`${L("Fuite", "Leak")} ${Dm.leak.toFixed(1)} kg/s`, "amber")] : []),
+      ...(Dm.gearJammed ? [chip(L("Train bloqué", "Gear jammed"), "amber")] : []),
+      actButton(L("Extincteur", "Extinguisher"), "sys.extinguish", {}, "jsys-ext"),
+    );
+    card.append(st);
+    parts.push(card);
+  }
+  if (!parts.length) parts.push(el("p", L("Systèmes nominaux — aucun dégât.", "Systems nominal — no damage."), "muted small"));
+  box.replaceChildren(...parts);
+  syncActs();
+}
 // ---- the flight computer (PLAN-CREW-ACTIONS A4): a spacecraft's holds, autopilots, manoeuvres and missions
 /** a select of choices (their value, their words) */
 function choices(items: readonly string[], words: (k: string) => string, label: string, value?: string) {
@@ -1879,6 +2017,7 @@ function syncSys() {
 function syncMcp() {
   if (mcp.hidden) return;
   if (mcp.dataset.kind === "a320") return syncFcu();
+  if (mcp.dataset.kind === "jsys") return syncJsys();
   const u = unitsOf(views.units);
   const agl = mcp.querySelector<HTMLInputElement>(".mcp-agl");
   if (agl && agl.dataset.sys !== u.sys && document.activeElement !== agl) {

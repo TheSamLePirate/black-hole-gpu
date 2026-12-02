@@ -232,10 +232,8 @@ function extinguish(this: CameraController): boolean {
       const agent = `${eng}/${D.bottles >= 2 ? "agent1" : "agent2"}-btn`;
       P[`${eng}/fire-btn`] = 1;
       P[agent] = 1;
-      // (the button let go: its next push another edge)
-      setTimeout(() => {
-        P[agent] = 0;
-      }, 400);
+      // (the button let go once the systems have seen it — controller/a320.ts: its next push another edge; a timer lost it in a pause)
+      (this.a320Pulses ??= []).push(agent);
       D.bottles--;
       used = true;
     });

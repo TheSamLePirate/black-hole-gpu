@@ -1,3 +1,4 @@
+import { type EcamButton, ecamDo, ecamPress, ecamRows, jsysState } from "../controller/jsys-acts";
 import { type FcuButton, type FcuKnob, type FcuOp, fcuAct, fcuState, fcuWindow } from "../controller/fcu-acts";
 import { airportExperience } from "../traffic/experience";
 // TARS's tools (PLAN-TARS-AGENT A2): the whole game, as the agent calls it.
@@ -3425,6 +3426,32 @@ export function gameTools(h: GameHost): Tool[] {
         h.skills.save(name, String(a.description), String(a.prompt));
         return `saved as /${name}`;
       },
+    },
+    {
+      name: "ecam",
+      description:
+        "An aircraft's systems (PLAN-CREW-COCKPIT CK3). read: the A320's ECAM — its E/WD's warnings and procedure lines (indexed; cyan: an action due), its memos, the STATUS page, the master lights, the failures active — and the damage by zones (F-35, A320). do: the procedure line `line` (its index in read's ew) done on the overhead — an ENG MASTER off, a FIRE P/B pushed, an AGENT discharged; the thrust levers stay the pilot's. button: the ECAM's control panel (clr, rcl, sts, emerCanc, masterWarn, masterCaut). The extinguisher alone: flight_action extinguish.",
+      params: {
+        action: { type: "string", enum: ["read", "do", "button"] },
+        line: { type: "number", minimum: 0, maximum: 23, integer: true },
+        button: { type: "string", enum: ["clr", "rcl", "sts", "emerCanc", "masterWarn", "masterCaut"] },
+      },
+      required: ["action"],
+      run: act((a) => {
+        if (a.action === "read") return jsysState(camera) ?? "no aircraft systems here";
+        if (a.action === "button") {
+          if (!a.button) throw new Error("button: which");
+          const r = ecamPress(camera, a.button as EcamButton);
+          if (typeof r !== "string") throw new Error(r.note);
+          return r;
+        }
+        const rows = ecamRows(camera);
+        const i = Number(a.line);
+        if (!rows[i]) throw new Error(`no line ${i} on the E/WD (read first)`);
+        const r = ecamDo(camera, { line: i, text: rows[i]!.t });
+        if (typeof r !== "string") throw new Error(r.note);
+        return r;
+      }),
     },
     {
       name: "pcd",

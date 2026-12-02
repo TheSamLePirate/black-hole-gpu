@@ -1,4 +1,5 @@
 // Built only into the simulator: the crew receives small display snapshots, never a physics engine.
+import { jsysState } from "../controller/jsys-acts";
 import { fcuState } from "../controller/fcu-acts";
 import type { CameraController } from "../controls";
 import type { InstrumentSnapshot } from "../net/instruments";
@@ -534,6 +535,8 @@ export function crewSnapshot(
     aar: fleet.active === "f35" ? c.aarCrew() : null,
     // (the A320's FCU and FMA — PLAN-CREW-COCKPIT CK2: the crew's FCU, its windows and lamps as the pilot's)
     ...(fleet.active === "a320" ? { fcu: fcuState(c) } : {}),
+    // (an aircraft's systems — CK3: the A320's ECAM, the damage by zones)
+    ...(fleet.active === "a320" || fleet.active === "f35" ? { jsys: jsysState(c) } : {}),
     // (the tactical picture — RD5 —: every track, the truth and what the sensors hold, compact; with it, the older
     // blocks it replaces left out — RD14: the fight's tracks, the traffic but a mission's units, the radar's list)
     ...pics,

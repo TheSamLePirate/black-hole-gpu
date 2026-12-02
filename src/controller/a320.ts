@@ -15,6 +15,8 @@ import type { CameraController } from "../controls";
 
 declare module "../controls" {
   interface CameraController {
+    /** pushbuttons pressed from outside the deck (the crew's ECAM actions): let go after the next systems' frame */
+    a320Pulses?: string[];
     a320Step(dt: number, onWheels: boolean): A320Fcs;
     a320ReverseToggle(): string;
     a320AutobrakeCycle(): string;
@@ -53,6 +55,11 @@ function a320Step(this: CameraController, dt: number, onWheels: boolean): A320Fc
   }
   const P = this.a320Props;
   this.a320Sys.step(dt, sysFrame(this, A, onWheels));
+  // (the pushbuttons pressed from elsewhere — the crew's ECAM actions, CK3 —: let go once the systems have seen them pressed)
+  if (this.a320Pulses?.length) {
+    for (const k of this.a320Pulses) P[k] = 0;
+    this.a320Pulses.length = 0;
+  }
   const ias = Math.sqrt((2 * (this.airFlight.last?.out.q ?? 0)) / 1.225) * 1.9438;
   // (the failures armed — now, at V1, at the lift-off, at random —: those due happen, told; the ADRs' readings, the
   // pitots iced or not — failures.ts)

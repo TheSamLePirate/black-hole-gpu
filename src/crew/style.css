@@ -1474,6 +1474,171 @@ dialog input {
     font-size: 11px;
   }
 }
+/* ---- an aircraft's systems (PLAN-CREW-COCKPIT CK3): the ECAM, the damage */
+.jsys {
+  display: grid;
+  gap: 8px;
+  flex: 1 1 100%;
+  min-width: 0;
+}
+.jsys-head button[data-lit="red"] {
+  background: #5a1410;
+  border-color: var(--red);
+  color: #ffd2cc;
+  box-shadow: 0 0 12px #ff4a3a55;
+}
+.jsys-head button[data-lit="amber"] {
+  background: #4a3410;
+  border-color: var(--amber);
+  color: #ffe6b8;
+}
+.ecam-ew {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid #1d3442;
+  border-radius: 8px;
+  background: #020507;
+  font: 700 14px var(--mono);
+}
+.ecam-col {
+  display: grid;
+  align-content: start;
+  gap: 2px;
+  min-width: 0;
+}
+.ecam-memo {
+  border-left: 1px solid #1d3442;
+  padding-left: 8px;
+}
+.ecam-col strong {
+  font: 700 11px var(--mono);
+  letter-spacing: 1.5px;
+  color: var(--muted);
+}
+.ecam-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 24px;
+}
+.ecam-t {
+  white-space: pre;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ecam-red {
+  color: #ff4a3a;
+}
+.ecam-amber {
+  color: #ffb03a;
+}
+.ecam-green {
+  color: #4dff7a;
+}
+.ecam-cyan {
+  color: #5fe7ff;
+}
+.ecam-white {
+  color: #e8f2f4;
+}
+.ecam-magenta {
+  color: #ff5cf4;
+}
+.ecam-do {
+  min-height: 30px !important;
+  padding: 2px 10px !important;
+  font: 700 11px var(--mono) !important;
+  border-color: #2f7f95 !important;
+  color: #5fe7ff;
+}
+.ecam-pilot {
+  font: 700 10px var(--mono);
+  color: var(--muted);
+  border: 1px dashed #33454c;
+  border-radius: 6px;
+  padding: 2px 6px;
+}
+.jsys-fails {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+.jsys-fail {
+  font: 700 11px var(--mono);
+  color: #ffb03a;
+  border: 1px solid #5a4422;
+  border-radius: 6px;
+  padding: 3px 8px;
+}
+.jsys-dmg {
+  display: grid;
+  gap: 4px;
+  padding: 8px 10px;
+  border: 1px solid #1d3442;
+  border-radius: 8px;
+  background: #060b10;
+}
+.jsys-zone {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr) 52px;
+  align-items: center;
+  gap: 8px;
+  font: 700 12px var(--mono);
+}
+.jsys-zone b {
+  text-align: right;
+}
+.jsys-bar {
+  height: 10px;
+  border: 1px solid #33454c;
+  border-radius: 3px;
+  background: linear-gradient(90deg, var(--bar) calc(var(--f) * 100%), transparent 0);
+  --bar: #4dff7a;
+}
+.jsys-bar[data-tone="amber"] {
+  --bar: #ffb03a;
+}
+.jsys-bar[data-tone="red"] {
+  --bar: #ff4a3a;
+}
+.jsys-chip {
+  font: 700 11px var(--mono);
+  border: 1px solid #33454c;
+  border-radius: 6px;
+  padding: 6px 8px;
+  white-space: nowrap;
+}
+.jsys-chip[data-tone="green"] {
+  color: #4dff7a;
+}
+.jsys-chip[data-tone="amber"] {
+  color: #ffb03a;
+  border-color: #5a4422;
+}
+.jsys-chip[data-tone="red"] {
+  color: #fff;
+  background: #a3221a;
+  border-color: #ff4a3a;
+  animation: jsys-blink 1s steps(2) infinite;
+}
+@keyframes jsys-blink {
+  50% {
+    background: #4a0e0a;
+  }
+}
+@media (max-width: 700px) {
+  .ecam-ew {
+    grid-template-columns: 1fr;
+    font-size: 12px;
+  }
+  .ecam-memo {
+    border-left: 0;
+    padding-left: 0;
+  }
+}
 .mcp-pop > div {
   grid-template-columns: 1fr !important;
 }

@@ -595,7 +595,7 @@ c'est une aide du jeu.
 
 **Le FCU depuis une tablette d'équipage** (depuis le 2 déc. 2026, PLAN-CREW-COCKPIT CK2) : la console Crew d'un équipier montre tout le
 FCU (les quatre boutons tournés, poussés, tirés ; AP1, AP2, A/THR, LOC, APPR, EXPED, SPD/MACH, TRK-FPA, pas de l'altitude, FD) et la FMA,
-sous ses vues PFD, tableau de bord, ND et approche ; ce sont les mêmes appels au FMGC que les boutons du poste ([CREW.md](CREW.md)).
+sous ses vues PFD, tableau de bord, ND et approche ; ce sont les mêmes appels au FMGC que les boutons du poste ([CREW.md](CREW.md)). L'ECAM et ses procédures se traitent aussi depuis la tablette (CK3 : ENG MASTER, FIRE P/B, AGENT ; les manettes restent au pilote).
 
 **La roue de l'A320** (Tab maintenu, depuis le 26 nov. 2026 — avant, la roue des vaisseaux) : **Pilote auto ›** (AP1, A/THR, FD,
 LOC, APPR, EXPED, NAV), **FCU ›** (Vitesse, Cap, Altitude, V/S : des pas ±, **Sélectée/OP CLB…** = le bouton tiré, **Gérée/NAV/Palier**

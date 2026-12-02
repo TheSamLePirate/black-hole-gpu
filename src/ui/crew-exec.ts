@@ -4,6 +4,7 @@
 // a sender's pace, each order once, its arguments checked against the act's schema and again against the game
 // tool's — then done through the very functions TARS's tools are (called directly: no agent, no model), said in a
 // toast with who asked, and answered to every screen.
+import { type EcamButton, ecamDo, ecamPress } from "../controller/jsys-acts";
 import { type FcuAsk, fcuAct } from "../controller/fcu-acts";
 import { FRENCH } from "../i18n";
 import { describe } from "../ai/settings-tools";
@@ -187,6 +188,13 @@ const RUN: Record<Act, Run> = {
   "ap.goAround": (_a, x) => x.tool("flight_action", { action: "go_around" }),
   // (the A320's FCU — CK2: the same FMGC calls as its cockpit's FCU and TARS's — controller/fcu-acts.ts)
   "ap.fcu": (a, x) => fcuAct(x.camera, a as FcuAsk),
+  // (an aircraft's systems — CK3: controller/jsys-acts.ts; the extinguisher, flight_action's)
+  "sys.ecam": (a, x) => {
+    if (a.button) return ecamPress(x.camera, a.button as EcamButton);
+    if (a.line === undefined || typeof a.text !== "string") return { ok: false, note: "ECAM: a line or a button" };
+    return ecamDo(x.camera, { line: Number(a.line), text: a.text });
+  },
+  "sys.extinguish": (_a, x) => x.tool("flight_action", { action: "extinguish" }),
   // (the spacecraft's flight computer: its tools, a manoeuvre or a mission previewed (execute: false) or flown)
   "sp.hold": (a, x) => x.tool("hold", { direction: a.direction }),
   "sp.auto": (a, x) => x.tool("autopilot", a),

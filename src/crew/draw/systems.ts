@@ -70,37 +70,70 @@ export function drawSystems(p: Pen, r: Rect, sc: Scene) {
     s = sc.s;
   const m = sc.own?.metrics ?? {};
   const cards: Card[] = [];
-  // the engine
-  cards.push({
-    title: `${L("MOTEUR", "ENGINE")} · ${(sys?.engine || "—").toUpperCase()}`,
-    h: 190,
-    draw: (q) => {
-      const R = Math.max(14, Math.min(q.w * 0.19, 52));
-      const spool = sys?.spool ?? m.throttle ?? null;
-      const gx = q.x + R + 16;
-      arc(p, gx, q.y + R + 34, R, ok(spool) ? spool * 100 : null, 0, 110, [[100, 110, "#ff4d4d66"]], C.green);
-      p.text(ok(spool) ? `${fmt(spool * 100)}%` : "—", gx, q.y + R * 1.62 + 38, { col: C.white, size: 15, align: "center", weight: 700 });
-      p.text(L("RÉGIME", "SPOOL"), gx, q.y + R * 2 + 52, { col: C.dim, size: 9, align: "center", weight: 600 });
-      const x = q.x + R * 2 + 34,
-        w = q.x + q.w - 12 - x;
-      bar(p, x, q.y + 46, w, 7, m.throttle ?? null, C.cyan, L("GAZ", "THROTTLE"), ok(m.throttle) ? `${fmt(m.throttle * 100)} %` : "—");
-      bar(
-        p,
-        x,
-        q.y + 80,
-        w,
-        7,
-        ok(sys?.ab) ? sys!.ab! / 5 : null,
-        C.amber,
-        L("PC", "AB"),
-        ok(sys?.ab) && sys!.ab! > 0 ? `${fmt(sys!.ab)}` : "—",
-      );
-      p.text(L("POUSSÉE", "THRUST"), x, q.y + 108, { col: C.dim, size: 9, weight: 600 });
-      p.text(ok(sys?.thrust) ? `${fmt(sys!.thrust, 1)} kN` : "—", x, q.y + 124, { col: C.white, size: 13, weight: 700 });
-      p.text(L("DÉBIT", "FLOW"), x, q.y + 146, { col: C.dim, size: 9, weight: 600 });
-      p.text(ok(sys?.flow) ? `${fmt(sys!.flow! * 3600)} kg/h` : "—", x, q.y + 162, { col: C.white, size: 13, weight: 700 });
-    },
-  });
+  // the engines: the A320's two (its SD's ENG page — PLAN-CREW-COCKPIT CK3: N1 on its dial, N2, EGT, the fuel flow; an engine stopped
+  // amber), else the craft's one
+  const A3 = snap?.jsys?.a320;
+  if (A3?.eng.length)
+    cards.push({
+      title: `${L("MOTEURS", "ENGINES")} · CFM56`,
+      h: 190,
+      draw: (q) => {
+        const R = Math.max(14, Math.min(q.w * 0.14, 42));
+        A3.eng.forEach((e, k) => {
+          const gx = q.x + q.w * (k ? 0.75 : 0.25);
+          const col = e.on ? C.green : C.amber;
+          arc(p, gx, q.y + R + 30, R, e.n1, 0, 110, [[100, 110, "#ff4d4d66"]], col);
+          p.text(`${fmt(e.n1, 1)}`, gx, q.y + R * 1.62 + 34, { col: C.white, size: 15, align: "center", weight: 700 });
+          p.text(`N1 · ${k + 1}${e.on ? "" : L(" · ARRÊT", " · OFF")}`, gx, q.y + R * 2 + 46, {
+            col: e.on ? C.dim : C.amber,
+            size: 9,
+            align: "center",
+            weight: 700,
+          });
+          const rows: [string, string][] = [
+            ["N2", `${fmt(e.n2, 1)} %`],
+            ["EGT", `${fmt(e.egt)} °C`],
+            ["FF", `${fmt(e.ff)} kg/h`],
+          ];
+          rows.forEach(([n, v], i) => {
+            const y = q.y + R * 2 + 66 + i * 18;
+            p.text(n, gx - 40, y, { col: C.dim, size: 10, weight: 600 });
+            p.text(v, gx + 44, y, { col: C.white, size: 12, align: "right", weight: 700 });
+          });
+        });
+      },
+    });
+  else
+    cards.push({
+      title: `${L("MOTEUR", "ENGINE")} · ${(sys?.engine || "—").toUpperCase()}`,
+      h: 190,
+      draw: (q) => {
+        const R = Math.max(14, Math.min(q.w * 0.19, 52));
+        const spool = sys?.spool ?? m.throttle ?? null;
+        const gx = q.x + R + 16;
+        arc(p, gx, q.y + R + 34, R, ok(spool) ? spool * 100 : null, 0, 110, [[100, 110, "#ff4d4d66"]], C.green);
+        p.text(ok(spool) ? `${fmt(spool * 100)}%` : "—", gx, q.y + R * 1.62 + 38, { col: C.white, size: 15, align: "center", weight: 700 });
+        p.text(L("RÉGIME", "SPOOL"), gx, q.y + R * 2 + 52, { col: C.dim, size: 9, align: "center", weight: 600 });
+        const x = q.x + R * 2 + 34,
+          w = q.x + q.w - 12 - x;
+        bar(p, x, q.y + 46, w, 7, m.throttle ?? null, C.cyan, L("GAZ", "THROTTLE"), ok(m.throttle) ? `${fmt(m.throttle * 100)} %` : "—");
+        bar(
+          p,
+          x,
+          q.y + 80,
+          w,
+          7,
+          ok(sys?.ab) ? sys!.ab! / 5 : null,
+          C.amber,
+          L("PC", "AB"),
+          ok(sys?.ab) && sys!.ab! > 0 ? `${fmt(sys!.ab)}` : "—",
+        );
+        p.text(L("POUSSÉE", "THRUST"), x, q.y + 108, { col: C.dim, size: 9, weight: 600 });
+        p.text(ok(sys?.thrust) ? `${fmt(sys!.thrust, 1)} kN` : "—", x, q.y + 124, { col: C.white, size: 13, weight: 700 });
+        p.text(L("DÉBIT", "FLOW"), x, q.y + 146, { col: C.dim, size: 9, weight: 600 });
+        p.text(ok(sys?.flow) ? `${fmt(sys!.flow! * 3600)} kg/h` : "—", x, q.y + 162, { col: C.white, size: 13, weight: 700 });
+      },
+    });
   // the fuel
   const fuelKg = sys?.fuelKg ?? null,
     full = sys?.fuelFull ?? null;
@@ -200,7 +233,7 @@ export function drawSystems(p: Pen, r: Rect, sc: Scene) {
         L("AÉROFREIN", "AIR BRAKE"),
         ok(sys?.brake) ? `${fmt(sys!.brake * 100)} %` : "—",
       );
-      lamp(p, x, q.y + 108, w, !!sys?.stovl, sys?.stovl ? `STOVL ${sys.stovl}` : "STOVL", C.cyan);
+      if (!A3) lamp(p, x, q.y + 108, w, !!sys?.stovl, sys?.stovl ? `STOVL ${sys.stovl}` : "STOVL", C.cyan);
       lamp(p, x, q.y + 136, w, !!a?.sas, "SAS");
     },
   });
@@ -425,6 +458,41 @@ export function drawSystems(p: Pen, r: Rect, sc: Scene) {
         });
     },
   });
+  // the A320's hydraulics and buses (its SD's HYD and ELEC pages: the three systems' pressures — 3 000 psi —, the AC and DC buses)
+  if (A3?.hyd.length)
+    cards.push({
+      title: L("HYDRAULIQUE", "HYDRAULICS"),
+      h: 190,
+      draw: (q) => {
+        const names = [L("VERT", "GREEN"), L("BLEU", "BLUE"), L("JAUNE", "YELLOW")];
+        A3.hyd.forEach((psi, i) => {
+          const low = psi < 1450;
+          bar(p, q.x + 14, q.y + 46 + i * 38, q.w - 28, 8, psi / 3000, low ? C.amber : C.green, names[i]!, `${fmt(psi)} psi`);
+        });
+      },
+    });
+  if (A3 && Object.keys(A3.bus).length)
+    cards.push({
+      title: L("ÉLECTRIQUE", "ELECTRICS"),
+      h: 190,
+      draw: (q) => {
+        const B: [string, string, number][] = [
+          ["AC 1", "ac-1", 115],
+          ["AC 2", "ac-2", 115],
+          ["AC ESS", "ac-ess", 115],
+          ["DC 1", "dc-1", 28],
+          ["DC 2", "dc-2", 28],
+          ["DC ESS", "dc-ess", 28],
+        ];
+        B.forEach(([n, k, nominal], i) => {
+          const v = A3.bus[k] ?? 0;
+          const x = q.x + 14 + (i % 2) * (q.w / 2),
+            y = q.y + 46 + Math.floor(i / 2) * 36;
+          const good = v > nominal * 0.85;
+          lamp(p, x, y, q.w / 2 - 22, good, `${n}  ${fmt(v)} V`, good ? C.green : C.amber);
+        });
+      },
+    });
   // the layout: columns to the width, the cards' heights shared out to fill the height when they fit
   const cols = r.w > 1000 ? 4 : r.w > 640 ? 3 : r.w > 380 ? 2 : 1;
   const gap = 10;
