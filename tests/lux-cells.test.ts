@@ -1,4 +1,6 @@
 import { expect, test } from "bun:test";
+import { NOTABLE_BRIDGES } from "../src/system/bridge-catalogue";
+import { notableDeckAxis, notableParts } from "../src/system/bridge-notable";
 import { CellSource, readHeader, readRecord, RecordFlag } from "../src/system/building-cells";
 import { lurefToWgs84, wgs84ToLuref } from "../src/system/cog";
 import { ForestCellFlag, readForestHeader, readForestWord } from "../src/system/forest-cells";
@@ -73,4 +75,22 @@ test("LU-5 buildLuxBuildingCell: packs BD-L-Bati3D 2023 buildings into KBC1 with
   expect(r0.roof).toBeCloseTo(4.5, 1);
   expect(r0.flags & RecordFlag.GroundKnown).toBe(RecordFlag.GroundKnown);
   expect(r0.roofShape).toBe("hipped");
+});
+
+test("LU-6 Luxembourg iconic bridges: Pont Rouge, Pont Adolphe, Passerelle generate valid viaduct solids", () => {
+  const ids = ["pont-grande-duchesse-charlotte", "pont-adolphe", "viaduc-petrusse-passerelle"];
+  const frame = {
+    local: (lat: number, lon: number, h: number) => [lon * 72000, lat * 111200, h] as [number, number, number],
+    ground: () => 250 + 48,
+    geoid: () => 48,
+  };
+  for (const id of ids) {
+    const nb = NOTABLE_BRIDGES.find((b) => b.id === id);
+    expect(nb).toBeDefined();
+    const axis = notableDeckAxis(nb!, frame);
+    expect(axis.length).toBeGreaterThan(5);
+    const parts = notableParts(nb!, frame);
+    expect(parts.solids.length).toBeGreaterThan(5);
+    expect(parts.cables.length).toBe(0);
+  }
 });

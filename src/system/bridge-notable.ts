@@ -32,14 +32,15 @@ export interface Wgs84 {
 }
 
 /** portal: two legs and struts; gothic: two legs, struts (a masonry tower drawn as a portal); inverted-y: two legs meeting above the
- *  deck into one mast; single: one mast on the axis; pier-mast: two shafts from the ground to the deck, a mast over it (Millau) */
-export type TowerShape = "portal" | "inverted-y" | "single" | "gothic" | "pier-mast";
+ *  deck into one mast; single: one mast on the axis; pier-mast: two shafts from the ground to the deck, a mast over it (Millau);
+ *  pier: two shafts from the valley floor up to the girder underside, no mast above the deck (viaducts / arches) */
+export type TowerShape = "portal" | "inverted-y" | "single" | "gothic" | "pier-mast" | "pier";
 
 /** a famous bridge's figures (all heights over the mean sea level [m]; lengths [m]) */
 export interface NotableBridge {
   id: string;
   name: string;
-  family: "suspension" | "cable-stayed";
+  family: "suspension" | "cable-stayed" | "viaduct";
   /** the structure's ends along its axis — the anchorages (suspension) or the main deck's ends (cable-stayed) */
   ends: [Wgs84, Wgs84];
   /** its towers (pylons) in order from ends[0] — the axis runs through them (a curved viaduct's chords) */
@@ -326,6 +327,13 @@ export function notableParts(nb: NotableBridge, f: NotableFrame, deckZ?: (x: num
       for (const side of [-1, 1])
         leg(at(x, side * nb.legOffset, foot), at(x, side * nb.legOffset, under), nb.pierPaint ?? BridgePaint.Concrete);
       leg(at(x, 0, deckAt), at(x, 0, top), nb.towerPaint, [nb.legTop[0] * 1.6, nb.legTop[1] * 1.6], nb.legTop);
+    } else if (nb.towerShape === "pier") {
+      const under = deckAt - slab - nb.girderDepth;
+      if (nb.legOffset > 0) {
+        for (const side of [-1, 1]) leg(at(x, side * nb.legOffset, foot), at(x, side * nb.legOffset, under), nb.pierPaint ?? nb.towerPaint);
+      } else {
+        leg(at(x, 0, foot), at(x, 0, under), nb.pierPaint ?? nb.towerPaint);
+      }
     } else for (const side of [-1, 1]) leg(at(x, side * nb.legOffset, foot), at(x, side * nb.legOffset, top));
     for (const l of legs) {
       const m = prism(l.a, l.b, l.foot[0], l.foot[1], l.head[0], l.head[1], [d[0], d[1], 0]);

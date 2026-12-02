@@ -85,6 +85,17 @@ l'état d'une mission ou d'un combat **non sauvé, dit** ; le réseau **« entre
 
 ## Journal
 
+### 2026-12-02 17:54 UTC — Luxembourg AAA LU-6 : ouvrages emblématiques (Pont Rouge, Pont Adolphe, Passerelle) et décor HT
+
+- **Contribution** : §19 (ouvrages d'art en vol bas, réutilisation de `PLAN-PONT-ROUTES-AAA`), [PLAN-LUXEMBOURG-AAA](docs/PLAN-LUXEMBOURG-AAA.md) LU-6 (mode speed).
+- **Changements** :
+  - `src/system/bridge-notable.ts` : famille `"viaduct"` et piles `"pier"` sous le tablier sans mât ;
+  - `src/system/bridge-catalogue.ts` : ajout du Pont Grande-Duchesse Charlotte (Pont Rouge, 305–316 m MSL), du Pont Adolphe (288–290 m MSL) et du Viaduc de la Pétrusse / Passerelle (285–293 m MSL), altitudes vérifiées sur les COG LiDAR 2024 ;
+  - `scripts/build-lux-structures.ts` : constructeur hors ligne pour lignes HT 3D et caténaires (décor sans collision, décision Sam 25 nov.) ;
+  - `tests/lux-cells.test.ts`, `docs/PLAN-LUXEMBOURG-AAA.md`.
+- **Preuves** : tests unitaires (`lux-cells`, `bridges`), Biome, `tsc --noEmit`, `pipeline-inventory --check`. **Non mesuré en e2e** (LU-F en fin de jalon).
+- **Suite** : LU-7 (hors ligne et PWA), puis LU-F (gros e2e headless sur ce Mac).
+
 ### 2026-12-02 17:50 UTC — Luxembourg AAA LU-5 : bâtiments BD-L-Bati3D 2023 en cellules z 15 (`KBC1`)
 
 - **Contribution** : §19 (bâtiments nationaux à hauteurs et toits réels, format J8 réutilisé sans nouvelle passe), [PLAN-LUXEMBOURG-AAA](docs/PLAN-LUXEMBOURG-AAA.md) LU-5 (mode speed).
