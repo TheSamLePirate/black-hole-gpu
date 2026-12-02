@@ -57,7 +57,9 @@ function fakePage(o: { blackAt?: number } = {}) {
   const page = {
     log,
     js: async <T>(expr: string): Promise<T> => {
-      if (expr.includes("__bh.film.frame()")) {
+      // (a sound the page has none of: no tape — the film without its sound, said)
+      if (expr.includes("__bh.film.audio()")) return null as T;
+      if (expr.includes("__bh.film.frame(")) {
         log.push("step");
         const before = completed;
         // (the loop draws the step's frame: done on the GPU a moment later)

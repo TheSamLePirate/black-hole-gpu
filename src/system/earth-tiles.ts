@@ -2020,6 +2020,25 @@ export class EarthTiles {
     // (J2-1: in, not yet published — queued for an image's publication)
     return k + this.pages.count((j) => j.slot[0] !== "o");
   }
+  /** (a diagnosis — the promo director's data waits, PLAN-VIDEOS-PROMO PV3) the tiles `pending` counts, each said with what it waits
+   *  for: « refine » its national heights, « load » its load (« in flight », « queued », « failed n× »: retried), « page » its
+   *  publication; `max` of them */
+  pendingWhy(max = 12): string[] {
+    const out: string[] = [];
+    for (const [key, r] of this.refining)
+      if (!r.surface && r.L.key[this.slotOf(r.L, r.x, r.y)] === key) out.push(`refine ${key}${r.ctl.signal.aborted ? " (aborted)" : ""}`);
+    for (const L of this.levels) {
+      if (!L.want) continue;
+      for (let y = L.want.y0; y < L.want.y1; y++)
+        for (let x = L.want.x0; x < L.want.x1; x++) {
+          if (!this.waiting(L, x, y)) continue;
+          const key = this.keyOf(L, x, y);
+          out.push(`load ${key} (${this.inflight.has(key) ? "in flight" : this.cache.has(key) ? "in memory, not placed" : "queued"})`);
+        }
+    }
+    for (const j of this.pages.list((j) => j.slot[0] !== "o")) out.push(`page ${j.z}/${j.x}/${j.y}`);
+    return out.length > max ? [...out.slice(0, max), `… ${out.length - max} more`] : out;
+  }
   /** the orthophotos' tiles wanted and not yet in */
   get orthoPending() {
     let k = 0;

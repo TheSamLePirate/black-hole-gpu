@@ -158,6 +158,10 @@ export class PagePublisher {
     for (const j of this.jobs.values()) if (which(j)) n++;
     return n;
   }
+  /** the pages waiting that `which` picks, themselves (a diagnosis: EarthTiles.pendingWhy) */
+  list(which: (j: PageJob) => boolean) {
+    return [...this.jobs.values()].filter(which);
+  }
   has(slot: string) {
     return this.jobs.has(slot);
   }

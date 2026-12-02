@@ -43,7 +43,8 @@ import { vram } from "./bench/vram";
 import type { Mission } from "./mission";
 import type { CockpitScreens } from "./ui/cockpitscreens";
 import type { SoundDirector } from "./audio/director";
-import { robotVoice, sound } from "./audio/engine";
+import { robotVoice, SoundEngine, sound } from "./audio/engine";
+import { FilmTape, levelOf, renderTape, wavOf } from "./audio/film-sound";
 import { synthesize } from "./audio/formant";
 import { phonemes } from "./audio/g2p";
 import type { Speech } from "./audio/voice";
@@ -261,6 +262,8 @@ export function installBh(c: BhContext) {
   };
   /** the film captured frame by frame (__bh.film): its rate, its frames so far, the real traffic's clock before it */
   let film: { fps: number; frames: number; trafficClock: CameraController["trafficClock"] } | null = null;
+  /** the film's sound rendered (PV3): its WAV's bytes, read by parts (`film.audioPart`) */
+  let filmWav: Uint8Array | null = null;
   const snapshot = async (name = "snapshot") =>
     fetch(`/__snapshot?name=${encodeURIComponent(name)}`, { method: "POST", body: await renderer.exportPNG(settings) });
   /**
@@ -1186,8 +1189,11 @@ export function installBh(c: BhContext) {
        * on the film's. `stop()` gives the page back its own time.
        */
       film: {
-        start: (o: { fps?: number; shutter?: number } = {}) => {
+        start: (o: { fps?: number; shutter?: number; audio?: boolean } = {}) => {
           const fps = o.fps ?? 24;
+          // (its sound taped frame by frame — PV3, audio/film-sound.ts —, unless refused)
+          sound.tape = o.audio === false ? null : new FilmTape();
+          filmWav = null;
           const wall = Date.now() / 1000 - frameNow() / 1000;
           film = { fps, frames: 0, trafficClock: c.camera.trafficClock };
           c.freeze(true);
@@ -1198,10 +1204,12 @@ export function installBh(c: BhContext) {
           c.camera.trafficClock = () => wall + frameNow() / 1000;
           return { fps };
         },
-        frame: () => {
+        frame: (o: { take?: boolean } = {}) => {
           if (!film) throw new Error("__bh.film.frame: no film started");
           const before = c.renderer.completedFrames;
           stepBy(1 / film.fps);
+          // (a frame the director captures: its sound taped by the loop's next pass; a pre-roll's — `take: false` — not)
+          sound.tape?.stepped(o.take !== false);
           film.frames++;
           // (the craft's poses — its gear, its control surfaces — moved by the step: main.ts's loop gives them this, not its wall time)
           c.filmHold.dt += 1 / film.fps;
@@ -1213,7 +1221,49 @@ export function installBh(c: BhContext) {
           c.filmHold.n = Math.max(c.filmHold.n, n);
           return c.renderer.completedFrames;
         },
-        state: () => (film ? { fps: film.fps, frames: film.frames, held: c.filmHold.n, completed: c.renderer.completedFrames } : null),
+        state: () =>
+          film
+            ? {
+                fps: film.fps,
+                frames: film.frames,
+                held: c.filmHold.n,
+                completed: c.renderer.completedFrames,
+                taped: sound.tape ? { frames: sound.tape.taken, calls: sound.tape.recs.length } : null,
+              }
+            : null,
+        /** The film's sound (PV3): its tape played back offline — the engines, the wind, the game's own events; none of the beeps,
+         *  voices, radio, alarms, music —, as long as the frames taped at its fps; kept as a 16-bit WAV for `audioPart`. Its length,
+         *  its levels [dBFS], the calls and frames taped. */
+        audio: async (o: { sampleRate?: number } = {}) => {
+          const tape = sound.tape;
+          if (!film || !tape) throw new Error("__bh.film.audio: no film with its sound taped");
+          const mix = sound.mixNow();
+          const buf = await renderTape(tape, {
+            fps: film.fps,
+            frames: tape.taken,
+            sampleRate: o.sampleRate ?? 48000,
+            mix: { master: mix.master, engines: mix.engines, ambience: mix.ambience },
+            make: (ctx) => new SoundEngine({ offline: ctx }),
+          });
+          const chans = [0, 1].map((k) => buf.getChannelData(Math.min(k, buf.numberOfChannels - 1)));
+          filmWav = wavOf(chans, buf.sampleRate);
+          return {
+            seconds: buf.duration,
+            sampleRate: buf.sampleRate,
+            bytes: filmWav.length,
+            frames: tape.taken,
+            calls: tape.recs.length,
+            ...levelOf(chans),
+          };
+        },
+        /** The rendered WAV's bytes from `offset`, at most `length` (base64): read by parts — a long film's is tens of MB. */
+        audioPart: (offset: number, length = 4 << 20) => {
+          if (!filmWav) return "";
+          const part = filmWav.subarray(offset, Math.min(filmWav.length, offset + length));
+          let s = "";
+          for (let i = 0; i < part.length; i += 0x8000) s += String.fromCharCode(...part.subarray(i, i + 0x8000));
+          return btoa(s);
+        },
         /** The free camera set at a place as a cut, each frame if wanted (the director's orbits and framings — PV1, PV2): latitude,
          *  longitude [°, WGS84], height over the ellipsoid [m], heading and pitch [°], field [°] */
         eye: (lat: number, lon: number, hM: number, heading: number, pitch: number, fov?: number) =>
@@ -1234,6 +1284,8 @@ export function installBh(c: BhContext) {
           c.renderer.film = null;
           c.camera.trafficClock = film.trafficClock;
           film = null;
+          sound.tape = null;
+          filmWav = null;
           c.freeze(false);
           return true;
         },

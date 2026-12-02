@@ -2,7 +2,8 @@
 
 > **État (2 déc. 2026)** : **mode normal**. **PV0 fait** (e2e `promo-engine` réussi sur kerr-mini). **PV1 fait** : programme de plans,
 > orbite calculée autour de l'avion, trépied, coupes franches ; défauts de la vue spectateur corrigés. **PV2 fait** : l'avion et un
-> lieu cadrés ensemble (plans `poi`, trépied `with`), e2e Golden Gate réussi. Prochain lot : PV3 (le son). Les e2e de l'outil tournent en
+> lieu cadrés ensemble (plans `poi`, trépied `with`), e2e Golden Gate réussi. **PV3 fait** : le son du jeu (moteurs, vent) enregistré
+> image par image, rejoué hors temps réel, mixé dans le MP4 ; e2e voltige F-35 réussi. Prochain lot : PV4 (les clips). Les e2e de l'outil tournent en
 > 720p24, raster à 0,5 (décision de Sam) ; les vidéos livrées restent en 1080p24 à l'échelle 1. L'état de chaque lot est tenu ci-dessous et dans
 > [progress-to-destination.md](../progress-to-destination.md).
 
@@ -213,3 +214,47 @@ l'avion), e2e `promo-poi` (journal `remote-results/20261202-185041-promo-poi-6`)
   très bas). C'est un défaut du rendu du rivage, hors de ce plan ; il est à revoir avant les clips de PV4.
 - Des dalles sombres flottent sous le tablier du Golden Gate vues de ce trépied : un artefact du décor, noté dans
   [PROBLEMES-A-REGLER](PROBLEMES-A-REGLER.md) avec sa reproduction et sa sonde (`PROMO_PROBE_LAYERS=1`) ; à traiter plus tard (Sam).
+
+## PV3 — fait (2 décembre 2026)
+
+**Le son du jeu dans le film** ([film-sound.ts](../src/audio/film-sound.ts)) — Sam : « juste les sons du jeu (les moteurs, le vent),
+pas les annonces, pas les alertes, pas la musique ».
+- **Enregistré image par image.** Le film est capturé bien plus lentement qu'il ne se joue : son son ne peut pas s'entendre pendant la
+  capture. Chaque appel au moteur de son (`SoundEngine`) est donc noté contre l'image capturée à laquelle il appartient (`FilmTape`) :
+  - les appels continus (`update` : moteurs, vent, cellule ; les moteurs des A320, du trafic, des autres ; le canon) gardent leur
+    dernier état de l'image ; les événements (un bang, le tremblement transsonique, une explosion, un tonnerre) sont tous gardés ;
+  - bips, voix, radio, alarmes (dont l'alerte missile du combat), musique et clics ne sont pas enregistrés ;
+  - la fenêtre : le premier passage de la boucle après le pas d'une image capturée (`film.frame()`), et lui seul. Les pré-roulages du
+    directeur (`frame({ take: false })`), les images redessinées pendant l'attente des données (`converge`) n'enregistrent rien.
+- **Rejoué hors temps réel.** `__bh.film.audio()` rejoue la bande sur un second moteur de son posé sur un `OfflineAudioContext`
+  (`SoundEngine({ offline })`), suspendu au temps de chaque image (arrondi au quantum de 128 échantillons) : synchronisé à l'image près,
+  quel que soit le rythme de la capture. Le mélange est celui du joueur (général, moteurs, ambiance), le reste à 0. Sortie : WAV
+  16 bits 48 kHz stéréo (`wavOf`), son niveau (`levelOf`).
+- **Mixé dans le MP4.** Le directeur (`recordPromo({ audio })`, vrai par défaut) lit le WAV par parts de 4 Mio, l'écrit
+  (`film.wav`), note son niveau dans `cuts.json › audio` et le mixe en AAC 256 kb/s.
+- **Pendant un film**, le moteur de son du jeu reçoit ses états au pas du film (`poseDt` : seulement quand une image avance), pas à
+  l'horloge murale ; la pluie compte comme en mouvement.
+
+**L'e2e `promo-voltige`** : un F-35 au large de Toulon, un soir de juillet à l'heure dorée, 1 200 m au-dessus de la mer (l'air chaud
+et dense où ses ailes condensent), vole les programmes de voltige du jeu (`aeroPending`, mode « demo ») placés sur l'horloge du film
+par `when` : un tonneau lent, un renversement à 7 g (nappes de vapeur et fils de bout d'aile), un tonneau barriqué face au soleil. Trois
+orbites autour du jet.
+
+**Ce que les e2e ont appris (et qui est corrigé).**
+1. **L'attente des données réattendait à chaque image ce qu'elle avait abandonné** : au 3ᵉ plan du run 1, 8 tuiles ne sont jamais
+   arrivées et chaque image attendait 60 s (Sam : « très lent, voire bloqué sur une image fixe »). Après un abandon, tant que manquent
+   les mêmes données, les images suivantes du plan attendent 3 s ; l'attente complète revient à la coupe ou quand ce qui manque change.
+   Les tuiles en cause sont désormais nommées dans le journal (`earthTiles.pendingWhy()` : chargement, hauteurs IGN, publication). Au
+   run 2 elles sont arrivées (aucun abandon) : la cause du run 1 n'est pas établie.
+
+**Mesuré (kerr-mini, 720p24 à l'échelle 0,5, run 20261202-193356).** 624 images (26 s), 283 ms de rendu par image en médiane (p95 326) ;
+test complet 6,5 min, dont 170 s d'attente de données ; aucune image noire ni donnée abandonnée. Le son : 26,00 s, les 624 images
+enregistrées (1 872 appels), rendu en 3,4 s, RMS −23,7 dBFS, crête −6,5 dBFS. Le vol : tonneau lent ; renversement à 7,0–7,2 g sous
+postcombustion de 7 à 16 s (242 → 135 m/s), jusqu'à 256 segments de traînées ; tonneau barriqué jusqu'à 5,5 g. Preuves : unitaires
+`film-sound` (3 tests) et `director-promo` (4), e2e `promo-voltige`, planche `docs/progress/videos-promo/pv3-voltige-f35.jpg`.
+
+**Reste ouvert.**
+- Les nappes de vapeur des ailes ressemblent à des dalles qui traînent derrière l'avion : notées dans
+  [PROBLEMES-A-REGLER](PROBLEMES-A-REGLER.md) ; Sam : « on améliorera les nappes de vapeur ».
+- Aucun rendu en 1080p à l'échelle 1 pour PV3.
+- Le son est celui d'une écoute du joueur à la place de la caméra ; aucun effet de distance propre au cinéma (Doppler appuyé, passage).

@@ -3,6 +3,23 @@
 Problèmes constatés, pas encore réglés. Chaque entrée : la date (UTC), ce qui est mesuré ou observé et sa source, la cause
 connue ou supposée, la piste. Une entrée réglée est barrée avec le commit qui la règle, pas effacée.
 
+## F-35 : les nappes de vapeur sur les ailes ressemblent à des dalles qui traînent, pas à une condensation qui se dissipe (relevé le 2 décembre 2026, e2e `promo-voltige`, kerr-mini)
+
+Au renversement à 7 g (1 200 m sur la mer au large de Toulon, soir de juillet, air chaud et dense), la nappe de vapeur des ailes
+(`src/contrails.ts`, sorte 2 « a wing's vapour sheet », `sheetTrail`, réglage `f35Vapour`) se voit comme **deux rubans opaques, striés,
+qui traînent trois à quatre longueurs d'avion derrière les ailes et finissent sur un bord net**
+([images 250 et 376](progress/videos-promo/pv3-nappe-vapeur.jpg)). Une vraie nappe colle à l'extrados et se dissipe en quelques mètres
+derrière le bord de fuite, avec un bord flou et irrégulier. Les fils de bout d'aile (sorte 3) sont justes. Sam : « on améliorera les nappes
+de vapeur ».
+
+- **Reproduire** : `bun scripts/remote.ts run -- E2E=1 bun test --preload ./tests/e2e/lib/preload.ts tests/e2e/promo-voltige.e2e.test.ts`,
+  images 200 à 380 (le renversement puis le tonneau) ; run de référence `remote-results/20261202-192147-promo-voltige-1`.
+- **Cause supposée** : la sorte 2 vit 0,2 s (`KIND[2].life`) ; à 220 m/s, elle s'étire sur ~45 m dans l'air laissé derrière l'avion,
+  et s'élargit vite (`spread` 2,2) ; son effacement (`fade` de 0,55 à 1 × la vie) dure 0,09 s, à peine deux images à 24 i/s, et se
+  voit comme un bord net. Les stries viennent probablement des points de la traînée pris à chaque pas. Non vérifié.
+- **Pistes** : une nappe attachée à l'aile (dans le repère de l'avion, sur l'extrados, densité selon la portance locale) plutôt qu'une
+  traînée posée dans l'air ; une vie bien plus courte avec un effacement doux et un bord bruité ; un test visuel dans cet e2e.
+
 ## Golden Gate : des dalles sombres flottent sous le tablier, vues d'un trépied sur l'eau (relevé le 2 décembre 2026, e2e `promo-poi`, kerr-mini)
 
 Vu du trépied posé sur l'eau au large de Fort Point (37,8128° N, −122,481° E, 6 m au-dessus de la mer), en regardant vers le nord-est

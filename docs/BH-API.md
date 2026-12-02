@@ -71,15 +71,22 @@ __bh.freeze(false);
 **Films frame by frame** (`__bh.film` — the e2e director's promo mode, `tests/e2e/lib/director.ts` `recordPromo/frame/roll`):
 
 ```js
-__bh.film.start({ fps: 24, shutter: 0.5 }); // frozen; the loop draws only the frames asked; clocks on the film's
+__bh.film.start({ fps: 24, shutter: 0.5 }); // frozen; the loop draws only the frames asked; clocks on the film's; its sound taped (audio: false: none)
 const { before } = __bh.film.frame();      // one step of 1/24 s, its frame drawn alone — wait __bh.renderer.completedFrames > before, capture
+__bh.film.frame({ take: false });          // a step played and drawn but not captured (a pre-roll): its sound not taped
 __bh.film.converge(3);                      // three frames over the scene as it stands (data coming in), none stepped
 __bh.film.tripod(37.81, -122.48, 3);        // the free camera's tower view kept at a place, 3 m over its ground (WGS84) — followed as finer tiles come in
 __bh.film.eye(45.9, 6.84, 2550, 50, -8, 55); // the free camera set as a cut: lat, lon, height over the ellipsoid [m], heading, pitch, field [°]
                                             // (follow let go, no turn/momentum left: the director's orbits place it each frame)
-__bh.film.state();                          // { fps, frames, held, completed } — null when no film
+__bh.film.state();                          // { fps, frames, held, completed, taped } — null when no film
+await __bh.film.audio();                    // the film's sound rendered offline → { seconds, sampleRate, bytes, frames, calls, peakDb, rmsDb }
+__bh.film.audioPart(0, 4 << 20);            // its WAV (16-bit PCM, 48 kHz stereo), a part in base64 (the director reads it 4 MiB at a time)
 __bh.film.stop();                           // the page's own time again
 ```
+
+**A film's sound** ([PLAN-VIDEOS-PROMO](PLAN-VIDEOS-PROMO.md) PV3; `src/audio/film-sound.ts`): the game's own sounds only — the engines, the wind, the airframe, the others' engines, the gun, a boom, the transonic shudder, an explosion —, no beep, voice, radio, alarm, music nor click. Each captured frame's calls into the sound engine are taped (`sound.tape`: a `FilmTape`; the continuous calls one state a frame, the events each); `audio()` plays the tape back on a second `SoundEngine({ offline })` over an `OfflineAudioContext`, suspended at each frame's time (on the 128-sample quantum): in step with the picture to the frame, whatever the capture's pace. The mix is the player's master, engines and ambience. The director (`recordPromo({ audio })`, true by default) writes `film.wav`, notes its level in `cuts.json › audio` and muxes it AAC 256 kb/s into the mp4.
+
+`__bh.renderer.earthTiles.pendingWhy(max)` says the tiles `flightReady`'s « tiles n pending » counts, each with what it waits for (`load z/x/y (in flight | queued | in memory, not placed)`, `refine` its national heights, `page` its publication) — the promo director logs them when it gives up on its data wait.
 
 During a film the rain clock (`renderer.rainClock`: the road cars, the turbines' blades, the drops) stands still, the world being frozen between the steps: the cars stand still in a film. Moved by the steps, it showed rows of grey dots floating over the far hills (docs/PROBLEMES-A-REGLER.md, 2 Dec 2026) — left so until that is fixed.
 

@@ -227,6 +227,9 @@ export interface PromoOptions {
   prerollS?: number;
   /** the raster's render scale (1: every pixel — the promo films'; Sam, 2 Dec 2026: the e2e at 720p and 0.5, to go faster) */
   scale?: number;
+  /** the game's sound in the film (PV3: the engines, the wind, the game's own events — no beeps, voices, alarms, music): taped frame
+   *  by frame, rendered offline, muxed AAC (true) */
+  audio?: boolean;
 }
 
 export interface DirectorOptions {
@@ -239,6 +242,8 @@ export interface DirectorOptions {
 
 const now = () => performance.now() / 1000;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+/** a promo frame's wait for what the shot already gave up on [s] (PromoOptions.dataS's cap waited once, not at every frame) */
+const GAVE_UP_S = 3;
 
 /** The look and lens a « look » shot set, given back — the field the page had, the look free, its target — before any other view. */
 const UNLOOK = `if (window.__filmLook) { const vc = __bh.camera.viewController(); vc.setLookAt(false); __bh.camera.setFov(window.__filmLook.fov);
@@ -262,7 +267,10 @@ export class Director {
     o: Required<PromoOptions>;
     frames: number;
     base: number;
-    dataWaits: { frame: number; s: number; why: string[]; gaveUp: boolean }[];
+    dataWaits: { frame: number; s: number; why: string[]; gaveUp: boolean; tiles?: string[] }[];
+    /** what the shot's last give-up still waited for (null: none since its cut): the same still missing, the next frames wait
+     *  `GAVE_UP_S` alone, not the full cap again */
+    gaveUp: string | null;
     renderMs: number[];
     newShot: boolean;
     /** the frames drawn again for coming out black */
@@ -592,7 +600,10 @@ export class Director {
     await this.apply(s).catch((e) => this.say(`🎬 shot failed (${s.label}): ${e}`));
     this.current = s;
     this.since = this.clock();
-    if (this.promo) this.promo.newShot = true;
+    if (this.promo) {
+      this.promo.newShot = true;
+      this.promo.gaveUp = null;
+    }
     this.checked = false;
     const pipeline = await this.pipeline();
     this.cuts.push({ t: Math.round((this.clock() - this.t0) * 100) / 100, label: s.label, why, pipeline });
@@ -806,6 +817,7 @@ export class Director {
       crf: o.crf ?? 14,
       prerollS: o.prerollS ?? 0.5,
       scale: o.scale ?? 1,
+      audio: o.audio ?? true,
     };
     rmSync(join(dir, "frames"), { recursive: true, force: true });
     mkdirSync(join(dir, "frames"), { recursive: true });
@@ -824,8 +836,18 @@ export class Director {
           + " body.film-clean:not(.film-cockpit) > canvas.fl-hud { visibility: hidden !important; }"
           + " body.film-clean ~ * { visibility: hidden !important; }"; document.head.append(st); }
       document.body.classList.add("film-clean");
-      __bh.refresh(); __bh.film.start({ fps: ${P.fps}, shutter: ${P.shutter} }); return true; })()`);
-    this.promo = { o: P, frames: 0, base: now(), dataWaits: [], renderMs: [], newShot: true, blackRetries: [], craftFirst: [] };
+      __bh.refresh(); __bh.film.start({ fps: ${P.fps}, shutter: ${P.shutter}, audio: ${P.audio} }); return true; })()`);
+    this.promo = {
+      o: P,
+      frames: 0,
+      base: now(),
+      dataWaits: [],
+      gaveUp: null,
+      renderMs: [],
+      newShot: true,
+      blackRetries: [],
+      craftFirst: [],
+    };
     this.film = { dir, frames: [], off: () => {} };
     this.say(
       `🎬 promo film → ${dir}: ${P.width}×${P.height} at ${P.fps} i/s, raster ×${P.scale}, every pixel, shutter ${P.shutter * 360}°`,
@@ -845,16 +867,29 @@ export class Director {
   /** The scene converged while its data come in: frames drawn over it as it stands (none captured), until all is in or `capS` passed. */
   private async waitData(capS: number) {
     const t0 = now();
+    const P = this.promo!;
     let why = await this.dataMissing();
-    while (why.length && now() - t0 < capS) {
+    // (the shot gave up on these already: what never came in the full cap is not waited for again at each frame — the voltige's third
+    // shot sat 60 s on every frame for 8 tiles that never came, 2 Dec 2026: « très lent, voire bloqué sur une image fixe ») — a few
+    // seconds, for what may come yet; the full cap again once something else is missing, or at the next cut)
+    const cap = P.gaveUp !== null && P.gaveUp === why.join("; ") ? Math.min(capS, GAVE_UP_S) : capS;
+    while (why.length && now() - t0 < cap) {
       await this.page.js(`__bh.film.converge(2)`);
       await sleep(250);
       why = await this.dataMissing();
     }
     const s = now() - t0;
-    if (why.length || s > 0.5)
-      this.promo!.dataWaits.push({ frame: this.promo!.frames, s: Math.round(s * 10) / 10, why, gaveUp: !!why.length });
-    if (why.length) this.say(`🎬 ⚠ frame ${this.promo!.frames}: data still missing after ${capS} s — ${why.join("; ")}`);
+    // (the tiles themselves, said once a give-up — each with what it waits for: its load, its national heights, its publication)
+    const tiles =
+      why.length && P.gaveUp !== why.join("; ")
+        ? await this.page.js<string[]>(`__bh.renderer.earthTiles?.pendingWhy?.(12) ?? []`).catch(() => [])
+        : undefined;
+    if (why.length || s > 0.5) P.dataWaits.push({ frame: P.frames, s: Math.round(s * 10) / 10, why, gaveUp: !!why.length, tiles });
+    if (why.length && P.gaveUp !== why.join("; "))
+      this.say(
+        `🎬 ⚠ frame ${P.frames}: data still missing after ${cap} s — ${why.join("; ")}${tiles?.length ? ` — ${tiles.join(", ")}` : ""} (the next frames wait ${GAVE_UP_S} s for it)`,
+      );
+    P.gaveUp = why.length ? why.join("; ") : null;
   }
 
   /** `n` steps of the flight played and drawn, none captured (a shot's settling), each waited for on the GPU. */
@@ -867,7 +902,8 @@ export class Director {
       // (a cut, not a glide: the mount's easing from the view before — mountAnim, which ignores the film's « cut » — dropped, the view's
       // spring set down on its new pose: the orbits filmed the jet 700 m off, gliding from the director's chase)
       if (k <= 1) await this.page.js(`(() => { __bh.camera.mountAnim = null; __bh.camera.camFollow?.reset?.(); return true; })()`);
-      const r = await this.page.js<{ before: number }>(`__bh.film.frame()`);
+      // (played unseen: its sound not taped either — the film's sound and its frames one timeline, PV3)
+      const r = await this.page.js<{ before: number }>(`__bh.film.frame({ take: false })`);
       const t0 = now();
       while ((await this.page.js<number>(`__bh.renderer.completedFrames`)) <= r.before && now() - t0 < 30) await sleep(15);
     }
@@ -1031,6 +1067,31 @@ export class Director {
     this.promo = null;
     this.film = null;
     this.pending = [];
+    // (the film's sound — PV3 —: its tape played back offline in the page, its WAV read by parts, before the film is stopped)
+    let audio: { seconds: number; peakDb: number; rmsDb: number; frames: number; calls: number; renderS: number } | null = null;
+    let wav: string | null = null;
+    if (F && P.o.audio && P.frames >= 2) {
+      const t0 = now();
+      const a = await this.page
+        .js<{ seconds: number; peakDb: number; rmsDb: number; frames: number; calls: number; bytes: number }>(`__bh.film.audio()`)
+        .catch((e) => {
+          this.say(`🎬 ⚠ the film's sound not rendered: ${String(e).slice(0, 200)}`);
+          return null;
+        });
+      if (a && typeof a.seconds !== "number") this.say("🎬 ⚠ the film's sound not rendered: no tape (film.start({ audio: false })?)");
+      if (a && typeof a.seconds === "number") {
+        const parts: Buffer[] = [];
+        for (let at = 0; at < a.bytes; at += 4 << 20)
+          parts.push(Buffer.from(await this.page.js<string>(`__bh.film.audioPart(${at})`), "base64"));
+        wav = join(F.dir, "film.wav");
+        writeFileSync(wav, Buffer.concat(parts));
+        audio = { seconds: a.seconds, peakDb: a.peakDb, rmsDb: a.rmsDb, frames: a.frames, calls: a.calls, renderS: now() - t0 };
+        if (a.frames !== P.frames) this.say(`🎬 ⚠ the sound taped ${a.frames} frames, the film ${P.frames}`);
+        this.say(
+          `🎬 sound: ${a.seconds.toFixed(2)} s, peak ${a.peakDb.toFixed(1)} dBFS, RMS ${a.rmsDb.toFixed(1)} dBFS, ${a.calls} calls over ${a.frames} frames (${(now() - t0).toFixed(1)} s)`,
+        );
+      }
+    }
     await this.page
       .js(`(() => { __bh.film.stop(); const p = window.__filmPromo; if (p) Object.assign(__bh.settings, p); window.__filmPromo = null;
         __bh.forceScale?.(null); document.body.classList.remove("hide-ui", "film-clean", "film-cockpit"); __bh.refresh(); return true; })()`)
@@ -1040,7 +1101,7 @@ export class Director {
     const ms = [...P.renderMs].sort((a, b) => a - b);
     writeFileSync(
       join(F.dir, "cuts.json"),
-      `${JSON.stringify({ fps: P.o.fps, size: [P.o.width, P.o.height], frames: P.frames, cuts: this.cuts, dataWaits: P.dataWaits, blackRetries: P.blackRetries, craftFirst: P.craftFirst, renderMs: { median: ms[ms.length >> 1] ?? null, p95: ms[Math.floor(ms.length * 0.95)] ?? null, max: ms.at(-1) ?? null } }, null, 1)}\n`,
+      `${JSON.stringify({ fps: P.o.fps, size: [P.o.width, P.o.height], frames: P.frames, cuts: this.cuts, dataWaits: P.dataWaits, blackRetries: P.blackRetries, craftFirst: P.craftFirst, audio, renderMs: { median: ms[ms.length >> 1] ?? null, p95: ms[Math.floor(ms.length * 0.95)] ?? null, max: ms.at(-1) ?? null } }, null, 1)}\n`,
     );
     if (P.frames < 2) return null;
     const out = join(F.dir, "film.mp4");
@@ -1058,6 +1119,8 @@ export class Director {
       String(P.o.fps),
       "-i",
       join(F.dir, "frames", "%05d.png"),
+      // (the sound: AAC at 256 kb/s, cut to the picture)
+      ...(wav ? ["-i", wav, "-map", "0:v", "-map", "1:a", "-c:a", "aac", "-b:a", "256k", "-shortest"] : []),
       "-vf",
       "scale=trunc(iw/2)*2:trunc(ih/2)*2",
       "-c:v",

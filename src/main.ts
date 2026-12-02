@@ -10042,6 +10042,8 @@ async function main() {
     if (startupFailed) return;
     requestAnimationFrame(loop);
     cpuProf.begin();
+    // (a film's sound — PV3, audio/film-sound.ts —: the pass after a captured frame's step tapes its calls, no other)
+    sound.tape?.pass();
     // (never back: the first frame's stamp — its vsync's — may precede the performance.now() taken as the loop
     // began; a negative step put the clock 0.06 s back with the ship's place left where it was — at 7.7 km/s,
     // the station's scene started a kilometre off it, drifting away at a metre a second)
@@ -10931,43 +10933,48 @@ async function main() {
           : renderer.shipPose
             ? shipToCamera(renderer.shipPose, settings.shipLookYaw, settings.shipLookPitch)
             : null;
-        cpuProf.time("sound", () =>
-          // (a spectator far from the ship: its engines, its air out of earshot — two kilometres)
-          audio.update(dt, {
-            flying: !camera.spectating || (renderer.shipPlace?.dist ?? Infinity) < 2000,
-            live: settings.animate && !session.frozen,
-            info,
-            status,
-            fired: camera.pilot.fired,
-            pose: earPose,
-            spectator: camera.spectating,
-            standing: camera.cine.shot === "pass" || camera.cine.shot === "tracking",
-            thrust: renderer.shipThrust,
-            gear: camera.gearLast,
-            groundWind: camera.weatherNow?.wind.u10 ?? 0,
-            // (the A320's recordings — src/a320/sound —, heard in the cockpit or outside)
-            craft: a320Voices(
-              dt,
-              !camera.spectating && (settings.shipMount === "cockpit" || settings.shipMount === "cabin"),
+        // (a film — __bh.film —: the sound moved once a frame, by its step, the time running — the passes it holds between its
+        // frames, their wall's time and their frozen flight, left out: PV3, the film's sound taped from these calls)
+        const filmSound = filmHold.on;
+        const sdt = filmSound ? poseDt : dt;
+        if (!filmSound || sdt > 0)
+          cpuProf.time("sound", () =>
+            // (a spectator far from the ship: its engines, its air out of earshot — two kilometres)
+            audio.update(sdt, {
+              flying: !camera.spectating || (renderer.shipPlace?.dist ?? Infinity) < 2000,
+              live: filmSound ? settings.animate : settings.animate && !session.frozen,
               info,
-              earPose,
-            ),
-            // (the F-35's turbofan: its spool, its thrust over its full wet thrust, its afterburner, its lift fan)
-            jet:
-              settings.vessel === "f35"
-                ? {
-                    spool: camera.pilot.engineNow,
-                    thrust: (camera.pilot.engineNow * camera.jetThrust()) / 1.47,
-                    ab: camera.abLevel,
-                    fan: camera.stovl.clutch * camera.pilot.engineNow,
-                  }
-                : null,
-            // (the rain heard where it falls — none held with the time)
-            rain: renderer.rain && !renderer.rain.dust && settings.animate && session.moving ? renderer.rain.rain : 0,
-            // (the approach's ident and markers — PLAN-APPROCHES AP9)
-            approach: camera.ilsRun || camera.a320App ? camera.approachAudio() : null,
-          }),
-        );
+              status,
+              fired: camera.pilot.fired,
+              pose: earPose,
+              spectator: camera.spectating,
+              standing: camera.cine.shot === "pass" || camera.cine.shot === "tracking",
+              thrust: renderer.shipThrust,
+              gear: camera.gearLast,
+              groundWind: camera.weatherNow?.wind.u10 ?? 0,
+              // (the A320's recordings — src/a320/sound —, heard in the cockpit or outside)
+              craft: a320Voices(
+                sdt,
+                !camera.spectating && (settings.shipMount === "cockpit" || settings.shipMount === "cabin"),
+                info,
+                earPose,
+              ),
+              // (the F-35's turbofan: its spool, its thrust over its full wet thrust, its afterburner, its lift fan)
+              jet:
+                settings.vessel === "f35"
+                  ? {
+                      spool: camera.pilot.engineNow,
+                      thrust: (camera.pilot.engineNow * camera.jetThrust()) / 1.47,
+                      ab: camera.abLevel,
+                      fan: camera.stovl.clutch * camera.pilot.engineNow,
+                    }
+                  : null,
+              // (the rain heard where it falls — none held with the time)
+              rain: renderer.rain && !renderer.rain.dust && settings.animate && (session.moving || filmSound) ? renderer.rain.rain : 0,
+              // (the approach's ident and markers — PLAN-APPROCHES AP9)
+              approach: camera.ilsRun || camera.a320App ? camera.approachAudio() : null,
+            }),
+          );
       } else {
         flightComputer.show(false);
         tablet.setVisible(false);
