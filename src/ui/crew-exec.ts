@@ -4,6 +4,7 @@
 // a sender's pace, each order once, its arguments checked against the act's schema and again against the game
 // tool's — then done through the very functions TARS's tools are (called directly: no agent, no model), said in a
 // toast with who asked, and answered to every screen.
+import { type FcuAsk, fcuAct } from "../controller/fcu-acts";
 import { FRENCH } from "../i18n";
 import { describe } from "../ai/settings-tools";
 import { SCHEMA } from "./schema";
@@ -184,6 +185,8 @@ const RUN: Record<Act, Run> = {
     return x.tool("traffic", { action: a.action, ...(name ? { name } : {}) });
   },
   "ap.goAround": (_a, x) => x.tool("flight_action", { action: "go_around" }),
+  // (the A320's FCU — CK2: the same FMGC calls as its cockpit's FCU and TARS's — controller/fcu-acts.ts)
+  "ap.fcu": (a, x) => fcuAct(x.camera, a as FcuAsk),
   // (the spacecraft's flight computer: its tools, a manoeuvre or a mission previewed (execute: false) or flown)
   "sp.hold": (a, x) => x.tool("hold", { direction: a.direction }),
   "sp.auto": (a, x) => x.tool("autopilot", a),

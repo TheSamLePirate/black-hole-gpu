@@ -1399,6 +1399,81 @@ dialog input {
 .knob-value[data-state="turning"] {
   color: #fff;
 }
+/* ---- the A320's FCU and FMA (PLAN-CREW-COCKPIT CK2) */
+.fma {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  flex: 1 1 100%;
+  border: 1px solid #1d3442;
+  border-radius: 8px;
+  background: #020507;
+  overflow: hidden;
+}
+.fma-col {
+  display: grid;
+  grid-template-rows: 22px 18px;
+  align-items: center;
+  justify-items: center;
+  padding: 2px 4px;
+  border-left: 1px solid #1d3442;
+  font: 700 14px var(--mono);
+  letter-spacing: 0.6px;
+  min-width: 0;
+}
+.fma-col:first-child {
+  border-left: 0;
+}
+.fma-on {
+  color: var(--green);
+  white-space: nowrap;
+}
+.fma-arm {
+  color: var(--accent);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.fma-col[data-tone="on"] .fma-on {
+  color: var(--green);
+  text-shadow: 0 0 8px #4cf29a55;
+}
+.fma-eng .fma-arm {
+  color: #e8f2f4;
+}
+.fcu-sw {
+  flex: 1 1 100%;
+}
+.fcu-knobs {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  flex: 1 1 100%;
+}
+.fcu-pp {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  margin-top: 4px;
+}
+.fcu-pp button {
+  min-height: 34px;
+  padding: 0;
+  font: 700 11px var(--mono);
+  letter-spacing: 1px;
+  border-radius: 7px;
+}
+.knob-value[data-state="managed"] {
+  color: var(--accent);
+}
+.fcu-knob .knob-title {
+  font-size: 11px;
+}
+@media (max-width: 700px) {
+  .fcu-knobs {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .fma-col {
+    font-size: 11px;
+  }
+}
 .mcp-pop > div {
   grid-template-columns: 1fr !important;
 }

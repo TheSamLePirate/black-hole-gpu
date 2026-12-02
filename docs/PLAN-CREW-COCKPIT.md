@@ -1,7 +1,7 @@
 # Plan — Crew, l'interface secondaire complète (tablettes, poste de pilotage)
 
 Date : **2 décembre 2026**. Base : `main` après W10 du [PLAN-GUERRE-AAA](PLAN-GUERRE-AAA.md).
-**Statut : validé par Sam le 2 déc. 2026 (§4) — mode normal ; commencé après W13/W14 du mode Guerre. CK1 fait (2 déc.).**
+**Statut : validé par Sam le 2 déc. 2026 (§4) — mode normal ; commencé après W13/W14 du mode Guerre. CK1 et CK2 faits (2 déc.).**
 
 ## 1. La demande de Sam (2 déc. 2026, pendant W10)
 
@@ -52,10 +52,24 @@ son e2e en cadre Crew (clics réels — `tests/e2e/lib/crew.ts`) avec captures m
   — LEAD —, radio — COMM ; trois postes à bord ajoutés à `station.ts`), leurs vues dans leur ordre, la phase de vol (`phaseOf`) au
   bandeau et la vue du poste pour chaque phase ouverte d'elle-même (bouton AUTO, réglage par tablette), la reprise (poste et vue gardés
   par tablette) ; chez le pilote, les ordres de l'équipage exécutés un à la fois (défaut trouvé : deux ordres simultanés mélangeaient
-  leurs réponses). Vérifié : unitaires `crew-post`, `crew-station`, `crew-badge` ; e2e `crew-posts` vert sur kerr-mini (trois consoles
+  leurs réponses). Vérifié : unitaires `crew-post`, `crew-station`, `crew-badge` ; e2e `crew-tablets` (nommé `crew-posts` au commit cbc6ca72, qui avait écrasé l'e2e des postes du Ranger : restauré à CK2) vert sur kerr-mini (trois consoles
   WSO, NAV, LEAD ; au combat WSO et LEAD sur la mission aérienne, NAV sur la carte ; trois ordres simultanés faits et chacun sa réponse ;
   le WSO rechargé revenu sur sa vue radar). Limites : la disposition n'est pas encore « proposée » par appareil au-delà de l'avion (les
   vaisseaux gardent leurs postes K5) ; une tablette ne voit pas encore quels postes tiennent les autres.
+
+- **CK2 (2 déc.)** — **le FCU complet de l'A320 sur la tablette** (`controller/fcu-acts.ts`, ordre `ap.fcu`, bloc `fcu` de
+  l'instantané) : la FMA en tête (poussée, vertical et latéral engagés et armés, approche, AP/FD/A/THR), les quatre boutons tournés
+  (présélection), poussés (géré) et tirés (sélecté), AP1, AP2, A/THR, LOC, APPR, EXPED, SPD/MACH, TRK-FPA, pas de l'altitude, FD1, FD2 ;
+  les mêmes appels au FMGC que le FCU du cockpit 3D, et TARS (`jet_autopilot` `fcu*`, valeur en SI). Le bandeau du PFD de la tablette
+  lit la FMA de l'A320 (il lisait les modes du F-35). Le panneau d'autopilote est aussi sous le ND et l'approche ; l'attente sur un
+  point du plan (F-35). Le F-35 avait déjà sa page AP entière dans Crew (MCP de PLAN-CREW-ACTIONS A3 : AP, A/THR, LNAV, VNAV, les
+  sélecteurs, ILS, orbite, attente, suivi de terrain, remise de gaz), et le plan au doigt (A2 : ajouter, glisser, direct, contraintes,
+  supprimer, procédures). Vérifié : unitaires `crew-fcu` (3, sur le banc de vol de l'A320), `crew`, `tars-tools`, gardes e2e ; **e2e
+  `crew-fcu-plan` vert deux fois sur kerr-mini** — depuis la tablette seule, par vrais clics : AP1, A/THR, ALT présélectée et tirée
+  (OP DES), plan fait et HDG poussé (NAV, le cap rejoint la branche : 31° → 10°), approche LFPO choisie et APPR armé (LOC, G/S) ;
+  captures `docs/progress/crew/ck2-*.jpg`. Corrigé en passant : CK1 avait écrasé l'e2e `crew-posts` (les postes du Ranger) — restauré,
+  celui de CK1 renommé `crew-tablets`. Limites : l'attente de l'A320 reste celle de son MCDU (la réponse du pilote le dit) ; le
+  MCDU lui-même est CK7 ; coût du panneau non mesuré (DOM, 4 Hz).
 
 ## 4. Décisions de Sam (2 déc. 2026)
 

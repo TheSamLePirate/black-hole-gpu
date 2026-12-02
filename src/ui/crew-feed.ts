@@ -1,4 +1,5 @@
 // Built only into the simulator: the crew receives small display snapshots, never a physics engine.
+import { fcuState } from "../controller/fcu-acts";
 import type { CameraController } from "../controls";
 import type { InstrumentSnapshot } from "../net/instruments";
 import type { RangerStatus } from "../game/status";
@@ -531,6 +532,8 @@ export function crewSnapshot(
     arms: fleet.active === "f35" ? armsOf(c) : null,
     // (the refuelling behind TEXACO: its phase, the way it is flown, the fuel given, the gap to the basket)
     aar: fleet.active === "f35" ? c.aarCrew() : null,
+    // (the A320's FCU and FMA — PLAN-CREW-COCKPIT CK2: the crew's FCU, its windows and lamps as the pilot's)
+    ...(fleet.active === "a320" ? { fcu: fcuState(c) } : {}),
     // (the tactical picture — RD5 —: every track, the truth and what the sensors hold, compact; with it, the older
     // blocks it replaces left out — RD14: the fight's tracks, the traffic but a mission's units, the radar's list)
     ...pics,

@@ -28,16 +28,28 @@ function fma(p: Pen, r: Rect, sc: Scene) {
         ? [a.auto.toUpperCase(), C.green]
         : ["—", C.dim];
   const assist = a?.assist ? a.assist.toUpperCase() : a?.sas ? "SAS" : "—";
-  cells.push(
-    ["A/THR", spd[0]!, spd[1]!],
-    ["LAT", lat[0]!, lat[1]!],
-    ["VERT", vert[0]!, vert[1]!],
-    ["ASSIST", assist, a?.assist ? C.cyan : C.dim],
-  );
+  // (the A320: its own FMA — the FMGC's thrust, vertical and lateral modes, engaged and armed; PLAN-CREW-COCKPIT CK2)
+  const F = sc.snap?.fcu;
+  if (F) {
+    const two = (on: string, arm: string) => (arm ? `${on || "—"} · ${arm}` : on || "—");
+    cells.push(
+      ["THR", F.thrust || "—", F.athrActive ? C.green : C.dim],
+      ["VERT", two(F.vert, F.vertArmed), F.vert ? C.green : C.dim],
+      ["LAT", two(F.lat, F.latArmed), F.lat ? C.green : C.dim],
+      ["AP", [F.ap1 && "AP1", F.ap2 && "AP2"].filter(Boolean).join("+") || "—", F.ap1 || F.ap2 ? C.green : C.dim],
+      ["FD", `${F.fd1 ? 1 : "-"} FD ${F.fd2 ? 2 : "-"}${F.athr ? " · A/THR" : ""}`, C.text],
+    );
+  } else
+    cells.push(
+      ["A/THR", spd[0]!, spd[1]!],
+      ["LAT", lat[0]!, lat[1]!],
+      ["VERT", vert[0]!, vert[1]!],
+      ["ASSIST", assist, a?.assist ? C.cyan : C.dim],
+    );
   // (the refuelling: its phase in place of the flight's mode — the pilot's HUD says it so)
   const aar = sc.snap?.aar;
   if (aar) cells.push(["AAR", aarPhaseName(aar.phase), aarColour(aar)]);
-  else if (r.w > 520) cells.push(["MODE", (a?.mode || sc.own?.kind || "—").toUpperCase(), C.text]);
+  else if (r.w > 520 && !F) cells.push(["MODE", (a?.mode || sc.own?.kind || "—").toUpperCase(), C.text]);
   const w = r.w / cells.length;
   const fs = clamp(r.h * 0.42, 9, 14);
   cells.forEach(([k, v, col], i) => {

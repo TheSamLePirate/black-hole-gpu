@@ -696,7 +696,9 @@ function setView(view: CrewView) {
   ].includes(view);
   if (view === "system") views.map3d.ahead = 0;
   // (the spacecraft's flight computer under every view of its console — K6: each station acts from its own)
-  mcp.hidden = profile !== "space" && view !== "pfd" && view !== "dash" && view !== "radar" && view !== "air";
+  // (the aircraft's MCP or FCU under its flight views — CK2: the ND and the approach too, where the copilot sets the plan's guidance and arms
+  // the approach)
+  mcp.hidden = profile !== "space" && !["pfd", "dash", "radar", "air", "nd", "approach"].includes(view);
   syncMcpKind();
   $("views").querySelector<HTMLElement>(`[data-view=${view}]`)?.scrollIntoView({ block: "nearest", inline: "nearest" });
   controls();
@@ -1069,7 +1071,14 @@ function syncMcpKind() {
   // (the radar's: the weapons' panel, in the F-35 only)
   if (views.view === "radar" || views.view === "air") mcp.hidden = !fam.includes("weapons");
   if (mcp.hidden) return;
-  const kind = views.view === "radar" || views.view === "air" ? "arms" : fam.includes("space") && !fam.includes("jet") ? "space" : "jet";
+  const kind =
+    views.view === "radar" || views.view === "air"
+      ? "arms"
+      : fam.includes("space") && !fam.includes("jet")
+        ? "space"
+        : snapNow()?.fcu
+          ? "a320"
+          : "jet";
   // (the spacecraft's panel rebuilt for another station or craft — its pops' order, the Endurance's ring)
   const sig =
     kind === "space" ? `space:${station.id}:${snapNow()?.craft?.id ?? ""}:${!!snapNow()?.craft?.ring}:${!!snapNow()?.desc}` : kind;
@@ -1331,6 +1340,12 @@ function buildMcp() {
   fuel.append(fuelBox);
   const go = actButton(L("Remise de gaz", "Go-around"), "ap.goAround", {}, "mcp-ga");
   go.classList.add("mcp-ga");
+  // (the A320: its own FCU and FMA — CK2 —, the approach and the go-around beside)
+  if (snapNow()?.fcu) {
+    mcp.dataset.kind = "a320";
+    buildFcu(app, go);
+    return;
+  }
   // the switches on one row (a phone scrolls it), the three selectors on the other
   const sw = el("div", "", "mcp-sw");
   sw.append(
@@ -1372,6 +1387,166 @@ function buildMcp() {
   kn.append(selector("spd", L("VIT", "SPD")), selector("hdg", L("CAP", "HDG")), selector("alt", "ALT"));
   mcp.append(sw, kn);
   syncMcp();
+}
+// ---- the A320's FCU (PLAN-CREW-COCKPIT CK2 — Sam: « FCU/MCP complets, chaque mode, chaque bouton, chaque présélection »): its FMA
+// on top (the thrust, the vertical and lateral modes engaged — green — and armed — cyan —, the AP, FDs and A/THR), its four knobs
+// (turned: preselected, the notches sent once the finger rests; PUSH: managed — the window dashed, a dot —; PULL: selected), its
+// buttons lit as the pilot's FCU (AP1, AP2, A/THR, LOC, APPR, EXPED), its switches (SPD/MACH, HDG-V/S/TRK-FPA, the altitude's step,
+// FD1, FD2). The same FMGC calls as the cockpit's (controller/fcu-acts.ts).
+const fcuPend: Partial<Record<"spd" | "hdg" | "alt" | "vs", number>> & { at: number } = { at: 0 };
+let fcuTimer: ReturnType<typeof setTimeout> | undefined;
+function buildFcu(app: HTMLElement, go: HTMLElement) {
+  const F = () => snapNow()?.fcu;
+  const fma = el("div", "", "fma");
+  fma.id = "fcu-fma";
+  for (const k of ["thr", "vert", "lat", "app", "eng"]) {
+    const c = el("div", "", `fma-col fma-${k}`);
+    c.append(el("b", "", "fma-on"), el("span", "", "fma-arm"));
+    fma.append(c);
+  }
+  const lamp = (text: string, button: string, on: () => boolean) => {
+    const b = actButton(text, "ap.fcu", { button }, `fcu-${button}`);
+    pressedOf.set(b, on);
+    return b;
+  };
+  const sw = el("div", "", "mcp-sw fcu-sw");
+  sw.append(
+    lamp("AP1", "ap1", () => !!F()?.ap1),
+    lamp("AP2", "ap2", () => !!F()?.ap2),
+    lamp("A/THR", "athr", () => !!F()?.athr),
+    lamp("LOC", "loc", () => !!F()?.loc && !F()?.appr),
+    lamp("APPR", "appr", () => !!F()?.appr),
+    lamp("EXPED", "exped", () => !!F()?.exped),
+    app,
+    go,
+  );
+  const sw2 = el("div", "", "mcp-sw fcu-sw");
+  sw2.append(
+    lamp("SPD/MACH", "spdMach", () => !!F()?.machMode),
+    lamp("TRK-FPA", "trkFpa", () => !!F()?.trkFpa),
+    lamp("ALT 1000", "altStep", () => F()?.altStep === 1000),
+    lamp("FD1", "fd1", () => !!F()?.fd1),
+    lamp("FD2", "fd2", () => !!F()?.fd2),
+  );
+  const kn = el("div", "", "mcp-knobs fcu-knobs");
+  for (const key of ["spd", "hdg", "alt", "vs"] as const) {
+    const box = el("div", "", "knob fcu-knob");
+    box.dataset.fcu = key;
+    const title = el("span", "", "knob-title");
+    const value = el("output", "—", "knob-value");
+    const send = () => {
+      for (const k of ["spd", "hdg", "alt", "vs"] as const) {
+        const n = fcuPend[k];
+        if (n) void fire(box.querySelector("[data-act]"), "ap.fcu", { knob: k, op: "turn", n });
+        delete fcuPend[k];
+      }
+    };
+    const step = (dir: number) => {
+      fcuPend[key] = (fcuPend[key] ?? 0) + dir;
+      fcuPend.at = performance.now();
+      clearTimeout(fcuTimer);
+      fcuTimer = setTimeout(send, 350);
+      syncFcu();
+    };
+    const turn = (dir: number, text: string) => {
+      const b = el("button", text, "knob-step") as HTMLButtonElement;
+      b.type = "button";
+      b.dataset.act = "ap.fcu";
+      b.id = `fcu-${key}-${dir > 0 ? "inc" : "dec"}`;
+      b.setAttribute("aria-label", `${key.toUpperCase()} ${dir > 0 ? "+" : "−"}`);
+      let timer: ReturnType<typeof setInterval> | undefined;
+      let n = 0;
+      const stop = () => clearInterval(timer);
+      b.addEventListener("pointerdown", (e) => {
+        e.preventDefault();
+        n = 0;
+        step(dir);
+        timer = setInterval(() => step(dir * (++n > 8 ? 10 : 1)), 140);
+      });
+      for (const ev of ["pointerup", "pointercancel", "pointerleave", "blur"]) b.addEventListener(ev, stop);
+      b.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          step(dir * (e.shiftKey ? 10 : 1));
+        }
+      });
+      return b;
+    };
+    const pp = el("div", "", "fcu-pp");
+    pp.append(
+      actButton("PUSH", "ap.fcu", { knob: key, op: "push" }, `fcu-${key}-push`),
+      actButton("PULL", "ap.fcu", { knob: key, op: "pull" }, `fcu-${key}-pull`),
+    );
+    box.append(title, turn(-1, "−"), value, turn(1, "+"), pp);
+    kn.append(box);
+  }
+  mcp.append(fma, sw, sw2, kn);
+  syncFcu();
+}
+/** the FCU's windows and the FMA from the pilot's (the turns not yet sent shown on top, white) */
+function syncFcu() {
+  const S = snapNow()?.fcu;
+  const fma = document.getElementById("fcu-fma");
+  if (!S || !fma) return;
+  const col = (k: string, on: string, arm: string, tone = "") => {
+    const c = fma.querySelector<HTMLElement>(`.fma-${k}`)!;
+    c.querySelector(".fma-on")!.textContent = on;
+    c.querySelector(".fma-arm")!.textContent = arm;
+    c.dataset.tone = tone;
+  };
+  col("thr", S.thrust || "", S.athr && !S.athrActive ? "A/THR" : "", S.athrActive ? "on" : "");
+  col("vert", S.vert || "", S.vertArmed || "");
+  col("lat", S.lat || "", S.latArmed || "");
+  col("app", S.appr ? "CAT 3" : "", S.appr ? "APPR" : S.loc ? "LOC" : "");
+  col(
+    "eng",
+    [S.ap1 && "AP1", S.ap2 && "AP2"].filter(Boolean).join("+"),
+    `${S.fd1 ? 1 : "-"} FD ${S.fd2 ? 2 : "-"}${S.athr ? " · A/THR" : ""}`,
+  );
+  const recent = performance.now() - fcuPend.at < 2500;
+  for (const box of document.querySelectorAll<HTMLElement>(".fcu-knob")) {
+    const key = box.dataset.fcu as "spd" | "hdg" | "alt" | "vs";
+    const n = recent ? (fcuPend[key] ?? 0) : 0;
+    const managed =
+      key === "spd"
+        ? S.spdManaged
+        : key === "hdg"
+          ? S.hdgManaged
+          : key === "alt"
+            ? /CLB|DES|ALT CST/.test(S.vert) && !/OP |EXP /.test(S.vert)
+            : false;
+    const title =
+      key === "spd"
+        ? S.machMode
+          ? "MACH"
+          : "SPD"
+        : key === "hdg"
+          ? S.trkFpa
+            ? "TRK"
+            : "HDG"
+          : key === "alt"
+            ? "ALT"
+            : S.trkFpa
+              ? "FPA"
+              : "V/S";
+    box.querySelector(".knob-title")!.textContent = `${title}${managed ? " ●" : ""}`;
+    const v =
+      key === "spd"
+        ? S.machMode
+          ? Math.min(0.99, Math.max(0.1, S.mach + n * 0.01)).toFixed(2)
+          : String(Math.min(399, Math.max(100, S.spd + n)))
+        : key === "hdg"
+          ? String((((S.hdg + n) % 360) + 360) % 360 || 360).padStart(3, "0")
+          : key === "alt"
+            ? String(Math.min(49_000, Math.max(100, S.alt + n * S.altStep)))
+            : S.trkFpa
+              ? (S.fpa + n * 0.1).toFixed(1)
+              : `${S.vs + n * 100 >= 0 ? "+" : ""}${S.vs + n * 100}`;
+    const out = box.querySelector("output")!;
+    // (managed and not being turned: dashes, as the FCU's window)
+    out.textContent = managed && !n && key !== "alt" ? "---" : key === "vs" && !/V\/S|FPA/.test(S.vert) && !n ? "-----" : v;
+    out.dataset.state = n ? "turning" : managed ? "managed" : "selected";
+  }
 }
 // ---- the flight computer (PLAN-CREW-ACTIONS A4): a spacecraft's holds, autopilots, manoeuvres and missions
 /** a select of choices (their value, their words) */
@@ -1703,6 +1878,7 @@ function syncSys() {
 /** the selectors' windows: the pending turn in white, the pilot's selected in cyan, none in grey */
 function syncMcp() {
   if (mcp.hidden) return;
+  if (mcp.dataset.kind === "a320") return syncFcu();
   const u = unitsOf(views.units);
   const agl = mcp.querySelector<HTMLInputElement>(".mcp-agl");
   if (agl && agl.dataset.sys !== u.sys && document.activeElement !== agl) {
@@ -2220,6 +2396,18 @@ views.onWp = (i, x, y) => {
       spdBox,
       actButton(L("Fixer", "Set"), "nav.point", () => (Number.isFinite(spdVal()) ? { index: i, spd: Math.round(spdVal()) } : { index: i })),
       actButton(L("Libre", "Free"), "nav.point", { index: i, clearSpd: true }),
+    ),
+    // (CK2: the holding pattern over this waypoint, inbound on the leg that comes to it — from the point before, else from the craft)
+    actButton(
+      L("Attente sur ce point", "Hold over this waypoint"),
+      "ap.mode",
+      () => {
+        const from = i > 0 ? snap?.route[i - 1] : model.own()?.geo;
+        const az = from ? (wgs84Inverse(from.lat, from.lon, wp.lat, wp.lon).az * 180) / Math.PI : mcpNow().hdg;
+        return { mode: "hold", lat: wp.lat, lon: wp.lon, inboundDeg: Math.round((az + 360) % 360) % 360 };
+      },
+      "ctx-wp-hold",
+      (ok) => ok && closeMenu(),
     ),
     actButton(L("Supprimer le point", "Remove the waypoint"), "nav.remove", { index: i }, "ctx-wp-remove", (ok) => ok && closeMenu()),
     el(

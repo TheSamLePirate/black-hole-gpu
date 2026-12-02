@@ -412,6 +412,51 @@ export const ACTS = {
     },
   },
   "ap.goAround": { fam: "jet", say: () => ({ fr: "remise de gaz", en: "go-around" }) },
+  // (the A320's FCU — PLAN-CREW-COCKPIT CK2: a knob turned, set, pushed or pulled; a button pressed — controller/fcu-acts.ts)
+  "ap.fcu": {
+    fam: "jet",
+    params: {
+      knob: { type: "string", enum: ["spd", "hdg", "alt", "vs"] },
+      op: { type: "string", enum: ["turn", "set", "push", "pull"] },
+      n: { type: "number", minimum: -500, maximum: 500 },
+      value: { type: "number", minimum: -6000, maximum: 49_000 },
+      button: {
+        type: "string",
+        enum: ["ap1", "ap2", "athr", "loc", "appr", "exped", "spdMach", "trkFpa", "altStep", "fd1", "fd2"],
+      },
+    },
+    say: (a) => {
+      const B: Record<string, string> = {
+        ap1: "AP1",
+        ap2: "AP2",
+        athr: "A/THR",
+        loc: "LOC",
+        appr: "APPR",
+        exped: "EXPED",
+        spdMach: "SPD/MACH",
+        trkFpa: "HDG-V/S / TRK-FPA",
+        altStep: "ALT 100/1000",
+        fd1: "FD1",
+        fd2: "FD2",
+      };
+      if (a.button) return { fr: `FCU : ${B[String(a.button)] ?? ""}`, en: `FCU: ${B[String(a.button)] ?? ""}` };
+      const k = String(a.knob ?? "").toUpperCase();
+      const op = String(a.op ?? (a.value !== undefined ? "set" : "turn"));
+      const fr: Record<string, string> = {
+        turn: `${k} tourné`,
+        set: `${k} ${a.value ?? ""}`.trim(),
+        push: `${k} poussé (géré)`,
+        pull: `${k} tiré (sélecté)`,
+      };
+      const en: Record<string, string> = {
+        turn: `${k} turned`,
+        set: `${k} ${a.value ?? ""}`.trim(),
+        push: `${k} pushed (managed)`,
+        pull: `${k} pulled (selected)`,
+      };
+      return { fr: `FCU : ${fr[op] ?? k}`, en: `FCU: ${en[op] ?? k}` };
+    },
+  },
   // the spacecraft's flight computer: its holds, its autopilots, the manoeuvres previewed then flown, a mission
   "sp.hold": {
     fam: "space",

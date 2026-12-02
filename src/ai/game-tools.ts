@@ -1,3 +1,4 @@
+import { type FcuButton, type FcuKnob, type FcuOp, fcuAct, fcuState, fcuWindow } from "../controller/fcu-acts";
 import { airportExperience } from "../traffic/experience";
 // TARS's tools (PLAN-TARS-AGENT A2): the whole game, as the agent calls it.
 //   - read: the flight's state, the places and runways, the bodies, the weather, the settings, the saves
@@ -2301,8 +2302,13 @@ export function gameTools(h: GameHost): Tool[] {
     {
       name: "jet_autopilot",
       description:
-        "The aircraft's autopilot (F-35, A320), as the cockpit's selectors and the crew console set it: alt (over the sea, m), hdgDeg (true heading, °), spd (through the air, m/s) — those given only —; ap and athr engaged (true) or let go (false); lnav and vnav: the flight plan's guidance. Never the throttle or the afterburner (controls, jet_mode). The A320 flies its own FMGC: for it the selectors are its FCU's.",
+        "The aircraft's autopilot (F-35, A320), as the cockpit's selectors and the crew console set it: alt (over the sea, m), hdgDeg (true heading, °), spd (through the air, m/s) — those given only —; ap and athr engaged (true) or let go (false); lnav and vnav: the flight plan's guidance. Never the throttle or the afterburner (controls, jet_mode). The A320 flies its own FMGC: for it the selectors are its FCU's — and its whole FCU: fcuKnob (spd, hdg, alt, vs) with fcuOp (turn fcuN notches; set fcuValue in SI — the speed m/s through the air (a Mach number under 1 when its window shows Mach), the heading °, the altitude m over the sea, the vertical speed m/s or the path's angle ° in TRK-FPA —; push: managed — HDG pushed is NAV, ALT pushed CLB/DES on the plan's constraints, V/S pushed a level-off —; pull: selected — ALT pulled OP CLB/DES, V/S pulled the V/S now), or fcuButton (ap1, ap2, athr, loc, appr, exped, spdMach, trkFpa, altStep, fd1, fd2); the FCU's windows and the FMA come back.",
       params: {
+        fcuKnob: { type: "string", enum: ["spd", "hdg", "alt", "vs"] },
+        fcuOp: { type: "string", enum: ["turn", "set", "push", "pull"] },
+        fcuN: { type: "number", minimum: -500, maximum: 500 },
+        fcuValue: { type: "number", minimum: -100, maximum: 15000 },
+        fcuButton: { type: "string", enum: ["ap1", "ap2", "athr", "loc", "appr", "exped", "spdMach", "trkFpa", "altStep", "fd1", "fd2"] },
         alt: { type: "number", minimum: -500, maximum: 20000 },
         hdgDeg: { type: "number", minimum: 0, maximum: 360 },
         spd: { type: "number", minimum: 0, maximum: 700 },
@@ -2314,6 +2320,23 @@ export function gameTools(h: GameHost): Tool[] {
       // (the crew console's ap.set, ap.engage, ap.nav — controller/jet-ap-acts.ts: one path, the same units)
       run: act((a) => {
         const said: string[] = [];
+        if (a.fcuKnob !== undefined || a.fcuButton !== undefined) {
+          const r = fcuAct(camera, {
+            ...(a.fcuKnob !== undefined ? { knob: a.fcuKnob as FcuKnob } : {}),
+            ...(a.fcuOp !== undefined ? { op: a.fcuOp as FcuOp } : {}),
+            ...(a.fcuN !== undefined ? { n: Number(a.fcuN) } : {}),
+            // (the tools speak SI: the FCU's windows in knots, feet, feet a minute)
+            ...(a.fcuValue !== undefined ? { value: fcuWindow(camera, String(a.fcuKnob), Number(a.fcuValue)) } : {}),
+            ...(a.fcuButton !== undefined ? { button: a.fcuButton as FcuButton } : {}),
+          });
+          if (typeof r !== "string") throw new Error(r.note);
+          const S = fcuState(camera);
+          said.push(
+            S
+              ? `${r} · FMA ${S.thrust || "—"} | ${S.vert || "—"}${S.vertArmed ? ` (${S.vertArmed})` : ""} | ${S.lat || "—"}${S.latArmed ? ` (${S.latArmed})` : ""}`
+              : r,
+          );
+        }
         if (a.alt !== undefined || a.hdgDeg !== undefined || a.spd !== undefined) said.push(String(apSelect(camera, a as never) ?? ""));
         if (a.ap !== undefined || a.athr !== undefined) said.push(String(apEngage(camera, a) ?? ""));
         if (a.lnav !== undefined || a.vnav !== undefined) said.push(String(apNav(camera, a) ?? ""));

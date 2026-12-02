@@ -593,6 +593,10 @@ et approche » du F-35 dessinée sur la vue du poste de l'A320 — le contour de
 visé du glide et l'avion dessus, la distance et l'écart à l'axe, le vent, FLARE. Le vrai A320 n'a pas de collimateur tête haute :
 c'est une aide du jeu.
 
+**Le FCU depuis une tablette d'équipage** (depuis le 2 déc. 2026, PLAN-CREW-COCKPIT CK2) : la console Crew d'un équipier montre tout le
+FCU (les quatre boutons tournés, poussés, tirés ; AP1, AP2, A/THR, LOC, APPR, EXPED, SPD/MACH, TRK-FPA, pas de l'altitude, FD) et la FMA,
+sous ses vues PFD, tableau de bord, ND et approche ; ce sont les mêmes appels au FMGC que les boutons du poste ([CREW.md](CREW.md)).
+
 **La roue de l'A320** (Tab maintenu, depuis le 26 nov. 2026 — avant, la roue des vaisseaux) : **Pilote auto ›** (AP1, A/THR, FD,
 LOC, APPR, EXPED, NAV), **FCU ›** (Vitesse, Cap, Altitude, V/S : des pas ±, **Sélectée/OP CLB…** = le bouton tiré, **Gérée/NAV/Palier**
 = poussé — les mêmes appels que les boutons du poste), **Configuration ›** (train, volets par cran 0–FULL, aérofreins, spoilers

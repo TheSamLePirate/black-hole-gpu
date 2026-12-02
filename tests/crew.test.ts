@@ -130,8 +130,10 @@ test("crew build stays independent: one small JS, no shader files, workers, imag
   // 371.2 KB before and 374.2 KB after the console took the game's own pairs and orbits on 2026-11-24 — the barycentre,
   // the mean motions' table, the libration model of lagrange-math.ts: 0.8 KB of margin left; 387.4 KB on 2026-12-02 with the
   // « Commande » view — the pilot's wheel, the fleet, the aircraft's settings, the game's tools by their schemas, Sam's « Crew doit
-  // être capable de tout faire, sauf le manche » (PLAN-GUERRE-AAA W10; PLAN-CREW-COCKPIT will grow it): 4.6 KB of margin)
-  expect(scripts[0]!.size).toBeLessThan(392_000);
+  // être capable de tout faire, sauf le manche » (PLAN-GUERRE-AAA W10; PLAN-CREW-COCKPIT will grow it): 4.6 KB of margin;
+  // 396.4 KB on 2026-12-02 with PLAN-CREW-COCKPIT CK1–CK2 — the aircraft's posts and phases, the A320's whole FCU and its FMA —:
+  // 5.6 KB of margin)
+  expect(scripts[0]!.size).toBeLessThan(402_000);
   // (WebGPU only for the globe's photographed Earth, its shader inline — asked once the globe is shown: the e2e counts it)
   expect(await scripts[0]!.text()).not.toMatch(/audio-worklet|basis_transcoder|\.wgsl|ktx2|scenery-worker|plan-worker/);
 });

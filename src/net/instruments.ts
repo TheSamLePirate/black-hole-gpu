@@ -203,6 +203,8 @@ export interface InstrumentSnapshot extends InstrumentSpace {
   sun?: { lat: number; lon: number } | null;
   /** the air-to-air refuelling engaged (absent: none, or an older pilot) */
   aar?: InstrumentAar | null;
+  /** the A320's FCU and FMA (PLAN-CREW-COCKPIT CK2 — controller/fcu-acts.ts): its windows, lamps and modes; absent: not the A320 */
+  fcu?: FcuState | null;
   /** the crew's orders (net/crewcmd.ts): the pilot's lock open, the families that can be done now */
   caps?: {
     on: boolean;
@@ -223,6 +225,37 @@ export interface InstrumentSnapshot extends InstrumentSpace {
   zones?: InstrumentZone[];
   /** embedded Linux OBC state mirror (lightweight terminal tail & status) */
   obc?: ObcCrewSnapshot | null;
+}
+
+/** What the FCU shows and the FMA says (the crew's FCU, its PFD's head): the windows (dashed: managed), the lamps, the modes. */
+export interface FcuState {
+  spd: number;
+  mach: number;
+  machMode: boolean;
+  spdManaged: boolean;
+  hdg: number;
+  hdgManaged: boolean;
+  alt: number;
+  altStep: number;
+  vs: number;
+  fpa: number;
+  trkFpa: boolean;
+  ap1: boolean;
+  ap2: boolean;
+  athr: boolean;
+  athrActive: boolean;
+  fd1: boolean;
+  fd2: boolean;
+  loc: boolean;
+  appr: boolean;
+  exped: boolean;
+  /** the FMA's columns: the thrust, the vertical (engaged, armed), the lateral (engaged, armed) */
+  thrust: string;
+  vert: string;
+  vertArmed: string;
+  lat: string;
+  latArmed: string;
+  phase: string;
 }
 
 const record = (x: unknown): x is Record<string, unknown> => !!x && typeof x === "object" && !Array.isArray(x);
@@ -355,6 +388,33 @@ function readAar(x: unknown): InstrumentAar | null {
   };
 }
 
+const FCU_NUMS = ["spd", "mach", "hdg", "alt", "altStep", "vs", "fpa"] as const;
+const FCU_FLAGS = [
+  "machMode",
+  "spdManaged",
+  "hdgManaged",
+  "trkFpa",
+  "ap1",
+  "ap2",
+  "athr",
+  "athrActive",
+  "fd1",
+  "fd2",
+  "loc",
+  "appr",
+  "exped",
+] as const;
+const FCU_WORDS = ["thrust", "vert", "vertArmed", "lat", "latArmed", "phase"] as const;
+/** The A320's FCU read back (every figure finite, every word short; null: none or malformed). */
+export function readFcu(x: unknown): FcuState | null {
+  if (!record(x) || !FCU_NUMS.every((k) => finite(x[k]))) return null;
+  const out: Record<string, unknown> = {};
+  for (const k of FCU_NUMS) out[k] = x[k];
+  for (const k of FCU_FLAGS) out[k] = x[k] === true;
+  for (const k of FCU_WORDS) out[k] = label(x[k], 24);
+  return out as unknown as FcuState;
+}
+
 const KINDS = new Set(["air", "sea", "ground", "missile", "decoy"]);
 function readTraffic(list: unknown[]): InstrumentTraffic[] {
   const out: InstrumentTraffic[] = [];
@@ -438,6 +498,7 @@ export function readInstruments(x: unknown): InstrumentSnapshot | null {
         }
       : null,
     apprMap: readMapApproach(x.apprMap),
+    ...(x.fcu !== undefined ? { fcu: readFcu(x.fcu) } : {}),
     appr:
       ap && apSel
         ? {

@@ -323,6 +323,31 @@ réglage gardé par tablette.
 **Plusieurs tablettes, sans conflit** : chez le pilote, les ordres des équipiers s'exécutent **un à la fois, dans leur ordre
 d'arrivée** (`ui/crew-exec.ts`) — avant, deux ordres simultanés mélangeaient leurs réponses (celle du navigateur disait l'ordre du LEAD).
 
+## Le FCU de l'A320 et le plan de vol depuis la tablette (CK2, 2 déc. 2026)
+
+Sous les vues de vol d'un avion (PFD, tableau de bord, **ND et approche** depuis CK2), la console montre le panneau de son
+autopilote. Pour le F-35, c'est son MCP : AP, A/THR, LNAV, VNAV, les trois sélecteurs, les modes (orbite, attente, suivi de terrain),
+l'approche, le ravitaillement et la remise de gaz, comme sa page AP du PCD. **Pour l'A320, c'est désormais tout son FCU**
+(`controller/fcu-acts.ts`, l'ordre `ap.fcu`) :
+
+- **la FMA** en tête, cinq colonnes : la poussée, le mode vertical (engagé en vert, armé en cyan), le latéral, l'approche
+  (APPR, LOC), et AP1/AP2, les FD et l'A/THR ;
+- **les quatre boutons** SPD/MACH, HDG/TRK, ALT et V/S/FPA. − et + présélectionnent (les crans partent ensemble quand le doigt
+  se pose, maintenus : de dix en dix). **PUSH** passe en géré (fenêtre en tirets, point ●) : HDG poussé, c'est NAV ; ALT poussé,
+  CLB/DES sur les contraintes du plan ; V/S poussé, une mise en palier. **PULL** passe en sélecté : ALT tiré, OP CLB/DES ; V/S
+  tiré, la V/S du moment ;
+- **les boutons**, allumés comme ceux du pilote : AP1, AP2, A/THR, LOC, APPR, EXPED ; SPD/MACH, HDG-V/S/TRK-FPA, le pas de
+  l'altitude (100/1 000 ft), FD1, FD2.
+
+Ce sont les mêmes appels au FMGC que le FCU du cockpit 3D (`a320/deckgame.ts`), et ceux de TARS (`jet_autopilot`, paramètres
+`fcu*`). L'instantané du pilote porte le bloc `fcu` (fenêtres, voyants, colonnes de la FMA) pour l'A320 seulement. Un AP refusé
+(au sol avant le RWY, sous 100 ft après le décollage) est dit refusé.
+
+**Le plan de vol** se modifiait déjà au doigt (PLAN-CREW-ACTIONS A2). Un point touché permet : direct, contraintes d'altitude et de
+vitesse, supprimer, glisser pour déplacer ; et depuis CK2, **attente sur ce point** (le circuit d'attente sur le point, axe
+d'arrivée selon la branche qui y mène). Pour le F-35 seulement : l'attente de l'A320 est celle de son MCDU, qui le dit. Les procédures
+et l'approche (choisir, armer, ILS, remise de gaz) sont dans le panneau APP.
+
 ## Les actions vaisseau (K6)
 
 Sous chaque vue de la console vaisseau, l'ordinateur de vol propose ses panneaux. Le premier est celui du poste, mis en
