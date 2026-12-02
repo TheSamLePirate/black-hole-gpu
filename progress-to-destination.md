@@ -85,6 +85,17 @@ l'état d'une mission ou d'un combat **non sauvé, dit** ; le réseau **« entre
 
 ## Journal
 
+### 2026-12-02 22:20 UTC — PV4 : le combat et la formation rejoués
+
+- **Contribution** : PV4-1 et PV4-3 ([PLAN-VIDEOS-PROMO](docs/PLAN-VIDEOS-PROMO.md)).
+- **Changements** :
+  - `tests/e2e/promo-combat.e2e.test.ts` : la vue du missile dans l'axe de sa vitesse (Sam) passe à côté du bandit une image avant
+    l'impact. Au run 9, l'œil traversait la cellule à l'image 443.
+  - `promo-formation` : la dislocation est filmée de près (26 m, retard 0,15 s, 4 s).
+  - Planche `docs/progress/videos-promo/pv4-missile-axe.jpg`. PROBLEMES : une traînée vue de près fait une nappe à bords nets.
+- **Preuve** : e2e kerr-mini réussis, combat runs 9 et 10, formation run 1. Images lues sur les planches. Gardes e2e 30/30.
+- **Limites** : formation run 2 en cours. La nappe de la traînée n'est pas corrigée. Coûts non mesurés.
+
 ### 2026-12-02 22:03 UTC — Vidéos promo PV4 : six clips de jeu de chasse, et l'abattage d'un avion rendu lisible
 
 - **Contribution** : §19 (vidéos promotionnelles ; l'expérience de combat : un avion abattu se voit) ; [PLAN-VIDEOS-PROMO](docs/PLAN-VIDEOS-PROMO.md)

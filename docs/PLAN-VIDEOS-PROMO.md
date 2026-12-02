@@ -321,9 +321,9 @@ Sam ; les rendus livrés (1080p24 à 1) viennent avec la bande-annonce (PV5).
 **État des clips (2 décembre, ~22:00 UTC)** :
 | Clip | Dernier run | Résultat |
 |---|---|---|
-| PV4-1 Combat | run 9, kerr-mini | runs 6–8 : abattage AAA (boule de feu, épave en feu, fumée noire, débris), vue missile jusqu'à l'impact ; run 8 jugé bon visuellement par Sam ; run 9 : les 2 dernières secondes dans l'axe du missile |
+| PV4-1 Combat | run 10, kerr-mini, réussi | runs 6–8 : abattage AAA (boule de feu, épave en feu, fumée noire, débris), vue missile jusqu'à l'impact ; run 8 jugé bon visuellement par Sam ; run 9 : les 2 dernières secondes dans l'axe du missile, mais à l'image 443 la caméra traversait la cellule du bandit ; run 10 : coupe à côté du bandit une image avant l'impact (planche `pv4-missile-axe.jpg`). Défaut du jeu noté : la traînée du missile, vue de près, fait une nappe à bords nets |
 | PV4-2 Porte-avions | run 7, kerr-mini | v2 : catapulte, virage de dégagement à 75°, train à la montée positive, brin accroché ; scène proche au large jamais prête (PROBLEMES), non attendue |
-| PV4-3 Formation | local | réussi ; plans retouchés (cockpit vers les équipiers) pas encore rejoués |
+| PV4-3 Formation | run 1, kerr-mini, réussi | écart serré au-dessus du Mont-Blanc, cockpit vers les équipiers, face à face au couchant ; la dislocation filmée de trop loin (le leader un point) → poursuite rapprochée, run 2 en cours |
 | PV4-4 Vol bas | run 5, kerr-mini, réussi | 26–30 m, 267 m/s, téléobjectif, ressource en postcombustion suivie, tonneau de victoire |
 | PV4-6 Piste | run 6, kerr-mini, réussi | virage à 75° dès 6 m, train à la montée positive, poursuite inclinée, vue par-dessous |
 | PV4-7 Ponts | run 6, ce Mac, réussi | Millau 85 m sous le tablier (plan du cockpit, puis vu d'au-delà du tablier), Normandie à 25 m ; défauts du jeu notés (haubans en pointillés, taches flottantes sous Millau) |

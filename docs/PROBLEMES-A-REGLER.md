@@ -29,8 +29,13 @@ fusée de proximité** (`explode`, taille 0,5 pour un avion de l'IA), puis le ba
 - **Le missile passait devant le bandit** (Sam) : la fusée détonait au début du pas, jusqu'à 15 m avant son point le plus proche.
   Corrigé : l'explosion se place au point le plus proche, et quand l'impact est déjà sûr (écart prévu sous le rayon de la fusée, à
   moins de 0,2 s), le missile vise la cellule. Les coups au but et les ratés sont inchangés.
-- **Reste à voir** : le run 8 de `promo-combat` avec ces corrections. La boule de feu est un reflet de lampe (un disque lumineux lisse),
-  pas un volume : un vrai volume de feu et de fumée reste à faire.
+- **Vu** : Sam a jugé le run 8 bon à l'image. Au run 9, la sonde compte jusqu'à 241 segments noirs à l'image ; la vue du missile est
+  dans l'axe de sa vitesse pendant ses 2 dernières secondes.
+- **Reste** :
+  - La boule de feu est un reflet de lampe (un disque lumineux lisse), pas un volume : un vrai volume de feu et de fumée reste à faire.
+  - **Une traînée vue de près (< 100 m) se lit comme une nappe plate à bords nets.** Au run 9, images 445–452, la caméra est à 70 m à
+    côté du bandit ; la traînée blanche du missile y forme un grand coin clair à bords droits. Le ruban est fait pour être vu de loin ;
+    de près, il lui manque un adoucissement de bord et un volume. La fumée noire de l'épave, vue à 70 m, est elle aussi une bande lisse.
 
 ## Toulon-Hyères, piste 05 : le F-35A quitte le sol avant la rotation et s'enfonce ~10 m sous le niveau de la piste (relevé le 2 décembre 2026, e2e `promo-runway` run 3, kerr-mini)
 

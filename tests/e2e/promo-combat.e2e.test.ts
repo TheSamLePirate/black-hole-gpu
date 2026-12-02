@@ -139,6 +139,21 @@ describe.skipIf(!E2E)("the combat clip — an F-35's missile on a bandit off Tou
     let mslId = -1;
     let victim: number | null = null;
     let goneAt = -1;
+    /** the cut beside the bandit made the frame before the hit (its eye otherwise inside the airframe) */
+    let besideCut = false;
+    const BESIDE = (id: number) => ({
+      kind: "track" as const,
+      about: `cbt:${id}`,
+      side: -70,
+      up: 14,
+      along: [-40, -25] as [number, number],
+      frame: 0.32,
+      lag: 0.3,
+      shake: 0.2,
+      preroll: 0,
+      hold: 99,
+      label: "the wreck falling — from beside its path",
+    });
     const marks: { t: number; what: string }[] = [];
     const cut = async (t: number, what: string, s: Shot) => {
       marks.push({ t, what });
@@ -160,8 +175,14 @@ describe.skipIf(!E2E)("the combat clip — an F-35's missile on a bandit off Tou
       const e = await app.js<Ev>(EV(phase === "missile" || phase === "terminal" || phase === "impact" ? mslId : -1));
       // (the time to the hit: the distance over the closing speed, from the last frame's)
       let tgo = Number.POSITIVE_INFINITY;
+      let mslD = Number.POSITIVE_INFINITY;
+      let vc = 0;
       if (e.msl?.id === mslId && e.msl.d !== null) {
-        if (lastD && t - lastD.t > 1e-6 && lastD.d > e.msl.d) tgo = e.msl.d / ((lastD.d - e.msl.d) / (t - lastD.t));
+        mslD = e.msl.d;
+        if (lastD && t - lastD.t > 1e-6 && lastD.d > e.msl.d) {
+          vc = (lastD.d - e.msl.d) / (t - lastD.t);
+          tgo = e.msl.d / vc;
+        }
         lastD = { d: e.msl.d, t };
       }
       // (the lock asked again each second until it holds — the radar's track may come a little later)
@@ -221,6 +242,11 @@ describe.skipIf(!E2E)("the combat clip — an F-35's missile on a bandit off Tou
           hold: 99,
           label: "the missile's last seconds, on its axis",
         });
+      } else if (phase === "terminal" && !besideCut && victim !== null && e.alive.includes(victim) && mslD - vc / 24 < 30) {
+        // (the frame before the hit: the eye 5 m behind the missile would be inside the bandit's airframe next frame — run 9 on the
+        // mini, frame 443, a screen of its wing's « NO STEP » —: the burst seen from beside the bandit instead)
+        besideCut = true;
+        await cut(t, "the wreck falling, from beside it", BESIDE(victim));
       } else if ((phase === "missile" || phase === "terminal") && victim !== null && !e.alive.includes(victim)) {
         // (the missile's view held to the hit — Sam, 2 Dec 2026: « on ne voit pas le modèle 3D du missile exploser, toucher le
         // bandit »: run 6 cut 3 km out to a camera beside the bandit, the missile — 18 cm across — a speck there —: the bandit growing
@@ -231,19 +257,7 @@ describe.skipIf(!E2E)("the combat clip — an F-35's missile on a bandit off Tou
         marks.push({ t, what: "the bandit down" });
         console.log(`  💥 ${t.toFixed(2)} s · the bandit down`);
         phase = "impact";
-        await cut(t, "the wreck falling, from beside it", {
-          kind: "track",
-          about: `cbt:${victim}`,
-          side: -70,
-          up: 14,
-          along: [-40, -25],
-          frame: 0.32,
-          lag: 0.3,
-          shake: 0.2,
-          preroll: 0,
-          hold: 99,
-          label: "the wreck falling — from beside its path",
-        });
+        if (!besideCut) await cut(t, "the wreck falling, from beside it", BESIDE(victim));
       } else if (phase === "impact" && victim !== null) {
         // (the wreck held 5 s — the bandit's subject is its wreck while it falls)
         if (t - goneAt > 5) {
