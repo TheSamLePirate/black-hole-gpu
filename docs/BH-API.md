@@ -447,7 +447,7 @@ liveries, shadows and their costs since 24 Nov 2026).
 
 Puts the camera out of the ship as a free spectator (`on: true`; the ship goes on flying) or back into it (`false`). Returns whether the spectator is out. Refused with a toast ("fly one first (K)") when no craft is being flown: the spectator starts only from a piloted ship (`startSpectator` in `controller/spectator.ts`). No e2e test calls it.
 
-### `__bh.airport` → { start, stop, mode, next, caption, state, activity, audit }
+### `__bh.airport` → { start, stop, mode, next, caption, state, brief, activity, audit }
 
 The airport view (`src/controller/airportview.ts`, `src/cine/airport.ts`, `src/ui/airportui.ts` — docs/PLAN-AEROPORT-AAA.md): an
 airport's real arrivals and departures filmed one after the other by a director, the game's HUD and panels hidden (`body.airport-mode`),
@@ -471,6 +471,10 @@ its own panel (the queues, the card of the one filmed) and its broadcast caption
   `airspeed` [m/s], `yawRate` [rad/s], `crab` [rad], `contact` (compressions nez/gauche/droite [m]).
 - `renderer.trafficLamps` contient les sources physiques `{at, colour, size}` en axes caméra [m], RGB linéaire.
   Elles passent par la profondeur GPU complète, jamais par le canvas d'étiquettes.
+- `brief()` → `{ code, lat, lon, mode, shot, current, queue: [{ id, eta, dep, rw }] } | null` : l'état léger de la vue, sans le calcul de
+  l'expérience (l'échantillonneur du rejeu le lit deux fois par seconde) ; `audit(on?, rateHz = 1)` : la sonde du trafic à `rateHz`
+  relevés par avion et par seconde (2 pour le rejeu 3D des e2e — docs/FLIGHTLAB.md), vidée à chaque appel.
+
 *Used in:* `scripts/airport-look.ts`, `tests/e2e/airport-experience.e2e.test.ts`, `tests/e2e/traffic-lamps.e2e.test.ts`.
 
 ### `__bh.viewAt(lat, lon, { altM?, heading?, pitch?, fov?, tripod?, body? })` → string \| null

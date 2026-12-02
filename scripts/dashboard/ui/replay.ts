@@ -25,13 +25,39 @@ interface Frame {
   vis?: Record<string, number | boolean> | null;
   /** the fight's effects now (W9): decoys, rounds, explosions */
   fx?: { flares: V3[]; chaff: V3[]; rounds: { p: V3; red: boolean }[]; booms: { p: V3; size: number }[] } | null;
+  /** the airport view's: its shot, the one filmed, its queue; each airliner's state (tests/flight/lib/replay.ts ReplayAir) */
+  apt?: { code: string; shot: string; cur: string | null; q: { id: string; eta: number; dep: boolean; rw: string }[] } | null;
+  air?: Record<
+    string,
+    {
+      ph: string;
+      pv: string;
+      g: boolean;
+      over: number;
+      gear: number;
+      rw: string | null;
+      land: number | null;
+      fitGap: number;
+      rawAge: number | null;
+    }
+  >;
 }
 interface Replay {
   origin: { lat: number; lon: number; h: number } | null;
-  crafts: { id: string; name: string; types: string[]; role?: "fight" | "ground" | "missile"; side?: string }[];
+  crafts: {
+    id: string;
+    name: string;
+    types: string[];
+    role?: "fight" | "ground" | "missile" | "traffic" | "fit";
+    side?: string;
+    cs?: string;
+    type?: string;
+  }[];
   frames: Frame[];
   events: { t: number; kind: string; text: string }[];
   bounds: { min: V3; max: V3 } | null;
+  /** the airliners' reports as received (the airport view's raw layer) */
+  raw?: { id: string; t: number; p: V3; g: boolean; baro: boolean; src: string | null; rt: number }[];
 }
 
 /** The lights' bits in words (controller/wingmen.ts LIGHT). */
@@ -48,6 +74,10 @@ const lightsOf = (b: number) =>
     .filter(([k]) => b & k)
     .map(([, n]) => n)
     .join("+") || "off";
+
+/** The airport view's three layers (Sam, 2 Dec 2026: « chaque position brute/interpolée/reconstruite dans le visualiseur 3D »): the pose
+ *  drawn (reconstructed), the one filmed brighter; the path interpolated; the reports as received. */
+const AIR = { drawn: "#ffb03a", filmed: "#ffe14a", fit: "#5fd0ff", raw: "#f4f6fb", rawGnd: "#9be37a" } as const;
 
 const COLORS = ["#7aa2ff", "#3ddc97", "#ffbd4a", "#a58bff", "#5fd0ff", "#ff8fa3", "#f0e68c", "#e6e9ef"];
 const D = Math.PI / 180;
@@ -190,7 +220,8 @@ function build(root: HTMLElement, R: Replay, o: { dir?: string; live?: boolean }
           ? "#b8bcc8"
           : "#ff5d6c";
   let turn = 0;
-  const colourOf = (c: Replay["crafts"][number]) => (c.role ? sideColour(c) : COLORS[turn++ % COLORS.length]!);
+  const colourOf = (c: Replay["crafts"][number]) =>
+    c.role === "traffic" ? AIR.drawn : c.role === "fit" ? AIR.fit : c.role ? sideColour(c) : COLORS[turn++ % COLORS.length]!;
   const colour = new Map(R.crafts.map((c) => [c.id, colourOf(c)]));
   // the head: the title, play, the speed, follow, the text for an LLM
   const head = tag("div", "row");
@@ -214,6 +245,18 @@ function build(root: HTMLElement, R: Replay, o: { dir?: string; live?: boolean }
   const vex = tag("input");
   vex.type = "checkbox";
   vexL.append(vex, " heights ×5");
+  // (the airport view's airliners: the one filmed at the moment, all of them, or one — its three layers drawn, followed)
+  const airIds = R.crafts.filter((c) => c.role === "traffic");
+  const airSel = tag("select", "input");
+  for (const [v, n] of [
+    ["filmed", "airliner: the one filmed"],
+    ["all", "airliners: all"],
+    ...airIds.map((c) => [c.id.slice(4), `${c.cs ?? c.id} · ${c.type ?? "?"}`] as [string, string]),
+  ]) {
+    const op = tag("option", "", n);
+    op.value = v!;
+    airSel.append(op);
+  }
   const copy = tag("button", "btn sm", "Copy for an LLM");
   const txt = tag("a", "btn sm", "replay.txt");
   txt.href = `/api/report/replay?dir=${encodeURIComponent(dir)}&format=text`;
@@ -224,7 +267,7 @@ function build(root: HTMLElement, R: Replay, o: { dir?: string; live?: boolean }
     for (const c of R.crafts) {
       if (!colour.has(c.id)) colour.set(c.id, colourOf(c));
       // (the fight's missiles: one line for all, below — not one each)
-      if (c.role === "missile") continue;
+      if (c.role === "missile" || c.role === "traffic" || c.role === "fit") continue;
       const s = tag(
         "span",
         "",
@@ -233,6 +276,18 @@ function build(root: HTMLElement, R: Replay, o: { dir?: string; live?: boolean }
       s.style.color = colour.get(c.id)!;
       legend.append(s);
     }
+    if (airIds.length)
+      for (const [txt, col] of [
+        ["▲ airliner drawn (reconstructed)", AIR.drawn],
+        ["▲ filmed", AIR.filmed],
+        ["- - interpolated path", AIR.fit],
+        ["• report (raw)", AIR.raw],
+        ["○ report on the ground", AIR.rawGnd],
+      ] as const) {
+        const s = tag("span", "", `${txt}  `);
+        s.style.color = col;
+        legend.append(s);
+      }
     if (R.crafts.some((c) => c.role === "missile") || F.some((Fr) => Fr.fx)) {
       for (const [txt, col] of [
         ["— our missiles", "#5fd0ff"],
@@ -255,7 +310,8 @@ function build(root: HTMLElement, R: Replay, o: { dir?: string; live?: boolean }
   liveOn.checked = !!o.live;
   liveL.append(liveOn, " live (the latest moment)");
   const grow = tag("span", "grow");
-  head.append(play, speed, followL, vexL, ...(o.live ? [liveL] : [copy, txt]), grow, legend);
+  head.append(play, speed, followL, vexL, ...(airIds.length ? [airSel] : []), ...(o.live ? [liveL] : [copy, txt]), grow, legend);
+  if (airIds.length) followL.lastChild!.textContent = " follow the airliner";
   // the view
   const canvas = tag("canvas");
   canvas.style.width = "100%";
@@ -280,7 +336,7 @@ function build(root: HTMLElement, R: Replay, o: { dir?: string; live?: boolean }
   const drawMarks = () => {
     marks.replaceChildren();
     for (const e of R.events) {
-      if (e.kind !== "cue" && e.kind !== "phase" && !/^✗|^✓/.test(e.text)) continue;
+      if (e.kind !== "cue" && e.kind !== "phase" && e.kind !== "director" && !e.kind.startsWith("air-t") && !/^✗|^✓/.test(e.text)) continue;
       const m = tag("div");
       m.title = `${e.t.toFixed(1)} s · ${e.kind} · ${e.text}`;
       m.style.cssText = `position:absolute;top:0;width:2px;height:10px;cursor:pointer;left:${((e.t - T0) / Math.max(T1 - T0, 1)) * 100}%;background:${e.text.startsWith("✗") ? "var(--bad)" : e.kind === "cue" ? "var(--accent2)" : "var(--warn)"}`;
@@ -328,6 +384,9 @@ function build(root: HTMLElement, R: Replay, o: { dir?: string; live?: boolean }
   let playing = false;
   let floor = B.min[2] - 60;
 
+  /** the airliner looked at: the one filmed at the moment, one chosen, or none (all of them) */
+  const focusAir = (): string | null =>
+    !airIds.length || airSel.value === "all" ? null : airSel.value === "filmed" ? (F[frameAt(F, t).i]?.apt?.cur ?? null) : airSel.value;
   const draw = () => {
     const dpr = window.devicePixelRatio || 1;
     const W = canvas.clientWidth,
@@ -339,7 +398,11 @@ function build(root: HTMLElement, R: Replay, o: { dir?: string; live?: boolean }
     g.clearRect(0, 0, W, H);
     const k = vex.checked ? 5 : 1;
     const Z = (q: V3): V3 => [q[0], q[1], floor + (q[2] - floor) * k];
-    const you = craftAt(F, "you", t);
+    const fa = focusAir();
+    const all = airIds.length > 0 && airSel.value === "all";
+    const filmed = F[frameAt(F, t).i]?.apt?.cur ?? null;
+    // (the airport view: the airliner looked at followed, else the pilot)
+    const you = (fa ? craftAt(F, `air:${fa}`, t) : null) ?? craftAt(F, "you", t);
     const tg: V3 = follow.checked && you ? Z([you[0], you[1], you[2]]) : Z(centre);
     const target: V3 = [tg[0] + cam.pan[0], tg[1] + cam.pan[1], tg[2] + cam.pan[2]];
     const cp = Math.cos(cam.pitch * D),
@@ -397,12 +460,18 @@ function build(root: HTMLElement, R: Replay, o: { dir?: string; live?: boolean }
     g.fillText(`grid ${step >= 1000 ? `${step / 1000} km` : `${step} m`}${k > 1 ? " · heights ×5" : ""}`, 10, H - 10);
     // each craft's track: flown (bright) up to now, to come (faint)
     for (const c of R.crafts) {
-      const col = colour.get(c.id)!;
+      // (an airliner: its layers drawn in full when looked at — or all asked —, else its drawn track faint; its interpolated twin only then)
+      const air = c.role === "traffic" || c.role === "fit";
+      const aid = air ? c.id.slice(c.id.indexOf(":") + 1) : "";
+      const lit = air && (all || aid === fa);
+      if (c.role === "fit" && !lit) continue;
+      const col = c.role === "traffic" && aid === filmed ? AIR.filmed : colour.get(c.id)!;
       const msl = c.role === "missile";
-      for (const past of msl ? [true] : [false, true]) {
+      for (const past of msl || c.role === "fit" ? [true] : [false, true]) {
         g.strokeStyle = col;
-        g.globalAlpha = past ? 0.95 : 0.22;
-        g.lineWidth = msl ? 1.2 : past ? 2 : 1;
+        g.globalAlpha = air && !lit ? (past ? 0.3 : 0.08) : past ? 0.95 : 0.22;
+        g.lineWidth = msl || c.role === "fit" ? 1.2 : past ? 2 : 1;
+        g.setLineDash(c.role === "fit" ? [6, 4] : []);
         g.beginPath();
         let pen = false;
         for (const Fr of F) {
@@ -419,10 +488,23 @@ function build(root: HTMLElement, R: Replay, o: { dir?: string; live?: boolean }
         }
         g.stroke();
       }
+      g.setLineDash([]);
       g.globalAlpha = 1;
       // the craft now: its shadow's line to the floor, its arrow (nose, wings — its bank), its name
       const a = craftAt(F, c.id, t);
       if (!a) continue;
+      // (the interpolated place now: a ring — the drawn one's arrow beside it shows the gap)
+      if (c.role === "fit") {
+        const q = P(Z([a[0], a[1], a[2]]));
+        if (q) {
+          g.strokeStyle = AIR.fit;
+          g.lineWidth = 1.5;
+          g.beginPath();
+          g.arc(q[0], q[1], 5, 0, Math.PI * 2);
+          g.stroke();
+        }
+        continue;
+      }
       const pos = Z([a[0], a[1], a[2]]);
       const p = P(pos),
         pf = P([pos[0], pos[1], floor]);
@@ -455,7 +537,8 @@ function build(root: HTMLElement, R: Replay, o: { dir?: string; live?: boolean }
       const h = a[3] * D,
         pi = a[4] * D,
         b = a[5] * D;
-      const L = Math.max(12, cam.dist * 0.035);
+      // (an airliner not looked at: a small arrow — dozens of them about an airport)
+      const L = Math.max(air && !lit && aid !== filmed ? 6 : 12, cam.dist * (air && !lit && aid !== filmed ? 0.012 : 0.035));
       const nose: V3 = [Math.sin(h) * Math.cos(pi), Math.cos(h) * Math.cos(pi), Math.sin(pi)];
       const r0: V3 = [Math.cos(h), -Math.sin(h), 0];
       const u0: V3 = [r0[1] * nose[2] - r0[2] * nose[1], r0[2] * nose[0] - r0[0] * nose[2], r0[0] * nose[1] - r0[1] * nose[0]];
@@ -481,7 +564,25 @@ function build(root: HTMLElement, R: Replay, o: { dir?: string; live?: boolean }
       g.fillStyle = col;
       g.font = "12px sans-serif";
       const name = c.id === "you" ? `pilot · ${String(F[frameAt(F, t).i]!.info.vessel ?? "")}` : c.name;
-      g.fillText(`${name}${a[7] ? "" : " (down)"}`, p[0] + 8, p[1] - 8);
+      // (the airliners' names: the one looked at and the one filmed — dozens otherwise)
+      if (!air || lit || aid === filmed) g.fillText(`${name}${a[7] ? "" : " (down)"}`, p[0] + 8, p[1] - 8);
+    }
+    // the airliners' reports as received up to now (the one looked at, or all): a dot each — on the ground a ring —, the latest larger
+    if (R.raw?.length && (fa || all)) {
+      const mine = R.raw.filter((q) => q.t <= t && (all || q.id === fa));
+      const latest = new Map<string, number>();
+      mine.forEach((q, i) => latest.set(q.id, i));
+      mine.forEach((q, i) => {
+        const p = P(Z(q.p));
+        if (!p) return;
+        const big = latest.get(q.id) === i;
+        g.fillStyle = g.strokeStyle = q.g ? AIR.rawGnd : AIR.raw;
+        g.lineWidth = 1.5;
+        g.beginPath();
+        g.arc(p[0], p[1], big ? 4.5 : 2.5, 0, Math.PI * 2);
+        if (q.g) g.stroke();
+        else g.fill();
+      });
     }
     drawFx(g, P, Z);
   };
@@ -537,9 +638,28 @@ function build(root: HTMLElement, R: Replay, o: { dir?: string; live?: boolean }
       ],
       ["frame", `${I.fps ?? "?"} fps · GPU ${I.gpuMs ?? "?"} ms`],
     ];
+    // (the airport view: its shot, the one filmed; the airliner looked at — its three layers' state —, the others drawn, not listed)
+    const AP = Fr.apt;
+    const fa = focusAir();
+    if (AP) {
+      const filmedC = R.crafts.find((c) => c.id === `air:${AP.cur}`);
+      lines.push(["airport", `${AP.code} · shot ${AP.shot} · filming ${filmedC?.cs ?? AP.cur ?? "—"} · queue ${AP.q.length}`]);
+    }
+    if (fa) {
+      const s = Fr.air?.[fa];
+      const c = R.crafts.find((x) => x.id === `air:${fa}`);
+      const reps = (R.raw ?? []).filter((q) => q.id === fa && q.t <= t);
+      lines.push([
+        c?.cs ?? fa,
+        s
+          ? `${c?.type ?? "?"} · ${s.ph} · ${s.pv}${s.g ? " · on the ground" : ""} · wheels ${s.over} m · gear ${s.gear}${s.rw ? ` · ${s.rw}` : ""}${s.land !== null ? ` · landing made up, its touchdown ${s.land >= 0 ? `in ${s.land} s` : `${-s.land} s ago`}` : ""} · interpolated→drawn ${s.fitGap} m · latest report ${s.rawAge ?? "—"} s ahead of the moment drawn · ${reps.length} reports so far`
+          : "not in this sample",
+      ]);
+    }
     for (const c of R.crafts) {
       // (the missiles drawn, not listed: a fight fires dozens)
-      if (c.role === "missile") continue;
+      if (c.role === "missile" || c.role === "fit") continue;
+      if (c.role === "traffic" && c.id !== `air:${fa}`) continue;
       const a = craftAt(F, c.id, t);
       if (!a) continue;
       const m = Fr.fleet.find((w) => `wing:${w.k}` === c.id);

@@ -323,3 +323,94 @@ Complétude vérifiée par ensembles d’identités ; métriques calibrées A/A 
 [Lot et preuves](progress/airport-contact-fixes/README.md) : contact conservé sur une chronologie continue ; phase de départ gardée dans l'intervalle observé puis 60 s après le premier rapport air admissible ; arrivée au roulage prioritaire sur l'accélération instantanée ; climb/takeoff exclus de la file d'arrivées. Raccord vertical progressif selon le profil, rayon de taxi 6…30 m adapté à la vitesse. Ancien seuil abrupt réfuté par un saut de 16,21 m, corrigé avant validation (témoin à 0,01 m).
 
 Replay avec disponibilité des rapports respectée (première présence à 1 Hz), 10 Hz : AAL1021 1 toucher/0 retour air/0° après dérotation, SKW5744 taxi→takeoff→climb, AAL1459 approach→landing→taxi. E2E 1/1, 9 assertions, satellite/relief réels ; 42 tests ciblés. Pas de nouvelle observation réelle prolongée ni de mesure du gain global de roulage/CPU/GPU. Profils estimés, séquences atypiques et données incertaines restent à étendre.
+
+
+## Analyse et plan AAA — 2 décembre 2026 (Sam : « analyse complètement le airport view […] ce travail a été effectué par un agent pas très performant […] améliore Airport view, AAA »)
+
+**Mode de travail : normal.** Sources :
+- une carte du flux de données, du relais jusqu'à l'image, établie par un agent et revérifiée sur les points clés ;
+- un film de référence en raster temps réel (e2e `airport-film`, EGLL, 180 s, kerr-mini) ;
+- le premier rejeu 3D des avions de ligne (lot R0 ci-dessous).
+
+### Constats
+
+**Données.**
+- **D1. Un avion peut disparaître en courte finale ou au roulage.** Un avion non entendu est abandonné après 120 s
+  (`traffic/feed.ts` `FEED.keep`). C'est exactement le différé par défaut (`trafficDelay` 120 s), alors qu'un atterrissage
+  reconstitué demande environ 60 s de plus après le dernier rapport.
+- **D2. Un avion peut rester figé en l'air.** Le relais ressert une tuile périmée avec une heure neuve (`server/traffic.ts`), ce qui
+  rafraîchit `heard` sur les doublons ; et l'extrapolation est bornée à 30 s. L'avion n'expire donc jamais.
+- **D3. Des champs absents deviennent des zéros.** Une route absente devient 0 (nord), une vitesse verticale absente 0. Le lissage les
+  prend pour des mesures : avions au sol tournés au nord, montées aplaties.
+- **D4. Avec OpenSky (le secours), tout devient un A320.** Les catégories arrivent sous la forme `catN`, inconnue de `airframeOf`, et
+  sans type : hélicoptères et véhicules au sol compris.
+- **D5. Les traces readsb mêlent les références d'altitude.** Avant la première altitude géométrique, une altitude barométrique est
+  prise pour géométrique.
+- **D6. Le relais est saturé.** Une seule porte de 10 s vers adsb.lol pour tout le relais, des tuiles de rayon + 40 km. Mesuré dans le
+  rejeu : **un rapport toutes les 30 s** pour l'avion filmé (8 en 210 s).
+- **D7. Au lancement du mode, les deux premières minutes sont reconstituées.** L'historique part du lancement et l'instant dessiné est
+  120 s en arrière. Observé : six avions passent ensemble de « reconstructed » à « observed » à 123 s.
+- **D8. Des phases oscillent.** BAW344 cruise → landing → climb ; SHT5W taxi → takeoff → taxi (rejeu EGLL).
+- **D9. Une remise de gaz n'est jamais refilmée.** `S.done` n'est jamais vidé.
+- **D10. Les pistes sont associées en quatre endroits, avec des seuils différents** (`landing.ts`, `runway-phase.ts`,
+  `airportview.ts`, `observed-motion.ts`), sur trois représentations de piste.
+
+**Réalisateur.**
+- **R1. Un départ aligné qui attend est filmé tout le temps de l'attente.** Dans le film de référence, ASA100 est filmé deux minutes
+  à « 29 s » de son événement, en alternant Aile et Poursuite, sans couper vers un autre mouvement.
+- **R2. La poursuite d'un avion à l'arrêt le voit à des centaines de mètres**, au lieu d'être juste derrière lui.
+- **R3. Des caméras au sol sont mal placées** (dernière rangée de la planche) : au ras d'un relief lointain en pics blancs, ou derrière
+  un bâtiment. Les places sont des constantes géométriques (tour à 520 m de l'axe et 42 m de haut, spotter à 1,7 m), sans vérifier la
+  vue avant la coupe. Seul un masquage de plus de 2 s est corrigé, après coup.
+- **R4. `cine/airport.ts` n'emploie rien de l'outillage commun** (`cine/follow.ts`) : ni fondus enchaînés entre plans mobiles, ni
+  impulsions (le toucher ne secoue pas la caméra), ni profils de bruit, ni avance de cadrage. Il n'emploie pas non plus la profondeur de
+  champ existante (`dof`) pour les longs foyers.
+- **R5. Le répertoire de plans est court.** Il manque la finale de face au téléobjectif (l'effet de compression), le gros plan des
+  roues au toucher, le travelling latéral (voiture caméra) au roulage et le plan large d'ensemble.
+
+**Image et coût.**
+- **I1. Avion de ligne sans livrée** (ASA100 en A320 blanc générique).
+- **I2. Coût : 8,8 à 9,7 images/s par moments** (GPU 84 à 92 ms, kerr-mini, rejeu R0) pour une médiane de 24 images/s. Non encore
+  décomposé.
+
+### Lots
+
+| Lot | Contenu | Preuve |
+|---|---|---|
+| **R0** | **Le rejeu 3D des avions de ligne** (demande de Sam : « chaque position brute/interpolée/reconstruite dans le visualiseur 3D ») : la sonde `trafficAudit` à 2 Hz, la couche `traffic` de l'échantillonneur, les traces `air:` (pose dessinée) et `fit:` (chemin interpolé) et les rapports bruts du rejeu ; dans le tableau de bord, l'avion filmé ou choisi suivi, ses trois couches et son état ; le texte pour un LLM | unitaire `flight-replay` ; rejeu réel EGLL (65 avions de ligne, 388 rapports) |
+| AAA-1 | Données : D1 à D9 (rétention, tuile périmée, champs absents, types OpenSky, datum des traces, relais, historique au lancement, hystérésis des phases, remises de gaz) ; D10 : une seule association de piste | unitaires ; rejeu avant/après sur aéroport réel |
+| AAA-2 | Réalisateur : R1 à R5 (départ qui attend, poursuite, places vérifiées avant la coupe, outillage commun et profondeur de champ, plans nouveaux) | film avant/après, planches, rejeu |
+| AAA-3 | Image et coût : livrées, décomposition du coût du mode, puis correction | captures ; mesures sur kerr-mini |
+
+### R0 — fait (2 déc. {now} UTC)
+
+Ce qui est enregistré :
+- **Sonde.** `trafficAudit` a une cadence réglable (`__bh.airport.audit(on, rateHz)`). `__bh.airport.brief()` donne un état léger : le
+  centre, le plan, l'avion filmé, la file.
+- **Échantillonneur** (`tests/flight/lib/sampler.ts`, champ `traffic`). Tant que la vue est active, pour chaque avion à moins de 45 km et
+  sous 6 km de hauteur, ou en file :
+  - le dernier rapport reçu (heure, position, au sol, barométrique, source) ;
+  - la position du chemin interpolé à l'instant dessiné ;
+  - la pose dessinée (phase, provenance, train, piste, atterrissage reconstitué) ;
+  - le plan du réalisateur et l'avion filmé.
+
+Le rejeu (`tests/flight/lib/replay.ts`) en tire :
+- les traces `air:<id>` (pose dessinée) et `fit:<id>` (chemin interpolé), sans trous ;
+- chaque rapport brut une seule fois, placé à son instant ;
+- l'état de chaque avion : écart de l'interpolé au dessiné, avance du dernier rapport sur l'instant dessiné ;
+- les moments : phases, provenances, toucher, envol, avion filmé, plans ;
+- l'origine à l'aéroport ;
+- une section « Airliners » dans le texte.
+
+Le visualiseur (`scripts/dashboard/ui/replay.ts`) suit l'avion filmé (ou un avion choisi, ou tous) et montre ses trois couches. Les
+autres avions sont estompés.
+
+Preuves :
+- **unitaire** `flight-replay` 5/5 ;
+- **observé** : l'e2e `airport-film` à EGLL sur kerr-mini, avec le préchargement du télémètre : 398 échantillons, 65 avions de ligne, 388
+  rapports, 79 événements. Capture `docs/progress/airport-aaa/r0-replay-egll-swr3ct.jpg`.
+
+Limites :
+- la télémétrie ne s'enregistre qu'avec le préchargement (`--preload ./tests/e2e/lib/preload.ts`) ;
+- 19,5 Mo pour 3 min 40 à Heathrow ;
+- un rapport au sol n'a pas d'altitude : il est dessiné à la hauteur interpolée.

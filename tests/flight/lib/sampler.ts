@@ -118,6 +118,26 @@ export const LAB_PAGE = `(() => {
           rounds: W.rounds.filter((x, k) => k % 3 === 0).slice(-40).map((x) => ({ owner: x.owner, aaa: !!x.aaa, p: E(x.p) })),
           booms: (C.booms ?? []).filter((b) => C.t - b.t < 2).map((b) => ({ p: E(b.p), size: b.size })),
         }; }),
+      // (the airport view's traffic — Sam, 2 Dec 2026: « que les e2e aéroport capturent chaque position (brute/interpolée/reconstruite)
+      // dans le visualiseur 3D » —: while the view is on, the traffic's audit (src/traffic/audit.ts) at 2 Hz an aircraft, drained here — each
+      // aircraft near the airport (45 km, under 6 km over the ground) or in its queue: the last report received (raw: its time, place,
+      // height as the feed holds it — over the ellipsoid —, on the ground, barometric, its source), the place the path gives at the moment
+      // drawn (interpolated: the smoothing spline, else carried on from the last report), the pose drawn (reconstructed: the runway, the
+      // landing made up, the ground's network — its phase, provenance, gear); the director's shot and the one filmed)
+      traffic: safe(() => { const A = __bh.airport?.brief?.(); if (!A) { if (window.__labAudit) { __bh.airport?.audit?.(false); window.__labAudit = false; } return null; }
+        if (!window.__labAudit) { __bh.airport.audit(true, 2); window.__labAudit = true; }
+        const D = __bh.airport.audit(), inQ = new Set(A.queue.map((q) => q.id)), cl = Math.cos(A.lat * Math.PI / 180);
+        const near = (la, lo) => Math.hypot((la - A.lat) * 111320, (lo - A.lon) * 111320 * cl) < 45000;
+        const ac = [];
+        for (const f of D.frames) { const F = f.final, R = f.received, Q = f.fitted; if (!F || !Q) continue;
+          if (!(inQ.has(f.id) || f.id === A.current || (near(Q.lat, Q.lon) && (F.over ?? 0) < 6000))) continue;
+          ac.push({ id: f.id, td: r(f.drawnTime, 100), cs: F.cs, type: F.type, len: r(F.len, 10),
+            raw: R ? { t: r(R.t, 100), lat: r(R.lat, 1e6), lon: r(R.lon, 1e6), h: r(R.alt, 10), g: !!R.gnd, baro: !!R.baro, src: R.src ?? null, gs: r(R.gs, 10) } : null,
+            fit: { lat: r(Q.lat, 1e6), lon: r(Q.lon, 1e6), h: r(Q.altEllipsoid, 10), g: !!Q.gnd, key: Q.key, sure: !!Q.sure },
+            fin: { p: F.p.map((x) => r(x, 10)), fwd: F.fwd.map((x) => r(x, 1000)), up: F.up.map((x) => r(x, 1000)), v: F.v.map((x) => r(x, 10)),
+              ph: F.phase, g: !!F.gnd, pv: F.provenance ?? "observed", over: r(F.over, 10), gear: r(F.gear, 100), rw: F.runway?.key ?? null,
+              land: F.landing ? r(F.landing.td, 10) : null } }); }
+        return { code: A.code, lat: A.lat, lon: A.lon, mode: A.mode, shot: A.shot, cur: A.current, q: A.queue, dropped: D.dropped, ac }; }),
       nodes: c.plan?.nodes?.length ?? 0,
       refine: safe(() => { const q = c.lastRefine; if (!q) return null; const n = q.result && q.result.node; return { role: q.role, at: r(q.at, 1), err: (q.result && q.result.error) || null, node: n ? { t: r(n.t, 1), dvMps: r(Math.hypot(...n.dv) * 299792458, 10), aim: n.aim ? { ok: n.aim.ok, passKm: r(n.aim.passKm, 10) } : null } : null }; }), burning: i.plan?.burning ?? null, xfer: c.transfer?.stage ?? null,
       fuel: r(i.engine?.fuel?.fraction, 1000), spent: r(c.spent * 299792458, 10),

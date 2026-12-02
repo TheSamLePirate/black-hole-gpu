@@ -1084,8 +1084,8 @@ export function installBh(c: BhContext) {
       /** the airport view (controller/airportview.ts — PLAN-AEROPORT-AAA): its arrivals and departures filmed one after the other —
        *  await __bh.airport.start("LFPG", "auto"), .mode("tower"), .next(), .state(), .caption(), .stop() */
       airport: {
-        audit: (enabled?: boolean) => {
-          if (enabled !== undefined) trafficAudit.toggle(enabled);
+        audit: (enabled?: boolean, rateHz?: number) => {
+          if (enabled !== undefined) trafficAudit.toggle(enabled, rateHz);
           return trafficAudit.drain();
         },
         start: async (code?: string, mode: AirportMode = "cinema") => {
@@ -1100,6 +1100,22 @@ export function installBh(c: BhContext) {
         next: () => airportNext(),
         caption: () => airportCaption(),
         activity: (enabled?: boolean) => airportExperience(c.camera, enabled),
+        /** (the e2e replay's sampler — tests/flight/lib/sampler.ts) the view's light state: its airport and centre, the director's mode
+         *  and shot, the one filmed, the queue's ids, events and arrivals/departures — null: off */
+        brief: () => {
+          const S = airportState();
+          return S
+            ? {
+                code: S.code,
+                lat: S.lat,
+                lon: S.lon,
+                mode: S.dir.mode,
+                shot: S.shot,
+                current: S.current,
+                queue: S.queue.map((A) => ({ id: A.c.id, eta: Math.round(A.eta * 10) / 10, dep: !!A.dep, rw: A.way.name })),
+              }
+            : null;
+        },
         state: () => {
           const S = airportState();
           return S

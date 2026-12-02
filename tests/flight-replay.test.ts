@@ -162,3 +162,101 @@ describe("a flight whose clock was set mid-way (a mission's date)", () => {
     expect(R.events[0]!.t).toBeCloseTo(2.5, 5);
   });
 });
+
+// The airport view's airliners in the replay (Sam, 2 Dec 2026: « que les e2e aéroport capturent chaque position brute/interpolée/
+// reconstruite dans le visualiseur 3D »): an A320 on a 3° final over the parked pilot, sampled every half second but present every other
+// sample (the audit's 2 Hz against the sampler's), its reports every 4 s (one repeated, one on the ground); its three layers built —
+// the drawn track whole (the holes filled), its interpolated twin, each report once —, its phase and ground moments said, its text.
+describe("the airport view's airliners: raw, interpolated, drawn", () => {
+  test("three layers, the holes filled, each report once, its moments and its text", () => {
+    const dir = mkdtempSync(join(tmpdir(), "replay-air-"));
+    const lat0 = 51.47,
+      lon0 = -0.45;
+    const own = geodeticToCart(WGS84_A, WGS84_F, lat0 * D, lon0 * D, 50);
+    const lines: string[] = [];
+    for (let i = 0; i <= 40; i++) {
+      const t = 1000 + i * 0.5;
+      // (the final: 4 km out at 210 m, 70 m/s down to the threshold — a 3° slope; touched down at i = 34)
+      const out = Math.max(0, 4000 - 70 * i * 0.5);
+      const h = 50 + out * Math.tan(3 * D);
+      const lon = lon0 - out / (111320 * Math.cos(lat0 * D));
+      const p = geodeticToCart(WGS84_A, WGS84_F, lat0 * D, lon * D, h);
+      // (its reports on the traffic's clock, before the moment drawn — t − 120 s —: every 4 s, from 870)
+      const rt = 870 + Math.floor((i * 0.5) / 4) * 4;
+      const ac =
+        i % 2 === 0
+          ? [
+              {
+                id: "406a1b",
+                td: t - 120,
+                cs: "BAW93",
+                type: "A320",
+                len: 37.6,
+                raw: { t: rt, lat: lat0, lon: lon + 0.0001, h: h + 3, g: i >= 34, baro: false, src: "adsb.lol", gs: 70 },
+                fit: { lat: lat0, lon: lon + 0.00002, h: h + 1, g: i >= 34, key: "s1", sure: true },
+                fin: {
+                  p,
+                  fwd: [0, 1, 0],
+                  up: [0, 0, 1],
+                  v: [70, 0, 0],
+                  ph: i >= 34 ? "landing" : "approach",
+                  g: i >= 34,
+                  pv: "observed",
+                  over: h - 50,
+                  gear: 1,
+                  rw: "EGLL 27L>",
+                  land: null,
+                },
+              },
+            ]
+          : [];
+      lines.push(
+        JSON.stringify({
+          t,
+          wall: i * 500,
+          vessel: "a320",
+          own: { p: own, fwd: [0, 1, 0], up: [0, 0, 1], v: [0, 0, 0] },
+          traffic: {
+            code: "EGLL",
+            mode: "cinema",
+            shot: i < 20 ? "chase" : "threshold",
+            cur: "406a1b",
+            q: [{ id: "406a1b", eta: 20, dep: false, rw: "EGLL 27L" }],
+            dropped: 0,
+            ac,
+          },
+        }),
+      );
+    }
+    writeFileSync(join(dir, "telemetry.jsonl"), `${lines.join("\n")}\n`);
+    writeFileSync(join(dir, "events.jsonl"), "");
+    const R = buildReplay(dir);
+    const ids = R.crafts.map((c) => `${c.id}:${c.role ?? ""}`);
+    expect(ids).toContain("air:406a1b:traffic");
+    expect(ids).toContain("fit:406a1b:fit");
+    // (present every other sample — every sample after the holes are filled, but the ends)
+    const n = R.frames.filter((F) => F.at["air:406a1b"]).length;
+    expect(n).toBe(41);
+    // (the reports: one per distinct report time — 870, 874 … — not one per sample)
+    const times = new Set((R.raw ?? []).map((x) => x.rt));
+    expect((R.raw ?? []).length).toBe(times.size);
+    expect(times.size).toBeGreaterThan(3);
+    expect((R.raw ?? []).some((x) => x.g)).toBeTrue();
+    // (the interpolated place's gap to the drawn one: about 1.5 m — the fixture's)
+    const s = R.frames[10]!.air!["406a1b"]!;
+    expect(s.fitGap).toBeGreaterThan(0.5);
+    expect(s.fitGap).toBeLessThan(5);
+    // (t = 1005: drawn at 885, its last report 874 — 11 s behind it, none since)
+    expect(s.rawAge).toBe(-11);
+    const kinds = R.events.map((e) => e.kind);
+    expect(kinds).toContain("air-touchdown");
+    expect(kinds).toContain("air-phase");
+    expect(kinds).toContain("shot");
+    const txt = replayText(R);
+    expect(txt).toContain("## Airliners");
+    expect(txt).toContain("### BAW93 · A320");
+    expect(txt).toMatch(/reports received: \d+/);
+    // (the generic moments' table without the airliners: they have their own section)
+    expect(txt.split("## Moments")[1]!.split("## Airliners")[0]).not.toContain("air:406a1b");
+  });
+});

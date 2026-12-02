@@ -8,7 +8,7 @@
 
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { cartToGeodetic, geodeticNormal, WGS84_A, WGS84_F } from "../../../src/system/ellipsoid";
+import { cartToGeodetic, geodeticNormal, geodeticToCart, WGS84_A, WGS84_F } from "../../../src/system/ellipsoid";
 
 type V3 = [number, number, number];
 // biome-ignore lint/suspicious/noExplicitAny: the recorded samples, read loosely
@@ -24,8 +24,39 @@ export interface ReplayCraft {
   types: string[];
   /** a fight's (W9 — the dashboard's combat): a craft or a unit of the fight, a missile; its side (friend, hostile, neutral), its
    *  owner's (a missile: blue ours, red theirs) */
-  role?: "fight" | "ground" | "missile";
+  role?: "fight" | "ground" | "missile" | "traffic" | "fit";
   side?: string;
+  /** an airliner of the traffic (the airport view's): its callsign, type, length [m]; `fit:<id>` its interpolated path's twin */
+  cs?: string;
+  type?: string;
+}
+
+/** An airliner's report as received (the airport view's raw layer): the replay's moment it was drawn at, its place, on the ground,
+ *  barometric (its height then the geoid's added by the feed), its source. */
+export interface ReplayRaw {
+  id: string;
+  t: number;
+  p: V3;
+  g: boolean;
+  baro: boolean;
+  src: string | null;
+  /** its report's own time [s, the traffic's clock] */
+  rt: number;
+}
+
+/** An airliner at a moment (the airport view's): its phase, provenance, on the ground, its wheels' height [m], gear, runway, its landing
+ *  made up's touchdown [s from the moment drawn]; the gap from its interpolated place to the drawn one [m]; how far its latest report lies ahead of the moment drawn
+ *  [s] (`rawAge`: report time − drawn time — the delay's ~120 s while reports come; under 0, none since the moment drawn: carried on). */
+export interface ReplayAir {
+  ph: string;
+  pv: string;
+  g: boolean;
+  over: number;
+  gear: number;
+  rw: string | null;
+  land: number | null;
+  fitGap: number;
+  rawAge: number | null;
 }
 
 /** A moment's effects of a fight: the decoys burning (flares, chaff), a share of the rounds in the air (red: theirs), the explosions. */
@@ -58,6 +89,9 @@ export interface ReplayFrame {
   vis?: Record<string, unknown> | null;
   /** the fight's effects now */
   fx?: ReplayFx | null;
+  /** the airport view's (its director's shot, the one filmed, the queue) and each airliner's state now */
+  apt?: { code: string; shot: string; cur: string | null; q: { id: string; eta: number; dep: boolean; rw: string }[] } | null;
+  air?: Record<string, ReplayAir>;
 }
 
 export interface Replay {
@@ -67,6 +101,8 @@ export interface Replay {
   events: { t: number; kind: string; text: string }[];
   summary: Row | null;
   bounds: { min: V3; max: V3 } | null;
+  /** the airliners' reports as received (the airport view's raw layer) */
+  raw?: ReplayRaw[];
 }
 
 const dot = (a: readonly number[], b: readonly number[]) => a[0]! * b[0]! + a[1]! * b[1]! + a[2]! * b[2]!;
@@ -102,8 +138,19 @@ export function buildReplay(dir: string): Replay {
   const summary = existsSync(join(dir, "summary.json")) ? (JSON.parse(readFileSync(join(dir, "summary.json"), "utf8")) as Row) : null;
   const first = T.find((S) => Array.isArray(S.own?.p));
   if (!first) return { origin: null, crafts: [], frames: [], events: [], summary, bounds: null };
-  // (the local frame: the first place of the craft flown, its WGS84 normal up, east and north on its tangent plane)
-  const p0 = first.own.p as V3;
+  // (the local frame: the first place of the craft flown, its WGS84 normal up, east and north on its tangent plane — the airport view's
+  // airport when it is on (its centre, at the height of the first airliner's interpolated place on the ground, else the ellipsoid): the
+  // pilot's first place may be another continent's before the view moved it — a test's start, 2 Dec 2026)
+  const apt = T.find((S) => S.traffic && Number.isFinite(S.traffic.lat));
+  const gndH = (() => {
+    for (const S of T) for (const a of S.traffic?.ac ?? []) if (a.fit?.g && Number.isFinite(a.fit.h)) return a.fit.h as number;
+    return 0;
+  })();
+  // (an older recording without the airport's centre: the pilot's place at the view's first sample — already moved there)
+  const onView = T.find((S) => S.traffic && Array.isArray(S.own?.p));
+  const p0 = (
+    apt ? geodeticToCart(WGS84_A, WGS84_F, apt.traffic.lat / D, apt.traffic.lon / D, gndH) : (onView?.own.p ?? first.own.p)
+  ) as V3;
   const U = geodeticNormal(WGS84_A, WGS84_F, p0);
   const E = unit(cross([0, 0, 1], U));
   const N = cross(U, E);
@@ -141,6 +188,13 @@ export function buildReplay(dir: string): Replay {
     lastT: number | null = null,
     lastWall: number | null = null;
   const marks: { sim: number; at: number }[] = [];
+  const raws: ReplayRaw[] = [];
+  const rawSeen = new Set<string>();
+  const lastAir = new Map<string, ReplayAir>();
+  const filmedOrQueued = new Set<string>();
+  const airEvents: { t: number; kind: string; text: string }[] = [];
+  let lastCur: string | null | undefined;
+  let lastShot: string | undefined;
   for (const S of T) {
     if (typeof S.t !== "number") continue;
     const dSim = lastT === null ? 0 : S.t - lastT;
@@ -150,7 +204,8 @@ export function buildReplay(dir: string): Replay {
     if (typeof S.wall === "number") lastWall = S.wall;
     marks.push({ sim: S.t, at: clock });
     const at: Record<string, CraftAt> = {};
-    if (S.own?.p) {
+    // (the airport view: the pilot's places before it — another continent's, perhaps — left out of the tracks and the bounds)
+    if (S.own?.p && !(onView && T.indexOf(S) < T.indexOf(onView))) {
       const q = local(S.own.p);
       const [h, pi, b] = att(S.own.fwd, S.own.up);
       at.you = [r1(q[0]), r1(q[1]), r1(q[2]), r1(h!), r1(pi!), r1(b!), r1(Math.hypot(...(S.own.v as V3))), 1];
@@ -202,6 +257,79 @@ export function buildReplay(dir: string): Replay {
         booms: (FG.booms ?? []).map((x: Row) => ({ p: local(x.p).map(r1) as V3, size: Number(x.size) || 1 })),
       };
     }
+    // (the airport view's traffic — its three layers: each report as received, the path interpolated at the moment drawn, the pose drawn)
+    const TR = S.traffic;
+    let air: Record<string, ReplayAir> | undefined;
+    if (TR) {
+      air = {};
+      for (const a of TR.ac ?? []) {
+        if (!a.fin?.p) continue;
+        const id = `air:${a.id}`;
+        const L = local(a.fin.p);
+        const [h, pi, b] = att(a.fin.fwd, a.fin.up);
+        at[id] = [r1(L[0]), r1(L[1]), r1(L[2]), r1(h!), r1(pi!), r1(b!), r1(Math.hypot(...(a.fin.v as V3))), 1];
+        grow(L);
+        seen(id, `${a.cs || a.id} · ${a.type || "?"}`, String(a.type || "?"), "traffic");
+        const c = craft.get(id)!;
+        c.cs = a.cs || a.id;
+        c.type = a.type || "?";
+        const ecef = (la: number, lo: number, hh: number) => geodeticToCart(WGS84_A, WGS84_F, la / D, lo / D, hh) as V3;
+        const fitP = local(ecef(a.fit.lat, a.fit.lon, a.fit.h));
+        at[`fit:${a.id}`] = [r1(fitP[0]), r1(fitP[1]), r1(fitP[2]), r1(h!), r1(pi!), r1(b!), 0, 1];
+        seen(`fit:${a.id}`, `${a.cs || a.id} (interpolated)`, String(a.type || "?"), "fit");
+        let rawAge: number | null = null;
+        if (a.raw) {
+          rawAge = r1(a.raw.t - a.td);
+          const key = `${a.id}@${a.raw.t}`;
+          if (!rawSeen.has(key)) {
+            rawSeen.add(key);
+            // (a report on the ground carries no height: drawn at the interpolated one — said by `g`)
+            const P = local(ecef(a.raw.lat, a.raw.lon, a.raw.g ? a.fit.h : a.raw.h));
+            raws.push({
+              id: a.id,
+              t: r1(clock - (a.td - a.raw.t)),
+              p: P.map(r1) as V3,
+              g: !!a.raw.g,
+              baro: !!a.raw.baro,
+              src: a.raw.src ?? null,
+              rt: a.raw.t,
+            });
+          }
+        }
+        air[a.id] = {
+          ph: String(a.fin.ph),
+          pv: String(a.fin.pv),
+          g: !!a.fin.g,
+          over: a.fin.over,
+          gear: a.fin.gear,
+          rw: a.fin.rw ?? null,
+          // (its landing made up: its touchdown's seconds from the moment drawn — under 0: past)
+          land: a.fin.land !== null && a.fin.land !== undefined ? r1(a.fin.land - a.td) : null,
+          fitGap: r1(Math.hypot(L[0] - fitP[0], L[1] - fitP[1], L[2] - fitP[2])),
+          rawAge,
+        };
+        // (its moments: a phase, a provenance, the ground touched or left — for those filmed or queued, said once each)
+        const was = lastAir.get(a.id);
+        const named = filmedOrQueued.has(a.id) || TR.cur === a.id || (TR.q ?? []).some((q: Row) => q.id === a.id);
+        if (named) filmedOrQueued.add(a.id);
+        if (was && named) {
+          const who = `${a.cs || a.id}`;
+          if (was.ph !== air[a.id]!.ph) airEvents.push({ t: clock, kind: "air-phase", text: `${who}: ${was.ph} → ${air[a.id]!.ph}` });
+          if (was.pv !== air[a.id]!.pv) airEvents.push({ t: clock, kind: "air-provenance", text: `${who}: ${was.pv} → ${air[a.id]!.pv}` });
+          if (was.g !== air[a.id]!.g)
+            airEvents.push({
+              t: clock,
+              kind: air[a.id]!.g ? "air-touchdown" : "air-liftoff",
+              text: `${who}: ${air[a.id]!.g ? "on the ground" : "airborne"}`,
+            });
+        }
+        lastAir.set(a.id, air[a.id]!);
+      }
+      if (TR.cur !== lastCur) airEvents.push({ t: clock, kind: "director", text: `filming ${TR.cur ?? "nothing"}` });
+      if (TR.shot !== lastShot) airEvents.push({ t: clock, kind: "shot", text: `shot ${TR.shot}` });
+      lastCur = TR.cur;
+      lastShot = TR.shot;
+    }
     const F = S.fmgc;
     frames.push({
       t: r1(clock),
@@ -236,7 +364,20 @@ export function buildReplay(dir: string): Replay {
       })),
       vis: S.own?.vis ?? null,
       fx,
+      ...(TR ? { apt: { code: TR.code, shot: TR.shot, cur: TR.cur, q: TR.q ?? [] }, air } : {}),
     });
+  }
+  // (an airliner sampled every other frame — the audit's 2 Hz against the sampler's —: its single holes filled between its neighbours, the
+  // tracks drawn unbroken)
+  for (const c of craft.values()) {
+    if (c.role !== "traffic" && c.role !== "fit") continue;
+    for (let i = 1; i + 1 < frames.length; i++) {
+      const a = frames[i - 1]!.at[c.id],
+        b = frames[i + 1]!.at[c.id];
+      if (frames[i]!.at[c.id] || !a || !b) continue;
+      const u = (frames[i]!.t - frames[i - 1]!.t) / Math.max(frames[i + 1]!.t - frames[i - 1]!.t, 1e-6);
+      frames[i]!.at[c.id] = a.map((x, k) => (k === 3 ? x : k < 7 ? r1(x + (b[k]! - x) * u) : x)) as CraftAt;
+    }
   }
   const events = ev
     .filter((e) => typeof e.t === "number" && e.kind !== "shot")
@@ -249,7 +390,9 @@ export function buildReplay(dir: string): Replay {
         if (d < bd) (bd = d), (best = m);
       }
       return { t: r1(best ? best.at + (e.t - best.sim) : e.t - t0), kind: String(e.kind), text: String(e.text) };
-    });
+    })
+    .concat(airEvents.map((e) => ({ ...e, t: r1(e.t) })))
+    .sort((a, b) => a.t - b.t);
   return {
     origin: { lat: r1(g0.lat * D * 1e4) / 1e4, lon: r1(g0.lon * D * 1e4) / 1e4, h: Math.round(g0.h) },
     crafts: [...craft.values()],
@@ -257,6 +400,7 @@ export function buildReplay(dir: string): Replay {
     events,
     summary,
     bounds: Number.isFinite(min[0]) ? { min, max } : null,
+    ...(raws.length ? { raw: raws } : {}),
   };
 }
 
@@ -296,6 +440,8 @@ export function replayText(R: Replay, rows = 120): string {
   for (const i of [...pick].filter((i) => i >= 0).sort((a, b) => a - b)) {
     const F = R.frames[i]!;
     const crafts = Object.entries(F.at)
+      // (the airliners in their own section below — dozens of them)
+      .filter(([id]) => !id.startsWith("air:") && !id.startsWith("fit:"))
       .map(([id, a]) => `${id} ${a[0]},${a[1]},${a[2]} ${a[3]}/${a[4]}/${a[5]} ${a[6]}${a[7] ? "" : " (down)"}`)
       .join(" ; ");
     const I = F.info as Row;
@@ -310,5 +456,49 @@ export function replayText(R: Replay, rows = 120): string {
     const cfg = v ? ` gear ${v.gear} flaps ${v.flaps}${v.spoilers ? " spoilers" : ""}${v.ab ? " AB" : ""}` : "";
     L.push(`${F.t.toFixed(1).padStart(7)} | ${crafts} | ${I.vessel} ${I.altM ?? "?"} m ${I.airspeed ?? "?"} m/s ${ap}${cfg} | ${fleet}`);
   }
+  L.push(...airText(R));
   return `${L.join("\n")}\n`;
+}
+
+/** The airport view's airliners as text: those filmed or queued, each its moments every 2 s (phase, provenance, ground, wheels' height,
+ *  place, speed, the interpolated place's gap to the drawn one, its report's age) and its reports as received; the others a line each. */
+function airText(R: Replay): string[] {
+  const ids = R.crafts.filter((c) => c.role === "traffic").map((c) => c.id.slice(4));
+  if (!ids.length) return [];
+  const named = new Set<string>();
+  for (const F of R.frames) {
+    if (F.apt?.cur) named.add(F.apt.cur);
+    for (const q of F.apt?.q ?? []) named.add(q.id);
+  }
+  const L: string[] = ["", "## Airliners (the airport view: raw reports, the path interpolated, the pose drawn)"];
+  L.push(
+    "t [s] | phase provenance ground | over [m] | drawn e,n,u [m] | speed [m/s] | interpolated→drawn gap [m] | latest report ahead of the moment drawn [s]",
+  );
+  for (const id of ids.filter((x) => named.has(x))) {
+    const c = R.crafts.find((x) => x.id === `air:${id}`)!;
+    L.push("", `### ${c.cs ?? id} · ${c.type ?? "?"} (${id})`);
+    let last = -1e9;
+    for (const F of R.frames) {
+      const a = F.at[`air:${id}`],
+        s = F.air?.[id];
+      if (!a || !s || F.t - last < 2) continue;
+      last = F.t;
+      L.push(
+        `${F.t.toFixed(1).padStart(7)} | ${s.ph} ${s.pv}${s.g ? " gnd" : ""}${F.apt?.cur === id ? ` [filmed: ${F.apt.shot}]` : ""} | ${s.over} | ${a[0]},${a[1]},${a[2]} | ${a[6]} | ${s.fitGap} | ${s.rawAge ?? "—"}`,
+      );
+    }
+    const raws = (R.raw ?? []).filter((x) => x.id === id);
+    L.push(
+      `reports received: ${raws.length}${raws.length ? ` — ${raws.map((x) => `${x.t.toFixed(1)}${x.g ? "g" : ""}${x.baro ? "b" : ""}`).join(" ")}` : ""}`,
+    );
+  }
+  L.push("", "### The others (a line each: samples, phases, the largest gap [m], the latest report's lead, least [s])");
+  for (const id of ids.filter((x) => !named.has(x))) {
+    const c = R.crafts.find((x) => x.id === `air:${id}`)!;
+    const S = R.frames.map((F) => F.air?.[id]).filter((x): x is ReplayAir => !!x);
+    L.push(
+      `- ${c.cs ?? id} · ${c.type ?? "?"}: ${S.length} samples, ${[...new Set(S.map((x) => x.ph))].join("→")}, gap ≤ ${Math.max(0, ...S.map((x) => x.fitGap))}, lead ≥ ${Math.min(...S.map((x) => x.rawAge ?? 0))}`,
+    );
+  }
+  return L;
 }

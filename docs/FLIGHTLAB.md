@@ -108,6 +108,21 @@ vol ; un visualisateur avec toutes les données pour vérifier les vols plus fac
   rouge, amis en bleu, neutres en gris (`cbt:<id>`), les unités au sol en carrés, nos missiles en cyan et les leurs en orange (`msl:<id>`,
   leur trace jusqu'à l'instant et leur tête), les flares en orange, les paillettes en argent, les obus en points, les coups en cercles ;
   une légende commune pour les missiles et les effets. Direct et historique : le même constructeur (`buildReplay`).
+- **Les avions de ligne de la vue Aéroport** (Sam, 2 déc. 2026 : « que les e2e aéroport capturent chaque position
+  (brute/interpolée/reconstruite) dans le visualiseur 3D ») : tant que la vue est active, l'échantillonneur enregistre `traffic` (la sonde
+  `trafficAudit` à 2 Hz). Pour chaque avion de ligne près de l'aéroport ou en file :
+  - son dernier rapport reçu, qui donne les points bruts : blancs, verts cerclés au sol ;
+  - son chemin interpolé à l'instant dessiné : `fit:<id>`, en pointillé cyan ;
+  - sa pose dessinée, c'est-à-dire reconstituée : `air:<id>`, en ambre, l'avion filmé en jaune.
+
+  Le rejeu prend l'origine à l'aéroport. Le sélecteur « airliner » montre l'avion filmé, un avion choisi ou tous, et la caméra suit
+  l'avion regardé. « À cet instant » donne pour cet avion :
+  - sa phase, sa provenance et sa piste ;
+  - son atterrissage reconstitué ;
+  - l'écart entre l'interpolé et le dessiné, et l'avance du dernier rapport sur l'instant dessiné.
+
+  Le texte pour un LLM a une section « Airliners » (les avions filmés ou en file, toutes les 2 s, et leurs rapports). Il faut
+  enregistrer avec le préchargement : `E2E=1 bun test --preload ./tests/e2e/lib/preload.ts tests/e2e/airport-film.e2e.test.ts`.
 - **L'horloge du rejeu** : monotone depuis le 2 déc. 2026 — une date réglée en cours de vol (une mission, une scène) faisait reculer ou
   sauter le temps simulé de jours, les échantillons hors d'ordre et le curseur inutilisable ; un tel saut prend désormais le pas de
   l'horloge murale, les événements recalés sur l'échantillon le plus proche.
