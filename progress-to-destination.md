@@ -85,6 +85,12 @@ l'état d'une mission ou d'un combat **non sauvé, dit** ; le réseau **« entre
 
 ## Journal
 
+### 2026-12-02 18:59 UTC — Luxembourg AAA LU-R : tenue des références (`DATA-SOURCES-MONDE`, `ASSETS`, `PLAN-LUXEMBOURG-AAA`)
+
+- **Contribution** : règle 2 / documentation à jour, [PLAN-LUXEMBOURG-AAA](docs/PLAN-LUXEMBOURG-AAA.md) LU-R.
+- **Changements** : mise à jour de `docs/DATA-SOURCES-MONDE.md` (§3.1 ligne Luxembourg intégrée), `docs/ASSETS.md` (`assets/lux/manifest.json` et volume `lux-data`), `docs/PLAN-LUXEMBOURG-AAA.md` ; vérification `pipeline-inventory --check`.
+- **Preuves** : `pipeline-inventory --check` vert, arbre propre, 12 commits propres (1 par phase) sur `luxembourg-aaa`.
+
 ### 2026-12-02 18:57 UTC — Luxembourg AAA LU-8 : saisons (`ortho_2025_winter` en hiver, `LUX_WINTER_FIT`)
 
 - **Contribution** : §19 (cohérence saisonnière : imagerie d'hiver accordée aux arbres nus d'hiver), [PLAN-LUXEMBOURG-AAA](docs/PLAN-LUXEMBOURG-AAA.md) LU-8.
