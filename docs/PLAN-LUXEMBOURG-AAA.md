@@ -3,7 +3,7 @@
 Date : **25 novembre 2026**. Base : `main` à `f2e65de6`. Demandé par Sam : « les meilleures données (LiDAR, hauteurs,
 images) pour le Luxembourg ; comment c'est fait pour la France, la Suisse, les USA et le monde ; un plan Luxembourg AAA ».
 
-**Statut : en cours (worktree `luxembourg-aaa`, 2 déc. 2026) — LU-0, LU-1 et LU-2 implémentés (strictement Luxembourg uniquement, décision Sam 2 déc. 2026) ; non mesurés en e2e.**
+**Statut : en cours (worktree `luxembourg-aaa`, 2 déc. 2026) — LU-0, LU-1, LU-2 et LU-3 implémentés (strictement Luxembourg uniquement, décision Sam 2 déc. 2026) ; non mesurés en e2e.**
 **Mode de travail : speed** (Sam, 25/11) : les lots LU-0 → LU-7 d'affilée, contrôles rapides par lot, **un gros e2e de fin
 de jalon (LU-F, §6 bis)** qui vérifie tout ; rien d'affirmé avant lui (CLAUDE.md, « Modes de travail »). Les services ont été interrogés le 25/11/2026 depuis ce Mac (`curl` et, pour le relief, le code du jeu
 exécuté sous Bun hors navigateur : `IGN.heights`, `decodeQuantizedMesh`, `drawMeshesSliced`, `geoidDeg`). **Rien n'a été vu

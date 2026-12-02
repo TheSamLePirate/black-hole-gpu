@@ -42,6 +42,7 @@ import {
   tileSource,
 } from "./national";
 import { inLuxembourg, LUX_BOX } from "./national-borders";
+import { luxSurfaceTile } from "./cog";
 import { USA_LUT } from "./usa-colour";
 import { MAPTERHORN_Z1, mapterhornUrl, USA_OUTLINE, usgsImageryUrl } from "./usa-ground";
 import { IGN_MNH } from "./ign-canopy";
@@ -962,7 +963,7 @@ export const MAPTERHORN_NZ = mapterhornRelief({ west: 166, east: 179, south: -47
  *  with transparent per-tile & whole-source fallback to Mapterhorn (2019 0.5 m). */
 export const LUX: NationalSource = {
   id: "lux",
-  declares: ["lux-ortho", "lux-heights", "mapterhorn-world"],
+  declares: ["lux-ortho", "lux-heights", "lux-surface", "lux-canopy", "mapterhorn-world"],
   box: LUX_BOX,
   holds: inLuxembourg,
   orthoUrl: luxOrthoUrl,
@@ -973,10 +974,22 @@ export const LUX: NationalSource = {
     ...luxTerrain.urls(z, x, y),
     ...(z >= 1 && z - 1 <= MAPTERHORN_Z1 ? [mapterhornUrl(z - 1, x >> 1, y >> 1)] : []),
   ],
-  async heights(z, x, y, signal, _hlod, _ground, coarse) {
-    const h = await luxTerrain.heights(z, x, y, signal, coarse);
-    if (h) return { h, over: null };
-    return mapterhornHeights(z, x, y, signal);
+  async heights(z, x, y, signal, hlod, known, coarse) {
+    const n = hlodSize(z);
+    const groundP = async (): Promise<Float32Array | null> => {
+      if (known) return known;
+      const h = await luxTerrain.heights(z, x, y, signal, coarse);
+      if (h) return h;
+      return (await mapterhornHeights(z, x, y, signal))?.h ?? null;
+    };
+    const surfaceP = async (): Promise<Float32Array | null> => {
+      if (!hlod || z > HLOD_Z1) return null;
+      return luxSurfaceTile(z, x, y, n, signal);
+    };
+    const [h, s] = await Promise.all([groundP(), surfaceP()]);
+    if (!h) return null;
+    const base = known ? surveyOnly(h) : h;
+    return { h, over: s ? overground(base, s, n) : null };
   },
 };
 /** the national sources, the more specific first (national.ts): swisstopo, Luxembourg, the IGN, the USA, then Mapterhorn's world relief */
@@ -2618,7 +2631,7 @@ export class EarthTiles {
       this.anchorSeen(key, h);
       if (L.key[this.slotOf(L, x, y)] === key) this.put(L.z, x, y, h, col);
       else if (this.cache.has(key)) this.keep(key, h, col);
-      if (!ground && surface && src.id === "ign") nextPass = h;
+      if (!ground && surface && (src.id === "ign" || src.id === "lux")) nextPass = h;
     } catch {
       // (refused, timed out, dropped: the global data's stay)
     } finally {

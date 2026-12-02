@@ -112,8 +112,22 @@ export function codeCanopy(v: Float32Array): Uint8Array {
   return out;
 }
 
+/** Common interface for surveys that provide both ground and measured canopy heights (IgnLand in France, LuxLand in Luxembourg). */
+export interface SurveyLand {
+  requests: number;
+  errors: string[];
+  prepare(lat: number, lon: number, reach: number, o?: { ground?: boolean }): Promise<void>;
+  ground(lat: number, lon: number): number;
+  hasCanopy(lat: number, lon: number): boolean;
+  canopy(lat: number, lon: number): number;
+  canopyNear(lat: number, lon: number, r: number): number;
+}
+export function isSurveyLand(x: unknown): x is SurveyLand {
+  return !!x && typeof x === "object" && "canopyNear" in x && "canopy" in x;
+}
+
 /** The survey over a scenery's box: its blocks fetched once, then read as the worker grows its forest. */
-export class IgnLand {
+export class IgnLand implements SurveyLand {
   private canopyBlocks = new Map<string, { n: number; v: Uint8Array } | null>();
   private groundBlocks = new Map<string, { n: number; v: Float32Array } | null>();
   /** the requests made, their bytes, the failures (the scenery's stats) */

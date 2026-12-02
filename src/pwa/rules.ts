@@ -72,6 +72,7 @@ export function classify(url: string, scope: string, method = "GET", dirs: reado
     u.pathname.endsWith(".terrain")
   )
     return "tile";
+  if (u.hostname === "download.data.public.lu" && u.pathname.includes("bd-l-lidar2024") && u.pathname.endsWith(".tif")) return "tile";
   // (the USA's — lot D —: the National Map's imagery tiles, Mapterhorn's relief tiles)
   if (u.hostname === "basemap.nationalmap.gov" && u.pathname.startsWith("/arcgis/rest/services/USGSImageryOnly/MapServer/tile/"))
     return "tile";

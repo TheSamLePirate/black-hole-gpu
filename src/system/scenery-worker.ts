@@ -9,7 +9,8 @@ import { gradeAt, levelOver } from "../game/runway-grade";
 import { geodeticToCart as cartOf, WGS84_A as RA, WGS84_F as RF } from "./ellipsoid";
 import { forestFrame, forestVec4s, growForest } from "./forest";
 import { BDTOPO_Z, bdtopoHeight, bdtopoStands, bdtopoUrl, clipRing, inBdtopoBox } from "./bdtopo";
-import { CANOPY_NEAR, IgnLand, tilesWithin } from "./ign-canopy";
+import { CANOPY_NEAR, IgnLand, isSurveyLand, tilesWithin } from "./ign-canopy";
+import { LuxLand } from "./lux-canopy";
 import {
   lineVolts,
   PYLON_MAX,
@@ -34,7 +35,7 @@ import {
   turbineMesh,
   turbineOf,
 } from "./turbines";
-import { LuxGround, SwissGround } from "./national";
+import { SwissGround } from "./national";
 import { MapterhornGround } from "./usa-ground";
 import {
   bdtopoTiles as bdtopoWanted,
@@ -425,13 +426,13 @@ async function prepare(q: SceneryRequest): Promise<SceneryReply> {
   // (over Switzerland, swisstopo's ground under the trees and the buildings — I7 —, its canopy none: the land cover's)
   const survey = surveyOf(q);
   // (and over the USA, Mapterhorn's 3DEP ground — lot D —, the tracer's own there: the feet not on Terrarium's 10–30 m)
-  const land: IgnLand | SwissGround | LuxGround | MapterhornGround | null =
+  const land: IgnLand | SwissGround | LuxLand | MapterhornGround | null =
     survey === "ign"
       ? new IgnLand(fetchSurvey, q.swGate ? IGN_GATE_SW : undefined)
       : survey === "swisstopo"
         ? new SwissGround(fetchSurvey)
         : survey === "lux"
-          ? new LuxGround(fetchSurvey)
+          ? new LuxLand(fetchSurvey)
           : survey === "usa"
             ? new MapterhornGround(fetchSurvey)
             : null;
@@ -563,7 +564,7 @@ async function prepare(q: SceneryRequest): Promise<SceneryReply> {
               const r = key ? await store.match(key) : undefined;
               return r ? await r.arrayBuffer() : null;
             },
-            land instanceof IgnLand,
+            isSurveyLand(land),
           );
         })().catch((e) => {
           preparedError = String(e).slice(0, 200);
@@ -2197,7 +2198,7 @@ async function prepare(q: SceneryRequest): Promise<SceneryReply> {
       const p = localPoint(frame, lat, lon, 0);
       return networkExcludedAt(p, lat, lon) || housedAt(p);
     },
-    canopy: land instanceof IgnLand ? (lat, lon, r) => land.canopyNear(lat, lon, r) : undefined,
+    canopy: isSurveyLand(land) ? (lat, lon, r) => land.canopyNear(lat, lon, r) : undefined,
     ...(prepared ? { prepared, excludedLive: excluded } : {}),
     ground: height,
     groundNow: heightNow,
@@ -2243,7 +2244,7 @@ async function prepare(q: SceneryRequest): Promise<SceneryReply> {
   // the 85th percentile of their heights its top — the roof the eave's to it; a measure of fewer than six points none)
   // (shared with the cells' worker — building-mesh-prep.ts lidarRoof: the same building the same roof, J8-8)
   const lidarRoof = (rings: Pt[][], lat: number, lon: number, eave: number): number | null => {
-    if (!(land instanceof IgnLand)) return null;
+    if (!isSurveyLand(land)) return null;
     const [cx, cy] = localPoint(frame, lat, lon, 0);
     return measuredRoof(rings, eave, (x, y) => land.canopy(lat + (y - cy) / 111320, lon + (x - cx) / (111320 * Math.cos(lat * D))));
   };
