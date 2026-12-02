@@ -157,7 +157,9 @@ export function tileKind(
   | "map"
   | "runways"
   | "imagery" {
-  if (url.includes("LIDAR-HD_MNH")) return "canopy";
+  if (url.includes("LIDAR-HD_MNH") || (url.includes("bd-l-lidar2024") && url.endsWith(".tif"))) return "canopy";
+  if (url.includes("/data/lux/trees/")) return "canopy";
+  if (url.includes("/data/lux/")) return "buildings";
   if (url.includes("image/x-bil")) return url.includes("WIDTH=512") ? "relief512" : "relief";
   if (url.includes("tiles.openfreemap.org")) return "osm";
   // (Mapterhorn's heights — the USA's 3DEP, the world's surveys: lot D/E —, told apart from the imagery)

@@ -6,6 +6,7 @@ import { lurefToWgs84, wgs84ToLuref } from "../src/system/cog";
 import { ForestCellFlag, readForestHeader, readForestWord } from "../src/system/forest-cells";
 import { buildLuxBuildingCell } from "../src/system/lux-buildings";
 import { buildLuxForestCell, luxCellOf } from "../src/system/lux-trees";
+import { ZONE_PROFILES, ZONE_SCHEMA, zoneChains, zoneDuration, zoneEstimate } from "../src/system/zones";
 
 test("lurefToWgs84: exact inverse of wgs84ToLuref across Luxembourg (< 1 cm)", () => {
   for (const [lat, lon] of [
@@ -93,4 +94,15 @@ test("LU-6 Luxembourg iconic bridges: Pont Rouge, Pont Adolphe, Passerelle gener
     expect(parts.solids.length).toBeGreaterThan(5);
     expect(parts.cables.length).toBe(0);
   }
+});
+
+test("LU-7 offline zone over Luxembourg-Ville: ACT ortho & terrain meshes, no IGN, realistic estimate", () => {
+  expect(ZONE_SCHEMA).toBeGreaterThanOrEqual(3);
+  const chains = zoneChains(49.6117, 6.1319, 3000, ZONE_PROFILES.low, { relief: true, ortho: true, hlod: false }, 1000);
+  const flat = chains.flat();
+  expect(flat.some((u) => u.includes("wmts1.geoportail.lu/opendata/wmts/ortho_latest"))).toBe(true);
+  expect(flat.some((u) => u.includes("acts3.geoportail.lu/3d-data/3d-tiles/ACT2024_LiDAR_Terrain"))).toBe(true);
+  expect(flat.some((u) => u.includes("tiles.mapterhorn.com"))).toBe(true);
+  expect(zoneEstimate(chains)).toBeGreaterThan(1_000_000);
+  expect(zoneDuration(chains)).toBeGreaterThan(1);
 });

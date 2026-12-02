@@ -36,6 +36,7 @@ import surfaceManifest from "../../assets/earth-surface/manifest.json";
 import { BDTOPO_Z, bdtopoDecksUrl, bdtopoUrl, inBdtopoBox } from "./bdtopo";
 import { blockChains, blockSides, CANOPY_NEAR, CANOPY_Z, tilesWithin } from "./ign-canopy";
 import { LUX_GROUND_G, luxTerrainUrl, SWISS_GROUND_G, swissTerrainUrl, tileSource } from "./national";
+import { luxZoneCellUrls } from "./lux-manifest";
 import { D as DEG, type SceneryMode } from "./scenery-data";
 import { OVERTURE_LIST, OVERTURE_Z, overtureBaseZoneUrl, overtureZoneUrl } from "./pmtiles";
 import { ROAD_MVT_Z1, ROAD_Z0 } from "./night-roads";
@@ -300,7 +301,8 @@ export function zoneTiles(
  * (NU1), Overture's infrastructure (turbines, pylons), the USA's and the world's Mapterhorn relief, the USGS's imagery to z 16,
  * the world's runways round the zone.
  */
-export const ZONE_SCHEMA = 2;
+/** the sources' version — bumped when a national source or its URLs change so existing zones know to top up (3: PLAN-LUXEMBOURG-AAA LU-7) */
+export const ZONE_SCHEMA = 3;
 
 /** the regional surface packs (earth-surface.ts — Sentinel-2 colour and WorldCover classes, PLAN-CIEL pilots: Le Bourget, the Cévennes)
  *  as the game asks them: relative to the page — the Service Worker's scope */
@@ -509,6 +511,8 @@ export function sceneryZoneChains(
       for (let x = Math.floor((lon - dLon - padLon + 180) / s0); x <= Math.floor((lon + dLon + padLon + 180) / s0); x++)
         if (meets(x * s0 - 180, y * s0 - 90, (x + 1) * s0 - 180, (y + 1) * s0 - 90, padLon, padLat))
           out.push([luxTerrainUrl(LUX_GROUND_G, x, y)]);
+    // (LU-H / LU-4 / LU-5 / LU-6: any published content-addressed cells in the manifest within the zone)
+    for (const u of luxZoneCellUrls(tilesWithin(BDTOPO_Z, lat, lon, rc + box.radius + slack))) out.push([u]);
   }
   // (the USA's ground under the scenery — lot D —: Mapterhorn's tiles of USA_GROUND_Z over the scenes' box and its reach)
   if (under.usa) {
@@ -696,38 +700,44 @@ const sizeOf = (u: string) =>
           ? 13_000
           : 44_000
     : u.includes(".terrain")
-      ? u.includes(`/${SWISS_GROUND_G}/`)
-        ? 74_000
-        : 250_000
-      : u.includes("terrarium")
-        ? 90_000
-        : u.includes("VIIRS")
-          ? 30_000
-          : u.includes("terrascope")
-            ? u.includes("tcc")
-              ? 171_000
-              : 64_000
-            : u.includes("openfreemap")
-              ? // (the night's street tiles at z 12–13 — NU1 —: 219 and 337 kB over Paris, 6 Nov 2026; the scenery's z 14 smaller)
-                /\/planet\/latest\/1[23]\//.test(u)
-                ? 250_000
-                : 73_000
-              : u.includes("/BDTOPO/")
-                ? 135_000
-                : // (Mapterhorn's 512² WebP heights — not measured in bulk, an estimate —; Overture's infrastructure tile, same)
-                  u.includes("mapterhorn")
-                  ? 200_000
-                  : u.includes("kerr-overture-base")
-                    ? 60_000
-                    : // (a runways' tile: 8.5 kB on average, 184 kB at most — t6_-20, the eastern USA —, the index 15 kB)
-                      u.startsWith(RUNWAYS_PATH)
-                      ? 60_000
-                      : // (a surface pack's page: its colour 966 kB, its classes 52 kB — Le Bourget's, 17 Nov 2026)
-                        u.startsWith(SURFACE_PATH)
-                        ? u.endsWith(".ktx2")
-                          ? 966_000
-                          : 52_000
-                        : 18_000;
+      ? u.includes("acts3.geoportail.lu")
+        ? 32_000
+        : u.includes(`/${SWISS_GROUND_G}/`)
+          ? 74_000
+          : 250_000
+      : u.includes("wmts1.geoportail.lu")
+        ? 22_000
+        : u.includes("/data/lux/")
+          ? 45_000
+          : u.includes("terrarium")
+            ? 90_000
+            : u.includes("VIIRS")
+              ? 30_000
+              : u.includes("terrascope")
+                ? u.includes("tcc")
+                  ? 171_000
+                  : 64_000
+                : u.includes("openfreemap")
+                  ? // (the night's street tiles at z 12–13 — NU1 —: 219 and 337 kB over Paris, 6 Nov 2026; the scenery's z 14 smaller)
+                    /\/planet\/latest\/1[23]\//.test(u)
+                    ? 250_000
+                    : 73_000
+                  : u.includes("/BDTOPO/")
+                    ? 135_000
+                    : // (Mapterhorn's 512² WebP heights — not measured in bulk, an estimate —; Overture's infrastructure tile, same)
+                      u.includes("mapterhorn")
+                      ? 200_000
+                      : u.includes("kerr-overture-base")
+                        ? 60_000
+                        : // (a runways' tile: 8.5 kB on average, 184 kB at most — t6_-20, the eastern USA —, the index 15 kB)
+                          u.startsWith(RUNWAYS_PATH)
+                          ? 60_000
+                          : // (a surface pack's page: its colour 966 kB, its classes 52 kB — Le Bourget's, 17 Nov 2026)
+                            u.startsWith(SURFACE_PATH)
+                            ? u.endsWith(".ktx2")
+                              ? 966_000
+                              : 52_000
+                            : 18_000;
 /** a zone's size before it is fetched [bytes]: its chains' first links, a tenth of the fallbacks after them (the sea, a
  *  survey's gap) */
 export function zoneEstimate(chains: readonly ZoneChain[]): number {
@@ -741,15 +751,18 @@ export function zoneEstimate(chains: readonly ZoneChain[]): number {
  *  other tiles ~35 chains a second (4 190 chains in 2 min, 2026-10-23) — the two at once */
 export function zoneDuration(chains: readonly ZoneChain[]): number {
   let geopf = 0,
-    wmsr = 0;
+    wmsr = 0,
+    luxMesh = 0;
   for (const c of chains)
     if (c[0]!.includes("data.geopf.fr")) {
       geopf++;
       if (c[0]!.includes("data.geopf.fr/wms-r")) wmsr++;
+    } else if (c[0]!.includes("acts3.geoportail.lu")) {
+      luxMesh++;
     }
   // (PLAN-J8 J8-9 (3), 17 Nov 2026 — J8-A's Paris corridor, 47 706 chains of which 39 243 the Géoplateforme's, 15 445 WMS-R, on kerr-mini:
   // 76.2 min through the network — a third of the answers from the e2e's disk: ~8.6 Géoplateforme chains a second at most —, 35.7 min
   // from the disk alone — the Service Worker's WMS-R spacing, 125 ms (sw.ts gentle), its floor: 15 445 / 8 = 32 min. The cold rate kept
   // at 4.6 a second (Chamonix's, measured cold): an estimate on the safe side — Paris's said 142 min, its cold time between 76 and ~115)
-  return Math.max((chains.length - geopf) / 35, geopf / 4.6, wmsr / 8);
+  return Math.max((chains.length - geopf) / 35, geopf / 4.6, wmsr / 8, luxMesh / 18);
 }
