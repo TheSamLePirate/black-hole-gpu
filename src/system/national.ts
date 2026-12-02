@@ -19,7 +19,7 @@ export interface OrthoFit {
   lut?: Uint8Array;
 }
 export interface NationalSource {
-  id: "ign" | "swisstopo" | "usa" | "mapterhorn";
+  id: "ign" | "swisstopo" | "lux" | "usa" | "mapterhorn";
   /** (Q7 G1/G2) its declarations in system/sources.ts — imagery, heights, surface… */
   declares: readonly string[];
   box: { west: number; east: number; south: number; north: number };

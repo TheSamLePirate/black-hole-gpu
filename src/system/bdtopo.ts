@@ -9,6 +9,8 @@
 // building across two tiles comes in both, cut with a margin: each copy clipped to its own tile's square, the two prisms meet
 // at the edge.
 
+import { inLuxembourg } from "./national-borders";
+
 /** a vector tile's point (tile units) */
 export interface Point {
   x: number;
@@ -27,7 +29,7 @@ export function inBdtopoBox(x: number, y: number, z = BDTOPO_Z): boolean {
   const n = 2 ** z;
   const lon = ((x + 0.5) / n) * 360 - 180;
   const lat = Math.atan(Math.sinh(Math.PI * (1 - (2 * (y + 0.5)) / n))) / (Math.PI / 180);
-  return lon > BDTOPO_BOX.west && lon < BDTOPO_BOX.east && lat > BDTOPO_BOX.south && lat < BDTOPO_BOX.north;
+  return lon > BDTOPO_BOX.west && lon < BDTOPO_BOX.east && lat > BDTOPO_BOX.south && lat < BDTOPO_BOX.north && !inLuxembourg(lat, lon);
 }
 export const bdtopoUrl = (x: number, y: number) => `https://data.geopf.fr/tms/1.0.0/BDTOPO/${BDTOPO_Z}/${x}/${y}.pbf`;
 /** a storey [m] (a building whose height is missing: its storeys' count, else OSM's default) */

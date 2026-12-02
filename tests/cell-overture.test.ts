@@ -59,6 +59,9 @@ test("which cells ask the BD TOPO first: Toulon and Brussels (in the box), not T
   };
   expect(inBdtopoBox(...cell(43.124, 5.93))).toBe(true);
   expect(inBdtopoBox(...cell(50.8467, 4.3525))).toBe(true);
+  expect(inBdtopoBox(...cell(49.3579, 6.1681))).toBe(true); // Thionville
+  expect(inBdtopoBox(...cell(49.6117, 6.1319))).toBe(false); // Luxembourg-Ville (LU-0)
+  expect(inBdtopoBox(...cell(50.0547, 6.0314))).toBe(false); // Clervaux (LU-0)
   expect(inBdtopoBox(...cell(36.0143, -5.6044))).toBe(false);
   expect(inBdtopoBox(...cell(51.507, -0.128))).toBe(false);
 });

@@ -140,9 +140,21 @@ test("the national sources: Switzerland swisstopo's though the IGN's box holds i
   expect(sourceAt(NATIONAL, 43.65, -79.38)).toBeNull(); // Toronto
   expect(sourceAt(NATIONAL, 31.69, -106.42)).toBeNull(); // Ciudad Juárez
   expect(sourceAt(NATIONAL, 49.28, -123.12)).toBeNull(); // Vancouver
-  // (the scenery's IGN survey — its canopy, the BD TOPO — not asked over Switzerland)
+  // (the scenery's IGN survey — its canopy, the BD TOPO — not asked over Switzerland or Luxembourg)
   expect(inIgnBox(45.92, 6.87)).toBe(true);
   expect(inIgnBox(46.95, 7.45)).toBe(false);
+  expect(inIgnBox(49.6117, 6.1319)).toBe(false); // Luxembourg-Ville
+  expect(inIgnBox(50.0547, 6.0314)).toBe(false); // Clervaux
+  expect(inIgnBox(49.3579, 6.1681)).toBe(true); // Thionville
+  // (Luxembourg: its own national source before IGN — PLAN-LUXEMBOURG-AAA LU-0)
+  expect(sourceAt(NATIONAL, 49.6117, 6.1319)?.id).toBe("lux"); // Luxembourg-Ville
+  expect(sourceAt(NATIONAL, 49.6233, 6.2044)?.id).toBe("lux"); // ELLX
+  expect(sourceAt(NATIONAL, 50.0547, 6.0314)?.id).toBe("lux"); // Clervaux
+  expect(sourceAt(NATIONAL, 49.4958, 5.9806)?.id).toBe("lux"); // Esch-sur-Alzette
+  expect(sourceAt(NATIONAL, 49.4706, 6.3653)?.id).toBe("lux"); // Schengen
+  expect(sourceAt(NATIONAL, 49.3579, 6.1681)?.id).toBe("ign"); // Thionville (FR)
+  expect(sourceAt(NATIONAL, 49.1193, 6.1757)?.id).toBe("ign"); // Metz (FR)
+  expect(sourceAt(NATIONAL, 49.4733, 5.9553)?.id).toBe("ign"); // Audun-le-Tiche (FR)
 });
 
 test("SWISSIMAGE: its WMTS in Web Mercator; its colours fitted as the IGN's, near them", () => {

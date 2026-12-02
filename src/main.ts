@@ -10655,7 +10655,8 @@ async function main() {
     if (swissCredit.hidden !== hideSwissCredit) swissCredit.hidden = hideSwissCredit;
     const hideUsaCredit = !nationalDrawn || renderer.earthTiles.nationalAt !== "usa";
     if (usaCredit.hidden !== hideUsaCredit) usaCredit.hidden = hideUsaCredit;
-    const hideMapterhornCredit = renderer.earthTiles.finest <= ZG1 || renderer.earthTiles.nationalAt !== "mapterhorn";
+    const hideMapterhornCredit =
+      renderer.earthTiles.finest <= ZG1 || (renderer.earthTiles.nationalAt !== "mapterhorn" && renderer.earthTiles.nationalAt !== "lux");
     if (mapterhornCredit.hidden !== hideMapterhornCredit) mapterhornCredit.hidden = hideMapterhornCredit;
     const hideAerosolCredit = renderer.aerosolSource !== "cams";
     if (aerosolCredit.hidden !== hideAerosolCredit) aerosolCredit.hidden = hideAerosolCredit;

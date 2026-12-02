@@ -30,6 +30,7 @@ import type { Vec3 } from "../physics";
 import { cartToGeodetic, geodeticDirAt, squashedScale, WGS84_A, WGS84_F } from "./ellipsoid";
 import { IGN_GATE_SW } from "./scenery-data";
 import { insideOutline, type NationalSource, type OrthoFit, SWISSTOPO, sourceAt, sourcesBox, tileSource } from "./national";
+import { inLuxembourg, LUX_BOX } from "./national-borders";
 import { USA_LUT } from "./usa-colour";
 import { MAPTERHORN_Z1, mapterhornUrl, USA_OUTLINE, usgsImageryUrl } from "./usa-ground";
 import { IGN_MNH } from "./ign-canopy";
@@ -945,8 +946,21 @@ const mapterhornRelief = (box: NationalSource["box"]): NationalSource => ({
 export const MAPTERHORN_EUROPE = mapterhornRelief({ west: -11, east: 32, south: 35.5, north: 71.5 });
 export const MAPTERHORN_JAPAN = mapterhornRelief({ west: 122.5, east: 146, south: 24, north: 46 });
 export const MAPTERHORN_NZ = mapterhornRelief({ west: 166, east: 179, south: -47.5, north: -34 });
-/** the national sources, the more specific first (national.ts): swisstopo, the IGN, the USA, then Mapterhorn's world relief */
-export const NATIONAL: readonly NationalSource[] = [SWISSTOPO, IGN, USA, MAPTERHORN_EUROPE, MAPTERHORN_JAPAN, MAPTERHORN_NZ];
+/** Luxembourg (PLAN-LUXEMBOURG-AAA): placed before IGN so the IGN's rectangle never serves its 0 m RGE ALTI grid over
+ *  Luxembourg; LU-0 delegates relief to Mapterhorn (0.5 m ACT 2019), before LU-1 adds ortho_latest and LU-2 LiDAR 2024. */
+export const LUX: NationalSource = {
+  id: "lux",
+  declares: ["mapterhorn-world"],
+  box: LUX_BOX,
+  holds: inLuxembourg,
+  orthoUrl: null,
+  fit: ORTHO_FIT,
+  heightsFrom: 12,
+  heightUrls: (z, x, y) => (z >= 1 && z - 1 <= MAPTERHORN_Z1 ? [mapterhornUrl(z - 1, x >> 1, y >> 1)] : []),
+  heights: mapterhornHeights,
+};
+/** the national sources, the more specific first (national.ts): swisstopo, Luxembourg, the IGN, the USA, then Mapterhorn's world relief */
+export const NATIONAL: readonly NationalSource[] = [SWISSTOPO, LUX, IGN, USA, MAPTERHORN_EUROPE, MAPTERHORN_JAPAN, MAPTERHORN_NZ];
 /** their boxes as one */
 export const NATIONAL_BOX = sourcesBox(NATIONAL);
 /** the boxes of the sources near a place [°] — theirs within 2° of it — as one (the tracer's, the orthophotos': not every
