@@ -105,6 +105,14 @@ lourdes en cours de route.
   - Le journal reste obligatoire, avec des entrées plus courtes ; les références du code (BH-API, GRAPHICS-PIPELINE,
     E2E, VOL-*) se tiennent toujours dans le même lot que le code.
 
+### Modifications scriptées (décision de Sam, 2 décembre 2026)
+
+Modifier un fichier par l'outil Edit ou par `bun scripts/patch.ts <x.patch>`, jamais par un remplacement Python :
+`patch.ts` applique tout ou rien et tolère le reformatage de Biome. Il dit où un extrait diverge et affiche le texte
+final ; copier les modifications suivantes depuis ce texte ou une relecture. Tout lancement qui en dépend (e2e, run
+distant) s'enchaîne par `&&`, et sa sortie se lit avant d'en tirer une conclusion. Avant un e2e qui « vérifie un
+correctif », vérifier d'un `grep` que le correctif est bien dans le fichier.
+
 ### E2E : avant d'en lancer ou d'en écrire un
 
 Lire [E2E.md](docs/E2E.md), puis **[E2E-VOLS.md](docs/E2E-VOLS.md) pour tout test qui fait voler un appareil, attend
