@@ -14,6 +14,9 @@ import { Director } from "./lib/director";
 
 const CODE = process.env.AIRPORT_FILM_CODE ?? "EGLL";
 const SECONDS = Number(process.env.AIRPORT_FILM_S ?? 180);
+/** the weather filmed in (Sam, 2 Dec 2026: « il pleut en météo actuelle, règle le temps en manuel : clair »): a preset — "real" the
+ *  airport's own, which the mode sets at its launch */
+const WEATHER = process.env.AIRPORT_FILM_WEATHER ?? "fair";
 const DIR = process.env.E2E_SHOTS ?? `remote-results/airport-film/${CODE}`;
 mkdirSync(DIR, { recursive: true });
 
@@ -37,12 +40,17 @@ describe.skipIf(!E2E)("the airport mode filmed — its director, in real time", 
   });
 
   test(`${CODE}: ${SECONDS} s of the Cinema director, filmed`, async () => {
-    await app.scenario(`Aéroport · ${CODE} filmé par son réalisateur Cinéma, ${SECONDS} s en raster temps réel`);
+    await app.scenario(`Aéroport · ${CODE} filmé par son réalisateur Cinéma, ${SECONDS} s en raster temps réel, temps ${WEATHER}`);
     app.steps(["le mode lancé", "un mouvement en file", "le film", "l'interface du mode"]);
 
     await app.step("le mode lancé");
     await app.js(`__bh.airport.start(${JSON.stringify(CODE)}, "cinema")`);
     await app.waitFor(`__bh.airport.state()?.code === ${JSON.stringify(CODE)}`, 90_000);
+    // (the weather asked once the mode is on — its launch sets the real one —, the wind calm with it)
+    if (WEATHER !== "real")
+      await app.js(
+        `(() => { Object.assign(__bh.settings, { weather: ${JSON.stringify(WEATHER)}, wind: 0 }); __bh.refresh(); return __bh.settings.weather; })()`,
+      );
     await app.settled(90_000);
     await app.stepDone(CODE);
 

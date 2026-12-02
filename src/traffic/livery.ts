@@ -97,6 +97,83 @@ const TABLE: Record<string, Omit<Livery, "icao">> = {
   QFA: L("tail", [220, 20, 30], [220, 20, 30], WHITE, GREY),
   ANZ: L("tail", [20, 20, 20], [20, 20, 20], WHITE, [20, 20, 20]),
   VIR: L("tail", [200, 20, 40], [120, 20, 60], [210, 212, 216], GREY),
+  // ---- more of the airlines a big airport sees (2 Dec 2026, PLAN-AEROPORT-AAA — Sam: « la diversité des modèles 3D et des habillages »);
+  // their main colours alone, as before
+  // Europe
+  LOT: L("tail", [10, 40, 110], [10, 40, 110]),
+  BEL: L("tail", [10, 35, 85], [200, 30, 50]),
+  AEE: L("tail", [0, 60, 130], [0, 60, 130]),
+  ICE: L("tail", [0, 45, 105], [225, 175, 40], WHITE, [0, 45, 105]),
+  EWG: L("tail", [120, 20, 70], [120, 20, 70]),
+  OCN: L("tail", [10, 30, 60], [160, 120, 60]),
+  BTI: L("tail", [140, 190, 30], [140, 190, 30]),
+  CTN: L("tail", [0, 60, 140], [200, 30, 40]),
+  AEA: L("tail", [20, 30, 80], [40, 110, 190]),
+  EXS: L("tail", [200, 30, 40], [200, 30, 40]),
+  TOM: L("tail", [40, 140, 210], [220, 40, 50]),
+  LOG: L("tail", [20, 40, 90], [20, 40, 90]),
+  NOZ: L("tail", [200, 20, 40], [200, 20, 40]),
+  // Middle East, Africa
+  ELY: L("tail", [0, 40, 120], [0, 40, 120]),
+  ETH: L("tail", [0, 125, 60], [240, 195, 0]),
+  MSR: L("tail", [10, 40, 90], [190, 150, 60]),
+  RAM: L("tail", [190, 20, 40], [0, 110, 60]),
+  SVA: L("tail", [200, 170, 110], [40, 80, 160]),
+  KAC: L("tail", [0, 80, 150], [0, 80, 150]),
+  GFA: L("tail", [190, 40, 40], [200, 160, 70]),
+  OMA: L("tail", [0, 120, 130], [190, 150, 70]),
+  ABY: L("tail", [200, 20, 40], [150, 152, 156]),
+  FDB: L("tail", [230, 120, 30], [0, 60, 130]),
+  SAA: L("tail", [0, 100, 60], [210, 160, 40]),
+  KQA: L("tail", [190, 20, 30], [30, 30, 30]),
+  TAR: L("tail", [200, 20, 30], [200, 20, 30]),
+  DAH: L("tail", [200, 20, 40], [0, 110, 60]),
+  // Asia
+  AIC: L("tail", [200, 30, 50], [190, 150, 60]),
+  PIA: L("tail", [0, 110, 70], [0, 110, 70]),
+  MAS: L("tail", [210, 20, 40], [20, 50, 120]),
+  THA: L("tail", [100, 30, 110], [210, 150, 40]),
+  EVA: L("tail", [0, 110, 80], [230, 130, 30]),
+  CAL: L("tail", [215, 120, 150], [40, 80, 140]),
+  CHH: L("tail", [190, 30, 40], [200, 160, 60]),
+  // Americas
+  TSC: L("tail", [0, 90, 150], [0, 90, 150]),
+  POE: L("tail", [20, 40, 90], [20, 40, 90]),
+  AVA: L("tail", [220, 20, 40], [220, 20, 40]),
+  LAN: L("tail", [40, 40, 120], [220, 60, 80]),
+  AZU: L("tail", [0, 70, 160], [0, 70, 160]),
+  GLO: L("tail", [240, 120, 20], [240, 120, 20]),
+  CMP: L("tail", [0, 40, 100], [190, 150, 60]),
+  // cargo, business
+  GTI: L("tail", [0, 60, 140], [0, 60, 140]),
+  CLX: L("tail", [200, 20, 40], [20, 50, 120]),
+  BCS: L("body", [250, 200, 0], [210, 20, 30], [250, 200, 0], [250, 200, 0]),
+  VJT: L("cheat", [200, 20, 40], [200, 20, 40]),
+};
+
+/** The designators flown for another airline's brand — its subsidiaries, its regional or second callsigns —: that airline's paint
+ *  (British Airways' shuttle and CityFlyer, Ryanair's UK and Malta, KLM's Cityhopper, Lufthansa's CityLine, Air France's HOP, easyJet's
+ *  Europe and Switzerland, Wizz's UK, Malta and Abu Dhabi, Norwegian's others, Air Canada's Jazz, DHL's own airlines). */
+const ALIAS: Record<string, string> = {
+  SHT: "BAW",
+  CFE: "BAW",
+  RUK: "RYR",
+  MAY: "RYR",
+  RYS: "RYR",
+  KLC: "KLM",
+  CLH: "DLH",
+  HOP: "AFR",
+  EJU: "EZY",
+  EZS: "EZY",
+  WUK: "WZZ",
+  WMT: "WZZ",
+  WAZ: "WZZ",
+  NSZ: "NOZ",
+  NAX: "NOZ",
+  IBK: "NOZ",
+  JZA: "ACA",
+  DHK: "BCS",
+  DHX: "BCS",
 };
 
 /** the generic paint's fins: muted colours — one chosen by the designator */
@@ -129,7 +206,7 @@ function hash(s: string): number {
 /** The livery of an aircraft by its callsign (and its registration, the generic fin's pick when it has no airline's). */
 export function liveryOf(callsign: string, reg = ""): Livery {
   const icao = airlineOf(callsign);
-  const L0 = TABLE[icao];
+  const L0 = TABLE[ALIAS[icao] ?? icao];
   if (L0) return { icao, ...L0 };
   const fin = GENERIC_FINS[hash(icao || reg || callsign) % GENERIC_FINS.length]!;
   return { icao: "", pattern: "tail", tail: fin, stripe: fin, body: WHITE, engine: GREY };

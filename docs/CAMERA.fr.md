@@ -96,6 +96,27 @@ tour, derrière lui, dessous au seuil, puis le toucher depuis le bord de piste ;
 de piste près de l’envol prévu, puis sa montée initiale. On peut aussi tenir un seul plan : Tour, Seuil, Bord de piste, Rotation, Montée
 initiale, Poursuite, Cockpit, Drone.
 
+**Depuis le 2 déc. 2026 (PLAN-AEROPORT-AAA AAA-2) :**
+- **Plans nouveaux.** Huit plans s'ajoutent, et Cinéma les emploie dans son répertoire :
+  - De face : la finale au téléobjectif depuis l'au-delà du bout de piste ;
+  - Train principal : au ras du sol et serré, au contact ;
+  - Voiture caméra : le long du roulage, à sa vitesse ;
+  - Plan large : de haut, la piste et l'avion ;
+  - Panorama : du toit d'un terminal, l'avion filmé et jusqu'à cinq avions autour, le champ ouvert pour tenir ceux qui y entrent ;
+  - Finales en file : au téléobjectif vers l'approche, deux finales l'une derrière l'autre ;
+  - Aire de trafic : la vie de l'aéroport, un avion qui roule suivi d'en haut, les avions au parking derrière lui ;
+  - Point d'attente : au ras du sol derrière un avion qui attend, l'atterrissage au-delà.
+- **Une coupe pendant l'attente du sujet.** Un départ arrêté sur la piste, ou une arrivée encore loin, cède la place à un autre
+  mouvement à son moment ; le réalisateur revient ensuite au sujet, aussitôt s'il commence à rouler.
+- **La place des caméras au sol.**
+  - La place d'une caméra au sol est essayée contre le relief avant la coupe.
+  - Masquée après la coupe, elle se déplace de 140 m, puis de 280 m, le long de la piste, avant qu'un autre plan soit choisi.
+  - Un sujet masqué de partout, un nuage par exemple, ne fait jamais clignoter les plans : un changement toutes les 4 s au plus.
+  - Un départ qui disparaît dans les nuages termine sa séquence.
+- **Le ressenti de la caméra.** Le toucher secoue la caméra, plus fort à bord et à côté de l'avion. Un avion rapide est cadré avec de
+  l'espace devant lui. Les longs foyers au sol prennent une faible profondeur de champ, mise au point sur l'avion ; le réglage du joueur
+  est rendu en sortant.
+
 Le HUD et les panneaux du jeu sont cachés ; la barre du haut reste et se masque comme d'habitude. À droite, un panneau liste les
 **arrivées**, les **départs** et les avions **autour de l'aéroport**. Un avion cliqué est suivi, et sa fiche s'affiche ; cliqué à
 nouveau, il est rendu au réalisateur. En bas à gauche, un bandeau télé nomme l'avion filmé, sa piste et le temps restant avant le

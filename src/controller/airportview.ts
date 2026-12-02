@@ -11,7 +11,15 @@ import { bodyAxes, solarBody } from "../system/solar";
 import { bodyFixedOf, fromBodyFixed, groundRelief, groundVelocity } from "../system/our-surface";
 import { cartToGeodetic, geodeticToCart, WGS84_A, WGS84_F } from "../system/ellipsoid";
 import { setHomePose } from "../camera";
-import { AirportDirector, type AirportMode, type AirportShot, type Lander, type Place, type RunwayWay } from "../cine/airport";
+import {
+  AirportDirector,
+  type AirportMode,
+  type AirportShot,
+  type CrowdMember,
+  type Lander,
+  type Place,
+  type RunwayWay,
+} from "../cine/airport";
 import type { V3 } from "../cine/rig";
 import { type Airfield, fieldByCode, fieldsNearAsync } from "../world/runways";
 import type { TrafficCraft } from "./traffic";
@@ -92,6 +100,17 @@ export class AirportSequence {
   constructor(movement: Arrival) {
     this.movement = movement;
   }
+  /** How long its subject has been only waiting [s]: a departure stopped on the ground before its roll; an arrival still far from its
+   *  touchdown (its seconds to it beyond 45) — the time a cutaway may take (PLAN-AEROPORT-AAA R1). 0: something to film now. */
+  waiting(): number {
+    const M = this.movement;
+    if (M.dep) return this.rolling ? 0 : this.stopped;
+    return !M.c.gnd && M.eta > 45 ? M.eta - 45 : 0;
+  }
+  /** its subject has begun its roll — a departure stopped before (a cutaway gives it back at once) */
+  get rollingNow(): boolean {
+    return this.rolling;
+  }
   step(all: readonly TrafficCraft[], queue: readonly Arrival[], dt: number): Arrival | undefined {
     const old = this.movement;
     const c = all.find((x) => x.id === old.c.id);
@@ -130,7 +149,15 @@ export function nextMovement(queue: readonly Arrival[], done: ReadonlySet<string
 }
 
 interface AirportState {
+  /** a departure masked from everywhere in the air this long [s] — in the cloud: its sequence ended */
+  inCloud?: number;
+  /** the last shot's eye's distance to the subject [m] and its field [°] (the e2e replay's check of a framing — R2) */
+  eyeDist?: number;
+  eyeFov?: number;
   sequence?: AirportSequence;
+  /** (R1) another movement filmed while the sequence's subject only waits — a departure lined up, an arrival far out —: its own
+   *  sequence; the subject's resumed after it, or at once when it starts its roll */
+  cutaway?: AirportSequence;
   presented?: Arrival;
   transitionTo?: string;
   transitionUntil?: number;
@@ -143,10 +170,15 @@ interface AirportState {
   /** the one filmed, those done, the arrivals this frame, the shot now */
   current: string | null;
   done: Set<string>;
+  /** when each was done [s of the view] — PLAN-AEROPORT-AAA D9: filmed again after REFILM (a go-around's second approach, a departure
+   *  after its arrival); before 2 Dec 2026 never again for the whole session */
+  doneAt: Map<string, number>;
   queue: Arrival[];
   shot: AirportShot;
   /** the field the view had before [deg] */
   fov0: number | null;
+  /** (R4) the depth of field as it was before the view (its long lenses set it: given back at the end) */
+  dof0: { dof: boolean; focus: number; aperture: number };
   obstructed: number;
   /** the one chosen in the list (its id): followed whatever it does, until let go (null: the director's choice) */
   pinned: string | null;
@@ -225,6 +257,20 @@ export function waysOf(f: Airfield): RunwayWay[] {
     }
   }
   return out;
+}
+
+/** Whether the relief leaves `at` in view from `eye` (both fixed to the Earth [m]): the line between sampled at 20 points — the first and
+ *  last tenth left, the eye's own bank and the aircraft's ground —, none under the relief by more than a metre (PLAN-AEROPORT-AAA R3: a
+ *  ground camera's place tried before its cut). Buildings and trees: the frame's own occlusion after the cut (airportHooks.visible). */
+export function clearOfRelief(eye: V3, at: V3): boolean {
+  for (let k = 2; k <= 18; k++) {
+    const u = k / 20;
+    const q: V3 = [eye[0] + (at[0] - eye[0]) * u, eye[1] + (at[1] - eye[1]) * u, eye[2] + (at[2] - eye[2]) * u];
+    const g = cartToGeodetic(WGS84_A, WGS84_F, q);
+    const gh = groundRelief("earth", bodyFixedOf("earth", g.lat / D, g.lon / D, 0));
+    if (g.h < gh - 1) return false;
+  }
+  return true;
 }
 
 /** A runway's ground: along it, across it [m], so high over the ground there [m] (the relief as drawn: levelled). */
@@ -375,9 +421,11 @@ export function airportStart(c: CameraController, f: Airfield, mode: AirportMode
     dir,
     current: null,
     done: new Set(),
+    doneAt: new Map(),
     queue: [],
     shot: "tower",
     fov0: v.s.fov,
+    dof0: { dof: c.s.dof, focus: c.s.dofFocus, aperture: c.s.dofAperture },
     obstructed: 0,
     pinned: null,
     others: [],
@@ -397,6 +445,9 @@ export function airportStop() {
   if (!S || !main) return;
   const v = main.viewController();
   if (S.fov0 !== null) v.fovTarget = S.fov0;
+  main.s.dof = S.dof0.dof;
+  main.s.dofFocus = S.dof0.focus;
+  main.s.dofAperture = S.dof0.aperture;
   if (v.s.subjectView === "airport") v.s.subjectView = "around";
   if (main.s.subjectView === "airport") main.s.subjectView = "around";
   S = null;
@@ -410,7 +461,10 @@ export function airportMode(m: AirportMode) {
 /** The next movement now (the one filmed let go, the one chosen too). */
 export function airportNext() {
   if (!S) return;
-  if (S.current) S.done.add(S.current);
+  if (S.current) {
+    S.done.add(S.current);
+    S.doneAt.set(S.current, S.t);
+  }
   S.current = null;
   S.sequence = undefined;
   S.pinned = null;
@@ -437,6 +491,10 @@ export function airportCraft(id: string): TrafficCraft | null {
 export const callsignOf = (c: TrafficCraft) => (c.cs && !/^0+$/.test(c.cs.trim()) ? c.cs.trim() : c.reg || c.id.toUpperCase());
 
 /** about the airport: on its ground within this [m], flying within this [m] and under this height [m] */
+/** the ground shots whose long lens takes a shallow depth of field (R4) */
+const LONG_LENS = new Set<string>(["tower", "headon", "threshold", "lineup", "establishing"]);
+/** a movement filmed: its aircraft not chosen again for this long [s] (its sequence over — a go-around's second approach comes later) */
+const REFILM = 120;
 const NEAR = { ground: 6000, air: 25_000, high: 3000 } as const;
 export const criticalMovement = (x: Arrival) => x.eta > -8 && x.eta < 18 && (!x.dep || Math.hypot(...x.c.v) > 25);
 
@@ -487,13 +545,41 @@ export function airportStep(view: CameraController, dt: number): boolean {
     A = S.sequence.step(all, S.queue, dt);
     if (!A) {
       S.done.add(S.sequence.movement.c.id);
+      S.doneAt.set(S.sequence.movement.c.id, S.t);
       S.current = null;
       S.sequence = undefined;
     }
   }
+  // (R1 — a cutaway: the subject only waiting — lined up, stopped; far out — and another movement at its moment now: that one filmed, the
+  // subject's sequence kept running; back to it when the other's movement is done, or when the subject starts its roll unless the other is
+  // at its very moment — its touchdown or its rotation within 6 s. Before 2 Dec 2026 a departure waiting two minutes on the runway was
+  // filmed all along, Aile and Poursuite in turn, the landings meanwhile missed)
+  if (!S.pinned && S.sequence && A) {
+    if (S.cutaway) {
+      const B = S.cutaway.step(all, S.queue, dt);
+      const atMoment = !!B && Math.abs(B.eta) < 6;
+      if (!B || ((S.sequence.rollingNow || S.sequence.waiting() === 0) && !atMoment)) {
+        S.done.add(S.cutaway.movement.c.id);
+        S.doneAt.set(S.cutaway.movement.c.id, S.t);
+        S.cutaway = undefined;
+      } else A = B;
+    } else if (S.sequence.waiting() > 12) {
+      const other = S.queue.find((x) => x.c.id !== S!.sequence!.movement.c.id && !S!.done.has(x.c.id) && criticalMovement(x));
+      if (other) {
+        S.cutaway = new AirportSequence(other);
+        A = other;
+      }
+    }
+  } else S.cutaway = undefined;
   // A sequence owns its subject through touchdown, runway exit, rotation and the initial climb.
   // Other imminent events wait for the boundary; the user's Next/Follow actions always take precedence.
   if (!S.current) {
+    // (those done long enough ago: free again — their next movement is another)
+    for (const [id, at] of S.doneAt)
+      if (S.t - at > REFILM) {
+        S.done.delete(id);
+        S.doneAt.delete(id);
+      }
     A = nextMovement(S.queue, S.done);
     S.current = A?.c.id ?? null;
   }
@@ -543,15 +629,47 @@ export function airportStep(view: CameraController, dt: number): boolean {
       }
     : null;
   S.obstructed = A && !airportHooks.visible(A.c.id) ? S.obstructed + dt : 0;
-  if (S.obstructed > 2) {
+  // (a departure climbing into the cloud — masked from every place 4 s, airborne past its rotation —: its sequence over, the next movement;
+  // before 2 Dec 2026 a minute of grey filmed on every climb into an overcast)
+  S.inCloud = A && A.dep && !A.c.gnd && A.c.over > 150 && !airportHooks.visible(A.c.id) ? (S.inCloud ?? 0) + dt : 0;
+  if ((S.inCloud ?? 0) > 4 && S.sequence && A && S.sequence.movement.c.id === A.c.id && !S.pinned) {
+    S.done.add(A.c.id);
+    S.doneAt.set(A.c.id, S.t);
+    S.sequence = undefined;
+    S.current = null;
+    S.inCloud = 0;
+  }
+  // (masked — a building the relief's test does not know —: within 0.8 s another place, then another shot; was 2 s, R3)
+  if (S.obstructed > 0.8) {
     S.dir.avoidObstruction();
     S.obstructed = 0;
   }
-  const P = S.dir.step(dt, W, placeOn(W), L);
+  // (the others about the airport — the queue's and those near —: the shots framing several, the apron's life; 24 nearest at most)
+  const crowd: CrowdMember[] = [];
+  for (const c of [...S.queue.map((x) => x.c), ...S.others]) {
+    if (c.id === A?.c.id || crowd.some((m) => m.id === c.id)) continue;
+    crowd.push({ id: c.id, p: c.p as V3, v: c.v as V3, len: c.len, gnd: c.gnd });
+    if (crowd.length >= 24) break;
+  }
+  const P = S.dir.step(dt, W, placeOn(W), L, clearOfRelief, crowd);
   const eyeGeo = cartToGeodetic(WGS84_A, WGS84_F, P.eye);
   const floor = groundRelief("earth", bodyFixedOf("earth", eyeGeo.lat / D, eyeGeo.lon / D, 0));
   if (eyeGeo.h < floor + 1.6) P.eye = geodeticToCart(WGS84_A, WGS84_F, eyeGeo.lat, eyeGeo.lon, floor + 1.6) as V3;
   S.shot = P.shot;
+  S.eyeDist = A ? Math.hypot(...sub(P.eye, A.c.p)) : undefined;
+  S.eyeFov = P.fov;
+  // (R4: a long lens from the ground — the tower's, the head-on's, the threshold's under 12° —: a shallow depth of field focused on the
+  // aircraft, the background soft as a telephoto's; else the player's own)
+  const longLens = !!A && LONG_LENS.has(P.shot) && P.fov < 12 && S.eyeDist !== undefined;
+  if (longLens) {
+    main.s.dof = true;
+    main.s.dofFocus = S.eyeDist! / M_METRES;
+    main.s.dofAperture = Math.min(0.6, 0.25 + (12 - P.fov) * 0.03);
+  } else {
+    main.s.dof = S.dof0.dof;
+    main.s.dofFocus = S.dof0.focus;
+    main.s.dofAperture = S.dof0.aperture;
+  }
   // (into the home frame at the frame's time: the Earth's axes then, its ground's velocity under the eye)
   const t = Number.isFinite(view.frameEnd) ? view.frameEnd : view.nowTime();
   const Ax = bodyAxes(solarBody("earth")!, t);

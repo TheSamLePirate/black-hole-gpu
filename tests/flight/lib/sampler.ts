@@ -137,7 +137,7 @@ export const LAB_PAGE = `(() => {
             fin: { p: F.p.map((x) => r(x, 10)), fwd: F.fwd.map((x) => r(x, 1000)), up: F.up.map((x) => r(x, 1000)), v: F.v.map((x) => r(x, 10)),
               ph: F.phase, g: !!F.gnd, pv: F.provenance ?? "observed", over: r(F.over, 10), gear: r(F.gear, 100), rw: F.runway?.key ?? null,
               land: F.landing ? r(F.landing.td, 10) : null } }); }
-        return { code: A.code, lat: A.lat, lon: A.lon, mode: A.mode, shot: A.shot, cur: A.current, q: A.queue, dropped: D.dropped, ac }; }),
+        return { code: A.code, lat: A.lat, lon: A.lon, mode: A.mode, shot: A.shot, cur: A.current, eye: A.eyeDist, fov: A.fov, q: A.queue, dropped: D.dropped, ac }; }),
       nodes: c.plan?.nodes?.length ?? 0,
       refine: safe(() => { const q = c.lastRefine; if (!q) return null; const n = q.result && q.result.node; return { role: q.role, at: r(q.at, 1), err: (q.result && q.result.error) || null, node: n ? { t: r(n.t, 1), dvMps: r(Math.hypot(...n.dv) * 299792458, 10), aim: n.aim ? { ok: n.aim.ok, passKm: r(n.aim.passKm, 10) } : null } : null }; }), burning: i.plan?.burning ?? null, xfer: c.transfer?.stage ?? null,
       fuel: r(i.engine?.fuel?.fraction, 1000), spent: r(c.spent * 299792458, 10),

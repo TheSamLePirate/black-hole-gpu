@@ -98,6 +98,29 @@ export default {
   "Runway side": "Bord de piste",
   Rotation: "Rotation",
   "Climb-out": "Montée initiale",
+  "Head-on": "De face",
+  "Main gear": "Train principal",
+  "Camera car": "Voiture caméra",
+  "Airport wide": "Plan large",
+  Panorama: "Panorama",
+  "Stacked finals": "Finales en file",
+  Apron: "Aire de trafic",
+  "Holding short": "Point d'attente",
+  "From a terminal's roof: the one filmed and the aircraft about it, all in the frame":
+    "Du toit d'un terminal : l'avion filmé et ceux qui l'entourent, tous dans le cadre",
+  "Beyond the runway's end, a long lens up the approach: the finals one behind the other":
+    "Au-delà du bout de piste, au téléobjectif vers l'approche : les finales l'une derrière l'autre",
+  "The airport's life: an aircraft taxiing across the apron, followed from above, the parked ones behind":
+    "La vie de l'aéroport : un avion qui roule sur l'aire de trafic, suivi d'en haut, les avions au parking derrière lui",
+  "Low behind an aircraft holding short: the landing beyond it":
+    "Au ras du sol derrière un avion au point d'attente : l'atterrissage au-delà",
+  "The final head-on from beyond the runway's end, a long lens: it grows in the frame as it comes":
+    "La finale de face, depuis l'au-delà du bout de piste, au téléobjectif : l'avion grandit dans le cadre en approchant",
+  "Low beside the touchdown zone, tight on the main gear: the contact, the tyres' smoke":
+    "Au ras du sol près de la zone de toucher, serré sur le train principal : le contact, la fumée des pneus",
+  "A camera car alongside the roll, at its pace": "Une voiture caméra le long du roulage, à sa vitesse",
+  "The airport from high and wide: the runway, the aircraft on its final or its roll":
+    "L'aéroport de haut et en large : la piste, l'avion en finale ou au roulage",
   "Cuts between the shots as it comes: a landing from the tower, behind it, under it at the threshold, the touchdown from the runway's side; a take-off from the tower, its rotation from the runway's side, under its climb-out":
     "Monte les plans au fil du mouvement : un atterrissage depuis la tour, derrière lui, dessous au seuil, le toucher depuis le bord de piste ; un décollage depuis la tour, sa rotation depuis le bord de piste, dessous dans sa montée",
   "From the control tower, a long lens following it all the way": "Depuis la tour de contrôle, un téléobjectif qui le suit jusqu'au bout",

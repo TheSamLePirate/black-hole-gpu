@@ -94,13 +94,33 @@ followed with the views above — whether a craft is flown or not.
 An airport chosen (the camera panel › Airport, or `__bh.airport.start("KLAX")` or the title screen’s Airport card): its real
 arrivals and departures, one after the other, filmed by a director — **Director** (Auto: a landing from the tower, behind it, under
 it at the threshold, its touchdown from the runway's side; a take-off from behind the lined-up aircraft, its early roll in chase, its rotation from the runway's side near predicted lift-off, then its
-climb-out), or one shot held: Tower, Threshold, Runway side, Rotation, Climb-out, Chase, Cockpit, Drone. The game's HUD and panels
+climb-out), or one shot held: Tower, Threshold, Runway side, Rotation, Climb-out, Chase, Cockpit, Drone, Head-on, Main gear, Camera car, Airport wide, Panorama, Stacked finals, Apron, Holding short. The game's HUD and panels
 are hidden (the top bar stays, toggled as ever); a panel at the right lists the **arrivals**, the **departures** and the aircraft
 **about the airport** — one clicked is followed (clicked again: the director chooses again) and its card shown —; a broadcast
 caption at the bottom left names the one filmed, its runway and its seconds to touchdown or lift-off. The game's clock is set to
 the moment the live traffic is drawn at: the light is the place's own. **Its radio** (`src/traffic/atc.ts`): the tower and the crews
 talk over each movement — the final's call and « cleared to land », « line up and wait », « cleared for takeoff », the hand-offs to Ground
 and Departure — in ICAO English, through the radio's band (Settings › Voices on); the last lines on the panel. docs/PLAN-AEROPORT-AAA.md.
+
+**Since 2 Dec 2026 (PLAN-AEROPORT-AAA AAA-2):**
+- **New shots.** Eight shots are added, and Cinema uses them in its repertoire:
+  - Head-on: the final in a long lens from beyond the runway's end;
+  - Main gear: low and tight at the contact;
+  - Camera car: alongside the roll, at its pace;
+  - Airport wide: from high up, the runway and the aircraft;
+  - Panorama: from a terminal's roof, the one filmed and up to five aircraft about it, the field opened to hold those that fit;
+  - Stacked finals: a long lens up the approach, two finals one behind the other;
+  - Apron: the airport's life, a taxiing aircraft followed from above, the parked ones behind it;
+  - Holding short: low behind an aircraft at the hold, the landing beyond it.
+- **A cutaway while the subject waits.** A departure stopped on the runway, or an arrival still far out, gives way to another movement
+  at its moment, then the director comes back to it, at once when it starts rolling.
+- **Placing the ground cameras.**
+  - A ground camera's place is tried against the relief before the cut.
+  - If it is masked after the cut, it moves 140 m and then 280 m along the runway, and only then is another shot chosen.
+  - A subject masked from everywhere, a cloud for instance, never makes the shots flicker: one change every 4 s at most.
+  - A departure that disappears into cloud ends its sequence.
+- **The camera's feel.** The touchdown jolts the camera, most strongly aboard and beside the aircraft. Fast aircraft are given lead
+  room. The long ground lenses take a shallow depth of field focused on the aircraft; the player's setting is given back on exit.
 
 Auto and Cinema keep one aircraft for its complete available sequence: approach, touchdown, braking, then stop or runway exit followed by 12 s of taxi; lineup, waiting, acceleration, rotation and climb (up to 1,200 m AGL or 60 s airborne). Other imminent events wait for this sequence to finish. Next and manual selection override it. At a sequence boundary, an aligned departure takes priority over a distant final. Aborted takeoffs and go-arounds are followed before release. Coverage depends on available observations; a missing beginning is not replayed.
 

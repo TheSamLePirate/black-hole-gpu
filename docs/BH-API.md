@@ -471,7 +471,7 @@ its own panel (the queues, the card of the one filmed) and its broadcast caption
   `airspeed` [m/s], `yawRate` [rad/s], `crab` [rad], `contact` (compressions nez/gauche/droite [m]).
 - `renderer.trafficLamps` contient les sources physiques `{at, colour, size}` en axes caméra [m], RGB linéaire.
   Elles passent par la profondeur GPU complète, jamais par le canvas d'étiquettes.
-- `brief()` → `{ code, lat, lon, mode, shot, current, queue: [{ id, eta, dep, rw }] } | null` : l'état léger de la vue, sans le calcul de
+- `brief()` → `{ code, lat, lon, mode, shot, current, subject, eyeDist, fov, queue: [{ id, eta, dep, rw }] } | null` (`current` : l'avion filmé — celui d'une coupe pendant l'attente du sujet ; `subject` : celui de la séquence ; `eyeDist` [m] et `fov` [°] : la caméra) : l'état léger de la vue, sans le calcul de
   l'expérience (l'échantillonneur du rejeu le lit deux fois par seconde) ; `audit(on?, rateHz = 1)` : la sonde du trafic à `rateHz`
   relevés par avion et par seconde (2 pour le rejeu 3D des e2e — docs/FLIGHTLAB.md), vidée à chaque appel.
 

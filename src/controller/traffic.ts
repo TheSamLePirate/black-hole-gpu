@@ -192,6 +192,8 @@ function rateOf(p: Plane, prev: Plane | null): number {
 /** two reports this far apart at most [s] on one path; the path's reports: those of its last this many [s], this
  *  many at most; the bank drawn at most [rad], its roll rate [rad/s] and lag [s] */
 const GAP_MAX = 120;
+/** an aircraft drawn at most this long before its first report [s] (carried back from it); earlier: not yet drawn */
+export const BACK_MAX = 20;
 const WINDOW = 200;
 const KNOTS_MAX = 100;
 const BANK_MAX = 30 * D;
@@ -424,6 +426,10 @@ function trafficNow(this: CameraController): TrafficCraft[] {
     const profile = profileOf(p.type, airframeOf(p.type, p.cat).len);
     // (taken over by a mission — controller/mission.ts —: flown by the game from there, not by its reports)
     if (this.trafficTaken?.has(p.id)) continue;
+    // (the moment drawn long before its first report — a launch's first minutes, its history not yet there —: not drawn; before 2 Dec 2026
+    // carried back at its first report's speed for up to two minutes — a departure on the runway at 74 m/s « in cruise », a taxi at 80 km/h;
+    // PLAN-AEROPORT-AAA D7/D8. A synthetic one keeps its own)
+    if (T.origin !== "synthetic" && (T.hist[0]?.t ?? p.t) - td > BACK_MAX) continue;
     const af = airframeOf(p.type, p.cat);
     // (on the ground: its wheels on the relief there — the ground the player's gear stands on, a runway's graded level)
     const wheels = af.mesh ? (MESH[af.mesh].wheels * af.len) / MESH[af.mesh].len : 1.5;

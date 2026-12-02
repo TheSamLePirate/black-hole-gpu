@@ -26,7 +26,14 @@ interface Frame {
   /** the fight's effects now (W9): decoys, rounds, explosions */
   fx?: { flares: V3[]; chaff: V3[]; rounds: { p: V3; red: boolean }[]; booms: { p: V3; size: number }[] } | null;
   /** the airport view's: its shot, the one filmed, its queue; each airliner's state (tests/flight/lib/replay.ts ReplayAir) */
-  apt?: { code: string; shot: string; cur: string | null; q: { id: string; eta: number; dep: boolean; rw: string }[] } | null;
+  apt?: {
+    code: string;
+    shot: string;
+    cur: string | null;
+    eye?: number | null;
+    fov?: number | null;
+    q: { id: string; eta: number; dep: boolean; rw: string }[];
+  } | null;
   air?: Record<
     string,
     {
@@ -643,7 +650,10 @@ function build(root: HTMLElement, R: Replay, o: { dir?: string; live?: boolean }
     const fa = focusAir();
     if (AP) {
       const filmedC = R.crafts.find((c) => c.id === `air:${AP.cur}`);
-      lines.push(["airport", `${AP.code} · shot ${AP.shot} · filming ${filmedC?.cs ?? AP.cur ?? "—"} · queue ${AP.q.length}`]);
+      lines.push([
+        "airport",
+        `${AP.code} · shot ${AP.shot}${AP.eye != null ? ` (eye ${AP.eye} m, field ${AP.fov}°)` : ""} · filming ${filmedC?.cs ?? AP.cur ?? "—"} · queue ${AP.q.length}`,
+      ]);
     }
     if (fa) {
       const s = Fr.air?.[fa];

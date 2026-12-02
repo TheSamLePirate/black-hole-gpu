@@ -55,6 +55,27 @@ export const FEED = {
   upkeep: 1,
 } as const;
 
+/** A report's missing track and vertical speed derived from the one before (`q`, older or newer): the bearing between them when it moved
+ *  30 m or more, else the one before's track; the height's rate over 3 s or more in the air; else the placeholders, said kept. */
+export function derive(p: Plane, q: Plane | null) {
+  if (!q || q.t === p.t) return;
+  const a = q.t < p.t ? q : p,
+    b = q.t < p.t ? p : q;
+  if (p.noTrk) {
+    const dn = (b.lat - a.lat) * 111_320,
+      de = (b.lon - a.lon) * 111_320 * Math.cos((a.lat * Math.PI) / 180);
+    if (Math.hypot(dn, de) >= 30) p.trk = ((Math.atan2(de, dn) * 180) / Math.PI + 360) % 360;
+    else if (!q.noTrk) p.trk = q.trk;
+  }
+  if (p.noVs && !p.gnd && !q.gnd && Math.abs(b.t - a.t) >= 3 && !p.baro === !q.baro) p.vs = (b.alt - a.alt) / (b.t - a.t);
+}
+
+/** How long an aircraft is kept past its last report heard [s]: the feed's own, or the delay it is drawn behind and the 120 s a landing made
+ *  up through the gap needs after its last report (the final's ~20 s, the rollout's ~45 s, their margins). */
+export function keepFor(delay: number): number {
+  return Math.max(FEED.keep, Math.max(0, delay) + 120);
+}
+
 /** Where the traffic is asked: a place over the Earth [°], its radii [km] (FEED's when none), its focus's jumps so far. */
 export interface FeedAt {
   lat: number;
@@ -98,6 +119,11 @@ export class TrafficFeed {
   error = "";
   /** one aircraft followed (a formation's lead, the radar's lock): its recent trace asked every 15 s */
   focus: string | null = null;
+  /** the air's asking period [s] (FEED.airEvery; the airport view's 10 — main.ts: its movements' reports as often as the relay has them) */
+  airEvery: number = FEED.airEvery;
+  /** the delay the traffic is drawn behind the real time [s] (settings.trafficDelay — main.ts): an aircraft kept that long past its last
+   *  report and the reconstruction's time after it (PLAN-AEROPORT-AAA D1: kept 120 s, the delay's own 120 s — gone on short final) */
+  delay = 0;
   /** where it was last asked about (null: off) */
   at: FeedAt | null = null;
   /** the asks sent so far (a meter: the relay's pace kept) */
@@ -109,6 +135,22 @@ export class TrafficFeed {
   private jumps: number | undefined = undefined;
   /** the focus jumped: its new place to ask as soon as the pace allows */
   private hurry = { air: false, sea: false };
+  /** a new place (the first ask, a jump of the focus): its first air ask asks the relay's kept minutes too */
+  private fresh = true;
+  /** the aircraft whose recent traces are to be asked (`backfill`), each once; when the last was asked [s] */
+  private backlog: string[] = [];
+  private backed = new Set<string>();
+  private backAt = -1e9;
+
+  /** Their recent traces asked, one at a time (each aircraft once a session — a launch's queue, history short of the moment drawn). */
+  backfill(ids: readonly string[]) {
+    for (const id of ids) {
+      if (this.backed.has(id)) continue;
+      this.backed.add(id);
+      this.backlog.push(id);
+    }
+    if (this.backed.size > 2000) this.backed.clear();
+  }
   private busy = { air: false, sea: false, plane: false };
 
   constructor(
@@ -152,9 +194,10 @@ export class TrafficFeed {
     if (at.jumps !== undefined && this.jumps !== undefined && at.jumps !== this.jumps) {
       this.dropBeyond(at);
       this.hurry.air = this.hurry.sea = true;
+      this.fresh = true;
     }
     this.jumps = at.jumps;
-    if (now - this.airAt >= (this.hurry.air ? FEED.jumpAir : FEED.airEvery) && !this.busy.air) {
+    if (now - this.airAt >= (this.hurry.air ? FEED.jumpAir : this.airEvery) && !this.busy.air) {
       this.airAt = now;
       this.hurry.air = false;
       void this.ask("air", at, now);
@@ -162,6 +205,12 @@ export class TrafficFeed {
     if (this.focus && now - this.focusAt >= FEED.traceEvery && !this.busy.plane) {
       this.focusAt = now;
       void this.askTrace(this.focus, now);
+    } else if (this.backlog.length && now - this.backAt >= FEED.traceEvery && !this.busy.plane) {
+      // (the traces asked for those whose history does not reach the moment drawn — the airport view's queue at its launch, one at a time
+      // at the relay's pace: PLAN-AEROPORT-AAA D7)
+      this.backAt = now;
+      const id = this.backlog.shift()!;
+      if (this.planes.has(id)) void this.askTrace(id, now);
     }
     if (now - this.seaAt >= (this.hurry.sea ? FEED.jumpSea : FEED.seaEvery) && !this.busy.sea) {
       this.seaAt = now;
@@ -170,7 +219,8 @@ export class TrafficFeed {
     }
     if (now - this.keptAt >= FEED.upkeep) {
       this.keptAt = now;
-      for (const [k, v] of this.planes) if (now - v.heard > FEED.keep) this.planes.delete(k);
+      const keep = keepFor(this.delay);
+      for (const [k, v] of this.planes) if (now - v.heard > keep) this.planes.delete(k);
       for (const [k, v] of this.ships) if (now - v.heard > FEED.keep * 3) this.ships.delete(k);
       this.dropBeyond(at);
     }
@@ -208,6 +258,9 @@ export class TrafficFeed {
       }
     }
     const T = this.planes.get(p.id);
+    // (a track or a climb not reported: from the report before — its bearing to this one when it moved, else its own track; the height's
+    // change over the time — never the relay's placeholders, north and level; PLAN-AEROPORT-AAA D3)
+    derive(p, T?.p ?? null);
     if (T) {
       p.reg ||= T.p.reg;
       p.type ||= T.p.type;
@@ -224,10 +277,10 @@ export class TrafficFeed {
       while (hist.length > 2 && last - hist[0]!.t > FEED.history) hist.shift();
     }
     const newest = hist.at(-1) ?? p;
-    if (T && newest.t <= T.p.t) {
-      T.heard = now;
-      return;
-    }
+    // (nothing newer — a tile served again stale, its planes' times unchanged —: not heard; before 2 Dec 2026 a stale tile kept its
+    // aircraft for good, frozen in the air past the 30 s it is carried on — PLAN-AEROPORT-AAA D2. A trace's older points: their history
+    // grown, the aircraft's freshness its newest report's)
+    if (T && newest.t <= T.p.t) return;
     this.planes.set(p.id, { p: newest, prev: hist.length > 1 ? hist.at(-2)! : (T?.p ?? null), hist, heard: now });
   }
 
@@ -284,11 +337,18 @@ export class TrafficFeed {
     this.asks[what]++;
     try {
       const r = what === "air" ? (at.airR ?? FEED.airR) : (at.seaR ?? FEED.seaR);
-      const res = await this.get(`${this.base()}/traffic/${what}?lat=${at.lat.toFixed(4)}&lon=${at.lon.toFixed(4)}&r=${r}`);
+      // (the air's first ask about a place — none known yet —: the minutes before, the relay's kept reports — PLAN-AEROPORT-AAA D7)
+      const since = what === "air" && this.fresh ? `&since=${Math.floor(Date.now() / 1000 - FEED.history)}` : "";
+      if (what === "air") this.fresh = false;
+      const res = await this.get(`${this.base()}/traffic/${what}?lat=${at.lat.toFixed(4)}&lon=${at.lon.toFixed(4)}&r=${r}${since}`);
       if (!res.ok) throw new Error(`${what} ${res.status}`);
-      const j = (await res.json()) as { planes?: Plane[]; ships?: Ship[]; attribution?: string };
-      if (what === "air") for (const p of j.planes ?? []) this.merge(p, now);
-      else for (const s of j.ships ?? []) this.mergeShip(s, now);
+      const j = (await res.json()) as { planes?: Plane[]; history?: Plane[]; ships?: Ship[]; attribution?: string };
+      if (what !== "air") for (const s of j.ships ?? []) this.mergeShip(s, now);
+      if (what === "air") {
+        // (the kept reports first, oldest first — each aircraft's history before its report now)
+        for (const p of [...(j.history ?? [])].sort((a, b) => a.t - b.t)) this.merge(p, now);
+        for (const p of j.planes ?? []) this.merge(p, now);
+      }
       if (j.attribution) this.credit[what] = j.attribution;
       this.status = "live";
       this.error = "";

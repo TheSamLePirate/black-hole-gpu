@@ -31,6 +31,10 @@ export interface Plane {
   roll: number | null;
   /** its track's rate [°/s] (ADS-B's, when given) */
   rate?: number | null;
+  /** its track, its vertical speed not reported (`trk` then the heading or 0, `vs` 0 — placeholders): the page derives them from the
+   *  reports before (traffic/feed.ts — PLAN-AEROPORT-AAA D3: a missing track read as north, a missing climb as level) */
+  noTrk?: boolean;
+  noVs?: boolean;
   /** on the ground */
   gnd: boolean;
   /** when its position was measured [s since 1970] */
@@ -74,7 +78,12 @@ const ATTR_AIR = "ADS-B: adsb.lol (ODbL 1.0) · OpenSky Network";
 const ATTR_SEA = "AIS: aisstream.io";
 const CORS = { "access-control-allow-origin": "*", "cache-control": "no-store" };
 /** the air's tile cache [s] (adsb.lol's, OpenSky's), the largest radius served [km], the ships kept [s] */
-const AIR_TTL = 15;
+/** each tile's reports kept this long [s] (PLAN-AEROPORT-AAA D7: a page's first ask gets them — the airport view's two minutes behind) */
+const HISTORY_S = 300;
+// (10 s — the adsb.lol gate's own pace —, under the pages' 15 s and the airport view's 10 s asks: before 2 Dec 2026 15 s, the same as a
+// page's period — an ask a hair before the tile's end got it stale and the next one the fresh: a report every 30 s at Heathrow;
+// PLAN-AEROPORT-AAA D6)
+const AIR_TTL = 10;
 /** adsb.lol's pace: an ask every this [s] at most across the relay (it refuses more); after a refusal, none for this
  *  [s]; a wait longer than this [s]: the other source instead */
 const ADSB_GAP = 10;
@@ -111,14 +120,27 @@ export function fromAdsbLol(a: Record<string, unknown>, now: number): Plane | nu
     ...(!gnd && numeric(a.alt_geom)===null && numeric(a.alt_baro)!==null ? { baro: true } : {}),
     gs: Number(a.gs ?? 0) * KT,
     trk: Number(a.track ?? a.true_heading ?? 0),
+    ...(numeric(a.track) === null && numeric(a.true_heading) === null ? { noTrk: true } : {}),
     hdg: numeric(a.true_heading),
     vs: Number.isFinite(rate) ? (rate * FT) / 60 : 0,
+    ...(!Number.isFinite(rate) ? { noVs: true } : {}),
     roll: numeric(a.roll),
     rate: numeric(a.track_rate),
     gnd,
     t: now - (Number.isFinite(seen) ? seen : 0),
     src: "adsb.lol",
   };
+}
+
+/** OpenSky's category number (its `extended=1` field 17) as ADS-B's emitter category: 2–7 A1–A6 (light … high performance), 8 A7
+ *  (rotorcraft), 9–15 B1–B7 (glider … space), 16–17 C1–C2 (surface vehicles), 18–20 C3–C5 (obstacles); 0–1 and the unknown: none. */
+export function openSkyCategory(n: unknown): string {
+  const k = Number(n);
+  if (!Number.isInteger(k)) return "";
+  if (k >= 2 && k <= 8) return `A${k - 1}`;
+  if (k >= 9 && k <= 15) return `B${k - 8}`;
+  if (k >= 16 && k <= 20) return `C${k - 15}`;
+  return "";
 }
 
 /** OpenSky's state vector → ours (null: no position). */
@@ -132,15 +154,19 @@ export function fromOpenSky(s: unknown[], now: number): Plane | null {
     cs: String(s[1] ?? "").trim(),
     reg: "",
     type: "",
-    cat: s[17] !== undefined && s[17] !== null ? `cat${s[17]}` : "",
+    // (its category as ADS-B's — A3, A5, C2… — that the page's airframes read; OpenSky's own number before 2 Dec 2026 drew every aircraft
+    // of the fallback as an A320, helicopters and surface vehicles too — PLAN-AEROPORT-AAA D4)
+    cat: openSkyCategory(s[17]),
     lat,
     lon,
     alt: s[8] ? 0 : alt,
     ...(!s[8] && s[13] === null && s[7] !== null ? { baro: true } : {}),
     gs: Number(s[9] ?? 0),
     trk: Number(s[10] ?? 0),
+    ...(s[10] === null || s[10] === undefined ? { noTrk: true } : {}),
     hdg: null,
     vs: Number(s[11] ?? 0),
+    ...(s[11] === null || s[11] === undefined ? { noVs: true } : {}),
     roll: null,
     gnd: !!s[8],
     t: Number(s[3] ?? now),
@@ -165,6 +191,8 @@ export function fromReadsbTrace(hex: string, j0: unknown): Plane[] {
   const T0 = Number(j.timestamp ?? 0);
   let cs = "";
   let delta = 0;
+  // (no geometric altitude seen yet: a barometric one is over the sea, said so — not taken as over the ellipsoid; PLAN-AEROPORT-AAA D5)
+  let known = false;
   const out: Plane[] = [];
   for (const q of j.trace ?? []) {
     const d = q[8] as { flight?: string; category?: string } | null;
@@ -176,8 +204,12 @@ export function fromReadsbTrace(hex: string, j0: unknown): Plane[] {
     const baro = num(q[3]),
       geom = num(q[10]);
     // (the geometric altitude; where only the barometric is given, it and the last known difference)
-    if (Number.isFinite(geom) && Number.isFinite(baro)) delta = geom - baro;
+    if (Number.isFinite(geom) && Number.isFinite(baro)) {
+      delta = geom - baro;
+      known = true;
+    }
     const altFt = Number.isFinite(geom) ? geom : Number.isFinite(baro) ? baro + delta : 0;
+    const baroOnly = !gnd && !Number.isFinite(geom) && Number.isFinite(baro) && !known;
     const rate = Number.isFinite(num(q[11])) ? num(q[11]) : num(q[7]);
     out.push({
       id: hex,
@@ -188,10 +220,13 @@ export function fromReadsbTrace(hex: string, j0: unknown): Plane[] {
       lat,
       lon,
       alt: gnd ? 0 : altFt * FT,
+      ...(baroOnly ? { baro: true } : {}),
       gs: Number(q[4] ?? 0) * KT,
       trk: Number(q[5] ?? 0),
+      ...(!Number.isFinite(num(q[5])) ? { noTrk: true } : {}),
       hdg: null,
       vs: Number.isFinite(rate) ? (rate * FT) / 60 : 0,
+      ...(!Number.isFinite(rate) ? { noVs: true } : {}),
       roll: Number.isFinite(num(q[13])) ? num(q[13]) : null,
       gnd,
       t: T0 + Number(q[0]),
@@ -290,18 +325,19 @@ export function createTraffic(o: TrafficOpts = {}) {
   const now = o.now ?? (() => Date.now() / 1000);
   const log = o.log ?? (() => {});
   // the aircraft's tiles: their planes, when fetched, the fetch running
-  const tiles = new Map<string, { at: number; planes: Plane[]; src: string; run?: Promise<void> }>();
+  const tiles = new Map<string, { at: number; planes: Plane[]; src: string; run?: Promise<void>; hist?: Map<string, Plane[]> }>();
   let token: { value: string; until: number } | null = null;
   const stats = { adsbOk: 0, adsbErr: 0, skyOk: 0, skyErr: 0, aisMsgs: 0, aisOpen: false, aisErr: "" };
   const sleep = o.sleep ?? ((s: number) => Bun.sleep(s * 1000));
   // adsb.lol's pace: the asks spaced across the relay, a refusal a minute's rest
   let adsbNext = 0;
   let adsbRest = 0;
-  async function adsb(url: string): Promise<Response> {
+  /** adsb.lol asked at its pace; `maxWait` [s]: how long this ask may wait its turn (a trace: none — the tiles first; OpenSky then) */
+  async function adsb(url: string, maxWait = ADSB_WAIT): Promise<Response> {
     const t = now();
     if (t < adsbRest) throw new Error("adsb.lol resting");
     const wait = Math.max(0, adsbNext - t);
-    if (wait > ADSB_WAIT) throw new Error("adsb.lol busy");
+    if (wait > maxWait) throw new Error("adsb.lol busy");
     adsbNext = Math.max(t, adsbNext) + ADSB_GAP;
     if (wait > 0) await sleep(wait);
     const r = await get(url, { headers: { "user-agent": "kerr-traffic-relay (samlepirate.org)" } });
@@ -411,7 +447,8 @@ export function createTraffic(o: TrafficOpts = {}) {
         const run = (async () => {
           let pts: Plane[] = [];
           try {
-            const r = await adsb(`https://adsb.lol/data/traces/${hex.slice(-2)}/trace_recent_${hex}.json`);
+            // (a trace never waits for the tiles' turn — PLAN-AEROPORT-AAA D6: one gate for all, the tiles starved — OpenSky's track instead)
+            const r = await adsb(`https://adsb.lol/data/traces/${hex.slice(-2)}/trace_recent_${hex}.json`, 0);
             if (!r.ok) throw new Error(`adsb.lol trace ${r.status}`);
             pts = fromReadsbTrace(hex, await readJson(r));
             stats.adsbOk++;
@@ -438,8 +475,9 @@ export function createTraffic(o: TrafficOpts = {}) {
     return S.pts;
   }
 
-  /** The aircraft within `rKm` of a place: its tile's (half a degree, by radius) from the cache or fetched. */
-  async function air(lat: number, lon: number, rKm: number): Promise<{ planes: Plane[]; src: string }> {
+  /** The aircraft within `rKm` of a place: its tile's (half a degree, by radius) from the cache or fetched; `since` [s]: the reports the
+   *  tile kept after it too (`history` — a page's first ask: the minutes before it). */
+  async function air(lat: number, lon: number, rKm: number, since?: number): Promise<{ planes: Plane[]; src: string; history?: Plane[] }> {
     const r = Math.min(R_MAX, Math.max(10, rKm));
     const rc = r <= 50 ? 50 : r <= 100 ? 100 : R_MAX;
     const tl = Math.round(lat * 2) / 2,
@@ -451,11 +489,22 @@ export function createTraffic(o: TrafficOpts = {}) {
       if (!T?.run) {
         const run = fetchTile(tl, tn, rc + 40)
           .then((x) => {
-            tiles.set(key, { at: now(), planes: x.planes, src: x.src });
+            // (its reports kept HISTORY_S — each aircraft's, once each —: a page arriving gets the minutes before it; PLAN-AEROPORT-AAA D7:
+            // the airport view drawn 120 s behind had nothing to draw its first two minutes from but its first report, carried back)
+            const hist = T?.hist ?? new Map<string, Plane[]>();
+            const t = now();
+            for (const p of x.planes) {
+              const h = hist.get(p.id) ?? [];
+              if (!h.length || h.at(-1)!.t < p.t) h.push(p);
+              while (h.length && t - h[0]!.t > HISTORY_S) h.shift();
+              hist.set(p.id, h);
+            }
+            for (const [id, h] of hist) if (!h.length || t - h.at(-1)!.t > HISTORY_S) hist.delete(id);
+            tiles.set(key, { at: t, planes: x.planes, src: x.src, hist });
           })
           .catch((e) => {
             log(`traffic: ${String(e)}`);
-            tiles.set(key, { at: now(), planes: T?.planes ?? [], src: T?.src ?? "none" });
+            tiles.set(key, { at: now(), planes: T?.planes ?? [], src: T?.src ?? "none", ...(T?.hist ? { hist: T.hist } : {}) });
           });
         tiles.set(key, { ...(T ?? { at: 0, planes: [], src: "none" }), run });
       }
@@ -464,7 +513,12 @@ export function createTraffic(o: TrafficOpts = {}) {
     }
     // (an old tile's dropped: a few hundred kept)
     if (tiles.size > 400) for (const [k, v] of tiles) if (now() - v.at > 120) tiles.delete(k);
-    return { planes: T.planes.filter((p) => km(p, { lat, lon }) <= r), src: T.src };
+    const near = (p: Plane) => km(p, { lat, lon }) <= r;
+    const history =
+      since !== undefined && Number.isFinite(since) && T.hist
+        ? [...T.hist.values()].flatMap((h) => h.filter((p) => p.t > since && near(p)))
+        : undefined;
+    return { planes: T.planes.filter(near), src: T.src, ...(history ? { history } : {}) };
   }
 
   // ---- the ships: one aisstream connection, its zones the pages'
@@ -579,8 +633,12 @@ export function createTraffic(o: TrafficOpts = {}) {
     if (tooFast(who)) return Response.json({ error: "slow down" }, { status: 429, headers: CORS });
     if (u.pathname === "/traffic/air") {
       try {
-        const a = await air(lat, lon, r);
-        return Response.json({ t: now(), planes: a.planes, src: a.src, attribution: ATTR_AIR }, { headers: CORS });
+        const since = u.searchParams.get("since");
+        const a = await air(lat, lon, r, since === null ? undefined : Number(since));
+        return Response.json(
+          { t: now(), planes: a.planes, ...(a.history ? { history: a.history } : {}), src: a.src, attribution: ATTR_AIR },
+          { headers: CORS },
+        );
       } catch (e) {
         return Response.json({ error: String(e) }, { status: 502, headers: CORS });
       }

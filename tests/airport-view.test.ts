@@ -1,5 +1,14 @@
 import { describe, expect, test } from "bun:test";
-import { AIRPORT_SHOTS, type AirportShot, AirportDirector, autoShot, framing, type Lander, type RunwayWay } from "../src/cine/airport";
+import {
+  AIRPORT_SHOTS,
+  type AirportShot,
+  AirportDirector,
+  autoShot,
+  framedTogether,
+  framing,
+  type Lander,
+  type RunwayWay,
+} from "../src/cine/airport";
 import { add3, dot3, len3, scale3, sub3, unit3, type V3 } from "../src/cine/rig";
 import {
   AirportSequence,
@@ -260,6 +269,13 @@ test("automatic cameras change view when obstructed, manual cameras stay selecte
   const director = new AirportDirector();
   director.mode = "auto";
   const first = director.step(1, W, place, lander(-100));
+  // (R3: a ground camera masked tries its other places along the runway first — the same shot, the eye moved —, then another shot)
+  director.avoidObstruction();
+  const moved = director.step(1 / 60, W, place, lander(-100));
+  expect(moved.shot).toBe(first.shot);
+  expect(moved.cut).toBe(true);
+  expect(Math.hypot(...sub3(moved.eye, first.eye))).toBeGreaterThan(100);
+  for (let k = 0; k < 3; k++) director.avoidObstruction();
   director.avoidObstruction();
   const next = director.step(1 / 60, W, place, lander(-100));
   expect(next.shot).not.toBe(first.shot);
@@ -342,6 +358,22 @@ describe("complete airport sequences", () => {
     expect(seq.step([climb], [], 20)?.c.id).toBe(a.c.id);
     expect(seq.step([climb], [], 6)).toBeUndefined();
   });
+  test("R1: a sequence's waiting — a departure stopped before its roll, an arrival far out — and none once it rolls", () => {
+    const d = movement(true);
+    d.c = { ...d.c, p: place(100, 0, 4), v: [0, 0, 0], gnd: true };
+    const seq = new AirportSequence(d);
+    seq.step([d.c], [d], 20);
+    expect(seq.waiting()).toBe(20);
+    expect(seq.rollingNow).toBeFalse();
+    const roll = { ...d.c, v: scale3(W.d, 30) };
+    seq.step([roll], [{ ...d, c: roll, eta: 10 }], 1);
+    expect(seq.rollingNow).toBeTrue();
+    expect(seq.waiting()).toBe(0);
+    // (an arrival 100 s out: 55 s it may give a cutaway; 30 s out: none)
+    const far = { ...movement(false, -100) };
+    expect(new AirportSequence(far).waiting()).toBe(55);
+    expect(new AirportSequence(movement(false, -30)).waiting()).toBe(0);
+  });
   test("next sequence catches urgent events, otherwise an aligned departure before a distant final", () => {
     const arrival = movement(false, -90),
       dep = movement(true, -50);
@@ -381,4 +413,61 @@ describe("complete airport sequences", () => {
       expect(error).toBeLessThan(1e-6);
     }
   });
+});
+
+test("R4: the touchdown felt — aboard, the aim jolted at the wheels' contact, settled a second later", () => {
+  const D0 = new AirportDirector();
+  D0.mode = "cockpit";
+  const dt = 1 / 60;
+  // (the aim's turn from its line along the nose, each frame, from 0.5 s before the touchdown to 2 s after)
+  const off: { t: number; a: number }[] = [];
+  for (let t = -0.5; t < 2; t += dt) {
+    const L = lander(t);
+    const P = D0.step(dt, W, place, L);
+    const look = unit3(sub3(P.aim, P.eye));
+    off.push({ t, a: Math.acos(Math.min(1, dot3(look, unit3(add3(scale3(L.fwd, 200), L.up, -6))))) });
+  }
+  const before = Math.max(...off.filter((x) => x.t < 0).map((x) => x.a));
+  const jolt = Math.max(...off.filter((x) => x.t >= 0 && x.t < 0.4).map((x) => x.a));
+  const after = Math.max(...off.filter((x) => x.t > 1.8).map((x) => x.a));
+  expect(before).toBeLessThan(1e-3);
+  expect(jolt).toBeGreaterThan(2e-3);
+  expect(after).toBeLessThan(jolt / 4);
+});
+
+test("a subject masked from everywhere (inside a cloud): the views changed every 4 s at most, never back and forth each second", () => {
+  const D0 = new AirportDirector();
+  D0.mode = "cinema";
+  D0.follow("a");
+  const shots: { t: number; shot: string }[] = [];
+  let t = -40;
+  for (let k = 0; k < 20 * 30; k++) {
+    const V = D0.step(1 / 30, W, place, lander(t));
+    // (masked all along: the view's report every 0.8 s, as airportview.ts makes it)
+    if (k % 24 === 23) D0.avoidObstruction();
+    if (shots.at(-1)?.shot !== V.shot) shots.push({ t, shot: V.shot });
+    t += 1 / 30;
+  }
+  const gaps = shots.slice(1).map((x, i) => x.t - shots[i]!.t);
+  expect(Math.min(...gaps)).toBeGreaterThanOrEqual(3);
+});
+
+test("several aircraft framed together: each one inside the field, the one filmed nearer the centre", () => {
+  const eye = place(1500, -900, 75);
+  const main = lander(-30);
+  const others = [
+    { p: place(-2500, 40, 260), len: 37.6 },
+    { p: place(2200, 300, 4), len: 70 },
+    { p: place(600, -150, 4), len: 45 },
+  ];
+  const G = framedTogether(eye, main.p, main.len, others);
+  const look = unit3(sub3(G.aim, eye));
+  const off = (p: V3) => (Math.acos(Math.min(1, dot3(look, unit3(sub3(p, eye))))) * 180) / Math.PI;
+  // (those that fit with it framed — at least one here —, each inside the field; one too far round left out, never cut by the frame's edge)
+  const inside = others.filter((o) => off(o.p) < G.fov / 2);
+  expect(G.kept).toBeGreaterThanOrEqual(1);
+  expect(inside.length).toBe(G.kept);
+  expect(off(main.p)).toBeLessThan(G.fov / 2);
+  expect(G.fov).toBeGreaterThanOrEqual(8);
+  expect(G.fov).toBeLessThanOrEqual(70);
 });

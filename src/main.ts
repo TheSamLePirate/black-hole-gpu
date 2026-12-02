@@ -351,7 +351,7 @@ import { applyPalette } from "./ui/hudkit";
 import { lang, onLangChange, t, tf, tr } from "./i18n";
 import { ORDERS, type OrderId } from "./game/orders";
 import { FORMATION_IDS, FORMATIONS } from "./game/formations";
-import { TrafficFeed } from "./traffic/feed";
+import { FEED as TRAFFIC_FEED, TrafficFeed } from "./traffic/feed";
 import { TrafficFocus } from "./traffic/focus";
 import { unitsFor } from "./ui/unitsys";
 import { TILE_REACH, ZG1 } from "./system/earth-tiles";
@@ -10173,6 +10173,25 @@ async function main() {
       const F = trafficFocus.update({ on: settings.traffic && !titleScreen.isOpen, craft, view });
       const here = trafficFocus.here;
       camera.trafficAt = here ? { lat: here.lat, lon: here.lon, alt: here.alt, airR: F?.airR } : null;
+      trafficFeed.delay = settings.trafficDelay ?? 0;
+      trafficFeed.airEvery = airportState() ? 10 : TRAFFIC_FEED.airEvery;
+      // (the airport view's queue: those whose history does not reach the moment drawn — a launch's first minutes — their traces asked;
+      // PLAN-AEROPORT-AAA D7)
+      {
+        const AS = airportState();
+        if (AS && AS.queue.length) {
+          // (the moment drawn on the traffic's own clock — controller/traffic.ts —, not the page's)
+          const drawn =
+            (camera.trafficClock ? camera.trafficClock() : (camera.trafficT ?? Date.now() / 1000)) - (settings.trafficDelay ?? 0);
+          const short = AS.queue
+            .map((x) => x.c.id)
+            .filter((id) => {
+              const T = trafficFeed.planes.get(id);
+              return !!T && (T.hist[0]?.t ?? Number.POSITIVE_INFINITY) > drawn - 10;
+            });
+          if (short.length) trafficFeed.backfill(short.slice(0, 6));
+        }
+      }
       trafficFeed.tick(now / 1000, F, settings.traffic);
       {
         const live =

@@ -1111,7 +1111,11 @@ export function installBh(c: BhContext) {
                 lon: S.lon,
                 mode: S.dir.mode,
                 shot: S.shot,
-                current: S.current,
+                // (the one filmed now — a cutaway's (R1) while its sequence's subject waits —, its sequence's)
+                current: S.presented?.c.id ?? S.current,
+                subject: S.current,
+                eyeDist: S.eyeDist === undefined ? null : Math.round(S.eyeDist),
+                fov: S.eyeFov === undefined ? null : Math.round(S.eyeFov * 10) / 10,
                 queue: S.queue.map((A) => ({ id: A.c.id, eta: Math.round(A.eta * 10) / 10, dep: !!A.dep, rw: A.way.name })),
               }
             : null;

@@ -90,7 +90,15 @@ export interface ReplayFrame {
   /** the fight's effects now */
   fx?: ReplayFx | null;
   /** the airport view's (its director's shot, the one filmed, the queue) and each airliner's state now */
-  apt?: { code: string; shot: string; cur: string | null; q: { id: string; eta: number; dep: boolean; rw: string }[] } | null;
+  apt?: {
+    code: string;
+    shot: string;
+    cur: string | null;
+    /** the camera's eye to the one filmed [m], its field [°] */
+    eye?: number | null;
+    fov?: number | null;
+    q: { id: string; eta: number; dep: boolean; rw: string }[];
+  } | null;
   air?: Record<string, ReplayAir>;
 }
 
@@ -364,7 +372,7 @@ export function buildReplay(dir: string): Replay {
       })),
       vis: S.own?.vis ?? null,
       fx,
-      ...(TR ? { apt: { code: TR.code, shot: TR.shot, cur: TR.cur, q: TR.q ?? [] }, air } : {}),
+      ...(TR ? { apt: { code: TR.code, shot: TR.shot, cur: TR.cur, eye: TR.eye ?? null, fov: TR.fov ?? null, q: TR.q ?? [] }, air } : {}),
     });
   }
   // (an airliner sampled every other frame — the audit's 2 Hz against the sampler's —: its single holes filled between its neighbours, the
@@ -484,7 +492,7 @@ function airText(R: Replay): string[] {
       if (!a || !s || F.t - last < 2) continue;
       last = F.t;
       L.push(
-        `${F.t.toFixed(1).padStart(7)} | ${s.ph} ${s.pv}${s.g ? " gnd" : ""}${F.apt?.cur === id ? ` [filmed: ${F.apt.shot}]` : ""} | ${s.over} | ${a[0]},${a[1]},${a[2]} | ${a[6]} | ${s.fitGap} | ${s.rawAge ?? "—"}`,
+        `${F.t.toFixed(1).padStart(7)} | ${s.ph} ${s.pv}${s.g ? " gnd" : ""}${F.apt?.cur === id ? ` [filmed: ${F.apt.shot}${F.apt.eye != null ? ` ${F.apt.eye} m ${F.apt.fov}°` : ""}]` : ""} | ${s.over} | ${a[0]},${a[1]},${a[2]} | ${a[6]} | ${s.fitGap} | ${s.rawAge ?? "—"}`,
       );
     }
     const raws = (R.raw ?? []).filter((x) => x.id === id);

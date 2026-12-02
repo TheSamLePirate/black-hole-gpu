@@ -42,6 +42,9 @@ export const MESH = {
 } as const;
 
 /** By type designator: its mesh and length [m]. */
+// (2 Dec 2026, PLAN-AEROPORT-AAA — Sam: « la diversité des modèles 3D […] utilisons-les de manière appropriée et réaliste »: each family on
+// the nearest silhouette there is — the twin wide-bodies (A330, A350, 767, 787, A300/A310, the MD-11 for want of a trijet) on the 777, the
+// quads (A340, A380) on the 747, the 757 on the 737 —, at its own length; before, all of them were the A320 grown to 60–75 m)
 const TYPES: Record<string, [AirlinerMesh, number]> = {
   // narrow-bodies
   A318: ["a320t", 31.4],
@@ -59,37 +62,37 @@ const TYPES: Record<string, [AirlinerMesh, number]> = {
   B38M: ["b738", 39.5],
   B39M: ["b738", 42.2],
   B3XM: ["b738", 43.8],
-  B752: ["a320t", 47.3],
-  B753: ["a320t", 54.4],
+  B752: ["b738", 47.3],
+  B753: ["b738", 54.4],
   C919: ["a320t", 38.9],
   BCS1: ["crj900", 35.0],
   BCS3: ["crj900", 38.7],
   // wide-bodies
-  A332: ["a320t", 58.8],
-  A333: ["a320t", 63.7],
-  A338: ["a320t", 58.8],
-  A339: ["a320t", 63.7],
-  A343: ["a320t", 63.7],
-  A346: ["a320t", 75.3],
-  A359: ["a320t", 66.8],
-  A35K: ["a320t", 73.8],
-  A388: ["a320t", 72.7],
+  A332: ["b772", 58.8],
+  A333: ["b772", 63.7],
+  A338: ["b772", 58.8],
+  A339: ["b772", 63.7],
+  A343: ["b744", 63.7],
+  A346: ["b744", 75.3],
+  A359: ["b772", 66.8],
+  A35K: ["b77w", 73.8],
+  A388: ["b744", 72.7],
   B744: ["b744", 70.7],
   B748: ["b744", 76.3],
-  B763: ["a320t", 54.9],
-  B764: ["a320t", 61.4],
+  B763: ["b772", 54.9],
+  B764: ["b772", 61.4],
   B772: ["b772", 63.7],
   B77L: ["b772", 63.7],
   B773: ["b77w", 73.9],
   B77F: ["b772", 63.7],
   B77W: ["b77w", 73.9],
-  B788: ["a320t", 56.7],
-  B789: ["a320t", 62.8],
-  B78X: ["a320t", 68.3],
-  A310: ["a320t", 46.7],
-  A306: ["a320t", 54.1],
-  MD11: ["a320t", 61.6],
-  B762: ["a320t", 48.5],
+  B788: ["b772", 56.7],
+  B789: ["b772", 62.8],
+  B78X: ["b77w", 68.3],
+  A310: ["b772", 46.7],
+  A306: ["b772", 54.1],
+  MD11: ["b772", 61.6],
+  B762: ["b772", 48.5],
   // regional
   CRJ2: ["crj900", 26.8],
   CRJ7: ["crj900", 32.5],
@@ -180,8 +183,8 @@ export function airframeOf(type: string, cat = ""): { mesh: AirlinerMesh | null;
     A1: ["crj900", 8],
     A2: ["crj900", 16],
     A3: ["a320t", 37.6],
-    A4: ["a320t", 47],
-    A5: ["a320t", 64],
+    A4: ["b738", 47],
+    A5: ["b772", 64],
   };
   const c = byCat[cat] ?? ["a320t", 37.6];
   return { mesh: c[0], len: c[1], span: (MESH[c[0]].span * c[1]) / MESH[c[0]].len };

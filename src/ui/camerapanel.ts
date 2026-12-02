@@ -38,6 +38,14 @@ export const AIRPORT_MODE_LABEL: Record<AirportMode, string> = {
   chase: t("Chase"),
   cockpit: t("Cockpit"),
   drone: t("Drone"),
+  headon: t("Head-on"),
+  wheels: t("Main gear"),
+  camcar: t("Camera car"),
+  establishing: t("Airport wide"),
+  panorama: t("Panorama"),
+  stack: t("Stacked finals"),
+  apron: t("Apron"),
+  holdshort: t("Holding short"),
 };
 export const AIRPORT_MODE_HELP: Record<AirportMode, string> = {
   cinema: t(
@@ -56,6 +64,14 @@ export const AIRPORT_MODE_HELP: Record<AirportMode, string> = {
   chase: t("Behind it and a little above, its turns followed"),
   cockpit: t("At its pilots' eye, looking down the runway"),
   drone: t("A drone's slow crane round it"),
+  headon: t("The final head-on from beyond the runway's end, a long lens: it grows in the frame as it comes"),
+  wheels: t("Low beside the touchdown zone, tight on the main gear: the contact, the tyres' smoke"),
+  camcar: t("A camera car alongside the roll, at its pace"),
+  establishing: t("The airport from high and wide: the runway, the aircraft on its final or its roll"),
+  panorama: t("From a terminal's roof: the one filmed and the aircraft about it, all in the frame"),
+  stack: t("Beyond the runway's end, a long lens up the approach: the finals one behind the other"),
+  apron: t("The airport's life: an aircraft taxiing across the apron, followed from above, the parked ones behind"),
+  holdshort: t("Low behind an aircraft holding short: the landing beyond it"),
 };
 /** Seconds to the event, as m:ss. */
 const fmtEta = (s: number) => {

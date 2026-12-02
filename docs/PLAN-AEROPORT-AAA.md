@@ -369,7 +369,9 @@ Replay avec disponibilité des rapports respectée (première présence à 1 Hz)
   roues au toucher, le travelling latéral (voiture caméra) au roulage et le plan large d'ensemble.
 
 **Image et coût.**
-- **I1. Avion de ligne sans livrée** (ASA100 en A320 blanc générique).
+- **I1. Livrées et maquettes.** La livrée existe en couleurs (51 compagnies), mais beaucoup d'indicatifs secondaires n'en avaient pas
+  (SHT, RUK, KLC…). Surtout, tous les gros-porteurs sans maquette dédiée étaient dessinés comme des A320 agrandis (A330, A350, A380,
+  787, 767, MD-11).
 - **I2. Coût : 8,8 à 9,7 images/s par moments** (GPU 84 à 92 ms, kerr-mini, rejeu R0) pour une médiane de 24 images/s. Non encore
   décomposé.
 
@@ -414,3 +416,62 @@ Limites :
 - la télémétrie ne s'enregistre qu'avec le préchargement (`--preload ./tests/e2e/lib/preload.ts`) ;
 - 19,5 Mo pour 3 min 40 à Heathrow ;
 - un rapport au sol n'a pas d'altitude : il est dessiné à la hauteur interpolée.
+
+
+### AAA-1, AAA-2 et la flotte diverse — faits (2 déc. 13:38 UTC)
+
+**Données (AAA-1).**
+- **D1** : un avion est gardé jusqu'au différé plus 120 s après son dernier rapport (`keepFor`).
+- **D2** : une tuile resservie périmée ne garde plus ses avions.
+- **D3** : une route ou une vitesse verticale absentes sont marquées par le relais (`noTrk`, `noVs`) et déduites du rapport précédent.
+- **D4** : les catégories OpenSky sont converties en catégories ADS-B (`openSkyCategory`).
+- **D5** : les altitudes barométriques d'une trace sont marquées comme telles avant la première géométrique.
+- **D6** : la tuile du relais vit 10 s au lieu de 15, et la vue Aéroport interroge toutes les 10 s. Un intervalle de 15 s sur une
+  tuile de 15 s donnait un rapport sur deux périmé.
+- **D7** :
+  - le relais garde 5 min de rapports par tuile et les donne à la première requête d'une page (`since`) ;
+  - les traces des avions en file sont demandées une à une, sans jamais attendre la porte des tuiles ;
+  - un avion n'est plus dessiné plus de 20 s avant son premier rapport (`BACK_MAX`).
+- **D8** : il suffisait de corriger D7 (la reconstitution vers l'arrière inventait les phases).
+- **D9** : un avion filmé peut être refilmé deux minutes plus tard (remise de gaz, second mouvement).
+
+**Réalisateur (AAA-2).**
+- **R1** : coupe vers un autre mouvement pendant l'attente du sujet.
+- **R2** : la poursuite était correcte (œil à 112 m en médiane) ; le plan trop lointain était l'alignement.
+- **R3** : les caméras au sol sont rehaussées à 3–4 m. Leur place est essayée contre le relief avant la coupe et décalée le long de la
+  piste si elle est masquée. L'évitement ne fait plus de va-et-vient, et un départ dans les nuages termine sa séquence.
+- **R4** : soubresaut au toucher, espace devant les avions rapides, profondeur de champ sur les longs foyers au sol.
+- **R5** : quatre plans nouveaux (De face, Train principal, Voiture caméra, Plan large).
+- **Demande de Sam**, « vues générales avec plusieurs avions, vie de l'aéroport » : quatre plans d'ensemble (Panorama, Finales en file,
+  Aire de trafic, Point d'attente), cadrés sur les avions qui entrent dans le champ (`framedTogether`).
+
+**Flotte diverse** (demande de Sam).
+- Les biréacteurs gros-porteurs sont dessinés en 777, les quadriréacteurs en 747, le 757 en 737, chacun à sa longueur.
+- La table des livrées passe de 51 à 96 compagnies, plus 19 indicatifs rattachés à leur marque.
+
+**Preuves.**
+- **Unitaires** : `traffic-data` 7, `airport-view` 21, `flight-replay` 5, `traffic-livery` 8, plus les tests trafic.
+- **Films en raster temps réel sur kerr-mini, avec le rejeu 3D** :
+
+  | Film | Rapports, intervalle médian (9ᵉ décile) | Images/s |
+  |---|---|---|
+  | EGLL, référence (pluie) | 30 s | 22 |
+  | EGLL, après AAA-1 | 20 s (42 s) | — |
+  | KATL, final, ciel clair, 300 s | 20,1 s (30,2 s), sur 1 639 intervalles | 26,8 (médiane 30, 10ᵉ centile 24, minimum 18 ; image par seconde de la télémétrie) |
+
+- **KATL** : 4 vols filmés de bout en bout, 14 plans différents, 83 coupes dont 5 à moins de 2,5 s. 122 avions de ligne : 48 dessinés
+  en A320 (la vraie famille A320), 37 en CRJ, 31 en 737, 5 en 777, 1 en 747. 81 avec leur livrée.
+- **Planches** : `docs/progress/airport-aaa/avant-egll-planche.jpg`, `pendant-egll-pluie-planche.jpg`, `apres-katl-planche.jpg`.
+
+**Ce qui reste.**
+- **Des arbres sur l'aérodrome**, devant les caméras au sol. Les cellules de forêt J8-8b n'excluent pas le contour de l'aérodrome
+  (`forest-exclusions.ts`). Corriger demande d'invalider leur cache et peut-être les zones hors ligne : **décision de Sam**. Recommandé :
+  une bande sans arbres d'au moins 150 m de chaque côté de l'axe des pistes (la bande de piste réglementaire), pour les arbres seulement.
+- **Des arbres lointains détourés de blanc** au ras du sol (pluie, crépuscule, et aussi ciel clair) : domaine du rendu, non traité.
+- **Un ciel noir** sur une image du film KATL, probablement la première image d'un plan : non diagnostiqué.
+- **Les intervalles de rapport restent de 20 s** : la porte globale de 10 s vers adsb.lol est partagée par toutes les tuiles. Il
+  faudrait une clé adsb.lol ou un autre fournisseur (décision de Sam, payant ou non).
+- **Le démarrage à froid** reste maigre sur un relais neuf (celui de kerr-mini) ; le relais de production garde l'historique de ses
+  tuiles.
+- **D10** (une seule association de piste) n'est pas faite.
+- **Coût de la profondeur de champ** : non isolé.
