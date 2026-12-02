@@ -1,5 +1,7 @@
 // Metres in the shipped FGAddon exterior's frame (left, up, nose). The wing sheet and
 // trailing edges come from sections of the baked wings; engine stations and lamps from the AC/XML assembly.
+// The lamps on the skin (tests/traffic-lights-mesh.test.ts, 2 Dec 2026): the beacons on the fuselage's crown and belly, the white tail
+// light at its tail cone's tip — measured on the meshes; before, the 777s' and the 747's tail lights hung 1.4–2.5 m behind the cone.
 const tripleSeven = {
   wheels: 5.75,
   root: [5, -0.6, -3.6],
@@ -7,8 +9,8 @@ const tripleSeven = {
   main: [5.6, -5.75, -6.4],
   inlet: [9.9, -3, 4],
   exhaust: [9.9, -3, -4.4],
-  beacon: [0, 3.2, 4],
-  lower: [0, -3, 3],
+  beacon: [0, 3.14, 4],
+  lower: [0, -3.43, 3],
   landing: [3.9, -1.5, 3.4],
 } as const;
 export const BOEING = {
@@ -25,10 +27,10 @@ export const BOEING = {
     exhaust: [5.2, -1.25, 1],
     nose: [0, -2.84, 16],
     main: [2.85, -3.01, -0.3],
-    beacon: [0, 2.56, 1],
-    lower: [0, -1.5, 0],
+    beacon: [0, 2.6, 1],
+    lower: [0, -1.61, 0],
     landing: [0, -1.6, 15.73],
-    tail: [0, 2.06, -18.62],
+    tail: [0, 2, -18.3],
   },
   b772: {
     ...tripleSeven,
@@ -38,7 +40,7 @@ export const BOEING = {
     tip: [30, 1.5, -16.7],
     sheetEnd: [27, 1.4, -14.2],
     nose: [0, -5.75, 19.1],
-    tail: [0, 1, -39],
+    tail: [0, 1.25, -37.55],
   },
   b77w: {
     ...tripleSeven,
@@ -48,7 +50,7 @@ export const BOEING = {
     tip: [32, 1.7, -18.2],
     sheetEnd: [28, 1.4, -14.6],
     nose: [0, -5.75, 24.3],
-    tail: [0, 1, -43.7],
+    tail: [0, 1.25, -42.25],
   },
   b744: {
     len: 70.94,
@@ -65,9 +67,9 @@ export const BOEING = {
     outerExhaust: [21.23, -1.99, -10.77],
     nose: [0, -5.62, 22],
     main: [5.6, -5.62, -3],
-    beacon: [0, 3.5, 1],
-    lower: [0, -2.94, 2],
+    beacon: [0, 4.4, 1],
+    lower: [0, -2.97, 2],
     landing: [6, -1, 6.5],
-    tail: [0, 2, -41],
+    tail: [0, 2.75, -38.65],
   },
 } as const;

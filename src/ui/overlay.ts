@@ -68,7 +68,7 @@ export class ViewOverlay {
             traffic
               .map(
                 (m) =>
-                  `${m.x.toFixed(0)},${m.y.toFixed(0)},${m.alpha.toFixed(2)},${m.label ?? ""}:${m.lights.map((l) => `${l.x.toFixed(1)},${l.y.toFixed(1)},${l.r.toFixed(1)},${l.colour}`).join(";")}`,
+                  `${m.x.toFixed(0)},${m.y.toFixed(0)},${m.alpha.toFixed(2)},${m.label ?? ""}${m.tag ? `${m.tag.title}${m.tag.sub}${m.tag.tone}` : ""}:${m.lights.map((l) => `${l.x.toFixed(1)},${l.y.toFixed(1)},${l.r.toFixed(1)},${l.colour}`).join(";")}`,
               )
               .join(";"),
             tags.map((g) => `${g.slot}:${g.x.toFixed(0)},${g.y.toFixed(0)},${g.label}`).join(";"),
@@ -101,6 +101,7 @@ export class ViewOverlay {
     this.key = key;
     const ctx = this.overlay.getContext("2d")!;
     ctx.clearRect(0, 0, this.overlay.width, this.overlay.height);
+    this.overlay.dataset.tags = "0";
     if (key === "off") return;
     if (sky) drawChartLabels(ctx, sky.labels, this.overlay.width, this.overlay.height, devicePixelRatio);
     if (this.camera.flyMode) this.drawCrosshair(ctx);
@@ -292,6 +293,10 @@ export class ViewOverlay {
       label: string | null;
       lights: { x: number; y: number; colour: string; r: number }[];
       alpha: number;
+      /** the airport view's tag (drawn instead of the label) and the aircraft's own point under it */
+      tag: TrafficMark["tag"];
+      ax: number;
+      ay: number;
     }[] = [];
     // (each mark tested against the scene — renderer.labelSeen, its occlusion depth read back at the object —: hidden behind a
     // building, a hill, a cloud, its label and lights fade out over a fifth of a second, and back in)
@@ -322,7 +327,18 @@ export class ViewOverlay {
         })
         .filter((l): l is NonNullable<typeof l> => !!l);
       const lift = Math.min(120 * k, Math.max(12 * k, (20 / m.dist / tanH) * (H / 2)));
-      out.push({ x: c[0], y: c[1] - lift, label: !uiHidden() && m.dist < 40_000 ? m.label : null, lights, alpha: a });
+      // (the airport view's tags: its own overlay's — shown under body.airport-mode, hidden with the rest by H)
+      const tag = m.tag && !document.body.classList.contains("hide-ui") && m.dist < 25_000 ? m.tag : null;
+      out.push({
+        x: c[0],
+        y: c[1] - lift,
+        label: !uiHidden() && m.dist < 40_000 ? m.label : null,
+        lights,
+        alpha: a,
+        tag,
+        ax: c[0],
+        ay: c[1],
+      });
     }
     this.labelAlpha = seenNow;
     return out;
@@ -371,7 +387,14 @@ export class ViewOverlay {
     ctx.font = `600 ${10 * k}px ${MONO}`;
     ctx.textAlign = "center";
     ctx.textBaseline = "bottom";
+    let tags = 0;
     for (const m of marks) {
+      if (m.tag) {
+        ctx.globalAlpha = m.alpha;
+        drawAirportTag(ctx, m.tag, m.x, m.y, m.ax, m.ay, k);
+        tags++;
+        continue;
+      }
       if (!m.label) continue;
       ctx.globalAlpha = m.alpha;
       const w = ctx.measureText(m.label).width + 8 * k;
@@ -380,6 +403,8 @@ export class ViewOverlay {
       ctx.fillStyle = "rgba(230, 236, 244, 0.95)";
       ctx.fillText(m.label, m.x, m.y - 2 * k);
     }
+    // (the airport view's tags drawn: its e2e's probe — tests/e2e/airport-ui)
+    this.overlay.dataset.tags = String(tags);
     ctx.restore();
   }
 
@@ -610,4 +635,72 @@ export class ViewOverlay {
     }
     ctx.stroke();
   }
+}
+
+/** the airport view's tones (ui/airportui.css): on final, rolling, waiting, done, about the airport, the one filmed */
+const TAG_TONE: Record<string, string> = {
+  final: "#6fe3a1",
+  roll: "#63c8ff",
+  wait: "#ffb35c",
+  done: "#9aa6b6",
+  other: "#c3b2ff",
+  filmed: "#ffb35c",
+};
+
+/**
+ * An airport view's tag (PLAN-AEROPORT-AAA AAA-3): a hairline from the aircraft up to a small plate — its airline's colour on its left
+ * edge, its callsign, its type and status under it in its tone; the one filmed outlined in amber and a little larger.
+ */
+function drawAirportTag(
+  ctx: CanvasRenderingContext2D,
+  g: NonNullable<TrafficMark["tag"]>,
+  x: number,
+  y: number,
+  ax: number,
+  ay: number,
+  k: number,
+) {
+  const big = g.tone === "filmed" ? 1.15 : 1;
+  const tone = TAG_TONE[g.tone] ?? "#c3b2ff";
+  ctx.save();
+  ctx.textAlign = "left";
+  ctx.textBaseline = "alphabetic";
+  ctx.font = `600 ${11 * k * big}px ${MONO}`;
+  const w1 = ctx.measureText(g.title).width;
+  ctx.font = `500 ${9 * k * big}px ${MONO}`;
+  const w2 = ctx.measureText(g.sub).width;
+  const pad = 6 * k,
+    bar = 3 * k;
+  const w = Math.max(w1, w2) + 2 * pad + bar,
+    hgt = 28 * k * big;
+  const bx = x - w / 2,
+    by = y - hgt - 6 * k;
+  // (the hairline down to the aircraft, a dot at it)
+  ctx.strokeStyle = g.tone === "filmed" ? tone : "rgba(230,236,244,0.55)";
+  ctx.lineWidth = 1 * k;
+  ctx.beginPath();
+  ctx.moveTo(x, by + hgt);
+  ctx.lineTo(ax, ay - 4 * k);
+  ctx.stroke();
+  ctx.fillStyle = ctx.strokeStyle;
+  ctx.beginPath();
+  ctx.arc(ax, ay - 2 * k, 2 * k, 0, 2 * Math.PI);
+  ctx.fill();
+  // (the plate)
+  ctx.fillStyle = "rgba(7, 11, 18, 0.78)";
+  ctx.fillRect(bx, by, w, hgt);
+  ctx.fillStyle = `rgb(${g.colour[0]},${g.colour[1]},${g.colour[2]})`;
+  ctx.fillRect(bx, by, bar, hgt);
+  if (g.tone === "filmed") {
+    ctx.strokeStyle = tone;
+    ctx.lineWidth = 1.5 * k;
+    ctx.strokeRect(bx + 0.5, by + 0.5, w - 1, hgt - 1);
+  }
+  ctx.fillStyle = "rgba(240, 244, 250, 0.97)";
+  ctx.font = `600 ${11 * k * big}px ${MONO}`;
+  ctx.fillText(g.title, bx + bar + pad, by + 12.5 * k * big);
+  ctx.fillStyle = tone;
+  ctx.font = `500 ${9 * k * big}px ${MONO}`;
+  ctx.fillText(g.sub, bx + bar + pad, by + 23.5 * k * big);
+  ctx.restore();
 }

@@ -18,7 +18,8 @@ export const MESH = {
     span: 34.2,
     tip: [16.83, 0.87, -4.14],
     tail: [0, 1.4, -21.1],
-    beacon: [0, 2.1, 1.5],
+    // (on its crown — measured on the mesh, 2 Dec 2026: 0.46 m under the skin before)
+    beacon: [0, 2.6, 1.5],
     landing: [0, -1.3, 11.4],
     wheels: 3.22,
     gear: {
@@ -29,9 +30,12 @@ export const MESH = {
   crj900: {
     len: 36.2,
     span: 23.91,
-    tip: [11.588, -1.866, -3.647],
-    tail: [0, 2.723, -17.551],
-    beacon: [0, 0.3, 7.226],
+    // (its wingtip's leading edge, under the winglet — the navigation lights' place: measured on the mesh, 2 Dec 2026; before, the
+    // root's height, 1.6 m under it — the CRJ's dihedral forgotten —, the light seen on the fuselage's flank from aside)
+    tip: [11.25, -0.27, -2.9],
+    // (its tail cone's tip, its crown — measured on the mesh, 2 Dec 2026: 2.3 m behind the cone and 1.9 m inside the cabin before)
+    tail: [0, 0.9, -15.3],
+    beacon: [0, 2.2, 7.226],
     landing: [1.75, -2.199, 2.406],
     wheels: 3.81,
     gear: {

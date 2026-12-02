@@ -383,8 +383,9 @@ Replay avec disponibilité des rapports respectée (première présence à 1 Hz)
 | AAA-1 | Données : D1 à D9 (rétention, tuile périmée, champs absents, types OpenSky, datum des traces, relais, historique au lancement, hystérésis des phases, remises de gaz) ; D10 : une seule association de piste | unitaires ; rejeu avant/après sur aéroport réel |
 | AAA-2 | Réalisateur : R1 à R5 (départ qui attend, poursuite, places vérifiées avant la coupe, outillage commun et profondeur de champ, plans nouveaux) | film avant/après, planches, rejeu |
 | AAA-3 | Image et coût : livrées, décomposition du coût du mode, puis correction | captures ; mesures sur kerr-mini |
+| **AAA-UI** | **L'interface** (demande de Sam, 2 déc. : « améliore l'ui/ux de la vue airport view, fais la AAA, avec des toggles, une super manière de montrer les infos des vols, avions, leur status ») : bandeau télé du vol filmé, tableau des mouvements, étiquettes 3D, calques basculables ; et D10 | unitaires ; e2e `airport-ui` sur kerr-mini, captures |
 
-### R0 — fait (2 déc. {now} UTC)
+### R0 — fait (2 déc. 12:41 UTC)
 
 Ce qui est enregistré :
 - **Sonde.** `trafficAudit` a une cadence réglable (`__bh.airport.audit(on, rateHz)`). `__bh.airport.brief()` donne un état léger : le
@@ -473,5 +474,121 @@ Limites :
   faudrait une clé adsb.lol ou un autre fournisseur (décision de Sam, payant ou non).
 - **Le démarrage à froid** reste maigre sur un relais neuf (celui de kerr-mini) ; le relais de production garde l'historique de ses
   tuiles.
-- **D10** (une seule association de piste) n'est pas faite.
+- ~~**D10** (une seule association de piste) n'est pas faite.~~ Faite le 2 déc. (ci-dessous).
 - **Coût de la profondeur de champ** : non isolé.
+
+### AAA-UI et D10 — faits (2 déc. 2026, voir l'horodatage du commit)
+
+**D10, une seule association de piste et un seul sens par mouvement** (demande de Sam : « fais-le maintenant »).
+- **Cause du cas observé.** DAL2691, à KATL, était une **arrivée** entendue pour la première fois en roulant sur la piste. Dessiné
+  jusqu'à 20 s avant ce premier rapport (`BACK_MAX`), il était porté en arrière à la vitesse du rapport. Le traceur de phase l'a
+  lu comme une course au décollage, et la vue l'a classé en départ. La séquence a gardé ce sens : la course a été filmée en Rotation
+  puis en Montée initiale.
+- **Corrections.**
+  - Chaque avion porte la piste que lui donne le propriétaire du placement (`traffic/runway-phase.ts`, champ `runway.way`). La vue
+    n'essaie que cette piste-là (`waysFor` : même sens, seuil le plus proche à moins de 400 m) ; aucune piste pour un avion placé sur
+    un autre aéroport. Elle reprend sa propre géométrie seulement quand le propriétaire n'en donne aucune : finale au-delà de 15 km ou
+    de 1 200 m de haut, départ aligné à l'arrêt.
+  - Un avion dessiné avant son premier rapport (`unheard`) n'entre dans aucune file tant que son mouvement n'a pas été entendu.
+  - Une séquence dont le sujet est vu dans l'autre sens pendant 2 s (`FLIP`) change d'étiquette, avec les compteurs de ce sens. Les
+    plans suivants prennent le bon répertoire.
+  - Ce changement n'a lieu **que sur une preuve en l'air** : une descente en finale pour devenir une arrivée, une montée pour devenir
+    un départ ; jamais au sol. La première version changeait aussi au sol. Sam l'a vu sur l'e2e : DAL1004, un départ (« holding short
+    08R, ready for departure »), était lu un instant comme un atterrissage pendant sa course au décollage. Il a été rebasculé en
+    arrivée, et le bandeau a affiché « FINAL · TOUCHDOWN 0:00 » pendant toute sa montée.
+  - Le bandeau ne garde plus « FINALE 0:00 » quand une arrivée est encore en l'air après son heure de toucher : il affiche « EN L'AIR »,
+    sans compte à rebours.
+  - Un départ qui avance au pas sur la piste, sans être encore dans sa phase de décollage, reste « ALIGNÉ », sans « rotation dans
+    0:49 » inventé.
+  - Une arrivée au sol suppose un toucher **vu** (`touchedDown`), c'est-à-dire une trajectoire dessinée passant de l'air au sol. Avant,
+    un avion dessiné d'abord au sol recevait un `sinceTd` compté depuis sa première image. Le même DAL1004, en roulage vers son
+    alignement, figurait ainsi au tableau comme une arrivée « VACATING −0:28 ».
+  - **Reste ouvert** : la pose de DAL1004 elle-même, à 88 m/s et 0 m de hauteur pendant une minute, non diagnostiquée (la télémétrie
+    de ce run n'avait pas la couche trafic).
+- **Preuve.** Quatre tests unitaires dans `airport-view` (dont DAL1004 au sol, jamais rebasculé) : la piste du propriétaire plutôt que la voisine parallèle à 230 m, aucun
+  mouvement pour un avion non entendu, le changement d'étiquette en finale après 2 s et pas avant, et DAL1004 jamais rebasculé au sol. L'e2e `airport-ui` compte les changements de
+  sens pendant 90 s (résultat dans le journal).
+
+**L'interface, refaite comme un habillage de retransmission** (`ui/airportui.ts`, `ui/airportui.css`, `ui/airportstatus.ts`,
+`traffic/airlines.ts`, étiquettes dans `ui/overlay.ts`).
+- **Identité de l'aéroport**, en haut à gauche : son code, son nom, « EN DIRECT » suivi du différé du trafic, l'heure locale de
+  l'instant montré (heure réelle moins le différé), et une puce météo (symbole, vent, température, visibilité) qui ouvre le calque
+  météo.
+- **Calques basculables**, en haut à droite, mémorisés dans le navigateur : Vol, Mouvements, Plan, Radio, Étiquettes, Météo,
+  Réalisation, Bandes. Le bouton « Épuré » ne garde que l'image, le bandeau et le pupitre ; un second appui rend les calques d'avant.
+- **Bandeau du vol filmé**, en bas à gauche, comme un tiers inférieur de télévision :
+  - un liseré à la couleur de la compagnie ;
+  - une puce de statut colorée (APPROCHE, FINALE, ATTERRI, DÉGAGEMENT, ALIGNÉ, DÉCOLLAGE, MONTÉE INITIALE) ;
+  - le mouvement et sa piste, et la source des données (« ADS-B · âge du relevé », « RECONSTITUÉ » ou « SYNTHÉTIQUE ») ;
+  - l'indicatif, puis la compagnie, l'avion en clair et l'immatriculation, et les marques d'un régional (« Delta Connection ») ;
+  - un compte à rebours nommé (« TOUCHER DANS 0:17 », « ROTATION DANS », « POSÉ IL Y A ») ;
+  - la frise des étapes du mouvement : approche, finale, toucher, freinage, dégagement ; ou alignement, roulage, rotation, montée ;
+  - les trois chiffres principaux, puis le cap, la hauteur, la distance au seuil ou la position sur la piste, et le train ;
+  - la configuration estimée, le journal des actions et les détails, repliés.
+- **Tableau des mouvements**, en bas à droite, façon aérogare. Trois onglets avec leur nombre : arrivées, départs, autour de
+  l'aéroport. Chaque ligne porte la couleur de la compagnie, l'indicatif, la compagnie et le type, la piste, une puce de statut et le
+  compte à rebours. Le vol filmé est marqué « À L'ÉCRAN » ; cliquer une ligne suit son vol.
+- **Étiquettes 3D au-dessus des avions**, dessinées par la surcouche existante et masquées derrière les bâtiments et le relief comme
+  les étiquettes du trafic. Chaque plaque porte la couleur de la compagnie, l'indicatif, le type, le statut et le compte à rebours. Le
+  vol filmé est cerclé d'ambre.
+- **Les mêmes mots partout.** `ui/airportstatus.ts` (`movementStatus`) est pur : le bandeau, le tableau et les étiquettes lisent les
+  mêmes statuts.
+- **Noms en clair.** 122 compagnies, avec les marques des régionaux américains, et 73 types d’avions (`traffic/airlines.ts`).
+- **Transition entre vols.** L'écran noir « PROCHAIN VOL » montre aussi la compagnie, l'avion en clair et un trait à la couleur de
+  la compagnie.
+- **Ce qui est vérifié** : les unitaires (`airport-status` 4, `airport-view` 25) et l'e2e `airport-ui` sur kerr-mini (journal).
+  L'e2e `airport-experience`, mis à jour pour ouvrir le calque météo, n'a pas été relancé.
+- **Non mesuré** : le coût par image des étiquettes, une vingtaine de plaques dessinées en 2D sur la surcouche, seulement quand elles
+  changent.
+
+### Les feux des avions sur leurs maquettes — 2 déc. 2026
+
+**Demande de Sam** : « la lumière rouge des avions est sur le flanc gauche de la carlingue, pas en bout de l'aile gauche… make it
+perfect pour tous les avions, sur toutes les vues ».
+
+**Mesure.** Le nouveau test `tests/traffic-lights-mesh.test.ts` mesure chaque feu des sept maquettes (A320 du trafic, CRJ900, 737-800,
+777-200, 777-300ER, 747-400, A320 détaillé) par sa distance au triangle le plus proche de la maquette dessinée. Il vérifie aussi que les
+feux de navigation sont au bout de l'envergure. Avant correction, il trouvait :
+- **CRJ900** :
+  - feux de navigation 1,6 m sous le saumon, à la hauteur de l'emplanture, sans le dièdre. Vus de profil, ils tombaient sur le flanc du
+    fuselage : c'est le défaut vu par Sam, sur le CRJ d'Endeavor dans l'e2e de KATL ;
+  - feu de queue 2,3 m derrière le cône de queue ;
+  - feux anticollision 1,1 à 1,5 m dans la cabine ou sous le ventre ;
+  - points des voiles de condensation sous l'aile.
+- **777-200 et 777-300ER** : feu de queue 1,4 m derrière le cône.
+- **747-400** : feu de queue 2,5 m derrière le cône, feu anticollision supérieur 0,8 m dans la bosse.
+- **A320 du trafic** : feu anticollision supérieur 0,46 m dans le fuselage, inférieur 0,18 m sous le ventre.
+
+**Correction.** Les points sont recalés sur la géométrie : le bord d'attaque du saumon, la pointe du cône de queue, le dessus et le
+dessous du fuselage (par un rayon vertical). Les 35 feux sont maintenant à moins de 16 cm de la peau. Les feux de navigation sont entre
+93 et 100 % de la demi-envergure : rouge à gauche, vert à droite, dans leurs secteurs de visibilité réglementaires (110°, inchangés).
+Les feux dessinés en 2D sur la surcouche et les lampes du GPU lisent les mêmes points, la correction vaut donc pour les deux et pour
+toutes les vues.
+
+**Ce que Sam voyait ensuite** (« la rouge est presque tout le temps sur le flanc… en fonction de la vue, les lampes changent de
+position »).
+- **Mesure dans le navigateur.** L'e2e `airport-lights` compare, à chaque plan, les lampes envoyées au GPU aux saumons de l'instance de
+  maquette envoyée avec elles. Distance trouvée : **0,00 m**, le rouge au saumon gauche, le vert au droit. Les positions étaient donc
+  justes.
+- **Première cause, la principale : les secteurs vus du mauvais endroit.** Le rouge, le vert et le blanc de queue ne s'allument que dans
+  leurs secteurs (110°, 110°, 140°), et ce secteur était calculé depuis `E.p0`, l'origine du repère de la vue. Dans la vue aéroport,
+  l'œil en est décalé : `renderer` ajoute ce décalage aux maquettes et aux lampes, mesuré à environ 160 m (la caméra « train principal »
+  à quelques mètres de l'avion, `|rel|` = 162 m). Les feux s'allumaient donc comme vus depuis ce point fixe, pas depuis la caméra. Un
+  B752 aligné, filmé de face, n'avait ni rouge ni vert. Selon la vue, le rouge manquait là où il fallait et apparaissait du mauvais
+  côté. Correction : secteurs, distance et sons calculés dans le repère de la caméra avec le même œil que le dessin (`viewEye` dans
+  `main.ts`, paramètre `eye` de `trafficOverlay` et `trafficSounds`). Les sons des avions étaient eux aussi placés depuis ce point.
+- **Seconde cause : l'occultation.** Le shader des lampes (`traffic-lights.wgsl`) cachait une lampe dès qu'une surface était 8 cm plus près
+  qu'elle. Or un feu de saumon est posé sur le bord d'attaque arrondi de sa propre aile, et la profondeur est lue à résolution réduite :
+  selon l'angle, sa propre aile le cachait. De face, ni le rouge ni le vert ne s'affichaient. Selon la vue, l'un apparaissait et pas
+  l'autre.
+- **Ce qui est normal.** Vu de profil, le saumon de l'aile proche se projette devant le flanc du fuselage, et son feu aussi. Sur la
+  capture du B739 de profil, le vert est exactement à la base du winglet. Les feux blancs aux saumons sont les flashs anticollision (et,
+  sur les Boeing, les feux de position arrière) : ils sont réels.
+- **Correction de l'occultation.** Une lampe n'est cachée que par une surface plus proche d'au moins 0,6 m, ou de 0,4 % de la distance au-delà de
+  150 m. Le fuselage et l'autre aile la cachent toujours, sa propre peau jamais.
+
+**Preuves.**
+- Le test des feux sur les maquettes ; il aurait échoué avant la correction (sept écarts).
+- La mesure lampes / maquette dans l'e2e `airport-lights` (journal).
+- Un e2e de nuit, `airport-lights` (Atlanta, la nuit donnée par la date du jeu) : six plans proches en tour, dans le journal.
+

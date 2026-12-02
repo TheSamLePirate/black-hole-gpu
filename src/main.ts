@@ -9741,6 +9741,12 @@ async function main() {
       touch();
     }
   };
+  // (the eye off the view's frame's origin on the camera's axes — as the renderer adds it to the traffic's meshes and lamps: the traffic's
+  // lights' sectors and sounds from there, 2 Dec 2026)
+  const viewEye = (): readonly number[] => {
+    const s = camera.viewController().s;
+    return s.ship && renderer.shipPose ? shipToCamera(renderer.shipPose, s.shipLookYaw, s.shipLookPitch).t : [0, 0, 0];
+  };
   const airportUi = new AirportUi({
     settings,
     quit: () => panel.toast(t("Airport view left — the free camera stays here")),
@@ -9796,7 +9802,7 @@ async function main() {
   let airportHeard = false;
   const airportSoundFrame = () => {
     const on = !!airportState() && settings.sound;
-    if (on) sound.trafficFrame(camera.trafficSounds(camera.viewController()));
+    if (on) sound.trafficFrame(camera.trafficSounds(camera.viewController(), viewEye()));
     else if (airportHeard) sound.trafficFrame([]);
     airportHeard = on;
   };
@@ -10216,10 +10222,12 @@ async function main() {
       viewOverlay.trafficMarks =
         !replay.active && !titleScreen.isOpen
           ? [
-              ...(settings.traffic ? [...camera.trafficOverlay(u.fAlt, vc), ...camera.seaOverlay(u.fSpd, vc)] : []),
+              ...(settings.traffic ? [...camera.trafficOverlay(u.fAlt, vc, viewEye()), ...camera.seaOverlay(u.fSpd, vc)] : []),
               ...camera.carrierOverlay(u.fSpd, vc),
             ]
           : [];
+      // (the airport view's tags over its aircraft — ui/airportui.ts, PLAN-AEROPORT-AAA AAA-3)
+      if (airportState()) for (const m of viewOverlay.trafficMarks) if (!m.id.startsWith("sea:")) m.tag = airportUi.tagOf(m.id);
       renderer.trafficLamps = viewOverlay.trafficMarks.flatMap((m) =>
         m.id.startsWith("sea:")
           ? []

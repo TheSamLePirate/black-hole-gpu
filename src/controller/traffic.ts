@@ -40,6 +40,7 @@ import { cartToGeodetic, geodeticToCart, WGS84_A, WGS84_F } from "../system/elli
 import { geoidDeg } from "../system/geoid-grid";
 import { EARTH_RUNWAYS } from "../game/sites";
 import { type Way, withLanding } from "../traffic/landing";
+import type { AirportTag } from "../ui/airportstatus";
 import { FLOOR, GEAR, gearStep, gearTarget, runwayPlace, type TrafficPhase } from "../traffic/runway-phase";
 import { earthView } from "./netcraft";
 import { type Livery, liveryOf } from "../traffic/livery";
@@ -119,13 +120,20 @@ export interface TrafficCraft {
   alpha: number;
   pitch: number;
   sinceTd: number;
+  /** on the ground since a touchdown seen (its drawn path from the air to the ground) — absent: first drawn on the ground, or in the air:
+   *  its `sinceTd` then no evidence of a landing (PLAN-AEROPORT-AAA D10: DAL1004 lining up at KATL listed as an arrival « vacating ») */
+  touchedDown?: boolean;
   /** its phase, its gear's position 0 (up) … 1 (down) and the one wanted (traffic/runway-phase.ts) */
   phase: TrafficPhase;
   gear: number;
   gearWanted: 0 | 1;
   /** the runway it lines up with: its way's key (« KSFO 28L> »), its distance past the threshold and off the axis [m] as
    *  reported, drawn pulled onto it 0…1 (null: none) */
-  runway: { key: string; a: number; c: number; pull: number } | null;
+  runway: { key: string; a: number; c: number; pull: number; way: Way } | null;
+  /** drawn this long before its first report [s] — carried back from it, its movement not yet heard (> 0; else absent): the airport view
+   *  tells no arrival from a departure on it (PLAN-AEROPORT-AAA D10: DAL2691 heard first rolling out at KATL, carried back, filmed as a
+   *  « departure », 2 Dec 2026) */
+  unheard?: number;
   /** where it lands, made up through the gap in its reports (traffic/landing.ts): its runway's way, its touchdown [s,
    *  the traffic's clock] */
   landing: { way: Way; td: number } | null;
@@ -328,6 +336,8 @@ const easing = new Map<
     pd: number;
     crab: number;
     tdAt: number;
+    /** its touchdown seen — from the air to the ground drawn —, not its first frame on the ground taken for one */
+    tdSeen?: boolean;
     /** its phase the frame before (null: none yet), its gear wanted (null: none yet) and its position 0…1 */
     phase: TrafficPhase | null;
     gearT: 0 | 1 | null;
@@ -643,6 +653,7 @@ function trafficNow(this: CameraController): TrafficCraft[] {
         pd: E0?.pd ?? Number.NaN,
         crab: E0?.crab ?? 0,
         tdAt: E0?.tdAt ?? Number.NaN,
+        tdSeen: E0?.tdSeen ?? false,
         phase: E0?.phase ?? null,
         gearT: E0?.gearT ?? null,
         gear: E0?.gear ?? Number.NaN,
@@ -678,8 +689,13 @@ function trafficNow(this: CameraController): TrafficCraft[] {
     // second and lowered over three — the derotation —, not dropped)
     const gs = Math.hypot(ve, vn);
     const gamma = gs > 1 ? laws.gamma : 0;
-    if (!gnd) Ez.tdAt = Number.NaN;
-    else if (!Number.isFinite(Ez.tdAt)) Ez.tdAt = dt < 1 && Ez.pitch > 0 ? now : now - DEROT.hold - DEROT.down;
+    if (!gnd) {
+      Ez.tdAt = Number.NaN;
+      Ez.tdSeen = false;
+    } else if (!Number.isFinite(Ez.tdAt)) {
+      Ez.tdSeen = dt < 1 && Ez.pitch > 0;
+      Ez.tdAt = Ez.tdSeen ? now : now - DEROT.hold - DEROT.down;
+    }
     const sinceTd = gnd ? now - Ez.tdAt : Number.NaN;
     const derot = gnd ? 1 - smooth((sinceTd - DEROT.hold) / DEROT.down) : 0;
     // (a take-off's rotation: on its roll, the nose raised from VR − 10 m/s to VR − 4 — the five seconds before the wheels leave, at its
@@ -782,10 +798,12 @@ function trafficNow(this: CameraController): TrafficCraft[] {
       alpha,
       pitch: gamma + alpha,
       sinceTd,
+      ...(gnd && Ez.tdSeen ? { touchedDown: true } : {}),
       phase: RP.phase,
       gear: Ez.gear,
       gearWanted: gearT,
-      runway: RP.rwy ? { key: RP.rwy.way.key, a: RP.rwy.a, c: RP.rwy.c, pull: RP.wLat } : null,
+      runway: RP.rwy ? { key: RP.rwy.way.key, a: RP.rwy.a, c: RP.rwy.c, pull: RP.wLat, way: RP.rwy.way } : null,
+      ...(T.hist[0] && T.hist[0].t > td ? { unheard: T.hist[0].t - td } : {}),
       landing: H.way && H.td !== undefined ? { way: H.way, td: H.td } : null,
     });
     if (audit) trafficAudit.publish({ ...audit, beforeRunway, runwayPlacement: RP, final: out.at(-1) });
@@ -1127,13 +1145,19 @@ export const CAST_OVER = 60;
 function trafficSounds(
   this: CameraController,
   view: CameraController = this,
+  eye: readonly number[] = [0, 0, 0],
 ): { at: [number, number, number]; n1: number; rev: number; vr: number }[] {
   const list = this.trafficNow();
   if (!list.length) return [];
   const E = earthView(view);
   if (!E) return [];
   const cam = (b: readonly number[]) => E.toCam(E.toHome(b as Vec3));
-  const d = (c: TrafficCraft) => Math.hypot(c.p[0]! - E.p0[0], c.p[1]! - E.p0[1], c.p[2]! - E.p0[2]);
+  // (from the eye — the renderer's: its place off E.p0 —, as the meshes are drawn; see trafficOverlay)
+  const fromEye = (c: TrafficCraft) => {
+    const q = cam([c.p[0]! - E.p0[0], c.p[1]! - E.p0[1], c.p[2]! - E.p0[2]]);
+    return [q[0] + eye[0]!, q[1] + eye[1]!, q[2] + eye[2]!] as [number, number, number];
+  };
+  const d = (c: TrafficCraft) => Math.hypot(...fromEye(c));
   // (the one the airport view films first)
   const filmed = airportState()?.current ?? airportState()?.filler ?? null;
   const rank = (c: TrafficCraft) => d(c) - (c.id === filmed ? 1e9 : 0);
@@ -1143,13 +1167,14 @@ function trafficSounds(
     .slice(0, 2)
     .map((c) => {
       const K = trafficPresented(c.id)?.pose ?? trafficAnimation(c, 0);
-      const r = [c.p[0]! - E.p0[0], c.p[1]! - E.p0[1], c.p[2]! - E.p0[2]];
-      const l = Math.hypot(r[0]!, r[1]!, r[2]!) || 1;
+      const at = fromEye(c);
+      const l = Math.hypot(...at) || 1;
+      const v = cam(c.v);
       return {
-        at: cam(r) as [number, number, number],
+        at,
         n1: K.n1,
         rev: K.rev,
-        vr: (c.v[0]! * r[0]! + c.v[1]! * r[1]! + c.v[2]! * r[2]!) / l,
+        vr: (v[0] * at[0] + v[1] * at[1] + v[2] * at[2]) / l,
       };
     });
 }
@@ -1235,6 +1260,8 @@ export interface TrafficMark {
   lights: { at: Vec3; colour: string; on: boolean; size: number }[];
   /** its object's radius [m] (half its length): the overlay's occlusion test (renderer.labelSeen) — none: 25 m */
   r?: number;
+  /** the airport view's tag over it (ui/airportui.ts tagOf — PLAN-AEROPORT-AAA AAA-3): drawn in place of the label */
+  tag?: AirportTag | null;
 }
 
 /** The overlay's aircraft lights' reach [m]: 80 km — from high up (the traffic's focus asked wider: traffic/focus.ts) up to
@@ -1251,7 +1278,12 @@ export function lightsReach(alt: number, airR?: number): number {
  * the white at its tail, the red beacon (a flash a second), the white strobes (two flashes each 1.2 s), its landing
  * lights under 3 000 m. `view`: the view's controller (a spectator's, else this one — the free camera with no craft too).
  */
-function trafficOverlay(this: CameraController, fmtAlt: (m: number) => string, view: CameraController = this): TrafficMark[] {
+function trafficOverlay(
+  this: CameraController,
+  fmtAlt: (m: number) => string,
+  view: CameraController = this,
+  eye: readonly number[] = [0, 0, 0],
+): TrafficMark[] {
   const list = this.trafficNow();
   if (!list.length) return [];
   const E = earthView(view);
@@ -1275,7 +1307,12 @@ function trafficOverlay(this: CameraController, fmtAlt: (m: number) => string, v
     list.find((c) => c.id === filmedId),
   )) {
     const rel = cam([c.p[0]! - E.p0[0], c.p[1]! - E.p0[1], c.p[2]! - E.p0[2]]);
-    const dist = Math.hypot(...rel);
+    // (seen from the eye — E.p0 is the view's frame's origin, the eye off it by `eye` on the camera's axes, as the renderer adds it to the
+    // meshes and the lamps (renderer.combatShips, the traffic lamps' pass): in the airport view 160 m off. Its distance and its lights'
+    // sectors from there — before 2 Dec 2026 from E.p0: the red and green lit as seen from the craft parked on the airport, not from the
+    // camera; a B752 lined up and filmed head-on showed neither, Sam saw the red « on the flank »)
+    const seen = [rel[0] + eye[0]!, rel[1] + eye[1]!, rel[2] + eye[2]!];
+    const dist = Math.hypot(...seen);
     const A = c.mesh ? attachmentScale(c.mesh, c.len, rigs.has(c.id)) : null;
     const at = (x: number, y: number, z: number): Vec3 => {
       const offset = attachmentOffset({ model: A?.model ?? "a320t", scale: 1, down: A?.down ?? 0 }, [-x, y, z], c.right, c.up, c.fwd);
@@ -1294,10 +1331,11 @@ function trafficOverlay(this: CameraController, fmtAlt: (m: number) => string, v
     const bcn = M ? M.beacon.map((x) => x * k) : [0, 1.5, 0];
     const lower = M ? M.lower.map((x) => x * k) : [0, -1, 0];
     const land = M ? M.landing.map((x) => x * k) : [0, -1, c.len / 2];
-    const observer = E.p0.map((x, i) => x - c.p[i]!);
+    // (the observer from the aircraft, on the camera's axes: the eye at the origin)
+    const observer = [-seen[0]!, -seen[1]!, -seen[2]!];
     const visible = trafficLightVisibility(
-      Math.atan2(dot(observer, c.right), dot(observer, c.fwd)) / D,
-      dot(observer, c.up) / (Math.hypot(...observer) || 1),
+      Math.atan2(dot(observer, cam(c.right)), dot(observer, cam(c.fwd))) / D,
+      dot(observer, cam(c.up)) / (Math.hypot(...observer) || 1),
     );
     const powered = c.phase !== "parked";
     // (the mesh's x is its left: the left wingtip's light red, the right's green)

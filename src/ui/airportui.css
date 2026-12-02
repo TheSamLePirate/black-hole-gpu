@@ -1,134 +1,213 @@
-/* Airport camera overlay: the game's amber HUD language, four edges around an unobstructed scene. */
+/* The airport view's overlay (PLAN-AEROPORT-AAA AAA-3): a broadcast's graphics around an unobstructed picture — the airport's identity
+   and the layers' toggles at the top, the flight's lower third at the bottom left, the movements' board at the bottom right, the
+   director's desk along the bottom. Two columns built once; each layer shown or not. */
 .airport-ui {
-  --au-line: rgba(232,239,248,.22);
-  position: fixed; inset: 76px 28px 34px; z-index: 41;
+  --au-line: rgba(232,239,248,.18);
+  --au-glass: linear-gradient(100deg,#070b12ee,#070b12b8);
+  --au-dim: #a9b4c3;
+  --tone-final: #6fe3a1; --tone-roll: #63c8ff; --tone-wait: #ffb35c; --tone-done: #9aa6b6; --tone-other: #c3b2ff;
+  --dock: 118px;
+  position: fixed; inset: 72px 24px 22px; z-index: 41;
   pointer-events: none; color: var(--text); font: 12px/1.4 var(--font);
-  text-shadow: 0 1px 5px #000; font-variant-numeric: tabular-nums;
+  text-shadow: 0 1px 4px #000c; font-variant-numeric: tabular-nums;
 }
+.airport-ui.au-nodock { --dock: 0px; }
 .airport-ui[hidden], .airport-ui [hidden] { display: none !important; }
-.airport-ui > * { pointer-events: auto; }
 .airport-ui button, .airport-ui select { font: inherit; color: inherit; cursor: pointer; }
 .airport-ui button { border: 0; border-radius: 0; background: transparent; padding: 7px 9px; }
-.airport-ui button:hover { background: #ffffff0d; color: #fff; }
-.airport-ui button:focus-visible, .airport-ui select:focus-visible, .airport-ui summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
-.airport-ui .au-head { position: absolute; top: 0; left: 0; display: flex; align-items: center; gap: 8px; width: 330px; padding: 0 0 12px; border-bottom: 1px solid var(--au-line); }
-.airport-ui .au-title { flex: 1; display: flex; flex-direction: column; }
-.airport-ui .au-eyebrow { color: var(--accent); font: 10px var(--mono); letter-spacing: .16em; margin-bottom: 8px; }
+.airport-ui button:hover { background: #ffffff10; color: #fff; }
+.airport-ui button:focus-visible, .airport-ui select:focus-visible, .airport-ui summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.airport-ui button:disabled { opacity: .35; cursor: default; }
+
+/* ---- columns */
+.airport-ui .au-col { position: absolute; top: 0; bottom: calc(var(--dock) + 14px); display: flex; flex-direction: column; gap: 10px; min-height: 0; }
+.airport-ui .au-col > * { pointer-events: auto; min-height: 0; }
+.airport-ui .au-left { left: 0; width: 410px; }
+.airport-ui .au-right { right: 0; width: 392px; }
+.airport-ui .au-slot-strap { margin-top: auto; display: flex; flex-direction: column; }
+.airport-ui .au-slot-board { margin-top: auto; display: flex; flex-direction: column; flex-shrink: 1; }
+.airport-ui .au-slot-weather, .airport-ui .au-slot-radio { flex-shrink: 0; }
+.airport-ui .au-label { font: 10px var(--mono); letter-spacing: .16em; text-transform: uppercase; color: var(--accent); margin-bottom: 8px; }
+.airport-ui .au-none { padding: 10px 4px; color: #9ba5b4; font-size: 11px; }
+
+/* ---- identity */
+.airport-ui .au-head { position: relative; display: grid; grid-template-columns: 1fr auto; gap: 0 8px; padding-bottom: 10px; border-bottom: 1px solid var(--au-line); }
+.airport-ui .au-eyebrow { grid-column: 1 / -1; display: flex; gap: 10px; align-items: center; font: 10px var(--mono); letter-spacing: .16em; color: var(--accent); }
+.airport-ui .au-live { display: inline-flex; align-items: center; gap: 6px; color: #ff6b5f; font-weight: 600; }
+.airport-ui .au-live::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #ff4b3e; box-shadow: 0 0 8px #ff4b3e; animation: au-pulse 1.6s ease-in-out infinite; }
+@keyframes au-pulse { 50% { opacity: .35; } }
+.airport-ui .au-delay { color: var(--au-dim); letter-spacing: .08em; cursor: help; }
+.airport-ui .au-title { display: flex; flex-direction: column; margin-top: 6px; }
 .airport-ui .au-title b { font: 500 40px/1 var(--hud-font, var(--font)); letter-spacing: .06em; }
-.airport-ui .au-title > span { margin-top: 8px; color: #d1d8e3; font-size: 11px; }
-.airport-ui .au-icon { align-self: flex-start; font-size: 20px; min-width: 32px; }
-.airport-ui .au-clock { position: absolute; top: 121px; left: 0; display: flex; align-items: baseline; gap: 12px; }
+.airport-ui .au-title > span { margin-top: 6px; color: #d1d8e3; font-size: 11px; }
+.airport-ui .au-icon { position: absolute; top: -6px; right: 0; font-size: 20px; min-width: 32px; }
+.airport-ui .au-head-row { grid-column: 1 / -1; display: flex; align-items: center; gap: 12px; margin-top: 10px; flex-wrap: wrap; }
+.airport-ui .au-clock { display: flex; align-items: baseline; gap: 8px; }
 .airport-ui .au-clock b { font: 16px var(--mono); letter-spacing: .04em; }
-.airport-ui .au-clock small { font: 10px var(--mono); color: #b7c1cf; }
-.airport-ui .au-weather { position: absolute; top: 0; right: 0; width: 286px; padding: 10px 0 12px 16px; border-left: 1px solid var(--au-line); background: linear-gradient(90deg,#090d14a8,#090d1438); }
-.airport-ui .au-label { font: 10px var(--mono); letter-spacing: .16em; text-transform: uppercase; color: var(--accent); margin-bottom: 10px; }
+.airport-ui .au-clock small { font: 10px var(--mono); color: var(--au-dim); }
+.airport-ui .au-wx-chip { display: inline-flex; align-items: center; gap: 7px; padding: 4px 9px 4px 6px; border: 1px solid var(--au-line); border-radius: 999px; font: 10px var(--mono); color: #d6dde7; background: #070b1288; }
+.airport-ui .au-wx-chip.on { border-color: var(--accent); color: var(--accent); }
+.airport-ui .au-wx-icon { display: inline-block; width: 20px; height: 17px; }
+.airport-ui .au-wx-icon svg { width: 100%; height: 100%; display: block; }
+
+/* ---- the layers' toggles */
+.airport-ui .au-rail { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; }
+.airport-ui .au-toggle { font: 10px var(--mono); letter-spacing: .04em; color: #b4bdcb; padding: 5px 9px; border: 1px solid var(--au-line); border-radius: 999px; background: #070b1288; }
+.airport-ui .au-toggle.on { color: #0b0f16; background: var(--accent); border-color: var(--accent); text-shadow: none; }
+.airport-ui .au-toggle.on:hover { background: #ffc47e; color: #0b0f16; }
+.airport-ui .au-clean.on { background: #fff; border-color: #fff; }
+.airport-ui .au-rail-sep { width: 1px; background: var(--au-line); margin: 3px 2px; }
+
+/* ---- weather */
+.airport-ui .au-weather { padding: 10px 12px 12px 14px; border-left: 2px solid var(--accent); background: var(--au-glass); }
 .airport-ui .au-seg { display: flex; flex-wrap: wrap; gap: 2px; }
 .airport-ui .au-seg button { font: 10px var(--mono); color: #b4bdcb; border-bottom: 1px solid transparent; padding: 7px 9px; }
 .airport-ui .au-seg button.on { color: var(--accent); border-bottom-color: var(--accent); background: #ffb35c0b; }
 .airport-ui .au-select { border: 0; border-bottom: 1px solid var(--au-line); background: #111722; padding: 6px 8px; margin-top: 8px; width: 100%; font: 11px var(--mono); color-scheme: dark; }
-.airport-ui .au-weather-graphic { display: grid; grid-template-columns: 52px 56px 1fr; gap: 10px; align-items: center; margin: 16px 0 12px; }
+.airport-ui .au-weather-graphic { display: grid; grid-template-columns: 52px 56px 1fr; gap: 10px; align-items: center; margin: 14px 0 10px; }
 .airport-ui .au-compass { width: 50px; height: 50px; border: 1px solid #ffffff50; border-radius: 50%; position: relative; display: grid; place-items: center; }
 .airport-ui .au-compass span { position: absolute; top: -7px; font: 9px var(--mono); color: var(--accent); background: #111722; padding: 0 3px; }
 .airport-ui .au-compass b { font-size: 29px; font-weight: 300; color: var(--accent); }
 .airport-ui .au-sky { display: flex; flex-direction: column; align-items: center; font-size: 9px; color: #bac4d2; }
 .airport-ui .au-weather-symbol { display: block; width: 42px; height: 36px; color: #e4e9f0; }
-.airport-ui .au-weather-symbol svg { width: 100%; height: 100%; }
+.airport-ui .au-weather-symbol .au-wx-icon { width: 100%; height: 100%; }
 .airport-ui .au-weather-facts { display: flex; flex-direction: column; gap: 4px; font: 10px var(--mono); }
 .airport-ui .au-weather-facts b { font-weight: 500; color: var(--accent); }
 .airport-ui summary { cursor: pointer; font: 10px var(--mono); letter-spacing: .06em; color: #b7c1cf; }
 .airport-ui .au-weather-details { font-size: 10px; max-width: 100%; overflow-wrap: anywhere; }
-.airport-ui .au-metar { padding-top: 10px; font-family: var(--mono); }
-.airport-ui .au-card { position: absolute; bottom: 46px; left: 0; width: 390px; max-height: 48%; overflow-y: auto; scrollbar-width: thin; padding: 14px 20px 12px 14px; border-left: 2px solid var(--accent); background: linear-gradient(90deg,#090d14e8,#090d1490 75%,transparent); }
-.airport-ui .au-card-title { font: 500 32px/1.2 var(--hud-font, var(--font)); letter-spacing: .025em; }
-.airport-ui .au-card-sub { margin-top: 5px; color: #b8c3d1; font: 11px var(--mono); }
-.airport-ui .au-telemetry { display: flex; gap: 24px; margin: 20px 0 14px; }
-.airport-ui .au-telemetry > div { display: flex; flex-direction: column; gap: 6px; }
-.airport-ui .au-telemetry small { font: 9px var(--mono); text-transform: uppercase; letter-spacing: .08em; color: #aeb9c8; }
+.airport-ui .au-metar { padding-top: 8px; font-family: var(--mono); }
+
+/* ---- radio */
+.airport-ui .au-radio { font-size: 11px; padding: 9px 12px 10px 14px; border-left: 2px solid #dfba8c; background: var(--au-glass); }
+.airport-ui .au-radio .au-label { color: #dfba8c; margin-bottom: 4px; }
+.airport-ui .au-radio-line { margin-top: 4px; color: #c9d2de; line-height: 1.35; }
+.airport-ui .au-radio-line.tower { color: #f0cf9f; }
+.airport-ui .au-radio-line.pilot::before { content: "✈ "; color: #8fa0b6; }
+.airport-ui .au-radio-line.tower::before { content: "TWR "; font: 9px var(--mono); color: #dfba8c; }
+
+/* ---- the board */
+.airport-ui .au-traffic { display: flex; flex-direction: column; min-height: 0; max-height: 100%; background: var(--au-glass); border-top: 2px solid var(--accent); }
+.airport-ui .au-traffic-tabs { display: flex; border-bottom: 1px solid var(--au-line); flex-shrink: 0; }
+.airport-ui .au-traffic-tabs button { flex: 1; display: flex; align-items: baseline; justify-content: space-between; gap: 6px; font: 9px var(--mono); letter-spacing: .1em; text-transform: uppercase; color: #aeb9c8; padding: 9px 10px; border-bottom: 2px solid transparent; }
+.airport-ui .au-traffic-tabs button b { font: 500 14px var(--mono); color: #e7ecf3; }
+.airport-ui .au-traffic-tabs button.on { color: var(--accent); border-bottom-color: var(--accent); background: #ffb35c0d; }
+.airport-ui .au-list { overflow-y: auto; scrollbar-width: thin; min-height: 0; }
+.airport-ui .au-row { position: relative; display: grid; grid-template-columns: 4px minmax(0,1fr) 34px 96px 46px; align-items: center; width: 100%; text-align: left; gap: 9px; padding: 7px 10px 7px 8px; border-bottom: 1px solid #ffffff0b; }
+.airport-ui .au-sw { align-self: stretch; border-radius: 2px; }
+.airport-ui .au-id { display: flex; flex-direction: column; min-width: 0; }
+.airport-ui .au-id b { font: 500 13px var(--mono); letter-spacing: .03em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.airport-ui .au-id small { font-size: 10px; color: var(--au-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.airport-ui .au-rwy { font: 10px var(--mono); color: #d6dde7; text-align: center; border: 1px solid var(--au-line); padding: 1px 0; }
+.airport-ui .au-rwy:empty { border: 0; }
+.airport-ui .au-eta { text-align: right; font: 12px var(--mono); }
+.airport-ui .au-row.on { background: linear-gradient(90deg,#ffb35c24,#ffb35c08); }
+.airport-ui .au-row.pin { box-shadow: inset -2px 0 0 var(--accent); }
+.airport-ui .au-onair { position: absolute; right: 10px; top: 2px; font: 8px var(--mono); letter-spacing: .12em; color: #ff6b5f; }
+.airport-ui .au-row.on .au-eta { margin-top: 8px; }
+
+/* ---- status chips (board, strap) */
+.airport-ui .au-chip { --c: var(--tone-other); display: inline-block; justify-self: start; font: 600 9px var(--mono); letter-spacing: .08em; color: var(--c); border: 1px solid color-mix(in srgb, var(--c) 55%, transparent); background: color-mix(in srgb, var(--c) 14%, transparent); padding: 2px 6px; border-radius: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; text-shadow: none; }
+.airport-ui .tone-final { --c: var(--tone-final); }
+.airport-ui .tone-roll { --c: var(--tone-roll); }
+.airport-ui .tone-wait { --c: var(--tone-wait); }
+.airport-ui .tone-done { --c: var(--tone-done); }
+.airport-ui .tone-other { --c: var(--tone-other); }
+
+/* ---- the plan */
+.airport-ui .au-map { position: static; width: 100%; flex-shrink: 0; background: var(--au-glass); border-left: 1px solid var(--au-line); border-top: 1px solid var(--au-line); }
+.airport-ui .au-map-head { display: flex; align-items: center; border-bottom: 1px solid var(--au-line); }
+.airport-ui .au-map-head span { flex: 1; padding-left: 10px; color: var(--accent); font: 9px var(--mono); letter-spacing: .12em; }
+.airport-ui .au-map-head button { padding: 6px; font: 11px var(--mono); }
+.airport-ui .au-map-head button[aria-pressed=true] { color: var(--accent); background: #ffb35c15; }
+.airport-ui .au-map canvas { display: block; width: 100%; height: 190px; touch-action: none; cursor: crosshair; }
+.airport-ui .au-map > small { display: block; padding: 4px 9px 7px; font: 8px var(--mono); color: #aeb9c8; }
+
+/* ---- the flight's lower third */
+.airport-ui .au-card { --airline: var(--accent); --c: var(--tone-other); position: relative; box-sizing: border-box; overflow-y: auto; scrollbar-width: thin; min-height: 0;
+  padding: 12px 16px 10px 20px; background: var(--au-glass); border-top: 1px solid var(--au-line); }
+.airport-ui .au-card::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 6px; background: var(--airline); box-shadow: 0 0 18px color-mix(in srgb, var(--airline) 50%, transparent); }
+.airport-ui .au-strap-top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font: 10px var(--mono); letter-spacing: .1em; color: var(--au-dim); }
+.airport-ui .au-movement { color: #d6dde7; }
+.airport-ui .au-src { margin-left: auto; font: 9px var(--mono); letter-spacing: .08em; color: #9fd8ff; cursor: help; }
+.airport-ui .au-src.reconstructed { color: #6fe3a1; }
+.airport-ui .au-src.synthetic { color: #c3b2ff; }
+.airport-ui .au-pinned { font: 9px var(--mono); color: #0b0f16; background: var(--accent); padding: 1px 5px; text-shadow: none; }
+.airport-ui .au-strap-main { display: flex; align-items: flex-end; gap: 14px; margin-top: 6px; }
+.airport-ui .au-ident { flex: 1; min-width: 0; }
+.airport-ui .au-card-title { font: 500 32px/1.1 var(--hud-font, var(--font)); letter-spacing: .03em; }
+.airport-ui .au-card-sub { margin-top: 3px; color: #c8d1dd; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.airport-ui .au-brands { margin-top: 2px; font: 9px var(--mono); color: var(--au-dim); letter-spacing: .04em; }
+.airport-ui .au-count { display: flex; flex-direction: column; align-items: flex-end; }
+.airport-ui .au-count small { font: 9px var(--mono); letter-spacing: .1em; color: var(--au-dim); white-space: nowrap; }
+.airport-ui .au-count b { font: 500 30px/1 var(--mono); color: var(--c); }
+.airport-ui .au-card.tone-final { --c: var(--tone-final); } .airport-ui .au-card.tone-roll { --c: var(--tone-roll); }
+.airport-ui .au-card.tone-wait { --c: var(--tone-wait); } .airport-ui .au-card.tone-done { --c: var(--tone-done); }
+.airport-ui .au-steps { --n: 4; list-style: none; display: grid; grid-template-columns: repeat(var(--n), 1fr); margin: 12px 0 4px; padding: 0; counter-reset: s; }
+.airport-ui .au-steps li { position: relative; padding-top: 11px; font: 9px var(--mono); letter-spacing: .04em; color: #7f8a9a; text-align: center; white-space: nowrap; }
+.airport-ui .au-steps li::before { content: ""; position: absolute; top: 3px; left: 0; right: 0; height: 2px; background: #ffffff22; }
+.airport-ui .au-steps li::after { content: ""; position: absolute; top: 0; left: calc(50% - 4px); width: 8px; height: 8px; border-radius: 50%; background: #2a3240; border: 1px solid #ffffff40; box-sizing: border-box; }
+.airport-ui .au-steps li.done { color: #c4ccd8; }
+.airport-ui .au-steps li.done::before, .airport-ui .au-steps li.now::before { background: var(--c); }
+.airport-ui .au-steps li.done::after { background: var(--c); border-color: var(--c); }
+.airport-ui .au-steps li.now { color: var(--c); font-weight: 600; }
+.airport-ui .au-steps li.now::after { background: #070b12; border: 2px solid var(--c); box-shadow: 0 0 10px var(--c); }
+.airport-ui .au-telemetry { display: flex; gap: 22px; margin: 10px 0 6px; }
+.airport-ui .au-telemetry > div { display: flex; flex-direction: column; gap: 3px; }
+.airport-ui .au-telemetry small { font: 9px var(--mono); text-transform: uppercase; letter-spacing: .08em; color: var(--au-dim); }
 .airport-ui .au-telemetry strong { font: 18px var(--mono); font-weight: 400; white-space: nowrap; }
-.airport-ui .au-facts { display: grid; grid-template-columns: 1fr auto; gap: 7px 18px; margin: 14px 0 0; font-size: 11px; }
+.airport-ui .au-more { display: flex; flex-wrap: wrap; gap: 4px 14px; font: 11px var(--mono); color: #d6dde7; }
+.airport-ui .au-more small { font-size: 8px; letter-spacing: .1em; color: var(--au-dim); margin-right: 5px; }
+.airport-ui .au-configuration { display: flex; flex-direction: column; gap: 2px; margin-top: 8px; font: 10px var(--mono); line-height: 1.2; }
+.airport-ui .au-configuration small { color: #aeb9c8; font-size: 8px; }
+.airport-ui .au-events { list-style: none; margin: 6px 0 0; padding: 0 0 0 9px; border-left: 1px solid var(--accent); font: 10px var(--mono); line-height: 1.2; }
+.airport-ui .au-events li { display: flex; justify-content: space-between; gap: 10px; padding: 2px 0; }
+.airport-ui .au-events small { color: #aeb9c8; }
+.airport-ui .au-flight-details { margin-top: 8px; }
+.airport-ui .au-facts { display: grid; grid-template-columns: 1fr auto; gap: 6px 18px; margin: 10px 0 0; font-size: 11px; }
 .airport-ui .au-facts dt { color: #aeb9c8; } .airport-ui .au-facts dd { margin: 0; font-family: var(--mono); text-align: right; }
-.airport-ui .au-traffic { position: absolute; right: 0; bottom: 46px; width: 322px; max-height: 40%; overflow-y: auto; scrollbar-width: thin; background: linear-gradient(270deg,#090d14cb,#090d1480); padding: 12px 0 10px 12px; border-top: 1px solid var(--au-line); }
-.airport-ui .au-traffic-tabs { display: flex; border-bottom: 1px solid var(--au-line); margin-bottom: 8px; }
-.airport-ui .au-traffic-tabs button { flex: 1; font: 9px var(--mono); padding: 8px 4px; text-align: left; border-bottom: 1px solid transparent; }
-.airport-ui .au-traffic-tabs button.on { color: var(--accent); border-bottom-color: var(--accent); }
-.airport-ui .au-list > .au-label { display: none; }
-.airport-ui .au-row { display: grid; grid-template-columns: 1fr 70px 64px; align-items: baseline; width: 100%; text-align: left; gap: 8px; padding: 8px 6px; border-left: 2px solid transparent; }
-.airport-ui .au-row b { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.airport-ui .au-sub { font: 10px var(--mono); color: #aeb9c8; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.airport-ui .au-eta { text-align: right; font: 10px var(--mono); }
-.airport-ui .au-row.on, .airport-ui .au-row.pin { border-left-color: var(--accent); background: #ffb35c10; }
-.airport-ui .au-none { padding: 14px 6px; color: #9ba5b4; font-size: 11px; }
-.airport-ui .au-radio { font-size: 10px; padding-bottom: 12px; margin-bottom: 10px; border-bottom: 1px solid var(--au-line); }
-.airport-ui .au-radio-line { margin-top: 5px; color: #bdc7d4; } .airport-ui .au-radio-line.tower { color: #dfba8c; }
-/* Persistent production desk: all twelve modes remain one click away. */
-.airport-ui .au-director { position: absolute; bottom: 0; left: 0; right: 0; padding: 12px 14px 8px; border-top: 1px solid #ffb35c70; background: linear-gradient(0deg,#090d14f0,#090d14c0); }
+.airport-ui .au-waiting .au-strap-top { color: var(--accent); }
+.airport-ui .au-reconstruction { color: #6fe3a1; font-size: 11px; vertical-align: middle; margin-left: 8px; text-shadow: 0 0 8px #6fe3a144; }
+
+/* ---- the director's desk */
+.airport-ui .au-director { position: absolute; bottom: 0; left: 0; right: 0; pointer-events: auto; padding: 10px 14px 6px; border-top: 1px solid #ffb35c70; background: linear-gradient(0deg,#070b12f0,#070b12c0); }
 .airport-ui .au-dock-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
 .airport-ui .au-dock-head .au-label { margin: 0; }
 .airport-ui .au-shot-status { font: 10px var(--mono); color: #b4bdcb; }
-.airport-ui .au-camera-modes { display: flex; align-items: stretch; gap: 16px; margin-top: 10px; }
+.airport-ui .au-camera-modes { display: flex; align-items: stretch; gap: 16px; margin-top: 8px; }
 .airport-ui .au-camera-modes > .au-seg:first-child { flex-shrink: 0; border-right: 1px solid var(--au-line); padding-right: 16px; }
-.airport-ui .au-camera-modes .au-seg button { min-height: 32px; padding: 7px 11px; }
-.airport-ui .au-dock-actions { display: flex; flex-wrap: wrap; gap: 4px; border-top: 1px solid #ffffff12; margin-top: 9px; padding-top: 5px; }
+.airport-ui .au-camera-modes .au-seg button { min-height: 30px; padding: 6px 10px; }
+.airport-ui .au-dock-actions { display: flex; flex-wrap: wrap; gap: 4px; border-top: 1px solid #ffffff12; margin-top: 7px; padding-top: 4px; }
 .airport-ui .au-btn { color: #bcc6d3; font: 10px var(--mono); border-right: 1px solid var(--au-line); }
-.airport-ui button:disabled { opacity: .35; cursor: default; }
 .airport-ui .au-btn[aria-pressed=true] { color: var(--accent); }
-.airport-ui .au-card, .airport-ui .au-traffic { bottom: 144px; }
-@media (min-width: 901px) and (max-width: 1350px) { .airport-ui .au-card, .airport-ui .au-traffic { bottom: 176px; } }
-@media (min-width: 621px) and (max-width: 900px) { .airport-ui .au-card, .airport-ui .au-traffic { bottom: 218px; max-height: 30%; } }
+
 body.airport-mode .airport-caption { display: none; } /* one flight identity, owned by this overlay */
-body.topbar-hidden .airport-ui { top: 28px; }
-.airport-ui.au-folded .au-weather { display: none; }
-@media (max-width: 900px) {
-  .airport-ui { inset: 64px 16px 24px; }
-  .airport-ui .au-head { width: 250px; } .airport-ui .au-title b { font-size: 30px; }
-  .airport-ui .au-weather { width: 250px; }
-  .airport-ui .au-card { width: 320px; } .airport-ui .au-telemetry { gap: 16px; }
-  .airport-ui .au-telemetry strong { font-size: 14px; }
-  .airport-ui .au-traffic { width: 260px; }
-}
-@media (max-width: 620px) {
-  .airport-ui { overflow-y: auto; pointer-events: auto; }
-  .airport-ui .au-head { position: relative; width: auto; }
-  .airport-ui .au-clock { position: static; margin: 12px 0; }
-  .airport-ui .au-weather, .airport-ui .au-card, .airport-ui .au-traffic, .airport-ui .au-director { position: static; width: auto; max-height: none; margin-top: 18px; }
-  .airport-ui .au-weather { padding: 10px; } .airport-ui .au-card { margin-top: 26px; }
-}
-
-@media (max-width: 620px) { .airport-ui .au-camera-modes { flex-direction: column; gap: 8px; } .airport-ui .au-camera-modes > .au-seg:first-child { border-right: 0; padding: 0; } .airport-ui .au-dock-head { flex-wrap: wrap; } }
-
 body.airport-mode #cam-pop { z-index: 42; }
+body.topbar-hidden .airport-ui { top: 24px; }
 
-.airport-ui .au-content { display: contents; }
-.airport-ui .au-content > * { pointer-events: auto; }
-.airport-ui .au-reconstruction { color: #6fe3a1; font-size: 11px; vertical-align: middle; margin-left: 8px; text-shadow: 0 0 8px #6fe3a144; }
-.airport-transition { position: fixed; inset: 0; z-index: 49; background: #000; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; pointer-events: none; color: var(--text); }
+/* ---- the change of flight */
+.airport-transition { --airline: var(--accent); position: fixed; inset: 0; z-index: 49; background: #000; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; pointer-events: none; color: var(--text); }
 .airport-transition[hidden] { display: none; }
 .airport-transition small { color: var(--accent); font: 11px var(--mono); letter-spacing: .25em; }
-.airport-transition strong { font: 500 clamp(28px,5vw,64px) var(--hud-font,var(--font)); letter-spacing: .05em; }
+.airport-transition strong { font: 500 clamp(28px,5vw,64px) var(--hud-font,var(--font)); letter-spacing: .05em; padding-bottom: 10px; border-bottom: 4px solid var(--airline); }
 .airport-transition span { font: 13px var(--mono); color: var(--dim); }
 .airport-transition.playing { animation: airport-flight-change 1.1s both; }
 @keyframes airport-flight-change { 0% { opacity: 0; } 18%, 70% { opacity: 1; } 100% { opacity: 0; } }
-/* The airport diagram is an instrument of the HUD, retained across telemetry rebuilds. */
-.airport-ui .au-map { position:absolute; top:150px; left:0; width:330px; background:linear-gradient(100deg,#090d14e8,#090d1490); border-left:1px solid var(--au-line); border-top:1px solid var(--au-line); }
-.airport-ui .au-map-head { display:flex; align-items:center; border-bottom:1px solid var(--au-line); }
-.airport-ui .au-map-head span { flex:1; padding-left:10px; color:var(--accent); font:9px var(--mono); letter-spacing:.12em; }
-.airport-ui .au-map-head button { padding:6px; font:11px var(--mono); }
-.airport-ui .au-map-head button[aria-pressed=true] { color:var(--accent); background:#ffb35c15; }
-.airport-ui .au-map canvas { display:block; width:100%; height:190px; touch-action:none; cursor:crosshair; }
-.airport-ui .au-map > small { display:block; padding:4px 9px 7px; font:8px var(--mono); color:#aeb9c8; }
-.airport-ui .au-configuration { display:flex; flex-direction:column; gap:5px; margin-top:12px; font:10px var(--mono); }
-.airport-ui .au-configuration small { color:#aeb9c8; font-size:9px; }
-.airport-ui .au-events { list-style:none; margin:8px 0 0; padding:0 0 0 9px; border-left:1px solid var(--accent); font:10px var(--mono); }
-.airport-ui .au-events li { display:flex; justify-content:space-between; gap:10px; padding:3px 0; }
-.airport-ui .au-events small { color:#aeb9c8; }
-@media (max-height:780px), (max-width:1000px) { .airport-ui .au-map { top:125px; width:260px; } .airport-ui .au-map canvas { height:150px; } }
-@media (max-width:620px) { .airport-ui .au-map { position:relative; top:auto; width:100%; margin:8px 0; } }
 
-.airport-ui .au-card { box-sizing:border-box; }
-/* Keep primary flight figures above the action journal in the compact instrument. */
-.airport-ui .au-card-title { font-size:28px; }
-.airport-ui .au-telemetry { margin:10px 0 8px; }
-.airport-ui .au-configuration { margin-top:8px; gap:3px; line-height:1.2; }
-.airport-ui .au-configuration small { font-size:8px; }
-.airport-ui .au-events { margin-top:6px; line-height:1.2; }
-.airport-ui .au-events li { padding:2px 0; }
+/* ---- smaller screens */
+@media (min-width: 621px) and (max-width: 1350px) { .airport-ui { --dock: 150px; } .airport-ui.au-nodock { --dock: 0px; } }
+@media (max-height: 820px), (max-width: 1100px) {
+  .airport-ui .au-left { width: 350px; } .airport-ui .au-right { width: 340px; }
+  .airport-ui .au-map canvas { height: 140px; }
+  .airport-ui .au-title b { font-size: 30px; }
+  .airport-ui .au-card-title { font-size: 26px; } .airport-ui .au-count b { font-size: 24px; }
+}
+@media (min-width: 621px) and (max-width: 900px) { .airport-ui { --dock: 210px; } .airport-ui.au-nodock { --dock: 0px; } .airport-ui .au-left { width: 300px; } .airport-ui .au-right { width: 290px; } }
+@media (max-width: 620px) {
+  .airport-ui { inset: 60px 12px 16px; overflow-y: auto; pointer-events: auto; }
+  .airport-ui .au-col, .airport-ui .au-director { position: static; width: auto; }
+  .airport-ui .au-right { margin-top: 12px; }
+  .airport-ui .au-rail { justify-content: flex-start; }
+  .airport-ui .au-camera-modes { flex-direction: column; gap: 8px; }
+  .airport-ui .au-camera-modes > .au-seg:first-child { border-right: 0; padding: 0; }
+  .airport-ui .au-dock-head { flex-wrap: wrap; }
+}

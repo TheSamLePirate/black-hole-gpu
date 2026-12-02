@@ -32,14 +32,15 @@ export const ATTACHMENTS = {
     nav: MESH.a320t.tip,
     tail: MESH.a320t.tail,
     beacon: MESH.a320t.beacon,
-    lower: [0, -1.9, 1.5],
+    lower: [0, -1.76, 1.5],
     landing: MESH.a320t.landing,
   },
   crj900: {
-    tip: [11.6, -1.85, -4.97],
+    // (along its dihedral: the root at −1.85, the tip at −0.27 — measured on the mesh, 2 Dec 2026)
+    tip: [11.5, -0.25, -4.75],
     root: [2.5, -1.846, -0.038],
-    sheetEnd: [10, -1.804, -3.387],
-    flap: [8, -2.0, -3.69],
+    sheetEnd: [10, -0.5, -3.387],
+    flap: [8, -0.85, -3.69],
     inlet: [2.251, -0.263, -7.651],
     exhaust: [2.319, -0.433, -11.547],
     nose: [0, -3.81, 16.172],
@@ -47,7 +48,7 @@ export const ATTACHMENTS = {
     nav: MESH.crj900.tip,
     tail: MESH.crj900.tail,
     beacon: MESH.crj900.beacon,
-    lower: [0, -2.386, 8.247],
+    lower: [0, -0.9, 8.247],
     landing: MESH.crj900.landing,
   },
 } as const;

@@ -4,11 +4,15 @@ struct Lamp { at:vec4f, colour:vec4f }
 @group(0) @binding(1) var<storage,read> lamps:array<Lamp>;
 @group(0) @binding(2) var<storage,read> depth:array<f32>;
 struct Out { @builtin(position) clip:vec4f, @location(0) uv:vec2f, @location(1) @interpolate(flat) index:u32 }
+// A lamp hidden only behind something else — the fuselage, the other wing, a building —, never by the skin it sits on: a wingtip's lamp
+// lies on its rounded leading edge, the depth read at a reduced resolution and its precision falling with the distance put that edge
+// in front of it by a few decimetres. With 8 cm the lamps came and went with the view — the head-on view showed neither the red nor
+// the green, Sam saw the red « on the flank » (2 Dec 2026). 0.6 m, and 0.4 % of the distance beyond 150 m.
 fn hidden(pixel:vec2f,distance:f32)->bool {
   if(any(pixel<vec2f(0.0))||any(pixel>=P.proj.zw)) {return true;}
   let q=vec2u(pixel/P.proj.zw*P.depthSize.xy);
   let z=depth[q.y*u32(P.depthSize.x)+q.x]*P.scale.x;
-  return z>0.0 && z<distance-0.08;
+  return z>0.0 && z<distance-max(0.6,0.004*distance);
 }
 @vertex fn vs(@builtin(vertex_index) vi:u32,@builtin(instance_index) ii:u32)->Out {
   let corner=array<vec2f,6>(vec2f(-1,-1),vec2f(1,-1),vec2f(-1,1),vec2f(-1,1),vec2f(1,-1),vec2f(1,1))[vi];

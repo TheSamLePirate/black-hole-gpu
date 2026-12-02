@@ -87,6 +87,9 @@ export const ARRIVALS = {
   done: 45,
 } as const;
 
+/** a sequence's subject seen the other way this long [s]: relabelled */
+export const FLIP = 2;
+
 /** Ownership of one observed movement, independent of runway queue membership and changing ETA estimates.
  * Turning onto a taxiway or into the departure SID must not silently end the film. Times use the view clock. */
 export class AirportSequence {
@@ -97,6 +100,8 @@ export class AirportSequence {
   private taxi = 0;
   private rolling = false;
   private goAround = 0;
+  /** the movements list holding its subject the other way only, this long [s] (D10: relabelled after FLIP) */
+  private flip = 0;
   constructor(movement: Arrival) {
     this.movement = movement;
   }
@@ -116,6 +121,25 @@ export class AirportSequence {
     const c = all.find((x) => x.id === old.c.id);
     if (!c) return undefined;
     const live = queue.find((x) => x.c.id === c.id && !!x.dep === !!old.dep);
+    // (its sense told again — an arrival taken for a departure, or the other way —, steadily: the movement relabelled, its repertoire the
+    // right one from the next shot. Before 2 Dec 2026 a sequence kept the sense it began with: DAL2691, rolling out at KATL, filmed in
+    // Rotation and Montée initiale)
+    // Only on evidence in the air — an arrival told by its sink on a final, a departure by its climb —: on the ground a take-off roll read a
+    // moment as a landing's rollout relabelled DAL1004 an « arrival » at KATL, its strap « FINAL 0:00 » through its climb (2 Dec 2026).
+    const vu = dot(c.v, old.way.up);
+    const other = live
+      ? undefined
+      : queue.find((x) => x.c.id === c.id && !!x.dep !== !!old.dep && !c.gnd && (x.dep ? vu > 2 : vu < -1.5 && c.over < 600));
+    this.flip = other ? this.flip + dt : 0;
+    if (other && this.flip >= FLIP) {
+      this.flip = 0;
+      this.rolling = !!other.dep && c.gnd && Math.hypot(...c.v) > 25;
+      this.ground = !other.dep && c.gnd ? Math.max(0, -other.eta) : 0;
+      this.airborne = other.dep && !c.gnd ? Math.max(0, -other.eta) : 0;
+      this.stopped = this.taxi = this.goAround = 0;
+      this.movement = other;
+      return other;
+    }
     const q = sub(c.p, old.way.o);
     const a = dot(q, old.way.d),
       cr = dot(q, old.way.r),
@@ -291,10 +315,10 @@ export function placeOn(W: RunwayWay): Place {
 export function arrivalsOf(list: readonly TrafficCraft[], ways: readonly RunwayWay[], now: number): Arrival[] {
   const out: Arrival[] = [];
   for (const c of list) {
-    if (c.phase === "takeoff" || c.phase === "climb") continue;
+    if (c.phase === "takeoff" || c.phase === "climb" || c.unheard) continue;
     const speed = Math.hypot(...c.v);
     let best: Arrival | null = null;
-    for (const W of ways) {
+    for (const W of waysFor(c, ways)) {
       const q = sub(c.p, W.o);
       const a = dot(q, W.d),
         cr = dot(q, W.r);
@@ -309,7 +333,9 @@ export function arrivalsOf(list: readonly TrafficCraft[], ways: readonly RunwayW
       if (c.gnd) {
         if (a < -100 || Math.abs(cr) > 60 || speed < 8) continue;
         // (a rollout only: touched down not long ago, or in its landing's phase — a take-off's roll is a departure's, 26 Nov 2026)
-        if (!(c.sinceTd < 120) && c.phase !== "landing") continue;
+        // (its sinceTd a landing's only when its touchdown was seen — first drawn on the ground it counts from then: DAL1004 lining up at
+        // KATL listed as an arrival « vacating », 2 Dec 2026)
+        if (!(c.touchedDown && c.sinceTd < 120) && c.phase !== "landing") continue;
         eta = Number.isFinite(c.sinceTd) ? -c.sinceTd : -ARRIVALS.done;
       } else {
         if (Math.abs(cr) > ARRIVALS.cross + 0.06 * Math.max(-a, 0) || c.over > ARRIVALS.high || dot(c.v, W.up) > 0.5) continue;
@@ -330,6 +356,29 @@ export function arrivalsOf(list: readonly TrafficCraft[], ways: readonly RunwayW
 }
 
 /**
+ * The runways a craft is tried against (PLAN-AEROPORT-AAA D10, 2 Dec 2026): the one the traffic's runway owner (traffic/runway-phase.ts —
+ * its phase, its glide, its gear) lines it up with — this airport's way of the same direction whose threshold is nearest its own, within
+ * 400 m (parallel runways 230 m apart at KSFO) —; another airport's: none; none from it (a final beyond its 15 km, over its 1 200 m, a
+ * departure lined up and still): all. Before, the view matched each craft again with its own thresholds — four associations in the code,
+ * a craft drawn on one runway filmed on its neighbour.
+ */
+export function waysFor(c: TrafficCraft, ways: readonly RunwayWay[]): readonly RunwayWay[] {
+  const w = c.runway?.way;
+  if (!w) return ways;
+  let best: RunwayWay | null = null,
+    bestD = 400;
+  for (const W of ways) {
+    if (dot(W.d, w.d) < 0.996) continue;
+    const d = Math.hypot(...sub(W.o, w.o));
+    if (d < bestD) {
+      best = W;
+      bestD = d;
+    }
+  }
+  return best ? [best] : [];
+}
+
+/**
  * The departures among the traffic: each lined up on one of the airport's runways on the ground — still at its start, or rolling
  * for its take-off (its phase « takeoff »: not a landing's rollout) — or climbing out along it, its seconds to its lift-off (the
  * roll to VR at its acceleration; lined up and still, a guess; < 0: since it, by its height at its climb), in that order.
@@ -338,10 +387,10 @@ export function departuresOf(list: readonly TrafficCraft[], ways: readonly Runwa
   const out: Arrival[] = [];
   const P = DEPARTURES;
   for (const c of list) {
-    if (c.phase === "landing" || c.phase === "approach" || c.phase === "descent") continue;
+    if (c.phase === "landing" || c.phase === "approach" || c.phase === "descent" || c.unheard) continue;
     const speed = Math.hypot(...c.v);
     let best: Arrival | null = null;
-    for (const W of ways) {
+    for (const W of waysFor(c, ways)) {
       const q = sub(c.p, W.o);
       const a = dot(q, W.d),
         cr = dot(q, W.r);

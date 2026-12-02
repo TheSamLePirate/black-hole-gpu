@@ -108,7 +108,11 @@ après `ShipRenderer.encodeShip` et les reconstructions temporelles, sur la cibl
 Lecture : `Target.sceneDepth` en stockage (distance × mètres/unité), lampes en axes caméra ; écriture :
 addition RGB dans le mip 0 de `Target.hdr` ou `taau.out` (`rgba16float`), alpha conservé. `taau.out` accepte désormais RENDER_ATTACHMENT ; historiques inchangés. Pas de cible supplémentaire.
 Uniforme 48 octets (résolution de sortie et résolution de profondeur distinctes) ; buffer des lampes 256 × 32 octets. Deux tests : centre de la source avant extension
-du halo, puis chaque fragment du halo ; marge fixe 8 cm, pas la tolérance de 2 % des étiquettes.
+du halo, puis chaque fragment du halo. Marge : 0,6 m, et 0,4 % de la distance au-delà de 150 m (2 décembre 2026, avant : 8 cm fixes,
+pas la tolérance de 2 % des étiquettes). Avec 8 cm, un feu posé sur le bord d'attaque arrondi d'un saumon était caché par sa propre
+aile, car la profondeur est lue à résolution réduite. Les feux apparaissaient et disparaissaient selon la vue : de face, ni rouge ni
+vert. Le fuselage ou l'autre aile, à plusieurs mètres devant, les cachent toujours. Coût inchangé (une comparaison) ; non mesuré.
+Points des feux recalés sur la peau des maquettes le même jour (`tests/traffic-lights-mesh.test.ts`).
 Le halo ne rentre dans aucun historique temporel, donc ne laisse pas de trace portée au-dessus du fuselage en mouvement.
 Les halos du trafic sont retirés du canvas `ui/overlay.ts` ; celui-ci ne dessine plus que les étiquettes.
 Les secteurs de navigation et les faces supérieure/inférieure des balises sont filtrés dans

@@ -63,6 +63,9 @@ describe.skipIf(!E2E)("airport experience: weather and traffic integration", () 
     await app.cdp.send("Input.dispatchMouseEvent", { type: "mouseReleased", ...mapHit, button: "left", clickCount: 1 });
     await app.waitFor(`!document.querySelector('[data-testid=airport-ui-release]').disabled`, 5000);
     await app.click("[data-testid=airport-ui-release]");
+    // (the weather a layer since AAA-3, folded by default: opened by its chip)
+    if ((await app.js<string>(`document.querySelector('[data-testid=airport-layer-weather]').getAttribute('aria-pressed')`)) !== "true")
+      await app.click("[data-testid=airport-ui-weather-chip]");
     const weatherHit = await app.hit("[data-testid=airport-weather-game]");
     await app.cdp.send("Input.dispatchMouseEvent", { type: "mouseMoved", ...weatherHit });
     await app.cdp.send("Input.dispatchMouseEvent", { type: "mousePressed", ...weatherHit, button: "left", clickCount: 1 });

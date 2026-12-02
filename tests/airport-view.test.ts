@@ -471,3 +471,82 @@ test("several aircraft framed together: each one inside the field, the one filme
   expect(G.fov).toBeGreaterThanOrEqual(8);
   expect(G.fov).toBeLessThanOrEqual(70);
 });
+
+describe("D10: one runway association, one sense per movement", () => {
+  /** a parallel runway 230 m to the right of W (KSFO's 28L/28R spacing), and the reciprocal of W */
+  const W2: RunwayWay = { ...W, o: add3(W.o, W.r, 230), name: "TEST 09R" };
+  const Wr: RunwayWay = { ...W, o: add3(W.o, W.d, 3000), d: scale3(W.d, -1), r: scale3(W.r, -1), name: "TEST 27" };
+  const base = (over: Partial<TrafficCraft>): TrafficCraft =>
+    ({
+      id: "x",
+      cs: "X",
+      reg: "",
+      type: "A320",
+      mesh: "a320t",
+      len: 37.6,
+      span: 34,
+      p: place(-2000, 115, 110),
+      v: add3(scale3(W.d, 70), W.up, -3.7),
+      fwd: W.d,
+      up: W.up,
+      right: W.r,
+      alt: 110,
+      msl: 110,
+      gnd: false,
+      bank: 0,
+      age: 0,
+      over: 110,
+      alpha: 0,
+      pitch: 0,
+      sinceTd: Number.NaN,
+      phase: "approach",
+      gear: 1,
+      gearWanted: 1,
+      runway: null,
+      landing: null,
+      ...over,
+    }) as TrafficCraft;
+  const ownerWay = (R: RunwayWay) =>
+    ({ key: R.name, o: R.o, d: R.d, r: R.r, len: R.len, hdg: 90, halfWidth: 22 }) as NonNullable<TrafficCraft["runway"]>["way"];
+
+  test("the runway the traffic's owner lines it up with — not its neighbour, even nearer its axis here", async () => {
+    const { waysFor } = await import("../src/controller/airportview");
+    // (115 m off both axes: the view alone took the first; the owner says 09R)
+    const c = base({ runway: { key: "09R", a: -2000, c: -115, pull: 1, way: ownerWay(W2) } });
+    expect(waysFor(c, [W, W2, Wr]).map((x) => x.name)).toEqual(["TEST 09R"]);
+    expect(arrivalsOf([c], [W, W2, Wr], 0)[0]?.way.name).toBe("TEST 09R");
+    // (none from the owner: all tried; another airport's: none)
+    expect(waysFor(base({}), [W, W2, Wr]).length).toBe(3);
+    const far = { ...ownerWay(W), o: add3(W.o, W.d, 50_000) };
+    expect(waysFor(base({ runway: { key: "far", a: 0, c: 0, pull: 1, way: far } }), [W, W2, Wr]).length).toBe(0);
+  });
+
+  test("a craft drawn before its first report: no movement told from it (DAL2691 at KATL, carried back from its rollout)", () => {
+    const roll = base({ p: place(1200, 0, 4), v: scale3(W.d, 45), gnd: true, over: 0, phase: "takeoff", sinceTd: Number.NaN });
+    expect(departuresOf([roll], [W]).length).toBe(1);
+    expect(movementsOf([{ ...roll, unheard: 12 }], [W], 0).length).toBe(0);
+  });
+
+  test("a sequence's subject told the other way in the air, steadily: relabelled after FLIP, not before", async () => {
+    const { FLIP } = await import("../src/controller/airportview");
+    // (taken for a departure, then sinking on a final 100 m up: an arrival)
+    const c = base({ p: place(-1900, 0, 100), v: add3(scale3(W.d, 70), W.up, -3.7), over: 100, phase: "approach" });
+    const asDep: Arrival = { c, way: W, eta: 5, a: -1900, cross: 0, dep: true };
+    const asArr: Arrival = { c, way: W, eta: 27, a: -1900, cross: 0 };
+    const seq = new AirportSequence(asDep);
+    expect(seq.step([c], [asArr], FLIP / 2)?.dep).toBeTrue();
+    // (seen its way again: the count starts over)
+    expect(seq.step([c], [asDep], 0.1)?.dep).toBeTrue();
+    expect(seq.step([c], [asArr], FLIP / 2)?.dep).toBeTrue();
+    const m = seq.step([c], [asArr], FLIP);
+    expect(m?.dep).toBeFalsy();
+    expect(m?.eta).toBe(27);
+  });
+
+  test("on the ground, never relabelled: a take-off roll read a moment as a rollout stays a departure (DAL1004 at KATL)", async () => {
+    const { FLIP } = await import("../src/controller/airportview");
+    const c = base({ p: place(1200, 0, 4), v: scale3(W.d, 60), gnd: true, over: 0, phase: "landing" });
+    const seq = new AirportSequence({ c, way: W, eta: 5, a: 1200, cross: 0, dep: true });
+    for (let k = 0; k < 5; k++) expect(seq.step([c], [{ c, way: W, eta: -6, a: 1200, cross: 0 }], FLIP)?.dep).toBeTrue();
+  });
+});
