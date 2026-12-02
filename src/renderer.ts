@@ -12474,6 +12474,17 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
   eotsLive = false;
   /** the fight's heat (controller/combat.ts combatHeat — its explosions, its wrecks burning): each from the craft, the camera's axes */
   eotsHeat: { rel: Vec3; r: number; heat: number }[] = [];
+  /** (W13c) the EOTS's video in the helmet: a corner of the final image (top right, a quarter of its width — its video's proportions),
+   *  asked by the EOTS page's HMD key, while the thermal view runs */
+  private encodeEotsInset(enc: GPUCommandEncoder, out: GPUTexture) {
+    const A = this.eots;
+    if (!A?.hmd || !this.eotsLive || !this.thermal) return;
+    const w = Math.round(out.width * 0.26),
+      h = Math.round((w * A.rect.h) / Math.max(1, A.rect.w));
+    const m = Math.round(out.height * 0.04);
+    // (top right, under the toolbar: the bottom right is the map's)
+    this.thermal.inset(enc, out, this.ship.jetScreenOut(), { x: out.width - w - m, y: Math.round(out.height * 0.1), w, h });
+  }
   private eotsFrame(s: Settings) {
     const AIRLINER_ID = /a32|airliner|mrtt|b7|a33|a35|e19|crj|atr/i;
     const A = this.eots;
@@ -12638,6 +12649,11 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
       targets,
       screen: this.ship.jetScreenOut(),
       mips: (tex, enc, rects) => this.ship.jetScreenMips(tex, enc, rects),
+      // (W13c — the TV channel: the last image's linear radiance, the main view's exposure — as sceneColor's)
+      scene:
+        A!.tv && this.live
+          ? { tex: this.live.taau?.on ? this.live.taau.out : this.live.hdr, exposure: 2 ** this.ev(s) / preExposure(this.ev(s)) }
+          : null,
     });
   }
   get rasterRingsInfo() {
@@ -13496,6 +13512,7 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
     const outTex = this.context.getCurrentTexture();
     this.encodeDisplay(enc, t, this.canvasPipeline, outTex.createView());
     this.encodeTerrainRasterInspector(enc, t, outTex, s);
+    this.encodeEotsInset(enc, outTex);
     this.encodeChart(enc, s, t, outTex.createView(), outTex.format, outTex.width, outTex.height, false);
     this.chartDirty = false;
     const auto = s.realtimeSubsampling === "auto";

@@ -364,6 +364,10 @@ export class Pcd {
   eots = {
     fov: "W" as "W" | "N",
     whot: true,
+    /** (W13c) the TV channel: the main view's picture cropped along the line of sight (visible, grey), not the thermal; WHOT → BHOT → TV */
+    tv: false,
+    /** (W13c) the video also in the helmet (a corner of the view) */
+    hmd: false,
     slave: true,
     /** (W13a) its field, continuous [°] (0.5 … 30; WFOV/NFOV its presets), the ground point it tracks (point track: fixed on the Earth —
      *  WGS84 latitude and longitude, its height over the sea), the line of sight slewed by hand (true heading, elevation [rad]) */
@@ -371,6 +375,18 @@ export class Pcd {
     point: null as { lat: number; lon: number; h: number } | null,
     slew: null as { hdg: number; el: number } | null,
   };
+  /** (W13c) the EOTS's channel and palette: WHOT, BHOT (the thermal) or TV (the main view's picture) */
+  eotsMode(): "WHOT" | "BHOT" | "TV" {
+    return this.eots.tv ? "TV" : this.eots.whot ? "WHOT" : "BHOT";
+  }
+  /** (W13c) the next channel: WHOT → BHOT → TV → WHOT */
+  eotsCycle(): "WHOT" | "BHOT" | "TV" {
+    const E = this.eots;
+    if (E.tv) Object.assign(E, { tv: false, whot: true });
+    else if (E.whot) E.whot = false;
+    else E.tv = true;
+    return this.eotsMode();
+  }
   /** (W13a) whether the hand is on the EOTS's video (its drag's moves and release are its) */
   get eotsPressed() {
     return !!this.eotsPress;
@@ -385,6 +401,8 @@ export class Pcd {
     el: number;
     fov: number;
     whot: boolean;
+    tv: boolean;
+    hmd: boolean;
     at: number;
     /** the jet's place it was drawn from (its line of sight's origin) */
     from: { lat: number; lon: number; alt: number };
@@ -689,7 +707,8 @@ export class Pcd {
           },
           { label: "ZOOM −", act: () => this.eotsZoom(-1) },
           { label: "ZOOM +", act: () => this.eotsZoom(1) },
-          { label: E.whot ? "WHOT" : "BHOT", act: () => ((E.whot = !E.whot), E.whot ? "WHOT" : "BHOT") },
+          { label: this.eotsMode(), act: () => this.eotsCycle() },
+          { label: "HMD", on: E.hmd, act: () => ((E.hmd = !E.hmd), E.hmd ? "HMD ON" : "HMD OFF") },
           {
             label: E.point ? "PT TRK" : E.slave ? "SLAVE" : "BORE",
             on: !!E.point || E.slave,
@@ -1905,6 +1924,8 @@ export class Pcd {
       el: los.el,
       fov: E.zoom,
       whot: E.whot,
+      tv: E.tv,
+      hmd: E.hmd,
       at: performance.now(),
       from: { lat: d.lat, lon: d.lon, alt: d.alt },
     };
@@ -2025,7 +2046,7 @@ export class Pcd {
     g.stroke();
     const sgn = (a: number, p: string, n: string) => `${String(Math.round(Math.abs(a / D))).padStart(3, "0")}${a >= 0 ? p : n}`;
     this.text(
-      `EOTS  ${E.zoom.toFixed(E.zoom < 2 ? 1 : 0)}°  ${E.whot ? "WHOT" : "BHOT"}  ${E.slew ? "SLEW" : E.point ? "PT TRK" : E.slave ? "SLAVE" : "BORE"}`,
+      `EOTS  ${E.zoom.toFixed(E.zoom < 2 ? 1 : 0)}°  ${this.eotsMode()}  ${E.slew ? "SLEW" : E.point ? "PT TRK" : E.slave ? "SLAVE" : "BORE"}`,
       v.x + 12,
       v.y + 20,
       C.green,

@@ -32,6 +32,10 @@ export interface EotsAsk {
   el: number;
   fov: number;
   whot: boolean;
+  /** (W13c) the TV channel: the main view's picture there, not the thermal */
+  tv?: boolean;
+  /** (W13c) the helmet's inset: the video also in a corner of the final image */
+  hmd?: boolean;
 }
 
 /** The EOTS's axes in the Earth's (its right, up, line of sight) for an ask, from the main ground frame's reference (the jet's place) and
@@ -127,12 +131,36 @@ struct MV { @builtin(position) clip: vec4f, @location(0) n: vec3f, @location(1) 
 }
 `;
 
+/** (W13c) the EOTS's video in a corner of the final image — the helmet's inset: the PCD's video area as composited (its symbology
+ *  with it), sampled and framed; written sRGB-encoded (the canvas: 8-bit unorm, or extended float16 — both encoded values) */
+export const INSET_WGSL = /* wgsl */ `
+struct I { src: vec4f, dst: vec4f };
+@group(0) @binding(0) var<uniform> u: I;
+@group(0) @binding(1) var screen: texture_2d<f32>;
+@group(0) @binding(2) var smp: sampler;
+@vertex fn fullVs(@builtin(vertex_index) i: u32) -> @builtin(position) vec4f {
+  let p = array<vec2f, 3>(vec2f(-1, -1), vec2f(3, -1), vec2f(-1, 3))[i];
+  return vec4f(p, 0, 1);
+}
+@fragment fn insetFs(@builtin(position) pos: vec4f) -> @location(0) vec4f {
+  let q = (pos.xy - u.dst.xy) / u.dst.zw;
+  let c = textureSampleLevel(screen, smp, mix(u.src.xy, u.src.zw, q), 0.0).rgb;
+  // (its frame: two pixels of the helmet's green)
+  let e = min(min(pos.x - u.dst.x, u.dst.x + u.dst.z - pos.x), min(pos.y - u.dst.y, u.dst.y + u.dst.w - pos.y));
+  let rgb = select(c, vec3f(0.2, 1.0, 0.35), e < 2.0);
+  return vec4f(pow(max(rgb, vec3f(0.0)), vec3f(1.0 / 2.2)), 1.0);
+}
+`;
+
 export const COMPOSITE_WGSL = /* wgsl */ `
-struct C { rect: vec4f, mode: vec4f };
+struct C { rect: vec4f, mode: vec4f, k0: vec4f, k1: vec4f, k2: vec4f, tv: vec4f };
 @group(0) @binding(0) var<uniform> c: C;
 @group(0) @binding(1) var heat: texture_2d<f32>;
 @group(0) @binding(2) var smp: sampler;
 @group(0) @binding(3) var over: texture_2d<f32>;
+// (W13c — the TV channel: the main view's last picture — its linear radiance —, the EOTS's directions turned into its camera's: k0..k2 the
+// main camera's axes dotted with the EOTS's, tv: its tangents, its exposure, on)
+@group(0) @binding(4) var scene: texture_2d<f32>;
 @vertex fn fullVs(@builtin(vertex_index) i: u32) -> @builtin(position) vec4f {
   let p = array<vec2f, 3>(vec2f(-1, -1), vec2f(3, -1), vec2f(-1, 3))[i];
   return vec4f(p, 0, 1);
@@ -156,6 +184,23 @@ struct C { rect: vec4f, mode: vec4f };
   let e = uv * (1.0 - uv);
   t *= mix(0.82, 1.0, clamp(e.x * e.y * 40.0, 0.0, 1.0));
   if (c.mode.x < 0.5) { t = 1.0 - t; }
+  if (c.tv.w > 0.5) {
+    // (the TV: the direction of this pixel from the EOTS, in the main camera; its picture there, exposed, in grey — outside its field,
+    // no video)
+    let tanE = vec2f(c.k0.w, c.k1.w);
+    let de = vec3f((uv.x * 2.0 - 1.0) * tanE.x, (1.0 - uv.y * 2.0) * tanE.y, 1.0);
+    let dm = vec3f(dot(c.k0.xyz, de), dot(c.k1.xyz, de), dot(c.k2.xyz, de));
+    let ndc = dm.xy / max(dm.z, 1e-4) / c.tv.xy;
+    let su = vec2f(ndc.x * 0.5 + 0.5, 0.5 - ndc.y * 0.5);
+    if (dm.z <= 0.0 || any(su < vec2f(0.0)) || any(su > vec2f(1.0))) {
+      t = 0.12 + 0.05 * n;
+    } else {
+      let rgb = textureSampleLevel(scene, smp, su, 0.0).rgb * c.tv.z;
+      let lum = dot(rgb, vec3f(0.2126, 0.7152, 0.0722));
+      // (a plain tone map and the display's encoding — t is a display level: the main view's ground at its grey, not darker)
+      t = clamp(pow(lum / (1.0 + lum), 1.0 / 2.2) + 0.015 * (n - 0.5), 0.0, 1.0);
+    }
+  }
   let o = textureLoad(over, vec2i(px), 0);
   // (the palette's levels are the display's: the target encodes in sRGB — written linear, they came out washed, the frigate lost in it)
   let lin = pow(vec3f(t), vec3f(2.2));
@@ -168,6 +213,8 @@ export class ThermalView {
   stats = {
     drawn: 0,
     composited: 0,
+    /** (W13c) the TV channel's last composite: the main view's exposure, its picture's format, the EOTS's axes' dots with its forward */
+    tv: null as { exposure: number; format: string; fwd: number[] } | null,
     w: 0,
     h: 0,
     encodeMs: 0,
@@ -186,6 +233,7 @@ export class ThermalView {
   private qReading = false;
   private qTick = 0;
   private compWhere = "";
+  private compScene: GPUTexture | null = null;
   private heat: GPUTexture | null = null;
   private heatMips = 1;
   /** an object drawn by its mesh in the last picture (the composite's gain then the objects') */
@@ -221,7 +269,7 @@ export class ThermalView {
     const d = device;
     this.thermalU = d.createBuffer({ size: 32, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
     this.viewU = d.createBuffer({ size: 64, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
-    this.compU = d.createBuffer({ size: 32, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+    this.compU = d.createBuffer({ size: 96, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
     // (a slot of 256 bytes a mesh — the uniforms' offset alignment —, read by a dynamic offset)
     this.meshU = d.createBuffer({ size: 256 * MESH_MAX, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
     this.meshLayout = d.createBindGroupLayout({
@@ -372,10 +420,13 @@ export class ThermalView {
     /** the objects in its field drawn by their meshes — the one looked at first (Sam: « en plus du point chaud, quand on zoome, on doit voir
      *  l'objet 3D simplifié ») —, at most MESH_MAX */
     targets?: EotsTarget[];
+    /** (W13c) the main view's last picture (its linear radiance) and its exposure, for the TV channel */
+    scene?: { tex: GPUTexture; exposure: number } | null;
     screen: GPUTexture;
     mips: (tex: GPUTexture, enc: GPUCommandEncoder, rects: [number, number, number, number][]) => void;
   }) {
     this.ask = o.ask;
+    this.lastScreen = o.screen;
     if (!o.ask || !o.main || !o.sources || !this.compPipe || !this.hotPipe) return false;
     const t0 = performance.now();
     const A = o.ask;
@@ -385,9 +436,11 @@ export class ThermalView {
     const d = this.device;
     const enc = d.createCommandEncoder({ label: "eots" });
     const drawNow = o.now - this.drawnAt >= 0.05;
-    const timing = !!this.qs && !this.qReading && drawNow && this.qTick++ % 8 === 0;
-    if (drawNow) {
-      this.drawnAt = o.now;
+    // (W13c — the TV channel: no thermal picture drawn, the main view's cropped at the same 20 Hz)
+    const thermalNow = drawNow && !(A.tv && o.scene);
+    const timing = !!this.qs && !this.qReading && thermalNow && this.qTick++ % 8 === 0;
+    if (drawNow) this.drawnAt = o.now;
+    if (thermalNow) {
       // (the EOTS's axes in the Earth's: its line of sight from its heading and elevation at the jet's place — the main frame's reference —,
       // its up the local vertical's; the main view's handedness kept)
       const m = o.main;
@@ -512,11 +565,42 @@ export class ThermalView {
         );
     }
     // (the sensor's grain: a new pattern ten times a second, not each frame — it shimmered)
+    // (the TV channel's turn from the EOTS into the main camera: the main axes dotted with the EOTS's, their tangents)
+    const tv = !!A.tv && !!o.scene;
+    const ex = eotsAxes(o.main, A, w, h);
+    const mm = o.main;
+    const MR = [mm[12]!, mm[13]!, mm[14]!],
+      MU = [mm[16]!, mm[17]!, mm[18]!],
+      MF = [mm[20]!, mm[21]!, mm[22]!];
+    const K = [MR, MU, MF].map((a) => [dot(a, ex.R), dot(a, ex.upv), dot(a, ex.F)]);
     d.queue.writeBuffer(
       this.compU,
       0,
-      new Float32Array([r.x, r.y, w, h, A.whot ? 1 : 0, this.objects ? -1 : 2.2, this.heatMips - 1, Math.floor(o.now * 10) % 1000]),
+      new Float32Array([
+        r.x,
+        r.y,
+        w,
+        h,
+        A.whot ? 1 : 0,
+        this.objects ? -1 : 2.2,
+        this.heatMips - 1,
+        Math.floor(o.now * 10) % 1000,
+        ...K[0]!,
+        ex.tanH,
+        ...K[1]!,
+        ex.tanV,
+        ...K[2]!,
+        0,
+        mm[15]!,
+        mm[19]!,
+        o.scene?.exposure ?? 1,
+        tv ? 1 : 0,
+      ]),
     );
+    this.stats.tv = tv ? { exposure: o.scene!.exposure, format: o.scene!.tex.format, fwd: K[2]!.map((x) => +x.toFixed(3)) } : null;
+    const sceneTex = o.scene?.tex ?? this.heat!;
+    if (sceneTex !== this.compScene) this.compBind = null;
+    this.compScene = sceneTex;
     this.compBind ??= d.createBindGroup({
       layout: this.compPipe.getBindGroupLayout(0),
       entries: [
@@ -524,6 +608,7 @@ export class ThermalView {
         { binding: 1, resource: this.heat!.createView() },
         { binding: 2, resource: this.sampler },
         { binding: 3, resource: this.over!.createView() },
+        { binding: 4, resource: sceneTex.createView() },
       ],
     });
     const cp = enc.beginRenderPass({
@@ -563,9 +648,102 @@ export class ThermalView {
       );
     }
     this.stats.composited++;
+    for (const f of this.afterComposite.splice(0)) f();
     this.stats.encodeMs = performance.now() - t0;
     return true;
   }
+
+  /** (W13c) the helmet's inset: the EOTS's video as last composited into the display `screen`, drawn into `out` at `dst` (pixels) */
+  private insetPipes = new Map<GPUTextureFormat, GPURenderPipeline>();
+  private insetPending = new Set<GPUTextureFormat>();
+  private insetU: GPUBuffer | null = null;
+  private insetBind: GPUBindGroup | null = null;
+  private insetScreen: GPUTexture | null = null;
+  private insetFormat: GPUTextureFormat | null = null;
+  insetStats = { drawn: 0 };
+  inset(enc: GPUCommandEncoder, out: GPUTexture, screen: GPUTexture, dst: { x: number; y: number; w: number; h: number }) {
+    const r = this.ask?.rect;
+    if (!r) return false;
+    const d = this.device;
+    const pipe = this.insetPipes.get(out.format);
+    // (its pipeline made in the background at its first ask — for the canvas's format: SDR or extended —, no frame waiting on it)
+    if (!pipe) {
+      if (this.insetPending.has(out.format)) return false;
+      this.insetPending.add(out.format);
+      const m = d.createShaderModule({ code: INSET_WGSL, label: "eots inset" });
+      const f = out.format;
+      void d
+        .createRenderPipelineAsync({
+          label: "eots inset",
+          layout: "auto",
+          vertex: { module: m, entryPoint: "fullVs" },
+          fragment: { module: m, entryPoint: "insetFs", targets: [{ format: f }] },
+          primitive: { topology: "triangle-list" },
+        })
+        .then((p) => {
+          this.insetPipes.set(f, p);
+          this.insetBind = null;
+        });
+      return false;
+    }
+    this.insetU ??= d.createBuffer({ size: 32, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+    const W = screen.width,
+      H = screen.height;
+    d.queue.writeBuffer(this.insetU, 0, new Float32Array([r.x / W, r.y / H, (r.x + r.w) / W, (r.y + r.h) / H, dst.x, dst.y, dst.w, dst.h]));
+    if (screen !== this.insetScreen || out.format !== this.insetFormat) this.insetBind = null;
+    this.insetScreen = screen;
+    this.insetFormat = out.format;
+    this.insetBind ??= d.createBindGroup({
+      layout: pipe.getBindGroupLayout(0),
+      entries: [
+        { binding: 0, resource: { buffer: this.insetU } },
+        { binding: 1, resource: screen.createView({ baseMipLevel: 0, mipLevelCount: 1 }) },
+        { binding: 2, resource: this.sampler },
+      ],
+    });
+    const p = enc.beginRenderPass({
+      label: "eots inset",
+      colorAttachments: [{ view: out.createView(), loadOp: "load", storeOp: "store" }],
+    });
+    p.setViewport(dst.x, dst.y, dst.w, dst.h, 0, 1);
+    p.setScissorRect(dst.x, dst.y, dst.w, dst.h);
+    p.setPipeline(pipe);
+    p.setBindGroup(0, this.insetBind);
+    p.draw(3);
+    p.end();
+    this.insetStats.drawn++;
+    return true;
+  }
+
+  /** (tests, W13c) the video as last composited into the display — its symbology with it —: its size, its grey level 0…255 row by row */
+  async readVideo(): Promise<{ w: number; h: number; t: number[] } | null> {
+    // (read just after a composite: between a frame's upload of the canvas — its video area transparent — and the composite, a skipped
+    // frame — capped on a slow machine — leaves it black for a moment, never shown: the cockpit is drawn after the composite)
+    await new Promise<void>((res) => this.afterComposite.push(res));
+    const S = this.lastScreen,
+      r = this.ask?.rect;
+    if (!S || !r) return null;
+    const w = Math.round(Math.min(r.w, 1024)),
+      h = Math.round(r.h);
+    const row = Math.ceil((w * 4) / 256) * 256;
+    const buf = this.device.createBuffer({ size: row * h, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ });
+    const enc = this.device.createCommandEncoder();
+    enc.copyTextureToBuffer({ texture: S, origin: { x: Math.round(r.x), y: Math.round(r.y) } }, { buffer: buf, bytesPerRow: row }, [w, h]);
+    this.device.queue.submit([enc.finish()]);
+    await buf.mapAsync(GPUMapMode.READ);
+    const src = new Uint8Array(buf.getMappedRange());
+    const t: number[] = new Array(w * h);
+    for (let y = 0; y < h; y++)
+      for (let x = 0; x < w; x++) {
+        const i = y * row + x * 4;
+        t[y * w + x] = Math.round(0.299 * src[i]! + 0.587 * src[i + 1]! + 0.114 * src[i + 2]!);
+      }
+    buf.unmap();
+    buf.destroy();
+    return { w, h, t };
+  }
+  private lastScreen: GPUTexture | null = null;
+  private afterComposite: (() => void)[] = [];
 
   /** (tests) the last temperature picture read back: its size, its red channel 0…255 row by row (top first) */
   async read(): Promise<{ w: number; h: number; t: number[] } | null> {
@@ -595,5 +773,6 @@ export class ThermalView {
     this.thermalU.destroy();
     this.viewU.destroy();
     this.compU.destroy();
+    this.insetU?.destroy();
   }
 }

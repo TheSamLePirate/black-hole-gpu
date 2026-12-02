@@ -3353,6 +3353,7 @@ export function gameTools(h: GameHost): Tool[] {
         on: { type: "boolean" },
         zoom: { type: "number", minimum: 0.5, maximum: 30 },
         whot: { type: "boolean" },
+        tv: { type: "boolean", description: "the EOTS's TV channel (the visible picture) instead of the thermal" },
         mode: { type: "string", enum: ["slave", "bore", "point"] },
         lat: { type: "number", minimum: -90, maximum: 90 },
         lon: { type: "number", minimum: -180, maximum: 180 },
@@ -3379,6 +3380,7 @@ export function gameTools(h: GameHost): Tool[] {
             E.fov = E.zoom <= 12 ? "N" : "W";
           }
           if (a.whot !== undefined) E.whot = !!a.whot;
+          if (a.tv !== undefined) E.tv = !!a.tv;
           if (a.mode === "slave" || a.mode === "bore") {
             E.point = null;
             E.slave = a.mode === "slave";
@@ -3394,7 +3396,7 @@ export function gameTools(h: GameHost): Tool[] {
             E.point = g;
             P.act?.({ kind: "eotsPoint", lat: g.lat, lon: g.lon, h: g.h });
           }
-          return { zoom: E.zoom, whot: E.whot, mode: E.point ? "point" : E.slave ? "slave" : "bore", point: E.point };
+          return { zoom: E.zoom, whot: E.whot, tv: E.tv, mode: E.point ? "point" : E.slave ? "slave" : "bore", point: E.point };
         }
         return { portals: [...P.pages], left: P.halves[0], right: P.halves[1] };
       }),

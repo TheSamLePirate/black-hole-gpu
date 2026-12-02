@@ -384,6 +384,15 @@ Chaque lot (mode normal) : tests unitaires du code touché, `tsc`, Biome, `check
   visée dirigée, 6 maillages de la colonne dessinés, JDAM sur le point). **Limites** : pas de commande HOTAS dédiée (la souris, la molette,
   TARS, Crew) ; le relief thermique en facettes à fort zoom (son maillage, sans texture) ; ni nuages ni vagues dans le thermique.
 
+- **W13c (2 déc.)** — la voie **TV** et la **vignette du casque** (analyse W13 §3, repli (b)) : la touche de palette tourne WHOT → BHOT → TV ;
+  en TV, la vidéo est l'image principale de l'image précédente recadrée sur la ligne de visée de l'EOTS (sa direction tournée dans la
+  caméra principale, exposée comme elle, en gris ; hors de son champ, un gris uni « pas de vidéo »), la vue thermique n'est alors pas
+  dessinée ; la touche **HMD** met la vidéo (symbologie comprise) en haut à droite de la vue ; TARS `pcd` `eots` `tv`. Vérifié : e2e
+  `war-eots-tv` sur kerr-mini (vidéo TV relue : moyenne 96, écart 10,6 ; derrière : 32 / 4,2 ; vignette dessinée ; retour en blanc-chaud ;
+  horodatages juste après : vue 1,27 ms, composite 0,29 ms — quelques échantillons, pas un A/B). **Limites** : la TV ne montre que ce que la
+  vue principale montre (le cockpit compris si le regard y est ; pas de détail au-delà de sa résolution — l'option (a) du plan capteurs) ;
+  la vignette n'existe que tant que la page EOTS est affichée ; coût de la vignette et de la TV non mesurés à part.
+
 ## 5. Risques et limites connus
 
 - **Coût CPU** : chaque membre IA est un point matériel (pas un JSBSim complet) ; le modèle complet est réservé à l'appareil
