@@ -7,6 +7,7 @@
 // the team missions for a room — one escorts, the other strikes; two against two; the Ford defended by two CAPs.
 // Their words in the language of the moment.
 
+import { WAR_TEMPLATES } from "./war-templates";
 import { tr } from "../i18n";
 import type { MissionSpec } from "./mission";
 
@@ -762,4 +763,6 @@ export const AIR_MISSIONS: { id: string; make: () => MissionSpec }[] = [
       limit: 1500,
     }),
   },
+  // (the war's six templates — PLAN-GUERRE-AAA W11 —: flown from the list as they are, or opened in the editor)
+  ...WAR_TEMPLATES.map((T) => ({ id: T.id, make: T.make })),
 ];

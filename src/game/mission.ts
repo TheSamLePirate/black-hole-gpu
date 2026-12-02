@@ -47,6 +47,9 @@ export interface MissionUnit {
   fleet?: boolean;
   /** a fighter sent after that unit (its id — W9: the cargo), not after the player */
   prey?: string;
+  /** an airliner as the tanker (W11 — TEXACO: an A320 of the fleet with the MRTT's pods on its racetrack about `at`, its hoses for the
+   *  wheel's « Ravitaillement ») */
+  tanker?: boolean;
 }
 
 interface ObjectiveBase {
@@ -167,6 +170,8 @@ export function checkMission(x: unknown): { spec: MissionSpec | null; errors: st
     } else if (u.kind !== "traffic" && u.kind !== "carrier") geo(u.at, `unit ${u.id}`);
     if (u.kind === "carrier" && !u.carrier) errors.push(`unit ${u.id}: which carrier`);
     if (u.fleet && u.kind !== "airliner") errors.push(`unit ${u.id}: an airliner only flown by the fleet`);
+    if (u.tanker && u.kind !== "airliner") errors.push(`unit ${u.id}: an airliner only as the tanker`);
+    if (u.prey && !units.some((v) => v?.id === u.prey)) errors.push(`unit ${u.id}: no unit ${u.prey} to go after`);
   }
   const objectives = Array.isArray(m.objectives) ? m.objectives : [];
   if (!objectives.length) errors.push("an objective at least");

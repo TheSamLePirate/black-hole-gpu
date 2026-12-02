@@ -296,6 +296,23 @@ Chaque lot (mode normal) : tests unitaires du code touché, `tsc`, Biome, `check
   Ben (le chemin réseau éprouvé, pas une arme) ; deux pages sur une même machine, pas encore ici + kerr-mini ; Crew ne montre pas encore
   les gouvernes et feux des autres appareils ; coût non mesuré. **Suite** : W11 (éditeur et modèles).
 
+- **W11 (2 déc.)** — l'éditeur de missions et les modèles (demandes de Sam pendant le lot : « un éditeur de mission AAA avec toutes les
+  options, afin de créer n'importe quelle mission », « avec possibilité de sauvegarder, exporter/importer des missions »). **Unités de
+  guerre dans l'éditeur** (W11a) : cargo de la flotte, ravitailleur (unité `tanker` — TEXACO, A320 de la flotte sur son hippodrome ;
+  `tankerUnit`, partagé avec la roue, dont le « Ravitaillement » rejoint ce TEXACO-là), chasseur lancé sur une proie, véhicule sur une
+  route de guerre (convoi), DCA et char, plan de vol de chaque appareil (outil « point de plan de vol », tracé pointillé), ailiers et
+  pont de porte-avions au départ. **Six modèles** (`src/game/war-templates.ts`, aussi dans la liste des missions) : frappe sur la route
+  Napoléon, défense de Cuers-Pierrefeu, escorte longue avec ravitaillement, interception d'un avion de ligne, attaque navale depuis le
+  Charles de Gaulle, patrouille sur la côte. **Toutes les options** (W11b) : cinq onglets — Carte, Objectifs (points, attente, rôle de
+  chaque objectif ; objectifs spéciaux qualification, présentation, route basse, éclipse, formation), Déclencheurs (quand : instant,
+  objectif atteint, unité proche, zone ; alors : dire, faire apparaître, dérouter, changer de camp, transpondeur, échec, victoire),
+  Départ (carburant, formation, date UTC, vent, nuages, houle, aurore, rôles d'équipe), Bibliothèque (modèles ; mes missions ouvertes,
+  volées, exportées, supprimées ; import de fichiers `.json`, tout exporter). **Défaut trouvé et corrigé** : une mission donnée passée
+  par l'éditeur voyait ses objectifs renommés (`hold` → `o-tower`) — ses déclencheurs « objectif atteint » et ses attentes ne nommaient
+  plus rien ; ils gardent désormais leurs noms (`objIds`), vérifié sur les 21 missions du jeu. Le bombardier (largage) n'est pas fait
+  (W9b). Vérifié : unitaires `war-editor` (7), `missionedit`, `mission`, `missions`, `s1-missions`, `i18n` ; e2e `war-editor` sur
+  kerr-mini. **Suite** : W12 (gros e2e de guerre).
+
 ## 5. Risques et limites connus
 
 - **Coût CPU** : chaque membre IA est un point matériel (pas un JSBSim complet) ; le modèle complet est réservé à l'appareil

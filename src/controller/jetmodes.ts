@@ -139,15 +139,39 @@ function tankerStart(this: CameraController, o: { near?: boolean; side?: AarSide
     };
     this.combatStart(def);
   }
-  const W = this.combat!.world;
-  const A = this.combat!.def.anchor;
+  const id = tankerUnit(this, anchor, h, (e, n, W) => Math.max((o.near ? f.h : MODES.tankerH) - W.groundZ(e, n), 1500));
+  if (id === null) return t("Tanker: in the air");
+  this.tankerPending = id;
+  this.tankerSide = side;
+  this.aarBegin(id, TANKER, side);
+  // (the radar sweeps it at once, as a fight's briefed targets)
+  this.radarSweep = true;
+  return o.near
+    ? tf("Tanker: {0}, 1.5 km ahead at your height — the rendezvous to its {1}", TANKER, side === "left" ? t("left hose") : t("right hose"))
+    : tf("Tanker: {0}, 25 km ahead at 7 000 m — the rendezvous to its {1}", TANKER, side === "left" ? t("left hose") : t("right hose"));
+}
+
+/**
+ * A tanker set in the fight (TEXACO — the wheel's « Ravitaillement », a mission's unit `tanker`, PLAN-GUERRE-AAA W11): its racetrack about
+ * `anchor` (legs 40 km, turns at 25°) on heading `h` [rad], its height over the fight's ground `agl(e, n)`; flown by the fleet (an A320 on
+ * its own model — W8b), the fight's target its stand-in. Its target's id (null: no fight).
+ */
+export function tankerUnit(
+  c: CameraController,
+  anchor: { lat: number; lon: number },
+  h: number,
+  agl: (e: number, n: number, W: NonNullable<CameraController["combat"]>["world"]) => number,
+  name = TANKER,
+): number | null {
+  if (!c.combat) return null;
+  const W = c.combat.world;
+  const A = c.combat.def.anchor;
   const toEn = (p: { lat: number; lon: number }): [number, number] => [
     (p.lon - A.lon) * D * R_EARTH * Math.cos(A.lat * D),
     (p.lat - A.lat) * D * R_EARTH,
   ];
   const [e0, n0] = toEn(anchor);
-  // (its height: 7 000 m — near, ours —, 1 500 m over the ground at least)
-  const hAt = (e: number, n: number) => Math.max((o.near ? f.h : MODES.tankerH) - W.groundZ(e, n), 1500);
+  const hAt = (e: number, n: number) => agl(e, n, W);
   // (its racetrack wide enough for its turns at 25° of bank — a 9 km radius at its speed —, its legs 40 km)
   const track = tankerTrack(h, 20_000, 40_000).map(([e, n]) => [e0 + e, n0 + n, hAt(e0 + e, n0 + n)] as [number, number, number]);
   const id = W.addTarget({
@@ -156,7 +180,7 @@ function tankerStart(this: CameraController, o: { near?: boolean; side?: AarSide
     at: [e0, n0, hAt(e0, n0)],
     hdg: (h / D + 360) % 360,
     speed: MODES.tankerV,
-    name: TANKER,
+    name,
     friendly: true,
     route: track,
     routeLoop: true,
@@ -167,20 +191,13 @@ function tankerStart(this: CameraController, o: { near?: boolean; side?: AarSide
   // member —; the fight's target its stand-in, placed from it each frame — controller/texaco.ts. The fleet full: the fight flies it)
   const q = W.target(id);
   if (q) {
-    const k = this.texacoAdd({ lat: anchor.lat, lon: anchor.lon, h: q.p[2] }, h, MODES.tankerV, TANKER, id);
+    const k = c.texacoAdd({ lat: anchor.lat, lon: anchor.lon, h: q.p[2] }, h, MODES.tankerV, name, id);
     if (k !== null) {
       q.fleetK = k;
       q.fleetDrawn = true;
     }
   }
-  this.tankerPending = id;
-  this.tankerSide = side;
-  this.aarBegin(id, TANKER, side);
-  // (the radar sweeps it at once, as a fight's briefed targets)
-  this.radarSweep = true;
-  return o.near
-    ? tf("Tanker: {0}, 1.5 km ahead at your height — the rendezvous to its {1}", TANKER, side === "left" ? t("left hose") : t("right hose"))
-    : tf("Tanker: {0}, 25 km ahead at 7 000 m — the rendezvous to its {1}", TANKER, side === "left" ? t("left hose") : t("right hose"));
+  return id;
 }
 
 /** The modes let go. */

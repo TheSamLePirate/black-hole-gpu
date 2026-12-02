@@ -8,18 +8,22 @@
 
 import "./missioneditor.css";
 import type { CameraController } from "../controls";
-import type { MissionSpec } from "../game/mission";
+import { type Action, checkMission, type MissionSpec, type Objective } from "../game/mission";
+import { FORMATION_IDS, FORMATIONS } from "../game/formations";
 import {
   type Draft,
   type DraftPlace,
   type DraftUnit,
   draftToSpec,
+  GROUND_ROAD,
   missionToHash,
   newDraft,
   specToDraft,
   type UnitRole,
 } from "../game/missionedit";
-import { t, tf } from "../i18n";
+import { t, tf, tr } from "../i18n";
+import { WAR_TEMPLATES } from "../game/war-templates";
+import ROUTES from "../game/war-routes.json";
 import { store } from "../util/storage";
 import { button, el as h, modal } from "./kit";
 import { MapView, type ToScreen } from "./mapview";
@@ -31,13 +35,16 @@ export interface EditorHost {
   fly(spec: MissionSpec): void;
 }
 
-type Tool = "start" | "reach" | "land" | "dest" | DraftUnit["kind"];
+type Tool = "start" | "reach" | "land" | "dest" | "route" | DraftUnit["kind"];
+const AIR = new Set<DraftUnit["kind"]>(["drone", "fighter", "airliner", "traffic"]);
 const TOOLS: Tool[] = [
   "start",
+  "route",
   "reach",
   "dest",
   "land",
   "sam",
+  "tank",
   "truck",
   "bunker",
   "aaa",
@@ -76,6 +83,28 @@ const COL: Record<string, string> = {
   start: "#4dff7a",
 };
 
+/** a JSON file given to the player to save */
+function download(name: string, x: unknown) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(x, null, 2)], { type: "application/json" }));
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+const KIND_NAMES: Record<string, () => string> = {
+  reach: () => t("Reach"),
+  destroy: () => t("Destroy"),
+  escort: () => t("Escort"),
+  protect: () => t("Protect"),
+  identify: () => t("Identify"),
+  land: () => t("Land"),
+  qual: () => t("Qualification"),
+  show: () => t("Display"),
+  route: () => t("Low route"),
+  eclipse: () => t("Eclipse"),
+  formation: () => t("Formation"),
+};
+
 export class MissionEditor {
   private map: MapView | null = null;
   private close: (() => void) | null = null;
@@ -84,6 +113,9 @@ export class MissionEditor {
   private tool: Tool | null = null;
   private sel: string | null = null;
   private seq = 1;
+  /** (W11b) the side's tab; a place asked on the map (the next click its, not a tool's) */
+  tab: "map" | "objectives" | "triggers" | "start" | "library" = "map";
+  private pick: ((lat: number, lon: number) => void) | null = null;
 
   constructor(private host: EditorHost) {}
 
@@ -215,6 +247,21 @@ export class MissionEditor {
         ctx.closePath();
       }
       ctx.stroke();
+      // (its flight plan — W11: dashed from it through its points)
+      if (u.route?.length) {
+        ctx.save();
+        ctx.setLineDash([5, 5]);
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        for (const p of u.route) ctx.lineTo(...to(p.lat, p.lon));
+        ctx.stroke();
+        ctx.restore();
+        for (const p of u.route) {
+          const [px, py] = to(p.lat, p.lon);
+          ctx.strokeRect(px - 3, py - 3, 6, 6);
+        }
+      }
       if (u.kind === "drone" || u.kind === "fighter" || u.kind === "airliner" || u.kind === "traffic" || u.kind === "carrier") {
         const a = (u.hdg * Math.PI) / 180;
         ctx.beginPath();
@@ -233,6 +280,15 @@ export class MissionEditor {
   /** A click: the tool's thing placed there (else what is under it selected). */
   private place(lat: number, lon: number) {
     const d = this.d;
+    // (a place asked by a field — W11b: a zone's centre, a gate, a course's point)
+    if (this.pick) {
+      const f = this.pick;
+      this.pick = null;
+      f(lat, lon);
+      this.map?.request();
+      this.refresh();
+      return;
+    }
     const tool = this.tool;
     if (!tool) {
       const map = this.map!;
@@ -246,6 +302,15 @@ export class MissionEditor {
       return;
     }
     const id = `${tool}${this.seq++}`;
+    // (W11 — a flight plan: a point added to the selected aircraft's, at its height)
+    if (tool === "route") {
+      const u = d.units.find((v) => v.id === this.sel);
+      if (!u || !AIR.has(u.kind)) return;
+      (u.route ??= []).push({ lat, lon, alt: u.alt });
+      this.map?.request();
+      this.refresh();
+      return;
+    }
     if (tool === "start") Object.assign(d.start, { lat, lon });
     else if (tool === "reach" || tool === "land" || tool === "dest") {
       if (tool === "dest") d.places = d.places.filter((p) => p.role !== "dest");
@@ -321,7 +386,9 @@ export class MissionEditor {
           ? t("Airfield to land at")
           : tl === "dest"
             ? t("Escort's destination")
-            : this.kindName(tl);
+            : tl === "route"
+              ? t("Flight plan point")
+              : this.kindName(tl);
   }
 
   private input(value: string | number, on: (v: string) => void, o: { type?: string; cls?: string; place?: string; testid?: string } = {}) {
@@ -374,124 +441,186 @@ export class MissionEditor {
     if (!S) return;
     const d = this.d;
     const parts: HTMLElement[] = [];
-    parts.push(
-      this.row(
-        t("Title"),
-        this.input(d.title, (v) => (d.title = v), { place: t("A name for it"), testid: "me-title" }),
-      ),
-    );
-    const brief = h("textarea", "me-in me-brief");
-    brief.value = d.brief;
-    brief.placeholder = t("The briefing (else its objectives)");
-    brief.onchange = () => (d.brief = brief.value);
-    parts.push(brief);
-    // the tools
-    parts.push(h("h4", "me-h", t("Place on the map")));
-    const tools = h("div", "me-tools");
-    for (const tl of TOOLS)
-      tools.append(
-        button({
-          label: this.toolName(tl),
-          on: this.tool === tl,
-          testid: `me-tool-${tl}`,
-          onClick: () => {
-            this.tool = this.tool === tl ? null : tl;
-            this.refresh();
-          },
-        }),
-      );
-    parts.push(tools);
-    parts.push(
-      h(
-        "p",
-        "me-note",
-        this.tool
-          ? tf("Click the map: {0}. Drag what is placed.", this.toolName(this.tool))
-          : t("A tool, then a click on the map. Drag what is placed; a click selects."),
-      ),
-    );
-    // the conditions
-    parts.push(h("h4", "me-h", t("Conditions")));
-    parts.push(
-      this.row(
-        t("Start"),
-        this.input(Math.round(d.start.alt), (v) => (d.start.alt = Math.max(0, +v || 0)), { type: "number", cls: "me-num" }),
-        h("span", "me-unit", "m"),
-        this.input(Math.round(d.start.hdg), (v) => (d.start.hdg = ((+v % 360) + 360) % 360), { type: "number", cls: "me-num" }),
-        h("span", "me-unit", "°"),
-        this.input(Math.round(d.start.speed), (v) => (d.start.speed = Math.max(0, +v || 0)), { type: "number", cls: "me-num" }),
-        h("span", "me-unit", "m/s"),
-      ),
-      this.row(
-        t("F-35"),
-        this.select(
-          d.variant,
-          [
-            ["B", "F-35B"],
-            ["C", "F-35C"],
-          ],
-          (v) => (d.variant = v),
-        ),
-        this.select(
-          d.loadout,
-          [
-            ["aa", t("air-to-air")],
-            ["ag", t("air-to-ground")],
-            ["gun", t("gun only")],
-            ["as", t("anti-ship")],
-          ],
-          (v) => (d.loadout = v),
-        ),
-      ),
-      this.row(
-        t("Hour"),
-        this.input(d.hour ?? "", (v) => (d.hour = v === "" ? undefined : Math.max(0, Math.min(23.99, +v))), {
-          type: "number",
-          cls: "me-num",
-          place: t("now"),
-        }),
-        h("span", "me-unit", t("h local")),
-        this.select(
-          d.weather,
-          [
-            ["fair", t("fair")],
-            ["cloudy", t("cloudy")],
-            ["overcast", t("overcast")],
-            ["rain", t("rain")],
-            ["storm", t("storm")],
-            ["fog", t("fog")],
-            ["windy", t("windy")],
-          ],
-          (v) => (d.weather = v),
-        ),
-      ),
-      this.row(
-        t("Time allowed"),
-        this.input(d.limit, (v) => (d.limit = Math.max(1, +v || 30)), { type: "number", cls: "me-num" }),
-        h("span", "me-unit", "min"),
-      ),
-      this.check(d.chain, t("Objectives one after the other"), (v) => (d.chain = v)),
-    );
-    // the units and the places
-    parts.push(h("h4", "me-h", t("Units and places")));
-    if (!d.units.length && !d.places.length) parts.push(h("p", "me-note", t("Nothing placed yet.")));
-    for (const u of d.units) parts.push(this.unitCard(u));
-    for (const p of d.places) parts.push(this.placeCard(p));
-    // the messages
-    parts.push(h("h4", "me-h", t("Messages")));
-    d.msgs.forEach((m, i) => {
-      const del = button({ icon: "close", title: t("Remove"), onClick: () => (d.msgs.splice(i, 1), this.refresh()) });
+    // (W11b — every option, in tabs: the map and its units, the objectives, the triggers, the start and its conditions, the library)
+    parts.push(this.tabBar());
+    if (this.tab === "map") {
       parts.push(
         this.row(
-          "",
-          this.input(m.at, (v) => (m.at = Math.max(0, +v || 0)), { type: "number", cls: "me-num" }),
-          h("span", "me-unit", "s"),
-          this.input(m.text, (v) => (m.text = v), { cls: "me-grow" }),
-          del,
+          t("Title"),
+          this.input(d.title, (v) => (d.title = v), { place: t("A name for it"), testid: "me-title" }),
         ),
       );
-    });
-    parts.push(button({ label: t("Add a message"), onClick: () => (d.msgs.push({ at: 30, text: "" }), this.refresh()) }));
+      const brief = h("textarea", "me-in me-brief");
+      brief.value = d.brief;
+      brief.placeholder = t("The briefing (else its objectives)");
+      brief.onchange = () => (d.brief = brief.value);
+      parts.push(brief);
+      // the tools
+      parts.push(h("h4", "me-h", t("Place on the map")));
+      const tools = h("div", "me-tools");
+      for (const tl of TOOLS)
+        tools.append(
+          button({
+            label: this.toolName(tl),
+            on: this.tool === tl,
+            testid: `me-tool-${tl}`,
+            onClick: () => {
+              this.tool = this.tool === tl ? null : tl;
+              this.refresh();
+            },
+          }),
+        );
+      parts.push(tools);
+      parts.push(
+        h(
+          "p",
+          "me-note",
+          this.tool === "route"
+            ? t("Select an aircraft, then click the map: its flight plan's next point.")
+            : this.tool
+              ? tf("Click the map: {0}. Drag what is placed.", this.toolName(this.tool))
+              : t("A tool, then a click on the map. Drag what is placed; a click selects."),
+        ),
+      );
+      // the conditions
+      // the units and the places
+      parts.push(h("h4", "me-h", t("Units and places")));
+      if (!d.units.length && !d.places.length) parts.push(h("p", "me-note", t("Nothing placed yet.")));
+      for (const u of d.units) parts.push(this.unitCard(u));
+      for (const p of d.places) parts.push(this.placeCard(p));
+    }
+    if (this.tab === "start") {
+      parts.push(h("h4", "me-h", t("Conditions")));
+      parts.push(
+        this.row(
+          t("Start"),
+          this.input(Math.round(d.start.alt), (v) => (d.start.alt = Math.max(0, +v || 0)), { type: "number", cls: "me-num" }),
+          h("span", "me-unit", "m"),
+          this.input(Math.round(d.start.hdg), (v) => (d.start.hdg = ((+v % 360) + 360) % 360), { type: "number", cls: "me-num" }),
+          h("span", "me-unit", "°"),
+          this.input(Math.round(d.start.speed), (v) => (d.start.speed = Math.max(0, +v || 0)), { type: "number", cls: "me-num" }),
+          h("span", "me-unit", "m/s"),
+        ),
+        this.row(
+          t("F-35"),
+          this.select(
+            d.variant,
+            [
+              ["B", "F-35B"],
+              ["C", "F-35C"],
+            ],
+            (v) => (d.variant = v),
+          ),
+          this.select(
+            d.loadout,
+            [
+              ["aa", t("air-to-air")],
+              ["ag", t("air-to-ground")],
+              ["gun", t("gun only")],
+              ["as", t("anti-ship")],
+            ],
+            (v) => (d.loadout = v),
+          ),
+        ),
+        this.row(
+          t("Hour"),
+          this.input(d.hour ?? "", (v) => (d.hour = v === "" ? undefined : Math.max(0, Math.min(23.99, +v))), {
+            type: "number",
+            cls: "me-num",
+            place: t("now"),
+          }),
+          h("span", "me-unit", t("h local")),
+          this.select(
+            d.weather,
+            [
+              ["fair", t("fair")],
+              ["cloudy", t("cloudy")],
+              ["overcast", t("overcast")],
+              ["rain", t("rain")],
+              ["storm", t("storm")],
+              ["fog", t("fog")],
+              ["windy", t("windy")],
+            ],
+            (v) => (d.weather = v),
+          ),
+        ),
+        this.row(
+          t("Time allowed"),
+          this.input(d.limit, (v) => (d.limit = Math.max(1, +v || 30)), { type: "number", cls: "me-num" }),
+          h("span", "me-unit", "min"),
+        ),
+        this.check(d.chain, t("Objectives one after the other"), (v) => (d.chain = v)),
+        // (W11 — the fleet: the AI wingmen with the player; a carrier's deck to start from)
+        this.row(
+          t("Wingmen"),
+          this.select(
+            String(d.startMore?.wingmen ?? 0) as "0",
+            [
+              ["0", "0"],
+              ["1", "1"],
+              ["2", "2"],
+              ["3", "3"],
+            ],
+            (v) => {
+              d.startMore = { ...(d.startMore ?? {}), wingmen: +v || undefined };
+            },
+          ),
+          this.select(
+            (d.startMore?.carrier ?? "") as string,
+            [
+              ["", t("in the air")],
+              ...d.units
+                .filter((u) => u.kind === "carrier")
+                .map((u) => [u.id, tf("on the deck of {0}", u.name || this.kindName("carrier"))] as [string, string]),
+            ],
+            (v) => (d.startMore = { ...(d.startMore ?? {}), carrier: v || undefined }),
+          ),
+        ),
+      );
+      parts.push(...this.startMore());
+    }
+    if (this.tab === "objectives") {
+      parts.push(...this.objectivesTab());
+    }
+    if (this.tab === "triggers") {
+      // the messages
+      parts.push(h("h4", "me-h", t("Messages")));
+      d.msgs.forEach((m, i) => {
+        const del = button({ icon: "close", title: t("Remove"), onClick: () => (d.msgs.splice(i, 1), this.refresh()) });
+        parts.push(
+          this.row(
+            "",
+            this.input(m.at, (v) => (m.at = Math.max(0, +v || 0)), { type: "number", cls: "me-num" }),
+            h("span", "me-unit", "s"),
+            this.input(m.text, (v) => (m.text = v), { cls: "me-grow" }),
+            del,
+          ),
+        );
+      });
+      parts.push(button({ label: t("Add a message"), onClick: () => (d.msgs.push({ at: 30, text: "" }), this.refresh()) }));
+      parts.push(...this.triggersTab());
+    }
+    if (this.tab === "library") {
+      // (W11 — the war's templates: a mission begun from one, edited from there)
+      parts.push(h("h4", "me-h", t("War templates")));
+      const tpl = h("div", "me-tools");
+      for (const T of WAR_TEMPLATES)
+        tpl.append(
+          button({
+            label: tr(T.title),
+            testid: `me-tpl-${T.id}`,
+            onClick: () => {
+              this.d = specToDraft(T.make());
+              this.d.id = `m-${Date.now().toString(36)}`;
+              this.sel = null;
+              this.map?.request();
+              this.refresh();
+            },
+          }),
+        );
+      parts.push(tpl);
+      parts.push(...this.libraryTab());
+    }
     // what is wrong; the actions
     const { errors } = draftToSpec(d);
     if (errors.length) parts.push(h("p", "me-err", errors.join(" · ")));
@@ -506,6 +635,528 @@ export class MissionEditor {
     parts.push(acts);
     S.replaceChildren(...parts);
     this.map?.request();
+  }
+
+  // ------------------------------------------------------------------ W11b: every option (Sam, 2 Dec 2026: « un éditeur de mission AAA
+  // avec toutes les options, afin de créer n'importe quelle mission », « avec possibilité de sauvegarder, exporter/importer des missions »)
+
+  private tabBar() {
+    const bar = h("div", "me-tabs");
+    const tabs: [MissionEditor["tab"], string][] = [
+      ["map", t("Map")],
+      ["objectives", t("Objectives")],
+      ["triggers", t("Triggers")],
+      ["start", t("Start")],
+      ["library", t("Library")],
+    ];
+    for (const [k, label] of tabs) {
+      const b = button({ label, on: this.tab === k, testid: `me-tab-${k}`, onClick: () => ((this.tab = k), this.refresh()) });
+      bar.append(b);
+    }
+    return bar;
+  }
+
+  /** a zone's fields: its centre (typed, or the next click on the map) and radius */
+  private zoneRow(label: string, z: { lat: number; lon: number; radius: number }) {
+    return this.row(
+      label,
+      this.input(z.lat.toFixed(4), (v) => (z.lat = +v || z.lat), { cls: "me-num" }),
+      this.input(z.lon.toFixed(4), (v) => (z.lon = +v || z.lon), { cls: "me-num" }),
+      this.input(Math.round(z.radius / 100) / 10, (v) => (z.radius = Math.max(200, (+v || 1) * 1000)), { type: "number", cls: "me-num" }),
+      h("span", "me-unit", "km"),
+      button({
+        label: "⌖",
+        title: t("On the map"),
+        on: !!this.pick,
+        onClick: () => {
+          this.pick = (lat, lon) => Object.assign(z, { lat, lon });
+          this.host.toast(t("Click the map: the place"));
+        },
+      }),
+    );
+  }
+
+  /** the start's other options: the fuel, the formation; the date in UTC; the weather's wind, clouds, swell, aurora; a team's roles */
+  private startMore(): HTMLElement[] {
+    const d = this.d;
+    const S = (d.startMore ??= {});
+    const W = (d.weatherMore ??= {});
+    const out: HTMLElement[] = [];
+    out.push(
+      this.row(
+        t("Fuel"),
+        this.input(Math.round((S.fuel ?? 1) * 100), (v) => (S.fuel = Math.min(1, Math.max(0.05, (+v || 100) / 100))), {
+          type: "number",
+          cls: "me-num",
+        }),
+        h("span", "me-unit", "%"),
+        this.select(
+          (S.formation ?? "") as string,
+          [["", t("formation: default")], ...FORMATION_IDS.map((f) => [f, tr(FORMATIONS[f])] as [string, string])],
+          (v) => (S.formation = v || undefined),
+        ),
+      ),
+      this.row(
+        t("Date (UTC)"),
+        this.input(d.utc ?? "", (v) => (d.utc = v.trim() || undefined), { cls: "me-grow", place: "2026-08-12T18:30:00Z" }),
+      ),
+      this.row(
+        t("Wind"),
+        this.select(
+          String(W.wind ?? 1) as "1",
+          [
+            ["0", t("calm")],
+            ["1", t("light")],
+            ["2", t("strong")],
+            ["3", t("gale")],
+          ],
+          (v) => (W.wind = +v as 0 | 1 | 2 | 3),
+        ),
+        h("span", "me-unit", t("clouds")),
+        this.input(W.clouds ?? "", (v) => (W.clouds = v === "" ? undefined : Math.min(1, Math.max(0, +v))), {
+          type: "number",
+          cls: "me-num",
+          place: "0…1",
+        }),
+      ),
+      this.row(
+        t("Sea swell"),
+        this.input(W.swell ?? "", (v) => (W.swell = v === "" ? undefined : Math.min(1, Math.max(0, +v))), {
+          type: "number",
+          cls: "me-num",
+          place: "0…1",
+        }),
+        h("span", "me-unit", t("aurora")),
+        this.input(W.aurora ?? "", (v) => (W.aurora = v === "" ? undefined : Math.min(1, Math.max(0, +v))), {
+          type: "number",
+          cls: "me-num",
+          place: "0…1",
+        }),
+      ),
+    );
+    // (a team mission's roles — S1: the first pilot flies the first, the next ones the others)
+    out.push(h("h4", "me-h", t("Team roles")));
+    const roles = (d.roles ??= []);
+    roles.forEach((r, i) => {
+      out.push(
+        this.row(
+          `${i + 1}`,
+          this.input(r.name, (v) => (r.name = v), { cls: "me-grow", place: t("its name") }),
+          this.input(r.brief ?? "", (v) => (r.brief = v || undefined), { cls: "me-grow", place: t("what it is told") }),
+          button({ icon: "close", title: t("Remove"), onClick: () => (roles.splice(i, 1), this.refresh()) }),
+        ),
+      );
+    });
+    out.push(button({ label: t("Add a role"), onClick: () => (roles.push({ id: `r${roles.length + 1}`, name: "" }), this.refresh()) }));
+    return out;
+  }
+
+  /** the objectives as the mission will have them: each its points, the one it waits for, its role; the special ones added here */
+  private objectivesTab(): HTMLElement[] {
+    const d = this.d;
+    const out: HTMLElement[] = [];
+    const { spec } = draftToSpec(d);
+    const objs = spec?.objectives ?? [];
+    out.push(
+      h(
+        "p",
+        "me-note",
+        t("The units' and the places' objectives come from their cards; set here what each is worth, what it waits for, whose it is."),
+      ),
+    );
+    const meta = (d.objMeta ??= {});
+    for (const o of objs) {
+      const m = (meta[o.id] ??= {});
+      const card = h("div", "me-card");
+      card.append(
+        this.row(KIND_NAMES[o.kind]?.() ?? o.kind, h("b", "me-grow", o.text)),
+        this.row(
+          t("Points"),
+          this.input(m.points ?? o.points ?? "", (v) => (m.points = v === "" ? undefined : Math.max(0, +v)), {
+            type: "number",
+            cls: "me-num",
+          }),
+          this.select(
+            (m.after ?? o.after ?? "") as string,
+            [
+              ["", t("from the start")],
+              ...objs.filter((x) => x.id !== o.id).map((x) => [x.id, tf("after: {0}", x.text.slice(0, 28))] as [string, string]),
+            ],
+            (v) => (m.after = v),
+          ),
+          ...(d.roles?.length
+            ? [
+                this.select(
+                  (m.role ?? o.role ?? "") as string,
+                  [["", t("everyone's")], ...d.roles.map((r) => [r.id, r.name || r.id] as [string, string])],
+                  (v) => (m.role = v),
+                ),
+              ]
+            : []),
+        ),
+      );
+      out.push(card);
+    }
+    // (the special ones — a carrier qualification, a display, a low route, an eclipse, a formation held)
+    out.push(h("h4", "me-h", t("Special objectives")));
+    const keep = (d.keepObjs ??= []);
+    keep.forEach((o, i) => out.push(this.specialCard(o, () => (keep.splice(i, 1), this.refresh()))));
+    const add = h("div", "me-tools");
+    const c = d.start;
+    const mk: [Objective["kind"], () => Objective][] = [
+      ["qual", () => ({ id: `q${this.seq++}`, kind: "qual", qual: "day", passes: 3, text: t("Carrier qualification") })],
+      [
+        "show",
+        () => ({
+          id: `s${this.seq++}`,
+          kind: "show",
+          at: { lat: c.lat, lon: c.lon, radius: 2000 },
+          below: 300,
+          passes: 3,
+          text: t("Display before the crowd"),
+        }),
+      ],
+      ["route", () => ({ id: `r${this.seq++}`, kind: "route", gates: [], below: 300, text: t("The low route") })],
+      ["eclipse", () => ({ id: `e${this.seq++}`, kind: "eclipse", seconds: 60, text: t("In the eclipse's totality") })],
+      ["formation", () => ({ id: `f${this.seq++}`, kind: "formation", wingmen: 1, seconds: 120, text: t("Formation held") })],
+    ];
+    for (const [k, make] of mk)
+      add.append(button({ label: KIND_NAMES[k]!(), testid: `me-add-${k}`, onClick: () => (keep.push(make()), this.refresh()) }));
+    out.push(add);
+    return out;
+  }
+
+  private specialCard(o: Objective, del: () => void) {
+    const card = h("div", "me-card");
+    card.append(
+      this.row(
+        KIND_NAMES[o.kind]?.() ?? o.kind,
+        this.input(o.text, (v) => (o.text = v), { cls: "me-grow" }),
+        button({ icon: "close", title: t("Remove"), onClick: del }),
+      ),
+    );
+    const num = (v: number, set: (x: number) => void, unit: string) => [
+      this.input(v, (x) => set(Math.max(0, +x || 0)), { type: "number", cls: "me-num" }),
+      h("span", "me-unit", unit),
+    ];
+    if (o.kind === "qual")
+      card.append(
+        this.row(
+          t("Kind"),
+          this.select(
+            o.qual,
+            [
+              ["day", t("day")],
+              ["night", t("night")],
+              ["sea", t("heavy sea")],
+            ],
+            (v) => (o.qual = v),
+          ),
+          ...num(o.passes ?? 3, (x) => (o.passes = x), t("passes")),
+          this.check(!!o.auto, t("on the autopilot"), (v) => (o.auto = v || undefined)),
+        ),
+      );
+    else if (o.kind === "show")
+      card.append(
+        this.zoneRow(t("Crowd"), o.at),
+        this.row(
+          t("Below"),
+          ...num(o.below, (x) => (o.below = x), "m"),
+          ...num(o.passes, (x) => (o.passes = x), t("passes")),
+          ...num(o.wingmen ?? 0, (x) => (o.wingmen = x || undefined), t("wingmen")),
+        ),
+      );
+    else if (o.kind === "route") {
+      o.gates.forEach((g, i) => card.append(this.zoneRow(tf("Gate {0}", i + 1), g)));
+      card.append(
+        this.row(
+          t("Below"),
+          ...num(o.below ?? 0, (x) => (o.below = x || undefined), "m"),
+          button({
+            label: t("Add a gate on the map"),
+            onClick: () => {
+              this.pick = (lat, lon) => o.gates.push({ lat, lon, radius: 1500 });
+              this.host.toast(t("Click the map: the place"));
+            },
+          }),
+        ),
+      );
+    } else if (o.kind === "eclipse") card.append(this.row(t("Totality"), ...num(o.seconds, (x) => (o.seconds = x), "s")));
+    else if (o.kind === "formation")
+      card.append(
+        this.row(t("Held"), ...num(o.wingmen, (x) => (o.wingmen = x), t("wingmen")), ...num(o.seconds, (x) => (o.seconds = x), "s")),
+      );
+    return card;
+  }
+
+  /** the mission's triggers: when (a time, an objective done, a unit near, a zone entered), then what (said, set, turned, changing side,
+   *  its transponder, the mission failed or won) */
+  private triggersTab(): HTMLElement[] {
+    const d = this.d;
+    const out: HTMLElement[] = [h("h4", "me-h", t("Triggers"))];
+    const units = d.units.map((u) => [u.id, u.name || u.callsign || u.id] as [string, string]);
+    const { spec } = draftToSpec(d);
+    const objs = (spec?.objectives ?? []).map((o) => [o.id, o.text.slice(0, 32)] as [string, string]);
+    d.extra.forEach((tr0, i) => {
+      const card = h("div", "me-card");
+      const W = tr0.when;
+      const wk = "time" in W ? "time" : "done" in W ? "done" : "near" in W ? "near" : "enter";
+      card.append(
+        this.row(
+          t("When"),
+          this.select(
+            wk as string,
+            [
+              ["time", t("at a time")],
+              ["done", t("an objective done")],
+              ["near", t("a unit near")],
+              ["enter", t("a zone entered")],
+            ],
+            (v) => {
+              tr0.when =
+                v === "time"
+                  ? { time: 60 }
+                  : v === "done"
+                    ? { done: objs[0]?.[0] ?? "" }
+                    : v === "near"
+                      ? { near: { unit: units[0]?.[0] ?? "", within: 10_000 } }
+                      : { enter: { lat: d.start.lat, lon: d.start.lon, radius: 5000 } };
+            },
+          ),
+          button({ icon: "close", title: t("Remove"), onClick: () => (d.extra.splice(i, 1), this.refresh()) }),
+        ),
+      );
+      if ("time" in W)
+        card.append(
+          this.row(
+            "",
+            this.input(W.time, (v) => (W.time = Math.max(0, +v || 0)), { type: "number", cls: "me-num" }),
+            h("span", "me-unit", "s"),
+          ),
+        );
+      else if ("done" in W)
+        card.append(
+          this.row(
+            "",
+            this.select(W.done, objs, (v) => (W.done = v)),
+          ),
+        );
+      else if ("near" in W)
+        card.append(
+          this.row(
+            "",
+            this.select(W.near.unit, units, (v) => (W.near.unit = v)),
+            this.input(Math.round(W.near.within / 100) / 10, (v) => (W.near.within = Math.max(100, (+v || 1) * 1000)), {
+              type: "number",
+              cls: "me-num",
+            }),
+            h("span", "me-unit", "km"),
+            this.select(W.near.of ?? "", [["", t("of me")], ...units], (v) => (W.near.of = v || undefined)),
+          ),
+        );
+      else card.append(this.zoneRow(t("Zone"), W.enter));
+      tr0.do.forEach((a, j) =>
+        card.append(
+          this.actionRow(
+            a,
+            units,
+            () => (tr0.do.splice(j, 1), this.refresh()),
+            (b) => (tr0.do[j] = b),
+          ),
+        ),
+      );
+      card.append(
+        this.row(
+          t("Then"),
+          this.select(
+            "" as string,
+            [
+              ["", t("add an action…")],
+              ["say", t("say")],
+              ["spawn", t("set a unit")],
+              ["course", t("turn a unit")],
+              ["side", t("change a unit's side")],
+              ["squawk", t("transponder")],
+              ["fail", t("fail the mission")],
+              ["win", t("win the mission")],
+            ],
+            (v) => {
+              const u = units[0]?.[0] ?? "";
+              const a: Action | null =
+                v === "say"
+                  ? { say: "" }
+                  : v === "spawn"
+                    ? { spawn: u }
+                    : v === "course"
+                      ? { course: { unit: u, hdg: 0 } }
+                      : v === "side"
+                        ? { side: { unit: u, side: "hostile" } }
+                        : v === "squawk"
+                          ? { squawk: { unit: u, off: true } }
+                          : v === "fail"
+                            ? { fail: "" }
+                            : v === "win"
+                              ? { win: true }
+                              : null;
+              if (a) tr0.do.push(a);
+            },
+          ),
+        ),
+      );
+      out.push(card);
+    });
+    out.push(
+      button({
+        label: t("Add a trigger"),
+        testid: "me-add-trigger",
+        onClick: () => (d.extra.push({ id: `t${this.seq++}`, when: { time: 60 }, do: [] }), this.refresh()),
+      }),
+    );
+    return out;
+  }
+
+  private actionRow(a: Action, units: [string, string][], del: () => void, set: (b: Action) => void) {
+    const x = button({ icon: "close", title: t("Remove"), onClick: del });
+    if ("say" in a)
+      return this.row(
+        t("Say"),
+        this.input(a.say, (v) => set({ say: v }), { cls: "me-grow" }),
+        x,
+      );
+    if ("spawn" in a)
+      return this.row(
+        t("Appears"),
+        this.select(a.spawn, units, (v) => set({ spawn: v })),
+        x,
+      );
+    if ("course" in a) {
+      const C = a.course;
+      return this.row(
+        t("Turn"),
+        this.select(C.unit, units, (v) => (C.unit = v)),
+        this.input(C.hdg ?? "", (v) => (C.hdg = v === "" ? undefined : ((+v % 360) + 360) % 360), {
+          type: "number",
+          cls: "me-num",
+          place: "°",
+        }),
+        this.input(C.alt ?? "", (v) => (C.alt = v === "" ? undefined : Math.max(0, +v)), { type: "number", cls: "me-num", place: "m" }),
+        this.input(C.speed ?? "", (v) => (C.speed = v === "" ? undefined : Math.max(0, +v)), {
+          type: "number",
+          cls: "me-num",
+          place: "m/s",
+        }),
+        button({
+          label: "⌖",
+          title: t("Toward a place on the map"),
+          onClick: () => {
+            this.pick = (lat, lon) => (C.to = { lat, lon, alt: C.alt });
+            this.host.toast(t("Click the map: the place"));
+          },
+        }),
+        x,
+      );
+    }
+    if ("side" in a)
+      return this.row(
+        t("Side"),
+        this.select(a.side.unit, units, (v) => (a.side.unit = v)),
+        this.select(
+          a.side.side,
+          [
+            ["hostile", t("hostile")],
+            ["friend", t("friend")],
+            ["neutral", t("neutral")],
+          ],
+          (v) => (a.side.side = v),
+        ),
+        x,
+      );
+    if ("squawk" in a)
+      return this.row(
+        t("Transponder"),
+        this.select(a.squawk.unit, units, (v) => (a.squawk.unit = v)),
+        this.check(a.squawk.off, t("off"), (v) => (a.squawk.off = v)),
+        x,
+      );
+    if ("fail" in a)
+      return this.row(
+        t("Fail"),
+        this.input(a.fail, (v) => set({ fail: v }), { cls: "me-grow", place: t("why") }),
+        x,
+      );
+    return this.row(t("Win"), x);
+  }
+
+  /** one's missions kept in this browser — opened, flown, exported, removed —; a file imported, all exported */
+  private libraryTab(): HTMLElement[] {
+    const out: HTMLElement[] = [h("h4", "me-h", t("My missions"))];
+    const mine = myMissions();
+    if (!mine.length) out.push(h("p", "me-note", t("None kept yet: « Keep » keeps the one edited here.")));
+    for (const m of mine) {
+      const card = h("div", "me-card");
+      card.dataset.testid = `me-lib-${m.id}`;
+      card.append(
+        this.row(
+          "",
+          h("b", "me-grow", m.title),
+          button({ label: t("Open"), onClick: () => this.load(m) }),
+          button({ label: t("Fly it"), onClick: () => (this.close?.(), this.host.fly(m)) }),
+          button({ label: t("Export"), onClick: () => download(`${m.id}.json`, m) }),
+          button({ icon: "close", title: t("Remove"), onClick: () => (dropMission(m.id), this.refresh()) }),
+        ),
+      );
+      out.push(card);
+    }
+    const file = h("input");
+    file.type = "file";
+    file.accept = ".json,application/json";
+    file.multiple = true;
+    file.hidden = true;
+    file.dataset.testid = "me-import-file";
+    file.onchange = async () => {
+      const n = await this.importFiles([...(file.files ?? [])]);
+      file.value = "";
+      this.host.toast(tf("{0} mission(s) imported", n));
+      this.refresh();
+    };
+    const acts = h("div", "me-acts");
+    acts.append(
+      file,
+      button({ label: t("Import a file…"), testid: "me-import", onClick: () => file.click() }),
+      button({ label: t("Paste JSON"), onClick: () => this.paste() }),
+      button({ label: t("Export all"), onClick: () => download("missions.json", mine) }),
+    );
+    out.push(acts);
+    return out;
+  }
+
+  /** a mission opened in the editor (its draft) */
+  load(spec: MissionSpec) {
+    this.d = specToDraft(spec);
+    this.sel = null;
+    this.tab = "map";
+    this.refresh();
+    this.map?.flyTo(this.d.start.lat, this.d.start.lon, 7.5, 1);
+  }
+
+  /** missions from files (one each, or a list): checked, kept; how many */
+  async importFiles(files: File[]): Promise<number> {
+    let n = 0;
+    for (const f of files) {
+      try {
+        const x = JSON.parse(await f.text()) as unknown;
+        for (const one of Array.isArray(x) ? x : [x]) {
+          const r = checkMission(one);
+          if (r.spec) {
+            keepMission(r.spec);
+            n++;
+          } else this.host.toast(`${f.name}: ${r.errors.slice(0, 2).join(" · ")}`);
+        }
+      } catch (e) {
+        this.host.toast(`${f.name}: ${String((e as Error).message ?? e)}`);
+      }
+    }
+    return n;
   }
 
   private unitCard(u: DraftUnit) {
@@ -585,6 +1236,68 @@ export class MissionEditor {
       );
     }
     card.append(roles);
+    // (W11 — the war's: an airliner's job, a fighter's prey, a vehicle's road, an aircraft's flight plan)
+    if (u.kind === "airliner")
+      card.append(
+        this.row(
+          t("Job"),
+          this.select(
+            u.tanker ? "tanker" : u.fleet ? "cargo" : "liner",
+            [
+              ["liner", t("airliner")],
+              ["cargo", t("cargo of the fleet")],
+              ["tanker", t("tanker (TEXACO)")],
+            ],
+            (v) => {
+              u.fleet = v === "cargo" || undefined;
+              u.tanker = v === "tanker" || undefined;
+            },
+          ),
+        ),
+      );
+    if (u.kind === "fighter")
+      card.append(
+        this.row(
+          t("Goes after"),
+          this.select(
+            u.prey ?? "",
+            [
+              ["", t("the player")],
+              ...d.units
+                .filter((v) => v !== u && v.kind !== "carrier")
+                .map((v) => [v.id, v.name || v.callsign || v.id] as [string, string]),
+            ],
+            (v) => (u.prey = v || undefined),
+          ),
+        ),
+      );
+    if (GROUND_ROAD.has(u.kind))
+      card.append(
+        this.row(
+          t("Road"),
+          this.select(u.road?.id ?? "", [["", t("none")], ...Object.keys(ROUTES).map((r) => [r, r] as [string, string])], (v) => {
+            u.road = v ? { id: v, s: u.road?.s ?? 0, speed: u.road?.speed ?? 10, convoy: u.road?.convoy ?? "c1" } : undefined;
+            this.refresh();
+          }),
+          ...(u.road
+            ? [
+                this.input(Math.round(u.road.s), (v) => (u.road!.s = Math.max(0, +v || 0)), { type: "number", cls: "me-num" }),
+                h("span", "me-unit", "m"),
+                this.input(u.road.speed ?? 10, (v) => (u.road!.speed = Math.max(0, +v || 0)), { type: "number", cls: "me-num" }),
+                h("span", "me-unit", "m/s"),
+                this.input(u.road.convoy ?? "", (v) => (u.road!.convoy = v.trim() || undefined), { cls: "me-num", place: t("convoy") }),
+              ]
+            : []),
+        ),
+      );
+    if (AIR.has(u.kind) && u.kind !== "traffic")
+      card.append(
+        this.row(
+          t("Flight plan"),
+          h("span", "me-unit", tf("{0} point(s)", u.route?.length ?? 0)),
+          button({ label: t("Clear"), onClick: () => ((u.route = undefined), this.map?.request(), this.refresh()) }),
+        ),
+      );
     card.append(
       this.row(
         t("Appears at"),
@@ -656,13 +1369,7 @@ export class MissionEditor {
     } else if (what === "keep") {
       keepMission(spec);
       this.host.toast(tf("Kept among your missions: {0}", spec.title));
-    } else {
-      const a = document.createElement("a");
-      a.href = URL.createObjectURL(new Blob([JSON.stringify(spec, null, 2)], { type: "application/json" }));
-      a.download = `${spec.id}.json`;
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-    }
+    } else download(`${spec.id}.json`, spec);
     return null;
   }
 

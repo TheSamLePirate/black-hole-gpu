@@ -373,6 +373,14 @@ export interface DraftUnit {
   optional?: boolean;
   /** its objectives' words (none: made) */
   texts?: Partial<Record<UnitRole, string>>;
+  /** (W11 — the war's) an airliner's job: a cargo of the fleet (`fleet`), the tanker (`tanker`); a fighter sent after a unit (its id); a
+   *  ground unit on a road of the war's (its id, its start along it [m], its speed [m/s], its convoy); an aircraft's flight plan (its points,
+   *  heights over the sea [m]) */
+  fleet?: boolean;
+  tanker?: boolean;
+  prey?: string;
+  road?: { id: string; s: number; speed?: number; convoy?: string };
+  route?: { lat: number; lon: number; alt?: number }[];
 }
 export type UnitRole = "destroy" | "identify" | "escort" | "protect" | "land";
 /** A place: to reach, to land at, an escort's destination. */
@@ -412,7 +420,18 @@ export interface Draft {
   roles?: MissionRole[];
   objRoles?: Record<string, string>;
   startMore?: Partial<MissionStart>;
+  /** (W11b — every option) each objective's points, the one it waits for, its team role — by its id (the units' and places' made
+   *  ones and the others alike); the weather's wind, clouds, swell and aurora; a date and time in UTC instead of the local hour */
+  objMeta?: Record<string, { points?: number; after?: string; role?: string }>;
+  weatherMore?: { wind?: 0 | 1 | 2 | 3; clouds?: number; swell?: number; aurora?: number };
+  utc?: string;
+  /** a given mission's objectives' own ids, by the ids the editor makes them (« o-tower » → « hold »): its triggers' « done », its
+   *  objectives' « after » still name them (they named nothing after an edit before 2 Dec 2026) */
+  objIds?: Record<string, string>;
 }
+
+/** The units a road of the war's can carry (W7's convoys). */
+export const GROUND_ROAD = new Set<MissionUnit["kind"]>(["tank", "truck", "aaa", "sam"]);
 
 /** A new draft about a place (the craft's). */
 export const newDraft = (at: { lat: number; lon: number; alt?: number; hdg?: number }): Draft => ({
@@ -487,6 +506,11 @@ export function draftToSpec(d: Draft): { spec: MissionSpec | null; errors: strin
         text: p.text || tf("Land at {0}", place(p)),
       });
   }
+  // (their own ids kept — a given mission's —: what its triggers and waits name)
+  for (const o of objectives) {
+    const own = d.objIds?.[o.id];
+    if (own) o.id = own;
+  }
   if (d.chain) {
     let prev: string | undefined;
     for (const o of objectives) {
@@ -506,6 +530,15 @@ export function draftToSpec(d: Draft): { spec: MissionSpec | null; errors: strin
     side: u.kind === "carrier" ? undefined : u.side,
     match: u.kind === "traffic" && u.callsign ? { callsign: u.callsign } : undefined,
     later: (u.appear !== undefined && u.appear > 0) || u.byTrigger ? true : undefined,
+    ...(u.fleet && u.kind === "airliner" ? { fleet: true } : {}),
+    ...(u.tanker && u.kind === "airliner" ? { tanker: true } : {}),
+    ...(u.prey && u.kind === "fighter" ? { prey: u.prey } : {}),
+    ...(u.road && GROUND_ROAD.has(u.kind) ? { road: { ...u.road } } : {}),
+    ...(u.route?.length
+      ? { route: u.route.map((p) => ({ ...p })) }
+      : u.fleet && dest
+        ? { route: [{ lat: dest.lat, lon: dest.lon, alt: u.alt }] }
+        : {}),
   }));
   const triggers: Trigger[] = [...d.extra];
   for (const u of d.units)
@@ -524,8 +557,16 @@ export function draftToSpec(d: Draft): { spec: MissionSpec | null; errors: strin
         });
     }
   // (kept as they were: S1's objectives, the roles, the start's wingmen)
-  objectives.push(...(d.keepObjs ?? []));
+  objectives.push(...(d.keepObjs ?? []).map((o) => ({ ...o })));
   for (const o of objectives) if (d.objRoles?.[o.text]) o.role = d.objRoles[o.text];
+  // (W11b: each objective's points, its wait and its role as set — over the chain's)
+  for (const o of objectives) {
+    const m = d.objMeta?.[o.id];
+    if (!m) continue;
+    if (m.points !== undefined) o.points = m.points;
+    if (m.after !== undefined) o.after = m.after || undefined;
+    if (m.role !== undefined) o.role = m.role || undefined;
+  }
   if (errors.length) return { spec: null, errors };
   return checkMission({
     roles: d.roles,
@@ -534,8 +575,8 @@ export function draftToSpec(d: Draft): { spec: MissionSpec | null; errors: strin
     title: d.title.trim() || objectives[0]?.text || "Mission",
     brief: d.brief.trim() || objectives.map((o) => o.text).join(" · "),
     start: { ...d.start, ...(d.startMore ?? {}), variant: d.variant, loadout: d.loadout },
-    time: d.hour !== undefined ? { localHour: d.hour } : undefined,
-    weather: { preset: d.weather, wind: 1 },
+    time: d.utc ? { utc: d.utc } : d.hour !== undefined ? { localHour: d.hour } : undefined,
+    weather: { preset: d.weather, wind: 1, ...(d.weatherMore ?? {}) },
     units,
     objectives,
     triggers,
@@ -581,6 +622,11 @@ export function specToDraft(s: MissionSpec): Draft {
       group: os.find((o) => o.kind === "destroy" && o.units.length > 1)?.id,
       optional: os.length ? os.every((o) => o.optional) : undefined,
       texts: Object.fromEntries(os.map((o) => [o.kind, o.text])),
+      ...(u.fleet ? { fleet: true } : {}),
+      ...(u.tanker ? { tanker: true } : {}),
+      ...(u.prey ? { prey: u.prey } : {}),
+      ...(u.road ? { road: { ...u.road } } : {}),
+      ...(u.route?.length ? { route: u.route.map((p) => ({ lat: p.lat, lon: p.lon, alt: p.alt })) } : {}),
     };
   });
   const places: DraftPlace[] = [];
@@ -591,7 +637,7 @@ export function specToDraft(s: MissionSpec): Draft {
       places.push({ id: `${o.id}-dest`, ...o.until, role: "dest", name: "" });
   }
   // (the "say" with a course or a side change — a deviation — stays in extra; the "say" alone, a message)
-  return {
+  const draft: Draft = {
     id: s.id,
     title: s.title,
     brief: s.brief,
@@ -610,5 +656,26 @@ export function specToDraft(s: MissionSpec): Draft {
     roles: s.roles,
     objRoles: Object.fromEntries(s.objectives.filter((o) => o.role).map((o) => [o.text, o.role!])),
     startMore: { wingmen: s.start.wingmen, formation: s.start.formation, fuel: s.start.fuel, carrier: s.start.carrier },
+    objMeta: Object.fromEntries(
+      s.objectives
+        .filter((o) => o.points !== undefined || o.after || o.role)
+        .map((o) => [o.id, { points: o.points, after: o.after, role: o.role }]),
+    ),
+    weatherMore: {
+      ...(s.weather?.wind !== undefined ? { wind: s.weather.wind } : {}),
+      ...(s.weather?.clouds !== undefined ? { clouds: s.weather.clouds } : {}),
+      ...(s.weather?.swell !== undefined ? { swell: s.weather.swell } : {}),
+      ...(s.weather?.aurora !== undefined ? { aurora: s.weather.aurora } : {}),
+    },
+    utc: s.time?.utc,
   };
+  // (the objectives the editor makes from the units and places matched to the given ones by their kind and words: their own ids kept)
+  const made = draftToSpec(draft).spec?.objectives ?? [];
+  const objIds: Record<string, string> = {};
+  for (const o of made) {
+    const was = s.objectives.find((x) => x.kind === o.kind && x.text === o.text && !Object.values(objIds).includes(x.id));
+    if (was && was.id !== o.id) objIds[o.id] = was.id;
+  }
+  if (Object.keys(objIds).length) draft.objIds = objIds;
+  return draft;
 }

@@ -1272,7 +1272,8 @@ function wingShips(
     const age = Math.min(now - R.at, 1);
     for (const w of R.list) {
       // (a pilot ejected — W5 —: his seat or his canopy, drawn by controller/eject.ts ejectShips)
-      if (w.t === "ejc") continue;
+      // (a pilot under his canopy: drawn by eject.ts; another's tanker — W11 —: its MRTT drawn by the fight's mirror of its stand-in)
+      if (w.t === "ejc" || w.j === "tk") continue;
       const key = `${slot}:${w.k}`;
       live.add(key);
       const want = w.p.map((x, k) => x + w.v[k]! * age);

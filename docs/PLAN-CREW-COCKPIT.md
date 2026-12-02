@@ -1,7 +1,7 @@
 # Plan — Crew, l'interface secondaire complète (tablettes, poste de pilotage)
 
 Date : **2 décembre 2026**. Base : `main` après W10 du [PLAN-GUERRE-AAA](PLAN-GUERRE-AAA.md).
-**Statut : plan proposé, à valider par Sam.** Aucun lot ouvert ; le mode de travail (normal ou speed) reste à choisir.
+**Statut : validé par Sam le 2 déc. 2026 (§4) — mode normal ; commence après W11, W12 et W13 du mode Guerre.** Aucun lot ouvert.
 
 ## 1. La demande de Sam (2 déc. 2026, pendant W10)
 
@@ -42,13 +42,14 @@ son e2e en cadre Crew (clics réels — `tests/e2e/lib/crew.ts`) avec captures m
 | **CK2 — Autopilotes et plans AAA** | FCU/MCP complets (F-35 et A320 : chaque mode, chaque bouton, chaque présélection), plan de vol éditable au doigt sur la carte (points, contraintes, procédures, ILS), approche et attente ; tout ce que le pilote voit dans son PCD/ND | e2e : plan créé et volé, ILS armé, depuis la tablette seule |
 | **CK3 — Systèmes par appareil** | Pages systèmes vivantes (carburant, moteurs, hydraulique, électrique, dégâts par zones, pannes et checklists) — F-35, A320, Ranger/Lander/Endurance ; actions des checklists | e2e : une panne traitée de bout en bout depuis Crew |
 | **CK4 — Combat et flotte** | Armement (radar, verrouillage, tir, leurres, JDAM, JSM) en interface tactique ; flotte sur carte (ordres au doigt, plans de chaque membre, interceptions, ravitaillement, incarnation) | e2e : une interception et un ravitaillement commandés depuis Crew |
-| **CK5 — Vol depuis la tablette** *(si Sam le confirme, §4 q. 1)* | Manche et manette virtuels (ou manette de jeu branchée sur la tablette), avec latence mesurée et sécurité (un seul poste aux commandes, reprise par le pilote prioritaire) | mesure de latence bout en bout, e2e de vol |
+| **CK5 — Le vol depuis la tablette, sauf le manche** (Sam, 2 déc.) | Manette des gaz, postcombustion, aérofreins, volets, train, trims et modes de vol depuis la tablette — **jamais le manche** (ni palonnier) ; latence mesurée, sécurité (un seul poste sur un levier, reprise par le pilote prioritaire) | mesure de latence bout en bout, e2e de vol aux autopilotes et à la manette |
 | **CK6 — Un peu de 3D utile** | Vues 3D légères là où elles aident (attitude, formation, approche vue de profil, porte-avions), sans la vue du jeu | captures, coût mesuré sur tablette |
 | **CK7 — Le cockpit A320 en tablettes** *(plus tard, demandé par Sam)* | Chaque commande du cockpit de l'A320 (overhead, FCU, EFIS, ECAM, MCDU, piédestal) sur des tablettes disposées comme un vrai poste ; états synchronisés avec le cockpit 3D | e2e : un vol complet commandé depuis les tablettes |
 
-## 4. Questions à Sam
+## 4. Décisions de Sam (2 déc. 2026)
 
-1. **Le vol depuis Crew** : « tout faire (vol…) » inclut-il le manche et la manette depuis une tablette (CK5), ou le vol par les
-   autopilotes seulement ?
-2. **Ordre** : ce plan avant, pendant ou après W11–W13 du mode Guerre ?
-3. **Mode de travail** : normal ou speed ?
+| Question | Décision |
+|---|---|
+| Le vol depuis Crew | **« Tout sauf le manche »** : la manette et les autres commandes de vol oui (CK5), le manche jamais — `NEVER` perd `throttle` au lot CK5, garde le manche (`stick`, `pitch`, `roll`, `yaw`) |
+| Ordre | **Après W11, W12 et W13** du mode Guerre, « afin de tout inclure » |
+| Mode de travail | **Normal** |

@@ -4,6 +4,7 @@
 // (said, set, turned, its side or its transponder changed), its end and its debrief. In a room, shared: the one who
 // began it sends it and its objectives' states (ui/netsession.ts), the others fly it with him.
 // (Its methods, out of controls.ts: installed on its prototype — `this` the controller.)
+import { TANKER, tankerUnit } from "./jetmodes";
 import { CARRIER, type CarrierId } from "../game/carrier";
 import { R_EARTH } from "../game/challenges";
 import {
@@ -204,6 +205,18 @@ function spawnUnit(c: CameraController, u: MissionUnit, last = false) {
   if (!at) return;
   const [e, n] = toEn(M.anchor, at);
   const kind = u.kind === "traffic" ? "airliner" : u.kind;
+  // (the tanker — W11 —: TEXACO on its racetrack about its place, flown by the fleet (the leader's: a joiner's is the leader's mirror))
+  if (u.tanker && kind === "airliner" && M.lead) {
+    const id = tankerUnit(
+      c,
+      { lat: at.lat, lon: at.lon },
+      hdg * D,
+      (pe, pn, W) => Math.max(1500, (at!.alt ?? 7000) + geoidDeg(at!.lat, at!.lon) - W.groundZ(pe, pn)),
+      u.name ?? TANKER,
+    );
+    if (id !== null) live.target = id;
+    return;
+  }
   // (a ship: on the sea, under way — S1)
   const air = kind === "drone" || kind === "fighter" || kind === "airliner";
   live.target = W.addTarget({

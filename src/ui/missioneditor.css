@@ -1,7 +1,7 @@
 /* The mission editor (ui/missioneditor.ts): the map beside the mission's words, conditions, units and places. */
-.me-frame { width: min(1280px, calc(100vw - 32px)); padding: 14px 16px 16px; }
+.me-frame { width: calc(100vw - 24px); max-width: 2200px; padding: 12px 14px 14px; }
 .me-frame-small { width: min(640px, calc(100vw - 32px)); padding: 14px 16px 16px; }
-.me { display: grid; grid-template-columns: minmax(0, 1fr) minmax(320px, 380px); gap: 12px; margin-top: 10px; height: min(720px, calc(100vh - 120px)); }
+.me { display: grid; grid-template-columns: minmax(0, 1fr) minmax(380px, 30vw); gap: 12px; margin-top: 8px; height: calc(100vh - 96px); }
 .me-map { position: relative; border: 1px solid var(--k-line); border-radius: var(--k-r); overflow: hidden; background: #050910; min-height: 260px; }
 .me-map .mv-canvas { display: block; width: 100%; height: 100%; cursor: crosshair; }
 .me-side { display: flex; flex-direction: column; gap: 6px; min-height: 0; overflow: auto; padding-right: 2px; }
@@ -29,3 +29,10 @@
 @media (max-width: 860px) {
   .me { grid-template-columns: 1fr; grid-template-rows: minmax(240px, 45vh) auto; height: calc(100vh - 100px); }
 }
+/* (W11b — every option) the side's tabs; a template's, a library's cards */
+.me-tabs { position: sticky; top: 0; z-index: 2; display: flex; gap: 2px; padding: 2px; margin-bottom: 4px; border: 1px solid var(--k-line); border-radius: var(--k-r); background: var(--k-ctl-bg); backdrop-filter: blur(6px); }
+.me-tabs .k-btn { flex: 1 1 0; padding: 6px 4px; font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; }
+.me-card b.me-grow { font: 600 12.5px/1.3 var(--font); color: var(--k-text); }
+.me-card .me-row + .me-row { margin-top: 2px; }
+/* (Sam, 2 Dec 2026: « l'éditeur de mission doit prendre plus de place dans l'écran » — the kit's frames are held to 920 px: not this one) */
+.k-modal > .k-frame.me-frame { max-width: none; max-height: calc(100vh - 16px); }
