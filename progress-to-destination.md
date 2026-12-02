@@ -85,6 +85,17 @@ l'état d'une mission ou d'un combat **non sauvé, dit** ; le réseau **« entre
 
 ## Journal
 
+### 2026-12-02 17:50 UTC — Luxembourg AAA LU-5 : bâtiments BD-L-Bati3D 2023 en cellules z 15 (`KBC1`)
+
+- **Contribution** : §19 (bâtiments nationaux à hauteurs et toits réels, format J8 réutilisé sans nouvelle passe), [PLAN-LUXEMBOURG-AAA](docs/PLAN-LUXEMBOURG-AAA.md) LU-5 (mode speed).
+- **Changements** :
+  - `src/system/building-cells.ts` : `CellSource.LuxBati3D = 4` ;
+  - `src/system/lux-buildings.ts`, `scripts/build-lux-buildings.ts` : conversion des emprises/hauteurs BD-L-Bati3D 2023 (EPSG:2169 ou WGS84, sol ellipsoïdal WGS84 = MSL + géoïde EGM2008, boîte orientée, forme de toit) en cellules `KBC1` adressées par empreinte + manifest ;
+  - `src/system/cell-worker.ts` : `buildingCell` lit les cellules `buildings` du manifest au Luxembourg (avec repli automatique vers Overture, y compris pour Luxembourg-Ville) ;
+  - `tests/lux-cells.test.ts`, `docs/PLAN-LUXEMBOURG-AAA.md`.
+- **Preuves** : tests unitaires (`lux-cells`), Biome, `tsc --noEmit`, `pipeline-inventory --check`. **Non mesuré en e2e** (LU-F en fin de jalon).
+- **Suite** : LU-6 (ouvrages : ponts emblématiques & lignes HT en décor), LU-7 (hors ligne), LU-F (gros e2e).
+
 ### 2026-12-02 17:47 UTC — Luxembourg AAA LU-4 : arbres réels LiDAR 2024 en cellules z 15 (`KFC1`)
 
 - **Contribution** : §19 (forêt réelle arbre par arbre, format J8-8b/J9 réutilisé sans nouvelle passe), [PLAN-LUXEMBOURG-AAA](docs/PLAN-LUXEMBOURG-AAA.md) LU-4 (mode speed).

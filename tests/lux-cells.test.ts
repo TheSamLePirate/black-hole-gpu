@@ -1,6 +1,8 @@
 import { expect, test } from "bun:test";
+import { CellSource, readHeader, readRecord, RecordFlag } from "../src/system/building-cells";
 import { lurefToWgs84, wgs84ToLuref } from "../src/system/cog";
 import { ForestCellFlag, readForestHeader, readForestWord } from "../src/system/forest-cells";
+import { buildLuxBuildingCell } from "../src/system/lux-buildings";
 import { buildLuxForestCell, luxCellOf } from "../src/system/lux-trees";
 
 test("lurefToWgs84: exact inverse of wgs84ToLuref across Luxembourg (< 1 cm)", () => {
@@ -39,4 +41,36 @@ test("LU-4 buildLuxForestCell: packs real LiDAR 2024 trees into standard KFC1 ce
   expect(heights[0]).toBeCloseTo(3.0, 1);
   expect(heights[1]).toBeCloseTo(18.2, 1);
   expect(heights[2]).toBeCloseTo(24.4, 1);
+});
+
+test("LU-5 buildLuxBuildingCell: packs BD-L-Bati3D 2023 buildings into KBC1 with WGS84 ground + roof shape", () => {
+  const [cx, cy] = luxCellOf(49.6203, 6.1462); // Kirchberg
+  const { buf } = buildLuxBuildingCell(
+    cx,
+    cy,
+    [
+      {
+        id: "KIRCH-01",
+        ring: [
+          [6.146, 49.6202],
+          [6.1464, 49.6202],
+          [6.1464, 49.6204],
+          [6.146, 49.6204],
+        ],
+        groundMsl: 330.0,
+        eave: 72.0,
+        roof: 4.5,
+      },
+    ],
+    () => 48.0,
+  );
+  const h = readHeader(buf);
+  expect(h?.source).toBe(CellSource.LuxBati3D);
+  expect(h?.count).toBe(1);
+  const r0 = readRecord(buf, 0);
+  expect(r0.ground).toBeCloseTo(378.0, 1); // 330 MSL + 48.0 N (WGS84)
+  expect(r0.eave).toBeCloseTo(72.0, 1);
+  expect(r0.roof).toBeCloseTo(4.5, 1);
+  expect(r0.flags & RecordFlag.GroundKnown).toBe(RecordFlag.GroundKnown);
+  expect(r0.roofShape).toBe("hipped");
 });

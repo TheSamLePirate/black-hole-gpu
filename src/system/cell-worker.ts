@@ -10,7 +10,7 @@
 import { bdtopoDecksUrl, bdtopoUrl, type DeckLine, parseBdtopoDecks } from "./bdtopo";
 import { inBdtopoBox, overtureCell, overtureTile } from "./cell-overture";
 import { prepareOvertureCells } from "./cell-prep-overture";
-import { CellSource, readHeader } from "./building-cells";
+import { CellSource, readHeader, readRecord } from "./building-cells";
 import { CELL_CACHE, cellCacheUrl } from "./cell-pool";
 import { prepareBdtopoCell } from "./cell-prep";
 import { geoidDeg, setGeoid } from "./geoid-grid";
@@ -85,8 +85,19 @@ g.onmessage = async (e) => {
   }
 };
 
-/** a cell's building records prepared: the BD TOPO's within the IGN's box; Overture's beyond it and where the BD TOPO has none */
+/** a cell's building records prepared: LuxBati3D in Luxembourg (if published), BD TOPO in France, Overture elsewhere */
 async function buildingCell(x: number, y: number, signal: AbortSignal) {
+  const origin = cellOrigin(x, y);
+  // (PLAN-LUXEMBOURG-AAA LU-5: prebuilt BD-L-Bati3D 2023 LOD 2.2 cells from Sam's server when published in manifest)
+  if (inLuxembourg(origin.lat, origin.lon)) {
+    const t0 = performance.now();
+    const pre = await fetchLuxCell("buildings", x, y, fetch, signal);
+    const bh = pre ? readHeader(pre) : null;
+    if (pre && bh && bh.count > 0) {
+      const records = Array.from({ length: bh.count }, (_, i) => readRecord(pre, i));
+      return { buf: pre, records, stats: { kept: records.length, dropped: 0, ms: performance.now() - t0 } };
+    }
+  }
   let P: ReturnType<typeof prepareBdtopoCell> | null = null;
   if (inBdtopoBox(x, y)) {
     const r = await fetch(bdtopoUrl(x, y), { signal });

@@ -63,6 +63,7 @@ export enum CellSource {
   BdTopo = 1,
   Overture = 2,
   Osm = 3,
+  LuxBati3D = 4,
 }
 /** the roof's shape on one byte (roofs.ts RoofShape; 0 flat) */
 export const ROOF_CODES: readonly RoofShape[] = ["flat", "gabled", "hipped", "mansard", "shed"];
