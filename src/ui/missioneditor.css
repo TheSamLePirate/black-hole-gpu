@@ -36,3 +36,20 @@
 .me-card .me-row + .me-row { margin-top: 2px; }
 /* (Sam, 2 Dec 2026: « l'éditeur de mission doit prendre plus de place dans l'écran » — the kit's frames are held to 920 px: not this one) */
 .k-modal > .k-frame.me-frame { max-width: none; max-height: calc(100vh - 16px); }
+/* (W11d — the tools) undo/redo bar, places found, the timeline, the way back from the game's view */
+.me-bar { margin-top: 0; align-items: center; }
+.me-bar .k-btn { min-width: 34px; font-size: 15px; }
+.me-found b { font: 12px/1.3 var(--font); color: var(--k-text); }
+.me-timeline { position: relative; height: 26px; border-radius: var(--k-r); background: linear-gradient(90deg, rgba(95, 200, 255, 0.08), rgba(255, 179, 92, 0.08)); border: 1px solid var(--k-line); }
+.me-tl { position: absolute; top: 4px; width: 3px; height: 18px; margin-left: -1px; border-radius: 2px; }
+.me-tl-appear { background: #ff4a3a; }
+.me-tl-say { background: #5fc8ff; }
+.me-tl-trigger { background: #ffb35c; }
+.me-tl-end { background: #f2f4f6; width: 2px; }
+.me-tl-legend { display: flex; gap: 10px; align-items: center; font: 11px var(--font); color: var(--k-dim); }
+.me-tl-k::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; background: currentColor; }
+.me-tl-k.me-tl-appear, .me-tl-k.me-tl-say, .me-tl-k.me-tl-trigger { background: none; position: static; width: auto; height: auto; }
+.me-tl-k.me-tl-appear { color: #ff4a3a; }
+.me-tl-k.me-tl-say { color: #5fc8ff; }
+.me-tl-k.me-tl-trigger { color: #ffb35c; }
+.me-back { position: fixed; left: 50%; top: 112px; transform: translateX(-50%); z-index: 9000; padding: 8px 18px; }

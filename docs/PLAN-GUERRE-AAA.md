@@ -329,6 +329,18 @@ Chaque lot (mode normal) : tests unitaires du code touché, `tsc`, Biome, `check
   suffisent contre l'IA facile ; contre un as, à éprouver) ; les ailiers n'attaquent pas au sol (IA de flotte sans JDAM/JSM) ; ni
   catapulte ni appontage aux brins par le pilote automatique ; ×4 au plus (`AIR_WARP`) ; coût non mesuré.
 
+- **W11d (2 déc.)** — les outils de l'éditeur (demande de Sam). Pur et testé (`src/game/missiontools.ts`) : la règle sur l'ellipsoïde
+  WGS84 (segments, caps, total, temps à une vitesse), l'accroche aux routes de guerre (un véhicule posé à moins de 400 m d'une route y est
+  placé, son point le long d'elle), le point d'une route, l'aperçu dans le temps (chaque appareil le long de son plan de vol, chaque
+  véhicule le long de sa route, un navire sur son cap ; caché avant son apparition), la chronologie. Interface : recherche (code
+  d'aérodrome, sites du jeu, puis adresses — « Aller », « Départ ici », « Lieu à atteindre »), outil « Mesurer », aperçu joué à ×30
+  (curseur, lecture, arrêt), « Voir dans le jeu » (la vue du jeu sur la sélection, l'éditeur mis de côté, un bouton pour y revenir),
+  annuler/refaire (⌘Z, ⇧⌘Z, boutons ; 120 pas), dupliquer une unité, la chronologie en tête des déclencheurs. Vérifié : unitaires
+  `missiontools` (4 : Toulon → Nice 126,1 km au cap 58,5°) ; e2e `war-editor-tools` sur kerr-mini (éditeur sur toute la largeur, LFTH
+  trouvé, règle 126,13 km, char accroché à 4 964 m de la route Napoléon, dupliqué/annulé/refait, aperçu à T+158 s, chronologie, vue du
+  jeu et retour). **Limites** : « Voir dans le jeu » montre le lieu, pas les unités du brouillon ; les erreurs de vérification d'une
+  mission restent en anglais ; la saisie d'un champ texte n'est mise dans l'historique qu'au changement suivant.
+
 ## 5. Risques et limites connus
 
 - **Coût CPU** : chaque membre IA est un point matériel (pas un JSBSim complet) ; le modèle complet est réservé à l'appareil

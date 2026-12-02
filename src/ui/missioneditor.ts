@@ -21,8 +21,12 @@ import {
   specToDraft,
   type UnitRole,
 } from "../game/missionedit";
-import { t, tf, tr } from "../i18n";
+import { lang, t, tf, tr } from "../i18n";
 import { WAR_TEMPLATES } from "../game/war-templates";
+import { measure, preview, snapRoad, timeline } from "../game/missiontools";
+import { geocode } from "../game/geocode";
+import { SITES } from "../game/sites";
+import { fieldByCode } from "../world/runways";
 import ROUTES from "../game/war-routes.json";
 import { store } from "../util/storage";
 import { button, el as h, modal } from "./kit";
@@ -33,15 +37,18 @@ export interface EditorHost {
   toast(s: string): void;
   /** the mission flown (its briefing first) */
   fly(spec: MissionSpec): void;
+  /** (W11d) the game's own view over a place (the editor set aside meanwhile); why not, or null */
+  view?(lat: number, lon: number, o: { altM?: number; heading?: number }): string | null;
   /** (W11c) the mission simulated: every craft on the war autopilot, followed as a spectator, faster */
   simulate?(spec: MissionSpec): void;
 }
 
-type Tool = "start" | "reach" | "land" | "dest" | "route" | DraftUnit["kind"];
+type Tool = "start" | "reach" | "land" | "dest" | "route" | "measure" | DraftUnit["kind"];
 const AIR = new Set<DraftUnit["kind"]>(["drone", "fighter", "airliner", "traffic"]);
 const TOOLS: Tool[] = [
   "start",
   "route",
+  "measure",
   "reach",
   "dest",
   "land",
@@ -85,6 +92,16 @@ const COL: Record<string, string> = {
   start: "#4dff7a",
 };
 
+/** a time [s] as m:ss (h:mm:ss past an hour) */
+function fmtTime(s: number) {
+  if (!Number.isFinite(s)) return "—";
+  const x = Math.max(0, Math.round(s));
+  const hh = Math.floor(x / 3600),
+    mm = Math.floor((x % 3600) / 60),
+    ss = x % 60;
+  return hh ? `${hh}:${String(mm).padStart(2, "0")}:${String(ss).padStart(2, "0")}` : `${mm}:${String(ss).padStart(2, "0")}`;
+}
+
 /** a JSON file given to the player to save */
 function download(name: string, x: unknown) {
   const a = document.createElement("a");
@@ -118,6 +135,16 @@ export class MissionEditor {
   /** (W11b) the side's tab; a place asked on the map (the next click its, not a tool's) */
   tab: "map" | "objectives" | "triggers" | "start" | "library" = "map";
   private pick: ((lat: number, lon: number) => void) | null = null;
+  /** (W11d) the ruler's points; the preview's time [s] and whether it plays; the undo and redo stacks (the draft as JSON); the search */
+  ruler: { lat: number; lon: number }[] = [];
+  rulerSpeed = 250;
+  previewT: number | null = null;
+  private playing = 0;
+  private undoStack: string[] = [];
+  private redoStack: string[] = [];
+  private lastSnap = "";
+  private found: { name: string; detail: string; lat: number; lon: number }[] = [];
+  private frame: HTMLElement | null = null;
 
   constructor(private host: EditorHost) {}
 
@@ -157,9 +184,19 @@ export class MissionEditor {
       body: [root],
       cls: "me-frame",
       testid: "mission-editor",
-      onClose: () => (this.close = this.side = null),
+      onClose: () => {
+        this.close = this.side = null;
+        cancelAnimationFrame(this.playing);
+        this.playing = 0;
+        removeEventListener("keydown", this.keys);
+      },
     });
     this.close = m.close;
+    this.frame = root.closest(".k-modal") as HTMLElement | null;
+    this.undoStack = [];
+    this.redoStack = [];
+    this.lastSnap = "";
+    addEventListener("keydown", this.keys);
     const at = this.d.start;
     requestAnimationFrame(() => map.flyTo(at.lat, at.lon, 7.5, 1));
     this.refresh();
@@ -276,7 +313,95 @@ export class MissionEditor {
       const [x, y] = to(th.lat, th.lon);
       label(th.label, x + 11, y - 9, th.col);
     }
+    // (W11d — the ruler: its legs, each its distance and bearing, the total at the end)
+    if (this.ruler.length) {
+      const M = measure(this.ruler, this.rulerSpeed);
+      ctx.strokeStyle = "#ffe066";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([8, 4]);
+      ctx.beginPath();
+      this.ruler.forEach((p, i) => (i ? ctx.lineTo(...to(p.lat, p.lon)) : ctx.moveTo(...to(p.lat, p.lon))));
+      ctx.stroke();
+      ctx.setLineDash([]);
+      this.ruler.forEach((p, i) => {
+        const [x, y] = to(p.lat, p.lon);
+        ctx.beginPath();
+        ctx.arc(x, y, 4, 0, 2 * Math.PI);
+        ctx.fillStyle = "#ffe066";
+        ctx.fill();
+        const L = M.legs[i - 1];
+        if (L) {
+          const [px, py] = to(this.ruler[i - 1]!.lat, this.ruler[i - 1]!.lon);
+          label(`${(L.d / 1000).toFixed(1)} km · ${Math.round(L.brg)}°`, (x + px) / 2 + 6, (y + py) / 2 - 6, "#ffe066");
+        }
+      });
+      const last = this.ruler.at(-1)!;
+      const [lx, ly] = to(last.lat, last.lon);
+      if (this.ruler.length > 1)
+        label(`Σ ${(M.total / 1000).toFixed(1)} km · ${fmtTime(M.time)} @ ${this.rulerSpeed} m/s`, lx + 10, ly + 16, "#ffe066");
+    }
+    // (W11d — the preview: each unit where it is then, a ghost on its heading)
+    if (this.previewT !== null) {
+      for (const g of preview(d, this.previewT)) {
+        if (!g.shown) continue;
+        const u = d.units.find((v) => v.id === g.id)!;
+        const [x, y] = to(g.lat, g.lon);
+        const col = u.kind === "carrier" ? COL.carrier! : COL[u.side]!;
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate((g.hdg * Math.PI) / 180);
+        ctx.fillStyle = col;
+        ctx.globalAlpha = 0.85;
+        ctx.beginPath();
+        ctx.moveTo(0, -9);
+        ctx.lineTo(6, 7);
+        ctx.lineTo(0, 3);
+        ctx.lineTo(-6, 7);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+      const [x0, y0] = to(d.start.lat, d.start.lon);
+      label(`T+${fmtTime(this.previewT)}`, x0 - 20, y0 + 26, "#ffffff");
+    }
     ctx.restore();
+  }
+
+  /** (W11d) the keys while the editor is open: ⌘/Ctrl+Z undo, ⇧⌘/Ctrl+Y redo, Échap drops the tool */
+  private keys = (e: KeyboardEvent) => {
+    if (!this.close || (e.target as HTMLElement)?.closest?.("input,textarea,select")) return;
+    const mod = e.metaKey || e.ctrlKey;
+    if (mod && e.key.toLowerCase() === "z") {
+      e.preventDefault();
+      e.stopPropagation();
+      if (e.shiftKey) this.redo();
+      else this.undo();
+    } else if (mod && e.key.toLowerCase() === "y") {
+      e.preventDefault();
+      e.stopPropagation();
+      this.redo();
+    } else if (e.key === "Escape" && this.tool) {
+      e.stopPropagation();
+      this.tool = null;
+      this.refresh();
+    }
+  };
+
+  /** the change before the last undone (its draft as it was) */
+  undo() {
+    if (this.undoStack.length < 2) return;
+    this.redoStack.push(this.undoStack.pop()!);
+    this.d = JSON.parse(this.undoStack.at(-1)!) as Draft;
+    this.lastSnap = this.undoStack.at(-1)!;
+    this.refresh(false);
+  }
+  redo() {
+    const s = this.redoStack.pop();
+    if (!s) return;
+    this.undoStack.push(s);
+    this.d = JSON.parse(s) as Draft;
+    this.lastSnap = s;
+    this.refresh(false);
   }
 
   /** A click: the tool's thing placed there (else what is under it selected). */
@@ -313,6 +438,13 @@ export class MissionEditor {
       this.refresh();
       return;
     }
+    // (W11d — the ruler: a point added; its legs measured on the ellipsoid)
+    if (tool === "measure") {
+      this.ruler.push({ lat, lon });
+      this.map?.request();
+      this.refresh();
+      return;
+    }
     if (tool === "start") Object.assign(d.start, { lat, lon });
     else if (tool === "reach" || tool === "land" || tool === "dest") {
       if (tool === "dest") d.places = d.places.filter((p) => p.role !== "dest");
@@ -332,6 +464,16 @@ export class MissionEditor {
         carrier: tool === "carrier" ? "ford" : undefined,
         roles: tool === "carrier" ? ["land"] : tool === "airliner" || tool === "traffic" ? ["identify"] : ["destroy"],
       };
+      // (W11d — a vehicle dropped near a war road: on it, a convoy's — its place along it, its heading)
+      if (GROUND_ROAD.has(tool)) {
+        const r = snapRoad({ lat, lon });
+        if (r) {
+          u.road = { id: r.id, s: Math.round(r.s), speed: 9, convoy: r.id };
+          u.lat = r.lat;
+          u.lon = r.lon;
+          this.host.toast(tf("On the road {0}, {1} m along", r.id, Math.round(r.s)));
+        }
+      }
       d.units.push(u);
     }
     this.sel = tool === "start" ? "start" : id;
@@ -390,7 +532,9 @@ export class MissionEditor {
             ? t("Escort's destination")
             : tl === "route"
               ? t("Flight plan point")
-              : this.kindName(tl);
+              : tl === "measure"
+                ? t("Measure")
+                : this.kindName(tl);
   }
 
   private input(value: string | number, on: (v: string) => void, o: { type?: string; cls?: string; place?: string; testid?: string } = {}) {
@@ -438,14 +582,26 @@ export class MissionEditor {
     return r;
   }
 
-  private refresh() {
+  private refresh(snapshot = true) {
     const S = this.side;
     if (!S) return;
     const d = this.d;
+    // (W11d — each change a step back: the draft as JSON, kept when it differs from the last)
+    if (snapshot) {
+      const j = JSON.stringify(d);
+      if (j !== this.lastSnap) {
+        this.undoStack.push(j);
+        if (this.undoStack.length > 120) this.undoStack.shift();
+        this.redoStack = [];
+        this.lastSnap = j;
+      }
+    }
     const parts: HTMLElement[] = [];
     // (W11b — every option, in tabs: the map and its units, the objectives, the triggers, the start and its conditions, the library)
     parts.push(this.tabBar());
+    parts.push(this.toolbar());
     if (this.tab === "map") {
+      parts.push(...this.mapTools());
       parts.push(
         this.row(
           t("Title"),
@@ -638,6 +794,205 @@ export class MissionEditor {
     parts.push(acts);
     S.replaceChildren(...parts);
     this.map?.request();
+  }
+
+  // ------------------------------------------------------------------ W11d: the tools (Sam, 2 Dec 2026: « tous les outils nécessaires pour
+  // prévisualiser, planifier, mesurer, placer des objets… afin de pouvoir facilement créer des missions »)
+
+  /** undo, redo (⌘Z, ⇧⌘Z) — always at hand above the tabs' contents */
+  private toolbar() {
+    const bar = h("div", "me-acts me-bar");
+    bar.append(
+      button({ label: "↶", title: t("Undo (⌘Z)"), testid: "me-undo", onClick: () => this.undo() }),
+      button({ label: "↷", title: t("Redo (⇧⌘Z)"), testid: "me-redo", onClick: () => this.redo() }),
+      h(
+        "span",
+        "me-unit",
+        tf("{0} unit(s) · {1} place(s) · {2} trigger(s)", this.d.units.length, this.d.places.length, this.d.extra.length),
+      ),
+    );
+    return bar;
+  }
+
+  /** the map's tools: a place searched, the ruler, the preview in time, the game's view over what is selected */
+  private mapTools(): HTMLElement[] {
+    const out: HTMLElement[] = [];
+    // (a place, an airfield by its code, an address: found, the map flown there; « here » sets the start or adds a place to reach)
+    const q = this.input("", () => {}, { cls: "me-grow", place: t("A place, an airfield (LFTH), an address…"), testid: "me-search" });
+    const go = button({ label: t("Search"), testid: "me-search-go", onClick: () => void this.search(q.value) });
+    q.onkeydown = (e) => e.key === "Enter" && void this.search(q.value);
+    out.push(this.row(t("Find"), q, go));
+    for (const f of this.found.slice(0, 5)) {
+      const r = this.row(
+        "",
+        h("b", "me-grow", f.detail ? `${f.name} — ${f.detail}` : f.name),
+        button({ label: t("Go"), onClick: () => this.map?.flyTo(f.lat, f.lon, 10, 0.6) }),
+        button({ label: t("Start here"), onClick: () => (Object.assign(this.d.start, { lat: f.lat, lon: f.lon }), this.refresh()) }),
+        button({
+          label: t("Place to reach"),
+          onClick: () => (
+            this.d.places.push({ id: `reach${this.seq++}`, lat: f.lat, lon: f.lon, radius: 3000, role: "reach", name: f.name }),
+            this.refresh()
+          ),
+        }),
+      );
+      r.classList.add("me-found");
+      out.push(r);
+    }
+    // (the ruler: its total, its time at a speed — the « Measure » tool adds its points)
+    if (this.ruler.length) {
+      const M = measure(this.ruler, this.rulerSpeed);
+      out.push(
+        this.row(
+          t("Ruler"),
+          h("b", "", `${(M.total / 1000).toFixed(2)} km`),
+          h("span", "me-unit", `${M.legs.length} ${t("legs")} · ${fmtTime(M.time)} @`),
+          this.input(this.rulerSpeed, (v) => ((this.rulerSpeed = Math.max(1, +v || 250)), this.refresh()), {
+            type: "number",
+            cls: "me-num",
+          }),
+          h("span", "me-unit", "m/s"),
+          button({ label: t("Clear"), testid: "me-ruler-clear", onClick: () => ((this.ruler = []), this.map?.request(), this.refresh()) }),
+        ),
+      );
+    }
+    // (the preview: every unit where it is at a time of the mission — its flight plan, its road, its heading —, played at ×30)
+    const lim = this.d.limit * 60;
+    const sl = h("input", "me-in me-grow");
+    sl.type = "range";
+    sl.min = "0";
+    sl.max = String(lim);
+    sl.step = "5";
+    sl.value = String(this.previewT ?? 0);
+    sl.dataset.testid = "me-preview";
+    sl.oninput = () => {
+      this.previewT = +sl.value;
+      this.map?.request();
+      out0.textContent = `T+${fmtTime(this.previewT)}`;
+    };
+    const out0 = h("span", "me-unit", this.previewT === null ? t("off") : `T+${fmtTime(this.previewT)}`);
+    const play = button({
+      label: this.playing ? "❚❚" : "▶",
+      title: t("Play the preview"),
+      testid: "me-preview-play",
+      onClick: () => {
+        if (this.playing) {
+          cancelAnimationFrame(this.playing);
+          this.playing = 0;
+          this.refresh(false);
+          return;
+        }
+        let last = performance.now();
+        this.previewT ??= 0;
+        const step = (now: number) => {
+          this.previewT = Math.min(lim, (this.previewT ?? 0) + ((now - last) / 1000) * 30);
+          last = now;
+          sl.value = String(this.previewT);
+          out0.textContent = `T+${fmtTime(this.previewT)}`;
+          this.map?.request();
+          this.playing = this.previewT < lim ? requestAnimationFrame(step) : 0;
+        };
+        this.playing = requestAnimationFrame(step);
+        this.refresh(false);
+      },
+    });
+    const stop = button({
+      label: "■",
+      title: t("Preview off"),
+      onClick: () => (
+        (this.previewT = null), cancelAnimationFrame(this.playing), (this.playing = 0), this.map?.request(), this.refresh(false)
+      ),
+    });
+    out.push(this.row(t("Preview"), play, stop, sl, out0));
+    // (the game's own view over what is selected: the editor set aside, a button brings it back)
+    const sel =
+      this.d.units.find((u) => u.id === this.sel) ??
+      this.d.places.find((p) => p.id === this.sel) ??
+      (this.sel === "start" ? this.d.start : null);
+    if (sel && this.host.view)
+      out.push(
+        this.row(
+          t("Selected"),
+          button({
+            label: t("See it in the game"),
+            testid: "me-view",
+            onClick: () => {
+              const u = sel as { lat: number; lon: number; alt?: number; hdg?: number };
+              const why = this.host.view!(u.lat, u.lon, { altM: Math.max(400, (u.alt ?? 0) + 600), heading: u.hdg });
+              if (why) this.host.toast(why);
+              else this.aside();
+            },
+          }),
+        ),
+      );
+    return out;
+  }
+
+  /** the editor set aside (the game's view seen), a button to come back */
+  private aside() {
+    const F = this.frame;
+    if (!F) return;
+    F.style.display = "none";
+    const back = button({ label: t("Back to the editor"), kind: "primary", testid: "me-back" });
+    back.classList.add("me-back");
+    back.onclick = () => {
+      F.style.display = "";
+      back.remove();
+      this.map?.request();
+    };
+    document.body.append(back);
+  }
+
+  /** places found: an airfield by its code, the game's sites, then the atlas's search */
+  async search(text: string) {
+    const q = text.trim();
+    if (q.length < 2) return;
+    const out: typeof this.found = [];
+    const n = q.toLowerCase();
+    for (const s of SITES)
+      if (s.body === "earth" && (s.icao?.toLowerCase() === n || s.name.toLowerCase().includes(n)))
+        out.push({ name: s.icao ?? s.name, detail: s.name, lat: s.lat, lon: s.lon });
+    if (/^[A-Za-z0-9-]{3,7}$/.test(q)) {
+      const f = await fieldByCode(q).catch(() => null);
+      if (f) out.push({ name: f.icao || f.ident, detail: f.name ?? "", lat: f.lat, lon: f.lon });
+    }
+    // (an airfield or a site found by its code or name: that one alone — the address search's near-namesakes, « Lith », « Littlefield »,
+    // only drowned it)
+    if (out.length === 0) {
+      const mv = this.map;
+      const mid = mv ? mv.placeAt(mv.canvas.clientWidth / 2, mv.canvas.clientHeight / 2) : null;
+      const c = mid ? { lat: mid[0], lon: mid[1] } : this.d.start;
+      const g = await geocode(q, { lang: lang === "fr" ? "fr" : "en", near: { lat: c.lat, lon: c.lon }, limit: 5 }).catch(() => []);
+      out.push(...g.map((x) => ({ name: x.name, detail: x.detail, lat: x.lat, lon: x.lon })));
+    }
+    this.found = out;
+    if (out[0]) this.map?.flyTo(out[0].lat, out[0].lon, 10, 0.6);
+    else this.host.toast(t("Nothing found"));
+    this.refresh(false);
+  }
+
+  /** (the triggers' tab) the timeline: the appearances, the messages, the timed triggers on the mission's time */
+  private timelineBar() {
+    const T = timeline(this.d);
+    const lim = Math.max(60, this.d.limit * 60);
+    const bar = h("div", "me-timeline");
+    bar.dataset.testid = "me-timeline";
+    for (const e of T) {
+      const m = h("span", `me-tl me-tl-${e.kind}`);
+      m.style.left = `${Math.min(100, (e.t / lim) * 100)}%`;
+      m.title = `T+${fmtTime(e.t)} ${e.label}`;
+      bar.append(m);
+    }
+    const legend = h("div", "me-tl-legend");
+    legend.append(
+      h("span", "me-tl-k me-tl-appear", t("appears")),
+      h("span", "me-tl-k me-tl-say", t("message")),
+      h("span", "me-tl-k me-tl-trigger", t("trigger")),
+      h("span", "me-unit", `0 → ${fmtTime(lim)}`),
+    );
+    const box = h("div", "me-card");
+    box.append(bar, legend);
+    return box;
   }
 
   // ------------------------------------------------------------------ W11b: every option (Sam, 2 Dec 2026: « un éditeur de mission AAA
@@ -896,7 +1251,7 @@ export class MissionEditor {
    *  its transponder, the mission failed or won) */
   private triggersTab(): HTMLElement[] {
     const d = this.d;
-    const out: HTMLElement[] = [h("h4", "me-h", t("Triggers"))];
+    const out: HTMLElement[] = [h("h4", "me-h", t("Timeline")), this.timelineBar(), h("h4", "me-h", t("Triggers"))];
     const units = d.units.map((u) => [u.id, u.name || u.callsign || u.id] as [string, string]);
     const { spec } = draftToSpec(d);
     const objs = (spec?.objectives ?? []).map((o) => [o.id, o.text.slice(0, 32)] as [string, string]);
@@ -1166,10 +1521,25 @@ export class MissionEditor {
     const d = this.d;
     const card = h("div", `me-card${u.id === this.sel ? " me-on" : ""}`);
     const del = button({ icon: "close", title: t("Remove"), onClick: () => ((d.units = d.units.filter((v) => v !== u)), this.refresh()) });
+    // (W11d — a copy beside it, 500 m east: a pair, a group)
+    const dup = button({
+      icon: "copy",
+      title: t("Duplicate"),
+      onClick: () => {
+        const c = JSON.parse(JSON.stringify(u)) as DraftUnit;
+        c.id = `${u.kind}${this.seq++}`;
+        c.lon += 500 / (111_320 * Math.cos((u.lat * Math.PI) / 180));
+        if (c.road) c.road.s = Math.max(0, c.road.s - 50);
+        d.units.push(c);
+        this.sel = c.id;
+        this.refresh();
+      },
+    });
     card.append(
       this.row(
         this.kindName(u.kind),
         this.input(u.name, (v) => (u.name = v), { cls: "me-grow", place: t("its name") }),
+        dup,
         del,
       ),
     );

@@ -7043,6 +7043,8 @@ async function main() {
         () => watchMission(spec),
       ),
     simulate: (spec) => watchMission(spec, { fast: true }),
+    // (W11d — the game's own view over a place of the editor's: the free camera there, looking along its heading, a little down)
+    view: (lat, lon, o) => cameraAt("earth", lat, lon, { here: true, altKm: (o.altM ?? 1000) / 1e3, heading: o.heading ?? 0, pitch: -12 }),
   });
   const missionHud = new MissionHud(camera, () => missionMap.open());
   const voyageHud = new VoyageHud(document.body);
