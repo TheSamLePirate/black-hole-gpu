@@ -9183,6 +9183,8 @@ async function main() {
   // Embedded Linux On-Board Computer (docs/PLAN-LINUX-OBC.md): lazy-booted on demand, zero startup overhead
   const obcConsole = new ObcConsoleOverlay(obc);
   document.body.append(obcConsole.el);
+  // (a film's hold on the loop's drawing — __bh.film —: on, a frame drawn only while n > 0, each one drawn counted down)
+  const filmHold = { on: false, n: 0 };
   const cockpitScreenCapture = new CockpitScreenCapture(
     obc,
     () => a320Mcdus(),
@@ -9347,6 +9349,7 @@ async function main() {
     phase: () => phaseWatch.current,
     mapView: () => flightHud.mapCamera(),
     freeze: (on: boolean) => (session.frozen = on),
+    filmHold,
     held: () => session.holder(),
     viewPose: () => viewPose,
     simState: () => simState,
@@ -10272,10 +10275,15 @@ async function main() {
     // tests/e2e/cadence.e2e.test.ts); before the refresh is measured, the interval less a fraction of one)
     const rfMs = renderer.refreshMs;
     const capN = rfMs > 4 && settings.fpsCap > 0 ? Math.max(1, Math.round(1000 / settings.fpsCap / rfMs)) : 0;
+    // (a film captured frame by frame — __bh.film, PLAN-VIDEOS-PROMO PV0 —: a frame drawn only when the film asks one, so the one captured
+    // is the step's own — its motion, its blur —, never a later one converging over the frozen scene)
+    const filmWaits = filmHold.on && filmHold.n <= 0;
     const capped =
-      settings.fpsCap > 0 &&
-      !renderer.offlineActive &&
-      (capN > 0 ? (now - renderedAt) / rfMs < capN - 0.5 : now - renderedAt < 1000 / settings.fpsCap - 0.25 * (rfMs || 4));
+      filmWaits ||
+      (settings.fpsCap > 0 &&
+        !renderer.offlineActive &&
+        (capN > 0 ? (now - renderedAt) / rfMs < capN - 0.5 : now - renderedAt < 1000 / settings.fpsCap - 0.25 * (rfMs || 4)));
+    if (filmHold.on && !capped) filmHold.n--;
     frameGuard.run("sky", () => {
       if (!capped) cpuProf.time("sky chart", () => updateChart());
       skyPanel.refresh();

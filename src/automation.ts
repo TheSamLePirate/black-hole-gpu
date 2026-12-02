@@ -82,7 +82,7 @@ import { cameraFrame, homePosition, setHolePose, setHomePose } from "./camera";
 import { mouth } from "./wormhole";
 import { bodyLook, type Body } from "./targeting";
 import { setDateNow } from "./util/now";
-import { advanceFrameClock } from "./frameclock";
+import { advanceFrameClock, frameNow } from "./frameclock";
 import type { FlightPhase } from "./game/phase";
 import type { Pwa } from "./pwa";
 import type { NetLight } from "./ui/net-light";
@@ -200,6 +200,8 @@ export interface BhContext {
   mapView(): { dist: number; yaw: number; pitch: number; focus: number[] } | null;
   /** Freezes the loop's own simulation (the automation steps it). */
   freeze(on: boolean): void;
+  /** the loop's film hold (main.ts): on, a frame drawn only while n > 0 (__bh.film) */
+  filmHold: { on: boolean; n: number };
   /** what holds the flight's step this frame (game/session.ts), null when it runs */
   held(): "frozen" | "paused" | "gpu" | "render" | "replay" | null;
   /** this frame's view pose, frozen (game/view-pose.ts), null before the first frame */
@@ -246,6 +248,17 @@ export function installBh(c: BhContext) {
   const { settings, renderer, camera, sim, tools, bench, mission, cockpitScreens, audio, skyLoading, voice, capcom, music } = c;
   const { touch, resize, applyPreset, goTo, skyGoTo, updateChart } = c;
   const refreshGui = () => c.refreshGui();
+  // (a step of the flight's time: the frame clock, the simulation, what it renders — __bh.step's, the film's frames)
+  const stepBy = (dt: number) => {
+    advanceFrameClock(dt * 1000);
+    sim.step(dt);
+    sim.applyRender(camera.piloting && !camera.cinematic ? camera.flightInfo() : null);
+    sim.timeDirty = true;
+    touch();
+    return sim.time;
+  };
+  /** the film captured frame by frame (__bh.film): its rate, its frames so far, the real traffic's clock before it */
+  let film: { fps: number; frames: number; trafficClock: CameraController["trafficClock"] } | null = null;
   const snapshot = async (name = "snapshot") =>
     fetch(`/__snapshot?name=${encodeURIComponent(name)}`, { method: "POST", body: await renderer.exportPNG(settings) });
   /**
@@ -1163,13 +1176,59 @@ export function installBh(c: BhContext) {
       /** the ground's height above a body's mean radius at latitude, east longitude [°] — the relief the
        *  craft stands on (the Earth's: its tiles, once in) [m] */
       relief: (body: string, lat: number, lon: number) => groundRelief(body, bodyFixedOf(body, lat, lon, 0)),
-      step: (dt: number) => {
-        advanceFrameClock(dt * 1000);
-        sim.step(dt);
-        sim.applyRender(camera.piloting && !camera.cinematic ? camera.flightInfo() : null);
-        sim.timeDirty = true;
-        touch();
-        return sim.time;
+      step: (dt: number) => stepBy(dt),
+      /**
+       * A film captured frame by frame (docs/PLAN-VIDEOS-PROMO.md PV0 — tests/e2e/lib/director.ts's promo mode): the flight frozen, the loop
+       * drawing only the frames asked (`frame()`: one step of 1/fps s, then that step's frame alone — its motion, its blur on the film's
+       * shutter; `converge(n)`: n frames over the scene as it stands, while its data come in), the renderer's clock and the real traffic's
+       * on the film's. `stop()` gives the page back its own time.
+       */
+      film: {
+        start: (o: { fps?: number; shutter?: number } = {}) => {
+          const fps = o.fps ?? 24;
+          const wall = Date.now() / 1000 - frameNow() / 1000;
+          film = { fps, frames: 0, trafficClock: c.camera.trafficClock };
+          c.freeze(true);
+          c.filmHold.on = true;
+          c.filmHold.n = 0;
+          c.renderer.film = { shutter: o.shutter ?? 0.5 };
+          // (the real traffic on the film's clock: its aircraft move one step a frame, as everything else)
+          c.camera.trafficClock = () => wall + frameNow() / 1000;
+          return { fps };
+        },
+        frame: () => {
+          if (!film) throw new Error("__bh.film.frame: no film started");
+          const before = c.renderer.completedFrames;
+          stepBy(1 / film.fps);
+          film.frames++;
+          c.filmHold.n = 1;
+          return { before, frame: film.frames, t: film.frames / film.fps };
+        },
+        converge: (n = 1) => {
+          if (!film) return 0;
+          c.filmHold.n = Math.max(c.filmHold.n, n);
+          return c.renderer.completedFrames;
+        },
+        state: () => (film ? { fps: film.fps, frames: film.frames, held: c.filmHold.n, completed: c.renderer.completedFrames } : null),
+        /** A tripod for the free camera's tower view (its subject the craft filmed): set down at a place, `h` metres over its ground —
+         *  WGS84, the relief there —, kept there (PLAN-VIDEOS-PROMO PV1: a ground camera the craft passes) */
+        tripod: (lat: number, lon: number, h = 1.7) => {
+          const vc = camera.viewController();
+          const g = groundRelief("earth", bodyFixedOf("earth", lat, lon, 0));
+          vc.subject.tower = { body: "earth", q: bodyFixedOf("earth", lat, lon, g + h) };
+          vc.subject.towerFixed = true;
+          return true;
+        },
+        stop: () => {
+          if (!film) return false;
+          c.filmHold.on = false;
+          c.filmHold.n = 0;
+          c.renderer.film = null;
+          c.camera.trafficClock = film.trafficClock;
+          film = null;
+          c.freeze(false);
+          return true;
+        },
       },
       setTime: (t: number) => sim.setTime(t),
       /** the simulation (sim.ts): its clocks, its step */

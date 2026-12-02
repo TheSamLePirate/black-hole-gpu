@@ -1242,6 +1242,8 @@ export class CameraController {
     zoom: number;
     q: [number, number, number, number] | null;
     tower: Tower | null;
+    /** the tower set by hand — a film's tripod (__bh.film.tripod) —: kept where it stands, never set again ahead of the craft */
+    towerFixed?: boolean;
     /** the field before the tower drew the lens in (given back after) */
     fov0: number | null;
     /** the group view's other craft (the target first), its framing's place eased (home frame [M]) and the room it keeps [m] */

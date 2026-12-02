@@ -123,6 +123,7 @@ function subjectStep(this: CameraController, dt: number): boolean {
     if (!this.subjectActive()) {
       this.subject.q = null;
       this.subject.tower = null;
+      this.subject.towerFixed = false;
       return false;
     }
   }
@@ -245,7 +246,9 @@ function subjectStep(this: CameraController, dt: number): boolean {
     // when it is past and far
     const T0 = L.tower;
     const far = T0 ? len(sub(this.towerPlace(T0, t), P.X)) * M_METRES : Infinity;
-    if (!T0 || (far > Math.max(25 * lenM, 1500) && dotV(sub(P.X, this.towerPlace(T0, t)), nose) > 0)) L.tower = this.towerSet(P, t);
+    // (a tripod set by hand — a film's — stays where it stands)
+    if (!T0 || (!L.towerFixed && far > Math.max(25 * lenM, 1500) && dotV(sub(P.X, this.towerPlace(T0, t)), nose) > 0))
+      L.tower = this.towerSet(P, t);
     X = this.towerPlace(L.tower!, t);
     fwd = unit(sub(P.X, X));
     // (the lens drawn in on it: its length two fifths of the field broadside — from ahead of its way it is mostly seen

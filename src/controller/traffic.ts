@@ -43,6 +43,7 @@ import { type Way, withLanding } from "../traffic/landing";
 import type { AirportTag } from "../ui/airportstatus";
 import { FLOOR, GEAR, gearStep, gearTarget, runwayPlace, type TrafficPhase } from "../traffic/runway-phase";
 import { earthView } from "./netcraft";
+import { frameNow } from "../frameclock";
 import { type Livery, liveryOf } from "../traffic/livery";
 import { formationLabel, formSlotFor } from "./formation";
 import { t, tf } from "../i18n";
@@ -1294,7 +1295,8 @@ function trafficOverlay(
       .filter((c) => c.a320 && (this.trafficRigVisible?.(c) ?? true))
       .map((c) => c.uid),
   );
-  const tNow = performance.now() / 1000;
+  // (the frame clock — a film's steps when one is captured (__bh.film): the beacons and strobes flash on its time, not the wall's)
+  const tNow = frameNow() / 1000;
   const F = this.trafficAt;
   const reach = F ? lightsReach(F.alt, F.airR) : 80_000;
   const out: TrafficMark[] = [];

@@ -18,6 +18,22 @@ compilation) met ce fichier à jour dans le même lot — règle dans [CLAUDE.md
 Machines : **ce Mac** = MacBook Pro M1 Max ; **kerr-mini** = Mac mini M1 (écran 50 Hz) ; **kerr-pc** = RTX 5070 Ti,
 Windows/D3D12. Les numéros de ligne sont ceux de `da4e75bd`.
 
+### Films image par image : la boucle tenue, l'horloge du film (2 décembre 2026, PLAN-VIDEOS-PROMO PV0) — code, mesuré sur kerr-mini
+
+Pour les vidéos promotionnelles (`__bh.film`, mode promo du réalisateur des e2e), la boucle (`main.ts`, `filmHold`) ne dessine
+**que les images demandées** : `frame()` avance la simulation de 1/fps s puis laisse passer une seule image. Aucune image de
+convergence ne passe sur la scène figée, si bien que l'image capturée est bien celle du pas, avec son mouvement. Pendant un film :
+- `renderer.frameMs()` lit l'horloge du film (`frameNow`) au lieu de l'heure murale (flashs, animations) ;
+- `shutterShare` donne l'obturateur du film (0,5 = 180°) au lieu d'un rapport sur l'heure murale entre deux images ;
+- le décor proche ne passe jamais en scènes « rapides » (`earthScenery.speed = 0`).
+
+Aucune passe, cible ni pipeline n'est ajouté.
+
+**Mesure** (kerr-mini, 2 décembre 2026, e2e `promo-engine`, 1920×1080, pixel ratio 1, raster à l'échelle 1, `earthRasterShading:
+"every"`, F-35 à Chamonix au couchant) : **614 ms par image en médiane** (95ᵉ centile 679 ms, maximum 704 ms), du pas à l'image
+finie sur le GPU, capture PNG non comprise ; environ 1 s par image en tout. 120 images sur 120 à 1920×1080, en raster, sans donnée
+manquante. Avant la règle du décor proche, chaque image attendait 20 s une scène complète qui ne venait pas.
+
 ### W13b — la vue thermique de l'EOTS du F-35 (2 décembre 2026, décision de Sam : option (c) de l'[analyse W13](ANALYSE-W13-PCD-EOTS-2026-12-02.md)) — code, non mesuré
 
 Une seconde vue réduite, **seulement quand la page EOTS du PCD est affichée** (le F-35 vu de son cockpit) ; rien sinon. Sa soumission

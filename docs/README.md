@@ -26,6 +26,7 @@ audit est un constat daté. En cas de désaccord, vérifier dans le code et corr
 | Lancer sur le Mac mini ou le PC | [REMOTE-TESTS.md](REMOTE-TESTS.md) | skill `remote-e2e`, [THERMAL.md](THERMAL.md) |
 | Mesurer des performances | [PERFORMANCE.md](PERFORMANCE.md), [GRAPHICS-PIPELINE.md](GRAPHICS-PIPELINE.md) §10 | [THERMAL.md](THERMAL.md), [perf/](perf/audit-plan.md), [benchmark-analyse/](benchmark-analyse/README.md) |
 | Campagne d'autopilotes | [FLIGHTLAB.md](FLIGHTLAB.md) | [CAMPAGNE-AUTOPILOTES-2026-10-07.md](CAMPAGNE-AUTOPILOTES-2026-10-07.md) |
+| Faire des vidéos promotionnelles (clips par thème, bande-annonce) | [PLAN-VIDEOS-PROMO.md](PLAN-VIDEOS-PROMO.md) | le réalisateur des e2e `tests/e2e/lib/director.ts`, [E2E.md](E2E.md) (filmer un vol) |
 | Toucher à la Terre, au relief, aux tuiles | [systemes/03-univers-ephemerides.md](systemes/03-univers-ephemerides.md), CLAUDE.md « The Earth is WGS84 » | [ANALYSE-IGN-LIDAR.md](ANALYSE-IGN-LIDAR.md), [DATA-SOURCES-MONDE.md](DATA-SOURCES-MONDE.md), [FORETS-BATIMENTS-WORLDWIDE.md](FORETS-BATIMENTS-WORLDWIDE.md), [PLAN-LUXEMBOURG-AAA.md](PLAN-LUXEMBOURG-AAA.md) |
 | Améliorer les ponts et les routes, leur continuité et leurs supports | [PLAN-PONT-ROUTES-AAA.md](PLAN-PONT-ROUTES-AAA.md) | [J8 §3 bis](PLAN-J8-BATIMENTS.md#3-bis-j8-rp--les-routes-et-les-ponts-aaa), [détails en vol bas](PLAN-DETAILS-VOL-BAS-FABLEFLIGHT.md), [GRAPHICS-PIPELINE.md](GRAPHICS-PIPELINE.md) ; plans historiques confrontés au code |
 | Toucher à TARS | [TARS.md](TARS.md), [systemes/10-tars-agent.md](systemes/10-tars-agent.md) | [PLAN-TARS-AGENT.md](PLAN-TARS-AGENT.md) |
@@ -91,6 +92,7 @@ Anglais et français (`.fr.md`) quand les deux existent. Ils décrivent les touc
 | [BH-API.md](BH-API.md) | (voir 2.3) |
 | [REMOTE-TESTS.md](REMOTE-TESTS.md) | kerr-mini et kerr-pc : `scripts/remote.ts`, files d'attente, résultats |
 | [FLIGHTLAB.md](FLIGHTLAB.md) | Campagnes d'autopilotes notées (`scripts/flightlab.ts`) |
+| [PLAN-VIDEOS-PROMO.md](PLAN-VIDEOS-PROMO.md) | Plan daté (2 déc. 2026) : vidéos promotionnelles par le réalisateur des e2e, capture raster pas à pas en 24 i/s |
 | [IPAD-TESTS.md](IPAD-TESTS.md) | L'iPad branché au mini |
 | [THERMAL.md](THERMAL.md) | Le service thermique : à vérifier avant toute mesure |
 | [PERFORMANCE.md](PERFORMANCE.md) | Analyse de performance (27 sept., complétée), profileurs, Kerr Bench |

@@ -4438,7 +4438,9 @@ export class Renderer {
       this.earthScenery.overture = s.earthOverture;
       this.earthScenery.lamps = s.earthStreetLamps;
       // (T8m: its speed — a fast flight chains quick scenes)
-      this.earthScenery.speed = groundSpeed(eye, this.streamVelocity);
+      // (a film captured frame by frame — __bh.film —: its time stands while a scene is prepared, so never a fast flight's quick scenes,
+      // its full one waited for at any speed — PLAN-VIDEOS-PROMO PV0: an F-35 at 170 m/s filmed over Chamonix kept « quick » scenes)
+      this.earthScenery.speed = this.film ? 0 : groundSpeed(eye, this.streamVelocity);
       // (PLAN-J8 J8-5: the far layer drawing, the scene's buildings within 2 km of its corridor alone — the rest the layer's)
       // (PLAN-J8 J8-8 lot 4: the BD TOPO's buildings drawn from their mesh cells — out of the scene)
       this.earthScenery.meshCells = this.farBuildingsOn && this.nearCellsWant;
@@ -5922,6 +5924,8 @@ export class Renderer {
   /** the frame's real clock [ms]: the encoding's fades, freshness tests and animation clocks read this, one reading a frame (the
    *  wall's clock outside a frame — a planet probe's submission before the first) */
   private frameMs(): number {
+    // (a film: the film's clock — each frame one step of it —, not the wall's: the lights' flashes, the animations, the shutter)
+    if (this.film) return frameNow();
     return this.frameDesc?.realMs ?? performance.now();
   }
   /** (L1) the coastal swell field baked and read (an A/B: off, the surf's old bands by the depth alone) */
@@ -8196,6 +8200,9 @@ fn main(@builtin(global_invocation_id) g: vec3u, @builtin(workgroup_id) w: vec3u
    *  settings.motionBlur × 1/30 s) over the time this frame's motion took — v·dt × T/dt: v·T at any frame rate, a hitch's long
    *  step smeared no longer —; at most 2 (a frame twice faster than the exposure). */
   private shutterShare(motionBlur: number) {
+    // (a film — __bh.film, PLAN-VIDEOS-PROMO PV0 —: its own shutter, a share of its frame's motion — 0.5, the cinema's 180° —, each frame one
+    // step of the film's; not the wall's time between rendered frames, which a stepped capture stretches to seconds)
+    if (this.film) return this.film.shutter;
     const now = this.frameMs();
     const dt = now - this.shutterAt;
     this.shutterAt = now;
@@ -8203,6 +8210,9 @@ fn main(@builtin(global_invocation_id) g: vec3u, @builtin(workgroup_id) w: vec3u
     return Math.min(2, (motionBlur * (1000 / 30)) / dt);
   }
   private shutterAt = 0;
+  /** a film being captured frame by frame (__bh.film — PLAN-VIDEOS-PROMO PV0): its shutter, a share of each frame's motion (0.5: 180°); the
+   *  renderer's clock the film's (frameNow) while it is set */
+  film: { shutter: number } | null = null;
 
   private encodeTemporal(enc: GPUCommandEncoder, t: Target, s: Settings): boolean {
     const d = this.device;

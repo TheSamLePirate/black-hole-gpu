@@ -13,6 +13,14 @@
 // The film is the real-time raster image (Sam, 1 Dec 2026: « s'assurer de la faire en raster temps réel »): the page's own frames as
 // it draws them live — never `__bh.render`'s traced stills —, `earthPipeline` set to "raster" when it starts, the pipeline actually
 // drawing (`renderer.earthPipelineNow`) read at each cut and kept with it (cuts.json); a cut drawn otherwise is said.
+//
+// Its promo mode (docs/PLAN-VIDEOS-PROMO.md PV0 — Sam, 2 Dec 2026: « que des plans exceptionnels, avec toutes les données chargées ;
+// raster 100 %, chaque pixel, rendu en ×1, ratio de pixel 1 ; ça tournera en faible fps, mais voir le jeu en 24 fps et donc la vidéo en
+// 24 fps » — « le tooling vidéo e2e qu'on a fait hier doit être amélioré au niveau vidéos promotionnelles PRO »): `recordPromo()` films
+// frame by frame instead of the live screencast — the page at 1920×1080 (or 1280×720), pixel ratio 1, the raster at its full scale with
+// every pixel shaded; each frame one step of 1/24 s of the flight (`__bh.film`), the frame that step draws captured alone (lossless PNG),
+// its motion blurred on the film's shutter; the scene's data waited for before each frame (`flightReady`, capped, said); the shots' holds,
+// zooms and switches on the film's clock, not the wall's. `roll(s)` films s seconds; `stop()` makes the .mp4 at 24 i/s, high quality.
 
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -49,7 +57,22 @@ export type Shot =
    *  lens pushed in from `from` to `fov` [°] (an animated zoom) */
   | { kind: "group"; targets: string[]; yaw: number; pitch: number; zoom?: number; fov: number; from?: number; hold: number; label: string }
   /** the pilot's seat, the head a little down — the HUD (its symbology, the sight), the instruments, the canopy's frame in the shot */
-  | { kind: "cockpit"; yaw: number; pitch: number; fov: number; hold: number; label: string };
+  | { kind: "cockpit"; yaw: number; pitch: number; fov: number; hold: number; label: string }
+  /** about the craft flown, the orbit moving over the shot — each value from → to, eased in and out (PLAN-VIDEOS-PROMO PV1): a crane
+   *  up, a slow push in, a reveal round it; its angles [°] from behind it, its distance [m], its field [°] */
+  | { kind: "orbit"; yaw: Range; pitch: Range; dist: Range; fov?: Range; hold: number; label: string }
+  /** a camera set down on the ground at a place (its height over the ground [m]), its lens on the craft flown — or `target` — as it
+   *  passes: the free camera's tower, kept there (PV1) */
+  | { kind: "tripod"; lat: number; lon: number; h?: number; target?: string; hold: number; label: string };
+
+/** a value over a shot: from → to (one number: held) */
+export type Range = number | readonly [number, number];
+const at = (r: Range | undefined, u: number) => (r === undefined ? undefined : typeof r === "number" ? r : r[0] + (r[1] - r[0]) * u);
+/** eased in and out (a smoothstep): a camera move starts and ends at rest */
+const ease = (u: number) => {
+  const x = Math.min(1, Math.max(0, u));
+  return x * x * (3 - 2 * x);
+};
 
 /** The events a flight announces. */
 export type CineEvent =
@@ -62,6 +85,24 @@ export type CineEvent =
   | { kind: "lost"; target?: string }
   | { kind: "end" };
 
+/** The promo film's settings (PV0). */
+export interface PromoOptions {
+  /** images a second (24) */
+  fps?: number;
+  /** the frame's size [px] (1920×1080; 1280×720) */
+  width?: number;
+  height?: number;
+  /** waited at most for the scene's data before a frame [s] (the first frame of a shot: `shotDataS`) */
+  dataS?: number;
+  shotDataS?: number;
+  /** the film's shutter: a share of each frame's motion (0.5: 180°) */
+  shutter?: number;
+  /** H.264's quality (14: visually lossless) */
+  crf?: number;
+  /** the flight played at each cut before the shot's first frame is captured, its views settled [s] (0.5) */
+  prerollS?: number;
+}
+
 export interface DirectorOptions {
   /** the subject's size [m] — the formation's span: the wide shots' distance */
   span?: number;
@@ -71,6 +112,7 @@ export interface DirectorOptions {
 }
 
 const now = () => performance.now() / 1000;
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /** The look and lens a « look » shot set, given back — the field the page had, the look free, its target — before any other view. */
 const UNLOOK = `if (window.__filmLook) { const vc = __bh.camera.viewController(); vc.setLookAt(false); __bh.camera.setFov(window.__filmLook.fov);
@@ -89,6 +131,18 @@ export class Director {
   private checked = false;
   private t0 = now();
   private film: { dir: string; frames: { file: string; t: number }[]; off: () => void } | null = null;
+  /** the promo film (PV0): its options, frames so far, its clock's origin, the data waited for, the actions due on its clock */
+  private promo: {
+    o: Required<PromoOptions>;
+    frames: number;
+    base: number;
+    dataWaits: { frame: number; s: number; why: string[]; gaveUp: boolean }[];
+    renderMs: number[];
+    newShot: boolean;
+  } | null = null;
+  private pending: { at: number; js: string }[] = [];
+  /** a program given (`program`): its shots in turn, the last held to the film's end — no playlist after it */
+  private programmed = false;
 
   constructor(
     readonly page: DirectorPage,
@@ -97,6 +151,20 @@ export class Director {
 
   private say(s: string) {
     this.o.log?.(s);
+  }
+
+  /** The director's clock [s]: the wall's — a promo film's own while it rolls (one 1/fps step a frame) */
+  clock() {
+    return this.promo ? this.promo.base + this.promo.frames / this.promo.o.fps : now();
+  }
+
+  /** An action `sec` seconds on (a zoom's end, a view's second half): on the film's clock in a promo film, else the page's own timer. */
+  private later(sec: number, js: string) {
+    if (this.promo) {
+      this.pending.push({ at: this.clock() + sec, js });
+      return Promise.resolve(true);
+    }
+    return this.page.js(`(setTimeout(() => { ${js} }, ${Math.round(sec * 1000)}), true)`);
   }
 
   /** The wide shot's distance for the formation [m]. */
@@ -240,6 +308,22 @@ export class Director {
     await this.next("asked");
   }
 
+  /** A program: these shots in turn, each held its time, the last to the film's end (a clip's script — PV1). */
+  async program(shots: Shot[]) {
+    this.programmed = true;
+    this.queue = [...shots];
+    await this.next("program");
+  }
+
+  /** The shot's moves at this moment of it (an orbit's angles, distance, field — eased from → to over its hold). */
+  private async animate() {
+    const s = this.current;
+    if (!s || s.kind !== "orbit") return;
+    const u = ease((this.clock() - this.since) / s.hold);
+    await this.page.js(`(() => { Object.assign(__bh.camera.outside, { yaw: ${at(s.yaw, u)}, pitch: ${at(s.pitch, u)}, dist: ${at(s.dist, u)} });
+      ${s.fov !== undefined ? `__bh.settings.fov = ${at(s.fov, u)}; __bh.camera.setFov(${at(s.fov, u)});` : ""} return true; })()`);
+  }
+
   /** An event: its shots now (the queue's rest dropped). */
   async cue(e: CineEvent) {
     this.queue = this.shotsFor(e);
@@ -249,9 +333,14 @@ export class Director {
 
   /** The clock's turn (called each second or so): the shot held its time — the next. */
   async tick() {
-    if (!this.current || now() - this.since >= this.current.hold) return this.next("its time");
+    if (!this.current || this.clock() - this.since >= this.current.hold) {
+      // (a program's last shot: held to the film's end)
+      if (this.programmed && !this.queue.length && this.current) return this.animate();
+      return this.next("its time");
+    }
+    await this.animate();
     // (coherent: 1.5 s after the cut, the shot's craft in the picture — else the next shot at once)
-    if (!this.checked && now() - this.since > 1.5) {
+    if (!this.checked && this.clock() - this.since > 1.5) {
       this.checked = true;
       const ids = this.framedIds(this.current);
       if (!ids.length) return;
@@ -318,10 +407,11 @@ export class Director {
     }
     await this.apply(s).catch((e) => this.say(`🎬 shot failed (${s.label}): ${e}`));
     this.current = s;
-    this.since = now();
+    this.since = this.clock();
+    if (this.promo) this.promo.newShot = true;
     this.checked = false;
     const pipeline = await this.pipeline();
-    this.cuts.push({ t: Math.round((now() - this.t0) * 10) / 10, label: s.label, why, pipeline });
+    this.cuts.push({ t: Math.round((this.clock() - this.t0) * 100) / 100, label: s.label, why, pipeline });
     this.say(`🎬 cut → ${s.label}${pipeline && pipeline !== "raster" ? ` ⚠ drawn ${pipeline}, not raster` : ""}`);
   }
 
@@ -356,39 +446,48 @@ export class Director {
     await this.page.js(`(() => { if (__bh.camera.spectating) __bh.spectate(false); ${UNLOOK} return true; })()`);
   }
 
-  private apply(s: Shot) {
+  private async apply(s: Shot) {
     // (the HUD kept in the frame only from the cockpit — its symbology, the sight —, the rest of the interface hidden: film-clean)
     const hud = s.kind === "look" || s.kind === "cockpit" || (s.kind === "own" && s.mount === "cockpit");
     // (the F-35's alone: an airliner's instruments are its panel's own, drawn in the scene — its seat showed the fighter's
     // runway box and azimuth bar over the A320's windscreen, 1 Dec 2026)
     const frame = `document.body.classList.toggle("film-cockpit", ${hud} && __bh.fleet.active === "f35");`;
-    // (an animated zoom: the lens set at once to its wide field, then eased in — the controller's spring, camera/lens.ts)
+    // (an animated zoom: the lens set at once to its wide field, then eased in 0.35 s on — the controller's spring, camera/lens.ts; the
+    // second half on the director's clock — a promo film's own)
     const zoom = (from: number | undefined, to: number, who: string) =>
+      from === undefined ? `${who}.setFov(${to});` : `${who}.s.fov = ${from}; ${who}.setFov(${from});`;
+    const zoomIn = (from: number | undefined, to: number, view: boolean) =>
       from === undefined
-        ? `${who}.setFov(${to});`
-        : `${who}.s.fov = ${from}; ${who}.setFov(${from}); setTimeout(() => ${who}.setFov(${to}), 350);`;
+        ? Promise.resolve(true)
+        : this.later(0.35, `${view ? "__bh.camera.viewController()" : "__bh.camera"}.setFov(${to});`);
     // (the pilot's own craft: « self » — its id in the fleet)
     const ids = (t: string[]) => `${JSON.stringify(t)}.map((x) => (x === "self" ? __bh.fleet.active : x))`;
-    if (s.kind === "look")
-      return this.page.js(`(() => { ${frame}
+    if (s.kind === "look") {
+      await this.page.js(`(() => { ${frame}
         if (__bh.camera.spectating) __bh.spectate(false);
         const vc = __bh.camera.viewController();
         window.__filmLook ??= { fov: __bh.settings.fov, target: vc.s.target };
         __bh.settings.shipMount = "cockpit"; __bh.refresh(); __bh.camera.viewReset();
         __bh.settings.target = vc.s.target = ${JSON.stringify(s.target)}; vc.setLookAt(true); ${zoom(s.from, s.fov, "__bh.camera")}
         return true; })()`);
-    if (s.kind === "cockpit")
-      return this.page.js(`(() => { ${UNLOOK} ${frame}
+      return zoomIn(s.from, s.fov, false);
+    }
+    if (s.kind === "cockpit") {
+      await this.page.js(`(() => { ${UNLOOK} ${frame}
         if (__bh.camera.spectating) __bh.spectate(false);
         window.__filmLook ??= { fov: __bh.settings.fov, target: __bh.camera.viewController().s.target };
         __bh.settings.shipMount = "cockpit"; __bh.refresh(); __bh.camera.viewReset();
         __bh.camera.setLook(${s.yaw}, ${s.pitch}); __bh.camera.setFov(${s.fov});
-        // (again once a craft just taken has its seat: the switch of craft resets the look after this — 1 Dec 2026, the A320's
-        // first shot looked up into its windscreen's pillar)
-        setTimeout(() => { if (__bh.settings.shipMount === "cockpit" && !__bh.camera.spectating) __bh.camera.setLook(${s.yaw}, ${s.pitch}); }, 900);
         return true; })()`);
-    if (s.kind === "group")
-      return this.page.js(`(() => { ${UNLOOK} ${frame}
+      // (again once a craft just taken has its seat: the switch of craft resets the look after this — 1 Dec 2026, the A320's
+      // first shot looked up into its windscreen's pillar)
+      return this.later(
+        0.9,
+        `if (__bh.settings.shipMount === "cockpit" && !__bh.camera.spectating) __bh.camera.setLook(${s.yaw}, ${s.pitch});`,
+      );
+    }
+    if (s.kind === "group") {
+      await this.page.js(`(() => { ${UNLOOK} ${frame}
         const ids = ${ids(s.targets)};
         __bh.spectate(true); const vc = __bh.camera.viewController();
         window.__filmLook ??= { fov: __bh.settings.fov, target: vc.s.target };
@@ -397,18 +496,44 @@ export class Director {
         vc.subject.group = ids; vc.subject.yaw = ${s.yaw}; vc.subject.pitch = ${s.pitch}; vc.subject.zoom = ${s.zoom ?? 1}; vc.subject.gX = null;
         ${zoom(s.from, s.fov, "vc")}
         return true; })()`);
+      return zoomIn(s.from, s.fov, true);
+    }
+    if (s.kind === "orbit") {
+      await this.page.js(`(() => { ${UNLOOK} ${frame}
+        if (__bh.camera.spectating) __bh.spectate(false);
+        __bh.settings.shipMount = "around"; __bh.refresh(); __bh.camera.viewReset();
+        Object.assign(__bh.camera.outside, { yaw: ${at(s.yaw, 0)}, pitch: ${at(s.pitch, 0)}, dist: ${at(s.dist, 0)} });
+        ${s.fov !== undefined ? `__bh.settings.fov = ${at(s.fov, 0)}; __bh.camera.setFov(${at(s.fov, 0)});` : ""}
+        return true; })()`);
+      return true;
+    }
+    if (s.kind === "tripod") {
+      await this.page.js(`(() => { ${UNLOOK} ${frame}
+        __bh.spectate(true); const vc = __bh.camera.viewController();
+        const target = ${JSON.stringify(s.target ?? "self")} === "self" ? __bh.fleet.active : ${JSON.stringify(s.target ?? "self")};
+        __bh.settings.target = vc.s.target = target; __bh.settings.subjectView = vc.s.subjectView = "tower";
+        __bh.camera.setSpectatorFollow?.(false);
+        __bh.film.tripod(${s.lat}, ${s.lon}, ${s.h ?? 1.7});
+        return true; })()`);
+      return true;
+    }
     // (« around » is the rig's orbit from where the camera already is — a subject 38 km off orbited 38 km off, nothing seen (W7's convoys):
     // the chase first, which takes the camera to it, then the orbit from there, 1.5 s later)
-    if (s.kind === "subject")
-      return this.page.js(`(() => { ${UNLOOK} ${frame}
+    if (s.kind === "subject") {
+      await this.page.js(`(() => { ${UNLOOK} ${frame}
         __bh.spectate(true); const vc = __bh.camera.viewController();
         const view = ${JSON.stringify(s.view)}, target = ${JSON.stringify(s.target)};
         __bh.settings.target = vc.s.target = target; __bh.settings.subjectView = vc.s.subjectView = view === "around" ? "chase" : view;
         __bh.camera.setSpectatorFollow?.(false);
         vc.subject.yaw = ${s.yaw ?? 0}; vc.subject.pitch = ${s.pitch ?? 0}; vc.subject.zoom = ${s.zoom ?? 1};
-        if (view === "around")
-          setTimeout(() => { if (vc.s.target === target && vc.s.subjectView === "chase") __bh.settings.subjectView = vc.s.subjectView = "around"; }, 1500);
         return true; })()`);
+      return s.view === "around"
+        ? this.later(
+            1.5,
+            `const vc = __bh.camera.viewController(); if (vc.s.target === ${JSON.stringify(s.target)} && vc.s.subjectView === "chase") __bh.settings.subjectView = vc.s.subjectView = "around";`,
+          )
+        : true;
+    }
     const extra =
       s.mount === "director"
         ? `__bh.settings.cineShot = ${JSON.stringify(s.cine)};`
@@ -454,6 +579,130 @@ export class Director {
     this.say(`🎬 recording → ${dir} (the page's live frames; pipeline ${await this.pipeline()})`);
   }
 
+  /**
+   * The promo film started (PV0): the page at the frame's size, pixel ratio 1; the raster at its full scale, every pixel shaded, no dynamic
+   * resolution; the interface hidden; the views cut; the flight frozen and stepped by the film (`__bh.film`), the frames captured one by
+   * one. Its settings kept to be given back by `stop()`.
+   */
+  async recordPromo(o: PromoOptions = {}) {
+    const dir = this.o.filmDir;
+    const cdp = this.page.cdp;
+    if (!dir || !cdp || this.film) return;
+    const P: Required<PromoOptions> = {
+      fps: o.fps ?? 24,
+      width: o.width ?? 1920,
+      height: o.height ?? 1080,
+      dataS: o.dataS ?? 20,
+      shotDataS: o.shotDataS ?? 60,
+      shutter: o.shutter ?? 0.5,
+      crf: o.crf ?? 14,
+      prerollS: o.prerollS ?? 0.5,
+    };
+    rmSync(join(dir, "frames"), { recursive: true, force: true });
+    mkdirSync(join(dir, "frames"), { recursive: true });
+    // (the frame's size exactly, at one device pixel a CSS pixel — the canvas its own size, the image not scaled)
+    await cdp.send("Emulation.setDeviceMetricsOverride", { width: P.width, height: P.height, deviceScaleFactor: 1, mobile: false });
+    await this.page.js(`(() => {
+      const s = __bh.settings;
+      window.__filmPromo = { pixelRatio: s.pixelRatio, earthPipeline: s.earthPipeline, earthRasterShading: s.earthRasterShading,
+        dynamicResolution: s.dynamicResolution, showFps: s.showFps, motionBlur: s.motionBlur, camBlend: s.camBlend, camBlendTime: s.camBlendTime };
+      Object.assign(s, { pixelRatio: 1, earthPipeline: "raster", earthRasterShading: "every", dynamicResolution: false, showFps: false,
+        motionBlur: ${P.shutter}, camBlend: "cut", camBlendTime: 0.05 });
+      __bh.forceScale?.(1);
+      document.body.classList.add("hide-ui");
+      if (!document.getElementById("film-clean")) { const st = document.createElement("style"); st.id = "film-clean";
+        st.textContent = "body.film-clean > *:not(#view):not(#overlay):not(canvas.fl-hud) { visibility: hidden !important; }"
+          + " body.film-clean:not(.film-cockpit) > canvas.fl-hud { visibility: hidden !important; }"
+          + " body.film-clean ~ * { visibility: hidden !important; }"; document.head.append(st); }
+      document.body.classList.add("film-clean");
+      __bh.refresh(); __bh.film.start({ fps: ${P.fps}, shutter: ${P.shutter} }); return true; })()`);
+    this.promo = { o: P, frames: 0, base: now(), dataWaits: [], renderMs: [], newShot: true };
+    this.film = { dir, frames: [], off: () => {} };
+    this.say(`🎬 promo film → ${dir}: ${P.width}×${P.height} at ${P.fps} i/s, raster ×1, every pixel, shutter ${P.shutter * 360}°`);
+  }
+
+  /** What the scene still waits for (`__bh.sys.flightReady`'s reasons), [] when it is all in. */
+  private dataMissing() {
+    return this.page
+      .js<{ ready: boolean; why: string[] }>(
+        `(async () => { const r = await __bh.sys.flightReady(); return { ready: !!r.ready, why: r.why ?? [] }; })()`,
+      )
+      .then((r) => (r.ready ? [] : r.why))
+      .catch((e) => [`flightReady failed: ${e}`]);
+  }
+
+  /** The scene converged while its data come in: frames drawn over it as it stands (none captured), until all is in or `capS` passed. */
+  private async waitData(capS: number) {
+    const t0 = now();
+    let why = await this.dataMissing();
+    while (why.length && now() - t0 < capS) {
+      await this.page.js(`__bh.film.converge(2)`);
+      await sleep(250);
+      why = await this.dataMissing();
+    }
+    const s = now() - t0;
+    if (why.length || s > 0.5)
+      this.promo!.dataWaits.push({ frame: this.promo!.frames, s: Math.round(s * 10) / 10, why, gaveUp: !!why.length });
+    if (why.length) this.say(`🎬 ⚠ frame ${this.promo!.frames}: data still missing after ${capS} s — ${why.join("; ")}`);
+  }
+
+  /** `n` steps of the flight played and drawn, none captured (a shot's settling), each waited for on the GPU. */
+  private async preroll(n: number) {
+    for (let k = 0; k < n; k++) {
+      const r = await this.page.js<{ before: number }>(`__bh.film.frame()`);
+      const t0 = now();
+      while ((await this.page.js<number>(`__bh.renderer.completedFrames`)) <= r.before && now() - t0 < 30) await sleep(15);
+    }
+  }
+
+  /**
+   * One frame of the promo film: the actions due on its clock done, the scene's data waited for (a shot's first frame longer), one step of
+   * 1/fps s, the frame that step draws — alone: the loop draws none other — waited for on the GPU, then captured (PNG, lossless).
+   */
+  async frame() {
+    const P = this.promo;
+    const cdp = this.page.cdp;
+    if (!P || !this.film || !cdp) throw new Error("frame(): no promo film started (recordPromo)");
+    for (const a of this.pending.filter((x) => x.at <= this.clock() + 1e-6)) await this.page.js(`(() => { ${a.js} ; return true; })()`);
+    this.pending = this.pending.filter((x) => x.at > this.clock() + 1e-6);
+    await this.waitData(P.newShot ? P.o.shotDataS : P.o.dataS);
+    // (a shot's first frame: half a second of the flight played first, not captured — the view's springs (the chase's, the orbit's) set
+    // down behind their craft, the temporal history primed —, so the captured frame blurs only its own step's motion, not the camera's
+    // catching up after the cut: the first films' first frames were smeared across the screen, 2 Dec 2026. A cut is a jump in time.)
+    if (P.newShot) await this.preroll(Math.round(P.o.fps * P.o.prerollS));
+    P.newShot = false;
+    const t0 = now();
+    const r = await this.page.js<{ before: number }>(`__bh.film.frame()`);
+    // (its frame done on the GPU — counted by the renderer —, at most 60 s: a frame never drawn said, the film stopped)
+    while ((await this.page.js<number>(`__bh.renderer.completedFrames`)) <= r.before) {
+      if (now() - t0 > 60) throw new Error(`frame ${P.frames}: not drawn in 60 s`);
+      await sleep(15);
+    }
+    const shot = await cdp.send<{ data: string }>("Page.captureScreenshot", { format: "png", fromSurface: true });
+    P.frames++;
+    P.renderMs.push(Math.round((now() - t0) * 1000));
+    const file = join(this.film.dir, "frames", `${String(P.frames).padStart(5, "0")}.png`);
+    writeFileSync(file, Buffer.from(shot.data, "base64"));
+    this.film.frames.push({ file, t: P.frames / P.o.fps });
+  }
+
+  /** `seconds` of the promo film: a frame each 1/fps s of its clock, the shots changed on it (`tick`), progress said each second. */
+  async roll(seconds: number, each?: (t: number) => Promise<void> | void) {
+    const P = this.promo;
+    if (!P) throw new Error("roll(): no promo film started (recordPromo)");
+    const n = Math.round(seconds * P.o.fps);
+    const t0 = now();
+    for (let k = 0; k < n; k++) {
+      await this.tick();
+      await each?.(P.frames / P.o.fps);
+      await this.frame();
+      if (P.frames % P.o.fps === 0)
+        this.say(
+          `🎬 ${(P.frames / P.o.fps).toFixed(0)} s filmed (${P.frames} frames, ${((now() - t0) / (k + 1)).toFixed(2)} s a frame) · ${this.current?.label ?? "—"}`,
+        );
+    }
+  }
+
   /** The interface shown while the film rolls (`on`) — a panel the test clicks: hidden by the film's clean frame, never clickable (war-fleet-
    *  orders' « fleet-member-5 », 2 Dec 2026) —, or hidden again. */
   async ui(on: boolean) {
@@ -467,6 +716,7 @@ export class Director {
 
   /** The film ended: its frames timed as they came (ffmpeg's concat), an .mp4 at 30 images a second; the cuts' list. */
   async stop(): Promise<string | null> {
+    if (this.promo) return this.stopPromo();
     const F = this.film;
     this.film = null;
     if (!F) return null;
@@ -523,6 +773,67 @@ export class Director {
     rmSync(join(F.dir, "frames"), { recursive: true, force: true });
     rmSync(list, { force: true });
     this.say(`🎬 film: ${out} (${F.frames.length} frames, ${this.cuts.length} cuts)`);
+    return out;
+  }
+
+  /** The promo film ended: the page given back (its settings, its size, its time), the frames made an .mp4 at the film's rate — H.264 High,
+   *  CRF 14, 4:2:0 —, the cuts, the data waited for and the frames' render times kept in cuts.json. */
+  private async stopPromo(): Promise<string | null> {
+    const P = this.promo!;
+    const F = this.film;
+    this.promo = null;
+    this.film = null;
+    this.pending = [];
+    await this.page
+      .js(`(() => { __bh.film.stop(); const p = window.__filmPromo; if (p) Object.assign(__bh.settings, p); window.__filmPromo = null;
+        __bh.forceScale?.(null); document.body.classList.remove("hide-ui", "film-clean", "film-cockpit"); __bh.refresh(); return true; })()`)
+      .catch(() => {});
+    await this.page.cdp?.send("Emulation.clearDeviceMetricsOverride").catch(() => {});
+    if (!F) return null;
+    const ms = [...P.renderMs].sort((a, b) => a - b);
+    writeFileSync(
+      join(F.dir, "cuts.json"),
+      `${JSON.stringify({ fps: P.o.fps, size: [P.o.width, P.o.height], frames: P.frames, cuts: this.cuts, dataWaits: P.dataWaits, renderMs: { median: ms[ms.length >> 1] ?? null, p95: ms[Math.floor(ms.length * 0.95)] ?? null, max: ms.at(-1) ?? null } }, null, 1)}\n`,
+    );
+    if (P.frames < 2) return null;
+    const out = join(F.dir, "film.mp4");
+    const ff = Bun.which("ffmpeg") ?? (Bun.file("/opt/homebrew/bin/ffmpeg").size ? "/opt/homebrew/bin/ffmpeg" : null);
+    if (!ff) {
+      this.say(`🎬 ${P.frames} frames kept (no ffmpeg here): ${F.dir}/frames`);
+      return null;
+    }
+    const r = Bun.spawnSync([
+      ff,
+      "-y",
+      "-loglevel",
+      "error",
+      "-framerate",
+      String(P.o.fps),
+      "-i",
+      join(F.dir, "frames", "%05d.png"),
+      "-vf",
+      "scale=trunc(iw/2)*2:trunc(ih/2)*2",
+      "-c:v",
+      "libx264",
+      "-preset",
+      "slow",
+      "-profile:v",
+      "high",
+      "-crf",
+      String(P.o.crf),
+      "-pix_fmt",
+      "yuv420p",
+      "-movflags",
+      "+faststart",
+      out,
+    ]);
+    if (r.exitCode !== 0) {
+      this.say(`🎬 ffmpeg failed: ${r.stderr.toString().slice(0, 300)}`);
+      return null;
+    }
+    this.say(
+      `🎬 promo film: ${out} (${P.frames} frames, ${(P.frames / P.o.fps).toFixed(1)} s at ${P.o.fps} i/s; a frame ${ms[ms.length >> 1]} ms median)`,
+    );
     return out;
   }
 }
