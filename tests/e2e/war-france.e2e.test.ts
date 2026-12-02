@@ -167,7 +167,10 @@ describe.skipIf(!E2E)("the French theatre: convoys on their roads, the guns, the
     await Bun.sleep(1200);
     await shot("f4-jdam-head");
     // (the next one stopped behind the wreck: waited for its halt, not a fixed 12 s)
-    await app.waitFor(`Math.hypot(...(__bh.camera.combat.world.targets.find((x) => x.name === "COLUMN TANK 2")?.v ?? [0, 0, 0])) < 0.5`, 30_000);
+    await app.waitFor(
+      `Math.hypot(...(__bh.camera.combat.world.targets.find((x) => x.name === "COLUMN TANK 2")?.v ?? [0, 0, 0])) < 0.5`,
+      30_000,
+    );
     const after = await app.js<{ gap: number; v: number }>(`(() => { const W = __bh.camera.combat.world;
       const h = W.targets.find((x) => x.id === ${head.id}), b = W.targets.find((x) => x.name === "COLUMN TANK 2");
       return { gap: h.drive.s - b.drive.s, v: Math.hypot(...b.v) }; })()`);
