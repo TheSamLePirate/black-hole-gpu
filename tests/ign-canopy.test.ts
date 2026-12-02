@@ -212,7 +212,8 @@ test("the rate's gate: requests spaced to its rate, none held under it", async (
   const gate = new RateGate(50);
   const t0 = performance.now();
   for (let i = 0; i < 6; i++) await gate.take();
-  // (six at 50 a second: the first at once, five 20 ms apart)
+  // (six at 50 a second: the first at once, five 20 ms apart; the upper bound loose — the CI runner, the suite's files in parallel,
+  // once took 406 ms, 2 Dec 2026 —: it catches a gate holding each request far past its spacing, not the runner's load)
   expect(performance.now() - t0).toBeGreaterThan(90);
-  expect(performance.now() - t0).toBeLessThan(400);
+  expect(performance.now() - t0).toBeLessThan(800);
 });

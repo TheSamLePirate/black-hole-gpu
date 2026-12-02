@@ -5,6 +5,7 @@
 // the PCD (TEAM, TSD, ATK), the wheel, TARS and the crew through the same calls.
 
 import type { CameraController } from "../controls";
+import { frameNow } from "../frameclock";
 import { autoAssign } from "../game/assign";
 import { tr } from "../i18n";
 import type { PicTrack } from "../radar/picture";
@@ -12,7 +13,7 @@ import { unitsOf } from "../ui/unitsys";
 import { memberName, typeOf } from "./wingmen";
 
 /** A target given to a member: the member (« wng:2 » an AI wingman, « net:3 » a player), the target's track id, name, kind, place (WGS84,
- *  its height over the ellipsoid), when [ms]. */
+ *  its height over the ellipsoid), when [ms, the flight's clock — frameclock.ts]. */
 export interface Assignment {
   member: string;
   target: string;
@@ -97,7 +98,7 @@ function teamMembers(this: CameraController): TeamMember[] {
       a = null;
     } else if (a && w.target !== null && a.target !== `cmb:${w.target}`) {
       const T = P?.byId.get(`cmb:${w.target}`);
-      if (T) A.set(id, (a = { ...a, target: T.id, name: T.name, kind: T.kind, lat: T.lat, lon: T.lon, h: T.h, at: performance.now() }));
+      if (T) A.set(id, (a = { ...a, target: T.id, name: T.name, kind: T.kind, lat: T.lat, lon: T.lon, h: T.h, at: frameNow() }));
     }
     out.push({
       id,
@@ -148,7 +149,7 @@ function assignTarget(this: CameraController, member: string, target?: string | 
     lat: T.lat,
     lon: T.lon,
     h: T.h,
-    at: performance.now(),
+    at: frameNow(),
     ...(this.assigns?.get(member)?.tot !== undefined ? { tot: this.assigns.get(member)!.tot } : {}),
   };
   const u = unitsOf(this.s.units);
@@ -237,7 +238,7 @@ function assignHeard(this: CameraController, a: AssignWire | null, from: { name:
     this.assignedToMe = null;
     return tr({ fr: `${from.name} : cible annulée`, en: `${from.name}: target cleared` });
   }
-  this.assignedToMe = { ...a, member: "me", at: performance.now(), by: from.name, slot: from.slot };
+  this.assignedToMe = { ...a, member: "me", at: frameNow(), by: from.name, slot: from.slot };
   const P = this.picture;
   let T = P?.byId.get(a.target);
   if (!T && P) {

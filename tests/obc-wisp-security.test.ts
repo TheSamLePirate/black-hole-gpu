@@ -456,11 +456,17 @@ test("UDP: the destination's datagrams come back, a stranger's never; inbound pa
   const droppedBefore = wispStats().udpDropped;
   wispMessage(r.ws, encodeData(1, new TextEncoder().encode("blast")));
   await waitFor(() => blast > 0, 2000, "the blast request");
-  // (8 000-byte datagrams: macOS caps loopback UDP at 9 216 bytes; paced so the kernel's receive buffer does not drop them first)
+  // (8 000-byte datagrams: macOS caps loopback UDP at 9 216 bytes; paced so the kernel's receive buffer does not drop them first.
+  // Sent until the relay drops one, within a bound: on a loaded runner — the suite's files in parallel — the kernel still drops many
+  // before the relay reads them, and a fixed 1 200 (9.6 MB) left the relay under its 4 MiB cap: no drop to see, 2 Dec 2026)
   const big = Buffer.alloc(8000, 1);
-  for (let i = 0; i < 1200; i++) {
+  const until = performance.now() + 8000;
+  for (let i = 0; i < 12_000 && performance.now() < until; i++) {
     dest.send(big, blast, "127.0.0.1");
-    if (i % 40 === 39) await sleep(2);
+    if (i % 40 === 39) {
+      await sleep(2);
+      if (wispStats().udpDropped > droppedBefore) break;
+    }
   }
   await sleep(300);
   expect(r.session.outQueuedBytes).toBeLessThanOrEqual(WISP_LIMITS.maxSessionOutBytes + 65_536);
@@ -468,4 +474,4 @@ test("UDP: the destination's datagrams come back, a stranger's never; inbound pa
   r.end();
   stranger.close();
   dest.close();
-}, 10_000);
+}, 15_000);

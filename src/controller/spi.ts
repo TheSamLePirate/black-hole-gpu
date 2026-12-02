@@ -4,10 +4,11 @@
 // us; each shown on the TSD, the ATK, TEAM; the EOTS slaved to the last one heard (its SPI key). One owner: these fields.
 
 import type { CameraController } from "../controls";
+import { frameNow } from "../frameclock";
 import { tr } from "../i18n";
 
 /** A point shared: where (WGS84, its height over the sea for the EOTS's point, the ellipsoid's for a track — the EOTS takes either), what,
- *  by whom, when [ms]. */
+ *  by whom, when [ms, the flight's clock — frameclock.ts]. */
 export interface Spi {
   lat: number;
   lon: number;
@@ -50,7 +51,7 @@ function spiShare(this: CameraController, clear = false): string {
   }
   const s = this.spiOwn();
   if (!s) return tr({ fr: "SPI : désignez un point (EOTS) ou une cible", en: "SPI: designate a point (EOTS) or a target" });
-  this.spiOut = { ...s, by: tr({ fr: "moi", en: "me" }), at: performance.now() };
+  this.spiOut = { ...s, by: tr({ fr: "moi", en: "me" }), at: frameNow() };
   this.spiSink?.(s);
   return tr({ fr: `SPI partagé : ${s.name}`, en: `SPI shared: ${s.name}` });
 }
@@ -62,7 +63,7 @@ function spiHeard(this: CameraController, s: SpiWire | null, from: { name: strin
     M.delete(from.slot);
     return tr({ fr: `${from.name} : SPI retiré`, en: `${from.name}: SPI cleared` });
   }
-  M.set(from.slot, { ...s, by: from.name, at: performance.now() });
+  M.set(from.slot, { ...s, by: from.name, at: frameNow() });
   return tr({ fr: `${from.name} : SPI, ${s.name}`, en: `${from.name}: SPI, ${s.name}` });
 }
 
