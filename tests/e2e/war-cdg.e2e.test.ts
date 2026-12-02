@@ -66,7 +66,8 @@ describe.skipIf(!E2E)("the Charles de Gaulle off Toulon: its catapult, its wires
     await around(250, 8, 45);
     await shot("c2-cat-tension");
     await app.js(`(() => { __bh.settings.shipMount = "chase"; return 1; })()`);
-    await app.waitFor(`__bh.camera.catRun?.phase === "airborne"`, 20_000);
+    // (the shot fired while the scene settled — a slow tile load — is over by now: airborne, or already off and climbing)
+    await app.waitFor(`__bh.camera.catRun?.phase === "airborne" || (!__bh.camera.catRun && __bh.camera.geoNow().alt > 30)`, 20_000);
     await Bun.sleep(2500);
     await shot("c3-cat-off");
     await app.waitFor(`!__bh.camera.catRun`, 30_000);

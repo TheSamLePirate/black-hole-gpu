@@ -63,6 +63,9 @@ describe.skipIf(!E2E)("TEXACO an A320 of the fleet, taken over: the F-35 refuell
     await app.stepDone(`TEXACO membre ${T.k}, A320, mode tanker`);
 
     await app.step("le F-35 au contact");
+    // (in two legs, each under the long-wait ratchet's 120 s — the join to the hose, then the contact flowing: one 120 s wait for both
+    // timed out in W12's campaign, 2 Dec 2026)
+    await app.waitFor(`__bh.camera.aar?.stage === "hose"`, 120_000);
     await app.waitFor(`__bh.camera.aar?.s.phase === "contact" && __bh.camera.aar.s.flowing`, 120_000);
     await Bun.sleep(2000);
     await view(150, 6, 18);

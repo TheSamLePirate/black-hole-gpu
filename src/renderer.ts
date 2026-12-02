@@ -1,3 +1,4 @@
+import { type EotsAsk, ThermalView } from "./system/thermal-view";
 import { TrafficLightRenderer, type TrafficLamp } from "./traffic/light-renderer";
 import { holeFleet } from "./holefleet";
 import { alsEnds } from "./world/approach-lights";
@@ -12460,6 +12461,85 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
   }
   /** the far rings asked last frame (a diagnostic: their level, step, window, hole) */
   private lastRings: TerrainRing[] = [];
+  /**
+   * The EOTS's thermal view (PLAN-GUERRE-AAA W13b — system/thermal-view.ts): what the F-35's PCD asks (its EOTS page shown: its video
+   * rectangle, line of sight, field, palette — src/f35/pcd.ts eotsView; null: none, nothing drawn), the view, the main ground frame it
+   * turns, its sources.
+   */
+  eots: EotsAsk | null = null;
+  thermal: ThermalView | null = null;
+  private eotsMain: Float32Array | null = null;
+  private eotsSources: import("./system/terrain-cache").TerrainCacheSources | null = null;
+  /** whether the thermal view composited into the PCD this frame (the PCD leaves its video area to it) */
+  eotsLive = false;
+  private eotsFrame(s: Settings) {
+    const A = this.eots;
+    const near = this.lastNear;
+    const ok = !!A && !!near && !!this.eotsMain && !!this.shipPose && !!this.terrainRaster;
+    if (!ok) {
+      this.eotsLive = false;
+      return;
+    }
+    const T = (this.thermal ??= new ThermalView(this.device, "rgba8unorm-srgb"));
+    this.ship.onJetScreen ??= (parts) => this.thermal?.uploaded(parts);
+    const m = this.eotsMain!;
+    const R: Vec3 = [m[12]!, m[13]!, m[14]!],
+      U: Vec3 = [m[16]!, m[17]!, m[18]!],
+      F: Vec3 = [m[20]!, m[21]!, m[22]!];
+    const body = (c: readonly number[]): [number, number, number] => [
+      c[0]! * R[0] + c[1]! * U[0] + c[2]! * F[0],
+      c[0]! * R[1] + c[1]! * U[1] + c[2]! * F[1],
+      c[0]! * R[2] + c[1]! * U[2] + c[2]! * F[2],
+    ];
+    // (the jet from the main eye — cockpit: a metre or two; outside: the chase's distance —, in the Earth's axes)
+    const eye = shipToCamera(this.shipPose!, s.shipLookYaw, s.shipLookPitch).t;
+    const jet = body(eye);
+    const L = near!.axes.map((a) => a[0]! * near!.light[0]! + a[1]! * near!.light[1]! + a[2]! * near!.light[2]!) as Vec3;
+    const ref = [m[4]!, m[5]!, m[6]!, m[7]!];
+    const up: Vec3 = [ref[3]! * ref[0]!, ref[3]! * ref[1]!, ref[2]!];
+    const elev = L[0] * up[0] + L[1] * up[1] + L[2] * up[2];
+    const day = Math.min(1, Math.max(0, elev * 4 + 0.25));
+    // (the hot things the main view draws: a missile's motor, a jet's engine and its afterburner, a burning wreck, a ship's stack)
+    const spots = this.shipOthers(s).flatMap((o) => {
+      const p = body(o.t);
+      const q: Vec3 = [p[0] - jet[0], p[1] - jet[1], p[2] - jet[2]];
+      const id = String(o.id);
+      const heat = o.motor
+        ? 1.25
+        : o.thrust || o.jet
+          ? 0.75 + 0.35 * Math.min(1, (o.thrust?.throttle ?? 0.6) * (o.thrust?.boost ?? 1))
+          : o.ground
+            ? 0.62 + 0.35 * o.ground.burnt
+            : /cv|carrier|ship|frigate|cdg|kiev|ford/i.test(id)
+              ? 0.6
+              : 0.68;
+      const r = /cv|carrier|cdg|kiev|ford|implacable/i.test(id)
+        ? 140
+        : /ship|frigate/i.test(id)
+          ? 60
+          : o.ground
+            ? 4
+            : o.motor
+              ? 1.5
+              : /a32|airliner|mrtt|b7|a33/i.test(id)
+                ? 18
+                : 7;
+      return [{ p: q, r, heat }];
+    });
+    this.eotsLive = T.frame({
+      ask: A,
+      now: performance.now() / 1000,
+      terrain: this.terrainRaster!,
+      sources: this.eotsSources,
+      main: m,
+      jetFromEye: jet,
+      sun: L,
+      day,
+      spots,
+      screen: this.ship.jetScreenOut(),
+      mips: (tex, enc, rects) => this.ship.jetScreenMips(tex, enc, rects),
+    });
+  }
   get rasterRingsInfo() {
     return {
       patchLevel: this.terrainRasterLevel,
@@ -12824,15 +12904,19 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
     // (the patch's mesh for the window the cache moves to next, made ahead in a worker: no cut made in the frame)
     const runwayVec = this.paramsF.subarray(PARAMS.runways, PARAMS.sea);
     this.terrainRaster.prepare(level, this.terrainSurfaceCache?.upcomingWindow(level) ?? null, runwayVec);
+    const sources = {
+      params: this.paramBuf,
+      table: this.bodyBuf,
+      elevation: this.earthMaps.elev,
+      tiles: this.earthTiles.texture,
+      sampler: this.sampler,
+    };
+    // (the EOTS's thermal view draws the same ground from the jet — W13b)
+    this.eotsMain = frame;
+    this.eotsSources = sources;
     const drawn = this.terrainRaster.encodeVisibility(
       enc,
-      {
-        params: this.paramBuf,
-        table: this.bodyBuf,
-        elevation: this.earthMaps.elev,
-        tiles: this.earthTiles.texture,
-        sampler: this.sampler,
-      },
+      sources,
       frame,
       level,
       window,
@@ -13093,6 +13177,10 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
     const time = view.time;
     if (this.lost) return null;
     if (this.busy) return null;
+    // (the EOTS's thermal view — PLAN-GUERRE-AAA W13b —: its own submit BEFORE the frame's — the cockpit samples the PCD's texture in this
+    // frame: composited after it, each upload of the PCD's canvas showed the video area empty for a frame, ten times a second — Sam saw
+    // « un max de flicker » —; its ground the last frame's — a frame late, its own uniforms)
+    this.eotsFrame(s);
     // (the frame's frozen description — PLAN-J1 J1-1 —: its clocks read once, its camera now and before)
     {
       const c = cameraFrame(s, time);

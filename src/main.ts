@@ -10282,6 +10282,12 @@ async function main() {
       fov: lensFov,
     });
     viewPose = pose;
+    // (the EOTS's thermal view — PLAN-GUERRE-AAA W13b, system/thermal-view.ts —: asked while the F-35's EOTS page is drawn — its last draw
+    // under half a second ago —, from the cockpit; the page leaves its video area to it while it runs)
+    const ev = jetPcd.eotsView;
+    renderer.eots =
+      fleet.active === "f35" && settings.ship && settings.shipMount === "cockpit" && ev && performance.now() - ev.at < 500 ? ev : null;
+    jetPcd.eotsVideo = renderer.eotsLive;
     const st = capped
       ? null
       : cpuProf.time("render (encode, submit)", () =>

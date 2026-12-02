@@ -341,6 +341,28 @@ Chaque lot (mode normal) : tests unitaires du code touché, `tsc`, Biome, `check
   jeu et retour). **Limites** : « Voir dans le jeu » montre le lieu, pas les unités du brouillon ; les erreurs de vérification d'une
   mission restent en anglais ; la saisie d'un champ texte n'est mise dans l'historique qu'au changement suivant.
 
+- **W12 (2 déc.)** — la campagne de guerre sur kerr-mini : 17 e2e de guerre à la suite (flotte, ordres, interceptions, dégâts,
+  éjection, dogfight, Charles de Gaulle, théâtre France, mission « Guerre Méditerranée », ravitailleur A320, TEXACO, AAR, cargo,
+  réseau et Crew, éditeur, outils, simulation) : **21 tests verts sur 24** au premier passage (`remote-results/20261202-015507-war-fleet/`).
+  Trois échecs : `war-fleet-orders` (le tournage cache l'interface : le panneau Flotte n'était plus cliquable — régression du lot caméra ;
+  le réalisateur montre désormais l'interface le temps des clics, `Director.ui`), `war-texaco` (mon attente ramenée de 150 à 120 s pour
+  le cliquet QA-09 ne suffisait plus : en deux temps, la rejointe puis le contact), `war-cdg` (appontage aux brins « No grade » — à
+  revoir). Relancés après correction (voir le journal).
+
+- **W13b (2 déc.)** — l'EOTS en thermique, option (c) choisie par Sam : `src/system/thermal-view.ts` — une seconde vue réduite, seulement
+  quand la page EOTS est affichée (cockpit) : le sol (le patch et les anneaux de la frame, tournés vers la ligne de visée depuis le jet,
+  leurs propres uniformes — `TerrainRaster.encodeThermal`, points d'entrée `thermalVs`/`thermalFs` : la mer stable, la terre chauffée par
+  le Soleil sur ses pentes, refroidie en altitude et la nuit, son grain, l'air avec la distance), les choses chaudes (moteurs, missiles,
+  épaves, navires — `shipOthers` — en points chauds de leur taille, contre la profondeur du sol), puis composée sous la symbologie de la page
+  (la zone vidéo du canevas laissée transparente, copiée à chaque envoi) avec sa palette blanc-chaud / noir-chaud, son flou d'optique,
+  son grain. **Défauts trouvés et corrigés en route** : le scintillement vu par Sam (deux fois) — la symbologie relue sur des pixels déjà
+  composés, puis surtout la composition faite après l'image principale (le cockpit lisait la texture sans la vidéo à chaque envoi du
+  canevas) : la vue passe désormais avant l'image ; une image délavée (palette écrite linéaire dans une cible sRGB). Vérifié : `check-wgsl`
+  88/88 ; e2e `war-eots` ici (vue 964 × 363, 12 points chauds ; frégate verrouillée à 11,2 km : 153 contre 87 pour la mer ; image brute
+  enregistrée). **Limites** : les cibles sont des taches chaudes, pas encore leurs silhouettes ; le coût n'est pas mesuré (la vue a sa
+  propre soumission, hors du chronomètre GPU de l'image : l'écart lu 22,3 contre 20,4 ms ne vaut rien) ; ni pilotage à la main, ni zoom
+  continu (W13a) ; pas de nuages ni de vagues dans le thermique.
+
 ## 5. Risques et limites connus
 
 - **Coût CPU** : chaque membre IA est un point matériel (pas un JSBSim complet) ; le modèle complet est réservé à l'appareil

@@ -91,6 +91,8 @@ describe.skipIf(!E2E)("the air fleet managed: orders, a flight plan, a craft tak
 
     await app.step("orbite par le panneau Flotte");
     await cine?.aboard();
+    // (the panel clicked: the interface shown while the film rolls — its clean frame hid it, the clicks fell on the view)
+    await cine?.ui(true);
     await app.js(`(__bh.flight.fleet.open(), true)`);
     await app.waitFor(`!!document.querySelector("[data-testid=fleet-panel]")`, 5000);
     await app.click(`[data-testid="fleet-member-5"]`);
@@ -110,6 +112,7 @@ describe.skipIf(!E2E)("the air fleet managed: orders, a flight plan, a craft tak
     console.log(`  Five: ${five.role}, ${five.order}`);
     expect(five.role).toBe("auto");
     await app.js(`(__bh.flight.fleet.shut(), true)`);
+    await cine?.ui(false);
     await app.stepDone(`Cinq : ${five.order}`);
 
     await app.step("plan de vol et point");

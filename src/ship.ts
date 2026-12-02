@@ -2932,9 +2932,19 @@ export class ShipRenderer {
       size: [PCD_W, PCD_H],
       format: "rgba8unorm-srgb",
       mipLevelCount: 8,
-      usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST | GPUTextureUsage.RENDER_ATTACHMENT,
+      // (COPY_SRC: the EOTS's thermal view reads its page's symbology back from it — system/thermal-view.ts)
+      usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST | GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC,
     }));
   }
+  /** (W13b) the panoramic display's texture, for the EOTS's thermal view composited into it; its mips over a rectangle */
+  jetScreenOut() {
+    return this.jetScreenTexture();
+  }
+  jetScreenMips(tex: GPUTexture, enc: GPUCommandEncoder, rects: [number, number, number, number][]) {
+    this.mips().run(tex, enc, rects);
+  }
+  /** (W13b) told each upload of the display's canvas (its parts; null: all of it) */
+  onJetScreen: ((parts: PcdRect[] | null) => void) | null = null;
   /** the canvases' mips, made on the GPU */
   private mipGen: MipGen | null = null;
   private mips() {
@@ -2943,6 +2953,7 @@ export class ShipRenderer {
   /** The panoramic display's new picture: the parts of its canvas drawn (all of it: null) copied, then its mips. */
   updateJetScreen(src: OffscreenCanvas | HTMLCanvasElement, parts: PcdRect[] | null = null) {
     this.displayAt.jet = performance.now();
+    this.onJetScreen?.(parts);
     const tex = this.jetScreenTexture();
     for (const r of parts ?? [{ x: 0, y: 0, w: PCD_W, h: PCD_H }])
       this.device.queue.copyExternalImageToTexture(

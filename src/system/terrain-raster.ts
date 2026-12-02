@@ -395,6 +395,41 @@ struct GroundOut { @location(0) vis: vec4f, @location(2) id: u32 };
 // overlap kept along the finer one's edge [its nodes] —; w its mark's code in a (1 + its rank from the patch + 8 × its step,
 // how many levels coarser than the reference patch: the tracer's tolerance — trace.wgsl RHINT_TOL —; terrain-raster-hint.ts)
 @group(0) @binding(6) var<uniform> ring: vec4f;
+// The EOTS's thermal view (PLAN-GUERRE-AAA W13b — Sam, 2 Dec 2026: an infrared camera, the reduced thermal pipeline): the same patch and
+// rings from the jet toward its line of sight (its own frames: system/thermal-view.ts), each fragment its ground's apparent temperature
+// 0…1 — the sea steady (a little warmer than the land at night, cooler by day), the land warmed by the Sun on its slope, cooled with
+// height and by night, its grain; the path's air over it with the distance. Raw temperature in r (the palette at the composite).
+struct Thermal { sun: vec4f, mode: vec4f };
+@group(0) @binding(7) var<uniform> thermal: Thermal;
+struct ThermalV { @builtin(position) clip: vec4f, @location(0) p: vec3f, @location(1) n: vec3f, @location(2) up: vec3f, @location(3) h: f32 };
+@vertex fn thermalVs(@location(0) vertex: vec3f) -> ThermalV {
+  let v = terrainVertex(vertex);
+  var o: ThermalV;
+  o.clip = v.clip;
+  o.p = v.p;
+  o.n = v.n;
+  o.up = TP_UP;
+  o.h = TP_H;
+  return o;
+}
+@fragment fn thermalFs(v: ThermalV) -> @location(0) vec4f {
+  let d = length(v.p);
+  let day = thermal.sun.w;
+  let lit = max(dot(normalize(v.n), thermal.sun.xyz), 0.0);
+  // (its grain: the ground's own patchwork — fields, rock, roofs — some 30 m cells, hashed on its place)
+  let cell = floor(v.up * 2.2e5);
+  let grain = fract(sin(dot(cell, vec3f(12.9898, 78.233, 37.719))) * 43758.5453);
+  var t: f32;
+  if (v.h <= 0.3) {
+    t = mix(0.40, 0.34, day) + 0.015 * grain;
+  } else {
+    t = 0.26 + (1.0 - day) * 0.06 + day * (0.10 + 0.34 * lit) + 0.08 * (grain - 0.5);
+    t -= clamp(v.h / 3500.0, 0.0, 1.0) * 0.14;
+  }
+  // (the air between: the far ground towards the path's own radiance)
+  t = mix(t, 0.33, 1.0 - exp(-d / 30000.0));
+  return vec4f(t, 0.0, 0.0, 1.0);
+}
 @fragment fn ringFs(v: Vertex) -> GroundOut {
   let d = length(v.p);
   return GroundOut(vec4f(d, 0.0, d, rasterCode(ring.w, v.n)), 0u);
@@ -617,7 +652,14 @@ export class TerrainRaster {
   private rings: RingState[] = [];
   ringsDrawn = 0;
   /** the rings drawn this frame and their levels (T6: drawn again into the shadow cascades) */
-  private ringsLast: { r: RingState; level: number }[] = [];
+  private ringsLast: { r: RingState; level: number; frame?: Float32Array<ArrayBuffer> }[] = [];
+  /** (W13b) the patch's frame drawn last (its uniform's), for a second view of the same meshes */
+  private patchFrame: Float32Array<ArrayBuffer> | null = null;
+  private thermalPipe: GPURenderPipeline | null = null;
+  private thermalPending = false;
+  private thermalBufs: GPUBuffer[] = [];
+  private thermalBinds: { table: GPUBuffer; u: GPUBuffer; th: GPUBuffer; bind: GPUBindGroup }[] = [];
+  private thermalHeight: { sources: TerrainCacheSources; bind: GPUBindGroup } | null = null;
   /** (T6) what the cascades were last drawn from — skipped while it stays the same: a still view, a tripod */
   private sunKey = "";
   sunSkipped = 0;
@@ -1084,6 +1126,7 @@ export class TerrainRaster {
       });
     }
     this.device.queue.writeBuffer(this.uniform, 0, frame);
+    this.patchFrame = frame;
     // (the ground's analytic motion asked or no longer: its pipelines rebuilt — the old ones drawn meanwhile)
     this.visibilityCalls++;
     const a = this.attachments!;
@@ -1112,7 +1155,7 @@ export class TerrainRaster {
         const r = this.ringState(k);
         if (this.drawRing(pass, this.ringPipe, r, rings[k]!, sources)) {
           this.ringsDrawn++;
-          this.ringsLast.push({ r, level: rings[k]!.level });
+          this.ringsLast.push({ r, level: rings[k]!.level, frame: rings[k]!.frame });
         }
       }
     // (the scenery's instances after the ground, against its depth, their ids in g alone — system/scenery-raster.ts)
@@ -1222,6 +1265,95 @@ export class TerrainRaster {
     pass.setIndexBuffer(r.index, "uint32");
     pass.setVertexBuffer(0, r.vertex);
     pass.drawIndexed(r.indexCount);
+    return true;
+  }
+
+  /**
+   * The EOTS's thermal view of the ground (W13b — system/thermal-view.ts): the patch and the rings drawn this frame, into `pass` (its own
+   * target: an rgba8 temperature, a depth32float cleared to 0), each from its own frame turned by `turn` (the jet's eye and line of sight:
+   * system/thermal-view.ts eotsFrame), `thermal` its uniform (the Sun in the body's axes and the day; the mode). False: not drawn (no
+   * ground drawn this frame, its pipeline compiling).
+   */
+  encodeThermal(
+    pass: GPURenderPassEncoder,
+    sources: TerrainCacheSources,
+    turn: (f: Float32Array<ArrayBuffer>) => Float32Array<ArrayBuffer>,
+    thermal: GPUBuffer,
+  ): boolean {
+    if (this.disposed || this.error || !this.patchFrame || !this.vertex || !this.index) return false;
+    if (!this.thermalPipe) {
+      if (!this.thermalPending) {
+        this.thermalPending = true;
+        void this.device
+          .createRenderPipelineAsync({
+            label: "eots thermal ground",
+            layout: "auto",
+            vertex: {
+              module: this.module,
+              entryPoint: "thermalVs",
+              buffers: [{ arrayStride: 12, attributes: [{ shaderLocation: 0, offset: 0, format: "float32x3" }] }],
+            },
+            fragment: { module: this.module, entryPoint: "thermalFs", targets: [{ format: "rgba8unorm" }] },
+            primitive: { topology: "triangle-list", cullMode: "none" },
+            depthStencil: { format: "depth32float", depthWriteEnabled: true, depthCompare: "greater" },
+          })
+          .then(
+            (p) => (this.thermalPipe = p),
+            (e) => this.failed(e),
+          );
+      }
+      return false;
+    }
+    const d = this.device;
+    const P = this.thermalPipe;
+    const old = this.thermalHeight;
+    if (!old || !(Object.keys(sources) as (keyof TerrainCacheSources)[]).every((k) => old.sources[k] === sources[k]))
+      this.thermalHeight = {
+        sources,
+        bind: d.createBindGroup({
+          layout: P.getBindGroupLayout(1),
+          entries: [
+            { binding: 0, resource: { buffer: sources.params } },
+            { binding: 4, resource: sources.sampler },
+            { binding: 21, resource: sources.elevation.createView() },
+            { binding: 28, resource: sources.tiles.createView({ dimension: "2d-array" }) },
+          ],
+        }),
+      };
+    const meshes: { vertex: GPUBuffer; index: GPUBuffer; count: number; frame: Float32Array<ArrayBuffer> }[] = [
+      { vertex: this.vertex, index: this.index, count: this.indexCount, frame: this.patchFrame },
+      ...this.ringsLast
+        .filter((x) => x.frame)
+        .map((x) => ({ vertex: x.r.vertex, index: x.r.index, count: x.r.indexCount, frame: x.frame! })),
+    ];
+    pass.setPipeline(P);
+    pass.setBindGroup(1, this.thermalHeight!.bind);
+    meshes.forEach((m, k) => {
+      const u = (this.thermalBufs[k] ??= d.createBuffer({
+        size: TERRAIN_RASTER_UNIFORM_BYTES,
+        usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+      }));
+      d.queue.writeBuffer(u, 0, turn(m.frame));
+      let B = this.thermalBinds[k];
+      if (!B || B.table !== sources.table || B.u !== u || B.th !== thermal)
+        B = this.thermalBinds[k] = {
+          table: sources.table,
+          u,
+          th: thermal,
+          bind: d.createBindGroup({
+            layout: P.getBindGroupLayout(0),
+            entries: [
+              { binding: 0, resource: { buffer: u } },
+              { binding: 1, resource: { buffer: sources.table } },
+              { binding: 7, resource: { buffer: thermal } },
+            ],
+          }),
+        };
+      pass.setBindGroup(0, B.bind);
+      pass.setIndexBuffer(m.index, "uint32");
+      pass.setVertexBuffer(0, m.vertex);
+      pass.drawIndexed(m.count);
+    });
     return true;
   }
 

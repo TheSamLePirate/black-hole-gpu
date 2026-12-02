@@ -360,6 +360,17 @@ export class Pcd {
   private sel: { spd?: number; hdg?: number; alt?: number; at: number } = { at: -Infinity };
   /** the EOTS: its field of view, white or black hot, slaved to the lock or looking along the nose */
   eots = { fov: "W" as "W" | "N", whot: true, slave: true };
+  /** (W13b) what the EOTS page last asked of the thermal view (null: never drawn), and whether that view runs (set each frame by main.ts
+   *  from the renderer: the page then leaves its video area to it) */
+  eotsView: {
+    rect: { x: number; y: number; w: number; h: number };
+    hdg: number;
+    el: number;
+    fov: number;
+    whot: boolean;
+    at: number;
+  } | null = null;
+  eotsVideo = false;
   /** the horizon's terrain all round [rad above the level] (NaN: not sampled yet), the bins' cursor, where it was
    *  sampled from (moved 500 m or 100 m up: sampled again) */
   private ridge = new Float32Array(RIDGE_BINS).fill(Number.NaN);
@@ -1744,6 +1755,17 @@ export class Pcd {
     const v = { x: r.x + 10, y: r.y + 10, w: r.w - 20, h: r.h - band - 26 };
     const los = this.eotsLos(d);
     const fov = EOTS_FOV[E.fov] * D;
+    // (what it looks at, for the thermal view — PLAN-GUERRE-AAA W13b, system/thermal-view.ts: its video rectangle, its line of sight, its
+    // field, its palette; the renderer draws the picture there while it runs — `eotsVideo` —, this page its symbology alone)
+    this.eotsView = {
+      rect: { x: Math.round(v.x), y: Math.round(v.y), w: Math.round(v.w), h: Math.round(v.h) },
+      hdg: d.heading + los.az,
+      el: los.el,
+      fov: EOTS_FOV[E.fov],
+      whot: E.whot,
+      at: performance.now(),
+    };
+    const video = this.eotsVideo;
     const k = v.w / fov;
     const cx = v.x + v.w / 2,
       cy = v.y + v.h / 2;
@@ -1755,12 +1777,14 @@ export class Pcd {
     g.beginPath();
     g.rect(v.x, v.y, v.w, v.h);
     g.clip();
+    // (the thermal view's picture under it: the video area left transparent — the composite puts the picture under these pixels)
+    if (video) g.clearRect(v.x, v.y, v.w, v.h);
     // the sky, cold (a little warmer down to the horizon)
     const sky = g.createLinearGradient(0, v.y, 0, v.y + v.h);
     sky.addColorStop(0, hot(0.03));
     sky.addColorStop(1, hot(0.14));
     g.fillStyle = sky;
-    g.fillRect(v.x, v.y, v.w, v.h);
+    if (!video) g.fillRect(v.x, v.y, v.w, v.h);
     // the ground under the terrain's ridge (or the level horizon where not sampled yet), warmer nearer
     const cols = 96;
     g.beginPath();
@@ -1778,8 +1802,8 @@ export class Pcd {
     gr.addColorStop(0, hot(0.36));
     gr.addColorStop(1, hot(0.56));
     g.fillStyle = gr;
-    g.fill();
-    // the tracks: hot spots
+    if (!video) g.fill();
+    // the tracks: hot spots (the thermal view draws its own: their gates alone here)
     for (const K of d.fcr?.contacts ?? []) {
       const rg = Math.hypot(K.x, K.y, K.dz);
       const az = Math.atan2(K.x, K.y) - los.az,
@@ -1789,7 +1813,8 @@ export class Pcd {
       if (x < v.x - 40 || x > v.x + v.w + 40 || y < v.y - 40 || y > v.y + v.h + 40 || rg < 1) continue;
       const size = Math.max((K.air ? 14 : 120) / rg, 0.0006) * k;
       g.fillStyle = hot(0.97);
-      if (K.air) {
+      if (video) {
+      } else if (K.air) {
         g.beginPath();
         g.ellipse(x, y, Math.max(size, 2.5), Math.max(size * 0.4, 1.5), 0, 0, 2 * Math.PI);
         g.fill();
@@ -1833,7 +1858,7 @@ export class Pcd {
       q.putImageData(im, 0, 0);
     }
     const pat = g.createPattern(this.grain, "repeat");
-    if (pat) {
+    if (pat && !video) {
       g.fillStyle = pat;
       g.fillRect(v.x, v.y, v.w, v.h);
     }

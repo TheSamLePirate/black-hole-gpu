@@ -454,6 +454,17 @@ export class Director {
     this.say(`🎬 recording → ${dir} (the page's live frames; pipeline ${await this.pipeline()})`);
   }
 
+  /** The interface shown while the film rolls (`on`) — a panel the test clicks: hidden by the film's clean frame, never clickable (war-fleet-
+   *  orders' « fleet-member-5 », 2 Dec 2026) —, or hidden again. */
+  async ui(on: boolean) {
+    if (!this.film) return;
+    await this.page.js(
+      on
+        ? `(() => { document.body.classList.remove("hide-ui", "film-clean"); return true; })()`
+        : `(() => { document.body.classList.add("hide-ui", "film-clean"); return true; })()`,
+    );
+  }
+
   /** The film ended: its frames timed as they came (ffmpeg's concat), an .mp4 at 30 images a second; the cuts' list. */
   async stop(): Promise<string | null> {
     const F = this.film;
