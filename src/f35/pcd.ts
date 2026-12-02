@@ -1838,74 +1838,82 @@ export class Pcd {
     g.beginPath();
     g.rect(f.x + 2, r.y, f.w - 4, r.h);
     g.clip();
+    // (W14i — the older pages under the common head: their name, their states; their body below it)
+    const rr = menu ? r : this.legacyHead(page, r, d);
+    // (its body kept under its head: a map's symbols never over it)
+    if (rr !== r) {
+      g.beginPath();
+      g.rect(f.x + 2, rr.y, f.w - 4, rr.h);
+      g.clip();
+    }
     if (menu) this.pageMenu(r, page);
     else
       switch (page) {
         case "TSD":
-          this.tsd(r, d);
+          this.tsd(rr, d);
           break;
         case "FCR":
-          this.fcr(r, d);
+          this.fcr(rr, d);
           break;
         case "SMS":
-          this.sms(r, d);
+          this.sms(rr, d);
           break;
         case "EOTS":
-          this.eotsPage(r, d);
+          this.eotsPage(rr, d);
           break;
         case "ATK":
-          this.atk(r, d);
+          this.atk(rr, d);
           break;
         case "RWR":
-          this.rwr(r, d);
+          this.rwr(rr, d);
           break;
         case "DAS":
-          this.das(r, d);
+          this.das(rr, d);
           break;
         case "LINK":
-          this.link(r, d);
+          this.link(rr, d);
           break;
         case "TEAM":
-          this.teamPage(r, d);
+          this.teamPage(rr, d);
           break;
         case "TRK":
-          this.trk(r, d);
+          this.trk(rr, d);
           break;
         case "SYS":
-          this.sys(r, d);
+          this.sys(rr, d);
           break;
         case "AP":
-          this.ap(r, d, P.slot);
+          this.ap(rr, d, P.slot);
           break;
         case "MSN":
-          this.msn(r, d);
+          this.msn(rr, d);
           break;
         case "FCS":
-          this.fcs(r, d);
+          this.fcs(rr, d);
           break;
         case "ENG":
-          this.eng(r, d);
+          this.eng(rr, d);
           break;
         case "FUEL":
-          this.fuel(r, d);
+          this.fuel(rr, d);
           break;
         case "STOVL":
-          this.stovlPage(r, d);
+          this.stovlPage(rr, d);
           break;
         case "CNI":
-          this.cni(r, d);
+          this.cni(rr, d);
           break;
         case "ADI":
-          this.adi(r, d);
+          this.adi(rr, d);
           break;
         case "CKL":
-          this.ckl(r, d);
+          this.ckl(rr, d);
           break;
         case "ICAWS":
-          this.icaws(r, d);
+          this.icaws(rr, d);
           break;
         case "OBC":
-          drawObcSurface(this.g, obc.drawSource(), r.x, r.y, r.w, r.h, "f35", {
+          drawObcSurface(this.g, obc.drawSource(), rr.x, rr.y, rr.w, rr.h, "f35", {
             footer: true,
             hint: "TOUCH BOOT · CTRL+\\ / F11",
           });
@@ -2364,9 +2372,7 @@ export class Pcd {
       this.text("RADAR STBY", cx, (T + B) / 2, C.grey, 30, "center", true);
       return;
     }
-    // the mode, the range; the beam
-    this.text(F.mode, r.x + 20, r.y + 24, C.cyan, 28, "left", true);
-    this.text(`${this.fcrRange} ${this.u.distName}`, r.x + 110, r.y + 24, C.white, 24);
+    // the beam (the mode and the range: in the page's head — W14i)
     g.strokeStyle = "rgba(95, 231, 255, 0.45)";
     g.lineWidth = 2;
     const bx = X(Math.max(-AZ, Math.min(AZ, F.beam)));
@@ -2438,9 +2444,6 @@ export class Pcd {
   private sms(r: PcdRect, d: PcdData) {
     const g = this.g;
     const A = d.arms;
-    const live = !!A?.live;
-    this.text(live ? "ARM" : "SAFE", r.x + 20, r.y + 24, live ? C.green : C.grey, 28, "left", true);
-    this.text("MASTER", r.x + 90, r.y + 24, C.grey, 20);
     if (!A) {
       this.text("NO STORES DATA", r.x + r.w / 2, r.y + r.h / 2, C.grey, 26, "center", true);
       this.text("A FIGHT OR A MISSION ARMS THEM", r.x + r.w / 2, r.y + r.h / 2 + 36, C.grey, 18, "center");
@@ -2828,6 +2831,109 @@ export class Pcd {
       g.stroke();
       this.text(`SPI ${S.own ? "" : S.by.toUpperCase().slice(0, 8)}`.trim(), x + 14, y + 18, col, 14, "left", true);
     }
+  }
+
+  /** (W14i) The pages that draw their own head (pcd-kit's): ATK, RWR, DAS, LINK, TEAM, TRK, SYS; the EOTS (its video) and the OBC keep theirs. */
+  private static readonly OWN_HEAD: ReadonlySet<PcdPage> = new Set(["ATK", "RWR", "DAS", "LINK", "TEAM", "TRK", "SYS", "EOTS", "OBC"]);
+
+  /** (W14i) An older page's common head (its name, its states in chips, its data on the right): the rect left for its body. */
+  private legacyHead(page: PcdPage, r: PcdRect, d: PcdData): PcdRect {
+    if (Pcd.OWN_HEAD.has(page)) return r;
+    const U = this.u;
+    type St = { text: string; tone: K.Tone; filled?: boolean };
+    let st: St[] = [];
+    let right = "";
+    let rightTone: K.Tone = "data";
+    const pct = (x: number) => `${Math.round(x * 100)}%`;
+    switch (page) {
+      case "TSD":
+        st = [
+          { text: `${this.range} ${U.distName}`, tone: "info", filled: false },
+          ...(this.declutter ? [{ text: "DCLT", tone: "caution" as const, filled: false }] : []),
+        ];
+        right = `${(d.tracks ?? []).filter((t) => t.iff === "hostile").length} HOSTILE · ${(d.tracks ?? []).length} TRK`;
+        rightTone = "idle";
+        break;
+      case "FCR": {
+        const F = d.fcr;
+        st = F
+          ? [
+              { text: F.mode, tone: "info" },
+              { text: `${this.fcrRange} ${U.distName}`, tone: "info", filled: false },
+            ]
+          : [{ text: "STBY", tone: "idle", filled: false }];
+        break;
+      }
+      case "SMS": {
+        const A = d.arms;
+        st = [A?.live ? { text: "MASTER ARM", tone: "ok" } : { text: "SAFE", tone: "idle", filled: false }];
+        right = A ? (STORE_NAME[A.sel as keyof typeof STORE_NAME] ?? A.sel.toUpperCase()) : "";
+        rightTone = "info";
+        break;
+      }
+      case "AP": {
+        const A = d.ap;
+        const on = A.alt !== null || A.hdg !== null;
+        st = [
+          on ? { text: "AP", tone: "ok" } : { text: "AP OFF", tone: "idle", filled: false },
+          ...(A.spd !== null ? [{ text: "A/THR", tone: "ok" as const }] : []),
+          ...(d.apMode?.order ? [{ text: d.apMode.order, tone: "info" as const, filled: false }] : []),
+          ...(d.route?.l ? [{ text: "LNAV", tone: "team" as const, filled: false }] : []),
+        ];
+        break;
+      }
+      case "MSN": {
+        const M = d.msn;
+        st = M
+          ? [
+              {
+                text: M.status === "won" ? "WON" : M.status === "failed" ? "FAILED" : "FLYING",
+                tone: M.status === "won" ? "ok" : M.status === "failed" ? "warning" : "info",
+              },
+            ]
+          : [{ text: d.lesson ? "LESSON" : "NO MISSION", tone: d.lesson ? "info" : "idle", filled: !!d.lesson }];
+        if (M)
+          right = `${Math.floor(M.t / 60)}:${String(Math.floor(M.t % 60)).padStart(2, "0")}${M.limit ? ` / ${Math.floor(M.limit / 60)}:${String(Math.floor(M.limit % 60)).padStart(2, "0")}` : ""}`;
+        break;
+      }
+      case "FCS":
+        st = [
+          { text: `${d.g.toFixed(1)} G`, tone: d.g > 7 ? "caution" : "data", filled: false },
+          { text: `α ${((d.alpha * 180) / Math.PI).toFixed(1)}°`, tone: "data", filled: false },
+        ];
+        break;
+      case "ENG":
+        st = [
+          { text: `THR ${pct(d.throttle)}`, tone: "data", filled: false },
+          ...(d.ab > 0.05 ? [{ text: "AB", tone: "caution" as const }] : []),
+        ];
+        right = `${Math.round(d.thrust / 1000)} KN`;
+        break;
+      case "FUEL": {
+        const low = d.fuel < 0.2 * d.fuelFull;
+        st = [low ? { text: "LOW FUEL", tone: "caution" } : { text: pct(d.fuel / Math.max(d.fuelFull, 1)), tone: "ok", filled: false }];
+        right = `${Math.round(d.fuel).toLocaleString("en")} KG`;
+        break;
+      }
+      case "STOVL":
+        st = [d.stovl?.on ? { text: d.stovl.hover ? "HOVER" : "STOVL", tone: "info" } : { text: "CTOL", tone: "idle", filled: false }];
+        break;
+      case "ICAWS": {
+        const n = (l: string) => d.alerts.filter((a) => a.level === l).length;
+        st = [
+          { text: `WARN ${n("warning")}`, tone: n("warning") ? "warning" : "idle", filled: !!n("warning") },
+          { text: `CAUT ${n("caution")}`, tone: n("caution") ? "caution" : "idle", filled: !!n("caution") },
+          { text: `ADV ${n("advisory")}`, tone: n("advisory") ? "data" : "idle", filled: false },
+        ];
+        break;
+      }
+      case "CNI":
+      case "ADI":
+      case "CKL":
+        break;
+    }
+    const top = K.head(this.g, r, page, st, right, rightTone);
+    return { x: r.x, y: top - 4, w: r.w, h: r.y + r.h - (top - 4) };
   }
 
   /** A blink at 2 Hz (a launch's symbol, a missile at us). */
@@ -4292,23 +4398,18 @@ export class Pcd {
   private eng(r: PcdRect, d: PcdData) {
     const n2 = d.thrust > 0 || d.spool > 0 ? 63 + 37 * d.spool + 2 * d.ab : 0;
     const egt = 420 + 430 * d.spool + 180 * d.ab;
-    this.dial(r.x + r.w * 0.28, r.y + 150, 105, n2 / 110, `${n2.toFixed(0)}`, "N2 %", n2 > 103 ? C.yellow : C.green);
-    this.dial(r.x + r.w * 0.72, r.y + 150, 105, egt / 1100, `${egt.toFixed(0)}`, "EGT °C", egt > 1000 ? C.yellow : C.green);
-    const y = r.y + 320;
-    this.text(`THRUST ${(d.thrust / 1000).toFixed(0)} KN`, r.x + 30, y, C.white, 30, "left", true);
-    this.text(`FF ${Math.round(d.flow * 3600).toLocaleString("en")} KG/H`, r.x + 30, y + 50, C.white, 28);
-    this.text(`THROTTLE ${Math.round(d.throttle * 100)}%`, r.x + 30, y + 100, C.white, 28);
-    this.text(
-      d.ab > 0.05 ? `AFTERBURNER ${Math.round(d.ab * 100)}%` : "AB OFF",
-      r.x + 30,
-      y + 150,
-      d.ab > 0.05 ? C.amber : C.grey,
-      28,
-      "left",
-      true,
-    );
-    if (d.stovl && d.stovl.clutch > 0)
-      this.text(`LIFT FAN ${Math.round(d.stovl.clutch * 100)}%`, r.x + 30, y + 200, C.cyan, 28, "left", true);
+    // (W14i — under the common head: the dials a little smaller, the figures as labelled fields in two columns)
+    const R = Math.min(100, r.h * 0.22);
+    this.dial(r.x + r.w * 0.28, r.y + R + 30, R, n2 / 110, `${n2.toFixed(0)}`, "N2 %", n2 > 103 ? C.yellow : C.green);
+    this.dial(r.x + r.w * 0.72, r.y + R + 30, R, egt / 1100, `${egt.toFixed(0)}`, "EGT °C", egt > 1000 ? C.yellow : C.green);
+    const y = r.y + 2 * R + 70;
+    const x0 = r.x + 30,
+      x1 = r.x + r.w / 2 + 10;
+    K.field(this.g, "THRUST", `${(d.thrust / 1000).toFixed(0)} KN`, x0, y, "data", 28);
+    K.field(this.g, "FUEL FLOW", `${Math.round(d.flow * 3600).toLocaleString("en")} KG/H`, x1, y, "data", 28);
+    K.field(this.g, "THROTTLE", `${Math.round(d.throttle * 100)}%`, x0, y + 68, "data", 28);
+    K.field(this.g, "AFTERBURNER", d.ab > 0.05 ? `${Math.round(d.ab * 100)}%` : "OFF", x1, y + 68, d.ab > 0.05 ? "caution" : "idle", 28);
+    if (d.stovl && d.stovl.clutch > 0) K.field(this.g, "LIFT FAN", `${Math.round(d.stovl.clutch * 100)}%`, x0, y + 136, "info", 28);
   }
 
   private dial(cx: number, cy: number, R: number, f: number, value: string, label: string, colour: string) {
@@ -4377,7 +4478,7 @@ export class Pcd {
     const g = this.g;
     const S = d.stovl;
     const cx = r.x + r.w / 2,
-      cy = r.y + 200;
+      cy = r.y + 150;
     const k = r.w / 17;
     // (the side view, nose left)
     g.strokeStyle = C.grey;
@@ -4423,7 +4524,7 @@ export class Pcd {
       g.lineTo(cx - 2.6 * k, cy + 1.6 * k * (S?.clutch ?? 0));
       g.stroke();
     }
-    const y = r.y + 360;
+    const y = r.y + 270;
     this.text(
       S?.on ? (conv < 1 ? `CONVERTING ${Math.round(conv * 100)}%` : "STOVL MODE") : "CTOL — ⇧B CONVERT",
       r.x + 30,
@@ -4433,19 +4534,19 @@ export class Pcd {
       "left",
       true,
     );
-    this.text(`NOZZLE ${Math.round(sw * 95)}°`, r.x + 30, y + 48, C.white, 26);
-    this.text(`DOORS ${conv > 0.98 ? "OPEN" : conv > 0 ? "TRANSIT" : "CLOSED"}`, r.x + 30, y + 92, C.white, 26);
+    this.text(`NOZZLE ${Math.round(sw * 95)}°`, r.x + 30, y + 40, C.white, 26);
+    this.text(`DOORS ${conv > 0.98 ? "OPEN" : conv > 0 ? "TRANSIT" : "CLOSED"}`, r.x + 30, y + 78, C.white, 26);
     const margin = d.liftMax > 0 ? d.liftMax / (d.mass * 9.80665) : 0;
     this.text(
       `HOVER MARGIN ${margin > 0 ? `${((margin - 1) * 100).toFixed(0)}%` : "--"}`,
       r.x + 30,
-      y + 136,
+      y + 116,
       margin < 1.02 ? C.yellow : C.green,
       26,
       "left",
       true,
     );
-    if (S?.hover) this.text(`HOVER · VZ ${S.vz.toFixed(1)} M/S`, r.x + 30, y + 180, C.green, 26, "left", true);
+    if (S?.hover) this.text(`HOVER · VZ ${S.vz.toFixed(1)} M/S`, r.x + 30, y + 154, C.green, 26, "left", true);
   }
 
   /** The navigation: where, how fast, the wind, the nearest field. */
@@ -4465,18 +4566,21 @@ export class Pcd {
         d.wind ? `${String(Math.round(d.wind.from)).padStart(3, "0")}° / ${Math.round(this.u.spd(d.wind.speed))} ${this.u.spdName}` : "--",
       ],
     ];
+    // (W14i — the rows' pitch fitted to the body under the common head)
+    const step = Math.min(46, (r.h - 110) / rows.length);
     rows.forEach(([a, b], i) => {
-      this.text(a, r.x + 26, r.y + 40 + i * 46, C.grey, 24);
-      this.text(b, r.x + 130, r.y + 40 + i * 46, C.white, 26, "left", true);
+      this.text(a, r.x + 26, r.y + 30 + i * step, C.grey, 24);
+      this.text(b, r.x + 130, r.y + 30 + i * step, C.white, 26, "left", true);
     });
+    const ny = r.y + 30 + rows.length * step + 6;
     const near = nearest(d);
     if (near) {
       const eta = d.gs > 5 ? near.dist / d.gs / 60 : Infinity;
-      this.text(`→ ${near.f.icao ?? ""} ${near.f.name.slice(0, 22)}`, r.x + 26, r.y + 430, C.cyan, 24, "left", true);
+      this.text(`→ ${near.f.icao ?? ""} ${near.f.name.slice(0, 22)}`, r.x + 26, ny, C.cyan, 24, "left", true);
       this.text(
         `${String(Math.round(near.brg)).padStart(3, "0")}°  ${this.u.dist(near.dist).toFixed(1)} ${this.u.distName}  ETA ${Number.isFinite(eta) ? `${eta.toFixed(0)} MIN` : "--"}`,
         r.x + 26,
-        r.y + 474,
+        ny + 36,
         C.white,
         24,
       );
@@ -4533,11 +4637,8 @@ export class Pcd {
     const g = this.g;
     const rank = { warning: 0, caution: 1, advisory: 2 } as const;
     const list = [...d.alerts].sort((a, b) => rank[a.level] - rank[b.level]);
-    const n = (l: keyof typeof rank) => list.filter((a) => a.level === l).length;
-    this.text(`WARN ${n("warning")}`, r.x + 24, r.y + 30, n("warning") ? C.red : C.grey, 24, "left", true);
-    this.text(`CAUT ${n("caution")}`, r.x + r.w / 2, r.y + 30, n("caution") ? C.amber : C.grey, 24, "center", true);
-    this.text(`ADV ${n("advisory")}`, r.x + r.w - 24, r.y + 30, n("advisory") ? C.white : C.grey, 24, "right", true);
-    let y = r.y + 70;
+    // (the counts in the page's head — W14i)
+    let y = r.y + 30;
     if (!list.length) this.text("NO FAULTS", r.x + r.w / 2, r.y + r.h / 2 - 20, C.green, 34, "center", true);
     for (const a of list.slice(0, Math.floor((r.h - 150) / 48))) {
       const c = a.level === "warning" ? C.red : a.level === "caution" ? C.amber : C.white;

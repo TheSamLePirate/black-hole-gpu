@@ -164,7 +164,8 @@ test("the AP page's buttons: engaged, a selector stepped twice from the value ju
   p.pages[0] = "AP";
   p.draw(data(), 0);
   const f = p.portals()[0]!.frame;
-  const r = { x: f.x, y: f.y + 46, w: f.w };
+  // (the page's body under its common head — W14i: 48 px)
+  const r = { x: f.x, y: f.y + 46 + 48, w: f.w };
   at(r.x + 40, r.y + 40);
   // (the altitude's +, twice: 3 000 → 3 100 → 3 200 m)
   at(r.x + r.w - 48, r.y + 92 + 140 + 28);

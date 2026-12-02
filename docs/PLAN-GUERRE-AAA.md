@@ -484,6 +484,15 @@ vérifié, e2e sur kerr-mini, captures montrées).
   encore ses boutons pour F16/F17 ; en GAZE le PCD disparaît avec le cockpit (la vidéo reste dans le casque) — un mode, pas une vue
   partielle comme le vrai DAS ; coût non mesuré.
 
+- **W14i (2 déc.)** — la cohérence complète : les pages anciennes (TSD, FCR, SMS, AP, MSN, FCS, ENG, FUEL, STOVL, CNI, ADI, CKL, ICAWS)
+  sous l'en-tête commun (`Pcd.legacyHead` : leur nom, leurs états en pastilles — portée, mode du radar, MASTER ARM, AP/A-THR/LNAV, état
+  de la mission, charge et incidence, postcombustion, carburant bas, mode STOVL, compteurs d'alertes —, leurs données à droite), leur
+  corps dessous et limité à lui ; doublons retirés (mode et portée de la FCR, ARM du SMS, compteurs de l'ICAWS) ; ENG en champs étiquetés,
+  CNI et STOVL resserrées. L'EOTS (sa vidéo) et l'OBC gardent leur haut. Corrigé en route : le test `f35-pcd` cliquait encore le menu à
+  trois colonnes (cassé depuis W13d sans que je l'aie lancé). Vérifié : unitaires `pcd` ; e2e `war-pcd-pro` (toutes les pages
+  photographiées deux par deux) et `f35-pcd` verts sur kerr-mini — **coût du PCD mesuré par `f35-pcd` : 0,350 ms par image** (envoi
+  0,050, données 0,051), pire 1,60 ms sur 302 images (son plafond : 0,70 ms ; kerr-mini, 2 déc., `48b1b72c`+).
+
 ## 5. Risques et limites connus
 
 - **Coût CPU** : chaque membre IA est un point matériel (pas un JSBSim complet) ; le modèle complet est réservé à l'appareil

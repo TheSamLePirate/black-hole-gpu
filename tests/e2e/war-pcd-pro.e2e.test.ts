@@ -104,6 +104,16 @@ describe.skipIf(!E2E)("the PCD made pro: TRK, the defence's cue, SYS", () => {
     await shot("c2-cockpit-tir");
     await app.stepDone(das.missilesAtUs[0]!.defend);
 
+    await app.step("toutes les pages : l'en-tête commun");
+    // (W14i — every page under the one language: drawn two by two, each pair a shot)
+    const all = ["TSD", "FCR", "SMS", "AP", "MSN", "FCS", "ENG", "FUEL", "STOVL", "CNI", "ADI", "CKL", "ICAWS", "TRK", "LINK", "TEAM"];
+    for (let i = 0; i < all.length; i += 2) {
+      await pages([all[i]!, "TSD", all[i + 1]!, "FCR"]);
+      await Bun.sleep(300);
+      await pcdShot(`p0-${all[i]!.toLowerCase()}-${all[i + 1]!.toLowerCase()}`);
+    }
+    await app.stepDone(`${all.length} pages`);
+
     await app.step("SYS : dégâts, feu, extincteur");
     await pages(["SYS", "TSD", "ATK", "FCR"]);
     await app.js(`(() => { __bh.settings.f35EnemyMissiles = false; __bh.settings.damage = true; const c = __bh.camera;

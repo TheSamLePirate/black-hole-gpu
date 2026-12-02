@@ -74,9 +74,9 @@ describe.skipIf(!E2E)("the F-35's panoramic display by the mouse", () => {
     const f = await frame(1);
     await click(await at(f.x + f.w / 2 + 30, f.y + 23));
     expect(await app.js<number | null>("__bh.pcd.pcd.menu")).toBe(1);
-    // (the menu's first row, third button: SMS)
+    // (the menu's first row, third button: SMS — four buttons a row since W13d)
     await Bun.sleep(300);
-    await click(await at(f.x + 20 + (2.5 * (f.w - 40)) / 3, f.y + 46 + 30 + 32));
+    await click(await at(f.x + 20 + (2.5 * (f.w - 40)) / 4, f.y + 46 + 30 + 32));
     expect(await app.js<string>("__bh.pcd.pcd.pages[1]")).toBe("SMS");
     expect(await app.js<number | null>("__bh.pcd.pcd.menu")).toBeNull();
     const t = await frame(0);
@@ -88,7 +88,8 @@ describe.skipIf(!E2E)("the F-35's panoramic display by the mouse", () => {
 
   test("the AP page: the autopilot engaged by its button, the altitude's + selecting 100 m more", async () => {
     const f = await frame(2);
-    const r = { x: f.x, y: f.y + 46, w: f.w };
+    // (the page's body under its common head — W14i: 46 + 48 px)
+    const r = { x: f.x, y: f.y + 46 + 48, w: f.w };
     await click(await at(r.x + 16 + (r.w - 48) / 4, r.y + 40));
     const alt0 = await app.js<number | null>("__bh.camera.jetModes.alt");
     if (alt0 === null)
