@@ -252,8 +252,11 @@ export function pcdData(
         n: T ? T[1]! : null,
         ...(colour ? { colour } : {}),
         target: m.target ? { id: m.target.target, name: m.target.name, kind: m.target.kind, lat: m.target.lat, lon: m.target.lon } : null,
+        eta: c.memberEta(m),
+        slot: m.target?.tot !== undefined && c.combat ? m.target.tot - c.combat.world.t : null,
       };
     }),
+    tot: c.tot != null && c.combat ? c.tot - c.combat.world.t : null,
     tasked: c.assignedToMe ? { name: c.assignedToMe.name, by: c.assignedToMe.by, lat: c.assignedToMe.lat, lon: c.assignedToMe.lon } : null,
     // (the weapons, SMS: a fight running, the weapon chosen, the stores left)
     arms: c.combat

@@ -5796,6 +5796,13 @@ async function main() {
           run: () => say(camera.assignTarget(m.id)),
         })),
         { label: { fr: "Répartir les cibles", en: "Share out targets" }, run: () => say(camera.assignAuto()) },
+        {
+          label: { fr: "Planifier le TOT", en: "Plan the TOT" },
+          hint: { fr: "Un temps sur cible commun, chacun son créneau", en: "One time on target, each its slot" },
+          on: camera.tot != null,
+          run: () => say(camera.planTot()),
+        },
+        ...(camera.tot != null ? [{ label: { fr: "Annuler le TOT", en: "Clear the TOT" }, run: () => say(camera.planTot(null)) }] : []),
         { label: { fr: "Annuler les cibles", en: "Clear targets" }, run: () => say(camera.assignClear()) },
         {
           label: { fr: "Page TEAM", en: "TEAM page" },
@@ -6707,6 +6714,8 @@ async function main() {
         return camera.assignAuto();
       case "assignClear":
         return camera.assignClear();
+      case "tot":
+        return camera.planTot(a.clear ? null : undefined);
       case "extinguish":
         return camera.extinguish() ? t("Agent discharged") : null;
       case "select":

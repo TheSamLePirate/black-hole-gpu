@@ -22,6 +22,8 @@ export interface Assignment {
   lon: number;
   h: number;
   at: number;
+  /** (W14e) its time on target [s of the fight's clock]: the team's TOT plus its place in the sequence; none: as soon as it can */
+  tot?: number;
 }
 /** What goes to a player over the room (null: his target let go). */
 export interface AssignWire {
@@ -60,6 +62,10 @@ declare module "../controls" {
     assignAuto: typeof assignAuto;
     assignClear: typeof assignClear;
     assignHeard: typeof assignHeard;
+    /** (W14e) the team's time on target [s of the fight's clock], null: none planned */
+    tot?: number | null;
+    planTot: typeof planTot;
+    memberEta: typeof memberEta;
   }
 }
 
@@ -133,7 +139,18 @@ function assignTarget(this: CameraController, member: string, target?: string | 
   if (!T) return tr({ fr: "Assigner : piste inconnue", en: "Assign: no such track" });
   if (T.iff === "friend" || T.side === "friend" || T.side === "player" || T.kind === "missile" || T.kind === "flare" || T.kind === "chaff")
     return tr({ fr: `${T.name} : pas une cible`, en: `${T.name}: not a target` });
-  const a: Assignment = { member, target: T.id, name: T.name, kind: T.kind, lat: T.lat, lon: T.lon, h: T.h, at: performance.now() };
+  // (its TOT slot kept — W14e: a target changed, the time stays)
+  const a: Assignment = {
+    member,
+    target: T.id,
+    name: T.name,
+    kind: T.kind,
+    lat: T.lat,
+    lon: T.lon,
+    h: T.h,
+    at: performance.now(),
+    ...(this.assigns?.get(member)?.tot !== undefined ? { tot: this.assigns.get(member)!.tot } : {}),
+  };
   const u = unitsOf(this.s.units);
   if (M.kind === "ai") {
     const k = Number(member.slice(4));
@@ -168,6 +185,7 @@ function assignClear(this: CameraController, member?: string): string {
   for (const id of ids) {
     if (id.startsWith("wng:")) {
       const w = this.wing?.list.find((x) => x.k === Number(id.slice(4)));
+      if (w) w.tot = undefined;
       if (w && (w.mode === "attack" || w.mode === "engage")) {
         w.mode = "form";
         w.target = null;
@@ -241,6 +259,60 @@ function assignHeard(this: CameraController, a: AssignWire | null, from: { name:
   return tr({ fr: `${from.name} : votre cible, ${a.name}${dist}`, en: `${from.name}: your target, ${a.name}${dist}` });
 }
 
+/** (W14e) The time a member needs to its target now [s] at its speed (230 m/s at least — a bomb run's), null: not known. */
+function memberEta(this: CameraController, m: TeamMember): number | null {
+  if (!m.target || !m.r) return null;
+  const T = this.picture?.byId.get(m.target.target);
+  if (!T) return null;
+  const d = Math.hypot(T.rt[0] - m.r[0]!, T.rt[1] - m.r[1]!);
+  const sp = m.id.startsWith("wng:") ? Math.max(this.wing?.list.find((w) => `wng:${w.k}` === m.id)?.jet.V ?? 230, 230) : 230;
+  return d / sp;
+}
+
+/**
+ * (W14e) The team's time on target: `inS` seconds from now (undefined: the latest member's time to its target and 30 s more; null: none),
+ * each member with a target given its slot — the TOT, then `gap` seconds apart in the order they arrive (their bombs' bursts apart) —; the
+ * AI F-35s fly their bomb runs to be over their targets at their slots (controller/wingmen.ts strikeCmd). What to say.
+ */
+function planTot(this: CameraController, inS?: number | null, gap = 15): string {
+  const W = this.combat?.world;
+  const A = (this.assigns ??= new Map());
+  if (inS === null || !W) {
+    this.tot = null;
+    for (const a of A.values()) a.tot = undefined;
+    for (const w of this.wing?.list ?? []) w.tot = undefined;
+    return tr({ fr: "TOT annulé", en: "TOT cleared" });
+  }
+  const team = this.teamMembers().filter((m) => m.alive && m.target);
+  if (!team.length) return tr({ fr: "TOT : aucune cible assignée", en: "TOT: no target assigned" });
+  const eta = team.map((m) => ({ m, eta: this.memberEta(m) ?? 120 })).sort((a, b) => a.eta - b.eta);
+  const slot = (id: string, at: number) => {
+    const a = A.get(id);
+    if (a) a.tot = at;
+    const w = id.startsWith("wng:") ? this.wing?.list.find((x) => `wng:${x.k}` === id) : undefined;
+    if (w) w.tot = at;
+  };
+  // (a TOT planned already and none asked anew: those slotted keep their slots — their bombs may be falling —, the others after them)
+  let tot: number;
+  if (inS === undefined && this.tot != null && this.tot > W.t) {
+    tot = this.tot;
+    let last = Math.max(tot - gap, ...team.map((m) => A.get(m.id)?.tot ?? -Infinity));
+    for (const { m, eta: e } of eta)
+      if (A.get(m.id)?.tot === undefined) {
+        last = Math.max(last + gap, W.t + e + 10);
+        slot(m.id, last);
+      }
+  } else {
+    tot = W.t + (inS ?? Math.ceil((Math.max(...eta.map((e) => e.eta)) + 30) / 5) * 5);
+    this.tot = tot;
+    eta.forEach(({ m }, i) => slot(m.id, tot + i * gap));
+  }
+  const mm = Math.floor((tot - W.t) / 60),
+    ss = Math.round((tot - W.t) % 60);
+  rad(this, tr({ fr: `Patrouille, TOT dans ${mm} min ${ss} s`, en: `Flight, time on target in ${mm} min ${ss} s` }));
+  return tr({ fr: `TOT +${mm}:${String(ss).padStart(2, "0")}`, en: `TOT +${mm}:${String(ss).padStart(2, "0")}` });
+}
+
 export function installAssign(C: { prototype: CameraController }) {
-  Object.assign(C.prototype, { teamMembers, assignTarget, assignAuto, assignClear, assignHeard });
+  Object.assign(C.prototype, { teamMembers, assignTarget, assignAuto, assignClear, assignHeard, planTot, memberEta });
 }

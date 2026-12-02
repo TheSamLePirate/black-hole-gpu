@@ -320,8 +320,8 @@ test("W13e: the TEAM page — members, their targets, ASSIGN the track selected,
   const lx = r.x + 16,
     lw = r.x + r.w - 16 - lx;
   const top = r.y + 50 + S + 8;
-  at(lx + lw * 0.71 + 5, top + 26);
-  at(lx + lw * 0.71 + lw * 0.15 + 10, top + 26 + 42);
+  at(lx + lw * 0.74 + 5, top + 26);
+  at(lx + lw * 0.74 + lw * 0.15 + 10, top + 26 + 46);
   expect(p.press("TEAM", "AUTO")).toBe("ok");
   expect(asked).toEqual([
     { kind: "assign", member: "wng:2", target: "cmb:4" },

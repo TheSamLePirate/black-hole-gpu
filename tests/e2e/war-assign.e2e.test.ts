@@ -74,6 +74,7 @@ describe.skipIf(!E2E)("the team's targets: assigned to an AI wingman and to a pl
       "un canon à Ben",
       "AUTO : le reste réparti",
       "la carte tactique : clic, fiche, → Trois",
+      "le TOT : un temps sur cible commun",
       "la passe de Deux",
     ]);
 
@@ -104,6 +105,8 @@ describe.skipIf(!E2E)("the team's targets: assigned to an AI wingman and to a pl
       return { mode: w.mode, target: W.target(w.target)?.name ?? "" }; })()`);
     expect(deux.mode).toBe("attack");
     expect(deux.target).toBe("SA-11 CUERS");
+    // (its time on target planned at once — W14e: its bomb run timed from now; the others slotted after it later)
+    console.log(`  ${JSON.stringify(await tool<string>(a, "fleet", { action: "tot" }))}`);
     await a.stepDone(`Deux : ${deux.mode} sur ${deux.target}`);
 
     await a.step("un canon à Ben");
@@ -161,6 +164,20 @@ describe.skipIf(!E2E)("the team's targets: assigned to an AI wingman and to a pl
     await a.waitFor(`__bh.camera.teamMembers().find((m) => m.id === "wng:3")?.target?.name === "AAA EAST"`, 5000);
     await a.stepDone("AAA EAST → Trois depuis la carte tactique");
 
+    await a.step("le TOT : un temps sur cible commun");
+    // (W14e — the team's time on target: each member its slot, the AI F-35s' speed set to be over their targets then)
+    const tot = await tool<string>(a, "fleet", { action: "tot" });
+    console.log(`  ${JSON.stringify(tot)}`);
+    await a.waitFor(`(__bh.pcd.pcd.pcdData?.team ?? []).filter((m) => m.slot != null).length === 3`, 3000);
+    const slots = await a.js<{ id: string; slot: number | null; eta: number | null }[]>(
+      `(__bh.pcd.pcd.pcdData?.team ?? []).map((m) => ({ id: m.id, slot: m.slot, eta: m.eta }))`,
+    );
+    console.log(`  slots: ${JSON.stringify(slots.map((x) => [x.id, Math.round(x.slot ?? -1), Math.round(x.eta ?? -1)]))}`);
+    expect(slots.filter((x) => x.slot !== null).length).toBe(3);
+    await Bun.sleep(600);
+    await pcdShot(a, "a1c-ana-team-tot");
+    await a.stepDone(String(tot));
+
     await a.step("la passe de Deux");
     // (Deux back on the SA-11 — AUTO may have moved it —; its bomb, then the site hit: waited on, its distance said)
     await tool(a, "fleet", { action: "assign", member: "wng:2", track: "SA-11 CUERS" });
@@ -182,6 +199,13 @@ describe.skipIf(!E2E)("the team's targets: assigned to an AI wingman and to a pl
       `(() => { const W = __bh.camera.combat.world, q = W.targets.find((x) => x.name === "SA-11 CUERS"); return !q.alive || W.craters.some((k) => Math.hypot(k.p[0] - q.p[0], k.p[1] - q.p[1]) < 80); })()`,
       90_000,
     );
+    // (its bomb's burst against its slot: the TOT met within 25 s)
+    const late = await a.js<number | null>(
+      `(() => { const c = __bh.camera, w = c.wing.list.find((x) => x.k === 2); return w.tot === undefined ? null : c.combat.world.t - w.tot; })()`,
+    );
+    console.log(`  Deux's burst against its slot: ${late === null ? "no slot" : `${late.toFixed(1)} s`}`);
+    expect(late).not.toBeNull();
+    expect(Math.abs(late!)).toBeLessThan(25);
     const hit = await a.js<{
       alive: boolean;
       miss: number | null;

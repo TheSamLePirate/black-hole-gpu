@@ -79,6 +79,8 @@ export type PcdAction =
    *  let go), the fight's targets shared out among the team, every target let go */
   | { kind: "assign"; member: string; target?: string | null }
   | { kind: "assignAuto" }
+  /** (W14e) the team's time on target planned (`clear`: let go) */
+  | { kind: "tot"; clear?: boolean }
   /** (W14d) the extinguisher on the burning engine */
   | { kind: "extinguish" }
   | { kind: "assignClear" }
@@ -306,7 +308,12 @@ export interface PcdData {
     n: number | null;
     colour?: string;
     target: { id: string; name: string; kind: string; lat: number; lon: number } | null;
+    /** (W14e) its time to its target now, its slot (the TOT's place in the sequence) — seconds from now; null: none */
+    eta?: number | null;
+    slot?: number | null;
   }[];
+  /** (W14e) the team's time on target, seconds from now (negative: passed); null: none planned */
+  tot?: number | null;
   /** (W14b) the fused tracks (radar/picture.ts — one by object, every sensor's knowledge merged): what it is, what knows it (SENSOR bits),
    *  how fresh (its state, the age of its last measure [s]; null: never measured — a datalink's, a brief's), from us (east, north, up [m]),
    *  its velocity [m/s] */
@@ -504,6 +511,8 @@ const PAGE_PERIOD: Record<PcdPage, number> = {
 /** (W13d) The ATK page's layers, each shown or hidden by its button (Sam: « avec des toggles pour ce qu'on veut voir »). */
 export const ATK_LAYERS = ["RELIEF", "FIELDS", "ROADS", "UNITS", "AIR", "THREAT", "WPN", "EOTS", "TRAIL", "NAMES"] as const;
 export type AtkLayer = (typeof ATK_LAYERS)[number];
+/** (W14e) A duration [s] as m:ss (a sign before when negative). */
+const mmss = (t: number) => `${t < 0 ? "-" : ""}${Math.floor(Math.abs(t) / 60)}:${String(Math.floor(Math.abs(t) % 60)).padStart(2, "0")}`;
 const FONT = `"Eurostile", "DIN Alternate", "Arial Narrow", sans-serif`;
 const RANGES = [5, 10, 20, 40, 80, 160];
 /** the TSD's relief: its cells across, the time it may take a frame [ms] (built a few rows at a time) */
@@ -1182,6 +1191,8 @@ export class Pcd {
         return [
           { label: "AUTO", act: () => this.act?.({ kind: "assignAuto" }) ?? null },
           { label: "CLR ALL", act: () => this.act?.({ kind: "assignClear" }) ?? null },
+          { label: "TOT", on: this.data?.tot != null, act: () => this.act?.({ kind: "tot" }) ?? null },
+          { label: "TOT CLR", act: this.data?.tot != null ? () => this.act?.({ kind: "tot", clear: true }) ?? null : undefined },
           { label: "LOCK", act: () => this.act?.({ kind: "lock" }) ?? null },
         ];
       case "RWR":
@@ -2760,7 +2771,7 @@ export class Pcd {
             { text: A.live ? "ARM" : "SAFE", tone: A.live ? "ok" : "idle" },
           ]
         : [{ text: "NO FIGHT", tone: "idle", filled: false }],
-      aim ? `${aim.src === "lock" ? "TGT" : "EOTS PT"} ${aim.name.slice(0, 16)}` : A ? "CCIP · NO TARGET" : "",
+      `${d.tot != null ? `TOT ${mmss(d.tot)} · ` : ""}${aim ? `${aim.src === "lock" ? "TGT" : "EOTS PT"} ${aim.name.slice(0, 16)}` : A ? "CCIP · NO TARGET" : ""}`,
       aim ? (aim.src === "lock" ? "warning" : "ok") : "idle",
     );
     // the map's frame: the layers' buttons over it, two rows; the craft low in it, heading up
@@ -2973,6 +2984,20 @@ export class Pcd {
           g.lineTo(cx + ux * far, cy + uy * far);
           g.stroke();
         }
+        // (W14e — the release point: where the reach begins on the line — a bar across it)
+        if (Rc?.rMax != null && aim.range > Rc.rMax && !jsm) {
+          const ux = (ax - cx) / Math.max(aim.range * px, 1e-6),
+            uy = (ay - cy) / Math.max(aim.range * px, 1e-6);
+          const rx = cx + ux * Rc.rMax * px,
+            ry = cy + uy * Rc.rMax * px;
+          g.strokeStyle = C.green;
+          g.lineWidth = 3;
+          g.beginPath();
+          g.moveTo(rx - uy * 14, ry + ux * 14);
+          g.lineTo(rx + uy * 14, ry - ux * 14);
+          g.stroke();
+          this.text("REL", rx + 16, ry, C.green, 14, "left", true);
+        }
         g.strokeStyle = aim.src === "lock" ? C.red : C.green;
         g.lineWidth = 3;
         g.beginPath();
@@ -3085,6 +3110,9 @@ export class Pcd {
       } else if (left > 0) rows.push(["OUT OF REACH (BEHIND)", C.amber, 20]);
       const off = Math.atan2(aim.x, aim.y) / D;
       if (Math.abs(off) > 2) rows.push([`STEER ${off > 0 ? "R" : "L"} ${Math.round(Math.abs(off))}°`, C.cyan, 20]);
+      // (W14e — the time to release: the farthest point of reach met at our ground speed)
+      if (Rc?.rMax != null && aim.range > Rc.rMax && d.gs > 30)
+        rows.push([`REL IN ${Math.round((aim.range - Rc.rMax) / d.gs)} S`, C.green, 22]);
     }
     if (A.bombs.length) rows.push([`${A.bombs.length} FALLING · ${Math.ceil(Math.min(...A.bombs.map((b) => b.tti)))} S`, C.cyan, 20]);
     const alive = A.targets.filter((t) => t.alive).length;
@@ -3443,6 +3471,7 @@ export class Pcd {
         sel
           ? { text: `SEL ${sel.name.slice(0, 16)}`, tone: sel.iff === "hostile" ? "warning" : "caution", filled: false }
           : { text: "SEL —", tone: "idle", filled: false },
+        ...(d.tot != null ? [{ text: `TOT ${mmss(d.tot)}`, tone: (d.tot < 0 ? "idle" : "info") as K.Tone, filled: true }] : []),
       ],
       T0
         ? `TASKED BY ${T0.by.toUpperCase().slice(0, 10)}: ${T0.name.slice(0, 14)} · ${U.dist(Math.hypot(te, tn)).toFixed(1)} ${U.distName}`
@@ -3451,7 +3480,7 @@ export class Pcd {
     );
     const wide = r.w > 700;
     // (in half a side: the map above, its rows under)
-    const S = wide ? Math.min(r.w * 0.44, r.h - 60) : Math.min(r.w, r.h * 0.42);
+    const S = wide ? Math.min(r.w * 0.38, r.h - 60) : Math.min(r.w, r.h * 0.42);
     const cx = r.x + (wide ? S / 2 + 16 : r.w / 2),
       cy = r.y + 50 + S / 2;
     const R = S / 2 - 14;
@@ -3510,24 +3539,51 @@ export class Pcd {
     const lx = wide ? r.x + S + 36 : r.x + 16,
       lw = r.x + r.w - 16 - lx;
     const top = wide ? r.y + 58 : r.y + 50 + S + 8;
-    this.text("MEMBER      TYPE   DOING    TARGET            RNG", lx, top, C.grey, 15, "left", true);
-    const rowH = 42;
+    // (the columns: member, type, doing, target — its slot under it —, range from the member to it, the buttons)
+    const X = { name: 0, type: 0.15, doing: 0.25, target: 0.37, rng: 0.66, btn: 0.74 };
+    for (const [k, h] of [
+      ["name", "MEMBER"],
+      ["type", "TYPE"],
+      ["doing", "DOING"],
+      ["target", "TARGET · SLOT / ETA"],
+      ["rng", "RNG"],
+    ] as const)
+      this.text(h, lx + lw * X[k], top, C.grey, 14, "left", true);
+    const rowH = 46;
     team.slice(0, Math.max(0, Math.floor((r.y + r.h - top - 20) / rowH))).forEach((m, i) => {
       const y = top + 26 + i * rowH;
       const col = m.colour ?? (m.kind === "net" ? C.magenta : C.cyan);
-      this.text(m.name.slice(0, 10), lx, y, m.alive ? col : C.grey, 18, "left", true);
-      this.text(m.type.slice(0, 6), lx + lw * 0.17, y, C.white, 15);
-      this.text(m.kind === "net" ? "PLAYER" : m.mode.toUpperCase().slice(0, 7), lx + lw * 0.28, y, C.white, 15);
+      if (i % 2) {
+        g.fillStyle = "rgba(95, 231, 255, 0.05)";
+        g.fillRect(lx - 4, y - 18, lw + 8, rowH - 2);
+      }
+      this.text(m.name.slice(0, 9), lx + lw * X.name, y, m.alive ? col : C.grey, 18, "left", true);
+      this.text(m.type.slice(0, 6), lx + lw * X.type, y, C.white, 15);
+      this.text(m.kind === "net" ? "PLAYER" : m.mode.toUpperCase().slice(0, 7), lx + lw * X.doing, y, C.white, 15);
       if (m.target) {
         const t = tgtEN(m.target);
         const me = m.e !== null && m.n !== null ? Math.hypot(t.e - m.e, t.n - m.n) : null;
-        this.text(m.target.name.slice(0, 14), lx + lw * 0.42, y, C.red, 16, "left", true);
-        if (me !== null) this.text(`${U.dist(me).toFixed(1)}`, lx + lw * 0.66, y, C.white, 15);
-      } else this.text("—", lx + lw * 0.42, y, C.grey, 16);
+        this.text(m.target.name.slice(0, 14), lx + lw * X.target, y, C.red, 16, "left", true);
+        if (me !== null) this.text(`${U.dist(me).toFixed(1)}`, lx + lw * X.rng, y, C.white, 15);
+      } else this.text("—", lx + lw * X.target, y, C.grey, 16);
+      // (W14e — its slot and its time to the target: early, on time, late)
+      if (m.slot != null && m.eta != null) {
+        const dt = m.slot - m.eta;
+        const tone = Math.abs(dt) <= 10 ? C.green : dt > 0 ? C.amber : C.red;
+        this.text(
+          `${mmss(m.slot)} / ${mmss(m.eta)} · ${Math.abs(dt) <= 10 ? "ON TIME" : dt > 0 ? `EARLY ${Math.round(dt)}` : `LATE ${Math.round(-dt)}`}`,
+          lx + lw * X.target,
+          y + 17,
+          tone,
+          13,
+          "left",
+          true,
+        );
+      }
       const bw = lw * 0.15;
       this.button(
         this.drawSlot,
-        { x: lx + lw * 0.71, y: y - 15, w: bw, h: 30 },
+        { x: lx + lw * X.btn, y: y - 15, w: bw, h: 30 },
         "ASSIGN",
         null,
         sel && m.alive ? () => this.act?.({ kind: "assign", member: m.id, target: sel.id }) ?? null : null,
@@ -3535,7 +3591,7 @@ export class Pcd {
       );
       this.button(
         this.drawSlot,
-        { x: lx + lw * 0.71 + bw + 6, y: y - 15, w: bw * 0.7, h: 30 },
+        { x: lx + lw * X.btn + bw + 6, y: y - 15, w: lw * (1 - X.btn) - bw - 6, h: 30 },
         "CLR",
         null,
         m.target ? () => this.act?.({ kind: "assign", member: m.id, target: null }) ?? null : null,

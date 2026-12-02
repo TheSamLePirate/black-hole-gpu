@@ -460,6 +460,14 @@ vérifié, e2e sur kerr-mini, captures montrées).
   **Limites** : les pages anciennes (TSD, FCR, AP…) n'ont pas encore l'en-tête commun ; la qualité de piste est une pondération
   simple ; coût du PCD non remesuré.
 
+- **W14e (2 déc.)** — le temps sur cible : `planTot` (`controller/assign.ts`) — un TOT commun (le plus long trajet des membres + 30 s, ou
+  donné), chaque membre son créneau à 15 s dans l'ordre d'arrivée ; relancé, il garde les créneaux donnés et place les nouveaux après ;
+  les F-35 IA règlent leur vitesse (170–300 m/s), font un crochet de 70° s'ils sont trop en avance, et larguent quand la bombe éclaterait
+  à leur créneau ; TEAM : pastille TOT, chaque membre son créneau / ETA / avance-retard, touches TOT et TOT CLR ; ATK : TOT, le point de
+  largage sur la ligne (REL) et « REL IN n S » ; roue (Cibles de l'équipe ▸ Planifier le TOT), outil `fleet` (`tot`, `tot_clear`).
+  Vérifié : e2e `war-assign` vert sur kerr-mini — **la bombe de Deux à 4,5 s de son créneau** (avant correction : 55 s d'avance — il
+  larguait dès la portée atteinte). Limites : le TOT d'un joueur est affiché, pas imposé ; crochet simple.
+
 ## 5. Risques et limites connus
 
 - **Coût CPU** : chaque membre IA est un point matériel (pas un JSBSim complet) ; le modèle complet est réservé à l'appareil

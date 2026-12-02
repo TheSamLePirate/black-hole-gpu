@@ -131,6 +131,8 @@ export interface Wingman {
   /** (W13e) its GBU-32s left (a ground target assigned: its bomb run), when it last released one [s of the fight] */
   bombs?: number;
   relAt?: number;
+  /** (W14e) its time over its target [s of the fight's clock] (the team's TOT, its slot), none: as soon as it can */
+  tot?: number;
   aim120: number;
   aim9x: number;
   nextShot: number;
@@ -1162,14 +1164,24 @@ function strikeCmd(c: CameraController, w: Wingman, tg: Target, dt: number): AiC
     const sp = Math.hypot(...vL) || 1;
     const P = { p: me, v: vL, fwd: [vL[0] / sp, vL[1] / sp, vL[2] / sp] as V3, up: [0, 0, 1] as V3 };
     const aim: V3 = [tg.p[0], tg.p[1], tg.p[2]];
-    if (jdamFall(P, aim, (e, n) => CW.groundZ(e, n)).inReach) {
+    const sol = jdamFall(P, aim, (e, n) => CW.groundZ(e, n));
+    // (W14e — its slot: released when the bomb would burst at it — not before, unless it is near the end of its reach: within 3 km)
+    const timed = w.tot === undefined || CW.t + sol.tof >= w.tot - 6 || d < 3000;
+    if (sol.inReach && timed) {
       CW.dropFrom(P, aim, `wng:${w.k}`);
       w.bombs--;
       w.relAt = CW.t;
       radio(c, tr({ fr: `${nameOf(w.k)}, bombe larguée, ${tg.name}`, en: `${nameOf(w.k)}, bomb away, ${tg.name}` }));
     }
   }
-  return holdCmd(w, Math.atan2(de, dn), Math.max(w.alt, 2500), 230);
+  // (W14e — its time on target: the speed that has it over the target at its slot, 170–300 m/s; none: 230)
+  const left = w.tot !== undefined ? w.tot - CW.t : 0;
+  const want = w.tot !== undefined && left > 1 ? d / left : 230;
+  const spd = Math.min(300, Math.max(170, want));
+  // (too early even slowed — W14e —: a dogleg 70° off its line, left or right by its place, the time burnt; back on it once it can make its
+  // slot at 170 m/s; within 6 km of the target: no more turning off)
+  const dogleg = w.tot !== undefined && want < 160 && d > 6000 ? (w.k % 2 ? 1 : -1) * 70 * D : 0;
+  return holdCmd(w, Math.atan2(de, dn) + dogleg, Math.max(w.alt, 2500), spd);
 }
 
 /** A wingman's shot: its AIM-120 beyond 6 km (within 35), its AIM-9X closer — the target before its nose. */
