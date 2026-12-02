@@ -116,6 +116,7 @@ export default {
   "{0} — {1}": "{0} — {1}",
   "Splash — {0}": "Abattu — {0}",
   "Lost — {0}": "Perdu — {0}",
+  "on the EOTS's point": "sur le point de l'EOTS",
   "SAM launch! Defend": "Tir SAM ! Défendez-vous",
   "Missile launch! Defend": "Tir de missile ! Défendez-vous",
   "Hit — damage {0} %": "Touché — dégâts {0} %",

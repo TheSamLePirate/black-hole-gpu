@@ -138,6 +138,12 @@ export interface GameHost {
     halves: readonly ("split" | "full")[];
     show(slot: number, page: never): string;
     full(side: 0 | 1, on: boolean): string;
+    /** (W13a) the EOTS: its state, what it last asked, the ground under a line of sight, the readings it draws from, its actions */
+    eots: import("../f35/pcd").Pcd["eots"];
+    eotsView: import("../f35/pcd").Pcd["eotsView"];
+    eotsGround: import("../f35/pcd").Pcd["eotsGround"];
+    readonly pcdData: import("../f35/pcd").PcdData | null;
+    act: import("../f35/pcd").Pcd["act"];
   };
   /** the offline zones (src/pwa-zones.ts, the settings' Offline tab's own; null: no service worker — the dev page) — TA-17 */
   zones?: () => import("../pwa-zones").Zones | null;
@@ -3340,11 +3346,16 @@ export function gameTools(h: GameHost): Tool[] {
       description:
         "The F-35's panoramic cockpit display (its two halves, four portals left to right 1–4): status — each portal's page, each side split or full; show (portal 1–4, page): TSD (the tactical situation), FCR (the radar), SMS (the stores), EOTS (the targeting camera), AP (the autopilot's panel), MSN (the mission), FCS (the flight controls), ENG, FUEL, STOVL, CNI (radios, navigation), ADI (the attitude), CKL (the checklists), ICAWS (the warnings); full (side: left or right, on): a side shown as one large portal (its first page) or as two.",
       params: {
-        action: { type: "string", enum: ["status", "show", "full"] },
+        action: { type: "string", enum: ["status", "show", "full", "eots"] },
         portal: { type: "number", minimum: 1, maximum: 4, integer: true },
         page: { type: "string", enum: [...PCD_PAGES] },
         side: { type: "string", enum: ["left", "right"] },
         on: { type: "boolean" },
+        zoom: { type: "number", minimum: 0.5, maximum: 30 },
+        whot: { type: "boolean" },
+        mode: { type: "string", enum: ["slave", "bore", "point"] },
+        lat: { type: "number", minimum: -90, maximum: 90 },
+        lon: { type: "number", minimum: -180, maximum: 180 },
       },
       required: ["action"],
       run: act((a) => {
@@ -3358,6 +3369,32 @@ export function gameTools(h: GameHost): Tool[] {
         if (a.action === "full") {
           if (a.side === undefined) throw new Error("full needs a side (left or right)");
           return P.full(a.side === "right" ? 1 : 0, a.on !== false);
+        }
+        // (W13a — the EOTS: its field, its palette, its mode — slaved to the lock, the boresight, a ground point tracked: lat/lon, else the
+        // ground at its line of sight's centre now)
+        if (a.action === "eots") {
+          const E = P.eots;
+          if (a.zoom !== undefined) {
+            E.zoom = Number(a.zoom);
+            E.fov = E.zoom <= 12 ? "N" : "W";
+          }
+          if (a.whot !== undefined) E.whot = !!a.whot;
+          if (a.mode === "slave" || a.mode === "bore") {
+            E.point = null;
+            E.slave = a.mode === "slave";
+          } else if (a.mode === "point") {
+            const d = P.pcdData;
+            const g =
+              a.lat !== undefined && a.lon !== undefined
+                ? { lat: Number(a.lat), lon: Number(a.lon), h: Math.max(d?.ground?.(Number(a.lat), Number(a.lon)) ?? 0, 0) }
+                : d && P.eotsView
+                  ? P.eotsGround(d, P.eotsView.hdg, P.eotsView.el)
+                  : null;
+            if (!g) throw new Error("no ground under the EOTS's line of sight (the sky): give lat and lon");
+            E.point = g;
+            P.act?.({ kind: "eotsPoint", lat: g.lat, lon: g.lon, h: g.h });
+          }
+          return { zoom: E.zoom, whot: E.whot, mode: E.point ? "point" : E.slave ? "slave" : "bore", point: E.point };
         }
         return { portals: [...P.pages], left: P.halves[0], right: P.halves[1] };
       }),

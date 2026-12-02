@@ -64,6 +64,8 @@ declare module "../controls" {
     combatShips: typeof combatShips;
     combatGlares: typeof combatGlares;
     combatHeat: typeof combatHeat;
+    /** (W13a) the ground point the EOTS designates (src/f35/pcd.ts — its point track): a JDAM's aim when nothing is locked, as a laser's */
+    eotsPoint?: { lat: number; lon: number; h: number } | null;
     combatHud: typeof combatHud;
   }
 }
@@ -304,9 +306,21 @@ function combatTrigger(this: CameraController, what: "fire" | "lock" | "weapon" 
     // its burst seen past it — Sam)
     const gm = q ? groundMeshOf(q) : undefined;
     // (a vehicle on a road: led to where it will be — W7's convoys)
-    const aim = q ? W.dropAim(P, q, gm ? (GROUND_UNITS[gm].aimH ?? 0) : 0) : fallPoint(P, (e, n) => W.groundZ(e, n));
+    // (nothing locked: the EOTS's designated point — its point track, a laser's spot —, else where it would fall)
+    const pt = !q && this.eotsPoint ? this.eotsPoint : null;
+    const A = C.def.anchor;
+    const at = pt
+      ? ((): V3 => {
+          const D = Math.PI / 180,
+            R = 6_371_008.8;
+          const e = (pt.lon - A.lon) * D * R * Math.cos(A.lat * D),
+            n = (pt.lat - A.lat) * D * R;
+          return [e, n, W.groundZ(e, n)];
+        })()
+      : null;
+    const aim = q ? W.dropAim(P, q, gm ? (GROUND_UNITS[gm].aimH ?? 0) : 0) : (at ?? fallPoint(P, (e, n) => W.groundZ(e, n)));
     const b = W.drop(P, aim);
-    return b ? tf("JDAM away — {0}", q?.name ?? t("on the fall point")) : t("No JDAM left");
+    return b ? tf("JDAM away — {0}", q?.name ?? (at ? t("on the EOTS's point") : t("on the fall point"))) : t("No JDAM left");
   }
   const kind: MissileKind = C.weapon;
   if (W.stores[kind] <= 0) return tf("No {0} left", MISSILES[kind].name);

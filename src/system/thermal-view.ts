@@ -68,6 +68,9 @@ export interface EotsTarget {
   z: [number, number];
 }
 
+/** the meshes drawn at most in a picture */
+export const MESH_MAX = 16;
+
 /** a hot thing: its place from the EOTS's eye (the Earth's axes [m]), its size [m], its heat 0…1.3 */
 export interface HotSpot {
   p: V3;
@@ -143,7 +146,13 @@ struct C { rect: vec4f, mode: vec4f };
   t += 0.15 * (textureSampleLevel(heat, smp, uv + vec2f(d.x, 0), 0.0).r + textureSampleLevel(heat, smp, uv - vec2f(d.x, 0), 0.0).r);
   t += 0.15 * (textureSampleLevel(heat, smp, uv + vec2f(0, d.y), 0.0).r + textureSampleLevel(heat, smp, uv - vec2f(0, d.y), 0.0).r);
   let n = fract(sin(dot(floor(px) + vec2f(c.mode.w * 61.0, c.mode.w * 17.0), vec2f(12.9898, 78.233))) * 43758.5453);
-  t = clamp((t - c.mode.z) * c.mode.y + 0.5 + 0.02 * (n - 0.5), 0.0, 1.0);
+  // (its automatic level — a real FLIR's —: the picture's mean temperature, read from its last mip, at mid-grey; the gain fixed — 0.36,
+  // the sea's, in a fixed level, burnt the sunlit Alps white, 2 Dec 2026)
+  let mean = textureSampleLevel(heat, smp, vec2f(0.5), c.mode.z).r;
+  // (its gain: strong over the ground alone; an object in the field — an aircraft, a ship, a vehicle drawn by its mesh —: what lies
+  // between the mean and the hottest spread over the upper half, the skin light grey and the engines alone white — c.mode.y < 0)
+  let g = select(c.mode.y, clamp(0.5 / max(1.0 - mean, 0.05), 0.7, 2.2), c.mode.y < 0.0);
+  t = clamp((t - mean) * g + 0.5 + 0.02 * (n - 0.5), 0.0, 1.0);
   let e = uv * (1.0 - uv);
   t *= mix(0.82, 1.0, clamp(e.x * e.y * 40.0, 0.0, 1.0));
   if (c.mode.x < 0.5) { t = 1.0 - t; }
@@ -164,6 +173,7 @@ export class ThermalView {
     encodeMs: 0,
     spots: 0,
     target: false,
+    meshes: 0,
     gpuThermalMs: -1,
     gpuCompositeMs: -1,
     gpuSamples: 0,
@@ -177,6 +187,9 @@ export class ThermalView {
   private qTick = 0;
   private compWhere = "";
   private heat: GPUTexture | null = null;
+  private heatMips = 1;
+  /** an object drawn by its mesh in the last picture (the composite's gain then the objects') */
+  private objects = false;
   private depth: GPUTexture | null = null;
   private over: GPUTexture | null = null;
   /** the symbology to read again: all of the video area (a new size, a whole upload), or the parts of it the canvas's last uploads
@@ -193,6 +206,7 @@ export class ThermalView {
   private meshPipe: GPURenderPipeline | null = null;
   private meshU: GPUBuffer;
   private meshBind: GPUBindGroup | null = null;
+  private meshLayout: GPUBindGroupLayout;
   private compPipe: GPURenderPipeline | null = null;
   private compBind: GPUBindGroup | null = null;
   private hotBind: GPUBindGroup | null = null;
@@ -208,7 +222,17 @@ export class ThermalView {
     this.thermalU = d.createBuffer({ size: 32, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
     this.viewU = d.createBuffer({ size: 64, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
     this.compU = d.createBuffer({ size: 32, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
-    this.meshU = d.createBuffer({ size: 144, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+    // (a slot of 256 bytes a mesh — the uniforms' offset alignment —, read by a dynamic offset)
+    this.meshU = d.createBuffer({ size: 256 * MESH_MAX, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+    this.meshLayout = d.createBindGroupLayout({
+      entries: [
+        {
+          binding: 0,
+          visibility: GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT,
+          buffer: { type: "uniform", hasDynamicOffset: true, minBindingSize: 144 },
+        },
+      ],
+    });
     if (d.features.has("timestamp-query")) {
       this.qs = d.createQuerySet({ type: "timestamp", count: 4 });
       this.qResolve = d.createBuffer({ size: 32, usage: GPUBufferUsage.QUERY_RESOLVE | GPUBufferUsage.COPY_SRC });
@@ -218,7 +242,7 @@ export class ThermalView {
     void d
       .createRenderPipelineAsync({
         label: "eots target mesh",
-        layout: "auto",
+        layout: d.createPipelineLayout({ bindGroupLayouts: [this.meshLayout] }),
         vertex: {
           module: mesh,
           entryPoint: "meshVs",
@@ -309,9 +333,12 @@ export class ThermalView {
     this.depth?.destroy();
     this.over?.destroy();
     const d = this.device;
+    // (its mips: their last a picture's mean temperature — the sensor's automatic level)
+    this.heatMips = Math.floor(Math.log2(Math.max(w, h))) + 1;
     this.heat = d.createTexture({
       size: [w, h],
       format: "rgba8unorm",
+      mipLevelCount: this.heatMips,
       usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_SRC,
     });
     this.depth = d.createTexture({ size: [w, h], format: "depth32float", usage: GPUTextureUsage.RENDER_ATTACHMENT });
@@ -342,7 +369,9 @@ export class ThermalView {
     sun: V3;
     day: number;
     spots: HotSpot[];
-    target?: EotsTarget | null;
+    /** the objects in its field drawn by their meshes — the one looked at first (Sam: « en plus du point chaud, quand on zoome, on doit voir
+     *  l'objet 3D simplifié ») —, at most MESH_MAX */
+    targets?: EotsTarget[];
     screen: GPUTexture;
     mips: (tex: GPUTexture, enc: GPUCommandEncoder, rects: [number, number, number, number][]) => void;
   }) {
@@ -385,50 +414,48 @@ export class ThermalView {
       d.queue.writeBuffer(this.thermalU, 0, new Float32Array([...o.sun, o.day, A.whot ? 1 : 0, 1, 0.5, o.now % 1000]));
       const pass = enc.beginRenderPass({
         label: "eots thermal",
-        colorAttachments: [{ view: this.heat!.createView(), loadOp: "clear", storeOp: "store", clearValue: [0.08, 0, 0, 1] }],
+        colorAttachments: [
+          {
+            view: this.heat!.createView({ baseMipLevel: 0, mipLevelCount: 1 }),
+            loadOp: "clear",
+            storeOp: "store",
+            clearValue: [0.08, 0, 0, 1],
+          },
+        ],
         depthStencilAttachment: { view: this.depth!.createView(), depthClearValue: 0, depthLoadOp: "clear", depthStoreOp: "store" },
         ...(timing ? { timestampWrites: { querySet: this.qs!, beginningOfPassWriteIndex: 0, endOfPassWriteIndex: 1 } } : {}),
       });
       o.terrain.encodeThermal(pass, o.sources, turn, this.thermalU);
       // (the object looked at, its own mesh in temperature — over the ground, its depth written: the hot spots' glow over it)
-      const T = o.target;
-      if (T && this.meshPipe) {
-        const rows = [R, upv, F].map((e) => [
-          dot(e, [T.B[0][0], T.B[0][1], T.B[0][2]]),
-          dot(e, [T.B[1][0], T.B[1][1], T.B[1][2]]),
-          dot(e, [T.B[2][0], T.B[2][1], T.B[2][2]]),
-          dot(e, T.t),
-        ]);
-        const nrows = [0, 1, 2].map((i) => [T.B[0][i]!, T.B[1][i]!, T.B[2][i]!, 0]);
-        d.queue.writeBuffer(
-          this.meshU,
-          0,
-          new Float32Array([
-            ...rows.flat(),
-            ...nrows.flat(),
-            T.heat,
-            T.jet ? 1 : 0,
-            T.z[0],
-            T.z[1],
-            ...o.sun,
-            o.day,
-            tanH,
-            tanV,
-            m[23]!,
-            0,
-          ]),
-        );
+      const list = (o.targets ?? []).slice(0, MESH_MAX);
+      if (list.length && this.meshPipe) {
+        const buf = new Float32Array(64 * list.length);
+        list.forEach((T, k) => {
+          const rows = [R, upv, F].map((e) => [
+            dot(e, [T.B[0][0], T.B[0][1], T.B[0][2]]),
+            dot(e, [T.B[1][0], T.B[1][1], T.B[1][2]]),
+            dot(e, [T.B[2][0], T.B[2][1], T.B[2][2]]),
+            dot(e, T.t),
+          ]);
+          const nrows = [0, 1, 2].map((i) => [T.B[0][i]!, T.B[1][i]!, T.B[2][i]!, 0]);
+          buf.set([...rows.flat(), ...nrows.flat(), T.heat, T.jet ? 1 : 0, T.z[0], T.z[1], ...o.sun, o.day, tanH, tanV, m[23]!, 0], 64 * k);
+        });
+        d.queue.writeBuffer(this.meshU, 0, buf);
         this.meshBind ??= d.createBindGroup({
-          layout: this.meshPipe.getBindGroupLayout(0),
-          entries: [{ binding: 0, resource: { buffer: this.meshU } }],
+          layout: this.meshLayout,
+          entries: [{ binding: 0, resource: { buffer: this.meshU, size: 144 } }],
         });
         pass.setPipeline(this.meshPipe);
-        pass.setBindGroup(0, this.meshBind);
-        pass.setVertexBuffer(0, T.mesh.vbuf);
-        pass.setIndexBuffer(T.mesh.ibuf, "uint32");
-        pass.drawIndexed(T.mesh.count);
-        this.stats.target = true;
-      } else this.stats.target = false;
+        list.forEach((T, k) => {
+          pass.setBindGroup(0, this.meshBind!, [256 * k]);
+          pass.setVertexBuffer(0, T.mesh.vbuf);
+          pass.setIndexBuffer(T.mesh.ibuf, "uint32");
+          pass.drawIndexed(T.mesh.count);
+        });
+      }
+      this.stats.target = list.length > 0;
+      this.objects = list.length > 0;
+      this.stats.meshes = list.length;
       // (the hot things, from the jet: on the EOTS's axes in the shader)
       const near = m[23]!;
       d.queue.writeBuffer(this.viewU, 0, new Float32Array([...R, tanH, ...upv, tanV, ...F, near, 0, 0, 0, h * 0.5]));
@@ -452,6 +479,8 @@ export class ThermalView {
         pass.draw(6, n);
       }
       pass.end();
+      // (its mips down to one texel: the picture's mean, the composite's level)
+      o.mips(this.heat!, enc, [[0, 0, w, h]]);
       this.stats.drawn++;
       this.stats.spots = n;
     }
@@ -483,7 +512,11 @@ export class ThermalView {
         );
     }
     // (the sensor's grain: a new pattern ten times a second, not each frame — it shimmered)
-    d.queue.writeBuffer(this.compU, 0, new Float32Array([r.x, r.y, w, h, A.whot ? 1 : 0, 1.6, 0.36, Math.floor(o.now * 10) % 1000]));
+    d.queue.writeBuffer(
+      this.compU,
+      0,
+      new Float32Array([r.x, r.y, w, h, A.whot ? 1 : 0, this.objects ? -1 : 2.2, this.heatMips - 1, Math.floor(o.now * 10) % 1000]),
+    );
     this.compBind ??= d.createBindGroup({
       layout: this.compPipe.getBindGroupLayout(0),
       entries: [

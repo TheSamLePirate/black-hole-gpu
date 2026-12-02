@@ -6402,6 +6402,14 @@ async function main() {
       if (h?.screen) {
         cockpitScreenCapture.markScreenHit();
         const pr = jetPcd.pageRect(h.screen.u, h.screen.v);
+        // (the EOTS's video — W13a —: a touch designates the ground there, a drag slews the line of sight, captured from the view)
+        if (pr?.page === "EOTS" || (phase !== "down" && jetPcd.eotsPressed)) {
+          const said = jetPcd.eotsPointer(phase === "down" ? "down" : phase === "move" ? "move" : "up", h.screen.u, h.screen.v);
+          if (said !== null) {
+            if (said) panel.toast(`PCD · ${said}`);
+            return true;
+          }
+        }
         if (pr?.page === "OBC") {
           const lu = (h.screen.u - pr.rect.u0) / Math.max(1e-4, pr.rect.u1 - pr.rect.u0);
           const lv = (h.screen.v - pr.rect.v0) / Math.max(1e-4, pr.rect.v1 - pr.rect.v0);
@@ -6593,6 +6601,9 @@ async function main() {
   };
   jetPcd.act = (a) => {
     switch (a.kind) {
+      case "eotsPoint":
+        camera.eotsPoint = { lat: a.lat, lon: a.lon, h: a.h };
+        return null;
       case "select":
         return camera.pictureSelect(a.id) || null;
       case "weapon":

@@ -54,6 +54,8 @@ export const PCD_PAGES: PcdPage[] = [
  *  mode, the radar's next lock, the countermeasures — never a shot. */
 export type PcdAction =
   | { kind: "weapon"; w: "aim120" | "aim9x" | "jdam" | "jsm" }
+  /** (W13a) the EOTS's point designated on the ground (WGS84; its height over the sea): the JDAM's aim when nothing is locked */
+  | { kind: "eotsPoint"; lat: number; lon: number; h: number }
   | { kind: "radar"; mode: "RWS" | "TWS" | "STT" }
   | { kind: "lock" }
   /** a track touched on the TSD or the FCR: selected (a second touch locks it — PLAN-RADAR-AAA RD9) */
@@ -359,7 +361,22 @@ export class Pcd {
    *  craft's own catch up (1.5 s — as the crew's MCP) */
   private sel: { spd?: number; hdg?: number; alt?: number; at: number } = { at: -Infinity };
   /** the EOTS: its field of view, white or black hot, slaved to the lock or looking along the nose */
-  eots = { fov: "W" as "W" | "N", whot: true, slave: true };
+  eots = {
+    fov: "W" as "W" | "N",
+    whot: true,
+    slave: true,
+    /** (W13a) its field, continuous [°] (0.5 … 30; WFOV/NFOV its presets), the ground point it tracks (point track: fixed on the Earth —
+     *  WGS84 latitude and longitude, its height over the sea), the line of sight slewed by hand (true heading, elevation [rad]) */
+    zoom: 30,
+    point: null as { lat: number; lon: number; h: number } | null,
+    slew: null as { hdg: number; el: number } | null,
+  };
+  /** (W13a) whether the hand is on the EOTS's video (its drag's moves and release are its) */
+  get eotsPressed() {
+    return !!this.eotsPress;
+  }
+  /** (W13a) a press in the video: where, whether it is dragging (the line of sight slewed by hand) */
+  private eotsPress: { x: number; y: number; dragged: boolean; hdg: number; el: number } | null = null;
   /** (W13b) what the EOTS page last asked of the thermal view (null: never drawn), and whether that view runs (set each frame by main.ts
    *  from the renderer: the page then leaves its video area to it) */
   eotsView: {
@@ -369,6 +386,8 @@ export class Pcd {
     fov: number;
     whot: boolean;
     at: number;
+    /** the jet's place it was drawn from (its line of sight's origin) */
+    from: { lat: number; lon: number; alt: number };
   } | null = null;
   eotsVideo = false;
   /** the horizon's terrain all round [rad above the level] (NaN: not sampled yet), the bins' cursor, where it was
@@ -406,6 +425,10 @@ export class Pcd {
   private u: Units = unitsOf("metric");
   /** the data drawn (read again every PERIOD, or at once after a touch), when */
   private data: PcdData | null = null;
+  /** (W13a) the readings it last drew from (TARS's EOTS actions read the ground and the jet's place there) */
+  get pcdData() {
+    return this.data;
+  }
   private dataAt = -Infinity;
   /** when each part was drawn (by its key); the parts to draw at once (a touch) */
   private drawn = new Map<string, number>();
@@ -598,6 +621,9 @@ export class Pcd {
         const j = Math.max(0, RANGES.indexOf(this.range));
         this.range = RANGES[Math.min(Math.max(j + s, 0), RANGES.length - 1)]!;
         said = `RNG ${this.range}`;
+      } else if (page === "EOTS") {
+        // (a notch up: closer — as the TSD's range shrinks; 0 only asks whether the wheel is over a page that takes it)
+        said = s === 0 ? "EOTS" : this.eotsZoom(-s);
       } else if (page === "FCR") {
         const j = Math.max(0, FCR_RANGES.indexOf(this.fcrRange));
         this.fcrRange = FCR_RANGES[Math.min(Math.max(j + s, 0), FCR_RANGES.length - 1)]!;
@@ -655,10 +681,27 @@ export class Pcd {
           {
             label: E.fov === "W" ? "WFOV" : "NFOV",
             on: E.fov === "N",
-            act: () => ((E.fov = E.fov === "W" ? "N" : "W"), E.fov === "W" ? "WFOV" : "NFOV"),
+            act: () => {
+              E.fov = E.fov === "W" ? "N" : "W";
+              E.zoom = EOTS_FOV[E.fov];
+              return E.fov === "W" ? "WFOV" : "NFOV";
+            },
           },
+          { label: "ZOOM −", act: () => this.eotsZoom(-1) },
+          { label: "ZOOM +", act: () => this.eotsZoom(1) },
           { label: E.whot ? "WHOT" : "BHOT", act: () => ((E.whot = !E.whot), E.whot ? "WHOT" : "BHOT") },
-          { label: E.slave ? "SLAVE" : "BORE", on: E.slave, act: () => ((E.slave = !E.slave), E.slave ? "SLAVE" : "BORE") },
+          {
+            label: E.point ? "PT TRK" : E.slave ? "SLAVE" : "BORE",
+            on: !!E.point || E.slave,
+            // (point track, slaved to the lock, the boresight: in turn — a point dropped back to the lock)
+            act: () => {
+              if (E.point) {
+                E.point = null;
+                E.slave = true;
+              } else E.slave = !E.slave;
+              return E.slave ? "SLAVE" : "BORE";
+            },
+          },
         ];
       }
       case "SMS": {
@@ -904,7 +947,7 @@ export class Pcd {
     const moved = Math.hypot((d.lat - A.lat) * D * EARTH_R, (d.lon - A.lon) * D * EARTH_R * cl);
     if (!(moved < 500) || Math.abs(d.alt - A.alt) > 100) Object.assign(A, { lat: d.lat, lon: d.lon, alt: d.alt });
     const bin = (2 * Math.PI) / RIDGE_BINS;
-    const half = (EOTS_FOV[this.eots.fov] / 2 + 2) * D;
+    const half = (this.eots.zoom / 2 + 2) * D;
     const v0 = Math.round((d.heading + this.eotsLos(d).az - half) / bin),
       vn = Math.max(1, Math.round((2 * half) / bin));
     const t0 = performance.now();
@@ -923,8 +966,98 @@ export class Pcd {
     }
   }
 
+  /** (W13a) its field zoomed in (+1) or out (−1) by a quarter, 0.5° … 30°: what to say */
+  eotsZoom(s: number): string {
+    const E = this.eots;
+    E.zoom = Math.min(30, Math.max(0.5, E.zoom * (s > 0 ? 1 / 1.25 : 1.25)));
+    E.fov = E.zoom <= 12 ? "N" : "W";
+    return `ZOOM ${E.zoom.toFixed(E.zoom < 2 ? 1 : 0)}°`;
+  }
+
+  /** (W13a) the ground where a line of sight from the jet meets it (true heading, elevation [rad]) — marched out to 60 km over the relief
+   *  sampled (its curve with the distance) —, or null (the sky) */
+  eotsGround(d: PcdData, hdg: number, el: number): { lat: number; lon: number; h: number } | null {
+    const G = d.ground;
+    if (!G || el >= 0.002) return null;
+    let prev = 0;
+    for (let r = 100; r <= 60_000; r *= 1.06) {
+      const lat = d.lat + (r * Math.cos(hdg)) / (D * EARTH_R),
+        lon = d.lon + (r * Math.sin(hdg)) / (D * EARTH_R * Math.cos(d.lat * D));
+      const z = d.alt + r * Math.tan(el) - (r * r) / (2 * EARTH_R);
+      const h = Math.max(G(lat, lon), 0);
+      if (z <= h) {
+        // (between the last step and this one: the crossing's place, halved twice)
+        let a = prev,
+          b = r;
+        for (let k = 0; k < 8; k++) {
+          const m = (a + b) / 2;
+          const la = d.lat + (m * Math.cos(hdg)) / (D * EARTH_R),
+            lo = d.lon + (m * Math.sin(hdg)) / (D * EARTH_R * Math.cos(d.lat * D));
+          if (d.alt + m * Math.tan(el) - (m * m) / (2 * EARTH_R) <= Math.max(G(la, lo), 0)) b = m;
+          else a = m;
+        }
+        const la = d.lat + (b * Math.cos(hdg)) / (D * EARTH_R),
+          lo = d.lon + (b * Math.sin(hdg)) / (D * EARTH_R * Math.cos(d.lat * D));
+        return { lat: la, lon: lo, h: Math.max(G(la, lo), 0) };
+      }
+      prev = r;
+    }
+    return null;
+  }
+
+  /**
+   * (W13a) The hand on the EOTS's video (the display's u, v): pressed, dragged — the line of sight slewed, at the field's scale —, released —
+   * not dragged: the ground under the point touched tracked (point track); dragged: the ground at the new centre. What to say (null: not
+   * the video).
+   */
+  eotsPointer(phase: "down" | "move" | "up", u: number, v: number): string | null {
+    const V = this.eotsView;
+    const d = this.data;
+    if (!V || !d) return null;
+    const x = u * PCD_W,
+      y = v * PCD_H;
+    const r = V.rect;
+    const E = this.eots;
+    const k = r.w / (E.zoom * D);
+    if (phase === "down") {
+      if (x < r.x || x > r.x + r.w || y < r.y || y > r.y + r.h) return null;
+      this.eotsPress = { x, y, dragged: false, hdg: V.hdg, el: V.el };
+      return "";
+    }
+    const P = this.eotsPress;
+    if (!P) return null;
+    if (phase === "move") {
+      if (Math.hypot(x - P.x, y - P.y) > 6) P.dragged = true;
+      if (P.dragged) E.slew = { hdg: P.hdg - (x - P.x) / k, el: P.el + (y - P.y) / k };
+      return "";
+    }
+    this.eotsPress = null;
+    // (the point touched, or the slewed centre)
+    const hdg = P.dragged ? (E.slew?.hdg ?? P.hdg) : P.hdg + (x - (r.x + r.w / 2)) / k;
+    const el = P.dragged ? (E.slew?.el ?? P.el) : P.el - (y - (r.y + r.h / 2)) / k;
+    E.slew = null;
+    const g = this.eotsGround(d, hdg, el);
+    if (!g) return "EOTS · SKY";
+    E.point = g;
+    const n = (g.lat - d.lat) * D * EARTH_R,
+      e = (g.lon - d.lon) * D * EARTH_R * Math.cos(d.lat * D);
+    this.act?.({ kind: "eotsPoint", lat: g.lat, lon: g.lon, h: g.h });
+    return `PT TRK · R ${this.u.dist(Math.hypot(e, n)).toFixed(1)} ${this.u.distName}`;
+  }
+
   /** The EOTS's line of sight off the nose's heading [rad] (az right, el up): the lock's when slaved, else the nose's. */
   private eotsLos(d: PcdData) {
+    const E = this.eots;
+    // (slewed by hand: where the hand holds it; tracking a ground point: towards it from where the jet is now — its range and the Earth's
+    // curve)
+    if (E.slew) return { az: E.slew.hdg - d.heading, el: E.slew.el, lock: false };
+    if (E.point) {
+      const P = E.point;
+      const n = (P.lat - d.lat) * D * EARTH_R,
+        e = (P.lon - d.lon) * D * EARTH_R * Math.cos(d.lat * D);
+      const r = Math.hypot(e, n);
+      return { az: Math.atan2(e, n) - d.heading, el: Math.atan2(P.h - d.alt - (r * r) / (2 * EARTH_R), Math.max(r, 1)), lock: true };
+    }
     const lk = this.eots.slave ? d.fcr?.contacts.find((K) => K.locked) : undefined;
     const now = performance.now();
     if (lk) {
@@ -1763,16 +1896,17 @@ export class Pcd {
     const band = 78;
     const v = { x: r.x + 10, y: r.y + 10, w: r.w - 20, h: r.h - band - 26 };
     const los = this.eotsLos(d);
-    const fov = EOTS_FOV[E.fov] * D;
+    const fov = E.zoom * D;
     // (what it looks at, for the thermal view — PLAN-GUERRE-AAA W13b, system/thermal-view.ts: its video rectangle, its line of sight, its
     // field, its palette; the renderer draws the picture there while it runs — `eotsVideo` —, this page its symbology alone)
     this.eotsView = {
       rect: { x: Math.round(v.x), y: Math.round(v.y), w: Math.round(v.w), h: Math.round(v.h) },
       hdg: d.heading + los.az,
       el: los.el,
-      fov: EOTS_FOV[E.fov],
+      fov: E.zoom,
       whot: E.whot,
       at: performance.now(),
+      from: { lat: d.lat, lon: d.lon, alt: d.alt },
     };
     const video = this.eotsVideo;
     const k = v.w / fov;
@@ -1890,22 +2024,48 @@ export class Pcd {
     }
     g.stroke();
     const sgn = (a: number, p: string, n: string) => `${String(Math.round(Math.abs(a / D))).padStart(3, "0")}${a >= 0 ? p : n}`;
-    this.text(`EOTS  ${E.fov === "W" ? "WFOV" : "NFOV"}  ${E.whot ? "WHOT" : "BHOT"}`, v.x + 12, v.y + 20, C.green, 20, "left", true);
-    this.text(`AZ ${sgn(los.az, "R", "L")}  EL ${sgn(los.el, "U", "D")}`, v.x + v.w - 12, v.y + 20, C.green, 20, "right", true);
-    const lk = d.fcr?.lock;
     this.text(
-      los.lock && lk
-        ? `PT TRK ${lk.name.slice(0, 12)}  R ${this.u.dist(lk.range).toFixed(1)} ${this.u.distName}`
-        : los.lock
-          ? "PT TRK"
-          : "BORESIGHT",
+      `EOTS  ${E.zoom.toFixed(E.zoom < 2 ? 1 : 0)}°  ${E.whot ? "WHOT" : "BHOT"}  ${E.slew ? "SLEW" : E.point ? "PT TRK" : E.slave ? "SLAVE" : "BORE"}`,
       v.x + 12,
-      v.y + v.h - 18,
+      v.y + 20,
       C.green,
       20,
       "left",
       true,
     );
+    this.text(`AZ ${sgn(los.az, "R", "L")}  EL ${sgn(los.el, "U", "D")}`, v.x + v.w - 12, v.y + 20, C.green, 20, "right", true);
+    // (the view's angles — Sam, 2 Dec 2026: « rajouter l'angle de vue, la distance, le nom de l'objet, les données techniques »: the line of
+    // sight's true bearing and depression, the field and its magnification against the widest)
+    const brg = ((((d.heading + los.az) / D) % 360) + 360) % 360;
+    this.text(
+      `BRG ${String(Math.round(brg)).padStart(3, "0")}°  FOV ${E.zoom.toFixed(E.zoom < 2 ? 1 : 0)}°  ×${(30 / E.zoom).toFixed(1)}`,
+      v.x + v.w - 12,
+      v.y + 44,
+      C.green,
+      18,
+      "right",
+      true,
+    );
+    // (what it looks at: the lock's name, its identity, its range, its height, heading, speed and closure — or the ground point tracked: its
+    // range, its height, its place)
+    const lk = d.fcr?.lock;
+    const U = this.u;
+    const lines: string[] = [];
+    if (lk && !E.point && !E.slew) {
+      lines.push(`${E.slave ? "PT TRK" : "BORE"}  ${lk.name.slice(0, 18)}  ${lk.iff.toUpperCase()}`);
+      lines.push(
+        `R ${U.dist(lk.range).toFixed(1)} ${U.distName}  ALT ${U.fAlt(lk.alt)}  HDG ${String(Math.round((((lk.hdg / D) % 360) + 360) % 360)).padStart(3, "0")}°  GS ${U.fSpd(lk.gs)}  VC ${U.fSpd(lk.closure)}`,
+      );
+    } else if (E.point) {
+      const P = E.point;
+      const n = (P.lat - d.lat) * D * EARTH_R,
+        e = (P.lon - d.lon) * D * EARTH_R * Math.cos(d.lat * D);
+      lines.push(`PT TRK  GROUND`);
+      lines.push(
+        `R ${U.dist(Math.hypot(e, n)).toFixed(1)} ${U.distName}  ELEV ${U.fAlt(P.h)}  ${Math.abs(P.lat).toFixed(4)}°${P.lat >= 0 ? "N" : "S"} ${Math.abs(P.lon).toFixed(4)}°${P.lon >= 0 ? "E" : "W"}`,
+      );
+    } else lines.push(E.slew ? "SLEW" : los.lock ? "PT TRK" : "BORESIGHT");
+    lines.forEach((t, i) => this.text(t, v.x + 12, v.y + v.h - 18 - (lines.length - 1 - i) * 24, C.green, i === 0 ? 20 : 17, "left", true));
     // the DAS's band: all round, the nose in its middle
     const b = { x: r.x + 10, y: r.y + r.h - band - 8, w: r.w - 20, h: band };
     g.fillStyle = "#04080a";

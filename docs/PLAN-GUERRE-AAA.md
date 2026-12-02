@@ -368,6 +368,21 @@ Chaque lot (mode normal) : tests unitaires du code touché, `tsc`, Biome, `check
   de visée tenue 6 s sur le point quand le verrou tombe. Vérifié : e2e `war-eots` sur kerr-mini (maillage de la frégate dessiné ; son
   explosion : 1 200 pixels à saturation) ; le scintillement : la composition avant l'image. Coût : premier regard seulement (intervalle
   des images 20,0 contre 20,1 ms sur kerr-mini, calé sur son écran : pas une mesure de marge GPU).
+  **Coût mesuré** ensuite par ses propres horodatages (kerr-mini isolé : la vue 3,3–3,6 ms à 20 Hz, la composition ~1,1 ms, faite
+  seulement quand l'image ou le canevas change — 1,8 ms à chaque image avant). **Demandes de Sam suivantes** : les avions de ligne (leur
+  maillage, leurs deux réacteurs sous les ailes et leurs panaches — e2e `war-eots-airliner`), tous les objets du champ par leurs maillages
+  « en plus du point chaud » quand on zoome (jusqu'à 16, ceux de plus de 4 pixels), le niveau automatique (la moyenne de l'image) et le gain
+  réglé sur les objets (l'A320 en gris clair, ses réacteurs à blanc).
+
+- **W13a (2 déc.)** — les fonctions de l'EOTS (Sam : « suit les targets, zoom, on peut la diriger » ; « l'angle de vue, la distance, le
+  nom de l'objet, les données techniques ») : zoom continu 30° → 0,5° (molette, ZOOM −/+, préréglages WFOV/NFOV) ; **PT TRK** — un clic
+  dans la vidéo désigne le sol (la visée marchée sur le relief jusqu'à 60 km), le point fixé sur la Terre (WGS84) suivi en vol ; un glisser
+  dirige la visée à la main, la poursuite reprise à son centre ; la visée tenue 6 s quand le verrou tombe ; **désignation** — sans verrou, la
+  JDAM vise le point de l'EOTS (comme une tache laser) ; sur la vidéo : relèvement vrai, champ et grossissement, distance, nom et
+  identité, altitude, cap, vitesses de la cible, ou le point suivi et ses coordonnées ; TARS et Crew (`pcd` action `eots`). Vérifié : e2e
+  `war-eots-track` sur kerr-mini (gestes réels de la souris sur l'écran du cockpit : zoom, point tenu à 0,00 mrad et immobile après 10 s,
+  visée dirigée, 6 maillages de la colonne dessinés, JDAM sur le point). **Limites** : pas de commande HOTAS dédiée (la souris, la molette,
+  TARS, Crew) ; le relief thermique en facettes à fort zoom (son maillage, sans texture) ; ni nuages ni vagues dans le thermique.
 
 ## 5. Risques et limites connus
 

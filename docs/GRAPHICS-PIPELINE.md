@@ -38,7 +38,9 @@ La ligne de visée tient 6 s sur le point quand le verrou tombe (la cible détru
 **Mesuré** (horodatages de ses deux passes, `ThermalView.stats.gpuThermalMs` / `gpuCompositeMs`, 2 déc. 2026, e2e `war-eots`, `d2aaae17`+) :
 kerr-mini — `eots thermal` **2,3 à 2,9 ms** par image dessinée (20 Hz), `eots composite` **1,8 ms** quand elle était faite à chaque image
 → **1,0 ms**, faite seulement quand l'image ou le canevas change (l'attache de 2 048 × 768 chargée et rangée entière par le GPU à tuiles) ;
-ce Mac (M1 Max) — 0,9 ms et 0,36 ms. Soit ≈ 2 ms par image en moyenne sur kerr-mini (estimé de ces mesures, à 50 images/s), dans les 15 %
+ce Mac (M1 Max) — 0,9 ms et 0,36 ms. Puis (même jour, W13a et suites : mips de l'image pour son niveau automatique, jusqu'à 16
+maillages) **kerr-mini, isolé, état thermique nominal : 3,3 à 3,6 ms et 1,07 à 1,29 ms** (deux passages ; 6,8 / 2,4 ms mesurés juste
+après une autre campagne — périmés, machine chargée) ; la hausse de ~1 ms de la vue n'est pas attribuée (pas d'A/B). Soit ≈ 2 ms par image en moyenne sur kerr-mini (estimé de ces mesures, à 50 images/s), dans les 15 %
 du plan capteurs. Pas dans le profileur GPU de l'image (soumission à part). Avant la mesure — premier regard
 sur kerr-mini (2 déc., e2e `war-eots`) : intervalle des images p50 20,0 ms avec la page, 20,1 ms sans ; l'écran à 50 Hz cale la cadence :
 ce n'est **pas** une mesure de la marge GPU ; estimé ≈ 1 ms à

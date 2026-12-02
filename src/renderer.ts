@@ -1,4 +1,4 @@
-import { type EotsAsk, type EotsTarget, eotsAxes, ThermalView } from "./system/thermal-view";
+import { type EotsAsk, type EotsTarget, eotsAxes, type HotSpot, MESH_MAX, ThermalView } from "./system/thermal-view";
 import { TrafficLightRenderer, type TrafficLamp } from "./traffic/light-renderer";
 import { holeFleet } from "./holefleet";
 import { alsEnds } from "./world/approach-lights";
@@ -12475,6 +12475,7 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
   /** the fight's heat (controller/combat.ts combatHeat — its explosions, its wrecks burning): each from the craft, the camera's axes */
   eotsHeat: { rel: Vec3; r: number; heat: number }[] = [];
   private eotsFrame(s: Settings) {
+    const AIRLINER_ID = /a32|airliner|mrtt|b7|a33|a35|e19|crj|atr/i;
     const A = this.eots;
     const near = this.lastNear;
     const ok = !!A && !!near && !!this.eotsMain && !!this.shipPose && !!this.terrainRaster;
@@ -12505,41 +12506,68 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
     // line of sight within the field's third, under 40 km; its own mesh drawn, not a spot)
     const others = this.shipOthers(s);
     const ax = eotsAxes(m, A!, A!.rect.w, A!.rect.h);
-    let target: EotsTarget | null = null;
     let targetI = -1;
+    const targets: EotsTarget[] = [];
+    const meshedI = new Set<number>();
     {
-      let best = Math.tan((A!.fov * Math.PI) / 180 / 3);
-      others.forEach((o, i) => {
-        const p = body(o.t);
-        const q: Vec3 = [p[0] - jet[0], p[1] - jet[1], p[2] - jet[2]];
-        const along = q[0] * ax.F[0] + q[1] * ax.F[1] + q[2] * ax.F[2];
-        if (along < 5 || along > 40_000) return;
-        const off = Math.hypot(q[0] - ax.F[0] * along, q[1] - ax.F[1] * along, q[2] - ax.F[2] * along) / along;
-        if (off < best && this.ship.meshOf(o.id)) {
-          best = off;
-          targetI = i;
-        }
-      });
-      const o = targetI >= 0 ? others[targetI]! : null;
-      const mesh = o ? this.ship.meshOf(o.id) : null;
-      if (o && mesh) {
+      const asTarget = (o: (typeof others)[number]): EotsTarget | null => {
+        const mesh = this.ship.meshOf(o.id);
+        if (!mesh) return null;
         const p = body(o.t);
         const col = (c: number) => body([o.S[0]![c]!, o.S[1]![c]!, o.S[2]![c]!]);
         const id = String(o.id);
-        target = {
+        return {
           mesh,
           B: [col(0), col(1), col(2)],
           t: [p[0] - jet[0], p[1] - jet[1], p[2] - jet[2]],
           heat: o.motor ? 1 : o.thrust || o.jet ? 0.6 : o.ground ? 0.35 + 0.5 * o.ground.burnt : 0.4,
-          jet: !!(o.thrust || o.jet || /f35|a32|mrtt|fighter|airliner/i.test(id)),
+          // (a fighter's engine at its tail; an airliner's under its wings — its own spots below —, its tail warm from its APU alone)
+          jet: !AIRLINER_ID.test(id) && !!(o.thrust || o.jet || /f35|fighter/i.test(id)),
           z: [mesh.bound.lo[2], mesh.bound.hi[2]],
         };
+      };
+      // (in the field — its half-diagonal — and big enough on the picture to be more than a spot: its mesh's radius over 4 pixels — Sam: « en
+      // plus du point chaud, quand on zoome, on doit voir l'objet 3D simplifié »; the one nearest the line of sight first)
+      const tanD = Math.hypot(ax.tanH, ax.tanV);
+      const pxPerRad = A!.rect.h / 2 / ax.tanV;
+      let best = Math.tan((A!.fov * Math.PI) / 180 / 3);
+      const seen: { i: number; off: number }[] = [];
+      others.forEach((o, i) => {
+        const mesh = this.ship.meshOf(o.id);
+        if (!mesh) return;
+        const p = body(o.t);
+        const q: Vec3 = [p[0] - jet[0], p[1] - jet[1], p[2] - jet[2]];
+        const along = q[0] * ax.F[0] + q[1] * ax.F[1] + q[2] * ax.F[2];
+        if (along < 5 || along > 60_000) return;
+        const off = Math.hypot(q[0] - ax.F[0] * along, q[1] - ax.F[1] * along, q[2] - ax.F[2] * along) / along;
+        if (off < best) {
+          best = off;
+          targetI = i;
+        }
+        const scale = Math.hypot(...o.S[0]!);
+        if (off < tanD * 1.1 && ((mesh.bound.r * (scale || 1)) / along) * pxPerRad > 4) seen.push({ i, off });
+      });
+      if (targetI >= 0) {
+        const t = asTarget(others[targetI]!);
+        if (t) {
+          targets.push(t);
+          meshedI.add(targetI);
+        }
+      }
+      for (const x of seen.sort((a, b) => a.off - b.off)) {
+        if (targets.length >= MESH_MAX) break;
+        if (x.i === targetI) continue;
+        const t = asTarget(others[x.i]!);
+        if (t) {
+          targets.push(t);
+          meshedI.add(x.i);
+        }
       }
     }
     // (the hot things the main view draws: a missile's motor, a jet's engine and its afterburner, a burning wreck, a ship's stack)
     const spots = others.flatMap((o, i) => {
       // (the one looked at: its mesh says its heat — its engines' glow alone kept, small)
-      if (i === targetI && !o.motor) return [];
+      // (each keeps its spot — its engines' glow, a plume, over its mesh: « en plus du point chaud »)
       const p = body(o.t);
       const q: Vec3 = [p[0] - jet[0], p[1] - jet[1], p[2] - jet[2]];
       const id = String(o.id);
@@ -12563,6 +12591,31 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
               : /a32|airliner|mrtt|b7|a33/i.test(id)
                 ? 18
                 : 7;
+      // (an airliner — Sam: « les avions de ligne (modèle 3D) + chaleur des moteurs » —: its two engines under its wings, a third out on
+      // each side, low and a little ahead of its middle — from its mesh's bounds —, white hot, each its plume behind it)
+      const m3 = this.ship.meshOf(o.id);
+      if (AIRLINER_ID.test(id) && m3) {
+        const lo = m3.bound.lo,
+          hi = m3.bound.hi;
+        const half = (hi[0] - lo[0]) / 2,
+          len = hi[2] - lo[2];
+        const at = (x: number, y: number, z: number): HotSpot["p"] => {
+          const c = [0, 1, 2].map((k) => o.t[k]! + o.S[k]![0]! * x + o.S[k]![1]! * y + o.S[k]![2]! * z);
+          const b = body(c);
+          return [b[0] - jet[0], b[1] - jet[1], b[2] - jet[2]];
+        };
+        const y = lo[1] + 0.25 * (hi[1] - lo[1]);
+        const z = (lo[2] + hi[2]) / 2 + 0.08 * len;
+        const out: HotSpot[] = [];
+        for (const sx of [-1, 1]) {
+          const x = (lo[0] + hi[0]) / 2 + sx * 0.32 * half;
+          out.push({ p: at(x, y, z), r: Math.max(1.2, 0.025 * len), heat: 1.25 });
+          out.push({ p: at(x, y, z - 0.12 * len), r: Math.max(2, 0.05 * len), heat: 0.95 });
+        }
+        return out;
+      }
+      // (drawn by its mesh: its spot a hot core — its engines, its stack —, a third of its size, not a disc over its silhouette)
+      if (meshedI.has(i)) return [{ p: q, r: r * 0.3, heat: Math.min(1.3, heat + 0.15) }];
       return [{ p: q, r, heat }];
     });
     // (the fight's fires: its glares — the fireballs, the tracers, the flares, the engines burning — by their brightness; its explosions and
@@ -12582,7 +12635,7 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
       sun: L,
       day,
       spots,
-      target,
+      targets,
       screen: this.ship.jetScreenOut(),
       mips: (tex, enc, rects) => this.ship.jetScreenMips(tex, enc, rects),
     });
