@@ -212,3 +212,47 @@ test("a frame come out black (its PNG a few kilobytes): drawn again over its ste
   expect(page.log.filter((x) => x === "capture").length).toBe(13);
   expect(cuts.frames).toBe(12);
 }, 60_000);
+
+test("the craft and a place framed together (PV2): the eye behind the craft on the line from the place, both within the frame", async () => {
+  const { poiEye, framePair, lookFrom } = await import("./e2e/lib/director");
+  const D = Math.PI / 180;
+  // (the craft over the equator at 0° E, 150 m up; the place — a bridge's towers — 2 km north of it, 150 m up)
+  const P = geodeticToCart(WGS84_A, WGS84_F, 0, 0, 150) as [number, number, number];
+  const Q = geodeticToCart(WGS84_A, WGS84_F, 2000 / 6_378_137, 0, 150) as [number, number, number];
+  const inFrame = (eye: number[], target: number[], fov: number, X: number[], aspect = 16 / 9) => {
+    const f = target.map((x, i) => x - eye[i]!);
+    const lf = Math.hypot(...f);
+    const F = f.map((x) => x / lf);
+    const U = [1, 0, 0]; // (the vertical at 0° N 0° E: +x)
+    const r = [F[1]! * U[2]! - F[2]! * U[1]!, F[2]! * U[0]! - F[0]! * U[2]!, F[0]! * U[1]! - F[1]! * U[0]!];
+    const lr = Math.hypot(...r);
+    const R = r.map((x) => x / lr);
+    const u = [R[1]! * F[2]! - R[2]! * F[1]!, R[2]! * F[0]! - R[0]! * F[2]!, R[0]! * F[1]! - R[1]! * F[0]!];
+    const d = X.map((x, i) => x - eye[i]!);
+    const z = d.reduce((s, x, i) => s + x * F[i]!, 0);
+    const tan = Math.tan((fov * D) / 2);
+    return [d.reduce((s, x, i) => s + x * R[i]!, 0) / (z * tan * aspect), d.reduce((s, x, i) => s + x * u[i]!, 0) / (z * tan)];
+  };
+  // (straight behind: the eye south of the craft, looking north; both in the frame, the craft the nearer)
+  const e0 = poiEye(P, Q, 0, 8, 300);
+  const L0 = lookFrom(e0, Q);
+  expect(L0.heading).toBeCloseTo(0, 0);
+  expect(L0.lat).toBeLessThan(0);
+  const F0 = framePair(e0, P, Q, 0.5, 16 / 9);
+  for (const X of [P, Q]) for (const c of inFrame(e0, F0.target, F0.fov, X)) expect(Math.abs(c)).toBeLessThan(0.85);
+  // (turned 70° off the line, nearer: the field opened to keep both, within its bounds)
+  const e1 = poiEye(P, Q, 70, 5, 120);
+  const F1 = framePair(e1, P, Q, 0.4, 16 / 9, 20, 75);
+  expect(F1.fov).toBeGreaterThan(F0.fov);
+  expect(F1.fov).toBeLessThanOrEqual(75);
+  for (const X of [P, Q]) for (const c of inFrame(e1, F1.target, F1.fov, X)) expect(Math.abs(c)).toBeLessThan(0.9);
+  expect(F1.craftFirst).toBe(false);
+  // (turned 85° off, 80 m, the look leaning to the place: the two ~85° apart, more than the widest field holds — the craft kept
+  //  within the frame first)
+  const e2 = poiEye(P, Q, 85, 3, 80);
+  const F2 = framePair(e2, P, Q, 0.7, 16 / 9, 20, 75);
+  expect(F2.craftFirst).toBe(true);
+  expect(F2.share).toBeLessThan(0.7);
+  expect(F2.fov).toBeCloseTo(75, 3);
+  for (const c of inFrame(e2, F2.target, F2.fov, P)) expect(Math.abs(c)).toBeLessThan(0.81);
+});

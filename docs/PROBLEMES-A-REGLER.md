@@ -3,6 +3,39 @@
 Problèmes constatés, pas encore réglés. Chaque entrée : la date (UTC), ce qui est mesuré ou observé et sa source, la cause
 connue ou supposée, la piste. Une entrée réglée est barrée avec le commit qui la règle, pas effacée.
 
+## Golden Gate : des dalles sombres flottent sous le tablier, vues d'un trépied sur l'eau (relevé le 2 décembre 2026, e2e `promo-poi`, kerr-mini)
+
+Vu du trépied posé sur l'eau au large de Fort Point (37,8128° N, −122,481° E, 6 m au-dessus de la mer), en regardant vers le nord-est
+le tablier qui monte vers la droite : deux ou trois **dalles sombres et bruitées, longues d'une vingtaine de mètres, flottent dans le ciel
+sous le tablier** ([image 300](progress/videos-promo/pv2-dalle-sous-le-tablier.jpg), au centre-droit). Elles sont **fixes dans le monde** :
+elles suivent le pont quand la caméra pivote. Ce n'est pas un flou de mouvement, puisque l'horloge des voitures était à l'arrêt pendant
+le film. Sam : « c'est un artefact ». Elles ne se voient pas depuis les plans en vol (derrière le jet), seulement depuis ce trépied très
+bas.
+
+- **Reproduire** : `bun scripts/remote.ts run -- E2E=1 bun test --preload ./tests/e2e/lib/preload.ts tests/e2e/promo-poi.e2e.test.ts`,
+  images 250 à 360 du film (`remote-results/promo-poi/frames`) ; run de référence `remote-results/20261202-185041-promo-poi-6`.
+- **Identifier** : `PROMO_PROBE_LAYERS=1` en plus. Après le film, la dernière vue est redessinée en coupant chaque couche à tour de rôle
+  (`slab-0-base`, `slab-1-far-lamps-cars-decks-off` — la couche lointaine des voitures, lampadaires et tabliers de RP7 —,
+  `slab-2-far-buildings-off`, `slab-3-scenery-off`) ; l'état des couches est écrit dans le journal (`layers:`).
+- **Pistes** : les tabliers lointains de RP7 (des dalles grises) posés à une mauvaise hauteur sur la mer ; un morceau de route OSM
+  du pont ou de ses accès tiré hors du tablier remarquable (voir l'entrée réglée du 24 novembre : un second tablier au ras de l'eau) ; les
+  voitures lointaines sur un tablier sans profil mesuré. Non bissecté — à faire plus tard (Sam).
+
+## Pendant un film, les voitures du décor restent immobiles ; les faire rouler fait flotter des points gris au-dessus des collines (relevé le 2 décembre 2026, e2e `promo-poi`, kerr-mini)
+
+Pendant un film (`__bh.film`), le monde est figé entre les pas : l'horloge du décor (`renderer.rainClock` — voitures des routes, pales
+des éoliennes, gouttes de pluie) n'avance pas, **les voitures restent immobiles** dans les films. Essai du 2 décembre : faire avancer cette
+horloge du pas du film (`renderer.rainClock += poseDt` à côté des poses de l'appareil, `main.ts`, quand `filmHold.on`). Le film
+du Golden Gate montre alors, **au-dessus des collines lointaines de la baie, des rangées de points gris et des taches qui changent à
+chaque image** ; le même film sans ce changement est propre ([comparaison](progress/videos-promo/pv2-horloge-decor-points-flottants.jpg) :
+à gauche sans, à droite avec, images 1 à 95 ; runs `remote-results/20261202-185041-promo-poi-6` et `…-190101-promo-poi-7`). Le
+changement est retiré : les films gardent des voitures immobiles.
+
+- **Piste** : les voitures lointaines (`street-far.ts`, J8-L) dessinées en l'air sur les collines lointaines et visibles dès qu'elles
+  roulent, ou leur mouvement mal porté par l'historique (`motionPrevTex`) à un pas par image. Sans doute la même famille que les dalles
+  sous le tablier ci-dessus.
+- **Reproduire** : remettre la ligne ci-dessus, lancer `promo-poi` et regarder le ciel au-dessus des collines dans le premier plan.
+
 ## Le cockpit du F-35 de nuit : des formes blanches lumineuses sur l'arceau et sous les écrans (relevé le 2 décembre 2026, e2e `war-eots`, ce Mac et kerr-mini)
 
 Au large de Toulon à 23 h 30 UTC (juillet), vu du cockpit (regard −14°, −30°, champ 42°) : l'arceau de la verrière et le bas de la planche

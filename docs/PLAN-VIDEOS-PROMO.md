@@ -1,7 +1,8 @@
 # PLAN-VIDEOS-PROMO — des vidéos promotionnelles PRO avec le réalisateur des e2e
 
 > **État (2 déc. 2026)** : **mode normal**. **PV0 fait** (e2e `promo-engine` réussi sur kerr-mini). **PV1 fait** : programme de plans,
-> orbite calculée autour de l'avion, trépied, coupes franches ; défauts de la vue spectateur corrigés. Les e2e de l'outil tournent en
+> orbite calculée autour de l'avion, trépied, coupes franches ; défauts de la vue spectateur corrigés. **PV2 fait** : l'avion et un
+> lieu cadrés ensemble (plans `poi`, trépied `with`), e2e Golden Gate réussi. Prochain lot : PV3 (le son). Les e2e de l'outil tournent en
 > 720p24, raster à 0,5 (décision de Sam) ; les vidéos livrées restent en 1080p24 à l'échelle 1. L'état de chaque lot est tenu ci-dessous et dans
 > [progress-to-destination.md](../progress-to-destination.md).
 
@@ -167,3 +168,48 @@ derrière l'avion. Ce sera vérifié avec l'orbite animée de PV1.
 **Preuves.** Unitaire `director-promo` (3 tests : moteur, orbite et trépied, image noire), sondes sur kerr-mini (distances et place à
 l'écran image par image), e2e `promo-engine` (journal).
 
+
+## PV2 — fait (2 décembre 2026)
+
+**Les plans « avion + point d'intérêt ».**
+- `poi` : l'avion et un lieu (`at` : latitude, longitude, hauteur sur la mer ; le N du géoïde ajouté, WGS84) cadrés ensemble. La caméra
+  libre est posée à chaque image derrière l'avion, sur la ligne qui va du lieu à lui :
+  - `yaw` tourne autour de l'avion depuis cette ligne (0 : le lieu juste derrière lui) ; `pitch` et `dist` en degrés et en mètres ;
+  - la visée est partagée entre les deux (`aim`, 0 l'avion, 1 le lieu) et le champ s'ouvre pour les tenir (`fovMin`…`fovMax`, 20 à
+    60° par défaut, avec un cinquième de marge) ;
+  - **l'avion est le sujet** : si les deux sont trop écartés pour le champ maximal, la visée revient vers l'avion jusqu'à le garder dans
+    les quatre cinquièmes du cadre (`framePair`, noté dans `cuts.json › craftFirst`).
+- `tripod` avec `with` : le même cadrage depuis un trépied fixe, le sol sous lui relu à chaque image. Sans `with`, le trépied reste le
+  téléobjectif de la vue « tower », sur l'avion seul.
+- Valeurs de cap, d'assiette, de distance et de visée animées d'un bout à l'autre du plan, comme pour l'orbite.
+- `when(t, js, label)` : une action placée à l'image près sur l'horloge du film (une manœuvre, un tir, une lumière), dite dans le
+  journal quand elle part. Dans l'e2e : à 10,6 s, juste avant le tablier, le cap tenu passe à 140° avec 60° d'inclinaison permise
+  (30° par défaut, trop sage pour un plan) — le virage à droite au-dessus du pont demandé par Sam.
+- **Les voitures du décor restent immobiles pendant un film** : leur horloge (`renderer.rainClock`) ne tourne pas tant que le monde est
+  figé. La faire avancer au pas du film a fait flotter des points gris au-dessus des collines lointaines ; le changement est retiré et
+  noté dans [PROBLEMES-A-REGLER](PROBLEMES-A-REGLER.md).
+
+**Ce que les e2e ont appris (et qui est corrigé).**
+1. **Le jet volait pendant le chargement de la scène** : au début du film, il avait déjà passé le pont. Les scènes promo le figent
+   (`__bh.freeze(true)`) dès qu'il est placé ; le film le libère.
+2. **Le plan de côté (65 à 85° de la ligne, à hauteur du jet)** : le champ montait à 75°, le jet devenait petit et se confondait avec
+   les collines de San Francisco à l'horizon (vu par Sam). Désormais le champ s'arrête à 60° par défaut, et le plan devient un
+   trois-quarts arrière pris par-dessous (`pitch` −8°) : le jet se détache sur le ciel, le pont derrière lui.
+3. **Le trépied posé à Fort Point même** était contre les murs du fort : les premières images étaient sombres. Posé sur l'eau au large,
+   il voit le détroit.
+4. **Le trépied en téléobjectif seul** ne montrait que le jet sur un ciel vide. Avec `with`, il cadre le jet et le pont ensemble.
+5. **Le dernier plan tenu jusqu'à ce que le jet ait bien dépassé le pont** (Sam) : le film passe à 15 s, le trépied à 8 s ; le jet
+   passe au-dessus du milieu du tablier vers 11,2 s.
+
+**Mesuré (kerr-mini, 720p24 à l'échelle 0,5).** 295 ms par image en médiane (p95 329) ; 360 images (15 s), aucune image noire,
+aucune donnée abandonnée ; le jet en vol tout le film, ni perdu ni en pause, relevé chaque seconde (146 à 172 m sur la mer, 167 à
+170 m/s) ; le virage parti à 10,63 s. Preuves : unitaire `director-promo` (4 tests, dont le cadrage des deux points et la priorité à
+l'avion), e2e `promo-poi` (journal `remote-results/20261202-185041-promo-poi-6`), planche
+`docs/progress/videos-promo/pv2-golden-gate.jpg`.
+
+**Reste ouvert.**
+- Le viaduc de Millau prévu dans la preuve de PV2 n'est pas filmé : il passe au clip « ponts » de PV4.
+- Le trépied sur l'eau montre, au pied des collines du Marin, une bande blanche le long du rivage (l'écume du bord, vue de près et de
+  très bas). C'est un défaut du rendu du rivage, hors de ce plan ; il est à revoir avant les clips de PV4.
+- Des dalles sombres flottent sous le tablier du Golden Gate vues de ce trépied : un artefact du décor, noté dans
+  [PROBLEMES-A-REGLER](PROBLEMES-A-REGLER.md) avec sa reproduction et sa sonde (`PROMO_PROBE_LAYERS=1`) ; à traiter plus tard (Sam).

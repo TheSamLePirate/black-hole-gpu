@@ -81,6 +81,8 @@ __bh.film.state();                          // { fps, frames, held, completed } 
 __bh.film.stop();                           // the page's own time again
 ```
 
+During a film the rain clock (`renderer.rainClock`: the road cars, the turbines' blades, the drops) stands still, the world being frozen between the steps: the cars stand still in a film. Moved by the steps, it showed rows of grey dots floating over the far hills (docs/PROBLEMES-A-REGLER.md, 2 Dec 2026) — left so until that is fixed.
+
 `freeze(true)` stops the loop's own `sim.step` (and the flight clock and the rain clock); the image still redraws, and the tiles, the compiles, the network, the traffic and the weather keep going. `step(dt)` is what moves time. Fix the calendar with `setDate` when a scene uses "now" (the station, the fleet). `freeze(true)` appears in about 184 e2e files.
 
 **Time controls compared** (details: [E2E-VOLS.md](E2E-VOLS.md) §3).

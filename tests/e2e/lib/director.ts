@@ -24,7 +24,7 @@
 
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { cartToGeodetic, WGS84_A, WGS84_F } from "../../../src/system/ellipsoid";
+import { cartToGeodetic, geodeticToCart, WGS84_A, WGS84_F } from "../../../src/system/ellipsoid";
 
 /** What the director needs of the page: its JS, and its DevTools for the film (optional). */
 export interface DirectorPage {
@@ -65,7 +65,40 @@ export type Shot =
   | { kind: "orbit"; yaw: Range; pitch: Range; dist: Range; fov?: Range; hold: number; label: string }
   /** a camera set down on the ground at a place (its height over the ground [m]), its lens on the craft flown — or `target` — as it
    *  passes: the free camera's tower, kept there (PV1) */
-  | { kind: "tripod"; lat: number; lon: number; h?: number; target?: string; hold: number; label: string };
+  /** With `with` (PV2), a place framed with the craft from the tripod (its height `h` over the sea [m]): the director's eye fixed there
+   *  — the ground under it read each frame —, its look shared between the two (`aim`, 0.5) and its field opened to hold both
+   *  (`fovMin`…`fovMax`, 20…60), as a « poi » shot's; without it, the tower's telephoto on the craft alone (the jet on an empty sky). */
+  | {
+      kind: "tripod";
+      lat: number;
+      lon: number;
+      h?: number;
+      target?: string;
+      with?: { lat: number; lon: number; h: number };
+      aim?: Range;
+      fovMin?: number;
+      fovMax?: number;
+      hold: number;
+      label: string;
+    }
+  /** the craft flown and a place framed together (PV2: a bridge, a summit, a town): the free camera placed each frame behind the craft
+   *  on the line from the place to it — `yaw` [°] turned about the craft off that line (0: the place straight beyond it), `pitch` [°]
+   *  over its horizon, `dist` [m] —, its look shared between the two (`aim`: 0 the craft, 1 the place; 0.5) and its field opened to hold
+   *  both (`fovMin`…`fovMax` [°], vertical: 20…60). The place's height `h` over the sea [m] (the geoid's N added: WGS84). Too far
+   *  apart for `fovMax`, the craft is held first (`framePair`). A negative pitch sets the craft against the sky: level with the eye
+   *  it lies on the horizon's land and blends in (Sam, 2 Dec 2026, a side shot at 75° of field). */
+  | {
+      kind: "poi";
+      at: { lat: number; lon: number; h: number };
+      yaw?: Range;
+      pitch?: Range;
+      dist: Range;
+      aim?: Range;
+      fovMin?: number;
+      fovMax?: number;
+      hold: number;
+      label: string;
+    };
 
 /** a value over a shot: from → to (one number: held) */
 export type Range = number | readonly [number, number];
@@ -94,6 +127,57 @@ export function orbitEye(P: V3, fwd: V3, yawDeg: number, pitchDeg: number, dist:
   const y = (yawDeg * Math.PI) / 180,
     p = (pitchDeg * Math.PI) / 180;
   return [0, 1, 2].map((i) => P[i]! + dist * (Math.cos(p) * (-Math.cos(y) * f[i]! + Math.sin(y) * r[i]!) + Math.sin(p) * U[i]!)) as V3;
+}
+/** A place framed with the craft (PV2): the eye behind the craft at P on the line from the place Q to it — turned `yawDeg` about the
+ *  craft's vertical off that line, raised `pitchDeg` over its horizon, `dist` metres off. */
+export function poiEye(P: V3, Q: V3, yawDeg: number, pitchDeg: number, dist: number): V3 {
+  const { U } = enuAt(P);
+  const away = P.map((x, i) => x - Q[i]!);
+  const b = norm3(away.map((x, i) => x - U[i]! * dot3(away, U)));
+  const r: V3 = [b[1]! * U[2]! - b[2]! * U[1]!, b[2]! * U[0]! - b[0]! * U[2]!, b[0]! * U[1]! - b[1]! * U[0]!];
+  const y = (yawDeg * Math.PI) / 180,
+    p = (pitchDeg * Math.PI) / 180;
+  return [0, 1, 2].map((i) => P[i]! + dist * (Math.cos(p) * (Math.cos(y) * b[i]! + Math.sin(y) * r[i]!) + Math.sin(p) * U[i]!)) as V3;
+}
+/** The look that holds a craft at P and a place at Q from an eye: its direction shared between the two (`share` 0 the craft, 1 the
+ *  place), its vertical field [°] opened so both lie within the frame — a fifth of margin, at least `fovMin`, at most `fovMax`.
+ *  The craft is the subject: when the two lie too far apart for `fovMax` (an eye turned far off the line from the place), the look
+ *  slides back toward the craft until it sits within the frame's inner four fifths, and `craftFirst` says so — the place then
+ *  only partly in, or out (PV2, 2 Dec 2026: a side shot at 65–85° held the bridge and lost the jet out of the frame's edge). */
+export function framePair(eye: V3, P: V3, Q: V3, share: number, aspect: number, fovMin = 20, fovMax = 60) {
+  const dP = norm3(P.map((x, i) => x - eye[i]!)),
+    dQ = norm3(Q.map((x, i) => x - eye[i]!));
+  const { U } = enuAt(eye);
+  // (for a share: the look, and the half field's tangent each one needs across (over the aspect) and up the picture)
+  const fit = (k: number) => {
+    const f = norm3(dP.map((x, i) => x * (1 - k) + dQ[i]! * k));
+    const r = norm3([f[1]! * U[2]! - f[2]! * U[1]!, f[2]! * U[0]! - f[0]! * U[2]!, f[0]! * U[1]! - f[1]! * U[0]!]);
+    const u: V3 = [r[1]! * f[2]! - r[2]! * f[1]!, r[2]! * f[0]! - r[0]! * f[2]!, r[0]! * f[1]! - r[1]! * f[0]!];
+    const need = (d: V3) => {
+      const z = Math.max(dot3(d, f), 1e-3);
+      return Math.max(Math.abs(dot3(d, u)) / z, Math.abs(dot3(d, r)) / z / aspect);
+    };
+    return { f, craft: need(dP), both: Math.max(need(dP), need(dQ)) };
+  };
+  const tanMax = Math.tan((fovMax * Math.PI) / 360);
+  let k = share,
+    F = fit(k),
+    craftFirst = false;
+  if (F.both * 1.25 > tanMax && F.craft * 1.25 > tanMax) {
+    // (the largest share that keeps the craft within the frame's inner four fifths at the widest field)
+    craftFirst = true;
+    let lo = 0,
+      hi = share;
+    for (let i = 0; i < 24; i++) {
+      const m = (lo + hi) / 2;
+      if (fit(m).craft * 1.25 <= tanMax) lo = m;
+      else hi = m;
+    }
+    k = lo;
+    F = fit(k);
+  }
+  const fov = Math.min(fovMax, Math.max(fovMin, (2 * Math.atan(F.both * 1.25) * 180) / Math.PI));
+  return { target: eye.map((x, i) => x + F.f[i]! * 1000) as V3, fov, share: k, craftFirst };
 }
 /** The look from an eye to a point (both fixed to the Earth [m]): the eye's latitude, longitude [°], height over the ellipsoid [m],
  *  heading and pitch [°]. */
@@ -183,10 +267,14 @@ export class Director {
     newShot: boolean;
     /** the frames drawn again for coming out black */
     blackRetries: number[];
+    /** the frames of a « poi » shot where the craft and the place lay too far apart: the look held the craft first */
+    craftFirst: number[];
   } | null = null;
-  private pending: { at: number; js: string }[] = [];
+  private pending: { at: number; js: string; label?: string }[] = [];
   /** the craft's last place for an orbit (fixed to the Earth [m]), the clock then [s], its velocity [m/s] */
   private lastOwn: { p: number[]; t: number; v: number[] } | null = null;
+  /** the place a « poi » shot frames with the craft (fixed to the Earth [m]) */
+  private poiAt: V3 | null = null;
   /** a program given (`program`): its shots in turn, the last held to the film's end — no playlist after it */
   private programmed = false;
 
@@ -202,6 +290,14 @@ export class Director {
   /** The director's clock [s]: the wall's — a promo film's own while it rolls (one 1/fps step a frame) */
   clock() {
     return this.promo ? this.promo.base + this.promo.frames / this.promo.o.fps : now();
+  }
+
+  /** An action on the promo film's clock (PV2): `js` run in the page when its clock reaches `t` [s from the film's start] — before that frame's
+   *  step, so the frame shows its first effect —, said in the log; a manoeuvre (`__bh.camera.apSet`, a weapon, a light), a change of
+   *  weather or of the hour placed to the frame (Sam, 2 Dec 2026: « une manœuvre simple pendant le plan »). */
+  when(t: number, js: string, label?: string) {
+    if (!this.promo) throw new Error("director: when() in a promo film only (recordPromo first)");
+    this.pending.push({ at: this.promo.base + t, js, label });
   }
 
   /** An action `sec` seconds on (a zoom's end, a view's second half): on the film's clock in a promo film, else the page's own timer. */
@@ -365,12 +461,14 @@ export class Director {
    *  the craft (on its local horizon; in a promo film about where the next step takes it) and set as a cut. */
   private async animate(lead = true) {
     const s = this.current;
-    if (!s || s.kind !== "orbit") return;
+    if (!s || (s.kind !== "orbit" && s.kind !== "poi" && !(s.kind === "tripod" && s.with))) return;
     const u = ease((this.clock() - this.since) / s.hold);
+    // (a tripod's ground read with the craft: the finer tiles arriving raise or lower it)
+    const ground = s.kind === "tripod" ? `__bh.sys.groundAt(${s.lat}, ${s.lon})` : "null";
     const o = await this.page
-      .js<{ p: number[]; v: number[]; fwd: number[]; n: number | null } | null>(
+      .js<{ p: number[]; v: number[]; fwd: number[]; n: number | null; g: number | null } | null>(
         // (the craft's own place: netOwn's — the main camera's origin, the craft's own: the mount's eye is an offset the renderer adds)
-        `(() => { const o = __bh.camera.netOwn(); return o && { p: o.p, v: o.v, fwd: o.fwd, n: __bh.film?.state()?.frames ?? null }; })()`,
+        `(() => { const o = __bh.camera.netOwn(); return o && { p: o.p, v: o.v, fwd: o.fwd, n: __bh.film?.state()?.frames ?? null, g: ${ground} }; })()`,
       )
       .catch(() => null);
     if (!o) return;
@@ -383,6 +481,26 @@ export class Director {
     this.lastOwn = { p: o.p, t, v };
     const ahead = this.promo && lead ? 1 / this.promo.o.fps : 0;
     const P = o.p.map((x, i) => x + v[i]! * ahead) as V3;
+    if (s.kind === "poi" || s.kind === "tripod") {
+      const Q = this.poiAt;
+      if (!Q) return;
+      const eye =
+        s.kind === "poi"
+          ? poiEye(P, Q, at(s.yaw, u) ?? 0, at(s.pitch, u) ?? 6, at(s.dist, u)!)
+          : (geodeticToCart(WGS84_A, WGS84_F, (s.lat * Math.PI) / 180, (s.lon * Math.PI) / 180, (o.g ?? 0) + (s.h ?? 1.7)) as V3);
+      const aspect = this.promo ? this.promo.o.width / this.promo.o.height : 16 / 9;
+      const F = framePair(eye, P, Q, at(s.aim, u) ?? 0.5, aspect, s.fovMin, s.fovMax);
+      if (F.craftFirst && this.promo) {
+        if (!this.promo.craftFirst.length || this.promo.craftFirst.at(-1)! < this.promo.frames)
+          this.say(
+            `poi: the craft and the place too far apart at frame ${this.promo.frames + 1} — the craft held first (share ${F.share.toFixed(2)})`,
+          );
+        if (this.promo.craftFirst.at(-1) !== this.promo.frames + 1) this.promo.craftFirst.push(this.promo.frames + 1);
+      }
+      const look = lookFrom(eye, F.target);
+      await this.page.js(`__bh.film.eye(${look.lat}, ${look.lon}, ${look.h}, ${look.heading}, ${look.pitch}, ${F.fov})`);
+      return;
+    }
     const eye = orbitEye(P, o.fwd as V3, at(s.yaw, u)!, at(s.pitch, u)!, at(s.dist, u)!);
     const look = lookFrom(eye, P);
     await this.page.js(
@@ -574,6 +692,27 @@ export class Director {
       await this.animate();
       return true;
     }
+    if (s.kind === "poi") {
+      // (the place fixed to the Earth: its height over the sea and the geoid's N there — WGS84's — once for the shot; the main camera
+      // aboard, as for an orbit: netOwn's place the craft's)
+      const N = await this.page.js<number>(`__bh.sys.geoid(${s.at.lat}, ${s.at.lon})`).catch(() => 0);
+      this.poiAt = geodeticToCart(WGS84_A, WGS84_F, (s.at.lat * Math.PI) / 180, (s.at.lon * Math.PI) / 180, s.at.h + N) as V3;
+      await this.page.js(`(() => { ${UNLOOK} ${frame}
+        if (__bh.camera.spectating) __bh.spectate(false);
+        __bh.settings.shipMount = "cockpit"; __bh.refresh(); __bh.camera.viewReset(); return true; })()`);
+      await this.animate();
+      return true;
+    }
+    if (s.kind === "tripod" && s.with) {
+      // (the place framed with the craft, fixed to the Earth as a « poi »'s; the main camera aboard: netOwn's place the craft's)
+      const N = await this.page.js<number>(`__bh.sys.geoid(${s.with.lat}, ${s.with.lon})`).catch(() => 0);
+      this.poiAt = geodeticToCart(WGS84_A, WGS84_F, (s.with.lat * Math.PI) / 180, (s.with.lon * Math.PI) / 180, s.with.h + N) as V3;
+      await this.page.js(`(() => { ${UNLOOK} ${frame}
+        if (__bh.camera.spectating) __bh.spectate(false);
+        __bh.settings.shipMount = "cockpit"; __bh.refresh(); __bh.camera.viewReset(); return true; })()`);
+      await this.animate();
+      return true;
+    }
     if (s.kind === "tripod") {
       await this.page.js(`(() => { ${UNLOOK} ${frame}
         __bh.spectate(true); const vc = __bh.camera.viewController();
@@ -686,7 +825,7 @@ export class Director {
           + " body.film-clean ~ * { visibility: hidden !important; }"; document.head.append(st); }
       document.body.classList.add("film-clean");
       __bh.refresh(); __bh.film.start({ fps: ${P.fps}, shutter: ${P.shutter} }); return true; })()`);
-    this.promo = { o: P, frames: 0, base: now(), dataWaits: [], renderMs: [], newShot: true, blackRetries: [] };
+    this.promo = { o: P, frames: 0, base: now(), dataWaits: [], renderMs: [], newShot: true, blackRetries: [], craftFirst: [] };
     this.film = { dir, frames: [], off: () => {} };
     this.say(
       `🎬 promo film → ${dir}: ${P.width}×${P.height} at ${P.fps} i/s, raster ×${P.scale}, every pixel, shutter ${P.shutter * 360}°`,
@@ -742,7 +881,10 @@ export class Director {
     const P = this.promo;
     const cdp = this.page.cdp;
     if (!P || !this.film || !cdp) throw new Error("frame(): no promo film started (recordPromo)");
-    for (const a of this.pending.filter((x) => x.at <= this.clock() + 1e-6)) await this.page.js(`(() => { ${a.js} ; return true; })()`);
+    for (const a of this.pending.filter((x) => x.at <= this.clock() + 1e-6)) {
+      if (a.label) this.say(`🎬 cue at ${(this.clock() - (this.promo?.base ?? 0)).toFixed(2)} s → ${a.label}`);
+      await this.page.js(`(() => { ${a.js} ; return true; })()`);
+    }
     this.pending = this.pending.filter((x) => x.at > this.clock() + 1e-6);
     // (the eye where the craft is now while frames are drawn over the scene as it stands — the data waited for —, then placed for the
     // step about to be drawn just before it: the frames drawn in between with the eye a step ahead of a craft not yet moved made the
@@ -776,7 +918,8 @@ export class Director {
       if (c?.kind === "tripod") {
         c.h = (c.h ?? 1.7) + 10;
         this.say(`🎬 ⚠ the tripod raised to ${c.h} m over the ground`);
-        await this.page.js(`__bh.film.tripod(${c.lat}, ${c.lon}, ${c.h})`);
+        if (c.with) await this.animate(false);
+        else await this.page.js(`__bh.film.tripod(${c.lat}, ${c.lon}, ${c.h})`);
       }
       const c0 = await this.page.js<number>(`__bh.film.converge(2)`);
       const t1 = now();
@@ -897,7 +1040,7 @@ export class Director {
     const ms = [...P.renderMs].sort((a, b) => a - b);
     writeFileSync(
       join(F.dir, "cuts.json"),
-      `${JSON.stringify({ fps: P.o.fps, size: [P.o.width, P.o.height], frames: P.frames, cuts: this.cuts, dataWaits: P.dataWaits, blackRetries: P.blackRetries, renderMs: { median: ms[ms.length >> 1] ?? null, p95: ms[Math.floor(ms.length * 0.95)] ?? null, max: ms.at(-1) ?? null } }, null, 1)}\n`,
+      `${JSON.stringify({ fps: P.o.fps, size: [P.o.width, P.o.height], frames: P.frames, cuts: this.cuts, dataWaits: P.dataWaits, blackRetries: P.blackRetries, craftFirst: P.craftFirst, renderMs: { median: ms[ms.length >> 1] ?? null, p95: ms[Math.floor(ms.length * 0.95)] ?? null, max: ms.at(-1) ?? null } }, null, 1)}\n`,
     );
     if (P.frames < 2) return null;
     const out = join(F.dir, "film.mp4");
