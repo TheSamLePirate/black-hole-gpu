@@ -204,7 +204,13 @@ export interface BhContext {
   /** the loop's film hold (main.ts): on, a frame drawn only while n > 0 (__bh.film) */
   filmHold: { on: boolean; n: number; dt: number };
   /** the free camera set at a place as a cut (__bh.film.eye): height over the ellipsoid [m], heading and pitch [°], field [°] */
-  filmEye(lat: number, lon: number, hM: number, heading: number, pitch: number, fov?: number): boolean;
+  filmEye(lat: number, lon: number, hM: number, heading: number, pitch: number, fov?: number, roll?: number): boolean;
+  /** the craft a film can follow beyond the pilot's (main.ts: the traffic, the ships, the wingmen, a fight's aircraft and missiles):
+   *  their places, velocities [m/s] and axes in ECEF metres, at the simulation's step */
+  filmSubjects(): Map<
+    string,
+    { p: readonly number[]; v: readonly number[]; fwd: readonly number[]; up: readonly number[]; len: number; name: string }
+  >;
   /** what holds the flight's step this frame (game/session.ts), null when it runs */
   held(): "frozen" | "paused" | "gpu" | "render" | "replay" | null;
   /** this frame's view pose, frozen (game/view-pose.ts), null before the first frame */
@@ -827,7 +833,7 @@ export function installBh(c: BhContext) {
           if (t.standIns > 0) why.push(`${t.standIns} tiles failed, drawn from their parent's`);
           const s = renderer.earthScenery?.stats?.() as { status?: string; quick?: boolean } | undefined;
           if (s && (s.status !== "ready" || s.quick)) why.push(`near scene ${s.status}${s.quick ? " (quick)" : ""}`);
-          if (renderer.earthScenery?.pending) why.push("near scene pending");
+          if (renderer.earthScenery?.pending) why.push(`near scene pending: ${renderer.earthScenery.pendingWhy()}`);
           const p = cellPool().stats();
           if (p.queued || p.running || p.beyond) why.push(`cells: ${p.queued} queued, ${p.running} running, ${p.beyond} past the bound`);
           // (the streets' cells — J8-L —, when asked)
@@ -1266,8 +1272,43 @@ export function installBh(c: BhContext) {
         },
         /** The free camera set at a place as a cut, each frame if wanted (the director's orbits and framings — PV1, PV2): latitude,
          *  longitude [°, WGS84], height over the ellipsoid [m], heading and pitch [°], field [°] */
-        eye: (lat: number, lon: number, hM: number, heading: number, pitch: number, fov?: number) =>
-          c.filmEye(lat, lon, hM, heading, pitch, fov),
+        eye: (lat: number, lon: number, hM: number, heading: number, pitch: number, fov?: number, roll = 0) =>
+          c.filmEye(lat, lon, hM, heading, pitch, fov, roll),
+        /** A film's subject (PV4: the director's shots about any craft): `self` the pilot's, `wing:<k>`, `cbt:<id>`, `msl:<id>`,
+         *  `trf:`/`ais:` …, or `msl:last` the newest missile in flight, `cbt:first` the fight's first aircraft alive — its id, place,
+         *  velocity [m/s], axes (ECEF metres), length [m]; null: none such now */
+        subject: (id: string) => {
+          if (id === "self") {
+            const o = c.camera.netOwn();
+            return o ? { id, p: [...o.p], v: [...o.v], fwd: [...o.fwd], up: [...o.up], len: 16 } : null;
+          }
+          // (a carrier at sea — `cv:<i>`, the i-th spawned —: its middle at the waterline, its bow, its deck's normal)
+          if (id.startsWith("cv:")) {
+            const k = c.camera.carrierNow()[Number(id.slice(3))];
+            if (!k) return null;
+            const len = k.sp.kind === "ford" ? 333 : k.sp.kind === "cdg" ? 261 : k.sp.kind === "kiev" ? 273 : 210;
+            return { id, p: [...k.P.p], v: [...k.P.v], fwd: [...k.P.bow], up: [...k.P.up], len };
+          }
+          const m = c.filmSubjects();
+          let key = id;
+          if (id === "msl:last") {
+            const ids = [...m.keys()].filter((k) => k.startsWith("msl:")).sort((a, b) => Number(a.slice(4)) - Number(b.slice(4)));
+            key = ids.at(-1) ?? "";
+          } else if (id === "cbt:first") {
+            const W = c.camera.combat?.status === "run" ? c.camera.combat.world : null;
+            const q = W?.targets.find((x) => x.alive && x.peer === undefined && (x.kind === "fighter" || x.kind === "drone"));
+            key = q ? `cbt:${q.id}` : "";
+          }
+          const s = m.get(key);
+          return s ? { id: key, p: [...s.p], v: [...s.v], fwd: [...s.fwd], up: [...s.up], len: s.len } : null;
+        },
+        /** The lens's focus on a distance [m] (the depth of field on, its aperture `aperture` × 3 % of the height); 0: autofocus */
+        focus: (m: number, aperture?: number) => {
+          c.settings.dof = true;
+          c.settings.dofFocus = m > 0 ? m / M_METRES : 0;
+          if (aperture !== undefined) c.settings.dofAperture = aperture;
+          return true;
+        },
         /** A tripod for the free camera's tower view (its subject the craft filmed): set down at a place, `h` metres over its ground —
          *  WGS84, the relief there —, kept there (PLAN-VIDEOS-PROMO PV1: a ground camera the craft passes) */
         tripod: (lat: number, lon: number, h = 1.7) => {

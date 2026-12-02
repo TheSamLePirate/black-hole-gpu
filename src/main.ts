@@ -2841,6 +2841,12 @@ async function main() {
     touch();
     return null;
   }
+  /** (a film's subjects — __bh.film.subject, PLAN-VIDEOS-PROMO PV4 —: the craft followed below, their places in ECEF metres, at the
+   *  simulation's step) */
+  let subjectsEcef: () => Map<
+    string,
+    { p: readonly number[]; v: readonly number[]; fwd: readonly number[]; up: readonly number[]; len: number; name: string }
+  > = () => new Map();
   // the craft one can follow with the camera beyond the fleet (PLAN-CAMERA-AAA CAM8): the traffic's airliners, the
   // ships at sea, the wingmen — those near now, their places from the Earth's axes (ECEF metres) into the home frame
   {
@@ -2862,7 +2868,10 @@ async function main() {
           if (q.peer !== undefined || q.proxy) continue;
           // (the ground's units and the ships too — W7's films: the convoys, the guns, the frigates —, on the relief, a wreck while it burns)
           const air = q.kind === "fighter" || q.kind === "drone" || q.kind === "airliner";
-          if (air ? !q.alive : !q.alive && CW.t - q.diedAt > 60) continue;
+          // (an aircraft shot down: its wreck while it falls, burning, to the ground or the sea — PLAN-VIDEOS-PROMO PV4: the burst
+          // filmed, then the wreck spinning down; gone once crashed)
+          const falling = !!q.wreck && Number.isNaN(q.wreck.crashedAt);
+          if (air ? !q.alive && !falling : !q.alive && CW.t - q.diedAt > 60) continue;
           if (!air) {
             m.set(`cbt:${q.id}`, {
               p: CW.earthOf(q.kind === "ship" ? q.p : [q.p[0], q.p[1], CW.groundExact(q.p[0], q.p[1])]),
@@ -2914,6 +2923,7 @@ async function main() {
       if (cache.at !== f) cache = { at: f, m: now() };
       return cache;
     };
+    subjectsEcef = () => fresh().m;
     craftSubjects.list = () => [...fresh().m.keys()] as Target[];
     craftSubjects.name = (id) => fresh().m.get(String(id))?.name ?? String(id);
     craftSubjects.state = (id, t) => {
@@ -9363,7 +9373,8 @@ async function main() {
     // (a film's eye — __bh.film.eye, PLAN-VIDEOS-PROMO PV1 —: the free camera set at a place each frame as a cut — its height over the
     // ellipsoid, its heading and pitch —, no subject to take it over, no rig easing it: the director's orbits and framings computed
     // about the craft and placed exactly)
-    filmEye: (lat: number, lon: number, hM: number, heading: number, pitch: number, fov?: number) => {
+    filmSubjects: () => subjectsEcef(),
+    filmEye: (lat: number, lon: number, hM: number, heading: number, pitch: number, fov?: number, roll = 0) => {
       if (!camera.spectating) {
         setSpectator(true);
         if (!camera.spectating) return false;
@@ -9377,7 +9388,12 @@ async function main() {
       const v = bodyView(time, { body: "earth", at: [lat, lon], altKm: hM / 1e3, heading });
       const a = (pitch * Math.PI) / 180;
       const fwd = v.fwd.map((f, i) => f * Math.cos(a) + v.up[i]! * Math.sin(a)) as Vec3;
-      const up = v.up.map((u, i) => u * Math.cos(a) - v.fwd[i]! * Math.sin(a)) as Vec3;
+      const up0 = v.up.map((u, i) => u * Math.cos(a) - v.fwd[i]! * Math.sin(a)) as Vec3;
+      // (rolled about the look: `roll` [°], positive the camera banked right — as a craft in a right turn: the horizon rising on the
+      // right of the picture)
+      const r = (roll * Math.PI) / 180;
+      const right = [fwd[1]! * up0[2]! - fwd[2]! * up0[1]!, fwd[2]! * up0[0]! - fwd[0]! * up0[2]!, fwd[0]! * up0[1]! - fwd[1]! * up0[0]!];
+      const up = up0.map((u, i) => u * Math.cos(r) + right[i]! * Math.sin(r)) as Vec3;
       vc.s.target = "earth";
       // (nothing of the view's own left to move it after the placing: a turn under way, a drag's momentum, the roll's levelling)
       vc.rig.turn = null;

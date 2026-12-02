@@ -2012,13 +2012,50 @@ function contrailsFrame(this: CameraController): { data: Float32Array<ArrayBuffe
       }
       if (!q.ai) continue;
       const crashed = q.wreck && !Number.isNaN(q.wreck.crashedAt) ? CB.world.t - q.wreck.crashedAt : null;
+      // (shot down — PLAN-VIDEOS-PROMO, Sam 2 Dec 2026: « une explosion, des effets, des fumées » —: its burning fuel's black smoke
+      // (kind 10) from its tail as it falls and in the column where it crashed — the white (kind 4) before was lost against an evening
+      // sky at 2 km —; its first 2.5 s the explosion's debris, eight sources thrown out from where it blew up and carried on by its
+      // speed, braking, dropping — their trails the burst's black and white streaks)
+      const W = q.wreck;
+      const dead = q.alive ? null : CB.world.t - q.diedAt;
+      // (an aircraft's smoke placed as the missiles' — the world's globe mapping, `earthOf`, through the home frame —: by `at`'s east,
+      // north, up rebuilt by hand its points were drawn far off the wreck — run 7 of promo-combat, 2 Dec 2026: 480 black segments
+      // handed to the renderer, none seen by the wreck —, the AI's trails' own mistake of 1 Dec)
+      const atA = (w: [number, number, number]): Vec3 => ecefHere(CB.world.earthOf(w)) ?? at(w);
+      if (W?.at && dead !== null && dead < 2.5) {
+        const v0 = W.v0 ?? [0, 0, 0];
+        const on = 0.45 * (1 - Math.exp(-dead / 0.45));
+        const out = 28 * (1 - Math.exp(-dead / 0.35));
+        for (let k = 0; k < 8; k++) {
+          const a = (k / 8) * 2 * Math.PI + q.id;
+          const el = 0.9 * Math.sin(k * 2.7 + q.id);
+          const dir = [Math.cos(a) * Math.cos(el), Math.sin(a) * Math.cos(el), Math.sin(el)];
+          src.push({
+            key: `ax${q.id}:${k}`,
+            p: atA([
+              W.at[0] + v0[0] * on + dir[0]! * out,
+              W.at[1] + v0[1] * on + dir[1]! * out,
+              W.at[2] + v0[2] * on + dir[2]! * out - 4.9 * dead * dead,
+            ]),
+            kind: k % 2 ? 10 : 4,
+            str: 1,
+          });
+        }
+      }
       if (crashed !== null) {
-        if (crashed < 45) src.push({ key: `c${q.id}`, p: at([q.p[0], q.p[1], q.p[2] + Math.min(crashed * 7, 260)]), kind: 4, str: 1 });
+        if (crashed < 45)
+          src.push({ key: `c${q.id}`, p: atA([q.p[0], q.p[1], q.p[2] + Math.min(crashed * 7, 260)]), kind: W?.at ? 10 : 4, str: 1 });
       } else if (!q.alive) {
-        if (q.wreck || CB.world.t - q.diedAt < 20) src.push({ key: `w${q.id}`, p: at(q.p), kind: 4, str: 1 });
+        if (q.wreck || CB.world.t - q.diedAt < 20)
+          src.push({
+            key: `w${q.id}`,
+            p: atA([q.p[0] - q.fwd[0] * 6, q.p[1] - q.fwd[1] * 6, q.p[2] - q.fwd[2] * 6]),
+            kind: W?.at ? 10 : 4,
+            str: 1,
+          });
       } else {
         const dmg = CB.world.damageOf(q);
-        if (dmg > 0.15) src.push({ key: `w${q.id}`, p: at(q.p), kind: 4, str: 0.25 + 0.5 * dmg });
+        if (dmg > 0.15) src.push({ key: `w${q.id}`, p: atA(q.p), kind: 4, str: 0.25 + 0.5 * dmg });
       }
     }
   }

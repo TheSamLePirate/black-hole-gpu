@@ -36,8 +36,11 @@ export interface DirectorPage {
 }
 
 export type CineShot = "chase" | "orbit" | "pass" | "tracking" | "auto";
-/** A shot: the craft flown by one of its views, or another craft by the free camera. `hold` [s]. */
-export type Shot =
+/** A shot: the craft flown by one of its views, or another craft by the free camera. `hold` [s]. `preroll` [s]: the flight played
+ *  unseen at its cut (the film's `prerollS` by default) — 0 for a cut on an event (a missile's launch, its burst): none of it skipped,
+ *  two frames drawn over the scene as it stands instead (the temporal history and the motion blur's last pose primed). */
+export type Shot = ShotKind & { preroll?: number };
+type ShotKind =
   | { kind: "own"; mount: "director"; cine: CineShot; hold: number; label: string }
   | { kind: "own"; mount: "cockpit" | "chase"; hold: number; label: string }
   | { kind: "own"; mount: "around"; yaw: number; pitch: number; dist: number; hold: number; label: string }
@@ -58,11 +61,72 @@ export type Shot =
    *  lens pushed in from `from` to `fov` [°] (an animated zoom) */
   | { kind: "group"; targets: string[]; yaw: number; pitch: number; zoom?: number; fov: number; from?: number; hold: number; label: string }
   /** the pilot's seat, the head a little down — the HUD (its symbology, the sight), the instruments, the canopy's frame in the shot */
-  | { kind: "cockpit"; yaw: number; pitch: number; fov: number; hold: number; label: string }
+  /** (PV4) each of yaw, pitch, field may move over the shot (from → to, eased): the pilot's head turned to the instruments, to the
+   *  HUD, to a wingman through the canopy */
+  | { kind: "cockpit"; yaw: Range; pitch: Range; fov: Range; hold: number; label: string }
+  /** (PV4) a chase behind any subject (`about`: `self`, `wing:k`, `cbt:<id>` / `cbt:first`, `msl:<id>` / `msl:last` — resolved at the
+   *  cut and kept: a missile that bursts leaves the eye on its burst): `back` [m] behind it, `up` [m] over it, `side` [m] to its right,
+   *  in its axes — the picture's horizon taking `bank` (0…1, 0.35) of its roll —, the eye lagging on a spring of `lag` [s] (0.35: it
+   *  swings out in the turns, the speed shown), the look `ahead` [m] in front of it, shaken by `shake` [°] (grows with its speed and
+   *  its load); `focus`: the lens's focus on it (depth of field) */
+  | {
+      kind: "chase";
+      about?: string;
+      back: Range;
+      up: Range;
+      side?: Range;
+      fov?: Range;
+      bank?: number;
+      lag?: number;
+      ahead?: number;
+      shake?: number;
+      focus?: boolean;
+      hold: number;
+      label: string;
+    }
+  /** (PV4) a fly-by: an eye fixed `lead` seconds ahead of the subject on its path (straight on from its velocity at the cut), `side` [m]
+   *  to the path's right (negative: its left), `up` [m] over the path — or, with `ground`, that many metres over the ground or the sea
+   *  under it —, turning to hold it as it comes, passes and goes; the field `fov` [°], or `frame`: the subject's length held at that
+   *  share of the picture's height (a lens zooming with the distance, between 4 and 70°) */
+  | {
+      kind: "flyby";
+      about?: string;
+      lead: number;
+      side: number;
+      up: number;
+      ground?: boolean;
+      fov?: Range;
+      frame?: number;
+      shake?: number;
+      focus?: boolean;
+      hold: number;
+      label: string;
+    }
+  /** (PV4) a tracking shot: the eye flies beside the subject at its speed on its level heading — `side` [m] to its right, `up` [m] over
+   *  it, `along` [m] ahead of it (negative: behind) — each moving over the shot (a slide from its tail to its nose, an overtaking), the
+   *  horizon level, the spring `lag` [s] (0.25) on the offsets */
+  /** `look`: another subject the eye turns to (an id, as `about`) — the eye then rides with `about` and films that one: a camera on a
+   *  carrier's deck (`about: "cv:0"`) on the jet its catapult fires; with `frame`, that subject's length held at that share of the
+   *  picture's height */
+  | {
+      kind: "track";
+      about?: string;
+      look?: string;
+      frame?: number;
+      side: Range;
+      up: Range;
+      along: Range;
+      fov?: Range;
+      lag?: number;
+      shake?: number;
+      focus?: boolean;
+      hold: number;
+      label: string;
+    }
   /** about the craft flown, the orbit moving over the shot — each value from → to, eased in and out (PLAN-VIDEOS-PROMO PV1): a crane
    *  up, a slow push in, a reveal round it. The free camera placed each frame by the director (`__bh.film.eye`) on the craft's local
    *  horizon — level when it banks —: yaw [°] (0 behind it, 90 its right, 180 ahead), pitch [°] over its horizon, distance [m], field [°] */
-  | { kind: "orbit"; yaw: Range; pitch: Range; dist: Range; fov?: Range; hold: number; label: string }
+  | { kind: "orbit"; about?: string; yaw: Range; pitch: Range; dist: Range; fov?: Range; focus?: boolean; hold: number; label: string }
   /** a camera set down on the ground at a place (its height over the ground [m]), its lens on the craft flown — or `target` — as it
    *  passes: the free camera's tower, kept there (PV1) */
   /** With `with` (PV2), a place framed with the craft from the tripod (its height `h` over the sea [m]): the director's eye fixed there
@@ -87,9 +151,12 @@ export type Shot =
    *  both (`fovMin`…`fovMax` [°], vertical: 20…60). The place's height `h` over the sea [m] (the geoid's N added: WGS84). Too far
    *  apart for `fovMax`, the craft is held first (`framePair`). A negative pitch sets the craft against the sky: level with the eye
    *  it lies on the horizon's land and blends in (Sam, 2 Dec 2026, a side shot at 75° of field). */
+  /** (PV4) `at` another subject (an id, as `about`): two craft framed together, both moving — the fighter and its prey, the missile and
+   *  its target; `about` the one the eye is behind (the pilot's craft by default) */
   | {
       kind: "poi";
-      at: { lat: number; lon: number; h: number };
+      about?: string;
+      at: { lat: number; lon: number; h: number } | string;
       yaw?: Range;
       pitch?: Range;
       dist: Range;
@@ -192,6 +259,78 @@ export function lookFrom(eye: V3, target: V3) {
     pitch: (Math.asin(Math.max(-1, Math.min(1, dot3(d, U)))) * 180) / Math.PI,
   };
 }
+const cross3 = (a: readonly number[], b: readonly number[]): V3 => [
+  a[1]! * b[2]! - a[2]! * b[1]!,
+  a[2]! * b[0]! - a[0]! * b[2]!,
+  a[0]! * b[1]! - a[1]! * b[0]!,
+];
+/** `a` less its part along the unit `d`, made unit (null when nothing is left: `a` along `d`) */
+const across = (a: readonly number[], d: readonly number[]): V3 | null => {
+  const k = dot3(a, d);
+  const x = [a[0]! - d[0]! * k, a[1]! - d[1]! * k, a[2]! - d[2]! * k];
+  return Math.hypot(x[0]!, x[1]!, x[2]!) < 1e-6 ? null : norm3(x);
+};
+/** A chase's eye (PV4) about a subject at P [m, fixed to the Earth], its nose `fwd` and its up `up`: `back` metres behind it, `up` over
+ *  it, `side` to its right, in axes whose up is taken `bank` of the way from the level (the local vertical, square to its nose) to its
+ *  own; the look `ahead` metres in front of it. The eye, the look's target, the picture's up. */
+export function chaseEye(
+  P: V3,
+  fwd: readonly number[],
+  upC: readonly number[],
+  o: { back: number; up: number; side?: number; bank?: number; ahead?: number },
+) {
+  const { U } = enuAt(P);
+  const f = norm3(fwd);
+  const uC = across(upC, f) ?? U;
+  const uL = across(U, f) ?? uC;
+  const b = o.bank ?? 0.35;
+  const u = norm3(uL.map((x, i) => x * (1 - b) + uC[i]! * b));
+  const r = cross3(f, u);
+  const side = o.side ?? 0;
+  const eye = [0, 1, 2].map((i) => P[i]! - f[i]! * o.back + u[i]! * o.up + r[i]! * side) as V3;
+  const target = [0, 1, 2].map((i) => P[i]! + f[i]! * (o.ahead ?? 0)) as V3;
+  return { eye, target, up: u };
+}
+/** The roll [°] that turns a look's level picture until its up lies along `up` (positive: the camera banked right — `__bh.film.eye`'s) */
+export function rollFor(eye: V3, target: V3, up: readonly number[]): number {
+  const d = norm3(target.map((x, i) => x - eye[i]!));
+  const { U } = enuAt(eye);
+  const uL = across(U, d);
+  const u = across(up, d);
+  if (!uL || !u) return 0;
+  const right = cross3(d, uL);
+  return (Math.atan2(dot3(u, right), dot3(u, uL)) * 180) / Math.PI;
+}
+/** The level heading of a velocity (or a nose) at P: its part along the local horizon, unit; the right hand on that horizon */
+function levelAxes(P: V3, dir: readonly number[]) {
+  const { U } = enuAt(P);
+  const h = across(dir, U) ?? norm3(dir);
+  return { h, r: cross3(h, U), U };
+}
+/** A fly-by's eye (PV4): `lead` seconds on along the velocity `v` [m/s] from P, `side` metres to the path's right on the level, `up`
+ *  over it. (The place under it then, to set it over the ground: the caller's.) */
+export function flybyEye(P: V3, v: readonly number[], lead: number, side: number, up: number): V3 {
+  const { r, U } = levelAxes(P, v);
+  return [0, 1, 2].map((i) => P[i]! + v[i]! * lead + r[i]! * side + U[i]! * up) as V3;
+}
+/** A tracking shot's eye (PV4): beside a subject at P on its level heading (`dir`: its velocity, or its nose): `side` metres to its
+ *  right, `up` over it, `along` ahead of it. */
+export function trackEye(P: V3, dir: readonly number[], side: number, up: number, along: number): V3 {
+  const { h, r, U } = levelAxes(P, dir);
+  return [0, 1, 2].map((i) => P[i]! + r[i]! * side + U[i]! * up + h[i]! * along) as V3;
+}
+/** The vertical field [°] that holds a subject `len` metres long at `dist` metres as `share` of the picture's height (4…70°) */
+export function lensFor(len: number, dist: number, share: number): number {
+  const a = 2 * Math.atan(len / 2 / Math.max(dist, 1));
+  return Math.min(70, Math.max(4, (a / Math.max(share, 0.01)) * (180 / Math.PI)));
+}
+/** A hand-held camera's shake at time t [s]: heading, pitch, roll [°] for an amplitude `amp` [°] — sums of sines at unrelated
+ *  frequencies (a few hertz and less): deterministic, the same film twice the same */
+export function shakeAt(t: number, amp: number): [number, number, number] {
+  const n = (a: number, b: number, c: number, p: number) =>
+    (Math.sin(t * a + p) * 0.5 + Math.sin(t * b + 2 * p) * 0.3 + Math.sin(t * c + 3 * p) * 0.2) * amp;
+  return [n(5.3, 11.7, 23.1, 0.3), n(4.1, 13.3, 19.7, 1.7), 0.5 * n(3.7, 9.1, 17.3, 2.9)];
+}
 /** eased in and out (a smoothstep): a camera move starts and ends at rest */
 const ease = (u: number) => {
   const x = Math.min(1, Math.max(0, u));
@@ -216,7 +355,10 @@ export interface PromoOptions {
   /** the frame's size [px] (1920×1080; 1280×720) */
   width?: number;
   height?: number;
-  /** waited at most for the scene's data before a frame [s] (the first frame of a shot: `shotDataS`) */
+  /** waited at most for the scene's data before a frame [s] (the first frame of a shot: `shotDataS`) — 0: none waited for, what is
+   *  missing at a shot's first frame only said (`dataWaits[].skipped`). By default 0 for the tests' films, 60 / 120 s for the real
+   *  ones (PROMO_FULL=1) or PROMO_WAIT=1 (Sam, 2 Dec 2026: « tant qu'on teste, on peut se permettre de ne plus attendre le chargement
+   *  des données pour aller plus vite ») */
   dataS?: number;
   shotDataS?: number;
   /** the film's shutter: a share of each frame's motion (0.5: 180°) */
@@ -244,6 +386,8 @@ const now = () => performance.now() / 1000;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 /** a promo frame's wait for what the shot already gave up on [s] (PromoOptions.dataS's cap waited once, not at every frame) */
 const GAVE_UP_S = 3;
+/** the scene's data waited for before the frames (PromoOptions.dataS): the real films' (PROMO_FULL=1), or asked (PROMO_WAIT=1) */
+const PROMO_WAITS = process.env.PROMO_FULL === "1" || process.env.PROMO_WAIT === "1";
 
 /** The look and lens a « look » shot set, given back — the field the page had, the look free, its target — before any other view. */
 const UNLOOK = `if (window.__filmLook) { const vc = __bh.camera.viewController(); vc.setLookAt(false); __bh.camera.setFov(window.__filmLook.fov);
@@ -267,7 +411,7 @@ export class Director {
     o: Required<PromoOptions>;
     frames: number;
     base: number;
-    dataWaits: { frame: number; s: number; why: string[]; gaveUp: boolean; tiles?: string[] }[];
+    dataWaits: { frame: number; s: number; why: string[]; gaveUp: boolean; tiles?: string[]; skipped?: boolean }[];
     /** what the shot's last give-up still waited for (null: none since its cut): the same still missing, the next frames wait
      *  `GAVE_UP_S` alone, not the full cap again */
     gaveUp: string | null;
@@ -280,7 +424,15 @@ export class Director {
   } | null = null;
   private pending: { at: number; js: string; label?: string }[] = [];
   /** the craft's last place for an orbit (fixed to the Earth [m]), the clock then [s], its velocity [m/s] */
-  private lastOwn: { p: number[]; t: number; v: number[] } | null = null;
+  private poses = new Map<string, { p: number[]; fwd: number[]; up: number[]; len: number; t: number; v: number[] }>();
+  /** the computed shot's subject, resolved at its cut (`msl:last` → that missile: kept to its burst) */
+  private about = "self";
+  /** a chase's or a track's eye's offset from its subject now, on its spring (null: set at the next frame) */
+  private offset: V3 | null = null;
+  /** a fly-by's eye, fixed at its cut */
+  private flyAt: V3 | null = null;
+  /** the subject's last velocity (a shake's load) */
+  private lastV: number[] | null = null;
   /** the place a « poi » shot frames with the craft (fixed to the Earth [m]) */
   private poiAt: V3 | null = null;
   /** a program given (`program`): its shots in turn, the last held to the film's end — no playlist after it */
@@ -465,32 +617,131 @@ export class Director {
     await this.next("program");
   }
 
-  /** The shot's moves at this moment of it — an orbit's angles, distance, field, eased from → to over its hold —: the eye computed about
-   *  the craft (on its local horizon; in a promo film about where the next step takes it) and set as a cut. */
-  private async animate(lead = true) {
-    const s = this.current;
-    if (!s || (s.kind !== "orbit" && s.kind !== "poi" && !(s.kind === "tripod" && s.with))) return;
-    const u = ease((this.clock() - this.since) / s.hold);
-    // (a tripod's ground read with the craft: the finer tiles arriving raise or lower it)
-    const ground = s.kind === "tripod" ? `__bh.sys.groundAt(${s.lat}, ${s.lon})` : "null";
+  /** A subject's pose now (PV4: `self` — netOwn's, the main camera's origin, the craft's own: the mount's eye is an offset the renderer
+   *  adds —, or any id `__bh.film.subject` knows), with the film's step count; its velocity [m/s] from its last places on the film's
+   *  clock (netOwn's own `v` is not on that scale — with it the jet ran a step ahead of the aim, 2 Dec 2026). Gone (a missile burst, a
+   *  craft shot down): its last pose, still — the eye stays on where it was. */
+  private async pose(id: string, extra = "null") {
     const o = await this.page
-      .js<{ p: number[]; v: number[]; fwd: number[]; n: number | null; g: number | null } | null>(
-        // (the craft's own place: netOwn's — the main camera's origin, the craft's own: the mount's eye is an offset the renderer adds)
-        `(() => { const o = __bh.camera.netOwn(); return o && { p: o.p, v: o.v, fwd: o.fwd, n: __bh.film?.state()?.frames ?? null, g: ${ground} }; })()`,
-      )
+      .js<{
+        s: { p: number[]; v?: number[] | null; fwd: number[]; up: number[]; len: number } | null;
+        n: number | null;
+        g: number | null;
+      } | null>(`(() => ({ s: __bh.film.subject(${JSON.stringify(id)}), n: __bh.film?.state()?.frames ?? null, g: ${extra} }))()`)
       .catch(() => null);
-    if (!o) return;
-    // (aimed where the next step takes it — the frame drawn after it —: its velocity from its last places, metres a second; netOwn's
-    // own `v` is not on that scale — with it the jet ran a step ahead of the aim, off the centre, 2 Dec 2026)
+    if (!o) return null;
     // (the flight's time: the page's film steps — pre-rolls counted, which the director's clock leaves out —, else the wall's)
     const t = this.promo && o.n !== null ? o.n / this.promo.o.fps : now();
-    const L = this.lastOwn;
-    const v = L && t - L.t > 1e-6 && t - L.t < 0.5 ? o.p.map((x, i) => (x - L.p[i]!) / (t - L.t)) : (L?.v ?? [0, 0, 0]);
-    this.lastOwn = { p: o.p, t, v };
-    const ahead = this.promo && lead ? 1 / this.promo.o.fps : 0;
-    const P = o.p.map((x, i) => x + v[i]! * ahead) as V3;
+    const L = this.poses.get(id);
+    if (!o.s) return L ? { ...L, v: [0, 0, 0], gone: true, g: o.g, t } : null;
+    // (from the last two samples; else the game's own velocity — a shot's first frame about a subject no shot sampled before: the
+    // runway's fly-by set its eye with none, on the jet itself, 2 Dec 2026 —, else the last known)
+    const v =
+      L && t - L.t > 1e-6 && t - L.t < 0.5
+        ? o.s.p.map((x, i) => (x - L.p[i]!) / (t - L.t))
+        : ((o.s.v?.length === 3 ? o.s.v : null) ?? L?.v ?? [0, 0, 0]);
+    const P = { p: o.s.p, fwd: o.s.fwd, up: o.s.up, len: o.s.len, t, v };
+    this.poses.set(id, P);
+    return { ...P, gone: false, g: o.g };
+  }
+
+  /** The shot's moves at this moment of it — an orbit's angles, distance, field, eased from → to over its hold; a chase's spring; a
+   *  fly-by's turning eye —: the eye computed about its subject (in a promo film about where the next step takes it) and set as a cut. */
+  private async animate(lead = true) {
+    const s = this.current;
+    if (!s) return;
+    const u = ease((this.clock() - this.since) / s.hold);
+    if (s.kind === "cockpit") {
+      if (typeof s.yaw === "number" && typeof s.pitch === "number" && typeof s.fov === "number") return;
+      await this.page.js(
+        `(() => { if (__bh.settings.shipMount === "cockpit" && !__bh.camera.spectating) { __bh.camera.setLook(${at(s.yaw, u)}, ${at(s.pitch, u)}); __bh.camera.setFov(${at(s.fov, u)}); } return true; })()`,
+      );
+      return;
+    }
+    const computed = s.kind === "orbit" || s.kind === "poi" || s.kind === "chase" || s.kind === "flyby" || s.kind === "track";
+    if (!computed && !(s.kind === "tripod" && s.with)) return;
+    const id = s.kind === "tripod" ? "self" : this.about;
+    // (a tripod's ground read with the craft: the finer tiles arriving raise or lower it)
+    const o = await this.pose(id, s.kind === "tripod" ? `__bh.sys.groundAt(${s.lat}, ${s.lon})` : "null");
+    if (!o) return;
+    const ahead = this.promo && lead && !o.gone ? 1 / this.promo.o.fps : 0;
+    const P = o.p.map((x, i) => x + o.v[i]! * ahead) as V3;
+    const dt = this.promo ? 1 / this.promo.o.fps : 0.04;
+    const shake = (amp: number | undefined) => {
+      if (!amp) return [0, 0, 0] as const;
+      // (more at speed and under load: the air's buffet — its speed [m/s] and its acceleration from its last velocities)
+      const sp = Math.hypot(o.v[0]!, o.v[1]!, o.v[2]!);
+      const A = this.lastV ? Math.hypot(...o.v.map((x, i) => x - this.lastV![i]!)) / dt / 9.81 : 0;
+      this.lastV = o.v;
+      return shakeAt(o.t, amp * (0.4 + Math.min(sp, 400) / 400 + Math.min(A, 9) / 9));
+    };
+    const set = async (eye: V3, target: V3, fov: number | undefined, up?: readonly number[], amp?: number, subject: V3 = P) => {
+      const look = lookFrom(eye, target);
+      const [dh, dp, dr] = shake(amp);
+      const roll = (up ? rollFor(eye, target, up) : 0) + dr;
+      if ("focus" in s && s.focus) await this.page.js(`__bh.film.focus(${Math.hypot(...subject.map((x, i) => x - eye[i]!))})`);
+      await this.page.js(
+        `__bh.film.eye(${look.lat}, ${look.lon}, ${look.h}, ${look.heading + dh}, ${look.pitch + dp}, ${fov ?? "undefined"}, ${roll})`,
+      );
+    };
+    // (a spring on the eye's offset from its subject, on the film's clock: a cut sets it where it is asked)
+    const spring = (want: V3, lag: number) => {
+      const k = this.offset && lag > 0 ? 1 - Math.exp(-dt / lag) : 1;
+      const off = want.map((x, i) => x - P[i]!) as V3;
+      this.offset = this.offset ? (this.offset.map((x, i) => x + (off[i]! - x) * k) as V3) : off;
+      return P.map((x, i) => x + this.offset![i]!) as V3;
+    };
+    if (s.kind === "chase") {
+      const c = chaseEye(P, o.fwd, o.up, {
+        back: at(s.back, u)!,
+        up: at(s.up, u)!,
+        side: at(s.side, u),
+        bank: s.bank,
+        ahead: s.ahead ?? 30,
+      });
+      return set(spring(c.eye, s.lag ?? 0.35), c.target, at(s.fov, u), c.up, s.shake);
+    }
+    if (s.kind === "track") {
+      const dir = Math.hypot(o.v[0]!, o.v[1]!, o.v[2]!) > 5 ? o.v : o.fwd;
+      const eye = spring(trackEye(P, dir, at(s.side, u)!, at(s.up, u)!, at(s.along, u)!), s.lag ?? 0.25);
+      if (!s.look)
+        return set(
+          eye,
+          P,
+          s.frame ? lensFor(o.len, Math.hypot(...P.map((x, i) => x - eye[i]!)), s.frame) : at(s.fov, u),
+          undefined,
+          s.shake,
+        );
+      // (the one looked at: where it will be when this frame is drawn)
+      const q = await this.pose(s.look);
+      if (!q) return;
+      const Q = q.p.map((x, i) => x + q.v[i]! * ahead) as V3;
+      const d = Math.hypot(...Q.map((x, i) => x - eye[i]!));
+      return set(eye, Q, s.frame ? lensFor(q.len, d, s.frame) : at(s.fov, u), undefined, s.shake, Q);
+    }
+    if (s.kind === "flyby") {
+      // (the eye set at the cut — where the subject will pass `lead` s on, beside its path; over the ground there, read once)
+      if (!this.flyAt) {
+        let eye = flybyEye(P, o.v, s.lead, s.side, s.up);
+        if (s.ground) {
+          const g = cartToGeodetic(WGS84_A, WGS84_F, eye);
+          const lat = (g.lat * 180) / Math.PI,
+            lon = (g.lon * 180) / Math.PI;
+          const h = await this.page.js<number | null>(`__bh.sys.groundAt(${lat}, ${lon})`).catch(() => null);
+          eye = geodeticToCart(WGS84_A, WGS84_F, g.lat, g.lon, (h ?? 0) + s.up) as V3;
+        }
+        this.flyAt = eye;
+      }
+      const d = Math.hypot(...P.map((x, i) => x - this.flyAt![i]!));
+      return set(this.flyAt, P, s.frame ? lensFor(o.len, d, s.frame) : (at(s.fov, u) ?? 40), undefined, s.shake);
+    }
     if (s.kind === "poi" || s.kind === "tripod") {
-      const Q = this.poiAt;
+      // (the other subject, moving — PV4 —, or the place fixed to the Earth)
+      let Q = this.poiAt;
+      if (s.kind === "poi" && typeof s.at === "string") {
+        const q = await this.pose(s.at);
+        Q = q ? (q.p as V3) : null;
+      }
       if (!Q) return;
       const eye =
         s.kind === "poi"
@@ -505,15 +756,10 @@ export class Director {
           );
         if (this.promo.craftFirst.at(-1) !== this.promo.frames + 1) this.promo.craftFirst.push(this.promo.frames + 1);
       }
-      const look = lookFrom(eye, F.target);
-      await this.page.js(`__bh.film.eye(${look.lat}, ${look.lon}, ${look.h}, ${look.heading}, ${look.pitch}, ${F.fov})`);
-      return;
+      return set(eye, F.target, F.fov);
     }
     const eye = orbitEye(P, o.fwd as V3, at(s.yaw, u)!, at(s.pitch, u)!, at(s.dist, u)!);
-    const look = lookFrom(eye, P);
-    await this.page.js(
-      `__bh.film.eye(${look.lat}, ${look.lon}, ${look.h}, ${look.heading}, ${look.pitch}${s.fov !== undefined ? `, ${at(s.fov, u)}` : ""})`,
-    );
+    return set(eye, P, at(s.fov, u));
   }
 
   /** An event: its shots now (the queue's rest dropped). */
@@ -642,6 +888,18 @@ export class Director {
   }
 
   private async apply(s: Shot) {
+    // (a computed shot's subject resolved once at its cut — `msl:last` the missile just fired, kept to its burst —; its spring, its
+    // fly-by's eye set again at the first frame)
+    this.offset = this.flyAt = this.lastV = null;
+    this.about = "self";
+    // (the velocities from the last places begun again: a cut may come with a jump — the craft placed elsewhere, its final)
+    this.poses.clear();
+    const want = "about" in s && s.about ? s.about : "self";
+    if (want !== "self") {
+      const r = await this.page.js<{ id: string } | null>(`__bh.film.subject(${JSON.stringify(want)})`).catch(() => null);
+      if (r) this.about = r.id;
+      else this.say(`🎬 ⚠ ${s.label}: no ${want} now — about the pilot's craft instead`);
+    }
     // (the HUD kept in the frame only from the cockpit — its symbology, the sight —, the rest of the interface hidden: film-clean)
     const hud = s.kind === "look" || s.kind === "cockpit" || (s.kind === "own" && s.mount === "cockpit");
     // (the F-35's alone: an airliner's instruments are its panel's own, drawn in the scene — its seat showed the fighter's
@@ -672,14 +930,22 @@ export class Director {
         if (__bh.camera.spectating) __bh.spectate(false);
         window.__filmLook ??= { fov: __bh.settings.fov, target: __bh.camera.viewController().s.target };
         __bh.settings.shipMount = "cockpit"; __bh.refresh(); __bh.camera.viewReset();
-        __bh.camera.setLook(${s.yaw}, ${s.pitch}); __bh.camera.setFov(${s.fov});
+        __bh.camera.setLook(${at(s.yaw, 0)}, ${at(s.pitch, 0)}); __bh.camera.setFov(${at(s.fov, 0)});
         return true; })()`);
       // (again once a craft just taken has its seat: the switch of craft resets the look after this — 1 Dec 2026, the A320's
       // first shot looked up into its windscreen's pillar)
       return this.later(
         0.9,
-        `if (__bh.settings.shipMount === "cockpit" && !__bh.camera.spectating) __bh.camera.setLook(${s.yaw}, ${s.pitch});`,
+        `if (__bh.settings.shipMount === "cockpit" && !__bh.camera.spectating) __bh.camera.setLook(${at(s.yaw, 0)}, ${at(s.pitch, 0)});`,
       );
+    }
+    if (s.kind === "chase" || s.kind === "flyby" || s.kind === "track") {
+      // (computed about their subject — PV4 —, as an orbit: the main camera aboard the pilot's craft, the film's eye placed each frame)
+      await this.page.js(`(() => { ${UNLOOK} ${frame}
+        if (__bh.camera.spectating) __bh.spectate(false);
+        __bh.settings.shipMount = "cockpit"; __bh.refresh(); __bh.camera.viewReset(); return true; })()`);
+      await this.animate();
+      return true;
     }
     if (s.kind === "group") {
       await this.page.js(`(() => { ${UNLOOK} ${frame}
@@ -706,8 +972,11 @@ export class Director {
     if (s.kind === "poi") {
       // (the place fixed to the Earth: its height over the sea and the geoid's N there — WGS84's — once for the shot; the main camera
       // aboard, as for an orbit: netOwn's place the craft's)
-      const N = await this.page.js<number>(`__bh.sys.geoid(${s.at.lat}, ${s.at.lon})`).catch(() => 0);
-      this.poiAt = geodeticToCart(WGS84_A, WGS84_F, (s.at.lat * Math.PI) / 180, (s.at.lon * Math.PI) / 180, s.at.h + N) as V3;
+      if (typeof s.at === "string") this.poiAt = null;
+      else {
+        const N = await this.page.js<number>(`__bh.sys.geoid(${s.at.lat}, ${s.at.lon})`).catch(() => 0);
+        this.poiAt = geodeticToCart(WGS84_A, WGS84_F, (s.at.lat * Math.PI) / 180, (s.at.lon * Math.PI) / 180, s.at.h + N) as V3;
+      }
       await this.page.js(`(() => { ${UNLOOK} ${frame}
         if (__bh.camera.spectating) __bh.spectate(false);
         __bh.settings.shipMount = "cockpit"; __bh.refresh(); __bh.camera.viewReset(); return true; })()`);
@@ -789,7 +1058,8 @@ export class Director {
       if (!document.getElementById("film-clean")) { const st = document.createElement("style"); st.id = "film-clean";
         st.textContent = "body.film-clean > *:not(#view):not(#overlay):not(canvas.fl-hud) { visibility: hidden !important; }"
           + " body.film-clean:not(.film-cockpit) > canvas.fl-hud { visibility: hidden !important; }"
-          + " body.film-clean ~ * { visibility: hidden !important; }"; document.head.append(st); }
+          + " body.film-clean ~ * { visibility: hidden !important; }"
+          + " body.film-clean #view { pointer-events: none !important; }"; document.head.append(st); }
       document.body.classList.add("film-clean");
       __bh.freeze(false); __bh.refresh(); return true; })()`);
     await cdp.send("Page.startScreencast", { format: "jpeg", quality: 82, everyNthFrame: 1 });
@@ -811,8 +1081,8 @@ export class Director {
       height: o.height ?? 1080,
       // (Sam: « avec toutes les données chargées » — a frame waits a minute for a tile still on its way, a shot's first two: the 20 s first
       // given let 9 tiles miss a frame of an orbit opening onto a wider valley, 2 Dec 2026)
-      dataS: o.dataS ?? 60,
-      shotDataS: o.shotDataS ?? 120,
+      dataS: o.dataS ?? (PROMO_WAITS ? 60 : 0),
+      shotDataS: o.shotDataS ?? (PROMO_WAITS ? 120 : 0),
       shutter: o.shutter ?? 0.5,
       crf: o.crf ?? 14,
       prerollS: o.prerollS ?? 0.5,
@@ -834,8 +1104,12 @@ export class Director {
       if (!document.getElementById("film-clean")) { const st = document.createElement("style"); st.id = "film-clean";
         st.textContent = "body.film-clean > *:not(#view):not(#overlay):not(canvas.fl-hud) { visibility: hidden !important; }"
           + " body.film-clean:not(.film-cockpit) > canvas.fl-hud { visibility: hidden !important; }"
-          + " body.film-clean ~ * { visibility: hidden !important; }"; document.head.append(st); }
+          + " body.film-clean ~ * { visibility: hidden !important; }"
+          + " body.film-clean #view { pointer-events: none !important; }"; document.head.append(st); }
       document.body.classList.add("film-clean");
+      // (the pointer's pick label let go — « F-35B · click: target » over the jet in the runway's film, 2 Dec 2026: the page's last
+      // pointer move, at a click before the film, left it drawn on the overlay)
+      __bh.camera.setHover?.(null);
       __bh.refresh(); __bh.film.start({ fps: ${P.fps}, shutter: ${P.shutter}, audio: ${P.audio} }); return true; })()`);
     this.promo = {
       o: P,
@@ -868,6 +1142,16 @@ export class Director {
   private async waitData(capS: number) {
     const t0 = now();
     const P = this.promo!;
+    // (none waited for — a test's film —: what a shot opens without said, not held for)
+    if (capS <= 0) {
+      if (!P.newShot) return;
+      const why = await this.dataMissing();
+      if (why.length) {
+        P.dataWaits.push({ frame: P.frames, s: 0, why, gaveUp: false, skipped: true });
+        this.say(`🎬 (not waited for) frame ${P.frames}: ${why.join("; ")}`);
+      }
+      return;
+    }
     let why = await this.dataMissing();
     // (the shot gave up on these already: what never came in the full cap is not waited for again at each frame — the voltige's third
     // shot sat 60 s on every frame for 8 tiles that never came, 2 Dec 2026: « très lent, voire bloqué sur une image fixe ») — a few
@@ -931,7 +1215,14 @@ export class Director {
     // (a shot's first frame: half a second of the flight played first, not captured — the view's springs (the chase's, the orbit's) set
     // down behind their craft, the temporal history primed —, so the captured frame blurs only its own step's motion, not the camera's
     // catching up after the cut: the first films' first frames were smeared across the screen, 2 Dec 2026. A cut is a jump in time.)
-    if (P.newShot) await this.preroll(Math.round(P.o.fps * P.o.prerollS));
+    const pr = this.current?.preroll ?? P.o.prerollS;
+    if (P.newShot && pr > 0) await this.preroll(Math.round(P.o.fps * pr));
+    else if (P.newShot && this.current?.preroll === 0) {
+      await this.animate(false);
+      const c0 = await this.page.js<number>(`__bh.film.converge(2)`);
+      const t1 = now();
+      while ((await this.page.js<number>(`__bh.renderer.completedFrames`)) < c0 + 2 && now() - t1 < 30) await sleep(15);
+    }
     P.newShot = false;
     await this.animate(true);
     const t0 = now();

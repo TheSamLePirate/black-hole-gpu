@@ -1942,6 +1942,8 @@ export class EarthTiles {
   readonly frame = new FrameBudget();
   /** the image of the last request (FrameBudget.image): an arrival's asked again at most once an image (`requestSoon`) */
   private reqImage = -1;
+  /** when the windows were last looked over (requestNow) [ms] — a diagnosis (pendingWhy) */
+  private reqNowAt = Number.NEGATIVE_INFINITY;
   private reqTimer: ReturnType<typeof setTimeout> | null = null;
   /** the motion's direction on the tiles' plane (unit; null still): the halo led along it (update) */
   private leadDir: [number, number] | null = null;
@@ -2025,6 +2027,33 @@ export class EarthTiles {
    *  publication; `max` of them */
   pendingWhy(max = 12): string[] {
     const out: string[] = [];
+    // (what holds a tile kept in memory off its slot: the windows not looked over — the image's budget refused the request —, or its
+    // level skipped as drawn whole; said once, first — the lowlevel clip's 8 z 11 tiles « in memory, not placed » for 60 s, 2 Dec 2026)
+    const F = this.frame,
+      now = performance.now();
+    const lv = this.levels
+      .filter((L) => L.want && !same(L.valid, L.want))
+      .map((L) => `z${L.z}`)
+      .join(",");
+    const whole = this.levels.filter((L) => L.want && same(L.valid, L.want) && !L.stale).map((L) => `z${L.z}`);
+    const kept: string[] = [];
+    for (const L of this.levels) {
+      if (!L.want) continue;
+      for (let y = L.want.y0; y < L.want.y1; y++)
+        for (let x = L.want.x0; x < L.want.x1; x++) {
+          const key = this.keyOf(L, x, y);
+          if (!this.waiting(L, x, y) || this.inflight.has(key) || !this.cache.has(key)) continue;
+          const s = this.slotOf(L, x, y);
+          if (kept.length < 2)
+            kept.push(
+              `${key}: slot ${L.key[s] ?? "∅"} pub ${L.pubKey[s] ?? "∅"}${same(L.valid, L.want) ? " (level drawn whole)" : ""}${L.stale ? " (stale)" : ""}`,
+            );
+        }
+    }
+    if (kept.length)
+      out.push(
+        `state: windows looked over ${((now - this.reqNowAt) / 1000).toFixed(1)} s ago, budget ${F.spent.toFixed(2)}/${F.limit} ms (a start ${F.estHi.toFixed(2)} ms, starved ${F.starved}, refused ${F.refusedAll}), levels not whole ${lv || "—"}, whole ${whole.join(",") || "—"}; ${kept.join("; ")}`,
+      );
     for (const [key, r] of this.refining)
       if (!r.surface && r.L.key[this.slotOf(r.L, r.x, r.y)] === key) out.push(`refine ${key}${r.ctl.signal.aborted ? " (aborted)" : ""}`);
     for (const L of this.levels) {
@@ -2385,6 +2414,7 @@ export class EarthTiles {
   }
   private requestNow(lonT: number, sinLat: number) {
     const now = performance.now();
+    this.reqNowAt = now;
     const todo: [Level, number, number, number, number][] = [];
     // (the levels holding stand-ins: looked over, their stand-ins asked again when due)
     const standInZ = new Set<number>();

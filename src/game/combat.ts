@@ -212,8 +212,9 @@ export interface Target {
   /** when it was destroyed [s] (its wreck falling, its smoke) */
   diedAt: number;
   /** an aircraft destroyed: out of control — its spin about its nose [rad/s] —, when it hit the ground [s] (its
-   *  explosion there; NaN: still falling) */
-  wreck?: { spin: number; crashedAt: number };
+   *  explosion there; NaN: still falling); where it blew up and its velocity then (its fireball and its debris thrown on from
+   *  there: controller/combat.ts combatGlares, controller/computer.ts — absent on a network mirror's) */
+  wreck?: { spin: number; crashedAt: number; at?: V3; v0?: V3 };
   /** its radar cross-section [m²] (the detection's range scales with its fourth root) */
   rcs: number;
   /** an aircraft's: its AI's state, its orbit's centre, its weapons left, its next shot's time; a course flown
@@ -868,7 +869,9 @@ export class CombatWorld {
 
   private wreckStep(q: Target, dt: number, ev: CombatEvent[]) {
     const W = q.wreck!;
-    const vt = 170;
+    // (a broken airframe tumbling: its terminal speed low — it brakes hard from its flying speed and its path bends down where it
+    // blew up, seen falling; 170 m/s before 2 Dec 2026 kept it flying nearly straight for seconds — PROBLEMES-A-REGLER)
+    const vt = 120;
     const sp = Math.hypot(...q.v);
     q.v = add(q.v, add([0, 0, -G * dt], mul(q.v, (-G * sp * dt) / (vt * vt))));
     q.p = add(q.p, mul(q.v, dt));
@@ -997,8 +1000,15 @@ export class CombatWorld {
       // (an aircraft: the hit's burst, then out of control to its crash — wreckStep; the ground's at once)
       // (a ground unit's flash on the screen smaller — its fireball, its debris and its smoke drawn in 3D: controller/combat.ts
       // combatGlares, controller/computer.ts)
-      ev.push({ kind: "explode", p: [...q.p], size: q.ai ? 0.5 : q.kind === "ship" ? 3 : q.kind === "bunker" ? 1.2 : 0.7 });
-      if (q.ai) q.wreck = { spin: (this.rand() < 0.5 ? -1 : 1) * (1.2 + 2 * this.rand()), crashedAt: Number.NaN };
+      // (an aircraft's burst louder than before — 0.5 —: its tanks; its fireball drawn in 3D as a ground unit's)
+      ev.push({ kind: "explode", p: [...q.p], size: q.ai ? 0.8 : q.kind === "ship" ? 3 : q.kind === "bunker" ? 1.2 : 0.7 });
+      if (q.ai)
+        q.wreck = {
+          spin: (this.rand() < 0.5 ? -1 : 1) * (1.2 + 2 * this.rand()),
+          crashedAt: Number.NaN,
+          at: [...q.p],
+          v0: [...q.v],
+        };
       if (this.lock === q.id) this.lock = null;
     }
   }
@@ -1257,9 +1267,23 @@ export class CombatWorld {
         a = mul(cross(omega, unit(m.v)), M.nav * Math.max(vc, 50));
         // (the seeker's cone: the target out of it, the lock lost)
         if (dot(unit(r), unit(m.v)) < Math.cos(M.fov) && m.t > 1) m.target = null;
-        // (the fuze: the closest point within the step under its radius)
-        const close = segDist(m.p, add(m.p, mul(sub(m.v, tg.v), dt)), tg.p);
+        // (its last instants, a hit already sure — the miss predicted at constant velocities under its fuze's radius, within 0.2 s —:
+        // its path onto the target's body, where it will be — Sam, 2 Dec 2026: « le missile touche mais visuellement il passe un peu
+        // devant le bandit ». A few degrees at most, seen on a film; the hits and misses as before)
+        const vr2 = dot(vr, vr);
+        const tStar = vr2 > 1 ? -dot(r, vr) / vr2 : -1;
+        if (tStar > 0 && tStar < 0.2 && len(add(r, mul(vr, tStar))) < M.fuze) {
+          const sp = len(m.v);
+          m.v = mul(unit(sub(add(tg.p, mul(tg.v, tStar)), m.p)), sp);
+        }
+        // (the fuze: the closest point within the step under its radius — the burst there, not where the step began: a step ahead of
+        // its closest point the burst was drawn up to a step's length — 15 m at 900 m/s — short of the target)
+        const rel = mul(sub(m.v, tg.v), dt);
+        const close = segDist(m.p, add(m.p, rel), tg.p);
         if (close < M.fuze) {
+          const L2 = dot(rel, rel);
+          const k = L2 > 0 ? clamp(dot(sub(tg.p, m.p), rel) / L2, 0, 1) : 0;
+          m.p = add(m.p, mul(m.v, k * dt));
           m.alive = false;
           m.end = "splash";
           m.diedAt = this.t;

@@ -2224,6 +2224,36 @@ ajouté à `combatGlares` dans `sim.ts`), sauf en vue de spectateur. Vérifié :
 source `dme0` de type 10 et une lueur présentes, captures. **Coût non mesuré** (au plus une poignée de sources et de reflets par
 appareil touché).
 
+### Un avion abattu : boule de feu, épave en feu, fumée noire, débris — 2 décembre 2026
+
+PLAN-VIDEOS-PROMO (demande de Sam : « une explosion, des effets, des fumées »). Aucune passe ni pipeline nouveau. Avant, un avion
+abattu n'avait que le disque 2D du HUD (`paintBoom`) et une fumée blanche (type 4).
+
+- **Lueurs** (`controller/combat.ts combatGlares`, reflets des lampes `lampVs`/`lampFs`) :
+  - sa boule de feu là où il a explosé, plus grande que celle d'un véhicule (×1,8), emportée un instant par sa vitesse, sur 3,5 s ;
+  - le feu de l'épave à sa queue pendant la chute, puis 40 s là où elle s'est écrasée.
+- **Traînées** (`controller/computer.ts contrailsFrame`, `trailVs`/`trailFs`) :
+  - la fumée de l'épave en type 10 (noire), depuis sa queue, et la colonne de l'écrasement en type 10 ;
+  - les 2,5 premières secondes, huit sources de débris (types 4 et 10, clés `ax…`) projetées depuis le point d'explosion et emportées
+    par sa vitesse.
+- **HUD** : le flash plein écran de `paintBoom` est réservé à une explosion qui couvre une bonne part de l'écran (≥ 8 % du petit côté).
+- **Chute** : la vitesse limite de l'épave passe de 170 à 120 m/s (`game/combat.ts wreckStep`) ; sa trajectoire s'infléchit là où il
+  a explosé.
+
+- **Placement** : la fumée d'un avion de combat (épave, débris, colonne, avion endommagé) passe désormais par la projection du monde
+  (`CombatWorld.earthOf`, puis le repère commun `ecefHere`), comme celle des missiles. L'ancien repère est-nord-haut reconstruit à la
+  main la plaçait loin de l'épave : au run 7 de `promo-combat` (kerr-mini), 480 segments noirs partaient au rendu, aucun près de
+  l'épave. C'est la même erreur que celle des traînées des avions de l'IA, corrigée le 1ᵉʳ décembre.
+- **Le budget des traînées** (`contrails.ts view`, `MAX_SEGMENTS` = 4 096 segments) était servi dans l'ordre de naissance des
+  traînées : quand les traînées des moteurs (150 s de vie) le remplissaient, une traînée née en dernier n'était jamais dessinée.
+  Désormais chaque traînée reçoit d'abord sa part depuis sa tête (budget ÷ nombre de traînées, au moins 16), les plus proches
+  d'abord ; le reste va aux parties plus anciennes des plus proches. Unitaire `contrails.test.ts` ; témoin positif : le même test sur
+  l'ancien code donne 0 segment de fumée. Dans le combat filmé, le budget n'était pas atteint (~1 400 segments) : la fumée invisible
+  venait du placement.
+
+Au plus deux reflets et neuf sources de traînée par avion abattu, sous le plafond existant de 24 reflets. **Coût non mesuré** (un
+tri par image sur quelques dizaines de traînées).
+
 ### Éjection : siège, voile, pilote — 1ᵉʳ décembre 2026
 
 PLAN-GUERRE-AAA W5. Aucune passe nouvelle : cinq maillages procéduraux (`scripts/build-eject.ts` → `assets/traffic/ej-seat.bin`,

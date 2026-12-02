@@ -78,6 +78,12 @@ __bh.film.converge(3);                      // three frames over the scene as it
 __bh.film.tripod(37.81, -122.48, 3);        // the free camera's tower view kept at a place, 3 m over its ground (WGS84) — followed as finer tiles come in
 __bh.film.eye(45.9, 6.84, 2550, 50, -8, 55); // the free camera set as a cut: lat, lon, height over the ellipsoid [m], heading, pitch, field [°]
                                             // (follow let go, no turn/momentum left: the director's orbits place it each frame)
+__bh.film.eye(45.9, 6.84, 2550, 50, -8, 55, 12); // … and a roll [°]: positive, the camera banked right (the horizon rises on the picture's right)
+__bh.film.subject("msl:last");              // a subject's pose, ECEF metres { id, p, v, fwd, up, len } — null when gone (PV4):
+                                            //   "self" (the player's craft, v its velocity over the ground), "wing:<k>", "cbt:<id>" / "cbt:first" (the first live fighter
+                                            //   or drone), "msl:<id>" / "msl:last" (the newest missile), "trf:", "ais:", "ejc:me",
+                                            //   "cv:<i>" (the i-th carrier: its bow as fwd, its length)
+__bh.film.focus(180, 1.5);                  // the depth of field on, focused at 180 m; aperture × 3 % of the height (0 m: autofocus)
 __bh.film.state();                          // { fps, frames, held, completed, taped } — null when no film
 await __bh.film.audio();                    // the film's sound rendered offline → { seconds, sampleRate, bytes, frames, calls, peakDb, rmsDb }
 __bh.film.audioPart(0, 4 << 20);            // its WAV (16-bit PCM, 48 kHz stereo), a part in base64 (the director reads it 4 MiB at a time)
@@ -2281,7 +2287,8 @@ in (`earthTiles.pending`, `orthoPending` 0) and none failed (`standIns` 0: a til
 is no longer pending but drawn from its parent's), the near scene complete (`earthScenery.stats().status` ready, not the quick one, nothing
 pending), the building cells' pool idle (nothing queued, running, nor waiting past its bound — `__bh.sys.cells.stats()`), and with
 the far layer on, its wanted cells all resident (`farBuildings().layer.missing`, when the layer says it). `why`: what is not yet, in
-words; `cells`: the pool's stats; `far`: the layer's. The J8-A e2e waits on it before the take-off.
+words (the near scene pending with its reason — `earthScenery.pendingWhy()`: a scene being built, its step and kind; a new one wanted,
+the drawn one's kind, the next's, since when asked or its error; drawn under 600 ms ago —, PLAN-VIDEOS-PROMO PV4); `cells`: the pool's stats; `far`: the layer's. The J8-A e2e waits on it before the take-off.
 
 With `{ track: { points: [[lat, lon, altitude?], …] } }` — J8-A's flight (system/j8a-tracks.ts) — what the whole flight will ask, not only the
 view at the start: a ready zone whose corridor covers every point (its building and street cells prepared), and every far cell within the

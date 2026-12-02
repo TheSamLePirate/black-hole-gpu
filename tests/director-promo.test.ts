@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { deflateSync } from "node:zlib";
 import { geodeticToCart, WGS84_A, WGS84_F } from "../src/system/ellipsoid";
-import { Director } from "./e2e/lib/director";
+import { chaseEye, Director, flybyEye, lensFor, lookFrom, rollFor, shakeAt, trackEye } from "./e2e/lib/director";
 
 // The e2e director's promo mode (docs/PLAN-VIDEOS-PROMO.md PV0 — Sam, 2 Dec 2026: « voir le jeu en 24 fps et donc la vidéo en 24 fps »):
 // a film captured frame by frame on its own clock — each frame one step of 1/24 s, that step's frame alone captured, the scene's data
@@ -165,7 +165,7 @@ test("a program: an orbit eased over its hold — the eye placed each frame abou
   // (the craft: over the equator at 0° E, 1 000 m up, flying north at 100 m/s)
   const P = geodeticToCart(WGS84_A, WGS84_F, 0, 0, 1000) as number[];
   page.js = async <T>(expr: string): Promise<T> => {
-    if (expr.includes("__bh.camera.netOwn()")) return { p: P, v: [0, 0, 100], fwd: [0, 0, 1] } as T;
+    if (expr.includes("__bh.film.subject(")) return { s: { p: P, fwd: [0, 0, 1], up: [1, 0, 0], len: 16 }, n: null, g: null } as T;
     const m = /__bh\.film\.eye\(([^)]*)\)/.exec(expr);
     if (m) {
       const [lat, lon, h, heading, pitch] = m[1]!.split(",").map(Number);
@@ -257,4 +257,86 @@ test("the craft and a place framed together (PV2): the eye behind the craft on t
   expect(F2.share).toBeLessThan(0.7);
   expect(F2.fov).toBeCloseTo(75, 3);
   for (const c of inFrame(e2, F2.target, F2.fov, P)) expect(Math.abs(c)).toBeLessThan(0.81);
+});
+
+// PV4 — the director's cinematic moves (Sam, 2 Dec 2026: « des super mouvements caméra cinématiques »): a chase behind any subject,
+// a fly-by, a tracking shot, a lens that holds the subject's size, a shake. Over the equator at 0° E: east +y, north +z, up +x.
+const P0 = geodeticToCart(WGS84_A, WGS84_F, 0, 0, 1000) as [number, number, number];
+const N: [number, number, number] = [0, 0, 1];
+const UP: [number, number, number] = [1, 0, 0];
+const E: [number, number, number] = [0, 1, 0];
+
+test("a chase: behind and over its subject in its axes, the picture's horizon taking a share of its roll", () => {
+  // (flying north, wings level: 40 m behind, 8 m over — the eye south of it and higher, looking north, level picture)
+  const c = chaseEye(P0, N, UP, { back: 40, up: 8, bank: 0.35, ahead: 30 });
+  expect(c.eye[2]).toBeCloseTo(P0[2] - 40, 6);
+  expect(c.eye[0]).toBeCloseTo(P0[0] + 8, 6);
+  expect(lookFrom(c.eye, c.target).heading).toBeCloseTo(0, 0);
+  expect(rollFor(c.eye, c.target, c.up)).toBeCloseTo(0, 6);
+  // (banked 90° right — its up now east —: bank 0 keeps the horizon level, 1 rolls the picture 90° with it, 0.35 a part of it, the
+  // same way: the camera banked right with it, the horizon rising on the right of the picture)
+  const level = chaseEye(P0, N, E, { back: 40, up: 0, bank: 0 });
+  expect(rollFor(level.eye, level.target, level.up)).toBeCloseTo(0, 6);
+  const full = chaseEye(P0, N, E, { back: 40, up: 0, bank: 1 });
+  expect(rollFor(full.eye, full.target, full.up)).toBeCloseTo(90, 4);
+  const part = chaseEye(P0, N, E, { back: 40, up: 0, bank: 0.35 });
+  const r = rollFor(part.eye, part.target, part.up);
+  expect(r).toBeGreaterThan(10);
+  expect(r).toBeLessThan(45);
+});
+
+test("a fly-by's eye ahead on the path, beside it; a tracking shot beside the subject on its level heading", () => {
+  // (north at 200 m/s: 3 s on, 60 m to its right — east —, 10 m over its path)
+  const f = flybyEye(P0, [0, 0, 200], 3, 60, 10);
+  expect(f[2]).toBeCloseTo(P0[2] + 600, 6);
+  expect(f[1]).toBeCloseTo(P0[1] + 60, 6);
+  expect(f[0]).toBeCloseTo(P0[0] + 10, 6);
+  // (climbing at 30°: its level heading north all the same — 50 m to its left, 20 m ahead)
+  const t = trackEye(P0, [Math.sin(Math.PI / 6) * 200, 0, Math.cos(Math.PI / 6) * 200], -50, 0, 20);
+  expect(t[1]).toBeCloseTo(P0[1] - 50, 6);
+  expect(t[2]).toBeCloseTo(P0[2] + 20, 6);
+  expect(t[0]).toBeCloseTo(P0[0], 6);
+});
+
+test("the lens holding a subject's size; the shake deterministic and bounded", () => {
+  // (16 m at 100 m as a third of the picture: about 27°; far off, the telephoto's floor; near, the wide angle's ceiling)
+  expect(lensFor(16, 100, 1 / 3)).toBeCloseTo(((2 * Math.atan(0.08)) / (1 / 3)) * (180 / Math.PI), 6);
+  expect(lensFor(16, 1e5, 0.3)).toBe(4);
+  expect(lensFor(16, 2, 0.3)).toBe(70);
+  expect(shakeAt(1.25, 0.5)).toEqual(shakeAt(1.25, 0.5));
+  for (let t = 0; t < 5; t += 0.1) for (const x of shakeAt(t, 0.5)) expect(Math.abs(x)).toBeLessThanOrEqual(0.5 + 1e-9);
+  expect(shakeAt(2, 0).map(Math.abs)).toEqual([0, 0, 0]);
+});
+
+test("a chase on a missile (msl:last): resolved at the cut, followed; burst, the eye stays where it was", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "promo-"));
+  const page = fakePage();
+  const js = page.js;
+  const eyes: number[][] = [];
+  let k = 0;
+  // (the missile 7 flying north at 600 m/s from its launch; after 10 frames it bursts — gone)
+  page.js = async <T>(expr: string): Promise<T> => {
+    if (expr.includes(`__bh.film.subject("msl:last")`)) return { id: "msl:7", p: P0, fwd: N, up: UP, len: 4 } as T;
+    if (expr.includes(`__bh.film.subject("msl:7")`)) {
+      const n = k++;
+      return {
+        s: n < 10 ? { p: [P0[0], P0[1], P0[2] + n * 25], fwd: N, up: UP, len: 4 } : null,
+        n,
+        g: null,
+      } as T;
+    }
+    const m = /__bh\.film\.eye\(([^)]*)\)/.exec(expr);
+    if (m) eyes.push(m[1]!.split(",").map(Number));
+    return js<T>(expr);
+  };
+  const D = new Director(page, { filmDir: dir });
+  await D.recordPromo({ fps: 24, width: 320, height: 180, dataS: 1, shotDataS: 1, prerollS: 0 });
+  await D.program([{ kind: "chase", about: "msl:last", back: 20, up: 3, lag: 0, hold: 1, label: "the missile" }]);
+  await D.roll(1);
+  await D.stop();
+  expect(eyes.length).toBeGreaterThan(12);
+  // (the eye moved north with it, then held still once it burst)
+  const lat = eyes.map((e) => e[0]!);
+  expect(lat[8]!).toBeGreaterThan(lat[1]!);
+  expect(lat.at(-1)).toBeCloseTo(lat.at(-2)!, 9);
 });

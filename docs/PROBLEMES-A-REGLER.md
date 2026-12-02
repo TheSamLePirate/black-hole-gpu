@@ -3,6 +3,117 @@
 Problèmes constatés, pas encore réglés. Chaque entrée : la date (UTC), ce qui est mesuré ou observé et sa source, la cause
 connue ou supposée, la piste. Une entrée réglée est barrée avec le commit qui la règle, pas effacée.
 
+## Un avion abattu : un éclair blanc, puis l'épave continue presque droit, sans feu ni fumée visibles (relevé le 2 décembre 2026, e2e `promo-combat`, kerr-mini)
+
+Run `20261202-205859-promo-combat` (réussi), images 444–520 : l'AIM-9X détone près de la queue du bandit. On voit **l'éclair blanc de la
+fusée de proximité** (`explode`, taille 0,5 pour un avion de l'IA), puis le bandit « abattu » **continue presque droit en tonneaux**
+(~70 m en 4 s), sans boule de feu, sans débris, sans fumée noire ni feu sur l'épave. Pour une image de film, l'abattage ne se lit pas.
+
+- **Ce que le jeu fait** (sonde unitaire du 2 décembre) : l'épave passe par `wreckStep` (rotation 1,2–3,2 rad/s, gravité et traînée, une
+  chute lente) et émet la fumée blanche de sorte 4 à `q.p` ; vue à 1–2 km au crépuscule, elle ne se distingue pas.
+- **Piste** : un effet d'abattage AAA — boule de feu à l'impact (plus grosse et orangée que l'éclair de proximité), débris, l'épave en
+  feu laissant une fumée noire épaisse, une chute qui se voit (perte de portance, éventuellement l'appareil brisé). À décider avec Sam
+  (proposé le 2 décembre).
+- **Décidé par Sam et fait le 2 décembre (le soir)** : « oui, améliore l'abattage : des effets, une explosion, des fumées ». Ajouts :
+  - une boule de feu 3D au point d'explosion ;
+  - le feu de l'épave, à sa queue pendant la chute puis au sol ;
+  - une fumée noire (sorte 10), huit débris projetés, la colonne de l'écrasement en noir ;
+  - une chute plus franche (vitesse limite 120 m/s) ;
+  - le flash plein écran réservé aux explosions proches.
+
+  Détail : [GRAPHICS-PIPELINE](GRAPHICS-PIPELINE.md), « Un avion abattu ».
+- **Cause trouvée de la fumée invisible** : elle était **dessinée loin de l'épave**. Le run 7 (kerr-mini) envoyait jusqu'à 480
+  segments noirs au rendu, sans qu'aucun ne se voie près de l'épave : son point passait par un repère est-nord-haut reconstruit à la
+  main. Corrigé en passant par la projection du monde, comme les missiles. Corrigé au passage : le budget des traînées, servi dans
+  l'ordre de naissance, pouvait affamer une traînée née en dernier (non atteint dans ce combat).
+- **Le missile passait devant le bandit** (Sam) : la fusée détonait au début du pas, jusqu'à 15 m avant son point le plus proche.
+  Corrigé : l'explosion se place au point le plus proche, et quand l'impact est déjà sûr (écart prévu sous le rayon de la fusée, à
+  moins de 0,2 s), le missile vise la cellule. Les coups au but et les ratés sont inchangés.
+- **Reste à voir** : le run 8 de `promo-combat` avec ces corrections. La boule de feu est un reflet de lampe (un disque lumineux lisse),
+  pas un volume : un vrai volume de feu et de fumée reste à faire.
+
+## Toulon-Hyères, piste 05 : le F-35A quitte le sol avant la rotation et s'enfonce ~10 m sous le niveau de la piste (relevé le 2 décembre 2026, e2e `promo-runway` run 3, kerr-mini)
+
+Run `20261202-212806-promo-runway` : aligné sur 05 (`lineUp("LFTH")`, l'extrémité de l'ILS à 14,6 m sur la mer, l'avion à 16 m), le
+décollage automatique (`runwayTakeoff`) passe en « climb » à **52 m/s**, sous la vitesse de rotation, puis l'avion descend à **4 m**
+sur la mer (t 10 s) avant de remonter. Comme rien ne l'arrête 10 m sous la piste, le sol de contact y est plus bas que l'extrémité.
+
+- **Indice (run 4, ce Mac, même scénario)** : là, l'extrémité de 05 est à **0,5 m** et le sol le long de l'axe est plat (49,3 m sur
+  l'ellipsoïde tous les 200 m sur 2,2 km, N ≈ 49 m), l'avion aligné à 2 m. Le niveau de la piste dépend donc du moment où il est mesuré
+  (`runways3d.ts` : la médiane du relief nu sous la piste, « as the relief came ») : sur le mini, mesuré sur un relief encore grossier
+  (14,6 m), puis gardé quand le relief fin (≈ 0 m) est arrivé. **Hypothèse non vérifiée** : le niveau n'est pas remesuré quand le relief fin
+  arrive.
+- **Effet** : le décollage filmé plonge au lieu de monter ; l'atterrissage ILS vise un seuil 12 m trop haut.
+
+## Viaduc de Millau : une bande de taches sombres et floues flotte sous le tablier, à mi-hauteur de la vallée (relevé le 2 décembre 2026, e2e `promo-bridges` run 6, ce Mac)
+
+![Taches flottantes sous Millau](progress/videos-promo/pv4-millau-taches-flottantes.jpg)
+
+Caméra fixe à ~530 m d'altitude, ~450 m au-delà du tablier, regardant le jet passer dessous (image 312, 720p, raster ×0,5). Une bande
+de taches vert sombre, floues, de quelques mètres à quelques dizaines de mètres, flotte **sous le tablier**, à la hauteur du jet et
+tout du long. Elle cache presque le jet tant qu'il est loin. Rien de tel aux runs 3–5, vus d'autres points.
+
+- **Hypothèse, non vérifiée** : de la végétation posée à la hauteur du tablier, l'arbre prenant pour sol le support multi-niveaux du
+  pont (`bridge-surface-service.ts`) au lieu du relief. Même famille que les arbres flottants de Toulon-Hyères (ci-dessous) ?
+- **À faire** : lire la hauteur de ces instances dans la page (`__bh`) à la verticale du tablier, puis comparer avec la scène proche
+  sans les cellules d'arbres.
+
+## Toulon-Hyères : des arbres flottent au-dessus du sol, suivis de copies en chevrons, vus d'une caméra fixe au bord de la piste (relevé le 2 décembre 2026, e2e `promo-runway` run 4, ce Mac)
+
+![Bord de la piste 05 de LFTH, caméra fixe au sol : houppiers en losange au-dessus du sol, deux ou trois copies en chevrons à leur gauche](progress/videos-promo/pv4-hyeres-arbres-flottants.jpg)
+
+*Run local `remote-results/local-promo-runway` (2 décembre, réussi), image 560 (23,3 s), plan `flyby` au sol pendant l'atterrissage.*
+
+- **Deux défauts dans la même image.** (1) Les arbres proches flottent : leurs houppiers sont nettement au-dessus du sol et le tronc ne
+  le touche pas. (2) Chaque arbre traîne deux ou trois copies en chevrons sur sa gauche, alors que la caméra est immobile. On en voit aussi
+  sur les plans en poursuite pendant le roulage (images 640–760).
+- **Pistes, non vérifiées.** (1) Comme le niveau de la piste sur le mini (entrée ci-dessus), les arbres seraient posés sur un relief encore
+  grossier puis gardés. (2) Le mouvement des arbres serait faux quand la caméra libre est fixe et que l'origine du rendu suit l'avion :
+  l'anticrénelage temporel les étale dans la direction du déplacement de l'avion.
+
+## Millau et le pont de Normandie : les haubans en pointillés, un nuage de points au lieu de câbles (relevé le 2 décembre 2026, e2e `promo-bridges` run 3, ce Mac)
+
+![Haubans en pointillés](progress/videos-promo/pv4-haubans-pointilles.jpg)
+
+Dans le film (720p, raster ×0,5, image par image, obturateur 180°), les haubans des deux ponts à haubans de `bridge-notable.ts`
+(Millau, Normandie) ne se lisent pas comme des câbles. Ils forment des nappes de points épars, bien plus larges que le câble à cette
+distance (image 40 : Millau à ~2 km ; image 470 : Normandie à ~1 km). Les pylônes et le tablier sont nets.
+
+- **Hypothèse, non vérifiée** : la couverture d'un câble plus fin qu'un pixel (`STRUCT_CABLE`, « widened to a pixel at least, coverage
+  kept ») est rendue en transparence tramée. Le TAA la lisse en jeu, mais pas un film pas à pas à l'échelle 0,5 avec flou de bougé.
+- **À faire** : comparer la même vue en jeu (TAA établi) et en film à l'échelle 1, pour savoir si le défaut est propre au film ou s'il
+  existe aussi en jeu.
+
+## Près d'un porte-avions au large de Toulon, la scène proche ne se termine jamais pendant un film (relevé le 2 décembre 2026, e2e `promo-carrier`, kerr-mini et ce Mac)
+
+À 42,85° N 5,95° E (le Ford, ~20 km des côtes), la scène proche demande **~170 tuiles BD TOPO** (toutes en mer) : une construction
+complète prend **plus de 60 s** (« buildings 115/173 » au bout de 60,5 s, sur les deux machines). Elle est refaite dès que la caméra
+change de centre (`CENTRE_HOLD_M`), et une caméra qui suit un jet à 90 m/s change de centre toutes les quelques secondes de film. Le
+réalisateur attend donc 60 s, puis 3 s à chaque image, sans que la scène soit jamais prête (`pendingWhy` : « building a full scene »).
+
+- **Piste** : ne pas demander les tuiles BD TOPO d'une case entièrement en mer (le relief ou la couverture du sol le disent), ou réduire
+  le rayon de la scène quand il n'y a pas de terre ; à mesurer avant de choisir.
+
+## Missile : sa traînée et la lueur de son moteur se décalent de son corps au fil du vol (relevé le 2 décembre 2026, e2e `promo-combat`, kerr-mini)
+
+Vu par Sam en suivant le run 2 de `promo-combat` (un AIM-120 tiré à 30 km au large de Toulon, filmé de derrière lui, `chase` sur
+`msl:<id>`) : **au départ, la traînée et la lueur du moteur sont alignées sur le missile ; elles s'en écartent de plus en plus au fil du
+vol, jusqu'à ne plus être alignées**.
+
+![Le second AIM-120 vu de derrière, 8 s après son tir : sa traînée part en un large triangle à côté de lui](progress/videos-promo/pv4-trainee-missile-derive.jpg)
+
+*Run `20261202-200133-promo-combat`, image 576 (24 s), vue missile : le missile au centre, sa traînée posée à côté, en éventail.*
+
+- **Reproduire** : `bun scripts/remote.ts run -- E2E=1 bun test --preload ./tests/e2e/lib/preload.ts tests/e2e/promo-combat.e2e.test.ts`
+  avec `PROMO_BANDIT_KM=30 PROMO_ENGAGE_S=0` (le tir dès la première image, la vue missile pendant toute sa course) ; run de référence
+  `remote-results/20261202-200133-promo-combat` (images de la vue missile).
+- **Pistes, non vérifiées** : (1) deux placements différents du même missile. Son corps est posé par `globeMap` (`controller/combat.ts`),
+  qui passe du repère plat du combat à la Terre par une latitude et une longitude équirectangulaires sur une sphère depuis l'ancre du
+  combat ; la traînée (`contrailStep`) et les sujets du film passent par `CW.earthOf`. Si ces deux conversions diffèrent, l'écart croît
+  avec la distance à l'ancre — le missile s'en éloigne à 1 km/s. (2) Un décalage de temps : le corps placé à un instant, la traînée et
+  la lueur à un autre (l'extrapolation de l'image) ; l'écart croîtrait alors avec la vitesse du missile. Comparer, image par image, la
+  place du corps et celle du dernier point de la traînée tranchera.
+
 ## F-35 : les nappes de vapeur sur les ailes ressemblent à des dalles qui traînent, pas à une condensation qui se dissipe (relevé le 2 décembre 2026, e2e `promo-voltige`, kerr-mini)
 
 Au renversement à 7 g (1 200 m sur la mer au large de Toulon, soir de juillet, air chaud et dense), la nappe de vapeur des ailes

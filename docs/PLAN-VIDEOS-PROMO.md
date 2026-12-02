@@ -258,3 +258,72 @@ postcombustion de 7 à 16 s (242 → 135 m/s), jusqu'à 256 segments de traîné
   [PROBLEMES-A-REGLER](PROBLEMES-A-REGLER.md) ; Sam : « on améliorera les nappes de vapeur ».
 - Aucun rendu en 1080p à l'échelle 1 pour PV3.
 - Le son est celui d'une écoute du joueur à la place de la caméra ; aucun effet de distance propre au cinéma (Doppler appuyé, passage).
+
+## PV4 — les clips, en cours (ouvert le 2 décembre 2026)
+
+**Demande de Sam (2 déc., ~19:55 UTC)** : « GO PV4 AAA avec des super mouvements caméra cinématiques, qui mettent en scène la vitesse,
+les voltiges, les vues cockpit, les instruments cockpit, les missiles (vue missiles), les explosions, les vols en formation, les dogfights,
+les atterrissages, décollages, les porte-avions… ». Mode normal ; chaque clip tourne en e2e sur kerr-mini (720p24 à 0,5) et se montre à
+Sam ; les rendus livrés (1080p24 à 1) viennent avec la bande-annonce (PV5).
+
+**PV4-0 — la boîte à outils caméra du directeur** (`tests/e2e/lib/director.ts`, géométrie pure testée en unitaire) :
+- **Tout sujet** (`about`) : l'avion du joueur (`self`), un équipier (`wing:k`), un appareil ou une cible d'un combat (`cbt:<id>`,
+  `cbt:first` le premier chasseur vivant), un missile (`msl:<id>`, `msl:last` le dernier tiré). Un sujet disparu (missile explosé, avion
+  abattu) garde sa dernière place : la caméra reste sur l'explosion. Place, vitesse et axes lus en ECEF (`__bh.film.subject(id)`).
+- **Poursuite** (`chase`) : derrière et au-dessus du sujet dans ses axes, la caméra en retard d'un ressort (`lag` [s]) — elle s'écarte
+  dans les virages, ce qui montre la vitesse —, l'horizon qui suit une part du roulis (`bank`), un tremblement réglé (`shake`, croît avec
+  la vitesse et le facteur de charge).
+- **Passage** (`flyby`) : un œil fixe posé à `lead` secondes devant le sujet sur sa trajectoire, décalé de côté et en hauteur (au-dessus
+  du sol ou de la mer), qui pivote pour le suivre : le jet arrive, passe en trombe, s'éloigne.
+- **Travelling** (`track`) : la caméra vole à côté du sujet à sa vitesse, horizon de niveau, ses décalages animés (le dépasser, glisser
+  de l'arrière à l'avant).
+- **Deux sujets** (`pair`) : le cadrage de PV2 (`framePair`) entre deux sujets mobiles — le chasseur et sa proie, le missile et sa cible.
+- **Cockpit animé** : les regards du pilote (cap, site, champ) animés sur le plan — les instruments, le HUD, l'équipier par la verrière.
+- **Roulis de l'œil** (`__bh.film.eye(…, roll)`) et **mise au point** suivie sur le sujet (`dof`).
+
+**Les clips** (20 à 40 s chacun, ordre proposé) :
+| Clip | Contenu | Plans phares |
+|---|---|---|
+| PV4-1 Combat | dogfight au large de Toulon : poursuite du bandit, canon, AIM-9X | vue missile jusqu'à l'impact, explosion tenue, HUD sur la cible |
+| PV4-2 Porte-avions | catapultage et appontage (Ford, Charles-de-Gaulle) | trépied au ras du pont, passage sur la crosse, travelling au départ |
+| PV4-3 Formation | quatre F-35 en échelon, la rupture | travelling le long de la patrouille, regard du cockpit vers l'équipier |
+| PV4-4 Vitesse / vol bas | au ras de la mer puis dans un canyon | passages au sol, poursuite basse, cockpit à 15 m |
+| PV4-5 Cockpit et instruments | HUD, PCD, HMD | regards animés, mise au point |
+| PV4-6 Décollages et atterrissages | F-35 sous postcombustion, A320 en courte finale | trépied au seuil, travelling au décollage |
+| PV4-7 Paysages et ponts | Millau, les Alpes | « avion + lieu », grue |
+| (PV3) Voltige | déjà filmée | — |
+
+**Décisions de Sam en cours de PV4 (2 décembre 2026)** :
+- Combat (~20:30 UTC) : « assure-toi que le tir est quand le HUD le dit (rouge) et qu'on voie l'explosion de l'ennemi ». Le tir du
+  pilote part sur le repère SHOOT rouge (`combatHud(…).shoot`), vérifié par le test (run 5 : repère à 7,54 s, FOX 2 à 8,83 s, repère
+  allumé). L'explosion d'un avion abattu est faible **dans le jeu** (éclair de proximité, épave sans feu ni fumée) : entrée
+  PROBLEMES-A-REGLER, lot « abattage AAA » proposé à Sam, pas encore décidé.
+- (~21:50 UTC) : « tant qu'on teste, on peut se permettre de ne plus attendre le chargement des données pour aller plus vite ; on va
+  améliorer les plans : plus cinématographiques, comme le mode réalisateur de la caméra, et du dynamisme. Décollage avec un virage dès
+  qu'on a décollé de quelques mètres… c'est un jeu d'avion de chasse, faut que ça déchire ! » Appliqué : le réalisateur n'attend plus
+  les données dans les films de test (`dataS`/`shotDataS` à 0 par défaut ; `PROMO_FULL=1` ou `PROMO_WAIT=1` attendent 60/120 s) — ce
+  qui manque à la première image d'un plan est seulement noté (`dataWaits[].skipped`). La grammaire visée est celle du réalisateur du
+  jeu (`src/cine/brain.ts`) : poursuite proche et large, champ ouvert par la postcombustion ; passage au téléobjectif qui tient le jet à
+  40 % de l'image ; caméra au sol lointaine, longue focale. Premier clip refait : la piste (virage à 75° de gauche sous postcombustion
+  à 6 m du sol, `breakStart`, finale vue de face).
+- (soir) : « aussi des vues des ponts exceptionnels de France » → clip PV4-7 `promo-bridges` : sous le viaduc de Millau (ligne
+  choisie dans la page par le relief, travée et cap), puis, coupe dans le lieu et le temps, sous le pont de Normandie à 25 m.
+- (soir) : le train rentre « au bon moment » au décollage — à la montée positive (vs > 1,5 m/s), comme le jeu (piste : 8 m ;
+  porte-avions : 1 s après la sortie de catapulte). Une demande précédente (« dès que possible ») a été retirée par Sam.
+- Porte-avions (Sam, run 6 sur le mini : « l'avion vue cockpit depuis le décollage vole droit ») : la sortie de catapulte n'était
+  jamais vue après la coupe au cockpit, donc ni virage ni suite ; corrigé (la sortie lue sur `catRun` en phase `cat` ou `stroke`).
+
+- (le soir) : « oui, améliore l'abattage : des effets, une explosion, des fumées » → l'abattage AAA dans le jeu (GRAPHICS-PIPELINE « Un
+  avion abattu ») ; puis « on ne voit pas le modèle 3D du missile toucher le bandit » → la vue du missile tenue jusqu'à l'impact,
+  l'explosion au point le plus proche ; « pas de traînée noire » → la fumée des épaves mal placée, corrigée ; « l'e2e s'est bien passé
+  visuellement ; pour la vue missile, les 2 dernières secondes, placer la caméra dans l'axe de la vitesse » → fait (run 9).
+
+**État des clips (2 décembre, ~22:00 UTC)** :
+| Clip | Dernier run | Résultat |
+|---|---|---|
+| PV4-1 Combat | run 9, kerr-mini | runs 6–8 : abattage AAA (boule de feu, épave en feu, fumée noire, débris), vue missile jusqu'à l'impact ; run 8 jugé bon visuellement par Sam ; run 9 : les 2 dernières secondes dans l'axe du missile |
+| PV4-2 Porte-avions | run 7, kerr-mini | v2 : catapulte, virage de dégagement à 75°, train à la montée positive, brin accroché ; scène proche au large jamais prête (PROBLEMES), non attendue |
+| PV4-3 Formation | local | réussi ; plans retouchés (cockpit vers les équipiers) pas encore rejoués |
+| PV4-4 Vol bas | run 5, kerr-mini, réussi | 26–30 m, 267 m/s, téléobjectif, ressource en postcombustion suivie, tonneau de victoire |
+| PV4-6 Piste | run 6, kerr-mini, réussi | virage à 75° dès 6 m, train à la montée positive, poursuite inclinée, vue par-dessous |
+| PV4-7 Ponts | run 6, ce Mac, réussi | Millau 85 m sous le tablier (plan du cockpit, puis vu d'au-delà du tablier), Normandie à 25 m ; défauts du jeu notés (haubans en pointillés, taches flottantes sous Millau) |
