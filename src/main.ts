@@ -9184,7 +9184,7 @@ async function main() {
   const obcConsole = new ObcConsoleOverlay(obc);
   document.body.append(obcConsole.el);
   // (a film's hold on the loop's drawing — __bh.film —: on, a frame drawn only while n > 0, each one drawn counted down)
-  const filmHold = { on: false, n: 0 };
+  const filmHold = { on: false, n: 0, dt: 0 };
   const cockpitScreenCapture = new CockpitScreenCapture(
     obc,
     () => a320Mcdus(),
@@ -9360,6 +9360,43 @@ async function main() {
     // (a photograph's view on the Earth: the tripod on the ground there, or the free camera at altM over the ellipsoid — facing
     // heading [°], pitched [°], through a vertical field [°]; the craft flown left to fly on. Why not, or null)
     // (body: another of ours — Jupiter's auroras, AM3 —; latitude and east longitude on its own axes)
+    // (a film's eye — __bh.film.eye, PLAN-VIDEOS-PROMO PV1 —: the free camera set at a place each frame as a cut — its height over the
+    // ellipsoid, its heading and pitch —, no subject to take it over, no rig easing it: the director's orbits and framings computed
+    // about the craft and placed exactly)
+    filmEye: (lat: number, lon: number, hM: number, heading: number, pitch: number, fov?: number) => {
+      if (!camera.spectating) {
+        setSpectator(true);
+        if (!camera.spectating) return false;
+      }
+      // (the free camera's follow of the craft let go — it kept its own offset to the jet and took only the look from here: the orbit's
+      // eye stayed 39 m off while 40 → 25 m were asked, its look aimed at a place the jet was not, the jet sliding out of the frame and
+      // back — Sam saw it vanish, 2 Dec 2026)
+      releaseFollow();
+      const vc = camera.viewController();
+      const time = vc.viewTime();
+      const v = bodyView(time, { body: "earth", at: [lat, lon], altKm: hM / 1e3, heading });
+      const a = (pitch * Math.PI) / 180;
+      const fwd = v.fwd.map((f, i) => f * Math.cos(a) + v.up[i]! * Math.sin(a)) as Vec3;
+      const up = v.up.map((u, i) => u * Math.cos(a) - v.fwd[i]! * Math.sin(a)) as Vec3;
+      vc.s.target = "earth";
+      // (nothing of the view's own left to move it after the placing: a turn under way, a drag's momentum, the roll's levelling)
+      vc.rig.turn = null;
+      vc.vYaw = vc.vPitch = vc.vAz = vc.vInc = 0;
+      vc.leveling = false;
+      vc.setCinematic(null);
+      vc.s.lookAt = false;
+      vc.s.telescope = false;
+      vc.setRotation("free");
+      vc.rig.cut = true;
+      vc.rigPlace(true, v.X, fwd, up, groundVelocity("earth", v.X, time));
+      vc.rig.key = "";
+      if (fov) {
+        vc.s.fov = fov;
+        vc.setFov(fov);
+      }
+      touch();
+      return true;
+    },
     viewAt: (
       lat: number,
       lon: number,
@@ -10434,7 +10471,11 @@ async function main() {
       }
     }
     // (the craft's poses and instruments — game/craft-feed.ts, out of main() since 13 Nov 2026, audit AR-12)
-    frameGuard.run("the craft's poses", () => craftFeed.frame(pil, info, status, dt));
+    // (a film — __bh.film —: the poses moved by its steps only, not by the wall's time the loop runs between its frames: the gear and the
+    // control surfaces snapped from frame to frame, PLAN-VIDEOS-PROMO)
+    const poseDt = filmHold.on ? filmHold.dt : dt;
+    filmHold.dt = 0;
+    frameGuard.run("the craft's poses", () => craftFeed.frame(pil, info, status, poseDt));
     // (the frame's two descriptions, made once and frozen — game/view-pose.ts, audit AR-07: the flight's accepted state and the
     // view's pose; the renderer still reads the settings — the render session moves it onto viewPose —, __bh and the tests read these)
     frameNo++;
@@ -10473,7 +10514,13 @@ async function main() {
     const gaze = jetPcd.eots.gaze && fleet.active === "f35";
     jetPcd.gazeDir = gaze ? renderer.eotsGaze : null;
     renderer.eots =
-      fleet.active === "f35" && settings.ship && settings.shipMount === "cockpit" && ev && performance.now() - ev.at < 500
+      // (from the pilot's seat only — a free camera out (the spectator, a film's orbit) draws no EOTS over its own view)
+      fleet.active === "f35" &&
+      settings.ship &&
+      settings.shipMount === "cockpit" &&
+      !camera.spectating &&
+      ev &&
+      performance.now() - ev.at < 500
         ? gaze
           ? { ...ev, gaze: true, hmd: true }
           : ev

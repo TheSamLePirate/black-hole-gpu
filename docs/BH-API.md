@@ -74,7 +74,9 @@ __bh.freeze(false);
 __bh.film.start({ fps: 24, shutter: 0.5 }); // frozen; the loop draws only the frames asked; clocks on the film's
 const { before } = __bh.film.frame();      // one step of 1/24 s, its frame drawn alone — wait __bh.renderer.completedFrames > before, capture
 __bh.film.converge(3);                      // three frames over the scene as it stands (data coming in), none stepped
-__bh.film.tripod(37.81, -122.48, 3);        // the free camera's tower view kept at a place, 3 m over its ground (WGS84)
+__bh.film.tripod(37.81, -122.48, 3);        // the free camera's tower view kept at a place, 3 m over its ground (WGS84) — followed as finer tiles come in
+__bh.film.eye(45.9, 6.84, 2550, 50, -8, 55); // the free camera set as a cut: lat, lon, height over the ellipsoid [m], heading, pitch, field [°]
+                                            // (follow let go, no turn/momentum left: the director's orbits place it each frame)
 __bh.film.state();                          // { fps, frames, held, completed } — null when no film
 __bh.film.stop();                           // the page's own time again
 ```

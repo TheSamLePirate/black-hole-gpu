@@ -3,6 +3,7 @@ import { existsSync, mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { deflateSync } from "node:zlib";
+import { geodeticToCart, WGS84_A, WGS84_F } from "../src/system/ellipsoid";
 import { Director } from "./e2e/lib/director";
 
 // The e2e director's promo mode (docs/PLAN-VIDEOS-PROMO.md PV0 — Sam, 2 Dec 2026: « voir le jeu en 24 fps et donc la vidéo en 24 fps »):
@@ -10,8 +11,8 @@ import { Director } from "./e2e/lib/director";
 // waited for, the shots' holds and zooms on the film's clock (not the wall's, which a slow capture stretches) —, then encoded at 24 i/s.
 // Driven here against a page simulated in a few lines: what the director asks of it, in what order.
 
-/** a tiny valid PNG (16×16 grey) — ffmpeg reads the frames */
-function png(): string {
+/** a valid PNG — grey, or noise (a frame's weight: it compresses as little as a rendered one) — ffmpeg reads the frames */
+function png(W = 16, H = 16, noise = false): string {
   const crcTable = Array.from({ length: 256 }, (_, n) => {
     let c = n;
     for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
@@ -31,13 +32,12 @@ function png(): string {
     v.setUint32(8 + data.length, crc(out.subarray(4, 8 + data.length)));
     return out;
   };
-  const W = 16;
   const ihdr = new Uint8Array(13);
   const d = new DataView(ihdr.buffer);
   d.setUint32(0, W);
-  d.setUint32(4, W);
+  d.setUint32(4, H);
   ihdr.set([8, 0, 0, 0, 0], 8);
-  const raw = new Uint8Array(W * (W + 1)).map((_, i) => (i % (W + 1) === 0 ? 0 : 128));
+  const raw = new Uint8Array(H * (W + 1)).map((_, i) => (i % (W + 1) === 0 ? 0 : noise ? Math.floor(Math.random() * 256) : 128));
   const parts = [
     new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]),
     chunk("IHDR", ihdr),
@@ -47,11 +47,13 @@ function png(): string {
   return Buffer.concat(parts).toString("base64");
 }
 
-function fakePage() {
+function fakePage(o: { blackAt?: number } = {}) {
   const log: string[] = [];
   let completed = 0;
   let missing = 3;
-  const P = png();
+  let caps = 0;
+  const P = png(320, 180, true);
+  const BLACK = png(320, 180);
   const page = {
     log,
     js: async <T>(expr: string): Promise<T> => {
@@ -91,7 +93,8 @@ function fakePage() {
       send: async <T>(method: string): Promise<T> => {
         if (method === "Page.captureScreenshot") {
           log.push("capture");
-          return { data: P } as T;
+          caps++;
+          return { data: caps === o.blackAt ? BLACK : P } as T;
         }
         log.push(method);
         return {} as T;
@@ -152,36 +155,60 @@ test("a promo film: one step, its frame alone, captured; the zoom and the cut on
   }
 }, 60_000);
 
-test("a program: an orbit eased over its hold — its angles and distance each frame on the film's clock —, then a tripod held to the end", async () => {
+test("a program: an orbit eased over its hold — the eye placed each frame about the craft on the film's clock —, then a tripod held", async () => {
   const dir = mkdtempSync(join(tmpdir(), "promo-"));
   const page = fakePage();
-  const set: { yaw: number; dist: number }[] = [];
+  const eyes: { heading: number; pitch: number; h: number }[] = [];
   const js = page.js;
+  // (the craft: over the equator at 0° E, 1 000 m up, flying north at 100 m/s)
+  const P = geodeticToCart(WGS84_A, WGS84_F, 0, 0, 1000) as number[];
   page.js = async <T>(expr: string): Promise<T> => {
-    const m = /Object\.assign\(__bh\.camera\.outside, \{ yaw: ([-\d.]+), pitch: [-\d.]+, dist: ([-\d.]+) \}\)/.exec(expr);
-    if (m) set.push({ yaw: Number(m[1]), dist: Number(m[2]) });
+    if (expr.includes("__bh.camera.netOwn()")) return { p: P, v: [0, 0, 100], fwd: [0, 0, 1] } as T;
+    const m = /__bh\.film\.eye\(([^)]*)\)/.exec(expr);
+    if (m) {
+      const [lat, lon, h, heading, pitch] = m[1]!.split(",").map(Number);
+      eyes.push({ heading: heading!, pitch: pitch!, h: h! });
+      void lat;
+      void lon;
+    }
     if (expr.includes("__bh.film.tripod(")) page.log.push(`tripod ${/tripod\(([^)]*)\)/.exec(expr)?.[1]}`);
     return js<T>(expr);
   };
   const D = new Director(page, { filmDir: dir });
   await D.recordPromo({ fps: 24, width: 320, height: 180, dataS: 1, shotDataS: 1, prerollS: 0 });
   await D.program([
-    { kind: "orbit", yaw: [180, 90], pitch: 8, dist: [40, 80], hold: 1, label: "a reveal round it" },
+    { kind: "orbit", yaw: [0, 90], pitch: 20, dist: [50, 100], hold: 1, label: "from behind to its right" },
     { kind: "tripod", lat: 37.81, lon: -122.48, h: 3, hold: 0.5, label: "Golden Gate, from the shore" },
   ]);
   await D.roll(2);
-  // (the orbit's moves: from its start to its end, monotonic, eased — slow at both ends)
-  const yaws = set.map((x) => x.yaw);
-  expect(yaws[0]).toBe(180);
-  expect(Math.min(...yaws)).toBeCloseTo(90, 0);
-  for (let i = 1; i < yaws.length; i++) expect(yaws[i]!).toBeLessThanOrEqual(yaws[i - 1]! + 1e-9);
-  const steps = yaws.slice(1).map((y, i) => yaws[i]! - y);
-  expect(steps[0]!).toBeLessThan(steps[Math.floor(steps.length / 2)]!);
-  expect(set.at(-1)!.dist).toBeCloseTo(80, 0);
+  // (from behind it — south of it, looking north, down 20° —, round to its right — east of it, looking west)
+  expect(eyes[0]!.heading).toBeCloseTo(0, 0);
+  expect(eyes[0]!.pitch).toBeCloseTo(-20, 0);
+  expect(eyes[0]!.h).toBeCloseTo(1000 + 50 * Math.sin((20 * Math.PI) / 180), -1);
+  expect(eyes.at(-1)!.heading).toBeCloseTo(270, 0);
+  // (eased: slow at both ends)
+  const hs = eyes.map((e) => e.heading);
+  const turn = (a: number, b: number) => Math.abs(((b - a + 540) % 360) - 180);
+  expect(turn(hs[0]!, hs[1]!)).toBeLessThan(turn(hs[11]!, hs[12]!));
   // (the tripod set at its place once, at 1 s, and held to the film's end — 2 s —: no cut after it)
   expect(page.log.filter((x) => x.startsWith("tripod"))).toEqual(["tripod 37.81, -122.48, 3"]);
   await D.stop();
   const cuts = JSON.parse(readFileSync(join(dir, "cuts.json"), "utf8"));
-  expect(cuts.cuts.map((c: { label: string }) => c.label)).toEqual(["a reveal round it", "Golden Gate, from the shore"]);
+  expect(cuts.cuts.map((c: { label: string }) => c.label)).toEqual(["from behind to its right", "Golden Gate, from the shore"]);
   expect(cuts.cuts[1].t).toBeCloseTo(1, 1);
+}, 60_000);
+
+test("a frame come out black (its PNG a few kilobytes): drawn again over its step and captured again, said in cuts.json; a frame's weight not", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "promo-"));
+  const page = fakePage({ blackAt: 5 });
+  const D = new Director(page, { filmDir: dir });
+  await D.recordPromo({ fps: 24, width: 320, height: 180, dataS: 1, shotDataS: 1, prerollS: 0 });
+  await D.program([{ kind: "own", mount: "chase", hold: 1, label: "the chase" }]);
+  await D.roll(0.5);
+  await D.stop();
+  const cuts = JSON.parse(readFileSync(join(dir, "cuts.json"), "utf8"));
+  // (the fifth capture black: the fifth frame drawn again — one more capture —, the others not)
+  expect(cuts.blackRetries).toEqual([5]);
+  expect(page.log.filter((x) => x === "capture").length).toBe(13);
+  expect(cuts.frames).toBe(12);
 }, 60_000);

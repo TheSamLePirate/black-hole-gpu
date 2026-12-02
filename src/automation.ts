@@ -201,7 +201,9 @@ export interface BhContext {
   /** Freezes the loop's own simulation (the automation steps it). */
   freeze(on: boolean): void;
   /** the loop's film hold (main.ts): on, a frame drawn only while n > 0 (__bh.film) */
-  filmHold: { on: boolean; n: number };
+  filmHold: { on: boolean; n: number; dt: number };
+  /** the free camera set at a place as a cut (__bh.film.eye): height over the ellipsoid [m], heading and pitch [°], field [°] */
+  filmEye(lat: number, lon: number, hM: number, heading: number, pitch: number, fov?: number): boolean;
   /** what holds the flight's step this frame (game/session.ts), null when it runs */
   held(): "frozen" | "paused" | "gpu" | "render" | "replay" | null;
   /** this frame's view pose, frozen (game/view-pose.ts), null before the first frame */
@@ -1201,6 +1203,8 @@ export function installBh(c: BhContext) {
           const before = c.renderer.completedFrames;
           stepBy(1 / film.fps);
           film.frames++;
+          // (the craft's poses — its gear, its control surfaces — moved by the step: main.ts's loop gives them this, not its wall time)
+          c.filmHold.dt += 1 / film.fps;
           c.filmHold.n = 1;
           return { before, frame: film.frames, t: film.frames / film.fps };
         },
@@ -1210,12 +1214,16 @@ export function installBh(c: BhContext) {
           return c.renderer.completedFrames;
         },
         state: () => (film ? { fps: film.fps, frames: film.frames, held: c.filmHold.n, completed: c.renderer.completedFrames } : null),
+        /** The free camera set at a place as a cut, each frame if wanted (the director's orbits and framings — PV1, PV2): latitude,
+         *  longitude [°, WGS84], height over the ellipsoid [m], heading and pitch [°], field [°] */
+        eye: (lat: number, lon: number, hM: number, heading: number, pitch: number, fov?: number) =>
+          c.filmEye(lat, lon, hM, heading, pitch, fov),
         /** A tripod for the free camera's tower view (its subject the craft filmed): set down at a place, `h` metres over its ground —
          *  WGS84, the relief there —, kept there (PLAN-VIDEOS-PROMO PV1: a ground camera the craft passes) */
         tripod: (lat: number, lon: number, h = 1.7) => {
           const vc = camera.viewController();
           const g = groundRelief("earth", bodyFixedOf("earth", lat, lon, 0));
-          vc.subject.tower = { body: "earth", q: bodyFixedOf("earth", lat, lon, g + h) };
+          vc.subject.tower = { body: "earth", q: bodyFixedOf("earth", lat, lon, g + h), ground: { lat, lon, h } };
           vc.subject.towerFixed = true;
           return true;
         },

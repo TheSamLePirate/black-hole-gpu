@@ -1,7 +1,8 @@
 # PLAN-VIDEOS-PROMO — des vidéos promotionnelles PRO avec le réalisateur des e2e
 
-> **État (2 déc. 2026)** : **mode normal**. **PV0 fait** (e2e `promo-engine` réussi sur kerr-mini). **PV1 commencé** : plans orbite
-> animée et trépied, programme de plans, vérifiés en unitaire seulement. L'état de chaque lot est tenu ci-dessous et dans
+> **État (2 déc. 2026)** : **mode normal**. **PV0 fait** (e2e `promo-engine` réussi sur kerr-mini). **PV1 fait** : programme de plans,
+> orbite calculée autour de l'avion, trépied, coupes franches ; défauts de la vue spectateur corrigés. Les e2e de l'outil tournent en
+> 720p24, raster à 0,5 (décision de Sam) ; les vidéos livrées restent en 1080p24 à l'échelle 1. L'état de chaque lot est tenu ci-dessous et dans
 > [progress-to-destination.md](../progress-to-destination.md).
 
 ## Demande et décisions de Sam (2 décembre 2026)
@@ -121,4 +122,48 @@ donnée manquante).
 
 **Reste ouvert.** Le plan « around » du `Director` (orbite fixe autour de l'appareil) ne s'est pas vu dans l'e2e : l'image est restée
 derrière l'avion. Ce sera vérifié avec l'orbite animée de PV1.
+
+## PV1 — fait (2 décembre 2026)
+
+**Les plans.**
+- `program(shots)` : une suite de plans, chacun tenu sa durée sur l'horloge du film ; le dernier est tenu jusqu'à la fin.
+- `orbit` : la caméra libre est posée **à chaque image** par le réalisateur (`__bh.film.eye`), sur l'horizon local de l'avion, de sorte
+  qu'elle reste de niveau quand il s'incline.
+  - Le cap, l'assiette, la distance (en mètres) et le champ vont d'une valeur à l'autre, adoucis au départ et à l'arrivée.
+  - La caméra est placée pour la position de l'avion après le pas de l'image, et sa vitesse est mesurée d'image en image.
+- `tripod` : la vue « tower » de la caméra libre, posée en un lieu (`__bh.film.tripod`, WGS84, hauteur sur le sol) et gardée là.
+  Elle suit le relief à mesure que les tuiles fines arrivent.
+- Les e2e de l'outil tournent en 720p24, raster à 0,5 (décision de Sam) ; `PROMO_FULL=1` donne 1080p24 à l'échelle 1.
+
+**Ce que les e2e ont appris (et qui est corrigé).**
+1. **La monture « around » du jeu ne pouvait pas servir.** L'image venait du plan du réalisateur précédent, au pixel près ; d'où
+   l'orbite calculée par le réalisateur.
+2. **La caméra libre suivait encore le vaisseau.** Elle gardait son propre écart (39 m) et ne prenait de notre calcul que la visée :
+   l'avion sortait du cadre et y revenait. `film.eye` lâche désormais ce suivi (`releaseFollow`) et efface tout virage ou toute inertie
+   en cours.
+3. **L'avion disparaissait pendant l'orbite** (vu par Sam).
+   - La caméra était posée pour l'instant suivant avant l'attente des données. Les images dessinées pendant l'attente avaient la caméra
+     un pas en avance sur l'avion.
+   - L'image capturée prenait alors tout le pas de l'avion pour son mouvement, et le flou l'effaçait.
+   - Désormais, la caméra est posée pour l'instant présent pendant l'attente, puis pour le pas juste avant lui.
+   - Mesure : l'avion à moins de 0,001 de la demi-largeur du centre, à chaque image ; distance de 40 à 25 m comme demandé.
+4. **Le trépied donnait des images noires.**
+   - Posé à 3 m dans Chamonix, il tombait parfois dans un bâtiment, selon que celui-ci était déjà chargé.
+   - Une image noire (un PNG de 35 à 76 Ko, contre 2,6 Mo pour une image) est maintenant refaite, et le trépied monte de 10 m.
+5. **Un audit des vues** (avion piloté, ses effets, les autres objets, depuis la caméra libre) n'a trouvé aucun manque. La caméra libre
+   dessine :
+   - l'avion piloté et ses flammes, traînées, plasma, feux, leurres, sillage et ombre ;
+   - les avions de ligne et leurs feux, les bateaux, les porte-avions, le combat, l'escadrille et les rampes d'approche.
+
+   Il a relevé des défauts, tous corrigés :
+   - le train et les gouvernes avançaient sur l'heure murale pendant un film ; ils suivent maintenant le pas du film
+     (`filmHold.dt`) ;
+   - les leurres et la chaleur d'un combat restaient dessinés hors du vol ;
+   - la vue thermique de l'EOTS restait active en caméra libre.
+
+   Restent ouverts : l'ombre de l'avion en retard d'une image depuis la caméra libre (`shadowBound`), et les prises de « Rendu ›
+   Vidéo » qui n'enregistrent pas la place de l'avion vu depuis la caméra libre.
+
+**Preuves.** Unitaire `director-promo` (3 tests : moteur, orbite et trépied, image noire), sondes sur kerr-mini (distances et place à
+l'écran image par image), e2e `promo-engine` (journal).
 

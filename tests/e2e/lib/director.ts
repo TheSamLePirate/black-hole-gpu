@@ -24,6 +24,7 @@
 
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { cartToGeodetic, WGS84_A, WGS84_F } from "../../../src/system/ellipsoid";
 
 /** What the director needs of the page: its JS, and its DevTools for the film (optional). */
 export interface DirectorPage {
@@ -59,7 +60,8 @@ export type Shot =
   /** the pilot's seat, the head a little down — the HUD (its symbology, the sight), the instruments, the canopy's frame in the shot */
   | { kind: "cockpit"; yaw: number; pitch: number; fov: number; hold: number; label: string }
   /** about the craft flown, the orbit moving over the shot — each value from → to, eased in and out (PLAN-VIDEOS-PROMO PV1): a crane
-   *  up, a slow push in, a reveal round it; its angles [°] from behind it, its distance [m], its field [°] */
+   *  up, a slow push in, a reveal round it. The free camera placed each frame by the director (`__bh.film.eye`) on the craft's local
+   *  horizon — level when it banks —: yaw [°] (0 behind it, 90 its right, 180 ahead), pitch [°] over its horizon, distance [m], field [°] */
   | { kind: "orbit"; yaw: Range; pitch: Range; dist: Range; fov?: Range; hold: number; label: string }
   /** a camera set down on the ground at a place (its height over the ground [m]), its lens on the craft flown — or `target` — as it
    *  passes: the free camera's tower, kept there (PV1) */
@@ -68,6 +70,44 @@ export type Shot =
 /** a value over a shot: from → to (one number: held) */
 export type Range = number | readonly [number, number];
 const at = (r: Range | undefined, u: number) => (r === undefined ? undefined : typeof r === "number" ? r : r[0] + (r[1] - r[0]) * u);
+type V3 = [number, number, number];
+const dot3 = (a: readonly number[], b: readonly number[]) => a[0]! * b[0]! + a[1]! * b[1]! + a[2]! * b[2]!;
+const norm3 = (a: readonly number[]): V3 => {
+  const l = Math.hypot(a[0]!, a[1]!, a[2]!) || 1;
+  return [a[0]! / l, a[1]! / l, a[2]! / l];
+};
+/** the local east, north, up at a place fixed to the Earth [m] (WGS84's normal) */
+function enuAt(p: readonly number[]) {
+  const g = cartToGeodetic(WGS84_A, WGS84_F, p as V3);
+  const sl = Math.sin(g.lat),
+    cl = Math.cos(g.lat),
+    so = Math.sin(g.lon),
+    co = Math.cos(g.lon);
+  return { g, E: [-so, co, 0] as V3, N: [-sl * co, -sl * so, cl] as V3, U: [cl * co, cl * so, sl] as V3 };
+}
+/** An orbit's eye about a craft at P [m, fixed to the Earth], its nose `fwd`: on its local horizon — yaw from behind it, pitch over the
+ *  horizon [°] —, `dist` metres off. */
+export function orbitEye(P: V3, fwd: V3, yawDeg: number, pitchDeg: number, dist: number): V3 {
+  const { U } = enuAt(P);
+  const f = norm3(fwd.map((x, i) => x - U[i]! * dot3(fwd, U)));
+  const r: V3 = [f[1]! * U[2]! - f[2]! * U[1]!, f[2]! * U[0]! - f[0]! * U[2]!, f[0]! * U[1]! - f[1]! * U[0]!];
+  const y = (yawDeg * Math.PI) / 180,
+    p = (pitchDeg * Math.PI) / 180;
+  return [0, 1, 2].map((i) => P[i]! + dist * (Math.cos(p) * (-Math.cos(y) * f[i]! + Math.sin(y) * r[i]!) + Math.sin(p) * U[i]!)) as V3;
+}
+/** The look from an eye to a point (both fixed to the Earth [m]): the eye's latitude, longitude [°], height over the ellipsoid [m],
+ *  heading and pitch [°]. */
+export function lookFrom(eye: V3, target: V3) {
+  const { g, E, N, U } = enuAt(eye);
+  const d = norm3(target.map((x, i) => x - eye[i]!));
+  return {
+    lat: (g.lat * 180) / Math.PI,
+    lon: (g.lon * 180) / Math.PI,
+    h: g.h,
+    heading: ((Math.atan2(dot3(d, E), dot3(d, N)) * 180) / Math.PI + 360) % 360,
+    pitch: (Math.asin(Math.max(-1, Math.min(1, dot3(d, U)))) * 180) / Math.PI,
+  };
+}
 /** eased in and out (a smoothstep): a camera move starts and ends at rest */
 const ease = (u: number) => {
   const x = Math.min(1, Math.max(0, u));
@@ -101,6 +141,8 @@ export interface PromoOptions {
   crf?: number;
   /** the flight played at each cut before the shot's first frame is captured, its views settled [s] (0.5) */
   prerollS?: number;
+  /** the raster's render scale (1: every pixel — the promo films'; Sam, 2 Dec 2026: the e2e at 720p and 0.5, to go faster) */
+  scale?: number;
 }
 
 export interface DirectorOptions {
@@ -139,8 +181,12 @@ export class Director {
     dataWaits: { frame: number; s: number; why: string[]; gaveUp: boolean }[];
     renderMs: number[];
     newShot: boolean;
+    /** the frames drawn again for coming out black */
+    blackRetries: number[];
   } | null = null;
   private pending: { at: number; js: string }[] = [];
+  /** the craft's last place for an orbit (fixed to the Earth [m]), the clock then [s], its velocity [m/s] */
+  private lastOwn: { p: number[]; t: number; v: number[] } | null = null;
   /** a program given (`program`): its shots in turn, the last held to the film's end — no playlist after it */
   private programmed = false;
 
@@ -315,13 +361,33 @@ export class Director {
     await this.next("program");
   }
 
-  /** The shot's moves at this moment of it (an orbit's angles, distance, field — eased from → to over its hold). */
-  private async animate() {
+  /** The shot's moves at this moment of it — an orbit's angles, distance, field, eased from → to over its hold —: the eye computed about
+   *  the craft (on its local horizon; in a promo film about where the next step takes it) and set as a cut. */
+  private async animate(lead = true) {
     const s = this.current;
     if (!s || s.kind !== "orbit") return;
     const u = ease((this.clock() - this.since) / s.hold);
-    await this.page.js(`(() => { Object.assign(__bh.camera.outside, { yaw: ${at(s.yaw, u)}, pitch: ${at(s.pitch, u)}, dist: ${at(s.dist, u)} });
-      ${s.fov !== undefined ? `__bh.settings.fov = ${at(s.fov, u)}; __bh.camera.setFov(${at(s.fov, u)});` : ""} return true; })()`);
+    const o = await this.page
+      .js<{ p: number[]; v: number[]; fwd: number[]; n: number | null } | null>(
+        // (the craft's own place: netOwn's — the main camera's origin, the craft's own: the mount's eye is an offset the renderer adds)
+        `(() => { const o = __bh.camera.netOwn(); return o && { p: o.p, v: o.v, fwd: o.fwd, n: __bh.film?.state()?.frames ?? null }; })()`,
+      )
+      .catch(() => null);
+    if (!o) return;
+    // (aimed where the next step takes it — the frame drawn after it —: its velocity from its last places, metres a second; netOwn's
+    // own `v` is not on that scale — with it the jet ran a step ahead of the aim, off the centre, 2 Dec 2026)
+    // (the flight's time: the page's film steps — pre-rolls counted, which the director's clock leaves out —, else the wall's)
+    const t = this.promo && o.n !== null ? o.n / this.promo.o.fps : now();
+    const L = this.lastOwn;
+    const v = L && t - L.t > 1e-6 && t - L.t < 0.5 ? o.p.map((x, i) => (x - L.p[i]!) / (t - L.t)) : (L?.v ?? [0, 0, 0]);
+    this.lastOwn = { p: o.p, t, v };
+    const ahead = this.promo && lead ? 1 / this.promo.o.fps : 0;
+    const P = o.p.map((x, i) => x + v[i]! * ahead) as V3;
+    const eye = orbitEye(P, o.fwd as V3, at(s.yaw, u)!, at(s.pitch, u)!, at(s.dist, u)!);
+    const look = lookFrom(eye, P);
+    await this.page.js(
+      `__bh.film.eye(${look.lat}, ${look.lon}, ${look.h}, ${look.heading}, ${look.pitch}${s.fov !== undefined ? `, ${at(s.fov, u)}` : ""})`,
+    );
   }
 
   /** An event: its shots now (the queue's rest dropped). */
@@ -499,12 +565,13 @@ export class Director {
       return zoomIn(s.from, s.fov, true);
     }
     if (s.kind === "orbit") {
+      // (the main camera aboard — the pilot's seat —: netOwn's place, the orbit's centre, is that camera's, a few metres from the
+      // jet's middle; left on the director's chase it was 24 m behind and above it, and the orbit turned about that point, the jet
+      // drifting out of the frame — Sam saw it vanish, 2 Dec 2026)
       await this.page.js(`(() => { ${UNLOOK} ${frame}
         if (__bh.camera.spectating) __bh.spectate(false);
-        __bh.settings.shipMount = "around"; __bh.refresh(); __bh.camera.viewReset();
-        Object.assign(__bh.camera.outside, { yaw: ${at(s.yaw, 0)}, pitch: ${at(s.pitch, 0)}, dist: ${at(s.dist, 0)} });
-        ${s.fov !== undefined ? `__bh.settings.fov = ${at(s.fov, 0)}; __bh.camera.setFov(${at(s.fov, 0)});` : ""}
-        return true; })()`);
+        __bh.settings.shipMount = "cockpit"; __bh.refresh(); __bh.camera.viewReset(); return true; })()`);
+      await this.animate();
       return true;
     }
     if (s.kind === "tripod") {
@@ -592,11 +659,14 @@ export class Director {
       fps: o.fps ?? 24,
       width: o.width ?? 1920,
       height: o.height ?? 1080,
-      dataS: o.dataS ?? 20,
-      shotDataS: o.shotDataS ?? 60,
+      // (Sam: « avec toutes les données chargées » — a frame waits a minute for a tile still on its way, a shot's first two: the 20 s first
+      // given let 9 tiles miss a frame of an orbit opening onto a wider valley, 2 Dec 2026)
+      dataS: o.dataS ?? 60,
+      shotDataS: o.shotDataS ?? 120,
       shutter: o.shutter ?? 0.5,
       crf: o.crf ?? 14,
       prerollS: o.prerollS ?? 0.5,
+      scale: o.scale ?? 1,
     };
     rmSync(join(dir, "frames"), { recursive: true, force: true });
     mkdirSync(join(dir, "frames"), { recursive: true });
@@ -608,7 +678,7 @@ export class Director {
         dynamicResolution: s.dynamicResolution, showFps: s.showFps, motionBlur: s.motionBlur, camBlend: s.camBlend, camBlendTime: s.camBlendTime };
       Object.assign(s, { pixelRatio: 1, earthPipeline: "raster", earthRasterShading: "every", dynamicResolution: false, showFps: false,
         motionBlur: ${P.shutter}, camBlend: "cut", camBlendTime: 0.05 });
-      __bh.forceScale?.(1);
+      __bh.forceScale?.(${P.scale});
       document.body.classList.add("hide-ui");
       if (!document.getElementById("film-clean")) { const st = document.createElement("style"); st.id = "film-clean";
         st.textContent = "body.film-clean > *:not(#view):not(#overlay):not(canvas.fl-hud) { visibility: hidden !important; }"
@@ -616,9 +686,11 @@ export class Director {
           + " body.film-clean ~ * { visibility: hidden !important; }"; document.head.append(st); }
       document.body.classList.add("film-clean");
       __bh.refresh(); __bh.film.start({ fps: ${P.fps}, shutter: ${P.shutter} }); return true; })()`);
-    this.promo = { o: P, frames: 0, base: now(), dataWaits: [], renderMs: [], newShot: true };
+    this.promo = { o: P, frames: 0, base: now(), dataWaits: [], renderMs: [], newShot: true, blackRetries: [] };
     this.film = { dir, frames: [], off: () => {} };
-    this.say(`🎬 promo film → ${dir}: ${P.width}×${P.height} at ${P.fps} i/s, raster ×1, every pixel, shutter ${P.shutter * 360}°`);
+    this.say(
+      `🎬 promo film → ${dir}: ${P.width}×${P.height} at ${P.fps} i/s, raster ×${P.scale}, every pixel, shutter ${P.shutter * 360}°`,
+    );
   }
 
   /** What the scene still waits for (`__bh.sys.flightReady`'s reasons), [] when it is all in. */
@@ -649,6 +721,13 @@ export class Director {
   /** `n` steps of the flight played and drawn, none captured (a shot's settling), each waited for on the GPU. */
   private async preroll(n: number) {
     for (let k = 0; k < n; k++) {
+      // (the shot's opening pose held through it — an orbit's angles, distance, field: the view entered recomputes its own from where the
+      // camera was, at its first step —, and the view's spring set down on it once the new mount is taken, not eased from 300 m away:
+      // the first orbits filmed the jet far off, 2 Dec 2026)
+      await this.animate();
+      // (a cut, not a glide: the mount's easing from the view before — mountAnim, which ignores the film's « cut » — dropped, the view's
+      // spring set down on its new pose: the orbits filmed the jet 700 m off, gliding from the director's chase)
+      if (k <= 1) await this.page.js(`(() => { __bh.camera.mountAnim = null; __bh.camera.camFollow?.reset?.(); return true; })()`);
       const r = await this.page.js<{ before: number }>(`__bh.film.frame()`);
       const t0 = now();
       while ((await this.page.js<number>(`__bh.renderer.completedFrames`)) <= r.before && now() - t0 < 30) await sleep(15);
@@ -665,12 +744,18 @@ export class Director {
     if (!P || !this.film || !cdp) throw new Error("frame(): no promo film started (recordPromo)");
     for (const a of this.pending.filter((x) => x.at <= this.clock() + 1e-6)) await this.page.js(`(() => { ${a.js} ; return true; })()`);
     this.pending = this.pending.filter((x) => x.at > this.clock() + 1e-6);
+    // (the eye where the craft is now while frames are drawn over the scene as it stands — the data waited for —, then placed for the
+    // step about to be drawn just before it: the frames drawn in between with the eye a step ahead of a craft not yet moved made the
+    // captured frame's motion the craft's whole step — its blur smeared it into nothing, then it was back: Sam saw it vanish during the
+    // orbit, 2 Dec 2026)
+    await this.animate(false);
     await this.waitData(P.newShot ? P.o.shotDataS : P.o.dataS);
     // (a shot's first frame: half a second of the flight played first, not captured — the view's springs (the chase's, the orbit's) set
     // down behind their craft, the temporal history primed —, so the captured frame blurs only its own step's motion, not the camera's
     // catching up after the cut: the first films' first frames were smeared across the screen, 2 Dec 2026. A cut is a jump in time.)
     if (P.newShot) await this.preroll(Math.round(P.o.fps * P.o.prerollS));
     P.newShot = false;
+    await this.animate(true);
     const t0 = now();
     const r = await this.page.js<{ before: number }>(`__bh.film.frame()`);
     // (its frame done on the GPU — counted by the renderer —, at most 60 s: a frame never drawn said, the film stopped)
@@ -678,7 +763,26 @@ export class Director {
       if (now() - t0 > 60) throw new Error(`frame ${P.frames}: not drawn in 60 s`);
       await sleep(15);
     }
-    const shot = await cdp.send<{ data: string }>("Page.captureScreenshot", { format: "png", fromSurface: true });
+    let shot = await cdp.send<{ data: string }>("Page.captureScreenshot", { format: "png", fromSurface: true });
+    // (a frame come out black — a PNG of a few kilobytes where a frame weighs megabytes: seen once at a tripod's cut, not reproduced,
+    // 2 Dec 2026 —: drawn again over the same step, up to three times, said in cuts.json)
+    // (black's PNG: some 60 KB — dithered, a pixel in thirty at 1 —, a frame's some 2.6 MB at 1080p: under a sixteenth of the pixels' count)
+    const black = (d: string) => d.length < (P.o.width * P.o.height) / 16;
+    for (let k = 0; k < 3 && black(shot.data); k++) {
+      this.say(`🎬 ⚠ frame ${P.frames + 1}: black (${Math.round(shot.data.length / 1024)} KiB) — drawn again`);
+      P.blackRetries.push(P.frames + 1);
+      // (a tripod come out black stands inside something — a building, a canopy: Chamonix's, loaded or not in time — raised 10 m)
+      const c = this.current;
+      if (c?.kind === "tripod") {
+        c.h = (c.h ?? 1.7) + 10;
+        this.say(`🎬 ⚠ the tripod raised to ${c.h} m over the ground`);
+        await this.page.js(`__bh.film.tripod(${c.lat}, ${c.lon}, ${c.h})`);
+      }
+      const c0 = await this.page.js<number>(`__bh.film.converge(2)`);
+      const t1 = now();
+      while ((await this.page.js<number>(`__bh.renderer.completedFrames`)) < c0 + 2 && now() - t1 < 30) await sleep(15);
+      shot = await cdp.send<{ data: string }>("Page.captureScreenshot", { format: "png", fromSurface: true });
+    }
     P.frames++;
     P.renderMs.push(Math.round((now() - t0) * 1000));
     const file = join(this.film.dir, "frames", `${String(P.frames).padStart(5, "0")}.png`);
@@ -793,7 +897,7 @@ export class Director {
     const ms = [...P.renderMs].sort((a, b) => a - b);
     writeFileSync(
       join(F.dir, "cuts.json"),
-      `${JSON.stringify({ fps: P.o.fps, size: [P.o.width, P.o.height], frames: P.frames, cuts: this.cuts, dataWaits: P.dataWaits, renderMs: { median: ms[ms.length >> 1] ?? null, p95: ms[Math.floor(ms.length * 0.95)] ?? null, max: ms.at(-1) ?? null } }, null, 1)}\n`,
+      `${JSON.stringify({ fps: P.o.fps, size: [P.o.width, P.o.height], frames: P.frames, cuts: this.cuts, dataWaits: P.dataWaits, blackRetries: P.blackRetries, renderMs: { median: ms[ms.length >> 1] ?? null, p95: ms[Math.floor(ms.length * 0.95)] ?? null, max: ms.at(-1) ?? null } }, null, 1)}\n`,
     );
     if (P.frames < 2) return null;
     const out = join(F.dir, "film.mp4");

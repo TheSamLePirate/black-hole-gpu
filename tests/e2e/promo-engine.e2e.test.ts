@@ -6,16 +6,22 @@ import { Director } from "./lib/director";
 
 // The promo films' engine (docs/PLAN-VIDEOS-PROMO.md PV0 — Sam, 2 Dec 2026: « raster 100 %, chaque pixel, rendu en ×1, ratio de pixel 1 ;
 // voir le jeu en 24 fps et donc la vidéo en 24 fps, en 1080 ou en 720 » — « que des plans exceptionnels, avec toutes les données
-// chargées »): the e2e director's promo mode films PROMO_S seconds (else 5) of an F-35 low over the Chamonix valley at the golden hour,
-// two shots (the director's chase, then an orbit about it), frame by frame at 24 i/s — the page at 1920×1080, pixel ratio 1, the raster at
+// chargées »): the e2e director's promo mode films PROMO_S seconds (else 9) of an F-35 low over the Chamonix valley at the golden hour,
+// a program of three shots (the director's chase; an orbit eased round it, the valley revealed; a tripod on the valley's floor the jet
+// passes — PV1), frame by frame at 24 i/s — the page at 1280×720 and the raster at half scale (PROMO_FULL=1: 1920×1080 at scale 1, the
+// promo films' own), pixel ratio 1, the raster at
 // its full scale shading every pixel —, each frame checked while it rolls (the canvas's size, the live target's, the pipeline, the shading),
 // the scene's data waited for (flightReady). Its film, cuts.json (the cuts, the data waited for, the frames' render times) and four frames
 // kept.
 //
-// Done when: PROMO_S × 24 frames captured at 1920×1080, every one drawn by the raster at scale 1 with every pixel shaded, the film
+// Done when: PROMO_S × 24 frames captured at the film's size, every one drawn by the raster at its scale with every pixel shaded, the film
 // encoded at 24 i/s. Duration: ~5–10 min (kerr-mini: a few seconds a frame).
 
-const SECONDS = Number(process.env.PROMO_S ?? 5);
+const SECONDS = Number(process.env.PROMO_S ?? 9);
+/** the film's size and render scale: the e2e's 720p at 0.5 (Sam, 2 Dec 2026: « on fera les tests en 720@24, raster échelle 0.5, pour aller
+ *  plus vite »); PROMO_FULL=1 the promo films' own, 1080p at 1 */
+const FULL = process.env.PROMO_FULL === "1";
+const SIZE = FULL ? { width: 1920, height: 1080, scale: 1 } : { width: 1280, height: 720, scale: 0.5 };
 const DIR = process.env.E2E_SHOTS ?? "remote-results/promo-engine";
 mkdirSync(DIR, { recursive: true });
 /** the Chamonix valley, heading up it to the north-east, Mont Blanc on the right */
@@ -24,7 +30,7 @@ const AT = { lat: 45.89, lon: 6.83, agl: 260, hdg: 50, spd: 170 };
 describe.skipIf(!E2E)("the promo films' engine — frame by frame, raster ×1, every pixel, 24 i/s", () => {
   let app: App;
   beforeAll(async () => {
-    app = await App.boot({ width: 1920, height: 1080, hash: "scene=game:artemis", tiles: true });
+    app = await App.boot({ width: FULL ? 1920 : 1280, height: FULL ? 1080 : 720, hash: "scene=game:artemis", tiles: true });
     await app.waitFor("__bh.camera.piloting", 60_000);
   }, 300_000);
   afterAll(() => {
@@ -33,7 +39,9 @@ describe.skipIf(!E2E)("the promo films' engine — frame by frame, raster ×1, e
   });
 
   test(`${SECONDS} s of an F-35 over Chamonix, filmed frame by frame`, async () => {
-    await app.scenario(`Vidéo promo · moteur PV0 · F-35 à Chamonix, ${SECONDS} s en 1080p24, raster ×1, chaque pixel`);
+    await app.scenario(
+      `Vidéo promo · moteur PV0/PV1 · F-35 à Chamonix, ${SECONDS} s en ${SIZE.height}p24, raster ×${SIZE.scale}, chaque pixel`,
+    );
     app.steps(["le F-35 en vol", "le film image par image", "le film encodé"]);
 
     await app.step("le F-35 en vol");
@@ -49,21 +57,44 @@ describe.skipIf(!E2E)("the promo films' engine — frame by frame, raster ×1, e
 
     await app.step("le film image par image");
     const D = new Director(app, { filmDir: DIR, log: (t) => console.log(`  ${t}`) });
-    await D.recordPromo({ fps: 24, width: 1920, height: 1080 });
-    await D.play({ kind: "own", mount: "director", cine: "chase", hold: SECONDS, label: "the director's chase" });
-    const checks: { t: number; canvas: number[]; live: number[] | null; pipeline: string; shading: string }[] = [];
+    await D.recordPromo({ fps: 24, ...SIZE });
+    // (the program — PV1's shots —: the director's chase, an orbit revealing the valley round the jet — from behind to its side, drawn
+    // out, the lens opened —, then a tripod on the valley's floor 1.55 km ahead and 200 m aside — the jet there at the shot's middle: 7.5 s of film and three 0.5 s pre-rolls at 170 m/s —, passing it)
+    const D2R = Math.PI / 180,
+      Re = 6_371_000;
+    const ahead = 1550,
+      aside = 200;
+    const e = ahead * Math.sin(AT.hdg * D2R) + aside * Math.cos(AT.hdg * D2R),
+      n = ahead * Math.cos(AT.hdg * D2R) - aside * Math.sin(AT.hdg * D2R);
+    const tri = { lat: AT.lat + n / (D2R * Re), lon: AT.lon + e / (D2R * Re * Math.cos(AT.lat * D2R)) };
+    const third = SECONDS / 3;
+    await D.program([
+      { kind: "own", mount: "director", cine: "chase", hold: third, label: "the director's chase" },
+      // (from behind to its right flank — 0° behind, 90° its right —, closing in from 40 m to 25 m, on its local horizon: the free camera
+      // placed each frame by the director)
+      {
+        kind: "orbit",
+        yaw: [10, 100],
+        pitch: [10, 4],
+        dist: [40, 25],
+        fov: [55, 48],
+        hold: third,
+        label: "the reveal: round it, the valley opening",
+      },
+      { kind: "tripod", lat: tri.lat, lon: tri.lon, h: 3, hold: third, label: "from the valley's floor, the jet passing" },
+    ]);
+    const checks: { t: number; canvas: number[]; live: number[] | null; pipeline: string; shading: string; shot: string }[] = [];
     await D.roll(SECONDS, async (t) => {
-      // (each second, and the shot's change: what draws the frame — the sky clear: the Earth's cloud map off, earthClouds 0, a scene's choice)
-      if (Math.abs(t - Math.round(t)) > 1e-6 && Math.abs(t - SECONDS / 2) > 1 / 48) return;
-      if (Math.abs(t - SECONDS / 2) < 1 / 48)
-        await D.play({ kind: "own", mount: "around", yaw: 150, pitch: 12, dist: 55, hold: SECONDS, label: "around it, the valley behind" });
+      // (each second: what draws the frame — the sky clear: the Earth's cloud map off, earthClouds 0, a scene's choice)
+      if (Math.abs(t - Math.round(t)) > 1e-6) return;
       checks.push(
         await app.js(`(() => { const c = document.querySelector("#view"); const L = __bh.renderer.live;
           return { t: ${t}, canvas: [c.width, c.height], live: L ? [L.width, L.height] : null,
-            pipeline: String(__bh.renderer.earthPipelineNow(__bh.settings)), shading: String(__bh.settings.earthRasterShading) }; })()`),
+            pipeline: String(__bh.renderer.earthPipelineNow(__bh.settings)), shading: String(__bh.settings.earthRasterShading),
+            shot: __bh.camera.spectating ? "spectator:" + __bh.camera.viewController().s.subjectView : String(__bh.settings.shipMount) }; })()`),
       );
     });
-    for (const [i, k] of [0, 0.3, 0.6, 0.95].map((x) => [x, Math.max(1, Math.round(x * SECONDS * 24))] as const))
+    for (const [i, k] of [0, 0.2, 0.4, 0.5, 0.6, 0.75, 0.9, 0.99].map((x) => [x, Math.max(1, Math.round(x * SECONDS * 24))] as const))
       writeFileSync(join(DIR, `frame-${i}.png`), readFileSync(join(DIR, "frames", `${String(k).padStart(5, "0")}.png`)));
     const film = await D.stop();
     console.log(`  checks: ${JSON.stringify(checks)}`);
@@ -75,9 +106,13 @@ describe.skipIf(!E2E)("the promo films' engine — frame by frame, raster ×1, e
       `  cuts.json: frames ${cuts.frames}, a frame ${JSON.stringify(cuts.renderMs)} ms, data waits ${JSON.stringify(cuts.dataWaits)}`,
     );
     expect(cuts.frames).toBe(SECONDS * 24);
+    // (the three shots drawn: the chase's mount, the orbit's, the free camera's tower)
+    const shots = checks.map((c) => c.shot);
+    expect(shots[0]).toBe("director");
+    expect(shots.at(-1)).toBe("spectator:tower");
     for (const c of checks) {
-      expect(c.canvas).toEqual([1920, 1080]);
-      if (c.live) expect(c.live).toEqual([1920, 1080]);
+      expect(c.canvas).toEqual([SIZE.width, SIZE.height]);
+      if (c.live) expect(c.live).toEqual([SIZE.width * SIZE.scale, SIZE.height * SIZE.scale]);
       expect(c.pipeline).toBe("raster");
       expect(c.shading).toBe("every");
     }

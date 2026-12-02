@@ -24,7 +24,7 @@ import { issAxes } from "../system/iss";
 import { issCameraFrame } from "../system/iss-cameras";
 import { jwstAxes } from "../system/jwst";
 import { solarBody } from "../system/solar";
-import { fromBodyFixed, groundAboveSphere, toBodyFixed } from "../system/our-surface";
+import { bodyFixedOf, fromBodyFixed, groundAboveSphere, groundRelief, toBodyFixed } from "../system/our-surface";
 import { craftRadius, craftSubjects, isCraft, isCraftLike, isSubject, ourTarget, type Body } from "../targeting";
 import { C_MPS, M_METRES } from "../units";
 
@@ -291,6 +291,9 @@ export function installSubjectCam(C: { prototype: CameraController }) {
 export interface Tower {
   body: string | null;
   q: Vec3;
+  /** set at a place by hand (a film's tripod): its latitude, longitude [°, WGS84] and height over the ground [m] — its place followed
+   *  as the ground's finer tiles come in (set on the coarse relief, a tripod ended under a ridge's finer one: its frames black) */
+  ground?: { lat: number; lon: number; h: number };
   t0?: number;
   V?: Vec3;
 }
@@ -326,6 +329,10 @@ function towerSet(this: CameraController, P: SubjectPose, t: number): Tower {
 
 /** The tower's place at t (home frame). */
 function towerPlace(this: CameraController, T: Tower, t: number): Vec3 {
+  if (T.body && T.ground) {
+    const G = T.ground;
+    T.q = bodyFixedOf(T.body, G.lat, G.lon, groundRelief(T.body, bodyFixedOf(T.body, G.lat, G.lon, 0)) + G.h);
+  }
   if (T.body) return fromBodyFixed(T.body, T.q, t);
   const dt = t - (T.t0 ?? t),
     V = T.V ?? [0, 0, 0];

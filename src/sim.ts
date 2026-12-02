@@ -118,6 +118,9 @@ export class Simulation {
       r.shake = [0, 0];
       r.combatOthers = earthOthers();
       r.othersFromView = true;
+      // (no craft flown here: a fight's flares, burning engines and heat left from before not drawn on)
+      r.combatGlares = [];
+      r.eotsHeat = [];
       r.seaWakes = [...c.carrierWakes(), ...c.seaWakes(vc)];
       // (the traffic moving near the view: drawn afresh — the free camera's image converges when nothing moves)
       if (r.combatOthers.length) changed = true;
