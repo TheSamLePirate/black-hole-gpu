@@ -322,6 +322,7 @@ export const AIRPORTS: { code: string; name: string; city: Text; lon: number }[]
   { code: "KSFO", name: "San Francisco", city: { fr: "San Francisco", en: "San Francisco" }, lon: -122.38 },
   { code: "EGLL", name: "London Heathrow", city: { fr: "Londres", en: "London" }, lon: -0.46 },
   { code: "LFPG", name: "Paris – Charles de Gaulle", city: { fr: "Paris", en: "Paris" }, lon: 2.55 },
+  { code: "ELLX", name: "Luxembourg – Findel", city: { fr: "Luxembourg", en: "Luxembourg" }, lon: 6.21 },
   { code: "EDDF", name: "Frankfurt", city: { fr: "Francfort", en: "Frankfurt" }, lon: 8.57 },
   { code: "EHAM", name: "Amsterdam Schiphol", city: { fr: "Amsterdam", en: "Amsterdam" }, lon: 4.76 },
   { code: "OMDB", name: "Dubai", city: { fr: "Dubaï", en: "Dubai" }, lon: 55.36 },

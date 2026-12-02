@@ -44,7 +44,13 @@ export function getLuxManifest(): LuxManifest {
   return activeManifest;
 }
 export function luxDataBase(): string {
-  return customBase ?? activeManifest.base ?? LUX_DATA_BASE_DEFAULT;
+  if (customBase) return customBase;
+  const loc =
+    typeof globalThis !== "undefined" ? (globalThis as { location?: { hostname?: string; origin?: string } }).location : undefined;
+  if (loc?.origin && (loc.hostname === "localhost" || loc.hostname === "127.0.0.1")) {
+    return `${loc.origin}/data/lux`;
+  }
+  return activeManifest.base ?? LUX_DATA_BASE_DEFAULT;
 }
 /** Content-addressed URL for a cell in the manifest (null if the cell has not been published). */
 export function luxCellUrl(kind: LuxCellKind, x: number, y: number, manifest = activeManifest, base = luxDataBase()): string | null {

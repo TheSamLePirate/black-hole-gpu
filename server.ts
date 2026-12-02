@@ -230,6 +230,22 @@ const server = Bun.serve({
       if (!(await file.exists())) return new Response("not found", { status: 404 });
       return new Response(file, { headers: { "content-type": "application/json", "cache-control": "max-age=86400" } });
     },
+    // (PLAN-LUXEMBOURG-AAA LU-H / ELLX: content-addressed Luxembourg cells & ELLX ground network served locally in dev & E2E)
+    "/data/lux/*": async (req) => {
+      const path = new URL(req.url).pathname.replace(/^.*\/data\/lux\//, "");
+      if (!/^((trees|buildings|structures)\/[0-9a-zA-Z._-]+|airportnet-ELLX\.json)$/.test(path))
+        return new Response("not found", { status: 404 });
+      const file = Bun.file(`assets/lux/${path}`);
+      if (!(await file.exists())) return new Response("not found", { status: 404 });
+      return new Response(file, {
+        headers: {
+          "content-type": path.endsWith(".json") ? "application/json" : "application/octet-stream",
+          "cache-control": path.endsWith(".json") ? "public, max-age=86400" : "public, max-age=31536000, immutable",
+          "access-control-allow-origin": "*",
+          "cross-origin-resource-policy": "cross-origin",
+        },
+      });
+    },
     // the build's version (the benchmark's report names it); the pages build writes the same file
     "/version.json": async () => Response.json({ sha: (await Bun.$`git rev-parse --short HEAD`.nothrow().text()).trim() || "dev" }),
     // the Service Worker (src/sw.ts), the manifest and the icons (pwa/), the precache list

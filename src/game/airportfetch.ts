@@ -8,6 +8,7 @@
 
 import { VectorTile } from "@mapbox/vector-tile";
 import { PbfReader } from "pbf";
+import { luxDataBase } from "../system/lux-manifest";
 import { type AirportNet, buildNet, type OsmEl } from "./airportnet";
 
 const SERVERS = ["https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter"];
@@ -39,6 +40,18 @@ export function loadAirportNet(code: string, lat: number, lon: number): Promise<
 
 async function fetchNet(code: string, lat: number, lon: number): Promise<AirportNet | null> {
   const origin = { lat, lon };
+  // (PLAN-LUXEMBOURG-AAA: bundled ELLX OSM taxiway/stand network — instant, zero Overpass flakiness, works offline)
+  if (code === "ELLX") {
+    try {
+      const r = await fetch(`${luxDataBase()}/airportnet-ELLX.json`, { signal: AbortSignal.timeout(5_000) });
+      if (r.ok) {
+        const els = (await r.json()) as OsmEl[];
+        if (els.some((e) => e.tags?.aeroway === "taxiway")) return buildNet(els, origin, "osm");
+      }
+    } catch {
+      /* fall through to cache / Overpass */
+    }
+  }
   const cacheKey = `https://kerr.invalid/airportnet/${code}`;
   const cache = typeof caches !== "undefined" ? await caches.open(CACHE).catch(() => null) : null;
   const hit = await cache?.match(cacheKey);

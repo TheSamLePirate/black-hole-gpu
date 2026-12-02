@@ -11,7 +11,7 @@
 import { Database } from "bun:sqlite";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { lurefToWgs84, luxMnsCog } from "../src/system/cog";
+import { lurefToWgs84, luxMnsCog, wgs84ToLuref } from "../src/system/cog";
 import { geoidDeg } from "../src/system/geoid-grid";
 import { buildLuxBuildingCell, type LuxBuildingInput } from "../src/system/lux-buildings";
 import { type LuxManifest, luxCellFilename } from "../src/system/lux-manifest";
@@ -80,6 +80,7 @@ async function main() {
   const outDir = arg("--out") ?? "out/lux";
   const manifestPath = arg("--manifest") ?? "assets/lux/manifest.json";
   const commune = arg("--commune");
+  const bboxStr = arg("--bbox");
   const limit = arg("--limit") ? Number(arg("--limit")) : undefined;
   const withMns = has("--with-mns");
   if (!input) {
@@ -115,15 +116,20 @@ async function main() {
       table_name: string;
       column_name: string;
     };
-    const where = commune ? ` WHERE LOWER(commune) = LOWER(?)` : "";
     const lim = limit ? ` LIMIT ${limit}` : "";
-    const sql = `SELECT id, "${tbl.column_name}" AS geom, buildingid, zmin FROM "${tbl.table_name}"${where}${lim}`;
-    const rows = (commune ? db.query(sql).all(commune) : db.query(sql).all()) as {
-      id: number;
-      geom: Uint8Array;
-      buildingid: string;
-      zmin: number;
-    }[];
+    let rows: { id: number; geom: Uint8Array; buildingid: string; zmin: number }[];
+    if (bboxStr) {
+      const [lat0, lon0, lat1, lon1] = bboxStr.split(",").map(Number);
+      const [x0, y0] = wgs84ToLuref(lat0!, lon0!);
+      const [x1, y1] = wgs84ToLuref(lat1!, lon1!);
+      const rtree = `rtree_${tbl.table_name}_${tbl.column_name}`;
+      const sql = `SELECT b.id, b."${tbl.column_name}" AS geom, b.buildingid, b.zmin FROM "${tbl.table_name}" b JOIN "${rtree}" r ON b.id = r.id WHERE r.minx <= ? AND r.maxx >= ? AND r.miny <= ? AND r.maxy >= ?${lim}`;
+      rows = db.query(sql).all(Math.max(x0, x1), Math.min(x0, x1), Math.max(y0, y1), Math.min(y0, y1)) as typeof rows;
+    } else {
+      const where = commune ? ` WHERE LOWER(commune) = LOWER(?)` : "";
+      const sql = `SELECT id, "${tbl.column_name}" AS geom, buildingid, zmin FROM "${tbl.table_name}"${where}${lim}`;
+      rows = (commune ? db.query(sql).all(commune) : db.query(sql).all()) as typeof rows;
+    }
     db.close();
     let idx = 0;
     for (const r of rows) {
