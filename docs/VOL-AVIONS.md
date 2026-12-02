@@ -165,7 +165,8 @@ L'**écran panoramique** (PCD) sous le casque porte les pages tactiles (carte ta
 au combat, depuis le 2 déc. 2026 (W13d) : **ATK** (la carte d'attaque air-sol, ses couches par boutons ou par la roue
 « Écrans »), **RWR** (les radars qui nous éclairent), **DAS** (les missiles sur nous, leur heure, leur temps restant),
 **LINK** (la liaison 16), **TEAM** (les cibles données aux membres de l'équipe — aussi par la roue Flotte ▸ Cibles de
-l'équipe et la fiche d'une piste sur la carte tactique) ; une seule sélection pour tous les écrans ; voir
+l'équipe et la fiche d'une piste sur la carte tactique) ; une seule sélection pour tous les écrans ; sans souris : F16 choisit un portail, F17 sa page, F15 + F14 le curseur
+dessus (W14g) ; la touche GAZE de l'EOTS fait voir à travers l'avion (W14h) ; voir
 [F35.fr.md](F35.fr.md) « Le cockpit et le casque ».
 
 **Par `__bh`** : `c.geoNow()` (lat, lon, `alt` mer, `gs`, `track` en rad, `vs`), `c.airInfo()` (`speed` [m/s],

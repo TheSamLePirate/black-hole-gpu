@@ -4447,6 +4447,15 @@ async function main() {
     return true;
   };
   const keyActions: Record<KeyAction, (e: KeyboardEvent, arg?: string) => void> = {
+    // (W14g — the PCD without a mouse: a portal picked in turn, its page stepped — F16, F17, ⇧F17)
+    pcdPortal: () => {
+      if (settings.vessel !== "f35") return;
+      panel.toast(`PCD · ${jetPcd.focusNext()}`);
+    },
+    pcdPage: (_e, arg) => {
+      if (settings.vessel !== "f35") return;
+      panel.toast(`PCD · ${jetPcd.focusPage(arg === "prev" ? -1 : 1)}`);
+    },
     // (the designation cursor's « designate » — F14, a HOTAS's trigger: controller/tdc.ts)
     designate: () => {
       const said = camera.tdcDesignate();
@@ -6644,6 +6653,9 @@ async function main() {
   // (the designation cursor — PLAN-RADAR-AAA constat 29, controller/tdc.ts —: in the F-35's cockpit the PCD's page
   // looked at — the view's centre on it —, else the HUD's scope while it is drawn; what is under it picked as a click)
   camera.tdcWhere = () => {
+    // (W14g — a portal picked by F16: the cursor stands on it, wherever the eyes are)
+    const F = settings.vessel === "f35" ? jetPcd.focusRect() : null;
+    if (F) return { kind: "pcd", page: F.page, rect: F.rect };
     if (settings.vessel === "f35" && (settings.shipMount === "cockpit" || settings.shipMount === "cabin")) {
       const h = renderer.ship.jetPick(0, 0);
       const page = h?.screen ? jetPcd.pageRect(h.screen.u, h.screen.v) : null;
@@ -10421,8 +10433,17 @@ async function main() {
     // (the EOTS's thermal view — PLAN-GUERRE-AAA W13b, system/thermal-view.ts —: asked while the F-35's EOTS page is drawn — its last draw
     // under half a second ago —, from the cockpit; the page leaves its video area to it while it runs)
     const ev = jetPcd.eotsView;
+    // (W14h — the EOTS on the gaze: the renderer turns its line to the view's axis this frame — renderer.eotsGaze —, the video in the
+    // helmet, our own craft seen through; the page draws from the last one)
+    const gaze = jetPcd.eots.gaze && fleet.active === "f35";
+    jetPcd.gazeDir = gaze ? renderer.eotsGaze : null;
     renderer.eots =
-      fleet.active === "f35" && settings.ship && settings.shipMount === "cockpit" && ev && performance.now() - ev.at < 500 ? ev : null;
+      fleet.active === "f35" && settings.ship && settings.shipMount === "cockpit" && ev && performance.now() - ev.at < 500
+        ? gaze
+          ? { ...ev, gaze: true, hmd: true }
+          : ev
+        : null;
+    renderer.seeThrough = gaze && !!renderer.eots;
     jetPcd.eotsVideo = renderer.eotsLive;
     const st = capped
       ? null

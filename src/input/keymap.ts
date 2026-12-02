@@ -33,6 +33,8 @@ export type KeyAction =
   | "hold"
   | "orders"
   | "designate"
+  | "pcdPortal"
+  | "pcdPage"
   | "auto"
   | "map"
   | "mount"
@@ -318,6 +320,11 @@ export const KEYMAP: KeySection[] = [
         keys: "F15 held · F14 · LB + RB held, A",
         text: "The designation cursor (TDC — without a mouse): held, a cursor on the HUD's radar scope, or in the F-35's cockpit on the PCD page looked at; the arrows, a HOTAS's slew or hat, the pad's right stick move it; designate selects what is under it (again: locks it) — the keys given a HOTAS's buttons in the controls; on the pad, both bumpers held and A",
         bind: [fly("F14", "designate")],
+      },
+      {
+        keys: "F16 · F17 · ⇧F17",
+        text: "The F-35's panoramic display without a mouse (W14g): F16 picks a portal in turn — framed, the designation cursor (TDC) stands on it without looking at it —, F17 its next page, ⇧F17 the one before; the keys given a HOTAS's buttons in the controls",
+        bind: [fly("F16", "pcdPortal"), fly("F17", "pcdPage", { shift: false }), fly("F17", "pcdPage", { arg: "prev", shift: true })],
       },
       {
         keys: "I K · J L · H N",

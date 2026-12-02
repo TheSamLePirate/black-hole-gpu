@@ -569,6 +569,9 @@ export class Pcd {
     zoom: 30,
     point: null as { lat: number; lon: number; h: number } | null,
     slew: null as { hdg: number; el: number } | null,
+    /** (W14h) its line of sight on the pilot's gaze (the view's axis, each frame — main.ts), our own craft seen through (the view's X-ray) and
+     *  the video in the helmet */
+    gaze: false,
   };
   /** (W13c) the EOTS's channel and palette: WHOT, BHOT (the thermal) or TV (the main view's picture) */
   eotsMode(): "WHOT" | "BHOT" | "TV" {
@@ -839,6 +842,39 @@ export class Pcd {
       };
     }
     return null;
+  }
+
+  /** (W14h) the pilot's gaze, set each frame by main.ts (true heading, elevation [rad]) */
+  gazeDir: { hdg: number; el: number } | null = null;
+  /** (W14g) the portal picked without a mouse (its slot; null: none) — F16 in turn, framed; the TDC stands on it */
+  focus: number | null = null;
+  /** (W14g) The next portal picked (after the last: none). What to say. */
+  focusNext(): string {
+    const P = this.portals();
+    const i = this.focus === null ? -1 : P.findIndex((q) => q.slot === this.focus);
+    const now = performance.now();
+    for (const q of P) this.forced.add(q.key);
+    const nx = P[i + 1];
+    this.focus = nx ? nx.slot : null;
+    if (nx) this.lastChange = { rect: nx.region, at: now };
+    return nx ? `PORTAL ${P.indexOf(nx) + 1} · ${this.pages[nx.slot]}` : "PORTAL OFF";
+  }
+  /** (W14g) The picked portal's page stepped (+1 the next, −1 the one before) — the first portal if none is picked. What to say. */
+  focusPage(dir: number): string {
+    const P = this.portals();
+    const q = P.find((x) => x.slot === this.focus) ?? P[0]!;
+    const i = PCD_PAGES.indexOf(this.pages[q.slot]!);
+    return this.show(q.slot, PCD_PAGES[(i + dir + PCD_PAGES.length) % PCD_PAGES.length]!);
+  }
+  /** (W14g) The picked portal's page and its body on the display (u, v from its corners) — the TDC's room; null: none picked. */
+  focusRect(): { page: PcdPage; rect: { u0: number; v0: number; u1: number; v1: number } } | null {
+    const q = this.portals().find((x) => x.slot === this.focus);
+    if (!q) return null;
+    const f = q.frame;
+    return {
+      page: this.pages[q.slot]!,
+      rect: { u0: f.x / PCD_W, v0: (f.y + HEAD) / PCD_H, u1: (f.x + f.w) / PCD_W, v1: (f.y + f.h - FOOT) / PCD_H },
+    };
   }
 
   /** The page shown at (u, v) on the display (its body, under its title; null: none) — the tests' and the wheel's. */
@@ -1126,6 +1162,16 @@ export class Pcd {
           { label: "ZOOM +", act: () => this.eotsZoom(1) },
           { label: this.eotsMode(), act: () => this.eotsCycle() },
           { label: "HMD", on: E.hmd, act: () => ((E.hmd = !E.hmd), E.hmd ? "HMD ON" : "HMD OFF") },
+          // (W14h — the line of sight on the gaze, our own craft seen through)
+          {
+            label: "GAZE",
+            on: E.gaze,
+            act: () => {
+              E.gaze = !E.gaze;
+              if (E.gaze) Object.assign(E, { point: null, slew: null });
+              return E.gaze ? "GAZE ON" : "GAZE OFF";
+            },
+          },
           // (W14f — the EOTS on the last SPI a team-mate shared)
           {
             label: "SPI",
@@ -1586,6 +1632,8 @@ export class Pcd {
   /** The EOTS's line of sight off the nose's heading [rad] (az right, el up): the lock's when slaved, else the nose's. */
   private eotsLos(d: PcdData) {
     const E = this.eots;
+    // (W14h — on the gaze: the view's axis — main.ts sets the asked line each frame; the page's drawing follows at its pace)
+    if (E.gaze && this.gazeDir) return { az: this.gazeDir.hdg - d.heading, el: this.gazeDir.el, lock: false };
     // (slewed by hand: where the hand holds it; tracking a ground point: towards it from where the jet is now — its range and the Earth's
     // curve)
     if (E.slew) return { az: E.slew.hdg - d.heading, el: E.slew.el, lock: false };
@@ -1752,6 +1800,14 @@ export class Pcd {
     g.strokeRect(f.x, f.y, f.w, f.h);
     g.fillStyle = C.title;
     g.fillRect(f.x, f.y, f.w, HEAD);
+    // (W14g — the portal picked without a mouse: framed in cyan, its corner brackets, « HOTAS » in its title)
+    const picked = this.focus === P.slot || (P.full && this.focus === P.slot + 1);
+    if (picked) {
+      K.frame(g, f.x - 1, f.y - 1, f.w + 2, f.h + 2, C.cyan, 34);
+      g.strokeStyle = C.cyan;
+      g.lineWidth = 3;
+      g.strokeRect(f.x + 1.5, f.y + 1.5, f.w - 3, f.h - 3);
+    }
     const my = f.y + HEAD / 2;
     this.text("◀", f.x + 28, my, C.grey, 24, "center");
     this.text("▶", f.x + 84, my, C.grey, 24, "center");
@@ -2610,7 +2666,7 @@ export class Pcd {
     g.stroke();
     const sgn = (a: number, p: string, n: string) => `${String(Math.round(Math.abs(a / D))).padStart(3, "0")}${a >= 0 ? p : n}`;
     this.text(
-      `EOTS  ${E.zoom.toFixed(E.zoom < 2 ? 1 : 0)}°  ${this.eotsMode()}  ${E.slew ? "SLEW" : E.point ? "PT TRK" : E.slave ? "SLAVE" : "BORE"}`,
+      `EOTS  ${E.zoom.toFixed(E.zoom < 2 ? 1 : 0)}°  ${this.eotsMode()}  ${E.gaze ? "GAZE" : E.slew ? "SLEW" : E.point ? "PT TRK" : E.slave ? "SLAVE" : "BORE"}`,
       v.x + 12,
       v.y + 20,
       C.green,
@@ -2649,7 +2705,7 @@ export class Pcd {
       lines.push(
         `R ${U.dist(Math.hypot(e, n)).toFixed(1)} ${U.distName}  ELEV ${U.fAlt(P.h)}  ${Math.abs(P.lat).toFixed(4)}°${P.lat >= 0 ? "N" : "S"} ${Math.abs(P.lon).toFixed(4)}°${P.lon >= 0 ? "E" : "W"}`,
       );
-    } else lines.push(E.slew ? "SLEW" : los.lock ? "PT TRK" : "BORESIGHT");
+    } else lines.push(E.gaze ? "GAZE · SEE-THROUGH" : E.slew ? "SLEW" : los.lock ? "PT TRK" : "BORESIGHT");
     lines.forEach((t, i) => this.text(t, v.x + 12, v.y + v.h - 18 - (lines.length - 1 - i) * 24, C.green, i === 0 ? 20 : 17, "left", true));
     // the DAS's band: all round, the nose in its middle
     const b = { x: r.x + 10, y: r.y + r.h - band - 8, w: r.w - 20, h: band };

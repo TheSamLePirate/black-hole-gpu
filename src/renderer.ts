@@ -4855,7 +4855,8 @@ export class Renderer {
     // (the rain — W5, display.wgsl rainLook —: its strength, a clock [s], in the cabin (its canopy's drops),
     // the vertical field's half tangent; the drops' velocity on the camera's axes [m/s], their speed)
     const r = target === this.live ? this.rain : null;
-    const inside = !!r && !r.dust && s.ship && (s.shipMount === "cockpit" || s.shipMount === "cabin");
+    // (W14h — seen through: no canopy round the eye)
+    const inside = !!r && !r.dust && s.ship && !this.seeThrough && (s.shipMount === "cockpit" || s.shipMount === "cabin");
     const v = r?.v ?? [0, 0, 0];
     this.device.queue.writeBuffer(
       this.displayBuf,
@@ -4911,7 +4912,7 @@ export class Renderer {
     // the band's aspect)
     const lens = target === this.live && this.lens;
     // (the canopy's scratches — Q6 I6 A2 —: the Camera profile in the cockpit, glinting where bright light comes through)
-    const scratches = camera && !lens && s.ship && s.shipMount === "cockpit" ? this.canopyScratchesScreen : 0;
+    const scratches = camera && !lens && s.ship && !this.seeThrough && s.shipMount === "cockpit" ? this.canopyScratchesScreen : 0;
     this.device.queue.writeBuffer(
       this.displayBuf,
       272,
@@ -8986,7 +8987,8 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
       enc,
       t.hdr,
       {
-        vessel: s.ship || this.shipInView ? s.vessel : undefined,
+        // (W14h — the EOTS on the gaze: our own craft seen through — not drawn)
+        vessel: (s.ship && !this.seeThrough) || (!s.ship && this.shipInView) ? s.vessel : undefined,
         place: !s.ship && this.shipInView ? this.shipPlace! : undefined,
         others: this.shipOthers(s),
         sea: this.shipSea(s),
@@ -9001,6 +9003,7 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
         // depth of field)
         ownMask:
           this.cockpitMask &&
+          !this.seeThrough &&
           s.ship &&
           (s.shipMount === "cockpit" || s.shipMount === "cabin") &&
           t === this.live &&
@@ -12467,6 +12470,10 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
    * turns, its sources.
    */
   eots: EotsAsk | null = null;
+  /** (W14h) our own craft not drawn (the EOTS on the gaze: seen through) — main.ts, each frame */
+  seeThrough = false;
+  /** (W14h) the gaze the EOTS was turned to this frame (true heading, elevation [rad]), null: not on the gaze */
+  eotsGaze: { hdg: number; el: number } | null = null;
   thermal: ThermalView | null = null;
   private eotsMain: Float32Array | null = null;
   private eotsSources: import("./system/terrain-cache").TerrainCacheSources | null = null;
@@ -12487,7 +12494,7 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
   }
   private eotsFrame(s: Settings) {
     const AIRLINER_ID = /a32|airliner|mrtt|b7|a33|a35|e19|crj|atr/i;
-    const A = this.eots;
+    let A = this.eots;
     const near = this.lastNear;
     const ok = !!A && !!near && !!this.eotsMain && !!this.shipPose && !!this.terrainRaster;
     if (!ok) {
@@ -12500,6 +12507,18 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
     const R: Vec3 = [m[12]!, m[13]!, m[14]!],
       U: Vec3 = [m[16]!, m[17]!, m[18]!],
       F: Vec3 = [m[20]!, m[21]!, m[22]!];
+    // (W14h — on the gaze: the line of sight the main view's axis — its forward on the ground frame's east, north, up)
+    if (A!.gaze) {
+      const ref = [m[4]!, m[5]!, m[6]!, m[7]!];
+      const E: Vec3 = [-ref[1]!, ref[0]!, 0],
+        N: Vec3 = [-ref[2]! * ref[0]!, -ref[2]! * ref[1]!, ref[3]!],
+        Up: Vec3 = [ref[3]! * ref[0]!, ref[3]! * ref[1]!, ref[2]!];
+      const d3 = (a: Vec3, b: Vec3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+      const hdg = (Math.atan2(d3(F, E), d3(F, N)) + 2 * Math.PI) % (2 * Math.PI),
+        el = Math.asin(Math.max(-1, Math.min(1, d3(F, Up) / Math.hypot(...F))));
+      this.eotsGaze = { hdg, el };
+      A = this.eots = { ...A!, hdg, el };
+    } else this.eotsGaze = null;
     const body = (c: readonly number[]): [number, number, number] => [
       c[0]! * R[0] + c[1]! * U[0] + c[2]! * F[0],
       c[0]! * R[1] + c[1]! * U[1] + c[2]! * F[1],

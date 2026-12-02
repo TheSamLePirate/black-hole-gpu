@@ -36,6 +36,8 @@ export interface EotsAsk {
   tv?: boolean;
   /** (W13c) the helmet's inset: the video also in a corner of the final image */
   hmd?: boolean;
+  /** (W14h) on the gaze: the renderer turns it to the main view's axis each frame (hdg, el ignored) */
+  gaze?: boolean;
 }
 
 /** The EOTS's axes in the Earth's (its right, up, line of sight) for an ask, from the main ground frame's reference (the jet's place) and

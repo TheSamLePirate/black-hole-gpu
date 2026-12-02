@@ -474,6 +474,16 @@ vérifié, e2e sur kerr-mini, captures montrées).
   TEAM, la roue, l'outil `pcd` (`spi_share`, `spi_clear`, `spi_slave`). Pas de flux vidéo : chacun regarde avec son propre capteur.
   Vérifié : e2e `war-assign` vert sur kerr-mini (l'EOTS de Ben à 0,0 m de la tour désignée par Ana). TEAM remise en colonnes.
 
+- **W14g, W14h (2 déc.)** — **sans souris** : F16 choisit un portail à tour de rôle (encadré en cyan), F17 / ⇧F17 sa page, le curseur TDC
+  (F15 maintenu, F14 désigne) posé sur le portail choisi sans le regarder (`Pcd.focus`, `focusNext`, `focusPage`, `focusRect`) ; touches
+  à lier aux boutons d'un HOTAS. **L'EOTS au regard** (Sam : « voir à travers notre propre avion ») : touche GAZE de l'EOTS — la ligne de
+  visée suit l'axe de la vue à chaque image (`renderer.eotsFrame`, repère du sol de la vue principale, `renderer.eotsGaze`), la vidéo dans
+  le casque, et notre avion vu à travers (`renderer.seeThrough` : ni coque, ni cockpit, ni verrière, ni leur masque) ; « GAZE ·
+  SEE-THROUGH » sur la vidéo. Vérifié : e2e `war-pcd-hotas` vert sur kerr-mini (vraies touches F16, F17, ⇧F17, F15+F14 ; regard sur le
+  plancher : sans GAZE le plancher, avec GAZE la côte sous l'avion, vidéo TV moyenne 34 → 74). **Limites** : la manette (pad) n'a pas
+  encore ses boutons pour F16/F17 ; en GAZE le PCD disparaît avec le cockpit (la vidéo reste dans le casque) — un mode, pas une vue
+  partielle comme le vrai DAS ; coût non mesuré.
+
 ## 5. Risques et limites connus
 
 - **Coût CPU** : chaque membre IA est un point matériel (pas un JSBSim complet) ; le modèle complet est réservé à l'appareil
