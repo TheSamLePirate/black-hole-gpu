@@ -29,7 +29,15 @@ vue principale ne sont pas écrasés.
 | `eots thermal` | `src/system/thermal-view.ts` `ThermalView.frame` ; sol : `TerrainRaster.encodeThermal` (`src/system/terrain-raster.ts`, points d'entrée `thermalVs`/`thermalFs` du module « terrain raster pilot », pipeline « eots thermal ground ») ; points chauds : pipeline « eots hot spots » | 20 Hz, page EOTS affichée | le patch et les anneaux de la frame (leurs tampons de sommets et d'indices, la table `bodyBuf`, la bibliothèque des hauteurs), chacun par **sa propre uniforme** tournée vers la ligne de visée (œil au jet) ; les appareils de `shipOthers` en points chauds → `rgba8unorm` (température brute en r) + `depth32float` de la taille du rectangle vidéo (≤ 1 024 × 363) |
 | `eots composite` | `ThermalView.frame`, pipeline « eots composite » | chaque image, page EOTS affichée | la température (palette blanc-chaud / noir-chaud, flou d'optique, grain, vignettage) sous la symbologie de la page (ses pixels du canevas, copiés à chaque envoi — `ShipRenderer.onJetScreen`) → le rectangle vidéo de la texture du PCD (`ShipRenderer.jetScreenOut`, désormais `COPY_SRC`), puis ses mips (`MipGen.run` sur ce rectangle) → le PCD du cockpit |
 
-Pas dans le profileur GPU (passes hors de la frame chronométrée : à ajouter au lot de mesure). **Coût non mesuré** ; estimé ≈ 1 ms à
+Dans `eots thermal` aussi (demandes de Sam du 2 déc.) : **l'objet visé** — le plus proche de la ligne de visée parmi ceux de
+`shipOthers` — dessiné par **son propre maillage** en température (pipeline « eots target mesh » : les tampons du maillage de
+`ShipRenderer.meshOf`, une uniforme de 144 octets ; peau tiède, côté au soleil, queue d'un avion la plus chaude) ; **les explosions et
+les épaves en feu** (`controller/combat.ts` `combatHeat` → `Renderer.eotsHeat`, plus les lueurs `combatGlares`) en points très chauds.
+La ligne de visée tient 6 s sur le point quand le verrou tombe (la cible détruite : son explosion vue).
+
+Pas dans le profileur GPU (passes hors de la frame chronométrée : à ajouter au lot de mesure). **Coût non mesuré** — premier regard
+sur kerr-mini (2 déc., e2e `war-eots`) : intervalle des images p50 20,0 ms avec la page, 20,1 ms sans ; l'écran à 50 Hz cale la cadence :
+ce n'est **pas** une mesure de la marge GPU ; estimé ≈ 1 ms à
 20 Hz dans l'analyse — à mesurer par un A/B sur kerr-mini (page EOTS ouverte / fermée) avant toute recommandation.
 
 ### Sujet du mode aéroport conservé dans le rendu (26 novembre 2026)

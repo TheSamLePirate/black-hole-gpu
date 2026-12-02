@@ -18,13 +18,16 @@ describe.skipIf(!E2E)("the EOTS in thermal: the reduced pipeline in the PCD", ()
     await Bun.$`mkdir -p ${shots}`;
     await app.snap(`${shots}/${name}.png`);
   };
-  /** the frame's GPU time [ms], median over `n` frames */
-  const gpu = async (n = 90) => {
+  /** the frames' intervals [ms] — everything drawn, the thermal view's own submit too (the GPU's timer sees the main frame alone) —:
+   *  their median and 95th percentile over `n` frames */
+  const frames = async (n = 150) => {
     await app.js(
-      `(() => { window.__gpu = []; const f = () => { const s = __bh.renderer.lastGpuMs; if (s > 0) window.__gpu.push(s); if (window.__gpu.length < ${n}) requestAnimationFrame(f); }; requestAnimationFrame(f); return 1; })()`,
+      `(() => { window.__fi = []; let t0 = performance.now(); const f = (t) => { window.__fi.push(t - t0); t0 = t; if (window.__fi.length < ${n}) requestAnimationFrame(f); }; requestAnimationFrame(f); return 1; })()`,
     );
-    await app.waitFor(`window.__gpu.length >= ${n}`, 30_000);
-    return app.js<number>(`(() => { const a = [...window.__gpu].sort((x, y) => x - y); return a[a.length >> 1]; })()`);
+    await app.waitFor(`window.__fi.length >= ${n}`, 30_000);
+    return app.js<{ p50: number; p95: number }>(
+      `(() => { const a = window.__fi.slice(5).sort((x, y) => x - y); return { p50: a[a.length >> 1], p95: a[Math.floor(a.length * 0.95)] }; })()`,
+    );
   };
 
   beforeAll(async () => {
@@ -67,7 +70,7 @@ describe.skipIf(!E2E)("the EOTS in thermal: the reduced pipeline in the PCD", ()
     );
     console.log(`  the thermal view: ${JSON.stringify(st)}`);
     expect(st.drawn).toBeGreaterThan(20);
-    expect(st.comp).toBeGreaterThan(st.drawn);
+    expect(st.comp).toBeGreaterThanOrEqual(st.drawn);
     await shot("e1-jour-blanc-chaud");
     // (the temperature picture itself, read back from the GPU: kept as a PNG, its rows' means — the sky cold above, the sea below)
     const pic = await app.js<{ w: number; h: number; png: string; top: number; mid: number; bot: number }>(`(async () => {
@@ -115,7 +118,22 @@ describe.skipIf(!E2E)("the EOTS in thermal: the reduced pipeline in the PCD", ()
       return { max, mean: s / r.t.length, los: p.eotsView && { hdg: +(p.eotsView.hdg * 57.3).toFixed(1), el: +(p.eotsView.el * 57.3).toFixed(2), fov: p.eotsView.fov },
         locked: W.lock !== null && __bh.camera.radar.lock === "cmb:" + W.lock, dist: Math.round(Math.hypot(q.p[0] - P.p[0], q.p[1] - P.p[1], q.p[2] - P.p[2])) }; })()`);
     console.log(`  the frigate in the narrow field: ${JSON.stringify(lk)}`);
-    await app.stepDone(`verrouillée : ${lock}`);
+    // (its own mesh drawn in temperature — Sam: « montre aussi l'objet 3D ciblé » —, not a spot)
+    expect(await app.js<boolean>(`__bh.renderer.thermal.stats.target`)).toBeTrue();
+    expect(lk.max).toBeGreaterThan(lk.mean + 30);
+
+    // (it blows up — Sam: « quand une cible explose, on doit le voir » —: the fireball white hot in the picture)
+    await app.js(`(() => { const W = __bh.camera.combat.world, q = W.target(W.lock); const C = __bh.camera.combat;
+      // (its events as the fight's step takes them — a weapon's hit goes through the controller: its burst among the explosions)
+      for (const e of W.hitTarget(q.id, 99999, "jsm")) if (e.kind === "explode") C.booms.push({ p: e.p, t: C.t, size: e.size }); return 1; })()`);
+    await Bun.sleep(600);
+    await shot("e3b-explosion");
+    const boom = await app.js<number>(
+      `(async () => { const r = await __bh.renderer.thermal.read(); let n = 0; for (const v of r.t) if (v >= 250) n++; return n; })()`,
+    );
+    console.log(`  the explosion: ${boom} pixels at white heat`);
+    expect(boom).toBeGreaterThan(50);
+    await app.stepDone(`verrouillée : ${lock}, son maillage en température ; son explosion vue`);
 
     await app.step("de nuit");
     await app.js(`(() => { __bh.game.setDate("2026-07-10T23:30:00Z"); __bh.pcd.pcd.eots.fov = "W"; return 1; })()`);
@@ -124,11 +142,13 @@ describe.skipIf(!E2E)("the EOTS in thermal: the reduced pipeline in the PCD", ()
     await app.stepDone("de nuit");
 
     await app.step("le coût");
-    const on = await gpu();
+    const on = await frames();
     await app.js(`(() => { const p = __bh.pcd.pcd; p.pages = ["TSD", "FCR", "TSD", "FCR"]; return 1; })()`);
     await app.waitFor(`__bh.renderer.eotsLive === false`, 5000);
-    const off = await gpu();
-    console.log(`  the frame's GPU time: EOTS page ${on?.toFixed(2)} ms, without ${off?.toFixed(2)} ms — first look, not the A/B`);
-    await app.stepDone(`GPU ${on?.toFixed(1)} ms avec, ${off?.toFixed(1)} ms sans (premier regard)`);
+    const off = await frames();
+    console.log(
+      `  the frames: EOTS page p50 ${on.p50.toFixed(1)} / p95 ${on.p95.toFixed(1)} ms, without p50 ${off.p50.toFixed(1)} / p95 ${off.p95.toFixed(1)} ms — a first look, not the A/B`,
+    );
+    await app.stepDone(`images p50 ${on.p50.toFixed(1)} ms avec, ${off.p50.toFixed(1)} ms sans (premier regard)`);
   }, 300_000);
 });

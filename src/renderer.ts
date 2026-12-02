@@ -1,4 +1,4 @@
-import { type EotsAsk, ThermalView } from "./system/thermal-view";
+import { type EotsAsk, type EotsTarget, eotsAxes, ThermalView } from "./system/thermal-view";
 import { TrafficLightRenderer, type TrafficLamp } from "./traffic/light-renderer";
 import { holeFleet } from "./holefleet";
 import { alsEnds } from "./world/approach-lights";
@@ -12472,6 +12472,8 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
   private eotsSources: import("./system/terrain-cache").TerrainCacheSources | null = null;
   /** whether the thermal view composited into the PCD this frame (the PCD leaves its video area to it) */
   eotsLive = false;
+  /** the fight's heat (controller/combat.ts combatHeat — its explosions, its wrecks burning): each from the craft, the camera's axes */
+  eotsHeat: { rel: Vec3; r: number; heat: number }[] = [];
   private eotsFrame(s: Settings) {
     const A = this.eots;
     const near = this.lastNear;
@@ -12499,8 +12501,45 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
     const up: Vec3 = [ref[3]! * ref[0]!, ref[3]! * ref[1]!, ref[2]!];
     const elev = L[0] * up[0] + L[1] * up[1] + L[2] * up[2];
     const day = Math.min(1, Math.max(0, elev * 4 + 0.25));
+    // (the object looked at — Sam: « montre aussi l'objet 3D ciblé, en température » —: of the crafts and ships drawn, the nearest the
+    // line of sight within the field's third, under 40 km; its own mesh drawn, not a spot)
+    const others = this.shipOthers(s);
+    const ax = eotsAxes(m, A!, A!.rect.w, A!.rect.h);
+    let target: EotsTarget | null = null;
+    let targetI = -1;
+    {
+      let best = Math.tan((A!.fov * Math.PI) / 180 / 3);
+      others.forEach((o, i) => {
+        const p = body(o.t);
+        const q: Vec3 = [p[0] - jet[0], p[1] - jet[1], p[2] - jet[2]];
+        const along = q[0] * ax.F[0] + q[1] * ax.F[1] + q[2] * ax.F[2];
+        if (along < 5 || along > 40_000) return;
+        const off = Math.hypot(q[0] - ax.F[0] * along, q[1] - ax.F[1] * along, q[2] - ax.F[2] * along) / along;
+        if (off < best && this.ship.meshOf(o.id)) {
+          best = off;
+          targetI = i;
+        }
+      });
+      const o = targetI >= 0 ? others[targetI]! : null;
+      const mesh = o ? this.ship.meshOf(o.id) : null;
+      if (o && mesh) {
+        const p = body(o.t);
+        const col = (c: number) => body([o.S[0]![c]!, o.S[1]![c]!, o.S[2]![c]!]);
+        const id = String(o.id);
+        target = {
+          mesh,
+          B: [col(0), col(1), col(2)],
+          t: [p[0] - jet[0], p[1] - jet[1], p[2] - jet[2]],
+          heat: o.motor ? 1 : o.thrust || o.jet ? 0.6 : o.ground ? 0.35 + 0.5 * o.ground.burnt : 0.4,
+          jet: !!(o.thrust || o.jet || /f35|a32|mrtt|fighter|airliner/i.test(id)),
+          z: [mesh.bound.lo[2], mesh.bound.hi[2]],
+        };
+      }
+    }
     // (the hot things the main view draws: a missile's motor, a jet's engine and its afterburner, a burning wreck, a ship's stack)
-    const spots = this.shipOthers(s).flatMap((o) => {
+    const spots = others.flatMap((o, i) => {
+      // (the one looked at: its mesh says its heat — its engines' glow alone kept, small)
+      if (i === targetI && !o.motor) return [];
       const p = body(o.t);
       const q: Vec3 = [p[0] - jet[0], p[1] - jet[1], p[2] - jet[2]];
       const id = String(o.id);
@@ -12526,6 +12565,13 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
                 : 7;
       return [{ p: q, r, heat }];
     });
+    // (the fight's fires: its glares — the fireballs, the tracers, the flares, the engines burning — by their brightness; its explosions and
+    // wrecks — Sam: « quand une cible explose, on doit le voir »)
+    for (const g of this.combatGlares) {
+      const lum = 0.3 * g.rgb[0] + 0.6 * g.rgb[1] + 0.1 * g.rgb[2];
+      spots.push({ p: body(g.rel), r: Math.max(g.r * 1.3, 2), heat: Math.min(1.5, Math.max(0.6, lum / 10)) });
+    }
+    for (const g of this.eotsHeat) spots.push({ p: body(g.rel), r: g.r, heat: g.heat });
     this.eotsLive = T.frame({
       ask: A,
       now: performance.now() / 1000,
@@ -12536,6 +12582,7 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
       sun: L,
       day,
       spots,
+      target,
       screen: this.ship.jetScreenOut(),
       mips: (tex, enc, rects) => this.ship.jetScreenMips(tex, enc, rects),
     });

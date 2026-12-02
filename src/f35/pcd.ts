@@ -926,10 +926,19 @@ export class Pcd {
   /** The EOTS's line of sight off the nose's heading [rad] (az right, el up): the lock's when slaved, else the nose's. */
   private eotsLos(d: PcdData) {
     const lk = this.eots.slave ? d.fcr?.contacts.find((K) => K.locked) : undefined;
-    return lk
-      ? { az: Math.atan2(lk.x, lk.y), el: Math.atan2(lk.dz, Math.hypot(lk.x, lk.y)), lock: true }
-      : { az: 0, el: d.pitch, lock: false };
+    const now = performance.now();
+    if (lk) {
+      const los = { az: Math.atan2(lk.x, lk.y), el: Math.atan2(lk.dz, Math.hypot(lk.x, lk.y)), lock: true };
+      this.eotsHeld = { hdg: d.heading + los.az, el: los.el, at: now };
+      return los;
+    }
+    // (the lock lost — its target destroyed, its track dropped —: the line of sight held where it was six seconds, as the pod holds its
+    // point; the explosion seen there — Sam: « quand une cible explose, on doit le voir »)
+    const H = this.eotsHeld;
+    if (this.eots.slave && H && now - H.at < 6000) return { az: H.hdg - d.heading, el: H.el, lock: false };
+    return { az: 0, el: d.pitch, lock: false };
   }
+  private eotsHeld: { hdg: number; el: number; at: number } | null = null;
 
   /** A part's pace [ms]: the warnings' strip (its clock in seconds) 250, the flight's state 100, a portal its page's
    *  (its menu open: 1 s). */

@@ -185,6 +185,8 @@ export class Simulation {
     // (placed from the eye drawing them: the flown craft's, or a spectator's — every view shows them, Sam, 1 Dec 2026)
     const gv = c.spectating ? vc : c;
     r.combatGlares = [...c.combatGlares(gv), ...c.damageGlares(gv), ...c.ejectGlares(gv)];
+    // (the fight's heat for the EOTS's thermal view — W13b —: asked only while it runs)
+    r.eotsHeat = r.eots ? c.combatHeat(gv) : [];
     // the ships' wakes on the sea (controller/seatraffic.ts; trace.wgsl seaWake)
     // (the flown craft's own mark first — low over the sea: its downwash, its spray — N6b)
     r.seaWakes = [...ourWake(c), ...c.carrierWakes(), ...c.seaWakes(vc)];

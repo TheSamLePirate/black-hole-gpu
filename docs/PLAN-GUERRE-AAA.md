@@ -362,6 +362,12 @@ Chaque lot (mode normal) : tests unitaires du code touché, `tsc`, Biome, `check
   enregistrée). **Limites** : les cibles sont des taches chaudes, pas encore leurs silhouettes ; le coût n'est pas mesuré (la vue a sa
   propre soumission, hors du chronomètre GPU de l'image : l'écart lu 22,3 contre 20,4 ms ne vaut rien) ; ni pilotage à la main, ni zoom
   continu (W13a) ; pas de nuages ni de vagues dans le thermique.
+  **Puis, demandes de Sam du jour** : « montre aussi l'objet 3D ciblé, en température » — l'objet le plus proche de la ligne de visée
+  dessiné par son propre maillage en température (peau tiède, côté au soleil, queue d'un avion la plus chaude) ; « quand une cible
+  explose, on doit le voir » — les explosions et les épaves en feu (`combatHeat`) et les lueurs du combat en points très chauds, la ligne
+  de visée tenue 6 s sur le point quand le verrou tombe. Vérifié : e2e `war-eots` sur kerr-mini (maillage de la frégate dessiné ; son
+  explosion : 1 200 pixels à saturation) ; le scintillement : la composition avant l'image. Coût : premier regard seulement (intervalle
+  des images 20,0 contre 20,1 ms sur kerr-mini, calé sur son écran : pas une mesure de marge GPU).
 
 ## 5. Risques et limites connus
 

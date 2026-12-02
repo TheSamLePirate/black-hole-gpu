@@ -2943,6 +2943,10 @@ export class ShipRenderer {
   jetScreenMips(tex: GPUTexture, enc: GPUCommandEncoder, rects: [number, number, number, number][]) {
     this.mips().run(tex, enc, rects);
   }
+  /** (W13b) a mesh loaded (the EOTS's target drawn in temperature): its buffers and bounds, or null */
+  meshOf(id: ShipMeshId) {
+    return this.meshes[id] ?? null;
+  }
   /** (W13b) told each upload of the display's canvas (its parts; null: all of it) */
   onJetScreen: ((parts: PcdRect[] | null) => void) | null = null;
   /** the canvases' mips, made on the GPU */

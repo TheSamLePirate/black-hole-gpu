@@ -63,6 +63,7 @@ declare module "../controls" {
     impactShip: typeof impactShip;
     combatShips: typeof combatShips;
     combatGlares: typeof combatGlares;
+    combatHeat: typeof combatHeat;
     combatHud: typeof combatHud;
   }
 }
@@ -715,6 +716,38 @@ function combatShips(
  * each chaff bundle's first seconds a silver glint as it blooms; the nearest first, within 30 km, ours, the
  * aggressors', the others' in a room alike (game/combat.ts decoys). Their smoke: the trails (computer.ts).
  */
+/**
+ * The fight's heat for the EOTS's thermal view (PLAN-GUERRE-AAA W13b — Sam, 2 Dec 2026: « quand une cible explose, on doit le voir »): its
+ * explosions — the hit's burst, a crash, a bomb's — white hot, swelling and cooling over four seconds; the wrecks burning, an aircraft's
+ * falling as a ground unit's; placed as the glares are (from the view's eye, the craft's axes). Each its place, its size [m], its heat
+ * 0…1.6.
+ */
+function combatHeat(this: CameraController, view: CameraController = this): { rel: Vec3; r: number; heat: number }[] {
+  const C = this.combat;
+  const P = C?.last;
+  if (!C || !P) return [];
+  const M = enuToCam(this, camMap(this));
+  if (!M) return [];
+  const G = globeMap(this, view);
+  if (!G && view !== this) return [];
+  const at = (p: V3) => (G ? G.pos(p, true, 0) : M([p[0] - P.p[0], p[1] - P.p[1], p[2] - P.p[2]]));
+  const out: { rel: Vec3; r: number; heat: number }[] = [];
+  for (const b of C.booms) {
+    const age = C.t - b.t;
+    if (!(age >= 0 && age < 4)) continue;
+    out.push({ rel: at(b.p), r: (6 + 18 * Math.min(age / 0.6, 1)) * Math.max(b.size, 0.5), heat: 1.6 * (1 - age / 4) + 0.2 });
+  }
+  const t = C.world.t;
+  for (const q of C.world.targets) {
+    if (q.alive || q.proxy) continue;
+    const age = t - q.diedAt;
+    if (!(age >= 0 && age < 60)) continue;
+    // (an aircraft's wreck burning as it falls, then where it crashed; a ground unit's in its hulk)
+    out.push({ rel: at(q.p), r: q.ai ? 6 : q.kind === "ship" ? 30 : 4, heat: 1.1 - 0.4 * Math.min(age / 60, 1) });
+  }
+  return out;
+}
+
 function combatGlares(this: CameraController, view: CameraController = this): { rel: Vec3; r: number; rgb: Vec3 }[] {
   const C = this.combat;
   const P = C?.last;
@@ -1097,6 +1130,7 @@ export function installCombat(Ctl: { prototype: CameraController }) {
     combatPlayer,
     combatShips,
     combatGlares,
+    combatHeat,
     combatHud,
     combatFocus,
     focusShip,

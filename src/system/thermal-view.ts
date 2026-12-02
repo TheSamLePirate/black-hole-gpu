@@ -34,6 +34,40 @@ export interface EotsAsk {
   whot: boolean;
 }
 
+/** The EOTS's axes in the Earth's (its right, up, line of sight) for an ask, from the main ground frame's reference (the jet's place) and
+ *  handedness; its tangents for a `w` × `h` picture. */
+export function eotsAxes(m: Float32Array, A: EotsAsk, w: number, h: number) {
+  const ref = [m[4]!, m[5]!, m[6]!, m[7]!];
+  const E: V3 = [-ref[1]!, ref[0]!, 0];
+  const N: V3 = [-ref[2]! * ref[0]!, -ref[2]! * ref[1]!, ref[3]!];
+  const U: V3 = [ref[3]! * ref[0]!, ref[3]! * ref[1]!, ref[2]!];
+  const ce = Math.cos(A.el);
+  const F = norm([
+    E[0] * Math.sin(A.hdg) * ce + N[0] * Math.cos(A.hdg) * ce + U[0] * Math.sin(A.el),
+    E[1] * Math.sin(A.hdg) * ce + N[1] * Math.cos(A.hdg) * ce + U[1] * Math.sin(A.el),
+    E[2] * Math.sin(A.hdg) * ce + N[2] * Math.cos(A.hdg) * ce + U[2] * Math.sin(A.el),
+  ]);
+  let R = norm(cross(U, F));
+  const hand = Math.sign(dot(cross([m[16]!, m[17]!, m[18]!], [m[20]!, m[21]!, m[22]!]), [m[12]!, m[13]!, m[14]!])) || 1;
+  if (Math.sign(dot(cross(cross(F, R), F), R)) !== hand) R = [-R[0], -R[1], -R[2]];
+  const Up = cross(F, R);
+  const upv: V3 = dot(Up, U) < 0 ? [-Up[0], -Up[1], -Up[2]] : Up;
+  const tanH = Math.tan(((A.fov * Math.PI) / 180) * 0.5);
+  return { R, upv, F, tanH, tanV: (tanH * h) / w };
+}
+
+/** The object the EOTS looks at, drawn in temperature (Sam: « montre aussi l'objet 3D ciblé, en température ») — its mesh (positions at 0,
+ *  normals at 12, stride 40 — ShipRenderer's), its axes on the Earth's (columns: its x, y, z) and its place from the jet [m], its heat,
+ *  whether a jet's engines are at its tail, its length's span along z [m] */
+export interface EotsTarget {
+  mesh: { vbuf: GPUBuffer; ibuf: GPUBuffer; count: number };
+  B: [V3, V3, V3];
+  t: V3;
+  heat: number;
+  jet: boolean;
+  z: [number, number];
+}
+
 /** a hot thing: its place from the EOTS's eye (the Earth's axes [m]), its size [m], its heat 0…1.3 */
 export interface HotSpot {
   p: V3;
@@ -65,6 +99,28 @@ struct HV { @builtin(position) clip: vec4f, @location(0) uv: vec2f, @location(1)
   let k = 1.0 - smoothstep(0.25, 1.0, length(v.uv));
   if (k <= 0.0) { discard; }
   return vec4f(v.heat * k, 0.0, 0.0, 1.0);
+}
+`;
+
+export const MESH_WGSL = /* wgsl */ `
+struct M { r0: vec4f, r1: vec4f, r2: vec4f, n0: vec4f, n1: vec4f, n2: vec4f, k: vec4f, sun: vec4f, view: vec4f };
+@group(0) @binding(0) var<uniform> m: M;
+struct MV { @builtin(position) clip: vec4f, @location(0) n: vec3f, @location(1) z: f32 };
+@vertex fn meshVs(@location(0) p: vec3f, @location(1) n: vec3f) -> MV {
+  let q = vec4f(p, 1.0);
+  let v = vec3f(dot(m.r0, q), dot(m.r1, q), dot(m.r2, q));
+  var o: MV;
+  o.clip = vec4f(v.x / m.view.x, v.y / m.view.y, m.view.z, v.z);
+  o.n = vec3f(dot(m.n0.xyz, n), dot(m.n1.xyz, n), dot(m.n2.xyz, n));
+  o.z = p.z;
+  return o;
+}
+@fragment fn meshFs(v: MV) -> @location(0) vec4f {
+  // (its skin warm over the air, a little more on its sunlit side; a jet's tail — its engine, its nozzle — the hottest)
+  let lit = max(dot(normalize(v.n), m.sun.xyz), 0.0) * m.sun.w;
+  let tail = 1.0 - smoothstep(0.0, 0.3, (v.z - m.k.z) / max(m.k.w - m.k.z, 0.1));
+  let t = 0.42 + 0.25 * m.k.x + 0.12 * lit + m.k.y * 0.55 * tail;
+  return vec4f(t, 0.0, 0.0, 1.0);
 }
 `;
 
@@ -100,7 +156,7 @@ struct C { rect: vec4f, mode: vec4f };
 
 export class ThermalView {
   /** (tests, the curious) frames drawn, composites, the last view's size, what it costs to encode [ms] */
-  stats = { drawn: 0, composited: 0, w: 0, h: 0, encodeMs: 0, spots: 0 };
+  stats = { drawn: 0, composited: 0, w: 0, h: 0, encodeMs: 0, spots: 0, target: false };
   private heat: GPUTexture | null = null;
   private depth: GPUTexture | null = null;
   private over: GPUTexture | null = null;
@@ -115,6 +171,9 @@ export class ThermalView {
   private spots: GPUBuffer | null = null;
   private spotsCap = 0;
   private hotPipe: GPURenderPipeline | null = null;
+  private meshPipe: GPURenderPipeline | null = null;
+  private meshU: GPUBuffer;
+  private meshBind: GPUBindGroup | null = null;
   private compPipe: GPURenderPipeline | null = null;
   private compBind: GPUBindGroup | null = null;
   private hotBind: GPUBindGroup | null = null;
@@ -130,6 +189,30 @@ export class ThermalView {
     this.thermalU = d.createBuffer({ size: 32, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
     this.viewU = d.createBuffer({ size: 64, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
     this.compU = d.createBuffer({ size: 32, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+    this.meshU = d.createBuffer({ size: 144, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+    const mesh = d.createShaderModule({ code: MESH_WGSL, label: "eots target mesh" });
+    void d
+      .createRenderPipelineAsync({
+        label: "eots target mesh",
+        layout: "auto",
+        vertex: {
+          module: mesh,
+          entryPoint: "meshVs",
+          buffers: [
+            {
+              arrayStride: 40,
+              attributes: [
+                { shaderLocation: 0, offset: 0, format: "float32x3" },
+                { shaderLocation: 1, offset: 12, format: "float32x3" },
+              ],
+            },
+          ],
+        },
+        fragment: { module: mesh, entryPoint: "meshFs", targets: [{ format: "rgba8unorm" }] },
+        primitive: { topology: "triangle-list", cullMode: "none" },
+        depthStencil: { format: "depth32float", depthWriteEnabled: true, depthCompare: "greater" },
+      })
+      .then((p) => (this.meshPipe = p));
     this.sampler = d.createSampler({ magFilter: "linear", minFilter: "linear" });
     const hot = d.createShaderModule({ code: HOT_WGSL, label: "eots hot spots" });
     void d
@@ -235,6 +318,7 @@ export class ThermalView {
     sun: V3;
     day: number;
     spots: HotSpot[];
+    target?: EotsTarget | null;
     screen: GPUTexture;
     mips: (tex: GPUTexture, enc: GPUCommandEncoder, rects: [number, number, number, number][]) => void;
   }) {
@@ -252,23 +336,7 @@ export class ThermalView {
       // (the EOTS's axes in the Earth's: its line of sight from its heading and elevation at the jet's place — the main frame's reference —,
       // its up the local vertical's; the main view's handedness kept)
       const m = o.main;
-      const ref = [m[4]!, m[5]!, m[6]!, m[7]!];
-      const E: V3 = [-ref[1]!, ref[0]!, 0];
-      const N: V3 = [-ref[2]! * ref[0]!, -ref[2]! * ref[1]!, ref[3]!];
-      const U: V3 = [ref[3]! * ref[0]!, ref[3]! * ref[1]!, ref[2]!];
-      const ce = Math.cos(A.el);
-      const F = norm([
-        E[0] * Math.sin(A.hdg) * ce + N[0] * Math.cos(A.hdg) * ce + U[0] * Math.sin(A.el),
-        E[1] * Math.sin(A.hdg) * ce + N[1] * Math.cos(A.hdg) * ce + U[1] * Math.sin(A.el),
-        E[2] * Math.sin(A.hdg) * ce + N[2] * Math.cos(A.hdg) * ce + U[2] * Math.sin(A.el),
-      ]);
-      let R = norm(cross(U, F));
-      const hand = Math.sign(dot(cross([m[16]!, m[17]!, m[18]!], [m[20]!, m[21]!, m[22]!]), [m[12]!, m[13]!, m[14]!])) || 1;
-      if (Math.sign(dot(cross(cross(F, R), F), R)) !== hand) R = [-R[0], -R[1], -R[2]];
-      const Up = cross(F, R);
-      const upv: V3 = dot(Up, U) < 0 ? [-Up[0], -Up[1], -Up[2]] : Up;
-      const tanH = Math.tan(((A.fov * Math.PI) / 180) * 0.5);
-      const tanV = (tanH * h) / w;
+      const { R, upv, F, tanH, tanV } = eotsAxes(m, A, w, h);
       const J = o.jetFromEye;
       const turn = (f: Float32Array<ArrayBuffer>) => {
         const g = new Float32Array(f);
@@ -295,6 +363,45 @@ export class ThermalView {
         depthStencilAttachment: { view: this.depth!.createView(), depthClearValue: 0, depthLoadOp: "clear", depthStoreOp: "store" },
       });
       o.terrain.encodeThermal(pass, o.sources, turn, this.thermalU);
+      // (the object looked at, its own mesh in temperature — over the ground, its depth written: the hot spots' glow over it)
+      const T = o.target;
+      if (T && this.meshPipe) {
+        const rows = [R, upv, F].map((e) => [
+          dot(e, [T.B[0][0], T.B[0][1], T.B[0][2]]),
+          dot(e, [T.B[1][0], T.B[1][1], T.B[1][2]]),
+          dot(e, [T.B[2][0], T.B[2][1], T.B[2][2]]),
+          dot(e, T.t),
+        ]);
+        const nrows = [0, 1, 2].map((i) => [T.B[0][i]!, T.B[1][i]!, T.B[2][i]!, 0]);
+        d.queue.writeBuffer(
+          this.meshU,
+          0,
+          new Float32Array([
+            ...rows.flat(),
+            ...nrows.flat(),
+            T.heat,
+            T.jet ? 1 : 0,
+            T.z[0],
+            T.z[1],
+            ...o.sun,
+            o.day,
+            tanH,
+            tanV,
+            m[23]!,
+            0,
+          ]),
+        );
+        this.meshBind ??= d.createBindGroup({
+          layout: this.meshPipe.getBindGroupLayout(0),
+          entries: [{ binding: 0, resource: { buffer: this.meshU } }],
+        });
+        pass.setPipeline(this.meshPipe);
+        pass.setBindGroup(0, this.meshBind);
+        pass.setVertexBuffer(0, T.mesh.vbuf);
+        pass.setIndexBuffer(T.mesh.ibuf, "uint32");
+        pass.drawIndexed(T.mesh.count);
+        this.stats.target = true;
+      } else this.stats.target = false;
       // (the hot things, from the jet: on the EOTS's axes in the shader)
       const near = m[23]!;
       d.queue.writeBuffer(this.viewU, 0, new Float32Array([...R, tanH, ...upv, tanV, ...F, near, 0, 0, 0, h * 0.5]));

@@ -25,7 +25,7 @@ import { warpShader } from "../src/system/warp-grid";
 import { terrainCacheShader, withTerrainCache } from "../src/system/terrain-cache";
 import { earthHorizonShader } from "../src/system/earth-horizons";
 import { terrainRasterShader } from "../src/system/terrain-raster";
-import { COMPOSITE_WGSL, HOT_WGSL } from "../src/system/thermal-view";
+import { COMPOSITE_WGSL, HOT_WGSL, MESH_WGSL } from "../src/system/thermal-view";
 import { forestModuleOf, sceneryRasterShader } from "../src/system/scenery-raster";
 import { withSunShadow, withTerrainRaster } from "../src/system/terrain-raster-hint";
 import { withCloudPass } from "../src/system/cloud-pass";
@@ -51,6 +51,7 @@ shaders["terrain raster pilot (system/terrain-raster.ts)"] = terrainRasterShader
 // (the EOTS's thermal view — PLAN-GUERRE-AAA W13b: its hot spots and its composite into the PCD)
 shaders["eots hot spots (system/thermal-view.ts)"] = HOT_WGSL;
 shaders["eots composite (system/thermal-view.ts)"] = COMPOSITE_WGSL;
+shaders["eots target mesh (system/thermal-view.ts)"] = MESH_WGSL;
 shaders["scenery raster instances (system/scenery-raster.ts)"] = sceneryRasterShader(forestModuleOf(traced));
 // (the tracer as the full device builds it: the raster patch's distances read by the ground march)
 shaders["trace.wgsl with the raster hint"] = withTerrainRaster(traced, true);
