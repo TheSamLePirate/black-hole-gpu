@@ -156,7 +156,26 @@ struct C { rect: vec4f, mode: vec4f };
 
 export class ThermalView {
   /** (tests, the curious) frames drawn, composites, the last view's size, what it costs to encode [ms] */
-  stats = { drawn: 0, composited: 0, w: 0, h: 0, encodeMs: 0, spots: 0, target: false };
+  stats = {
+    drawn: 0,
+    composited: 0,
+    w: 0,
+    h: 0,
+    encodeMs: 0,
+    spots: 0,
+    target: false,
+    gpuThermalMs: -1,
+    gpuCompositeMs: -1,
+    gpuSamples: 0,
+  };
+  /** (its GPU cost — the main frame's timer does not see this submit) timestamps of its two passes, one frame in eight, read back: the
+   *  thermal view's and the composite's own times, averaged (−1 none yet; nothing without the feature) */
+  private qs: GPUQuerySet | null = null;
+  private qResolve: GPUBuffer | null = null;
+  private qRead: GPUBuffer | null = null;
+  private qReading = false;
+  private qTick = 0;
+  private compWhere = "";
   private heat: GPUTexture | null = null;
   private depth: GPUTexture | null = null;
   private over: GPUTexture | null = null;
@@ -190,6 +209,11 @@ export class ThermalView {
     this.viewU = d.createBuffer({ size: 64, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
     this.compU = d.createBuffer({ size: 32, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
     this.meshU = d.createBuffer({ size: 144, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+    if (d.features.has("timestamp-query")) {
+      this.qs = d.createQuerySet({ type: "timestamp", count: 4 });
+      this.qResolve = d.createBuffer({ size: 32, usage: GPUBufferUsage.QUERY_RESOLVE | GPUBufferUsage.COPY_SRC });
+      this.qRead = d.createBuffer({ size: 32, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ });
+    }
     const mesh = d.createShaderModule({ code: MESH_WGSL, label: "eots target mesh" });
     void d
       .createRenderPipelineAsync({
@@ -331,7 +355,9 @@ export class ThermalView {
     this.targets(w, h);
     const d = this.device;
     const enc = d.createCommandEncoder({ label: "eots" });
-    if (o.now - this.drawnAt >= 0.05) {
+    const drawNow = o.now - this.drawnAt >= 0.05;
+    const timing = !!this.qs && !this.qReading && drawNow && this.qTick++ % 8 === 0;
+    if (drawNow) {
       this.drawnAt = o.now;
       // (the EOTS's axes in the Earth's: its line of sight from its heading and elevation at the jet's place — the main frame's reference —,
       // its up the local vertical's; the main view's handedness kept)
@@ -361,6 +387,7 @@ export class ThermalView {
         label: "eots thermal",
         colorAttachments: [{ view: this.heat!.createView(), loadOp: "clear", storeOp: "store", clearValue: [0.08, 0, 0, 1] }],
         depthStencilAttachment: { view: this.depth!.createView(), depthClearValue: 0, depthLoadOp: "clear", depthStoreOp: "store" },
+        ...(timing ? { timestampWrites: { querySet: this.qs!, beginningOfPassWriteIndex: 0, endOfPassWriteIndex: 1 } } : {}),
       });
       o.terrain.encodeThermal(pass, o.sources, turn, this.thermalU);
       // (the object looked at, its own mesh in temperature — over the ground, its depth written: the hot spots' glow over it)
@@ -428,8 +455,18 @@ export class ThermalView {
       this.stats.drawn++;
       this.stats.spots = n;
     }
-    // (the page's symbology over the video: its pixels as last uploaded, before this composite covers them)
+    // (composited only when something changed — a new thermal picture, the canvas uploaded over the video area, the area moved —: the
+    // display's texture keeps it between; each frame it cost 1.8 ms on kerr-mini — its whole 2048 × 768 attachment loaded and stored by the
+    // tiled GPU for a rectangle —, measured 2 Dec 2026)
     const r = A.rect;
+    const where = `${r.x},${r.y},${w},${h}`;
+    if (!drawNow && !this.overDirty && !this.overParts.length && where === this.compWhere) {
+      d.queue.submit([enc.finish()]);
+      this.stats.encodeMs = performance.now() - t0;
+      return true;
+    }
+    this.compWhere = where;
+    // (the page's symbology over the video: its pixels as last uploaded, before this composite covers them)
     if (this.overDirty) {
       enc.copyTextureToTexture({ texture: o.screen, origin: { x: r.x, y: r.y } }, { texture: this.over! }, [w, h]);
       this.overDirty = false;
@@ -459,6 +496,7 @@ export class ThermalView {
     const cp = enc.beginRenderPass({
       label: "eots composite",
       colorAttachments: [{ view: o.screen.createView({ baseMipLevel: 0, mipLevelCount: 1 }), loadOp: "load", storeOp: "store" }],
+      ...(timing ? { timestampWrites: { querySet: this.qs!, beginningOfPassWriteIndex: 2, endOfPassWriteIndex: 3 } } : {}),
     });
     cp.setViewport(r.x, r.y, w, h, 0, 1);
     cp.setScissorRect(r.x, r.y, w, h);
@@ -467,7 +505,30 @@ export class ThermalView {
     cp.draw(3);
     cp.end();
     o.mips(o.screen, enc, [[r.x, r.y, w, h]]);
+    if (timing) {
+      enc.resolveQuerySet(this.qs!, 0, 4, this.qResolve!, 0);
+      enc.copyBufferToBuffer(this.qResolve!, 0, this.qRead!, 0, 32);
+    }
     d.queue.submit([enc.finish()]);
+    if (timing) {
+      this.qReading = true;
+      void this.qRead!.mapAsync(GPUMapMode.READ).then(
+        () => {
+          const t = new BigUint64Array(this.qRead!.getMappedRange().slice(0, 32));
+          this.qRead!.unmap();
+          this.qReading = false;
+          const a = Number(t[1]! - t[0]!) / 1e6,
+            b = Number(t[3]! - t[2]!) / 1e6;
+          if (a >= 0 && a < 1e3 && b >= 0 && b < 1e3) {
+            const k = this.stats.gpuSamples === 0 ? 1 : 0.2;
+            this.stats.gpuThermalMs = this.stats.gpuThermalMs < 0 ? a : this.stats.gpuThermalMs + (a - this.stats.gpuThermalMs) * k;
+            this.stats.gpuCompositeMs = this.stats.gpuCompositeMs < 0 ? b : this.stats.gpuCompositeMs + (b - this.stats.gpuCompositeMs) * k;
+            this.stats.gpuSamples++;
+          }
+        },
+        () => (this.qReading = false),
+      );
+    }
     this.stats.composited++;
     this.stats.encodeMs = performance.now() - t0;
     return true;

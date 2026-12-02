@@ -35,7 +35,11 @@ Dans `eots thermal` aussi (demandes de Sam du 2 déc.) : **l'objet visé** — l
 les épaves en feu** (`controller/combat.ts` `combatHeat` → `Renderer.eotsHeat`, plus les lueurs `combatGlares`) en points très chauds.
 La ligne de visée tient 6 s sur le point quand le verrou tombe (la cible détruite : son explosion vue).
 
-Pas dans le profileur GPU (passes hors de la frame chronométrée : à ajouter au lot de mesure). **Coût non mesuré** — premier regard
+**Mesuré** (horodatages de ses deux passes, `ThermalView.stats.gpuThermalMs` / `gpuCompositeMs`, 2 déc. 2026, e2e `war-eots`, `d2aaae17`+) :
+kerr-mini — `eots thermal` **2,3 à 2,9 ms** par image dessinée (20 Hz), `eots composite` **1,8 ms** quand elle était faite à chaque image
+→ **1,0 ms**, faite seulement quand l'image ou le canevas change (l'attache de 2 048 × 768 chargée et rangée entière par le GPU à tuiles) ;
+ce Mac (M1 Max) — 0,9 ms et 0,36 ms. Soit ≈ 2 ms par image en moyenne sur kerr-mini (estimé de ces mesures, à 50 images/s), dans les 15 %
+du plan capteurs. Pas dans le profileur GPU de l'image (soumission à part). Avant la mesure — premier regard
 sur kerr-mini (2 déc., e2e `war-eots`) : intervalle des images p50 20,0 ms avec la page, 20,1 ms sans ; l'écran à 50 Hz cale la cadence :
 ce n'est **pas** une mesure de la marge GPU ; estimé ≈ 1 ms à
 20 Hz dans l'analyse — à mesurer par un A/B sur kerr-mini (page EOTS ouverte / fermée) avant toute recommandation.

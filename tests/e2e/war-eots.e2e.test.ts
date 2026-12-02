@@ -149,12 +149,21 @@ describe.skipIf(!E2E)("the EOTS in thermal: the reduced pipeline in the PCD", ()
 
     await app.step("le coût");
     const on = await frames();
+    // (its own GPU time — its two passes' timestamps, the thermal view at 20 Hz and the composite each frame)
+    const g = await app.js<{ thermal: number; composite: number; n: number }>(
+      `(() => { const s = __bh.renderer.thermal.stats; return { thermal: s.gpuThermalMs, composite: s.gpuCompositeMs, n: s.gpuSamples }; })()`,
+    );
+    console.log(
+      `  its GPU time: the thermal view ${g.thermal.toFixed(3)} ms (20 Hz), the composite ${g.composite.toFixed(3)} ms (each composite: a new picture or the canvas uploaded) — ${g.n} samples`,
+    );
     await app.js(`(() => { const p = __bh.pcd.pcd; p.pages = ["TSD", "FCR", "TSD", "FCR"]; return 1; })()`);
     await app.waitFor(`__bh.renderer.eotsLive === false`, 5000);
     const off = await frames();
     console.log(
       `  the frames: EOTS page p50 ${on.p50.toFixed(1)} / p95 ${on.p95.toFixed(1)} ms, without p50 ${off.p50.toFixed(1)} / p95 ${off.p95.toFixed(1)} ms — a first look, not the A/B`,
     );
-    await app.stepDone(`images p50 ${on.p50.toFixed(1)} ms avec, ${off.p50.toFixed(1)} ms sans (premier regard)`);
+    await app.stepDone(
+      `GPU : vue ${g.thermal.toFixed(2)} ms à 20 Hz, composition ${g.composite.toFixed(2)} ms ; images p50 ${on.p50.toFixed(1)} / ${off.p50.toFixed(1)} ms`,
+    );
   }, 300_000);
 });
