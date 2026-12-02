@@ -87,6 +87,8 @@ Chaque lot (mode normal) : tests unitaires du code touché, `tsc`, Biome, `check
 | **W9 — A320 en guerre** | Cargo à protéger/détruire/détourner ; ravitailleur ; bombardier ami/ennemi (largage) ; camps | e2e : escorte cargo attaqué |
 | **W10 — Réseau et Crew** | **Tous les appareils du théâtre d'opérations sur le réseau et dans Crew** (demande de Sam, 1ᵉʳ déc.) : membres de la flotte (F-35, A320, avions de ligne pris en main) avec type, indicatif, pose, dégâts par zone, rôle ; ennemis IA, cibles, navires, chars et convois, ravitailleurs, cargos, bombardiers ; parachutes ; tous dans l'image tactique de chacun et dans la console Crew (radar, ND, carte) ; incarnation en salle (propriété passée) ; interceptions | e2e deux machines (ici + kerr-mini), Crew ouvert : chaque appareil du théâtre visible et typé |
 | **W11 — Éditeur et modèles** | Éditeur : flotte, rôles, plans de vol, interceptions, cargo/ravitailleur/bombardier, théâtre France ; 6 modèles de missions de guerre | e2e éditeur → mission jouée |
+| **W11c — Spectateur et simulation** (demande de Sam, 2 déc.) | « Dans le jeu, les missions peuvent, en option, être suivies en spectateur, chaque avion étant en "pilote automatique war". Dans l'éditeur de mission, on doit pouvoir "simuler la mission", avec les "pilotes automatiques war". » : le pilote automatique de guerre (l'IA qui poursuit les objectifs de la mission : chasse, frappe, escorte, protection, identification, retour et atterrissage) pour chaque appareil, celui du joueur compris ; le spectateur (caméra libre et réalisateur automatique) ; « Simuler » dans l'éditeur (accéléré) avec son résultat | e2e : une mission simulée de bout en bout, son résultat ; captures du spectateur |
+| **W11d — Les outils de l'éditeur** (demande de Sam, 2 déc.) | « Dans l'éditeur de mission, tous les outils nécessaires pour prévisualiser, planifier, mesurer, placer des objets… afin de pouvoir facilement créer des missions » : règle (distance WGS84, cap, temps de vol à une vitesse), recherche de lieux et d'aérodromes, placement accroché aux routes de guerre, terrains et porte-avions, annuler/refaire, dupliquer, chronologie des déclencheurs et apparitions, aperçu animé des trajectoires (unités sur leurs routes et plans de vol dans le temps), aperçu dans le jeu (caméra sur un lieu, une unité) | e2e : une mission créée avec ces outils, mesures vérifiées |
 | **W12 — Gros e2e de guerre** | Campagne : porte-avions → frappes Alpes → dogfight → appontage ; interception A320 ; ravitaillement ; éjection ; réseau | captures, chiffres, coûts |
 | **W13 — Écrans du cockpit F-35 et caméra infrarouge** (demande de Sam, 2 déc.) | Améliorer les écrans du PCD et y ajouter toutes les fonctions utiles ; la caméra infrarouge (EOTS) : suit les cibles, zoom, orientable à la main, bonne qualité. **D'abord une analyse** (qualité et performances : ce qui existe — `f35/pcd.ts`, PLAN-CAPTEURS S0–S9 —, les options de rendu de la vue secondaire et leur coût mesuré), soumise à Sam avant l'implémentation | analyse chiffrée ; e2e cockpit : chaque page, la caméra sur une cible qui bouge, captures ; coût mesuré |
 
@@ -311,7 +313,21 @@ Chaque lot (mode normal) : tests unitaires du code touché, `tsc`, Biome, `check
   par l'éditeur voyait ses objectifs renommés (`hold` → `o-tower`) — ses déclencheurs « objectif atteint » et ses attentes ne nommaient
   plus rien ; ils gardent désormais leurs noms (`objIds`), vérifié sur les 21 missions du jeu. Le bombardier (largage) n'est pas fait
   (W9b). Vérifié : unitaires `war-editor` (7), `missionedit`, `mission`, `missions`, `s1-missions`, `i18n` ; e2e `war-editor` sur
-  kerr-mini. **Suite** : W12 (gros e2e de guerre).
+  kerr-mini. **Suite** : W11c (spectateur et simulation), W11d (outils de l'éditeur), puis W12.
+
+- **W11c (2 déc.)** — le pilote automatique de guerre et le spectateur (demande de Sam). `controller/warauto.ts` : l'avion du joueur,
+  sur son vrai modèle de vol et son propre pilote automatique (cap, altitude, vitesse), vole vers le premier objectif actif de la mission
+  et se sert de ses armes comme un pilote, par les commandes mêmes du combat : avion — poursuite avec avance, AIM-120 dans son domaine
+  au-delà de l'AIM-9X, AIM-9X plus près ; navire — JSM ; unité au sol — passe à 3 000 m sol, JDAM à la portée de sa chute ;
+  escorte/protection — à côté de l'unité, ses bandits engagés ; identification ; zone ; atterrissage — l'approche du terrain ou du
+  porte-avions (`ilsStart`) ; leurres sur missile ; les ailiers en « engagez ». **Le spectateur** : « Suivre en spectateur » au
+  briefing, « Simuler » dans l'éditeur (×4) ; un réalisateur dans le jeu coupe toutes les 7 s entre l'action (cible d'un missile, épave,
+  cible du pilote automatique — poursuite puis orbite) et l'avion (poursuite, cockpit). Le départ d'un pont est volé depuis l'air au-dessus.
+  Vérifié : e2e `war-simulate` sur kerr-mini (frappe : char détruit par JDAM puis zone, gagnée en 39 s ; interception : drone abattu à
+  l'AIM-120, gagnée ; aucune entrée du joueur). Défaut trouvé : la première coupe sur un char regardait l'horizon à 8 km (un sujet
+  immobile ne se poursuit pas) — poursuite puis orbite. **Limites** : pas de combat tournoyant au pilote automatique (les missiles
+  suffisent contre l'IA facile ; contre un as, à éprouver) ; les ailiers n'attaquent pas au sol (IA de flotte sans JDAM/JSM) ; ni
+  catapulte ni appontage aux brins par le pilote automatique ; ×4 au plus (`AIR_WARP`) ; coût non mesuré.
 
 ## 5. Risques et limites connus
 

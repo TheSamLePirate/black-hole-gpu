@@ -3172,6 +3172,65 @@ async function main() {
    * The spectator (controller/spectator.ts): a free camera away from the ship, anywhere, the ship flying
    * on — its autopilots, its plan; off: the view back on the ship as it was.
    */
+  /**
+   * A mission followed as a spectator (W11c — Sam: « les missions peuvent, en option, être suivies en spectateur, chaque avion étant en
+   * "pilote automatique war" », « simuler la mission »): flown as usual, then — once begun — the war autopilot on (controller/warauto.ts),
+   * the wingmen engaged, the director's cuts; `fast`: at the air's top speed (×4). A deck's start flown from the air over it (the
+   * catapult not yet the autopilot's).
+   */
+  function watchMission(spec: MissionSpec, o: { fast?: boolean } = {}) {
+    const s: MissionSpec = spec.start.carrier ? { ...spec, start: { ...spec.start, carrier: undefined, alt: 1500, speed: 200 } } : spec;
+    warWatch = { id: s.id, fast: !!o.fast, at: performance.now() / 1000 };
+    airMissions.fly(s);
+  }
+  let warWatch: { id: string; fast: boolean; at: number } | null = null;
+  /** the spectator's director (W11c): a cut every 7 s on what matters — a missile's target, a wreck, the autopilot's target —, the craft's
+   *  own chase or cockpit between */
+  const warDir = { at: 0, n: 0 };
+  function warWatchFrame() {
+    const now = performance.now() / 1000;
+    const M = camera.mission;
+    if (warWatch && M?.run.spec.id === warWatch.id && camera.combat && !M.pending.length && M.run.status === "flying") {
+      panel.toast(camera.warAutoSet(true, { spectate: true }));
+      if (warWatch.fast) settings.timeSpeed = 4;
+      warWatch = null;
+      warDir.at = 0;
+    } else if (warWatch && now - warWatch.at > 60) warWatch = null;
+    const A = camera.warAuto;
+    if (!A?.on || !A.spectate) return;
+    if (!M || M.ended) {
+      camera.warAutoSet(false);
+      if (camera.spectating) setSpectator(false);
+      settings.timeSpeed = 1;
+      return;
+    }
+    if (now - warDir.at < 7) return;
+    warDir.at = now;
+    const F = camera.combatFocus();
+    const W = camera.combat?.world;
+    const target = F && F.id >= 0 ? `cbt:${F.id}` : A.target !== null && W?.target(A.target)?.alive ? `cbt:${A.target}` : null;
+    const own = !target || warDir.n++ % 3 === 2;
+    if (own) {
+      if (camera.spectating) setSpectator(false);
+      settings.shipMount = warDir.n % 2 ? "chase" : "cockpit";
+      refreshGui();
+      touch();
+      return;
+    }
+    if (!camera.spectating) setSpectator(true);
+    if (!camera.spectating) return;
+    const vc = camera.viewController();
+    settings.target = vc.s.target = target as typeof settings.target;
+    // (the chase first — it takes the camera to the subject, 40 km off maybe —, then an orbit about it: a tank standing still has no way to
+    // be chased along — its first cut looked at the horizon 8 km off, 2 Dec 2026 —; a missile's target chased)
+    settings.subjectView = vc.s.subjectView = "chase";
+    camera.setSpectatorFollow(false);
+    if (F?.kind !== "missile")
+      setTimeout(() => {
+        if (vc.s.target === target && vc.s.subjectView === "chase") settings.subjectView = vc.s.subjectView = "around";
+      }, 1500);
+  }
+
   function setSpectator(on: boolean) {
     if (camera.character.active) {
       if (!on) {
@@ -6977,7 +7036,13 @@ async function main() {
   const missionEditor = new MissionEditor({
     camera,
     toast: (s) => panel.toast(s),
-    fly: (spec) => briefMission(spec, () => airMissions.fly(spec)),
+    fly: (spec) =>
+      briefMission(
+        spec,
+        () => airMissions.fly(spec),
+        () => watchMission(spec),
+      ),
+    simulate: (spec) => watchMission(spec, { fast: true }),
   });
   const missionHud = new MissionHud(camera, () => missionMap.open());
   const voyageHud = new VoyageHud(document.body);
@@ -9942,6 +10007,7 @@ async function main() {
     // (each in its own guard — RD1, audit AR-03: what another member sent, if it slipped past the input's reading, costs
     // its own step, counted and told once, never the image: before 13 Nov 2026 one malformed event froze every member's)
     netGuard("session", () => netSession.frame(dt));
+    frameGuard.run("war autopilot", () => warWatchFrame());
     frameGuard.run("missions", () => {
       missionHud.tick();
       instructorPanel.tick();

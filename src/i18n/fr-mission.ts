@@ -208,4 +208,15 @@ export default {
   convoy: "convoi",
   "{0} point(s)": "{0} point(s)",
   Appears: "Apparition",
+  // (W11c — the war autopilot, the spectator, the simulation)
+  "War autopilot off": "Pilote automatique de guerre coupé",
+  "War autopilot: the F-35's": "Pilote automatique de guerre : celui du F-35",
+  "War autopilot: in a mission": "Pilote automatique de guerre : en mission",
+  "War autopilot on: the mission flown for you": "Pilote automatique de guerre : la mission volée pour vous",
+  "no objective left": "plus d'objectif",
+  "waiting for its targets": "en attente de ses cibles",
+  "to the zone": "vers la zone",
+  engaging: "engage",
+  "Watch as a spectator": "Suivre en spectateur",
+  Simulate: "Simuler",
 } satisfies Record<string, string>;

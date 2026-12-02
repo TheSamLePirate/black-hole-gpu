@@ -1179,6 +1179,8 @@ function flyShip(this: CameraController, dt: number, pad: ReturnType<GamepadInpu
   this.combatStep(dtPilot);
   // (a mission: its objectives judged, its triggers' actions done — controller/mission.ts)
   this.missionFrame(dtPilot);
+  // (the war autopilot — PLAN-GUERRE-AAA W11c —: the mission flown for the pilot, a spectator's or a simulation's)
+  this.warAutoStep(dtPilot);
   // (an ILS approach: its flare's throttle, its rollout — controller/ils.ts)
   this.ilsFrame();
   // (a guided lesson: its steps, TARS's then the pilot's — controller/course.ts)

@@ -84,7 +84,7 @@ const MARK: Record<ObjState, string> = { waiting: "◦", active: "•", done: "�
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 
 /** The briefing: what to do, where, when, with what; Start or not. */
-export function briefMission(spec: MissionSpec, go: () => void) {
+export function briefMission(spec: MissionSpec, go: () => void, watch?: () => void) {
   const body = h("div", "msn-brief");
   const s = spec.start;
   const facts = [
@@ -120,6 +120,19 @@ export function briefMission(spec: MissionSpec, go: () => void) {
   body.append(row);
   row.append(
     button({ label: t("Cancel"), onClick: () => m.close() }),
+    // (W11c — Sam: « les missions peuvent, en option, être suivies en spectateur, chaque avion en pilote automatique war »)
+    ...(watch
+      ? [
+          button({
+            label: t("Watch as a spectator"),
+            testid: "mission-watch",
+            onClick: () => {
+              m.close();
+              watch();
+            },
+          }),
+        ]
+      : []),
     button({
       label: t("Start the mission"),
       kind: "primary",

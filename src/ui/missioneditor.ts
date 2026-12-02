@@ -33,6 +33,8 @@ export interface EditorHost {
   toast(s: string): void;
   /** the mission flown (its briefing first) */
   fly(spec: MissionSpec): void;
+  /** (W11c) the mission simulated: every craft on the war autopilot, followed as a spectator, faster */
+  simulate?(spec: MissionSpec): void;
 }
 
 type Tool = "start" | "reach" | "land" | "dest" | "route" | DraftUnit["kind"];
@@ -627,6 +629,7 @@ export class MissionEditor {
     const acts = h("div", "me-acts");
     acts.append(
       button({ label: t("Fly it"), kind: "primary", testid: "me-fly", onClick: () => this.act("fly") }),
+      button({ label: t("Simulate"), testid: "me-simulate", onClick: () => this.act("simulate") }),
       button({ label: t("Copy the link"), testid: "me-link", onClick: () => this.act("link") }),
       button({ label: t("Keep"), testid: "me-keep", onClick: () => this.act("keep") }),
       button({ label: t("Export JSON"), onClick: () => this.act("json") }),
@@ -1351,7 +1354,7 @@ export class MissionEditor {
   }
 
   /** The mission flown, linked, kept or exported. */
-  act(what: "fly" | "link" | "keep" | "json"): string | null {
+  act(what: "fly" | "link" | "keep" | "json" | "simulate"): string | null {
     const { spec, errors } = draftToSpec(this.d);
     if (!spec) {
       this.host.toast(errors.join(" · "));
@@ -1361,6 +1364,10 @@ export class MissionEditor {
       keepMission(spec);
       this.close?.();
       this.host.fly(spec);
+    } else if (what === "simulate") {
+      // (W11c — « simuler la mission, avec les pilotes automatiques war »: flown for us, watched, faster; its debrief the result)
+      this.close?.();
+      this.host.simulate?.(spec);
     } else if (what === "link") {
       const url = missionLink(spec);
       void navigator.clipboard?.writeText(url).catch(() => {});
