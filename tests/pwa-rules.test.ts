@@ -73,6 +73,7 @@ test("a request's kind: hashed assets, the shell, the tiles, the elements, the r
       SITE,
     ),
   ).toBe("tile");
+  expect(classify("https://samlepirate.org/data/lux/trees/16944-11194-a1b2c3d4.kfc", SITE)).toBe("tile");
   expect(classify("https://celestrak.org/NORAD/elements/gp.php?CATNR=25544&FORMAT=json", SITE)).toBe("elements");
   expect(classify("https://openrouter.ai/api/v1/chat/completions", SITE)).toBe("pass");
   expect(classify(`${O}/__snapshot?name=x`, `${O}/`)).toBe("pass");

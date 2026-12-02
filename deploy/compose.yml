@@ -9,6 +9,9 @@ services:
     image: __KERR_IMAGE__
     ports:
       - "3000:80"
+    volumes:
+      # (PLAN-LUXEMBOURG-AAA LU-H: content-addressed prepared cells for Luxembourg — trees, LOD2 buildings, structures)
+      - lux-data:/srv/kerr-data/lux:ro
     restart: unless-stopped
 # rooms-begin
   rooms:
@@ -84,4 +87,5 @@ services:
 volumes:
   rooms-data: {}
   moon-data: {}
+  lux-data: {}
 # rooms-end

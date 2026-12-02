@@ -85,6 +85,17 @@ l'état d'une mission ou d'un combat **non sauvé, dit** ; le réseau **« entre
 
 ## Journal
 
+### 2026-12-02 17:44 UTC — Luxembourg AAA LU-H : hébergement statique adressé par contenu (`/data/lux/`, manifest, SW)
+
+- **Contribution** : §18/D13 ([ASSETS.md](docs/ASSETS.md)), [PLAN-LUXEMBOURG-AAA](docs/PLAN-LUXEMBOURG-AAA.md) LU-H (mode speed).
+- **Changements** :
+  - `deploy/nginx.conf`, `deploy/compose.yml` : racine statique `/data/lux/` sur volume `lux-data:/srv/kerr-data/lux:ro`, en-têtes CORS `*`, `Cache-Control: public, max-age=31536000, immutable`, `Cross-Origin-Resource-Policy: cross-origin` ;
+  - `src/system/lux-manifest.ts`, `assets/lux/manifest.json` : contrat de manifest versionné (`trees`, `buildings`, `structures`), noms adressés par empreinte, repli propre vers `null` ;
+  - `src/pwa/rules.ts` : `samlepirate.org/data/lux/` et `/data/lux/` classés `"tile"` ;
+  - `tests/lux-manifest.test.ts`, `tests/pwa-rules.test.ts`, `docs/PLAN-LUXEMBOURG-AAA.md`.
+- **Preuves** : tests unitaires (`lux-manifest`, `pwa-rules`), Biome, `tsc --noEmit`, `pipeline-inventory --check`. Déploiement effectif du volume sur le serveur de Sam à faire lors de la publication des cellules.
+- **Suite** : LU-4 (arbres réels LiDAR 2024 en cellules z 15), LU-5 (bâtiments LOD2), LU-6 (ouvrages), LU-7 (hors ligne), LU-F (gros e2e).
+
 ### 2026-12-02 17:41 UTC — Luxembourg AAA LU-3 : surface HLOD I6 et canopée 2024 par COG (`cog.ts`, `LuxLand`)
 
 - **Contribution** : §19 (silhouettes lointaines I6 et canopée réelle 2024) et §18 (décision sans dépendance externe : `geotiff.js` charge les 18,4 Mo d'offsets IFD 0 ; lecteur dédié ~300 lignes sans chargement complet), [PLAN-LUXEMBOURG-AAA](docs/PLAN-LUXEMBOURG-AAA.md) LU-3 (mode speed).
