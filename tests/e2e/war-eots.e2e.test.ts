@@ -139,6 +139,12 @@ describe.skipIf(!E2E)("the EOTS in thermal: the reduced pipeline in the PCD", ()
     await app.js(`(() => { __bh.game.setDate("2026-07-10T23:30:00Z"); __bh.pcd.pcd.eots.fov = "W"; return 1; })()`);
     await Bun.sleep(2500);
     await shot("e4-nuit");
+    // (the control: the same night, the EOTS page closed — what the cockpit looks like without the thermal view)
+    await app.js(`(() => { __bh.pcd.pcd.pages = ["TSD", "TSD", "TSD", "FCR"]; return 1; })()`);
+    await app.waitFor(`__bh.renderer.eotsLive === false`, 5000);
+    await Bun.sleep(2000);
+    await shot("e4b-nuit-sans-eots");
+    await app.js(`(() => { __bh.pcd.pcd.pages = ["EOTS", "EOTS", "TSD", "FCR"]; return 1; })()`);
     await app.stepDone("de nuit");
 
     await app.step("le coût");

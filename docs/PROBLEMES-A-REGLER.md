@@ -3,6 +3,14 @@
 Problèmes constatés, pas encore réglés. Chaque entrée : la date (UTC), ce qui est mesuré ou observé et sa source, la cause
 connue ou supposée, la piste. Une entrée réglée est barrée avec le commit qui la règle, pas effacée.
 
+## Le cockpit du F-35 de nuit : des formes blanches lumineuses sur l'arceau et sous les écrans (relevé le 2 décembre 2026, e2e `war-eots`, ce Mac et kerr-mini)
+
+Au large de Toulon à 23 h 30 UTC (juillet), vu du cockpit (regard −14°, −30°, champ 42°) : l'arceau de la verrière et le bas de la planche
+de bord apparaissent comme des taches blanc-bleu très claires, sur un cockpit noir — Sam : « les dernières images du dernier test e2e sur
+le mini sont bizarres ». **Pas la vue thermique de l'EOTS (W13b)** : le témoin, page EOTS fermée, montre les mêmes formes
+([capture](progress/guerre/w13-nuit-cockpit-sans-eots.jpg)) ; vu aussi avant toute explosion. Piste à examiner : l'exposition de nuit et
+l'éclairage du cockpit (la lumière des écrans `pcdLight`, les reflets du ciel sur la verrière). Non bissecté.
+
 ## Rentrée automatique du Ranger : ce qui reste ouvert (relevé le 26 novembre 2026, après `0c6feaea`, kerr-mini et ce Mac)
 
 Après le correctif du 26 novembre (guidage incliné vers le site d'abord, énergie de l'approche, zone d'arrivée préchargée,
