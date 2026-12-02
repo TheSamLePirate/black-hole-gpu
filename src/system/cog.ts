@@ -94,6 +94,18 @@ export function wgs84ToLuref(latDeg: number, lonDeg: number): [number, number] {
   return [E, N];
 }
 
+/** Inverse projection: EPSG:2169 (LUREF / Luxembourg TM) [Easting, Northing] in metres -> WGS84 geodetic [lat, lon] in degrees. */
+export function lurefToWgs84(E: number, N: number): [number, number] {
+  let lat = 49.83333333333334 + (N - TM_N0) / 111200;
+  let lon = 6.166666666666667 + (E - TM_E0) / (111320 * Math.cos(lat * D));
+  for (let i = 0; i < 4; i++) {
+    const [e, n] = wgs84ToLuref(lat, lon);
+    lat += (N - n) / 111200;
+    lon += (E - e) / (111320 * Math.cos(lat * D));
+  }
+  return [lat, lon];
+}
+
 // ---- TIFF 6.0 LZW decoder (MSB-first, early-change = 1) ----
 const LZW_CLEAR = 256;
 const LZW_EOI = 257;

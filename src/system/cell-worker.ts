@@ -25,7 +25,9 @@ import { STREET_CACHE, streetCacheUrl, streetRoadsUrl } from "./street-cells";
 import { bdtopoHasBridges, prepareStreetCells } from "./street-prep";
 import { bdtopoOwned } from "./cell-prep";
 import { overtureOwned } from "./cell-prep-overture";
-import { FOREST_CACHE, forestCacheUrl } from "./forest-cells";
+import { FOREST_CACHE, forestCacheUrl, readForestHeader } from "./forest-cells";
+import { inLuxembourg } from "./national-borders";
+import { fetchLuxCell } from "./lux-manifest";
 import { loadCover } from "./forest-cover";
 import { footprintPrimitives, forestExcluded, omtSurfaces } from "./forest-exclusions";
 import { prepareForestCell } from "./forest-prep";
@@ -224,6 +226,16 @@ async function zoneCanopy(x: number, y: number, signal: AbortSignal): Promise<Ig
  *  their newest generation. */
 async function forestCell(x: number, y: number, signal: AbortSignal) {
   const origin = cellOrigin(x, y);
+  // (PLAN-LUXEMBOURG-AAA LU-4: prebuilt real LiDAR 2024 tree cells from Sam's server when published in manifest)
+  if (inLuxembourg(origin.lat, origin.lon)) {
+    const t0 = performance.now();
+    const pre = await fetchLuxCell("trees", x, y, fetch, signal);
+    const fh = pre ? readForestHeader(pre) : null;
+    if (pre && fh) {
+      await keep(FOREST_CACHE, forestCacheUrl(self.location.origin, x, y, fh.generation, true), pre);
+      return { buf: pre, ms: performance.now() - t0, candidates: fh.candidates };
+    }
+  }
   const b = cellBounds(x, y);
   const pad = 0.0003;
   const fetchOk = async (url: string) => {

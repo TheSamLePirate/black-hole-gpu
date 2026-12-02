@@ -85,6 +85,17 @@ l'état d'une mission ou d'un combat **non sauvé, dit** ; le réseau **« entre
 
 ## Journal
 
+### 2026-12-02 17:47 UTC — Luxembourg AAA LU-4 : arbres réels LiDAR 2024 en cellules z 15 (`KFC1`)
+
+- **Contribution** : §19 (forêt réelle arbre par arbre, format J8-8b/J9 réutilisé sans nouvelle passe), [PLAN-LUXEMBOURG-AAA](docs/PLAN-LUXEMBOURG-AAA.md) LU-4 (mode speed).
+- **Changements** :
+  - `src/system/cog.ts` : projection inverse `lurefToWgs84` (< 1 cm d'erreur) ;
+  - `src/system/lux-trees.ts`, `scripts/build-lux-trees.ts` : conversion des centroïdes LiDAR 2024 (GeoPackage via `bun:sqlite` ou GeoJSON) en cellules `KFC1` adressées par empreinte + mise à jour du manifest ;
+  - `src/system/cell-worker.ts` : `forestCell` lit les cellules pré-construites `trees` du manifest au Luxembourg (avec repli automatique vers canopée COG LU-3 + WorldCover) ;
+  - `tests/lux-cells.test.ts`, `docs/PLAN-LUXEMBOURG-AAA.md`.
+- **Preuves** : tests unitaires (`lux-cells`), Biome, `tsc --noEmit`, `pipeline-inventory --check`. **Non mesuré en e2e** (LU-F en fin de jalon) ; génération nationale sur les 3,9 Go GPKG à exécuter hors CI vers le serveur de Sam.
+- **Suite** : LU-5 (bâtiments LOD 2.2), LU-6 (ouvrages), LU-7 (hors ligne), LU-F (gros e2e).
+
 ### 2026-12-02 17:44 UTC — Luxembourg AAA LU-H : hébergement statique adressé par contenu (`/data/lux/`, manifest, SW)
 
 - **Contribution** : §18/D13 ([ASSETS.md](docs/ASSETS.md)), [PLAN-LUXEMBOURG-AAA](docs/PLAN-LUXEMBOURG-AAA.md) LU-H (mode speed).

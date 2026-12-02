@@ -1,0 +1,42 @@
+import { expect, test } from "bun:test";
+import { lurefToWgs84, wgs84ToLuref } from "../src/system/cog";
+import { ForestCellFlag, readForestHeader, readForestWord } from "../src/system/forest-cells";
+import { buildLuxForestCell, luxCellOf } from "../src/system/lux-trees";
+
+test("lurefToWgs84: exact inverse of wgs84ToLuref across Luxembourg (< 1 cm)", () => {
+  for (const [lat, lon] of [
+    [49.6117, 6.1319], // Luxembourg-Ville
+    [49.6233, 6.2044], // ELLX
+    [50.1575, 6.0369], // Kneiff
+    [49.4706, 6.3653], // Schengen
+  ]) {
+    const [e, n] = wgs84ToLuref(lat!, lon!);
+    const [lat2, lon2] = lurefToWgs84(e, n);
+    expect(Math.abs(lat2 - lat!)).toBeLessThan(1e-7);
+    expect(Math.abs(lon2 - lon!)).toBeLessThan(1e-7);
+  }
+});
+
+test("LU-4 buildLuxForestCell: packs real LiDAR 2024 trees into standard KFC1 cells with exact heights", () => {
+  const [cx, cy] = luxCellOf(49.66, 6.19); // Grünewald forest
+  const buf = buildLuxForestCell(cx, cy, [
+    { lat: 49.66, lon: 6.19, height: 24.4, kind: "broadleaf" },
+    { lat: 49.6602, lon: 6.1903, height: 18.2, kind: "conifer" },
+    { lat: 49.6604, lon: 6.1906, height: 3.0, kind: "shrub" },
+  ]);
+  const h = readForestHeader(buf);
+  expect(h).not.toBeNull();
+  expect(h!.x).toBe(cx);
+  expect(h!.y).toBe(cy);
+  expect(h!.flags & ForestCellFlag.Canopy).toBe(ForestCellFlag.Canopy);
+  expect(h!.candidates).toBe(3);
+
+  const words = new Uint16Array(buf, 64);
+  const heights: number[] = [];
+  for (const w of words) if (w) heights.push(readForestWord(w).canopy);
+  heights.sort((a, b) => a - b);
+  expect(heights.length).toBe(3);
+  expect(heights[0]).toBeCloseTo(3.0, 1);
+  expect(heights[1]).toBeCloseTo(18.2, 1);
+  expect(heights[2]).toBeCloseTo(24.4, 1);
+});
