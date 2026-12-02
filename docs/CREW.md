@@ -374,6 +374,23 @@ de l'instantané) :
 
 TARS a les mêmes actions (outil `ecam` : lire, faire une ligne, presser un bouton).
 
+## La flotte et le combat sur la carte (CK4, 2 déc. 2026)
+
+Sur la **Carte** et dans la **Mission aérienne** d'un avion, la console demande la flotte au pilote toutes les deux secondes
+(`crew-fleet`). Elle dessine chaque membre : un losange avec son nom, son ordre en pointillé cyan (ligne vers son point, cercle d'orbite,
+point d'attente, branches d'une route, terrain d'atterrissage) et **la cible que l'équipe lui a donnée**, en trait magenta
+(`crew/draw/fleet.ts`). Les ordres se donnent au doigt, par les actions de l'outil `fleet` (les mêmes que la roue et la vue
+Commande) :
+
+- **un membre touché** (sa piste `wng:k`) ouvre un menu : en formation, attente ici, orbite ici, atterrir au plus près, suivre mon plan,
+  lui donner la cible du pilote, lui retirer sa cible, prendre en main. Pour un appareil, il y a aussi « Intercepter » (l'interception
+  par le F-35 du pilote) ;
+- **un point touché** ouvre un menu avec « Envoyer <membre> ici » (aller au point, puis orbiter dessus) ;
+- **une piste hostile touchée** ouvre un menu avec « Donner à <membre> » (la cible donnée à un F-35 de la flotte).
+
+Le panneau armes (radar, arme, verrou, tir, canon, leurres) et le ravitailleur du panneau AAR (PLAN-CREW-ACTIONS, P2) complètent le
+combat depuis la tablette.
+
 ## Les actions vaisseau (K6)
 
 Sous chaque vue de la console vaisseau, l'ordinateur de vol propose ses panneaux. Le premier est celui du poste, mis en

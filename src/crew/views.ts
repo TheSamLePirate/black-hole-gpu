@@ -1,6 +1,7 @@
 // The console's displays on one canvas: each view drawn by its module (draw/), the dashboard several at once.
 // Drawn on demand — new data, a gesture, the easing of the 4 Hz figures —; only the radar's sweep and a blinking alert
 // keep it running, at 30 frames a second at most.
+import { drawFleet, type MapFleetRow } from "./draw/fleet";
 import { relative, type CrewModel } from "./model";
 import type { InstrumentKey } from "../net/instruments";
 import { unitsOf, type UnitSys } from "../ui/unitsys";
@@ -80,6 +81,8 @@ export const RANGE_STEPS = [1_000, 2_000, 5_000, 10_000, 20_000, 40_000, 80_000,
 
 export class CrewViews {
   view: CrewView = "dash";
+  /** (CK4) the pilot's air fleet as last told (crew-fleet): its members' orders and targets drawn on the map */
+  fleet: MapFleetRow[] | null = null;
   zoom = 1;
   follow = true;
   lat = 20;
@@ -644,6 +647,7 @@ export class CrewViews {
             lat: unMercY(clamp((my + y - cy) / S, 0, 1)),
             lon: wrap(unMercX((mx + x - cx) / S)),
           });
+          this.fleetOver(r, this.zoom);
         }
         break;
       case "radar":
@@ -767,6 +771,24 @@ export class CrewViews {
     }
   }
   /** the F-35's tactical console (PLAN-VAISSEAUX K2): the radar and the map side by side, the mission's strip */
+  /** (CK4) the fleet's members, orders and targets over a flat map drawn at `zoom` about the view's centre (drawGeo's projection) */
+  private fleetOver(r: Rect, zoom: number) {
+    if (!this.fleet?.length) return;
+    const S = 256 * 2 ** zoom,
+      cx = r.x + r.w / 2,
+      cy = r.y + r.h / 2,
+      mx = mercX(this.lon) * S,
+      my = mercY(this.lat) * S;
+    this.pen.c.save();
+    this.pen.clip(r);
+    drawFleet(
+      this.pen,
+      this.fleet,
+      (la, lo) => [cx + mercX(lo) * S - mx, cy + mercY(la) * S - my],
+      (40_075_016 * Math.cos((this.lat * Math.PI) / 180)) / S,
+    );
+    this.pen.c.restore();
+  }
   private air(r: Rect, sc: Scene) {
     const p = this.pen,
       g = 8;
@@ -778,9 +800,10 @@ export class CrewViews {
     this.panelOf("radar", a, () =>
       drawRadar(p, a, sc, { range: this.range, north: this.north, sensor: this.sensor, selected: this.selectedContact }),
     );
-    this.panelOf("map", b, () =>
-      drawGeo(p, b, sc, { globe: false, lat: this.lat, lon: this.lon, zoom: 8, tiles: this.tiles, dpr: this.dpr }),
-    );
+    this.panelOf("map", b, () => {
+      drawGeo(p, b, sc, { globe: false, lat: this.lat, lon: this.lon, zoom: 8, tiles: this.tiles, dpr: this.dpr });
+      this.fleetOver(b, 8);
+    });
     if (!sh) return;
     const m = { x: r.x, y: r.y + r.h - sh, w: r.w, h: sh };
     this.panelOf("air", m, () => drawAirStatus(p, m, sc));

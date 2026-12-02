@@ -4,6 +4,7 @@
 // a sender's pace, each order once, its arguments checked against the act's schema and again against the game
 // tool's — then done through the very functions TARS's tools are (called directly: no agent, no model), said in a
 // toast with who asked, and answered to every screen.
+import type { FleetOrder } from "../game/fleetorders";
 import { type EcamButton, ecamDo, ecamPress } from "../controller/jsys-acts";
 import { type FcuAsk, fcuAct } from "../controller/fcu-acts";
 import { FRENCH } from "../i18n";
@@ -352,6 +353,20 @@ export function wheelTree(items: WheelItem[], depth = 0): WheelNode[] {
   }));
 }
 
+/** A fleet order's shape on a map: the points it flies to or about (an orbit's or a hold's centre, a goto's end, a route's points, the
+ *  field it lands on), an orbit's radius [m]. */
+export function orderPath(o: FleetOrder | null): { path?: { kind: string; pts: [number, number][]; r?: number } } {
+  const r4 = (x: number) => Math.round(x * 1e4) / 1e4;
+  const P = (ll: { lat: number; lon: number }): [number, number] => [r4(ll.lat), r4(ll.lon)];
+  if (!o) return {};
+  if (o.kind === "hold") return { path: { kind: "hold", pts: [P(o.fix)] } };
+  if (o.kind === "orbit") return { path: { kind: "orbit", pts: [P(o.fix)], r: Math.round(o.radius) } };
+  if (o.kind === "goto") return { path: { kind: "goto", pts: [P(o.to)] } };
+  if (o.kind === "route") return { path: { kind: "route", pts: o.plan.wps.slice(0, 12).map(P) } };
+  if (o.kind === "land") return { path: { kind: "land", pts: [P(o.field)] } };
+  return {};
+}
+
 /** The pilot's air fleet as the console is told it (`crew-fleet`, W10): each member's place, name, type, role, order, phase, height,
  *  speed, distance, its worst damage [%] and an engine burning, the tanker; the pilot first. */
 export function crewFleet(c: CameraController) {
@@ -373,6 +388,11 @@ export function crewFleet(c: CameraController) {
       fire: !!w?.dmg?.eng.some((e) => e.fire !== null),
       tk: !!w?.texaco,
       ty: w?.airliner?.type ?? null,
+      // (CK4 — its order drawn on the crew's map: the points it flies to or about, an orbit's radius; its target given)
+      ...(m.you ? {} : orderPath(w?.order ?? null)),
+      ...((t) => (t ? { tgt: { name: t.name, lat: Math.round(t.lat * 1e4) / 1e4, lon: Math.round(t.lon * 1e4) / 1e4 } } : {}))(
+        m.you ? null : c.assigns?.get(`wng:${m.k}`),
+      ),
     };
   });
 }

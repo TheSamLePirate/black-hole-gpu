@@ -1,3 +1,4 @@
+import type { MapFleetRow } from "./draw/fleet";
 import { ecamAction } from "../a320/ecam-acts";
 import { fieldByCode, runwaysEvents, setRunwaysBase } from "../world/runways";
 import { type Approach, approachesForAsync, setApproachesBase } from "../world/approaches";
@@ -2594,6 +2595,34 @@ views.onNodeMove = (i, dtS) => void fire(null, "sp.node", { action: "shift", ind
 views.onObcAction = (action, script) => {
   if (net.room) void fire(null, "cfg.obc", script ? { action, script } : { action });
 };
+// ---- the air fleet on the map (PLAN-CREW-COCKPIT CK4 — Sam: « flotte sur carte, ordres au doigt, plans de chaque membre »): the pilot's
+// crew-fleet asked every 2 s while a map-like view is open, its members' orders and targets drawn (draw/fleet.ts); a member touched — its
+// track wng:k — its orders (formation, hold, orbit, land, home, the pilot's target given, taken over), a place touched — a member sent
+// there, a target touched — given to a member. The tool « fleet »'s actions, the wheel's and the Command view's.
+let fleetAsked = 0;
+const fleetNow = () => (views.fleet ?? []).filter((m) => !m.you && m.alive);
+net.on("event", ({ from, ev }) => {
+  if (ev.kind !== "crew-fleet" || (ev as { to?: unknown }).to !== net.room?.slot || from !== model.selected) return;
+  const list = (ev as { list?: unknown }).list;
+  if (Array.isArray(list)) {
+    views.fleet = list as MapFleetRow[];
+    views.request();
+  }
+});
+setInterval(() => {
+  if (!net.room || model.selected === null || profile !== "jet" || !["map", "air", "nd"].includes(views.view)) return;
+  if (Date.now() - fleetAsked < 2000) return;
+  fleetAsked = Date.now();
+  net.event({ kind: "crew-tools-ask", to: model.selected, what: "fleet" });
+}, 500);
+/** a fleet order sent (the tool « fleet »), the menu closed when done */
+const fleetButton = (text: string, args: Record<string, unknown>, id?: string) =>
+  actButton(text, "tool.run", { name: "fleet", args: JSON.stringify(args) }, id, (ok) => {
+    if (ok) {
+      closeMenu();
+      fleetAsked = 0;
+    }
+  });
 views.onGround = (at, x, y) => {
   const snap = snapNow();
   // (the Ground view of a spacecraft: the landing point designated where the finger touched — the LPD)
@@ -2635,6 +2664,14 @@ views.onGround = (at, x, y) => {
       "ctx-direct-here",
     ),
     actButton(L("Ajouter à la fin du plan", "Add at the plan's end"), "nav.add", p, "ctx-append", (ok) => ok && closeMenu()),
+    // (CK4: a fleet member sent there — its goto, then an orbit over it)
+    ...fleetNow().map((m) =>
+      fleetButton(
+        L(`Envoyer ${m.name} ici`, `Send ${m.name} here`),
+        { action: "order", k: m.k, order: "goto", ...p },
+        `ctx-fleet-goto-${m.k}`,
+      ),
+    ),
     ...(route[active]
       ? [
           actButton(
@@ -2682,7 +2719,53 @@ views.onContact = (id, x = stage.clientWidth / 2, y = stage.clientHeight / 2) =>
             .join(" · ")
         : "";
   const air = !!c || t?.kind === "air";
+  // (CK4: a fleet member — its track wng:k —: its orders; another track: given to a member as its target)
+  const wk = /^wng:(\d+)$/.exec(id);
+  const member = wk ? fleetNow().find((m) => m.k === Number(wk[1])) : undefined;
+  const sel = own?.snapshot?.radar?.selected ?? null;
+  const fleetItems: HTMLElement[] = member
+    ? [
+        el("p", `${L("Flotte", "Fleet")} · ${member.name} · ${member.order.toUpperCase()}`, "ctx-hint"),
+        fleetButton(L("En formation", "Join the formation"), { action: "order", k: member.k, order: "form" }, "ctx-fleet-form"),
+        fleetButton(L("Attente ici", "Hold here"), { action: "order", k: member.k, order: "hold" }, "ctx-fleet-hold"),
+        fleetButton(
+          L("Orbite ici", "Orbit here"),
+          { action: "order", k: member.k, order: "orbit", lat: member.lat, lon: member.lon, radius: 5000 },
+          "ctx-fleet-orbit",
+        ),
+        fleetButton(
+          L("Atterrir au plus près", "Land at the nearest field"),
+          { action: "order", k: member.k, order: "land" },
+          "ctx-fleet-land",
+        ),
+        fleetButton(L("Suivre mon plan", "Fly my plan"), { action: "order", k: member.k, order: "myplan" }, "ctx-fleet-myplan"),
+        ...(sel && sel !== id && member.type === "f35"
+          ? [
+              fleetButton(
+                L("Lui donner la cible du pilote", "Give it the pilot's target"),
+                { action: "assign", member: id, track: sel },
+                "ctx-fleet-assign-sel",
+              ),
+            ]
+          : []),
+        ...(member.tgt
+          ? [fleetButton(L("Lui retirer sa cible", "Take its target away"), { action: "assign_clear", member: id }, "ctx-fleet-clear")]
+          : []),
+        fleetButton(L("Prendre en main", "Take over"), { action: "possess", k: member.k }, "ctx-fleet-possess"),
+      ]
+    : (t?.side === "hostile" || c?.iff === "hostile") && !id.startsWith("wng:")
+      ? fleetNow()
+          .filter((m) => m.type === "f35")
+          .map((m) =>
+            fleetButton(
+              L(`Donner à ${m.name}`, `Give to ${m.name}`),
+              { action: "assign", member: `wng:${m.k}`, track: id.startsWith("f:") ? `cmb:${id.slice(2)}` : id },
+              `ctx-fleet-give-${m.k}`,
+            ),
+          )
+      : [];
   menu(x, y, name, info, [
+    ...fleetItems,
     // (designated to the pilot: selected on all his screens — PLAN-RADAR-AAA RD9)
     ...(sp
       ? []

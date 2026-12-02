@@ -1,7 +1,7 @@
 # Plan — Crew, l'interface secondaire complète (tablettes, poste de pilotage)
 
 Date : **2 décembre 2026**. Base : `main` après W10 du [PLAN-GUERRE-AAA](PLAN-GUERRE-AAA.md).
-**Statut : validé par Sam le 2 déc. 2026 (§4) — mode normal ; commencé après W13/W14 du mode Guerre. CK1, CK2 et CK3 faits (2 déc.).**
+**Statut : validé par Sam le 2 déc. 2026 (§4) — mode normal ; commencé après W13/W14 du mode Guerre. CK1 à CK4 faits (2 déc.).**
 
 ## 1. La demande de Sam (2 déc. 2026, pendant W10)
 
@@ -91,6 +91,22 @@ son e2e en cadre Crew (clics réels — `tests/e2e/lib/crew.ts`) avec captures m
   - les autres pages SD (bleed, pressurisation, portes, commandes de vol) ne sont pas sur la tablette ;
   - le panneau occupe une grande part de la vue Systèmes ;
   - coût non mesuré.
+
+- **CK4 (2 déc.)** — **la flotte sur la carte de la tablette** :
+  - la carte et la Mission aérienne dessinent chaque membre, son ordre et la cible donnée (`crew/draw/fleet.ts` ; `ui/crew-exec.ts`
+    `crewFleet` porte désormais `path` et `tgt`) ;
+  - ordres au doigt : un membre touché (formation, attente, orbite ici, atterrir, suivre mon plan, la cible du pilote, prendre en
+    main), un point touché (envoyer un membre), une piste hostile touchée (la donner à un F-35 de la flotte) ;
+  - l'interception et le ravitailleur existaient (menu des contacts, panneau AAR) et sont maintenant vérifiés de bout en bout depuis
+    la tablette.
+  Vérifié : unitaire `crew-fleet-map` ; **e2e `crew-fleet-map` vert sur kerr-mini**. Depuis la tablette LEAD, par vrais clics dans
+  les menus (ouverts comme un toucher les ouvre) : Deux en orbite, Trois envoyé à un point, SUPPLY TRUCK 1 donné à Deux, un A320
+  ajouté puis intercepté par le F-35 du pilote, le ravitailleur TEXACO 11 appelé. Captures `docs/progress/crew/ck4-*.jpg`.
+  Limites :
+  - les menus sont ouverts par l'appel du toucher (`views.onContact`, `onGround`), pas par un toucher réel du canevas ;
+  - au zoom 8 de la Mission aérienne, les étiquettes se chevauchent près de l'avion ;
+  - il n'y a pas encore de plan de vol par membre édité au doigt (seulement « suivre mon plan ») ;
+  - le coût n'est pas mesuré.
 
 ## 4. Décisions de Sam (2 déc. 2026)
 
