@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { bdtopoUrl } from "../src/system/bdtopo";
-import { luxOrthoUrl, swissimageUrl, swissTerrainUrl } from "../src/system/national";
+import { luxOrthoUrl, luxTerrainUrl, swissimageUrl, swissTerrainUrl } from "../src/system/national";
 import { IGN_LIDAR, IGN_RGEALTI, ignHeightUrl, orthoUrl } from "../src/system/earth-tiles";
 import {
   LIDAR_LAYER,
@@ -63,8 +63,10 @@ test("a request's kind: hashed assets, the shell, the tiles, the elements, the r
   expect(classify(swissimageUrl(17, 68434, 46289), SITE)).toBe("tile");
   expect(classify(swissTerrainUrl(16, 68435, 49711), SITE)).toBe("tile");
   expect(classify("https://3d.geo.admin.ch/ch.swisstopo.terrain.3d/v1/layer.json", SITE)).toBe("pass");
-  // (ACT Luxembourg's: ortho_latest WMTS tiles kept)
+  // (ACT Luxembourg's: ortho_latest WMTS tiles & LiDAR 2024 terrain meshes kept; layer.json not)
   expect(classify(luxOrthoUrl(18, 135539, 89552), SITE)).toBe("tile");
+  expect(classify(luxTerrainUrl(15, 33889, 25410), SITE)).toBe("tile");
+  expect(classify("https://acts3.geoportail.lu/3d-data/3d-tiles/ACT2024_LiDAR_Terrain/layer.json", SITE)).toBe("pass");
   expect(classify("https://celestrak.org/NORAD/elements/gp.php?CATNR=25544&FORMAT=json", SITE)).toBe("elements");
   expect(classify("https://openrouter.ai/api/v1/chat/completions", SITE)).toBe("pass");
   expect(classify(`${O}/__snapshot?name=x`, `${O}/`)).toBe("pass");

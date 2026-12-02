@@ -112,39 +112,160 @@ export const SWISS_TERRAIN_G1 = 17;
  *  meshes' spacing about twice its texel (a mountain's tile 0.6 MB so, four times that a level finer) */
 export const swissTerrainLevel = (z: number) => Math.min(z - 1, SWISS_TERRAIN_G1);
 
-/** the meshes decoded, the last few kept (a level's neighbouring tiles share them) */
-const meshes = new Map<string, Promise<QuantizedMesh | null>>();
-const MESHES_KEPT = 48;
-function swissMesh(g: number, x: number, y: number, signal: AbortSignal): Promise<QuantizedMesh | null> {
-  const key = `${g}/${x}/${y}`;
-  let p = meshes.get(key);
-  if (p) {
-    meshes.delete(key);
-    meshes.set(key, p);
+/** a quantized-mesh terrain service's configuration (shared by swisstopo and ACT Luxembourg — PLAN-LUXEMBOURG-AAA LU-2) */
+export interface MeshTerrainConfig {
+  /** tile URL for geodetic TMS level g, col x, row y (null: outside available coverage or disabled) */
+  url(g: number, x: number, y: number): string | null;
+  /** geodetic level g for Web Mercator zoom z */
+  level(z: number): number;
+  /** optional async bootstrap (e.g. reading layer.json for dynamic version & available ranges); false disables the source */
+  ready?(signal?: AbortSignal): Promise<boolean>;
+  /** optional host rate limit [requests / second] */
+  rate?: number;
+  /** optional max concurrent in-flight requests */
+  maxInflight?: number;
+  /** optional consecutive-failure circuit breaker threshold */
+  maxFailures?: number;
+}
+
+/** Shared quantized-mesh fetcher + LRU cache + rasterizer into 256² Web Mercator grids (swisstopo & ACT Luxembourg) */
+export class MeshTerrain {
+  private meshes = new Map<string, Promise<QuantizedMesh | null>>();
+  private inflight = 0;
+  private waitQueue: (() => void)[] = [];
+  private nextSlot = 0;
+  private consecutiveFailures = 0;
+  disabled = false;
+  constructor(
+    readonly cfg: MeshTerrainConfig,
+    private kept = 48,
+  ) {}
+
+  private async acquire(): Promise<void> {
+    const max = this.cfg.maxInflight;
+    if (max && this.inflight >= max) {
+      await new Promise<void>((r) => this.waitQueue.push(r));
+    }
+    this.inflight++;
+    if (this.cfg.rate) {
+      const step = 1000 / this.cfg.rate;
+      const now = performance.now();
+      const at = Math.max(now, this.nextSlot);
+      this.nextSlot = at + step;
+      if (at > now) await new Promise((r) => setTimeout(r, at - now));
+    }
+  }
+  private release(): void {
+    this.inflight = Math.max(0, this.inflight - 1);
+    const next = this.waitQueue.shift();
+    if (next) next();
+  }
+
+  mesh(g: number, x: number, y: number, signal: AbortSignal): Promise<QuantizedMesh | null> {
+    if (this.disabled) return Promise.resolve(null);
+    const url = this.cfg.url(g, x, y);
+    if (!url) return Promise.resolve(null);
+    const key = `${g}/${x}/${y}`;
+    let p = this.meshes.get(key);
+    if (p) {
+      this.meshes.delete(key);
+      this.meshes.set(key, p);
+      return p;
+    }
+    p = (async () => {
+      for (let attempt = 0; attempt < 3; attempt++) {
+        if (this.disabled) return null;
+        await this.acquire();
+        try {
+          const r = await fetch(url, { signal });
+          if (r.status === 404) {
+            this.consecutiveFailures = 0;
+            return null;
+          }
+          if (r.ok) {
+            this.consecutiveFailures = 0;
+            return decodeQuantizedMesh(await r.arrayBuffer(), geodeticTileBox(g, x, y));
+          }
+        } catch (e) {
+          if (signal.aborted) throw e;
+        } finally {
+          this.release();
+        }
+        await new Promise((done) => setTimeout(done, 1000 * 2 ** attempt));
+      }
+      this.consecutiveFailures++;
+      if (this.cfg.maxFailures && this.consecutiveFailures >= this.cfg.maxFailures) this.disabled = true;
+      return null;
+    })();
+    // (a failure not kept: asked again next time)
+    p.then(
+      (m) => void (m || this.meshes.delete(key)),
+      () => this.meshes.delete(key),
+    );
+    this.meshes.set(key, p);
+    while (this.meshes.size > this.kept) this.meshes.delete(this.meshes.keys().next().value!);
     return p;
   }
-  p = (async () => {
-    for (let attempt = 0; attempt < 3; attempt++) {
-      try {
-        const r = await fetch(swissTerrainUrl(g, x, y), { signal });
-        if (r.status === 404) return null;
-        if (r.ok) return decodeQuantizedMesh(await r.arrayBuffer(), geodeticTileBox(g, x, y));
-      } catch (e) {
-        if (signal.aborted) throw e;
-      }
-      await new Promise((done) => setTimeout(done, 1000 * 2 ** attempt));
+
+  urls(z: number, x: number, y: number): string[] {
+    if (this.disabled) return [];
+    const n = 2 ** z;
+    const lat = (t: number) => Math.atan(Math.sinh(Math.PI * (1 - (2 * t) / n))) / D;
+    const g = this.cfg.level(z);
+    const out: string[] = [];
+    for (const [gx, gy] of geodeticTilesOver(g, (x / n) * 360 - 180, lat(y + 1), ((x + 1) / n) * 360 - 180, lat(y))) {
+      const u = this.cfg.url(g, gx, gy);
+      if (u) out.push(u);
     }
-    return null;
-  })();
-  // (a failure not kept: asked again next time)
-  p.then(
-    (m) => void (m || meshes.delete(key)),
-    () => meshes.delete(key),
-  );
-  meshes.set(key, p);
-  while (meshes.size > MESHES_KEPT) meshes.delete(meshes.keys().next().value!);
-  return p;
+    return out;
+  }
+
+  async heights(z: number, x: number, y: number, signal: AbortSignal, coarse?: Float32Array): Promise<Float32Array | null> {
+    if (this.disabled) return null;
+    if (this.cfg.ready && !(await this.cfg.ready(signal))) {
+      this.disabled = true;
+      return null;
+    }
+    const n = 2 ** z;
+    const lat = (t: number) => Math.atan(Math.sinh(Math.PI * (1 - (2 * t) / n))) / D;
+    const west = (x / n) * 360 - 180,
+      east = ((x + 1) / n) * 360 - 180,
+      north = lat(y),
+      south = lat(y + 1);
+    const g = this.cfg.level(z);
+    const tiles = geodeticTilesOver(g, west, south, east, north);
+    const got = await Promise.all(tiles.map(([gx, gy]) => this.mesh(g, gx, gy, signal)));
+    const ms = got.filter((m): m is QuantizedMesh => !!m);
+    if (!ms.length) return null;
+    // (a vertex's cell: its longitude across, its Mercator y down)
+    const cell = (lon: number, la: number): [number, number] => [
+      ((lon - west) / (east - west)) * TILE,
+      (((1 - Math.asinh(Math.tan(la * D)) / Math.PI) / 2) * n - y) * TILE,
+    ];
+    const h = await drawMeshesSliced(ms, TILE, cell);
+    if (coarse && meshSuspect(h, coarse)) return null;
+    return h;
+  }
 }
+
+/** Sanity guard for quantized-mesh heights against the coarser levels (16×16 grid): rejects a corrupted/aberrant mesh > 60 m off */
+export function meshSuspect(h: Float32Array, coarse: Float32Array): boolean {
+  const n = Math.round(Math.sqrt(coarse.length)),
+    k = TILE / n;
+  let checked = 0,
+    bad = 0;
+  for (let j = 0; j < n; j++)
+    for (let i = 0; i < n; i++) {
+      const c = coarse[j * n + i]!,
+        v = h[(j * k + k / 2) * TILE + i * k + k / 2]!;
+      if (Number.isNaN(c) || Number.isNaN(v)) continue;
+      checked++;
+      if (Math.abs(v - Math.max(c, 0)) > 60) bad++;
+    }
+  return checked >= 16 && bad > checked * 0.25;
+}
+
+const swissTerrain = new MeshTerrain({ url: swissTerrainUrl, level: swissTerrainLevel });
 
 export const SWISSTOPO: NationalSource = {
   id: "swisstopo",
@@ -154,64 +275,105 @@ export const SWISSTOPO: NationalSource = {
   orthoUrl: swissimageUrl,
   fit: SWISS_FIT,
   heightsFrom: 11,
-  heightUrls(z, x, y) {
-    const n = 2 ** z;
-    const lat = (t: number) => Math.atan(Math.sinh(Math.PI * (1 - (2 * t) / n))) / D;
-    const g = swissTerrainLevel(z);
-    return geodeticTilesOver(g, (x / n) * 360 - 180, lat(y + 1), ((x + 1) / n) * 360 - 180, lat(y)).map(([gx, gy]) =>
-      swissTerrainUrl(g, gx, gy),
-    );
-  },
+  heightUrls: (z, x, y) => swissTerrain.urls(z, x, y),
   async heights(z, x, y, signal) {
-    const n = 2 ** z;
-    const lat = (t: number) => Math.atan(Math.sinh(Math.PI * (1 - (2 * t) / n))) / D;
-    const west = (x / n) * 360 - 180,
-      east = ((x + 1) / n) * 360 - 180,
-      north = lat(y),
-      south = lat(y + 1);
-    const g = swissTerrainLevel(z);
-    const tiles = geodeticTilesOver(g, west, south, east, north);
-    const got = await Promise.all(tiles.map(([gx, gy]) => swissMesh(g, gx, gy, signal)));
-    const ms = got.filter((m): m is QuantizedMesh => !!m);
-    if (!ms.length) return null;
-    // (a vertex's cell: its longitude across, its Mercator y down)
-    const cell = (lon: number, la: number): [number, number] => [
-      ((lon - west) / (east - west)) * TILE,
-      (((1 - Math.asinh(Math.tan(la * D)) / Math.PI) / 2) * n - y) * TILE,
-    ];
-    return { h: await drawMeshesSliced(ms, TILE, cell), over: null };
+    const h = await swissTerrain.heights(z, x, y, signal);
+    return h ? { h, over: null } : null;
   },
 };
+
+// ---- ACT Luxembourg LiDAR 2024 quantized-mesh terrain (PLAN-LUXEMBOURG-AAA LU-2)
+export const LUX_TERRAIN_BASE = "https://acts3.geoportail.lu/3d-data/3d-tiles/ACT2024_LiDAR_Terrain";
+export const LUX_TERRAIN_G1 = 17;
+export const luxTerrainLevel = (z: number) => Math.min(z, LUX_TERRAIN_G1);
+export interface TileRange {
+  startX: number;
+  endX: number;
+  startY: number;
+  endY: number;
+}
+/** layer.json metadata for ACT2024_LiDAR_Terrain (version read dynamically at runtime, fallback only for offline planning) */
+let luxLayerVersion = "1.1746804086315671";
+let luxLayerAvailable: TileRange[][] | null = null;
+let luxLayerLoad: Promise<boolean> | null = null;
+
+export function luxTerrainUrl(g: number, x: number, y: number, version = luxLayerVersion): string {
+  return `${LUX_TERRAIN_BASE}/${g}/${x}/${y}.terrain?v=${version}`;
+}
+export function inTileRanges(available: readonly (readonly TileRange[])[] | null, g: number, x: number, y: number): boolean {
+  if (!available) return true;
+  const ranges = available[g];
+  if (!ranges?.length) return false;
+  for (const r of ranges) if (x >= r.startX && x <= r.endX && y >= r.startY && y <= r.endY) return true;
+  return false;
+}
+export function loadLuxLayerJson(signal?: AbortSignal): Promise<boolean> {
+  if (luxLayerLoad) return luxLayerLoad;
+  luxLayerLoad = (async () => {
+    try {
+      const r = await fetch(`${LUX_TERRAIN_BASE}/layer.json`, { signal });
+      if (!r.ok) return false;
+      const j = (await r.json()) as { version?: string; available?: TileRange[][] };
+      if (typeof j.version === "string" && j.version.length > 0) luxLayerVersion = j.version;
+      if (Array.isArray(j.available)) luxLayerAvailable = j.available;
+      return true;
+    } catch {
+      return false;
+    }
+  })();
+  return luxLayerLoad;
+}
+export const luxTerrain = new MeshTerrain({
+  url: (g, x, y) => (inTileRanges(luxLayerAvailable, g, x, y) ? luxTerrainUrl(g, x, y) : null),
+  level: luxTerrainLevel,
+  ready: loadLuxLayerJson,
+  rate: 20,
+  maxInflight: 8,
+  maxFailures: 6,
+});
 
 /** the scenery's ground over Switzerland (scenery-worker.ts: its trees' and buildings' feet on the tracer's ground — I7): the
  *  terrain's meshes of SWISS_GROUND_G (~14 m between vertices in the Alps, a mesh 2.4 × 1.7 km) over the scene's box, each
  *  drawn into a grid of GROUND_CELLS² over its own box, read bilinear */
 export const SWISS_GROUND_G = 13;
+/** Luxembourg's scenery ground level (~5 m adaptive vertices, ~1.2 × 0.8 km a mesh, 20–40 KB) */
+export const LUX_GROUND_G = 14;
 /** the scenery's ground's meshes over the box of `reach` metres round a place [°] (the offline zones' too: system/zones.ts) */
-export function swissGroundTiles(lat: number, lon: number, reach: number): [number, number][] {
+export function meshGroundTiles(g: number, lat: number, lon: number, reach: number): [number, number][] {
   const dLat = reach / 111_195,
     dLon = reach / (111_195 * Math.cos(lat * D));
-  return geodeticTilesOver(SWISS_GROUND_G, lon - dLon, lat - dLat, lon + dLon, lat + dLat);
+  return geodeticTilesOver(g, lon - dLon, lat - dLat, lon + dLon, lat + dLat);
 }
+export const swissGroundTiles = (lat: number, lon: number, reach: number) => meshGroundTiles(SWISS_GROUND_G, lat, lon, reach);
+export const luxGroundTiles = (lat: number, lon: number, reach: number) => meshGroundTiles(LUX_GROUND_G, lat, lon, reach);
 const GROUND_CELLS = 256;
-export class SwissGround {
+/** Shared quantized-mesh scenery ground (swisstopo & ACT Luxembourg — PLAN-LUXEMBOURG-AAA LU-2) */
+export class MeshGround {
   private grids = new Map<string, { box: [number, number, number, number]; v: Float32Array } | null>();
   requests = 0;
   errors: string[] = [];
-  constructor(private fetchBytes: (url: string) => Promise<ArrayBuffer>) {}
+  constructor(
+    private fetchBytes: (url: string) => Promise<ArrayBuffer>,
+    readonly groundG: number,
+    private tileUrl: (g: number, x: number, y: number) => string | null,
+    private ready?: () => Promise<boolean>,
+  ) {}
   /** the meshes within `reach` metres of a place [°] */
   async prepare(lat: number, lon: number, reach: number) {
-    const tiles = swissGroundTiles(lat, lon, reach);
+    if (this.ready && !(await this.ready())) return;
+    const tiles = meshGroundTiles(this.groundG, lat, lon, reach);
     let next = 0;
     const run = async () => {
       while (next < tiles.length) {
         const [x, y] = tiles[next++]!;
-        const box = geodeticTileBox(SWISS_GROUND_G, x, y);
+        const url = this.tileUrl(this.groundG, x, y);
+        if (!url) continue;
+        const box = geodeticTileBox(this.groundG, x, y);
         let grid: Float32Array | null = null;
         for (let attempt = 0; attempt < 3 && !grid; attempt++)
           try {
             this.requests++;
-            const m = decodeQuantizedMesh(await this.fetchBytes(swissTerrainUrl(SWISS_GROUND_G, x, y)), box);
+            const m = decodeQuantizedMesh(await this.fetchBytes(url), box);
             grid = await drawMeshesSliced([m], GROUND_CELLS, (lo, la) => [
               ((lo - box[0]) / (box[2] - box[0])) * GROUND_CELLS,
               ((box[3] - la) / (box[3] - box[1])) * GROUND_CELLS,
@@ -227,7 +389,7 @@ export class SwissGround {
   }
   /** the ground at a place [m above the sea] (bilinear; NaN where none) */
   ground(lat: number, lon: number): number {
-    const s = 180 / 2 ** SWISS_GROUND_G;
+    const s = 180 / 2 ** this.groundG;
     const g = this.grids.get(`${Math.floor((lon + 180) / s)}/${Math.floor((lat + 90) / s)}`);
     if (!g) return Number.NaN;
     const n = GROUND_CELLS,
@@ -239,5 +401,20 @@ export class SwissGround {
       fy = Math.max(0, Math.min(1, v - j));
     const at = (a: number, c: number) => g.v[(j + c) * n + i + a]!;
     return (at(0, 0) * (1 - fx) + at(1, 0) * fx) * (1 - fy) + (at(0, 1) * (1 - fx) + at(1, 1) * fx) * fy;
+  }
+}
+export class SwissGround extends MeshGround {
+  constructor(fetchBytes: (url: string) => Promise<ArrayBuffer>) {
+    super(fetchBytes, SWISS_GROUND_G, swissTerrainUrl);
+  }
+}
+export class LuxGround extends MeshGround {
+  constructor(fetchBytes: (url: string) => Promise<ArrayBuffer>) {
+    super(
+      fetchBytes,
+      LUX_GROUND_G,
+      (g, x, y) => (inTileRanges(luxLayerAvailable, g, x, y) ? luxTerrainUrl(g, x, y) : null),
+      loadLuxLayerJson,
+    );
   }
 }

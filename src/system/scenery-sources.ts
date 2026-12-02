@@ -10,7 +10,8 @@ import { OVERTURE_LIST, overtureBaseZoneUrl, overtureZoneUrl } from "./pmtiles";
 import { TURBINE_REACH_M, TURBINE_Z } from "./turbines";
 import { tileUrl } from "./earth-tiles";
 import { inIgnBox, surveyChains, tilesWithin } from "./ign-canopy";
-import { SWISSTOPO, SWISS_GROUND_G, swissGroundTiles, swissTerrainUrl } from "./national";
+import { LUX_GROUND_G, luxGroundTiles, luxTerrainUrl, SWISS_GROUND_G, SWISSTOPO, swissGroundTiles, swissTerrainUrl } from "./national";
+import { inLuxembourg } from "./national-borders";
 import { D, type SceneryMode, wrapLon } from "./scenery-data";
 
 /** A scene's box round its centre [°]: its radius [m] (its trees', its buildings'), its half-sides [°], its bounds
@@ -126,9 +127,19 @@ export const STACKS_M = 700;
  *  are in) */
 export const bdtopoTiles = (lat: number, lon: number, radius: number, reach: number) =>
   tilesWithin(BDTOPO_Z, lat, lon, radius).slice(0, Math.ceil(256 * reach * reach));
-/** whose survey a scene's centre is under: the IGN's, swisstopo's, the USA's (lot D: Mapterhorn's 3DEP ground), none */
+/** whose survey a scene's centre is under: the IGN's, swisstopo's, Luxembourg's (ACT), the USA's (lot D: Mapterhorn's 3DEP ground), none */
 export const surveyOf = (q: { lat: number; lon: number; ign?: boolean }) =>
-  !q.ign ? null : inIgnBox(q.lat, q.lon) ? "ign" : SWISSTOPO.holds(q.lat, q.lon) ? "swisstopo" : inUsa(q.lat, q.lon) ? "usa" : null;
+  !q.ign
+    ? null
+    : inIgnBox(q.lat, q.lon)
+      ? "ign"
+      : SWISSTOPO.holds(q.lat, q.lon)
+        ? "swisstopo"
+        : inLuxembourg(q.lat, q.lon)
+          ? "lux"
+          : inUsa(q.lat, q.lon)
+            ? "usa"
+            : null;
 /** the survey's reach round a scene's centre [m]: its forest's disc */
 export const surveyReach = (radius: number) => radius + 250;
 
@@ -153,6 +164,8 @@ export function sceneryChains(q: SceneryAsk): string[][] {
     for (const t of bdtopoTiles(q.lat, q.lon, radius, q.reach)) out.push([bdtopoUrl(t.x, t.y)]);
   } else if (survey === "swisstopo")
     for (const [x, y] of swissGroundTiles(q.lat, q.lon, surveyReach(radius))) out.push([swissTerrainUrl(SWISS_GROUND_G, x, y)]);
+  else if (survey === "lux")
+    for (const [x, y] of luxGroundTiles(q.lat, q.lon, surveyReach(radius))) out.push([luxTerrainUrl(LUX_GROUND_G, x, y)]);
   // (the USA's: Mapterhorn's 3DEP ground under the trees and the buildings — usa-ground.ts MapterhornGround)
   else if (survey === "usa")
     for (const [x, y] of mapterhornGroundTiles(q.lat, q.lon, surveyReach(radius))) out.push([mapterhornUrl(USA_GROUND_Z, x, y)]);

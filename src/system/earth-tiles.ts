@@ -33,6 +33,7 @@ import {
   insideOutline,
   LUX_FIT,
   luxOrthoUrl,
+  luxTerrain,
   type NationalSource,
   type OrthoFit,
   SWISSTOPO,
@@ -957,18 +958,26 @@ export const MAPTERHORN_EUROPE = mapterhornRelief({ west: -11, east: 32, south: 
 export const MAPTERHORN_JAPAN = mapterhornRelief({ west: 122.5, east: 146, south: 24, north: 46 });
 export const MAPTERHORN_NZ = mapterhornRelief({ west: 166, east: 179, south: -47.5, north: -34 });
 /** Luxembourg (PLAN-LUXEMBOURG-AAA): placed before IGN so the IGN's rectangle never serves its 0 m RGE ALTI grid over
- *  Luxembourg; LU-1 serves ACT 2025 10 cm orthophotos (up to z 18); relief still delegated to Mapterhorn until LU-2. */
+ *  Luxembourg; LU-1 serves ACT 2025 10 cm orthophotos (z ≤ 18), LU-2 serves ACT 2024 LiDAR quantized-mesh terrain
+ *  with transparent per-tile & whole-source fallback to Mapterhorn (2019 0.5 m). */
 export const LUX: NationalSource = {
   id: "lux",
-  declares: ["lux-ortho", "mapterhorn-world"],
+  declares: ["lux-ortho", "lux-heights", "mapterhorn-world"],
   box: LUX_BOX,
   holds: inLuxembourg,
   orthoUrl: luxOrthoUrl,
   orthoZ1: ORTHO_Z1,
   fit: LUX_FIT,
-  heightsFrom: 12,
-  heightUrls: (z, x, y) => (z >= 1 && z - 1 <= MAPTERHORN_Z1 ? [mapterhornUrl(z - 1, x >> 1, y >> 1)] : []),
-  heights: mapterhornHeights,
+  heightsFrom: 11,
+  heightUrls: (z, x, y) => [
+    ...luxTerrain.urls(z, x, y),
+    ...(z >= 1 && z - 1 <= MAPTERHORN_Z1 ? [mapterhornUrl(z - 1, x >> 1, y >> 1)] : []),
+  ],
+  async heights(z, x, y, signal, _hlod, _ground, coarse) {
+    const h = await luxTerrain.heights(z, x, y, signal, coarse);
+    if (h) return { h, over: null };
+    return mapterhornHeights(z, x, y, signal);
+  },
 };
 /** the national sources, the more specific first (national.ts): swisstopo, Luxembourg, the IGN, the USA, then Mapterhorn's world relief */
 export const NATIONAL: readonly NationalSource[] = [SWISSTOPO, LUX, IGN, USA, MAPTERHORN_EUROPE, MAPTERHORN_JAPAN, MAPTERHORN_NZ];

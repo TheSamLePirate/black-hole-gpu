@@ -9629,10 +9629,13 @@ async function main() {
     creditLink(t("free geodata"), "https://www.swisstopo.admin.ch/en/terms-of-use-free-geodata-and-geoservices"),
   );
   document.body.append(swissCredit);
-  // (ACT Luxembourg's — PLAN-LUXEMBOURG-AAA LU-1)
+  // (ACT Luxembourg's — PLAN-LUXEMBOURG-AAA LU-1/LU-2)
   const luxCredit = Object.assign(document.createElement("div"), { className: "scenery-credit ortho-credit", hidden: true });
   luxCredit.dataset.testid = "lux-credit";
-  luxCredit.append(t("Orthophoto © ACT Luxembourg (CC0) · "), creditLink("data.public.lu", "https://data.public.lu/"));
+  luxCredit.append(
+    t("© ACT Luxembourg — orthophoto 2025, relief LiDAR 2024 (CC0) · "),
+    creditLink("data.public.lu", "https://data.public.lu/"),
+  );
   document.body.append(luxCredit);
   // (the USA's — lot D —: the National Map's imagery, 3DEP's relief through Mapterhorn)
   const usaCredit = Object.assign(document.createElement("div"), { className: "scenery-credit ortho-credit", hidden: true });

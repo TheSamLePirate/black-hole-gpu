@@ -64,8 +64,14 @@ export function classify(url: string, scope: string, method = "GET", dirs: reado
   if (u.hostname === "wmts.geo.admin.ch" && u.pathname.startsWith("/1.0.0/ch.swisstopo.swissimage/")) return "tile";
   if (u.hostname === "3d.geo.admin.ch" && u.pathname.startsWith("/ch.swisstopo.terrain.3d/") && u.pathname.endsWith(".terrain"))
     return "tile";
-  // (ACT Luxembourg — PLAN-LUXEMBOURG-AAA LU-1 —: ortho_latest WMTS tiles)
+  // (ACT Luxembourg — PLAN-LUXEMBOURG-AAA LU-1/LU-2 —: ortho_latest WMTS tiles & LiDAR 2024 terrain meshes)
   if (u.hostname === "wmts1.geoportail.lu" && u.pathname.startsWith("/opendata/wmts/")) return "tile";
+  if (
+    u.hostname === "acts3.geoportail.lu" &&
+    u.pathname.startsWith("/3d-data/3d-tiles/ACT2024_LiDAR_Terrain/") &&
+    u.pathname.endsWith(".terrain")
+  )
+    return "tile";
   // (the USA's — lot D —: the National Map's imagery tiles, Mapterhorn's relief tiles)
   if (u.hostname === "basemap.nationalmap.gov" && u.pathname.startsWith("/arcgis/rest/services/USGSImageryOnly/MapServer/tile/"))
     return "tile";

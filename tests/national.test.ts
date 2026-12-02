@@ -13,8 +13,12 @@ import {
 import { inIgnBox } from "../src/system/ign-canopy";
 import {
   insideOutline,
+  inTileRanges,
   LUX_FIT,
   luxOrthoUrl,
+  luxTerrainLevel,
+  luxTerrainUrl,
+  meshSuspect,
   SWISS_FIT,
   SWISSTOPO,
   sourceAt,
@@ -196,6 +200,31 @@ test("ACT Luxembourg ortho_latest: WMTS in Web Mercator, colours fitted near IGN
   expect(wr).toBeGreaterThan(220);
   expect(wg).toBeGreaterThan(220);
   expect(wb).toBeGreaterThan(220);
+});
+
+test("ACT Luxembourg LiDAR 2024 quantized-mesh: level mapping, available ranges, sanity guard, heightUrls (LU-2)", () => {
+  expect(luxTerrainLevel(11)).toBe(11);
+  expect(luxTerrainLevel(15)).toBe(15);
+  expect(luxTerrainLevel(17)).toBe(17);
+  expect(luxTerrainLevel(18)).toBe(17);
+  expect(luxTerrainUrl(15, 33889, 25410, "1.test")).toBe(
+    "https://acts3.geoportail.lu/3d-data/3d-tiles/ACT2024_LiDAR_Terrain/15/33889/25410.terrain?v=1.test",
+  );
+  const avail = [[], [{ startX: 2, endX: 2, startY: 1, endY: 1 }]];
+  expect(inTileRanges(avail, 1, 2, 1)).toBe(true);
+  expect(inTileRanges(avail, 1, 3, 1)).toBe(false);
+  expect(inTileRanges(avail, 2, 0, 0)).toBe(false);
+  expect(inTileRanges(null, 15, 0, 0)).toBe(true);
+  // (sanity guard: clean mesh matches coarse, aberrant mesh > 60 m off is rejected)
+  const goodH = new Float32Array(256 * 256).fill(300);
+  const badH = new Float32Array(256 * 256).fill(0);
+  const coarse = new Float32Array(16 * 16).fill(295);
+  expect(meshSuspect(goodH, coarse)).toBe(false);
+  expect(meshSuspect(badH, coarse)).toBe(true);
+  // (heightUrls includes both ACT .terrain meshes and Mapterhorn fallback)
+  const urls = LUX.heightUrls(15, 16944, 11194, false);
+  expect(urls.some((u) => u.includes("ACT2024_LiDAR_Terrain") && u.endsWith(".terrain?v=" + u.split("?v=")[1]))).toBe(true);
+  expect(urls.some((u) => u.includes("tiles.mapterhorn.com"))).toBe(true);
 });
 
 test("the USGS imagery's colours: its table per channel brings its typical ground to EOX's (usa-colour.ts)", async () => {

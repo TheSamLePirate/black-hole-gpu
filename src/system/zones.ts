@@ -35,7 +35,7 @@ import { WGS84_A } from "./ellipsoid";
 import surfaceManifest from "../../assets/earth-surface/manifest.json";
 import { BDTOPO_Z, bdtopoDecksUrl, bdtopoUrl, inBdtopoBox } from "./bdtopo";
 import { blockChains, blockSides, CANOPY_NEAR, CANOPY_Z, tilesWithin } from "./ign-canopy";
-import { SWISS_GROUND_G, swissTerrainUrl, tileSource } from "./national";
+import { LUX_GROUND_G, luxTerrainUrl, SWISS_GROUND_G, swissTerrainUrl, tileSource } from "./national";
 import { D as DEG, type SceneryMode } from "./scenery-data";
 import { OVERTURE_LIST, OVERTURE_Z, overtureBaseZoneUrl, overtureZoneUrl } from "./pmtiles";
 import { ROAD_MVT_Z1, ROAD_Z0 } from "./night-roads";
@@ -353,8 +353,8 @@ export function reliefChains(z: number, x: number, y: number, o: ZoneSources): Z
   const out: ZoneChain[] = [];
   const k = Math.max(z - 15, 0);
   const terrarium = tileUrl(z - k, x >> k, y >> k);
-  if (o.relief && src?.id === "swisstopo" && z >= src.heightsFrom) {
-    // (swisstopo's meshes each wanted — the tile's one or two —, Terrarium under them)
+  if (o.relief && (src?.id === "swisstopo" || src?.id === "lux") && z >= src.heightsFrom) {
+    // (quantized-mesh surveys: each mesh tile wanted, plus any fallback — e.g. Mapterhorn for LUX —, Terrarium under them)
     for (const u of src.heightUrls(z, x, y, o.hlod)) out.push([u]);
     out.push([terrarium]);
   } else if (o.relief && src && z >= src.heightsFrom) {
@@ -473,13 +473,13 @@ export function sceneryZoneChains(
   }
   // (the surveys: where a scene's centre is under one — the disc's points every few hundred metres asked)
   const step = Math.max(500, rc / 40);
-  const under = { ign: false, swisstopo: false, usa: false, other: false };
+  const under = { ign: false, swisstopo: false, lux: false, usa: false, other: false };
   for (let dy = -rc; dy <= rc; dy += step)
     for (let dx = -rc; dx <= rc; dx += step) {
       if (dx * dx + dy * dy > rc * rc) continue;
       const v = surveyOf({ lat: lat + dy / ky, lon: lon + dx / kx, ign });
       under[v ?? "other"] = true;
-      if (v === "swisstopo" || v === "usa") under.other = true;
+      if (v === "swisstopo" || v === "lux" || v === "usa") under.other = true;
     }
   const reach = surveyReach(box.radius),
     slack = 0.02 * rc + 100;
@@ -500,6 +500,15 @@ export function sceneryZoneChains(
       for (let x = Math.floor((lon - dLon - padLon + 180) / s0); x <= Math.floor((lon + dLon + padLon + 180) / s0); x++)
         if (meets(x * s0 - 180, y * s0 - 90, (x + 1) * s0 - 180, (y + 1) * s0 - 90, padLon, padLat))
           out.push([swissTerrainUrl(SWISS_GROUND_G, x, y)]);
+  }
+  if (under.lux) {
+    const s0 = 180 / 2 ** LUX_GROUND_G,
+      padLat = reach / 111_195,
+      padLon = reach / (111_195 * Math.max(Math.cos(edge * DEG), 0.12));
+    for (let y = Math.floor((lat - dLat - padLat + 90) / s0); y <= Math.floor((lat + dLat + padLat + 90) / s0); y++)
+      for (let x = Math.floor((lon - dLon - padLon + 180) / s0); x <= Math.floor((lon + dLon + padLon + 180) / s0); x++)
+        if (meets(x * s0 - 180, y * s0 - 90, (x + 1) * s0 - 180, (y + 1) * s0 - 90, padLon, padLat))
+          out.push([luxTerrainUrl(LUX_GROUND_G, x, y)]);
   }
   // (the USA's ground under the scenery — lot D —: Mapterhorn's tiles of USA_GROUND_Z over the scenes' box and its reach)
   if (under.usa) {
