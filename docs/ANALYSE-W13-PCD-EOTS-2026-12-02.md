@@ -2,7 +2,7 @@
 
 Date : **2 décembre 2026**. Base : `main` à `0a495303`. Demande de Sam (2 déc.) : « améliorer les écrans du cockpit du F-35, ajouter
 toutes les fonctions utiles, et améliorer l'écran caméra "infrarouge" qui suit les targets, zoom, on peut la diriger, bonne qualité
-(on analysera le mieux, en qualité et performances) ». **Statut : analyse, à trancher par Sam ; rien d'implémenté.** Les coûts ci-dessous
+(on analysera le mieux, en qualité et performances) ». **Statut : tranchée par Sam le 2 déc. (§6) — l'option (c), la chaîne thermique d'abord, mode normal.** Les coûts ci-dessous
 marqués « estimé » ne sont pas mesurés.
 
 ## 1. Ce qui existe
@@ -64,8 +64,10 @@ Relevées dans le code, non promises par un plan :
 | W13c | Repli TV (b), vignette HMD | captures, coût |
 | W13d | Pages nouvelles : attaque air-sol, RWR, DAS, Link 16 ; TARS et Crew dans les pages | e2e cockpit |
 
-## 6. À trancher par Sam
+## 6. Décisions de Sam (2 déc. 2026)
 
-1. **L'image de l'EOTS** : (c) thermique réduite (recommandée), (a) second rendu complet, ou (b) recadrage seul ?
-2. **Ordre** : W13a (fonctions sur le dessin actuel) d'abord, ou la chaîne thermique d'abord ?
-3. **Mode** : normal (comme le reste de PLAN-GUERRE) ?
+| Question | Décision |
+|---|---|
+| L'image de l'EOTS | **(c)** la chaîne thermique réduite |
+| Ordre | **La chaîne thermique d'abord** (W13b), puis les fonctions (W13a), le repli et le casque (W13c), les pages (W13d) |
+| Mode | **Normal** |
