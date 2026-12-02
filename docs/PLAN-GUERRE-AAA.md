@@ -18,6 +18,8 @@ en réseau ; de super e2e pour confirmer. »
 | Ordre | **Le socle flotte d'abord** : flotte et incarnation → A320 IA et interceptions → dégâts, éjection, IA de combat → théâtre France → ravitailleur A320 → réseau → éditeur et modèles → gros e2e |
 | Avion de ligne réel intercepté (non A320) | **Modèle de vol A320 pour toutes les familles** : il garde son maillage et son indicatif, vole avec le modèle A320 mis à l'échelle de sa masse ; incarné, il a le poste A320 marqué « modèle A320 » |
 | Après l'éjection | **Parachute, puis la roue** : caméra sur le parachute jusqu'au sol ou à l'eau, puis incarner un appareil restant de la flotte ; aucun : débriefing. En réseau, les autres voient le parachute |
+| Crew (2 déc.) | **« Crew doit être capable de tout faire, sauf le manche »** : toute action du jeu (flotte, ordres, armes, radar, interceptions, missions, ravitaillement, approche…) se commande depuis la console Crew par les mêmes actions métier que la roue et TARS ; seul le pilotage direct reste au pilote |
+| Après W12 (2 déc.) | **W13 — écrans du cockpit du F-35 et caméra infrarouge** (ci-dessous) |
 
 ## 2. Ce qui existe déjà (inventaire du 1ᵉʳ déc., `5ca05fa2`)
 
@@ -86,6 +88,7 @@ Chaque lot (mode normal) : tests unitaires du code touché, `tsc`, Biome, `check
 | **W10 — Réseau et Crew** | **Tous les appareils du théâtre d'opérations sur le réseau et dans Crew** (demande de Sam, 1ᵉʳ déc.) : membres de la flotte (F-35, A320, avions de ligne pris en main) avec type, indicatif, pose, dégâts par zone, rôle ; ennemis IA, cibles, navires, chars et convois, ravitailleurs, cargos, bombardiers ; parachutes ; tous dans l'image tactique de chacun et dans la console Crew (radar, ND, carte) ; incarnation en salle (propriété passée) ; interceptions | e2e deux machines (ici + kerr-mini), Crew ouvert : chaque appareil du théâtre visible et typé |
 | **W11 — Éditeur et modèles** | Éditeur : flotte, rôles, plans de vol, interceptions, cargo/ravitailleur/bombardier, théâtre France ; 6 modèles de missions de guerre | e2e éditeur → mission jouée |
 | **W12 — Gros e2e de guerre** | Campagne : porte-avions → frappes Alpes → dogfight → appontage ; interception A320 ; ravitaillement ; éjection ; réseau | captures, chiffres, coûts |
+| **W13 — Écrans du cockpit F-35 et caméra infrarouge** (demande de Sam, 2 déc.) | Améliorer les écrans du PCD et y ajouter toutes les fonctions utiles ; la caméra infrarouge (EOTS) : suit les cibles, zoom, orientable à la main, bonne qualité. **D'abord une analyse** (qualité et performances : ce qui existe — `f35/pcd.ts`, PLAN-CAPTEURS S0–S9 —, les options de rendu de la vue secondaire et leur coût mesuré), soumise à Sam avant l'implémentation | analyse chiffrée ; e2e cockpit : chaque page, la caméra sur une cible qui bouge, captures ; coût mesuré |
 
 ## 4 bis. Journal des lots
 
@@ -263,6 +266,35 @@ Chaque lot (mode normal) : tests unitaires du code touché, `tsc`, Biome, `check
   membre (alertes à chaque rapprochement — Sam l'a vu). L'e2e vole la mission depuis le cockpit du F-35 (demande de Sam) et tire comme un
   pilote : piste radar sélectionnée, Tab, arme, repère SHOOT du HUD attendu (la distance dans son domaine), tir. **Limites** : le
   bombardier (largage) et les camps sont à faire (W9b) ; coûts non mesurés.
+
+- **W9b (2 déc.)** — **non réalisé** : le bombardier (largage) a été laissé de côté en séance ; W10 enchaîne. Seul est entré un
+  correctif du même passage : un appareil des nôtres détruit (ailier, cargo) est annoncé « Perdu — … » et non plus comme une victoire
+  (« Abattu ») au HUD et dans les annonces de menaces (`CombatEvent` `kill.friendly`, `eea94d22`). Les camps restent ceux des unités de
+  mission (`side` ami/ennemi/neutre, changés par déclencheur — existants).
+
+- **W10 (2 déc.)** — le théâtre en salle et Crew. **Le théâtre partagé** (`src/ui/nettheatre.ts`) : une mission jouée à plusieurs avait
+  chaque page simulant ses propres unités ; le meneur de la mission (la page qui l'a lancée) fait désormais autorité — ses cibles (sol,
+  navires, chasseurs, avions de ligne, doublures du cargo et du ravitailleur, celles posées plus tard par un déclencheur ou un mode)
+  envoyées à la salle (`thr` qui, 1 fois/s ; `thw` où, 10 fois/s), chez chaque équipier leurs miroirs (une unité de mission appariée par
+  son nom de mission, les autres créées ; non pilotés, placés depuis le meneur), un coup porté sur un miroir envoyé au meneur (`thh`) qui
+  l'applique, sa destruction revenant à tous ; le cargo d'un équipier n'est plus doublé (son A320 vole dans la flotte du meneur, vu par
+  son `wng`, la doublure cachée — `Target.hidden`). **La flotte transmise** : rôle (« AUTO »), type réel d'un vol pris, ravitailleur
+  (« A320 TANKER »), le pilote éjecté en tête (il était coupé par les huit places) et visible dans l'image tactique (« PARACHUTE ») ;
+  **l'incarnation dite à la salle** (`pos` : le type et l'indicatif de l'appareil piloté — la piste du joueur nommée « A320 CARGO 01 »).
+  **L'image tactique typée** : char, camion · convoi, DCA, SA-11, frégate, A320 cargo. **Crew** (décisions de Sam du jour : « tout faire,
+  sauf le manche », « chaque fonction de la roue, réglage avions, flotte, dans des super UI AAA ») : la vue **Commande** — Roue (la roue
+  du pilote en tuiles, `wheel.run`), Flotte (une carte par appareil, ses ordres, incarner, ajouter, prendre un vol), Avion (34 réglages
+  F-35/A320/ailiers, `set.aircraft`), Outils (18 outils du jeu par leur schéma, `tool.run`) ; l'extincteur, l'éjection (confirmée) et les
+  tuyaux du ravitailleur A320 deviennent des actions des outils (TARS et Crew). La suite — Crew interface secondaire complète, plusieurs
+  tablettes, le vol, le cockpit A320 — est un plan à part : [PLAN-CREW-COCKPIT](PLAN-CREW-COCKPIT.md). Vérifié : unitaires `war-net` (2),
+  `crew-game-tools` (5), `crew-actions` (9) ; e2e `war-net` sur kerr-mini (deux pages et une console Crew : miroirs, cargo caché, pistes
+  « A320 · AUTO » et « F-35 », BANDIT 1 à 8 m d'une page à l'autre, coup envoyé et appliqué, abattu des deux côtés ; Crew : Deux en
+  attente, en formation par la roue, carburant infini basculé, le cargo incarné — Ben voit « A320 CARGO 01 »). En chemin : le cliquet des
+  attentes longues (QA-09) cassé par W6–W8 (`war-dogfight`, `war-mission`, `war-france`, `war-texaco` : pauses fixes et une attente de
+  150 s) — c'était l'échec de la CI Pages depuis le 1ᵉʳ déc. 18:20 — remplacées par les conditions attendues. **Limites** : les IA du
+  meneur ne visent pas les équipiers (pas de pairs dans son monde hors d'un match) ; le coup de l'e2e est injecté dans les coups réseau de
+  Ben (le chemin réseau éprouvé, pas une arme) ; deux pages sur une même machine, pas encore ici + kerr-mini ; Crew ne montre pas encore
+  les gouvernes et feux des autres appareils ; coût non mesuré. **Suite** : W11 (éditeur et modèles).
 
 ## 5. Risques et limites connus
 

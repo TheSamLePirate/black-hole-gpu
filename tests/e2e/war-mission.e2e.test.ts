@@ -157,7 +157,7 @@ describe.skipIf(!E2E)("the mission « Guerre Méditerranée »: catapult, strike
         const b = await unit(u);
         if (!b.alive) break;
         // (its last flares burnt out first — 5 s —: shots in a row met the flares of the one before, a run's eight from its six all drawn off)
-        if (k > 0) await Bun.sleep(5000);
+        if (k > 0) await app.waitFor(`__bh.camera.combat.world.decoys.length === 0`, 15_000);
         await app.js(`(() => { const c = __bh.camera, M = c.mission, a = M.anchor, W = c.combat.world, q = W.targets.find((x) => x.id === ${b.id});
           const D = Math.PI / 180, Re = 6371008.8, sp = Math.hypot(...q.v) || 1, f = q.v.map((x) => x / sp);
           const e = q.p[0] - f[0] * 1500, n = q.p[1] - f[1] * 1500, z = q.p[2] - f[2] * 1500;

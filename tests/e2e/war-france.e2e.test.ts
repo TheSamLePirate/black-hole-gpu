@@ -71,7 +71,11 @@ describe.skipIf(!E2E)("the French theatre: convoys on their roads, the guns, the
     await app.step("la colonne roule sur la route Napoléon");
     await fight("alpes-convoi", 10);
     const h0 = await unit("COLUMN TANK 1");
-    await Bun.sleep(5000);
+    // (rolling: some 30 m along its road — five seconds at its pace —, waited for, not slept)
+    await app.waitFor(
+      `(__bh.camera.combat.world.targets.find((x) => x.name === "COLUMN TANK 1")?.drive?.s ?? 0) - ${h0.s ?? 0} > 30`,
+      20_000,
+    );
     const h1 = await unit("COLUMN TANK 1");
     const moved = (h1.s ?? 0) - (h0.s ?? 0);
     console.log(`  the column's head: ${moved.toFixed(0)} m in 5 s along the D 4085 (${h1.speed.toFixed(1)} m/s)`);
@@ -162,7 +166,8 @@ describe.skipIf(!E2E)("the French theatre: convoys on their roads, the guns, the
     expect(gone).toBeTrue();
     await Bun.sleep(1200);
     await shot("f4-jdam-head");
-    await Bun.sleep(12_000);
+    // (the next one stopped behind the wreck: waited for its halt, not a fixed 12 s)
+    await app.waitFor(`Math.hypot(...(__bh.camera.combat.world.targets.find((x) => x.name === "COLUMN TANK 2")?.v ?? [0, 0, 0])) < 0.5`, 30_000);
     const after = await app.js<{ gap: number; v: number }>(`(() => { const W = __bh.camera.combat.world;
       const h = W.targets.find((x) => x.id === ${head.id}), b = W.targets.find((x) => x.name === "COLUMN TANK 2");
       return { gap: h.drive.s - b.drive.s, v: Math.hypot(...b.v) }; })()`);

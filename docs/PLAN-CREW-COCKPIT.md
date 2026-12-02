@@ -1,0 +1,54 @@
+# Plan — Crew, l'interface secondaire complète (tablettes, poste de pilotage)
+
+Date : **2 décembre 2026**. Base : `main` après W10 du [PLAN-GUERRE-AAA](PLAN-GUERRE-AAA.md).
+**Statut : plan proposé, à valider par Sam.** Aucun lot ouvert ; le mode de travail (normal ou speed) reste à choisir.
+
+## 1. La demande de Sam (2 déc. 2026, pendant W10)
+
+> « Crew doit être capable de tout faire, sauf le manche. »
+> « Dans Crew, chaque fonction de la roue, réglage avions, flotte, dans des super UI AAA. »
+> « Je veux que Crew puisse être totalement une interface secondaire (voire tertiaire, vu que j'ai plusieurs tablettes) pour
+> avoir un contrôle et une UI/UX parfaits pour tous les systèmes de vol, adaptés à chaque situation et chaque avion/vaisseau.
+> La seule restriction, c'est qu'on n'a pas le rendu 3D de la vue, mais sinon je veux pouvoir tout faire (vol, commandes,
+> autopilotes, plans…) depuis Crew, AAA. Plus tard, dans Crew, on ajoutera chaque commande du cockpit de l'A320 afin de
+> pouvoir refaire un "vrai" cockpit avec des tablettes. »
+> « Quand je dis sans rendu 3D, c'est surtout sans la vue du jeu, mais on peut se permettre un peu de rendu 3D si besoin. »
+
+**Conséquence sur le contrat de Crew.** Le plan [PLAN-CREW-ACTIONS](PLAN-CREW-ACTIONS.md) (18 oct.) excluait le manche, la
+manette, le monde et la session (missions, porte-avions…). W10 a déjà levé, sur décision de Sam, l'exclusion des missions, des
+porte-avions et des réglages d'avion (`tool.run`, `set.aircraft`). La phrase « tout faire (vol…) » **pose une question
+ouverte** : les commandes de vol directes (manche, palonnier, manette, postcombustion) depuis une tablette. Elle est tranchée
+en §4 (question 1) avant le lot qui les toucherait ; d'ici là, la liste `NEVER` (src/net/crewcmd.ts) reste en vigueur.
+
+## 2. Ce qui existe (W10, 2 déc.)
+
+- **Transport et exécution** : `crew-cmd` / `crew-ack` (`src/net/crewcmd.ts`), exécutés chez le pilote par les fonctions des
+  outils de TARS (`src/ui/crew-exec.ts`) ; 50 actes nommés (configuration, navigation, autopilote, approche, vaisseau, systèmes,
+  armes), plus `tool.run` (18 outils du jeu, liste `CREW_TOOLS`), `wheel.run` (la roue du pilote, sa place et son libellé
+  vérifiés) et `set.aircraft` (34 réglages F-35, A320, ailiers).
+- **Console** (`src/crew/`) : 13 vues pour l'avion — dont la vue **Commande** (roue, flotte, avion, outils ; `src/crew/command.ts`)
+  —, 13 pour le vaisseau, le MCP, l'armement, le calculateur de vol, l'OBC, la radio, les postes au sol et à bord.
+- **Données** : l'instantané `instruments` (4 Hz) et l'image tactique ; à la demande, les catalogues `crew-tools`, `crew-wheel`,
+  `crew-settings`, `crew-fleet`.
+
+## 3. Les lots proposés
+
+Chaque lot : une responsabilité nommée, ses écrans AAA (thème Crew, tactile, tablette d'abord, 60 images/s de l'interface),
+son e2e en cadre Crew (clics réels — `tests/e2e/lib/crew.ts`) avec captures montrées à Sam, CREW.md et BH-API tenus.
+
+| Lot | Contenu | Preuve attendue |
+|---|---|---|
+| **CK1 — Plusieurs tablettes, un poste** | Chaque console choisit son **poste** (pilote 2, navigateur, systèmes, armes, flotte, radio) et garde ses vues ; disposition par appareil et par phase de vol (sol, décollage, croisière, combat, approche) proposée automatiquement, modifiable, mémorisée par tablette ; reprise après coupure | e2e trois consoles sur un pilote, chacune son poste, sans conflit d'ordres |
+| **CK2 — Autopilotes et plans AAA** | FCU/MCP complets (F-35 et A320 : chaque mode, chaque bouton, chaque présélection), plan de vol éditable au doigt sur la carte (points, contraintes, procédures, ILS), approche et attente ; tout ce que le pilote voit dans son PCD/ND | e2e : plan créé et volé, ILS armé, depuis la tablette seule |
+| **CK3 — Systèmes par appareil** | Pages systèmes vivantes (carburant, moteurs, hydraulique, électrique, dégâts par zones, pannes et checklists) — F-35, A320, Ranger/Lander/Endurance ; actions des checklists | e2e : une panne traitée de bout en bout depuis Crew |
+| **CK4 — Combat et flotte** | Armement (radar, verrouillage, tir, leurres, JDAM, JSM) en interface tactique ; flotte sur carte (ordres au doigt, plans de chaque membre, interceptions, ravitaillement, incarnation) | e2e : une interception et un ravitaillement commandés depuis Crew |
+| **CK5 — Vol depuis la tablette** *(si Sam le confirme, §4 q. 1)* | Manche et manette virtuels (ou manette de jeu branchée sur la tablette), avec latence mesurée et sécurité (un seul poste aux commandes, reprise par le pilote prioritaire) | mesure de latence bout en bout, e2e de vol |
+| **CK6 — Un peu de 3D utile** | Vues 3D légères là où elles aident (attitude, formation, approche vue de profil, porte-avions), sans la vue du jeu | captures, coût mesuré sur tablette |
+| **CK7 — Le cockpit A320 en tablettes** *(plus tard, demandé par Sam)* | Chaque commande du cockpit de l'A320 (overhead, FCU, EFIS, ECAM, MCDU, piédestal) sur des tablettes disposées comme un vrai poste ; états synchronisés avec le cockpit 3D | e2e : un vol complet commandé depuis les tablettes |
+
+## 4. Questions à Sam
+
+1. **Le vol depuis Crew** : « tout faire (vol…) » inclut-il le manche et la manette depuis une tablette (CK5), ou le vol par les
+   autopilotes seulement ?
+2. **Ordre** : ce plan avant, pendant ou après W11–W13 du mode Guerre ?
+3. **Mode de travail** : normal ou speed ?

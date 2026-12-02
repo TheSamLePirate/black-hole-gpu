@@ -227,6 +227,10 @@ export interface RemoteWing {
   s?: number[];
   /** its damage, packed (game/damage.ts damagePack — W4): its zones, its engines' fire — its smoke and flames drawn here */
   d?: number[];
+  /** (W10) on its own (`a`: role « auto », else a wingman), a taken-over airliner's real type (« B738 »…), the tanker (`tk`: TEXACO) */
+  r?: "a";
+  ty?: string;
+  j?: "tk";
 }
 
 /** A member's visual state packed for the room (2 decimals; the lights' bits) and read back (untrusted: bounded). */
@@ -262,24 +266,30 @@ export function poseOf(w: Wingman): { p: number[]; v: number[]; fwd: number[]; u
 /** Our wingmen as sent to the room. */
 export function wingsOut(c: CameraController): RemoteWing[] {
   const r = (x: number, k = 10) => Math.round(x * k) / k;
-  return (c.wing?.list ?? [])
-    .filter((w) => w.alive || fallingW(w))
-    .map((w): RemoteWing => {
-      const P = poseOf(w);
-      return {
-        k: w.k,
-        p: P.p.map((x) => r(x)),
-        v: P.v.map((x) => r(x)),
-        f: P.fwd.map((x) => r(x, 1000)),
-        u: P.up.map((x) => r(x, 1000)),
-        ...(w.alive ? {} : { x: 1 as const }),
-        ...(typeOf(w) === "a320" ? { t: "a320" as const } : {}),
-        ...(w.cs ? { cs: w.cs } : {}),
-        ...(w.vis ? { s: visPack(w.vis) } : {}),
-        ...(w.alive && damagePack(w.dmg) ? { d: damagePack(w.dmg)! } : {}),
-      };
-    })
-    .concat(ejectOut(c));
+  return (
+    (c.wing?.list ?? [])
+      .filter((w) => w.alive || fallingW(w))
+      .map((w): RemoteWing => {
+        const P = poseOf(w);
+        return {
+          k: w.k,
+          p: P.p.map((x) => r(x)),
+          v: P.v.map((x) => r(x)),
+          f: P.fwd.map((x) => r(x, 1000)),
+          u: P.up.map((x) => r(x, 1000)),
+          ...(w.alive ? {} : { x: 1 as const }),
+          ...(typeOf(w) === "a320" ? { t: "a320" as const } : {}),
+          ...(w.cs ? { cs: w.cs } : {}),
+          ...(w.vis ? { s: visPack(w.vis) } : {}),
+          ...(w.alive && damagePack(w.dmg) ? { d: damagePack(w.dmg)! } : {}),
+          ...(w.role === "auto" ? { r: "a" as const } : {}),
+          ...(w.airliner?.type ? { ty: w.airliner.type.slice(0, 8) } : {}),
+          ...(w.texaco ? { j: "tk" as const } : {}),
+        };
+      })
+      // (the pilot ejected first — W10: the fleet full, its eight places cut him off at the other end)
+      .reduce((out, x) => out.concat(x), ejectOut(c))
+  );
 }
 
 /** Our pilot ejected as the room is sent him (W5): place 99, type « ejc », `s` [his phase — 0 seat, 2 canopy, 3 landed —, his water]. */

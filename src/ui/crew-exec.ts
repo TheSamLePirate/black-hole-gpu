@@ -4,10 +4,27 @@
 // a sender's pace, each order once, its arguments checked against the act's schema and again against the game
 // tool's — then done through the very functions TARS's tools are (called directly: no agent, no model), said in a
 // toast with who asked, and answered to every screen.
+import { FRENCH } from "../i18n";
+import { describe } from "../ai/settings-tools";
+import { SCHEMA } from "./schema";
+import type { WheelItem } from "./wheel";
+import { wgs84Inverse } from "../system/ellipsoid";
 import { apEngage, apNav, apSelect } from "../controller/jet-ap-acts";
 import type { NetClient } from "../net/client";
-import { ACTS, type Act, type CrewAck, CrewGate, type Family, readCrewCmd, sayOf } from "../net/crewcmd";
-import type { Args } from "../ai/tool-schema";
+import {
+  ACTS,
+  type Act,
+  CREW_TOOLS,
+  type CrewAck,
+  CrewGate,
+  type CrewTool,
+  crewSetting,
+  type Family,
+  readCrewCmd,
+  sayOf,
+  type WheelNode,
+} from "../net/crewcmd";
+import type { Args, Param } from "../ai/tool-schema";
 import { checkArgs } from "../ai/tool-schema";
 import type { Tool } from "../ai/agent";
 import type { CameraController } from "../controls";
@@ -32,6 +49,8 @@ export interface CrewExecDeps {
   aboard?(slot: number): boolean;
   /** an order to another pilot's spacecraft (N1 — ui/netsession.ts spaceOrder): what to say */
   spaceOrder?(slot: number, order: "come" | "hold" | "dock"): string;
+  /** (W10) the wheel the pilot would open now (main.ts wheelItems): its functions run for the crew as from the wheel */
+  wheel?(): WheelItem[];
 }
 
 /** what an act does aboard: the game tool and its arguments, or the controller's own call; its words back */
@@ -43,6 +62,8 @@ export interface ExecCtx {
   lang: Lang;
   /** a game tool run with its arguments checked against its own schema; its result (short), or throws */
   tool(name: string, args: Args): Promise<unknown>;
+  /** (W10) the pilot's wheel now */
+  wheel?(): WheelItem[];
 }
 type Run = (a: Args, x: ExecCtx) => unknown | Promise<unknown>;
 
@@ -257,7 +278,139 @@ const RUN: Record<Act, Run> = {
   "wp.fire": (_a, x) => x.tool("weapons", { action: "fire" }),
   "wp.gun": (a, x) => x.tool("weapons", { action: "gun", seconds: a.seconds ?? 1 }),
   "wp.cm": (_a, x) => x.tool("weapons", { action: "countermeasures" }),
+  // (W10 — the wheel's function at its place, its label checked: the wheel changed meanwhile — another craft, a sector come or gone —
+  // refused, never another function run)
+  "wheel.run": (a, x) => {
+    const it = wheelAt(x.wheel?.() ?? [], String(a.path));
+    if (!it || it.label.en !== a.label)
+      return { ok: false, note: x.lang === "fr" ? "La roue a changé : rouvrez-la" : "The wheel has changed: open it again" };
+    if (!it.run) return { ok: false, note: x.lang === "fr" ? "Un menu, pas une fonction" : "A menu, not a function" };
+    it.run();
+    return `${x.lang === "fr" ? it.label.fr : it.label.en} ✓`;
+  },
+  // (an aircraft's setting — W10 —: the F-35's, the A320's, the flight's — through the settings' own tool, its value checked there)
+  "set.aircraft": async (a, x) => {
+    const key = String(a.key);
+    if (!crewSetting(key)) return { ok: false, note: x.lang === "fr" ? "Pas un réglage d'avion" : "Not an aircraft's setting" };
+    const r = (await x.tool("set_settings", { changes: [{ key, value: String(a.value) }] })) as {
+      errors?: string[];
+      set?: Record<string, unknown>;
+    };
+    const e = (r as { result?: { errors?: string[] } }).result?.errors ?? r.errors;
+    if (e?.length) return { ok: false, note: e[0] };
+    return `${key} = ${String(a.value)}`;
+  },
+  // (W10 — « tout sauf le manche »: one of the game's tools by its name, its arguments its own schema's — checked there)
+  "tool.run": (a, x) => {
+    const name = String(a.name);
+    if (!(CREW_TOOLS as readonly string[]).includes(name)) return { ok: false, note: `not a crew's tool: ${name}` };
+    let args: Args;
+    try {
+      const o = JSON.parse(typeof a.args === "string" && a.args ? a.args : "{}") as unknown;
+      if (!o || typeof o !== "object" || Array.isArray(o)) throw new Error("not an object");
+      args = o as Args;
+    } catch {
+      return { ok: false, note: x.lang === "fr" ? "Arguments illisibles" : "Unreadable arguments" };
+    }
+    return x.tool(name, args);
+  },
 };
+
+/** The wheel's function at a place (« 3/1 »: its fourth sector's second — from 0), or null. */
+export function wheelAt(items: WheelItem[], path: string): WheelItem | null {
+  let list: WheelItem[] | undefined = items;
+  let it: WheelItem | null = null;
+  for (const s of path.split("/")) {
+    const i = Number(s);
+    if (!list || !Number.isInteger(i) || i < 0 || i >= list.length) return null;
+    it = list[i]!;
+    list = it.sub;
+  }
+  return it;
+}
+
+/** The pilot's wheel as the console is told it (`crew-wheel`): three levels, 40 functions a level at most. */
+export function wheelTree(items: WheelItem[], depth = 0): WheelNode[] {
+  return items.slice(0, 40).map((it) => ({
+    l: { fr: it.label.fr.slice(0, 60), en: it.label.en.slice(0, 60) },
+    ...(it.hint ? { h: { fr: it.hint.fr.slice(0, 120), en: it.hint.en.slice(0, 120) } } : {}),
+    ...(it.key ? { k: it.key.slice(0, 8) } : {}),
+    ...(it.on ? { on: 1 as const } : {}),
+    ...(it.run ? { run: 1 as const } : {}),
+    ...(it.sub?.length && depth < 2 ? { s: wheelTree(it.sub, depth + 1) } : {}),
+  }));
+}
+
+/** The pilot's air fleet as the console is told it (`crew-fleet`, W10): each member's place, name, type, role, order, phase, height,
+ *  speed, distance, its worst damage [%] and an engine burning, the tanker; the pilot first. */
+export function crewFleet(c: CameraController) {
+  const all = c.fleetMembers();
+  const me = all.find((m) => m.you);
+  return all.map((m) => {
+    const w = c.wing?.list.find((x) => x.k === m.k);
+    const hp = w?.dmg?.hp;
+    return {
+      ...m,
+      // (its distance on the ellipsoid from the pilot — a member on its own order is not measured by the formation: « 0.0 km » shown)
+      dist:
+        me && !m.you && Number.isFinite(m.lat) && Number.isFinite(me.lat)
+          ? Math.round(wgs84Inverse(me.lat, me.lon, m.lat, m.lon).d)
+          : m.dist,
+      lat: Math.round(m.lat * 1e4) / 1e4,
+      lon: Math.round(m.lon * 1e4) / 1e4,
+      dmg: hp ? Math.round(100 * Math.max(...Object.values(hp))) : 0,
+      fire: !!w?.dmg?.eng.some((e) => e.fire !== null),
+      tk: !!w?.texaco,
+      ty: w?.airliner?.type ?? null,
+    };
+  });
+}
+
+/** The aircraft's settings as the console is told them (`crew-settings`): each its key, words in both languages, group, type, value,
+ *  range or choices. */
+export function crewSettings(s: Settings) {
+  const fr = (en: string) => FRENCH.get(en) ?? en;
+  return SCHEMA.filter((d) => crewSetting(d.key) && d.type !== "color").map((d) => {
+    const D = describe(d, s) as ReturnType<typeof describe> & { options?: { value: unknown; label: string }[] };
+    return {
+      key: d.key,
+      l: { fr: fr(d.label), en: d.label },
+      g: { fr: fr(d.group), en: d.group },
+      type: D.type,
+      value: D.value,
+      ...("min" in D ? { min: D.min, max: D.max } : {}),
+      ...(D.options ? { options: D.options.map((o) => ({ v: o.value, l: { fr: fr(o.label), en: o.label } })) } : {}),
+    };
+  });
+}
+
+/**
+ * The tools a crew may run as its console is told them (W10 — `crew-tools`): each its name, its description's first sentence, its
+ * arguments' schemas (their own descriptions left out: the event stays small).
+ */
+export function crewTools(tools: Tool[]): CrewTool[] {
+  const strip = (p: Param): Param =>
+    p.type === "array"
+      ? { type: "array", items: strip(p.items), ...(p.maxItems !== undefined ? { maxItems: p.maxItems } : {}) }
+      : p.type === "object"
+        ? {
+            type: "object",
+            properties: Object.fromEntries(Object.entries(p.properties).map(([k, q]) => [k, strip(q)])),
+            ...(p.required ? { required: p.required } : {}),
+          }
+        : (() => {
+            const { description: _d, ...rest } = p;
+            return rest as Param;
+          })();
+  return tools
+    .filter((t) => (CREW_TOOLS as readonly string[]).includes(t.name))
+    .map((t) => ({
+      name: t.name,
+      about: (t.description.match(/^[^.:]*[.:]/)?.[0] ?? t.description).slice(0, 220),
+      params: Object.fromEntries(Object.entries(t.params ?? {}).map(([k, q]) => [k, strip(q)])),
+      required: [...(t.required ?? [])],
+    }));
+}
 
 /** a tool's result, unwrapped from what the game said meanwhile: its value, the game's lines */
 function unwrap(r: unknown): { v: unknown; said: string[] } {
@@ -300,6 +453,17 @@ const REFUSED =
 export class CrewExec {
   private gate = new CrewGate(4);
   constructor(private d: CrewExecDeps) {}
+
+  /** (W10) the console asks what it may run — our game's tools, our wheel, our aircraft's settings, our fleet now —: sent to it alone */
+  tools(net: NetClient, from: number, what = "tools") {
+    if (net.room?.role !== "pilot") return;
+    const m = net.room.members.find((x) => x.slot === from);
+    if (m?.role !== "instruments" && !this.d.aboard?.(from)) return;
+    if (what === "wheel") net.event({ kind: "crew-wheel", to: from, tree: wheelTree(this.d.wheel?.() ?? []) });
+    else if (what === "settings") net.event({ kind: "crew-settings", to: from, list: crewSettings(this.d.settings) });
+    else if (what === "fleet") net.event({ kind: "crew-fleet", to: from, list: crewFleet(this.d.camera) });
+    else net.event({ kind: "crew-tools", to: from, list: crewTools(this.d.tools()) });
+  }
 
   /** an order from a ground station behind the wormhole: no live link — refused, said why in the console's language */
   refuseCut(net: NetClient, from: number, raw: unknown) {
@@ -367,6 +531,7 @@ export class CrewExec {
       return answer(false, say("Indisponible sur cet appareil ou dans ce mode", "Unavailable on this craft or in this mode"));
     const ctx: ExecCtx = {
       camera: this.d.camera,
+      ...(this.d.wheel ? { wheel: this.d.wheel } : {}),
       ...(this.d.spaceOrder ? { spaceOrder: this.d.spaceOrder } : {}),
       lang,
       tool: async (name, args) => {

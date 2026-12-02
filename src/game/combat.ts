@@ -282,6 +282,10 @@ export interface Target {
    *  here; drawn by the fight (TEXACO's MRTT) or by the fleet (`fleetDrawn` false: the member's own A320) */
   fleetK?: number;
   fleetDrawn?: boolean;
+  /** (W10 — a shared mission's theatre, ui/nettheatre.ts) a mirror of the mission's leader's target (its id there): placed from him, its
+   *  hits sent to him; `hidden`, neither drawn nor tracked here (a stand-in his fleet's member is — drawn and tracked from his `wng`) */
+  mirror?: number;
+  hidden?: boolean;
 }
 
 export interface Missile {
@@ -1010,6 +1014,13 @@ export class CombatWorld {
     return ev;
   }
 
+  /** A hit dealt on another's page to one of ours (W10 — a shared mission's joiner's, ui/nettheatre.ts): applied now, its events — a
+   *  kill's « splash », its burst — said with the next step's. */
+  hitFromNet(id: number, dmg: number, by: MissileKind | "gun" | "jdam") {
+    const q = this.target(id);
+    if (q?.alive && q.peer === undefined && !q.remote) this.damageTarget(q, dmg, by, this.later);
+  }
+
   /** The player back in the fight (a match's respawn): his damage gone, his stores as loaded. */
   respawn(loadout: Loadout) {
     this.damage = 0;
@@ -1111,6 +1122,9 @@ export class CombatWorld {
       q.remote = true;
       if (q.alive && !x.alive) {
         q.diedAt = this.t;
+        // (a shared mission's mirror — W10 —: its kill said here as there)
+        if (q.mirror !== undefined)
+          this.later.push({ kind: "kill", target: q.id, name: q.name, by: "gun", friendly: q.friendly || undefined });
         if (q.ai) q.wreck = { spin: 0, crashedAt: Number.NaN };
       }
       // (smoothed: carried on by its velocity since the last frame, eased onto the host's sample over a quarter second

@@ -48,7 +48,7 @@ export interface NetOptions {
 
 /** the events that are a state said again and again — telemetry, wingmen, the datalink, the instruments, the craft's state —, or
  *  stale at once (countermeasures, a radio call): not kept through a cut (NET-10) */
-const SOFT_EVENTS = new Set(["tel", "stel", "wng", "instruments", "fml", "cv", "cs", "msn", "l16", "cm", "radio"]);
+const SOFT_EVENTS = new Set(["tel", "stel", "wng", "instruments", "fml", "cv", "cs", "msn", "l16", "cm", "radio", "thr", "thw", "pos"]);
 /** hard events kept through a cut, at most */
 const HELD_MAX = 32;
 

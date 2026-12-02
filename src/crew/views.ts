@@ -56,6 +56,7 @@ const VIEW_WORDS: Record<CrewView, [string, string]> = {
   plan: ["Plan de vol", "Flight plan"],
   telemetry: ["Télémétrie", "Telemetry"],
   obc: ["OBC Linux", "Linux OBC"],
+  command: ["Commande", "Command"],
 };
 /** a view's name in the console's language */
 export const viewName = (v: CrewView) => L(...VIEW_WORDS[v]);

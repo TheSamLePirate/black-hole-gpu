@@ -84,6 +84,8 @@ export function crewFamilies(c: CameraController): Family[] {
   if (A.inAir && A.mode === "plane") out.push("jet");
   else if (!A.inAir || A.mode === "rocket") out.push("space");
   if (fleet.active === "f35") out.push("weapons");
+  // (the game's own actions — W10, « tout sauf le manche » —: open always, each tool saying itself what it cannot do now)
+  out.push("game");
   return out;
 }
 const fin = (x: number | null | undefined) => (typeof x === "number" && Number.isFinite(x) ? x : null);

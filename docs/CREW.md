@@ -409,6 +409,26 @@ L'interface d'automatisation est `window.__crew`, indépendante de `__bh` :
 | `setView(view)` | `dash`, `pfd`, `nd`, `map`, `globe`, `radar`, `schematic` (systèmes), `plan`, `telemetry` |
 | `lang()`, `setLang("fr" \| "en")` | la langue de la console |
 
+## La vue « Commande » : la roue, la flotte, l'avion, les outils (W10, 2 déc. 2026)
+
+Décision de Sam : « Crew doit être capable de tout faire, sauf le manche », « dans Crew, chaque fonction de la roue, réglage avions,
+flotte, dans des super UI AAA » (suite : [PLAN-CREW-COCKPIT.md](PLAN-CREW-COCKPIT.md)). La vue **Commande** (profil avion, deuxième
+vue ; `src/crew/command.ts`) a quatre onglets, chacun nourri à la demande par le pilote suivi (`crew-tools-ask` → réponse à cette
+console seule) :
+
+| onglet | données (événement, cadence) | action (acte) |
+|---|---|---|
+| **Roue** | la roue que le pilote ouvrirait maintenant (`crew-wheel`, 2 s) : ses secteurs en tuiles, un sous-menu ouvert sur place (fil d'Ariane), « ENGAGÉ » allumé, sa touche | `wheel.run` `{ path, label }` : la fonction à sa place, son libellé vérifié — la roue a changé entre-temps : refusé, jamais une autre fonction |
+| **Flotte** | la flotte aérienne en direct (`crew-fleet`, 1 s) : une carte par appareil — type (A320 TANKER, type réel d'un vol pris), indicatif, rôle, ordre, altitude, vitesse, distance, barre de dégâts, feu moteur | `tool.run` `fleet` : formation, attente, orbite ici, atterrir, RTB, incarner, retirer ; ajouter un A320 ou un F-35, prendre un vol réel par son indicatif |
+| **Avion** | les réglages d'avion (`crew-settings`, 3 s) : F-35, A320, ailiers, formation — par groupe, interrupteurs, choix, curseurs | `set.aircraft` `{ key, value }` (clé gardée par `crewSetting`, valeur vérifiée par le schéma des réglages) |
+| **Outils** | les 18 outils du jeu ouverts à l'équipage (`crew-tools`) : le formulaire de chacun tiré de son schéma | `tool.run` `{ name, args }` (arguments JSON, vérifiés par le schéma de l'outil) |
+
+Les outils ouverts (`CREW_TOOLS`) : flotte, patrouille, trafic, armes, PCD, missions, porte-avions, approches, autopilote et modes
+(dont les tuyaux du ravitailleur A320 : `jet_mode` `hoses`/`receivers`), plan de vol, actions de vol (dont l'extincteur et
+l'éjection, celle-ci seulement avec `confirm: true`), cibles et manœuvres. Jamais : manche, manette, touches libres, appareil, temps,
+sauvegardes, réglages autres que ceux de l'avion (`NEVER`). Chaque réponse s'affiche sur le bouton (vert/rouge), dans un toast de la
+vue et au journal de bord. Tests : `tests/crew-game-tools.test.ts`, `tests/crew-actions.test.ts` ; e2e `war-net`.
+
 ## Vérification
 
 `bun test tests/crew.test.ts tests/pwa-rules.test.ts` vérifie le garde de transmission, le contrat, WGS84 et

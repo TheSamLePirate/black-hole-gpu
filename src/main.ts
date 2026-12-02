@@ -7056,6 +7056,8 @@ async function main() {
   });
   const openNetwork = () => (settings.netMenu ? netPanel.open() : panel.toast(t("The network's menu is off (Settings › Network)")));
   const netSession = new NetSession({
+    // (W10 — Sam: « dans Crew, chaque fonction de la roue »: the wheel opened now, for the crew's console)
+    crewWheel: () => wheelItems(),
     camera,
     renderer,
     settings,

@@ -225,7 +225,9 @@ function spawnUnit(c: CameraController, u: MissionUnit, last = false) {
   if (q) q.neutral = u.side === "neutral" || (u.side === undefined && kind === "airliner");
   // (a cargo — W9 —: an A320 of the fleet on its own flight model, to its route's last point at its height and speed; the target above its
   // stand-in — hit, shot down there, the member with it)
-  if (q && u.fleet && kind === "airliner" && at) {
+  // (a joiner's — W10, another leads the mission —: none of his own; the leader's cargo flies in the leader's fleet, seen from his `wng`, this
+  // target its mirror — ui/nettheatre.ts)
+  if (q && u.fleet && kind === "airliner" && at && M.lead) {
     const end = u.route?.at(-1);
     const w = fleetAirliner(c, { lat: at.lat, lon: at.lon, h: q.p[2] }, hdg * D, speed ?? 200, name);
     if (w) {
@@ -568,6 +570,15 @@ function missionCue(this: CameraController): { name: string; lat: number; lon: n
     }
   }
   return null;
+}
+
+/** (W10 — ui/nettheatre.ts) A unit of the mission set now on a joiner's page (its leader has set it): its target's id here, if any. */
+export function missionUnitSet(c: CameraController, id: string): number | undefined {
+  const M = c.mission;
+  if (!M) return undefined;
+  const u = M.run.spec.units.find((x) => x.id === id);
+  if (u && !M.units.has(id)) spawnUnit(c, u);
+  return M.units.get(id)?.target;
 }
 
 export function installMission(C: { prototype: CameraController }) {

@@ -8,7 +8,7 @@ import { checkArgs, type Args, type Param } from "../ai/tool-schema";
 import { type Units, unitsOf } from "../ui/unitsys";
 
 /** the families a pilot opens (the instruments' `caps`): what can be done now, on this craft, in this mode */
-export const FAMILIES = ["nav", "config", "jet", "space", "weapons"] as const;
+export const FAMILIES = ["nav", "config", "jet", "space", "weapons", "game"] as const;
 export type Family = (typeof FAMILIES)[number];
 
 /** an act's words, its figures in the units of who reads them (the pilot's settings, the console's switch) */
@@ -157,6 +157,33 @@ export interface ActSpec {
 }
 
 const onOff = (on: unknown, fr: [string, string], en: [string, string]) => ({ fr: on ? fr[0] : fr[1], en: on ? en[0] : en[1] });
+
+/**
+ * The game's tools a crew may run (W10 — « tout sauf le manche »): its fleet and wingmen, the traffic, the weapons and the PCD, missions,
+ * carriers, approaches, autopilots and modes (the tanker's hoses among them), flight plans, targets and manoeuvres, the flight's actions
+ * (go-around, extinguisher, ejection — confirmed). Never the stick, the throttle, a free key, the craft, the time, the saves or the
+ * settings (NEVER), nor a flight set up anew (f35 prepare: the pilot moved).
+ */
+export const CREW_TOOLS = [
+  "fleet",
+  "flight_lead",
+  "traffic",
+  "weapons",
+  "pcd",
+  "mission",
+  "carrier",
+  "approach",
+  "jet_autopilot",
+  "jet_mode",
+  "flight_plan",
+  "flight_action",
+  "autopilot",
+  "hold",
+  "set_target",
+  "plan_maneuver",
+  "manage_plan",
+  "plan_mission",
+] as const;
 
 /** The catalogue: every act a crew may ask. Nothing here flies the craft by hand. */
 export const ACTS = {
@@ -610,8 +637,61 @@ export const ACTS = {
       return { fr: `OBC Linux : ${sc}`, en: `Linux OBC: ${sc}` };
     },
   },
+  // (W10 — Sam, 2 Dec 2026: « Crew doit être capable de tout faire, sauf le manche »: any of the game's own actions — the very tools TARS
+  // uses, by their name, their arguments a JSON object checked there against the tool's own schema —, those of CREW_TOOLS alone)
+  // (W10 — Sam, 2 Dec: « chaque fonction de la roue » —: a function of the pilot's own wheel by its place (« 3/1 »: its third sector's
+  // second), its label checked — the wheel the pilot would open now, told to the console by `crew-wheel`)
+  "wheel.run": {
+    fam: "game",
+    params: { path: { type: "string", maxLength: 24 }, label: { type: "string", maxLength: 80 } },
+    required: ["path", "label"],
+    say: (a) => ({ fr: `roue › ${String(a.label)}`, en: `wheel › ${String(a.label)}` }),
+  },
+  // (« réglage avions »: one of the aircraft's settings — the F-35's, the A320's, the wingmen's count and formation — its value checked
+  // against the settings' schema)
+  "set.aircraft": {
+    fam: "game",
+    params: { key: { type: "string", maxLength: 40 }, value: { type: "string", maxLength: 40 } },
+    required: ["key", "value"],
+    say: (a) => ({ fr: `réglage ${String(a.key)} = ${String(a.value)}`, en: `setting ${String(a.key)} = ${String(a.value)}` }),
+  },
+  "tool.run": {
+    fam: "game",
+    params: { name: { type: "string", enum: CREW_TOOLS }, args: { type: "string", maxLength: 6000 } },
+    required: ["name"],
+    say: (a) => {
+      let what = "";
+      try {
+        const o = JSON.parse(String(a.args ?? "{}")) as Record<string, unknown>;
+        what = typeof o.action === "string" ? o.action : typeof o.order === "string" ? o.order : "";
+      } catch {}
+      const t = `${String(a.name ?? "")}${what ? ` · ${what}` : ""}`;
+      return { fr: t, en: t };
+    },
+  },
 } satisfies Record<string, ActSpec>;
 export type Act = keyof typeof ACTS;
+
+/** An aircraft's setting a crew may change (« set.aircraft »): the F-35's, the A320's, the wingmen's count, the formation's shape. */
+export const crewSetting = (key: string) => /^(f35|a320)[A-Z]/.test(key) || key === "wingmen" || key === "formShape";
+
+/** A function of the pilot's wheel as the console is told it (`crew-wheel`): its label, its hint, its key, lit, runnable, its own wheel. */
+export interface WheelNode {
+  l: { fr: string; en: string };
+  h?: { fr: string; en: string };
+  k?: string;
+  on?: 1;
+  run?: 1;
+  s?: WheelNode[];
+}
+
+/** A tool of the game as the crew's console is told it (`crew-tools`): its name, its first sentence, its arguments. */
+export interface CrewTool {
+  name: string;
+  about: string;
+  params: Record<string, Param>;
+  required: string[];
+}
 const SPECS: Record<string, ActSpec> = ACTS;
 
 /** what is never in the catalogue, whatever a later phase adds (tests/crew-actions.test.ts checks it) */

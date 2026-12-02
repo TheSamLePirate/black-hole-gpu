@@ -66,6 +66,7 @@ import type { ManeuverNode } from "../maneuver";
 import { type Act, CrewInbox, readCrewAck, sayOf } from "../net/crewcmd";
 import { lang } from "../i18n";
 import { sound } from "../audio/engine";
+import { NetTheatre } from "./nettheatre";
 import { roomCraft } from "../net/spacefleet";
 import { unitsFor } from "./unitsys";
 import { formatAge, keplerOf, parkedAt, pertOf, steady } from "./netsession-pure";
@@ -102,6 +103,8 @@ export interface NetTag {
 }
 
 export interface NetSessionDeps {
+  /** (W10) the wheel the pilot would open now: its functions for the crew's console (main.ts wheelItems) */
+  crewWheel?(): import("./wheel").WheelItem[];
   camera: CameraController;
   renderer: Renderer;
   settings: Settings;
@@ -150,6 +153,7 @@ export class NetSession {
       families: () => crewFamilies(d.camera),
       aboard: (slot) => this.aboard.get(slot) === this.net?.room?.slot,
       spaceOrder: (slot, o) => this.spaceOrder(slot, o),
+      wheel: () => d.crewWheel?.() ?? [],
     });
     return this.crewExecOf;
   }
@@ -288,6 +292,11 @@ export class NetSession {
   /** the mission we lead last sent (its id, when), the one we last joined */
   private msnSent = { id: "", at: 0 };
   private msnJoined = "";
+  /** (W10) a shared mission's theatre: its leader's targets sent, a joiner's mirrored (ui/nettheatre.ts) */
+  readonly theatre: NetTheatre;
+  /** (W10) the craft each player flies — its type, a taken-over airliner's callsign —, told at each possession; ours as last told */
+  flies = new Map<number, { t: string; cs: string | null }>();
+  private fliesSent = { key: "", at: 0 };
   private prev: { at: number; st: number; frame: number; v: Vec3; ax: [Vec3, Vec3, Vec3] } | null = null;
   private acc: Vec3 = [0, 0, 0];
   private spin: Vec3 = [0, 0, 0];
@@ -312,6 +321,7 @@ export class NetSession {
   private lastCoast: { t: number; body: number; p: Vec3; v: Vec3 } | null = null;
 
   constructor(private d: NetSessionDeps) {
+    this.theatre = new NetTheatre({ camera: d.camera, net: () => d.panel.net });
     // the others' craft as targets (R6): the HUD's, the rendezvous', the map's
     const slotOf = (id: Body) => Number(String(id).slice(4));
     netTargets.list = () => this.ships.filter((s) => !s.ghost).map((s) => netTargetId(s.slot));
@@ -367,6 +377,12 @@ export class NetSession {
     return this.d.panel.net;
   }
 
+  /** (W10) the craft a player flies as the picture types it: « A320 AFR123 », « F35 » — unknown: none. */
+  typeOf(slot: number): string | undefined {
+    const F = this.flies.get(slot);
+    return F ? `${F.t.toUpperCase()}${F.cs ? ` ${F.cs}` : ""}`.slice(0, 16) : undefined;
+  }
+
   /** The frame: our sample sent when due, the others placed, the room's ×1. */
   frame(dt: number) {
     const net = this.net;
@@ -407,6 +423,7 @@ export class NetSession {
       return;
     }
     this.roomDelayStep();
+    this.theatre.frame();
     // (on a roster changed only: nothing made per frame)
     if (net.room.members !== this.rosterSeen) {
       this.rosterSeen = net.room.members;
@@ -432,6 +449,14 @@ export class NetSession {
       net.event({ kind: "wng", w: wingsOut(c) });
     }
     for (const [slot, R] of c.remoteWings) if (now - R.at > 3) c.remoteWings.delete(slot);
+    // (the craft we fly — W10: a possession told to the room at once, again every 10 s for those joining —: its type, a taken-over airliner's
+    // callsign; the others' picture names us by it)
+    const fk = `${fleet.active}|${fleet.active === "a320" ? (c.possessCs ?? "") : ""}`;
+    if (fk !== this.fliesSent.key || now - this.fliesSent.at > 10) {
+      const was = this.fliesSent.key;
+      this.fliesSent = { key: fk, at: now };
+      net.event({ kind: "pos", t: fleet.active, cs: fleet.active === "a320" ? (c.possessCs ?? null) : null, swap: !!was && was !== fk });
+    }
     // (our place in a formation on a room player told — at once when it changes, else every 2 s; the others' kept 6 s)
     const fl = c.form?.slot ?? -1;
     const fp = c.form?.pos ?? 0;
@@ -462,8 +487,9 @@ export class NetSession {
         [...c.remoteWings.entries()].flatMap(([slot, R]) =>
           // (one shot down, falling to its crash: no longer a track)
           R.list
-            // (nor a pilot under his canopy — W5: no aircraft)
-            .filter((w) => !w.x && w.t !== "ejc")
+            // (a pilot under his canopy — W5 —: a track of his own, « PARACHUTE » — W10: the room's picture, Crew's, shows where he comes
+            // down)
+            .filter((w) => !w.x)
             .map((w) => ({
               id: `rwg:${slot}:${w.k}`,
               r: fix.toLocal(w.p as [number, number, number]),
@@ -472,12 +498,16 @@ export class NetSession {
                 number,
                 number,
               ],
-              rcs: 4,
+              rcs: w.t === "ejc" ? 0.2 : 4,
               kind: "air" as const,
               iff: "friend" as const,
-              name: w.cs ? `${R.name} ${w.cs}` : `${R.name} ${w.k}`,
-              type: w.t === "a320" ? "A320" : "F-35",
-              squawk: true,
+              name: w.t === "ejc" ? `${R.name} ⛑` : w.cs ? `${R.name} ${w.cs}` : `${R.name} ${w.k}`,
+              // (what it is — W10: a taken-over airliner its real type, the tanker its job, an autonomous member marked)
+              type:
+                w.t === "ejc"
+                  ? "PARACHUTE"
+                  : `${w.j === "tk" ? "A320 TANKER" : (w.ty ?? (w.t === "a320" ? "A320" : "F-35"))}${w.r === "a" ? " · AUTO" : ""}`,
+              squawk: w.t !== "ejc",
               offboard: true,
             })),
         ),
@@ -504,6 +534,7 @@ export class NetSession {
       net.on("world", placeAway);
       net.on("event", ({ from, ev }) => {
         const e = ev as { kind?: string; to?: number };
+        if (this.theatre.event(from, ev)) return;
         if (e.kind === "crew-cmd") {
           // (a ground station's order: the light's time held here — whatever its console did —, refused behind the
           // wormhole; one aboard, accepted: at once — AUDIT-CREW priority 6)
@@ -519,6 +550,9 @@ export class NetSession {
               void this.crewExec.handle(net, from, ev);
             }, G.delay * 1000);
           } else void this.crewExec.handle(net, from, ev);
+        } else if (e.kind === "crew-tools-ask" && e.to === net.room?.slot) {
+          // (a crew screen asks what it may run — W10 —: our tools' catalogue, to it)
+          this.crewExec.tools(net, from, String((ev as { what?: unknown }).what ?? "tools"));
         } else if (e.kind === "crew-aboard" && e.to === net.room?.slot) {
           // (a crew screen asks for a station aboard: the pilot's agreement — its orders live then, no light's time)
           const m = net.room?.members.find((x) => x.slot === from);
@@ -548,6 +582,14 @@ export class NetSession {
           if (G?.cut) this.heldMsgs.push(say);
           else if (G && G.delay > 0.05) setTimeout(say, G.delay * 1000);
           else say();
+        } else if (e.kind === "pos") {
+          // (another's possession — W10: the craft he flies now, told; his track named by it)
+          const P = ev as unknown as { t?: unknown; cs?: unknown; swap?: unknown };
+          if (typeof P.t !== "string") return;
+          const cs = typeof P.cs === "string" ? P.cs.slice(0, 12) : null;
+          this.flies.set(from, { t: P.t.slice(0, 12), cs });
+          if (P.swap === true)
+            this.d.toast(tf("{0} now flies {1}", this.nameOf(from), cs ? `${cs} (${P.t.toUpperCase()})` : P.t.toUpperCase()));
         } else if (e.kind === "tel") this.tel.set(from, (ev as unknown as { v: Record<string, number> }).v);
         else if (e.kind === "wng") {
           // (another's AI wingmen — F3: his host's flying, drawn and on our radar here)
@@ -560,7 +602,7 @@ export class NetSession {
             // (his air fleet whole — up to FLEET_MAX's places, PLAN-GUERRE-AAA W1 —, each its type and callsign, read safely)
             list: (list as RemoteWing[])
               .filter((w) => Number.isFinite(w.k) && ok(w.p) && ok(w.v) && ok(w.f) && ok(w.u))
-              .slice(0, FLEET_MAX)
+              .slice(0, FLEET_MAX + 1)
               .map((w) => ({
                 k: w.k,
                 p: w.p,
@@ -572,6 +614,9 @@ export class NetSession {
                 ...(typeof w.cs === "string" ? { cs: w.cs.slice(0, 12) } : {}),
                 ...(visRead(w.s) ? { s: w.s } : {}),
                 ...(damageRead(w.t === "a320" ? "a320" : "f35", w.d) ? { d: w.d } : {}),
+                ...(w.r === "a" ? { r: "a" as const } : {}),
+                ...(typeof w.ty === "string" ? { ty: w.ty.slice(0, 8) } : {}),
+                ...(w.j === "tk" ? { j: "tk" as const } : {}),
               })),
           });
         } else if (e.kind === "cv") {
@@ -931,6 +976,8 @@ export class NetSession {
               kind: s.state.flags & 1 ? ("ground" as const) : ("air" as const),
               iff: "friend" as const,
               name: this.nameOf(s.slot),
+              // (the craft he flies — W10: a possession told —: « A320 AFR123 », « F35 »)
+              type: this.typeOf(s.slot),
               squawk: true,
               offboard: true,
               colour: mem.get(s.slot)?.colour ?? this.awayNames.get(s.slot)?.colour,

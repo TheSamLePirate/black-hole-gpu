@@ -1278,8 +1278,11 @@ export function gameTools(h: GameHost): Tool[] {
     {
       name: "flight_action",
       description:
-        "go_around: on a runway approach — the entry autopilot's, or an ILS approach (F-35: climb ahead and round again; A320: the levers to TOGA) — the missed approach flown; undock; release: stops the mission, the hold, the autopilot; acknowledge: the master caution silenced.",
-      params: { action: { type: "string", enum: ["go_around", "undock", "release", "acknowledge"] } },
+        "go_around: on a runway approach — the entry autopilot's, or an ILS approach (F-35: climb ahead and round again; A320: the levers to TOGA) — the missed approach flown; undock; release: stops the mission, the hold, the autopilot; acknowledge: the master caution silenced; extinguish: the F-35's burning engine's extinguisher (the engine shut down; the A320's fires its ECAM's agents); eject: the F-35's ejection seat — only with confirm true (PLAN-GUERRE-AAA W5).",
+      params: {
+        action: { type: "string", enum: ["go_around", "undock", "release", "acknowledge", "extinguish", "eject"] },
+        confirm: { type: "boolean" },
+      },
       required: ["action"],
       run: act((a) => {
         switch (a.action) {
@@ -1294,6 +1297,12 @@ export function gameTools(h: GameHost): Tool[] {
           case "release":
             h.releaseControls();
             return "controls released";
+          case "extinguish":
+            return camera.extinguish() ? "extinguisher fired" : "no engine fire to put out";
+          case "eject":
+            // (the handle: never pulled by a word alone)
+            if (a.confirm !== true) return "not ejected: eject needs confirm true";
+            return camera.eject() ?? "ejected";
           default:
             h.key("ack");
             return "acknowledged";
@@ -2246,9 +2255,11 @@ export function gameTools(h: GameHost): Tool[] {
     {
       name: "jet_mode",
       description:
-        "The F-35's autopilot modes. orbit: circles over a point (lat/lon, else one radius to the side so it is on it at once; radiusKm — by default the 40° bank's at its speed, 4 km at least; dir right or left), its altitude and speed held. hold: the racetrack over a point (lat/lon, else here) inbound on a course (inboundDeg, else the track). tf: terrain following aglM over the ground (100, 150, 300 — 0 off): the ground ahead cleared, the valleys followed, the heading still the autopilot's or NAV's. tanker: the air refuelling — a tanker (TEXACO 11, an A330 MRTT's hose-and-drogue pods) set 25 km ahead at 7 000 m on its racetrack (near: 1.5 km ahead at our height), joined behind its hose (side: right by default, or left), then the probe out and flown into the basket the way refuelMode says (auto: the systems fly it all; assisted: held on the basket's line, the pilot's throttle closes; manual: the pilot flies, the HUD's cues help — none: the setting's) until the tanks are full; again while refuelling: off. refuelMode alone (no tanker): the way changed now. off: the orbit, the terrain following and the refuelling let go. Also: approach (the ILS), mission map (fly to a point), the challenges' aerobatic demonstrations.",
+        "The F-35's autopilot modes. orbit: circles over a point (lat/lon, else one radius to the side so it is on it at once; radiusKm — by default the 40° bank's at its speed, 4 km at least; dir right or left), its altitude and speed held. hold: the racetrack over a point (lat/lon, else here) inbound on a course (inboundDeg, else the track). tf: terrain following aglM over the ground (100, 150, 300 — 0 off): the ground ahead cleared, the valleys followed, the heading still the autopilot's or NAV's. tanker: the air refuelling — a tanker (TEXACO 11, an A330 MRTT's hose-and-drogue pods) set 25 km ahead at 7 000 m on its racetrack (near: 1.5 km ahead at our height), joined behind its hose (side: right by default, or left), then the probe out and flown into the basket the way refuelMode says (auto: the systems fly it all; assisted: held on the basket's line, the pilot's throttle closes; manual: the pilot flies, the HUD's cues help — none: the setting's) until the tanks are full; again while refuelling: off. refuelMode alone (no tanker): the way changed now. hoses (the A320 flown as a tanker): its two hoses trailed (on, else reeled in), the racetrack on its autopilot when racetrack is true; receivers: its F-35 wingmen sent to the hoses. off: the orbit, the terrain following and the refuelling let go. Also: approach (the ILS), mission map (fly to a point), the challenges' aerobatic demonstrations.",
       params: {
-        action: { type: "string", enum: ["orbit", "hold", "tf", "tanker", "refuelMode", "off"] },
+        action: { type: "string", enum: ["orbit", "hold", "tf", "tanker", "refuelMode", "hoses", "receivers", "off"] },
+        on: { type: "boolean" },
+        racetrack: { type: "boolean" },
         near: { type: "boolean" },
         side: { type: "string", enum: ["right", "left"] },
         refuelMode: { type: "string", enum: ["auto", "assisted", "manual"] },
@@ -2286,6 +2297,11 @@ export function gameTools(h: GameHost): Tool[] {
           }
           case "refuelMode":
             return c.aarModeSet(a.refuelMode as "auto" | "assisted" | "manual" | undefined);
+          // (the A320 a tanker — PLAN-GUERRE-AAA W8a —: its hoses trailed or reeled in, its racetrack on the autopilot; its F-35 wingmen sent to them)
+          case "hoses":
+            return c.tankerTrail({ on: a.on !== false, orbit: a.racetrack === true });
+          case "receivers":
+            return c.tankerRefuel();
           default:
             return c.modesOff();
         }

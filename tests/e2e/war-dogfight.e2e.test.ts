@@ -192,7 +192,8 @@ describe.skipIf(!E2E)("the dogfight 2v2: aggressors and wingman on the brain", (
           );
           await Bun.sleep(800);
           await app.js(`(__bh.cam.start(), 1)`);
-          await Bun.sleep(6000);
+          // (six seconds of the chase measured — the report's own clock, not a fixed sleep: the e2e's long-wait ratchet)
+          await app.waitFor(`__bh.cam.report().seconds >= 6`, 20_000);
           jitter = await app.js(
             `(() => { const r = __bh.cam.report(); __bh.cam.stop(); return { counts: r.counts, worstJump: r.worstJump, p95Jump: r.p95Jump, frames: r.frames, seconds: r.seconds }; })()`,
           );

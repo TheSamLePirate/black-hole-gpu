@@ -24,6 +24,7 @@ import {
   type CombatOptions,
   type MissileKind,
   type Player,
+  type Target,
   type V3,
 } from "../game/combat";
 import { enu } from "../game/challenges";
@@ -181,7 +182,9 @@ function combatStart(this: CameraController, def: Scenario, net: { host: boolean
         // « Traffic » on it each time the pilot came close)
         // (nor our own wingmen — the world's peers −k, game/combat.ts setWingmen —: their « wng: » tracks are them; heard here too, the
         // TCAS called « Descend, descend! » on Two flying beside us, Sam saw it, 1 Dec 2026)
-        .filter((q) => q.alive && !q.proxy && !(q.fleetK !== undefined && !q.fleetDrawn) && !(q.peer !== undefined && q.peer < 0))
+        .filter(
+          (q) => q.alive && !q.proxy && !q.hidden && !(q.fleetK !== undefined && !q.fleetDrawn) && !(q.peer !== undefined && q.peer < 0),
+        )
         .map((q) => ({
           id: `cmb:${q.id}`,
           // (from the fight's flat frame to ours, exactly — PLAN-RADAR-AAA constat 11)
@@ -192,7 +195,7 @@ function combatStart(this: CameraController, def: Scenario, net: { host: boolean
           iff: q.friendly ? ("friend" as const) : q.neutral ? ("neutral" as const) : ("hostile" as const),
           name: q.name,
           // (what it is — the crew's lists: the tanker an A320 of the fleet with the MRTT's pods (W8), the others their kind)
-          type: q.name === TANKER ? "A320 TANKER" : String(q.kind ?? "").slice(0, 16),
+          type: trackType(q),
           squawk: (!!q.friendly || q.kind === "airliner") && !q.squawkOff,
           known: true,
           offboard: !!q.friendly,
@@ -235,6 +238,24 @@ function combatPlayer(this: CameraController): Player | null {
   const toEnu = (v: Vec3): V3 => [dot(v, E), dot(v, N), dot(v, U)];
   const ax = this.shipAxesLocal(cam).map((a) => fr.fromLocal(a) as Vec3);
   return { p: [e, n, up], v: toEnu(fr.vRel as Vec3), fwd: toEnu(ax[2]!), up: toEnu(ax[1]!) };
+}
+
+/** What a fight's target is as the picture (and Crew) types it (W10): the tanker, a cargo, a convoy's vehicle, a gun, a site, a frigate. */
+export function trackType(q: Target): string {
+  if (q.name === TANKER) return "A320 TANKER";
+  if (q.kind === "airliner") return q.fleetK !== undefined || q.hidden ? "A320 CARGO" : q.mesh === "a320t" ? "A320" : "AIRLINER";
+  const T: Record<string, string> = {
+    fighter: "FIGHTER",
+    drone: "DRONE",
+    sam: "SAM SA-11",
+    aaa: "AAA GUN",
+    tank: "TANK",
+    truck: "TRUCK",
+    bunker: "BUNKER",
+    ship: "FRIGATE",
+  };
+  const t = T[q.kind] ?? String(q.kind ?? "").toUpperCase();
+  return (q.drive?.convoy ? `${t} · CONVOY` : t).slice(0, 16);
 }
 
 /** A trigger of the player's: "fire" (the weapon chosen), "lock" (the radar's next), "weapon" (the next one
@@ -534,7 +555,7 @@ function combatShips(
   for (const q of C.world.targets) {
     // (an outside craft taken in: its own drawing while alive — its wreck the fight's; a fleet member's stand-in drawn by the fleet — W9's
     // cargo —, TEXACO's by the fight)
-    if (!q.ai || (q.proxy && q.alive) || (q.fleetK !== undefined && !q.fleetDrawn)) continue;
+    if (!q.ai || (q.proxy && q.alive) || q.hidden || (q.fleetK !== undefined && !q.fleetDrawn)) continue;
     // (a wreck: drawn as it falls, gone in its explosion as it hits the ground; else 20 s after it died)
     if (!q.alive && (q.wreck ? q.wreck.crashedAt < C.world.t - 0.4 || C.world.t - q.diedAt > 240 : C.world.t - q.diedAt > 20)) continue;
     const r: V3 = [q.p[0] - P.p[0], q.p[1] - P.p[1], q.p[2] - P.p[2]];

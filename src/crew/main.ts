@@ -20,6 +20,8 @@ import { checklistOf } from "./checklists";
 import { craftTiles, craftViews, type CrewProfile, profileOf, type TileKey, viewIn } from "./profile";
 import { tileValue } from "./tile-value";
 import { profileBadge, stationWhere } from "./badge";
+import { CrewCommands } from "./commands";
+import { CommandDeck } from "./command";
 import { CrewActions, type Done } from "./actions";
 import { ACTS, type Act, AUTOS, autoWords, HOLDS, holdWords, MANEUVERS, maneuverWords } from "../net/crewcmd";
 import type { Args } from "../ai/tool-schema";
@@ -68,6 +70,11 @@ radio.quindar = () => station.id === "capcom";
 // (a pilot behind the wormhole, this screen on the ground: his voice cut, as his text — never delayed)
 radio.cut = (slot) => net.room?.members.find((m) => m.slot === slot)?.role === "pilot" && model.linkOf(slot).cut;
 const actions = new CrewActions(net, model, () => unitsOf(views.units));
+// (the game's commands — W10, « tout sauf le manche »: each tool of the pilot's game a crew may run, its form from its schema)
+const commands = new CrewCommands(net, model, actions);
+// (the « Commande » view — W10, Sam: « chaque fonction de la roue, réglage avions, flotte, dans des super UI AAA »: over the view's stage)
+const deck = new CommandDeck(net, model, actions, commands, () => unitsOf(views.units));
+document.querySelector(".workspace > .stage")?.append(deck.root);
 actions.onChange(() => {
   board();
   views.request();
@@ -356,6 +363,10 @@ const NOTES: Record<CrewView, [string, string]> = {
   obc: [
     "Ordinateur de bord Linux embarqué · terminal en direct et scripts avioniques",
     "Embedded Linux On-Board Computer · live terminal and avionics scripts",
+  ],
+  command: [
+    "Tout ce que le pilote peut faire, sauf piloter · roue, flotte, réglages, outils",
+    "Anything the pilot can do but fly · wheel, fleet, settings, tools",
   ],
 };
 function rangeControl() {
@@ -651,6 +662,7 @@ function controls() {
 }
 function setView(view: CrewView) {
   views.setView(view);
+  deck.show(view === "command");
   $("view-title").textContent = viewName(view);
   $("instruments").setAttribute(
     "aria-label",
@@ -711,6 +723,7 @@ const ICONS: Record<CrewView, string> = {
   plan: '<path d="M3 18l5-6 4 3 4-7 5 4"/><circle cx="8" cy="12" r="1.5"/><circle cx="16" cy="8" r="1.5"/>',
   telemetry: '<path d="M3 17l4-5 4 3 4-8 6 6"/><path d="M3 21h18"/>',
   obc: '<rect x="3" y="4.5" width="18" height="15" rx="2"/><path d="M7 9.5l3 2.5-3 2.5M12 14.5h5"/>',
+  command: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.2"/><path d="M12 3v5.8M12 15.2V21M3 12h5.8M15.2 12H21"/>',
 };
 /** the header's badge: the profile and the craft followed (F-35 · TACTIQUE, VAISSEAU · ENDURANCE) */
 function syncBadge() {
@@ -1801,6 +1814,7 @@ $("msg-form").addEventListener("submit", (e) => {
 });
 
 function refresh() {
+  deck.sync();
   const room = net.room,
     crafts = model.crafts(),
     own = model.own(crafts);
@@ -2346,7 +2360,7 @@ setRunwaysBase(new URL("../runways/v1/", location.href).href);
 // (the approaches' tiles beside the runways' — PLAN-APPROCHES AP6)
 setApproachesBase(new URL("../approaches/v1/", location.href).href);
 runwaysEvents.onLoad = () => views.request();
-Object.assign(window, { __crew: { net, model, views, radio, actions, join, setView, lang, setLang } });
+Object.assign(window, { __crew: { net, model, views, radio, actions, commands, deck, join, setView, lang, setLang } });
 setUnits(views.units);
 setProfile("jet");
 setView("air");

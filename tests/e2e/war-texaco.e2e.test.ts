@@ -63,7 +63,7 @@ describe.skipIf(!E2E)("TEXACO an A320 of the fleet, taken over: the F-35 refuell
     await app.stepDone(`TEXACO membre ${T.k}, A320, mode tanker`);
 
     await app.step("le F-35 au contact");
-    await app.waitFor(`__bh.camera.aar?.s.phase === "contact" && __bh.camera.aar.s.flowing`, 150_000);
+    await app.waitFor(`__bh.camera.aar?.s.phase === "contact" && __bh.camera.aar.s.flowing`, 120_000);
     await Bun.sleep(2000);
     await view(150, 6, 18);
     await shot("x1-f35-contact");

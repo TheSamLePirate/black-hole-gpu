@@ -41,21 +41,12 @@ test("nothing in the catalogue nor the executor flies the craft", async () => {
   }
   const src = await Bun.file("src/ui/crew-exec.ts").text();
   const tools = [...src.matchAll(/x\.tool\("([a-z_]+)"/g)].map((m) => m[1]!);
-  for (const t of [
-    "press_key",
-    "set_craft",
-    "place_ship",
-    "set_mode",
-    "time",
-    "set_date",
-    "saves",
-    "start_scene",
-    "set_settings",
-    "character",
-    "carrier",
-    "mission",
-  ])
+  for (const t of ["press_key", "set_craft", "place_ship", "set_mode", "time", "set_date", "saves", "start_scene", "character"])
     expect(tools).not.toContain(t);
+  // (Sam, 2 Dec 2026 — PLAN-GUERRE-AAA W10: « Crew doit être capable de tout faire, sauf le manche », « réglage avions »: the missions and
+  // the carriers through « tool.run » (CREW_TOOLS); the settings only the aircraft's, through « set.aircraft » guarded by crewSetting)
+  expect(tools.filter((t) => t === "set_settings").length).toBe(1);
+  expect(src).toMatch(/if \(!crewSetting\(key\)\)/);
   // (the controls tool reached for its switches only — never the throttle, the flight mode, the assistance)
   expect(src).not.toMatch(/throttle\s*:/);
   expect(src).not.toMatch(/flightMode\s*:/);
