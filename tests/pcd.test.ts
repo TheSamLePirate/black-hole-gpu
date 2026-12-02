@@ -260,7 +260,7 @@ test("W13d: the ATK, RWR, DAS and LINK pages drawn, read as data, their keys pre
   // (3 km right, 4 km behind: its 5 o'clock; break right)
   expect(das.missilesAtUs[0]!.clock).toBe(5);
   expect(das.missilesAtUs[0]!.ttiS).toBe(7);
-  expect(das.missilesAtUs[0]!.defend).toContain("right");
+  expect(das.missilesAtUs[0]!.defend).toBe("BEAM R 093 · CHAFF");
   const atk = p.read("ATK") as { inRange: boolean; timeOfFallS: number; reachKm: { max: number } };
   expect(atk.inRange).toBe(true);
   expect(atk.timeOfFallS).toBe(36);
@@ -328,4 +328,69 @@ test("W13e: the TEAM page — members, their targets, ASSIGN the track selected,
     { kind: "assign", member: "net:3", target: null },
     { kind: "assignAuto" },
   ]);
+});
+
+test("W14: the TRK and SYS pages drawn and read; a TRK row's touch selects; SYS's EXT asks the extinguisher", async () => {
+  const { p } = await pcd();
+  const asked: unknown[] = [];
+  p.act = (a) => (asked.push(a), "ok");
+  const d = {
+    ...data(),
+    fused: [
+      {
+        id: "cmb:4",
+        name: "SA-11",
+        type: "SA-11",
+        kind: "ground",
+        iff: "hostile",
+        side: "hostile",
+        sensors: 65,
+        state: "firm",
+        age: 1,
+        r: [0, 9000, -3000] as [number, number, number],
+        v: [0, 0, 0] as [number, number, number],
+        selected: false,
+        locked: false,
+      },
+      {
+        id: "wng:2",
+        name: "DEUX",
+        type: "F-35",
+        kind: "air",
+        iff: "friend",
+        side: "friend",
+        sensors: 2,
+        state: "datalink",
+        age: null,
+        r: [100, -50, 0] as [number, number, number],
+        v: [0, 230, 0] as [number, number, number],
+        selected: false,
+        locked: false,
+      },
+    ],
+    sys: {
+      hp: { eng1: 0.4, eng2: 0, wingL: 1, wingR: 0, tail: 0, fin: 0, body: 0.1, gear: 0 },
+      fire: true,
+      out: false,
+      bottles: 1,
+      thrust: 0.6,
+      auth: [1, 0.9, 0.5] as [number, number, number],
+      gScale: 0.7,
+      liftL: 0.8,
+      liftR: 0,
+      drag: 0.02,
+      leak: 0.5,
+      gearJammed: false,
+      log: [{ zone: "wingL", amount: 0.5, by: "gun", ago: 3 }],
+    },
+  };
+  p.halves = ["full", "full"];
+  p.pages = ["TRK", "TSD", "SYS", "FCR"];
+  p.draw(d, 0);
+  // (the TRK's first row: the hostile first — its touch selects it)
+  const f = p.portals()[0]!.frame;
+  p.touch((f.x + f.w / 2) / 2048, (f.y + 46 + 52 + 4 + 26 + 15) / 768);
+  expect(p.press("SYS", "EXT")).toBe("ok");
+  expect(asked).toEqual([{ kind: "select", id: "cmb:4" }, { kind: "extinguish" }]);
+  expect(p.press("TRK", "HOSTILE")).toBe("TRK HOSTILE");
 });

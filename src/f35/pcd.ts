@@ -11,6 +11,9 @@ import { drawFields } from "../world/runwaydraw";
 import { type Airfield, fieldShown } from "../world/runways";
 import { drawSym, PAL, type SymSide, symColour } from "../radar/symbols";
 import { PCD_H, PCD_W } from "./pcd-size";
+import * as K from "./pcd-kit";
+import { identified, sourcesOf, trackQuality } from "./fusion";
+import { defenseCue } from "../game/defense";
 import { type Units, type UnitSys, unitsOf } from "../ui/unitsys";
 import { drawObcSurface } from "../obc/fb-renderer";
 import { obc } from "../obc/runtime";
@@ -27,6 +30,8 @@ export type PcdPage =
   | "DAS"
   | "LINK"
   | "TEAM"
+  | "TRK"
+  | "SYS"
   | "AP"
   | "MSN"
   | "FCS"
@@ -48,6 +53,8 @@ export const PCD_PAGES: PcdPage[] = [
   "DAS",
   "LINK",
   "TEAM",
+  "TRK",
+  "SYS",
   "AP",
   "MSN",
   "FCS",
@@ -72,6 +79,8 @@ export type PcdAction =
    *  let go), the fight's targets shared out among the team, every target let go */
   | { kind: "assign"; member: string; target?: string | null }
   | { kind: "assignAuto" }
+  /** (W14d) the extinguisher on the burning engine */
+  | { kind: "extinguish" }
   | { kind: "assignClear" }
   | { kind: "radar"; mode: "RWS" | "TWS" | "STT" }
   | { kind: "lock" }
@@ -217,6 +226,8 @@ export interface PcdData {
     red: boolean;
     atUs: boolean;
     decoyed: boolean;
+    /** (W14c) its seeker (the defence: break and flares against an infrared one, the beam and chaff against a radar one) */
+    seeker?: "ir" | "radar";
     end?: "splash" | "miss";
     tti: number | null;
     tx: number | null;
@@ -296,6 +307,42 @@ export interface PcdData {
     colour?: string;
     target: { id: string; name: string; kind: string; lat: number; lon: number } | null;
   }[];
+  /** (W14b) the fused tracks (radar/picture.ts — one by object, every sensor's knowledge merged): what it is, what knows it (SENSOR bits),
+   *  how fresh (its state, the age of its last measure [s]; null: never measured — a datalink's, a brief's), from us (east, north, up [m]),
+   *  its velocity [m/s] */
+  fused?: {
+    id: string;
+    name: string;
+    type: string;
+    kind: string;
+    iff: string;
+    side: string;
+    sensors: number;
+    state: string;
+    age: number | null;
+    r: [number, number, number];
+    v: [number, number, number];
+    selected: boolean;
+    locked: boolean;
+  }[];
+  /** (W14d) the craft's damage by zones (game/damage.ts — 0 untouched … 1 destroyed), its engine on fire or shut down, the extinguisher's
+   *  bottles, what the damage leaves (thrust, the surfaces' authority on pitch/yaw/roll, the load's share, the lift lost each side, the
+   *  drag added, the fuel leaking [kg/s], the gear jammed), the last hits (zone, share, by what, how long ago [s]); null: untouched */
+  sys?: {
+    hp: Record<string, number>;
+    fire: boolean;
+    out: boolean;
+    bottles: number;
+    thrust: number;
+    auth: [number, number, number];
+    gScale: number;
+    liftL: number;
+    liftR: number;
+    drag: number;
+    leak: number;
+    gearJammed: boolean;
+    log: { zone: string; amount: number; by: string; ago: number }[];
+  } | null;
   /** (W13e) the target a leader of the room gave us (his name), null: none */
   tasked?: { name: string; by: string; lat: number; lon: number } | null;
   /** the weapons (controller/combat.ts): a fight running, the weapon chosen, the stores left (null: no fight yet) */
@@ -422,7 +469,7 @@ interface PcdKey {
   act?: () => string | null;
 }
 /** the pages drawn over a whole wide portal (maps); the others keep a portal's width, centred */
-const WIDE: ReadonlySet<PcdPage> = new Set(["TSD", "FCR", "EOTS", "ATK", "RWR", "DAS", "LINK", "TEAM", "OBC"]);
+const WIDE: ReadonlySet<PcdPage> = new Set(["TSD", "FCR", "EOTS", "ATK", "RWR", "DAS", "LINK", "TEAM", "TRK", "SYS", "OBC"]);
 const TOP_STRIP: PcdRect = { x: 0, y: 0, w: PCD_W, h: TOP };
 const BOTTOM_STRIP: PcdRect = { x: NOTCH[0], y: PORTAL_END, w: NOTCH[1] - NOTCH[0], h: PCD_H - PORTAL_END };
 /** the data read every PERIOD [ms]; each part redrawn at its own pace (what moves fast often, the rest less) — in
@@ -440,6 +487,8 @@ const PAGE_PERIOD: Record<PcdPage, number> = {
   DAS: 100,
   LINK: 250,
   TEAM: 250,
+  TRK: 250,
+  SYS: 250,
   AP: 200,
   MSN: 500,
   FCS: 100,
@@ -484,6 +533,9 @@ export class Pcd {
    *  NM], only the members' own places */
   rwrSearch = true;
   dasAir = true;
+  /** (W14b) the TRK page's filter and order */
+  trkFilter: "ALL" | "HOSTILE" | "AIR" | "SURFACE" = "ALL";
+  trkSort: "THREAT" | "RANGE" = "THREAT";
   linkRange = 80;
   linkOwn = false;
   /** the autopilot's values just selected and when [ms]: the next − or + steps from them, they are shown, while the
@@ -891,7 +943,8 @@ export class Pcd {
               ...rel(m.x, m.y),
               ttiS: m.tti === null ? null : Math.ceil(m.tti),
               decoyed: m.decoyed,
-              defend: `break ${az >= 0 ? "right" : "left"}, flares`,
+              defend: defenseCue(d.heading + az, m.seeker ?? "radar", d.heading).text,
+              seeker: m.seeker ?? "radar",
             };
           }),
           missilesInFlight: (d.msls ?? []).filter((m) => !m.end).length,
@@ -970,6 +1023,25 @@ export class Pcd {
           selected: (d.tracks ?? []).find((T) => T.selected)?.name ?? null,
           taskedToUs: d.tasked ?? null,
         };
+      case "TRK":
+        return {
+          tracks: (d.fused ?? []).map((T) => ({
+            id: T.id,
+            name: T.name,
+            type: T.type,
+            iff: T.iff,
+            sources: sourcesOf(T.sensors),
+            state: T.state,
+            ageS: T.age === null ? null : Math.round(T.age),
+            quality: trackQuality(T.sensors, T.state, T.age),
+            ...rel(
+              T.r[0] * Math.cos(d.heading) - T.r[1] * Math.sin(d.heading),
+              T.r[0] * Math.sin(d.heading) + T.r[1] * Math.cos(d.heading),
+            ),
+          })),
+        };
+      case "SYS":
+        return d.sys ?? { state: "nominal" };
       case "SMS":
         return d.arms ?? { state: "no fight" };
       case "EOTS":
@@ -1083,6 +1155,29 @@ export class Pcd {
           },
         ];
       }
+      case "TRK": {
+        const order = ["ALL", "HOSTILE", "AIR", "SURFACE"] as const;
+        return [
+          ...order.map((f) => ({
+            label: f,
+            on: this.trkFilter === f,
+            act: () => ((this.trkFilter = f), `TRK ${f}`),
+          })),
+          {
+            label: this.trkSort,
+            act: () => ((this.trkSort = this.trkSort === "THREAT" ? "RANGE" : "THREAT"), `TRK ${this.trkSort}`),
+          },
+          { label: "LOCK", act: () => this.act?.({ kind: "lock" }) ?? null },
+        ];
+      }
+      case "SYS":
+        return [
+          {
+            label: "EXT",
+            on: !!this.data?.sys?.fire,
+            act: this.data?.sys && this.data.sys.bottles > 0 ? () => this.act?.({ kind: "extinguish" }) ?? null : undefined,
+          },
+        ];
       case "TEAM":
         return [
           { label: "AUTO", act: () => this.act?.({ kind: "assignAuto" }) ?? null },
@@ -1558,15 +1653,25 @@ export class Pcd {
       ss = String(d.time.getUTCSeconds()).padStart(2, "0");
     this.text(`F-35${f35Variant()}`, 48, TOP / 2, C.cyan, 28, "left", true);
     this.text(`${hh}:${mm}:${ss}Z`, 180, TOP / 2, C.white, 26);
-    // (the warnings and cautions, the gravest first)
-    const w = d.alerts.filter((a) => a.level !== "advisory").slice(0, 3);
+    // (the warnings and cautions, the gravest first — a missile at us before all, whatever the pages: its clock, its time to go — W14a)
+    const at = (d.msls ?? []).filter((m) => m.atUs && !m.end).sort((a, b) => (a.tti ?? 99) - (b.tti ?? 99));
+    const msl = at.map((m) => {
+      const az = Math.atan2(m.x, m.y);
+      const clock = ((Math.round(((az / (2 * Math.PI)) * 12 + 12) % 12) + 11) % 12) + 1;
+      const cue = defenseCue(d.heading + az, m.seeker ?? "radar", d.heading);
+      return {
+        text: `MSL ${clock} O'CLK${m.tti !== null ? ` ${Math.ceil(m.tti)}S` : ""} · ${cue.kind === "break" ? "BRK" : "BEAM"} ${cue.turn} ${cue.text.split(" ")[2]}`,
+        level: "warning" as const,
+      };
+    });
+    const w = [...msl.slice(0, 1), ...d.alerts.filter((a) => a.level !== "advisory")].slice(0, 3);
     const x = 420;
     if (!w.length) this.text("ICAWS · NO FAULTS", x, TOP / 2, C.green, 24);
     w.forEach((a, i) => {
       const c = a.level === "warning" ? C.red : C.yellow;
       g.fillStyle = c;
       g.fillRect(x + i * 440, 10, 430, TOP - 20);
-      this.text(a.text.slice(0, 32), x + i * 440 + 215, TOP / 2, "#000", 22, "center", true);
+      this.text(a.text.slice(0, 36), x + i * 440 + 215, TOP / 2, "#000", a.text.length > 30 ? 19 : 22, "center", true);
     });
     this.text(
       `FUEL ${Math.round(d.fuel).toLocaleString("en")} KG`,
@@ -1683,6 +1788,12 @@ export class Pcd {
           break;
         case "TEAM":
           this.teamPage(r, d);
+          break;
+        case "TRK":
+          this.trk(r, d);
+          break;
+        case "SYS":
+          this.sys(r, d);
           break;
         case "AP":
           this.ap(r, d, P.slot);
@@ -2639,18 +2750,18 @@ export class Pcd {
     const jsm = A?.weapon === "jsm";
     const left = A ? (jsm ? A.stores.jsm : A.stores.jdam) : 0;
     const aim = A?.aim ?? null;
-    if (A) {
-      this.text(`${jsm ? "JSM" : "GBU-32"} · ${left}`, r.x + 20, r.y + 24, left > 0 ? C.cyan : C.yellow, 28, "left", true);
-      this.text(A.live ? "ARM" : "SAFE", r.x + 200, r.y + 24, A.live ? C.green : C.grey, 24, "left", true);
-    } else this.text("A/G · NO FIGHT", r.x + 20, r.y + 24, C.grey, 26, "left", true);
-    this.text(
-      aim ? `${aim.src === "lock" ? "TGT" : "EOTS PT"}  ${aim.name.slice(0, 16)}` : A ? "CCIP · NO TARGET" : "",
-      r.x + r.w - 20,
-      r.y + 24,
-      aim ? (aim.src === "lock" ? C.red : C.green) : C.grey,
-      22,
-      "right",
-      true,
+    K.head(
+      g,
+      r,
+      "ATK",
+      A
+        ? [
+            { text: `${jsm ? "JSM" : "GBU-32"} ×${left}`, tone: left > 0 ? "info" : "caution", filled: false },
+            { text: A.live ? "ARM" : "SAFE", tone: A.live ? "ok" : "idle" },
+          ]
+        : [{ text: "NO FIGHT", tone: "idle", filled: false }],
+      aim ? `${aim.src === "lock" ? "TGT" : "EOTS PT"} ${aim.name.slice(0, 16)}` : A ? "CCIP · NO TARGET" : "",
+      aim ? (aim.src === "lock" ? "warning" : "ok") : "idle",
     );
     // the map's frame: the layers' buttons over it, two rows; the craft low in it, heading up
     const wide = r.w > 700;
@@ -2658,7 +2769,7 @@ export class Pcd {
     const mx = r.x + 6,
       mw = pw - 12;
     const bh = 28;
-    const by = r.y + 46;
+    const by = r.y + 52;
     const top = by + 2 * bh + 6,
       foot = r.y + r.h - (wide ? 8 : 104);
     const want = Math.max(aim?.range ?? 0, A?.fall?.range ?? 0, 4000) * 1.08;
@@ -3017,10 +3128,20 @@ export class Pcd {
     const list = (all ?? []).filter((e) => this.rwrSearch || e.mode !== "search");
     const worst = all?.[0]?.mode;
     const state = !all ? "NO FIGHT" : worst === "launch" ? "LAUNCH" : worst === "track" ? "LOCK" : worst === "search" ? "SEARCH" : "CLEAR";
-    const sc = worst === "launch" ? C.red : worst === "track" ? C.amber : worst === "search" ? C.yellow : all ? C.green : C.grey;
-    this.text("RWR", r.x + 20, r.y + 24, C.cyan, 28, "left", true);
-    if (worst !== "launch" || this.blink()) this.text(state, r.x + 100, r.y + 24, sc, 28, "left", true);
-    this.text(`${all?.length ?? 0} EMITTER${(all?.length ?? 0) === 1 ? "" : "S"}`, r.x + r.w - 20, r.y + 24, C.grey, 20, "right");
+    K.head(
+      g,
+      r,
+      "RWR",
+      [
+        {
+          text: state,
+          tone: worst === "launch" ? "warning" : worst === "track" ? "caution" : worst === "search" ? "data" : all ? "ok" : "idle",
+          filled: worst === "launch" ? this.blink() : !!worst,
+        },
+      ],
+      `${all?.length ?? 0} EMITTER${(all?.length ?? 0) === 1 ? "" : "S"}`,
+      "idle",
+    );
     const wide = r.w > 700;
     const S = Math.min(wide ? r.w * 0.52 : r.w, r.h - 60);
     const cx = r.x + (wide ? S / 2 + 20 : r.w / 2),
@@ -3095,6 +3216,19 @@ export class Pcd {
     });
     if (!list.length && all)
       this.text(all.length ? "SEARCH RADARS HIDDEN (SRCH)" : "NO RADAR ON US", lx, r.y + 104, C.green, 20, "left", true);
+    // (W14c — a radar guiding a missile at us: the beam to fly and the chaff, its arrow on the scope)
+    const m0 = (d.msls ?? [])
+      .filter((m) => m.atUs && !m.end && (m.seeker ?? "radar") === "radar")
+      .sort((a, b) => (a.tti ?? 99) - (b.tti ?? 99))[0];
+    if (m0) {
+      const cue = defenseCue(d.heading + Math.atan2(m0.x, m0.y), "radar", d.heading);
+      K.arrow(g, cx, cy, cue.hdg - d.heading, R * 0.55, K.TONE.caution, 5);
+      const by = r.y + r.h - 70;
+      K.frame(g, lx - 8, by - 22, lw + 8, 56, K.TONE.caution);
+      K.text(g, cue.text, lx, by, K.TONE.caution, 26, "left", true);
+      if (m0.tti !== null)
+        K.text(g, `TTI ${Math.ceil(m0.tti)} S`, lx + lw - 6, by, m0.tti < 8 ? K.TONE.warning : K.TONE.caution, 22, "right", true);
+    }
   }
 
   /** (W13d) The DAS (the distributed aperture's six infrared eyes, all round): a plan heading up — the aircraft held by their heat, the
@@ -3104,10 +3238,18 @@ export class Pcd {
     const g = this.g;
     const U = this.u;
     const at = (d.msls ?? []).filter((m) => m.atUs && !m.end);
-    this.text("DAS", r.x + 20, r.y + 24, C.cyan, 28, "left", true);
-    if (at.length) {
-      if (this.blink()) this.text(`MISSILE ×${at.length}`, r.x + 100, r.y + 24, C.red, 28, "left", true);
-    } else this.text("MAWS CLEAR", r.x + 100, r.y + 24, C.green, 24, "left", true);
+    K.head(
+      g,
+      r,
+      "DAS",
+      [
+        at.length
+          ? { text: `MISSILE ×${at.length}`, tone: "warning", filled: this.blink() }
+          : { text: "MAWS CLEAR", tone: "ok", filled: false },
+      ],
+      `AIR ${(d.das ?? []).length} · FLARES ${(d.decoys ?? []).filter((q) => q.kind === "flare").length}`,
+      "idle",
+    );
     const wide = r.w > 700;
     const S = Math.min(wide ? r.w * 0.55 : r.w, r.h - 50);
     const cx = r.x + (wide ? S / 2 + 20 : r.w / 2),
@@ -3172,10 +3314,27 @@ export class Pcd {
       y += 66;
     }
     // (the way to defend the first: break towards it, its line across our tail — threats.ts's —; flares)
-    const m0 = at[0];
+    // (the way to defend the first — W14c, game/defense.ts: break into an infrared one and flares, the beam and chaff against a radar one —:
+    // said in a box, its heading's arrow on the scope)
+    const m0 = [...at].sort((a, b) => (a.tti ?? 99) - (b.tti ?? 99))[0];
     if (m0) {
-      const az = Math.atan2(m0.x, m0.y);
-      this.text(`BREAK ${az >= 0 ? "RIGHT" : "LEFT"} · FLARES`, lx, y + 8, C.amber, 24, "left", true);
+      const cue = defenseCue(d.heading + Math.atan2(m0.x, m0.y), m0.seeker ?? "radar", d.heading);
+      K.arrow(g, cx, cy, cue.hdg - d.heading, R * 0.62, K.TONE.caution, 5);
+      K.frame(g, lx - 8, y - 14, r.x + r.w - lx - 12, 56, K.TONE.caution);
+      K.text(g, cue.text, lx, y + 8, K.TONE.caution, 26, "left", true);
+      if (m0.tti !== null)
+        K.bar(
+          g,
+          lx,
+          y + 52,
+          r.x + r.w - lx - 20,
+          14,
+          Math.min(1, m0.tti / 30),
+          m0.tti < 8 ? "warning" : "caution",
+          [],
+          "TTI",
+          `${Math.ceil(m0.tti)} S`,
+        );
     }
     const nAir = (d.das ?? []).length,
       nFl = (d.decoys ?? []).filter((q) => q.kind === "flare").length;
@@ -3189,9 +3348,15 @@ export class Pcd {
     const g = this.g;
     const U = this.u;
     const L = (d.link ?? []).filter((T) => !this.linkOwn || T.own);
-    this.text("LINK 16", r.x + 20, r.y + 24, C.cyan, 28, "left", true);
     const own = L.filter((T) => T.own).length;
-    this.text(`${own} MEMBERS · ${L.length - own} SHARED`, r.x + 150, r.y + 24, L.length ? C.green : C.grey, 20, "left", true);
+    K.head(
+      g,
+      r,
+      "LINK 16",
+      [{ text: L.length ? "NET ACTIVE" : "NO NET", tone: L.length ? "ok" : "idle", filled: false }],
+      `${own} MEMBERS · ${L.length - own} SHARED`,
+      L.length ? "data" : "idle",
+    );
     const wide = r.w > 700;
     const S = Math.min(wide ? r.w * 0.5 : r.w, r.h - 50);
     const cx = r.x + (wide ? S / 2 + 20 : r.w / 2),
@@ -3267,30 +3432,23 @@ export class Pcd {
     const U = this.u;
     const team = d.team ?? [];
     const sel = (d.tracks ?? []).find((T) => T.selected) ?? (d.tracks ?? []).find((T) => T.locked) ?? null;
-    this.text("TEAM", r.x + 20, r.y + 24, C.cyan, 28, "left", true);
-    this.text(
-      sel ? `SEL ${sel.name.slice(0, 16)}` : "SEL — TOUCH A TRACK",
-      r.x + 120,
-      r.y + 24,
-      sel ? (sel.iff === "hostile" ? C.red : C.yellow) : C.grey,
-      22,
-      "left",
-      true,
-    );
     const T0 = d.tasked;
-    if (T0) {
-      const n = (T0.lat - d.lat) * D * EARTH_R,
-        e = (T0.lon - d.lon) * D * EARTH_R * Math.cos(d.lat * D);
-      this.text(
-        `TASKED BY ${T0.by.toUpperCase().slice(0, 10)}: ${T0.name.slice(0, 14)} · ${U.dist(Math.hypot(e, n)).toFixed(1)} ${U.distName}`,
-        r.x + r.w - 20,
-        r.y + 24,
-        C.amber,
-        20,
-        "right",
-        true,
-      );
-    }
+    const tn = T0 ? (T0.lat - d.lat) * D * EARTH_R : 0,
+      te = T0 ? (T0.lon - d.lon) * D * EARTH_R * Math.cos(d.lat * D) : 0;
+    K.head(
+      g,
+      r,
+      "TEAM",
+      [
+        sel
+          ? { text: `SEL ${sel.name.slice(0, 16)}`, tone: sel.iff === "hostile" ? "warning" : "caution", filled: false }
+          : { text: "SEL —", tone: "idle", filled: false },
+      ],
+      T0
+        ? `TASKED BY ${T0.by.toUpperCase().slice(0, 10)}: ${T0.name.slice(0, 14)} · ${U.dist(Math.hypot(te, tn)).toFixed(1)} ${U.distName}`
+        : "",
+      "caution",
+    );
     const wide = r.w > 700;
     // (in half a side: the map above, its rows under)
     const S = wide ? Math.min(r.w * 0.44, r.h - 60) : Math.min(r.w, r.h * 0.42);
@@ -3384,6 +3542,320 @@ export class Pcd {
         14,
       );
     });
+  }
+
+  /**
+   * (W14b) The fused tracks (TRK — the fusion's own page): a row an object, the gravest first (hostiles, then by range) or by range — its
+   * name and type, its identity, its sources (R the radar, EO the EOTS, DAS, DL the datalink, TC a transponder, AIS, BR the brief), its
+   * state and the age of its last measure, its quality (a bar), its bearing and range, height, way and speed. A touch on a row selects it
+   * (the one selection of every screen; a second locks). Keys: the filter (ALL, HOSTILE, AIR, SURFACE), the order.
+   */
+  private trk(r: PcdRect, d: PcdData) {
+    const g = this.g;
+    const U = this.u;
+    const all = d.fused ?? [];
+    const F = this.trkFilter;
+    const list = all.filter((T) =>
+      F === "HOSTILE" ? T.iff === "hostile" : F === "AIR" ? T.kind === "air" : F === "SURFACE" ? T.kind !== "air" : true,
+    );
+    const rank = (T: (typeof all)[number]) => (T.locked ? 0 : T.selected ? 1 : T.iff === "hostile" ? 2 : T.iff === "unknown" ? 3 : 4);
+    const rng = (T: (typeof all)[number]) => Math.hypot(T.r[0], T.r[1]);
+    list.sort((a, b) => (this.trkSort === "THREAT" ? rank(a) - rank(b) : 0) || rng(a) - rng(b));
+    const hostile = all.filter((T) => T.iff === "hostile").length;
+    const top = K.head(
+      g,
+      r,
+      "TRK",
+      [
+        { text: `${all.length} TRACKS`, tone: "info", filled: false },
+        ...(hostile ? [{ text: `${hostile} HOSTILE`, tone: "warning" as const, filled: false }] : []),
+      ],
+      `${F} · ${this.trkSort}`,
+      "idle",
+    );
+    const wide = r.w > 700;
+    const cols: K.Col[] = wide
+      ? [
+          { head: "NAME", w: 0.16 },
+          { head: "TYPE", w: 0.1 },
+          { head: "ID", w: 0.08 },
+          { head: "SOURCES", w: 0.17 },
+          { head: "STATE", w: 0.1 },
+          { head: "QUAL", w: 0.1 },
+          { head: "BRG/RNG", w: 0.11, align: "right" },
+          { head: "ALT", w: 0.08, align: "right" },
+          { head: "HDG/GS", w: 0.1, align: "right" },
+        ]
+      : [
+          { head: "NAME", w: 0.3 },
+          { head: "ID", w: 0.14 },
+          { head: "SRC", w: 0.3 },
+          { head: "RNG", w: 0.26, align: "right" },
+        ];
+    const tone = (iff: string): K.Tone =>
+      iff === "hostile" ? "warning" : iff === "friend" ? "info" : iff === "neutral" ? "data" : "caution";
+    const rows: K.Cell[][] = list.map((T) => {
+      const brg = String(Math.round((((Math.atan2(T.r[0], T.r[1]) / D) % 360) + 360) % 360) % 360).padStart(3, "0");
+      const src = sourcesOf(T.sensors).join(" ");
+      const q = trackQuality(T.sensors, T.state, T.age);
+      const gs = Math.hypot(T.v[0], T.v[1]);
+      const hdg = gs > 3 ? String(Math.round((((Math.atan2(T.v[0], T.v[1]) / D) % 360) + 360) % 360) % 360).padStart(3, "0") : "---";
+      const st = T.state === "coast" ? `COAST ${Math.round(T.age ?? 0)}S` : T.state.toUpperCase();
+      return wide
+        ? [
+            { t: T.name.slice(0, 14), tone: tone(T.iff), bold: true },
+            T.type.slice(0, 9) || T.kind.toUpperCase(),
+            { t: identified(T.iff) ? T.iff.slice(0, 4).toUpperCase() : "UNK", tone: tone(T.iff) },
+            { t: src, tone: "info" },
+            { t: st, tone: T.state === "coast" ? "caution" : T.state === "datalink" ? "idle" : "ok" },
+            {
+              t: `${"▮".repeat(Math.round(q / 20))}${"▯".repeat(5 - Math.round(q / 20))} ${q}`,
+              tone: q >= 60 ? "ok" : q >= 30 ? "caution" : "warning",
+            },
+            { t: `${brg}/${U.dist(rng(T)).toFixed(rng(T) < 10_000 ? 1 : 0)}` },
+            { t: `${Math.round(U.alt(d.alt + T.r[2]))}` },
+            { t: `${hdg}/${Math.round(U.spd(gs))}` },
+          ]
+        : [
+            { t: T.name.slice(0, 12), tone: tone(T.iff), bold: true },
+            { t: identified(T.iff) ? T.iff.slice(0, 4).toUpperCase() : "UNK", tone: tone(T.iff) },
+            { t: src, tone: "info" },
+            { t: `${U.dist(rng(T)).toFixed(1)}` },
+          ];
+    });
+    const sel = list.findIndex((T) => T.selected || T.locked);
+    const boxes = K.table(g, r.x + 12, top + 4, r.w - 24, cols, rows, {
+      rowH: 30,
+      maxH: r.y + r.h - top - 8,
+      selected: sel >= 0 ? sel : undefined,
+    });
+    boxes.forEach((b, k) => {
+      const id = list[k]!.id;
+      this.hits.get(this.drawSlot)?.push({ r: b, act: () => this.act?.({ kind: "select", id }) ?? null });
+    });
+    if (!list.length) K.text(g, "NO TRACK", r.x + r.w / 2, r.y + r.h / 2, K.TONE.idle, 24, "center", true);
+  }
+
+  /**
+   * (W14d) The systems (SYS): the craft from above by its damage's zones (game/damage.ts — the engine, each half wing, the stabilators, the
+   * fins, the fuselage, the gear), each in the tone of what it lost (intact green, touched amber, badly red, destroyed black and crossed),
+   * the engine on fire blinking; beside, what the damage leaves — the thrust, the surfaces' authority on each axis, the load the structure
+   * bears, the lift lost each side, the drag, the fuel leaking, the gear —, the extinguisher, the last hits.
+   */
+  private sys(r: PcdRect, d: PcdData) {
+    const g = this.g;
+    const S = d.sys ?? null;
+    const hp = (z: string) => S?.hp[z] ?? 0;
+    const worst = Math.max(0, ...Object.values(S?.hp ?? {}));
+    const top = K.head(
+      g,
+      r,
+      "SYS",
+      [
+        S?.fire
+          ? { text: "ENGINE FIRE", tone: "warning", filled: this.blink() }
+          : worst >= 0.7
+            ? { text: "DAMAGE", tone: "warning", filled: true }
+            : worst > 0
+              ? { text: "DAMAGED", tone: "caution", filled: true }
+              : { text: "NOMINAL", tone: "ok", filled: false },
+        ...(S?.out ? [{ text: "ENG OUT", tone: "warning" as const, filled: false }] : []),
+      ],
+      S ? `EXT ×${S.bottles}` : "",
+      S && S.bottles > 0 ? "data" : "idle",
+    );
+    const wide = r.w > 700;
+    const pw = wide ? r.w * 0.46 : r.w;
+    const ph = wide ? r.h - (top - r.y) - 10 : (r.h - (top - r.y)) * 0.55;
+    const k = Math.min((pw - 40) / 11.5, (ph - 20) / 15.2);
+    const cx = r.x + pw / 2,
+      cy = top + 10 + 7.9 * k;
+    const tone = (z: string) => {
+      const v = hp(z);
+      return v >= 1 ? "#000000" : v >= 0.6 ? K.TONE.warning : v > 0.05 ? K.TONE.caution : "rgba(77, 255, 122, 0.3)";
+    };
+    // (each zone a shape in the planform's metres — x right, y ahead —, filled by its state, its outline the display's)
+    const shape = (pts: [number, number][], z: string) => {
+      g.beginPath();
+      pts.forEach(([x, y], i) => (i ? g.lineTo(cx + x * k, cy - y * k) : g.moveTo(cx + x * k, cy - y * k)));
+      g.closePath();
+      g.fillStyle = tone(z);
+      g.globalAlpha = z === "eng1" && S?.fire && !this.blink() ? 0.35 : 0.85;
+      g.fill();
+      g.globalAlpha = 1;
+      g.strokeStyle = K.TONE.data;
+      g.lineWidth = 1.5;
+      g.stroke();
+      if (hp(z) >= 1) {
+        const xs = pts.map((p) => p[0]),
+          ys = pts.map((p) => p[1]);
+        const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+        g.strokeStyle = K.TONE.warning;
+        g.lineWidth = 3;
+        g.beginPath();
+        g.moveTo(cx + x0 * k, cy - y1 * k);
+        g.lineTo(cx + x1 * k, cy - y0 * k);
+        g.moveTo(cx + x1 * k, cy - y1 * k);
+        g.lineTo(cx + x0 * k, cy - y0 * k);
+        g.stroke();
+      }
+    };
+    // (the wings: the left drawn on the screen's left)
+    shape(
+      [
+        [-1.6, 0.4],
+        [-5.35, -2.2],
+        [-5.35, -3.2],
+        [-2.3, -3.3],
+        [-1.6, -2.4],
+      ],
+      "wingL",
+    );
+    shape(
+      [
+        [1.6, 0.4],
+        [5.35, -2.2],
+        [5.35, -3.2],
+        [2.3, -3.3],
+        [1.6, -2.4],
+      ],
+      "wingR",
+    );
+    shape(
+      [
+        [-1.1, -5.2],
+        [-3.4, -6.3],
+        [-3.4, -7.2],
+        [-1.0, -6.6],
+      ],
+      "tail",
+    );
+    shape(
+      [
+        [1.1, -5.2],
+        [3.4, -6.3],
+        [3.4, -7.2],
+        [1.0, -6.6],
+      ],
+      "tail",
+    );
+    shape(
+      [
+        [0, 7.7],
+        [0.75, 4],
+        [1.6, 0.4],
+        [1.6, -1.5],
+        [-1.6, -1.5],
+        [-1.6, 0.4],
+        [-0.75, 4],
+      ],
+      "body",
+    );
+    shape(
+      [
+        [-1.3, -1.5],
+        [1.3, -1.5],
+        [1.0, -6.6],
+        [-1.0, -6.6],
+      ],
+      "eng1",
+    );
+    // (the fins, canted: two narrow shapes over the tail)
+    shape(
+      [
+        [-1.4, -4.4],
+        [-1.1, -4.4],
+        [-1.6, -6.9],
+        [-1.9, -6.9],
+      ],
+      "fin",
+    );
+    shape(
+      [
+        [1.4, -4.4],
+        [1.1, -4.4],
+        [1.6, -6.9],
+        [1.9, -6.9],
+      ],
+      "fin",
+    );
+    // (the gear: three wheels' places)
+    for (const [x, y] of [
+      [0, 5.2],
+      [-1.4, -1.0],
+      [1.4, -1.0],
+    ] as [number, number][]) {
+      g.fillStyle = S?.gearJammed ? K.TONE.caution : tone("gear");
+      g.beginPath();
+      g.arc(cx + x * k, cy - y * k, Math.max(4, 0.35 * k), 0, 2 * Math.PI);
+      g.fill();
+    }
+    if (S?.fire) {
+      if (this.blink()) K.chip(g, "FIRE", cx - 32, cy + 4.2 * k, "warning", true, 20);
+    }
+    // what it leaves
+    const lx = wide ? r.x + pw + 16 : r.x + 16,
+      lw = wide ? r.w - pw - 32 : r.w - 32;
+    let y = wide ? top + 8 : top + ph + 8;
+    const pct = (v: number) => `${Math.round(v * 100)}%`;
+    const t = (v: number): K.Tone => (v >= 0.95 ? "ok" : v >= 0.6 ? "caution" : "warning");
+    const rows: [string, number, string][] = [
+      ["THRUST", S?.thrust ?? 1, pct(S?.thrust ?? 1)],
+      ["PITCH", S?.auth[0] ?? 1, pct(S?.auth[0] ?? 1)],
+      ["YAW", S?.auth[1] ?? 1, pct(S?.auth[1] ?? 1)],
+      ["ROLL", S?.auth[2] ?? 1, pct(S?.auth[2] ?? 1)],
+      ["G LIMIT", S?.gScale ?? 1, pct(S?.gScale ?? 1)],
+      ["LIFT L", 1 - (S?.liftL ?? 0), pct(1 - (S?.liftL ?? 0))],
+      ["LIFT R", 1 - (S?.liftR ?? 0), pct(1 - (S?.liftR ?? 0))],
+    ];
+    const bh = wide ? 22 : 16;
+    for (const [label, v, txt] of rows) {
+      K.bar(g, lx, y, lw, bh, v, t(v), [], label, txt);
+      y += bh + (wide ? 10 : 5);
+    }
+    const leak = S?.leak ?? 0;
+    const facts: { text: string; tone: K.Tone }[] = [
+      { text: leak > 0 ? `FUEL LEAK ${Math.round(leak * 60)} KG/MIN` : "NO LEAK", tone: leak > 0 ? "warning" : "ok" },
+      { text: S?.gearJammed ? "GEAR JAMMED" : "GEAR OK", tone: S?.gearJammed ? "caution" : "ok" },
+      {
+        text: (S?.drag ?? 0) > 0.001 ? `DRAG +${Math.round((S?.drag ?? 0) * 1000) / 10}%` : "DRAG NOMINAL",
+        tone: (S?.drag ?? 0) > 0.001 ? "caution" : "ok",
+      },
+    ];
+    let x = lx;
+    y += 6;
+    for (const f of facts) {
+      const nx = K.chip(g, f.text, x, y + 10, f.tone, false, 16) + 8;
+      if (nx > lx + lw) {
+        x = lx;
+        y += 30;
+        K.chip(g, f.text, x, y + 10, f.tone, false, 16);
+        x = lx + K.width(g, f.text, 16) + 24;
+      } else x = nx;
+    }
+    // (the last hits)
+    if (wide && S?.log.length) {
+      y += 40;
+      K.table(
+        g,
+        lx,
+        y,
+        lw,
+        [
+          { head: "HIT", w: 0.3 },
+          { head: "BY", w: 0.3 },
+          { head: "SHARE", w: 0.2, align: "right" },
+          { head: "AGO", w: 0.2, align: "right" },
+        ],
+        S.log.map((h) => [
+          { t: h.zone.toUpperCase(), tone: "caution" as const },
+          h.by.toUpperCase(),
+          `${Math.round(h.amount * 100)}%`,
+          `${Math.round(h.ago)} S`,
+        ]),
+        { rowH: 24, maxH: r.y + r.h - y - 6 },
+      );
+    }
   }
 
   /** A decoy's mark (PLAN-RADAR-AAA RD8a): a flare an orange star dying in its last two seconds, chaff a cloud of grey

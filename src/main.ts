@@ -6707,6 +6707,8 @@ async function main() {
         return camera.assignAuto();
       case "assignClear":
         return camera.assignClear();
+      case "extinguish":
+        return camera.extinguish() ? t("Agent discharged") : null;
       case "select":
         return camera.pictureSelect(a.id) || null;
       case "weapon":

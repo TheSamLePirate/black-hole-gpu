@@ -527,6 +527,8 @@ function radarHud(this: CameraController) {
           red: !M.ours,
           atUs: M.target === "own",
           decoyed: M.decoyed,
+          /** (W14c) its seeker: the defence's cue (game/defense.ts) */
+          seeker: M.seeker,
           end: M.end,
           tti: M.tti,
           tx: tp?.x ?? null,

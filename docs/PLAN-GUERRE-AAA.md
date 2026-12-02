@@ -7,7 +7,7 @@ moteur détruit, incarner un autre avion de la formation par la roue) ; gestion 
 guerre (cargo, ravitailleur, bombardier) ; dégâts (mitrailleuse, surfaces perdues, feu moteur) ; éjection du F-35 ; tout
 en réseau ; de super e2e pour confirmer. »
 
-**Statut : plan écrit le 1ᵉʳ déc., W1 en cours.**
+**Statut : plan écrit le 1ᵉʳ déc. ; W1–W13e faits ; W14 (écrans pro) en cours (2 déc.).**
 **Mode de travail : normal** (Sam, 1ᵉʳ déc.) : chaque lot vérifié au fil de l'eau (unitaires, e2e ciblé, captures montrées).
 
 ## 1. Décisions de Sam (1ᵉʳ déc. 2026)
@@ -91,6 +91,22 @@ Chaque lot (mode normal) : tests unitaires du code touché, `tsc`, Biome, `check
 | **W11d — Les outils de l'éditeur** (demande de Sam, 2 déc.) | « Dans l'éditeur de mission, tous les outils nécessaires pour prévisualiser, planifier, mesurer, placer des objets… afin de pouvoir facilement créer des missions » : règle (distance WGS84, cap, temps de vol à une vitesse), recherche de lieux et d'aérodromes, placement accroché aux routes de guerre, terrains et porte-avions, annuler/refaire, dupliquer, chronologie des déclencheurs et apparitions, aperçu animé des trajectoires (unités sur leurs routes et plans de vol dans le temps), aperçu dans le jeu (caméra sur un lieu, une unité) | e2e : une mission créée avec ces outils, mesures vérifiées |
 | **W12 — Gros e2e de guerre** | Campagne : porte-avions → frappes Alpes → dogfight → appontage ; interception A320 ; ravitaillement ; éjection ; réseau | captures, chiffres, coûts |
 | **W13 — Écrans du cockpit F-35 et caméra infrarouge** (demande de Sam, 2 déc.) | Améliorer les écrans du PCD et y ajouter toutes les fonctions utiles ; la caméra infrarouge (EOTS) : suit les cibles, zoom, orientable à la main, bonne qualité. **D'abord une analyse** (qualité et performances : ce qui existe — `f35/pcd.ts`, PLAN-CAPTEURS S0–S9 —, les options de rendu de la vue secondaire et leur coût mesuré), soumise à Sam avant l'implémentation | analyse chiffrée ; e2e cockpit : chaque page, la caméra sur une cible qui bouge, captures ; coût mesuré |
+
+## 4 ter. W14 — les écrans du F-35, interface pro (décision de Sam, 2 déc. 2026)
+
+Sam, après W13e : « Ok, fais tout ça, AAA, interface PRO, cohérente, high tech » — les six pistes proposées, mode normal (chaque lot
+vérifié, e2e sur kerr-mini, captures montrées).
+
+| Lot | Contenu | Preuve |
+|---|---|---|
+| **W14a — Le langage commun du PCD** | `f35/pcd-kit.ts` : un en-tête de page (titre, état en pastille, données à droite), pastilles d'état par gravité (vert, cyan, ambre, rouge), champs étiquetés, tableaux à lignes touchables, barres, cadres à coins ; appliqué aux pages W13–W14 ; l'alerte missile visible sur le bandeau du haut, quelle que soit la page | unitaires ; captures de toutes les pages |
+| **W14b — La fusion des capteurs (TRK)** | une page des pistes fusionnées : une ligne par objet, ses sources (radar, liaison, DAS, EOTS, TCAS, AIS, briefing), son état et son âge, une qualité, l'identité ; filtres ; un toucher sélectionne (la sélection unique) | e2e |
+| **W14c — La défense** | DAS et RWR : pour chaque missile sur nous, sa manœuvre (missile infrarouge : virage dans le missile et leurres ; radar : faisceau — le cap perpendiculaire le plus proche — et paillettes), son temps d'impact ; la flèche du cap à prendre sur l'écran | e2e : un SA-11 tiré, la manœuvre proposée |
+| **W14d — Les systèmes (SYS)** | la silhouette du F-35 par zones de dégâts (W4), feu moteur, fuite, train, ce qui reste (poussée, autorité, facteur de charge) ; l'extincteur | e2e : dégâts infligés, page lue |
+| **W14e — La planification d'attaque** | sur l'ATK et TEAM : un temps sur cible (TOT) commun, chaque membre réglé pour y être (vitesse des F-35 IA), son avance ou retard ; le point de largage et le temps jusqu'à lui (TTR) | e2e : deux ailiers à leur TOT |
+| **W14f — Le SPI partagé** | le point d'intérêt capteur (le point de l'EOTS, la sélection) envoyé à l'équipe par la liaison ; chacun le voit sur TSD, ATK, TEAM et peut y asservir son EOTS (touche SPI) — pas de flux vidéo : chaque avion regarde le point avec son propre capteur | e2e deux pages |
+| **W14g — Le PCD sans souris** | le manche et la manette : choisir le portail (F16, « castle »), la page suivante (F17), le curseur TDC posé sur ce portail sans le regarder ; touches à lier aux boutons d'un HOTAS | e2e : tout fait par les touches |
+| **W14h — L'EOTS au regard, à travers l'avion** (Sam, 2 déc.) | « pour l'EOTS en mode TV, un mode suivi du regard caméra : faire bouger la caméra dans la direction du regard, et ainsi voir à travers notre propre avion » : la ligne de visée asservie au regard du pilote (le casque) ; la voie TV montre alors le dehors sans la cellule ni le cockpit (comme le DAS du F-35 dans le casque) | e2e : regard vers le bas à travers le plancher, la vidéo sans le cockpit |
 
 ## 4 bis. Journal des lots
 
@@ -433,6 +449,16 @@ Chaque lot (mode normal) : tests unitaires du code touché, `tsc`, Biome, `check
   sélectionné chez lui ; AUTO ; clic réel sur la carte tactique, fiche, → Trois), `war-pcd-pages` revert. **Limites** : un joueur
   n'est pas piloté (informé seulement) ; les F-35 IA n'ont que deux bombes, puis rejoignent ; la fiche de la carte tactique déborde un
   peu en bas dans le petit panneau ; coût non mesuré (`teamMembers` lu à chaque lecture du PCD et de la carte).
+
+- **W14a–W14d (2 déc.)** — le langage commun (`f35/pcd-kit.ts` : en-têtes, pastilles par gravité, champs, tableaux à lignes
+  touchables, barres, cadres à coins ; appliqué à ATK, RWR, DAS, LINK, TEAM et aux pages nouvelles ; le missile sur nous au bandeau du
+  haut quelle que soit la page, avec sa manœuvre) ; **TRK** (la fusion : sources, état, âge, qualité — `f35/fusion.ts` —, une ligne
+  touchée sélectionne) ; **la défense** (`game/defense.ts` : BREAK et leurres contre un infrarouge, BEAM et paillettes contre un radar ;
+  sur le DAS, la RWR, le bandeau ; la flèche du cap ; l'autodirecteur transmis par `radarHud`) ; **SYS** (zones de dégâts, feu, ce qui
+  reste en barres, derniers coups, EXT). Vérifié : unitaires (`pcd`, `war-rwr-attack` : qualité, défense) ; e2e `war-pcd-pro` vert sur
+  kerr-mini (25 pistes, une ligne touchée sélectionne ; tir du SA-11 : « BEAM R 090 · CHAFF » ; SYS : aile et moteur touchés, feu, EXT).
+  **Limites** : les pages anciennes (TSD, FCR, AP…) n'ont pas encore l'en-tête commun ; la qualité de piste est une pondération
+  simple ; coût du PCD non remesuré.
 
 ## 5. Risques et limites connus
 

@@ -75,3 +75,34 @@ test("the JDAM's solution: guided onto an aim within reach, its time of fall; it
   // (behind the craft: out of reach whatever the range)
   expect(jdamReach(P, [0, -5000, 0], gz)).toEqual({ rMin: null, rMax: null });
 });
+
+test("the fusion's quality: more sensors and fresher, better; a carried-on track loses it with its age; the datalink alone capped", async () => {
+  const { trackQuality, sourcesOf } = await import("../src/f35/fusion");
+  const { SENSOR } = await import("../src/radar/picture");
+  const radar = trackQuality(SENSOR.RADAR, "firm", 0);
+  const fused = trackQuality(SENSOR.RADAR | SENSOR.EOTS | SENSOR.DATALINK, "firm", 0);
+  expect(fused).toBeGreaterThan(radar);
+  expect(fused).toBe(100);
+  expect(trackQuality(SENSOR.RADAR, "coast", 20)).toBeLessThan(trackQuality(SENSOR.RADAR, "coast", 2));
+  expect(trackQuality(SENSOR.DATALINK | SENSOR.TCAS | SENSOR.BRIEF, "datalink", null)).toBeLessThanOrEqual(60);
+  expect(sourcesOf(SENSOR.RADAR | SENSOR.DAS | SENSOR.AIS)).toEqual(["R", "DAS", "AIS"]);
+});
+
+test("the defence: break into an infrared missile with flares; the beam nearer our heading with chaff against a radar one", async () => {
+  const { defenseCue } = await import("../src/game/defense");
+  const D = Math.PI / 180;
+  // (heading north; an R-73 at 4 o'clock: break right, towards it, flares)
+  const ir = defenseCue(120 * D, "ir", 0);
+  expect(ir.kind).toBe("break");
+  expect(ir.turn).toBe("R");
+  expect(Math.round(ir.hdg / D)).toBe(120);
+  expect(ir.text).toBe("BREAK R 120 · FLARES");
+  // (an SA-11 dead ahead from 010: the beams 100 and 280 — the nearer to 030 is 100, right; chaff)
+  const rd = defenseCue(10 * D, "radar", 30 * D);
+  expect(Math.round(rd.hdg / D)).toBe(100);
+  expect(rd.turn).toBe("R");
+  expect(rd.cm).toBe("chaff");
+  const rl = defenseCue(10 * D, "radar", 300 * D);
+  expect(Math.round(rl.hdg / D)).toBe(280);
+  expect(rl.turn).toBe("L");
+});

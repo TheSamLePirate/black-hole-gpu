@@ -194,6 +194,49 @@ export function pcdData(
           colour: T.colour,
         };
       }),
+    // (W14d — the damage by zones and what it leaves: the SYS page's)
+    sys: (() => {
+      const Dm = c.craftDamage;
+      if (!Dm) return null;
+      const F = c.damageFx();
+      return {
+        hp: { ...Dm.hp },
+        fire: Dm.eng[0].fire !== null,
+        out: Dm.eng[0].out,
+        bottles: Dm.bottles,
+        thrust: F.thrust,
+        auth: [...F.auth] as [number, number, number],
+        gScale: F.gScale,
+        liftL: F.liftLossL,
+        liftR: F.liftLossR,
+        drag: F.dragCd,
+        leak: F.leak,
+        gearJammed: F.gearJammed,
+        log: Dm.log
+          .slice(-6)
+          .reverse()
+          .map((h) => ({ zone: h.zone, amount: h.amount, by: h.by, ago: Math.max(0, Dm.t - h.t) })),
+      };
+    })(),
+    // (W14b — the fused tracks: every object a sensor of ours holds, its sources and freshness)
+    fused: (c.picture?.tracks ?? [])
+      .filter((T) => T.sensors !== 0 && T.state !== "truth" && T.kind !== "flare" && T.kind !== "chaff" && T.kind !== "missile")
+      .slice(0, 80)
+      .map((T) => ({
+        id: T.id,
+        name: T.name,
+        type: T.type,
+        kind: T.kind,
+        iff: T.iff,
+        side: T.side,
+        sensors: T.sensors,
+        state: T.state,
+        age: T.seenAt === null ? null : Math.max(0, c.picture!.t - T.seenAt),
+        r: [T.r[0], T.r[1], T.r[2]] as [number, number, number],
+        v: [T.v[0], T.v[1], T.v[2]] as [number, number, number],
+        selected: T.selected,
+        locked: T.locked,
+      })),
     // (W13e — the team and the targets given; the one a leader gave us)
     team: c.teamMembers().map((m) => {
       const T = m.r;
