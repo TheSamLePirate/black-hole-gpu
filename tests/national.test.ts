@@ -1,8 +1,20 @@
 import { expect, test } from "bun:test";
-import { IGN, NATIONAL, NATIONAL_BOX, nationalBoxNear, ORTHO_FIT, orthoColour, MAPTERHORN_EUROPE, USA } from "../src/system/earth-tiles";
+import {
+  IGN,
+  LUX,
+  MAPTERHORN_EUROPE,
+  NATIONAL,
+  NATIONAL_BOX,
+  nationalBoxNear,
+  ORTHO_FIT,
+  orthoColour,
+  USA,
+} from "../src/system/earth-tiles";
 import { inIgnBox } from "../src/system/ign-canopy";
 import {
   insideOutline,
+  LUX_FIT,
+  luxOrthoUrl,
   SWISS_FIT,
   SWISSTOPO,
   sourceAt,
@@ -171,6 +183,19 @@ test("SWISSIMAGE: its WMTS in Web Mercator; its colours fitted as the IGN's, nea
       b = orthoColour(r!, g!, bl!, ORTHO_FIT);
     for (let c = 0; c < 3; c++) expect(Math.abs(a[c]! - b[c]!)).toBeLessThan(12);
   }
+});
+
+test("ACT Luxembourg ortho_latest: WMTS in Web Mercator, colours fitted near IGN/EOX (LU-1)", () => {
+  expect(luxOrthoUrl(18, 135539, 89552)).toBe(
+    "https://wmts1.geoportail.lu/opendata/wmts/ortho_latest/GLOBAL_WEBMERCATOR_4_V3/18/135539/89552.jpeg",
+  );
+  expect(LUX.orthoUrl).toBe(luxOrthoUrl);
+  expect(LUX.fit).toBe(LUX_FIT);
+  expect(LUX.orthoZ1).toBe(18);
+  const [wr, wg, wb] = orthoColour(255, 255, 255, LUX_FIT);
+  expect(wr).toBeGreaterThan(220);
+  expect(wg).toBeGreaterThan(220);
+  expect(wb).toBeGreaterThan(220);
 });
 
 test("the USGS imagery's colours: its table per channel brings its typical ground to EOX's (usa-colour.ts)", async () => {

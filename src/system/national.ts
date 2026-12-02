@@ -97,6 +97,13 @@ export function sourcesBox(sources: readonly NationalSource[]): NationalSource["
 export const SWISS_FIT: OrthoFit = { tone: [0.8672, 1.4726], chroma: [0.7599, 1.1007, 0.3565] };
 export const swissimageUrl = (z: number, x: number, y: number) =>
   `https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.swissimage/default/current/3857/${z}/${x}/${y}.jpeg`;
+
+// ---- ACT Luxembourg (PLAN-LUXEMBOURG-AAA LU-1): ortho_latest (summer 2025, 10 cm, CC0) through its WMTS in Web Mercator
+/** ACT ortho_latest fitted on twelve interior Luxembourg z 14 tiles (old town, Kirchberg, Moselle, Éislek, Mullerthal,
+ *  Haute-Sûre, Minett, ELLX, Gutland, Grünewald, Vianden, Clervaux) against ORTHO_FIT-graded Lorraine (IGN) & EOX */
+export const LUX_FIT: OrthoFit = { tone: [0.78, 1.85], chroma: [0.7884, 1.1126, 0.508] };
+export const luxOrthoUrl = (z: number, x: number, y: number) =>
+  `https://wmts1.geoportail.lu/opendata/wmts/ortho_latest/GLOBAL_WEBMERCATOR_4_V3/${z}/${x}/${y}.jpeg`;
 export const swissTerrainUrl = (g: number, x: number, y: number) =>
   `https://3d.geo.admin.ch/ch.swisstopo.terrain.3d/v1/20250101/${g}/${x}/${y}.terrain?v=1.43646.0`;
 /** the terrain's finest level (its meshes' spacing ~1.9 m in the Alps at 16, 0.7 m at 18) */

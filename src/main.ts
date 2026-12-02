@@ -9629,6 +9629,11 @@ async function main() {
     creditLink(t("free geodata"), "https://www.swisstopo.admin.ch/en/terms-of-use-free-geodata-and-geoservices"),
   );
   document.body.append(swissCredit);
+  // (ACT Luxembourg's — PLAN-LUXEMBOURG-AAA LU-1)
+  const luxCredit = Object.assign(document.createElement("div"), { className: "scenery-credit ortho-credit", hidden: true });
+  luxCredit.dataset.testid = "lux-credit";
+  luxCredit.append(t("Orthophoto © ACT Luxembourg (CC0) · "), creditLink("data.public.lu", "https://data.public.lu/"));
+  document.body.append(luxCredit);
   // (the USA's — lot D —: the National Map's imagery, 3DEP's relief through Mapterhorn)
   const usaCredit = Object.assign(document.createElement("div"), { className: "scenery-credit ortho-credit", hidden: true });
   usaCredit.dataset.testid = "usa-credit";
@@ -10653,10 +10658,11 @@ async function main() {
     if (orthoCredit.hidden !== hideOrthoCredit) orthoCredit.hidden = hideOrthoCredit;
     const hideSwissCredit = !nationalDrawn || renderer.earthTiles.nationalAt !== "swisstopo";
     if (swissCredit.hidden !== hideSwissCredit) swissCredit.hidden = hideSwissCredit;
+    const hideLuxCredit = !nationalDrawn || renderer.earthTiles.nationalAt !== "lux";
+    if (luxCredit.hidden !== hideLuxCredit) luxCredit.hidden = hideLuxCredit;
     const hideUsaCredit = !nationalDrawn || renderer.earthTiles.nationalAt !== "usa";
     if (usaCredit.hidden !== hideUsaCredit) usaCredit.hidden = hideUsaCredit;
-    const hideMapterhornCredit =
-      renderer.earthTiles.finest <= ZG1 || (renderer.earthTiles.nationalAt !== "mapterhorn" && renderer.earthTiles.nationalAt !== "lux");
+    const hideMapterhornCredit = renderer.earthTiles.finest <= ZG1 || renderer.earthTiles.nationalAt !== "mapterhorn";
     if (mapterhornCredit.hidden !== hideMapterhornCredit) mapterhornCredit.hidden = hideMapterhornCredit;
     const hideAerosolCredit = renderer.aerosolSource !== "cams";
     if (aerosolCredit.hidden !== hideAerosolCredit) aerosolCredit.hidden = hideAerosolCredit;
