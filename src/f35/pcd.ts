@@ -22,6 +22,10 @@ export type PcdPage =
   | "FCR"
   | "SMS"
   | "EOTS"
+  | "ATK"
+  | "RWR"
+  | "DAS"
+  | "LINK"
   | "AP"
   | "MSN"
   | "FCS"
@@ -38,6 +42,10 @@ export const PCD_PAGES: PcdPage[] = [
   "FCR",
   "SMS",
   "EOTS",
+  "ATK",
+  "RWR",
+  "DAS",
+  "LINK",
   "AP",
   "MSN",
   "FCS",
@@ -56,6 +64,8 @@ export type PcdAction =
   | { kind: "weapon"; w: "aim120" | "aim9x" | "jdam" | "jsm" }
   /** (W13a) the EOTS's point designated on the ground (WGS84; its height over the sea): the JDAM's aim when nothing is locked */
   | { kind: "eotsPoint"; lat: number; lon: number; h: number }
+  /** (W13d) the EOTS's point let go (the JDAM back on the lock or the fall point) */
+  | { kind: "eotsClear" }
   | { kind: "radar"; mode: "RWS" | "TWS" | "STT" }
   | { kind: "lock" }
   /** a track touched on the TSD or the FCR: selected (a second touch locks it — PLAN-RADAR-AAA RD9) */
@@ -240,6 +250,31 @@ export interface PcdData {
     }[];
     lock: { name: string; iff: string; range: number; closure: number; alt: number; hdg: number; gs: number } | null;
   } | null;
+  /** (W13d) the radar warning receiver (game/rwr.ts): the radars lighting us, the gravest first — a launch, a track, a search —,
+   *  heading up as the radar's contacts [m]; null: no fight (nothing heard) */
+  rwr?: PcdEmitter[] | null;
+  /** (W13d) the air-to-ground attack (f35/attack-data.ts): asked only while the ATK page is drawn (its falls cost a millisecond or two) */
+  attack?: () => PcdAttack | null;
+  /** (W13d) the datalink's picture (Link 16, the flight's MADL): what it carries — the flight's members and the other players (their own
+   *  places), the tracks they share —, east, north of us [m]; their way [rad, true] (null: unknown), speed over the ground [m/s] */
+  link?: {
+    id: string;
+    name: string;
+    type: string;
+    iff: string;
+    side: string;
+    kind: string;
+    e: number;
+    n: number;
+    dz: number;
+    hdg: number | null;
+    gs: number;
+    /** our radar holds it too (fused) */
+    fused: boolean;
+    /** a member's own place (wng:, rwg:, net:): it reports itself */
+    own: boolean;
+    colour?: string;
+  }[];
   /** the weapons (controller/combat.ts): a fight running, the weapon chosen, the stores left (null: no fight yet) */
   arms?: {
     live: boolean;
@@ -248,6 +283,52 @@ export interface PcdData {
     /** the gun's rounds when full */
     gunFull: number;
   } | null;
+}
+
+/** (W13d) An emitter on the RWR (game/rwr.ts RwrEmitter). */
+export interface PcdEmitter {
+  sym: string;
+  name: string;
+  cls: "air" | "sam" | "ship" | "aaa";
+  mode: "search" | "track" | "launch";
+  x: number;
+  y: number;
+  range: number;
+  brg: number;
+  lethal: number;
+}
+
+/** (W13d) The ATK page's attack (f35/attack-data.ts): heading up (x right, y ahead [m]). */
+export interface PcdAttack {
+  weapon: string;
+  live: boolean;
+  stores: { jdam: number; jsm: number };
+  /** the aim: the lock (a ground unit, a ship), the EOTS's point, none (the fall point's: ccip); its range [m], true bearing [rad], height
+   *  against ours [m] */
+  aim: {
+    src: "lock" | "eots" | "ccip";
+    name: string;
+    x: number;
+    y: number;
+    lat: number;
+    lon: number;
+    range: number;
+    brg: number;
+    dz: number;
+  } | null;
+  /** where a bomb released now would fall unguided */
+  fall: { x: number; y: number; lat: number; lon: number; range: number } | null;
+  /** a GBU-32 released now on the aim: its time of fall [s], how far from the aim it lands [m], in reach */
+  sol: { tof: number; miss: number; inReach: boolean } | null;
+  /** its reach along the line to the aim [m] (null: none) */
+  reach: { rMin: number | null; rMax: number | null } | null;
+  /** the fight's ground units and ships (alive, or wrecks of the last 30 s), what they can shoot us from [m] (0: nothing) */
+  targets: { x: number; y: number; lat: number; lon: number; name: string; kind: string; alive: boolean; locked: boolean; reach: number }[];
+  /** the bombs falling: where, their aim, their time to go [s] */
+  bombs: { x: number; y: number; lat: number; lon: number; ax: number; ay: number; tti: number }[];
+  craters: { x: number; y: number; lat: number; lon: number; age: number }[];
+  /** the convoys' roads (WGS84) */
+  roads: { lat: number; lon: number }[][];
 }
 
 const C = {
@@ -307,7 +388,7 @@ interface PcdKey {
   act?: () => string | null;
 }
 /** the pages drawn over a whole wide portal (maps); the others keep a portal's width, centred */
-const WIDE: ReadonlySet<PcdPage> = new Set(["TSD", "FCR", "EOTS", "OBC"]);
+const WIDE: ReadonlySet<PcdPage> = new Set(["TSD", "FCR", "EOTS", "ATK", "RWR", "DAS", "LINK", "OBC"]);
 const TOP_STRIP: PcdRect = { x: 0, y: 0, w: PCD_W, h: TOP };
 const BOTTOM_STRIP: PcdRect = { x: NOTCH[0], y: PORTAL_END, w: NOTCH[1] - NOTCH[0], h: PCD_H - PORTAL_END };
 /** the data read every PERIOD [ms]; each part redrawn at its own pace (what moves fast often, the rest less) — in
@@ -320,6 +401,10 @@ const PAGE_PERIOD: Record<PcdPage, number> = {
   FCR: 100,
   SMS: 250,
   EOTS: 100,
+  ATK: 250,
+  RWR: 100,
+  DAS: 100,
+  LINK: 250,
   AP: 200,
   MSN: 500,
   FCS: 100,
@@ -332,6 +417,9 @@ const PAGE_PERIOD: Record<PcdPage, number> = {
   ICAWS: 250,
   OBC: 100,
 };
+/** (W13d) The ATK page's layers, each shown or hidden by its button (Sam: « avec des toggles pour ce qu'on veut voir »). */
+export const ATK_LAYERS = ["RELIEF", "FIELDS", "ROADS", "UNITS", "AIR", "THREAT", "WPN", "EOTS", "TRAIL", "NAMES"] as const;
+export type AtkLayer = (typeof ATK_LAYERS)[number];
 const FONT = `"Eurostile", "DIN Alternate", "Arial Narrow", sans-serif`;
 const RANGES = [5, 10, 20, 40, 80, 160];
 /** the TSD's relief: its cells across, the time it may take a frame [ms] (built a few rows at a time) */
@@ -357,6 +445,12 @@ export class Pcd {
   act: ((a: PcdAction) => string | null) | null = null;
   /** the radar page's range [km, or NM] */
   fcrRange = 80;
+  /** (W13d) the RWR's search radars shown (off: the tracks and launches alone); the DAS page's aircraft shown; the LINK page's range [km, or
+   *  NM], only the members' own places */
+  rwrSearch = true;
+  dasAir = true;
+  linkRange = 80;
+  linkOwn = false;
   /** the autopilot's values just selected and when [ms]: the next − or + steps from them, they are shown, while the
    *  craft's own catch up (1.5 s — as the crew's MCP) */
   private sel: { spd?: number; hdg?: number; alt?: number; at: number } = { at: -Infinity };
@@ -432,6 +526,39 @@ export class Pcd {
   /** the TSD's relief shown (north up, centred at lat, lon, ±half [m]) and the one being built (its rows so far) */
   private relief: { canvas: OffscreenCanvas; lat: number; lon: number; half: number; key: string } | null = null;
   private reliefJob: { im: ImageData; row: number; lat: number; lon: number; half: number; alt: number; key: string } | null = null;
+  /** (W13d) the ATK page's own relief (its range is its own), built the same way */
+  private atkRelief: { canvas: OffscreenCanvas; lat: number; lon: number; half: number; key: string } | null = null;
+  private atkReliefJob: { im: ImageData; row: number; lat: number; lon: number; half: number; alt: number; key: string } | null = null;
+  /** (W13d) the ATK page's range [km, or NM; 0: automatic — the aim and the fall point in it], the last automatic one */
+  atkRange = 0;
+  private atkAuto = 20;
+  /** (W13d) the ATK map's layers shown */
+  atkShow: Record<AtkLayer, boolean> = Object.fromEntries(ATK_LAYERS.map((k) => [k, true])) as Record<AtkLayer, boolean>;
+  /** (W13d) an ATK layer shown or hidden (`on` undefined: turned over); what to say. Its portals drawn at once. */
+  atkToggle(layer: AtkLayer, on?: boolean): string {
+    this.atkShow[layer] = on ?? !this.atkShow[layer];
+    this.redrawPage("ATK");
+    return `${layer} ${this.atkShow[layer] ? "ON" : "OFF"}`;
+  }
+  /** (W13d) the ATK's range a step out (+1) or in (−1), from the automatic one; 0: automatic again */
+  atkZoom(s: number): string {
+    if (s === 0) this.atkRange = 0;
+    else {
+      const j = Math.max(0, RANGES.indexOf(this.atkRange || this.atkAuto));
+      this.atkRange = RANGES[Math.min(Math.max(j + Math.sign(s), 0), RANGES.length - 1)]!;
+    }
+    this.redrawPage("ATK");
+    return this.atkRange ? `ATK ${this.atkRange}` : "ATK AUTO";
+  }
+  /** the portals showing a page drawn at once */
+  private redrawPage(page: PcdPage) {
+    const now = performance.now();
+    for (const P of this.portals())
+      if (this.pages[P.slot] === page) {
+        this.forced.add(P.key);
+        this.lastChange = { rect: P.region, at: now };
+      }
+  }
   /** each side (left, right) shown as two portals or as one */
   halves: ("split" | "full")[] = ["split", "split"];
   /** the slot whose page menu is open (null: none) */
@@ -642,6 +769,12 @@ export class Pcd {
       } else if (page === "EOTS") {
         // (a notch up: closer — as the TSD's range shrinks; 0 only asks whether the wheel is over a page that takes it)
         said = s === 0 ? "EOTS" : this.eotsZoom(-s);
+      } else if (page === "ATK") {
+        said = s === 0 ? "ATK" : this.atkZoom(s);
+      } else if (page === "LINK") {
+        const j = Math.max(0, RANGES.indexOf(this.linkRange));
+        this.linkRange = RANGES[Math.min(Math.max(j + s, 0), RANGES.length - 1)]!;
+        said = `LINK ${this.linkRange}`;
       } else if (page === "FCR") {
         const j = Math.max(0, FCR_RANGES.indexOf(this.fcrRange));
         this.fcrRange = FCR_RANGES[Math.min(Math.max(j + s, 0), FCR_RANGES.length - 1)]!;
@@ -654,6 +787,155 @@ export class Pcd {
       return said;
     }
     return null;
+  }
+
+  /** (W13d) A page's keys (their labels as drawn, whether they do anything, lit) — TARS's, the crew's. */
+  keyList(page: PcdPage): { label: string; on: boolean; active: boolean }[] {
+    return this.keys(page).map((K) => ({ label: K.label, on: !!K.on, active: !!K.act }));
+  }
+
+  /** (W13d) A page's key pressed by its label (TARS, the crew — the same act as a touch on it): what it did. Its portals drawn at once. */
+  press(page: PcdPage, label: string): string | null {
+    const keys = this.keys(page);
+    const norm = (t: string) => t.toUpperCase().replace(/[−-]/g, "-").replace(/\s+/g, " ").trim();
+    const want = norm(label);
+    // (the ATK map's layers: by their names too)
+    const ly = page === "ATK" ? ATK_LAYERS.find((k) => k === want) : undefined;
+    if (ly) return this.atkToggle(ly);
+    const K = keys.find((k) => norm(k.label) === want) ?? keys.find((k) => k.act && norm(k.label).startsWith(want));
+    if (!K?.act)
+      throw new Error(
+        `no key "${label}" on ${page} — its keys: ${
+          keys
+            .filter((k) => k.act)
+            .map((k) => k.label)
+            .join(", ") || "none"
+        }`,
+      );
+    const said = K.act();
+    const now = performance.now();
+    for (const P of this.portals())
+      if (this.pages[P.slot] === page) {
+        this.forced.add(P.key);
+        this.lastChange = { rect: P.region, at: now };
+      }
+    return said;
+  }
+
+  /** (W13d) What a page shows, as data (TARS, the crew: « what does the RWR say? ») — SI units named, bearings true [°]; from the readings
+   *  last drawn (null: none yet — the cockpit never seen). */
+  read(page: PcdPage): unknown {
+    const d = this.data;
+    if (!d) return null;
+    const deg = (rad: number) => Math.round((((rad / D) % 360) + 360) % 360) % 360;
+    const km = (m: number) => Math.round(m / 100) / 10;
+    const rel = (x: number, y: number) => ({ bearingDeg: deg(d.heading + Math.atan2(x, y)), rangeKm: km(Math.hypot(x, y)) });
+    switch (page) {
+      case "RWR": {
+        const E = d.rwr;
+        if (!E) return { state: "no fight", emitters: [] };
+        return {
+          state: E[0]?.mode === "launch" ? "LAUNCH" : E[0]?.mode === "track" ? "LOCK" : E.length ? "SEARCH" : "CLEAR",
+          emitters: E.map((e) => ({
+            symbol: e.sym,
+            name: e.name,
+            kind: e.cls,
+            mode: e.mode,
+            ...rel(e.x, e.y),
+            insideItsReach: e.range < e.lethal,
+          })),
+        };
+      }
+      case "DAS": {
+        const at = (d.msls ?? []).filter((m) => m.atUs && !m.end);
+        return {
+          missilesAtUs: at.map((m) => {
+            const az = Math.atan2(m.x, m.y);
+            return {
+              clock: ((Math.round(((az / (2 * Math.PI)) * 12 + 12) % 12) + 11) % 12) + 1,
+              ...rel(m.x, m.y),
+              ttiS: m.tti === null ? null : Math.ceil(m.tti),
+              decoyed: m.decoyed,
+              defend: `break ${az >= 0 ? "right" : "left"}, flares`,
+            };
+          }),
+          missilesInFlight: (d.msls ?? []).filter((m) => !m.end).length,
+          aircraftHeld: (d.das ?? []).length,
+          flares: (d.decoys ?? []).filter((q) => q.kind === "flare").length,
+        };
+      }
+      case "ATK": {
+        const A = d.attack?.() ?? null;
+        if (!A) return { state: "no fight" };
+        return {
+          weapon: A.weapon,
+          left: A.weapon === "jsm" ? A.stores.jsm : A.stores.jdam,
+          armed: A.live,
+          aim: A.aim
+            ? { source: A.aim.src, name: A.aim.name, ...rel(A.aim.x, A.aim.y), offNoseDeg: Math.round(Math.atan2(A.aim.x, A.aim.y) / D) }
+            : null,
+          inRange: !!A.sol?.inReach,
+          timeOfFallS: A.sol ? Math.round(A.sol.tof) : null,
+          missM: A.sol ? Math.round(A.sol.miss) : null,
+          reachKm: A.reach
+            ? { min: A.reach.rMin === null ? null : km(A.reach.rMin), max: A.reach.rMax === null ? null : km(A.reach.rMax) }
+            : null,
+          fallPoint: A.fall ? rel(A.fall.x, A.fall.y) : null,
+          bombsFalling: A.bombs.map((b) => ({ ttiS: Math.ceil(b.tti) })),
+          groundUnits: A.targets.filter((t) => t.alive).map((t) => ({ name: t.name, kind: t.kind, locked: t.locked, ...rel(t.x, t.y) })),
+          craters: A.craters.length,
+          layers: { ...this.atkShow },
+          rangeUnits: this.atkRange || this.atkAuto,
+          rangeAuto: !this.atkRange,
+        };
+      }
+      case "LINK":
+        return {
+          tracks: (d.link ?? []).map((T) => ({
+            id: T.id,
+            name: T.name,
+            type: T.type,
+            iff: T.iff,
+            source: T.own ? "own report" : T.fused ? "datalink + our radar" : "datalink",
+            bearingDeg: deg(Math.atan2(T.e, T.n)),
+            rangeKm: km(Math.hypot(T.e, T.n)),
+            altM: Math.round(d.alt + T.dz),
+            headingDeg: T.hdg === null ? null : deg(T.hdg),
+            groundSpeedMs: Math.round(T.gs),
+          })),
+        };
+      case "TSD":
+      case "FCR":
+        return {
+          radar: d.fcr ? { mode: d.fcr.mode, lock: d.fcr.lock?.name ?? null } : null,
+          rangeUnits: page === "TSD" ? this.range : this.fcrRange,
+          tracks: (d.tracks ?? []).slice(0, 40).map((T) => ({
+            id: T.id,
+            name: T.name,
+            iff: T.iff,
+            air: T.air,
+            locked: T.locked,
+            selected: !!T.selected,
+            source: T.datalink ? "datalink" : "radar",
+            bearingDeg: deg(Math.atan2(T.e, T.n)),
+            rangeKm: km(Math.hypot(T.e, T.n)),
+          })),
+        };
+      case "SMS":
+        return d.arms ?? { state: "no fight" };
+      case "EOTS":
+        return { ...this.eots, mode: this.eotsMode() };
+      case "ICAWS":
+        return { alerts: d.alerts, damagePct: d.damage === undefined ? null : Math.round(d.damage * 100) };
+      case "MSN":
+        return d.msn ?? { state: "no mission" };
+      case "FUEL":
+        return { fuelKg: Math.round(d.fuel), fullKg: d.fuelFull, bingoKg: d.bingo };
+      case "AP":
+        return { ap: d.ap, mode: d.apMode ?? null, route: d.route ? { active: d.route.active, lnav: d.route.l, vnav: d.route.v } : null };
+      default:
+        return { page, shown: this.pages.includes(page) };
+    }
   }
 
   /** A page's keys at its portal's foot. */
@@ -717,10 +999,62 @@ export class Pcd {
               if (E.point) {
                 E.point = null;
                 E.slave = true;
+                // (the JDAM's aim let go with it — W13d: it stayed on the old point)
+                this.act?.({ kind: "eotsClear" });
               } else E.slave = !E.slave;
               return E.slave ? "SLAVE" : "BORE";
             },
           },
+        ];
+      }
+      case "ATK": {
+        const A = this.data?.arms;
+        const E = this.eots;
+        return [
+          ...(["jdam", "jsm"] as const).map((w) => ({
+            label: STORE_NAME[w],
+            on: A?.sel === w,
+            act: () => this.act?.({ kind: "weapon", w }) ?? null,
+          })),
+          { label: "LOCK", act: () => this.act?.({ kind: "lock" }) ?? null },
+          { label: "RNG −", act: () => this.atkZoom(-1) },
+          { label: "RNG +", act: () => this.atkZoom(1) },
+          { label: "AUTO", on: !this.atkRange, act: () => this.atkZoom(0) },
+          {
+            label: "PT CLR",
+            on: !!E.point,
+            act: E.point
+              ? () => {
+                  E.point = null;
+                  E.slave = true;
+                  this.act?.({ kind: "eotsClear" });
+                  return "PT CLR";
+                }
+              : undefined,
+          },
+        ];
+      }
+      case "RWR":
+        return [
+          { label: "SRCH", on: this.rwrSearch, act: () => ((this.rwrSearch = !this.rwrSearch), this.rwrSearch ? "SRCH ON" : "SRCH OFF") },
+          { label: "CM", act: () => this.act?.({ kind: "cm" }) ?? null },
+        ];
+      case "DAS":
+        return [
+          { label: "AIR", on: this.dasAir, act: () => ((this.dasAir = !this.dasAir), this.dasAir ? "AIR ON" : "AIR OFF") },
+          { label: "CM", act: () => this.act?.({ kind: "cm" }) ?? null },
+        ];
+      case "LINK": {
+        const lstep = (s: number) => () => {
+          const j = Math.max(0, RANGES.indexOf(this.linkRange));
+          this.linkRange = RANGES[Math.min(Math.max(j + s, 0), RANGES.length - 1)]!;
+          return `LINK ${this.linkRange}`;
+        };
+        return [
+          { label: "RNG −", act: lstep(-1) },
+          { label: `${this.linkRange} ${this.u.distName}` },
+          { label: "RNG +", act: lstep(1) },
+          { label: "OWN", on: this.linkOwn, act: () => ((this.linkOwn = !this.linkOwn), this.linkOwn ? "OWN ON" : "OWN OFF") },
         ];
       }
       case "SMS": {
@@ -794,9 +1128,9 @@ export class Pcd {
     return { x: f.x + (f.w - w) / 2, y: f.y + HEAD, w, h: f.h - HEAD - foot };
   }
 
-  /** The pages' menu: a button a page, three across. */
+  /** The pages' menu: a button a page, four across. */
   private menuItems(r: PcdRect) {
-    const cols = 3,
+    const cols = 4,
       bw = (r.w - 40) / cols,
       bh = 64;
     return PCD_PAGES.map((page, i) => ({
@@ -819,6 +1153,7 @@ export class Pcd {
     this.u = unitsOf(d.units);
     const shown = (pg: PcdPage) => this.portals().some((P) => this.pages[P.slot] === pg && this.menu !== P.slot);
     if (d.ground && shown("TSD")) this.reliefStep(d, d.ground);
+    if (d.ground && shown("ATK")) this.reliefStep(d, d.ground, "atk");
     if (d.ground && shown("EOTS")) this.ridgeStep(d, d.ground);
     const regions = this.regions();
     // (the designation cursor: its portal drawn each frame — and the one it left, once)
@@ -907,8 +1242,19 @@ export class Pcd {
    * have moved an eighth of its half-width, the range or our altitude changed; built a few rows a frame within
    * RELIEF_BUDGET, the old one shown meanwhile.
    */
-  private reliefStep(d: PcdData, ground: (lat: number, lon: number) => number) {
-    const half = 2 * this.range * this.u.distM;
+  private reliefStep(d: PcdData, ground: (lat: number, lon: number) => number, which: "tsd" | "atk" = "tsd") {
+    const atk = which === "atk";
+    if (atk)
+      [this.relief, this.atkRelief, this.reliefJob, this.atkReliefJob] = [this.atkRelief, this.relief, this.atkReliefJob, this.reliefJob];
+    try {
+      this.reliefBuild(d, ground, (atk ? 1.7 * (this.atkRange || this.atkAuto) : 2 * this.range) * this.u.distM);
+    } finally {
+      if (atk)
+        [this.relief, this.atkRelief, this.reliefJob, this.atkReliefJob] = [this.atkRelief, this.relief, this.atkReliefJob, this.reliefJob];
+    }
+  }
+
+  private reliefBuild(d: PcdData, ground: (lat: number, lon: number) => number, half: number) {
     const step = half / 8;
     const kLat = Math.round((d.lat * D * EARTH_R) / step) * step;
     const kLon = Math.round((d.lon * D * EARTH_R * Math.cos(d.lat * D)) / step) * step;
@@ -1268,6 +1614,18 @@ export class Pcd {
         case "EOTS":
           this.eotsPage(r, d);
           break;
+        case "ATK":
+          this.atk(r, d);
+          break;
+        case "RWR":
+          this.rwr(r, d);
+          break;
+        case "DAS":
+          this.das(r, d);
+          break;
+        case "LINK":
+          this.link(r, d);
+          break;
         case "AP":
           this.ap(r, d, P.slot);
           break;
@@ -1320,7 +1678,16 @@ export class Pcd {
           g.lineWidth = 2;
           g.strokeRect(x + 6, y0 + 6, kw - 12, FOOT - 14);
         }
-        this.text(K.label, x + kw / 2, y0 + FOOT / 2 - 1, K.on ? C.cyan : K.act ? C.white : C.grey, 22, "center", true);
+        // (seven keys and more in a portal: a smaller face — the ATK's in a half)
+        this.text(
+          K.label,
+          x + kw / 2,
+          y0 + FOOT / 2 - 1,
+          K.on ? C.cyan : K.act ? C.white : C.grey,
+          keys.length > 6 && !P.full ? 17 : 22,
+          "center",
+          true,
+        );
       });
     }
   }
@@ -1335,7 +1702,7 @@ export class Pcd {
       g.strokeStyle = on ? C.cyan : C.frame;
       g.lineWidth = 2;
       g.strokeRect(m.r.x, m.r.y, m.r.w, m.r.h);
-      this.text(m.page, m.r.x + m.r.w / 2, m.r.y + m.r.h / 2, on ? C.cyan : C.white, 26, "center", true);
+      this.text(m.page, m.r.x + m.r.w / 2, m.r.y + m.r.h / 2, on ? C.cyan : C.white, 24, "center", true);
     }
   }
 
@@ -2138,6 +2505,674 @@ export class Pcd {
     // (the flares: hot points the DAS sees all round — PLAN-RADAR-AAA RD8a)
     for (const q of d.decoys ?? []) if (q.kind === "flare" && q.age < 5) dot(q.x, q.y, q.dz, PAL.flare, 3.5);
     this.text("DAS", b.x + 8, b.y + 14, C.grey, 16, "left", true);
+  }
+
+  // ---- W13d: the attack, the radar warning, the DAS, the datalink
+
+  /** A plan view's scope heading up (W13d): its rings, the nose's tick; x right, y ahead [m] to the screen. */
+  private planScope(cx: number, cy: number, R: number, range: number, rings: number[], label: (f: number) => string) {
+    const g = this.g;
+    g.strokeStyle = C.dim;
+    g.lineWidth = 1.5;
+    for (const f of rings) {
+      g.beginPath();
+      g.arc(cx, cy, R * f, 0, 2 * Math.PI);
+      g.stroke();
+      this.text(label(f), cx + R * f * Math.SQRT1_2 + 4, cy + R * f * Math.SQRT1_2 + 4, C.grey, 16);
+    }
+    g.beginPath();
+    for (let a = 0; a < 360; a += 30) {
+      const s = Math.sin(a * D),
+        c = Math.cos(a * D);
+      g.moveTo(cx + s * R * 0.94, cy - c * R * 0.94);
+      g.lineTo(cx + s * R, cy - c * R);
+    }
+    g.stroke();
+    // (the craft at the centre, its nose up)
+    g.strokeStyle = C.white;
+    g.lineWidth = 2.5;
+    g.beginPath();
+    g.moveTo(cx, cy - 12);
+    g.lineTo(cx, cy + 10);
+    g.moveTo(cx - 10, cy);
+    g.lineTo(cx + 10, cy);
+    g.moveTo(cx - 5, cy + 9);
+    g.lineTo(cx + 5, cy + 9);
+    g.stroke();
+    return (x: number, y: number) => ({ px: cx + (x / range) * R, py: cy - (y / range) * R });
+  }
+
+  /** (W13d) the labels drawn on the page being drawn: a new one over another is left out (a group of units, a formation) */
+  private labels: PcdRect[] = [];
+  /** A label beside a symbol, unless it would overlap one already drawn (`force`: the lock's, always). */
+  private label(t: string, x: number, y: number, colour: string, size: number, force = false) {
+    const w = t.length * size * 0.55,
+      box = { x, y: y - size / 2, w, h: size };
+    const hit = this.labels.some((b) => b.x < box.x + box.w && box.x < b.x + b.w && b.y < box.y + box.h && box.y < b.y + b.h);
+    if (hit && !force) return;
+    this.labels.push(box);
+    this.text(t, x, y, colour, size);
+  }
+
+  /** A blink at 2 Hz (a launch's symbol, a missile at us). */
+  private blink() {
+    return Math.floor(performance.now() / 250) % 2 === 0;
+  }
+
+  /** (W13d) The air-to-ground attack (ATK) — Sam: « il faut tout voir sur l'ATK, les pistes, les objets… tout », « avec des toggles pour ce
+   *  qu'on veut voir » —: a map of the ground ahead heading up, each layer shown or hidden by its button (ATK_LAYERS): the relief, the
+   *  airfields and their runways at scale, the convoys' roads, the ground units and ships (the lock ringed, wrecks dim), the aircraft, the
+   *  threats' reach (a site's missile, a gun's rounds), the weapons (the aim and the bomb's reach along the line to it, the fall point, the
+   *  bombs falling to their aim, the missiles, the craters), the EOTS's line of sight and point, the craft's trace and path, the names; its
+   *  range automatic (the aim and the fall point in it) or chosen (RNG −/+, the wheel). Beside: the weapon, the solution released now — in
+   *  range or not, its time of fall, how much closer, where to steer. */
+  private atk(r: PcdRect, d: PcdData) {
+    const g = this.g;
+    const A = d.attack?.() ?? null;
+    const U = this.u;
+    const L = this.atkShow;
+    const jsm = A?.weapon === "jsm";
+    const left = A ? (jsm ? A.stores.jsm : A.stores.jdam) : 0;
+    const aim = A?.aim ?? null;
+    if (A) {
+      this.text(`${jsm ? "JSM" : "GBU-32"} · ${left}`, r.x + 20, r.y + 24, left > 0 ? C.cyan : C.yellow, 28, "left", true);
+      this.text(A.live ? "ARM" : "SAFE", r.x + 200, r.y + 24, A.live ? C.green : C.grey, 24, "left", true);
+    } else this.text("A/G · NO FIGHT", r.x + 20, r.y + 24, C.grey, 26, "left", true);
+    this.text(
+      aim ? `${aim.src === "lock" ? "TGT" : "EOTS PT"}  ${aim.name.slice(0, 16)}` : A ? "CCIP · NO TARGET" : "",
+      r.x + r.w - 20,
+      r.y + 24,
+      aim ? (aim.src === "lock" ? C.red : C.green) : C.grey,
+      22,
+      "right",
+      true,
+    );
+    // the map's frame: the layers' buttons over it, two rows; the craft low in it, heading up
+    const wide = r.w > 700;
+    const pw = wide ? r.w * 0.62 : r.w;
+    const mx = r.x + 6,
+      mw = pw - 12;
+    const bh = 28;
+    const by = r.y + 46;
+    const top = by + 2 * bh + 6,
+      foot = r.y + r.h - (wide ? 8 : 104);
+    const want = Math.max(aim?.range ?? 0, A?.fall?.range ?? 0, 4000) * 1.08;
+    this.atkAuto = RANGES.find((k) => k * U.distM >= want) ?? RANGES.at(-1)!;
+    const rngU = this.atkRange || this.atkAuto;
+    const cx = mx + mw / 2,
+      cy = top + (foot - top) * 0.8;
+    const px = ((cy - top) * 0.96) / (rngU * U.distM);
+    const where = (lat: number, lon: number): [number, number] => {
+      const e = (lon - d.lon) * D * EARTH_R * Math.cos(d.lat * D),
+        n = (lat - d.lat) * D * EARTH_R;
+      const c = Math.cos(d.heading),
+        s = Math.sin(d.heading);
+      return [cx + (e * c - n * s) * px, cy - (e * s + n * c) * px];
+    };
+    g.save();
+    g.beginPath();
+    g.rect(mx, top, mw, foot - top);
+    g.clip();
+    g.fillStyle = "#030709";
+    g.fillRect(mx, top, mw, foot - top);
+    // (the relief, north up, turned heading up about the craft)
+    const RF = this.atkRelief;
+    if (L.RELIEF && RF && d.ground) {
+      const e0 = (RF.lon - d.lon) * D * EARTH_R * Math.cos(d.lat * D),
+        n0 = (RF.lat - d.lat) * D * EARTH_R;
+      g.save();
+      g.translate(cx, cy);
+      g.rotate(-d.heading);
+      g.imageSmoothingEnabled = true;
+      g.drawImage(RF.canvas, (e0 - RF.half) * px, -(n0 + RF.half) * px, 2 * RF.half * px, 2 * RF.half * px);
+      g.restore();
+    }
+    // (the range's rings, its figures)
+    g.strokeStyle = C.dim;
+    g.lineWidth = 1.5;
+    for (const f of [0.25, 0.5, 0.75, 1]) {
+      g.beginPath();
+      g.arc(cx, cy, (cy - top) * 0.96 * f, 0, 2 * Math.PI);
+      g.stroke();
+      this.text(
+        String(+(f * rngU).toFixed(2)),
+        cx + (cy - top) * 0.96 * f * Math.SQRT1_2 + 4,
+        cy - (cy - top) * 0.96 * f * Math.SQRT1_2,
+        C.grey,
+        15,
+      );
+    }
+    const line = (pts: { lat: number; lon: number }[], colour: string, w: number, dash: number[] = []) => {
+      if (pts.length < 2) return;
+      g.strokeStyle = colour;
+      g.lineWidth = w;
+      g.setLineDash(dash);
+      g.beginPath();
+      pts.forEach((p, k) => {
+        const [x, y] = where(p.lat, p.lon);
+        if (k) g.lineTo(x, y);
+        else g.moveTo(x, y);
+      });
+      g.stroke();
+      g.setLineDash([]);
+    };
+    // (the convoys' roads)
+    if (L.ROADS) for (const road of A?.roads ?? []) line(road, "rgba(200, 170, 110, 0.75)", 3);
+    // (the airfields: their runways at scale, their codes)
+    if (L.FIELDS)
+      drawFields(
+        g,
+        (d.world ?? []).filter((f) => fieldShown(f, rngU * U.distM)),
+        { at: (la, lo) => where(la, lo), mpp: 1 / px, k: 2, labels: L.NAMES, box: { x: mx, y: top, w: mw, h: foot - top } },
+      );
+    // (the craft's trace and the path ahead)
+    if (L.TRAIL) {
+      line(d.trail ?? [], "rgba(95, 210, 255, 0.55)", 3);
+      line(d.pred ?? [], "rgba(255, 255, 255, 0.75)", 2, [10, 8]);
+    }
+    this.labels = [];
+    // (the threats' reach: a site's missile, a gun's rounds — red, dashed; a mission's SAM circles too)
+    if (L.THREAT) {
+      for (const t of A?.targets ?? [])
+        if (t.reach > 0) {
+          const [x, y] = where(t.lat, t.lon);
+          g.strokeStyle = "rgba(255, 74, 58, 0.8)";
+          g.lineWidth = 2.5;
+          g.setLineDash([10, 8]);
+          g.beginPath();
+          g.arc(x, y, Math.max(t.reach * px, 5), 0, 2 * Math.PI);
+          g.stroke();
+          g.setLineDash([]);
+        }
+      for (const m of d.marks ?? [])
+        if (m.kind === "threat") {
+          const [x, y] = where(m.lat, m.lon);
+          g.strokeStyle = "rgba(255, 74, 58, 0.6)";
+          g.lineWidth = 2;
+          g.setLineDash([6, 8]);
+          g.beginPath();
+          g.arc(x, y, Math.max(m.r * px, 5), 0, 2 * Math.PI);
+          g.stroke();
+          g.setLineDash([]);
+        }
+    }
+    // (the craters)
+    if (L.WPN) {
+      g.strokeStyle = "rgba(170, 170, 170, 0.7)";
+      g.lineWidth = 1.5;
+      for (const k of A?.craters ?? []) {
+        const [x, y] = where(k.lat, k.lon);
+        g.beginPath();
+        g.arc(x, y, Math.max(4, 8 * px), 0, 2 * Math.PI);
+        g.stroke();
+      }
+    }
+    // (the ground units and ships: hostile, the lock ringed, a wreck dim — the lock's name first, each other where it fits)
+    if (L.UNITS)
+      for (const t of [...(A?.targets ?? [])].sort((a, b) => Number(b.locked) - Number(a.locked))) {
+        const [x, y] = where(t.lat, t.lon);
+        g.globalAlpha = t.alive ? 1 : 0.4;
+        drawSym(g, x, y, { kind: t.kind === "ship" ? "sea" : "ground", side: t.alive ? "hostile" : "dead", locked: t.locked }, 9, 2.5);
+        if (L.NAMES && t.alive) this.label(t.name.slice(0, 14), x + 12, y - 11, C.red, 15, t.locked);
+        g.globalAlpha = 1;
+      }
+    // (the aircraft about: the radar's and the datalink's — friends, the flight's members, bandits)
+    if (L.AIR) {
+      const c = Math.cos(d.heading),
+        s = Math.sin(d.heading);
+      for (const T of d.tracks ?? []) {
+        if (!T.air) continue;
+        const x = cx + (T.e * c - T.n * s) * px,
+          y = cy - (T.e * s + T.n * c) * px;
+        const side = T.iff as SymSide;
+        drawSym(
+          g,
+          x,
+          y,
+          {
+            kind: "air",
+            side,
+            state: T.datalink ? "datalink" : "firm",
+            colour: T.colour,
+            trk: T.hdg === null ? null : T.hdg - d.heading,
+            locked: T.locked,
+          },
+          10,
+          2.5,
+        );
+        if (L.NAMES) this.label(T.name.slice(0, 10), x + 13, y - 12, T.colour ?? symColour({ kind: "air", side }), 15);
+      }
+    }
+    // (the EOTS's line of sight from the craft, and the point it tracks)
+    const V = this.eotsView;
+    if (L.EOTS && V && performance.now() - V.at < 3000) {
+      const k = (cy - top) * 2;
+      g.strokeStyle = "rgba(77, 255, 122, 0.7)";
+      g.lineWidth = 1.5;
+      g.setLineDash([4, 6]);
+      g.beginPath();
+      g.moveTo(cx, cy);
+      g.lineTo(cx + Math.sin(V.hdg - d.heading) * k, cy - Math.cos(V.hdg - d.heading) * k);
+      g.stroke();
+      g.setLineDash([]);
+    }
+    if (L.EOTS && this.eots.point) {
+      const [x, y] = where(this.eots.point.lat, this.eots.point.lon);
+      g.strokeStyle = C.green;
+      g.lineWidth = 2;
+      g.strokeRect(x - 9, y - 9, 18, 18);
+      g.beginPath();
+      g.moveTo(x - 16, y);
+      g.lineTo(x + 16, y);
+      g.moveTo(x, y - 16);
+      g.lineTo(x, y + 16);
+      g.stroke();
+    }
+    if (L.WPN && A) {
+      // (the line to the aim, the bomb's reach along it — green —, the aim's diamond)
+      if (aim) {
+        const [ax, ay] = where(aim.lat, aim.lon);
+        g.strokeStyle = C.white;
+        g.lineWidth = 1.5;
+        g.setLineDash([8, 8]);
+        g.beginPath();
+        g.moveTo(cx, cy);
+        g.lineTo(ax, ay);
+        g.stroke();
+        g.setLineDash([]);
+        const Rc = A.reach;
+        if (Rc?.rMin != null && Rc.rMax != null && !jsm) {
+          const ux = (ax - cx) / Math.max(aim.range * px, 1e-6),
+            uy = (ay - cy) / Math.max(aim.range * px, 1e-6);
+          const far = Math.min(Rc.rMax, rngU * U.distM * 2) * px;
+          g.strokeStyle = "rgba(77, 255, 122, 0.55)";
+          g.lineWidth = 10;
+          g.beginPath();
+          g.moveTo(cx + ux * Rc.rMin * px, cy + uy * Rc.rMin * px);
+          g.lineTo(cx + ux * far, cy + uy * far);
+          g.stroke();
+        }
+        g.strokeStyle = aim.src === "lock" ? C.red : C.green;
+        g.lineWidth = 3;
+        g.beginPath();
+        g.moveTo(ax, ay - 14);
+        g.lineTo(ax + 14, ay);
+        g.lineTo(ax, ay + 14);
+        g.lineTo(ax - 14, ay);
+        g.closePath();
+        g.stroke();
+      }
+      // (the fall point: where it would fall unguided — a ringed cross)
+      if (A.fall) {
+        const [x, y] = where(A.fall.lat, A.fall.lon);
+        g.strokeStyle = C.yellow;
+        g.lineWidth = 2;
+        g.beginPath();
+        g.arc(x, y, 8, 0, 2 * Math.PI);
+        g.moveTo(x - 14, y);
+        g.lineTo(x + 14, y);
+        g.moveTo(x, y - 14);
+        g.lineTo(x, y + 14);
+        g.stroke();
+      }
+      // (the bombs falling: a dot, a line to their aim, their time to go)
+      for (const b of A.bombs) {
+        const [x, y] = where(b.lat, b.lon);
+        const tx = x + (b.ax - b.x) * px,
+          ty = y - (b.ay - b.y) * px;
+        g.strokeStyle = C.cyan;
+        g.lineWidth = 1.5;
+        g.beginPath();
+        g.moveTo(x, y);
+        g.lineTo(tx, ty);
+        g.stroke();
+        g.fillStyle = C.cyan;
+        g.beginPath();
+        g.arc(x, y, 5, 0, 2 * Math.PI);
+        g.fill();
+        this.text(`${Math.ceil(b.tti)}`, x + 10, y + 12, C.cyan, 18, "left", true);
+      }
+    }
+    // (the missiles in flight: ours with their time to go, theirs red)
+    if (L.WPN)
+      for (const m of d.msls ?? []) {
+        if (m.end) continue;
+        const x = cx + m.x * px,
+          y = cy - m.y * px;
+        drawSym(g, x, y, { kind: "missile", side: m.red ? "hostile" : "friend", trk: m.trk, atUs: m.atUs }, 9, 2);
+        if (!m.red && m.tti !== null) this.text(`${Math.ceil(m.tti)}`, x + 10, y + 12, C.cyan, 18, "left", true);
+      }
+    // (the craft, its nose up)
+    g.strokeStyle = C.white;
+    g.lineWidth = 2.5;
+    g.beginPath();
+    g.moveTo(cx, cy - 12);
+    g.lineTo(cx, cy + 10);
+    g.moveTo(cx - 10, cy);
+    g.lineTo(cx + 10, cy);
+    g.moveTo(cx - 5, cy + 9);
+    g.lineTo(cx + 5, cy + 9);
+    g.stroke();
+    this.text(`RNG ${rngU} ${U.distName}${this.atkRange ? "" : " AUTO"}`, mx + mw - 8, foot - 14, C.grey, 16, "right", true);
+    g.restore();
+    g.strokeStyle = C.frame;
+    g.lineWidth = 1.5;
+    g.strokeRect(mx, top, mw, foot - top);
+    // the layers' buttons: lit when shown, a touch each
+    const per = Math.ceil(ATK_LAYERS.length / 2);
+    const bw = mw / per;
+    ATK_LAYERS.forEach((ly, i) => {
+      const b = { x: mx + (i % per) * bw + 2, y: by + Math.floor(i / per) * bh + 1, w: bw - 4, h: bh - 4 };
+      this.button(this.drawSlot, b, ly, L[ly] ? C.cyan : null, () => this.atkToggle(ly), 15);
+    });
+    if (!A) {
+      this.text("A MISSION OR A FIGHT ARMS THE BOMBS", wide ? r.x + pw + 16 : r.x + 20, wide ? r.y + 80 : foot + 30, C.grey, 18, "left");
+      return;
+    }
+    // the solution: in reach or not, its time of fall, what to do
+    const sx = wide ? r.x + pw + 16 : r.x + 20,
+      sy = wide ? r.y + 70 : foot + 16,
+      sw = wide ? r.w - pw - 32 : r.w - 40;
+    const rows: [string, string, number][] = [];
+    if (jsm) {
+      rows.push([aim?.src === "lock" ? "JSM · SHIP LOCKED" : "JSM · LOCK A SHIP", aim?.src === "lock" ? C.green : C.yellow, 22]);
+      if (aim)
+        rows.push([
+          `R ${U.dist(aim.range).toFixed(1)} ${U.distName}  BRG ${String(Math.round(aim.brg / D) % 360).padStart(3, "0")}°`,
+          C.white,
+          20,
+        ]);
+    } else if (!aim) {
+      rows.push(["NO AIM — LOCK A UNIT", C.yellow, 22]);
+      rows.push(["OR DESIGNATE WITH THE EOTS", C.grey, 18]);
+      if (A.fall) rows.push([`CCIP ${U.dist(A.fall.range).toFixed(1)} ${U.distName}`, C.yellow, 20]);
+    } else {
+      const S = A.sol,
+        Rc = A.reach;
+      const inR = !!S?.inReach;
+      rows.push([inR ? "IN RNG" : left > 0 ? "OUT RNG" : "NO STORES", inR ? C.green : C.amber, 34]);
+      rows.push([
+        `R ${U.dist(aim.range).toFixed(1)} ${U.distName}  BRG ${String(Math.round(aim.brg / D) % 360).padStart(3, "0")}°`,
+        C.white,
+        20,
+      ]);
+      if (S) rows.push([`TOF ${Math.round(S.tof)} S${inR ? "" : `  MISS ${U.fLen(S.miss, 0)}`}`, inR ? C.white : C.amber, 20]);
+      if (Rc?.rMax != null && Rc.rMin != null) {
+        rows.push([`RMAX ${U.dist(Rc.rMax).toFixed(1)}  RMIN ${U.dist(Rc.rMin).toFixed(1)} ${U.distName}`, C.grey, 18]);
+        if (aim.range > Rc.rMax) rows.push([`CLOSE ${U.dist(aim.range - Rc.rMax).toFixed(1)} ${U.distName}`, C.amber, 22]);
+        else if (aim.range < Rc.rMin) rows.push([`TOO CLOSE · OPEN ${U.dist(Rc.rMin - aim.range).toFixed(1)}`, C.amber, 22]);
+      } else if (left > 0) rows.push(["OUT OF REACH (BEHIND)", C.amber, 20]);
+      const off = Math.atan2(aim.x, aim.y) / D;
+      if (Math.abs(off) > 2) rows.push([`STEER ${off > 0 ? "R" : "L"} ${Math.round(Math.abs(off))}°`, C.cyan, 20]);
+    }
+    if (A.bombs.length) rows.push([`${A.bombs.length} FALLING · ${Math.ceil(Math.min(...A.bombs.map((b) => b.tti)))} S`, C.cyan, 20]);
+    const alive = A.targets.filter((t) => t.alive).length;
+    rows.push([`UNITS ${alive} · DOWN ${A.targets.length - alive} · CRATERS ${A.craters.length}`, C.grey, 16]);
+    let y = sy;
+    for (const [t, c, size] of rows) {
+      this.text(t, sx, y, c, size, "left", true);
+      y += size + (wide ? 12 : 6);
+    }
+    // (the reach's bar — the dynamic zone: the range now against the nearest and the farthest)
+    const Rc = A.reach;
+    if (wide && aim && Rc?.rMax != null && Rc.rMin != null && !jsm) {
+      const bx = sx + sw - 20,
+        bt = y + 16,
+        bb = r.y + r.h - 30;
+      const top2 = Math.max(Rc.rMax, aim.range) * 1.15;
+      const Y = (m: number) => bb - (m / top2) * (bb - bt);
+      g.strokeStyle = C.frame;
+      g.lineWidth = 2;
+      g.strokeRect(bx - 8, bt, 16, bb - bt);
+      g.fillStyle = "rgba(77, 255, 122, 0.5)";
+      g.fillRect(bx - 8, Y(Rc.rMax), 16, Y(Rc.rMin) - Y(Rc.rMax));
+      g.fillStyle = C.white;
+      g.beginPath();
+      g.moveTo(bx - 10, Y(aim.range));
+      g.lineTo(bx - 26, Y(aim.range) - 8);
+      g.lineTo(bx - 26, Y(aim.range) + 8);
+      g.closePath();
+      g.fill();
+      this.text("RMAX", bx - 30, Y(Rc.rMax) - 12, C.grey, 14, "right");
+      this.text("RMIN", bx - 30, Y(Rc.rMin) + 12, C.grey, 14, "right");
+    }
+  }
+
+  /** (W13d) The radar warning (RWR, the ASQ-239's): the radars lighting us on a scope heading up — by gravity, not range: a launch on the
+   *  inner ring (blinking), a track on the middle, a search outside —, each by its symbol (a site's type, F a fighter, SH a frigate, A a
+   *  gun), the gravest in a diamond; beside, the list: what, its mode, its bearing, its range (fused), inside its weapon's reach. */
+  private rwr(r: PcdRect, d: PcdData) {
+    const g = this.g;
+    const all = d.rwr ?? null;
+    const list = (all ?? []).filter((e) => this.rwrSearch || e.mode !== "search");
+    const worst = all?.[0]?.mode;
+    const state = !all ? "NO FIGHT" : worst === "launch" ? "LAUNCH" : worst === "track" ? "LOCK" : worst === "search" ? "SEARCH" : "CLEAR";
+    const sc = worst === "launch" ? C.red : worst === "track" ? C.amber : worst === "search" ? C.yellow : all ? C.green : C.grey;
+    this.text("RWR", r.x + 20, r.y + 24, C.cyan, 28, "left", true);
+    if (worst !== "launch" || this.blink()) this.text(state, r.x + 100, r.y + 24, sc, 28, "left", true);
+    this.text(`${all?.length ?? 0} EMITTER${(all?.length ?? 0) === 1 ? "" : "S"}`, r.x + r.w - 20, r.y + 24, C.grey, 20, "right");
+    const wide = r.w > 700;
+    const S = Math.min(wide ? r.w * 0.52 : r.w, r.h - 60);
+    const cx = r.x + (wide ? S / 2 + 20 : r.w / 2),
+      cy = r.y + 50 + S / 2;
+    const R = S / 2 - 18;
+    g.strokeStyle = C.dim;
+    g.lineWidth = 1.5;
+    for (const f of [0.33, 0.66, 1]) {
+      g.beginPath();
+      g.arc(cx, cy, R * f, 0, 2 * Math.PI);
+      g.stroke();
+    }
+    g.beginPath();
+    for (let a = 0; a < 360; a += 30) {
+      g.moveTo(cx + Math.sin(a * D) * R * 0.92, cy - Math.cos(a * D) * R * 0.92);
+      g.lineTo(cx + Math.sin(a * D) * R, cy - Math.cos(a * D) * R);
+    }
+    g.stroke();
+    this.text("12", cx, cy - R - 10, C.grey, 16, "center");
+    // (the craft at the centre)
+    g.strokeStyle = C.white;
+    g.lineWidth = 2;
+    g.beginPath();
+    g.moveTo(cx, cy - 8);
+    g.lineTo(cx, cy + 8);
+    g.moveTo(cx - 8, cy);
+    g.lineTo(cx + 8, cy);
+    g.stroke();
+    const ring = { launch: 0.2, track: 0.5, search: 0.83 } as const;
+    list.forEach((e, i) => {
+      const k = ring[e.mode];
+      const x = cx + Math.sin(e.brg) * R * k,
+        y = cy - Math.cos(e.brg) * R * k;
+      const col = e.mode === "launch" ? C.red : e.mode === "track" ? C.amber : C.yellow;
+      if (e.mode === "launch" && !this.blink()) return;
+      this.text(e.sym, x, y, col, 26, "center", true);
+      // (a launch: its circle; the gravest: its diamond)
+      g.strokeStyle = col;
+      g.lineWidth = 2.5;
+      if (e.mode === "launch") {
+        g.beginPath();
+        g.arc(x, y, 22, 0, 2 * Math.PI);
+        g.stroke();
+      }
+      if (i === 0 && all?.[0] === e) {
+        g.beginPath();
+        g.moveTo(x, y - 28);
+        g.lineTo(x + 28, y);
+        g.lineTo(x, y + 28);
+        g.lineTo(x - 28, y);
+        g.closePath();
+        g.stroke();
+      }
+    });
+    if (!all) this.text("NOTHING HEARD", cx, cy + R * 0.66, C.grey, 18, "center");
+    // the list
+    if (!wide) return;
+    const lx = r.x + S + 50,
+      lw = r.x + r.w - 20 - lx;
+    this.text("SYM  EMITTER          MODE     BRG    RNG", lx, r.y + 70, C.grey, 17, "left", true);
+    const U = this.u;
+    list.slice(0, Math.floor((r.h - 110) / 34)).forEach((e, i) => {
+      const y = r.y + 104 + i * 34;
+      const col = e.mode === "launch" ? C.red : e.mode === "track" ? C.amber : C.yellow;
+      const brg = String(Math.round(((((d.heading + e.brg) / D) % 360) + 360) % 360) % 360).padStart(3, "0");
+      this.text(e.sym, lx, y, col, 20, "left", true);
+      this.text(e.name.slice(0, 16), lx + 60, y, C.white, 18);
+      this.text(e.mode === "launch" ? "LAUNCH" : e.mode === "track" ? "TRACK" : "SEARCH", lx + lw * 0.52, y, col, 18, "left", true);
+      this.text(`${brg}°`, lx + lw * 0.72, y, C.white, 18);
+      this.text(`${U.dist(e.range).toFixed(0)}`, lx + lw - 40, y, e.range < e.lethal ? C.red : C.white, 18, "right", true);
+      if (e.range < e.lethal) this.text("IN", lx + lw, y, C.red, 16, "right", true);
+    });
+    if (!list.length && all)
+      this.text(all.length ? "SEARCH RADARS HIDDEN (SRCH)" : "NO RADAR ON US", lx, r.y + 104, C.green, 20, "left", true);
+  }
+
+  /** (W13d) The DAS (the distributed aperture's six infrared eyes, all round): a plan heading up — the aircraft held by their heat, the
+   *  missiles' motors (red: at us, blinking; their way), the flares —; beside, the missile warning: each one at us, its clock, its range,
+   *  its time to go, decoyed or not, and the way to defend. */
+  private das(r: PcdRect, d: PcdData) {
+    const g = this.g;
+    const U = this.u;
+    const at = (d.msls ?? []).filter((m) => m.atUs && !m.end);
+    this.text("DAS", r.x + 20, r.y + 24, C.cyan, 28, "left", true);
+    if (at.length) {
+      if (this.blink()) this.text(`MISSILE ×${at.length}`, r.x + 100, r.y + 24, C.red, 28, "left", true);
+    } else this.text("MAWS CLEAR", r.x + 100, r.y + 24, C.green, 24, "left", true);
+    const wide = r.w > 700;
+    const S = Math.min(wide ? r.w * 0.55 : r.w, r.h - 50);
+    const cx = r.x + (wide ? S / 2 + 20 : r.w / 2),
+      cy = r.y + 46 + S / 2;
+    const R = S / 2 - 16;
+    const range = 20_000;
+    const P = this.planScope(cx, cy, R, range, [0.25, 0.5, 1], (f) => `${Math.round(U.dist(f * range))}`);
+    // (the aircraft by their heat — no IFF of its own, the picture's)
+    if (this.dasAir)
+      for (const K of d.das ?? []) {
+        if (Math.hypot(K.x, K.y) > range) continue;
+        const q = P(K.x, K.y);
+        g.fillStyle = symColour({ kind: "air", side: K.iff as SymSide });
+        g.beginPath();
+        g.arc(q.px, q.py, 5, 0, 2 * Math.PI);
+        g.fill();
+      }
+    for (const q of d.decoys ?? []) {
+      if (q.kind !== "flare" || Math.hypot(q.x, q.y) > range) continue;
+      const p = P(q.x, q.y);
+      this.decoyMark(p.px, p.py, "flare", q.age, 1);
+    }
+    // (the missiles the DAS holds: their way; at us blinking)
+    for (const m of d.msls ?? []) {
+      if (m.end || Math.hypot(m.x, m.y) > range * 1.2) continue;
+      if (m.atUs && !this.blink()) continue;
+      const q = P(m.x, m.y);
+      drawSym(g, q.px, q.py, { kind: "missile", side: m.red ? "hostile" : "friend", trk: m.trk, atUs: m.atUs }, m.atUs ? 13 : 9, 2.5);
+      if (m.atUs) {
+        g.strokeStyle = C.red;
+        g.lineWidth = 1.5;
+        g.setLineDash([6, 6]);
+        g.beginPath();
+        g.moveTo(q.px, q.py);
+        g.lineTo(cx, cy);
+        g.stroke();
+        g.setLineDash([]);
+      }
+    }
+    if (!wide) return;
+    // the missile warning
+    const lx = r.x + S + 50;
+    let y = r.y + 76;
+    if (!at.length) {
+      this.text("NO MISSILE AT US", lx, y, C.green, 22, "left", true);
+      y += 40;
+    }
+    for (const m of at.slice(0, 5)) {
+      const az = Math.atan2(m.x, m.y);
+      const clock = ((Math.round(((az / (2 * Math.PI)) * 12 + 12) % 12) + 11) % 12) + 1;
+      const rng = Math.hypot(m.x, m.y);
+      this.text(`${clock} O'CLOCK  ${U.dist(rng).toFixed(1)} ${U.distName}`, lx, y, C.red, 24, "left", true);
+      this.text(
+        `${m.tti !== null ? `TTI ${Math.ceil(m.tti)} S` : "TTI —"}${m.decoyed ? "  DECOYED" : ""}`,
+        lx,
+        y + 28,
+        m.decoyed ? C.green : C.white,
+        20,
+        "left",
+        true,
+      );
+      y += 66;
+    }
+    // (the way to defend the first: break towards it, its line across our tail — threats.ts's —; flares)
+    const m0 = at[0];
+    if (m0) {
+      const az = Math.atan2(m0.x, m0.y);
+      this.text(`BREAK ${az >= 0 ? "RIGHT" : "LEFT"} · FLARES`, lx, y + 8, C.amber, 24, "left", true);
+    }
+    const nAir = (d.das ?? []).length,
+      nFl = (d.decoys ?? []).filter((q) => q.kind === "flare").length;
+    this.text(`AIR ${nAir}   FLARES ${nFl}`, lx, r.y + r.h - 24, C.grey, 18, "left", true);
+  }
+
+  /** (W13d) The datalink (Link 16 and the flight's MADL): what it carries on a plan heading up — the flight's members and the other
+   *  players at the places they report, the tracks they share (a datalink's symbol; fused when our radar holds it too) —; beside, the list:
+   *  who, what, where, how high, its way and speed, its source. */
+  private link(r: PcdRect, d: PcdData) {
+    const g = this.g;
+    const U = this.u;
+    const L = (d.link ?? []).filter((T) => !this.linkOwn || T.own);
+    this.text("LINK 16", r.x + 20, r.y + 24, C.cyan, 28, "left", true);
+    const own = L.filter((T) => T.own).length;
+    this.text(`${own} MEMBERS · ${L.length - own} SHARED`, r.x + 150, r.y + 24, L.length ? C.green : C.grey, 20, "left", true);
+    const wide = r.w > 700;
+    const S = Math.min(wide ? r.w * 0.5 : r.w, r.h - 50);
+    const cx = r.x + (wide ? S / 2 + 20 : r.w / 2),
+      cy = r.y + 46 + S / 2;
+    const R = S / 2 - 16;
+    const range = this.linkRange * U.distM;
+    const P = this.planScope(cx, cy, R, range, [0.5, 1], (f) => String(Math.round(f * this.linkRange)));
+    const cs = Math.cos(d.heading),
+      sn = Math.sin(d.heading);
+    const hu = (e: number, n: number) => ({ x: e * cs - n * sn, y: e * sn + n * cs });
+    this.labels = [];
+    for (const T of L) {
+      const h = hu(T.e, T.n);
+      if (Math.hypot(h.x, h.y) > range) continue;
+      const q = P(h.x, h.y);
+      const side = (T.side === "player" ? "player" : T.iff) as SymSide;
+      drawSym(
+        g,
+        q.px,
+        q.py,
+        {
+          kind: (T.kind === "sea" ? "sea" : T.kind === "ground" ? "ground" : "air") as "air",
+          side,
+          state: T.fused ? "firm" : "datalink",
+          colour: T.colour,
+          trk: T.hdg === null ? null : T.hdg - d.heading,
+        },
+        11,
+        2.5,
+      );
+      if (!this.declutter && (T.own || L.length < 12))
+        this.label(T.name.slice(0, 10), q.px + 15, q.py - 14, T.colour ?? symColour({ kind: "air", side }), 16);
+    }
+    if (!L.length) this.text("NO DATALINK", cx, cy + R * 0.5, C.grey, 20, "center", true);
+    if (!wide) return;
+    const lx = r.x + S + 46,
+      lw = r.x + r.w - 20 - lx;
+    this.text("NAME        TYPE     BRG/RNG     ALT      HDG/GS     SRC", lx, r.y + 70, C.grey, 16, "left", true);
+    const rows = [...L].sort((a, b) => Number(b.own) - Number(a.own) || Math.hypot(a.e, a.n) - Math.hypot(b.e, b.n));
+    rows.slice(0, Math.floor((r.h - 110) / 32)).forEach((T, i) => {
+      const y = r.y + 102 + i * 32;
+      const col = T.colour ?? symColour({ kind: "air", side: (T.side === "player" ? "player" : T.iff) as SymSide });
+      const brg = String(Math.round((((Math.atan2(T.e, T.n) / D) % 360) + 360) % 360) % 360).padStart(3, "0");
+      const hdg = T.hdg === null ? "---" : String(Math.round((((T.hdg / D) % 360) + 360) % 360) % 360).padStart(3, "0");
+      this.text(T.name.slice(0, 10), lx, y, col, 17, "left", true);
+      this.text(T.type.slice(0, 8), lx + lw * 0.2, y, C.white, 16);
+      this.text(`${brg}/${U.dist(Math.hypot(T.e, T.n)).toFixed(0)}`, lx + lw * 0.36, y, C.white, 16);
+      this.text(`${Math.round(U.alt(d.alt + T.dz))}`, lx + lw * 0.55, y, C.white, 16);
+      this.text(`${hdg}/${Math.round(U.spd(T.gs))}`, lx + lw * 0.7, y, C.white, 16);
+      this.text(T.own ? "OWN" : T.fused ? "DL+R" : "DL", lx + lw, y, T.own ? C.green : T.fused ? C.cyan : C.grey, 16, "right", true);
+    });
   }
 
   /** A decoy's mark (PLAN-RADAR-AAA RD8a): a flare an orange star dying in its last two seconds, chaff a cloud of grey

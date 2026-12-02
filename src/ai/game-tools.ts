@@ -144,6 +144,10 @@ export interface GameHost {
     eotsGround: import("../f35/pcd").Pcd["eotsGround"];
     readonly pcdData: import("../f35/pcd").PcdData | null;
     act: import("../f35/pcd").Pcd["act"];
+    /** (W13d) a page read as data, a page's key pressed by its label, a page's keys */
+    read: import("../f35/pcd").Pcd["read"];
+    press: import("../f35/pcd").Pcd["press"];
+    keyList: import("../f35/pcd").Pcd["keyList"];
   };
   /** the offline zones (src/pwa-zones.ts, the settings' Offline tab's own; null: no service worker — the dev page) — TA-17 */
   zones?: () => import("../pwa-zones").Zones | null;
@@ -3344,9 +3348,11 @@ export function gameTools(h: GameHost): Tool[] {
     {
       name: "pcd",
       description:
-        "The F-35's panoramic cockpit display (its two halves, four portals left to right 1–4): status — each portal's page, each side split or full; show (portal 1–4, page): TSD (the tactical situation), FCR (the radar), SMS (the stores), EOTS (the targeting camera), AP (the autopilot's panel), MSN (the mission), FCS (the flight controls), ENG, FUEL, STOVL, CNI (radios, navigation), ADI (the attitude), CKL (the checklists), ICAWS (the warnings); full (side: left or right, on): a side shown as one large portal (its first page) or as two.",
+        "The F-35's panoramic cockpit display (its two halves, four portals left to right 1–4): status — each portal's page, each side split or full; show (portal 1–4, page): TSD (the tactical situation), FCR (the radar), SMS (the stores), EOTS (the targeting camera), ATK (the air-to-ground attack: the bomb's aim, in range or not, its time of fall, its reach), RWR (the radar warning: the radars lighting us — search, lock, launch), DAS (the missile warning all round: the missiles at us, their clock, time to go), LINK (Link 16: the flight's members and the tracks they share), AP (the autopilot's panel), MSN (the mission), FCS (the flight controls), ENG, FUEL, STOVL, CNI (radios, navigation), ADI (the attitude), CKL (the checklists), ICAWS (the warnings); full (side: left or right, on): a side shown as one large portal (its first page) or as two; read (page): what that page shows, as data (whether it is shown or not) — ask the RWR, the DAS, the ATK when the pilot asks what they say; key (page, key): a key of that page pressed by its label, as the pilot's touch (keys: the page's labels, e.g. ATK « GBU-32 », « JSM », « LOCK », « RNG − », « RNG + », « AUTO », « PT CLR », and its map's layers shown or hidden by their names — RELIEF, FIELDS (airfields, runways), ROADS, UNITS (ground units, ships), AIR, THREAT (the SAMs' and guns' reach), WPN (aim, bombs, missiles, craters), EOTS, TRAIL, NAMES; RWR « SRCH », « CM »; DAS « AIR », « CM »; LINK « RNG +»; TSD « RNG − », « DCLT »; FCR « TWS », « LOCK »; without key: the page's keys listed); select (target: a track's id or name): a track designated on the TSD (selected; a second select locks it).",
       params: {
-        action: { type: "string", enum: ["status", "show", "full", "eots"] },
+        action: { type: "string", enum: ["status", "show", "full", "eots", "read", "key", "select"] },
+        key: { type: "string", maxLength: 24 },
+        target: { type: "string", maxLength: 60 },
         portal: { type: "number", minimum: 1, maximum: 4, integer: true },
         page: { type: "string", enum: [...PCD_PAGES] },
         side: { type: "string", enum: ["left", "right"] },
@@ -3397,6 +3403,22 @@ export function gameTools(h: GameHost): Tool[] {
             P.act?.({ kind: "eotsPoint", lat: g.lat, lon: g.lon, h: g.h });
           }
           return { zoom: E.zoom, whot: E.whot, tv: E.tv, mode: E.point ? "point" : E.slave ? "slave" : "bore", point: E.point };
+        }
+        // (W13d — a page read as data; a key pressed by its label, as the touch; a track designated, as the TSD's touch)
+        if (a.action === "read") {
+          if (a.page === undefined) throw new Error("read needs a page");
+          return P.read(a.page as never);
+        }
+        if (a.action === "key") {
+          if (a.page === undefined) throw new Error("key needs a page");
+          if (!a.key) return { page: a.page, keys: P.keyList(a.page as never) };
+          return P.press(a.page as never, String(a.key)) ?? "done";
+        }
+        if (a.action === "select") {
+          const want = fold(String(a.target ?? ""));
+          const T = (P.pcdData?.tracks ?? []).find((x) => x.id === a.target || fold(x.name) === want);
+          if (!T?.id) throw new Error(`no track "${a.target}" on the TSD — pcd read TSD lists them`);
+          return P.act?.({ kind: "select", id: T.id }) ?? `${T.name} selected`;
         }
         return { portals: [...P.pages], left: P.halves[0], right: P.halves[1] };
       }),

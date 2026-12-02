@@ -19,7 +19,10 @@ import type { F35Pose } from "./model";
 import type { PcdData, PcdField } from "./pcd";
 import { STOVL } from "./stovl";
 import { GUN } from "../game/combat";
+import { rwrScan } from "../game/rwr";
 import { ground } from "../controller/gcas";
+import { SENSOR } from "../radar/picture";
+import { attackData } from "./attack-data";
 
 type V3 = [number, number, number];
 
@@ -166,6 +169,31 @@ export function pcdData(
             : null,
         }
       : null,
+    // (W13d — the radar warning: the fight's radars lighting us; the attack, asked by its page; the datalink's picture)
+    rwr: c.combat?.last ? rwrScan(c.combat.world.targets, c.combat.world.missiles, c.combat.last, fr.h) : null,
+    attack: () => attackData(c),
+    link: (c.picture?.tracks ?? [])
+      .filter((T) => T.sensors & SENSOR.DATALINK && T.kind !== "missile" && T.kind !== "flare" && T.kind !== "chaff" && T.side !== "dead")
+      .slice(0, 60)
+      .map((T) => {
+        const src = T.id.slice(0, T.id.indexOf(":"));
+        return {
+          id: T.id,
+          name: T.name,
+          type: T.type,
+          iff: T.iff,
+          side: T.side,
+          kind: T.kind,
+          e: T.r[0],
+          n: T.r[1],
+          dz: T.r[2],
+          hdg: Math.hypot(T.v[0], T.v[1]) > 3 ? Math.atan2(T.v[0], T.v[1]) : null,
+          gs: Math.hypot(T.v[0], T.v[1]),
+          fused: !!(T.sensors & SENSOR.RADAR),
+          own: src === "wng" || src === "rwg" || src === "net",
+          colour: T.colour,
+        };
+      }),
     // (the weapons, SMS: a fight running, the weapon chosen, the stores left)
     arms: c.combat
       ? { live: c.combat.status === "run", sel: c.combat.weapon, stores: { ...c.combat.world.stores }, gunFull: GUN.rounds }

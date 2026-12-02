@@ -88,10 +88,10 @@ test("the title's arrows step through the pages; the title opens the menu, a pag
   expect(at(f.x + 28, f.y + 20)).toBe("FCR");
   expect(at(f.x + f.w / 2, f.y + 20)).toBe("MENU");
   expect(p.menu).toBe(1);
-  // (the menu's third row, first button: the seventh page)
+  // (the menu's third row, first button — four across: the ninth page)
   const { PCD_PAGES } = await import("../src/f35/pcd");
-  expect(at(f.x + 60, f.y + 46 + 30 + 2 * 82 + 30)).toBe(PCD_PAGES[6]!);
-  expect(p.pages[1]).toBe(PCD_PAGES[6]!);
+  expect(at(f.x + 60, f.y + 46 + 30 + 2 * 82 + 30)).toBe(PCD_PAGES[8]!);
+  expect(p.pages[1]).toBe(PCD_PAGES[8]!);
   expect(p.menu).toBeNull();
 });
 
@@ -174,4 +174,111 @@ test("the AP page's buttons: engaged, a selector stepped twice from the value ju
   expect(asked[1]!.set!.alt).toBeCloseTo(3100, 6);
   expect(asked[2]!.set!.alt).toBeCloseTo(3200, 6);
   expect(asked[3]).toEqual({ kind: "apMode", mode: "ils" });
+});
+
+test("W13d: the ATK, RWR, DAS and LINK pages drawn, read as data, their keys pressed by label (TARS, the crew)", async () => {
+  const { p } = await pcd();
+  const asked: unknown[] = [];
+  p.act = (a) => (asked.push(a), "ok");
+  const d = {
+    ...data(),
+    rwr: [
+      {
+        sym: "11",
+        name: "SA-11 CUERS",
+        cls: "sam" as const,
+        mode: "launch" as const,
+        x: 0,
+        y: 20_000,
+        range: 20_000,
+        brg: 0,
+        lethal: 32_000,
+      },
+      {
+        sym: "F",
+        name: "BANDIT",
+        cls: "air" as const,
+        mode: "search" as const,
+        x: -30_000,
+        y: 0,
+        range: 30_000,
+        brg: -Math.PI / 2,
+        lethal: 10_000,
+      },
+    ],
+    msls: [{ x: 3000, y: -4000, trk: 0, red: true, atUs: true, decoyed: false, tti: 6.2, tx: null, ty: null }],
+    link: [
+      {
+        id: "wng:1",
+        name: "TWO",
+        type: "F-35A",
+        iff: "friend",
+        side: "friend",
+        kind: "air",
+        e: 0,
+        n: 2000,
+        dz: 0,
+        hdg: 0,
+        gs: 200,
+        fused: true,
+        own: true,
+      },
+    ],
+    attack: () => ({
+      weapon: "jdam",
+      live: true,
+      stores: { jdam: 2, jsm: 0 },
+      aim: { src: "lock" as const, name: "T-72", x: 0, y: 8000, lat: 34.95, lon: -117.85, range: 8000, brg: 40 * D, dz: -3000 },
+      fall: { x: 0, y: 5000, lat: 34.94, lon: -117.87, range: 5000 },
+      sol: { tof: 36, miss: 0, inReach: true },
+      reach: { rMin: 1400, rMax: 27_000 },
+      targets: [
+        { x: 0, y: 8000, lat: 34.95, lon: -117.85, name: "T-72", kind: "tank", alive: true, locked: true, reach: 0 },
+        { x: 200, y: 8100, lat: 34.951, lon: -117.848, name: "SA-11", kind: "sam", alive: true, locked: false, reach: 32_000 },
+      ],
+      bombs: [{ x: 0, y: 2000, lat: 34.92, lon: -117.89, ax: 0, ay: 8000, tti: 20 }],
+      craters: [{ x: 0, y: 7000, lat: 34.948, lon: -117.852, age: 3 }],
+      roads: [
+        [
+          { lat: 34.94, lon: -117.86 },
+          { lat: 34.96, lon: -117.84 },
+        ],
+      ],
+    }),
+  };
+  p.pages = ["ATK", "RWR", "DAS", "LINK"];
+  p.draw(d, 0);
+  p.halves = ["full", "full"];
+  p.pages = ["ATK", "LINK", "RWR", "DAS"];
+  p.draw(d, 0);
+  const rwr = p.read("RWR") as { state: string; emitters: { symbol: string; bearingDeg: number; insideItsReach: boolean }[] };
+  expect(rwr.state).toBe("LAUNCH");
+  expect(rwr.emitters[0]!.symbol).toBe("11");
+  expect(rwr.emitters[0]!.bearingDeg).toBe(40);
+  expect(rwr.emitters[0]!.insideItsReach).toBe(true);
+  const das = p.read("DAS") as { missilesAtUs: { clock: number; ttiS: number; defend: string }[] };
+  // (3 km right, 4 km behind: its 5 o'clock; break right)
+  expect(das.missilesAtUs[0]!.clock).toBe(5);
+  expect(das.missilesAtUs[0]!.ttiS).toBe(7);
+  expect(das.missilesAtUs[0]!.defend).toContain("right");
+  const atk = p.read("ATK") as { inRange: boolean; timeOfFallS: number; reachKm: { max: number } };
+  expect(atk.inRange).toBe(true);
+  expect(atk.timeOfFallS).toBe(36);
+  expect(atk.reachKm.max).toBe(27);
+  // (the ATK map's layers, by their buttons' names; its range stepped from the automatic one, then automatic again)
+  expect(p.press("ATK", "ROADS")).toBe("ROADS OFF");
+  expect(p.atkShow.ROADS).toBe(false);
+  expect(p.press("ATK", "RNG +")).toMatch(/^ATK \d+$/);
+  expect(p.press("ATK", "AUTO")).toBe("ATK AUTO");
+  expect((p.read("LINK") as { tracks: { source: string }[] }).tracks[0]!.source).toBe("own report");
+  // (keys by label: as the touch)
+  expect(p.press("ATK", "jsm")).toBe("ok");
+  expect(p.press("RWR", "SRCH")).toBe("SRCH OFF");
+  expect(p.rwrSearch).toBe(false);
+  expect(p.press("LINK", "RNG +")).toBe("LINK 160");
+  expect(() => p.press("ATK", "PT CLR")).toThrow();
+  p.eots.point = { lat: 43, lon: 6, h: 10 };
+  expect(p.press("ATK", "PT CLR")).toBe("PT CLR");
+  expect(p.eots.point).toBeNull();
+  expect(asked).toEqual([{ kind: "weapon", w: "jsm" }, { kind: "eotsClear" }]);
 });

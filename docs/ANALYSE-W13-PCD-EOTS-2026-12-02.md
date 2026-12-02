@@ -62,7 +62,7 @@ Relevées dans le code, non promises par un plan :
 | W13a | EOTS dessiné : poursuite d'un point au sol, pilotage TDC/clavier/HOTAS, zoom continu, désignation — sur le dessin actuel | e2e cockpit, captures |
 | W13b | La chaîne thermique (c) : sa cible 640×360, terrain + décors + appareils, ombrage en température, palettes ; branchée dans la page EOTS | A/B kerr-mini (sans/avec, EOTS ouverte et fermée), captures jour/nuit |
 | W13c | Repli TV (b), vignette HMD | captures, coût |
-| W13d | Pages nouvelles : attaque air-sol, RWR, DAS, Link 16 ; TARS et Crew dans les pages | e2e cockpit |
+| W13d | Pages nouvelles : attaque air-sol, RWR, DAS, Link 16 ; TARS et Crew dans les pages | e2e cockpit — **fait le 2 déc.** (`war-pcd-pages`, PLAN-GUERRE-AAA journal) |
 
 ## 6. Décisions de Sam (2 déc. 2026)
 

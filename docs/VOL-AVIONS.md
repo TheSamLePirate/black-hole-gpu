@@ -162,7 +162,9 @@ Réglages utiles : `f35Assist` (`"manual"`, `"realistic"`, `"assisted"`, `"begin
 | `DIRECT LAW` en ambre | la loi directe : plus de protection |
 
 L'**écran panoramique** (PCD) sous le casque porte les pages tactiles (carte tactique, moteur, carburant, train…) ;
-voir [F35.fr.md](F35.fr.md) « Le cockpit et le casque ».
+au combat, depuis le 2 déc. 2026 (W13d) : **ATK** (la carte d'attaque air-sol, ses couches par boutons ou par la roue
+« Écrans »), **RWR** (les radars qui nous éclairent), **DAS** (les missiles sur nous, leur heure, leur temps restant),
+**LINK** (la liaison 16) ; voir [F35.fr.md](F35.fr.md) « Le cockpit et le casque ».
 
 **Par `__bh`** : `c.geoNow()` (lat, lon, `alt` mer, `gs`, `track` en rad, `vs`), `c.airInfo()` (`speed` [m/s],
 `mach`, `alpha`, `beta` [rad], `nz` [g], `stalled`, `aoaWarn`, `gear`, `flaps`…), `c.attitudeNow()` (rad),

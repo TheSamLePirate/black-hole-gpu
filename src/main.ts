@@ -57,7 +57,7 @@ import { Mcdu } from "./a320/mcdu/mcdu";
 import type { McduHost } from "./a320/mcdu/types";
 import { DeckPicker } from "./a320/deckpick";
 import { type DeckGame, deckCall, deckChanged, deckTip, deckWired } from "./a320/deckgame";
-import { Pcd } from "./f35/pcd";
+import { ATK_LAYERS, type AtkLayer, Pcd, type PcdPage } from "./f35/pcd";
 import { dateOf } from "./game/tools";
 import { ControlTravel, controlStates } from "./cockpit/state";
 import { cockpitAct, controlTip, type CockpitDeps } from "./cockpit/actions";
@@ -5911,6 +5911,57 @@ async function main() {
         ]
       : [];
   // (the F-35's ejection handle — PLAN-GUERRE-AAA W5 —: its own sector, a second choice to pull it)
+  // (W13d — Sam: « avec des toggles pour ce qu'on veut voir (et la roue) »: the F-35's screens from the wheel — a page shown on the left half
+  // as one large portal, the ATK map's layers shown or hidden, its range; the crew's console gets the same through crewWheel)
+  const pcdSector = (): WheelItem => {
+    const showLeft = (page: PcdPage) => () => {
+      jetPcd.show(0, page);
+      jetPcd.full(0, true);
+      panel.toast(`PCD · ${page}`);
+    };
+    const page = (p: PcdPage, fr: string, en: string): WheelItem => ({
+      label: { fr: `${p} — ${fr}`, en: `${p} — ${en}` },
+      on: jetPcd.pages[0] === p && jetPcd.halves[0] === "full",
+      run: showLeft(p),
+    });
+    const LAYER: Record<AtkLayer, [string, string]> = {
+      RELIEF: ["Relief", "Relief"],
+      FIELDS: ["Aérodromes et pistes", "Airfields and runways"],
+      ROADS: ["Routes des convois", "Convoys' roads"],
+      UNITS: ["Unités au sol et navires", "Ground units and ships"],
+      AIR: ["Avions", "Aircraft"],
+      THREAT: ["Portées des menaces", "Threats' reach"],
+      WPN: ["Armes, bombes, cratères", "Weapons, bombs, craters"],
+      EOTS: ["Visée de l'EOTS", "The EOTS's line of sight"],
+      TRAIL: ["Trace et route", "Trace and path"],
+      NAMES: ["Noms", "Names"],
+    };
+    return {
+      label: { fr: "Écrans", en: "Screens" },
+      hint: { fr: "Les pages du PCD, les couches de la carte d'attaque", en: "The PCD's pages, the attack map's layers" },
+      sub: [
+        page("ATK", "attaque air-sol", "air-to-ground"),
+        page("RWR", "alerte radar", "radar warning"),
+        page("DAS", "alerte missile", "missile warning"),
+        page("LINK", "liaison 16", "Link 16"),
+        page("EOTS", "caméra", "targeting camera"),
+        page("TSD", "situation", "tactical situation"),
+        {
+          label: { fr: "Carte ATK : couches", en: "ATK map: layers" },
+          sub: [
+            ...ATK_LAYERS.map((ly) => ({
+              label: { fr: LAYER[ly][0], en: LAYER[ly][1] },
+              on: jetPcd.atkShow[ly],
+              run: () => panel.toast(`PCD · ${jetPcd.atkToggle(ly)}`),
+            })),
+            { label: { fr: "Zoom +", en: "Zoom in" }, run: () => panel.toast(`PCD · ${jetPcd.atkZoom(-1)}`) },
+            { label: { fr: "Zoom −", en: "Zoom out" }, run: () => panel.toast(`PCD · ${jetPcd.atkZoom(1)}`) },
+            { label: { fr: "Zoom auto", en: "Auto zoom" }, on: !jetPcd.atkRange, run: () => panel.toast(`PCD · ${jetPcd.atkZoom(0)}`) },
+          ],
+        },
+      ],
+    };
+  };
   const ejectSector = (): WheelItem => ({
     label: { fr: "Éjection", en: "Eject" },
     hint: { fr: "La poignée : confirmer pour s'éjecter", en: "The handle: confirm to eject" },
@@ -5927,7 +5978,8 @@ async function main() {
   });
   const wheelItems = (): WheelItem[] => {
     if (camera.ejection) return [];
-    if (flying() && fleet.active === "f35") return [...fireItems(), ...jetWheel(), fleetSector(), interceptSector(), ejectSector()];
+    if (flying() && fleet.active === "f35")
+      return [...fireItems(), ...jetWheel(), fleetSector(), interceptSector(), pcdSector(), ejectSector()];
     if (flying() && fleet.active === "a320") return [...a320WheelNow(), fleetSector(), interceptSector(), tankerSector()];
     if (flying()) return spaceWheelNow();
     return [
@@ -6603,6 +6655,9 @@ async function main() {
     switch (a.kind) {
       case "eotsPoint":
         camera.eotsPoint = { lat: a.lat, lon: a.lon, h: a.h };
+        return null;
+      case "eotsClear":
+        camera.eotsPoint = null;
         return null;
       case "select":
         return camera.pictureSelect(a.id) || null;

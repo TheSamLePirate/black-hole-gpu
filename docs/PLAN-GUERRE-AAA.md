@@ -399,6 +399,25 @@ Chaque lot (mode normal) : tests unitaires du code touché, `tsc`, Biome, `check
   brute avec/sans pistes : 12,6 % des pixels changés de jour contre 0,2 % en A/A, 12,3 % de nuit). **Limites** : les quatre pistes les plus
   proches de la vue, pas les bâtiments ni les parkings réels ; coût non mesuré (une boucle de 4 pistes par fragment du sol thermique).
 
+- **W13d (2 déc.)** — les pages nouvelles du PCD (analyse W13 §4) et TARS / Crew dans les pages. **ATK** (l'attaque air-sol) : visée
+  (le verrou sur une unité au sol ou un navire, le point de l'EOTS, sinon le point de chute), la solution d'une GBU-32 lâchée maintenant
+  volée par le guidage des bombes du jeu (`game/attack.ts` : temps de chute, écart, domaine RMIN–RMAX sur la ligne de visée), IN RNG /
+  OUT RNG, se rapprocher, le cap ; **demandes de Sam du jour** : « il faut tout voir sur l'ATK, les pistes, les objets… tout », « avec des
+  toggles pour ce qu'on veut voir (et la roue) » — la carte en WGS84 (relief, aérodromes et pistes à l'échelle, routes des convois, unités
+  et navires, avions, portées des SAM et canons, armes, bombes et cratères, visée EOTS, trace, noms), dix couches par leurs boutons, par le
+  secteur « Écrans » de la roue (donc dans Crew, `crewWheel`) et par TARS ; portée automatique ou RNG −/+, la molette. **RWR**
+  (`game/rwr.ts`) : les radars qui nous éclairent — veille, poursuite, tir guidé (un missile infrarouge n'y est pas : le DAS le voit) —,
+  par gravité sur l'écran, et leur liste. **DAS** : l'alerte missile tout autour, chaque missile sur nous (heure, distance, temps restant,
+  leurré), la défense ; **LINK** : la liaison 16 (les membres et les pistes partagées). TARS / Crew : l'outil `pcd` lit une page
+  (`read`), presse une touche par son nom (`key`), désigne une piste (`select`). Menu des pages sur quatre colonnes (19 pages). Défaut
+  corrigé en route : la touche SLAVE / PT CLR lâchait le point de l'EOTS sur la page mais pas pour la JDAM (`eotsClear`). Vérifié :
+  unitaires `pcd`, `war-rwr-attack` ; e2e `war-pcd-pages` vert sur kerr-mini (SA-11 en veille à 50 km, en poursuite à 30 km, puis
+  LAUNCH ; DAS : missile à 12 h, 20 km, 12 s ; CM : leurres 30 → 29 ; ATK IN RNG à 8,8 km, domaine 2,3–9,5 km, TOF 39 s, bombe au sol, tour
+  détruite ; point EOTS puis PT CLR ; les deux ailiers sur la liaison ; couches par boutons et par la vraie roue — Tab, souris).
+  **Limites** : RWR sans masque du relief ; la solution ATK coûte ~2 ms de CPU au plus toutes les 0,5 s quand la page est dessinée
+  (mesuré sous bun sur le M1 Max, pas dans le jeu) ; les étiquettes d'unités groupées se masquent entre elles (zoomer) ; coût du PCD dans le
+  jeu non remesuré ; les pages de cours (apprendre-avions) ne les montrent pas encore.
+
 ## 5. Risques et limites connus
 
 - **Coût CPU** : chaque membre IA est un point matériel (pas un JSBSim complet) ; le modèle complet est réservé à l'appareil
