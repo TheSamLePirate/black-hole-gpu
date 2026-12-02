@@ -1,9 +1,11 @@
+import { fleet } from "../fleet";
 // The crew's orders carried out aboard (docs/PLAN-CREW-ACTIONS.md): a crew console (crew/) asks, the pilot's game
 // does it — never the stick, the throttle or a free key. Heard from a member joined as "instruments" (the roster's
 // role, the server's stamp), meant for us, the pilot's lock open (settings.netCrewActions), its family open now, at
 // a sender's pace, each order once, its arguments checked against the act's schema and again against the game
 // tool's — then done through the very functions TARS's tools are (called directly: no agent, no model), said in a
 // toast with who asked, and answered to every screen.
+import { LeverGuard } from "../net/lever-guard";
 import type { FleetOrder } from "../game/fleetorders";
 import { type EcamButton, ecamDo, ecamPress } from "../controller/jsys-acts";
 import { type FcuAsk, fcuAct } from "../controller/fcu-acts";
@@ -67,6 +69,10 @@ export interface ExecCtx {
   tool(name: string, args: Args): Promise<unknown>;
   /** (W10) the pilot's wheel now */
   wheel?(): WheelItem[];
+  /** (CK5) who asks: the sender's slot and name; the thrust lever's guard */
+  from?: number;
+  who?: string;
+  lever?: LeverGuard;
 }
 type Run = (a: Args, x: ExecCtx) => unknown | Promise<unknown>;
 
@@ -194,6 +200,48 @@ const RUN: Record<Act, Run> = {
     if (a.button) return ecamPress(x.camera, a.button as EcamButton);
     if (a.line === undefined || typeof a.text !== "string") return { ok: false, note: "ECAM: a line or a button" };
     return ecamDo(x.camera, { line: Number(a.line), text: a.text });
+  },
+  "fly.lever": (a, x) => {
+    const C = x.camera,
+      G = x.lever;
+    const fr = x.lang === "fr";
+    if (!G || x.from === undefined) return { ok: false, note: "No guard" };
+    const now = performance.now();
+    const v = G.check(x.from, now, C.pilot.throttle);
+    if (!v.ok)
+      return {
+        ok: false,
+        note:
+          v.why === "pilot"
+            ? fr
+              ? `Le pilote a la manette (${Math.ceil(v.left / 1000)} s)`
+              : `The pilot has the lever (${Math.ceil(v.left / 1000)} s)`
+            : fr
+              ? `Manette tenue par ${v.by} (${Math.ceil(v.left / 1000)} s)`
+              : `Lever held by ${v.by} (${Math.ceil(v.left / 1000)} s)`,
+      };
+    const said: string[] = [];
+    // (the afterburner: the F-35's — its toggle sets the lever full; off: the lever where it is asked, else kept)
+    if (a.ab !== undefined) {
+      if (fleet.active !== "f35") return { ok: false, note: fr ? "Postcombustion : celle du F-35" : "Afterburner: the F-35's" };
+      if (!!a.ab !== C.jetModes.ab) said.push(C.jetToggle("ab"));
+    }
+    if (a.pos !== undefined) {
+      // (a computer's autopilot flying the thrust let go, as the controls tool does; the jet's A/THR drops by itself on the lever moved)
+      if (C.pilot.auto !== "none") C.pilot.setAuto(C.pilot.auto);
+      if (C.jetModes.ab && Number(a.pos) < 0.99) said.push(C.jetToggle("ab"));
+      C.pilot.throttle = Math.min(1, Math.max(0, Number(a.pos)));
+      said.push(fr ? `Manette ${Math.round(C.pilot.throttle * 100)} %` : `Throttle ${Math.round(C.pilot.throttle * 100)} %`);
+    }
+    G.done(x.from, x.who ?? `#${x.from}`, now, C.pilot.throttle);
+    return said.join(" — ") || (fr ? "Manette inchangée" : "Throttle as it was");
+  },
+  "cfg.stovl": (_a, x) => {
+    if (fleet.active !== "f35") return { ok: false, note: x.lang === "fr" ? "STOVL : celui du F-35" : "STOVL: the F-35's" };
+    // (refused — too fast, not a B —: said as a refusal, judged by the mode unchanged)
+    const was = x.camera.stovl.on;
+    const said = x.camera.stovlToggle();
+    return x.camera.stovl.on === was ? { ok: false, note: said } : said;
   },
   "sys.extinguish": (_a, x) => x.tool("flight_action", { action: "extinguish" }),
   // (the spacecraft's flight computer: its tools, a manoeuvre or a mission previewed (execute: false) or flown)
@@ -484,6 +532,8 @@ const REFUSED =
 export class CrewExec {
   private gate = new CrewGate(4);
   /** (CK1) the crew's orders carried out one at a time: the last one's turn */
+  /** (CK5) the thrust lever's guard: one post at a time, the pilot first */
+  readonly lever = new LeverGuard();
   private queue: Promise<void> = Promise.resolve();
   constructor(private d: CrewExecDeps) {}
 
@@ -564,6 +614,9 @@ export class CrewExec {
       return answer(false, say("Indisponible sur cet appareil ou dans ce mode", "Unavailable on this craft or in this mode"));
     const ctx: ExecCtx = {
       camera: this.d.camera,
+      from,
+      who: this.d.nameOf(from),
+      lever: this.lever,
       ...(this.d.wheel ? { wheel: this.d.wheel } : {}),
       ...(this.d.spaceOrder ? { spaceOrder: this.d.spaceOrder } : {}),
       lang,

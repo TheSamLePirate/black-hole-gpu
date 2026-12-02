@@ -391,6 +391,28 @@ Commande) :
 Le panneau armes (radar, arme, verrou, tir, canon, leurres) et le ravitailleur du panneau AAR (PLAN-CREW-ACTIONS, P2) complètent le
 combat depuis la tablette.
 
+## La manette depuis la tablette, jamais le manche (CK5, 2 déc. 2026)
+
+Décision de Sam : « tout sauf le manche ». Sous le panneau d'autopilote, un bloc **MANETTE** (ordre `fly.lever`) :
+- **sur le F-35** : glissière, pas de −5 % et +5 %, **PC** (postcombustion, manette pleine) et **STOVL** (la conversion, refusée
+  au-dessus de 128 m/s, et dite refusée) ;
+- **sur l'A320** : les crans **IDLE, CL, FLX/MCT, TOGA**.
+
+Bouger la manette coupe l'A/THR, comme la main du pilote. Le train, les volets et l'aérofrein étaient déjà sur la tablette. Il n'y a
+pas de trims : les commandes de vol électriques des deux avions trimment seules.
+
+**La sécurité** (`net/lever-guard.ts`) :
+- **un seul poste tient la manette** : un autre poste qui l'actionne dans les 10 s est refusé (« Manette tenue par Ana ») ;
+- **le pilote d'abord** : si la manette a bougé depuis le dernier réglage de l'équipage (touches, HOTAS), elle est au pilote, et
+  l'équipage est refusé pendant 5 s (« Le pilote a la manette »).
+
+Le manche, le palonnier et les touches restent interdits (`NEVER`).
+
+**Latence mesurée** sur kerr-mini (e2e `crew-lever`, 10 appuis réels, 2 déc. 2026) :
+- de l'appui sur la tablette à la manette du pilote : médiane 149 ms, 95ᵉ centile 247 ms ;
+- jusqu'au retour de la valeur sur la tablette : médiane 478 ms, 95ᵉ centile 534 ms. Le retour attend l'instantané suivant
+  (quatre par seconde).
+
 ## Les actions vaisseau (K6)
 
 Sous chaque vue de la console vaisseau, l'ordinateur de vol propose ses panneaux. Le premier est celui du poste, mis en

@@ -1,7 +1,7 @@
 # Plan — Crew, l'interface secondaire complète (tablettes, poste de pilotage)
 
 Date : **2 décembre 2026**. Base : `main` après W10 du [PLAN-GUERRE-AAA](PLAN-GUERRE-AAA.md).
-**Statut : validé par Sam le 2 déc. 2026 (§4) — mode normal ; commencé après W13/W14 du mode Guerre. CK1 à CK4 faits (2 déc.).**
+**Statut : validé par Sam le 2 déc. 2026 (§4) — mode normal ; commencé après W13/W14 du mode Guerre. CK1 à CK5 faits (2 déc.).**
 
 ## 1. La demande de Sam (2 déc. 2026, pendant W10)
 
@@ -107,6 +107,25 @@ son e2e en cadre Crew (clics réels — `tests/e2e/lib/crew.ts`) avec captures m
   - au zoom 8 de la Mission aérienne, les étiquettes se chevauchent près de l'avion ;
   - il n'y a pas encore de plan de vol par membre édité au doigt (seulement « suivre mon plan ») ;
   - le coût n'est pas mesuré.
+
+- **CK5 (2 déc.)** — **la manette depuis la tablette, jamais le manche** :
+  - l'ordre `fly.lever` (position, postcombustion du F-35), la conversion STOVL (`cfg.stovl`) et le bloc MANETTE (F-35 : glissière,
+    ±5 %, PC, STOVL ; A320 : IDLE, CL, FLX/MCT, TOGA) ;
+  - `throttle` retiré de `NEVER` ; le manche, le palonnier et les touches y restent ;
+  - la sécurité (`net/lever-guard.ts`) : un seul poste à la fois (10 s), le pilote d'abord (manette bougée par lui : équipage refusé
+    5 s).
+  Vérifié :
+  - unitaire `crew-lever` ;
+  - **e2e `crew-lever` vert sur kerr-mini**, avec dix appuis réels chronométrés : médiane 149 ms jusqu'à la manette du pilote (95ᵉ
+    centile 247 ms), aller-retour médiane 478 ms. Les deux autres passages propres donnent 150 et 144 ms ;
+  - dans le même e2e : l'A/THR coupée par la manette, Ben refusé (manette tenue par Ana), Ana refusée après la touche X du pilote puis
+    acceptée, la PC allumée et éteinte, le STOVL refusé à 240 m/s.
+  Captures `docs/progress/crew/ck5-*.jpg`. Les vols aux autopilotes depuis la tablette sont ceux de CK2.
+  Limites :
+  - la latence est mesurée sur une seule machine (tablettes en cadres de la page du jeu, réseau local de la salle) ; une vraie
+    tablette en Wi-Fi n'est pas mesurée ;
+  - la reprise par le pilote n'est détectée qu'au prochain ordre de l'équipage ;
+  - pas de trims (les commandes électriques trimment seules).
 
 ## 4. Décisions de Sam (2 déc. 2026)
 

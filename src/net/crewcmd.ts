@@ -485,6 +485,20 @@ export const ACTS = {
       return { fr: `ECAM : ${t}`, en: `ECAM: ${t}` };
     },
   },
+  // (the thrust lever — CK5: a position 0…1 — the A320's detents IDLE 0, CL 0.625, FLX/MCT 0.805, TOGA 1 —, the F-35's afterburner;
+  // one post at a time, the pilot's hand first — net/lever-guard.ts)
+  "fly.lever": {
+    fam: "jet",
+    params: { pos: { type: "number", minimum: 0, maximum: 1 }, ab: { type: "boolean" } },
+    say: (a) => {
+      const s = [a.pos !== undefined ? `${Math.round(Number(a.pos) * 100)} %` : "", a.ab === undefined ? "" : a.ab ? "PC" : "sans PC"]
+        .filter(Boolean)
+        .join(" · ");
+      return { fr: `manette ${s}`.trim(), en: `throttle ${s.replace("sans PC", "AB off").replace("PC", "AB")}`.trim() };
+    },
+  },
+  // (the F-35's STOVL conversion — CK5's flight modes: the nozzle down, the lift fan, and back)
+  "cfg.stovl": { fam: "jet", say: () => ({ fr: "conversion STOVL", en: "STOVL conversion" }) },
   "sys.extinguish": { fam: "config", say: () => ({ fr: "extincteur", en: "extinguisher" }) },
   // the spacecraft's flight computer: its holds, its autopilots, the manoeuvres previewed then flown, a mission
   "sp.hold": {
@@ -769,8 +783,9 @@ export interface CrewTool {
 const SPECS: Record<string, ActSpec> = ACTS;
 
 /** what is never in the catalogue, whatever a later phase adds (tests/crew-actions.test.ts checks it) */
+// (PLAN-CREW-COCKPIT CK5, Sam's decision of 2 Dec 2026: « tout sauf le manche » — the thrust lever from a tablet (fly.lever, guarded:
+// net/lever-guard.ts), never the stick nor the rudder pedals)
 export const NEVER = [
-  "throttle",
   "stick",
   "pitch",
   "roll",

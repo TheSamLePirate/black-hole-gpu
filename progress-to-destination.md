@@ -46,7 +46,7 @@ J4 (fermé, sortie non atteinte), J5 et J6 (fermés).
 | Session (T3) | Lot | État |
 |---|---|---|
 | Mode Aéroport (27–28 nov.) | [PLAN-AEROPORT-AAA](docs/PLAN-AEROPORT-AAA.md) — trafic réel filmé, arrivées et départs | **V18–V24 implémentés** : météo réelle, crabe progressif, chronologie, activité SIM cartographiée, attaches communes et feux occultés ; 133 tests ciblés et deux e2e WebGPU passent. Attaches recalées sur les triangles et trois planches de contrôle (27 nov.) ; quatre Boeing et CRJ900 FGAddon articulés ; repère WGS84 des émissions, occlusion de toutes les silhouettes et adresse du gréement A320 corrigés ; carlingues rapprochées et vitrage CRJ revérifiés en vue Aile ; captures humide/croisière par représentation ; coût GPU non mesuré ; ancien V12 sur trafic vivant non rejoué ; **28 nov. : cinq minutes de trafic observées, roulage/décollage retardé et arrêts reconstruits, courbure/attitude et vitesse verticale UI corrigées ; replay WebGPU 63 assertions et 34 tests ciblés passent** ; **réalisateur continu** : départ dès l’alignement, arrivée jusqu’à arrêt/taxi, rétention hors de la file de piste, pointage relatif et plan Rotation adapté ; 18 tests ciblés et 2 e2e Airport passent, captures de jour conservées ; cadence non mesurée ; **AV1–AV3** : mini-carte Canvas, pose/journal estimés partagés, animations et effets coordonnés ; 109 tests ciblés et trois scénarios e2e passent ; coût non mesuré ; **audit KLAX** : 6 min enregistrées, défauts de couverture/datum/départ chiffrés ; rapport et trois replays, correctifs à mener ; **29 nov. : audit synchronisé 602,866 s, 61 captures, relief/satellite réels ; repli sur un arrêt futur et phase départ→landing confirmés, premiers correctifs appliqués (fenêtre/repli, départ, phase, catégories/datum), replay ciblé vert ; **contre-vérification 604 s / 259 avions reçus tous couverts** : départs présents, faux contacts/phase encore observés, nouveau diagnostic documenté ; **contact/séquences corrigés et vérifiés sur les 3 cas à disponibilité respectée**, nouvelle campagne vivante à faire** |
-| Crew, cockpit en tablettes (2 déc.) | [PLAN-CREW-COCKPIT](docs/PLAN-CREW-COCKPIT.md) — mode normal | **CK1–CK4 faits** (postes, phase ; FCU et FMA de l'A320 ; ECAM et procédures ; flotte sur la carte, ordres au doigt — e2e `crew-tablets`, `crew-fcu-plan`, `crew-ecam-fire`, `crew-fleet-map`) ; suite CK5 |
+| Crew, cockpit en tablettes (2 déc.) | [PLAN-CREW-COCKPIT](docs/PLAN-CREW-COCKPIT.md) — mode normal | **CK1–CK5 faits** (postes, phase ; FCU et FMA de l'A320 ; ECAM et procédures ; flotte sur la carte ; manette gardée, 149 ms médiane — e2e `crew-tablets`, `crew-fcu-plan`, `crew-ecam-fire`, `crew-fleet-map`, `crew-lever`) ; suite CK6 |
 | Mode Guerre AAA (1ᵉʳ déc.) | [PLAN-GUERRE-AAA](docs/PLAN-GUERRE-AAA.md) — flotte, interceptions F-35 ↔ A320, dégâts, éjection, IA de combat, théâtre France, ravitailleur A320, réseau, éditeur ; **mode normal** | **W1 fait** (flotte et incarnation : `AiJet` à profils F-35/A320, A320 IA dans la formation, incarnation par la roue et `possess`) ; TCAS sans fausses alertes de flotte ; flight-lab `war` (accéléré 2/2 sur kerr-mini) + option temps réel + réalisateur filmé ; e2e `war-fleet` vert ici et sur kerr-mini ; coût GPU/CPU non mesuré ; **W2, W3 faits** (gestion de flotte ; interceptions F-35 ↔ A320, vols réels pris, détournés, incarnés) — e2e et flight-lab verts sur kerr-mini ; **lot caméra fait** (e2e `war-cinema` vert sur kerr-mini) ; **W4 fait** (dégâts par zones — e2e `war-damage` 3/3 sur kerr-mini) ; **W5 fait** (éjection — e2e `war-eject` 2/2) ; **W6 fait** (IA de combat BFM sur le vrai modèle, ailiers, dogfight 2 contre 2 temps réel filmé ; combat, lueurs et traînées dans toutes les vues ; tremblement corrigé — e2e `war-dogfight` sur kerr-mini, coût non mesuré) ; **W7a fait** (le *Charles de Gaulle* ; les porte-avions choisis comme terrain d'approche aux instruments, Case III — e2e `war-cdg` 5/5 sur kerr-mini) ; **W7b fait** (convois sur la Route Napoléon et la D 14 d'OpenStreetMap, DCA canon, JDAM anticipée sur cible mobile, base de Cuers-Pierrefeu, frégates — e2e `war-france` sur kerr-mini ; frégates du combat remises sur le géoïde) ; **W7c–W7d faits** (mission « Guerre Méditerranée » volée entière et gagnée par l'e2e `war-mission` sur kerr-mini ; appontage aux brins compté « posé » ; ailier au départ d'un pont) — **W7 terminé** ; à trancher par Sam : AIM-9X leurré une fois sur deux ; **W8 fait** (W8a : l'A320 du joueur ravitailleur, deux F-35 IA ravitaillés ensemble — e2e `war-tanker` ; W8b : TEXACO un A320 de la flotte, incarnable — e2e `aar` et `war-texaco` sur kerr-mini) ; **W9a fait** (cargo A320 escorté, chasseurs à proie ; canon de l'IA et cadence des leurres corrigés — l'AIM-9X « leurré une fois sur deux » venait de là ; TCAS sans fausses alertes de la flotte — e2e `war-cargo` en cockpit sur kerr-mini) ; Flight Lab combat fait ; W9b (bombardier) non réalisé ; **W10 fait** (théâtre de mission partagé en salle, flotte et incarnation transmises, image tactique typée ; Crew vue Commande : roue, flotte, avion, outils — e2e `war-net` sur kerr-mini ; CI Pages réparée) ; **W11 fait** (éditeur de missions à toutes les options, unités de guerre, six modèles, bibliothèque, import/export ; identifiants d'objectifs gardés à l'édition — e2e `war-editor` sur kerr-mini) ; **W11c fait** (pilote automatique de guerre de l'avion du joueur, « Suivre en spectateur », « Simuler » dans l'éditeur, réalisateur dans le jeu — e2e `war-simulate` 2/2 sur kerr-mini) ; **W11d fait** (outils de l'éditeur : recherche, règle WGS84, accroche aux routes, annuler/refaire, dupliquer, aperçu animé, chronologie, vue du jeu — e2e `war-editor-tools` sur kerr-mini) ; **W12 fait** (campagne de 17 e2e de guerre sur kerr-mini : 21/24 au premier passage, les 3 échecs corrigés et relancés verts) ; **W13b fait** (l'EOTS en thermique : maillages en température dont les avions de ligne et leurs réacteurs, explosions, niveau automatique ; coût mesuré sur kerr-mini 3,3–3,6 ms à 20 Hz + ~1,1 ms de composition) ; **W13a fait** (zoom continu, PT TRK d'un clic, pilotage au glisser, JDAM sur le point, données sur la vidéo — e2e `war-eots-track`, `war-eots-airliner`) ; **W13c fait** (voie TV — l'image principale recadrée — et vignette casque ; e2e `war-eots-tv` sur kerr-mini) ; **aérodromes dans l'EOTS** (pistes en température — e2e `war-eots-airport` sur kerr-mini) ; **W14a–i faits** (dont toutes les pages sous l'en-tête commun ; PCD mesuré à 0,35 ms/image sur kerr-mini) (TOT, SPI partagé, sans souris, EOTS au regard à travers l'avion — e2e `war-assign`, `war-pcd-hotas`) ; **W14a–d** (langage commun du PCD, TRK, défense, SYS — e2e `war-pcd-pro`) ; **W13e fait** (cibles de l'équipe : une sélection universelle, ses actions par TEAM, la roue, la carte tactique, TARS / Crew ; ailiers IA en passe de bombe ; joueurs par la salle — e2e `war-assign`) ; **W13d fait** (pages ATK — carte d'attaque à dix couches, par boutons, roue et TARS —, RWR, DAS, LINK ; TARS / Crew lisent les pages et pressent leurs touches — e2e `war-pcd-pages` sur kerr-mini) ; **suite** : [PLAN-CREW-COCKPIT](docs/PLAN-CREW-COCKPIT.md) (validé, normal) |
 | A320 AAA (26 nov.) | [PLAN-A320-VOL-AAA](docs/PLAN-A320-VOL-AAA.md) — vol mesuré, physique, molettes, roue, assistance, outils, instruments, navigation | **V0 PASS** (vol de ligne complet 20/20), **K1, W1 faits ; W2, G1 en partie** ; I1/I2 commencés ; **N1 fait** (base de navigation, MCDU, ND VOR.D/NDB/WPT) ; **N2 : AIRWAYS, SID, STAR faits** (CIFP, 755 aéroports US) — discontinuités, HOLD, e2e au poste à faire ; **N3 fait en simulation** (profil vertical, T/D, DES sur chemin, DECEL ; ND, F-PLN, PFD) — vol au banc V2 à faire |
 | Rentrée du Ranger (26 nov.) | Demande de Sam : la rentrée automatique se pose mal ; zone d'arrivée chargée avant 10–20 km ; enregistreur de vol | **Fait et poussé (26 nov.)** : guidage vers le site d'abord, énergie de l'approche (loin de l'axe ou à court), zone d'arrivée préchargée, `camera.entryLog`. Edwards et Le Bourget posés en vol réel (avant : Edwards 4 écrasés sur 4) ; « Relief failed » de l'IGN non reproduit (e2e servi par le disque) ; apprendre-vaisseaux 9/9 ; golden périmé depuis le 20 oct. (pas par ce lot) |
@@ -84,6 +84,34 @@ l'état d'une mission ou d'un combat **non sauvé, dit** ; le réseau **« entre
 
 ## Journal
 
+### 2026-12-02 03:05 UTC — Mode Guerre AAA : les aérodromes dans l'EOTS
+
+- Contribution : §19 (un capteur de combat qui montre le théâtre : ses aérodromes) ; demande de Sam du 2 déc.
+- Réalisé : `terrain-raster.ts` `thermalRunway` dans `thermalFs` (pistes de `P.runways` : revêtement, peinture, taxiway et aire d'un
+  aérodrome inventé, fondus sur un pixel) ; `thermal-view.ts` l'angle d'un pixel et l'interrupteur `runways` dans l'uniforme ; e2e
+  `war-eots-airport` ; GRAPHICS-PIPELINE, BH-API, E2E-CATALOGUE, F35/F35.fr, PLAN-GUERRE-AAA.
+- Preuves : tsc, Biome, `check-wgsl` 90/90 ; **observé** : e2e `war-eots-airport` vert sur kerr-mini (image brute avec/sans : 12,6 % des
+  pixels de jour, 12,3 % de nuit ; A/A 0,2 %, le sol d'abord stabilisé — il se raffinait encore quelques secondes après la pause sur le
+  mini) ; planche `docs/progress/guerre/w13-eots-aerodrome-lfth.jpg`. Coût **non mesuré**.
+- Limites : quatre pistes, celles de la vue principale ; ni bâtiments ni parkings réels dans le thermique.
+
+### 2026-12-02 12:03 UTC — Crew CK5 : la manette depuis la tablette, gardée, sa latence mesurée
+
+- Contribution : §19 (le vol depuis l'interface secondaire, « tout sauf le manche », avec un garde-fou et la réponse des commandes
+  mesurée) ; PLAN-CREW-COCKPIT CK5.
+- Réalisé :
+  - `src/net/lever-guard.ts` (nouveau) ;
+  - `net/crewcmd.ts` (`fly.lever`, `cfg.stovl` ; `throttle` hors de `NEVER`) ;
+  - `ui/crew-exec.ts`, `crew/main.ts` et `crew/style.css` (bloc MANETTE) ;
+  - tests `crew-lever` (unitaire et e2e) ; CREW.md, E2E-CATALOGUE, PLAN.
+  - Le journal remet aussi l'entrée CK4 à côté de CK3.
+- Preuves : tsc, Biome, unitaires.
+  - **Mesuré** (kerr-mini, 10 appuis réels, run 20261202-130205, sur 0a4c5ea0 et l'arbre CK5) : appui → manette du pilote, médiane
+    149 ms (95ᵉ centile 247) ; aller-retour affiché, médiane 478 ms (95ᵉ 534). Les deux autres passages propres : 150 et 144 ms.
+  - **Observé** : un seul poste à la fois, le pilote d'abord, PC, STOVL refusé.
+- Limites : la latence n'est pas mesurée sur une vraie tablette en Wi-Fi ; la reprise du pilote n'est vue qu'au prochain ordre.
+- Suite : CK6 (un peu de 3D utile).
+
 ### 2026-12-02 11:50 UTC — Crew CK4 : la flotte et le combat sur la carte de la tablette
 
 - Contribution : §19 (le chef de patrouille commande sa flotte au doigt, par les actions métier de la roue et de TARS) ;
@@ -98,17 +126,6 @@ l'état d'une mission ou d'un combat **non sauvé, dit** ; le réseau **« entre
   - Captures `docs/progress/crew/ck4-*.jpg`. Coût **non mesuré**.
 - Limites : les menus sont ouverts par l'appel du toucher dans l'e2e ; pas de plan par membre édité au doigt.
 - Suite : CK5 (le vol depuis la tablette, sauf le manche).
-
-### 2026-12-02 03:05 UTC — Mode Guerre AAA : les aérodromes dans l'EOTS
-
-- Contribution : §19 (un capteur de combat qui montre le théâtre : ses aérodromes) ; demande de Sam du 2 déc.
-- Réalisé : `terrain-raster.ts` `thermalRunway` dans `thermalFs` (pistes de `P.runways` : revêtement, peinture, taxiway et aire d'un
-  aérodrome inventé, fondus sur un pixel) ; `thermal-view.ts` l'angle d'un pixel et l'interrupteur `runways` dans l'uniforme ; e2e
-  `war-eots-airport` ; GRAPHICS-PIPELINE, BH-API, E2E-CATALOGUE, F35/F35.fr, PLAN-GUERRE-AAA.
-- Preuves : tsc, Biome, `check-wgsl` 90/90 ; **observé** : e2e `war-eots-airport` vert sur kerr-mini (image brute avec/sans : 12,6 % des
-  pixels de jour, 12,3 % de nuit ; A/A 0,2 %, le sol d'abord stabilisé — il se raffinait encore quelques secondes après la pause sur le
-  mini) ; planche `docs/progress/guerre/w13-eots-aerodrome-lfth.jpg`. Coût **non mesuré**.
-- Limites : quatre pistes, celles de la vue principale ; ni bâtiments ni parkings réels dans le thermique.
 
 ### 2026-12-02 11:40 UTC — Crew CK3 : les systèmes d'un avion et une panne traitée depuis la tablette
 

@@ -1390,7 +1390,7 @@ function buildMcp() {
   );
   const kn = el("div", "", "mcp-knobs");
   kn.append(selector("spd", L("VIT", "SPD")), selector("hdg", L("CAP", "HDG")), selector("alt", "ALT"));
-  mcp.append(sw, kn);
+  mcp.append(sw, kn, leverBox(false));
   syncMcp();
 }
 // ---- the A320's FCU (PLAN-CREW-COCKPIT CK2 — Sam: « FCU/MCP complets, chaque mode, chaque bouton, chaque présélection »): its FMA
@@ -1400,6 +1400,62 @@ function buildMcp() {
 // FD1, FD2). The same FMGC calls as the cockpit's (controller/fcu-acts.ts).
 const fcuPend: Partial<Record<"spd" | "hdg" | "alt" | "vs", number>> & { at: number } = { at: 0 };
 let fcuTimer: ReturnType<typeof setTimeout> | undefined;
+// ---- the thrust lever (PLAN-CREW-COCKPIT CK5 — Sam: « tout sauf le manche »): the F-35's — a slider, ±5 %, its afterburner —, the A320's
+// — its detents IDLE, CL, FLX/MCT, TOGA —; the lever's position the pilot's (4 Hz); one post at a time, the pilot's hand first (the pilot's
+// game says so: net/lever-guard.ts)
+function leverBox(a320: boolean) {
+  const box = el("div", "", "lever");
+  box.id = "lever";
+  const now = () => snapNow()?.metrics.throttle ?? 0;
+  const out = el("output", "—", "lever-value");
+  out.id = "lever-value";
+  const send = (pos: number) =>
+    void fire(box.querySelector("[data-act]"), "fly.lever", { pos: Math.round(Math.min(1, Math.max(0, pos)) * 100) / 100 });
+  box.append(el("span", L("MANETTE", "THROTTLE"), "knob-title"), out);
+  if (a320) {
+    const D: [string, number][] = [
+      ["IDLE", 0],
+      ["CL", 0.625],
+      ["FLX/MCT", 0.805],
+      ["TOGA", 1],
+    ];
+    for (const [n, v] of D) {
+      const b = actButton(n, "fly.lever", { pos: v }, `lever-${n.toLowerCase().replace("/", "-")}`);
+      pressedOf.set(b, () => Math.abs(now() - v) < 0.03);
+      box.append(b);
+    }
+  } else {
+    const range = document.createElement("input");
+    range.type = "range";
+    range.min = "0";
+    range.max = "100";
+    range.id = "lever-range";
+    range.dataset.act = "fly.lever";
+    range.setAttribute("aria-label", L("Manette des gaz", "Throttle"));
+    range.addEventListener("change", () => send(range.valueAsNumber / 100));
+    box.append(
+      actButton("−5", "fly.lever", () => ({ pos: Math.max(0, Math.round((now() - 0.05) * 100) / 100) }), "lever-dec"),
+      range,
+      actButton("+5", "fly.lever", () => ({ pos: Math.min(1, Math.round((now() + 0.05) * 100) / 100) }), "lever-inc"),
+    );
+    const ab = actButton(L("PC", "AB"), "fly.lever", () => ({ ab: !snapNow()?.auto?.ab }), "lever-ab");
+    pressedOf.set(ab, () => !!snapNow()?.auto?.ab);
+    // (the flight mode: the F-35's STOVL conversion, lit while converted)
+    const st = actButton("STOVL", "cfg.stovl", {}, "lever-stovl");
+    pressedOf.set(st, () => !!snapNow()?.sys?.stovl);
+    box.append(ab, st);
+  }
+  return box;
+}
+/** the lever's figure and the slider from the pilot's (the slider left alone while the finger is on it) */
+function syncLever() {
+  const out = document.getElementById("lever-value");
+  if (!out) return;
+  const v = snapNow()?.metrics.throttle;
+  out.textContent = v === undefined ? "—" : `${Math.round(v * 100)} %${snapNow()?.auto?.ab ? " · PC" : ""}`;
+  const r = document.getElementById("lever-range") as HTMLInputElement | null;
+  if (r && v !== undefined && document.activeElement !== r) r.value = String(Math.round(v * 100));
+}
 function buildFcu(app: HTMLElement, go: HTMLElement) {
   const F = () => snapNow()?.fcu;
   const fma = el("div", "", "fma");
@@ -1485,7 +1541,7 @@ function buildFcu(app: HTMLElement, go: HTMLElement) {
     box.append(title, turn(-1, "−"), value, turn(1, "+"), pp);
     kn.append(box);
   }
-  mcp.append(fma, sw, sw2, kn);
+  mcp.append(fma, sw, sw2, kn, leverBox(true));
   syncFcu();
 }
 /** the FCU's windows and the FMA from the pilot's (the turns not yet sent shown on top, white) */
@@ -2017,6 +2073,7 @@ function syncSys() {
 /** the selectors' windows: the pending turn in white, the pilot's selected in cyan, none in grey */
 function syncMcp() {
   if (mcp.hidden) return;
+  syncLever();
   if (mcp.dataset.kind === "a320") return syncFcu();
   if (mcp.dataset.kind === "jsys") return syncJsys();
   const u = unitsOf(views.units);

@@ -1399,6 +1399,49 @@ dialog input {
 .knob-value[data-state="turning"] {
   color: #fff;
 }
+/* ---- the thrust lever (PLAN-CREW-COCKPIT CK5) */
+.lever {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  flex: 1 1 100%;
+  padding: 4px 6px;
+  border-radius: 8px;
+  background: #060b10;
+  border: 1px solid #1d3442;
+}
+.lever .knob-title {
+  grid-column: auto;
+  font-size: 11px;
+}
+.lever-value {
+  font: 700 18px var(--mono);
+  color: var(--accent);
+  min-width: 92px;
+  text-align: center;
+}
+.lever input[type="range"] {
+  flex: 1 1 160px;
+  min-height: 36px;
+  accent-color: var(--accent);
+}
+.lever button {
+  min-height: 40px;
+  min-width: 56px;
+  font: 700 12px var(--mono);
+  border-radius: 8px;
+}
+.lever button[aria-pressed="true"] {
+  background: linear-gradient(180deg, #1c6b4a, #134a33);
+  border-color: var(--green);
+  color: #e3ffef;
+}
+#lever-ab[aria-pressed="true"] {
+  background: linear-gradient(180deg, #6b4a1c, #4a3313);
+  border-color: var(--amber);
+  color: #fff1dc;
+}
 /* ---- the A320's FCU and FMA (PLAN-CREW-COCKPIT CK2) */
 .fma {
   display: grid;
