@@ -644,6 +644,18 @@ aside {
   background: linear-gradient(180deg, #0f2a35, #0b1d26);
 }
 
+/* (CK1) the views following the flight's phase: a chip at the bar's end */
+#views button.auto-chip {
+  flex: 0 0 auto;
+  align-content: center;
+  margin-left: 6px;
+  border: 1px solid var(--line);
+  letter-spacing: 0.06em;
+}
+#views button.auto-chip.active {
+  border-color: var(--accent);
+}
+
 /* ---- the radio */
 .radio {
   grid-area: radio;

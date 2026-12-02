@@ -1,7 +1,7 @@
 # Plan — Crew, l'interface secondaire complète (tablettes, poste de pilotage)
 
 Date : **2 décembre 2026**. Base : `main` après W10 du [PLAN-GUERRE-AAA](PLAN-GUERRE-AAA.md).
-**Statut : validé par Sam le 2 déc. 2026 (§4) — mode normal ; commence après W11, W12 et W13 du mode Guerre.** Aucun lot ouvert.
+**Statut : validé par Sam le 2 déc. 2026 (§4) — mode normal ; commencé après W13/W14 du mode Guerre. CK1 fait (2 déc.).**
 
 ## 1. La demande de Sam (2 déc. 2026, pendant W10)
 
@@ -45,6 +45,17 @@ son e2e en cadre Crew (clics réels — `tests/e2e/lib/crew.ts`) avec captures m
 | **CK5 — Le vol depuis la tablette, sauf le manche** (Sam, 2 déc.) | Manette des gaz, postcombustion, aérofreins, volets, train, trims et modes de vol depuis la tablette — **jamais le manche** (ni palonnier) ; latence mesurée, sécurité (un seul poste sur un levier, reprise par le pilote prioritaire) | mesure de latence bout en bout, e2e de vol aux autopilotes et à la manette |
 | **CK6 — Un peu de 3D utile** | Vues 3D légères là où elles aident (attitude, formation, approche vue de profil, porte-avions), sans la vue du jeu | captures, coût mesuré sur tablette |
 | **CK7 — Le cockpit A320 en tablettes** *(plus tard, demandé par Sam)* | Chaque commande du cockpit de l'A320 (overhead, FCU, EFIS, ECAM, MCDU, piédestal) sur des tablettes disposées comme un vrai poste ; états synchronisés avec le cockpit 3D | e2e : un vol complet commandé depuis les tablettes |
+
+## 3 bis. Journal
+
+- **CK1 (2 déc.)** — les postes d'un avion (`src/crew/post.ts` : copilote, navigateur, systèmes, armes — WSO —, chef de patrouille
+  — LEAD —, radio — COMM ; trois postes à bord ajoutés à `station.ts`), leurs vues dans leur ordre, la phase de vol (`phaseOf`) au
+  bandeau et la vue du poste pour chaque phase ouverte d'elle-même (bouton AUTO, réglage par tablette), la reprise (poste et vue gardés
+  par tablette) ; chez le pilote, les ordres de l'équipage exécutés un à la fois (défaut trouvé : deux ordres simultanés mélangeaient
+  leurs réponses). Vérifié : unitaires `crew-post`, `crew-station`, `crew-badge` ; e2e `crew-posts` vert sur kerr-mini (trois consoles
+  WSO, NAV, LEAD ; au combat WSO et LEAD sur la mission aérienne, NAV sur la carte ; trois ordres simultanés faits et chacun sa réponse ;
+  le WSO rechargé revenu sur sa vue radar). Limites : la disposition n'est pas encore « proposée » par appareil au-delà de l'avion (les
+  vaisseaux gardent leurs postes K5) ; une tablette ne voit pas encore quels postes tiennent les autres.
 
 ## 4. Décisions de Sam (2 déc. 2026)
 

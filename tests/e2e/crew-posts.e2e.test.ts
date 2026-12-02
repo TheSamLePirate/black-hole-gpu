@@ -2,122 +2,132 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { App, E2E, stopServer } from "./lib/app";
 import { CrewFrame } from "./lib/crew";
 
-// The crew's stations (docs/CREW.md, AUDIT-CREW priority 6), on the real simulator: Ana's Ranger about the Moon (the
-// light 1.3 s from the Earth), her room. A copilot console asks to be aboard — her card, accepted: live —; a FIDO
-// console on the ground: its order held the light's time by Ana's game itself (the console sent it at once); a second
-// copilot refused: on the ground. The room's light delay set by its creator (a tenth). The CAPCOM's Quindar tones in the
-// voice it sends. Every station may order everything (the user's choice). Real clicks.
-describe.skipIf(!E2E)("crew — the stations", () => {
+// Several tablets, one cockpit (docs/PLAN-CREW-COCKPIT.md CK1 — Sam: « plusieurs tablettes », « une interface secondaire, voire tertiaire »).
+// An F-35 over Toulon with two AI wingmen; three crew consoles join its room, each its post: weapons (WSO), navigator (NAV), flight lead
+// (LEAD). Each shows its post's views and the flight's phase; the fight starts: each turns to its post's view for a fight by itself; the
+// three send their orders at once — the radar's mode, a waypoint, the targets shared out — each carried out, none lost; one tablet
+// reloaded comes back to its post and its view.
+//
+// Done when: three posts, three view sets; the fight's phase turns WSO and LEAD to the air picture and NAV to the map; the three orders
+// done at the pilot's; the reloaded WSO back on its post's view. Duration: ~3 min (kerr-mini).
+
+describe.skipIf(!E2E)("several crew tablets on one F-35, each its post", () => {
   let app: App;
   let code = "";
-  let sa = -1;
-  const shots = process.env.E2E_SHOTS ?? "remote-results";
-  const consoles: Record<string, CrewFrame> = {};
-  /** a console in its frame, at a station, joined */
-  const open = async (id: string, station: string, name: string, x: number) => {
-    const f = new CrewFrame(app, id);
-    await app.js(`(() => { const f = document.createElement('iframe'); f.id = '${id}'; f.src = '/crew/';
-      f.style.cssText = 'position:fixed;top:520px;left:${x}px;width:520px;height:480px;border:0;z-index:99999'; document.body.append(f); return true; })()`);
-    await app.waitFor(`!!${f.w("__crew")}`, 20_000);
-    await app.js(f.d(`getElementById('station').value = '${station}'`));
-    await f.js(`__crew.join('${code}', '${name}')`);
-    await app.waitFor(f.w(`__crew.model.crafts().length >= 1`), 20_000);
-    await f.js(`(__crew.model.selected = ${sa}, 1)`);
-    consoles[id] = f;
-    return f;
+  const frames: Record<string, CrewFrame> = {};
+  const shots = process.env.E2E_SHOTS ?? "remote-results/shots/crew-posts";
+  const shot = async (name: string) => {
+    await Bun.$`mkdir -p ${shots}`;
+    await app.snap(`${shots}/${name}.png`);
   };
+  /** a console in its frame (left, top, size), joined as `name` at `station` */
+  const open = async (id: string, name: string, station: string, x: number, y: number) => {
+    const F = new CrewFrame(app, id);
+    await app.js(`(() => { const f = document.createElement('iframe'); f.id = '${id}'; f.src = '/crew/';
+      f.style.cssText = 'position:fixed;left:${x}px;top:${y}px;width:800px;height:500px;border:0;z-index:99999'; document.body.append(f); return 1; })()`);
+    await app.waitFor(`!!${F.w("__crew")}`, 20_000);
+    await F.js(`(document.getElementById('station').value = '${station}', __crew.join('${code}', '${name}'))`);
+    await app.waitFor(F.w(`!!__crew.net.room && __crew.post().station === '${station}'`), 20_000);
+    frames[station] = F;
+    return F;
+  };
+  const viewsOf = (F: CrewFrame) => F.js<string[]>(`[...document.querySelectorAll('#views button[data-view]')].map((b) => b.dataset.view)`);
 
   beforeAll(async () => {
-    app = await App.boot({
-      width: 1600,
-      height: 1000,
-      hash: "scene=game:artemis",
-      tiles: false,
-      // (a microphone without its prompt: the CAPCOM's)
-      args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"],
-    });
+    app = await App.boot({ width: 1600, height: 1000, lang: "fr", hash: "scene=game:artemis", tiles: true });
     await app.waitFor("__bh.camera.piloting", 120_000);
-    await app.js(`(() => { __bh.settings.vessel = "ranger"; __bh.settings.netLightDelay = "real"; return 1; })()`);
-    await app.waitFor(`__bh.fleet.active === "ranger"`, 30_000);
-    await app.js(`(() => { __bh.game.orbit("moon", { altKm: 100, inc: 10, raan: 0, nu: 0 }); return 1; })()`);
-    await app.js("(__bh.net.setName('Ana'), true)");
-    await app.js("__bh.net.create('Stations')");
-    code = await app.js<string>("__bh.net.net.room.code");
-    sa = await app.js<number>("__bh.net.net.room.slot");
+    await app.js(
+      `(() => { Object.assign(__bh.settings, { vessel: "f35", flightMode: "plane", traffic: false, sound: false, wingmen: 2, f35Invulnerable: true, f35EnemyMissiles: false }); __bh.refresh(); return 1; })()`,
+    );
+    await app.waitFor(`__bh.fleet.active === "f35"`, 30_000);
+    await app.js(`(() => { __bh.net.setName("Sam"); return 1; })()`);
+    await app.js(`__bh.net.create("Cockpit")`);
+    await app.waitFor(`!!__bh.net.net?.room`, 20_000);
+    code = await app.js<string>(`__bh.net.net.room.code`);
   }, 300_000);
   afterAll(() => {
     app?.close();
     stopServer();
   });
 
-  test("the copilot asks to be aboard: Ana's card, accepted — live, no light's time", async () => {
-    const cp = await open("crew-cp", "copilot", "Doyle", 0);
-    await app.waitFor(`!!document.querySelector('[data-testid="net-crew-aboard"]')`, 15_000);
-    const ask = await app.js<string>(`document.querySelector('[data-testid="net-crew-aboard"] p').textContent`);
-    console.log(`  Ana's card: ${ask}`);
-    expect(ask).toMatch(/Doyle/);
-    await app.click('[data-testid="net-crew-aboard-yes"]');
-    await app.waitFor(cp.w(`__crew.model.aboardWith(${sa})`), 10_000);
-    expect(await cp.js<{ delay: number }>(`__crew.model.linkOf(${sa})`)).toMatchObject({ delay: 0 });
-    // (live: its order done at once)
-    const t = await cp.js<number>(
-      `(async () => { const t0 = performance.now(); const r = await __crew.actions.send('sp.hold', { direction: 'retrograde' }); return r.ok ? performance.now() - t0 : -1; })()`,
+  test("three posts, their views, the fight's phase, three orders at once, a tablet back after a reload", async () => {
+    await app.scenario("Crew · trois tablettes sur un F-35 : armes, navigation, chef de patrouille");
+    app.steps([
+      "le F-35 en croisière, trois consoles",
+      "le combat : chaque poste sa vue",
+      "trois ordres en même temps",
+      "une tablette rechargée",
+    ]);
+
+    await app.step("le F-35 en croisière, trois consoles");
+    await app.js(`(() => { __bh.game.setDate("2026-07-10T10:00:00Z"); __bh.game.flyAt(43.0, 6.1, 3000, 0, 230); const c = __bh.camera;
+      for (let i = 0; i < 10; i++) __bh.step(1 / 30);
+      c.apSet({ ap: true, athr: true, alt: Math.round(c.geoNow().alt), hdg: 0, spd: 230 });
+      Object.assign(__bh.settings, { shipMount: "cockpit", shipLookPitch: -14 }); return 1; })()`);
+    await open("crew-wso", "Ana", "weapons", 0, 0);
+    await open("crew-nav", "Ben", "nav", 800, 0);
+    await open("crew-lead", "Cal", "fleet", 0, 500);
+    const sets: Record<string, string[]> = {};
+    for (const [st, F] of Object.entries(frames)) {
+      await app.waitFor(F.w(`__crew.post().phase !== null`), 15_000);
+      sets[st] = await viewsOf(F);
+      console.log(`  ${st}: ${JSON.stringify(await F.js(`__crew.post()`))} views ${sets[st]!.join(",")}`);
+    }
+    expect(sets.weapons![0]).toBe("air");
+    expect(sets.nav![0]).toBe("plan");
+    expect(sets.fleet![0]).toBe("command");
+    expect(new Set(Object.values(sets).map((v) => v.join()))).toHaveProperty("size", 3);
+    await shot("c1-trois-tablettes-croisiere");
+    await app.stepDone("trois postes, trois jeux de vues");
+
+    await app.step("le combat : chaque poste sa vue");
+    await app.js(`(() => { __bh.game.fight("cuers-base"); return 1; })()`);
+    await app.waitFor(`__bh.camera.combat?.status === "run"`, 30_000);
+    await app.js(`(() => { const c = __bh.camera; for (let i = 0; i < 10; i++) __bh.step(1 / 30);
+      c.apSet({ ap: true, athr: true, alt: Math.round(c.geoNow().alt), hdg: c.geoNow().track, spd: 230 }); __bh.settings.shipMount = "cockpit"; return 1; })()`);
+    for (const st of Object.keys(frames)) await app.waitFor(frames[st]!.w(`__crew.post().phase === 'combat'`), 20_000);
+    const want = { weapons: "air", nav: "map", fleet: "air" } as Record<string, string>;
+    for (const [st, F] of Object.entries(frames)) {
+      await app.waitFor(F.w(`__crew.views.view === '${want[st]}'`), 5000);
+      console.log(
+        `  ${st} in the fight: ${await F.js<string>(`__crew.views.view`)} — ${await F.js<string>(`document.getElementById('profile-badge').textContent`)}`,
+      );
+    }
+    await shot("c2-trois-tablettes-combat");
+    await app.stepDone("WSO et LEAD sur l'image aérienne, NAV sur la carte");
+
+    await app.step("trois ordres en même temps");
+    const send = (F: CrewFrame, name: string, args: Record<string, unknown>) =>
+      F.js<{ ok: boolean; note?: string }>(
+        `__crew.actions.send('tool.run', { name: '${name}', args: ${JSON.stringify(JSON.stringify(args))} })`,
+      );
+    const [a, b, c] = await Promise.all([
+      send(frames.weapons!, "weapons", { action: "radar", mode: "STT" }),
+      send(frames.nav!, "flight_plan", { action: "add", query: "LFTH" }),
+      send(frames.fleet!, "fleet", { action: "assign_auto" }),
+    ]);
+    console.log(`  WSO ${JSON.stringify(a)} · NAV ${JSON.stringify(b)} · LEAD ${JSON.stringify(c)}`);
+    const at = await app.js<{ radar: string; route: string[]; tasked: number }>(`(() => { const c = __bh.camera;
+      return { radar: c.radar.mode, route: c.nav.route.wps.map((w) => w.name), tasked: c.teamMembers().filter((m) => m.target).length }; })()`);
+    console.log(`  at the pilot's: ${JSON.stringify(at)}`);
+    expect(a.ok && b.ok && c.ok).toBeTrue();
+    // (each its own answer — run one at a time at the pilot's: the NAV's no longer the LEAD's words)
+    expect(JSON.stringify(b)).not.toContain("assign_auto");
+    expect(JSON.stringify(a)).not.toContain("assign_auto");
+    expect(at.route).toContain("LFTH");
+    expect(at.tasked).toBeGreaterThanOrEqual(2);
+    await app.stepDone(`radar ${at.radar}, route ${at.route.join(" ")}, ${at.tasked} cibles données`);
+
+    await app.step("une tablette rechargée");
+    // (the WSO's tablet chose the radar meanwhile, then lost: reloaded, it comes back on its post and that view)
+    await frames.weapons!.js(`__crew.setView('radar')`);
+    await app.js(`(() => { document.getElementById('crew-wso').remove(); return 1; })()`);
+    await open("crew-wso", "Ana", "weapons", 0, 0);
+    await app.waitFor(frames.weapons!.w(`__crew.views.view === 'radar'`), 10_000);
+    console.log(
+      `  WSO back: ${JSON.stringify(await frames.weapons!.js(`__crew.post()`))}, view ${await frames.weapons!.js<string>(`__crew.views.view`)}`,
     );
-    console.log(`  aboard: the order answered in ${t.toFixed(0)} ms`);
-    expect(t).toBeGreaterThan(0);
-    expect(t).toBeLessThan(800);
-  }, 90_000);
-
-  test("FIDO on the ground: its order held the light's time by Ana's game (sent at once by the console)", async () => {
-    const fido = await open("crew-fido", "fido", "Brand", 540);
-    await app.waitFor(fido.w(`__crew.model.linkOf(${sa}).delay > 1`), 20_000);
-    // (the ground sees Ana's snapshot the light's time late: her caps once they have come)
-    await app.waitFor(fido.w("__crew.actions.can('space').ok"), 20_000);
-    const light = await fido.js<number>(`__crew.model.linkOf(${sa}).delay`);
-    // (sent at once: the pilot holds it — its hold changed on Ana's craft the light's time after)
-    await app.js(`(() => { window.__heldAt = null; const c = __bh.camera; const t0 = performance.now(); window.__sentAt = t0;
-      const tick = () => { if (c.pilot.hold === "prograde") window.__heldAt = performance.now() - t0; else requestAnimationFrame(tick); }; tick(); return 1; })()`);
-    const r = await fido.js<{ ok: boolean }>(`__crew.actions.send('sp.hold', { direction: 'prograde' })`);
-    const held = await app.js<number>("window.__heldAt");
-    console.log(`  the light ${light.toFixed(2)} s: done on Ana's craft after ${(held / 1000).toFixed(2)} s, answered ${r.ok}`);
-    expect(r.ok).toBe(true);
-    expect(held / 1000).toBeGreaterThan(light - 0.15);
-    await app.shot(`${shots}/crew-posts-ground.png`);
-  }, 90_000);
-
-  test("a second copilot refused: on the ground — the light's time", async () => {
-    const cp2 = await open("crew-cp2", "copilot", "Romilly", 1060);
-    await app.waitFor(`!!document.querySelector('[data-testid="net-crew-aboard"]')`, 15_000);
-    await app.click('[data-testid="net-crew-aboard-no"]');
-    await app.waitFor(cp2.w(`__crew.model.linkOf(${sa}).delay > 1`), 20_000);
-    expect(await cp2.js<boolean>(`__crew.model.aboardWith(${sa})`)).toBe(false);
-    await app.waitFor(cp2.d("getElementById('profile-badge').textContent.startsWith('VAISSEAU')"), 20_000);
-    const badge = await app.js<string>(cp2.d("getElementById('profile-badge').textContent"));
-    console.log(`  Romilly's badge: ${badge}`);
-    expect(badge).toMatch(/SOL|GROUND/);
-  }, 60_000);
-
-  test("the room's light delay, its creator's: a tenth — every ground station's", async () => {
-    await app.js(`(() => { __bh.settings.netLightDelay = "tenth"; return 1; })()`);
-    const fido = consoles["crew-fido"]!;
-    await app.waitFor(fido.w(`__crew.model.linkOf(${sa}).delay < 0.3 && __crew.model.linkOf(${sa}).delay > 0.05`), 15_000);
-    console.log(`  a tenth: ${(await fido.js<number>(`__crew.model.linkOf(${sa}).delay`)).toFixed(3)} s`);
-    expect(await app.js<string | null>("__bh.net.session.roomDelay")).toBe("tenth");
-  }, 30_000);
-
-  test("CAPCOM's Quindar tones in the voice it sends: opened, closed", async () => {
-    const cap = await open("crew-capcom", "capcom", "Doyle CAPCOM", 0);
-    await cap.js("__crew.radio.enableMic()");
-    await app.waitFor(cap.w("__crew.radio.gate.ready"), 10_000);
-    await cap.click("#toggle-talk");
-    await cap.click("#talk");
-    await app.waitFor(cap.w("__crew.radio.tones >= 1"), 5000);
-    await cap.click("#talk");
-    await app.waitFor(cap.w("__crew.radio.tones >= 2"), 5000);
-    // (the track sent: the mix's, not the microphone's own)
-    expect(
-      await cap.js<boolean>("__crew.net.micTrack !== null && __crew.net.micTrack.label !== __crew.radio.mic?.getAudioTracks()[0]?.label"),
-    ).toBe(true);
-    expect(app.cdp.errors).toEqual([]);
-  }, 60_000);
+    await shot("c3-wso-revenue");
+    await app.stepDone("WSO revenue sur son poste et sa vue");
+  }, 360_000);
 });

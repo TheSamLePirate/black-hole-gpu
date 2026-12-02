@@ -3,7 +3,7 @@
 // the ground sees is that late, what it orders arrives that late; behind the wormhole, no live link at all — only
 // messages, recorded, delivered when the link comes back. Pure: the station, the link, the delayed queue.
 
-export type StationId = "copilot" | "nav" | "engineer" | "flight" | "fido" | "guido" | "eecom" | "capcom";
+export type StationId = "copilot" | "nav" | "engineer" | "weapons" | "fleet" | "radio" | "flight" | "fido" | "guido" | "eecom" | "capcom";
 
 export interface Station {
   id: StationId;
@@ -41,6 +41,32 @@ export const STATIONS: Station[] = [
     place: "aboard",
     view: "eecom",
     role: { fr: "à bord : l’énergie, l’air, les pannes", en: "aboard: the power, the air, the failures" },
+  },
+  // (PLAN-CREW-COCKPIT CK1 — an aircraft's posts too: the weapons, the fleet, the radio; on a spacecraft they open its dashboard, its
+  // relative view, its timeline)
+  {
+    id: "weapons",
+    call: "WSO",
+    title: { fr: "Armes et capteurs", en: "Weapons and sensors" },
+    place: "aboard",
+    view: "sdash",
+    role: { fr: "à bord : le radar, les cibles, les armes, la défense", en: "aboard: the radar, the targets, the weapons, the defence" },
+  },
+  {
+    id: "fleet",
+    call: "LEAD",
+    title: { fr: "Chef de patrouille", en: "Flight lead" },
+    place: "aboard",
+    view: "rel",
+    role: { fr: "à bord : la flotte, ses ordres, ses cibles, ses créneaux", en: "aboard: the fleet, its orders, its targets, its slots" },
+  },
+  {
+    id: "radio",
+    call: "COMM",
+    title: { fr: "Radio", en: "Radio" },
+    place: "aboard",
+    view: "timeline",
+    role: { fr: "à bord : les communications, la carte, l'approche", en: "aboard: the communications, the map, the approach" },
   },
   {
     id: "flight",

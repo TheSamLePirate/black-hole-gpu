@@ -452,6 +452,8 @@ const REFUSED =
 
 export class CrewExec {
   private gate = new CrewGate(4);
+  /** (CK1) the crew's orders carried out one at a time: the last one's turn */
+  private queue: Promise<void> = Promise.resolve();
   constructor(private d: CrewExecDeps) {}
 
   /** (W10) the console asks what it may run — our game's tools, our wheel, our aircraft's settings, our fleet now —: sent to it alone */
@@ -542,21 +544,28 @@ export class CrewExec {
         return tool.run(chk.args, new AbortController().signal);
       },
     };
-    let ok = true,
-      msg = "",
-      data: CrewAck["data"];
-    try {
-      const r = readResult(await RUN[p.cmd.act](p.cmd.args, ctx));
-      msg = r.line;
-      data = r.data;
-      if (r.refused || REFUSED.test(msg)) ok = false;
-    } catch (e) {
-      ok = false;
-      msg = (e instanceof Error ? e.message : String(e)).slice(0, 160);
-    }
-    const who = this.d.nameOf(from);
-    const what = tr(sayOf(p.cmd.act, p.cmd.args, unitsFor(this.d.settings)));
-    this.d.toast(ok ? tf("{0} (crew): {1}", who, what) : tf("{0} (crew): {1} — refused: {2}", who, what, msg));
-    answer(ok, msg, data);
+    // (PLAN-CREW-COCKPIT CK1 — several tablets ordering at once: their orders carried out one at a time, in the order they came — a tool's
+    // run gathers what the game says meanwhile, and another order's words came back as its answer)
+    const run = async () => {
+      let ok = true,
+        msg = "",
+        data: CrewAck["data"];
+      try {
+        const r = readResult(await RUN[p.cmd.act](p.cmd.args, ctx));
+        msg = r.line;
+        data = r.data;
+        if (r.refused || REFUSED.test(msg)) ok = false;
+      } catch (e) {
+        ok = false;
+        msg = (e instanceof Error ? e.message : String(e)).slice(0, 160);
+      }
+      const who = this.d.nameOf(from);
+      const what = tr(sayOf(p.cmd.act, p.cmd.args, unitsFor(this.d.settings)));
+      this.d.toast(ok ? tf("{0} (crew): {1}", who, what) : tf("{0} (crew): {1} — refused: {2}", who, what, msg));
+      answer(ok, msg, data);
+    };
+    const turn = this.queue.then(run, run);
+    this.queue = turn.catch(() => {});
+    await turn;
   }
 }

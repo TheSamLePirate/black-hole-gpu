@@ -25,9 +25,16 @@ export function stationWhere(
 }
 
 /** The badge's line: a jet's tactical console, a spacecraft's station and where it is, none else. */
-export function profileBadge(profile: CrewProfile | null, craftName: string | undefined, call: string, where: string): string {
+export function profileBadge(
+  profile: CrewProfile | null,
+  craftName: string | undefined,
+  call: string,
+  where: string,
+  /** (CK1) an aircraft's flight phase now, and whether the view follows it */
+  phase?: { name: string; auto: boolean },
+): string {
   return profile === "jet"
-    ? `${craftName ?? "F-35"} · ${L("TACTIQUE", "TACTICAL")}`.toUpperCase()
+    ? `${craftName ?? "F-35"} · ${call || L("TACTIQUE", "TACTICAL")}${phase ? ` · ${phase.name}${phase.auto ? "" : ` (${L("MANUEL", "MANUAL")})`}` : ""}`.toUpperCase()
     : profile === "space"
       ? `${L("VAISSEAU", "SPACECRAFT")} · ${craftName ?? ""} — ${call} · ${where}`.toUpperCase()
       : "";

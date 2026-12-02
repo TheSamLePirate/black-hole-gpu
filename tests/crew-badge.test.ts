@@ -26,4 +26,7 @@ test("the badge: a jet's tactical console, a spacecraft's station, nothing for t
   expect(profileBadge("jet", undefined, "", "")).toBe("F-35 · TACTICAL");
   expect(profileBadge("space", "Ranger", "CAPCOM", "ground")).toBe("SPACECRAFT · RANGER — CAPCOM · GROUND");
   expect(profileBadge(null, "Ranger", "CAPCOM", "ground")).toBe("");
+  // (CK1 — an aircraft's post and its flight's phase, the view following it or not)
+  expect(profileBadge("jet", "F-35B", "WSO", "", { name: "COMBAT", auto: true })).toBe("F-35B · WSO · COMBAT");
+  expect(profileBadge("jet", "F-35B", "LEAD", "", { name: "CRUISE", auto: false })).toBe("F-35B · LEAD · CRUISE (MANUAL)");
 });

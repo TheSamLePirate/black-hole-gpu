@@ -4,8 +4,15 @@ import { DelayLine, linkFor, Outbox, STATIONS, stationOf } from "../src/crew/sta
 // PLAN-VAISSEAUX K5: the crew's stations — aboard live, on the ground the light's time late, behind the wormhole cut —;
 // the delayed queue (every snapshot for the Moon's 1.3 s, one a second for Mars's minutes); recorded messages.
 
-test("the stations: three aboard, five on the ground; the link: aboard live, the ground late by the room's delay, cut behind the wormhole", () => {
-  expect(STATIONS.filter((s) => s.place === "aboard").map((s) => s.id)).toEqual(["copilot", "nav", "engineer"]);
+test("the stations: six aboard (an aircraft's weapons, fleet and radio — CK1), five on the ground; the link: aboard live, the ground late by the room's delay, cut behind the wormhole", () => {
+  expect(STATIONS.filter((s) => s.place === "aboard").map((s) => s.id)).toEqual([
+    "copilot",
+    "nav",
+    "engineer",
+    "weapons",
+    "fleet",
+    "radio",
+  ]);
   expect(STATIONS.filter((s) => s.place === "ground").map((s) => s.call)).toEqual(["FLIGHT", "FIDO", "GUIDO", "EECOM", "CAPCOM"]);
   expect(stationOf("nope").id).toBe("copilot");
   const moon = { light: 1.28, delay: 1.28, cut: false };

@@ -18,6 +18,7 @@ import { bodyName } from "./draw/orbit";
 import { linkFor, Outbox, type Station, type StationId, STATIONS, stationOf } from "./station";
 import { checklistOf } from "./checklists";
 import { craftTiles, craftViews, type CrewProfile, profileOf, type TileKey, viewIn } from "./profile";
+import { type FlightPhase, phaseOf, phaseView, postViews } from "./post";
 import { tileValue } from "./tile-value";
 import { profileBadge, stationWhere } from "./badge";
 import { CrewCommands } from "./commands";
@@ -199,6 +200,9 @@ async function join(roomCode: string, displayName: string, pass = "") {
     lobby.close();
     rosterKey = "";
     pilotKey = "";
+    // (CK1 — another post: its views rebuilt, its phase seen afresh)
+    craftKey = "#";
+    lastPhase = null;
     refresh();
     // (a spacecraft followed: the station's own view)
     if (profile === "space") setView(station.view);
@@ -662,6 +666,8 @@ function controls() {
 }
 function setView(view: CrewView) {
   views.setView(view);
+  // (CK1 — this post's view on this tablet, for its return)
+  if (profile) store.set(`kerr.crew.view.${profile}.${station.id}`, view);
   deck.show(view === "command");
   $("view-title").textContent = viewName(view);
   $("instruments").setAttribute(
@@ -734,7 +740,13 @@ function syncBadge() {
   const asked = model.selected !== null ? aboardAsked.get(model.selected) : undefined;
   const accepted = model.selected === null || model.aboardWith(model.selected);
   const where = stationWhere(station.place, accepted, asked, link);
-  $("profile-badge").textContent = profileBadge(profile, c?.name, station.call, where);
+  $("profile-badge").textContent = profileBadge(
+    profile,
+    c?.name,
+    station.call,
+    where,
+    profile === "jet" && lastPhase ? { name: PHASE_NAME[lastPhase](), auto: autoView } : undefined,
+  );
   $("profile-badge").classList.toggle("cut", link.cut);
 }
 /** the console's profile now (PLAN-VAISSEAUX K2 — profile.ts): the craft followed's — its views, its tiles, its theme */
@@ -750,7 +762,8 @@ function setProfile(p: CrewProfile) {
   document.body.dataset.profile = p;
   syncBadge();
   $("views").replaceChildren();
-  const list = craftViews(p, craft);
+  // (CK1 — an aircraft: the post's own views, in its order)
+  const list = p === "jet" ? postViews(station.id, craftViews(p, craft)) : craftViews(p, craft);
   for (const view of list) {
     const b = button("", () => setView(view));
     b.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[view]}</svg><span>${viewName(view)}</span>`;
@@ -758,10 +771,20 @@ function setProfile(p: CrewProfile) {
     $("views").append(b);
   }
   $("metrics").replaceChildren();
+  // (CK1 — the post's last view on this tablet, kept across a reload or a lost link)
+  const stored = store.get(`kerr.crew.view.${p}.${station.id}`) as CrewView | null;
   // (the view kept when the other profile has it — the globe, the telemetry —, else the station's, the profile's first)
-  const keep = list.includes(views.view) ? views.view : p === "space" && list.includes(station.view) ? station.view : viewIn(p, views.view);
+  const keep =
+    stored && list.includes(stored)
+      ? stored
+      : list.includes(views.view)
+        ? views.view
+        : p === "space" && list.includes(station.view)
+          ? station.view
+          : viewIn(p, views.view);
   setView(list.includes(keep) ? keep : list[0]!);
   delete mcp.dataset.sig;
+  autoButton();
 }
 views.onOpen = setView;
 $("zoom-in").addEventListener("click", () => views.zoomBy(1.333));
@@ -1566,6 +1589,9 @@ function buildFc() {
     copilot: ["hold", "auto", "descent", "maneuver", "plan", "dock", "target", "mission", "systems", "ring", "fleet"],
     nav: ["maneuver", "mission", "plan", "target", "hold", "auto", "descent", "dock", "systems", "ring", "fleet"],
     engineer: ["systems", "ring", "dock", "hold", "auto", "descent", "maneuver", "plan", "target", "mission", "fleet"],
+    weapons: ["target", "dock", "hold", "auto", "descent", "maneuver", "plan", "mission", "systems", "ring", "fleet"],
+    fleet: ["fleet", "target", "hold", "auto", "descent", "maneuver", "plan", "mission", "dock", "systems", "ring"],
+    radio: ["hold", "auto", "plan", "mission", "descent", "maneuver", "dock", "target", "systems", "ring", "fleet"],
     flight: ["auto", "descent", "hold", "maneuver", "mission", "plan", "dock", "fleet", "systems", "target", "ring"],
     fido: ["maneuver", "mission", "plan", "target", "auto", "descent", "hold", "dock", "systems", "ring", "fleet"],
     guido: ["hold", "auto", "descent", "dock", "target", "fleet", "maneuver", "plan", "mission", "systems", "ring"],
@@ -1813,6 +1839,56 @@ $("msg-form").addEventListener("submit", (e) => {
   i.value = "";
 });
 
+/** (CK1) the aircraft's flight phase last seen (null: none yet), whether the view follows it (this tablet's choice) */
+let lastPhase: FlightPhase | null = null;
+let autoView = store.get("kerr.crew.autoView") !== "0";
+const PHASE_NAME: Record<FlightPhase, () => string> = {
+  ground: () => L("SOL", "GROUND"),
+  takeoff: () => L("DÉCOLLAGE", "TAKE-OFF"),
+  cruise: () => L("CROISIÈRE", "CRUISE"),
+  combat: () => L("COMBAT", "COMBAT"),
+  approach: () => L("APPROCHE", "APPROACH"),
+};
+/** (CK1) A snapshot's phase: changed — the post's view for it shown, if the view follows the phase (the crew's own choice kept until the
+ *  next change); the first seen only noted (a reload keeps its view). */
+function phaseStep(s: Parameters<typeof phaseOf>[0]) {
+  if (profile !== "jet" || !s) return;
+  const ph = phaseOf(s);
+  if (ph === lastPhase) return;
+  const first = lastPhase === null;
+  lastPhase = ph;
+  const v = phaseView(station.id, ph);
+  const have = [...$("views").querySelectorAll<HTMLElement>("button[data-view]")].map((b) => b.dataset.view);
+  if (!first && autoView && v && have.includes(v) && views.view !== v) setView(v);
+  autoButton();
+}
+/** (CK1) the AUTO chip at the views' end: the view following the phase, or the crew's alone */
+function autoButton() {
+  let b = document.querySelector<HTMLButtonElement>("#views [data-testid=crew-auto]");
+  if (profile !== "jet") {
+    b?.remove();
+    return;
+  }
+  if (!b) {
+    b = button("", () => {
+      autoView = !autoView;
+      store.set("kerr.crew.autoView", autoView ? "1" : "0");
+      if (autoView && lastPhase) {
+        const v = phaseView(station.id, lastPhase);
+        if (v) setView(v);
+      }
+      autoButton();
+      syncBadge();
+    });
+    b.dataset.testid = "crew-auto";
+    b.classList.add("auto-chip");
+    $("views").append(b);
+  }
+  b.textContent = `${L("AUTO", "AUTO")} · ${lastPhase ? PHASE_NAME[lastPhase]() : "—"}`;
+  b.classList.toggle("active", autoView);
+  b.setAttribute("aria-pressed", String(autoView));
+}
+
 function refresh() {
   deck.sync();
   const room = net.room,
@@ -1845,6 +1921,7 @@ function refresh() {
     }
   }
   setProfile(profileOf(own?.snapshot));
+  phaseStep(own?.snapshot ?? null);
   askAboard();
   syncBadge();
   syncMessages();
@@ -2360,7 +2437,23 @@ setRunwaysBase(new URL("../runways/v1/", location.href).href);
 // (the approaches' tiles beside the runways' — PLAN-APPROCHES AP6)
 setApproachesBase(new URL("../approaches/v1/", location.href).href);
 runwaysEvents.onLoad = () => views.request();
-Object.assign(window, { __crew: { net, model, views, radio, actions, commands, deck, join, setView, lang, setLang } });
+Object.assign(window, {
+  __crew: {
+    net,
+    model,
+    views,
+    radio,
+    actions,
+    commands,
+    deck,
+    join,
+    setView,
+    lang,
+    setLang,
+    // (CK1 — the post, the flight's phase seen, whether the view follows it)
+    post: () => ({ station: station.id, call: station.call, phase: lastPhase, auto: autoView }),
+  },
+});
 setUnits(views.units);
 setProfile("jet");
 setView("air");

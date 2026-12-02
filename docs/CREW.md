@@ -303,6 +303,26 @@ salle (« Brand · FIDO ») et la console vaisseau s'ouvre sur la vue de son pos
 - Pas de messages vocaux enregistrés : la voix n'a pas de délai (décision du 2026-10-21) ; derrière le trou de ver, le texte
   seulement.
 
+## Les postes d'un avion : plusieurs tablettes, un cockpit (CK1, 2 déc. 2026)
+
+Sur un avion (le profil « jet »), chaque console choisit son **poste** dans l'accueil, comme sur un vaisseau : **Copilote** (pilote 2),
+**Navigateur**, **Ingénieur de bord** (systèmes), **Armes et capteurs** (WSO), **Chef de patrouille** (LEAD), **Radio** (COMM)
+— `src/crew/post.ts` `JET_POSTS`. Chacun a **ses vues, dans son ordre** (le WSO : mission aérienne, radar, carte, commande, ND ; le
+navigateur : plan de vol, ND, carte, approche, globe ; le LEAD : commande, carte, mission aérienne, radar, plan…) ; un poste au sol
+(FLIGHT, CAPCOM…) garde toutes les vues.
+
+**La phase de vol** (`phaseOf` : au sol, décollage, croisière, combat — les armes actives et un hostile connu —, approche) s'affiche
+dans le bandeau (« F-35B · WSO · COMBAT ») ; à chaque changement de phase, la vue du poste pour cette phase s'ouvre d'elle-même (le WSO
+et le LEAD sur la mission aérienne au combat, le navigateur sur la carte, l'approche à l'approche…), le choix de l'équipier restant
+jusqu'au changement suivant. Le bouton **AUTO · <phase>** au bout des vues coupe ou rétablit ce suivi (« (MANUEL) » dans le bandeau) ;
+réglage gardé par tablette.
+
+**La reprise** : le poste et la dernière vue de chaque poste sont gardés par la tablette (`kerr.crew.station`,
+`kerr.crew.view.jet.<poste>`) — une tablette rechargée ou reconnectée revient sur son poste et sa vue.
+
+**Plusieurs tablettes, sans conflit** : chez le pilote, les ordres des équipiers s'exécutent **un à la fois, dans leur ordre
+d'arrivée** (`ui/crew-exec.ts`) — avant, deux ordres simultanés mélangeaient leurs réponses (celle du navigateur disait l'ordre du LEAD).
+
 ## Les actions vaisseau (K6)
 
 Sous chaque vue de la console vaisseau, l'ordinateur de vol propose ses panneaux. Le premier est celui du poste, mis en
