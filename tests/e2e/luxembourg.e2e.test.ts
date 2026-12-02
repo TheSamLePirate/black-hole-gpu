@@ -142,6 +142,13 @@ describe.skipIf(!E2E)("Luxembourg AAA (LU-F)", () => {
     await app.js(`(() => { __bh.game.setDate("2026-07-10T22:30:00Z"); return 1; })()`);
     await Bun.sleep(1500);
     await snap("luf-luxembourg-ville-night.png");
+
+    // LU-8: Winter view over Luxembourg-Ville (ortho_2025_winter + winter bare deciduous trees)
+    await app.js(`(() => { __bh.game.setDate("2026-01-15T10:30:00Z"); return 1; })()`);
+    await Bun.sleep(1500);
+    await waitLoaded("old-town-winter", 90_000);
+    await app.waitOptional(`__bh.renderer.earthTiles.orthoFinest >= 16`, 45_000);
+    await snap("luf-luxembourg-ville-winter.png");
   }, 300_000);
 
   test("ELLX (Luxembourg Airport): low approach view, runway ground height ~374 m MSL, z 18 ortho", async () => {
