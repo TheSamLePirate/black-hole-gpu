@@ -8,7 +8,7 @@
 
 import { mercX, mercY, metresPerPx, night, TILE_CREDIT, Tiles } from "../crew/draw/tiles";
 import type { TrackPoint } from "../controller/owntrack";
-import { t } from "../i18n";
+import { t, tr } from "../i18n";
 import { type PicTrack, trailSpan } from "../radar/picture";
 import { drawSym, PAL, type SymSide, sideFor, symColour } from "../radar/symbols";
 import type { Settings } from "../settings";
@@ -37,6 +37,8 @@ export interface JetMapData {
   trailT?: number;
   /** the approach engaged or chosen (PLAN-APPROCHES AP4: controller/approach.ts approachMapData) */
   appr?: MapApproach | null;
+  /** (W13e) the team (controller/assign.ts): each member's track id, name, the target it is given (its track id; null: none) */
+  team?: { id: string; name: string; target: string | null }[];
 }
 
 /** What the map asks of the approaches (PLAN-APPROCHES AP4): an approach chosen, a runway's end, back to automatic, the approach
@@ -77,6 +79,9 @@ export class JetMap {
   private hits: { id: string; x: number; y: number }[] = [];
   /** a track clicked (PLAN-RADAR-AAA RD9): null, the void */
   onSelect: (id: string | null) => void = () => {};
+  /** (W13e) a target given from a track's card: to a member (its id; null: the fight's targets shared out — `target` unused), the track's
+   *  id (null: the member's let go; undefined with a null member: everyone's let go) */
+  onAssign: (member: string | null, target: string | null | undefined) => void = () => {};
   /** an airfield's card's action (RD11): flown direct, added to the plan */
   onField: (action: "direct" | "add", f: Airfield) => void = () => {};
   /** where each airfield was drawn [CSS px], for the clicks */
@@ -221,8 +226,82 @@ export class JetMap {
       }
       this.card.hidden = true;
       this.onSelect(best);
+      // (a track's card — W13e, Sam: « la carte tactique aussi doit proposer les mêmes choses » —: the selection's actions, as the PCD's and
+      // the wheel's)
+      const T = best ? this.last?.tracks.find((q) => q.id === best) : undefined;
+      // (the others under the click — a base's units drawn on one another —: offered on the card to pick)
+      const near = this.hits.filter((h) => h.id !== best && Math.hypot(h.x - x, h.y - y) < 18).map((h) => h.id);
+      if (T) this.showTrackCard(T, near);
     });
     this.cv.addEventListener("pointerdown", (e) => e.stopPropagation());
+  }
+
+  /** (W13e) A track's card: what it is, where (bearing, range, height), who goes after it; its actions — lock it (the selection touched
+   *  again), give it to a member of the team, the fight's targets shared out, all let go. */
+  private showTrackCard(T: PicTrack, near: string[] = []) {
+    const U = unitsFor(this.s);
+    const d = this.last;
+    const c = this.card;
+    c.replaceChildren();
+    const row = (text: string, cls: string) => {
+      const e = document.createElement("div");
+      e.className = cls;
+      e.textContent = text;
+      c.append(e);
+    };
+    const brg = Math.round((((Math.atan2(T.rt[0], T.rt[1]) * 180) / Math.PI) % 360) + 360) % 360;
+    row(`${T.name}${T.type ? ` · ${T.type}` : ""}`, "jm-card-code");
+    row(
+      `${String(brg).padStart(3, "0")}° · ${U.fDist(Math.hypot(T.rt[0], T.rt[1]), 1)} · ${U.fAlt((d?.alt ?? 0) + T.rt[2])} · ${T.iff.toUpperCase()}`,
+      "jm-card-row",
+    );
+    // (others under the click: one each to pick instead — the selection moved to it)
+    const others = near.map((id) => d?.tracks.find((q) => q.id === id)).filter((q): q is PicTrack => !!q);
+    if (others.length) {
+      const r = document.createElement("div");
+      r.className = "jm-card-end";
+      for (const q of others.slice(0, 12)) {
+        const b = document.createElement("button");
+        b.className = "jm-chip";
+        b.textContent = q.name;
+        b.dataset.testid = `jm-pick-${q.id}`;
+        b.onclick = (ev) => {
+          ev.stopPropagation();
+          this.onSelect(q.id);
+          this.showTrackCard(q, [T.id, ...near.filter((id) => id !== q.id)]);
+          this.draw(this.last);
+        };
+        r.append(b);
+      }
+      c.append(r);
+    }
+    const team = d?.team ?? [];
+    const on = team.filter((m) => m.target === T.id).map((m) => m.name);
+    if (on.length) row(`→ ${on.join(", ")}`, "jm-card-row");
+    const acts = document.createElement("div");
+    acts.className = "jm-card-acts";
+    const btn = (label: string, id: string, f: () => void, lit = false) => {
+      const b = document.createElement("button");
+      b.textContent = label;
+      b.dataset.testid = id;
+      if (lit) b.className = "on";
+      b.onclick = (ev) => {
+        ev.stopPropagation();
+        f();
+        this.card.hidden = true;
+        this.draw(this.last);
+      };
+      acts.append(b);
+    };
+    btn(tr({ fr: "Verrouiller", en: "Lock" }), "jm-lock", () => this.onSelect(T.id), T.locked);
+    const target = T.iff !== "friend" && T.kind !== "missile" && T.kind !== "flare" && T.kind !== "chaff";
+    if (target) for (const m of team) btn(`→ ${m.name}`, `jm-assign-${m.id}`, () => this.onAssign(m.id, T.id), m.target === T.id);
+    if (team.length) {
+      btn(tr({ fr: "Répartir", en: "Share out" }), "jm-assign-auto", () => this.onAssign(null, null));
+      btn(tr({ fr: "Annuler les cibles", en: "Clear targets" }), "jm-assign-clear", () => this.onAssign(null, undefined));
+    }
+    c.append(acts);
+    c.hidden = false;
   }
 
   /** An airfield's card: its codes, name, town, elevation, runways (their names, lengths, surfaces), its actions. */
@@ -608,6 +687,28 @@ export class JetMap {
         c.textAlign = "center";
         c.fillText(t("DECOYED"), x, y + 16);
       }
+    }
+    // (W13e — the team's targets: a line from each member to its target, the member's name under it)
+    for (const m of d.team ?? []) {
+      if (!m.target) continue;
+      const a = this.hits.find((h) => h.id === m.id),
+        b = this.hits.find((h) => h.id === m.target);
+      if (!b) continue;
+      c.strokeStyle = "rgba(95, 231, 255, 0.85)";
+      c.lineWidth = 1.2;
+      if (a) {
+        c.setLineDash([4, 3]);
+        c.beginPath();
+        c.moveTo(a.x, a.y);
+        c.lineTo(b.x, b.y);
+        c.stroke();
+        c.setLineDash([]);
+      }
+      const k = (d.team ?? []).filter((x) => x.target === m.target).indexOf(m);
+      c.fillStyle = "rgba(95, 231, 255, 1)";
+      c.font = "700 10px Rajdhani, sans-serif";
+      c.textAlign = "left";
+      c.fillText(`→ ${m.name}`, b.x + 10, b.y + 14 + 11 * k);
     }
     // the craft: at the centre, its nose its heading
     c.save();

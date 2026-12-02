@@ -75,6 +75,7 @@ export function attackData(c: CameraController): PcdAttack | null {
     targets: W.targets
       .filter((t) => (isGround(t) || t.kind === "ship") && !t.friendly && !t.hidden && (t.alive || W.t - t.diedAt < 30))
       .map((t) => ({
+        id: `cmb:${t.id}`,
         ...hu(t.p),
         name: t.name,
         kind: t.kind,

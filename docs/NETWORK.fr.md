@@ -322,6 +322,11 @@ vérifiée).
   L'onglet **Flotte** du panneau les liste, soi d'abord, puis du plus proche au plus loin : où, Δv (en km/s pour les
   réservoirs du jeu), consommables, pannes, distance, vitesse de rapprochement ▼ ou d'éloignement ▲ (un
   déplacement instantané ne compte pas comme une vitesse).
+- **Les cibles** (`assign`, depuis le 2 déc. 2026 — PLAN-GUERRE-AAA W13e) : un leader donne à un joueur de sa salle une cible de son
+  image (l'id de sa piste, son nom, son genre, sa place WGS84 ; `null` la retire). La page du joueur sélectionne la même cible sur sa
+  propre image (par son id, sinon la plus proche de son genre à moins de 500 m — les miroirs d'un théâtre partagé ont leurs propres ids),
+  l'annonce à la radio et l'affiche sur la page TEAM de son PCD (« TASKED BY … »). Un joueur est informé, jamais piloté ; le message est
+  vérifié à son arrivée.
 - **Les ordres** (`sorder` / `sorder-ack`) : « Rejoins-moi », « Maintiens-toi sur moi », « Amarre-toi à moi »,
   depuis l'onglet Flotte ou la roue du vaisseau (Flotte › Flotte de la salle, puis le pilote ciblé). L'autre reçoit
   une carte (Accepter / Refuser, 30 s) ; accepté, son vaisseau cible le nôtre et son autopilote s'amarre ou maintient

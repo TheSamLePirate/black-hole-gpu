@@ -323,6 +323,8 @@ export interface Bomb {
   v: V3;
   aim: V3;
   alive: boolean;
+  /** (W13e) released by a member of ours (« wng:2 »); none: the player's */
+  from?: string;
   /** its guidance's command at its last step [m/s²] (drawn: its nose, its tail fins — src/game/missile-models.ts) */
   lat?: V3;
   fin?: number[];
@@ -723,6 +725,14 @@ export class CombatWorld {
     }
     const on = roadAt(R.pts, R.cum, R.s + R.speed * tof);
     return [on.e, on.n, this.groundZ(on.e, on.n) + lift];
+  }
+
+  /** (W13e) A bomb released by another of ours (an AI wingman on its assigned ground target — controller/wingmen.ts): its own stores, not the
+   *  player's; `from` its member. */
+  dropFrom(P: Player, aim: V3, from: string): Bomb {
+    const b: Bomb = { id: this.nextId++, p: add(P.p, mul(P.up, -1.5)), v: [...P.v], aim, alive: true, from };
+    this.bombs.push(b);
+    return b;
   }
 
   drop(P: Player, aim: V3): Bomb | null {

@@ -442,6 +442,10 @@ export class NetSession {
     };
     // (our orders as the flight's leader: sent to the room)
     if (!c.orderSinks.has("net")) c.orderSinks.set("net", (o) => this.net?.room && this.net.event({ kind: "order", o }));
+    // (W13e — a target given to a player of the room: sent to him alone)
+    c.assignSink ??= (slot, a) => {
+      if (this.net?.room) this.net.event({ kind: "assign", to: slot, a });
+    };
     // (our AI wingmen sent to the room, 20 times a second — we fly them; the others' heard, a stale host's dropped)
     // (and our pilot ejected — W5 —: his seat, his canopy, his landing seen by the room)
     if ((c.wing?.list.length || c.ejection) && now - this.wingSent > 0.05) {
@@ -664,6 +668,24 @@ export class NetSession {
           cam.onPilotMessage?.(said);
           cam.onRadio?.(said);
           if (o.id === "rejoin" && cam.form?.slot !== from && VESSELS[fleet.active].flies) this.formation(from);
+        } else if (e.kind === "assign" && e.to === net.room?.slot) {
+          // (W13e — a target a leader gave us: its track selected on our picture, said; null: let go)
+          const w = (ev as unknown as { a?: unknown }).a;
+          const ok =
+            w === null ||
+            (!!w &&
+              typeof w === "object" &&
+              ["target", "name", "kind"].every((k) => typeof (w as Record<string, unknown>)[k] === "string") &&
+              ["lat", "lon", "h"].every((k) => Number.isFinite((w as Record<string, unknown>)[k])));
+          if (!ok) return;
+          const a = w as import("../controller/assign").AssignWire | null;
+          const cam = this.d.camera;
+          const said = cam.assignHeard(a && { ...a, target: a.target.slice(0, 40), name: a.name.slice(0, 40), kind: a.kind.slice(0, 12) }, {
+            name: this.nameOf(from),
+            slot: from,
+          });
+          cam.onPilotMessage?.(said);
+          cam.onRadio?.(said);
         } else if (e.kind === "board" && typeof e.to === "number") {
           this.aboard.set(from, e.to);
           // (his craft handed over — N3: gone, his last samples no craft any more; the one he boards flown again)

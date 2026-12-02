@@ -194,6 +194,24 @@ export function pcdData(
           colour: T.colour,
         };
       }),
+    // (W13e — the team and the targets given; the one a leader gave us)
+    team: c.teamMembers().map((m) => {
+      const T = m.r;
+      const colour = m.kind === "net" ? c.picture?.byId.get(m.id)?.colour : undefined;
+      return {
+        id: m.id,
+        name: m.name,
+        kind: m.kind,
+        type: m.type,
+        alive: m.alive,
+        mode: m.mode,
+        e: T ? T[0]! : null,
+        n: T ? T[1]! : null,
+        ...(colour ? { colour } : {}),
+        target: m.target ? { id: m.target.target, name: m.target.name, kind: m.target.kind, lat: m.target.lat, lon: m.target.lon } : null,
+      };
+    }),
+    tasked: c.assignedToMe ? { name: c.assignedToMe.name, by: c.assignedToMe.by, lat: c.assignedToMe.lat, lon: c.assignedToMe.lon } : null,
     // (the weapons, SMS: a fight running, the weapon chosen, the stores left)
     arms: c.combat
       ? { live: c.combat.status === "run", sel: c.combat.weapon, stores: { ...c.combat.world.stores }, gunFull: GUN.rounds }

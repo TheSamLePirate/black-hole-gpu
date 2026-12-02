@@ -216,6 +216,8 @@ export interface FlightHudActions {
   jetMap?(): import("./jetmap").JetMapData | null;
   /** a track clicked on the tactical map: selected (null: the selection let go) */
   selectTrack?(id: string | null): void;
+  /** (W13e) a target given from the tactical map's track card: to a member (null: shared out), let go (null target) */
+  assignTarget?(member: string | null, target: string | null | undefined): void;
   /** an airfield's card on the tactical map: flown direct, added to the flight plan (RD11) */
   fieldAction?(action: "direct" | "add", f: import("../world/runways").Airfield): void;
   /** the tactical map's approaches (PLAN-APPROCHES AP4): an action on a field's approach, a field's card's approaches */
@@ -1397,6 +1399,7 @@ export class FlightHud {
     if (tab === "globe" || tab === "map" || tab === "tac") this.mapTab = tab;
     this.jetMap = new JetMap(this.s);
     this.jetMap.onSelect = (id) => this.act.selectTrack?.(id);
+    this.jetMap.onAssign = (m, tg) => this.act.assignTarget?.(m, tg);
     this.jetMap.onField = (a, f) => this.act.fieldAction?.(a, f);
     this.jetMap.onApproach = (a, field, arg) => this.act.approachAction?.(a, field, arg);
     this.jetMap.fieldInfo = (f) => this.act.fieldCard?.(f) ?? null;

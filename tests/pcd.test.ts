@@ -282,3 +282,50 @@ test("W13d: the ATK, RWR, DAS and LINK pages drawn, read as data, their keys pre
   expect(p.eots.point).toBeNull();
   expect(asked).toEqual([{ kind: "weapon", w: "jsm" }, { kind: "eotsClear" }]);
 });
+
+test("W13e: the TEAM page — members, their targets, ASSIGN the track selected, CLR, AUTO; read as data", async () => {
+  const { p, at } = await pcd();
+  const asked: unknown[] = [];
+  p.act = (a) => (asked.push(a), "ok");
+  const d = {
+    ...data(),
+    tracks: [
+      { e: 0, n: 9000, hdg: null, iff: "hostile", air: false, locked: false, datalink: false, name: "SA-11", selected: true, id: "cmb:4" },
+    ],
+    team: [
+      { id: "wng:2", name: "Deux", kind: "ai" as const, type: "F-35", alive: true, mode: "form", e: 100, n: -50, target: null },
+      {
+        id: "net:3",
+        name: "Sam",
+        kind: "net" as const,
+        type: "F35",
+        alive: true,
+        mode: "",
+        e: -300,
+        n: 0,
+        target: { id: "cmb:4", name: "SA-11", kind: "ground", lat: 34.98, lon: -117.9 },
+      },
+    ],
+    tasked: null,
+  };
+  p.pages = ["TEAM", "FCR", "SMS", "FUEL"];
+  p.draw(d, 0);
+  const team = p.read("TEAM") as { members: { id: string; target: { name: string } | null }[]; selected: string };
+  expect(team.selected).toBe("SA-11");
+  expect(team.members[1]!.target!.name).toBe("SA-11");
+  // (the first row's ASSIGN, then the second's CLR — the page's own buttons, touched)
+  const f = p.portals()[0]!.frame;
+  const r = { x: f.x, y: f.y + 46, w: f.w };
+  const S = Math.min(r.w, (f.h - 46 - 50) * 0.42);
+  const lx = r.x + 16,
+    lw = r.x + r.w - 16 - lx;
+  const top = r.y + 50 + S + 8;
+  at(lx + lw * 0.71 + 5, top + 26);
+  at(lx + lw * 0.71 + lw * 0.15 + 10, top + 26 + 42);
+  expect(p.press("TEAM", "AUTO")).toBe("ok");
+  expect(asked).toEqual([
+    { kind: "assign", member: "wng:2", target: "cmb:4" },
+    { kind: "assign", member: "net:3", target: null },
+    { kind: "assignAuto" },
+  ]);
+});

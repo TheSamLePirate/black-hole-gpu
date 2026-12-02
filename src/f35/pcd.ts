@@ -26,6 +26,7 @@ export type PcdPage =
   | "RWR"
   | "DAS"
   | "LINK"
+  | "TEAM"
   | "AP"
   | "MSN"
   | "FCS"
@@ -46,6 +47,7 @@ export const PCD_PAGES: PcdPage[] = [
   "RWR",
   "DAS",
   "LINK",
+  "TEAM",
   "AP",
   "MSN",
   "FCS",
@@ -66,6 +68,11 @@ export type PcdAction =
   | { kind: "eotsPoint"; lat: number; lon: number; h: number }
   /** (W13d) the EOTS's point let go (the JDAM back on the lock or the fall point) */
   | { kind: "eotsClear" }
+  /** (W13e) a target given to a member of the team (« wng:2 », « net:3 »; the track's id — undefined: the one selected, else the lock; null:
+   *  let go), the fight's targets shared out among the team, every target let go */
+  | { kind: "assign"; member: string; target?: string | null }
+  | { kind: "assignAuto" }
+  | { kind: "assignClear" }
   | { kind: "radar"; mode: "RWS" | "TWS" | "STT" }
   | { kind: "lock" }
   /** a track touched on the TSD or the FCR: selected (a second touch locks it — PLAN-RADAR-AAA RD9) */
@@ -275,6 +282,22 @@ export interface PcdData {
     own: boolean;
     colour?: string;
   }[];
+  /** (W13e) the team (controller/assign.ts): each member — id, name, AI or player, type, alive, what it does, its place east, north of us
+   *  [m] (null: not on our picture), its colour (a player's) — and the target it is given (its track id, name, kind, place WGS84) */
+  team?: {
+    id: string;
+    name: string;
+    kind: "ai" | "net";
+    type: string;
+    alive: boolean;
+    mode: string;
+    e: number | null;
+    n: number | null;
+    colour?: string;
+    target: { id: string; name: string; kind: string; lat: number; lon: number } | null;
+  }[];
+  /** (W13e) the target a leader of the room gave us (his name), null: none */
+  tasked?: { name: string; by: string; lat: number; lon: number } | null;
   /** the weapons (controller/combat.ts): a fight running, the weapon chosen, the stores left (null: no fight yet) */
   arms?: {
     live: boolean;
@@ -323,7 +346,18 @@ export interface PcdAttack {
   /** its reach along the line to the aim [m] (null: none) */
   reach: { rMin: number | null; rMax: number | null } | null;
   /** the fight's ground units and ships (alive, or wrecks of the last 30 s), what they can shoot us from [m] (0: nothing) */
-  targets: { x: number; y: number; lat: number; lon: number; name: string; kind: string; alive: boolean; locked: boolean; reach: number }[];
+  targets: {
+    id?: string;
+    x: number;
+    y: number;
+    lat: number;
+    lon: number;
+    name: string;
+    kind: string;
+    alive: boolean;
+    locked: boolean;
+    reach: number;
+  }[];
   /** the bombs falling: where, their aim, their time to go [s] */
   bombs: { x: number; y: number; lat: number; lon: number; ax: number; ay: number; tti: number }[];
   craters: { x: number; y: number; lat: number; lon: number; age: number }[];
@@ -388,7 +422,7 @@ interface PcdKey {
   act?: () => string | null;
 }
 /** the pages drawn over a whole wide portal (maps); the others keep a portal's width, centred */
-const WIDE: ReadonlySet<PcdPage> = new Set(["TSD", "FCR", "EOTS", "ATK", "RWR", "DAS", "LINK", "OBC"]);
+const WIDE: ReadonlySet<PcdPage> = new Set(["TSD", "FCR", "EOTS", "ATK", "RWR", "DAS", "LINK", "TEAM", "OBC"]);
 const TOP_STRIP: PcdRect = { x: 0, y: 0, w: PCD_W, h: TOP };
 const BOTTOM_STRIP: PcdRect = { x: NOTCH[0], y: PORTAL_END, w: NOTCH[1] - NOTCH[0], h: PCD_H - PORTAL_END };
 /** the data read every PERIOD [ms]; each part redrawn at its own pace (what moves fast often, the rest less) — in
@@ -405,6 +439,7 @@ const PAGE_PERIOD: Record<PcdPage, number> = {
   RWR: 100,
   DAS: 100,
   LINK: 250,
+  TEAM: 250,
   AP: 200,
   MSN: 500,
   FCS: 100,
@@ -921,6 +956,20 @@ export class Pcd {
             rangeKm: km(Math.hypot(T.e, T.n)),
           })),
         };
+      case "TEAM":
+        return {
+          members: (d.team ?? []).map((m) => ({
+            id: m.id,
+            name: m.name,
+            kind: m.kind === "net" ? "player" : "AI",
+            type: m.type,
+            alive: m.alive,
+            doing: m.mode,
+            target: m.target ? { id: m.target.id, name: m.target.name, kind: m.target.kind } : null,
+          })),
+          selected: (d.tracks ?? []).find((T) => T.selected)?.name ?? null,
+          taskedToUs: d.tasked ?? null,
+        };
       case "SMS":
         return d.arms ?? { state: "no fight" };
       case "EOTS":
@@ -1034,6 +1083,12 @@ export class Pcd {
           },
         ];
       }
+      case "TEAM":
+        return [
+          { label: "AUTO", act: () => this.act?.({ kind: "assignAuto" }) ?? null },
+          { label: "CLR ALL", act: () => this.act?.({ kind: "assignClear" }) ?? null },
+          { label: "LOCK", act: () => this.act?.({ kind: "lock" }) ?? null },
+        ];
       case "RWR":
         return [
           { label: "SRCH", on: this.rwrSearch, act: () => ((this.rwrSearch = !this.rwrSearch), this.rwrSearch ? "SRCH ON" : "SRCH OFF") },
@@ -1626,6 +1681,9 @@ export class Pcd {
         case "LINK":
           this.link(r, d);
           break;
+        case "TEAM":
+          this.teamPage(r, d);
+          break;
         case "AP":
           this.ap(r, d, P.slot);
           break;
@@ -1958,6 +2016,9 @@ export class Pcd {
       );
       this.symHit(x, y, T.id);
       if (!this.declutter || T.locked || T.selected) this.text(T.name.slice(0, 10), x + 18, y - 14, col, 20);
+      // (W13e — a target given to members of the team: their names under it)
+      const tag = this.tagOf(d, T.id);
+      if (tag) this.text(`→ ${tag}`, x + 18, y + 12, C.cyan, 16, "left", true);
     }
     // the missiles in flight (red: at us) and the decoys (PLAN-RADAR-AAA RD8a): heading up already
     // (the picture's — RD8 —: their line to their target, the time to go, DECOYED, SPLASH or MISS where they ended)
@@ -2544,14 +2605,18 @@ export class Pcd {
 
   /** (W13d) the labels drawn on the page being drawn: a new one over another is left out (a group of units, a formation) */
   private labels: PcdRect[] = [];
-  /** A label beside a symbol, unless it would overlap one already drawn (`force`: the lock's, always). */
+  /** A label beside a symbol: moved down a line or three when it would overlap one already drawn (a group of units, a formation —
+   *  everything seen, Sam), left out past that unless `force` (the lock's, always drawn where it belongs). */
   private label(t: string, x: number, y: number, colour: string, size: number, force = false) {
-    const w = t.length * size * 0.55,
-      box = { x, y: y - size / 2, w, h: size };
-    const hit = this.labels.some((b) => b.x < box.x + box.w && box.x < b.x + b.w && b.y < box.y + box.h && box.y < b.y + b.h);
-    if (hit && !force) return;
-    this.labels.push(box);
-    this.text(t, x, y, colour, size);
+    const w = t.length * size * 0.55;
+    const free = (by: number) =>
+      !this.labels.some((b) => b.x < x + w && x < b.x + b.w && b.y < by - size / 2 + size && by - size / 2 < b.y + b.h);
+    let at: number | null = null;
+    for (let k = 0; k < 4 && at === null; k++) if (free(y + k * size * 1.05)) at = y + k * size * 1.05;
+    if (at === null && !force) return;
+    at ??= y;
+    this.labels.push({ x, y: at - size / 2, w, h: size });
+    this.text(t, x, at, colour, size);
   }
 
   /** A blink at 2 Hz (a launch's symbol, a missile at us). */
@@ -2713,7 +2778,11 @@ export class Pcd {
         const [x, y] = where(t.lat, t.lon);
         g.globalAlpha = t.alive ? 1 : 0.4;
         drawSym(g, x, y, { kind: t.kind === "ship" ? "sea" : "ground", side: t.alive ? "hostile" : "dead", locked: t.locked }, 9, 2.5);
+        // (a touch selects it — the one selection of every screen, the wheel's, TARS's; a second locks it)
+        if (t.alive) this.symHit(x, y, t.id);
         if (L.NAMES && t.alive) this.label(t.name.slice(0, 14), x + 12, y - 11, C.red, 15, t.locked);
+        const tag = t.alive ? this.tagOf(d, t.id) : "";
+        if (tag) this.text(`→ ${tag}`, x + 12, y + 12, C.cyan, 14, "left", true);
         g.globalAlpha = 1;
       }
     // (the aircraft about: the radar's and the datalink's — friends, the flight's members, bandits)
@@ -2740,6 +2809,7 @@ export class Pcd {
           10,
           2.5,
         );
+        this.symHit(x, y, T.id);
         if (L.NAMES) this.label(T.name.slice(0, 10), x + 13, y - 12, T.colour ?? symColour({ kind: "air", side }), 15);
       }
     }
@@ -3152,6 +3222,7 @@ export class Pcd {
         11,
         2.5,
       );
+      this.symHit(q.px, q.py, T.id);
       if (!this.declutter && (T.own || L.length < 12))
         this.label(T.name.slice(0, 10), q.px + 15, q.py - 14, T.colour ?? symColour({ kind: "air", side }), 16);
     }
@@ -3172,6 +3243,146 @@ export class Pcd {
       this.text(`${Math.round(U.alt(d.alt + T.dz))}`, lx + lw * 0.55, y, C.white, 16);
       this.text(`${hdg}/${Math.round(U.spd(T.gs))}`, lx + lw * 0.7, y, C.white, 16);
       this.text(T.own ? "OWN" : T.fused ? "DL+R" : "DL", lx + lw, y, T.own ? C.green : T.fused ? C.cyan : C.grey, 16, "right", true);
+    });
+  }
+
+  /** (W13e) The members a target is given to (their names, « DEUX·TROIS »), or "". */
+  private tagOf(d: PcdData, id: string | undefined): string {
+    if (!id) return "";
+    return (d.team ?? [])
+      .filter((m) => m.target?.id === id)
+      .map((m) => m.name.toUpperCase())
+      .join("·");
+  }
+
+  /**
+   * (W13e) The team (Sam: « sélectionner des cibles et les assigner aux membres de l'équipe, IA ou réseau »): a map heading up — the
+   * members (our AI F-35s, the room's players), the target each is given, a line from one to the other —; beside, a row a member: its
+   * name, type, what it does, its target and how far it is from it, ASSIGN (the target selected — a touch on the TSD, the FCR, here —, else
+   * the lock) and CLR. Above, the target that would be given; the target a leader gave us. Keys: AUTO (the fight's targets shared out),
+   * CLR ALL, LOCK.
+   */
+  private teamPage(r: PcdRect, d: PcdData) {
+    const g = this.g;
+    const U = this.u;
+    const team = d.team ?? [];
+    const sel = (d.tracks ?? []).find((T) => T.selected) ?? (d.tracks ?? []).find((T) => T.locked) ?? null;
+    this.text("TEAM", r.x + 20, r.y + 24, C.cyan, 28, "left", true);
+    this.text(
+      sel ? `SEL ${sel.name.slice(0, 16)}` : "SEL — TOUCH A TRACK",
+      r.x + 120,
+      r.y + 24,
+      sel ? (sel.iff === "hostile" ? C.red : C.yellow) : C.grey,
+      22,
+      "left",
+      true,
+    );
+    const T0 = d.tasked;
+    if (T0) {
+      const n = (T0.lat - d.lat) * D * EARTH_R,
+        e = (T0.lon - d.lon) * D * EARTH_R * Math.cos(d.lat * D);
+      this.text(
+        `TASKED BY ${T0.by.toUpperCase().slice(0, 10)}: ${T0.name.slice(0, 14)} · ${U.dist(Math.hypot(e, n)).toFixed(1)} ${U.distName}`,
+        r.x + r.w - 20,
+        r.y + 24,
+        C.amber,
+        20,
+        "right",
+        true,
+      );
+    }
+    const wide = r.w > 700;
+    // (in half a side: the map above, its rows under)
+    const S = wide ? Math.min(r.w * 0.44, r.h - 60) : Math.min(r.w, r.h * 0.42);
+    const cx = r.x + (wide ? S / 2 + 16 : r.w / 2),
+      cy = r.y + 50 + S / 2;
+    const R = S / 2 - 14;
+    // (the range: every member and its target in)
+    let far = 5000;
+    const c0 = Math.cos(d.heading),
+      s0 = Math.sin(d.heading);
+    const hu = (e: number, n: number) => ({ x: e * c0 - n * s0, y: e * s0 + n * c0 });
+    const tgtEN = (t: { lat: number; lon: number }) => ({
+      e: (t.lon - d.lon) * D * EARTH_R * Math.cos(d.lat * D),
+      n: (t.lat - d.lat) * D * EARTH_R,
+    });
+    for (const m of team) {
+      if (m.e !== null && m.n !== null) far = Math.max(far, Math.hypot(m.e, m.n));
+      if (m.target) {
+        const q = tgtEN(m.target);
+        far = Math.max(far, Math.hypot(q.e, q.n));
+      }
+    }
+    const rngU = RANGES.find((k) => k * U.distM >= far * 1.1) ?? RANGES.at(-1)!;
+    const range = rngU * U.distM;
+    const P = this.planScope(cx, cy, R, range, [0.5, 1], (f) => String(Math.round(f * rngU)));
+    this.labels = [];
+    for (const m of team) {
+      if (m.e === null || m.n === null) continue;
+      const a = hu(m.e, m.n);
+      const q = P(a.x, a.y);
+      if (m.target) {
+        const t = tgtEN(m.target);
+        const b = hu(t.e, t.n);
+        const p2 = P(b.x, b.y);
+        g.strokeStyle = m.kind === "net" ? "rgba(255, 92, 244, 0.8)" : "rgba(95, 231, 255, 0.8)";
+        g.lineWidth = 2;
+        g.setLineDash([8, 6]);
+        g.beginPath();
+        g.moveTo(q.px, q.py);
+        g.lineTo(p2.px, p2.py);
+        g.stroke();
+        g.setLineDash([]);
+        drawSym(
+          g,
+          p2.px,
+          p2.py,
+          { kind: m.target.kind === "air" ? "air" : m.target.kind === "sea" ? "sea" : "ground", side: "hostile" },
+          10,
+          2.5,
+        );
+        this.symHit(p2.px, p2.py, m.target.id);
+        this.label(m.target.name.slice(0, 12), p2.px + 12, p2.py - 12, C.red, 15);
+      }
+      drawSym(g, q.px, q.py, { kind: "air", side: m.kind === "net" ? "player" : "friend", colour: m.colour }, 10, 2.5);
+      this.label(m.name.slice(0, 10), q.px + 12, q.py + 14, m.colour ?? C.cyan, 15);
+    }
+    if (!team.length) this.text("NO TEAM — WINGMEN OR A ROOM", cx, cy + R * 0.5, C.grey, 18, "center", true);
+    // the rows: a member each, its target, its buttons
+    const lx = wide ? r.x + S + 36 : r.x + 16,
+      lw = r.x + r.w - 16 - lx;
+    const top = wide ? r.y + 58 : r.y + 50 + S + 8;
+    this.text("MEMBER      TYPE   DOING    TARGET            RNG", lx, top, C.grey, 15, "left", true);
+    const rowH = 42;
+    team.slice(0, Math.max(0, Math.floor((r.y + r.h - top - 20) / rowH))).forEach((m, i) => {
+      const y = top + 26 + i * rowH;
+      const col = m.colour ?? (m.kind === "net" ? C.magenta : C.cyan);
+      this.text(m.name.slice(0, 10), lx, y, m.alive ? col : C.grey, 18, "left", true);
+      this.text(m.type.slice(0, 6), lx + lw * 0.17, y, C.white, 15);
+      this.text(m.kind === "net" ? "PLAYER" : m.mode.toUpperCase().slice(0, 7), lx + lw * 0.28, y, C.white, 15);
+      if (m.target) {
+        const t = tgtEN(m.target);
+        const me = m.e !== null && m.n !== null ? Math.hypot(t.e - m.e, t.n - m.n) : null;
+        this.text(m.target.name.slice(0, 14), lx + lw * 0.42, y, C.red, 16, "left", true);
+        if (me !== null) this.text(`${U.dist(me).toFixed(1)}`, lx + lw * 0.66, y, C.white, 15);
+      } else this.text("—", lx + lw * 0.42, y, C.grey, 16);
+      const bw = lw * 0.15;
+      this.button(
+        this.drawSlot,
+        { x: lx + lw * 0.71, y: y - 15, w: bw, h: 30 },
+        "ASSIGN",
+        null,
+        sel && m.alive ? () => this.act?.({ kind: "assign", member: m.id, target: sel.id }) ?? null : null,
+        14,
+      );
+      this.button(
+        this.drawSlot,
+        { x: lx + lw * 0.71 + bw + 6, y: y - 15, w: bw * 0.7, h: 30 },
+        "CLR",
+        null,
+        m.target ? () => this.act?.({ kind: "assign", member: m.id, target: null }) ?? null : null,
+        14,
+      );
     });
   }
 

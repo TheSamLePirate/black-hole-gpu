@@ -1948,12 +1948,28 @@ export function gameTools(h: GameHost): Tool[] {
     {
       name: "fleet",
       description:
-        "The player's air fleet (PLAN-GUERRE-AAA W1–W2): the craft flying with him — his AI wingmen and the craft added (an A320 airliner or an F-35), each by its place k (2–8; 1 is the player). status: each its place, name (an airliner's callsign), type, role (wing: in his formation; auto: on its own order), order, phase, altitude over the sea [m], speed [m/s]. add: an A320 or an F-35 (type) joins the formation. possess: the player takes over place k in flight (his own craft flown on by the AI in that place). order: place k given an order — form (back in his formation), hold (a racetrack over where it is; alt m, speed m/s), orbit (about a point lat/lon, radius m, alt, speed), goto (to lat/lon at alt, speed, then an orbit there), follow (behind place target — 1 the player — at dist m), route (the points given in `points` [{lat, lon, alt?, speed?}], loop?), myplan (the player's own flight plan copied), land (the nearest field with a runway), rtb (the same). remove: place k sent away. take: a real flight heard (callsign) taken into the fleet — on its way, the A320's flight model whatever its type. intercept_request (in the A320): two F-35s of the fleet intercept the player — outcome escort, divert (led to the nearest field to land; comply follows it — its approach engaged), engine (an engine shot, then diverted); not complying, he is warned, then an engine is shot. intercept (in the F-35): the craft he has locked (Tab) or shadows — a real flight or one of the fleet, within 8 km — act take, escort (in his formation: then it can be taken over), divert, engine (within 1.5 km). Heights over the sea [m], speeds [m/s].",
+        "The player's air fleet (PLAN-GUERRE-AAA W1–W2): the craft flying with him — his AI wingmen and the craft added (an A320 airliner or an F-35), each by its place k (2–8; 1 is the player). status: each its place, name (an airliner's callsign), type, role (wing: in his formation; auto: on its own order), order, phase, altitude over the sea [m], speed [m/s]. add: an A320 or an F-35 (type) joins the formation. possess: the player takes over place k in flight (his own craft flown on by the AI in that place). order: place k given an order — form (back in his formation), hold (a racetrack over where it is; alt m, speed m/s), orbit (about a point lat/lon, radius m, alt, speed), goto (to lat/lon at alt, speed, then an orbit there), follow (behind place target — 1 the player — at dist m), route (the points given in `points` [{lat, lon, alt?, speed?}], loop?), myplan (the player's own flight plan copied), land (the nearest field with a runway), rtb (the same). remove: place k sent away. take: a real flight heard (callsign) taken into the fleet — on its way, the A320's flight model whatever its type. intercept_request (in the A320): two F-35s of the fleet intercept the player — outcome escort, divert (led to the nearest field to land; comply follows it — its approach engaged), engine (an engine shot, then diverted); not complying, he is warned, then an engine is shot. intercept (in the F-35): the craft he has locked (Tab) or shadows — a real flight or one of the fleet, within 8 km — act take, escort (in his formation: then it can be taken over), divert, engine (within 1.5 km). W13e — the team's targets: team (each member — the AI F-35s of the fleet, the room's players —, what it does, the target it is given); assign (member: its name, « wng:2 » or « net:3 », or k; track: a target's track id or name — none: the one selected on the screens, else the lock): an AI goes after it (an aircraft in a fight, a ground unit or a ship by a bomb run), a player is sent it; assign_auto: the fight's targets shared out among those without one (each the nearest, the threats first; those given kept); assign_clear (member, or all). Heights over the sea [m], speeds [m/s].",
       params: {
         action: {
           type: "string",
-          enum: ["status", "add", "possess", "order", "remove", "take", "intercept_request", "intercept", "comply"],
+          enum: [
+            "status",
+            "add",
+            "possess",
+            "order",
+            "remove",
+            "take",
+            "intercept_request",
+            "intercept",
+            "comply",
+            "team",
+            "assign",
+            "assign_auto",
+            "assign_clear",
+          ],
         },
+        member: { type: "string", maxLength: 40 },
+        track: { type: "string", maxLength: 60 },
         callsign: { type: "string", maxLength: 12 },
         outcome: { type: "string", enum: ["escort", "divert", "engine"] },
         act: { type: "string", enum: ["take", "escort", "divert", "engine"] },
@@ -1998,6 +2014,42 @@ export function gameTools(h: GameHost): Tool[] {
             alive: m.alive,
           }));
         if (a.action === "add") return c.fleetAdd(a.type === "f35" ? "f35" : "a320") ?? "added";
+        // (W13e — the team's targets: the PCD's TEAM page's calls, the wheel's)
+        if (a.action === "team")
+          return c.teamMembers().map((m) => ({
+            member: m.id,
+            name: m.name,
+            kind: m.kind === "net" ? "player" : "AI",
+            type: m.type,
+            alive: m.alive,
+            doing: m.mode,
+            target: m.target ? { track: m.target.target, name: m.target.name, kind: m.target.kind } : null,
+          }));
+        if (a.action === "assign" || a.action === "assign_clear") {
+          const team = c.teamMembers();
+          const want = fold(String(a.member ?? ""));
+          const M =
+            a.member === undefined && a.k === undefined
+              ? null
+              : team.find((m) => m.id === a.member || fold(m.name) === want || (a.k !== undefined && m.id === `wng:${a.k}`));
+          if (a.action === "assign_clear") {
+            if (a.member !== undefined || a.k !== undefined) {
+              if (!M) throw new Error(`no member "${a.member ?? a.k}" — fleet team lists them`);
+              return c.assignClear(M.id);
+            }
+            return c.assignClear();
+          }
+          if (!M) throw new Error(`assign needs a member of the team (${team.map((m) => m.name).join(", ") || "none"})`);
+          let track: string | undefined;
+          if (a.track !== undefined) {
+            const tw = fold(String(a.track));
+            const T = c.picture?.tracks.find((x) => x.id === a.track || fold(x.name) === tw);
+            if (!T) throw new Error(`no track "${a.track}" on the picture`);
+            track = T.id;
+          }
+          return c.assignTarget(M.id, track);
+        }
+        if (a.action === "assign_auto") return c.assignAuto();
         if (a.action === "take") {
           if (!a.callsign) throw new Error("take needs a callsign");
           const r = c.fleetTakeTraffic(String(a.callsign));

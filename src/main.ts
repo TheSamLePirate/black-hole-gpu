@@ -3696,6 +3696,8 @@ async function main() {
         pred: camera.ownPrediction(ahead, ahead > 120 ? 10 : 5),
         tracks: camera.picture?.tracks ?? [],
         trailT: camera.trailT,
+        // (W13e — the team and their targets: the map's lines, its track cards' buttons)
+        team: camera.teamMembers().map((m) => ({ id: m.id, name: m.name, target: m.target?.target ?? null })),
         route: N.route.wps.map((p, k) => ({ lat: p.lat, lon: p.lon, name: p.name, active: k === active })),
         // (the A320's taxi route left — controller/a320taxi.ts)
         taxi: camera.a320Taxi?.route?.pts.slice(camera.a320Taxi.cue?.i ?? 0),
@@ -3724,6 +3726,11 @@ async function main() {
     prefChanged: () => scheduleUrlSave(),
     selectTrack: (id) => {
       const said = camera.pictureSelect(id);
+      if (said) panel.toast(said);
+    },
+    // (W13e — the tactical map's track card: the same calls as the PCD's TEAM page, the wheel's, TARS's)
+    assignTarget: (member, target) => {
+      const said = member === null ? (target === null ? camera.assignAuto() : camera.assignClear()) : camera.assignTarget(member, target);
       if (said) panel.toast(said);
     },
     // (an airfield's card on the tactical map: to the flight plan — the tool's add, by its code anywhere in the
@@ -5768,6 +5775,38 @@ async function main() {
   };
   /** The air fleet (PLAN-GUERRE-AAA W1 — controller/airfleet.ts): each member taken over (« Incarner »), an A320 or an
    *  F-35 added to the formation — the F-35's wheel and the A320's alike. */
+  // (W13e — Sam: « sélectionner des cibles et les assigner aux membres de l'équipe (IA ou network) »: the target selected — a touch on a
+  // screen, a click in the view —, else the lock, given to a member; the fight's targets shared out; all let go)
+  const teamTargetsItem = (): WheelItem => {
+    const say = (s: string | null) => s && panel.toast(s);
+    const P = camera.picture;
+    const selId = camera.pictureSelected ?? camera.radar.lock;
+    const sel = selId ? P?.byId.get(selId) : undefined;
+    const team = camera.teamMembers().filter((m) => m.alive);
+    return {
+      label: { fr: "Cibles de l'équipe", en: "Team targets" },
+      hint: sel
+        ? { fr: `Sélection : ${sel.name}`, en: `Selected: ${sel.name}` }
+        : { fr: "Sélectionnez une cible (clic, PCD) ou verrouillez", en: "Select a target (click, PCD) or lock one" },
+      sub: [
+        ...team.map((m) => ({
+          label: { fr: `${m.name} ← ${sel?.name ?? "sélection"}`, en: `${m.name} ← ${sel?.name ?? "selection"}` },
+          hint: m.target ? { fr: `Sur ${m.target.name}`, en: `On ${m.target.name}` } : { fr: "Sans cible", en: "No target" },
+          on: !!m.target,
+          run: () => say(camera.assignTarget(m.id)),
+        })),
+        { label: { fr: "Répartir les cibles", en: "Share out targets" }, run: () => say(camera.assignAuto()) },
+        { label: { fr: "Annuler les cibles", en: "Clear targets" }, run: () => say(camera.assignClear()) },
+        {
+          label: { fr: "Page TEAM", en: "TEAM page" },
+          run: () => {
+            jetPcd.show(2, "TEAM");
+            jetPcd.full(1, true);
+          },
+        },
+      ],
+    };
+  };
   const fleetSector = (): WheelItem => {
     const say = (s: string | null) => s && panel.toast(s);
     const members = camera.fleetMembers().filter((m) => !m.you && m.alive);
@@ -5782,6 +5821,7 @@ async function main() {
           hint: { fr: "Carte, ordres, plans de vol", en: "Map, orders, flight plans" },
           run: () => fleetPanel.open(),
         },
+        teamTargetsItem(),
         // (each craft its own orders — PLAN-GUERRE-AAA W2 —: taken over, back in the formation, held, following, landing, sent away)
         ...members.map((m) => ({
           label: { fr: `${m.name} (${kind(m)})`, en: `${m.name} (${kind(m)})` },
@@ -5944,6 +5984,7 @@ async function main() {
         page("RWR", "alerte radar", "radar warning"),
         page("DAS", "alerte missile", "missile warning"),
         page("LINK", "liaison 16", "Link 16"),
+        page("TEAM", "cibles de l'équipe", "team targets"),
         page("EOTS", "caméra", "targeting camera"),
         page("TSD", "situation", "tactical situation"),
         {
@@ -6659,6 +6700,13 @@ async function main() {
       case "eotsClear":
         camera.eotsPoint = null;
         return null;
+      // (W13e — the team's targets: the same calls as the wheel's, TARS's, the crew's)
+      case "assign":
+        return camera.assignTarget(a.member, a.target);
+      case "assignAuto":
+        return camera.assignAuto();
+      case "assignClear":
+        return camera.assignClear();
       case "select":
         return camera.pictureSelect(a.id) || null;
       case "weapon":

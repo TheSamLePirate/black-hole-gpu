@@ -418,6 +418,22 @@ Chaque lot (mode normal) : tests unitaires du code touché, `tsc`, Biome, `check
   (mesuré sous bun sur le M1 Max, pas dans le jeu) ; les étiquettes d'unités groupées se masquent entre elles (zoomer) ; coût du PCD dans le
   jeu non remesuré ; les pages de cours (apprendre-avions) ne les montrent pas encore.
 
+- **W13e (2 déc.)** — les cibles de l'équipe (demandes de Sam du jour : « ajoute une possibilité de sélectionner des cibles et de les
+  assigner aux membres de l'équipe (IA ou network) » ; « une sélection de cible sur n'importe quel écran est universelle […] ensuite on
+  peut faire les différentes actions, avec la roue ou avec l'écran » ; « la carte tactique aussi doit proposer les mêmes choses »). Une
+  seule sélection (`pictureSelected`), posée depuis toute page du PCD (ATK, LINK, TEAM rendues touchables), la carte tactique, le casque,
+  la vue, TARS ou Crew ; ses actions partout : la page **TEAM** (ASSIGN / CLR par membre, AUTO, CLR ALL, LOCK), la roue (Flotte ▸ Cibles de
+  l'équipe ; Écrans ▸ TEAM), la fiche d'une piste sur la carte tactique (verrouiller, → chaque membre, répartir, annuler ; les pistes
+  sous le clic proposées), l'outil `fleet` (`team`, `assign`, `assign_auto`, `assign_clear`). `controller/assign.ts` possède les
+  assignations ; un F-35 IA part sur sa cible (un avion : son combat ; une unité au sol ou un navire : une passe de bombardement, ses deux
+  GBU-32 lâchées par la solution de `game/attack.ts`) ; un joueur reçoit l'événement de salle `assign` (sa cible sélectionnée chez lui,
+  annoncée, « TASKED BY » sur sa page TEAM). AUTO garde les choix faits et complète. TSD, ATK et carte tactique marquent les cibles du nom
+  de leurs membres. Les étiquettes du PCD se décalent au lieu de se masquer quand elles se chevauchent. Vérifié : unitaires `war-assign`,
+  `pcd` ; e2e `war-assign` vert sur kerr-mini (deux pages en salle : SA-11 à Deux, détruit par sa bombe à 12 m ; AAA WEST à Ben,
+  sélectionné chez lui ; AUTO ; clic réel sur la carte tactique, fiche, → Trois), `war-pcd-pages` revert. **Limites** : un joueur
+  n'est pas piloté (informé seulement) ; les F-35 IA n'ont que deux bombes, puis rejoignent ; la fiche de la carte tactique déborde un
+  peu en bas dans le petit panneau ; coût non mesuré (`teamMembers` lu à chaque lecture du PCD et de la carte).
+
 ## 5. Risques et limites connus
 
 - **Coût CPU** : chaque membre IA est un point matériel (pas un JSBSim complet) ; le modèle complet est réservé à l'appareil

@@ -8,6 +8,8 @@
 // (Its methods, out of controls.ts: installed on its prototype — `this` the controller.)
 import { texacoCmd, texacoSteady } from "./texaco";
 import { bfmState, bfmStep, bfmToCmd } from "../game/bfm";
+import { jdamFall } from "../game/attack";
+import { isGround, type Target } from "../game/combat";
 import { damagePack } from "../game/damage";
 import { runwaySitesNear } from "../world/fieldsite";
 import { AI_PROFILES, AiJet, type AiCmd, type Ground, headingOf } from "../game/aijet";
@@ -126,6 +128,9 @@ export interface Wingman {
   home: { lat: number; lon: number; name: string } | null;
   /** attack: the fight's target id it goes after; its missiles left, its next shot's time, those it fired */
   target: number | null;
+  /** (W13e) its GBU-32s left (a ground target assigned: its bomb run), when it last released one [s of the fight] */
+  bombs?: number;
+  relAt?: number;
   aim120: number;
   aim9x: number;
   nextShot: number;
@@ -934,6 +939,11 @@ function wingStep(this: CameraController, dt: number) {
           cmd = formCmd();
           break;
         }
+        // (W13e — a ground unit or a ship assigned: a bomb run, not a dogfight)
+        if (isGround(tg) || tg.kind === "ship") {
+          cmd = strikeCmd(this, w, tg, dt) ?? formCmd();
+          break;
+        }
         const T = ecefOfFight(this, tg.p, tg.v);
         if (!T) {
           cmd = formCmd();
@@ -1120,6 +1130,46 @@ function nearestHostile(c: CameraController, w: Wingman): number | null {
     if (d < bd) (bd = d), (best = q.id);
   }
   return best;
+}
+
+/**
+ * (W13e) A wingman's bomb run on its assigned ground target: towards it at its height (2 500 m over the sea at least), a GBU-32 released
+ * when the bomb's own solution (game/attack.ts — the player's ATK page's) lands it within reach, checked twice a second; a second one 6 s
+ * after if the target lives; its bombs gone and none falling: back in formation. Null: out of the fight.
+ */
+function strikeCmd(c: CameraController, w: Wingman, tg: Target, dt: number): AiCmd | null {
+  const CW = c.combat?.world;
+  const J = w.jet;
+  const me = fightP(c, J.p);
+  if (!CW || !me) return null;
+  w.bombs ??= 2;
+  const R = enuAxes(J.p);
+  const vL: V3 = [dot(J.v, R.E), dot(J.v, R.N), dot(J.v, R.U)];
+  const de = tg.p[0] - me[0],
+    dn = tg.p[1] - me[1];
+  const d = Math.hypot(de, dn);
+  const falling = CW.bombs.some((b) => b.alive && b.from === `wng:${w.k}`);
+  if (w.bombs <= 0) {
+    if (!falling) {
+      w.mode = "form";
+      w.target = null;
+      radio(c, tr({ fr: `${nameOf(w.k)}, plus de bombes, je rejoins`, en: `${nameOf(w.k)}, Winchester, rejoining` }));
+    }
+    return holdCmd(w, headingOf(J.p, J.v), w.alt, 230);
+  }
+  // (twice a second, within 15 km: where a bomb released now lands)
+  if (d < 15_000 && CW.t - (w.relAt ?? -1e9) > 6 && Math.floor(CW.t * 2) !== Math.floor((CW.t - dt) * 2)) {
+    const sp = Math.hypot(...vL) || 1;
+    const P = { p: me, v: vL, fwd: [vL[0] / sp, vL[1] / sp, vL[2] / sp] as V3, up: [0, 0, 1] as V3 };
+    const aim: V3 = [tg.p[0], tg.p[1], tg.p[2]];
+    if (jdamFall(P, aim, (e, n) => CW.groundZ(e, n)).inReach) {
+      CW.dropFrom(P, aim, `wng:${w.k}`);
+      w.bombs--;
+      w.relAt = CW.t;
+      radio(c, tr({ fr: `${nameOf(w.k)}, bombe larguée, ${tg.name}`, en: `${nameOf(w.k)}, bomb away, ${tg.name}` }));
+    }
+  }
+  return holdCmd(w, Math.atan2(de, dn), Math.max(w.alt, 2500), 230);
 }
 
 /** A wingman's shot: its AIM-120 beyond 6 km (within 35), its AIM-9X closer — the target before its nose. */

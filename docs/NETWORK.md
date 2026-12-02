@@ -304,6 +304,10 @@ schema, as the crew's) and the instruments' `others` block (bounded, its colour 
   unrepaired failures, its docking, its O₂ and battery, its side of the wormhole. The panel's **Fleet** tab lists
   them, oneself first, then nearest first: where, Δv (km/s for the game's tanks), consumables, failures, range and
   closing ▼ or opening ▲ speed (a jump does not count as a speed).
+- **Targets** (`assign`, since 2 Dec 2026 — PLAN-GUERRE-AAA W13e): a leader gives a player of his room a target of his picture (its
+  track id, name, kind, WGS84 place; `null` lets it go). The player's page selects the same target on its own picture (by its id, else
+  the nearest of its kind within 500 m — a shared theatre's mirrors have their own ids), says it on the radio and shows it on his PCD's
+  TEAM page (« TASKED BY … »). A player is told, never flown; the payload is checked at its arrival.
 - **Orders** (`sorder` / `sorder-ack`): *Come to me*, *Hold on me*, *Dock to me*, from the Fleet tab or the craft's
   wheel (Fleet › Room fleet, then the pilot targeted). The other gets a card (Accept / Refuse, 30 s); accepted, his
   craft targets ours and his autopilot docks or keeps station when within its reach (3 km), else it targets and
