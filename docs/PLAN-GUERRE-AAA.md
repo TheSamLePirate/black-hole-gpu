@@ -393,6 +393,12 @@ Chaque lot (mode normal) : tests unitaires du code touché, `tsc`, Biome, `check
   vue principale montre (le cockpit compris si le regard y est ; pas de détail au-delà de sa résolution — l'option (a) du plan capteurs) ;
   la vignette n'existe que tant que la page EOTS est affichée ; coût de la vignette et de la TV non mesurés à part.
 
+- **Aérodromes dans l'EOTS (2 déc., demande de Sam : « rends les airports visibles dans l'EOTS »)** — les pistes proches (celles du
+  traceur, `P.runways`) dans le sol thermique : asphalte plus chaud que l'herbe (jour et nuit), peinture (bords, axe, seuils, plots de
+  visée) plus froide au soleil, le taxiway et l'aire d'un aérodrome inventé. Vérifié : e2e `war-eots-airport` sur kerr-mini (LFTH, image
+  brute avec/sans pistes : 12,6 % des pixels changés de jour contre 0,2 % en A/A, 12,3 % de nuit). **Limites** : les quatre pistes les plus
+  proches de la vue, pas les bâtiments ni les parkings réels ; coût non mesuré (une boucle de 4 pistes par fragment du sol thermique).
+
 ## 5. Risques et limites connus
 
 - **Coût CPU** : chaque membre IA est un point matériel (pas un JSBSim complet) ; le modèle complet est réservé à l'appareil

@@ -234,6 +234,8 @@ export class ThermalView {
   private qTick = 0;
   private compWhere = "";
   private compScene: GPUTexture | null = null;
+  /** the runways in temperature on the ground (Sam, 2 Dec 2026: « rends les airports visibles dans l'EOTS ») — a switch for comparisons */
+  runways = true;
   private heat: GPUTexture | null = null;
   private heatMips = 1;
   /** an object drawn by its mesh in the last picture (the composite's gain then the objects') */
@@ -464,7 +466,11 @@ export class ThermalView {
         g[31] = 0;
         return g;
       };
-      d.queue.writeBuffer(this.thermalU, 0, new Float32Array([...o.sun, o.day, A.whot ? 1 : 0, 1, 0.5, o.now % 1000]));
+      d.queue.writeBuffer(
+        this.thermalU,
+        0,
+        new Float32Array([...o.sun, o.day, A.whot ? 1 : 0, (2 * tanV) / h, this.runways ? 1 : 0, o.now % 1000]),
+      );
       const pass = enc.beginRenderPass({
         label: "eots thermal",
         colorAttachments: [

@@ -412,6 +412,51 @@ struct ThermalV { @builtin(position) clip: vec4f, @location(0) p: vec3f, @locati
   o.h = TP_H;
   return o;
 }
+// (Sam, 2 Dec 2026: « rends les airports visibles dans l'EOTS ») The runways near (the tracer's own — P.runways, the four nearest the
+// view —) in temperature at a geodetic up g, a pixel px metres wide there: x, the pavement's share (the strip and its shoulders — a
+// world runway its own width —, a made-up airfield's taxiway left of it and its apron); y, its paint's (the edges, the centre line's
+// dashes, the threshold's bars, the aiming points) — each faded over a pixel, none under two
+fn thermalRunway(g: vec3f, px: f32) -> vec2f {
+  let point = earthSurface(g);
+  var pave = 0.0;
+  var paint = 0.0;
+  for (var k = 0u; k < rwyCount(); k++) {
+    let d = point - earthSurface(P.runways[1u + 4u * k].xyz);
+    let L = P.runways[1u + 4u * k].w;
+    if (dot(d, d) > (L + 2000.0) * (L + 2000.0)) { continue; }
+    let a = dot(d, P.runways[2u + 4u * k].xyz);
+    let cs = dot(d, P.runways[3u + 4u * k].xyz);
+    let c = abs(cs);
+    let hw = P.runways[2u + 4u * k].w;
+    let world = (runwayFlags(k) & 16u) != 0u;
+    let grass = ((runwayFlags(k) >> 1u) & 7u) != 0u;
+    let f = max(px, 0.3);
+    let inA = clamp((a + 30.0) / f, 0.0, 1.0) * clamp((L + 30.0 - a) / f, 0.0, 1.0);
+    let strip = inA * clamp((hw + 7.0 - c) / f, 0.0, 1.0);
+    // (a made-up airfield — sites.ts, A2/A3 —: its taxiway 150 m left of the axis, 23 m wide, and its apron at the middle, 120 m deep)
+    var taxi = 0.0;
+    if (!world) {
+      taxi = inA * clamp((11.5 - abs(cs + 150.0)) / f, 0.0, 1.0);
+      let mid = abs(a - L * 0.5);
+      taxi = max(taxi, clamp((200.0 - mid) / f, 0.0, 1.0) * clamp((-cs - 160.0) / f, 0.0, 1.0) * clamp((cs + 280.0) / f, 0.0, 1.0));
+      // (the links between: every 600 m along, square to the axis)
+      let link = abs(fract(a / 600.0 + 0.5) - 0.5) * 600.0;
+      taxi = max(taxi, inA * clamp((11.0 - link) / f, 0.0, 1.0) * clamp((-cs - hw) / f, 0.0, 1.0) * clamp((cs + 150.0) / f, 0.0, 1.0));
+    }
+    pave = max(pave, select(max(strip, taxi), strip * 0.6, grass));
+    if (grass || px > 6.0) { continue; }
+    // (its paint, white — cooler under the Sun than the asphalt —: the edges, the centre line's 30 m dashes and 20 m gaps, 36 m of
+    // threshold bars at each end, the aiming points' two blocks 300 m in)
+    let on = inA * clamp((hw - c) / f, 0.0, 1.0);
+    let edge = clamp((0.9 - abs(c - hw + 1.0)) / f, 0.0, 1.0);
+    let dash = select(0.0, clamp((0.45 - c) / f, 0.0, 1.0), fract(a / 50.0) < 0.6);
+    let ae = min(a, L - a);
+    let bars = select(0.0, clamp((0.9 - abs(fract(c / 3.6) * 3.6 - 1.8)) / f, 0.0, 1.0), ae > 6.0 && ae < 42.0 && c > 2.0 && c < hw - 3.0);
+    let aim = select(0.0, 1.0, ae > 300.0 && ae < 360.0 && c > 6.0 && c < 15.0);
+    paint = max(paint, on * max(max(edge, dash), max(bars, aim)));
+  }
+  return vec2f(pave, paint);
+}
 @fragment fn thermalFs(v: ThermalV) -> @location(0) vec4f {
   let d = length(v.p);
   let day = thermal.sun.w;
@@ -425,6 +470,12 @@ struct ThermalV { @builtin(position) clip: vec4f, @location(0) p: vec3f, @locati
   } else {
     t = 0.26 + (1.0 - day) * 0.06 + day * (0.10 + 0.34 * lit) + 0.08 * (grain - 0.5);
     t -= clamp(v.h / 3500.0, 0.0, 1.0) * 0.14;
+  }
+  // (the runways: asphalt warmer than the grass under the Sun — it drinks it — and by night — it keeps it —; its paint cooler by day)
+  if (rwyCount() > 0u && thermal.mode.z > 0.5) {
+    let r = thermalRunway(normalize(v.up), d * thermal.mode.y);
+    t = mix(t, 0.34 + 0.06 * (1.0 - day) + day * (0.24 + 0.34 * lit), r.x);
+    t = mix(t, t - 0.10 * day - 0.02, r.y);
   }
   // (the air between: the far ground towards the path's own radiance)
   t = mix(t, 0.33, 1.0 - exp(-d / 30000.0));

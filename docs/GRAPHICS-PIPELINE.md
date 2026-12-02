@@ -46,6 +46,15 @@ sur kerr-mini (2 déc., e2e `war-eots`) : intervalle des images p50 20,0 ms avec
 ce n'est **pas** une mesure de la marge GPU ; estimé ≈ 1 ms à
 20 Hz dans l'analyse — à mesurer par un A/B sur kerr-mini (page EOTS ouverte / fermée) avant toute recommandation.
 
+### W13 — les aérodromes dans l'EOTS (2 décembre 2026, demande de Sam) — code, coût non mesuré
+
+Dans `eots thermal`, `thermalFs` (`terrain-raster.ts`) lit les pistes proches de la vue (`P.runways`, les quatre de `nearRunways`, déjà
+liées au module) : `thermalRunway` donne la part de revêtement (la bande et ses accotements, la largeur propre d'une piste du monde ; d'un
+aérodrome inventé, son taxiway, ses bretelles, son aire) et celle de la peinture (bords, axe en tirets, barres de seuil, plots de visée),
+chacune fondue sur un pixel (sa largeur au sol : la distance × `Thermal.mode.y`, l'angle d'un pixel). L'asphalte plus chaud que l'herbe
+de jour et de nuit, la peinture plus froide au soleil. Interrupteur de comparaison `ThermalView.runways` (`Thermal.mode.z`). Limite :
+les quatre pistes les plus proches de la vue principale, dans 150 km.
+
 ### W13c — la voie TV de l'EOTS et sa vignette dans le casque (2 décembre 2026) — code, coût non mesuré
 
 - **Voie TV** (option (b) de l'analyse W13, le repli visible) : dans `eots composite`, quand la palette est sur TV, chaque pixel de la vidéo
@@ -1734,7 +1743,7 @@ Paris jusqu'à `earthSettled` » chronométré par étape.
 
 <!-- pipeline-inventory:begin (bun scripts/pipeline-inventory.ts --write) -->
 
-_Généré le 2026-12-02T02:55:55Z sur `c6e602aa` (arbre de travail). Ne pas éditer à la main : relancer l'outil._
+_Généré le 2026-12-02T03:04:03Z sur `bd40ce26` (arbre de travail). Ne pas éditer à la main : relancer l'outil._
 
 **136 sites de création de pipeline** (92 rendu, 44 calcul, dont 71 asynchrones) et 48 `createShaderModule` dans 34 fichiers ; **49 programmes WGSL** (17 fichiers .wgsl, 32 chaînes dans le TypeScript) ; **67 libellés de passes** du profileur GPU (+ 11 sites à libellé dynamique).
 
@@ -1893,16 +1902,16 @@ _Généré le 2026-12-02T02:55:55Z sur `c6e602aa` (arbre de travail). Ne pas éd
 | `src/system/scenery-raster.ts:2172` | compute async | — | `farCarCull` |
 | `src/system/terrain-cache.ts:300` | compute async | — | `main` |
 | `src/system/terrain-cache.ts:301` | compute async | — | — |
-| `src/system/terrain-raster.ts:685` | render async | — | `terrainSunVs` |
-| `src/system/terrain-raster.ts:716` | render async | — | `terrainVs` |
-| `src/system/terrain-raster.ts:814` | render async | — | `screenVs`, `inspectFs` |
-| `src/system/terrain-raster.ts:836` | render async | `sea surface` | `seaVs`, `seaFs` |
-| `src/system/terrain-raster.ts:844` | compute async | `sea surface resolve` | `seaResolve` |
-| `src/system/terrain-raster.ts:1288` | render async | `eots thermal ground` | `thermalVs`, `thermalFs` |
-| `src/system/thermal-view.ts:291` | render async | `eots target mesh` | `meshVs`, `meshFs` |
-| `src/system/thermal-view.ts:315` | render async | `eots hot spots` | `hotVs`, `hotFs` |
-| `src/system/thermal-view.ts:351` | render async | `eots composite` | `fullVs`, `compositeFs` |
-| `src/system/thermal-view.ts:676` | render async | `eots inset` | `fullVs`, `insetFs` |
+| `src/system/terrain-raster.ts:736` | render async | — | `terrainSunVs` |
+| `src/system/terrain-raster.ts:767` | render async | — | `terrainVs` |
+| `src/system/terrain-raster.ts:865` | render async | — | `screenVs`, `inspectFs` |
+| `src/system/terrain-raster.ts:887` | render async | `sea surface` | `seaVs`, `seaFs` |
+| `src/system/terrain-raster.ts:895` | compute async | `sea surface resolve` | `seaResolve` |
+| `src/system/terrain-raster.ts:1339` | render async | `eots thermal ground` | `thermalVs`, `thermalFs` |
+| `src/system/thermal-view.ts:293` | render async | `eots target mesh` | `meshVs`, `meshFs` |
+| `src/system/thermal-view.ts:317` | render async | `eots hot spots` | `hotVs`, `hotFs` |
+| `src/system/thermal-view.ts:353` | render async | `eots composite` | `fullVs`, `compositeFs` |
+| `src/system/thermal-view.ts:682` | render async | `eots inset` | `fullVs`, `insetFs` |
 | `src/system/warp-grid.ts:133` | compute async | — | — |
 | `src/traffic/light-renderer.ts:29` | render | `traffic lamps` | `vs`, `fs` |
 | `src/ui/map3d/gpu.ts:166` | render | `map: bodies` | `bodyVs`, `bodyFs` |
@@ -1932,7 +1941,7 @@ _Généré le 2026-12-02T02:55:55Z sur `c6e602aa` (arbre de travail). Ne pas éd
 | `src/shaders/character.wgsl` | 708 | 22 entrées : avatarVs, shadowVs, fs, screenVs, groundShadow, skinVs, skinShadowVs, skinFs, grassLight, grassTrample, grassBlades, grassClamp, grassVs, grassFs, stonesGrow, stonesClamp, stoneVs, stoneFs, coverGrow, coverClamp, coverVs, coverFs |
 | `src/shaders/map.wgsl` | 616 | bodyVs (v), bodyFs (f), skyVs (v), skyFs (f), bodyDepthFs (f), lineVs (v), lineFs (f), planiVs (v), planiFs (f), markVs (v), markFs (f) |
 | `src/shaders/forest.wgsl` | 422 |  |
-| `src/system/terrain-raster.ts:186` | 290 | terrainVs (v), terrainSunVs (v), terrainFs (f), thermalVs (v), thermalFs (f), ringFs (f), screenVs (v), inspectFs (f) |
+| `src/system/terrain-raster.ts:186` | 341 | terrainVs (v), terrainSunVs (v), terrainFs (f), thermalVs (v), thermalFs (f), ringFs (f), screenVs (v), inspectFs (f) |
 | `src/shaders/overlay.wgsl` | 279 | vsLine (v), fsLine (f), vsLineD (v), fsLineD (f), vsFull (v), fsComposite (f), fsMagVol (f), fsMagComp (f) |
 | `src/shaders/jwst.wgsl` | 234 | vs (v), shadowVs (v), fs (f), compVs (v), compFs (f) |
 | `src/shaders/seafft.wgsl` | 232 | rowsSpec (c), colsAssemble (c), mip (c), foamWorld (c) |
@@ -2040,11 +2049,11 @@ _Généré le 2026-12-02T02:55:55Z sur `c6e602aa` (arbre de travail). Ne pas éd
 | `ship: thrusters and plasma` | `src/ship.ts:3468` | 1 |
 | `ship: motion` | `src/ship.ts:3616` | 1 |
 | `ship: into the scene` | `src/ship.ts:3674` | 1 |
-| `terrain raster visibility` | `src/system/terrain-raster.ts:1134` | 1 |
-| `body raster visibility` | `src/system/terrain-raster.ts:1187` | 1 |
-| `terrain from the Sun` | `src/system/terrain-raster.ts:1419` | 1 |
-| `body from the Sun` | `src/system/terrain-raster.ts:1477` | 1 |
-| `terrain raster inspector` | `src/system/terrain-raster.ts:1530` | 1 |
+| `terrain raster visibility` | `src/system/terrain-raster.ts:1185` | 1 |
+| `body raster visibility` | `src/system/terrain-raster.ts:1238` | 1 |
+| `terrain from the Sun` | `src/system/terrain-raster.ts:1470` | 1 |
+| `body from the Sun` | `src/system/terrain-raster.ts:1528` | 1 |
+| `terrain raster inspector` | `src/system/terrain-raster.ts:1581` | 1 |
 
 Libellés dynamiques (calculés à l'exécution) :
 
@@ -2100,9 +2109,9 @@ Leur coût n'apparaît que dans l'intervalle de complétion de la frame (ou d'un
 | render pass | `src/system/hd-maps.ts:320` |
 | horizon mips | `src/system/horizon-maps.ts:767` |
 | terrain cache fade | `src/system/terrain-cache.ts:482` |
-| compute pass | `src/system/terrain-raster.ts:970` |
-| eots thermal | `src/system/thermal-view.ts:468` |
-| eots inset | `src/system/thermal-view.ts:704` |
+| compute pass | `src/system/terrain-raster.ts:1021` |
+| eots thermal | `src/system/thermal-view.ts:474` |
+| eots inset | `src/system/thermal-view.ts:710` |
 | warp grid | `src/system/warp-grid.ts:164` |
 | render pass | `src/ui/map3d/gpu.ts:503` |
 | tree impostor down | `src/vegetation/tree-impostors.ts:363` |
