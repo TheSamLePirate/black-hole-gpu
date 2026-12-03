@@ -85,6 +85,23 @@ l'état d'une mission ou d'un combat **non sauvé, dit** ; le réseau **« entre
 
 ## Journal
 
+### 2026-12-03 17:40 UTC — Luxembourg vu du sol : la Corniche sur le Grund (e2e local)
+
+- **Contribution** : un parcours « au sol » du pays (§19 expérience complète) sous e2e — `tests/e2e/luxembourg-corniche.e2e.test.ts`
+  (catalogue) : du Chemin de la Corniche vers le Grund et l'abbaye de Neumünster, œil à 1,7 m, 60°, raster, caméra libre de
+  `lib/bridge-views.ts`. Le point de vue est **cherché** : du point OSM de la rue vers l'abbaye, le plus loin encore au niveau du
+  chemin où la capsule du marcheur (`earthScenery.contact.at`, cellules maillées lux comprises) est libre ; témoin positif : un
+  point dans les maisons (la caméra du premier passage) doit être bloqué.
+- **Observé (M1 Max, Chrome sans fenêtre, pack national servi en local par `LUX_DATA_DIR`)** : 1/1 vert en 100 s ; `nationalAt`
+  lux ; 20 287 bâtiments ; sol 281 m (chemin) et 256 m (abbaye) au-dessus de la mer ; 1 458 fichiers `/data/lux/`, 0 non-200,
+  20 maillages KBM1 ; 0 pixel magenta ; 0 exception. Capture `docs/progress/luxembourg/corniche-grund.jpg`.
+- **Trois passages ratés, du test** : vert mais caméra dans une maison (point interpolé à la main : un test vert sur une image
+  fausse — d'où la sonde et son témoin) ; point libre mais glissé au pied du rempart (seuil 270 m) ; borne d'altitude inventée.
+- **Ce que l'image montre (regardé, non mesuré)** : l'Alzette dessinée comme un large plan d'eau qui entoure l'abbaye (la rivière
+  est étroite), façades uniformes à fenêtres génériques, aucun parapet ni mur du rempart au premier plan (herbe et une pierre) —
+  écarts de qualité, pas analysés ni corrigés ici. GPU affiché p50 38,8 ms avec les réglages de capture (`every`, échelle 1) :
+  pas une mesure de cadence.
+
 ### 2026-12-03 17:35 UTC — Vidéos promo PV5 : le film Gargantua au point, ce qui rend l'image belle écrit
 
 - **Contribution** : qualité d'image des films (expérience complète §19 : la façon dont le jeu se montre) et deux défauts du rendu
