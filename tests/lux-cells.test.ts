@@ -315,6 +315,66 @@ test("LU-5 point C: real committed KBC1 cells classify Cathedral & Grand Ducal P
   expect(cargolux.rec.roof).toBe(0);
 });
 
+test("LU-5 point 2 (CR5): all 38 committed KBM1 cells have 0 zero-area triangles, 0 NaN, 0 OOB, exact 5239 buildings", async () => {
+  const { readFileSync } = await import("node:fs");
+  const { meshViews, readMeshHeader } = await import("../src/system/mesh-cells");
+  const manifest = JSON.parse(readFileSync("assets/lux/manifest.json", "utf8")) as {
+    buildings: Record<string, { file: string; count?: number }>;
+    meshes: Record<string, { file: string; count?: number }>;
+  };
+  const keys = Object.keys(manifest.meshes).sort();
+  expect(keys.length).toBe(38);
+  let totalBld = 0;
+  let totalTris = 0;
+  let degenTris = 0;
+  let nanVerts = 0;
+  let oobIdx = 0;
+  let oobTags = 0;
+  for (const k of keys) {
+    const mEntry = manifest.meshes[k]!;
+    const bEntry = manifest.buildings[k]!;
+    expect(mEntry.count).toBe(bEntry.count);
+    totalBld += mEntry.count ?? 0;
+    const buf = readFileSync(`assets/lux/meshes/${mEntry.file}`);
+    const ab = buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength);
+    const h = readMeshHeader(ab)!;
+    expect(h).not.toBeNull();
+    expect(h.buildings).toBe(mEntry.count!);
+    const v = meshViews(ab, h);
+    for (let i = 0; i < v.positions.length; i++) if (!Number.isFinite(v.positions[i]!)) nanVerts++;
+    for (let i = 0; i < v.tags.length; i++) if (v.tags[i]! >= h.records) oobTags++;
+    for (let t = 0; t < v.indices.length; t += 3) {
+      totalTris++;
+      const i0 = v.indices[t]!,
+        i1 = v.indices[t + 1]!,
+        i2 = v.indices[t + 2]!;
+      if (i0 >= h.vertices || i1 >= h.vertices || i2 >= h.vertices) {
+        oobIdx++;
+        continue;
+      }
+      const p0 = i0 * 3,
+        p1 = i1 * 3,
+        p2 = i2 * 3;
+      const ax = v.positions[p1]! - v.positions[p0]!,
+        ay = v.positions[p1 + 1]! - v.positions[p0 + 1]!,
+        az = v.positions[p1 + 2]! - v.positions[p0 + 2]!;
+      const bx = v.positions[p2]! - v.positions[p0]!,
+        by = v.positions[p2 + 1]! - v.positions[p0 + 1]!,
+        bz = v.positions[p2 + 2]! - v.positions[p0 + 2]!;
+      const cx = ay * bz - az * by,
+        cy = az * bx - ax * bz,
+        cz = ax * by - ay * bx;
+      if (!Number.isFinite(cx + cy + cz) || cx * cx + cy * cy + cz * cz < 1e-12) degenTris++;
+    }
+  }
+  expect(totalBld).toBe(5239);
+  expect(totalTris).toBeGreaterThan(250_000);
+  expect(degenTris).toBe(0);
+  expect(nanVerts).toBe(0);
+  expect(oobIdx).toBe(0);
+  expect(oobTags).toBe(0);
+});
+
 test("Point #8 magenta NaN detector: positive witness (injected magenta patch) & negative witness (clean PNG)", async () => {
   const { countMagentaPixels, writePng } = await import("./e2e/lib/png");
   const w = 16,

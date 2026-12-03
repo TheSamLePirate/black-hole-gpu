@@ -219,6 +219,54 @@ function materialsFor(usage: UsageName, shape: RoofShape): { roofMat: RoofMateri
   return { roofMat, wallMat };
 }
 
+/** Project a WGS84 ring into cell-local open [east, north] metres, stripping closing & consecutive duplicate vertices (< 1 cm). */
+export function cleanOpenLocalRing(ring: readonly [number, number][], origin: { lat: number; lon: number }): Pt[] {
+  const pts: Pt[] = [];
+  for (const [lon, lat] of ring) {
+    const m = toCell(origin, lat, lon);
+    const prev = pts.length ? pts[pts.length - 1]! : null;
+    if (prev && Math.hypot(m.east - prev[0], m.north - prev[1]) < 1e-2) continue;
+    pts.push([m.east, m.north]);
+  }
+  while (pts.length > 1) {
+    const a = pts[0]!,
+      b = pts[pts.length - 1]!;
+    if (Math.hypot(a[0] - b[0], a[1] - b[1]) < 1e-2) pts.pop();
+    else break;
+  }
+  return pts;
+}
+
+/** Remove degenerate zero-area triangles (e.g. from sub-millimetre plane-split wall segments snapped to identical vertices). */
+function filterNonDegenerateTriangles(positions: readonly number[], triangles: readonly number[]): number[] {
+  const out: number[] = [];
+  for (let t = 0; t < triangles.length; t += 3) {
+    const i0 = triangles[t]!,
+      i1 = triangles[t + 1]!,
+      i2 = triangles[t + 2]!;
+    if (i0 === i1 || i1 === i2 || i0 === i2) continue;
+    const p0 = i0 * 3,
+      p1 = i1 * 3,
+      p2 = i2 * 3;
+    // Evaluate area on Float32-rounded coordinates (the exact precision stored in KBM1)
+    const x0 = Math.fround(positions[p0]!),
+      y0 = Math.fround(positions[p0 + 1]!),
+      z0 = Math.fround(positions[p0 + 2]!);
+    const ax = Math.fround(positions[p1]!) - x0,
+      ay = Math.fround(positions[p1 + 1]!) - y0,
+      az = Math.fround(positions[p1 + 2]!) - z0;
+    const bx = Math.fround(positions[p2]!) - x0,
+      by = Math.fround(positions[p2 + 1]!) - y0,
+      bz = Math.fround(positions[p2 + 2]!) - z0;
+    const cx = ay * bz - az * by,
+      cy = az * bx - ax * bz,
+      cz = ax * by - ay * bx;
+    if (!Number.isFinite(cx + cy + cz) || cx * cx + cy * cy + cz * cz < 1e-10) continue;
+    out.push(i0, i1, i2);
+  }
+  return out;
+}
+
 /** Shared filter & sort order so KBC1 (far) and KBM1 (near) have exact 1:1 rank parity. */
 export function orderLuxBuildings(buildings: readonly LuxBuildingInput[]): LuxBuildingInput[] {
   return buildings
@@ -239,25 +287,23 @@ export function buildLuxBuildingCell(
   const records: CellRecord[] = [];
 
   for (const b of sorted) {
-    const local: [number, number][] = [];
-    let meanLat = 0,
-      meanLon = 0;
-    for (const [lon, lat] of b.ring) {
-      const p = toCell(origin, lat, lon);
-      local.push([p.east, p.north]);
-      meanLat += lat;
-      meanLon += lon;
-    }
-    meanLat /= b.ring.length;
-    meanLon /= b.ring.length;
-    const obb = fitObb(local);
+    const local = cleanOpenLocalRing(b.ring, origin);
+    const pts =
+      local.length >= 3
+        ? local
+        : b.ring.map(([lon, lat]) => {
+            const p = toCell(origin, lat, lon);
+            return [p.east, p.north] as Pt;
+          });
+    const obb = fitObb(pts);
+    const centroid = fromCell(origin, obb.east, obb.north);
     const usage: UsageName = b.usage ?? "Résidentiel";
     const roof = Math.max(0, b.roof ?? 0);
     const shape: RoofShape = b.roofShape ?? (roof > 0.8 ? (obb.halfLength / obb.halfWidth > 1.35 ? "gabled" : "hipped") : "flat");
     const { roofMat, wallMat } = materialsFor(usage, shape);
     const groundKnown = typeof b.groundMsl === "number" && Number.isFinite(b.groundMsl);
     // WGS84 everywhere: MSL + EGM2008 geoid undulation N
-    const ground = groundKnown ? b.groundMsl! + geoidAt(meanLat, meanLon) : 0;
+    const ground = groundKnown ? b.groundMsl! + geoidAt(centroid.lat, centroid.lon) : 0;
     const flags = (b.measured !== false ? RecordFlag.Measured : 0) | (groundKnown ? RecordFlag.GroundKnown : 0);
     records.push({
       east: obb.east,
@@ -312,18 +358,7 @@ export function buildLuxMeshCell(
   const region = regionOf(origin.lat, origin.lon);
   const sorted = orderLuxBuildings(buildings);
 
-  const toOpenLocal = (ring: readonly [number, number][]): Pt[] => {
-    const pts = ring.map(([lon, lat]) => {
-      const m = toCell(origin, lat, lon);
-      return [m.east, m.north] as Pt;
-    });
-    if (pts.length > 1) {
-      const a = pts[0]!,
-        b = pts[pts.length - 1]!;
-      if (Math.hypot(a[0] - b[0], a[1] - b[1]) < 1e-3) pts.pop();
-    }
-    return pts;
-  };
+  const toOpenLocal = (ring: readonly [number, number][]): Pt[] => cleanOpenLocalRing(ring, origin);
 
   const keptPolys = sorted.map((b) => [toOpenLocal(b.ring)] as Pt[][]);
   const aroundPolys = neighborRings.map((r) => [toOpenLocal(r)] as Pt[][]).filter((r) => r[0]!.length >= 3);
@@ -385,8 +420,11 @@ export function buildLuxMeshCell(
           for (const l of leaves.prims) out.leaves.push(l.data);
           for (const [k, m] of meshes.entries()) {
             if (m) {
-              out.parts.push({ leaf: leaves.partLeaf[k]!, positions: m.positions, triangles: m.triangles });
-              triangles += m.triangles.length / 3;
+              const cleanTris = filterNonDegenerateTriangles(m.positions, m.triangles);
+              if (cleanTris.length) {
+                out.parts.push({ leaf: leaves.partLeaf[k]!, positions: m.positions, triangles: cleanTris });
+                triangles += cleanTris.length / 3;
+              }
             }
           }
         }
