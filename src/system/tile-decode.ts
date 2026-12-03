@@ -4,8 +4,8 @@
 // tests), in the page. No allocation a pixel: the colours' loops write their tile's words straight.
 import type { OrthoFit } from "./national";
 import { roadLightByte, roadMask, spreadLights, tileMetresPerPixel } from "./night-roads";
-import { waterMask } from "./water-mask";
-import { clearOverWater, clearSeaNoise, flattenUnderWater } from "./water-flatten";
+import { bridgeMask, waterMask } from "./water-mask";
+import { clearOverBridges, clearOverWater, clearSeaNoise, flattenUnderWater } from "./water-flatten";
 import { cellFootBoxesKept, cellLevelRoadsKept, levelTileMarked } from "./street-level";
 import { type DelightIn, type DelightStats, delightTile } from "./ortho-delight";
 
@@ -220,6 +220,11 @@ export async function decodeTile(
     const T2 = 256 * 256;
     if (cover && q.level !== false) flattenUnderWater(q.heights.subarray(0, T2), cover, tileMetresPerPixel(q.z, q.y));
     if (cover && q.heights.length >= 2 * T2) clearOverWater(q.heights.subarray(T2, 2 * T2), cover);
+    // (3 Dec 2026: and under the bridges' decks — the surface model's deck a wall down to the valley floor, Millau's)
+    if (q.heights.length >= 2 * T2) {
+      const decks = bridgeMask(q.mvt, tileMetresPerPixel(q.z, q.y), q.sub);
+      if (decks) clearOverBridges(q.heights.subarray(T2, 2 * T2), decks);
+    }
     // (25 Nov 2026: the ground in the sea brought to its level where the survey held the water's surface just over it)
     if (q.level !== false) {
       const sea = waterMask(q.mvt, tileMetresPerPixel(q.z, q.y), q.sub, false, true);

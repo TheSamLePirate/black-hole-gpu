@@ -171,10 +171,11 @@ Ni la vapeur ni les traînées : le même plan sans elles (`PROMO_PROBE_TRAILS=1
 
   *À gauche `20261203-033826-promo-bridges` (avant), à droite `20261203-045928-promo-bridges` (après), kerr-mini, 720p ×0,5. Le ciel
   plus sombre à droite se voit aussi dans le run de 04 h 29, d'avant ces correctifs : il ne vient pas d'eux (non expliqué).*
-- **Reste ouvert** : les taches sombres sous le tablier de Millau (entrée ci-dessous) ne changent pas avec ce correctif. Les autres
+- **Reste ouvert** : ~~les taches sombres sous le tablier de Millau (entrée ci-dessous) ne changent pas avec ce correctif~~ (réglées à
+  part le 3 décembre, la silhouette IGN sous les tabliers — entrée ci-dessous). Les autres
   lecteurs du LiDAR non vérifiés : une zone hors ligne (I8a) sans le RGE ALTI d'un bloc vérifié garde le LiDAR.
 
-## Viaduc de Millau : une bande de taches sombres et floues flotte sous le tablier, à mi-hauteur de la vallée (relevé le 2 décembre 2026, e2e `promo-bridges` run 6, ce Mac)
+## ~~Viaduc de Millau : une bande de taches sombres et floues flotte sous le tablier, à mi-hauteur de la vallée~~ (relevé le 2 décembre 2026, e2e `promo-bridges` run 6, ce Mac) — réglé le 3 décembre 2026
 
 ![Taches flottantes sous Millau](progress/videos-promo/pv4-millau-taches-flottantes.jpg)
 
@@ -190,6 +191,23 @@ tout du long. Elle cache presque le jet tant qu'il est loin. Rien de tel aux run
   du pont pris pour le sol (corrigé pour Normandie, entrée ci-dessus ; refilmé `20261203-045928`) : les taches restent, au même
   endroit. Attendre les données (`PROMO_WAIT=1`) ne les ôte pas. Au relevé des surfaces (`PROMO_PROBE_IDS=10.4`), ces pixels
   se lisent comme du ciel : elles sont dessinées après la géométrie, ou la cachent.
+- **Réglé le 3 décembre 2026 (Sam : « c'est des artefacts du rendu »).** La silhouette lointaine du relief IGN (I6, `earthIgnSilhouettes` :
+  la surface du relevé moins son sol, niveaux z 11–13) tient le tablier là où il passe : une paroi de relief du fond de la vallée
+  jusqu'au tablier. Là où le raster ne dessine que du ciel (sous le tablier, au-dessus des crêtes lointaines), le traceur — un rayon par
+  bloc — la rencontrait : les taches floues piquetées de ses points d'échantillon. La même règle tenait déjà sous l'eau
+  (`clearOverWater`, Cheviré) ; elle vaut maintenant sous les tabliers : `bridgeMask` (`water-mask.ts`, les lignes `transportation`
+  en `brunnel` « bridge » de la tuile OpenFreeMap déjà lue, leur largeur et un texel de chaque côté) et `clearOverBridges`
+  (`water-flatten.ts`), dans l'opération `flatten` du décodeur (`tile-decode.ts`, niveaux z 12–13). Les tuiles de Millau portent
+  l'A75 en pont à z 12 et 13 (vérifié). Test : `tests/water-mask.test.ts`.
+- **Preuve** (kerr-mini, 720p ×0,5, plan « sous le tablier », image 300) : beau temps sans le correctif `20261203-045928` (taches) ;
+  beau temps avec, `PROMO_S=14` `20261203-133653` (aucune — le run échoue seulement sur l'assertion de Normandie, jamais atteinte en
+  14 s, rendue conditionnelle depuis) ; nuageux avec, `PROMO_WEATHER=cloudy` `20261203-132159` (aucune, réussi).
+
+  ![Millau, image 300 : avant, taches sous le tablier ; après, ciel net et le jet visible](progress/videos-promo/pv4-millau-sans-taches-2026-12-03.jpg)
+
+- **Limites** : le niveau z 11 garde sa silhouette (pas de tuile vectorielle lue à ce niveau, comme pour l'eau) ; un pont absent
+  d'OpenFreeMap garde la sienne ; un texel de bâtiment collé à un pont perd la sienne (20 à 40 m de côté, vus de loin). Coût du
+  décodage non mesuré.
 
 ## Toulon-Hyères : ~~des arbres flottent au-dessus du sol~~, suivis de copies en chevrons, vus d'une caméra fixe au bord de la piste (relevé le 2 décembre 2026, e2e `promo-runway` run 4, ce Mac) — le flottement réglé le 3 décembre, les copies ouvertes
 

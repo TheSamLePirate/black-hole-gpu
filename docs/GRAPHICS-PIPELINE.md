@@ -2341,6 +2341,10 @@ PLAN-VIDEOS-PROMO, entrées de PROBLEMES-A-REGLER relevées dans les films PV4. 
   du pont (il restait à ~6 m). Les deux pylônes sont entiers, le tablier à ~49 m au milieu (sonde `promo-bridges`, kerr-mini, 3 déc.).
   Coût : une requête RGE ALTI de plus par bloc à saut (non mesuré) ; tout tablier dont les rampes atteignent la moitié de sa longueur
   monte jusqu'au plafond de sa pente.
+- **Silhouette lointaine effacée sous les ponts** (`water-mask.ts` `bridgeMask`, `water-flatten.ts` `clearOverBridges`, opération
+  `flatten` de `tile-decode.ts`, niveaux z 12–13) : la surface IGN tient les tabliers ; la silhouette (I6) en faisait une paroi du fond
+  de la vallée au tablier, que le traceur (un rayon par bloc, là où le raster n'a que du ciel) dessinait en taches sombres sous Millau.
+  Plus de taches (kerr-mini, beau temps et nuageux, 3 déc.) ; coût du décodage non mesuré ; z 11 non traité.
 
 **Coûts non mesurés** : une grille de 81 lectures de sol par cellule lointaine à sa pose (CPU), un flottant de plus lu par voiture
 (déjà dans l'enregistrement), un test et une projection de plus par sommet de traînée, l'échantillonnage tous les 15 m des tabliers

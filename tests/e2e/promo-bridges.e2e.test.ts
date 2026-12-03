@@ -33,6 +33,12 @@ const PROBE_IDS = (process.env.PROMO_PROBE_IDS ?? "").split(",").filter(Boolean)
 /** (3 Dec 2026) PROMO_PROBE_TRAILS=1: the trails, vapour and smoke (ship.ts debugSkip "trails") left out of the frames from each probe
  *  time to 0.5 s after it — the frames before and after it the A/B */
 const PROBE_TRAILS = process.env.PROMO_PROBE_TRAILS === "1";
+/** (3 Dec 2026, Sam: « refais cet e2e avec temps nuageux ») PROMO_WEATHER=cloudy (any weather.ts preset): the film's weather, its
+ *  clouds drawn (earthClouds 1) — "fair" and a clear sky by default */
+const WEATHER = process.env.PROMO_WEATHER ?? "fair";
+/** (3 Dec 2026 — PROBLEMES « Millau : taches sombres ») PROMO_SILHOUETTES=0: the IGN's far overground (earthIgnSilhouettes, MNS − MNT,
+ *  which holds the viaduct's deck) left out — the A/B of the dark band under the deck */
+const SILHOUETTES = process.env.PROMO_SILHOUETTES !== "0";
 const SIZE = FULL ? { width: 1920, height: 1080, scale: 1 } : { width: 1280, height: 720, scale: 0.5 };
 const DIR = process.env.E2E_SHOTS ?? "remote-results/promo-bridges";
 mkdirSync(DIR, { recursive: true });
@@ -80,7 +86,7 @@ describe.skipIf(!E2E)("the bridges clip — an F-35A under Millau and the Pont d
 
     await app.step("le F-35 dans la vallée du Tarn");
     await app.js(
-      `(() => { Object.assign(__bh.settings, { vessel: "f35", f35Variant: "A", flightMode: "plane", traffic: false, weather: "fair", wind: 1, wingmen: 0, earthClouds: 0, sound: true, f35Vapour: true, f35AutoProtect: false }); __bh.game.setDate("2026-07-10T18:35:00Z"); __bh.refresh(); return 1; })()`,
+      `(() => { Object.assign(__bh.settings, { vessel: "f35", f35Variant: "A", flightMode: "plane", traffic: false, weather: ${JSON.stringify(WEATHER)}, wind: 1, wingmen: 0, earthClouds: ${WEATHER === "fair" ? 0 : 1}, earthIgnSilhouettes: ${SILHOUETTES}, sound: true, f35Vapour: true, f35AutoProtect: false }); __bh.game.setDate("2026-07-10T18:35:00Z"); __bh.refresh(); return 1; })()`,
     );
     await app.waitFor(`__bh.fleet.active === "f35"`, 30_000);
     await app.js(
@@ -338,8 +344,11 @@ describe.skipIf(!E2E)("the bridges clip — an F-35A under Millau and the Pont d
     // (under each deck where it crossed its line)
     expect(under.millau).not.toBeNull();
     expect(under.millau!).toBeLessThan(plan.deck - 10);
-    expect(under.normandie).not.toBeNull();
-    expect(under.normandie!).toBeLessThan(NORMANDIE.deck - 15);
+    // (Normandie's deck crossed ~26 s in: a shorter film — PROMO_S=14, Millau alone — never reaches it)
+    if (SECONDS >= 30) {
+      expect(under.normandie).not.toBeNull();
+      expect(under.normandie!).toBeLessThan(NORMANDIE.deck - 15);
+    }
     expect(film).toBeTruthy();
     await app.stepDone(`${film} · ${cuts.renderMs.median} ms une image (médiane)`);
   }, 1_800_000);

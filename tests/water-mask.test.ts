@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { PbfWriter } from "pbf";
-import { waterMask } from "../src/system/water-mask";
+import { clearOverBridges } from "../src/system/water-flatten";
+import { bridgeMask, waterMask } from "../src/system/water-mask";
 import { earthDataDir, readKept } from "./e2e/lib/earth-cache";
 
 // PLAN-J8 J8-E: the inland water of a vector tile — its `water` polygons and `waterway` lines — drawn into a 256² coverage, the sea
@@ -263,4 +264,34 @@ test("(25 Nov 2026) the bed under a deck the river's when the relief is levelled
   const t = tile({ water: [river], transportation: [bridge] });
   expect(at(waterMask(t, 1)!, 120, 128)).toBeLessThan(0.01);
   expect(at(waterMask(t, 1, { k: 0, x: 0, y: 0 }, false)!, 120, 128)).toBeGreaterThan(0.99);
+});
+
+test("(3 Dec 2026) the bridges' decks for the far overground (bridgeMask): a motorway's viaduct and a texel each side; a road no bridge none", () => {
+  // (a motorway's viaduct across the tile at y 128 — mpp 20, a far level's texel: 25 + 2 m wide, its half 0.675 texel, a texel more —;
+  // a road at y 60 that is no bridge; a ferry that is none)
+  const line = (y: number) => [
+    [
+      [0, y * 16],
+      [4096, y * 16],
+    ] as [number, number][],
+  ];
+  const viaduct: Feat = { type: 2, cls: "motorway", brunnel: "bridge", rings: line(128) };
+  const road: Feat = { type: 2, cls: "motorway", rings: line(60) };
+  const ferry: Feat = { type: 2, cls: "ferry", brunnel: "bridge", rings: line(200) };
+  const m = bridgeMask(tile({ transportation: [viaduct, road, ferry] }), 20)!;
+  expect(at(m, 100, 128)).toBeGreaterThan(0.99);
+  expect(at(m, 100, 127)).toBeGreaterThan(0);
+  expect(at(m, 100, 129)).toBeGreaterThan(0);
+  expect(at(m, 100, 125)).toBe(0);
+  expect(at(m, 100, 60)).toBe(0);
+  expect(at(m, 100, 200)).toBe(0);
+  // (no bridge in the tile: none)
+  expect(bridgeMask(tile({ transportation: [road] }), 20)).toBeNull();
+  // (the overground under the deck cleared, a tower beside it kept)
+  const over = new Float32Array(256 * 256);
+  over[128 * 256 + 100] = 270;
+  over[120 * 256 + 100] = 120;
+  expect(clearOverBridges(over, m)).toBe(1);
+  expect(over[128 * 256 + 100]).toBe(0);
+  expect(over[120 * 256 + 100]).toBe(120);
 });
