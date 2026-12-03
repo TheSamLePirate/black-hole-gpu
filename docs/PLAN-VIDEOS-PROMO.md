@@ -1,7 +1,11 @@
 # PLAN-VIDEOS-PROMO — des vidéos promotionnelles PRO avec le réalisateur des e2e
 
 > **État (2 déc. 2026)** : **mode normal**. **PV0 fait** (e2e `promo-engine` réussi sur kerr-mini). **PV1 fait** : programme de plans,
-> orbite calculée autour de l'avion, trépied, coupes franches ; défauts de la vue spectateur corrigés. Les e2e de l'outil tournent en
+> orbite calculée autour de l'avion, trépied, coupes franches ; défauts de la vue spectateur corrigés. **PV2 fait** : l'avion et un
+> lieu cadrés ensemble (plans `poi`, trépied `with`), e2e Golden Gate réussi. **PV3 fait** : le son du jeu (moteurs, vent) enregistré
+> image par image, rejoué hors temps réel, mixé dans le MP4 ; e2e voltige F-35 réussi. **PV4 (2 déc., soir UTC)** : les clips de tous les thèmes
+> écrits (combat, porte-avions, formation, vol bas, cockpit, dogfight au canon, vallée de Chamonix et grue, piste, A320 en courte finale,
+> ponts, mission « Guerre Méditerranée », éditeur de missions) ; l'état de chacun dans le tableau de PV4. Prochain lot : PV5 (bande-annonce). Les e2e de l'outil tournent en
 > 720p24, raster à 0,5 (décision de Sam) ; les vidéos livrées restent en 1080p24 à l'échelle 1. L'état de chaque lot est tenu ci-dessous et dans
 > [progress-to-destination.md](../progress-to-destination.md).
 
@@ -167,3 +171,176 @@ derrière l'avion. Ce sera vérifié avec l'orbite animée de PV1.
 **Preuves.** Unitaire `director-promo` (3 tests : moteur, orbite et trépied, image noire), sondes sur kerr-mini (distances et place à
 l'écran image par image), e2e `promo-engine` (journal).
 
+
+## PV2 — fait (2 décembre 2026)
+
+**Les plans « avion + point d'intérêt ».**
+- `poi` : l'avion et un lieu (`at` : latitude, longitude, hauteur sur la mer ; le N du géoïde ajouté, WGS84) cadrés ensemble. La caméra
+  libre est posée à chaque image derrière l'avion, sur la ligne qui va du lieu à lui :
+  - `yaw` tourne autour de l'avion depuis cette ligne (0 : le lieu juste derrière lui) ; `pitch` et `dist` en degrés et en mètres ;
+  - la visée est partagée entre les deux (`aim`, 0 l'avion, 1 le lieu) et le champ s'ouvre pour les tenir (`fovMin`…`fovMax`, 20 à
+    60° par défaut, avec un cinquième de marge) ;
+  - **l'avion est le sujet** : si les deux sont trop écartés pour le champ maximal, la visée revient vers l'avion jusqu'à le garder dans
+    les quatre cinquièmes du cadre (`framePair`, noté dans `cuts.json › craftFirst`).
+- `tripod` avec `with` : le même cadrage depuis un trépied fixe, le sol sous lui relu à chaque image. Sans `with`, le trépied reste le
+  téléobjectif de la vue « tower », sur l'avion seul.
+- Valeurs de cap, d'assiette, de distance et de visée animées d'un bout à l'autre du plan, comme pour l'orbite.
+- `when(t, js, label)` : une action placée à l'image près sur l'horloge du film (une manœuvre, un tir, une lumière), dite dans le
+  journal quand elle part. Dans l'e2e : à 10,6 s, juste avant le tablier, le cap tenu passe à 140° avec 60° d'inclinaison permise
+  (30° par défaut, trop sage pour un plan) — le virage à droite au-dessus du pont demandé par Sam.
+- **Les voitures du décor restent immobiles pendant un film** : leur horloge (`renderer.rainClock`) ne tourne pas tant que le monde est
+  figé. La faire avancer au pas du film a fait flotter des points gris au-dessus des collines lointaines ; le changement est retiré et
+  noté dans [PROBLEMES-A-REGLER](PROBLEMES-A-REGLER.md).
+
+**Ce que les e2e ont appris (et qui est corrigé).**
+1. **Le jet volait pendant le chargement de la scène** : au début du film, il avait déjà passé le pont. Les scènes promo le figent
+   (`__bh.freeze(true)`) dès qu'il est placé ; le film le libère.
+2. **Le plan de côté (65 à 85° de la ligne, à hauteur du jet)** : le champ montait à 75°, le jet devenait petit et se confondait avec
+   les collines de San Francisco à l'horizon (vu par Sam). Désormais le champ s'arrête à 60° par défaut, et le plan devient un
+   trois-quarts arrière pris par-dessous (`pitch` −8°) : le jet se détache sur le ciel, le pont derrière lui.
+3. **Le trépied posé à Fort Point même** était contre les murs du fort : les premières images étaient sombres. Posé sur l'eau au large,
+   il voit le détroit.
+4. **Le trépied en téléobjectif seul** ne montrait que le jet sur un ciel vide. Avec `with`, il cadre le jet et le pont ensemble.
+5. **Le dernier plan tenu jusqu'à ce que le jet ait bien dépassé le pont** (Sam) : le film passe à 15 s, le trépied à 8 s ; le jet
+   passe au-dessus du milieu du tablier vers 11,2 s.
+
+**Mesuré (kerr-mini, 720p24 à l'échelle 0,5).** 295 ms par image en médiane (p95 329) ; 360 images (15 s), aucune image noire,
+aucune donnée abandonnée ; le jet en vol tout le film, ni perdu ni en pause, relevé chaque seconde (146 à 172 m sur la mer, 167 à
+170 m/s) ; le virage parti à 10,63 s. Preuves : unitaire `director-promo` (4 tests, dont le cadrage des deux points et la priorité à
+l'avion), e2e `promo-poi` (journal `remote-results/20261202-185041-promo-poi-6`), planche
+`docs/progress/videos-promo/pv2-golden-gate.jpg`.
+
+**Reste ouvert.**
+- Le viaduc de Millau prévu dans la preuve de PV2 n'est pas filmé : il passe au clip « ponts » de PV4.
+- Le trépied sur l'eau montre, au pied des collines du Marin, une bande blanche le long du rivage (l'écume du bord, vue de près et de
+  très bas). C'est un défaut du rendu du rivage, hors de ce plan ; il est à revoir avant les clips de PV4.
+- Des dalles sombres flottent sous le tablier du Golden Gate vues de ce trépied : un artefact du décor, noté dans
+  [PROBLEMES-A-REGLER](PROBLEMES-A-REGLER.md) avec sa reproduction et sa sonde (`PROMO_PROBE_LAYERS=1`) ; à traiter plus tard (Sam).
+
+## PV3 — fait (2 décembre 2026)
+
+**Le son du jeu dans le film** ([film-sound.ts](../src/audio/film-sound.ts)) — Sam : « juste les sons du jeu (les moteurs, le vent),
+pas les annonces, pas les alertes, pas la musique ».
+- **Enregistré image par image.** Le film est capturé bien plus lentement qu'il ne se joue : son son ne peut pas s'entendre pendant la
+  capture. Chaque appel au moteur de son (`SoundEngine`) est donc noté contre l'image capturée à laquelle il appartient (`FilmTape`) :
+  - les appels continus (`update` : moteurs, vent, cellule ; les moteurs des A320, du trafic, des autres ; le canon) gardent leur
+    dernier état de l'image ; les événements (un bang, le tremblement transsonique, une explosion, un tonnerre) sont tous gardés ;
+  - bips, voix, radio, alarmes (dont l'alerte missile du combat), musique et clics ne sont pas enregistrés ;
+  - la fenêtre : le premier passage de la boucle après le pas d'une image capturée (`film.frame()`), et lui seul. Les pré-roulages du
+    directeur (`frame({ take: false })`), les images redessinées pendant l'attente des données (`converge`) n'enregistrent rien.
+- **Rejoué hors temps réel.** `__bh.film.audio()` rejoue la bande sur un second moteur de son posé sur un `OfflineAudioContext`
+  (`SoundEngine({ offline })`), suspendu au temps de chaque image (arrondi au quantum de 128 échantillons) : synchronisé à l'image près,
+  quel que soit le rythme de la capture. Le mélange est celui du joueur (général, moteurs, ambiance), le reste à 0. Sortie : WAV
+  16 bits 48 kHz stéréo (`wavOf`), son niveau (`levelOf`).
+- **Mixé dans le MP4.** Le directeur (`recordPromo({ audio })`, vrai par défaut) lit le WAV par parts de 4 Mio, l'écrit
+  (`film.wav`), note son niveau dans `cuts.json › audio` et le mixe en AAC 256 kb/s.
+- **Pendant un film**, le moteur de son du jeu reçoit ses états au pas du film (`poseDt` : seulement quand une image avance), pas à
+  l'horloge murale ; la pluie compte comme en mouvement.
+
+**L'e2e `promo-voltige`** : un F-35 au large de Toulon, un soir de juillet à l'heure dorée, 1 200 m au-dessus de la mer (l'air chaud
+et dense où ses ailes condensent), vole les programmes de voltige du jeu (`aeroPending`, mode « demo ») placés sur l'horloge du film
+par `when` : un tonneau lent, un renversement à 7 g (nappes de vapeur et fils de bout d'aile), un tonneau barriqué face au soleil. Trois
+orbites autour du jet.
+
+**Ce que les e2e ont appris (et qui est corrigé).**
+1. **L'attente des données réattendait à chaque image ce qu'elle avait abandonné** : au 3ᵉ plan du run 1, 8 tuiles ne sont jamais
+   arrivées et chaque image attendait 60 s (Sam : « très lent, voire bloqué sur une image fixe »). Après un abandon, tant que manquent
+   les mêmes données, les images suivantes du plan attendent 3 s ; l'attente complète revient à la coupe ou quand ce qui manque change.
+   Les tuiles en cause sont désormais nommées dans le journal (`earthTiles.pendingWhy()` : chargement, hauteurs IGN, publication). Au
+   run 2 elles sont arrivées (aucun abandon) : la cause du run 1 n'est pas établie.
+
+**Mesuré (kerr-mini, 720p24 à l'échelle 0,5, run 20261202-193356).** 624 images (26 s), 283 ms de rendu par image en médiane (p95 326) ;
+test complet 6,5 min, dont 170 s d'attente de données ; aucune image noire ni donnée abandonnée. Le son : 26,00 s, les 624 images
+enregistrées (1 872 appels), rendu en 3,4 s, RMS −23,7 dBFS, crête −6,5 dBFS. Le vol : tonneau lent ; renversement à 7,0–7,2 g sous
+postcombustion de 7 à 16 s (242 → 135 m/s), jusqu'à 256 segments de traînées ; tonneau barriqué jusqu'à 5,5 g. Preuves : unitaires
+`film-sound` (3 tests) et `director-promo` (4), e2e `promo-voltige`, planche `docs/progress/videos-promo/pv3-voltige-f35.jpg`.
+
+**Reste ouvert.**
+- Les nappes de vapeur des ailes ressemblent à des dalles qui traînent derrière l'avion : notées dans
+  [PROBLEMES-A-REGLER](PROBLEMES-A-REGLER.md) ; Sam : « on améliorera les nappes de vapeur ».
+- Aucun rendu en 1080p à l'échelle 1 pour PV3.
+- Le son est celui d'une écoute du joueur à la place de la caméra ; aucun effet de distance propre au cinéma (Doppler appuyé, passage).
+
+## PV4 — les clips, en cours (ouvert le 2 décembre 2026)
+
+**Demande de Sam (2 déc., ~19:55 UTC)** : « GO PV4 AAA avec des super mouvements caméra cinématiques, qui mettent en scène la vitesse,
+les voltiges, les vues cockpit, les instruments cockpit, les missiles (vue missiles), les explosions, les vols en formation, les dogfights,
+les atterrissages, décollages, les porte-avions… ». Mode normal ; chaque clip tourne en e2e sur kerr-mini (720p24 à 0,5) et se montre à
+Sam ; les rendus livrés (1080p24 à 1) viennent avec la bande-annonce (PV5).
+
+**PV4-0 — la boîte à outils caméra du directeur** (`tests/e2e/lib/director.ts`, géométrie pure testée en unitaire) :
+- **Tout sujet** (`about`) : l'avion du joueur (`self`), un équipier (`wing:k`), un appareil ou une cible d'un combat (`cbt:<id>`,
+  `cbt:first` le premier chasseur vivant), un missile (`msl:<id>`, `msl:last` le dernier tiré). Un sujet disparu (missile explosé, avion
+  abattu) garde sa dernière place : la caméra reste sur l'explosion. Place, vitesse et axes lus en ECEF (`__bh.film.subject(id)`).
+- **Poursuite** (`chase`) : derrière et au-dessus du sujet dans ses axes, la caméra en retard d'un ressort (`lag` [s]) — elle s'écarte
+  dans les virages, ce qui montre la vitesse —, l'horizon qui suit une part du roulis (`bank`), un tremblement réglé (`shake`, croît avec
+  la vitesse et le facteur de charge).
+- **Passage** (`flyby`) : un œil fixe posé à `lead` secondes devant le sujet sur sa trajectoire, décalé de côté et en hauteur (au-dessus
+  du sol ou de la mer), qui pivote pour le suivre : le jet arrive, passe en trombe, s'éloigne.
+- **Travelling** (`track`) : la caméra vole à côté du sujet à sa vitesse, horizon de niveau, ses décalages animés (le dépasser, glisser
+  de l'arrière à l'avant).
+- **Deux sujets** (`pair`) : le cadrage de PV2 (`framePair`) entre deux sujets mobiles — le chasseur et sa proie, le missile et sa cible.
+- **Cockpit animé** : les regards du pilote (cap, site, champ) animés sur le plan — les instruments, le HUD, l'équipier par la verrière.
+- **Roulis de l'œil** (`__bh.film.eye(…, roll)`) et **mise au point** suivie sur le sujet (`dof`).
+
+**Les clips** (20 à 40 s chacun, ordre proposé) :
+| Clip | Contenu | Plans phares |
+|---|---|---|
+| PV4-1 Combat | dogfight au large de Toulon : poursuite du bandit, canon, AIM-9X | vue missile jusqu'à l'impact, explosion tenue, HUD sur la cible |
+| PV4-2 Porte-avions | catapultage et appontage (Ford, Charles-de-Gaulle) | trépied au ras du pont, passage sur la crosse, travelling au départ |
+| PV4-3 Formation | quatre F-35 en échelon, la rupture | travelling le long de la patrouille, regard du cockpit vers l'équipier |
+| PV4-4 Vitesse / vol bas | au ras de la mer puis dans un canyon | passages au sol, poursuite basse, cockpit à 15 m |
+| PV4-5 Cockpit et instruments | HUD, PCD, HMD | regards animés, mise au point |
+| PV4-6 Décollages et atterrissages | F-35 sous postcombustion, A320 en courte finale | trépied au seuil, travelling au décollage |
+| PV4-7 Paysages et ponts | Millau, les Alpes | « avion + lieu », grue |
+| (PV3) Voltige | déjà filmée | — |
+
+**Décisions de Sam en cours de PV4 (2 décembre 2026)** :
+- Combat (~20:30 UTC) : « assure-toi que le tir est quand le HUD le dit (rouge) et qu'on voie l'explosion de l'ennemi ». Le tir du
+  pilote part sur le repère SHOOT rouge (`combatHud(…).shoot`), vérifié par le test (run 5 : repère à 7,54 s, FOX 2 à 8,83 s, repère
+  allumé). L'explosion d'un avion abattu est faible **dans le jeu** (éclair de proximité, épave sans feu ni fumée) : entrée
+  PROBLEMES-A-REGLER, lot « abattage AAA » proposé à Sam, pas encore décidé.
+- (~21:50 UTC) : « tant qu'on teste, on peut se permettre de ne plus attendre le chargement des données pour aller plus vite ; on va
+  améliorer les plans : plus cinématographiques, comme le mode réalisateur de la caméra, et du dynamisme. Décollage avec un virage dès
+  qu'on a décollé de quelques mètres… c'est un jeu d'avion de chasse, faut que ça déchire ! » Appliqué : le réalisateur n'attend plus
+  les données dans les films de test (`dataS`/`shotDataS` à 0 par défaut ; `PROMO_FULL=1` ou `PROMO_WAIT=1` attendent 60/120 s) — ce
+  qui manque à la première image d'un plan est seulement noté (`dataWaits[].skipped`). La grammaire visée est celle du réalisateur du
+  jeu (`src/cine/brain.ts`) : poursuite proche et large, champ ouvert par la postcombustion ; passage au téléobjectif qui tient le jet à
+  40 % de l'image ; caméra au sol lointaine, longue focale. Premier clip refait : la piste (virage à 75° de gauche sous postcombustion
+  à 6 m du sol, `breakStart`, finale vue de face).
+- (soir) : « aussi des vues des ponts exceptionnels de France » → clip PV4-7 `promo-bridges` : sous le viaduc de Millau (ligne
+  choisie dans la page par le relief, travée et cap), puis, coupe dans le lieu et le temps, sous le pont de Normandie à 25 m.
+- (soir) : le train rentre « au bon moment » au décollage — à la montée positive (vs > 1,5 m/s), comme le jeu (piste : 8 m ;
+  porte-avions : 1 s après la sortie de catapulte). Une demande précédente (« dès que possible ») a été retirée par Sam.
+- Porte-avions (Sam, run 6 sur le mini : « l'avion vue cockpit depuis le décollage vole droit ») : la sortie de catapulte n'était
+  jamais vue après la coupe au cockpit, donc ni virage ni suite ; corrigé (la sortie lue sur `catRun` en phase `cat` ou `stroke`).
+
+- (le soir) : « oui, améliore l'abattage : des effets, une explosion, des fumées » → l'abattage AAA dans le jeu (GRAPHICS-PIPELINE « Un
+  avion abattu ») ; puis « on ne voit pas le modèle 3D du missile toucher le bandit » → la vue du missile tenue jusqu'à l'impact,
+  l'explosion au point le plus proche ; « pas de traînée noire » → la fumée des épaves mal placée, corrigée ; « l'e2e s'est bien passé
+  visuellement ; pour la vue missile, les 2 dernières secondes, placer la caméra dans l'axe de la vitesse » → fait (run 9).
+
+- (2 déc., ~23:00 UTC) : « Finis PV4 » → les thèmes restants filmés : cockpit et instruments (PV4-5), dogfight au canon (PV4-1b), vallée de
+  Chamonix et grue sur le Mont-Blanc (PV4-4b/7), A320 en courte finale à Nice (PV4-6b) ; « aussi, des missions en vidéo (il y a des
+  missions et un éditeur de missions) » → la mission « Guerre Méditerranée » filmée du pont à l'appontage (PV4-8) et l'éditeur de
+  missions filmé, de la carte à la simulation (PV4-8b).
+
+**Outil, 2 déc. (soir)** : un plan tenu jusqu'à sa coupe (`hold` ≥ 60 s, la plupart des plans des clips) joue ses mouvements (`dist`, `yaw`,
+`fov`…) sur `MOVE_SPAN` = 8 s, et non plus sur 99 s : la grue de la vallée restait presque immobile (run 2). Cela change les plans
+« hold: 99 » de tous les clips déjà filmés (mouvement plus franc) ; test unitaire avec témoin (`tests/director-promo.test.ts`).
+
+**État des clips (2 décembre, ~23:50 UTC)** :
+| Clip | Dernier run | Résultat |
+|---|---|---|
+| PV4-1 Combat | run 10, kerr-mini, réussi | runs 6–8 : abattage AAA (boule de feu, épave en feu, fumée noire, débris), vue missile jusqu'à l'impact ; run 8 jugé bon visuellement par Sam ; run 9 : les 2 dernières secondes dans l'axe du missile, mais à l'image 443 la caméra traversait la cellule du bandit ; run 10 : coupe à côté du bandit une image avant l'impact (planche `pv4-missile-axe.jpg`). Défaut du jeu noté : la traînée du missile, vue de près, fait une nappe à bords nets |
+| PV4-2 Porte-avions | run 7, kerr-mini | v2 : catapulte, virage de dégagement à 75°, train à la montée positive, brin accroché ; scène proche au large jamais prête (PROBLEMES), non attendue |
+| PV4-1b Dogfight au canon | run 9, ce Mac, réussi | rencontre de face, combat tournoyant, puis le canon : le jet posé sur les six heures du bandit, tenu droit le temps du placement (2 corrections, 0,94°), son pilote rendu à la détente en « extension » ; tir à 0,14°, abattu 0,5 s plus tard, rafale à 1,36° au plus ; épave suivie. Runs 1–7 ratés : nez au-dessus de la trajectoire (incidence), placement non stabilisé, bandit qui casse dès qu'il a un chasseur dans ses six heures. L'ailier ne tire pas en 60 s : son plan est omis, le clip finit sur l'épave (run 9 : tir à 0,19°, abattu 0,5 s après ; 24,5 s de film). Le sujet `wing:1` ne désignait personne (les ailiers sont numérotés à partir de 2) : clé lue à l'exécution |
+| PV4-3 Formation | run 3, kerr-mini, réussi | écart serré au-dessus du Mont-Blanc, cockpit vers les équipiers, face à face au couchant ; la dislocation filmée en poursuite rapprochée |
+| PV4-4b/7 Vallée et grue | run 4, kerr-mini, réussi | F-35 de Les Houches à Chamonix (ligne raccourcie : celle vers Argentière coupait un coude, relief 765 m) ; passage vu d'en haut (plus seulement le ciel), grue `dist` 45 → 320 m sur le Mont-Blanc. Run 3 perdu (écran blanc : disque du mini plein, 3,4 Go ; 577 runs supprimés de `kerr-runner`) ; run 4 : la grue monte du jet à la vallée entière ; le passage vu d'en haut tombe côté ombre (sombre) ; la première seconde voilée (données non attendues, film de test) |
+| PV4-5 Cockpit et instruments | run 2, ce Mac, réussi | HUD, PCD, HMD, regard vers l'ailier (lacet 108 → 124°), tir du JSM ; défaut du jeu noté : l'EOTS reste gris (PROBLEMES). Le JSM ne laisse plus de corde blanche (turboréacteur), son vol au ras des vagues corrigé |
+| PV4-6b A320 courte finale | run 3, kerr-mini, réussi | Nice, piste chargée près du terrain (placé d'abord à 650 m au large) ; passage, aile, cockpit, poursuite sur la baie, trépied dans l'herbe, roulage |
+| PV4-8 Mission « Guerre Méditerranée » | run 4, kerr-mini, réussi | pont du Charles de Gaulle, catapulte, SA-11 détruit (vue de la bombe), colonne de la route Napoléon, deux bandits (vue missile), finale, brin pris, arrêt. Missiles ennemis coupés, heure avancée à 17:15Z (vallées à l'ombre). Runs 3 et 4 posés au brin. **Reste une nappe blanche derrière le jet en finale** (défaut du jeu, PROBLEMES, ouvert) : ni missile ni vapeur en vol ; seules les fumées des unités au sol détruites sont blanches et ouvertes ; le run 5 mesure si elles suivent le jet. Appontage cabré une fois sur trois (PROBLEMES) |
+| PV4-8b Éditeur de missions | run 4, ce Mac, réussi | la carte sur la Provence (le jeu la renvoyait sur l'avion : réglé), l'aperçu animé de T+0 à T+10 min, l'onglet objectifs, « Simuler » cliqué, puis la mission vue de l'avion, la bombe suivie jusqu'à l'unité détruite ; run 4 : l'ailier filmé, le leader au-delà (au run 3, `wing:1` ne désignait personne) |
+| PV4-4 Vol bas | run 5, kerr-mini, réussi | 26–30 m, 267 m/s, téléobjectif, ressource en postcombustion suivie, tonneau de victoire |
+| PV4-6 Piste | run 6, kerr-mini, réussi | virage à 75° dès 6 m, train à la montée positive, poursuite inclinée, vue par-dessous |
+| PV4-7 Ponts | run 6, ce Mac, réussi | Millau 85 m sous le tablier (plan du cockpit, puis vu d'au-delà du tablier), Normandie à 25 m ; défauts du jeu notés (haubans en pointillés, taches flottantes sous Millau) |

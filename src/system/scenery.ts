@@ -650,6 +650,18 @@ export class EarthScenery {
   get pending() {
     return this.busy || this.wanted || (!!this.data && performance.now() - this.started < 600);
   }
+  /** Why the scene is pending — a data wait's diagnosis (flightReady; PLAN-VIDEOS-PROMO PV4: a film near a carrier waited 60 s on
+   *  « near scene refreshing » with nothing more said): the worker at work (its step, the scene's kind), a new scene wanted (the
+   *  drawn one's kind, the next's, since when asked or its error), drawn under 600 ms ago. "" when not pending. */
+  pendingWhy(): string {
+    const kind = (k: string) => (k.endsWith(":q") ? "quick" : "full");
+    const P = this.progress;
+    if (this.busy)
+      return `building a ${kind(this.requested)} scene (${P?.step ?? "?"}${P?.of ? ` ${P.done ?? 0}/${P.of}` : ""}, ${((performance.now() - this.attempted) / 1000).toFixed(1)} s)`;
+    if (this.wanted)
+      return `a new scene wanted (${this.applied ? `${kind(this.applied)} drawn` : "none drawn"}, next ${this.fastFlight() ? "quick" : "full"}, ${this.lastError ? `error: ${this.lastError}` : `last asked ${((performance.now() - this.attempted) / 1000).toFixed(1)} s ago`})`;
+    return this.pending ? "just drawn" : "";
+  }
   /** (T8m) how long a scene takes to be ready here [s]: the last one's preparation in the worker, a third more for the
    *  request's throttle and the upload (35 s before any) — where a scene asked now is to be centred along the track */
   buildS() {

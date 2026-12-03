@@ -2319,8 +2319,11 @@ export function paintBoom(
   ctx.beginPath();
   ctx.arc(p[0], p[1], r, 0, 2 * Math.PI);
   ctx.fill();
-  if (age < 0.15) {
-    ctx.fillStyle = `rgba(255, 250, 230, ${0.5 * (1 - age / 0.15)})`;
+  // (the whole screen lit only by a burst near enough to fill a good part of it — its share of the screen's smaller side: a kill at
+  // 2 km whitened the whole frame before, 2 Dec 2026, PROBLEMES-A-REGLER)
+  const near = Math.min(1, Math.max(0, (r / Math.min(W, H) - 0.08) / 0.3));
+  if (age < 0.15 && near > 0) {
+    ctx.fillStyle = `rgba(255, 250, 230, ${0.5 * near * (1 - age / 0.15)})`;
     ctx.fillRect(0, 0, W, H);
   }
 }

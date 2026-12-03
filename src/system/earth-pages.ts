@@ -77,7 +77,8 @@ export class FrameBudget {
   /** the starts' time since the image began [ms] */
   startSpent = 0;
   private started = 0;
-  private starved = 0;
+  /** the images in a row with starts refused and none made (a diagnosis reads it: EarthTiles.pendingWhy) */
+  starved = 0;
   /** [ms] — Infinity: unbounded (the tests that read what one request does) */
   constructor(public limit = TILE_FRAME_MS) {}
   /** an image begins (the publication, at its start) */
@@ -157,6 +158,10 @@ export class PagePublisher {
     let n = 0;
     for (const j of this.jobs.values()) if (which(j)) n++;
     return n;
+  }
+  /** the pages waiting that `which` picks, themselves (a diagnosis: EarthTiles.pendingWhy) */
+  list(which: (j: PageJob) => boolean) {
+    return [...this.jobs.values()].filter(which);
   }
   has(slot: string) {
     return this.jobs.has(slot);

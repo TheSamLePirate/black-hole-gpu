@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { deflateSync } from "node:zlib";
 import { geodeticToCart, WGS84_A, WGS84_F } from "../src/system/ellipsoid";
-import { Director } from "./e2e/lib/director";
+import { chaseEye, Director, flybyEye, lensFor, lookFrom, MOVE_SPAN, moveSpan, rollFor, shakeAt, trackEye } from "./e2e/lib/director";
 
 // The e2e director's promo mode (docs/PLAN-VIDEOS-PROMO.md PV0 — Sam, 2 Dec 2026: « voir le jeu en 24 fps et donc la vidéo en 24 fps »):
 // a film captured frame by frame on its own clock — each frame one step of 1/24 s, that step's frame alone captured, the scene's data
@@ -57,7 +57,9 @@ function fakePage(o: { blackAt?: number } = {}) {
   const page = {
     log,
     js: async <T>(expr: string): Promise<T> => {
-      if (expr.includes("__bh.film.frame()")) {
+      // (a sound the page has none of: no tape — the film without its sound, said)
+      if (expr.includes("__bh.film.audio()")) return null as T;
+      if (expr.includes("__bh.film.frame(")) {
         log.push("step");
         const before = completed;
         // (the loop draws the step's frame: done on the GPU a moment later)
@@ -163,7 +165,7 @@ test("a program: an orbit eased over its hold — the eye placed each frame abou
   // (the craft: over the equator at 0° E, 1 000 m up, flying north at 100 m/s)
   const P = geodeticToCart(WGS84_A, WGS84_F, 0, 0, 1000) as number[];
   page.js = async <T>(expr: string): Promise<T> => {
-    if (expr.includes("__bh.camera.netOwn()")) return { p: P, v: [0, 0, 100], fwd: [0, 0, 1] } as T;
+    if (expr.includes("__bh.film.subject(")) return { s: { p: P, fwd: [0, 0, 1], up: [1, 0, 0], len: 16 }, n: null, g: null } as T;
     const m = /__bh\.film\.eye\(([^)]*)\)/.exec(expr);
     if (m) {
       const [lat, lon, h, heading, pitch] = m[1]!.split(",").map(Number);
@@ -212,3 +214,142 @@ test("a frame come out black (its PNG a few kilobytes): drawn again over its ste
   expect(page.log.filter((x) => x === "capture").length).toBe(13);
   expect(cuts.frames).toBe(12);
 }, 60_000);
+
+test("the craft and a place framed together (PV2): the eye behind the craft on the line from the place, both within the frame", async () => {
+  const { poiEye, framePair, lookFrom } = await import("./e2e/lib/director");
+  const D = Math.PI / 180;
+  // (the craft over the equator at 0° E, 150 m up; the place — a bridge's towers — 2 km north of it, 150 m up)
+  const P = geodeticToCart(WGS84_A, WGS84_F, 0, 0, 150) as [number, number, number];
+  const Q = geodeticToCart(WGS84_A, WGS84_F, 2000 / 6_378_137, 0, 150) as [number, number, number];
+  const inFrame = (eye: number[], target: number[], fov: number, X: number[], aspect = 16 / 9) => {
+    const f = target.map((x, i) => x - eye[i]!);
+    const lf = Math.hypot(...f);
+    const F = f.map((x) => x / lf);
+    const U = [1, 0, 0]; // (the vertical at 0° N 0° E: +x)
+    const r = [F[1]! * U[2]! - F[2]! * U[1]!, F[2]! * U[0]! - F[0]! * U[2]!, F[0]! * U[1]! - F[1]! * U[0]!];
+    const lr = Math.hypot(...r);
+    const R = r.map((x) => x / lr);
+    const u = [R[1]! * F[2]! - R[2]! * F[1]!, R[2]! * F[0]! - R[0]! * F[2]!, R[0]! * F[1]! - R[1]! * F[0]!];
+    const d = X.map((x, i) => x - eye[i]!);
+    const z = d.reduce((s, x, i) => s + x * F[i]!, 0);
+    const tan = Math.tan((fov * D) / 2);
+    return [d.reduce((s, x, i) => s + x * R[i]!, 0) / (z * tan * aspect), d.reduce((s, x, i) => s + x * u[i]!, 0) / (z * tan)];
+  };
+  // (straight behind: the eye south of the craft, looking north; both in the frame, the craft the nearer)
+  const e0 = poiEye(P, Q, 0, 8, 300);
+  const L0 = lookFrom(e0, Q);
+  expect(L0.heading).toBeCloseTo(0, 0);
+  expect(L0.lat).toBeLessThan(0);
+  const F0 = framePair(e0, P, Q, 0.5, 16 / 9);
+  for (const X of [P, Q]) for (const c of inFrame(e0, F0.target, F0.fov, X)) expect(Math.abs(c)).toBeLessThan(0.85);
+  // (turned 70° off the line, nearer: the field opened to keep both, within its bounds)
+  const e1 = poiEye(P, Q, 70, 5, 120);
+  const F1 = framePair(e1, P, Q, 0.4, 16 / 9, 20, 75);
+  expect(F1.fov).toBeGreaterThan(F0.fov);
+  expect(F1.fov).toBeLessThanOrEqual(75);
+  for (const X of [P, Q]) for (const c of inFrame(e1, F1.target, F1.fov, X)) expect(Math.abs(c)).toBeLessThan(0.9);
+  expect(F1.craftFirst).toBe(false);
+  // (turned 85° off, 80 m, the look leaning to the place: the two ~85° apart, more than the widest field holds — the craft kept
+  //  within the frame first)
+  const e2 = poiEye(P, Q, 85, 3, 80);
+  const F2 = framePair(e2, P, Q, 0.7, 16 / 9, 20, 75);
+  expect(F2.craftFirst).toBe(true);
+  expect(F2.share).toBeLessThan(0.7);
+  expect(F2.fov).toBeCloseTo(75, 3);
+  for (const c of inFrame(e2, F2.target, F2.fov, P)) expect(Math.abs(c)).toBeLessThan(0.81);
+});
+
+// PV4 — the director's cinematic moves (Sam, 2 Dec 2026: « des super mouvements caméra cinématiques »): a chase behind any subject,
+// a fly-by, a tracking shot, a lens that holds the subject's size, a shake. Over the equator at 0° E: east +y, north +z, up +x.
+const P0 = geodeticToCart(WGS84_A, WGS84_F, 0, 0, 1000) as [number, number, number];
+const N: [number, number, number] = [0, 0, 1];
+const UP: [number, number, number] = [1, 0, 0];
+const E: [number, number, number] = [0, 1, 0];
+
+test("a chase: behind and over its subject in its axes, the picture's horizon taking a share of its roll", () => {
+  // (flying north, wings level: 40 m behind, 8 m over — the eye south of it and higher, looking north, level picture)
+  const c = chaseEye(P0, N, UP, { back: 40, up: 8, bank: 0.35, ahead: 30 });
+  expect(c.eye[2]).toBeCloseTo(P0[2] - 40, 6);
+  expect(c.eye[0]).toBeCloseTo(P0[0] + 8, 6);
+  expect(lookFrom(c.eye, c.target).heading).toBeCloseTo(0, 0);
+  expect(rollFor(c.eye, c.target, c.up)).toBeCloseTo(0, 6);
+  // (banked 90° right — its up now east —: bank 0 keeps the horizon level, 1 rolls the picture 90° with it, 0.35 a part of it, the
+  // same way: the camera banked right with it, the horizon rising on the right of the picture)
+  const level = chaseEye(P0, N, E, { back: 40, up: 0, bank: 0 });
+  expect(rollFor(level.eye, level.target, level.up)).toBeCloseTo(0, 6);
+  const full = chaseEye(P0, N, E, { back: 40, up: 0, bank: 1 });
+  expect(rollFor(full.eye, full.target, full.up)).toBeCloseTo(90, 4);
+  const part = chaseEye(P0, N, E, { back: 40, up: 0, bank: 0.35 });
+  const r = rollFor(part.eye, part.target, part.up);
+  expect(r).toBeGreaterThan(10);
+  expect(r).toBeLessThan(45);
+});
+
+test("a fly-by's eye ahead on the path, beside it; a tracking shot beside the subject on its level heading", () => {
+  // (north at 200 m/s: 3 s on, 60 m to its right — east —, 10 m over its path)
+  const f = flybyEye(P0, [0, 0, 200], 3, 60, 10);
+  expect(f[2]).toBeCloseTo(P0[2] + 600, 6);
+  expect(f[1]).toBeCloseTo(P0[1] + 60, 6);
+  expect(f[0]).toBeCloseTo(P0[0] + 10, 6);
+  // (climbing at 30°: its level heading north all the same — 50 m to its left, 20 m ahead)
+  const t = trackEye(P0, [Math.sin(Math.PI / 6) * 200, 0, Math.cos(Math.PI / 6) * 200], -50, 0, 20);
+  expect(t[1]).toBeCloseTo(P0[1] - 50, 6);
+  expect(t[2]).toBeCloseTo(P0[2] + 20, 6);
+  expect(t[0]).toBeCloseTo(P0[0], 6);
+});
+
+test("the lens holding a subject's size; the shake deterministic and bounded", () => {
+  // (16 m at 100 m as a third of the picture: about 27°; far off, the telephoto's floor; near, the wide angle's ceiling)
+  expect(lensFor(16, 100, 1 / 3)).toBeCloseTo(((2 * Math.atan(0.08)) / (1 / 3)) * (180 / Math.PI), 6);
+  expect(lensFor(16, 1e5, 0.3)).toBe(4);
+  expect(lensFor(16, 2, 0.3)).toBe(70);
+  expect(shakeAt(1.25, 0.5)).toEqual(shakeAt(1.25, 0.5));
+  for (let t = 0; t < 5; t += 0.1) for (const x of shakeAt(t, 0.5)) expect(Math.abs(x)).toBeLessThanOrEqual(0.5 + 1e-9);
+  expect(shakeAt(2, 0).map(Math.abs)).toEqual([0, 0, 0]);
+});
+
+test("a chase on a missile (msl:last): resolved at the cut, followed; burst, the eye stays where it was", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "promo-"));
+  const page = fakePage();
+  const js = page.js;
+  const eyes: number[][] = [];
+  let k = 0;
+  // (the missile 7 flying north at 600 m/s from its launch; after 10 frames it bursts — gone)
+  page.js = async <T>(expr: string): Promise<T> => {
+    if (expr.includes(`__bh.film.subject("msl:last")`)) return { id: "msl:7", p: P0, fwd: N, up: UP, len: 4 } as T;
+    if (expr.includes(`__bh.film.subject("msl:7")`)) {
+      const n = k++;
+      return {
+        s: n < 10 ? { p: [P0[0], P0[1], P0[2] + n * 25], fwd: N, up: UP, len: 4 } : null,
+        n,
+        g: null,
+      } as T;
+    }
+    const m = /__bh\.film\.eye\(([^)]*)\)/.exec(expr);
+    if (m) eyes.push(m[1]!.split(",").map(Number));
+    return js<T>(expr);
+  };
+  const D = new Director(page, { filmDir: dir });
+  await D.recordPromo({ fps: 24, width: 320, height: 180, dataS: 1, shotDataS: 1, prerollS: 0 });
+  await D.program([{ kind: "chase", about: "msl:last", back: 20, up: 3, lag: 0, hold: 1, label: "the missile" }]);
+  await D.roll(1);
+  await D.stop();
+  expect(eyes.length).toBeGreaterThan(12);
+  // (the eye moved north with it, then held still once it burst)
+  const lat = eyes.map((e) => e[0]!);
+  expect(lat[8]!).toBeGreaterThan(lat[1]!);
+  expect(lat.at(-1)).toBeCloseTo(lat.at(-2)!, 9);
+});
+
+test("a shot held until its cut plays its moves over MOVE_SPAN seconds, a timed shot over its hold", () => {
+  // (PV4: the valley's crane, `hold: 99`, its moves eased over 99 s — 9 % played before the cut; the witness: the old law, the hold
+  // itself, gives 99)
+  expect(moveSpan(99)).toBe(MOVE_SPAN);
+  expect(moveSpan(60)).toBe(MOVE_SPAN);
+  expect(moveSpan(5)).toBe(5);
+  expect(moveSpan(9.5)).toBe(9.5);
+  const old = (hold: number) => hold;
+  expect(old(99)).not.toBe(moveSpan(99));
+  // (8 s into a hold-until-cut orbit: its moves done)
+  expect(Math.min(1, 8 / moveSpan(99))).toBe(1);
+});

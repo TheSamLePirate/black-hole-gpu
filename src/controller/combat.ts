@@ -804,6 +804,44 @@ function combatGlares(this: CameraController, view: CameraController = this): { 
       out.push({ rel: G ? G.pos(q.p, true, 1.6) : M([r[0], r[1], r[2] + 1.6]), r: 1.6 * big, rgb: [14 * w, 6 * w, 1.6 * w], d });
     }
   }
+  // (an aircraft shot down — PLAN-VIDEOS-PROMO, Sam 2 Dec 2026: « une explosion, des effets, des fumées »; before, only the HUD's
+  // flat disc —: its fireball where it blew up, its tanks — a white flash swelling to an orange ball, larger than a vehicle's, carried
+  // on a moment by the speed it had (its gas braking in ~0.3 s), lifting and cooling over three seconds —; then the fire in its wreck,
+  // flickering at its tail as it falls, and where it crashed a minute — its black smoke: controller/computer.ts)
+  for (const q of C.world.targets) {
+    const W = q.wreck;
+    if (q.alive || !q.ai || !W || q.proxy) continue;
+    const age = t - q.diedAt;
+    if (!(age >= 0 && age < 60)) continue;
+    if (W.at && age < 3.5) {
+      const v0 = W.v0 ?? [0, 0, 0];
+      const on = 0.3 * (1 - Math.exp(-age / 0.3));
+      const c: V3 = [W.at[0] + v0[0] * on, W.at[1] + v0[1] * on, W.at[2] + v0[2] * on + 2 + 5 * age];
+      const r: V3 = [c[0] - P.p[0], c[1] - P.p[1], c[2] - P.p[2]];
+      const d = fromEye(c, r);
+      if (d < 30_000) {
+        const k = Math.min(age / 0.06, 1) * (1 - Math.min(Math.max((age - 0.7) / 2.8, 0), 1));
+        const hot = Math.max(0, 1 - age / 0.45);
+        out.push({
+          rel: G ? G.pos(c) : M(r),
+          r: 1.8 * (4 + 14 * Math.min(age / 0.5, 1) + 4 * age),
+          rgb: [(16 + 24 * hot) * k, (6.5 + 14 * hot) * k, (1.6 + 8 * hot) * k],
+          d,
+        });
+      }
+    }
+    const crashed = Number.isNaN(W.crashedAt) ? null : t - W.crashedAt;
+    if (age > 0.2 && (crashed === null || crashed < 40)) {
+      // (at its tail while it falls — 6 m behind its centre —; on the ground at its hulk)
+      const c: V3 = crashed === null ? [q.p[0] - q.fwd[0] * 6, q.p[1] - q.fwd[1] * 6, q.p[2] - q.fwd[2] * 6] : [q.p[0], q.p[1], q.p[2] + 2];
+      const r: V3 = [c[0] - P.p[0], c[1] - P.p[1], c[2] - P.p[2]];
+      const d = fromEye(c, r);
+      if (d > 30_000) continue;
+      const fl = 0.65 + 0.35 * Math.sin(31 * t + q.id) * Math.sin(19 * t + 1.7 * q.id);
+      const w = fl * Math.min((age - 0.2) / 0.4, 1) * (crashed === null ? 1 : 1 - Math.min(Math.max((crashed - 25) / 15, 0), 1));
+      out.push({ rel: G ? G.pos(c) : M(r), r: crashed === null ? 4 : 5, rgb: [16 * w, 6.5 * w, 1.6 * w], d });
+    }
+  }
   // (the anti-aircraft guns' tracers — W7 —: every second round an orange-red streak's head, burning out at 2.5 s — the nearest ten —; the
   // gun's muzzle flash while it fires; seen from every view, as the rest)
   const tr = C.world.rounds

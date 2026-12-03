@@ -2841,6 +2841,12 @@ async function main() {
     touch();
     return null;
   }
+  /** (a film's subjects — __bh.film.subject, PLAN-VIDEOS-PROMO PV4 —: the craft followed below, their places in ECEF metres, at the
+   *  simulation's step) */
+  let subjectsEcef: () => Map<
+    string,
+    { p: readonly number[]; v: readonly number[]; fwd: readonly number[]; up: readonly number[]; len: number; name: string }
+  > = () => new Map();
   // the craft one can follow with the camera beyond the fleet (PLAN-CAMERA-AAA CAM8): the traffic's airliners, the
   // ships at sea, the wingmen — those near now, their places from the Earth's axes (ECEF metres) into the home frame
   {
@@ -2862,7 +2868,10 @@ async function main() {
           if (q.peer !== undefined || q.proxy) continue;
           // (the ground's units and the ships too — W7's films: the convoys, the guns, the frigates —, on the relief, a wreck while it burns)
           const air = q.kind === "fighter" || q.kind === "drone" || q.kind === "airliner";
-          if (air ? !q.alive : !q.alive && CW.t - q.diedAt > 60) continue;
+          // (an aircraft shot down: its wreck while it falls, burning, to the ground or the sea — PLAN-VIDEOS-PROMO PV4: the burst
+          // filmed, then the wreck spinning down; gone once crashed)
+          const falling = !!q.wreck && Number.isNaN(q.wreck.crashedAt);
+          if (air ? !q.alive && !falling : !q.alive && CW.t - q.diedAt > 60) continue;
           if (!air) {
             m.set(`cbt:${q.id}`, {
               p: CW.earthOf(q.kind === "ship" ? q.p : [q.p[0], q.p[1], CW.groundExact(q.p[0], q.p[1])]),
@@ -2898,6 +2907,23 @@ async function main() {
             name: x.kind.toUpperCase(),
           });
         }
+        // (the bombs falling — a JDAM's view to its target, PLAN-VIDEOS-PROMO PV4: `bmb:<id>`)
+        for (const b of CW.bombs) {
+          if (!b.alive) continue;
+          const sp = Math.hypot(...b.v);
+          const f = sp > 1 ? b.v.map((c) => c / sp) : [0, 0, -1];
+          const side = Math.abs(f[2]!) < 0.9 ? [0, 0, 1] : [1, 0, 0];
+          const l = [f[1]! * side[2]! - f[2]! * side[1]!, f[2]! * side[0]! - f[0]! * side[2]!, f[0]! * side[1]! - f[1]! * side[0]!];
+          const up = [l[1]! * f[2]! - l[2]! * f[1]!, l[2]! * f[0]! - l[0]! * f[2]!, l[0]! * f[1]! - l[1]! * f[0]!];
+          m.set(`bmb:${b.id}`, {
+            p: CW.earthOf(b.p),
+            v: CW.earthDirOf(b.v, b.p),
+            fwd: CW.earthDirOf(f as [number, number, number], b.p),
+            up: CW.earthDirOf(up as [number, number, number], b.p),
+            len: 3.9,
+            name: "GBU-31",
+          });
+        }
       }
       // (the pilot ejected — W5 —: under his canopy, followed by the free camera's subject views)
       const ej = camera.ejection?.E;
@@ -2914,6 +2940,7 @@ async function main() {
       if (cache.at !== f) cache = { at: f, m: now() };
       return cache;
     };
+    subjectsEcef = () => fresh().m;
     craftSubjects.list = () => [...fresh().m.keys()] as Target[];
     craftSubjects.name = (id) => fresh().m.get(String(id))?.name ?? String(id);
     craftSubjects.state = (id, t) => {
@@ -9363,7 +9390,8 @@ async function main() {
     // (a film's eye — __bh.film.eye, PLAN-VIDEOS-PROMO PV1 —: the free camera set at a place each frame as a cut — its height over the
     // ellipsoid, its heading and pitch —, no subject to take it over, no rig easing it: the director's orbits and framings computed
     // about the craft and placed exactly)
-    filmEye: (lat: number, lon: number, hM: number, heading: number, pitch: number, fov?: number) => {
+    filmSubjects: () => subjectsEcef(),
+    filmEye: (lat: number, lon: number, hM: number, heading: number, pitch: number, fov?: number, roll = 0) => {
       if (!camera.spectating) {
         setSpectator(true);
         if (!camera.spectating) return false;
@@ -9377,7 +9405,12 @@ async function main() {
       const v = bodyView(time, { body: "earth", at: [lat, lon], altKm: hM / 1e3, heading });
       const a = (pitch * Math.PI) / 180;
       const fwd = v.fwd.map((f, i) => f * Math.cos(a) + v.up[i]! * Math.sin(a)) as Vec3;
-      const up = v.up.map((u, i) => u * Math.cos(a) - v.fwd[i]! * Math.sin(a)) as Vec3;
+      const up0 = v.up.map((u, i) => u * Math.cos(a) - v.fwd[i]! * Math.sin(a)) as Vec3;
+      // (rolled about the look: `roll` [°], positive the camera banked right — as a craft in a right turn: the horizon rising on the
+      // right of the picture)
+      const r = (roll * Math.PI) / 180;
+      const right = [fwd[1]! * up0[2]! - fwd[2]! * up0[1]!, fwd[2]! * up0[0]! - fwd[0]! * up0[2]!, fwd[0]! * up0[1]! - fwd[1]! * up0[0]!];
+      const up = up0.map((u, i) => u * Math.cos(r) + right[i]! * Math.sin(r)) as Vec3;
       vc.s.target = "earth";
       // (nothing of the view's own left to move it after the placing: a turn under way, a drag's momentum, the roll's levelling)
       vc.rig.turn = null;
@@ -10050,6 +10083,8 @@ async function main() {
     if (startupFailed) return;
     requestAnimationFrame(loop);
     cpuProf.begin();
+    // (a film's sound — PV3, audio/film-sound.ts —: the pass after a captured frame's step tapes its calls, no other)
+    sound.tape?.pass();
     // (never back: the first frame's stamp — its vsync's — may precede the performance.now() taken as the loop
     // began; a negative step put the clock 0.06 s back with the ship's place left where it was — at 7.7 km/s,
     // the station's scene started a kilometre off it, drifting away at a metre a second)
@@ -10941,43 +10976,48 @@ async function main() {
           : renderer.shipPose
             ? shipToCamera(renderer.shipPose, settings.shipLookYaw, settings.shipLookPitch)
             : null;
-        cpuProf.time("sound", () =>
-          // (a spectator far from the ship: its engines, its air out of earshot — two kilometres)
-          audio.update(dt, {
-            flying: !camera.spectating || (renderer.shipPlace?.dist ?? Infinity) < 2000,
-            live: settings.animate && !session.frozen,
-            info,
-            status,
-            fired: camera.pilot.fired,
-            pose: earPose,
-            spectator: camera.spectating,
-            standing: camera.cine.shot === "pass" || camera.cine.shot === "tracking",
-            thrust: renderer.shipThrust,
-            gear: camera.gearLast,
-            groundWind: camera.weatherNow?.wind.u10 ?? 0,
-            // (the A320's recordings — src/a320/sound —, heard in the cockpit or outside)
-            craft: a320Voices(
-              dt,
-              !camera.spectating && (settings.shipMount === "cockpit" || settings.shipMount === "cabin"),
+        // (a film — __bh.film —: the sound moved once a frame, by its step, the time running — the passes it holds between its
+        // frames, their wall's time and their frozen flight, left out: PV3, the film's sound taped from these calls)
+        const filmSound = filmHold.on;
+        const sdt = filmSound ? poseDt : dt;
+        if (!filmSound || sdt > 0)
+          cpuProf.time("sound", () =>
+            // (a spectator far from the ship: its engines, its air out of earshot — two kilometres)
+            audio.update(sdt, {
+              flying: !camera.spectating || (renderer.shipPlace?.dist ?? Infinity) < 2000,
+              live: filmSound ? settings.animate : settings.animate && !session.frozen,
               info,
-              earPose,
-            ),
-            // (the F-35's turbofan: its spool, its thrust over its full wet thrust, its afterburner, its lift fan)
-            jet:
-              settings.vessel === "f35"
-                ? {
-                    spool: camera.pilot.engineNow,
-                    thrust: (camera.pilot.engineNow * camera.jetThrust()) / 1.47,
-                    ab: camera.abLevel,
-                    fan: camera.stovl.clutch * camera.pilot.engineNow,
-                  }
-                : null,
-            // (the rain heard where it falls — none held with the time)
-            rain: renderer.rain && !renderer.rain.dust && settings.animate && session.moving ? renderer.rain.rain : 0,
-            // (the approach's ident and markers — PLAN-APPROCHES AP9)
-            approach: camera.ilsRun || camera.a320App ? camera.approachAudio() : null,
-          }),
-        );
+              status,
+              fired: camera.pilot.fired,
+              pose: earPose,
+              spectator: camera.spectating,
+              standing: camera.cine.shot === "pass" || camera.cine.shot === "tracking",
+              thrust: renderer.shipThrust,
+              gear: camera.gearLast,
+              groundWind: camera.weatherNow?.wind.u10 ?? 0,
+              // (the A320's recordings — src/a320/sound —, heard in the cockpit or outside)
+              craft: a320Voices(
+                sdt,
+                !camera.spectating && (settings.shipMount === "cockpit" || settings.shipMount === "cabin"),
+                info,
+                earPose,
+              ),
+              // (the F-35's turbofan: its spool, its thrust over its full wet thrust, its afterburner, its lift fan)
+              jet:
+                settings.vessel === "f35"
+                  ? {
+                      spool: camera.pilot.engineNow,
+                      thrust: (camera.pilot.engineNow * camera.jetThrust()) / 1.47,
+                      ab: camera.abLevel,
+                      fan: camera.stovl.clutch * camera.pilot.engineNow,
+                    }
+                  : null,
+              // (the rain heard where it falls — none held with the time)
+              rain: renderer.rain && !renderer.rain.dust && settings.animate && (session.moving || filmSound) ? renderer.rain.rain : 0,
+              // (the approach's ident and markers — PLAN-APPROCHES AP9)
+              approach: camera.ilsRun || camera.a320App ? camera.approachAudio() : null,
+            }),
+          );
       } else {
         flightComputer.show(false);
         tablet.setVisible(false);

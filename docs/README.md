@@ -92,6 +92,7 @@ Anglais et français (`.fr.md`) quand les deux existent. Ils décrivent les touc
 | [BH-API.md](BH-API.md) | (voir 2.3) |
 | [REMOTE-TESTS.md](REMOTE-TESTS.md) | kerr-mini et kerr-pc : `scripts/remote.ts`, files d'attente, résultats |
 | [FLIGHTLAB.md](FLIGHTLAB.md) | Campagnes d'autopilotes notées (`scripts/flightlab.ts`) |
+| `scripts/patch.ts` (outil, pas un document) | Modifications scriptées tout ou rien, tolérantes au reformatage de Biome : à utiliser plutôt qu'un remplacement Python (CLAUDE.md « Modifications scriptées ») |
 | [PLAN-VIDEOS-PROMO.md](PLAN-VIDEOS-PROMO.md) | Plan daté (2 déc. 2026) : vidéos promotionnelles par le réalisateur des e2e, capture raster pas à pas en 24 i/s |
 | [IPAD-TESTS.md](IPAD-TESTS.md) | L'iPad branché au mini |
 | [THERMAL.md](THERMAL.md) | Le service thermique : à vérifier avant toute mesure |

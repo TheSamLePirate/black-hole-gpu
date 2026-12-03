@@ -216,7 +216,12 @@ export class Contrails {
       if (!(s.str > 0.01)) continue;
       live.add(s.key);
       let tr = this.trails.find((x) => x.key === s.key && x.open);
-      if (!tr) this.trails.push((tr = { key: s.key, kind: s.kind, pts: [], open: true }));
+      // (its source jumped further than anything flies in the step — a craft placed elsewhere: a place or time picked, a film's
+      // cut —: that trail ended there and another begun, not one segment from where it was to where it is (found looking for a white
+      // sheet behind the F-35 on the carrier's final after a film's cut, PLAN-VIDEOS-PROMO PV4, 2 Dec 2026 — not that sheet's cause)
+      const last = tr?.pts[tr.pts.length - 1];
+      if (tr && last && !s.to && dist(last.p, s.p) > JUMP_M + JUMP_SPEED * dt) tr.open = false;
+      if (!tr?.open) this.trails.push((tr = { key: s.key, kind: s.kind, pts: [], open: true }));
       // (a column: its points from one end to the other, formed — a little wavering, by the step's clock)
       if (s.to) {
         const N = 10;
@@ -278,7 +283,10 @@ export class Contrails {
 
   /**
    * The segments to draw (ship frame — `x` the ship's origin, `ax` its axes in the body frame —: each
-   * end, its width and optical depth, the kind), at most MAX_SEGMENTS, the nearest trails' first.
+   * end, its width and optical depth, the kind), at most MAX_SEGMENTS: each trail first its share from its head (the nearest
+   * trails' first), then what is left of the budget to the nearest trails' older parts. (Before 2 Dec 2026 the trails were
+   * served in the order they were born: two jets' engine trails — 150 s each — took the whole budget and a trail born last,
+   * a shot-down wreck's smoke, was never drawn — PROBLEMES-A-REGLER.)
    */
   view(now: number, x: V3, ax: [V3, V3, V3], out: Float32Array): number {
     let n = 0;
@@ -290,12 +298,21 @@ export class Contrails {
         d[0] * ax[2][0] + d[1] * ax[2][1] + d[2] * ax[2][2],
       ];
     };
-    for (const tr of this.trails) {
+    const order = this.trails
+      .filter((tr) => tr.pts.length > 1)
+      .map((tr) => ({ tr, d: dist(tr.pts[tr.pts.length - 1]!.p, x), i: tr.pts.length - 2 }))
+      .sort((p, q) => p.d - q.d);
+    const share = Math.max(16, Math.floor(MAX_SEGMENTS / Math.max(order.length, 1)));
+    // (from the head back: the youngest, nearest part kept when there are too many — `upTo` pairs looked at)
+    const emit = (e: (typeof order)[number], upTo: number) => {
+      const tr = e.tr;
       const P = tr.pts;
-      let a = toShip(P[P.length - 1]!.p);
-      let la = trailLook(tr.kind, now - P[P.length - 1]!.t, P[P.length - 1]!.str, this.persist);
-      // (from the head back: the youngest, nearest part kept when there are too many)
-      for (let i = P.length - 2; i >= 0 && n < MAX_SEGMENTS; i--) {
+      if (e.i < 0) return;
+      let a = toShip(P[e.i + 1]!.p);
+      let la = trailLook(tr.kind, now - P[e.i + 1]!.t, P[e.i + 1]!.str, this.persist);
+      const stop = e.i - upTo;
+      let i = e.i;
+      for (; i >= 0 && i > stop && n < MAX_SEGMENTS; i--) {
         const b = toShip(P[i]!.p);
         const lb = trailLook(tr.kind, now - P[i]!.t, P[i]!.str, this.persist);
         if (la.tau > 1e-3 || lb.tau > 1e-3) {
@@ -325,9 +342,15 @@ export class Contrails {
         a = b;
         la = lb;
       }
-    }
+      e.i = i;
+    };
+    for (const e of order) emit(e, share);
+    for (const e of order) if (n < MAX_SEGMENTS) emit(e, Number.POSITIVE_INFINITY);
     return n;
   }
 }
 
 const dist = (a: V3, b: V3) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+/** A source moved further than this in a step [m, plus m/s × the step]: a jump, its trail ended (a missile flies 1 000 m/s). */
+export const JUMP_M = 300;
+export const JUMP_SPEED = 3000;

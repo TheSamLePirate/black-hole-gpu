@@ -18,6 +18,7 @@
 import { IDENT_HZ, MARKERS, type MarkerKind, morseTimes } from "../game/approach-audio";
 import type { CraftVoice } from "../a320/sound/types";
 import { CraftVoices, type Ear, SampleBank } from "./samples";
+import type { FilmTape } from "./film-sound";
 
 export type Cue =
   | "sas-on"
@@ -148,6 +149,14 @@ function rms(a: AnalyserNode) {
 
 export class SoundEngine {
   ctx: AudioContext | null = null;
+  /** a film under capture (PV3, audio/film-sound.ts): the calls a film keeps taped, each against its frame — set by `__bh.film` */
+  tape: FilmTape | null = null;
+  /** an engine rendering a film's sound on an OfflineAudioContext (audio/film-sound.ts `renderTape`): no gesture waited for, no
+   *  page's visibility followed; running whenever it has its context (an offline one is « suspended » at each frame's stop) */
+  readonly offline: boolean;
+  private given: BaseAudioContext | null = null;
+  /** the granular worklet loaded (or given up) */
+  private granReady: Promise<void> = Promise.resolve();
   private mix: Mix = { master: 0.7, beeps: 0.8, engines: 0.9, ambience: 0.5, ui: 0.4, voice: 0.9, music: 0.6 };
   enabled = true;
   private busses!: Record<"master" | "beeps" | "engine" | "rcs" | "ambience" | "ui" | "room" | "listener" | "voice" | "music", GainNode>;
@@ -289,7 +298,12 @@ export class SoundEngine {
     return this.sides ? [rms(this.sides[0]), rms(this.sides[1])] : [-Infinity, -Infinity];
   }
 
-  constructor() {
+  constructor(o: { offline?: BaseAudioContext } = {}) {
+    this.offline = !!o.offline;
+    if (o.offline) {
+      this.given = o.offline;
+      return;
+    }
     const start = () => this.start();
     // (audio may only start from a user gesture)
     for (const ev of ["pointerdown", "keydown", "touchstart"]) addEventListener(ev, start, { capture: true, passive: true });
@@ -306,12 +320,23 @@ export class SoundEngine {
     for (const s of this.samplesOn.values()) s();
     this.alarms.clear();
     this.enabled = false;
-    void this.ctx?.close();
+    if (!this.offline) void this.ctx?.close();
     this.ctx = null;
   }
 
+  /** the mix as set (the player's: its levels 0…1 per bus) */
+  mixNow(): Mix {
+    return { ...this.mix };
+  }
+
   get running() {
-    return this.ctx?.state === "running";
+    return this.offline ? !!this.ctx : this.ctx?.state === "running";
+  }
+
+  /** An offline engine built on its context, its worklet loaded: ready to take a film's tape (`renderTape`). */
+  async ready() {
+    this.start();
+    await this.granReady;
   }
 
   setMix(m: Partial<Mix>, enabled = this.enabled) {
@@ -418,7 +443,8 @@ export class SoundEngine {
       return;
     }
     this.started = true;
-    const ctx = new AudioContext({ latencyHint: "interactive" });
+    // (an offline engine's context the one it was given: the BaseAudioContext's nodes alone are used past here)
+    const ctx = (this.given ?? new AudioContext({ latencyHint: "interactive" })) as AudioContext;
     this.ctx = ctx;
     const gain = (v: number) => {
       const n = ctx.createGain();
@@ -535,7 +561,7 @@ export class SoundEngine {
     this.brown = this.noise(ctx, 4, "brown");
     this.slow = this.noise(ctx, 4, "slow");
     this.buildEngine();
-    void this.buildGranular();
+    this.granReady = this.buildGranular();
     this.buildRcs();
     this.buildAmbience();
     this.buildGround();
@@ -1052,6 +1078,7 @@ export class SoundEngine {
    * z into the view], its throttle, the air about it (none: vacuum — a game's licence, dulled and low).
    */
   othersFrame(o: { at: [number, number, number]; throttle: number; air: number } | null) {
+    this.tape?.rec("othersFrame", [o]);
     if (!this.running || !this.enabled || !this.ctx) return;
     const ctx = this.ctx;
     if (!this.other && !o) return;
@@ -1105,6 +1132,7 @@ export class SoundEngine {
    * dulling the highs with the distance, the pitch shifted by the approach and the going away.
    */
   trafficFrame(list: { at: [number, number, number]; n1: number; rev: number; vr: number }[]) {
+    this.tape?.rec("trafficFrame", [list]);
     if (!this.running || !this.enabled || !this.ctx) return;
     const ctx = this.ctx;
     const t = ctx.currentTime;
@@ -1161,6 +1189,7 @@ export class SoundEngine {
   }
 
   boomAt(level: number, gap: number) {
+    this.tape?.rec("boomAt", [level, gap]);
     if (!this.running || !this.enabled) return;
     this.nwave(this.busses.master, 0.95 * clamp(level), 0, Math.max(gap, 0.06));
     this.counts.booms++;
@@ -1174,6 +1203,7 @@ export class SoundEngine {
    * eats the highs (the crack gone past ~5 km, the rumble alone at 15).
    */
   thunderAt(distM: number, cSound = 343) {
+    this.tape?.rec("thunderAt", [distM, cSound]);
     if (!this.running || !this.enabled) return;
     const d = Math.max(distM, 300);
     const at = d / cSound;
@@ -1248,10 +1278,11 @@ export class SoundEngine {
   // ------------------------------------------------------------------------------ continuous
   /** Follows the ship's state (every frame). */
   update(s: EngineState) {
+    this.tape?.rec("update", [s]);
     const prev = this.last;
     this.last = { ...s };
     const ctx = this.ctx;
-    if (!ctx || !this.eng || !this.rcsV || !this.amb || ctx.state !== "running") return;
+    if (!ctx || !this.eng || !this.rcsV || !this.amb || !this.running) return;
     const t = ctx.currentTime;
     // (within the parameter's range: a filter's frequency tops at the device's Nyquist — 12 kHz on a 24 kHz output, a Bluetooth
     // headset's —, 20 kHz past it warned every frame)
@@ -1715,6 +1746,7 @@ export class SoundEngine {
 
   /** Plays a cue of the flight computer (or of the interface). */
   play(cue: Cue, arg = 0) {
+    this.tape?.rec("play", [cue, arg]);
     if (!this.running || !this.enabled) return;
     const T = (f: number, at: number, dur: number, o?: Parameters<SoundEngine["tone"]>[3]) => this.tone(f, at, dur, o);
     switch (cue) {
@@ -1861,6 +1893,7 @@ export class SoundEngine {
    * tones, fast).
    */
   combatFrame(firing: boolean, warning: boolean) {
+    this.tape?.rec("combatFrame", [firing, warning]);
     if (!this.running || !this.enabled || !this.ctx) return;
     const ctx = this.ctx;
     const t = ctx.currentTime;
@@ -1899,6 +1932,7 @@ export class SoundEngine {
   /** A fight's one-shot: the player's missile off (its motor's roar going away), an enemy launch's alarm, an
    *  explosion — late by the sound's travel, quieter and duller with the distance —, a hit on the jet. */
   combatCue(cue: "launch" | "enemyLaunch" | "explode" | "hit", o: { dist?: number; size?: number } = {}) {
+    this.tape?.rec("combatCue", [cue, o]);
     if (!this.running || !this.enabled || !this.ctx) return;
     const E = this.busses.engine;
     switch (cue) {
@@ -2066,8 +2100,10 @@ export class SoundEngine {
    * silent.
    */
   craftFrame(voices: CraftVoice[] | null, ear: Ear, dt: number) {
+    // (taped with each voice's place as the ear has it now — the ear's function not copied)
+    this.tape?.rec("craftFrame", [voices, { inside: ear.inside, at: voices?.map((v) => (v.pos ? ear.toEar(v.pos) : null)) ?? [] }, dt]);
     const ctx = this.ctx;
-    if (!ctx || !this.busses || ctx.state !== "running") return;
+    if (!ctx || !this.busses || !this.running) return;
     if (!this.craft) {
       if (!voices?.length) return;
       const B = this.busses;

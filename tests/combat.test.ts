@@ -71,6 +71,24 @@ test("a JDAM released 4 km short at 6 000 m glides onto the truck", () => {
   expect(ev.some((e) => e.kind === "kill" && e.by === "jdam")).toBe(true);
 });
 
+test("a JSM fired at 900 m and at 2 500 m comes down to skim the sea, never into it, and hits the frigate", () => {
+  for (const h of [900, 2500]) {
+    const W = new CombatWorld([{ kind: "ship", at: [24_000, 0, 0], hdg: 90, speed: 0 }], LOADOUTS.as, flat, seeded());
+    const P = level([0, 0, h], 230);
+    W.lock = W.targets[0]!.id;
+    const m = W.launch(P, "jsm");
+    expect(m?.kind).toBe("jsm");
+    let least = 1e9;
+    const ev = run(W, P, 120, () => {
+      // (its height over the sea while it skims — before its last 5 km, the dive onto the ship)
+      if (m!.alive && m!.p[0] < 18_000) least = Math.min(least, m!.p[2]);
+    });
+    expect(ev.some((e) => e.kind === "miss" && e.missile === m!.id)).toBe(false);
+    expect(least).toBeGreaterThan(20);
+    expect(ev.some((e) => e.kind === "hit" || e.kind === "kill")).toBe(true);
+  }
+});
+
 test("flares: an R-73 chasing the player is drawn off by some of them", () => {
   let decoyed = 0;
   for (let s = 1; s <= 20; s++) {
@@ -116,9 +134,24 @@ test("an aircraft shot down: out of control — falling, its nose dropping, roll
   ev.push(...run(W, P, 0.1));
   const kill = ev.findIndex((e) => e.kind === "kill");
   expect(kill).toBeGreaterThanOrEqual(0);
-  expect(ev.find((e, i) => i > kill && e.kind === "explode")).toMatchObject({ size: 0.5 });
+  expect(ev.find((e, i) => i > kill && e.kind === "explode")).toMatchObject({ size: 0.8 });
+  // (the missile's burst on the target's body, not a step short of it — Sam, 2 Dec 2026: « il passe un peu devant le bandit »)
+  const burst = ev.find((e) => e.kind === "explode" && e.size === 0.6);
+  const body = ev.find((e, i) => i > kill && e.kind === "explode");
+  expect(burst && body && burst.kind === "explode" && body.kind === "explode").toBe(true);
+  if (burst?.kind === "explode" && body?.kind === "explode")
+    expect(Math.hypot(burst.p[0] - body.p[0], burst.p[1] - body.p[1], burst.p[2] - body.p[2])).toBeLessThan(3);
   expect(W.damageOf(q)).toBe(1);
   expect(q.wreck && Number.isNaN(q.wreck.crashedAt)).toBe(true);
+  // (where it blew up and how fast it went, kept for its fireball and its debris)
+  expect(q.wreck!.at).toHaveLength(3);
+  expect(Math.hypot(...q.wreck!.v0!)).toBeGreaterThan(50);
+  // (a broken airframe: its path bends down within 3 s, seen falling — a drone at 120 m/s already near its terminal speed)
+  const z0 = q.p[2];
+  run(W, P, 3);
+  expect(Math.hypot(...q.v)).toBeLessThan(125);
+  expect(q.v[2]).toBeLessThan(-20);
+  expect(q.p[2]).toBeLessThan(z0 - 30);
   // (falling: the nose down to where it goes, its top turning round it, never faster than its drag allows)
   let nose = 0,
     vMax = 0,
@@ -139,6 +172,22 @@ test("an aircraft shot down: out of control — falling, its nose dropping, roll
   expect(Number.isNaN(q.wreck!.crashedAt)).toBe(false);
   // (once: no second explosion)
   expect(run(W, P, 5).some((e) => e.kind === "explode")).toBe(false);
+});
+
+test("a fighter's wreck brakes hard from its flying speed: its path bends down where it blew up, not straight on", () => {
+  const W = new CombatWorld([{ kind: "fighter", at: [8000, 2000, 4000], hdg: 270, speed: 260 }], LOADOUTS.aa, flat, seeded(3));
+  const q = W.targets[0]!;
+  const v0 = Math.hypot(...q.v);
+  expect(v0).toBeGreaterThan(200);
+  q.alive = false;
+  q.diedAt = 0;
+  q.wreck = { spin: 2, crashedAt: Number.NaN, at: [...q.p], v0: [...q.v] };
+  const p0 = [...q.p];
+  run(W, level([0, 0, 4000]), 3);
+  // (its speed under 70 % of its flying speed within 3 s, falling, and less ground covered than 2.6 s of its flying speed)
+  expect(Math.hypot(...q.v)).toBeLessThan(0.7 * v0);
+  expect(q.v[2]).toBeLessThan(-20);
+  expect(Math.hypot(q.p[0] - p0[0]!, q.p[1] - p0[1]!)).toBeLessThan(2.6 * v0);
 });
 
 test("a hit aircraft's damage share: what its hits took of its strength", () => {

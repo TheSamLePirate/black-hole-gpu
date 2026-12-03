@@ -46,7 +46,7 @@ J4 (fermé, sortie non atteinte), J5 et J6 (fermés).
 | Session (T3) | Lot | État |
 |---|---|---|
 | Mode Aéroport (27–28 nov.) | [PLAN-AEROPORT-AAA](docs/PLAN-AEROPORT-AAA.md) — trafic réel filmé, arrivées et départs | **V18–V24 implémentés** : météo réelle, crabe progressif, chronologie, activité SIM cartographiée, attaches communes et feux occultés ; 133 tests ciblés et deux e2e WebGPU passent. Attaches recalées sur les triangles et trois planches de contrôle (27 nov.) ; quatre Boeing et CRJ900 FGAddon articulés ; repère WGS84 des émissions, occlusion de toutes les silhouettes et adresse du gréement A320 corrigés ; carlingues rapprochées et vitrage CRJ revérifiés en vue Aile ; captures humide/croisière par représentation ; coût GPU non mesuré ; ancien V12 sur trafic vivant non rejoué ; **28 nov. : cinq minutes de trafic observées, roulage/décollage retardé et arrêts reconstruits, courbure/attitude et vitesse verticale UI corrigées ; replay WebGPU 63 assertions et 34 tests ciblés passent** ; **réalisateur continu** : départ dès l’alignement, arrivée jusqu’à arrêt/taxi, rétention hors de la file de piste, pointage relatif et plan Rotation adapté ; 18 tests ciblés et 2 e2e Airport passent, captures de jour conservées ; cadence non mesurée ; **AV1–AV3** : mini-carte Canvas, pose/journal estimés partagés, animations et effets coordonnés ; 109 tests ciblés et trois scénarios e2e passent ; coût non mesuré ; **audit KLAX** : 6 min enregistrées, défauts de couverture/datum/départ chiffrés ; rapport et trois replays, correctifs à mener ; **29 nov. : audit synchronisé 602,866 s, 61 captures, relief/satellite réels ; repli sur un arrêt futur et phase départ→landing confirmés, premiers correctifs appliqués (fenêtre/repli, départ, phase, catégories/datum), replay ciblé vert ; **contre-vérification 604 s / 259 avions reçus tous couverts** : départs présents, faux contacts/phase encore observés, nouveau diagnostic documenté ; **contact/séquences corrigés et vérifiés sur les 3 cas à disponibilité respectée**, nouvelle campagne vivante à faire** ; **2 déc. : analyse AAA (données D1–D10, réalisateur R1–R5, coût), film de référence et rejeu 3D des avions de ligne (R0, brut/interpolé/dessiné) ; AAA-1 données (rapports 30 → 20 s), AAA-2 réalisateur (plans au sol vérifiés, coupe pendant l'attente, 8 plans dont 4 d'ensemble), flotte diverse (777/747/737 au lieu d'A320 agrandis, 96 livrées) — film KATL 26,8 images/s ; arbres sur l'aérodrome : décision de Sam** ; **D10 (une piste, un sens), interface AAA (bandeau télé, tableau, étiquettes 3D, 8 calques) et feux des avions justes sous toutes les vues (secteurs depuis l'œil, occultation, points sur la peau) — e2e kerr-mini réussis** |
-| Vidéos promotionnelles (2 déc.) | [PLAN-VIDEOS-PROMO](docs/PLAN-VIDEOS-PROMO.md) — le réalisateur des e2e en mode promo, image par image | **PV0 fait** : 1080p24 en raster ×1, chaque pixel, données chargées, 614 ms/image sur kerr-mini ; **PV1 fait** (programme, orbite calculée, trépied ; vue spectateur auditée et corrigée ; e2e en 720p24 à 0,5) ; titres de la bande-annonce : à demander à Sam |
+| Vidéos promotionnelles (2 déc.) | [PLAN-VIDEOS-PROMO](docs/PLAN-VIDEOS-PROMO.md) — le réalisateur des e2e en mode promo, image par image | **PV0 fait** : 1080p24 en raster ×1, chaque pixel, données chargées, 614 ms/image sur kerr-mini ; **PV1 fait** (programme, orbite calculée, trépied ; vue spectateur auditée et corrigée ; e2e en 720p24 à 0,5) ; **PV2 fait** (avion + lieu cadrés ensemble, Golden Gate) ; **PV3 fait** (le son du jeu enregistré image par image, mixé dans le MP4 ; voltige F-35) ; **PV4 fait** (2 déc. soir) : combat, porte-avions, vol bas, piste, ponts (Millau, Normandie), formation, cockpit, dogfight au canon, vallée de Chamonix, A320 à Nice, mission « Guerre Méditerranée » et éditeur de missions réussis en 720p24 (vallée et mission refilmées après correctifs) ; films de test sans attente des données (Sam) ; **l'abattage AAA dans le jeu** (boule de feu, épave en feu, fumée noire, débris ; la fumée des épaves était dessinée loin d'elles) ; une nappe blanche derrière le jet en finale de la mission reste ouverte ; prochain : PV5 bande-annonce (titres à demander à Sam) |
 | Crew, cockpit en tablettes (2 déc.) | [PLAN-CREW-COCKPIT](docs/PLAN-CREW-COCKPIT.md) — mode normal | **CK1–CK5 faits** (postes, phase ; FCU et FMA de l'A320 ; ECAM et procédures ; flotte sur la carte ; manette gardée, 149 ms médiane ; vue 3D, 0,1 ms — e2e `crew-tablets`, `crew-fcu-plan`, `crew-ecam-fire`, `crew-fleet-map`, `crew-lever`, `crew-3d`) ; CK7 « plus tard » |
 | Mode Guerre AAA (1ᵉʳ déc.) | [PLAN-GUERRE-AAA](docs/PLAN-GUERRE-AAA.md) — flotte, interceptions F-35 ↔ A320, dégâts, éjection, IA de combat, théâtre France, ravitailleur A320, réseau, éditeur ; **mode normal** | **W1 fait** (flotte et incarnation : `AiJet` à profils F-35/A320, A320 IA dans la formation, incarnation par la roue et `possess`) ; TCAS sans fausses alertes de flotte ; flight-lab `war` (accéléré 2/2 sur kerr-mini) + option temps réel + réalisateur filmé ; e2e `war-fleet` vert ici et sur kerr-mini ; coût GPU/CPU non mesuré ; **W2, W3 faits** (gestion de flotte ; interceptions F-35 ↔ A320, vols réels pris, détournés, incarnés) — e2e et flight-lab verts sur kerr-mini ; **lot caméra fait** (e2e `war-cinema` vert sur kerr-mini) ; **W4 fait** (dégâts par zones — e2e `war-damage` 3/3 sur kerr-mini) ; **W5 fait** (éjection — e2e `war-eject` 2/2) ; **W6 fait** (IA de combat BFM sur le vrai modèle, ailiers, dogfight 2 contre 2 temps réel filmé ; combat, lueurs et traînées dans toutes les vues ; tremblement corrigé — e2e `war-dogfight` sur kerr-mini, coût non mesuré) ; **W7a fait** (le *Charles de Gaulle* ; les porte-avions choisis comme terrain d'approche aux instruments, Case III — e2e `war-cdg` 5/5 sur kerr-mini) ; **W7b fait** (convois sur la Route Napoléon et la D 14 d'OpenStreetMap, DCA canon, JDAM anticipée sur cible mobile, base de Cuers-Pierrefeu, frégates — e2e `war-france` sur kerr-mini ; frégates du combat remises sur le géoïde) ; **W7c–W7d faits** (mission « Guerre Méditerranée » volée entière et gagnée par l'e2e `war-mission` sur kerr-mini ; appontage aux brins compté « posé » ; ailier au départ d'un pont) — **W7 terminé** ; à trancher par Sam : AIM-9X leurré une fois sur deux ; **W8 fait** (W8a : l'A320 du joueur ravitailleur, deux F-35 IA ravitaillés ensemble — e2e `war-tanker` ; W8b : TEXACO un A320 de la flotte, incarnable — e2e `aar` et `war-texaco` sur kerr-mini) ; **W9a fait** (cargo A320 escorté, chasseurs à proie ; canon de l'IA et cadence des leurres corrigés — l'AIM-9X « leurré une fois sur deux » venait de là ; TCAS sans fausses alertes de la flotte — e2e `war-cargo` en cockpit sur kerr-mini) ; Flight Lab combat fait ; W9b (bombardier) non réalisé ; **W10 fait** (théâtre de mission partagé en salle, flotte et incarnation transmises, image tactique typée ; Crew vue Commande : roue, flotte, avion, outils — e2e `war-net` sur kerr-mini ; CI Pages réparée) ; **W11 fait** (éditeur de missions à toutes les options, unités de guerre, six modèles, bibliothèque, import/export ; identifiants d'objectifs gardés à l'édition — e2e `war-editor` sur kerr-mini) ; **W11c fait** (pilote automatique de guerre de l'avion du joueur, « Suivre en spectateur », « Simuler » dans l'éditeur, réalisateur dans le jeu — e2e `war-simulate` 2/2 sur kerr-mini) ; **W11d fait** (outils de l'éditeur : recherche, règle WGS84, accroche aux routes, annuler/refaire, dupliquer, aperçu animé, chronologie, vue du jeu — e2e `war-editor-tools` sur kerr-mini) ; **W12 fait** (campagne de 17 e2e de guerre sur kerr-mini : 21/24 au premier passage, les 3 échecs corrigés et relancés verts) ; **W13b fait** (l'EOTS en thermique : maillages en température dont les avions de ligne et leurs réacteurs, explosions, niveau automatique ; coût mesuré sur kerr-mini 3,3–3,6 ms à 20 Hz + ~1,1 ms de composition) ; **W13a fait** (zoom continu, PT TRK d'un clic, pilotage au glisser, JDAM sur le point, données sur la vidéo — e2e `war-eots-track`, `war-eots-airliner`) ; **W13c fait** (voie TV — l'image principale recadrée — et vignette casque ; e2e `war-eots-tv` sur kerr-mini) ; **aérodromes dans l'EOTS** (pistes en température — e2e `war-eots-airport` sur kerr-mini) ; **W14a–i faits** (dont toutes les pages sous l'en-tête commun ; PCD mesuré à 0,35 ms/image sur kerr-mini) (TOT, SPI partagé, sans souris, EOTS au regard à travers l'avion — e2e `war-assign`, `war-pcd-hotas`) ; **W14a–d** (langage commun du PCD, TRK, défense, SYS — e2e `war-pcd-pro`) ; **W13e fait** (cibles de l'équipe : une sélection universelle, ses actions par TEAM, la roue, la carte tactique, TARS / Crew ; ailiers IA en passe de bombe ; joueurs par la salle — e2e `war-assign`) ; **W13d fait** (pages ATK — carte d'attaque à dix couches, par boutons, roue et TARS —, RWR, DAS, LINK ; TARS / Crew lisent les pages et pressent leurs touches — e2e `war-pcd-pages` sur kerr-mini) ; **suite** : [PLAN-CREW-COCKPIT](docs/PLAN-CREW-COCKPIT.md) (validé, normal) |
 | A320 AAA (26 nov.) | [PLAN-A320-VOL-AAA](docs/PLAN-A320-VOL-AAA.md) — vol mesuré, physique, molettes, roue, assistance, outils, instruments, navigation | **V0 PASS** (vol de ligne complet 20/20), **K1, W1 faits ; W2, G1 en partie** ; I1/I2 commencés ; **N1 fait** (base de navigation, MCDU, ND VOR.D/NDB/WPT) ; **N2 : AIRWAYS, SID, STAR faits** (CIFP, 755 aéroports US) — discontinuités, HOLD, e2e au poste à faire ; **N3 fait en simulation** (profil vertical, T/D, DES sur chemin, DECEL ; ND, F-PLN, PFD) — vol au banc V2 à faire |
@@ -219,6 +219,141 @@ l'état d'une mission ou d'un combat **non sauvé, dit** ; le réseau **« entre
   - `tests/national.test.ts`, `tests/cell-overture.test.ts`, `docs/BH-API.md`, `docs/PLAN-LUXEMBOURG-AAA.md`.
 - **Preuves** : 29/29 tests unitaires (`national`, `ign-canopy`, `cell-overture`, `sources`, `zones`), `bun run check`, `pipeline-inventory --check`. **Non mesuré en e2e** (vérifié par LU-F en fin de jalon).
 - **Suite** : LU-1 (orthophotos ACT 2025 `ortho_latest`, `LUX_FIT`, crédit ACT, cache SW).
+
+### 2026-12-02 23:50 UTC — PV4 fini : cockpit, dogfight au canon, vallée, A320, et les missions en vidéo
+
+- **Contribution** : §19 (vidéos promotionnelles ; l'expérience de combat et de mission) ; [PLAN-VIDEOS-PROMO](docs/PLAN-VIDEOS-PROMO.md)
+  PV4 (« Finis PV4 », « aussi, des missions en vidéo », Sam). Trois défauts du jeu trouvés par les films et réglés.
+- **Changements** :
+  - Nouveaux e2e de film : `promo-cockpit`, `promo-dogfight`, `promo-valley`, `promo-airliner`, `promo-mission`, `promo-editor`.
+  - Directeur : un plan tenu jusqu'à sa coupe anime ses mouvements sur 8 s (`MOVE_SPAN`) ; sujets `bmb:<id>`/`bmb:last` (les bombes,
+    BH-API).
+  - Jeu :
+    - `src/contrails.ts` : une source qui saute (placement, coupe) ferme sa traînée ; avant, un segment de plusieurs kilomètres. Ce
+      n'était pas la cause de la nappe blanche de la mission (revenue au run 4) : elle reste ouverte (PROBLEMES).
+    - `src/ui/missioneditor.ts` : une mission chargée juste après l'ouverture renvoyait la carte sur l'avion.
+    - `src/game/combat.ts` : le JSM piquait dans la mer.
+    - `src/controller/computer.ts` : le JSM n'a plus de fumée de moteur-fusée.
+  - PROBLEMES : l'EOTS gris (ouvert) ; l'appontage cabré, une fois sur trois (ouvert).
+- **Preuve** : e2e réussis en 720p24 ×0,5, planches lues :
+  - kerr-mini : formation run 3, A320 run 3, mission runs 3 et 4 ;
+  - ce Mac : cockpit run 2, éditeur run 4, dogfight runs 8 et 9 (tir à 0,14° puis 0,19°, abattu 0,5 s après la détente) ;
+  - vallée runs 2 et 4 sur kerr-mini (au run 4, la grue animée et le passage vu d'en haut).
+
+  Les tests unitaires couvrent la traînée coupée au saut (témoin : il échoue sans la règle) et `MOVE_SPAN` (avec témoin).
+- **Limites** :
+  - Mission run 4 réussie, mais la nappe blanche de la finale est toujours là ; run 5 sur kerr-mini avec la vitesse de chaque
+    traînée journalisée, pour savoir si les fumées des unités au sol suivent le jet.
+  - Le disque de kerr-mini était plein (3,4 Go) : écran blanc au run 3 de la vallée ; 577 runs supprimés de `kerr-runner` (Sam).
+    Sur ce Mac, 32 Go libérés dans `remote-results` (images PNG des films, runs du 10 au 19 novembre non cités). `remote.ts` ne
+    purge pas les runs : à surveiller.
+  - Coûts non mesurés (films de test, les données non attendues).
+- **Prochaine étape** : PV5, la bande-annonce (titres à demander à Sam), puis les rendus 1080p24.
+
+### 2026-12-02 22:20 UTC — PV4 : le combat et la formation rejoués
+
+- **Contribution** : PV4-1 et PV4-3 ([PLAN-VIDEOS-PROMO](docs/PLAN-VIDEOS-PROMO.md)).
+- **Changements** :
+  - `tests/e2e/promo-combat.e2e.test.ts` : la vue du missile dans l'axe de sa vitesse (Sam) passe à côté du bandit une image avant
+    l'impact. Au run 9, l'œil traversait la cellule à l'image 443.
+  - `promo-formation` : la dislocation est filmée de près (26 m, retard 0,15 s, 4 s).
+  - Planche `docs/progress/videos-promo/pv4-missile-axe.jpg`. PROBLEMES : une traînée vue de près fait une nappe à bords nets.
+- **Preuve** : e2e kerr-mini réussis, combat runs 9 et 10, formation run 1. Images lues sur les planches. Gardes e2e 30/30.
+- **Limites** : formation run 2 en cours. La nappe de la traînée n'est pas corrigée. Coûts non mesurés.
+
+### 2026-12-02 22:03 UTC — Vidéos promo PV4 : six clips de jeu de chasse, et l'abattage d'un avion rendu lisible
+
+- **Contribution** : §19 (vidéos promotionnelles ; l'expérience de combat : un avion abattu se voit) ; [PLAN-VIDEOS-PROMO](docs/PLAN-VIDEOS-PROMO.md)
+  PV4 ; §7 (une responsabilité commune : la fumée des épaves placée par la même projection que les missiles et les traînées de l'IA).
+- **Changements** :
+  - réalisateur (`tests/e2e/lib/director.ts`) : plus d'attente des données dans les films de test (Sam ; `PROMO_WAIT=1` ou
+    `PROMO_FULL=1` attendent), ce qui manque noté (`dataWaits[].skipped`) ; vitesse du sujet prise au jeu (`film.subject("self").v`) ;
+    pointeur coupé pendant le film (l'étiquette « F-35B click: target » apparaissait) ;
+  - clips (`tests/e2e/promo-*.e2e.test.ts`) : combat, porte-avions, formation, vol bas, piste, ponts. Grammaire du réalisateur du
+    jeu : poursuites inclinées, téléobjectifs, virage à 75° dès le décollage, train rentré à la montée positive, tonneau de victoire,
+    vue du missile dans l'axe de sa vitesse ses 2 dernières secondes ;
+  - **abattage** :
+    - `game/combat.ts` : épave freinée (vitesse limite 120 m/s), point et vitesse de l'explosion gardés ; détonation au point le plus
+      proche ; dans ses 0,2 dernières secondes, un impact déjà sûr vise la cellule ;
+    - `controller/combat.ts combatGlares` : boule de feu et feu de l'épave ;
+    - `controller/computer.ts` : fumée noire, débris, colonne, placés par `earthOf` ;
+    - `contrails.ts view` : budget partagé entre les traînées ;
+    - `ui/hud/symbology.ts` : flash plein écran seulement pour une explosion proche ;
+  - `system/earth-tiles.ts`, `scenery.ts` : `pendingWhy()` détaillé (diagnostic des attentes) ; `main.ts` : `filmSubjects`, roulis de
+    `filmEye`, épave suivie comme sujet pendant sa chute ;
+  - docs : GRAPHICS-PIPELINE (« Un avion abattu »), BH-API, E2E-CATALOGUE, PROBLEMES-A-REGLER (sept entrées), plan.
+- **Preuve** :
+  - unitaires `combat` 11/11 (dont l'épave d'un chasseur freinée, l'explosion à moins de 3 m du centre de la cible), `contrails` 7/7
+    (une traînée née en dernier dessinée ; témoin positif : 0 segment de fumée avec l'ancien code), `director-promo` et gardes e2e
+    38/38 ; tsc, Biome, `pipeline-inventory --check` ;
+  - e2e 720p24 à 0,5 réussis :
+    - porte-avions (kerr-mini, run 7 : brin accroché à 27 s) ;
+    - piste (kerr-mini, run 6) ;
+    - vol bas (kerr-mini, run 5 : 26–30 m à 267 m/s) ;
+    - ponts (ce Mac, run 6 : 540 m sous un tablier à 625 m, Normandie à 25 m) ;
+    - combat (kerr-mini, run 8, jugé bon visuellement par Sam : la sonde compte jusqu'à 480 segments de fumée noire au rendu) ;
+  - planches `docs/progress/videos-promo/pv4-*.jpg`.
+- **Limites** :
+  - la boule de feu est un reflet de lampe (disque lisse), pas un volume ;
+  - coût des effets d'abattage et du partage du budget **non mesuré** ;
+  - formation et combat run 9 en cours au moment d'écrire ;
+  - défauts du jeu vus et notés, non corrigés : haubans en pointillés, taches flottantes sous Millau, arbres flottants à Hyères,
+    scène proche au large jamais prête, piste 05 de Hyères nivelée trop haut sur le mini ;
+  - aucun rendu 1080p à l'échelle 1.
+- **Prochaine étape** : PV4-5 (cockpit et instruments), puis PV5 (bande-annonce ; titres à demander à Sam), puis les rendus 1080p.
+
+### 2026-12-02 18:45 UTC — Vidéos promo PV3 : le son du jeu dans le film, enregistré image par image ; la voltige du F-35
+
+- **Contribution** : §19 (vidéos promotionnelles, son du jeu seulement : moteurs, vent) ; [PLAN-VIDEOS-PROMO](docs/PLAN-VIDEOS-PROMO.md) PV3.
+- **Changements** :
+  - nouveau `src/audio/film-sound.ts` : `FilmTape` (les appels au moteur de son notés par image capturée ; bips, voix, alarmes, musique
+    exclus), `renderTape` (rejeu sur un `OfflineAudioContext` suspendu à chaque image), `wavOf`, `levelOf` ;
+  - `src/audio/engine.ts` : `SoundEngine({ offline })`, `tape`, `ready()` ; les appels notés à la source ;
+  - `src/automation.ts` : `film.start({ audio })`, `frame({ take })`, `audio()`, `audioPart()`, `state().taped` ;
+  - `src/main.ts` : la fenêtre de la bande à chaque passage, le son au pas du film ;
+  - `src/system/earth-tiles.ts` `pendingWhy()` (diagnostic des tuiles attendues), `earth-pages.ts` `list()` ;
+  - `tests/e2e/lib/director.ts` : pré-roulage sans son, WAV lu et mixé en AAC ; après un abandon des données, les images suivantes du
+    plan n'attendent plus que 3 s pour les mêmes données (le run 1 attendait 60 s à chaque image : « très lent, voire bloqué ») ;
+  - nouvel e2e `tests/e2e/promo-voltige.e2e.test.ts`, unitaire `tests/film-sound.test.ts` ; BH-API, E2E-CATALOGUE, PROBLEMES-A-REGLER.
+- **Preuve** :
+  - unitaires `film-sound` 3/3, `director-promo` 4/4 ; tsc, Biome ;
+  - e2e `promo-voltige` réussi sur kerr-mini (720p24 à 0,5, run 20261202-193356) : 624 images, 283 ms par image en médiane ; son de
+    26,00 s, 624 images enregistrées, RMS −23,7 dBFS, crête −6,5 dBFS, piste audio présente dans le MP4 ; les trois figures volées
+    (renversement à 7,0–7,2 g sous postcombustion) ; aucune donnée abandonnée ;
+  - planche `docs/progress/videos-promo/pv3-voltige-f35.jpg`.
+- **Limites** :
+  - les nappes de vapeur des ailes ressemblent à des dalles qui traînent : notées dans [PROBLEMES-A-REGLER](docs/PROBLEMES-A-REGLER.md),
+    à améliorer (Sam) ;
+  - la cause des 8 tuiles jamais arrivées au run 1 n'est pas établie (arrivées au run 2) ; elles seront nommées au prochain abandon ;
+  - aucun rendu en 1080p à l'échelle 1 pour PV3 ; aucune incidence sur le rendu temps réel (outil de film seulement).
+- **Prochaine étape** : PV4, les clips par thème.
+
+### 2026-12-02 18:07 UTC — Vidéos promo PV2 : l'avion et un lieu cadrés ensemble (Golden Gate), une manœuvre sur l'horloge du film
+
+- **Contribution** : §19 (vidéos promotionnelles : « vue de l'avion + un point d'intérêt », demande de Sam) ;
+  [PLAN-VIDEOS-PROMO](docs/PLAN-VIDEOS-PROMO.md) PV2.
+- **Changements** (outil e2e seulement, aucun code du jeu) : `tests/e2e/lib/director.ts`
+  - le plan `poi` (`poiEye`, `framePair`), où l'avion est le sujet : s'il est trop loin du lieu pour le champ maximal, la visée revient
+    vers lui ; noté dans `cuts.json › craftFirst` ;
+  - le trépied `with`, qui cadre un lieu avec l'avion depuis un point fixe ;
+  - `when(t, js, label)`, une action à l'image près sur l'horloge du film.
+
+  Nouvel e2e `tests/e2e/promo-poi.e2e.test.ts` : un F-35 vers le Golden Gate à l'heure dorée, en trois plans, avec un virage à droite
+  au-dessus du pont. La sonde des couches `PROMO_PROBE_LAYERS=1` y est intégrée. Le gel du jet pendant le chargement est ajouté à
+  `promo-engine`.
+- **Preuve** :
+  - unitaire `director-promo` 4/4 ;
+  - e2e `promo-poi` réussi sur kerr-mini (720p24 à 0,5) : 360 images, 295 ms par image en médiane, aucune image noire ni donnée
+    abandonnée ; le jet en vol tout le film, relevé chaque seconde ;
+  - planche `docs/progress/videos-promo/pv2-golden-gate.jpg`.
+- **Retiré** : faire avancer l'horloge du décor (voitures) au pas du film fait flotter des points gris au-dessus des collines
+  lointaines ; le changement est retiré.
+- **Limites** :
+  - des dalles sombres flottent sous le tablier, vues du trépied ; elles sont notées, avec le défaut des points gris, dans
+    [PROBLEMES-A-REGLER](docs/PROBLEMES-A-REGLER.md), et Sam les traitera plus tard ;
+  - Millau n'est pas filmé (reporté au clip « ponts » de PV4) ;
+  - aucun rendu en 1080p à l'échelle 1 pour PV2.
+- **Prochaine étape** : PV3, le son (seulement les moteurs et le vent).
 
 ### 2026-12-02 17:11 UTC — Vidéos promo PV1 : programme de plans, orbite calculée, trépied ; la vue spectateur auditée
 

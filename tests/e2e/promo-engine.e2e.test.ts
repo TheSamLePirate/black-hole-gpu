@@ -50,7 +50,7 @@ describe.skipIf(!E2E)("the promo films' engine — frame by frame, raster ×1, e
     );
     await app.waitFor(`__bh.fleet.active === "f35"`, 30_000);
     await app.js(
-      `(() => { __bh.game.flyAt(${AT.lat}, ${AT.lon}, ${AT.agl}, ${AT.hdg}, ${AT.spd}); for (let i = 0; i < 10; i++) __bh.step(1 / 30); __bh.camera.apSet({ ap: true, athr: true, alt: ${AT.agl + 1100}, hdg: (${AT.hdg} * Math.PI) / 180, spd: ${AT.spd} }); return 1; })()`,
+      `(() => { __bh.game.flyAt(${AT.lat}, ${AT.lon}, ${AT.agl}, ${AT.hdg}, ${AT.spd}); for (let i = 0; i < 10; i++) __bh.step(1 / 30); __bh.camera.apSet({ ap: true, athr: true, alt: ${AT.agl + 1100}, hdg: (${AT.hdg} * Math.PI) / 180, spd: ${AT.spd} }); __bh.freeze(true); return 1; })()`,
     );
     await app.settled(60_000);
     await app.stepDone(`${AT.lat}, ${AT.lon} · ${AT.agl} m sol`);
