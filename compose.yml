@@ -22,8 +22,8 @@ services:
   lux-pack:
     image: alpine:3.20
     environment:
-      - LUX_PACK_URL=https://github.com/TheSamLePirate/black-hole-gpu/releases/download/lux-pack-da37f5db/lux-pack-da37f5db.tar.gz
-      - LUX_PACK_SHA256=cd594bca0443249acb37b28bec6a7fc2f3e931ddfe3e7fb366918b199d4deb78
+      - LUX_PACK_URL=https://github.com/TheSamLePirate/black-hole-gpu/releases/download/lux-pack-cd6d38c8/lux-pack-cd6d38c8.tar.gz
+      - LUX_PACK_SHA256=07bccff37d7ea652997534f4029ae24f53af903fa3fd4da7eb49e4bc6cd0e770
     volumes:
       - lux-data:/lux
     command:
@@ -49,7 +49,7 @@ services:
     restart: "on-failure:5"
 # rooms-begin
   rooms:
-    image: ghcr.io/thesamlepirate/black-hole-gpu:rooms-11580c4-71.1
+    image: ghcr.io/thesamlepirate/black-hole-gpu:rooms-b3a8735-72.1
     ports:
       - "3001:3001"
     volumes:
@@ -72,7 +72,7 @@ services:
     restart: unless-stopped
   # Wisp v1 WebSocket-to-TCP relay for the embedded Linux OBC (wss://code.samlepirate.org → host:3002, docs/DEPLOY.md)
   wisp:
-    image: ghcr.io/thesamlepirate/black-hole-gpu:rooms-11580c4-71.1
+    image: ghcr.io/thesamlepirate/black-hole-gpu:rooms-b3a8735-72.1
     command: ["bun", "server/wisp-main.ts"]
     ports:
       - "3002:3002"
@@ -100,7 +100,7 @@ services:
   # Mercury's MESSENGER 665 m and Ceres's Dawn HAMO 137 m (0.5 GB each, ~0.3 GB of tiles); then it exits (a later start only
   # checks them)
   moon-tiles:
-    image: ghcr.io/thesamlepirate/black-hole-gpu:rooms-11580c4-71.1
+    image: ghcr.io/thesamlepirate/black-hole-gpu:rooms-b3a8735-72.1
     command: ["sh", "-c", "bun server/moon-build.ts --body moon --out /moon/lola && bun server/moon-build.ts --body mars --out /moon/mars && bun server/moon-build.ts --body mercury --out /moon/mercury && bun server/moon-build.ts --body ceres --out /moon/ceres"]
     volumes:
       - moon-data:/moon
