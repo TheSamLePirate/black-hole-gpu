@@ -22,7 +22,7 @@ import {
   zoneTouchesSea,
 } from "./system/zones";
 import { BUILDING_CELL_BYTES_EST, BUILDING_CELL_SECONDS_EST } from "./system/building-cells";
-import { initLuxManifest } from "./system/lux-manifest";
+import { initLuxManifest, isLuxManifestLoaded } from "./system/lux-manifest";
 import { FOREST_CELL_BYTES_EST, FOREST_CELL_SECONDS_EST } from "./system/forest-cells";
 import { MESH_CELL_BYTES_EST, MESH_CELL_SECONDS_EST } from "./system/mesh-cells";
 import { STREET_CELL_BYTES_EST, STREET_CELL_SECONDS_EST } from "./system/street-cells";
@@ -293,7 +293,15 @@ export function createZones(o: {
       };
     },
     async add({ name, lat, lon, radiusKm, profile, coreKm, corridor }) {
-      await initLuxManifest();
+      const isLuxZone = zoneSchemaFor(lat, lon, radiusKm * 1000) > 2;
+      if (isLuxZone) {
+        await initLuxManifest(undefined, true);
+        if (!isLuxManifestLoaded()) {
+          throw new Error("Luxembourg data manifest unavailable — retry when online so Lux cells are included in the zone");
+        }
+      } else {
+        void initLuxManifest();
+      }
       try {
         await navigator.storage?.persist?.();
       } catch {

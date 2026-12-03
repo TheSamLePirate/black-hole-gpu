@@ -464,6 +464,9 @@
   },
   "structures": {},
   "airportNets": {
-    "ELLX": "airportnet-ELLX-199565fc.json"
+    "ELLX": {
+      "file": "airportnet-ELLX-199565fc.json",
+      "cells": ["16948/11165", "16949/11165", "16949/11166", "16950/11164", "16950/11165"]
+    }
   }
 }
