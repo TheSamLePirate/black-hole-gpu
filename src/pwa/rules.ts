@@ -94,6 +94,21 @@ export function classify(url: string, scope: string, method = "GET", dirs: reado
   return "pass";
 }
 
+/** Offline fallback order for `networkFirst` requests (Point B, counter-review #2):
+ *  `/data/lux/manifest.json` is stored in ZONE_CACHE beside the zone's content-hashed cells so a new app BUILD
+ *  (which deletes the old SHELL cache) still serves the matching manifest from ZONE_CACHE offline. */
+export function networkFirstOfflineOrder(url: string): "zone-then-shell" | "shell" {
+  try {
+    const u = new URL(url);
+    if (u.pathname === "/data/lux/manifest.json" || u.pathname.endsWith("/data/lux/manifest.json")) {
+      return "zone-then-shell";
+    }
+  } catch {
+    /* invalid URL -> shell */
+  }
+  return "shell";
+}
+
 /** The app's own page — its scope's root or index.html, whatever the query —: what an offline navigation
  *  falls back on (not a page of docs/, nor another app's). */
 export function isAppPage(url: string, scope: string): boolean {

@@ -15,6 +15,7 @@ import {
   isAppPage,
   isLegacyShell,
   isOwnShellCache,
+  networkFirstOfflineOrder,
   ownsLegacyShell,
   SHELL_CACHE,
   TILE_BUDGET,
@@ -76,9 +77,14 @@ test("a request's kind: hashed assets, the shell, the tiles, the elements, the r
   ).toBe("tile");
   expect(classify("https://samlepirate.org/data/lux/trees/16944-11194-a1b2c3d4.kfc", SITE)).toBe("tile");
   expect(classify("https://samlepirate.org/data/lux/airportnet-ELLX-199565fc.json", SITE)).toBe("tile");
-  // Blocker #2: runtime manifest must be network-first ("elements"), never cache-first ("tile")
+  // Blocker #2 & Counter-review #2 Point B: runtime manifest is network-first ("elements") online,
+  // and falls back to ZONE_CACHE before SHELL offline so a new app BUILD still reads the zone's manifest
   expect(classify("https://samlepirate.org/data/lux/manifest.json", SITE)).toBe("elements");
   expect(classify(`${SITE}data/lux/manifest.json`, SITE)).toBe("elements");
+  expect(networkFirstOfflineOrder("https://samlepirate.org/data/lux/manifest.json")).toBe("zone-then-shell");
+  expect(networkFirstOfflineOrder(`${SITE}data/lux/manifest.json`)).toBe("zone-then-shell");
+  expect(networkFirstOfflineOrder(`${SITE}version.json`)).toBe("shell");
+  expect(networkFirstOfflineOrder("https://celestrak.org/NORAD/elements/gp.php?CATNR=25544&FORMAT=json")).toBe("shell");
   expect(tileKind("https://samlepirate.org/data/lux/airportnet-ELLX-199565fc.json")).toBe("runways");
   expect(classify("https://celestrak.org/NORAD/elements/gp.php?CATNR=25544&FORMAT=json", SITE)).toBe("elements");
   expect(classify("https://openrouter.ai/api/v1/chat/completions", SITE)).toBe("pass");

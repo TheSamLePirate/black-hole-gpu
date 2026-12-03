@@ -4,10 +4,8 @@
 // Rules (docs/ASSETS.md D13): every file is named by its content hash, immutable forever, served with CORS `*`
 // and `Cache-Control: public, max-age=31536000, immutable`; missing cells return null and fall back cleanly
 // to live COG canopy (LU-3) and Overture buildings.
-// The runtime manifest is fetched from `${luxDataBase()}/manifest.json` at startup (bundled manifest is fallback
-// only) so the client never 404s on cells absent from the server.
-
-import bundledManifest from "../../assets/lux/manifest.json";
+// The runtime manifest is fetched from `${luxDataBase()}/manifest.json` at startup (network-first online,
+// ZONE_CACHE -> SHELL offline) so the JS bundle never embeds the national cell list (~447 KB for ~2,400 cells).
 
 export type LuxCellKind = "trees" | "buildings" | "meshes" | "structures";
 
@@ -35,8 +33,24 @@ export interface LuxManifest {
 
 export const LUX_DATA_BASE_DEFAULT = "https://samlepirate.org/data/lux";
 
+/** Empty in-bundle fallback: zero cells bundled in JS; runtime always fetches `${luxDataBase()}/manifest.json`. */
+export const EMPTY_LUX_MANIFEST: LuxManifest = {
+  version: 1,
+  base: LUX_DATA_BASE_DEFAULT,
+  trees: {},
+  buildings: {},
+  meshes: {},
+  structures: {},
+  airportNets: {},
+};
+
+/** z 15 cell coordinates of Luxembourg airports that ship a published ground network in `manifest.airportNets`. */
+export const LUX_AIRPORT_CELLS: Record<string, { x: number; y: number }> = {
+  ELLX: { x: 16949, y: 11165 },
+};
+
 let customBase: string | null = null;
-let activeManifest: LuxManifest = bundledManifest as LuxManifest;
+let activeManifest: LuxManifest = EMPTY_LUX_MANIFEST;
 let manifestLoadP: Promise<LuxManifest> | null = null;
 
 /** Override the data host base URL (e.g. local dev server or e2e fixture server). */
@@ -124,14 +138,23 @@ export async function fetchLuxCell(
   }
 }
 
-/** All content-addressed URLs in the manifest within a set of z 15 cell keys (for offline zones — LU-7). */
+/** All content-addressed URLs in the manifest within a set of z 15 cell keys (for offline zones — LU-7).
+ *  Includes the airport ground network (`airportnet-ELLX-<hash>.json`) when the zone covers ELLX, plus `manifest.json`
+ *  so the Service Worker can serve the matching manifest from ZONE_CACHE offline even after a new app BUILD clears SHELL. */
 export function luxZoneCellUrls(cells: readonly { x: number; y: number }[], manifest = activeManifest, base = luxDataBase()): string[] {
   const out: string[] = [];
+  const cellSet = new Set<string>();
   for (const { x, y } of cells) {
+    cellSet.add(`${x}/${y}`);
     for (const kind of ["trees", "buildings", "meshes", "structures"] as const) {
       const u = luxCellUrl(kind, x, y, manifest, base);
       if (u) out.push(u);
     }
+  }
+  for (const [icao, c] of Object.entries(LUX_AIRPORT_CELLS)) {
+    if (!cellSet.has(`${c.x}/${c.y}`)) continue;
+    const netUrl = luxAirportNetUrl(icao, manifest, base);
+    if (netUrl) out.push(netUrl);
   }
   if (out.length > 0) {
     out.push(`${base.replace(/\/+$/, "")}/manifest.json`);

@@ -28,6 +28,7 @@ import {
   isLegacyShell,
   isOwnShellCache,
   lidarTwinOf,
+  networkFirstOfflineOrder,
   ownsLegacyShell,
   SHELL_CACHE,
   TILE_CACHE,
@@ -572,6 +573,13 @@ async function networkFirst(request: Request, name: string): Promise<Response> {
     }
     return withCoiHeaders(request, res);
   } catch (e) {
+    if (networkFirstOfflineOrder(request.url) === "zone-then-shell" && (await anyZoneTiles())) {
+      const zoned = await (await zoneCache()).match(request);
+      if (zoned) {
+        serving(request.url, "zone");
+        return (await serve(zoned, ["x-kerr-zone", "1"])) ?? zoned;
+      }
+    }
     const hit =
       (await cache.match(request)) ?? (request.mode === "navigate" && isAppPage(request.url, ROOT) ? await cache.match(ROOT) : undefined);
     if (hit) return withCoiHeaders(request, hit);

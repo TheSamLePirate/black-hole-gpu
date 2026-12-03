@@ -22,6 +22,7 @@ import {
   zoneTouchesSea,
 } from "./system/zones";
 import { BUILDING_CELL_BYTES_EST, BUILDING_CELL_SECONDS_EST } from "./system/building-cells";
+import { initLuxManifest } from "./system/lux-manifest";
 import { FOREST_CELL_BYTES_EST, FOREST_CELL_SECONDS_EST } from "./system/forest-cells";
 import { MESH_CELL_BYTES_EST, MESH_CELL_SECONDS_EST } from "./system/mesh-cells";
 import { STREET_CELL_BYTES_EST, STREET_CELL_SECONDS_EST } from "./system/street-cells";
@@ -249,6 +250,7 @@ export function createZones(o: {
   }
   // (a download a reload cut short: taken up again)
   void (async () => {
+    await initLuxManifest();
     for (const z of await zones()) if (z.state === "downloading") queue.push(z.id);
     void run();
   })();
@@ -291,6 +293,7 @@ export function createZones(o: {
       };
     },
     async add({ name, lat, lon, radiusKm, profile, coreKm, corridor }) {
+      await initLuxManifest();
       try {
         await navigator.storage?.persist?.();
       } catch {

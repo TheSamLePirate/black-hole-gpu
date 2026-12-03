@@ -313,21 +313,34 @@ describe.skipIf(!E2E)("Luxembourg AAA (LU-F + LU-8 winter + F11 offline + perf)"
         await Bun.sleep(2000);
       }
 
-      // Clear automatic LRU tile cache so ONLY the downloaded offline zone can answer
+      // Clear automatic LRU tile cache AND evict /data/lux/manifest.json from all SHELL caches (simulating a new app BUILD)
+      // so ONLY the downloaded offline zone (ZONE_CACHE) can serve manifest.json and the Lux cells offline (Point B)
       await app.js(`__bh.pwa.clearTiles()`);
+      await app.js(`(async () => {
+        for (const name of await caches.keys()) {
+          if (!name.startsWith("kerr-shell:")) continue;
+          const c = await caches.open(name);
+          for (const req of await c.keys()) {
+            if (req.url.includes("/data/lux/manifest.json")) await c.delete(req);
+          }
+        }
+        return 1;
+      })()`);
       await app.cdp.send("Page.addScriptToEvaluateOnNewDocument", {
         source: `(() => {
           const hosts = ["s3.amazonaws.com", "gibs.earthdata.nasa.gov", "tiles.maps.eox.at", "wmts.geoportail.lu", "3dtiles.geoportail.lu", "samlepirate.org", "/data/lux/"];
           const f = window.fetch.bind(window);
-          window.__f11 = { zone: 0, other: 0, failed: 0, others: [] };
+          window.__f11 = { zone: 0, luxZone: 0, other: 0, failed: 0, others: [] };
           window.fetch = async (input, init) => {
             const url = String(input instanceof Request ? input.url : input);
             const tracked = hosts.some((h) => url.includes(h));
             try {
               const r = await f(input, init);
               if (tracked) {
-                if (r.headers.get("x-kerr-zone") === "1") window.__f11.zone++;
-                else {
+                if (r.headers.get("x-kerr-zone") === "1") {
+                  window.__f11.zone++;
+                  if (url.includes("/data/lux/")) window.__f11.luxZone++;
+                } else {
                   window.__f11.other++;
                   if (window.__f11.others.length < 10) window.__f11.others.push(r.status + " " + url.slice(0, 180));
                 }
@@ -353,37 +366,62 @@ describe.skipIf(!E2E)("Luxembourg AAA (LU-F + LU-8 winter + F11 offline + perf)"
       );
       await app.waitFor(`__bh.fleet.active === "f35"`, 60_000);
       // Wait for Artemis's out-of-zone startup fetches to finish failing before jumping into the downloaded Luxembourg zone,
-      // then reset the counter (same pattern as zones-scenery.e2e.test.ts)
+      // then reset the counter & snapshot SW served stats (same pattern as zones-scenery.e2e.test.ts)
       await app.waitOptional(`__bh.renderer.earthTiles.pending === 0 && __bh.renderer.earthTiles.orthoPending === 0`, 15_000);
-      await app.js(`(() => { window.__f11 = { zone: 0, other: 0, failed: 0, others: [] }; return 1; })()`);
+      const swBefore = await app.js<{ zone: number; lru: number; network: number }>(`(async () => (await __bh.pwa.stats()).served)()`);
+      await app.js(`(() => { window.__f11 = { zone: 0, luxZone: 0, other: 0, failed: 0, others: [] }; return 1; })()`);
       await app.js(
         `(() => { __bh.game.setDate("2026-07-10T10:30:00Z"); __bh.freeze(false); __bh.game.flyAt(49.6085, 6.1300, 260, 22, 100); __bh.freeze(true); __bh.settings.shipMount = "chase"; return 1; })()`,
       );
       await app.waitFor(`__bh.renderer.earthTiles.nationalAt === "lux"`, 30_000);
       await app.waitOptional(`__bh.renderer.earthTiles.pending === 0 && __bh.renderer.earthTiles.orthoPending === 0`, 30_000);
       await app.waitFor(`__bh.renderer.earthTiles.orthoPending === 0 && __bh.renderer.earthTiles.finest >= 15`, 30_000);
+      await app.waitOptional(`(__bh.renderer.earthScenery.stats().buildings ?? 0) > 0`, 30_000);
       await app.settled(20_000);
       await snap("luf-luxembourg-ville-offline.png");
 
+      // Verify manifest.json itself is served from ZONE_CACHE (x-kerr-zone === "1") even after SHELL eviction
+      const manifestCheck = await app.js<{ ok: boolean; fromZone: boolean; cells: number }>(`(async () => {
+        const r = await fetch(location.origin + "/data/lux/manifest.json");
+        const j = r.ok ? await r.json() : null;
+        return { ok: r.ok, fromZone: r.headers.get("x-kerr-zone") === "1", cells: Object.keys(j?.buildings ?? {}).length };
+      })()`);
+      const swAfter = await app.js<{ zone: number; lru: number; network: number }>(`(async () => (await __bh.pwa.stats()).served)()`);
+      const swDelta = {
+        zone: swAfter.zone - swBefore.zone,
+        lru: swAfter.lru - swBefore.lru,
+        network: swAfter.network - swBefore.network,
+      };
       const f11 = await app.js<{
         zone: number;
+        luxZone: number;
         other: number;
         failed: number;
         others: string[];
         oldTownMsl: number;
         finest: number;
         orthoFinest: number;
+        buildings: number;
       }>(`(() => ({
         ...window.__f11,
         oldTownMsl: +(__bh.sys.groundAt(${OLD_TOWN.lat}, ${OLD_TOWN.lon}) - __bh.sys.geoid(${OLD_TOWN.lat}, ${OLD_TOWN.lon})).toFixed(1),
         finest: __bh.renderer.earthTiles.finest,
         orthoFinest: __bh.renderer.earthTiles.orthoFinest,
+        buildings: __bh.renderer.earthScenery.stats().buildings ?? 0,
       }))()`);
-      console.log("  F11 real offline result:", JSON.stringify(f11));
+      console.log("  F11 real offline result:", JSON.stringify({ ...f11, manifestCheck, swDelta }));
+      expect(manifestCheck.ok).toBe(true);
+      expect(manifestCheck.fromZone).toBe(true);
+      expect(manifestCheck.cells).toBeGreaterThan(0);
       expect(f11.zone).toBeGreaterThan(0);
+      expect(f11.luxZone).toBeGreaterThan(0);
+      expect(f11.other).toBe(0);
       expect(f11.failed).toBe(0);
       expect(f11.oldTownMsl).toBeGreaterThan(220);
-      await app.stepDone(`F11 réel OK (${f11.zone} x-kerr-zone, 0 échec)`);
+      expect(f11.buildings).toBeGreaterThan(0);
+      expect(swDelta.zone).toBeGreaterThan(0);
+      expect(swDelta.network).toBe(0);
+      await app.stepDone(`F11 réel OK (${f11.zone} x-kerr-zone, ${f11.luxZone} /data/lux/, ${f11.buildings} bât., 0 échec)`);
     } finally {
       await app.offline(false).catch(() => {});
       if (zoneId) await app.js(`__bh.pwa.zones.remove(${JSON.stringify(zoneId)})`).catch(() => {});
