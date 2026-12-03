@@ -85,6 +85,26 @@ l'état d'une mission ou d'un combat **non sauvé, dit** ; le réseau **« entre
 
 ## Journal
 
+### 2026-12-03 18:22 UTC — Le pont Adolphe contre des photos géoréférencées (e2e local) : pose retrouvée, pont générique
+
+- **Contribution** : la comparaison au réel étendue à un monument (§19, qualité effective). La méthode du Grund devient une bibliothèque
+  d'e2e, `tests/e2e/lib/photo-refs.ts` (`remakePhoto`, `vfov43` avec recadrage). Elle sert à `luxembourg-grund-refs` (refactorisé,
+  **non relancé depuis**) et au nouveau `tests/e2e/luxembourg-adolphe-refs.e2e.test.ts` (catalogue). Deux photos Commons prises
+  dans le parc de la Pétrusse : C (CAPTAIN RAJU, 2019, 29 mm) et D (Yuliia Koval, 2026, 14 mm recadré ; recadrage estimé à 0,905).
+  Toutes deux sous CC BY-SA 4.0, crédits dans `docs/progress/luxembourg/refs/CREDITS.md`, captures du jeu `c-/d-…-game.jpg`.
+- **Résultat (observé, M1 Max headless, pack national local)** : **2/2 verts** en 101 s. Le point de vue est le GPS même (0 m) ; le
+  sol LiDAR est à 286,8 / 287,7 m pour une altitude GPS de 282,2 / 286,6 m. Le champ demandé est tenu (48,2° / 80°), la scène était
+  déjà stable au moment de la vérification (attente de 0 s), `nationalAt` vaut lux, 19 042 bâtiments.
+- **Écarts vus (regardés, non mesurés)** : le pont du catalogue (`bridge-catalogue.ts` « pont-adolphe ») n'a qu'une arche de
+  84,65 m sur des piles pleines. Lui manquent la petite arche nord (à gauche sur les deux photos), les arcades au-dessus des piles, la
+  balustrade, le parement de granit et la passerelle cyclable suspendue (2018). Les grands feuillus qui masquent les piles sont
+  absents. La tour de la Spuerkeess et les flèches de la cathédrale ne se reconnaissent pas : les bâtiments restent des volumes. La
+  météo n'est pas rejouée (photos par temps couvert, jeu par ciel clair). Sur la capture D, le bandeau affiche encore « Relief · 175
+  tiles » alors que la sonde voyait `earthTiles.pending = 0` : non expliqué.
+- **Non fait** : aucune mesure de coût (les chiffres GPU affichés viennent des réglages de capture), pas de passage sur kerr-mini,
+  pas de `check-wgsl` (aucun shader touché). **Prochaine étape possible** : enrichir le modèle du pont (arches latérales, arcades,
+  balustrade), en jugeant avec ces deux photos.
+
 ### 2026-12-03 18:01 UTC — Le Grund contre des photos géoréférencées (e2e local) : A retrouvée, B rouge
 
 - **Contribution** : une méthode de comparaison au réel pour le sol du Luxembourg (§19, qualité effective) —
