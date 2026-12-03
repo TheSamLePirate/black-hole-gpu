@@ -208,6 +208,7 @@ const OFFSET_CHUNK = 32;
 
 export class CogReader {
   ifds: CogIfd[] = [];
+  private le = true;
   private initP: Promise<boolean> | null = null;
   private offsetCache = new Map<string, Promise<ArrayBuffer>>();
   private tileCache = new Map<string, Promise<Float32Array | null>>();
@@ -248,13 +249,14 @@ export class CogReader {
     }
   }
 
-  init(signal?: AbortSignal): Promise<boolean> {
+  init(_signal?: AbortSignal): Promise<boolean> {
     if (this.initP) return this.initP;
     this.initP = (async () => {
       try {
-        const buf = await this.fetchSlice(0, 32767, signal);
+        const buf = await this.fetchSlice(0, 32767);
         const dv = new DataView(buf);
         const le = dv.getUint16(0, false) === 0x4949;
+        this.le = le;
         const ver = dv.getUint16(2, le);
         if (ver !== 43) return false; // BigTIFF only
         let ifdOff = Number(dv.getBigUint64(8, le));
@@ -383,10 +385,10 @@ export class CogReader {
     const readAt = (buf: ArrayBuffer, idx: number, elemSize: number) => {
       const dv = new DataView(buf);
       return elemSize === 2
-        ? dv.getUint16(idx * 2, true)
+        ? dv.getUint16(idx * 2, this.le)
         : elemSize === 4
-          ? dv.getUint32(idx * 4, true)
-          : Number(dv.getBigUint64(idx * 8, true));
+          ? dv.getUint32(idx * 4, this.le)
+          : Number(dv.getBigUint64(idx * 8, this.le));
     };
     const [offs, cnts] = await Promise.all([getChunk("o", ifd.offsetsOff, ifd.offsetsSize), getChunk("c", ifd.countsOff, ifd.countsSize)]);
     return [readAt(offs, tileIdx - i0, ifd.offsetsSize), readAt(cnts, tileIdx - i0, ifd.countsSize)];
@@ -416,7 +418,7 @@ export class CogReader {
         const dv = new DataView(decoded.buffer, decoded.byteOffset, decoded.byteLength);
         const out = new Float32Array(pxCount);
         for (let i = 0; i < pxCount; i++) {
-          const v = bytesPerSample === 8 ? dv.getFloat64(i * 8, true) : dv.getFloat32(i * 4, true);
+          const v = bytesPerSample === 8 ? dv.getFloat64(i * 8, this.le) : dv.getFloat32(i * 4, this.le);
           out[i] = Number.isFinite(v) && v > -1000 && v < 9000 ? v : Number.NaN;
         }
         return out;
@@ -434,7 +436,18 @@ export class CogReader {
     return p;
   }
 
-  /** Sample a single WGS84 point [°] at the given IFD index (bilinear). */
+  /** Read a single pixel (ix, iy) from IFD `ifdIdx`, returning NaN if out of bounds or nodata. */
+  private async readPixel(ifdIdx: number, ix: number, iy: number, signal?: AbortSignal): Promise<number> {
+    const ifd = this.ifds[ifdIdx];
+    if (!ifd || ix < 0 || iy < 0 || ix >= ifd.width || iy >= ifd.height) return Number.NaN;
+    const tx = Math.floor(ix / ifd.tileW),
+      ty = Math.floor(iy / ifd.tileH);
+    const t = await this.readTile(ifdIdx, tx, ty, signal);
+    if (!t) return Number.NaN;
+    return t[(iy - ty * ifd.tileH) * ifd.tileW + (ix - tx * ifd.tileW)]!;
+  }
+
+  /** Sample a single WGS84 point [°] at the given IFD index (true bilinear interpolation, GeoTIFF PixelIsArea centers). */
   async samplePoint(lat: number, lon: number, ifdIdx: number, signal?: AbortSignal): Promise<number> {
     if (!(await this.init(signal))) return Number.NaN;
     const ifd = this.ifds[ifdIdx];
@@ -442,16 +455,30 @@ export class CogReader {
     const [E, N] = wgs84ToLuref(lat, lon);
     const px = (E - ifd.tieX) / ifd.scaleX - 0.5;
     const py = (ifd.tieY - N) / ifd.scaleY - 0.5;
-    if (px < 0 || py < 0 || px >= ifd.width - 1 || py >= ifd.height - 1) return Number.NaN;
-    const ix = Math.floor(px),
-      iy = Math.floor(py);
-    const tx = Math.floor(ix / ifd.tileW),
-      ty = Math.floor(iy / ifd.tileH);
-    const t = await this.readTile(ifdIdx, tx, ty, signal);
-    if (!t) return Number.NaN;
-    const lx = ix - tx * ifd.tileW,
-      ly = iy - ty * ifd.tileH;
-    return t[ly * ifd.tileW + lx]!;
+    if (px < -0.5 || py < -0.5 || px > ifd.width - 0.5 || py > ifd.height - 0.5) return Number.NaN;
+    const x0 = Math.max(0, Math.min(ifd.width - 1, Math.floor(px)));
+    const y0 = Math.max(0, Math.min(ifd.height - 1, Math.floor(py)));
+    const x1 = Math.min(ifd.width - 1, x0 + 1);
+    const y1 = Math.min(ifd.height - 1, y0 + 1);
+    const fx = Math.max(0, Math.min(1, px - x0));
+    const fy = Math.max(0, Math.min(1, py - y0));
+    const [v00, v10, v01, v11] = await Promise.all([
+      this.readPixel(ifdIdx, x0, y0, signal),
+      this.readPixel(ifdIdx, x1, y0, signal),
+      this.readPixel(ifdIdx, x0, y1, signal),
+      this.readPixel(ifdIdx, x1, y1, signal),
+    ]);
+    const ws = [(1 - fx) * (1 - fy), fx * (1 - fy), (1 - fx) * fy, fx * fy];
+    const vs = [v00, v10, v01, v11];
+    let sum = 0,
+      wSum = 0;
+    for (let k = 0; k < 4; k++) {
+      if (Number.isFinite(vs[k])) {
+        sum += vs[k]! * ws[k]!;
+        wSum += ws[k]!;
+      }
+    }
+    return wSum > 0 ? sum / wSum : Number.NaN;
   }
 
   /** Sample an n × n Web Mercator tile (z, x, y; row 0 north) from the given IFD index. */
