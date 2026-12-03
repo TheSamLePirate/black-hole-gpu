@@ -145,6 +145,8 @@ test("a promo film: one step, its frame alone, captured; the zoom and the cut on
   const dir = mkdtempSync(join(tmpdir(), "promo-"));
   const page = fakePage();
   const D = new Director(page, { filmDir: dir });
+  // (time between the director's making and the film's start — a slow runner's —: the cuts on the film's clock all the same)
+  await Bun.sleep(80);
   await D.recordPromo({ fps: 24, width: 320, height: 180, dataS: 1, shotDataS: 2 });
   expect(page.log).toContain("Emulation.setDeviceMetricsOverride");
   expect(page.log).toContain("film start");

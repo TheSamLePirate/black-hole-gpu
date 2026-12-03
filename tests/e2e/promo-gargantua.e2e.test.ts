@@ -9,16 +9,20 @@ import { promoDir, promoLabel, promoRender } from "./lib/promo-settings";
 // belles images avec le trou noir en fond, les animations magnifiques du trou noir de près) »): the game's own scenes of the hole
 // (its presets), each a shot filmed frame by frame, the disk turning (`animate`), the camera moving on the game's free camera (the
 // director's `free` shot: each frame an orbit's step about the view's target, `orbitBy`, or the throat's coordinate ℓ moved):
-//   1. through the wormhole: ℓ from −4 to +4 M, our sky giving way to Gargantua's;
+//   1. through the wormhole: ℓ from −4 to +1.5 M, our sky giving way to Gargantua's (past +2 the eye looks back at the dark throat);
 //   2. the Endurance before Gargantua, the eye turning slowly about the hole;
-//   3. along the disk (the film's close pass), the eye sliding along it;
-//   4. a hot spot orbiting the hole, its flares and light echoes;
-//   5. Gargantua over Miller's sea, its waves;
-//   6. Gargantua at dusk on Edmunds, a long lens;
-//   7. the extreme spin edge-on, the eye rising over the disk;
-//   8. falling in (the rain frame);
-//   9. our Milky Way through the wormhole from Gargantua's side.
-// Each scene's kernels compiled before its first frame (`Director.scene` → `compiled`, 90 s at most, said every 10 s). Each second the
+//   3. the Ranger approaching Gargantua, its hull against the disk;
+//   4. along the disk (the film's close pass), the eye sliding along it;
+//   5. the companion star close to Gargantua;
+//   6. Gargantua over Miller's sea, its waves;
+//   7. Gargantua over Mann's ice;
+//   8. the disk without its shifts, the eye rising over it;
+//   9. a hot spot orbiting the hole, its flares and light echoes;
+//  10. falling in (the rain frame).
+// (First test, kerr-mini 3 Dec: Edmunds at dusk, the extreme spin edge-on and our Milky Way from Gargantua's side came out dark even
+// in the game's own thumbnails — replaced by the Ranger, the companion star, Mann and the unshifted disk.)
+// Each scene's kernels compiled, then its exposure brought to its meter, before its first frame (`Director.scene` → `compiled`, 90 s at
+// most, said every 10 s → `exposed`). Each second the
 // canvas and the scene's name. Done when the film holds the frames of all its shots, `render.drift` empty, the film encoded.
 // Duration: ~15 min (kerr-mini, PROMO_S=25: the shots scaled); the final render ~1 h.
 
@@ -48,14 +52,21 @@ const SCENES: Scene[] = [
     label: "through the wormhole",
     hold: 10,
     set: { animate: true },
-    every: `__bh.settings.whL = ${VC}.s.whL = -4 + 8 * u * u * (3 - 2 * u)`,
+    every: `__bh.settings.whL = ${VC}.s.whL = -4 + 5.5 * u * u * (3 - 2 * u)`,
   },
   {
     preset: "Interstellar: the Endurance before Gargantua",
     label: "the Endurance before Gargantua",
-    hold: 8,
+    hold: 7,
     set: { animate: true },
     every: `${VC}.orbitBy(2.5 * dt, 0)`,
+  },
+  {
+    preset: "Ranger: approaching Gargantua",
+    label: "the Ranger approaching Gargantua",
+    hold: 7,
+    set: { animate: true },
+    every: `${VC}.orbitBy(1.2 * dt, 0)`,
   },
   {
     preset: "Interstellar: along the disk (the film's close pass)",
@@ -65,29 +76,29 @@ const SCENES: Scene[] = [
     every: `${VC}.orbitBy(1.6 * dt, 0.25 * dt)`,
   },
   {
+    preset: "Companion star close-up",
+    label: "the companion star by Gargantua",
+    hold: 7,
+    set: { animate: true },
+    every: `${VC}.orbitBy(0.8 * dt, 0)`,
+  },
+  { preset: "Miller: Gargantua over the sea", label: "Gargantua over Miller's sea", hold: 7, set: { animate: true } },
+  { preset: "Mann: Gargantua over the ice", label: "Gargantua over Mann's ice", hold: 6, set: { animate: true } },
+  {
+    preset: "Interstellar (no shifts)",
+    label: "the disk, rising over it",
+    hold: 8,
+    set: { animate: true },
+    every: `${VC}.orbitBy(0.8 * dt, -1.6 * dt)`,
+  },
+  {
     preset: "Orbiting hot spot (flare, light echoes)",
     label: "a hot spot's flares",
-    hold: 8,
+    hold: 6,
     set: { animate: true },
     every: `${VC}.orbitBy(3 * dt, 0)`,
   },
-  { preset: "Miller: Gargantua over the sea", label: "Gargantua over Miller's sea", hold: 8, set: { animate: true } },
-  { preset: "Edmunds: Gargantua at dusk", label: "Gargantua at dusk on Edmunds", hold: 6, set: { animate: true } },
-  {
-    preset: "Extreme spin a=0.998, edge-on",
-    label: "the extreme spin, rising over the disk",
-    hold: 7,
-    set: { animate: true },
-    every: `${VC}.orbitBy(0.8 * dt, -2.2 * dt)`,
-  },
-  { preset: "Falling in (rain frame)", label: "falling in", hold: 10, set: { animate: true } },
-  {
-    preset: "Wormhole: our Milky Way from Gargantua's side",
-    label: "our Milky Way through the wormhole",
-    hold: 9,
-    set: { animate: true },
-    every: `${VC}.orbitBy(2 * dt, 0)`,
-  },
+  { preset: "Falling in (rain frame)", label: "falling in", hold: 8, set: { animate: true } },
 ];
 
 describe.skipIf(!E2E)("the wormhole and Gargantua — the hole's scenes, filmed", () => {

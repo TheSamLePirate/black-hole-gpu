@@ -1031,7 +1031,10 @@ export class Director {
     }
     this.checked = false;
     const pipeline = await this.pipeline();
-    this.cuts.push({ t: Math.round((this.clock() - this.t0) * 100) / 100, label: s.label, why, pipeline });
+    // (a promo film's cut on its own clock — from its first frame, not from the director's making: the setup's wall time between the
+    // two put the first cut at 0.04 s on a slow CI runner, 3 Dec 2026)
+    const from = this.promo ? this.promo.base : this.t0;
+    this.cuts.push({ t: Math.round((this.clock() - from) * 100) / 100, label: s.label, why, pipeline });
     this.say(`🎬 cut → ${s.label}${pipeline && pipeline !== "raster" ? ` ⚠ drawn ${pipeline}, not raster` : ""}`);
   }
 
@@ -1467,6 +1470,27 @@ export class Director {
       { showFps: false, motionBlur: ${P.o.shutter}, camBlend: "cut", camBlendTime: 0.05 });
       __bh.forceScale?.(${P.o.scale}); __bh.refresh(); return 1; })()`);
     await this.compiled(capS);
+    await this.exposed();
+  }
+
+  /**
+   * (PV5) The auto exposure brought to the new scene's meter before its first frame: the film's frames come ~0.5 s apart, the
+   * meter's easing (on the page's clock) and its hold of a still view within a stop (renderer.settleExposure) kept the last
+   * scene's exposure — Miller's sea burnt white after the dark hot spot (kerr-mini, 3 Dec 2026). Frames drawn, none captured,
+   * until it holds within a fiftieth of a stop twice, 8 s at most (said if not).
+   */
+  async exposed(capS = 8) {
+    const t0 = now();
+    let gap = Number.NaN;
+    let calm = 0;
+    while (now() - t0 < capS && calm < 2) {
+      gap = await this.page.js<number>(`(() => { const r = __bh.renderer; __bh.film.converge(1); r.settleExposure?.();
+        return r.exposureGap ?? 0; })()`);
+      calm = Number.isFinite(gap) && Math.abs(gap) < 0.02 ? calm + 1 : 0;
+      await Bun.sleep(60);
+    }
+    if (calm < 2)
+      this.say(`🎬 the exposure not settled in ${capS} s (${Number.isFinite(gap) ? `${gap.toFixed(2)} EV off` : "no reading"})`);
   }
 
   /**
