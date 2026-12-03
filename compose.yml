@@ -6,7 +6,7 @@
 version: "3.8"
 services:
   kerr:
-    image: ghcr.io/thesamlepirate/black-hole-gpu:a74e3f1-2033.1
+    image: ghcr.io/thesamlepirate/black-hole-gpu:4c77d94-2034.1
     ports:
       - "3000:80"
     restart: unless-stopped
