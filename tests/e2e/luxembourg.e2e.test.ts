@@ -154,10 +154,9 @@ describe.skipIf(!E2E)("Luxembourg AAA (LU-F + LU-8 winter + F11 offline + perf)"
 
     await app.js(`(() => { __bh.game.setDate("2026-07-10T10:30:00Z"); return 1; })()`);
     await app.js(
-      `(() => { __bh.freeze(false); __bh.game.flyAt(49.604, 6.122, 420, 40, 120); __bh.settings.shipMount = "chase"; return 1; })()`,
+      `(() => { __bh.freeze(false); __bh.game.flyAt(49.604, 6.122, 420, 40, 120); __bh.freeze(true); __bh.settings.shipMount = "chase"; return 1; })()`,
     );
     await app.waitFor(`__bh.renderer.earthTiles.nationalAt === "lux"`, 30_000);
-    await app.js(`(__bh.freeze(true), 1)`);
     await waitLoaded("old-town-day", 120_000);
     await app.waitFor(`__bh.renderer.earthTiles.finest >= 16 && __bh.renderer.earthTiles.orthoFinest >= 16`, 45_000);
 
@@ -355,14 +354,13 @@ describe.skipIf(!E2E)("Luxembourg AAA (LU-F + LU-8 winter + F11 offline + perf)"
       await app.waitFor(`__bh.fleet.active === "f35"`, 60_000);
       // Wait for Artemis's out-of-zone startup fetches to finish failing before jumping into the downloaded Luxembourg zone,
       // then reset the counter (same pattern as zones-scenery.e2e.test.ts)
-      await app.waitFor(`__bh.renderer.earthTiles.pending === 0 && __bh.renderer.earthTiles.orthoPending === 0`, 15_000).catch(() => {});
+      await app.waitOptional(`__bh.renderer.earthTiles.pending === 0 && __bh.renderer.earthTiles.orthoPending === 0`, 15_000);
       await app.js(`(() => { window.__f11 = { zone: 0, other: 0, failed: 0, others: [] }; return 1; })()`);
       await app.js(
-        `(() => { __bh.game.setDate("2026-07-10T10:30:00Z"); __bh.freeze(false); __bh.game.flyAt(49.6085, 6.1300, 260, 22, 100); __bh.settings.shipMount = "chase"; return 1; })()`,
+        `(() => { __bh.game.setDate("2026-07-10T10:30:00Z"); __bh.freeze(false); __bh.game.flyAt(49.6085, 6.1300, 260, 22, 100); __bh.freeze(true); __bh.settings.shipMount = "chase"; return 1; })()`,
       );
       await app.waitFor(`__bh.renderer.earthTiles.nationalAt === "lux"`, 30_000);
-      await app.js(`(__bh.freeze(true), 1)`);
-      await app.waitFor(`__bh.renderer.earthTiles.pending === 0 && __bh.renderer.earthTiles.orthoPending === 0`, 30_000).catch(() => {});
+      await app.waitOptional(`__bh.renderer.earthTiles.pending === 0 && __bh.renderer.earthTiles.orthoPending === 0`, 30_000);
       await app.waitFor(`__bh.renderer.earthTiles.orthoPending === 0 && __bh.renderer.earthTiles.finest >= 15`, 30_000);
       await app.settled(20_000);
       await snap("luf-luxembourg-ville-offline.png");

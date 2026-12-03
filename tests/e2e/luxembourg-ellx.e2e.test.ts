@@ -239,7 +239,7 @@ describe.skipIf(!E2E)("ELLX (Luxembourg – Findel) AAA: Airport View & A320 ILS
 
     await app.step("plans jour & crépuscule");
     const measureCadence = async (label: string) => {
-      await app.waitFor(`__bh.renderer.earthTiles.pending === 0 && __bh.renderer.earthTiles.orthoPending === 0`, 30_000).catch(() => {});
+      await app.waitOptional(`__bh.renderer.earthTiles.pending === 0 && __bh.renderer.earthTiles.orthoPending === 0`, 30_000);
       await app.settled(15_000);
       const perf = await app.js<{ p50: number; p95: number; mean: number }>(`(async () => {
         const dts = [];
