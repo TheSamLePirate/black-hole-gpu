@@ -56,6 +56,25 @@ const VIEWS = [
     lookAltM: 300,
     fov: 45,
   },
+  {
+    key: "grund-muenster",
+    label: "Grund : le pont de la rue Münster sur l'Alzette (LU-V V2, deck généré)",
+    // (the survey's other structures — bridge-survey-lux.ts —: a small stone bridge, its deck the survey's, 30 m from the abbey)
+    at: [49.608, 6.1345] as [number, number],
+    aglM: 25,
+    look: [49.60867, 6.13575] as [number, number],
+    lookAltM: 246,
+    fov: 50,
+  },
+  {
+    key: "schieren-b7",
+    label: "Schieren : le viaduc de la B7 au-dessus du Kiselbach (LU-V V2, axe courbe)",
+    at: [49.834, 6.096] as [number, number],
+    aglM: 80,
+    look: [49.8312, 6.1015] as [number, number],
+    lookAltM: 234,
+    fov: 45,
+  },
 ];
 
 describe.skipIf(!E2E)("the Luxembourg viaducts from the ACT's survey", () => {

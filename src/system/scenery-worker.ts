@@ -104,6 +104,7 @@ import { BridgeContinuousProfile, SupportSurfaceRegistry } from "./bridge-surfac
 import { buildContinuousPierMesh, buildContinuousRailMesh, buildContinuousSliceMesh, computeSlicePlane, mitres } from "./bridge-mesh";
 import { BRIDGE_SHARE, selectBridgeLOD } from "./bridge-lod";
 import { clipNotables, doublesNotable, NOTABLE_BRIDGES } from "./bridge-catalogue";
+import { LUX_SURVEYED, SURVEYED_IDS } from "./bridge-survey-lux";
 import { type NotableBridge, notableDeckAxis, notableParts } from "./bridge-notable";
 import { type NotableMesh, parseNotableMeshes, placeNotableMesh } from "./notable-mesh";
 import {
@@ -122,8 +123,10 @@ import { facadeSides, kerbedRoad, widenRecordSides } from "./pavement-reach";
 
 /** (B3) a notable bridge built in the scene within this of the eye or the centre [m] — its towers seen from tens of kilometres */
 export const NOTABLE_REACH_M = 45_000;
-/** (3 Dec 2026) the catalogue's bridges a surveyed mesh draws (notable-mesh.ts; scripts/build-lux-bridges.ts — the ACT's LOD3) */
-const SURVEYED_NOTABLES = new Set(["pont-adolphe", "viaduc-petrusse-passerelle", "pont-grande-duchesse-charlotte"]);
+/** (3 Dec 2026) the bridges a surveyed mesh draws (notable-mesh.ts; scripts/build-lux-bridges.ts — the ACT's LOD3): the catalogue's
+ *  three and, PLAN-LUXEMBOURG-AAA LU-V V2, the survey's other structures (bridge-survey-lux.ts) — those drawn from their mesh alone */
+const SURVEYED_NOTABLES = SURVEYED_IDS;
+const NOTABLES: readonly NotableBridge[] = [...NOTABLE_BRIDGES, ...LUX_SURVEYED];
 /** the surveyed meshes' asset, fetched once a worker (null: it failed — the parametric parts drawn instead) */
 let notableMeshes: { url: string; got: Promise<Map<string, NotableMesh> | null> } | null = null;
 function surveyedMeshes(url: string, errors: string[]): Promise<Map<string, NotableMesh> | null> {
@@ -1951,15 +1954,21 @@ async function prepare(q: SceneryRequest): Promise<SceneryReply> {
   // tens of kilometres —, first: their own deck (drivable, the same profile, contact and registry as any — deckBridge), their painted
   // solids (towers, girders, anchorages: collidable, in the shadow map), their cables (widened to a pixel by the raster); the data's
   // decks under them left out — the registry finds them there)
-  for (const nb of NOTABLE_BRIDGES) {
+  for (const nb of NOTABLES) {
     const mid = { lat: (nb.ends[0].lat + nb.ends[1].lat) / 2, lon: (nb.ends[0].lon + nb.ends[1].lon) / 2 };
     const d = Math.min(
       bridgeNearD(nb.ends[0].lat, nb.ends[0].lon),
       bridgeNearD(nb.ends[1].lat, nb.ends[1].lon),
       bridgeNearD(mid.lat, mid.lon),
     );
-    if (d > NOTABLE_REACH_M) continue;
+    if (d > (nb.reachM ?? NOTABLE_REACH_M)) continue;
     try {
+      // (3 Dec 2026: a surveyed bridge — the ACT's LOD3 — drawn from its own mesh, its pieces each its contact box; the drivable deck
+      // the one built below, the survey's roadway cut out of it. Its parametric parts only when the asset could not be read; LU-V V2:
+      // a structure surveyed alone — nothing without its mesh —, and one without a deck (deck: false) its mesh whole)
+      const surveyed =
+        SURVEYED_NOTABLES.has(nb.id) && q.notableMeshes ? (await surveyedMeshes(q.notableMeshes, surveyErrors))?.get(nb.id) : undefined;
+      if (!surveyed && (nb.surveyedOnly || nb.deck === false)) continue;
       const grounds = new Map<string, number>();
       for (const g of [...nb.ends, ...nb.towers]) grounds.set(`${g.lat},${g.lon}`, await height(g.lat, g.lon));
       const nf = {
@@ -1967,6 +1976,25 @@ async function prepare(q: SceneryRequest): Promise<SceneryReply> {
         geoid: sea,
         ground: (lat: number, lon: number) => grounds.get(`${lat},${lon}`) ?? sea(lat, lon),
       };
+      /** its surveyed mesh's pieces, each a solid with its contact box */
+      const placeSurveyed = (m: NotableMesh) => {
+        for (const so of placeNotableMesh(m, nf.local, nf.geoid)) {
+          const p = polygonPrimitive([so.ring], so.bottom, so.top, 3, [0.5, 0.5, 0.5]);
+          if (p) p.meshTag = (BRIDGE_PAINT | so.paint) >>> 0;
+          if (addSolid(p, [so.ring], so)) {
+            surveyedPieces++;
+            surveyedTriangles += so.triangles.length / 3;
+          }
+        }
+        surveyedBridges++;
+        notableBridges++;
+        if (nb.clips !== false) builtNotables.push(nb);
+      };
+      // (LU-V V2: no deck — a footbridge, a railway bridge, a dam, a curved viaduct: its mesh whole, the data's decks along it left out)
+      if (nb.deck === false && surveyed) {
+        placeSurveyed(surveyed);
+        continue;
+      }
       const slab = { ...BRIDGE_STYLES.road, thick: 0.6, viaductThick: 0.6 };
       const deckProfile = deckBridge({
         points: notableDeckAxis(nb, nf),
@@ -1986,22 +2014,8 @@ async function prepare(q: SceneryRequest): Promise<SceneryReply> {
       });
       if (!deckProfile) continue;
       bridges++;
-      // (3 Dec 2026: a surveyed bridge — the ACT's LOD3 — drawn from its own mesh, its pieces each its contact box; the drivable deck
-      // the one just built, the survey's roadway cut out of it. Its parametric parts only when the asset could not be read)
-      const surveyed =
-        SURVEYED_NOTABLES.has(nb.id) && q.notableMeshes ? (await surveyedMeshes(q.notableMeshes, surveyErrors))?.get(nb.id) : undefined;
       if (surveyed) {
-        for (const so of placeNotableMesh(surveyed, nf.local, nf.geoid)) {
-          const p = polygonPrimitive([so.ring], so.bottom, so.top, 3, [0.5, 0.5, 0.5]);
-          if (p) p.meshTag = (BRIDGE_PAINT | so.paint) >>> 0;
-          if (addSolid(p, [so.ring], so)) {
-            surveyedPieces++;
-            surveyedTriangles += so.triangles.length / 3;
-          }
-        }
-        surveyedBridges++;
-        notableBridges++;
-        builtNotables.push(nb);
+        placeSurveyed(surveyed);
         continue;
       }
       // (its structure hung on the deck just built — one owner: the profile's drawn top)

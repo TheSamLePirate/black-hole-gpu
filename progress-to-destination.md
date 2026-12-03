@@ -25,7 +25,7 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 - Suite : prochaine étape proposée, distincte du travail réalisé.
 ```
 
-## État courant (tenu à jour à chaque lot — dernière mise à jour : 3 déc. 19:40 UTC)
+## État courant (tenu à jour à chaque lot — dernière mise à jour : 3 déc. 20:05 UTC)
 
 Un écran pour savoir où on en est (décision de Sam, 13 novembre 2026). Chaque session met à jour **ses lignes** à chaque lot ; le détail et
 les preuves restent dans les entrées datées du journal, dessous. Ce qui est fermé quitte le tableau « En cours » pour la ligne « Fermé récemment ».
@@ -57,6 +57,7 @@ J4 (fermé, sortie non atteinte), J5 et J6 (fermés).
 | Trafic en caméra libre et sur les pistes (24 nov.) | Demandes de Sam : avions et bateaux toujours actifs ; avions de ligne sur les pistes, au sol, train selon la phase | **Fusionné et vu en jeu** : foyer unique (`traffic/focus.ts`), propriétaire piste/phase/train (`traffic/runway-phase.ts`), e2e `traffic-free-camera` et `traffic-runways` verts. Marquages en anneaux corrigés (`ffbecf26`) ; « avion caché » = position de l'e2e. Coût GPU non mesuré |
 | Ombre carrée (21 nov.) | Cascades du relief, Terre et Lune | **Corrigé et vérifié localement** : contrôle en mètres avant normalisation, sélection et fondu ; 13 cas GPU, A/A exact, ancien lecteur réfuté ; pose exacte de Sam sans carré, Lune à 30 km et ombres conservées à 5 km. E2E : 31 assertions, zéro erreur. [Preuves et limites](docs/PROBLEMES-A-REGLER.md#grand-carré-dombre--récepteur-hors-profondeur-des-cascades-21-novembre-2026-0744-utc). |
 | J9 (20–24 nov.) | [Arbres proches en vraie géométrie](docs/PLAN-J9-ARBRES-PROCHES.md) | Livré le 20 ; **corrigé le 24** : ancien chemin des rayons retiré (règle 2), proxies découpés pendant le chargement, asset quantifié (9,5 → 3,9 Mo), 3 pipelines, ombres au LOD et au vent, `shadeLite` ramené à 7 649 lignes ; mesures M1 Max du 20 déclarées invalides (bridage). **A/B GPU avant J9 / maintenant à faire** |
+| Luxembourg LU-V (3 déc. soir) | [PLAN-LUXEMBOURG-AAA](docs/PLAN-LUXEMBOURG-AAA.md) LU-V — vu du sol après les photos ; **mode speed**, e2e sur ce Mac | **V2, V4, V6 (écrans) faits** : 51 ouvrages relevés, grès appareillé, `luxembourg-ponts` 6/6 ; coût non mesuré. Tour du Pfaffenthal = bâtiment mesuré sur le tablier (correctif du pack à faire). V1, V5, V7 à suivre |
 | Luxembourg AAA (2–3 déc.) | [PLAN-LUXEMBOURG-AAA](docs/PLAN-LUXEMBOURG-AAA.md) — données ACT (LiDAR 2024, ortho 10 cm 2025, BD-L-Bati3D, arbres), LU-0 → LU-8, LU-H, ELLX Airport View & F10 ; **strictement Luxembourg uniquement** (Sam, 2–3 déc.) | **Ponts relevés (3 déc., 18:50 UTC) : Adolphe, Passerelle et Pont Rouge tirés des maillages LOD3 de l'ACT (CC0, 63 849 triangles), e2e `luxembourg-ponts` 4/4 avant/après ; coût GPU non mesuré, kerr-mini et `luxembourg-adolphe-refs` à refaire** · **Mergé dans main et servi en production (3 déc., 15:40, `11580c41`) : 38 cellules sur samlepirate.org/data/lux ; **tout le pays en production (17:05)** : pack national relu, publié (pré-release `lux-pack-cd6d38c8`, 3 205 cellules, 238 189 bâtiments) et servi, vérifié en HTTPS (12 543 fichiers, 300 octet pour octet) ; e2e contre samlepirate.org vert (17:25 : Ville, Esch, Clervaux, 1 693 fichiers lux tous 200, 0 échec — `luxembourg-prod.e2e.test.ts`)** ; construit par le fil : `out/lux-national/` → archive `out/lux-pack-national/lux-pack-cd6d38c8.tar.gz` (**193,5 Mo**, SHA-256 `e0176871…d0379d1`, **12 543 fichiers + `manifest.json`**, `529,98 Mo` décompressés, validée 0 erreur par `pack-lux-data.ts`) — **3 205 cellules KBC1** (238 189 bât., `234 758` mesurés MNS IFD 0, `11,64 Mo`, WGS84 `[179,9 ; 606,1] m`, 0 invalide), **3 205 cellules KBM1** (`8,33M` sommets, `10,64M` tris, `402,80 Mo`, **0 NaN / 0 OOB / 0 triangle d'aire nulle**), **4 382 cellules KFC1** (24,87M arbres LiDAR 2024, `112,79 Mo`, 0 échec), **1 750 cellules ouvrages** (7 374 tronçons HT 3D ACT 2019, `0,87 Mo`), réseau ELLX (`0,17 Mo`), manifeste (`1,71 Mo`). Comparaison 38 cellules publiées (`lux-pack-da37f5db`) : **38/38 KBC1 identiques**, **21/38 KBM1 identiques** (17/38 ELLX à sommets bit-à-bit identiques `maxPosDiff = 0,000000 m`, `±1–4` tris autour du seuil `1e-10` `Math.fround()`). Vérifié en raster headless M1 Max (`LUX_DATA_DIR=out/lux-national`) sur Luxembourg-Ville (`1 422` KBC1 / `20` KBM1), Esch-sur-Alzette (`42` KBC1 / `19` KBM1) et Clervaux (`64` KBC1 / `18` KBM1, dont `16933/11105`). **Reste** : relecture + publication release GitHub & `deploy/compose.yml` ; `BAT-EMISSIF` suivi sur `main` (`40d8b656`) ; GPU `kerr-mini` et `check-wgsl` non effectués |
 | Documentation vol bas (cette session) | [Référence FableFlight, VB0–VB8](docs/PLAN-DETAILS-VOL-BAS-FABLEFLIGHT.md) | **plan écrit, proposé** : routes, silhouettes et stationnement, lampadaires, feux et trafic ; complément à J8-L sans changement de priorité ; coûts estimés, aucun lot de code ni mesure exécuté |
 | Rendu (33d89754) | J4 / J5 — l'eau, les volumes, la généralisation | **fermés** ([PLAN-J4](docs/PLAN-J4-VOLUMES.md), [PLAN-J5](docs/PLAN-J5-GENERALISATION.md)) : l'eau à demi-rythme (J5-5, −6,0 à −6,4 ms, l'image la même) ; le sol à demi-rythme laissé au joueur (J5-6, réglage « demi » : −1,9 à −3,2 ms ; « auto » à chaque pixel) ; la FFT de la mer en deux passes (−0,9 ms) ; la carte d'ombre des arbres (−2,8 ms, forêt) ; Sam a refusé les arbitrages d'image (MSAA 1×, petits arbres, nuages amortis). Postes lourds restants : l'eau 16,2, les nuages d'orage 16,5, le décor d'une forêt ~7 ms |
@@ -84,6 +85,34 @@ l'état d'une mission ou d'un combat **non sauvé, dit** ; le réseau **« entre
 **Décidé par Sam (16 nov., 15:58 UTC)** : J8-4 allumée par défaut (quads sous 8 px), J8-5 avec une jonction choisie sur captures, J8-1b suspendu, l'e2e de J8-6 par la voie (b), J8-9 ajouté ([PLAN-J8](docs/PLAN-J8-BATIMENTS.md) §6 point 6). **But fixé par Sam (16 nov., ~16:19 UTC)** : [J8-A](docs/PLAN-J8-BATIMENTS.md), un vol Paris et Toulon-Hyères, de jour et de nuit, tous les bâtiments, lampadaires, voitures (J8-L) et rivières (J8-E) chargés avant le vol, en « high » partout, sans différence visible entre les qualités. **Décidé par Sam (16 nov., ~21:40 UTC)** : J8-8 ouvert (le proche en cellules), la jonction à 0, l'éclat de nuit lointain gardé ([PLAN-J8](docs/PLAN-J8-BATIMENTS.md) §6 point 11). **Décidé par Sam (17 nov., ~08:00 UTC)** : J8-8b ouvert, les arbres par cellule, après un vol de référence à froid sur le M1 Max (§6 point 12). **Mode speed pour finir J8, J8-VB compris** (Sam, 17 nov. ~09:20 UTC ; [CLAUDE.md](CLAUDE.md), modes de travail ; §6 point 13) : contrôles rapides par lot, un gros e2e J8-A à la fin sur kerr-mini et le M1 Max. **J8-RP, les routes et les ponts AAA** (Sam, 17 nov. ~10:20 UTC ; [PLAN-J8](docs/PLAN-J8-BATIMENTS.md) §3 bis) : ajouté à J8 en mode speed, RP1 (les routes et marquages visibles sous l'orthophoto) en tête. **Attend Sam** : les quatre premières questions de PLAN-J8 §6, réglées provisoirement (même contenu sur les deux machines, retour si > 3 ms sur le mini ; portée au pixel ; J7 en pause, les arbres proches deviennent J9 ; pas de préparation côté serveur pour l'instant) ; les trois questions de [PLAN-J7](docs/PLAN-J7-FLUIDITE.md) §4, réglées provisoirement (les 40 ms du mini en dernier, J7-6 ; les arbres proches en géométrie ensuite, désormais J9 ; l'aplanissement du détail sous les trouées jusqu'à la FAF ou 10 km) ; les seuils du mini attendent la reprise de la cible 40 ms.
 
 ## Journal
+
+### 2026-12-03 20:05 UTC — Luxembourg LU-V (V2, V4, V6) : les 51 ouvrages du relevé de l'ACT, la pierre, les écrans du Pont Rouge
+
+- **Contribution** : contenu préparé hors frame (§7, §19 qualité effective) ; un seul chemin d'ouvrages relevés pour tous les lecteurs
+  (décor, contact, ombre), sans passe nouvelle.
+- **Changements** :
+  - `scripts/build-lux-bridges.ts` convertit les 51 ouvrages du zip LOD3 (au lieu de 3) et génère `src/system/bridge-survey-lux.ts`
+    (48 entrées : 12 routes à tablier généré sur une polyligne, 31 ouvrages entiers, 5 barrages et réservoirs). Peinture automatique
+    par la couleur CityGML ; portée de chargement par ouvrage (`reachM`). Asset `lux-bridges-797f4beb.bin`, 248 449 triangles, 6,1 Mo.
+  - `bridge-notable.ts` : `Sandstone`, `Asphalt`, `surveyedOnly`, `deck: false`, `clips: false`, `reachM`, `clipSideM` ;
+    `bridge-catalogue.ts` : l'axe d'un ouvrage suivi sur ses sommets (polyligne) pour découper les doublons OSM ;
+    `scenery-worker.ts` : les ouvrages générés ajoutés au catalogue, dessinés entiers quand ils n'ont pas de tablier.
+  - `trace.wgsl` (`liteMaterial`) : palette à 11 peintures ; appareil de pierre procédural sur le granit et le grès, éteint au loin.
+  - Le pont Rouge perd ses écrans vitrés (la frange rouge au-dessus de la chaussée).
+  - `luxembourg-ponts.e2e` : deux vues de plus (pont de la rue Münster au Grund, viaduc de la B7 à Schieren).
+- **Preuves** :
+  - Vérifié statiquement : `tsc`, Biome, `check-wgsl` 90/90, tests `notable-mesh`, `bridge-notable`, `bridge-catalogue-doubles`,
+    `lux-cells` (31 pass), `pipeline-inventory --check`.
+  - Observé : `luxembourg-ponts` **6/6** (M1 Max headless, 3 déc. ≈ 19:45–19:51 UTC, pack national local). 10 ouvrages relevés
+    chargés autour de la ville, 8 à Schieren, 0 erreur. Les arches en grès appareillé, le pont de la rue Münster dessiné
+    (avant : une dalle OSM), le viaduc de la B7 sur ses piles, le pont Rouge sans frange. Captures
+    `docs/progress/luxembourg/ponts/lu-v-*.jpg`.
+- **Non mesuré** : le coût GPU des 48 ouvrages ajoutés (les chiffres des captures ne sont pas une mesure ; Schieren à 115–119 ms
+  des deux côtés, sous la forêt dense).
+- **Trouvé (V6)** : la tour de béton sous le pont Rouge est un **bâtiment de la BD-L-Bati3D** au fond du Pfaffenthal
+  (49,6178 N, 6,1321 E, emprise 20 × 9 m). Le MNS LiDAR a mesuré sa hauteur sur le tablier qui le couvre : 66,9 m. Le correctif
+  appartient au pack (ignorer le relevé sous un ouvrage) et demande de reconstruire ces cellules, puis de republier.
+- **Suite** : V6 (cellules sous les ouvrages), V1 (arbres : couronnes LiDAR, téléchargement en cours), V5, V7 ; un e2e de fin.
 
 ### 2026-12-03 19:20 UTC — Ponts de Luxembourg : le Pont Adolphe revu contre les photos, premier coût mesuré
 

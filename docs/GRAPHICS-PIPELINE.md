@@ -47,6 +47,22 @@ n'est ajouté ; seul le contenu du décor change.
   (le pont vu de haut, la Passerelle, le Pont Rouge : les 63 849 triangles à l'écran) sont inexploitables : la pression
   thermique est passée de Nominal à Heavy pendant la série, avec des sauts de 60–118 ms des deux côtés. Restent à mesurer
   sur une machine froide ou sur kerr-mini.
+- **LU-V (3 déc. 2026, soir, demande de Sam « Go 1, 2, 4, 5, 6, 7 ») — tous les ouvrages du relevé, la pierre, les écrans.**
+  Le même zip LOD3 compte 51 ouvrages ; `build-lux-bridges.ts` les convertit tous et génère `src/system/bridge-survey-lux.ts`
+  (`LUX_SURVEYED`, 48 entrées hors des trois du catalogue : barrages de Vianden et d'Esch-sur-Sûre, A1 sous la piste du
+  Findel, A6, A13, B7, ponts du Grund, passerelles…). Pour une route dont le relevé montre une chaussée (≥ 5 m de large sur
+  ≥ 35 % de la longueur), l'axe est une polyligne (Douglas–Peucker 0,5 m), la chaussée relevée est découpée et un tablier
+  roulable est généré sur son profil (12 entrées) ; sinon l'ouvrage est dessiné entier (`deck: false`) et, sans tablier
+  trouvé, les tabliers OSM restent ceux qu'on roule (`clips: false`, aussi pour les barrages). Portée de chargement par
+  ouvrage (`reachM` = 8 × max(longueur, 3 × hauteur), bornée à 1,5–15 km). Asset : 746 238 → 248 449 triangles, **6,1 Mo**
+  (KNM1). Peinture automatique par la couleur CityGML (rouge, vert, acier, béton, grès, enrobé). Deux peintures ajoutées
+  (`BridgePaint.Sandstone` 9, `Asphalt` 10) ; la palette de `liteMaterial` passe de 9 à 11 entrées, et le granit et le grès
+  reçoivent un **appareil de pierre procédural** (assises de 0,55 m, blocs de 1,1 m décalés d'une demi-pierre, teinte par bloc,
+  joints sombres), calculé dans le repère du décor, éteint quand un pixel couvre plus de 4 à 25 cm (`fpM`). Le pont Rouge
+  perd ses écrans vitrés (faces à plus de 12,5 m de l'axe au-dessus de chaussée + 1,1 m : la frange rouge déchiquetée).
+  Aucune passe, cible ni pipeline nouveau. **Coût GPU : non mesuré** (captures de `luxembourg-ponts`, 6 vues, M1 Max
+  headless, 3 déc. ≈ 19:45–19:51 UTC : réglages de capture, pas une mesure ; vue de Schieren à 115–119 ms des deux côtés,
+  forêt dense).
 
 ### Films image par image : la boucle tenue, l'horloge du film (2 décembre 2026, PLAN-VIDEOS-PROMO PV0) — code, mesuré sur kerr-mini
 

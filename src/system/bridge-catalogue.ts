@@ -384,17 +384,36 @@ export const NOTABLE_BRIDGES: NotableBridge[] = [
 
 /** a place [°] in a famous bridge's plan frame: `s` along its axis from its first end, `d` off it [m], `L` its length — or null (ends
  *  too close) */
-function alongNotable(nb: NotableBridge, lat: number, lon: number): { s: number; d: number; L: number } | null {
+function alongNotable(nb: NotableBridge, lat: number, lon: number): { s: number; d: number; L: number; dir: [number, number] } | null {
+  // (LU-V V2: along its axis's chords — its ends through its towers, a curved viaduct's centre line —, the nearest chord's; the
+  // first and last carried on past the ends)
   const D = Math.PI / 180;
-  const [a, b] = nb.ends;
-  const k = 111_320 * Math.cos(a.lat * D);
-  const bx = (b.lon - a.lon) * k,
-    by = (b.lat - a.lat) * 111_320;
-  const px = (lon - a.lon) * k,
-    py = (lat - a.lat) * 111_320;
-  const L = Math.hypot(bx, by);
-  if (L < 1) return null;
-  return { s: (px * bx + py * by) / L, d: Math.abs(px * by - py * bx) / L, L };
+  const nodes = [nb.ends[0], ...nb.towers, nb.ends[1]];
+  const a0 = nodes[0]!;
+  const k = 111_320 * Math.cos(a0.lat * D);
+  const px = (lon - a0.lon) * k,
+    py = (lat - a0.lat) * 111_320;
+  let acc = 0,
+    best: { s: number; d: number; dir: [number, number] } | null = null;
+  for (let i = 1; i < nodes.length; i++) {
+    const ax = (nodes[i - 1]!.lon - a0.lon) * k,
+      ay = (nodes[i - 1]!.lat - a0.lat) * 111_320,
+      bx = (nodes[i]!.lon - a0.lon) * k,
+      by = (nodes[i]!.lat - a0.lat) * 111_320;
+    const len = Math.hypot(bx - ax, by - ay);
+    if (len < 1e-6) continue;
+    const ux = (bx - ax) / len,
+      uy = (by - ay) / len;
+    let t = (px - ax) * ux + (py - ay) * uy;
+    if (i > 1) t = Math.max(0, t);
+    if (i < nodes.length - 1) t = Math.min(len, t);
+    // (a straight axis — one chord, carried on both ways —: the distance across it, as before)
+    const dd = Math.hypot(px - (ax + ux * t), py - (ay + uy * t));
+    if (!best || dd < best.d) best = { s: acc + t, d: dd, dir: [ux, uy] };
+    acc += len;
+  }
+  if (acc < 1 || !best) return null;
+  return { ...best, L: acc };
 }
 
 /** (3 Dec 2026) the famous bridge (NOTABLE_BRIDGES) whose structure holds a place [°] — within its deck's width and `sideM` of its axis,
@@ -441,7 +460,7 @@ export function doublesNotable(
         const t = (j + 0.5) / k;
         n++;
         const at = alongNotable(nb, a.lat + (b.lat - a.lat) * t, a.lon + (b.lon - a.lon) * t);
-        if (at && at.s >= 0 && at.s <= at.L && at.d < nb.deckWidth / 2 + sideM) hit++;
+        if (at && at.s >= 0 && at.s <= at.L && at.d < nb.deckWidth / 2 + (nb.clipSideM ?? sideM)) hit++;
       }
     }
     if (n > 0 && hit >= 0.5 * n) return nb;
@@ -482,10 +501,8 @@ export function clipNotables<P extends { lat: number; lon: number }>(
   const along = (lat: number, lon: number, ex: number, ey: number) =>
     built.some((nb) => {
       const at = alongNotable(nb, lat, lon);
-      if (!at || at.s < 0 || at.s > at.L || at.d >= nb.deckWidth / 2 + sideM) return false;
-      const ax = (nb.ends[1].lon - nb.ends[0].lon) * k,
-        ay = (nb.ends[1].lat - nb.ends[0].lat) * 111_320;
-      const c = Math.abs(ex * ax + ey * ay) / (Math.hypot(ex, ey) * Math.hypot(ax, ay) || 1);
+      if (!at || at.s < 0 || at.s > at.L || at.d >= nb.deckWidth / 2 + (nb.clipSideM ?? sideM)) return false;
+      const c = Math.abs(ex * at.dir[0] + ey * at.dir[1]) / (Math.hypot(ex, ey) || 1);
       return c >= 0.85;
     });
   // (densified: each segment's samples — its start, then every stepM —, the line's last point; each with its height and whether cut)

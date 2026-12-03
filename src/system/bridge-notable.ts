@@ -24,6 +24,10 @@ export enum BridgePaint {
   Ochre = 7,
   /** (25 Nov 2026) gilded bronze — Pont Alexandre III's Fames and Pegasi */
   Gilded = 8,
+  /** (3 Dec 2026, PLAN-LUXEMBOURG-AAA LU-V V4) Luxembourg's sandstone — grey-beige, the Pont Adolphe's, the Grund's bridges' */
+  Sandstone = 9,
+  /** (LU-V V2) a surveyed structure's own roadway where no drivable deck is drawn over it (a footbridge, a curved viaduct) */
+  Asphalt = 10,
 }
 
 export interface Wgs84 {
@@ -88,6 +92,18 @@ export interface NotableBridge {
   girderPaint: BridgePaint;
   /** where each figure comes from */
   sources: string[];
+  /** (LU-V V2) a structure drawn from its survey alone (bridge-survey-lux.ts): nothing drawn when its mesh cannot be read — no
+   *  parametric parts */
+  surveyedOnly?: boolean;
+  /** (LU-V V2) false: no drivable deck drawn — the survey's mesh is the structure whole (a footbridge, a railway bridge, a dam, a
+   *  curved viaduct); the data's decks along it still left out (clipSideM) unless `clips` is false */
+  deck?: false;
+  /** (LU-V V2) whether the data's decks along it are left out (default true) — a dam's crest is no data deck's double */
+  clips?: false;
+  /** (LU-V V2) how far it is drawn from the eye or the scene's centre [m] (default NOTABLE_REACH_M, 45 km: the towers seen from far) */
+  reachM?: number;
+  /** (LU-V V2) the margin beside its deck within which a data deck along it is its double [m] (default 30) */
+  clipSideM?: number;
 }
 
 export interface NotableParts {

@@ -16762,12 +16762,34 @@ fn liteMaterial(gq: vec3f, q: vec3f, ph: vec3f, rd: vec3f, look: vec3f, tM: f32,
     let cg = atTag(at);
     // (PLAN-PONT-ROUTES-AAA B3: a notable bridge's painted part or cable — its leaf 10 + paint / 16, bridge-notable.ts BridgePaint: the
     // Golden Gate's International Orange (sRGB #C0362C, linear), concrete, white, dark steel, granite, grey-green, silver, ochre; 25 Nov
-    // 2026: gilded bronze — Pont Alexandre III's Fames)
+    // 2026: gilded bronze — Pont Alexandre III's Fames; 3 Dec 2026, PLAN-LUXEMBOURG-AAA LU-V: Luxembourg's grey-beige sandstone, a
+    // surveyed structure's own asphalt)
     if (cg > 9.97 && cg < 11.0) {
-      let pi = min(u32(fract(cg) * 16.0 + 0.5) & 15u, 8u);
-      var paint = array<vec3f, 9>(vec3f(0.527, 0.037, 0.025), vec3f(0.42, 0.41, 0.39), vec3f(0.66, 0.67, 0.68), vec3f(0.12, 0.13, 0.14),
-        vec3f(0.42, 0.38, 0.32), vec3f(0.26, 0.33, 0.3), vec3f(0.5, 0.52, 0.54), vec3f(0.5, 0.38, 0.2), vec3f(0.62, 0.41, 0.1));
+      let pi = min(u32(fract(cg) * 16.0 + 0.5) & 15u, 10u);
+      var paint = array<vec3f, 11>(vec3f(0.527, 0.037, 0.025), vec3f(0.42, 0.41, 0.39), vec3f(0.66, 0.67, 0.68), vec3f(0.12, 0.13, 0.14),
+        vec3f(0.42, 0.38, 0.32), vec3f(0.26, 0.33, 0.3), vec3f(0.5, 0.52, 0.54), vec3f(0.5, 0.38, 0.2), vec3f(0.62, 0.41, 0.1),
+        vec3f(0.36, 0.34, 0.28), vec3f(0.095, 0.098, 0.1));
       A = paint[pi] * P.earth2.z;
+      // (LU-V V4: the masonry — granite, sandstone — laid in courses: 0.55 m high, blocks 1.1 m long, every other course half a block
+      // over, along the face's horizontal on its walls and on the scene's frame on its tops; each block its own shade, its joints
+      // darker; faded once a pixel covers more than a few centimetres — no shimmer far)
+      if ((pi == 4u || pi == 9u) && HAS_SCENERY && fpM < 0.25) {
+        let toB = mat3x3f(P.scenery[0].xyz, P.scenery[1].xyz, P.scenery[2].xyz);
+        let sp = P.scenery[3].xyz + (dirW * tM) * toB;
+        let nL = n * toB;
+        let top = abs(nL.z) > 0.7;
+        let hz = normalize(vec2f(-nL.y, nL.x) + vec2f(1e-6, 0.0));
+        let u = select(dot(sp.xy, hz), sp.x, top);
+        let v = select(sp.z, sp.y, top);
+        let row = floor(v / 0.55);
+        let uu = u / 1.1 + 0.5 * (row - 2.0 * floor(row * 0.5));
+        let fu = fract(uu);
+        let fv = fract(v / 0.55);
+        let joint = min(min(fu, 1.0 - fu) * 1.1, min(fv, 1.0 - fv) * 0.55);
+        let fade = 1.0 - smoothstep(0.04, 0.25, fpM);
+        let blk = hash31(vec3f(floor(uu), row, 7.0));
+        A *= mix(1.0, (0.86 + 0.24 * blk) * mix(0.6, 1.0, smoothstep(0.01, 0.03 + fpM, joint)), fade);
+      }
     } else if (cg > 4.92 && cg < 4.99) {
       // (PLAN-J8 VB3: a car's glass — car-shapes.ts —: dark, the sky mirrored at a grazing look as a building's windows)
       A = vec3f(0.035, 0.04, 0.045) * P.earth2.z;

@@ -311,6 +311,37 @@ mesuré s'écrit « non mesuré » dans ce plan et le journal.
 - Volume d'une zone **pays entier** [E] : ortho z 18 seule ≈ 2 586 km² / (99 m)² ≈ 264 000 tuiles × ~25 Ko ≈ **6,6 Go** ;
   z ≤ 17 ≈ 2,2 Go. Une zone reste un rayon autour d'un lieu, comme aujourd'hui ; le pays entier n'est pas proposé.
 
+### LU-V — Luxembourg vu du sol, après les photos de référence (Sam, 3 déc. 2026 : « Go 1, 2, 4, 5, 6, 7 »)
+
+Ouvert après la comparaison du pont Adolphe aux photos (`luxembourg-adolphe-refs`) et le lot des viaducs relevés
+(`luxembourg-ponts`, `956150ab`). **Mode speed** (contrôles rapides par lot, un e2e de fin, **sur ce Mac** — Sam, 3 déc.).
+Le point 3 de la liste (le pic de relief sous l'arche ouest) et le point 8 (options LU-7/LU-8/LU-10) ne sont pas retenus.
+
+- **V1 — La végétation des vallons** (point 1) : les arbres LiDAR (KFC1) rendus comme des sucettes clairsemées (long tronc
+  nu, petite couronne) là où les photos montrent un couvert feuillu dense et des buissons. Cause à lire dans la chaîne
+  KFC1 → J9 ; correctif dans le format ou le dessin, sans arbre de plus que la donnée n'en porte.
+- **V2 — Tous les ouvrages du relevé LOD3 de l'ACT** (point 2) : les ~50 autres structures de l'archive (Grund, barrages de
+  Vianden et d'Esch-sur-Sûre, A1 sous la piste du Findel, A6, A13, N7…) par la chaîne `build-lux-bridges.ts`. Les ponts
+  routiers droits deviennent des entrées générées du catalogue (tablier roulable tiré du relevé, chaussée relevée retirée) ;
+  passerelles, ponts ferroviaires, barrages et ouvrages courbes dessinés tels quels (`deck: false`). Portée par ouvrage
+  selon sa taille (les petits ponts du Grund à 1,5 km, pas les 45 km des grands ponts).
+  **Fait (3 déc., 20:05 UTC)** : 51 ouvrages, `bridge-survey-lux.ts` généré (12 tabliers sur polyligne, 31 entiers, 5 barrages),
+  asset 6,1 Mo ; `luxembourg-ponts` 6/6 sur ce Mac ; coût **non mesuré**.
+- **V4 — La pierre** (point 4) : une peinture « grès » (gris-beige luxembourgeois) au lieu du granit trop chaud, et un
+  appareil de pierres (assises, joints, teinte par bloc) sur les parties maçonnées des ponts, estompé avec la distance.
+  **Fait (3 déc.)** : `BridgePaint.Sandstone`, appareil dans `liteMaterial` (granit et grès) ; vu sur le pont Adolphe.
+- **V5 — Les monuments de la ville haute** (point 5) : la tour de la Spuerkeess, les flèches de la cathédrale. D'abord
+  trouver pourquoi elles manquent (la donnée LOD2.2, ou la distance du maillage proche), puis une source ouverte.
+- **V6 — Le Pont Rouge** (point 6) : les écrans de verre (relevés en rouge, 2,3 m au-dessus de la chaussée sur les bords)
+  coupés au garde-corps ; la tour de béton sous le pont identifiée (bâtiment du cadastre ? ascenseur du Pfaffenthal ?).
+  **Écrans faits (3 déc.)**. **Tour identifiée** : un bâtiment de la BD-L-Bati3D au fond du Pfaffenthal (49,6178 N,
+  6,1321 E, 20 × 9 m), haut de 66,9 m parce que le MNS a vu le tablier au-dessus de son emprise. Correctif : dans
+  `measureLuxBuildingFromMns`, ignorer les échantillons sur un ouvrage relevé ; reconstruire les cellules concernées ; republier.
+- **V7 — La vitesse de chargement du relief** (point 7) : 174 tuiles en attente à la capture D, 25 après 60 s au Grund B ;
+  mesurer où passe le temps (débit de l'hôte, ordre des demandes, niveaux) avant de changer quoi que ce soit.
+- **Fin** : `luxembourg-ponts`, `luxembourg-adolphe-refs`, `luxembourg-grund-refs`, `luxembourg-corniche` relancés sur ce Mac,
+  captures avant/après montrées ; coût des ouvrages mesuré sur une machine nominale.
+
 ### Options (non tranchées par Sam le 25/11 : hors du jalon, à redemander après LU-F)
 
 - **LU-8 Saisons** : `ortho_2025_winter` quand la date du jeu est en hiver — demande des arbres sans feuilles cohérents
