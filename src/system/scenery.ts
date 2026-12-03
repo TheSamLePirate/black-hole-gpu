@@ -22,6 +22,16 @@ import {
   type SceneryReply,
   type SceneryRequest,
 } from "./scenery-data";
+import notableMeshUrl from "./notable-mesh-url";
+
+/** the surveyed bridges' asset, absolute (the worker resolves it against its own script's place) — none where there is no page */
+const notableMeshes = (() => {
+  try {
+    return new URL(notableMeshUrl, location.href).href;
+  } catch {
+    return undefined;
+  }
+})();
 
 export function sceneryShader(code: string, supported: boolean) {
   return supported
@@ -283,7 +293,7 @@ export class EarthScenery {
     // its boxes under the craft kept meanwhile: a scene rebuilt over and over, never the one in view)
     const held = this.requestedCentre;
     this.streetRebuildCheck();
-    const settingsKey = `:${mode}:${satellite}:${reach}:${this.ign}:${this.overture}:${this.lamps}:${this.corridor}:m${this.meshCells ? 1 : 0}:f${this.forestPrepared ? 1 : 0}:p${this.parkedCars ? 1 : 0}:u${this.furniture ? 1 : 0}:r${this.cellRoads ? 1 : 0}:rw${this.trafficRunwayRevision}:lv${runwayLevelsRev()}:sr${this.streetRevision}`;
+    const settingsKey = `:${mode}:${satellite}:${reach}:${this.ign}:${this.overture}:${this.lamps}:${this.corridor}:m${this.meshCells ? 1 : 0}:f${this.forestPrepared ? 1 : 0}:p${this.parkedCars ? 1 : 0}:u${this.furniture ? 1 : 0}:r${this.cellRoads ? 1 : 0}:sb${this.surveyedBridges ? 1 : 0}:rw${this.trafficRunwayRevision}:lv${runwayLevelsRev()}:sr${this.streetRevision}`;
     if (held && this.requested.endsWith(settingsKey)) {
       const off = Math.hypot((held.lat - wanted.lat / D) * 111320, wrapLon(held.lon - wanted.lon / D) * 111320 * Math.cos(held.lat * D));
       if (off < CENTRE_HOLD_M * reach * (this.fastFlight() ? QUICK_SHARE : 1)) c = held;
@@ -454,6 +464,7 @@ export class EarthScenery {
         eye: [geo.lat / D, geo.lon / D],
         ...(quick ? { quick: QUICK_SHARE } : {}),
         swGate: swControls(),
+        ...(notableMeshes && this.surveyedBridges ? { notableMeshes } : {}),
         runways: runwaysAround(c.lat, c.lon),
       } satisfies SceneryRequest);
     } catch (e) {
@@ -544,6 +555,9 @@ export class EarthScenery {
   private forestPreparedApplied = false;
   /** PLAN-J8 VB4: the parked cars on the street cells' places (renderer.parkedCarsOn); changed, the scene made again */
   parkedCars = false;
+  /** (3 Dec 2026) the famous bridges a survey publishes drawn from its mesh (notable-mesh.ts — renderer.surveyedBridgesOn); off,
+   *  their parametric parts; changed, the scene made again */
+  surveyedBridges = true;
   private parkedCarsApplied = false;
   /** PLAN-J8 VB7: the junctions' furniture (renderer.furnitureOn); changed, the scene made again */
   furniture = false;
@@ -755,6 +769,10 @@ export class EarthScenery {
       measuredBridges: d?.measuredBridges ?? 0,
       /** (PLAN-PONT-ROUTES-AAA B3) the catalogue's notable bridges built (bridge-catalogue.ts) */
       notableBridges: d?.notableBridges ?? 0,
+      /** (3 Dec 2026) of them, those drawn from a survey's mesh (notable-mesh.ts), their pieces and triangles kept */
+      surveyedBridges: d?.surveyedBridges ?? 0,
+      surveyedPieces: d?.surveyedPieces ?? 0,
+      surveyedTriangles: d?.surveyedTriangles ?? 0,
       /** (3 Dec 2026) the data's bridges (decks, areas) left out along a famous bridge built (bridge-catalogue.ts doublesNotable) */
       notableDoubles: d?.notableDoubles ?? 0,
       /** (review A3) the street cells the drawn scene wanted and lacked, still awaited; the scene's street revision (bumped as they come) */

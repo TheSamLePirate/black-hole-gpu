@@ -49,6 +49,9 @@ export interface NotableBridge {
    *  there (an end), a straight line between the ends (the crest) */
   deckEnds: [number, number];
   deckCrest: number;
+  /** (3 Dec 2026) the roadway surveyed along the axis — [s from ends[0] [m], its height over the mean sea level [m]], s rising —,
+   *  linear between, held past its ends: in place of the ends-and-crest parabola (the ACT's LOD3 decks — scripts/build-lux-bridges.ts) */
+  deckProfile?: [number, number][];
   /** the roadway's width and the girder's depth under it (the stiffening truss or box) */
   deckWidth: number;
   girderDepth: number;
@@ -229,8 +232,19 @@ function catalogueRoadway(nb: NotableBridge, f: NotableFrame, ax: ReturnType<typ
   }) as [number, number];
   const ts = ax.towerS;
   const mid = ts.length >= 2 ? (ts[0]! + ts[ts.length - 1]!) / 2 : ts.length === 1 ? ts[0]! : ax.L / 2;
+  const prof = nb.deckProfile;
   return (x: number) => {
     const c = Math.max(0, Math.min(ax.L, x));
+    if (prof?.length) {
+      if (c <= prof[0]![0]) return prof[0]![1];
+      for (let i = 1; i < prof.length; i++)
+        if (c <= prof[i]![0]) {
+          const [s0, h0] = prof[i - 1]!,
+            [s1, h1] = prof[i]!;
+          return h0 + ((h1 - h0) * (c - s0)) / (s1 - s0 || 1);
+        }
+      return prof[prof.length - 1]![1];
+    }
     if (!Number.isFinite(nb.deckCrest)) return endH[0] + ((endH[1] - endH[0]) * c) / (ax.L || 1);
     if (c <= mid) {
       const t = mid > 0 ? c / mid : 1;

@@ -603,6 +603,9 @@ export interface SceneryRequest {
   quick?: number;
   /** the Service Worker controls the page: the Géoplateforme's budget its (sw.ts) — the survey's own gate opened */
   swGate?: boolean;
+  /** (3 Dec 2026) the famous bridges' surveyed meshes' asset (notable-mesh.ts KNM1 — the page's bundle carries it, the worker's
+   *  cannot): fetched once, when a bridge it holds is within reach; its bridges drawn from it in place of their parametric parts */
+  notableMeshes?: string;
   /** the buildings' cap kept by their distance to the corridor the craft flies — from the eye at the request to as far past the
    *  centre as the centre is past it —, not to the centre alone (the scenery's `corridor`, PLAN-J2 §9 undecies — Sam, 13 Nov 2026) */
   corridor?: boolean;
@@ -688,6 +691,10 @@ export interface SceneryReply {
   streetMissing?: string[];
   /** (PLAN-PONT-ROUTES-AAA B3) the catalogue's notable bridges built (bridge-catalogue.ts) */
   notableBridges?: number;
+  /** (3 Dec 2026) of them, those drawn from a survey's mesh (notable-mesh.ts), and their pieces and triangles */
+  surveyedBridges?: number;
+  surveyedPieces?: number;
+  surveyedTriangles?: number;
   /** (3 Dec 2026) the data's bridges (decks, areas) left out along a famous bridge built (bridge-catalogue.ts doublesNotable) */
   notableDoubles?: number;
   /** (PLAN-J8 J8-RP RP4) the bridges built from the street cells */

@@ -105,6 +105,7 @@ import { buildContinuousPierMesh, buildContinuousRailMesh, buildContinuousSliceM
 import { BRIDGE_SHARE, selectBridgeLOD } from "./bridge-lod";
 import { clipNotables, doublesNotable, NOTABLE_BRIDGES } from "./bridge-catalogue";
 import { type NotableBridge, notableDeckAxis, notableParts } from "./bridge-notable";
+import { type NotableMesh, parseNotableMeshes, placeNotableMesh } from "./notable-mesh";
 import {
   ALEXANDRE_III,
   areaUnderDeck,
@@ -121,6 +122,27 @@ import { facadeSides, kerbedRoad, widenRecordSides } from "./pavement-reach";
 
 /** (B3) a notable bridge built in the scene within this of the eye or the centre [m] — its towers seen from tens of kilometres */
 export const NOTABLE_REACH_M = 45_000;
+/** (3 Dec 2026) the catalogue's bridges a surveyed mesh draws (notable-mesh.ts; scripts/build-lux-bridges.ts — the ACT's LOD3) */
+const SURVEYED_NOTABLES = new Set(["pont-adolphe", "viaduc-petrusse-passerelle", "pont-grande-duchesse-charlotte"]);
+/** the surveyed meshes' asset, fetched once a worker (null: it failed — the parametric parts drawn instead) */
+let notableMeshes: { url: string; got: Promise<Map<string, NotableMesh> | null> } | null = null;
+function surveyedMeshes(url: string, errors: string[]): Promise<Map<string, NotableMesh> | null> {
+  if (notableMeshes?.url !== url)
+    notableMeshes = {
+      url,
+      got: fetch(url)
+        .then((r) => {
+          if (!r.ok) throw new Error(`HTTP ${r.status}`);
+          return r.arrayBuffer();
+        })
+        .then((b) => new Map(parseNotableMeshes(b).map((m) => [m.id, m] as const)))
+        .catch((e) => {
+          if (errors.length < 4) errors.push(`notable meshes: ${String(e).slice(0, 200)}`);
+          return null;
+        }),
+    };
+  return notableMeshes.got;
+}
 /** (review A5) a deck clears the trees under it where its intrados is within this of the ground [m] — a tree taller pokes through */
 export const TREE_UNDER_DECK_M = 25;
 /** (PLAN-J8 VB4) the parked cars kept round the scene's centre [m] and at most (the nearest places first) */
@@ -646,6 +668,9 @@ async function prepare(q: SceneryRequest): Promise<SceneryReply> {
   let bridges = 0,
     bridgePiers = 0,
     notableBridges = 0,
+    surveyedBridges = 0,
+    surveyedPieces = 0,
+    surveyedTriangles = 0,
     // (3 Dec 2026: the data's bridges left out along a famous bridge built — bridge-catalogue.ts doublesNotable)
     notableDoubles = 0;
   /** (3 Dec 2026) the famous bridges built in this scene */
@@ -1961,6 +1986,24 @@ async function prepare(q: SceneryRequest): Promise<SceneryReply> {
       });
       if (!deckProfile) continue;
       bridges++;
+      // (3 Dec 2026: a surveyed bridge — the ACT's LOD3 — drawn from its own mesh, its pieces each its contact box; the drivable deck
+      // the one just built, the survey's roadway cut out of it. Its parametric parts only when the asset could not be read)
+      const surveyed =
+        SURVEYED_NOTABLES.has(nb.id) && q.notableMeshes ? (await surveyedMeshes(q.notableMeshes, surveyErrors))?.get(nb.id) : undefined;
+      if (surveyed) {
+        for (const so of placeNotableMesh(surveyed, nf.local, nf.geoid)) {
+          const p = polygonPrimitive([so.ring], so.bottom, so.top, 3, [0.5, 0.5, 0.5]);
+          if (p) p.meshTag = (BRIDGE_PAINT | so.paint) >>> 0;
+          if (addSolid(p, [so.ring], so)) {
+            surveyedPieces++;
+            surveyedTriangles += so.triangles.length / 3;
+          }
+        }
+        surveyedBridges++;
+        notableBridges++;
+        builtNotables.push(nb);
+        continue;
+      }
       // (its structure hung on the deck just built — one owner: the profile's drawn top)
       const parts = notableParts(nb, nf, (x) => deckProfile.deckAt(x));
       for (const so of parts.solids) {
@@ -3071,6 +3114,9 @@ async function prepare(q: SceneryRequest): Promise<SceneryReply> {
     bridges,
     bridgePiers,
     notableBridges,
+    surveyedBridges,
+    surveyedPieces,
+    surveyedTriangles,
     notableDoubles,
     // (25 Nov 2026: the decks considered, left out past their share, their bytes and share; those on a surveyed profile — format 6)
     bridgeCandidates,

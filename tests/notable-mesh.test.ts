@@ -1,0 +1,81 @@
+import { expect, test } from "bun:test";
+import { readdirSync } from "node:fs";
+import { NOTABLE_BRIDGES } from "../src/system/bridge-catalogue";
+import { notableDeckAxis } from "../src/system/bridge-notable";
+import { metresPerDegree, parseNotableMeshes, placeNotableMesh, writeNotableMeshes } from "../src/system/notable-mesh";
+
+// (3 Dec 2026) The Luxembourg viaducts' surveyed meshes (scripts/build-lux-bridges.ts — the ACT's LOD3, CC0): the asset the page hands
+// the scenery worker, read back and placed.
+
+const asset = readdirSync("assets/lux/bridges").find((f) => /^lux-bridges-[0-9a-f]{8}\.bin$/.test(f));
+const read = async () => parseNotableMeshes(await Bun.file(`assets/lux/bridges/${asset}`).arrayBuffer());
+
+test("the KNM1 asset: the three catalogue bridges, every piece sound (finite, indices in range, a box over its triangles)", async () => {
+  expect(asset).toBeDefined();
+  const list = await read();
+  expect(list.map((m) => m.id).sort()).toEqual(["pont-adolphe", "pont-grande-duchesse-charlotte", "viaduc-petrusse-passerelle"]);
+  for (const m of list) {
+    const nb = NOTABLE_BRIDGES.find((b) => b.id === m.id)!;
+    expect(nb).toBeDefined();
+    // (its origin within 200 m of the catalogue's middle)
+    const [kLat, kLon] = metresPerDegree(m.lat);
+    const mid = { lat: (nb.ends[0].lat + nb.ends[1].lat) / 2, lon: (nb.ends[0].lon + nb.ends[1].lon) / 2 };
+    expect(Math.hypot((m.lat - mid.lat) * kLat, (m.lon - mid.lon) * kLon)).toBeLessThan(200);
+    let tris = 0;
+    for (const p of m.pieces) {
+      expect(p.ring).toHaveLength(4);
+      expect(p.top).toBeGreaterThan(p.bottom);
+      expect(p.bottom).toBeGreaterThan(220);
+      expect(p.top).toBeLessThan(330);
+      const nv = p.positions.length / 3;
+      expect(p.triangles.length % 3).toBe(0);
+      expect(p.triangles.length).toBeGreaterThan(0);
+      for (const i of p.triangles) expect(i).toBeLessThan(nv);
+      for (let i = 0; i < p.positions.length; i += 3) {
+        expect(Math.hypot(p.positions[i]!, p.positions[i + 1]!)).toBeLessThan(300);
+        expect(p.positions[i + 2]!).toBeGreaterThan(220);
+        expect(p.positions[i + 2]!).toBeLessThan(330);
+      }
+      tris += p.triangles.length / 3;
+    }
+    expect(tris).toBeGreaterThan(5000);
+  }
+});
+
+test("write → parse round trip, and a truncated asset refused", async () => {
+  const list = await read();
+  const bytes = writeNotableMeshes(list);
+  const again = parseNotableMeshes(bytes.slice().buffer);
+  expect(again.length).toBe(list.length);
+  expect(again[0]!.pieces[0]!.positions).toEqual(list[0]!.pieces[0]!.positions);
+  expect(() => parseNotableMeshes(bytes.slice(0, bytes.length - 4).buffer)).toThrow();
+});
+
+test("placed in a scene frame: the flat map back to WGS84 exact, heights over the sea plus the geoid's N", async () => {
+  const m = (await read()).find((x) => x.id === "pont-adolphe")!;
+  // (a frame: east/north metres about the origin by the same flat map, z the height over the ellipsoid — the inverse is exact)
+  const [kLat, kLon] = metresPerDegree(m.lat);
+  const local = (lat: number, lon: number, h: number): [number, number, number] => [(lon - m.lon) * kLon, (lat - m.lat) * kLat, h];
+  const placed = placeNotableMesh(m, local, () => 47.5);
+  expect(placed.length).toBe(m.pieces.length);
+  const p = m.pieces[0]!,
+    q = placed[0]!;
+  for (let i = 0; i < 9; i++) expect(q.positions[i]!).toBeCloseTo(p.positions[i]! + (i % 3 === 2 ? 47.5 : 0), 3);
+  expect(q.ring).toHaveLength(5);
+  expect(q.bottom).toBeCloseTo(p.bottom + 47.5, 3);
+});
+
+test("the surveyed deck profiles drive the drivable deck: the Passerelle level for 45 m then rising, the Pont Rouge straight", () => {
+  const f = {
+    local: (lat: number, lon: number, h: number) => [lon * 72_000, lat * 111_200, h] as [number, number, number],
+    geoid: () => 0,
+    ground: () => 250,
+  };
+  const pas = notableDeckAxis(NOTABLE_BRIDGES.find((b) => b.id === "viaduc-petrusse-passerelle")!, f);
+  expect(pas[0]![2]).toBeCloseTo(287.5, 1);
+  expect(pas[pas.length - 1]![2]).toBeCloseTo(290.1, 1);
+  const rouge = notableDeckAxis(NOTABLE_BRIDGES.find((b) => b.id === "pont-grande-duchesse-charlotte")!, f);
+  const midZ = rouge[rouge.length >> 1]![2];
+  expect(midZ).toBeGreaterThan(310.6);
+  expect(midZ).toBeLessThan(311.1);
+});

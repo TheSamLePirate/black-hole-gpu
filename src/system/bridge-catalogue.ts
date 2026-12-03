@@ -271,7 +271,13 @@ export const NOTABLE_BRIDGES: NotableBridge[] = [
     ],
     deckEnds: [312.2, 309.5],
     deckCrest: 310.7,
-    deckWidth: 25,
+    // (3 Dec 2026: the ACT's LOD3 survey — its roadway straight from 312.2 to 309.6 m, 28.5 m between its screens; the crest's
+    // parabola put the deck 0.5 m under it at the quarters)
+    deckProfile: [
+      [3, 312.2],
+      [351, 309.6],
+    ],
+    deckWidth: 28,
     girderDepth: 4.5,
     truss: false,
     towerTop: 311,
@@ -287,6 +293,7 @@ export const NOTABLE_BRIDGES: NotableBridge[] = [
     sources: [
       "OSM centerline verified 2026-12-03 (49.61742, 6.12935 -> 49.61812, 6.13417, 356 m)",
       "ACT LiDAR 2024 MNT/MNS COG verified 2026-12-03 (deck MSL 312.2 / 310.7 / 309.5 m; Alzette floor 243.7 m)",
+      "ACT LOD3 bridges 2019 (CityGML, CC0), 3 Dec 2026: drawn from its mesh (scripts/build-lux-bridges.ts); its deck 0.02 m off this axis, 28.5 m wide, 312.2 -> 309.6 m",
     ],
   },
   {
@@ -321,25 +328,39 @@ export const NOTABLE_BRIDGES: NotableBridge[] = [
     sources: [
       "OSM centerline verified 2026-12-03 (49.60785, 6.12744 -> 49.60907, 6.12640, 155 m, main arch 84.65 m)",
       "ACT LiDAR 2024 MNT/MNS COG verified 2026-12-03 (deck MSL 295.2 / 296.0 / 295.7 m; Pétrusse floor 252.1 m)",
+      "ACT LOD3 bridges 2019 (CityGML, CC0), 3 Dec 2026: drawn from its mesh (scripts/build-lux-bridges.ts) — twin arches, side arches, arcades, balustrades, the cycle footbridge; its structure centred 0.26 m off this axis (no roadway in the survey: the deck here is drawn)",
     ],
   },
   {
     id: "viaduc-petrusse-passerelle",
     name: "Viaduc de la Pétrusse (Passerelle)",
     family: "viaduct",
-    // Exact OSM centerline (Pont Viaduc, 196 m main masonry viaduct over the Pétrusse, N-S)
+    // OSM centerline (Pont Viaduc, 196 m main masonry viaduct over the Pétrusse, N-S) moved 4.47 m east onto the ACT's LOD3 deck
+    // (3 Dec 2026: the OSM line ran along its western carriageway)
     ends: [
-      { lat: 49.60499, lon: 6.13357 },
-      { lat: 49.60675, lon: 6.13356 },
+      { lat: 49.60499, lon: 6.13363 },
+      { lat: 49.60675, lon: 6.13362 },
     ],
     towers: [
-      { lat: 49.60543, lon: 6.13357 },
-      { lat: 49.60587, lon: 6.13356 },
-      { lat: 49.60631, lon: 6.13356 },
+      { lat: 49.60543, lon: 6.13363 },
+      { lat: 49.60587, lon: 6.13362 },
+      { lat: 49.60631, lon: 6.13362 },
     ],
     deckEnds: [287.4, 290.0],
     deckCrest: 288.5,
-    deckWidth: 12,
+    // (the ACT's LOD3 roadway: level over its first 45 m, then rising to 290.1 m — the crest's parabola was 0.6 m over it there)
+    deckProfile: [
+      [3, 287.5],
+      [27, 287.5],
+      [45, 287.6],
+      [69, 288.0],
+      [93, 288.3],
+      [123, 288.9],
+      [147, 289.2],
+      [171, 289.8],
+      [183, 290.1],
+    ],
+    deckWidth: 15,
     girderDepth: 3.2,
     truss: false,
     towerTop: 288.5,
@@ -356,6 +377,7 @@ export const NOTABLE_BRIDGES: NotableBridge[] = [
     sources: [
       "OSM centerline verified 2026-12-03 (Pont Viaduc 49.60499, 6.13357 -> 49.60675, 6.13356, 196 m)",
       "ACT LiDAR 2024 MNT/MNS COG verified 2026-12-03 (deck MSL 287.4 / 288.5 / 290.0 m; Pétrusse floor 251.6 m)",
+      "ACT LOD3 bridges 2019 (CityGML, CC0), 3 Dec 2026: drawn from its mesh (scripts/build-lux-bridges.ts); its deck 4.47 m east of the OSM line, 15.1 m wide, the profile above",
     ],
   },
 ];

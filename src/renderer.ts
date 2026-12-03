@@ -4452,6 +4452,8 @@ export class Renderer {
       this.earthScenery.furniture = this.furnitureOn;
       // (PLAN-J8 J8-RP RP2: the roads from the street cells in France)
       this.earthScenery.cellRoads = this.cellRoadsOn;
+      // (the surveyed bridges' meshes — a lever)
+      this.earthScenery.surveyedBridges = this.surveyedBridgesOn;
       this.earthScenery.update(
         eye,
         detail.scenery,
@@ -11750,6 +11752,9 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
   cellRoadsOn = new URLSearchParams(globalThis.location?.hash.slice(1) ?? "").get("cellRoads") !== "0";
   furnitureOn = new URLSearchParams(globalThis.location?.hash.slice(1) ?? "").get("furniture") !== "0";
   parkedCarsOn = new URLSearchParams(globalThis.location?.hash.slice(1) ?? "").get("parkedCars") !== "0";
+  /** (3 Dec 2026, a lever — the A/B's) the famous bridges a survey publishes drawn from its mesh — the Luxembourg viaducts from the
+   *  ACT's LOD3 (notable-mesh.ts) — in place of their parametric parts. On by default; the page's hash `surveyedBridges=0`: off */
+  surveyedBridgesOn = new URLSearchParams(globalThis.location?.hash.slice(1) ?? "").get("surveyedBridges") !== "0";
   /** (the near mesh cells') what is resident: cells, buildings, triangles, the pools' blocks; the cells wanted, those missing */
   /** PLAN-J8 §0 criterion 1, the drawn side: the building cells drawn now — the far layer's (not left to the near meshes) and the
    *  near meshes' — ([] for a layer not made) */
