@@ -20,9 +20,17 @@ import { join } from "node:path";
 import { CELL_Z, cellBounds, cellOrigin, fromCell, toCell } from "../src/system/building-cells";
 import { CogReader, lurefToWgs84, luxMnsCog, wgs84ToLuref } from "../src/system/cog";
 import { geoidDeg, loadGeoid } from "../src/system/geoid";
-import { buildLuxBuildingCell, buildLuxMeshCell, type LuxBuildingInput, measureLuxBuildingFromMns } from "../src/system/lux-buildings";
+import {
+  buildLuxBuildingCell,
+  buildLuxMeshCell,
+  type LuxBuildingInput,
+  maskStructures,
+  measureLuxBuildingFromMns,
+  type StructureBox,
+} from "../src/system/lux-buildings";
 import { type LuxManifest, luxCellFilename } from "../src/system/lux-manifest";
 import { luxCellOf } from "../src/system/lux-trees";
+import { metresPerDegree, parseNotableMeshes } from "../src/system/notable-mesh";
 
 function toWgs84Ring(coords: number[][]): [number, number][] {
   return coords.map(([x, y]) => {
@@ -180,6 +188,39 @@ async function main() {
   const noMeshes = has("--no-meshes");
   const resume = has("--resume");
   const concurrency = Math.max(1, Math.min(16, Number(arg("--concurrency") ?? "6") || 6));
+  // (LU-V V6) the ACT's surveyed structures, whose decks the MNS sees over what stands under them: their contact boxes
+  // (lat/lon corners, bottom over the sea) by z 15 cell — `--structures <KNM1>` (default: the bundle's asset), `--no-structures`
+  // off; `--under-structures` rebuilds only the cells a structure touches
+  const structuresPath =
+    has("--no-structures") || !withMns
+      ? null
+      : (arg("--structures") ?? [...new Bun.Glob("assets/lux/bridges/lux-bridges-*.bin").scanSync(".")].sort().pop() ?? null);
+  const structureCells = new Map<string, { corners: [number, number][]; bottom: number }[]>();
+  if (structuresPath) {
+    const raw = readFileSync(structuresPath);
+    const meshes = parseNotableMeshes(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength) as ArrayBuffer);
+    let boxes = 0;
+    for (const m of meshes) {
+      const [mLat, mLon] = metresPerDegree(m.lat);
+      for (const p of m.pieces) {
+        const corners = p.ring.map(([e, n]) => [m.lat + n / mLat, m.lon + e / mLon] as [number, number]);
+        // (and the cells about them: a building's cell is its centroid's, its footprint may reach under a box next door)
+        const keys = new Set<string>();
+        for (const [la, lo] of corners) {
+          const [cx, cy] = luxCellOf(la, lo);
+          for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) keys.add(`${cx + dx}/${cy + dy}`);
+        }
+        for (const k of keys) {
+          let arr = structureCells.get(k);
+          if (!arr) structureCells.set(k, (arr = []));
+          arr.push({ corners, bottom: p.bottom });
+        }
+        boxes++;
+      }
+    }
+    console.log(`LU-V V6: ${meshes.length} surveyed structures, ${boxes} boxes over ${structureCells.size} cells (${structuresPath})`);
+  }
+  const underStructures = has("--under-structures");
   if (!input) {
     console.error(
       "Usage: bun scripts/build-lux-buildings.ts --input <file.gpkg|file.geojson> --out <dir> [--bbox lat0,lon0,lat1,lon1] [--with-mns]",
@@ -323,7 +364,12 @@ async function main() {
   manifest.airportNets ??= {};
 
   const targetKeys = [...byCell.keys()]
-    .filter((k) => (!allowedCells || allowedCells.has(k)) && (!resume || !manifest.buildings[k] || (!noMeshes && !manifest.meshes![k])))
+    .filter(
+      (k) =>
+        (!allowedCells || allowedCells.has(k)) &&
+        (!underStructures || structureCells.has(k)) &&
+        (!resume || !manifest.buildings[k] || (!noMeshes && !manifest.meshes![k])),
+    )
     .sort();
   let totalBldBytes = 0,
     totalMeshBytes = 0,
@@ -349,7 +395,15 @@ async function main() {
     let measured = 0;
 
     if (cog) {
-      const sampleMns = await loadCellMnsSampler(cog, cx, cy, list);
+      const rawMns = await loadCellMnsSampler(cog, cx, cy, list);
+      const boxes: StructureBox[] = (structureCells.get(k) ?? []).map((b) => ({
+        ring: b.corners.map(([la, lo]) => {
+          const m = toCell(origin, la, lo);
+          return [m.east, m.north] as [number, number];
+        }),
+        bottom: b.bottom,
+      }));
+      const sampleMns = rawMns && maskStructures(rawMns, boxes);
       if (sampleMns) {
         for (const b of list) {
           if (b.groundMsl === undefined) continue;

@@ -404,3 +404,43 @@ test("Point #8 magenta NaN detector: positive witness (injected magenta patch) &
   const { readFileSync } = await import("node:fs");
   expect(countMagentaPixels(new Uint8Array(readFileSync("tests/fixtures/ellx-magenta-witness.png")))).toBeGreaterThanOrEqual(100);
 });
+
+test("LU-V V6: a building under a surveyed structure is not measured on its deck (the Pfaffenthal's tower under the Pont Rouge)", async () => {
+  const { maskStructures, measureLuxBuildingFromMns } = await import("../src/system/lux-buildings");
+  // a 20 × 9 m shed on the valley floor (292 m) under a deck whose underside is at 352 m and its top 359 m
+  const ring: [number, number][] = [
+    [-10, -4.5],
+    [10, -4.5],
+    [10, 4.5],
+    [-10, 4.5],
+  ];
+  const mns = () => 359; // the first return: the deck
+  const deck = [
+    {
+      ring: [
+        [-40, -14],
+        [40, -14],
+        [40, 14],
+        [-40, 14],
+      ] as [number, number][],
+      bottom: 352,
+    },
+  ];
+  // the negative witness: unmasked, the deck read as the roof — the 66.9 m tower of the national pack
+  expect(measureLuxBuildingFromMns(ring, 292, mns).eave).toBeGreaterThan(60);
+  // masked: no sample left, the unmeasured default
+  const masked = measureLuxBuildingFromMns(ring, 292, maskStructures(mns, deck));
+  expect(masked.measured).toBe(false);
+  expect(masked.eave).toBeLessThan(10);
+  // a roof under the deck's underside is kept (a building whose own roof the pulse reached beside the deck)
+  const low = measureLuxBuildingFromMns(
+    ring,
+    292,
+    maskStructures(() => 300, deck),
+  );
+  expect(low.measured).toBe(true);
+  expect(low.eave + low.roof).toBeLessThan(9);
+  // a building beside the structure: untouched
+  const beside = ring.map(([x, y]) => [x + 100, y] as [number, number]);
+  expect(measureLuxBuildingFromMns(beside, 292, maskStructures(mns, deck)).eave).toBeGreaterThan(60);
+});

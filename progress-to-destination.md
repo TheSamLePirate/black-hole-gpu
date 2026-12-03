@@ -86,6 +86,22 @@ l'état d'une mission ou d'un combat **non sauvé, dit** ; le réseau **« entre
 
 ## Journal
 
+### 2026-12-03 20:35 UTC — Luxembourg LU-V V6 : les bâtiments mesurés sur un tablier (la tour sous le pont Rouge)
+
+- **Contribution** : données préparées hors frame justes (§7) ; le monde ne pose plus un bâtiment de 67 m sous un viaduc.
+- **Changements** : `maskStructures` (`src/system/lux-buildings.ts`) écarte du MNS LiDAR un échantillon pris dans la boîte d'un
+  ouvrage relevé, à sa hauteur ou au-dessus. `build-lux-buildings.ts` lit les 51 ouvrages (`--structures`, par défaut l'asset du
+  bundle) ; `--under-structures` limite la reconstruction aux cellules qu'ils touchent. Les deux cellules du Pfaffenthal sont
+  remplacées dans `assets/lux/`.
+- **Preuves** :
+  - Vérifié statiquement : test `lux-cells` (témoin négatif : sans masque, le tablier lu comme un toit > 60 m ; masqué : défaut
+    non mesuré ; un toit sous le tablier gardé ; un bâtiment voisin intact), `tsc`.
+  - Observé (pack national local, reconstruit en 2 min) : 235 cellules, 230 identiques à l'octet, 5 changées, 4 bâtiments
+    corrigés (Pfaffenthal 66,9 → 8,7 m et 66,8 → 7,6 m ; Esch-sur-Sûre 17,4 → 11,3 m ; Hesperange 26,6 → 11,6 m). La vue en
+    jeu reste à refaire (e2e de fin).
+- **Limites** : seuls les 51 ouvrages relevés par l'ACT masquent ; un bâtiment sous un pont OSM seul reste exposé.
+  **La production garde l'ancien pack** : il est à republier (avec V1).
+
 ### 2026-12-03 20:05 UTC — Luxembourg LU-V (V2, V4, V6) : les 51 ouvrages du relevé de l'ACT, la pierre, les écrans du Pont Rouge
 
 - **Contribution** : contenu préparé hors frame (§7, §19 qualité effective) ; un seul chemin d'ouvrages relevés pour tous les lecteurs

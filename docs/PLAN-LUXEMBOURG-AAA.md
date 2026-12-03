@@ -337,6 +337,12 @@ Le point 3 de la liste (le pic de relief sous l'arche ouest) et le point 8 (opti
   **Écrans faits (3 déc.)**. **Tour identifiée** : un bâtiment de la BD-L-Bati3D au fond du Pfaffenthal (49,6178 N,
   6,1321 E, 20 × 9 m), haut de 66,9 m parce que le MNS a vu le tablier au-dessus de son emprise. Correctif : dans
   `measureLuxBuildingFromMns`, ignorer les échantillons sur un ouvrage relevé ; reconstruire les cellules concernées ; republier.
+  **Corrigé dans le pack local (3 déc., 20:35 UTC)** : `maskStructures` (lux-buildings.ts) écarte un échantillon du MNS pris
+  dans la boîte d'un ouvrage relevé, à sa hauteur ou au-dessus ; `build-lux-buildings.ts --with-mns --under-structures`
+  reconstruit les 235 cellules touchées par les 51 ouvrages (2 min) : 230 identiques à l'octet, 5 changées, 4 bâtiments
+  corrigés (la tour du Pfaffenthal 66,9 → 8,7 m et sa voisine 66,8 → 7,6 m ; Esch-sur-Sûre 17,4 → 11,3 m ; Hesperange
+  26,6 → 11,6 m). Les deux cellules du Pfaffenthal remplacées dans `assets/lux/`. **Production : pack à republier**
+  (avec V1).
 - **V7 — La vitesse de chargement du relief** (point 7) : 174 tuiles en attente à la capture D, 25 après 60 s au Grund B ;
   mesurer où passe le temps (débit de l'hôte, ordre des demandes, niveaux) avant de changer quoi que ce soit.
 - **Fin** : `luxembourg-ponts`, `luxembourg-adolphe-refs`, `luxembourg-grund-refs`, `luxembourg-corniche` relancés sur ce Mac,

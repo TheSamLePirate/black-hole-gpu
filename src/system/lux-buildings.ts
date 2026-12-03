@@ -63,6 +63,51 @@ function insideInset(x: number, y: number, ring: readonly [number, number][], in
   return c && near >= inset;
 }
 
+/** a surveyed structure's contact box in a cell's frame (east, north [m]) — its plan and its bottom over the sea [m] */
+export interface StructureBox {
+  ring: readonly [number, number][];
+  bottom: number;
+}
+
+/**
+ * (PLAN-LUXEMBOURG-AAA LU-V V6, 3 Dec 2026) The LiDAR surface model sees the first thing the pulse meets: over a building
+ * standing under a viaduct, the deck — the Pfaffenthal's 20 × 9 m building under the Pont Rouge measured 66.9 m tall, a
+ * concrete tower up to the deck. This wraps a cell's MNS sampler so that a sample inside a surveyed structure's box (the
+ * ACT's LOD3 bridges, `assets/lux/bridges`, notable-mesh.ts) and at or above its bottom (less `margin`) reads as no data:
+ * the building is then measured on what is left of its footprint, or falls back to the unmeasured default.
+ */
+export function maskStructures(
+  sample: (east: number, north: number) => number,
+  boxes: readonly StructureBox[],
+  margin = 1,
+): (east: number, north: number) => number {
+  if (!boxes.length) return sample;
+  const bounds = boxes.map((b) => {
+    let x0 = Infinity,
+      y0 = Infinity,
+      x1 = -Infinity,
+      y1 = -Infinity;
+    for (const [x, y] of b.ring) {
+      x0 = Math.min(x0, x);
+      x1 = Math.max(x1, x);
+      y0 = Math.min(y0, y);
+      y1 = Math.max(y1, y);
+    }
+    return [x0, y0, x1, y1] as const;
+  });
+  return (east, north) => {
+    const h = sample(east, north);
+    if (!Number.isFinite(h)) return h;
+    for (let i = 0; i < boxes.length; i++) {
+      const [x0, y0, x1, y1] = bounds[i]!;
+      if (east < x0 || east > x1 || north < y0 || north > y1) continue;
+      const b = boxes[i]!;
+      if (h >= b.bottom - margin && insideInset(east, north, b.ring, 0)) return Number.NaN;
+    }
+    return h;
+  };
+}
+
 /**
  * Derive true eave height, roof ridge height, and roof shape purely from ACT 2024 LiDAR MNS measurements
  * across the building footprint (never from footprint area; never invents usage from area — blocker #3).
