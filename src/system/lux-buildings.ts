@@ -471,6 +471,20 @@ export function cellStraddlesLuxBorder(x: number, y: number): boolean {
   return anyIn && anyOut;
 }
 
+/** whether a z 15 cell is Luxembourg's (its origin inside, or straddling its border): its buildings ACT's once the pack is published */
+export function luxRegionCell(x: number, y: number): boolean {
+  const o = cellOrigin(x, y);
+  return inLuxembourg(o.lat, o.lon) || cellStraddlesLuxBorder(x, y);
+}
+
+/** (PLAN-LUXEMBOURG-AAA, 3 Dec 2026) whether a prepared building cell is a stand-in: Luxembourg's, from another source than ACT's —
+ *  the pack not published on the host yet, or that cell not in it. cell-worker.ts never keeps one: the prepared caches' keys have no
+ *  source, so a stand-in kept would hide ACT's cell for good once it is published; it is prepared again each session instead, and
+ *  the cells made from it (forest, streets) are not kept either. */
+export function luxStandInCell(x: number, y: number, header: { source: number } | null): boolean {
+  return luxRegionCell(x, y) && header?.source !== CellSource.LuxBati3D;
+}
+
 /**
  * Merge LuxBati3D records (inside Luxembourg) with Overture records strictly outside Luxembourg for a
  * border-straddling z 15 cell, re-indexing ranks without duplicates.

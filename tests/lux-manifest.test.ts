@@ -1,4 +1,6 @@
 import { afterEach, expect, test } from "bun:test";
+import { CellSource } from "../src/system/building-cells";
+import { luxStandInCell } from "../src/system/lux-buildings";
 import {
   clearLuxManifestBackoff,
   EMPTY_LUX_MANIFEST,
@@ -7,6 +9,8 @@ import {
   getLuxManifest,
   initLuxManifest,
   isLuxManifestLoaded,
+  isLuxPackUnpublished,
+  LUX_UNPUBLISHED_RETRY_MS,
   LUX_DATA_BASE_DEFAULT,
   luxAirportNetUrl,
   luxCellFilename,
@@ -180,4 +184,70 @@ test("fetchLuxCellResult: prevents persistent cache poisoning on transient failu
   // Negative witness (-): manifest IS loaded and cell is NOT published -> returns "absent" and fallback IS cached normally
   expect(await resolveCell(16999, 11199, flaky)).toBe("Overture");
   expect(cache.get("16999/11199")).toBe("Overture");
+});
+
+test("pack not published on the host (manifest 404): the other sources stand in, never kept; a 503 is not that; once published, ACT's (3 Dec 2026)", async () => {
+  const published = {
+    version: 1,
+    base: LUX_DATA_BASE_DEFAULT,
+    trees: {},
+    buildings: { "16942/11168": { file: "16942-11168-f5d8d0e1.kbc", hash: "f5d8d0e1", bytes: 4200, count: 100 } },
+    structures: {},
+  };
+  // (cell-worker.ts's rule, with the real predicate: a building cell kept unless it is a Luxembourg stand-in — luxStandInCell)
+  const kept = new Map<string, CellSource>();
+  const prepare = async (x: number, y: number, fetcher: (u: string, i?: RequestInit) => Promise<Response>) => {
+    const res = await fetchLuxCellResult("buildings", x, y, fetcher);
+    if (res.status === "unavailable") throw new Error(res.reason);
+    const source = res.status === "ok" ? CellSource.LuxBati3D : CellSource.Overture;
+    if (!luxStandInCell(x, y, { source })) kept.set(`${x}/${y}`, source);
+    return source;
+  };
+  let manifestCalls = 0;
+  let manifestStatus = 404;
+  const host = async (url: string) => {
+    if (url.endsWith("/manifest.json")) {
+      manifestCalls++;
+      return manifestStatus === 200 ? Response.json(published) : new Response("no", { status: manifestStatus });
+    }
+    return new Response(new Uint8Array([1, 2, 3, 4]).buffer, { status: 200 });
+  };
+
+  // (+) 404: unpublished, not a failure — the old town's cell from Overture, shown but NOT kept; a cell in France kept as ever
+  resetLuxManifestState();
+  await initLuxManifest(host);
+  expect(isLuxManifestLoaded()).toBe(false);
+  expect(isLuxPackUnpublished()).toBe(true);
+  expect((await fetchLuxCellResult("buildings", 16942, 11168, host)).status).toBe("unpublished");
+  expect(await prepare(16942, 11168, host)).toBe(CellSource.Overture);
+  expect(kept.has("16942/11168")).toBe(false);
+  expect(await prepare(16597, 11272, host)).toBe(CellSource.Overture);
+  expect(kept.get("16597/11272")).toBe(CellSource.Overture);
+  // (not asked again before LUX_UNPUBLISHED_RETRY_MS)
+  expect(manifestCalls).toBe(1);
+  await initLuxManifest(host);
+  expect(manifestCalls).toBe(1);
+  expect(LUX_UNPUBLISHED_RETRY_MS).toBeGreaterThanOrEqual(60_000);
+
+  // (+) the pack published later: the next ask loads it, the same cell now ACT's and kept
+  manifestStatus = 200;
+  clearLuxManifestBackoff();
+  expect(await prepare(16942, 11168, host)).toBe(CellSource.LuxBati3D);
+  expect(isLuxPackUnpublished()).toBe(false);
+  expect(kept.get("16942/11168")).toBe(CellSource.LuxBati3D);
+
+  // (−) a 503 is a failure, not "unpublished": the cell throws (retried by the pool), nothing kept
+  resetLuxManifestState();
+  kept.clear();
+  manifestStatus = 503;
+  await initLuxManifest(host);
+  expect(isLuxPackUnpublished()).toBe(false);
+  await expect(prepare(16942, 11168, host)).rejects.toThrow("manifest not loaded");
+  expect(kept.size).toBe(0);
+
+  // the predicate itself: Luxembourg's cell from ACT kept, from another source or unreadable not; abroad always kept
+  expect(luxStandInCell(16942, 11168, { source: CellSource.LuxBati3D })).toBe(false);
+  expect(luxStandInCell(16942, 11168, { source: CellSource.Overture })).toBe(true);
+  expect(luxStandInCell(16942, 11168, null)).toBe(true);
+  expect(luxStandInCell(16597, 11272, { source: CellSource.Overture })).toBe(false);
 });

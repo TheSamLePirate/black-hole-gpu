@@ -23,7 +23,7 @@ import {
   zoneTouchesSea,
 } from "./system/zones";
 import { BUILDING_CELL_BYTES_EST, BUILDING_CELL_SECONDS_EST } from "./system/building-cells";
-import { initLuxManifest, isLuxManifestLoaded } from "./system/lux-manifest";
+import { initLuxManifest, isLuxManifestLoaded, isLuxPackUnpublished } from "./system/lux-manifest";
 import { FOREST_CELL_BYTES_EST, FOREST_CELL_SECONDS_EST } from "./system/forest-cells";
 import { MESH_CELL_BYTES_EST, MESH_CELL_SECONDS_EST } from "./system/mesh-cells";
 import { STREET_CELL_BYTES_EST, STREET_CELL_SECONDS_EST } from "./system/street-cells";
@@ -296,7 +296,9 @@ export function createZones(o: {
     async add({ name, lat, lon, radiusKm, profile, coreKm, corridor }) {
       if (zoneHitsLux({ lat, lon, radiusKm })) {
         await initLuxManifest(undefined, true);
-        if (!isLuxManifestLoaded()) {
+        // (no pack published on the host — its manifest 404 —: the zone as before the pack, the other sources' buildings; a failure
+        // to reach the host stops it, the zone would believe itself whole without ACT's cells)
+        if (!isLuxManifestLoaded() && !isLuxPackUnpublished()) {
           throw new Error("Luxembourg data manifest unavailable — retry when online so Lux cells are included in the zone");
         }
       } else {

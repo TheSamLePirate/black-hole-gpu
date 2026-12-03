@@ -57,6 +57,10 @@ let manifestLoaded = false;
 let manifestInflight: Promise<LuxManifest> | null = null;
 let manifestFailures = 0;
 let manifestRetryAt = 0;
+/** (3 Dec 2026) the host answered 404 for the manifest: no pack published there — the other sources stand in, asked again later */
+let manifestUnpublished = false;
+/** how long a 404 manifest waits before it is asked again [ms] (a pack is published rarely) */
+export const LUX_UNPUBLISHED_RETRY_MS = 300_000;
 
 /** Override the data host base URL (e.g. local dev server or e2e fixture server). */
 export function setLuxDataBase(base: string | null): void {
@@ -65,6 +69,7 @@ export function setLuxDataBase(base: string | null): void {
   manifestInflight = null;
   manifestFailures = 0;
   manifestRetryAt = 0;
+  manifestUnpublished = false;
 }
 /** Override the manifest in memory (tests, local builds). */
 export function setLuxManifest(manifest: LuxManifest): void {
@@ -73,6 +78,7 @@ export function setLuxManifest(manifest: LuxManifest): void {
   manifestInflight = null;
   manifestFailures = 0;
   manifestRetryAt = 0;
+  manifestUnpublished = false;
 }
 /** Reset runtime manifest load state (unit tests). */
 export function resetLuxManifestState(): void {
@@ -81,6 +87,7 @@ export function resetLuxManifestState(): void {
   manifestInflight = null;
   manifestFailures = 0;
   manifestRetryAt = 0;
+  manifestUnpublished = false;
 }
 /** Clear only the retry backoff timer (unit tests simulating elapsed backoff). */
 export function clearLuxManifestBackoff(): void {
@@ -89,6 +96,10 @@ export function clearLuxManifestBackoff(): void {
 /** Whether a real runtime manifest has been loaded (true) or we are still on the empty fallback (false). */
 export function isLuxManifestLoaded(): boolean {
   return manifestLoaded;
+}
+/** Whether the host said it has no Luxembourg pack (HTTP 404 for the manifest) — not a failure: the other sources stand in. */
+export function isLuxPackUnpublished(): boolean {
+  return !manifestLoaded && manifestUnpublished;
 }
 export function getLuxManifest(): LuxManifest {
   return activeManifest;
@@ -125,8 +136,15 @@ export function initLuxManifest(
           manifestLoaded = true;
           manifestFailures = 0;
           manifestRetryAt = 0;
+          manifestUnpublished = false;
           return activeManifest;
         }
+      }
+      if (r.status === 404) {
+        manifestUnpublished = true;
+        manifestFailures = 0;
+        manifestRetryAt = Date.now() + LUX_UNPUBLISHED_RETRY_MS;
+        return activeManifest;
       }
       manifestFailures++;
       manifestRetryAt = Date.now() + Math.min(60_000, 1000 * 2 ** Math.min(6, manifestFailures - 1));
@@ -164,9 +182,15 @@ export function luxCellFilename(x: number, y: number, hash8: string, ext: string
 
 /** Result of fetching a prepared Luxembourg cell:
  *  - `ok`: cell fetched from `/data/lux/` and ready to use/cache
- *  - `absent`: runtime manifest IS loaded and this cell is not published (or HTTP 404) -> fallback may be persisted
+ *  - `absent`: runtime manifest IS loaded and this cell is not published (or HTTP 404) -> the other sources' stand-in
+ *  - `unpublished`: the host answers 404 for the manifest itself — no Luxembourg pack published there (yet) -> the other sources'
+ *    stand-in, as before the pack existed (cell-worker.ts never keeps a stand-in for a Luxembourg cell: its caches' keys have no source)
  *  - `unavailable`: manifest not loaded, network error, timeout, or transient HTTP status -> MUST NOT poison persistent cell caches */
-export type LuxCellFetchResult = { status: "ok"; data: ArrayBuffer } | { status: "absent" } | { status: "unavailable"; reason: string };
+export type LuxCellFetchResult =
+  | { status: "ok"; data: ArrayBuffer }
+  | { status: "absent" }
+  | { status: "unpublished" }
+  | { status: "unavailable"; reason: string };
 
 /** Fetch a prepared Luxembourg cell with explicit absent-vs-unavailable status (prevents transient cache poisoning in cell-worker.ts). */
 export async function fetchLuxCellResult(
@@ -177,7 +201,7 @@ export async function fetchLuxCellResult(
   signal?: AbortSignal,
 ): Promise<LuxCellFetchResult> {
   await initLuxManifest(fetcher);
-  if (!manifestLoaded) return { status: "unavailable", reason: "manifest not loaded" };
+  if (!manifestLoaded) return manifestUnpublished ? { status: "unpublished" } : { status: "unavailable", reason: "manifest not loaded" };
   const url = luxCellUrl(kind, x, y);
   if (!url) return { status: "absent" };
   try {

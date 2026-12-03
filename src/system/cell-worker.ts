@@ -27,7 +27,7 @@ import { bdtopoOwned } from "./cell-prep";
 import { overtureOwned } from "./cell-prep-overture";
 import { FOREST_CACHE, forestCacheUrl, readForestHeader } from "./forest-cells";
 import { inLuxembourg } from "./national-borders";
-import { cellStraddlesLuxBorder, mergeBorderBuildingRecords } from "./lux-buildings";
+import { cellStraddlesLuxBorder, luxStandInCell, mergeBorderBuildingRecords } from "./lux-buildings";
 import { fetchLuxCellResult } from "./lux-manifest";
 import { loadCover } from "./forest-cover";
 import { footprintPrimitives, forestExcluded, omtSurfaces } from "./forest-exclusions";
@@ -77,7 +77,7 @@ g.onmessage = async (e) => {
     const P = await buildingCell(m.x, m.y, abort.signal);
     const fetchMs = performance.now() - t0;
     if (abort.signal.aborted) return;
-    await keep(CELL_CACHE, cellCacheUrl(self.location.origin, m.x, m.y), P.buf);
+    await keepCell(m.x, m.y, P.buf);
     g.postMessage({ id: m.id, buf: P.buf, ms: performance.now() - t0, fetchMs, prepMs: P.stats.ms, kept: P.stats.kept }, [P.buf]);
   } catch (err) {
     if (!abort.signal.aborted) g.postMessage({ id: m.id, error: String(err).slice(0, 300) });
@@ -142,6 +142,17 @@ async function keep(name: string, url: string, buf: ArrayBuffer) {
   }
 }
 
+/** a Luxembourg stand-in building cell (lux-buildings.ts luxStandInCell): never kept */
+function luxStandIn(x: number, y: number, buf: ArrayBuffer): boolean {
+  return luxStandInCell(x, y, readHeader(buf));
+}
+
+/** a building cell kept in CELL_CACHE — but not a Luxembourg stand-in (luxStandIn) */
+async function keepCell(x: number, y: number, buf: ArrayBuffer) {
+  if (luxStandIn(x, y, buf)) return;
+  await keep(CELL_CACHE, cellCacheUrl(self.location.origin, x, y), buf);
+}
+
 /** a z 15 cell's building bytes: from the prepared cache, else prepared now and kept */
 async function buildingBytes(x: number, y: number, signal: AbortSignal): Promise<ArrayBuffer> {
   try {
@@ -151,7 +162,7 @@ async function buildingBytes(x: number, y: number, signal: AbortSignal): Promise
     /* no Cache Storage */
   }
   const P = await buildingCell(x, y, signal);
-  await keep(CELL_CACHE, cellCacheUrl(self.location.origin, x, y), P.buf);
+  await keepCell(x, y, P.buf);
   return P.buf;
 }
 
@@ -175,7 +186,7 @@ async function meshCell(x: number, y: number, signal: AbortSignal) {
     if (meshes[0]!.generation !== h.generation)
       for (const c of prepareOvertureCells(raw, x14, y14, release)) {
         const ch = readHeader(c.buf)!;
-        await keep(CELL_CACHE, cellCacheUrl(self.location.origin, ch.x, ch.y), c.buf);
+        await keepCell(ch.x, ch.y, c.buf);
       }
     let mine: (typeof meshes)[number] | null = null;
     for (const m of meshes) {
@@ -223,7 +234,7 @@ async function meshCell(x: number, y: number, signal: AbortSignal) {
   const M = prepareMeshCell(bytes, x, y, (lat, lon) => geoidDeg(lat, lon), land ? (lat, lon) => land.canopy(lat, lon) : undefined);
   if (M.generation !== h.generation) {
     const P = prepareBdtopoCell(bytes, x, y, (lat, lon) => geoidDeg(lat, lon));
-    await keep(CELL_CACHE, cellCacheUrl(self.location.origin, x, y), P.buf);
+    await keepCell(x, y, P.buf);
     h = readHeader(P.buf)!;
   }
   await keep(MESH_CACHE, key(M.generation, !!land), M.buf);
@@ -346,7 +357,8 @@ async function forestCell(x: number, y: number, signal: AbortSignal) {
     generation,
     !!land,
   );
-  await keep(FOREST_CACHE, forestCacheUrl(self.location.origin, x, y, generation, !!land), F.buf);
+  // (a forest cell made over a Luxembourg stand-in's footprints: not kept, as its building cell — luxStandIn)
+  if (!luxStandIn(x, y, cell)) await keep(FOREST_CACHE, forestCacheUrl(self.location.origin, x, y, generation, !!land), F.buf);
   return { buf: F.buf, ms: F.stats.ms, candidates: F.stats.candidates };
 }
 
@@ -398,7 +410,12 @@ async function streetCell(x: number, y: number, signal: AbortSignal): Promise<{ 
     false,
     decks,
   );
-  for (const c of cells) await keep(STREET_CACHE, streetCacheUrl(self.location.origin, c.x, c.y), c.buf);
+  // (a street cell made over a Luxembourg stand-in's buildings: not kept, as that building cell — luxStandIn)
+  for (const c of cells) {
+    const b = built.get(`${c.x}/${c.y}`);
+    if (b && luxStandIn(c.x, c.y, b)) continue;
+    await keep(STREET_CACHE, streetCacheUrl(self.location.origin, c.x, c.y), c.buf);
+  }
   const mine = cells.find((c) => c.x === x && c.y === y)!;
   return { buf: mine.buf, kept: mine.lamps.length + mine.segments.length };
 }
