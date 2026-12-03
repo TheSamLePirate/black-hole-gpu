@@ -235,17 +235,18 @@ const server = Bun.serve({
       if (!(await file.exists())) return new Response("not found", { status: 404 });
       return new Response(file, { headers: { "content-type": "application/json", "cache-control": "max-age=86400" } });
     },
-    // (PLAN-LUXEMBOURG-AAA LU-H / ELLX: content-addressed Luxembourg cells & ELLX ground network served locally in dev & E2E)
+    // (PLAN-LUXEMBOURG-AAA LU-H / ELLX: content-addressed Luxembourg cells, manifest & published ground nets served locally in dev & E2E)
     "/data/lux/*": async (req) => {
       const path = new URL(req.url).pathname.replace(/^.*\/data\/lux\//, "");
-      if (!/^((trees|buildings|structures)\/[0-9a-zA-Z._-]+|airportnet-ELLX\.json)$/.test(path))
+      if (!/^((trees|buildings|meshes|structures)\/[0-9a-zA-Z._-]+|airportnet-[A-Z0-9]+\.json|manifest\.json)$/.test(path))
         return new Response("not found", { status: 404 });
       const file = Bun.file(`assets/lux/${path}`);
       if (!(await file.exists())) return new Response("not found", { status: 404 });
+      const isJson = path.endsWith(".json");
       return new Response(file, {
         headers: {
-          "content-type": path.endsWith(".json") ? "application/json" : "application/octet-stream",
-          "cache-control": path.endsWith(".json") ? "public, max-age=86400" : "public, max-age=31536000, immutable",
+          "content-type": isJson ? "application/json" : "application/octet-stream",
+          "cache-control": path === "manifest.json" ? "no-cache" : isJson ? "public, max-age=86400" : "public, max-age=31536000, immutable",
           "access-control-allow-origin": "*",
           "cross-origin-resource-policy": "cross-origin",
         },

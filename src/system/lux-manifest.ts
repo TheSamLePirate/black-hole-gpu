@@ -1,12 +1,15 @@
 // PLAN-LUXEMBOURG-AAA LU-H — content-addressed manifest and client for Luxembourg's prepared data cells
-// (trees LU-4, LOD2 buildings LU-5, bridges & power lines LU-6) hosted on Sam's server (samlepirate.org/data/lux/).
+// (trees LU-4, LOD2 far buildings & J8-8 near meshes LU-5, bridges & power lines LU-6, ELLX ground net)
+// hosted on Sam's server (samlepirate.org/data/lux/).
 // Rules (docs/ASSETS.md D13): every file is named by its content hash, immutable forever, served with CORS `*`
 // and `Cache-Control: public, max-age=31536000, immutable`; missing cells return null and fall back cleanly
 // to live COG canopy (LU-3) and Overture buildings.
+// The runtime manifest is fetched from `${luxDataBase()}/manifest.json` at startup (bundled manifest is fallback
+// only) so the client never 404s on cells absent from the server.
 
 import bundledManifest from "../../assets/lux/manifest.json";
 
-export type LuxCellKind = "trees" | "buildings" | "structures";
+export type LuxCellKind = "trees" | "buildings" | "meshes" | "structures";
 
 export interface LuxCellEntry {
   /** content-addressed filename, e.g. "16944-11194-a1b2c3d4.kfc" */
@@ -24,21 +27,27 @@ export interface LuxManifest {
   base: string;
   trees: Record<string, LuxCellEntry>;
   buildings: Record<string, LuxCellEntry>;
+  meshes?: Record<string, LuxCellEntry>;
   structures: Record<string, LuxCellEntry>;
+  /** Published offline airport ground networks (ICAO -> filename under data/lux/) */
+  airportNets?: Record<string, string>;
 }
 
 export const LUX_DATA_BASE_DEFAULT = "https://samlepirate.org/data/lux";
 
 let customBase: string | null = null;
 let activeManifest: LuxManifest = bundledManifest as LuxManifest;
+let manifestLoadP: Promise<LuxManifest> | null = null;
 
 /** Override the data host base URL (e.g. local dev server or e2e fixture server). */
 export function setLuxDataBase(base: string | null): void {
   customBase = base ? base.replace(/\/+$/, "") : null;
+  manifestLoadP = null;
 }
 /** Override the manifest in memory (tests, local builds). */
 export function setLuxManifest(manifest: LuxManifest): void {
   activeManifest = manifest;
+  manifestLoadP = Promise.resolve(manifest);
 }
 export function getLuxManifest(): LuxManifest {
   return activeManifest;
@@ -52,11 +61,42 @@ export function luxDataBase(): string {
   }
   return activeManifest.base ?? LUX_DATA_BASE_DEFAULT;
 }
+
+/** Load the published runtime manifest from `${luxDataBase()}/manifest.json` once (bundled manifest is fallback). */
+export function initLuxManifest(
+  fetcher: (url: string, init?: RequestInit) => Promise<Response> = (u, i) => fetch(u, i),
+): Promise<LuxManifest> {
+  if (manifestLoadP) return manifestLoadP;
+  manifestLoadP = (async () => {
+    try {
+      const url = `${luxDataBase().replace(/\/+$/, "")}/manifest.json`;
+      const r = await fetcher(url, { signal: AbortSignal.timeout(5_000) });
+      if (r.ok) {
+        const j = (await r.json()) as LuxManifest;
+        if (j && typeof j === "object" && typeof j.version === "number") {
+          activeManifest = j;
+        }
+      }
+    } catch {
+      /* offline or unreachable -> keep bundled fallback manifest */
+    }
+    return activeManifest;
+  })();
+  return manifestLoadP;
+}
+
 /** Content-addressed URL for a cell in the manifest (null if the cell has not been published). */
 export function luxCellUrl(kind: LuxCellKind, x: number, y: number, manifest = activeManifest, base = luxDataBase()): string | null {
   const entry = manifest[kind]?.[`${x}/${y}`];
   if (!entry) return null;
   return `${base.replace(/\/+$/, "")}/${kind}/${entry.file}`;
+}
+
+/** Published airport ground network URL for an ICAO code (null if none published in manifest). */
+export function luxAirportNetUrl(code: string, manifest = activeManifest, base = luxDataBase()): string | null {
+  const file = manifest.airportNets?.[code.toUpperCase()];
+  if (!file) return null;
+  return `${base.replace(/\/+$/, "")}/${file}`;
 }
 
 /** Content-addressed filename helper for build scripts (scripts/build-lux-*.ts). */
@@ -72,6 +112,7 @@ export async function fetchLuxCell(
   fetcher: (url: string, init?: RequestInit) => Promise<Response> = (u, i) => fetch(u, i),
   signal?: AbortSignal,
 ): Promise<ArrayBuffer | null> {
+  await initLuxManifest(fetcher);
   const url = luxCellUrl(kind, x, y);
   if (!url) return null;
   try {
@@ -87,7 +128,7 @@ export async function fetchLuxCell(
 export function luxZoneCellUrls(cells: readonly { x: number; y: number }[], manifest = activeManifest, base = luxDataBase()): string[] {
   const out: string[] = [];
   for (const { x, y } of cells) {
-    for (const kind of ["trees", "buildings", "structures"] as const) {
+    for (const kind of ["trees", "buildings", "meshes", "structures"] as const) {
       const u = luxCellUrl(kind, x, y, manifest, base);
       if (u) out.push(u);
     }
