@@ -27,6 +27,7 @@ import { bdtopoOwned } from "./cell-prep";
 import { overtureOwned } from "./cell-prep-overture";
 import { FOREST_CACHE, forestCacheUrl, readForestHeader } from "./forest-cells";
 import { inLuxembourg } from "./national-borders";
+import { cellStraddlesLuxBorder, mergeBorderBuildingRecords } from "./lux-buildings";
 import { fetchLuxCell } from "./lux-manifest";
 import { loadCover } from "./forest-cover";
 import { footprintPrimitives, forestExcluded, omtSurfaces } from "./forest-exclusions";
@@ -85,17 +86,29 @@ g.onmessage = async (e) => {
   }
 };
 
-/** a cell's building records prepared: LuxBati3D in Luxembourg (if published), BD TOPO in France, Overture elsewhere */
+/** a cell's building records prepared: LuxBati3D in Luxembourg (if published; merged with Overture on border cells), BD TOPO in France, Overture elsewhere */
 async function buildingCell(x: number, y: number, signal: AbortSignal) {
   const origin = cellOrigin(x, y);
-  // (PLAN-LUXEMBOURG-AAA LU-5: prebuilt BD-L-Bati3D 2023 LOD 2.2 cells from Sam's server when published in manifest)
-  if (inLuxembourg(origin.lat, origin.lon)) {
+  const straddles = cellStraddlesLuxBorder(x, y);
+  // (PLAN-LUXEMBOURG-AAA LU-5: prebuilt BD-L-Bati3D 2023 cells from Sam's server when published in manifest)
+  if (inLuxembourg(origin.lat, origin.lon) || straddles) {
     const t0 = performance.now();
     const pre = await fetchLuxCell("buildings", x, y, fetch, signal);
     const bh = pre ? readHeader(pre) : null;
     if (pre && bh && bh.count > 0) {
-      const records = Array.from({ length: bh.count }, (_, i) => readRecord(pre, i));
-      return { buf: pre, records, stats: { kept: records.length, dropped: 0, ms: performance.now() - t0 } };
+      const luxRecords = Array.from({ length: bh.count }, (_, i) => readRecord(pre, i));
+      if (straddles) {
+        const o = await overtureCell(x, y).catch(() => null);
+        if (o && o.records.length > 0) {
+          const merged = mergeBorderBuildingRecords(x, y, luxRecords, o.records, bh.generation);
+          return {
+            buf: merged.buf,
+            records: merged.records,
+            stats: { kept: merged.records.length, dropped: 0, ms: performance.now() - t0 },
+          };
+        }
+      }
+      return { buf: pre, records: luxRecords, stats: { kept: luxRecords.length, dropped: 0, ms: performance.now() - t0 } };
     }
   }
   let P: ReturnType<typeof prepareBdtopoCell> | null = null;
@@ -166,6 +179,15 @@ async function meshCell(x: number, y: number, signal: AbortSignal) {
       if (mh.x === x && mh.y === y) mine = m;
     }
     return { buf: mine!.buf, ms: mine!.stats.ms, buildings: mine!.stats.buildings };
+  }
+  if (h.source === CellSource.LuxBati3D) {
+    const t0 = performance.now();
+    const pre = await fetchLuxCell("meshes", x, y, fetch, signal);
+    const mh = pre ? readMeshHeader(pre) : null;
+    if (pre && mh && mh.generation === h.generation) {
+      await keep(MESH_CACHE, key(mh.generation, true), pre);
+      return { buf: pre, ms: performance.now() - t0, buildings: mh.buildings };
+    }
   }
   if (h.source !== CellSource.BdTopo || !inBdtopoBox(x, y)) {
     const buf = encodeMeshCell(

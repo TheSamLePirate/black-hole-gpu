@@ -108,3 +108,121 @@ test("LU-7 offline zone over Luxembourg-Ville: ACT ortho & terrain meshes, no IG
   expect(zoneEstimate(chains)).toBeGreaterThan(1_000_000);
   expect(zoneDuration(chains)).toBeGreaterThan(1);
 });
+
+test("LU-5 review #4: footprint-wide MNS measurement (flat industrial vs pitched residential) & J8-8 KBM1 near mesh parity", async () => {
+  const { buildLuxMeshCell, measureLuxBuildingFromMns } = await import("../src/system/lux-buildings");
+  const { readMeshHeader } = await import("../src/system/mesh-cells");
+
+  // 1) Large industrial hall (ELLX hangar, 100×80 m = 8000 m²): flat roof, Industriels usage
+  const hangarRing: [number, number][] = [
+    [-50, -40],
+    [50, -40],
+    [50, 40],
+    [-50, 40],
+  ];
+  const hangar = measureLuxBuildingFromMns(hangarRing, 370, 8000, () => 388);
+  expect(hangar.measured).toBe(true);
+  expect(hangar.roofShape).toBe("flat");
+  expect(hangar.roof).toBe(0);
+  expect(hangar.eave).toBeCloseTo(18, 1);
+  expect(hangar.usage).toBe("Industriel");
+
+  // 2) Small residential house (12×8 m = 96 m²) with pitched roof: ridge 3.5 m above eave 6 m
+  const houseRing: [number, number][] = [
+    [-6, -4],
+    [6, -4],
+    [6, 4],
+    [-6, 4],
+  ];
+  const house = measureLuxBuildingFromMns(houseRing, 300, 96, (_x, y) => 306 + 3.5 * (1 - Math.abs(y) / 4));
+  expect(house.measured).toBe(true);
+  expect(house.roofShape).toBe("gabled");
+  expect(house.roof).toBeGreaterThan(1.5);
+  expect(house.usage).toBe("Résidentiel");
+
+  // 3) KBC1 far cell and KBM1 near mesh cell share exact 1:1 count, source, and generation
+  const [cx, cy] = luxCellOf(49.6268, 6.2121);
+  const input = [
+    {
+      id: "ACT_ELLX_A",
+      ring: [
+        [6.212, 49.6268],
+        [6.2125, 49.6268],
+        [6.2125, 49.6271],
+        [6.212, 49.6271],
+      ] as [number, number][],
+      groundMsl: 374,
+      area: 1200,
+      eave: 16,
+      roof: 0,
+      roofShape: "flat" as const,
+      usage: "Commercial et services" as const,
+    },
+    {
+      id: "ACT_ELLX_B",
+      ring: [
+        [6.213, 49.6268],
+        [6.2132, 49.6268],
+        [6.2132, 49.627],
+        [6.213, 49.627],
+      ] as [number, number][],
+      groundMsl: 374,
+      area: 120,
+      eave: 7,
+      roof: 2.5,
+      roofShape: "gabled" as const,
+      usage: "Résidentiel" as const,
+    },
+  ];
+  const gen = 20240101;
+  const far = buildLuxBuildingCell(cx, cy, input, () => 48.04, gen);
+  const near = buildLuxMeshCell(cx, cy, input, [], () => 48.04, gen);
+  const mh = readMeshHeader(near.buf);
+  expect(mh).not.toBeNull();
+  expect(mh!.source).toBe(CellSource.LuxBati3D);
+  expect(mh!.generation).toBe(gen);
+  expect(mh!.buildings).toBe(far.records.length);
+  expect(near.triangles).toBeGreaterThan(20);
+});
+
+test("LU-5 review #5: border-straddling cell merges LuxBati3D inside Luxembourg + Overture outside without duplicates", async () => {
+  const { cellStraddlesLuxBorder, mergeBorderBuildingRecords } = await import("../src/system/lux-buildings");
+  const { cellOrigin, toCell } = await import("../src/system/building-cells");
+  // Interior cell (Luxembourg-Ville) does not straddle
+  const [ix, iy] = luxCellOf(49.6117, 6.1319);
+  expect(cellStraddlesLuxBorder(ix, iy)).toBe(false);
+  // Schengen border cell straddles Luxembourg / Germany / France
+  const [bx, by] = luxCellOf(49.4706, 6.3653);
+  expect(cellStraddlesLuxBorder(bx, by)).toBe(true);
+
+  const origin = cellOrigin(bx, by);
+  const pLux = toCell(origin, 49.4706, 6.363); // inside Luxembourg
+  const pPerl = toCell(origin, 49.471, 6.373); // Perl (Germany, outside Luxembourg)
+  const mkRec = (east: number, north: number, key: number) => ({
+    east,
+    north,
+    ground: 200,
+    eave: 8,
+    roof: 2,
+    halfLength: 6,
+    halfWidth: 5,
+    heading: 0,
+    roofShape: "gabled" as const,
+    flags: RecordFlag.GroundKnown,
+    roofMaterial: 0,
+    wallMaterial: 0,
+    usage: "Résidentiel" as const,
+    storeys: 2,
+    rank: 0,
+    sourceKey: key,
+    roofColour: 0,
+  });
+  const luxRecs = [mkRec(pLux.east, pLux.north, 1001)];
+  // Overture has BOTH a duplicate inside Luxembourg AND a foreign building in Perl
+  const overtureRecs = [mkRec(pLux.east, pLux.north, 2001), mkRec(pPerl.east, pPerl.north, 2002)];
+  const merged = mergeBorderBuildingRecords(bx, by, luxRecs, overtureRecs, 20240101);
+  // Duplicate inside Luxembourg dropped; foreign Perl building kept; ranks sequential 0, 1
+  expect(merged.records.length).toBe(2);
+  expect(merged.records.map((r) => r.sourceKey)).toEqual([1001, 2002]);
+  expect(merged.records.map((r) => r.rank)).toEqual([0, 1]);
+});
