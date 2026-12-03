@@ -141,7 +141,8 @@ l'état d'une mission ou d'un combat **non sauvé, dit** ; le réseau **« entre
 - **Limites** : « full2 » montrait la fin de la Lune dans l'ombre d'un rempart (Soleil remonté à ~18° : « full3 » éclairée jusqu'au
   bout, `pv5-planets-lent3.jpg`) et celle de Mars derrière le rebord ; « full3 » (réussi, 3 893 images, 2 retenues 3,1 s, 0 donnée
   manquante) : Mars superbe de +10 à +27 s, le rebord cachant encore le fond à la fin (finie à 5 km, le regard sur le fond), les
-  anneaux de Saturne sombres dès +9 s (l'œil du côté non éclairé : mis du côté du Soleil) — non refilmé ; au ras de Mars, la bande orange (`MARS-RAS-DU-SOL`) et des lignes noires
+  anneaux de Saturne sombres dès +9 s (l'œil du côté non éclairé : mis du côté du Soleil) ; « full4 » (réussi, 0 donnée manquante,
+  2 retenues 3,4 s) : le canyon visible jusqu'au bout, les anneaux éclairés tout le plan (`pv5-planets-lent4.jpg`) ; au ras de Mars, la bande orange (`MARS-RAS-DU-SOL`) et des lignes noires
   (`MARS-LIGNES-NOIRES`), défauts du rendu non cherchés ; les Apennins encore modestes. Prochain : « full3 », puis les quatre films non
   lancés et les rendus finaux.
 
