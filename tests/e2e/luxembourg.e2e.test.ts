@@ -362,9 +362,7 @@ describe.skipIf(!E2E)("Luxembourg AAA (LU-F + LU-8 winter + F11 offline + perf)"
       );
       await app.waitFor(`__bh.renderer.earthTiles.nationalAt === "lux"`, 30_000);
       await app.js(`(__bh.freeze(true), 1)`);
-      await app
-        .waitFor(`__bh.renderer.earthTiles.pending === 0 && __bh.renderer.earthTiles.orthoPending === 0`, 30_000)
-        .catch(() => {});
+      await app.waitFor(`__bh.renderer.earthTiles.pending === 0 && __bh.renderer.earthTiles.orthoPending === 0`, 30_000).catch(() => {});
       await app.waitFor(`__bh.renderer.earthTiles.orthoPending === 0 && __bh.renderer.earthTiles.finest >= 15`, 30_000);
       await app.settled(20_000);
       await snap("luf-luxembourg-ville-offline.png");
