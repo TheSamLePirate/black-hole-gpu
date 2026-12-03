@@ -216,7 +216,12 @@ export class Contrails {
       if (!(s.str > 0.01)) continue;
       live.add(s.key);
       let tr = this.trails.find((x) => x.key === s.key && x.open);
-      if (!tr) this.trails.push((tr = { key: s.key, kind: s.kind, pts: [], open: true }));
+      // (its source jumped further than anything flies in the step — a craft placed elsewhere: a place or time picked, a film's
+      // cut —: that trail ended there and another begun, not one segment from where it was to where it is (found looking for a white
+      // sheet behind the F-35 on the carrier's final after a film's cut, PLAN-VIDEOS-PROMO PV4, 2 Dec 2026 — not that sheet's cause)
+      const last = tr?.pts[tr.pts.length - 1];
+      if (tr && last && !s.to && dist(last.p, s.p) > JUMP_M + JUMP_SPEED * dt) tr.open = false;
+      if (!tr?.open) this.trails.push((tr = { key: s.key, kind: s.kind, pts: [], open: true }));
       // (a column: its points from one end to the other, formed — a little wavering, by the step's clock)
       if (s.to) {
         const N = 10;
@@ -346,3 +351,6 @@ export class Contrails {
 }
 
 const dist = (a: V3, b: V3) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+/** A source moved further than this in a step [m, plus m/s × the step]: a jump, its trail ended (a missile flies 1 000 m/s). */
+export const JUMP_M = 300;
+export const JUMP_SPEED = 3000;

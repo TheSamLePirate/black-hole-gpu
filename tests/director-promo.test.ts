@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { deflateSync } from "node:zlib";
 import { geodeticToCart, WGS84_A, WGS84_F } from "../src/system/ellipsoid";
-import { chaseEye, Director, flybyEye, lensFor, lookFrom, rollFor, shakeAt, trackEye } from "./e2e/lib/director";
+import { chaseEye, Director, flybyEye, lensFor, lookFrom, MOVE_SPAN, moveSpan, rollFor, shakeAt, trackEye } from "./e2e/lib/director";
 
 // The e2e director's promo mode (docs/PLAN-VIDEOS-PROMO.md PV0 — Sam, 2 Dec 2026: « voir le jeu en 24 fps et donc la vidéo en 24 fps »):
 // a film captured frame by frame on its own clock — each frame one step of 1/24 s, that step's frame alone captured, the scene's data
@@ -339,4 +339,17 @@ test("a chase on a missile (msl:last): resolved at the cut, followed; burst, the
   const lat = eyes.map((e) => e[0]!);
   expect(lat[8]!).toBeGreaterThan(lat[1]!);
   expect(lat.at(-1)).toBeCloseTo(lat.at(-2)!, 9);
+});
+
+test("a shot held until its cut plays its moves over MOVE_SPAN seconds, a timed shot over its hold", () => {
+  // (PV4: the valley's crane, `hold: 99`, its moves eased over 99 s — 9 % played before the cut; the witness: the old law, the hold
+  // itself, gives 99)
+  expect(moveSpan(99)).toBe(MOVE_SPAN);
+  expect(moveSpan(60)).toBe(MOVE_SPAN);
+  expect(moveSpan(5)).toBe(5);
+  expect(moveSpan(9.5)).toBe(9.5);
+  const old = (hold: number) => hold;
+  expect(old(99)).not.toBe(moveSpan(99));
+  // (8 s into a hold-until-cut orbit: its moves done)
+  expect(Math.min(1, 8 / moveSpan(99))).toBe(1);
 });

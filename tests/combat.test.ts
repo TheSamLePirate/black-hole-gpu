@@ -71,6 +71,24 @@ test("a JDAM released 4 km short at 6 000 m glides onto the truck", () => {
   expect(ev.some((e) => e.kind === "kill" && e.by === "jdam")).toBe(true);
 });
 
+test("a JSM fired at 900 m and at 2 500 m comes down to skim the sea, never into it, and hits the frigate", () => {
+  for (const h of [900, 2500]) {
+    const W = new CombatWorld([{ kind: "ship", at: [24_000, 0, 0], hdg: 90, speed: 0 }], LOADOUTS.as, flat, seeded());
+    const P = level([0, 0, h], 230);
+    W.lock = W.targets[0]!.id;
+    const m = W.launch(P, "jsm");
+    expect(m?.kind).toBe("jsm");
+    let least = 1e9;
+    const ev = run(W, P, 120, () => {
+      // (its height over the sea while it skims — before its last 5 km, the dive onto the ship)
+      if (m!.alive && m!.p[0] < 18_000) least = Math.min(least, m!.p[2]);
+    });
+    expect(ev.some((e) => e.kind === "miss" && e.missile === m!.id)).toBe(false);
+    expect(least).toBeGreaterThan(20);
+    expect(ev.some((e) => e.kind === "hit" || e.kind === "kill")).toBe(true);
+  }
+});
+
 test("flares: an R-73 chasing the player is drawn off by some of them", () => {
   let decoyed = 0;
   for (let s = 1; s <= 20; s++) {

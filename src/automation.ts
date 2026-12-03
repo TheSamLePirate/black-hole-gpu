@@ -1291,8 +1291,9 @@ export function installBh(c: BhContext) {
           }
           const m = c.filmSubjects();
           let key = id;
-          if (id === "msl:last") {
-            const ids = [...m.keys()].filter((k) => k.startsWith("msl:")).sort((a, b) => Number(a.slice(4)) - Number(b.slice(4)));
+          if (id === "msl:last" || id === "bmb:last") {
+            const pre = id.slice(0, 4);
+            const ids = [...m.keys()].filter((k) => k.startsWith(pre)).sort((a, b) => Number(a.slice(4)) - Number(b.slice(4)));
             key = ids.at(-1) ?? "";
           } else if (id === "cbt:first") {
             const W = c.camera.combat?.status === "run" ? c.camera.combat.world : null;

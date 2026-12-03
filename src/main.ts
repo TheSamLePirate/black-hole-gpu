@@ -2907,6 +2907,23 @@ async function main() {
             name: x.kind.toUpperCase(),
           });
         }
+        // (the bombs falling — a JDAM's view to its target, PLAN-VIDEOS-PROMO PV4: `bmb:<id>`)
+        for (const b of CW.bombs) {
+          if (!b.alive) continue;
+          const sp = Math.hypot(...b.v);
+          const f = sp > 1 ? b.v.map((c) => c / sp) : [0, 0, -1];
+          const side = Math.abs(f[2]!) < 0.9 ? [0, 0, 1] : [1, 0, 0];
+          const l = [f[1]! * side[2]! - f[2]! * side[1]!, f[2]! * side[0]! - f[0]! * side[2]!, f[0]! * side[1]! - f[1]! * side[0]!];
+          const up = [l[1]! * f[2]! - l[2]! * f[1]!, l[2]! * f[0]! - l[0]! * f[2]!, l[0]! * f[1]! - l[1]! * f[0]!];
+          m.set(`bmb:${b.id}`, {
+            p: CW.earthOf(b.p),
+            v: CW.earthDirOf(b.v, b.p),
+            fwd: CW.earthDirOf(f as [number, number, number], b.p),
+            up: CW.earthDirOf(up as [number, number, number], b.p),
+            len: 3.9,
+            name: "GBU-31",
+          });
+        }
       }
       // (the pilot ejected — W5 —: under his canopy, followed by the free camera's subject views)
       const ej = camera.ejection?.E;

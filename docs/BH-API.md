@@ -82,7 +82,8 @@ __bh.film.eye(45.9, 6.84, 2550, 50, -8, 55, 12); // … and a roll [°]: positiv
 __bh.film.subject("msl:last");              // a subject's pose, ECEF metres { id, p, v, fwd, up, len } — null when gone (PV4):
                                             //   "self" (the player's craft, v its velocity over the ground), "wing:<k>", "cbt:<id>" / "cbt:first" (the first live fighter
                                             //   or drone), "msl:<id>" / "msl:last" (the newest missile), "trf:", "ais:", "ejc:me",
-                                            //   "cv:<i>" (the i-th carrier: its bow as fwd, its length)
+                                            //   "cv:<i>" (the i-th carrier: its bow as fwd, its length), "bmb:<id>" / "bmb:last" (a bomb
+                                            //   falling, the newest — a GBU-31, ours or a wingman's: PV4-8, 2 Dec 2026)
 __bh.film.focus(180, 1.5);                  // the depth of field on, focused at 180 m; aperture × 3 % of the height (0 m: autofocus)
 __bh.film.state();                          // { fps, frames, held, completed, taped } — null when no film
 await __bh.film.audio();                    // the film's sound rendered offline → { seconds, sampleRate, bytes, frames, calls, peakDb, rmsDb }

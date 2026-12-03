@@ -3,6 +3,66 @@
 Problèmes constatés, pas encore réglés. Chaque entrée : la date (UTC), ce qui est mesuré ou observé et sa source, la cause
 connue ou supposée, la piste. Une entrée réglée est barrée avec le commit qui la règle, pas effacée.
 
+## L'EOTS du F-35 : une image grise uniforme, même verrouillé sur une frégate à 4,5 km (relevé le 2 décembre 2026, e2e `promo-cockpit` runs 1–2, ce Mac)
+
+Dans le clip cockpit (PLAN-VIDEOS-PROMO PV4-5 : combat `fregates`, l'EOTS asservi à la frégate verrouillée, champ étroit, blanc
+chaud), la vidéo de l'EOTS reste **un gris clair uniforme** : ni la mer, ni l'horizon, ni la frégate (qui devrait être un point blanc
+chaud). Le placement est ramené de 12 à 7 km au run 2, et l'image ne change pas. Pourtant la vidéo tourne : le compteur
+`renderer.thermal.stats` augmente pendant le plan (51 → 653 images). La capture de référence de W13c (`w13c-t1-tv.jpg`, mode TV,
+au-dessus des terres) est elle aussi grisâtre et sans relief.
+
+![Le PCD au plan EOTS : la vidéo grise uniforme, le verrouillage FRIGATE 1 à 4,5 km](progress/videos-promo/pv4-eots-gris.jpg)
+
+*Run du clip cockpit 2 (ce Mac, 1280×720, échelle 0,5), image à 8 s : l'EOTS, en blanc chaud, asservi à la frégate.*
+
+- **Reproduire** : `E2E=1 bun test --preload ./tests/e2e/lib/preload.ts tests/e2e/promo-cockpit.e2e.test.ts` (le plan EOTS de 5 à 11 s).
+- **Pistes, non vérifiées** : (1) le gain du composite (`system/thermal-view.ts` : « strong over the ground alone ») sature un champ
+  de mer seule ; (2) la ligne de visée de l'EOTS en mode film (`eotsView.at` lu sur `performance.now()`, à 20 Hz sur l'horloge
+  murale alors que le film avance image par image) ; (3) la frégate non dessinée parmi les objets chauds. Comparer `__bh.renderer.thermal.stats`
+  (`target`, objets dessinés) hors film et pendant un film tranchera.
+- Le clip garde son plan EOTS court ; il sera refilmé quand ce défaut sera réglé.
+
+## Appontage du F-35C : le brin pris, le jet se cabre, remonte de 4 m et bascule sur le pont (relevé le 2 décembre 2026, e2e `promo-mission` run 2, kerr-mini)
+
+Le run 2 du film de mission (`20261202-234755-promo-mission`) finit par un appontage conduit par `trapLand("cdg")` après
+`carrierFinal("cdg", 900, 72)`. Le brin est pris à 42,75 s, à 20 m au-dessus de la mer : le pont est à ~17 m, le jet était donc
+encore en l'air. Ensuite, par seconde : 18 m à 75 m/s, **21 m à 46 m/s, 22 m à 19 m/s**, 18 m, 19 m. L'image à 44 s montre le jet
+cabré d'environ 30°, roues en l'air au-dessus du pont. À 48 s le jeu déclare l'avion perdu : « F-35C: tipped over on Earth ». Le
+run 1, même mission et même code, s'était posé normalement : 17 m stables après le brin, 14 m/s, soit la vitesse du navire.
+Aucun dégât n'est en jeu (`f35Invulnerable`). Derrière le jet, une large nappe blanche (entrée suivante, ouverte). Le run 3 (`20261203-001701-promo-mission`) s'est posé normalement : brin
+pris à 48,25 s, 17 m stables, 14 m/s. Le défaut est donc intermittent (1 run sur 3).
+
+![Le F-35C cabré au-dessus du pont juste après la prise du brin](progress/videos-promo/pv4-appontage-cabre.jpg)
+
+- **Reproduire** : `bun scripts/remote.ts run -- E2E=1 bun test --preload ./tests/e2e/lib/preload.ts tests/e2e/promo-mission.e2e.test.ts`
+  (l'appontage est le dernier plan) ; un run sur deux environ.
+- **Pistes, non vérifiées** : la prise du brin en vol (`controller/trap.ts`, `wireCaught` sur la hauteur de la crosse) applique sa
+  traction le long du câble, au-dessus du centre de gravité : elle fait cabrer un jet qui n'a pas encore ses roues au pont, et la
+  pleine poussée de l'appontage le soulève. Un vrai engagement en vol plaque l'avion au pont. Il faudrait vérifier le moment de la
+  traction (bras de levier de la crosse) et la poussée réduite au brin.
+
+## ~~L'éditeur de missions : une mission chargée juste après l'ouverture, et la carte repart sur l'avion~~ (relevé le 2 décembre 2026, e2e `promo-editor` runs 1–2, ce Mac) — réglé le même soir (`src/ui/missioneditor.ts`)
+
+`open()` lisait le départ du brouillon à l'ouverture (la place de l'avion), puis faisait voler la carte à l'image suivante. Une mission
+chargée entre-temps (`load(spec)`, comme dans la bibliothèque) volait vers son départ, puis la carte repartait vers celui de l'ouverture.
+Dans le film, cela donnait l'Afrique centrale à la place de la route Napoléon, et aucune unité à l'écran. Une sonde (ce Mac) le montrait :
+après le chargement, la carte était centrée sur (0,541 ; 0,507) en coordonnées du monde, à l'équateur, et non sur la Provence. Le départ
+est maintenant lu à l'image même. Vérifié par la sonde (les unités SA-6 et Colonne à l'écran) ; l'e2e `promo-editor` run 3 le refilme.
+
+## ~~Le JSM pique dans la mer au lieu de descendre au ras des vagues~~ (relevé le 2 décembre 2026, e2e `promo-cockpit` run 1, ce Mac) — réglé le même soir (lot PV4, `src/game/combat.ts`)
+
+Tiré à 900 m sur la frégate, le JSM disparaissait au bout de quelques secondes. La cause : sa descente vers la hauteur de croisière
+(30 m) était un ressort saturé sur l'accélération verticale, sans amortissement. Tiré de 900 m ou plus, il dépassait sa consigne et
+touchait l'eau. Le correctif asservit la **vitesse** verticale (consigne `0,6 × écart`, bornée à −70…+40 m/s), puis l'accélération
+sur l'écart à cette vitesse. Simulé de 300 à 9 000 m, la hauteur la plus basse est 29,9 m. Le test unitaire « a JSM fired at 900 m
+and at 2 500 m comes down to skim the sea » (`tests/combat.test.ts`) a un témoin positif : il échoue avec l'ancienne loi.
+
+## ~~Le JSM laisse une épaisse traînée blanche sur toute sa course~~ (relevé le 2 décembre 2026, e2e `promo-cockpit` run 2, ce Mac) — réglé le même soir (`src/controller/computer.ts`)
+
+Le JSM vole avec un turboréacteur, mais sa durée de « combustion » (700 s, son autonomie) lui donnait la fumée d'un moteur-fusée sur
+toute sa course. Vue de derrière lui, cette corde blanche remplissait l'image. Le JSM ne laisse plus de fumée. Non revérifié par un
+e2e à l'heure de l'écriture.
+
 ## Un avion abattu : un éclair blanc, puis l'épave continue presque droit, sans feu ni fumée visibles (relevé le 2 décembre 2026, e2e `promo-combat`, kerr-mini)
 
 Run `20261202-205859-promo-combat` (réussi), images 444–520 : l'AIM-9X détone près de la queue du bandit. On voit **l'éclair blanc de la
@@ -118,6 +178,32 @@ vol, jusqu'à ne plus être alignées**.
   avec la distance à l'ancre — le missile s'en éloigne à 1 km/s. (2) Un décalage de temps : le corps placé à un instant, la traînée et
   la lueur à un autre (l'extrapolation de l'image) ; l'écart croîtrait alors avec la vitesse du missile. Comparer, image par image, la
   place du corps et celle du dernier point de la traînée tranchera.
+- **Revu dans `promo-mission` run 1** (`20261202-232914-promo-mission`, kerr-mini) : les missiles ennemis (le SA-11, puis ceux des
+  bandits) poursuivent le F-35 invulnérable, et leurs fumées restent près de lui. En finale vers le Charles de Gaulle (39–42 s), l'une
+  d'elles forme derrière l'avion un large éventail strié, à bords nets, qui se tord au bout. Le clip désactive désormais les tirs
+  ennemis (`f35EnemyMissiles: false`). Le défaut du jeu reste ouvert. **Revu le 2 décembre (soir)** : l'éventail de la finale revient
+  sans aucun missile en vol (runs 3 et 4) ; ce n'est donc pas une fumée de missile (entrée « La nappe blanche derrière le F-35 en
+  finale », ouverte). Le décalage de la traînée du missile en vue de près reste ouvert.
+
+  ![Le F-35C en finale : un éventail de fumée strié derrière lui](progress/videos-promo/pv4-mission-eventail.jpg)
+
+## La nappe blanche derrière le F-35 en finale, après la coupe vers le porte-avions (relevé le 2 décembre 2026, e2e `promo-mission` runs 1–4, kerr-mini)
+
+En finale vers le Charles de Gaulle, après une coupe dans le lieu et le temps (le jet replacé de 6 km d'altitude à la finale), une large
+nappe blanche striée, à bords nets, suit l'avion jusqu'à l'arrêt sur le pont (planche ci-dessus, `pv4-mission-eventail.jpg`).
+Le journal des traînées ouvertes du film (run 4, `20261203-004928-promo-mission`) ne montre alors que les fumées des unités au sol
+détruites (`g1`, `g4` : genre 4, blanc, un point tous les 8 m — les stries) et celles des épaves des bandits (`w13`, `w14`, genre 10,
+noires). Aucun missile, aucune nappe de vapeur (genre 2) en vol.
+
+- **Hypothèse, non vérifiée** : les colonnes de fumée des unités au sol, posées par `at()` (`controller/computer.ts`) depuis la place du
+  joueur du combat (`CB.last`) ou par `combatEnu` depuis la caméra, sont dessinées près du jet et suivent son déplacement après la coupe.
+  Le run 5 journalise la vitesse de la tête de chaque traînée : une colonne monte à 5 m/s, une colonne entraînée par le jet irait à
+  sa vitesse.
+- **Hypothèse écartée** : la traînée du réacteur tirée d'un seul segment à travers le saut. Le défaut existait bien : une source
+  replacée ailleurs prolongeait sa traînée par un segment de plusieurs kilomètres. Il est réglé (`src/contrails.ts` : une source qui
+  saute plus loin qu'on ne vole en un pas, `JUMP_M` 300 m + `JUMP_SPEED` 3 000 m/s × le pas, ferme sa traînée et en ouvre une autre ;
+  test unitaire « a source placed elsewhere… », avec témoin : sans la règle, une seule traînée et un segment de 40 km ; un missile à
+  1 000 m/s filmé à 10 i/s n'est pas coupé). Mais la nappe est revenue au run 4, avec ce réglage : ce n'était pas sa cause.
 
 ## F-35 : les nappes de vapeur sur les ailes ressemblent à des dalles qui traînent, pas à une condensation qui se dissipe (relevé le 2 décembre 2026, e2e `promo-voltige`, kerr-mini)
 

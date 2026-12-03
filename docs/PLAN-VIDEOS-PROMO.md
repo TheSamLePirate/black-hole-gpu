@@ -3,7 +3,9 @@
 > **État (2 déc. 2026)** : **mode normal**. **PV0 fait** (e2e `promo-engine` réussi sur kerr-mini). **PV1 fait** : programme de plans,
 > orbite calculée autour de l'avion, trépied, coupes franches ; défauts de la vue spectateur corrigés. **PV2 fait** : l'avion et un
 > lieu cadrés ensemble (plans `poi`, trépied `with`), e2e Golden Gate réussi. **PV3 fait** : le son du jeu (moteurs, vent) enregistré
-> image par image, rejoué hors temps réel, mixé dans le MP4 ; e2e voltige F-35 réussi. Prochain lot : PV4 (les clips). Les e2e de l'outil tournent en
+> image par image, rejoué hors temps réel, mixé dans le MP4 ; e2e voltige F-35 réussi. **PV4 (2 déc., soir UTC)** : les clips de tous les thèmes
+> écrits (combat, porte-avions, formation, vol bas, cockpit, dogfight au canon, vallée de Chamonix et grue, piste, A320 en courte finale,
+> ponts, mission « Guerre Méditerranée », éditeur de missions) ; l'état de chacun dans le tableau de PV4. Prochain lot : PV5 (bande-annonce). Les e2e de l'outil tournent en
 > 720p24, raster à 0,5 (décision de Sam) ; les vidéos livrées restent en 1080p24 à l'échelle 1. L'état de chaque lot est tenu ci-dessous et dans
 > [progress-to-destination.md](../progress-to-destination.md).
 
@@ -318,12 +320,27 @@ Sam ; les rendus livrés (1080p24 à 1) viennent avec la bande-annonce (PV5).
   l'explosion au point le plus proche ; « pas de traînée noire » → la fumée des épaves mal placée, corrigée ; « l'e2e s'est bien passé
   visuellement ; pour la vue missile, les 2 dernières secondes, placer la caméra dans l'axe de la vitesse » → fait (run 9).
 
-**État des clips (2 décembre, ~22:00 UTC)** :
+- (2 déc., ~23:00 UTC) : « Finis PV4 » → les thèmes restants filmés : cockpit et instruments (PV4-5), dogfight au canon (PV4-1b), vallée de
+  Chamonix et grue sur le Mont-Blanc (PV4-4b/7), A320 en courte finale à Nice (PV4-6b) ; « aussi, des missions en vidéo (il y a des
+  missions et un éditeur de missions) » → la mission « Guerre Méditerranée » filmée du pont à l'appontage (PV4-8) et l'éditeur de
+  missions filmé, de la carte à la simulation (PV4-8b).
+
+**Outil, 2 déc. (soir)** : un plan tenu jusqu'à sa coupe (`hold` ≥ 60 s, la plupart des plans des clips) joue ses mouvements (`dist`, `yaw`,
+`fov`…) sur `MOVE_SPAN` = 8 s, et non plus sur 99 s : la grue de la vallée restait presque immobile (run 2). Cela change les plans
+« hold: 99 » de tous les clips déjà filmés (mouvement plus franc) ; test unitaire avec témoin (`tests/director-promo.test.ts`).
+
+**État des clips (2 décembre, ~23:50 UTC)** :
 | Clip | Dernier run | Résultat |
 |---|---|---|
 | PV4-1 Combat | run 10, kerr-mini, réussi | runs 6–8 : abattage AAA (boule de feu, épave en feu, fumée noire, débris), vue missile jusqu'à l'impact ; run 8 jugé bon visuellement par Sam ; run 9 : les 2 dernières secondes dans l'axe du missile, mais à l'image 443 la caméra traversait la cellule du bandit ; run 10 : coupe à côté du bandit une image avant l'impact (planche `pv4-missile-axe.jpg`). Défaut du jeu noté : la traînée du missile, vue de près, fait une nappe à bords nets |
 | PV4-2 Porte-avions | run 7, kerr-mini | v2 : catapulte, virage de dégagement à 75°, train à la montée positive, brin accroché ; scène proche au large jamais prête (PROBLEMES), non attendue |
-| PV4-3 Formation | run 1, kerr-mini, réussi | écart serré au-dessus du Mont-Blanc, cockpit vers les équipiers, face à face au couchant ; la dislocation filmée de trop loin (le leader un point) → poursuite rapprochée, run 2 en cours |
+| PV4-1b Dogfight au canon | run 9, ce Mac, réussi | rencontre de face, combat tournoyant, puis le canon : le jet posé sur les six heures du bandit, tenu droit le temps du placement (2 corrections, 0,94°), son pilote rendu à la détente en « extension » ; tir à 0,14°, abattu 0,5 s plus tard, rafale à 1,36° au plus ; épave suivie. Runs 1–7 ratés : nez au-dessus de la trajectoire (incidence), placement non stabilisé, bandit qui casse dès qu'il a un chasseur dans ses six heures. L'ailier ne tire pas en 60 s : son plan est omis, le clip finit sur l'épave (run 9 : tir à 0,19°, abattu 0,5 s après ; 24,5 s de film). Le sujet `wing:1` ne désignait personne (les ailiers sont numérotés à partir de 2) : clé lue à l'exécution |
+| PV4-3 Formation | run 3, kerr-mini, réussi | écart serré au-dessus du Mont-Blanc, cockpit vers les équipiers, face à face au couchant ; la dislocation filmée en poursuite rapprochée |
+| PV4-4b/7 Vallée et grue | run 4, kerr-mini, réussi | F-35 de Les Houches à Chamonix (ligne raccourcie : celle vers Argentière coupait un coude, relief 765 m) ; passage vu d'en haut (plus seulement le ciel), grue `dist` 45 → 320 m sur le Mont-Blanc. Run 3 perdu (écran blanc : disque du mini plein, 3,4 Go ; 577 runs supprimés de `kerr-runner`) ; run 4 : la grue monte du jet à la vallée entière ; le passage vu d'en haut tombe côté ombre (sombre) ; la première seconde voilée (données non attendues, film de test) |
+| PV4-5 Cockpit et instruments | run 2, ce Mac, réussi | HUD, PCD, HMD, regard vers l'ailier (lacet 108 → 124°), tir du JSM ; défaut du jeu noté : l'EOTS reste gris (PROBLEMES). Le JSM ne laisse plus de corde blanche (turboréacteur), son vol au ras des vagues corrigé |
+| PV4-6b A320 courte finale | run 3, kerr-mini, réussi | Nice, piste chargée près du terrain (placé d'abord à 650 m au large) ; passage, aile, cockpit, poursuite sur la baie, trépied dans l'herbe, roulage |
+| PV4-8 Mission « Guerre Méditerranée » | run 4, kerr-mini, réussi | pont du Charles de Gaulle, catapulte, SA-11 détruit (vue de la bombe), colonne de la route Napoléon, deux bandits (vue missile), finale, brin pris, arrêt. Missiles ennemis coupés, heure avancée à 17:15Z (vallées à l'ombre). Runs 3 et 4 posés au brin. **Reste une nappe blanche derrière le jet en finale** (défaut du jeu, PROBLEMES, ouvert) : ni missile ni vapeur en vol ; seules les fumées des unités au sol détruites sont blanches et ouvertes ; le run 5 mesure si elles suivent le jet. Appontage cabré une fois sur trois (PROBLEMES) |
+| PV4-8b Éditeur de missions | run 4, ce Mac, réussi | la carte sur la Provence (le jeu la renvoyait sur l'avion : réglé), l'aperçu animé de T+0 à T+10 min, l'onglet objectifs, « Simuler » cliqué, puis la mission vue de l'avion, la bombe suivie jusqu'à l'unité détruite ; run 4 : l'ailier filmé, le leader au-delà (au run 3, `wing:1` ne désignait personne) |
 | PV4-4 Vol bas | run 5, kerr-mini, réussi | 26–30 m, 267 m/s, téléobjectif, ressource en postcombustion suivie, tonneau de victoire |
 | PV4-6 Piste | run 6, kerr-mini, réussi | virage à 75° dès 6 m, train à la montée positive, poursuite inclinée, vue par-dessous |
 | PV4-7 Ponts | run 6, ce Mac, réussi | Millau 85 m sous le tablier (plan du cockpit, puis vu d'au-delà du tablier), Normandie à 25 m ; défauts du jeu notés (haubans en pointillés, taches flottantes sous Millau) |

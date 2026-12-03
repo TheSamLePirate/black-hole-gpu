@@ -1298,9 +1298,12 @@ export class CombatWorld {
       }
       // (the JSM skims the sea: 30 m over it until its last 5 km — its height held, the line of sight's pull upwards
       // or downwards left out —, then onto the ship)
+      // (its descent a sink rate asked — at most 70 m/s, 0.6 /s of the height to go — and held: the height's spring alone, its pull
+      // capped at 8 g, overshot into the sea from 900 m up — PLAN-VIDEOS-PROMO PV4-5, 2 Dec 2026: a JSM fired at 900 m drowned 5 s on)
       if (m.kind === "jsm" && tg && len(sub(tg.p, m.p)) > 5000) {
         const zT = this.groundZ(m.p[0], m.p[1]) + 30;
-        a = [a[0], a[1], 1.5 * (zT - m.p[2]) - 2 * m.v[2]];
+        const vzCmd = clamp(0.6 * (zT - m.p[2]), -70, 40);
+        a = [a[0], a[1], 2 * (vzCmd - m.v[2])];
       }
       // (gravity compensated while guided; the turn limited; the motor, the drag)
       const amax = M.gMax * G;

@@ -1928,7 +1928,9 @@ function contrailsFrame(this: CameraController): { data: Float32Array<ArrayBuffe
     // (the local east, north, up in this frame: through the local axes)
     const [E, N, U] = [sf.east, sf.north, sf.up].map((v) => fr.fromLocal(sf.toLocal(v as Vec3))) as [Vec3, Vec3, Vec3];
     for (const m of CB.world.missiles) {
-      if (!m.alive || m.t > MISSILES[m.kind].burn + 0.5) continue;
+      // (the JSM flies on a turbojet — no motor's smoke: its « burn » is its fuel's endurance, 700 s —; run 2 of the cockpit clip, 2 Dec
+      // 2026: a white rope 700 s long behind it filled the missile's view)
+      if (!m.alive || m.kind === "jsm" || m.t > MISSILES[m.kind].burn + 0.5) continue;
       const r0 = [m.p[0] - P.p[0], m.p[1] - P.p[1], m.p[2] - P.p[2]];
       if (Math.hypot(r0[0]!, r0[1]!, r0[2]!) > 40_000) continue;
       // (where the missile is drawn — the world's globe mapping, CombatWorld.earthOf —, through the home frame as the others' trails;

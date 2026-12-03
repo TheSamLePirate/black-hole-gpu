@@ -58,6 +58,27 @@ test("a trail drawn on, carried with the air, widening and thinning, then gone",
   expect(C.trails.length).toBe(0);
 });
 
+test("a source placed elsewhere (a cut, a place picked): its trail ended there, another begun — not a segment across the jump", () => {
+  const C = new Contrails();
+  const still = (p: V3): V3 => p;
+  // a jet at 6.7 km flying 220 m/s for 5 s, then put on a final 60 m over the sea 40 km off, flying on
+  for (let t = 0; t <= 5; t += 1 / 24) C.step(t, "earth", still, [{ key: "e0", p: [0, 220 * t, 6700], kind: 0, str: 1 }]);
+  for (let t = 5 + 1 / 24; t <= 8; t += 1 / 24) C.step(t, "earth", still, [{ key: "e0", p: [40_000, 80 * (t - 5), 60], kind: 0, str: 1 }]);
+  const E = C.trails.filter((x) => x.key === "e0");
+  expect(E.length).toBe(2);
+  expect(E[0]!.open).toBe(false);
+  expect(E[1]!.open).toBe(true);
+  // no segment of either longer than the step's flight (witness: one unbroken trail had a 40 km segment)
+  const longest = Math.max(
+    ...E.flatMap((tr) => tr.pts.slice(1).map((q, i) => Math.hypot(...([0, 1, 2].map((c) => q.p[c]! - tr.pts[i]!.p[c]!) as V3)))),
+  );
+  expect(longest).toBeLessThan(300);
+  // a missile at 1 000 m/s, its frame rate low (10 i/s): not a jump
+  const M = new Contrails();
+  for (let t = 0; t <= 3; t += 0.1) M.step(t, "earth", still, [{ key: "m1", p: [0, 1000 * t, 3000], kind: 4, str: 1 }]);
+  expect(M.trails.filter((x) => x.key === "m1").length).toBe(1);
+});
+
 test("a trail born last still drawn when old ones would fill the budget: each its share from its head, the nearest first", () => {
   // (eight engines' trails for 150 s — a fight's jets, ~700 points each —, then a wreck's black smoke born at the end — before
   // 2 Dec 2026 served in the order of birth, the old trails took all MAX_SEGMENTS and the smoke none)

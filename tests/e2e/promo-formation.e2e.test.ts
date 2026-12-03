@@ -100,16 +100,18 @@ describe.skipIf(!E2E)("the formation clip — four F-35s over the Mont-Blanc, th
         hold: BREAK_S - 11,
         label: "the formation head-on, the eye turning about it",
       },
-      // (close behind the leader, the wingmen peeling off past it — run 1 on the mini, 2 Dec 2026: 55 m back with a 0.5 s lag put the
-      // eye some 160 m behind it at 213 m/s, the leader a speck over the Mont-Blanc; and 6 s let the wingmen go 1 km before the cut)
+      // (behind the leader and off its left, wide, the echelon on its right in the picture as it peels off — run 1 on the mini, 2 Dec
+      // 2026: 55 m back with a 0.5 s lag put the eye some 160 m behind it at 213 m/s, the leader a speck, and 6 s let the wingmen go 1 km;
+      // run 2, 26 m straight behind at 56°: the leader filled the frame, the echelon — 25 to 67 m to its right — beyond its edge)
       {
         kind: "chase",
-        back: 26,
-        up: 6,
+        back: 42,
+        up: 9,
+        side: -14,
         bank: 0.3,
         lag: 0.15,
-        ahead: 120,
-        fov: 56,
+        ahead: 160,
+        fov: 64,
         shake: 0.25,
         preroll: 0,
         hold: 4,

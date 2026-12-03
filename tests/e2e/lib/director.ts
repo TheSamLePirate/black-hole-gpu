@@ -42,7 +42,8 @@ export type CineShot = "chase" | "orbit" | "pass" | "tracking" | "auto";
 export type Shot = ShotKind & { preroll?: number };
 type ShotKind =
   | { kind: "own"; mount: "director"; cine: CineShot; hold: number; label: string }
-  | { kind: "own"; mount: "cockpit" | "chase"; hold: number; label: string }
+  /** (PV4) the A320's own cameras too — the passenger at his window, along the left wing, under the belly on the gear, the fin's top */
+  | { kind: "own"; mount: "cockpit" | "chase" | "passenger" | "wing" | "gear" | "tail"; hold: number; label: string }
   | { kind: "own"; mount: "around"; yaw: number; pitch: number; dist: number; hold: number; label: string }
   | {
       kind: "subject";
@@ -170,6 +171,11 @@ type ShotKind =
 /** a value over a shot: from → to (one number: held) */
 export type Range = number | readonly [number, number];
 const at = (r: Range | undefined, u: number) => (r === undefined ? undefined : typeof r === "number" ? r : r[0] + (r[1] - r[0]) * u);
+/** The seconds a shot's moves take: its hold, or `MOVE_SPAN` for a shot held until its cut (a hold of 60 s or more — the event-driven
+ *  films' `hold: 99`). Their moves eased over 99 s played 5–10 % of them before the cut: the valley's crane, an orbit, a cockpit's look all
+ *  but still (PV4, 2 Dec 2026). */
+export const MOVE_SPAN = 8;
+export const moveSpan = (hold: number) => (hold >= 60 ? MOVE_SPAN : hold);
 type V3 = [number, number, number];
 const dot3 = (a: readonly number[], b: readonly number[]) => a[0]! * b[0]! + a[1]! * b[1]! + a[2]! * b[2]!;
 const norm3 = (a: readonly number[]): V3 => {
@@ -645,12 +651,13 @@ export class Director {
     return { ...P, gone: false, g: o.g };
   }
 
-  /** The shot's moves at this moment of it — an orbit's angles, distance, field, eased from → to over its hold; a chase's spring; a
-   *  fly-by's turning eye —: the eye computed about its subject (in a promo film about where the next step takes it) and set as a cut. */
+  /** The shot's moves at this moment of it — an orbit's angles, distance, field, eased from → to over its hold (a shot held until its
+   *  cut — a hold of a minute or more — over `MOVE_SPAN` seconds); a chase's spring; a fly-by's turning eye —: the eye computed about its
+   *  subject (in a promo film about where the next step takes it) and set as a cut. */
   private async animate(lead = true) {
     const s = this.current;
     if (!s) return;
-    const u = ease((this.clock() - this.since) / s.hold);
+    const u = ease((this.clock() - this.since) / moveSpan(s.hold));
     if (s.kind === "cockpit") {
       if (typeof s.yaw === "number" && typeof s.pitch === "number" && typeof s.fov === "number") return;
       await this.page.js(

@@ -197,8 +197,9 @@ export class MissionEditor {
     this.redoStack = [];
     this.lastSnap = "";
     addEventListener("keydown", this.keys);
-    const at = this.d.start;
-    requestAnimationFrame(() => map.flyTo(at.lat, at.lon, 7.5, 1));
+    // (the draft's start read at that frame, not now: a mission loaded meanwhile — `open()` then `load(spec)`, the library's — kept its
+    // place; read at the opening, the map went back to the craft's own, the mission off screen — PV4's editor clip, 2 Dec 2026)
+    requestAnimationFrame(() => map.flyTo(this.d.start.lat, this.d.start.lon, 7.5, 1));
     this.refresh();
   }
 
