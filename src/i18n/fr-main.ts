@@ -10,6 +10,8 @@ export default {
   "© IGN — aerial photographs, relief, buildings (BD ORTHO, RGE ALTI, LiDAR HD, BD TOPO) · ":
     "© IGN — photographies aériennes, relief, bâtiments (BD ORTHO, RGE ALTI, LiDAR HD, BD TOPO) · ",
   "Licence Ouverte 2.0": "Licence Ouverte 2.0",
+  "© ACT Luxembourg — aerial photographs, relief, buildings (orthophoto 2025, LiDAR 2024, BD-L-Bati3D 2023; CC0) · ":
+    "© ACT Luxembourg — photographies aériennes, relief, bâtiments (orthophoto 2025, LiDAR 2024, BD-L-Bati3D 2023 ; CC0) · ",
   "The menus are in this language now; the HUD and the panels already built follow at the next load":
     "Les menus sont maintenant dans cette langue ; le HUD et les panneaux déjà construits suivront au prochain chargement",
   "a rocket — the stick turns it, the throttle pushes along the nose":

@@ -9666,7 +9666,7 @@ async function main() {
   const luxCredit = Object.assign(document.createElement("div"), { className: "scenery-credit ortho-credit", hidden: true });
   luxCredit.dataset.testid = "lux-credit";
   luxCredit.append(
-    t("© ACT Luxembourg — orthophoto 2025, relief LiDAR 2024 (CC0) · "),
+    t("© ACT Luxembourg — aerial photographs, relief, buildings (orthophoto 2025, LiDAR 2024, BD-L-Bati3D 2023; CC0) · "),
     creditLink("data.public.lu", "https://data.public.lu/"),
   );
   document.body.append(luxCredit);
