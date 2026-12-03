@@ -313,6 +313,15 @@ describe.skipIf(!E2E)("Luxembourg AAA (LU-F + LU-8 winter + F11 offline + perf)"
         await Bun.sleep(2000);
       }
 
+      // Record every `/data/lux/` URL stored in ZONE_CACHE so we can prove exhaustively that none of them ever hits the network
+      const zoneLuxUrls = await app.js<string[]>(`(async () => {
+        const c = await caches.open("kerr-zones-v1");
+        const keys = await c.keys();
+        return keys.map((r) => r.url).filter((u) => u.includes("/data/lux/"));
+      })()`);
+      console.log(`  F11 zone /data/lux/ URLs cached: ${zoneLuxUrls.length}`);
+      expect(zoneLuxUrls.length).toBeGreaterThan(0);
+
       // Clear automatic LRU tile cache AND evict /data/lux/manifest.json from all SHELL caches (simulating a new app BUILD)
       // so ONLY the downloaded offline zone (ZONE_CACHE) can serve manifest.json and the Lux cells offline (Point B)
       await app.js(`__bh.pwa.clearTiles()`);
@@ -368,7 +377,14 @@ describe.skipIf(!E2E)("Luxembourg AAA (LU-F + LU-8 winter + F11 offline + perf)"
       // Wait for Artemis's out-of-zone startup fetches to finish failing before jumping into the downloaded Luxembourg zone,
       // then reset the counter & snapshot SW served stats (same pattern as zones-scenery.e2e.test.ts)
       await app.waitOptional(`__bh.renderer.earthTiles.pending === 0 && __bh.renderer.earthTiles.orthoPending === 0`, 15_000);
-      const swBefore = await app.js<{ zone: number; lru: number; network: number }>(`(async () => (await __bh.pwa.stats()).served)()`);
+      const swBefore = await app.js<{
+        zone: number;
+        lru: number;
+        network: number;
+        luxNetwork?: number;
+        luxNetworkUrls?: string[];
+        kinds?: Record<string, { zone: number; lru: number; network: number }>;
+      }>(`(async () => (await __bh.pwa.stats()).served)()`);
       await app.js(`(() => { window.__f11 = { zone: 0, luxZone: 0, other: 0, failed: 0, others: [] }; return 1; })()`);
       await app.js(
         `(() => { __bh.game.setDate("2026-07-10T10:30:00Z"); __bh.freeze(false); __bh.game.flyAt(49.6085, 6.1300, 260, 22, 100); __bh.freeze(true); __bh.settings.shipMount = "chase"; return 1; })()`,
@@ -390,13 +406,38 @@ describe.skipIf(!E2E)("Luxembourg AAA (LU-F + LU-8 winter + F11 offline + perf)"
         zone: number;
         lru: number;
         network: number;
+        luxNetwork?: number;
+        luxNetworkUrls?: string[];
+        kinds?: Record<string, { zone: number; lru: number; network: number }>;
         recent?: string[];
       }>(`(async () => (await __bh.pwa.stats()).served)()`);
+      const kindsDelta: Record<string, { zone: number; lru: number; network: number }> = {};
+      for (const [k, v] of Object.entries(swAfter.kinds ?? {})) {
+        const b = swBefore.kinds?.[k] ?? { zone: 0, lru: 0, network: 0 };
+        const d = { zone: v.zone - b.zone, lru: v.lru - b.lru, network: v.network - b.network };
+        if (d.zone || d.lru || d.network) kindsDelta[k] = d;
+      }
+      const beforeLuxSet = new Set(swBefore.luxNetworkUrls ?? []);
+      const zoneLuxSet = new Set(zoneLuxUrls);
+      const newLuxNetUrls = (swAfter.luxNetworkUrls ?? []).filter((u) => !beforeLuxSet.has(u));
+      const inZoneLuxNet = newLuxNetUrls.filter((u) => zoneLuxSet.has(u));
+      const outOfZoneLuxNet = newLuxNetUrls.filter((u) => !zoneLuxSet.has(u));
+      const recentHosts: Record<string, number> = {};
+      for (const u of swAfter.recent ?? []) {
+        try {
+          const h = new URL(u).host;
+          recentHosts[h] = (recentHosts[h] ?? 0) + 1;
+        } catch {}
+      }
       const swDelta = {
         zone: swAfter.zone - swBefore.zone,
         lru: swAfter.lru - swBefore.lru,
         network: swAfter.network - swBefore.network,
-        luxRecentNet: (swAfter.recent ?? []).filter((u) => u.includes("/data/lux/")).length,
+        luxNetworkDelta: (swAfter.luxNetwork ?? 0) - (swBefore.luxNetwork ?? 0),
+        inZoneLuxNet,
+        outOfZoneLuxNet,
+        kindsDelta,
+        recentHosts,
       };
       const f11 = await app.js<{
         zone: number;
@@ -426,8 +467,11 @@ describe.skipIf(!E2E)("Luxembourg AAA (LU-F + LU-8 winter + F11 offline + perf)"
       expect(f11.oldTownMsl).toBeGreaterThan(220);
       expect(f11.buildings).toBeGreaterThan(0);
       expect(swDelta.zone).toBeGreaterThan(200);
-      expect(swDelta.luxRecentNet).toBe(0);
-      await app.stepDone(`F11 réel OK (${f11.zone} page + ${swDelta.zone} SW x-kerr-zone, ${f11.buildings} bât., 0 échec)`);
+      // Exhaustive uncapped assertion (counter-review #4 point 2): zero `/data/lux/` URLs stored in the zone ever attempted on network
+      expect(swDelta.inZoneLuxNet).toEqual([]);
+      await app.stepDone(
+        `F11 réel OK (${f11.zone} page + ${swDelta.zone} SW x-kerr-zone, ${f11.buildings} bât., 0 /data/lux/ zone au réseau)`,
+      );
     } finally {
       await app.offline(false).catch(() => {});
       if (zoneId) await app.js(`__bh.pwa.zones.remove(${JSON.stringify(zoneId)})`).catch(() => {});

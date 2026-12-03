@@ -239,6 +239,9 @@ self.addEventListener("message", (ev) => {
 const served = { zone: 0, lru: 0, network: 0 };
 const servedKinds: Record<string, { zone: number; lru: number; network: number }> = {};
 const servedNetwork: string[] = [];
+/** uncapped counter & URL set for `/data/lux/` network attempts (counter-review #4 point 2: never truncated at 64) */
+let servedLuxNetwork = 0;
+const servedLuxNetworkUrls = new Set<string>();
 /** the archives' ranges cut before their end (not kept: asked again later) — the last ones */
 const rangesCut: string[] = [];
 function serving(url: string, from: "zone" | "lru" | "network") {
@@ -247,6 +250,10 @@ function serving(url: string, from: "zone" | "lru" | "network") {
   if (from === "network") {
     servedNetwork.push(url.slice(0, 240));
     if (servedNetwork.length > 64) servedNetwork.shift();
+    if (url.includes("/data/lux/")) {
+      servedLuxNetwork++;
+      servedLuxNetworkUrls.add(url);
+    }
   }
 }
 /** the network's zones' requests to the Géoplateforme's WMS-R spaced (its 40 a second shared with the game's: 8 here) */
@@ -514,6 +521,8 @@ async function stats() {
       ...served,
       kinds: structuredClone(servedKinds),
       recent: [...servedNetwork],
+      luxNetwork: servedLuxNetwork,
+      luxNetworkUrls: [...servedLuxNetworkUrls],
       rangesCut: [...rangesCut],
       geopf: structuredClone(geopfLog),
     },
