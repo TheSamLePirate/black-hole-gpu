@@ -1765,17 +1765,43 @@ export class EarthTiles {
    *  Paris's towers, the forests' tops — on the ground; switched: every tile taken again */
   hlodOn = true;
   private hlodWas = true;
-  /** PLAN-LUXEMBOURG-AAA LU-8: update seasonal orthophoto selection (summer vs winter) from the game's UTC timestamp [ms] */
+  /** PLAN-LUXEMBOURG-AAA LU-8: update seasonal orthophoto selection (summer vs winter) from the game's UTC timestamp [ms].
+   *  Offline zones store summer (`ortho_latest`) only so storage is not doubled; when `held` (offline) is active, stay on summer. */
   setSeason(utcMs: number): void {
-    const changed = setLuxWinter(isLuxWinterDate(new Date(utcMs)));
-    if (changed && this.nationalAt === "lux") {
-      // Drop cached Luxembourg ortho slots so the new season streams in immediately
-      for (const O of this.ortho) {
-        O.valid = null;
-        O.key.fill(null);
-        O.pubKey.fill(null);
+    const changed = setLuxWinter(!this.held && isLuxWinterDate(new Date(utcMs)));
+    if (!changed) return;
+    // Cancel in-flight ortho loads, clear negative/retry caches, drop queued ortho page uploads, and invalidate cached slots
+    for (const c of this.orthoInflight.values()) c.abort();
+    this.orthoInflight.clear();
+    this.orthoAt.clear();
+    this.orthoNone.clear();
+    this.orthoRetry.clear();
+    for (const O of this.ortho) {
+      O.want = null;
+      O.valid = null;
+      O.key.fill(null);
+      O.pubKey.fill(null);
+    }
+    this.pages.drop((j) => j.slot[0] === "o");
+    this.orthoLoaded = 0;
+    // When over Luxembourg, also refresh relief levels (z 13–14 carry ortho colour) while keeping L.valid drawn until replaced
+    if (this.nationalAt === "lux") {
+      this.gen++;
+      for (const c of this.inflight.values()) c.abort();
+      this.inflight.clear();
+      this.loadAt.clear();
+      this.aheadLoads.clear();
+      for (const r of this.refining.values()) r.ctl.abort();
+      this.cache.clear();
+      this.cacheEpoch++;
+      this.standInKeys.clear();
+      this.failures.clear();
+      for (const L of this.levels) {
+        L.key.fill(null);
+        L.pubKey.fill(null);
+        L.stale = !!L.valid;
       }
-      this.orthoLoaded = 0;
+      this.pages.drop((j) => j.slot[0] !== "o");
     }
   }
   /** the national source under the camera (I7: "ign", "swisstopo"; null none) — its credit shown while its tiles are */
