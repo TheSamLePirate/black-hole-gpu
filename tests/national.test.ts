@@ -334,6 +334,23 @@ test("ACT Luxembourg LiDAR terrain backoff & refusal circuit-breaker (counter-re
     await tBlip.heights(15, 17000 + k, 11200, new AbortController().signal);
   }
   expect(tBlip.disabled).toBe(false);
+
+  // 6 repeated HTTP 503 transient outages back off (up to 5 min) but NEVER permanently disable the source
+  resetLuxLayerState();
+  const outageFetch = (async () => new Response("unavailable", { status: 503 })) as unknown as typeof fetch;
+  const tOutage = new MeshTerrain({
+    url: () => null,
+    level: (z) => z,
+    ready: () => loadLuxLayerJson(outageFetch),
+    isRefused: luxLayerRefused,
+    maxFailures: 6,
+  });
+  for (let k = 0; k < 6; k++) {
+    clearLuxLayerBackoff();
+    await tOutage.heights(15, 17000 + k, 11200, new AbortController().signal);
+  }
+  expect(tOutage.disabled).toBe(false);
+  expect(luxLayerRefused()).toBe(false);
   expect(luxLayerRefused()).toBe(false);
 
   // Negative witness: 6 real HTTP refusals (403/503) DO disable the source

@@ -355,8 +355,8 @@ export function inTileRanges(available: readonly (readonly TileRange[])[] | null
   for (const r of ranges) if (x >= r.startX && x <= r.endX && y >= r.startY && y <= r.endY) return true;
   return false;
 }
-/** Load ACT layer.json once without tying it to any tile's AbortSignal; transient errors back off and retry,
- *  and only repeated real HTTP refusals (4xx/5xx) count toward disabling the source. */
+/** Load ACT layer.json once without tying it to any tile's AbortSignal; transient network errors and 5xx outages
+ *  back off and retry (up to 5 min cooldown on repeated 5xx), while only repeated real HTTP 4xx refusals disable the source. */
 export function loadLuxLayerJson(fetcher: typeof fetch = fetch): Promise<boolean> {
   if (luxLayerReady) return Promise.resolve(true);
   if (luxLayerRefused()) return Promise.resolve(false);
@@ -368,8 +368,13 @@ export function loadLuxLayerJson(fetcher: typeof fetch = fetch): Promise<boolean
       const r = await fetcher(`${LUX_TERRAIN_BASE}/layer.json`, init);
       if (!r.ok) {
         luxLayerFailures++;
-        luxLayerHttpRefusals++;
-        luxLayerRetryAt = Date.now() + Math.min(60_000, 1000 * 2 ** Math.min(6, luxLayerFailures - 1));
+        if (r.status >= 400 && r.status < 500) {
+          luxLayerHttpRefusals++;
+          luxLayerRetryAt = Date.now() + Math.min(60_000, 1000 * 2 ** Math.min(6, luxLayerFailures - 1));
+        } else {
+          // 5xx transient outage (e.g. 503): long cooldown up to 5 min, never permanently disables for the session
+          luxLayerRetryAt = Date.now() + Math.min(300_000, 5_000 * 2 ** Math.min(6, luxLayerFailures - 1));
+        }
         return false;
       }
       const j = (await r.json()) as { version?: string; available?: TileRange[][] };
