@@ -303,3 +303,62 @@ test("ACT Luxembourg LiDAR terrain resilience: tile abort never disables source;
   expect(await loadLuxLayerJson(mockFetch)).toBe(true);
   resetLuxLayerState();
 });
+
+test("ACT Luxembourg LiDAR terrain backoff & refusal circuit-breaker (counter-review blocker #1)", async () => {
+  const { MeshTerrain, clearLuxLayerBackoff, loadLuxLayerJson, luxLayerRefused, resetLuxLayerState } = await import(
+    "../src/system/national"
+  );
+  resetLuxLayerState();
+
+  // Positive witness: 1 network blip + 12 concurrent tile bursts during backoff -> only 1 layer.json fetch, source stays active
+  let blipFetches = 0;
+  const blipFetch = (async () => {
+    blipFetches++;
+    throw new TypeError("blip");
+  }) as unknown as typeof fetch;
+  const tBlip = new MeshTerrain({
+    url: () => null,
+    level: (z) => z,
+    ready: () => loadLuxLayerJson(blipFetch),
+    isRefused: luxLayerRefused,
+    maxFailures: 6,
+  });
+  await Promise.all(Array.from({ length: 12 }, (_, i) => tBlip.heights(15, 17000 + i, 11200, new AbortController().signal)));
+  expect(blipFetches).toBe(1);
+  expect(tBlip.disabled).toBe(false);
+  expect(luxLayerRefused()).toBe(false);
+
+  // Even 10 repeated network blips never permanently disable the source
+  for (let k = 0; k < 10; k++) {
+    clearLuxLayerBackoff();
+    await tBlip.heights(15, 17000 + k, 11200, new AbortController().signal);
+  }
+  expect(tBlip.disabled).toBe(false);
+  expect(luxLayerRefused()).toBe(false);
+
+  // Negative witness: 6 real HTTP refusals (403/503) DO disable the source
+  resetLuxLayerState();
+  let httpFetches = 0;
+  const refuseFetch = (async () => {
+    httpFetches++;
+    return new Response("forbidden", { status: 403 });
+  }) as unknown as typeof fetch;
+  const tRefuse = new MeshTerrain({
+    url: () => null,
+    level: (z) => z,
+    ready: () => loadLuxLayerJson(refuseFetch),
+    isRefused: luxLayerRefused,
+    maxFailures: 6,
+  });
+  for (let k = 0; k < 5; k++) {
+    clearLuxLayerBackoff();
+    await tRefuse.heights(15, 17000 + k, 11200, new AbortController().signal);
+    expect(tRefuse.disabled).toBe(false);
+  }
+  clearLuxLayerBackoff();
+  await tRefuse.heights(15, 17005, 11200, new AbortController().signal);
+  expect(httpFetches).toBe(6);
+  expect(luxLayerRefused()).toBe(true);
+  expect(tRefuse.disabled).toBe(true);
+  resetLuxLayerState();
+});

@@ -139,6 +139,8 @@ export interface MeshTerrainConfig {
   /** optional async bootstrap (e.g. reading layer.json for dynamic version & available ranges); false disables the source */
   /** optional one-time metadata init (e.g. ACT layer.json); must not take a per-tile AbortSignal */
   ready?(): Promise<boolean>;
+  /** optional predicate indicating permanent HTTP refusal of metadata (separate from transient network blips/backoff) */
+  isRefused?(): boolean;
   /** optional host rate limit [requests / second] */
   rate?: number;
   /** optional max concurrent in-flight requests */
@@ -244,8 +246,9 @@ export class MeshTerrain {
     if (this.cfg.ready) {
       const ok = await this.cfg.ready();
       if (!ok) {
-        this.consecutiveFailures++;
-        if (this.cfg.maxFailures && this.consecutiveFailures >= this.cfg.maxFailures) this.disabled = true;
+        // Backoff / transient network blip: fall back to Mapterhorn for this tile WITHOUT counting a mesh failure.
+        // Only repeated real HTTP refusals (isRefused) disable the terrain source for the session.
+        if (this.cfg.isRefused?.()) this.disabled = true;
         return null;
       }
     }
@@ -322,14 +325,24 @@ let luxLayerAvailable: TileRange[][] | null = null;
 let luxLayerReady = false;
 let luxLayerLoad: Promise<boolean> | null = null;
 let luxLayerFailures = 0;
+let luxLayerHttpRefusals = 0;
 let luxLayerRetryAt = 0;
+const LUX_LAYER_MAX_REFUSALS = 6;
 
 /** Reset cached layer.json state (unit tests). */
 export function resetLuxLayerState(): void {
   luxLayerReady = false;
   luxLayerLoad = null;
   luxLayerFailures = 0;
+  luxLayerHttpRefusals = 0;
   luxLayerRetryAt = 0;
+}
+/** Clear only the backoff timer (unit tests simulating elapsed backoff between real attempts). */
+export function clearLuxLayerBackoff(): void {
+  luxLayerRetryAt = 0;
+}
+export function luxLayerRefused(): boolean {
+  return luxLayerHttpRefusals >= LUX_LAYER_MAX_REFUSALS;
 }
 
 export function luxTerrainUrl(g: number, x: number, y: number, version = luxLayerVersion): string {
@@ -342,9 +355,11 @@ export function inTileRanges(available: readonly (readonly TileRange[])[] | null
   for (const r of ranges) if (x >= r.startX && x <= r.endX && y >= r.startY && y <= r.endY) return true;
   return false;
 }
-/** Load ACT layer.json once without tying it to any tile's AbortSignal; transient failures back off and retry. */
+/** Load ACT layer.json once without tying it to any tile's AbortSignal; transient errors back off and retry,
+ *  and only repeated real HTTP refusals (4xx/5xx) count toward disabling the source. */
 export function loadLuxLayerJson(fetcher: typeof fetch = fetch): Promise<boolean> {
   if (luxLayerReady) return Promise.resolve(true);
+  if (luxLayerRefused()) return Promise.resolve(false);
   if (luxLayerLoad) return luxLayerLoad;
   if (luxLayerRetryAt > Date.now()) return Promise.resolve(false);
   luxLayerLoad = (async () => {
@@ -353,6 +368,7 @@ export function loadLuxLayerJson(fetcher: typeof fetch = fetch): Promise<boolean
       const r = await fetcher(`${LUX_TERRAIN_BASE}/layer.json`, init);
       if (!r.ok) {
         luxLayerFailures++;
+        luxLayerHttpRefusals++;
         luxLayerRetryAt = Date.now() + Math.min(60_000, 1000 * 2 ** Math.min(6, luxLayerFailures - 1));
         return false;
       }
@@ -361,9 +377,11 @@ export function loadLuxLayerJson(fetcher: typeof fetch = fetch): Promise<boolean
       if (Array.isArray(j.available)) luxLayerAvailable = j.available;
       luxLayerReady = true;
       luxLayerFailures = 0;
+      luxLayerHttpRefusals = 0;
       luxLayerRetryAt = 0;
       return true;
     } catch {
+      // Network error / offline / timeout: back off and retry later, NEVER count as permanent HTTP refusal
       luxLayerFailures++;
       luxLayerRetryAt = Date.now() + Math.min(60_000, 1000 * 2 ** Math.min(6, luxLayerFailures - 1));
       return false;
@@ -377,6 +395,7 @@ export const luxTerrain = new MeshTerrain({
   url: (g, x, y) => (inTileRanges(luxLayerAvailable, g, x, y) ? luxTerrainUrl(g, x, y) : null),
   level: luxTerrainLevel,
   ready: () => loadLuxLayerJson(),
+  isRefused: luxLayerRefused,
   rate: 20,
   maxInflight: 8,
   maxFailures: 6,
