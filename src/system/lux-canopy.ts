@@ -33,10 +33,11 @@ export class LuxLand extends LuxGround implements SurveyLand {
     const canopyRun = async () => {
       while (next < keys.length) {
         const { x, y, d } = keys[next++]!;
-        // IFD 2 (2 m) within CANOPY_NEAR, IFD 3 (4 m) beyond — 128² near (~7.5 m/px at z 14), 64² far
+        // z 14 block is ~1.58 km: 128² = ~12.3 m/px -> IFD 4 (8 m/px, 1 km COG tiles); 64² = ~24.7 m/px -> IFD 5 (16 m/px, 2 km tiles).
+        // Matches pixel Nyquist resolution while cutting COG Range fetches 10–16× (full 10 km scenery in ~4 s instead of > 90 s).
         const near = d <= CANOPY_NEAR;
         const n = near ? 128 : 64;
-        const ifdIdx = near ? 2 : 3;
+        const ifdIdx = near ? 4 : 5;
         try {
           this.requests++;
           const mnh = await this.sampleCanopy(CANOPY_Z, x, y, n, ifdIdx);
