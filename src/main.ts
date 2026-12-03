@@ -9394,7 +9394,11 @@ async function main() {
     // (PV5: on another of ours too — `body`, its latitude and east longitude on its own axes, `hM` over its figure: the solar system's
     // film — the Moon, Mars, the giants up close)
     filmEye: (lat: number, lon: number, hM: number, heading: number, pitch: number, fov?: number, roll = 0, body = "earth") => {
-      if (!camera.spectating) {
+      // (a craft flown: the spectator out, the craft flying on; none — `settings.ship` off —: the main camera is the free one, set
+      // itself. The spectator asked for anyway refused there and the eye was never placed: the solar system's film kept every world
+      // far and still, 3 Dec 2026; the craft kept flown instead, the spectator's voyage to Mars saw it twice — its near ground and,
+      // ~4 000 km off, its globe: docs/PROBLEMES-A-REGLER.md SPECTATEUR-VOYAGE-DOUBLE)
+      if (camera.piloting && !camera.spectating) {
         setSpectator(true);
         if (!camera.spectating) return false;
       }

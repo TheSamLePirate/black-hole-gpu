@@ -184,7 +184,7 @@ describe.skipIf(!E2E)("the Ranger — from the Cape's pad to orbit, the Moon, Ed
     await app.stepDone(`posé à ${touchAt.toFixed(1)} s, ${Math.abs(down.sink ?? 0).toFixed(2)} m/s`);
 
     await app.step("le son et le bilan");
-    const P = await app.js<{ frames: number }>(`__bh.film.state()`);
+    const P = { frames: D.filmed };
     for (const f of [0.04, 0.12, 0.22, 0.35, 0.48, 0.6, 0.75, 0.9, 0.99]) {
       const k = Math.max(1, Math.min(P.frames, Math.round(f * P.frames)));
       writeFileSync(join(DIR, `frame-${f}.png`), readFileSync(join(DIR, "frames", `${String(k).padStart(5, "0")}.png`)));

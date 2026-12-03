@@ -79,7 +79,9 @@ await __bh.film.still({ spp: 16, capS: 180 }); // (PV5) the frame just stepped r
                                             // for the capture; the next frame() lets it go → { ms, spp, size } (traced scenes; 31 s at 720p, kerr-mini)
 __bh.film.tripod(37.81, -122.48, 3);        // the free camera's tower view kept at a place, 3 m over its ground (WGS84) — followed as finer tiles come in
 __bh.film.eye(45.9, 6.84, 2550, 50, -8, 55); // the free camera set as a cut: lat, lon, height over the ellipsoid [m], heading, pitch, field [°]
-                                            // (follow let go, no turn/momentum left: the director's orbits place it each frame)
+                                            // (follow let go, no turn/momentum left: the director's orbits place it each frame);
+                                            // a craft flown: the spectator taken out; none (`ship` off): the main camera itself → true;
+                                            // false: refused (the spectator could not start)
 __bh.film.eye(45.9, 6.84, 2550, 50, -8, 55, 12); // … and a roll [°]: positive, the camera banked right (the horizon rises on the picture's right)
 __bh.film.eye(-20, 140, 9e6, 300, -40, 45, 0, "jupiter"); // … about another body (PV5): its latitude, longitude, height over its figure
                                             //   (__bh.sys.figure), heading and pitch on its own local horizon
@@ -2293,7 +2295,8 @@ says `{ count, buildings, bytes, failed, ms }`; a removal drops the cells no oth
 
 « All loaded before the flight » (Sam, 16 Nov 2026): whether the place can be flown with nothing more to fetch — the ground's tiles
 in (`earthTiles.pending`, `orthoPending` 0) and none failed (`standIns` 0: a tile whose load failed — offline, missing from a zone —
-is no longer pending but drawn from its parent's), the near scene complete (`earthScenery.stats().status` ready, not the quick one, nothing
+is no longer pending but drawn from its parent's), about the Moon or Mars their own tiles in (`moonTiles.pending` 0 while drawn —
+« mars tiles n pending », PV5 3 Dec 2026), the near scene complete (`earthScenery.stats().status` ready, not the quick one, nothing
 pending — none wanted where it is, `altitude` over 12 km, `away-from-earth`, `polar-limit`, `off`: nothing to wait for, PV5 3 Dec 2026), the building cells' pool idle (nothing queued, running, nor waiting past its bound — `__bh.sys.cells.stats()`), and with
 the far layer on, its wanted cells all resident (`farBuildings().layer.missing`, when the layer says it). `why`: what is not yet, in
 words (the near scene pending with its reason — `earthScenery.pendingWhy()`: a scene being built, its step and kind; a new one wanted,

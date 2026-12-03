@@ -118,7 +118,8 @@ describe.skipIf(!E2E)("the whole Earth — the free camera down to its places", 
     app.steps(["la caméra seule", "le film image par image", "le film encodé"]);
 
     await app.step("la caméra seule");
-    // (the Artemis kept in its orbit and hidden; the Earth's detail at its farthest)
+    // (the Artemis left in its orbit and hidden, no craft flown — the main camera the free one, `film.eye` setting it —; the Earth's
+    // detail at its farthest)
     await app.js(
       `(() => { Object.assign(__bh.settings, { traffic: false, weather: "fair", wind: 1, ship: false, detailReach: "veryFar", earthScenery: "high", earthOrtho: true, earthOverture: true }); __bh.renderer.debugSkipShip = true; __bh.freeze(true); __bh.refresh(); return 1; })()`,
     );

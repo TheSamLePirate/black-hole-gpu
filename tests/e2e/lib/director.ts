@@ -601,6 +601,12 @@ export class Director {
   }
 
   /** The director's clock [s]: the wall's — a promo film's own while it rolls (one 1/fps step a frame) */
+  /** (PV5) the frames a promo film captured so far (`frames/00001.png`…) — not `__bh.film.state().frames`, which counts the pre-rolls'
+   *  steps too: a frame picked by that count was past the last file (promo-planets, 3 Dec 2026) */
+  get filmed() {
+    return this.promo?.frames ?? 0;
+  }
+
   clock() {
     return this.promo ? this.promo.base + this.promo.frames / this.promo.o.fps : now();
   }
@@ -849,9 +855,13 @@ export class Director {
         heading = l.heading;
         pitch = l.pitch;
       }
-      await this.page.js(
+      // (refused — no craft flown, `settings.ship` off: the free camera cannot start — the shot failed loudly; left silent, the
+      // solar system's film kept the eye where the voyage had left it, every world seen from far and still, and passed, 3 Dec 2026)
+      const placed = await this.page.js<boolean>(
         `__bh.film.eye(${p.at.lat}, ${p.at.lon}, ${p.at.h + nE}, ${heading}, ${pitch}, ${p.fov}, ${p.roll}, ${JSON.stringify(body)})`,
       );
+      if (placed === false)
+        throw new Error(`director: « ${s.label} » — __bh.film.eye refused (no craft flown: settings.ship off?), the path not filmed`);
       return;
     }
     const computed = s.kind === "orbit" || s.kind === "poi" || s.kind === "chase" || s.kind === "flyby" || s.kind === "track";
@@ -876,9 +886,10 @@ export class Director {
       const [dh, dp, dr] = shake(amp);
       const roll = (up ? rollFor(eye, target, up) : 0) + dr;
       if ("focus" in s && s.focus) await this.page.js(`__bh.film.focus(${Math.hypot(...subject.map((x, i) => x - eye[i]!))})`);
-      await this.page.js(
+      const placed = await this.page.js<boolean>(
         `__bh.film.eye(${look.lat}, ${look.lon}, ${look.h}, ${look.heading + dh}, ${look.pitch + dp}, ${fov ?? "undefined"}, ${roll})`,
       );
+      if (placed === false) throw new Error(`director: « ${s.label} » — __bh.film.eye refused (no craft flown: settings.ship off?)`);
     };
     // (a spring on the eye's offset from its subject, on the film's clock: a cut sets it where it is asked)
     const spring = (want: V3, lag: number) => {

@@ -3,6 +3,41 @@
 Problèmes constatés, pas encore réglés. Chaque entrée : la date (UTC), ce qui est mesuré ou observé et sa source, la cause
 connue ou supposée, la piste. Une entrée réglée est barrée avec le commit qui la règle, pas effacée.
 
+## Au ras de Mars : une bande orange piquetée sur l'horizon, et les ombres d'un noir pur (relevé le 3 décembre 2026, e2e `promo-mars` run 1, kerr-mini)
+
+**Référence : `MARS-RAS-DU-SOL`.** Valles Marineris en fin d'après-midi (le Soleil ~12° au-dessus de l'ouest-nord-ouest), la caméra
+libre à 2 km au-dessus du fond de Coprates Chasma, 720p, chaque pixel (job 20261203-191306). **(1)** Au bout du canyon, regardé
+vers l'est, une bande orange vif piquetée de points noirs, sans la brume qui voile tout le reste, est posée sur l'horizon : le sol
+au-delà de la portée proche, dessiné autrement ([image 200](progress/promo/pv5-mars-bande-horizon.jpg)). **(2)** La paroi nord du
+canyon, à l'ombre (le Soleil au nord-ouest, la saison de l'hiver austral : le point subsolaire à 20° N), est d'un noir pur : aucune
+lumière du ciel poussiéreux ne l'éclaire ([image 160](progress/promo/pv5-mars-ombre-noire.jpg)) ; sur Mars, le ciel diffus éclaire
+les ombres (une part notable de la lumière en fin de journée). **Causes non établies.** Le regard sur la paroi éclairée évite (2). **(1) n'est pas une affaire de direction** : vers l'ouest, dans la
+brume face au Soleil (run 2, job 20261203-192429, images 180–300), la même bande revient au bout du canyon — un aplat orange aux
+bords en escalier, piqueté de points noirs, posé *devant* la brume là où le fond lointain du canyon devrait se voir
+([recadrage ×2](progress/promo/pv5-mars-bande-ouest.jpg)) : le sol au-delà de la portée du relief proche, dessiné sans brume. Piste :
+ce qui remplit l'horizon au-delà de la portée du raster des astres (`bodyRaster`, `moonTiles`) — à mesurer avec un e2e au ras de Mars.
+
+## Un voyage parti des nuages de Jupiter ne bouge pas (relevé le 3 décembre 2026, e2e `promo-planets` run 4, kerr-mini)
+
+**Référence : `VOYAGE-NUAGES-GEANTE`.** La caméra libre posée par `__bh.film.eye` à 14 km au-dessus du niveau de 1 bar de Jupiter
+(14° S, l'après-midi, sans appareil piloté), puis `__bh.goTo("saturn")` : `__bh.voyage()` répond, mais β reste 0,000 et l'œil à 13 km
+pendant les 8 s de film du plafond (job 20261203-190316). Parti de 1,5 km au-dessus de la Lune, le voyage vers Mars partait normalement
+(β 0,93). **Cause non établie** : la borne « sol » du voyage (`K_WALL`, une vitesse de k × la hauteur par seconde), le plancher de la
+caméra dans une géante (`rig.ts`) ou l'air de la géante — à vérifier dans le jeu (⇧G vers Saturne depuis les nuages de Jupiter). Le
+film part maintenant de 200 000 km au-dessus de Jupiter (une coupe).
+
+## Spectateur sorti d'un appareil piloté, après un voyage vers Mars : Mars vu deux fois (relevé le 3 décembre 2026, e2e `promo-planets` run 3, kerr-mini)
+
+**Référence : `SPECTATEUR-VOYAGE-DOUBLE`.** L'Artemis piloté en orbite basse terrestre (caché, `debugSkipShip`), la caméra libre
+(spectateur) partie en voyage relativiste vers Mars (`__bh.goTo`, `voyageWho` « observer »), puis posée par `__bh.film.eye` à 3 km
+au-dessus du sol martien : le sol proche est juste, mais derrière lui se dresse le globe entier de Mars, tel que vu d'environ
+4 000 km plus loin (job 20261203-185315, image 385 : [capture](progress/promo/pv5-planets-mars-double.jpg)). Sans appareil piloté
+(`ship` éteint, la caméra principale voyage et se pose elle-même), rien de tel. **Cause supposée, non établie** : le spectateur
+voyage sur sa propre horloge (`sp.time`, `viewTime`), et le globe tracé et le sol proche ne sont pas placés au même instant
+(~170 s à 24 km/s font 4 000 km). Aussi : `__bh.sys.geodetic()` lit alors la position de l'appareil, pas celle de la vue. Les films
+ne pilotent plus d'appareil (`film.eye` pose la caméra principale quand aucun n'est piloté). Piste : vérifier dans le jeu (Artemis
+piloté, spectateur `G` vers Mars, descente au sol) et aligner l'instant du globe et du sol sur `viewTime`.
+
 ## Au ras d'un monde de Gargantua, vaisseau rapide : tout est flou sauf la coque (relevé par Sam le 3 décembre 2026, e2e `promo-gargantua`, kerr-mini)
 
 **Référence : `GARGANTUA-TRAINEE`.** Préréglages « Miller: Gargantua over the sea » et « Mann: Gargantua over the ice » (l'Endurance vole

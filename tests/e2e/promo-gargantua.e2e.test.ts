@@ -188,7 +188,7 @@ describe.skipIf(!E2E)("the wormhole and Gargantua — the hole's scenes, filmed"
       console.log(
         `  ▶ ${i + 1}/${SCENES.length} · ${s.label} · ${hold.toFixed(2)} s · exposure ${ev.bias} EV${ev.auto ? ` + meter ${ev.meter.toFixed(2)} EV` : " (fixed)"}`,
       );
-      const f0 = (await app.js<{ frames: number }>(`__bh.film.state()`)).frames;
+      const f0 = D.filmed;
       await D.play({ kind: "free", label: s.label, hold, preroll: 0, every: s.every });
       await D.roll(hold, async (t) => {
         if (Math.round(t * D.fps) % D.fps !== 0) return;
@@ -196,7 +196,7 @@ describe.skipIf(!E2E)("the wormhole and Gargantua — the hole's scenes, filmed"
         checks.push({ t, canvas: c, scene: s.label });
         console.log(`  t ${t.toFixed(0)} s · ${s.label}`);
       });
-      const f1 = (await app.js<{ frames: number }>(`__bh.film.state()`)).frames;
+      const f1 = D.filmed;
       shot.push({ label: s.label, frames: f1 - f0 });
       // (its middle frame kept)
       const k = Math.max(1, Math.round((f0 + f1) / 2));
@@ -205,7 +205,7 @@ describe.skipIf(!E2E)("the wormhole and Gargantua — the hole's scenes, filmed"
     await app.stepDone(`${shot.length} scènes`);
 
     await app.step("le film encodé");
-    const n = (await app.js<{ frames: number }>(`__bh.film.state()`)).frames;
+    const n = D.filmed;
     const film = await D.stop();
     console.log(`  film: ${film}`);
     const cuts = JSON.parse(readFileSync(join(DIR, "cuts.json"), "utf8")) as { frames: number; render: { drift: unknown[] } };

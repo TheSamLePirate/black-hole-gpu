@@ -840,6 +840,11 @@ export function installBh(c: BhContext) {
           if (t.pending > 0 || t.orthoPending > 0) why.push(`tiles ${t.pending} + orthophotos ${t.orthoPending} pending`);
           // (a tile whose load failed is no longer « pending » — offline, one missing from a zone — but drawn from its parent: missing)
           if (t.standIns > 0) why.push(`${t.standIns} tiles failed, drawn from their parent's`);
+          // (the Moon's or Mars's own tiles — their relief and imagery, system/moon-tiles.ts — drawn there and still coming: without
+          // them the ground is the global map's alone; the promo films down to the Moon and into Valles Marineris wait for them, PV5,
+          // 3 Dec 2026)
+          const mt = renderer.moonTiles;
+          if (mt.active && mt.enabled && mt.pending > 0) why.push(`${mt.world} tiles ${mt.pending} pending`);
           const s = renderer.earthScenery?.stats?.() as { status?: string; quick?: boolean } | undefined;
           // (no near scene wanted here — over 12 km, off the Earth, past 84°, off —: nothing to wait for; a promo film's eye in space
           // waited 120 s at its first frame for « near scene altitude », PV5, 3 Dec 2026)

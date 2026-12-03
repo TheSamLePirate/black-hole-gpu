@@ -194,7 +194,7 @@ describe.skipIf(!E2E)("flying anywhere — an F-35 past six of the world's sight
     await app.stepDone(passed.map((p) => `${p.name} ${(p.closestM / 1000).toFixed(1)} km`).join(" · "));
 
     await app.step("le son et le bilan");
-    const P = await app.js<{ frames: number }>(`__bh.film.state()`);
+    const P = { frames: D.filmed };
     SIGHTS.forEach((_, i) => {
       const k = Math.max(1, Math.round(((i + 0.5) / SIGHTS.length) * P.frames));
       writeFileSync(join(DIR, `sight-${i + 1}.png`), readFileSync(join(DIR, "frames", `${String(k).padStart(5, "0")}.png`)));

@@ -39,39 +39,82 @@ interface World {
 
 const W = (lon: number) => ((((lon + 180) % 360) + 360) % 360) - 180;
 
+/** the low keys (under 60 km) raised over the ground: their heights are over the body's figure, its relief — the Moon's ±10 km, Mars's
+ *  volcanoes — would put a 1.5 km glide inside a ridge; each raised by the highest ground (`__bh.relief`: over the figure already —
+ *  the figure's fall to the poles added once more, Jupiter's keys rose by 200 km) on 12 samples along its segment from the key before
+ *  (said); a giant: none (0), its heights over its 1 bar level */
+let pageJs: (<T>(js: string) => Promise<T>) | null = null;
+async function overGround(body: string, keys: PathKey[]): Promise<PathKey[]> {
+  const out: PathKey[] = [];
+  for (const [i, k] of keys.entries()) {
+    const at = k.at;
+    const prev = i > 0 ? keys[i - 1]!.at : null;
+    if (!prev || at.h > 6e4) {
+      out.push(k);
+      continue;
+    }
+    let top = Number.NEGATIVE_INFINITY;
+    for (let j = 0; j <= 12; j++) {
+      const lat = prev.lat + ((at.lat - prev.lat) * j) / 12;
+      const lon = prev.lon + (W(at.lon - prev.lon) * j) / 12;
+      top = Math.max(top, await pageJs!<number>(`__bh.relief(${JSON.stringify(body)}, ${lat}, ${W(lon)})`));
+    }
+    const lift = Math.max(0, top);
+    console.log(
+      `  ⛰ ${body} key ${i}: ${(at.h / 1000).toFixed(1)} km over the ground, its highest ${(top / 1000).toFixed(2)} km over the figure`,
+    );
+    out.push({ ...k, at: { ...at, h: at.h + lift } });
+  }
+  return out;
+}
+
 const WORLDS: World[] = [
   {
     id: "moon",
     name: "the Moon: down over its terminator, its craters in long shadows",
     voyage: 8,
-    hold: 9,
-    // (the eye brought down to 15 km along the morning terminator — the Sun 10° over the ground on its right —, looking north along it)
+    hold: 12,
+    // (the eye brought down along the morning terminator — the Sun 10° over the ground on its right —, then gliding north at 1.5 km over
+    // its craters, the horizon ahead: Sam, 3 Dec 2026, « pour les planètes où on a des super détails (Lune, Mars, Jupiter), approche-toi
+    // de bien plus près »). Near the ground the eye mostly comes down — 4.5 km along it from 8 to 1.5 km, ~1 km/s on the film's
+    // 12 s: 55 km there smeared the whole ground, 3 Dec 2026)
     keys: (f, [sl, so]) => [
       { u: 0, at: f, look: { lat: sl, lon: W(so - 80), h: 0 }, fov: 45 },
-      { u: 0.45, at: { lat: sl - 14, lon: W(so - 82), h: 3.5e5 }, look: { lat: sl + 2, lon: W(so - 80), h: 0 }, fov: 50 },
-      { u: 1, at: { lat: sl - 3, lon: W(so - 80), h: 1.5e4 }, look: { lat: sl + 1.5, lon: W(so - 80), h: 0 }, fov: 55 },
+      { u: 0.35, at: { lat: sl - 6, lon: W(so - 81), h: 3.5e5 }, look: { lat: sl + 1, lon: W(so - 80), h: 0 }, fov: 50 },
+      { u: 0.65, at: { lat: sl - 2.75, lon: W(so - 80), h: 8e3 }, look: { lat: sl - 1.6, lon: W(so - 80), h: 0 }, fov: 58 },
+      { u: 1, at: { lat: sl - 2.6, lon: W(so - 80), h: 1.5e3 }, look: { lat: sl - 1.3, lon: W(so - 80), h: 0 }, fov: 60 },
     ],
   },
   {
     id: "mars",
     name: "Mars in the afternoon, its canyons and its dust",
     voyage: 9,
-    hold: 9,
+    hold: 12,
+    // (down to its afternoon ground, then low over it at 3 km, the long shadows of its relief ahead — Sam: « bien plus près »; the
+    // last stretch mostly down, ~15 km along it)
     keys: (f, [sl, so]) => [
       { u: 0, at: f, look: { lat: sl, lon: W(so - 45), h: 0 }, fov: 45 },
-      { u: 0.5, at: { lat: sl - 18, lon: W(so - 40), h: 1.2e6 }, look: { lat: sl - 6, lon: W(so - 50), h: 0 }, fov: 48 },
-      { u: 1, at: { lat: sl - 9, lon: W(so - 52), h: 4e4 }, look: { lat: sl - 4, lon: W(so - 58), h: 0 }, fov: 52 },
+      { u: 0.35, at: { lat: sl - 18, lon: W(so - 40), h: 1.2e6 }, look: { lat: sl - 6, lon: W(so - 50), h: 0 }, fov: 48 },
+      { u: 0.65, at: { lat: sl - 7.75, lon: W(so - 54.8), h: 2.5e4 }, look: { lat: sl - 6.6, lon: W(so - 56.5), h: 0 }, fov: 55 },
+      { u: 1, at: { lat: sl - 7.6, lon: W(so - 55), h: 3e3 }, look: { lat: sl - 6.7, lon: W(so - 56.5), h: 0 }, fov: 60 },
     ],
   },
   {
     id: "jupiter",
-    name: "Jupiter's belts at its Great Red Spot's latitude",
+    name: "Jupiter: down into its clouds in the afternoon, the Sun low ahead",
     voyage: 9,
-    hold: 10,
+    hold: 12,
+    // (down into its clouds — Sam, 3 Dec 2026: « pour Jupiter, on peut même aller dans les nuages », after the P11 view « inside »
+    // (tests/e2e/lib/planet-views.ts, docs/progress/planetes-aaa/P11.md): 14° S, in the afternoon — the Sun 17° over the west —, from
+    // 4 000 km over the belts to the sea of clouds at 60 km — its holes down to the yellow deck —, then over its tops at 30 km, the
+    // look level to the west, the Sun in the haze ahead. Under ~35 km the eye went into the deck: brown and even (run 4, 3 Dec 2026).
+    // The heights over the 1 bar level — the figure —; none under it: the path's heights go on a log scale)
     keys: (f, [_sl, so]) => [
-      { u: 0, at: f, look: { lat: 0, lon: W(so), h: 0 }, fov: 40 },
-      { u: 0.5, at: { lat: -12, lon: W(so + 25), h: 1.6e8 }, look: { lat: -22, lon: W(so + 5), h: 0 }, fov: 42 },
-      { u: 1, at: { lat: -18, lon: W(so + 12), h: 3e7 }, look: { lat: -22, lon: W(so - 8), h: 0 }, fov: 50 },
+      { u: 0, at: f, look: { lat: -14, lon: W(so + 72), h: 0 }, fov: 40 },
+      { u: 0.3, at: { lat: -16, lon: W(so + 88), h: 4e6 }, look: { lat: -14, lon: W(so + 74), h: 0 }, fov: 45 },
+      { u: 0.5, at: { lat: -14.1, lon: W(so + 72.6), h: 2.5e5 }, look: { lat: -14, lon: W(so + 72), h: 0 }, fov: 55 },
+      { u: 0.75, at: { lat: -14, lon: W(so + 72.42), h: 6e4 }, look: { lat: -14, lon: W(so + 71.3), h: 3e4 }, fov: 65 },
+      { u: 1, at: { lat: -14, lon: W(so + 72.38), h: 3e4 }, look: { lat: -14, lon: W(so + 71.2), h: 3e4 }, fov: 70 },
     ],
   },
   {
@@ -91,6 +134,7 @@ describe.skipIf(!E2E)("the solar system — relativistic voyages to the worlds, 
   let app: App;
   beforeAll(async () => {
     app = await App.boot({ width: SIZE.width, height: SIZE.height, hash: "scene=game:artemis", tiles: true });
+    pageJs = <T>(js: string) => app.js<T>(js);
     await app.waitFor("__bh.camera.piloting", 60_000);
   }, 300_000);
   afterAll(() => {
@@ -103,8 +147,9 @@ describe.skipIf(!E2E)("the solar system — relativistic voyages to the worlds, 
     app.steps(["la caméra seule", "la Terre quittée", "les mondes", "le film encodé"]);
 
     await app.step("la caméra seule");
-    // (the Artemis kept in its orbit and hidden; the observer travels — the craft flies on —, the voyage's own pace: 10⁵ g capped at
-    // 0.999 c, ~0.93 c to Mars, ~0.99 c to Saturn)
+    // (the Artemis left in its orbit and hidden, no craft flown — the main camera the free one, `film.eye` setting it; with the
+    // craft flown, the spectator's voyage to Mars saw it twice, 3 Dec 2026 —; the observer travels, the voyage's own pace: 10⁵ g
+    // capped at 0.999 c, ~0.93 c to Mars, ~0.99 c to Saturn)
     await app.js(
       `(() => { Object.assign(__bh.settings, { traffic: false, ship: false, voyageWho: "observer", voyageBy: "auto", detailReach: "veryFar" });
         __bh.renderer.debugSkipShip = true; __bh.freeze(true); __bh.refresh(); return 1; })()`,
@@ -150,13 +195,26 @@ describe.skipIf(!E2E)("the solar system — relativistic voyages to the worlds, 
 
     await app.step("les mondes");
     const arrived: { id: string; voyageS: number; peakBeta: number }[] = [];
+    let left: { id: string; lat: number; lon: number; h: number } | null = null;
     for (const w of WORLDS) {
       // (the voyage: its playback set, begun at the cut — the director's hands off —, frame by frame to its end, capped at twice its
       // playback; about halfway the head turned round 6° a frame — the world left, its sky reddened and thinned — then ahead again, as
       // scripts/camera-video.ts's voyage; no pre-roll: none of the voyage played unseen)
       const wall = Math.max(4, w.voyage * K);
       await app.js(`(__bh.settings.voyageWall = ${wall}, 1)`);
-      await D.play({ kind: "free", label: `the voyage to ${w.id}`, hold: wall, preroll: 0, js: `__bh.goTo(${JSON.stringify(w.id)})` });
+      // (left from inside a giant's clouds the voyage does not move — Saturn's stayed 8 s at 13 km over Jupiter's, β 0, 3 Dec 2026,
+      // docs/PROBLEMES-A-REGLER.md VOYAGE-NUAGES-GEANTE —: the voyage's cut begun from 200 000 km over the place)
+      const lift =
+        left && left.h < 1e6 && (left.id === "jupiter" || left.id === "saturn")
+          ? `__bh.film.eye(${left.lat}, ${left.lon}, 2e8, 0, -70, 45, 0, ${JSON.stringify(left.id)}); `
+          : "";
+      await D.play({
+        kind: "free",
+        label: `the voyage to ${w.id}`,
+        hold: wall,
+        preroll: 0,
+        js: `${lift}__bh.goTo(${JSON.stringify(w.id)})`,
+      });
       let n = 0,
         peak = 0;
       for (; n < Math.round(wall * 2 * D.fps); n++) {
@@ -187,16 +245,17 @@ describe.skipIf(!E2E)("the solar system — relativistic voyages to the worlds, 
       const from = g && g.body === w.id ? { lat: g.lat, lon: g.lon, h: g.altM } : null;
       if (!from)
         console.log(`  ⚠ ${w.id}: the eye not about it after the voyage (${g?.body ?? "—"}) — its shot from its first key's place`);
-      const keys = w.keys(from ?? { lat: sun[0], lon: W(sun[1] - 30), h: 2e7 }, sun);
+      const keys = await overGround(w.id, w.keys(from ?? { lat: sun[0], lon: W(sun[1] - 30), h: 2e7 }, sun));
       const s = Math.round(w.hold * K * D.fps) / D.fps;
       await D.play({ kind: "path", body: w.id, label: w.name, hold: s, keys });
       await D.roll(s, (t) => check(t, w.id));
+      const end = keys[keys.length - 1]!.at;
+      left = { id: w.id, lat: end.lat, lon: end.lon, h: end.h };
     }
     await app.stepDone(`${arrived.length}/${WORLDS.length} mondes atteints`);
 
     // (a frame of each part kept)
-    const P = await app.js<{ frames: number }>(`__bh.film.state()`);
-    const n = P.frames;
+    const n = D.filmed;
     for (const f of [0.03, 0.12, 0.25, 0.4, 0.55, 0.7, 0.85, 0.99]) {
       const k = Math.max(1, Math.min(n, Math.round(f * n)));
       writeFileSync(join(DIR, `frame-${f}.png`), readFileSync(join(DIR, "frames", `${String(k).padStart(5, "0")}.png`)));
