@@ -3,6 +3,26 @@
 Problèmes constatés, pas encore réglés. Chaque entrée : la date (UTC), ce qui est mesuré ou observé et sa source, la cause
 connue ou supposée, la piste. Une entrée réglée est barrée avec le commit qui la règle, pas effacée.
 
+## Des points blancs dans le ciel de jour, comme des étoiles (relevé le 3 décembre 2026, e2e `promo-world` run 1, kerr-mini)
+
+**Référence : `CIEL-POINTS-JOUR`.** Un F-35 filmé de près au-dessus du Fuji (18 h 20 locale, le Soleil bas à l'ouest), de Rio et du
+Geirangerfjord, 720p, chaque pixel, obturateur à 90° (job 20261203-224825-promo-world-1, vers 10,5 s, 14,5 s et 18,5 s) : des
+dizaines de petits points blancs semés dans un ciel bleu clair, chacun étiré en trois copies par le flou de bougé de la caméra qui
+tourne ([recadrage ×3, en bas](progress/promo/pv5-world-1-defauts.jpg)). Ils ressemblent à un champ d'étoiles, mais à cette
+lumière, une étoile physique (quelques 10⁻⁵ lux sur un pixel de ~7·10⁻⁷ sr) reste bien sous la luminance du ciel. **Cause non
+établie** : les étoiles du catalogue posées par `splatStar` (`trace.wgsl`) puis ajoutées par la passe `stars` (`post.wgsl`) sans
+tenir compte du ciel de jour, ou autre chose (des points lointains, de la neige, des nuages minuscules). Piste : la même vue avec
+le ciel du fond coupé (`TUNE_SKIP` 1), puis avec le splat d'étoiles coupé.
+
+## Des refuges flottent au-dessus de la plaine, vus près du cratère du Fuji (relevé le 3 décembre 2026, e2e `promo-world` run 1, kerr-mini)
+
+**Référence : `FUJI-REFUGES-FLOTTANTS`.** Le jet à 3 950 m au-dessus de la mer, passant à 1,3 km du sommet du Fuji, la caméra
+derrière lui (job 20261203-224825-promo-world-1, 8,5 s) : de petits bâtiments clairs, de la taille des refuges du sommet, flottent
+dans l'air au-delà du bord du cratère, sur le fond de la plaine et de la mer, loin de tout sol
+([recadrage, en haut](progress/promo/pv5-world-1-defauts.jpg)). **Cause supposée** : les bâtiments posés à la hauteur du relief fin
+(le cône à 3 000–3 700 m) alors que le relief lointain dessiné, plus grossier, abaisse le cône sous eux ; ou une hauteur de base
+prise ailleurs que sous eux. Piste : la même vue avec les bâtiments seuls, puis à un niveau de relief fixé.
+
 ## Au ras de Mars : une bande orange piquetée sur l'horizon, et les ombres d'un noir pur (relevé le 3 décembre 2026, e2e `promo-mars` run 1, kerr-mini)
 
 **Référence : `MARS-RAS-DU-SOL`.** Valles Marineris en fin d'après-midi (le Soleil ~12° au-dessus de l'ouest-nord-ouest), la caméra

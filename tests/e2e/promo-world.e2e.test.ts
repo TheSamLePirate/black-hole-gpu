@@ -10,7 +10,7 @@ import { promoDir, promoKernels, promoLabel, promoRender } from "./lib/promo-set
 // between them — the Matterhorn, the Grand Canyon, Mount Fuji, Rio's Corcovado, the Geirangerfjord, Kauai's Na Pali coast. At each the
 // jet placed before the sight on a line passing it (`side` metres off, the sight on its left when positive), its height over the sea
 // held by the autopilot, the relief under its start converged first (frames drawn, none captured: `flyAt` takes a height over the
-// ground — over a relief not yet in, it is wrong); filmed frame by frame: behind the jet with the sight beyond (`poi`), then a fly-by.
+// ground — over a relief not yet in, it is wrong); filmed frame by frame: behind the jet with the sight beyond (`poi`), then beside it on the side away from the sight (`track`, tail to nose).
 // Each second the jet's place, height and speed. Done when every sight was flown past (the jet within 2.5 km of it, the closest),
 // the jet flying throughout (no crash, nothing lost), `render.drift` empty, the sound as long as the film.
 // Duration: ~15 min (kerr-mini, PROMO_S=24: the shots scaled); the final render with the data waited for ~1 h.
@@ -85,7 +85,8 @@ const SIGHTS: Sight[] = [
     msl: 1700,
     side: 0,
     back: 600,
-    utc: "2026-07-10T19:30:00Z",
+    // (19:15 local: at 21:30 the fjord lay in its walls' shadow, the jet over a block of dark rock — run 1)
+    utc: "2026-07-10T17:15:00Z",
     clouds: 0.25,
   },
   {
@@ -171,7 +172,19 @@ describe.skipIf(!E2E)("flying anywhere — an F-35 past six of the world's sight
           hold: hold * 0.55,
           label: `${s.name}: behind the jet, the sight beyond`,
         },
-        { kind: "flyby", lead: 2.5, side: -70, up: 8, frame: 0.35, shake: 0.06, hold: 99, label: `${s.name}: a fly-by` },
+        // (then beside it, on the side away from the sight, sliding from its tail to its nose: the jet with the sight beyond it — a
+        // fly-by's eye at the jet's level saw it come over the sky, the sight out of the frame, then the ground streak past: run 1)
+        {
+          kind: "track",
+          side: (s.side < 0 ? -1 : 1) * 55,
+          up: [16, 6],
+          along: [-50, 12],
+          fov: [42, 36],
+          lag: 0,
+          shake: 0.05,
+          hold: 99,
+          label: `${s.name}: beside the jet, the sight beyond`,
+        },
       ]);
       let closest = Number.POSITIVE_INFINITY;
       await D.roll(hold, async (t) => {
