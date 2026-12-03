@@ -240,7 +240,8 @@ const server = Bun.serve({
       const path = new URL(req.url).pathname.replace(/^.*\/data\/lux\//, "");
       if (!/^((trees|buildings|meshes|structures)\/[0-9a-zA-Z._-]+|airportnet-[A-Z0-9]+-[0-9a-f]{8}\.json|manifest\.json)$/.test(path))
         return new Response("not found", { status: 404 });
-      const file = Bun.file(`assets/lux/${path}`);
+      const luxDir = process.env.LUX_DATA_DIR || "assets/lux";
+      const file = Bun.file(`${luxDir}/${path}`);
       if (!(await file.exists())) return new Response("not found", { status: 404 });
       const isJson = path.endsWith(".json");
       return new Response(file, {
