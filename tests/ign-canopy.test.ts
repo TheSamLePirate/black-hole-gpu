@@ -23,6 +23,8 @@ import {
   IGN_MNH,
   IgnLand,
   inIgnBox,
+  LIDAR_SPIKE_M,
+  lidarSpiky,
 } from "../src/system/ign-canopy";
 
 /** a survey whose canopy is `mnh(i, j)` at each texel of every block (the ground flat at 50 m) */
@@ -96,6 +98,47 @@ test("the survey's blocks: the canopy and the LiDAR's ground fetched once a bloc
   // (outside the blocks prepared: nothing)
   expect(land.canopy(48, 2)).toBeNaN();
   expect(land.ground(48, 2)).toBeNaN();
+});
+
+test("a structure left in the LiDAR's terrain — a bridge's pylon, its deck — is checked against RGE ALTI and gives way to it (3 Dec 2026)", async () => {
+  const n = 8;
+  const flat = new Float32Array(n * n).fill(5.5);
+  // (a cliff's steepest step on 6 m samples: 25 m — not a spike)
+  const cliff = flat.map((_, k) => 5.5 + (k % n) * 25);
+  const pylon = flat.slice();
+  pylon[3 * n + 4] = 107.2;
+  expect(lidarSpiky(flat, n)).toBe(false);
+  expect(lidarSpiky(cliff, n)).toBe(false);
+  expect(lidarSpiky(pylon, n)).toBe(true);
+  expect(LIDAR_SPIKE_M).toBeLessThan(107.2 - 5.5);
+  // (the survey: the LiDAR's terrain at 5.5 m with the Pont de Normandie's south pylon at 107 m in it — RGE ALTI fetched for that
+  // block alone, the pylon's place its 5.5 m; a block without one: no RGE ALTI asked)
+  const lat = 49.42841,
+    lon = 0.27457;
+  const at = blockOf(lat, lon, GROUND_N);
+  const mk = (spike: boolean) => {
+    const urls: string[] = [];
+    const land = new IgnLand(async (url) => {
+      urls.push(url);
+      const m = url.includes("WIDTH=512") ? CANOPY_N : GROUND_N;
+      const v = new Float32Array(m * m).fill(url.includes(IGN_MNH) ? 0 : 5.5);
+      if (spike && url.includes("LIDAR-HD_MNT") && url.includes(`BBOX=`)) {
+        const i = Math.round(at.u),
+          j = Math.round(at.v);
+        for (let dj = -1; dj <= 2; dj++) for (let di = -1; di <= 2; di++) v[(j + dj) * m + i + di] = 107.2;
+      }
+      return v.buffer;
+    }, Infinity);
+    return { land, urls };
+  };
+  const a = mk(true);
+  await a.land.prepare(lat, lon, 10);
+  expect(a.urls.filter((u) => u.includes("HIGHRES")).length).toBeGreaterThan(0);
+  expect(a.land.ground(lat, lon)).toBeCloseTo(5.5, 3);
+  const b = mk(false);
+  await b.land.prepare(lat, lon, 10);
+  expect(b.urls.filter((u) => u.includes("HIGHRES")).length).toBe(0);
+  expect(b.land.ground(lat, lon)).toBeCloseTo(5.5, 3);
 });
 
 test("growing a forest by the survey: the hedge's trees along it and as tall, the wood's clearing bare, the land cover where it has none", async () => {

@@ -140,6 +140,40 @@ sur la mer (t 10 s) avant de remonter. Comme rien ne l'arrête 10 m sous la pist
   arrive.
 - **Effet** : le décollage filmé plonge au lieu de monter ; l'atterrissage ILS vise un seuil 12 m trop haut.
 
+## ~~Pont de Normandie : le pylône gauche flotte dans les airs, le tablier invisible~~ (relevé par Sam le 3 décembre 2026, film 1080p de `promo-bridges`, images 488 et 507, kerr-mini) — réglé le même jour (`system/ign-canopy.ts`, `system/bridge-surface-service.ts`)
+
+Sam : « le pylône gauche flotte dans les airs », « il manque la partie basse ». Le mât du pylône sud commençait à ~100 m, sans ses jambes
+en Y renversé ; le tablier ne se voyait pas. Déjà là dans le film du 2 décembre (22 h 41), avant le découpage des doublons du Golden Gate.
+Ni la vapeur ni les traînées : le même plan sans elles (`PROMO_PROBE_TRAILS=1`) les montre pareil.
+
+- **Sonde** (`PROMO_PROBE_IDS=20.33,23.5`, colonnes de solides de la scène proche par `earthScenery.contact.at`, kerr-mini
+  `20261203-045235`, avant correctif) : au pylône sud, aucun solide entre l'eau et 145 m au-dessus de l'ellipsoïde ; au milieu, le
+  tablier à ~9 m au-dessus de la mer.
+- **Deux causes.**
+  1. **Le sol du pylône sud était le pont lui-même.** Le MNT LiDAR HD de l'IGN (`IGN_LIDAR`, censé être le sol nu) contient le pont de
+     Normandie : 107 m au pied du pylône sud, 110–133 m le long du tablier sur les berges, 48 m au-dessus du fleuve (lu par `IgnLand`,
+     3 déc.) ; le RGE ALTI y donne 5,5 m et le fleuve. La scène proche (`IgnLand.ground`) ne prenait le RGE ALTI que dans les trous du
+     LiDAR : le pied des jambes (`foot`, `bridge-notable.ts`) tombait à ~105 m, au-dessus de leur jonction. Le relief du traceur
+     (`earth-tiles.ts ignGround`) vérifiait déjà ces tuiles contre le RGE ALTI.
+  2. **Le tablier restait plat sur ses culées.** `BridgeContinuousProfile` allonge ses rampes tant qu'elles dépassent la pente
+     maximale ; arrivées à la moitié du pont, aucun point ne restait sur le plateau (aucun pile au milieu) : la hauteur voulue tombait à
+     0. Le tablier de Normandie (59 m au catalogue, rampes voulues plus longues que ses demi-longueurs de 1 070 m) restait à ~6 m, et
+     le mât, accroché au-dessus du tablier, commençait à ~100 m.
+- **Correctifs.** (1) Un bloc LiDAR qui saute de plus de 30 m entre deux échantillons voisins (`lidarSpiky`, `LIDAR_SPIKE_M`) est
+  vérifié contre le RGE ALTI, qui l'emporte là où les deux s'écartent de plus de 15 m (`lidarYields`, la règle du relief du
+  traceur) : le sol du pylône sud revient à 5,6 m. (2) La hauteur voulue ne redescend plus quand les rampes s'allongent ; le plafond
+  de pente la borne : crête du tablier à 52 m (pente 6,5 %).
+- **Vérifié** : unitaires avec témoins (le test du tablier échoue sans le correctif, 6,5 m ; celui du LiDAR aussi) ; sonde après
+  correctif, les deux pylônes entiers du pied (~4 m) à leur jonction (~114 m), le tablier à ~49 m au milieu ; film kerr-mini
+  `20261203-045928-promo-bridges` (réussi, 720p, données attendues) ci-dessous.
+
+  ![Avant / après, images 488, 507 et 560 : à gauche le pylône gauche flotte, à droite il descend jusqu'à l'eau et le tablier dessine son arc](progress/videos-promo/pv4-normandie-pylone-entier-2026-12-03.jpg)
+
+  *À gauche `20261203-033826-promo-bridges` (avant), à droite `20261203-045928-promo-bridges` (après), kerr-mini, 720p ×0,5. Le ciel
+  plus sombre à droite se voit aussi dans le run de 04 h 29, d'avant ces correctifs : il ne vient pas d'eux (non expliqué).*
+- **Reste ouvert** : les taches sombres sous le tablier de Millau (entrée ci-dessous) ne changent pas avec ce correctif. Les autres
+  lecteurs du LiDAR non vérifiés : une zone hors ligne (I8a) sans le RGE ALTI d'un bloc vérifié garde le LiDAR.
+
 ## Viaduc de Millau : une bande de taches sombres et floues flotte sous le tablier, à mi-hauteur de la vallée (relevé le 2 décembre 2026, e2e `promo-bridges` run 6, ce Mac)
 
 ![Taches flottantes sous Millau](progress/videos-promo/pv4-millau-taches-flottantes.jpg)
@@ -152,6 +186,10 @@ tout du long. Elle cache presque le jet tant qu'il est loin. Rien de tel aux run
   pont (`bridge-surface-service.ts`) au lieu du relief. Même famille que les arbres flottants de Toulon-Hyères (ci-dessous) ?
 - **À faire** : lire la hauteur de ces instances dans la page (`__bh`) à la verticale du tablier, puis comparer avec la scène proche
   sans les cellules d'arbres.
+- **3 décembre 2026** : ni les traînées (le plan refilmé sans elles, `PROMO_PROBE_TRAILS=1`, kerr-mini `20261203-042934`) ni le LiDAR
+  du pont pris pour le sol (corrigé pour Normandie, entrée ci-dessus ; refilmé `20261203-045928`) : les taches restent, au même
+  endroit. Attendre les données (`PROMO_WAIT=1`) ne les ôte pas. Au relevé des surfaces (`PROMO_PROBE_IDS=10.4`), ces pixels
+  se lisent comme du ciel : elles sont dessinées après la géométrie, ou la cachent.
 
 ## Toulon-Hyères : ~~des arbres flottent au-dessus du sol~~, suivis de copies en chevrons, vus d'une caméra fixe au bord de la piste (relevé le 2 décembre 2026, e2e `promo-runway` run 4, ce Mac) — le flottement réglé le 3 décembre, les copies ouvertes
 

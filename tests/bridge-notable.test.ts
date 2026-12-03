@@ -143,6 +143,36 @@ describe("B3 — the structure on the deck", () => {
     for (const c of parts.cables) expect(c.positions[2]!).toBeGreaterThan(c.positions[8]!);
   });
 
+  test("Normandie's deck climbs from its banks toward its 59 m crest within its grade — not left flat on the Seine (3 Dec 2026)", () => {
+    // (its ends on the banks' ground, deckEnds NaN — the catalogue's; its ramps want more than half its 2 141 m: the profile's lift
+    // fell to 0 when no point lay exactly at its middle — the deck at 6 m, the masts hung 100 m up over nothing)
+    const nd = NOTABLE_BRIDGES.find((b) => b.id === "pont-de-normandie")!;
+    const m = { lat: (nd.ends[0].lat + nd.ends[1].lat) / 2, lon: (nd.ends[0].lon + nd.ends[1].lon) / 2 };
+    const N = 46;
+    const fn: NotableFrame = { ...frameAt(m.lat, m.lon, N), ground: () => N + 5.5 };
+    const p = new BridgeContinuousProfile({
+      points: notableDeckAxis(nd, fn) as [number, number, number][],
+      width: nd.deckWidth,
+      thickness: 0.6,
+      clearance: -0.6,
+      maxGrade: 0.065,
+    });
+    let crest = -Infinity,
+      steep = 0;
+    for (let s = 0; s + 1 <= p.totalLength; s += 1) {
+      crest = Math.max(crest, p.deckAt(s) - N);
+      steep = Math.max(steep, Math.abs(p.deckAt(s + 1) - p.deckAt(s)));
+    }
+    expect(crest).toBeGreaterThan(45);
+    expect(crest).toBeLessThanOrEqual(nd.deckCrest + 0.5);
+    expect(steep).toBeLessThanOrEqual(0.065 + 2e-3);
+    // (each inverted Y whole: its legs from the bank up to where its mast begins, over the deck)
+    const parts = notableParts(nd, fn, (x) => p.deckAt(x));
+    const towers = parts.solids.filter((s) => s.top - s.bottom > 40);
+    expect(towers.length).toBe(6);
+    for (const t of towers) expect(t.bottom - N < 10 || t.bottom - N > 100).toBe(true);
+  });
+
   test("the cable's tag: its family, vertical bit, paint and diameter in centimetres", () => {
     const t = structCableTag(0.92, false, BridgePaint.InternationalOrange);
     expect((t & 0xffff0000) >>> 0).toBe(STRUCT_CABLE);

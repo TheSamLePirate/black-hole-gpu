@@ -2334,6 +2334,14 @@ PLAN-VIDEOS-PROMO, entrées de PROBLEMES-A-REGLER relevées dans les films PV4. 
   Le test de couloir de la couche lointaine (`onNotableBridge`) a déménagé dans `bridge-catalogue.ts` (même règle). Observé dans le film
   `promo-poi` (kerr-mini, 3 déc.) : 13 tabliers découpés ; validé à l'œil par Sam.
 
+- **Pont de Normandie entier** (`system/ign-canopy.ts`, `system/bridge-surface-service.ts`) : le sol de la scène proche (`IgnLand`)
+  vérifie contre le RGE ALTI un bloc LiDAR qui saute de plus de 30 m entre deux échantillons (`lidarSpiky`), et le RGE ALTI l'emporte
+  là où ils s'écartent de plus de 15 m (`lidarYields`, la règle du relief du traceur) : le MNT LiDAR HD y contient le pont, 107 m au
+  pied du pylône sud. Le profil d'un tablier (`BridgeContinuousProfile`) ne perd plus sa hauteur quand ses rampes atteignent la moitié
+  du pont (il restait à ~6 m). Les deux pylônes sont entiers, le tablier à ~49 m au milieu (sonde `promo-bridges`, kerr-mini, 3 déc.).
+  Coût : une requête RGE ALTI de plus par bloc à saut (non mesuré) ; tout tablier dont les rampes atteignent la moitié de sa longueur
+  monte jusqu'au plafond de sa pente.
+
 **Coûts non mesurés** : une grille de 81 lectures de sol par cellule lointaine à sa pose (CPU), un flottant de plus lu par voiture
 (déjà dans l'enregistrement), un test et une projection de plus par sommet de traînée, l'échantillonnage tous les 15 m des tabliers
 proches contre les ponts du catalogue construits (worker, à la construction de la scène).
