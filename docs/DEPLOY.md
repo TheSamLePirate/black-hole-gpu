@@ -84,6 +84,33 @@ Portainer (stack "kerr", from the `deploy` branch, polling) ─► new commit �
   Manager serves as samlepirate.org (TLS there).
 - **The image** — the GHCR package must be public (the server pulls it without credentials).
 
+### Luxembourg data — `/data/lux/` (PLAN-LUXEMBOURG-AAA LU-H, 3 Dec 2026)
+
+The prepared Luxembourg cells (LOD2 far buildings KBC1, near meshes KBM1, trees, structures, the ELLX ground net) are
+content-addressed files under `https://samlepirate.org/data/lux/` with a `no-cache` `manifest.json` (nginx: the cells
+`immutable`, CORS `*`, a clean 404). nginx reads them from the `lux-data` volume, which the stack's one-shot **`lux-pack`**
+service fills — nothing is copied from a Mac to the server, nothing needs SSH or Portainer:
+
+1. **Pack** — `bun scripts/pack-lux-data.ts [--src assets/lux] [--out out/lux-pack]` checks every manifest entry (the file
+   is there, its size, its SHA-256 against the manifest's hash and the name's) and refuses on a doubt, then writes
+   `lux-pack-<manifest sha8>.tar.gz`, cells first, `manifest.json` last. It prints the commands below; it publishes nothing.
+2. **Publish** — a GitHub Release asset of this public repository (CC0 data, ≤ 2 GB a file):
+   `gh release create lux-pack-<sha8> out/lux-pack/lux-pack-<sha8>.tar.gz --prerelease …`.
+3. **Point the stack at it** — `LUX_PACK_URL` and `LUX_PACK_SHA256` in `deploy/compose.yml` (service `lux-pack`), pushed on
+   main: the CI rewrites the `deploy` branch, Portainer recreates `lux-pack`, which downloads the archive, checks its
+   SHA-256, copies the cells it lacks (never overwriting one), then renames the new manifest into place — so a client never
+   reads an entry whose file is missing — writes `.pack-sha256` and exits. A later start with the same SHA does nothing; a
+   wrong SHA stops after 5 tries, the manifest in place untouched. Old cells stay (content-addressed: harmless).
+4. **Check** — `bun scripts/sync-lux-data.ts --verify-only https://samlepirate.org/data/lux --manifest assets/lux/manifest.json`
+   (headers, CORS, immutable cells, clean 404).
+
+Without a pack (the two variables empty, the volume empty) the manifest answers 404, which the client takes for
+"no pack published": Overture, BD TOPO and the ACT COG stand in as before, the manifest asked again every 5 minutes, and no
+stand-in is kept in the cell caches for a Luxembourg cell (`src/system/lux-manifest.ts` `unpublished`, `luxStandInCell`).
+The service's script was run on a Mac against a local server (fresh unpack identical to `assets/lux`, second start a no-op,
+wrong SHA refused); not yet on the server's Alpine/BusyBox. (`scripts/sync-lux-data.ts --target` — rsync over SSH — stays
+for a host path; the stack uses a named volume.)
+
 ## The room server (stream.samlepirate.org)
 
 The network's rooms ([PLAN-RESEAU.md](PLAN-RESEAU.md)): `server/main.ts` in Bun, the same stack, its own

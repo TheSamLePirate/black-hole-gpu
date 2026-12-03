@@ -259,6 +259,11 @@ mesuré s'écrit « non mesuré » dans ce plan et le journal.
   pas sur la CI) ; le dépôt sur le serveur passe par le chemin qu'ouvre ce lot (accès d'écriture à demander à Sam à ce
   moment : SSH/rsync vers un volume monté dans la pile, ou un conteneur dédié ; Portainer reste non exposé).
 - **Preuve (rapide)** : une cellule témoin servie avec ses en-têtes (`curl -H Origin`) et lue par le jeu ; le manifest testé.
+- **Chemin retenu pour la livraison (revue de merge, 3 déc. 2026)** : ni SSH ni Portainer — `scripts/pack-lux-data.ts` fait
+  une archive vérifiée (cellules d'abord, manifeste en dernier), publiée en release GitHub du dépôt public (données CC0) ;
+  le service `lux-pack` de la pile la télécharge, vérifie son SHA-256 et remplit le volume `lux-data` que sert nginx
+  ([DEPLOY.md](DEPLOY.md) « Luxembourg data »). Sans pack, le manifeste en 404 laisse Overture/BD TOPO/COG comme avant
+  (`unpublished`). Rien publié tant que Sam n'a pas donné son accord.
 
 ### LU-4 — Chaque arbre du pays
 
