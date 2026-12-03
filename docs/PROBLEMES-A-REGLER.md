@@ -3,6 +3,50 @@
 Problèmes constatés, pas encore réglés. Chaque entrée : la date (UTC), ce qui est mesuré ou observé et sa source, la cause
 connue ou supposée, la piste. Une entrée réglée est barrée avec le commit qui la règle, pas effacée.
 
+## Bâtiments émissifs : certains bâtiments, par moments, brillent en magenta, vert ou bleu (relevé par Sam le 3 décembre 2026, au Luxembourg et ailleurs ; capturé par l'e2e `luxembourg-ellx`, ce Mac)
+
+**Référence : `BAT-EMISSIF`.** Sam le voit en jeu, au Luxembourg comme ailleurs : des bâtiments isolés, pas toujours les mêmes,
+apparaissent un moment comme des sources de lumière de couleur vive (magenta, vert ou bleu), puis redeviennent normaux. Le défaut
+n'est donc pas propre aux données du Luxembourg. Il est **intermittent** et sa **cause est inconnue**.
+
+![ELLX, plan « Apron » : une tache magenta lumineuse sur un bâtiment derrière le 747, pendant le chargement du relief](progress/batiments/batiments-emissifs-ellx-apron.jpg)
+
+*Branche `luxembourg-aaa` à `8f7d7a58`, M1 Max headless, 1600×900, 3 déc. 2026 13:09 UTC : dernière image du test 1 de
+`luxembourg-ellx`, en échec sur 481 pixels magenta. Cœur blanc et halo magenta (le flou lumineux étale une valeur très forte) sur un
+bâtiment en arrière-plan, pendant que le relief se charge (« Relief · 178 tiles », décor `refreshing`).*
+
+Ce qui est établi :
+- **Captures de l'e2e** `luxembourg-ellx` (plan « Apron » de l'Airport View ELLX) : 113 px magenta sur la capture de `293b37dc`
+  (2 déc.), 0 px sur celles de `0bd35b1e`, `38291ca9` et `7daf7f39`, puis 481 px à `8f7d7a58` (3 déc.). Les plans `establishing`, `tower`
+  et `threshold` du même passage étaient à 0 px. Sur `luxembourg-aaa`, aucun shader n'a été modifié.
+- **Les maillages proches du Luxembourg ne sont pas en cause, d'après leurs données** : les 38 cellules `.kbm` relues n'ont aucun sommet
+  ni enregistrement NaN, aucune étiquette ni indice hors bornes (audit du fil `luxembourg-aaa`, 3 déc.). Elles ont 15 280 triangles
+  d'aire nulle (sommet de fermeture répété des contours), qui ne produisent aucun pixel. Le signalement de Sam hors du Luxembourg va
+  dans le même sens.
+- **Détecteur** : `countMagentaPixels` (`tests/e2e/lib/png.ts`, branche `luxembourg-aaa` : R > 120, B > 100, G < 30). Il voit la tache
+  sur l'ancienne capture (113 px ; découpe de 108 px commitée en `tests/fixtures/ellx-magenta-witness.png`) et 0 px sur une capture
+  saine. Il ne voit pas encore le vert ni le bleu.
+
+**Reproduire** (intermittent) :
+- Sur `luxembourg-aaa` (jusqu'à son merge) :
+  `E2E=1 bun test --preload ./tests/e2e/lib/preload.ts tests/e2e/luxembourg-ellx.e2e.test.ts` ; le test 1 échoue quand la tache
+  apparaît sur `ellx-av-apron.png`. Le plan est pris pendant que le relief et le décor se chargent encore.
+- En jeu : Airport View ELLX (écran titre, mode Aéroport, carte ELLX), caméra « Apron », dans les secondes qui suivent l'arrivée,
+  pendant le chargement des tuiles. Ailleurs (signalement de Sam) : n'importe quelle ville, par moments, sans lieu identifié.
+- Pour une reproduction fiable : prendre le plan « Apron » plusieurs fois de suite pendant le chargement, ou demander le décor à
+  nouveau (`__bh.touch()`) en boucle, et compter les pixels au détecteur à chaque image.
+
+**Pistes, non vérifiées** :
+1. Lire, sur l'image figée, la valeur du pixel avant le flou lumineux (`hdr`) : NaN, infini ou valeur finie trop forte.
+2. Sur cette image figée, éteindre une à une les sources : `renderer.nearCellsOn`, `renderer.farBuildingsOn`, le décor
+   (`settings.earthScenery`), le flou lumineux (`bloom`), les fenêtres éclairées. Celle qui fait disparaître la tache désigne le
+   chemin.
+3. Hypothèses à confirmer ou écarter : un code de matériau lu hors de sa table (la couche lointaine écrit ses matériaux en négatif dans
+   la visibilité, `farMat`) ; la région des maillages proches au bout du tampon `scenery` lue pendant que la scène se refait
+   (`EarthScenery.setRegion`, état `refreshing`) ; l'émission des fenêtres (`WINDOW_GLOW`, `bldE`, `trace.wgsl`) sur un matériau
+   faux. Les trois couleurs vives évoquent une valeur de table ou de canal mal lue plutôt qu'un NaN seul.
+4. Refaire la même vue sur `main` pour confirmer que le défaut ne vient pas de la branche, puis étendre le détecteur au vert et au bleu.
+
 ## ~~L'EOTS du F-35 : une image grise uniforme, même verrouillé sur une frégate à 4,5 km~~ (relevé le 2 décembre 2026, e2e `promo-cockpit` runs 1–2, ce Mac) — cause trouvée le 3 décembre : le réglage du test
 
 **Réglé le 3 décembre 2026** (`tests/e2e/promo-cockpit.e2e.test.ts`, `tests/e2e/war-eots.e2e.test.ts`). Une sonde a relu l'image
