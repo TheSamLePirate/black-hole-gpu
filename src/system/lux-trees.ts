@@ -26,34 +26,59 @@ export function luxCellOf(lat: number, lon: number, z = CELL_Z): [number, number
   return [x, y];
 }
 
-/** Encode a list of real LiDAR 2024 trees belonging to cell (x, y) into a standard KFC1 buffer. */
-export function buildLuxForestCell(x: number, y: number, trees: readonly LuxTreeRecord[], generation = 20241223): ArrayBuffer {
-  const windows = forestWindows(x, y);
-  const b = cellBounds(x, y, CELL_Z);
-  const lon0 = (b.west + b.east) / 2;
-  const total = windows.reduce((s, w) => s + w.w * w.h, 0);
-  const words = new Uint16Array(total);
-  const heights = new Float32Array(total);
+/** Streaming per-cell accumulator for KFC1 forest cells (avoids keeping millions of raw tree objects in RAM). */
+export class LuxForestCellAccumulator {
+  readonly windows: ReturnType<typeof forestWindows>;
+  readonly lon0: number;
+  readonly words: Uint16Array;
+  readonly heights: Float32Array;
+  count = 0;
 
-  for (const t of trees) {
-    if (!Number.isFinite(t.height) || t.height < 1.5) continue;
+  constructor(
+    readonly x: number,
+    readonly y: number,
+  ) {
+    this.windows = forestWindows(x, y);
+    const b = cellBounds(x, y, CELL_Z);
+    this.lon0 = (b.west + b.east) / 2;
+    const total = this.windows.reduce((s, w) => s + w.w * w.h, 0);
+    this.words = new Uint16Array(total);
+    this.heights = new Float32Array(total);
+  }
+
+  add(lat: number, lon: number, height: number, kind?: LuxTreeRecord["kind"]): void {
+    if (!Number.isFinite(height) || height < 1.5) return;
+    this.count++;
     let base = 0;
-    for (const w of windows) {
-      const [gx, gy] = forestCellOf(t.lat, t.lon, w.columns, lon0);
+    for (const w of this.windows) {
+      const [gx, gy] = forestCellOf(lat, lon, w.columns, this.lon0);
       const ix = Math.floor(gx) - w.gi0;
       const iy = Math.floor(gy) - w.gj0;
       if (ix >= 0 && ix < w.w && iy >= 0 && iy < w.h) {
         const idx = base + iy * w.w + ix;
-        if (t.height > heights[idx]!) {
-          heights[idx] = t.height;
+        if (height > this.heights[idx]!) {
+          this.heights[idx] = height;
           // WorldCover class 10 = tree cover (20 = shrubland); tallest tree in the 7 m grid cell wins
-          const cls = t.kind === "shrub" || t.height < 4 ? 20 : 10;
-          words[idx] = forestWord(cls, t.height);
+          const cls = kind === "shrub" || height < 4 ? 20 : 10;
+          this.words[idx] = forestWord(cls, height);
         }
         break;
       }
       base += w.w * w.h;
     }
   }
-  return encodeForestCell({ z: CELL_Z, flags: ForestCellFlag.Canopy, x, y, generation, windows }, words);
+
+  encode(generation = 20241223): ArrayBuffer {
+    return encodeForestCell(
+      { z: CELL_Z, flags: ForestCellFlag.Canopy, x: this.x, y: this.y, generation, windows: this.windows },
+      this.words,
+    );
+  }
+}
+
+/** Encode a list of real LiDAR 2024 trees belonging to cell (x, y) into a standard KFC1 buffer. */
+export function buildLuxForestCell(x: number, y: number, trees: readonly LuxTreeRecord[], generation = 20241223): ArrayBuffer {
+  const acc = new LuxForestCellAccumulator(x, y);
+  for (const t of trees) acc.add(t.lat, t.lon, t.height, t.kind);
+  return acc.encode(generation);
 }

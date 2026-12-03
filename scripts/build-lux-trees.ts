@@ -10,7 +10,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { lurefToWgs84 } from "../src/system/cog";
 import { type LuxManifest, luxCellFilename } from "../src/system/lux-manifest";
-import { buildLuxForestCell, type LuxTreeRecord, luxCellOf } from "../src/system/lux-trees";
+import { LuxForestCellAccumulator, type LuxTreeRecord, luxCellOf } from "../src/system/lux-trees";
 
 /** Parse GeoPackage binary header + WKB Point (EPSG:2169 or EPSG:4326) -> [x, y] */
 function parseGpkgPoint(blob: Uint8Array): [number, number] | null {
@@ -48,16 +48,20 @@ function main() {
     process.exit(1);
   }
 
-  const byCell = new Map<string, LuxTreeRecord[]>();
-  const addTree = (t: LuxTreeRecord) => {
-    const [cx, cy] = luxCellOf(t.lat, t.lon);
+  const byCell = new Map<string, LuxForestCellAccumulator>();
+  let streamed = 0;
+  const t0 = performance.now();
+  const addTree = (lat: number, lon: number, height: number, kind: LuxTreeRecord["kind"]) => {
+    if (!Number.isFinite(height) || height < 1.5) return;
+    const [cx, cy] = luxCellOf(lat, lon);
     const k = `${cx}/${cy}`;
-    let arr = byCell.get(k);
-    if (!arr) {
-      arr = [];
-      byCell.set(k, arr);
+    let acc = byCell.get(k);
+    if (!acc) {
+      acc = new LuxForestCellAccumulator(cx, cy);
+      byCell.set(k, acc);
     }
-    arr.push(t);
+    acc.add(lat, lon, height, kind);
+    streamed++;
   };
 
   if (input.endsWith(".gpkg")) {
@@ -69,18 +73,26 @@ function main() {
     }[];
     const tbl = tables[0];
     if (!tbl) throw new Error("No geometry table in GeoPackage");
-    const rows = db.query(`SELECT "${tbl.column_name}" AS geom, tree_height, tree_type FROM "${tbl.table_name}"`).all() as {
-      geom: Uint8Array;
-      tree_height: number;
-      tree_type: unknown;
-    }[];
-    for (const r of rows) {
+    const cols = (db.query(`PRAGMA table_info("${tbl.table_name}")`).all() as { name: string }[]).map((c) => c.name);
+    const hCol = cols.find((c) => /^(tree_height|height|h_tree|z_max|hauteur)$/i.test(c)) ?? cols.find((c) => /height/i.test(c));
+    const tCol = cols.find((c) => /^(tree_type|type|species|classe|class)$/i.test(c)) ?? cols.find((c) => /type/i.test(c));
+    if (!hCol) throw new Error(`No height column in ${tbl.table_name} (cols: ${cols.join(", ")})`);
+    const sel = `"${tbl.column_name}" AS geom, "${hCol}" AS h${tCol ? `, "${tCol}" AS tp` : ", NULL AS tp"}`;
+    const stmt = db.query(`SELECT ${sel} FROM "${tbl.table_name}"`);
+    let rows = 0;
+    for (const r of stmt.iterate() as Iterable<{ geom: Uint8Array; h: number; tp: unknown }>) {
+      rows++;
       const pt = parseGpkgPoint(r.geom);
       if (!pt) continue;
       const [lat, lon] = tbl.srs_id === 2169 ? lurefToWgs84(pt[0], pt[1]) : [pt[1], pt[0]];
-      const h = Number(r.tree_height);
+      const h = Number(r.h);
       if (!Number.isFinite(h) || h < 1.5) continue;
-      addTree({ lat, lon, height: h, kind: classifyKind(r.tree_type, h) });
+      addTree(lat, lon, h, classifyKind(r.tp, h));
+      if (rows % 1_000_000 === 0) {
+        console.log(
+          `LU-4: ${(rows / 1e6).toFixed(1)}M rows -> ${streamed} trees in ${byCell.size} cells (${((performance.now() - t0) / 1000).toFixed(1)}s)`,
+        );
+      }
     }
     db.close();
   } else {
@@ -93,7 +105,7 @@ function main() {
       const [lon, lat] = c[0]! > 1000 ? lurefToWgs84(c[0]!, c[1]!).reverse() : [c[0]!, c[1]!];
       const h = Number(f.properties?.tree_height ?? f.properties?.height ?? 0);
       if (!Number.isFinite(h) || h < 1.5) continue;
-      addTree({ lat: lat!, lon: lon!, height: h, kind: classifyKind(f.properties?.tree_type, h) });
+      addTree(lat!, lon!, h, classifyKind(f.properties?.tree_type, h));
     }
   }
 
@@ -103,20 +115,24 @@ function main() {
   let totalTrees = 0,
     totalBytes = 0;
 
-  for (const [k, list] of byCell) {
-    const [cx, cy] = k.split("/").map(Number) as [number, number];
-    const buf = buildLuxForestCell(cx, cy, list);
+  for (const k of [...byCell.keys()].sort()) {
+    const acc = byCell.get(k)!;
+    if (!acc.count) continue;
+    const buf = acc.encode();
     const hasher = new Bun.CryptoHasher("sha256");
     hasher.update(new Uint8Array(buf));
     const hash = hasher.digest("hex").slice(0, 8);
-    const file = luxCellFilename(cx, cy, hash, "kfc");
+    const file = luxCellFilename(acc.x, acc.y, hash, "kfc");
     writeFileSync(join(treesOut, file), new Uint8Array(buf));
-    manifest.trees[k] = { file, hash, bytes: buf.byteLength, count: list.length };
-    totalTrees += list.length;
+    manifest.trees[k] = { file, hash, bytes: buf.byteLength, count: acc.count };
+    totalTrees += acc.count;
     totalBytes += buf.byteLength;
   }
   writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
-  console.log(`LU-4: wrote ${byCell.size} tree cells (${totalTrees} trees, ${(totalBytes / 1e6).toFixed(2)} MB) -> ${treesOut}`);
+  const elapsed = ((performance.now() - t0) / 1000).toFixed(1);
+  console.log(
+    `LU-4 DONE in ${elapsed}s: wrote ${byCell.size} tree cells (${totalTrees} trees, ${(totalBytes / 1e6).toFixed(2)} MB) -> ${treesOut}`,
+  );
 }
 
 if (import.meta.main) main();
