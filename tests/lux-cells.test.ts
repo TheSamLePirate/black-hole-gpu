@@ -315,7 +315,7 @@ test("LU-5 point C: real committed KBC1 cells classify Cathedral & Grand Ducal P
   expect(cargolux.rec.roof).toBe(0);
 });
 
-test("LU-5 point 2 (CR5): all 38 committed KBM1 cells have 0 zero-area triangles, 0 NaN, 0 OOB, exact 5239 buildings", async () => {
+test("LU-5 point 2 (CR5): all 38 committed KBM1 cells have 0 zero-area triangles, 0 NaN, 0 OOB, exact 5293 buildings", async () => {
   const { readFileSync } = await import("node:fs");
   const { meshViews, readMeshHeader } = await import("../src/system/mesh-cells");
   const manifest = JSON.parse(readFileSync("assets/lux/manifest.json", "utf8")) as {
@@ -367,7 +367,8 @@ test("LU-5 point 2 (CR5): all 38 committed KBM1 cells have 0 zero-area triangles
       if (!Number.isFinite(cx + cy + cz) || cx * cx + cy * cy + cz * cz < 1e-12) degenTris++;
     }
   }
-  expect(totalBld).toBe(5239);
+  // (5 239 footprints + 54 towers and spires over their blocks — LU-V V5, 3 Dec 2026)
+  expect(totalBld).toBe(5293);
   expect(totalTris).toBeGreaterThan(250_000);
   expect(degenTris).toBe(0);
   expect(nanVerts).toBe(0);
@@ -443,4 +444,75 @@ test("LU-V V6: a building under a surveyed structure is not measured on its deck
   // a building beside the structure: untouched
   const beside = ring.map(([x, y]) => [x + 100, y] as [number, number]);
   expect(measureLuxBuildingFromMns(beside, 292, maskStructures(mns, deck)).eave).toBeGreaterThan(60);
+});
+
+test("LU-V V5: a tower over its block found in the LiDAR surface (the Spuerkeess, the cathedral's spires), a courtyard's tree not", async () => {
+  const { luxTowersFromMns } = await import("../src/system/lux-buildings");
+  // an 80 × 60 m block, 20 m high; a 10 × 10 m tower at (20, 10) rising to 45 m then a 15 m spire; a 6 × 6 m tree at (-20, -15) 30 m
+  const ring: [number, number][] = [
+    [-40, -30],
+    [40, -30],
+    [40, 30],
+    [-40, 30],
+  ];
+  const surface = (x: number, y: number) => {
+    const tx = Math.abs(x - 20),
+      ty = Math.abs(y - 10);
+    if (tx < 5 && ty < 5) return 300 + 45 + 15 * (1 - Math.max(tx, ty) / 5);
+    if (Math.abs(x + 20) < 3 && Math.abs(y + 15) < 3) return 300 + 30;
+    if (Math.abs(x) < 1 && Math.abs(y) < 1) return 300 + 40; // an antenna: too small
+    return 320;
+  };
+  const tree = (x: number, y: number) => (Math.abs(x + 20) < 4 && Math.abs(y + 15) < 4 ? 30.5 : Number.NaN);
+  // the negative witness: without the trees, the crown taken for a tower
+  expect(luxTowersFromMns(ring, 300, surface, 20).length).toBe(2);
+  const towers = luxTowersFromMns(ring, 300, surface, 20, tree);
+  expect(towers.length).toBe(1);
+  const t = towers[0]!;
+  expect(t.roofShape).toBe("hipped");
+  expect(t.eave + t.roof).toBeGreaterThan(57);
+  expect(t.eave).toBeGreaterThan(44);
+  const cx = t.ring.reduce((s, p) => s + p[0], 0) / 4,
+    cy = t.ring.reduce((s, p) => s + p[1], 0) / 4;
+  expect(Math.hypot(cx - 20, cy - 10)).toBeLessThan(1);
+  // a plain block: nothing
+  expect(luxTowersFromMns(ring, 300, () => 320, 20).length).toBe(0);
+});
+
+test("LU-V V1: the grid's cells under a measured crown hold a tree too, never in place of one found there, across a cell's edge", async () => {
+  const { LuxForestCellAccumulator, luxTreeTops } = await import("../src/system/lux-trees");
+  const lat = 49.66,
+    lon = 6.2;
+  const [cx, cy] = luxCellOf(lat, lon);
+  const count = (acc: InstanceType<typeof LuxForestCellAccumulator>) => acc.words.reduce((s, w) => s + (w ? 1 : 0), 0);
+  // the negative witness: no crown, one cell
+  const bare = new LuxForestCellAccumulator(cx, cy);
+  bare.add(lat, lon, 27, "broadleaf");
+  expect(count(bare)).toBe(1);
+  // a beech 27 m high, its crown 8 m in radius (~4 cells of 7 m): its cell and the cells whose centre stands under the crown
+  const acc = new LuxForestCellAccumulator(cx, cy);
+  acc.add(lat, lon, 27, "broadleaf", 8);
+  expect(count(acc)).toBeGreaterThanOrEqual(3);
+  expect(count(acc)).toBeLessThanOrEqual(7);
+  expect(acc.filled).toBe(count(acc) - 1);
+  const tops = luxTreeTops(acc.encode());
+  expect(tops(lat, lon)).toBeCloseTo(27, 0);
+  // a tree found in a cell under the crown takes it whole
+  const dLon = 7 / (111_320 * Math.cos((lat * Math.PI) / 180));
+  const before = acc.filled;
+  const near = luxTreeTops(acc.encode())(lat, lon + dLon);
+  if (Number.isFinite(near)) {
+    acc.add(lat, lon + dLon, 12, "broadleaf");
+    expect(acc.filled).toBe(before - 1);
+    expect(luxTreeTops(acc.encode())(lat, lon + dLon)).toBeCloseTo(12, 0);
+  }
+  // a shrub's or a conifer-less crown under 4 m: nothing filled
+  const shrub = new LuxForestCellAccumulator(cx, cy);
+  shrub.add(lat, lon, 3, "shrub", 3);
+  expect(shrub.filled).toBe(0);
+  // across the edge: the neighbouring z 15 cell's grid filled by crownOnly
+  const east = new LuxForestCellAccumulator(cx + 1, cy);
+  const edgeLon = ((cx + 1) / 2 ** 15) * 360 - 180 - 2 / (111_320 * Math.cos((lat * Math.PI) / 180));
+  east.crownOnly(lat, edgeLon, 25, 7);
+  expect(east.filled).toBeGreaterThan(0);
 });

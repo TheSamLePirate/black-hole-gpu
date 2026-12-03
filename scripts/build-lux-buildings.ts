@@ -24,12 +24,14 @@ import {
   buildLuxBuildingCell,
   buildLuxMeshCell,
   type LuxBuildingInput,
+  luxTowersFromMns,
   maskStructures,
   measureLuxBuildingFromMns,
   type StructureBox,
 } from "../src/system/lux-buildings";
 import { type LuxManifest, luxCellFilename } from "../src/system/lux-manifest";
-import { luxCellOf } from "../src/system/lux-trees";
+import { luxCellOf, luxTreeTops } from "../src/system/lux-trees";
+import { type Pixels, readPng } from "../tests/e2e/lib/png";
 import { metresPerDegree, parseNotableMeshes } from "../src/system/notable-mesh";
 
 function toWgs84Ring(coords: number[][]): [number, number][] {
@@ -171,6 +173,79 @@ async function loadCellMnsSampler(
   };
 }
 
+// ---- (LU-V V5) a tower's roof colour from the ACT's orthophoto (ortho_latest, summer 2025 — national.ts luxOrthoUrl), z 18
+// (~0.39 m a pixel at 49.6°): the mean of its plan's pixels between their 15th and 85th luminance — the copper's green, the
+// slate's grey, the gilded cupola's — "#rrggbb" sRGB; null where no pixel is read
+const ORTHO_Z = 18;
+const orthoTiles = new Map<string, Promise<Pixels | null>>();
+const orthoTile = (x: number, y: number) => {
+  const k = `${x}/${y}`;
+  let p = orthoTiles.get(k);
+  if (!p) {
+    p = (async () => {
+      for (let attempt = 0; attempt < 4; attempt++) {
+        try {
+          const r = await fetch(`https://wmts1.geoportail.lu/opendata/wmts/ortho_latest/GLOBAL_WEBMERCATOR_4_V3/${ORTHO_Z}/${x}/${y}.jpeg`);
+          if (!r.ok) {
+            if (r.status === 404) return null;
+            throw new Error(`HTTP ${r.status}`);
+          }
+          const png = await new Bun.Image(new Uint8Array(await r.arrayBuffer())).png({ compressionLevel: 1 }).bytes();
+          return readPng(png);
+        } catch {
+          await Bun.sleep(300 * 2 ** attempt);
+        }
+      }
+      return null;
+    })();
+    orthoTiles.set(k, p);
+  }
+  return p;
+};
+async function orthoRoofColour(ring: readonly [number, number][]): Promise<string | null> {
+  const n = 2 ** ORTHO_Z;
+  const px = (lon: number) => ((lon + 180) / 360) * n * 256;
+  const py = (lat: number) => ((1 - Math.asinh(Math.tan((lat * Math.PI) / 180)) / Math.PI) / 2) * n * 256;
+  const pts = ring.map(([lon, lat]) => [px(lon), py(lat)] as [number, number]);
+  let x0 = Infinity,
+    x1 = -Infinity,
+    y0 = Infinity,
+    y1 = -Infinity;
+  for (const [x, y] of pts) {
+    x0 = Math.min(x0, x);
+    x1 = Math.max(x1, x);
+    y0 = Math.min(y0, y);
+    y1 = Math.max(y1, y);
+  }
+  const inside = (x: number, y: number) => {
+    let c = false;
+    for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+      const a = pts[i]!,
+        b = pts[j]!;
+      if (a[1] > y !== b[1] > y && x < a[0] + ((y - a[1]) * (b[0] - a[0])) / (b[1] - a[1])) c = !c;
+    }
+    return c;
+  };
+  const rgb: [number, number, number][] = [];
+  for (let ty = Math.floor(y0 / 256); ty <= Math.floor(y1 / 256); ty++)
+    for (let tx = Math.floor(x0 / 256); tx <= Math.floor(x1 / 256); tx++) {
+      const t = await orthoTile(tx, ty);
+      if (!t) continue;
+      for (let y = Math.max(Math.floor(y0), ty * 256); y <= Math.min(Math.ceil(y1), ty * 256 + 255); y++)
+        for (let x = Math.max(Math.floor(x0), tx * 256); x <= Math.min(Math.ceil(x1), tx * 256 + 255); x++) {
+          if (!inside(x + 0.5, y + 0.5)) continue;
+          const o = ((y - ty * 256) * t.width + (x - tx * 256)) * t.channels;
+          rgb.push([t.data[o]!, t.data[o + 1]!, t.data[o + 2]!]);
+        }
+    }
+  if (rgb.length < 4) return null;
+  const lum = (c: [number, number, number]) => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+  rgb.sort((a, b) => lum(a) - lum(b));
+  const kept = rgb.slice(Math.floor(rgb.length * 0.15), Math.ceil(rgb.length * 0.85));
+  const m = [0, 1, 2].map((i) => Math.round(kept.reduce((s, c) => s + c[i]!, 0) / kept.length));
+  return `#${m.map((v) => v.toString(16).padStart(2, "0")).join("")}`;
+}
+
 async function main() {
   const args = process.argv.slice(2);
   const arg = (name: string) => {
@@ -221,6 +296,10 @@ async function main() {
     console.log(`LU-V V6: ${meshes.length} surveyed structures, ${boxes} boxes over ${structureCells.size} cells (${structuresPath})`);
   }
   const underStructures = has("--under-structures");
+  // (LU-V V5) the towers and spires over a block (`--no-towers` off), told from a courtyard's tree by the pack's own LiDAR trees
+  // (manifest.trees, `outDir/trees`) — loaded per z 15 cell, kept
+  const towersOn = withMns && !has("--no-towers");
+  let towerCount = 0;
   if (!input) {
     console.error(
       "Usage: bun scripts/build-lux-buildings.ts --input <file.gpkg|file.geojson> --out <dir> [--bbox lat0,lon0,lat1,lon1] [--with-mns]",
@@ -385,6 +464,23 @@ async function main() {
       })
     : null;
   const geoidAt = (la: number, lo: number) => geoidDeg(la, lo);
+  const treeCells = new Map<string, (lat: number, lon: number) => number>();
+  const treeTopAt = (lat: number, lon: number): number => {
+    const key = luxCellOf(lat, lon).join("/");
+    let f = treeCells.get(key);
+    if (!f) {
+      const e = manifest.trees?.[key];
+      let read: (lat: number, lon: number) => number = () => Number.NaN;
+      if (e) {
+        try {
+          const raw = readFileSync(join(outDir, "trees", e.file));
+          read = luxTreeTops(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength) as ArrayBuffer);
+        } catch {}
+      }
+      treeCells.set(key, (f = read));
+    }
+    return f(lat, lon);
+  };
   const generation = 20240101;
   const t0 = performance.now();
 
@@ -393,6 +489,7 @@ async function main() {
     const list = byCell.get(k)!;
     const origin = cellOrigin(cx, cy, CELL_Z);
     let measured = 0;
+    const towers: LuxBuildingInput[] = [];
 
     if (cog) {
       const rawMns = await loadCellMnsSampler(cog, cx, cy, list);
@@ -418,11 +515,36 @@ async function main() {
           b.usage = res.usage;
           b.measured = res.measured;
           if (res.measured) measured++;
+          if (towersOn && res.measured) {
+            const parts = luxTowersFromMns(local, b.groundMsl, sampleMns, res.eave + res.roof, (e, n) => {
+              const g = fromCell(origin, e, n);
+              return treeTopAt(g.lat, g.lon);
+            });
+            for (const [i, p] of parts.entries()) {
+              const ring = p.ring.map(([e, n]) => {
+                const g = fromCell(origin, e, n);
+                return [g.lon, g.lat] as [number, number];
+              });
+              towers.push({
+                id: `${b.id}#t${i}`,
+                ring,
+                groundMsl: b.groundMsl,
+                eave: p.eave,
+                roof: p.roof,
+                roofShape: p.roofShape,
+                usage: b.usage,
+                measured: true,
+                roofColour: (await orthoRoofColour(ring)) ?? undefined,
+              });
+            }
+          }
         }
       }
     }
+    towerCount += towers.length;
+    const built = towers.length ? [...list, ...towers] : list;
 
-    const { buf, records } = buildLuxBuildingCell(cx, cy, list, geoidAt, generation);
+    const { buf, records } = buildLuxBuildingCell(cx, cy, built, geoidAt, generation);
     if (!records.length) return null;
 
     const hash = new Bun.CryptoHasher("sha256").update(new Uint8Array(buf)).digest("hex").slice(0, 8);
@@ -441,7 +563,7 @@ async function main() {
           if (adj) for (const nb of adj) neighborRings.push(nb.ring);
         }
       }
-      const mesh = buildLuxMeshCell(cx, cy, list, neighborRings, geoidAt, generation);
+      const mesh = buildLuxMeshCell(cx, cy, built, neighborRings, geoidAt, generation);
       const mHash = new Bun.CryptoHasher("sha256").update(new Uint8Array(mesh.buf)).digest("hex").slice(0, 8);
       const mFile = luxCellFilename(cx, cy, mHash, "kbm");
       writeFileSync(join(outMeshDir, mFile), new Uint8Array(mesh.buf));
@@ -481,7 +603,7 @@ async function main() {
   writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
   const elapsed = ((performance.now() - t0) / 1000).toFixed(1);
   console.log(
-    `LU-5 DONE in ${elapsed}s: ${targetKeys.length} cells, ${totalCount} buildings (${totalMeasured} measured at IFD 0 0.5 m), ${(totalBldBytes / 1e6).toFixed(2)} MB KBC1 + ${(totalMeshBytes / 1e6).toFixed(2)} MB KBM1 (${totalTris} tris)`,
+    `LU-5 DONE in ${elapsed}s: ${targetKeys.length} cells, ${totalCount} buildings (${totalMeasured} measured at IFD 0 0.5 m, ${towerCount} towers), ${(totalBldBytes / 1e6).toFixed(2)} MB KBC1 + ${(totalMeshBytes / 1e6).toFixed(2)} MB KBM1 (${totalTris} tris)`,
   );
 }
 

@@ -51,16 +51,30 @@ function main() {
   const byCell = new Map<string, LuxForestCellAccumulator>();
   let streamed = 0;
   const t0 = performance.now();
-  const addTree = (lat: number, lon: number, height: number, kind: LuxTreeRecord["kind"]) => {
-    if (!Number.isFinite(height) || height < 1.5) return;
-    const [cx, cy] = luxCellOf(lat, lon);
+  const cellAcc = (cx: number, cy: number) => {
     const k = `${cx}/${cy}`;
     let acc = byCell.get(k);
     if (!acc) {
       acc = new LuxForestCellAccumulator(cx, cy);
       byCell.set(k, acc);
     }
-    acc.add(lat, lon, height, kind);
+    return acc;
+  };
+  // (LU-V V1: `--no-crowns` the trees alone, as before — the cells under a crown left bare)
+  const crowns = !args.includes("--no-crowns");
+  const addTree = (lat: number, lon: number, height: number, kind: LuxTreeRecord["kind"], crown?: number) => {
+    if (!Number.isFinite(height) || height < 1.5) return;
+    const [cx, cy] = luxCellOf(lat, lon);
+    const c = crowns ? crown : undefined;
+    cellAcc(cx, cy).add(lat, lon, height, kind, c);
+    // (a crown across a z 15 cell's edge: the neighbouring cells' grids under it too)
+    if (c && c > 0 && kind !== "shrub") {
+      const dLat = c / 111_000,
+        dLon = c / (111_320 * Math.cos((lat * Math.PI) / 180));
+      const [x0, y1] = luxCellOf(lat - dLat, lon - dLon);
+      const [x1, y0] = luxCellOf(lat + dLat, lon + dLon);
+      for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) if (x !== cx || y !== cy) cellAcc(x, y).crownOnly(lat, lon, height, c);
+    }
     streamed++;
   };
 
@@ -78,12 +92,15 @@ function main() {
     const tCol = cols.find((c) => /^(tree_type|type|species|classe|class)$/i.test(c)) ?? cols.find((c) => /type/i.test(c));
     if (!hCol) throw new Error(`No height column in ${tbl.table_name} (cols: ${cols.join(", ")})`);
     const hasLurefCols = cols.includes("luref_x") && cols.includes("luref_y");
+    // (LU-V V1: the crown's mean radius [m], ACT 2024 `crown_mean`)
+    const cCol = cols.find((c) => /^crown_mean$/i.test(c));
+    const crownSel = cCol ? `, "${cCol}" AS cr` : ", NULL AS cr";
     const sel = hasLurefCols
-      ? `luref_x AS lx, luref_y AS ly, "${hCol}" AS h${tCol ? `, "${tCol}" AS tp` : ", NULL AS tp"}`
-      : `"${tbl.column_name}" AS geom, "${hCol}" AS h${tCol ? `, "${tCol}" AS tp` : ", NULL AS tp"}`;
+      ? `luref_x AS lx, luref_y AS ly, "${hCol}" AS h${tCol ? `, "${tCol}" AS tp` : ", NULL AS tp"}${crownSel}`
+      : `"${tbl.column_name}" AS geom, "${hCol}" AS h${tCol ? `, "${tCol}" AS tp` : ", NULL AS tp"}${crownSel}`;
     const stmt = db.query(`SELECT ${sel} FROM "${tbl.table_name}"`);
     let rows = 0;
-    for (const r of stmt.iterate() as Iterable<{ geom?: Uint8Array; lx?: unknown; ly?: unknown; h: unknown; tp: unknown }>) {
+    for (const r of stmt.iterate() as Iterable<{ geom?: Uint8Array; lx?: unknown; ly?: unknown; h: unknown; tp: unknown; cr: unknown }>) {
       rows++;
       let lat: number, lon: number;
       if (hasLurefCols) {
@@ -98,7 +115,8 @@ function main() {
       }
       const h = Number(r.h);
       if (!Number.isFinite(h) || h < 1.5) continue;
-      addTree(lat, lon, h, classifyKind(r.tp, h));
+      const cr = Number(r.cr);
+      addTree(lat, lon, h, classifyKind(r.tp, h), Number.isFinite(cr) && cr > 0 && cr < 25 ? cr : undefined);
       if (rows % 1_000_000 === 0) {
         console.log(
           `LU-4: ${(rows / 1e6).toFixed(1)}M rows -> ${streamed} trees in ${byCell.size} cells (${((performance.now() - t0) / 1000).toFixed(1)}s)`,
@@ -124,11 +142,13 @@ function main() {
   mkdirSync(treesOut, { recursive: true });
   const manifest: LuxManifest = JSON.parse(readFileSync(manifestPath, "utf8"));
   let totalTrees = 0,
+    totalFilled = 0,
     totalBytes = 0;
 
   for (const k of [...byCell.keys()].sort()) {
     const acc = byCell.get(k)!;
-    if (!acc.count) continue;
+    if (!acc.count && !acc.filled) continue;
+    totalFilled += acc.filled;
     const buf = acc.encode();
     const hasher = new Bun.CryptoHasher("sha256");
     hasher.update(new Uint8Array(buf));
@@ -142,7 +162,7 @@ function main() {
   writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
   const elapsed = ((performance.now() - t0) / 1000).toFixed(1);
   console.log(
-    `LU-4 DONE in ${elapsed}s: wrote ${byCell.size} tree cells (${totalTrees} trees, ${(totalBytes / 1e6).toFixed(2)} MB) -> ${treesOut}`,
+    `LU-4 DONE in ${elapsed}s: wrote ${byCell.size} tree cells (${totalTrees} trees, ${totalFilled} cells under crowns, ${(totalBytes / 1e6).toFixed(2)} MB) -> ${treesOut}`,
   );
 }
 

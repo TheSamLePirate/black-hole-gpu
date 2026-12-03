@@ -320,6 +320,18 @@ Le point 3 de la liste (le pic de relief sous l'arche ouest) et le point 8 (opti
 - **V1 — La végétation des vallons** (point 1) : les arbres LiDAR (KFC1) rendus comme des sucettes clairsemées (long tronc
   nu, petite couronne) là où les photos montrent un couvert feuillu dense et des buissons. Cause à lire dans la chaîne
   KFC1 → J9 ; correctif dans le format ou le dessin, sans arbre de plus que la donnée n'en porte.
+  **Cause (3 déc.)** : la forêt dessine un arbre par case de 7 m, sa couronne d'un rayon de 0,30–0,47 case (2,1–3,3 m,
+  `forest.ts forestTree`), son élancement borné (`slender` 1,5 : un hêtre de 27 m garde une couronne de 7,5 m de haut sur un fût
+  de 19 m) ; le LiDAR de l'ACT trouve un arbre par couronne et KFC1 n'en gardait que le plus haut par case : au Grünewald 70,7 %
+  des cases tenues, au parc de la Pétrusse 25,6 % — un tiers du sol sous les couronnes. Or l'ACT mesure la couronne de chaque
+  arbre (`crown_mean`, son rayon moyen : 5,8 m pour un feuillu de 33 m, 8,4 m pour un de 26 m), deux fois le rayon dessiné.
+  **Fait (3 déc.)** : `LuxForestCellAccumulator` (lux-trees.ts) remplit les cases vides **dont le centre est sous la couronne
+  mesurée** (0,78–0,94 de la hauteur de l'arbre ; une case où un arbre est trouvé reste à lui ; une couronne à cheval sur deux
+  cellules z 15 les remplit des deux côtés, `crownOnly`) ; `build-lux-trees.ts` lit `crown_mean` (`--no-crowns` : l'ancien
+  remplissage). Le dessin (rayon, élancement, mêmes constantes dans `forest.wgsl`, `scenery-raster.ts`, `forest.ts`,
+  `forest-prep.ts`) n'est pas changé : il vaut pour toutes les forêts du monde. Pack national refait sur kerr-mini (le GPKG
+  des points, 10,1 Go, n'y tient qu'à lui) : 24 866 644 arbres, **3 275 421 cases sous des couronnes** (+13 %), 4 385
+  cellules, 112,9 Mo, 75 s ; Grünewald 70,7 → 92,4 % des cases, Pétrusse 25,6 → 32,7 %, Pfaffenthal 37,3 → 46,0 %.
 - **V2 — Tous les ouvrages du relevé LOD3 de l'ACT** (point 2) : les ~50 autres structures de l'archive (Grund, barrages de
   Vianden et d'Esch-sur-Sûre, A1 sous la piste du Findel, A6, A13, N7…) par la chaîne `build-lux-bridges.ts`. Les ponts
   routiers droits deviennent des entrées générées du catalogue (tablier roulable tiré du relevé, chaussée relevée retirée) ;
@@ -332,6 +344,16 @@ Le point 3 de la liste (le pic de relief sous l'arche ouest) et le point 8 (opti
   **Fait (3 déc.)** : `BridgePaint.Sandstone`, appareil dans `liteMaterial` (granit et grès) ; vu sur le pont Adolphe.
 - **V5 — Les monuments de la ville haute** (point 5) : la tour de la Spuerkeess, les flèches de la cathédrale. D'abord
   trouver pourquoi elles manquent (la donnée LOD2.2, ou la distance du maillage proche), puis une source ouverte.
+  **Cause (3 déc.)** : ni la donnée ni la distance. Un bâtiment du pack est un seul bloc par emprise, à la hauteur du 85ᵉ
+  centile du MNS LiDAR sur l'emprise ; une tour ou une flèche n'en couvre que quelques pour cent et passe dessous (le bloc de
+  la BCEE, 83 × 70 m, plafonne à 21,6 m ; la cathédrale, 83 × 45 m, à 27 m). La tour de la Spuerkeess est au bout sud du pont
+  Adolphe, place de Metz (49,6074 N, 6,1286 E : le MNS y culmine à 45,5 m au-dessus du sol) ; la flèche de la cathédrale
+  à 57,5 m. **Fait (3 déc.)** : la source ouverte est le MNS lui-même. `luxTowersFromMns` (lux-buildings.ts) lit l'emprise
+  sur une grille de 1 m (1 m en retrait des murs), garde ce qui dépasse le bloc de 6 m, groupe en 4-connexité ; un groupe de
+  9 m² ou plus devient une tour sur les axes du bloc (pointue : toit en croupe sur son quart inférieur ; sinon plate au
+  90ᵉ centile) ; un groupe où les arbres LiDAR du pack ont une cime à 4 m près est une couronne de cour, pas une tour.
+  La couleur de son toit vient de l'orthophoto ACT 2025 (z 18, moyenne entre les 15ᵉ et 85ᵉ centiles de luminance :
+  ardoise #67626a pour la cathédrale, cuivre #7f8a95 pour la Spuerkeess). Essai sur la vieille ville : 45 tours en 6 cellules.
 - **V6 — Le Pont Rouge** (point 6) : les écrans de verre (relevés en rouge, 2,3 m au-dessus de la chaussée sur les bords)
   coupés au garde-corps ; la tour de béton sous le pont identifiée (bâtiment du cadastre ? ascenseur du Pfaffenthal ?).
   **Écrans faits (3 déc.)**. **Tour identifiée** : un bâtiment de la BD-L-Bati3D au fond du Pfaffenthal (49,6178 N,

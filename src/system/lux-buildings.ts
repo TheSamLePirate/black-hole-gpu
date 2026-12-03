@@ -13,6 +13,7 @@ import {
   type UsageName,
 } from "./building-cells";
 import { buildingLeaves, lidarRoof, partMeshes } from "./building-mesh-prep";
+
 import { encodeMeshCell, type MeshBuilding, MeshCellFlag, MeshFlag, SKIRT_M } from "./mesh-cells";
 import { inLuxembourg } from "./national-borders";
 import { partyEdges, planBuilding, type Pt, type RoofInput, RoofMaterial, type RoofShape, regionOf, WallMaterial } from "./roofs";
@@ -35,7 +36,12 @@ export interface LuxBuildingInput {
   storeys?: number;
   /** true when height & roof were measured from LiDAR 2024 MNS over the footprint */
   measured?: boolean;
+  /** (LU-V V5) its roof's colour as the orthophoto shows it, "#rrggbb" sRGB — a tower's copper, a spire's slate */
+  roofColour?: string;
 }
+
+/** "#rrggbb" → 0xrrggbb, 0 none (the record's roofColour; cell-prep-overture.ts colourCode's, without its tile readers) */
+const colourCode = (v: string | undefined) => (v && /^#[0-9a-f]{6}$/i.test(v) ? Number.parseInt(v.slice(1), 16) : 0);
 
 function hashId(s: string): number {
   let h = 2166136261;
@@ -196,6 +202,133 @@ export function measureLuxBuildingFromMns(
   const obb = fitObb(localRing);
   const roofShape: RoofShape = obb.halfLength / obb.halfWidth > 1.35 ? "gabled" : "hipped";
   return { eave, roof, roofShape, usage, measured: true };
+}
+
+/** a tower standing out of a footprint's block: its plan (local [east, north], an oriented rectangle), its height over the
+ *  ground to its eave and its roof over that [m] */
+export interface LuxTowerPart {
+  ring: [number, number][];
+  eave: number;
+  roof: number;
+  roofShape: RoofShape;
+}
+
+/**
+ * (PLAN-LUXEMBOURG-AAA LU-V V5, 3 Dec 2026) The towers and spires a footprint's single block misses. A building is one block
+ * at its footprint's 85th percentile of the LiDAR surface: the Spuerkeess's tower, the cathedral's spires — a few per cent of
+ * their footprints — fall under it (the BCEE's 83 × 70 m block tops at 21.6 m, its tower ~70 m). This reads the MNS over the
+ * footprint on a 1 m grid (1 m in from its walls: no tree overhanging an eave), keeps what stands `rise` metres over the block
+ * drawn (`blockTop` over the ground), groups it four-connected, and makes each group of `minArea` m² or more a tower: a
+ * rectangle on the block's own axes about its samples; peaked (its top `peak` m or more over its lower quarter): a hipped
+ * roof on its lower quarter — a spire, a dome —; else flat at its 90th percentile. A group is a tree's crown when
+ * `treeTop(east, north)` names a tree whose top is within 4 m of the group's in its plan (the national pack's LiDAR trees,
+ * lux-trees.ts luxTreeTops) — a courtyard's tree is not a tower. At most `max` towers, the largest first.
+ */
+export function luxTowersFromMns(
+  localRing: readonly [number, number][],
+  groundMsl: number,
+  sampleMnsLocal: (east: number, north: number) => number,
+  blockTop: number,
+  treeTop?: (east: number, north: number) => number,
+  { rise = 6, minArea = 9, peak = 4, max = 6 } = {},
+): LuxTowerPart[] {
+  let x0 = Infinity,
+    y0 = Infinity,
+    x1 = -Infinity,
+    y1 = -Infinity;
+  for (const [x, y] of localRing) {
+    x0 = Math.min(x0, x);
+    x1 = Math.max(x1, x);
+    y0 = Math.min(y0, y);
+    y1 = Math.max(y1, y);
+  }
+  const step = Math.max(1, Math.sqrt(((x1 - x0) * (y1 - y0)) / 250_000));
+  const nx = Math.max(1, Math.ceil((x1 - x0) / step)),
+    ny = Math.max(1, Math.ceil((y1 - y0) / step));
+  if (Math.min(x1 - x0, y1 - y0) < 2 + 2 * step) return [];
+  const hs = new Float32Array(nx * ny).fill(Number.NaN);
+  for (let j = 0; j < ny; j++)
+    for (let i = 0; i < nx; i++) {
+      const x = x0 + (i + 0.5) * step,
+        y = y0 + (j + 0.5) * step;
+      if (!insideInset(x, y, localRing, 1)) continue;
+      const mns = sampleMnsLocal(x, y);
+      const h = mns - groundMsl;
+      if (Number.isFinite(h) && h >= blockTop + rise && h <= 180) hs[j * nx + i] = h;
+    }
+  const obb = fitObb(localRing);
+  const ca = Math.cos(obb.heading),
+    sa = Math.sin(obb.heading);
+  const seen = new Uint8Array(nx * ny);
+  const parts: (LuxTowerPart & { area: number })[] = [];
+  for (let s = 0; s < hs.length; s++) {
+    if (seen[s] || !Number.isFinite(hs[s]!)) continue;
+    const group: number[] = [];
+    const stack = [s];
+    seen[s] = 1;
+    while (stack.length) {
+      const c = stack.pop()!;
+      group.push(c);
+      const ci = c % nx,
+        cj = (c - ci) / nx;
+      for (const [di, dj] of [
+        [1, 0],
+        [-1, 0],
+        [0, 1],
+        [0, -1],
+      ] as const) {
+        const i = ci + di,
+          j = cj + dj;
+        if (i < 0 || j < 0 || i >= nx || j >= ny) continue;
+        const n = j * nx + i;
+        if (!seen[n] && Number.isFinite(hs[n]!)) {
+          seen[n] = 1;
+          stack.push(n);
+        }
+      }
+    }
+    const area = group.length * step * step;
+    if (area < minArea) continue;
+    const vals = group.map((c) => hs[c]!).sort((a, b) => a - b);
+    const q = (f: number) => vals[Math.min(vals.length - 1, Math.floor(f * (vals.length - 1)))]!;
+    const top = q(0.98),
+      base = q(0.25);
+    // (its plan on the block's axes, half a step past its samples)
+    let u0 = Infinity,
+      u1 = -Infinity,
+      v0 = Infinity,
+      v1 = -Infinity,
+      tree = false;
+    for (const c of group) {
+      const ci = c % nx,
+        cj = (c - ci) / nx;
+      const x = x0 + (ci + 0.5) * step,
+        y = y0 + (cj + 0.5) * step;
+      const u = x * ca + y * sa,
+        v = -x * sa + y * ca;
+      u0 = Math.min(u0, u - step / 2);
+      u1 = Math.max(u1, u + step / 2);
+      v0 = Math.min(v0, v - step / 2);
+      v1 = Math.max(v1, v + step / 2);
+      if (!tree && treeTop) {
+        const t = treeTop(x, y);
+        if (Number.isFinite(t) && Math.abs(t - top) < 4) tree = true;
+      }
+    }
+    if (tree) continue;
+    const corner = (u: number, v: number): [number, number] => [u * ca - v * sa, u * sa + v * ca];
+    const ring = [corner(u0, v0), corner(u1, v0), corner(u1, v1), corner(u0, v1)];
+    const peaked = top - base >= peak;
+    parts.push(
+      peaked
+        ? { ring, eave: base, roof: Math.min(60, top - base), roofShape: "hipped", area }
+        : { ring, eave: q(0.9), roof: 0, roofShape: "flat", area },
+    );
+  }
+  return parts
+    .sort((a, b) => b.area - a.area)
+    .slice(0, max)
+    .map(({ area: _area, ...p }) => p);
 }
 
 /** Fit an oriented bounding box (centre, halfLength >= halfWidth, heading [rad]) to local [east, north] points. */
@@ -367,7 +500,7 @@ export function buildLuxBuildingCell(
       storeys: b.storeys ?? Math.max(1, Math.round(b.eave / 3)),
       rank: records.length,
       sourceKey: hashId(b.id),
-      roofColour: 0,
+      roofColour: colourCode(b.roofColour),
     });
   }
 
@@ -441,7 +574,7 @@ export function buildLuxMeshCell(
     };
 
     if (outer.length >= 3) {
-      const a = { wallMat, usage, nature: undefined, light: false };
+      const a = { wallMat, usage, nature: undefined, light: false, roofColour: b.roofColour };
       const input: RoofInput = {
         rings,
         party: party[i]?.[0],
