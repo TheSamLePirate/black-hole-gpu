@@ -90,3 +90,16 @@ export function writePng(width: number, height: number, rgb: Uint8Array): Uint8A
   for (const p of parts) out.set(p, o), (o += p.length);
   return out;
 }
+
+/** Count neon-magenta NaN/bloom pixels (R > 120, B > 100, G < 30) in a PNG buffer. */
+export function countMagentaPixels(bytes: Uint8Array): number {
+  const { width, height, channels, data } = readPng(bytes);
+  let n = 0;
+  for (let i = 0; i < width * height * channels; i += channels) {
+    const r = data[i]!;
+    const g = data[i + 1]!;
+    const b = data[i + 2]!;
+    if (r > 120 && b > 100 && g < 30) n++;
+  }
+  return n;
+}

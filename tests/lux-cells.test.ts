@@ -109,7 +109,7 @@ test("LU-7 offline zone over Luxembourg-Ville: ACT ortho & terrain meshes, no IG
   expect(zoneDuration(chains)).toBeGreaterThan(1);
 });
 
-test("LU-5 blocker #3: MNS slope decides roof shape (never area) — Cathedral, Palace, Hangar, House, Flat tower + KBM1 parity", async () => {
+test("LU-5 blocker #3: MNS slope decides roof shape (never area) — synthetic surfaces calibrated on IFD 0 measurements + KBM1 parity", async () => {
   const { buildLuxMeshCell, measureLuxBuildingFromMns } = await import("../src/system/lux-buildings");
   const { readMeshHeader } = await import("../src/system/mesh-cells");
 
@@ -261,4 +261,82 @@ test("LU-5 review #5: border-straddling cell merges LuxBati3D inside Luxembourg 
   expect(merged.records.length).toBe(2);
   expect(merged.records.map((r) => r.sourceKey)).toEqual([1001, 2002]);
   expect(merged.records.map((r) => r.rank)).toEqual([0, 1]);
+});
+
+test("LU-5 point C: real committed KBC1 cells classify Cathedral & Grand Ducal Palace as pitched and ELLX hangars as flat", async () => {
+  const { readFileSync } = await import("node:fs");
+  const { cellOf, cellOrigin, fromCell, readHeader, readRecord } = await import("../src/system/building-cells");
+  const manifest = JSON.parse(readFileSync("assets/lux/manifest.json", "utf8")) as {
+    buildings: Record<string, { file: string }>;
+  };
+  const nearestInCell = (lat: number, lon: number) => {
+    const { x, y } = cellOf(lat, lon);
+    const entry = manifest.buildings[`${x}/${y}`];
+    expect(entry).toBeDefined();
+    const buf = readFileSync(`assets/lux/buildings/${entry!.file}`);
+    const ab = buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength);
+    const h = readHeader(ab)!;
+    const orig = cellOrigin(x, y);
+    let best = readRecord(ab, 0);
+    let bestD = Infinity;
+    for (let i = 0; i < h.count; i++) {
+      const r = readRecord(ab, i);
+      const p = fromCell(orig, r.east, r.north);
+      const d = Math.hypot((p.lat - lat) * 111_195, (p.lon - lon) * 111_195 * Math.cos((lat * Math.PI) / 180));
+      if (d < bestD) {
+        bestD = d;
+        best = r;
+      }
+    }
+    return { rec: best, distM: bestD };
+  };
+
+  // Real Cathédrale Notre-Dame (49.6096, 6.1314) -> pitched gabled roof, eave ~18.8 m, ridge +8.2 m
+  const cathedrale = nearestInCell(49.6096, 6.1314);
+  expect(cathedrale.distM).toBeLessThan(20);
+  expect(cathedrale.rec.roofShape === "gabled" || cathedrale.rec.roofShape === "hipped").toBe(true);
+  expect(cathedrale.rec.roof).toBeGreaterThan(4);
+
+  // Real Palais grand-ducal (49.6106, 6.1324) -> pitched gabled roof, eave ~13.8 m, ridge +3.5 m
+  const palais = nearestInCell(49.6106, 6.1324);
+  expect(palais.distM).toBeLessThan(20);
+  expect(palais.rec.roofShape === "gabled" || palais.rec.roofShape === "hipped").toBe(true);
+  expect(palais.rec.roof).toBeGreaterThan(2);
+
+  // Real flat-roofed ELLX Luxair/Cargo hall (49.63064, 6.20978) & Cargolux Cargo Center (49.63765, 6.22780)
+  const ellxHall = nearestInCell(49.63064, 6.20978);
+  expect(ellxHall.distM).toBeLessThan(15);
+  expect(ellxHall.rec.roofShape).toBe("flat");
+  expect(ellxHall.rec.roof).toBe(0);
+
+  const cargolux = nearestInCell(49.63765, 6.2278);
+  expect(cargolux.distM).toBeLessThan(15);
+  expect(cargolux.rec.roofShape).toBe("flat");
+  expect(cargolux.rec.roof).toBe(0);
+});
+
+test("Point #8 magenta NaN detector: positive witness (injected magenta patch) & negative witness (clean PNG)", async () => {
+  const { countMagentaPixels, writePng } = await import("./e2e/lib/png");
+  const w = 16,
+    h = 16;
+  // Negative witness: neutral sky/ground RGB -> 0 magenta pixels
+  const clean = new Uint8Array(w * h * 3);
+  for (let i = 0; i < w * h; i++) {
+    clean[i * 3] = 80;
+    clean[i * 3 + 1] = 110;
+    clean[i * 3 + 2] = 90;
+  }
+  expect(countMagentaPixels(writePng(w, h, clean))).toBe(0);
+
+  // Positive witness: inject a 4×3 neon-magenta patch (R=163, G=5, B=137, exact RGB of the old ellx-av-apron artifact)
+  const dirty = clean.slice();
+  for (let y = 4; y < 7; y++) {
+    for (let x = 5; x < 9; x++) {
+      const i = (y * w + x) * 3;
+      dirty[i] = 163;
+      dirty[i + 1] = 5;
+      dirty[i + 2] = 137;
+    }
+  }
+  expect(countMagentaPixels(writePng(w, h, dirty))).toBe(12);
 });

@@ -3,20 +3,7 @@ import { mkdirSync, readFileSync } from "node:fs";
 import { type IlsRunway, onRunway } from "../../src/game/ils";
 import { App, E2E, stopServer } from "./lib/app";
 import { placeLow } from "./lib/place";
-import { readPng } from "./lib/png";
-
-/** Point #8 witness: count neon-magenta NaN/bloom pixels (R > 120, B > 100, G < 30). */
-function countMagentaPixels(pngPath: string): number {
-  const { width, height, channels, data } = readPng(readFileSync(pngPath));
-  let n = 0;
-  for (let i = 0; i < width * height * channels; i += channels) {
-    const r = data[i]!;
-    const g = data[i + 1]!;
-    const b = data[i + 2]!;
-    if (r > 120 && b > 100 && g < 30) n++;
-  }
-  return n;
-}
+import { countMagentaPixels } from "./lib/png";
 
 // PLAN-LUXEMBOURG-AAA — ELLX (Luxembourg – Findel International Airport) AAA verification (review #10, E2E-VOLS rule 13):
 //  1. Airport View from Title Screen card (`title-act-airport-ELLX`):
@@ -268,7 +255,7 @@ describe.skipIf(!E2E)("ELLX (Luxembourg – Findel) AAA: Airport View & A320 ILS
       if (measure) await measureCadence(mode);
       const outPath = `${SHOTS}/${file}`;
       await app.shot(outPath);
-      const magenta = countMagentaPixels(outPath);
+      const magenta = countMagentaPixels(readFileSync(outPath));
       if (magenta > 0) console.log(`  [POINT #8] ${file}: ${magenta} neon-magenta pixels detected`);
       expect(magenta).toBe(0);
     };
