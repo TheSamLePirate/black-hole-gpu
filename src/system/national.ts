@@ -137,7 +137,8 @@ export interface MeshTerrainConfig {
   /** geodetic level g for Web Mercator zoom z */
   level(z: number): number;
   /** optional async bootstrap (e.g. reading layer.json for dynamic version & available ranges); false disables the source */
-  ready?(signal?: AbortSignal): Promise<boolean>;
+  /** optional one-time metadata init (e.g. ACT layer.json); must not take a per-tile AbortSignal */
+  ready?(): Promise<boolean>;
   /** optional host rate limit [requests / second] */
   rate?: number;
   /** optional max concurrent in-flight requests */
@@ -239,11 +240,16 @@ export class MeshTerrain {
   }
 
   async heights(z: number, x: number, y: number, signal: AbortSignal, coarse?: Float32Array): Promise<Float32Array | null> {
-    if (this.disabled) return null;
-    if (this.cfg.ready && !(await this.cfg.ready(signal))) {
-      this.disabled = true;
-      return null;
+    if (this.disabled || signal.aborted) return null;
+    if (this.cfg.ready) {
+      const ok = await this.cfg.ready();
+      if (!ok) {
+        this.consecutiveFailures++;
+        if (this.cfg.maxFailures && this.consecutiveFailures >= this.cfg.maxFailures) this.disabled = true;
+        return null;
+      }
     }
+    if (signal.aborted) return null;
     const n = 2 ** z;
     const lat = (t: number) => Math.atan(Math.sinh(Math.PI * (1 - (2 * t) / n))) / D;
     const west = (x / n) * 360 - 180,
@@ -313,7 +319,18 @@ export interface TileRange {
 /** layer.json metadata for ACT2024_LiDAR_Terrain (version read dynamically at runtime, fallback only for offline planning) */
 let luxLayerVersion = "1.1746804086315671";
 let luxLayerAvailable: TileRange[][] | null = null;
+let luxLayerReady = false;
 let luxLayerLoad: Promise<boolean> | null = null;
+let luxLayerFailures = 0;
+let luxLayerRetryAt = 0;
+
+/** Reset cached layer.json state (unit tests). */
+export function resetLuxLayerState(): void {
+  luxLayerReady = false;
+  luxLayerLoad = null;
+  luxLayerFailures = 0;
+  luxLayerRetryAt = 0;
+}
 
 export function luxTerrainUrl(g: number, x: number, y: number, version = luxLayerVersion): string {
   return `${LUX_TERRAIN_BASE}/${g}/${x}/${y}.terrain?v=${version}`;
@@ -325,18 +342,33 @@ export function inTileRanges(available: readonly (readonly TileRange[])[] | null
   for (const r of ranges) if (x >= r.startX && x <= r.endX && y >= r.startY && y <= r.endY) return true;
   return false;
 }
-export function loadLuxLayerJson(signal?: AbortSignal): Promise<boolean> {
+/** Load ACT layer.json once without tying it to any tile's AbortSignal; transient failures back off and retry. */
+export function loadLuxLayerJson(fetcher: typeof fetch = fetch): Promise<boolean> {
+  if (luxLayerReady) return Promise.resolve(true);
   if (luxLayerLoad) return luxLayerLoad;
+  if (luxLayerRetryAt > Date.now()) return Promise.resolve(false);
   luxLayerLoad = (async () => {
     try {
-      const r = await fetch(`${LUX_TERRAIN_BASE}/layer.json`, { signal });
-      if (!r.ok) return false;
+      const init = typeof AbortSignal !== "undefined" && "timeout" in AbortSignal ? { signal: AbortSignal.timeout(15_000) } : undefined;
+      const r = await fetcher(`${LUX_TERRAIN_BASE}/layer.json`, init);
+      if (!r.ok) {
+        luxLayerFailures++;
+        luxLayerRetryAt = Date.now() + Math.min(60_000, 1000 * 2 ** Math.min(6, luxLayerFailures - 1));
+        return false;
+      }
       const j = (await r.json()) as { version?: string; available?: TileRange[][] };
       if (typeof j.version === "string" && j.version.length > 0) luxLayerVersion = j.version;
       if (Array.isArray(j.available)) luxLayerAvailable = j.available;
+      luxLayerReady = true;
+      luxLayerFailures = 0;
+      luxLayerRetryAt = 0;
       return true;
     } catch {
+      luxLayerFailures++;
+      luxLayerRetryAt = Date.now() + Math.min(60_000, 1000 * 2 ** Math.min(6, luxLayerFailures - 1));
       return false;
+    } finally {
+      luxLayerLoad = null;
     }
   })();
   return luxLayerLoad;
@@ -344,7 +376,7 @@ export function loadLuxLayerJson(signal?: AbortSignal): Promise<boolean> {
 export const luxTerrain = new MeshTerrain({
   url: (g, x, y) => (inTileRanges(luxLayerAvailable, g, x, y) ? luxTerrainUrl(g, x, y) : null),
   level: luxTerrainLevel,
-  ready: loadLuxLayerJson,
+  ready: () => loadLuxLayerJson(),
   rate: 20,
   maxInflight: 8,
   maxFailures: 6,

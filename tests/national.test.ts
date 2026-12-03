@@ -253,3 +253,53 @@ test("the USGS imagery's colours: its table per channel brings its typical groun
   expect(b).toBeLessThan(r);
   expect(orthoColour(250, 250, 250, USA_FIT)[1]).toBeGreaterThan(180);
 });
+
+test("ACT Luxembourg LiDAR terrain resilience: tile abort never disables source; transient layer.json failure retries (review #2)", async () => {
+  const { MeshTerrain, loadLuxLayerJson, resetLuxLayerState } = await import("../src/system/national");
+  // Positive witness 1: first tile aborts -> ready() is NOT aborted and source stays enabled
+  let readyCalls = 0;
+  const terrain = new MeshTerrain({
+    url: () => null,
+    level: (z) => z,
+    ready: async () => {
+      readyCalls++;
+      return true;
+    },
+    maxFailures: 3,
+  });
+  const ac = new AbortController();
+  ac.abort();
+  expect(await terrain.heights(15, 16944, 11194, ac.signal)).toBeNull();
+  expect(terrain.disabled).toBe(false);
+  expect(readyCalls).toBe(0);
+
+  // Positive witness 2: transient ready() failures do not disable until maxFailures consecutive refusals
+  let attempt = 0;
+  const flaky = new MeshTerrain({
+    url: () => null,
+    level: (z) => z,
+    ready: async () => ++attempt >= 3,
+    maxFailures: 3,
+  });
+  const okAc = new AbortController();
+  expect(await flaky.heights(15, 16944, 11194, okAc.signal)).toBeNull();
+  expect(flaky.disabled).toBe(false);
+  expect(await flaky.heights(15, 16944, 11194, okAc.signal)).toBeNull();
+  expect(flaky.disabled).toBe(false);
+  // 3rd call succeeds in ready() -> source stays active
+  await flaky.heights(15, 16944, 11194, okAc.signal);
+  expect(flaky.disabled).toBe(false);
+
+  // Positive witness 3: loadLuxLayerJson retries after a transient failure and succeeds once server responds
+  resetLuxLayerState();
+  let calls = 0;
+  const mockFetch = (async () => {
+    calls++;
+    if (calls === 1) return new Response("err", { status: 503 });
+    return Response.json({ version: "1.retry-ok", available: [] });
+  }) as unknown as typeof fetch;
+  expect(await loadLuxLayerJson(mockFetch)).toBe(false);
+  resetLuxLayerState(); // clear backoff window for instant unit test
+  expect(await loadLuxLayerJson(mockFetch)).toBe(true);
+  resetLuxLayerState();
+});
