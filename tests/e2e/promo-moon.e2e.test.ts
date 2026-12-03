@@ -3,7 +3,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { App, E2E, stopServer } from "./lib/app";
 import { Director, type PathKey } from "./lib/director";
-import { promoDir, promoLabel, promoRender } from "./lib/promo-settings";
+import { promoDir, promoKernels, promoLabel, promoRender } from "./lib/promo-settings";
 
 // The Moon's terminator (docs/PLAN-VIDEOS-PROMO.md PV5 — Sam, 3 Dec 2026: « idem pour la Lune, s'assurer de faire les images les plus
 // belles possible du terminateur (avec le temps qui passe en accéléré pour voir les ombres changer) », « s'assurer que les données de la
@@ -273,16 +273,9 @@ describe.skipIf(!E2E)("the Moon's terminator — sunrise, the time running fast"
     expect(cuts.render.drift).toEqual([]);
     // (every kernel the film asked compiled — none failed, its frames held while one compiled (Director.frame, compileWaits) —, and
     // what data a frame still lacked when its wait gave up said: Sam, 3 Dec 2026, « s'assurer que tout compile, toutes les données »)
-    const k = cuts as unknown as {
-      compiles?: { count: number; compiles: { pipeline: string; ok: boolean }[] } | null;
-      compileWaits?: { frame: number; s: number; what: string[] }[];
-      dataWaits: { frame: number; gaveUp: boolean; why: string[] }[];
-    };
-    const short = k.dataWaits.filter((w) => w.gaveUp);
-    console.log(
-      `  kernels: ${k.compiles?.count ?? "?"} compiled, ${(k.compileWaits ?? []).length} frames held for them (${(k.compileWaits ?? []).reduce((a, w) => a + w.s, 0).toFixed(1)} s); data given up on before ${short.length} frames${short.length ? ` — first: ${short[0]!.why.join("; ")}` : ""}`,
-    );
-    expect(k.compiles?.compiles.filter((c) => !c.ok).map((c) => c.pipeline) ?? []).toEqual([]);
+    const kernels = promoKernels(cuts as unknown as Parameters<typeof promoKernels>[0]);
+    console.log(kernels.line);
+    expect(kernels.failed).toEqual([]);
     expect(lowest).toBeGreaterThan(500);
     expect(film).toBeTruthy();
     await app.stepDone(`${cuts.frames} images, ${cuts.dataWaits.filter((w) => w.gaveUp).length} données abandonnées`);

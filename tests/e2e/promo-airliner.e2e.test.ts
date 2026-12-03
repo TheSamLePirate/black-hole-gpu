@@ -3,7 +3,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { App, E2E, stopServer } from "./lib/app";
 import { Director, type Shot } from "./lib/director";
-import { promoDir, promoLabel, promoRender } from "./lib/promo-settings";
+import { promoDir, promoKernels, promoLabel, promoRender } from "./lib/promo-settings";
 
 // The airliner clip (docs/PLAN-VIDEOS-PROMO.md PV4-6b — the plan's « A320 en courte finale »; Sam, 2 Dec 2026: « les atterrissages »):
 // an A320 landing at Nice over the Baie des Anges at a July evening's golden hour, its own FMGC flying the ILS (`ilsStart` → `a320App`).
@@ -265,6 +265,9 @@ describe.skipIf(!E2E)(`the airliner clip — an A320 landing at ${F.name}`, () =
     const cuts = JSON.parse(readFileSync(join(DIR, "cuts.json"), "utf8"));
     // (PV6: the render settings asked held the whole film — none drifted)
     expect(cuts.render.drift).toEqual([]);
+    const kernels = promoKernels(cuts); // every kernel compiled, the frames held for them, the data given up on (Sam, 3 Dec 2026)
+    console.log(kernels.line);
+    expect(kernels.failed).toEqual([]);
     console.log(`  cuts.json: frames ${cuts.frames}, a frame ${JSON.stringify(cuts.renderMs)} ms, sound ${JSON.stringify(cuts.audio)}`);
     expect(cuts.audio?.frames).toBe(cuts.frames);
     expect(cuts.audio.rmsDb).toBeGreaterThan(-45);

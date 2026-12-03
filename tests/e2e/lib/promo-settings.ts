@@ -140,3 +140,21 @@ export function promoEnvChecked(env: Record<string, string>): Record<string, str
   promoRender(out);
   return out;
 }
+
+/** What a film's kernels and data were, read from its cuts.json (Director.stop): the kernels compiled, the frames held while one
+ *  compiled (Director.frame, compileWaits), the frames whose data wait gave up and what they still lacked — Sam, 3 Dec 2026, « s'assurer
+ *  que tout compile, toutes les données ». `line` is said in the film's log; `failed` lists the kernels that did not compile (a film
+ *  expects it empty). */
+export function promoKernels(cuts: {
+  compiles?: { count: number; compiles: { pipeline: string; ok: boolean }[] } | null;
+  compileWaits?: { frame: number; s: number; what: string[] }[];
+  dataWaits?: { frame: number; gaveUp: boolean; why?: string[] }[];
+}): { line: string; failed: string[]; gaveUp: number } {
+  const held = cuts.compileWaits ?? [];
+  const short = (cuts.dataWaits ?? []).filter((w) => w.gaveUp);
+  const failed = (cuts.compiles?.compiles ?? []).filter((c) => !c.ok).map((c) => c.pipeline);
+  const line =
+    `  kernels: ${cuts.compiles?.count ?? "?"} compiled, ${held.length} frames held for them (${held.reduce((a, w) => a + w.s, 0).toFixed(1)} s); ` +
+    `data given up on before ${short.length} frames${short.length ? ` — first: ${(short[0]!.why ?? []).join("; ")}` : ""}`;
+  return { line, failed, gaveUp: short.length };
+}

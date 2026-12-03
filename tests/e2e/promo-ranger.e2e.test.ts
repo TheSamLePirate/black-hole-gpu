@@ -3,7 +3,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { App, E2E, stopServer } from "./lib/app";
 import { Director } from "./lib/director";
-import { promoDir, promoLabel, promoRender } from "./lib/promo-settings";
+import { promoDir, promoKernels, promoLabel, promoRender } from "./lib/promo-settings";
 
 // The Ranger's flight (docs/PLAN-VIDEOS-PROMO.md PV5, film 6 — Sam, 3 Dec 2026: « le vol spatial en navette (Ranger) : décollage,
 // orbite, aller sur la Lune, atterrissage sur une piste »): the Ranger itself, filmed frame by frame in four acts cut in time —
@@ -193,6 +193,9 @@ describe.skipIf(!E2E)("the Ranger — from the Cape's pad to orbit, the Moon, Ed
     const cuts = JSON.parse(readFileSync(join(DIR, "cuts.json"), "utf8"));
     console.log(`  cuts.json: frames ${cuts.frames}, a frame ${JSON.stringify(cuts.renderMs)} ms, sound ${JSON.stringify(cuts.audio)}`);
     expect(cuts.render.drift).toEqual([]);
+    const kernels = promoKernels(cuts); // every kernel compiled, the frames held for them, the data given up on (Sam, 3 Dec 2026)
+    console.log(kernels.line);
+    expect(kernels.failed).toEqual([]);
     expect(cuts.audio?.frames).toBe(cuts.frames);
     expect(checks.every((c) => !c.lost)).toBe(true);
     expect(touchAt).toBeGreaterThan(0);

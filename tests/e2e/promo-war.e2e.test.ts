@@ -3,7 +3,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { App, E2E, stopServer } from "./lib/app";
 import { Director, type Shot } from "./lib/director";
-import { promoDir, promoLabel, promoRender } from "./lib/promo-settings";
+import { promoDir, promoKernels, promoLabel, promoRender } from "./lib/promo-settings";
 
 // F-35s fighting together (docs/PLAN-VIDEOS-PROMO.md PV5, film 4 — Sam, 3 Dec 2026: « vol F-35 combat à plusieurs — war mode au max,
 // voltiges, explosions, vitesse, (truc de fou !!) »): the war mode's dogfight off Toulon (war-dogfight's: two aggressors on the real
@@ -200,6 +200,9 @@ describe.skipIf(!E2E)("F-35s fighting together — the dogfight 2v2, filmed from
     const cuts2 = JSON.parse(readFileSync(join(DIR, "cuts.json"), "utf8"));
     expect(cuts2.frames).toBe(n);
     expect(cuts2.render.drift).toEqual([]);
+    const kernels = promoKernels(cuts2); // every kernel compiled, the frames held for them, the data given up on (Sam, 3 Dec 2026)
+    console.log(kernels.line);
+    expect(kernels.failed).toEqual([]);
     expect(cuts2.audio?.frames).toBe(cuts2.frames);
     expect(checks.every((c) => !c.lost)).toBe(true);
     expect(hits).toBeGreaterThan(0);
