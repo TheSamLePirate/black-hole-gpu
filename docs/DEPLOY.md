@@ -107,9 +107,14 @@ service fills — nothing is copied from a Mac to the server, nothing needs SSH 
 Without a pack (the two variables empty, the volume empty) the manifest answers 404, which the client takes for
 "no pack published": Overture, BD TOPO and the ACT COG stand in as before, the manifest asked again every 5 minutes, and no
 stand-in is kept in the cell caches for a Luxembourg cell (`src/system/lux-manifest.ts` `unpublished`, `luxStandInCell`).
-The service's script was run on a Mac against a local server (fresh unpack identical to `assets/lux`, second start a no-op,
-wrong SHA refused); not yet on the server's Alpine/BusyBox. (`scripts/sync-lux-data.ts --target` — rsync over SSH — stays
-for a host path; the stack uses a named volume.)
+**Run in Docker on a Mac (3 Dec 2026, Docker Desktop 27.5, Compose v2 — the server runs Compose v1)**: the rendered stack,
+`lux-pack` on `alpine:3.20` (BusyBox) and the site's nginx with `deploy/nginx.conf`: before the pack the manifest is a 404;
+unpacked, the 77 cells and the ELLX net served byte for byte, `immutable`, CORS `*`, `Range` → 206, an absent cell a 404,
+the site untouched, `sync-lux-data.ts --verify-only` green; a second start does nothing; a wrong SHA stops after 6 tries
+(1 + 5 restarts), the served manifest untouched; a new pack over the old one replaces the manifest and keeps the old cells.
+That run found the cells all 404 at first: their content-addressed names match the site's hashed-files regex location,
+which nginx prefers to a plain prefix — `location ^~ /data/lux/` fixes it. Not run on the server itself yet.
+(`scripts/sync-lux-data.ts --target` — rsync over SSH — stays for a host path; the stack uses a named volume.)
 
 ## The room server (stream.samlepirate.org)
 
