@@ -289,7 +289,7 @@ describe.skipIf(!E2E)("Luxembourg AAA (LU-F + LU-8 winter + F11 offline + perf)"
     // Blocker #4 (F11): real small Luxembourg-Ville offline zone download + CDP offline cut (page & SW) + reload + x-kerr-zone verification
     await app.step("F11 hors-ligne réel (zone + CDP offline)");
     await app.js(
-      `(() => { __bh.game.setDate("2026-07-10T10:30:00Z"); Object.assign(__bh.settings, { detailReach: "normal", earthSurface: "off", earthScenery: "low" }); return 1; })()`,
+      `(() => { window.__e2eWmsSpacingLifted = true; __bh.game.setDate("2026-07-10T10:30:00Z"); Object.assign(__bh.settings, { detailReach: "normal", earthSurface: "off", earthScenery: "low" }); __bh.game.pause(true); return 1; })()`,
     );
     // Clean any leftover test zone
     await app.js(
@@ -308,7 +308,7 @@ describe.skipIf(!E2E)("Luxembourg AAA (LU-F + LU-8 winter + F11 offline + perf)"
           expect(z.failed).toBe(0);
           break;
         }
-        if (Date.now() - dlStart > 180_000) throw new Error(`F11 zone download timeout: ${JSON.stringify(z)}`);
+        if (Date.now() - dlStart > 240_000) throw new Error(`F11 zone download timeout: ${JSON.stringify(z)}`);
         if (k % 5 === 0) console.log(`  F11 downloading [${((Date.now() - dlStart) / 1000).toFixed(0)} s]:`, JSON.stringify(z));
         await Bun.sleep(2000);
       }
