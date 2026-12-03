@@ -102,6 +102,15 @@ function offset(lat: number, lon: number, az: number, d: number): [number, numbe
   return [lat + (Math.cos(az) * d) / (R * D), lon + (Math.sin(az) * d) / (R * D * Math.cos(lat * D))];
 }
 
+/**
+ * Official AIP corrections over OurAirports where the published CSV lags behind the real airfield.
+ * Keyed by `${ident}:${le}/${he}`.
+ */
+const RUNWAY_CORRECTIONS: Record<string, { wid?: number; source: string }> = {
+  // AIP Luxembourg AD 2 ELLX (RWY 06/24 dimensions: 4000 × 60 m; OurAirports lists 45 m / 148 ft)
+  "ELLX:06/24": { wid: 60, source: "AIP Luxembourg AD 2 ELLX" },
+};
+
 let rebuilt = 0,
   kept = 0,
   pads = 0;
@@ -109,9 +118,10 @@ for (const r of rw.slice(1)) {
   const F = fields.get(r[ri("airport_ref")]!);
   if (!F || r[ri("closed")] === "1") continue;
   const len = Math.round((Number(r[ri("length_ft")]) || 0) * FT);
-  const wid = Math.round((Number(r[ri("width_ft")]) || 0) * FT);
   const le = r[ri("le_ident")] || "",
     he = r[ri("he_ident")] || "";
+  const corr = RUNWAY_CORRECTIONS[`${F.ident}:${le}/${he}`];
+  const wid = corr?.wid ?? Math.round((Number(r[ri("width_ft")]) || 0) * FT);
   let la = Number(r[ri("le_latitude_deg")]),
     lo = Number(r[ri("le_longitude_deg")]),
     hla = Number(r[ri("he_latitude_deg")]),

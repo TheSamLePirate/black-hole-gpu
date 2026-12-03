@@ -170,6 +170,12 @@ export interface ApproachRecord {
   off: number;
 }
 
+/** Official AIP corrections over nav.dat where the published category lags behind the real aid. Keyed by `${field}:${rwy}:${ident}`. */
+export const APPROACH_CORRECTIONS: Record<string, { cat?: string; source: string }> = {
+  // AIP Luxembourg AD 2 ELLX (ILS RWY 24 ILW 110.70 MHz is CAT IIIB; nav.dat lists CAT I)
+  "ELLX:24:ILW": { cat: "III", source: "AIP Luxembourg AD 2 ELLX" },
+};
+
 const q5 = (x: number) => Math.round(x * 1e5) / 1e5;
 
 export function kindOf(loc: NavRow, hasGs: boolean): string {
@@ -276,6 +282,8 @@ if (import.meta.main) {
     const dme = dmeBy.get(`${loc.field}|${loc.ident}`);
     const mk = mkBy.get(key(loc)) ?? [];
     const k = kindOf(loc, !!gs);
+    const corr = APPROACH_CORRECTIONS[`${f.ident}:${t.end.name}:${loc.ident}`];
+    const cat = corr?.cat ?? catOf(loc.name);
     const rec: ApproachRecord = {
       f: f.ident,
       r: t.end.name,
@@ -284,7 +292,7 @@ if (import.meta.main) {
       id: loc.ident,
       fq: loc.freq,
       loc: [q5(loc.lat), q5(loc.lon), Math.round(loc.extra * 1000) / 1000],
-      ...(catOf(loc.name) ? { cat: catOf(loc.name) } : {}),
+      ...(cat ? { cat } : {}),
       rng: loc.range,
       ...(gs ? { gs: [q5(gs.lat), q5(gs.lon), Math.round(gs.elev * 10) / 10, Math.floor(gs.extra / 1000) / 100] } : {}),
       ...(dme ? { dme: [q5(dme.lat), q5(dme.lon)] } : {}),
