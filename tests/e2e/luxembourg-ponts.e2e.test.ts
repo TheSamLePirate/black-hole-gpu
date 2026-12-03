@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { mkdirSync } from "node:fs";
 import { App, E2E, stopServer } from "./lib/app";
-import { gpuTimes, showView } from "./lib/bridge-views";
+import { gpuTimes, passesJs, showView } from "./lib/bridge-views";
 
 // The Luxembourg viaducts drawn from the ACT's survey (3 Dec 2026 — Sam: « enrichis les modèles des ponts importants de Luxembourg »):
 // the Pont Adolphe, the Passerelle and the Pont Rouge from the ACT's LOD3 meshes (notable-mesh.ts, scripts/build-lux-bridges.ts) beside
@@ -14,6 +14,8 @@ import { gpuTimes, showView } from "./lib/bridge-views";
 // Done when: the three bridges are shot before and after from the same views, their counts logged.
 
 const OUT = process.env.E2E_SHOTS ?? "remote-results/luxembourg-ponts";
+/** (the cost's measure) rounds of the lever alternated after the shots — 0: none (the default, the shots alone) */
+const AB_ROUNDS = Number(process.env.PONTS_AB ?? 0);
 
 const VIEWS = [
   {
@@ -99,52 +101,70 @@ describe.skipIf(!E2E)("the Luxembourg viaducts from the ACT's survey", () => {
   };
 
   for (const v of VIEWS) {
-    test(v.label, async () => {
-      await app.scenario(`Luxembourg · ponts relevés par l'ACT · ${v.label}`);
-      await app.step(v.label);
-      await app.js(`(() => { __bh.renderer.surveyedBridgesOn = false; return 1; })()`);
-      const view = await showView(app, {
-        key: v.key,
-        at: v.at,
-        aglM: v.aglM,
-        look: v.look,
-        lookAltM: v.lookAltM,
-        fov: v.fov,
-        holds: "(sc.notableBridges ?? 0) >= 1 && (sc.surveyedBridges ?? 0) === 0",
-        dataMs: 60_000,
-      });
-      const beforeIn = await sideIn(false);
-      const before = await counts();
-      const gpuBefore = await gpuTimes(app);
-      await app.shot(`${OUT}/${v.key}-avant.png`);
-      await app.progress(`${v.key}: avant — ${before.notable} pont(s) du catalogue, ${before.surveyed} relevé ; maillages ACT allumés`);
-      const afterIn = await sideIn(true);
-      const after = await counts();
-      const gpuAfter = await gpuTimes(app);
-      await app.shot(`${OUT}/${v.key}-apres.png`);
-      console.log(
-        `  ${v.key}:`,
-        JSON.stringify({
-          view: { ready: view.ready, dataOk: view.dataOk, alt: view.altM, ground: view.groundM },
-          beforeIn,
-          before,
-          gpuBefore,
-          afterIn,
-          after,
-          gpuAfter,
-        }),
-      );
-      await app.stepDone(
-        `${after.surveyed} pont(s) relevé(s) · ${after.pieces} pièces · ${after.triangles} triangles · GPU p50 ${gpuBefore.p50} → ${gpuAfter.p50} ms`,
-      );
-      expect(beforeIn).toBe(true);
-      expect(before.surveyed).toBe(0);
-      expect(before.notable).toBeGreaterThanOrEqual(1);
-      expect(afterIn).toBe(true);
-      expect(after.surveyed).toBeGreaterThanOrEqual(1);
-      expect(after.triangles).toBeGreaterThan(5000);
-      expect(after.nat).toBe("lux");
-      expect(exceptions).toEqual([]);
-    }, 400_000);
+    test(
+      v.label,
+      async () => {
+        await app.scenario(`Luxembourg · ponts relevés par l'ACT · ${v.label}`);
+        await app.step(v.label);
+        await app.js(`(() => { __bh.renderer.surveyedBridgesOn = false; return 1; })()`);
+        const view = await showView(app, {
+          key: v.key,
+          at: v.at,
+          aglM: v.aglM,
+          look: v.look,
+          lookAltM: v.lookAltM,
+          fov: v.fov,
+          holds: "(sc.notableBridges ?? 0) >= 1 && (sc.surveyedBridges ?? 0) === 0",
+          dataMs: 60_000,
+        });
+        const beforeIn = await sideIn(false);
+        const before = await counts();
+        const gpuBefore = await gpuTimes(app);
+        await app.shot(`${OUT}/${v.key}-avant.png`);
+        await app.progress(`${v.key}: avant — ${before.notable} pont(s) du catalogue, ${before.surveyed} relevé ; maillages ACT allumés`);
+        const afterIn = await sideIn(true);
+        const after = await counts();
+        const gpuAfter = await gpuTimes(app);
+        await app.shot(`${OUT}/${v.key}-apres.png`);
+        console.log(
+          `  ${v.key}:`,
+          JSON.stringify({
+            view: { ready: view.ready, dataOk: view.dataOk, alt: view.altM, ground: view.groundM },
+            beforeIn,
+            before,
+            gpuBefore,
+            afterIn,
+            after,
+            gpuAfter,
+          }),
+        );
+        await app.stepDone(
+          `${after.surveyed} pont(s) relevé(s) · ${after.pieces} pièces · ${after.triangles} triangles · GPU p50 ${gpuBefore.p50} → ${gpuAfter.p50} ms`,
+        );
+        // 6. (PONTS_AB=n, the cost's measure) n rounds alternating the lever — off/on, then on/off — each side's scene made again,
+        // its GPU time over 90 frames and its passes' medians over 60 profiled ones; the off rounds against each other are the A/A
+        for (let r = 0; r < AB_ROUNDS; r++) {
+          for (const on of r % 2 ? [true, false] : [false, true]) {
+            const inSide = await sideIn(on);
+            const gpu = await gpuTimes(app);
+            const prof = await app.js<{ frames: number; sum: number; passes: Record<string, number> }>(passesJs(60));
+            const s = await counts();
+            console.log(
+              `  AB ${JSON.stringify({ key: v.key, round: r, on, inSide, surveyed: s.surveyed, gpu, sum: prof.sum, passes: prof.passes })}`,
+            );
+            await app.progress(`${v.key}: mesure ${r + 1}/${AB_ROUNDS} ${on ? "relevés" : "catalogue"} — GPU p50 ${gpu.p50} ms`);
+          }
+        }
+        expect(beforeIn).toBe(true);
+        expect(before.surveyed).toBe(0);
+        expect(before.notable).toBeGreaterThanOrEqual(1);
+        expect(afterIn).toBe(true);
+        expect(after.surveyed).toBeGreaterThanOrEqual(1);
+        expect(after.triangles).toBeGreaterThan(5000);
+        expect(after.nat).toBe("lux");
+        expect(exceptions).toEqual([]);
+      },
+      400_000 + AB_ROUNDS * 2 * 120_000,
+    );
   }
 });

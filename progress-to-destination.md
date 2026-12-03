@@ -85,6 +85,29 @@ l'état d'une mission ou d'un combat **non sauvé, dit** ; le réseau **« entre
 
 ## Journal
 
+### 2026-12-03 19:20 UTC — Ponts de Luxembourg : le Pont Adolphe revu contre les photos, premier coût mesuré
+
+- **Contribution** : la preuve du lot précédent (§19 qualité effective, §8 coût) ; la règle 1 appliquée au relevé.
+- **Changements** :
+  - `luxembourg-ponts.e2e` mesure avec `PONTS_AB=n` : n tours alternés du levier, GPU p50/p95 et médianes des passes, A/A
+    entre les tours « off » (E2E-CATALOGUE).
+  - Le pack national est copié sur kerr-mini (`~/kerr-lab/lux-national`, 12 544 fichiers), pour des mesures futures.
+  - Nouvelles captures `docs/progress/luxembourg/refs/{c-adolphe-petrusse,d-adolphe-grand-angle}-game-releve.jpg`.
+- **Preuves** (observé / mesuré, M1 Max headless, `956150ab`) :
+  - `luxembourg-adolphe-refs` repasse à 2/2. Le pont du jeu montre maintenant la composition des deux photos : arche
+    latérale, pile à quatre arcades, arche principale, quatre arcades, arche latérale.
+  - Coût sur la vue plein cadre de la Pétrusse : relevés − catalogue = −0,03 ms (p50, 3 tours), A/A ±0,1 ms, donc nul à cette
+    précision (GRAPHICS-PIPELINE).
+- **Non mesuré** : les trois autres vues ; le Mac est passé de Nominal à Heavy pendant la série et les sauts de 60–118 ms
+  touchent les deux côtés. kerr-mini non mesuré (occupé par les films promo ; Sam : lancer sur ce Mac).
+- **Limites vues dans les photos** :
+  - la végétation du vallon (arbres « sucettes » épars contre une canopée feuillue dense) ;
+  - un pic de relief sous l'arche latérale ouest ;
+  - la pierre lisse et trop chaude de teinte ;
+  - la tour de la Spuerkeess et les flèches de la cathédrale absentes ;
+  - la capture D prise avec 174 tuiles de relief encore en chargement.
+- **Prochaine étape** : à choisir par Sam.
+
 ### 2026-12-03 18:50 UTC — Les ponts de Luxembourg depuis le relevé LOD3 de l'ACT : Adolphe, Passerelle, Pont Rouge
 
 - **Contribution** : la qualité effective des monuments du Luxembourg (§19), demandée par Sam (« enrichis les modèles des ponts

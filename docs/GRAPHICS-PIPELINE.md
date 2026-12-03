@@ -18,7 +18,7 @@ compilation) met ce fichier à jour dans le même lot — règle dans [CLAUDE.md
 Machines : **ce Mac** = MacBook Pro M1 Max ; **kerr-mini** = Mac mini M1 (écran 50 Hz) ; **kerr-pc** = RTX 5070 Ti,
 Windows/D3D12. Les numéros de ligne sont ceux de `da4e75bd`.
 
-### Les viaducs de Luxembourg relevés par l'ACT (3 décembre 2026, demande de Sam) — code, coût non mesuré
+### Les viaducs de Luxembourg relevés par l'ACT (3 décembre 2026, demande de Sam) — code, coût mesuré sur une vue
 
 Le pont Adolphe, la Passerelle et le pont Rouge (`bridge-catalogue.ts`) sont maintenant dessinés à partir des **ponts LOD3 de
 l'ACT** (2019, CityGML, CC0) au lieu de leurs pièces paramétriques (`notableParts`). Aucune passe, cible, pipeline ni shader
@@ -41,8 +41,12 @@ n'est ajouté ; seul le contenu du décor change.
   élargie à 15 m ; le pont Rouge est élargi à 28 m. Leurs profils viennent du relevé (`deckProfile`).
 - **Levier A/B** : `renderer.surveyedBridgesOn` (hash `surveyedBridges=0`). Compteurs : `earthScenery.stats()`
   `surveyedBridges`, `surveyedPieces`, `surveyedTriangles`.
-- **Coût GPU** : non mesuré en conditions de jeu. L'e2e `luxembourg-ponts` relève un p50 de part et d'autre, mais avec les
-  réglages de capture.
+- **Coût GPU** : ~~non mesuré~~ (périmé). **Mesuré sur une vue** (M1 Max headless, 3 déc. 2026 ≈ 18:55–19:15 UTC, `956150ab`,
+  `PONTS_AB=3 luxembourg-ponts`, pack national local) : le Pont Adolphe plein cadre depuis le parc de la Pétrusse, 3 tours
+  alternés, p50 relevés − catalogue **−0,03 ms**, écart A/A ±0,1 ms : nul à la précision de la mesure. Les trois autres vues
+  (le pont vu de haut, la Passerelle, le Pont Rouge : les 63 849 triangles à l'écran) sont inexploitables : la pression
+  thermique est passée de Nominal à Heavy pendant la série, avec des sauts de 60–118 ms des deux côtés. Restent à mesurer
+  sur une machine froide ou sur kerr-mini.
 
 ### Films image par image : la boucle tenue, l'horloge du film (2 décembre 2026, PLAN-VIDEOS-PROMO PV0) — code, mesuré sur kerr-mini
 
