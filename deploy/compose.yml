@@ -22,8 +22,8 @@ services:
   lux-pack:
     image: alpine:3.20
     environment:
-      - LUX_PACK_URL=
-      - LUX_PACK_SHA256=
+      - LUX_PACK_URL=https://github.com/TheSamLePirate/black-hole-gpu/releases/download/lux-pack-da37f5db/lux-pack-da37f5db.tar.gz
+      - LUX_PACK_SHA256=cd594bca0443249acb37b28bec6a7fc2f3e931ddfe3e7fb366918b199d4deb78
     volumes:
       - lux-data:/lux
     command:
