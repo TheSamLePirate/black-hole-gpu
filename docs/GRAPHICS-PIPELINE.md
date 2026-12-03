@@ -1719,6 +1719,10 @@ entière **93,2 ms** au p50 à 30 m vers le Soleil, **85,0 ms** à 2,4 m en vue 
 
 \* Sur vue figée (caméra et Soleil fixes), `terrain from the Sun` et `trees' shadow map` restent en cache (`0,000 ms` lus) et ne sont donc **pas mesurées** par ce banc. Sur les deux passes actives (`terrain raster visibility` et `scenery raster cull`), le témoin positif est 83× et 43× supérieur au bruit A/A ; **à noter** que le niveau absolu de `terrain raster visibility` varie d'environ **0,3 ms** d'une série à l'autre (A/A à `3,24 ms`, témoin à `2,92 ms`, A/B à `2,92–2,97 ms`), au-delà de l'A/A intra-série (`±0,023 ms`) ; la conclusion « pas de surcoût mesurable » tient parce que ON et OFF alternent dans la même série. `kerr-mini` non mesuré.
 
+**Décodage COG HLOD Luxembourg (`MNS_Lidar2024.tif`, `src/system/cog.ts` + `lux-cog-worker.ts`), 3 décembre 2026, code `1b6f380c`** (mesuré, M1 Max) :
+- **Coût CPU pur par tuile** (`rate = 0`, `0 ms` réseau, `netPass2 = 0`, lecteur partagé sur 6 tuiles HLOD z 11–13 ; la mesure CR4 à 0,7–1,5 s incluait le `setTimeout` de `rate: 16` = 62,5 ms/Range) : avant (projection `wgs84ToLuref` par pixel + `OFFSET_CHUNK = 32`, `107` Range) = **404,6 ms** (dont `346,4 ms` de projection et `58,2 ms` LZW+F64) ; après (grille bilinéaire `17×17` + repli exact à `2e-3` px → écart hauteur **`0,0000 m`** sur les `983 040` pixels ; lecture entière des tables d'offsets/counts si `total ≤ 5 000`, `91` Range) = **78,9 ms** (**5,1× plus rapide** : `14,7–17,1 ms` à z 11–12 `512×512`, `9,0–11,3 ms` à z 13 `256×256`).
+- **Arrivée des tuiles en navigateur** (`3d131d75` fil principal avant 1b vs `1b6f380c` worker + 1b, 20 km AGL sur Luxembourg-Ville, 25 s/passe, 1 chauffe jetée, A/A après chauffe, 3 paires alternées, `159–180` Range `MNS_Lidar2024.tif`/passe) : tuiles HLOD z 11–13 livrées **`8 → 13`** (+62,5 %, A/A `13/13`), latence demande → livraison p50 **`16 969,7 → 14 360,8 ms`** (−2 608,9 ms, A/A `14 144,7 / 14 176,1 ms`), p95/max **`17 860,6 → 17 522,5 ms`**, longues tâches fil principal **`11 → 6`** (`1 132 → 520 ms`, A/A `271 / 202 ms`).
+
 ---
 
 ## 9. Angles morts et anomalies relevées
