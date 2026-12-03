@@ -18,7 +18,7 @@ import { Database } from "bun:sqlite";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { CELL_Z, cellBounds, cellOrigin, fromCell, toCell } from "../src/system/building-cells";
-import { lurefToWgs84, luxMnsCog, wgs84ToLuref } from "../src/system/cog";
+import { CogReader, lurefToWgs84, luxMnsCog, wgs84ToLuref } from "../src/system/cog";
 import { geoidDeg, loadGeoid } from "../src/system/geoid";
 import { buildLuxBuildingCell, buildLuxMeshCell, type LuxBuildingInput, measureLuxBuildingFromMns } from "../src/system/lux-buildings";
 import { type LuxManifest, luxCellFilename } from "../src/system/lux-manifest";
@@ -76,15 +76,38 @@ function parseGpkgPolygons(blob: Uint8Array): number[][][] {
   return out;
 }
 
+/** Polite offline Range fetch with exponential backoff on 429/5xx/transient network errors. */
+async function offlineRangeFetch(url: string, start: number, end: number, signal?: AbortSignal): Promise<ArrayBuffer> {
+  let lastErr: unknown;
+  for (let attempt = 0; attempt < 6; attempt++) {
+    try {
+      const r = await fetch(url, { headers: { Range: `bytes=${start}-${end}` }, signal });
+      if (r.status === 206 || r.status === 200) return await r.arrayBuffer();
+      if (r.status === 429 || r.status >= 500) {
+        lastErr = new Error(`HTTP ${r.status}`);
+        await Bun.sleep(250 * 2 ** attempt);
+        continue;
+      }
+      throw new Error(`HTTP ${r.status}`);
+    } catch (err) {
+      if (signal?.aborted) throw err;
+      lastErr = err;
+      await Bun.sleep(250 * 2 ** attempt);
+    }
+  }
+  throw lastErr ?? new Error("offlineRangeFetch failed");
+}
+
 /** Pre-fetch only the IFD 0 (0.5 m) MNS COG tiles overlapping actual building footprints in `list`. */
 async function loadCellMnsSampler(
+  cog: CogReader,
   cx: number,
   cy: number,
   list: readonly LuxBuildingInput[],
 ): Promise<((east: number, north: number) => number) | null> {
-  if (!(await luxMnsCog.init())) return null;
+  if (!(await cog.init())) return null;
   const ifdIdx = 0; // IFD 0 = 0.5 m native ACT 2024 LiDAR MNS
-  const ifd = luxMnsCog.ifds[ifdIdx];
+  const ifd = cog.ifds[ifdIdx];
   if (!ifd) return null;
   const origin = cellOrigin(cx, cy, CELL_Z);
 
@@ -118,7 +141,7 @@ async function loadCellMnsSampler(
   }
   if (!needed.length) return null;
 
-  const loaded = await Promise.all(needed.map(([tx, ty]) => luxMnsCog.readTile(ifdIdx, tx, ty)));
+  const loaded = await Promise.all(needed.map(([tx, ty]) => cog.readTile(ifdIdx, tx, ty)));
   const gridMap = new Map<number, Float32Array>();
   for (let k = 0; k < needed.length; k++) {
     const g = loaded[k];
@@ -156,6 +179,7 @@ async function main() {
   const withMns = has("--with-mns");
   const noMeshes = has("--no-meshes");
   const resume = has("--resume");
+  const concurrency = Math.max(1, Math.min(16, Number(arg("--concurrency") ?? "6") || 6));
   if (!input) {
     console.error(
       "Usage: bun scripts/build-lux-buildings.ts --input <file.gpkg|file.geojson> --out <dir> [--bbox lat0,lon0,lat1,lon1] [--with-mns]",
@@ -307,14 +331,25 @@ async function main() {
     totalMeasured = 0,
     totalTris = 0;
 
-  for (let ci = 0; ci < targetKeys.length; ci++) {
-    const k = targetKeys[ci]!;
+  const cog = withMns
+    ? new CogReader(luxMnsCog.url, offlineRangeFetch, {
+        maxTiles: 4096,
+        rate: 0,
+        maxInflight: Math.max(16, concurrency * 4),
+      })
+    : null;
+  const geoidAt = (la: number, lo: number) => geoidDeg(la, lo);
+  const generation = 20240101;
+  const t0 = performance.now();
+
+  const processCell = async (k: string) => {
     const [cx, cy] = k.split("/").map(Number) as [number, number];
     const list = byCell.get(k)!;
     const origin = cellOrigin(cx, cy, CELL_Z);
+    let measured = 0;
 
-    if (withMns) {
-      const sampleMns = await loadCellMnsSampler(cx, cy, list);
+    if (cog) {
+      const sampleMns = await loadCellMnsSampler(cog, cx, cy, list);
       if (sampleMns) {
         for (const b of list) {
           if (b.groundMsl === undefined) continue;
@@ -328,25 +363,22 @@ async function main() {
           b.roofShape = res.roofShape;
           b.usage = res.usage;
           b.measured = res.measured;
-          if (res.measured) totalMeasured++;
+          if (res.measured) measured++;
         }
       }
     }
 
-    const geoidAt = (la: number, lo: number) => geoidDeg(la, lo);
-    const generation = 20240101;
     const { buf, records } = buildLuxBuildingCell(cx, cy, list, geoidAt, generation);
-    if (!records.length) continue;
+    if (!records.length) return null;
 
     const hash = new Bun.CryptoHasher("sha256").update(new Uint8Array(buf)).digest("hex").slice(0, 8);
     const file = luxCellFilename(cx, cy, hash, "kbc");
     writeFileSync(join(outBldDir, file), new Uint8Array(buf));
-    manifest.buildings[k] = { file, hash, bytes: buf.byteLength, count: records.length };
-    totalBldBytes += buf.byteLength;
-    totalCount += records.length;
+    const bldEntry = { file, hash, bytes: buf.byteLength, count: records.length };
 
+    let meshEntry: { file: string; hash: string; bytes: number; count: number } | null = null;
+    let tris = 0;
     if (!noMeshes) {
-      // Collect neighbor rings from adjacent cells for accurate party-wall detection
       const neighborRings: (readonly [number, number][])[] = [];
       for (let dx = -1; dx <= 1; dx++) {
         for (let dy = -1; dy <= 1; dy++) {
@@ -359,22 +391,43 @@ async function main() {
       const mHash = new Bun.CryptoHasher("sha256").update(new Uint8Array(mesh.buf)).digest("hex").slice(0, 8);
       const mFile = luxCellFilename(cx, cy, mHash, "kbm");
       writeFileSync(join(outMeshDir, mFile), new Uint8Array(mesh.buf));
-      manifest.meshes[k] = { file: mFile, hash: mHash, bytes: mesh.buf.byteLength, count: mesh.count };
-      totalMeshBytes += mesh.buf.byteLength;
-      totalTris += mesh.triangles;
+      meshEntry = { file: mFile, hash: mHash, bytes: mesh.buf.byteLength, count: mesh.count };
+      tris = mesh.triangles;
     }
+    return { k, bldEntry, meshEntry, measured, tris };
+  };
 
-    if ((ci + 1) % 25 === 0 || ci + 1 === targetKeys.length) {
+  let done = 0;
+  for (let i = 0; i < targetKeys.length; i += concurrency) {
+    const batch = targetKeys.slice(i, i + concurrency);
+    const results = await Promise.all(batch.map(processCell));
+    for (const r of results) {
+      if (!r) continue;
+      manifest.buildings[r.k] = r.bldEntry;
+      totalBldBytes += r.bldEntry.bytes;
+      totalCount += r.bldEntry.count;
+      totalMeasured += r.measured;
+      if (r.meshEntry) {
+        manifest.meshes[r.k] = r.meshEntry;
+        totalMeshBytes += r.meshEntry.bytes;
+        totalTris += r.tris;
+      }
+    }
+    done = Math.min(targetKeys.length, i + batch.length);
+    if (done % 50 < concurrency || done === targetKeys.length) {
       writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
+      const sec = (performance.now() - t0) / 1000;
+      const eta = done > 0 ? ((targetKeys.length - done) * sec) / done : 0;
       console.log(
-        `LU-5: ${ci + 1}/${targetKeys.length} cells (${totalCount} bld, ${totalMeasured} MNS-IFD0, ${(totalBldBytes / 1e6).toFixed(2)} MB .kbc, ${(totalMeshBytes / 1e6).toFixed(2)} MB .kbm, ${Math.round(totalTris / 1e3)}k tris)`,
+        `LU-5: ${done}/${targetKeys.length} cells (${totalCount} bld, ${totalMeasured} MNS-IFD0, ${(totalBldBytes / 1e6).toFixed(2)} MB .kbc, ${(totalMeshBytes / 1e6).toFixed(2)} MB .kbm, ${Math.round(totalTris / 1e3)}k tris, ${sec.toFixed(0)}s elapsed, ETA ${eta.toFixed(0)}s)`,
       );
     }
   }
 
   writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
+  const elapsed = ((performance.now() - t0) / 1000).toFixed(1);
   console.log(
-    `LU-5 DONE: ${targetKeys.length} cells, ${totalCount} buildings (${totalMeasured} measured at IFD 0 0.5 m), ${(totalBldBytes / 1e6).toFixed(2)} MB KBC1 + ${(totalMeshBytes / 1e6).toFixed(2)} MB KBM1`,
+    `LU-5 DONE in ${elapsed}s: ${targetKeys.length} cells, ${totalCount} buildings (${totalMeasured} measured at IFD 0 0.5 m), ${(totalBldBytes / 1e6).toFixed(2)} MB KBC1 + ${(totalMeshBytes / 1e6).toFixed(2)} MB KBM1 (${totalTris} tris)`,
   );
 }
 
