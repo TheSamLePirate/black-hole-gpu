@@ -13,6 +13,7 @@ import {
   LUX_UNPUBLISHED_RETRY_MS,
   LUX_DATA_BASE_DEFAULT,
   luxAirportNetUrl,
+  luxCellCurrent,
   luxCellFilename,
   luxCellUrl,
   luxZoneCellUrls,
@@ -250,4 +251,27 @@ test("pack not published on the host (manifest 404): the other sources stand in,
   expect(luxStandInCell(16942, 11168, { source: CellSource.Overture })).toBe(true);
   expect(luxStandInCell(16942, 11168, null)).toBe(true);
   expect(luxStandInCell(16597, 11272, { source: CellSource.Overture })).toBe(false);
+});
+
+test("a cell kept from an earlier pack is not current: its SHA-256 against the manifest's hash (LU-V, 3 Dec 2026)", async () => {
+  const bytes = (s: string) => new TextEncoder().encode(s).buffer as ArrayBuffer;
+  const sha = async (b: ArrayBuffer) =>
+    Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", b)), (v) => v.toString(16).padStart(2, "0")).join("");
+  const newer = bytes("KBC1 the pack with its towers"),
+    older = bytes("KBC1 the pack before them");
+  const h = await sha(newer);
+  const entry = { file: `16944-11194-${h.slice(0, 8)}.kbc`, hash: h.slice(0, 16).toUpperCase(), bytes: newer.byteLength };
+  // the manifest not loaded (the host down, offline without a zone): the cache stands
+  resetLuxManifestState();
+  expect(await luxCellCurrent("buildings", 16944, 11194, older)).toBe(true);
+  setLuxManifest({ ...EMPTY_LUX_MANIFEST, buildings: { "16944/11194": entry }, meshes: { "16944/11194": entry } });
+  // (+) the published file's bytes are current, whatever the hash's case and length
+  expect(await luxCellCurrent("buildings", 16944, 11194, newer)).toBe(true);
+  expect(await luxCellCurrent("meshes", 16944, 11194, newer)).toBe(true);
+  // (−) an earlier pack's bytes under the same key are not
+  expect(await luxCellCurrent("buildings", 16944, 11194, older)).toBe(false);
+  expect(await luxCellCurrent("meshes", 16944, 11194, older)).toBe(false);
+  // a cell the manifest does not hold (a stand-in is never kept; abroad): nothing to compare
+  expect(await luxCellCurrent("buildings", 16945, 11194, older)).toBe(true);
+  expect(await luxCellCurrent("trees", 16944, 11194, older)).toBe(true);
 });

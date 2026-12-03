@@ -167,6 +167,28 @@ export function luxCellUrl(kind: LuxCellKind, x: number, y: number, manifest = a
   return `${base.replace(/\/+$/, "")}/${kind}/${entry.file}`;
 }
 
+/** (LU-V, 3 Dec 2026) Whether bytes kept for a Luxembourg cell are still the published pack's. The prepared caches' keys carry no
+ *  pack — CELL_CACHE by x/y, MESH_CACHE by a generation the builds keep (20240101) —: a player who came with an earlier pack kept its
+ *  buildings and meshes for good, a new pack's towers and corrected heights never seen. False only when the manifest is loaded, holds
+ *  the cell, and the bytes' SHA-256 does not begin with its hash (a border cell merged with Overture is never the file: prepared again
+ *  once a session); true when the manifest is not loaded (the host down, offline without a zone: the cache stands) or has no entry. */
+export async function luxCellCurrent(
+  kind: LuxCellKind,
+  x: number,
+  y: number,
+  buf: ArrayBuffer,
+  manifest = activeManifest,
+  loaded = manifestLoaded,
+): Promise<boolean> {
+  if (!loaded) return true;
+  const entry = manifest[kind]?.[`${x}/${y}`];
+  if (!entry?.hash) return true;
+  const d = new Uint8Array(await crypto.subtle.digest("SHA-256", buf));
+  let hex = "";
+  for (const b of d) hex += b.toString(16).padStart(2, "0");
+  return hex.startsWith(entry.hash.toLowerCase());
+}
+
 /** Published airport ground network URL for an ICAO code (null if none published in manifest). */
 export function luxAirportNetUrl(code: string, manifest = activeManifest, base = luxDataBase()): string | null {
   const entry = manifest.airportNets?.[code.toUpperCase()];

@@ -359,7 +359,7 @@ Le point 3 de la liste (le pic de relief sous l'arche ouest) et le point 8 (opti
   **Écrans faits (3 déc.)**. **Tour identifiée** : un bâtiment de la BD-L-Bati3D au fond du Pfaffenthal (49,6178 N,
   6,1321 E, 20 × 9 m), haut de 66,9 m parce que le MNS a vu le tablier au-dessus de son emprise. Correctif : dans
   `measureLuxBuildingFromMns`, ignorer les échantillons sur un ouvrage relevé ; reconstruire les cellules concernées ; republier.
-  **Corrigé dans le pack local (3 déc., 20:35 UTC)** : `maskStructures` (lux-buildings.ts) écarte un échantillon du MNS pris
+  **Corrigé dans le pack local (3 déc., 20:05 UTC)** : `maskStructures` (lux-buildings.ts) écarte un échantillon du MNS pris
   dans la boîte d'un ouvrage relevé, à sa hauteur ou au-dessus ; `build-lux-buildings.ts --with-mns --under-structures`
   reconstruit les 235 cellules touchées par les 51 ouvrages (2 min) : 230 identiques à l'octet, 5 changées, 4 bâtiments
   corrigés (la tour du Pfaffenthal 66,9 → 8,7 m et sa voisine 66,8 → 7,6 m ; Esch-sur-Sûre 17,4 → 11,3 m ; Hesperange
@@ -367,8 +367,31 @@ Le point 3 de la liste (le pic de relief sous l'arche ouest) et le point 8 (opti
   (avec V1).
 - **V7 — La vitesse de chargement du relief** (point 7) : 174 tuiles en attente à la capture D, 25 après 60 s au Grund B ;
   mesurer où passe le temps (débit de l'hôte, ordre des demandes, niveaux) avant de changer quoi que ce soit.
-- **Fin** : `luxembourg-ponts`, `luxembourg-adolphe-refs`, `luxembourg-grund-refs`, `luxembourg-corniche` relancés sur ce Mac,
-  captures avant/après montrées ; coût des ouvrages mesuré sur une machine nominale.
+  **Mesuré (3 déc., 20:40 UTC, M1 Max bridé, données des e2e sur disque)** par `luxembourg-relief-charge.e2e` (une
+  ligne par seconde : `pendingWhy` par catégorie, niveaux, requêtes par hôte). Au Grund (B), à froid : 528 tuiles en attente à
+  1 s, de z 6 à z 17 ; la file des chargements, **au plus 8 en vol** (`MAX_INFLIGHT`, earth-tiles.ts), les plus fines d'abord,
+  vidée en 60 s ; puis la traîne est **l'affinage par les hauteurs nationales** (COG de l'ACT, `MAX_NATIONAL` 14 en vol ;
+  1 283 requêtes `acts3.geoportail.lu`, 173 ms en moyenne, jusqu'à 3,7 s) : 184 tuiles à 60 s, 113 à 75 s, ~4,5 tuiles/s.
+  Au pont Adolphe (D), juste après, caches chauds : file vide en 15 s, affinage fini à 30 s. Rien changé. Pistes, à mesurer
+  avant d'en retenir une : plus de 8 chargements en vol pour un lieu froid ; l'affinage d'une tuile fine sans attendre les
+  grossières ; un pack de relief national par cellule (comme les bâtiments) au lieu des plages du COG. Les captures de la
+  sonde ne valent pas image (crépuscule, œil contre un mur) : sa frise est le résultat.
+- **Fin (3 déc., 20:24–20:45 UTC)** : `luxembourg-adolphe-refs` 2/2, `luxembourg-ponts` 6/6, `luxembourg-corniche` 1/1,
+  `luxembourg-relief-charge` 2/2 ; `luxembourg-grund-refs` 1/2 (B pas stable en 60 s : 4 tuiles de relief, le V7 ci-dessus).
+  Mac bridé (« Trapping », GPU à 32 %) : temps GPU sans valeur ; **coût des ouvrages et des tours toujours non mesuré**.
+  Vus : la tour de la Spuerkeess (C, D), le Pont Rouge sans la tour du Pfaffenthal. **V1 pas encore vu** : la forêt
+  assemblait encore à la capture des deux vues. **Défaut trouvé** : au Grund (B), une « tour » de 39,8 × 3,6 m à 26,6 m
+  derrière un bâtiment adossé au rocher (le MNS y voit le terrain au-dessus du sol bas de l'emprise) ; `luxTowersFromMns`
+  écarte désormais une bande (moins de 5 m de large, plus de 2,5 fois plus longue) et un groupe qui remplit moins de la moitié
+  de sa boîte ; pack national refait (563 → 400 tours ; la Spuerkeess et les trois flèches de la cathédrale gardées) ;
+  `luxembourg-grund-refs` 2/2 ensuite (B stable en 24 s, sans la bande).
+- **Cache des joueurs (3 déc.)** : les clés des caches préparés n'ont pas de pack (`CELL_CACHE` par x/y, `MESH_CACHE` par une
+  génération que les builds gardent à 20240101) : un joueur venu avec le pack `cd6d38c8` aurait gardé ses anciens bâtiments
+  et maillages après une republication. `luxCellCurrent` (lux-manifest.ts) compare le SHA-256 d'une cellule gardée au hash du
+  manifeste ; `cellStore`, `meshStore` et le recensement (cell-workers.ts) n'en font plus un succès (préparée de nouveau, même
+  clé). Les arbres n'en avaient pas besoin : leur cache ne répond jamais au pool (génération 20241223 ≠ celle du bâtiment), ils
+  sont redemandés à chaque session. Une cellule de frontière fusionnée avec Overture n'est jamais le fichier : refaite une fois
+  par session.
 
 ### Options (non tranchées par Sam le 25/11 : hors du jalon, à redemander après LU-F)
 

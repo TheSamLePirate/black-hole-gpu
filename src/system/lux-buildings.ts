@@ -316,6 +316,12 @@ export function luxTowersFromMns(
       }
     }
     if (tree) continue;
+    // (a strip along a wall — under 5 m wide, over 2.5 times as long — or a group filling under half its box: the rock or the
+    // terrace a block stands against at the back of its footprint (the Grund, 3 Dec 2026: a 40 × 3.6 m « tower » 27 m high), the
+    // MNS seeing the ground above the block's lowest ground; a tower or a spire is compact)
+    const L = Math.max(u1 - u0, v1 - v0),
+      W = Math.min(u1 - u0, v1 - v0);
+    if ((W < 5 && L > 2.5 * W) || area < 0.5 * L * W) continue;
     const corner = (u: number, v: number): [number, number] => [u * ca - v * sa, u * sa + v * ca];
     const ring = [corner(u0, v0), corner(u1, v0), corner(u1, v1), corner(u0, v1)];
     const peaked = top - base >= peak;

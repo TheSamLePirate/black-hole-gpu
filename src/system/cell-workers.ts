@@ -2,7 +2,9 @@
 // cell at a time), its store the prepared cache (Cache Storage, CELL_CACHE). The workers' count: two, three on a machine with eight
 // cores or more — the scenery's worker, the CPU worker and the page's own thread keep theirs.
 import { CellPool, type CellExecutor, type CellPrepared, type CellStore, CELL_CACHE, cellCacheUrl } from "./cell-pool";
-import { readHeader } from "./building-cells";
+import { cellOrigin, readHeader } from "./building-cells";
+import { initLuxManifest, type LuxCellKind, luxCellCurrent } from "./lux-manifest";
+import { inLuxembourg } from "./national-borders";
 import { geoidMap } from "./geoid-grid";
 import { FOREST_CACHE, forestCacheUrl } from "./forest-cells";
 import { MESH_CACHE, meshCacheUrl } from "./mesh-cells";
@@ -80,10 +82,30 @@ export class CellWorkers implements CellExecutor {
 async function readBuildingCell(store: Cache, x: number, y: number): Promise<ArrayBuffer | null> {
   try {
     const response = await store.match(cellCacheUrl(location.origin, x, y));
-    return response ? await response.arrayBuffer() : null;
+    const buf = response ? await response.arrayBuffer() : null;
+    return buf && (await luxKeptCurrent("buildings", x, y, buf)) ? buf : null;
   } catch {
     return null;
   }
+}
+
+/** (LU-V, 3 Dec 2026) a Luxembourg cell kept from an earlier pack is not a hit (lux-manifest.ts luxCellCurrent): prepared again from the
+ *  published one, its entry replaced (same key). Only cells whose corner is in Luxembourg; the manifest awaited once (≤ 5 s, its own
+ *  timeout); a cell found current is not hashed again this session. */
+const luxCurrent = new Set<string>();
+/** the cells found stale this session: one miss each — the worker replaces the entry; read again, it is taken (a border cell merged
+ *  with Overture is never the published file: without this, a miss at every read) */
+const luxRefreshed = new Set<string>();
+async function luxKeptCurrent(kind: LuxCellKind, x: number, y: number, buf: ArrayBuffer): Promise<boolean> {
+  const o = cellOrigin(x, y);
+  if (!inLuxembourg(o.lat, o.lon)) return true;
+  const cell = `${kind}/${x}/${y}`;
+  if (luxRefreshed.has(cell) || luxCurrent.has(`${cell}/${buf.byteLength}`)) return true;
+  await initLuxManifest();
+  const ok = await luxCellCurrent(kind, x, y, buf);
+  if (ok) luxCurrent.add(`${cell}/${buf.byteLength}`);
+  else luxRefreshed.add(cell);
+  return ok;
 }
 
 /** the prepared cache, read by the page */
@@ -182,7 +204,8 @@ export const meshStore: CellStore = {
       const r =
         (await c.match(meshCacheUrl(location.origin, x, y, h.generation, true))) ??
         (await c.match(meshCacheUrl(location.origin, x, y, h.generation, false)));
-      return r ? await r.arrayBuffer() : null;
+      const buf = r ? await r.arrayBuffer() : null;
+      return buf && (await luxKeptCurrent("meshes", x, y, buf)) ? buf : null;
     } catch {
       return null;
     }

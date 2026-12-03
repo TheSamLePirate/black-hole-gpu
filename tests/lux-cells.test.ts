@@ -315,7 +315,7 @@ test("LU-5 point C: real committed KBC1 cells classify Cathedral & Grand Ducal P
   expect(cargolux.rec.roof).toBe(0);
 });
 
-test("LU-5 point 2 (CR5): all 38 committed KBM1 cells have 0 zero-area triangles, 0 NaN, 0 OOB, exact 5293 buildings", async () => {
+test("LU-5 point 2 (CR5): all 38 committed KBM1 cells have 0 zero-area triangles, 0 NaN, 0 OOB, exact 5282 buildings", async () => {
   const { readFileSync } = await import("node:fs");
   const { meshViews, readMeshHeader } = await import("../src/system/mesh-cells");
   const manifest = JSON.parse(readFileSync("assets/lux/manifest.json", "utf8")) as {
@@ -367,8 +367,8 @@ test("LU-5 point 2 (CR5): all 38 committed KBM1 cells have 0 zero-area triangles
       if (!Number.isFinite(cx + cy + cz) || cx * cx + cy * cy + cz * cz < 1e-12) degenTris++;
     }
   }
-  // (5 239 footprints + 54 towers and spires over their blocks — LU-V V5, 3 Dec 2026)
-  expect(totalBld).toBe(5293);
+  // (5 239 footprints + 43 towers and spires over their blocks — LU-V V5, 3 Dec 2026; 54 before the strips along a wall were dropped)
+  expect(totalBld).toBe(5282);
   expect(totalTris).toBeGreaterThan(250_000);
   expect(degenTris).toBe(0);
   expect(nanVerts).toBe(0);
@@ -477,6 +477,13 @@ test("LU-V V5: a tower over its block found in the LiDAR surface (the Spuerkeess
   expect(Math.hypot(cx - 20, cy - 10)).toBeLessThan(1);
   // a plain block: nothing
   expect(luxTowersFromMns(ring, 300, () => 320, 20).length).toBe(0);
+  // (3 Dec 2026, the Grund) the rock a block stands against, seen along its back wall: a 40 × 3.5 m strip 27 m up is no tower,
+  // nor an L of terrace along two walls; the same strip 8 m deep (a real wing) is
+  const strip = (depth: number) => (x: number, y: number) => (y > 30 - 1 - depth && Math.abs(x) < 20 ? 300 + 47 : 320);
+  expect(luxTowersFromMns(ring, 300, strip(3.5), 20).length).toBe(0);
+  const ell = (x: number, y: number) => ((y > 25 && x > -10) || (x > 35 && y > -10) ? 300 + 47 : 320);
+  expect(luxTowersFromMns(ring, 300, ell, 20).length).toBe(0);
+  expect(luxTowersFromMns(ring, 300, strip(8), 20).length).toBe(1);
 });
 
 test("LU-V V1: the grid's cells under a measured crown hold a tree too, never in place of one found there, across a cell's edge", async () => {

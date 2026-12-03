@@ -25,7 +25,7 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 - Suite : prochaine étape proposée, distincte du travail réalisé.
 ```
 
-## État courant (tenu à jour à chaque lot — dernière mise à jour : 3 déc. 20:05 UTC)
+## État courant (tenu à jour à chaque lot — dernière mise à jour : 3 déc. 21:00 UTC)
 
 Un écran pour savoir où on en est (décision de Sam, 13 novembre 2026). Chaque session met à jour **ses lignes** à chaque lot ; le détail et
 les preuves restent dans les entrées datées du journal, dessous. Ce qui est fermé quitte le tableau « En cours » pour la ligne « Fermé récemment ».
@@ -57,7 +57,7 @@ J4 (fermé, sortie non atteinte), J5 et J6 (fermés).
 | Trafic en caméra libre et sur les pistes (24 nov.) | Demandes de Sam : avions et bateaux toujours actifs ; avions de ligne sur les pistes, au sol, train selon la phase | **Fusionné et vu en jeu** : foyer unique (`traffic/focus.ts`), propriétaire piste/phase/train (`traffic/runway-phase.ts`), e2e `traffic-free-camera` et `traffic-runways` verts. Marquages en anneaux corrigés (`ffbecf26`) ; « avion caché » = position de l'e2e. Coût GPU non mesuré |
 | Ombre carrée (21 nov.) | Cascades du relief, Terre et Lune | **Corrigé et vérifié localement** : contrôle en mètres avant normalisation, sélection et fondu ; 13 cas GPU, A/A exact, ancien lecteur réfuté ; pose exacte de Sam sans carré, Lune à 30 km et ombres conservées à 5 km. E2E : 31 assertions, zéro erreur. [Preuves et limites](docs/PROBLEMES-A-REGLER.md#grand-carré-dombre--récepteur-hors-profondeur-des-cascades-21-novembre-2026-0744-utc). |
 | J9 (20–24 nov.) | [Arbres proches en vraie géométrie](docs/PLAN-J9-ARBRES-PROCHES.md) | Livré le 20 ; **corrigé le 24** : ancien chemin des rayons retiré (règle 2), proxies découpés pendant le chargement, asset quantifié (9,5 → 3,9 Mo), 3 pipelines, ombres au LOD et au vent, `shadeLite` ramené à 7 649 lignes ; mesures M1 Max du 20 déclarées invalides (bridage). **A/B GPU avant J9 / maintenant à faire** |
-| Luxembourg LU-V (3 déc. soir) | [PLAN-LUXEMBOURG-AAA](docs/PLAN-LUXEMBOURG-AAA.md) LU-V — vu du sol après les photos ; **mode speed**, e2e sur ce Mac | **V2, V4, V6 (écrans) faits** : 51 ouvrages relevés, grès appareillé, `luxembourg-ponts` 6/6 ; coût non mesuré. Tour du Pfaffenthal = bâtiment mesuré sur le tablier (correctif du pack à faire). V1, V5, V7 à suivre |
+| Luxembourg LU-V (3 déc. soir) | [PLAN-LUXEMBOURG-AAA](docs/PLAN-LUXEMBOURG-AAA.md) LU-V — vu du sol après les photos ; **mode speed**, e2e sur ce Mac | **V1, V2, V4, V5, V6 faits, V7 mesuré** ; e2e de fin 5/5 fichiers verts (`grund-refs` après le correctif de la fausse tour du Grund ; 400 tours) ; caches des joueurs revalidés sur le manifeste. Coût GPU non mesuré (Mac bridé). **Pack à republier : attend Sam** |
 | Luxembourg AAA (2–3 déc.) | [PLAN-LUXEMBOURG-AAA](docs/PLAN-LUXEMBOURG-AAA.md) — données ACT (LiDAR 2024, ortho 10 cm 2025, BD-L-Bati3D, arbres), LU-0 → LU-8, LU-H, ELLX Airport View & F10 ; **strictement Luxembourg uniquement** (Sam, 2–3 déc.) | **Ponts relevés (3 déc., 18:50 UTC) : Adolphe, Passerelle et Pont Rouge tirés des maillages LOD3 de l'ACT (CC0, 63 849 triangles), e2e `luxembourg-ponts` 4/4 avant/après ; coût GPU non mesuré, kerr-mini et `luxembourg-adolphe-refs` à refaire** · **Mergé dans main et servi en production (3 déc., 15:40, `11580c41`) : 38 cellules sur samlepirate.org/data/lux ; **tout le pays en production (17:05)** : pack national relu, publié (pré-release `lux-pack-cd6d38c8`, 3 205 cellules, 238 189 bâtiments) et servi, vérifié en HTTPS (12 543 fichiers, 300 octet pour octet) ; e2e contre samlepirate.org vert (17:25 : Ville, Esch, Clervaux, 1 693 fichiers lux tous 200, 0 échec — `luxembourg-prod.e2e.test.ts`)** ; construit par le fil : `out/lux-national/` → archive `out/lux-pack-national/lux-pack-cd6d38c8.tar.gz` (**193,5 Mo**, SHA-256 `e0176871…d0379d1`, **12 543 fichiers + `manifest.json`**, `529,98 Mo` décompressés, validée 0 erreur par `pack-lux-data.ts`) — **3 205 cellules KBC1** (238 189 bât., `234 758` mesurés MNS IFD 0, `11,64 Mo`, WGS84 `[179,9 ; 606,1] m`, 0 invalide), **3 205 cellules KBM1** (`8,33M` sommets, `10,64M` tris, `402,80 Mo`, **0 NaN / 0 OOB / 0 triangle d'aire nulle**), **4 382 cellules KFC1** (24,87M arbres LiDAR 2024, `112,79 Mo`, 0 échec), **1 750 cellules ouvrages** (7 374 tronçons HT 3D ACT 2019, `0,87 Mo`), réseau ELLX (`0,17 Mo`), manifeste (`1,71 Mo`). Comparaison 38 cellules publiées (`lux-pack-da37f5db`) : **38/38 KBC1 identiques**, **21/38 KBM1 identiques** (17/38 ELLX à sommets bit-à-bit identiques `maxPosDiff = 0,000000 m`, `±1–4` tris autour du seuil `1e-10` `Math.fround()`). Vérifié en raster headless M1 Max (`LUX_DATA_DIR=out/lux-national`) sur Luxembourg-Ville (`1 422` KBC1 / `20` KBM1), Esch-sur-Alzette (`42` KBC1 / `19` KBM1) et Clervaux (`64` KBC1 / `18` KBM1, dont `16933/11105`). **Reste** : relecture + publication release GitHub & `deploy/compose.yml` ; `BAT-EMISSIF` suivi sur `main` (`40d8b656`) ; GPU `kerr-mini` et `check-wgsl` non effectués |
 | Documentation vol bas (cette session) | [Référence FableFlight, VB0–VB8](docs/PLAN-DETAILS-VOL-BAS-FABLEFLIGHT.md) | **plan écrit, proposé** : routes, silhouettes et stationnement, lampadaires, feux et trafic ; complément à J8-L sans changement de priorité ; coûts estimés, aucun lot de code ni mesure exécuté |
 | Rendu (33d89754) | J4 / J5 — l'eau, les volumes, la généralisation | **fermés** ([PLAN-J4](docs/PLAN-J4-VOLUMES.md), [PLAN-J5](docs/PLAN-J5-GENERALISATION.md)) : l'eau à demi-rythme (J5-5, −6,0 à −6,4 ms, l'image la même) ; le sol à demi-rythme laissé au joueur (J5-6, réglage « demi » : −1,9 à −3,2 ms ; « auto » à chaque pixel) ; la FFT de la mer en deux passes (−0,9 ms) ; la carte d'ombre des arbres (−2,8 ms, forêt) ; Sam a refusé les arbitrages d'image (MSAA 1×, petits arbres, nuages amortis). Postes lourds restants : l'eau 16,2, les nuages d'orage 16,5, le décor d'une forêt ~7 ms |
@@ -86,7 +86,42 @@ l'état d'une mission ou d'un combat **non sauvé, dit** ; le réseau **« entre
 
 ## Journal
 
-### 2026-12-03 20:35 UTC — Luxembourg LU-V V6 : les bâtiments mesurés sur un tablier (la tour sous le pont Rouge)
+### 2026-12-03 21:00 UTC — Luxembourg LU-V V1, V5, V7 et l'e2e de fin ; deux correctifs qu'il a fait trouver
+
+- **Contribution** : données préparées hors frame plus justes (§7 : la forêt sous ses couronnes mesurées, les tours et
+  flèches) ; publication versionnée réellement reçue par un joueur qui revient (§7 « résidence et publication versionnées ») ;
+  première mesure de l'arrivée du relief au sol (§8, âge des informations critiques). Mode speed, e2e sur ce Mac.
+- **Changements** :
+  - V1 (`a9659827`) : `LuxForestCellAccumulator` remplit les cases sous la couronne mesurée par l'ACT (`crown_mean`) ;
+    pack national refait sur kerr-mini : 24 866 644 arbres, +3 275 421 cases, Grünewald 70,7 → 92,4 % des cases tenues.
+  - V5 (`a9659827`) : `luxTowersFromMns` lit les tours et flèches dans le MNS au-dessus du bloc, couleur du toit par
+    l'orthophoto ACT. **Puis** la règle des bandes : une bande de moins de 5 m de large et plus de 2,5 fois plus longue, ou un
+    groupe qui remplit moins de la moitié de sa boîte, n'est plus une tour (au Grund, un bâtiment adossé au rocher recevait une
+    « tour » de 39,8 × 3,6 m à 26,6 m). Pack national refait (492 s) : 563 → 400 tours ; 6 cellules de `assets/lux/`
+    remplacées.
+  - Caches des joueurs : `luxCellCurrent` (lux-manifest.ts) et `cellStore`/`meshStore` (cell-workers.ts) — une cellule
+    luxembourgeoise gardée dont le SHA-256 n'est pas celui du manifeste est préparée de nouveau. Sans cela, la republication
+    du pack n'atteignait pas un joueur déjà venu (clés sans pack).
+  - V7 : sonde `luxembourg-relief-charge.e2e` (rien changé au moteur).
+- **Preuves** :
+  - Vérifié statiquement : tests `lux-cells` (bande et L écartés, une aile de 8 m gardée ; V1, V5 avec témoins négatifs ;
+    CR5 5 282 bâtiments), `lux-manifest` (cellule d'un pack antérieur refusée, manifeste absent : le cache tient), `tsc`, Biome.
+  - Observé (e2e de fin, M1 Max sans écran, 20:24–20:45 UTC) : `luxembourg-adolphe-refs` 2/2 (la tour de la Spuerkeess sur
+    C et D), `luxembourg-ponts` 6/6 (le Pont Rouge sans la tour du Pfaffenthal), `luxembourg-corniche` 1/1,
+    `luxembourg-relief-charge` 2/2 ; **`luxembourg-grund-refs` 1/2** (B : 4 tuiles de relief encore en attente à 60 s,
+    Mac bridé). Après le correctif des bandes et celui des caches, `luxembourg-grund-refs` **2/2** (B stable en 24 s, la
+    fausse tour partie, le viaduc de nouveau visible ; GPU p50 40,2 ms comme avant les lots, Mac moins chaud).
+    Captures `docs/progress/luxembourg/lu-v/`.
+  - Mesuré (V7, données des e2e sur disque) : au Grund à froid, 528 tuiles en attente, la file des chargements (8 en vol au
+    plus) vidée en 60 s, puis l'affinage par les hauteurs de l'ACT en traîne (184 tuiles à 60 s, 113 à 75 s) ; au pont Adolphe
+    juste après, tout en place à 30 s.
+- **Non vérifié** : le coût GPU des tours et des 48 ouvrages (Mac bridé pendant la chaîne : « Trapping », GPU à 32 % ; les
+  118–132 ms du Grund ne valent pas mesure) ; V1 à l'image (la forêt assemblait encore aux deux captures) ; le correctif de
+  cache sur un vrai profil de joueur (l'e2e part d'un profil vide).
+- **Limites et suite** : la production garde le pack `cd6d38c8` ; le nouveau (V1 + V5 + V6 + bandes) attend l'accord de Sam
+  pour sa publication. Pistes V7 à mesurer (plus de 8 chargements en vol pour un lieu froid, l'affinage national par cellule).
+
+### 2026-12-03 20:05 UTC — Luxembourg LU-V V6 : les bâtiments mesurés sur un tablier (la tour sous le pont Rouge)
 
 - **Contribution** : données préparées hors frame justes (§7) ; le monde ne pose plus un bâtiment de 67 m sous un viaduc.
 - **Changements** : `maskStructures` (`src/system/lux-buildings.ts`) écarte du MNS LiDAR un échantillon pris dans la boîte d'un
