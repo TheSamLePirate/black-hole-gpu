@@ -1805,7 +1805,8 @@ export class EarthTiles {
    *  (`GIBS_Z1 < z <= IMG_Z1`, i.e. z 9–14) are invalidated; global relief (z 2–8), high-res relief (z 15–17), and non-Luxembourg
    *  tiles stay cached and untouched. */
   setSeason(utcMs: number): void {
-    const changed = setLuxWinter(!this.held && isLuxWinterDate(new Date(utcMs)));
+    const offlineHeld = !!this.held && (typeof navigator === "undefined" || !navigator.onLine);
+    const changed = setLuxWinter(!offlineHeld && isLuxWinterDate(new Date(utcMs)));
     if (!changed) return;
     // 1. Ortho levels (z 15–18): invalidate only slots & in-flight requests overlapping LUX_BOX
     for (const [key, ctl] of this.orthoInflight) {
