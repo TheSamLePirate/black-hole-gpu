@@ -293,7 +293,7 @@ export function createZones(o: {
       };
     },
     async add({ name, lat, lon, radiusKm, profile, coreKm, corridor }) {
-      const isLuxZone = zoneSchemaFor(lat, lon, radiusKm * 1000) > 2;
+      const isLuxZone = zoneSchemaFor({ lat, lon, radiusKm }) > 2;
       if (isLuxZone) {
         await initLuxManifest(undefined, true);
         if (!isLuxManifestLoaded()) {
