@@ -2314,8 +2314,14 @@ PLAN-VIDEOS-PROMO, entrées de PROBLEMES-A-REGLER relevées dans les films PV4. 
   (`promo-carrier`, 3 déc.) : 168 tuiles sautées, aucune demandée, scène prête.
 - **Traînées** :
   - la fumée des missiles et des leurres est placée par `smokeAt`, en ECEF. L'ancien repère plat est-nord-haut s'écartait de d²/2R,
-    soit ~70 m à 30 km. Le décalage de la traînée d'un missile par rapport à son corps reste visible de près (`promo-combat`, ce Mac,
-    3 déc.) : l'écart est entre les chaînes vers l'image, pas dans ce placement (PROBLEMES, ouvert) ;
+    soit ~70 m à 30 km ;
+  - `contrails.view(now, x, ax, out, local?)` : le vecteur `p − x` (point de traînée moins avion piloté) est d'abord ramené dans le
+    repère local orthonormé (`local`, `fr.toLocal` sur la direction, longueur gardée), puis projeté sur les axes locaux de l'avion
+    (`shipAxesLocal`). Les axes pris dans le repère de la scène (`fr.fromLocal`) ne sont pas orthogonaux près d'un trou de ver représenté
+    (étirement le long de sa normale, ~1,8·10⁻⁴) et tordaient le vecteur de ~0,18 m par km : la traînée et la lueur d'un missile
+    filaient à côté de son corps. `contrailStep.local` est publié pour le rejeu (`main.ts`) et les sondes. `shipFromView` (vue
+    spectateur) pose l'avion piloté par `earthView` des deux côtés. Vérifié par la sonde `PROMO_TRAIL_PROBE=1` (`promo-combat`,
+    kerr-mini, 3 déc.) : écart tête − corps 0,57 m → 0,00 m sur 107 images, avion à 0,16–3,6 km ;
   - les nappes de vapeur des ailes (type 2) sont posées dans le plan de l'aile, le long de son envergure (`ship.wgsl trailVs`, `m.yzw`).
     Elles ne sont plus des rubans tournés vers l'œil ; leurs bords sont doux et elles se déchirent en lambeaux en s'amincissant
     (`trailFs`).

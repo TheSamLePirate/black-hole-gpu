@@ -891,7 +891,7 @@ async function main() {
       x = lerp3(a.x, b.x, u);
       ax = [unit3(lerp3(a.ax[0], b.ax[0], u)), unit3(lerp3(a.ax[1], b.ax[1], u)), unit3(lerp3(a.ax[2], b.ax[2], u))];
     }
-    const n = replayTrails.view(now, x, ax, replayTrailBuf);
+    const n = replayTrails.view(now, x, ax, replayTrailBuf, a.local);
     return n ? { data: replayTrailBuf, n } : null;
   }
   /** what the tape keeps of the settings: the craft's place, attitude, motion */

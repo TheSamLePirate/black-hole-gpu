@@ -178,6 +178,8 @@ export interface ContrailStep {
   src: ContrailSource[];
   x: V3;
   ax: [V3, V3, V3];
+  /** (3 Dec 2026) a body-frame vector in the camera's local axes, its length kept (with it, `ax` the ship's local axes) — view's `local` */
+  local?: (d: V3) => V3;
 }
 
 const copyTrails = (T: Trail[]): Trail[] => T.map((tr) => ({ ...tr, pts: tr.pts.map((q) => ({ ...q, p: [...q.p] as V3 })) }));
@@ -299,10 +301,15 @@ export class Contrails {
    * served in the order they were born: two jets' engine trails — 150 s each — took the whole budget and a trail born last,
    * a shot-down wreck's smoke, was never drawn — PROBLEMES-A-REGLER.)
    */
-  view(now: number, x: V3, ax: [V3, V3, V3], out: Float32Array): number {
+  view(now: number, x: V3, ax: [V3, V3, V3], out: Float32Array, local?: (d: V3) => V3): number {
     let n = 0;
+    // (3 Dec 2026 — PROBLEMES « Missile : sa traînée … se décalent ») with `local` — the body frame to the camera's local axes, as the
+    // view places everything on the Earth (netcraft.ts earthView's toCam: unit(toRep) × length) — and `ax` the ship's local axes: the
+    // body frame's own axes (fromLocal through repToHomeVec, stretched along the wormhole's normal) are not orthogonal, their dot
+    // products bent every vector from the craft some 1.8e-4: a missile's smoke 0.57 m beside its body 3 km out
+    const L = local ?? ((d: V3) => d);
     const toShip = (p: V3): V3 => {
-      const d: V3 = [p[0] - x[0], p[1] - x[1], p[2] - x[2]];
+      const d: V3 = L([p[0] - x[0], p[1] - x[1], p[2] - x[2]]);
       return [
         d[0] * ax[0][0] + d[1] * ax[0][1] + d[2] * ax[0][2],
         d[0] * ax[1][0] + d[1] * ax[1][1] + d[2] * ax[1][2],
@@ -310,14 +317,16 @@ export class Contrails {
       ];
     };
     // (a direction from the body's frame into the ship's: a sheet's span)
-    const dirShip = (v: V3 | undefined): V3 =>
-      v
+    const dirShip = (v0: V3 | undefined): V3 => {
+      const v = v0 && L(v0);
+      return v
         ? [
             v[0] * ax[0][0] + v[1] * ax[0][1] + v[2] * ax[0][2],
             v[0] * ax[1][0] + v[1] * ax[1][1] + v[2] * ax[1][2],
             v[0] * ax[2][0] + v[1] * ax[2][1] + v[2] * ax[2][2],
           ]
         : [0, 0, 0];
+    };
     const order = this.trails
       .filter((tr) => tr.pts.length > 1)
       .map((tr) => ({ tr, d: dist(tr.pts[tr.pts.length - 1]!.p, x), i: tr.pts.length - 2 }))

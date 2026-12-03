@@ -2077,8 +2077,16 @@ function contrailsFrame(this: CameraController): { data: Float32Array<ArrayBuffe
   const placed = src.filter((s) => !Number.isNaN(s.p[0]));
   this.contrails.step(fr.now, fr.body, fr.env.carry, placed);
   // (the step's inputs kept for the replay's tape — it plays the trails again from them)
-  this.contrailStep = { now: fr.now, body: fr.body, carry: fr.env.carry, src: placed, x: [...x] as Vec3, ax };
-  const n = this.contrails.view(fr.now, x, ax, this.contrailBuf);
+  // (read in the camera's local axes — the view's mapping of the Earth's places, earthView's —, the ship's local axes: contrails.view)
+  const axL = this.shipAxesLocal(cam) as [Vec3, Vec3, Vec3];
+  const local = (d: Vec3): Vec3 => {
+    const l = Math.hypot(d[0], d[1], d[2]);
+    if (l < 1e-9) return [0, 0, 0];
+    const u = fr.toLocal([d[0] / l, d[1] / l, d[2] / l]);
+    return [u[0] * l, u[1] * l, u[2] * l];
+  };
+  this.contrailStep = { now: fr.now, body: fr.body, carry: fr.env.carry, src: placed, x: [...x] as Vec3, ax: axL, local };
+  const n = this.contrails.view(fr.now, x, axL, this.contrailBuf, local);
   return n ? { data: this.contrailBuf, n } : null;
 }
 

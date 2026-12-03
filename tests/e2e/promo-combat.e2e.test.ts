@@ -34,6 +34,8 @@ mkdirSync(DIR, { recursive: true });
 const AT = { lat: 43.0, lon: 5.92, alt: 2500, hdg: 70, speed: 240 };
 /** the bandit: 16 km ahead on the F-35's heading, head-on — the AIM-9X's zone (~11 km, closing) reached some 10 s in */
 const BANDIT_KM = Number(process.env.PROMO_BANDIT_KM ?? 16);
+/** (3 Dec 2026) the missile's smoke's head against its body, each frame of its view, logged (🔎) and written to `trail-probe.json` */
+const TRAIL_PROBE = process.env.PROMO_TRAIL_PROBE === "1";
 /** the bandit locked and the AIM-9X selected at this time of the film [s], just before the cockpit's shot */
 const LOCK_S = 6.5;
 /** the trigger pulled this long after the HUD's SHOOT cue turned red [s] — the cue seen on the film first */
@@ -155,6 +157,7 @@ describe.skipIf(!E2E)("the combat clip — an F-35's missile on a bandit off Tou
       label: "the wreck falling — from beside its path",
     });
     const marks: { t: number; what: string }[] = [];
+    const trailProbe: { t: number; gap: number; g: number[]; body: number[]; dist: number }[] = [];
     const cut = async (t: number, what: string, s: Shot) => {
       marks.push({ t, what });
       console.log(`  ✂ ${t.toFixed(2)} s · ${what}`);
@@ -172,6 +175,28 @@ describe.skipIf(!E2E)("the combat clip — an F-35's missile on a bandit off Tou
       animate: boolean;
     }[] = [];
     await D.roll(SECONDS, async (t) => {
+      // (3 Dec 2026 — PROBLEMES « Missile : sa traînée et la lueur de son moteur se décalent ») PROMO_TRAIL_PROBE=1: each frame of the
+      // missile's view, its body as drawn (combatShips, from the view's eye) and its smoke's head as drawn (the contrails' source in the
+      // flown craft's frame, through the ship's placement in the view — shipFromView —, as ship.wgsl trailVs), in the camera's axes [m]
+      if (TRAIL_PROBE && mslId >= 0) {
+        const pr = await app.js<{ body: number[]; head: number[]; dist: number; n: number } | null>(`(() => {
+          const c = __bh.camera; if (!c.spectating) return null; const vc = c.viewController();
+          const st = c.contrailStep; const h = st?.src.find((s) => s.key === "m${mslId}"); if (!h) return null;
+          const pl = c.shipFromView(); if (!pl) return null;
+          const d0 = [0, 1, 2].map((k) => h.p[k] - st.x[k]); const d = st.local ? st.local(d0) : d0;
+          const ps = st.ax.map((a) => a[0] * d[0] + a[1] * d[1] + a[2] * d[2]);
+          const head = pl.S.map((r, i) => r[0] * ps[0] + r[1] * ps[1] + r[2] * ps[2] + pl.t[i]);
+          const ms = c.combatShips(vc).filter((s) => s.fins && !s.jet && !s.ground).map((s) => s.rel)
+            .sort((a, b) => Math.hypot(...a.map((x, i) => x - head[i])) - Math.hypot(...b.map((x, i) => x - head[i])));
+          return ms[0] ? { body: ms[0], head, dist: pl.dist, n: ms.length } : null; })()`);
+        if (pr) {
+          const g = pr.head.map((x, i) => x - pr.body[i]!);
+          trailProbe.push({ t, gap: Math.hypot(...g), g, body: pr.body, dist: pr.dist });
+          console.log(
+            `  🔎 ${t.toFixed(2)} s · head − body ${Math.hypot(...g).toFixed(2)} m [${g.map((x) => x.toFixed(2)).join(", ")}] · body at ${Math.hypot(...pr.body).toFixed(1)} m · craft ${(pr.dist / 1000).toFixed(2)} km off`,
+          );
+        }
+      }
       const e = await app.js<Ev>(EV(phase === "missile" || phase === "terminal" || phase === "impact" ? mslId : -1));
       // (the time to the hit: the distance over the closing speed, from the last frame's)
       let tgo = Number.POSITIVE_INFINITY;
@@ -324,6 +349,7 @@ describe.skipIf(!E2E)("the combat clip — an F-35's missile on a bandit off Tou
     await app.stepDone(`${SECONDS * 24} images · ${marks.map((m) => `${m.t.toFixed(1)} s ${m.what}`).join(" · ")}`);
 
     await app.step("le son");
+    if (TRAIL_PROBE) writeFileSync(join(DIR, "trail-probe.json"), JSON.stringify(trailProbe));
     const film = await D.stop();
     const cuts = JSON.parse(readFileSync(join(DIR, "cuts.json"), "utf8"));
     console.log(`  cuts.json: frames ${cuts.frames}, a frame ${JSON.stringify(cuts.renderMs)} ms, sound ${JSON.stringify(cuts.audio)}`);
