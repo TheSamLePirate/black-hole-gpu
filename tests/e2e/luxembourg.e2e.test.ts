@@ -1,20 +1,55 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { mkdirSync } from "node:fs";
+import { mkdirSync, readFileSync } from "node:fs";
 import { App, E2E, stopServer } from "./lib/app";
+import { readPng } from "./lib/png";
 
-// PLAN-LUXEMBOURG-AAA LU-F (review #3, #6, #10):
+// PLAN-LUXEMBOURG-AAA LU-F (counter-review blockers #3/#4 + points #5/#6/#7):
 //  - F1/F2: nationalAt === "lux", lux-credit shown, ortho-credit (IGN) hidden, no 0 m ground
 //  - F3: ACT 2025 10 cm orthophotos (ortho_latest, z 16–18), 0 failed tiles
 //  - F4: ACT 2024 LiDAR quantized-mesh relief (finest >= 16), Pétrusse/Alzette cliffs, Old Town & Bock heights
-//  - F6/F9: scenery active (canopy/forests, buildings, OSM-aligned arched viaducts: Pont Rouge, Pont Adolphe, Passerelle)
-//  - LU-8 (review #6): winter switch requests real `ortho_2025_winter` URLs and waits for complete load before shot
-//  - Review #3: measures main-thread long tasks (> 50 ms) and p50/p95 frame time during Luxembourg flyover (COG in worker)
-//  - F11: offline held-zone mode over Luxembourg-Ville with 0 runtime exceptions & 0 failed tiles
-// Duration: ~4 min headless on M1 Max.
-// Done when: day/night/winter shots + winter URL proof + perf/longtask metrics + F11 offline check all pass.
+//  - F6/F9: scenery active (canopy/forests, buildings with IFD 0 MNS slope50 roofs, OSM-aligned arched viaducts)
+//  - Point #5: long-task probe positive witness (injected 100 ms busy-wait detected) + live flyover long tasks & p50/p95
+//  - Point #6 (LU-8): exact same frozen forest view in summer vs winter — waits for ortho_2025_winter publication and asserts
+//    measurable pixel colour shift (lower green excess in winter vs summer)
+//  - Blocker #4 (F11): real small Luxembourg-Ville zone download, LRU cleared, CDP Network offline (page + SW), page reload,
+//    asserts x-kerr-zone responses > 0, 0 failed tiles, real LiDAR ground, 0 exceptions
+// Duration: ~5 min headless on M1 Max.
+// Done when: day/night/Old Town/summer+winter forest + real offline zone shots & all witnesses pass.
 
 const OLD_TOWN = { lat: 49.6117, lon: 6.1319 };
+const FOREST = { lat: 49.644, lon: 6.192 }; // Grünewald deciduous forest
+const LUX_ZONE = { name: "Luxembourg-Ville (e2e)", lat: OLD_TOWN.lat, lon: OLD_TOWN.lon, radiusKm: 0.4, profile: "valley" };
 const SHOTS = process.env.E2E_SHOTS ?? "docs/progress/luxembourg";
+
+function meanRgbRegion(pngPath: string, x0Frac = 0.2, x1Frac = 0.8, y0Frac = 0.45, y1Frac = 0.85) {
+  const { width, height, channels, data } = readPng(readFileSync(pngPath));
+  const x0 = Math.floor(width * x0Frac);
+  const x1 = Math.floor(width * x1Frac);
+  const y0 = Math.floor(height * y0Frac);
+  const y1 = Math.floor(height * y1Frac);
+  let r = 0,
+    g = 0,
+    b = 0,
+    n = 0;
+  for (let y = y0; y < y1; y++) {
+    for (let x = x0; x < x1; x++) {
+      const i = (y * width + x) * channels;
+      r += data[i]!;
+      g += data[i + 1]!;
+      b += data[i + 2]!;
+      n++;
+    }
+  }
+  const mr = r / n;
+  const mg = g / n;
+  const mb = b / n;
+  return {
+    r: +mr.toFixed(1),
+    g: +mg.toFixed(1),
+    b: +mb.toFixed(1),
+    greenExcess: +(mg - 0.5 * (mr + mb)).toFixed(2),
+  };
+}
 
 describe.skipIf(!E2E)("Luxembourg AAA (LU-F + LU-8 winter + F11 offline + perf)", () => {
   let app: App;
@@ -26,6 +61,7 @@ describe.skipIf(!E2E)("Luxembourg AAA (LU-F + LU-8 winter + F11 offline + perf)"
       width: 1600,
       height: 1000,
       hash: "scene=game:artemis",
+      sw: true,
       tiles: true,
       initScript: `(() => {
         window.__winterUrls = [];
@@ -50,6 +86,11 @@ describe.skipIf(!E2E)("Luxembourg AAA (LU-F + LU-8 winter + F11 offline + perf)"
       `(() => { __bh.settings.vessel = "f35"; Object.assign(__bh.settings, { traffic: false, weather: "fair", earthClouds: 0, dof: false, earthPipeline: "raster", earthOrtho: true, earthIgnRelief: true, f35AutoProtect: false }); return 1; })()`,
     );
     await app.waitFor(`__bh.fleet.active === "f35"`, 30_000);
+    await app.waitFor(`!!__bh.pwa?.zones`, 30_000);
+    // Clean any leftover e2e zone from an earlier interrupted run so its background download does not contend with scenery
+    await app.js(
+      `(async () => { for (const z of await __bh.pwa.zones.list()) if (z.name === ${JSON.stringify(LUX_ZONE.name)}) await __bh.pwa.zones.remove(z.id); return 1; })()`,
+    );
   }, 300_000);
 
   afterAll(() => {
@@ -57,7 +98,7 @@ describe.skipIf(!E2E)("Luxembourg AAA (LU-F + LU-8 winter + F11 offline + perf)"
     stopServer();
   });
 
-  const waitLoaded = async (label: string, ms = 60_000) => {
+  const waitLoaded = async (label: string, ms = 120_000) => {
     try {
       await app.waitFor(
         `(() => { const t = __bh.renderer.earthTiles, s = __bh.renderer.earthScenery.stats(); return t.orthoPending === 0 && t.finest >= 16 && (s.status === "ready" || s.status === "refreshing") && !s.quick; })()`,
@@ -84,16 +125,40 @@ describe.skipIf(!E2E)("Luxembourg AAA (LU-F + LU-8 winter + F11 offline + perf)"
 
   test("Luxembourg-Ville (day, night, winter LU-8 verified) + worker perf probe + F11 offline", async () => {
     await app.scenario("Luxembourg-Ville · été, nuit, hiver (LU-8) & hors-ligne (F11)");
-    app.steps(["été jour + sonde perf", "nuit", "hiver LU-8 (ortho_2025_winter)", "F11 hors-ligne"]);
+    app.steps([
+      "été jour + sonde perf (témoin positif)",
+      "nuit",
+      "hiver LU-8 (forêt été vs hiver)",
+      "F11 hors-ligne réel (zone + CDP offline)",
+    ]);
 
-    await app.step("été jour + sonde perf");
+    await app.step("été jour + sonde perf (témoin positif)");
+    // Rule 3 positive witness: inject a 105 ms synchronous busy-wait in a real browser macrotask (setTimeout) and verify
+    // PerformanceObserver("longtask") detects it (>= 80 ms)
+    const witness = await app.js<{ supported: boolean; longTasks: number; maxLongTask: number }>(`(async () => {
+      const supported = typeof PerformanceObserver !== "undefined" && (PerformanceObserver.supportedEntryTypes ?? []).includes("longtask");
+      window.__longTasks = [];
+      await new Promise((r) => setTimeout(() => {
+        const t0 = performance.now();
+        while (performance.now() - t0 < 105) {}
+        r(1);
+      }, 10));
+      await new Promise((r) => setTimeout(r, 120));
+      const lt = window.__longTasks ?? [];
+      return { supported, longTasks: lt.length, maxLongTask: lt.length ? Math.max(...lt) : 0 };
+    })()`);
+    console.log("  LU-F longtask probe positive witness (105 ms macrotask):", JSON.stringify(witness));
+    expect(witness.supported).toBe(true);
+    expect(witness.longTasks).toBeGreaterThanOrEqual(1);
+    expect(witness.maxLongTask).toBeGreaterThanOrEqual(80);
+
     await app.js(`(() => { __bh.game.setDate("2026-07-10T10:30:00Z"); return 1; })()`);
     await app.js(
       `(() => { __bh.freeze(false); __bh.game.flyAt(49.604, 6.122, 420, 40, 120); __bh.settings.shipMount = "chase"; return 1; })()`,
     );
     await app.waitFor(`__bh.renderer.earthTiles.nationalAt === "lux"`, 30_000);
     await app.js(`(__bh.freeze(true), 1)`);
-    await waitLoaded("old-town-day", 60_000);
+    await waitLoaded("old-town-day", 120_000);
     await app.waitFor(`__bh.renderer.earthTiles.finest >= 16 && __bh.renderer.earthTiles.orthoFinest >= 16`, 45_000);
 
     // Measure 60 real rAF frames + long tasks (> 50 ms) over Luxembourg-Ville (review #3)
@@ -176,47 +241,159 @@ describe.skipIf(!E2E)("Luxembourg AAA (LU-F + LU-8 winter + F11 offline + perf)"
     expect(probe.slopeMax).toBeGreaterThan(0.35);
 
     await snap("luf-luxembourg-ville-day.png");
+
+    // Old Town close-up: Cathédrale Notre-Dame + Palais grand-ducal (Blocker #3 pitched slate roofs)
+    await app.js(
+      `(() => { __bh.freeze(false); __bh.game.flyAt(49.6085, 6.1300, 220, 22, 100); __bh.settings.shipMount = "chase"; return 1; })()`,
+    );
+    await app.js(`(__bh.freeze(true), 1)`);
+    await waitLoaded("old-town-roofs", 60_000);
+    await snap("luf-oldtown-roofs.png");
     await app.stepDone(`p50=${perf.p50}ms p95=${perf.p95}ms LT=${perf.longTasks}`);
 
     await app.step("nuit");
-    await app.js(`(() => { __bh.game.setDate("2026-07-10T22:30:00Z"); __bh.refresh(); return 1; })()`);
+    await app.js(
+      `(() => { __bh.freeze(false); __bh.game.flyAt(49.604, 6.122, 420, 40, 120); __bh.game.setDate("2026-07-10T22:30:00Z"); __bh.refresh(); return 1; })()`,
+    );
+    await app.js(`(__bh.freeze(true), 1)`);
+    await waitLoaded("old-town-night", 60_000);
     await snap("luf-luxembourg-ville-night.png");
     await app.stepDone("nuit capturée");
 
-    // LU-8 (review #6): winter switch MUST fetch ortho_2025_winter URLs and finish loading before capture
-    await app.step("hiver LU-8 (ortho_2025_winter)");
+    // LU-8 (point #6): exact same frozen forest view in summer vs winter — verify ortho_2025_winter publication + pixel colour shift
+    await app.step("hiver LU-8 (forêt été vs hiver)");
+    await app.js(
+      `(() => { __bh.game.setDate("2026-07-10T10:30:00Z"); __bh.freeze(false); __bh.game.flyAt(${FOREST.lat}, ${FOREST.lon}, 350, 25, 110); __bh.settings.shipMount = "chase"; return 1; })()`,
+    );
+    await app.js(`(__bh.freeze(true), 1)`);
+    await waitLoaded("forest-summer", 60_000);
+    await app.waitFor(`__bh.renderer.earthTiles.orthoFinest >= 16 && __bh.renderer.earthTiles.orthoPending === 0`, 45_000);
+    await snap("lu-8-forest-summer.png");
+    const summerRgb = meanRgbRegion(`${SHOTS}/lu-8-forest-summer.png`);
+
     await app.js(`(() => { window.__winterUrls = []; __bh.game.setDate("2026-01-15T10:30:00Z"); __bh.refresh(); return 1; })()`);
     await app.waitFor(`(window.__winterUrls?.length ?? 0) > 0`, 30_000);
-    await waitLoaded("old-town-winter", 60_000);
+    await waitLoaded("forest-winter", 60_000);
     await app.waitFor(`__bh.renderer.earthTiles.orthoFinest >= 16 && __bh.renderer.earthTiles.orthoPending === 0`, 45_000);
     const winterCount = await app.js<number>(`window.__winterUrls.length`);
-    console.log(`  LU-8 winter ortho_2025_winter fetches: ${winterCount}`);
+    await snap("lu-8-forest-winter.png");
+    const winterRgb = meanRgbRegion(`${SHOTS}/lu-8-forest-winter.png`);
+    const deltaRgb = Math.hypot(winterRgb.r - summerRgb.r, winterRgb.g - summerRgb.g, winterRgb.b - summerRgb.b);
+    console.log(
+      `  LU-8 forest (${winterCount} ortho_2025_winter fetches): summer=${JSON.stringify(summerRgb)}, winter=${JSON.stringify(winterRgb)}, ΔRGB=${deltaRgb.toFixed(1)}`,
+    );
     expect(winterCount).toBeGreaterThan(0);
-    await snap("luf-luxembourg-ville-winter.png");
-    await app.stepDone(`${winterCount} tuiles ortho_2025_winter`);
+    expect(deltaRgb).toBeGreaterThan(4.0);
+    expect(winterRgb.greenExcess).toBeLessThan(summerRgb.greenExcess);
+    await app.stepDone(`${winterCount} tuiles, ΔG=${(winterRgb.greenExcess - summerRgb.greenExcess).toFixed(1)}`);
 
-    // F11: offline held-zone mode over Luxembourg-Ville (summer-only policy, 0 failed tiles, 0 runtime exceptions)
-    await app.step("F11 hors-ligne");
-    await app.js(`(() => {
-      __bh.game.setDate("2026-07-10T10:30:00Z");
-      __bh.renderer.earthTiles.held = () => ({ reliefZ1: 17, orthoZ1: 18 });
-      __bh.refresh();
-      return 1;
-    })()`);
-    await app.settled(20_000);
-    const offlineState = await app.js<{ finest: number; orthoFinest: number; failed: number; oldTownMsl: number }>(`(() => ({
-      finest: __bh.renderer.earthTiles.finest,
-      orthoFinest: __bh.renderer.earthTiles.orthoFinest,
-      failed: __bh.renderer.earthTiles.failed ?? 0,
-      oldTownMsl: +(__bh.sys.groundAt(${OLD_TOWN.lat}, ${OLD_TOWN.lon}) - __bh.sys.geoid(${OLD_TOWN.lat}, ${OLD_TOWN.lon})).toFixed(1),
-    }))()`);
-    console.log("  F11 offline held state:", JSON.stringify(offlineState));
-    expect(offlineState.failed).toBe(0);
-    expect(offlineState.oldTownMsl).toBeGreaterThan(220);
-    await app.js(`(__bh.renderer.earthTiles.held = null, 1)`);
-    await app.stepDone("F11 OK, 0 échec");
+    // Blocker #4 (F11): real small Luxembourg-Ville offline zone download + CDP offline cut (page & SW) + reload + x-kerr-zone verification
+    await app.step("F11 hors-ligne réel (zone + CDP offline)");
+    await app.js(
+      `(() => { __bh.game.setDate("2026-07-10T10:30:00Z"); Object.assign(__bh.settings, { detailReach: "normal", earthSurface: "off", earthScenery: "low" }); return 1; })()`,
+    );
+    // Clean any leftover test zone
+    await app.js(
+      `(async () => { for (const z of await __bh.pwa.zones.list()) if (z.name === ${JSON.stringify(LUX_ZONE.name)}) await __bh.pwa.zones.remove(z.id); return 1; })()`,
+    );
+    const zoneId = await app.js<string | null>(`__bh.pwa.zones.add(${JSON.stringify(LUX_ZONE)})`);
+    expect(zoneId).toBeTruthy();
+    try {
+      const dlStart = Date.now();
+      for (let k = 0; ; k++) {
+        const z = await app.js<{ state: string; cursor: number; total: number; done: number; failed: number; bytes: number } | null>(
+          `(async () => { const z = (await __bh.pwa.zones.list()).find((z) => z.id === ${JSON.stringify(zoneId)}); return z && { state: z.state, cursor: z.cursor, total: z.total, done: z.done, failed: z.failed, bytes: z.bytes }; })()`,
+        );
+        if (z && (z.state === "ready" || (z.state === "paused" && z.cursor >= z.total))) {
+          console.log(`  F11 zone ready in ${((Date.now() - dlStart) / 1000).toFixed(1)} s:`, JSON.stringify(z));
+          expect(z.failed).toBe(0);
+          break;
+        }
+        if (Date.now() - dlStart > 180_000) throw new Error(`F11 zone download timeout: ${JSON.stringify(z)}`);
+        if (k % 5 === 0) console.log(`  F11 downloading [${((Date.now() - dlStart) / 1000).toFixed(0)} s]:`, JSON.stringify(z));
+        await Bun.sleep(2000);
+      }
+
+      // Clear automatic LRU tile cache so ONLY the downloaded offline zone can answer
+      await app.js(`__bh.pwa.clearTiles()`);
+      await app.cdp.send("Page.addScriptToEvaluateOnNewDocument", {
+        source: `(() => {
+          const hosts = ["s3.amazonaws.com", "gibs.earthdata.nasa.gov", "tiles.maps.eox.at", "wmts.geoportail.lu", "3dtiles.geoportail.lu", "samlepirate.org", "/data/lux/"];
+          const f = window.fetch.bind(window);
+          window.__f11 = { zone: 0, other: 0, failed: 0, others: [] };
+          window.fetch = async (input, init) => {
+            const url = String(input instanceof Request ? input.url : input);
+            const tracked = hosts.some((h) => url.includes(h));
+            try {
+              const r = await f(input, init);
+              if (tracked) {
+                if (r.headers.get("x-kerr-zone") === "1") window.__f11.zone++;
+                else {
+                  window.__f11.other++;
+                  if (window.__f11.others.length < 10) window.__f11.others.push(r.status + " " + url.slice(0, 180));
+                }
+              }
+              return r;
+            } catch (e) {
+              if (tracked) {
+                window.__f11.failed++;
+                if (window.__f11.others.length < 10) window.__f11.others.push("failed " + url.slice(0, 180));
+              }
+              throw e;
+            }
+          };
+        })()`,
+      });
+
+      // Cut network for BOTH page and Service Worker, then reload
+      await app.offline(true);
+      await app.load("scene=game:artemis");
+      await app.offline(true);
+      await app.js(
+        `(() => { __bh.settings.vessel = "f35"; Object.assign(__bh.settings, { traffic: false, weather: "fair", earthClouds: 0, dof: false, earthPipeline: "raster", earthOrtho: true, earthIgnRelief: true, detailReach: "normal", earthSurface: "off", earthScenery: "low", f35AutoProtect: false }); return 1; })()`,
+      );
+      await app.waitFor(`__bh.fleet.active === "f35"`, 60_000);
+      // Wait for Artemis's out-of-zone startup fetches to finish failing before jumping into the downloaded Luxembourg zone,
+      // then reset the counter (same pattern as zones-scenery.e2e.test.ts)
+      await app.waitFor(`__bh.renderer.earthTiles.pending === 0 && __bh.renderer.earthTiles.orthoPending === 0`, 15_000).catch(() => {});
+      await app.js(`(() => { window.__f11 = { zone: 0, other: 0, failed: 0, others: [] }; return 1; })()`);
+      await app.js(
+        `(() => { __bh.game.setDate("2026-07-10T10:30:00Z"); __bh.freeze(false); __bh.game.flyAt(49.6085, 6.1300, 260, 22, 100); __bh.settings.shipMount = "chase"; return 1; })()`,
+      );
+      await app.waitFor(`__bh.renderer.earthTiles.nationalAt === "lux"`, 30_000);
+      await app.js(`(__bh.freeze(true), 1)`);
+      await app
+        .waitFor(`__bh.renderer.earthTiles.pending === 0 && __bh.renderer.earthTiles.orthoPending === 0`, 30_000)
+        .catch(() => {});
+      await app.waitFor(`__bh.renderer.earthTiles.orthoPending === 0 && __bh.renderer.earthTiles.finest >= 15`, 30_000);
+      await app.settled(20_000);
+      await snap("luf-luxembourg-ville-offline.png");
+
+      const f11 = await app.js<{
+        zone: number;
+        other: number;
+        failed: number;
+        others: string[];
+        oldTownMsl: number;
+        finest: number;
+        orthoFinest: number;
+      }>(`(() => ({
+        ...window.__f11,
+        oldTownMsl: +(__bh.sys.groundAt(${OLD_TOWN.lat}, ${OLD_TOWN.lon}) - __bh.sys.geoid(${OLD_TOWN.lat}, ${OLD_TOWN.lon})).toFixed(1),
+        finest: __bh.renderer.earthTiles.finest,
+        orthoFinest: __bh.renderer.earthTiles.orthoFinest,
+      }))()`);
+      console.log("  F11 real offline result:", JSON.stringify(f11));
+      expect(f11.zone).toBeGreaterThan(0);
+      expect(f11.failed).toBe(0);
+      expect(f11.oldTownMsl).toBeGreaterThan(220);
+      await app.stepDone(`F11 réel OK (${f11.zone} x-kerr-zone, 0 échec)`);
+    } finally {
+      await app.offline(false).catch(() => {});
+      if (zoneId) await app.js(`__bh.pwa.zones.remove(${JSON.stringify(zoneId)})`).catch(() => {});
+    }
 
     if (pageExceptions.length) console.log("  LU-F exceptions:", pageExceptions);
     expect(pageExceptions.length).toBe(0);
-  }, 300_000);
+  }, 420_000);
 });

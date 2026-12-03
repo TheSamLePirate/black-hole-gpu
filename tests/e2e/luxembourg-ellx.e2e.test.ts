@@ -1,8 +1,22 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { mkdirSync } from "node:fs";
+import { mkdirSync, readFileSync } from "node:fs";
 import { type IlsRunway, onRunway } from "../../src/game/ils";
 import { App, E2E, stopServer } from "./lib/app";
 import { placeLow } from "./lib/place";
+import { readPng } from "./lib/png";
+
+/** Point #8 witness: count neon-magenta NaN/bloom pixels (R > 120, B > 100, G < 30). */
+function countMagentaPixels(pngPath: string): number {
+  const { width, height, channels, data } = readPng(readFileSync(pngPath));
+  let n = 0;
+  for (let i = 0; i < width * height * channels; i += channels) {
+    const r = data[i]!;
+    const g = data[i + 1]!;
+    const b = data[i + 2]!;
+    if (r > 120 && b > 100 && g < 30) n++;
+  }
+  return n;
+}
 
 // PLAN-LUXEMBOURG-AAA — ELLX (Luxembourg – Findel International Airport) AAA verification (review #10, E2E-VOLS rule 13):
 //  1. Airport View from Title Screen card (`title-act-airport-ELLX`):
@@ -224,20 +238,48 @@ describe.skipIf(!E2E)("ELLX (Luxembourg – Findel) AAA: Airport View & A320 ILS
     await app.stepDone(`z${probe.finest}/${probe.orthoFinest}, ${probe.buildings} bât., 60×4000 m`);
 
     await app.step("plans jour & crépuscule");
-    const shootMode = async (mode: string, file: string) => {
+    const measureCadence = async (label: string) => {
+      await app.waitFor(`__bh.renderer.earthTiles.pending === 0 && __bh.renderer.earthTiles.orthoPending === 0`, 30_000).catch(() => {});
+      await app.settled(15_000);
+      const perf = await app.js<{ p50: number; p95: number; mean: number }>(`(async () => {
+        const dts = [];
+        let prev = performance.now();
+        for (let i = 0; i < 60; i++) {
+          await new Promise((r) => requestAnimationFrame(r));
+          const now = performance.now();
+          dts.push(now - prev);
+          prev = now;
+        }
+        dts.sort((a, b) => a - b);
+        const mean = dts.reduce((a, b) => a + b, 0) / dts.length;
+        return {
+          p50: +dts[Math.floor(dts.length * 0.5)].toFixed(1),
+          p95: +dts[Math.floor(dts.length * 0.95)].toFixed(1),
+          mean: +mean.toFixed(1),
+        };
+      })()`);
+      console.log(`  ELLX Airport View settled cadence (${label}):`, JSON.stringify(perf));
+      return perf;
+    };
+    const shootMode = async (mode: string, file: string, measure = false) => {
       await app.js(`(__bh.airport.mode(${JSON.stringify(mode)}), true)`);
       await app.waitFor(`__bh.airport.state()?.mode === ${JSON.stringify(mode)}`, 10_000);
       await app.settled(20_000);
-      await app.shot(`${SHOTS}/${file}`);
+      if (measure) await measureCadence(mode);
+      const outPath = `${SHOTS}/${file}`;
+      await app.shot(outPath);
+      const magenta = countMagentaPixels(outPath);
+      if (magenta > 0) console.log(`  [POINT #8] ${file}: ${magenta} neon-magenta pixels detected`);
+      expect(magenta).toBe(0);
     };
-    await shootMode("establishing", "ellx-av-establishing.png");
+    await shootMode("establishing", "ellx-av-establishing.png", true);
     await shootMode("tower", "ellx-av-tower.png");
     await shootMode("threshold", "ellx-av-threshold.png");
-    await shootMode("apron", "ellx-av-apron.png");
+    await shootMode("apron", "ellx-av-apron.png", true);
 
     await app.js(`(() => { __bh.game.setDate("2026-07-10T20:25:00Z"); __bh.refresh(); return true; })()`);
     await shootMode("establishing", "ellx-av-dusk.png");
-    await app.stepDone("5 plans capturés");
+    await app.stepDone("5 plans capturés (0 magenta)");
 
     await app.step("sortie");
     await app.click("[data-testid=airport-ui-quit]");
