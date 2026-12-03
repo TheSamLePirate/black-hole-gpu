@@ -30,7 +30,7 @@ function parseGpkgPoint(blob: Uint8Array): [number, number] | null {
 function classifyKind(raw: unknown, h: number): LuxTreeRecord["kind"] {
   if (h < 4) return "shrub";
   const s = String(raw ?? "").toLowerCase();
-  if (s.includes("conif") || s.includes("resineux") || s.includes("résineux") || s === "2") return "conifer";
+  if (s.includes("conif") || s.includes("evergreen") || s.includes("resineux") || s.includes("résineux") || s === "2") return "conifer";
   return "broadleaf";
 }
 
@@ -77,14 +77,25 @@ function main() {
     const hCol = cols.find((c) => /^(tree_height|height|h_tree|z_max|hauteur)$/i.test(c)) ?? cols.find((c) => /height/i.test(c));
     const tCol = cols.find((c) => /^(tree_type|type|species|classe|class)$/i.test(c)) ?? cols.find((c) => /type/i.test(c));
     if (!hCol) throw new Error(`No height column in ${tbl.table_name} (cols: ${cols.join(", ")})`);
-    const sel = `"${tbl.column_name}" AS geom, "${hCol}" AS h${tCol ? `, "${tCol}" AS tp` : ", NULL AS tp"}`;
+    const hasLurefCols = cols.includes("luref_x") && cols.includes("luref_y");
+    const sel = hasLurefCols
+      ? `luref_x AS lx, luref_y AS ly, "${hCol}" AS h${tCol ? `, "${tCol}" AS tp` : ", NULL AS tp"}`
+      : `"${tbl.column_name}" AS geom, "${hCol}" AS h${tCol ? `, "${tCol}" AS tp` : ", NULL AS tp"}`;
     const stmt = db.query(`SELECT ${sel} FROM "${tbl.table_name}"`);
     let rows = 0;
-    for (const r of stmt.iterate() as Iterable<{ geom: Uint8Array; h: number; tp: unknown }>) {
+    for (const r of stmt.iterate() as Iterable<{ geom?: Uint8Array; lx?: unknown; ly?: unknown; h: unknown; tp: unknown }>) {
       rows++;
-      const pt = parseGpkgPoint(r.geom);
-      if (!pt) continue;
-      const [lat, lon] = tbl.srs_id === 2169 ? lurefToWgs84(pt[0], pt[1]) : [pt[1], pt[0]];
+      let lat: number, lon: number;
+      if (hasLurefCols) {
+        const ex = Number(r.lx);
+        const ny = Number(r.ly);
+        if (!Number.isFinite(ex) || !Number.isFinite(ny)) continue;
+        [lat, lon] = lurefToWgs84(ex, ny);
+      } else {
+        const pt = r.geom ? parseGpkgPoint(r.geom) : null;
+        if (!pt) continue;
+        [lat, lon] = tbl.srs_id === 2169 ? lurefToWgs84(pt[0], pt[1]) : [pt[1], pt[0]];
+      }
       const h = Number(r.h);
       if (!Number.isFinite(h) || h < 1.5) continue;
       addTree(lat, lon, h, classifyKind(r.tp, h));
