@@ -205,7 +205,7 @@ export interface BhContext {
   /** the loop's film hold (main.ts): on, a frame drawn only while n > 0 (__bh.film) */
   filmHold: { on: boolean; n: number; dt: number };
   /** the free camera set at a place as a cut (__bh.film.eye): height over the ellipsoid [m], heading and pitch [°], field [°] */
-  filmEye(lat: number, lon: number, hM: number, heading: number, pitch: number, fov?: number, roll?: number): boolean;
+  filmEye(lat: number, lon: number, hM: number, heading: number, pitch: number, fov?: number, roll?: number, body?: string): boolean;
   /** the craft a film can follow beyond the pilot's (main.ts: the traffic, the ships, the wingmen, a fight's aircraft and missiles):
    *  their places, velocities [m/s] and axes in ECEF metres, at the simulation's step */
   filmSubjects(): Map<
@@ -721,6 +721,12 @@ export function installBh(c: BhContext) {
           vel?: [number, number, number],
         ) => setHomePose(settings, X, fwd, up, vel),
         homePosition: () => homePosition(settings),
+        /** (PV5) one of our bodies' figure: its equatorial radius [m] and flattening — the ellipsoid its latitudes, longitudes and
+         *  heights are taken over (WGS84 for the Earth); null for an unknown id */
+        figure: (id: string) => {
+          const b = solarBody(id);
+          return b ? { a: b.radius * M_METRES, f: flatteningOf(id) } : null;
+        },
         /** the subsolar point of one of our bodies now (the view's time): [latitude, east longitude] on its own axes [°] */
         subsolar: (id: string) => {
           const t = camera.viewController().viewTime();
@@ -835,7 +841,11 @@ export function installBh(c: BhContext) {
           // (a tile whose load failed is no longer « pending » — offline, one missing from a zone — but drawn from its parent: missing)
           if (t.standIns > 0) why.push(`${t.standIns} tiles failed, drawn from their parent's`);
           const s = renderer.earthScenery?.stats?.() as { status?: string; quick?: boolean } | undefined;
-          if (s && (s.status !== "ready" || s.quick)) why.push(`near scene ${s.status}${s.quick ? " (quick)" : ""}`);
+          // (no near scene wanted here — over 12 km, off the Earth, past 84°, off —: nothing to wait for; a promo film's eye in space
+          // waited 120 s at its first frame for « near scene altitude », PV5, 3 Dec 2026)
+          const none = ["altitude", "away-from-earth", "polar-limit", "off", "unsupported-storage-limit"];
+          if (s && !none.includes(String(s.status)) && (s.status !== "ready" || s.quick))
+            why.push(`near scene ${s.status}${s.quick ? " (quick)" : ""}`);
           if (renderer.earthScenery?.pending) why.push(`near scene pending: ${renderer.earthScenery.pendingWhy()}`);
           const p = cellPool().stats();
           if (p.queued || p.running || p.beyond) why.push(`cells: ${p.queued} queued, ${p.running} running, ${p.beyond} past the bound`);
@@ -1315,9 +1325,10 @@ export function installBh(c: BhContext) {
           return btoa(s);
         },
         /** The free camera set at a place as a cut, each frame if wanted (the director's orbits and framings — PV1, PV2): latitude,
-         *  longitude [°, WGS84], height over the ellipsoid [m], heading and pitch [°], field [°] */
-        eye: (lat: number, lon: number, hM: number, heading: number, pitch: number, fov?: number, roll = 0) =>
-          c.filmEye(lat, lon, hM, heading, pitch, fov, roll),
+         *  longitude [°, WGS84], height over the ellipsoid [m], heading and pitch [°], field [°], roll [°]; `body` (PV5) another of ours —
+         *  its own axes, `hM` over its figure */
+        eye: (lat: number, lon: number, hM: number, heading: number, pitch: number, fov?: number, roll = 0, body = "earth") =>
+          c.filmEye(lat, lon, hM, heading, pitch, fov, roll, body),
         /** A film's subject (PV4: the director's shots about any craft): `self` the pilot's, `wing:<k>`, `cbt:<id>`, `msl:<id>`,
          *  `trf:`/`ais:` …, or `msl:last` the newest missile in flight, `cbt:first` the fight's first aircraft alive — its id, place,
          *  velocity [m/s], axes (ECEF metres), length [m]; null: none such now */

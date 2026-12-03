@@ -4,7 +4,20 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { deflateSync } from "node:zlib";
 import { geodeticToCart, WGS84_A, WGS84_F } from "../src/system/ellipsoid";
-import { chaseEye, Director, flybyEye, lensFor, lookFrom, MOVE_SPAN, moveSpan, rollFor, shakeAt, trackEye } from "./e2e/lib/director";
+import {
+  chaseEye,
+  Director,
+  flybyEye,
+  lensFor,
+  lookFrom,
+  MOVE_SPAN,
+  moveSpan,
+  newWhy,
+  rollFor,
+  shakeAt,
+  trackEye,
+  whyKeys,
+} from "./e2e/lib/director";
 
 // The e2e director's promo mode (docs/PLAN-VIDEOS-PROMO.md PV0 — Sam, 2 Dec 2026: « voir le jeu en 24 fps et donc la vidéo en 24 fps »):
 // a film captured frame by frame on its own clock — each frame one step of 1/24 s, that step's frame alone captured, the scene's data
@@ -433,3 +446,39 @@ test("PV6: PROMO_FPS=game — the game's rate measured over frames drawn back to
   expect(cuts.render.asked.fps).toBe("game");
   expect(cuts.render.measured.fps).toBe(60);
 }, 60_000);
+
+test("a free camera's path (PV5): through its keys, its height on a log scale, longitudes the short way round", async () => {
+  const { pathAt } = await import("./e2e/lib/director");
+  const keys = [
+    { u: 0, at: { lat: 30, lon: 170, h: 2e7 }, look: { lat: 40, lon: -74, h: 0 }, fov: 40 },
+    { u: 0.5, at: { lat: 40, lon: -175, h: 2e5 }, look: { lat: 40.7, lon: -74, h: 300 }, fov: 30 },
+    { u: 1, at: { lat: 40.7, lon: -74.1, h: 2e3 }, look: { lat: 40.71, lon: -74.0, h: 300 }, fov: 25 },
+  ];
+  const a = pathAt(keys, 0),
+    m = pathAt(keys, 0.5),
+    b = pathAt(keys, 1);
+  expect(a.at.h).toBeCloseTo(2e7, -2);
+  expect(m.at.h).toBeCloseTo(2e5, -1);
+  expect(b.at.h).toBeCloseTo(2e3, 0);
+  expect((((m.at.lon % 360) + 540) % 360) - 180).toBeCloseTo(-175, 6);
+  // (between 170° and -175°: across the antimeridian, not back over 0°)
+  const q = pathAt(keys, 0.25).at.lon;
+  expect(q > 170 || q < -170).toBe(true);
+  // (a quarter of the way down from 20 000 km to 200 km: ~2 000 km on the log scale, not 10 000)
+  expect(pathAt(keys, 0.25).at.h).toBeLessThan(5e6);
+  expect(b.fov).toBeCloseTo(25, 6);
+  expect(b.look!.h).toBeCloseTo(300, 6);
+});
+
+test("a frame's data wait (PV5): the reasons given up on compared without their numbers, each alone — a new kind waits the full cap again", () => {
+  const a = ["tiles 17 + orthophotos 0 pending", "near scene pending: building a full scene (cover, 3.1 s)"];
+  const b = ["near scene pending: building a full scene (cover, 63.5 s)", "tiles 2 + orthophotos 0 pending"];
+  expect(whyKeys(a)).toEqual(["tiles # + orthophotos # pending", "near scene pending: building a full scene (cover, # s)"]);
+  const gaveUp = whyKeys(a).join("\n");
+  // (the same kinds, other numbers, another order; one of them alone: nothing new)
+  expect(newWhy(gaveUp, b)).toBe(false);
+  expect(newWhy(gaveUp, ["tiles 9 + orthophotos 1 pending"])).toBe(false);
+  // (a kind not given up on yet: new)
+  expect(newWhy(gaveUp, ["near scene degraded"])).toBe(true);
+  expect(newWhy(gaveUp, [...b, "cells: 81 queued, 3 running, 0 past the bound"])).toBe(true);
+});

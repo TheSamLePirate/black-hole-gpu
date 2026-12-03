@@ -3,6 +3,20 @@
 Problèmes constatés, pas encore réglés. Chaque entrée : la date (UTC), ce qui est mesuré ou observé et sa source, la cause
 connue ou supposée, la piste. Une entrée réglée est barrée avec le commit qui la règle, pas effacée.
 
+## La Terre vue de 5 000 à 10 000 km : un disque aux côtés plats, presque carré (relevé le 3 décembre 2026, e2e `promo-earth` run 2, kerr-mini)
+
+**Référence : `TERRE-FACETTES`.** Dans la descente du film « Terre » (PV5), la planète entière est ronde à 22 000 km (image 1). Plus
+bas, vers 5 000 à 10 000 km (image 30 sur 288, raster, 720p, chaque pixel, échelle 1), son contour se fait **anguleux** : des côtés
+presque droits reliés par des coins arrondis. Près du sol l'image est juste (New York, Golden Gate, Fuji).
+
+![Image 30 du film « Terre » : le disque terrestre aux côtés plats](progress/promo/pv5-terre-facettes.jpg)
+
+*kerr-mini, 3 déc. 2026, job 20261203-164722, arbre non commité au-dessus de 17f3b6a0. Caméra libre seule (`film.eye`), Artemis caché
+en orbite basse.*
+
+Cause **supposée, non vérifiée** : le maillage raster de la Terre de loin, peu de tuiles grossières, dont le bord dessine un polygone ;
+ou l'horizon du raster. Piste : la même vue en `earthPipeline` tracé contre raster, le contour des tuiles affiché (`debug`).
+
 ## Bâtiments émissifs : certains bâtiments, par moments, brillent en magenta, vert ou bleu (relevé par Sam le 3 décembre 2026, au Luxembourg et ailleurs ; capturé par l'e2e `luxembourg-ellx`, ce Mac)
 
 **Référence : `BAT-EMISSIF`.** Sam le voit en jeu, au Luxembourg comme ailleurs : des bâtiments isolés, pas toujours les mêmes,

@@ -18,16 +18,57 @@ import { promoDir, promoLabel, promoRender } from "./lib/promo-settings";
 //   7. a tracking shot on the rollout.
 // Done when: down on the runway on film, nothing lost or paused, no data given up, the sound as long as the film. Duration: ~10 min
 // (kerr-mini).
+// `PROMO_FIELD=KLAX` (PV5 film 3 — Sam, 3 Dec 2026: « voler un vrai A320 (c'est trop réel !!), mais c'est trop cool d'atterrir à KLAX
+// (temps clair) »): the same landing on Los Angeles's 24R, in clear weather at a July evening's golden hour, the Sun ahead on the
+// final from the east over Inglewood — begun 3 km out, the cockpit held longer (its screens, the city ahead), the passenger's window over
+// the city, the touch from the grass.
 
 const R = promoRender();
 const SIZE = { width: R.width, height: R.height, scale: R.scale };
-const DIR = promoDir("airliner");
-mkdirSync(DIR, { recursive: true });
-const FIELD = "LFMN";
-/** where the film begins: this far from the threshold on the final [m] */
-const START_M = 2100;
 
-describe.skipIf(!E2E)("the airliner clip — an A320 landing at Nice", () => {
+/** a field's landing: its runway end (the prefix of its id), its date, a place near it where its runways' list loads, how far out the
+ *  film begins on the final [m], the touchdown camera's place (past the threshold, left of the axis [m]), the shots' holds before it */
+interface Field {
+  end: string;
+  utc: string;
+  near: [number, number];
+  startM: number;
+  tz: [number, number];
+  holds: { flyby: number; passenger: number; cockpit: number; chase: number };
+  clouds: number;
+  name: string;
+}
+const FIELDS: Record<string, Field> = {
+  LFMN: {
+    end: "04",
+    utc: "2026-07-10T18:25:00Z",
+    near: [43.62, 7.27],
+    startM: 2100,
+    tz: [420, 95],
+    holds: { flyby: 6, passenger: 5, cockpit: 6, chase: 5 },
+    clouds: 0,
+    name: "Nice",
+  },
+  KLAX: {
+    end: "24R",
+    utc: "2026-07-11T02:20:00Z",
+    near: [33.95, -118.33],
+    startM: 3000,
+    tz: [430, 110],
+    holds: { flyby: 7, passenger: 7, cockpit: 11, chase: 6 },
+    clouds: 0,
+    name: "Los Angeles",
+  },
+};
+const FIELD = process.env.PROMO_FIELD ?? "LFMN";
+const F = FIELDS[FIELD];
+if (!F) throw new Error(`PROMO_FIELD: ${FIELD} — one of ${Object.keys(FIELDS).join(", ")}`);
+/** where the film begins: this far from the threshold on the final [m] */
+const START_M = F.startM;
+const DIR = promoDir(FIELD === "LFMN" ? "airliner" : `airliner-${FIELD.toLowerCase()}`);
+mkdirSync(DIR, { recursive: true });
+
+describe.skipIf(!E2E)(`the airliner clip — an A320 landing at ${F.name}`, () => {
   let app: App;
   beforeAll(async () => {
     app = await App.boot({ width: SIZE.width, height: SIZE.height, hash: "scene=game:artemis", tiles: true });
@@ -39,23 +80,25 @@ describe.skipIf(!E2E)("the airliner clip — an A320 landing at Nice", () => {
   });
 
   test("the final over the bay, the touch, the rollout", async () => {
-    await app.scenario(`Vidéo promo · PV4-6b · A320 en courte finale à Nice, ${promoLabel(R)}`);
+    await app.scenario(
+      `Vidéo promo · ${FIELD === "LFMN" ? "PV4-6b" : "PV5-3"} · A320 en courte finale à ${F.name} (${FIELD} ${F.end}), ${promoLabel(R)}`,
+    );
     app.steps(["l'A320 placé, l'approche engagée", "l'approche jouée jusqu'à 2 km", "le film image par image", "le son et le bilan"]);
 
     await app.step("l'A320 placé, l'approche engagée");
     await app.js(
-      `(() => { Object.assign(__bh.settings, { vessel: "a320", flightMode: "plane", traffic: false, weather: "fair", wind: 0, earthClouds: 0, sound: true }); __bh.game.setDate("2026-07-10T18:25:00Z"); __bh.refresh(); return 1; })()`,
+      `(() => { Object.assign(__bh.settings, { vessel: "a320", flightMode: "plane", traffic: false, weather: "fair", wind: 0, earthClouds: ${F.clouds}, sound: true }); __bh.game.setDate(${JSON.stringify(F.utc)}); __bh.refresh(); return 1; })()`,
     );
     await app.waitFor(`__bh.fleet.active === "a320"`, 30_000);
     // (its runways' list loads with its tile, the craft near — run 1 asked at once: none yet; run 2 waited from wherever the game began:
     // nothing in 90 s. First put over the bay 6 km off, as approach-detail does)
-    await app.js(`(() => { __bh.game.flyAt(43.62, 7.27, 650, 45, 110); __bh.freeze(true); return 1; })()`);
+    await app.js(`(() => { __bh.game.flyAt(${F.near[0]}, ${F.near[1]}, 650, 45, 110); __bh.freeze(true); return 1; })()`);
     await app.waitProgress(`(__bh.camera.ilsRunways(${JSON.stringify(FIELD)})?.ends.length ?? 0) >= 2`, `${FIELD}'s runways`);
     const ends = await app.js<{ id: string; len: number }[]>(
       `__bh.camera.ilsRunways(${JSON.stringify(FIELD)})?.ends.map((e) => ({ id: e.id, len: e.len })) ?? []`,
     );
     console.log(`  ${FIELD}'s ends: ${JSON.stringify(ends)}`);
-    const end = ends.find((e) => e.id.startsWith("04"))?.id ?? ends[0]?.id;
+    const end = ends.find((e) => e.id.startsWith(F.end))?.id ?? ends[0]?.id;
     expect(end).toBeTruthy();
     const a = await app.js<{ crs: number; thr: { lat: number; lon: number } } | null>(
       `__bh.sys.approaches(${JSON.stringify(FIELD)}).then((l) => { const a = l.find((x) => x.rwy === ${JSON.stringify(end)}); return a ? { crs: a.crs, thr: a.thr } : null; })`,
@@ -112,12 +155,13 @@ describe.skipIf(!E2E)("the airliner clip — an A320 landing at Nice", () => {
     await app.step("le film image par image");
     const D = new Director(app, { filmDir: DIR, log: (t) => console.log(`  ${t}`) });
     await D.recordPromo({ ...R });
-    // (the camera on the grass beside the touchdown zone: 420 m past the threshold, 95 m left of the axis)
+    // (the camera on the grass beside the touchdown zone: 420 m past the threshold, 95 m left of the axis — the field's own)
     const Dg = Math.PI / 180;
     const h = thr.hdg * Dg;
+    const [along, side] = F.tz;
     const tz = {
-      lat: thr.lat + (420 * Math.cos(h) + 95 * Math.sin(h)) / 111_195,
-      lon: thr.lon + (420 * Math.sin(h) - 95 * Math.cos(h)) / (111_195 * Math.cos(thr.lat * Dg)),
+      lat: thr.lat + (along * Math.cos(h) + side * Math.sin(h)) / 111_195,
+      lon: thr.lon + (along * Math.sin(h) - side * Math.cos(h)) / (111_195 * Math.cos(thr.lat * Dg)),
     };
     await D.program([
       {
@@ -128,11 +172,18 @@ describe.skipIf(!E2E)("the airliner clip — an A320 landing at Nice", () => {
         ground: true,
         frame: 0.42,
         shake: 0.08,
-        hold: 6,
-        label: "over the bay, a long lens on the sea",
+        hold: F.holds.flyby,
+        label: "the final, a long lens from under its path",
       },
-      { kind: "own", mount: "passenger", hold: 5, label: "the passenger's window: the coast, the city" },
-      { kind: "cockpit", yaw: 0, pitch: [-9, -6], fov: [62, 56], hold: 6, label: "the cockpit: the screens, the runway ahead" },
+      { kind: "own", mount: "passenger", hold: F.holds.passenger, label: "the passenger's window: the coast, the city" },
+      {
+        kind: "cockpit",
+        yaw: 0,
+        pitch: [-9, -6],
+        fov: [62, 56],
+        hold: F.holds.cockpit,
+        label: "the cockpit: the screens, the runway ahead",
+      },
       {
         kind: "chase",
         back: 48,
@@ -142,7 +193,7 @@ describe.skipIf(!E2E)("the airliner clip — an A320 landing at Nice", () => {
         ahead: 200,
         fov: 50,
         shake: 0.2,
-        hold: 5,
+        hold: F.holds.chase,
         label: "chased from under: the gear, the flaps",
       },
       { kind: "tripod", lat: tz.lat, lon: tz.lon, h: 2, hold: 99, label: "the touch, from the grass" },

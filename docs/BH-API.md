@@ -79,6 +79,8 @@ __bh.film.tripod(37.81, -122.48, 3);        // the free camera's tower view kept
 __bh.film.eye(45.9, 6.84, 2550, 50, -8, 55); // the free camera set as a cut: lat, lon, height over the ellipsoid [m], heading, pitch, field [°]
                                             // (follow let go, no turn/momentum left: the director's orbits place it each frame)
 __bh.film.eye(45.9, 6.84, 2550, 50, -8, 55, 12); // … and a roll [°]: positive, the camera banked right (the horizon rises on the picture's right)
+__bh.film.eye(-20, 140, 9e6, 300, -40, 45, 0, "jupiter"); // … about another body (PV5): its latitude, longitude, height over its figure
+                                            //   (__bh.sys.figure), heading and pitch on its own local horizon
 __bh.film.subject("msl:last");              // a subject's pose, ECEF metres { id, p, v, fwd, up, len } — null when gone (PV4):
                                             //   "self" (the player's craft, v its velocity over the ground), "wing:<k>", "cbt:<id>" / "cbt:first" (the first live fighter
                                             //   or drone), "msl:<id>" / "msl:last" (the newest missile), "trf:", "ais:", "ejc:me",
@@ -2290,7 +2292,7 @@ says `{ count, buildings, bytes, failed, ms }`; a removal drops the cells no oth
 « All loaded before the flight » (Sam, 16 Nov 2026): whether the place can be flown with nothing more to fetch — the ground's tiles
 in (`earthTiles.pending`, `orthoPending` 0) and none failed (`standIns` 0: a tile whose load failed — offline, missing from a zone —
 is no longer pending but drawn from its parent's), the near scene complete (`earthScenery.stats().status` ready, not the quick one, nothing
-pending), the building cells' pool idle (nothing queued, running, nor waiting past its bound — `__bh.sys.cells.stats()`), and with
+pending — none wanted where it is, `altitude` over 12 km, `away-from-earth`, `polar-limit`, `off`: nothing to wait for, PV5 3 Dec 2026), the building cells' pool idle (nothing queued, running, nor waiting past its bound — `__bh.sys.cells.stats()`), and with
 the far layer on, its wanted cells all resident (`farBuildings().layer.missing`, when the layer says it). `why`: what is not yet, in
 words (the near scene pending with its reason — `earthScenery.pendingWhy()`: a scene being built, its step and kind; a new one wanted,
 the drawn one's kind, the next's, since when asked or its error; drawn under 600 ms ago —, PLAN-VIDEOS-PROMO PV4); `cells`: the pool's stats; `far`: the layer's. The J8-A e2e waits on it before the take-off.
@@ -2394,6 +2396,17 @@ Where the camera is over the body it is nearest, on our side, at `sim.time`: `la
 
 ```js
 const G = L ? null : __bh.sys.geodetic();   // tests/flight/scenarios/vertical.ts:49
+```
+
+### `__bh.sys.figure(id)` → `{ a, f } | null`
+
+(PLAN-VIDEOS-PROMO PV5, 3 Dec 2026) One of our bodies' figure: its equatorial radius `a` [m] and its flattening `f` — the ellipsoid
+over which its latitudes, longitudes and heights are taken (`bodyFixedOf`; WGS84 for the Earth, the giants' 1 bar ellipsoids, the
+other worlds spheres). Null for an unknown id. *Used in:* `tests/e2e/lib/director.ts` (a `path` shot about another body: the look's
+heading and pitch over that figure).
+
+```js
+__bh.sys.figure("jupiter");   // { a: 71492000, f: 0.0648… }
 ```
 
 ### `__bh.sys.subsolar(id)` → `[lat, lon]`

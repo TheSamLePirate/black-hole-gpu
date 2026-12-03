@@ -7,7 +7,7 @@
 > écrits (combat, porte-avions, formation, vol bas, cockpit, dogfight au canon, vallée de Chamonix et grue, piste, A320 en courte finale,
 > ponts, mission « Guerre Méditerranée », éditeur de missions) ; l'état de chacun dans le tableau de PV4. **PV6 (3 déc.)** avancé avant
 > PV5, à la demande de Sam : l'outil réglable (tous les réglages de rendu, HDR10, cadence du jeu), n'importe quel e2e filmé, le
-> lancement depuis le tableau de bord, le guide [VIDEOS-PROMO.md](VIDEOS-PROMO.md) ; état dans sa section. Prochain lot : PV5 (bande-annonce). Les e2e de l'outil tournent en
+> lancement depuis le tableau de bord, le guide [VIDEOS-PROMO.md](VIDEOS-PROMO.md) ; état dans sa section. **PV5 ouvert (3 déc.)** : les sept films demandés par Sam écrits (Terre entière, voler partout, A320 à KLAX, F-35 à plusieurs, système solaire, Ranger, Gargantua), le réalisateur étendu (plans `path` et `free`, autres astres, préréglages en plein film) ; état dans sa section. Les e2e de l'outil tournent en
 > 720p24, raster à 0,5 (décision de Sam) ; les vidéos livrées restent en 1080p24 à l'échelle 1. L'état de chaque lot est tenu ci-dessous et dans
 > [progress-to-destination.md](../progress-to-destination.md).
 
@@ -415,3 +415,57 @@ de Jupiter ».
 
 **Limites** : le film temps réel est SDR, sans son ; `PROMO_FPS=game` n'est mesuré qu'une fois ; le gain de vitesse de `veryfast` sur
 un long film n'est pas mesuré (3 s pour 24 s de 720p). Prochain : PV5, la bande-annonce (titres à demander à Sam).
+
+## PV5 — les sept films et la bande-annonce (ouvert le 3 décembre 2026)
+
+**Demande de Sam (3 déc.)** : « Le titre : KERR. Par : SamLePirate » ; sept films — « la Terre en entier (caméra depuis la vue totale de
+la planète vers des points d'intérêt : New York City skyline, SF bridge, mont Fuji… ; mouvements de caméra, temps accéléré pour
+certaines vues) », « vol casual partout dans le monde (magnifique) », « voler un vrai A320 (c'est trop réel !!), mais c'est trop cool
+d'atterrir à KLAX (temps clair) », « vol F-35 combat à plusieurs — war mode au max, voltiges, explosions, vitesse (truc de fou !!) »,
+« les planètes du système solaire : un film où on voyage dans le système solaire (vitesse relativiste activée) pour voir chaque planète
+de près (Lune, Jupiter, Saturne, Mars en vue super qualité) », « le vol spatial en navette (Ranger) : décollage, orbite, aller sur la
+Lune, atterrissage sur une piste », « le trou de ver et le système de Gargantua (des belles images avec le trou noir en fond, les
+animations magnifiques du trou noir de près) » ; « toutes les vidéos doivent être hyper cinématiques, montrer des images riches et
+magnifiques » ; « fais-les en 720p, qualité max partout » ; « pour les tests, ajoute l'attente des données ».
+
+**Décisions de Sam (3 déc.)** : sept films et une bande-annonce ; les cartons écrits par moi d'après ses mots, en fondu sur l'image ;
+720p, ratio de pixels 2, chaque pixel, 24 i/s, SDR et HDR10 ; les sons du jeu seulement. Les e2e de test attendent les données
+(`PROMO_WAIT=1`).
+
+| Film | Fichier | État |
+|---|---|---|
+| 1 · La Terre entière | `promo-earth` (nouveau) | **run 2 réussi** (kerr-mini, 12 s de test, 720p, chaque pixel, échelle 1, données attendues : 288 images, 352 ms l'image en médiane, 862 s d'attente des données, aucun écart de réglage ; planche `docs/progress/promo/pv5-earth-run2.jpg`) ; run 1 (16 s) arrêté à 4,5 s : image vide au départ, attente de 60 s par image (corrigés) ; défaut du jeu relevé : la Terre à côtés plats vue de 5 000–10 000 km (PROBLEMES `TERRE-FACETTES`) ; rendu final à faire |
+| 2 · Voler partout | `promo-world` (nouveau : Cervin, Grand Canyon, Fuji, Corcovado, Geirangerfjord, Na Pali) | écrit, non lancé |
+| 3 · A320 à KLAX | `promo-airliner` `PROMO_FIELD=KLAX` (24R, ciel clair, heure dorée) | écrit, non lancé |
+| 4 · F-35 à plusieurs | `promo-war` (nouveau : le 2 contre 2 de war-dogfight filmé image par image depuis la rencontre) ; les clips PV4 (formation, voltige, vol bas, dogfight, combat, mission) pour le montage | écrit, non lancé |
+| 5 · Le système solaire | `promo-planets` (nouveau : voyages relativistes du jeu, Lune, Mars, Jupiter, Saturne de près) | écrit, non lancé |
+| 6 · Le Ranger | `promo-ranger` (nouveau : cap Canaveral, orbite, Lune, Edwards) | écrit, non lancé |
+| 7 · Trou de ver et Gargantua | `promo-gargantua` (nouveau : neuf scènes du jeu, disque animé, caméra en mouvement) | écrit, non lancé |
+| Bande-annonce | montage des sept films, cartons « KERR » / « par SamLePirate » | à faire |
+
+**L'outil (réalisateur, `tests/e2e/lib/director.ts`)** :
+- plan **`path`** : la caméra libre seule, sans appareil, sur des clés (Catmull-Rom, hauteur sur une échelle logarithmique — de
+  22 000 km à 120 m sans coupe —, un point regardé), autour de la Terre (hauteurs sur la mer + N du géoïde, WGS84) ou d'un autre astre
+  (`body` : hauteurs sur sa figure, `__bh.sys.figure` nouveau) ; `__bh.film.eye` prend l'astre (`body`) ;
+- plan **`free`** : la caméra du jeu, le réalisateur les mains libres — un voyage (`__bh.goTo`, `__bh.tour`) joué image par image ;
+  `every` : un pas de caméra à chaque image (`orbitBy` autour du trou noir, le ℓ du trou de ver) ;
+- **`Director.scene(js)`** : un préréglage appliqué en plein film (il remet tous les réglages à leur défaut) puis les réglages du film
+  reposés — aucun écart — ; **`Director.compiled()`** : les noyaux du traceur compilés avant l'image suivante (images dessinées, aucune
+  capturée, horloge du film tenue), dit toutes les 10 s, **plafond 90 s** — la plus longue mesurée, Jupiter proche à froid à
+  l'arrivée d'un voyage, 73,7 s sur kerr-mini (GRAPHICS-PIPELINE, 13 nov.) — au-delà le film échoue en nommant ce qui compile (règle de
+  Sam : pas d'attente silencieuse de plusieurs minutes ; remarque de la session de revue) ; aussi appelé pendant les voyages vers les
+  planètes, quand le noyau du monde approché compile encore.
+
+**Défauts trouvés et réglés** :
+- le film « Terre » filmait des étoiles : la scène `game:artemis` est en 2067 ; ramenée en 2026, la Terre s'est déplacée et l'Artemis
+  caché est resté à 16,8 UA — la scène proche suit l'appareil. Il est replacé en orbite basse après chaque changement de date (sonde
+  `film.eye` sur kerr-mini, job 20261203-161711) ;
+- arrêt du film en erreur quand le film n'a aucun son (appareil caché : crête −∞ dB, `null` en JSON) : « silent » ;
+- `flightReady` attendait une « scène proche » au-dessus de 12 km (`altitude`, hors de la Terre, au-delà de 84°, éteinte) : 120 s à la
+  première image d'un œil dans l'espace ; ces états ne sont plus des données manquantes (BH-API) ;
+- l'attente des données par image (`PROMO_WAIT=1`) comparait ses raisons mot pour mot — chiffres compris (« scène en construction
+  depuis 63,5 s », « tuiles 17 ») — : chaque image était « nouvelle », 60 s presque à chaque image au-dessus de New York. Comparées sans
+  leurs chiffres, une à une (`whyKeys`, `newWhy`, test unitaire) : le plafond entier seulement pour une raison d'un genre nouveau.
+- vu par Sam pendant le run 1 : « pendant le mouvement, c'est blocky, mais juste après c'est net » — les réglages de test (raster à 0,5,
+  sous-échantillonnage `auto` qui baisse la résolution dès que la caméra bouge — à chaque image d'un film) ; le run 2 en `PROMO_SUBSAMPLING=1
+  PROMO_SCALE=1`, les rendus finaux chaque pixel, échelle 1, ratio 2.

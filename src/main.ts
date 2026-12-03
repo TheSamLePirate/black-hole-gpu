@@ -9391,7 +9391,9 @@ async function main() {
     // ellipsoid, its heading and pitch —, no subject to take it over, no rig easing it: the director's orbits and framings computed
     // about the craft and placed exactly)
     filmSubjects: () => subjectsEcef(),
-    filmEye: (lat: number, lon: number, hM: number, heading: number, pitch: number, fov?: number, roll = 0) => {
+    // (PV5: on another of ours too — `body`, its latitude and east longitude on its own axes, `hM` over its figure: the solar system's
+    // film — the Moon, Mars, the giants up close)
+    filmEye: (lat: number, lon: number, hM: number, heading: number, pitch: number, fov?: number, roll = 0, body = "earth") => {
       if (!camera.spectating) {
         setSpectator(true);
         if (!camera.spectating) return false;
@@ -9402,7 +9404,7 @@ async function main() {
       releaseFollow();
       const vc = camera.viewController();
       const time = vc.viewTime();
-      const v = bodyView(time, { body: "earth", at: [lat, lon], altKm: hM / 1e3, heading });
+      const v = bodyView(time, { body, at: [lat, lon], altKm: hM / 1e3, heading });
       const a = (pitch * Math.PI) / 180;
       const fwd = v.fwd.map((f, i) => f * Math.cos(a) + v.up[i]! * Math.sin(a)) as Vec3;
       const up0 = v.up.map((u, i) => u * Math.cos(a) - v.fwd[i]! * Math.sin(a)) as Vec3;
@@ -9411,7 +9413,7 @@ async function main() {
       const r = (roll * Math.PI) / 180;
       const right = [fwd[1]! * up0[2]! - fwd[2]! * up0[1]!, fwd[2]! * up0[0]! - fwd[0]! * up0[2]!, fwd[0]! * up0[1]! - fwd[1]! * up0[0]!];
       const up = up0.map((u, i) => u * Math.cos(r) + right[i]! * Math.sin(r)) as Vec3;
-      vc.s.target = "earth";
+      vc.s.target = body as Target;
       // (nothing of the view's own left to move it after the placing: a turn under way, a drag's momentum, the roll's levelling)
       vc.rig.turn = null;
       vc.vYaw = vc.vPitch = vc.vAz = vc.vInc = 0;
@@ -9421,7 +9423,7 @@ async function main() {
       vc.s.telescope = false;
       vc.setRotation("free");
       vc.rig.cut = true;
-      vc.rigPlace(true, v.X, fwd, up, groundVelocity("earth", v.X, time));
+      vc.rigPlace(true, v.X, fwd, up, groundVelocity(body, v.X, time));
       vc.rig.key = "";
       if (fov) {
         vc.s.fov = fov;

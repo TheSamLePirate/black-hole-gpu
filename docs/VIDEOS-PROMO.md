@@ -95,3 +95,28 @@ tenus, ses vidéos (lecture dans la page), ses images, ses chiffres.
   plus loin dans le film n'est pas remesurée.
 - HDR10 : l'encodeur `libx265` doit être dans le ffmpeg de la machine (il l'est sur kerr-mini et ce Mac).
 - Les films ne sont pas commités (taille) : une image à garder va dans `docs/progress/`.
+
+## 7. Les plans sans appareil, les autres astres, les scènes du jeu (PV5, 3 déc. 2026)
+
+Pour les films de PV5 (la Terre entière, le système solaire, Gargantua) le réalisateur sait aussi filmer sans appareil dans l'image :
+
+- **`path`** — la caméra libre sur des clés (`PathKey` : `at` lat/lon/h, `look` un point regardé — ou `heading`/`pitch` —, `fov`,
+  `roll`, `u` sa part du plan), courbe de Catmull-Rom, hauteur sur une échelle logarithmique (de 22 000 km à 120 m sans à-coup), le plan
+  adouci au départ et à l'arrivée (`ease: false` : à vitesse égale). Sur la Terre, `h` au-dessus de la mer (le N du géoïde ajouté :
+  WGS84) ; autour d'un autre astre (`body: "moon"`, `"jupiter"`…), au-dessus de sa figure (`__bh.sys.figure`). L'appareil se cache
+  (`settings.ship = false`, `renderer.debugSkipShip = true`) mais **reste près de la caméra** : la scène proche le suit (le film
+  « Terre » le replace en orbite basse à chaque changement de date).
+- **`free`** — la caméra du jeu telle qu'il la mène : `js` lancé à la coupe (un voyage relativiste, `__bh.goTo("mars")`, `__bh.tour`),
+  `every` à chaque image (`u`, `dt` connus : `__bh.camera.viewController().orbitBy(2 * dt, 0)` tourne autour du trou noir). Mettre
+  `preroll: 0` : sinon le début du voyage est joué sans être filmé.
+- **`D.scene(js)`** — un préréglage du jeu en plein film (`__bh.preset(...)` remet tout à défaut) : les réglages du film reposés
+  ensuite, puis **`D.compiled()`** : les noyaux du traceur compilés avant l'image suivante, dit toutes les 10 s, 90 s au plus (au-delà le
+  film échoue en disant ce qui compile).
+- **`PROMO_FIELD=KLAX`** pour `promo-airliner` : l'atterrissage de l'A320 à Los Angeles (24R) au lieu de Nice.
+
+Les films de PV5 : `promo-earth`, `promo-world`, `promo-airliner` (KLAX), `promo-war`, `promo-planets`, `promo-ranger`,
+`promo-gargantua` ([E2E-CATALOGUE.md](E2E-CATALOGUE.md)). Leurs durées s'étirent avec `PROMO_S` (plans et voyages à l'échelle) : un test
+court les essaie, le rendu final prend leur durée par défaut.
+
+**Attente des données par image** (`PROMO_WAIT=1`) : une raison déjà abandonnée (après le plafond) ne coûte plus que 3 s par image ; les
+raisons sont comparées sans leurs chiffres, une à une — seule une raison d'un genre nouveau fait attendre le plafond entier.

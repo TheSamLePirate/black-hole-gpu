@@ -167,10 +167,70 @@ type ShotKind =
       fovMax?: number;
       hold: number;
       label: string;
-    };
+    }
+  /** (PV5 — Sam, 3 Dec 2026: « la Terre en entier, de la vue totale de la planète vers des points d'intérêt ») the free camera on a
+   *  path with no craft in it: its keys (`PathKey`) passed through on a Catmull-Rom curve, the shot eased in and out as a whole (`ease`
+   *  false: at an even pace); the eye's height between keys on a log scale — from 20 000 km to 500 m the descent slows as it nears the
+   *  ground, as a real one would —; the look at a point turned from wherever the eye is. Every key a `look`, or every key a heading. */
+  | { kind: "path"; keys: PathKey[]; ease?: boolean; hold: number; label: string; body?: string }
+  /** (PV5) the game's own free camera, the director's hands off: `js` run at the cut (a voyage begun — `__bh.goTo`, `__bh.tour`, the
+   *  cinematic ⇧G —), the eye then as the game moves it, frame by frame; `every`: JS run before each frame is drawn, `u` (0…1, the
+   *  share of the hold, not eased) and `dt` (the step [s]) in scope — an orbit about the view's target at a steady pace
+   *  (`__bh.camera.viewController().orbitBy(6 * dt, 0)`), a slow zoom */
+  | { kind: "free"; js?: string; every?: string; hold: number; label: string };
+
+/** (PV5) a key of a free camera's path: the eye at a place — `h` over the sea [m] (the geoid's N added: WGS84; about another body —
+ *  the shot's `body` —, over its figure, `__bh.sys.figure`) — looking at a point
+ *  (`look`, its height over the sea) or along a heading and pitch [°]; its field [°], its roll [°]; `u` its share of the shot (0…1) */
+export interface PathKey {
+  u: number;
+  at: { lat: number; lon: number; h: number };
+  look?: { lat: number; lon: number; h: number };
+  heading?: number;
+  pitch?: number;
+  fov?: number;
+  roll?: number;
+}
 
 /** a value over a shot: from → to (one number: held) */
 export type Range = number | readonly [number, number];
+
+/** A point of a path at `u` (0…1): each channel on a Catmull-Rom curve through the keys (the ends' tangents one-sided) — exported for its
+ *  test. The eye's height on a log scale; longitudes unwrapped from the first key's. */
+export function pathAt(keys: readonly PathKey[], u: number) {
+  const K = [...keys].sort((a, b) => a.u - b.u);
+  const unwrap = (lon: number, ref: number) => lon + 360 * Math.round((ref - lon) / 360);
+  let ref = K[0]!.at.lon;
+  const eyeLon = K.map((k) => (ref = unwrap(k.at.lon, ref)));
+  ref = K[0]!.look?.lon ?? 0;
+  const lookLon = K.map((k) => (ref = k.look ? unwrap(k.look.lon, ref) : ref));
+  ref = K[0]!.heading ?? 0;
+  const head = K.map((k) => (ref = unwrap(k.heading ?? ref, ref)));
+  const x = Math.min(1, Math.max(0, u));
+  let i = 0;
+  while (i < K.length - 2 && x > K[i + 1]!.u) i++;
+  const j = Math.min(i + 1, K.length - 1);
+  const span = K[j]!.u - K[i]!.u;
+  const w = span > 0 ? Math.min(1, Math.max(0, (x - K[i]!.u) / span)) : 0;
+  const cr = (v: number[]) => {
+    const p0 = v[Math.max(0, i - 1)]!,
+      p1 = v[i]!,
+      p2 = v[j]!,
+      p3 = v[Math.min(K.length - 1, j + 1)]!;
+    const w2 = w * w,
+      w3 = w2 * w;
+    return 0.5 * (2 * p1 + (-p0 + p2) * w + (2 * p0 - 5 * p1 + 4 * p2 - p3) * w2 + (-p0 + 3 * p1 - 3 * p2 + p3) * w3);
+  };
+  const ch = (f: (k: PathKey) => number) => cr(K.map(f));
+  return {
+    at: { lat: ch((k) => k.at.lat), lon: cr(eyeLon), h: Math.exp(ch((k) => Math.log(Math.max(1, k.at.h)))) },
+    look: K[0]!.look ? { lat: ch((k) => k.look!.lat), lon: cr(lookLon), h: ch((k) => k.look!.h) } : null,
+    heading: cr(head),
+    pitch: ch((k) => k.pitch ?? 0),
+    fov: ch((k) => k.fov ?? 50),
+    roll: ch((k) => k.roll ?? 0),
+  };
+}
 const at = (r: Range | undefined, u: number) => (r === undefined ? undefined : typeof r === "number" ? r : r[0] + (r[1] - r[0]) * u);
 /** The seconds a shot's moves take: its hold, or `MOVE_SPAN` for a shot held until its cut (a hold of 60 s or more — the event-driven
  *  films' `hold: 99`). Their moves eased over 99 s played 5–10 % of them before the cut: the valley's crane, an orbit, a cockpit's look all
@@ -183,9 +243,9 @@ const norm3 = (a: readonly number[]): V3 => {
   const l = Math.hypot(a[0]!, a[1]!, a[2]!) || 1;
   return [a[0]! / l, a[1]! / l, a[2]! / l];
 };
-/** the local east, north, up at a place fixed to the Earth [m] (WGS84's normal) */
-function enuAt(p: readonly number[]) {
-  const g = cartToGeodetic(WGS84_A, WGS84_F, p as V3);
+/** the local east, north, up at a place fixed to the Earth [m] (WGS84's normal; another body's figure: `fig`) */
+function enuAt(p: readonly number[], fig: Figure = WGS84) {
+  const g = cartToGeodetic(fig.a, fig.f, p as V3);
   const sl = Math.sin(g.lat),
     cl = Math.cos(g.lat),
     so = Math.sin(g.lon),
@@ -253,10 +313,16 @@ export function framePair(eye: V3, P: V3, Q: V3, share: number, aspect: number, 
   const fov = Math.min(fovMax, Math.max(fovMin, (2 * Math.atan(F.both * 1.25) * 180) / Math.PI));
   return { target: eye.map((x, i) => x + F.f[i]! * 1000) as V3, fov, share: k, craftFirst };
 }
-/** The look from an eye to a point (both fixed to the Earth [m]): the eye's latitude, longitude [°], height over the ellipsoid [m],
- *  heading and pitch [°]. */
-export function lookFrom(eye: V3, target: V3) {
-  const { g, E, N, U } = enuAt(eye);
+/** a body's figure: its equatorial radius [m], its flattening */
+export interface Figure {
+  a: number;
+  f: number;
+}
+const WGS84: Figure = { a: WGS84_A, f: WGS84_F };
+/** The look from an eye to a point (both fixed to the Earth [m] — or to another body, over its figure `fig`): the eye's latitude,
+ *  longitude [°], height over the ellipsoid [m], heading and pitch [°]. */
+export function lookFrom(eye: V3, target: V3, fig: Figure = WGS84) {
+  const { g, E, N, U } = enuAt(eye, fig);
   const d = norm3(target.map((x, i) => x - eye[i]!));
   return {
     lat: (g.lat * 180) / Math.PI,
@@ -416,9 +482,19 @@ const promoSettings = (P: PromoSet) => ({
 const ffmpegBin = () => Bun.which("ffmpeg") ?? (Bun.file("/opt/homebrew/bin/ffmpeg").size ? "/opt/homebrew/bin/ffmpeg" : null);
 
 const now = () => performance.now() / 1000;
+/** (PV5) the longest wait for a scene's kernels [s] — Director.compiled */
+const COMPILE_CAP_S = 90;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 /** a promo frame's wait for what the shot already gave up on [s] (PromoOptions.dataS's cap waited once, not at every frame) */
 const GAVE_UP_S = 3;
+/** what a frame still waits for, each reason's numbers left out — the same missing data from one frame to the next (exported for its
+ *  test) */
+export const whyKeys = (why: readonly string[]) => why.map((w) => w.replace(/\d+(\.\d+)?/g, "#"));
+/** whether `why` holds a reason of a kind not among those given up on (`gaveUp`: their keys, one a line) */
+export const newWhy = (gaveUp: string, why: readonly string[]) => {
+  const had = new Set(gaveUp.split("\n"));
+  return whyKeys(why).some((k) => !had.has(k));
+};
 /** the scene's data waited for before the frames (PromoOptions.dataS): the real films' (PROMO_FULL=1), or asked (PROMO_WAIT=1) */
 const PROMO_WAITS = process.env.PROMO_FULL === "1" || process.env.PROMO_WAIT === "1";
 /** the films' shutter from the environment (a diagnosis — PROMO_SHUTTER=0: no motion blur, the copies of the trees in a pan told from the
@@ -493,6 +569,8 @@ export class Director {
   private lastV: number[] | null = null;
   /** the place a « poi » shot frames with the craft (fixed to the Earth [m]) */
   private poiAt: V3 | null = null;
+  /** (PV5) the figure of the body a path shot is about (not the Earth's), read once */
+  private figure: (Figure & { body: string }) | null = null;
   /** a program given (`program`): its shots in turn, the last held to the film's end — no playlist after it */
   private programmed = false;
 
@@ -714,6 +792,48 @@ export class Director {
       if (typeof s.yaw === "number" && typeof s.pitch === "number" && typeof s.fov === "number") return;
       await this.page.js(
         `(() => { if (__bh.settings.shipMount === "cockpit" && !__bh.camera.spectating) { __bh.camera.setLook(${at(s.yaw, u)}, ${at(s.pitch, u)}); __bh.camera.setFov(${at(s.fov, u)}); } return true; })()`,
+      );
+      return;
+    }
+    if (s.kind === "free") {
+      if (!s.every) return;
+      const u = Math.min(1, Math.max(0, (this.clock() - this.since) / s.hold));
+      const dt = this.promo ? 1 / this.promo.o.fps : 1 / 30;
+      await this.page.js(`(() => { const u = ${u}, dt = ${dt}; ${s.every}; return true; })()`);
+      return;
+    }
+    if (s.kind === "path") {
+      // (PV5: no subject — the eye on its keys' curve, its height over the sea made over the ellipsoid by the geoid there, WGS84)
+      const raw = (this.clock() - this.since) / s.hold;
+      const p = pathAt(s.keys, s.ease === false ? Math.min(1, Math.max(0, raw)) : ease(raw));
+      const body = s.body ?? "earth";
+      // (another body: no sea — its heights over its figure —; the figure read once for the shot)
+      const earth = body === "earth";
+      const [nE, nL] = earth
+        ? await this.page
+            .js<[number, number]>(
+              `[__bh.sys.geoid(${p.at.lat}, ${p.at.lon}), ${p.look ? `__bh.sys.geoid(${p.look.lat}, ${p.look.lon})` : 0}]`,
+            )
+            .catch(() => [0, 0] as [number, number])
+        : [0, 0];
+      if (!earth && this.figure?.body !== body) {
+        const fg = await this.page.js<Figure | null>(`__bh.sys.figure(${JSON.stringify(body)})`);
+        if (!fg) throw new Error(`director: path shot about an unknown body « ${body} »`);
+        this.figure = { body, ...fg };
+      }
+      const fig: Figure = earth ? WGS84 : this.figure!;
+      const rad = Math.PI / 180;
+      let heading = p.heading,
+        pitch = p.pitch;
+      if (p.look) {
+        const eye = geodeticToCart(fig.a, fig.f, p.at.lat * rad, p.at.lon * rad, p.at.h + nE) as V3;
+        const tgt = geodeticToCart(fig.a, fig.f, p.look.lat * rad, p.look.lon * rad, p.look.h + nL) as V3;
+        const l = lookFrom(eye, tgt, fig);
+        heading = l.heading;
+        pitch = l.pitch;
+      }
+      await this.page.js(
+        `__bh.film.eye(${p.at.lat}, ${p.at.lon}, ${p.at.h + nE}, ${heading}, ${pitch}, ${p.fov}, ${p.roll}, ${JSON.stringify(body)})`,
       );
       return;
     }
@@ -1018,7 +1138,12 @@ export class Director {
         return true; })()`);
       return zoomIn(s.from, s.fov, true);
     }
-    if (s.kind === "orbit") {
+    if (s.kind === "free") {
+      // (the free camera kept as the game has it — a path shot's eye left where it was —, the interface's clean frame; its `js` begun)
+      await this.page.js(`(() => { ${UNLOOK} ${frame} ${s.js ?? ""}; return true; })()`);
+      return true;
+    }
+    if (s.kind === "orbit" || s.kind === "path") {
       // (the main camera aboard — the pilot's seat —: netOwn's place, the orbit's centre, is that camera's, a few metres from the
       // jet's middle; left on the director's chase it was 24 m behind and above it, and the orbit turned about that point, the jet
       // drifting out of the frame — Sam saw it vanish, 2 Dec 2026)
@@ -1330,6 +1455,48 @@ export class Director {
     );
   }
 
+  /**
+   * (PV5) The scene changed under a promo film, between two of its frames — a preset applied (`__bh.preset` puts every setting back to
+   * its default, then the preset's) —: `js` run, then the film's render settings put back (those asked, its shutter, its cuts), so
+   * nothing drifts. Not filmed: the next frame is the new scene's, its kernels compiled first (`compiled`).
+   */
+  async scene(js: string, capS = COMPILE_CAP_S) {
+    const P = this.promo;
+    if (!P) throw new Error("scene(): no promo film started (recordPromo)");
+    await this.page.js(`(() => { ${js}; Object.assign(__bh.settings, ${JSON.stringify(promoSettings(P.o))},
+      { showFps: false, motionBlur: ${P.o.shutter}, camBlend: "cut", camBlendTime: 0.05 });
+      __bh.forceScale?.(${P.o.scale}); __bh.refresh(); return 1; })()`);
+    await this.compiled(capS);
+  }
+
+  /**
+   * (PV5) The tracer's kernels the scene asks compiled before the next frame (another scene — the hole, the wormhole — or a world
+   * neared on a voyage asks its own; while one compiles the image is the waiting sky's): frames drawn over the scene as it stands, none
+   * captured, the film's clock held, until none compiles — said every 10 s; past `capS` the film fails, naming what still compiles
+   * (Sam's rule: no silent waits of minutes. The cap: the longest measured, a near Jupiter cold at a voyage's arrival, 73.7 s on
+   * kerr-mini — GRAPHICS-PIPELINE §compilation, 13 Nov 2026 —, and a margin).
+   */
+  async compiled(capS = COMPILE_CAP_S) {
+    const t0 = now();
+    let said = t0;
+    let clear = 0;
+    let c: string[] = [];
+    for (let k = 0; now() - t0 < capS; k++) {
+      c = await this.page.js<string[]>(`(() => { __bh.film.converge(1); return __bh.renderer.compilingNow; })()`);
+      clear = c.length ? 0 : clear + 1;
+      if (k >= 2 && clear >= 3) {
+        if (now() - t0 > 2) this.say(`🎬 the scene's kernels compiled in ${(now() - t0).toFixed(1)} s`);
+        return;
+      }
+      if (now() - said >= 10) {
+        said = now();
+        this.say(`🎬 … the scene's kernels: ${(now() - t0).toFixed(0)}/${capS} s — ${c.join(", ") || "settling"}`);
+      }
+      await Bun.sleep(c.length ? 400 : 50);
+    }
+    throw new Error(`director: the scene's kernels still compiling after ${capS} s — ${c.join(", ")}`);
+  }
+
   /** What the scene still waits for (`__bh.sys.flightReady`'s reasons), [] when it is all in. */
   private dataMissing() {
     return this.page
@@ -1358,7 +1525,10 @@ export class Director {
     // (the shot gave up on these already: what never came in the full cap is not waited for again at each frame — the voltige's third
     // shot sat 60 s on every frame for 8 tiles that never came, 2 Dec 2026: « très lent, voire bloqué sur une image fixe ») — a few
     // seconds, for what may come yet; the full cap again once something else is missing, or at the next cut)
-    const cap = P.gaveUp !== null && P.gaveUp === why.join("; ") ? Math.min(capS, GAVE_UP_S) : capS;
+    // (compared without their numbers — a scene « building (cover, 63.5 s) », « tiles 17 pending » —, each reason alone: with them each
+    // frame's reasons were new, the full cap waited again nearly every frame — one frame a minute over New York, PV5, 3 Dec 2026; the
+    // full cap again only for a reason of a kind not given up on yet)
+    const cap = P.gaveUp !== null && !newWhy(P.gaveUp, why) ? Math.min(capS, GAVE_UP_S) : capS;
     while (why.length && now() - t0 < cap) {
       await this.page.js(`__bh.film.converge(2)`);
       await sleep(250);
@@ -1366,16 +1536,16 @@ export class Director {
     }
     const s = now() - t0;
     // (the tiles themselves, said once a give-up — each with what it waits for: its load, its national heights, its publication)
+    const fresh = P.gaveUp === null || newWhy(P.gaveUp, why);
     const tiles =
-      why.length && P.gaveUp !== why.join("; ")
-        ? await this.page.js<string[]>(`__bh.renderer.earthTiles?.pendingWhy?.(12) ?? []`).catch(() => [])
-        : undefined;
+      why.length && fresh ? await this.page.js<string[]>(`__bh.renderer.earthTiles?.pendingWhy?.(12) ?? []`).catch(() => []) : undefined;
     if (why.length || s > 0.5) P.dataWaits.push({ frame: P.frames, s: Math.round(s * 10) / 10, why, gaveUp: !!why.length, tiles });
-    if (why.length && P.gaveUp !== why.join("; "))
+    if (why.length && fresh)
       this.say(
         `🎬 ⚠ frame ${P.frames}: data still missing after ${cap} s — ${why.join("; ")}${tiles?.length ? ` — ${tiles.join(", ")}` : ""} (the next frames wait ${GAVE_UP_S} s for it)`,
       );
-    P.gaveUp = why.length ? why.join("; ") : null;
+    // (the kinds given up on kept while something is missing: one gone a frame and back the next is not new)
+    P.gaveUp = why.length ? [...new Set([...(fresh ? [] : (P.gaveUp ?? "").split("\n")), ...whyKeys(why)])].join("\n") : null;
   }
 
   /** `n` steps of the flight played and drawn, none captured (a shot's settling), each waited for on the GPU. */
@@ -1614,8 +1784,10 @@ export class Director {
         writeFileSync(wav, Buffer.concat(parts));
         audio = { seconds: a.seconds, peakDb: a.peakDb, rmsDb: a.rmsDb, frames: a.frames, calls: a.calls, renderS: now() - t0 };
         if (a.frames !== P.frames) this.say(`🎬 ⚠ the sound taped ${a.frames} frames, the film ${P.frames}`);
+        // (a silent tape — no engine, no wind: the craft hidden — reads −∞ dB, null through JSON)
+        const db = (x: number | null) => (typeof x === "number" && Number.isFinite(x) ? `${x.toFixed(1)} dBFS` : "silent");
         this.say(
-          `🎬 sound: ${a.seconds.toFixed(2)} s, peak ${a.peakDb.toFixed(1)} dBFS, RMS ${a.rmsDb.toFixed(1)} dBFS, ${a.calls} calls over ${a.frames} frames (${(now() - t0).toFixed(1)} s)`,
+          `🎬 sound: ${a.seconds.toFixed(2)} s, peak ${db(a.peakDb)}, RMS ${db(a.rmsDb)}, ${a.calls} calls over ${a.frames} frames (${(now() - t0).toFixed(1)} s)`,
         );
       }
     }
