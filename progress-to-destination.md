@@ -85,6 +85,24 @@ l'état d'une mission ou d'un combat **non sauvé, dit** ; le réseau **« entre
 
 ## Journal
 
+### 2026-12-03 18:01 UTC — Le Grund contre des photos géoréférencées (e2e local) : A retrouvée, B rouge
+
+- **Contribution** : une méthode de comparaison au réel pour le sol du Luxembourg (§19, qualité effective) —
+  `tests/e2e/luxembourg-grund-refs.e2e.test.ts` (catalogue) refait la caméra de photos Wikimedia Commons géoréférencées : place
+  GPS (WGS84), altitude GPS (au-dessus de la mer), cap vrai du compas, focale EXIF → champ vertical d'un cadre 4:3, heure UTC ; page
+  4:3, raster, pack national servi en local. L'inclinaison, absente de l'EXIF, est estimée sur l'horizon de chaque photo (dit).
+  Références et crédits : `docs/progress/luxembourg/refs/` (CC BY-SA 4.0, `CREDITS.md`).
+- **A** (Chabe01, 27/09/2026, Corniche vers le sud) : **vert** — point = le GPS même, sol LiDAR 281,2 m pour une altitude GPS de
+  280,4 m, tout chargé en 12 s ; composition retrouvée (maisons du Grund, Alzette, chemin aux réverbères, immeuble d'angle).
+- **B** (BiiJii, 20/11/2020, vers Saint-Jean du Grund) : **rouge** — le GPS de la photo est faux (sol 243 m au bord de l'église,
+  vue contre une façade) ; position recoupée (relèvement de la flèche, taille de la nef, GPS d'un autre photographe), point cherché
+  au sol 268 ± 6 m : trouvé à 16 m (262,3 m) ; 25 tuiles de relief encore en attente après 60 s (non expliqué).
+- **Écarts vus (regardés, non mesurés ni analysés)** : mur du rempart rendu noir (pierre éclairée sur la photo) ; reflet d'eau blanc
+  en gros pixels ; façades uniformes à fenêtres génériques, jusque sur la nef de Saint-Jean ; flèche réduite à un mât gris ; image
+  plus sombre et voilée que les photos.
+- **Prochaine étape possible** : B stabilisé (les 25 tuiles), puis chaque écart pris comme un lot de qualité avec la photo pour
+  juge ; les chiffres GPU affichés viennent des réglages de capture, pas une mesure.
+
 ### 2026-12-03 17:40 UTC — Luxembourg vu du sol : la Corniche sur le Grund (e2e local)
 
 - **Contribution** : un parcours « au sol » du pays (§19 expérience complète) sous e2e — `tests/e2e/luxembourg-corniche.e2e.test.ts`
