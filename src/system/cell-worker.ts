@@ -28,7 +28,7 @@ import { overtureOwned } from "./cell-prep-overture";
 import { FOREST_CACHE, forestCacheUrl, readForestHeader } from "./forest-cells";
 import { inLuxembourg } from "./national-borders";
 import { cellStraddlesLuxBorder, mergeBorderBuildingRecords } from "./lux-buildings";
-import { fetchLuxCell } from "./lux-manifest";
+import { fetchLuxCellResult } from "./lux-manifest";
 import { loadCover } from "./forest-cover";
 import { footprintPrimitives, forestExcluded, omtSurfaces } from "./forest-exclusions";
 import { prepareForestCell } from "./forest-prep";
@@ -93,7 +93,12 @@ async function buildingCell(x: number, y: number, signal: AbortSignal) {
   // (PLAN-LUXEMBOURG-AAA LU-5: prebuilt BD-L-Bati3D 2023 cells from Sam's server when published in manifest)
   if (inLuxembourg(origin.lat, origin.lon) || straddles) {
     const t0 = performance.now();
-    const pre = await fetchLuxCell("buildings", x, y, fetch, signal);
+    const res = await fetchLuxCellResult("buildings", x, y, fetch, signal);
+    if (res.status === "unavailable") {
+      // Transient failure (manifest unloaded / backoff / network / 5xx): never persist an Overture fallback into CELL_CACHE
+      throw new Error(`Lux buildings ${x}/${y} unavailable: ${res.reason}`);
+    }
+    const pre = res.status === "ok" ? res.data : null;
     const bh = pre ? readHeader(pre) : null;
     if (pre && bh && bh.count > 0) {
       const luxRecords = Array.from({ length: bh.count }, (_, i) => readRecord(pre, i));
@@ -182,7 +187,12 @@ async function meshCell(x: number, y: number, signal: AbortSignal) {
   }
   if (h.source === CellSource.LuxBati3D) {
     const t0 = performance.now();
-    const pre = await fetchLuxCell("meshes", x, y, fetch, signal);
+    const res = await fetchLuxCellResult("meshes", x, y, fetch, signal);
+    if (res.status === "unavailable") {
+      // Transient failure: never persist a SourceLater placeholder into MESH_CACHE
+      throw new Error(`Lux mesh ${x}/${y} unavailable: ${res.reason}`);
+    }
+    const pre = res.status === "ok" ? res.data : null;
     const mh = pre ? readMeshHeader(pre) : null;
     if (pre && mh && mh.generation === h.generation) {
       await keep(MESH_CACHE, key(mh.generation, true), pre);
@@ -262,7 +272,12 @@ async function forestCell(x: number, y: number, signal: AbortSignal) {
   // (PLAN-LUXEMBOURG-AAA LU-4: prebuilt real LiDAR 2024 tree cells from Sam's server when published in manifest)
   if (inLuxembourg(origin.lat, origin.lon)) {
     const t0 = performance.now();
-    const pre = await fetchLuxCell("trees", x, y, fetch, signal);
+    const res = await fetchLuxCellResult("trees", x, y, fetch, signal);
+    if (res.status === "unavailable") {
+      // Transient failure: never persist a fallback forest cell into FOREST_CACHE
+      throw new Error(`Lux trees ${x}/${y} unavailable: ${res.reason}`);
+    }
+    const pre = res.status === "ok" ? res.data : null;
     const fh = pre ? readForestHeader(pre) : null;
     if (pre && fh) {
       await keep(FOREST_CACHE, forestCacheUrl(self.location.origin, x, y, fh.generation, true), pre);

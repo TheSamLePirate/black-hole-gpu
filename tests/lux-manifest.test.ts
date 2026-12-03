@@ -3,6 +3,7 @@ import {
   clearLuxManifestBackoff,
   EMPTY_LUX_MANIFEST,
   fetchLuxCell,
+  fetchLuxCellResult,
   getLuxManifest,
   initLuxManifest,
   isLuxManifestLoaded,
@@ -48,6 +49,7 @@ test("lux-manifest: embedded fallback is empty (0 cells bundled), content-addres
   expect(luxCellUrl("buildings", 16944, 11194)).toBeNull();
   expect(luxAirportNetUrl("ELLX")).toBe("https://samlepirate.org/data/lux/airportnet-ELLX-199565fc.json");
   setLuxDataBase("http://localhost:4173/data/lux/");
+  setLuxManifest(getLuxManifest());
   expect(luxCellUrl("trees", 16944, 11194)).toBe("http://localhost:4173/data/lux/trees/16944-11194-a1b2c3d4.kfc");
 
   const payload = new Uint8Array([1, 2, 3, 4]).buffer;
@@ -130,4 +132,52 @@ test("initLuxManifest: retries after failure with backoff, deduplicates concurre
   ]);
   expect(concurrentCalls).toBe(1);
   expect(isLuxManifestLoaded()).toBe(true);
+});
+
+test("fetchLuxCellResult: prevents persistent cache poisoning on transient failures (counter-review #4 blocker #1)", async () => {
+  const sampleManifest = {
+    version: 1,
+    base: LUX_DATA_BASE_DEFAULT,
+    trees: {},
+    buildings: { "16942/11168": { file: "16942-11168-f5d8d0e1.kbc", hash: "f5d8d0e1", bytes: 4200, count: 100 } },
+    structures: {},
+  };
+  const cache = new Map<string, string>();
+  const resolveCell = async (x: number, y: number, fetcher: (u: string, i?: RequestInit) => Promise<Response>) => {
+    const k = `${x}/${y}`;
+    if (cache.has(k)) return cache.get(k)!;
+    const res = await fetchLuxCellResult("buildings", x, y, fetcher);
+    if (res.status === "unavailable") throw new Error(res.reason); // must NOT write Overture into cache
+    const source = res.status === "ok" ? "LuxBati3D" : "Overture";
+    cache.set(k, source);
+    return source;
+  };
+
+  // Positive witness (+): manifest fails initially -> cell throws "unavailable" (NOT cached as Overture);
+  // once manifest recovers, cell resolves to LuxBati3D and cache holds LuxBati3D (never Overture)
+  resetLuxManifestState();
+  let failManifest = true;
+  const flaky = async (url: string) => {
+    if (url.endsWith("/manifest.json")) {
+      if (failManifest) throw new TypeError("offline");
+      return Response.json(sampleManifest);
+    }
+    return new Response(new Uint8Array([1, 2, 3, 4]).buffer, { status: 200 });
+  };
+  await expect(resolveCell(16942, 11168, flaky)).rejects.toThrow("manifest not loaded");
+  expect(cache.has("16942/11168")).toBe(false);
+  // Transient 503 on cell file itself also returns "unavailable" and does NOT poison cache
+  failManifest = false;
+  clearLuxManifestBackoff();
+  const cell503 = async (url: string) =>
+    url.endsWith("/manifest.json") ? Response.json(sampleManifest) : new Response("err", { status: 503 });
+  await expect(resolveCell(16942, 11168, cell503)).rejects.toThrow("HTTP 503");
+  expect(cache.has("16942/11168")).toBe(false);
+  // Once cell succeeds, it resolves to LuxBati3D and caches LuxBati3D
+  expect(await resolveCell(16942, 11168, flaky)).toBe("LuxBati3D");
+  expect(cache.get("16942/11168")).toBe("LuxBati3D");
+
+  // Negative witness (-): manifest IS loaded and cell is NOT published -> returns "absent" and fallback IS cached normally
+  expect(await resolveCell(16999, 11199, flaky)).toBe("Overture");
+  expect(cache.get("16999/11199")).toBe("Overture");
 });

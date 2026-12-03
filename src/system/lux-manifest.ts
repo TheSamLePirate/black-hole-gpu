@@ -162,7 +162,35 @@ export function luxCellFilename(x: number, y: number, hash8: string, ext: string
   return `${x}-${y}-${hash8.slice(0, 8).toLowerCase()}.${ext}`;
 }
 
-/** Fetch a prepared Luxembourg cell from its content-addressed URL (null if absent or failed). */
+/** Result of fetching a prepared Luxembourg cell:
+ *  - `ok`: cell fetched from `/data/lux/` and ready to use/cache
+ *  - `absent`: runtime manifest IS loaded and this cell is not published (or HTTP 404) -> fallback may be persisted
+ *  - `unavailable`: manifest not loaded, network error, timeout, or transient HTTP status -> MUST NOT poison persistent cell caches */
+export type LuxCellFetchResult = { status: "ok"; data: ArrayBuffer } | { status: "absent" } | { status: "unavailable"; reason: string };
+
+/** Fetch a prepared Luxembourg cell with explicit absent-vs-unavailable status (prevents transient cache poisoning in cell-worker.ts). */
+export async function fetchLuxCellResult(
+  kind: LuxCellKind,
+  x: number,
+  y: number,
+  fetcher: (url: string, init?: RequestInit) => Promise<Response> = (u, i) => fetch(u, i),
+  signal?: AbortSignal,
+): Promise<LuxCellFetchResult> {
+  await initLuxManifest(fetcher);
+  if (!manifestLoaded) return { status: "unavailable", reason: "manifest not loaded" };
+  const url = luxCellUrl(kind, x, y);
+  if (!url) return { status: "absent" };
+  try {
+    const r = await fetcher(url, signal ? { signal } : undefined);
+    if (r.ok) return { status: "ok", data: await r.arrayBuffer() };
+    if (r.status === 404) return { status: "absent" };
+    return { status: "unavailable", reason: `HTTP ${r.status}` };
+  } catch (e) {
+    return { status: "unavailable", reason: String(e) };
+  }
+}
+
+/** Fetch a prepared Luxembourg cell from its content-addressed URL (null if absent or unavailable). */
 export async function fetchLuxCell(
   kind: LuxCellKind,
   x: number,
@@ -170,16 +198,8 @@ export async function fetchLuxCell(
   fetcher: (url: string, init?: RequestInit) => Promise<Response> = (u, i) => fetch(u, i),
   signal?: AbortSignal,
 ): Promise<ArrayBuffer | null> {
-  await initLuxManifest(fetcher);
-  const url = luxCellUrl(kind, x, y);
-  if (!url) return null;
-  try {
-    const r = await fetcher(url, signal ? { signal } : undefined);
-    if (!r.ok) return null;
-    return await r.arrayBuffer();
-  } catch {
-    return null;
-  }
+  const res = await fetchLuxCellResult(kind, x, y, fetcher, signal);
+  return res.status === "ok" ? res.data : null;
 }
 
 /** All content-addressed URLs in the manifest within a set of z 15 cell keys (for offline zones — LU-7).

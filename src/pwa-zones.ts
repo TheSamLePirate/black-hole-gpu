@@ -14,6 +14,7 @@ import {
   type ZoneProfileId,
   type ZoneSources,
   ZONE_PROFILES,
+  zoneHitsLux,
   zoneSchemaFor,
   zoneChains,
   zoneDuration,
@@ -293,8 +294,7 @@ export function createZones(o: {
       };
     },
     async add({ name, lat, lon, radiusKm, profile, coreKm, corridor }) {
-      const isLuxZone = zoneSchemaFor({ lat, lon, radiusKm }) > 2;
-      if (isLuxZone) {
+      if (zoneHitsLux({ lat, lon, radiusKm })) {
         await initLuxManifest(undefined, true);
         if (!isLuxManifestLoaded()) {
           throw new Error("Luxembourg data manifest unavailable — retry when online so Lux cells are included in the zone");

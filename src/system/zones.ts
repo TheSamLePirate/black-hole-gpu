@@ -306,12 +306,13 @@ export function zoneTiles(
 export const ZONE_SCHEMA = 2;
 /** Luxembourg zones carry schema 3 (PLAN-LUXEMBOURG-AAA LU-7: ACT ortho/terrain + /data/lux/ cells) */
 export const LUX_ZONE_SCHEMA = 3;
-export function zoneSchemaFor(z: { lat: number; lon: number; radiusKm: number }): number {
+export function zoneHitsLux(z: { lat: number; lon: number; radiusKm: number }): boolean {
   const dLat = z.radiusKm / 111.2;
   const dLon = z.radiusKm / (111.2 * Math.max(0.1, Math.cos((z.lat * Math.PI) / 180)));
-  const hitsLux =
-    z.lat + dLat >= LUX_BOX.south && z.lat - dLat <= LUX_BOX.north && z.lon + dLon >= LUX_BOX.west && z.lon - dLon <= LUX_BOX.east;
-  return hitsLux ? LUX_ZONE_SCHEMA : ZONE_SCHEMA;
+  return z.lat + dLat >= LUX_BOX.south && z.lat - dLat <= LUX_BOX.north && z.lon + dLon >= LUX_BOX.west && z.lon - dLon <= LUX_BOX.east;
+}
+export function zoneSchemaFor(z: { lat: number; lon: number; radiusKm: number }): number {
+  return zoneHitsLux(z) ? LUX_ZONE_SCHEMA : ZONE_SCHEMA;
 }
 
 /** the regional surface packs (earth-surface.ts — Sentinel-2 colour and WorldCover classes, PLAN-CIEL pilots: Le Bourget, the Cévennes)
