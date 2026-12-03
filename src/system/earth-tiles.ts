@@ -1127,6 +1127,40 @@ function pubZero(): PubCounts {
   return Object.fromEntries(PUB_KEYS.map((k) => [k, 0])) as PubCounts;
 }
 
+/** PLAN-LUXEMBOURG-AAA LU-8: whether Web Mercator tile `(z, x, y)` overlaps `LUX_BOX`. */
+export function tileOverlapsLux(z: number, x: number, y: number): boolean {
+  const n = 2 ** z;
+  const xw = ((x % n) + n) % n;
+  const lonW = (xw / n) * 360 - 180;
+  const lonE = ((xw + 1) / n) * 360 - 180;
+  if (lonE <= LUX_BOX.west || lonW >= LUX_BOX.east) return false;
+  const latN = (Math.atan(Math.sinh(Math.PI * (1 - (2 * y) / n))) * 180) / Math.PI;
+  const latS = (Math.atan(Math.sinh(Math.PI * (1 - (2 * (y + 1)) / n))) * 180) / Math.PI;
+  return latN > LUX_BOX.south && latS < LUX_BOX.north;
+}
+
+function parseTileKey(key: string): { z: number; x: number; y: number } | null {
+  const s = key[0] === "o" ? key.slice(1) : key;
+  const a = s.indexOf("/");
+  if (a < 0) return null;
+  const b = s.indexOf("/", a + 1);
+  if (b < 0) return null;
+  const z = Number(s.slice(0, a));
+  const x = Number(s.slice(a + 1, b));
+  const y = Number(s.slice(b + 1));
+  return Number.isFinite(z) && Number.isFinite(x) && Number.isFinite(y) ? { z, x, y } : null;
+}
+
+function keyOverlapsLux(key: string): boolean {
+  const t = parseTileKey(key);
+  return t ? tileOverlapsLux(t.z, t.x, t.y) : false;
+}
+
+function isLuxColorReliefKey(key: string): boolean {
+  const t = parseTileKey(key);
+  return t ? t.z > GIBS_Z1 && t.z <= IMG_Z1 && tileOverlapsLux(t.z, t.x, t.y) : false;
+}
+
 export class EarthTiles {
   texture: GPUTexture;
   /** the tiles' work on the page's thread (TILE_CPU): each kind's total and longest piece [ms], their count */
@@ -1766,43 +1800,69 @@ export class EarthTiles {
   hlodOn = true;
   private hlodWas = true;
   /** PLAN-LUXEMBOURG-AAA LU-8: update seasonal orthophoto selection (summer vs winter) from the game's UTC timestamp [ms].
-   *  Offline zones store summer (`ortho_latest`) only so storage is not doubled; when `held` (offline) is active, stay on summer. */
+   *  Offline zones store summer (`ortho_latest`) only so storage is not doubled; when `held` (offline) is active, stay on summer.
+   *  Surgical invalidation: only Luxembourg-overlapping ortho slots (`this.ortho`) and colour-carrying relief levels
+   *  (`GIBS_Z1 < z <= IMG_Z1`, i.e. z 9–14) are invalidated; global relief (z 2–8), high-res relief (z 15–17), and non-Luxembourg
+   *  tiles stay cached and untouched. */
   setSeason(utcMs: number): void {
     const changed = setLuxWinter(!this.held && isLuxWinterDate(new Date(utcMs)));
     if (!changed) return;
-    // Cancel in-flight ortho loads, clear negative/retry caches, drop queued ortho page uploads, and invalidate cached slots
-    for (const c of this.orthoInflight.values()) c.abort();
-    this.orthoInflight.clear();
-    this.orthoAt.clear();
-    this.orthoNone.clear();
-    this.orthoRetry.clear();
+    // 1. Ortho levels (z 15–18): invalidate only slots & in-flight requests overlapping LUX_BOX
+    for (const [key, ctl] of this.orthoInflight) {
+      if (!keyOverlapsLux(key)) continue;
+      ctl.abort();
+      this.orthoInflight.delete(key);
+      this.orthoAt.delete(key);
+    }
+    for (const key of this.orthoNone) if (keyOverlapsLux(key)) this.orthoNone.delete(key);
+    for (const key of this.orthoRetry.keys()) if (keyOverlapsLux(key)) this.orthoRetry.delete(key);
     for (const O of this.ortho) {
-      O.want = null;
-      O.valid = null;
-      O.key.fill(null);
-      O.pubKey.fill(null);
-    }
-    this.pages.drop((j) => j.slot[0] === "o");
-    this.orthoLoaded = 0;
-    // When over Luxembourg, also refresh relief levels (z 13–14 carry ortho colour) while keeping L.valid drawn until replaced
-    if (this.nationalAt === "lux") {
-      this.gen++;
-      for (const c of this.inflight.values()) c.abort();
-      this.inflight.clear();
-      this.loadAt.clear();
-      this.aheadLoads.clear();
-      for (const r of this.refining.values()) r.ctl.abort();
-      this.cache.clear();
-      this.cacheEpoch++;
-      this.standInKeys.clear();
-      this.failures.clear();
-      for (const L of this.levels) {
-        L.key.fill(null);
-        L.pubKey.fill(null);
-        L.stale = !!L.valid;
+      let touched = false;
+      for (let i = 0; i < O.key.length; i++) {
+        const k = O.key[i];
+        const pk = O.pubKey[i];
+        if ((k && keyOverlapsLux(k)) || (pk && keyOverlapsLux(pk))) {
+          if (k) this.orthoLoaded = Math.max(0, this.orthoLoaded - 1);
+          O.key[i] = null;
+          O.pubKey[i] = null;
+          touched = true;
+        }
       }
-      this.pages.drop((j) => j.slot[0] !== "o");
+      if (touched) O.valid = null;
     }
+    this.pages.drop((j) => j.slot[0] === "o" && tileOverlapsLux(j.z, j.x, j.y));
+
+    // 2. Colour-carrying relief levels (z 9–14): invalidate only Luxembourg-overlapping tiles, never wiping the full relief cache
+    for (const [key, ctl] of this.inflight) {
+      if (!isLuxColorReliefKey(key)) continue;
+      ctl.abort();
+      this.inflight.delete(key);
+      this.loadAt.delete(key);
+      this.aheadLoads.delete(key);
+    }
+    for (const [key, r] of this.refining) {
+      if (!isLuxColorReliefKey(key)) continue;
+      r.ctl.abort();
+      this.refining.delete(key);
+    }
+    for (const key of this.cache.keys()) if (isLuxColorReliefKey(key)) this.cache.delete(key);
+    for (const key of this.standInKeys) if (isLuxColorReliefKey(key)) this.standInKeys.delete(key);
+    for (const key of this.failures.keys()) if (isLuxColorReliefKey(key)) this.failures.delete(key);
+    for (const L of this.levels) {
+      if (L.z <= GIBS_Z1 || L.z > IMG_Z1) continue;
+      let touched = false;
+      for (let i = 0; i < L.key.length; i++) {
+        const k = L.key[i];
+        const pk = L.pubKey[i];
+        if ((k && keyOverlapsLux(k)) || (pk && keyOverlapsLux(pk))) {
+          L.key[i] = null;
+          L.pubKey[i] = null;
+          touched = true;
+        }
+      }
+      if (touched && L.valid) L.stale = true;
+    }
+    this.pages.drop((j) => j.slot[0] !== "o" && j.z > GIBS_Z1 && j.z <= IMG_Z1 && tileOverlapsLux(j.z, j.x, j.y));
   }
   /** the national source under the camera (I7: "ign", "swisstopo"; null none) — its credit shown while its tiles are */
   nationalAt: NationalSource["id"] | null = null;
