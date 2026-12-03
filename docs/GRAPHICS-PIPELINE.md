@@ -1714,10 +1714,10 @@ entière **93,2 ms** au p50 à 30 m vers le Soleil, **85,0 ms** à 2,4 m en vue 
 |---|---:|---:|---:|---:|---:|
 | `terrain raster visibility` | 1,002 → 2,919 ms (**+1,917 ms**) | 3,239 → 3,262 ms (**+0,023 ms**) | `[2,969, 2,941, 2,923]` → **2,941 ms** | `[2,924, 2,941, 2,919]` → **2,924 ms** | **−0,017 ms** (dans A/A `±0,023 ms`) |
 | `scenery raster cull` | 0,000 → 0,435 ms (**+0,435 ms**) | 0,447 → 0,457 ms (**+0,010 ms**) | `[0,460, 0,455, 0,431]` → **0,455 ms** | `[0,432, 0,462, 0,435]` → **0,435 ms** | **−0,020 ms** |
-| `terrain from the Sun` | 0,000 ms (gelé\*) | 0,000 ms | `[0, 0, 0]` → **0,000 ms** | `[0, 0, 0]` → **0,000 ms** | 0,000 ms\* |
-| `trees' shadow map` | 0,000 ms (gelé\*) | 0,000 ms | `[0, 0, 0]` → **0,000 ms** | `[0, 0, 0]` → **0,000 ms** | 0,000 ms\* |
+| `terrain from the Sun` | non mesuré (vue figée : ombres en cache) | non mesuré (vue figée) | non mesuré (vue figée) | non mesuré (vue figée) | **non mesuré (vue figée : ombres en cache)** |
+| `trees' shadow map` | non mesuré (vue figée : ombres en cache) | non mesuré (vue figée) | non mesuré (vue figée) | non mesuré (vue figée) | **non mesuré (vue figée : ombres en cache)** |
 
-\* Sur vue gelée (caméra et Soleil fixes), les cartes d'ombre sont mises en cache et ne sont pas redessinées (`0,000 ms`). Sur les deux passes actives (`terrain raster visibility` et `scenery raster cull`), le témoin positif est 83× et 43× supérieur au bruit A/A ; KBM1 ON ne montre aucun surcoût GPU mesurable sur M1 Max. `kerr-mini` non mesuré.
+\* Sur vue figée (caméra et Soleil fixes), `terrain from the Sun` et `trees' shadow map` restent en cache (`0,000 ms` lus) et ne sont donc **pas mesurées** par ce banc. Sur les deux passes actives (`terrain raster visibility` et `scenery raster cull`), le témoin positif est 83× et 43× supérieur au bruit A/A ; **à noter** que le niveau absolu de `terrain raster visibility` varie d'environ **0,3 ms** d'une série à l'autre (A/A à `3,24 ms`, témoin à `2,92 ms`, A/B à `2,92–2,97 ms`), au-delà de l'A/A intra-série (`±0,023 ms`) ; la conclusion « pas de surcoût mesurable » tient parce que ON et OFF alternent dans la même série. `kerr-mini` non mesuré.
 
 ---
 
