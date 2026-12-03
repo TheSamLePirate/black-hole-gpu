@@ -449,6 +449,11 @@ l'appontage vertical (le long du bord, au-dessus du pont, descente), **U** le d�
 
 **F-35C** : **U** sur la catapulte (72 m/s en bout de course), **F7** pour l'appontage aux brins (pente 3,5° sur le
 porte-avions *Ford*, le « ball » de l'officier d'appontage, le brin arrête l'avion en 100 m à 4,5 g au plus).
+Au toucher, plein gaz **sec** (sans postcombustion) : si le brin lâche, vous repartez (*bolter*). Brin pris, en l'air
+comme sur les roues, l'autopilote tient le nez vers le pont jusqu'à l'arrêt (depuis le 3 déc. 2026 : tenir une pente
+nulle pendant que le brin freine à 3–4 g faisait cabrer et redécoller l'avion). **Avec des ailiers** : en finale vers
+un porte-avions, ils ne vous suivent pas sur le pont. Ils rompent et attendent au-dessus du navire (hippodrome à 450 m
+et plus, sur le cap de la finale), puis rejoignent la formation quand vous repartez.
 
 **Le porte-avions comme terrain d'approche aux instruments** (1ᵉʳ déc. 2026, PLAN-GUERRE-AAA W7) : un porte-avions en mer à moins
 de 150 km apparaît en tête des terrains de l'approche (roue d'approche › Terrain, son code : **R91** le *Charles de Gaulle*, **CVN78**

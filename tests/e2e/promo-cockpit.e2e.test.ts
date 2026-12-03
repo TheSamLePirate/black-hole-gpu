@@ -62,8 +62,12 @@ describe.skipIf(!E2E)("the cockpit clip — an F-35's HUD, PCD and helmet off To
       `(() => { const c = __bh.camera, W = c.combat.world; for (let i = 0; i < 8 && W.target(W.lock)?.kind !== "ship"; i++) c.combatTrigger("lock"); return W.target(W.lock)?.kind === "ship"; })()`,
       40_000,
     );
+    // (the field narrowed on the frigate — about a third of it, as a pilot zooms: `fov = "N"` alone left the zoom at 30°, the frigate
+    // some 9 px under the reticle, the video a flat grey — the probe of 3 Dec 2026, its raw picture read back)
     await app.js(
-      `(() => { const p = __bh.pcd.pcd; p.eots.fov = "N"; p.eots.slave = true; __bh.camera.combat.weapon = "jsm"; return 1; })()`,
+      `(() => { const p = __bh.pcd.pcd, W = __bh.camera.combat.world, P = __bh.camera.combat.last, q = W.target(W.lock);
+        const d = Math.hypot(q.p[0] - P.p[0], q.p[1] - P.p[1], q.p[2] - P.p[2]);
+        p.eots.zoom = Math.min(30, Math.max(0.5, 2 * Math.atan(220 / d) * 57.3)); p.eots.fov = "N"; p.eots.slave = true; __bh.camera.combat.weapon = "jsm"; return 1; })()`,
     );
     await app.waitFor(`__bh.renderer.eotsLive === true && (__bh.renderer.thermal?.stats.drawn ?? 0) > 10`, 40_000);
     await app.waitFor(`(__bh.camera.wing?.list.filter((w) => w.alive && w.mode === "form").length ?? 0) === 1`, 40_000);

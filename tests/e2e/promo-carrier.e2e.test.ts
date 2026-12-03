@@ -247,6 +247,13 @@ describe.skipIf(!E2E)("the carrier clip — an F-35C off the Ford's catapult, th
     await app.stepDone(`RMS ${cuts.audio.rmsDb.toFixed(1)} dBFS · crête ${cuts.audio.peakDb.toFixed(1)} dBFS`);
 
     await app.step("le bilan");
+    // (the near scene at sea — PROBLEMES 2 Dec 2026: ~170 BD TOPO tiles all at sea asked, the scene never done in a film —: those skipped,
+    // its last status; 3 Dec 2026)
+    const sc = await app.js<{ status: string; bdtopoSea: number; bdtopoTiles: number; quick: boolean }>(
+      `(() => { const s = __bh.renderer.earthScenery.stats(); return { status: s.status, bdtopoSea: s.bdtopoSea, bdtopoTiles: s.bdtopoTiles, quick: s.quick }; })()`,
+    );
+    console.log(`  near scene: ${JSON.stringify(sc)}`);
+    expect(sc.bdtopoSea).toBeGreaterThan(50);
     expect(cuts.frames).toBe(SECONDS * 24);
     for (const c of checks) {
       expect(c.lost).toBeNull();

@@ -344,3 +344,21 @@ Sam ; les rendus livrés (1080p24 à 1) viennent avec la bande-annonce (PV5).
 | PV4-4 Vol bas | run 5, kerr-mini, réussi | 26–30 m, 267 m/s, téléobjectif, ressource en postcombustion suivie, tonneau de victoire |
 | PV4-6 Piste | run 6, kerr-mini, réussi | virage à 75° dès 6 m, train à la montée positive, poursuite inclinée, vue par-dessous |
 | PV4-7 Ponts | run 6, ce Mac, réussi | Millau 85 m sous le tablier (plan du cockpit, puis vu d'au-delà du tablier), Normandie à 25 m ; défauts du jeu notés (haubans en pointillés, taches flottantes sous Millau) |
+
+**3 décembre 2026 (~01:40 UTC) — les défauts du jeu relevés par les films, avant PV5** (« Règle les problèmes à régler, le problème de
+nappe… pour qu'on puisse faire ensuite une bande-annonce parfaite », Sam ; e2e sur kerr-mini, puis aussi ce Mac quand il s'est libéré).
+Détails et preuves dans PROBLEMES-A-REGLER :
+- **réglés et revus en film** : la nappe blanche de la finale (fumées des unités au sol en ECEF), l'appontage cabré (run 10 de la
+  mission propre), le niveau de la piste 05 de LFTH et les arbres qui flottaient, la scène proche jamais prête autour du porte-avions
+  (BD TOPO en mer sautée) ;
+- **réglés, vérifiés autrement** : l'ailier qui traversait le porte-avions (unitaire) ; l'EOTS gris (réglage du test, sonde).
+- **améliorés** : les nappes de vapeur de la voltige (une par aile, dans son plan, déchirées).
+- **corrigés dans le jeu, film à revoir** : couche lointaine des rues posée sur le sol réel (blocs sous Millau, dalles sous le Golden
+  Gate, voitures au-dessus des collines).
+- **ouverts** :
+  - les copies des houppiers dans les panoramiques au long foyer (pas leur mouvement propre, diagnostic en cours) ;
+  - la traînée du missile décalée de son corps (entre les deux chaînes vers l'image) ;
+  - les haubans en pointillés, le cockpit de nuit, la boule de feu plate.
+
+Leviers de diagnostic du directeur : `PROMO_SHUTTER`, `PROMO_TREE_MOTION=0`. À refilmer pour PV5 : cockpit (EOTS), mission, piste,
+porte-avions, ponts.

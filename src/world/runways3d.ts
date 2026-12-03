@@ -4,13 +4,14 @@
 // their level (sites.ts runwayGrade, trace.wgsl runwayGrade: the gear and the eye alike), their pavement, markings and
 // lights (a grass, earth or snow strip plain), no made-up taxiway, apron, terminal or windsock (their airfield's own
 // scenery stands there). Their level: the median of the bare relief under them (the sites' own way — A7: the tiles carry
-// trees and roofs, the airfield's published height another datum), measured as they come and again at 5 and 20 s
-// (the relief's finer tiles arriving), left out of the grading while measured. The water's runways (seaplane bases):
+// trees and roofs, the airfield's published height another datum), measured as they come, again at 5 and 20 s, then every
+// 10 s while near (the relief's finer tiles arriving — on kerr-mini later than 20 s: Toulon-Hyères's 05 kept at 14.6 m, the
+// coarse relief's, 12 m over the fine one's sea, 2 Dec 2026), left out of the grading while measured. The water's runways (seaplane bases):
 // neither graded nor drawn. The game's own airfields (SITES) keep theirs.
 
 import { bodyFixedOf, groundRelief } from "../system/our-surface";
 import { cartToGeodetic, WGS84_A, WGS84_F } from "../system/ellipsoid";
-import { EARTH_RUNWAYS, type RunwayFrame, runwayFrame, setWorldRunways, SITES, type Site } from "../game/sites";
+import { EARTH_RUNWAYS, type RunwayFrame, runwayFrame, runwayLevelsMoved, setWorldRunways, SITES, type Site } from "../game/sites";
 import { type Airfield, fieldsNear, type Runway } from "./runways";
 import { geoidN } from "../system/geoid-grid";
 
@@ -21,8 +22,23 @@ const SURFACE_FLAG: Record<string, number> = { paved: 0, grass: 1, dirt: 2, snow
 
 let lastAt = -1e9;
 let lastKey = "";
-/** each world runway's frame by its key, kept while it stays near (its level measured once) */
-const kept = new Map<string, { frame: RunwayFrame; born: number; measured: number }>();
+/** each world runway's frame by its key, kept while it stays near (its level measured again as the relief comes) */
+const kept = new Map<string, { frame: RunwayFrame; born: number; measured: number; at?: number }>();
+
+/** (3 Dec 2026) After its first three measures, a runway's level measured again every this [ms] … */
+export const REMEASURE_MS = 10_000;
+/** … and taken when it moved more than this [m] (the relief's finer tiles; not each sample's jitter) */
+export const REMEASURE_M = 0.3;
+
+/**
+ * A runway's level due to be measured again (its measures so far, born and last measured at [ms], now): at 5 s, at 20 s, then every
+ * REMEASURE_MS — the relief's finer tiles may come later than 20 s (a slow machine, a far camera when it was brought in).
+ */
+export function measureDue(measured: number, born: number, at: number, now: number): boolean {
+  if (measured === 0) return now - born > 5_000;
+  if (measured === 1) return now - born > 20_000;
+  return now - at > REMEASURE_MS;
+}
 
 const keyOf = (f: Airfield, w: Runway) => `${f.ident}:${w.le}/${w.he}`;
 
@@ -102,14 +118,21 @@ export function runwayLevelOf(hs: readonly number[], published: number): number 
 export function worldRunwaysUpdate(lat: number, lon: number, now: number, force = false): boolean {
   if (force) lastAt = -1e9;
   let changed = false;
-  // (the levels measured again as the relief comes: at 5 and 20 s)
+  // (the levels measured again as the relief comes: at 5 and 20 s, then every 10 s — taken when they moved)
   for (const k of kept.values())
-    if ((k.measured === 0 && now - k.born > 5_000) || (k.measured === 1 && now - k.born > 20_000)) {
-      k.frame.elev = k.frame.site.elev = measure(k.frame);
+    if (measureDue(k.measured, k.born, k.at ?? k.born, now)) {
+      const was = k.frame.elev;
+      const m = measure(k.frame);
       k.measured++;
+      k.at = now;
       // (how many times measured, read by the tests that wait for the second — the finer relief's — rather than 21 s)
       k.frame.world!.measured = k.measured;
-      changed = true;
+      if (k.measured <= 2 || Math.abs(m - was) > REMEASURE_M) {
+        k.frame.elev = k.frame.site.elev = m;
+        changed = true;
+        // (a level moved: the near scene graded by the old one asked again — its trees, its buildings)
+        if (Math.abs(m - was) > REMEASURE_M) runwayLevelsMoved();
+      }
     }
   if (now - lastAt < 1500) return changed;
   lastAt = now;

@@ -1,12 +1,13 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { CARRIER, LANDING, readDeck, toDeck } from "../src/game/carrier";
+import { CARRIER, carrierPose, fromDeck, LANDING, readDeck, toDeck } from "../src/game/carrier";
 import { putDeck } from "../src/controller/carriers";
-import { axisOf, gradePass, HOOK, newTrapRun, wireCaught } from "../src/game/trap";
+import { axisOf, gradePass, HOOK, newTrapRun, trapStep, wireCaught } from "../src/game/trap";
 import { applyF35Variant } from "../src/f35/variant";
 import { fleet } from "../src/fleet";
 import { VESSELS } from "../src/vessels";
 import { setPlatforms } from "../src/system/our-surface";
 import { cruise } from "./helpers/envelope";
+import { cartToGeodetic, WGS84_A, WGS84_F } from "../src/system/ellipsoid";
 import { resetFlights } from "./helpers/flight";
 
 // The F-35C on the Ford (docs/PLAN-AVIATION-AAA.md, M3; game/trap.ts, controller/trap.ts): its hook catching a wire
@@ -43,6 +44,34 @@ describe("the wires and the grade", () => {
     expect(wireCaught("ford", onAxis(w2! - 1, 0, HOOK.reach + 1), onAxis(w2! + 1, 0, HOOK.reach + 1))).toBe(0);
     expect(wireCaught("ford", onAxis(w2! - 1, L.half + 2), onAxis(w2! + 1, L.half + 2))).toBe(0);
     expect(wireCaught("ford", onAxis(w2! + 1), onAxis(w2! - 1))).toBe(0);
+  });
+
+  test("a wire caught with the wheels still over the deck: the nose put down onto it, not a level flight path at full power", () => {
+    // (promo-mission runs 2 and 6, 2 Dec 2026: caught 3 m over the deck, a level path asked — the jet climbed 2 m, pitched
+    // up 30° and tipped over)
+    const sp = { kind: "ford" as const, lat: 43, lon: 6, heading: 90, speed: 12, t0: 0, seed: 1 };
+    const P = carrierPose(sp, 0, 0);
+    const at = onAxis(A.wires[1]! + 1, 0, 3);
+    const own = (wheels: boolean) => ({
+      p: fromDeck(P, wheels ? onAxis(A.wires[1]! + 1, 0, 0.3) : at),
+      v: P.v,
+      V: 70,
+      hook: onAxis(A.wires[1]! + 1, 0, 0.5),
+      down: true,
+      caught: true,
+    });
+    const D_ = 180 / Math.PI;
+    const air = trapStep({ ...newTrapRun("ford"), phase: "final" }, own(false), sp, P, 65, 0.05)!;
+    const deck = trapStep({ ...newTrapRun("ford"), phase: "final" }, own(true), sp, P, 65, 0.05)!;
+    // (on the wheels, not yet caught: level, the bolter's insurance)
+    const rolling = trapStep({ ...newTrapRun("ford"), phase: "final" }, { ...own(true), caught: false }, sp, P, 65, 0.05)!;
+    console.log(
+      `  caught in the air: ${(air.gamma * D_).toFixed(1)}°; caught on the wheels: ${(deck.gamma * D_).toFixed(1)}°; rolling, not caught: ${(rolling.gamma * D_).toFixed(1)}°`,
+    );
+    // (caught: the nose down in the air and on the wheels — run 8, 3 Dec 2026: a level path on the wheels rotated it off the deck)
+    expect(air.gamma * D_).toBeLessThan(-5);
+    expect(deck.gamma * D_).toBeLessThan(-5);
+    expect(rolling.gamma).toBe(0);
   });
 
   test("the LSO's grades: on the ball, a little off, low in close, low at the ramp; a bolter, a wave-off", () => {
@@ -133,6 +162,36 @@ describe("the recovery on the wires", () => {
     expect(r.ran).toBeLessThan(HOOK.run + 10);
     expect(["_OK_", "OK", "Fair"]).toContain(last.grade);
     expect(s.c.landed).toBe(true);
+  }, 120_000);
+
+  test("a wingman along: off to a hold over the ship on the final — no formation landing on a deck —, the leader trapped", async () => {
+    // (promo-mission run 7 on kerr-mini, 3 Dec 2026 — Sam: « l'ailier passe à travers le porte-avions » —: Two kept its landing place
+    // beside its lead down to the deck, through the island)
+    const s = await setUp(1, 3000);
+    s.c.s.wingmen = 1;
+    s.fly(0.25);
+    expect(s.c.wing?.list.length).toBe(1);
+    s.c.trapLand("ford", { case: "straight" });
+    let lowest = Infinity,
+      held = false;
+    const r = fly(
+      s.c,
+      (dt) => {
+        s.fly(dt);
+        const w = s.c.wing!.list[0]!;
+        if (w.mode === "hold" && w.deckHold) held = true;
+        // (its height over the ellipsoid once its leader is on the final — under 600 m, gear down)
+        if (s.c.trapRun?.phase === "final" || s.c.trapWire)
+          lowest = Math.min(lowest, cartToGeodetic(WGS84_A, WGS84_F, w.jet.p as [number, number, number]).h);
+      },
+      400,
+    );
+    console.log(
+      `  the wingman: held over the ship ${held}, its lowest on the lead's final ${lowest.toFixed(0)} m; the lead trapped in ${r.t} s`,
+    );
+    expect(held).toBe(true);
+    expect(lowest).toBeGreaterThan(150);
+    expect(s.c.trapLast?.wire).toBeGreaterThan(0);
   }, 120_000);
 
   // (left out of the CI — the user's decision, 2026-10-21: on its x86 runners the round again after the bolter, a
@@ -234,4 +293,48 @@ describe("the recovery on the wires", () => {
     expect(r.legs).toEqual(["penetration", "initial", "upwind", "break", "downwind", "the180", "groove"]);
     expect(r.last?.wire).toBeGreaterThan(0);
   }, 300_000);
+});
+
+describe("on the Charles de Gaulle", () => {
+  test("from a short final (900 m, 72 m/s — promo-mission's): touched, a bounce, the wire — the nose on the deck, not on its tail", async () => {
+    // (promo-mission run 9 on kerr-mini, 3 Dec 2026: a bounce after the touchdown read as « low in close » by the approach's guidance, a
+    // wave-off at full afterburner over the wires, the wire caught all the same — the jet stood on its tail, then at rest at 48° on the
+    // deck. Without the fix this test saw the nose at 81°)
+    putDeck("cdg", readDeck(await Bun.file("assets/carriers/cdg.deck.bin").arrayBuffer()));
+    const s = await setUp(1, 3000);
+    const g = s.c.geoNow()!;
+    s.c.carrierClear();
+    s.c.carrierSpawn("cdg", { lat: g.lat + 0.1, lon: g.lon, heading: 270, speed: 12 });
+    s.c.carrierStep();
+    s.c.carrierFinal("cdg", 900, 72);
+    s.c.trapLand("cdg");
+    let t = 0,
+      stopAt = -1,
+      touched = false,
+      noseMax = -Infinity,
+      noseEnd = Number.NaN,
+      waveoff = false;
+    while (t < 60) {
+      s.fly(0.05);
+      t += 0.05;
+      const c = s.c;
+      if (c.trapRun?.phase === "waveoff") waveoff = true;
+      if (c.trapRun?.phase === "touch" || c.trapWire) touched = true;
+      if (!touched) continue;
+      const P = c.carrierNow().find((x) => x.sp.kind === "cdg")!.P;
+      const f = c.netOwn()!.fwd;
+      noseEnd = Math.asin(f[0]! * P.up[0]! + f[1]! * P.up[1]! + f[2]! * P.up[2]!) / D;
+      noseMax = Math.max(noseMax, noseEnd);
+      if (stopAt < 0 && c.trapLast?.wire && !c.trapRun && !c.trapWire) stopAt = t;
+      if (stopAt > 0 && t > stopAt + 4) break;
+    }
+    console.log(
+      `  the ${s.c.trapLast?.wire}-wire, ${s.c.trapLast?.grade}: the nose at most ${noseMax.toFixed(1)}° over the deck, ${noseEnd.toFixed(1)}° at rest; a wave-off ${waveoff}`,
+    );
+    // (this short pass is low in close — graded Cut —: by the order of the suites run before it the LSO waves it off before the touch now and
+    // then, the hook catching a wire all the same; either way the nose stays near the deck — 10–17° at most — and at rest on it)
+    expect(s.c.trapLast?.wire).toBeGreaterThan(0);
+    expect(noseMax).toBeLessThan(20);
+    expect(Math.abs(noseEnd)).toBeLessThan(5);
+  }, 120_000);
 });

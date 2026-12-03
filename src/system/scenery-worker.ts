@@ -37,6 +37,9 @@ import {
 import { SwissGround } from "./national";
 import { MapterhornGround } from "./usa-ground";
 import {
+  BDTOPO_SEA_N,
+  BDTOPO_SEA_Z,
+  bdtopoAtSea,
   bdtopoTiles as bdtopoWanted,
   COVER_CELL,
   COVER_ROWS,
@@ -511,6 +514,10 @@ async function prepare(q: SceneryRequest): Promise<SceneryReply> {
       const h = land.ground(lat, lon);
       if (Number.isFinite(h)) return Math.max(0, levelled(h, lat, lon)) + sea(lat, lon);
     }
+    return terrariumAt(await demPx(lat, lon), lat, lon);
+  };
+  // (a place's Terrarium tile, fetched once for the scene)
+  const demPx = (lat: number, lon: number) => {
     const { x, y } = demTile(lat, lon, demZoom),
       key = `${x}/${y}`;
     let p = heights.get(key);
@@ -527,7 +534,36 @@ async function prepare(q: SceneryRequest): Promise<SceneryReply> {
       });
       heights.set(key, p);
     }
-    return terrariumAt(await p, lat, lon);
+    return p;
+  };
+  // (Terrarium's raw height at a place [m over the sea] — the sea's depth kept, not the ground's 0 —, its nearest pixel at z BDTOPO_SEA_Z:
+  // its bathymetry stops there — at z 11 and over, the open sea off Toulon reads 0 m, measured 3 Dec 2026 —; NaN unread)
+  const seaTiles = new Map<string, Promise<Uint8ClampedArray>>();
+  const demRaw = async (lat: number, lon: number) => {
+    try {
+      const z = BDTOPO_SEA_Z;
+      const { x, y } = demTile(lat, lon, z),
+        key = `${x}/${y}`;
+      let p = seaTiles.get(key);
+      if (!p) {
+        p = fetchCount(`https://s3.amazonaws.com/elevation-tiles-prod/terrarium/${z}/${key}.png`).then(async (b) => {
+          const im = await createImageBitmap(new Blob([b]), { colorSpaceConversion: "none", premultiplyAlpha: "none" });
+          const c = new OffscreenCanvas(256, 256),
+            ctx = c.getContext("2d", { willReadFrequently: true })!;
+          ctx.drawImage(im, 0, 0);
+          im.close();
+          return ctx.getImageData(0, 0, 256, 256).data;
+        });
+        seaTiles.set(key, p);
+      }
+      const px = await p;
+      const ix = Math.min(255, Math.max(0, Math.floor((tx(wrapLon(lon), z) - x) * 256))),
+        iy = Math.min(255, Math.max(0, Math.floor((ty(lat, z) - y) * 256))),
+        i = (iy * 256 + ix) * 4;
+      return px[i]! * 256 + px[i + 1]! + px[i + 2]! / 256 - 32768;
+    } catch {
+      return Number.NaN;
+    }
   };
   const excluded = (lat: number, lon: number) => sceneryExcluded(lat, lon, q.exclusions);
   const prims: Primitive[] = [];
@@ -941,6 +977,8 @@ async function prepare(q: SceneryRequest): Promise<SceneryReply> {
   };
   const surveyErrors: string[] = [];
   // (PLAN-J8 J8-RP RP2: the roads drawn from the street cells, and their cells)
+  // (the BD TOPO's tiles left unasked, at sea)
+  let bdtopoSea = 0;
   let cellRoadCount = 0,
     cellRoadCells = 0,
     cellBridgeCount = 0,
@@ -957,7 +995,22 @@ async function prepare(q: SceneryRequest): Promise<SceneryReply> {
           .sort((p, r) => p.d - r.d)
       : bdtopoWanted(q.lat, q.lon, radius, k);
     const t = 2 ** BDTOPO_Z;
+    // (a tile all under the sea — Terrarium's bathymetry at BDTOPO_SEA_N² places over it —: no building there, not fetched)
+    const atSea = async (x: number, y: number) => {
+      const hs: number[] = [];
+      for (let j = 0; j < BDTOPO_SEA_N; j++)
+        for (let i = 0; i < BDTOPO_SEA_N; i++) {
+          const u = (i + 0.5) / BDTOPO_SEA_N,
+            v = (j + 0.5) / BDTOPO_SEA_N;
+          hs.push(await demRaw(Math.atan(Math.sinh(Math.PI * (1 - (2 * (y + v)) / t))) / D, ((x + u) / t) * 360 - 180));
+        }
+      return bdtopoAtSea(hs);
+    };
     const one = async (x: number, y: number) => {
+      if (await atSea(x, y)) {
+        bdtopoSea++;
+        return;
+      }
       let raw: ArrayBuffer | null = null;
       for (let attempt = 0; attempt < 3 && !raw; attempt++)
         try {
@@ -2935,6 +2988,7 @@ async function prepare(q: SceneryRequest): Promise<SceneryReply> {
     corridorA,
     bdtopoBuildings,
     bdtopoTiles: bdtopoTileCount,
+    bdtopoSea,
     overtureBuildings,
     overtureTiles: overtureTileCount,
     turbines: turbines.length,

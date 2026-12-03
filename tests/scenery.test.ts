@@ -15,7 +15,7 @@ import {
   type SceneryReply,
 } from "../src/system/scenery-data";
 import { EarthScenery, sceneryShader } from "../src/system/scenery";
-import { COVER_CELL, coverCells, coverUrl } from "../src/system/scenery-sources";
+import { BDTOPO_SEA_M, bdtopoAtSea, COVER_CELL, coverCells, coverUrl } from "../src/system/scenery-sources";
 import { geodeticToCart, WGS84_F, WGS84_A } from "../src/system/ellipsoid";
 import { surfaceShader } from "../src/system/earth-surface";
 import { surfaceSegment, polygonPrimitive, stripPolygon, surfaceContains, roadWidth } from "../src/system/scenery-geometry";
@@ -43,6 +43,16 @@ test("worldwide WGS84 frames stay precise in both hemispheres and on the date li
   expect(worldCoverUrl(44.2, 4.15, true)).toContain("N44E004");
   expect(worldCoverUrl(0, 180)).toContain("N00W180");
 });
+test("a BD TOPO tile all under the sea is not asked; one with a pier, a rock, a beach or an unread sample is (3 Dec 2026)", () => {
+  // (off Toulon at a carrier, 20 km out: ~170 such tiles asked, the near scene over 60 s — PROBLEMES 2 Dec 2026)
+  const sea = Array.from({ length: 49 }, () => -60);
+  expect(bdtopoAtSea(sea)).toBe(true);
+  expect(bdtopoAtSea(sea.map((h, i) => (i === 24 ? 2 : h)))).toBe(false);
+  expect(bdtopoAtSea(sea.map((h, i) => (i === 3 ? BDTOPO_SEA_M + 1 : h)))).toBe(false);
+  expect(bdtopoAtSea(sea.map((h, i) => (i === 10 ? Number.NaN : h)))).toBe(false);
+  expect(bdtopoAtSea([])).toBe(false);
+});
+
 test("the land cover's cells cover the box, their WMS bounds valid across the date line; entire runways stay clear", () => {
   for (const b of [
     [179.98, -1, 180.03, 1],

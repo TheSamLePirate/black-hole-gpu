@@ -1278,7 +1278,9 @@ fn carAt(k: u32) -> FarCar {
   let E4 = lampCell[c + 1u];
   let N4 = lampCell[c + 2u];
   let U4 = lampCell[c + 3u];
-  let g = E4.w + N4.w * xy.x + U4.w * xy.y;
+  // (a car's last float its segment's ground over the cell's plane — street-far.ts farCars, 3 Dec 2026: on the relief, not the plane;
+  // a deck's its own height, put on in farCarVs)
+  let g = E4.w + N4.w * xy.x + U4.w * xy.y + select(b.w, 0.0, deck);
   o.w = vec4f(O.xyz + E4.xyz * xy.x + N4.xyz * xy.y + U4.xyz * g, 1.0);
   o.ahead = E4.xyz * d.x + N4.xyz * d.y;
   o.up = U4.xyz;

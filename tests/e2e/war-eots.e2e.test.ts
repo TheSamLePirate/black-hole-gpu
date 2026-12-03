@@ -108,7 +108,8 @@ describe.skipIf(!E2E)("the EOTS in thermal: the reduced pipeline in the PCD", ()
       40_000,
     );
     const lock = await app.js<string>(`__bh.camera.combat.world.target(__bh.camera.combat.world.lock).name`);
-    await app.js(`(() => { __bh.pcd.pcd.eots.fov = "N"; __bh.pcd.pcd.eots.slave = true; return 1; })()`);
+    // (the narrow field as its button sets it — the zoom with it: `fov` alone left the picture at 30°, 3 Dec 2026)
+    await app.js(`(() => { __bh.pcd.pcd.eots.fov = "N"; __bh.pcd.pcd.eots.zoom = 6; __bh.pcd.pcd.eots.slave = true; return 1; })()`);
     await Bun.sleep(2500);
     await shot("e3-fregate-verrouillee");
     // (the frigate in the narrow field: hot in the raw picture — its brightest pixels well over the sea's)

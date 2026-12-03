@@ -2289,3 +2289,36 @@ PLAN-GUERRE-AAA W8. Aucune passe nouvelle. Un maillage de plus, `aar-pod` (une n
 tuyaux et paniers (`drogue`) et les feux (`lamp-*`) déjà existants : instances de `controller/a320tanker.ts tank320Ships`, ajoutées à
 `combatOthers` dans `sim.ts` (vue pilote et spectateur), placées depuis l'œil de la vue. Le repère des nacelles est celui du maillage
 du trafic décalé sur celui de FlightGear (`FG_FROM_TRAFFIC`, mesuré sur les deux ailes). **Coût non mesuré.** TEXACO (W8b), désormais un A320 de la flotte, reste dessiné une seule fois : par sa cible de combat (maillage `mrtt`, `combatShips`), son membre exclu de `wingShips`.
+
+### Défauts des films promo corrigés : couche lointaine, ponts, niveaux de piste, BD TOPO en mer, traînées — 3 décembre 2026
+
+PLAN-VIDEOS-PROMO, entrées de PROBLEMES-A-REGLER relevées dans les films PV4. Aucune passe, aucun pipeline, aucune cible nouvelle.
+
+- **Couche lointaine des rues** (`system/street-far.ts`, J8-L/RP7) : voitures, lampadaires et tabliers étaient posés sur le plan de sol
+  de leur cellule (`[h0, dh/de, dh/dn]`, ±300 m). Sur un relief creusé, ils flottaient ou s'enfonçaient : « blocs » du viaduc de Millau,
+  « dalles » sur le Golden Gate, voitures au-dessus des collines. Désormais :
+  - une grille de 9 × 9 écarts au plan, `liftOver`, est prise sur le sol nu de la cellule ;
+  - chaque voiture porte son écart dans le dernier flottant de son enregistrement, lu par `carAt` (`scenery-raster.ts`,
+    `select(b.w, 0, deck)`) ; les lampadaires et les tabliers non relevés le reçoivent aussi ;
+  - un tablier non relevé va de rive à rive (interpolation des écarts aux deux bouts) ;
+  - les segments marqués pont ne portent plus de voitures, et les ponts du catalogue notable (`onNotableBridge`) ne sont plus doublés
+    par la couche lointaine.
+  Même format de buffer : 8 flottants par voiture. Unitaires `street-far.test.ts`.
+- **Niveau des pistes** (`world/runways3d.ts`) : la médiane du relief nu, mesurée à la naissance, à 5 s et à 20 s, l'est désormais
+  toutes les 10 s (`measureDue`). Un écart de plus de 0,3 m relève `runwayLevelsRev` (`game/sites.ts`). La clé de la scène proche
+  (`scenery.ts settingsKey`, `:lv…`) en dépend : arbres et bâtiments sont regradés au niveau en vigueur. Les arbres de Toulon-Hyères
+  restaient au niveau d'un relief encore grossier.
+- **BD TOPO en mer** (`system/scenery-worker.ts`) : une tuile z15 dont les 7 × 7 points du MNT Terrarium sont tous sous −5 m n'est plus
+  demandée (`bdtopoAtSea`, compteur `stats().bdtopoSea`). La profondeur se lit à z10 (`BDTOPO_SEA_Z`), dernier niveau de Terrarium
+  avec bathymétrie. La scène proche autour d'un porte-avions au large ne s'achevait pas, à attendre des tuiles vides. Mesuré sur ce Mac
+  (`promo-carrier`, 3 déc.) : 168 tuiles sautées, aucune demandée, scène prête.
+- **Traînées** :
+  - la fumée des missiles et des leurres est placée par `smokeAt`, en ECEF. L'ancien repère plat est-nord-haut s'écartait de d²/2R,
+    soit ~70 m à 30 km. Le décalage de la traînée d'un missile par rapport à son corps reste visible de près (`promo-combat`, ce Mac,
+    3 déc.) : l'écart est entre les chaînes vers l'image, pas dans ce placement (PROBLEMES, ouvert) ;
+  - les nappes de vapeur des ailes (type 2) sont posées dans le plan de l'aile, le long de son envergure (`ship.wgsl trailVs`, `m.yzw`).
+    Elles ne sont plus des rubans tournés vers l'œil ; leurs bords sont doux et elles se déchirent en lambeaux en s'amincissant
+    (`trailFs`).
+
+**Coûts non mesurés** : une grille de 81 lectures de sol par cellule lointaine à sa pose (CPU), un flottant de plus lu par voiture
+(déjà dans l'enregistrement), un test et une projection de plus par sommet de traînée.

@@ -7,7 +7,7 @@ import { cartToGeodetic, WGS84_A, WGS84_F } from "../system/ellipsoid";
 import { earthView } from "./netcraft";
 import { trafficMatrices, posedEmission } from "../traffic/rig";
 import { pointInFrame } from "../traffic/effect-frame";
-import { combatEnu } from "./combat";
+
 import { GROUND_MESH } from "../game/ground-units";
 import { timeRate } from "../clock";
 import { cameraFrame } from "../camera";
@@ -1479,11 +1479,11 @@ function contrailsFrame(this: CameraController): { data: Float32Array<ArrayBuffe
   // over 40 km)
   const sfE = this.sfFrame(cam);
   const EVE = sfE ? earthView(this) : null;
-  const ecefHere = (q: readonly number[]): Vec3 | null => {
+  const ecefHere = (q: readonly number[], far = 40_000): Vec3 | null => {
     if (!sfE || !EVE) return null;
     const r = [q[0]! - EVE.p0[0]!, q[1]! - EVE.p0[1]!, q[2]! - EVE.p0[2]!] as Vec3;
     const l = Math.hypot(r[0], r[1], r[2]);
-    if (l > 40_000) return null;
+    if (l > far) return null;
     if (l < 1e-6) return [...x] as Vec3;
     const h = EVE.toHome(r);
     const hl = Math.hypot(...h);
@@ -1549,17 +1549,12 @@ function contrailsFrame(this: CameraController): { data: Float32Array<ArrayBuffe
       const vp = this.s.f35Vapour === false && fleet.active === "f35" ? undefined : V.vapour;
       if (vp) {
         const sh = sheetTrail(cl, LA.air.rho, LA.air.T, LA.speed);
+        // (one sheet a wing, from the middle of its root and tip, laid along its span — contrails.ts KIND[2])
         if (sh > 0)
-          for (const sx of [1, -1])
-            for (let k = 0; k < 6; k++) {
-              const f = k / 5;
-              const q: Vec3 = [
-                (vp.root[0] + (vp.tip[0] - vp.root[0]) * f) * sx,
-                vp.root[1] + (vp.tip[1] - vp.root[1]) * f,
-                vp.root[2] + (vp.tip[2] - vp.root[2]) * f,
-              ];
-              src.push({ key: `v${sx}${k}`, p: at(q), kind: 2, str: sh * (0.7 + 0.3 * Math.sin(3 * f)) });
-            }
+          for (const sx of [1, -1]) {
+            const q: Vec3 = [((vp.root[0] + vp.tip[0]) / 2) * sx, (vp.root[1] + vp.tip[1]) / 2, (vp.root[2] + vp.tip[2]) / 2];
+            src.push({ key: `v${sx}`, p: at(q), kind: 2, str: sh, side: ax[0] });
+          }
         const apx = tipTrail(cl * Math.min(Math.max((LA.out.alpha - 0.22) / 0.2, 0), 1), LA.air.rho, LA.air.T, LA.speed);
         if (apx > 0)
           for (const sx of [1, -1]) src.push({ key: `x${sx}`, p: at([vp.apex[0] * sx, vp.apex[1], vp.apex[2]]), kind: 3, str: apx });
@@ -1597,16 +1592,10 @@ function contrailsFrame(this: CameraController): { data: Float32Array<ArrayBuffe
         if (vp) {
           const sh = sheetTrail(cl, LA.air.rho, LA.air.T, speed);
           if (sh > 0)
-            for (const sx of [1, -1])
-              for (let k = 0; k < 6; k++) {
-                const f = k / 5;
-                const q: Vec3 = [
-                  (vp.root[0] + (vp.tip[0] - vp.root[0]) * f) * sx,
-                  vp.root[1] + (vp.tip[1] - vp.root[1]) * f,
-                  vp.root[2] + (vp.tip[2] - vp.root[2]) * f,
-                ];
-                src.push({ key: `${key}v${sx}${k}`, p: atO(q), kind: 2, str: sh * (0.7 + 0.3 * Math.sin(3 * f)) });
-              }
+            for (const sx of [1, -1]) {
+              const q: Vec3 = [((vp.root[0] + vp.tip[0]) / 2) * sx, (vp.root[1] + vp.tip[1]) / 2, (vp.root[2] + vp.tip[2]) / 2];
+              src.push({ key: `${key}v${sx}`, p: atO(q), kind: 2, str: sh, side: oa[0] });
+            }
           const apx = tipTrail(cl * Math.min(Math.max((vis.alpha * (Math.PI / 180) - 0.22) / 0.2, 0), 1), LA.air.rho, LA.air.T, speed);
           if (apx > 0)
             for (const sx of [1, -1])
@@ -1922,26 +1911,34 @@ function contrailsFrame(this: CameraController): { data: Float32Array<ArrayBuffe
   // (a fight's missiles: their motors' smoke — controller/combat.ts —, at their place from the craft in the
   // local east, north, up)
   const CB = this.combat;
+  // (a point of the fight where it is on the Earth — the world's own mapping, CombatWorld.earthOf, on the ground's relief when asked —,
+  // into this frame as the missiles' (ecefHere), up to 150 km; NaN: not placeable, left out. Until 2 Dec 2026 the units' smoke and the
+  // far wrecks' were placed from the flown craft — the flat frame's difference to the fight's player, or the camera's globe mapping —:
+  // after a cut, the craft put elsewhere, they rode along with it, a white sheet behind the F-35 on its final (PLAN-VIDEOS-PROMO PV4,
+  // promo-mission runs 1–5: every smoke's head moving at the jet's speed, all jumping 115 km with it at the cut))
+  const smokeAt = (w: readonly number[], onGround = false, lift = 0): Vec3 => {
+    const W = CB?.world;
+    if (!W) return [Number.NaN, Number.NaN, Number.NaN];
+    let h = w[2]! + lift;
+    if (onGround) {
+      const rad = Math.PI / 180;
+      const lat = W.geo.lat + w[1]! / (rad * 6_371_008.8);
+      const lon = W.geo.lon + w[0]! / (rad * 6_371_008.8 * Math.cos(W.geo.lat * rad));
+      h = groundRelief("earth", bodyFixedOf("earth", lat, lon, 0)) + lift;
+    }
+    return ecefHere(W.earthOf([w[0]!, w[1]!, h]), 150_000) ?? [Number.NaN, Number.NaN, Number.NaN];
+  };
   const sf = CB?.last ? this.sfFrame(cam) : null;
   if (CB?.last && sf && LA && LA.air.rho > 0) {
     const P = CB.last;
-    // (the local east, north, up in this frame: through the local axes)
-    const [E, N, U] = [sf.east, sf.north, sf.up].map((v) => fr.fromLocal(sf.toLocal(v as Vec3))) as [Vec3, Vec3, Vec3];
     for (const m of CB.world.missiles) {
       // (the JSM flies on a turbojet — no motor's smoke: its « burn » is its fuel's endurance, 700 s —; run 2 of the cockpit clip, 2 Dec
       // 2026: a white rope 700 s long behind it filled the missile's view)
       if (!m.alive || m.kind === "jsm" || m.t > MISSILES[m.kind].burn + 0.5) continue;
       const r0 = [m.p[0] - P.p[0], m.p[1] - P.p[1], m.p[2] - P.p[2]];
       if (Math.hypot(r0[0]!, r0[1]!, r0[2]!) > 40_000) continue;
-      // (where the missile is drawn — the world's globe mapping, CombatWorld.earthOf —, through the home frame as the others' trails;
-      // else the flat frame's difference)
-      const q =
-        ecefHere(CB.world.earthOf(m.p)) ??
-        (() => {
-          const r = combatEnu(this, m.p) ?? r0;
-          return [0, 1, 2].map((k) => x[k]! + E[k]! * r[0]! + N[k]! * r[1]! + U[k]! * r[2]!) as Vec3;
-        })();
-      src.push({ key: `m${m.id}`, p: q, kind: 4, str: 1 });
+      // (where the missile is drawn — the world's globe mapping, CombatWorld.earthOf —, through the home frame as the others' trails)
+      src.push({ key: `m${m.id}`, p: smokeAt(m.p), kind: 4, str: 1 });
     }
     // (the decoys — PLAN-RADAR-AAA RD8a —: a flare's white rope while it burns, a chaff bundle's puff as it blooms)
     for (const d of CB.world.decoys) {
@@ -1949,15 +1946,11 @@ function contrailsFrame(this: CameraController): { data: Float32Array<ArrayBuffe
       if (!burning) continue;
       const r = [d.p[0] - P.p[0], d.p[1] - P.p[1], d.p[2] - P.p[2]];
       if (Math.hypot(r[0]!, r[1]!, r[2]!) > 30_000) continue;
-      const q = [0, 1, 2].map((k) => x[k]! + E[k]! * r[0]! + N[k]! * r[1]! + U[k]! * r[2]!) as Vec3;
-      src.push({ key: `d${d.id}`, p: q, kind: d.kind === "flare" ? 5 : 6, str: 1 });
+      src.push({ key: `d${d.id}`, p: smokeAt(d.p), kind: d.kind === "flare" ? 5 : 6, str: 1 });
     }
     // (an aircraft hit: its smoke, thicker the worse it is; destroyed, burning as it falls; crashed, a column of
     // smoke rising from where it hit for 45 s)
-    const at = (w: [number, number, number], onGround = false, lift = 0): Vec3 => {
-      const r = combatEnu(this, w, onGround, lift) ?? [w[0] - P.p[0], w[1] - P.p[1], w[2] + lift - P.p[2]];
-      return [0, 1, 2].map((k) => x[k]! + E[k]! * r[0]! + N[k]! * r[1]! + U[k]! * r[2]!) as Vec3;
-    };
+    const at = (w: [number, number, number], onGround = false, lift = 0): Vec3 => smokeAt(w, onGround, lift);
     for (const q of CB.world.targets) {
       // (a ground unit — the war mode —: hit, smoking from its engine deck; destroyed, a column of black smoke rising from its
       // wreck two minutes — its source climbing 5 m/s off the ground drawn, the wind leaning it)
@@ -2023,7 +2016,7 @@ function contrailsFrame(this: CameraController): { data: Float32Array<ArrayBuffe
       // (an aircraft's smoke placed as the missiles' — the world's globe mapping, `earthOf`, through the home frame —: by `at`'s east,
       // north, up rebuilt by hand its points were drawn far off the wreck — run 7 of promo-combat, 2 Dec 2026: 480 black segments
       // handed to the renderer, none seen by the wreck —, the AI's trails' own mistake of 1 Dec)
-      const atA = (w: [number, number, number]): Vec3 => ecefHere(CB.world.earthOf(w)) ?? at(w);
+      const atA = (w: [number, number, number]): Vec3 => smokeAt(w);
       if (W?.at && dead !== null && dead < 2.5) {
         const v0 = W.v0 ?? [0, 0, 0];
         const on = 0.45 * (1 - Math.exp(-dead / 0.45));
@@ -2070,18 +2063,21 @@ function contrailsFrame(this: CameraController): { data: Float32Array<ArrayBuffe
       const r = [w[0] - P.p[0], w[1] - P.p[1], w[2] - P.p[2]];
       return [0, 1, 2].map((k) => x[k]! + E[k]! * r[0]! + N[k]! * r[1]! + U[k]! * r[2]!) as Vec3;
     };
+    // (our own wreck from our own place — P is ours —; the crashes seen, the others' and ours, fixed to the Earth: smokeAt)
     if (CB.fall && CB.fall.endAt === null)
       src.push({ key: "own-fall", p: at([P.p[0] - P.fwd[0] * 8, P.p[1] - P.fwd[1] * 8, P.p[2] - P.fwd[2] * 8]), kind: 4, str: 1 });
     for (const c of CB.crashes ?? []) {
       const age = CB.t - c.t;
       if (age >= 0 && age < 45)
-        src.push({ key: `x${c.key}${c.t.toFixed(1)}`, p: at([c.p[0], c.p[1], c.p[2] + Math.min(age * 7, 260)]), kind: 4, str: 1 });
+        src.push({ key: `x${c.key}${c.t.toFixed(1)}`, p: smokeAt([c.p[0], c.p[1], c.p[2] + Math.min(age * 7, 260)]), kind: 4, str: 1 });
     }
   }
   this.contrails.persist = fr.body === "earth" ? contrailPersistence(this.weatherNow) : 0;
-  this.contrails.step(fr.now, fr.body, fr.env.carry, src);
+  // (the smoke beyond reach or with no Earth view left out — smokeAt's NaN —, not drawn where it is not)
+  const placed = src.filter((s) => !Number.isNaN(s.p[0]));
+  this.contrails.step(fr.now, fr.body, fr.env.carry, placed);
   // (the step's inputs kept for the replay's tape — it plays the trails again from them)
-  this.contrailStep = { now: fr.now, body: fr.body, carry: fr.env.carry, src, x: [...x] as Vec3, ax };
+  this.contrailStep = { now: fr.now, body: fr.body, carry: fr.env.carry, src: placed, x: [...x] as Vec3, ax };
   const n = this.contrails.view(fr.now, x, ax, this.contrailBuf);
   return n ? { data: this.contrailBuf, n } : null;
 }

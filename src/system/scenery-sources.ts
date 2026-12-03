@@ -126,6 +126,15 @@ export const STACKS_M = 700;
  *  are in) */
 export const bdtopoTiles = (lat: number, lon: number, radius: number, reach: number) =>
   tilesWithin(BDTOPO_Z, lat, lon, radius).slice(0, Math.ceil(256 * reach * reach));
+/** (3 Dec 2026) A BD TOPO tile whose relief is all this deep under the sea [m, Terrarium's bathymetry] holds no building: not fetched.
+ *  Off Toulon at a carrier, 20 km out, a near scene asked ~170 such tiles and took over 60 s to build — PROBLEMES 2 Dec 2026 */
+export const BDTOPO_SEA_M = -5;
+/** its samples across a tile, a side */
+export const BDTOPO_SEA_N = 7;
+/** … read at this Terrarium level: its last with the sea's depth (z 11 and over: the open sea at 0 m — 42.85° N 5.95° E, 3 Dec 2026) */
+export const BDTOPO_SEA_Z = 10;
+/** a tile at sea: every one of its relief's samples (Terrarium's raw heights over the sea [m], NaN unknown) under BDTOPO_SEA_M */
+export const bdtopoAtSea = (hs: readonly number[]) => hs.length > 0 && hs.every((h) => h < BDTOPO_SEA_M);
 /** whose survey a scene's centre is under: the IGN's, swisstopo's, the USA's (lot D: Mapterhorn's 3DEP ground), none */
 export const surveyOf = (q: { lat: number; lon: number; ign?: boolean }) =>
   !q.ign ? null : inIgnBox(q.lat, q.lon) ? "ign" : SWISSTOPO.holds(q.lat, q.lon) ? "swisstopo" : inUsa(q.lat, q.lon) ? "usa" : null;

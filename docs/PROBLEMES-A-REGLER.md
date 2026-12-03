@@ -3,7 +3,14 @@
 Problèmes constatés, pas encore réglés. Chaque entrée : la date (UTC), ce qui est mesuré ou observé et sa source, la cause
 connue ou supposée, la piste. Une entrée réglée est barrée avec le commit qui la règle, pas effacée.
 
-## L'EOTS du F-35 : une image grise uniforme, même verrouillé sur une frégate à 4,5 km (relevé le 2 décembre 2026, e2e `promo-cockpit` runs 1–2, ce Mac)
+## ~~L'EOTS du F-35 : une image grise uniforme, même verrouillé sur une frégate à 4,5 km~~ (relevé le 2 décembre 2026, e2e `promo-cockpit` runs 1–2, ce Mac) — cause trouvée le 3 décembre : le réglage du test
+
+**Réglé le 3 décembre 2026** (`tests/e2e/promo-cockpit.e2e.test.ts`, `tests/e2e/war-eots.e2e.test.ts`). Une sonde a relu l'image
+thermique brute (`thermal.read()`) : la frégate y est chaude. Le test passait `eots.fov = "N"` sans toucher au zoom, resté à 30°. La
+frégate ne couvrait que ~9 px sous le réticule, et la vidéo affichée paraissait grise. Le bouton du jeu règle les deux ; les tests
+règlent désormais le zoom (`promo-cockpit` : ~440 m de champ sur la cible ; `war-eots` : 6°). **Non refilmé** : le clip cockpit reste à
+refaire pour la bande-annonce.
+
 
 Dans le clip cockpit (PLAN-VIDEOS-PROMO PV4-5 : combat `fregates`, l'EOTS asservi à la frégate verrouillée, champ étroit, blanc
 chaud), la vidéo de l'EOTS reste **un gris clair uniforme** : ni la mer, ni l'horizon, ni la frégate (qui devrait être un point blanc
@@ -22,7 +29,24 @@ au-dessus des terres) est elle aussi grisâtre et sans relief.
   (`target`, objets dessinés) hors film et pendant un film tranchera.
 - Le clip garde son plan EOTS court ; il sera refilmé quand ce défaut sera réglé.
 
-## Appontage du F-35C : le brin pris, le jet se cabre, remonte de 4 m et bascule sur le pont (relevé le 2 décembre 2026, e2e `promo-mission` run 2, kerr-mini)
+## ~~Appontage du F-35C : le brin pris, le jet se cabre, remonte de 4 m et bascule sur le pont~~ (relevé le 2 décembre 2026, e2e `promo-mission` run 2, kerr-mini) — réglé le 3 décembre 2026
+
+**Réglé** (`src/game/trap.ts`, `src/controller/trap.ts`). Il y avait deux causes.
+- Un brin pris, la consigne restait une pente nulle à pleine puissance : le jet cabrait comme au décollage. Désormais, dès qu'un brin
+  est pris (en l'air ou sur les roues, quelle que soit la phase), le nez est tenu vers le pont jusqu'à l'arrêt, plein gaz sec.
+- Un rebond après le toucher (roues décollées, brin pas encore pris) retombait dans le guidage d'approche. La crosse à un mètre du pont
+  se lisait « trop bas tout près », d'où un *wave-off* en postcombustion au-dessus des brins. Le brin pris quand même, le jet se
+  dressait à 81° et restait posé à 48° (run 9). Une fois touché, c'est désormais un brin ou un *bolter*, jamais un *wave-off*.
+
+**Vérifié** :
+- unitaire `trap.test.ts` « on the Charles de Gaulle » (finale de 900 m à 72 m/s, comme la mission) : nez à 10–17° au plus (17° quand le LSO
+  rejette avant le toucher cette passe basse, selon l'ordre des suites), 0° à l'arrêt ; témoin positif : l'ancien `trap.ts` donne 81°, puis
+  48° à l'arrêt ;
+- kerr-mini, `promo-mission` run 10 (`20261203-023312-promo-mission`, réussi) : brin pris à 45,4 s, 17 m stables (le pont), 14 m/s (le
+  navire), planche ci-dessous.
+
+![Run 10 : toucher, brin, arrêt à plat](progress/videos-promo/pv4-appontage-regle-2026-12-03.jpg)
+
 
 Le run 2 du film de mission (`20261202-234755-promo-mission`) finit par un appontage conduit par `trapLand("cdg")` après
 `carrierFinal("cdg", 900, 72)`. Le brin est pris à 42,75 s, à 20 m au-dessus de la mer : le pont est à ~17 m, le jet était donc
@@ -97,7 +121,13 @@ fusée de proximité** (`explode`, taille 0,5 pour un avion de l'IA), puis le ba
     côté du bandit ; la traînée blanche du missile y forme un grand coin clair à bords droits. Le ruban est fait pour être vu de loin ;
     de près, il lui manque un adoucissement de bord et un volume. La fumée noire de l'épave, vue à 70 m, est elle aussi une bande lisse.
 
-## Toulon-Hyères, piste 05 : le F-35A quitte le sol avant la rotation et s'enfonce ~10 m sous le niveau de la piste (relevé le 2 décembre 2026, e2e `promo-runway` run 3, kerr-mini)
+## ~~Toulon-Hyères, piste 05 : le F-35A quitte le sol avant la rotation et s'enfonce ~10 m sous le niveau de la piste~~ (relevé le 2 décembre 2026, e2e `promo-runway` run 3, kerr-mini) — réglé le 3 décembre 2026
+
+**Réglé** (`src/world/runways3d.ts`, `src/game/sites.ts`) : le niveau d'une piste du monde est remesuré toutes les 10 s après ses trois
+premières mesures (`measureDue`, unitaire `runway-level.test.ts`). L'hypothèse ci-dessous était juste. **Vérifié** sur kerr-mini
+(`20261203-020758-promo-runway`, réussi) : extrémité de 05 à 1,5 m, avion à 3 m pendant toute la course, rotation à 52 m/s, 7 m puis
+18 m, aucune descente.
+
 
 Run `20261202-212806-promo-runway` : aligné sur 05 (`lineUp("LFTH")`, l'extrémité de l'ILS à 14,6 m sur la mer, l'avion à 16 m), le
 décollage automatique (`runwayTakeoff`) passe en « climb » à **52 m/s**, sous la vitesse de rotation, puis l'avion descend à **4 m**
@@ -123,7 +153,7 @@ tout du long. Elle cache presque le jet tant qu'il est loin. Rien de tel aux run
 - **À faire** : lire la hauteur de ces instances dans la page (`__bh`) à la verticale du tablier, puis comparer avec la scène proche
   sans les cellules d'arbres.
 
-## Toulon-Hyères : des arbres flottent au-dessus du sol, suivis de copies en chevrons, vus d'une caméra fixe au bord de la piste (relevé le 2 décembre 2026, e2e `promo-runway` run 4, ce Mac)
+## Toulon-Hyères : ~~des arbres flottent au-dessus du sol~~, suivis de copies en chevrons, vus d'une caméra fixe au bord de la piste (relevé le 2 décembre 2026, e2e `promo-runway` run 4, ce Mac) — le flottement réglé le 3 décembre, les copies ouvertes
 
 ![Bord de la piste 05 de LFTH, caméra fixe au sol : houppiers en losange au-dessus du sol, deux ou trois copies en chevrons à leur gauche](progress/videos-promo/pv4-hyeres-arbres-flottants.jpg)
 
@@ -132,6 +162,18 @@ tout du long. Elle cache presque le jet tant qu'il est loin. Rien de tel aux run
 - **Deux défauts dans la même image.** (1) Les arbres proches flottent : leurs houppiers sont nettement au-dessus du sol et le tronc ne
   le touche pas. (2) Chaque arbre traîne deux ou trois copies en chevrons sur sa gauche, alors que la caméra est immobile. On en voit aussi
   sur les plans en poursuite pendant le roulage (images 640–760).
+- **3 décembre 2026 — (1) réglé, (2) ouvert.**
+  - (1) La scène proche gradait arbres et bâtiments avec le niveau de piste de sa demande, et sa clé ignorait les niveaux : un niveau
+    remesuré ne la refaisait pas. La clé porte désormais `runwayLevelsRev` (`scenery.ts`, `:lv…`). Sur kerr-mini
+    (`20261203-020758-promo-runway`), les arbres du plan de toucher sont posés, troncs au sol.
+  - (2) Les copies restent dans les panoramiques au long foyer (image 744, 31 s, ci-dessous). Seuls les houppiers se dédoublent, et ce
+    sont les seuls à écrire leur propre mouvement (balancement F1). Mais un film sans ce mouvement (`PROMO_TREE_MOTION=0`, ce Mac,
+    `remote-results/local-runway-mo0`) les montre encore : ce n'est pas la cause. Le film sans flou de bougé (`PROMO_SHUTTER=0`) s'est
+    arrêté sur un autre défaut (« F-35B: the gear collapsed », la variante restée B) et ne tranche pas. Prochaine étape : le même plan
+    avec l'historique temporel coupé, puis avec `converge(n)`.
+
+  ![Plan de toucher, image 744 : arbres posés, mais houppiers en copies pendant le panoramique](progress/videos-promo/pv4-hyeres-arbres-copies-2026-12-03.jpg)
+
 - **Pistes, non vérifiées.** (1) Comme le niveau de la piste sur le mini (entrée ci-dessus), les arbres seraient posés sur un relief encore
   grossier puis gardés. (2) Le mouvement des arbres serait faux quand la caméra libre est fixe et que l'origine du rendu suit l'avion :
   l'anticrénelage temporel les étale dans la direction du déplacement de l'avion.
@@ -149,7 +191,15 @@ distance (image 40 : Millau à ~2 km ; image 470 : Normandie à ~1 km). Les pyl�
 - **À faire** : comparer la même vue en jeu (TAA établi) et en film à l'échelle 1, pour savoir si le défaut est propre au film ou s'il
   existe aussi en jeu.
 
-## Près d'un porte-avions au large de Toulon, la scène proche ne se termine jamais pendant un film (relevé le 2 décembre 2026, e2e `promo-carrier`, kerr-mini et ce Mac)
+## ~~Près d'un porte-avions au large de Toulon, la scène proche ne se termine jamais pendant un film~~ (relevé le 2 décembre 2026, e2e `promo-carrier`, kerr-mini et ce Mac) — réglé le 3 décembre 2026
+
+**Réglé** (`src/system/scenery-worker.ts`, `scenery-sources.ts`) : une tuile BD TOPO z15 n'est plus demandée quand ses 7 × 7 points de
+relief sont tous à plus de 5 m sous la mer (`bdtopoAtSea`, compteur `earthScenery.stats().bdtopoSea`). La profondeur se lit dans
+Terrarium **au niveau z10** (`BDTOPO_SEA_Z`) : sa bathymétrie s'arrête là. À z11 et au-delà, la pleine mer de ce point vaut 0 m
+(mesuré). Un premier essai lu à z13 n'avait rien sauté (kerr-mini, `20261203-021459-promo-carrier`, « buildings 90/175 » à 49 s).
+**Vérifié** sur ce Mac (`remote-results/local-promo-carrier`, réussi) : 168 tuiles sautées, 0 demandée, la scène `ready`, plus aucune
+attente de la scène proche après l'image 251. L'e2e l'exige désormais (`bdtopoSea` > 50).
+
 
 À 42,85° N 5,95° E (le Ford, ~20 km des côtes), la scène proche demande **~170 tuiles BD TOPO** (toutes en mer) : une construction
 complète prend **plus de 60 s** (« buildings 115/173 » au bout de 60,5 s, sur les deux machines). Elle est refaite dès que la caméra
@@ -178,6 +228,19 @@ vol, jusqu'à ne plus être alignées**.
   avec la distance à l'ancre — le missile s'en éloigne à 1 km/s. (2) Un décalage de temps : le corps placé à un instant, la traînée et
   la lueur à un autre (l'extrapolation de l'image) ; l'écart croîtrait alors avec la vitesse du missile. Comparer, image par image, la
   place du corps et celle du dernier point de la traînée tranchera.
+- **3 décembre 2026 : toujours là, après le placement de la fumée par `smokeAt` (ECEF).** Run local `remote-results/local-promo-combat`
+  (ce Mac, réussi ; AIM-9X tiré à 11 km, 8,75 s ; impact 18,4 s). Images 290 et 310 (12,1 et 12,9 s) ci-dessous :
+  - la traînée et la lueur du moteur filent en parallèle du missile, au-dessus et à gauche de lui ;
+  - la tuyère n'a plus de flamme ;
+  - l'écart grandit, ~80 puis ~130 px, soit quelques mètres à cette distance de caméra.
+
+  Le corps (`globeMap`, depuis l'œil de la vue) et la fumée (`smokeAt` → `earthOf` → `ecefHere`, depuis l'avion piloté) passent pourtant
+  par la même projection latitude/longitude et la même hauteur WGS84. L'écart est donc entre les deux chaînes vers l'image (repère de la
+  vue contre repère des traînées, ou leur instant), pas dans la projection du combat. Prochaine étape : une sonde qui compare, image par
+  image, la place du corps dans le repère caméra à celle de la tête de la traînée remise par `contrailsFrame`.
+
+  ![Le missile vu de derrière : traînée et lueur en parallèle, au-dessus](progress/videos-promo/pv4-missile-traine-decalee-2026-12-03.jpg)
+
 - **Revu dans `promo-mission` run 1** (`20261202-232914-promo-mission`, kerr-mini) : les missiles ennemis (le SA-11, puis ceux des
   bandits) poursuivent le F-35 invulnérable, et leurs fumées restent près de lui. En finale vers le Charles de Gaulle (39–42 s), l'une
   d'elles forme derrière l'avion un large éventail strié, à bords nets, qui se tord au bout. Le clip désactive désormais les tirs
@@ -187,7 +250,23 @@ vol, jusqu'à ne plus être alignées**.
 
   ![Le F-35C en finale : un éventail de fumée strié derrière lui](progress/videos-promo/pv4-mission-eventail.jpg)
 
-## La nappe blanche derrière le F-35 en finale, après la coupe vers le porte-avions (relevé le 2 décembre 2026, e2e `promo-mission` runs 1–4, kerr-mini)
+## ~~L'ailier traverse le porte-avions pendant l'appontage~~ (relevé par Sam le 3 décembre 2026, e2e `promo-mission` run 7, kerr-mini) — réglé le même jour
+
+Sam : « l'ailier passe à travers le porte-avions pendant l'atterrissage ». En formation, l'ailier garde sa place d'atterrissage à côté de
+son leader (`landingSlot`) jusqu'au pont, donc à travers l'îlot. **Réglé** (`src/controller/wingmen.ts`) : quand le leader est en finale
+vers un porte-avions (`trapRun` ou `trapWire`), l'ailier rompt et attend au-dessus du navire. Hippodrome à 450 m au moins, plus 150 m
+par place, sur le cap de la finale (`deckHold`, BH-API) ; message radio « je dégage, en attente au-dessus du bâtiment ». Il rejoint la
+formation quand le leader revole. **Vérifié** : unitaire `trap.test.ts` « a wingman along » : en attente, jamais sous 594 m pendant la
+finale de son leader, leader arrêté au brin. Au run 10 de la mission, le plan du pont ne le montre plus (il n'est pas cadré en l'air).
+
+## ~~La nappe blanche derrière le F-35 en finale, après la coupe vers le porte-avions~~ (relevé le 2 décembre 2026, e2e `promo-mission` runs 1–4, kerr-mini) — réglé le 3 décembre 2026
+
+**Réglé** (`src/controller/computer.ts`) : les fumées des unités au sol détruites sont placées par `smokeAt`, en ECEF, comme celles des
+missiles, et non plus depuis la place du joueur du combat. **Vérifié** sur kerr-mini (runs 6 à 9) : plus de nappe. Toutes les têtes de
+traînée ouvertes se déplacent à ~339 m/s dans le repère du journal, soit la rotation de la Terre à 43° N (465 × cos 43° ≈ 340 m/s) :
+elles sont fixes au sol. Au run 9, la traînée blanche droite derrière le jet sur le pont venait de ses bouts d'aile pendant le cabré de
+l'appontage (entrée « Appontage », réglée).
+
 
 En finale vers le Charles de Gaulle, après une coupe dans le lieu et le temps (le jet replacé de 6 km d'altitude à la finale), une large
 nappe blanche striée, à bords nets, suit l'avion jusqu'à l'arrêt sur le pont (planche ci-dessus, `pv4-mission-eventail.jpg`).
@@ -205,7 +284,20 @@ noires). Aucun missile, aucune nappe de vapeur (genre 2) en vol.
   test unitaire « a source placed elsewhere… », avec témoin : sans la règle, une seule traînée et un segment de 40 km ; un missile à
   1 000 m/s filmé à 10 i/s n'est pas coupé). Mais la nappe est revenue au run 4, avec ce réglage : ce n'était pas sa cause.
 
-## F-35 : les nappes de vapeur sur les ailes ressemblent à des dalles qui traînent, pas à une condensation qui se dissipe (relevé le 2 décembre 2026, e2e `promo-voltige`, kerr-mini)
+## ~~F-35 : les nappes de vapeur sur les ailes ressemblent à des dalles qui traînent, pas à une condensation qui se dissipe~~ (relevé le 2 décembre 2026, e2e `promo-voltige`, kerr-mini) — amélioré le 3 décembre 2026
+
+**3 décembre 2026, amélioré** (`src/contrails.ts`, `src/controller/computer.ts`, `src/shaders/ship.wgsl`) :
+- une nappe par aile au lieu de six rubans, posée le long de l'envergure dans le plan de l'aile (`ContrailSource.side`), et non plus
+  tournée vers l'œil ;
+- aussi large que la partie extérieure de l'aile ; elle vit 0,12 s et s'amincit dès sa naissance (~19 m à 160 m/s) ;
+- bords doux et lambeaux troués où le bruit est faible, de plus en plus en s'effaçant (`trailFs`).
+
+**Vu** sur kerr-mini (`20261203-022751-promo-voltige`, réussi, planche ci-dessous, 8,3 à 16 s) : plus de dalles striées ni de bord net
+derrière ; une condensation trouée. **Reste** : ses deux bords le long de la traînée (emplanture et
+saumon) sont droits. Pas de mesure de coût.
+
+![Le renversement et le tonneau : la nappe par aile, déchirée](progress/videos-promo/pv4-vapeur-nappes-2026-12-03.jpg)
+
 
 Au renversement à 7 g (1 200 m sur la mer au large de Toulon, soir de juillet, air chaud et dense), la nappe de vapeur des ailes
 (`src/contrails.ts`, sorte 2 « a wing's vapour sheet », `sheetTrail`, réglage `f35Vapour`) se voit comme **deux rubans opaques, striés,

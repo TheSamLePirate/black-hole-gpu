@@ -394,6 +394,12 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const GAVE_UP_S = 3;
 /** the scene's data waited for before the frames (PromoOptions.dataS): the real films' (PROMO_FULL=1), or asked (PROMO_WAIT=1) */
 const PROMO_WAITS = process.env.PROMO_FULL === "1" || process.env.PROMO_WAIT === "1";
+/** the films' shutter from the environment (a diagnosis — PROMO_SHUTTER=0: no motion blur, the copies of the trees in a pan told from the
+ *  temporal history's, 3 Dec 2026); else the clip's, else 180° */
+const PROMO_SHUTTER = process.env.PROMO_SHUTTER !== undefined ? Number(process.env.PROMO_SHUTTER) : undefined;
+/** PROMO_TREE_MOTION=0 (a diagnosis, 3 Dec 2026): the swaying crowns' own motion not written (scenery-raster motionOn) — the history reprojects
+ *  them by the camera and the depth, as their trunks */
+const PROMO_TREE_MOTION_OFF = process.env.PROMO_TREE_MOTION === "0";
 
 /** The look and lens a « look » shot set, given back — the field the page had, the look free, its target — before any other view. */
 const UNLOOK = `if (window.__filmLook) { const vc = __bh.camera.viewController(); vc.setLookAt(false); __bh.camera.setFov(window.__filmLook.fov);
@@ -1090,7 +1096,7 @@ export class Director {
       // given let 9 tiles miss a frame of an orbit opening onto a wider valley, 2 Dec 2026)
       dataS: o.dataS ?? (PROMO_WAITS ? 60 : 0),
       shotDataS: o.shotDataS ?? (PROMO_WAITS ? 120 : 0),
-      shutter: o.shutter ?? 0.5,
+      shutter: PROMO_SHUTTER ?? o.shutter ?? 0.5,
       crf: o.crf ?? 14,
       prerollS: o.prerollS ?? 0.5,
       scale: o.scale ?? 1,
@@ -1107,6 +1113,7 @@ export class Director {
       Object.assign(s, { pixelRatio: 1, earthPipeline: "raster", earthRasterShading: "every", dynamicResolution: false, showFps: false,
         motionBlur: ${P.shutter}, camBlend: "cut", camBlendTime: 0.05 });
       __bh.forceScale?.(${P.scale});
+      ${PROMO_TREE_MOTION_OFF ? "if (__bh.renderer.sceneryRaster) __bh.renderer.sceneryRaster.motionOn = false;" : ""}
       document.body.classList.add("hide-ui");
       if (!document.getElementById("film-clean")) { const st = document.createElement("style"); st.id = "film-clean";
         st.textContent = "body.film-clean > *:not(#view):not(#overlay):not(canvas.fl-hud) { visibility: hidden !important; }"

@@ -125,6 +125,9 @@ export interface Wingman {
   alt: number;
   brk: number | null;
   hold: { fix: { lat: number; lon: number }; R: Racetrack } | null;
+  /** (3 Dec 2026) its hold the one over the ship its leader lands on (no formation landing on a deck): back in formation once he
+   *  is off it again */
+  deckHold?: boolean;
   home: { lat: number; lon: number; name: string } | null;
   /** attack: the fight's target id it goes after; its missiles left, its next shot's time, those it fired */
   target: number | null;
@@ -791,6 +794,30 @@ function wingStep(this: CameraController, dt: number) {
       w.dist = r.dist;
       return { bank: r.bank, gamma: r.gamma, spd: r.spd, ab: r.acc > 1.2 ? true : undefined };
     };
+    // (his final to a carrier's deck — controller/trap.ts: a pass flown or the wire caught —: no formation landing there, the
+    // landing's place beside him is the sea or the island — Sam, promo-mission run 7 on kerr-mini, 3 Dec 2026: the wingman flew
+    // through the Charles de Gaulle at its lead's side. Off to a racetrack over the ship, 450 m and up, on his final's course)
+    if (w.mode === "form" && L.final && (this.trapRun || this.trapWire)) {
+      w.mode = "hold";
+      w.deckHold = true;
+      w.alt = Math.max(g.alt, 450) + 150 * (w.k - 1);
+      w.hold = { fix: { lat: g.lat, lon: g.lon }, R: { inbound: L.hdg, leg: 6000, radius: holdRadius(180) } };
+      w.phase = "join";
+      w.now = null;
+      radio(
+        this,
+        tr({
+          fr: `${nameOf(w.k)}, je dégage, en attente au-dessus du bâtiment`,
+          en: `${nameOf(w.k)}, breaking off, holding overhead the ship`,
+        }),
+      );
+    }
+    // (his deck left — launched again, a bolter climbing out, waved off —: back in formation)
+    if (w.mode === "hold" && w.deckHold && !L.final && !L.ground && !this.trapRun && !this.trapWire) {
+      w.mode = "form";
+      w.deckHold = false;
+      w.hold = null;
+    }
     // (down on the runway on his final: the roll-out)
     if (J.gnd && w.mode !== "ground" && w.mode !== "rollout") {
       w.mode = "rollout";

@@ -5,7 +5,7 @@ import { SceneryContact } from "./scenery-contact";
 import { swControls } from "./earth-tiles";
 import { sceneryBox, sceneryChains } from "./scenery-sources";
 import { cartToGeodetic, geodeticToCart, WGS84_A, WGS84_F } from "./ellipsoid";
-import { EARTH_RUNWAYS } from "../game/sites";
+import { EARTH_RUNWAYS, runwayLevelsRev } from "../game/sites";
 import { GRADE_REACH, type GradeRunway } from "../game/runway-grade";
 import { geoidN } from "./geoid-grid";
 import { PIECE_M, TRAFFIC_REACH_M, trafficRunwayMask } from "./traffic";
@@ -283,7 +283,7 @@ export class EarthScenery {
     // its boxes under the craft kept meanwhile: a scene rebuilt over and over, never the one in view)
     const held = this.requestedCentre;
     this.streetRebuildCheck();
-    const settingsKey = `:${mode}:${satellite}:${reach}:${this.ign}:${this.overture}:${this.lamps}:${this.corridor}:m${this.meshCells ? 1 : 0}:f${this.forestPrepared ? 1 : 0}:p${this.parkedCars ? 1 : 0}:u${this.furniture ? 1 : 0}:r${this.cellRoads ? 1 : 0}:rw${this.trafficRunwayRevision}:sr${this.streetRevision}`;
+    const settingsKey = `:${mode}:${satellite}:${reach}:${this.ign}:${this.overture}:${this.lamps}:${this.corridor}:m${this.meshCells ? 1 : 0}:f${this.forestPrepared ? 1 : 0}:p${this.parkedCars ? 1 : 0}:u${this.furniture ? 1 : 0}:r${this.cellRoads ? 1 : 0}:rw${this.trafficRunwayRevision}:lv${runwayLevelsRev()}:sr${this.streetRevision}`;
     if (held && this.requested.endsWith(settingsKey)) {
       const off = Math.hypot((held.lat - wanted.lat / D) * 111320, wrapLon(held.lon - wanted.lon / D) * 111320 * Math.cos(held.lat * D));
       if (off < CENTRE_HOLD_M * reach * (this.fastFlight() ? QUICK_SHARE : 1)) c = held;
@@ -770,6 +770,8 @@ export class EarthScenery {
       /** of the buildings, the IGN's BD TOPO's (I5), and its tiles */
       bdtopoBuildings: d?.bdtopoBuildings ?? 0,
       bdtopoTiles: d?.bdtopoTiles ?? 0,
+      /** (3 Dec 2026) of its tiles, those left unasked: all under the sea */
+      bdtopoSea: d?.bdtopoSea ?? 0,
       /** of the buildings, Overture Maps' (B7), and its tiles */
       overtureBuildings: d?.overtureBuildings ?? 0,
       overtureTiles: d?.overtureTiles ?? 0,

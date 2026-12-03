@@ -660,6 +660,8 @@ export interface SceneryReply {
   /** of the buildings, the IGN's BD TOPO's over France (I5, bdtopo.ts); its tiles taken */
   bdtopoBuildings?: number;
   bdtopoTiles?: number;
+  /** the BD TOPO's tiles left unasked, all under the sea (scenery-sources.ts bdtopoAtSea) */
+  bdtopoSea?: number;
   /** of the buildings, Overture Maps' (B7); its z 14 tiles read */
   overtureBuildings?: number;
   overtureTiles?: number;
