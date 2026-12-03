@@ -75,6 +75,8 @@ __bh.film.start({ fps: 24, shutter: 0.5 }); // frozen; the loop draws only the f
 const { before } = __bh.film.frame();      // one step of 1/24 s, its frame drawn alone — wait __bh.renderer.completedFrames > before, capture
 __bh.film.frame({ take: false });          // a step played and drawn but not captured (a pre-roll): its sound not taped
 __bh.film.converge(3);                      // three frames over the scene as it stands (data coming in), none stepped
+await __bh.film.still({ spp: 16, capS: 180 }); // (PV5) the frame just stepped rendered offline to convergence at the canvas's size, left shown
+                                            // for the capture; the next frame() lets it go → { ms, spp, size } (traced scenes; 31 s at 720p, kerr-mini)
 __bh.film.tripod(37.81, -122.48, 3);        // the free camera's tower view kept at a place, 3 m over its ground (WGS84) — followed as finer tiles come in
 __bh.film.eye(45.9, 6.84, 2550, 50, -8, 55); // the free camera set as a cut: lat, lon, height over the ellipsoid [m], heading, pitch, field [°]
                                             // (follow let go, no turn/momentum left: the director's orbits place it each frame)
@@ -115,7 +117,7 @@ During a film the rain clock (`renderer.rainClock`: the road cars, the turbines'
 | `__bh.game.warp(x)` | `timeSpeed` and `animate = true` (**it also un-pauses**); in thick air the flight caps it at ×4 every step; autopilots set their own ceilings | — |
 | `__bh.setTime(t)` | the raw clock [M]; the craft is **not** carried | — |
 | `__bh.game.setDate(iso)` / `jumpTo(t)` | the clock, the craft carried with the moving world (Gargantua-system scenes); clears the flight plan | — |
-| `__bh.film.start({fps, shutter})` … `frame()` … `stop()` | a film captured frame by frame ([PLAN-VIDEOS-PROMO](PLAN-VIDEOS-PROMO.md) PV0): frozen, and the loop **draws only the frames asked** — `frame()` steps 1/fps s then lets one frame be drawn; `converge(n)` lets n frames be drawn over the scene as it stands. The renderer's clock (`frameMs`) and the real traffic's (`trafficClock`) follow the film; the motion blur uses the film's `shutter` (0.5 = 180°); the near scene never chains a fast flight's quick scenes | tile streaming, compiles, network (on the wall clock) |
+| `__bh.film.start({fps, shutter})` … `frame()` … `stop()` | a film captured frame by frame ([PLAN-VIDEOS-PROMO](PLAN-VIDEOS-PROMO.md) PV0): frozen, and the loop **draws only the frames asked** — `frame()` steps 1/fps s then lets one frame be drawn; `converge(n)` lets n frames be drawn over the scene as it stands; `still({spp, capS})` (PV5, 3 Dec 2026) renders the stepped frame offline to convergence (the renderer's video path, `startOffline`) and leaves it shown — frames let through until done, `capS` at most, an error past it. The renderer's clock (`frameMs`) and the real traffic's (`trafficClock`) follow the film; the motion blur uses the film's `shutter` (0.5 = 180°); the near scene never chains a fast flight's quick scenes | tile streaming, compiles, network (on the wall clock) |
 | `__bh.setDate(ms)` | the calendar "now" read by the ISS, the fleet, the solar layout | the scene clock itself |
 
 The loop clamps its `dt` to 0.1 s: under 10 fps the flight runs slower than the wall clock.

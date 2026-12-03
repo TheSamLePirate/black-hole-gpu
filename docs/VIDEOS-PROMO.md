@@ -34,6 +34,10 @@ Lus dans l'environnement, vérifiés : une valeur non proposée fait échouer le
 | `PROMO_FLARE` | 0, 1 | 0 | les reflets d'objectif (`settings.lensFlare` : 1 → 0,02, 0 → aucun) |
 | `PROMO_S` | 1–120 | celui du film | la durée filmée (films promo) |
 | `PROMO_WAIT` / `PROMO_FULL` | 0, 1 | 0 | attendre toutes les données de la scène / 1080p à l'échelle 1 |
+| `PROMO_SHUTTER` | 0–1 | 0,25 (90°) | l'obturateur du film (part du mouvement d'une image ; 0,5 = 180°) — §8.1 |
+| `PROMO_SPP` | 0, n | 0 | `promo-gargantua` : chaque image rendue à convergence, n échantillons par pixel (`__bh.film.still`) — 31 s l'image, §8.4 |
+| `PROMO_TAA` | 0 | — | `promo-gargantua` : le mélange temporel coupé dans toutes les scènes (sinon par scène, `taa: false`) — §8.1 |
+| `PROMO_ONLY` | 2,7… | toutes | `promo-gargantua` : quelques scènes seulement, par leur numéro (une mesure ; l'exposition dépend de l'ordre, §8.2) |
 
 Un film temps réel n'applique que les réglages donnés : les autres restent ceux du jeu ou du test.
 
@@ -120,3 +124,65 @@ court les essaie, le rendu final prend leur durée par défaut.
 
 **Attente des données par image** (`PROMO_WAIT=1`) : une raison déjà abandonnée (après le plafond) ne coûte plus que 3 s par image ; les
 raisons sont comparées sans leurs chiffres, une à une — seule une raison d'un genre nouveau fait attendre le plafond entier.
+
+## 8. Ce qui rend l'image belle (leçons des essais, 2–3 déc. 2026)
+
+> Demande de Sam (3 déc. 2026) : « documente bien ce qui fait que l'image est belle, pour la suite et en général ». Chaque point dit ce
+> qu'on a vu, sa cause, et le réglage qui la corrige ; les preuves sont des essais sur kerr-mini (720p, 3 déc.) sauf mention. Ce qui vaut
+> aussi pour le jeu en temps réel est marqué **(jeu)**.
+
+### 8.1 La netteté
+
+| Ce qu'on voit | Cause | Ce qui le corrige |
+|---|---|---|
+| « Pixelisé pendant le mouvement, net juste après » (Sam, sur l'e2e « Terre ») | le raster à l'échelle 0,5 et le traceur sous-échantillonné (`auto`) — les réglages *de test* | `PROMO_SCALE=1` et `PROMO_SUBSAMPLING=1` : chaque pixel tracé, à chaque image ; le rendu final ne prend jamais moins |
+| Une scène floue partout **sauf le vaisseau** (Miller, Mann : la mer, la glace, le ciel, Gargantua) | **le mélange temporel** du rendu temps réel : chaque image est pour moitié la précédente (`temporalBlend` 0,5, reprojection) — la caméra montée sur un vaisseau qui vole vite et bas, l'image reprojetée traîne ; la coque, qui bouge avec la caméra, reste nette | `D.scene(js, cap, { taa: false })` (ou `PROMO_TAA=0`) : chaque image la sienne. **Prix : du grain** dans les lueurs (le disque, sa réflexion), que le mélange cachait ; le ratio 2 (4 pixels tracés par pixel du film) le moyenne : nettement moins de grain, vu le 3 déc. (planches ci-dessous). **(jeu)** : le même traînage en vol rapide au ras d'un monde |
+| Un mouvement de caméra rapide étalé (Golden Gate, Mann) | le flou de mouvement : l'obturateur à 180° (le cinéma) **et** des tests 2 à 3 fois plus rapides que le film final | l'obturateur des films promo à **90°** (défaut depuis le 3 déc. ; `PROMO_SHUTTER` le change) ; `{ shutter: 0 }` par scène pour une caméra sur un vaisseau rapide près d'un sol |
+| Une image tracée « pas convergée » (Sam) | en film, le temps avance à chaque image : le traceur ne quitte jamais son chemin temps réel (1 échantillon par pixel, une intégration plus grossière) | **pas** le rendu convergé (`PROMO_SPP`, `__bh.film.still`, le chemin offline du jeu) : 31 s l'image à 720p, 16 échantillons — 15 h pour 75 s, ×4 au ratio 2. Sam (3 déc.) : « c'est déjà assez beau en temps réel au max de sous-échantillonnage (×1) ». Il reste pour une image fixe |
+
+### 8.2 La lumière et l'exposition
+
+- **Une scène hérite de la précédente** **(jeu)** : `__bh.preset` remet tout à défaut **sauf** les réglages « préférence » portés d'une
+  scène à l'autre (`KEEP_ON_PRESET`, `settingKeys("pref", "carried")`) — dont `ship`, `shipMount`, `exposure`, `bgIntensity`,
+  `temporalReprojection`, `motionBlur`. Vu : la coque du Ranger restée devant le disque des trois scènes suivantes. Le film Gargantua
+  donne à chaque scène la valeur de son préréglage ou le défaut (`carried()` du test), comme les vignettes du jeu les montrent.
+- **Le posemètre en retard** : les images d'un film sont à ~0,5 s l'une de l'autre ; l'exposition automatique, qui s'adoucit sur le temps
+  de la page et tient une vue immobile à un diaphragme près, garde celle de la scène d'avant (la mer de Miller brûlée après le point chaud
+  sombre). `Director.exposed()` l'amène au posemètre avant la première image (`renderer.settleExposure`), 8 s au plus.
+- **Une scène sans posemètre** (les scènes du trou noir : `autoExposure` faux) prend l'exposition qu'on lui donne : l'étoile compagne
+  brûlée à 0 EV montre ses taches à −3 EV ; Miller, posemètre pris, reste brûlé à 0 et se règle à −1,5.
+- **L'ordre des scènes compte** : Mann jouée seule sort en ciel de nuit (posemètre 7,7 EV), jouée après Miller en ciel bleu — juger
+  une scène dans le film entier, pas isolée (`PROMO_ONLY` sert à mesurer, pas à juger).
+- **Les vignettes du jeu disent ce qu'un préréglage montre** (`assets/scenes/*.webp`) : Edmunds au crépuscule, le spin extrême et la
+  Voie lactée du côté de Gargantua y sont déjà sombres — on choisit d'autres scènes plutôt que de les forcer.
+
+### 8.3 Ce qui doit sortir de l'image
+
+- **La trajectoire prédite** (le tube cyan `pathInView`, sa ligne `hudPath`) : coupée dans tous les films (Sam, 3 déc.) — un film
+  montre la scène, pas les aides du pilote ; vérifiée chaque seconde avec les autres réglages.
+- **Le compteur d'images**, les fondus de caméra (`camBlend: "cut"`) : reposés à chaque scène.
+- **Une caméra qui passe le col du trou de ver** regarde en arrière : le ciel vide de l'autre côté, noir. La traversée s'arrête à
+  ℓ = −0,3 M, Gargantua vu à travers.
+
+![Miller et Mann : avec le mélange temporel (haut, obturateur 90°) puis sans mélange ni flou, au ratio 2 (bas)](progress/promo/pv5-gargantua-taa.jpg)
+
+![Le grain du disque sans mélange : ratio 1 (gauche) puis ratio 2 (droite), recadrage 1:1](progress/promo/pv5-gargantua-grain-ratio.png)
+
+*kerr-mini, 3 déc. 2026 : jobs 20261203-181314 (haut), 20261203-182609 (bas, droite), 20261203-182304 (gauche).*
+
+### 8.4 Le coût de la beauté (kerr-mini, 720p, 3 déc. 2026, mesuré)
+
+| Réglage | Une image | 75 s de film (1 800 images) |
+|---|---|---|
+| Temps réel, chaque pixel tracé, ratio 1 | 0,4–0,5 s (médiane 468–479 ms, scènes du trou noir) | ~15 min |
+| Temps réel, ratio 2, sans mélange (étoile compagne, Miller, Mann) | médiane 1,7 s (2,7–2,8 s au ras des mondes) | ~50 min à 1 h 25 |
+| Convergé, 16 échantillons, ratio 1 | 31 s | ~15 h |
+
+### 8.5 Pour la suite (règles)
+
+1. Juger la beauté sur des images **à pleine définition** (un recadrage 1:1), pas sur une planche réduite : le grain et le flou ne se
+   voient qu'à 100 %.
+2. Le test va plus vite que le film : un flou de mouvement vu en test est 2–3 fois plus fort que dans le film final.
+3. Une scène au ras d'un monde, caméra sur un vaisseau : sans mélange temporel ni flou de mouvement, au ratio 2.
+4. Partir des vignettes du jeu, puis reposer à chaque scène ce que les préréglages portent d'une scène à l'autre.
+5. Montrer à Sam chaque essai : il voit ce que la planche cache (le flou de la glace, le blocage d'un e2e).

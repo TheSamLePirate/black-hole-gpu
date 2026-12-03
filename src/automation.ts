@@ -1225,6 +1225,8 @@ export function installBh(c: BhContext) {
         },
         frame: (o: { take?: boolean } = {}) => {
           if (!film) throw new Error("__bh.film.frame: no film started");
+          // (the last frame's converged image — `still` — let go: the live image again)
+          c.renderer.cancelOffline();
           const before = c.renderer.completedFrames;
           stepBy(1 / film.fps);
           // (a frame the director captures: its sound taped by the loop's next pass; a pre-roll's — `take: false` — not)
@@ -1239,6 +1241,51 @@ export function installBh(c: BhContext) {
           if (!film) return 0;
           c.filmHold.n = Math.max(c.filmHold.n, n);
           return c.renderer.completedFrames;
+        },
+        /**
+         * PV5 — the frame just stepped rendered to convergence (Sam, 3 Dec 2026: « on n'attend pas que chaque image soit convergée »):
+         * a traced scene's live frame is one sample a pixel at the live steps, blended with the last; this renders the scene as it
+         * stands at the film's time offline — `spp` samples a pixel at the quality kernel's tolerance, the renderer's own video path
+         * (automation `video`) — at the canvas's size, and leaves it shown for the capture; the next `frame` lets it go. Frames drawn
+         * meanwhile (the film's clock held) until done, `capS` at most. The traced scenes only: the Earth's raster has no offline path.
+         */
+        still: async (o: Partial<OfflineOptions> & { capS?: number } = {}) => {
+          if (!film) throw new Error("__bh.film.still: no film started");
+          const { capS = 120, ...off } = o;
+          const cv = document.getElementById("view") as HTMLCanvasElement;
+          const opts: OfflineOptions = {
+            width: cv.width & ~1,
+            height: cv.height & ~1,
+            spp: 16,
+            tolerance: 1e-5,
+            eps: 0.03,
+            maxSteps: 6000,
+            noiseThreshold: 0.01,
+            minSpp: 8,
+            shutter: 0,
+            budgetMs: 250,
+            ...off,
+          };
+          const t0 = performance.now();
+          c.renderer.startOffline(settings, sim.time, opts);
+          const tick = () => new Promise((r) => setTimeout(r, 15));
+          for (;;) {
+            const st = c.renderer.offlineState;
+            if (st?.error) throw new Error(`__bh.film.still: ${st.error}`);
+            if (st?.done) break;
+            if (performance.now() - t0 > capS * 1000) {
+              const spp = st?.spp ?? 0;
+              c.renderer.cancelOffline();
+              throw new Error(`__bh.film.still: not converged in ${capS} s (${spp.toFixed(1)}/${opts.spp} samples)`);
+            }
+            c.filmHold.n = Math.max(c.filmHold.n, 1);
+            await tick();
+          }
+          // (the done image drawn to the canvas: frames let through, four of the page's — an offline frame is not counted in
+          // `completedFrames`: waiting on it held each frame the whole cap, 3 Dec 2026)
+          c.filmHold.n = Math.max(c.filmHold.n, 2);
+          for (let k = 0; k < 4; k++) await new Promise((r) => requestAnimationFrame(r));
+          return { ms: Math.round(performance.now() - t0), spp: c.renderer.offlineState?.spp ?? 0, size: [opts.width, opts.height] };
         },
         state: () =>
           film
@@ -1376,6 +1423,7 @@ export function installBh(c: BhContext) {
         },
         stop: () => {
           if (!film) return false;
+          c.renderer.cancelOffline();
           c.filmHold.on = false;
           c.filmHold.n = 0;
           c.renderer.film = null;

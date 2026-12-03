@@ -455,6 +455,9 @@ export interface PromoOptions {
   /** the game's sound in the film (PV3: the engines, the wind, the game's own events — no beeps, voices, alarms, music): taped frame
    *  by frame, rendered offline, muxed AAC (true) */
   audio?: boolean;
+  /** (PV5) each frame of a traced scene — the hole, the wormhole — rendered to convergence (`__bh.film.still`): its samples a pixel
+   *  (0: the live frame, as the raster's Earth must be) — Sam, 3 Dec 2026: « on n'attend pas que chaque image soit convergée » */
+  spp?: number;
 }
 
 export interface DirectorOptions {
@@ -477,11 +480,23 @@ const promoSettings = (P: PromoSet) => ({
   dynamicResolution: false,
   lensFlare: P.flare,
   hdr: P.hdr ? "on" : "off",
+  // (the ship's predicted path not drawn in the view — the cyan tube, its perspective line on the HUD —: Sam, 3 Dec 2026, « dans les
+  // vidéos de trou noir, avec le vaisseau, il faut désactiver la trace de prédiction de trajectoire » — a film shows the scene, not the
+  // pilot's aids; the map keeps it)
+  pathInView: false,
+  hudPath: false,
 });
 
 const ffmpegBin = () => Bun.which("ffmpeg") ?? (Bun.file("/opt/homebrew/bin/ffmpeg").size ? "/opt/homebrew/bin/ffmpeg" : null);
 
 const now = () => performance.now() / 1000;
+/** (PV5) a converged frame's longest render (`__bh.film.still`) [s]: its quality kernel compiled at the first, then each frame's samples */
+const STILL_CAP_S = 180;
+/** the converged frames' render times: median, 95th centile, longest [ms] */
+const stillStats = (v: number[]) => {
+  const s = [...v].sort((a, b) => a - b);
+  return { median: s[s.length >> 1] ?? null, p95: s[Math.floor(s.length * 0.95)] ?? null, max: s.at(-1) ?? null };
+};
 /** (PV5) the longest wait for a scene's kernels [s] — Director.compiled */
 const COMPILE_CAP_S = 90;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -550,6 +565,8 @@ export class Director {
      *  `GAVE_UP_S` alone, not the full cap again */
     gaveUp: string | null;
     renderMs: number[];
+    /** each converged frame's render (`spp`) [ms] */
+    stillMs: number[];
     newShot: boolean;
     /** the frames drawn again for coming out black */
     blackRetries: number[];
@@ -1276,11 +1293,13 @@ export class Director {
       // given let 9 tiles miss a frame of an orbit opening onto a wider valley, 2 Dec 2026)
       dataS: o.dataS ?? (PROMO_WAITS ? 60 : 0),
       shotDataS: o.shotDataS ?? (PROMO_WAITS ? 120 : 0),
-      shutter: PROMO_SHUTTER ?? o.shutter ?? 0.5,
+      // (90°, not the cinema's 180°: Sam, 3 Dec 2026, « certaines images sont un peu floues, je pense qu'il y a du flou de la caméra »)
+      shutter: PROMO_SHUTTER ?? o.shutter ?? 0.25,
       crf: o.crf ?? 14,
       prerollS: o.prerollS ?? 0.5,
       scale: o.scale ?? 1,
       audio: o.audio ?? true,
+      spp: o.spp ?? 0,
     };
     rmSync(join(dir, "frames"), { recursive: true, force: true });
     mkdirSync(join(dir, "frames"), { recursive: true });
@@ -1316,6 +1335,7 @@ export class Director {
       hdr: null,
       frames: 0,
       base: now(),
+      stillMs: [],
       dataWaits: [],
       gaveUp: null,
       renderMs: [],
@@ -1328,7 +1348,7 @@ export class Director {
     // its rate the film's)
     if (P.hdr && asked !== "game") await this.startHdr(P);
     this.say(
-      `🎬 promo film → ${dir}: ${P.width}×${P.height} ${P.hdr ? "HDR10" : "SDR"} at ${asked === "game" ? "the game's rate (measured at the first shot)" : `${P.fps} i/s`}, pixel ratio ${P.pixelRatio}, raster ×${P.scale}, shading ${P.shading}, subsampling ${P.subsampling}, lens flare ${P.flare}, shutter ${P.shutter * 360}°`,
+      `🎬 promo film → ${dir}: ${P.width}×${P.height} ${P.hdr ? "HDR10" : "SDR"} at ${asked === "game" ? "the game's rate (measured at the first shot)" : `${P.fps} i/s`}, pixel ratio ${P.pixelRatio}, raster ×${P.scale}, shading ${P.shading}, subsampling ${P.subsampling}, lens flare ${P.flare}, shutter ${P.shutter * 360}°${P.spp > 0 ? `, each frame converged to ${P.spp} samples a pixel` : ""}`,
     );
     await this.checkRender();
   }
@@ -1463,11 +1483,15 @@ export class Director {
    * its default, then the preset's) —: `js` run, then the film's render settings put back (those asked, its shutter, its cuts), so
    * nothing drifts. Not filmed: the next frame is the new scene's, its kernels compiled first (`compiled`).
    */
-  async scene(js: string, capS = COMPILE_CAP_S) {
+  async scene(js: string, capS = COMPILE_CAP_S, o: { shutter?: number; taa?: boolean } = {}) {
     const P = this.promo;
     if (!P) throw new Error("scene(): no promo film started (recordPromo)");
+    // (`shutter`: the scene's own — a camera riding a craft low and fast over a world, the world smeared past a sharp hull even at
+    // 90°: Sam, 3 Dec 2026, Miller's sea and Mann's ice « très flous, sauf le vaisseau qui est net »); `taa` false: the live frames'
+    // history off — each frame its own, none blended with the last —, else on (a preset carries it over from the one before)
     await this.page.js(`(() => { ${js}; Object.assign(__bh.settings, ${JSON.stringify(promoSettings(P.o))},
-      { showFps: false, motionBlur: ${P.o.shutter}, camBlend: "cut", camBlendTime: 0.05 });
+      { showFps: false, motionBlur: ${o.shutter ?? P.o.shutter}, camBlend: "cut", camBlendTime: 0.05 },
+      ${o.taa === false ? `{ temporalBlend: 1, temporalReprojection: false }` : `{ temporalReprojection: true }`});
       __bh.forceScale?.(${P.o.scale}); __bh.refresh(); return 1; })()`);
     await this.compiled(capS);
     await this.exposed();
@@ -1480,6 +1504,8 @@ export class Director {
    * until it holds within a fiftieth of a stop twice, 8 s at most (said if not).
    */
   async exposed(capS = 8) {
+    // (a scene on a fixed exposure — the hole's — has no meter to wait for)
+    if (!(await this.page.js<boolean>(`!!__bh.settings.autoExposure`))) return;
     const t0 = now();
     let gap = Number.NaN;
     let calm = 0;
@@ -1627,6 +1653,12 @@ export class Director {
     while ((await this.page.js<number>(`__bh.renderer.completedFrames`)) <= r.before) {
       if (now() - t0 > 60) throw new Error(`frame ${P.frames}: not drawn in 60 s`);
       await sleep(15);
+    }
+    // (a traced scene's frame rendered to convergence, shown for the capture — `PromoOptions.spp`)
+    if (P.o.spp > 0) {
+      const st = await this.page.js<{ ms: number; spp: number }>(`__bh.film.still({ spp: ${P.o.spp}, capS: ${STILL_CAP_S} })`);
+      P.stillMs.push(st.ms);
+      if (st.ms > 10_000) this.say(`🎬 frame ${P.frames + 1}: converged to ${st.spp} samples in ${(st.ms / 1000).toFixed(1)} s`);
     }
     let shot = await cdp.send<{ data: string }>("Page.captureScreenshot", { format: "png", fromSurface: true });
     // (a frame come out black — a PNG of a few kilobytes where a frame weighs megabytes: seen once at a tripod's cut, not reproduced,
@@ -1851,7 +1883,7 @@ export class Director {
     };
     writeFileSync(
       join(F.dir, "cuts.json"),
-      `${JSON.stringify({ fps: P.o.fps, size: [P.o.width, P.o.height], frames: P.frames, render, cuts: this.cuts, dataWaits: P.dataWaits, blackRetries: P.blackRetries, craftFirst: P.craftFirst, audio, renderMs: { median: ms[ms.length >> 1] ?? null, p95: ms[Math.floor(ms.length * 0.95)] ?? null, max: ms.at(-1) ?? null } }, null, 1)}\n`,
+      `${JSON.stringify({ fps: P.o.fps, size: [P.o.width, P.o.height], frames: P.frames, render, cuts: this.cuts, dataWaits: P.dataWaits, blackRetries: P.blackRetries, craftFirst: P.craftFirst, audio, renderMs: { median: ms[ms.length >> 1] ?? null, p95: ms[Math.floor(ms.length * 0.95)] ?? null, max: ms.at(-1) ?? null }, still: P.o.spp > 0 ? { spp: P.o.spp, ms: stillStats(P.stillMs) } : null }, null, 1)}\n`,
     );
     if (hdrErr) this.say(`🎬 ⚠ the HDR10 film failed: ${hdrErr}`);
     if (P.frames < 2) return null;

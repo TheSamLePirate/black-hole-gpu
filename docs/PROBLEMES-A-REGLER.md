@@ -3,6 +3,28 @@
 Problèmes constatés, pas encore réglés. Chaque entrée : la date (UTC), ce qui est mesuré ou observé et sa source, la cause
 connue ou supposée, la piste. Une entrée réglée est barrée avec le commit qui la règle, pas effacée.
 
+## Au ras d'un monde de Gargantua, vaisseau rapide : tout est flou sauf la coque (relevé par Sam le 3 décembre 2026, e2e `promo-gargantua`, kerr-mini)
+
+**Référence : `GARGANTUA-TRAINEE`.** Préréglages « Miller: Gargantua over the sea » et « Mann: Gargantua over the ice » (l'Endurance vole
+bas et vite, la caméra montée dessus) : la mer, la glace, le ciel et l'image de Gargantua sont baveux, la coque nette. Film image par
+image, 720p, chaque pixel tracé (`realtimeSubsampling` 1), obturateur à 90°. **Cause établie** : le mélange temporel du rendu temps réel
+(`temporalBlend` 0,5, `temporalReprojection`) ; coupé (`temporalBlend` 1, reprojection éteinte) et sans flou de mouvement, les
+filaments du disque, la mer et le relief deviennent nets (job 20261203-182304) — mais le grain des lueurs apparaît. **Dans le jeu**,
+le même traînage se voit en vol (la reprojection d'un ciel lentillé proche, pas à l'infini, et d'un sol qui défile). Piste : une
+reprojection qui rejette l'histoire quand le mouvement de l'image dépasse un seuil, ou un poids de l'image nouvelle qui suit ce
+mouvement (`imageGroundPx`, `imageTurnPx` existent déjà pour `motionBlock`). Les films contournent (`D.scene(…, { taa: false })`,
+[VIDEOS-PROMO](VIDEOS-PROMO.md) §8.1).
+
+## Un préréglage choisi garde le vaisseau, son point de vue et l'exposition du précédent (relevé le 3 décembre 2026, e2e `promo-gargantua`, kerr-mini)
+
+**Référence : `PRESET-HERITAGE`.** `applyPreset` (`src/main.ts`) remet les réglages à défaut sauf `KEEP_ON_PRESET` (`settingKeys("pref",
+"carried")`), dont `ship`, `shipMount`, `exposure`, `bgIntensity`, `temporalReprojection`, `motionBlur`. Après « Ranger: approaching
+Gargantua » (`ship: true`), « Interstellar: along the disk », « Companion star close-up » et « Interstellar (no shifts) » montrent la
+coque du Ranger au premier plan, que leurs vignettes n'ont pas ; l'étoile compagne sort brûlée. Un joueur qui passe d'une scène à
+l'autre par le menu voit sans doute la même chose (**non vérifié dans le jeu**). Piste : ne porter que les vraies préférences du
+joueur (l'exposition qu'il a réglée, ses choix de rendu), pas l'état de la scène (le vaisseau, sa monture). Les films contournent
+(`carried()` de `promo-gargantua`).
+
 ## La Terre vue de 5 000 à 10 000 km : un disque aux côtés plats, presque carré (relevé le 3 décembre 2026, e2e `promo-earth` run 2, kerr-mini)
 
 **Référence : `TERRE-FACETTES`.** Dans la descente du film « Terre » (PV5), la planète entière est ronde à 22 000 km (image 1). Plus

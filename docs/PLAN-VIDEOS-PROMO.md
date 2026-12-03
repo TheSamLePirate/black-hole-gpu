@@ -440,7 +440,7 @@ magnifiques » ; « fais-les en 720p, qualité max partout » ; « pour les test
 | 4 · F-35 à plusieurs | `promo-war` (nouveau : le 2 contre 2 de war-dogfight filmé image par image depuis la rencontre) ; les clips PV4 (formation, voltige, vol bas, dogfight, combat, mission) pour le montage | écrit, non lancé |
 | 5 · Le système solaire | `promo-planets` (nouveau : voyages relativistes du jeu, Lune, Mars, Jupiter, Saturne de près) | écrit, non lancé |
 | 6 · Le Ranger | `promo-ranger` (nouveau : cap Canaveral, orbite, Lune, Edwards) | écrit, non lancé |
-| 7 · Trou de ver et Gargantua | `promo-gargantua` (nouveau : neuf scènes du jeu, disque animé, caméra en mouvement) | écrit, non lancé |
+| 7 · Trou de ver et Gargantua | `promo-gargantua` (dix scènes du jeu, disque animé, caméra en mouvement) | **4 runs de test réussis** (kerr-mini, 25 s, 720p, chaque pixel ; run 4 : les dix scènes belles, planche `docs/progress/promo/pv5-gargantua-run4.jpg`) ; trois scènes sombres même dans le jeu remplacées ; la coque du Ranger héritée, la trajectoire bleue, l'exposition, la fin du trou de ver réglées ; Miller et Mann floues (vues par Sam) : le mélange temporel — coupé par scène ; ratio 2 sans mélange en essai ; rendu final à faire |
 | Bande-annonce | montage des sept films, cartons « KERR » / « par SamLePirate » | à faire |
 
 **L'outil (réalisateur, `tests/e2e/lib/director.ts`)** :
@@ -469,3 +469,17 @@ magnifiques » ; « fais-les en 720p, qualité max partout » ; « pour les test
 - vu par Sam pendant le run 1 : « pendant le mouvement, c'est blocky, mais juste après c'est net » — les réglages de test (raster à 0,5,
   sous-échantillonnage `auto` qui baisse la résolution dès que la caméra bouge — à chaque image d'un film) ; le run 2 en `PROMO_SUBSAMPLING=1
   PROMO_SCALE=1`, les rendus finaux chaque pixel, échelle 1, ratio 2.
+- **Ce qui rend l'image belle** (Sam, 3 déc. : « documente bien ce qui fait que l'image est belle, pour la suite et en général ») :
+  [VIDEOS-PROMO](VIDEOS-PROMO.md) §8 — la netteté (chaque pixel, le mélange temporel, l'obturateur, le convergé écarté), la lumière
+  (ce que les préréglages portent d'une scène à l'autre, le posemètre, l'ordre des scènes), ce qui sort de l'image (la trajectoire
+  prédite), le coût mesuré.
+- Gargantua, vu par Sam : la trajectoire bleue du vaisseau (`pathInView`, `hudPath`) coupée dans tous les films ; « on n'attend pas que
+  chaque image soit convergée » — le rendu convergé branché (`__bh.film.still`, `PROMO_SPP`) et mesuré : **31 s l'image** à 720p,
+  16 échantillons, kerr-mini, soit ~15 h pour 75 s ; Sam : « c'est déjà assez beau en temps réel au max de sous-échantillonnage (×1) » —
+  les films restent en temps réel, le convergé pour une image fixe ; « certaines images sont un peu floues […] du flou de la caméra » —
+  l'obturateur des films passé de 180° à **90°** ; « le vaisseau sur la mer et sur la glace très flous, sauf le vaisseau » — le
+  mélange temporel (PROBLEMES `GARGANTUA-TRAINEE`), coupé par scène (`D.scene(…, { taa: false, shutter: 0 })`). Le premier
+  `film.still` attendait un compteur d'images que le rendu offline n'avance pas : 180 s par image (vu par Sam : « le e2e est bloqué »),
+  corrigé.
+- La CI de main rouge sur un test du réalisateur (le premier plan daté à 0,04 s) : l'heure d'un plan comptée depuis la création du
+  réalisateur, pas depuis la première image du film ; réglé (ec8e3969), le test attend 80 ms entre les deux.
