@@ -8,6 +8,7 @@ import {
   RGEALTI_LAYER,
   geopfBudget,
   geopfClass,
+  tileKind,
   geopfService,
   classify,
   evictions,
@@ -74,6 +75,11 @@ test("a request's kind: hashed assets, the shell, the tiles, the elements, the r
     ),
   ).toBe("tile");
   expect(classify("https://samlepirate.org/data/lux/trees/16944-11194-a1b2c3d4.kfc", SITE)).toBe("tile");
+  expect(classify("https://samlepirate.org/data/lux/airportnet-ELLX-199565fc.json", SITE)).toBe("tile");
+  // Blocker #2: runtime manifest must be network-first ("elements"), never cache-first ("tile")
+  expect(classify("https://samlepirate.org/data/lux/manifest.json", SITE)).toBe("elements");
+  expect(classify(`${SITE}data/lux/manifest.json`, SITE)).toBe("elements");
+  expect(tileKind("https://samlepirate.org/data/lux/airportnet-ELLX-199565fc.json")).toBe("runways");
   expect(classify("https://celestrak.org/NORAD/elements/gp.php?CATNR=25544&FORMAT=json", SITE)).toBe("elements");
   expect(classify("https://openrouter.ai/api/v1/chat/completions", SITE)).toBe("pass");
   expect(classify(`${O}/__snapshot?name=x`, `${O}/`)).toBe("pass");

@@ -23,8 +23,12 @@ async function verifyRemote(baseUrl: string, manifestPath?: string) {
   const base = baseUrl.replace(/\/+$/, "");
   console.log(`Verifying ${base} ...`);
   const rMan = await fetch(`${base}/manifest.json`);
-  console.log(`  GET /manifest.json -> HTTP ${rMan.status}, ACAO=${rMan.headers.get("access-control-allow-origin")}`);
+  const manCc = rMan.headers.get("cache-control") ?? "";
+  console.log(`  GET /manifest.json -> HTTP ${rMan.status}, CC=${manCc}, ACAO=${rMan.headers.get("access-control-allow-origin")}`);
   if (!rMan.ok) throw new Error(`manifest.json returned HTTP ${rMan.status}`);
+  if (manCc.includes("immutable") || !manCc.includes("no-cache")) {
+    throw new Error(`manifest.json must be Cache-Control: no-cache (never immutable), got "${manCc}"`);
+  }
   const manifest = (await rMan.json()) as LuxManifest;
   const cors = rMan.headers.get("access-control-allow-origin");
   if (cors !== "*") throw new Error(`Expected Access-Control-Allow-Origin: *, got ${cors}`);

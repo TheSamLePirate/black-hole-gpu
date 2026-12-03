@@ -35,5 +35,8 @@ test("lux-manifest: content-addressed URLs, custom base override, and zone URL l
   const got = await fetchLuxCell("trees", 16944, 11194, async () => new Response(payload, { status: 200 }));
   expect(got?.byteLength).toBe(4);
   expect(await fetchLuxCell("buildings", 16944, 11194, async () => new Response(null, { status: 404 }))).toBeNull();
-  expect(luxZoneCellUrls([{ x: 16944, y: 11194 }])).toEqual(["http://localhost:4173/data/lux/trees/16944-11194-a1b2c3d4.kfc"]);
+  expect(luxZoneCellUrls([{ x: 16944, y: 11194 }])).toEqual([
+    "http://localhost:4173/data/lux/trees/16944-11194-a1b2c3d4.kfc",
+    "http://localhost:4173/data/lux/manifest.json",
+  ]);
 });

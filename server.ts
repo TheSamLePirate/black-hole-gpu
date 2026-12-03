@@ -238,7 +238,7 @@ const server = Bun.serve({
     // (PLAN-LUXEMBOURG-AAA LU-H / ELLX: content-addressed Luxembourg cells, manifest & published ground nets served locally in dev & E2E)
     "/data/lux/*": async (req) => {
       const path = new URL(req.url).pathname.replace(/^.*\/data\/lux\//, "");
-      if (!/^((trees|buildings|meshes|structures)\/[0-9a-zA-Z._-]+|airportnet-[A-Z0-9]+\.json|manifest\.json)$/.test(path))
+      if (!/^((trees|buildings|meshes|structures)\/[0-9a-zA-Z._-]+|airportnet-[A-Z0-9]+-[0-9a-f]{8}\.json|manifest\.json)$/.test(path))
         return new Response("not found", { status: 404 });
       const file = Bun.file(`assets/lux/${path}`);
       if (!(await file.exists())) return new Response("not found", { status: 404 });
@@ -246,7 +246,7 @@ const server = Bun.serve({
       return new Response(file, {
         headers: {
           "content-type": isJson ? "application/json" : "application/octet-stream",
-          "cache-control": path === "manifest.json" ? "no-cache" : isJson ? "public, max-age=86400" : "public, max-age=31536000, immutable",
+          "cache-control": path === "manifest.json" ? "no-cache" : "public, max-age=31536000, immutable",
           "access-control-allow-origin": "*",
           "cross-origin-resource-policy": "cross-origin",
         },

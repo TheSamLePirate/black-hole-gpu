@@ -133,5 +133,8 @@ export function luxZoneCellUrls(cells: readonly { x: number; y: number }[], mani
       if (u) out.push(u);
     }
   }
+  if (out.length > 0) {
+    out.push(`${base.replace(/\/+$/, "")}/manifest.json`);
+  }
   return out;
 }
