@@ -32,6 +32,7 @@ import {
   ZG1,
 } from "./earth-tiles";
 import { WGS84_A } from "./ellipsoid";
+import { LUX_BOX } from "./national-borders";
 import surfaceManifest from "../../assets/earth-surface/manifest.json";
 import { BDTOPO_Z, bdtopoDecksUrl, bdtopoUrl, inBdtopoBox } from "./bdtopo";
 import { blockChains, blockSides, CANOPY_NEAR, CANOPY_Z, tilesWithin } from "./ign-canopy";
@@ -301,8 +302,17 @@ export function zoneTiles(
  * (NU1), Overture's infrastructure (turbines, pylons), the USA's and the world's Mapterhorn relief, the USGS's imagery to z 16,
  * the world's runways round the zone.
  */
-/** the sources' version — bumped when a national source or its URLs change so existing zones know to top up (3: PLAN-LUXEMBOURG-AAA LU-7) */
-export const ZONE_SCHEMA = 3;
+/** the sources' version — kept at 2 globally so non-Luxembourg zones are untouched */
+export const ZONE_SCHEMA = 2;
+/** Luxembourg zones carry schema 3 (PLAN-LUXEMBOURG-AAA LU-7: ACT ortho/terrain + /data/lux/ cells) */
+export const LUX_ZONE_SCHEMA = 3;
+export function zoneSchemaFor(z: { lat: number; lon: number; radiusKm: number }): number {
+  const dLat = z.radiusKm / 111.2;
+  const dLon = z.radiusKm / (111.2 * Math.max(0.1, Math.cos((z.lat * Math.PI) / 180)));
+  const hitsLux =
+    z.lat + dLat >= LUX_BOX.south && z.lat - dLat <= LUX_BOX.north && z.lon + dLon >= LUX_BOX.west && z.lon - dLon <= LUX_BOX.east;
+  return hitsLux ? LUX_ZONE_SCHEMA : ZONE_SCHEMA;
+}
 
 /** the regional surface packs (earth-surface.ts — Sentinel-2 colour and WorldCover classes, PLAN-CIEL pilots: Le Bourget, the Cévennes)
  *  as the game asks them: relative to the page — the Service Worker's scope */

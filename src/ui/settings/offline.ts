@@ -13,7 +13,7 @@ import { POIS } from "../../game/pois";
 import { lang, type Text, tr } from "../../i18n";
 import type { Pwa, PwaStats } from "../../pwa";
 import type { ZoneRecord } from "../../pwa/rules";
-import { type ZoneProfileId, ZONE_SCHEMA } from "../../system/zones";
+import { type ZoneProfileId, zoneSchemaFor } from "../../system/zones";
 import { el, h } from "../kit";
 import { MapView, type ToScreen } from "../mapview";
 import type { MenuAction } from "../menu/actions";
@@ -456,8 +456,8 @@ export class OfflineTab {
     const pct = percent(z);
     if (z.state === "ready") {
       const out: Node[] = [el("b", "", fill(tr(T.ready), fmtBytes(z.bytes), fmtDate(z.updated ?? z.created)))];
-      // (downloaded under an older set of sources: its Update fetches the data added since — system/zones.ts ZONE_SCHEMA)
-      if ((z.schema ?? 1) < ZONE_SCHEMA) out.push(el("span", "zone-outdated", ` · ${tr(T.outdated)}`));
+      // (downloaded under an older set of sources: its Update fetches the data added since — system/zones.ts zoneSchemaFor)
+      if ((z.schema ?? 1) < zoneSchemaFor(z)) out.push(el("span", "zone-outdated", ` · ${tr(T.outdated)}`));
       return out;
     }
     if (z.state === "paused")

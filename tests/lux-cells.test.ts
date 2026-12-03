@@ -6,7 +6,7 @@ import { lurefToWgs84, wgs84ToLuref } from "../src/system/cog";
 import { ForestCellFlag, readForestHeader, readForestWord } from "../src/system/forest-cells";
 import { buildLuxBuildingCell } from "../src/system/lux-buildings";
 import { buildLuxForestCell, luxCellOf } from "../src/system/lux-trees";
-import { ZONE_PROFILES, ZONE_SCHEMA, zoneChains, zoneDuration, zoneEstimate } from "../src/system/zones";
+import { LUX_ZONE_SCHEMA, ZONE_PROFILES, ZONE_SCHEMA, zoneChains, zoneDuration, zoneEstimate, zoneSchemaFor } from "../src/system/zones";
 
 test("lurefToWgs84: exact inverse of wgs84ToLuref across Luxembourg (< 1 cm)", () => {
   for (const [lat, lon] of [
@@ -97,7 +97,9 @@ test("LU-6 Luxembourg iconic bridges: Pont Rouge, Pont Adolphe, Passerelle gener
 });
 
 test("LU-7 offline zone over Luxembourg-Ville: ACT ortho & terrain meshes, no IGN, realistic estimate", () => {
-  expect(ZONE_SCHEMA).toBeGreaterThanOrEqual(3);
+  expect(ZONE_SCHEMA).toBe(2);
+  expect(zoneSchemaFor({ lat: 48.8566, lon: 2.3522, radiusKm: 20 })).toBe(2); // Paris untouched
+  expect(zoneSchemaFor({ lat: 49.6117, lon: 6.1319, radiusKm: 8 })).toBe(LUX_ZONE_SCHEMA); // Luxembourg -> 3
   const chains = zoneChains(49.6117, 6.1319, 3000, ZONE_PROFILES.low, { relief: true, ortho: true, hlod: false }, 1000);
   const flat = chains.flat();
   expect(flat.some((u) => u.includes("wmts1.geoportail.lu/opendata/wmts/ortho_latest"))).toBe(true);
