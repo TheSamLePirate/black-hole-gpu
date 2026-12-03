@@ -78,6 +78,8 @@ export interface NotableBridge {
   stayPlanes?: 1 | 2;
   /** the extent of the stays along the deck from a pylon, each way [m] (to the next pylon's half way, or to the end) */
   stayReach?: number;
+  /** viaduct: optional arch rib(s) or inclined struts under the girder (Pont Adolphe twin arch, Passerelle arcade, Pont Rouge struts) */
+  arch?: { spanStart: number; spanEnd: number; rise: number; thickness: number; count?: number; struts?: boolean };
   towerPaint: BridgePaint;
   cablePaint: BridgePaint;
   girderPaint: BridgePaint;
@@ -457,6 +459,61 @@ export function notableParts(nb: NotableBridge, f: NotableFrame, deckZ?: (x: num
             });
           }
         }
+    }
+  } else if (nb.family === "viaduct" && nb.arch) {
+    // Real masonry arch ribs (Pont Adolphe, Passerelle) or inclined steel struts (Pont Rouge) under the girder
+    const { spanStart, spanEnd, rise, thickness, count = 1, struts = false } = nb.arch;
+    const xStart = L * spanStart;
+    const xEnd = L * spanEnd;
+    const spanLen = (xEnd - xStart) / count;
+    const ribW = struts ? Math.min(nb.deckWidth * 0.25, 4.5) : nb.deckWidth * 0.88;
+    const yOffs = struts ? [-nb.legOffset, nb.legOffset] : [0];
+    for (let k = 0; k < count; k++) {
+      const a0 = xStart + k * spanLen;
+      const a1 = a0 + spanLen;
+      const d = along((a0 + a1) / 2);
+      if (struts) {
+        // Inclined steel strut frame: legs spring from valley walls at (a0, crown - rise) & (a1, crown - rise) up to girder
+        const segLen = spanLen * 0.26;
+        for (const yo of yOffs) {
+          for (const [xBot, xTop] of [
+            [a0, a0 + segLen],
+            [a1, a1 - segLen],
+          ] as const) {
+            const pBot = at(xBot, yo, roadway(xBot) - nb.girderDepth - rise);
+            const pTop = at(xTop, yo, roadway(xTop) - nb.girderDepth + 0.5);
+            const m = prism(pBot, pTop, thickness, ribW, thickness, ribW, [d[0], d[1], 0]);
+            out.solids.push({
+              ...m,
+              ring: footRing(at((xBot + xTop) / 2, yo), d, Math.abs(xTop - xBot), ribW),
+              bottom: Math.min(pBot[2], pTop[2]),
+              top: Math.max(pBot[2], pTop[2]),
+              paint: nb.pierPaint ?? nb.towerPaint,
+            });
+          }
+        }
+      } else {
+        // Parabolic masonry arch rib subdivided into crisp voussoir segments
+        const segs = count === 1 ? 14 : 6;
+        for (let i = 0; i < segs; i++) {
+          const u0 = i / segs;
+          const u1 = (i + 1) / segs;
+          const x0 = a0 + u0 * spanLen;
+          const x1 = a0 + u1 * spanLen;
+          const z0 = roadway(x0) - nb.girderDepth - rise * (1 - 4 * u0 * (1 - u0));
+          const z1 = roadway(x1) - nb.girderDepth - rise * (1 - 4 * u1 * (1 - u1));
+          const p0 = at(x0, 0, z0);
+          const p1 = at(x1, 0, z1);
+          const m = prism(p0, p1, thickness, ribW, thickness, ribW, [d[0], d[1], 0]);
+          out.solids.push({
+            ...m,
+            ring: footRing(at((x0 + x1) / 2), d, Math.max(2, x1 - x0), ribW),
+            bottom: Math.min(p0[2], p1[2]) - thickness / 2,
+            top: Math.max(p0[2], p1[2]) + thickness / 2,
+            paint: nb.pierPaint ?? nb.towerPaint,
+          });
+        }
+      }
     }
   }
   return out;

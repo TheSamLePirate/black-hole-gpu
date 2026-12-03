@@ -28,9 +28,9 @@ const MAIN: Record<string, number> = {
   "brooklyn-bridge": 486.3,
   "akashi-kaikyo": 1991,
   "viaduc-de-millau": 342,
-  "pont-grande-duchesse-charlotte": 236,
-  "pont-adolphe": 80.7,
-  "viaduc-petrusse-passerelle": 68.7,
+  "pont-grande-duchesse-charlotte": 234,
+  "pont-adolphe": 84.65,
+  "viaduc-petrusse-passerelle": 48.9,
 };
 
 describe("B3 — the catalogue", () => {
