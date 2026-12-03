@@ -1698,6 +1698,16 @@ au large de Hyères, Soleil bas ; sonde `sea-compare`, [analyse](ANALYSE-MER-LIT
 entière **93,2 ms** au p50 à 30 m vers le Soleil, **85,0 ms** à 2,4 m en vue rasante — contre 32,5 ms pour web-ocean (mer FFT
 6 cascades, ciel, nuages, MSAA 4×, pleine résolution) sur la même machine. Non réparti par passe.
 
+**Vue Airport View ELLX (Luxembourg-Findel), 3 décembre 2026, code `38291ca9`** (mesuré, M1 Max headless, 1600 × 900, échelle 1, ombrage `every`, vue `apron` gelée, `passesJs(30)` sur `__bh.renderer.prof`, script `ab-lux-kbm1-gpu.ts`). A/B alterné `nearCellsOn` OFF vs ON (3 passes chacun, maillages proches J8-8 KBM1 : 32 cellules ELLX, 106k tris), témoin positif (`earthScenery` `off` → `high` : `+1,412 ms` sur la somme), témoin négatif A/A (`nearCellsOn=true` ×2 : `−1,799 ms`, bruit thermique/chevauchement Apple) :
+
+| Condition (ELLX `apron`, 1600 × 900, M1 Max) | `earth lite (raster)` | `earth lite: light` | `trace` | Somme passes GPU\* |
+|---|---:|---:|---:|---:|
+| KBM1 OFF (`nearCellsOn = false`, médiane 3 passes) | 3,345 ms | 2,885 ms | 1,834 ms | 48,495 ms |
+| KBM1 ON (`nearCellsOn = true`, médiane 3 passes) | 3,348 ms | 2,913 ms | 1,812 ms | 49,139 ms |
+| Δ (ON − OFF) | **+0,003 ms** | **+0,028 ms** | **−0,022 ms** | **+0,644 ms** (dans le bruit A/A `−1,799 ms`) |
+
+\* Sur Apple, les horodatages de passes de rendu se chevauchent (`display`, `ship: shading`, `ship: thrusters` ~35 ms cumulés) ; les passes de calcul (`earth lite (raster)`, `earth lite: light`) ne montrent aucune régression mesurable. `kerr-mini` non mesuré.
+
 ---
 
 ## 9. Angles morts et anomalies relevées
