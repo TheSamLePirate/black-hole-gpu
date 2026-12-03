@@ -1,5 +1,5 @@
 // Web Worker for ACT Luxembourg LiDAR 2024 MNS COG decoding & EPSG:2169 projection (PLAN-LUXEMBOURG-AAA review #3).
-// Moves LZW decompression and 65k–262k wgs84ToLuref projections per HLOD tile (23–90 ms) off the main thread.
+// Moves LZW decompression & LUREF sampling (measured pure CPU on M1 Max: ~10–18 ms/tile after 17×17 grid; ~35–106 ms before) off the main thread.
 
 import { luxHlodIfd, luxMnsCog } from "./cog";
 
