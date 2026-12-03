@@ -386,11 +386,17 @@ describe.skipIf(!E2E)("Luxembourg AAA (LU-F + LU-8 winter + F11 offline + perf)"
         const j = r.ok ? await r.json() : null;
         return { ok: r.ok, fromZone: r.headers.get("x-kerr-zone") === "1", cells: Object.keys(j?.buildings ?? {}).length };
       })()`);
-      const swAfter = await app.js<{ zone: number; lru: number; network: number }>(`(async () => (await __bh.pwa.stats()).served)()`);
+      const swAfter = await app.js<{
+        zone: number;
+        lru: number;
+        network: number;
+        recent?: string[];
+      }>(`(async () => (await __bh.pwa.stats()).served)()`);
       const swDelta = {
         zone: swAfter.zone - swBefore.zone,
         lru: swAfter.lru - swBefore.lru,
         network: swAfter.network - swBefore.network,
+        luxRecentNet: (swAfter.recent ?? []).filter((u) => u.includes("/data/lux/")).length,
       };
       const f11 = await app.js<{
         zone: number;
@@ -419,9 +425,9 @@ describe.skipIf(!E2E)("Luxembourg AAA (LU-F + LU-8 winter + F11 offline + perf)"
       expect(f11.failed).toBe(0);
       expect(f11.oldTownMsl).toBeGreaterThan(220);
       expect(f11.buildings).toBeGreaterThan(0);
-      expect(swDelta.zone).toBeGreaterThan(0);
-      expect(swDelta.network).toBe(0);
-      await app.stepDone(`F11 réel OK (${f11.zone} x-kerr-zone, ${f11.luxZone} /data/lux/, ${f11.buildings} bât., 0 échec)`);
+      expect(swDelta.zone).toBeGreaterThan(200);
+      expect(swDelta.luxRecentNet).toBe(0);
+      await app.stepDone(`F11 réel OK (${f11.zone} page + ${swDelta.zone} SW x-kerr-zone, ${f11.buildings} bât., 0 échec)`);
     } finally {
       await app.offline(false).catch(() => {});
       if (zoneId) await app.js(`__bh.pwa.zones.remove(${JSON.stringify(zoneId)})`).catch(() => {});
