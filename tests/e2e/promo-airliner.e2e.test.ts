@@ -54,8 +54,10 @@ const FIELDS: Record<string, Field> = {
     utc: "2026-07-11T02:20:00Z",
     near: [33.95, -118.33],
     startM: 3000,
-    tz: [430, 110],
-    holds: { flyby: 7, passenger: 7, cockpit: 11, chase: 6 },
+    // (run 1, 3 Dec: the grass camera 110 m off waited 17 s for the jet still far, giant trees beside it — 70 m off, cut in 12 s
+    // before the touch: the chase from under held longer)
+    tz: [430, 70],
+    holds: { flyby: 7, passenger: 7, cockpit: 9, chase: 13 },
     clouds: 0,
     name: "Los Angeles",
   },

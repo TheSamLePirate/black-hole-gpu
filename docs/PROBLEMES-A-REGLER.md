@@ -5,7 +5,8 @@ connue ou supposée, la piste. Une entrée réglée est barrée avec le commit q
 
 ## Des points blancs dans le ciel de jour, comme des étoiles (relevé le 3 décembre 2026, e2e `promo-world` run 1, kerr-mini)
 
-**Référence : `CIEL-POINTS-JOUR`.** Un F-35 filmé de près au-dessus du Fuji (18 h 20 locale, le Soleil bas à l'ouest), de Rio et du
+**Référence : `CIEL-POINTS-JOUR`.** Revu le même soir dans `promo-airliner` KLAX ([premier plan, 2 s](progress/promo/pv5-klax-1.jpg) :
+des traînées d'étoiles dans le ciel bleu d'une fin de journée, le Soleil encore levé). Un F-35 filmé de près au-dessus du Fuji (18 h 20 locale, le Soleil bas à l'ouest), de Rio et du
 Geirangerfjord, 720p, chaque pixel, obturateur à 90° (job 20261203-224825-promo-world-1, vers 10,5 s, 14,5 s et 18,5 s) : des
 dizaines de petits points blancs semés dans un ciel bleu clair, chacun étiré en trois copies par le flou de bougé de la caméra qui
 tourne ([recadrage ×3, en bas](progress/promo/pv5-world-1-defauts.jpg)). Ils ressemblent à un champ d'étoiles, mais à cette
@@ -13,6 +14,17 @@ lumière, une étoile physique (quelques 10⁻⁵ lux sur un pixel de ~7·10⁻�
 établie** : les étoiles du catalogue posées par `splatStar` (`trace.wgsl`) puis ajoutées par la passe `stars` (`post.wgsl`) sans
 tenir compte du ciel de jour, ou autre chose (des points lointains, de la neige, des nuages minuscules). Piste : la même vue avec
 le ciel du fond coupé (`TUNE_SKIP` 1), puis avec le splat d'étoiles coupé.
+
+## KLAX : des arbres-sucettes géants et des houppiers en losange qui flottent sur l'herbe entre les pistes (relevé le 3 décembre 2026, e2e `promo-airliner` `PROMO_FIELD=KLAX` run 1, kerr-mini)
+
+**Référence : `KLAX-ARBRES-HERBE`.** Une caméra posée à 2 m sur l'herbe, 430 m après le seuil de la 24R et 110 m à gauche de son axe
+(entre la 24R et la 24L), le soir (job 20261203-230634-promo-airliner-klax-1, 31–50 s du film) : à quelques dizaines de mètres, des
+arbres d'une quinzaine de mètres faits d'un tronc fin et d'un houppier rond de 8–10 m, et plus loin des houppiers en losange, seuls,
+qui flottent au-dessus de l'herbe ([image 34 s](progress/promo/pv5-klax-1-arbres.jpg)). Il n'y a pas d'arbres sur cette herbe à
+LAX. **Causes non établies** : (1) les arbres posés sur une herbe d'aérodrome (`forest-exclusions.ts` n'écarte pas le contour d'un
+aérodrome, « ce n'est pas un revêtement ») depuis une couverture qui y voit des arbres ; (2) les houppiers sans tronc, comme les
+copies en chevrons de Toulon-Hyères réglées le 3 décembre, mais hors de France. Piste : quelle source pose ces arbres à LAX (cellule,
+couverture WorldCover, Overture), puis écarter l'herbe des aérodromes. Le film pose maintenant sa caméra à 70 m de l'axe.
 
 ## Des refuges flottent au-dessus de la plaine, vus près du cratère du Fuji (relevé le 3 décembre 2026, e2e `promo-world` run 1, kerr-mini)
 

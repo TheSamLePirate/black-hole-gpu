@@ -1040,11 +1040,13 @@ export class Director {
   private async next(why: string) {
     let s = this.queue.shift() ?? this.playlist();
     // (coherent: a shot names only craft there and alive — the others dropped from a group, a member gone skipped)
-    // (the fleet's members alive; a fight's aircraft and its missiles still flying — cbt:, msl: — W6's films)
+    // (the fleet's members alive; a fight's aircraft and its missiles still flying — cbt:, msl: — W6's films; an aircraft shot down
+    // while its wreck falls, burning — the game films it until it crashes (main.ts subjectsEcef) —: promo-war's kill shot, which a
+    // filter on `alive` alone turned into the director's own choice, the explosion unfilmed — PV5 film 4, run 1)
     const alive = await this.page
       .js<string[]>(`(() => { const W = __bh.camera.combat?.status === "run" ? __bh.camera.combat.world : null;
         return [...(__bh.camera.wing?.list ?? []).filter((w) => w.alive).map((w) => "wing:" + w.k),
-          ...(W ? W.targets.filter((q) => q.alive && q.peer === undefined).map((q) => "cbt:" + q.id) : []),
+          ...(W ? W.targets.filter((q) => q.peer === undefined && (q.alive || (q.wreck && Number.isNaN(q.wreck.crashedAt)))).map((q) => "cbt:" + q.id) : []),
           ...(W ? W.missiles.filter((m) => m.alive && !m.remote).map((m) => "msl:" + m.id) : [])]; })()`)
       .catch(() => [] as string[]);
     const there = (id: string) => id === "self" || alive.includes(id);
