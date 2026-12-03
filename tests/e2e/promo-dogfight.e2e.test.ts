@@ -3,6 +3,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { App, E2E, stopServer } from "./lib/app";
 import { Director, type Shot } from "./lib/director";
+import { promoDir, promoLabel, promoRender } from "./lib/promo-settings";
 
 // The dogfight clip (docs/PLAN-VIDEOS-PROMO.md PV4-1b — Sam, 2 Dec 2026: « les dogfights », the plan's « poursuite du bandit, canon »): the
 // fight « dogfight » off Toulon (W6: two aggressors on the real flight model and the combat AI's manoeuvres) at a July evening's golden
@@ -16,9 +17,9 @@ import { Director, type Shot } from "./lib/director";
 // Done when: PROMO frames captured; our burst brings a bandit down on film; nothing lost or paused, no data given up, the sound as long as
 // the film. Duration: ~10 min (kerr-mini).
 
-const FULL = process.env.PROMO_FULL === "1";
-const SIZE = FULL ? { width: 1920, height: 1080, scale: 1 } : { width: 1280, height: 720, scale: 0.5 };
-const DIR = process.env.E2E_SHOTS ?? "remote-results/promo-dogfight";
+const R = promoRender();
+const SIZE = { width: R.width, height: R.height, scale: R.scale };
+const DIR = promoDir("dogfight");
 mkdirSync(DIR, { recursive: true });
 const FPS = 24;
 
@@ -34,7 +35,7 @@ describe.skipIf(!E2E)("the dogfight clip — the merge, the turning fight, guns"
   });
 
   test("the merge, the wingman's fight, our guns kill, the wingman's guns", async () => {
-    await app.scenario(`Vidéo promo · PV4-1b · dogfight au canon au large de Toulon, ${SIZE.height}p24, raster ×${SIZE.scale}`);
+    await app.scenario(`Vidéo promo · PV4-1b · dogfight au canon au large de Toulon, ${promoLabel(R)}`);
     app.steps([
       "la rencontre approche",
       "1 · la rencontre",
@@ -69,7 +70,7 @@ describe.skipIf(!E2E)("the dogfight clip — the merge, the turning fight, guns"
     await app.stepDone(`la rencontre à 6 km après ${close.toFixed(0)} s`);
 
     const D = new Director(app, { filmDir: DIR, log: (t) => console.log(`  ${t}`) });
-    await D.recordPromo({ fps: FPS, ...SIZE });
+    await D.recordPromo({ ...R });
     const marks: { t: number; what: string }[] = [];
     let at = 0;
     let film = 0;
@@ -88,13 +89,13 @@ describe.skipIf(!E2E)("the dogfight clip — the merge, the turning fight, guns"
       const end = film + maxS;
       while (film < end - 1e-6) {
         let go = true;
-        await D.roll(1 / FPS, async (t) => {
+        await D.roll(1 / D.fps, async (t) => {
           film = t;
           go = await each(t);
         });
-        film = Math.round((film + 1 / FPS) * FPS) / FPS;
+        film = Math.round((film + 1 / D.fps) * D.fps) / D.fps;
         if (!go) break;
-        if (Math.round(film * FPS) % FPS === 0) {
+        if (Math.round(film * D.fps) % D.fps === 0) {
           const c = await app.js<{ lost: string | null; animate: boolean; alive: number; rounds: number; alt: number | null }>(
             `(() => { const W = __bh.camera.combat.world; return { lost: document.querySelector(".craft-lost")?.textContent ?? null, animate: !!__bh.settings.animate,
               alive: W.targets.filter((q) => q.alive && q.kind === "fighter").length, rounds: W.rounds.filter((r) => r.owner === "blue").length, alt: __bh.camera.geoNow()?.alt ?? null }; })()`,
@@ -270,7 +271,7 @@ describe.skipIf(!E2E)("the dogfight clip — the merge, the turning fight, guns"
       return { ev, eh, d }; })()`;
     let worst = 0;
     await rollWhile(9, async () => {
-      if (Math.round((film - at) * FPS) % 3 === 0) {
+      if (Math.round((film - at) * D.fps) % 3 === 0) {
         const e = await app.js<{ ev: number; eh: number; d: number } | null>(AIM);
         if (e) {
           const deg = (Math.hypot(e.ev, e.eh) * 180) / Math.PI;
@@ -391,6 +392,8 @@ describe.skipIf(!E2E)("the dogfight clip — the merge, the turning fight, guns"
     writeFileSync(join(DIR, "marks.json"), `${JSON.stringify(marks, null, 1)}\n`);
     const out = await D.stop();
     const cuts = JSON.parse(readFileSync(join(DIR, "cuts.json"), "utf8"));
+    // (PV6: the render settings asked held the whole film — none drifted)
+    expect(cuts.render.drift).toEqual([]);
     console.log(`  cuts.json: frames ${cuts.frames}, a frame ${JSON.stringify(cuts.renderMs)} ms, sound ${JSON.stringify(cuts.audio)}`);
     expect(cuts.audio?.frames).toBe(cuts.frames);
     expect(cuts.audio.rmsDb).toBeGreaterThan(-45);
@@ -402,7 +405,7 @@ describe.skipIf(!E2E)("the dogfight clip — the merge, the turning fight, guns"
     expect(cuts.dataWaits.filter((w: { gaveUp: boolean }) => w.gaveUp)).toEqual([]);
     expect(out).toBeTruthy();
     await app.stepDone(
-      `${out} · ${(cuts.frames / FPS).toFixed(1)} s · ${cuts.renderMs.median} ms une image · ${marks.map((m) => `${m.t.toFixed(1)} ${m.what}`).join(" · ")}`,
+      `${out} · ${(cuts.frames / cuts.fps).toFixed(1)} s · ${cuts.renderMs.median} ms une image · ${marks.map((m) => `${m.t.toFixed(1)} ${m.what}`).join(" · ")}`,
     );
   }, 2_400_000);
 });

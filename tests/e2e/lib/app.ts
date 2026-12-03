@@ -4,6 +4,7 @@
 import { type Cdp, launch } from "./cdp";
 import { earthCache, wantsNetwork } from "./earth-cache";
 import { HITCH_PROBE } from "./hitch-probe";
+import { PageFilm } from "./page-film";
 import { recorder } from "./telemetry";
 import { appendFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
 import { hostname } from "node:os";
@@ -338,6 +339,8 @@ export class App {
     }
     app.sw = !!o.sw;
     app.file = file;
+    // (E2E_RECORD=1 — PV6, any e2e made a film —: the page filmed in real time from its first load, lib/page-film.ts)
+    if (!o.entry) app.pageFilm = await PageFilm.start(cdp, file, (e) => app.js(e));
     app.recorded = !o.entry && o.telemetry !== false;
     // (a boot that fails — no first image in time — closes its Chrome: the test never had it to close)
     try {
@@ -356,6 +359,8 @@ export class App {
   /** the Earth's data served from the disk (lib/earth-cache.ts), null: the network (off, a Service Worker, `// Earth data: network`) */
   earth: Awaited<ReturnType<typeof earthCache>> | null = null;
 
+  /** this page's real-time film (E2E_RECORD=1; null: none) */
+  pageFilm: PageFilm | null = null;
   /** the test file that booted it, and whether its telemetry is recorded */
   file = "";
   recorded = true;
@@ -368,6 +373,8 @@ export class App {
     if (server && !server.alive()) throw new Error("e2e: the app's server has died (its error is in the log above) — the page cannot load");
     const t0 = performance.now();
     const previousOrigin = await this.js<number>("performance.timeOrigin");
+    // (a film's render settings in the link: read by the page's first line — urlstate's loadFromUrl —, its loading screen filmed with them)
+    if (this.pageFilm) hash = this.pageFilm.hash(hash);
     await this.cdp.send("Page.navigate", {
       url: `${this.url}${this.entry ? "crew/" : ""}?e2e=${Math.random()}${this.sw ? "&sw=1" : ""}${hash ? `#${hash}` : ""}`,
     });
@@ -388,9 +395,13 @@ export class App {
         "the page's start",
       );
     this.lastLoadMs = performance.now() - t0;
+    // (a film starts here, at the game's first image — its boot, the title over the tracer's compile, cut off: E2E_RECORD_BOOT=1 keeps it)
+    if (!startupFailure) this.pageFilm?.ready();
     // (the frame rate shown in its corner, the game's own meter — on every run, the screenshots too: who watches
     // sees how the test runs; a player's preference, kept across scenes. Not when the page failed to start)
     if (!startupFailure) await this.js("(__bh.settings.showFps = true, true)").catch(() => {});
+    // (a film's render settings — E2E_RECORD with PROMO_* —, before the scene's tracer compiles below)
+    if (!startupFailure) await this.pageFilm?.apply((e) => this.js(e));
     // (in the sun: a craft put over the Earth or someone set on foot there by a test that chose no date — at night or
     // with the sun low there — is put there at 11:00 local solar time of the same day; a date the test sets is its own
     // from then on. E2E_DAYLIGHT=0: the scene's clock as it is)
@@ -435,14 +446,24 @@ export class App {
 
   close() {
     recorder.detach(this);
+    // (a film: its capture ended, Chrome closed, then encoded — before 3 Dec 2026 the page stayed open on its last screen through the
+    // encoding, 3 min for Jupiter's 8 940 frames in 1080p: « il ne s'arrête pas », Sam)
+    const film = this.pageFilm;
+    this.pageFilm = null;
+    film?.end();
     this.cdp.close();
+    film?.encode();
     this.earthReport();
   }
 
   /** closed letting Chrome quit by itself first — its caches written to a kept profile (`boot({ profile })`) */
   async quit() {
     recorder.detach(this);
+    const film = this.pageFilm;
+    this.pageFilm = null;
+    film?.end();
     await this.cdp.quit();
+    film?.encode();
     this.earthReport();
   }
 

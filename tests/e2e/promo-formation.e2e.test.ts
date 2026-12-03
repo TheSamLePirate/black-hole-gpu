@@ -3,6 +3,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { App, E2E, stopServer } from "./lib/app";
 import { Director } from "./lib/director";
+import { promoDir, promoLabel, promoRender } from "./lib/promo-settings";
 
 // The formation clip (docs/PLAN-VIDEOS-PROMO.md PV4-3 — Sam, 2 Dec 2026: « les vols en formation »): four F-35s in echelon right over the
 // Mont-Blanc massif at a July evening's golden hour, 5 200 m over the sea; filmed frame by frame, its sound taped:
@@ -17,9 +18,9 @@ import { Director } from "./lib/director";
 // Duration: ~8 min (kerr-mini).
 
 const SECONDS = Number(process.env.PROMO_S ?? 30);
-const FULL = process.env.PROMO_FULL === "1";
-const SIZE = FULL ? { width: 1920, height: 1080, scale: 1 } : { width: 1280, height: 720, scale: 0.5 };
-const DIR = process.env.E2E_SHOTS ?? "remote-results/promo-formation";
+const R = promoRender();
+const SIZE = { width: R.width, height: R.height, scale: R.scale };
+const DIR = promoDir("formation");
 mkdirSync(DIR, { recursive: true });
 /** west of the Mont-Blanc over the Arve's valley, heading east-south-east across the massif, the evening sun behind */
 const AT = { lat: 45.93, lon: 6.72, msl: 5200, hdg: 115, spd: 200 };
@@ -37,9 +38,7 @@ describe.skipIf(!E2E)("the formation clip — four F-35s over the Mont-Blanc, th
   });
 
   test(`${SECONDS} s of formation flight over the Mont-Blanc, the break`, async () => {
-    await app.scenario(
-      `Vidéo promo · PV4-3 · patrouille de quatre F-35 sur le Mont-Blanc, ${SECONDS} s en ${SIZE.height}p24, raster ×${SIZE.scale}`,
-    );
+    await app.scenario(`Vidéo promo · PV4-3 · patrouille de quatre F-35 sur le Mont-Blanc, ${SECONDS} s en ${promoLabel(R)}`);
     app.steps(["la patrouille formée", "le film image par image", "le son", "le bilan"]);
 
     await app.step("la patrouille formée");
@@ -70,7 +69,7 @@ describe.skipIf(!E2E)("the formation clip — four F-35s over the Mont-Blanc, th
 
     await app.step("le film image par image");
     const D = new Director(app, { filmDir: DIR, log: (t) => console.log(`  ${t}`) });
-    await D.recordPromo({ fps: 24, ...SIZE });
+    await D.recordPromo({ ...R });
     await D.program([
       {
         kind: "track",
@@ -144,21 +143,23 @@ describe.skipIf(!E2E)("the formation clip — four F-35s over the Mont-Blanc, th
         `  t ${t} s · ${c.alt?.toFixed(0)} m · ${c.gs?.toFixed(0)} m/s · ${wg.map((x) => `${x.k}:${x.mode} ${x.d} m`).join(" · ")}${c.lost ? ` · LOST: ${c.lost}` : ""}`,
       );
     });
-    for (const [i, f] of [0.1, 0.25, 0.45, 0.6, 0.7, 0.9].map((x) => [x, Math.max(1, Math.round(x * SECONDS * 24))] as const))
+    for (const [i, f] of [0.1, 0.25, 0.45, 0.6, 0.7, 0.9].map((x) => [x, Math.max(1, Math.round(x * SECONDS * D.fps))] as const))
       writeFileSync(join(DIR, `frame-${i}.png`), readFileSync(join(DIR, "frames", `${String(f).padStart(5, "0")}.png`)));
-    await app.stepDone(`${SECONDS * 24} images`);
+    await app.stepDone(`${SECONDS * D.fps} images`);
 
     await app.step("le son");
     const film = await D.stop();
     const cuts = JSON.parse(readFileSync(join(DIR, "cuts.json"), "utf8"));
+    // (PV6: the render settings asked held the whole film — none drifted)
+    expect(cuts.render.drift).toEqual([]);
     console.log(`  cuts.json: frames ${cuts.frames}, a frame ${JSON.stringify(cuts.renderMs)} ms, sound ${JSON.stringify(cuts.audio)}`);
-    expect(cuts.audio?.frames).toBe(SECONDS * 24);
+    expect(cuts.audio?.frames).toBe(SECONDS * D.fps);
     expect(cuts.audio.rmsDb).toBeGreaterThan(-45);
     expect(cuts.audio.peakDb).toBeLessThan(0.1);
     await app.stepDone(`RMS ${cuts.audio.rmsDb.toFixed(1)} dBFS · crête ${cuts.audio.peakDb.toFixed(1)} dBFS`);
 
     await app.step("le bilan");
-    expect(cuts.frames).toBe(SECONDS * 24);
+    expect(cuts.frames).toBe(SECONDS * D.fps);
     for (const c of checks) {
       expect(c.lost).toBeNull();
       expect(c.animate).toBe(true);

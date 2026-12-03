@@ -88,6 +88,10 @@ __bh.film.focus(180, 1.5);                  // the depth of field on, focused at
 __bh.film.state();                          // { fps, frames, held, completed, taped } — null when no film
 await __bh.film.audio();                    // the film's sound rendered offline → { seconds, sampleRate, bytes, frames, calls, peakDb, rmsDb }
 __bh.film.audioPart(0, 4 << 20);            // its WAV (16-bit PCM, 48 kHz stereo), a part in base64 (the director reads it 4 MiB at a time)
+await __bh.film.hdrFrame(1920, 1080);       // PV6 (settings.hdr "on"): the frame just drawn as an HDR10 frame of the film's size — renderer.exportHDR's
+                                            //   extended-range image, the 2D overlays (#overlay, the cockpit's HUD) laid over at SDR white (203 cd/m²),
+                                            //   BT.2020, PQ, 16 bits (src/hdr10.ts) → { bytes, width, height, source, maxNits, meanNits }
+__bh.film.hdrPart(0, 4 << 20);              // that frame's rgb48le bytes, a part in base64 (a 1080p frame is 12 MB) — the director pipes them to x265
 __bh.film.stop();                           // the page's own time again
 ```
 

@@ -3,6 +3,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { App, E2E, stopServer } from "./lib/app";
 import { Director } from "./lib/director";
+import { promoDir, promoLabel, promoRender } from "./lib/promo-settings";
 
 // The valley clip (docs/PLAN-VIDEOS-PROMO.md PV4-4b and PV4-7 — the plan's « au ras de la mer puis dans un canyon » and « les Alpes, grue »):
 // an F-35A low up the Chamonix valley beneath the Mont-Blanc at a July evening's golden hour, from Les Houches towards Chamonix, then
@@ -18,9 +19,9 @@ import { Director } from "./lib/director";
 // no data given up, the sound as long as the film. Duration: ~8 min (kerr-mini).
 
 const SECONDS = Number(process.env.PROMO_S ?? 30);
-const FULL = process.env.PROMO_FULL === "1";
-const SIZE = FULL ? { width: 1920, height: 1080, scale: 1 } : { width: 1280, height: 720, scale: 0.5 };
-const DIR = process.env.E2E_SHOTS ?? "remote-results/promo-valley";
+const R = promoRender();
+const SIZE = { width: R.width, height: R.height, scale: R.scale };
+const DIR = promoDir("valley");
 mkdirSync(DIR, { recursive: true });
 /** the valley's line: Les Houches → Chamonix (WGS84), the jet's speed [m/s] — run 1 on to Argentière: the straight line crossed the
  *  valley's bend, its ground 765 m over its floor */
@@ -39,9 +40,7 @@ describe.skipIf(!E2E)("the valley clip — an F-35 up the Chamonix valley, the c
   });
 
   test(`${SECONDS} s up the Chamonix valley, the pull-up, the crane`, async () => {
-    await app.scenario(
-      `Vidéo promo · PV4-4b · vallée de Chamonix sous le Mont-Blanc, ${SECONDS} s en ${SIZE.height}p24, raster ×${SIZE.scale}`,
-    );
+    await app.scenario(`Vidéo promo · PV4-4b · vallée de Chamonix sous le Mont-Blanc, ${SECONDS} s en ${promoLabel(R)}`);
     app.steps(["le F-35 dans la vallée", "le film image par image", "le son", "le bilan"]);
 
     await app.step("le F-35 dans la vallée");
@@ -82,7 +81,7 @@ describe.skipIf(!E2E)("the valley clip — an F-35 up the Chamonix valley, the c
 
     await app.step("le film image par image");
     const D = new Director(app, { filmDir: DIR, log: (t) => console.log(`  ${t}`) });
-    await D.recordPromo({ fps: 24, ...SIZE });
+    await D.recordPromo({ ...R });
     await D.program([
       // (on the valley's side off its path's left, the massif's side, near the jet's height — the jet coming up the valley, the glaciers
       // behind it; run 2 from 25 m over the floor: the jet against the sky alone, the valley out of the frame)
@@ -160,21 +159,23 @@ describe.skipIf(!E2E)("the valley clip — an F-35 up the Chamonix valley, the c
         `  t ${t} s · ${c.alt?.toFixed(0)} m · ${c.agl?.toFixed(0)} m sol · ${c.gs?.toFixed(0)} m/s${c.lost ? ` · LOST: ${c.lost}` : ""}`,
       );
     });
-    for (const [i, f] of [0.08, 0.2, 0.33, 0.45, 0.58, 0.72, 0.9].map((x) => [x, Math.max(1, Math.round(x * SECONDS * 24))] as const))
+    for (const [i, f] of [0.08, 0.2, 0.33, 0.45, 0.58, 0.72, 0.9].map((x) => [x, Math.max(1, Math.round(x * SECONDS * D.fps))] as const))
       writeFileSync(join(DIR, `frame-${i}.png`), readFileSync(join(DIR, "frames", `${String(f).padStart(5, "0")}.png`)));
-    await app.stepDone(`${SECONDS * 24} images`);
+    await app.stepDone(`${SECONDS * D.fps} images`);
 
     await app.step("le son");
     const film = await D.stop();
     const cuts = JSON.parse(readFileSync(join(DIR, "cuts.json"), "utf8"));
+    // (PV6: the render settings asked held the whole film — none drifted)
+    expect(cuts.render.drift).toEqual([]);
     console.log(`  cuts.json: frames ${cuts.frames}, a frame ${JSON.stringify(cuts.renderMs)} ms, sound ${JSON.stringify(cuts.audio)}`);
-    expect(cuts.audio?.frames).toBe(SECONDS * 24);
+    expect(cuts.audio?.frames).toBe(SECONDS * D.fps);
     expect(cuts.audio.rmsDb).toBeGreaterThan(-45);
     expect(cuts.audio.peakDb).toBeLessThan(0.1);
     await app.stepDone(`RMS ${cuts.audio.rmsDb.toFixed(1)} dBFS · crête ${cuts.audio.peakDb.toFixed(1)} dBFS`);
 
     await app.step("le bilan");
-    expect(cuts.frames).toBe(SECONDS * 24);
+    expect(cuts.frames).toBe(SECONDS * D.fps);
     for (const c of checks) {
       expect(c.lost).toBeNull();
       expect(c.animate).toBe(true);

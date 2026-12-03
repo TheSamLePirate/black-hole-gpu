@@ -12,6 +12,7 @@ import { extname, join, normalize } from "node:path";
 import type { ServerWebSocket } from "bun";
 import index from "./ui/index.html";
 import { doctor, flightCtl, heat, lab, peek, pollHere, pollMini, pollPc } from "./lab";
+import { promoOffer, promoOutputs } from "./promo";
 import { campaigns, e2eReports, report, reportRootOf, safeDir, scenarios, series } from "./reports";
 import { buildReplay, replayText } from "../../tests/flight/lib/replay";
 import { type Timeline, timeline } from "./timeline";
@@ -139,12 +140,31 @@ const TYPES: Record<string, string> = {
   ".txt": "text/plain; charset=utf-8",
   ".log": "text/plain; charset=utf-8",
   ".svg": "image/svg+xml",
+  ".mp4": "video/mp4",
+  ".wav": "audio/wav",
 };
-function serveFile(rel: string) {
+function serveFile(rel: string, req?: Request) {
   const p = normalize(decodeURIComponent(rel));
   if (!(p.startsWith(`${RESULTS}/`) || p.startsWith(`${FLIGHTS}/`)) || p.includes("..")) return new Response("no", { status: 403 });
   if (!existsSync(p) || !statSync(p).isFile()) return new Response("not found", { status: 404 });
   const ext = extname(p).toLowerCase();
+  // (a film played in the page — PV6's promo films —: by ranges, as a video element asks, seekable)
+  const range = req?.headers.get("range")?.match(/^bytes=(\d*)-(\d*)$/);
+  if (range && (range[1] || range[2])) {
+    const size = statSync(p).size;
+    const start = range[1] ? Number(range[1]) : Math.max(0, size - Number(range[2]));
+    const end = range[1] && range[2] ? Math.min(Number(range[2]), size - 1) : size - 1;
+    if (start >= size || start > end) return new Response("range", { status: 416, headers: { "content-range": `bytes */${size}` } });
+    return new Response(Bun.file(p).slice(start, end + 1), {
+      status: 206,
+      headers: {
+        "content-type": TYPES[ext] ?? "application/octet-stream",
+        "content-range": `bytes ${start}-${end}/${size}`,
+        "accept-ranges": "bytes",
+        "cache-control": "no-cache",
+      },
+    });
+  }
   return new Response(Bun.file(p), {
     headers: {
       "content-type": TYPES[ext] ?? (p.endsWith("/log") ? "text/plain; charset=utf-8" : "application/octet-stream"),
@@ -193,6 +213,9 @@ const server = Bun.serve<{ frames: boolean }>({
     "/api/attach/:job": { POST: (req: Req) => guard(() => json(attachRun(req.params.job, emit))) },
     "/api/runs/:id/cancel": { POST: (req: Req) => guard(async () => json({ ok: await cancelRun(req.params.id) })) },
     "/api/files": () => json(files()),
+    // (PV6: the promo films — what can be filmed and how, every film made)
+    "/api/promo": () => json(promoOffer()),
+    "/api/promo/films": () => json(promoOutputs(history())),
     // (the reports: one recorded flight — an e2e test's or a scenario's —; a run's recorded tests)
     "/api/report": (req: Req) => {
       const dir = safeDir(new URL(req.url).searchParams.get("dir") ?? "");
@@ -309,7 +332,7 @@ const server = Bun.serve<{ frames: boolean }>({
     const url = new URL(req.url);
     if (url.pathname === "/ws")
       return srv.upgrade(req, { data: { frames: false } }) ? undefined : new Response("upgrade failed", { status: 400 });
-    if (url.pathname.startsWith("/files/")) return serveFile(url.pathname.slice(7));
+    if (url.pathname.startsWith("/files/")) return serveFile(url.pathname.slice(7), req);
     return new Response("not found", { status: 404 });
   },
   websocket: {

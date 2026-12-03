@@ -20,6 +20,11 @@ import { readdirSync } from "node:fs";
 import { reportRoot } from "../tests/e2e/lib/telemetry";
 import { shellJoin } from "./lib/shell";
 
+/** the variables a remote run carries to the machine's command (the dashboard's ENV_ALLOWED, the promo films' PROMO_*) — not this
+ *  Mac's paths (E2E_SHOTS and its like) */
+const FORWARD = /^(UPDATE|RATCHET|SHOT|HUD_BOXES|TARS_LIVE|TARS_LONG|TARS_MODEL|E2E_CDP_TIMEOUT|E2E_RECORD|E2E_RECORD_BOOT|PROMO_[A-Z_]+)$/;
+const quote = (v: string) => (/^[\w@%+=:,./-]*$/.test(v) ? v : `'${v.replace(/'/g, `'\\''`)}'`);
+
 // (every test recorded — its telemetry, frame rate, moments, a picture — under one root per run:
 // tests/e2e/lib/telemetry.ts; the dashboard reads them)
 const PRELOAD = ["--preload", "./tests/e2e/lib/preload.ts"];
@@ -88,8 +93,14 @@ if (remote) {
   const there = each
     ? ["bun", "scripts/e2e.ts", "--each", ...chosen, ...testArgs]
     : ["bun", "test", ...PRELOAD, ...targets, "--timeout", "600000", ...testArgs];
+  // (the test's own variables carried there, quoted — the dashboard's UPDATE, a promo film's PROMO_*: before 3 Dec 2026 none reached
+  // the mini, the dashboard's « UPDATE » there a no-op)
+  const carried = Object.entries(process.env)
+    .filter(([k, v]) => v !== undefined && FORWARD.test(k))
+    .map(([k, v]) => `${k}=${quote(v!)} `)
+    .join("");
   const p = Bun.spawn(
-    ["bun", "scripts/remote.ts", ...(host ? ["--host", host] : []), "run", ...remoteArgs, "--", `E2E=1 ${shellJoin(there)}`],
+    ["bun", "scripts/remote.ts", ...(host ? ["--host", host] : []), "run", ...remoteArgs, "--", `${carried}E2E=1 ${shellJoin(there)}`],
     {
       stdio: ["inherit", "inherit", "inherit"],
     },

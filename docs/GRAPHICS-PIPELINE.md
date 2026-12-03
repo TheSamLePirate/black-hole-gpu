@@ -1380,7 +1380,11 @@ Le mode photo laisse converger la vue fixe sur le noyau de qualité (`rasterHold
 vivante sort l'image telle que l'écran la montre** (l'image du suréchantillonnage temporel à la taille de la toile où il a tourné : 1920×1080
 sur kerr-mini, contre 1440×810 avant, l'image native à l'échelle 0,75) ; `exportRGBA` garde l'image native (une taille stable d'une image à
 l'autre : les time-lapses), `shown` l'autre ; l'état du suréchantillonnage rendu après l'export (il le coupait, l'image suivante perdait son
-historique). Sonde `export-parity` : export contre écran 1,33 niveau en moyenne (l'interface restée à l'écran), A/A 0,12, +1 EV 23,65. Le télescope n'a pas de chemin
+historique). **Depuis le 3 déc. 2026 (PLAN-VIDEOS-PROMO PV6), `exportHDR`** relit la même image affichée en flottant
+(`renderDisplayed` en 16 bits avec le drapeau HDR : la correspondance étendue `hdrMap` jusqu'à `hdrPeak`, 1 = blanc SDR, à la taille de
+la toile, `rgba16float`, sans tramage ni interface) : la source des films promo HDR10 (`__bh.film.hdrFrame`, `src/hdr10.ts` : BT.2020,
+PQ, 10 bits). Une relecture entre deux images, seulement pendant un film HDR ; aucune passe ni cible nouvelle dans la frame, son coût
+n'est pas mesuré. Sonde `export-parity` : export contre écran 1,33 niveau en moyenne (l'interface restée à l'écran), A/A 0,12, +1 EV 23,65. Le télescope n'a pas de chemin
 propre (même frame, autre champ). L'offline (`offlineFrame`, `renderer.ts:11207`) n'a ni raster ni cache.
 
 ### 5.2 Le traceur : un fichier, des noyaux spécialisés
@@ -1773,7 +1777,7 @@ Paris jusqu'à `earthSettled` » chronométré par étape.
 
 <!-- pipeline-inventory:begin (bun scripts/pipeline-inventory.ts --write) -->
 
-_Généré le 2026-12-03T13:21:21Z sur `929ee379` (arbre de travail). Ne pas éditer à la main : relancer l'outil._
+_Généré le 2026-12-03T14:37:28Z sur `40d8b656` (arbre de travail). Ne pas éditer à la main : relancer l'outil._
 
 **136 sites de création de pipeline** (92 rendu, 44 calcul, dont 71 asynchrones) et 48 `createShaderModule` dans 34 fichiers ; **49 programmes WGSL** (17 fichiers .wgsl, 32 chaînes dans le TypeScript) ; **67 libellés de passes** du profileur GPU (+ 11 sites à libellé dynamique).
 

@@ -3,6 +3,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { App, E2E, stopServer } from "./lib/app";
 import { Director, type Shot } from "./lib/director";
+import { promoDir, promoLabel, promoRender } from "./lib/promo-settings";
 
 // The bridges clip (docs/PLAN-VIDEOS-PROMO.md PV4-7 — Sam, 2 Dec 2026: « aussi des vues des ponts exceptionnels de France »; « plus
 // cinématographiques … faut que ça déchire ! »): an F-35A under two of France's great bridges at a July evening's golden hour, filmed
@@ -26,7 +27,6 @@ import { Director, type Shot } from "./lib/director";
 // Duration: ~6 min (kerr-mini).
 
 const SECONDS = Number(process.env.PROMO_S ?? 34);
-const FULL = process.env.PROMO_FULL === "1";
 /** (3 Dec 2026 — PROBLEMES « Millau : taches sombres », « Normandie : pylône pas entier ») PROMO_PROBE_IDS=10.4,20.33: at those times of
  *  the film, what each pixel of the frame is (renderer.surfaceAt over a 64 × 36 grid: a map of its kinds, each kind's distances) */
 const PROBE_IDS = (process.env.PROMO_PROBE_IDS ?? "").split(",").filter(Boolean).map(Number);
@@ -39,8 +39,9 @@ const WEATHER = process.env.PROMO_WEATHER ?? "fair";
 /** (3 Dec 2026 — PROBLEMES « Millau : taches sombres ») PROMO_SILHOUETTES=0: the IGN's far overground (earthIgnSilhouettes, MNS − MNT,
  *  which holds the viaduct's deck) left out — the A/B of the dark band under the deck */
 const SILHOUETTES = process.env.PROMO_SILHOUETTES !== "0";
-const SIZE = FULL ? { width: 1920, height: 1080, scale: 1 } : { width: 1280, height: 720, scale: 0.5 };
-const DIR = process.env.E2E_SHOTS ?? "remote-results/promo-bridges";
+const R = promoRender();
+const SIZE = { width: R.width, height: R.height, scale: R.scale };
+const DIR = promoDir("bridges");
 mkdirSync(DIR, { recursive: true });
 /** the Millau viaduct: its seven piers and its ends (the plateaus) — bridge-catalogue.ts —; the path through one of its spans, its heading
  *  chosen by the relief (run 1, 2 Dec 2026: due west between P3 and P4 crossed a hill at 546 m, the deck at 629) */
@@ -79,9 +80,7 @@ describe.skipIf(!E2E)("the bridges clip — an F-35A under Millau and the Pont d
   });
 
   test(`${SECONDS} s under Millau and the Pont de Normandie`, async () => {
-    await app.scenario(
-      `Vidéo promo · PV4-7 · ponts de France, Millau et Normandie, ${SECONDS} s en ${SIZE.height}p24, raster ×${SIZE.scale}`,
-    );
+    await app.scenario(`Vidéo promo · PV4-7 · ponts de France, Millau et Normandie, ${SECONDS} s en ${promoLabel(R)}`);
     app.steps(["le F-35 dans la vallée du Tarn", "le film image par image", "le son", "le bilan"]);
 
     await app.step("le F-35 dans la vallée du Tarn");
@@ -133,7 +132,7 @@ describe.skipIf(!E2E)("the bridges clip — an F-35A under Millau and the Pont d
 
     await app.step("le film image par image");
     const D = new Director(app, { filmDir: DIR, log: (t) => console.log(`  ${t}`) });
-    await D.recordPromo({ fps: 24, ...SIZE });
+    await D.recordPromo({ ...R });
     const bridge = (b: { lat: number; lon: number }, h: number) => ({ lat: b.lat, lon: b.lon, h });
     await D.program([
       {
@@ -319,24 +318,26 @@ describe.skipIf(!E2E)("the bridges clip — an F-35A under Millau and the Pont d
       );
     });
     console.log(`  under the decks: ${JSON.stringify(under)}`);
-    for (const [i, f] of [0.06, 0.2, 0.32, 0.45, 0.6, 0.75, 0.9].map((x) => [x, Math.max(1, Math.round(x * SECONDS * 24))] as const))
+    for (const [i, f] of [0.06, 0.2, 0.32, 0.45, 0.6, 0.75, 0.9].map((x) => [x, Math.max(1, Math.round(x * SECONDS * D.fps))] as const))
       writeFileSync(join(DIR, `frame-${i}.png`), readFileSync(join(DIR, "frames", `${String(f).padStart(5, "0")}.png`)));
     writeFileSync(join(DIR, "marks.json"), `${JSON.stringify({ marks, under, plan }, null, 1)}\n`);
     await app.stepDone(
-      `${SECONDS * 24} images · sous Millau à ${under.millau?.toFixed(0)} m · sous Normandie à ${under.normandie?.toFixed(0)} m`,
+      `${SECONDS * D.fps} images · sous Millau à ${under.millau?.toFixed(0)} m · sous Normandie à ${under.normandie?.toFixed(0)} m`,
     );
 
     await app.step("le son");
     const film = await D.stop();
     const cuts = JSON.parse(readFileSync(join(DIR, "cuts.json"), "utf8"));
+    // (PV6: the render settings asked held the whole film — none drifted)
+    expect(cuts.render.drift).toEqual([]);
     console.log(`  cuts.json: frames ${cuts.frames}, a frame ${JSON.stringify(cuts.renderMs)} ms, sound ${JSON.stringify(cuts.audio)}`);
-    expect(cuts.audio?.frames).toBe(SECONDS * 24);
+    expect(cuts.audio?.frames).toBe(SECONDS * D.fps);
     expect(cuts.audio.rmsDb).toBeGreaterThan(-45);
     expect(cuts.audio.peakDb).toBeLessThan(0.1);
     await app.stepDone(`RMS ${cuts.audio.rmsDb.toFixed(1)} dBFS · crête ${cuts.audio.peakDb.toFixed(1)} dBFS`);
 
     await app.step("le bilan");
-    expect(cuts.frames).toBe(SECONDS * 24);
+    expect(cuts.frames).toBe(SECONDS * D.fps);
     for (const c of checks) {
       expect(c.lost).toBeNull();
       expect(c.animate).toBe(true);

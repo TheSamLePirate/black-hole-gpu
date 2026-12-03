@@ -25,6 +25,7 @@
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { cartToGeodetic, geodeticToCart, WGS84_A, WGS84_F } from "../../../src/system/ellipsoid";
+import { SDR_WHITE_NITS, x265Hdr10Params } from "../../../src/hdr10";
 
 /** What the director needs of the page: its JS, and its DevTools for the film (optional). */
 export interface DirectorPage {
@@ -356,8 +357,18 @@ export type CineEvent =
 
 /** The promo film's settings (PV0). */
 export interface PromoOptions {
-  /** images a second (24) */
-  fps?: number;
+  /** images a second (24); `game`: the game's own rate at these settings, measured before the film (PV6) */
+  fps?: number | "game";
+  /** PV6 (Sam, 3 Dec 2026 — tests/e2e/lib/promo-settings.ts, PROMO_*): the game's extended-range output filmed HDR10 (false) */
+  hdr?: boolean;
+  /** settings.pixelRatio: the canvas's pixels a film pixel, the frame its size (1) */
+  pixelRatio?: number;
+  /** settings.realtimeSubsampling ("auto") */
+  subsampling?: "auto" | 1 | 2 | 3 | 4 | 6 | 8;
+  /** settings.earthRasterShading ("every") */
+  shading?: "auto" | "every" | "half" | "quarter" | "eighth" | "sixteenth";
+  /** settings.lensFlare (0) */
+  flare?: number;
   /** the frame's size [px] (1920×1080; 1280×720) */
   width?: number;
   height?: number;
@@ -387,6 +398,22 @@ export interface DirectorOptions {
   filmDir?: string;
   log?(text: string): void;
 }
+
+/** a promo film's settings, its rate known (`game`'s measured) */
+type PromoSet = Omit<Required<PromoOptions>, "fps"> & { fps: number };
+
+/** the settings a promo film holds (PV6), as the page has them: the asked ones checked against these each second */
+const promoSettings = (P: PromoSet) => ({
+  pixelRatio: P.pixelRatio,
+  earthPipeline: "raster",
+  earthRasterShading: P.shading,
+  realtimeSubsampling: P.subsampling,
+  dynamicResolution: false,
+  lensFlare: P.flare,
+  hdr: P.hdr ? "on" : "off",
+});
+
+const ffmpegBin = () => Bun.which("ffmpeg") ?? (Bun.file("/opt/homebrew/bin/ffmpeg").size ? "/opt/homebrew/bin/ffmpeg" : null);
 
 const now = () => performance.now() / 1000;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -431,7 +458,15 @@ export class Director {
   private film: { dir: string; frames: { file: string; t: number }[]; off: () => void } | null = null;
   /** the promo film (PV0): its options, frames so far, its clock's origin, the data waited for, the actions due on its clock */
   private promo: {
-    o: Required<PromoOptions>;
+    o: PromoSet;
+    /** the rate asked (`game`: measured — `measured` says how) */
+    asked: number | "game";
+    measured: { frames: number; s: number; fps: number } | null;
+    /** PV6: the settings read back in the page at each second of the film, and what had drifted from the asked (put back, said) */
+    seen: { t: number; canvas: number[]; scale: number | null; hdr: boolean; s: Record<string, unknown> }[];
+    drift: { t: number; what: string }[];
+    /** the HDR10 film streamed to ffmpeg (null: an SDR film) — its file, its frames' brightest pixel and mean [cd/m²] */
+    hdr: { file: string; ff: ReturnType<typeof Bun.spawn>; peak: number; maxNits: number; fallNits: number; frames: number } | null;
     frames: number;
     base: number;
     dataWaits: { frame: number; s: number; why: string[]; gaveUp: boolean; tiles?: string[]; skipped?: boolean }[];
@@ -1099,8 +1134,14 @@ export class Director {
     const dir = this.o.filmDir;
     const cdp = this.page.cdp;
     if (!dir || !cdp || this.film) return;
-    const P: Required<PromoOptions> = {
-      fps: o.fps ?? 24,
+    const asked = o.fps ?? 24;
+    const P: PromoSet = {
+      fps: asked === "game" ? 24 : asked,
+      hdr: o.hdr ?? false,
+      pixelRatio: o.pixelRatio ?? 1,
+      subsampling: o.subsampling ?? "auto",
+      shading: o.shading ?? "every",
+      flare: o.flare ?? 0,
       width: o.width ?? 1920,
       height: o.height ?? 1080,
       // (Sam: « avec toutes les données chargées » — a frame waits a minute for a tile still on its way, a shot's first two: the 20 s first
@@ -1117,12 +1158,14 @@ export class Director {
     mkdirSync(join(dir, "frames"), { recursive: true });
     // (the frame's size exactly, at one device pixel a CSS pixel — the canvas its own size, the image not scaled)
     await cdp.send("Emulation.setDeviceMetricsOverride", { width: P.width, height: P.height, deviceScaleFactor: 1, mobile: false });
+    // (PV6: the render settings asked — tests/e2e/lib/promo-settings.ts —, the page's own kept to be given back by stop())
+    const want = promoSettings(P);
     await this.page.js(`(() => {
-      const s = __bh.settings;
-      window.__filmPromo = { pixelRatio: s.pixelRatio, earthPipeline: s.earthPipeline, earthRasterShading: s.earthRasterShading,
-        dynamicResolution: s.dynamicResolution, showFps: s.showFps, motionBlur: s.motionBlur, camBlend: s.camBlend, camBlendTime: s.camBlendTime };
-      Object.assign(s, { pixelRatio: 1, earthPipeline: "raster", earthRasterShading: "every", dynamicResolution: false, showFps: false,
-        motionBlur: ${P.shutter}, camBlend: "cut", camBlendTime: 0.05 });
+      const s = __bh.settings, want = ${JSON.stringify(want)};
+      const keep = { showFps: s.showFps, motionBlur: s.motionBlur, camBlend: s.camBlend, camBlendTime: s.camBlendTime };
+      for (const k of Object.keys(want)) keep[k] = s[k];
+      window.__filmPromo = keep;
+      Object.assign(s, want, { showFps: false, motionBlur: ${P.shutter}, camBlend: "cut", camBlendTime: 0.05 });
       __bh.forceScale?.(${P.scale});
       ${PROMO_TREE_MOTION_OFF ? "if (__bh.renderer.sceneryRaster) __bh.renderer.sceneryRaster.motionOn = false;" : ""}
       document.body.classList.add("hide-ui");
@@ -1138,6 +1181,11 @@ export class Director {
       __bh.refresh(); __bh.film.start({ fps: ${P.fps}, shutter: ${P.shutter}, audio: ${P.audio} }); return true; })()`);
     this.promo = {
       o: P,
+      asked,
+      measured: null,
+      seen: [],
+      drift: [],
+      hdr: null,
       frames: 0,
       base: now(),
       dataWaits: [],
@@ -1148,8 +1196,137 @@ export class Director {
       craftFirst: [],
     };
     this.film = { dir, frames: [], off: () => {} };
+    // (PV6 — PROMO_FPS=game: measured at the first roll, the first shot set — roll(), measureGame —; HDR10's encoder started then too:
+    // its rate the film's)
+    if (P.hdr && asked !== "game") await this.startHdr(P);
     this.say(
-      `🎬 promo film → ${dir}: ${P.width}×${P.height} at ${P.fps} i/s, raster ×${P.scale}, every pixel, shutter ${P.shutter * 360}°`,
+      `🎬 promo film → ${dir}: ${P.width}×${P.height} ${P.hdr ? "HDR10" : "SDR"} at ${asked === "game" ? "the game's rate (measured at the first shot)" : `${P.fps} i/s`}, pixel ratio ${P.pixelRatio}, raster ×${P.scale}, shading ${P.shading}, subsampling ${P.subsampling}, lens flare ${P.flare}, shutter ${P.shutter * 360}°`,
+    );
+    await this.checkRender();
+  }
+
+  /**
+   * PV6 — PROMO_FPS=game: the game's own rate at these settings, over the film's first shot — its cut made, its data waited for when
+   * the film waits —: frames drawn back to back over the scene as it stands, as the game's loop draws them (rAF: the display's rate at
+   * most), timed over 2 s after a few to settle; then the film at it (each frame one 1/fps s step, played at that rate). Said, kept in
+   * cuts.json (`render.measured`). Measured at the film's start first, its tiles still coming: 8 i/s on kerr-mini, 3 Dec 2026.
+   */
+  private async measureGame() {
+    const P = this.promo!;
+    await this.tick();
+    await this.animate(false);
+    if (P.o.shotDataS > 0) await this.waitData(P.o.shotDataS);
+    const c0 = await this.page.js<number>(`__bh.film.converge(6)`);
+    let t1 = now();
+    while ((await this.page.js<number>(`__bh.renderer.completedFrames`)) < c0 + 6 && now() - t1 < 30) await sleep(10);
+    const n = 48;
+    const c1 = await this.page.js<number>(`__bh.film.converge(${n})`);
+    t1 = now();
+    let done = c1;
+    while (done < c1 + n && now() - t1 < 2) {
+      await sleep(10);
+      done = await this.page.js<number>(`__bh.renderer.completedFrames`);
+    }
+    const s = now() - t1;
+    const k = done - c1;
+    if (k < 3) throw new Error(`PROMO_FPS=game: ${k} frames drawn in ${s.toFixed(1)} s — the game's rate not measured`);
+    P.o.fps = Math.min(60, Math.max(5, Math.round(k / s)));
+    P.measured = { frames: k, s: Math.round(s * 1000) / 1000, fps: P.o.fps };
+    await this.page.js(`__bh.film.start({ fps: ${P.o.fps}, shutter: ${P.o.shutter}, audio: ${P.o.audio} })`);
+    this.say(`🎬 the game's rate at these settings: ${k} frames in ${s.toFixed(2)} s → the film at ${P.o.fps} i/s`);
+    if (P.o.hdr && !P.hdr) await this.startHdr(P.o);
+  }
+
+  /** PV6 — HDR10: each frame's extended-range image streamed to ffmpeg (x265 Main 10, PQ, BT.2020), its bound the display's own:
+   *  hdrPeak × SDR white. */
+  private async startHdr(P: PromoSet) {
+    const dir = this.o.filmDir!;
+    const ff = ffmpegBin();
+    if (!ff) throw new Error("PROMO_HDR=1: no ffmpeg here to encode the HDR10 film");
+    const peak = Math.round((await this.page.js<number>(`Math.max(1, __bh.settings.hdrPeak)`)) * SDR_WHITE_NITS);
+    const file = join(dir, "film-hdr-video.mp4");
+    const proc = Bun.spawn(
+      [
+        ff,
+        "-y",
+        "-loglevel",
+        "error",
+        "-f",
+        "rawvideo",
+        "-pix_fmt",
+        "rgb48le",
+        "-s",
+        `${P.width}x${P.height}`,
+        "-r",
+        String(P.fps),
+        "-i",
+        "-",
+        "-vf",
+        "scale=out_color_matrix=bt2020:out_range=tv:flags=accurate_rnd+full_chroma_int,format=yuv420p10le",
+        "-c:v",
+        "libx265",
+        "-preset",
+        "medium",
+        "-crf",
+        String(Math.max(P.crf, 12)),
+        "-tag:v",
+        "hvc1",
+        "-x265-params",
+        `log-level=error:${x265Hdr10Params(peak)}`,
+        "-color_primaries",
+        "bt2020",
+        "-color_trc",
+        "smpte2084",
+        "-colorspace",
+        "bt2020nc",
+        "-color_range",
+        "tv",
+        "-movflags",
+        "+faststart",
+        file,
+      ],
+      { stdin: "pipe", stdout: "ignore", stderr: "pipe" },
+    );
+    this.promo!.hdr = { file, ff: proc, peak, maxNits: 0, fallNits: 0, frames: 0 };
+  }
+
+  /** The promo film's images a second (PV6: `game`'s measured once the film started; 24 before). */
+  get fps(): number {
+    return this.promo?.o.fps ?? this.lastFps;
+  }
+  /** the last promo film's rate, kept once it stopped (a test's checks after `stop()`: its frames are `SECONDS * D.fps`) */
+  private lastFps = 24;
+
+  /**
+   * PV6 — the asked settings checked in the page (Sam: « fiabilisons » — a film said to be at 1080p, every pixel shaded, must be): the
+   * settings, the canvas's size (the film's × its pixel ratio, once a frame drew), the render scale; what drifted put back and said,
+   * kept in cuts.json (`render.drift`).
+   */
+  private async checkRender() {
+    const P = this.promo;
+    if (!P) return;
+    const want = promoSettings(P.o);
+    const t = Math.round((P.frames / P.o.fps) * 100) / 100;
+    const got = await this.page.js<{ s: Record<string, unknown>; canvas: number[]; scale: number | null; hdr: boolean }>(`(() => {
+      const s = __bh.settings, c = document.getElementById("view"), want = ${JSON.stringify(want)}, out = {};
+      for (const k of Object.keys(want)) out[k] = s[k];
+      return { s: out, canvas: [c.width, c.height], scale: __bh.renderer.live ? Math.round((__bh.renderer.live.width / Math.max(c.width, 1)) * 1000) / 1000 : null,
+        hdr: !!__bh.renderer.hdr }; })()`);
+    P.seen.push({ t, ...got });
+    const bad: string[] = [];
+    for (const [k, v] of Object.entries(want)) if (got.s[k] !== v) bad.push(`${k} ${JSON.stringify(got.s[k])} ≠ ${JSON.stringify(v)}`);
+    const cw = Math.round(P.o.width * P.o.pixelRatio),
+      ch = Math.round(P.o.height * P.o.pixelRatio);
+    // (the canvas resized at the next frame drawn: checked once one was)
+    if (P.frames > 0 && (got.canvas[0] !== cw || got.canvas[1] !== ch)) bad.push(`canvas ${got.canvas.join("×")} ≠ ${cw}×${ch}`);
+    // (the live target at the raster's scale of the canvas — the temporal upsampling's or the display's to the canvas)
+    if (P.frames > 0 && got.scale !== null && Math.abs(got.scale - P.o.scale) > 0.01) bad.push(`render scale ${got.scale} ≠ ${P.o.scale}`);
+    if (P.frames > 0 && got.hdr !== P.o.hdr) bad.push(`HDR output ${got.hdr} ≠ ${P.o.hdr}`);
+    if (!bad.length) return;
+    for (const what of bad) P.drift.push({ t, what });
+    this.say(`🎬 ⚠ ${t} s: the film's settings drifted — ${bad.join("; ")} — put back`);
+    await this.page.js(
+      `(() => { Object.assign(__bh.settings, ${JSON.stringify(want)}); __bh.forceScale?.(${P.o.scale}); __bh.refresh(); return 1; })()`,
     );
   }
 
@@ -1278,6 +1455,22 @@ export class Director {
       while ((await this.page.js<number>(`__bh.renderer.completedFrames`)) < c0 + 2 && now() - t1 < 30) await sleep(15);
       shot = await cdp.send<{ data: string }>("Page.captureScreenshot", { format: "png", fromSurface: true });
     }
+    // (PV6 — HDR10: the same frame's extended-range image, read back by parts, streamed to the encoder)
+    if (P.hdr) {
+      const h = await this.page.js<{ bytes: number; maxNits: number; meanNits: number }>(`__bh.film.hdrFrame(${P.o.width}, ${P.o.height})`);
+      const parts: Buffer[] = [];
+      for (let at = 0; at < h.bytes; at += 4 << 20)
+        parts.push(Buffer.from(await this.page.js<string>(`__bh.film.hdrPart(${at})`), "base64"));
+      const buf = Buffer.concat(parts);
+      if (buf.length !== P.o.width * P.o.height * 6)
+        throw new Error(`frame ${P.frames + 1}: HDR10 frame of ${buf.length} bytes, not ${P.o.width}×${P.o.height}×6`);
+      const sink = P.hdr.ff.stdin as import("bun").FileSink;
+      sink.write(buf);
+      await sink.flush();
+      P.hdr.frames++;
+      P.hdr.maxNits = Math.max(P.hdr.maxNits, h.maxNits);
+      P.hdr.fallNits = Math.max(P.hdr.fallNits, h.meanNits);
+    }
     P.frames++;
     P.renderMs.push(Math.round((now() - t0) * 1000));
     const file = join(this.film.dir, "frames", `${String(P.frames).padStart(5, "0")}.png`);
@@ -1289,7 +1482,10 @@ export class Director {
   async roll(seconds: number, each?: (t: number) => Promise<void> | void) {
     const P = this.promo;
     if (!P) throw new Error("roll(): no promo film started (recordPromo)");
-    const n = Math.round(seconds * P.o.fps);
+    // (PV6 — PROMO_FPS=game: the rate measured over the first shot, before the first frame; a roll of one frame — the tests' own
+    // `roll(1 / D.fps)` loops — still one at least)
+    if (P.asked === "game" && !P.measured) await this.measureGame();
+    const n = Math.max(P.asked === "game" ? 1 : 0, Math.round(seconds * P.o.fps));
     const t0 = now();
     let diagOn = "";
     for (let k = 0; k < n; k++) {
@@ -1307,6 +1503,8 @@ export class Director {
       }
       await each?.(t);
       await this.frame();
+      // (PV6: the settings asked checked each second of the film)
+      if (P.frames % P.o.fps === 0 || P.frames === 1) await this.checkRender();
       if (P.frames % P.o.fps === 0)
         this.say(
           `🎬 ${(P.frames / P.o.fps).toFixed(0)} s filmed (${P.frames} frames, ${((now() - t0) / (k + 1)).toFixed(2)} s a frame) · ${this.current?.label ?? "—"}`,
@@ -1392,6 +1590,7 @@ export class Director {
   private async stopPromo(): Promise<string | null> {
     const P = this.promo!;
     const F = this.film;
+    this.lastFps = P.o.fps;
     this.promo = null;
     this.film = null;
     this.pending = [];
@@ -1425,15 +1624,44 @@ export class Director {
         __bh.forceScale?.(null); document.body.classList.remove("hide-ui", "film-clean", "film-cockpit"); __bh.refresh(); return true; })()`)
       .catch(() => {});
     await this.page.cdp?.send("Emulation.clearDeviceMetricsOverride").catch(() => {});
+    // (PV6 — the HDR10 stream closed, its encoder waited for)
+    let hdrOut: string | null = null;
+    let hdrErr: string | null = null;
+    if (P.hdr) {
+      const sink = P.hdr.ff.stdin as import("bun").FileSink;
+      await sink.end();
+      const code = await P.hdr.ff.exited;
+      const err = await new Response(P.hdr.ff.stderr as ReadableStream).text();
+      if (code !== 0 || !P.hdr.frames) hdrErr = `ffmpeg ${code}: ${err.slice(0, 300)}`;
+      else hdrOut = P.hdr.file;
+    }
     if (!F) return null;
     const ms = [...P.renderMs].sort((a, b) => a - b);
+    const render = {
+      asked: { ...promoSettings(P.o), scale: P.o.scale, fps: P.asked, width: P.o.width, height: P.o.height, shutter: P.o.shutter },
+      fps: P.o.fps,
+      measured: P.measured,
+      drift: P.drift,
+      seen: P.seen,
+      hdr: P.hdr
+        ? {
+            peakNits: P.hdr.peak,
+            maxNits: Math.round(P.hdr.maxNits),
+            fallNits: Math.round(P.hdr.fallNits),
+            frames: P.hdr.frames,
+            error: hdrErr,
+          }
+        : null,
+    };
     writeFileSync(
       join(F.dir, "cuts.json"),
-      `${JSON.stringify({ fps: P.o.fps, size: [P.o.width, P.o.height], frames: P.frames, cuts: this.cuts, dataWaits: P.dataWaits, blackRetries: P.blackRetries, craftFirst: P.craftFirst, audio, renderMs: { median: ms[ms.length >> 1] ?? null, p95: ms[Math.floor(ms.length * 0.95)] ?? null, max: ms.at(-1) ?? null } }, null, 1)}\n`,
+      `${JSON.stringify({ fps: P.o.fps, size: [P.o.width, P.o.height], frames: P.frames, render, cuts: this.cuts, dataWaits: P.dataWaits, blackRetries: P.blackRetries, craftFirst: P.craftFirst, audio, renderMs: { median: ms[ms.length >> 1] ?? null, p95: ms[Math.floor(ms.length * 0.95)] ?? null, max: ms.at(-1) ?? null } }, null, 1)}\n`,
     );
+    if (hdrErr) this.say(`🎬 ⚠ the HDR10 film failed: ${hdrErr}`);
     if (P.frames < 2) return null;
-    const out = join(F.dir, "film.mp4");
-    const ff = Bun.which("ffmpeg") ?? (Bun.file("/opt/homebrew/bin/ffmpeg").size ? "/opt/homebrew/bin/ffmpeg" : null);
+    // (an HDR film: its frames' PNGs are the canvas as the page's capture gives it — clipped at SDR white —: an SDR preview, said so)
+    const out = join(F.dir, P.hdr ? "film-sdr-apercu.mp4" : "film.mp4");
+    const ff = ffmpegBin();
     if (!ff) {
       this.say(`🎬 ${P.frames} frames kept (no ffmpeg here): ${F.dir}/frames`);
       return null;
@@ -1472,6 +1700,33 @@ export class Director {
     this.say(
       `🎬 promo film: ${out} (${P.frames} frames, ${(P.frames / P.o.fps).toFixed(1)} s at ${P.o.fps} i/s; a frame ${ms[ms.length >> 1]} ms median)`,
     );
-    return out;
+    if (!hdrOut) return P.hdr ? null : out;
+    // (the HDR10 film with its sound: the video copied, the WAV in AAC)
+    const hdrFilm = join(F.dir, "film-hdr.mp4");
+    const m = Bun.spawnSync([
+      ff,
+      "-y",
+      "-loglevel",
+      "error",
+      "-i",
+      hdrOut,
+      ...(wav ? ["-i", wav, "-map", "0:v", "-map", "1:a", "-c:a", "aac", "-b:a", "256k", "-shortest"] : []),
+      "-c:v",
+      "copy",
+      "-tag:v",
+      "hvc1",
+      "-movflags",
+      "+faststart",
+      hdrFilm,
+    ]);
+    if (m.exitCode !== 0) {
+      this.say(`🎬 ffmpeg (HDR10 + sound) failed: ${m.stderr.toString().slice(0, 300)}`);
+      return null;
+    }
+    rmSync(hdrOut, { force: true });
+    this.say(
+      `🎬 HDR10 film: ${hdrFilm} (HEVC Main 10, PQ, BT.2020; brightest ${Math.round(P.hdr!.maxNits)} cd/m² of ${P.hdr!.peak}, brightest frame's mean ${Math.round(P.hdr!.fallNits)})`,
+    );
+    return hdrFilm;
   }
 }

@@ -3,6 +3,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { App, E2E, stopServer } from "./lib/app";
 import { Director, type Shot } from "./lib/director";
+import { promoDir, promoLabel, promoRender } from "./lib/promo-settings";
 
 // The combat clip (docs/PLAN-VIDEOS-PROMO.md PV4-1 — Sam, 2 Dec 2026: « des super mouvements caméra cinématiques, qui mettent en scène la
 // vitesse, […] les vues cockpit, les instruments cockpit, les missiles (vue missiles), les explosions, […] les dogfights »): an F-35 off
@@ -26,9 +27,9 @@ import { Director, type Shot } from "./lib/director";
 // Duration: ~8 min (kerr-mini).
 
 const SECONDS = Number(process.env.PROMO_S ?? 34);
-const FULL = process.env.PROMO_FULL === "1";
-const SIZE = FULL ? { width: 1920, height: 1080, scale: 1 } : { width: 1280, height: 720, scale: 0.5 };
-const DIR = process.env.E2E_SHOTS ?? "remote-results/promo-combat";
+const R = promoRender();
+const SIZE = { width: R.width, height: R.height, scale: R.scale };
+const DIR = promoDir("combat");
 mkdirSync(DIR, { recursive: true });
 /** the F-35's start: south of Toulon over the sea, heading east-north-east along the coast, the evening sun behind it */
 const AT = { lat: 43.0, lon: 5.92, alt: 2500, hdg: 70, speed: 240 };
@@ -74,7 +75,7 @@ describe.skipIf(!E2E)("the combat clip — an F-35's missile on a bandit off Tou
   });
 
   test(`${SECONDS} s of combat: the hunt, the missile's view, the burst`, async () => {
-    await app.scenario(`Vidéo promo · PV4-1 · combat F-35 au large de Toulon, ${SECONDS} s en ${SIZE.height}p24, raster ×${SIZE.scale}`);
+    await app.scenario(`Vidéo promo · PV4-1 · combat F-35 au large de Toulon, ${SECONDS} s en ${promoLabel(R)}`);
     app.steps(["la mission", "le film image par image", "le son", "le bilan"]);
 
     await app.step("la mission");
@@ -96,7 +97,7 @@ describe.skipIf(!E2E)("the combat clip — an F-35's missile on a bandit off Tou
 
     await app.step("le film image par image");
     const D = new Director(app, { filmDir: DIR, log: (t) => console.log(`  ${t}`) });
-    await D.recordPromo({ fps: 24, ...SIZE });
+    await D.recordPromo({ ...R });
     await D.program([
       {
         kind: "track",
@@ -267,7 +268,7 @@ describe.skipIf(!E2E)("the combat clip — an F-35's missile on a bandit off Tou
           hold: 99,
           label: "the missile's last seconds, on its axis",
         });
-      } else if (phase === "terminal" && !besideCut && victim !== null && e.alive.includes(victim) && mslD - vc / 24 < 30) {
+      } else if (phase === "terminal" && !besideCut && victim !== null && e.alive.includes(victim) && mslD - vc / D.fps < 30) {
         // (the frame before the hit: the eye 5 m behind the missile would be inside the bandit's airframe next frame — run 9 on the
         // mini, frame 443, a screen of its wing's « NO STEP » —: the burst seen from beside the bandit instead)
         besideCut = true;
@@ -333,11 +334,11 @@ describe.skipIf(!E2E)("the combat clip — an F-35's missile on a bandit off Tou
         `  t ${t} s · ${c.alt?.toFixed(0)} m · ${c.gs?.toFixed(0)} m/s · lock ${e.lock ?? "—"} · ${e.shoot ? "SHOOT" : "—"} · bandits ${e.alive.length}${e.msl ? ` · missile ${e.msl.id} at ${e.msl.d?.toFixed(0)} m` : ""} · ${phase} · smoke ${c.smoke ? `${c.smoke[0]} seg, ${c.smoke[1]} white, ${c.smoke[2]} black` : "—"}${c.wreckTrails.length ? ` · wreck ${c.wreckTrails.join(" ")}` : ""}${c.lost ? ` · LOST: ${c.lost}` : ""}`,
       );
     });
-    for (const [i, f] of [0.1, 0.25, 0.45, 0.6, 0.75, 0.9].map((x) => [x, Math.max(1, Math.round(x * SECONDS * 24))] as const))
+    for (const [i, f] of [0.1, 0.25, 0.45, 0.6, 0.75, 0.9].map((x) => [x, Math.max(1, Math.round(x * SECONDS * D.fps))] as const))
       writeFileSync(join(DIR, `frame-${i}.png`), readFileSync(join(DIR, "frames", `${String(f).padStart(5, "0")}.png`)));
     // (the key moments: the HUD's red cue just before the trigger, the burst, the wreck a second and a half after)
     const key = (name: string, t: number) => {
-      const f = Math.min(SECONDS * 24, Math.max(1, Math.round(t * 24)));
+      const f = Math.min(SECONDS * D.fps, Math.max(1, Math.round(t * D.fps)));
       writeFileSync(join(DIR, `${name}.png`), readFileSync(join(DIR, "frames", `${String(f).padStart(5, "0")}.png`)));
     };
     if (firedAt >= 0) key("key-shoot-cue", firedAt - 0.2);
@@ -346,20 +347,22 @@ describe.skipIf(!E2E)("the combat clip — an F-35's missile on a bandit off Tou
       key("key-wreck", goneAt + 1.5);
     }
     writeFileSync(join(DIR, "marks.json"), `${JSON.stringify(marks, null, 1)}\n`);
-    await app.stepDone(`${SECONDS * 24} images · ${marks.map((m) => `${m.t.toFixed(1)} s ${m.what}`).join(" · ")}`);
+    await app.stepDone(`${SECONDS * D.fps} images · ${marks.map((m) => `${m.t.toFixed(1)} s ${m.what}`).join(" · ")}`);
 
     await app.step("le son");
     if (TRAIL_PROBE) writeFileSync(join(DIR, "trail-probe.json"), JSON.stringify(trailProbe));
     const film = await D.stop();
     const cuts = JSON.parse(readFileSync(join(DIR, "cuts.json"), "utf8"));
+    // (PV6: the render settings asked held the whole film — none drifted)
+    expect(cuts.render.drift).toEqual([]);
     console.log(`  cuts.json: frames ${cuts.frames}, a frame ${JSON.stringify(cuts.renderMs)} ms, sound ${JSON.stringify(cuts.audio)}`);
-    expect(cuts.audio?.frames).toBe(SECONDS * 24);
+    expect(cuts.audio?.frames).toBe(SECONDS * D.fps);
     expect(cuts.audio.rmsDb).toBeGreaterThan(-45);
     expect(cuts.audio.peakDb).toBeLessThan(0.1);
     await app.stepDone(`RMS ${cuts.audio.rmsDb.toFixed(1)} dBFS · crête ${cuts.audio.peakDb.toFixed(1)} dBFS`);
 
     await app.step("le bilan");
-    expect(cuts.frames).toBe(SECONDS * 24);
+    expect(cuts.frames).toBe(SECONDS * D.fps);
     for (const c of checks) {
       expect(c.lost).toBeNull();
       expect(c.animate).toBe(true);

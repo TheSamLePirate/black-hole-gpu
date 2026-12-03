@@ -3,6 +3,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { App, E2E, stopServer } from "./lib/app";
 import { Director } from "./lib/director";
+import { promoDir, promoLabel, promoRender } from "./lib/promo-settings";
 
 // The cockpit clip (docs/PLAN-VIDEOS-PROMO.md PV4-5 — Sam, 2 Dec 2026: « les vues cockpit, les instruments cockpit »): an F-35A off Toulon
 // at a July evening's golden hour, a wingman on its right, two frigates 7 km ahead (the fight « fregates », W7b) — the lead one locked;
@@ -19,9 +20,9 @@ import { Director } from "./lib/director";
 // Duration: ~8 min (kerr-mini).
 
 const SECONDS = Number(process.env.PROMO_S ?? 32);
-const FULL = process.env.PROMO_FULL === "1";
-const SIZE = FULL ? { width: 1920, height: 1080, scale: 1 } : { width: 1280, height: 720, scale: 0.5 };
-const DIR = process.env.E2E_SHOTS ?? "remote-results/promo-cockpit";
+const R = promoRender();
+const SIZE = { width: R.width, height: R.height, scale: R.scale };
+const DIR = promoDir("cockpit");
 mkdirSync(DIR, { recursive: true });
 const FIRE_S = 22.5;
 
@@ -37,7 +38,7 @@ describe.skipIf(!E2E)("the cockpit clip — an F-35's HUD, PCD and helmet off To
   });
 
   test(`${SECONDS} s in the cockpit: the canopy, the EOTS, the map, the wingman, the HUD, a JSM`, async () => {
-    await app.scenario(`Vidéo promo · PV4-5 · cockpit et instruments F-35, frégates au large de Toulon, ${SECONDS} s en ${SIZE.height}p24`);
+    await app.scenario(`Vidéo promo · PV4-5 · cockpit et instruments F-35, frégates au large de Toulon, ${SECONDS} s en ${promoLabel(R)}`);
     app.steps(["la frégate verrouillée", "le film image par image", "le son", "le bilan"]);
 
     await app.step("la frégate verrouillée");
@@ -78,7 +79,7 @@ describe.skipIf(!E2E)("the cockpit clip — an F-35's HUD, PCD and helmet off To
 
     await app.step("le film image par image");
     const D = new Director(app, { filmDir: DIR, log: (t) => console.log(`  ${t}`) });
-    await D.recordPromo({ fps: 24, ...SIZE });
+    await D.recordPromo({ ...R });
     await D.program([
       { kind: "cockpit", yaw: [-55, -4], pitch: [3, -4], fov: [80, 66], hold: 5, label: "the canopy at dusk, the head to the HUD" },
       // (the panoramic display's left half — the EOTS — from the seat: 14° left, 30° down, war-eots's look; the lens pushed in)
@@ -132,21 +133,23 @@ describe.skipIf(!E2E)("the cockpit clip — an F-35's HUD, PCD and helmet off To
       checks.push({ t, ...c });
       console.log(`  t ${t} s · lock ${c.lock ?? "—"} · EOTS ${c.eots} frames · missiles ${c.msl}${c.lost ? ` · LOST: ${c.lost}` : ""}`);
     });
-    for (const [i, f] of [0.08, 0.25, 0.4, 0.55, 0.68, 0.78, 0.92].map((x) => [x, Math.max(1, Math.round(x * SECONDS * 24))] as const))
+    for (const [i, f] of [0.08, 0.25, 0.4, 0.55, 0.68, 0.78, 0.92].map((x) => [x, Math.max(1, Math.round(x * SECONDS * D.fps))] as const))
       writeFileSync(join(DIR, `frame-${i}.png`), readFileSync(join(DIR, "frames", `${String(f).padStart(5, "0")}.png`)));
-    await app.stepDone(`${SECONDS * 24} images`);
+    await app.stepDone(`${SECONDS * D.fps} images`);
 
     await app.step("le son");
     const film = await D.stop();
     const cuts = JSON.parse(readFileSync(join(DIR, "cuts.json"), "utf8"));
+    // (PV6: the render settings asked held the whole film — none drifted)
+    expect(cuts.render.drift).toEqual([]);
     console.log(`  cuts.json: frames ${cuts.frames}, a frame ${JSON.stringify(cuts.renderMs)} ms, sound ${JSON.stringify(cuts.audio)}`);
-    expect(cuts.audio?.frames).toBe(SECONDS * 24);
+    expect(cuts.audio?.frames).toBe(SECONDS * D.fps);
     expect(cuts.audio.rmsDb).toBeGreaterThan(-45);
     expect(cuts.audio.peakDb).toBeLessThan(0.1);
     await app.stepDone(`RMS ${cuts.audio.rmsDb.toFixed(1)} dBFS · crête ${cuts.audio.peakDb.toFixed(1)} dBFS`);
 
     await app.step("le bilan");
-    expect(cuts.frames).toBe(SECONDS * 24);
+    expect(cuts.frames).toBe(SECONDS * D.fps);
     for (const c of checks) {
       expect(c.lost).toBeNull();
       expect(c.animate).toBe(true);

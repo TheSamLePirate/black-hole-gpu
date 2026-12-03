@@ -317,9 +317,13 @@ page** — a unit test, faster, for autopilot logic.
 | `TARS_LIVE=1` (+ `OPENROUTER_API_KEY` in `.env`), `TARS_MODEL`, `TARS_LONG=1` | the live-model TARS tests (paid: only when asked) |
 | `DEEPGRAM_API_KEY` in `.env` | `tars-ear.e2e.test.ts` (the microphone through Deepgram) runs |
 | `DEMOS=landing,circuit` | `school-demos.e2e.test.ts` runs only those demonstrations (default: all 18) |
-| `E2E_SHOTS=<dir>`, `NET_SHOTS=<dir>` | where `school-demos` (its views, `summary.json`, a stall's `<id>-STALL.json`) and `net-wing-fight` write their pictures (default under `remote-results/`) |
+| `E2E_SHOTS=<dir>`, `NET_SHOTS=<dir>` | where `school-demos` (its views, `summary.json`, a stall's `<id>-STALL.json`) and `net-wing-fight` write their pictures (default under `remote-results/`); a promo film's folder (a dashboard run's own) |
+| `E2E_RECORD=1` (`E2E_RECORD_DIR=<dir>`, `E2E_RECORD_BOOT=1`) | **any e2e filmed** in real time (PLAN-VIDEOS-PROMO PV6, `lib/page-film.ts`): each page an `App` boots, by DevTools' screencast, from its first image (`E2E_RECORD_BOOT=1`: its boot too), encoded once Chrome closed → `remote-results/recordings/<file>/film.mp4`, `film.json`, `film-still-1…8.jpg` — [VIDEOS-PROMO.md](VIDEOS-PROMO.md) |
+| `PROMO_RES`, `PROMO_HDR`, `PROMO_PIXEL_RATIO`, `PROMO_SUBSAMPLING`, `PROMO_SHADING`, `PROMO_SCALE`, `PROMO_FPS`, `PROMO_FLARE`, `PROMO_S`, `PROMO_WAIT`, `PROMO_FULL` | a film's render settings (the promo films', and an `E2E_RECORD` film's when given), checked against the values offered (`lib/promo-settings.ts`) — [VIDEOS-PROMO.md](VIDEOS-PROMO.md) §2 |
 
-On the mini these go inline in the command (§3, *A test's own variables go inline*).
+On the mini these go inline in the command (§3, *A test's own variables go inline*). `bun run e2e --remote` carries `UPDATE`, `RATCHET`,
+`SHOT`, `HUD_BOXES`, `TARS_*`, `E2E_CDP_TIMEOUT`, `E2E_RECORD` and `PROMO_*` from its own environment to the mini's command (since
+3 Dec 2026: before, none reached it — the dashboard's `UPDATE=1` on the mini was a no-op).
 
 ### Every test is recorded
 
@@ -541,6 +545,12 @@ be filmed by a `Director` with the game's own cameras:
   same way (docs/FLIGHTLAB.md, `--realtime`, `--no-cinema`).
 - First user: `war-fleet.e2e.test.ts`.
 
+**Promo films and any e2e filmed** ([VIDEOS-PROMO.md](VIDEOS-PROMO.md), PLAN-VIDEOS-PROMO PV6, 3 Dec 2026): the promo films
+(`promo-*.e2e.test.ts`) are filmed frame by frame by the director's promo mode (`recordPromo`), with the render settings `PROMO_*`
+(resolution, HDR10, pixel ratio, subsampling, raster shading, scale in motion, a forced rate or the game's measured one, lens flare)
+applied and checked each second (`cuts.json › render`); any other e2e is filmed in real time with `E2E_RECORD=1`. Both are launched
+from the dashboard's **Promo films** view (§8).
+
 ## 5. Exploring the page without writing a test
 
 The automation handle is documented in [BH-API.md](BH-API.md). To see it live:
@@ -661,6 +671,7 @@ command line. The page is for people, the commands are for agents.
 | **History** | every run on disk: the dashboard's (`remote-results/dash/<id>/`), the remote runner's jobs, the `--each` summaries, the flight-lab campaigns (their `report.html`); filters; a run's page: failures with their error blocks, per-file table, every test, its pictures, the log (search, errors only), **Run again** / **Rerun the failed files** |
 | **Test report** (a test's *Report ▸*, in a run or live) | **the machine's heat during the test** (its summary's `thermal`: the pressure's samples by level — a warning when it ran under Moderate or worse —, the GPU clock min, median and max and its share of the maximum, the hottest GPU and CPU, the GPU's power) and, while the machine's history still holds it (~6 h), its charts with the test marked; what it tests (its file's words, the catalogue), how long it took against its estimate (the median of its past runs), its frame rate (median, p5, min, and the chart), samples, moments, errors; **commanded against flown**: the assistants' corridors with the optimum and the flown track (each point in or out), the entry's commanded bank against the flown one, the approach's aimed slope against the flown one, the line against the runway's axis, the guidance's predicted miss, the docking's axis; the approach, rollout and docking charts; the hub's card each time it changed (its figures and their warning colours); the quality measures (q_…: loads, α swings, bank reversals, throttle chatter, time in the corridors, propellant, Δv); every telemetry chart; the events (filtered by kind); the pictures; the raw files. Charts: hover for every series' value, the crosshair follows on every chart of the same time axis, **drag across any chart (or the timeline) to zoom them all**, double-click for the whole flight, each series' min, max and last value in the legend, ⤢ enlarges. Also: **the timeline** (status, autopilot, hold, assisted, the hub's card and step, the entry's phase and profile, docking, warp, sphere of influence as coloured bands), **where it went** (the ground track, the height), **the machine** (frame rates, GPU time, worst loop, render scale, heap), and **every channel**: all ≈ 200 figures recorded, searchable by group, presets (attitude, air, controls, autopilot, entry, approach, orbit, machine, sound), each charted alone or up to six overlaid |
 | **Flight lab** | every scenario of `scripts/flightlab.ts` (by family and tags, its estimate, its last verdicts — each a link to its report), flown **here, on the mini, or both** (dealt in two by estimated time: `--shard 1/2` here, `2/2` there), retries, the time limit; the campaigns **in flight now** on either Mac: the scenario, its progress, the latest sample (status, height, speed, autopilot, the hub's card live), its events, and its controls — pause, resume, skip, abort, a note, a picture now, page code evaluated; every campaign on disk (here and brought back from the mini) and each scenario's report |
+| **Promo films** (🎬) | any e2e made a film ([VIDEOS-PROMO.md](VIDEOS-PROMO.md)): a promo film frame by frame, any other in real time (`E2E_RECORD=1`); every render setting as buttons (only the values offered: the server checks them, `promoEnvChecked`), its length, here or kerr-mini; **▶ Film it**, or **+ Add as a version** several and **▶ Film the N versions** one after the other; every film made (the dashboard's, the mini's jobs, by hand): its settings asked and held, its videos played in the page (`/files/` serves ranges), its stills, its numbers. API: `GET /api/promo` (the films, the choices), `GET /api/promo/films` |
 | **Captures** | every picture the runs left (`remote-results/`, `flight-results/`, the live page's), by run, in a lightbox (← →, Esc) |
 | **Live page · __bh** | the app booted in this Mac's test Chrome (it takes the lock like any e2e): its picture streamed (DevTools screencast, ~30 fps); clicks, wheel and keys sent to it as real input (click the picture, then type; Esc twice to leave); a scene picker; screenshots kept in `remote-results/dash/shots/`; a REPL on the page (`let`, `await`, the last value back as JSON), `__bh` paths completed (Tab), history (↑↓), snippets; the page's console |
 | **__bh API** | docs/BH-API.md, searchable, entry by entry: *Try the example* / *Inspect* send it to the live page's REPL |

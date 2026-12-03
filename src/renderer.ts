@@ -14089,6 +14089,8 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
     t: Target,
     bits: 8 | 16,
     shown = false,
+    // (PV6 — the promo films' HDR10: the display's extended-range mapping, as the HDR canvas receives it, at the canvas's size)
+    hdr?: { width: number; height: number },
   ): Promise<{ data: Uint8Array; width: number; height: number }> {
     if (bits === 8) {
       await this.export8Compile.start();
@@ -14103,8 +14105,8 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
     // off — each frame's own pass sets it again —, and an export left it off, the next frame dropping the upsampling's history)
     const taauWas = t.taau?.on;
     const u = shown && t === this.live && t.taau?.on ? t.taau : null;
-    const w = u ? u.w : t.width;
-    const h = u ? u.h : t.height;
+    const w = hdr ? hdr.width : u ? u.w : t.width;
+    const h = hdr ? hdr.height : u ? u.h : t.height;
     const tex = this.device.createTexture({
       size: [w, h],
       format,
@@ -14112,7 +14114,7 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
     });
     const enc = this.device.createCommandEncoder();
     this.writeResolve(t, s);
-    this.writeDisplay(s, t, w, h, false, bits === 8);
+    this.writeDisplay(s, t, w, h, false, bits === 8, !!hdr && bits === 16);
     this.encodePost(enc, t, s);
     if (u) u.on = true;
     this.encodeDisplay(enc, t, pipeline, tex.createView());
@@ -14158,6 +14160,19 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
     ctx.putImageData(new ImageData(new Uint8ClampedArray(px.buffer as ArrayBuffer, px.byteOffset, w * h * 4), w, h), 0, 0);
     this.exportWords?.(ctx, w, h);
     return canvas;
+  }
+
+  /** PLAN-VIDEOS-PROMO PV6 — the live image as the HDR canvas shows it: the display's extended-range mapping (hdrMap to hdrPeak, the
+   *  extended sRGB curve: 1 = SDR white), its temporal upsampling's where it ran, at the canvas's size, rgba16float (4 halves a pixel,
+   *  no dithering, none of the page's 2D overlays). Read between two frames; the HDR10 film's (src/hdr10.ts hdr10Frame). */
+  async exportHDR(s: Settings, width: number, height: number): Promise<{ data: Uint16Array; width: number; height: number }> {
+    const t = this.exportTarget();
+    const out = await this.renderDisplayed(s, t, 16, true, { width, height });
+    return {
+      data: new Uint16Array(out.data.buffer, out.data.byteOffset, out.width * out.height * 4),
+      width: out.width,
+      height: out.height,
+    };
   }
 
   /** 16 bits per channel, tone-mapped sRGB PNG (no dithering). */

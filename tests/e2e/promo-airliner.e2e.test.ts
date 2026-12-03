@@ -3,6 +3,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { App, E2E, stopServer } from "./lib/app";
 import { Director, type Shot } from "./lib/director";
+import { promoDir, promoLabel, promoRender } from "./lib/promo-settings";
 
 // The airliner clip (docs/PLAN-VIDEOS-PROMO.md PV4-6b — the plan's « A320 en courte finale »; Sam, 2 Dec 2026: « les atterrissages »):
 // an A320 landing at Nice over the Baie des Anges at a July evening's golden hour, its own FMGC flying the ILS (`ilsStart` → `a320App`).
@@ -18,11 +19,10 @@ import { Director, type Shot } from "./lib/director";
 // Done when: down on the runway on film, nothing lost or paused, no data given up, the sound as long as the film. Duration: ~10 min
 // (kerr-mini).
 
-const FULL = process.env.PROMO_FULL === "1";
-const SIZE = FULL ? { width: 1920, height: 1080, scale: 1 } : { width: 1280, height: 720, scale: 0.5 };
-const DIR = process.env.E2E_SHOTS ?? "remote-results/promo-airliner";
+const R = promoRender();
+const SIZE = { width: R.width, height: R.height, scale: R.scale };
+const DIR = promoDir("airliner");
 mkdirSync(DIR, { recursive: true });
-const FPS = 24;
 const FIELD = "LFMN";
 /** where the film begins: this far from the threshold on the final [m] */
 const START_M = 2100;
@@ -39,7 +39,7 @@ describe.skipIf(!E2E)("the airliner clip — an A320 landing at Nice", () => {
   });
 
   test("the final over the bay, the touch, the rollout", async () => {
-    await app.scenario(`Vidéo promo · PV4-6b · A320 en courte finale à Nice, ${SIZE.height}p24, raster ×${SIZE.scale}`);
+    await app.scenario(`Vidéo promo · PV4-6b · A320 en courte finale à Nice, ${promoLabel(R)}`);
     app.steps(["l'A320 placé, l'approche engagée", "l'approche jouée jusqu'à 2 km", "le film image par image", "le son et le bilan"]);
 
     await app.step("l'A320 placé, l'approche engagée");
@@ -111,7 +111,7 @@ describe.skipIf(!E2E)("the airliner clip — an A320 landing at Nice", () => {
 
     await app.step("le film image par image");
     const D = new Director(app, { filmDir: DIR, log: (t) => console.log(`  ${t}`) });
-    await D.recordPromo({ fps: FPS, ...SIZE });
+    await D.recordPromo({ ...R });
     // (the camera on the grass beside the touchdown zone: 420 m past the threshold, 95 m left of the axis)
     const Dg = Math.PI / 180;
     const h = thr.hdg * Dg;
@@ -158,9 +158,9 @@ describe.skipIf(!E2E)("the airliner clip — an A320 landing at Nice", () => {
     };
     // (a minute at most — the touch some 30 s on, the rollout after it)
     let film = 0;
-    for (let n = 0; n < 60 * FPS; n++) {
+    for (let n = 0; n < 60 * D.fps; n++) {
       let stop = false;
-      await D.roll(1 / FPS, async (t) => {
+      await D.roll(1 / D.fps, async (t) => {
         film = t;
         const e = await app.js<{ ground: boolean; gs: number | null }>(
           `(() => ({ ground: !!__bh.camera.a320FmgcIn?.onGround, gs: __bh.camera.geoNow()?.gs ?? null }))()`,
@@ -194,7 +194,7 @@ describe.skipIf(!E2E)("the airliner clip — an A320 landing at Nice", () => {
             label: "the rollout",
           });
         } else if (phase === "track" && t - touchAt > 12) stop = true;
-        if (Math.round(t * FPS) % FPS === 0) {
+        if (Math.round(t * D.fps) % D.fps === 0) {
           const c = await app.js<{ lost: string | null; animate: boolean; alt: number | null }>(
             `(() => ({ lost: document.querySelector(".craft-lost")?.textContent ?? null, animate: !!__bh.settings.animate, alt: __bh.camera.geoNow()?.alt ?? null }))()`,
           );
@@ -212,6 +212,8 @@ describe.skipIf(!E2E)("the airliner clip — an A320 landing at Nice", () => {
     await app.step("le son et le bilan");
     const out = await D.stop();
     const cuts = JSON.parse(readFileSync(join(DIR, "cuts.json"), "utf8"));
+    // (PV6: the render settings asked held the whole film — none drifted)
+    expect(cuts.render.drift).toEqual([]);
     console.log(`  cuts.json: frames ${cuts.frames}, a frame ${JSON.stringify(cuts.renderMs)} ms, sound ${JSON.stringify(cuts.audio)}`);
     expect(cuts.audio?.frames).toBe(cuts.frames);
     expect(cuts.audio.rmsDb).toBeGreaterThan(-45);
@@ -223,6 +225,6 @@ describe.skipIf(!E2E)("the airliner clip — an A320 landing at Nice", () => {
     expect(touchAt).toBeGreaterThan(0);
     expect(cuts.dataWaits.filter((w: { gaveUp: boolean }) => w.gaveUp)).toEqual([]);
     expect(out).toBeTruthy();
-    await app.stepDone(`${out} · ${(cuts.frames / FPS).toFixed(1)} s · ${cuts.renderMs.median} ms une image`);
+    await app.stepDone(`${out} · ${(cuts.frames / cuts.fps).toFixed(1)} s · ${cuts.renderMs.median} ms une image`);
   }, 2_400_000);
 });
