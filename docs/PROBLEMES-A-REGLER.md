@@ -212,7 +212,7 @@ réalisateur attend donc 60 s, puis 3 s à chaque image, sans que la scène soit
 ## ~~Missile : sa traînée et la lueur de son moteur se décalent de son corps au fil du vol~~ (relevé le 2 décembre 2026, e2e `promo-combat`, kerr-mini) — réglé le 3 décembre 2026 (`src/contrails.ts`, `controller/computer.ts`)
 
 - **Cause (sonde du 3 décembre, `PROMO_TRAIL_PROBE=1`)** : la tête de la traînée et le corps du missile, ramenés tous deux dans le
-  repère de la caméra, s'écartaient de 0,02 m à 0,57 m, et cet écart croissait avec la distance entre le missile et l'avion piloté
+  repère de la caméra, s'écartaient de 0,02 m à 0,66 m, et cet écart croissait avec la distance entre le missile et l'avion piloté
   (~0,18 m par km). Les traînées sont placées par rapport à l'avion piloté : `contrails.view` projette `p − x` sur les axes de l'avion
   pris dans le repère de la scène (`fr.fromLocal`). Or ce repère, autour d'un trou de ver représenté, est étiré le long de sa normale :
   `fromLocal` n'est pas orthogonal (de l'ordre de 1,8·10⁻⁴). Un produit scalaire contre ces axes tordait donc le vecteur, d'autant plus
@@ -222,7 +222,7 @@ réalisateur attend donc 60 s, puis 3 s à chaque image, sans que la scène soit
   le rejeu (`main.ts`) aussi. La vue spectateur (`shipFromView`) pose l'avion piloté par `earthView` des deux côtés, dans la même
   chaîne que le corps.
 - **Vérifié** : sonde, run `promo-combat` sur kerr-mini du 3 décembre, 107 images de la vue missile, avion de 0,16 à 3,6 km : écart
-  tête − corps **0,00 m** à chaque image (contre 0,57 m avant). La flamme de la tuyère revient avec : c'est la tête de la même traînée
+  tête − corps **0,00 m** à chaque image (contre 0,66 m avant). La flamme de la tuyère revient avec : c'est la tête de la même traînée
   (type 3, la plus claire près de la tuyère), qui filait ailleurs.
 
   ![Avant / après : en haut, images 290 et 333 avant (traînée à côté, tuyère vide) ; au milieu, les mêmes après ; en bas, la tuyère à l'image 333, avant et après](progress/videos-promo/pv4-missile-trainee-alignee-2026-12-03.jpg)
