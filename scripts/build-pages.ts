@@ -30,6 +30,7 @@ await $`bun build ./src/system/ktx-worker.ts --outfile _site/ktx-worker.js --min
 await $`bun build ./src/system/earth-surface-worker.ts --outfile _site/earth-surface-worker.js --minify --target browser`;
 await $`bun build ./src/system/terrain-mesh-worker.ts --outfile _site/terrain-mesh-worker.js --minify --target browser`;
 await $`bun build ./src/system/tile-decode-worker.ts --outfile _site/tile-decode-worker.js --minify --target browser`;
+await $`bun build ./src/system/lux-cog-worker.ts --outfile _site/lux-cog-worker.js --minify --target browser`;
 // (J9: the near trees' geometry fetched and checked off the page's thread — src/vegetation/tree-asset-load.ts)
 await $`bun build ./src/vegetation/tree-asset-worker.ts --outfile _site/tree-asset-worker.js --minify --target browser`;
 await $`bun build ./src/system/wgsl-specialise-worker.ts --outfile _site/wgsl-specialise-worker.js --minify --target browser`;

@@ -563,9 +563,61 @@ export function luxHlodIfd(z: number): number {
   return Math.max(4, Math.min(6, 17 - z));
 }
 
-/** Sample Luxembourg 2024 surface (MNS) for HLOD overground over a Web Mercator tile (z 11–13). */
+/** Dedicated worker client for browser HLOD COG decoding (keeps 23–90 ms LZW + projection off the main thread). */
+let cogWorker: Worker | null = null;
+let cogWorkerBroken = false;
+let cogReqId = 0;
+const cogPending = new Map<number, (v: Float32Array | null) => void>();
+
+function getCogWorker(): Worker | null {
+  if (cogWorkerBroken || typeof Worker === "undefined" || typeof location === "undefined" || !/^https?:/.test(location.protocol)) {
+    return null;
+  }
+  if (!cogWorker) {
+    try {
+      cogWorker = new Worker(new URL("lux-cog-worker.js", location.href), { type: "module" });
+      cogWorker.onmessage = (ev: MessageEvent<{ id: number; grid: Float32Array | null }>) => {
+        const resolve = cogPending.get(ev.data.id);
+        if (resolve) {
+          cogPending.delete(ev.data.id);
+          resolve(ev.data.grid);
+        }
+      };
+      cogWorker.onerror = () => {
+        cogWorkerBroken = true;
+        cogWorker?.terminate();
+        cogWorker = null;
+        for (const r of cogPending.values()) r(null);
+        cogPending.clear();
+      };
+    } catch {
+      cogWorkerBroken = true;
+      return null;
+    }
+  }
+  return cogWorker;
+}
+
+/** Sample Luxembourg 2024 surface (MNS) for HLOD overground over a Web Mercator tile (z 11–13); runs in lux-cog-worker.js in browser. */
 export async function luxSurfaceTile(z: number, x: number, y: number, n: number, signal?: AbortSignal): Promise<Float32Array | null> {
-  return luxMnsCog.sampleWebMercator(z, x, y, n, luxHlodIfd(z), signal);
+  if (signal?.aborted) return null;
+  const w = getCogWorker();
+  if (!w) return luxMnsCog.sampleWebMercator(z, x, y, n, luxHlodIfd(z), signal);
+  const id = ++cogReqId;
+  return new Promise<Float32Array | null>((resolve) => {
+    const onAbort = () => {
+      if (cogPending.delete(id)) {
+        w.postMessage({ id, kind: "abort" });
+        resolve(null);
+      }
+    };
+    if (signal) signal.addEventListener("abort", onAbort, { once: true });
+    cogPending.set(id, (grid) => {
+      if (signal) signal.removeEventListener("abort", onAbort);
+      resolve(grid);
+    });
+    w.postMessage({ id, kind: "surface", z, x, y, n });
+  });
 }
 
 /** Sample Luxembourg 2024 canopy height (MNS - MNT) over a Web Mercator tile (z 14 blocks: IFD 2 = 2 m near, IFD 3 = 4 m far). */
