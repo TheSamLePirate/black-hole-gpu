@@ -400,6 +400,17 @@ const PROMO_SHUTTER = process.env.PROMO_SHUTTER !== undefined ? Number(process.e
 /** PROMO_TREE_MOTION=0 (a diagnosis, 3 Dec 2026): the swaying crowns' own motion not written (scenery-raster motionOn) — the history reprojects
  *  them by the camera and the depth, as their trunks */
 const PROMO_TREE_MOTION_OFF = process.env.PROMO_TREE_MOTION === "0";
+/** PROMO_DIAG (a diagnosis, 3 Dec 2026 — PROBLEMES « Toulon-Hyères : copies en chevrons »): passes left out over windows of the film's
+ *  time, `from-to:what` joined by commas — what: `mb` (the motion blur), `taa` (the native temporal history), `taau` (the temporal
+ *  upsampling) —, e.g. PROMO_DIAG=27-28.5:mb,28.5-30:taa,30-31.5:taau */
+const PROMO_DIAG = (process.env.PROMO_DIAG ?? "")
+  .split(",")
+  .filter(Boolean)
+  .map((e) => {
+    const [span, what] = e.split(":");
+    const [from, to] = (span ?? "").split("-").map(Number);
+    return { from: from!, to: to!, what: what ?? "" };
+  });
 
 /** The look and lens a « look » shot set, given back — the field the page had, the look free, its target — before any other view. */
 const UNLOOK = `if (window.__filmLook) { const vc = __bh.camera.viewController(); vc.setLookAt(false); __bh.camera.setFov(window.__filmLook.fov);
@@ -1280,9 +1291,21 @@ export class Director {
     if (!P) throw new Error("roll(): no promo film started (recordPromo)");
     const n = Math.round(seconds * P.o.fps);
     const t0 = now();
+    let diagOn = "";
     for (let k = 0; k < n; k++) {
       await this.tick();
-      await each?.(P.frames / P.o.fps);
+      // (PROMO_DIAG: the passes left out over its windows of the film's time — said at each change)
+      const t = P.frames / P.o.fps;
+      const want = PROMO_DIAG.filter((d) => t >= d.from && t < d.to).map((d) => d.what);
+      const key = want.join("+");
+      if (key !== diagOn) {
+        diagOn = key;
+        await this.page.js(`(() => { const s = __bh.settings, r = __bh.renderer, w = ${JSON.stringify(want)};
+          s.motionBlur = w.includes("mb") ? 0 : ${P.o.shutter}; s.temporalReprojection = !w.includes("taa"); r.taauOn = !w.includes("taau");
+          return 1; })()`);
+        this.say(`🔬 ${t.toFixed(2)} s: ${key || "every pass"}`);
+      }
+      await each?.(t);
       await this.frame();
       if (P.frames % P.o.fps === 0)
         this.say(

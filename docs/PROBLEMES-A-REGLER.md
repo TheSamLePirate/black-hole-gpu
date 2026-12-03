@@ -209,7 +209,7 @@ tout du long. Elle cache presque le jet tant qu'il est loin. Rien de tel aux run
   d'OpenFreeMap garde la sienne ; un texel de bâtiment collé à un pont perd la sienne (20 à 40 m de côté, vus de loin). Coût du
   décodage non mesuré.
 
-## Toulon-Hyères : ~~des arbres flottent au-dessus du sol~~, suivis de copies en chevrons, vus d'une caméra fixe au bord de la piste (relevé le 2 décembre 2026, e2e `promo-runway` run 4, ce Mac) — le flottement réglé le 3 décembre, les copies ouvertes
+## Toulon-Hyères : ~~des arbres flottent au-dessus du sol~~, ~~suivis de copies en chevrons~~, vus d'une caméra fixe au bord de la piste (relevé le 2 décembre 2026, e2e `promo-runway` run 4, ce Mac) — le flottement et les copies réglés le 3 décembre ; un contour pâle reste en début de plan
 
 ![Bord de la piste 05 de LFTH, caméra fixe au sol : houppiers en losange au-dessus du sol, deux ou trois copies en chevrons à leur gauche](progress/videos-promo/pv4-hyeres-arbres-flottants.jpg)
 
@@ -227,6 +227,22 @@ tout du long. Elle cache presque le jet tant qu'il est loin. Rien de tel aux run
     `remote-results/local-runway-mo0`) les montre encore : ce n'est pas la cause. Le film sans flou de bougé (`PROMO_SHUTTER=0`) s'est
     arrêté sur un autre défaut (« F-35B: the gear collapsed », la variante restée B) et ne tranche pas. Prochaine étape : le même plan
     avec l'historique temporel coupé, puis avec `converge(n)`.
+  - **(2) réglé le 3 décembre (après-midi).** Diagnostic (`PROMO_DIAG`, kerr-mini `20261203-135839`) : le flou de bougé, l'historique
+    natif et la remontée ×0,5 coupés tour à tour puis ensemble, les copies restent — aucun historique temporel n'en est la cause.
+    **Cause** : `resolve` (`post.wgsl`) garde deux images la dernière couleur d'un pixel marqué raster (le sol sous l'horizon que `shade`
+    ne trouve pas toujours — `docs/progress/HORIZON-FLICKER.md`). Un houppier qui quitte un pixel de ciel y laissait sa marque : le
+    pixel gardait le houppier deux images de plus, une copie par image de déplacement. `shadeMark` (`trace.wgsl`) n'ôtait que les
+    marques « laissées » (`RASTER_STALE`), et ne tournait qu'à une cadence d'ombrage > 1 — les films ombrent chaque pixel.
+    **Correctif** : `shadeMark` ôte aussi une marque ombrée d'une image passée là où la visibilité de cette image ne couvre rien (et
+    son estampille : le pixel reconstruit comme du ciel) ; il tourne à toute cadence (`renderer.ts`). La règle de l'horizon reste là où
+    le raster couvre le pixel. **Preuve** (kerr-mini, même commande, 720p ×0,5) : avant `20261203-020758`, après `20261203-141220`
+    (réussi) — les chevrons sombres ont disparu (images 744, 760, 790). **Reste** : un contour pâle et translucide autour du houppier
+    le plus rapide dans les premières images d'un plan (image 720, zoom ci-dessous) ; coût de la passe `shadeMark` à la cadence 1 non
+    mesuré.
+
+  ![Image 744 avant (copies en chevrons) et après (arbres nets)](progress/videos-promo/pv4-hyeres-arbres-sans-copies-2026-12-03.jpg)
+
+  ![Zoom : avant, chevrons sombres ; après, un contour pâle en début de plan](progress/videos-promo/pv4-hyeres-houppiers-zoom-2026-12-03.jpg)
 
   ![Plan de toucher, image 744 : arbres posés, mais houppiers en copies pendant le panoramique](progress/videos-promo/pv4-hyeres-arbres-copies-2026-12-03.jpg)
 

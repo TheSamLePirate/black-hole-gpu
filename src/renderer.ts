@@ -7659,7 +7659,9 @@ export class Renderer {
     // (the Earth's leftovers' kernel: none on another world's raster — bodyLite takes every pixel)
     const shade =
       !quality && hint && this.rasterPrimaryOn && !this.rasterShadeLate && !this.bodyRasterNow ? this.traceVariant("shade") : null;
-    const mark = shade && this.rasterRate > 1 ? this.traceVariant("shadeMark") : null;
+    // (at every rate since 3 Dec 2026: at 1 its only work the marks of an earlier frame where the raster covers nothing now taken off — a
+    // crown's copies in a pan, resolve's two frames' keep — PROBLEMES « Toulon-Hyères : copies en chevrons »; cost not measured)
+    const mark = shade ? this.traceVariant("shadeMark") : null;
     if (shade && hint && (this.rasterRate === 1 || mark)) {
       // (the frame's pattern's block — trace.wgsl rasterPixel: 2 × 1, 2 × 2, 4 × 2, 4 × 4 —: a thread a block)
       const bw = this.rasterRate >= 8 ? 4 : this.rasterRate > 1 ? 2 : 1;
