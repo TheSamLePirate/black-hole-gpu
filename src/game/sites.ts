@@ -224,6 +224,14 @@ export function setWorldRunways(frames: RunwayFrame[]) {
 }
 /** EARTH_RUNWAYS' revision (setWorldRunways): the near lists rebuilt after it */
 let runwaysRev = 0;
+/** (3 Dec 2026) the world runways' levels' revision: bumped when one moved (world/runways3d.ts, measured again as the relief came) —
+ *  a near scene graded its trees and buildings by the level it had when asked: Toulon-Hyères's trees left ~14 m in the air, over a
+ *  runway first measured on the coarse relief (14.6 m) then on the fine one (0.5 m), promo-runway runs 4–5. The scene's key keeps it. */
+let levelsRev = 0;
+export const runwayLevelsRev = () => levelsRev;
+export function runwayLevelsMoved() {
+  levelsRev++;
+}
 // (the runways a graded point can be near — those within their cut and NEAR_CELL of a cell's centre —, the list rebuilt when a
 // point is asked more than NEAR_CELL / 2 from it on any axis or the runways change: the relief's samples ask runwayGrade
 // hundreds of times a frame about one place, ~60 % of the relief's time spent on the far runways' tests — T8c)

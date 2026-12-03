@@ -131,6 +131,43 @@ export function waterMask(
   return m;
 }
 
+/**
+ * (3 Dec 2026 — PROBLEMES « Viaduc de Millau : une bande de taches sombres ») A vector tile's bridges' decks drawn into a 256²
+ * coverage, each widened by a texel on each side: the far levels' overground (earth-tiles.ts I6, the IGN's surface less its ground — the
+ * top of each texel's samples) holds a deck where it stands, a wall of relief from the valley floor up to it; cleared there
+ * (water-flatten.ts clearOverBridges). Its `transportation` lines with `brunnel` "bridge" (ferries and aerialways aside), their class's
+ * width and BRIDGE_SIDES_M of parapets; null when the tile has none.
+ */
+export function bridgeMask(
+  raw: ArrayBuffer | Uint8Array,
+  mpp: number,
+  sub: { k: number; x: number; y: number } = { k: 0, x: 0, y: 0 },
+): Float32Array | null {
+  const roads = new VectorTile(new PbfReader(raw instanceof Uint8Array ? raw : new Uint8Array(raw))).layers.transportation;
+  if (!roads) return null;
+  const m = new Float32Array(TILE * TILE);
+  const k = (TILE * 2 ** sub.k) / roads.extent;
+  const ox = sub.x * TILE,
+    oy = sub.y * TILE;
+  let any = false;
+  for (let f = 0; f < roads.length; f++) {
+    const ft = roads.feature(f);
+    if (ft.type !== 2 || ft.properties.brunnel !== "bridge") continue;
+    const cls = String(ft.properties.class ?? "");
+    if (cls === "ferry" || cls === "aerialway") continue;
+    const w =
+      roadWidth(cls === "transit" ? "rail" : cls.replace("_construction", ""), String(ft.properties.subclass ?? "")) + BRIDGE_SIDES_M;
+    // (a texel more each side: the deck's surface in any texel it touches — the overground the top of a texel's samples)
+    const half = Math.max(w / mpp / 2, 0.5) + 1;
+    for (const line of ft.loadGeometry()) {
+      const pts = line.map((p) => [p.x * k - ox, p.y * k - oy] as [number, number]);
+      for (let i = 1; i < pts.length; i++) stroke(m, pts[i - 1]!, pts[i]!, half, 1);
+      any = true;
+    }
+  }
+  return any ? m : null;
+}
+
 /** a segment drawn into the coverage: each texel within half + 1 of it, its cover by the distance × share, the greater kept — or, `cut`,
  *  taken out of it (a deck over the water: the coverage scaled by what the deck leaves) */
 function stroke(m: Float32Array, a: [number, number], b: [number, number], half: number, share: number, cut = false) {

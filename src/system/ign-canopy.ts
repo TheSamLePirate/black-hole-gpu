@@ -11,7 +11,7 @@
 // tree's foot sunk FOREST_SINK under it holds it), beyond it both at half that; only the blocks the forest's disc touches,
 // the nearest first. 1.25 MB a near block, 0.31 MB a far one: ~20 MB for a high scene's 4.75 km, measured at Saint-Lô.
 
-import { IGN_LIDAR, IGN_RGEALTI, ignHeightUrl, ORTHO_BOX, RateGate } from "./earth-tiles";
+import { IGN_LIDAR, IGN_RGEALTI, ignHeightUrl, lidarYields, ORTHO_BOX, RateGate } from "./earth-tiles";
 import { SWISSTOPO } from "./national";
 import { inLuxembourg } from "./national-borders";
 
@@ -25,6 +25,21 @@ export const GROUND_N = 256;
 export const CANOPY_NEAR = 2000;
 /** a block's ground holes past this share: RGE ALTI fetched to fill them (fewer: the global relief under them) */
 const HOLES = 0.02;
+/** a ground block whose LiDAR jumps more than this between two neighbouring samples [m] (6–12 m apart: steeper than ~70°) is checked
+ *  against RGE ALTI — a structure left in the survey's terrain: the Pont de Normandie's south pylon at 107 m and its deck at
+ *  110–133 m over its banks, 48 m over the Seine, where RGE ALTI has 5.5 m and the river (3 Dec 2026) */
+export const LIDAR_SPIKE_M = 30;
+/** whether a ground grid (n a side, NaN none) has a jump past LIDAR_SPIKE_M between two neighbouring samples */
+export function lidarSpiky(g: Float32Array, n: number): boolean {
+  for (let j = 0; j < n; j++)
+    for (let i = 0; i < n; i++) {
+      const v = g[j * n + i]!;
+      if (Number.isNaN(v)) continue;
+      if (i + 1 < n && Math.abs(g[j * n + i + 1]! - v) > LIDAR_SPIKE_M) return true;
+      if (j + 1 < n && Math.abs(g[(j + 1) * n + i]! - v) > LIDAR_SPIKE_M) return true;
+    }
+  return false;
+}
 /** the canopy's code: 0.2 m a step, NODATA where the survey has none */
 const STEP = 0.2;
 const NODATA = 255;
@@ -181,7 +196,10 @@ export class IgnLand implements SurveyLand {
     this.canopyBlocks.set(key, mnh && { n: cn, v: codeCanopy(mnh) });
     this.lastX = Number.NaN;
     if (!ground) return;
-    // (the ground: the LiDAR's terrain, RGE ALTI in its holes — earth-tiles' rule, its no-data and coastal junk dropped)
+    // (the ground: the LiDAR's terrain, RGE ALTI in its holes — earth-tiles' rule, its no-data and coastal junk dropped; a block
+    // with a spike — a bridge's pylon or deck left in the LiDAR's terrain — checked against RGE ALTI, which is taken wherever the
+    // two part by more than LIDAR_TRUST_M (earth-tiles' lidarYields): the Pont de Normandie's south pylon stood on its own 107 m,
+    // its legs gone, its mast hung in the air — Sam, 3 Dec 2026: « le pylône gauche flotte dans les airs »)
     const clean = (v: Float32Array | null) => {
       if (!v) return null;
       let any = false;
@@ -195,10 +213,11 @@ export class IgnLand implements SurveyLand {
     let g = clean(lidar);
     let holes = 0;
     if (g) for (const h of g) if (Number.isNaN(h)) holes++;
-    if (!g || holes > HOLES * g.length) {
+    const spiky = !!g && lidarSpiky(g, gn);
+    if (!g || holes > HOLES * g.length || spiky) {
       const r = clean(await this.grid(IGN_RGEALTI, x, y, gn));
       if (!g) g = r;
-      else if (r) for (let i = 0; i < g.length; i++) if (Number.isNaN(g[i]!)) g[i] = r[i]!;
+      else if (r) for (let i = 0; i < g.length; i++) if (spiky ? lidarYields(g[i]!, r[i]!) : Number.isNaN(g[i]!)) g[i] = r[i]!;
     }
     this.groundBlocks.set(key, g && { n: gn, v: g });
   }

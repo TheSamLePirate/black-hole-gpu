@@ -3,6 +3,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { App, E2E, stopServer } from "./lib/app";
 import { Director, type Shot } from "./lib/director";
+import { promoDir, promoLabel, promoRender } from "./lib/promo-settings";
 
 // The mission editor's clip (docs/PLAN-VIDEOS-PROMO.md PV4-8b — Sam, 2 Dec 2026: « aussi, des missions en vidéo (ya des missions et un
 // éditeur de missions) »): the editor on screen (PLAN-GUERRE-AAA W11 — the interface filmed, `D.ui(true)`) with the template « Frappe sur
@@ -20,9 +21,9 @@ import { Director, type Shot } from "./lib/director";
 // released and a unit of the column destroyed on film; nothing lost or paused, no data given up, the sound as long as the film.
 // Duration: ~10 min (kerr-mini).
 
-const FULL = process.env.PROMO_FULL === "1";
-const SIZE = FULL ? { width: 1920, height: 1080, scale: 1 } : { width: 1280, height: 720, scale: 0.5 };
-const DIR = process.env.E2E_SHOTS ?? "remote-results/promo-editor";
+const R = promoRender();
+const SIZE = { width: R.width, height: R.height, scale: R.scale };
+const DIR = promoDir("editor");
 mkdirSync(DIR, { recursive: true });
 const FPS = 24;
 const E = `__bh.flight.missions.editor`;
@@ -58,7 +59,7 @@ describe.skipIf(!E2E)("the mission editor's clip — a mission laid out, preview
 
   test("the editor, its preview, « Simuler », the war autopilot's strike — on film", async () => {
     await app.scenario(
-      `Vidéo promo · PV4-8b · l'éditeur de missions filmé, ${SIZE.height}p24, raster ×${SIZE.scale} · carte → aperçu → objectifs → Simuler → frappe`,
+      `Vidéo promo · PV4-8b · l'éditeur de missions filmé, ${promoLabel(R)} · carte → aperçu → objectifs → Simuler → frappe`,
     );
     app.steps(["l'éditeur ouvert", "1 · la carte et l'aperçu", "2 · Simuler", "3 · la frappe", "4 · le bilan", "le son"]);
 
@@ -83,7 +84,7 @@ describe.skipIf(!E2E)("the mission editor's clip — a mission laid out, preview
 
     await app.step("1 · la carte et l'aperçu");
     const D = new Director(app, { filmDir: DIR, log: (t) => console.log(`  ${t}`) });
-    await D.recordPromo({ fps: FPS, ...SIZE });
+    await D.recordPromo({ ...R });
     const marks: { t: number; what: string }[] = [];
     const checks: { t: number; lost: string | null; animate: boolean }[] = [];
     let film = 0;
@@ -101,13 +102,13 @@ describe.skipIf(!E2E)("the mission editor's clip — a mission laid out, preview
       const end = film + maxS;
       while (film < end - 1e-6) {
         let go = true;
-        await D.roll(1 / FPS, async (t) => {
+        await D.roll(1 / D.fps, async (t) => {
           film = t;
           go = await each(t);
         });
-        film = Math.round((film + 1 / FPS) * FPS) / FPS;
+        film = Math.round((film + 1 / D.fps) * D.fps) / D.fps;
         if (!go) break;
-        if (Math.round(film * FPS) % FPS === 0) {
+        if (Math.round(film * D.fps) % D.fps === 0) {
           const c = await app.js<{ lost: string | null; animate: boolean; alt: number | null }>(
             `(() => { const g = __bh.camera.geoNow(); return { lost: document.querySelector(".craft-lost")?.textContent ?? null, animate: !!__bh.settings.animate, alt: g?.alt ?? null }; })()`,
           );
@@ -249,6 +250,8 @@ describe.skipIf(!E2E)("the mission editor's clip — a mission laid out, preview
     writeFileSync(join(DIR, "marks.json"), `${JSON.stringify(marks, null, 1)}\n`);
     const out = await D.stop();
     const cuts = JSON.parse(readFileSync(join(DIR, "cuts.json"), "utf8"));
+    // (PV6: the render settings asked held the whole film — none drifted)
+    expect(cuts.render.drift).toEqual([]);
     console.log(`  cuts.json: frames ${cuts.frames}, a frame ${JSON.stringify(cuts.renderMs)} ms, sound ${JSON.stringify(cuts.audio)}`);
     expect(previewT).toBeGreaterThan(300);
     expect(cuts.audio?.frames).toBe(cuts.frames);
@@ -260,6 +263,6 @@ describe.skipIf(!E2E)("the mission editor's clip — a mission laid out, preview
     }
     expect(cuts.dataWaits.filter((w: { gaveUp: boolean }) => w.gaveUp)).toEqual([]);
     expect(out).toBeTruthy();
-    await app.stepDone(`${out} · ${(cuts.frames / FPS).toFixed(1)} s · ${cuts.renderMs.median} ms une image`);
+    await app.stepDone(`${out} · ${(cuts.frames / cuts.fps).toFixed(1)} s · ${cuts.renderMs.median} ms une image`);
   }, 2_400_000);
 });

@@ -506,6 +506,7 @@ const VIEWS: [string, string, string][] = [
   ["overview", "◉", "Overview"],
   ["monitor", "◎", "Monitor"],
   ["run", "▶", "Run tests"],
+  ["promo", "🎬", "Promo films"],
   ["live", "≋", "Live"],
   ["history", "☰", "History"],
   ["captures", "▣", "Captures"],
@@ -4755,10 +4756,617 @@ function showModal(title: string, content: Node) {
 
 // ------------------------------------------------------------------------------------------- boot
 
+// ------------------------------------------------------------------------------------------- promo films (PV6)
+
+// (PLAN-VIDEOS-PROMO PV6 — Sam, 3 Dec 2026: the promo e2e launched from here « avec toutes les options », several versions to compare
+// the quality: a film picked, each render setting chosen, versions queued — one run each —, every film made shown with its settings
+// as asked and as held, its player, its stills, its numbers)
+interface PromoFilm {
+  file: string;
+  name: string;
+  what: string;
+  seconds: number | null;
+}
+interface PromoOut {
+  key: string;
+  film: string;
+  where: string;
+  at: number;
+  state: string;
+  exit: number | null;
+  run?: string;
+  job?: string;
+  env: Record<string, string>;
+  dir: string | null;
+  videos: { name: string; bytes: number }[];
+  stills: string[];
+  cuts: {
+    fps: number;
+    size: number[];
+    frames: number;
+    renderMs: { median: number | null; p95: number | null; max: number | null };
+    render: {
+      realtime?: boolean;
+      asked?: Record<string, unknown>;
+      measured?: { frames: number; s: number; fps: number } | null;
+      drift?: { t: number; what: string }[];
+      hdr?: { peakNits: number; maxNits: number; fallNits: number; frames: number; error: string | null } | null;
+    } | null;
+    dataGaveUp: number;
+    blackRetries: number;
+  } | null;
+}
+/** each setting: its variable, its label, its choices (value, words) — "" the film's own default */
+const PROMO_OPTS: { key: string; label: string; opts: [string, string][]; hint?: string; def?: string }[] = [
+  {
+    key: "PROMO_RES",
+    label: "Resolution",
+    opts: [
+      ["720", "720p"],
+      ["1080", "1080p"],
+    ],
+  },
+  {
+    key: "PROMO_HDR",
+    label: "HDR",
+    opts: [
+      ["0", "SDR"],
+      ["1", "HDR10 (HEVC 10-bit, PQ)"],
+    ],
+  },
+  {
+    key: "PROMO_PIXEL_RATIO",
+    label: "Pixel ratio",
+    def: "1",
+    opts: [
+      ["0.5", "0.5"],
+      ["0.75", "0.75"],
+      ["1", "1"],
+      ["1.25", "1.25"],
+      ["1.5", "1.5"],
+      ["2", "2"],
+    ],
+    hint: "the canvas's pixels a film pixel — the frame stays its size",
+  },
+  {
+    key: "PROMO_SUBSAMPLING",
+    label: "Realtime subsampling",
+    opts: [
+      ["auto", "auto"],
+      ["1", "1×"],
+      ["2", "2×"],
+      ["3", "3×"],
+      ["4", "4×"],
+      ["6", "6×"],
+      ["8", "8×"],
+    ],
+  },
+  {
+    key: "PROMO_SHADING",
+    label: "Raster shading",
+    opts: [
+      ["every", "every pixel"],
+      ["half", "1 in 2"],
+      ["quarter", "1 in 4"],
+      ["eighth", "1 in 8"],
+      ["sixteenth", "1 in 16"],
+      ["auto", "auto"],
+    ],
+  },
+  {
+    key: "PROMO_SCALE",
+    label: "Raster scale in motion",
+    opts: [
+      ["", "default (720p 50 %, 1080p 100 %)"],
+      ["1", "native"],
+      ["0.833", "83 %"],
+      ["0.75", "75 %"],
+      ["0.667", "67 %"],
+      ["0.5", "50 %"],
+    ],
+  },
+  {
+    key: "PROMO_FPS",
+    label: "Frame rate",
+    opts: [
+      ["24", "24 forced"],
+      ["25", "25"],
+      ["30", "30"],
+      ["50", "50"],
+      ["60", "60"],
+      ["game", "the game's real rate"],
+    ],
+    hint: "« the game's »: measured at these settings before the film, then filmed at it",
+  },
+  {
+    key: "PROMO_FLARE",
+    label: "Lens flare",
+    opts: [
+      ["0", "off (0)"],
+      ["1", "on (0.02)"],
+    ],
+  },
+  {
+    key: "PROMO_WAIT",
+    label: "Scene data",
+    opts: [
+      ["0", "don't wait"],
+      ["1", "all loaded first"],
+    ],
+  },
+];
+const PR = {
+  films: null as PromoFilm[] | null,
+  outs: null as PromoOut[] | null,
+  film: localStorageGet("dash.promo.film") ?? "promo-bridges",
+  set: JSON.parse(localStorageGet("dash.promo.set") ?? "{}") as Record<string, string>,
+  /** a real-time film's settings (any e2e: E2E_RECORD — "" the test's own) */
+  setRt: JSON.parse(localStorageGet("dash.promo.setRt") ?? "{}") as Record<string, string>,
+  filter: "",
+  seconds: "",
+  where: "mini" as "here" | "mini",
+  queue: [] as { film: string; env: Record<string, string>; where: "here" | "mini" }[],
+  /** versions waiting their turn: the next launched once the last one is queued on the mini (its job known) or done here */
+  waiting: [] as { film: string; env: Record<string, string>; where: "here" | "mini" }[],
+  last: null as string | null,
+  loading: false,
+};
+/** a film of any e2e (not promo-*): real time — the screencast, SDR, the test's own time —; a promo film: frame by frame */
+const isRealtime = (film: string) => !film.startsWith("promo-");
+/** the settings a film offers: a real-time one each with « the test's own » first, no HDR (SDR screencast), no data wait, the game's
+ *  cadence first */
+function promoOpts(realtime: boolean): typeof PROMO_OPTS {
+  if (!realtime) return PROMO_OPTS;
+  return PROMO_OPTS.filter((o) => o.key !== "PROMO_HDR" && o.key !== "PROMO_WAIT").map((o) =>
+    o.key === "PROMO_FPS"
+      ? {
+          ...o,
+          opts: [["game", "as the game draws them"], ...o.opts.filter((x) => x[0] !== "game")] as [string, string][],
+          hint: "the frames as they came (hitches kept), or resampled",
+        }
+      : { ...o, def: undefined, opts: [["", "test's own"], ...o.opts.filter((x) => x[0] !== "")] as [string, string][] },
+  );
+}
+const promoEnv = (): Record<string, string> => {
+  const rt = isRealtime(PR.film);
+  const store = rt ? PR.setRt : PR.set;
+  const env: Record<string, string> = rt ? { E2E_RECORD: "1" } : {};
+  for (const o of promoOpts(rt)) {
+    const v = store[o.key] ?? o.def ?? o.opts[0]![0];
+    if (v !== "") env[o.key] = v;
+  }
+  if (!rt && PR.seconds.trim()) env.PROMO_S = PR.seconds.trim();
+  return env;
+};
+const promoWords = (env: Record<string, string>) =>
+  promoOpts(env.E2E_RECORD === "1")
+    .map((o) => {
+      const v = env[o.key] ?? "";
+      return `${o.label.toLowerCase()} ${o.opts.find((x) => x[0] === v)?.[1] ?? (v || "test's own")}`;
+    })
+    .concat(env.PROMO_S ? [`${env.PROMO_S} s`] : [], env.E2E_RECORD === "1" ? ["real time"] : [])
+    .join(" · ");
+async function promoLoad() {
+  if (PR.loading) return;
+  PR.loading = true;
+  try {
+    const [o, f] = await Promise.all([PR.films ? null : api<{ films: PromoFilm[] }>("/api/promo"), api<PromoOut[]>("/api/promo/films")]);
+    if (o) PR.films = o.films;
+    PR.outs = f;
+  } catch (e) {
+    // (the list failing must not leave the page spinning: said, the films still offered)
+    toast(`Promo films: ${String(e)}`, "bad");
+    PR.outs ??= [];
+  } finally {
+    PR.loading = false;
+  }
+}
+async function promoLaunch(v: { film: string; env: Record<string, string>; where: "here" | "mini" }) {
+  const r = await api<Run>("/api/runs", { files: [`${v.film}.e2e.test.ts`], where: v.where, each: false, headless: false, env: v.env });
+  liveOf(r);
+  PR.last = r.id;
+  toast(`Filming on ${r.where}: ${v.film} · ${promoWords(v.env)}`, "ok");
+  return r;
+}
+/** the next waiting version launched once the last is on its way (the mini: queued there; here: ended — one GPU, one film at a time) */
+function promoPump() {
+  if (!PR.waiting.length) return;
+  const last = PR.last ? S.live.get(PR.last)?.run : null;
+  if (last && last.state === "running" && (last.where === "here" || !last.remoteJob)) return;
+  const v = PR.waiting.shift()!;
+  void promoLaunch(v).catch((e) => toast(String(e), "bad"));
+}
+setInterval(() => {
+  promoPump();
+  if (view() === "promo") void promoLoad().then(() => paint(false));
+}, 5000);
+
+function promoPage() {
+  if (!PR.films || !PR.outs) {
+    void promoLoad().then(schedule);
+    return h("div", { class: "page" }, h("div", { class: "empty" }, h("span", { class: "spinner" }), " Loading the promo films…"));
+  }
+  if (!S.files) void load.files().then(schedule);
+  const realtime = isRealtime(PR.film);
+  const store = realtime ? PR.setRt : PR.set;
+  const promoFilm = PR.films.find((f) => f.file === PR.film);
+  const anyFile = S.files?.find((f) => f.name === PR.film);
+  const film = promoFilm ?? {
+    file: PR.film,
+    name: PR.film,
+    what: anyFile?.what ?? anyFile?.comment ?? "",
+    seconds: anyFile?.medianS ? Math.round(anyFile.medianS) : null,
+  };
+  const pickFilm = (file: string) => {
+    PR.film = file;
+    localStorageSet("dash.promo.film", file);
+    paint(false);
+  };
+  const q = PR.filter.toLowerCase();
+  const others = (S.files ?? [])
+    .filter((f) => !f.name.startsWith("promo-") && (!q || `${f.name} ${f.what} ${f.group}`.toLowerCase().includes(q)))
+    .sort((a, b) => a.order - b.order);
+  const seg = (o: (typeof PROMO_OPTS)[number]) =>
+    h(
+      "div",
+      { class: "opt" },
+      h("label", { class: "l" }, o.label),
+      h(
+        "div",
+        { class: "seg", style: { flexWrap: "wrap" } },
+        o.opts.map(([v, words]) =>
+          h(
+            "button",
+            {
+              class: (store[o.key] ?? o.def ?? o.opts[0]![0]) === v ? "on" : "",
+              "data-testid": `promo-${o.key}-${v || "default"}`,
+              onclick: () => {
+                store[o.key] = v;
+                localStorageSet(realtime ? "dash.promo.setRt" : "dash.promo.set", JSON.stringify(store));
+                paint(false);
+              },
+            },
+            words,
+          ),
+        ),
+      ),
+      o.hint ? h("div", { class: "faint", style: { fontSize: "12px" } }, o.hint) : null,
+    );
+  // (the settings read at the click, not at the last paint: a length typed — no repaint on input — was lost, 3 Dec 2026)
+  const version = () => ({ film: film.file, env: promoEnv(), where: PR.where });
+  return h(
+    "div",
+    { class: "page" },
+    h(
+      "div",
+      { class: "head" },
+      h(
+        "div",
+        {},
+        h("h1", {}, "Promo films"),
+        h(
+          "div",
+          { class: "sub" },
+          "Any e2e made a film with the render settings chosen — a promo e2e frame by frame (24 i/s, every frame converged), any other in real time as the game draws it — one run a version, the versions one after the other on the Mac's GPU",
+        ),
+      ),
+    ),
+    h(
+      "div",
+      { class: "picker" },
+      h(
+        "div",
+        { class: "card", style: { padding: "10px" } },
+        h(
+          "div",
+          { class: "group" },
+          h("div", { class: "gh" }, "Promo films · frame by frame", h("span", { class: "faint" }, `${PR.films.length}`)),
+        ),
+        PR.films.map((f) =>
+          h(
+            "div",
+            { class: `file ${f.file === film.file ? "sel" : ""}`, "data-testid": `promo-film-${f.name}`, onclick: () => pickFilm(f.file) },
+            h("input", { type: "radio", checked: f.file === film.file, onclick: (e: Event) => e.stopPropagation() }),
+            h("span", {}),
+            h("span", { class: "n" }, f.name),
+            h("span", { class: "w" }, f.what),
+            h("span", {}),
+            h("span", { class: "s" }, f.seconds ? `${f.seconds} s` : ""),
+          ),
+        ),
+        h(
+          "div",
+          { class: "group", style: { marginTop: "14px" } },
+          h(
+            "div",
+            { class: "gh", style: { cursor: "default" } },
+            "Any e2e · real time",
+            h("span", { class: "faint" }, `${others.length}`),
+            h("span", { class: "grow" }),
+            h("input", {
+              class: "input",
+              id: "pq",
+              placeholder: "Filter: name, theme…",
+              value: PR.filter,
+              style: { width: "220px", textTransform: "none", letterSpacing: 0, fontWeight: 400 },
+              oninput: (e: Event) => {
+                PR.filter = (e.target as HTMLInputElement).value;
+                paint(false);
+                const f = $("#pq") as HTMLInputElement;
+                f.focus();
+                f.setSelectionRange(f.value.length, f.value.length);
+              },
+            }),
+          ),
+        ),
+        h(
+          "div",
+          { style: { maxHeight: "420px", overflow: "auto" } },
+          !S.files
+            ? h("div", { class: "empty" }, h("span", { class: "spinner" }), " Loading the e2e files…")
+            : others.map((f) =>
+                h(
+                  "div",
+                  {
+                    class: `file ${f.name === film.file ? "sel" : ""}`,
+                    "data-testid": `film-any-${f.name}`,
+                    onclick: () => pickFilm(f.name),
+                  },
+                  h("input", { type: "radio", checked: f.name === film.file, onclick: (e: Event) => e.stopPropagation() }),
+                  h("span", {}),
+                  h("span", { class: "n" }, f.name),
+                  h("span", { class: "w" }, f.what || f.comment),
+                  h("span", { class: "badge" }, f.group),
+                  h("span", { class: "s" }, f.medianS ? dur(f.medianS) : "?"),
+                ),
+              ),
+        ),
+      ),
+      h(
+        "div",
+        { class: "card launch" },
+        h("h3", {}, "Settings"),
+        h("div", { class: "total", style: { fontSize: "18px" } }, film.name),
+        h(
+          "div",
+          { class: "faint", style: { fontSize: "12px" } },
+          realtime
+            ? "Real time: the page filmed as the test runs it (DevTools' screencast, SDR) — its waits and loads included; the settings left on « test's own » untouched"
+            : "Frame by frame: each frame one step of the film's clock, drawn, waited for on the GPU, captured lossless",
+        ),
+        promoOpts(realtime).map(seg),
+        h(
+          "div",
+          { class: "opt", style: realtime ? { display: "none" } : {} },
+          h("label", { class: "l" }, "Length"),
+          h("input", {
+            class: "input",
+            type: "number",
+            min: 1,
+            max: 120,
+            placeholder: film.seconds ? `${film.seconds} s (the film's)` : "the film's own",
+            value: PR.seconds,
+            "data-testid": "promo-seconds",
+            oninput: (e: Event) => (PR.seconds = (e.target as HTMLInputElement).value),
+          }),
+        ),
+        h(
+          "div",
+          { class: "opt" },
+          h("label", { class: "l" }, "Where"),
+          h(
+            "div",
+            { class: "seg" },
+            (["mini", "here"] as const).map((w) =>
+              h(
+                "button",
+                {
+                  class: PR.where === w ? "on" : "",
+                  onclick: () => {
+                    PR.where = w;
+                    paint(false);
+                  },
+                },
+                w === "mini" ? "kerr-mini" : "This Mac",
+              ),
+            ),
+          ),
+          h("div", { class: "faint", style: { fontSize: "12px" } }, macLine(S.lab[PR.where])),
+        ),
+        h(
+          "div",
+          { class: "row", style: { marginTop: "16px", gap: "8px", flexWrap: "wrap" } },
+          h(
+            "button",
+            {
+              class: "btn primary",
+              "data-testid": "promo-launch",
+              onclick: () => {
+                PR.waiting.push(version());
+                promoPump();
+              },
+            },
+            "▶ Film it",
+          ),
+          h(
+            "button",
+            {
+              class: "btn",
+              "data-testid": "promo-queue-add",
+              onclick: () => {
+                PR.queue.push(version());
+                paint(false);
+              },
+            },
+            "+ Add as a version",
+          ),
+        ),
+        PR.queue.length
+          ? h(
+              "div",
+              { class: "opt" },
+              h("label", { class: "l" }, `Versions (${PR.queue.length})`),
+              PR.queue.map((q, i) =>
+                h(
+                  "div",
+                  { class: "row", style: { gap: "6px", fontSize: "12px" } },
+                  h("span", { class: "badge" }, `${i + 1}`),
+                  h(
+                    "span",
+                    { class: "muted", style: { flex: "1" } },
+                    `${q.film.replace(/^promo-/, "")} · ${q.where} · ${promoWords(q.env)}`,
+                  ),
+                  h(
+                    "button",
+                    {
+                      class: "btn sm",
+                      onclick: () => {
+                        PR.queue.splice(i, 1);
+                        paint(false);
+                      },
+                    },
+                    "×",
+                  ),
+                ),
+              ),
+              h(
+                "button",
+                {
+                  class: "btn primary",
+                  "data-testid": "promo-queue-launch",
+                  onclick: () => {
+                    PR.waiting.push(...PR.queue);
+                    PR.queue = [];
+                    promoPump();
+                    paint(false);
+                  },
+                },
+                `▶ Film the ${PR.queue.length} versions`,
+              ),
+            )
+          : null,
+        PR.waiting.length
+          ? h(
+              "div",
+              { class: "faint", style: { fontSize: "12px", marginTop: "8px" } },
+              `${PR.waiting.length} waiting their turn (this page open)`,
+            )
+          : null,
+      ),
+    ),
+    h("h2", { style: { marginTop: "26px" } }, "Films made"),
+    h(
+      "div",
+      { class: "promo-grid" },
+      PR.outs.length ? PR.outs.slice(0, 60).map(promoCard) : h("div", { class: "empty" }, "No promo film yet."),
+    ),
+  );
+}
+
+function promoCard(o: PromoOut) {
+  const c = o.cuts;
+  const r = c?.render;
+  const asked = r?.asked;
+  const drift = r?.drift ?? [];
+  const url = (n: string) => (o.dir ? `/files/${o.dir}/${n}` : "");
+  const v = o.state === "running" || o.state === "queued" ? "run" : o.exit === 0 ? "ok" : o.exit === null ? "none" : "bad";
+  const rt = !!r?.realtime || o.env.E2E_RECORD === "1";
+  const words = rt
+    ? [promoWords({ ...o.env, E2E_RECORD: "1" })]
+    : asked
+      ? [
+          `${asked.width}×${asked.height}`,
+          asked.hdr === "on" ? "HDR10" : "SDR",
+          `${c?.fps} i/s${asked.fps === "game" ? " (game's)" : ""}`,
+          `ratio ${asked.pixelRatio}`,
+          `subsampling ${asked.realtimeSubsampling}`,
+          `shading ${asked.earthRasterShading}`,
+          `raster ${Math.round(Number(asked.scale) * 1000) / 10} %`,
+          `flare ${asked.lensFlare}`,
+        ]
+      : [
+          ...Object.entries(o.env).map(([k, x]) => `${k.replace(/^PROMO_/, "").toLowerCase()} ${x}`),
+          // (a film without them: made before PV6 — not a run cancelled or still on its way)
+          ...(o.cuts ? ["render settings not recorded (before PV6)"] : []),
+        ];
+  const stills = o.stills.filter((s) => /^frame-/.test(s)).slice(0, 8);
+  const list: Shot[] = stills.map((s) => ({
+    url: url(s),
+    root: o.dir ?? "",
+    run: o.film,
+    name: s,
+    path: `${o.dir}/${s}`,
+    mtime: o.at,
+    size: 0,
+  }));
+  return h(
+    "div",
+    { class: "card promo-card", "data-key": o.key },
+    h(
+      "div",
+      { class: "row", style: { gap: "8px", marginBottom: "8px" } },
+      h("span", { class: `dot ${v}` }),
+      h("b", {}, o.film.replace(/^promo-/, "")),
+      h("span", { class: "faint" }, `${o.where} · ${when(o.at)}`),
+      h("span", { class: "grow" }),
+      o.run ? h("a", { class: "btn sm", href: `#live/${o.run}` }, "log") : null,
+    ),
+    h(
+      "div",
+      { class: "row", style: { gap: "4px", flexWrap: "wrap", marginBottom: "8px" } },
+      words.map((w) => h("span", { class: "badge" }, w)),
+    ),
+    o.videos.length
+      ? h("video", { src: url(o.videos[0]!.name), controls: true, preload: "metadata", playsInline: true, class: "promo-video" })
+      : h("div", { class: "empty" }, o.state === "running" || o.state === "queued" ? "Filming…" : "No film."),
+    o.videos.length > 1
+      ? h(
+          "div",
+          { class: "row", style: { gap: "6px", marginTop: "6px", fontSize: "12px" } },
+          o.videos.map((f) => h("a", { href: url(f.name), target: "_blank" }, `${f.name} (${Math.round(f.bytes / 1e6)} MB)`)),
+        )
+      : null,
+    stills.length
+      ? h(
+          "div",
+          { class: "promo-stills" },
+          stills.map((s, i) => h("img", { src: url(s), loading: "lazy", onclick: () => openLightbox(list, i), title: s })),
+        )
+      : null,
+    c
+      ? h(
+          "div",
+          { class: "kv", style: { marginTop: "8px", fontSize: "12px" } },
+          h("span", {}, "frames"),
+          h("span", {}, `${c.frames} (${(c.frames / Math.max(c.fps, 1)).toFixed(1)} s)`),
+          h("span", {}, rt ? "between frames" : "a frame"),
+          h("span", {}, `${c.renderMs.median ?? "—"} ms median · ${c.renderMs.p95 ?? "—"} p95`),
+          r?.measured ? h("span", {}, "game's rate") : null,
+          r?.measured ? h("span", {}, `${r.measured.fps} i/s (${r.measured.frames} frames in ${r.measured.s} s)`) : null,
+          r?.hdr ? h("span", {}, "HDR10") : null,
+          r?.hdr ? h("span", {}, r.hdr.error ? `failed: ${r.hdr.error}` : `brightest ${r.hdr.maxNits} of ${r.hdr.peakNits} cd/m²`) : null,
+          h("span", {}, "settings held"),
+          h(
+            "span",
+            {},
+            r
+              ? drift.length
+                ? h("span", { class: "badge bad", title: drift.map((d) => `${d.t} s ${d.what}`).join("\n") }, `${drift.length} drifted`)
+                : h("span", { class: "badge ok" }, "all")
+              : "—",
+          ),
+          h("span", {}, "data given up"),
+          h("span", {}, `${c.dataGaveUp}${c.blackRetries ? ` · ${c.blackRetries} black frames redrawn` : ""}`),
+        )
+      : null,
+  );
+}
+
 const PAGES: Record<string, () => HTMLElement> = {
   overview,
   monitor: monitorPage,
   run: runPage,
+  promo: promoPage,
   live: livePage,
   history: historyPage,
   captures: capturesPage,

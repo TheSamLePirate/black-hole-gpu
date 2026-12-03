@@ -30,6 +30,9 @@ export interface ContrailSource {
   to?: V3;
   /** a column's bend: the curve's control point (none: straight) */
   mid?: V3;
+  /** a sheet's span (a unit vector, the body's frame): the ribbon laid along it — a wing's vapour over its upper skin — rather than
+   *  turned to the eye */
+  side?: V3;
 }
 
 interface Pt {
@@ -39,6 +42,8 @@ interface Pt {
   str: number;
   /** the distance along the trail from its start [m] (where its puffs are: they stay put) */
   s: number;
+  /** its source's span, a sheet's (ContrailSource.side) */
+  side?: V3;
 }
 
 export interface Trail {
@@ -54,7 +59,10 @@ export interface Trail {
 const KIND = [
   { life: 150, w0: 3, spread: 3.2, tau: 2.2, wRef: 6, form: 0.35 },
   { life: 3.5, w0: 0.6, spread: 0.7, tau: 1.2, wRef: 0.8, form: 0.05 },
-  { life: 0.2, w0: 0.7, spread: 2.2, tau: 0.16, wRef: 1.2, form: 0.02 },
+  // (a wing's vapour sheet: one per wing, laid over the upper skin along the span — `side` —, as wide as the wing's outer part, torn off
+  // the trailing edge and gone within a few metres; thinning from its birth. Until 3 Dec 2026, six ribbons turned to the eye, living
+  // 0.2 s and fading over their last 0.09 s: slabs trailing 40 m behind the wings, striped, ending on a hard edge — PROBLEMES-A-REGLER)
+  { life: 0.12, w0: 1.9, spread: 1.2, tau: 0.9, wRef: 1.9, form: 0.01 },
   { life: 2.2, w0: 0.22, spread: 0.35, tau: 0.9, wRef: 0.3, form: 0.03 },
   // (a missile's motor smoke: dense, white, spreading, gone in half a minute)
   { life: 30, w0: 1.4, spread: 3.2, tau: 2.2, wRef: 1.6, form: 0.04 },
@@ -111,7 +119,9 @@ export function trailLook(kind: TrailKind, age: number, str: number, persist = 0
   const K = { ...KIND[kind], life: trailLife(kind, persist) };
   const w = K.w0 + K.spread * Math.max(age, 0) ** 0.7;
   const form = Math.min(Math.max(age / K.form, 0), 1);
-  const fade = 1 - smooth(0.55 * K.life, K.life, age);
+  // (a vapour sheet thinning from its birth — the condensation evaporating as the pressure comes back behind the wing —; the others
+  // whole until past half their life)
+  const fade = 1 - smooth(kind === 2 ? 0 : 0.55 * K.life, K.life, age);
   return { w, tau: K.tau * str * Math.min(1, K.wRef / w) * form * form * (3 - 2 * form) * fade };
 }
 
@@ -168,6 +178,8 @@ export interface ContrailStep {
   src: ContrailSource[];
   x: V3;
   ax: [V3, V3, V3];
+  /** (3 Dec 2026) a body-frame vector in the camera's local axes, its length kept (with it, `ax` the ship's local axes) — view's `local` */
+  local?: (d: V3) => V3;
 }
 
 const copyTrails = (T: Trail[]): Trail[] => T.map((tr) => ({ ...tr, pts: tr.pts.map((q) => ({ ...q, p: [...q.p] as V3 })) }));
@@ -256,14 +268,15 @@ export class Contrails {
                   ? 1
                   : 1.5;
       if (!head || !prev || dist(head.p, prev.p) > step || now - prev.t > 0.5)
-        P.push({ p: s.p, t: now, str: s.str, s: head ? head.s + dist(head.p, s.p) : 0 });
+        P.push({ p: s.p, t: now, str: s.str, s: head ? head.s + dist(head.p, s.p) : 0, side: s.side });
       else {
         head.p = s.p;
         head.t = now;
         head.str = s.str;
+        head.side = s.side;
         head.s = prev.s + dist(prev.p, s.p);
       }
-      if (P.length === 1) P.push({ p: s.p, t: now, str: s.str, s: 0 });
+      if (P.length === 1) P.push({ p: s.p, t: now, str: s.str, s: 0, side: s.side });
       // (too many: the older half thinned, one point in two — far from the craft, coarser is enough)
       if (P.length > MAX_PTS) {
         const half = P.length >> 1;
@@ -288,15 +301,31 @@ export class Contrails {
    * served in the order they were born: two jets' engine trails — 150 s each — took the whole budget and a trail born last,
    * a shot-down wreck's smoke, was never drawn — PROBLEMES-A-REGLER.)
    */
-  view(now: number, x: V3, ax: [V3, V3, V3], out: Float32Array): number {
+  view(now: number, x: V3, ax: [V3, V3, V3], out: Float32Array, local?: (d: V3) => V3): number {
     let n = 0;
+    // (3 Dec 2026 — PROBLEMES « Missile : sa traînée … se décalent ») with `local` — the body frame to the camera's local axes, as the
+    // view places everything on the Earth (netcraft.ts earthView's toCam: unit(toRep) × length) — and `ax` the ship's local axes: the
+    // body frame's own axes (fromLocal through repToHomeVec, stretched along the wormhole's normal) are not orthogonal, their dot
+    // products bent every vector from the craft some 1.8e-4: a missile's smoke 0.57 m beside its body 3 km out
+    const L = local ?? ((d: V3) => d);
     const toShip = (p: V3): V3 => {
-      const d: V3 = [p[0] - x[0], p[1] - x[1], p[2] - x[2]];
+      const d: V3 = L([p[0] - x[0], p[1] - x[1], p[2] - x[2]]);
       return [
         d[0] * ax[0][0] + d[1] * ax[0][1] + d[2] * ax[0][2],
         d[0] * ax[1][0] + d[1] * ax[1][1] + d[2] * ax[1][2],
         d[0] * ax[2][0] + d[1] * ax[2][1] + d[2] * ax[2][2],
       ];
+    };
+    // (a direction from the body's frame into the ship's: a sheet's span)
+    const dirShip = (v0: V3 | undefined): V3 => {
+      const v = v0 && L(v0);
+      return v
+        ? [
+            v[0] * ax[0][0] + v[1] * ax[0][1] + v[2] * ax[0][2],
+            v[0] * ax[1][0] + v[1] * ax[1][1] + v[2] * ax[1][2],
+            v[0] * ax[2][0] + v[1] * ax[2][1] + v[2] * ax[2][2],
+          ]
+        : [0, 0, 0];
     };
     const order = this.trails
       .filter((tr) => tr.pts.length > 1)
@@ -316,6 +345,7 @@ export class Contrails {
         const b = toShip(P[i]!.p);
         const lb = trailLook(tr.kind, now - P[i]!.t, P[i]!.str, this.persist);
         if (la.tau > 1e-3 || lb.tau > 1e-3) {
+          const sd = dirShip(P[i + 1]!.side);
           out.set(
             [
               a[0],
@@ -331,9 +361,9 @@ export class Contrails {
               P[i + 1]!.s % 1e4,
               (P[i + 1]!.s % 1e4) - (P[i + 1]!.s - P[i]!.s),
               tr.kind,
-              0,
-              0,
-              0,
+              sd[0],
+              sd[1],
+              sd[2],
             ],
             n * SEG_FLOATS,
           );

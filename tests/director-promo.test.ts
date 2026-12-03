@@ -47,20 +47,40 @@ function png(W = 16, H = 16, noise = false): string {
   return Buffer.concat(parts).toString("base64");
 }
 
-function fakePage(o: { blackAt?: number } = {}) {
+function fakePage(o: { blackAt?: number; driftAt?: number } = {}) {
   const log: string[] = [];
   let completed = 0;
   let missing = 3;
   let caps = 0;
+  let steps = 0;
   const P = png(320, 180, true);
   const BLACK = png(320, 180);
+  // (PV6: the page's settings as the director set them, its canvas at the film's size × the pixel ratio, its render scale)
+  const settings: Record<string, unknown> = {};
+  let size = [0, 0];
+  let scale = 1;
   const page = {
     log,
+    settings,
     js: async <T>(expr: string): Promise<T> => {
+      const want = /want = (\{[^}]*\})/.exec(expr)?.[1];
+      if (expr.includes("window.__filmPromo = keep") || expr.includes("Object.assign(__bh.settings, {")) {
+        const w = JSON.parse(want ?? /Object\.assign\(__bh\.settings, (\{[^}]*\})\)/.exec(expr)![1]!);
+        Object.assign(settings, w);
+        scale = Number(/forceScale\?\.\(([\d.]+)\)/.exec(expr)?.[1] ?? scale);
+        if (expr.includes("Object.assign(__bh.settings, {")) log.push("settings put back");
+      }
+      if (expr.includes("out[k] = s[k]")) {
+        const r = Number(settings.pixelRatio ?? 1);
+        const cw = Math.round(size[0]! * r);
+        return { s: { ...settings }, canvas: [cw, Math.round(size[1]! * r)], scale, hdr: settings.hdr === "on" } as T;
+      }
       // (a sound the page has none of: no tape — the film without its sound, said)
       if (expr.includes("__bh.film.audio()")) return null as T;
       if (expr.includes("__bh.film.frame(")) {
         log.push("step");
+        // (a setting changed under the film — something in the game set it back —: the director's next check sees it)
+        if (++steps === o.driftAt) settings.earthRasterShading = "auto";
         const before = completed;
         // (the loop draws the step's frame: done on the GPU a moment later)
         setTimeout(() => completed++, 5);
@@ -92,7 +112,8 @@ function fakePage(o: { blackAt?: number } = {}) {
       return true as T;
     },
     cdp: {
-      send: async <T>(method: string): Promise<T> => {
+      send: async <T>(method: string, params?: { width?: number; height?: number }): Promise<T> => {
+        if (method === "Emulation.setDeviceMetricsOverride") size = [params?.width ?? 0, params?.height ?? 0];
         if (method === "Page.captureScreenshot") {
           log.push("capture");
           caps++;
@@ -353,3 +374,62 @@ test("a shot held until its cut plays its moves over MOVE_SPAN seconds, a timed 
   // (8 s into a hold-until-cut orbit: its moves done)
   expect(Math.min(1, 8 / moveSpan(99))).toBe(1);
 });
+
+test("PV6: the render settings asked applied, checked each second of the film; one drifted put back, said in cuts.json", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "promo-"));
+  const page = fakePage({ driftAt: 20 });
+  const D = new Director(page, { filmDir: dir });
+  await D.recordPromo({
+    fps: 24,
+    width: 320,
+    height: 180,
+    pixelRatio: 1.5,
+    subsampling: 4,
+    shading: "quarter",
+    scale: 0.75,
+    flare: 0.02,
+  });
+  // (the page's settings as asked: the pixel ratio, the subsampling, the shading, the lens flare; SDR; no dynamic resolution)
+  expect(page.settings).toMatchObject({
+    pixelRatio: 1.5,
+    realtimeSubsampling: 4,
+    earthRasterShading: "quarter",
+    lensFlare: 0.02,
+    hdr: "off",
+    dynamicResolution: false,
+    earthPipeline: "raster",
+  });
+  await D.play({ kind: "group", targets: ["self"], yaw: 90, pitch: 10, fov: 40, hold: 3, label: "the flight" });
+  await D.roll(2);
+  // (the shading set back to « auto » at the 20th step: seen at the next check, put back)
+  expect(page.settings.earthRasterShading).toBe("quarter");
+  expect(page.log).toContain("settings put back");
+  await D.stop();
+  const cuts = JSON.parse(readFileSync(join(dir, "cuts.json"), "utf8"));
+  expect(cuts.render.asked).toMatchObject({ pixelRatio: 1.5, earthRasterShading: "quarter", scale: 0.75, fps: 24 });
+  expect(cuts.render.drift.map((d: { what: string }) => d.what)).toEqual(['earthRasterShading "auto" ≠ "quarter"']);
+  // (checked at the start, at the first frame, at each second's end)
+  expect(cuts.render.seen.length).toBeGreaterThanOrEqual(3);
+}, 60_000);
+
+test("PV6: PROMO_FPS=game — the game's rate measured over frames drawn back to back, the film at it", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "promo-"));
+  const page = fakePage();
+  const D = new Director(page, { filmDir: dir });
+  await D.recordPromo({ fps: "game", width: 320, height: 180, audio: false });
+  // (measured at the first roll, over its first shot: 24 until then)
+  expect(D.fps).toBe(24);
+  await D.play({ kind: "group", targets: ["self"], yaw: 90, pitch: 10, fov: 40, hold: 3, label: "the flight" });
+  await D.roll(0.5);
+  // (the fake page draws them all at once: the display's 60 at most; the film started again at it)
+  expect(D.fps).toBe(60);
+  expect(page.log.filter((x) => x === "film start").length).toBe(2);
+  await D.stop();
+  // (kept after the film's end: the test's checks)
+  expect(D.fps).toBe(60);
+  const cuts = JSON.parse(readFileSync(join(dir, "cuts.json"), "utf8"));
+  expect(cuts.fps).toBe(60);
+  expect(cuts.frames).toBe(30);
+  expect(cuts.render.asked.fps).toBe("game");
+  expect(cuts.render.measured.fps).toBe(60);
+}, 60_000);

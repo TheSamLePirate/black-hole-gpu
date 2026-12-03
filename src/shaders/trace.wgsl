@@ -15666,10 +15666,20 @@ fn shadeMark(@builtin(global_invocation_id) gid: vec3u) {
   // (under the cockpit's mask: the mask's own marks)
   if (m.x < -0.5 && m.x > -1.5) { return; }
   let rate = rasterRate();
-  let on = rate > 1u && rasterPrimary() && HAS_BODIES && P.near0.w > 0.5;
+  let on = rasterPrimary() && HAS_BODIES && P.near0.w > 0.5;
   let d = select(0.0, terrainRasterDepth(vec2f(gid.xy) + 0.5), on);
-  if (d <= 0.0 || rasterShaded(gid.xy, rate, P.frame.x)) {
-    if (m.x < -2.5 && m.x > -3.5) { moments[idx] = vec2f(0.0, m.y); }
+  if (d <= 0.0 || rate <= 1u || rasterShaded(gid.xy, rate, P.frame.x)) {
+    if (m.x < -2.5 && m.x > -3.5) {
+      moments[idx] = vec2f(0.0, m.y);
+    } else if (on && d <= 0.0 && m.x > 1e29 && m.y < 5e8 && stamps[idx] != P.frame.x) {
+      // (and a shaded mark of an earlier frame where the raster covers nothing now — the sky where a crown stood —: taken off too.
+      // resolve keeps a mark written within two frames as the raster's own colour — the ground under the horizon, which shade
+      // may not find a frame (docs/progress/HORIZON-FLICKER.md) —, and kept the crown there: a copy a frame's travel behind each
+      // tree in a pan, two or three of them — PROBLEMES « Toulon-Hyères : copies en chevrons », 3 Dec 2026. A disc's sky, depth
+      // 1e9, main's own this frame, kept. Its stamp too: the pixel the sky's, rebuilt from the rays round it)
+      moments[idx] = vec2f(0.0, m.y);
+      stamps[idx] = 0u;
+    }
     return;
   }
   let k = u32(P.near1.w);

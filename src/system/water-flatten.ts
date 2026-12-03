@@ -157,3 +157,21 @@ export function clearOverWater(over: Float32Array, cover: Float32Array): number 
     }
   return cleared;
 }
+
+/**
+ * (3 Dec 2026 — PROBLEMES « Viaduc de Millau : une bande de taches sombres ») A far level's overground cleared under its bridges' decks
+ * (`decks`, water-mask.ts bridgeMask, the same grid): the IGN's surface model holds a deck where it stands, and the overground made it a
+ * wall of relief from the valley floor up to it — under Millau's deck, 270 m over the Tarn, the tracer's rays met it where the raster
+ * draws only sky (its one ray a block: dark blurred blobs under the deck, down to the far ridges). Over the water the same rule held
+ * already (clearOverWater, Cheviré); the decks are the bridges' own (the near scene, the far layer). Returns the texels cleared.
+ */
+export function clearOverBridges(over: Float32Array, decks: Float32Array): number {
+  let cleared = 0;
+  const n = Math.min(over.length, decks.length);
+  for (let i = 0; i < n; i++)
+    if (decks[i]! > 0 && over[i]! > 0) {
+      over[i] = 0;
+      cleared++;
+    }
+  return cleared;
+}

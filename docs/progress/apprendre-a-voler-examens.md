@@ -245,3 +245,20 @@ Leçon 17 nouvelle (VOL-AVIONS partie I, apprendre-avions.html `#l17`) avec PLAN
 (kerr-mini) : l'A320 incarné, tuyaux déroulés, hippodrome au pilote automatique, Deux et Trois au contact ensemble, 1 200 kg chacun,
 dégagés et revenus en formation. **Ouvert** : l'hippodrome piloté à la main pendant un contact n'est pas volé ; un virage pendant un
 contact n'est pas éprouvé.
+
+## 2026-12-03 — Avions, leçon 8 (F-35C aux brins) : le toucher et les ailiers (corrigé ; vérifié par unitaires et par l'e2e de la mission)
+
+VOL-AVIONS partie I (paragraphe F-35C) et apprendre-avions.html (leçon 8) complétés : au toucher, plein gaz **sec**, nez tenu vers le pont jusqu'à
+l'arrêt ; les ailiers rompent en finale et attendent au-dessus du navire. Trois défauts relevés dans les films de `promo-mission` (kerr-mini,
+runs 7–9) sont corrigés dans `game/trap.ts`, `controller/trap.ts` et `controller/wingmen.ts` :
+- un brin pris faisait cabrer l'avion (pente nulle demandée à pleine puissance) ;
+- un rebond après le toucher, relu par le guidage d'approche comme « trop bas tout près », déclenchait un *wave-off* en postcombustion
+  au-dessus des brins. Le brin pris quand même, le jet se dressait à 81° et restait posé à 48° ;
+- l'ailier suivait son leader jusqu'au pont, à travers l'îlot.
+
+**Vérifié** : `tests/trap.test.ts`, 12/12. Le nouveau test « on the Charles de Gaulle » (finale à 900 m, 72 m/s) donne un nez à 10–17° au plus
+et 0° à l'arrêt. Selon l'ordre des suites, le LSO rejette parfois avant le toucher cette passe basse (« Cut ») : le brin est pris quand
+même et le nez reste près du pont. Témoin positif : avec l'ancien `trap.ts`, le même test voyait 81°, puis 48° à l'arrêt. L'ailier en attente ne descend pas
+sous 594 m. Mission refilmée sur kerr-mini (run 10, `20261203-023312-promo-mission`) : brin pris à 45,4 s, 17 m stables, à plat, à 14 m/s.
+**Ouvert** : la passe de ce court final est notée « Cut » (trop basse tout près), ce qui relève de la finale de 900 m et non du toucher ;
+l'attente de l'ailier n'est pas filmée.

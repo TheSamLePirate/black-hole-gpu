@@ -1,11 +1,13 @@
 # PLAN-VIDEOS-PROMO — des vidéos promotionnelles PRO avec le réalisateur des e2e
 
-> **État (2 déc. 2026)** : **mode normal**. **PV0 fait** (e2e `promo-engine` réussi sur kerr-mini). **PV1 fait** : programme de plans,
+> **État (3 déc. 2026)** : **mode normal**. **PV0 fait** (e2e `promo-engine` réussi sur kerr-mini). **PV1 fait** : programme de plans,
 > orbite calculée autour de l'avion, trépied, coupes franches ; défauts de la vue spectateur corrigés. **PV2 fait** : l'avion et un
 > lieu cadrés ensemble (plans `poi`, trépied `with`), e2e Golden Gate réussi. **PV3 fait** : le son du jeu (moteurs, vent) enregistré
 > image par image, rejoué hors temps réel, mixé dans le MP4 ; e2e voltige F-35 réussi. **PV4 (2 déc., soir UTC)** : les clips de tous les thèmes
 > écrits (combat, porte-avions, formation, vol bas, cockpit, dogfight au canon, vallée de Chamonix et grue, piste, A320 en courte finale,
-> ponts, mission « Guerre Méditerranée », éditeur de missions) ; l'état de chacun dans le tableau de PV4. Prochain lot : PV5 (bande-annonce). Les e2e de l'outil tournent en
+> ponts, mission « Guerre Méditerranée », éditeur de missions) ; l'état de chacun dans le tableau de PV4. **PV6 (3 déc.)** avancé avant
+> PV5, à la demande de Sam : l'outil réglable (tous les réglages de rendu, HDR10, cadence du jeu), n'importe quel e2e filmé, le
+> lancement depuis le tableau de bord, le guide [VIDEOS-PROMO.md](VIDEOS-PROMO.md) ; état dans sa section. Prochain lot : PV5 (bande-annonce). Les e2e de l'outil tournent en
 > 720p24, raster à 0,5 (décision de Sam) ; les vidéos livrées restent en 1080p24 à l'échelle 1. L'état de chaque lot est tenu ci-dessous et dans
 > [progress-to-destination.md](../progress-to-destination.md).
 
@@ -81,7 +83,7 @@ cache disque des e2e (`E2E_EARTH_DATA`) garantit les mêmes données d'un rendu 
 | PV3 | **Le son du jeu**, seulement les moteurs et le vent.<br>- Chaque image enregistre ce qu'elle donne au moteur de son.<br>- Après la capture, ce son est rejoué dans un `OfflineAudioContext` suspendu à chaque image : synchronisé à l'image près malgré la capture lente.<br>- Bips, alertes, voix, radio, musique et interface coupés.<br>- Mixé dans le MP4 (AAC). | unitaire (le rejeu sur une courte séquence) ; un clip écouté |
 | PV4 | **Les clips par thème** : voltige, vol bas, dogfight, paysages, ponts, guerre ; 20 à 40 s chacun, à l'heure dorée quand le sujet s'y prête | les six clips sur kerr-mini, montrés à Sam |
 | PV5 | **La bande-annonce** : 60 à 90 s montées à partir des clips, avec fondus, cartons de titres et son enchaîné. **Le texte des titres (nom du jeu, accroches) : à décider par Sam** | la bande-annonce montrée à Sam |
-| PV6 | **Le guide** : `docs/VIDEOS-PROMO.md` (écrire un clip, le rendre, ses options), sa ligne dans la carte des docs | relu |
+| PV6 | **L'outil réglable et le guide** (élargi le 3 déc. 2026 à la demande de Sam) : chaque film promo tourné avec les réglages de rendu choisis (résolution, HDR10, ratio de pixels, sous-échantillonnage, ombrage raster, échelle en mouvement, cadence forcée ou celle du jeu, reflets) ; n'importe quel e2e filmé (`E2E_RECORD=1`, temps réel) ; tout lançable depuis le tableau de bord (vue « Promo films », versions en file) ; le guide `docs/VIDEOS-PROMO.md` et sa ligne dans la carte des docs | unitaires (réglages, HDR10, réalisateur) ; e2e `promo-engine` tous réglages sur kerr-mini ; un e2e ordinaire filmé ; la page du tableau de bord vue |
 
 ## Notes de conception
 
@@ -344,3 +346,72 @@ Sam ; les rendus livrés (1080p24 à 1) viennent avec la bande-annonce (PV5).
 | PV4-4 Vol bas | run 5, kerr-mini, réussi | 26–30 m, 267 m/s, téléobjectif, ressource en postcombustion suivie, tonneau de victoire |
 | PV4-6 Piste | run 6, kerr-mini, réussi | virage à 75° dès 6 m, train à la montée positive, poursuite inclinée, vue par-dessous |
 | PV4-7 Ponts | run 6, ce Mac, réussi | Millau 85 m sous le tablier (plan du cockpit, puis vu d'au-delà du tablier), Normandie à 25 m ; défauts du jeu notés (haubans en pointillés, taches flottantes sous Millau) |
+
+**3 décembre 2026 (~01:40 UTC) — les défauts du jeu relevés par les films, avant PV5** (« Règle les problèmes à régler, le problème de
+nappe… pour qu'on puisse faire ensuite une bande-annonce parfaite », Sam ; e2e sur kerr-mini, puis aussi ce Mac quand il s'est libéré).
+Détails et preuves dans PROBLEMES-A-REGLER :
+- **réglés et revus en film** : la nappe blanche de la finale (fumées des unités au sol en ECEF), l'appontage cabré (run 10 de la
+  mission propre), le niveau de la piste 05 de LFTH et les arbres qui flottaient, la scène proche jamais prête autour du porte-avions
+  (BD TOPO en mer sautée) ;
+- **réglés, vérifiés autrement** : l'ailier qui traversait le porte-avions (unitaire) ; l'EOTS gris (réglage du test, sonde).
+- **améliorés** : les nappes de vapeur de la voltige (une par aile, dans son plan, déchirées).
+- **corrigés dans le jeu, film à revoir** : couche lointaine des rues posée sur le sol réel (blocs sous Millau, dalles sous le Golden
+  Gate, voitures au-dessus des collines).
+- **ouverts** :
+  - les copies des houppiers dans les panoramiques au long foyer (pas leur mouvement propre, diagnostic en cours) ;
+  - la traînée du missile décalée de son corps (entre les deux chaînes vers l'image) ;
+  - les haubans en pointillés, le cockpit de nuit, la boule de feu plate.
+
+Leviers de diagnostic du directeur : `PROMO_SHUTTER`, `PROMO_TREE_MOTION=0`. À refilmer pour PV5 : cockpit (EOTS), mission, piste,
+porte-avions, ponts.
+
+## PV6 — l'outil réglable, n'importe quel e2e filmé, le tableau de bord (3 décembre 2026)
+
+**Demande de Sam (3 déc.)** : « Avant de faire la bande-annonce, fiabilisons et améliorons l'outil e2e création vidéo promo : s'assurer
+qu'on peut l'utiliser avec différents réglages de rendu (résolution 1080p ou 720p, HDR, ratio de pixels, sous-échantillonnage temps réel
+auto/1×/2×/3×/4×/6×/8×, ombrage raster, échelle du raster en mouvement, cadence 24 i/s forcée ou vrai fps du jeu, reflets d'objectif
+on 0,02 / off 0). De plus, le lancement des e2e promo doit être lançable depuis le dashboard e2e (avec toutes les options) » ; puis
+« l'outil e2e promo vidéo doit permettre de prendre n'importe quel e2e et d'en faire une vidéo » ; « tu feras aussi une vidéo d'un e2e
+de Jupiter ».
+
+**Fait** (guide : [VIDEOS-PROMO.md](VIDEOS-PROMO.md)) :
+- **Les réglages** : une seule spécification lue dans l'environnement et vérifiée (`tests/e2e/lib/promo-settings.ts`, `PROMO_RES`,
+  `PROMO_HDR`, `PROMO_PIXEL_RATIO`, `PROMO_SUBSAMPLING`, `PROMO_SHADING`, `PROMO_SCALE`, `PROMO_FPS`, `PROMO_FLARE`), partagée par les
+  15 films promo, le réalisateur et le tableau de bord. Le réalisateur (`recordPromo`) les pose avant la compilation du traceur, relit
+  chaque seconde réglages, toile, échelle vivante et HDR, et note tout écart (`cuts.json › render.drift`, exigé vide par les films).
+- **La cadence du jeu** (`PROMO_FPS=game`) : mesurée au premier plan posé (48 images enchaînées sur 2 s, bornée 5–60), puis le film est
+  tourné pas à pas à cette cadence. Défaut trouvé et réglé : mesurée au départ du film, pendant le chargement des tuiles, elle donnait
+  8 i/s.
+- **HDR10** (`PROMO_HDR=1`) : `renderer.exportHDR` relit l'image affichée en flottant, `__bh.film.hdrFrame` y pose l'interface au blanc
+  SDR (203 cd/m²), `src/hdr10.ts` convertit BT.2020 + PQ 10 bits, le réalisateur envoie les images à `libx265` (`film-hdr.mp4`,
+  `hvc1`, métadonnées HDR10) et fait un aperçu SDR.
+- **N'importe quel e2e filmé** (`E2E_RECORD=1`, `tests/e2e/lib/page-film.ts`) : chaque page qu'un `App` démarre filmée en temps réel
+  (screencast DevTools), encodée à la fermeture (`remote-results/recordings/<fichier>/film.mp4`, `film.json`, 8 images). Les réglages
+  donnés passent dans le lien de la page (lus à son démarrage, le chargement compris) puis sont reposés après le chargement de la scène.
+- **Le tableau de bord** : vue « Promo films » (choix du film, chaque réglage, durée, machine, versions en file ; chaque film fait avec
+  ses réglages demandés et tenus, ses vidéos, ses images). Défaut ancien trouvé et réglé : `scripts/e2e.ts --remote` ne transmettait
+  aucune variable au mini (le « UPDATE » du tableau de bord y était sans effet) ; il transmet maintenant `PROMO_*`, `E2E_RECORD` et
+  les variables autorisées.
+
+**Preuves** :
+- unitaires : `tests/promo-settings.test.ts`, `tests/hdr10.test.ts`, `tests/director-promo.test.ts` (23 réussis) ;
+- `promo-engine` tous réglages sur kerr-mini (720p HDR10, ratio 1,5, sous-éch. 2×, ombrage ½, raster 0,75, cadence du jeu, reflets) :
+  réussi, cadence mesurée 9 i/s (18 images en 2,01 s), 36 images en 4 s, aucun écart de réglage, `film-hdr.mp4` HEVC Main 10
+  PQ/BT.2020 (pic 811 cd/m² sur 812 permis), son ;
+- `smoke` filmé en temps réel sur kerr-mini (720p, ombrage ¼, reflets, 24 i/s) : 17/17 réussis, 1 404 images en 30,5 s (46 i/s reçues),
+  vidéo de 734 images à 24 i/s ; ce film a montré les 5 premières secondes aux réglages du jeu (corrigé ensuite : réglages dans le lien).
+- `giant-entry` (Jupiter, entrée Galileo) filmé en temps réel en 1080p sur kerr-mini, à la demande de Sam : réussi (23 vérifications),
+  8 940 images reçues en 198 s (45,2 i/s, écart p95 40 ms), vidéo 1080p de 203 s. Deux défauts vus par Sam et dans le film, réglés
+  ensuite : la page restait ouverte sur « Craft Lost » pendant l'encodage (≈ 3 min, sans message : « il ne s'arrête pas ») — la capture
+  s'arrête, Chrome se ferme, puis l'encodage, annoncé et chronométré, en `veryfast` ; la première minute du film était l'écran titre
+  pendant la compilation du traceur — le film commence maintenant à la première image du jeu (`E2E_RECORD_BOOT=1` garde le démarrage).
+- `smoke` refilmé après ces correctifs : 17/17, réglages tenus dès la première seconde, 243 images de démarrage coupées, 1 181 images
+  gardées, encodé en 3 s après la fermeture de Chrome.
+- **lancé depuis la page « Promo films »** (instance de test, clics réels : film `engine`, kerr-mini, ombrage 1 sur 4, reflets) : job
+  créé sur le mini, réussi en 94 s, 216 images (9 s), réglages tenus (`drift` vide), la vidéo et ses 8 images lues dans la page. Trois
+  défauts trouvés ainsi et réglés : un `.DS_Store` (Finder) dans les résultats du mini faisait échouer toute la liste (la page tournait
+  sans fin) — seuls les dossiers sont lus, une erreur est dite ; la durée tapée était perdue (réglages lus au dernier affichage, pas au
+  clic) ; un run annulé était étiqueté « réglages non enregistrés (avant PV6) ».
+
+**Limites** : le film temps réel est SDR, sans son ; `PROMO_FPS=game` n'est mesuré qu'une fois ; le gain de vitesse de `veryfast` sur
+un long film n'est pas mesuré (3 s pour 24 s de 720p). Prochain : PV5, la bande-annonce (titres à demander à Sam).

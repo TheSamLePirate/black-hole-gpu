@@ -3,6 +3,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { App, E2E, stopServer } from "./lib/app";
 import { Director } from "./lib/director";
+import { promoDir, promoLabel, promoRender } from "./lib/promo-settings";
 
 // A film with its sound (docs/PLAN-VIDEOS-PROMO.md PV3 — Sam, 2 Dec 2026: « GO PV3 AAA, tu feras une vidéo avec des manœuvres
 // stylées », « je veux les effets atmosphériques du F-35 »): an F-35 off Toulon at a July evening's golden hour, 1 200 m over the sea —
@@ -18,9 +19,9 @@ import { Director } from "./lib/director";
 // the film — taped frame for frame, neither silent nor clipped —, the film encoded with it. Duration: ~6.5 min (kerr-mini).
 
 const SECONDS = Number(process.env.PROMO_S ?? 26);
-const FULL = process.env.PROMO_FULL === "1";
-const SIZE = FULL ? { width: 1920, height: 1080, scale: 1 } : { width: 1280, height: 720, scale: 0.5 };
-const DIR = process.env.E2E_SHOTS ?? "remote-results/promo-voltige";
+const R = promoRender();
+const SIZE = { width: R.width, height: R.height, scale: R.scale };
+const DIR = promoDir("voltige");
 mkdirSync(DIR, { recursive: true });
 /** south-west of Cap Sicié over the sea, heading east-north-east along the coast, the evening sun behind on the left */
 const AT = { lat: 43.03, lon: 5.78, msl: 1200, hdg: 70, spd: 225 };
@@ -44,9 +45,7 @@ describe.skipIf(!E2E)("a film with its sound — an F-35's aerobatics off Toulon
   });
 
   test(`${SECONDS} s of F-35 aerobatics, its vapour and its sound`, async () => {
-    await app.scenario(
-      `Vidéo promo · PV3 · voltige F-35 au large de Toulon, vapeur et son, ${SECONDS} s en ${SIZE.height}p24, raster ×${SIZE.scale}`,
-    );
+    await app.scenario(`Vidéo promo · PV3 · voltige F-35 au large de Toulon, vapeur et son, ${SECONDS} s en ${promoLabel(R)}`);
     app.steps(["le F-35 au-dessus de la mer", "le film image par image", "le son rendu", "le film encodé avec son son"]);
 
     await app.step("le F-35 au-dessus de la mer");
@@ -64,7 +63,7 @@ describe.skipIf(!E2E)("a film with its sound — an F-35's aerobatics off Toulon
 
     await app.step("le film image par image");
     const D = new Director(app, { filmDir: DIR, log: (t) => console.log(`  ${t}`) });
-    await D.recordPromo({ fps: 24, ...SIZE });
+    await D.recordPromo({ ...R });
     const k = SECONDS / 26;
     await D.program([
       { kind: "orbit", yaw: [-28, -8], pitch: [5, 3], dist: [34, 26], fov: 42, hold: 6 * k, label: "the aileron roll, from behind" },
@@ -111,19 +110,21 @@ describe.skipIf(!E2E)("a film with its sound — an F-35's aerobatics off Toulon
         `  t ${t} s · ${c.geo ? `${c.geo.alt.toFixed(0)} m · ${c.geo.gs.toFixed(0)} m/s` : "off the Earth"} · ${c.g !== null ? `${c.g.toFixed(1)} g` : "—"} · ${c.fig ?? "no figure"} · AB ${c.ab.toFixed(2)} · trails ${c.trails}${c.lost ? ` · LOST: ${c.lost}` : ""}`,
       );
     });
-    for (const [i, f] of [0.12, 0.35, 0.5, 0.8].map((x) => [x, Math.max(1, Math.round(x * SECONDS * 24))] as const))
+    for (const [i, f] of [0.12, 0.35, 0.5, 0.8].map((x) => [x, Math.max(1, Math.round(x * SECONDS * D.fps))] as const))
       writeFileSync(join(DIR, `frame-${i}.png`), readFileSync(join(DIR, "frames", `${String(f).padStart(5, "0")}.png`)));
-    await app.stepDone(`${SECONDS * 24} images`);
+    await app.stepDone(`${SECONDS * D.fps} images`);
 
     await app.step("le son rendu");
     const film = await D.stop();
     const cuts = JSON.parse(readFileSync(join(DIR, "cuts.json"), "utf8"));
+    // (PV6: the render settings asked held the whole film — none drifted)
+    expect(cuts.render.drift).toEqual([]);
     console.log(
       `  cuts.json: frames ${cuts.frames}, a frame ${JSON.stringify(cuts.renderMs)} ms, black retries ${JSON.stringify(cuts.blackRetries)}, sound ${JSON.stringify(cuts.audio)}`,
     );
     expect(cuts.audio).toBeTruthy();
     // (the sound one timeline with the frames: every captured frame taped, as long as the film)
-    expect(cuts.audio.frames).toBe(SECONDS * 24);
+    expect(cuts.audio.frames).toBe(SECONDS * D.fps);
     expect(Math.abs(cuts.audio.seconds - SECONDS)).toBeLessThan(0.05);
     // (heard — the engines, the wind —, not clipped past the limiter's ceiling)
     expect(cuts.audio.rmsDb).toBeGreaterThan(-45);
@@ -133,11 +134,11 @@ describe.skipIf(!E2E)("a film with its sound — an F-35's aerobatics off Toulon
     );
 
     await app.step("le film encodé avec son son");
-    expect(cuts.frames).toBe(SECONDS * 24);
+    expect(cuts.frames).toBe(SECONDS * D.fps);
     for (const c of checks) {
-      expect(c.canvas).toEqual([SIZE.width, SIZE.height]);
+      expect(c.canvas).toEqual([Math.round(SIZE.width * R.pixelRatio), Math.round(SIZE.height * R.pixelRatio)]);
       expect(c.pipeline).toBe("raster");
-      expect(c.shading).toBe("every");
+      expect(c.shading).toBe(R.shading);
       expect(c.lost).toBeNull();
       expect(c.animate).toBe(true);
     }

@@ -187,7 +187,11 @@ export class BridgeContinuousProfile {
         if (d < Lr) continue;
         need = Math.max(need, pts[i]![2] + above - (this.zA + gBase * span[i]!));
       }
-      H = need;
+      // (never lowered as the ramps grow: grown to half the bridge they left no sample on the plateau — no point exactly at T / 2 —,
+      // the need fell to 0 and the deck lay flat on its ends' heights. The Pont de Normandie's (its roadway 59 m, its ramps wanting
+      // more than its 1 070 m halves) lay on the Seine, its pylons' masts hung on it 100 m up — Sam, 3 Dec 2026: « le pylône gauche
+      // flotte dans les airs ». The grade's cap below holds it.)
+      H = Math.max(H, need);
       const want = room > 1e-4 ? (1.5 * H) / room : T / 2;
       const next = Math.min(T / 2, Math.max(minRamp, want));
       if (next <= Lr + 1e-6) break;

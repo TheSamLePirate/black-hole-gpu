@@ -46,7 +46,7 @@ J4 (fermé, sortie non atteinte), J5 et J6 (fermés).
 | Session (T3) | Lot | État |
 |---|---|---|
 | Mode Aéroport (27–28 nov.) | [PLAN-AEROPORT-AAA](docs/PLAN-AEROPORT-AAA.md) — trafic réel filmé, arrivées et départs | **V18–V24 implémentés** : météo réelle, crabe progressif, chronologie, activité SIM cartographiée, attaches communes et feux occultés ; 133 tests ciblés et deux e2e WebGPU passent. Attaches recalées sur les triangles et trois planches de contrôle (27 nov.) ; quatre Boeing et CRJ900 FGAddon articulés ; repère WGS84 des émissions, occlusion de toutes les silhouettes et adresse du gréement A320 corrigés ; carlingues rapprochées et vitrage CRJ revérifiés en vue Aile ; captures humide/croisière par représentation ; coût GPU non mesuré ; ancien V12 sur trafic vivant non rejoué ; **28 nov. : cinq minutes de trafic observées, roulage/décollage retardé et arrêts reconstruits, courbure/attitude et vitesse verticale UI corrigées ; replay WebGPU 63 assertions et 34 tests ciblés passent** ; **réalisateur continu** : départ dès l’alignement, arrivée jusqu’à arrêt/taxi, rétention hors de la file de piste, pointage relatif et plan Rotation adapté ; 18 tests ciblés et 2 e2e Airport passent, captures de jour conservées ; cadence non mesurée ; **AV1–AV3** : mini-carte Canvas, pose/journal estimés partagés, animations et effets coordonnés ; 109 tests ciblés et trois scénarios e2e passent ; coût non mesuré ; **audit KLAX** : 6 min enregistrées, défauts de couverture/datum/départ chiffrés ; rapport et trois replays, correctifs à mener ; **29 nov. : audit synchronisé 602,866 s, 61 captures, relief/satellite réels ; repli sur un arrêt futur et phase départ→landing confirmés, premiers correctifs appliqués (fenêtre/repli, départ, phase, catégories/datum), replay ciblé vert ; **contre-vérification 604 s / 259 avions reçus tous couverts** : départs présents, faux contacts/phase encore observés, nouveau diagnostic documenté ; **contact/séquences corrigés et vérifiés sur les 3 cas à disponibilité respectée**, nouvelle campagne vivante à faire** ; **2 déc. : analyse AAA (données D1–D10, réalisateur R1–R5, coût), film de référence et rejeu 3D des avions de ligne (R0, brut/interpolé/dessiné) ; AAA-1 données (rapports 30 → 20 s), AAA-2 réalisateur (plans au sol vérifiés, coupe pendant l'attente, 8 plans dont 4 d'ensemble), flotte diverse (777/747/737 au lieu d'A320 agrandis, 96 livrées) — film KATL 26,8 images/s ; arbres sur l'aérodrome : décision de Sam** ; **D10 (une piste, un sens), interface AAA (bandeau télé, tableau, étiquettes 3D, 8 calques) et feux des avions justes sous toutes les vues (secteurs depuis l'œil, occultation, points sur la peau) — e2e kerr-mini réussis** |
-| Vidéos promotionnelles (2 déc.) | [PLAN-VIDEOS-PROMO](docs/PLAN-VIDEOS-PROMO.md) — le réalisateur des e2e en mode promo, image par image | **PV0 fait** : 1080p24 en raster ×1, chaque pixel, données chargées, 614 ms/image sur kerr-mini ; **PV1 fait** (programme, orbite calculée, trépied ; vue spectateur auditée et corrigée ; e2e en 720p24 à 0,5) ; **PV2 fait** (avion + lieu cadrés ensemble, Golden Gate) ; **PV3 fait** (le son du jeu enregistré image par image, mixé dans le MP4 ; voltige F-35) ; **PV4 fait** (2 déc. soir) : combat, porte-avions, vol bas, piste, ponts (Millau, Normandie), formation, cockpit, dogfight au canon, vallée de Chamonix, A320 à Nice, mission « Guerre Méditerranée » et éditeur de missions réussis en 720p24 (vallée et mission refilmées après correctifs) ; films de test sans attente des données (Sam) ; **l'abattage AAA dans le jeu** (boule de feu, épave en feu, fumée noire, débris ; la fumée des épaves était dessinée loin d'elles) ; une nappe blanche derrière le jet en finale de la mission reste ouverte ; prochain : PV5 bande-annonce (titres à demander à Sam) |
+| Vidéos promotionnelles (2 déc.) | [PLAN-VIDEOS-PROMO](docs/PLAN-VIDEOS-PROMO.md) — le réalisateur des e2e en mode promo, image par image | **PV0 fait** : 1080p24 en raster ×1, chaque pixel, données chargées, 614 ms/image sur kerr-mini ; **PV1 fait** (programme, orbite calculée, trépied ; vue spectateur auditée et corrigée ; e2e en 720p24 à 0,5) ; **PV2 fait** (avion + lieu cadrés ensemble, Golden Gate) ; **PV3 fait** (le son du jeu enregistré image par image, mixé dans le MP4 ; voltige F-35) ; **PV4 fait** (2 déc. soir) : combat, porte-avions, vol bas, piste, ponts (Millau, Normandie), formation, cockpit, dogfight au canon, vallée de Chamonix, A320 à Nice, mission « Guerre Méditerranée » et éditeur de missions réussis en 720p24 (vallée et mission refilmées après correctifs) ; films de test sans attente des données (Sam) ; **l'abattage AAA dans le jeu** (boule de feu, épave en feu, fumée noire, débris ; la fumée des épaves était dessinée loin d'elles) ; **3 déc. : défauts des films réglés** (appontage, ailier sur le pont, nappe blanche, niveau de piste et arbres de LFTH, scène proche en mer, nappes de vapeur, EOTS ; couche lointaine posée sur le sol réel ; Golden Gate sans doublons des données, validé par Sam ; Millau à revoir en film ; traînée et flamme du missile recollées à son corps, écart 0,66 → 0,00 m ; pont de Normandie entier — pylône sud posé sur le pont dans le LiDAR, tablier resté plat ; taches sombres sous Millau ôtées — la silhouette IGN effacée sous les tabliers ; film nuageux réussi ; copies des houppiers en panoramique ôtées — la marque raster d'un pixel quitté retirée, un contour pâle en début de plan reste) ; ouverts : haubans en pointillés (très visibles sur les nuages à Normandie) ; **PV6 fait (3 déc.)** : l'outil réglable (résolution, HDR10, ratio, sous-échantillonnage, ombrage, échelle en mouvement, 24 i/s ou cadence du jeu, reflets ; tenus et vérifiés chaque seconde), n'importe quel e2e filmé en temps réel (`E2E_RECORD=1` ; Jupiter `giant-entry` filmé), tout lançable depuis le tableau de bord (vue « Promo films »), guide [VIDEOS-PROMO](docs/VIDEOS-PROMO.md) ; prochain : PV5 bande-annonce (titres à demander à Sam) |
 | Crew, cockpit en tablettes (2 déc.) | [PLAN-CREW-COCKPIT](docs/PLAN-CREW-COCKPIT.md) — mode normal | **CK1–CK5 faits** (postes, phase ; FCU et FMA de l'A320 ; ECAM et procédures ; flotte sur la carte ; manette gardée, 149 ms médiane ; vue 3D, 0,1 ms — e2e `crew-tablets`, `crew-fcu-plan`, `crew-ecam-fire`, `crew-fleet-map`, `crew-lever`, `crew-3d`) ; CK7 « plus tard » |
 | Mode Guerre AAA (1ᵉʳ déc.) | [PLAN-GUERRE-AAA](docs/PLAN-GUERRE-AAA.md) — flotte, interceptions F-35 ↔ A320, dégâts, éjection, IA de combat, théâtre France, ravitailleur A320, réseau, éditeur ; **mode normal** | **W1 fait** (flotte et incarnation : `AiJet` à profils F-35/A320, A320 IA dans la formation, incarnation par la roue et `possess`) ; TCAS sans fausses alertes de flotte ; flight-lab `war` (accéléré 2/2 sur kerr-mini) + option temps réel + réalisateur filmé ; e2e `war-fleet` vert ici et sur kerr-mini ; coût GPU/CPU non mesuré ; **W2, W3 faits** (gestion de flotte ; interceptions F-35 ↔ A320, vols réels pris, détournés, incarnés) — e2e et flight-lab verts sur kerr-mini ; **lot caméra fait** (e2e `war-cinema` vert sur kerr-mini) ; **W4 fait** (dégâts par zones — e2e `war-damage` 3/3 sur kerr-mini) ; **W5 fait** (éjection — e2e `war-eject` 2/2) ; **W6 fait** (IA de combat BFM sur le vrai modèle, ailiers, dogfight 2 contre 2 temps réel filmé ; combat, lueurs et traînées dans toutes les vues ; tremblement corrigé — e2e `war-dogfight` sur kerr-mini, coût non mesuré) ; **W7a fait** (le *Charles de Gaulle* ; les porte-avions choisis comme terrain d'approche aux instruments, Case III — e2e `war-cdg` 5/5 sur kerr-mini) ; **W7b fait** (convois sur la Route Napoléon et la D 14 d'OpenStreetMap, DCA canon, JDAM anticipée sur cible mobile, base de Cuers-Pierrefeu, frégates — e2e `war-france` sur kerr-mini ; frégates du combat remises sur le géoïde) ; **W7c–W7d faits** (mission « Guerre Méditerranée » volée entière et gagnée par l'e2e `war-mission` sur kerr-mini ; appontage aux brins compté « posé » ; ailier au départ d'un pont) — **W7 terminé** ; à trancher par Sam : AIM-9X leurré une fois sur deux ; **W8 fait** (W8a : l'A320 du joueur ravitailleur, deux F-35 IA ravitaillés ensemble — e2e `war-tanker` ; W8b : TEXACO un A320 de la flotte, incarnable — e2e `aar` et `war-texaco` sur kerr-mini) ; **W9a fait** (cargo A320 escorté, chasseurs à proie ; canon de l'IA et cadence des leurres corrigés — l'AIM-9X « leurré une fois sur deux » venait de là ; TCAS sans fausses alertes de la flotte — e2e `war-cargo` en cockpit sur kerr-mini) ; Flight Lab combat fait ; W9b (bombardier) non réalisé ; **W10 fait** (théâtre de mission partagé en salle, flotte et incarnation transmises, image tactique typée ; Crew vue Commande : roue, flotte, avion, outils — e2e `war-net` sur kerr-mini ; CI Pages réparée) ; **W11 fait** (éditeur de missions à toutes les options, unités de guerre, six modèles, bibliothèque, import/export ; identifiants d'objectifs gardés à l'édition — e2e `war-editor` sur kerr-mini) ; **W11c fait** (pilote automatique de guerre de l'avion du joueur, « Suivre en spectateur », « Simuler » dans l'éditeur, réalisateur dans le jeu — e2e `war-simulate` 2/2 sur kerr-mini) ; **W11d fait** (outils de l'éditeur : recherche, règle WGS84, accroche aux routes, annuler/refaire, dupliquer, aperçu animé, chronologie, vue du jeu — e2e `war-editor-tools` sur kerr-mini) ; **W12 fait** (campagne de 17 e2e de guerre sur kerr-mini : 21/24 au premier passage, les 3 échecs corrigés et relancés verts) ; **W13b fait** (l'EOTS en thermique : maillages en température dont les avions de ligne et leurs réacteurs, explosions, niveau automatique ; coût mesuré sur kerr-mini 3,3–3,6 ms à 20 Hz + ~1,1 ms de composition) ; **W13a fait** (zoom continu, PT TRK d'un clic, pilotage au glisser, JDAM sur le point, données sur la vidéo — e2e `war-eots-track`, `war-eots-airliner`) ; **W13c fait** (voie TV — l'image principale recadrée — et vignette casque ; e2e `war-eots-tv` sur kerr-mini) ; **aérodromes dans l'EOTS** (pistes en température — e2e `war-eots-airport` sur kerr-mini) ; **W14a–i faits** (dont toutes les pages sous l'en-tête commun ; PCD mesuré à 0,35 ms/image sur kerr-mini) (TOT, SPI partagé, sans souris, EOTS au regard à travers l'avion — e2e `war-assign`, `war-pcd-hotas`) ; **W14a–d** (langage commun du PCD, TRK, défense, SYS — e2e `war-pcd-pro`) ; **W13e fait** (cibles de l'équipe : une sélection universelle, ses actions par TEAM, la roue, la carte tactique, TARS / Crew ; ailiers IA en passe de bombe ; joueurs par la salle — e2e `war-assign`) ; **W13d fait** (pages ATK — carte d'attaque à dix couches, par boutons, roue et TARS —, RWR, DAS, LINK ; TARS / Crew lisent les pages et pressent leurs touches — e2e `war-pcd-pages` sur kerr-mini) ; **suite** : [PLAN-CREW-COCKPIT](docs/PLAN-CREW-COCKPIT.md) (validé, normal) |
 | A320 AAA (26 nov.) | [PLAN-A320-VOL-AAA](docs/PLAN-A320-VOL-AAA.md) — vol mesuré, physique, molettes, roue, assistance, outils, instruments, navigation | **V0 PASS** (vol de ligne complet 20/20), **K1, W1 faits ; W2, G1 en partie** ; I1/I2 commencés ; **N1 fait** (base de navigation, MCDU, ND VOR.D/NDB/WPT) ; **N2 : AIRWAYS, SID, STAR faits** (CIFP, 755 aéroports US) — discontinuités, HOLD, e2e au poste à faire ; **N3 fait en simulation** (profil vertical, T/D, DES sur chemin, DECEL ; ND, F-PLN, PFD) — vol au banc V2 à faire |
@@ -132,6 +132,30 @@ l'état d'une mission ou d'un combat **non sauvé, dit** ; le réseau **« entre
   (correctifs hors rendu) ; pack national toujours à construire. **Prochaine étape** : accord de Sam → release du pack,
   deux lignes du compose, merge sur main, `sync-lux-data.ts --verify-only` contre la production.
 
+### 2026-12-03 14:40 UTC — Vidéos promo PV6 : l'outil réglable, n'importe quel e2e filmé, lancé depuis le tableau de bord
+
+- **Contribution** : §19 (l'expérience montrée : films promo et captures de n'importe quel parcours, à des réglages de rendu
+  nommés) ; [PLAN-VIDEOS-PROMO](docs/PLAN-VIDEOS-PROMO.md) PV6, guide [VIDEOS-PROMO](docs/VIDEOS-PROMO.md). Rien dans la frame du jeu :
+  une relecture HDR entre deux images, seulement pendant un film HDR.
+- **Changements** : `tests/e2e/lib/promo-settings.ts` (les réglages `PROMO_*`, vérifiés), `lib/director.ts` (posés avant la
+  compilation, relus chaque seconde, `cuts.json › render` ; cadence du jeu mesurée au premier plan ; HDR10 par `libx265`),
+  `src/hdr10.ts` + `renderer.exportHDR` + `__bh.film.hdrFrame/hdrPart` (BT.2020, PQ, 10 bits), `lib/page-film.ts` + `lib/app.ts`
+  (`E2E_RECORD=1` : n'importe quel e2e filmé en temps réel, réglages dans le lien, démarrage coupé, Chrome fermé avant l'encodage),
+  `scripts/e2e.ts` (les variables enfin transmises au mini — avant, aucune n'y arrivait), `scripts/dashboard/promo.ts`, `server.ts`,
+  `ui/app.ts` (vue « Promo films », versions en file, vidéos lues dans la page) ; les 15 films promo branchés sur les réglages. Docs :
+  VIDEOS-PROMO (nouveau), E2E, E2E-CATALOGUE, BH-API, GRAPHICS-PIPELINE, README, PLAN-VIDEOS-PROMO.
+- **Preuves (observées sur kerr-mini)** : `promo-engine` avec 8 réglages à la fois (720p HDR10, ratio 1,5, sous-éch. 2×, ombrage ½,
+  raster 0,75, cadence du jeu, reflets) réussi, cadence mesurée 9 i/s, aucun écart, `film-hdr.mp4` HEVC Main 10 PQ/BT.2020 (pic
+  811 cd/m²) ; `smoke` filmé en temps réel, 17/17, réglages tenus dès la 1ʳᵉ s, 243 images de démarrage coupées, encodé en 3 s ;
+  `giant-entry` (Jupiter) filmé en 1080p, réussi, 8 940 images en 198 s ; un film lancé par clics depuis la page du tableau de bord,
+  réussi, réglages tenus. Unitaires : 23 (réglages, HDR10, réalisateur), gardes e2e et tableau de bord 75 ; tsc, Biome,
+  pipeline-inventory --check passent.
+- **Défauts trouvés et réglés en route** : nombre d'images après l'arrêt, cadence mesurée pendant le chargement (8 i/s), réglages
+  temps réel posés 5 s trop tard, une minute d'écran titre en tête (Jupiter), Chrome ouvert ≈ 3 min pendant l'encodage (« il ne
+  s'arrête pas », Sam), un `.DS_Store` qui bloquait la liste des films, la durée tapée perdue au clic.
+- **Limites / non vérifié** : le film temps réel est SDR et sans son ; la cadence du jeu n'est mesurée qu'une fois ; le gain de
+  `veryfast` sur un long encodage n'est pas mesuré ; le coût de `exportHDR` n'est pas mesuré. Prochain : PV5, la bande-annonce.
+
 ### 2026-12-03 14:00 UTC — Contre-revue n° 5 `luxembourg-aaa` : optimisation COG HLOD (5,1× CPU, −2,6 s latence d'arrivée), 0 triangle dégénéré dans les 38 cellules KBM1, précisions `GRAPHICS-PIPELINE.md` §8.4, relance des 2 E2E
 
 - Contribution à la destination : convergence WebGPU AAA — réduction du coût CPU et du nombre de requêtes Range sur le relief HLOD COG (règle 1 respectée, écart d'altitude `0,0000 m`), propreté géométrique des maillages proches J8-8 KBM1 (0 triangle d'aire nulle), honnêteté des mesures GPU (`GRAPHICS-PIPELINE.md` §8.4).
@@ -156,6 +180,39 @@ l'état d'une mission ou d'un combat **non sauvé, dit** ; le réseau **« entre
 - Limites / transitions restantes : `BAT-EMISSIF` suivi à part sur `main` (`40d8b656`) ; hauteur unique au p85 sur les toits plats à gradins (tour Kirchberg) ; pack national en attente de validation avant génération et sync `samlepirate.org/data/lux/`.
 - Suite : relecture finale de `luxembourg-aaa` avant merge dans `main`, puis construction du pack national.
 
+### 2026-12-03 13:40 UTC — Les copies des houppiers dans les panoramiques : la marque raster d'un pixel quitté retirée
+
+- **Contribution** : socle raster (§7 : une surface finale juste à chaque pixel, la reconstruction ne reprend pas un objet parti) ; films
+  PV4/PV5 sans arbres dédoublés.
+- **Changements** :
+  - `shaders/trace.wgsl` `shadeMark` : ôte une marque ombrée d'une image passée là où la visibilité ne couvre rien, et son estampille.
+  - `renderer.ts` : `shadeMark` lancé à toute cadence d'ombrage (avant : > 1 seulement).
+  - `tests/e2e/lib/director.ts` : `PROMO_DIAG` (passes coupées par fenêtres de temps du film).
+  - Docs : PROBLEMES (copies barrées, contour pâle restant), GRAPHICS-PIPELINE (C17 et le 3 déc.), E2E-CATALOGUE.
+- **Preuve** : observée sur kerr-mini, 720p ×0,5. Diagnostic `20261203-135839` : copies présentes flou, historique et remontée
+  coupés ensemble — pas un historique temporel. Un premier essai dans `temporal` (plage des pixels de ciel) n'a rien changé
+  (`20261203-134930`), retiré. Après le correctif `20261203-141220` (réussi) : images 744, 760, 790 sans copies ; check-wgsl 90/90,
+  tsc, Biome, e2e-* 40/40.
+- **Limites** : un contour pâle et translucide reste autour du houppier le plus rapide dans les premières images d'un plan (image
+  720) ; à la cadence 1, une passe plein écran de plus, coût non mesuré ; la règle de l'horizon gardée là où le raster couvre le pixel,
+  le scintillement de l'horizon non remesuré.
+
+### 2026-12-03 12:50 UTC — Millau sans taches sous le tablier : la silhouette lointaine IGN effacée sous les ponts
+
+- **Contribution** : préparation des données (§7 : une donnée fausse corrigée à la source, pour le traceur et les anneaux du raster) ;
+  films PV4/PV5 sans artefact sous le viaduc.
+- **Changements** :
+  - `system/water-mask.ts` : `bridgeMask` (les tabliers d'une tuile OpenFreeMap, leur largeur et un texel de chaque côté).
+  - `system/water-flatten.ts` : `clearOverBridges` ; `system/tile-decode.ts` : appelé dans l'opération `flatten` (niveaux z 12–13).
+  - e2e `promo-bridges` : `PROMO_WEATHER` (météo du film), `PROMO_SILHOUETTES=0` ; l'assertion de Normandie seulement si le film l'atteint.
+  - Test `water-mask` (tablier, bordure, route non-pont, bac ; silhouette effacée sous le tablier, tour voisine gardée).
+  - Docs : PROBLEMES (entrée barrée), GRAPHICS-PIPELINE, E2E-CATALOGUE.
+- **Preuve** : observée sur kerr-mini, 720p ×0,5, données attendues, plan « sous le tablier » (images 240, 300). Sans le correctif
+  `20261203-045928` : taches. Avec, beau temps `20261203-133653` (Millau seul, 14 s) : aucune. Avec, nuageux `20261203-132159`
+  (réussi) : aucune. Unitaires water-mask/water-flatten 13/13, e2e-* 39/39, tsc, Biome.
+- **Limites** : z 11 non traité ; un pont absent d'OpenFreeMap garde sa silhouette ; coût du décodage non mesuré. Vu au film nuageux,
+  non traité : les haubans de Normandie en nappes de points sombres sur les nuages (défaut « haubans en pointillés » déjà ouvert).
+
 ### 2026-12-03 04:30 UTC — Contre-revues n° 2 & n° 3 `luxembourg-aaa` : garde-fous e2e, manifeste hors ligne `ZONE_CACHE → SHELL` + réessai backoff, A/B GPU KBM1 & A/B COG worker 30 km, F11 durci
 
 - Contribution à la destination : convergence WebGPU AAA — intégrité hors ligne après mise à jour de build, bundle JS indépendant de la taille du pack national, garde-fous e2e verts, mesures A/B honnêtes avec témoins positif et négatif (règles 1 et 3).
@@ -178,6 +235,65 @@ l'état d'une mission ou d'un combat **non sauvé, dit** ; le réseau **« entre
 - Limites / transitions restantes : cause de l'ancienne tache magenta (`293b37dc`) non isolée (cause inconnue, 0 px sur les captures actuelles, garde e2e active) ; hauteur unique au p85 sur les toits plats à gradins (tour Kirchberg) ; pack national en attente de validation avant génération et sync `samlepirate.org/data/lux/`.
 - Suite : relecture finale de `luxembourg-aaa` avant merge dans `main`, puis construction du pack national.
 
+### 2026-12-03 04:15 UTC — Le pont de Normandie entier : le sol LiDAR vérifié, le tablier à sa hauteur
+
+- **Contribution** : préparation des données (§7 : le monde possède le sol ; un relevé faux corrigé à la source pour tous ses lecteurs
+  de la scène proche) ; films PV4/PV5 sans pylône flottant.
+- **Changements** :
+  - `system/ign-canopy.ts` : `lidarSpiky`, `LIDAR_SPIKE_M` ; un bloc de sol LiDAR à saut est vérifié contre le RGE ALTI
+    (`lidarYields` d'`earth-tiles.ts`).
+  - `system/bridge-surface-service.ts` : la hauteur voulue du profil ne redescend plus quand les rampes s'allongent.
+  - Tests : `bridge-notable` (tablier de Normandie, crête > 45 m, pente ≤ 6,5 %, pylônes entiers), `ign-canopy` (pylône dans le LiDAR,
+    témoins), avec témoins négatifs (les deux échouent sans le correctif). Sonde `promo-bridges` (`PROMO_PROBE_IDS`,
+    `PROMO_PROBE_TRAILS`).
+  - Docs : PROBLEMES (entrée barrée, Millau complété), GRAPHICS-PIPELINE, E2E-CATALOGUE.
+- **Preuve** : mesuré par la sonde de la scène proche sur kerr-mini. Avant (`20261203-045235`) : pylône sud sans solide sous 145 m,
+  tablier à ~9 m. Après (`20261203-045928`, réussi, 720p, données attendues) : deux pylônes du pied (~4 m) à ~114 m, tablier ~49 m.
+  Images 488, 507, 560 comparées. Sol LiDAR lu par `IgnLand` : 107,2 m → 5,6 m au pylône sud. Unitaires 228/228 du lot, tsc, Biome.
+- **Limites** : coût non mesuré (une requête RGE ALTI de plus par bloc à saut). Tout tablier du jeu dont les rampes atteignent la moitié
+  du pont monte désormais jusqu'au plafond de sa pente : non revu ailleurs qu'à Normandie. Les taches sombres de Millau restent (autre
+  cause). Ciel plus sombre dans les films de Normandie depuis 04 h 29, non expliqué, antérieur à ces correctifs.
+
+### 2026-12-03 03:35 UTC — La traînée et la flamme des missiles recollées à leur corps
+
+- **Contribution** : une responsabilité de repère tenue (§7 : la vue possède sa pose ; les traînées projetées dans le même repère
+  orthonormé que les corps) ; films PV4/PV5 sans missile à traînée décalée.
+- **Changements** :
+  - `src/contrails.ts` : `view(…, local?)` ramène `p − x` dans le repère local orthonormé avant la projection sur les axes de l'avion ;
+    `ContrailStep.local`.
+  - `controller/computer.ts contrailsFrame` : axes locaux (`shipAxesLocal`) et `local` (`fr.toLocal`) ; `main.ts` (rejeu) aussi.
+  - `controller/spectator.ts shipFromView` : l'avion piloté posé par `earthView` des deux côtés, comme le corps du missile.
+  - `promo-combat` : sonde `PROMO_TRAIL_PROBE=1` (tête de traînée contre corps, repère caméra, `trail-probe.json`).
+  - Docs : PROBLEMES (entrée barrée, cause, images), GRAPHICS-PIPELINE (section du 3 déc.), E2E-CATALOGUE (levier).
+- **Preuve** : observé et mesuré par la sonde, kerr-mini (`20261203-041859-promo-combat`, réussi, 816 images, 280 ms/image médiane) :
+  écart 0,00 m sur 107 images de la vue missile (avion à 0,16–3,6 km), contre 0,02 → 0,66 m avant
+  (`20261203-033713-promo-combat`). La sonde a son témoin positif dans le run d'avant (elle voyait l'écart croître avec la distance) et
+  un résultat nul après. Images 290 et 333 comparées : la fumée et la flamme partent de la tuyère. Unitaires `contrails` 8/8,
+  e2e-*/director-promo 47/47, tsc, Biome.
+- **Cause** : les axes de l'avion pris dans le repère de la scène (`fr.fromLocal`) ne sont pas orthogonaux près d'un trou de ver
+  représenté (étirement ~1,8·10⁻⁴ le long de sa normale) ; le produit scalaire tordait les vecteurs de ~0,18 m par km.
+- **Non fait / limites** : coût CPU non mesuré (une normalisation et une rotation de plus par sommet de traînée). Les autres lecteurs de
+  `fr.fromLocal` dans des produits scalaires n'ont pas été passés en revue.
+
+### 2026-12-03 02:31 UTC — Golden Gate : les ponts des données découpés le long du pont du catalogue
+
+- **Contribution** : préparation des données de la scène proche (§7, une responsabilité : le pont du catalogue possède son tracé) ; films
+  PV4/PV5 sans défaut au Golden Gate.
+- **Changements** :
+  - `system/bridge-catalogue.ts` : `notableBridgeAt`, `onNotableBridge` (déplacé depuis `street-far.ts`, même règle),
+    `doublesNotable`, `clipNotables`.
+  - `system/scenery-worker.ts` : les tabliers des données (cellules, OpenMapTiles), joints, perdent leurs tronçons parallèles à un pont du
+    catalogue construit ; les surfaces de pont le long du couloir sont écartées ; `stats().notableDoubles` (`scenery.ts`,
+    `scenery-data.ts`).
+  - `tests/bridge-catalogue-doubles.test.ts` (témoins positifs et négatifs) ; `promo-poi` lit et journalise le compteur.
+  - Docs : PROBLEMES (entrée barrée), GRAPHICS-PIPELINE (section du 3 déc.), BH-API.
+- **Preuve** : unitaires 5/5 + `street-far` ; tsc, Biome, `pipeline-inventory --check`. E2E `promo-poi` kerr-mini réussi (360 images,
+  298 ms médiane) : 13 tabliers découpés (2 avec le seul écart des lignes entières, ce Mac) ; la ligne sur l'eau de l'image 115 et le
+  flotteur de l'image 312 ont disparu (planches dans `docs/progress/videos-promo/`) ; Sam : « le golden gate est OK visuellement ».
+- **Limites** : coût de l'échantillonnage dans le worker non mesuré ; Millau à refilmer (le run de cette nuit s'est bloqué côté ce Mac,
+  arrêté) ; la sonde de couches de `promo-poi` (`PROMO_PROBE_LAYERS`) n'aboutit plus (attente de `film.converge` sans image).
+- **Prochaine étape** : Millau en film, puis les défauts d'image ouverts et PV5.
+
 ### 2026-12-03 02:30 UTC — Contre-revue AAA `luxembourg-aaa` : 4 bloquants + 6 points traités (pente MNS `slope50`, cache prod `no-cache`, vrai hors-ligne F11, hiver forêt LU-8, 0 magenta, cadence stabilisée ELLX)
 
 - Contribution à la destination : convergence WebGPU AAA — intégrité des contrats de données (toits mesurés par pente MNS sans heuristique de surface), résilience réseau/cache prod, hors-ligne réel vérifié par coupure CDP, lisibilité/absence d'artefacts NaN en Airport View.
@@ -195,6 +311,52 @@ l'état d'une mission ou d'un combat **non sauvé, dit** ; le réseau **« entre
   - Non effectués : `check-wgsl` (aucun shader modifié), génération/publication du pack national complet (~238k bât.), A/B COG worker en streaming froid depuis 30 km vs `3d131d75`, A/B KBM1 avant/après, mesures GPU sur `kerr-mini`.
 - Limites / transitions restantes : les 38 cellules livrées couvrent ELLX et la Vieille Ville de Luxembourg ; le reste du pays attend la génération du pack national (`scripts/build-lux-buildings.ts --with-mns --resume`) et sa publication sur `samlepirate.org/data/lux/` (accès serveur / redéploiement Portainer de Sam).
 - Suite : contre-revue finale de `luxembourg-aaa` avant merge dans `main`, puis construction et sync du pack national sur `samlepirate.org/data/lux/`.
+
+### 2026-12-03 01:40 UTC — Défauts des films PV4 réglés avant la bande-annonce
+
+- **Contribution** : §19 (vidéos promotionnelles ; l'expérience de vol et de combat), [PLAN-VIDEOS-PROMO](docs/PLAN-VIDEOS-PROMO.md)
+  avant PV5 (« Règle les problèmes à régler […] pour qu'on puisse faire ensuite une bande-annonce parfaite », Sam). Contrats préservés :
+  WGS84 partout (niveaux de piste, fumées en ECEF), sol nu du monde pour la couche lointaine.
+- **Changements** :
+  - Appontage :
+    - `game/trap.ts`, `controller/trap.ts` : nez tenu vers le pont dès qu'un brin est pris, quelle que soit la phase ; plein gaz
+      sec sur le pont ;
+    - un rebond après le toucher reste un toucher : avant, il déclenchait un *wave-off* en postcombustion au-dessus des brins, et le
+      jet se dressait à 81°.
+  - Ailiers (`controller/wingmen.ts`) : en finale de leur leader vers un porte-avions, ils rompent et attendent au-dessus du navire
+    (`deckHold`). Avant, ils le suivaient à travers l'îlot.
+  - Niveaux de piste remesurés toutes les 10 s (`world/runways3d.ts`). La clé de la scène proche suit leur révision
+    (`game/sites.ts`, `system/scenery.ts`), si bien que les arbres de Toulon-Hyères sont regradés.
+  - BD TOPO en mer sautée (`system/scenery-worker.ts`, `scenery-sources.ts`, bathymétrie Terrarium lue à z10).
+  - Couche lointaine des rues (`system/street-far.ts`, `scenery-raster.ts carAt`) : voitures, lampadaires et tabliers sur le sol réel
+    (grille 9 × 9), tabliers de rive à rive, ponts notables et segments de pont exclus.
+  - Traînées :
+    - fumées des unités au sol et des missiles placées en ECEF (`controller/computer.ts smokeAt`) ;
+    - nappes de vapeur posées dans le plan de l'aile, déchirées (`contrails.ts`, `ship.wgsl`).
+  - Tests de l'EOTS : le zoom réglé avec le champ étroit.
+  - Directeur : leviers de diagnostic `PROMO_SHUTTER`, `PROMO_TREE_MOTION` ; `promo-carrier` exige `bdtopoSea` > 50.
+  - Docs : PROBLEMES (entrées barrées ou mises à jour), GRAPHICS-PIPELINE (section du 3 déc.), BH-API (`bdtopoSea`, `deckHold`),
+    VOL-AVIONS partie I et apprendre-avions (leçon 8), apprendre-a-voler-examens.
+- **Preuve** :
+  - Unitaires :
+    - `trap.test.ts` 12/12 ; nouveau test sur le Charles de Gaulle avec témoin (ancien code : nez à 81°, 48° à l'arrêt ; nouveau :
+      10–17° au plus, 0° à l'arrêt) ; ailier en attente au-dessus de 594 m ;
+    - `runway-level`, `scenery`, `street-far`, `bridge-heights`, e2e-guards, `director-promo` : 91 ; tsc propre ;
+    - kerr-mini : `check-wgsl` 90/90.
+  - E2E, planches lues :
+    - kerr-mini : `promo-runway` (piste à 1,5 m, pas de descente, arbres posés), `promo-voltige` (nappes), `promo-mission` run 10
+      (brin pris à 45,4 s, 17 m stables, 14 m/s) ;
+    - ce Mac : `promo-carrier` (168 tuiles en mer sautées, scène prête).
+- **Limites et ouvert** :
+  - Copies des houppiers dans les panoramiques au long foyer : ce n'est pas leur mouvement propre (film sans, ce Mac). Le diagnostic
+    continue.
+  - Traînée du missile décalée de son corps : toujours là (`promo-combat`, ce Mac), entre les deux chaînes vers l'image.
+  - Haubans en pointillés, cockpit de nuit, boule de feu plate : non traités.
+  - `promo-combat` sur le mini : tir trop tardif au run de cette nuit (rejoué réussi ici) ; `promo-runway` avec `PROMO_SHUTTER=0` arrêté
+    par « F-35B: the gear collapsed ».
+  - Golden Gate et Millau : en cours sur le mini au moment de l'entrée.
+  - Coûts non mesurés.
+- **Prochaine étape** : les deux défauts d'image ouverts (copies, traînée du missile), puis PV5 (titres à demander à Sam).
 
 ### 2026-12-03 01:02 UTC — Revue AAA `luxembourg-aaa` : 12 points traités (COG worker, BD-L-Bati3D IFD 0 + maillages J8-8, frontière, hiver vérifié, viaducs OSM à arches, E2E règle 13 & F11)
 

@@ -4,6 +4,7 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { hostname } from "node:os";
 import { join } from "node:path";
+import { promoEnvChecked } from "../../tests/e2e/lib/promo-settings";
 import { type LogEvent, LogParser, type LogSummary, parseLog } from "./parse-log";
 
 export const RESULTS = "remote-results";
@@ -47,7 +48,18 @@ export interface Run {
   flight?: FlightRequest;
 }
 
-const ENV_ALLOWED = new Set(["UPDATE", "RATCHET", "SHOT", "HUD_BOXES", "TARS_LIVE", "TARS_LONG", "TARS_MODEL", "E2E_CDP_TIMEOUT"]);
+const ENV_ALLOWED = new Set([
+  "UPDATE",
+  "RATCHET",
+  "SHOT",
+  "HUD_BOXES",
+  "TARS_LIVE",
+  "TARS_LONG",
+  "TARS_MODEL",
+  "E2E_CDP_TIMEOUT",
+  // (PV6: any e2e filmed in real time — tests/e2e/lib/page-film.ts)
+  "E2E_RECORD",
+]);
 
 type Emit = (msg: Record<string, unknown>) => void;
 
@@ -86,13 +98,25 @@ export function startRun(req: RunRequest, emit: Emit): Run {
   if (req.each) args.push("--each");
   args.push(...req.files);
   if (req.testName) args.push("-t", req.testName);
-  const extra = Object.fromEntries(Object.entries(req.env ?? {}).filter(([k]) => ENV_ALLOWED.has(k)));
+  // (the safe names; a promo film's settings, each value checked — one not offered refuses the run, said: PV6)
+  const extra = {
+    ...Object.fromEntries(Object.entries(req.env ?? {}).filter(([k]) => ENV_ALLOWED.has(k))),
+    ...promoEnvChecked(req.env ?? {}),
+  };
+  const film = req.files.length === 1 && extra.E2E_RECORD === "1";
+  const promo = req.files.length === 1 && (/^promo-/.test(req.files[0]!) || film);
   // (the mini gets the variables in its command: remote.ts runs `E2E=1 <cmd>` there)
   const prefix = Object.entries(extra).map(([k, v]) => `${k}=${v}`);
   const run: Run = {
     id,
     source: "dash",
-    title: req.files.length ? req.files.join(" ") : "all e2e",
+    title: `${req.files.length ? req.files.join(" ") : "all e2e"}${
+      promo && Object.keys(extra).length
+        ? ` · ${Object.entries(extra)
+            .map(([k, v]) => `${k.replace(/^PROMO_/, "").toLowerCase()} ${v}`)
+            .join(", ")}`
+        : ""
+    }`,
     where: req.where === "mini" ? "kerr-mini" : req.where === "pc" ? "kerr-pc" : "here",
     cmd: [...prefix, ...args].join(" "),
     state: "running",
@@ -101,7 +125,11 @@ export function startRun(req: RunRequest, emit: Emit): Run {
     hasLog: true,
     request: req,
   };
-  return launch(run, args, { ...extra, E2E_SUMMARY: join(dir, "summary.json") }, emit);
+  // (a promo film made here: in the run's own folder — several versions side by side, none written over another's)
+  // (any e2e's real-time film: in the run's folder too)
+  const shots: Record<string, string> =
+    promo && req.where === "here" ? (film ? { E2E_RECORD_DIR: join(dir, "film") } : { E2E_SHOTS: join(dir, "promo") }) : {};
+  return launch(run, args, { ...extra, ...shots, E2E_SUMMARY: join(dir, "summary.json") }, emit);
 }
 
 /** Follows a job of the mini's started elsewhere (remote.ts logs -f): streamed and kept like a run of its own. */

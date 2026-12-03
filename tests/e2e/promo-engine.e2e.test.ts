@@ -3,6 +3,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { App, E2E, stopServer } from "./lib/app";
 import { Director } from "./lib/director";
+import { promoDir, promoLabel, promoRender } from "./lib/promo-settings";
 
 // The promo films' engine (docs/PLAN-VIDEOS-PROMO.md PV0 — Sam, 2 Dec 2026: « raster 100 %, chaque pixel, rendu en ×1, ratio de pixel 1 ;
 // voir le jeu en 24 fps et donc la vidéo en 24 fps, en 1080 ou en 720 » — « que des plans exceptionnels, avec toutes les données
@@ -20,17 +21,17 @@ import { Director } from "./lib/director";
 const SECONDS = Number(process.env.PROMO_S ?? 9);
 /** the film's size and render scale: the e2e's 720p at 0.5 (Sam, 2 Dec 2026: « on fera les tests en 720@24, raster échelle 0.5, pour aller
  *  plus vite »); PROMO_FULL=1 the promo films' own, 1080p at 1 */
-const FULL = process.env.PROMO_FULL === "1";
-const SIZE = FULL ? { width: 1920, height: 1080, scale: 1 } : { width: 1280, height: 720, scale: 0.5 };
-const DIR = process.env.E2E_SHOTS ?? "remote-results/promo-engine";
+const R = promoRender();
+const SIZE = { width: R.width, height: R.height, scale: R.scale };
+const DIR = promoDir("engine");
 mkdirSync(DIR, { recursive: true });
 /** the Chamonix valley, heading up it to the north-east, Mont Blanc on the right */
 const AT = { lat: 45.89, lon: 6.83, agl: 260, hdg: 50, spd: 170 };
 
-describe.skipIf(!E2E)("the promo films' engine — frame by frame, raster ×1, every pixel, 24 i/s", () => {
+describe.skipIf(!E2E)("the promo films' engine — frame by frame, at the render settings asked (PROMO_*)", () => {
   let app: App;
   beforeAll(async () => {
-    app = await App.boot({ width: FULL ? 1920 : 1280, height: FULL ? 1080 : 720, hash: "scene=game:artemis", tiles: true });
+    app = await App.boot({ width: SIZE.width, height: SIZE.height, hash: "scene=game:artemis", tiles: true });
     await app.waitFor("__bh.camera.piloting", 60_000);
   }, 300_000);
   afterAll(() => {
@@ -39,9 +40,7 @@ describe.skipIf(!E2E)("the promo films' engine — frame by frame, raster ×1, e
   });
 
   test(`${SECONDS} s of an F-35 over Chamonix, filmed frame by frame`, async () => {
-    await app.scenario(
-      `Vidéo promo · moteur PV0/PV1 · F-35 à Chamonix, ${SECONDS} s en ${SIZE.height}p24, raster ×${SIZE.scale}, chaque pixel`,
-    );
+    await app.scenario(`Vidéo promo · moteur PV0/PV1 · F-35 à Chamonix, ${SECONDS} s en ${promoLabel(R)}`);
     app.steps(["le F-35 en vol", "le film image par image", "le film encodé"]);
 
     await app.step("le F-35 en vol");
@@ -57,7 +56,7 @@ describe.skipIf(!E2E)("the promo films' engine — frame by frame, raster ×1, e
 
     await app.step("le film image par image");
     const D = new Director(app, { filmDir: DIR, log: (t) => console.log(`  ${t}`) });
-    await D.recordPromo({ fps: 24, ...SIZE });
+    await D.recordPromo({ ...R });
     // (the program — PV1's shots —: the director's chase, an orbit revealing the valley round the jet — from behind to its side, drawn
     // out, the lens opened —, then a tripod on the valley's floor 1.55 km ahead and 200 m aside — the jet there at the shot's middle: 7.5 s of film and three 0.5 s pre-rolls at 170 m/s —, passing it)
     const D2R = Math.PI / 180,
@@ -94,27 +93,30 @@ describe.skipIf(!E2E)("the promo films' engine — frame by frame, raster ×1, e
             shot: __bh.camera.spectating ? "spectator:" + __bh.camera.viewController().s.subjectView : String(__bh.settings.shipMount) }; })()`),
       );
     });
-    for (const [i, k] of [0, 0.2, 0.4, 0.5, 0.6, 0.75, 0.9, 0.99].map((x) => [x, Math.max(1, Math.round(x * SECONDS * 24))] as const))
+    for (const [i, k] of [0, 0.2, 0.4, 0.5, 0.6, 0.75, 0.9, 0.99].map((x) => [x, Math.max(1, Math.round(x * SECONDS * D.fps))] as const))
       writeFileSync(join(DIR, `frame-${i}.png`), readFileSync(join(DIR, "frames", `${String(k).padStart(5, "0")}.png`)));
     const film = await D.stop();
     console.log(`  checks: ${JSON.stringify(checks)}`);
-    await app.stepDone(`${SECONDS * 24} images`);
+    await app.stepDone(`${SECONDS * D.fps} images`);
 
     await app.step("le film encodé");
     const cuts = JSON.parse(readFileSync(join(DIR, "cuts.json"), "utf8"));
+    // (PV6: the render settings asked held the whole film — none drifted)
+    expect(cuts.render.drift).toEqual([]);
     console.log(
       `  cuts.json: frames ${cuts.frames}, a frame ${JSON.stringify(cuts.renderMs)} ms, data waits ${JSON.stringify(cuts.dataWaits)}`,
     );
-    expect(cuts.frames).toBe(SECONDS * 24);
+    expect(cuts.frames).toBe(SECONDS * D.fps);
     // (the three shots drawn: the chase's mount, the orbit's, the free camera's tower)
     const shots = checks.map((c) => c.shot);
     expect(shots[0]).toBe("director");
     expect(shots.at(-1)).toBe("spectator:tower");
     for (const c of checks) {
-      expect(c.canvas).toEqual([SIZE.width, SIZE.height]);
-      if (c.live) expect(c.live).toEqual([SIZE.width * SIZE.scale, SIZE.height * SIZE.scale]);
+      expect(c.canvas).toEqual([Math.round(SIZE.width * R.pixelRatio), Math.round(SIZE.height * R.pixelRatio)]);
+      if (c.live)
+        expect(c.live).toEqual([Math.round(SIZE.width * R.pixelRatio * SIZE.scale), Math.round(SIZE.height * R.pixelRatio * SIZE.scale)]);
       expect(c.pipeline).toBe("raster");
-      expect(c.shading).toBe("every");
+      expect(c.shading).toBe(R.shading);
     }
     expect(cuts.dataWaits.filter((w: { gaveUp: boolean }) => w.gaveUp)).toEqual([]);
     expect(film).toBeTruthy();

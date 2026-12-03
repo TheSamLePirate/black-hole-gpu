@@ -3,6 +3,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { App, E2E, stopServer } from "./lib/app";
 import { Director } from "./lib/director";
+import { promoDir, promoLabel, promoRender } from "./lib/promo-settings";
 
 // The speed clip (docs/PLAN-VIDEOS-PROMO.md PV4-4 — Sam, 2 Dec 2026: « des super mouvements caméra cinématiques, qui mettent en scène la
 // vitesse »): an F-35 at 30 m over the sea at 270 m/s along the Calanques' cliffs, west from off Cassis, at a July evening's golden hour.
@@ -22,9 +23,9 @@ import { Director } from "./lib/director";
 // Duration: ~8 min (kerr-mini).
 
 const SECONDS = Number(process.env.PROMO_S ?? 28);
-const FULL = process.env.PROMO_FULL === "1";
-const SIZE = FULL ? { width: 1920, height: 1080, scale: 1 } : { width: 1280, height: 720, scale: 0.5 };
-const DIR = process.env.E2E_SHOTS ?? "remote-results/promo-lowlevel";
+const R = promoRender();
+const SIZE = { width: R.width, height: R.height, scale: R.scale };
+const DIR = promoDir("lowlevel");
 mkdirSync(DIR, { recursive: true });
 /** off Cassis, heading west along the Calanques, 30 m over the sea — its latitude chosen by the relief (`LINE`) */
 const AT = { lat: 43.2, lon: 5.53, msl: 30, hdg: 270, spd: 270 };
@@ -44,9 +45,7 @@ describe.skipIf(!E2E)("the speed clip — an F-35 at 30 m along the Calanques", 
   });
 
   test(`${SECONDS} s at 30 m over the sea, the pull-up`, async () => {
-    await app.scenario(
-      `Vidéo promo · PV4-4 · vitesse au ras de l'eau, les Calanques, ${SECONDS} s en ${SIZE.height}p24, raster ×${SIZE.scale}`,
-    );
+    await app.scenario(`Vidéo promo · PV4-4 · vitesse au ras de l'eau, les Calanques, ${SECONDS} s en ${promoLabel(R)}`);
     app.steps(["le F-35 au ras de l'eau", "le film image par image", "le son", "le bilan"]);
 
     await app.step("le F-35 au ras de l'eau");
@@ -88,7 +87,7 @@ describe.skipIf(!E2E)("the speed clip — an F-35 at 30 m along the Calanques", 
 
     await app.step("le film image par image");
     const D = new Director(app, { filmDir: DIR, log: (t) => console.log(`  ${t}`) });
-    await D.recordPromo({ fps: 24, ...SIZE });
+    await D.recordPromo({ ...R });
     await D.program([
       // (heading west, its left the open sea to the south: the eye there on the water, the cliffs beyond the jet)
       // (a long lens on the water, the jet 40 % of the frame — the game's director's fly-by, cine/brain.ts: run 3 held it a speck)
@@ -141,21 +140,23 @@ describe.skipIf(!E2E)("the speed clip — an F-35 at 30 m along the Calanques", 
       checks.push({ t, ...c });
       console.log(`  t ${t} s · ${c.alt?.toFixed(1)} m · ${c.gs?.toFixed(0)} m/s${c.lost ? ` · LOST: ${c.lost}` : ""}`);
     });
-    for (const [i, f] of [0.08, 0.2, 0.33, 0.5, 0.65, 0.85, 0.95].map((x) => [x, Math.max(1, Math.round(x * SECONDS * 24))] as const))
+    for (const [i, f] of [0.08, 0.2, 0.33, 0.5, 0.65, 0.85, 0.95].map((x) => [x, Math.max(1, Math.round(x * SECONDS * D.fps))] as const))
       writeFileSync(join(DIR, `frame-${i}.png`), readFileSync(join(DIR, "frames", `${String(f).padStart(5, "0")}.png`)));
-    await app.stepDone(`${SECONDS * 24} images`);
+    await app.stepDone(`${SECONDS * D.fps} images`);
 
     await app.step("le son");
     const film = await D.stop();
     const cuts = JSON.parse(readFileSync(join(DIR, "cuts.json"), "utf8"));
+    // (PV6: the render settings asked held the whole film — none drifted)
+    expect(cuts.render.drift).toEqual([]);
     console.log(`  cuts.json: frames ${cuts.frames}, a frame ${JSON.stringify(cuts.renderMs)} ms, sound ${JSON.stringify(cuts.audio)}`);
-    expect(cuts.audio?.frames).toBe(SECONDS * 24);
+    expect(cuts.audio?.frames).toBe(SECONDS * D.fps);
     expect(cuts.audio.rmsDb).toBeGreaterThan(-45);
     expect(cuts.audio.peakDb).toBeLessThan(0.1);
     await app.stepDone(`RMS ${cuts.audio.rmsDb.toFixed(1)} dBFS · crête ${cuts.audio.peakDb.toFixed(1)} dBFS`);
 
     await app.step("le bilan");
-    expect(cuts.frames).toBe(SECONDS * 24);
+    expect(cuts.frames).toBe(SECONDS * D.fps);
     for (const c of checks) {
       expect(c.lost).toBeNull();
       expect(c.animate).toBe(true);

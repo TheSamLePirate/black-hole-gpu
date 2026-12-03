@@ -3,6 +3,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { App, E2E, stopServer } from "./lib/app";
 import { Director, type Shot } from "./lib/director";
+import { promoDir, promoLabel, promoRender } from "./lib/promo-settings";
 
 // The mission clip (docs/PLAN-VIDEOS-PROMO.md PV4-8 — Sam, 2 Dec 2026: « aussi, des missions en vidéo »; and PV4-2's Charles de Gaulle,
 // the war's theme): the mission « Guerre Méditerranée » (W7c–W7d — war-mission.e2e flies it whole) as a film, frame by frame, its sound
@@ -19,9 +20,9 @@ import { Director, type Shot } from "./lib/director";
 // Done when: PROMO frames captured; off the catapult; the SA-11, the column's head and the first bandit destroyed on film; a wire
 // caught; nothing lost or paused, no data given up, the sound as long as the film. Duration: ~12 min (kerr-mini).
 
-const FULL = process.env.PROMO_FULL === "1";
-const SIZE = FULL ? { width: 1920, height: 1080, scale: 1 } : { width: 1280, height: 720, scale: 0.5 };
-const DIR = process.env.E2E_SHOTS ?? "remote-results/promo-mission";
+const R = promoRender();
+const SIZE = { width: R.width, height: R.height, scale: R.scale };
+const DIR = promoDir("mission");
 mkdirSync(DIR, { recursive: true });
 const FPS = 24;
 
@@ -61,7 +62,7 @@ describe.skipIf(!E2E)("the mission clip — « Guerre Méditerranée » on film"
 
   test("the deck, the catapult, the SA-11, the column, the bandits, back aboard — on film", async () => {
     await app.scenario(
-      `Vidéo promo · PV4-8 · mission « Guerre Méditerranée » filmée, ${SIZE.height}p24, raster ×${SIZE.scale} · Charles de Gaulle → Cuers → route Napoléon → chasseurs → appontage`,
+      `Vidéo promo · PV4-8 · mission « Guerre Méditerranée » filmée, ${promoLabel(R)} · Charles de Gaulle → Cuers → route Napoléon → chasseurs → appontage`,
     );
     app.steps([
       "sur le pont du Charles de Gaulle",
@@ -92,7 +93,7 @@ describe.skipIf(!E2E)("the mission clip — « Guerre Méditerranée » on film"
     await app.stepDone(`sur la catapulte · porte-avions ${cvs}`);
 
     const D = new Director(app, { filmDir: DIR, log: (t) => console.log(`  ${t}`) });
-    await D.recordPromo({ fps: FPS, ...SIZE });
+    await D.recordPromo({ ...R });
     const marks: { t: number; what: string }[] = [];
     let at = 0;
     const cut = async (t: number, what: string, s: Shot) => {
@@ -112,13 +113,13 @@ describe.skipIf(!E2E)("the mission clip — « Guerre Méditerranée » on film"
       const end = film + maxS;
       while (film < end - 1e-6) {
         let go = true;
-        await D.roll(1 / FPS, async (t) => {
+        await D.roll(1 / D.fps, async (t) => {
           film = t;
           go = await each(t);
         });
-        film = Math.round((film + 1 / FPS) * FPS) / FPS;
+        film = Math.round((film + 1 / D.fps) * D.fps) / D.fps;
         if (!go) break;
-        if (Math.round(film * FPS) % FPS === 0) {
+        if (Math.round(film * D.fps) % D.fps === 0) {
           // (the open trails' keys and our damage — run 2: a wide white fan behind the jet from the release to the deck, enemy missiles
           // off; tipped over 5 s after the wire. Each trail's head's speed since the last second, `@m/s` — run 4: the white sheet still
           // behind the jet on its final, the jump rule in; only the ground units' smoke (g…, kind 4) white and open then: a column
@@ -463,6 +464,8 @@ describe.skipIf(!E2E)("the mission clip — « Guerre Méditerranée » on film"
     writeFileSync(join(DIR, "marks.json"), `${JSON.stringify(marks, null, 1)}\n`);
     const out = await D.stop();
     const cuts = JSON.parse(readFileSync(join(DIR, "cuts.json"), "utf8"));
+    // (PV6: the render settings asked held the whole film — none drifted)
+    expect(cuts.render.drift).toEqual([]);
     console.log(`  cuts.json: frames ${cuts.frames}, a frame ${JSON.stringify(cuts.renderMs)} ms, sound ${JSON.stringify(cuts.audio)}`);
     expect(cuts.audio?.frames).toBe(cuts.frames);
     expect(cuts.audio.rmsDb).toBeGreaterThan(-45);
@@ -474,7 +477,7 @@ describe.skipIf(!E2E)("the mission clip — « Guerre Méditerranée » on film"
     expect(cuts.dataWaits.filter((w: { gaveUp: boolean }) => w.gaveUp)).toEqual([]);
     expect(out).toBeTruthy();
     await app.stepDone(
-      `${out} · ${(cuts.frames / FPS).toFixed(1)} s · ${cuts.renderMs.median} ms une image · ${marks.map((m) => `${m.t.toFixed(1)} ${m.what}`).join(" · ")}`,
+      `${out} · ${(cuts.frames / cuts.fps).toFixed(1)} s · ${cuts.renderMs.median} ms une image · ${marks.map((m) => `${m.t.toFixed(1)} ${m.what}`).join(" · ")}`,
     );
   }, 2_400_000);
 });

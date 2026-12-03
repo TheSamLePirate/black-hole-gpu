@@ -13,6 +13,7 @@ import { EARTH_RUNWAYS } from "../game/sites";
 import { sceneryFrame } from "./scenery-data";
 import type { SceneryRaster } from "./scenery-raster";
 import { BridgeFlag, readBridges, readLamp, readSegment, readStreetHeader, SegmentFlag } from "./street-cells";
+import { onNotableBridge } from "./bridge-catalogue";
 import { geoidDeg } from "./geoid";
 import { LAMP_REACH_M } from "./streetlamps";
 import { ROAD_TRAFFIC, TRAFFIC_REACH_M, trafficRunwayMask } from "./traffic";
@@ -33,17 +34,28 @@ const CAR_CELL_REACH = 2500;
  * on its busy roads' segments (traffic.ts ROAD_TRAFFIC's classes — the near scene's —, no tunnel), each way the road allows, spaced by
  * its class (a segment shorter than the spacing: a car now and then, by its seed), their phases and speeds by the road's identity
  */
-export function farCars(buf: ArrayBuffer, segments: number, onRunway?: ReturnType<typeof trafficRunwayMask>): Float32Array {
+export function farCars(
+  buf: ArrayBuffer,
+  segments: number,
+  onRunway?: ReturnType<typeof trafficRunwayMask>,
+  lift?: (east: number, north: number) => number,
+): Float32Array {
   const out: number[] = [];
   for (let i = 0; i < segments; i++) {
     const g = readSegment(buf, i);
     const t = ROAD_TRAFFIC[g.cls];
     if (!t || g.flags & SegmentFlag.Tunnel) continue;
+    // (3 Dec 2026: none on a bridge's segment — its deck's height not the ground's; past the near scene, a speck: Millau's viaduct
+    // carried a row of them at mid-valley, the cell's plane's, under its deck)
+    if (g.flags & SegmentFlag.Bridge) continue;
     if (onRunway?.(g.a, g.b)) continue;
     const dx = g.b[0] - g.a[0],
       dy = g.b[1] - g.a[1];
     const L = Math.hypot(dx, dy);
     if (L < 1) continue;
+    // (its ground's height over the cell's plane at the segment's middle — the car's last float, carAt: on the relief, not on the
+    // plane — a valley's cars no longer in the air, a hill's no longer under it)
+    const up = lift ? lift((g.a[0] + g.b[0]) / 2, (g.a[1] + g.b[1]) / 2) : 0;
     const h = (k: number) => {
       const v = Math.sin((g.roadId % 100003) * 12.9898 + (i + k) * 78.233) * 43758.5453;
       return v - Math.floor(v);
@@ -56,7 +68,7 @@ export function farCars(buf: ArrayBuffer, segments: number, onRunway?: ReturnTyp
       if (n === 0 && h(w * 7) < L / t.spacing) n = 1;
       for (let c = 0; c < n; c++) {
         const [sx, sy, rx, ry] = w > 0 ? [g.a[0], g.a[1], dx, dy] : [g.b[0], g.b[1], -dx, -dy];
-        out.push(sx, sy, rx, ry, (c + h(w * 13 + c)) / n, t.speed * (0.85 + 0.3 * h(w * 17 + c)), 0, 0);
+        out.push(sx, sy, rx, ry, (c + h(w * 13 + c)) / n, t.speed * (0.85 + 0.3 * h(w * 17 + c)), 0, up);
       }
     }
   }
@@ -76,24 +88,80 @@ export function farBridges(
   buf: ArrayBuffer,
   inCell: (east: number, north: number) => boolean,
   overGround?: (east: number, north: number, hSea: number) => number,
+  lift?: (east: number, north: number) => number,
+  notable?: (east: number, north: number) => boolean,
 ): Float32Array {
   const out: number[] = [];
   for (const br of readBridges(buf)) {
     const p0 = br.points[0];
     if (!p0 || !inCell(p0[0], p0[1])) continue;
+    // (3 Dec 2026: a famous bridge's deck its own structure's — bridge-notable.ts, drawn with its towers —: no far slab under it. The
+    // Golden Gate's and Millau's far slabs hung dark under their decks, at the cell's plane's height, promo-poi and promo-bridges)
+    const mid = br.points[br.points.length >> 1]!;
+    if (notable?.(mid[0], mid[1])) continue;
     const half = Math.max(1.5, br.width / 2);
     const h = (br.clearance > 0 ? br.clearance : 5.5) + 0.6;
     const surveyed = overGround && br.flags & BridgeFlag.Measured ? filled(br.points, br.heights) : null;
+    // (not surveyed: its deck from one end's ground to the other's — its abutments on the banks, a viaduct's on the valley's rims —,
+    // its clearance over that line; before 3 Dec 2026 over the cell's plane: at mid-valley under a viaduct, in the air over a hill's foot)
+    const pN = br.points[br.points.length - 1]!;
+    const e0 = lift ? lift(p0[0], p0[1]) : 0,
+      e1 = lift ? lift(pN[0], pN[1]) : 0;
+    let run = 0;
+    const total = br.points.reduce((s, p, i) => (i ? s + Math.hypot(p[0] - br.points[i - 1]![0], p[1] - br.points[i - 1]![1]) : 0), 0);
     for (let i = 0; i + 1 < br.points.length; i++) {
       const a = br.points[i]!,
         b = br.points[i + 1]!;
-      if (Math.hypot(b[0] - a[0], b[1] - a[1]) < 1) continue;
-      const hs = surveyed ? overGround!((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (surveyed[i]! + surveyed[i + 1]!) / 2) - 0.6 : h;
+      const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      const at = total > 0 ? (run + len / 2) / total : 0.5;
+      run += len;
+      if (len < 1) continue;
+      const hs = surveyed
+        ? overGround!((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (surveyed[i]! + surveyed[i + 1]!) / 2) - 0.6
+        : h + e0 + (e1 - e0) * at;
       out.push(a[0], a[1], b[0] - a[0], b[1] - a[1], 0.5, 0, half, hs);
     }
   }
   return new Float32Array(out);
 }
+
+/** (3 Dec 2026) LIFT_N² samples of the relief over a far cell: its drawn ground's height over the cell's plane, between them bilinear */
+export const LIFT_N = 9;
+/**
+ * The height of the ground over a cell's plane at a place of its frame [m] — the relief sampled (`ground`, over the cell's frame) on
+ * LIFT_N × LIFT_N points over its bounds, between them bilinear —; the plane its height and slopes at the cell's origin.
+ */
+export function liftOver(
+  ground: (east: number, north: number) => number,
+  plane: readonly [number, number, number],
+  e0: number,
+  n0: number,
+  e1: number,
+  n1: number,
+): (east: number, north: number) => number {
+  const N = LIFT_N,
+    g = new Float32Array(N * N);
+  for (let j = 0; j < N; j++)
+    for (let i = 0; i < N; i++) {
+      const e = e0 + ((e1 - e0) * i) / (N - 1),
+        n = n0 + ((n1 - n0) * j) / (N - 1);
+      const h = ground(e, n);
+      g[j * N + i] = Number.isFinite(h) ? h - (plane[0] + plane[1] * e + plane[2] * n) : 0;
+    }
+  return (east, north) => {
+    const u = Math.min(N - 1, Math.max(0, ((east - e0) / (e1 - e0 || 1)) * (N - 1))),
+      v = Math.min(N - 1, Math.max(0, ((north - n0) / (n1 - n0 || 1)) * (N - 1)));
+    const i = Math.min(N - 2, Math.floor(u)),
+      j = Math.min(N - 2, Math.floor(v));
+    const fu = u - i,
+      fv = v - j;
+    const at = (a: number, b: number) => g[b * N + a]!;
+    return (at(i, j) * (1 - fu) + at(i + 1, j) * fu) * (1 - fv) + (at(i, j + 1) * (1 - fu) + at(i + 1, j + 1) * fu) * fv;
+  };
+}
+
+// (3 Dec 2026: the famous bridges' corridor — bridge-catalogue.ts, the near scene's dedupe uses it too)
+export { onNotableBridge };
 
 /** a bridge's surveyed heights, their gaps filled along its axis (cell frame); null: fewer than two */
 function filled(points: readonly [number, number][], heights: readonly number[] | undefined): number[] | null {
@@ -228,6 +296,22 @@ export class StreetFar {
       ne = toCell(o, b.north, b.east);
     // (format 6: a surveyed deck's height over the cell's drawn plane — the one its frame carries, taken now —, the geoid's N added)
     const plane = this.groundAt ? this.groundPlane(c.x, c.y) : null;
+    // (3 Dec 2026: the ground over that plane — the cars, the lamps and the unsurveyed decks on the relief, not on the plane)
+    const groundAt = this.groundAt;
+    const lift =
+      plane && groundAt
+        ? liftOver(
+            (e, n) => {
+              const p = fromCell(o, e, n);
+              return groundAt(p.lat, p.lon);
+            },
+            plane,
+            Math.min(sw.east, ne.east),
+            Math.min(sw.north, ne.north),
+            Math.max(sw.east, ne.east),
+            Math.max(sw.north, ne.north),
+          )
+        : undefined;
     const decks = farBridges(
       c.buf,
       (e, n) =>
@@ -241,9 +325,14 @@ export class StreetFar {
             return hSea + geoidDeg(g.lat, g.lon) - (plane[0] + plane[1] * e + plane[2] * n);
           }
         : undefined,
+      lift,
+      (e, n) => {
+        const g = fromCell(o, e, n);
+        return onNotableBridge(g.lat, g.lon);
+      },
     );
     const onRunway = trafficRunwayMask(sceneryFrame(o.lat, o.lon), EARTH_RUNWAYS, CAR_CELL_REACH);
-    const carsOnly = farCars(c.buf, h.segmentCount, onRunway);
+    const carsOnly = farCars(c.buf, h.segmentCount, onRunway, lift);
     const cars = new Float32Array(carsOnly.length + decks.length);
     cars.set(carsOnly, 0);
     cars.set(decks, carsOnly.length);
@@ -269,7 +358,7 @@ export class StreetFar {
       const l = readLamp(c.buf, i);
       data[4 * i] = l.east;
       data[4 * i + 1] = l.north;
-      data[4 * i + 2] = l.height;
+      data[4 * i + 2] = l.height + (lift ? lift(l.east, l.north) : 0);
     }
     const r: Resident = { x: c.x, y: c.y, slot, blocks, lamps: h.lampCount, carBlocks, cars: nCars, ...(plane ? { plane } : {}) };
     this.writeFrame(r);

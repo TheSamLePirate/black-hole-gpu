@@ -496,3 +496,10 @@ body.wall .heat .m .v { font-size: 24px; }
 .tl-bar.test.now { background: hsl(var(--h) 65% 60%); }
 .tl-lane.heat .tl-track { height: 30px; overflow: hidden; }
 .tl-heat svg { display: block; }
+
+/* ---------------------------------------------------------------- promo films (PV6) */
+.promo-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(420px, 1fr)); gap: 14px; }
+.promo-card { display: flex; flex-direction: column; }
+.promo-video { width: 100%; aspect-ratio: 16 / 9; background: #000; border-radius: 8px; }
+.promo-stills { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin-top: 8px; }
+.promo-stills img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 4px; cursor: zoom-in; }

@@ -26,7 +26,7 @@ audit est un constat daté. En cas de désaccord, vérifier dans le code et corr
 | Lancer sur le Mac mini ou le PC | [REMOTE-TESTS.md](REMOTE-TESTS.md) | skill `remote-e2e`, [THERMAL.md](THERMAL.md) |
 | Mesurer des performances | [PERFORMANCE.md](PERFORMANCE.md), [GRAPHICS-PIPELINE.md](GRAPHICS-PIPELINE.md) §10 | [THERMAL.md](THERMAL.md), [perf/](perf/audit-plan.md), [benchmark-analyse/](benchmark-analyse/README.md) |
 | Campagne d'autopilotes | [FLIGHTLAB.md](FLIGHTLAB.md) | [CAMPAGNE-AUTOPILOTES-2026-10-07.md](CAMPAGNE-AUTOPILOTES-2026-10-07.md) |
-| Faire des vidéos promotionnelles (clips par thème, bande-annonce) | [PLAN-VIDEOS-PROMO.md](PLAN-VIDEOS-PROMO.md) | le réalisateur des e2e `tests/e2e/lib/director.ts`, [E2E.md](E2E.md) (filmer un vol) |
+| Faire des vidéos promotionnelles (clips par thème, bande-annonce), filmer n'importe quel e2e | [VIDEOS-PROMO.md](VIDEOS-PROMO.md) (réglages, lancement, sorties), [PLAN-VIDEOS-PROMO.md](PLAN-VIDEOS-PROMO.md) | le réalisateur des e2e `tests/e2e/lib/director.ts`, `lib/page-film.ts`, [E2E.md](E2E.md) (filmer un vol, le tableau de bord) |
 | Toucher à la Terre, au relief, aux tuiles | [systemes/03-univers-ephemerides.md](systemes/03-univers-ephemerides.md), CLAUDE.md « The Earth is WGS84 » | [ANALYSE-IGN-LIDAR.md](ANALYSE-IGN-LIDAR.md), [DATA-SOURCES-MONDE.md](DATA-SOURCES-MONDE.md), [FORETS-BATIMENTS-WORLDWIDE.md](FORETS-BATIMENTS-WORLDWIDE.md), [PLAN-LUXEMBOURG-AAA.md](PLAN-LUXEMBOURG-AAA.md) |
 | Améliorer les ponts et les routes, leur continuité et leurs supports | [PLAN-PONT-ROUTES-AAA.md](PLAN-PONT-ROUTES-AAA.md) | [J8 §3 bis](PLAN-J8-BATIMENTS.md#3-bis-j8-rp--les-routes-et-les-ponts-aaa), [détails en vol bas](PLAN-DETAILS-VOL-BAS-FABLEFLIGHT.md), [GRAPHICS-PIPELINE.md](GRAPHICS-PIPELINE.md) ; plans historiques confrontés au code |
 | Toucher à TARS | [TARS.md](TARS.md), [systemes/10-tars-agent.md](systemes/10-tars-agent.md) | [PLAN-TARS-AGENT.md](PLAN-TARS-AGENT.md) |
@@ -94,6 +94,7 @@ Anglais et français (`.fr.md`) quand les deux existent. Ils décrivent les touc
 | [FLIGHTLAB.md](FLIGHTLAB.md) | Campagnes d'autopilotes notées (`scripts/flightlab.ts`) |
 | `scripts/patch.ts` (outil, pas un document) | Modifications scriptées tout ou rien, tolérantes au reformatage de Biome : à utiliser plutôt qu'un remplacement Python (CLAUDE.md « Modifications scriptées ») |
 | [PLAN-VIDEOS-PROMO.md](PLAN-VIDEOS-PROMO.md) | Plan daté (2 déc. 2026) : vidéos promotionnelles par le réalisateur des e2e, capture raster pas à pas en 24 i/s |
+| [VIDEOS-PROMO.md](VIDEOS-PROMO.md) | Guide (3 déc. 2026) : filmer le jeu — les films promo image par image et n'importe quel e2e en temps réel, leurs réglages de rendu (`PROMO_*`, HDR10), le lancement en ligne de commande et depuis le tableau de bord, ce qui sort |
 | [IPAD-TESTS.md](IPAD-TESTS.md) | L'iPad branché au mini |
 | [THERMAL.md](THERMAL.md) | Le service thermique : à vérifier avant toute mesure |
 | [PERFORMANCE.md](PERFORMANCE.md) | Analyse de performance (27 sept., complétée), profileurs, Kerr Bench |
@@ -171,6 +172,7 @@ Les plans terminés restent comme historique des décisions. Avant de reprendre 
 | Une touche ou une commande | le manuel joueur (EN et FR), [HOTAS.md](HOTAS.md) si la manette est concernée |
 | Un nouveau fichier e2e | son commentaire d'en-tête (`Duration:`, `Done when:`, et `// Earth data: network` s'il mesure les téléchargements — J8-T), une ligne dans [E2E-CATALOGUE.md](E2E-CATALOGUE.md) |
 | Le harnais e2e (`tests/e2e/lib`, `scripts/e2e.ts`, `remote.ts`) — dont les données Terre sur disque (`lib/earth-cache.ts`, `earth-sync`) | [E2E.md](E2E.md), [REMOTE-TESTS.md](REMOTE-TESTS.md), les skills `.claude/skills/*` |
+| Les films (`lib/director.ts` `recordPromo`, `lib/page-film.ts`, `lib/promo-settings.ts`, `src/hdr10.ts`, la vue « Promo films » du tableau de bord) | [VIDEOS-PROMO.md](VIDEOS-PROMO.md), [E2E.md](E2E.md) §8, [PLAN-VIDEOS-PROMO.md](PLAN-VIDEOS-PROMO.md) |
 | Une leçon d'e2e (un échec compris) | [E2E-VOLS.md](E2E-VOLS.md) §6 (le tableau des échecs) ou [E2E.md](E2E.md) §7 |
 | Une fonction accessible à TARS | [TARS.md](TARS.md), `tests/tars-tools.test.ts` |
 | Un problème constaté non corrigé | [PROBLEMES-A-REGLER.md](PROBLEMES-A-REGLER.md) |

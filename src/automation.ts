@@ -45,6 +45,7 @@ import type { CockpitScreens } from "./ui/cockpitscreens";
 import type { SoundDirector } from "./audio/director";
 import { robotVoice, SoundEngine, sound } from "./audio/engine";
 import { FilmTape, levelOf, renderTape, wavOf } from "./audio/film-sound";
+import { hdr10Frame } from "./hdr10";
 import { synthesize } from "./audio/formant";
 import { phonemes } from "./audio/g2p";
 import type { Speech } from "./audio/voice";
@@ -270,6 +271,8 @@ export function installBh(c: BhContext) {
   let film: { fps: number; frames: number; trafficClock: CameraController["trafficClock"] } | null = null;
   /** the film's sound rendered (PV3): its WAV's bytes, read by parts (`film.audioPart`) */
   let filmWav: Uint8Array | null = null;
+  /** the film's last HDR10 frame (PV6): rgb48le, read by parts (`film.hdrPart`) */
+  let filmHdr: Uint8Array | null = null;
   const snapshot = async (name = "snapshot") =>
     fetch(`/__snapshot?name=${encodeURIComponent(name)}`, { method: "POST", body: await renderer.exportPNG(settings) });
   /**
@@ -1270,6 +1273,47 @@ export function installBh(c: BhContext) {
           for (let i = 0; i < part.length; i += 0x8000) s += String.fromCharCode(...part.subarray(i, i + 0x8000));
           return btoa(s);
         },
+        /** PV6 — the frame just drawn as an HDR10 frame `width` × `height` (the film's size): the display's extended-range image at the
+         *  canvas's size (renderer.exportHDR — settings.hdr "on"), the page's 2D overlays shown (the overlay, the cockpit's HUD) laid
+         *  over it at SDR white, brought to the film's size, BT.2020 and PQ on 16 bits (src/hdr10.ts); kept for `hdrPart` as rgb48le.
+         *  Its bytes, its brightest pixel [cd/m²], its mean. */
+        hdrFrame: async (width: number, height: number) => {
+          const cv = document.getElementById("view") as HTMLCanvasElement;
+          const img = await renderer.exportHDR(settings, cv.width, cv.height);
+          // (the 2D canvases the film shows over the image: #overlay, the cockpit's HUD — at the image's size)
+          let ui: Uint8ClampedArray | null = null;
+          const over = [...document.querySelectorAll<HTMLCanvasElement>("canvas#overlay, canvas.fl-hud")].filter(
+            (e) => e.width > 0 && e.height > 0 && getComputedStyle(e).visibility !== "hidden" && getComputedStyle(e).display !== "none",
+          );
+          if (over.length) {
+            const oc = new OffscreenCanvas(img.width, img.height);
+            const ctx = oc.getContext("2d")!;
+            for (const e of over) {
+              const r = e.getBoundingClientRect();
+              const k = img.width / Math.max(cv.clientWidth, 1);
+              ctx.drawImage(e, r.left * k, r.top * k, r.width * k, r.height * k);
+            }
+            ui = ctx.getImageData(0, 0, img.width, img.height).data;
+          }
+          const f = hdr10Frame(img.data, img.width, img.height, width, height, ui);
+          filmHdr = new Uint8Array(f.data.buffer, f.data.byteOffset, f.data.byteLength);
+          return {
+            bytes: filmHdr.length,
+            width: f.width,
+            height: f.height,
+            source: [img.width, img.height],
+            maxNits: f.maxNits,
+            meanNits: f.meanNits,
+          };
+        },
+        /** The HDR10 frame's bytes from `offset`, at most `length` (base64): read by parts — a 1080p frame's are 12 MB. */
+        hdrPart: (offset: number, length = 4 << 20) => {
+          if (!filmHdr) return "";
+          const part = filmHdr.subarray(offset, Math.min(filmHdr.length, offset + length));
+          let s = "";
+          for (let i = 0; i < part.length; i += 0x8000) s += String.fromCharCode(...part.subarray(i, i + 0x8000));
+          return btoa(s);
+        },
         /** The free camera set at a place as a cut, each frame if wanted (the director's orbits and framings — PV1, PV2): latitude,
          *  longitude [°, WGS84], height over the ellipsoid [m], heading and pitch [°], field [°] */
         eye: (lat: number, lon: number, hM: number, heading: number, pitch: number, fov?: number, roll = 0) =>
@@ -1328,6 +1372,7 @@ export function installBh(c: BhContext) {
           film = null;
           sound.tape = null;
           filmWav = null;
+          filmHdr = null;
           c.freeze(false);
           return true;
         },

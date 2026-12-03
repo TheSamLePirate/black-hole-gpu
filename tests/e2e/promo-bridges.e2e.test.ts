@@ -3,6 +3,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { App, E2E, stopServer } from "./lib/app";
 import { Director, type Shot } from "./lib/director";
+import { promoDir, promoLabel, promoRender } from "./lib/promo-settings";
 
 // The bridges clip (docs/PLAN-VIDEOS-PROMO.md PV4-7 — Sam, 2 Dec 2026: « aussi des vues des ponts exceptionnels de France »; « plus
 // cinématographiques … faut que ça déchire ! »): an F-35A under two of France's great bridges at a July evening's golden hour, filmed
@@ -26,9 +27,21 @@ import { Director, type Shot } from "./lib/director";
 // Duration: ~6 min (kerr-mini).
 
 const SECONDS = Number(process.env.PROMO_S ?? 34);
-const FULL = process.env.PROMO_FULL === "1";
-const SIZE = FULL ? { width: 1920, height: 1080, scale: 1 } : { width: 1280, height: 720, scale: 0.5 };
-const DIR = process.env.E2E_SHOTS ?? "remote-results/promo-bridges";
+/** (3 Dec 2026 — PROBLEMES « Millau : taches sombres », « Normandie : pylône pas entier ») PROMO_PROBE_IDS=10.4,20.33: at those times of
+ *  the film, what each pixel of the frame is (renderer.surfaceAt over a 64 × 36 grid: a map of its kinds, each kind's distances) */
+const PROBE_IDS = (process.env.PROMO_PROBE_IDS ?? "").split(",").filter(Boolean).map(Number);
+/** (3 Dec 2026) PROMO_PROBE_TRAILS=1: the trails, vapour and smoke (ship.ts debugSkip "trails") left out of the frames from each probe
+ *  time to 0.5 s after it — the frames before and after it the A/B */
+const PROBE_TRAILS = process.env.PROMO_PROBE_TRAILS === "1";
+/** (3 Dec 2026, Sam: « refais cet e2e avec temps nuageux ») PROMO_WEATHER=cloudy (any weather.ts preset): the film's weather, its
+ *  clouds drawn (earthClouds 1) — "fair" and a clear sky by default */
+const WEATHER = process.env.PROMO_WEATHER ?? "fair";
+/** (3 Dec 2026 — PROBLEMES « Millau : taches sombres ») PROMO_SILHOUETTES=0: the IGN's far overground (earthIgnSilhouettes, MNS − MNT,
+ *  which holds the viaduct's deck) left out — the A/B of the dark band under the deck */
+const SILHOUETTES = process.env.PROMO_SILHOUETTES !== "0";
+const R = promoRender();
+const SIZE = { width: R.width, height: R.height, scale: R.scale };
+const DIR = promoDir("bridges");
 mkdirSync(DIR, { recursive: true });
 /** the Millau viaduct: its seven piers and its ends (the plateaus) — bridge-catalogue.ts —; the path through one of its spans, its heading
  *  chosen by the relief (run 1, 2 Dec 2026: due west between P3 and P4 crossed a hill at 546 m, the deck at 629) */
@@ -67,14 +80,12 @@ describe.skipIf(!E2E)("the bridges clip — an F-35A under Millau and the Pont d
   });
 
   test(`${SECONDS} s under Millau and the Pont de Normandie`, async () => {
-    await app.scenario(
-      `Vidéo promo · PV4-7 · ponts de France, Millau et Normandie, ${SECONDS} s en ${SIZE.height}p24, raster ×${SIZE.scale}`,
-    );
+    await app.scenario(`Vidéo promo · PV4-7 · ponts de France, Millau et Normandie, ${SECONDS} s en ${promoLabel(R)}`);
     app.steps(["le F-35 dans la vallée du Tarn", "le film image par image", "le son", "le bilan"]);
 
     await app.step("le F-35 dans la vallée du Tarn");
     await app.js(
-      `(() => { Object.assign(__bh.settings, { vessel: "f35", f35Variant: "A", flightMode: "plane", traffic: false, weather: "fair", wind: 1, wingmen: 0, earthClouds: 0, sound: true, f35Vapour: true, f35AutoProtect: false }); __bh.game.setDate("2026-07-10T18:35:00Z"); __bh.refresh(); return 1; })()`,
+      `(() => { Object.assign(__bh.settings, { vessel: "f35", f35Variant: "A", flightMode: "plane", traffic: false, weather: ${JSON.stringify(WEATHER)}, wind: 1, wingmen: 0, earthClouds: ${WEATHER === "fair" ? 0 : 1}, earthIgnSilhouettes: ${SILHOUETTES}, sound: true, f35Vapour: true, f35AutoProtect: false }); __bh.game.setDate("2026-07-10T18:35:00Z"); __bh.refresh(); return 1; })()`,
     );
     await app.waitFor(`__bh.fleet.active === "f35"`, 30_000);
     await app.js(
@@ -121,7 +132,7 @@ describe.skipIf(!E2E)("the bridges clip — an F-35A under Millau and the Pont d
 
     await app.step("le film image par image");
     const D = new Director(app, { filmDir: DIR, log: (t) => console.log(`  ${t}`) });
-    await D.recordPromo({ fps: 24, ...SIZE });
+    await D.recordPromo({ ...R });
     const bridge = (b: { lat: number; lon: number }, h: number) => ({ lat: b.lat, lon: b.lon, h });
     await D.program([
       {
@@ -159,6 +170,40 @@ describe.skipIf(!E2E)("the bridges clip — an F-35A under Millau and the Pont d
     let last: Ev | null = null;
     const pull = `(() => { const c = __bh.camera; c.apSet({ alt: 2500 }); if (!c.jetModes.ab) c.jetToggle("ab"); return 1; })()`;
     await D.roll(SECONDS, async (t) => {
+      if (PROBE_TRAILS) {
+        const off = PROBE_IDS.some((p) => t >= p - 1 / 48 && t < p + 0.5);
+        await app.js(`(() => { const k = __bh.renderer.ship.debugSkip; ${off ? `k.add("trails")` : `k.delete("trails")`}; return 1; })()`);
+      }
+      if (PROBE_IDS.some((p) => Math.abs(p - t) < 1 / 48)) {
+        const ids = await app.js<{ counts: Record<string, number>; far: Record<string, number[]>; map: string[] }>(`(async () => {
+          const counts = {}, far = {}, map = [], ch = { none: " ", ground: ".", tree: "t", building: "B", box: "X", bridge: "=", bridgeMesh: "M", turbine: "T", pylon: "P", cloud: "c" };
+          for (let j = 0; j < 36; j++) { let row = "";
+            for (let i = 0; i < 64; i++) { const s = await __bh.renderer.surfaceAt((i + 0.5) / 64, (j + 0.5) / 36); const k = s?.kind ?? "?";
+              counts[k] = (counts[k] ?? 0) + 1; row += ch[k] ?? "?"; if (s && k !== "none") (far[k] ??= []).push(Math.round(s.nearest ?? -1)); }
+            map.push(row); }
+          for (const k in far) { const a = far[k].sort((x, y) => x - y); far[k] = [a[0], a[a.length >> 1], a[a.length - 1]]; }
+          return { counts, far, map }; })()`);
+        console.log(`  🔬 ${t.toFixed(2)} s kinds ${JSON.stringify(ids.counts)} · distances min/median/max ${JSON.stringify(ids.far)}`);
+        for (const r of ids.map) console.log(`  |${r}|`);
+        // (the near scene then: built where, how far, the catalogue's bridges in it — the Normandie's deck and pylon legs were missing)
+        const sc =
+          await app.js(`(() => { const s = __bh.renderer.earthScenery.stats(); return { status: s.status, quick: s.quick, pending: s.pending,
+          lat: s.lat, lon: s.lon, notable: s.notableBridges, budget: s.budgetLimited, err: s.surveyError, box: __bh.renderer.earthScenery.drawnBox() }; })()`);
+        console.log(`  🔬 scene ${JSON.stringify(sc)}`);
+        // (the packed scene's solids up each of Normandie's pylons — the contact's own query, the drawn geometry's: a column a place
+        // across the axis (−13…+13 m east of the pylon), a character a 5 m step from 0 to 230 m over the ellipsoid: # a solid, . none)
+        const cols = await app.js<string[]>(`(() => { const c = __bh.renderer.earthScenery.contact; if (!c) return ["no contact"];
+          const A = 6378137, F = 1 / 298.257223563, E2 = F * (2 - F), D = Math.PI / 180;
+          const ecef = (lat, lon, h) => { const a = lat * D, b = lon * D, n = A / Math.sqrt(1 - E2 * Math.sin(a) ** 2);
+            return [(n + h) * Math.cos(a) * Math.cos(b), (n + h) * Math.cos(a) * Math.sin(b), (n * (1 - E2) + h) * Math.sin(a)]; };
+          const out = [];
+          for (const [name, lat, lon] of [["south", 49.42841, 0.27457], ["north", 49.43611, 0.27349], ["mid", 49.43226, 0.27403]])
+            for (const e of [-13, -8, 0, 8, 13]) { let s = "";
+              for (let h = 0; h <= 230; h += 5) s += c.at(ecef(lat, lon + e / (111320 * Math.cos(lat * D)), h), 1.5, 1, 0.25).blocked ? "#" : ".";
+              out.push(name + " " + String(e).padStart(3) + " m " + s); }
+          return out; })()`);
+        for (const r of cols) console.log(`  🔬 ${r}`);
+      }
       const e = await app.js<Ev>(EV);
       // (its height where it crosses a bridge's line)
       if (last) {
@@ -273,24 +318,26 @@ describe.skipIf(!E2E)("the bridges clip — an F-35A under Millau and the Pont d
       );
     });
     console.log(`  under the decks: ${JSON.stringify(under)}`);
-    for (const [i, f] of [0.06, 0.2, 0.32, 0.45, 0.6, 0.75, 0.9].map((x) => [x, Math.max(1, Math.round(x * SECONDS * 24))] as const))
+    for (const [i, f] of [0.06, 0.2, 0.32, 0.45, 0.6, 0.75, 0.9].map((x) => [x, Math.max(1, Math.round(x * SECONDS * D.fps))] as const))
       writeFileSync(join(DIR, `frame-${i}.png`), readFileSync(join(DIR, "frames", `${String(f).padStart(5, "0")}.png`)));
     writeFileSync(join(DIR, "marks.json"), `${JSON.stringify({ marks, under, plan }, null, 1)}\n`);
     await app.stepDone(
-      `${SECONDS * 24} images · sous Millau à ${under.millau?.toFixed(0)} m · sous Normandie à ${under.normandie?.toFixed(0)} m`,
+      `${SECONDS * D.fps} images · sous Millau à ${under.millau?.toFixed(0)} m · sous Normandie à ${under.normandie?.toFixed(0)} m`,
     );
 
     await app.step("le son");
     const film = await D.stop();
     const cuts = JSON.parse(readFileSync(join(DIR, "cuts.json"), "utf8"));
+    // (PV6: the render settings asked held the whole film — none drifted)
+    expect(cuts.render.drift).toEqual([]);
     console.log(`  cuts.json: frames ${cuts.frames}, a frame ${JSON.stringify(cuts.renderMs)} ms, sound ${JSON.stringify(cuts.audio)}`);
-    expect(cuts.audio?.frames).toBe(SECONDS * 24);
+    expect(cuts.audio?.frames).toBe(SECONDS * D.fps);
     expect(cuts.audio.rmsDb).toBeGreaterThan(-45);
     expect(cuts.audio.peakDb).toBeLessThan(0.1);
     await app.stepDone(`RMS ${cuts.audio.rmsDb.toFixed(1)} dBFS · crête ${cuts.audio.peakDb.toFixed(1)} dBFS`);
 
     await app.step("le bilan");
-    expect(cuts.frames).toBe(SECONDS * 24);
+    expect(cuts.frames).toBe(SECONDS * D.fps);
     for (const c of checks) {
       expect(c.lost).toBeNull();
       expect(c.animate).toBe(true);
@@ -298,8 +345,11 @@ describe.skipIf(!E2E)("the bridges clip — an F-35A under Millau and the Pont d
     // (under each deck where it crossed its line)
     expect(under.millau).not.toBeNull();
     expect(under.millau!).toBeLessThan(plan.deck - 10);
-    expect(under.normandie).not.toBeNull();
-    expect(under.normandie!).toBeLessThan(NORMANDIE.deck - 15);
+    // (Normandie's deck crossed ~26 s in: a shorter film — PROMO_S=14, Millau alone — never reaches it)
+    if (SECONDS >= 30) {
+      expect(under.normandie).not.toBeNull();
+      expect(under.normandie!).toBeLessThan(NORMANDIE.deck - 15);
+    }
     expect(film).toBeTruthy();
     await app.stepDone(`${film} · ${cuts.renderMs.median} ms une image (médiane)`);
   }, 1_800_000);

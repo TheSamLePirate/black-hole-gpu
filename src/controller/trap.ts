@@ -182,6 +182,7 @@ function trapGuide(c: CameraController, R: TrapRun): TrapOut | null {
   const vApp = approachSpeed(fleet.massProps().mass, VESSELS.f35.aero!.wing!.S);
   // (on the wheels, or held by a wire — a bounce in the arrestment is no bolter)
   const down = !!(c.rolling || c.ourLanded || c.trapWire);
+
   const out = trapStep(R, { p: w.o.p, v: w.o.v, V: c.airFlight.last?.speed ?? 0, hook, down, caught: !!c.trapWire }, w.sp, P0, vApp, dt);
   memo.set(R, { at: now, out });
   if (out?.call) c.onRadio?.(SAY[out.call]?.() ?? out.call);
@@ -206,7 +207,9 @@ function trapJet(this: CameraController, inp: PilotInput): { gamma: number; bank
   }
   const out = trapGuide(this, R);
   if (!out) return null;
-  return { gamma: out.gamma, bank: out.bank, spd: out.full ? 250 : out.spd, acc: out.full ? 2 : 0 };
+  // (on the deck — touched down, the wire caught —: full power dry, the Navy's: the afterburner a bolter's, a wave-off's; lit on
+  // the deck it lifted the arrested jet off its wheels, 3 Dec 2026)
+  return { gamma: out.gamma, bank: out.bank, spd: out.full ? 250 : out.spd, acc: out.full ? (R.phase === "touch" ? 1 : 2) : 0 };
 }
 
 /**

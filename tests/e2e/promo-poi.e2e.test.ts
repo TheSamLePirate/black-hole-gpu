@@ -3,6 +3,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { App, E2E, stopServer } from "./lib/app";
 import { Director } from "./lib/director";
+import { promoDir, promoLabel, promoRender } from "./lib/promo-settings";
 
 // The craft and a place framed together (docs/PLAN-VIDEOS-PROMO.md PV2 — Sam, 2 Dec 2026: « vue de l'avion + un point d'intérêt
 // (paysage, pont…) »): an F-35 from the Pacific to the Golden Gate at the summer's golden hour, 150 m over the sea — over the deck,
@@ -20,12 +21,12 @@ import { Director } from "./lib/director";
 // Duration: ~4–6 min (kerr-mini).
 
 const SECONDS = Number(process.env.PROMO_S ?? 15);
-const FULL = process.env.PROMO_FULL === "1";
 /** the dark slab floating under the deck from the tripod (docs/PROBLEMES-A-REGLER.md, 2 Dec 2026): after the film, the last view
  *  drawn again with each layer switched off in turn — `slab-<n>-<layer>.png` —, and the layers' state said */
 const PROBE_LAYERS = process.env.PROMO_PROBE_LAYERS === "1";
-const SIZE = FULL ? { width: 1920, height: 1080, scale: 1 } : { width: 1280, height: 720, scale: 0.5 };
-const DIR = process.env.E2E_SHOTS ?? "remote-results/promo-poi";
+const R = promoRender();
+const SIZE = { width: R.width, height: R.height, scale: R.scale };
+const DIR = promoDir("poi");
 mkdirSync(DIR, { recursive: true });
 /** 2.2 km west of the bridge, on the strait's axis, heading in with the setting sun behind */
 const AT = { lat: 37.8165, lon: -122.503, msl: 150, hdg: 80, spd: 170 };
@@ -47,9 +48,7 @@ describe.skipIf(!E2E)("the craft and a place framed together — the Golden Gate
   });
 
   test(`${SECONDS} s of an F-35 to the Golden Gate, framed with it`, async () => {
-    await app.scenario(
-      `Vidéo promo · PV2 · F-35 vers le Golden Gate, avion + pont, ${SECONDS} s en ${SIZE.height}p24, raster ×${SIZE.scale}`,
-    );
+    await app.scenario(`Vidéo promo · PV2 · F-35 vers le Golden Gate, avion + pont, ${SECONDS} s en ${promoLabel(R)}`);
     app.steps(["le F-35 sur le détroit", "le film image par image", "le film encodé"]);
 
     await app.step("le F-35 sur le détroit");
@@ -66,7 +65,7 @@ describe.skipIf(!E2E)("the craft and a place framed together — the Golden Gate
 
     await app.step("le film image par image");
     const D = new Director(app, { filmDir: DIR, log: (t) => console.log(`  ${t}`) });
-    await D.recordPromo({ fps: 24, ...SIZE });
+    await D.recordPromo({ ...R });
     const part = SECONDS / 15;
     await D.program([
       {
@@ -149,21 +148,29 @@ describe.skipIf(!E2E)("the craft and a place framed together — the Golden Gate
       await look("3-scenery-off");
       await app.js(`__bh.settings.earthScenery = "high"; __bh.refresh()`);
     }
-    for (const [i, k] of [0.15, 0.35, 0.55, 0.85].map((x) => [x, Math.max(1, Math.round(x * SECONDS * 24))] as const))
+    for (const [i, k] of [0.15, 0.35, 0.55, 0.85].map((x) => [x, Math.max(1, Math.round(x * SECONDS * D.fps))] as const))
       writeFileSync(join(DIR, `frame-${i}.png`), readFileSync(join(DIR, "frames", `${String(k).padStart(5, "0")}.png`)));
+    // (3 Dec 2026 — PROBLEMES « Golden Gate : flotteurs noirs ») the catalogue's bridge built, the data's pieces along it left out
+    const sc = await app.js<{ notableBridges: number; notableDoubles: number; bridges: number }>(
+      `(() => { const s = __bh.renderer.earthScenery.stats(); return { notableBridges: s.notableBridges, notableDoubles: s.notableDoubles, bridges: s.bridges }; })()`,
+    );
+    console.log(`  scene: ${JSON.stringify(sc)}`);
     const film = await D.stop();
-    await app.stepDone(`${SECONDS * 24} images`);
+    await app.stepDone(`${SECONDS * D.fps} images · pont célèbre ${sc.notableBridges}, doublons écartés ${sc.notableDoubles}`);
+    expect(sc.notableBridges).toBeGreaterThan(0);
 
     await app.step("le film encodé");
     const cuts = JSON.parse(readFileSync(join(DIR, "cuts.json"), "utf8"));
+    // (PV6: the render settings asked held the whole film — none drifted)
+    expect(cuts.render.drift).toEqual([]);
     console.log(
       `  cuts.json: frames ${cuts.frames}, a frame ${JSON.stringify(cuts.renderMs)} ms, black retries ${JSON.stringify(cuts.blackRetries)}`,
     );
-    expect(cuts.frames).toBe(SECONDS * 24);
+    expect(cuts.frames).toBe(SECONDS * D.fps);
     for (const c of checks) {
-      expect(c.canvas).toEqual([SIZE.width, SIZE.height]);
+      expect(c.canvas).toEqual([Math.round(SIZE.width * R.pixelRatio), Math.round(SIZE.height * R.pixelRatio)]);
       expect(c.pipeline).toBe("raster");
-      expect(c.shading).toBe("every");
+      expect(c.shading).toBe(R.shading);
       // (the jet flies the whole film: neither lost nor paused)
       expect(c.lost).toBeNull();
       expect(c.animate).toBe(true);

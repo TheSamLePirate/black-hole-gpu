@@ -1918,7 +1918,7 @@ struct Seg {
   k: vec4f, // optical depths at a and b, distances along the trail [m]
   m: vec4f, // kind (0 an engine's, 1 a wingtip's, 2 a wing's vapour sheet, 3 a fighter's wingtip thread, 4 a missile's smoke,
             // 5 a flare's, 6 a chaff bundle's cloud, 7 a wet runway's spray, 8 a tyre's smoke, 9 an airliner's wing's
-            // veil — contrails.ts TrailKind)
+            // veil — contrails.ts TrailKind); yzw a sheet's span (ship frame; zero: the ribbon turned to the eye)
 };
 @group(0) @binding(19) var<storage, read> segs: array<Seg>;
 
@@ -1946,6 +1946,12 @@ fn trailVs(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> 
   if (dot(d, d) < 1e-8) { d = vec3f(0.0, 0.0, 1.0); }
   var side = cross(normalize(d), normalize(p));
   if (dot(side, side) < 1e-8) { side = cross(normalize(d), vec3f(0.0, 1.0, 0.0)); }
+  // (a sheet — a wing's vapour —: laid along its span, in the wing's plane, not turned to the eye; seen edge-on, a line)
+  let span = (S.model * vec4f(G.m.yzw, 0.0)).xyz;
+  if (dot(span, span) > 0.25) {
+    let sp = span - normalize(d) * dot(span, normalize(d));
+    if (dot(sp, sp) > 1e-6) { side = sp; }
+  }
   side = normalize(side);
   let w = mix(G.a.w, G.b.w, e);
   var o: TOut;
@@ -1978,7 +1984,9 @@ fn trailFs(in: TOut) -> @location(0) vec4f {
   // across a round tube: the chord through it, a soft edge; puffs along it (fixed in the air) and
   // ragged edges, the wingtips' a twisting thread
   let x = in.v;
-  let chord = sqrt(max(1.0 - x * x, 0.0));
+  // (a tube's chord; a sheet's flat, its edges soft — the wing's root and tip)
+  let sheet = in.kind > 1.5 && in.kind < 2.5;
+  let chord = select(sqrt(max(1.0 - x * x, 0.0)), smoothstep(1.0, 0.45, abs(x)), sheet);
   let tip = in.kind > 0.5;
   // (a vapour sheet's: finer, more ragged — it is torn off the wing in tatters)
   // (a missile's smoke: puffs a dozen metres apart, billowing)
@@ -1994,6 +2002,8 @@ fn trailFs(in: TOut) -> @location(0) vec4f {
   let nz = vnoise(vec3f(in.s / sc, x * 1.7, in.kind * 7.3)) * 0.65 + vnoise(vec3f(in.s / (0.3 * sc), x * 4.1, 3.1)) * 0.35;
   let edge = smoothstep(0.0, 0.35, chord - 0.25 * (nz - 0.5));
   var tau = in.tau * chord * edge * (0.55 + 0.9 * nz);
+  // (a sheet torn into tatters as it thins: holes opening where the noise is low, more of them as it fades — no hard trailing edge)
+  if (sheet) { tau *= smoothstep(0.0, 0.45, nz + 0.35 - 0.9 * (1.0 - min(in.tau / 0.9, 1.0))); }
   // (a ribbon passing through the camera — a chase camera in its own trail — faded, not a wall)
   tau *= smoothstep(1.0, 6.0, dist);
   let a = 1.0 - exp(-tau);

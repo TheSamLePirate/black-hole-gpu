@@ -22,6 +22,7 @@ import { sphericalFrame } from "../wormhole";
 import { blendCurve, qFromAxes } from "../cine/follow";
 import { cross3, type V3 } from "../cine/rig";
 import { viewBlend } from "./camrig";
+import { earthView } from "./netcraft";
 
 declare module "../controls" {
   interface CameraController {
@@ -262,6 +263,20 @@ function shipFromView(this: CameraController): { S: M3; t: Vec3; dist: number } 
       axes = properBodyAxes(F, cam);
     const z = [0, 1, 2].map((i) => axes.reduce((sum, axis, j) => sum + axis[i]! * delta[j]!, 0)) as Vec3;
     return { S, t: [dot(z, cam.right), dot(z, cam.up), dot(z, cam.fwd)], dist: Math.hypot(...delta) };
+  }
+  // (3 Dec 2026 — PROBLEMES « Missile : sa traînée et la lueur de son moteur se décalent ») On the Earth, both eyes there: the craft
+  // placed from the view's eye as everything else on the Earth is — earthView's chain, combat.ts globeMap's: its place in the Earth's
+  // coordinates, the home frame, the view's local axes. The world vectors' way (rigWorld through repToHomeVec, the wormhole's
+  // representation stretched along its normal: not orthogonal) turned the craft's frame some 1.8e-4 rad against the view's: its trails
+  // and a missile's smoke — drawn in it — 0.18 m off per kilometre from the craft, a missile's smoke beside its body, 0.57 m 3 km out,
+  // ~50 px from the missile's chase (promo-combat's probe, kerr-mini).
+  const Ec = a.ours ? earthView(this) : null,
+    Ev = Ec ? earthView(sp) : null;
+  if (Ec && Ev) {
+    const cols = this.shipAxesLocal(Ec.cam).map((v) => Ev.toCam(Ec.fr.fromLocal(v)));
+    const Se = [0, 1, 2].map((r) => [cols[0]![r]!, cols[1]![r]!, cols[2]![r]!]) as M3;
+    const de = [0, 1, 2].map((i) => Ec.p0[i]! - Ev.p0[i]!) as Vec3;
+    return { S: Se, t: Ev.toCam(Ev.toHome(de)), dist: Math.hypot(...de) };
   }
   const d = [0, 1, 2].map((i) => (a.X[i]! - b.X[i]!) * M_METRES) as Vec3;
   const t = viewW.map((c) => dot(c, d)) as Vec3;

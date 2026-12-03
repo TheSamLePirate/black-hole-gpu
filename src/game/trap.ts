@@ -191,7 +191,14 @@ export function gradePass(R: TrapRun): TrapGrade {
  */
 export function trapStep(
   R: TrapRun,
-  own: { p: readonly number[]; v: readonly number[]; V: number; hook: readonly number[]; down: boolean; caught?: boolean },
+  own: {
+    p: readonly number[];
+    v: readonly number[];
+    V: number;
+    hook: readonly number[];
+    down: boolean;
+    caught?: boolean;
+  },
   sp: CarrierSpawn,
   P: CarrierPose,
   vApp: number,
@@ -221,8 +228,17 @@ export function trapStep(
   // (our speed across the axis, to port [m/s])
   const eRate = dot(vRel, sub(fromDeck(P, [L.aim[0] + A.across[0], deckY, L.aim[1] + A.across[1]]), aim));
   if (R.phase === "done" || R.phase === "trapped") return null;
+  // (a wire caught in any phase — a wave-off's climb begun too late, the hook already over the wires —: held by it, on the deck. A
+  // wave-off's climb at full afterburner went on against the wire's 3–4 g: the jet stood on its tail on the deck — promo-mission
+  // run 9, 3 Dec 2026)
+  if (own.caught && R.phase !== "touch") {
+    R.phase = "touch";
+    R.down ??= R.t;
+  }
   // on the deck: full power (a bolter's insurance) until the wire takes it; past the last wire, a bolter
-  if (own.down && (R.phase === "final" || R.phase === "touch")) {
+  // (touched once, a bounce off the wheels stays a touch — a bolter past the wires or a trap —: read by the approach's guidance, the
+  // hook a metre over the deck at the aim was "low in close", a wave-off at full afterburner over the wires — run 9 again)
+  if (R.phase === "touch" || ((own.down || own.caught) && R.phase === "final")) {
     R.phase = "touch";
     R.down ??= R.t;
     if (!own.caught && h.s > A.wires[A.wires.length - 1]! + 5) {
@@ -230,6 +246,12 @@ export function trapStep(
       R.grade = "B";
       return { gamma: 8 * D, bank: 0, spd: vApp + 15, full: true, call: "Bolter, bolter, bolter!" };
     }
+    // (a wire caught — the wheels on the deck or still a metre or two over it, the hook reaching down —: the nose held down,
+    // in the air and on the wheels. A level flight path asked, at full power, as the wire takes 30 m/s off it each second,
+    // is a take-off's rotation: the jet climbed 2 m and pitched up 30° until it tipped over on the deck — promo-mission runs
+    // 2 and 6, 2 Dec 2026 —; in the air alone (3 Dec, run 7 good), its bounce on the deck rotated it to the vertical (run 8):
+    // its nose down until stopped, the pull and its weight on its wheels)
+    if (own.caught) return { gamma: -10 * D, bank: 0, spd: vApp, full: true };
     return { gamma: 0, bank: 0, spd: vApp, full: true };
   }
   // (past the hook's aim and not down — floated over the wires —: a bolter as well)
