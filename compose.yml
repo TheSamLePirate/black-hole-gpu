@@ -6,7 +6,7 @@
 version: "3.8"
 services:
   kerr:
-    image: ghcr.io/thesamlepirate/black-hole-gpu:aa01732-2057.1
+    image: ghcr.io/thesamlepirate/black-hole-gpu:a2a0ed1-2058.1
     ports:
       - "3000:80"
     volumes:
@@ -22,8 +22,8 @@ services:
   lux-pack:
     image: alpine:3.20
     environment:
-      - LUX_PACK_URL=https://github.com/TheSamLePirate/black-hole-gpu/releases/download/lux-pack-8590b17e/lux-pack-8590b17e.tar.gz
-      - LUX_PACK_SHA256=42a39def58108f38f37c1108870a3e447ce57d881498f65ae328b6aa7f560ebd
+      - LUX_PACK_URL=https://github.com/TheSamLePirate/black-hole-gpu/releases/download/lux-pack-cd6d38c8/lux-pack-cd6d38c8.tar.gz
+      - LUX_PACK_SHA256=07bccff37d7ea652997534f4029ae24f53af903fa3fd4da7eb49e4bc6cd0e770
     volumes:
       - lux-data:/lux
     command:
