@@ -255,3 +255,157 @@ export const NOTABLE_BRIDGES: NotableBridge[] = [
     ],
   },
 ];
+
+/** a place [°] in a famous bridge's plan frame: `s` along its axis from its first end, `d` off it [m], `L` its length — or null (ends
+ *  too close) */
+function alongNotable(nb: NotableBridge, lat: number, lon: number): { s: number; d: number; L: number } | null {
+  const D = Math.PI / 180;
+  const [a, b] = nb.ends;
+  const k = 111_320 * Math.cos(a.lat * D);
+  const bx = (b.lon - a.lon) * k,
+    by = (b.lat - a.lat) * 111_320;
+  const px = (lon - a.lon) * k,
+    py = (lat - a.lat) * 111_320;
+  const L = Math.hypot(bx, by);
+  if (L < 1) return null;
+  return { s: (px * bx + py * by) / L, d: Math.abs(px * by - py * bx) / L, L };
+}
+
+/** (3 Dec 2026) the famous bridge (NOTABLE_BRIDGES) whose structure holds a place [°] — within its deck's width and `sideM` of its axis,
+ *  between its ends and `pastM` past them —, or null */
+export function notableBridgeAt(lat: number, lon: number, pastM = 100, sideM = 60, list = NOTABLE_BRIDGES): NotableBridge | null {
+  for (const nb of list) {
+    const at = alongNotable(nb, lat, lon);
+    if (at && at.s > -pastM && at.s < at.L + pastM && at.d < nb.deckWidth / 2 + sideM) return nb;
+  }
+  return null;
+}
+
+/** (3 Dec 2026) whether a place [°] lies on a famous bridge's structure (notableBridgeAt: its deck's width and 60 m of its axis, its ends
+ *  and 100 m past them) */
+export function onNotableBridge(lat: number, lon: number): boolean {
+  return notableBridgeAt(lat, lon) !== null;
+}
+
+/**
+ * (3 Dec 2026 — PROBLEMES « Golden Gate : flotteurs noirs, second tablier ») Whether a data bridge's line [°] doubles a famous bridge
+ * built in the scene (`built`): half its length or more along that bridge's axis, between its ends, within its deck's width and `sideM`
+ * of it. The registry's test (lineUnderDeck: 10 m of the deck in plan) missed the data's pieces drawn beside or under the catalogue's
+ * deck — the OSM sidewalks, split pieces, the approaches' ramps on its line —: they were built at the data's own heights, dark slabs
+ * under the orange truss. A line that only crosses the corridor (a road under its end) or continues past its ends (the approach
+ * viaducts) keeps its share under half and stays.
+ */
+export function doublesNotable(
+  line: readonly { lat: number; lon: number }[],
+  built: readonly NotableBridge[],
+  sideM = 30,
+  stepM = 15,
+): NotableBridge | null {
+  if (line.length < 2 || built.length === 0) return null;
+  const D = Math.PI / 180;
+  for (const nb of built) {
+    let n = 0,
+      hit = 0;
+    for (let i = 1; i < line.length; i++) {
+      const a = line[i - 1]!,
+        b = line[i]!;
+      const len = Math.hypot((b.lat - a.lat) * 111_320, (b.lon - a.lon) * 111_320 * Math.cos(a.lat * D));
+      const k = Math.max(1, Math.ceil(len / stepM));
+      for (let j = 0; j < k; j++) {
+        const t = (j + 0.5) / k;
+        n++;
+        const at = alongNotable(nb, a.lat + (b.lat - a.lat) * t, a.lon + (b.lon - a.lon) * t);
+        if (at && at.s >= 0 && at.s <= at.L && at.d < nb.deckWidth / 2 + sideM) hit++;
+      }
+    }
+    if (n > 0 && hit >= 0.5 * n) return nb;
+  }
+  return null;
+}
+
+/** a data bridge's piece left by clipNotables: its points [°], their surveyed heights (if the line had them), whether its ends are the
+ *  line's own (else cut at a famous bridge's corridor) */
+export interface NotableClipPiece<P extends { lat: number; lon: number }> {
+  points: P[];
+  heights?: number[];
+  ownStart: boolean;
+  ownEnd: boolean;
+}
+
+/**
+ * (3 Dec 2026 — PROBLEMES « Golden Gate : flotteurs noirs, second tablier », Sam: « une route sous le pont, au niveau de la mer ») A data
+ * bridge's line [°] with the stretches that run along a famous bridge built (`built`) cut out: sampled every `stepM`, a sample is cut
+ * when it lies between that bridge's ends, within its deck's width and `sideM` of its axis, its segment running along the axis (|cos| ≥
+ * 0.85 — a road crossing under it is kept whole). The pieces left of `minM` or more are returned; null when nothing was cut (the line as
+ * it is). The Golden Gate's approach on OSM ran on along its north side span to the anchorage: under half of it in the corridor, kept
+ * whole (doublesNotable), it was built at the data's heights — a deck on the water under the real one.
+ */
+export function clipNotables<P extends { lat: number; lon: number }>(
+  line: readonly P[],
+  heights: readonly number[] | undefined,
+  built: readonly NotableBridge[],
+  make: (lat: number, lon: number, from: P) => P,
+  sideM = 30,
+  stepM = 15,
+  minM = 30,
+): NotableClipPiece<P>[] | null {
+  if (line.length < 2 || built.length === 0) return null;
+  const D = Math.PI / 180;
+  const k = 111_320 * Math.cos(line[0]!.lat * D);
+  /** whether a place on a segment of direction (ex, ey) [m] runs along a famous bridge built */
+  const along = (lat: number, lon: number, ex: number, ey: number) =>
+    built.some((nb) => {
+      const at = alongNotable(nb, lat, lon);
+      if (!at || at.s < 0 || at.s > at.L || at.d >= nb.deckWidth / 2 + sideM) return false;
+      const ax = (nb.ends[1].lon - nb.ends[0].lon) * k,
+        ay = (nb.ends[1].lat - nb.ends[0].lat) * 111_320;
+      const c = Math.abs(ex * ax + ey * ay) / (Math.hypot(ex, ey) * Math.hypot(ax, ay) || 1);
+      return c >= 0.85;
+    });
+  // (densified: each segment's samples — its start, then every stepM —, the line's last point; each with its height and whether cut)
+  const pts: { p: P; h: number; cut: boolean; own: boolean }[] = [];
+  let anyCut = false;
+  for (let i = 0; i + 1 < line.length; i++) {
+    const a = line[i]!,
+      b = line[i + 1]!;
+    const ex = (b.lon - a.lon) * k,
+      ey = (b.lat - a.lat) * 111_320;
+    const n = Math.max(1, Math.ceil(Math.hypot(ex, ey) / stepM));
+    for (let j = 0; j < n; j++) {
+      const t = j / n;
+      const lat = a.lat + (b.lat - a.lat) * t,
+        lon = a.lon + (b.lon - a.lon) * t;
+      const ha = heights?.[i] ?? Number.NaN,
+        hb = heights?.[i + 1] ?? Number.NaN;
+      const cut = Math.hypot(ex, ey) > 0.5 && along(lat, lon, ex, ey);
+      anyCut ||= cut;
+      pts.push({ p: j === 0 ? a : make(lat, lon, a), h: ha + (hb - ha) * t, cut, own: i === 0 && j === 0 });
+    }
+  }
+  if (!anyCut) return null;
+  const last = line[line.length - 1]!;
+  pts.push({ p: last, h: heights?.[line.length - 1] ?? Number.NaN, cut: pts[pts.length - 1]!.cut, own: true });
+  const out: NotableClipPiece<P>[] = [];
+  let run: typeof pts = [];
+  const flush = () => {
+    if (run.length >= 2) {
+      let len = 0;
+      for (let i = 1; i < run.length; i++)
+        len += Math.hypot((run[i]!.p.lon - run[i - 1]!.p.lon) * k, (run[i]!.p.lat - run[i - 1]!.p.lat) * 111_320);
+      if (len >= minM)
+        out.push({
+          points: run.map((r) => r.p),
+          heights: heights ? run.map((r) => r.h) : undefined,
+          ownStart: run[0]!.own && run[0]!.p === line[0],
+          ownEnd: run[run.length - 1]!.p === last,
+        });
+    }
+    run = [];
+  };
+  for (const q of pts) {
+    if (q.cut) flush();
+    else run.push(q);
+  }
+  flush();
+  return out;
+}

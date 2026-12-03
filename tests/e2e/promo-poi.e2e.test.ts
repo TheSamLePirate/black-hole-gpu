@@ -151,8 +151,14 @@ describe.skipIf(!E2E)("the craft and a place framed together — the Golden Gate
     }
     for (const [i, k] of [0.15, 0.35, 0.55, 0.85].map((x) => [x, Math.max(1, Math.round(x * SECONDS * 24))] as const))
       writeFileSync(join(DIR, `frame-${i}.png`), readFileSync(join(DIR, "frames", `${String(k).padStart(5, "0")}.png`)));
+    // (3 Dec 2026 — PROBLEMES « Golden Gate : flotteurs noirs ») the catalogue's bridge built, the data's pieces along it left out
+    const sc = await app.js<{ notableBridges: number; notableDoubles: number; bridges: number }>(
+      `(() => { const s = __bh.renderer.earthScenery.stats(); return { notableBridges: s.notableBridges, notableDoubles: s.notableDoubles, bridges: s.bridges }; })()`,
+    );
+    console.log(`  scene: ${JSON.stringify(sc)}`);
     const film = await D.stop();
-    await app.stepDone(`${SECONDS * 24} images`);
+    await app.stepDone(`${SECONDS * 24} images · pont célèbre ${sc.notableBridges}, doublons écartés ${sc.notableDoubles}`);
+    expect(sc.notableBridges).toBeGreaterThan(0);
 
     await app.step("le film encodé");
     const cuts = JSON.parse(readFileSync(join(DIR, "cuts.json"), "utf8"));

@@ -2320,5 +2320,14 @@ PLAN-VIDEOS-PROMO, entrées de PROBLEMES-A-REGLER relevées dans les films PV4. 
     Elles ne sont plus des rubans tournés vers l'œil ; leurs bords sont doux et elles se déchirent en lambeaux en s'amincissant
     (`trailFs`).
 
+- **Ponts des données le long d'un pont du catalogue** (`system/scenery-worker.ts`, `system/bridge-catalogue.ts`) : dans la scène
+  proche, après les ponts du catalogue, chaque tablier des données (cellules de rues, puis OpenMapTiles), une fois ses moitiés jointes,
+  perd ses tronçons qui longent un pont du catalogue construit (`clipNotables` ; le reste construit à part, un bout coupé n'est ni
+  ouvert ni une branche). Les surfaces de pont le long du couloir sont écartées (`doublesNotable`). Compteur `stats().notableDoubles`.
+  Le Golden Gate avait un second tablier au ras de l'eau sous sa travée de rive nord et des dalles sombres sous sa travée centrale.
+  Le test de couloir de la couche lointaine (`onNotableBridge`) a déménagé dans `bridge-catalogue.ts` (même règle). Observé dans le film
+  `promo-poi` (kerr-mini, 3 déc.) : 13 tabliers découpés ; validé à l'œil par Sam.
+
 **Coûts non mesurés** : une grille de 81 lectures de sol par cellule lointaine à sa pose (CPU), un flottant de plus lu par voiture
-(déjà dans l'enregistrement), un test et une projection de plus par sommet de traînée.
+(déjà dans l'enregistrement), un test et une projection de plus par sommet de traînée, l'échantillonnage tous les 15 m des tabliers
+proches contre les ponts du catalogue construits (worker, à la construction de la scène).

@@ -314,7 +314,23 @@ de vapeur ».
 - **Pistes** : une nappe attachée à l'aile (dans le repère de l'avion, sur l'extrados, densité selon la portance locale) plutôt qu'une
   traînée posée dans l'air ; une vie bien plus courte avec un effacement doux et un bord bruité ; un test visuel dans cet e2e.
 
-## Golden Gate : des dalles sombres flottent sous le tablier, vues d'un trépied sur l'eau (relevé le 2 décembre 2026, e2e `promo-poi`, kerr-mini)
+## ~~Golden Gate : des dalles sombres flottent sous le tablier, vues d'un trépied sur l'eau~~ (relevé le 2 décembre 2026, e2e `promo-poi`, kerr-mini) — réglé le 3 décembre 2026
+
+**Réglé le 3 décembre 2026 (Sam : « le golden gate est OK visuellement »).** Après le correctif de la couche lointaine (même jour, voir
+GRAPHICS-PIPELINE), Sam voyait encore des « flotteurs noirs, des parties du pont » et, sur la droite, « une route sous le pont, au niveau de
+la mer » (image 115 du film : une ligne grise pointillée sur l'eau, de la pile nord vers la droite). Cause : des ponts **des données** (OSM,
+cellules de rues) qui longent le pont du catalogue sans être sous son tablier en plan. Le test du registre (`lineUnderDeck` : 10 m du
+tablier) les laissait passer : trottoirs décalés, morceaux coupés, et l'accès nord qui court le long de la travée de rive jusqu'à
+l'ancrage puis continue (moins de la moitié de sa longueur dans le couloir). Ils étaient construits à leurs propres hauteurs, dont
+celle du sol, soit la mer. Désormais, la scène proche **découpe** chaque pont des données le long d'un pont du catalogue construit
+(`bridge-catalogue.ts clipNotables` : échantillons tous les 15 m, entre ses extrémités, à moins de la demi-largeur + 30 m de son axe,
+le segment parallèle à l'axe à |cos| ≥ 0,85). Le reste est gardé (le viaduc d'accès), une route qui passe dessous en travers aussi. Les
+surfaces de pont d'OpenMapTiles le long du couloir sont écartées (`doublesNotable`). Compteur `stats().notableDoubles` : 13 au Golden
+Gate (kerr-mini, 3 déc.), 2 avec le seul écart des lignes entières. Unitaires `tests/bridge-catalogue-doubles.test.ts` (témoins positifs :
+trottoir à 20 m, accès le long de la travée de rive ; négatifs : rien de construit, route en travers, pont parallèle à 200 m).
+Avant/après, image 115 ([ligne sur l'eau](progress/videos-promo/pv4-golden-gate-doublons-2026-12-03.jpg)) et image 312 du trépied
+([flotteur](progress/videos-promo/pv4-golden-gate-flotteur-2026-12-03.jpg)) : à gauche avant (ce Mac), à droite après (kerr-mini, run
+`20261203-032742-promo-poi` ; teinte du ciel différente d'une machine à l'autre).
 
 Vu du trépied posé sur l'eau au large de Fort Point (37,8128° N, −122,481° E, 6 m au-dessus de la mer), en regardant vers le nord-est
 le tablier qui monte vers la droite : deux ou trois **dalles sombres et bruitées, longues d'une vingtaine de mètres, flottent dans le ciel

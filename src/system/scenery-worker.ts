@@ -102,8 +102,8 @@ import {
 import { BridgeContinuousProfile, SupportSurfaceRegistry } from "./bridge-surface-service";
 import { buildContinuousPierMesh, buildContinuousRailMesh, buildContinuousSliceMesh, computeSlicePlane, mitres } from "./bridge-mesh";
 import { BRIDGE_SHARE, selectBridgeLOD } from "./bridge-lod";
-import { NOTABLE_BRIDGES } from "./bridge-catalogue";
-import { notableDeckAxis, notableParts } from "./bridge-notable";
+import { clipNotables, doublesNotable, NOTABLE_BRIDGES } from "./bridge-catalogue";
+import { type NotableBridge, notableDeckAxis, notableParts } from "./bridge-notable";
 import {
   ALEXANDRE_III,
   areaUnderDeck,
@@ -642,7 +642,31 @@ async function prepare(q: SceneryRequest): Promise<SceneryReply> {
     vertices = 0;
   let bridges = 0,
     bridgePiers = 0,
-    notableBridges = 0;
+    notableBridges = 0,
+    // (3 Dec 2026: the data's bridges left out along a famous bridge built — bridge-catalogue.ts doublesNotable)
+    notableDoubles = 0;
+  /** (3 Dec 2026) the famous bridges built in this scene */
+  const builtNotables: NotableBridge[] = [];
+  /** (3 Dec 2026 — PROBLEMES « Golden Gate : flotteurs noirs, second tablier ») the joined data decks with their stretches along a famous
+   *  bridge built cut out (bridge-catalogue.ts clipNotables): the rest kept — an approach viaduct up to it —, a cut end neither open nor
+   *  a branch's */
+  const clipJoined = <T extends { bridge: GeoBridge; branchA: boolean; branchB: boolean }>(list: readonly T[]): T[] =>
+    list.flatMap((j) => {
+      const pieces = clipNotables(j.bridge.points, j.bridge.heights, builtNotables, (lat, lon) => ({ lat, lon }));
+      if (!pieces) return [j];
+      notableDoubles++;
+      return pieces.map((p) => ({
+        ...j,
+        bridge: {
+          ...j.bridge,
+          points: p.points,
+          ...(p.heights ? { heights: p.heights } : {}),
+          flags: j.bridge.flags & ~(p.ownStart ? 0 : BridgeFlag.OpenA) & ~(p.ownEnd ? 0 : BridgeFlag.OpenB),
+        },
+        branchA: j.branchA && p.ownStart,
+        branchB: j.branchB && p.ownEnd,
+      }));
+    });
   /** (B3) the notable bridges' cables (packScenery's structCables) */
   const structCables: { positions: number[]; triangles: number[]; tag: number }[] = [];
   const surfaces: Primitive[] = [];
@@ -1951,6 +1975,7 @@ async function prepare(q: SceneryRequest): Promise<SceneryReply> {
         structCables.push({ positions: c.positions, triangles: c.triangles, tag: structCableTag(c.diameter, c.vertical, c.paint) });
       }
       notableBridges++;
+      builtNotables.push(nb);
     } catch (e) {
       if (surveyErrors.length < 4) surveyErrors.push(`notable bridge ${nb.id}: ${String(e).slice(0, 200)}`);
     }
@@ -2007,13 +2032,14 @@ async function prepare(q: SceneryRequest): Promise<SceneryReply> {
       }
     // (25 Nov 2026: the halves joined, then the pieces that meet — end to end: one axis; a branch: built after, its end on the other
     // deck's top —, the nearest first)
-    const list = joinDeckPieces(levelTwinDecks(joinBridgeHalves([...cellBridges.values()].map(geoOf))))
+    const list = clipJoined(joinDeckPieces(levelTwinDecks(joinBridgeHalves([...cellBridges.values()].map(geoOf)))))
       .map((j) => ({ ...j, d: nearestD(j.bridge.points) }))
       .sort((a, b) => Number(a.branchA || a.branchB) - Number(b.branchA || b.branchB) || a.d - b.d);
     for (const { bridge: b, branchA, branchB, d } of list) {
       try {
         // (a notable bridge's deck already there: this one its data's double)
         if (underDeckOf(b.points, [notableDecks])) continue;
+
         // (format 6: its surveyed deck — the BD TOPO's Z over the sea, the geoid's N added: over the ellipsoid, in the frame)
         const surveyed = b.flags & BridgeFlag.Measured ? fillHeights(b.points, b.heights) : null;
         const pts = await groundLine(b.points, surveyed ?? undefined);
@@ -2071,8 +2097,8 @@ async function prepare(q: SceneryRequest): Promise<SceneryReply> {
       if (v.water) water.add(g);
       return g;
     });
-    const joined = joinDeckPieces(joinBridgeHalves(geo))
-      .map((j) => ({ ...j, d: nearestD(j.bridge.points), water: water.has(j.bridge) }))
+    const joined = clipJoined(joinDeckPieces(joinBridgeHalves(geo)).map((j) => ({ ...j, water: water.has(j.bridge) })))
+      .map((j) => ({ ...j, d: nearestD(j.bridge.points) }))
       .sort((a, b) => Number(a.branchA || a.branchB) - Number(b.branchA || b.branchB) || a.d - b.d);
     for (const { bridge: b, branchA, branchB, d, water: aqueduct } of joined) {
       try {
@@ -2125,6 +2151,11 @@ async function prepare(q: SceneryRequest): Promise<SceneryReply> {
       const lat = outer.reduce((sum, p) => sum + p.lat, 0) / outer.length,
         lon = outer.reduce((sum, p) => sum + p.lon, 0) / outer.length;
       const step = Math.max(1, Math.floor(outer.length / 16));
+      // (3 Dec 2026: an area along a famous bridge built — its outline mostly in that bridge's corridor)
+      if (doublesNotable(outer, builtNotables)) {
+        notableDoubles++;
+        continue;
+      }
       // (review A9; 25 Nov 2026 — its inside too: bridge-structures.ts areaUnderDeck)
       if (
         areaUnderDeck(
@@ -3037,6 +3068,7 @@ async function prepare(q: SceneryRequest): Promise<SceneryReply> {
     bridges,
     bridgePiers,
     notableBridges,
+    notableDoubles,
     // (25 Nov 2026: the decks considered, left out past their share, their bytes and share; those on a surveyed profile — format 6)
     bridgeCandidates,
     bridgesDropped,

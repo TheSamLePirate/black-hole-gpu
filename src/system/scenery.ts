@@ -755,6 +755,8 @@ export class EarthScenery {
       measuredBridges: d?.measuredBridges ?? 0,
       /** (PLAN-PONT-ROUTES-AAA B3) the catalogue's notable bridges built (bridge-catalogue.ts) */
       notableBridges: d?.notableBridges ?? 0,
+      /** (3 Dec 2026) the data's bridges (decks, areas) left out along a famous bridge built (bridge-catalogue.ts doublesNotable) */
+      notableDoubles: d?.notableDoubles ?? 0,
       /** (review A3) the street cells the drawn scene wanted and lacked, still awaited; the scene's street revision (bumped as they come) */
       streetMissing: this.streetMissing.size,
       streetRevision: this.streetRevision,

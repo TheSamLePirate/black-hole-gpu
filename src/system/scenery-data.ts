@@ -688,6 +688,8 @@ export interface SceneryReply {
   streetMissing?: string[];
   /** (PLAN-PONT-ROUTES-AAA B3) the catalogue's notable bridges built (bridge-catalogue.ts) */
   notableBridges?: number;
+  /** (3 Dec 2026) the data's bridges (decks, areas) left out along a famous bridge built (bridge-catalogue.ts doublesNotable) */
+  notableDoubles?: number;
   /** (PLAN-J8 J8-RP RP4) the bridges built from the street cells */
   cellBridges?: number;
   /** (25 Nov 2026) the decks considered, those left out past the decks' share of the bytes (bridge-lod.ts BRIDGE_SHARE), their

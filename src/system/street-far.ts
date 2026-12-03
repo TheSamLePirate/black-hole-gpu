@@ -13,7 +13,7 @@ import { EARTH_RUNWAYS } from "../game/sites";
 import { sceneryFrame } from "./scenery-data";
 import type { SceneryRaster } from "./scenery-raster";
 import { BridgeFlag, readBridges, readLamp, readSegment, readStreetHeader, SegmentFlag } from "./street-cells";
-import { NOTABLE_BRIDGES } from "./bridge-catalogue";
+import { onNotableBridge } from "./bridge-catalogue";
 import { geoidDeg } from "./geoid";
 import { LAMP_REACH_M } from "./streetlamps";
 import { ROAD_TRAFFIC, TRAFFIC_REACH_M, trafficRunwayMask } from "./traffic";
@@ -160,25 +160,8 @@ export function liftOver(
   };
 }
 
-/** (3 Dec 2026) a place [°] on a famous bridge's structure (NOTABLE_BRIDGES: within its deck's width and 60 m of its axis, between its
- *  ends and 100 m past them) */
-export function onNotableBridge(lat: number, lon: number): boolean {
-  const D = Math.PI / 180;
-  for (const nb of NOTABLE_BRIDGES) {
-    const [a, b] = nb.ends;
-    const k = 111_320 * Math.cos(a.lat * D);
-    const bx = (b.lon - a.lon) * k,
-      by = (b.lat - a.lat) * 111_320;
-    const px = (lon - a.lon) * k,
-      py = (lat - a.lat) * 111_320;
-    const L = Math.hypot(bx, by);
-    if (L < 1) continue;
-    const s = (px * bx + py * by) / L,
-      d = Math.abs(px * by - py * bx) / L;
-    if (s > -100 && s < L + 100 && d < nb.deckWidth / 2 + 60) return true;
-  }
-  return false;
-}
+// (3 Dec 2026: the famous bridges' corridor — bridge-catalogue.ts, the near scene's dedupe uses it too)
+export { onNotableBridge };
 
 /** a bridge's surveyed heights, their gaps filled along its axis (cell frame); null: fewer than two */
 function filled(points: readonly [number, number][], heights: readonly number[] | undefined): number[] | null {
