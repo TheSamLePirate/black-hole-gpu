@@ -3,7 +3,7 @@
 Date : **25 novembre 2026**. Base : `main` à `f2e65de6`. Demandé par Sam : « les meilleures données (LiDAR, hauteurs,
 images) pour le Luxembourg ; comment c'est fait pour la France, la Suisse, les USA et le monde ; un plan Luxembourg AAA ».
 
-**Statut : pack national complet construit et vérifié sur `luxembourg-aaa` (3 déc. 2026, basé sur `origin/main 11580c41`) — NON publié (en attente de relecture avant release GitHub et mise à jour `deploy/compose.yml`).**
+**Statut (3 déc. 2026, 16:55 UTC) : pack national complet construit, relu par la session de revue et publié (pré-release `lux-pack-cd6d38c8`, SHA-256 `07bccff3…0e770`), `deploy/compose.yml` pointé dessus — en production au déploiement suivant.**
 - **Pack national (`out/lux-national/`, archive `out/lux-pack-national/lux-pack-cd6d38c8.tar.gz`, `193,5 Mo`, SHA-256 `e0176871622e54a7b5fc4844b0d8276dbc7d9ab52b28fe240c2630715d0379d1`)** : **12 543 fichiers + `manifest.json` (`529,98 Mo` décompressés)**, validé sans erreur ni fichier orphelin par `bun scripts/pack-lux-data.ts --src out/lux-national --out out/lux-pack-national` :
   - **Bâtiments KBC1** : **3 205 cellules z 15 complètes**, **238 189 bâtiments** (`234 758` mesurés au MNS IFD 0 0,5 m = 98,6 %, `371,0 s`), `11,64 Mo`, `0` invalide, sol WGS84 `[179,9 ; 606,1] m` (géoïde EGM2008 réel).
   - **Maillages proches J8-8 KBM1** : **3 205 cellules**, **238 189 bâtiments**, **8 327 543 sommets**, **10 644 216 triangles**, `402,80 Mo`, **`0` échec décodage, `0` NaN, `0` OOB, `0` triangle d'aire nulle** (évalué en Float32).
