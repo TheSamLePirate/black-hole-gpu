@@ -1698,7 +1698,7 @@ au large de Hyères, Soleil bas ; sonde `sea-compare`, [analyse](ANALYSE-MER-LIT
 entière **93,2 ms** au p50 à 30 m vers le Soleil, **85,0 ms** à 2,4 m en vue rasante — contre 32,5 ms pour web-ocean (mer FFT
 6 cascades, ciel, nuages, MSAA 4×, pleine résolution) sur la même machine. Non réparti par passe.
 
-**Vue Airport View ELLX (Luxembourg-Findel), 3 décembre 2026, code `38291ca9`** (mesuré, M1 Max headless, 1600 × 900, échelle 1, ombrage `every`, vue `apron` gelée, `passesJs(30)` sur `__bh.renderer.prof`, script `ab-lux-kbm1-gpu.ts`). A/B alterné `nearCellsOn` OFF vs ON (3 passes chacun, maillages proches J8-8 KBM1 : 32 cellules ELLX, 106k tris), témoin positif (`earthScenery` `off` → `high` : `+1,412 ms` sur la somme), témoin négatif A/A (`nearCellsOn=true` ×2 : `−1,799 ms`, bruit thermique/chevauchement Apple) :
+**Vue Airport View ELLX (Luxembourg-Findel), 3 décembre 2026, code `38291ca9` — *invalide (mauvaises passes, A/A > témoin)*** (mesuré, M1 Max headless, 1600 × 900, échelle 1, ombrage `every`, vue `apron` gelée, `passesJs(30)` sur `__bh.renderer.prof`, script `ab-lux-kbm1-gpu.ts`). A/B alterné `nearCellsOn` OFF vs ON (3 passes chacun, maillages proches J8-8 KBM1 : 32 cellules ELLX, 106k tris), témoin positif (`earthScenery` `off` → `high` : `+1,412 ms` sur la somme), témoin négatif A/A (`nearCellsOn=true` ×2 : `−1,799 ms`, bruit thermique/chevauchement Apple) :
 
 | Condition (ELLX `apron`, 1600 × 900, M1 Max) | `earth lite (raster)` | `earth lite: light` | `trace` | Somme passes GPU\* |
 |---|---:|---:|---:|---:|
@@ -1706,7 +1706,18 @@ entière **93,2 ms** au p50 à 30 m vers le Soleil, **85,0 ms** à 2,4 m en vue 
 | KBM1 ON (`nearCellsOn = true`, médiane 3 passes) | 3,348 ms | 2,913 ms | 1,812 ms | 49,139 ms |
 | Δ (ON − OFF) | **+0,003 ms** | **+0,028 ms** | **−0,022 ms** | **+0,644 ms** (dans le bruit A/A `−1,799 ms`) |
 
-\* Sur Apple, les horodatages de passes de rendu se chevauchent (`display`, `ship: shading`, `ship: thrusters` ~35 ms cumulés) ; les passes de calcul (`earth lite (raster)`, `earth lite: light`) ne montrent aucune régression mesurable. `kerr-mini` non mesuré.
+\* Entrée invalidée lors de la contre-revue n° 4 : `earth lite (raster)` et `earth lite: light` ne dessinent pas les maillages proches KBM1 (qui passent par `terrain raster visibility` et `scenery raster cull`), et l'A/A sur la somme (`−1,799 ms`) dépassait le témoin positif (`+1,412 ms`). Remplacée par la mesure ci-dessous.
+
+**Vue Airport View ELLX (Luxembourg-Findel), 3 décembre 2026, code `41c9559b` / `c20a43a0`** (mesuré, M1 Max headless, 1600 × 900, échelle 1, ombrage `every`, vue `apron` gelée, 1 passe de chauffe jetée, `passesJs(30)` sur `__bh.renderer.prof`, script `ab-lux-kbm1-gpu-v2.ts` ; état thermique **Nominal** avant `66,5 °C` et après `1 296/1 296 MHz`, `100 %`, `91,1 °C` via `bun scripts/thermal.ts --all`). Cellules KBM1 résidentes vérifiées sur la vue : **20 cellules, 1 610 bâtiments, 71 300 triangles, 0 manquant**. A/B alterné `nearCellsOn` OFF vs ON (3 paires alternées), témoin positif (`earthScenery` `off` → `high`) et témoin négatif A/A (`nearCellsOn=true` ×2) sur les passes qui dessinent les maillages proches :
+
+| Passe GPU (ELLX `apron`, 1600 × 900, M1 Max) | Témoin positif (`off` → `high`) | Témoin négatif A/A (ON ×2) | KBM1 OFF (brut 3 passes → méd.) | KBM1 ON (brut 3 passes → méd.) | Δ (ON − OFF) |
+|---|---:|---:|---:|---:|---:|
+| `terrain raster visibility` | 1,002 → 2,919 ms (**+1,917 ms**) | 3,239 → 3,262 ms (**+0,023 ms**) | `[2,969, 2,941, 2,923]` → **2,941 ms** | `[2,924, 2,941, 2,919]` → **2,924 ms** | **−0,017 ms** (dans A/A `±0,023 ms`) |
+| `scenery raster cull` | 0,000 → 0,435 ms (**+0,435 ms**) | 0,447 → 0,457 ms (**+0,010 ms**) | `[0,460, 0,455, 0,431]` → **0,455 ms** | `[0,432, 0,462, 0,435]` → **0,435 ms** | **−0,020 ms** |
+| `terrain from the Sun` | 0,000 ms (gelé\*) | 0,000 ms | `[0, 0, 0]` → **0,000 ms** | `[0, 0, 0]` → **0,000 ms** | 0,000 ms\* |
+| `trees' shadow map` | 0,000 ms (gelé\*) | 0,000 ms | `[0, 0, 0]` → **0,000 ms** | `[0, 0, 0]` → **0,000 ms** | 0,000 ms\* |
+
+\* Sur vue gelée (caméra et Soleil fixes), les cartes d'ombre sont mises en cache et ne sont pas redessinées (`0,000 ms`). Sur les deux passes actives (`terrain raster visibility` et `scenery raster cull`), le témoin positif est 83× et 43× supérieur au bruit A/A ; KBM1 ON ne montre aucun surcoût GPU mesurable sur M1 Max. `kerr-mini` non mesuré.
 
 ---
 
