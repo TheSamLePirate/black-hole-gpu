@@ -155,6 +155,7 @@ async function main() {
   const limit = arg("--limit") ? Number(arg("--limit")) : undefined;
   const withMns = has("--with-mns");
   const noMeshes = has("--no-meshes");
+  const resume = has("--resume");
   if (!input) {
     console.error(
       "Usage: bun scripts/build-lux-buildings.ts --input <file.gpkg|file.geojson> --out <dir> [--bbox lat0,lon0,lat1,lon1] [--with-mns]",
@@ -295,9 +296,11 @@ async function main() {
     }
   })();
   manifest.meshes ??= {};
-  manifest.airportNets ??= { ELLX: "airportnet-ELLX.json" };
+  manifest.airportNets ??= {};
 
-  const targetKeys = [...byCell.keys()].filter((k) => !allowedCells || allowedCells.has(k)).sort();
+  const targetKeys = [...byCell.keys()]
+    .filter((k) => (!allowedCells || allowedCells.has(k)) && (!resume || !manifest.buildings[k] || (!noMeshes && !manifest.meshes![k])))
+    .sort();
   let totalBldBytes = 0,
     totalMeshBytes = 0,
     totalCount = 0,
@@ -319,7 +322,7 @@ async function main() {
             const m = toCell(origin, lat, lon);
             return [m.east, m.north] as [number, number];
           });
-          const res = measureLuxBuildingFromMns(local, b.groundMsl, b.area ?? 100, sampleMns);
+          const res = measureLuxBuildingFromMns(local, b.groundMsl, sampleMns, b.usage);
           b.eave = res.eave;
           b.roof = res.roof;
           b.roofShape = res.roofShape;
@@ -362,6 +365,7 @@ async function main() {
     }
 
     if ((ci + 1) % 25 === 0 || ci + 1 === targetKeys.length) {
+      writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
       console.log(
         `LU-5: ${ci + 1}/${targetKeys.length} cells (${totalCount} bld, ${totalMeasured} MNS-IFD0, ${(totalBldBytes / 1e6).toFixed(2)} MB .kbc, ${(totalMeshBytes / 1e6).toFixed(2)} MB .kbm, ${Math.round(totalTris / 1e3)}k tris)`,
       );

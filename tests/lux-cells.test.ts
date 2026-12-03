@@ -109,36 +109,72 @@ test("LU-7 offline zone over Luxembourg-Ville: ACT ortho & terrain meshes, no IG
   expect(zoneDuration(chains)).toBeGreaterThan(1);
 });
 
-test("LU-5 review #4: footprint-wide MNS measurement (flat industrial vs pitched residential) & J8-8 KBM1 near mesh parity", async () => {
+test("LU-5 blocker #3: MNS slope decides roof shape (never area) — Cathedral, Palace, Hangar, House, Flat tower + KBM1 parity", async () => {
   const { buildLuxMeshCell, measureLuxBuildingFromMns } = await import("../src/system/lux-buildings");
   const { readMeshHeader } = await import("../src/system/mesh-cells");
 
-  // 1) Large industrial hall (ELLX hangar, 100×80 m = 8000 m²): flat roof, Industriels usage
-  const hangarRing: [number, number][] = [
-    [-50, -40],
-    [50, -40],
-    [50, 40],
-    [-50, 40],
+  // 1) Cathédrale Notre-Dame (2453 m², real MNS: zmin=296, steep gothic slate roof slope ~1.8): PITCHED, NOT Industriels
+  const cathedralRing: [number, number][] = [
+    [-35, -18],
+    [35, -18],
+    [35, 18],
+    [-35, 18],
   ];
-  const hangar = measureLuxBuildingFromMns(hangarRing, 370, 8000, () => 388);
+  const cathedral = measureLuxBuildingFromMns(cathedralRing, 296, (_x, y) => 296 + 19.4 + 14.6 * (1 - Math.abs(y) / 18));
+  expect(cathedral.measured).toBe(true);
+  expect(cathedral.roofShape).not.toBe("flat");
+  expect(cathedral.roof).toBeGreaterThan(3);
+  expect(cathedral.usage).not.toBe("Industriel");
+
+  // 2) Palais grand-ducal (1866 m², real MNS: zmin=301.4, pitched slate roof slope ~1.09): PITCHED, NOT Industriels
+  const palaceRing: [number, number][] = [
+    [-25, -18],
+    [25, -18],
+    [25, 18],
+    [-25, 18],
+  ];
+  const palace = measureLuxBuildingFromMns(palaceRing, 301.4, (_x, y) => 301.4 + 21.5 + 4.5 * (1 - Math.abs(y) / 18));
+  expect(palace.measured).toBe(true);
+  expect(palace.roofShape).not.toBe("flat");
+  expect(palace.roof).toBeGreaterThan(1.5);
+  expect(palace.usage).not.toBe("Industriel");
+
+  // 3) Hangar Cargolux at ELLX (35259 m², real MNS: flat roof slope ~0.06): FLAT
+  const hangarRing: [number, number][] = [
+    [-100, -60],
+    [100, -60],
+    [100, 60],
+    [-100, 60],
+  ];
+  const hangar = measureLuxBuildingFromMns(hangarRing, 374.7, (x) => 374.7 + (x < 0 ? 9.1 : 13.9));
   expect(hangar.measured).toBe(true);
   expect(hangar.roofShape).toBe("flat");
   expect(hangar.roof).toBe(0);
-  expect(hangar.eave).toBeCloseTo(18, 1);
-  expect(hangar.usage).toBe("Industriel");
 
-  // 2) Small residential house (12×8 m = 96 m²) with pitched roof: ridge 3.5 m above eave 6 m
+  // 4) Ordinary house (Sandweiler 126 m², real MNS: pitched roof slope ~0.44): PITCHED
   const houseRing: [number, number][] = [
     [-6, -4],
     [6, -4],
     [6, 4],
     [-6, 4],
   ];
-  const house = measureLuxBuildingFromMns(houseRing, 300, 96, (_x, y) => 306 + 3.5 * (1 - Math.abs(y) / 4));
+  const house = measureLuxBuildingFromMns(houseRing, 330.4, (_x, y) => 330.4 + 9.0 + 2.2 * (1 - Math.abs(y) / 4));
   expect(house.measured).toBe(true);
   expect(house.roofShape).toBe("gabled");
-  expect(house.roof).toBeGreaterThan(1.5);
-  expect(house.usage).toBe("Résidentiel");
+  expect(house.roof).toBeGreaterThan(1.0);
+
+  // 5) Flat-roof stepped office tower (Kirchberg 8307 m², real MNS: podium 15 m + tower 32 m, slope50 ~0.11): FLAT, keeps height
+  const towerRing: [number, number][] = [
+    [-45, -45],
+    [45, -45],
+    [45, 45],
+    [-45, 45],
+  ];
+  const tower = measureLuxBuildingFromMns(towerRing, 324, (x, y) => 324 + (Math.abs(x) < 25 && Math.abs(y) < 25 ? 31.7 : 15.0));
+  expect(tower.measured).toBe(true);
+  expect(tower.roofShape).toBe("flat");
+  expect(tower.roof).toBe(0);
+  expect(tower.eave).toBeGreaterThan(28);
 
   // 3) KBC1 far cell and KBM1 near mesh cell share exact 1:1 count, source, and generation
   const [cx, cy] = luxCellOf(49.6268, 6.2121);

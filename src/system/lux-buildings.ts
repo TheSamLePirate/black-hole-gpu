@@ -46,34 +46,35 @@ function hashId(s: string): number {
   return h >>> 0;
 }
 
-function polygonArea(pts: readonly [number, number][]): number {
-  let a = 0;
-  for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
-    a += pts[j]![0] * pts[i]![1] - pts[i]![0] * pts[j]![1];
-  }
-  return Math.abs(a) * 0.5;
-}
-
-function pointInRing(x: number, y: number, ring: readonly [number, number][]): boolean {
-  let c = false;
+function insideInset(x: number, y: number, ring: readonly [number, number][], inset: number): boolean {
+  let c = false,
+    near = Infinity;
   for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
     const a = ring[i]!,
       b = ring[j]!;
     if (a[1] > y !== b[1] > y && x < a[0] + ((y - a[1]) * (b[0] - a[0])) / (b[1] - a[1])) c = !c;
+    if (inset > 0) {
+      const dx = b[0] - a[0],
+        dy = b[1] - a[1];
+      const t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy || 1)));
+      near = Math.min(near, Math.hypot(x - a[0] - t * dx, y - a[1] - t * dy));
+    }
   }
-  return c;
+  return c && near >= inset;
 }
 
 /**
- * Derive true eave height, roof ridge height, roof shape and usage from ACT 2024 LiDAR MNS samples
- * across the entire building footprint (reusing shared `lidarRoof` from building-mesh-prep.ts).
- * `sampleMnsLocal(east, north)` returns MNS altitude [m MSL] at local metres relative to cell origin.
+ * Derive true eave height, roof ridge height, and roof shape purely from ACT 2024 LiDAR MNS measurements
+ * across the building footprint (never from footprint area; never invents usage from area — blocker #3).
+ * Uses median 1 m local MNS gradient `slope50` (eroded from walls to reject edge/tree bleed) plus shared `lidarRoof`:
+ *   - flat roof: `slope50 < 0.25` (horizontal roof planes — Cargolux hangar ~0.06, Kirchberg stepped tower ~0.11)
+ *   - pitched roof: `slope50 >= 0.25` (Cathédrale ~1.81, Palais grand-ducal ~1.09, ordinary house ~0.44+)
  */
 export function measureLuxBuildingFromMns(
   localRing: readonly [number, number][],
   groundMsl: number,
-  areaM2: number,
   sampleMnsLocal: (east: number, north: number) => number,
+  knownUsage?: UsageName,
 ): { eave: number; roof: number; roofShape: RoofShape; usage: UsageName; measured: boolean } {
   let x0 = Infinity,
     y0 = Infinity,
@@ -86,54 +87,67 @@ export function measureLuxBuildingFromMns(
     if (y > y1) y1 = y;
   }
   const span = Math.max(x1 - x0, y1 - y0, 1);
-  // 0.5 m IFD 0 grid capped at ~8×8 interior samples for large halls
-  const step = Math.max(1.0, span / 8);
+  const inset = span > 6 ? 1.5 : 0.4;
+  const step = Math.max(1.0, span / 12);
   const hs: number[] = [];
+  const slopes: number[] = [];
   for (let y = y0 + step * 0.5; y < y1; y += step) {
     for (let x = x0 + step * 0.5; x < x1; x += step) {
-      if (!pointInRing(x, y, localRing)) continue;
+      if (!insideInset(x, y, localRing, inset)) continue;
       const mns = sampleMnsLocal(x, y);
       if (Number.isFinite(mns)) {
         const dh = mns - groundMsl;
-        if (dh >= 1.5 && dh <= 180) hs.push(dh);
+        if (dh >= 1.5 && dh <= 180) {
+          hs.push(dh);
+          const mx = sampleMnsLocal(x + 1, y);
+          const my = sampleMnsLocal(x, y + 1);
+          if (Number.isFinite(mx) && Number.isFinite(my)) {
+            const g = Math.hypot(mx - mns, my - mns);
+            // Ignore sheer vertical wall/courtyard drops (> 4.0 m/m) when estimating roof slope
+            if (g < 4.0) slopes.push(g);
+          }
+        }
       }
     }
   }
-  // Fallback: centroid sample if footprint is tiny (< 2 m)
+  // Fallback for very narrow/tiny footprints where 1.5 m inset excludes everything
   if (hs.length === 0) {
-    const cx = (x0 + x1) * 0.5,
-      cy = (y0 + y1) * 0.5;
-    const mns = sampleMnsLocal(cx, cy);
-    if (Number.isFinite(mns) && mns - groundMsl >= 1.5 && mns - groundMsl <= 180) hs.push(mns - groundMsl);
+    for (let y = y0 + step * 0.5; y < y1; y += step) {
+      for (let x = x0 + step * 0.5; x < x1; x += step) {
+        if (!insideInset(x, y, localRing, 0)) continue;
+        const mns = sampleMnsLocal(x, y);
+        if (Number.isFinite(mns) && mns - groundMsl >= 1.5 && mns - groundMsl <= 180) hs.push(mns - groundMsl);
+      }
+    }
   }
-  const usage: UsageName = areaM2 >= 1500 ? "Industriel" : areaM2 >= 400 ? "Commercial et services" : "Résidentiel";
+  const usage: UsageName = knownUsage ?? "Résidentiel";
   if (hs.length === 0) {
-    const flat = areaM2 >= 400;
-    return { eave: flat ? 8 : 6.5, roof: flat ? 0 : 2.2, roofShape: flat ? "flat" : "gabled", usage, measured: false };
+    return { eave: 6.5, roof: 2.2, roofShape: "gabled", usage, measured: false };
   }
   hs.sort((a, b) => a - b);
+  slopes.sort((a, b) => a - b);
   const p25 = hs[Math.floor(0.25 * (hs.length - 1))]!;
   const p50 = hs[Math.floor(0.5 * (hs.length - 1))]!;
   const p85 = hs[Math.floor(0.85 * (hs.length - 1))]!;
   const spread = p85 - p25;
+  const slope50 = slopes.length >= 4 ? slopes[Math.floor(0.5 * (slopes.length - 1))]! : Number.NaN;
 
-  // Large industrial/commercial buildings (terminals, hangars, warehouses) or flat MNS spread -> flat roof
-  if (areaM2 >= 400 || spread <= 1.2) {
+  // Flat roof decided purely by measured MNS flatness (horizontal roof planes), NEVER by footprint area
+  const isFlat = Number.isFinite(slope50) ? slope50 < 0.25 : spread <= 0.8;
+  if (isFlat) {
     const eave = Math.min(160, Math.max(2.5, p85));
     return { eave, roof: 0, roofShape: "flat", usage, measured: true };
   }
 
-  // Pitched residential/civic roof: use shared `lidarRoof` (building-mesh-prep.ts) for ridge over eave
+  // Pitched roof: use shared `lidarRoof` (building-mesh-prep.ts) for ridge height over eave
   const eave = Math.min(120, Math.max(2.5, p25));
   const rings: Pt[][] = [localRing.map(([x, y]) => [x, y] as Pt)];
-  const measured = lidarRoof(rings, eave, (x, y) => {
+  const shared = lidarRoof(rings, eave, (x, y) => {
     const mns = sampleMnsLocal(x, y);
     return Number.isFinite(mns) ? mns - groundMsl : Number.NaN;
   });
-  const roof = measured !== null ? measured : Math.max(0, Math.min(10, p85 - eave));
-  if (roof <= 0.8) {
-    return { eave: Math.min(120, Math.max(2.5, p50)), roof: 0, roofShape: "flat", usage, measured: true };
-  }
+  // `lidarRoof` returns null above 12 m ridge (e.g. cathedrals) or < 6 samples; fall back to measured p85 - eave
+  const roof = shared !== null && shared > 0.8 ? shared : Math.max(1.0, Math.min(18, Math.max(spread, p85 - p50 + 0.8)));
   const obb = fitObb(localRing);
   const roofShape: RoofShape = obb.halfLength / obb.halfWidth > 1.35 ? "gabled" : "hipped";
   return { eave, roof, roofShape, usage, measured: true };
@@ -199,10 +213,10 @@ function fitObb(pts: readonly [number, number][]): {
 }
 
 function materialsFor(usage: UsageName, shape: RoofShape): { roofMat: RoofMaterial; wallMat: WallMaterial } {
-  if (usage === "Industriel")
-    return { roofMat: shape === "flat" ? RoofMaterial.Zinc : RoofMaterial.Concrete, wallMat: WallMaterial.Concrete };
-  if (usage === "Commercial et services") return { roofMat: RoofMaterial.Concrete, wallMat: WallMaterial.Concrete };
-  return { roofMat: shape === "flat" ? RoofMaterial.Concrete : RoofMaterial.Slate, wallMat: WallMaterial.Render };
+  // Neutral render walls by default; concrete walls ONLY when real usage is industrial (never invented from area)
+  const wallMat = usage === "Industriel" ? WallMaterial.Concrete : WallMaterial.Render;
+  const roofMat = shape === "flat" ? (usage === "Industriel" ? RoofMaterial.Zinc : RoofMaterial.Concrete) : RoofMaterial.Slate;
+  return { roofMat, wallMat };
 }
 
 /** Shared filter & sort order so KBC1 (far) and KBM1 (near) have exact 1:1 rank parity. */
@@ -237,8 +251,7 @@ export function buildLuxBuildingCell(
     meanLat /= b.ring.length;
     meanLon /= b.ring.length;
     const obb = fitObb(local);
-    const area = b.area ?? polygonArea(local);
-    const usage: UsageName = b.usage ?? (area >= 1500 ? "Industriel" : area >= 400 ? "Commercial et services" : "Résidentiel");
+    const usage: UsageName = b.usage ?? "Résidentiel";
     const roof = Math.max(0, b.roof ?? 0);
     const shape: RoofShape = b.roofShape ?? (roof > 0.8 ? (obb.halfLength / obb.halfWidth > 1.35 ? "gabled" : "hipped") : "flat");
     const { roofMat, wallMat } = materialsFor(usage, shape);
@@ -323,8 +336,7 @@ export function buildLuxMeshCell(
     const b = sorted[i]!;
     const rings = keptPolys[i]!;
     const outer = rings[0]!;
-    const area = b.area ?? polygonArea(outer);
-    const usage: UsageName = b.usage ?? (area >= 1500 ? "Industriel" : area >= 400 ? "Commercial et services" : "Résidentiel");
+    const usage: UsageName = b.usage ?? "Résidentiel";
     const roof = Math.max(0, b.roof ?? 0);
     const obb = fitObb(outer);
     const shape: RoofShape = b.roofShape ?? (roof > 0.8 ? (obb.halfLength / obb.halfWidth > 1.35 ? "gabled" : "hipped") : "flat");
