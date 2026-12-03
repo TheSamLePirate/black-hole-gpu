@@ -339,4 +339,8 @@ test("Point #8 magenta NaN detector: positive witness (injected magenta patch) &
     }
   }
   expect(countMagentaPixels(writePng(w, h, dirty))).toBe(12);
+
+  // Real-capture positive witness: 100×80 crop of the old 293b37dc ellx-av-apron.png artifact -> 108 magenta pixels
+  const { readFileSync } = await import("node:fs");
+  expect(countMagentaPixels(new Uint8Array(readFileSync("tests/fixtures/ellx-magenta-witness.png")))).toBeGreaterThanOrEqual(100);
 });
