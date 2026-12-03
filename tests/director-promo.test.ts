@@ -472,6 +472,28 @@ test("a free camera's path (PV5): through its keys, its height on a log scale, l
   expect(b.look!.h).toBeCloseTo(300, 6);
 });
 
+test("a free camera's path (PV5): its pace goes on through a key unevenly spaced — no jolt (Sam, 3 Dec 2026: « trop brusques »)", async () => {
+  const { pathAt } = await import("./e2e/lib/director");
+  // (keys at 0, 0.2, 1: the second segment four times longer; a lateral move at an even 10° per unit of u)
+  const keys = [0, 0.2, 1].map((u) => ({ u, at: { lat: 10 * u, lon: 0, h: 1e4 }, heading: 0 }));
+  const speed = (u: number, d = 1e-4) => (pathAt(keys, u + d).at.lat - pathAt(keys, u - d).at.lat) / (2 * d);
+  // (on both sides of the key the same speed: the old curve, its tangent per segment's own parameter, went 25 → 6.25)
+  expect(speed(0.2 - 2e-4)).toBeCloseTo(speed(0.2 + 2e-4), 1);
+  // (through its keys still; inside the long segment the pace even, as the move — the ends' tangents halved, as before)
+  for (const u of [0, 0.2, 1]) expect(pathAt(keys, u).at.lat).toBeCloseTo(10 * u, 9);
+  expect(speed(0.5)).toBeGreaterThan(8);
+  expect(speed(0.5)).toBeLessThan(13);
+  // (evenly spaced keys: the plain Catmull-Rom curve as before)
+  const even = [0, 0.5, 1].map((u, i) => ({ u, at: { lat: [0, 4, 6][i]!, lon: 0, h: 1e4 }, heading: 0 }));
+  const p0 = 0,
+    p1 = 0,
+    p2 = 4,
+    p3 = 6,
+    w = 0.5;
+  const cr = 0.5 * (2 * p1 + (-p0 + p2) * w + (2 * p0 - 5 * p1 + 4 * p2 - p3) * w * w + (-p0 + 3 * p1 - 3 * p2 + p3) * w ** 3);
+  expect(pathAt(even, 0.25).at.lat).toBeCloseTo(cr, 9);
+});
+
 test("a frame's data wait (PV5): the reasons given up on compared without their numbers, each alone — a new kind waits the full cap again", () => {
   const a = ["tiles 17 + orthophotos 0 pending", "near scene pending: building a full scene (cover, 3.1 s)"];
   const b = ["near scene pending: building a full scene (cover, 63.5 s)", "tiles 2 + orthophotos 0 pending"];
@@ -483,4 +505,18 @@ test("a frame's data wait (PV5): the reasons given up on compared without their 
   // (a kind not given up on yet: new)
   expect(newWhy(gaveUp, ["near scene degraded"])).toBe(true);
   expect(newWhy(gaveUp, [...b, "cells: 81 queued, 3 running, 0 past the bound"])).toBe(true);
+});
+
+test("a free camera's path (PV5): never past a key to come back — a key over the next one's place, the eye coming straight down", async () => {
+  const { pathAt } = await import("./e2e/lib/director");
+  // (a sweep of 12° high, then straight down over 72.5°, then a short glide: the old curve carried the sweep on below the key and past)
+  const lons = [60, 72.5, 72.5, 72.46];
+  const keys = [0, 0.1, 0.5, 1].map((u, i) => ({ u, at: { lat: 0, lon: lons[i]!, h: [5e7, 3e6, 2e5, 3e4][i]! }, heading: 0 }));
+  let top = Number.NEGATIVE_INFINITY;
+  for (let k = 0; k <= 400; k++) top = Math.max(top, pathAt(keys, k / 400).at.lon);
+  expect(top).toBeLessThanOrEqual(72.5 + 1e-9);
+  // (between the two keys over the same place: still)
+  for (const u of [0.2, 0.3, 0.4]) expect(pathAt(keys, u).at.lon).toBeCloseTo(72.5, 9);
+  // (the height on its log scale goes down all the way)
+  for (let k = 1; k <= 100; k++) expect(pathAt(keys, k / 100).at.h).toBeLessThanOrEqual(pathAt(keys, (k - 1) / 100).at.h + 1e-6);
 });

@@ -17,6 +17,18 @@ bords en escalier, piqueté de points noirs, posé *devant* la brume là où le 
 ([recadrage ×2](progress/promo/pv5-mars-bande-ouest.jpg)) : le sol au-delà de la portée du relief proche, dessiné sans brume. Piste :
 ce qui remplit l'horizon au-delà de la portée du raster des astres (`bodyRaster`, `moonTiles`) — à mesurer avec un e2e au ras de Mars.
 
+## Sur Mars vu de 10–50 km : des lignes noires rectilignes sur le sol (relevé le 3 décembre 2026, e2e `promo-planets` « full », kerr-mini)
+
+**Référence : `MARS-LIGNES-NOIRES`.** Descente de la caméra libre vers une plaine martienne l'après-midi (≈ 10 km sous-solaire −8°,
+−55° du point sous-solaire), 720p, chaque pixel, aucun noyau en compilation ni donnée manquante à cette image (job
+20261203-201414-promo-planets-full, +10 s du plan de Mars) : des traits noirs fins, rectilignes, parallèles, et de petits rectangles
+creux dessinés sur le sol ([image 1:1](progress/promo/pv5-planets-lent.jpg), deuxième rangée, deuxième vignette). Plus bas, le sol
+devient un aplat orange sans détail. **Cause non établie** : des fentes entre tuiles de relief de niveaux différents (le dessous
+vu noir), ou les bords de la mosaïque d'images. Piste : la même vue avec les tuiles de Mars coupées (`moonTiles.enabled` faux), puis
+par niveau. Les films descendent maintenant sur Valles Marineris (Sam, 3 déc. : « ok, pour Valles Marineris ») ; non cherché plus loin.
+Même lot : la bande orange de `MARS-RAS-DU-SOL` revient au ras du canyon dans `promo-mars` « full »
+([planche](progress/promo/pv5-mars-full.jpg), rangées 3 et 4).
+
 ## Un voyage parti des nuages de Jupiter ne bouge pas (relevé le 3 décembre 2026, e2e `promo-planets` run 4, kerr-mini)
 
 **Référence : `VOYAGE-NUAGES-GEANTE`.** La caméra libre posée par `__bh.film.eye` à 14 km au-dessus du niveau de 1 bar de Jupiter

@@ -13,7 +13,8 @@ import { promoDir, promoLabel, promoRender } from "./lib/promo-settings";
 //   1. the terminator from orbit, sweeping over the near side's plains (×6 000);
 //   2. Copernicus at sunrise: the crater from the south, the Sun rising on the right from 0.5° to ~6° (×3 900);
 //   3. over its west rim, facing the Sun: its floor's shadow withdrawing, the central peaks lit first (×3 000);
-//   4. the Apennines at dawn, from the east, the Sun behind: the range's lit faces, their long shadows west over Imbrium (×3 500);
+//   4. the Apennines at dawn, along them from their south-western end, the Sun low on the right: lit slopes, the scarp's long shadows
+//      west over Imbrium (×3 500);
 //   5. rising over Copernicus, the shadows short now, the terminator below (×5 000).
 // Each shot's own hour: the clock set between them (`__bh.game.jumpTo`) so its place sees the Sun at its first elevation — the subsolar
 // longitude going west a turn a synodic month (`__bh.sys.subsolar`, checked). The eye's heights over the relief (`__bh.relief`, LOLA): each
@@ -107,21 +108,22 @@ const SHOTS: Shot[] = [
     name: "the Apennines at dawn",
     hold: 9,
     warp: 3500,
-    // (the eye east of the range, the Sun behind it: its lit eastern faces and their shadows stretching west over Imbrium's edge.
-    // From the south-west, the Sun at 1.5°, run 1 saw only their shadowed western faces: dark, flat)
+    // (the eye at the range's south-western end, looking north-east along it, the Sun low on the right: its south-eastern slopes lit,
+    // its scarp over Imbrium on the left in shadow, the shadows stretching west over the mare. From the west, the Sun ahead at 1.5°, run 1
+    // saw only their shadowed faces: dark; from the east, the Sun behind, run « full » saw them lit flat — no shadow seen, 3 Dec 2026)
     sun: { at: APENNINES, el: 3 },
     clear: 3000,
     keys: [
       {
         u: 0,
-        at: { lat: APENNINES[0] - 1.8, lon: APENNINES[1] + 3.8, h: 3e4 },
-        look: { lat: APENNINES[0] + 0.4, lon: APENNINES[1] - 1, h: 0 },
+        at: { lat: APENNINES[0] - 5.7, lon: APENNINES[1] - 3.6, h: 2.5e4 },
+        look: { lat: APENNINES[0] + 1.1, lon: APENNINES[1] + 1.9, h: 0 },
         fov: 50,
       },
       {
         u: 1,
-        at: { lat: APENNINES[0] - 1.2, lon: APENNINES[1] + 3.2, h: 2.2e4 },
-        look: { lat: APENNINES[0] + 0.8, lon: APENNINES[1] - 1.2, h: 0 },
+        at: { lat: APENNINES[0] - 5.1, lon: APENNINES[1] - 3.1, h: 1.8e4 },
+        look: { lat: APENNINES[0] + 1.3, lon: APENNINES[1] + 2.1, h: 0 },
         fov: 52,
       },
     ],
@@ -269,6 +271,18 @@ describe.skipIf(!E2E)("the Moon's terminator — sunrise, the time running fast"
     for (const st of starts) expect(Math.abs(st.el - st.want)).toBeLessThan(1.5);
     expect(cuts.frames).toBe(n);
     expect(cuts.render.drift).toEqual([]);
+    // (every kernel the film asked compiled — none failed, its frames held while one compiled (Director.frame, compileWaits) —, and
+    // what data a frame still lacked when its wait gave up said: Sam, 3 Dec 2026, « s'assurer que tout compile, toutes les données »)
+    const k = cuts as unknown as {
+      compiles?: { count: number; compiles: { pipeline: string; ok: boolean }[] } | null;
+      compileWaits?: { frame: number; s: number; what: string[] }[];
+      dataWaits: { frame: number; gaveUp: boolean; why: string[] }[];
+    };
+    const short = k.dataWaits.filter((w) => w.gaveUp);
+    console.log(
+      `  kernels: ${k.compiles?.count ?? "?"} compiled, ${(k.compileWaits ?? []).length} frames held for them (${(k.compileWaits ?? []).reduce((a, w) => a + w.s, 0).toFixed(1)} s); data given up on before ${short.length} frames${short.length ? ` — first: ${short[0]!.why.join("; ")}` : ""}`,
+    );
+    expect(k.compiles?.compiles.filter((c) => !c.ok).map((c) => c.pipeline) ?? []).toEqual([]);
     expect(lowest).toBeGreaterThan(500);
     expect(film).toBeTruthy();
     await app.stepDone(`${cuts.frames} images, ${cuts.dataWaits.filter((w) => w.gaveUp).length} données abandonnées`);

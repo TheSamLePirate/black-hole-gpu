@@ -186,3 +186,11 @@ raisons sont comparées sans leurs chiffres, une à une — seule une raison d'u
 3. Une scène au ras d'un monde, caméra sur un vaisseau : sans mélange temporel ni flou de mouvement, au ratio 2.
 4. Partir des vignettes du jeu, puis reposer à chaque scène ce que les préréglages portent d'une scène à l'autre.
 5. Montrer à Sam chaque essai : il voit ce que la planche cache (le flou de la glace, le blocage d'un e2e).
+6. **Le rythme près d'un monde se juge au rythme du film** (Sam, 3 déc. 2026 : « les films vont trop vite, surtout proche des
+   planètes et en vue de surface ; certains mouvements sont inutiles et trop brusques ») : un test peut raccourcir les voyages, jamais
+   les plans proches (`promo-planets` : `PROMO_S` ne règle plus que la Terre et les voyages). Descendre bas sert à voir les détails :
+   on y descend aussi bas, mais lentement (« pas aussi vite ») — la chute depuis le voyage en 17 s, le balayage latéral fait en haut,
+   puis ~23 s près du sol où la hauteur baisse d'au plus un sixième par seconde et le sol glisse d'au plus 0,07 rad/s, jusqu'à l'arrêt ;
+   le regard tenu sur un point, aucune tête tournée pour rien. La courbe des clés ne donne plus d'à-coup (tangentes au temps entre les
+   clés) ni d'aller-retour (tangentes bornées, courbe monotone) : `pathAt`, `tests/director-promo.test.ts`. Chiffrer la cadence d'un
+   plan avec `pathAt` avant de le filmer.

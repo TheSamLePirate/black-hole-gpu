@@ -212,14 +212,34 @@ export function pathAt(keys: readonly PathKey[], u: number) {
   const j = Math.min(i + 1, K.length - 1);
   const span = K[j]!.u - K[i]!.u;
   const w = span > 0 ? Math.min(1, Math.max(0, (x - K[i]!.u) / span)) : 0;
+  // (each key's tangent its neighbours' difference over the time between them — a Catmull-Rom curve on the keys' own `u` —, the segment's
+  // Hermite polynomial scaled to its span: the pace goes on through a key whatever the keys' spacing. With one tangent per segment's
+  // own uniform parameter the speed jumped at each key unevenly spaced — 0.3 then 0.25 of the shot —: the planets' descents jolted,
+  // 3 Dec 2026, Sam: « certains mouvements … trop brusques ». Evenly spaced keys: the same curve as before.
+  // An inner key's tangent bounded as Fritsch and Carlson's (a monotone cubic): none where the channel turns back or holds on one side —
+  // a key over the next one's place, the eye coming straight down —, at most three times either side's slope: the curve never goes past
+  // a key to come back. Without it a high key over the descent carried the voyage's sideways sweep on below it and past: the eye 265 km
+  // over Jupiter sliding 1.4 rad/s, back and forth, 3 Dec 2026, Sam: « on va beaucoup trop vite à la surface ». The ends' tangents
+  // half the slope to the next key, as before)
+  const slope = (v: number[], k: number) => {
+    const n = K.length - 1;
+    if (k === 0) return (v[1]! - v[0]!) / (2 * (K[1]!.u - K[0]!.u) || 1);
+    if (k === n) return (v[n]! - v[n - 1]!) / (2 * (K[n]!.u - K[n - 1]!.u) || 1);
+    const dl = (v[k]! - v[k - 1]!) / (K[k]!.u - K[k - 1]!.u || 1),
+      dr = (v[k + 1]! - v[k]!) / (K[k + 1]!.u - K[k]!.u || 1);
+    if (dl * dr <= 0) return 0;
+    const t = (v[k + 1]! - v[k - 1]!) / (K[k + 1]!.u - K[k - 1]!.u);
+    return Math.sign(t) * Math.min(Math.abs(t), 3 * Math.abs(dl), 3 * Math.abs(dr));
+  };
   const cr = (v: number[]) => {
-    const p0 = v[Math.max(0, i - 1)]!,
-      p1 = v[i]!,
-      p2 = v[j]!,
-      p3 = v[Math.min(K.length - 1, j + 1)]!;
+    const p1 = v[i]!,
+      p2 = v[j]!;
+    if (!(span > 0) || K.length < 2) return p1;
+    const m1 = slope(v, i) * span,
+      m2 = slope(v, j) * span;
     const w2 = w * w,
       w3 = w2 * w;
-    return 0.5 * (2 * p1 + (-p0 + p2) * w + (2 * p0 - 5 * p1 + 4 * p2 - p3) * w2 + (-p0 + 3 * p1 - 3 * p2 + p3) * w3);
+    return (2 * w3 - 3 * w2 + 1) * p1 + (w3 - 2 * w2 + w) * m1 + (-2 * w3 + 3 * w2) * p2 + (w3 - w2) * m2;
   };
   const ch = (f: (k: PathKey) => number) => cr(K.map(f));
   return {
@@ -561,6 +581,8 @@ export class Director {
     frames: number;
     base: number;
     dataWaits: { frame: number; s: number; why: string[]; gaveUp: boolean; tiles?: string[]; skipped?: boolean }[];
+    /** the frames held for the scene's kernels (`compiled`): before which frame, how long, what compiled — every one, a test's film too */
+    compileWaits: { frame: number; s: number; what: string[] }[];
     /** what the shot's last give-up still waited for (null: none since its cut): the same still missing, the next frames wait
      *  `GAVE_UP_S` alone, not the full cap again */
     gaveUp: string | null;
@@ -1348,6 +1370,7 @@ export class Director {
       base: now(),
       stillMs: [],
       dataWaits: [],
+      compileWaits: [],
       gaveUp: null,
       renderMs: [],
       newShot: true,
@@ -1645,6 +1668,17 @@ export class Director {
     // orbit, 2 Dec 2026)
     await this.animate(false);
     await this.waitData(P.newShot ? P.o.shotDataS : P.o.dataS);
+    // (the scene's own kernels before each frame — a test's film too —: while one compiles the game draws with the nearest compiled
+    // key's, its missing features not drawn (renderer.rasterStandIn: the surface's, the scenery's bits), or the waiting sky; a descent
+    // to a world's ground asks new ones on the way down. Only a voyage's end was waited for: Sam, 3 Dec 2026, « pour Mars et la Lune,
+    // tu es sûr que les shaders pleine qualité compilent bien ? » — the frames held until none compiles, each hold kept in cuts.json)
+    const busy = (await this.page.js<string[] | undefined>(`__bh.renderer.compilingNow`)) ?? [];
+    if (Array.isArray(busy) && busy.length) {
+      const t0 = now();
+      this.say(`🎬 frame ${P.frames}: held for the scene's kernels — ${busy.join(", ")}`);
+      await this.compiled();
+      P.compileWaits.push({ frame: P.frames, s: Math.round((now() - t0) * 10) / 10, what: busy });
+    }
     // (a shot's first frame: half a second of the flight played first, not captured — the view's springs (the chase's, the orbit's) set
     // down behind their craft, the temporal history primed —, so the captured frame blurs only its own step's motion, not the camera's
     // catching up after the cut: the first films' first frames were smeared across the screen, 2 Dec 2026. A cut is a jump in time.)
@@ -1892,9 +1926,23 @@ export class Director {
           }
         : null,
     };
+    // (the game's kernel compiles over the film — each pipeline, its features, how long, whether it compiled —: which kernels drew the
+    // worlds, and none failed; with `compileWaits` the frames held for them)
+    const compiles = await this.page
+      .js<{ count: number; cold: number; pending: number; compiles: { pipeline: string; seconds: number; ok: boolean }[] }>(
+        `(() => { const r = __bh.renderer.compileReport(); return { count: r.count, cold: r.cold, pending: r.pending,
+          compiles: r.compiles.map((c) => ({ pipeline: c.pipeline, seconds: Math.round(c.seconds * 10) / 10, ok: c.ok })) }; })()`,
+      )
+      .catch(() => null);
+    if (Array.isArray(compiles?.compiles)) {
+      const bad = compiles.compiles.filter((c) => !c.ok);
+      this.say(
+        `🎬 kernels: ${compiles.count} compiled over the film (${compiles.cold} cold), ${compiles.pending} still pending${bad.length ? ` — ⚠ FAILED: ${bad.map((c) => c.pipeline).join(", ")}` : ""}`,
+      );
+    }
     writeFileSync(
       join(F.dir, "cuts.json"),
-      `${JSON.stringify({ fps: P.o.fps, size: [P.o.width, P.o.height], frames: P.frames, render, cuts: this.cuts, dataWaits: P.dataWaits, blackRetries: P.blackRetries, craftFirst: P.craftFirst, audio, renderMs: { median: ms[ms.length >> 1] ?? null, p95: ms[Math.floor(ms.length * 0.95)] ?? null, max: ms.at(-1) ?? null }, still: P.o.spp > 0 ? { spp: P.o.spp, ms: stillStats(P.stillMs) } : null }, null, 1)}\n`,
+      `${JSON.stringify({ fps: P.o.fps, size: [P.o.width, P.o.height], frames: P.frames, render, cuts: this.cuts, dataWaits: P.dataWaits, compileWaits: P.compileWaits, compiles, blackRetries: P.blackRetries, craftFirst: P.craftFirst, audio, renderMs: { median: ms[ms.length >> 1] ?? null, p95: ms[Math.floor(ms.length * 0.95)] ?? null, max: ms.at(-1) ?? null }, still: P.o.spp > 0 ? { spp: P.o.spp, ms: stillStats(P.stillMs) } : null }, null, 1)}\n`,
     );
     if (hdrErr) this.say(`🎬 ⚠ the HDR10 film failed: ${hdrErr}`);
     if (P.frames < 2) return null;
