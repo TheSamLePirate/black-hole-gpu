@@ -9,10 +9,47 @@ services:
     image: ghcr.io/thesamlepirate/black-hole-gpu:17f3b6a-2041.1
     ports:
       - "3000:80"
+    volumes:
+      # (PLAN-LUXEMBOURG-AAA LU-H: content-addressed prepared cells for Luxembourg — trees, LOD2 buildings, structures)
+      - lux-data:/srv/kerr-data/lux:ro
     restart: unless-stopped
+  # Luxembourg's prepared cells (PLAN-LUXEMBOURG-AAA LU-H, docs/DEPLOY.md "Luxembourg data"): the pack made by
+  # scripts/pack-lux-data.ts and published as a GitHub Release asset, downloaded once, its SHA-256 checked, unpacked into
+  # lux-data — the content-addressed cells first (never overwritten), the manifest last (an atomic rename), so a client never
+  # reads an entry whose file is not there; then it exits (a later start sees .pack-sha256 and does nothing). A new pack = a
+  # new release and these two lines, pushed on main. Unset: nothing done — the client takes the 404 manifest for "no pack"
+  # and keeps Overture/BD TOPO/the COG (src/system/lux-manifest.ts "unpublished").
+  lux-pack:
+    image: alpine:3.20
+    environment:
+      - LUX_PACK_URL=https://github.com/TheSamLePirate/black-hole-gpu/releases/download/lux-pack-da37f5db/lux-pack-da37f5db.tar.gz
+      - LUX_PACK_SHA256=cd594bca0443249acb37b28bec6a7fc2f3e931ddfe3e7fb366918b199d4deb78
+    volumes:
+      - lux-data:/lux
+    command:
+      - sh
+      - -c
+      - |
+        set -eu
+        if [ -z "$$LUX_PACK_URL" ]; then echo "lux-pack: no pack set"; exit 0; fi
+        if [ "$$(cat /lux/.pack-sha256 2>/dev/null || true)" = "$$LUX_PACK_SHA256" ]; then echo "lux-pack: $$LUX_PACK_SHA256 in place"; exit 0; fi
+        tmp=/lux/.incoming
+        rm -rf "$$tmp" && mkdir -p "$$tmp/x"
+        wget -q -O "$$tmp/pack.tar.gz" "$$LUX_PACK_URL"
+        echo "$$LUX_PACK_SHA256  $$tmp/pack.tar.gz" | sha256sum -c -
+        tar -xzf "$$tmp/pack.tar.gz" -C "$$tmp/x"
+        test -s "$$tmp/x/manifest.json"
+        cd "$$tmp/x"
+        find . -type f ! -name manifest.json | while read -r f; do mkdir -p "/lux/$${f%/*}"; [ -e "/lux/$$f" ] || cp "$$f" "/lux/$$f"; done
+        cp manifest.json /lux/.manifest.json.new && mv /lux/.manifest.json.new /lux/manifest.json
+        echo "$$LUX_PACK_SHA256" > /lux/.pack-sha256
+        cd / && rm -rf "$$tmp"
+        echo "lux-pack: $$LUX_PACK_SHA256 unpacked"
+    # (a network glitch is tried again; a wrong SHA-256 stops after 5 tries, the manifest in place untouched)
+    restart: "on-failure:5"
 # rooms-begin
   rooms:
-    image: ghcr.io/thesamlepirate/black-hole-gpu:rooms-4b7cae0-70.1
+    image: ghcr.io/thesamlepirate/black-hole-gpu:rooms-11580c4-71.1
     ports:
       - "3001:3001"
     volumes:
@@ -35,7 +72,7 @@ services:
     restart: unless-stopped
   # Wisp v1 WebSocket-to-TCP relay for the embedded Linux OBC (wss://code.samlepirate.org → host:3002, docs/DEPLOY.md)
   wisp:
-    image: ghcr.io/thesamlepirate/black-hole-gpu:rooms-4b7cae0-70.1
+    image: ghcr.io/thesamlepirate/black-hole-gpu:rooms-11580c4-71.1
     command: ["bun", "server/wisp-main.ts"]
     ports:
       - "3002:3002"
@@ -63,7 +100,7 @@ services:
   # Mercury's MESSENGER 665 m and Ceres's Dawn HAMO 137 m (0.5 GB each, ~0.3 GB of tiles); then it exits (a later start only
   # checks them)
   moon-tiles:
-    image: ghcr.io/thesamlepirate/black-hole-gpu:rooms-4b7cae0-70.1
+    image: ghcr.io/thesamlepirate/black-hole-gpu:rooms-11580c4-71.1
     command: ["sh", "-c", "bun server/moon-build.ts --body moon --out /moon/lola && bun server/moon-build.ts --body mars --out /moon/mars && bun server/moon-build.ts --body mercury --out /moon/mercury && bun server/moon-build.ts --body ceres --out /moon/ceres"]
     volumes:
       - moon-data:/moon
@@ -81,7 +118,10 @@ services:
       --denied-peer-ip=192.168.0.0-192.168.255.255 --denied-peer-ip=127.0.0.0-127.255.255.255
       --user-quota=12 --total-quota=60 --max-bps=200000
     restart: unless-stopped
+# rooms-end
 volumes:
+  lux-data: {}
+# rooms-begin
   rooms-data: {}
   moon-data: {}
 # rooms-end
