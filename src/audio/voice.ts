@@ -35,6 +35,8 @@ export interface VoiceLine {
   radio?: boolean;
   /** not said once older than this [ms] (a callout of a height already passed) */
   ttl?: number;
+  /** its own language (the airport's radio in French or English whatever the interface's — traffic/atc.ts); else the interface's */
+  lang?: "fr" | "en";
 }
 
 interface Queued extends VoiceLine {
@@ -225,10 +227,12 @@ export class Speech {
       return;
     }
     const u = new SpeechSynthesisUtterance(l.text);
-    const want = this.host.lang();
+    const want = l.lang ?? this.host.lang();
     const voices = synth.getVoices();
     const pick = this.host.systemVoice?.(l) ?? null;
-    let best: SpeechSynthesisVoice | null = (pick?.name && voices.find((v) => v.name === pick.name)) || null,
+    // (a voice chosen by name only when it speaks the line's language)
+    let best: SpeechSynthesisVoice | null =
+        (pick?.name && voices.find((v) => v.name === pick.name && v.lang.toLowerCase().startsWith(want))) || null,
       bs = -1;
     if (!best)
       for (const v of voices) {

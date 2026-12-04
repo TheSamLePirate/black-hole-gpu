@@ -60,6 +60,42 @@ test("D2: a stale tile — its planes' times unchanged — does not keep an airc
   expect(F.planes.get("abc123")!.heard).toBe(30);
 });
 
+test("a film's lag (VIDEOS-PROMO §10): an aircraft unheard kept while the film's frames still draw it, its history longer", async () => {
+  let now = 0;
+  const served: Plane[] = [plane({ t: 1000 })];
+  const F = new TrafficFeed(
+    () => "http://relay",
+    async () => new Response(JSON.stringify({ planes: served }), { status: 200 }),
+  );
+  const at = { lat: 51.47, lon: -0.45, airR: 50, seaR: 10 };
+  F.tick(now, at, true);
+  await Bun.sleep(5);
+  expect(F.planes.has("abc123")).toBeTrue();
+  // (unheard 200 s: dropped in play — FEED.keep 120 s —, kept by a film 600 s behind the wall)
+  served.length = 0;
+  F.lag = 600;
+  now = 200;
+  F.tick(now, at, true);
+  await Bun.sleep(5);
+  expect(F.planes.has("abc123")).toBeTrue();
+  F.lag = 0;
+  now = 201;
+  F.tick(now, at, true);
+  expect(F.planes.has("abc123")).toBeFalse();
+  // (its history: a quarter of an hour in play, that and the lag in a film — the report taken as the relay's would be)
+  const merge = (p: Plane, n: number) => (F as unknown as { merge(p: Plane, n: number): void }).merge(p, n);
+  F.lag = 600;
+  merge(plane({ t: 2000 }), 300);
+  merge(plane({ t: 2000 + FEED.history + 300 }), 301);
+  merge(plane({ t: 2000 + FEED.history + 500 }), 302);
+  // (1 400 s of reports: within the quarter of an hour and the film's 600 s — the oldest kept)
+  expect(F.planes.get("abc123")!.hist[0]!.t).toBe(2000);
+  // (the film over: the quarter of an hour again)
+  F.lag = 0;
+  merge(plane({ t: 2000 + FEED.history + 600 }), 303);
+  expect(F.planes.get("abc123")!.hist[0]!.t).toBe(2000 + FEED.history + 300);
+});
+
 test("D3: a track and a climb not reported — derived from the report before, not north and level", () => {
   const a = plane({ t: 1000, lat: 51.47, lon: -0.4, alt: 400 });
   // (5 s later, 320 m to the west, 25 m lower: track 270°, −5 m/s)

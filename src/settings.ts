@@ -473,6 +473,7 @@ export interface Settings {
   seaFft: boolean; // the sea's waves by FFT (sea/fft-gpu.ts: three cascades, their foam and relief) — off: the twelve trains
   tcas: boolean; // the TCAS for every craft in the air (PLAN-RADAR-AAA RD4): the transponders about graded, TA and RA shown and said
   trafficDelay: number; // the real aircraft drawn this far behind the real time [s] (0: live, carried on from their last report; two minutes: on their smoothed path)
+  atcRadio: "auto" | "fr" | "en"; // the airport view's radio (traffic/atc.ts): auto — French to French crews at a French airfield, English otherwise, as on the real frequencies —; every exchange in French; in English
   f35EnemyMissiles: boolean; // the aggressors' and the SAM's missiles fired
   f35Radar: boolean; // the radar's scope on the helmet in a fight
   f35RadarRange: "auto" | "10" | "20" | "40" | "80" | "160"; // its range [km]
@@ -878,6 +879,7 @@ export function defaultSettings(): Settings {
     traffic: true,
     seaLife: true,
     trafficDelay: 120,
+    atcRadio: "auto",
     tcas: true,
     seaFft: true,
     f35EnemyMissiles: true,
@@ -2321,6 +2323,7 @@ export const SETTING_KIND: Record<keyof Settings, SettingKind> = {
   traffic: "pref",
   seaLife: "pref",
   trafficDelay: "pref",
+  atcRadio: "pref",
   tcas: "pref",
   seaFft: "pref",
   f35EnemyMissiles: "pref",

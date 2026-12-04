@@ -4827,6 +4827,22 @@ export const SCHEMA: ControlDef[] = [
     ],
   },
   {
+    key: "atcRadio",
+    type: "choice",
+    section: "game",
+    group: "Traffic",
+    label: "Airport radio",
+    style: "segmented",
+    effect: "none",
+    help: "The language of the tower's and the crews' exchanges in the airport view: Auto as on the real frequencies — French between a French tower and a French crew (Air France, Transavia, HOP!…), English otherwise —; every exchange in French; every one in English (ICAO phraseology).",
+    keywords: "airport radio tower atc language french english phraseology",
+    options: [
+      { value: "auto", label: "Auto" },
+      { value: "fr", label: "French" },
+      { value: "en", label: "English" },
+    ],
+  },
+  {
     key: "wingmen",
     type: "choice",
     section: "game",

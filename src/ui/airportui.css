@@ -31,7 +31,8 @@
 .airport-ui .au-none { padding: 10px 4px; color: #9ba5b4; font-size: 11px; }
 
 /* ---- identity */
-.airport-ui .au-head { position: relative; display: grid; grid-template-columns: 1fr auto; gap: 0 8px; padding-bottom: 10px; border-bottom: 1px solid var(--au-line); }
+/* (never shrunk: on a short screen — 720 px — the plan under it was drawn over the clock and the weather's chip, 4 Dec 2026) */
+.airport-ui .au-head { flex-shrink: 0; position: relative; display: grid; grid-template-columns: 1fr auto; gap: 0 8px; padding-bottom: 10px; border-bottom: 1px solid var(--au-line); }
 .airport-ui .au-eyebrow { grid-column: 1 / -1; display: flex; gap: 10px; align-items: center; font: 10px var(--mono); letter-spacing: .16em; color: var(--accent); }
 .airport-ui .au-live { display: inline-flex; align-items: center; gap: 6px; color: #ff6b5f; font-weight: 600; }
 .airport-ui .au-live::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #ff4b3e; box-shadow: 0 0 8px #ff4b3e; animation: au-pulse 1.6s ease-in-out infinite; }

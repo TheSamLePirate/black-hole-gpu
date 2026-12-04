@@ -1901,13 +1901,13 @@ async function main() {
     systemVoice: (l) =>
       l.speaker === "tars"
         ? { name: settings.tarsSystemVoice || undefined, rate: settings.tarsVoiceRate, pitch: settings.tarsVoicePitch }
-        : roleSystemVoice(l.speaker),
+        : roleSystemVoice(l.speaker, l.lang ?? lang),
   });
   /** the radio's roles' system voices (I4): another of the language's voices for each, when there are several */
-  function roleSystemVoice(sp: string): { name?: string } | null {
+  function roleSystemVoice(sp: string, want: "fr" | "en" = lang): { name?: string } | null {
     const k = ["wingman", "awacs", "mother", "lso", "tanker", "pilot"].indexOf(sp);
     if (k < 0 || typeof speechSynthesis === "undefined") return null;
-    const vs = speechSynthesis.getVoices().filter((v) => v.lang.toLowerCase().startsWith(lang));
+    const vs = speechSynthesis.getVoices().filter((v) => v.lang.toLowerCase().startsWith(want));
     return vs.length > 1 ? { name: vs[(k + 1) % vs.length]!.name } : null;
   }
   /** what speaks a line, of the game's own (null: the system's): Deepgram when chosen and within reach, the robot (English) */
@@ -1927,8 +1927,10 @@ async function main() {
     }
     if (l.speaker === "mission" || l.speaker === "tower") {
       const e = settings.radioVoiceEngine;
+      // (the line's own language — the airport's radio in French or English —, else the interface's)
+      const L = l.lang ?? lang;
       if (e === "deepgram" || (e === "auto" && reach))
-        return deepgramSay(l.text, lang === "fr" ? settings.radioVoiceFr : settings.radioVoiceEn, false, "radio", () => null);
+        return deepgramSay(l.text, L === "fr" ? settings.radioVoiceFr : settings.radioVoiceEn, false, "radio", () => null);
     }
     // (the radio's roles — I4 —: a voice of their own each)
     if (l.speaker === "wingman" || l.speaker === "awacs" || l.speaker === "mother" || l.speaker === "lso" || l.speaker === "tanker") {
@@ -9840,6 +9842,7 @@ async function main() {
     settings,
     quit: () => panel.toast(t("Airport view left — the free camera stays here")),
     radio: () => airportRadio,
+    clock: () => (camera.trafficClock ? camera.trafficClock() : Date.now() / 1000),
     network: () => camera.trafficAirport?.net ?? null,
     activity: (enabled) => airportExperience(camera, enabled),
     weather: airportWeather,
@@ -9860,7 +9863,10 @@ async function main() {
       airportAtc = null;
       return;
     }
-    if (!airportAtc || airportAtc.tower !== towerName(S.name)) airportAtc = new AirportAtc(towerName(S.name));
+    // (made again when the airport or the radio's language changes — settings.atcRadio: French to French crews at a French airfield,
+    // or every exchange in French, or in English)
+    if (!airportAtc || airportAtc.tower !== towerName(S.name) || airportAtc.radio !== settings.atcRadio)
+      airportAtc = new AirportAtc(towerName(S.name), S.code, settings.atcRadio);
     const lines = airportAtc.step(
       S.queue.map((q) => ({
         id: q.c.id,
@@ -9877,6 +9883,8 @@ async function main() {
     for (const l of lines) {
       airportRadio.push(l);
       if (airportRadio.length > 8) airportRadio.shift();
+      // (a film's: the line kept with its frame — its voice made after the film, said in step with it: VIDEOS-PROMO §10)
+      sound.tape?.voice({ who: l.who, text: l.text, lang: l.lang, id: l.id });
       voice.say({
         id: `atc:${l.id}:${l.text}`,
         text: l.text,
@@ -9884,6 +9892,7 @@ async function main() {
         priority: 3,
         radio: true,
         ttl: 25_000,
+        lang: l.lang,
       });
     }
   };
@@ -10271,6 +10280,8 @@ async function main() {
       const here = trafficFocus.here;
       camera.trafficAt = here ? { lat: here.lat, lon: here.lon, alt: here.alt, airR: F?.airR } : null;
       trafficFeed.delay = settings.trafficDelay ?? 0;
+      // (a film's clock behind the wall's: what its frames still draw kept — VIDEOS-PROMO §10)
+      trafficFeed.lag = camera.trafficClock ? Math.max(0, Date.now() / 1000 - camera.trafficClock()) : 0;
       trafficFeed.airEvery = airportState() ? 10 : TRAFFIC_FEED.airEvery;
       // (the airport view's queue: those whose history does not reach the moment drawn — a launch's first minutes — their traces asked;
       // PLAN-AEROPORT-AAA D7)

@@ -26,6 +26,7 @@ import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { cartToGeodetic, geodeticToCart, WGS84_A, WGS84_F } from "../../../src/system/ellipsoid";
 import { SDR_WHITE_NITS, x265Hdr10Params } from "../../../src/hdr10";
+import { mixRadio, type RadioLine } from "./radio-voices";
 
 /** What the director needs of the page: its JS, and its DevTools for the film (optional). */
 export interface DirectorPage {
@@ -483,6 +484,9 @@ export interface PromoOptions {
   /** (PV5) each frame of a traced scene — the hole, the wormhole — rendered to convergence (`__bh.film.still`): its samples a pixel
    *  (0: the live frame, as the raster's Earth must be) — Sam, 3 Dec 2026: « on n'attend pas que chaque image soit convergée » */
   spp?: number;
+  /** the game's interface kept in the film (VIDEOS-PROMO §10 — the airport view's panels, tags, radio; false: the clean frame). HDR10:
+   *  each frame's interface captured alone and laid over the image at SDR white (`__bh.film.uiLayer`) */
+  ui?: boolean;
 }
 
 export interface DirectorOptions {
@@ -1375,6 +1379,7 @@ export class Director {
       scale: o.scale ?? 1,
       audio: o.audio ?? true,
       spp: o.spp ?? 0,
+      ui: o.ui ?? false,
     };
     rmSync(join(dir, "frames"), { recursive: true, force: true });
     mkdirSync(join(dir, "frames"), { recursive: true });
@@ -1390,13 +1395,17 @@ export class Director {
       Object.assign(s, want, { showFps: false, motionBlur: ${P.shutter}, camBlend: "cut", camBlendTime: 0.05 });
       __bh.forceScale?.(${P.scale});
       ${PROMO_TREE_MOTION_OFF ? "if (__bh.renderer.sceneryRaster) __bh.renderer.sceneryRaster.motionOn = false;" : ""}
-      document.body.classList.add("hide-ui");
+      if (!${P.ui}) document.body.classList.add("hide-ui");
       if (!document.getElementById("film-clean")) { const st = document.createElement("style"); st.id = "film-clean";
         st.textContent = "body.film-clean > *:not(#view):not(#overlay):not(canvas.fl-hud) { visibility: hidden !important; }"
           + " body.film-clean:not(.film-cockpit) > canvas.fl-hud { visibility: hidden !important; }"
           + " body.film-clean ~ * { visibility: hidden !important; }"
           + " body.film-clean #view { pointer-events: none !important; }"; document.head.append(st); }
-      document.body.classList.add("film-clean");
+      if (!${P.ui}) document.body.classList.add("film-clean");
+      // (an interface kept: its capture alone for the HDR10 frames — the image and the 2D canvases hidden, the page transparent)
+      if (!document.getElementById("film-ui-only")) { const st = document.createElement("style"); st.id = "film-ui-only";
+        st.textContent = "body.film-ui-only :is(#view, #overlay, canvas.fl-hud) { visibility: hidden !important; }"
+          + " html:has(body.film-ui-only), body.film-ui-only { background: transparent !important; }"; document.head.append(st); }
       // (the pointer's pick label let go — « F-35B · click: target » over the jet in the runway's film, 2 Dec 2026: the page's last
       // pointer move, at a click before the film, left it drawn on the overlay)
       __bh.camera.setHover?.(null);
@@ -1770,6 +1779,16 @@ export class Director {
     }
     // (PV6 — HDR10: the same frame's extended-range image, read back by parts, streamed to the encoder)
     if (P.hdr) {
+      // (§10 — the interface kept: captured alone, over a transparent page, given to the page for the frame's composite)
+      if (P.o.ui) {
+        await this.page.js(`(document.body.classList.add("film-ui-only"), 1)`);
+        await cdp.send("Emulation.setDefaultBackgroundColorOverride", { color: { r: 0, g: 0, b: 0, a: 0 } });
+        const layer = await cdp.send<{ data: string }>("Page.captureScreenshot", { format: "png", fromSurface: true });
+        await cdp.send("Emulation.setDefaultBackgroundColorOverride", {});
+        await this.page.js(`(document.body.classList.remove("film-ui-only"), 1)`);
+        if (P.frames === 0) writeFileSync(join(this.film.dir, "ui-layer-first.png"), Buffer.from(layer.data, "base64"));
+        await this.page.js(`__bh.film.uiLayer(${JSON.stringify(layer.data)})`);
+      }
       const h = await this.page.js<{ bytes: number; maxNits: number; meanNits: number }>(`__bh.film.hdrFrame(${P.o.width}, ${P.o.height})`);
       const parts: Buffer[] = [];
       for (let at = 0; at < h.bytes; at += 4 << 20)
@@ -1927,6 +1946,15 @@ export class Director {
         writeFileSync(wav, Buffer.concat(parts));
         audio = { seconds: a.seconds, peakDb: a.peakDb, rmsDb: a.rmsDb, frames: a.frames, calls: a.calls, renderS: now() - t0 };
         if (a.frames !== P.frames) this.say(`🎬 ⚠ the sound taped ${a.frames} frames, the film ${P.frames}`);
+        // (§10 — the radio's lines taped with their frames: said again, through a radio, mixed in at their time)
+        const radio = await this.page
+          .js<{ fps: number; lines: RadioLine[] }>(`__bh.film.radio()`)
+          .catch(() => ({ fps: P.o.fps, lines: [] as RadioLine[] }));
+        const ff = ffmpegBin();
+        if (radio.lines.length && ff) {
+          const m = await mixRadio(ff, wav, radio.lines, P.o.fps, P.frames / P.o.fps, F.dir, (s) => this.say(s));
+          wav = m.wav;
+        }
         // (a silent tape — no engine, no wind: the craft hidden — reads −∞ dB, null through JSON)
         const db = (x: number | null) => (typeof x === "number" && Number.isFinite(x) ? `${x.toFixed(1)} dBFS` : "silent");
         this.say(

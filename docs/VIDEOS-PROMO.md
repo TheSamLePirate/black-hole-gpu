@@ -216,3 +216,33 @@ de 70 px à 720p, les cartons au-dessus), `vignette`, `fadeIn`/`fadeOut` [s], `l
 `promo-intro` ne sont pas une copie : la page du jeu est rechargée, ses animations arrêtées puis posées à l'heure de chaque image
 (`document.getAnimations()`), dessinées au double des pixels puis réduites ; un changement de l'intro passe dans la bande-annonce
 au prochain montage. Tests : `tests/promo-cut.test.ts`.
+
+## 10. La vue aéroport filmée avec son interface, son son et sa radio (PV5, 4 déc. 2026)
+
+Sam, 4 déc. 2026 : « fais aussi une vidéo de airport view (laisse les avions charger 2-3 minutes), garde les UI et le son et la radio
+(FR) ». `tests/e2e/promo-airport.e2e.test.ts` (`PROMO_AIRPORT`, LFPG par défaut — un aéroport où il fait jour à l'heure du tournage) :
+
+```sh
+PROMO_HDR=1 PROMO_RES=720 PROMO_PIXEL_RATIO=2 PROMO_SCALE=1 PROMO_WAIT=1 PROMO_AIRPORT=LFPG E2E=1 \
+  bun test --preload ./tests/e2e/lib/preload.ts tests/e2e/promo-airport.e2e.test.ts --timeout 99999999
+# PROMO_AIRPORT_LOAD_S (150) le trafic laissé charger en temps réel · PROMO_AIRPORT_S (45) le film · PROMO_ATC auto|fr|en · PROMO_WEATHER (fair)
+```
+
+- **L'interface gardée** : `recordPromo({ ui: true })` ne pose ni `hide-ui` ni `film-clean`. En SDR la capture de la page la contient.
+  En HDR10 l'image vient du canevas en plage étendue (`film.hdrFrame`) : chaque image, le directeur capture **l'interface seule** (la
+  classe `film-ui-only` cache `#view`, `#overlay` et le HUD, la page transparente), la passe à `__bh.film.uiLayer(png)`, et
+  `hdrFrame` la pose sur l'image au blanc SDR (203 cd/m²), après les canevas 2D. La première est gardée : `ui-layer-first.png`.
+- **Le son** : les moteurs des avions entendus depuis la vue (`sound.trafficFrame`) sont enregistrés image par image comme tout le son
+  du jeu (§5).
+- **La radio** : `settings.atcRadio` — à un aérodrome français `auto` (en français avec les équipages français, en anglais avec les
+  autres, comme à Roissy), ailleurs `fr`. Une ligne de la tour ne s'entend pas en temps réel dans un film image par image : elle est
+  gardée avec son image (`FilmTape.voices`, `film.radio()`), puis dite après la capture par `tests/e2e/lib/radio-voices.ts`. La tour
+  parle avec la voix Aura Agathe ; chaque équipage garde une voix pour tout le film (Aura Hector, les voix françaises du Mac : Thomas,
+  Jacques, Eddy, Flo, Rocko ; en anglais des voix Aura). La clé Deepgram vient du `.env` ; sans elle, `say`. Chaque ligne passe par une
+  bande radio (300–3 200 Hz, compression, un peu d'écrêtage, le souffle, la queue du squelch), puis se pose à son image. Un seul
+  parle à la fois, et le son du jeu baisse sous la voix (compression par la radio). Sorties : `radio.json` (lignes, heure dite, voix)
+  et `film-radio.wav`, mêlé au film.
+- **Le temps du film** : le trafic suit l'horloge du film, qui prend du retard sur le mur (2–5 s par image). Le flux garde ce que ses
+  images dessinent encore : `TrafficFeed.lag` allonge d'autant le délai des avions qui ne répondent plus et l'historique. Avant cela,
+  un avion posé dans la réalité disparaissait du film 120 s après son dernier message. L'heure du bandeau de l'aéroport suit aussi
+  l'horloge du film (`AirportUiDeps.clock`).

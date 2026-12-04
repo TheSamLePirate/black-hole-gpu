@@ -98,10 +98,16 @@ await __bh.film.hdrFrame(1920, 1080);       // PV6 (settings.hdr "on"): the fram
                                             //   extended-range image, the 2D overlays (#overlay, the cockpit's HUD) laid over at SDR white (203 cd/m²),
                                             //   BT.2020, PQ, 16 bits (src/hdr10.ts) → { bytes, width, height, source, maxNits, meanNits }
 __bh.film.hdrPart(0, 4 << 20);              // that frame's rgb48le bytes, a part in base64 (a 1080p frame is 12 MB) — the director pipes them to x265
+await __bh.film.uiLayer(png);               // VIDEOS-PROMO §10 (4 Dec 2026): the page's DOM interface alone (a PNG with alpha, base64 — the director's
+                                            //   capture with #view, #overlay and the HUD hidden, the page transparent) laid over the NEXT hdrFrame at
+                                            //   SDR white, then let go; null: none → [width, height] | null
+__bh.film.radio();                          // the radio's lines said during the film, each with its frame → { fps, lines: [{ f, who, text, lang, id }] }
+                                            //   (FilmTape.voices — the airport's ATC, main.ts airportAtcFrame): their voices made after the film
+                                            //   (tests/e2e/lib/radio-voices.ts)
 __bh.film.stop();                           // the page's own time again
 ```
 
-**A film's sound** ([PLAN-VIDEOS-PROMO](PLAN-VIDEOS-PROMO.md) PV3; `src/audio/film-sound.ts`): the game's own sounds only — the engines, the wind, the airframe, the others' engines, the gun, a boom, the transonic shudder, an explosion —, no beep, voice, radio, alarm, music nor click. Each captured frame's calls into the sound engine are taped (`sound.tape`: a `FilmTape`; the continuous calls one state a frame, the events each); `audio()` plays the tape back on a second `SoundEngine({ offline })` over an `OfflineAudioContext`, suspended at each frame's time (on the 128-sample quantum): in step with the picture to the frame, whatever the capture's pace. The mix is the player's master, engines and ambience. The director (`recordPromo({ audio })`, true by default) writes `film.wav`, notes its level in `cuts.json › audio` and muxes it AAC 256 kb/s into the mp4.
+**A film's sound** ([PLAN-VIDEOS-PROMO](PLAN-VIDEOS-PROMO.md) PV3; `src/audio/film-sound.ts`): the game's own sounds only — the engines, the wind, the airframe, the others' engines, the gun, a boom, the transonic shudder, an explosion —, no beep, voice, radio, alarm, music nor click. Each captured frame's calls into the sound engine are taped (`sound.tape`: a `FilmTape`; the continuous calls one state a frame, the events each); `audio()` plays the tape back on a second `SoundEngine({ offline })` over an `OfflineAudioContext`, suspended at each frame's time (on the 128-sample quantum): in step with the picture to the frame, whatever the capture's pace. The mix is the player's master, engines and ambience. The director (`recordPromo({ audio })`, true by default) writes `film.wav`, notes its level in `cuts.json › audio` and muxes it AAC 256 kb/s into the mp4. The radio's lines are not in the tape's sound: each is kept with its frame (`film.radio()`), said again after the capture by `tests/e2e/lib/radio-voices.ts` (Deepgram Aura from `.env`'s key, else the Mac's `say`), put through a radio's band and mixed in at its frame — `radio.json`, `film-radio.wav` (VIDEOS-PROMO §10). While a film's clock lags the wall's, the traffic feed keeps what its frames still draw (`TrafficFeed.lag`: the unheard aircraft and the histories kept that much longer).
 
 `__bh.renderer.earthTiles.pendingWhy(max)` says the tiles `flightReady`'s « tiles n pending » counts, each with what it waits for (`load z/x/y (in flight | queued | in memory, not placed)`, `refine` its national heights, `page` its publication) — the promo director logs them when it gives up on its data wait.
 
@@ -308,6 +314,7 @@ The live settings of the view and the game: every field of `src/settings.ts` `Se
 | `tarsEarLang` | string | `"game"`, `"fr"`, `"en"`, `"multi"` | `"game"` | the language heard |
 | `tarsVoiceEngine` | string | `"auto"`, `"deepgram"`, `"robot"`, `"system"` | `"auto"` | his voice |
 | `radioVoiceEngine` | string | `"auto"`, `"deepgram"`, `"system"` | `"auto"` | mission control's and the tower's voices |
+| `atcRadio` | string | `"auto"`, `"fr"`, `"en"` | `"auto"` | the airport view's radio (`src/traffic/atc.ts`, 4 Dec 2026): `auto` French between a French airfield (LF…) and a French crew (Air France, HOP, Transavia, French bee, Corsair, … or an F- registration), English otherwise, as there; `fr`, `en` every exchange in that language |
 | `haptics` | number | 0 … 1 | 0.6 | the controllers' vibrations |
 | `dynamicResolution` | boolean | | false | lower the render scale when the GPU misses its budget |
 
@@ -2953,7 +2960,8 @@ by priority; a more urgent line cuts the one being said. With `settings.voice` o
 | `said` | `{text, speaker, at}[]` | every line said (the last 200), `at` in `performance.now()` ms |
 | `asked` | `{id?, text, speaker}[]` | every line asked, said or not (the last 400) |
 
-A `VoiceLine` is `{ text, speaker, priority, id?, radio?, ttl? }`: `speaker` is `"callout" | "mission" | "tower" |
+A `VoiceLine` is `{ text, speaker, priority, id?, radio?, ttl?, lang? }` (`lang`: `"fr" | "en"`, the line's own language — the airport's
+radio says French and English lines whatever the game's language; the voice chosen for it, a named one kept only if it speaks it): `speaker` is `"callout" | "mission" | "tower" |
 "tars" | "computer"`; `priority` is 0 (the most urgent) to 3 (chatter), and a lower number cuts a higher one being
 said; `id`: a line asked again with the same id within 4 s is dropped, and one with that id still waiting is replaced; `radio` adds the squelch and
 the hiss; `ttl` drops a line still not started that many ms after it was asked.

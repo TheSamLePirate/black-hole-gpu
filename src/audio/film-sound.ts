@@ -37,8 +37,22 @@ export interface TapeRec {
   a: unknown[];
 }
 
+/** A voice line said during a film (the airport's radio): left out of the tape's sound — a film's voices are made after it, from these
+ *  lines, in step with their frames (tests/e2e/lib/radio-voices.ts) */
+export interface TapeVoice {
+  /** the frame it belongs to (the one taped now, else the next captured) */
+  f: number;
+  who: "tower" | "pilot";
+  text: string;
+  lang: "fr" | "en";
+  /** the movement it is about (one crew, one voice) */
+  id: string;
+}
+
 export class FilmTape {
   recs: TapeRec[] = [];
+  /** the radio's lines said during the film, with their frames */
+  voices: TapeVoice[] = [];
   /** the frames captured so far (the next one's index) */
   taken = 0;
   /** a captured frame's step made, its pass not yet come */
@@ -55,6 +69,11 @@ export class FilmTape {
   pass() {
     this.open = this.armed ? this.taken++ : -1;
     this.armed = false;
+  }
+
+  /** A radio line said now: kept with the frame taped now, else the next one captured. */
+  voice(v: Omit<TapeVoice, "f">) {
+    this.voices.push({ f: this.open >= 0 ? this.open : this.taken, ...v });
   }
 
   /** A call into the engine — taped if the pass tapes and the call is a film's; the arguments copied as they are now. */

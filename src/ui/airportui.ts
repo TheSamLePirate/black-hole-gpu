@@ -125,6 +125,8 @@ export interface AirportUiDeps {
   quit(): void;
   /** the radio's last lines (traffic/atc.ts) */
   radio?(): readonly { who: "tower" | "pilot"; text: string }[];
+  /** the traffic's present [Unix s] — a film's own clock while one is filmed frame by frame (the wall's otherwise) */
+  clock?(): number;
 }
 
 export class AirportUi {
@@ -327,7 +329,7 @@ export class AirportUi {
       minute: "2-digit",
       second: "2-digit",
       hourCycle: "h23",
-    }).format(new Date(Date.now() - Math.max(0, this.d.settings.trafficDelay ?? 0) * 1000));
+    }).format(new Date(((this.d.clock?.() ?? Date.now() / 1000) - Math.max(0, this.d.settings.trafficDelay ?? 0)) * 1000));
   }
 
   /** the tags over the aircraft: the movements' (their status and countdown), the filmed one's apart, those about the airport */

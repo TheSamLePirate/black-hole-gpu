@@ -271,6 +271,8 @@ export function installBh(c: BhContext) {
   let film: { fps: number; frames: number; trafficClock: CameraController["trafficClock"] } | null = null;
   /** the film's sound rendered (PV3): its WAV's bytes, read by parts (`film.audioPart`) */
   let filmWav: Uint8Array | null = null;
+  /** the page's interface for the next HDR10 frame (`film.uiLayer`): the DOM's panels as the director's capture saw them, alone */
+  let filmUi: ImageBitmap | null = null;
   /** the film's last HDR10 frame (PV6): rgb48le, read by parts (`film.hdrPart`) */
   let filmHdr: Uint8Array | null = null;
   const snapshot = async (name = "snapshot") =>
@@ -1347,13 +1349,19 @@ export function installBh(c: BhContext) {
           const over = [...document.querySelectorAll<HTMLCanvasElement>("canvas#overlay, canvas.fl-hud")].filter(
             (e) => e.width > 0 && e.height > 0 && getComputedStyle(e).visibility !== "hidden" && getComputedStyle(e).display !== "none",
           );
-          if (over.length) {
+          if (over.length || filmUi) {
             const oc = new OffscreenCanvas(img.width, img.height);
             const ctx = oc.getContext("2d")!;
             for (const e of over) {
               const r = e.getBoundingClientRect();
               const k = img.width / Math.max(cv.clientWidth, 1);
               ctx.drawImage(e, r.left * k, r.top * k, r.width * k, r.height * k);
+            }
+            // (the DOM's interface over them — a film keeping the game's panels: the airport view's —, the whole page at the image's size)
+            if (filmUi) {
+              ctx.drawImage(filmUi, 0, 0, img.width, img.height);
+              filmUi.close();
+              filmUi = null;
             }
             ui = ctx.getImageData(0, 0, img.width, img.height).data;
           }
@@ -1368,6 +1376,19 @@ export function installBh(c: BhContext) {
             meanNits: f.meanNits,
           };
         },
+        /** The page's interface alone for the next `hdrFrame` (a PNG with its alpha, base64 — the director's capture with the image and
+         *  the 2D canvases hidden, VIDEOS-PROMO §10): laid over it at SDR white; null: none. Its size. */
+        uiLayer: async (png: string | null) => {
+          filmUi?.close();
+          filmUi = null;
+          if (!png) return null;
+          const bytes = Uint8Array.from(atob(png), (ch) => ch.charCodeAt(0));
+          filmUi = await createImageBitmap(new Blob([bytes], { type: "image/png" }));
+          return [filmUi.width, filmUi.height];
+        },
+        /** The radio's lines said during the film, each with its frame (the airport's — FilmTape.voices): their voices made after it
+         *  (tests/e2e/lib/radio-voices.ts). */
+        radio: () => ({ fps: film?.fps ?? 0, lines: sound.tape?.voices ?? [] }),
         /** The HDR10 frame's bytes from `offset`, at most `length` (base64): read by parts — a 1080p frame's are 12 MB. */
         hdrPart: (offset: number, length = 4 << 20) => {
           if (!filmHdr) return "";
@@ -1437,6 +1458,8 @@ export function installBh(c: BhContext) {
           sound.tape = null;
           filmWav = null;
           filmHdr = null;
+          filmUi?.close();
+          filmUi = null;
           c.freeze(false);
           return true;
         },

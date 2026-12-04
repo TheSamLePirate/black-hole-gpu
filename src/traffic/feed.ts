@@ -124,6 +124,9 @@ export class TrafficFeed {
   /** the delay the traffic is drawn behind the real time [s] (settings.trafficDelay — main.ts): an aircraft kept that long past its last
    *  report and the reconstruction's time after it (PLAN-AEROPORT-AAA D1: kept 120 s, the delay's own 120 s — gone on short final) */
   delay = 0;
+  /** how far the traffic drawn lags the page's clock [s] — a film filmed frame by frame (`__bh.film`), its clock slower than the wall's:
+   *  the unheard aircraft and the histories kept that much longer, those its frames still draw not let go (VIDEOS-PROMO §10); 0 in play */
+  lag = 0;
   /** where it was last asked about (null: off) */
   at: FeedAt | null = null;
   /** the asks sent so far (a meter: the relay's pace kept) */
@@ -219,7 +222,7 @@ export class TrafficFeed {
     }
     if (now - this.keptAt >= FEED.upkeep) {
       this.keptAt = now;
-      const keep = keepFor(this.delay);
+      const keep = keepFor(this.delay) + this.lag;
       for (const [k, v] of this.planes) if (now - v.heard > keep) this.planes.delete(k);
       for (const [k, v] of this.ships) if (now - v.heard > FEED.keep * 3) this.ships.delete(k);
       this.dropBeyond(at);
@@ -274,7 +277,7 @@ export class TrafficFeed {
       while (i > 0 && hist[i - 1]!.t > p.t) i--;
       hist.splice(i, 0, p);
       const last = hist.at(-1)!.t;
-      while (hist.length > 2 && last - hist[0]!.t > FEED.history) hist.shift();
+      while (hist.length > 2 && last - hist[0]!.t > FEED.history + this.lag) hist.shift();
     }
     const newest = hist.at(-1) ?? p;
     // (nothing newer — a tile served again stale, its planes' times unchanged —: not heard; before 2 Dec 2026 a stale tile kept its
