@@ -58,6 +58,29 @@ joueur (chargements, compilations, ce qui bloque l'image) et la façon de mesure
 - Lire ce document avant de travailler sur le rendu, le chargement ou la compilation : il dit ce qui existe déjà, qui
   consomme une sortie et comment mesurer le changement.
 
+### Carnet du plan des réglages par machine (section temporaire, décision de Sam du 4 décembre 2026)
+
+**[PLAN-REGLAGES-MACHINES](docs/PLAN-REGLAGES-MACHINES.md) existe mais n'est pas encore mis en œuvre.** Il cherchera les
+meilleurs réglages par machine et par environnement, anticipera les compilations et les chargements, cartographiera les
+attentes et tournera des films promo au profil réel. Pour qu'il démarre sur des données, **toute session ou tout agent qui
+recueille au passage une information utile au plan la note dans son carnet**, [docs/progress/reglages-machines/](docs/progress/reglages-machines/README.md).
+C'est vrai même quand ce n'est pas son sujet.
+
+- **Ce qui s'y note :**
+  - le coût d'un réglage ou d'une passe ;
+  - un temps d'image sur une scène ;
+  - une compilation : clé, sorte, durée, à froid ou à chaud, déclencheur ;
+  - une attente de chargement ou un à-coup dans un parcours ;
+  - un défaut ou une beauté d'image liés à un réglage ;
+  - les chiffres d'un film promo ou d'un rendu (`cuts.json`, temps par image) ;
+  - un comportement propre à une machine.
+- **Où :** dans le fichier du carnet qui correspond au sujet (son README dit lequel et donne le format). Une ligne datée en
+  UTC, avec la machine, le commit, la source (test, commande, run) et l'état (mesuré, observé, estimé). On ajoute, on
+  n'efface pas.
+- **Limites :** le carnet ne remplace ni le journal ni GRAPHICS-PIPELINE, qui restent tenus. Il n'autorise aucune mesure hors
+  du périmètre de la session : on note ce qu'on a déjà vu, on ne lance pas de campagne pour le remplir.
+- **Fin :** cette section sera retirée de CLAUDE.md et d'AGENTS.md quand le plan sera terminé.
+
 ### Documentation : la carte, les références, leur tenue
 
 **[docs/README.md](docs/README.md) est la carte de toute la documentation** : quoi lire selon la tâche, la nature de

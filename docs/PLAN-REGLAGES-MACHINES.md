@@ -393,7 +393,15 @@ Stratégie §8 (régularité, temps jusqu'à une scène utile, profils par machi
 transitions et attentes), J7 (à-coups), 60 images/s progressifs : on mesure enfin, par machine et par lieu, où va chaque ms et ce
 qu'elle rapporte à l'image. Aucun gain n'est attendu de l'écriture de ce plan.
 
-## 11. État des lots
+## 11. Le carnet (dès maintenant, avant la mise en œuvre)
+
+Décision de Sam du 4 décembre 2026 : en attendant les lots, chaque session ou agent qui recueille une information utile au plan
+la note dans [docs/progress/reglages-machines/](progress/reglages-machines/README.md) (coûts, temps d'image, compilations,
+attentes, qualité d'image, films et rendus, machines). La consigne est dans CLAUDE.md et AGENTS.md (section temporaire « Carnet du
+plan des réglages par machine »). **Quand le plan sera terminé, cette section sera retirée de CLAUDE.md et d'AGENTS.md.** Le
+carnet est la première source de RM2, RM3, RM8 et de la décision D4.
+
+## 12. État des lots
 
 | Lot | État |
 |---|---|
