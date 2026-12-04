@@ -447,6 +447,10 @@ is written there, and is not brought back by `remote.ts`. Test: `tests/e2e-emit.
    `earth-cache-sw-witness`). A test that **measures the downloads** keeps the network with the header line `// Earth data: network`
    (`tests/e2e-banner-guard.test.ts` holds the arrival, first-image, coast, prewarm, weather and J0 files to it). The folder moves between the Macs with
    `bun scripts/remote.ts earth-sync` (rsync both ways, nothing overwritten); `doctor` says its path and size.
+   **The same folder for play** (Sam, 4 Dec 2026): `bun scripts/play-cached.ts` opens an ordinary Chrome window on
+   samlepirate.org (`--url` another) whose every tab and Service Worker are served from it — the site unchanged, the tiles' URLs
+   being the same. Its own kept profile (`~/.kerr-lab/play-profile`), port 9290, not under the Chrome lock (do not measure while
+   playing). `--install` writes the launcher `~/Applications/Kerr (cache labo).app` (log `~/.kerr-lab/play-cached.log`).
 6. **Assert `app.cdp.errors`** at least once per file. A file without any `expect(` — a measure, a probe — says so in its
    header (« no assertion »); `tests/e2e-honesty.test.ts` (a unit test, in `bun test`) refuses one that does not, and a
    swallowed wait (audit QA-08, 13 Nov 2026).
