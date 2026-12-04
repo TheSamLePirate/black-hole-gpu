@@ -3,7 +3,9 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { App, E2E, stopServer } from "./lib/app";
 import { Director, type PathKey } from "./lib/director";
-import { promoDir, promoKernels, promoLabel, promoRender } from "./lib/promo-settings";
+import { promoDir, promoKernels, promoLabel, promoRender, promoTimeout } from "./lib/promo-settings";
+/** The film's limit, its canvas's pixels counted (a final at ratio 2: 4×). */
+const LIMIT = promoTimeout(7_200_000);
 
 // The Moon's terminator (docs/PLAN-VIDEOS-PROMO.md PV5 — Sam, 3 Dec 2026: « idem pour la Lune, s'assurer de faire les images les plus
 // belles possible du terminateur (avec le temps qui passe en accéléré pour voir les ombres changer) », « s'assurer que les données de la
@@ -166,118 +168,122 @@ describe.skipIf(!E2E)("the Moon's terminator — sunrise, the time running fast"
     stopServer();
   });
 
-  test(`~${SECONDS} s: the terminator from orbit, Copernicus at sunrise, its rim, the Apennines, rising`, async () => {
-    await app.scenario(`Vidéo promo · PV5 · le terminateur de la Lune en accéléré, ~${SECONDS} s en ${promoLabel(R)}`);
-    app.steps(["la Lune seule", "les plans", "le film encodé"]);
+  test(
+    `~${SECONDS} s: the terminator from orbit, Copernicus at sunrise, its rim, the Apennines, rising`,
+    async () => {
+      await app.scenario(`Vidéo promo · PV5 · le terminateur de la Lune en accéléré, ~${SECONDS} s en ${promoLabel(R)}`);
+      app.steps(["la Lune seule", "les plans", "le film encodé"]);
 
-    await app.step("la Lune seule");
-    await app.js(
-      `(() => { Object.assign(__bh.settings, { traffic: false, ship: false, detailReach: "veryFar" }); __bh.renderer.debugSkipShip = true;
+      await app.step("la Lune seule");
+      await app.js(
+        `(() => { Object.assign(__bh.settings, { traffic: false, ship: false, detailReach: "veryFar" }); __bh.renderer.debugSkipShip = true;
         __bh.renderer.moonTiles.enabled = true; __bh.freeze(true); __bh.refresh(); return 1; })()`,
-    );
-    await app.settled(60_000);
-    // (the relief known — LOLA's global map —: its heights not all 0)
-    for (let i = 0; i < 60; i++) {
-      if ((await app.js<number>(`__bh.relief("moon", ${COPERNICUS[0]}, ${COPERNICUS[1]})`)) !== 0) break;
-      if (i === 59) throw new Error("the Moon's relief unknown after 30 s: __bh.relief 0 at Copernicus");
-      await Bun.sleep(500);
-    }
-    await app.stepDone("sans appareil, le relief lu");
-
-    await app.step("les plans");
-    const D = new Director(app, { filmDir: DIR, log: (t) => console.log(`  ${t}`) });
-    await D.recordPromo({ ...R });
-    const lows: number[] = [];
-    const starts: { name: string; el: number; want: number }[] = [];
-    const check = async (t: number, what: string) => {
-      if (Math.abs(t - Math.round(t)) > 1e-6) return;
-      const g = await app.js<{ body: string; lat: number; lon: number; altM: number } | null>(`__bh.sys.geodetic()`);
-      const r = g?.body === "moon" ? await app.js<number>(`__bh.relief("moon", ${g.lat}, ${g.lon})`) : 0;
-      const agl = g ? g.altM - r : Number.NaN;
-      if (g?.body === "moon") lows.push(agl);
-      const sun = await app.js<[number, number]>(`__bh.sys.subsolar("moon")`);
-      console.log(
-        `  t ${t} s · ${what} · ${g ? `${g.lat.toFixed(2)}°, ${g.lon.toFixed(2)}°, ${(agl / 1e3).toFixed(2)} km over the ground` : "—"} · subsolar ${sun[1].toFixed(2)}°`,
       );
-    };
-    // (the Sun's elevation at a place, from the subsolar point: 90° less their angle apart)
-    const elevation = (sun: [number, number], at: [number, number]) => {
-      const r = Math.PI / 180;
-      const c = Math.sin(sun[0] * r) * Math.sin(at[0] * r) + Math.cos(sun[0] * r) * Math.cos(at[0] * r) * Math.cos((sun[1] - at[1]) * r);
-      return 90 - Math.acos(Math.min(1, Math.max(-1, c))) / r;
-    };
-    // (each key raised over the highest ground on its way from the key before — 12 points, and ±0.05° about each)
-    const overGround = async (sh: Shot) => {
-      if (sh.clear <= 0) return sh.keys;
-      const out: PathKey[] = [];
-      for (const [i, k] of sh.keys.entries()) {
-        const prev = sh.keys[Math.max(0, i - 1)]!.at;
-        const top = await app.js<number>(`(() => { let m = -Infinity;
+      await app.settled(60_000);
+      // (the relief known — LOLA's global map —: its heights not all 0)
+      for (let i = 0; i < 60; i++) {
+        if ((await app.js<number>(`__bh.relief("moon", ${COPERNICUS[0]}, ${COPERNICUS[1]})`)) !== 0) break;
+        if (i === 59) throw new Error("the Moon's relief unknown after 30 s: __bh.relief 0 at Copernicus");
+        await Bun.sleep(500);
+      }
+      await app.stepDone("sans appareil, le relief lu");
+
+      await app.step("les plans");
+      const D = new Director(app, { filmDir: DIR, log: (t) => console.log(`  ${t}`) });
+      await D.recordPromo({ ...R });
+      const lows: number[] = [];
+      const starts: { name: string; el: number; want: number }[] = [];
+      const check = async (t: number, what: string) => {
+        if (Math.abs(t - Math.round(t)) > 1e-6) return;
+        const g = await app.js<{ body: string; lat: number; lon: number; altM: number } | null>(`__bh.sys.geodetic()`);
+        const r = g?.body === "moon" ? await app.js<number>(`__bh.relief("moon", ${g.lat}, ${g.lon})`) : 0;
+        const agl = g ? g.altM - r : Number.NaN;
+        if (g?.body === "moon") lows.push(agl);
+        const sun = await app.js<[number, number]>(`__bh.sys.subsolar("moon")`);
+        console.log(
+          `  t ${t} s · ${what} · ${g ? `${g.lat.toFixed(2)}°, ${g.lon.toFixed(2)}°, ${(agl / 1e3).toFixed(2)} km over the ground` : "—"} · subsolar ${sun[1].toFixed(2)}°`,
+        );
+      };
+      // (the Sun's elevation at a place, from the subsolar point: 90° less their angle apart)
+      const elevation = (sun: [number, number], at: [number, number]) => {
+        const r = Math.PI / 180;
+        const c = Math.sin(sun[0] * r) * Math.sin(at[0] * r) + Math.cos(sun[0] * r) * Math.cos(at[0] * r) * Math.cos((sun[1] - at[1]) * r);
+        return 90 - Math.acos(Math.min(1, Math.max(-1, c))) / r;
+      };
+      // (each key raised over the highest ground on its way from the key before — 12 points, and ±0.05° about each)
+      const overGround = async (sh: Shot) => {
+        if (sh.clear <= 0) return sh.keys;
+        const out: PathKey[] = [];
+        for (const [i, k] of sh.keys.entries()) {
+          const prev = sh.keys[Math.max(0, i - 1)]!.at;
+          const top = await app.js<number>(`(() => { let m = -Infinity;
           for (let j = 0; j <= 12; j++) { const la = ${prev.lat} + (${k.at.lat - prev.lat}) * j / 12, lo = ${prev.lon} + (${k.at.lon - prev.lon}) * j / 12;
             for (const d of [[0, 0], [0.05, 0], [-0.05, 0], [0, 0.05], [0, -0.05]]) m = Math.max(m, __bh.relief("moon", la + d[0], lo + d[1])); }
           return m; })()`);
-        const h = Math.max(k.at.h, top + sh.clear);
-        if (h > k.at.h)
-          console.log(
-            `  ⛰ ${sh.name} key ${i}: ${(k.at.h / 1e3).toFixed(1)} → ${(h / 1e3).toFixed(1)} km (the ground ${(top / 1e3).toFixed(2)} km)`,
-          );
-        out.push({ ...k, at: { ...k.at, h } });
-      }
-      return out;
-    };
+          const h = Math.max(k.at.h, top + sh.clear);
+          if (h > k.at.h)
+            console.log(
+              `  ⛰ ${sh.name} key ${i}: ${(k.at.h / 1e3).toFixed(1)} → ${(h / 1e3).toFixed(1)} km (the ground ${(top / 1e3).toFixed(2)} km)`,
+            );
+          out.push({ ...k, at: { ...k.at, h } });
+        }
+        return out;
+      };
 
-    for (const sh of SHOTS) {
-      // (the hour: the subsolar point moved west until the place sees the Sun at its elevation — rising, east of it —, between two
-      // frames, not filmed)
-      const s0 = await app.js<[number, number]>(`__bh.sys.subsolar("moon")`);
-      const want = sh.sun.at[1] + 90 - sh.sun.el;
-      const dLon = (((s0[1] - want) % 360) + 360) % 360;
-      const t = await app.js<number>(`__bh.game.now()`);
-      await app.js(`(() => { __bh.game.jumpTo(${t + (dLon / 360) * (SYN / S_PER_M)}); __bh.freeze(true); __bh.refresh(); return 1; })()`);
-      const s1 = await app.js<[number, number]>(`__bh.sys.subsolar("moon")`);
-      const el = elevation(s1, sh.sun.at);
-      starts.push({ name: sh.name, el, want: sh.sun.el });
-      const keys = await overGround(sh);
-      const s = Math.round(sh.hold * K * D.fps) / D.fps;
-      const warp = sh.warp / K;
-      console.log(`  ▶ ${sh.name} · ${s.toFixed(2)} s · the Sun ${el.toFixed(2)}° (asked ${sh.sun.el}°) · ×${Math.round(warp)}`);
-      await D.play({ kind: "path", body: "moon", label: sh.name, hold: s, keys });
-      // (low over the ground, the temporal blend off: each frame its own — VIDEOS-PROMO §8.1; the warp after the shot's first data)
-      await app.js(
-        `(() => { Object.assign(__bh.settings, ${sh.clear > 0 && sh.keys[0]!.at.h < 5e4 ? "{ temporalBlend: 1, temporalReprojection: false }" : "{ temporalBlend: 0.5, temporalReprojection: true }"});
+      for (const sh of SHOTS) {
+        // (the hour: the subsolar point moved west until the place sees the Sun at its elevation — rising, east of it —, between two
+        // frames, not filmed)
+        const s0 = await app.js<[number, number]>(`__bh.sys.subsolar("moon")`);
+        const want = sh.sun.at[1] + 90 - sh.sun.el;
+        const dLon = (((s0[1] - want) % 360) + 360) % 360;
+        const t = await app.js<number>(`__bh.game.now()`);
+        await app.js(`(() => { __bh.game.jumpTo(${t + (dLon / 360) * (SYN / S_PER_M)}); __bh.freeze(true); __bh.refresh(); return 1; })()`);
+        const s1 = await app.js<[number, number]>(`__bh.sys.subsolar("moon")`);
+        const el = elevation(s1, sh.sun.at);
+        starts.push({ name: sh.name, el, want: sh.sun.el });
+        const keys = await overGround(sh);
+        const s = Math.round(sh.hold * K * D.fps) / D.fps;
+        const warp = sh.warp / K;
+        console.log(`  ▶ ${sh.name} · ${s.toFixed(2)} s · the Sun ${el.toFixed(2)}° (asked ${sh.sun.el}°) · ×${Math.round(warp)}`);
+        await D.play({ kind: "path", body: "moon", label: sh.name, hold: s, keys });
+        // (low over the ground, the temporal blend off: each frame its own — VIDEOS-PROMO §8.1; the warp after the shot's first data)
+        await app.js(
+          `(() => { Object.assign(__bh.settings, ${sh.clear > 0 && sh.keys[0]!.at.h < 5e4 ? "{ temporalBlend: 1, temporalReprojection: false }" : "{ temporalBlend: 0.5, temporalReprojection: true }"});
           __bh.game.warp(${warp}); __bh.freeze(true); return 1; })()`,
-      );
-      await D.roll(s, (tt) => check(tt, sh.name));
-    }
-    const lowest = Math.min(...lows.filter(Number.isFinite));
-    await app.stepDone(`${SHOTS.length} plans · l'œil au plus bas à ${(lowest / 1e3).toFixed(2)} km du sol`);
+        );
+        await D.roll(s, (tt) => check(tt, sh.name));
+      }
+      const lowest = Math.min(...lows.filter(Number.isFinite));
+      await app.stepDone(`${SHOTS.length} plans · l'œil au plus bas à ${(lowest / 1e3).toFixed(2)} km du sol`);
 
-    // (a frame of each part kept)
-    const n = D.filmed;
-    for (const f of [0.05, 0.2, 0.3, 0.45, 0.55, 0.7, 0.85, 0.97]) {
-      const k = Math.max(1, Math.min(n, Math.round(f * n)));
-      writeFileSync(join(DIR, `frame-${f}.png`), readFileSync(join(DIR, "frames", `${String(k).padStart(5, "0")}.png`)));
-    }
+      // (a frame of each part kept)
+      const n = D.filmed;
+      for (const f of [0.05, 0.2, 0.3, 0.45, 0.55, 0.7, 0.85, 0.97]) {
+        const k = Math.max(1, Math.min(n, Math.round(f * n)));
+        writeFileSync(join(DIR, `frame-${f}.png`), readFileSync(join(DIR, "frames", `${String(k).padStart(5, "0")}.png`)));
+      }
 
-    await app.step("le film encodé");
-    const film = await D.stop();
-    console.log(`  film: ${film}`);
-    const cuts = JSON.parse(readFileSync(join(DIR, "cuts.json"), "utf8")) as {
-      frames: number;
-      render: { drift: unknown[] };
-      dataWaits: { gaveUp: boolean }[];
-    };
-    writeFileSync(join(DIR, "suns.json"), `${JSON.stringify(starts, null, 1)}\n`);
-    for (const st of starts) expect(Math.abs(st.el - st.want)).toBeLessThan(1.5);
-    expect(cuts.frames).toBe(n);
-    expect(cuts.render.drift).toEqual([]);
-    // (every kernel the film asked compiled — none failed, its frames held while one compiled (Director.frame, compileWaits) —, and
-    // what data a frame still lacked when its wait gave up said: Sam, 3 Dec 2026, « s'assurer que tout compile, toutes les données »)
-    const kernels = promoKernels(cuts as unknown as Parameters<typeof promoKernels>[0]);
-    console.log(kernels.line);
-    expect(kernels.failed).toEqual([]);
-    expect(lowest).toBeGreaterThan(500);
-    expect(film).toBeTruthy();
-    await app.stepDone(`${cuts.frames} images, ${cuts.dataWaits.filter((w) => w.gaveUp).length} données abandonnées`);
-  }, 7_200_000);
+      await app.step("le film encodé");
+      const film = await D.stop();
+      console.log(`  film: ${film}`);
+      const cuts = JSON.parse(readFileSync(join(DIR, "cuts.json"), "utf8")) as {
+        frames: number;
+        render: { drift: unknown[] };
+        dataWaits: { gaveUp: boolean }[];
+      };
+      writeFileSync(join(DIR, "suns.json"), `${JSON.stringify(starts, null, 1)}\n`);
+      for (const st of starts) expect(Math.abs(st.el - st.want)).toBeLessThan(1.5);
+      expect(cuts.frames).toBe(n);
+      expect(cuts.render.drift).toEqual([]);
+      // (every kernel the film asked compiled — none failed, its frames held while one compiled (Director.frame, compileWaits) —, and
+      // what data a frame still lacked when its wait gave up said: Sam, 3 Dec 2026, « s'assurer que tout compile, toutes les données »)
+      const kernels = promoKernels(cuts as unknown as Parameters<typeof promoKernels>[0]);
+      console.log(kernels.line);
+      expect(kernels.failed).toEqual([]);
+      expect(lowest).toBeGreaterThan(500);
+      expect(film).toBeTruthy();
+      await app.stepDone(`${cuts.frames} images, ${cuts.dataWaits.filter((w) => w.gaveUp).length} données abandonnées`);
+    },
+    LIMIT,
+  );
 });

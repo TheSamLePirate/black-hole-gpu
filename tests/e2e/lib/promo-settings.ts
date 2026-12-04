@@ -103,6 +103,13 @@ export function promoRender(env: Record<string, string | undefined> = process.en
   };
 }
 
+/** A film test's time limit: its budget at ratio 1 × the canvas's pixels (ratio²) — a final render at ratio 2 draws 4× the pixels
+ *  of a test run (PV5, 4 Dec 2026: the 2 h limits would have cut the finals). */
+export function promoTimeout(ms: number, env: Record<string, string | undefined> = process.env): number {
+  const r = promoRender(env).pixelRatio;
+  return Math.round(ms * Math.max(1, r * r));
+}
+
 /** The settings in a few words (the scenario's banner, the dashboard's run titles, cuts.json). */
 export function promoLabel(r: PromoRender, fps?: number): string {
   const rate = r.fps === "game" ? `${fps ? `${fps} i/s` : "?"} (le jeu)` : `${r.fps} i/s`;

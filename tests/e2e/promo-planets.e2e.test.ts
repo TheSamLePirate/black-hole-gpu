@@ -3,7 +3,9 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { App, E2E, stopServer } from "./lib/app";
 import { Director, type PathKey } from "./lib/director";
-import { promoDir, promoKernels, promoLabel, promoRender } from "./lib/promo-settings";
+import { promoDir, promoKernels, promoLabel, promoRender, promoTimeout } from "./lib/promo-settings";
+/** The film's limit, its canvas's pixels counted (a final at ratio 2: 4×). */
+const LIMIT = promoTimeout(7_200_000);
 
 // The solar system (docs/PLAN-VIDEOS-PROMO.md PV5, film 5 — Sam, 3 Dec 2026: « les planètes du système solaire : un film où on voyage
 // dans le système solaire (vitesse relativiste activée) pour voir chaque planète de près (Lune, Jupiter, Saturne, Mars en vue super
@@ -190,167 +192,171 @@ describe.skipIf(!E2E)("the solar system — relativistic voyages to the worlds, 
     stopServer();
   });
 
-  test(`~${SECONDS} s: the Earth, the Moon, Mars, Jupiter, Saturn`, async () => {
-    await app.scenario(`Vidéo promo · PV5-5 · le système solaire, voyages relativistes, ~${SECONDS} s en ${promoLabel(R)}`);
-    app.steps(["la caméra seule", "la Terre quittée", "les mondes", "le film encodé"]);
+  test(
+    `~${SECONDS} s: the Earth, the Moon, Mars, Jupiter, Saturn`,
+    async () => {
+      await app.scenario(`Vidéo promo · PV5-5 · le système solaire, voyages relativistes, ~${SECONDS} s en ${promoLabel(R)}`);
+      app.steps(["la caméra seule", "la Terre quittée", "les mondes", "le film encodé"]);
 
-    await app.step("la caméra seule");
-    // (the Artemis left in its orbit and hidden, no craft flown — the main camera the free one, `film.eye` setting it; with the
-    // craft flown, the spectator's voyage to Mars saw it twice, 3 Dec 2026 —; the observer travels, the voyage's own pace: 10⁵ g
-    // capped at 0.999 c, ~0.93 c to Mars, ~0.99 c to Saturn)
-    await app.js(
-      `(() => { Object.assign(__bh.settings, { traffic: false, ship: false, voyageWho: "observer", voyageBy: "auto", detailReach: "veryFar" });
+      await app.step("la caméra seule");
+      // (the Artemis left in its orbit and hidden, no craft flown — the main camera the free one, `film.eye` setting it; with the
+      // craft flown, the spectator's voyage to Mars saw it twice, 3 Dec 2026 —; the observer travels, the voyage's own pace: 10⁵ g
+      // capped at 0.999 c, ~0.93 c to Mars, ~0.99 c to Saturn)
+      await app.js(
+        `(() => { Object.assign(__bh.settings, { traffic: false, ship: false, voyageWho: "observer", voyageBy: "auto", detailReach: "veryFar" });
         __bh.renderer.debugSkipShip = true; __bh.freeze(true); __bh.refresh(); return 1; })()`,
-    );
-    // (the film's clock set so that at Mars the Sun stands MARS_HOUR° west of Valles Marineris's meridian — the end of its afternoon, as
-    // promo-mars —: the subsolar point goes westwards, a turn a sol; within that sol the Earth's, the Moon's, the giants' shots follow
-    // their own subsolar points whatever the hour)
-    const sunM = await app.js<[number, number]>(`__bh.sys.subsolar("mars")`);
-    const now0 = await app.js<number>(`__bh.game.now()`);
-    const dM = ((((sunM[1] - (MARS_MERIDIAN - MARS_HOUR)) % 360) + 360) % 360) / 360;
-    await app.js(`(() => { __bh.game.jumpTo(${now0 + (dM * MARS_SOL) / S_PER_M}); __bh.freeze(true); __bh.refresh(); return 1; })()`);
-    await app.settled(60_000);
-    await app.stepDone("l'Artemis en orbite basse, caché ; l'heure du soir sur Valles Marineris");
+      );
+      // (the film's clock set so that at Mars the Sun stands MARS_HOUR° west of Valles Marineris's meridian — the end of its afternoon, as
+      // promo-mars —: the subsolar point goes westwards, a turn a sol; within that sol the Earth's, the Moon's, the giants' shots follow
+      // their own subsolar points whatever the hour)
+      const sunM = await app.js<[number, number]>(`__bh.sys.subsolar("mars")`);
+      const now0 = await app.js<number>(`__bh.game.now()`);
+      const dM = ((((sunM[1] - (MARS_MERIDIAN - MARS_HOUR)) % 360) + 360) % 360) / 360;
+      await app.js(`(() => { __bh.game.jumpTo(${now0 + (dM * MARS_SOL) / S_PER_M}); __bh.freeze(true); __bh.refresh(); return 1; })()`);
+      await app.settled(60_000);
+      await app.stepDone("l'Artemis en orbite basse, caché ; l'heure du soir sur Valles Marineris");
 
-    await app.step("la Terre quittée");
-    const D = new Director(app, { filmDir: DIR, log: (t) => console.log(`  ${t}`) });
-    await D.recordPromo({ ...R });
-    const checks: { t: number; canvas: number[]; pipeline: string; beta: number | null; at: string | null; lost: string | null }[] = [];
-    const check = async (t: number, what: string) => {
-      if (Math.abs(t - Math.round(t)) > 1e-6) return;
-      const k = await app.js<
-        (typeof checks)[number]
-      >(`(() => { const c = document.querySelector("#view"), g = __bh.sys.geodetic(), v = __bh.voyage();
+      await app.step("la Terre quittée");
+      const D = new Director(app, { filmDir: DIR, log: (t) => console.log(`  ${t}`) });
+      await D.recordPromo({ ...R });
+      const checks: { t: number; canvas: number[]; pipeline: string; beta: number | null; at: string | null; lost: string | null }[] = [];
+      const check = async (t: number, what: string) => {
+        if (Math.abs(t - Math.round(t)) > 1e-6) return;
+        const k = await app.js<
+          (typeof checks)[number]
+        >(`(() => { const c = document.querySelector("#view"), g = __bh.sys.geodetic(), v = __bh.voyage();
         return { t: ${t}, canvas: [c.width, c.height], pipeline: String(__bh.renderer.earthPipelineNow(__bh.settings)), beta: v ? v.beta : null,
           at: g ? g.body + " " + (g.altM / 1e3).toFixed(0) + " km" : null, lost: document.querySelector(".craft-lost")?.textContent ?? null }; })()`);
-      checks.push(k);
-      console.log(
-        `  t ${t} s · ${what} · ${k.at ?? "—"}${k.beta !== null ? ` · β ${k.beta.toFixed(3)}` : ""}${k.lost ? ` · LOST: ${k.lost}` : ""}`,
-      );
-    };
-    // (the Earth's day side from the craft's low orbit, the eye drawn back to the whole disc — the keys from the subsolar point)
-    const sunE = await app.js<[number, number]>(`__bh.sys.subsolar("earth")`);
-    const earthS = Math.round(6 * K * D.fps) / D.fps;
-    await D.play({
-      kind: "path",
-      label: "the Earth's day side, drawn back",
-      hold: earthS,
-      keys: [
-        {
-          u: 0,
-          at: { lat: sunE[0] + 18, lon: W(sunE[1] - 30), h: 4.2e5 },
-          look: { lat: sunE[0] + 8, lon: W(sunE[1] - 10), h: 0 },
-          fov: 60,
-        },
-        { u: 1, at: { lat: sunE[0] + 10, lon: W(sunE[1] - 25), h: 2.4e7 }, look: { lat: sunE[0], lon: W(sunE[1]), h: 0 }, fov: 40 },
-      ],
-    });
-    await D.roll(earthS, (t) => check(t, "the Earth"));
-    await app.stepDone(`${earthS.toFixed(1)} s`);
-
-    await app.step("les mondes");
-    const arrived: { id: string; voyageS: number; peakBeta: number }[] = [];
-    let left: { id: string; lat: number; lon: number; h: number } | null = null;
-    for (const w of WORLDS) {
-      // (the voyage: its playback set, begun at the cut — the director's hands off —, frame by frame to its end, capped at twice its
-      // playback; no pre-roll: none of the voyage played unseen. The head no longer turned round halfway — 6° a frame, 144°/s —: Sam,
-      // 3 Dec 2026, « certains mouvements sont inutiles et trop brusques »)
-      const wall = Math.max(4, w.voyage * K);
-      await app.js(`(__bh.settings.voyageWall = ${wall}, 1)`);
-      // (left from inside a giant's clouds the voyage does not move — Saturn's stayed 8 s at 13 km over Jupiter's, β 0, 3 Dec 2026,
-      // docs/PROBLEMES-A-REGLER.md VOYAGE-NUAGES-GEANTE —: the voyage's cut begun from 200 000 km over the place)
-      const lift =
-        left && left.h < 1e6 && (left.id === "jupiter" || left.id === "saturn")
-          ? `__bh.film.eye(${left.lat}, ${left.lon}, 2e8, 0, -70, 45, 0, ${JSON.stringify(left.id)}); `
-          : "";
-      // (a program of one shot: held until the next is asked — a voyage longer than its playback went on under the director's own
-      // playlist once its hold ran out, the cockpit or « its own choice » cut in before the arrival, 3 Dec 2026)
-      await D.program([
-        {
-          kind: "free",
-          label: `the voyage to ${w.id}`,
-          hold: wall,
-          preroll: 0,
-          js: `${lift}__bh.goTo(${JSON.stringify(w.id)})`,
-        },
-      ]);
-      let n = 0,
-        peak = 0;
-      for (; n < Math.round(wall * 2 * D.fps); n++) {
-        const v = await app.js<{ u: number; beta: number } | null>(
-          `(() => { const v = __bh.voyage(); return v ? { u: v.u, beta: v.beta } : null; })()`,
+        checks.push(k);
+        console.log(
+          `  t ${t} s · ${what} · ${k.at ?? "—"}${k.beta !== null ? ` · β ${k.beta.toFixed(3)}` : ""}${k.lost ? ` · LOST: ${k.lost}` : ""}`,
         );
-        if (!v && n > 2) break;
-        if (v) peak = Math.max(peak, v.beta);
-        // (the world's kernels — asked at the departure, `prewarmNear` — still compiling as it nears: the film's clock held until they
-        // are, none of the waiting sky filmed)
-        if ((await app.js<string[]>(`__bh.renderer.compilingNow`)).length) await D.compiled();
-        await D.roll(1 / D.fps, (t) => check(t, `voyage → ${w.id}`));
-      }
-      await D.compiled();
-      const stillOn = await app.js<boolean>(`!!__bh.voyage()`);
-      console.log(
-        `  ▶ ${w.id}: voyage ${(n / D.fps).toFixed(1)} s on the film, β peak ${peak.toFixed(3)}${stillOn ? " — NOT ARRIVED (cap)" : ""}`,
-      );
-      if (stillOn) break;
-      arrived.push({ id: w.id, voyageS: n / D.fps, peakBeta: peak });
-      // (the world close: its keys from where the voyage left the eye and its subsolar point now)
-      const g = await app.js<{ body: string; lat: number; lon: number; altM: number } | null>(`__bh.sys.geodetic()`);
-      const sun = await app.js<[number, number]>(`__bh.sys.subsolar(${JSON.stringify(w.id)})`);
-      if (w.id === "mars") {
-        const ha = W(MARS_MERIDIAN - sun[1]);
-        console.log(`  ☀ Mars: the Sun ${ha.toFixed(1)}° west of Valles Marineris's meridian (asked ${MARS_HOUR}°)`);
-        expect(Math.abs(ha - MARS_HOUR)).toBeLessThan(10);
-      }
-      const from = g && g.body === w.id ? { lat: g.lat, lon: g.lon, h: g.altM } : null;
-      if (!from)
-        console.log(`  ⚠ ${w.id}: the eye not about it after the voyage (${g?.body ?? "—"}) — its shot from its first key's place`);
-      const keys = await overGround(w.id, w.keys(from ?? { lat: sun[0], lon: W(sun[1] - 30), h: 2e7 }, sun));
-      const s = Math.round(w.hold * D.fps) / D.fps;
-      await D.play({ kind: "path", body: w.id, label: w.name, hold: s, keys });
-      // (a world with a ground — the Moon, Mars —: near it, the temporal blend off, each frame its own (VIDEOS-PROMO §8.1): with it the
-      // Moon's ground at 2 km went to streaks toward the horizon, the history smeared by the descent, run « full », 3 Dec 2026. The
-      // fall over the first 17 s with it, the last ~23 s without)
-      const ground = w.id === "moon" || w.id === "mars";
-      const high = ground ? Math.round(w.hold * 0.42 * D.fps) / D.fps : s;
-      await D.roll(high, (t) => check(t, w.id));
-      if (ground) {
-        await app.js(`(() => { Object.assign(__bh.settings, { temporalBlend: 1, temporalReprojection: false }); return 1; })()`);
-        await D.roll(s - high, (t) => check(t, w.id));
-        await app.js(`(() => { Object.assign(__bh.settings, { temporalBlend: 0.5, temporalReprojection: true }); return 1; })()`);
-      }
-      const end = keys[keys.length - 1]!.at;
-      left = { id: w.id, lat: end.lat, lon: end.lon, h: end.h };
-    }
-    await app.stepDone(`${arrived.length}/${WORLDS.length} mondes atteints`);
+      };
+      // (the Earth's day side from the craft's low orbit, the eye drawn back to the whole disc — the keys from the subsolar point)
+      const sunE = await app.js<[number, number]>(`__bh.sys.subsolar("earth")`);
+      const earthS = Math.round(6 * K * D.fps) / D.fps;
+      await D.play({
+        kind: "path",
+        label: "the Earth's day side, drawn back",
+        hold: earthS,
+        keys: [
+          {
+            u: 0,
+            at: { lat: sunE[0] + 18, lon: W(sunE[1] - 30), h: 4.2e5 },
+            look: { lat: sunE[0] + 8, lon: W(sunE[1] - 10), h: 0 },
+            fov: 60,
+          },
+          { u: 1, at: { lat: sunE[0] + 10, lon: W(sunE[1] - 25), h: 2.4e7 }, look: { lat: sunE[0], lon: W(sunE[1]), h: 0 }, fov: 40 },
+        ],
+      });
+      await D.roll(earthS, (t) => check(t, "the Earth"));
+      await app.stepDone(`${earthS.toFixed(1)} s`);
 
-    // (a frame of each part kept)
-    const n = D.filmed;
-    for (const f of [0.03, 0.12, 0.25, 0.4, 0.55, 0.7, 0.85, 0.99]) {
-      const k = Math.max(1, Math.min(n, Math.round(f * n)));
-      writeFileSync(join(DIR, `frame-${f}.png`), readFileSync(join(DIR, "frames", `${String(k).padStart(5, "0")}.png`)));
-    }
+      await app.step("les mondes");
+      const arrived: { id: string; voyageS: number; peakBeta: number }[] = [];
+      let left: { id: string; lat: number; lon: number; h: number } | null = null;
+      for (const w of WORLDS) {
+        // (the voyage: its playback set, begun at the cut — the director's hands off —, frame by frame to its end, capped at twice its
+        // playback; no pre-roll: none of the voyage played unseen. The head no longer turned round halfway — 6° a frame, 144°/s —: Sam,
+        // 3 Dec 2026, « certains mouvements sont inutiles et trop brusques »)
+        const wall = Math.max(4, w.voyage * K);
+        await app.js(`(__bh.settings.voyageWall = ${wall}, 1)`);
+        // (left from inside a giant's clouds the voyage does not move — Saturn's stayed 8 s at 13 km over Jupiter's, β 0, 3 Dec 2026,
+        // docs/PROBLEMES-A-REGLER.md VOYAGE-NUAGES-GEANTE —: the voyage's cut begun from 200 000 km over the place)
+        const lift =
+          left && left.h < 1e6 && (left.id === "jupiter" || left.id === "saturn")
+            ? `__bh.film.eye(${left.lat}, ${left.lon}, 2e8, 0, -70, 45, 0, ${JSON.stringify(left.id)}); `
+            : "";
+        // (a program of one shot: held until the next is asked — a voyage longer than its playback went on under the director's own
+        // playlist once its hold ran out, the cockpit or « its own choice » cut in before the arrival, 3 Dec 2026)
+        await D.program([
+          {
+            kind: "free",
+            label: `the voyage to ${w.id}`,
+            hold: wall,
+            preroll: 0,
+            js: `${lift}__bh.goTo(${JSON.stringify(w.id)})`,
+          },
+        ]);
+        let n = 0,
+          peak = 0;
+        for (; n < Math.round(wall * 2 * D.fps); n++) {
+          const v = await app.js<{ u: number; beta: number } | null>(
+            `(() => { const v = __bh.voyage(); return v ? { u: v.u, beta: v.beta } : null; })()`,
+          );
+          if (!v && n > 2) break;
+          if (v) peak = Math.max(peak, v.beta);
+          // (the world's kernels — asked at the departure, `prewarmNear` — still compiling as it nears: the film's clock held until they
+          // are, none of the waiting sky filmed)
+          if ((await app.js<string[]>(`__bh.renderer.compilingNow`)).length) await D.compiled();
+          await D.roll(1 / D.fps, (t) => check(t, `voyage → ${w.id}`));
+        }
+        await D.compiled();
+        const stillOn = await app.js<boolean>(`!!__bh.voyage()`);
+        console.log(
+          `  ▶ ${w.id}: voyage ${(n / D.fps).toFixed(1)} s on the film, β peak ${peak.toFixed(3)}${stillOn ? " — NOT ARRIVED (cap)" : ""}`,
+        );
+        if (stillOn) break;
+        arrived.push({ id: w.id, voyageS: n / D.fps, peakBeta: peak });
+        // (the world close: its keys from where the voyage left the eye and its subsolar point now)
+        const g = await app.js<{ body: string; lat: number; lon: number; altM: number } | null>(`__bh.sys.geodetic()`);
+        const sun = await app.js<[number, number]>(`__bh.sys.subsolar(${JSON.stringify(w.id)})`);
+        if (w.id === "mars") {
+          const ha = W(MARS_MERIDIAN - sun[1]);
+          console.log(`  ☀ Mars: the Sun ${ha.toFixed(1)}° west of Valles Marineris's meridian (asked ${MARS_HOUR}°)`);
+          expect(Math.abs(ha - MARS_HOUR)).toBeLessThan(10);
+        }
+        const from = g && g.body === w.id ? { lat: g.lat, lon: g.lon, h: g.altM } : null;
+        if (!from)
+          console.log(`  ⚠ ${w.id}: the eye not about it after the voyage (${g?.body ?? "—"}) — its shot from its first key's place`);
+        const keys = await overGround(w.id, w.keys(from ?? { lat: sun[0], lon: W(sun[1] - 30), h: 2e7 }, sun));
+        const s = Math.round(w.hold * D.fps) / D.fps;
+        await D.play({ kind: "path", body: w.id, label: w.name, hold: s, keys });
+        // (a world with a ground — the Moon, Mars —: near it, the temporal blend off, each frame its own (VIDEOS-PROMO §8.1): with it the
+        // Moon's ground at 2 km went to streaks toward the horizon, the history smeared by the descent, run « full », 3 Dec 2026. The
+        // fall over the first 17 s with it, the last ~23 s without)
+        const ground = w.id === "moon" || w.id === "mars";
+        const high = ground ? Math.round(w.hold * 0.42 * D.fps) / D.fps : s;
+        await D.roll(high, (t) => check(t, w.id));
+        if (ground) {
+          await app.js(`(() => { Object.assign(__bh.settings, { temporalBlend: 1, temporalReprojection: false }); return 1; })()`);
+          await D.roll(s - high, (t) => check(t, w.id));
+          await app.js(`(() => { Object.assign(__bh.settings, { temporalBlend: 0.5, temporalReprojection: true }); return 1; })()`);
+        }
+        const end = keys[keys.length - 1]!.at;
+        left = { id: w.id, lat: end.lat, lon: end.lon, h: end.h };
+      }
+      await app.stepDone(`${arrived.length}/${WORLDS.length} mondes atteints`);
 
-    await app.step("le film encodé");
-    const film = await D.stop();
-    console.log(`  film: ${film}`);
-    const cuts = JSON.parse(readFileSync(join(DIR, "cuts.json"), "utf8")) as {
-      frames: number;
-      render: { drift: unknown[] };
-      dataWaits: { gaveUp: boolean }[];
-    };
-    writeFileSync(join(DIR, "voyages.json"), `${JSON.stringify(arrived, null, 1)}\n`);
-    expect(arrived.map((a) => a.id)).toEqual(WORLDS.map((w) => w.id));
-    expect(arrived.filter((a) => a.id !== "moon").every((a) => a.peakBeta > 0.5)).toBe(true);
-    expect(cuts.frames).toBe(n);
-    expect(cuts.render.drift).toEqual([]);
-    // (every kernel the film asked compiled — none failed, its frames held while one compiled (Director.frame, compileWaits) —, and
-    // what data a frame still lacked when its wait gave up said: Sam, 3 Dec 2026, « s'assurer que tout compile, toutes les données »)
-    const kernels = promoKernels(cuts as unknown as Parameters<typeof promoKernels>[0]);
-    console.log(kernels.line);
-    expect(kernels.failed).toEqual([]);
-    expect(checks.every((k) => !k.lost)).toBe(true);
-    expect(film).toBeTruthy();
-    await app.stepDone(`${cuts.frames} images, ${cuts.dataWaits.filter((w) => w.gaveUp).length} données abandonnées`);
-  }, 7_200_000);
+      // (a frame of each part kept)
+      const n = D.filmed;
+      for (const f of [0.03, 0.12, 0.25, 0.4, 0.55, 0.7, 0.85, 0.99]) {
+        const k = Math.max(1, Math.min(n, Math.round(f * n)));
+        writeFileSync(join(DIR, `frame-${f}.png`), readFileSync(join(DIR, "frames", `${String(k).padStart(5, "0")}.png`)));
+      }
+
+      await app.step("le film encodé");
+      const film = await D.stop();
+      console.log(`  film: ${film}`);
+      const cuts = JSON.parse(readFileSync(join(DIR, "cuts.json"), "utf8")) as {
+        frames: number;
+        render: { drift: unknown[] };
+        dataWaits: { gaveUp: boolean }[];
+      };
+      writeFileSync(join(DIR, "voyages.json"), `${JSON.stringify(arrived, null, 1)}\n`);
+      expect(arrived.map((a) => a.id)).toEqual(WORLDS.map((w) => w.id));
+      expect(arrived.filter((a) => a.id !== "moon").every((a) => a.peakBeta > 0.5)).toBe(true);
+      expect(cuts.frames).toBe(n);
+      expect(cuts.render.drift).toEqual([]);
+      // (every kernel the film asked compiled — none failed, its frames held while one compiled (Director.frame, compileWaits) —, and
+      // what data a frame still lacked when its wait gave up said: Sam, 3 Dec 2026, « s'assurer que tout compile, toutes les données »)
+      const kernels = promoKernels(cuts as unknown as Parameters<typeof promoKernels>[0]);
+      console.log(kernels.line);
+      expect(kernels.failed).toEqual([]);
+      expect(checks.every((k) => !k.lost)).toBe(true);
+      expect(film).toBeTruthy();
+      await app.stepDone(`${cuts.frames} images, ${cuts.dataWaits.filter((w) => w.gaveUp).length} données abandonnées`);
+    },
+    LIMIT,
+  );
 });

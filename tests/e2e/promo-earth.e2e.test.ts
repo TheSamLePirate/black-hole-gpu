@@ -3,7 +3,9 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { App, E2E, stopServer } from "./lib/app";
 import { Director, type PathKey } from "./lib/director";
-import { promoDir, promoLabel, promoRender } from "./lib/promo-settings";
+import { promoDir, promoLabel, promoRender, promoTimeout } from "./lib/promo-settings";
+/** The film's limit, its canvas's pixels counted (a final at ratio 2: 4×). */
+const LIMIT = promoTimeout(7_200_000);
 
 // The whole Earth (docs/PLAN-VIDEOS-PROMO.md PV5, film 1 — Sam, 3 Dec 2026: « la Terre en entier : caméra depuis la vue totale de la
 // planète vers des points d'intérêt (New York City skyline, SF bridge, Mont Fuji…), mouvements de caméra, temps accéléré pour certaines
@@ -113,72 +115,76 @@ describe.skipIf(!E2E)("the whole Earth — the free camera down to its places", 
     stopServer();
   });
 
-  test(`${SECONDS} s of the Earth, from space to New York, San Francisco, Fuji and Tokyo`, async () => {
-    await app.scenario(`Vidéo promo · PV5-1 · la Terre entière, New York, Golden Gate, Fuji, Tokyo, ${SECONDS} s en ${promoLabel(R)}`);
-    app.steps(["la caméra seule", "le film image par image", "le film encodé"]);
+  test(
+    `${SECONDS} s of the Earth, from space to New York, San Francisco, Fuji and Tokyo`,
+    async () => {
+      await app.scenario(`Vidéo promo · PV5-1 · la Terre entière, New York, Golden Gate, Fuji, Tokyo, ${SECONDS} s en ${promoLabel(R)}`);
+      app.steps(["la caméra seule", "le film image par image", "le film encodé"]);
 
-    await app.step("la caméra seule");
-    // (the Artemis left in its orbit and hidden, no craft flown — the main camera the free one, `film.eye` setting it —; the Earth's
-    // detail at its farthest)
-    await app.js(
-      `(() => { Object.assign(__bh.settings, { traffic: false, weather: "fair", wind: 1, ship: false, detailReach: "veryFar", earthScenery: "high", earthOrtho: true, earthOverture: true }); __bh.renderer.debugSkipShip = true; __bh.freeze(true); __bh.refresh(); return 1; })()`,
-    );
-    await app.settled(60_000);
-    await app.stepDone("l'Artemis en orbite, caché");
-
-    await app.step("le film image par image");
-    const D = new Director(app, { filmDir: DIR, log: (t) => console.log(`  ${t}`) });
-    await D.recordPromo({ ...R });
-    const checks: { t: number; canvas: number[]; pipeline: string; date: string; lost: string | null }[] = [];
-    let done = 0;
-    for (const [i, p] of PARTS.entries()) {
-      const s = i === PARTS.length - 1 ? SECONDS - done : Math.round(SECONDS * p.share * D.fps) / D.fps;
-      // (the part's instant and its clouds, between two frames — not filmed —; the warp after its first frame's data)
+      await app.step("la caméra seule");
+      // (the Artemis left in its orbit and hidden, no craft flown — the main camera the free one, `film.eye` setting it —; the Earth's
+      // detail at its farthest)
       await app.js(
-        `(() => { __bh.game.setDate(${JSON.stringify(p.utc)}); __bh.game.orbit("earth", { altKm: 400, inc: 51.6 }); __bh.settings.earthClouds = ${p.clouds};
-          __bh.freeze(true); __bh.refresh(); return 1; })()`,
+        `(() => { Object.assign(__bh.settings, { traffic: false, weather: "fair", wind: 1, ship: false, detailReach: "veryFar", earthScenery: "high", earthOrtho: true, earthOverture: true }); __bh.renderer.debugSkipShip = true; __bh.freeze(true); __bh.refresh(); return 1; })()`,
       );
-      // (the scene's date moved: the Earth with it, the hidden craft put back in its low orbit — the near scene follows the craft; left where
-      // it was, 16.8 AU away by then, the eye filmed nothing but stars)
-      console.log(`  ▶ part ${i + 1}: ${p.name} · ${s.toFixed(2)} s · ×${p.warp} from ${p.utc}`);
-      await D.play({ kind: "path", keys: p.keys, ease: p.ease, hold: s, label: p.name });
-      await app.js(`(() => { __bh.game.warp(${p.warp}); __bh.freeze(true); return 1; })()`);
-      const t0 = done;
-      await D.roll(s, async (t) => {
-        if (Math.abs(t - Math.round(t)) > 1e-6) return;
-        checks.push(
-          await app.js(`(() => { const c = document.querySelector("#view");
+      await app.settled(60_000);
+      await app.stepDone("l'Artemis en orbite, caché");
+
+      await app.step("le film image par image");
+      const D = new Director(app, { filmDir: DIR, log: (t) => console.log(`  ${t}`) });
+      await D.recordPromo({ ...R });
+      const checks: { t: number; canvas: number[]; pipeline: string; date: string; lost: string | null }[] = [];
+      let done = 0;
+      for (const [i, p] of PARTS.entries()) {
+        const s = i === PARTS.length - 1 ? SECONDS - done : Math.round(SECONDS * p.share * D.fps) / D.fps;
+        // (the part's instant and its clouds, between two frames — not filmed —; the warp after its first frame's data)
+        await app.js(
+          `(() => { __bh.game.setDate(${JSON.stringify(p.utc)}); __bh.game.orbit("earth", { altKm: 400, inc: 51.6 }); __bh.settings.earthClouds = ${p.clouds};
+          __bh.freeze(true); __bh.refresh(); return 1; })()`,
+        );
+        // (the scene's date moved: the Earth with it, the hidden craft put back in its low orbit — the near scene follows the craft; left where
+        // it was, 16.8 AU away by then, the eye filmed nothing but stars)
+        console.log(`  ▶ part ${i + 1}: ${p.name} · ${s.toFixed(2)} s · ×${p.warp} from ${p.utc}`);
+        await D.play({ kind: "path", keys: p.keys, ease: p.ease, hold: s, label: p.name });
+        await app.js(`(() => { __bh.game.warp(${p.warp}); __bh.freeze(true); return 1; })()`);
+        const t0 = done;
+        await D.roll(s, async (t) => {
+          if (Math.abs(t - Math.round(t)) > 1e-6) return;
+          checks.push(
+            await app.js(`(() => { const c = document.querySelector("#view");
             return { t: ${t}, canvas: [c.width, c.height], pipeline: String(__bh.renderer.earthPipelineNow(__bh.settings)),
               date: __bh.game.date(), lost: document.querySelector(".craft-lost")?.textContent ?? null }; })()`),
-        );
-        const k = checks.at(-1)!;
-        console.log(
-          `  t ${t} s (part ${i + 1}, +${(t - t0).toFixed(0)} s) · ${k.date} UTC · ${k.pipeline}${k.lost ? ` · LOST: ${k.lost}` : ""}`,
-        );
-      });
-      done += s;
-    }
-    await app.js(`(() => { __bh.game.warp(1); return 1; })()`);
-    // (eight frames kept: the planet, the descent, the bay, the bridge, Fuji, Tokyo, the night side)
-    const n = Math.round(SECONDS * D.fps);
-    for (const f of [0.02, 0.15, 0.3, 0.36, 0.48, 0.66, 0.8, 0.99]) {
-      const k = Math.max(1, Math.min(n, Math.round(f * n)));
-      writeFileSync(join(DIR, `frame-${f}.png`), readFileSync(join(DIR, "frames", `${String(k).padStart(5, "0")}.png`)));
-    }
+          );
+          const k = checks.at(-1)!;
+          console.log(
+            `  t ${t} s (part ${i + 1}, +${(t - t0).toFixed(0)} s) · ${k.date} UTC · ${k.pipeline}${k.lost ? ` · LOST: ${k.lost}` : ""}`,
+          );
+        });
+        done += s;
+      }
+      await app.js(`(() => { __bh.game.warp(1); return 1; })()`);
+      // (eight frames kept: the planet, the descent, the bay, the bridge, Fuji, Tokyo, the night side)
+      const n = Math.round(SECONDS * D.fps);
+      for (const f of [0.02, 0.15, 0.3, 0.36, 0.48, 0.66, 0.8, 0.99]) {
+        const k = Math.max(1, Math.min(n, Math.round(f * n)));
+        writeFileSync(join(DIR, `frame-${f}.png`), readFileSync(join(DIR, "frames", `${String(k).padStart(5, "0")}.png`)));
+      }
 
-    await app.step("le film encodé");
-    const film = await D.stop();
-    console.log(`  film: ${film}`);
-    const cuts = JSON.parse(readFileSync(join(DIR, "cuts.json"), "utf8")) as {
-      frames: number;
-      render: { drift: unknown[] };
-      dataWaits: { gaveUp: boolean }[];
-    };
-    expect(cuts.frames).toBe(Math.round(SECONDS * D.fps));
-    expect(cuts.render.drift).toEqual([]);
-    expect(checks.every((k) => !k.lost)).toBe(true);
-    expect(checks.every((k) => k.pipeline === "raster")).toBe(true);
-    expect(film).toBeTruthy();
-    await app.stepDone(`${cuts.frames} images, ${cuts.dataWaits.filter((w) => w.gaveUp).length} données abandonnées`);
-  }, 7_200_000);
+      await app.step("le film encodé");
+      const film = await D.stop();
+      console.log(`  film: ${film}`);
+      const cuts = JSON.parse(readFileSync(join(DIR, "cuts.json"), "utf8")) as {
+        frames: number;
+        render: { drift: unknown[] };
+        dataWaits: { gaveUp: boolean }[];
+      };
+      expect(cuts.frames).toBe(Math.round(SECONDS * D.fps));
+      expect(cuts.render.drift).toEqual([]);
+      expect(checks.every((k) => !k.lost)).toBe(true);
+      expect(checks.every((k) => k.pipeline === "raster")).toBe(true);
+      expect(film).toBeTruthy();
+      await app.stepDone(`${cuts.frames} images, ${cuts.dataWaits.filter((w) => w.gaveUp).length} données abandonnées`);
+    },
+    LIMIT,
+  );
 });

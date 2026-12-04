@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { PROMO_FLARE_ON, promoDir, promoEnvChecked, promoLabel, promoRender } from "./e2e/lib/promo-settings";
+import { PROMO_FLARE_ON, promoDir, promoEnvChecked, promoLabel, promoRender, promoTimeout } from "./e2e/lib/promo-settings";
 
 test("promo settings: the e2e's defaults (720p, raster at 0.5, every pixel, 24 i/s), the 1080p films' with PROMO_FULL", () => {
   expect(promoRender({})).toEqual({
@@ -94,4 +94,11 @@ test("a film's settings ride in the page's link (read at its start): the test's 
   const p = new URLSearchParams(h);
   expect(p.get("scene")).toBe("Jupiter: from orbit");
   expect(p.get("realtimeSubsampling")).toBe("4");
+});
+
+test("a film's time limit counts its canvas's pixels: a test at ratio 1 keeps its own, a final at ratio 2 four times it", () => {
+  expect(promoTimeout(7_200_000, {})).toBe(7_200_000);
+  expect(promoTimeout(7_200_000, { PROMO_PIXEL_RATIO: "0.5" })).toBe(7_200_000);
+  expect(promoTimeout(7_200_000, { PROMO_PIXEL_RATIO: "1.5" })).toBe(16_200_000);
+  expect(promoTimeout(2_400_000, { PROMO_PIXEL_RATIO: "2" })).toBe(9_600_000);
 });

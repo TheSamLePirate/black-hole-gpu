@@ -4,7 +4,9 @@ import { join } from "node:path";
 import { App, E2E, stopServer } from "./lib/app";
 import { defaultSettings, presets } from "../../src/settings";
 import { Director } from "./lib/director";
-import { promoDir, promoLabel, promoRender } from "./lib/promo-settings";
+import { promoDir, promoLabel, promoRender, promoTimeout } from "./lib/promo-settings";
+/** The film's limit, its canvas's pixels counted (a final at ratio 2: 4×). */
+const LIMIT = promoTimeout(7_200_000);
 
 // The wormhole and Gargantua (docs/PLAN-VIDEOS-PROMO.md PV5, film 7 — Sam, 3 Dec 2026: « le trou de ver et le système de Gargantua (des
 // belles images avec le trou noir en fond, les animations magnifiques du trou noir de près) »): the game's own scenes of the hole
@@ -161,59 +163,63 @@ describe.skipIf(!E2E)("the wormhole and Gargantua — the hole's scenes, filmed"
     stopServer();
   });
 
-  test(`~${SECONDS} s: the wormhole, Gargantua, its worlds`, async () => {
-    await app.scenario(`Vidéo promo · PV5-7 · le trou de ver et Gargantua, ~${SECONDS} s en ${promoLabel(R)}`);
-    app.steps(["la première scène", "les scènes du trou noir", "le film encodé"]);
-    await app.step("la première scène");
-    const D = new Director(app, { filmDir: DIR, log: (t) => console.log(`  ${t}`) });
-    await D.recordPromo({ ...R, audio: false, spp: SPP });
-    await app.stepDone(SCENES[0]!.preset);
+  test(
+    `~${SECONDS} s: the wormhole, Gargantua, its worlds`,
+    async () => {
+      await app.scenario(`Vidéo promo · PV5-7 · le trou de ver et Gargantua, ~${SECONDS} s en ${promoLabel(R)}`);
+      app.steps(["la première scène", "les scènes du trou noir", "le film encodé"]);
+      await app.step("la première scène");
+      const D = new Director(app, { filmDir: DIR, log: (t) => console.log(`  ${t}`) });
+      await D.recordPromo({ ...R, audio: false, spp: SPP });
+      await app.stepDone(SCENES[0]!.preset);
 
-    await app.step("les scènes du trou noir");
-    const shot: { label: string; frames: number }[] = [];
-    const checks: { t: number; canvas: number[]; scene: string }[] = [];
-    for (const [i, s] of SCENES.entries()) {
-      if (ONLY && !ONLY.includes(i + 1)) continue;
-      // (the preset — every setting to its default, then its own —, the disk turning, the film's settings put back, its kernels in)
-      await D.scene(
-        `__bh.preset(${JSON.stringify(s.preset)}); Object.assign(__bh.settings, ${JSON.stringify({ ...carried(s.preset), ...s.set })})`,
-        undefined,
-        { shutter: s.shutter, taa: NO_TAA ? false : s.taa },
-      );
-      const hold = Math.max(2, Math.round(s.hold * K * D.fps) / D.fps);
-      // (its exposure said: the setting, the meter's when it leads — a scene's look told from the one before it, 3 Dec 2026)
-      const ev = await app.js<{ auto: boolean; bias: number; meter: number }>(
-        `({ auto: !!__bh.settings.autoExposure, bias: __bh.settings.exposure, meter: __bh.renderer.autoExposureEV })`,
-      );
-      console.log(
-        `  ▶ ${i + 1}/${SCENES.length} · ${s.label} · ${hold.toFixed(2)} s · exposure ${ev.bias} EV${ev.auto ? ` + meter ${ev.meter.toFixed(2)} EV` : " (fixed)"}`,
-      );
-      const f0 = D.filmed;
-      await D.play({ kind: "free", label: s.label, hold, preroll: 0, every: s.every });
-      await D.roll(hold, async (t) => {
-        if (Math.round(t * D.fps) % D.fps !== 0) return;
-        const c = await app.js<number[]>(`(() => { const c = document.querySelector("#view"); return [c.width, c.height]; })()`);
-        checks.push({ t, canvas: c, scene: s.label });
-        console.log(`  t ${t.toFixed(0)} s · ${s.label}`);
-      });
-      const f1 = D.filmed;
-      shot.push({ label: s.label, frames: f1 - f0 });
-      // (its middle frame kept)
-      const k = Math.max(1, Math.round((f0 + f1) / 2));
-      writeFileSync(join(DIR, `scene-${i + 1}.png`), readFileSync(join(DIR, "frames", `${String(k).padStart(5, "0")}.png`)));
-    }
-    await app.stepDone(`${shot.length} scènes`);
+      await app.step("les scènes du trou noir");
+      const shot: { label: string; frames: number }[] = [];
+      const checks: { t: number; canvas: number[]; scene: string }[] = [];
+      for (const [i, s] of SCENES.entries()) {
+        if (ONLY && !ONLY.includes(i + 1)) continue;
+        // (the preset — every setting to its default, then its own —, the disk turning, the film's settings put back, its kernels in)
+        await D.scene(
+          `__bh.preset(${JSON.stringify(s.preset)}); Object.assign(__bh.settings, ${JSON.stringify({ ...carried(s.preset), ...s.set })})`,
+          undefined,
+          { shutter: s.shutter, taa: NO_TAA ? false : s.taa },
+        );
+        const hold = Math.max(2, Math.round(s.hold * K * D.fps) / D.fps);
+        // (its exposure said: the setting, the meter's when it leads — a scene's look told from the one before it, 3 Dec 2026)
+        const ev = await app.js<{ auto: boolean; bias: number; meter: number }>(
+          `({ auto: !!__bh.settings.autoExposure, bias: __bh.settings.exposure, meter: __bh.renderer.autoExposureEV })`,
+        );
+        console.log(
+          `  ▶ ${i + 1}/${SCENES.length} · ${s.label} · ${hold.toFixed(2)} s · exposure ${ev.bias} EV${ev.auto ? ` + meter ${ev.meter.toFixed(2)} EV` : " (fixed)"}`,
+        );
+        const f0 = D.filmed;
+        await D.play({ kind: "free", label: s.label, hold, preroll: 0, every: s.every });
+        await D.roll(hold, async (t) => {
+          if (Math.round(t * D.fps) % D.fps !== 0) return;
+          const c = await app.js<number[]>(`(() => { const c = document.querySelector("#view"); return [c.width, c.height]; })()`);
+          checks.push({ t, canvas: c, scene: s.label });
+          console.log(`  t ${t.toFixed(0)} s · ${s.label}`);
+        });
+        const f1 = D.filmed;
+        shot.push({ label: s.label, frames: f1 - f0 });
+        // (its middle frame kept)
+        const k = Math.max(1, Math.round((f0 + f1) / 2));
+        writeFileSync(join(DIR, `scene-${i + 1}.png`), readFileSync(join(DIR, "frames", `${String(k).padStart(5, "0")}.png`)));
+      }
+      await app.stepDone(`${shot.length} scènes`);
 
-    await app.step("le film encodé");
-    const n = D.filmed;
-    const film = await D.stop();
-    console.log(`  film: ${film}`);
-    const cuts = JSON.parse(readFileSync(join(DIR, "cuts.json"), "utf8")) as { frames: number; render: { drift: unknown[] } };
-    writeFileSync(join(DIR, "scenes.json"), `${JSON.stringify(shot, null, 1)}\n`);
-    expect(shot.every((s) => s.frames > 0)).toBe(true);
-    expect(cuts.frames).toBe(n);
-    expect(cuts.render.drift).toEqual([]);
-    expect(film).toBeTruthy();
-    await app.stepDone(`${cuts.frames} images`);
-  }, 7_200_000);
+      await app.step("le film encodé");
+      const n = D.filmed;
+      const film = await D.stop();
+      console.log(`  film: ${film}`);
+      const cuts = JSON.parse(readFileSync(join(DIR, "cuts.json"), "utf8")) as { frames: number; render: { drift: unknown[] } };
+      writeFileSync(join(DIR, "scenes.json"), `${JSON.stringify(shot, null, 1)}\n`);
+      expect(shot.every((s) => s.frames > 0)).toBe(true);
+      expect(cuts.frames).toBe(n);
+      expect(cuts.render.drift).toEqual([]);
+      expect(film).toBeTruthy();
+      await app.stepDone(`${cuts.frames} images`);
+    },
+    LIMIT,
+  );
 });
