@@ -117,8 +117,20 @@ export function isAppPage(url: string, scope: string): boolean {
   return u.origin === home.origin && (u.pathname === home.pathname || u.pathname === `${home.pathname}index.html`);
 }
 
-/** the tiles' cache budget [bytes]: ~300 MB — a few hundred relief tiles and their imagery */
-export const TILE_BUDGET = 300 * 1024 * 1024;
+/** the tiles' cache budgets a player chooses among (Settings › Offline) [bytes]: 1, 3, 10, 30 GB. Since 4 Dec 2026 (Sam: « le jeu ne
+ *  tourne plus sur mobile et tablette … un gros budget, si y a pas de problème technique ») — before, 300 MB, 1 GB, 3 GB: chosen when the
+ *  cache held Terrarium and GIBS alone; the IGN's grids, orthophotos and buildings, OpenFreeMap's, Overture's (~68 kB a tile kept, the
+ *  lab's folder) overflowed 300 MB within one dense flight. */
+export const TILE_BUDGETS = [2 ** 30, 3 * 2 ** 30, 10 * 2 ** 30, 30 * 2 ** 30];
+/** the default budget at most [bytes]: 10 GB */
+export const TILE_BUDGET = 10 * 2 ** 30;
+/** The budget until the player chooses one: the largest of TILE_BUDGETS within a quarter of the origin's quota (Chrome's: ~60 % of the
+ *  disk) and TILE_BUDGET, the smallest when the quota is unknown or small — never more than the browser would let the site keep. */
+export function defaultTileBudget(quota?: number): number {
+  if (!quota || !Number.isFinite(quota)) return TILE_BUDGETS[0]!;
+  const fit = TILE_BUDGETS.filter((b) => b <= TILE_BUDGET && b <= quota / 4);
+  return fit.length ? fit[fit.length - 1]! : TILE_BUDGETS[0]!;
+}
 
 export interface TileEntry {
   url: string;

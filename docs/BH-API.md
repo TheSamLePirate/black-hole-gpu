@@ -1167,8 +1167,11 @@ Empties the tiles' cache (the terrain tiles the worker kept). Used by a test tha
 
 ### `__bh.pwa.setBudget(bytes)` → Promise<void>
 
-The tiles' cache's budget (Settings › Offline: 300 MB, 1 GB, 3 GB): kept by the worker across its restarts (its IndexedDB
-`meta` store), the least recently served tiles beyond it evicted at once; `stats().tileBudget` reads it back.
+The tiles' cache's budget (Settings › Offline: 1, 3, 10, 30 GB since 4 Dec 2026 — before, 300 MB, 1 GB, 3 GB; a player's earlier
+choice kept): kept by the worker across its restarts (its IndexedDB `meta` store), the least recently served tiles beyond it evicted at
+once; `stats().tileBudget` reads it back. Until one is chosen, `defaultTileBudget` (`src/pwa/rules.ts`): the largest of 1, 3, 10 GB
+within a quarter of the site's storage quota. Setting it asks the storage to persist (`navigator.storage.persist`; Chromium also at
+start).
 
 ### `__bh.pwa.zones` → Zones \| null (`src/pwa-zones.ts`, I8a)
 

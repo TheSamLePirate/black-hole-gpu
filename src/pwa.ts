@@ -106,6 +106,9 @@ export function installPwa(o: { toast: (msg: string) => void; dev?: boolean }): 
           });
         });
         await navigator.serviceWorker.ready;
+        // (the tiles' cache up to 10 GB since 4 Dec 2026: the storage asked to persist — else the browser may clear the whole site under
+        // pressure. Chromium decides silently, by the site's use; elsewhere a prompt — asked there only from Settings › Offline)
+        if ("userAgentData" in navigator) void navigator.storage?.persist?.().catch(() => false);
         // (the first visit: the worker installs but controls the page only on the next load — unless it
         // claims it, which it does on activation)
         if (!navigator.serviceWorker.controller)
@@ -198,6 +201,8 @@ export function installPwa(o: { toast: (msg: string) => void; dev?: boolean }): 
       await talk({ type: "clear-tiles" });
     },
     setBudget: async (bytes) => {
+      // (a player's choice: the storage asked to persist with it — see above)
+      void navigator.storage?.persist?.().catch(() => false);
       await talk({ type: "tile-budget", bytes }, 30_000);
     },
     update: () => pwa.waiting?.postMessage({ type: "skip-waiting" }),

@@ -1,6 +1,6 @@
 // Settings › Offline (docs/ANALYSE-IGN-LIDAR.md §9.5, I8b): what the game keeps on this device and the zones fetched
 // ahead. A tab of its own, not built from the schema: the storage (used, the quota, persistent or not — and the advice to
-// install the game), the automatic cache (its size, its budget: 300 MB, 1 GB, 3 GB; emptied), the zones (a row each, its
+// install the game), the automatic cache (its size, its budget: 1, 3, 10, 30 GB; emptied), the zones (a row each, its
 // progress while it downloads), a zone's sheet (paused, resumed, cancelled; updated, shown on the map, deleted) and the
 // adding of one (its place — the On foot screen's search: the Atlas's destinations, an address, coordinates — or the
 // position now, its profile, its radius; its tiles, size and time estimated with the room left, before the download).
@@ -12,7 +12,7 @@ import { geocode, parseCoords } from "../../game/geocode";
 import { POIS } from "../../game/pois";
 import { lang, type Text, tr } from "../../i18n";
 import type { Pwa, PwaStats } from "../../pwa";
-import type { ZoneRecord } from "../../pwa/rules";
+import { TILE_BUDGETS, type ZoneRecord } from "../../pwa/rules";
 import { type ZoneProfileId, zoneSchemaFor } from "../../system/zones";
 import { el, h } from "../kit";
 import { MapView, type ToScreen } from "../mapview";
@@ -193,8 +193,8 @@ export const PROFILES: { id: ZoneProfileId; label: Text; hint: Text; radiusKm: n
 export const RADII = [1, 2, 3, 5, 10, 15, 20, 30, 50, 75, 100];
 /** the detailed cores' radii offered [km] (0: none; at most the zone's) */
 export const CORES = [0, 0.5, 1, 2, 3, 5, 10, 20, 50];
-/** the automatic cache's budgets offered [bytes] */
-export const BUDGETS = [300 * 2 ** 20, 2 ** 30, 3 * 2 ** 30];
+/** the automatic cache's budgets offered [bytes]: 1, 3, 10, 30 GB (src/pwa/rules.ts TILE_BUDGETS) */
+export const BUDGETS = TILE_BUDGETS;
 
 const fill = (s: string, ...a: string[]) => a.reduce((x, v, i) => x.replace(`{${i}}`, v), s);
 

@@ -18,7 +18,9 @@ import {
   networkFirstOfflineOrder,
   ownsLegacyShell,
   SHELL_CACHE,
+  defaultTileBudget,
   TILE_BUDGET,
+  TILE_BUDGETS,
 } from "../src/pwa/rules";
 
 const O = "https://thesamlepirate.github.io";
@@ -131,6 +133,18 @@ test("evictions: none under the budget; the oldest first, down to 90 % of it", (
   const out2 = evictions([e("old", 1, 100), e("mid", 2, 100), e("new", 3, 100), e("newest", 4, 200)], 300 * MB);
   expect(out2).toEqual(["old", "mid", "new"]);
   expect(TILE_BUDGET).toBeGreaterThan(100 * MB);
+});
+
+test("the default budget (4 Dec 2026, desktop only): up to 10 GB, within a quarter of the quota, one of the choices", () => {
+  const GB = 2 ** 30;
+  // (a Mac's Chrome: ~60 % of a 1 TB disk)
+  expect(defaultTileBudget(600 * GB)).toBe(10 * GB);
+  expect(defaultTileBudget(20 * GB)).toBe(3 * GB);
+  expect(defaultTileBudget(5 * GB)).toBe(GB);
+  // (unknown, or too small for any: the smallest)
+  expect(defaultTileBudget(undefined)).toBe(GB);
+  expect(defaultTileBudget(2 * GB)).toBe(GB);
+  for (const q of [undefined, 2 * GB, 20 * GB, 600 * GB, 1e15]) expect(TILE_BUDGETS).toContain(defaultTileBudget(q));
 });
 
 test("the shells' caches carry the scope and the build: each worker drops only its own", () => {

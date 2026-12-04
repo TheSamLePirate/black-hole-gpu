@@ -8,7 +8,7 @@ test("sizes and times in words, French and English", () => {
   expect(fmtBytes(182 * 2 ** 20, "fr")).toBe("182 Mo");
   expect(fmtBytes(1.9 * 2 ** 30, "fr")).toBe("1,9 Go");
   expect(fmtBytes(1.9 * 2 ** 30, "en")).toBe("1.9 GB");
-  expect(fmtBytes(BUDGETS[0]!, "en")).toBe("300 MB");
+  expect(BUDGETS.map((b) => fmtBytes(b, "en"))).toEqual(["1.0 GB", "3.0 GB", "10 GB", "30 GB"]);
   expect(fmtDuration(45)).toBe("45 s");
   expect(fmtDuration(185)).toBe("3 min");
   expect(fmtDuration(4210)).toBe("1 h 10");

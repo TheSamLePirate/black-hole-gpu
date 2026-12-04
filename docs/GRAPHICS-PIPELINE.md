@@ -1647,7 +1647,9 @@ comprises, jamais les tuiles) ; le voile d'entrée n'attend que le noyau de la s
 le ciel d'attente + le sol grossier ; la couverture utile arrive en ~8–40 s selon la région et le cache (France, mesures
 T8 ci-dessus).
 
-**Caches du chargement** : cache de tuiles du SW `kerr-tiles-v1` (LRU 300 Mo par défaut, 1 ou 3 Go au choix), zones hors
+**Caches du chargement** : cache de tuiles du SW `kerr-tiles-v1` (LRU ; depuis le 4 déc. 2026 jusqu'à 10 Go par défaut — le plus
+grand de 1, 3, 10 Go dans le quart du quota du site, `defaultTileBudget` —, 1, 3, 10 ou 30 Go au choix ; avant, 300 Mo par défaut ;
+son total tenu au fil des ajouts, l'index relu seulement pour évincer ; effet sur le chargement non mesuré), zones hors
 ligne `kerr-zones-v1` (hors budget, consultées d'abord), grilles IGN compressées `krh1` (≈ 15 %), cache mémoire des tuiles
 (jusqu'à 640 tuiles ≈ 320 Mo de tas JS en veryFar), LRU du worker du décor (96/192 Mio ; depuis `d11f0171` le worker n'est
 plus tué au recentrage — la scène dépassée est abandonnée à sa prochaine phase — et garde aussi les toits planifiés,

@@ -6,7 +6,8 @@
 //     styles, the workers, the WASM) fetched into the build's cache;
 //   · hashed assets (textures, meshes, ephemerides…): cache first, forever — a new build has new names;
 //   · the page, version.json, docs/: network first, the cache when the network fails;
-//   · the relief's and imagery's tiles: cache first under TILE_BUDGET, the least recently served evicted
+//   · the relief's and imagery's tiles: cache first under the player's budget (defaultTileBudget until one is chosen: up to
+//     10 GB), the least recently served evicted
 //     (their index — url, last use, size — in IndexedDB, since the Cache API keeps no dates);
 //   · the station's elements: network first, the cache when offline;
 //   · the offline zones' tiles (I8a): a second cache, kerr-zones-v1, out of the budget — looked in first —, filled by the
@@ -32,7 +33,7 @@ import {
   ownsLegacyShell,
   SHELL_CACHE,
   TILE_CACHE,
-  TILE_BUDGET,
+  defaultTileBudget,
   type TileEntry,
   ZONE_CACHE,
   type ZoneRecord,
@@ -137,12 +138,22 @@ async function indexDelete(urls: string[]) {
   for (const u of urls) st.delete(u);
 }
 
-// ---- the tiles' budget: the player's (Settings › Offline), TILE_BUDGET until one is chosen
+// ---- the tiles' budget: the player's (Settings › Offline), defaultTileBudget until one is chosen (the largest of 1, 3, 10 GB within a
+// quarter of the site's quota)
 let budgetNow: number | null = null;
 async function budget(): Promise<number> {
-  budgetNow ??= (await storeGet<{ k: string; v: number }>(META, "tileBudget"))?.v ?? TILE_BUDGET;
+  if (budgetNow === null) {
+    const chosen = (await storeGet<{ k: string; v: number }>(META, "tileBudget"))?.v;
+    budgetNow = chosen ?? defaultTileBudget((await navigator.storage?.estimate?.().catch(() => undefined))?.quota);
+  }
   return budgetNow;
 }
+/** The tiles' cache's size [bytes], kept as tiles are added (the index read whole only to evict, to list, or once at the start): read at
+ *  each new tile, the whole index — some 150 000 entries at 10 GB — kept the worker busy for nothing. null: not known yet. */
+let tileTotal: number | null = null;
+const tileAdded = (bytes: number) => {
+  if (tileTotal !== null) tileTotal += bytes;
+};
 async function setBudget(bytes: number) {
   budgetNow = Math.max(16 * 1024 * 1024, Math.round(bytes));
   await storePut(META, { k: "tileBudget", v: budgetNow });
@@ -492,6 +503,7 @@ async function stats() {
   const tiles = await indexAll();
   let tileBytes = 0;
   for (const e of tiles) tileBytes += e.size;
+  tileTotal = tileBytes;
   const zoned = await storeAll<ZoneTile>(ZONE_TILES);
   let zoneBytes = 0;
   for (const t of zoned) zoneBytes += t.size;
@@ -532,6 +544,7 @@ async function clearTiles() {
   tileCacheP = null;
   await caches.delete(TILE_CACHE);
   await indexDelete((await indexAll()).map((e) => e.url));
+  tileTotal = 0;
 }
 
 // ---- fetch
@@ -793,7 +806,9 @@ async function tile(request: Request): Promise<Response> {
       // (in flight too: a relief grid kept packed — the budget holds four to six times more of them)
       const keep = await keepable(request.url, body, copy.headers);
       await cache.put(request, keep);
-      await indexPut({ url: request.url, t: Date.now(), size: Number(keep.headers.get("content-length")) || body.byteLength });
+      const size = Number(keep.headers.get("content-length")) || body.byteLength;
+      await indexPut({ url: request.url, t: Date.now(), size });
+      tileAdded(size);
       evicting ??= enforceBudget().finally(() => (evicting = null));
     })();
   }
@@ -844,6 +859,7 @@ async function rangeTile(request: Request, offset: number, length: number): Prom
     void (async () => {
       await cache.put(key, new Response(body.slice(0), { status: 200, headers: { "content-length": String(length) } }));
       await indexPut({ url: key, t: Date.now(), size: length });
+      tileAdded(length);
       evicting ??= enforceBudget().finally(() => (evicting = null));
     })();
   }
@@ -878,10 +894,19 @@ async function listing(request: Request): Promise<Response> {
 }
 
 async function enforceBudget() {
+  const b = await budget();
+  // (under the budget by the running total: nothing read — a tile fetched twice at once counts twice, the next exact read sets it right)
+  if (tileTotal !== null && tileTotal <= b) return;
   const all = await indexAll();
-  const out = evictions(all, await budget());
-  if (!out.length) return;
-  const cache = await caches.open(TILE_CACHE);
-  await Promise.all(out.map((u) => cache.delete(u)));
-  await indexDelete(out);
+  let total = 0;
+  for (const e of all) total += e.size;
+  const out = evictions(all, b);
+  if (out.length) {
+    const cache = await caches.open(TILE_CACHE);
+    await Promise.all(out.map((u) => cache.delete(u)));
+    await indexDelete(out);
+    const gone = new Set(out);
+    for (const e of all) if (gone.has(e.url)) total -= e.size;
+  }
+  tileTotal = total;
 }
