@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { App, E2E, stopServer } from "./lib/app";
+import { reciprocal, SITES } from "../../src/game/sites";
 import { Director } from "./lib/director";
 import { promoDir, promoKernels, promoLabel, promoRender, promoTimeout } from "./lib/promo-settings";
 /** The film's limit, its canvas's pixels counted (a final at ratio 2: 4×). */
@@ -23,12 +24,19 @@ const LIMIT = promoTimeout(7_200_000);
 //   3. to the Moon: the craft's own relativistic voyage (settings.voyageWho « ship »: its crew's clock running τ), played unfilmed (its
 //      chase view swings the craft about: PROBLEMES VOYAGE-VAISSEAU-CHASE);
 //      then 25 km over the Moon's terminator, the chase, about it and beside it;
-//   4. back on the Earth, Edwards at its golden hour: the entry autopilot's glide (`game.glideTo`) played unfilmed down to 700 m over
-//      the field, then the chase, beside it, behind it and a camera beside the runway: the touch, the rollout.
+//   4. back in the Earth's orbit, a real entry (Sam, 4 Dec 2026: « une vraie rentrée atmosphérique du ranger depuis l'orbite :
+//      autopilot alignement vers une piste puis entrée atmosphérique contrôlée par l'autopilot hub jusqu'à la piste, mode réalisateur,
+//      vitesse x1, pas de warp », « de l'orbite jusqu'à l'atterrissage », « atterrissage de jour au Bourget »): the orbit placed so its
+//      pass flies along Le Bourget's runway 07, its site set (the flight computer's LAND page), the hub's ENTRY engaged — the deorbit
+//      planned, its burn, the coast, the guided entry, the glide — the time real throughout, the hub's warp off; filmed from the craft's
+//      own mounts (the burn, the plasma, 45 km, the glide's hand-over), the waits between played unfilmed a 30th of a second a step;
+//   5. Le Bourget on a July afternoon: the approach played unfilmed to 700 m over the ground, then the chase, beside it, about it and
+//      a camera beside the runway: the touch, the rollout.
 // Each second the canvas, the pipeline, the craft's height and state. Done when it left the runway on its axis (under 25 m off it),
-// its gear up, at 30 km by the end of act 1,
-// its voyage arrived, it is down at Edwards on film (sink under 3 m/s), nothing lost, the settings held (`render.drift` empty), the
-// sound as long as the film. Duration: ~15 min (kerr-mini, a test's film); the final render with the data waited for ~1 h.
+// its gear up, at 30 km by the end of act 1, its voyage arrived, the deorbit planned within 2 h and flown at ×1, it is down at Le
+// Bourget on film (sink under 3 m/s), nothing lost, the settings held (`render.drift` empty), the sound as long as the film.
+// Duration: ~30 min (kerr-mini, a test's film; the entry's hour and a half played unfilmed); the final render with the data waited
+// for ~2 h.
 
 const R = promoRender();
 const SIZE = { width: R.width, height: R.height, scale: R.scale };
@@ -40,6 +48,43 @@ const RWY = { name: "Kourou – Cayenne-Félix-Éboué", lat: 4.81378, lon: -52.
 const PHI_C = Math.atan((1 - 1 / 298.257223563) ** 2 * Math.tan((RWY.lat * Math.PI) / 180));
 const INC = (Math.acos(Math.sin((RWY.hdg * Math.PI) / 180) * Math.cos(PHI_C)) * 180) / Math.PI;
 
+/** Le Bourget's runway 07 — the published 25's other end (sites.ts `reciprocal`; its `reverse` flag dropped, so the fair weather's
+ *  end in use is this one, not the 25 back) —: the orbit's pass flies along it, north-east, the entry lands straight in */
+const LFPB = SITES.find((s) => s.name === "Paris – Le Bourget")!;
+const R07 = (({ reverse: _r, ...s }) => s)(reciprocal(LFPB));
+/** the orbit's pass over Le Bourget: 14:40 UTC, 16:40 in Paris, a July afternoon's high Sun — its touch some half an hour on */
+const PASS_MS = Date.parse("2026-07-11T14:40:00Z");
+const RAD = Math.PI / 180;
+/** a geodetic latitude's geocentric one [rad] (WGS84) */
+const geocentric = (lat: number) => Math.atan((1 - 1 / 298.257223563) ** 2 * Math.tan(lat * RAD));
+/** the inclination whose ascending pass over Le Bourget heads along its runway 07 [°] (sin az = cos i / cos φ) */
+const INC_PASS = Math.acos(Math.sin((R07.rwy ?? 0) * RAD) * Math.cos(geocentric(R07.lat))) / RAD;
+/**
+ * Where the craft is put in orbit (400 km over the equatorial sphere, as `game.orbit` counts): a turn and 40° along its orbit before
+ * the pass over Le Bourget — the deorbit's burn some 240° before the site, the planner's (16 turns searched) the next pass in reach,
+ * this one: the turn before it passes 23° east, past its 600 km —; its ground point then, the Earth turned back `ω Δt` (orbitOver
+ * puts it on its ascending side, the side it is on). Its date `PASS_MS − dtS`.
+ */
+const PLACE = (() => {
+  const a = 6_378_137 + 400e3,
+    n = Math.sqrt(398_600.4418e9 / a ** 3);
+  const sI = Math.sin(INC_PASS * RAD),
+    cI = Math.cos(INC_PASS * RAD);
+  const uE = Math.asin(Math.sin(geocentric(R07.lat)) / sI);
+  const arc = 400 * RAD,
+    u0 = uE - arc;
+  const ra = (u: number) => Math.atan2(cI * Math.sin(u), Math.cos(u));
+  const dRA = ra(uE) - ra(u0) + 2 * Math.PI;
+  const dtS = arc / n;
+  // (and 4° further east: from the pass exactly over the runway the entry's guidance handed over 351 km aside and came down 184 km
+  // short; 4° east, flown without a page at ×1 — tests/helpers/flight.ts, its answers let in —, it landed on the 07 0.4 m off its
+  // axis at 0.7 m/s — 4 Dec 2026, PROBLEMES RENTREE-ECART-LATERAL)
+  const lon = (((R07.lon * RAD - dRA + 7.2921159e-5 * dtS) / RAD + 4 + 540) % 360) - 180;
+  const latC = Math.asin(sI * Math.sin(u0));
+  const lat = Math.atan(Math.tan(latC) / (1 - 1 / 298.257223563) ** 2) / RAD;
+  return { lat, lon, dtS };
+})();
+
 /** metres to the right of the runway's axis */
 const offAxis = (lat: number, lon: number) => {
   const h = (RWY.hdg * Math.PI) / 180;
@@ -48,7 +93,7 @@ const offAxis = (lat: number, lon: number) => {
   return -n * Math.sin(h) + e * Math.cos(h);
 };
 
-describe.skipIf(!E2E)("the Ranger — from the Cape's pad to orbit, the Moon, Edwards", () => {
+describe.skipIf(!E2E)("the Ranger — from Kourou's runway to orbit, the Moon, the entry, Le Bourget", () => {
   let app: App;
   beforeAll(async () => {
     app = await App.boot({ width: SIZE.width, height: SIZE.height, hash: "scene=game:artemis", tiles: true });
@@ -60,10 +105,18 @@ describe.skipIf(!E2E)("the Ranger — from the Cape's pad to orbit, the Moon, Ed
   });
 
   test(
-    "the take-off from a runway, the orbit, the Moon, the landing at Edwards",
+    "the take-off from a runway, the orbit, the Moon, the entry from orbit, the landing at Le Bourget",
     async () => {
-      await app.scenario(`Vidéo promo · PV5-6 · le Ranger : décollage de Kourou, orbite, Lune, Edwards, ${promoLabel(R)}`);
-      app.steps(["le Ranger aligné à Kourou", "1 · le décollage", "2 · l'orbite", "3 · la Lune", "4 · Edwards", "le son et le bilan"]);
+      await app.scenario(`Vidéo promo · PV5-6 · le Ranger : décollage de Kourou, orbite, Lune, rentrée, Le Bourget, ${promoLabel(R)}`);
+      app.steps([
+        "le Ranger aligné à Kourou",
+        "1 · le décollage",
+        "2 · l'orbite",
+        "3 · la Lune",
+        "4 · la rentrée",
+        "5 · Le Bourget",
+        "le son et le bilan",
+      ]);
 
       await app.step("le Ranger aligné à Kourou");
       await app.js(
@@ -248,28 +301,144 @@ describe.skipIf(!E2E)("the Ranger — from the Cape's pad to orbit, the Moon, Ed
       await D.roll(11, (t) => check(t, "Moon"));
       await app.stepDone(`voyage ${(n / 30).toFixed(1)} s unfilmed, β ${beta.toFixed(2)}`);
 
-      await app.step("4 · Edwards");
-      // (a cut in time: Edwards at its golden hour, the entry autopilot's glide from 80 km out played unfilmed down to 1.4 km over the sea
-      // — some 700 m over the field)
-      await app.js(`(() => { __bh.game.setDate("2026-07-11T02:25:00Z"); __bh.freeze(true); return 1; })()`);
-      await app.waitProgress(`__bh.relief("earth", 34.905, -117.884) > 100`, "Edwards's relief");
-      const glide = await app.js<{ altKm: number; landed: boolean; fail: string | null }>(`(() => {
-      __bh.freeze(true); __bh.settings.wind = 0; __bh.game.glideTo("Edwards"); __bh.settings.shipMount = "cockpit";
-      const c = __bh.camera;
-      for (let i = 0; i < 30 * 240 && !c.ourLanded && !c.airFlight.failure && __bh.game.status().altKm > 1.4; i++) __bh.step(1 / 30);
-      return { altKm: __bh.game.status().altKm, landed: !!c.ourLanded, fail: c.airFlight.failure ?? null }; })()`);
-      console.log(`  glide: ${JSON.stringify(glide)}`);
-      expect(glide.fail).toBeNull();
+      await app.step("4 · la rentrée");
+      // (a cut: back in the Earth's orbit, 400 km up, a turn and 40° before its pass along Le Bourget's runway 07 — the hub's ENTRY,
+      // its site that runway (the flight computer's LAND page: `entrySite`), then the autopilot alone from the orbit to the touch, the
+      // time real throughout (Sam, 4 Dec 2026: « une vraie rentrée atmosphérique du ranger depuis l'orbite … contrôlée par l'autopilot
+      // hub jusqu'à la piste, mode réalisateur, vitesse x1, pas de warp », « atterrissage de jour au Bourget »): the hub's warp
+      // authority off, ×1; the waits played unfilmed a 30th of a second a step, as the e2e fly it)
+      const place = await app.js<{ fail: string | null }>(`(() => {
+      __bh.game.setDate(${JSON.stringify(new Date(PASS_MS - PLACE.dtS * 1000).toISOString())}); __bh.freeze(true);
+      Object.assign(__bh.settings, { wind: 0, weather: "fair" });
+      __bh.game.orbitOver("earth", ${PLACE.lat.toFixed(5)}, ${PLACE.lon.toFixed(5)}, { altKm: 400, inc: ${INC_PASS.toFixed(3)} });
+      const c = __bh.camera; c.pilot.throttle = 0; c.setWarpAuthority(false); __bh.game.warp(1);
+      c.entrySite = ${JSON.stringify(R07)}; c.pilot.auto = "none"; c.pilot.setAuto("entry");
+      __bh.settings.shipMount = "chase"; __bh.refresh(); __bh.camera.viewReset();
+      return { fail: c.airFlight.failure ?? null }; })()`);
+      console.log(
+        `  in orbit ${PLACE.lat.toFixed(2)}°, ${PLACE.lon.toFixed(2)}° at ${new Date(PASS_MS - PLACE.dtS * 1000).toISOString()}, ${INC_PASS.toFixed(2)}°; the pass over Le Bourget ${(PLACE.dtS / 60).toFixed(1)} min on; ENTRY to ${R07.name} ${R07.rwy?.toFixed(1)}°`,
+      );
+      expect(place.fail).toBeNull();
+      // (the deorbit planned in the planner's worker, between frames: a step a poll until its plan)
+      await app.waitFor(`(__bh.step(1 / 30), __bh.camera.entryRun?.phase !== "plan")`, 60_000);
+      const plan = await app.js<{
+        phase: string;
+        burnIn: number;
+        dv: number;
+        trim: number | null;
+        auto: string;
+        site: string;
+        warp: number;
+      }>(
+        `(() => { const c = __bh.camera, R = c.entryRun, M = 4.925490947e-6 * __bh.settings.massSolar;
+        return { phase: String(R?.phase), burnIn: R ? R.tBurn - __bh.time() * M : NaN, dv: R?.dv ?? NaN, trim: R?.trim ? R.trim.dv : null,
+        auto: String(c.pilot.auto), site: String(R?.site?.name ?? ""), warp: __bh.settings.timeSpeed * M }; })()`,
+      );
+      console.log(`  ● the deorbit planned: ${JSON.stringify(plan)}`);
+      expect(plan.phase).toBe("wait");
+      expect(plan.auto).toBe("entry");
+      expect(plan.burnIn).toBeGreaterThan(0);
+      expect(plan.burnIn).toBeLessThan(2 * 3600);
+      expect(plan.warp).toBeLessThan(1.001);
+      /** played unfilmed, a 30th of a second a step, until `until` holds — the time real (×1), the hub's warp off */
+      const play = async (until: string, maxS: number, what: string) => {
+        let s = 0;
+        for (; s < maxS; s += 120) {
+          // (the entry's guidance asks the planner's worker every 2 s of the fall: its answer let in after each step — one synchronous
+          // loop starved it, run 10: the entry skipped to 88 km and came down 1 400 km on, E2E-VOLS §7)
+          const r = await app.js<{ done: boolean; fail: string | null; phase: string; altKm: number; warp: number }>(`(async () => {
+          const c = __bh.camera, M = 4.925490947e-6 * __bh.settings.massSolar; let done = false;
+          for (let i = 0; i < 30 * 120; i++) {
+            if ((done = !!(${until})) || c.airFlight.failure) break;
+            __bh.step(1 / 30);
+            for (let k = 0; k < 200 && c.entryRun?.pending; k++) await new Promise((r) => setTimeout(r, 0));
+          }
+          return { done, fail: c.airFlight.failure ?? null, phase: String(c.entryRun?.phase ?? c.pilot.auto), altKm: __bh.game.status().altKm, warp: __bh.settings.timeSpeed * M }; })()`);
+          if (s % 600 === 0) console.log(`  … ${what}: ${s} s unfilmed · ${r.phase} · ${r.altKm.toFixed(1)} km · ×${r.warp.toFixed(2)}`);
+          if (r.fail || r.done) {
+            console.log(`  ${what}: ${JSON.stringify(r)} after ${s} s unfilmed`);
+            expect(r.fail).toBeNull();
+            expect(r.warp).toBeLessThan(1.001);
+            return;
+          }
+        }
+        throw new Error(`${what}: not reached in ${maxS} s unfilmed`);
+      };
+      // (the wait to the burn — its trim out of the plane on the way, if any —, then the burn itself filmed: the Ranger turned tail first)
+      await play(
+        `c.entryRun && c.entryRun.phase === "wait" && c.entryRun.tBurn - __bh.time() * M < 10 && !c.entryRun.trim?.firing`,
+        2 * 3600,
+        "to the burn",
+      );
+      await app.settled(60_000);
+      await D.program([
+        { kind: "own", mount: "chase", hold: 3, label: "tail first over the Earth: the burn coming" },
+        { kind: "own", mount: "quarter", hold: 3, label: "the deorbit burn lit" },
+        { kind: "own", mount: "wing", hold: 3, label: "its wingtip: the burn" },
+        { kind: "own", mount: "dorsal", hold: 3, label: "over it: the Earth turning" },
+      ]);
+      await D.roll(12, (t) => check(t, "deorbit"));
+      // (the rest of the burn and the coast down to the air played unfilmed, then the plasma: the shield first, 40° nose up)
+      await play(`__bh.game.status().altKm < 82`, 3600, "to the air");
+      await app.settled(60_000);
+      await D.program([
+        { kind: "own", mount: "chase", hold: 3, label: "into the air: the plasma" },
+        { kind: "own", mount: "belly", hold: 3, label: "under it: the shield glowing" },
+        { kind: "own", mount: "wing", hold: 3, label: "its wingtip: the fire streaming" },
+        { kind: "own", mount: "rear", hold: 3, label: "from its nose, looking back: the trail" },
+      ]);
+      await D.roll(12, (t) => check(t, "plasma"));
+      // (the guided entry played unfilmed to 45 km — its bank turns —, then to its hand-over to the glide, Mach 2.5)
+      await play(`__bh.game.status().altKm < 45`, 3600, "to 45 km");
+      await app.settled(60_000);
+      await D.program([
+        { kind: "own", mount: "quarter", hold: 3, label: "45 km up: banked, the air thickening" },
+        { kind: "own", mount: "dorsal", hold: 3, label: "over it: France below" },
+      ]);
+      await D.roll(6, (t) => check(t, "entry"));
+      await play(`c.entryRun && c.entryRun.phase === "glide"`, 3600, "to the glide");
+      await app.settled(60_000);
+      await D.program([
+        { kind: "own", mount: "chase", hold: 3, label: "the glide: Mach 2.5" },
+        { kind: "own", mount: "wing", hold: 3, label: "its wingtip: Paris ahead" },
+      ]);
+      await D.roll(6, (t) => check(t, "glide"));
+      await app.stepDone(`la désorbitation planifiée (${plan.dv.toFixed(0)} m/s), la rentrée volée, le plané engagé`);
+
+      await app.step("5 · Le Bourget");
+      // (the approach played unfilmed down to some 700 m over the field, the steep glide, then the final filmed: chased, beside, about it,
+      // then the camera on the ground where it will be 12 s on — the touch, the rollout)
+      await app.waitProgress(`__bh.relief("earth", ${R07.lat}, ${R07.lon}) > 20`, "Le Bourget's relief");
+      await play(
+        `(() => { const t = __bh.time(), X = __bh.fleet.pose(__bh.fleet.active, t)?.X; return !!c.ourLanded || (X && __bh.sys.heightOverGround("earth", X, t) < 700); })()`,
+        1800,
+        "to 700 m over the ground",
+      );
+      const glide = await app.js<{ altKm: number; landed: boolean; across: number | null; along: number | null }>(
+        `(() => { const c = __bh.camera, v = c.runwayView(); return { altKm: __bh.game.status().altKm, landed: !!c.ourLanded, across: v?.across ?? null, along: v?.along ?? null }; })()`,
+      );
+      console.log(`  the final: ${JSON.stringify(glide)}`);
       expect(glide.landed).toBe(false);
       await app.settled(60_000);
       await D.program([
         { kind: "chase", back: 42, up: 7, ahead: 300, fov: 52, lag: 0.3, shake: 0.15, hold: 3, label: "the final, chased" },
-        { kind: "track", side: -35, up: 3, along: [-40, 0], frame: 0.4, hold: 3, label: "beside it: the lakebed's runway" },
+        { kind: "track", side: -35, up: 3, along: [-40, 0], frame: 0.4, hold: 3, label: "beside it: Le Bourget's runway" },
         { kind: "chase", back: 34, up: -6, ahead: 300, fov: 54, lag: 0.3, shake: 0.15, hold: 2.5, label: "from under: the gear down" },
         { kind: "orbit", yaw: [30, 10], pitch: [4, 2], dist: [45, 35], fov: 50, hold: 3, label: "behind it: the threshold coming" },
-        { kind: "track", side: 40, up: -4, along: [10, -25], frame: 0.4, hold: 3, label: "its right: the lakebed below" },
+        { kind: "track", side: 40, up: -4, along: [10, -25], frame: 0.4, hold: 3, label: "its right: the suburbs below" },
         { kind: "orbit", yaw: [140, 200], pitch: [12, 6], dist: [50, 40], fov: 50, hold: 3, label: "ahead of it: coming at us" },
-        { kind: "chase", back: 45, up: 10, side: 12, ahead: 300, fov: 50, lag: 0.3, shake: 0.12, hold: 3, label: "behind it: the field" },
+        {
+          kind: "chase",
+          back: 45,
+          up: 10,
+          side: 12,
+          ahead: 300,
+          fov: 50,
+          lag: 0.3,
+          shake: 0.12,
+          hold: 3,
+          label: "behind it: Le Bourget's field",
+        },
         { kind: "track", side: -30, up: 2, along: [-15, 15], frame: 0.42, hold: 3, label: "its left: the gear out" },
         { kind: "orbit", yaw: [300, 250], pitch: [-6, 2], dist: [40, 34], fov: 50, hold: 2.5, label: "about it: the threshold" },
         // (the camera on the ground where it will be 12 s on — the touch some 26 s into the act, run 7: a 4 s lead saw it pass at 87 s
@@ -295,15 +464,23 @@ describe.skipIf(!E2E)("the Ranger — from the Cape's pad to orbit, the Moon, Ed
             touchAt = t;
             console.log(`  ● ${t.toFixed(2)} s · the touch`);
           }
-          await check(t, "Edwards");
+          await check(t, "Le Bourget");
         });
         if (touchAt >= 0 && film - touchAt > 6) break;
       }
       // (down: the game's own status — « landed » while it rolls out —; `camera.ourLanded` only once stopped: run 7, 6 s after its
       // touch at 0.33 m/s, still rolling, was judged not down)
-      const down = await app.js<{ landed: boolean; status: string; rolling: boolean; sink: number | null }>(
-        `(() => { const s = __bh.game.status(); return { landed: s.status === "landed" || !!__bh.camera.ourLanded, status: String(s.status),
-        rolling: !!__bh.camera.rolling, sink: __bh.camera.lastTouch?.sink ?? null }; })()`,
+      const down = await app.js<{
+        landed: boolean;
+        status: string;
+        rolling: boolean;
+        sink: number | null;
+        across: number | null;
+        rwy: string;
+      }>(
+        `(() => { const s = __bh.game.status(), c = __bh.camera; c.runwayCache = null; const v = c.runwayView();
+        return { landed: s.status === "landed" || !!c.ourLanded, status: String(s.status), rolling: !!c.rolling, sink: c.lastTouch?.sink ?? null,
+        across: v?.across ?? null, rwy: String(v?.name ?? "") }; })()`,
       );
       console.log(`  landed: ${JSON.stringify(down)}`);
       await app.stepDone(`posé à ${touchAt.toFixed(1)} s, ${Math.abs(down.sink ?? 0).toFixed(2)} m/s`);
@@ -326,6 +503,7 @@ describe.skipIf(!E2E)("the Ranger — from the Cape's pad to orbit, the Moon, Ed
       expect(touchAt).toBeGreaterThan(0);
       expect(down.landed).toBe(true);
       expect(Math.abs(down.sink ?? 99)).toBeLessThan(3);
+      expect(Math.abs(down.across ?? 99)).toBeLessThan(15);
       expect(out).toBeTruthy();
       await app.stepDone(`${out} · ${(cuts.frames / cuts.fps).toFixed(1)} s`);
     },

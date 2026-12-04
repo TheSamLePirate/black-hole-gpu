@@ -3,6 +3,29 @@
 Problèmes constatés, pas encore réglés. Chaque entrée : la date (UTC), ce qui est mesuré ou observé et sa source, la cause
 connue ou supposée, la piste. Une entrée réglée est barrée avec le commit qui la règle, pas effacée.
 
+## La rentrée depuis l'orbite n'annule pas son écart de côté : le Ranger passe au plané à 200–350 km de l'axe du Bourget et se pose loin de la piste (relevé le 4 décembre 2026, e2e `promo-ranger` runs 10–11, kerr-mini, et vol sans page)
+
+**Référence : `RENTREE-ECART-LATERAL`.** Le Ranger en orbite de 400 km à 52,4°, placé un tour et 40° avant son passage au-dessus
+du Bourget, dans l'axe de la piste 07 ; site posé (`entrySite`, la page ATTERRIR), ENTRY du hub engagé, l'accélération du hub coupée
+(×1). La désorbitation est trouvée et volée comme prévue (104 m/s, la poussée 45 min 11 s plus tard, 3 s de retard ; « 58 W/cm²,
+1,8 g, bouclier 1 806 K »), sans trim hors du plan (`trim: null`), l'orbite jugée à portée (600 km). Mais à la passation (Mach 2,5,
+32 km) le Ranger est **113 km avant le seuil et 351 km sur le côté** (`entryLog.summary().handover` : `along` −113 638 m, `across`
+351 637 m), au-dessus de l'Allier (45,66° N, 2,77° E) ; le plané finit sans énergie à 184 km au sud du Bourget, à 4 km d'altitude
+et 110 m/s. Sur kerr-mini (run 11, job 20261204-023848-promo-ranger-11, joué par tranches synchrones de 120 s : le guidage en partie affamé, voir la leçon plus bas) il est tombé à 18 m/s à 831 m d'une piste lue « LFGH 12 », pas au Bourget.
+Le décalage de l'orbite (sa longitude au placement) change l'écart latéral à la passation sans suite régulière : −16° → 106 km,
+−8° → 203 km, −4° → 269 km, 0° → 351 km, +2° → −146 km (encore en l'air 9,7 km avant le seuil au bout de 2 h), **+4° → −78 km, posé
+sur la 07 à 0,4 m de l'axe, 0,7 m/s** — rien de proportionnel aux ~75 km par degré que la géométrie déplace : **l'écart vient du
+guidage, pas seulement du passage**. Le film garde +4° (contournement, mesuré sans page) en attendant le correctif. Mesuré sans page avec `tests/helpers/flight.ts`
+(`flyShip` à 1/30 s, la réponse du guidage attendue à chaque image : la désorbitation identique à celle de kerr-mini, 104 m/s 45 min 11 s plus tard).
+**Cause non établie** : le guidage d'inclinaison (`src/entry.ts` `EntryGuidance`, côté puis inversions au-delà de la bande morte)
+règle la portée mais laisse la dérive latérale ; ou le plan de désorbitation (`planner` `deorbit`, sa portée de 600 km) compte une
+manœuvrabilité latérale que le vol n'obtient pas. Piste : rejouer sans page avec le journal d'entrée (`entryLog`) — le côté choisi,
+les inversions, l'écart latéral au fil de la chute —, puis la même rentrée vers Edwards et Kennedy depuis une orbite quelconque
+(le banc `tests/entry-glide.test.ts` ne couvre que la passation et le plané).
+**Leçon de test** (E2E-VOLS §7) : un e2e qui joue une rentrée dans une seule boucle `__bh.step` synchrone affame le guidage — ses
+réponses viennent d'un worker, entre deux images — : sans elles (run 10, vol sans page sans attente), la rentrée rebondit à 88 km,
+passe à 300 km du Bourget à Mach 13 et finit 1 400 km plus loin. Jouer une rentrée par petits pas, la réponse du guidage attendue.
+
 ## Le voyage du vaisseau vu de sa poursuite : le Ranger se balance dans l'image et en sort (relevé le 4 décembre 2026, e2e `promo-ranger` run 7, kerr-mini)
 
 **Référence : `VOYAGE-VAISSEAU-CHASE`.** Le Ranger en orbite de 400 km, `settings.voyageWho = "ship"`, `shipMount = "chase"`,
