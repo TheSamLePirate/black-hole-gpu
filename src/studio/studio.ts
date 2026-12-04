@@ -6,6 +6,7 @@
 // The canvas is rendered at the film's size × its ratio while the Studio runs (main.ts's resize: `frame`), the view and the HUD
 // letterboxed to the film's shape so the HUD's symbols meet the world they mark.
 
+import { levelOf, type TimedCall } from "../audio/film-sound";
 import type { Renderer } from "../renderer";
 import type { Settings } from "../settings";
 import { VideoWriter, type VideoFormat } from "../video";
@@ -26,6 +27,9 @@ export interface StudioDeps {
   inCockpit: () => boolean;
   /** the view's pose of the last image drawn (its numbers), kept in each frame's log */
   sample?: () => Record<string, number> | null;
+  /** the film's sound (RV4): the taped calls played back offline, `seconds` long — the engines, the wind, the game's events; none of
+   *  the beeps, voices, music (audio/film-sound.ts) */
+  renderSound?: (calls: TimedCall[], seconds: number, preroll: number) => Promise<AudioBuffer>;
 }
 
 export interface StudioJob {
@@ -52,7 +56,21 @@ export interface StudioJob {
   keep?: number[];
   /** a recording filmed (RV7): its length [s] (the frames: its length × fps unless given) and its state set at a time [s] — in place
    *  of the flight stepped from now */
-  source?: { seconds: number; apply(t: number): void };
+  source?: { seconds: number; apply(t: number): void; sound?: TimedCall[] | null };
+  /** the game's sound in the film (RV4, default true): a recording's, else the one taped as the film is stepped; MP4 only */
+  sound?: boolean;
+}
+
+/** A film's sound as written: its length [s], its level [dBFS], the calls played, the encoder's first packet [µs], its codec. */
+export interface StudioSound {
+  seconds: number;
+  peakDb: number;
+  rmsDb: number;
+  calls: number;
+  firstUs: number | null;
+  codec: string;
+  bitrate: number;
+  renderMs: number;
 }
 
 /** A film's progress: the frames done, of how many, the time spent and left [s], what the frame under way waits for. */
@@ -101,9 +119,14 @@ export interface StudioResult {
   stopped: boolean;
   error: string | null;
   wallS: number;
+  /** its sound, null when none (why: `soundError`) */
+  sound: StudioSound | null;
+  soundError: string | null;
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+/** the sound engine run before the film's first instant, then cut [s] (its gains settled: no fade-in the game never had) */
+const SOUND_PREROLL_S = 1;
 
 export class Studio {
   private run: { stop: boolean; i: number; n: number; started: number } | null = null;
@@ -193,6 +216,32 @@ export class Studio {
     return out;
   }
 
+  /** The film's sound rendered and written (RV4): a failure told in `soundError`, the picture kept. */
+  private async sound(writer: VideoWriter, o: StudioJob, seconds: number, res: StudioResult) {
+    try {
+      if (!this.d.renderSound) throw new Error("no sound renderer");
+      const calls = o.source ? (o.source.sound ?? null) : this.d.clock.taped();
+      if (!calls?.length) throw new Error(o.source ? "the recording has no sound taped" : "no sound taped");
+      this.tell("sound");
+      const t0 = performance.now();
+      const buf = await this.d.renderSound(calls, seconds, SOUND_PREROLL_S);
+      const renderMs = performance.now() - t0;
+      const w = await writer.addSound(buf);
+      const chans = [...Array(buf.numberOfChannels)].map((_, c) => buf.getChannelData(c));
+      res.sound = {
+        ...levelOf(chans),
+        seconds: w.seconds,
+        calls: calls.length,
+        firstUs: w.firstUs,
+        codec: w.codec,
+        bitrate: w.bitrate,
+        renderMs,
+      };
+    } catch (e) {
+      res.soundError = (e as Error).message;
+    }
+  }
+
   /** A film: `frames` steps of 1/fps s from the scene as it is now, each frame complete or told, encoded to H.264 (else VP9). */
   async render(o: StudioJob): Promise<StudioResult> {
     if (this.run) throw new Error("studio: a film is rendering");
@@ -220,7 +269,10 @@ export class Studio {
       stopped: false,
       error: null,
       wallS: 0,
+      sound: null,
+      soundError: null,
     };
+    const withSound = o.sound !== false && o.encode !== false;
     let writer: VideoWriter | null = null;
     const r = this.d.renderer;
     // (the sky chart's words are the interface's: not in the film)
@@ -234,7 +286,8 @@ export class Studio {
         res.format = writer.format;
       }
       this.d.frame({ width, height, ratio });
-      this.d.clock.start({ fps, shutter: o.shutter ?? 0.5 });
+      // (the sound taped as the film is stepped — a recording brings its own)
+      this.d.clock.start({ fps, shutter: o.shutter ?? 0.5, audio: withSound && !o.source });
       // (the canvas at its new size: one frame drawn over the scene as it stands before the first step)
       await this.drawn(this.d.clock.converge(1), 5000);
       for (let i = 0; i < n && !run.stop; i++) {
@@ -259,7 +312,10 @@ export class Studio {
         o.onFrame?.(i, n, f);
       }
       res.stopped = run.stop;
-      if (writer && !run.stop) res.blob = await writer.finish();
+      if (writer && !run.stop) {
+        if (withSound) await this.sound(writer, o, n / fps, res);
+        res.blob = await writer.finish();
+      }
     } catch (e) {
       res.error = (e as Error).message;
     } finally {

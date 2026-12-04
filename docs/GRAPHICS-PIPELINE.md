@@ -99,6 +99,9 @@ sont pas comptés : ils bloquent la soumission et n'arrivent jamais en retard. N
 vol (champs `ship*`, `combatOthers`, `seaWakes`, `shake`, `combatGlares`, `eotsHeat`, `shipFocus`, horloge de l'eau, exposition) ;
 filmés, ces champs sont posés par la source du Studio à chaque image et `sim.applyRender` n'est pas appelé (`recs.play`). Aucune passe,
 aucune ressource GPU ajoutées ; les traînées rejouées par `game/trail-replay.ts` (code commun avec le replay S3).
+**Le son des films (RV4, 4 déc.)** : hors GPU. Les appels au moteur sonore gardés avec chaque image (enregistrement) ou chaque pas
+(film à partir de maintenant), rejoués après les images sur un `OfflineAudioContext`, encodés AAC par `AudioEncoder` et écrits comme
+seconde piste du MP4 (`src/video.ts`). Le rendu du son se fait après la dernière image : il n'ajoute rien au temps par image.
 
 **Constat RV0** (ce Mac, M1 Max, 4 décembre 2026, `13dd200b` + RV1 non commité, e2e `studio-rv0`, 1600×900, pixel ratio 1) : le
 rendu hors ligne du joueur (traceur seul, sans passe raster) donne **une image noire sauf l'appareil au ras de la mer à Toulon**
@@ -1879,7 +1882,7 @@ Paris jusqu'à `earthSettled` » chronométré par étape.
 
 <!-- pipeline-inventory:begin (bun scripts/pipeline-inventory.ts --write) -->
 
-_Généré le 2026-12-04T16:32:25Z sur `8fa47d9b` (arbre de travail). Ne pas éditer à la main : relancer l'outil._
+_Généré le 2026-12-04T17:26:05Z sur `184ba880` (arbre de travail). Ne pas éditer à la main : relancer l'outil._
 
 **136 sites de création de pipeline** (92 rendu, 44 calcul, dont 71 asynchrones) et 48 `createShaderModule` dans 34 fichiers ; **49 programmes WGSL** (17 fichiers .wgsl, 32 chaînes dans le TypeScript) ; **67 libellés de passes** du profileur GPU (+ 11 sites à libellé dynamique).
 

@@ -7,6 +7,7 @@
 // falls between two recorded ones: the poses interpolated, the rest the earlier frame's.
 // Pure: no DOM, no renderer (main.ts captures and applies; studio/recording-store.ts keeps them).
 
+import type { TapeRec } from "../audio/film-sound";
 import type { ContrailSnap, ContrailStep } from "../contrails";
 import type { Settings } from "../settings";
 
@@ -35,6 +36,9 @@ export interface Recording<R = unknown, I = unknown> {
   craft: string | null;
   place: string;
   frames: RecFrame<R, I>[];
+  /** the game's sound as its calls into the sound engine, each with the frame it belongs to (RV4: audio/film-sound.ts's tape —
+   *  the engines, the wind, the game's events; not the beeps, voices, music); absent in a recording made before it */
+  sound?: TapeRec[];
 }
 
 /** Ten minutes at most (a recording is for a film, not a flight's log). */

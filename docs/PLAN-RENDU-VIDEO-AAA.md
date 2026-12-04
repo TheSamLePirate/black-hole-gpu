@@ -2,7 +2,8 @@
 
 **Écrit le 4 décembre 2026 (15:10 UTC), à la demande de Sam. État (4 déc., 15:45 UTC) : RV0 fait (constat vu à l'écran, §3) ; RV1
 implémenté en partie (compilations et remplaçants comptés, données déplacées ; modèles, KTX2 et météo à faire ; témoins navigateur passés le 4 déc.) ;
-RV2 fait (le Studio, 4 déc. 16:00 UTC) ; RV7 fait en premier palier (● → Rendu › un enregistrement, 4 déc. 16:45 UTC, D6).**
+RV2 fait (le Studio, 4 déc. 16:00 UTC) ; RV7 fait en premier palier (● → Rendu › un enregistrement, 4 déc. 16:45 UTC, D6) ;
+RV4 fait pour le son (4 déc. 17:30 UTC) — le fichier écrit au fil de l'eau et les débits par palier restent à faire.**
 **Mode : normal** (décision de Sam, 4 déc. 2026). **Machine visée : ce Mac (M1 Max).**
 
 Références : [stratégie](ANALYSE-STRATEGIE-RENDU-2026-11-03.md) §7 (architecture), §8 (performance), §19 (expérience complète) ;
@@ -227,6 +228,24 @@ au cockpit, absente de l'écran capturé avant (**expliquée en RV7** : l'avant 
 - Le son : `FilmTape` rejoué hors temps réel, encodé en AAC par `AudioEncoder` (vérifié ici), multiplexé dans le MP4. Son
   contenu par défaut (§0) confirmé avec Sam sur un premier film.
 - Option : une suite PNG dans un dossier (`showDirectoryPicker`), pour un montage ailleurs.
+
+**Fait le 4 déc. (le son).** Les films du Studio ont le son du jeu, en AAC-LC 48 kHz stéréo 192 kb/s, seconde piste du MP4 :
+- **Ce qu'on entend** : le contenu par défaut du §0 tel que les films promo l'ont (PV3) — moteurs, vent, cellule, les autres appareils,
+  les événements du jeu (bang, transsonique, explosion) ; sans bips, voix, radio, alarmes, musique ni clics. Case « Le son du jeu »
+  dans Rendu › Vidéo, cochée par défaut. **À confirmer avec Sam sur ce premier film** (la radio et la musique en option ne sont pas faites).
+- **Comment** : un enregistrement garde, à chaque passe de la boucle, les appels au moteur sonore dans l'image qu'il garde ensuite
+  (`FilmTape.openAt`, `Recording.sound`, stocké à part dans IndexedDB) ; le film de [début, fin] les rejoue à leurs instants
+  (`recordingCalls` : l'état des moteurs avant la coupe posé à 0). Un film « à partir de maintenant » prend la bande de l'horloge du
+  film. Le son est rendu après les images sur un moteur hors ligne (`renderCalls`), encodé par `AudioEncoder`, écrit par `Mp4Writer`
+  (trak `mp4a`/`esds`, fragments d'~1 s entrelacés avec l'image).
+- **Deux défauts trouvés et corrigés par la mesure** (e2e `studio-rv4`, ce Mac) : (1) un fondu d'entrée de 0,6 s (−53 → −27 dBFS),
+  le moteur hors ligne partant du silence — corrigé par 1 s de pré-écoute coupée (première fenêtre à −1,1 dB de la suite) ;
+  (2) le son en retard de 44 ms, l'amorce de l'encodeur AAC (2 112 échantillons) — corrigé par une liste d'édition (`elst`) ; le
+  témoin (`__bh.studio.syncProbe` : bips à 1,000 et 2,050 s, images blanches à 1 et 2 s) lit 0,0 ms et +50,0 ms au décodage ffmpeg.
+- **Non vérifié** : la lecture de l'`elst` par le lecteur de Chrome et par QuickTime (ffmpeg seul) ; un film long (mémoire) ; le son
+  d'un enregistrement relu après un rechargement ; le WebM (sans son : son écrivain n'a qu'une piste). Le moteur hors ligne rejoue
+  l'état des appels, pas les aléas du moteur vivant (bruit, phases) : même mélange, pas le même échantillon.
+- **Reste de RV4** : l'écriture au fil de l'eau (`showSaveFilePicker`), les débits par palier (RV5), la suite PNG.
 
 ### RV5 — Les paliers et les réglages
 

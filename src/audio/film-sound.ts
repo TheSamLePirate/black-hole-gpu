@@ -71,6 +71,14 @@ export class FilmTape {
     this.armed = false;
   }
 
+  /** A recording's pass (studio/rec-session.ts, PLAN-RENDU-VIDEO-AAA RV4): every pass tapes, into the frame the recording keeps next —
+   *  a pass whose frame is not drawn tapes into the next one drawn (its events kept, its continuous calls the last). */
+  openAt(f: number) {
+    this.open = f;
+    this.armed = false;
+    this.taken = Math.max(this.taken, f + 1);
+  }
+
   /** A radio line said now: kept with the frame taped now, else the next one captured. */
   voice(v: Omit<TapeVoice, "f">) {
     this.voices.push({ f: this.open >= 0 ? this.open : this.taken, ...v });
@@ -165,25 +173,73 @@ export function tapeStops(frames: number[], fps: number, sampleRate: number): Ma
   return out;
 }
 
-/** The film's sound: the tape played back on a fresh engine in an OfflineAudioContext, `frames` frames long at `fps`. */
-export async function renderTape(
-  tape: FilmTape,
-  o: { fps: number; frames: number; mix: FilmMix; sampleRate?: number; make: (ctx: BaseAudioContext) => SoundEngine },
+/** A taped call at its time in the film [s]. */
+export interface TimedCall {
+  t: number;
+  r: TapeRec;
+}
+
+/** A film's tape as timed calls: frame f at f / fps. */
+export function tapeCalls(tape: FilmTape, fps: number): TimedCall[] {
+  return tape.recs.map((r) => ({ t: r.f / fps, r }));
+}
+
+/** A recording's sound cut for a film of [from, to] of it (PLAN-RENDU-VIDEO-AAA RV4): each call at its frame's time less `from`; before
+ *  `from`, only the last of each continuous call, at 0 — the engines already running as the film begins, the events past left out.
+ *  `frameT(f)`: the recording's clock at its frame f [s]. */
+export function recordingCalls(recs: readonly TapeRec[], frameT: (f: number) => number, from: number, to: number): TimedCall[] {
+  const before = new Map<TapeMethod, TapeRec>();
+  const out: TimedCall[] = [];
+  for (const r of recs) {
+    const t = frameT(r.f);
+    if (t < from) {
+      if (CONTINUOUS.has(r.m)) before.set(r.m, r);
+    } else if (t <= to) out.push({ t: t - from, r });
+  }
+  // (the state before the cut first, in the order the engine first took them)
+  const head = [...before.values()].sort((a, b) => a.f - b.f).map((r) => ({ t: 0, r }));
+  return [...head, ...out];
+}
+
+/** Timed calls played back on a fresh engine in an OfflineAudioContext, `seconds` long: each at its time, on the render's quantum
+ *  (128 samples: two stops within one would throw), the calls sharing a quantum taken at one stop in their order. `preroll` [s]: the
+ *  engine run that long on the calls at 0 before the film's first instant, then cut — a fresh engine's gains rise from silence over
+ *  ~0.6 s (its smoothing), a fade-in the game never had (RV4, measured on studio-rv4's films: −53 dBFS → −27 over 0.6 s). */
+export async function renderCalls(
+  calls: readonly TimedCall[],
+  o: { seconds: number; mix: FilmMix; sampleRate?: number; preroll?: number; make: (ctx: BaseAudioContext) => SoundEngine },
 ): Promise<AudioBuffer> {
   const sampleRate = o.sampleRate ?? 48000;
-  const length = Math.max(1, Math.ceil((o.frames / o.fps) * sampleRate));
+  const q = 128 / sampleRate;
+  // (whole quanta: the cut falls on a sample)
+  const pre = Math.round((o.preroll ?? 0) / q) * q;
+  if (pre > 0) {
+    const shifted = calls.map((c) => (c.t <= 0 ? c : { t: c.t + pre, r: c.r }));
+    const all = await renderCalls(shifted, { ...o, seconds: o.seconds + pre, preroll: 0 });
+    const skip = Math.round(pre * sampleRate);
+    const length = Math.max(1, Math.ceil(o.seconds * sampleRate));
+    const out = new AudioBuffer({ length, numberOfChannels: all.numberOfChannels, sampleRate });
+    for (let c = 0; c < all.numberOfChannels; c++) out.copyToChannel(all.getChannelData(c).subarray(skip, skip + length), c);
+    return out;
+  }
+  const length = Math.max(1, Math.ceil(o.seconds * sampleRate));
   const ctx = new OfflineAudioContext({ numberOfChannels: 2, length, sampleRate });
   const e = o.make(ctx);
   e.setMix({ master: o.mix.master, engines: o.mix.engines, ambience: o.mix.ambience, beeps: 0, ui: 0, voice: 0, music: 0 }, true);
   await e.ready();
-  const byFrame = tape.frames();
-  const stops = tapeStops([...byFrame.keys()], o.fps, sampleRate);
-  for (const [t, fs] of stops) {
+  const stops = new Map<number, TapeRec[]>();
+  for (const c of [...calls].sort((a, b) => a.t - b.t)) {
+    const t = Math.round(c.t / q) * q;
+    const l = stops.get(t);
+    if (l) l.push(c.r);
+    else stops.set(t, [c.r]);
+  }
+  for (const [t, rs] of stops) {
     const play = () => {
-      for (const f of fs) for (const r of byFrame.get(f)!) replay(e, r);
+      for (const r of rs) replay(e, r);
     };
     if (t <= 0) play();
-    else
+    else if (t < o.seconds)
       void ctx.suspend(t).then(() => {
         play();
         void ctx.resume();
@@ -192,6 +248,14 @@ export async function renderTape(
   const out = await ctx.startRendering();
   e.dispose();
   return out;
+}
+
+/** The film's sound: the tape played back on a fresh engine in an OfflineAudioContext, `frames` frames long at `fps`. */
+export function renderTape(
+  tape: FilmTape,
+  o: { fps: number; frames: number; mix: FilmMix; sampleRate?: number; make: (ctx: BaseAudioContext) => SoundEngine },
+): Promise<AudioBuffer> {
+  return renderCalls(tapeCalls(tape, o.fps), { seconds: o.frames / o.fps, mix: o.mix, sampleRate: o.sampleRate, make: o.make });
 }
 
 /** An audio buffer as a 16-bit PCM WAV file (its channels interleaved, clipped to ±1). */

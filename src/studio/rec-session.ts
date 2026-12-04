@@ -6,6 +6,8 @@
 // about its craft (`play.focus`), the trails played again (game/trail-replay.ts).
 // What is not kept is not played (D1): the inventory is the plan's (§3 RV7).
 
+import { sound } from "../audio/engine";
+import { FilmTape, recordingCalls } from "../audio/film-sound";
 import type { CameraController } from "../controls";
 import { POSE_KEYS } from "../controller/util";
 import type { FlightInfo } from "../controller/telemetry";
@@ -112,16 +114,34 @@ export class RecSession {
     focus: Renderer["shipFocus"];
     at: { t: number; i: number; u: number; distance: number; inclination: number; azimuth: number };
   } | null = null;
+  /** the game's sound while recording (RV4): its calls into the sound engine, each with the frame it belongs to */
+  private tape: FilmTape | null = null;
   constructor(private d: RecDeps) {}
 
   start() {
     this.recorder.start({ craft: this.d.craft(), place: this.d.place() });
+    // (the engine tapes into one tape at a time: a film's, when one is made, keeps it)
+    this.tape = new FilmTape();
+    if (!sound.tape) sound.tape = this.tape;
+  }
+
+  /** The loop's pass begins (main.ts, after the films' `sound.tape.pass()`): while recording, its sound taped into the frame kept next. */
+  pass() {
+    if (this.recorder.active && this.tape && sound.tape === this.tape) this.tape.openAt(this.recorder.count);
   }
 
   /** Ended and kept; the recording (null when too short), and whether the store took it. */
   async stop(name?: string): Promise<{ rec: Recording<RecRender, RecInfo> | null; saved: boolean; error?: string }> {
+    const tape = this.tape;
+    this.tape = null;
+    if (tape && sound.tape === tape) sound.tape = null;
     const rec = this.recorder.stop(name);
     if (!rec) return { rec: null, saved: false };
+    // (the calls past the last frame kept: with it)
+    if (tape?.recs.length) {
+      const last = rec.frames.length - 1;
+      rec.sound = tape.recs.map((r) => (r.f > last ? { ...r, f: last } : r));
+    }
     this.last = rec;
     try {
       await recordingStore.save(rec as Recording);
@@ -230,9 +250,12 @@ export class RecSession {
         at: { t: t0 + t, i, u, distance: s.distance as number, inclination: s.inclination as number, azimuth: s.azimuth as number },
       };
     };
+    const last = rec.frames.length - 1;
     return {
       seconds: t1 - t0,
       apply,
+      /** its sound for the film (RV4): the calls of [t0, t1], at their frames' times less t0 */
+      sound: rec.sound ? recordingCalls(rec.sound, (f) => rec.frames[Math.min(f, last)]!.t, t0, t1) : null,
       /** its craft flown (the settings of its first frame), waited for (capped): why not, or null */
       begin: async (): Promise<string | null> => {
         const first = rec.frames[0]!.set as Record<string, unknown>;

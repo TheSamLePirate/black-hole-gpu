@@ -4,7 +4,7 @@
 
 import type { Recording } from "./recording";
 
-export type RecordingInfo = Omit<Recording, "frames"> & { frames: number };
+export type RecordingInfo = Omit<Recording, "frames" | "sound"> & { frames: number };
 
 /** A frame as the store can keep it: its functions left out, at any depth (the trails' carrying, a sampler) — typed arrays kept. */
 function storable(v: unknown): unknown {
@@ -54,8 +54,11 @@ export const recordingStore = {
     try {
       const tx = db.transaction([META, FRAMES], "readwrite");
       const { frames, ...meta } = rec;
-      tx.objectStore(META).put({ ...meta, frames: frames.length } satisfies RecordingInfo);
+      const { sound, ...head } = meta;
+      tx.objectStore(META).put({ ...head, frames: frames.length } satisfies RecordingInfo);
       tx.objectStore(FRAMES).put(frames.map(storable), rec.id);
+      // (its sound apart — RV4 —: the list reads none of it)
+      if (sound) tx.objectStore(FRAMES).put(storable(sound), `${rec.id}:sound`);
       await done(tx);
     } finally {
       db.close();
@@ -77,7 +80,8 @@ export const recordingStore = {
       const tx = db.transaction([META, FRAMES]);
       const meta = await req(tx.objectStore(META).get(id) as IDBRequest<RecordingInfo | undefined>);
       const frames = await req(tx.objectStore(FRAMES).get(id) as IDBRequest<Recording["frames"] | undefined>);
-      return meta && frames ? { ...meta, frames } : null;
+      const sound = await req(tx.objectStore(FRAMES).get(`${id}:sound`) as IDBRequest<Recording["sound"] | undefined>);
+      return meta && frames ? { ...meta, frames, ...(sound ? { sound } : {}) } : null;
     } finally {
       db.close();
     }
@@ -100,6 +104,7 @@ export const recordingStore = {
       const tx = db.transaction([META, FRAMES], "readwrite");
       tx.objectStore(META).delete(id);
       tx.objectStore(FRAMES).delete(id);
+      tx.objectStore(FRAMES).delete(`${id}:sound`);
       await done(tx);
     } finally {
       db.close();

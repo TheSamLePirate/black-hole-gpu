@@ -219,6 +219,9 @@ export default {
   "After the video, the scene returns to where it was (else it goes on from the video's end)":
     "Après la vidéo, la scène revient où elle était (sinon elle reprend à la fin de la vidéo)",
   "Return to the start afterwards": "Revenir au début ensuite",
+  "The game's sound": "Le son du jeu",
+  "The engines, the wind and the game's events, as heard in the game — without the interface's beeps, the voices and the music (MP4)":
+    "Les moteurs, le vent et les événements du jeu, tels qu'entendus en jeu — sans les bips de l'interface, les voix ni la musique (MP4)",
   "640×360, 4 samples: the shot and its timing in seconds, before the final render":
     "640×360, 4 échantillons : le plan et son rythme en quelques secondes, avant le rendu final",
   Draft: "Brouillon",

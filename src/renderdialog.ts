@@ -3,7 +3,7 @@ import type { OfflineOptions, OfflineStatus, Renderer } from "./renderer";
 import type { Settings } from "./settings";
 import type { Simulation } from "./sim";
 import type { RecordingInfo } from "./studio/recording-store";
-import type { Studio } from "./studio/studio";
+import type { Studio, StudioSound } from "./studio/studio";
 import type { Take, TakeState } from "./take";
 import { fmtFactor, fmtWarp, realTimeSpeed, warpLadder } from "./clock";
 import { VIDEO_EXT, VideoWriter, type VideoFormat } from "./video";
@@ -155,6 +155,8 @@ export interface VideoJob {
   format?: VideoFormat;
   /** the scene put back where it was after */
   restore?: boolean;
+  /** the game's sound in the film (default true): the engines, the wind, the game's events — no beeps, voices, music (RV4; MP4 only) */
+  sound?: boolean;
   /** a recording's (shot "recording"): its id, from and to [s] of it */
   recording?: string;
   from?: number;
@@ -175,6 +177,9 @@ export interface VideoDone {
   fps: number;
   frames: number;
   seconds: number;
+  /** its sound as written (null: none — why in `soundError`) */
+  sound?: StudioSound | null;
+  soundError?: string | null;
 }
 
 /** The video rendering now (null: none). */
@@ -250,6 +255,7 @@ function mountPanel(): HTMLElement {
             ${L(t("Shutter"), '<select id="v-shutter"></select>', t("Motion blur of the flow: exposure as a fraction of the frame interval"))}
           </div>
           ${L(t("Format"), '<select id="v-format"></select>', t("MP4 (H.264) plays everywhere; WebM (VP9) is open — the other one when this browser cannot encode it"))}
+          <label class="check" title="${esc(t("The engines, the wind and the game's events, as heard in the game — without the interface's beeps, the voices and the music (MP4)"))}"><input id="v-sound" type="checkbox" checked data-testid="video-sound" /> ${esc(t("The game's sound"))}</label>
           <label class="check" title="${esc(t("After the video, the scene returns to where it was (else it goes on from the video's end)"))}"><input id="v-restore" type="checkbox" checked /> ${esc(t("Return to the start afterwards"))}</label>
           <div id="v-note" class="note"></div>
         </div>
@@ -297,6 +303,7 @@ export function setupRenderDialog(d: DialogDeps) {
   const vFps = $<HTMLSelectElement>("v-fps");
   const vRate = $<HTMLSelectElement>("v-rate");
   const vRestore = $<HTMLInputElement>("v-restore");
+  const vSound = $<HTMLInputElement>("v-sound");
   const vNote = $<HTMLElement>("v-note");
   const vShutter = $<HTMLSelectElement>("v-shutter");
   const vFormat = $<HTMLSelectElement>("v-format");
@@ -596,6 +603,7 @@ export function setupRenderDialog(d: DialogDeps) {
     draft,
     format: vFormat.value as VideoFormat,
     restore: vRestore.checked,
+    sound: vSound.checked,
     ...(vSource.value === "recording" ? { recording: vRec.value, from: Number(vFrom.value) || 0, to: Number(vTo.value) || undefined } : {}),
   });
   vStart.onclick = () => {
@@ -668,6 +676,7 @@ export function setupRenderDialog(d: DialogDeps) {
     const writer = new VideoWriter(cfg, fps);
     run.format = writer.format;
     let studioBlob: Blob | null = null;
+    let studioSound: { sound: StudioSound | null; soundError: string | null } | null = null;
     const s = d.settings;
     const cam = d.camera;
     const sim = d.sim;
@@ -714,6 +723,7 @@ export function setupRenderDialog(d: DialogDeps) {
             waitCapS: draft ? 3 : 30,
             format: job.format,
             source: recSrc,
+            sound: job.sound !== false,
             onFrame: (i, total, f) => {
               label(i + 1 < total ? i + 1 : i);
               bar.style.width = `${(((i + 1) / total) * 100).toFixed(2)}%`;
@@ -724,6 +734,7 @@ export function setupRenderDialog(d: DialogDeps) {
           if (res.error) throw new Error(res.error);
           if (res.stopped) run.stop = true;
           if (!run.stop && res.blob) studioBlob = res.blob;
+          studioSound = { sound: res.sound, soundError: res.soundError };
           run.format = res.format;
         } finally {
           recSrc.end();
@@ -768,6 +779,7 @@ export function setupRenderDialog(d: DialogDeps) {
             shutter: draft ? 0 : shutter,
             waitCapS: draft ? 3 : 30,
             format: job.format,
+            sound: job.sound !== false,
             onFrame: (i, total, f) => {
               label(i + 1 < total ? i + 1 : i);
               bar.style.width = `${(((i + 1) / total) * 100).toFixed(2)}%`;
@@ -778,6 +790,7 @@ export function setupRenderDialog(d: DialogDeps) {
           if (res.error) throw new Error(res.error);
           if (res.stopped) run.stop = true;
           if (!run.stop && res.blob) studioBlob = res.blob;
+          studioSound = { sound: res.sound, soundError: res.soundError };
           run.format = res.format;
         }
         let clock = 0;
@@ -809,6 +822,7 @@ export function setupRenderDialog(d: DialogDeps) {
           fps,
           frames: n,
           seconds,
+          ...(studioSound ?? {}),
         };
         if (d.onVideo) d.onVideo(done);
         else d.download(blob, done.name);

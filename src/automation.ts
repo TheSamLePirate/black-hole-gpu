@@ -299,6 +299,8 @@ export function installBh(c: BhContext) {
     stopped: r.stopped,
     error: r.error,
     wallS: Math.round(r.wallS * 10) / 10,
+    sound: r.sound,
+    soundError: r.soundError,
     kept: [...r.kept.keys()],
     summary: studioSummary(r.log),
     log: r.log,
@@ -1124,6 +1126,34 @@ export function installBh(c: BhContext) {
         stop: () => c.studio.stop(),
         videoPart: (offset: number, length = 4 << 20) =>
           studioBytes ? b64(studioBytes.subarray(offset, Math.min(studioBytes.length, offset + length))) : "",
+        /** The sound's sync witness (RV4): a 3 s film of 320×180 at 24 i/s through the Studio's writer — black, white at frames 24 and
+         *  48 — with 10 ms beeps of 1 kHz at `beeps` [s] (default 1 and 2.05: one on its white frame, one 50 ms late — the witness
+         *  that the measure sees an offset); its bytes by `videoPart`, what the writer said. */
+        syncProbe: async (beeps: number[] = [1, 2.05]) => {
+          const fps = 24;
+          const sr = 48000;
+          const cfg = await VideoWriter.supported(320, 180, fps, "mp4");
+          if (!cfg || cfg.format !== "mp4") throw new Error("syncProbe: no MP4 encoder");
+          const w = new VideoWriter(cfg, fps);
+          const cv = new OffscreenCanvas(320, 180);
+          const g = cv.getContext("2d")!;
+          for (let i = 0; i < 3 * fps; i++) {
+            g.fillStyle = i === fps || i === 2 * fps ? "#fff" : "#000";
+            g.fillRect(0, 0, 320, 180);
+            await w.addImage(cv);
+          }
+          const buf = new AudioBuffer({ length: 3 * sr, numberOfChannels: 2, sampleRate: sr });
+          for (const t of beeps)
+            for (let c = 0; c < 2; c++) {
+              const d = buf.getChannelData(c);
+              const at = Math.round(t * sr);
+              for (let k = 0; k < 480; k++) d[at + k] = 0.5 * Math.sin((2 * Math.PI * 1000 * k) / sr);
+            }
+          const s = await w.addSound(buf);
+          const blob = await w.finish();
+          studioBytes = new Uint8Array(await blob.arrayBuffer());
+          return { ...s, bytes: studioBytes.length, beeps };
+        },
         framePng: async (i: number) => {
           const cv = studioLast?.kept.get(i);
           if (!cv) return "";
@@ -1156,6 +1186,8 @@ export function installBh(c: BhContext) {
                   format: v.format,
                   bytes: v.blob.size,
                   draft: v.draft,
+                  sound: v.sound ?? null,
+                  soundError: v.soundError ?? null,
                 }
               : null;
           },

@@ -277,7 +277,8 @@ import { SoundDirector } from "./audio/director";
 import { haptics } from "./input/haptics";
 import type { TravelGoal } from "./controller/travel";
 import type { Vec3 } from "./physics";
-import { sound } from "./audio/engine";
+import { SoundEngine, sound } from "./audio/engine";
+import { renderCalls } from "./audio/film-sound";
 import { radioVoices, Speech, voiceHash, voiceScore } from "./audio/voice";
 import { synthesize } from "./audio/formant";
 import { phonemes } from "./audio/g2p";
@@ -9277,6 +9278,17 @@ async function main() {
       const v = camera.viewSettings();
       return v.shipMount === "cockpit" || v.shipMount === "cabin";
     },
+    // (the film's sound — RV4 —: its calls played back on an offline engine, the player's mix of the engines and the ambience)
+    renderSound: (calls, seconds, preroll) => {
+      const mix = sound.mixNow();
+      return renderCalls(calls, {
+        seconds,
+        preroll,
+        sampleRate: 48000,
+        mix: { master: mix.master, engines: mix.engines, ambience: mix.ambience },
+        make: (ctx) => new SoundEngine({ offline: ctx }),
+      });
+    },
     // (the view as drawn: the pose's numbers, measured against a recording's — RV7)
     sample: () => {
       const v = viewPose;
@@ -9479,7 +9491,9 @@ async function main() {
         on: recs.recorder.active,
         seconds: recs.recorder.seconds,
         frames: recs.recorder.count,
-        last: recs.last ? { id: recs.last.id, seconds: recs.last.seconds, frames: recs.last.frames.length } : null,
+        last: recs.last
+          ? { id: recs.last.id, seconds: recs.last.seconds, frames: recs.last.frames.length, soundCalls: recs.last.sound?.length ?? 0 }
+          : null,
       }),
       list: () => recordingStore.list(),
       film: (o) => renderDialog.startVideo({ ...o, shot: "recording" }),
@@ -10209,6 +10223,8 @@ async function main() {
     cpuProf.begin();
     // (a film's sound — PV3, audio/film-sound.ts —: the pass after a captured frame's step tapes its calls, no other)
     sound.tape?.pass();
+    // (a recording's sound — RV4 —: every pass taped, into the frame it keeps next)
+    recs.pass();
     // (never back: the first frame's stamp — its vsync's — may precede the performance.now() taken as the loop
     // began; a negative step put the clock 0.06 s back with the ship's place left where it was — at 7.7 km/s,
     // the station's scene started a kilometre off it, drifting away at a metre a second)

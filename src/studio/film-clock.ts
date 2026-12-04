@@ -4,7 +4,7 @@
 // the player's Studio (studio.ts) and the promo films, which `__bh.film` now reaches through it.
 
 import { sound } from "../audio/engine";
-import { FilmTape } from "../audio/film-sound";
+import { FilmTape, type TimedCall, tapeCalls } from "../audio/film-sound";
 import { frameNow } from "../frameclock";
 import type { Renderer } from "../renderer";
 
@@ -79,6 +79,12 @@ export class FilmClock {
     if (!this.run) return 0;
     this.d.filmHold.n = Math.max(this.d.filmHold.n, n);
     return this.d.renderer.completedFrames;
+  }
+
+  /** The sound taped so far, each call at its frame's time in the film (null: none taped — refused at the start). */
+  taped(): TimedCall[] | null {
+    const r = this.run;
+    return r && sound.tape ? tapeCalls(sound.tape, r.fps) : null;
   }
 
   /** The film ended: the page's own time back. */

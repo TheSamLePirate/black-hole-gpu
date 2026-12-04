@@ -39,10 +39,42 @@ const MATRIX = concat([u32(0x10000), u32(0), u32(0), u32(0), u32(0x10000), u32(0
 
 const TIMESCALE = 90000;
 
+/** An MPEG-4 descriptor (ISO 14496-1): its tag, its size (four bytes, 7 bits each), its body. */
+function desc(tag: number, ...payload: Uint8Array[]) {
+  const body = concat(payload);
+  const n = body.length;
+  return concat([new Uint8Array([tag, 0x80 | ((n >> 21) & 127), 0x80 | ((n >> 14) & 127), 0x80 | ((n >> 7) & 127), n & 127]), body]);
+}
+
+/** An AAC track's configuration (the encoder's AudioSpecificConfig, its rate, its channels, its bitrate). */
+export interface AacTrack {
+  asc: Uint8Array;
+  sampleRate: number;
+  channels: number;
+  bitrate: number;
+  /** the encoder's priming [samples]: decoded first, skipped by the track's edit list (its sound then in step with the picture) */
+  priming: number;
+}
+
+/** AAC-LC's priming as Chrome's AudioEncoder writes it (its first packets' timestamps say nothing of it): 2 112 samples — measured by the
+ *  sync witness (__bh.studio.syncProbe, studio-rv4 e2e, this Mac, 4 Dec 2026): a beep at 1.000 s decoded at 1.044 s. */
+export const AAC_PRIMING = 2112;
+
+/** A sample kept until the file is written: its bytes, its duration in its track's timescale, its start [s] (the fragments' order). */
+interface Sample {
+  data: Uint8Array;
+  duration: number;
+  key: boolean;
+  at: number;
+}
+
+/** AAC samples per audio fragment (~1 s at 48 kHz: 47 × 1024 samples). */
+const AUDIO_PER_FRAGMENT = 47;
+
 export class Mp4Writer {
-  private fragments: Uint8Array[] = [];
-  private seq = 1;
-  private decodeTime = 0;
+  private video: Sample[] = [];
+  private audio: Sample[] = [];
+  private aac: AacTrack | null = null;
   private avcC: Uint8Array | null = null;
 
   constructor(
@@ -60,25 +92,131 @@ export class Mp4Writer {
     }
     const data = new Uint8Array(chunk.byteLength);
     chunk.copyTo(data);
-    const duration = Math.round(TIMESCALE / this.fps);
-    const key = chunk.type === "key";
-    // sample flags: sync sample (depends on nothing) / non-sync (depends on others)
-    const flags = key ? 0x02000000 : 0x01010000;
-    const trun = (offset: number) => fbox("trun", 0, 0x000701, u32(1), u32(offset), u32(duration), u32(data.length), u32(flags));
-    const traf = (offset: number) => box("traf", fbox("tfhd", 0, 0x020000, u32(1)), fbox("tfdt", 1, 0, u64(this.decodeTime)), trun(offset));
-    const moofOf = (offset: number) => box("moof", fbox("mfhd", 0, 0, u32(this.seq)), traf(offset));
-    const moof = moofOf(moofOf(0).length + 8); // data offset from the start of moof to the sample
-    this.fragments.push(moof, box("mdat", data));
-    this.seq++;
-    this.decodeTime += duration;
+    this.video.push({ data, duration: Math.round(TIMESCALE / this.fps), key: chunk.type === "key", at: this.video.length / this.fps });
+  }
+
+  /** The sound's track (PLAN-RENDU-VIDEO-AAA RV4): AAC, its samples given in order (`addAudio`), each 1024 samples long. */
+  setAudio(t: AacTrack) {
+    this.aac = t;
+  }
+  addAudio(data: Uint8Array, samples = 1024) {
+    if (!this.aac) throw new Error("mp4: no audio track set");
+    const at = this.audio.reduce((s, a) => s + a.duration, 0) / this.aac.sampleRate;
+    this.audio.push({ data, duration: samples, key: true, at });
+  }
+  /** the sound's length as played [s]: its samples less the priming its edit list skips */
+  get audioSeconds() {
+    return this.aac ? (this.audio.reduce((s, a) => s + a.duration, 0) - this.aac.priming) / this.aac.sampleRate : 0;
+  }
+
+  /** The fragments: one per video frame, one per ~1 s of sound, interleaved by their start (a player reads them as they come). */
+  private fragments(): Uint8Array[] {
+    type Frag = { track: number; at: number; samples: Sample[]; base: number };
+    const frags: Frag[] = [];
+    let base = 0;
+    for (const s of this.video) {
+      frags.push({ track: 1, at: s.at, samples: [s], base });
+      base += s.duration;
+    }
+    base = 0;
+    for (let k = 0; k < this.audio.length; k += AUDIO_PER_FRAGMENT) {
+      const samples = this.audio.slice(k, k + AUDIO_PER_FRAGMENT);
+      frags.push({ track: 2, at: samples[0]!.at, samples, base });
+      base += samples.reduce((s, a) => s + a.duration, 0);
+    }
+    // (stable: at the same start, the picture first)
+    frags.sort((a, b) => a.at - b.at || a.track - b.track);
+    const out: Uint8Array[] = [];
+    frags.forEach((f, k) => {
+      const video = f.track === 1;
+      // trun: data offset, then per sample its duration, its size (and its flags for the picture: sync / not)
+      const per = f.samples.map((s) =>
+        video
+          ? concat([u32(s.duration), u32(s.data.length), u32(s.key ? 0x02000000 : 0x01010000)])
+          : concat([u32(s.duration), u32(s.data.length)]),
+      );
+      const trun = (offset: number) => fbox("trun", 0, video ? 0x000701 : 0x000301, u32(f.samples.length), u32(offset), ...per);
+      const traf = (offset: number) => box("traf", fbox("tfhd", 0, 0x020000, u32(f.track)), fbox("tfdt", 1, 0, u64(f.base)), trun(offset));
+      const moofOf = (offset: number) => box("moof", fbox("mfhd", 0, 0, u32(k + 1)), traf(offset));
+      out.push(moofOf(moofOf(0).length + 8), box("mdat", ...f.samples.map((s) => s.data))); // data offset from the start of moof
+    });
+    return out;
+  }
+
+  /** The sound's trak: an mp4a sample entry, its esds carrying the AudioSpecificConfig. */
+  private audioTrak(t: AacTrack) {
+    const tkhd = fbox(
+      "tkhd",
+      0,
+      3,
+      u32(0),
+      u32(0),
+      u32(2),
+      zeros(4),
+      u32(0),
+      zeros(8),
+      u16(0),
+      u16(1),
+      u16(0x100),
+      zeros(2),
+      MATRIX,
+      u32(0),
+      u32(0),
+    );
+    const mdhd = fbox("mdhd", 0, 0, u32(0), u32(0), u32(t.sampleRate), u32(0), u16(0x55c4), u16(0));
+    const hdlr = fbox("hdlr", 0, 0, u32(0), enc.encode("soun"), zeros(12), enc.encode("Kerr game sound\0"));
+    const smhd = fbox("smhd", 0, 0, u16(0), u16(0));
+    const dinf = box("dinf", fbox("dref", 0, 0, u32(1), fbox("url ", 0, 1)));
+    const esds = fbox(
+      "esds",
+      0,
+      0,
+      desc(
+        0x03,
+        u16(2),
+        new Uint8Array([0]),
+        // (MPEG-4 audio 0x40, an audio stream 0x05 « upstream 0, reserved 1 »: 0x15; the buffer, the max and mean bitrates)
+        desc(0x04, new Uint8Array([0x40, 0x15, 0, 0, 0]), u32(t.bitrate), u32(t.bitrate), desc(0x05, t.asc)),
+        desc(0x06, new Uint8Array([2])),
+      ),
+    );
+    const mp4a = box("mp4a", zeros(6), u16(1), zeros(8), u16(t.channels), u16(16), u16(0), u16(0), u32(t.sampleRate * 65536), esds);
+    const stbl = box(
+      "stbl",
+      fbox("stsd", 0, 0, u32(1), mp4a),
+      fbox("stts", 0, 0, u32(0)),
+      fbox("stsc", 0, 0, u32(0)),
+      fbox("stsz", 0, 0, u32(0), u32(0)),
+      fbox("stco", 0, 0, u32(0)),
+    );
+    // (the edit list: the track begins `priming` samples into its media — its duration in the movie's timescale, 1000)
+    const total = this.audio.reduce((s, a) => s + a.duration, 0);
+    const shown = Math.max(0, Math.round(((total - t.priming) / t.sampleRate) * 1000));
+    const edts = box("edts", fbox("elst", 0, 0, u32(1), u32(shown), u32(t.priming), u16(1), u16(0)));
+    return box("trak", tkhd, ...(t.priming > 0 ? [edts] : []), box("mdia", mdhd, hdlr, box("minf", smhd, dinf, stbl)));
   }
 
   finish(): Blob {
     if (!this.avcC) throw new Error("no decoder configuration from the encoder");
     const w = this.width;
     const h = this.height;
+    const aac = this.aac && this.audio.length ? this.aac : null;
     const ftyp = box("ftyp", enc.encode("isom"), u32(0x200), enc.encode("isomiso6avc1mp41"));
-    const mvhd = fbox("mvhd", 0, 0, u32(0), u32(0), u32(1000), u32(0), u32(0x10000), u16(0x100), zeros(10), MATRIX, zeros(24), u32(2));
+    const mvhd = fbox(
+      "mvhd",
+      0,
+      0,
+      u32(0),
+      u32(0),
+      u32(1000),
+      u32(0),
+      u32(0x10000),
+      u16(0x100),
+      zeros(10),
+      MATRIX,
+      zeros(24),
+      u32(aac ? 3 : 2),
+    );
     const tkhd = fbox(
       "tkhd",
       0,
@@ -127,9 +265,10 @@ export class Mp4Writer {
     );
     const minf = box("minf", vmhd, dinf, stbl);
     const trak = box("trak", tkhd, box("mdia", mdhd, hdlr, minf));
-    const mvex = box("mvex", fbox("trex", 0, 0, u32(1), u32(1), u32(0), u32(0), u32(0)));
-    const moov = box("moov", mvhd, trak, mvex);
-    return new Blob([ftyp, moov, ...this.fragments] as BlobPart[], { type: "video/mp4" });
+    const trex = (id: number) => fbox("trex", 0, 0, u32(id), u32(1), u32(0), u32(0), u32(0));
+    const mvex = aac ? box("mvex", trex(1), trex(2)) : box("mvex", trex(1));
+    const moov = aac ? box("moov", mvhd, trak, this.audioTrak(aac), mvex) : box("moov", mvhd, trak, mvex);
+    return new Blob([ftyp, moov, ...this.fragments()] as BlobPart[], { type: "video/mp4" });
   }
 }
 
@@ -387,6 +526,67 @@ export class VideoWriter {
     }
     this.index++;
     while (this.encoder.encodeQueueSize > 4) await new Promise((r) => setTimeout(r, 5));
+  }
+
+  /** A film's sound (PLAN-RENDU-VIDEO-AAA RV4) encoded to AAC-LC by WebCodecs and written as the MP4's second track, from 0 s — given
+   *  before `finish`. The WebM gets none (its writer has one track): its reason thrown. What was written: its length, its first
+   *  packet's time [µs] (the encoder's priming, when it states one), its codec and bitrate. */
+  async addSound(buf: AudioBuffer, bitrate = 192_000) {
+    if (!this.mp4) throw new Error("the sound is written into MP4 films only (WebM: none)");
+    if (typeof AudioEncoder === "undefined") throw new Error("this browser has no AudioEncoder");
+    const channels = Math.min(2, buf.numberOfChannels);
+    const cfg: AudioEncoderConfig = { codec: "mp4a.40.2", sampleRate: buf.sampleRate, numberOfChannels: channels, bitrate };
+    if (!(await AudioEncoder.isConfigSupported(cfg)).supported) throw new Error(`this browser cannot encode AAC at ${buf.sampleRate} Hz`);
+    const mp4 = this.mp4;
+    let err: Error | null = null;
+    let first: number | null = null;
+    let asc: Uint8Array | null = null;
+    const ae = new AudioEncoder({
+      output: (chunk, meta) => {
+        const d = meta?.decoderConfig?.description;
+        if (d && !asc) {
+          asc = ArrayBuffer.isView(d)
+            ? new Uint8Array(d.buffer, d.byteOffset, d.byteLength).slice()
+            : new Uint8Array(d as ArrayBuffer).slice();
+          mp4.setAudio({ asc, sampleRate: buf.sampleRate, channels, bitrate, priming: AAC_PRIMING });
+        }
+        if (first === null) first = chunk.timestamp;
+        const data = new Uint8Array(chunk.byteLength);
+        chunk.copyTo(data);
+        mp4.addAudio(data);
+      },
+      error: (e) => (err = e as Error),
+    });
+    try {
+      ae.configure(cfg);
+      const step = 4800; // (0.1 s at 48 kHz)
+      const planes = [...Array(channels)].map((_, c) => buf.getChannelData(c));
+      for (let at = 0; at < buf.length; at += step) {
+        const n = Math.min(step, buf.length - at);
+        const data = new Float32Array(n * channels);
+        planes.forEach((p, c) => data.set(p.subarray(at, at + n), c * n));
+        const ad = new AudioData({
+          format: "f32-planar",
+          sampleRate: buf.sampleRate,
+          numberOfFrames: n,
+          numberOfChannels: channels,
+          timestamp: Math.round((at / buf.sampleRate) * 1e6),
+          data,
+        });
+        try {
+          ae.encode(ad);
+        } finally {
+          ad.close();
+        }
+        while (ae.encodeQueueSize > 8) await new Promise((r) => setTimeout(r, 2));
+      }
+      await ae.flush();
+      if (err) throw err;
+      if (!asc) throw new Error("no AAC configuration from the encoder");
+    } finally {
+      if (ae.state !== "closed") ae.close();
+    }
+    return { seconds: mp4.audioSeconds, firstUs: first as number | null, codec: cfg.codec, bitrate };
   }
 
   /** Release native codec resources on success, cancellation, or a failed render. */

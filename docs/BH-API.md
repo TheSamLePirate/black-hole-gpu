@@ -112,9 +112,10 @@ __bh.film.stop();                           // the page's own time again
 **The player's Studio** ([PLAN-RENDU-VIDEO-AAA](PLAN-RENDU-VIDEO-AAA.md) RV2, 4 Dec 2026; `src/studio/studio.ts`) — a film of the scene from now, everything on screen but the interface, each frame complete:
 
 ```js
-__bh.studio.start({ width: 1920, height: 1080, fps: 24, frames: 240, shutter: 0.5, ratio: 1, hud: "cockpit", waitCapS: 30, keep: [0] }); // false: one is rendering
+__bh.studio.start({ width: 1920, height: 1080, fps: 24, frames: 240, shutter: 0.5, ratio: 1, hud: "cockpit", waitCapS: 30, keep: [0], sound: true }); // false: one is rendering
 __bh.studio.state();          // running: { running, frame, frames, elapsedS }; done: { running: false, frames, width, height, render, shown, format, bytes,
-                              //   stopped, error, wallS, kept, summary: { median, p95, max, waited, held, incomplete, standIns, waits }, log: [per frame:
+                              //   stopped, error, wallS, sound: { seconds, peakDb, rmsDb, calls, firstUs, codec, bitrate, renderMs } | null, soundError,
+                              //   kept, summary: { median, p95, max, waited, held, incomplete, standIns, waits }, log: [per frame:
                               //   { i, ms, drawMs, held, waitMs, waits, incomplete, standIns, at }] } — the last film's, ours or the render dialog's;
                               //   `at`: the view's pose as its image was drawn (distance, inclination, azimuth, yaw, pitch, roll, fov, time, frame;
                               //   a recording filmed: recT, recI, recU — the instant set — and setD/I/A, nowD/I/A — written, held)
@@ -134,17 +135,31 @@ unfrozen at the end. The render dialog's video (Render › Video: a recording, t
 through it; the replay's take keeps the traced path. While it films, the predicted paths drawn in the view (`pathInView`, `hudPath`)
 are off (interface, D2), put back after.
 
+**Its sound** (RV4, 4 Dec 2026): `sound` (default true; the dialog's « The game's sound », `data-testid=video-sound`) writes the game's
+sound as the MP4's second track, AAC-LC 48 kHz stereo 192 kb/s by WebCodecs' `AudioEncoder` (`VideoWriter.addSound`; `Mp4Writer`'s
+`mp4a`/`esds` trak, its fragments of ~1 s interleaved with the picture's by their start). The sound is the one films have
+(`src/audio/film-sound.ts`, PV3 above): the calls into the sound engine taped — from now, as the film is stepped (the film clock's tape);
+a recording, as it was recorded (its own tape) — played back offline (`renderCalls`) with the player's master, engines and ambience: the
+engines, the wind, the airframe, the others, the game's events; no beep, voice, radio, alarm, music nor click. The WebM gets none
+(`soundError` says so); a sound that fails leaves the picture written and says why in `soundError`. A fresh offline engine's gains rise
+from silence over ~0.6 s: it is run 1 s before the film's first instant and that second cut (`renderCalls`' `preroll`). AAC's priming
+(2 112 samples, `AAC_PRIMING`) is skipped by the sound trak's edit list (`elst`): decoded by ffmpeg, a beep sounds on its frame.
+`await __bh.studio.syncProbe(beeps = [1, 2.05])` is the sync witness: a 3 s 320×180 film through the same writer, white frames at 1 s and
+2 s, 10 ms 1 kHz beeps at `beeps` [s]; its bytes by `__bh.studio.videoPart`; returns `{ seconds, firstUs, codec, bitrate, bytes, beeps }`
+(studio-rv4 measures 0.0 and +50.0 ms).
+
 **The game's recordings** (RV7, 4 Dec 2026; `src/studio/recording.ts`, `rec-session.ts`, `recording-store.ts`) — Sam's D6: ● on the
 time bar, a flight, ● again, then Render › Video › « a recording »:
 
 ```js
 __bh.studio.rec.toggle();      // ● as the time bar's: begins a recording, or ends it and keeps it (too short: nothing)
-__bh.studio.rec.state();       // { on, seconds, frames, last: { id, seconds, frames } | null } — the recorder's clock is the loop's
+__bh.studio.rec.state();       // { on, seconds, frames, last: { id, seconds, frames, soundCalls } | null } — the recorder's clock is the loop's
 await __bh.studio.rec.list();  // the recordings kept in the browser (IndexedDB "kerr-studio"), latest first:
                                //   [{ id, name, created, seconds, craft, place, frames }]
 __bh.studio.rec.film({ recording: id, from: 0, to: 6, fps: 24, draft: false }); // Render › Video's « a recording » (the dialog's size and
                                //   quality); why not, or null. Its progress: __bh.studio.state()
-__bh.studio.rec.lastVideo();   // the last video the dialog made: { name, frames, seconds, width, height, fps, format, bytes, draft } | null
+__bh.studio.rec.lastVideo();   // the last video the dialog made: { name, frames, seconds, width, height, fps, format, bytes, draft, sound,
+                               //   soundError } | null (sound as __bh.studio.state()'s)
 await __bh.studio.rec.videoPart(0, 4 << 20); // its bytes from an offset, base64
 ```
 
@@ -154,8 +169,11 @@ shake, the glares, the heat, the tiles' focus, the water's clock, the exposure),
 and the cockpit screens') and the trails' step (their whole state every 1.5 s). Ten minutes at most. Filmed, each film frame sets the
 recording's state at its time: the poses and the placing settings interpolated between the two frames about it (none across a change
 of mount, of motion or of the wormhole's side — whL, ℓ, is a place, interpolated), the rest the earlier frame's; the recording's clock is
-the flight's steps (a frame not drawn carries its step to the next); the HUD reads the recorded figures, the flight's own drawing is not applied. Not
-replayed (not kept): the cockpit screens' own state beyond the figures, the real-time weather, the traffic's lamps and tags, sounds.
+the flight's steps (a frame not drawn carries its step to the next); the HUD reads the recorded figures, the flight's own drawing is not applied. Its
+sound (RV4): every loop pass while it records tapes the sound engine's calls into the frame kept next (`FilmTape.openAt`; a pass not
+drawn into the next drawn), kept with it (`Recording.sound`; in the store under `<id>:sound`); a film of [from, to] plays the calls of
+that span at their frames' times less `from`, the engines' last state before it at 0 (`recordingCalls`). Not replayed (not kept): the
+cockpit screens' own state beyond the figures, the real-time weather, the traffic's lamps and tags, the voices and the music.
 
 `__bh.renderer.frameCompleteness()` → `{ complete, compiling, standIns, failed }` ([PLAN-RENDU-VIDEO-AAA](PLAN-RENDU-VIDEO-AAA.md) RV1, 4 Dec 2026): what the last frame lacked of its own compiles — `compiling` the tracer's kernels in flight (`compilingNow`), every async pipeline of the device still compiling by its label (`src/gpu-pipelines.ts`, all of them, not only the tracer's) and `"n queued"` variants; `standIns` the kernels the last frame drew a stand-in for (`"<kind> (stand-in)"`, `"<kind> (none)"`); `failed` the async pipelines that failed. `complete` when nothing compiles. The e2e director's `compiled()` and `frame()` wait on it. `__bh.sys.flightReady` (the data side) keeps its signature; its body is `src/studio/readiness.ts` `worldReadiness` since the same day.
 
