@@ -109,6 +109,27 @@ __bh.film.stop();                           // the page's own time again
 
 **A film's sound** ([PLAN-VIDEOS-PROMO](PLAN-VIDEOS-PROMO.md) PV3; `src/audio/film-sound.ts`): the game's own sounds only — the engines, the wind, the airframe, the others' engines, the gun, a boom, the transonic shudder, an explosion —, no beep, voice, radio, alarm, music nor click. Each captured frame's calls into the sound engine are taped (`sound.tape`: a `FilmTape`; the continuous calls one state a frame, the events each); `audio()` plays the tape back on a second `SoundEngine({ offline })` over an `OfflineAudioContext`, suspended at each frame's time (on the 128-sample quantum): in step with the picture to the frame, whatever the capture's pace. The mix is the player's master, engines and ambience. The director (`recordPromo({ audio })`, true by default) writes `film.wav`, notes its level in `cuts.json › audio` and muxes it AAC 256 kb/s into the mp4. The radio's lines are not in the tape's sound: each is kept with its frame (`film.radio()`), said again after the capture by `tests/e2e/lib/radio-voices.ts` (Deepgram Aura from `.env`'s key, else the Mac's `say`), put through a radio's band and mixed in at its frame — `radio.json`, `film-radio.wav` (VIDEOS-PROMO §10). While a film's clock lags the wall's, the traffic feed keeps what its frames still draw (`TrafficFeed.lag`: the unheard aircraft and the histories kept that much longer).
 
+**The player's Studio** ([PLAN-RENDU-VIDEO-AAA](PLAN-RENDU-VIDEO-AAA.md) RV2, 4 Dec 2026; `src/studio/studio.ts`) — a film of the scene from now, everything on screen but the interface, each frame complete:
+
+```js
+__bh.studio.start({ width: 1920, height: 1080, fps: 24, frames: 240, shutter: 0.5, ratio: 1, hud: "cockpit", waitCapS: 30, keep: [0] }); // false: one is rendering
+__bh.studio.state();          // running: { running, frame, frames, elapsedS }; done: { running: false, frames, width, height, render, shown, format, bytes,
+                              //   stopped, error, wallS, kept, summary: { median, p95, max, waited, held, incomplete, standIns, waits }, log: [per frame] }
+__bh.studio.stop();           // the film ended at the frame under way (its file not made)
+__bh.studio.videoPart(0, 4 << 20); // its MP4's (else WebM's) bytes from an offset, base64
+await __bh.studio.framePng(0);     // a kept frame (job.keep) as the film has it, PNG base64
+```
+
+Each frame: one step of 1/fps s on the film's clock (`FilmClock`, the clock `__bh.film` uses), its image drawn, then held — frames
+redrawn over the scene as it stands — until `worldReadiness` is ready and `renderer.frameCompleteness()` complete, capped at
+`waitCapS` (the frame taken as it is, its `incomplete` reasons logged). The image read back is the view's (`exportRGBA(shown)`: no
+`#overlay`, no DOM, no sky-chart words); `canvas.fl-hud` is laid over it in the cockpit's view (`hud: "cockpit"`, D2), in every view
+(`"all"`) or never (`"off"`). While it runs the canvas is rendered at the film's size × `ratio` whatever the window's (`body.studio`
+letterboxes the view and the HUD to the film's shape; the HUD drawn at the film's pixels, `FlightHud.studioPixels`) and the render scale
+held at 1 (`forceScale(1)`, released after: a forced scale of the caller's is not kept). The flight is frozen between the steps and
+unfrozen at the end. The render dialog's video (Render › Video: the live, orbit, dive, journey and director shots) goes through it; a
+recorded take keeps the traced path until RV7.
+
 `__bh.renderer.frameCompleteness()` → `{ complete, compiling, standIns, failed }` ([PLAN-RENDU-VIDEO-AAA](PLAN-RENDU-VIDEO-AAA.md) RV1, 4 Dec 2026): what the last frame lacked of its own compiles — `compiling` the tracer's kernels in flight (`compilingNow`), every async pipeline of the device still compiling by its label (`src/gpu-pipelines.ts`, all of them, not only the tracer's) and `"n queued"` variants; `standIns` the kernels the last frame drew a stand-in for (`"<kind> (stand-in)"`, `"<kind> (none)"`); `failed` the async pipelines that failed. `complete` when nothing compiles. The e2e director's `compiled()` and `frame()` wait on it. `__bh.sys.flightReady` (the data side) keeps its signature; its body is `src/studio/readiness.ts` `worldReadiness` since the same day.
 
 `__bh.renderer.earthTiles.pendingWhy(max)` says the tiles `flightReady`'s « tiles n pending » counts, each with what it waits for (`load z/x/y (in flight | queued | in memory, not placed)`, `refine` its national heights, `page` its publication) — the promo director logs them when it gives up on its data wait.

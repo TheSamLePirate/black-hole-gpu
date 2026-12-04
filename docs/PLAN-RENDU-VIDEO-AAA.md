@@ -1,8 +1,8 @@
 # PLAN-RENDU-VIDEO-AAA — le rendu vidéo du jeu : tout l'écran sauf l'UI, chaque image complète, des paliers de qualité
 
 **Écrit le 4 décembre 2026 (15:10 UTC), à la demande de Sam. État (4 déc., 15:45 UTC) : RV0 fait (constat vu à l'écran, §3) ; RV1
-implémenté en partie (compilations et remplaçants comptés, données déplacées ; modèles, KTX2, météo et témoin navigateur à faire) ;
-RV2 commencé (l'horloge du film dans `src/studio/`).**
+implémenté en partie (compilations et remplaçants comptés, données déplacées ; modèles, KTX2 et météo à faire ; témoins navigateur passés le 4 déc.) ;
+RV2 fait (le Studio, 4 déc. 16:00 UTC) ; RV7 avancé juste après (D6).**
 **Mode : normal** (décision de Sam, 4 déc. 2026). **Machine visée : ce Mac (M1 Max).**
 
 Références : [stratégie](ANALYSE-STRATEGIE-RENDU-2026-11-03.md) §7 (architecture), §8 (performance), §19 (expérience complète) ;
@@ -35,6 +35,8 @@ Précisions données pendant l'analyse :
 | D3 | Le palier « Maximal » | **Les quatre leviers coûteux** : sous-images accumulées (vrai flou de mouvement, anticrénelage), eau et nuages à pleine cadence, ratio 2 (suréchantillonnage), traceur convergé à 64 échantillons par pixel. |
 | D4 | Le mode de travail | **Normal** : chaque lot vérifié au fil de l'eau, e2e ciblés sur ce Mac, captures et temps par image montrés. |
 | D5 | Le HDR10 | **Non** pour le rendu du joueur. L'outil promo garde le sien (rien n'est retiré). |
+| D6 | Le parcours du joueur (4 déc., après RV0) | « Le joueur appuiera sur le bouton rec (en jeu), puis stop le rec, ira dans rendu, sélectionnera l'enregistrement, les réglages et fera le rendu. » **C'est le parcours principal** : il passe par la bande d'état (RV7), **avancée juste après RV2**. Le direct « à partir de maintenant » reste un plan secondaire. Choix pris à la réponse (révisables) : plusieurs enregistrements gardés, datés, conservés après un rechargement, rognables au début et à la fin ; la caméra et les changements de vue rejoués tels que joués, la qualité, la taille et le HUD choisis au rendu. |
+| D7 | L'écran pendant le rendu (4 déc.) | « Pendant le rendu, l'interface de rendu doit être cachée, seul l'avancement et un bouton stop, mais le joueur doit voir le rendu se faire. » **Fait en RV2** : `body.studio` cache toute l'interface de la page ; la vue montre chaque image du film telle qu'elle est faite, avec le HUD seulement quand le film l'a ; la barre du Studio (`src/studio/studio-bar.ts`) dit l'image, le temps restant, ce que l'image attend, et porte Stop. |
 
 Choix pris à l'écriture, faute de question (révisables) :
 
@@ -190,6 +192,20 @@ navigateur (un pipeline retardé, une tuile retenue ; une scène complète A/A) 
   et l'encart de l'EOTS : à trancher au lot, selon qu'ils sont dans la scène ou non.
 - Avant chaque image : RV1 attendu, plafonné, chaque attente dite.
 - Le plan « direct » et les plans du réalisateur passent par cette boucle.
+
+**Fait le 4 déc. (ce Mac, M1 Max, e2e `studio-rv2` réussi 2/2).** `src/studio/studio.ts` (`Studio.render` : pas, image tenue jusqu'à
+`worldReadiness` prêt et `frameCompleteness` complet, plafond 30 s par image, chaque attente notée ; capture `exportRGBA(shown)` sans
+les mots de la carte du ciel, HUD `canvas.fl-hud` composé en vue cockpit ; encodage `VideoWriter.addImage`), `studio-bar.ts` (D7),
+la taille de rendu du film imposée par `main.ts` (`studioFrame`), vue et HUD recadrés à sa forme (`body.studio`,
+`FlightHud.studioPixels`), l'échelle de rendu tenue à 1. `__bh.studio` ; Rendu › Vidéo y passe pour le direct, l'orbite, le piqué, le
+voyage et le réalisateur (la prise reste sur l'ancien chemin jusqu'à RV7). Mesuré (1280×720, 24 i/s, 48 images) : 48/48 images par
+film, aucune incomplète ni remplaçant ; médiane 57 / 63 / 48 ms l'image (Chamonix / Toulon / Gargantua), 95ᵉ centile 101 / 854 / 73 ms ;
+**la 1ʳᵉ image 18 et 14 s** sur Terre (la scène proche reconstruite après le passage à la taille du film). Planches
+`docs/progress/rendu-video/rv2-*.jpg`. Écart écran ↔ 1ʳᵉ image : 0,46 (Gargantua), 13,2 / 20,8 sur Terre (éléments DOM de l'écran ôtés
+du film, scène proche reconstruite entre les deux). **Ouvert** : le coût de la 1ʳᵉ image ; une forme sombre en bas à droite du film
+au cockpit, absente de l'écran capturé avant (non expliquée) ; le panneau « F-35B · AVIONICS » est dessiné sur le canevas du HUD,
+donc gardé avec lui (question posée à Sam) ; le HUD du casque bascule au 1ᵉʳ pas quand la vue est changée vol gelé (l'e2e fait
+1,5 s de pas gelés après le changement). Le son, le fichier au fil de l'eau : RV4.
 
 ### RV3 — Le traceur convergé par image (scènes tracées)
 

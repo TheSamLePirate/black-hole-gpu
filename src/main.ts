@@ -341,6 +341,9 @@ import { store } from "./util/storage";
 import { caught, DEV, DEV_TOOLS } from "./debug";
 import { advanceFrameClock, frameNow } from "./frameclock";
 import { FilmClock } from "./studio/film-clock";
+import { worldReadiness } from "./studio/readiness";
+import { Studio } from "./studio/studio";
+import { mountStudioBar } from "./studio/studio-bar";
 import { JitterProbe } from "./jitter/probe";
 import { analyze as analyzeJitter, type AnalyzeOptions } from "./jitter/analyze";
 import { dateNow } from "./util/now";
@@ -6298,6 +6301,8 @@ async function main() {
     },
     // (a live capture grabs the view each exposure: one user of the renderer's export at a time)
     busy: () => (liveCapture.running ? t("A live capture is running: stop it first") : null),
+    // (the Studio films a shot that goes on from now — PLAN-RENDU-VIDEO-AAA RV2; made further down, asked at the video's start)
+    studio: () => studio,
   });
   const videoPreview = new VideoPreview({
     download: (b, name) => download(b, name),
@@ -6381,6 +6386,9 @@ async function main() {
     );
     return true;
   }
+  /** the Studio's film (PLAN-RENDU-VIDEO-AAA RV2): the canvas rendered at its size × its ratio, whatever the window's, the view and the
+   *  HUD letterboxed to its shape (body.studio) — null: the window's */
+  let studioFrame: { width: number; height: number; ratio: number } | null = null;
   function resize() {
     // (the scale the governor chose — a forced one first, the raster's, the canvas's without dynamic resolution: game/governor.ts)
     const renderScale = governor.scaleForResize();
@@ -6391,9 +6399,9 @@ async function main() {
       ? cappedRatio(settings.pixelRatio, canvas.clientWidth, canvas.clientHeight, renderer.tier.capMpx)
       : settings.pixelRatio;
     // (the canvas at the display's size; the image rendered at its scale of it — upscaled by the display
-    // pass, not by the browser: R10)
-    const w = Math.round(canvas.clientWidth * ratio);
-    const h = Math.round(canvas.clientHeight * ratio);
+    // pass, not by the browser: R10. A film's: its own size × its ratio)
+    const w = studioFrame ? Math.round(studioFrame.width * studioFrame.ratio) : Math.round(canvas.clientWidth * ratio);
+    const h = studioFrame ? Math.round(studioFrame.height * studioFrame.ratio) : Math.round(canvas.clientHeight * ratio);
     if (canvas.width !== w || canvas.height !== h) {
       canvas.width = w;
       canvas.height = h;
@@ -9240,6 +9248,43 @@ async function main() {
       return sim.time;
     },
   });
+  // (the player's Studio — studio/studio.ts, PLAN-RENDU-VIDEO-AAA RV2 —: a film of everything on screen but the interface, each frame
+  // complete — its data in (worldReadiness), its compiles landed (renderer.frameCompleteness) —, the cockpit's HUD kept at will)
+  const studio = new Studio({
+    renderer,
+    settings: () => camera.viewSettings(),
+    clock: filmClock,
+    readiness: () => worldReadiness({ renderer, zones: async () => (await pwa.zones?.list()) ?? [] }),
+    frame: (f) => {
+      studioFrame = f;
+      FlightHud.studioPixels = f ? [Math.round(f.width * f.ratio), Math.round(f.height * f.ratio)] : null;
+      const root = document.documentElement.style;
+      if (f) {
+        // (the view and the HUD letterboxed to the film's shape, centred in the window)
+        const k = Math.min(innerWidth / f.width, innerHeight / f.height);
+        const bw = f.width * k,
+          bh = f.height * k;
+        root.setProperty("--studio-l", `${(innerWidth - bw) / 2}px`);
+        root.setProperty("--studio-t", `${(innerHeight - bh) / 2}px`);
+        root.setProperty("--studio-w", `${bw}px`);
+        root.setProperty("--studio-h", `${bh}px`);
+      }
+      document.body.classList.toggle("studio", !!f);
+      // (the film's image at the scene's full scale: the governor would lower it, the frames being slow)
+      governor.force(f ? 1 : null);
+      resize();
+    },
+    hud: () => {
+      const e = document.querySelector<HTMLCanvasElement>("canvas.fl-hud");
+      return e && !e.hidden && getComputedStyle(e).display !== "none" && getComputedStyle(e).visibility !== "hidden" ? e : null;
+    },
+    inCockpit: () => {
+      const v = camera.viewSettings();
+      return v.shipMount === "cockpit" || v.shipMount === "cabin";
+    },
+  });
+  // (its only interface while it films: the progress and Stop — the page's own hidden, the frames seen as they are made)
+  mountStudioBar(studio);
   const cockpitScreenCapture = new CockpitScreenCapture(
     obc,
     () => a320Mcdus(),
@@ -9406,6 +9451,7 @@ async function main() {
     freeze: (on: boolean) => (session.frozen = on),
     filmHold,
     filmClock,
+    studio,
     held: () => session.holder(),
     viewPose: () => viewPose,
     simState: () => simState,

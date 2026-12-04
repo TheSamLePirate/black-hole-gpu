@@ -2,6 +2,7 @@ import type { CameraController } from "./controls";
 import type { OfflineOptions, OfflineStatus, Renderer } from "./renderer";
 import type { Settings } from "./settings";
 import type { Simulation } from "./sim";
+import type { Studio } from "./studio/studio";
 import type { Take, TakeState } from "./take";
 import { fmtFactor, fmtWarp, realTimeSpeed, warpLadder } from "./clock";
 import { VIDEO_EXT, VideoWriter, type VideoFormat } from "./video";
@@ -122,6 +123,9 @@ interface DialogDeps {
   onVideo?: (v: VideoDone) => void;
   /** why the renderer cannot be taken now (a live capture grabbing the view), or null */
   busy?: () => string | null;
+  /** the player's Studio (PLAN-RENDU-VIDEO-AAA RV2): a shot that goes on from now is filmed by it — the live image, each frame complete,
+   *  everything on screen but the interface; a take keeps the traced path until its state tape (RV7) */
+  studio?: () => Studio;
 }
 
 /** A video asked (the dialog's, the photo bar's, TARS's): what is not given, the dialog's fields. */
@@ -434,6 +438,7 @@ export function setupRenderDialog(d: DialogDeps) {
   vStop.disabled = true;
   vStop.onclick = () => {
     if (video) video.stop = true;
+    d.studio?.().stop();
   };
   /** the shots: their names, whether they can film now */
   const shots = () =>
@@ -581,6 +586,7 @@ export function setupRenderDialog(d: DialogDeps) {
     }
     const writer = new VideoWriter(cfg, fps);
     run.format = writer.format;
+    let studioBlob: Blob | null = null;
     const s = d.settings;
     const cam = d.camera;
     const sim = d.sim;
@@ -637,8 +643,33 @@ export function setupRenderDialog(d: DialogDeps) {
           cam.setCinematic(shot);
           cam.enabled = false;
         }
+        const studio = d.studio?.();
+        if (studio) {
+          // (the Studio: each frame the live image of one step of 1/fps s, waited for until its data and compiles are in — a draft's
+          // waits short —, the HUD of the cockpit kept, the interface left out; its file made by it)
+          cam.enabled = true;
+          const res = await studio.render({
+            width: w,
+            height: h,
+            fps,
+            frames: n,
+            shutter: draft ? 0 : shutter,
+            waitCapS: draft ? 3 : 30,
+            format: job.format,
+            onFrame: (i, total, f) => {
+              label(i + 1 < total ? i + 1 : i);
+              bar.style.width = `${(((i + 1) / total) * 100).toFixed(2)}%`;
+              status.textContent = `${run.label}${f.waits.length ? `${t("waited for")} ${f.waits.slice(0, 2).join(", ")}` : ""}`;
+              if (run.stop) studio.stop();
+            },
+          });
+          if (res.error) throw new Error(res.error);
+          if (res.stopped) run.stop = true;
+          if (!run.stop && res.blob) studioBlob = res.blob;
+          run.format = res.format;
+        }
         let clock = 0;
-        for (let i = 0; i < n && !run.stop; i++) {
+        for (let i = 0; i < (studio ? 0 : n) && !run.stop; i++) {
           label(i);
           const frameT = i / fps;
           cam.enabled = true;
@@ -653,7 +684,7 @@ export function setupRenderDialog(d: DialogDeps) {
         }
       }
       if (!run.stop) {
-        const blob = await writer.finish();
+        const blob = studioBlob ?? (await writer.finish());
         const done: VideoDone = {
           job: { ...job, seconds, fps },
           blob,

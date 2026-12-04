@@ -88,7 +88,11 @@ sans changement ; `__bh.sys.flightReady` en est un client). **Les compilations s
 par libellé, celles en cours et celles échouées. `renderer.frameCompleteness()` → `{ complete, compiling, standIns, failed }` réunit
 `compilingNow` (noyaux du traceur), ces pipelines en cours, la file des variantes, et les remplaçants que la dernière image a
 dessinés faute de sa variante (`traceVariant` : la variante couvrante ou le remplaçant raster, `standInsNow`, vidé à chaque image).
-Le réalisateur des e2e (`compiled()`, `frame()`) lit ce contrat. Les pipelines créés en synchrone (`createComputePipeline`) ne
+Le réalisateur des e2e (`compiled()`, `frame()`) lit ce contrat. **Le Studio** (`src/studio/studio.ts`, RV2) l'attend à chaque image
+d'un film (redessin de la même scène, `converge(1)`, jusqu'à complétude, plafond 30 s), puis relit l'image affichée
+(`exportRGBA(shown)` : sortie du suréchantillonnage temporel à la taille de la toile, un `renderDisplayed` de plus par image) et
+compose `canvas.fl-hud` en 2D. Pendant un film la toile est à la taille du film × son ratio quelle que soit la fenêtre (`main.ts`
+`studioFrame`) et l'échelle de rendu tenue à 1 : les cibles sont refaites au départ et à la fin. Aucune passe ajoutée. Les pipelines créés en synchrone (`createComputePipeline`) ne
 sont pas comptés : ils bloquent la soumission et n'arrivent jamais en retard. Non mesuré ; témoins unitaires seulement
 (`tests/gpu-pipelines.test.ts`), le témoin dans le navigateur reste à faire avant que le Studio ne s'y fie.
 
@@ -1871,7 +1875,7 @@ Paris jusqu'à `earthSettled` » chronométré par étape.
 
 <!-- pipeline-inventory:begin (bun scripts/pipeline-inventory.ts --write) -->
 
-_Généré le 2026-12-04T15:39:45Z sur `13dd200b` (arbre de travail). Ne pas éditer à la main : relancer l'outil._
+_Généré le 2026-12-04T16:00:50Z sur `e56388f5` (arbre de travail). Ne pas éditer à la main : relancer l'outil._
 
 **136 sites de création de pipeline** (92 rendu, 44 calcul, dont 71 asynchrones) et 48 `createShaderModule` dans 34 fichiers ; **49 programmes WGSL** (17 fichiers .wgsl, 32 chaînes dans le TypeScript) ; **67 libellés de passes** du profileur GPU (+ 11 sites à libellé dynamique).
 

@@ -101,6 +101,7 @@ import { readMeshHeader } from "./system/mesh-cells";
 import { censusRings } from "./system/zone-cells";
 // (PLAN-RENDU-VIDEO-AAA RV1: `flightReady` is the world's readiness, owned by studio/readiness.ts)
 import { worldReadiness } from "./studio/readiness";
+import { studioSummary } from "./studio/studio";
 
 /** the A320 deck's picker (a320DeckAt: the controls seen from the seat) */
 let deckPick: DeckPicker | null = null;
@@ -193,6 +194,8 @@ export interface BhContext {
   filmHold: { on: boolean; n: number; dt: number };
   /** the film's clock (studio/film-clock.ts — PLAN-RENDU-VIDEO-AAA RV2): `__bh.film` and the player's Studio share it */
   filmClock: import("./studio/film-clock").FilmClock;
+  /** the player's Studio (studio/studio.ts, PLAN-RENDU-VIDEO-AAA RV2) */
+  studio: import("./studio/studio").Studio;
   /** the free camera set at a place as a cut (__bh.film.eye): height over the ellipsoid [m], heading and pitch [°], field [°] */
   filmEye(lat: number, lon: number, hM: number, heading: number, pitch: number, fov?: number, roll?: number, body?: string): boolean;
   /** the craft a film can follow beyond the pilot's (main.ts: the traffic, the ships, the wingmen, a fight's aircraft and missiles):
@@ -265,6 +268,31 @@ export function installBh(c: BhContext) {
   let filmUi: ImageBitmap | null = null;
   /** the film's last HDR10 frame (PV6): rgb48le, read by parts (`film.hdrPart`) */
   let filmHdr: Uint8Array | null = null;
+  /** the Studio's last film (`studio.start`): its result, its file's bytes (read by parts) */
+  let studioRun: Promise<import("./studio/studio").StudioResult> | null = null;
+  let studioLast: import("./studio/studio").StudioResult | null = null;
+  let studioBytes: Uint8Array | null = null;
+  const b64 = (u: Uint8Array) => {
+    let s = "";
+    for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode(...u.subarray(i, i + 0x8000));
+    return btoa(s);
+  };
+  const studioReport = (r: import("./studio/studio").StudioResult) => ({
+    frames: r.frames,
+    width: r.width,
+    height: r.height,
+    render: r.render,
+    shown: r.shown,
+    fps: r.fps,
+    format: r.format,
+    bytes: r.blob?.size ?? 0,
+    stopped: r.stopped,
+    error: r.error,
+    wallS: Math.round(r.wallS * 10) / 10,
+    kept: [...r.kept.keys()],
+    summary: studioSummary(r.log),
+    log: r.log,
+  });
   const snapshot = async (name = "snapshot") =>
     fetch(`/__snapshot?name=${encodeURIComponent(name)}`, { method: "POST", body: await renderer.exportPNG(settings) });
   /**
@@ -1056,6 +1084,40 @@ export function installBh(c: BhContext) {
        * shutter; `converge(n)`: n frames over the scene as it stands, while its data come in), the renderer's clock and the real traffic's
        * on the film's. `stop()` gives the page back its own time.
        */
+      /**
+       * The player's Studio (PLAN-RENDU-VIDEO-AAA RV2, studio/studio.ts): a film of the scene from now, everything on screen but the
+       * interface, each frame waited for until its data and compiles are in (capped, told). `start(job)` begins it (false: one is
+       * rendering), `state()` its progress — `{ running, frame, frames, elapsedS }` —, then, once done, its report; `stop()` ends it;
+       * `videoPart(offset, length)` its file's bytes (base64); `framePng(i)` a kept frame (job.keep) as a PNG (base64).
+       */
+      studio: {
+        start: (o: import("./studio/studio").StudioJob) => {
+          if (c.studio.active) return false;
+          studioLast = null;
+          studioBytes = null;
+          studioRun = c.studio.render({ ...o, onFrame: undefined });
+          void studioRun.then(async (r) => {
+            studioLast = r;
+            studioBytes = r.blob ? new Uint8Array(await r.blob.arrayBuffer()) : null;
+            studioRun = null;
+          });
+          return true;
+        },
+        state: () => {
+          const s = c.studio.state();
+          if (s) return { running: true, ...s };
+          if (studioRun) return { running: true, frame: 0, frames: 0, elapsedS: 0 };
+          return studioLast ? { running: false, ...studioReport(studioLast) } : null;
+        },
+        stop: () => c.studio.stop(),
+        videoPart: (offset: number, length = 4 << 20) =>
+          studioBytes ? b64(studioBytes.subarray(offset, Math.min(studioBytes.length, offset + length))) : "",
+        framePng: async (i: number) => {
+          const cv = studioLast?.kept.get(i);
+          if (!cv) return "";
+          return b64(new Uint8Array(await (await cv.convertToBlob({ type: "image/png" })).arrayBuffer()));
+        },
+      },
       film: {
         start: (o: { fps?: number; shutter?: number; audio?: boolean } = {}) => {
           // (its sound taped frame by frame — PV3, audio/film-sound.ts —, unless refused)

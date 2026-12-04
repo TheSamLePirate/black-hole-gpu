@@ -373,6 +373,22 @@ export class VideoWriter {
     while (this.encoder.encodeQueueSize > 4) await new Promise((r) => setTimeout(r, 5));
   }
 
+  /** A frame from a canvas (the Studio's composed image, PLAN-RENDU-VIDEO-AAA RV2) at the writer's size. */
+  async addImage(image: OffscreenCanvas | HTMLCanvasElement | ImageBitmap) {
+    if (this.error) throw this.error;
+    const frame = new VideoFrame(image, {
+      timestamp: Math.round((this.index * 1e6) / this.fps),
+      duration: Math.round(1e6 / this.fps),
+    });
+    try {
+      this.encoder.encode(frame, { keyFrame: this.index % Math.round(2 * this.fps) === 0 });
+    } finally {
+      frame.close();
+    }
+    this.index++;
+    while (this.encoder.encodeQueueSize > 4) await new Promise((r) => setTimeout(r, 5));
+  }
+
   /** Release native codec resources on success, cancellation, or a failed render. */
   close() {
     if (this.encoder.state !== "closed") this.encoder.close();

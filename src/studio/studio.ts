@@ -1,0 +1,288 @@
+// PLAN-RENDU-VIDEO-AAA RV2 — the Studio: the player's video, frame by frame, of everything the screen shows but its interface.
+// Each frame: one step of the film's clock (film-clock.ts), its image drawn alone, then held — redrawn over the scene as it stands —
+// until the world's data for it are in (readiness.ts) and every compile it asked for has landed (renderer.frameCompleteness), each
+// wait capped and told; then the live image read back as the screen shows it (renderer.exportRGBA(shown): the view alone, no 2D
+// overlay), the cockpit's HUD laid over it when kept (D2), brought to the film's size and encoded.
+// The canvas is rendered at the film's size × its ratio while the Studio runs (main.ts's resize: `frame`), the view and the HUD
+// letterboxed to the film's shape so the HUD's symbols meet the world they mark.
+
+import type { Renderer } from "../renderer";
+import type { Settings } from "../settings";
+import { VideoWriter, type VideoFormat } from "../video";
+import type { FilmClock } from "./film-clock";
+
+export interface StudioDeps {
+  renderer: Renderer;
+  /** the settings the view draws with (the exported image's tone mapping) */
+  settings: () => Settings;
+  clock: FilmClock;
+  /** the world's data for the frame: ready, else why (worldReadiness) */
+  readiness: () => Promise<{ ready: boolean; why: string[] }>;
+  /** the canvas's render size held (the film's × ratio) and the view letterboxed to its shape; null: the window's again */
+  frame: (f: { width: number; height: number; ratio: number } | null) => void;
+  /** the cockpit's HUD canvas (canvas.fl-hud), shown — null when none is drawn */
+  hud: () => HTMLCanvasElement | null;
+  /** whether the view is the cockpit's (its HUD, its helmet's symbology: kept by default, D2) */
+  inCockpit: () => boolean;
+}
+
+export interface StudioJob {
+  /** the film's size [px] (even) */
+  width: number;
+  height: number;
+  fps?: number;
+  /** its frames (a whole number); default 1 s */
+  frames?: number;
+  /** the shutter, a share of the frame's step (0.5: 180°) */
+  shutter?: number;
+  /** the image rendered at the film's size × ratio, brought down to it (1: as is) */
+  ratio?: number;
+  /** the HUD laid over: "cockpit" (default: in the cockpit's view only), "all", "off" */
+  hud?: "cockpit" | "all" | "off";
+  /** a frame's wait for its data and compiles, at most [s] (default 30): past it, the frame taken as it is and told */
+  waitCapS?: number;
+  format?: VideoFormat;
+  /** encode the film (default true); false: the frames only measured and the last one kept */
+  encode?: boolean;
+  /** each frame done (its index from 0, the frames, its log) */
+  onFrame?: (i: number, n: number, log: StudioFrame) => void;
+  /** the whole frame (step to encoded) of a frame's composed image: kept for the frames listed (e2e comparison) */
+  keep?: number[];
+}
+
+/** A film's progress: the frames done, of how many, the time spent and left [s], what the frame under way waits for. */
+export interface StudioProgress {
+  done: number;
+  frames: number;
+  elapsedS: number;
+  etaS: number;
+  waiting: string;
+}
+
+/** What one frame waited for and cost. */
+export interface StudioFrame {
+  i: number;
+  /** from the step to the image encoded [ms] */
+  ms: number;
+  /** its first draw [ms] */
+  drawMs: number;
+  /** held frames drawn while it waited */
+  held: number;
+  /** waited for [ms], and on what (the readiness's and completeness's reasons, each once) */
+  waitMs: number;
+  waits: string[];
+  /** taken at the cap with these still missing */
+  incomplete: string[];
+  /** stand-ins drawn in its image (a kernel's variant missing) */
+  standIns: string[];
+}
+
+export interface StudioResult {
+  frames: number;
+  width: number;
+  height: number;
+  /** the scene's internal render size (the live target's: the canvas's × the render scale) */
+  render: [number, number];
+  /** the image read back, as the screen shows it (the canvas's size) */
+  shown: [number, number];
+  fps: number;
+  seconds: number;
+  format: VideoFormat | null;
+  blob: Blob | null;
+  log: StudioFrame[];
+  kept: Map<number, OffscreenCanvas>;
+  stopped: boolean;
+  error: string | null;
+  wallS: number;
+}
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+export class Studio {
+  private run: { stop: boolean; i: number; n: number; started: number } | null = null;
+  private shown: [number, number] = [0, 0];
+  /** the film's progress told as it goes (the Studio's bar, studio-bar.ts): each frame done, each wait; null at its end */
+  watch: ((p: StudioProgress | null) => void) | null = null;
+  private tell(waiting = "") {
+    const r = this.run;
+    if (!r || !this.watch) return;
+    const s = (performance.now() - r.started) / 1000;
+    this.watch({ done: r.i, frames: r.n, elapsedS: s, etaS: r.i > 0 ? (s / r.i) * (r.n - r.i) : Number.NaN, waiting });
+  }
+  constructor(private d: StudioDeps) {}
+
+  get active() {
+    return !!this.run;
+  }
+  state() {
+    const r = this.run;
+    return r ? { frame: r.i, frames: r.n, elapsedS: (performance.now() - r.started) / 1000 } : null;
+  }
+  stop() {
+    if (this.run) this.run.stop = true;
+  }
+
+  /** The frame just stepped drawn, then held until its data and compiles are in (capped): what it waited for. */
+  private async settle(before: number, capMs: number, f: StudioFrame) {
+    const r = this.d.renderer;
+    const t0 = performance.now();
+    await this.drawn(before, capMs);
+    f.drawMs = performance.now() - t0;
+    const why = new Set<string>();
+    for (;;) {
+      const ready = await this.d.readiness();
+      const done = r.frameCompleteness();
+      if (ready.ready && done.complete) {
+        f.standIns = done.standIns;
+        break;
+      }
+      for (const w of ready.why) why.add(w.replace(/\d+/g, "n"));
+      for (const c of done.compiling) why.add(`compile ${c.replace(/\d+ queued/, "n queued")}`);
+      if (performance.now() - t0 > capMs) {
+        f.incomplete = [...ready.why, ...done.compiling.map((c) => `compile ${c}`)];
+        f.standIns = done.standIns;
+        break;
+      }
+      if (f.held % 10 === 0) this.tell([...ready.why, ...done.compiling.map((c) => `compile ${c}`)].slice(0, 2).join(", "));
+      // (one more frame over the scene as it stands: the data in, the compiles landing, its history refining)
+      const at = this.d.clock.converge(1);
+      f.held++;
+      await this.drawn(at, 5000);
+    }
+    f.waitMs = performance.now() - t0 - f.drawMs;
+    f.waits = [...why];
+  }
+
+  /** Until the renderer has completed a frame past `before` (or the cap). */
+  private async drawn(before: number, capMs: number) {
+    const t0 = performance.now();
+    while (this.d.renderer.completedFrames <= before && performance.now() - t0 < capMs) await sleep(2);
+  }
+
+  /** The image shown, without the page's interface: the view, the HUD over it when kept, at the film's size. */
+  private async compose(job: Required<Pick<StudioJob, "width" | "height" | "hud">>) {
+    const img = await this.d.renderer.exportRGBA(this.d.settings(), true);
+    const src = new OffscreenCanvas(img.width, img.height);
+    const sctx = src.getContext("2d")!;
+    sctx.putImageData(
+      new ImageData(new Uint8ClampedArray(img.data.buffer as ArrayBuffer, img.data.byteOffset, img.data.length), img.width, img.height),
+      0,
+      0,
+    );
+    const hud = job.hud === "off" || (job.hud === "cockpit" && !this.d.inCockpit()) ? null : this.d.hud();
+    // (the screen shows the film's frame: the HUD on it only when the film has it)
+    document.body.classList.toggle("studio-nohud", !hud);
+    if (hud && hud.width > 0 && hud.height > 0) sctx.drawImage(hud, 0, 0, img.width, img.height);
+    this.shown = [img.width, img.height];
+    if (img.width === job.width && img.height === job.height) return src;
+    // (a ratio over 1: the image brought down — the browser's high-quality filter, a box of the ratio's width)
+    const out = new OffscreenCanvas(job.width, job.height);
+    const octx = out.getContext("2d")!;
+    octx.imageSmoothingEnabled = true;
+    octx.imageSmoothingQuality = "high";
+    octx.drawImage(src, 0, 0, job.width, job.height);
+    return out;
+  }
+
+  /** A film: `frames` steps of 1/fps s from the scene as it is now, each frame complete or told, encoded to H.264 (else VP9). */
+  async render(o: StudioJob): Promise<StudioResult> {
+    if (this.run) throw new Error("studio: a film is rendering");
+    const width = Math.max(16, Math.round(o.width) & ~1);
+    const height = Math.max(16, Math.round(o.height) & ~1);
+    const fps = o.fps ?? 24;
+    const n = Math.max(1, Math.round(o.frames ?? fps));
+    const ratio = Math.min(4, Math.max(1, o.ratio ?? 1));
+    const hud = o.hud ?? "cockpit";
+    const capMs = (o.waitCapS ?? 30) * 1000;
+    const run = { stop: false, i: 0, n, started: performance.now() };
+    this.run = run;
+    const res: StudioResult = {
+      frames: 0,
+      width,
+      height,
+      render: [0, 0],
+      shown: [0, 0],
+      fps,
+      seconds: n / fps,
+      format: null,
+      blob: null,
+      log: [],
+      kept: new Map(),
+      stopped: false,
+      error: null,
+      wallS: 0,
+    };
+    let writer: VideoWriter | null = null;
+    const r = this.d.renderer;
+    // (the sky chart's words are the interface's: not in the film)
+    const words = r.exportWords;
+    r.exportWords = null;
+    try {
+      if (o.encode !== false) {
+        const cfg = await VideoWriter.supported(width, height, fps, o.format ?? "mp4");
+        if (!cfg) throw new Error(`this browser cannot encode a video at ${width}×${height}`);
+        writer = new VideoWriter(cfg, fps);
+        res.format = writer.format;
+      }
+      this.d.frame({ width, height, ratio });
+      this.d.clock.start({ fps, shutter: o.shutter ?? 0.5 });
+      // (the canvas at its new size: one frame drawn over the scene as it stands before the first step)
+      await this.drawn(this.d.clock.converge(1), 5000);
+      for (let i = 0; i < n && !run.stop; i++) {
+        run.i = i;
+        this.tell();
+        const t0 = performance.now();
+        const f: StudioFrame = { i, ms: 0, drawMs: 0, held: 0, waitMs: 0, waits: [], incomplete: [], standIns: [] };
+        const { before } = this.d.clock.frame();
+        await this.settle(before, capMs, f);
+        const img = await this.compose({ width, height, hud });
+        if (i === 0) {
+          res.render = [r.size.width, r.size.height];
+          res.shown = this.shown;
+        }
+        if (writer) await writer.addImage(img);
+        if (o.keep?.includes(i)) res.kept.set(i, img);
+        f.ms = performance.now() - t0;
+        res.log.push(f);
+        res.frames = i + 1;
+        o.onFrame?.(i, n, f);
+      }
+      res.stopped = run.stop;
+      if (writer && !run.stop) res.blob = await writer.finish();
+    } catch (e) {
+      res.error = (e as Error).message;
+    } finally {
+      writer?.close();
+      r.exportWords = words;
+      this.d.clock.stop();
+      this.d.frame(null);
+      document.body.classList.remove("studio-nohud");
+      this.run = null;
+      this.watch?.(null);
+      res.wallS = (performance.now() - run.started) / 1000;
+    }
+    return res;
+  }
+}
+
+/** The frames' costs summed up: median, 95th percentile, max [ms]; how many waited, how many were taken incomplete. */
+export function studioSummary(log: readonly StudioFrame[]) {
+  const q = (xs: number[], p: number) => {
+    const s = [...xs].sort((a, b) => a - b);
+    return s.length ? s[Math.min(s.length - 1, Math.floor(p * (s.length - 1) + 0.5))]! : 0;
+  };
+  const ms = log.map((f) => f.ms);
+  const waits = new Map<string, number>();
+  for (const f of log) for (const w of f.waits) waits.set(w, (waits.get(w) ?? 0) + 1);
+  return {
+    frames: log.length,
+    median: Math.round(q(ms, 0.5)),
+    p95: Math.round(q(ms, 0.95)),
+    max: Math.round(Math.max(0, ...ms)),
+    waited: log.filter((f) => f.waitMs > 1).length,
+    held: log.reduce((a, f) => a + f.held, 0),
+    incomplete: log.filter((f) => f.incomplete.length > 0).length,
+    standIns: log.filter((f) => f.standIns.length > 0).length,
+    waits: Object.fromEntries(waits),
+  };
+}

@@ -62,6 +62,78 @@ body {
   cursor: grab;
 }
 
+/* (the Studio's film — PLAN-RENDU-VIDEO-AAA RV2 —: the view and the HUD letterboxed to the film's shape, main.ts) */
+body.studio #view,
+body.studio canvas.fl-hud {
+  inset: auto;
+  left: var(--studio-l);
+  top: var(--studio-t);
+  width: var(--studio-w);
+  height: var(--studio-h);
+}
+/* (while it films, the page shows the film's frames and the Studio's bar only — Sam, 4 Dec 2026) */
+body.studio {
+  background: #000;
+}
+body.studio > *:not(#view):not(canvas.fl-hud):not(#studio-bar):not(script):not(style) {
+  visibility: hidden !important;
+}
+body.studio.studio-nohud > canvas.fl-hud {
+  visibility: hidden !important;
+}
+#studio-bar {
+  position: fixed;
+  left: 50%;
+  bottom: 18px;
+  transform: translateX(-50%);
+  width: min(560px, calc(100vw - 32px));
+  z-index: 100;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: rgba(10, 12, 16, 0.72);
+  color: #e8ecf2;
+  font: 13px/1.3 system-ui, sans-serif;
+  backdrop-filter: blur(8px);
+}
+#studio-bar[hidden] {
+  display: none;
+}
+#studio-bar .sb-track {
+  height: 4px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.15);
+  overflow: hidden;
+}
+#studio-bar .sb-fill {
+  height: 100%;
+  width: 0;
+  background: #7fb4ff;
+  transition: width 0.2s;
+}
+#studio-bar .sb-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 8px;
+}
+#studio-bar .sb-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+#studio-bar .sb-stop {
+  flex: none;
+  padding: 4px 14px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  background: rgba(255, 80, 80, 0.25);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
 #view:active {
   cursor: grabbing;
 }

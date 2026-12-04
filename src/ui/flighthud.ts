@@ -307,6 +307,9 @@ function reportCurve(c: FlightReport["curve"] | null, esc: (s: string) => string
 }
 
 export class FlightHud {
+  /** the Studio's film (PLAN-RENDU-VIDEO-AAA RV2, main.ts): the HUD drawn at the film's image size [px], in the view's letterboxed box
+   *  (body.studio) — its symbols on the world they mark, composed over the film's frames; null: the window's */
+  static studioPixels: [number, number] | null = null;
   private root = h("div", "fl-root");
   private hud: HTMLCanvasElement;
   private warn = h("div", "fl-warn");
@@ -2598,9 +2601,12 @@ export class FlightHud {
 
   private drawHud(i: Info) {
     const c = this.hud;
-    const dpr = devicePixelRatio;
-    const W = Math.round(innerWidth * dpr),
-      H = Math.round(innerHeight * dpr);
+    // (a film's: the HUD at its image's size over the letterboxed view — its scale the film's pixels to the box's CSS pixels)
+    const sp = FlightHud.studioPixels;
+    const box = sp ? c.getBoundingClientRect() : null;
+    const dpr = sp && box && box.width > 0 ? sp[0] / box.width : devicePixelRatio;
+    const W = sp ? sp[0] : Math.round(innerWidth * dpr),
+      H = sp ? sp[1] : Math.round(innerHeight * dpr);
     if (c.width !== W || c.height !== H) (c.width = W), (c.height = H);
     const ctx = c.getContext("2d")!;
     ctx.clearRect(0, 0, W, H);
@@ -2791,7 +2797,7 @@ export class FlightHud {
           (phone ? 30 : 34);
         if (bottom - top < (phone ? 90 : 110)) return null; // no room (a tall planner): no tape
         const hgt = Math.min(bottom - top, phone ? 250 : 330);
-        return { cy: ((top + bottom) / 2) * dpr, h: hgt * dpr };
+        return { cy: ((top + bottom) / 2 - (box?.top ?? 0)) * dpr, h: hgt * dpr };
       };
       const q = (sel: string) => document.querySelector<HTMLElement>(sel);
       // (upright, the attitude ball stands above the touch controls: the tapes end above it)

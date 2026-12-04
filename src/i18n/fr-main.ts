@@ -405,6 +405,8 @@ export default {
   "Time frozen: the camera moves through a still instant.": "Temps figé : la caméra se déplace dans un instant immobile.",
   "this browser cannot encode H.264 at {0}": "ce navigateur ne sait pas encoder en H.264 à {0}",
   "frame {0} / {1} · ETA {2}": "image {0} / {1} · reste {2}",
+  "waited for": "attendu :",
+  "Stopping after this frame…": "Arrêt après cette image…",
   "video failed: {0}": "échec de la vidéo : {0}",
   "video stopped": "vidéo arrêtée",
   "video saved · {0} frames in {1}": "vidéo enregistrée · {0} images en {1}",
