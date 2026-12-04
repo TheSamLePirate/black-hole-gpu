@@ -24,6 +24,9 @@ import { homedir, hostname } from "node:os";
 import { dirname, join } from "node:path";
 import { classify } from "../../../src/pwa/rules";
 import type { Cdp } from "./cdp";
+import { earthPeers, type PeerStats } from "./earth-peers";
+
+type EarthPeers = ReturnType<typeof earthPeers>;
 
 export type EarthDataMode = "on" | "off" | "offline" | "refresh";
 
@@ -123,8 +126,36 @@ export function readKept(dir: string, url: string, range: string | null): { meta
   }
 }
 
-/** An answer fetched by Bun and kept when it is a 2xx or a 404. */
-export async function fetchKeep(dir: string, url: string, range: string | null): Promise<{ meta: Meta; body: Uint8Array }> {
+/** a tile's key between the lab's Macs (lib/earth-peers.ts): its files' place under the folder, `<host>/<sha1>` */
+export const peerKey = (url: string, range: string | null) => keyFiles("", url, range).bin.replace(/\.bin$/, "");
+
+/** An answer one of the lab's other Macs kept (lib/earth-peers.ts), written here as it came — or null (none has it, or past its time). */
+export async function fromPeers(
+  dir: string,
+  url: string,
+  range: string | null,
+  peers: Pick<EarthPeers, "get">,
+): Promise<{ meta: Meta; body: Uint8Array } | null> {
+  const got = await peers.get(peerKey(url, range));
+  if (!got || Date.now() - Date.parse(got.meta.at) > ttlOf(url)) return null;
+  let body: Uint8Array;
+  try {
+    body = Bun.gunzipSync(got.gz);
+  } catch {
+    return null;
+  }
+  const f = keyFiles(dir, url, range);
+  writeAtomic(f.bin, got.gz);
+  writeAtomic(f.meta, JSON.stringify(got.meta));
+  return { meta: got.meta, body };
+}
+
+/** An answer fetched by Bun and kept when it is a 2xx or a 404 (`gz`: its bytes as kept, for the other Macs). */
+export async function fetchKeep(
+  dir: string,
+  url: string,
+  range: string | null,
+): Promise<{ meta: Meta; body: Uint8Array; gz?: Uint8Array<ArrayBuffer> }> {
   const res = await fetch(url, { headers: { "user-agent": "kerr-e2e earth-data", ...(range ? { range } : {}) } });
   const body = new Uint8Array(await res.arrayBuffer());
   const meta: Meta = {
@@ -138,8 +169,10 @@ export async function fetchKeep(dir: string, url: string, range: string | null):
   };
   if (res.ok || res.status === 404) {
     const f = keyFiles(dir, url, range);
-    writeAtomic(f.bin, Bun.gzipSync(body));
+    const gz = Bun.gzipSync(body);
+    writeAtomic(f.bin, gz);
     writeAtomic(f.meta, JSON.stringify(meta));
+    return { meta, body, gz };
   }
   return { meta, body };
 }
@@ -161,6 +194,11 @@ export interface EarthCounts {
   /** every request kept or served, by host kind (hostKind), unbounded — the log stops at 20 000, a zone's download asks 50 000: the
    *  host rates read from the log alone covered its first 25 min (j8-zone-paris, 16 Nov 2026) */
   timing: { host: string; hit: boolean; at: number; ms: number }[];
+  /** of the hits, those the lab's other Macs gave (lib/earth-peers.ts) — written here as they came —, and their bytes */
+  peerHits: number;
+  peerBytes: number;
+  /** the peers' own counts (asked, found, pushed, set aside), null without any configured */
+  peers: PeerStats | null;
 }
 
 /** the hosts' patterns paused (Fetch.enable); without tiles (`App.boot({ tiles: false })`), the relief's and GIBS's left to the block */
@@ -187,7 +225,23 @@ function patterns(tiles: boolean) {
 export async function earthCache(cdp: Cdp, o: { tiles: boolean; mode?: EarthDataMode; dir?: string; port?: number }) {
   const mode = o.mode ?? earthDataMode();
   const dir = o.dir ?? earthDataDir();
-  const counts: EarthCounts = { hits: 0, misses: 0, hitBytes: 0, missBytes: 0, failed: 0, missing: [], bySource: {}, log: [], timing: [] };
+  // (the lab's other Macs — lib/earth-peers.ts —: asked before the Internet, given what it brings; not in `offline` — the disk alone, what
+  // the test proves — nor `refresh`)
+  const peers = mode === "on" ? earthPeers() : null;
+  const counts: EarthCounts = {
+    hits: 0,
+    misses: 0,
+    hitBytes: 0,
+    missBytes: 0,
+    failed: 0,
+    missing: [],
+    bySource: {},
+    log: [],
+    timing: [],
+    peerHits: 0,
+    peerBytes: 0,
+    peers: peers?.any ? peers.stats : null,
+  };
   if (mode === "off")
     return {
       mode,
@@ -246,6 +300,14 @@ export async function earthCache(cdp: Cdp, o: { tiles: boolean; mode?: EarthData
       if (suspended || p.request.method !== "GET" || !keptUrl(url)) return void reply("Fetch.continueRequest", { requestId: p.requestId });
       try {
         let got = mode === "refresh" ? null : readKept(dir, url, range);
+        // (not here: one of the lab's other Macs — the cable, then the Wi-Fi —, before the Internet)
+        if (!got && peers?.any) {
+          got = await fromPeers(dir, url, range, peers);
+          if (got) {
+            counts.peerHits++;
+            counts.peerBytes += got.body.byteLength;
+          }
+        }
         if (got) {
           counts.hits++;
           counts.hitBytes += got.body.byteLength;
@@ -264,7 +326,10 @@ export async function earthCache(cdp: Cdp, o: { tiles: boolean; mode?: EarthData
             if (at > Date.now()) await new Promise((done) => setTimeout(done, at - Date.now()));
           }
           const t0 = Date.now();
-          got = await fetchKeep(dir, url, range);
+          const fetched = await fetchKeep(dir, url, range);
+          got = fetched;
+          // (kept: given at once to the lab's other Macs — a tile downloaded once for the house)
+          if (fetched.gz && peers?.any) peers.push(peerKey(url, range), fetched.meta, fetched.gz);
           counts.misses++;
           counts.missBytes += got.body.byteLength;
           if (counts.log.length < 20_000) counts.log.push({ src, url, hit: false, nid: p.networkId, at: t0, ms: Date.now() - t0 });

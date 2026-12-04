@@ -451,6 +451,15 @@ is written there, and is not brought back by `remote.ts`. Test: `tests/e2e-emit.
    samlepirate.org (`--url` another) whose every tab and Service Worker are served from it — the site unchanged, the tiles' URLs
    being the same. Its own kept profile (`~/.kerr-lab/play-profile`), port 9290, not under the Chrome lock (do not measure while
    playing). `--install` writes the launcher `~/Applications/Kerr (cache labo).app` (log `~/.kerr-lab/play-cached.log`).
+   **Shared between the Macs, live** (Sam, 4 Dec 2026 — `lib/earth-peers.ts`, `scripts/earth-peer.ts`): each Mac keeps its whole copy
+   and runs a small server (LaunchAgent `org.samlepirate.kerr.earth-peer`, port 4790, private networks only, log
+   `~/.kerr-lab/earth-peer.log`). A tile missing here is asked of the other Mac before the Internet (its addresses in order —
+   `~/.kerr-lab/config.json` `earthPeers`; an address silent 400 ms set aside 30 s, a 404 the peer's « none »); a tile fetched is pushed
+   to it at once (its gzipped bytes; the server checks the key is its meta's). Counts: `app.earth.counts.peerHits`, `.peers`. Not in
+   `offline` nor `refresh`; `E2E_EARTH_PEERS=off` none. The lab: a direct Ethernet cable, this Mac `10.77.0.1` (USB adapter, service
+   « Cable mini »), kerr-mini `10.77.0.2`, no router on it (the Internet stays on the Livebox's Wi-Fi); the house's Wi-Fi second.
+   Measured 4 Dec 2026 (210 kept tiles of the mini's, 16 at a time): the cable 2 023 tiles/s, 775 Mb/s, p50 7 ms; the Wi-Fi
+   32 tiles/s, 12 Mb/s, p50 296 ms. Installed by `bun scripts/earth-peer.ts --install --peers 'kerr-mini=http://10.77.0.2:4790,…'`.
 6. **Assert `app.cdp.errors`** at least once per file. A file without any `expect(` — a measure, a probe — says so in its
    header (« no assertion »); `tests/e2e-honesty.test.ts` (a unit test, in `bun test`) refuses one that does not, and a
    swallowed wait (audit QA-08, 13 Nov 2026).
