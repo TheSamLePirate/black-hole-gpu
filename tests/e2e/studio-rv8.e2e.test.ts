@@ -33,7 +33,10 @@ const FAST = process.env.RV8_WAIT === "shaders";
 const PREP = !FAST && process.env.RV8_PREP !== "0";
 /** RV8_RHYTHM=wall: the witness — the streets' rebuilds kept on the wall's clock during the film (scenery.filmRhythm false), the old path */
 const WALL = process.env.RV8_RHYTHM === "wall";
-const TAG = `${FAST ? "fast" : PREP ? "prep" : "base"}${WALL ? "-wall" : ""}`;
+/** RV8_TILES=bounded: the witness — the ground's tiles kept to the game's budgets of an image during the film (earthTiles.filmUnbounded
+ *  false), the old path */
+const BOUNDED = process.env.RV8_TILES === "bounded";
+const TAG = `${FAST ? "fast" : PREP ? "prep" : "base"}${WALL ? "-wall" : ""}${BOUNDED ? "-bounded" : ""}`;
 /** where it flies (RV8_PLACE): Paris, or Luxembourg-ville low over its sights (Sam, 4 Dec 2026: « au-dessus de Luxembourg-ville à
  *  basse altitude pour voir les POI ») */
 const LUX = process.env.RV8_PLACE === "lux";
@@ -162,7 +165,7 @@ describe.skipIf(!E2E)(
       );
       // (the game played in low quality — Sam, 4 Dec 2026: raster, sub-sampling ×6, pixel ratio 0.8 —, the film asked in high: ×1, 1.2)
       await app.js(
-        `(() => { Object.assign(__bh.settings, { earthPipeline: "raster", realtimeSubsampling: ${GAME_Q.sub}, pixelRatio: ${GAME_Q.ratio}, dynamicResolution: false }); __bh.renderer.earthScenery.filmRhythm = ${!WALL}; __bh.refresh(); return 1; })()`,
+        `(() => { Object.assign(__bh.settings, { earthPipeline: "raster", realtimeSubsampling: ${GAME_Q.sub}, pixelRatio: ${GAME_Q.ratio}, dynamicResolution: false }); __bh.renderer.earthScenery.filmRhythm = ${!WALL}; __bh.renderer.earthTiles.filmUnbounded = ${!BOUNDED}; __bh.refresh(); return 1; })()`,
       );
       await app.waitFor(`__bh.fleet.active === "f35"`, 30_000);
       const placed = await placeLow(app, AT);
@@ -293,6 +296,10 @@ describe.skipIf(!E2E)(
        *  frame to the cap) — its status, quick, what it asked and drew (the keys' tails: the settings' part, `sr` the streets'
        *  revision), the craft's speed it reckons with, its last full scene's time, whether it is a fast flight, the eye covered */
       const sceneS: unknown[][] = [];
+      /** the ground's tiles read each second of the film: what they wait for (RV8 — 80 s of a Luxembourg film's 134 s, 4 Dec 2026)
+       *  — [film s, frame, pending, orthophotos pending, finest level, loads in flight, queued, in memory not placed, failed, refine,
+       *  page, state, the first three reasons] */
+      const tilesS: unknown[][] = [];
       for (;;) {
         await Bun.sleep(1000);
         const st = await app.js<{ running: boolean; frame?: number; frames?: number; waiting?: string } | null>("__bh.studio.state()");
@@ -306,6 +313,16 @@ describe.skipIf(!E2E)(
             >(`(() => { const s = __bh.renderer.earthScenery, t = s.stats(), tail = (k) => String(k ?? "").split(":").filter((x) => /^(sr|rw|lv|q)/.test(x) || x === "q").join(":");
               return [${s.toFixed(1)}, ${st.frame ?? -1}, t.status, t.quick, s.pending ? s.pendingWhy() : null, tail(s.requested), tail(s.applied),
                 Math.round(s.speed), s.lastMs?.full ?? null, s.fastFlight(), s.fullSceneCoversEye(), s.streetMissing?.size ?? null]; })()`),
+          );
+          tilesS.push(
+            await app.js<unknown[]>(`(() => {
+              const et = __bh.renderer.earthTiles, why = et.pendingWhy(100000);
+              const c = [0, 0, 0, 0, 0, 0, 0];
+              for (const w of why) {
+                if (w.startsWith("load ")) c[w.includes("in flight") ? 0 : w.includes("in memory") ? 2 : w.includes("failed") ? 3 : 1]++;
+                else if (w.startsWith("refine")) c[4]++; else if (w.startsWith("page")) c[5]++; else if (w.startsWith("state")) c[6]++;
+              }
+              return [${s.toFixed(1)}, ${st.frame ?? -1}, et.pending, et.orthoPending, et.finest, ...c, why.slice(0, 3)]; })()`),
           );
           farS.push(
             await app.js<
@@ -398,6 +415,7 @@ describe.skipIf(!E2E)(
         series: rep.log.map((f) => [f.i, Math.round(f.ms), Math.round(f.waitMs), f.incomplete.length]),
         far: farS,
         scene: sceneS,
+        tiles: tilesS,
       };
       console.log(`  near scene: ${JSON.stringify(sceneS.filter((_, i) => i % 5 === 0))}`);
       const fm = farS.filter((r) => (r[4] as number) > 0);

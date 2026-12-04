@@ -441,7 +441,10 @@ is written there, and is not brought back by `remote.ts`. Test: `tests/e2e-emit.
    OpenFreeMap's, WorldCover's and Overture's ranges — is served from one folder per machine, shared by every e2e and every session,
    fetched by Bun the first time and kept (`tests/e2e/lib/earth-cache.ts`, Chrome's Fetch domain on the page **and on its dedicated
    workers**: the scenery's, the building cells'). What is kept is what the PWA keeps (`classify` → `"tile"`); **never the live data**
-   (weather, METAR, traffic, solar wind, Overpass, geocoding) **nor OpenStreetMap's own map tiles** (their policy). The Service
+   (weather, METAR, traffic, solar wind, Overpass, geocoding) **nor OpenStreetMap's own map tiles** (their policy). A host is kept
+   only if its pattern is paused (`patterns` in `earth-cache.ts`): Luxembourg's (`*geoportail.lu*`: the ACT's LiDAR terrain and its
+   orthophotos) was not until 4 Dec 2026 — every e2e over Luxembourg fetched them from the network, a film's time varying 65–155 s
+   (studio-rv8); a new national source adds its hosts there. The Service
    Worker's own fetches too (`sw: true` — PLAN-J8 J8-6 (b), Sam, 16 Nov 2026: its target attached by its own socket — with the worker
    registered, the page's and its workers' tiles go through it —; an offline zone downloaded once for every e2e; witness
    `earth-cache-sw-witness`). A test that **measures the downloads** keeps the network with the header line `// Earth data: network`

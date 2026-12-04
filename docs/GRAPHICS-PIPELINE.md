@@ -114,6 +114,12 @@ trajet, depuis le 2ᵉ lot), puis rues et maillages — plus les forêts (112 s 
 workers à elles, dans les caches que lisent les pools du jeu. Les tuiles de relief et les orthophotos ne sont pas préparées (80 s
 d'attente cumulées sur un film de Luxembourg, 4 déc.). Aucune passe ni ressource GPU ; le temps de chaque attente d'image compté par
 raison (`waitBy`). Mesures : e2e `studio-rv8` (référence `RV8_PREP=0`, puis préparé ; `RV8_PLACE=lux` avec le paquet national).
+**Les tuiles pendant un film (RV8, 4 déc.)** : la publication des pages (J2-1, `EarthTiles.publish`) et le départ des chargements
+(`FrameBudget`, 2 ms) n'ont plus de budget par image pendant une capture (`earthTiles.film`, posé par le renderer avant `publish`) :
+toutes les pages arrivées publiées dans l'image, chaque chargement parti dès qu'il est demandé (le plafond d'envols, `MAX_INFLIGHT` 8,
+reste). Mesuré (ce Mac, e2e `studio-rv8` Luxembourg-ville, passages alternés) : attente des tuiles 97,3 / 111,9 s → 56,4 / 49,5 s,
+film 155,8 / 172,7 s → 129,6 / 119,2 s ; les relevés « page » d'environ 1 350 à 58. Reste à l'image 0 l'affinage national de 8 tuiles
+z 14 (« refine », 22–27 s), données sur disque.
 **La scène proche pendant un film (RV8, 4 déc.)** : les révisions des rues (`EarthScenery`, au plus une toutes les 20 s,
 `STREET_REBUILD_MS`, et 4 s après la première arrivée) suivent l'horloge du film (`setRhythm`, `frameNow`) pendant une capture, le
 temps réel sinon. Sur le temps réel, une image de film de 20–30 s déclenchait une scène complète à chaque image : Luxembourg-ville
@@ -1908,7 +1914,7 @@ Paris jusqu'à `earthSettled` » chronométré par étape.
 
 <!-- pipeline-inventory:begin (bun scripts/pipeline-inventory.ts --write) -->
 
-_Généré le 2026-12-04T22:44:51Z sur `5f8149adc` (arbre de travail). Ne pas éditer à la main : relancer l'outil._
+_Généré le 2026-12-04T23:24:09Z sur `1a5672d15` (arbre de travail). Ne pas éditer à la main : relancer l'outil._
 
 **136 sites de création de pipeline** (92 rendu, 44 calcul, dont 71 asynchrones) et 48 `createShaderModule` dans 34 fichiers ; **49 programmes WGSL** (17 fichiers .wgsl, 32 chaînes dans le TypeScript) ; **67 libellés de passes** du profileur GPU (+ 11 sites à libellé dynamique).
 
@@ -1992,7 +1998,7 @@ _Généré le 2026-12-04T22:44:51Z sur `5f8149adc` (arbre de travail). Ne pas é
 | `src/renderer.ts:11298` | compute async | `clouds` | `cloudShadow` |
 | `src/renderer.ts:11380` | compute async | `sky ambient write` | `cloudLightVolume` |
 | `src/renderer.ts:11462` | compute async | — | `skyAmbient` |
-| `src/renderer.ts:14071` | compute async | — | `probe` |
+| `src/renderer.ts:14073` | compute async | — | `probe` |
 | `src/sea/fft-gpu.ts:131` | compute | — | — |
 | `src/ship.ts:894` | compute | — | `vs` |
 | `src/ship.ts:914` | render | — | `fsJetGlass` |
@@ -2033,7 +2039,7 @@ _Généré le 2026-12-04T22:44:51Z sur `5f8149adc` (arbre de travail). Ne pas é
 | `src/system/earth-shore.ts:272` | compute async | `earth shore bake` | — |
 | `src/system/earth-tiles.ts:1499` | compute | — | `main` |
 | `src/system/earth-tiles.ts:1500` | compute | `bc7 study: a layer` | `main` |
-| `src/system/earth-tiles.ts:3668` | render | `imagery mips` | `vs`, `fs` |
+| `src/system/earth-tiles.ts:3679` | render | `imagery mips` | `vs`, `fs` |
 | `src/system/giant-tile.ts:244` | compute | `giant tile` | `e` |
 | `src/system/gtao.ts:118` | compute async | — | `gtao` |
 | `src/system/hd-maps.ts:300` | render | — | `vs`, `entry` |
@@ -2203,7 +2209,7 @@ _Généré le 2026-12-04T22:44:51Z sur `5f8149adc` (arbre de travail). Ne pas é
 | `scenery raster cull` | `src/renderer.ts:13094` | 1 |
 | `ground occlusion` | `src/renderer.ts:13138` | 1 |
 | `trees' shadow map` | `src/renderer.ts:13143` | 1 |
-| `horizon bake` | `src/renderer.ts:13429` | 1 |
+| `horizon bake` | `src/renderer.ts:13431` | 1 |
 | `ship probe: mips` | `src/ship.ts:2099` | 1 |
 | `ship probe: GGX` | `src/ship.ts:2111` | 1 |
 | `ship probe: SH` | `src/ship.ts:2118` | 1 |
@@ -2256,7 +2262,7 @@ Leur coût n'apparaît que dans l'intervalle de complétion de la frame (ou d'un
 | render pass | `src/noise3d.ts:124` |
 | render pass | `src/renderer.ts:5775` |
 | compute pass | `src/renderer.ts:8862` |
-| compute pass | `src/renderer.ts:14090` |
+| compute pass | `src/renderer.ts:14092` |
 | compute pass | `src/sea/fft-gpu.ts:275` |
 | compute pass | `src/sea/fft-gpu.ts:279` |
 | render pass | `src/ship.ts:3570` |
@@ -2270,7 +2276,7 @@ Leur coût n'apparaît que dans l'intervalle de complétion de la frame (ou d'un
 | render pass | `src/system/earth-maps.ts:276` |
 | compute pass | `src/system/earth-tiles.ts:1524` |
 | compute pass | `src/system/earth-tiles.ts:1553` |
-| imagery mips | `src/system/earth-tiles.ts:3699` |
+| imagery mips | `src/system/earth-tiles.ts:3710` |
 | render pass | `src/system/hd-maps.ts:320` |
 | horizon mips | `src/system/horizon-maps.ts:767` |
 | terrain cache fade | `src/system/terrain-cache.ts:482` |

@@ -416,6 +416,22 @@ sur Paris, 220 m/s, une prise de 10,5 s (deux virages à ±30° d'inclinaison, l
   première scène complète faite avant la première image. Planches `docs/progress/rendu-video/rv8-lux-base.jpg`, `rv8-lux-prep.jpg`,
   `rv8-lux-fast.jpg`.
 
+**Troisième lot, mesuré le 4 déc. (23:25 UTC, ce Mac, e2e `studio-rv8` `RV8_PLACE=lux` sans préparation).** Ce que les tuiles
+attendent, relevé chaque seconde (`tiles` du rapport) : aucune en file ni en vol ; à l'image 0, 8 tuiles z 14 en « refine » (les
+hauteurs nationales, ≈ 25 s) ; ensuite des tuiles reçues en attente de publication (« page »), tenues au budget du jeu (1,5 ms de
+publication et 2 ms de départs par image, quand une image de film en coûte plus de 100).
+- **Les tuiles sans budget d'image pendant un film** (`earthTiles.film`, posé par le renderer ; levier de mesure
+  `earthTiles.filmUnbounded`). **Mesuré**, passages alternés budget du jeu / levé / du jeu / levé (la machine chauffant d'un passage à
+  l'autre) : attente des tuiles 97,3 et 111,9 s → 56,4 et 49,5 s ; film 155,8 et 172,7 s → 129,6 et 119,2 s
+  (−24 % en moyenne) ; relevés « page » ≈ 1 350 → ≈ 58.
+- **Le cache disque de l'e2e ne gardait pas le Luxembourg** (`*geoportail.lu*` absent de ses motifs : le LiDAR de l'ACT et ses
+  orthophotos rechargés d'Internet à chaque passage). Corrigé : les écarts de 65 à 155 s entre passages identiques venaient en partie
+  de là. Les mesures de Luxembourg d'avant (2ᵉ lot) comprennent donc le réseau.
+- **La chaleur** : sur cinq passages enchaînés, le dessin des 252 images passe de 20,4 s (premier) à 31–40 s : un A/B de films se fait
+  en passages alternés, jamais un côté après l'autre.
+- **Reste, prochaine étape** : l'affinage national de l'image 0 (22–27 s à chaque passage, données sur disque : ce n'est pas le
+  réseau) ; les refontes de la scène proche (forêt 26–30 s, refontes 27–31 s par film).
+
 ### RV9 — Le Studio côté joueur, TARS, les docs
 
 - Le panneau : source, palier et détails, durée et cadence, HUD, son, brouillon, puis le rendu. Pendant le rendu : image n/N,

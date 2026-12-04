@@ -2081,6 +2081,14 @@ export class EarthTiles {
   private haloScan: { i: number; halo: [Level, number, number, number][]; lonT: number; sinLat: number } | null = null;
   /** the halo's slice [ms] (HALO_SLICE_MS; the tests: Infinity — one request looks it all over) */
   haloSliceMs = HALO_SLICE_MS;
+  /**
+   * (PLAN-RENDU-VIDEO-AAA RV8, 4 Dec 2026) a film is captured (the renderer sets it — `film && filmUnbounded`): no image's budget for
+   * the page's thread — the loads started and the pages published as they come, all of them —, a film keeping no cadence: its
+   * frames waited for pages held to 1.5 ms of publication an image while each image cost 100+ ms (studio-rv8, Luxembourg-ville)
+   */
+  film = false;
+  /** a measure's lever (studio-rv8 `RV8_TILES=bounded`): false keeps the game's budgets during a film — the old path, the witness */
+  filmUnbounded = true;
   /** each level's halo found whole in memory (its window, its ring, the cache's epoch and the sources' generation then): not looked
    *  over again until one of them changes */
   private haloWhole = new Map<Level, string>();
@@ -2555,7 +2563,7 @@ export class EarthTiles {
   }
   /** J2 (the peaks): may a load start now — within the image's budget (FrameBudget)? Not: the next ones wait (requestLater) */
   private startOk(): boolean {
-    if (this.frame.mayStart(performance.now())) return true;
+    if (this.film || this.frame.mayStart(performance.now())) return true;
     if (this.pubProbe) this.pubNow.refused++;
     this.requestLater();
     return false;
@@ -3615,7 +3623,10 @@ export class EarthTiles {
     this.frameOpened = false;
     if (!this.pages.size && this.mips.empty) return 0;
     const budget =
-      budgetMs ?? Math.min(this.pages.oldest(p0) > PUB_CATCHUP_AFTER_MS ? PUB_CATCHUP_MS : PUB_BUDGET_MS, Math.max(this.frame.left(p0), 0));
+      budgetMs ??
+      (this.film
+        ? Number.POSITIVE_INFINITY
+        : Math.min(this.pages.oldest(p0) > PUB_CATCHUP_AFTER_MS ? PUB_CATCHUP_MS : PUB_BUDGET_MS, Math.max(this.frame.left(p0), 0)));
     const rank = (j: PageJob) => {
       const n = 2 ** j.z;
       let dx = j.x - Math.floor(cx0(this.lon) * n);
