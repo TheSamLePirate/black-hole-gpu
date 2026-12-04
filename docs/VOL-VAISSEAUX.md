@@ -451,6 +451,10 @@ prend la main — le nez bascule vers la poussée en quelques secondes, puis la 
 pas). Vérifié en jeu le 11 novembre (e2e `apprendre-vaisseaux`, leçon 10) : le Lander comme le Ranger, de Tranquillité,
 atteignent l'orbite de 100 km.
 
+**Le train** : pendant le décollage automatique, l'autopilote le manœuvre seul (G est refusé) ; il le rentre dès 15 m
+au-dessus du sol (depuis le 4 déc. 2026, `tests/takeoff-flight.test.ts` ; avant, il restait sorti jusqu'à 600 m). Le Lander,
+sur ses pieds, n'a pas de train à rentrer.
+
 **Par `__bh`** (le Lander ou le Ranger) : `__bh.game.land("moon", 0.674, 23.473)` ; `c.launchGoal = { altKm: 100, incDeg: null }` ;
 `p.auto = "none"; p.setAuto("takeoff")` ; réussi quand `status().status === "orbit"` et `orbit.circular.km` ≈ 100 (le
 test de l'école : périapside > 80 km) — le décollage devient `circularize` puis souvent `node`.
@@ -545,7 +549,10 @@ toujours quelque part dans la flotte ; `isAircraft` = les deux derniers, posés 
 
 Train (`src/gear.ts`) : Ranger — hauteur 1,8 m, roue avant directrice (z 6,5 m), deux principales freinées (x ±4 m),
 ζ 0,6, μ 0,8, freinage 0,45 ; patins de ventre quand `gearExt < 1`. Lander — quatre pieds (±4,2 ; −6,15 ; ±4,2 m), course
-0,5 m, hauteur 6 m, pas de ventre (toujours sur ses pieds). Sortie ou rentrée : **8 s**.
+0,5 m, hauteur 6 m, pas de ventre (toujours sur ses pieds). Sortie ou rentrée : **8 s**. Sous un autopilote, le train se
+manœuvre seul (G est refusé) : en approche, en atterrissage ou en rentrée, sorti sous 600 m ; au **décollage** (`takeoff`, la
+mise en orbite depuis le sol), rentré dès 15 m au-dessus du sol (depuis le 4 déc. 2026 ; avant, la règle de l'atterrissage le
+laissait sorti jusqu'à 600 m — `tests/takeoff-flight.test.ts`).
 
 Départ de la flotte (`src/fleet.ts` `fleetStart`) : l'Endurance en orbite circulaire à 800 km, 40° derrière l'ISS dans
 son plan ; le Lander à 500 km, 25° devant ; le Ranger amarré au port avant de l'Endurance. L'ISS a deux ports

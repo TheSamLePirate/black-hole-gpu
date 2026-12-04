@@ -44,7 +44,12 @@ export type Shot = ShotKind & { preroll?: number };
 type ShotKind =
   | { kind: "own"; mount: "director"; cine: CineShot; hold: number; label: string }
   /** (PV4) the A320's own cameras too — the passenger at his window, along the left wing, under the belly on the gear, the fin's top */
-  | { kind: "own"; mount: "cockpit" | "chase" | "passenger" | "wing" | "gear" | "tail"; hold: number; label: string }
+  | {
+      kind: "own";
+      mount: "cockpit" | "chase" | "passenger" | "wing" | "gear" | "tail" | "quarter" | "rear" | "dorsal" | "belly";
+      hold: number;
+      label: string;
+    }
   | { kind: "own"; mount: "around"; yaw: number; pitch: number; dist: number; hold: number; label: string }
   | {
       kind: "subject";
@@ -402,8 +407,8 @@ function levelAxes(P: V3, dir: readonly number[]) {
 }
 /** A fly-by's eye (PV4): `lead` seconds on along the velocity `v` [m/s] from P, `side` metres to the path's right on the level, `up`
  *  over it. (The place under it then, to set it over the ground: the caller's.) */
-export function flybyEye(P: V3, v: readonly number[], lead: number, side: number, up: number): V3 {
-  const { r, U } = levelAxes(P, v);
+export function flybyEye(P: V3, v: readonly number[], lead: number, side: number, up: number, level: readonly number[] = v): V3 {
+  const { r, U } = levelAxes(P, level);
   return [0, 1, 2].map((i) => P[i]! + v[i]! * lead + r[i]! * side + U[i]! * up) as V3;
 }
 /** A tracking shot's eye (PV4): beside a subject at P on its level heading (`dir`: its velocity, or its nose): `side` metres to its
@@ -602,6 +607,9 @@ export class Director {
   private about = "self";
   /** a chase's or a track's eye's offset from its subject now, on its spring (null: set at the next frame) */
   private offset: V3 | null = null;
+  /** an orbit's « behind »: the craft's nose laid on its horizon, the last one that meant something — a craft standing on its tail
+   *  has none (the Ranger's climb: the eye thrown off, the craft out of the picture — PV5 film 6, run 4) */
+  private flatRef: V3 | null = null;
   /** a fly-by's eye, fixed at its cut */
   private flyAt: V3 | null = null;
   /** the subject's last velocity (a shake's load) */
@@ -895,6 +903,21 @@ export class Director {
     const ahead = this.promo && lead && !o.gone ? 1 / this.promo.o.fps : 0;
     const P = o.p.map((x, i) => x + o.v[i]! * ahead) as V3;
     const dt = this.promo ? 1 / this.promo.o.fps : 0.04;
+    // (its nose laid on its horizon, each frame of every shot — kept across the cuts: a craft already on its tail at an orbit's cut
+    // keeps the « behind » it had on the runway)
+    {
+      const { U } = enuAt(P);
+      const fw = o.fwd as V3;
+      const flat = fw.map((x, i) => x - U[i]! * dot3(fw, U)) as V3;
+      if (Math.hypot(...flat) > 0.25 * Math.hypot(...fw)) this.flatRef = norm3(flat);
+      else {
+        // (none kept — the cuts before it a tripod's, a cockpit's —: a craft pitched up on its tail has its back the other way, its
+        // top's opposite laid on the horizon is where its nose pointed)
+        const up = o.up as V3;
+        const back = up.map((x, i) => -(x - U[i]! * dot3(up, U))) as V3;
+        if (!this.flatRef && Math.hypot(...back) > 0.25) this.flatRef = norm3(back);
+      }
+    }
     const shake = (amp: number | undefined) => {
       if (!amp) return [0, 0, 0] as const;
       // (more at speed and under load: the air's buffet — its speed [m/s] and its acceleration from its last velocities)
@@ -904,7 +927,16 @@ export class Director {
       return shakeAt(o.t, amp * (0.4 + Math.min(sp, 400) / 400 + Math.min(A, 9) / 9));
     };
     const set = async (eye: V3, target: V3, fov: number | undefined, up?: readonly number[], amp?: number, subject: V3 = P) => {
-      const look = lookFrom(eye, target);
+      let look = lookFrom(eye, target);
+      // (never under the ground — Sam, 3 Dec 2026: « que pendant les transitions, les mouvements de caméra n'aillent pas sous le sol »:
+      // an eye less than 3 m over the ground under it lifted to 3 m, its look kept on the subject)
+      if (look.h < 9000) {
+        const g = await this.page.js<number | null>(`__bh.sys.groundAt(${look.lat}, ${look.lon})`).catch(() => null);
+        if (typeof g === "number" && Number.isFinite(g) && look.h < g + 3) {
+          eye = geodeticToCart(WGS84_A, WGS84_F, (look.lat * Math.PI) / 180, (look.lon * Math.PI) / 180, g + 3) as V3;
+          look = lookFrom(eye, target);
+        }
+      }
       const [dh, dp, dr] = shake(amp);
       const roll = (up ? rollFor(eye, target, up) : 0) + dr;
       if ("focus" in s && s.focus) await this.page.js(`__bh.film.focus(${Math.hypot(...subject.map((x, i) => x - eye[i]!))})`);
@@ -930,8 +962,15 @@ export class Director {
       });
       return set(spring(c.eye, s.lag ?? 0.35), c.target, at(s.fov, u), c.up, s.shake);
     }
+    // (a heading on the level: a craft climbing on its tail — the Ranger's rocket climb — has none of its own, its velocity and its
+    // nose straight up: the nose laid on the horizon it last had, as the orbit's)
+    const level = (d: readonly number[]) => {
+      const { U } = enuAt(P);
+      const k = dot3(d, U);
+      return this.flatRef && Math.hypot(...d.map((x, i) => x - U[i]! * k)) < 0.25 * Math.hypot(...d) ? this.flatRef : d;
+    };
     if (s.kind === "track") {
-      const dir = Math.hypot(o.v[0]!, o.v[1]!, o.v[2]!) > 5 ? o.v : o.fwd;
+      const dir = level(Math.hypot(o.v[0]!, o.v[1]!, o.v[2]!) > 5 ? o.v : o.fwd);
       const eye = spring(trackEye(P, dir, at(s.side, u)!, at(s.up, u)!, at(s.along, u)!), s.lag ?? 0.25);
       if (!s.look)
         return set(
@@ -951,7 +990,7 @@ export class Director {
     if (s.kind === "flyby") {
       // (the eye set at the cut — where the subject will pass `lead` s on, beside its path; over the ground there, read once)
       if (!this.flyAt) {
-        let eye = flybyEye(P, o.v, s.lead, s.side, s.up);
+        let eye = flybyEye(P, o.v, s.lead, s.side, s.up, level(o.v));
         if (s.ground) {
           const g = cartToGeodetic(WGS84_A, WGS84_F, eye);
           const lat = (g.lat * 180) / Math.PI,
@@ -987,7 +1026,8 @@ export class Director {
       }
       return set(eye, F.target, F.fov);
     }
-    const eye = orbitEye(P, o.fwd as V3, at(s.yaw, u)!, at(s.pitch, u)!, at(s.dist, u)!);
+    // (its « behind » the nose laid on the horizon while it has one — a quarter of it at least —, else the last such)
+    const eye = orbitEye(P, this.flatRef ?? (o.fwd as V3), at(s.yaw, u)!, at(s.pitch, u)!, at(s.dist, u)!);
     return set(eye, P, at(s.fov, u));
   }
 

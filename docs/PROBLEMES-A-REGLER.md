@@ -3,6 +3,18 @@
 Problèmes constatés, pas encore réglés. Chaque entrée : la date (UTC), ce qui est mesuré ou observé et sa source, la cause
 connue ou supposée, la piste. Une entrée réglée est barrée avec le commit qui la règle, pas effacée.
 
+## Le voyage du vaisseau vu de sa poursuite : le Ranger se balance dans l'image et en sort (relevé le 4 décembre 2026, e2e `promo-ranger` run 7, kerr-mini)
+
+**Référence : `VOYAGE-VAISSEAU-CHASE`.** Le Ranger en orbite de 400 km, `settings.voyageWho = "ship"`, `shipMount = "chase"`,
+`__bh.goTo("moon")` (`voyageWall` 9 s, β 0,063 au plus) : pendant les 9 s du voyage (job 20261204-001407-promo-ranger-7, images
+1200–1425), le Ranger change de place, de taille et d'attitude d'une demi-seconde à l'autre, sort de l'image (images 1230, 1320),
+puis n'en montre qu'un bout devant la Lune ([planche](progress/promo/pv5-ranger-7-voyage.jpg)) ; Sam, en le regardant : « le ranger
+bouge frénétiquement n'importe comment ». La vue de poursuite est pourtant fixée au vaisseau (`mounts.ts` `chase`, 13,5 m derrière,
+4,4 m au-dessus). **Cause supposée, non établie** : le voyage place lui-même la vue (`camera/voyager.ts` `voyagePlace` : la visée
+tournée vers la Lune, lissée, fondue vers le cadrage d'arrivée), alors que le vaisseau dessiné garde sa propre attitude ; la vue et
+le vaisseau ne tournent plus ensemble. Piste : pendant un voyage du vaisseau, orienter le vaisseau sur la vue du voyage (ou la vue
+de poursuite sur le vaisseau), puis revoir ces images. En attendant, le film joue le voyage sans le filmer (coupe dans le temps).
+
 ## Des points blancs dans le ciel de jour, comme des étoiles (relevé le 3 décembre 2026, e2e `promo-world` run 1, kerr-mini)
 
 **Référence : `CIEL-POINTS-JOUR`.** Revu le même soir dans `promo-airliner` KLAX ([premier plan, 2 s](progress/promo/pv5-klax-1.jpg) :
@@ -14,6 +26,15 @@ lumière, une étoile physique (quelques 10⁻⁵ lux sur un pixel de ~7·10⁻�
 établie** : les étoiles du catalogue posées par `splatStar` (`trace.wgsl`) puis ajoutées par la passe `stars` (`post.wgsl`) sans
 tenir compte du ciel de jour, ou autre chose (des points lointains, de la neige, des nuages minuscules). Piste : la même vue avec
 le ciel du fond coupé (`TUNE_SKIP` 1), puis avec le splat d'étoiles coupé.
+
+## La fumée d'une épave qui tombe : un grand triangle brun plat (relevé le 3 décembre 2026, e2e `promo-war` run 2, ce Mac)
+
+**Référence : `FUMEE-EPAVE-PLATE`.** Le 2 contre 2 au large de Toulon au crépuscule, la caméra tournant autour d'un abattu
+(`subject` `around` sur son épave, à ~50 m) : la fumée qui part de l'épave n'est pas un panache mais un **coin brun uniforme**, net,
+qui s'élargit jusqu'au bord de l'image ([image 9,5 s](progress/promo/pv5-war-2-fumee.jpg), [planche](progress/promo/pv5-war-2.jpg),
+4,4–11 s). **Cause non établie** : un ruban de fumée vu presque par sa tranche ou de trop près (ses quads étirés jusqu'à la caméra),
+la fumée noire (sorte 10) sans bruit ni dégradé de densité. Piste : la même épave vue de 50, 200 et 1 000 m, puis la largeur et
+l'opacité de la sorte 10 près de la caméra.
 
 ## KLAX : des arbres-sucettes géants et des houppiers en losange qui flottent sur l'herbe entre les pistes (relevé le 3 décembre 2026, e2e `promo-airliner` `PROMO_FIELD=KLAX` run 1, kerr-mini)
 

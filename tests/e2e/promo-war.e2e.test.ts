@@ -160,22 +160,20 @@ describe.skipIf(!E2E)("F-35s fighting together — the dogfight 2v2, filmed from
           },
           3,
         );
-      // (between the events, every 4 s: a fighter chased — in turn —, or the fight framed together)
+      // (between the events, every 4 s: a fighter chased, in turn — the fight framed together showed them specks kilometres apart
+      // over an empty sky: run 2, 3 Dec 2026)
       if (!cut && t >= heldTo && E.fighters.length) {
         const who = E.fighters[between % E.fighters.length]!;
-        const s: Shot =
-          between % 3 === 2 && E.fighters.length > 1
-            ? { kind: "group", targets: E.fighters, yaw: 200, pitch: 10, fov: 48, from: 64, hold: 99, label: "the fight framed together" }
-            : {
-                kind: "subject",
-                target: who,
-                view: "chase",
-                yaw: between % 2 ? 25 : -20,
-                pitch: 8,
-                zoom: 1.5,
-                hold: 99,
-                label: `${who} turning hard`,
-              };
+        const s: Shot = {
+          kind: "subject",
+          target: who,
+          view: "chase",
+          yaw: between % 2 ? 25 : -20,
+          pitch: 8,
+          zoom: 1.5,
+          hold: 99,
+          label: `${who} turning hard`,
+        };
         between++;
         await take(t, s, 4);
       }

@@ -1455,7 +1455,13 @@ function flyShip(this: CameraController, dt: number, pad: ReturnType<GamepadInpu
   }
   const P = this.pilot;
   const byItself = s.autoGear || P.auto === "entry" || P.auto === "land" || P.auto === "takeoff";
-  if (byItself && !this.onBelly) this.gearDown = gearByItself(onGround, hGround(), LA?.speed);
+  if (byItself && !this.onBelly) {
+    // (a take-off's own — the spacecraft's, lowthrust.ts —: up once off the ground and 15 m over it, as the jets' runway take-off;
+    // the landing's rule, down under 600 m, kept it out to 600 m: the Ranger's rocket climb from Kourou, 3 Dec 2026, its gear out
+    // 9 s after the lift-off — the pilot's G refused under « takeoff »)
+    const h = hGround();
+    this.gearDown = P.auto === "takeoff" && !s.autoGear ? onGround || (h !== undefined && h < 15) : gearByItself(onGround, h, LA?.speed);
+  }
   // (the A320's gear without its green system: it holds where it is — down by its gravity extension, some 25 s)
   const pw = fleet.active === "a320" ? this.a320Pw : null;
   if (fleet.active === "a320" && this.a320Gravity) {

@@ -27,13 +27,14 @@ const R = promoRender();
 const SIZE = { width: R.width, height: R.height, scale: R.scale };
 
 /** a field's landing: its runway end (the prefix of its id), its date, a place near it where its runways' list loads, how far out the
- *  film begins on the final [m], the touchdown camera's place (past the threshold, left of the axis [m]), the shots' holds before it */
+ *  film begins on the final [m], the touchdown camera's lead (the seconds from its cut to the touch: it is set on the grass where the
+ *  jet will be then), the shots' holds before it */
 interface Field {
   end: string;
   utc: string;
   near: [number, number];
   startM: number;
-  tz: [number, number];
+  touchLead: number;
   holds: { flyby: number; passenger: number; cockpit: number; chase: number };
   clouds: number;
   name: string;
@@ -44,7 +45,8 @@ const FIELDS: Record<string, Field> = {
     utc: "2026-07-10T18:25:00Z",
     near: [43.62, 7.27],
     startM: 2100,
-    tz: [420, 95],
+    // (not measured: its film not run since the grass camera became the director's — an estimate from its 2.1 km and its holds)
+    touchLead: 14,
     holds: { flyby: 6, passenger: 5, cockpit: 6, chase: 5 },
     clouds: 0,
     name: "Nice",
@@ -55,8 +57,8 @@ const FIELDS: Record<string, Field> = {
     near: [33.95, -118.33],
     startM: 3000,
     // (run 1, 3 Dec: the grass camera 110 m off waited 17 s for the jet still far, giant trees beside it — 70 m off, cut in 12 s
-    // before the touch: the chase from under held longer)
-    tz: [430, 70],
+    // before the touch: the chase from under held longer; run 2: the touch 11.9 s after that cut)
+    touchLead: 12,
     holds: { flyby: 7, passenger: 7, cockpit: 9, chase: 13 },
     clouds: 0,
     name: "Los Angeles",
@@ -149,22 +151,11 @@ describe.skipIf(!E2E)(`the airliner clip — an A320 landing at ${F.name}`, () =
     expect(left).toBeLessThan(START_M);
     await app.js(`(() => { __bh.camera.gearDown = true; __bh.freeze(true); return 1; })()`);
     await app.settled(60_000);
-    const thr = await app.js<{ lat: number; lon: number; hdg: number }>(
-      `(() => { const R = __bh.camera.a320App.rwy; return { lat: R.lat, lon: R.lon, hdg: R.hdg }; })()`,
-    );
     await app.stepDone(`en finale à ${(left / 1000).toFixed(2)} km du seuil`);
 
     await app.step("le film image par image");
     const D = new Director(app, { filmDir: DIR, log: (t) => console.log(`  ${t}`) });
     await D.recordPromo({ ...R });
-    // (the camera on the grass beside the touchdown zone: 420 m past the threshold, 95 m left of the axis — the field's own)
-    const Dg = Math.PI / 180;
-    const h = thr.hdg * Dg;
-    const [along, side] = F.tz;
-    const tz = {
-      lat: thr.lat + (along * Math.cos(h) + side * Math.sin(h)) / 111_195,
-      lon: thr.lon + (along * Math.sin(h) - side * Math.cos(h)) / (111_195 * Math.cos(thr.lat * Dg)),
-    };
     await D.program([
       {
         kind: "flyby",
@@ -198,7 +189,20 @@ describe.skipIf(!E2E)(`the airliner clip — an A320 landing at ${F.name}`, () =
         hold: F.holds.chase,
         label: "chased from under: the gear, the flaps",
       },
-      { kind: "tripod", lat: tz.lat, lon: tz.lon, h: 2, hold: 99, label: "the touch, from the grass" },
+      // (the camera on the grass 70 m left of the axis where the jet will touch — `touchLead` s on along its path —, the director's:
+      // its lens on the jet each frame, zooming to hold it. Run 2's — the game's tower on a fixed place, 3 Dec 2026 — filmed the
+      // sunset and the trees at the touch, the jet out of its frame: Sam, « on doit TOUJOURS voir » the craft)
+      {
+        kind: "flyby",
+        lead: F.touchLead,
+        side: -70,
+        up: 2,
+        ground: true,
+        frame: 0.3,
+        shake: 0.04,
+        hold: 99,
+        label: "the touch, from the grass",
+      },
     ]);
     const marks: { t: number; what: string }[] = [];
     const checks: { t: number; lost: string | null; animate: boolean }[] = [];

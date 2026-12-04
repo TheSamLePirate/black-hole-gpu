@@ -60,3 +60,25 @@ test("from Tranquility to a 1° orbit: 1° about the Moon's pole of the date (PL
   expect(Math.abs(inc - 1)).toBeLessThan(0.3);
   expect(Math.abs(shown - inc)).toBeLessThan(0.05);
 }, 120_000);
+
+test("the take-off's gear up once 15 m over the ground — not kept out to 600 m by the landing's rule (the Ranger's climb, 3 Dec 2026)", () => {
+  const g = ourGroundPose("moon", TRANQUILITY.lat, TRANQUILITY.lon, 0);
+  const { c, fly } = flight({ ...g, landed: g.landed }, false);
+  c.launchGoal = { altKm: 100, incDeg: null };
+  c.pilot.auto = "none";
+  c.pilot.setAuto("takeoff");
+  const alt = () => rangerStatus(c.s, c, c.flightInfo(), c.nowTime()).altKm;
+  fly(1 / 30);
+  const alt0 = alt();
+  const down0 = c.gearDown;
+  let rise = Number.NaN;
+  fly(120, () => {
+    if (c.gearDown) return false;
+    rise = (alt() - alt0) * 1e3;
+    return true;
+  });
+  console.log(`  gear down on the ground ${down0}, up ${rise.toFixed(1)} m over it`);
+  expect(down0).toBe(true);
+  expect(rise).toBeGreaterThan(5);
+  expect(rise).toBeLessThan(60);
+}, 60_000);

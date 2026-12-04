@@ -474,6 +474,7 @@ expect(r.log.some((l) => /Hard landing|collapsed|tipped/.test(l))).toBe(false);
 
 | Symptôme | Cause | Remède |
 |---|---|---|
+| Un film du réalisateur perd l'appareil juste après une touche de vol (l'œil s'envole vers la cible, l'image fige ou montre le sol) — promo-ranger, 3 déc. 2026 | l'œil du réalisateur (`__bh.film.eye`) est la caméra spectateur : les touches de scène y passent avant celles du vol, G y est le « voyage » de la caméra vers sa cible ; et sous l'autopilote de décollage, `setGear` refuse le pilote (l'autopilote rentre le train lui-même) | pendant un film, aucune touche de vol : laisser l'autopilote faire, ou poser l'état (`camera.gearDown`) comme les autres e2e ; lire `camera.gearDown` pour dater l'événement |
 | Un replay Airport commence en croisière au lieu du départ historique | `pathOf` ne conserve que les 200 dernières secondes des relevés fournis ; charger cinq minutes futures exclut le début attendu | fournir d’abord le snapshot observé à l’arrêt, puis une fenêtre de relevés contenant l’instant dessiné ; vérifier phase, `gnd`, vitesse et sujet courant avant chaque capture (`airport-experience`, 28 nov. 2026) |
 | Le jet plane jusqu'au sol, manette à 0 | `flyAt` laisse la manette à 0 ; l'autothrottle n'a pas pris (refusé avant le premier pas en mode avion, ou basculé deux fois) | quelques pas après `flyAt`, puis `apSet({ ap: true, athr: true, … })` ; vérifier `jetModes.spd !== null` et `pilot.engineNow > 0` |
 | L'autopilote se coupe au second appel | `jetToggle` bascule | forme gardée ou `apSet` |
