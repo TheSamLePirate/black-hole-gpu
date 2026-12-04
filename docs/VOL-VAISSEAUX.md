@@ -104,7 +104,9 @@ __bh.settings.spaceAssist = "assisted";           // "manual" · "realistic" · 
 - **Le SAS** (T) amortit les rotations et tient l'attitude quand le manche est lâché. Sans lui, le manche donne une
   accélération de rotation que seul un contre-manche arrête.
 - **Le RCS** : des petits propulseurs qui **translatent** le vaisseau sans le tourner (I/K, J/L, H/N), à 8 % de la
-  poussée principale ; **⇧9** fait des touches d'attitude des touches de translation (utile pour l'amarrage).
+  poussée principale ; **⇧9** fait des touches d'attitude des touches de translation (utile pour l'amarrage). Les petites
+  corrections (celles du pilote d'amarrage, 0,1 à 2 % de la poussée) se voient et s'entendent en brèves bouffées des tuyères,
+  d'autant plus fréquentes que la correction est forte (`jets.ts`, depuis le 5 déc. 2026 ; avant, rien sous 3 %).
 - **Le nez n'est pas la trajectoire** : on peut voler en marche arrière, de travers. Ce qui compte est la vitesse par
   rapport au corps de référence (la sphère d'influence où l'on est).
 - **Les ordres de grandeur** (calcul, réglages du jeu) : le Ranger accélère à 2 g au plus pleins réservoirs, le Lander

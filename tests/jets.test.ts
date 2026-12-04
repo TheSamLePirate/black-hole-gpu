@@ -27,6 +27,30 @@ test("a yaw fires thrusters on both sides of the axis, in opposite senses; a pus
   });
 });
 
+test("a docking's trims (under 3 % of the push) puff: short, now and then, about as much on average; dust fires nothing", () => {
+  const along = (k: number, t: number) => fired({ ...still, force: [0, 0, k], time: t });
+  // (a thruster pushing straight along: its share of the push the one asked)
+  const jets = V.jets.map((_, i) => i).filter((i) => !V.jets[i]!.main && -V.jets[i]!.d[2] > 0.99);
+  expect(jets.length).toBeGreaterThan(0);
+  for (const k of [0.002, 0.01, 0.025]) {
+    let on = 0,
+      puffs = 0,
+      was = false;
+    const n = 30 * 60;
+    for (let s = 0; s < n; s++) {
+      const l = along(k, s / 30)[jets[0]!]!;
+      if (l > 0 && !was) puffs++;
+      was = l > 0;
+      on += l;
+    }
+    // (a puff at least every five seconds, each a few frames; the mean push within a factor of two of the asked one, or the floor's)
+    expect(puffs).toBeGreaterThanOrEqual(11);
+    expect(on / n).toBeGreaterThan(Math.min(k, 0.017) * 0.5);
+    expect(on / n).toBeLessThan(Math.max(k, 0.017) * 2);
+  }
+  expect(fired({ ...still, force: [0, 0, 0.0005], time: 0.05 }).every((l) => l === 0)).toBe(true);
+});
+
 test("the attitude thrusters gathered by where they sit: a few clusters, every RCS jet in one", () => {
   const cl = rcsClusters(V);
   expect(cl.length).toBeGreaterThanOrEqual(4);

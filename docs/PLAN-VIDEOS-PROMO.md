@@ -528,3 +528,13 @@ et son aperçu SDR `kerr-bande-annonce-sdr-apercu.mp4` (le même montage sur les
 `docs/progress/promo/pv5-bande-annonce-hdr10.jpg`. Mesuré dans le fichier : le blanc des cartons à 203–229 cd/m² ; le plasma de la
 rentrée du Ranger monte à ~1 000 cd/m² une fois décodé, **déjà dans le final** du Ranger (74–81 s) alors que son MaxCLL dit 812 —
 cause non établie (le réalisateur mesure le pic avant l'encodage), à regarder.
+
+**Les amarrages filmés (4–5 déc. 2026, Sam : « docking iss et docking endurance … des vues simples, à vitesse réelle … des longs
+mouvements de caméra hyper cinématiques »)** — deux films de plus, `promo-dock-iss` et `promo-dock-endurance` (guide : §11 de
+[VIDEOS-PROMO](VIDEOS-PROMO.md)) : les automatismes du jeu à ×1, quatre actes coupés dans le temps, les vues du jeu seules en longs
+mouvements (`group`, `subject`, `own around` à plages `[départ, arrivée]`). Ils ont trouvé deux défauts du jeu, corrigés : **l'ISS et le
+JWST absents de toute image rendue sous le canevas** (dessinés après le suréchantillonnage temporel, 5f8149ad — Sam : « on voit que
+le ranger et pas l'iss ») et **les tuyères RCS jamais allumées pendant l'amarrage** (le pilote demande 0,1–2 % de poussée, sous le
+seuil de 3 % — des bouffées maintenant ; Sam : « pas une seule fois on voit les booster du ranger s'allumer »). Essais sur kerr-mini
+(720p24, ×0,5) : ISS t6 réussi (101,5 s, 231 ms par image, amarré à 0,08 m/s), Endurance t4 réussi (104,5 s, 232 ms) ; planche
+`docs/progress/promo/pv5-amarrage-iss.jpg`. Restent : l'Endurance refilmée avec les correctifs, puis les deux finals HDR10.

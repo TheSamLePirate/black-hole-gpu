@@ -46,7 +46,7 @@ explosions (en retard du trajet du son) ─────────────�
 | Source | Où | Ce qui la commande |
 |---|---|---|
 | Le moteur (granulaire : la turbulence en grains, le crépitement des ondes de Mach dans l'air) | aux tuyères | la poussée appliquée, l'air, le Doppler |
-| Le RCS | chaque grappe à sa place (6 sur le Ranger) ; vannes au départ et à l'arrêt | `jets.ts` — les mêmes jets que les panaches |
+| Le RCS | chaque grappe à sa place (6 sur le Ranger) ; vannes au départ et à l'arrêt ; sous 3 % de poussée demandée, des bouffées de 0,1 s (à 85 % de leur poussée, au plus toutes les 5 s) — les corrections fines d'un amarrage entendues (5 déc. 2026) | `jets.ts` — les mêmes jets que les panaches |
 | La cabine | modes de coque (85 et 170 Hz), ventilation, soupir du régulateur, bips au tableau | la vue, la charge, l'échauffement de la coque |
 | La structure | craquements quand la charge change ou pèse ; tics de la coque qui chauffe | la charge ressentie, l'échauffement |
 | L'équipage | respiration au-delà de 4 g (grognement de l'anti-g) | la charge ressentie (l'air, sinon la poussée) |

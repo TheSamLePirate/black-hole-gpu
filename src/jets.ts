@@ -27,6 +27,10 @@ const smooth = (a: number, b: number, x: number) => {
   return t * t * (3 - 2 * t);
 };
 
+/** The least share of a thruster's push that fires it (below: none — a rounding's dust); a puff's length [s] below 3 % */
+export const RCS_LEAST = 0.001;
+export const RCS_PUFF = 0.1;
+
 /** One jet's level now (0: quiet), the i-th of its vessel's. */
 export function jetLevel(V: VesselDef, J: JetDef, i: number, th: ThrustAsked): number {
   if (J.main) {
@@ -45,7 +49,16 @@ export function jetLevel(V: VesselDef, J: JetDef, i: number, th: ThrustAsked): n
   const push = Math.max(0, dot(F, th.force));
   const turn = tl > 0.02 && taul > 1e-6 ? smooth(0.35, 0.85, dot(tau, tq) / (taul * tl)) * Math.min(tl, 1) : 0;
   const want = Math.min(1, push + turn);
-  if (want < 0.03) return 0;
+  if (want < RCS_LEAST) return 0;
+  // (a little asked — the docking autopilot's trims, 0.1–2 % of the push for most of an approach —: short puffs at a valve's opening,
+  // RCS_PUFF s each, as often as keeps the push asked on average (a period of RCS_PUFF·0.6/want, five seconds at most), each jet
+  // at its own time. Before, nothing below 3 %: an approach flown whole without a jet seen or heard — Sam, 5 Dec 2026, the ISS film)
+  if (want < 0.03) {
+    // (a valve's puff near its full push: at 0.6 the ISS film's puffs read faint at ×0.5 — t6)
+    const period = Math.min(5, (RCS_PUFF * 0.85) / want);
+    const ph = ((th.time / period + i * 0.37) % 1) * period;
+    return ph >= 0 && ph < RCS_PUFF ? 0.85 : 0;
+  }
   // (pulse-width modulated below full demand: ~9 pulses a second)
   const phase = (th.time * 9 + i * 0.37) % 1;
   if (want < 0.9 && phase > Math.max(want, 0.2)) return 0;

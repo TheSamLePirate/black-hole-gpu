@@ -15,6 +15,7 @@ import { setSceneTime } from "./wormhole";
 import { applyF35Variant } from "./f35/variant";
 import { fleet } from "./fleet";
 import { VESSELS } from "./vessels";
+import { RCS_LEAST } from "./jets";
 import { ourWake } from "./controller/seatraffic";
 import { approachLights } from "./controller/approach-lights";
 
@@ -202,7 +203,8 @@ export class Simulation {
     const pl = info?.surface?.plasma;
     r.shipPlasma = pl && pl.level > 0 ? [...pl.flow, pl.level] : [0, 0, 1, 0];
     const fired = c.pilot.fired;
-    const firing = this.play - this.firedAt < 0.3 && (fired.throttle > 0.01 || fired.rcs > 0.03 || fired.turn > 0.05);
+    // (the RCS's trims too — a docking's 0.1–2 %: jets.ts puffs them —, not only its pushes over 3 %)
+    const firing = this.play - this.firedAt < 0.3 && (fired.throttle > 0.01 || fired.rcs > RCS_LEAST || fired.turn > 0.05);
     const was = r.shipThrust !== null;
     r.shipThrust = firing
       ? {

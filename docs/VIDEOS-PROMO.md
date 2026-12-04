@@ -253,3 +253,41 @@ PROMO_HDR=1 PROMO_RES=720 PROMO_PIXEL_RATIO=2 PROMO_SCALE=1 PROMO_WAIT=1 PROMO_A
   images dessinent encore : `TrafficFeed.lag` allonge d'autant le délai des avions qui ne répondent plus et l'historique. Avant cela,
   un avion posé dans la réalité disparaissait du film 120 s après son dernier message. L'heure du bandeau de l'aéroport suit aussi
   l'horloge du film (`AirportUiDeps.clock`).
+
+## 11. Les amarrages filmés en orbite : longs mouvements des vues du jeu (PV5, 4 déc. 2026)
+
+Demande de Sam (4 déc.) : filmer les deux scènes d'amarrage automatique (l'ISS, l'Endurance en rotation) à vitesse réelle, sans warp,
+avec la Terre en fond, les deux appareils au loin mais visibles, les approches, la petitesse des objets dans l'espace, l'action vue
+des caméras d'amarrage, et « des longs mouvements de caméra hyper cinématiques ». Films : `promo-dock-iss`, `promo-dock-endurance`
+([E2E-CATALOGUE.md](E2E-CATALOGUE.md)) ; outils communs dans `tests/e2e/lib/promo-docking.ts`.
+
+- **En orbite, les vues du jeu, pas les yeux calculés.** Les plans calculés du réalisateur (`orbit`, `chase`, `track`…) passent par
+  `__bh.film.eye`, en coordonnées terrestres : à 7,7 km/s, le film du Ranger les a vus à quelque 300 m de leur place (essai 7, cause
+  non trouvée). Les amarrages n'utilisent donc que les vues du jeu, qui suivent elles-mêmes leurs appareils : le groupe (`group`),
+  la vue extérieure (`own` `around`), les caméras de bord (`own` `dock` — l'écoutille du Ranger, le long de son axe d'amarrage —,
+  `station` — la caméra du port de la cible, sur le Ranger) et la vue « tour » fixe dans l'espace (`subject` `view: "tower"`).
+  Les caméras des flux de l'ISS (`free` : `__bh.spectate(true); __bh.issCamera("sen-docking")`) ont été essayées puis retirées :
+  « SEN docking » ne cadre pas le Ranger à IDA-2 (la poutre de la station), et laissée allumée elle prenait le pas sur le plan de
+  groupe suivant (sa monture tournée, dans la station). Le réalisateur l'éteint maintenant à chaque coupe (`UNLOOK`).
+- **Les angles** : le groupe prend ses côtés sur les axes de son premier appareil (lacet 0 derrière, 90 à sa droite, 180 devant) ;
+  **tangage négatif = au-dessus, regard vers le bas, la Terre en fond** (positif : par-dessous, les étoiles seules — essai t3). La vue
+  `around` : lacet 0 derrière l'appareil, 180 devant son nez ; le Ranger s'amarre par son écoutille arrière, l'ISS est donc derrière
+  lui (lacet ~180 : on la voit au-delà du Ranger).
+- **Deux défauts du jeu trouvés par ces films, corrigés** : l'ISS (et le JWST) manquaient à toute image rendue sous le canevas — le
+  suréchantillonnage temporel était affiché sans eux (5f8149ad) ; les tuyères RCS ne s'allumaient pas pendant l'amarrage — le pilote
+  demande 0,1–2 % de poussée, sous le seuil de 3 % ; ce sont maintenant de brèves bouffées (`jets.ts`).
+- **Les longs mouvements** : `group` (côté `yaw`/`pitch`, recul `zoom` en fois le cadrage du groupe, champ `fov`), `subject`
+  (`yaw`, `pitch`, `zoom`) et `own` `around` (`yaw`, `pitch`, `dist` en mètres) prennent chacun une valeur fixe ou un couple
+  `[départ, arrivée]`, glissé en courbe douce sur toute la durée du plan (`animate` les règle à chaque image). Exemples : un recul de
+  `zoom: [1.15, 8]` sur 14 s révèle la paire minuscule au-dessus de la Terre ; `pitch: [4, 22]` avec `dist: [55, 40]` fait une grue
+  derrière le Ranger.
+- **Le groupe tourne avec son premier appareil** : ses côtés sont pris sur les axes du premier de `targets`. Autour de l'Endurance
+  (3 tours par minute), il faut mettre le Ranger en premier (`["self", "endurance"]`), sinon la caméra tourne avec la roue.
+- **Les cibles nommées par le jeu** (`iss`, `endurance`, un astre) sont gardées dans un groupe ; seuls les appareils d'un combat ou
+  de la flotte (`cbt:`, `wing:`, `msl:`) sont vérifiés vivants.
+- **Vitesse réelle** : `engageDock` règle le warp au pilote (`setWarpAuthority(false)`, `game.warp(1)`) ; l'autopilote peut seulement
+  le plafonner. Chaque seconde, le film relève la phase, la distance des ports, la vitesse d'approche et le warp. Il échoue si le
+  warp sort de ×1 ou si l'appareil rebondit. Les attentes (points d'arrêt de 30 s et 20 s, le milieu lent) sont jouées sans être
+  filmées (`playUnfilmed`, un trentième de seconde par pas, à ×1).
+- **La lumière** : `startLit` essaie les dates (toutes les 20 min) jusqu'à un Soleil à 25–60° au-dessus du Ranger et descendant
+  quand il avance, pour avoir une lumière plus basse au moment de l'amarrage.

@@ -47,18 +47,22 @@ type ShotKind =
   /** (PV4) the A320's own cameras too — the passenger at his window, along the left wing, under the belly on the gear, the fin's top */
   | {
       kind: "own";
-      mount: "cockpit" | "chase" | "passenger" | "wing" | "gear" | "tail" | "quarter" | "rear" | "dorsal" | "belly";
+      /** (PV5, the dockings) `dock` the Ranger's hatch camera along its docking axis, `station` the target's port camera on it */
+      mount: "cockpit" | "chase" | "passenger" | "wing" | "gear" | "tail" | "quarter" | "rear" | "dorsal" | "belly" | "dock" | "station";
       hold: number;
       label: string;
     }
-  | { kind: "own"; mount: "around"; yaw: number; pitch: number; dist: number; hold: number; label: string }
+  /** (the dockings — Sam, 4 Dec 2026: « des longs mouvements de caméra hyper cinématiques ») the outside view's angles [°] and distance
+   *  [m], each from → to eased over the shot, as an orbit's — the game's own view, fixed to the craft: nothing computed from its place */
+  | { kind: "own"; mount: "around"; yaw: Range; pitch: Range; dist: Range; hold: number; label: string }
   | {
       kind: "subject";
       target: string;
       view: "chase" | "aboard" | "tower" | "around";
-      yaw?: number;
-      pitch?: number;
-      zoom?: number;
+      /** (the dockings) each may move from → to over the shot, eased: a long glide about the subject */
+      yaw?: Range;
+      pitch?: Range;
+      zoom?: Range;
       hold: number;
       label: string;
     }
@@ -67,7 +71,10 @@ type ShotKind =
   | { kind: "look"; target: string; fov: number; from?: number; hold: number; label: string }
   /** several craft framed together (the game's « group » view — camera/subjectcam.ts): the first the one the side is chosen about; the
    *  lens pushed in from `from` to `fov` [°] (an animated zoom) */
-  | { kind: "group"; targets: string[]; yaw: number; pitch: number; zoom?: number; fov: number; from?: number; hold: number; label: string }
+  /** (the dockings — Sam, 4 Dec 2026: « des longs mouvements de caméra hyper cinématiques ») its side, its distance (`zoom`: the times
+   *  the group's own framing) and its lens each from → to, eased over the shot: a slow orbit about two craft, a pull-back revealing how
+   *  small they are over the Earth, a push-in — the game's own view moving them, frame by frame, nothing computed from their places */
+  | { kind: "group"; targets: string[]; yaw: Range; pitch: Range; zoom?: Range; fov: Range; from?: number; hold: number; label: string }
   /** the pilot's seat, the head a little down — the HUD (its symbology, the sight), the instruments, the canopy's frame in the shot */
   /** (PV4) each of yaw, pitch, field may move over the shot (from → to, eased): the pilot's head turned to the instruments, to the
    *  HUD, to a wingman through the canopy */
@@ -560,8 +567,11 @@ const PROMO_DIAG = (process.env.PROMO_DIAG ?? "")
   });
 
 /** The look and lens a « look » shot set, given back — the field the page had, the look free, its target — before any other view. */
+// (an ISS stream's camera left on by a `free` shot taken back: its view outranks the subject's — subjectcam —, the next group shot
+// was that camera's mount turned by the group's angles, inside the station — promo-dock-iss, run t4)
 const UNLOOK = `if (window.__filmLook) { const vc = __bh.camera.viewController(); vc.setLookAt(false); __bh.camera.setFov(window.__filmLook.fov);
-  __bh.settings.target = vc.s.target = window.__filmLook.target; window.__filmLook = null; }`;
+  __bh.settings.target = vc.s.target = window.__filmLook.target; window.__filmLook = null; }
+  if (__bh.camera.viewController().s.issView !== "off") __bh.issCamera("back");`;
 
 export class Director {
   /** the shots queued by the last event, then the playlist's */
@@ -898,6 +908,23 @@ export class Director {
         throw new Error(`director: « ${s.label} » — __bh.film.eye refused (no craft flown: settings.ship off?), the path not filmed`);
       return;
     }
+    if (s.kind === "group" || s.kind === "subject" || (s.kind === "own" && s.mount === "around")) {
+      // (the game's own views moved — their angles, distance, lens from → to —: the views themselves keep the craft framed)
+      const moves =
+        s.kind === "group" ? [s.yaw, s.pitch, s.zoom, s.fov] : s.kind === "subject" ? [s.yaw, s.pitch, s.zoom] : [s.yaw, s.pitch, s.dist];
+      if (!moves.some((r) => Array.isArray(r))) return;
+      if (s.kind === "own")
+        await this.page.js(
+          `(() => { if (!__bh.camera.spectating) Object.assign(__bh.camera.outside, { yaw: ${at(s.yaw, u)}, pitch: ${at(s.pitch, u)}, dist: ${at(s.dist, u)} }); return true; })()`,
+        );
+      else {
+        const f = s.kind === "group" && Array.isArray(s.fov) ? at(s.fov, u) : null;
+        await this.page.js(`(() => { if (!__bh.camera.spectating) return false; const vc = __bh.camera.viewController();
+          vc.subject.yaw = ${at(s.yaw, u) ?? 0}; vc.subject.pitch = ${at(s.pitch, u) ?? 0}; vc.subject.zoom = ${at(s.zoom, u) ?? 1};
+          ${f === null ? "" : `vc.s.fov = ${f}; vc.setFov(${f});`} return true; })()`);
+      }
+      return;
+    }
     const computed = s.kind === "orbit" || s.kind === "poi" || s.kind === "chase" || s.kind === "flyby" || s.kind === "track";
     if (!computed && !(s.kind === "tripod" && s.with)) return;
     const id = s.kind === "tripod" ? "self" : this.about;
@@ -1093,7 +1120,8 @@ export class Director {
           ...(W ? W.targets.filter((q) => q.peer === undefined && (q.alive || (q.wreck && Number.isNaN(q.wreck.crashedAt)))).map((q) => "cbt:" + q.id) : []),
           ...(W ? W.missiles.filter((m) => m.alive && !m.remote).map((m) => "msl:" + m.id) : [])]; })()`)
       .catch(() => [] as string[]);
-    const there = (id: string) => id === "self" || alive.includes(id);
+    // (a target the game names — `iss`, the fleet's `endurance`, a body —: not a fight's or a fleet member's, kept: the dockings' films)
+    const there = (id: string) => id === "self" || !id.includes(":") || alive.includes(id);
     if (s.kind === "group") {
       const t = s.targets.filter(there);
       s =
@@ -1232,10 +1260,10 @@ export class Director {
         window.__filmLook ??= { fov: __bh.settings.fov, target: vc.s.target };
         __bh.settings.target = vc.s.target = ids[0]; __bh.settings.subjectView = vc.s.subjectView = "group";
         __bh.camera.setSpectatorFollow?.(false);
-        vc.subject.group = ids; vc.subject.yaw = ${s.yaw}; vc.subject.pitch = ${s.pitch}; vc.subject.zoom = ${s.zoom ?? 1}; vc.subject.gX = null;
-        ${zoom(s.from, s.fov, "vc")}
+        vc.subject.group = ids; vc.subject.yaw = ${at(s.yaw, 0)}; vc.subject.pitch = ${at(s.pitch, 0)}; vc.subject.zoom = ${at(s.zoom, 0) ?? 1}; vc.subject.gX = null;
+        ${zoom(Array.isArray(s.fov) ? undefined : s.from, at(s.fov, 0)!, "vc")}
         return true; })()`);
-      return zoomIn(s.from, s.fov, true);
+      return Array.isArray(s.fov) ? true : zoomIn(s.from, at(s.fov, 0)!, true);
     }
     if (s.kind === "free") {
       // (the free camera kept as the game has it — a path shot's eye left where it was —, the interface's clean frame; its `js` begun)
@@ -1294,7 +1322,7 @@ export class Director {
         const view = ${JSON.stringify(s.view)}, target = ${JSON.stringify(s.target)};
         __bh.settings.target = vc.s.target = target; __bh.settings.subjectView = vc.s.subjectView = view === "around" ? "chase" : view;
         __bh.camera.setSpectatorFollow?.(false);
-        vc.subject.yaw = ${s.yaw ?? 0}; vc.subject.pitch = ${s.pitch ?? 0}; vc.subject.zoom = ${s.zoom ?? 1};
+        vc.subject.yaw = ${at(s.yaw, 0) ?? 0}; vc.subject.pitch = ${at(s.pitch, 0) ?? 0}; vc.subject.zoom = ${at(s.zoom, 0) ?? 1};
         return true; })()`);
       return s.view === "around"
         ? this.later(
@@ -1307,7 +1335,7 @@ export class Director {
       s.mount === "director"
         ? `__bh.settings.cineShot = ${JSON.stringify(s.cine)};`
         : s.mount === "around"
-          ? `Object.assign(__bh.camera.outside, { yaw: ${s.yaw}, pitch: ${s.pitch}, dist: ${s.dist} });`
+          ? `Object.assign(__bh.camera.outside, { yaw: ${at(s.yaw, 0)}, pitch: ${at(s.pitch, 0)}, dist: ${at(s.dist, 0)} });`
           : "";
     // (the mount set as the game sets it, its look reset; the outside view's angles after the reset)
     return this.page.js(`(() => { ${UNLOOK} ${frame}
