@@ -2,6 +2,7 @@ import type { CameraController } from "./controls";
 import type { OfflineOptions, OfflineStatus, Renderer } from "./renderer";
 import type { Settings } from "./settings";
 import type { Simulation } from "./sim";
+import type { RecordingInfo } from "./studio/recording-store";
 import type { Studio } from "./studio/studio";
 import type { Take, TakeState } from "./take";
 import { fmtFactor, fmtWarp, realTimeSpeed, warpLadder } from "./clock";
@@ -76,8 +77,9 @@ const PRESETS: Record<string, { res: string; spp: string; integ: string; noise: 
 
 /** The video's shots: the scene going on from now (as live), a recorded take, a camera move, the director's cameras. */
 const SHOTS: Record<Shot, string> = {
+  recording: t("A recording (● in the game)"),
   live: t("Live: the scene goes on from now"),
-  take: t("Recorded take"),
+  take: t("The replay's take"),
   orbit: t("Cinematic orbit around the target"),
   dive: t("Dive to the horizon"),
   journey: t("Journey through the wormhole"),
@@ -114,7 +116,8 @@ interface DialogDeps {
   restore: (snap: unknown) => void;
   time: () => number;
   download: (blob: Blob, name: string) => void;
-  fileStem: () => string;
+  /** a file's name before its extension; `size`: the image's (a video's: its own, not the window's it is named after) */
+  fileStem: (size?: readonly [number, number]) => string;
   onActiveChange: (active: boolean) => void;
   camera: CameraController;
   /** the director's cameras: whether they can film (a ship flown), and set — how to put the view back */
@@ -126,6 +129,15 @@ interface DialogDeps {
   /** the player's Studio (PLAN-RENDU-VIDEO-AAA RV2): a shot that goes on from now is filmed by it — the live image, each frame complete,
    *  everything on screen but the interface; a take keeps the traced path until its state tape (RV7) */
   studio?: () => Studio;
+  /** the game's recordings (● in the game — RV7): their list, and one as the Studio's source from `from` to `to` [s] (why not: a string) */
+  recordings?: {
+    list(): Promise<RecordingInfo[]>;
+    source(
+      id: string,
+      from: number,
+      to?: number,
+    ): Promise<{ seconds: number; apply(t: number): void; begin(): Promise<string | null>; end(): void } | string>;
+  };
 }
 
 /** A video asked (the dialog's, the photo bar's, TARS's): what is not given, the dialog's fields. */
@@ -143,6 +155,10 @@ export interface VideoJob {
   format?: VideoFormat;
   /** the scene put back where it was after */
   restore?: boolean;
+  /** a recording's (shot "recording"): its id, from and to [s] of it */
+  recording?: string;
+  from?: number;
+  to?: number;
 }
 
 /** A video done: its file and what it is. */
@@ -218,6 +234,13 @@ function mountPanel(): HTMLElement {
         <summary>${esc(t("Video"))}</summary>
         <div class="form">
           ${L(t("Shot"), '<select id="v-source"></select>', t("What the video films: the scene as it goes on from now (the camera's mode, the ship and its autopilot, the mission — as live), a take recorded live (● on the time bar), a camera move, or the director's cameras"))}
+          <div id="v-recbox" hidden>
+            ${L(t("Recording"), '<select id="v-rec"></select>', t("The recordings made with ● on the time bar, the latest first"))}
+            <div class="pair">
+              ${L(t("From [s]"), '<input id="v-from" type="number" min="0" step="0.1" value="0" />')}
+              ${L(t("To [s]"), '<input id="v-to" type="number" min="0" step="0.1" />')}
+            </div>
+          </div>
           <div class="pair">
             ${L(t("Duration [s]"), '<input id="v-duration" type="number" min="1" max="600" step="1" value="24" />')}
             ${L(t("Frame rate"), '<select id="v-fps"></select>')}
@@ -280,6 +303,38 @@ export function setupRenderDialog(d: DialogDeps) {
   const vDraft = $<HTMLButtonElement>("v-draft");
   const vStart = $<HTMLButtonElement>("v-start");
   const vStop = $<HTMLButtonElement>("v-stop");
+  const vRecBox = $<HTMLElement>("v-recbox");
+  const vRec = $<HTMLSelectElement>("v-rec");
+  const vFrom = $<HTMLInputElement>("v-from");
+  const vTo = $<HTMLInputElement>("v-to");
+  /** the recordings (their summaries), refreshed as the video's section opens and as one is made */
+  let recList: RecordingInfo[] = [];
+  const refreshRecordings = async () => {
+    try {
+      recList = (await d.recordings?.list()) ?? [];
+    } catch {
+      recList = [];
+    }
+    const keep = vRec.value;
+    vRec.innerHTML = recList
+      .map(
+        (r) =>
+          `<option value="${esc(r.id)}">${esc(r.name)} · ${r.seconds.toFixed(1)} s · ${esc(new Date(r.created).toLocaleString(undefined, { dateStyle: "short", timeStyle: "short" }))}</option>`,
+      )
+      .join("");
+    if (recList.some((r) => r.id === keep)) vRec.value = keep;
+    syncRec();
+    fillShots();
+  };
+  const syncRec = () => {
+    const r = recList.find((x) => x.id === vRec.value);
+    if (!r) return;
+    vFrom.max = vTo.max = r.seconds.toFixed(1);
+    if (!vTo.value || Number(vTo.value) > r.seconds || vTo.dataset.rec !== r.id) vTo.value = r.seconds.toFixed(1);
+    if (vTo.dataset.rec !== r.id) vFrom.value = "0";
+    vTo.dataset.rec = r.id;
+  };
+  vRec.onchange = syncRec;
 
   const fill = (sel: HTMLSelectElement, opts: string[], selected: string) => {
     sel.innerHTML = opts.map((o) => `<option value="${o}"${o === selected ? " selected" : ""}>${OPTION_TEXT[o] ?? o}</option>`).join("");
@@ -447,16 +502,19 @@ export function setupRenderDialog(d: DialogDeps) {
       label:
         id === "take"
           ? d.take.ready
-            ? tf("Recorded take ({0} s)", d.take.seconds.toFixed(1))
-            : t("Recorded take (none yet: ● on the time bar)")
-          : SHOTS[id],
-      available: id === "take" ? d.take.ready : id === "director" ? !!d.director?.available() : true,
+            ? tf("The replay's take ({0} s)", d.take.seconds.toFixed(1))
+            : t("The replay's take (none: Replay › Video)")
+          : id === "recording" && !recList.length
+            ? t("A recording (none yet: ● on the time bar)")
+            : SHOTS[id],
+      available:
+        id === "take" ? d.take.ready : id === "recording" ? recList.length > 0 : id === "director" ? !!d.director?.available() : true,
     }));
   const fillShots = () => {
     const keep = vSource.value as Shot;
     const list = shots();
     vSource.innerHTML = list.map((x) => `<option value="${x.id}"${x.available ? "" : " disabled"}>${esc(x.label)}</option>`).join("");
-    vSource.value = list.find((x) => x.id === keep)?.available ? keep : d.take.ready ? "take" : "live";
+    vSource.value = list.find((x) => x.id === keep)?.available ? keep : recList.length ? "recording" : d.take.ready ? "take" : "live";
     const s = d.settings;
     const rt = realTimeSpeed(s);
     const rates = warpLadder(s).filter((w) => w !== s.timeSpeed);
@@ -470,25 +528,34 @@ export function setupRenderDialog(d: DialogDeps) {
     syncShot();
   };
   const syncShot = () => {
-    const take = vSource.value === "take";
+    const rec = vSource.value === "recording";
+    const take = vSource.value === "take" || rec;
+    vRecBox.hidden = !rec;
     vRate.disabled = take || !!video;
-    if (take) vDuration.value = d.take.seconds.toFixed(1);
+    if (vSource.value === "take") vDuration.value = d.take.seconds.toFixed(1);
+    if (rec) vDuration.value = Math.max(0, Number(vTo.value) - Number(vFrom.value)).toFixed(1);
     vDuration.disabled = take || !!video;
     vDraft.disabled = vStart.disabled = !!video;
     vStop.disabled = !video;
-    vNote.textContent = take
-      ? t("The take replays what you did live — camera, ship, time — at the video's frame rate.")
-      : vSource.value === "live"
-        ? t("The scene goes on from now as it would live: the camera's mode, the ship and its autopilot, the mission, the time.")
-        : vSource.value === "director"
-          ? t("The director's cameras film the ship flown: chase, orbit, pass, tracking — the cuts its own.")
-          : vRate.value === "0"
-            ? t("Time frozen: the camera moves through a still instant.")
-            : "";
+    vNote.textContent = rec
+      ? t(
+          "The recording is filmed again as you saw it — the views, the craft, the others, the HUD — at the quality chosen, every frame complete.",
+        )
+      : take
+        ? t("The take replays what you did live — camera, ship, time — at the video's frame rate.")
+        : vSource.value === "live"
+          ? t("The scene goes on from now as it would live: the camera's mode, the ship and its autopilot, the mission, the time.")
+          : vSource.value === "director"
+            ? t("The director's cameras film the ship flown: chase, orbit, pass, tracking — the cuts its own.")
+            : vRate.value === "0"
+              ? t("Time frozen: the camera moves through a still instant.")
+              : "";
   };
   vSource.onchange = syncShot;
   vRate.onchange = syncShot;
-  videoBox.addEventListener("toggle", () => videoBox.open && fillShots());
+  videoBox.addEventListener("toggle", () => videoBox.open && void refreshRecordings());
+  vFrom.onchange = vTo.onchange = syncShot;
+  void refreshRecordings();
 
   /** Waits for the offline frame, then encodes it. */
   // (a draft's frame, its samples in, taken this long after even with the Earth's tiles or scenery still coming: a final frame waits
@@ -523,6 +590,7 @@ export function setupRenderDialog(d: DialogDeps) {
     draft,
     format: vFormat.value as VideoFormat,
     restore: vRestore.checked,
+    ...(vSource.value === "recording" ? { recording: vRec.value, from: Number(vFrom.value) || 0, to: Number(vTo.value) || undefined } : {}),
   });
   vStart.onclick = () => {
     const why = startVideo(formJob(false));
@@ -539,7 +607,8 @@ export function setupRenderDialog(d: DialogDeps) {
     if (video) return t("A video is rendering: stop it first");
     const busy = d.busy?.();
     if (busy) return busy;
-    if (job.shot === "take" && !d.take.ready) return t("No take recorded yet: ● on the time bar");
+    if (job.shot === "take" && !d.take.ready) return t("No take: Replay › Video makes one");
+    if (job.shot === "recording" && (!job.recording || !d.recordings)) return t("No recording yet: ● on the time bar");
     if (job.shot === "director" && !d.director?.available()) return t("The director's cameras film a ship flown: fly one first (F1)");
     // (a picture rendered or rendering: given way — the video takes the renderer)
     if (active) {
@@ -558,7 +627,13 @@ export function setupRenderDialog(d: DialogDeps) {
     const fh = size[1] & ~1;
     const [w, h] = draft ? draftSize(fw, fh) : [fw, fh];
     const fps = job.fps ?? 24;
-    const seconds = shot === "take" ? d.take.seconds : Math.min(600, Math.max(1, job.seconds ?? 24));
+    // (a recording — RV7 —: its state at each frame, from `from` to `to`)
+    const recSrc = shot === "recording" && job.recording ? await d.recordings?.source(job.recording, job.from ?? 0, job.to) : null;
+    if (typeof recSrc === "string" || (shot === "recording" && !recSrc)) {
+      status.textContent = `⚠ ${typeof recSrc === "string" ? recSrc : t("No recording yet: ● on the time bar")}`;
+      return;
+    }
+    const seconds = shot === "take" ? d.take.seconds : recSrc ? recSrc.seconds : Math.min(600, Math.max(1, job.seconds ?? 24));
     let n = shot === "take" ? 0 : videoFrames(seconds, fps);
     const run: NonNullable<typeof video> = {
       shot,
@@ -616,7 +691,38 @@ export function setupRenderDialog(d: DialogDeps) {
       run.label = `🎞 ${draft ? `${t("draft")} · ` : ""}${tf("frame {0} / {1} · ETA {2}", i + 1, n, fmtDuration(run.etaS))} · `;
     };
     try {
-      if (shot === "take") {
+      if (recSrc) {
+        // (a recording: the Studio films it — its craft flown, its state set at each frame, each frame complete)
+        const studio = d.studio?.();
+        if (!studio) throw new Error("the Studio is not there");
+        const why = await recSrc.begin();
+        if (why) throw new Error(why);
+        cam.enabled = true;
+        try {
+          const res = await studio.render({
+            width: w,
+            height: h,
+            fps,
+            frames: n,
+            shutter: draft ? 0 : shutter,
+            waitCapS: draft ? 3 : 30,
+            format: job.format,
+            source: recSrc,
+            onFrame: (i, total, f) => {
+              label(i + 1 < total ? i + 1 : i);
+              bar.style.width = `${(((i + 1) / total) * 100).toFixed(2)}%`;
+              status.textContent = `${run.label}${f.waits.length ? `${t("waited for")} ${f.waits.slice(0, 2).join(", ")}` : ""}`;
+              if (run.stop) studio.stop();
+            },
+          });
+          if (res.error) throw new Error(res.error);
+          if (res.stopped) run.stop = true;
+          if (!run.stop && res.blob) studioBlob = res.blob;
+          run.format = res.format;
+        } finally {
+          recSrc.end();
+        }
+      } else if (shot === "take") {
         // the take: each video frame, the recorded frame nearest its time
         let prevTime = Number.NaN;
         for (const f of d.take.play(fps)) {
@@ -688,7 +794,7 @@ export function setupRenderDialog(d: DialogDeps) {
         const done: VideoDone = {
           job: { ...job, seconds, fps },
           blob,
-          name: videoName(d.fileStem(), shot, seconds, fps, draft, VIDEO_EXT[writer.format]),
+          name: videoName(d.fileStem([w, h]), shot, seconds, fps, draft, VIDEO_EXT[writer.format]),
           shot,
           draft,
           format: writer.format,

@@ -48,6 +48,9 @@ export interface StudioJob {
   onFrame?: (i: number, n: number, log: StudioFrame) => void;
   /** the whole frame (step to encoded) of a frame's composed image: kept for the frames listed (e2e comparison) */
   keep?: number[];
+  /** a recording filmed (RV7): its length [s] (the frames: its length × fps unless given) and its state set at a time [s] — in place
+   *  of the flight stepped from now */
+  source?: { seconds: number; apply(t: number): void };
 }
 
 /** A film's progress: the frames done, of how many, the time spent and left [s], what the frame under way waits for. */
@@ -100,6 +103,8 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 export class Studio {
   private run: { stop: boolean; i: number; n: number; started: number } | null = null;
+  /** the last film's report, whoever asked it (its frames' log: __bh.studio.state() reads it) */
+  last: StudioResult | null = null;
   private shown: [number, number] = [0, 0];
   /** the film's progress told as it goes (the Studio's bar, studio-bar.ts): each frame done, each wait; null at its end */
   watch: ((p: StudioProgress | null) => void) | null = null;
@@ -190,7 +195,7 @@ export class Studio {
     const width = Math.max(16, Math.round(o.width) & ~1);
     const height = Math.max(16, Math.round(o.height) & ~1);
     const fps = o.fps ?? 24;
-    const n = Math.max(1, Math.round(o.frames ?? fps));
+    const n = Math.max(1, Math.round(o.frames ?? (o.source ? o.source.seconds * fps : fps)));
     const ratio = Math.min(4, Math.max(1, o.ratio ?? 1));
     const hud = o.hud ?? "cockpit";
     const capMs = (o.waitCapS ?? 30) * 1000;
@@ -233,7 +238,8 @@ export class Studio {
         this.tell();
         const t0 = performance.now();
         const f: StudioFrame = { i, ms: 0, drawMs: 0, held: 0, waitMs: 0, waits: [], incomplete: [], standIns: [] };
-        const { before } = this.d.clock.frame();
+        const src = o.source;
+        const { before } = this.d.clock.frame(src ? { apply: () => src.apply(i / fps) } : {});
         await this.settle(before, capMs, f);
         const img = await this.compose({ width, height, hud });
         if (i === 0) {
@@ -260,6 +266,7 @@ export class Studio {
       this.run = null;
       this.watch?.(null);
       res.wallS = (performance.now() - run.started) / 1000;
+      this.last = res;
     }
     return res;
   }

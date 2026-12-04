@@ -2,7 +2,7 @@
 
 **Écrit le 4 décembre 2026 (15:10 UTC), à la demande de Sam. État (4 déc., 15:45 UTC) : RV0 fait (constat vu à l'écran, §3) ; RV1
 implémenté en partie (compilations et remplaçants comptés, données déplacées ; modèles, KTX2 et météo à faire ; témoins navigateur passés le 4 déc.) ;
-RV2 fait (le Studio, 4 déc. 16:00 UTC) ; RV7 avancé juste après (D6).**
+RV2 fait (le Studio, 4 déc. 16:00 UTC) ; RV7 fait en premier palier (● → Rendu › un enregistrement, 4 déc. 16:45 UTC, D6).**
 **Mode : normal** (décision de Sam, 4 déc. 2026). **Machine visée : ce Mac (M1 Max).**
 
 Références : [stratégie](ANALYSE-STRATEGIE-RENDU-2026-11-03.md) §7 (architecture), §8 (performance), §19 (expérience complète) ;
@@ -203,7 +203,7 @@ film, aucune incomplète ni remplaçant ; médiane 57 / 63 / 48 ms l'image (Cham
 **la 1ʳᵉ image 18 et 14 s** sur Terre (la scène proche reconstruite après le passage à la taille du film). Planches
 `docs/progress/rendu-video/rv2-*.jpg`. Écart écran ↔ 1ʳᵉ image : 0,46 (Gargantua), 13,2 / 20,8 sur Terre (éléments DOM de l'écran ôtés
 du film, scène proche reconstruite entre les deux). **Ouvert** : le coût de la 1ʳᵉ image ; une forme sombre en bas à droite du film
-au cockpit, absente de l'écran capturé avant (non expliquée) ; le panneau « F-35B · AVIONICS » est dessiné sur le canevas du HUD,
+au cockpit, absente de l'écran capturé avant (**expliquée en RV7** : l'avant de l'appareil, caché à l'écran par le panneau DOM de la carte) ; le panneau « F-35B · AVIONICS » est dessiné sur le canevas du HUD,
 donc gardé avec lui (question posée à Sam) ; le HUD du casque bascule au 1ᵉʳ pas quand la vue est changée vol gelé (l'e2e fait
 1,5 s de pas gelés après le changement). Le son, le fichier au fil de l'eau : RV4.
 
@@ -264,6 +264,27 @@ RV11 les mesurent.
 - Mémoire bornée (le format par différences de `take.ts`), durée maximale dite. Le rejeu est interpolé au pas du film, le son
   rejoué depuis ses événements.
 - Ce qui n'est pas enregistré n'est pas rejoué. L'inventaire de RV0 dit ce qui manque, et chaque manque est fermé ou écrit.
+
+**Premier palier fait le 4 déc. (ce Mac, M1 Max, e2e `studio-rv7` réussi 1/1) — le parcours D6 de bout en bout.** ● sur la barre du
+temps commence un enregistrement, ● l'arrête et le garde ; Rendu › Vidéo › « Un enregistrement (● en jeu) » le choisit (le plus récent
+d'abord, rognable début/fin), le rendu le filme par le Studio. `src/studio/recording.ts` (pur : `Recorder` — chaque image dessinée, les
+réglages par différences, 10 min au plus —, `RecordingCursor`, `settingsBetween`, tests `tests/studio-recording.test.ts`),
+`rec-session.ts` (la capture après `renderer.frame`, la source du Studio : à chaque image du film l'état de l'enregistrement à son
+temps, poses et réglages de placement interpolés — jamais à travers un changement de monture ou de lieu —, le HUD et les écrans du
+cockpit nourris des chiffres enregistrés, les tuiles autour de l'appareil enregistré, le dessin du vol en direct non appliqué),
+`recording-store.ts` (IndexedDB `kerr-studio`, gardé après un rechargement ; les fonctions ôtées à l'écriture), `game/trail-replay.ts`
+(les traînées rejouées, extraites du replay S3 : un seul code pour les deux). L'ancienne prise de ● (`take.ts`) ne sert plus qu'au
+replay. Pendant un film, les trajectoires prédites dessinées dans la vue sont coupées (interface, D2).
+Mesuré (F-35 à Chamonix sous autopilote, 6,07 s enregistrées à ~31 images/s avec l'interface, cockpit puis poursuite à 2,5 s ;
+1280×720, 24 i/s) : 146 images, aucune incomplète ni remplaçant ; médiane 83 ms l'image, 95ᵉ centile 636 ms, la 1ʳᵉ 19,9 s (la scène
+proche reconstruite à la taille du film, comme RV2) ; 57 s en tout. Écran pendant l'enregistrement ↔ image du film au même instant
+(blocs 16×9) : cockpit 19,3 contre 30,1 à l'autre instant, poursuite 21,1 contre 32,8 — chaque vue rejouée à son moment. Planche
+`docs/progress/rendu-video/rv7-enregistrement.jpg`. **Vu au passage** : la « forme sombre » du film au cockpit (ouvert en RV2) est la
+scène elle-même — l'avant de l'appareil — que le panneau DOM de la carte tactique cache à l'écran.
+**Pas encore rejoué** (rien de gardé) : l'état propre des écrans du cockpit au-delà des chiffres du vol, la météo en temps réel, les
+feux et étiquettes du trafic, le son (RV4). Un enregistrement relu du stockage perd le transport des traînées par l'air (une fonction) :
+leurs points restent où ils ont été faits. **Non vérifié** : le rechargement (l'enregistrement listé après écriture, pas relu après un
+rechargement), la découpe début/fin à l'écran, un enregistrement passé par plusieurs appareils.
 
 ### RV8 — Le trajet préchargé
 

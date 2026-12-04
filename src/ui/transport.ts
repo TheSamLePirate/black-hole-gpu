@@ -15,7 +15,7 @@ export interface TransportDeps {
   warp(dir: 1 | -1): void;
   setWarp(speed: number): void;
   realTime(): void;
-  /** the take recorder: toggles it; its state */
+  /** the recorder (● — studio/rec-session.ts, PLAN-RENDU-VIDEO-AAA RV7): toggles it; its state */
   record(): void;
   recording(): { on: boolean; seconds: number; frames: number };
   /** why the rails hold the warp back ("" when they do not) */
@@ -93,7 +93,8 @@ export class TransportBar {
     this.clock.dataset.testid = "time-clock";
     btn(this.timeBtn, ICON.clock, t("Date and time: now, the start of the scene, a date chosen"), "", () => d.openTime());
     this.timeBtn.dataset.testid = "time-open";
-    btn(this.rec, ICON.rec, t("Record a take: what you do, live — then Render › Video renders it at full quality"), "", () => d.record());
+    btn(this.rec, ICON.rec, t("Record what you see, live — then Render › Video films it at the quality you choose"), "", () => d.record());
+    this.rec.dataset.testid = "time-record";
     this.rec.append(this.recTime);
     this.menu.hidden = true;
     this.el.append(

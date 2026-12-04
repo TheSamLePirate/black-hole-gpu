@@ -1,8 +1,9 @@
 // A video's plan (PLAN-MODES-AAA M8): its shots, the draft's size and sampling (a shot tested in seconds, low
 // resolution and few samples, before the final render), its frames, its file's name. Pure (tests/videoplan.test.ts).
 
-/** What a video films: the scene going on from now, a take recorded live, a camera move, the director's cameras. */
-export const SHOTS = ["live", "take", "orbit", "dive", "journey", "director"] as const;
+/** What a video films: a recording (● in the game — PLAN-RENDU-VIDEO-AAA RV7, the main path), the scene going on from now, a take (the
+ *  replay's), a camera move, the director's cameras. */
+export const SHOTS = ["recording", "live", "take", "orbit", "dive", "journey", "director"] as const;
 export type Shot = (typeof SHOTS)[number];
 
 /** The draft's box, its long and short sides: the final size fitted in it (its aspect kept, a portrait turned), even

@@ -196,6 +196,14 @@ export interface BhContext {
   filmClock: import("./studio/film-clock").FilmClock;
   /** the player's Studio (studio/studio.ts, PLAN-RENDU-VIDEO-AAA RV2) */
   studio: import("./studio/studio").Studio;
+  /** the game's recordings (RV7): ● as the time bar's, their list, one filmed by Render › Video, the last video made */
+  recordings: {
+    toggle(): void;
+    state(): { on: boolean; seconds: number; frames: number; last: { id: string; seconds: number; frames: number } | null };
+    list(): Promise<import("./studio/recording-store").RecordingInfo[]>;
+    film(o: Omit<import("./renderdialog").VideoJob, "shot">): string | null;
+    lastVideo(): import("./renderdialog").VideoDone | null;
+  };
   /** the free camera set at a place as a cut (__bh.film.eye): height over the ellipsoid [m], heading and pitch [°], field [°] */
   filmEye(lat: number, lon: number, hM: number, heading: number, pitch: number, fov?: number, roll?: number, body?: string): boolean;
   /** the craft a film can follow beyond the pilot's (main.ts: the traffic, the ships, the wingmen, a fight's aircraft and missiles):
@@ -272,6 +280,8 @@ export function installBh(c: BhContext) {
   let studioRun: Promise<import("./studio/studio").StudioResult> | null = null;
   let studioLast: import("./studio/studio").StudioResult | null = null;
   let studioBytes: Uint8Array | null = null;
+  /** the last video the dialog made (a recording filmed), its bytes read once */
+  let recBytes: Uint8Array | null = null;
   const b64 = (u: Uint8Array) => {
     let s = "";
     for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode(...u.subarray(i, i + 0x8000));
@@ -1107,7 +1117,9 @@ export function installBh(c: BhContext) {
           const s = c.studio.state();
           if (s) return { running: true, ...s };
           if (studioRun) return { running: true, frame: 0, frames: 0, elapsedS: 0 };
-          return studioLast ? { running: false, ...studioReport(studioLast) } : null;
+          // (the last film's — ours, else the render dialog's)
+          const last = studioLast ?? c.studio.last;
+          return last ? { running: false, ...studioReport(last) } : null;
         },
         stop: () => c.studio.stop(),
         videoPart: (offset: number, length = 4 << 20) =>
@@ -1116,6 +1128,43 @@ export function installBh(c: BhContext) {
           const cv = studioLast?.kept.get(i);
           if (!cv) return "";
           return b64(new Uint8Array(await (await cv.convertToBlob({ type: "image/png" })).arrayBuffer()));
+        },
+        /**
+         * The game's recordings (RV7, Sam's D6): `toggle()` is ● on the time bar (begins, or ends and keeps one), `state()` the recorder's
+         * `{ on, seconds, frames, last }`, `list()` the recordings kept (latest first), `film(job)` Render › Video's « a recording » —
+         * `{ recording: id, from?, to?, width?, height?, fps?, draft?, format? }`, why not or null —, its progress by `video.state()`'s
+         * twin `__bh.studio.state()`; `videoPart(offset, length)` the last video made by the dialog (base64), `lastVideo()` its figures.
+         */
+        rec: {
+          toggle: () => c.recordings.toggle(),
+          state: () => c.recordings.state(),
+          list: () => c.recordings.list(),
+          film: (o: Omit<import("./renderdialog").VideoJob, "shot">) => {
+            recBytes = null;
+            return c.recordings.film(o);
+          },
+          lastVideo: () => {
+            const v = c.recordings.lastVideo();
+            return v
+              ? {
+                  name: v.name,
+                  frames: v.frames,
+                  seconds: v.seconds,
+                  width: v.width,
+                  height: v.height,
+                  fps: v.fps,
+                  format: v.format,
+                  bytes: v.blob.size,
+                  draft: v.draft,
+                }
+              : null;
+          },
+          videoPart: async (offset: number, length = 4 << 20) => {
+            const v = c.recordings.lastVideo();
+            if (!v) return "";
+            recBytes ??= new Uint8Array(await v.blob.arrayBuffer());
+            return b64(recBytes.subarray(offset, Math.min(recBytes.length, offset + length)));
+          },
         },
       },
       film: {

@@ -114,7 +114,8 @@ __bh.film.stop();                           // the page's own time again
 ```js
 __bh.studio.start({ width: 1920, height: 1080, fps: 24, frames: 240, shutter: 0.5, ratio: 1, hud: "cockpit", waitCapS: 30, keep: [0] }); // false: one is rendering
 __bh.studio.state();          // running: { running, frame, frames, elapsedS }; done: { running: false, frames, width, height, render, shown, format, bytes,
-                              //   stopped, error, wallS, kept, summary: { median, p95, max, waited, held, incomplete, standIns, waits }, log: [per frame] }
+                              //   stopped, error, wallS, kept, summary: { median, p95, max, waited, held, incomplete, standIns, waits }, log: [per frame]
+                              //   } — the last film's, ours or the render dialog's
 __bh.studio.stop();           // the film ended at the frame under way (its file not made)
 __bh.studio.videoPart(0, 4 << 20); // its MP4's (else WebM's) bytes from an offset, base64
 await __bh.studio.framePng(0);     // a kept frame (job.keep) as the film has it, PNG base64
@@ -127,8 +128,31 @@ redrawn over the scene as it stands — until `worldReadiness` is ready and `ren
 (`"all"`) or never (`"off"`). While it runs the canvas is rendered at the film's size × `ratio` whatever the window's (`body.studio`
 letterboxes the view and the HUD to the film's shape; the HUD drawn at the film's pixels, `FlightHud.studioPixels`) and the render scale
 held at 1 (`forceScale(1)`, released after: a forced scale of the caller's is not kept). The flight is frozen between the steps and
-unfrozen at the end. The render dialog's video (Render › Video: the live, orbit, dive, journey and director shots) goes through it; a
-recorded take keeps the traced path until RV7.
+unfrozen at the end. The render dialog's video (Render › Video: a recording, the live, orbit, dive, journey and director shots) goes
+through it; the replay's take keeps the traced path. While it films, the predicted paths drawn in the view (`pathInView`, `hudPath`)
+are off (interface, D2), put back after.
+
+**The game's recordings** (RV7, 4 Dec 2026; `src/studio/recording.ts`, `rec-session.ts`, `recording-store.ts`) — Sam's D6: ● on the
+time bar, a flight, ● again, then Render › Video › « a recording »:
+
+```js
+__bh.studio.rec.toggle();      // ● as the time bar's: begins a recording, or ends it and keeps it (too short: nothing)
+__bh.studio.rec.state();       // { on, seconds, frames, last: { id, seconds, frames } | null } — the recorder's clock is the loop's
+await __bh.studio.rec.list();  // the recordings kept in the browser (IndexedDB "kerr-studio"), latest first:
+                               //   [{ id, name, created, seconds, craft, place, frames }]
+__bh.studio.rec.film({ recording: id, from: 0, to: 6, fps: 24, draft: false }); // Render › Video's « a recording » (the dialog's size and
+                               //   quality); why not, or null. Its progress: __bh.studio.state()
+__bh.studio.rec.lastVideo();   // the last video the dialog made: { name, frames, seconds, width, height, fps, format, bytes, draft } | null
+await __bh.studio.rec.videoPart(0, 4 << 20); // its bytes from an offset, base64
+```
+
+Each frame drawn while recording keeps the settings changed since the last (the view as played: its mount, its look, its lens), the
+scene's time, what the renderer drew of the flight (the craft's pose, its flames, plasma, moving parts, the others, the wakes, the
+shake, the glares, the heat, the tiles' focus, the water's clock, the exposure), the flight's figures without their functions (the HUD's
+and the cockpit screens') and the trails' step (their whole state every 1.5 s). Ten minutes at most. Filmed, each film frame sets the
+recording's state at its time: the poses and the placing settings interpolated between the two frames about it (none across a change
+of mount or place), the rest the earlier frame's; the HUD reads the recorded figures, the flight's own drawing is not applied. Not
+replayed (not kept): the cockpit screens' own state beyond the figures, the real-time weather, the traffic's lamps and tags, sounds.
 
 `__bh.renderer.frameCompleteness()` → `{ complete, compiling, standIns, failed }` ([PLAN-RENDU-VIDEO-AAA](PLAN-RENDU-VIDEO-AAA.md) RV1, 4 Dec 2026): what the last frame lacked of its own compiles — `compiling` the tracer's kernels in flight (`compilingNow`), every async pipeline of the device still compiling by its label (`src/gpu-pipelines.ts`, all of them, not only the tracer's) and `"n queued"` variants; `standIns` the kernels the last frame drew a stand-in for (`"<kind> (stand-in)"`, `"<kind> (none)"`); `failed` the async pipelines that failed. `complete` when nothing compiles. The e2e director's `compiled()` and `frame()` wait on it. `__bh.sys.flightReady` (the data side) keeps its signature; its body is `src/studio/readiness.ts` `worldReadiness` since the same day.
 

@@ -515,8 +515,8 @@ export default {
   "Auto warp for manoeuvres: on, the autopilot sets the warp; off, you choose it live (never faster than the manoeuvre allows)":
     "Accélération auto pour les manœuvres : activée, le pilote automatique règle l'accélération ; désactivée, vous la choisissez en direct (jamais plus vite que la manœuvre ne le permet)",
   "Time warp — a click: every rung": "Accélération du temps — un clic : tous les paliers",
-  "Record a take: what you do, live — then Render › Video renders it at full quality":
-    "Enregistrer une prise : ce que vous faites, en direct — puis Rendu › Vidéo la rend en pleine qualité",
+  "Record what you see, live — then Render › Video films it at the quality you choose":
+    "Enregistrer ce que vous voyez, en direct — puis Rendu › Vidéo le filme à la qualité choisie",
   "×1 real time": "×1 temps réel",
   rails: "rails",
   "auto · manoeuvre": "auto · manœuvre",

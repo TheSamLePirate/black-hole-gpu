@@ -317,7 +317,8 @@ import { Simulation } from "./sim";
 import { TransportBar } from "./ui/transport";
 import { Take, type TakeState } from "./take";
 import { EV, enuToEcef, FlightTape, type TapeBoom, type TapeSample } from "./game/replay";
-import { type ContrailSnap, type ContrailStep, Contrails, MAX_SEGMENTS, SEG_FLOATS } from "./contrails";
+import { type ContrailSnap, type ContrailStep, SEG_FLOATS } from "./contrails";
+import { TrailReplay } from "./game/trail-replay";
 import { ReplayPlayer } from "./ui/replay";
 import { BODY_COLOURS, CameraPanel, fmtHeight, VIEW_HELP, VIEW_LABEL, VIEWS, type View } from "./ui/camerapanel";
 import { defaultAltKm, ourMouthPose, ourOrbitPose } from "./game/place";
@@ -342,6 +343,9 @@ import { caught, DEV, DEV_TOOLS } from "./debug";
 import { advanceFrameClock, frameNow } from "./frameclock";
 import { FilmClock } from "./studio/film-clock";
 import { worldReadiness } from "./studio/readiness";
+import { type RecInfo, type RecRender, RecSession } from "./studio/rec-session";
+import type { Recording } from "./studio/recording";
+import { recordingStore } from "./studio/recording-store";
 import { Studio } from "./studio/studio";
 import { mountStudioBar } from "./studio/studio-bar";
 import { JitterProbe } from "./jitter/probe";
@@ -752,8 +756,27 @@ async function main() {
   const sim = new Simulation(settings, camera, renderer);
   const characterHud = new CharacterHud(camera, (text) => panel.toast(text));
   const sceneryHitboxes = new SceneryHitboxes();
-  /** the take recorder (take.ts): the live view recorded, rendered afterwards as a video */
+  /** the take recorder (take.ts): the replay's take, rendered afterwards as a video */
   const take = new Take();
+  // (the game's recordings — studio/rec-session.ts, PLAN-RENDU-VIDEO-AAA RV7 —: ● keeps each frame as drawn, the Studio films them;
+  // made here, before the time bar that reads it)
+  const recs = new RecSession({
+    renderer,
+    settings,
+    camera,
+    sim,
+    setSceneTime,
+    othersBetween,
+    craft: () => (camera.piloting ? fleet.active : null),
+    active: () => fleet.active,
+    place: () => {
+      const g = camera.geoNow();
+      const where =
+        camera.mission?.run.spec.title ??
+        (g ? `${Math.abs(g.lat).toFixed(2)}° ${g.lat >= 0 ? "N" : "S"} · ${Math.abs(g.lon).toFixed(2)}° ${g.lon >= 0 ? "E" : "W"}` : "");
+      return [camera.piloting ? VESSELS[fleet.active].name : null, where].filter(Boolean).join(" · ") || t("Recording");
+    },
+  });
   /** the replay's tape (game/replay.ts, S3): the last minutes flown, kept each frame — what is drawn again */
   type ReplayData = {
     pose: Partial<Settings>;
@@ -821,26 +844,12 @@ async function main() {
   }
   /** the trails' state kept every … [s of the tape] (a seek in the replay plays them on from the last: 90 steps at most) */
   const TRAIL_SNAP_S = 1.5;
-  /** the longest rebuild of the replay's trails since it was last asked (__bh.flight.replay.tape()) [ms] */
-  let replayTrailMs = 0;
   /** when the trails' state was kept last [the tape's s] */
   let trailSnapAt = -1e9;
-  /** the replay's trails, played again up to the tape's frame `replayTrailI` */
-  let replayTrails: Contrails | null = null,
-    replayTrailI = -1;
-  const replayTrailBuf = new Float32Array(MAX_SEGMENTS * SEG_FLOATS);
-  /** The trails as they were at the tape's frame i: from the last state kept before it (or the tape's start), played on
-   *  through each frame's step; seen from the craft there. */
-  function trailsAt(i: number, u = 0): { data: Float32Array<ArrayBuffer>; n: number } | null {
-    const t0 = performance.now();
-    try {
-      return trailsAtNow(i, u);
-    } finally {
-      replayTrailMs = Math.max(replayTrailMs, performance.now() - t0);
-    }
-  }
-  /** the replay's trails stepped up to this scene time (a step is never taken back) */
-  let replayTrailNow = Number.NEGATIVE_INFINITY;
+  /** the replay's trails, played again from the tape (game/trail-replay.ts — shared with the Studio's recordings, RV7); its
+   *  longest rebuild since last asked (__bh.flight.replay.tape()) in worstMs */
+  const replayTrails = new TrailReplay((i) => tape.frames[i]?.data);
+  const trailsAt = (i: number, u = 0) => replayTrails.at(i, u);
   const lerp3 = (a: readonly number[], b: readonly number[], u: number): [number, number, number] => [
     a[0]! + (b[0]! - a[0]!) * u,
     a[1]! + (b[1]! - a[1]!) * u,
@@ -850,54 +859,7 @@ async function main() {
     const l = Math.hypot(...v) || 1;
     return [v[0] / l, v[1] / l, v[2] / l];
   };
-  function trailsAtNow(i: number, u: number): { data: Float32Array<ArrayBuffer>; n: number } | null {
-    const F = tape.frames;
-    let k = i;
-    while (k >= 0 && k > replayTrailI && !F[k]!.data.trailSnap) k--;
-    // (back in time, or a state kept on the way: begun again from the last state kept)
-    if (!replayTrails || i < replayTrailI || (k > replayTrailI && F[k]?.data.trailSnap)) {
-      if (i < replayTrailI || !replayTrails) {
-        k = i;
-        while (k >= 0 && !F[k]!.data.trailSnap) k--;
-      }
-      replayTrails = new Contrails();
-      const snap = k >= 0 ? F[k]!.data.trailSnap : undefined;
-      if (snap) replayTrails.restore(snap);
-      replayTrailI = snap ? k : -1;
-      replayTrailNow = snap ? snap.tLast : Number.NEGATIVE_INFINITY;
-    }
-    for (let j = replayTrailI + 1; j <= i; j++) {
-      const st = F[j]!.data.trail;
-      if (st && st.now > replayTrailNow) {
-        replayTrails.step(st.now, st.body, st.carry, st.src);
-        replayTrailNow = st.now;
-      }
-    }
-    replayTrailI = i;
-    const a = F[i]?.data.trail;
-    if (!a) return null;
-    // (between this frame and the next: a step of its own at the very time shown — the sources where they were then
-    // —, seen from the craft there: the smoke's head on what makes it, whatever the replay's rate)
-    const b = F[i + 1]?.data.trail;
-    let now = a.now,
-      x = a.x,
-      ax = a.ax;
-    if (b && u > 0 && b.body === a.body) {
-      now = a.now + (b.now - a.now) * u;
-      if (now > replayTrailNow) {
-        const src = a.src.map((q) => {
-          const r = b.src.find((z) => z.key === q.key);
-          return r ? { ...q, p: lerp3(q.p, r.p, u), str: q.str + (r.str - q.str) * u } : q;
-        });
-        replayTrails.step(now, a.body, a.carry, src);
-        replayTrailNow = now;
-      }
-      x = lerp3(a.x, b.x, u);
-      ax = [unit3(lerp3(a.ax[0], b.ax[0], u)), unit3(lerp3(a.ax[1], b.ax[1], u)), unit3(lerp3(a.ax[2], b.ax[2], u))];
-    }
-    const n = replayTrails.view(now, x, ax, replayTrailBuf, a.local);
-    return n ? { data: replayTrailBuf, n } : null;
-  }
+
   /** what the tape keeps of the settings: the craft's place, attitude, motion */
   const REPLAY_KEYS: (keyof Settings)[] = [...POSE_KEYS, "velR", "velT", "velP", "motion", "rotation"];
   /** The craft's settings between two frames of the tape (u: 0 … 1): its numbers interpolated — its angles the short
@@ -1345,6 +1307,8 @@ async function main() {
   let tarsRenderSeen = "";
   /** the last video ended with its file (not stopped): its end told as done */
   let tarsVideoDone = false;
+  /** the last video Render › Video made (__bh.studio.rec reads it) */
+  let lastVideoDone: import("./renderdialog").VideoDone | null = null;
   let tarsSpentSeen = 0;
   setInterval(() => {
     // (what OpenRouter cost since: the budget's)
@@ -4100,24 +4064,32 @@ async function main() {
     warp,
     setWarp,
     realTime,
-    record: () => toggleTake(),
-    recording: () => ({ on: take.recording, seconds: take.seconds, frames: take.length }),
+    record: () => toggleRecording(),
+    recording: () => ({ on: recs.recorder.active, seconds: recs.recorder.seconds, frames: recs.recorder.count }),
     railsNote: () => camera.railsNote,
     nodeWarp: () => camera.nodeWarp || (camera.plan.nodes.length && settings.ship ? "plan" : ""),
     toggleAutoWarp,
     openTime: () => timePanel.open(),
   });
   transport.mount(topBar.time, false);
-  /** Starts or stops recording a take (● on the time bar). */
-  function toggleTake() {
-    if (renderer.offlineActive) return panel.toast(t("A render is running"));
-    if (take.recording) {
-      take.stop();
-      renderDialog.takeChanged();
-      panel.toast(tf("Take recorded · {0} s — Render › Video renders it at full quality", take.seconds.toFixed(1)));
+  /** Starts or stops a recording (● on the time bar — PLAN-RENDU-VIDEO-AAA RV7, Sam's D6: « rec », « stop », then Render › Video films
+   *  it at the quality chosen). */
+  function toggleRecording() {
+    if (renderer.offlineActive || studio.active) return panel.toast(t("A render is running"));
+    if (recs.recorder.active) {
+      void recs.stop().then(({ rec, saved, error }) => {
+        renderDialog.takeChanged();
+        transport?.update(true);
+        if (!rec) return panel.toast(t("Recording too short: nothing kept"));
+        panel.toast(
+          saved
+            ? tf("Recording kept · {0} s — Render › Video films it", rec.seconds.toFixed(1))
+            : tf("Recording kept for this session only · {0} s ({1})", rec.seconds.toFixed(1), error ?? ""),
+        );
+      });
     } else {
-      take.start();
-      panel.toast(t("Recording a take — fly, orbit, pause, warp as you like; ● again to stop"));
+      recs.start();
+      panel.toast(t("Recording — fly, look, change views as you like; ● again to stop"));
     }
     transport?.update(true);
   }
@@ -5132,8 +5104,7 @@ async function main() {
       photoMode?.close();
       const was = { settings: { ...settings }, time: sim.time, water: renderer.water.clock };
       replayFov = settings.fov;
-      replayTrails = null;
-      replayTrailI = -1;
+      replayTrails.reset();
       return () => {
         photoMode?.close();
         Object.assign(settings, was.settings);
@@ -5183,8 +5154,7 @@ async function main() {
         };
     },
     video: (frames, fps, draft) => {
-      replayTrails = null;
-      replayTrailI = -1;
+      replayTrails.reset();
       const out = frames.map((x, i) => ({
         t: i / fps,
         settings: {
@@ -6207,8 +6177,8 @@ async function main() {
   async function savePNG() {
     download(await renderer.exportPNG(settings), `${fileStem()}.png`);
   }
-  function fileStem() {
-    const { width, height } = renderer.offlineActive ? renderDialog.size() : renderer.size;
+  function fileStem(size?: readonly [number, number]) {
+    const { width, height } = size ? { width: size[0], height: size[1] } : renderer.offlineActive ? renderDialog.size() : renderer.size;
     return `kerr-a${settings.spin.toFixed(3)}-i${settings.inclination.toFixed(0)}-r${settings.distance.toFixed(0)}-${width}x${height}`;
   }
   function download(blob: Blob, name: string) {
@@ -6293,6 +6263,7 @@ async function main() {
     // (a draft: seen at once; a final: saved, then seen)
     onVideo: (v) => {
       tarsVideoDone = true;
+      lastVideoDone = v;
       if (!v.draft) {
         download(v.blob, v.name);
         panel.toast(tf("Video saved · {0}", v.name));
@@ -6303,6 +6274,14 @@ async function main() {
     busy: () => (liveCapture.running ? t("A live capture is running: stop it first") : null),
     // (the Studio films a shot that goes on from now — PLAN-RENDU-VIDEO-AAA RV2; made further down, asked at the video's start)
     studio: () => studio,
+    // (the recordings made with ● — RV7 —: the last one from memory, the others from the browser's store)
+    recordings: {
+      list: () => recordingStore.list(),
+      source: async (id, from, to) => {
+        const rec = recs.last?.id === id ? recs.last : ((await recordingStore.get(id)) as Recording<RecRender, RecInfo> | null);
+        return rec ? recs.source(rec, from, to) : t("That recording is no longer there");
+      },
+    },
   });
   const videoPreview = new VideoPreview({
     download: (b, name) => download(b, name),
@@ -9247,7 +9226,13 @@ async function main() {
       touch();
       return sim.time;
     },
+    advance: (dt) => {
+      advanceFrameClock(dt * 1000);
+      touch();
+    },
   });
+  let recFullSaid: unknown = null;
+  let studioPaths: { pathInView: boolean; hudPath: boolean } | null = null;
   // (the player's Studio — studio/studio.ts, PLAN-RENDU-VIDEO-AAA RV2 —: a film of everything on screen but the interface, each frame
   // complete — its data in (worldReadiness), its compiles landed (renderer.frameCompleteness) —, the cockpit's HUD kept at will)
   const studio = new Studio({
@@ -9256,6 +9241,14 @@ async function main() {
     clock: filmClock,
     readiness: () => worldReadiness({ renderer, zones: async () => (await pwa.zones?.list()) ?? [] }),
     frame: (f) => {
+      // (the predicted paths drawn in the view are interface — D2 —: off while it films, back after)
+      if (f && !studioPaths) {
+        studioPaths = { pathInView: settings.pathInView, hudPath: settings.hudPath };
+        settings.pathInView = settings.hudPath = false;
+      } else if (!f && studioPaths) {
+        Object.assign(settings, studioPaths);
+        studioPaths = null;
+      }
       studioFrame = f;
       FlightHud.studioPixels = f ? [Math.round(f.width * f.ratio), Math.round(f.height * f.ratio)] : null;
       const root = document.documentElement.style;
@@ -9369,8 +9362,8 @@ async function main() {
         close: () => replay.close(),
         state: () => replay.state(),
         tape: () => {
-          const trailMs = replayTrailMs;
-          replayTrailMs = 0;
+          const trailMs = replayTrails.worstMs;
+          replayTrails.worstMs = 0;
           return { seconds: tape.length, frames: tape.frames.length, end: tape.end, trailMs };
         },
         /** the trailer's video: rendering (its frame, of how many), stopped */
@@ -9452,6 +9445,18 @@ async function main() {
     filmHold,
     filmClock,
     studio,
+    recordings: {
+      toggle: () => toggleRecording(),
+      state: () => ({
+        on: recs.recorder.active,
+        seconds: recs.recorder.seconds,
+        frames: recs.recorder.count,
+        last: recs.last ? { id: recs.last.id, seconds: recs.last.seconds, frames: recs.last.frames.length } : null,
+      }),
+      list: () => recordingStore.list(),
+      film: (o) => renderDialog.startVideo({ ...o, shot: "recording" }),
+      lastVideo: () => lastVideoDone,
+    },
     held: () => session.holder(),
     viewPose: () => viewPose,
     simState: () => simState,
@@ -10330,8 +10335,11 @@ async function main() {
       );
     });
     const pil = flying();
+    // (a recording filmed — RV7 —: its figures, the HUD's and the cockpit's screens', in place of the held flight's)
     const info = pil
-      ? (frameGuard.run("flight figures", () => cpuProf.time("flight figures (flightInfo)", () => camera.flightInfo()), null) ?? null)
+      ? recs.play
+        ? recs.play.info
+        : (frameGuard.run("flight figures", () => cpuProf.time("flight figures (flightInfo)", () => camera.flightInfo()), null) ?? null)
       : null;
     // (flying together: ours sent, the others placed — before the render's figures: their contrails come with ours — ui/netsession.ts)
     // (each in its own guard — RD1, audit AR-03: what another member sent, if it slipped past the input's reading, costs
@@ -10420,27 +10428,19 @@ async function main() {
     if (
       !renderer.offlineActive &&
       !replay.active &&
+      // (a recording filmed — RV7 —: the flight drawn is the recording's, set by its source)
+      !recs.play &&
       frameGuard.run("the flight's drawing", () => cpuProf.time("free-fall prediction", () => sim.applyRender(info)), false)
     )
       changed = true;
     // (another player followed: his flame as the flown craft's — ui/netsession.ts)
     netSession.afterRender();
-    // (a take records what the view shows: the settings, the clocks, what the renderer draws of the flight)
-    if (take.recording && !renderer.offlineActive) {
-      const ok = take.capture(camera.viewSettings(), {
-        time: sim.time,
-        water: renderer.water.clock,
-        ev: renderer.autoExposureEV,
-        ship: renderer.shipPose,
-        thrust: renderer.shipThrust,
-        plasma: renderer.shipPlasma,
-        path: renderer.cameraPath,
-      });
-      if (!ok) {
-        renderDialog.takeChanged();
-        panel.toast(tf("Take stopped at {0} s (10 minutes at most) — Render › Video renders it", take.seconds.toFixed(0)));
-        transport?.update(true);
-      }
+    // (a recording's ten minutes reached: told once — RV7)
+    if (recs.recorder.full && !recs.recorder.active && recFullSaid !== recs.last) {
+      recFullSaid = recs.last;
+      renderDialog.takeChanged();
+      panel.toast(tf("Recording stopped at {0} s (10 minutes at most) — Render › Video films it", recs.recorder.seconds.toFixed(0)));
+      transport?.update(true);
     }
     // (the frame rate cap: no new image before its interval. Counted in whole display refreshes once the refresh is known — the
     // loop runs at each one: an image every n of them, n the cap's interval in refreshes; in milliseconds less a quarter refresh
@@ -10465,7 +10465,7 @@ async function main() {
     // finer maps pinned, the Earth's tiles round it when the view is off the Earth. What is drawn on the Earth —
     // tiles, surface, scenery, their shadows — follows the camera whenever it is there; the streaming's lead, the
     // camera's own motion: renderer.ts)
-    renderer.shipFocus = camera.piloting && !camera.character.active ? shipFocus() : null;
+    renderer.shipFocus = recs.play ? recs.play.focus : camera.piloting && !camera.character.active ? shipFocus() : null;
     // (the A320 flown: the navigation database's index and the tiles within 600 km asked, once a minute — its MCDU's points found at
     // the first typing, its ND's layers drawn: PLAN-A320-VOL-AAA N1)
     if (fleet.active === "a320" && camera.piloting && now - navWarmAt > 60_000) {
@@ -10670,6 +10670,8 @@ async function main() {
           // rendered rectilinear over a wider field, bent by the display — src/lens.ts), the scene's time — and the preferences')
           renderer.frame(pose, settings, changed, sim.timeDirty, displayChanged),
         );
+    // (a recording kept — RV7 —: the frame just encoded, as it was drawn)
+    if (st && recs.recorder.active) frameGuard.run("recording", () => recs.capture(drawn, info));
     if (!firstFrame && renderer.firstFrameDoneAt > 0) {
       firstFrame = true;
       firstFrameAt = renderer.firstFrameDoneAt;

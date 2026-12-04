@@ -95,6 +95,10 @@ compose `canvas.fl-hud` en 2D. Pendant un film la toile est à la taille du film
 `studioFrame`) et l'échelle de rendu tenue à 1 : les cibles sont refaites au départ et à la fin. Aucune passe ajoutée. Les pipelines créés en synchrone (`createComputePipeline`) ne
 sont pas comptés : ils bloquent la soumission et n'arrivent jamais en retard. Non mesuré ; témoins unitaires seulement
 (`tests/gpu-pipelines.test.ts`), le témoin dans le navigateur reste à faire avant que le Studio ne s'y fie.
+**Les enregistrements (RV7, 4 déc.)** : `src/studio/rec-session.ts` garde, après chaque `renderer.frame`, ce que le renderer a dessiné du
+vol (champs `ship*`, `combatOthers`, `seaWakes`, `shake`, `combatGlares`, `eotsHeat`, `shipFocus`, horloge de l'eau, exposition) ;
+filmés, ces champs sont posés par la source du Studio à chaque image et `sim.applyRender` n'est pas appelé (`recs.play`). Aucune passe,
+aucune ressource GPU ajoutées ; les traînées rejouées par `game/trail-replay.ts` (code commun avec le replay S3).
 
 **Constat RV0** (ce Mac, M1 Max, 4 décembre 2026, `13dd200b` + RV1 non commité, e2e `studio-rv0`, 1600×900, pixel ratio 1) : le
 rendu hors ligne du joueur (traceur seul, sans passe raster) donne **une image noire sauf l'appareil au ras de la mer à Toulon**
@@ -1875,7 +1879,7 @@ Paris jusqu'à `earthSettled` » chronométré par étape.
 
 <!-- pipeline-inventory:begin (bun scripts/pipeline-inventory.ts --write) -->
 
-_Généré le 2026-12-04T16:00:50Z sur `e56388f5` (arbre de travail). Ne pas éditer à la main : relancer l'outil._
+_Généré le 2026-12-04T16:32:25Z sur `8fa47d9b` (arbre de travail). Ne pas éditer à la main : relancer l'outil._
 
 **136 sites de création de pipeline** (92 rendu, 44 calcul, dont 71 asynchrones) et 48 `createShaderModule` dans 34 fichiers ; **49 programmes WGSL** (17 fichiers .wgsl, 32 chaînes dans le TypeScript) ; **67 libellés de passes** du profileur GPU (+ 11 sites à libellé dynamique).
 

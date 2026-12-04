@@ -18,6 +18,8 @@ export interface FilmClockDeps {
   freeze(on: boolean): void;
   /** one step of the flight's time [s]: the frame clock, the simulation, what it renders (automation's stepBy) */
   step(dt: number): number;
+  /** the frame clock alone moved [s] (a recording played: its state set, the simulation not stepped — RV7) */
+  advance(dt: number): void;
 }
 
 export class FilmClock {
@@ -52,14 +54,18 @@ export class FilmClock {
 
   /** One step of `dt` s (1/fps by default), then that step's frame alone drawn. `take: false`: a step played but not captured (a
    *  pre-roll — its sound not taped). The renderer's completed frames before it: the frame is done once they pass it. */
-  frame(o: { take?: boolean; dt?: number } = {}) {
+  frame(o: { take?: boolean; dt?: number; apply?: () => void } = {}) {
     const r = this.run;
     if (!r) throw new Error("film.frame: no film started");
     // (the last frame's converged image — `still` — let go: the live image again)
     this.d.renderer.cancelOffline();
     const before = this.d.renderer.completedFrames;
     const dt = o.dt ?? 1 / r.fps;
-    this.d.step(dt);
+    // (a recording played — RV7 —: the frame clock moved, the recording's state at this frame set; else the flight stepped)
+    if (o.apply) {
+      this.d.advance(dt);
+      o.apply();
+    } else this.d.step(dt);
     sound.tape?.stepped(o.take !== false);
     r.frames++;
     // (the craft's poses — its gear, its control surfaces — moved by the step: main.ts's loop gives them this, not its wall time)

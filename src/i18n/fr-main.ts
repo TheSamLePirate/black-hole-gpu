@@ -114,10 +114,11 @@ export default {
   "Manual warp — yours to choose live (, and .), never faster than the manoeuvre allows":
     "Accélération manuelle — à vous de la choisir en direct (, et .), jamais plus vite que la manœuvre ne le permet",
   "A render is running": "Un rendu est en cours",
-  "Take recorded · {0} s — Render › Video renders it at full quality":
-    "Prise enregistrée · {0} s — Rendu › Vidéo la rend en pleine qualité",
-  "Recording a take — fly, orbit, pause, warp as you like; ● again to stop":
-    "Enregistrement d'une prise — volez, orbitez, mettez en pause, accélérez à votre guise ; ● à nouveau pour arrêter",
+  "Recording kept · {0} s — Render › Video films it": "Enregistrement gardé · {0} s — Rendu › Vidéo le filme",
+  "Recording kept for this session only · {0} s ({1})": "Enregistrement gardé pour cette session seulement · {0} s ({1})",
+  "Recording too short: nothing kept": "Enregistrement trop court : rien de gardé",
+  "Recording — fly, look, change views as you like; ● again to stop":
+    "Enregistrement — volez, regardez, changez de vue à votre guise ; ● à nouveau pour arrêter",
   gamepad: "manette",
   "Controller connected — {0} · ? for the buttons": "Manette connectée — {0} · ? pour les boutons",
   "Controller disconnected": "Manette déconnectée",
@@ -172,8 +173,8 @@ export default {
   "Air brake in": "Aérofrein rentré",
   "Damage off for this flight — the air's limits are alarms only until the next one":
     "Dégâts coupés pour ce vol — les limites de l'air ne sont que des alarmes jusqu'au prochain",
-  "Take stopped at {0} s (10 minutes at most) — Render › Video renders it":
-    "Prise arrêtée à {0} s (10 minutes au plus) — Rendu › Vidéo la rend",
+  "Recording stopped at {0} s (10 minutes at most) — Render › Video films it":
+    "Enregistrement arrêté à {0} s (10 minutes au plus) — Rendu › Vidéo le filme",
   "That link's saved game could not be read: {0}": "La partie sauvegardée de ce lien n'a pas pu être lue : {0}",
   "Shared flight: {0}": "Vol partagé : {0}",
   "our side": "notre côté",
@@ -383,7 +384,8 @@ export default {
   "Balanced (80 ms/frame)": "Équilibré (80 ms/image)",
   "Turbo (250 ms/frame)": "Turbo (250 ms/image)",
   "Live: the scene goes on from now": "En direct : la scène continue à partir de maintenant",
-  "Recorded take": "Prise enregistrée",
+  "A recording (● in the game)": "Un enregistrement (● en jeu)",
+  "The replay's take": "La prise du replay",
   "Cinematic orbit around the target": "Orbite cinématique autour de la cible",
   "Journey through the wormhole": "Voyage à travers le trou de ver",
   "Dive to the horizon": "Plongée vers l'horizon",
@@ -394,8 +396,19 @@ export default {
   Restart: "Recommencer",
   Resume: "Reprendre",
   "Start render": "Lancer le rendu",
-  "Recorded take ({0} s)": "Prise enregistrée ({0} s)",
-  "Recorded take (none yet: ● on the time bar)": "Prise enregistrée (aucune pour l'instant : ● sur la barre du temps)",
+  "The replay's take ({0} s)": "La prise du replay ({0} s)",
+  "The replay's take (none: Replay › Video)": "La prise du replay (aucune : Replay › Vidéo)",
+  "A recording (none yet: ● on the time bar)": "Un enregistrement (aucun pour l'instant : ● sur la barre du temps)",
+  "The recordings made with ● on the time bar, the latest first":
+    "Les enregistrements faits avec ● sur la barre du temps, le plus récent d'abord",
+  Recording: "Enregistrement",
+  "From [s]": "Début [s]",
+  "To [s]": "Fin [s]",
+  "No take: Replay › Video makes one": "Aucune prise : Replay › Vidéo en fait une",
+  "No recording yet: ● on the time bar": "Aucun enregistrement : ● sur la barre du temps",
+  "The recording is filmed again as you saw it — the views, the craft, the others, the HUD — at the quality chosen, every frame complete.":
+    "L'enregistrement est filmé à nouveau tel que vous l'avez vu — les vues, l'appareil, les autres, le HUD — à la qualité choisie, chaque image complète.",
+  "That recording is no longer there": "Cet enregistrement n'existe plus",
   "As live · {0}": "Comme en direct · {0}",
   "Frozen · bullet time": "Figé · bullet time",
   "The take replays what you did live — camera, ship, time — at the video's frame rate.":
