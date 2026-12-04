@@ -86,6 +86,18 @@ l'état d'une mission ou d'un combat **non sauvé, dit** ; le réseau **« entre
 
 ## Journal
 
+### 2026-12-04 04:45 UTC — Vidéos promo : Gargantua en HDR10 ; les rendus finaux tous sur kerr-mini
+
+- Contribution à la destination : §19 (l'expérience montrée) — le premier final HDR10 du plan PV5.
+- Réalisé : Gargantua HDR10 (kerr-mini, job 20261204-042129 : 75 s, 1 800 images, 1,56 s l'image, aucun écart de réglage, 803 cd/m²
+  au plus ; planche `docs/progress/promo/pv5-gargantua-hdr.jpg`, film dans `remote-results/final/promo-gargantua-hdr/`, images
+  effacées ici et sur le mini). La file de ce Mac (guerre HDR) est morte avec la session à 03:56 UTC ; Sam : « continue, sur le mini,
+  pas sur ce Mac » → Ranger, guerre, KLAX, Terre, planètes, monde en HDR10 mis en file détachée sur kerr-mini (`remote.ts run --detach`,
+  le verrou GPU les enchaîne ; une charge IGN à la fois par construction).
+- Preuves : test vert sur le mini (1 pass) ; film vérifié (`ffprobe` : HEVC, PQ, BT.2020, 1280×720, 24 i/s, 75 s) ; planche regardée.
+  Non fait : le film HDR10 n'a pas été vu sur un écran HDR.
+- Suite : les six finals HDR10 sur le mini, puis la bande-annonce remontée sur eux.
+
 ### 2026-12-04 04:25 UTC — La radio de l'aéroport en français ; l'outil du film de la vue aéroport (interface, son, radio) prêt, tournage remis
 
 - Contribution à la destination : §19 (l'expérience complète, ses instruments et son son) — la radio du mode Aéroport parle français
