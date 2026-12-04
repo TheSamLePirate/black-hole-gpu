@@ -16,7 +16,9 @@ import { placeLow } from "./lib/place";
 // Quality (Sam, 4 Dec 2026): the game played low — raster, sub-sampling ×6, pixel ratio 0.8 —, the film asked high — raster, ×1,
 // ratio 1.2 (Render › Video's « Sub-sampling » and « Pixel ratio », D6): read while the film renders (×1, 1536×864 drawn), the
 // recording's ×6 never replayed, the game's set back after. RV8_WAIT=shaders: the quick film (Render › Video's « Wait for: the shaders
-// only »; Sam, 4 Dec 2026) — no frame waits on the world's data, the compiles alone; the route not prepared.
+// only »; Sam, 4 Dec 2026) — no frame waits on the world's data, the compiles alone; the route not prepared. RV8_PLACE=lux: the same
+// over Luxembourg-ville at 300 m, 150 m/s (its sights: the Pont Adolphe, the old town, the Grund, the Corniche — Sam, 4 Dec 2026), its
+// national pack served by this machine's server.
 // Out: remote-results/studio-rv8-<prep|base|fast>/ (report.json, dialog.png, the film's frames), board
 // docs/progress/rendu-video/rv8-<prep|base|fast>.jpg.
 // Duration: ~4–12 min on this Mac (the film's wait is what is measured; 600 s at most, then stopped and reported).
@@ -29,14 +31,26 @@ afterAll(stopServer);
 /** RV8_WAIT=shaders: the quick film — its frames wait for the compiles alone, the data as they stand (Sam, 4 Dec 2026), no route */
 const FAST = process.env.RV8_WAIT === "shaders";
 const PREP = !FAST && process.env.RV8_PREP !== "0";
-const TAG = FAST ? "fast" : PREP ? "prep" : "base";
-const OUT = `remote-results/studio-rv8-${TAG}`;
+/** RV8_RHYTHM=wall: the witness — the streets' rebuilds kept on the wall's clock during the film (scenery.filmRhythm false), the old path */
+const WALL = process.env.RV8_RHYTHM === "wall";
+const TAG = `${FAST ? "fast" : PREP ? "prep" : "base"}${WALL ? "-wall" : ""}`;
+/** where it flies (RV8_PLACE): Paris, or Luxembourg-ville low over its sights (Sam, 4 Dec 2026: « au-dessus de Luxembourg-ville à
+ *  basse altitude pour voir les POI ») */
+const LUX = process.env.RV8_PLACE === "lux";
+// (the country's pack, served by this machine's server: the 38 sample cells of assets/lux leave the rest of Luxembourg to Overture
+// stand-ins, never kept in the prepared cache — luxStandInCell — so prepared again by every pool, the film's and the game's alike:
+// a film over another city than production's — measured 4 Dec 2026, 1421 of 2001 far cells prepared twice)
+if (LUX && !process.env.LUX_DATA_DIR)
+  throw new Error("RV8_PLACE=lux needs the national pack: LUX_DATA_DIR=<…>/out/lux-national (the 38 cells of assets/lux are not the city)");
+const PLACE = LUX ? "Luxembourg-ville" : "Paris";
+const STEM = `rv8${LUX ? "-lux" : ""}-${TAG}`;
+const OUT = `remote-results/studio-${STEM}`;
 const BOARD = "docs/progress/rendu-video";
 mkdirSync(OUT, { recursive: true });
 mkdirSync(BOARD, { recursive: true });
 const FPS = 24;
 /** the film's longest run [s]: past it, stopped, its frames' waits reported */
-const FILM_CAP_S = 600;
+const FILM_CAP_S = Number(process.env.RV8_CAP ?? 600);
 const FILM_STEP = `le film HD${FAST ? " rapide (shaders seulement)" : PREP ? ", trajet préparé d'abord" : " (référence : sans préparation)"}`;
 /** the take's length on its own clock [s]: stopped in the page there */
 const REC_S = 10.5;
@@ -49,8 +63,10 @@ const HEADS = [
 ] as const;
 /** the game's own image taken at [s] of the take (the board's first) */
 const LIVE_T = 3.5;
-/** over the west of Paris, eastward along the Seine's right bank: Trocadéro → Louvre in ~6 s */
-const AT: [number, number, number, number, number] = [48.862, 2.27, 500, 90, 220];
+/** where the take begins (flyAt's: lat, lon [°], height over the ground [m], heading [°], speed [m/s]) — over the west of Paris,
+ *  eastward along the Seine's right bank (Trocadéro → Louvre in ~6 s); or over Luxembourg-ville at 300 m, eastward at 150 m/s from the
+ *  Pétrusse's valley over the Pont Adolphe (49.6087 N 6.1255 E), the old town and the Grund towards the Corniche (49.6108 N 6.1347 E) */
+const AT: [number, number, number, number, number] = LUX ? [49.6095, 6.112, 300, 90, 150] : [48.862, 2.27, 500, 90, 220];
 /** the quality the game is played at, and the film's (Sam, 4 Dec 2026): both raster */
 const GAME_Q = { sub: 6, ratio: 0.8 } as const;
 const FILM_Q = { sub: 1, ratio: 1.2 } as const;
@@ -130,34 +146,35 @@ describe.skipIf(!E2E)(
     }, 300_000);
     afterAll(() => app?.close());
 
-    test("record a low pass over Paris, film it in HD, count what each frame waited for", async () => {
+    test(`record a low pass over ${PLACE}, film it in HD, count what each frame waited for`, async () => {
       app.steps([
-        "le F-35 à 500 m sur Paris, données du lieu",
+        `le F-35 à ${AT[2]} m sur ${PLACE}, données du lieu`,
         "autopilote et autothrottle engagés",
         "● : 10,5 s enregistrées — virages, regard tourné —, le trajet gardé",
         FILM_STEP,
         "les attentes par raison, les images",
       ]);
-      await app.scenario(`RV8 · Paris à 220 m/s, film HD ${FAST ? "rapide" : PREP ? "trajet préparé" : "référence"}`);
+      await app.scenario(`RV8 · ${PLACE} à ${AT[4]} m/s, film HD ${FAST ? "rapide" : PREP ? "trajet préparé" : "référence"}`);
 
-      await app.step("le F-35 à 500 m sur Paris, données du lieu");
+      await app.step(`le F-35 à ${AT[2]} m sur ${PLACE}, données du lieu`);
       await app.js(
         `(() => { Object.assign(__bh.settings, { vessel: "f35", flightMode: "plane", wind: 0, wingmen: 0, autosave: false, traffic: false, weather: "fair" }); return 1; })()`,
       );
       // (the game played in low quality — Sam, 4 Dec 2026: raster, sub-sampling ×6, pixel ratio 0.8 —, the film asked in high: ×1, 1.2)
       await app.js(
-        `(() => { Object.assign(__bh.settings, { earthPipeline: "raster", realtimeSubsampling: ${GAME_Q.sub}, pixelRatio: ${GAME_Q.ratio}, dynamicResolution: false }); __bh.refresh(); return 1; })()`,
+        `(() => { Object.assign(__bh.settings, { earthPipeline: "raster", realtimeSubsampling: ${GAME_Q.sub}, pixelRatio: ${GAME_Q.ratio}, dynamicResolution: false }); __bh.renderer.earthScenery.filmRhythm = ${!WALL}; __bh.refresh(); return 1; })()`,
       );
       await app.waitFor(`__bh.fleet.active === "f35"`, 30_000);
       const placed = await placeLow(app, AT);
-      await app.dataSettled("RV8 Paris", { maxMs: 120_000 }).catch((e) => console.log(`  (not settled: ${String(e).slice(0, 160)})`));
+      await app.dataSettled(`RV8 ${PLACE}`, { maxMs: 120_000 }).catch((e) => console.log(`  (not settled: ${String(e).slice(0, 160)})`));
       await app.settled(120_000).catch((e) => console.log(`  (not settled: ${String(e).slice(0, 160)})`));
+      if (LUX) expect(await app.js<string | null>(`__bh.renderer.earthTiles.nationalAt`)).toBe("lux");
       await app.stepDone(`placé à ${placed.agl.toFixed(0)} m sol, relief z ${placed.finest}, données là`);
 
       await app.step("autopilote et autothrottle engagés");
       // (placed again at the height asked — the data's wait held it frozen —, a few steps in the air, then the autopilot: E2E-VOLS §6)
       await app.js(`(() => { __bh.game.flyAt(${AT.join(", ")}); for (let i = 0; i < 10; i++) __bh.step(1 / 30);
-      const c = __bh.camera; c.apSet({ ap: true, athr: true, alt: Math.round(c.geoNow().alt), spd: ${AT[4]}, hdg: Math.PI / 2 });
+      const c = __bh.camera; c.apSet({ ap: true, athr: true, alt: Math.round(c.geoNow().alt), spd: ${AT[4]}, hdg: ${(AT[3] * Math.PI) / 180} });
       __bh.settings.shipMount = "cockpit"; __bh.refresh(); __bh.camera.viewReset(); __bh.freeze(false); return 1; })()`);
       await Bun.sleep(1000);
       const f0 = await app.js<Flight>(FLIGHT);
@@ -268,6 +285,14 @@ describe.skipIf(!E2E)(
       let stopped = false;
       /** the quality drawn while the film renders, read each second */
       const qFilm: Quality[] = [];
+      /** the far layer and its cells' pool, read each second of the film: why its cells are not resident (RV8) — [film s, frame,
+       *  wanted, resident, missing, refused among them, the nearest missing [m], the pool's queued, running, beyond its bound, handed
+       *  from the cache, prepared] */
+      const farS: (number | null)[][] = [];
+      /** the near scene read each second of the film: why it refreshes (RV8, Luxembourg-ville: « near scene refreshing » held each
+       *  frame to the cap) — its status, quick, what it asked and drew (the keys' tails: the settings' part, `sr` the streets'
+       *  revision), the craft's speed it reckons with, its last full scene's time, whether it is a fast flight, the eye covered */
+      const sceneS: unknown[][] = [];
       for (;;) {
         await Bun.sleep(1000);
         const st = await app.js<{ running: boolean; frame?: number; frames?: number; waiting?: string } | null>("__bh.studio.state()");
@@ -275,6 +300,20 @@ describe.skipIf(!E2E)(
         if (st?.running) {
           seen = true;
           qFilm.push(await app.js<Quality>(QUALITY));
+          sceneS.push(
+            await app.js<
+              unknown[]
+            >(`(() => { const s = __bh.renderer.earthScenery, t = s.stats(), tail = (k) => String(k ?? "").split(":").filter((x) => /^(sr|rw|lv|q)/.test(x) || x === "q").join(":");
+              return [${s.toFixed(1)}, ${st.frame ?? -1}, t.status, t.quick, s.pending ? s.pendingWhy() : null, tail(s.requested), tail(s.applied),
+                Math.round(s.speed), s.lastMs?.full ?? null, s.fastFlight(), s.fullSceneCoversEye(), s.streetMissing?.size ?? null]; })()`),
+          );
+          farS.push(
+            await app.js<
+              (number | null)[]
+            >(`(async () => { const f = await __bh.renderer.farBuildings(); const l = f.layer ?? {}, p = f.pool ?? {};
+              return [${s.toFixed(1)}, ${st.frame ?? -1}, l.wanted ?? 0, l.cells ?? 0, l.missing ?? 0, l.missingRefused ?? 0, l.missingNearestM ?? null,
+                p.queued ?? 0, p.running ?? 0, p.beyond ?? 0, p.cached ?? 0, p.prepared ?? 0]; })()`),
+          );
         } else if (seen || s > 30) break;
         if (s > FILM_CAP_S && !stopped) {
           stopped = true;
@@ -337,6 +376,7 @@ describe.skipIf(!E2E)(
         prep: PREP,
         wait: FAST ? "shaders" : "all",
         machine: "this Mac (M1 Max)",
+        place: PLACE,
         recording: last,
         placed,
         flight: { before: f0, after: f1, turnedDeg: +track.toFixed(1), bankDeg: [+bankMin.toFixed(1), +bankMax.toFixed(1)] },
@@ -356,7 +396,14 @@ describe.skipIf(!E2E)(
           top,
         },
         series: rep.log.map((f) => [f.i, Math.round(f.ms), Math.round(f.waitMs), f.incomplete.length]),
+        far: farS,
+        scene: sceneS,
       };
+      console.log(`  near scene: ${JSON.stringify(sceneS.filter((_, i) => i % 5 === 0))}`);
+      const fm = farS.filter((r) => (r[4] as number) > 0);
+      console.log(
+        `  far layer: ${farS.length} reads, ${fm.length} with cells missing · last ${JSON.stringify(farS.at(-1))} · the most missing ${JSON.stringify(fm.sort((a, b) => (b[4] as number) - (a[4] as number))[0] ?? null)}`,
+      );
       await Bun.write(`${OUT}/report.json`, `${JSON.stringify(report, null, 1)}\n`);
       console.log(`  RV8 ${JSON.stringify({ ...report, series: undefined })}`);
       // (the film's frames at 1, 3 and 5 s beside the screen while recording)
@@ -389,7 +436,7 @@ describe.skipIf(!E2E)(
           "[0]scale=640:-2[a];[1]scale=640:-2[b];[2]scale=640:-2[c];[3]scale=640:-2[d];[a][b]hstack[r0];[c][d]hstack[r1];[r0][r1]vstack",
           "-q:v",
           "3",
-          `${BOARD}/rv8-${TAG}.jpg`,
+          `${BOARD}/${STEM}.jpg`,
         ]);
         if (bo.exitCode !== 0) console.log(`  (board: ${bo.stderr.toString().slice(0, 200)})`);
       }

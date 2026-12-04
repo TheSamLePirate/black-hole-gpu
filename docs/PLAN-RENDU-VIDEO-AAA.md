@@ -392,6 +392,30 @@ sur Paris, 220 m/s, une prise de 10,5 s (deux virages à ±30° d'inclinaison, l
   dans la page, sur son horloge (E2E-VOLS §7). Une tache verte (une image magenta) vue dans un film de référence : le défaut connu
   `BAT-EMISSIF` (PROBLEMES-A-REGLER).
 
+**Deuxième lot, mesuré le 4 déc. (22:45 UTC, ce Mac, M1 Max, e2e `studio-rv8`, mêmes réglages ; données Terre sur disque).**
+- **La préparation : toute la couche lointaine (20 km), sans les forêts** (`prepareRoute`). Paris, à état de cache égal : 144,2 s
+  (préparation 5,4 s, attente 110,5 s) contre 205,8 s sans (attente 165,3 s) ; l'attente de la couche lointaine 46,9 s contre 101,7 s.
+  Un seul passage par côté : à confirmer au gros e2e (RV11).
+- **Luxembourg-ville à basse altitude** (Sam, 4 déc.) : F-35 à 300 m, 150 m/s, même prise (`RV8_PLACE=lux`). Le premier passage
+  annonçait ≈ 66 min (chaque image tenue au plafond de 30 s). Deux causes :
+  1. **La scène proche refaite à chaque image.** Les rues la reconstruisaient au plus toutes les 20 s *du temps réel*
+     (`STREET_REBUILD_MS`), alors qu'une image de film en dure 20 à 30 : chaque image déclenchait une scène complète (forêt et paquet,
+     ≈ 20 s). Le délai suit maintenant l'horloge du film pendant une capture (`EarthScenery.setRhythm`, réglé par le renderer
+     avec `frameNow`) : 20 s du film, comme le joueur les vit. **Témoin mesuré** (`RV8_RHYTHM=wall`, l'ancien chemin par le levier
+     de mesure `earthScenery.filmRhythm`) : 406,9 s, 20 révisions de rues, 315,5 s d'images en « near scene refreshing »,
+     4 incomplètes ; corrigé : 155,4 s et 133,5 s (deux passages), 1 à 2 révisions, 0–1 incomplète.
+  2. **Le test ne volait pas sur le vrai Luxembourg.** Le serveur local sert `assets/lux` (38 cellules d'échantillon) : le reste de
+     la ville était fait de remplaçants Overture, jamais gardés dans le cache préparé (`luxStandInCell`), donc refaits par chaque
+     pool — 1421 des 2001 cellules lointaines préparées deux fois. Le test exige désormais le paquet national (`LUX_DATA_DIR`) et
+     vérifie `nationalAt === "lux"`. En production, le paquet national est servi ; les cellules du pays absentes du paquet restent
+     des remplaçants refaits à chaque session (PROBLEMES-A-REGLER, non mesuré en production).
+- **Mesuré sur Luxembourg (paquet national)** : référence 155,4 / 133,5 s ; trajet préparé 101,0 s (passage de chauffe) et 159,6 s
+  (préparation 8,9 / 21,5 s) — **la préparation ne se distingue pas du bruit entre passages** ; rapide 34,0 s. Ce qui reste attendu :
+  les tuiles de relief et les orthophotos (80,5 s cumulées sur le 2ᵉ passage de référence), puis la scène proche (forêt 20 s,
+  refontes 18–25 s, paquet 14 s). **Prochaine étape, non faite** : préparer aussi les tuiles et les orthophotos du trajet ; la
+  première scène complète faite avant la première image. Planches `docs/progress/rendu-video/rv8-lux-base.jpg`, `rv8-lux-prep.jpg`,
+  `rv8-lux-fast.jpg`.
+
 ### RV9 — Le Studio côté joueur, TARS, les docs
 
 - Le panneau : source, palier et détails, durée et cadence, HUD, son, brouillon, puis le rendu. Pendant le rendu : image n/N,

@@ -3,6 +3,18 @@
 Problèmes constatés, pas encore réglés. Chaque entrée : la date (UTC), ce qui est mesuré ou observé et sa source, la cause
 connue ou supposée, la piste. Une entrée réglée est barrée avec le commit qui la règle, pas effacée.
 
+## Luxembourg : les cellules absentes du paquet sont refaites à chaque session, par chaque pool (relevé le 4 décembre 2026, e2e `studio-rv8` `RV8_PLACE=lux`, ce Mac)
+
+**Mesuré, avec le paquet d'échantillon** (`assets/lux`, 38 cellules, le serveur local sans `LUX_DATA_DIR`) : la préparation du trajet
+d'un film a fait 2 207 cellules de bâtiments en 154 s, puis le pool de la couche lointaine du jeu en a refait 1 421 sur 2 001 (185 lues
+du cache) : ~170 s avant d'être résident. **Cause, lue dans le code** : une cellule luxembourgeoise qui n'est pas dans le paquet
+(`fetchLuxCellResult` « absent ») est faite d'Overture, et ce remplaçant n'est jamais gardé dans `CELL_CACHE` (`luxStandInCell`,
+`cell-worker.ts` `keepCell`) — ni ses forêts ni ses rues —, pour qu'un remplaçant ne cache pas la cellule de l'ACT une fois publiée.
+**En production**, le paquet national est servi ; restent les cellules du pays qu'il ne contient pas (sans bâtiment de l'ACT) :
+refaites d'Overture à chaque session et par chaque pool (couche lointaine, scène proche, préparation d'un film). **Non mesuré en
+production.** Piste : garder le remplaçant et le valider à la lecture contre le manifeste (`luxKeptCurrent` : courant si le manifeste
+est chargé et n'a pas la cellule), ou un cache de session partagé entre les pools.
+
 ## ~~Films promo HDR10 : sol flou, étoiles en traînées, le cockpit ou la poursuite du pilote incrustés dans la vue du réalisateur~~ (relevé par Sam le 4 décembre 2026 sur la bande-annonce HDR10 : « la terre est floue, les étoiles ont un gros filet », « à 27 s… en vue cockpit », « seconde 43… le F-35 apparaît en vue poursuite ») — réglé le même jour (`src/renderer.ts` `renderDisplayed`)
 
 **Référence : `HDR-EXPORT-DOUBLE-POST`.** Les sept finals HDR10 (kerr-mini) comparés aux finals SDR (ce Mac) : le sol et les étoiles

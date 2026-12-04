@@ -23,9 +23,11 @@ export const FAR_BUDGET_NEAR_M = 12_000;
 /**
  * PLAN-RENDU-VIDEO-AAA RV8 — a film's route made before its first frame: the cells its frames will wait for (routeCells — the selection
  * the readiness checks along a track), prepared into the caches the game's pools read — the building cells first (the forests' and
- * meshes' read their headers), then the streets', meshes' and forests' together, on workers of their own (the film is not played: the
- * machine is its). The far layer's within FAR_BUDGET_NEAR_M only: past it its budget refuses them and they do not hold a frame (Sam,
- * 17 Nov 2026). Those already made are found in the caches. `tell` says how far; `signal` stops it (those made kept).
+ * meshes' read their headers), then the streets' and meshes' together, on workers of their own (the film is not played: the machine is
+ * its). The far layer's within its whole reach (ZONE_FAR_REACH_M, 20 km — routeCells' default): within 12 km only, the cells from 12
+ * to 17.9 km over Paris — accepted by its budget, so holding a frame — were made during the film, 98.5 s of its 152.9 s of waits
+ * (studio-rv8, 4 Dec 2026). Not the forests: 112 s to prepare for 13–26 s of the film's waits (studio-rv8): made as the film asks.
+ * Those already made are found in the caches. `tell` says how far; `signal` stops it (those made kept).
  */
 export async function prepareRoute(
   points: readonly (readonly [number, number])[],
@@ -33,7 +35,7 @@ export async function prepareRoute(
   signal: AbortSignal,
 ): Promise<StudioPrep> {
   const t0 = performance.now();
-  const want = routeCells(points, FAR_BUDGET_NEAR_M);
+  const want = routeCells(points);
   const cores = navigator.hardwareConcurrency ?? 4;
   const cells: StudioPrep["cells"] = {};
   const one = async (
@@ -69,7 +71,6 @@ export async function prepareRoute(
     await Promise.all([
       one("streets", want.street, zoneCellsIO.prepareStreets, w, shown),
       one("meshes", want.mesh, zoneCellsIO.prepareMeshes, w, shown),
-      one("forests", want.forest, zoneCellsIO.prepareForests, w, shown),
     ]);
   }
   return { route: points.length, ms: Math.round(performance.now() - t0), cells };

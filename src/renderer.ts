@@ -4444,6 +4444,8 @@ export class Renderer {
       // (a film captured frame by frame — __bh.film —: its time stands while a scene is prepared, so never a fast flight's quick scenes,
       // its full one waited for at any speed — PLAN-VIDEOS-PROMO PV0: an F-35 at 170 m/s filmed over Chamonix kept « quick » scenes)
       this.earthScenery.speed = this.film ? 0 : groundSpeed(eye, this.streamVelocity);
+      // (RV8: its streets' rebuilds on the film's clock while one is captured)
+      this.earthScenery.setRhythm(!!this.film, frameNow);
       // (PLAN-J8 J8-5: the far layer drawing, the scene's buildings within 2 km of its corridor alone — the rest the layer's)
       // (PLAN-J8 J8-8 lot 4: the BD TOPO's buildings drawn from their mesh cells — out of the scene)
       this.earthScenery.meshCells = this.farBuildingsOn && this.nearCellsWant;

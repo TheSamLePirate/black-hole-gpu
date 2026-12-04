@@ -573,14 +573,31 @@ export class EarthScenery {
   private streetRebuiltAt = -Infinity;
   /** whether the streets' pool has handed a cell already (renderer: CellPool.has) */
   streetHas: ((x: number, y: number) => boolean) | null = null;
+  /** (PLAN-RENDU-VIDEO-AAA RV8) the clock the streets' rebuilds keep their rhythm by [ms]: the wall's (performance.now) as the game
+   *  plays; a film's (frameclock.ts frameNow — one step a frame) while one is captured — renderer.ts sets it. On the wall, a film's
+   *  frame of 20–30 s made each frame a street revision, so a new full scene (~30 s with Luxembourg-ville's forests), its frames held
+   *  to the 30 s cap one after the other (studio-rv8, 4 Dec 2026): 20 s of the film's time now, as a player flying it sees */
+  private rhythm: () => number = () => performance.now();
+  private rhythmFilm = false;
+  /** a measure's lever (studio-rv8 `RV8_RHYTHM=wall`): false keeps the wall's clock during a film too — the old path, the witness */
+  filmRhythm = true;
+  setRhythm(film: boolean, clock: () => number) {
+    film &&= this.filmRhythm;
+    if (film === this.rhythmFilm) return;
+    this.rhythmFilm = film;
+    this.rhythm = film ? clock : () => performance.now();
+    // (the two clocks apart: the marks made on the other one let go)
+    this.streetRebuiltAt = -Infinity;
+    if (this.streetArrivedAt) this.streetArrivedAt = this.rhythm() || 1;
+  }
   /** the streets' pool handed a cell (renderer: streetPool().listen) */
   streetCellArrived(x: number, y: number) {
     if (!this.cellRoads || !this.streetMissing.delete(`${x}/${y}`)) return;
-    if (!this.streetArrivedAt) this.streetArrivedAt = performance.now();
+    if (!this.streetArrivedAt) this.streetArrivedAt = this.rhythm() || 1;
   }
   private streetRebuildCheck() {
     if (!this.streetArrivedAt || this.busy) return;
-    const now = performance.now();
+    const now = this.rhythm();
     if ((this.streetMissing.size === 0 || now - this.streetArrivedAt > 4000) && now - this.streetRebuiltAt > STREET_REBUILD_MS) {
       this.streetRevision++;
       this.streetRebuiltAt = now;
