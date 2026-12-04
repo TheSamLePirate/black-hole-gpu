@@ -34,8 +34,8 @@ export function srgbDecodeExt(v: number): number {
   return v < 0 ? -l : l;
 }
 
-/** BT.709 → BT.2020 primaries, linear light (ITU-R BT.2087) */
-const M709_2020 = [0.627404, 0.329283, 0.043313, 0.069097, 0.919541, 0.011362, 0.016391, 0.088013, 0.895595] as const;
+/** BT.709 → BT.2020 primaries, linear light (ITU-R BT.2087) — the HDR trailer's SDR pieces too (scripts/promo-cut.ts sdrPqCube) */
+export const M709_2020 = [0.627404, 0.329283, 0.043313, 0.069097, 0.919541, 0.011362, 0.016391, 0.088013, 0.895595] as const;
 
 const HALF = (() => {
   // (every half float's value, decoded once: a frame's 2 to 8 million pixels read through a table)

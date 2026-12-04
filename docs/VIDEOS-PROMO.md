@@ -217,6 +217,13 @@ de 70 px à 720p, les cartons au-dessus), `vignette`, `fadeIn`/`fadeOut` [s], `l
 (`document.getAnimations()`), dessinées au double des pixels puis réduites ; un changement de l'intro passe dans la bande-annonce
 au prochain montage. Tests : `tests/promo-cut.test.ts`.
 
+**En HDR10** (Sam, 4 déc. : « remonte maintenant en HDR ») : `"hdr": true` dans `cut.json` (et `hdrPeak` [cd/m²], 812 par défaut,
+celui des finals). Les morceaux HDR10 (les `film-hdr.mp4` des finals) restent en PQ BT.2020 10 bits (ProRes 422 HQ entre les étapes) ;
+un morceau ou un carton SDR (les cartons de `promo-intro`, un noir) y est amené au blanc SDR, 203 cd/m², comme l'interface des finals,
+par une LUT 3D (`sdrPqCube` : la courbe sRGB défaite, BT.709 → BT.2020, PQ ; ffmpeg n'a pas `zscale` ici). Fondus, vignette, bandes et
+cartons agissent sur le signal PQ ; une transition `fadewhite` monte au pic de l'écran. Sortie HEVC Main 10, `hvc1`, métadonnées
+HDR10 (`x265Hdr10Params`). Pour l'aperçu SDR, le même `cut.json` sur les `film-sdr-apercu.mp4`, sans `hdr`.
+
 ## 10. La vue aéroport filmée avec son interface, son son et sa radio (PV5, 4 déc. 2026)
 
 Sam, 4 déc. 2026 : « fais aussi une vidéo de airport view (laisse les avions charger 2-3 minutes), garde les UI et le son et la radio

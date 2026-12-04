@@ -516,3 +516,15 @@ arrêtées et posées image par image, clip ProRes 4444 avec alpha). Cinq actes 
 l'orbite et la vraie rentrée du Ranger (essai 12), le système solaire, Gargantua ; « SAMLEPIRATE présente » au début, le titre KERR
 avec son emblème et sa ligne à la fin. Le fichier : `remote-results/trailer/kerr-bande-annonce-provisoire.mp4` (non commité, 76 Mo).
 Provisoire : six films sur neuf en essais au ratio 1 ; à remonter sur les rendus HDR10.
+
+**La bande-annonce en HDR10 (4 déc. 2026, Sam : « remonte maintenant en HDR »)** — les 36 plans de la provisoire remontés sur les
+sept finals HDR10, chacun gardant sa durée (les cartons à la même heure), son point d'entrée replacé sur le même plan du final :
+Terre, « voler partout », KLAX et Ranger aux mêmes secondes (le Ranger final à 0,04 s près ; sa fin 1,2 s plus tard, après les
+arbres du Bourget), la guerre sur les deux abattus du final (4,4 s, après le triangle brun ouvert), la Lune et Mars pris dans le final
+« système solaire », Gargantua sur ses scènes de 7 s ; les cartons refilmés par `promo-intro.ts`. `promo-cut.ts` gagne `hdr` (§9 de
+[VIDEOS-PROMO](VIDEOS-PROMO.md) : PQ BT.2020 10 bits tenu, le SDR amené à 203 cd/m² par LUT 3D, HEVC Main 10 et métadonnées HDR10).
+Fichiers (non commités) : `remote-results/trailer/kerr-bande-annonce-hdr10.mp4` (119,8 s, 21 Mo, pic de mastering et MaxCLL 812)
+et son aperçu SDR `kerr-bande-annonce-sdr-apercu.mp4` (le même montage sur les aperçus SDR) ; planche
+`docs/progress/promo/pv5-bande-annonce-hdr10.jpg`. Mesuré dans le fichier : le blanc des cartons à 203–229 cd/m² ; le plasma de la
+rentrée du Ranger monte à ~1 000 cd/m² une fois décodé, **déjà dans le final** du Ranger (74–81 s) alors que son MaxCLL dit 812 —
+cause non établie (le réalisateur mesure le pic avant l'encodage), à regarder.

@@ -20,9 +20,16 @@
 //   a card's kind "tag": a short line in spaced capitals, centred on the frame's lower third;
 //   a piece's `sound`: {src, from} — the game's sound from another film under a shot filmed without any.
 //   a card's `clip`: a clip with its alpha (scripts/promo-intro.ts, the game's intro filmed) laid over instead of a drawn card.
+//
+// HDR10 (Sam, 4 Dec 2026: « remonte maintenant en HDR »): `hdr: true` — the montage kept in PQ, BT.2020, 10 bits (the HDR10 finals'
+// own signal, PV6), encoded HEVC Main 10 with HDR10's metadata (`hdrPeak` [cd/m²], the finals' 812 unless said). A piece or a card
+// in SDR (the intro's cards, a black) is brought there at SDR white — 203 cd/m², as the finals' interface — through a 3D LUT
+// (sRGB's curve undone, BT.709 → BT.2020, PQ; ffmpeg here has no zscale). The joins, fades, vignette and cards then work on PQ's
+// signal, as a grade in PQ does; a white join flashes to the display's peak.
 
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
+import { M709_2020, pqEncode, SDR_WHITE_NITS, srgbDecodeExt, x265Hdr10Params } from "../src/hdr10";
 
 type Transition = "fade" | "fadeblack" | "fadewhite" | "dissolve";
 interface Piece {
@@ -59,6 +66,26 @@ interface Cut {
   fadeOut?: number;
   /** the sound's integrated loudness [LUFS] (loudnorm, true peak −1.5 dB, range 11 LU): −16 for the web */
   loudness?: number;
+  /** HDR10: the montage in PQ, BT.2020, HEVC Main 10 (the pieces' HDR10 kept, SDR brought to 203 cd/m²) */
+  hdr?: boolean;
+  /** HDR10's mastering peak and MaxCLL [cd/m²] (the finals': 4 × SDR white, 812) */
+  hdrPeak?: number;
+}
+
+/** A 3D LUT (.cube, red fastest) from SDR's sRGB signal to HDR10's: its curve undone, BT.709 → BT.2020, at `white` cd/m², PQ. */
+export function sdrPqCube(n = 65, white = SDR_WHITE_NITS): string {
+  const M = M709_2020;
+  const lines = [`TITLE "sRGB BT.709 to PQ BT.2020 at ${white} cd/m2"`, `LUT_3D_SIZE ${n}`, "DOMAIN_MIN 0 0 0", "DOMAIN_MAX 1 1 1"];
+  for (let bi = 0; bi < n; bi++)
+    for (let gi = 0; gi < n; gi++)
+      for (let ri = 0; ri < n; ri++) {
+        const r = srgbDecodeExt(ri / (n - 1)),
+          g = srgbDecodeExt(gi / (n - 1)),
+          b = srgbDecodeExt(bi / (n - 1));
+        const o = [M[0] * r + M[1] * g + M[2] * b, M[3] * r + M[4] * g + M[5] * b, M[6] * r + M[7] * g + M[8] * b];
+        lines.push(o.map((x) => pqEncode(Math.max(x, 0) * white).toFixed(6)).join(" "));
+      }
+  return `${lines.join("\n")}\n`;
 }
 
 /** the bars' height for a letterbox ratio [px, even] (0 without one) */
@@ -110,7 +137,17 @@ export function graph(
   pieces: { dur: number; fade?: number; transition?: Transition }[],
   cards: Card[],
   fade: number,
-  look: { w?: number; h?: number; letterbox?: number; vignette?: boolean; fadeIn?: number; fadeOut?: number; loudness?: number } = {},
+  look: {
+    w?: number;
+    h?: number;
+    letterbox?: number;
+    vignette?: boolean;
+    fadeIn?: number;
+    fadeOut?: number;
+    loudness?: number;
+    /** the cards' pixel format before their fades (rgba; HDR10: yuva444p10le — already in PQ) */
+    cardFormat?: string;
+  } = {},
 ) {
   const f: string[] = [];
   let v = "[v0]";
@@ -143,13 +180,14 @@ export function graph(
     f.push(`${a}${aF.join(",")}[al]`);
     a = "[al]";
   }
+  const cf = look.cardFormat ?? "rgba";
   cards.forEach((c, j) => {
     const fi = Math.min(0.8, c.dur / 4);
     const n = pieces.length + j;
     f.push(
       c.clip
-        ? `[${n}:v]format=rgba,setpts=PTS-STARTPTS+${c.at.toFixed(3)}/TB[c${j}]`
-        : `[${n}:v]format=rgba,fade=t=in:st=0:d=${fi}:alpha=1,fade=t=out:st=${(c.dur - fi).toFixed(3)}:d=${fi}:alpha=1,setpts=PTS+${c.at.toFixed(3)}/TB[c${j}]`,
+        ? `[${n}:v]format=${cf},setpts=PTS-STARTPTS+${c.at.toFixed(3)}/TB[c${j}]`
+        : `[${n}:v]format=${cf},fade=t=in:st=0:d=${fi}:alpha=1,fade=t=out:st=${(c.dur - fi).toFixed(3)}:d=${fi}:alpha=1,setpts=PTS+${c.at.toFixed(3)}/TB[c${j}]`,
     );
     f.push(`${v}[c${j}]overlay=0:0:eof_action=pass:enable='between(t,${c.at.toFixed(3)},${(c.at + c.dur).toFixed(3)})'[vc${j}]`);
     v = `[vc${j}]`;
@@ -168,12 +206,22 @@ async function main() {
   const out = resolve(C.out);
   const work = join(dirname(out), ".cut");
   mkdirSync(work, { recursive: true });
+  const HDR = !!C.hdr;
+  const peak = Math.round(C.hdrPeak ?? 4 * SDR_WHITE_NITS);
+  const cube = join(work, "sdr-pq.cube");
+  if (HDR) writeFileSync(cube, sdrPqCube());
+  // (HDR10: an SDR picture to PQ BT.2020 — its YUV read as BT.709's, the LUT on 16 bits, back to BT.2020's YUV on 10 bits)
+  const sdrToPq = (alpha: boolean) =>
+    `format=${alpha ? "gbrap16le" : "gbrp16le"},lut3d=file='${cube}':interp=tetrahedral,scale=out_color_matrix=bt2020:out_range=tv,format=${alpha ? "yuva444p10le" : "yuv422p10le"}`;
+  const pqOf = async (src: string) =>
+    (await Bun.$`ffprobe -v error -select_streams v:0 -show_entries stream=color_transfer -of csv=p=0 ${src}`.text()).trim() ===
+    "smpte2084";
   // (each piece to the montage's size, rate and sound: H.264 intra-light, PCM — silence where the film has none)
   const pieces: { file: string; dur: number; fade?: number; transition?: Transition }[] = [];
   for (const [i, p] of C.pieces.entries()) {
     if (!existsSync(p.src)) throw new Error(`no ${p.src}`);
     const probe = await Bun.$`ffprobe -v error -select_streams a -show_entries stream=index -of csv=p=0 ${p.src}`.text();
-    const file = join(work, `p${i}.mkv`);
+    const file = join(work, HDR ? `p${i}.mov` : `p${i}.mkv`);
     const dur = p.to - p.from;
     if (p.sound && !existsSync(p.sound.src)) throw new Error(`no ${p.sound.src}`);
     // (its sound: another film's, its own, or silence)
@@ -199,13 +247,13 @@ async function main() {
       "-map",
       own ? "0:a:0" : "1:a:0",
       "-vf",
-      `scale=${W}:${H}:flags=lanczos,fps=${FPS},format=yuv420p`,
-      "-c:v",
-      "libx264",
-      "-crf",
-      "10",
-      "-preset",
-      "fast",
+      !HDR
+        ? `scale=${W}:${H}:flags=lanczos,fps=${FPS},format=yuv420p`
+        : (await pqOf(p.src))
+          ? `scale=${W}:${H}:flags=lanczos,fps=${FPS},format=yuv422p10le`
+          : `scale=${W}:${H}:flags=lanczos:in_color_matrix=bt709:in_range=tv,fps=${FPS},${sdrToPq(false)}`,
+      // (HDR10: ProRes 422 HQ on 10 bits between the steps)
+      ...(HDR ? ["-c:v", "prores_ks", "-profile:v", "3"] : ["-c:v", "libx264", "-crf", "10", "-preset", "fast"]),
       "-c:a",
       "pcm_s16le",
       "-ar",
@@ -224,7 +272,12 @@ async function main() {
   for (const [j, c] of cards.entries()) {
     if (c.clip) {
       if (!existsSync(c.clip)) throw new Error(`card ${j + 1}: no ${c.clip}`);
-      pngs.push(c.clip);
+      if (HDR) {
+        // (its alpha kept, its colours brought to PQ at SDR white — once, before the montage)
+        const pq = join(work, `card${j}-pq.mov`);
+        await Bun.$`ffmpeg -y -loglevel error -i ${c.clip} -vf ${sdrToPq(true)} -c:v prores_ks -profile:v 4 -pix_fmt yuva444p10le ${pq}`;
+        pngs.push(pq);
+      } else pngs.push(c.clip);
       console.log(`  card ${j + 1}: clip ${c.clip} at ${c.at} s for ${c.dur} s`);
       continue;
     }
@@ -237,7 +290,11 @@ async function main() {
       .quiet()
       .nothrow();
     if (!existsSync(png)) throw new Error(`card ${j + 1}: Chrome wrote no ${png}`);
-    pngs.push(png);
+    if (HDR) {
+      const pq = join(work, `card${j}-pq.mov`);
+      await Bun.$`ffmpeg -y -loglevel error -i ${png} -vf ${sdrToPq(true)} -c:v prores_ks -profile:v 4 -pix_fmt yuva444p10le ${pq}`;
+      pngs.push(pq);
+    } else pngs.push(png);
     console.log(`  card ${j + 1}: « ${c.title}${c.sub ? ` / ${c.sub}` : ""} » at ${c.at} s for ${c.dur} s`);
   }
   const g = graph(pieces, cards, FADE, {
@@ -248,6 +305,7 @@ async function main() {
     fadeIn: C.fadeIn,
     fadeOut: C.fadeOut,
     loudness: C.loudness,
+    cardFormat: HDR ? "yuva444p10le" : "rgba",
   });
   const ins = [
     ...pieces.flatMap((p) => ["-i", p.file]),
@@ -267,14 +325,30 @@ async function main() {
     g.v,
     "-map",
     g.a,
-    "-c:v",
-    "libx264",
-    "-crf",
-    "14",
-    "-preset",
-    "slow",
-    "-pix_fmt",
-    "yuv420p",
+    ...(HDR
+      ? [
+          "-c:v",
+          "libx265",
+          "-crf",
+          "14",
+          "-preset",
+          "medium",
+          "-pix_fmt",
+          "yuv420p10le",
+          "-tag:v",
+          "hvc1",
+          "-x265-params",
+          `log-level=error:${x265Hdr10Params(peak)}`,
+          "-color_primaries",
+          "bt2020",
+          "-color_trc",
+          "smpte2084",
+          "-colorspace",
+          "bt2020nc",
+          "-color_range",
+          "tv",
+        ]
+      : ["-c:v", "libx264", "-crf", "14", "-preset", "slow", "-pix_fmt", "yuv420p"]),
     "-r",
     String(FPS),
     "-c:a",
@@ -288,7 +362,7 @@ async function main() {
   const t0 = performance.now();
   await Bun.$`ffmpeg ${args}`;
   console.log(
-    `montage: ${out} · ${g.length.toFixed(1)} s · ${pieces.length} pieces, ${cards.length} cards · encoded in ${((performance.now() - t0) / 1000).toFixed(1)} s`,
+    `montage: ${out} · ${g.length.toFixed(1)} s · ${pieces.length} pieces, ${cards.length} cards${HDR ? ` · HDR10 (PQ, BT.2020, peak ${peak} cd/m²)` : ""} · encoded in ${((performance.now() - t0) / 1000).toFixed(1)} s`,
   );
 }
 
