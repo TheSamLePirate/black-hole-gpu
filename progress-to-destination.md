@@ -137,8 +137,13 @@ l'état d'une mission ou d'un combat **non sauvé, dit** ; le réseau **« entre
 - Preuves : tests unitaires (pwa-rules, offline-ui, earth-peers, earth-cache, gardes e2e), `tsc`. Mesuré : câble entre les Macs
   2 023 tuiles/s (Wi-Fi 32/s). **Non mesuré** : l'effet du gros cache sur le chargement d'un joueur ; le temps de l'éviction à 10 Go ;
   `play-cached` en vol réel ; aucune e2e lancée (une e2e d'une autre session tournait). `bh-api --check` interrompu (il lance Chrome).
-- Limites : `ARRIVAL_BUDGET` (150 Mo de préchargement d'arrivée, posé quand le cache faisait 300 Mo) inchangé ; commits non poussés.
-- Suite : pousser quand les Macs sont libres ; mesurer une arrivée dense cache chaud ; revoir `ARRIVAL_BUDGET` avec le nouveau budget.
+- Limites : `ARRIVAL_BUDGET` (150 Mo de préchargement d'arrivée, posé quand le cache faisait 300 Mo) inchangé.
+- Complément 04:35 UTC (observé) : poussé (`b3da83f4`) ; le chemin réel vérifié dans les deux sens (3 tuiles IGN du mini reçues ici en
+  2 à 8 ms et écrites ; une tuile Mapterhorn téléchargée ici et trouvée ensuite sur le mini) ; `play-cached` sur samlepirate.org,
+  Ranger posé à 600 m au-dessus de Toulon : 2 102 tuiles (165 Mo) du disque, 50 du réseau (3,6 Mo), 0 échec, relief et photos
+  IGN affichés ; `earth-sync` par le câble : 10 641 fichiers / 4,4 Go vers le mini en 92 s, 647 776 / 26,3 Go vers ici en 757 s, les
+  deux dossiers à 48 Go. Le lanceur du mini tourne sur une copie autonome du script (`f9afbe5a`) : son clone a du travail non commité.
+- Suite : mesurer une arrivée dense cache chaud ; revoir `ARRIVAL_BUDGET` avec le nouveau budget.
 
 ### 2026-12-04 00:15 UTC — Vidéos promo PV5 : KLAX et le Ranger au point ; le train du décollage automatique rentré à 15 m
 
