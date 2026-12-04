@@ -88,6 +88,20 @@ l'état d'une mission ou d'un combat **non sauvé, dit** ; le réseau **« entre
 
 ## Journal
 
+### 2026-12-04 17:45 UTC — Rendu vidéo du jeu : la caméra du film est celle de l'enregistrement (le tremblement corrigé)
+
+- **Contribution** : PLAN-RENDU-VIDEO-AAA RV7, remarque de Sam (« d'énormes jitter », « la caméra doit être la même ») ; §19 (films).
+- **Changements** : `src/studio/recording.ts` (`settingsBetween` : `whL` — ℓ, la place le long du trou de ver — comparé par son côté et
+  interpolé, plus comparé comme constante) ; `rec-session.ts` (horloge = pas de la boucle, `capture(…, dt)` ; écriture dans les
+  réglages dessinés sous un spectateur ; `play.at`) ; `main.ts` (pas cumulé des images non dessinées, `recDt` ; échantillon de pose du
+  Studio) ; `studio.ts` (`StudioFrame.at`, `deps.sample`) ; `renderdialog.ts` (le nouvel enregistrement choisi, `takeChanged("recording")`) ;
+  e2e `studio-rv7-jitter` (nouveau) ; test unitaire de `whL`.
+- **Preuve — mesuré** (ce Mac, M1 Max ; sonde `studio-rv7-jitter`, témoin positif = les passages d'avant qui voyaient le défaut,
+  négatif = l'écart nul d'après) : vitesse de la caméra du film 84–253 m/s → 168,2 m/s (variation 13–16 % → 0,08 %) ; écart au même
+  instant 3,5 m → 0,06 mm, 7·10⁻¹⁴° ; enregistrement 10 % → 0,08 %. `tests/studio-recording.test.ts` 7/7.
+- **Limites** : entre deux images enregistrées la caméra est interpolée linéairement sur ses réglages (la trajectoire du jeu, pas une
+  pose vue). Non mesuré : sous un spectateur, en vue extérieure, à travers la gorge du trou de ver.
+
 ### 2026-12-04 16:55 UTC — Rendu vidéo du jeu : D8, les panneaux texte du HUD hors des films
 
 - **Contribution** : PLAN-RENDU-VIDEO-AAA D8 (Sam : « Non » au panneau « F-35B · AVIONICS » dans les films) — un film garde la

@@ -24,6 +24,8 @@ export interface StudioDeps {
   hud: () => HTMLCanvasElement | null;
   /** whether the view is the cockpit's (its HUD, its helmet's symbology: kept by default, D2) */
   inCockpit: () => boolean;
+  /** the view's pose of the last image drawn (its numbers), kept in each frame's log */
+  sample?: () => Record<string, number> | null;
 }
 
 export interface StudioJob {
@@ -78,6 +80,8 @@ export interface StudioFrame {
   incomplete: string[];
   /** stand-ins drawn in its image (a kernel's variant missing) */
   standIns: string[];
+  /** the view as its image was drawn (deps.sample: the view's pose — a measure of what was filmed against what was asked) */
+  at?: Record<string, number> | null;
 }
 
 export interface StudioResult {
@@ -241,6 +245,7 @@ export class Studio {
         const src = o.source;
         const { before } = this.d.clock.frame(src ? { apply: () => src.apply(i / fps) } : {});
         await this.settle(before, capMs, f);
+        f.at = this.d.sample?.() ?? null;
         const img = await this.compose({ width, height, hud });
         if (i === 0) {
           res.render = [r.size.width, r.size.height];

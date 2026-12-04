@@ -4078,7 +4078,7 @@ async function main() {
     if (renderer.offlineActive || studio.active) return panel.toast(t("A render is running"));
     if (recs.recorder.active) {
       void recs.stop().then(({ rec, saved, error }) => {
-        renderDialog.takeChanged();
+        renderDialog.takeChanged("recording");
         transport?.update(true);
         if (!rec) return panel.toast(t("Recording too short: nothing kept"));
         panel.toast(
@@ -9232,6 +9232,8 @@ async function main() {
     },
   });
   let recFullSaid: unknown = null;
+  /** the loop's steps since the last frame a recording kept [s] */
+  let recDt = 0;
   let studioPaths: { pathInView: boolean; hudPath: boolean } | null = null;
   // (the player's Studio — studio/studio.ts, PLAN-RENDU-VIDEO-AAA RV2 —: a film of everything on screen but the interface, each frame
   // complete — its data in (worldReadiness), its compiles landed (renderer.frameCompleteness) —, the cockpit's HUD kept at will)
@@ -9274,6 +9276,32 @@ async function main() {
     inCockpit: () => {
       const v = camera.viewSettings();
       return v.shipMount === "cockpit" || v.shipMount === "cabin";
+    },
+    // (the view as drawn: the pose's numbers, measured against a recording's — RV7)
+    sample: () => {
+      const v = viewPose;
+      if (!v) return null;
+      const out: Record<string, number> = { frame: v.frame, time: v.time };
+      const at = recs.play?.at;
+      if (at) {
+        const now = camera.viewSettings();
+        Object.assign(out, {
+          recT: at.t,
+          recI: at.i,
+          recU: at.u,
+          setD: at.distance,
+          setI: at.inclination,
+          setA: at.azimuth,
+          nowD: now.distance,
+          nowI: now.inclination,
+          nowA: now.azimuth,
+        });
+      }
+      for (const k of ["distance", "inclination", "azimuth", "yaw", "pitch", "roll", "fov", "shipLookYaw", "shipLookPitch"] as const) {
+        const x = (v as unknown as Record<string, unknown>)[k] ?? (camera.viewSettings() as unknown as Record<string, unknown>)[k];
+        if (typeof x === "number") out[k] = x;
+      }
+      return out;
     },
   });
   // (its only interface while it films: the progress and Stop — the page's own hidden, the frames seen as they are made)
@@ -10438,7 +10466,7 @@ async function main() {
     // (a recording's ten minutes reached: told once — RV7)
     if (recs.recorder.full && !recs.recorder.active && recFullSaid !== recs.last) {
       recFullSaid = recs.last;
-      renderDialog.takeChanged();
+      renderDialog.takeChanged("recording");
       panel.toast(tf("Recording stopped at {0} s (10 minutes at most) — Render › Video films it", recs.recorder.seconds.toFixed(0)));
       transport?.update(true);
     }
@@ -10671,7 +10699,15 @@ async function main() {
           renderer.frame(pose, settings, changed, sim.timeDirty, displayChanged),
         );
     // (a recording kept — RV7 —: the frame just encoded, as it was drawn)
-    if (st && recs.recorder.active) frameGuard.run("recording", () => recs.capture(drawn, info));
+    // (its clock the flight's steps, every one — a frame not drawn (the rate's cap) still stepped: its step carried to the next kept)
+    if (recs.recorder.active) {
+      recDt += jitterStep ?? dt;
+      if (st) {
+        const step = recDt;
+        recDt = 0;
+        frameGuard.run("recording", () => recs.capture(drawn, info, step));
+      }
+    } else recDt = 0;
     if (!firstFrame && renderer.firstFrameDoneAt > 0) {
       firstFrame = true;
       firstFrameAt = renderer.firstFrameDoneAt;

@@ -190,6 +190,8 @@ export class RecordingCursor<R = unknown, I = unknown> {
   }
 }
 
+/** The settings that make two frames one place (else no view between them: the first frame's) — whL by its side only. */
+const SAME_PLACE = ["anchor", "motion", "rotation", "shipMount"] as const;
 /** The angles among the view's settings [°]: interpolated the short way round. */
 const ANGLES = new Set(["yaw", "pitch", "roll", "azimuth", "inclination", "shipLookYaw", "shipLookPitch"]);
 /** The settings that place the view and the craft between two frames: their numbers interpolated (the same place's — its anchor, its
@@ -197,20 +199,19 @@ const ANGLES = new Set(["yaw", "pitch", "roll", "azimuth", "inclination", "shipL
 export function settingsBetween(a: Partial<Settings>, b: Partial<Settings>, u: number, keys: readonly string[]): Partial<Settings> {
   const A = a as Record<string, unknown>,
     B = b as Record<string, unknown>;
-  if (
-    u <= 0 ||
-    A.anchor !== B.anchor ||
-    A.whL !== B.whL ||
-    A.motion !== B.motion ||
-    A.rotation !== B.rotation ||
-    A.shipMount !== B.shipMount
-  )
-    return a;
+  // (whL is the view's place along the wormhole — ℓ, our universe's anchor, changing every frame of a flight —: only its side, its sign,
+  // makes one place. Compared as whL itself, no two frames of a flight were the same place and the view was never interpolated, the
+  // film stepping from recorded frame to recorded frame: the landscape's jitter Sam saw, 4 Dec)
+  for (const k of SAME_PLACE) if (!Object.is(A[k], B[k])) return a;
+  const sa = Math.sign(Number(A.whL)),
+    sb = Math.sign(Number(B.whL));
+  if (!Object.is(sa, sb) && !(Number.isNaN(sa) && Number.isNaN(sb))) return a;
+  if (u <= 0) return a;
   const out: Record<string, unknown> = { ...A };
   for (const k of keys) {
     const x = A[k],
       y = B[k];
-    if (typeof x !== "number" || typeof y !== "number" || k === "whL") continue;
+    if (typeof x !== "number" || typeof y !== "number" || !Number.isFinite(x) || !Number.isFinite(y)) continue;
     let d = y - x;
     if (ANGLES.has(k)) d = ((((d + 180) % 360) + 360) % 360) - 180;
     out[k] = x + d * u;

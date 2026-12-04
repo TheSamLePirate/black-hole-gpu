@@ -107,13 +107,15 @@ export class RecSession {
   /** the last recording made (kept in memory too: the store may refuse) */
   last: Recording<RecRender, RecInfo> | null = null;
   /** while one is filmed: the HUD's figures and the tiles' focus at the frame set (main.ts's loop reads them) */
-  play: { info: FlightInfo | null; focus: Renderer["shipFocus"] } | null = null;
-  private lastAt = 0;
+  play: {
+    info: FlightInfo | null;
+    focus: Renderer["shipFocus"];
+    at: { t: number; i: number; u: number; distance: number; inclination: number; azimuth: number };
+  } | null = null;
   constructor(private d: RecDeps) {}
 
   start() {
     this.recorder.start({ craft: this.d.craft(), place: this.d.place() });
-    this.lastAt = performance.now();
   }
 
   /** Ended and kept; the recording (null when too short), and whether the store took it. */
@@ -129,13 +131,12 @@ export class RecSession {
     }
   }
 
-  /** A frame drawn (main.ts, after renderer.frame): kept while recording. `drawn`: the settings the view was drawn with. */
-  capture(drawn: Settings, info: FlightInfo | null) {
+  /** A frame drawn (main.ts, after renderer.frame): kept while recording. `drawn`: the settings the view was drawn with; `dt`: the step
+   *  the loop took before it [s] — the one the flight was stepped by, not the wall's time at the capture (its few ms of noise against
+   *  a 30 ms frame were a speed wrong by a fifth, frame to frame: the film's jitter, Sam 4 Dec) */
+  capture(drawn: Settings, info: FlightInfo | null, dt: number) {
     const R = this.recorder;
     if (!R.active || this.play) return;
-    const now = performance.now();
-    const dt = (now - this.lastAt) / 1000;
-    this.lastAt = now;
     const r = this.d.renderer;
     const c = this.d.camera;
     let rr: RecRender;
@@ -187,11 +188,17 @@ export class RecSession {
       return f;
     });
     const d = this.d;
+    const targets = () => {
+      const a = d.settings as unknown as Record<string, unknown>;
+      const b = d.camera.viewSettings() as unknown as Record<string, unknown>;
+      return a === b ? [a] : [a, b];
+    };
     const apply = (t: number) => {
       const { i, a, b, u, sa, sb } = cursor.at(t0 + t);
       const s = settingsBetween(sa, sb, u, PLACE_KEYS) as Record<string, unknown>;
-      const S = d.settings as unknown as Record<string, unknown>;
-      for (const k in s) if (!STUDIO_OWNED.has(k)) S[k] = s[k];
+      // (the settings the view is drawn from — the spectator's when there is one, camera.viewSettings() — and the game's: the camera the
+      // recording's exactly, not the ship's settings under a spectator still drawn from its own)
+      for (const S of targets()) for (const k in s) if (!STUDIO_OWNED.has(k)) S[k] = s[k];
       const r = d.renderer;
       const A = a.r,
         B = b.r;
@@ -217,7 +224,11 @@ export class RecSession {
       // (the HUD's figures: the recorded ones, the live functions — a sampler — put back)
       const live = a.info ? d.camera.flightInfo() : null;
       const fns = live ? Object.fromEntries(Object.entries(live).filter(([, v]) => typeof v === "function")) : {};
-      this.play = { info: a.info ? ({ ...a.info, ...fns } as unknown as FlightInfo) : null, focus: A.focus };
+      this.play = {
+        info: a.info ? ({ ...a.info, ...fns } as unknown as FlightInfo) : null,
+        focus: A.focus,
+        at: { t: t0 + t, i, u, distance: s.distance as number, inclination: s.inclination as number, azimuth: s.azimuth as number },
+      };
     };
     return {
       seconds: t1 - t0,
@@ -225,8 +236,7 @@ export class RecSession {
       /** its craft flown (the settings of its first frame), waited for (capped): why not, or null */
       begin: async (): Promise<string | null> => {
         const first = rec.frames[0]!.set as Record<string, unknown>;
-        const S = d.settings as unknown as Record<string, unknown>;
-        for (const k in first) if (!STUDIO_OWNED.has(k)) S[k] = first[k];
+        for (const S of targets()) for (const k in first) if (!STUDIO_OWNED.has(k)) S[k] = first[k];
         apply(0);
         const t0 = performance.now();
         while (rec.craft && d.active() !== rec.craft && performance.now() - t0 < 20_000) await new Promise((q) => setTimeout(q, 50));

@@ -95,3 +95,24 @@ test("between two frames: the numbers placing the view interpolated, the angles 
   const e = { ...b, anchor: "moon" } as unknown as Partial<Settings>;
   expect(settingsBetween(a, e, 0.5, keys)).toBe(a);
 });
+
+test("whL is a place along the wormhole: interpolated on one side, never across the throat (the film's jitter, 4 Dec)", () => {
+  // (our universe: the anchor the wormhole, ℓ changing every frame of a flight — the probe's recording at Chamonix)
+  const a = { anchor: "wormhole", whL: -9.349323522896867, motion: "geodesic", rotation: "free", shipMount: "cockpit", azimuth: -170.1 };
+  const b = { ...a, whL: -9.349323518686809, azimuth: -170.0 };
+  const m = settingsBetween(a as never, b as never, 0.5, ["whL", "azimuth"]) as Record<string, number>;
+  expect(m.whL).toBeCloseTo(-9.349323520791838, 14);
+  expect(m.azimuth).toBeCloseTo(-170.05, 9);
+  // (across the throat: no view between the two sides)
+  const c = { ...b, whL: 0.5 };
+  expect(settingsBetween(a as never, c as never, 0.5, ["whL", "azimuth"])).toBe(a as never);
+});
+
+test("a whL of NaN (far from the wormhole) is the same place in both frames: the view interpolated (the film's jitter, 4 Dec)", () => {
+  const a = { anchor: "hole", whL: Number.NaN, shipMount: "cockpit", azimuth: -170.1, distance: 100 } as unknown as Partial<Settings>;
+  const b = { ...a, azimuth: -170.0, distance: 102 } as unknown as Partial<Settings>;
+  const m = settingsBetween(a, b, 0.5, ["azimuth", "distance", "whL"]) as Record<string, number>;
+  expect(m.azimuth).toBeCloseTo(-170.05, 9);
+  expect(m.distance).toBeCloseTo(101, 9);
+  expect(Number.isNaN(m.whL)).toBe(true);
+});

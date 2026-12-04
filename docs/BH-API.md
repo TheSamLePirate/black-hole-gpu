@@ -114,8 +114,10 @@ __bh.film.stop();                           // the page's own time again
 ```js
 __bh.studio.start({ width: 1920, height: 1080, fps: 24, frames: 240, shutter: 0.5, ratio: 1, hud: "cockpit", waitCapS: 30, keep: [0] }); // false: one is rendering
 __bh.studio.state();          // running: { running, frame, frames, elapsedS }; done: { running: false, frames, width, height, render, shown, format, bytes,
-                              //   stopped, error, wallS, kept, summary: { median, p95, max, waited, held, incomplete, standIns, waits }, log: [per frame]
-                              //   } — the last film's, ours or the render dialog's
+                              //   stopped, error, wallS, kept, summary: { median, p95, max, waited, held, incomplete, standIns, waits }, log: [per frame:
+                              //   { i, ms, drawMs, held, waitMs, waits, incomplete, standIns, at }] } — the last film's, ours or the render dialog's;
+                              //   `at`: the view's pose as its image was drawn (distance, inclination, azimuth, yaw, pitch, roll, fov, time, frame;
+                              //   a recording filmed: recT, recI, recU — the instant set — and setD/I/A, nowD/I/A — written, held)
 __bh.studio.stop();           // the film ended at the frame under way (its file not made)
 __bh.studio.videoPart(0, 4 << 20); // its MP4's (else WebM's) bytes from an offset, base64
 await __bh.studio.framePng(0);     // a kept frame (job.keep) as the film has it, PNG base64
@@ -151,7 +153,8 @@ scene's time, what the renderer drew of the flight (the craft's pose, its flames
 shake, the glares, the heat, the tiles' focus, the water's clock, the exposure), the flight's figures without their functions (the HUD's
 and the cockpit screens') and the trails' step (their whole state every 1.5 s). Ten minutes at most. Filmed, each film frame sets the
 recording's state at its time: the poses and the placing settings interpolated between the two frames about it (none across a change
-of mount or place), the rest the earlier frame's; the HUD reads the recorded figures, the flight's own drawing is not applied. Not
+of mount, of motion or of the wormhole's side — whL, ℓ, is a place, interpolated), the rest the earlier frame's; the recording's clock is
+the flight's steps (a frame not drawn carries its step to the next); the HUD reads the recorded figures, the flight's own drawing is not applied. Not
 replayed (not kept): the cockpit screens' own state beyond the figures, the real-time weather, the traffic's lamps and tags, sounds.
 
 `__bh.renderer.frameCompleteness()` → `{ complete, compiling, standIns, failed }` ([PLAN-RENDU-VIDEO-AAA](PLAN-RENDU-VIDEO-AAA.md) RV1, 4 Dec 2026): what the last frame lacked of its own compiles — `compiling` the tracer's kernels in flight (`compilingNow`), every async pipeline of the device still compiling by its label (`src/gpu-pipelines.ts`, all of them, not only the tracer's) and `"n queued"` variants; `standIns` the kernels the last frame drew a stand-in for (`"<kind> (stand-in)"`, `"<kind> (none)"`); `failed` the async pipelines that failed. `complete` when nothing compiles. The e2e director's `compiled()` and `frame()` wait on it. `__bh.sys.flightReady` (the data side) keeps its signature; its body is `src/studio/readiness.ts` `worldReadiness` since the same day.

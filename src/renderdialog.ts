@@ -309,13 +309,15 @@ export function setupRenderDialog(d: DialogDeps) {
   const vTo = $<HTMLInputElement>("v-to");
   /** the recordings (their summaries), refreshed as the video's section opens and as one is made */
   let recList: RecordingInfo[] = [];
-  const refreshRecordings = async () => {
+  /** `newest`: a recording just made — it chosen, and the shot (the list's own choice kept otherwise) */
+  const refreshRecordings = async (newest = false) => {
     try {
       recList = (await d.recordings?.list()) ?? [];
     } catch {
       recList = [];
     }
-    const keep = vRec.value;
+    // (a recording just made is the one filmed — the choice kept from before put Sam's earlier flight on screen)
+    const keep = newest ? (recList[0]?.id ?? "") : vRec.value;
     vRec.innerHTML = recList
       .map(
         (r) =>
@@ -325,6 +327,10 @@ export function setupRenderDialog(d: DialogDeps) {
     if (recList.some((r) => r.id === keep)) vRec.value = keep;
     syncRec();
     fillShots();
+    if (newest && recList.length && !video) {
+      vSource.value = "recording";
+      syncShot();
+    }
   };
   const syncRec = () => {
     const r = recList.find((x) => x.id === vRec.value);
@@ -927,8 +933,10 @@ export function setupRenderDialog(d: DialogDeps) {
     },
     shots,
     /** a take was recorded: offered as the video's shot */
-    takeChanged: () => {
+    /** a take (the replay's) or a recording (●) just made: the list refreshed, the new one chosen */
+    takeChanged: (what: "take" | "recording" = "take") => {
       if (video) return;
+      if (what === "recording") return void refreshRecordings(true);
       fillShots();
       if (d.take.ready) {
         vSource.value = "take";

@@ -282,6 +282,16 @@ proche reconstruite à la taille du film, comme RV2) ; 57 s en tout. Écran pend
 (blocs 16×9) : cockpit 19,3 contre 30,1 à l'autre instant, poursuite 21,1 contre 32,8 — chaque vue rejouée à son moment. Planche
 `docs/progress/rendu-video/rv7-enregistrement.jpg`. **Vu au passage** : la « forme sombre » du film au cockpit (ouvert en RV2) est la
 scène elle-même — l'avant de l'appareil — que le panneau DOM de la carte tactique cache à l'écran.
+**Corrigé le 4 déc. (Sam : « les vidéos ne prennent pas le même vol… d'énormes jitter », « la caméra doit être la même »).** Mesuré
+par l'e2e `studio-rv7-jitter` (virage de 40° sous AP, la caméra du film image par image contre l'enregistrement) : la vitesse de la
+caméra du film allait de 84 à 253 m/s d'une image à l'autre (13–16 % de variation), à une image enregistrée près (3,5 m) ; après :
+168,2 m/s, 0,08 %, à 0,06 mm et 7·10⁻¹⁴° de l'enregistrement. Causes : (1) l'horloge de l'enregistrement était l'heure de la capture,
+pas le pas de la simulation, et une image non dessinée (plafond de cadence) perdait son pas — l'enregistrement variait de 10 % ;
+(2) `whL`, la place de la caméra le long du trou de ver (l'ancre de notre univers, changeante à chaque image), était comparée comme une
+constante de lieu : la caméra n'était jamais interpolée, le film sautait d'image enregistrée en image enregistrée. Aussi : sous un
+spectateur, le rejeu écrit les réglages dessinés (`camera.viewSettings()`) ; le dialogue choisit l'enregistrement qui vient d'être fait
+(il gardait l'ancien — un vol précédent filmé). Aux instants enregistrés la caméra du film est celle du jeu ; entre eux, interpolée
+sur la même trajectoire (le film à 24 i/s, le jeu à sa cadence).
 **Pas encore rejoué** (rien de gardé) : l'état propre des écrans du cockpit au-delà des chiffres du vol, la météo en temps réel, les
 feux et étiquettes du trafic, le son (RV4). Un enregistrement relu du stockage perd le transport des traînées par l'air (une fonction) :
 leurs points restent où ils ont été faits. **Non vérifié** : le rechargement (l'enregistrement listé après écriture, pas relu après un
