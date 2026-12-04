@@ -370,6 +370,9 @@ export interface SymFrame {
   /** a small screen (a phone): the symbology in the view kept, the boxes, scopes, heading tape and bank
    *  scale left to the HUD's panels (set here) */
   compact?: boolean;
+  /** drawn for a film (the Studio — PLAN-RENDU-VIDEO-AAA): the helmet's symbology alone, its text panels left out (the F-35's
+   *  AVIONICS panel: Sam, 4 Dec 2026, « non ») */
+  film?: boolean;
 }
 
 const UNDER = "rgba(0, 0, 0, 0.42)";
@@ -757,7 +760,10 @@ export function drawSymbology(F: SymFrame) {
     drawBurn(F, pr, stroke, text, inside, nose);
   if (i.chal) drawChallenge(F, pr, stroke, text);
   if (i.aero) drawAero(F, text);
-  if (i.avionics && s.f35Avionics && pilotView) drawAvionics(F, i.avionics, text, hmdRgb);
+  // (a film's HUD: these text panels left out — Sam, 4 Dec 2026)
+  if (F.film) {
+    // (none)
+  } else if (i.avionics && s.f35Avionics && pilotView) drawAvionics(F, i.avionics, text, hmdRgb);
   // (a spacecraft's own panel — the Lander's descent, the Endurance's mothership's: game/craftpanel.ts)
   else if (i.craftPanel && F.density < 2) drawCraftPanel(F, i.craftPanel, text);
   if (i.combat) drawCombat(F, pr, stroke, text);

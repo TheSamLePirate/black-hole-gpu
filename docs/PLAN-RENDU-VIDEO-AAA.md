@@ -37,6 +37,7 @@ Précisions données pendant l'analyse :
 | D5 | Le HDR10 | **Non** pour le rendu du joueur. L'outil promo garde le sien (rien n'est retiré). |
 | D6 | Le parcours du joueur (4 déc., après RV0) | « Le joueur appuiera sur le bouton rec (en jeu), puis stop le rec, ira dans rendu, sélectionnera l'enregistrement, les réglages et fera le rendu. » **C'est le parcours principal** : il passe par la bande d'état (RV7), **avancée juste après RV2**. Le direct « à partir de maintenant » reste un plan secondaire. Choix pris à la réponse (révisables) : plusieurs enregistrements gardés, datés, conservés après un rechargement, rognables au début et à la fin ; la caméra et les changements de vue rejoués tels que joués, la qualité, la taille et le HUD choisis au rendu. |
 | D7 | L'écran pendant le rendu (4 déc.) | « Pendant le rendu, l'interface de rendu doit être cachée, seul l'avancement et un bouton stop, mais le joueur doit voir le rendu se faire. » **Fait en RV2** : `body.studio` cache toute l'interface de la page ; la vue montre chaque image du film telle qu'elle est faite, avec le HUD seulement quand le film l'a ; la barre du Studio (`src/studio/studio-bar.ts`) dit l'image, le temps restant, ce que l'image attend, et porte Stop. |
+| D8 | Le panneau texte du HUD dans les films (4 déc., après RV7) | « Faut-il garder le panneau « F-35B · AVIONICS » ? » — « **Non**. » Un film garde la symbologie du casque, pas ses panneaux texte : `drawAvionics` (F-35) et `drawCraftPanel` (les autres appareils) ne sont pas dessinés quand le HUD l'est pour le Studio (`SymFrame.film`, posé par `FlightHud` pendant un film). |
 
 Choix pris à l'écriture, faute de question (révisables) :
 
@@ -203,8 +204,8 @@ film, aucune incomplète ni remplaçant ; médiane 57 / 63 / 48 ms l'image (Cham
 **la 1ʳᵉ image 18 et 14 s** sur Terre (la scène proche reconstruite après le passage à la taille du film). Planches
 `docs/progress/rendu-video/rv2-*.jpg`. Écart écran ↔ 1ʳᵉ image : 0,46 (Gargantua), 13,2 / 20,8 sur Terre (éléments DOM de l'écran ôtés
 du film, scène proche reconstruite entre les deux). **Ouvert** : le coût de la 1ʳᵉ image ; une forme sombre en bas à droite du film
-au cockpit, absente de l'écran capturé avant (**expliquée en RV7** : l'avant de l'appareil, caché à l'écran par le panneau DOM de la carte) ; le panneau « F-35B · AVIONICS » est dessiné sur le canevas du HUD,
-donc gardé avec lui (question posée à Sam) ; le HUD du casque bascule au 1ᵉʳ pas quand la vue est changée vol gelé (l'e2e fait
+au cockpit, absente de l'écran capturé avant (**expliquée en RV7** : l'avant de l'appareil, caché à l'écran par le panneau DOM de la carte) ; le panneau « F-35B · AVIONICS » est dessiné sur le canevas du HUD
+(**tranché par Sam le 4 déc. : non** — il n'est plus dessiné dans un film, ni le panneau texte des autres appareils, `SymFrame.film`) ; le HUD du casque bascule au 1ᵉʳ pas quand la vue est changée vol gelé (l'e2e fait
 1,5 s de pas gelés après le changement). Le son, le fichier au fil de l'eau : RV4.
 
 ### RV3 — Le traceur convergé par image (scènes tracées)

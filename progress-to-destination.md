@@ -88,6 +88,18 @@ l'état d'une mission ou d'un combat **non sauvé, dit** ; le réseau **« entre
 
 ## Journal
 
+### 2026-12-04 16:55 UTC — Rendu vidéo du jeu : D8, les panneaux texte du HUD hors des films
+
+- **Contribution** : PLAN-RENDU-VIDEO-AAA D8 (Sam : « Non » au panneau « F-35B · AVIONICS » dans les films) — un film garde la
+  symbologie du casque, pas ses panneaux texte.
+- **Changements** : `src/ui/hud/symbology.ts` (`SymFrame.film` ; `drawAvionics` et `drawCraftPanel`, le panneau des autres appareils,
+  non dessinés pour un film), `src/ui/flighthud.ts` (`film` posé quand le HUD est dessiné pour le Studio). Docs : PLAN §0 D8 et RV2,
+  HUD.md.
+- **Preuve** : vu sur le film du cockpit de l'e2e `studio-rv7` relancé sur ce Mac, 1/1 (planche `rv7-enregistrement.jpg` refaite :
+  le panneau à l'écran, absent du film ; 146/146 images, 0 incomplète, médiane 69 ms, p95 474 ms ; écran ↔ film cockpit 19,9 contre
+  29,4, poursuite 29,2 contre 32,9 — écart plus serré ici, le relief et les nuages un peu différents entre l'écran et le film). Le panneau
+  des autres appareils (`drawCraftPanel`) n'a pas été filmé : non vérifié.
+
 ### 2026-12-04 16:35 UTC — Rendu vidéo du jeu : RV7, ● en jeu puis Rendu › un enregistrement (le parcours D6)
 
 - **Contribution** : §19 (expérience complète : les films du joueur), [PLAN-RENDU-VIDEO-AAA](docs/PLAN-RENDU-VIDEO-AAA.md) RV7, D1/D6.

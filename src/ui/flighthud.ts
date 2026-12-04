@@ -2721,6 +2721,7 @@ export class FlightHud {
       runway: this.runway?.() ?? null,
       outside: ["around", "free", "flyby", "station", "director", "target"].includes(String(i.mount)),
       top: (safeFrame().top - 16) * dpr,
+      film: !!sp,
     });
     const r = 11 * dpr;
     // (each mark twice: a dark outline under it for the bright sky, then its colour)
