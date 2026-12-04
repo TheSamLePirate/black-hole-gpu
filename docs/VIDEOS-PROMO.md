@@ -98,6 +98,9 @@ tenus, ses vidéos (lecture dans la page), ses images, ses chiffres.
 - `PROMO_FPS=game` mesure la cadence à la première scène posée, données encore en chargement : une scène plus lourde (ou plus légère)
   plus loin dans le film n'est pas remesurée.
 - HDR10 : l'encodeur `libx265` doit être dans le ffmpeg de la machine (il l'est sur kerr-mini et ce Mac).
+- La limite de temps d'un film promo compte les pixels de sa toile : son budget à ratio 1 (2 h, 40 min pour `promo-airliner`)
+  × ratio² (`promoTimeout`, 4 déc. 2026) — un rendu final à ratio 2 a 8 h. Les rendus finaux se lancent détachés (`nohup`) : une
+  commande d'arrière-plan de l'agent s'arrête à 2 h.
 - Les films ne sont pas commités (taille) : une image à garder va dans `docs/progress/`.
 
 ## 7. Les plans sans appareil, les autres astres, les scènes du jeu (PV5, 3 déc. 2026)
