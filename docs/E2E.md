@@ -450,7 +450,9 @@ is written there, and is not brought back by `remote.ts`. Test: `tests/e2e-emit.
    **The same folder for play** (Sam, 4 Dec 2026): `bun scripts/play-cached.ts` opens an ordinary Chrome window on
    samlepirate.org (`--url` another) whose every tab and Service Worker are served from it — the site unchanged, the tiles' URLs
    being the same. Its own kept profile (`~/.kerr-lab/play-profile`), port 9290, not under the Chrome lock (do not measure while
-   playing). `--install` writes the launcher `~/Applications/Kerr (cache labo).app` (log `~/.kerr-lab/play-cached.log`).
+   playing). `--install` writes the launcher `~/Applications/Kerr (cache labo).app` (log `~/.kerr-lab/play-cached.log`) running
+   the file it was run from — on kerr-mini a bundle, `~/.kerr-lab/play-cached.js` (`bun build scripts/play-cached.ts --target=bun`,
+   copied, then `bun ~/.kerr-lab/play-cached.js --install`): its clone holds others' work in progress and is not pulled.
    **Shared between the Macs, live** (Sam, 4 Dec 2026 — `lib/earth-peers.ts`, `scripts/earth-peer.ts`): each Mac keeps its whole copy
    and runs a small server (LaunchAgent `org.samlepirate.kerr.earth-peer`, port 4790, private networks only, log
    `~/.kerr-lab/earth-peer.log`). A tile missing here is asked of the other Mac before the Internet (its addresses in order —

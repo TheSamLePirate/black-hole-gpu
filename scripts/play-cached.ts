@@ -15,7 +15,7 @@
 // same Mac share its GPU — do not measure while playing.
 import { chmodSync, mkdirSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 import type { Cdp } from "../tests/e2e/lib/cdp";
 import { type EarthDataMode, earthCache, earthDataDir } from "../tests/e2e/lib/earth-cache";
 import { CHROME } from "./lib/procs";
@@ -42,7 +42,9 @@ function install() {
   const macos = join(app, "Contents", "MacOS");
   mkdirSync(macos, { recursive: true });
   const bun = process.execPath;
-  const script = resolve(import.meta.dir, "play-cached.ts");
+  // (this file, the sources' or a bundle's — `bun build scripts/play-cached.ts --target=bun` copied to a Mac whose clone is not current:
+  // ~/.kerr-lab/play-cached.js there, the launcher then independent of the clone)
+  const script = import.meta.path;
   const log = join(homedir(), ".kerr-lab", "play-cached.log");
   writeFileSync(
     join(app, "Contents", "Info.plist"),
