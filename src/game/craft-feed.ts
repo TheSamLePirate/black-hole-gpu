@@ -5,20 +5,21 @@
 // owning the state only it reads (the last jet inputs, the A320's display set, the PCD's pending regions and pace).
 
 import { DuSet } from "../a320/du";
-import { duData } from "../a320/du/data";
+import { type DuData, duData } from "../a320/du/data";
 import { type DeckGame, deckExterior, deckSync } from "../a320/deckgame";
 import type { DeckControls } from "../a320/deckctl";
 import type { DeckPoser } from "../a320/deck";
 import type { Frost, Wiper } from "../a320/glass";
 import type { Mcdu } from "../a320/mcdu/mcdu";
 import type { A320Poser } from "../a320/pose";
+import type { Props } from "../a320/rig";
 import { tugVehicle } from "../a320/services";
 import { poseData } from "../cockpit/controls";
 import type { Chrono } from "../cockpit/chrono";
 import { type ControlTravel, controlStates } from "../cockpit/state";
 import type { CameraController } from "../controls";
 import { pcdData } from "../f35/cockpit";
-import type { Pcd, PcdRect } from "../f35/pcd";
+import type { Pcd, PcdData, PcdRect } from "../f35/pcd";
 import type { JetInputs, JetPoser } from "../f35/pose";
 import { fleet } from "../fleet";
 import { GEARS } from "../gear";
@@ -58,6 +59,19 @@ export interface CraftFeedDeps {
   /** the deck's controls (made at the deck's first look) */
   deckCtl: () => DeckControls | null;
   taxiGuide: TaxiGuide;
+  /** a recording filmed (PLAN-RENDU-VIDEO-AAA RV7): its displays' data and pages at the film's frame, drawn in place of the live */
+  film?: () => FilmScreens | null;
+}
+
+/** The displays as a recording keeps them (studio/rec-session.ts): the F-35's PCD — its data as last read (its functions, a sampler, left
+ *  out), its pages and settings —, the A320's display units' data (its deck's properties apart: the deck's own channel) and its deck. */
+export interface FilmScreens {
+  pcd: Record<string, unknown> | null;
+  pcdView: Record<string, unknown> | null;
+  /** the frame the PCD's data or pages last changed at (a change: the whole display drawn again) */
+  pcdRev: number;
+  du: Record<string, unknown> | null;
+  deck: Props | null;
 }
 
 export class CraftFeed {
@@ -69,8 +83,25 @@ export class CraftFeed {
   private pcdWarm = false;
   private pcdPending: PcdRect[] = [];
   private pcdSentAt = -Infinity;
+  /** a film's PCD revision last drawn */
+  private pcdRev = -1;
+  /** the A320's displays' data given this frame (null: not drawn) — a recording's */
+  duIn: DuData | null = null;
 
   constructor(private d: CraftFeedDeps) {}
+
+  /** The displays as drawn this frame, for a recording (FilmScreens without its revision and deck): the PCD's data and pages while the
+   *  F-35 is flown, the A320's units' data while its deck is drawn. */
+  screensIn(): Omit<FilmScreens, "pcdRev" | "deck"> {
+    const f35 = this.d.settings.vessel === "f35";
+    const pcd = f35 ? (this.d.jetPcd.pcdData as unknown as Record<string, unknown> | null) : null;
+    let du: Record<string, unknown> | null = null;
+    if (this.duIn) {
+      const { deck: _deck, ...rest } = this.duIn;
+      du = rest;
+    }
+    return { pcd, pcdView: f35 ? this.d.jetPcd.viewState() : null, du };
+  }
 
   /** The frame's: the craft's poses and instruments for the renderer (`pil`: a craft flown; `info`: its figures). */
   frame(pil: boolean, info: ReturnType<CameraController["flightInfo"]> | null, status: RangerStatus | null, dt: number) {
@@ -97,6 +128,8 @@ export class CraftFeed {
       taxiGuide,
     } = this.d;
     const deckCtl = this.d.deckCtl();
+    const film = this.d.film?.() ?? null;
+    this.duIn = null;
     if (pil && info) {
       // the cockpit's screens: the telemetry, drawn (a few times a second, while the cabin is seen)
       if (
@@ -313,7 +346,13 @@ export class CraftFeed {
             const deckMesh = renderer.ship.a320DeckMesh;
             if (renderer.a320Deck && deckMesh && renderer.ship.deckMats) {
               this.duSet ??= renderer.a320Du = new DuSet(deckMesh.screens, deckMesh.texts, a320Mcdus());
-              renderer.ship.updateDu(this.duSet.frame(performance.now() / 1000, duData(camera, settings, deckProps, dateOf(sim.time))));
+              // (a film: the recording's data, every unit drawn each frame — the film's frames far apart in the wall's time)
+              const du = film
+                ? film.du
+                  ? ({ ...film.du, deck: film.deck ?? deckProps } as unknown as DuData)
+                  : null
+                : (this.duIn = duData(camera, settings, deckProps, dateOf(sim.time)));
+              renderer.ship.updateDu(this.duSet.frame(performance.now() / 1000, du, film ? Number.POSITIVE_INFINITY : undefined));
             }
             // (a checklist's item shown: a ring over its control — ui/a320page.ts)
             const mk = renderer.a320Deck && deckMarker.at ? renderer.ship.cabinProject(deckMarker.at) : null;
@@ -348,7 +387,7 @@ export class CraftFeed {
           // (the designation cursor on a page of it: drawn there — PLAN-RADAR-AAA constat 29)
           const T = camera.tdc;
           jetPcd.tdc = T.on && T.screen?.kind === "pcd" ? { u: T.x, v: T.y } : null;
-          const parts = jetPcd.frame(t0, () => {
+          const live = () => {
             const al = alertsOf({ ...info, status, animate: settings.animate, fmtM: () => "" }).map((a) => ({
               text: a.text,
               level: a.level,
@@ -356,13 +395,25 @@ export class CraftFeed {
             const d = pcdData(camera, settings, renderer.jetPose, al, dateOf(sim.time));
             pcdStats.read += performance.now() - t0;
             return d;
+          };
+          // (a film: the recording's pages and data — its functions, the ground's sampler, the live ones —; the whole display drawn at
+          // each change of them)
+          if (film?.pcdView) jetPcd.setViewState(film.pcdView);
+          if (film && film.pcdRev !== this.pcdRev) {
+            this.pcdRev = film.pcdRev;
+            jetPcd.forceAll();
+          }
+          const parts = jetPcd.frame(t0, () => {
+            if (!film?.pcd) return live();
+            const fns = Object.entries(jetPcd.pcdData ?? live() ?? {}).filter(([, v]) => typeof v === "function");
+            return { ...Object.fromEntries(fns), ...film.pcd } as unknown as PcdData;
           });
           renderer.pcdLook = jetPcd.look(t0, settings.f35PcdBrightness, settings.f35PcdStyle === "cinematic");
           // (the parts drawn gathered and sent together — one copy of their union, one pass of mips — every 66 ms at
           // most, at once after a touch: a third of the uploads, a delay no eye sees)
           this.pcdPending.push(...parts);
           const touched = (jetPcd.lastTouch?.at ?? -Infinity) > this.pcdSentAt;
-          if (this.pcdPending.length && (touched || t0 - this.pcdSentAt >= 66)) {
+          if (this.pcdPending.length && (film || touched || t0 - this.pcdSentAt >= 66)) {
             const t1 = performance.now();
             const x0 = Math.min(...this.pcdPending.map((r) => r.x)),
               y0 = Math.min(...this.pcdPending.map((r) => r.y));

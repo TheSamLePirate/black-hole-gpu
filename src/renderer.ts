@@ -5108,6 +5108,13 @@ export class Renderer {
   /** the valleys' floor about the camera [m] (the fog's — N5: a valley fog), and where it was found */
   private fogFloor: { lat: number; lon: number; h: number } | null = null;
   private wxDriftAt = Number.NaN;
+  /** while a recording is filmed (RV7, studio/rec-session.ts): the clouds' drift and the ground's wetness as they were at its frame,
+   *  drawn as they are — the film's clouds the game's, whatever the scene's time did between its frames —; null: moved by the time */
+  wxHeld: { drift: [number, number, number]; wet: number } | null = null;
+  /** the weather's clocks as drawn last (a recording keeps them each frame) */
+  weatherClocks(): { drift: [number, number, number]; wet: number; rain: number } {
+    return { drift: [...this.wxDrift], wet: this.wetness, rain: this.rainClock };
+  }
 
   /**
    * The weather near the camera (trace.wgsl: Params.wx; PLAN-METEO W3), under 30 km over the Earth (its
@@ -5473,7 +5480,10 @@ export class Renderer {
     if (live) this.wxLight = g.light;
     out.set(g.params, 0);
     // the drift: the wind at the clouds' height, blowing from `from` — on the place's east and north
-    if (live) {
+    if (live && this.wxHeld) {
+      this.wxDrift = [...this.wxHeld.drift];
+      this.wxDriftAt = Number.NaN;
+    } else if (live) {
       const dt = tSec - this.wxDriftAt;
       this.wxDriftAt = tSec;
       if (dt > 0 && dt < 600) {
@@ -5492,7 +5502,10 @@ export class Renderer {
     out.set([ground, ...this.wxDrift], 16);
     // (the rain — PLAN-PLUIE P4 —: the ground's wetness, the rain now, its clock — the drops' rings. The wetness grows in the
     // rain — soaked in some 5 minutes of a steady rain, faster in a downpour — and dries after it in ~30 minutes, not at once)
-    if (live) {
+    if (live && this.wxHeld) {
+      this.wetness = this.wxHeld.wet;
+      this.wetAt = Number.NaN;
+    } else if (live) {
       const dt = tSec - this.wetAt;
       this.wetAt = tSec;
       if (dt > 0 && dt < 600) {

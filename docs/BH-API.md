@@ -161,19 +161,44 @@ __bh.studio.rec.film({ recording: id, from: 0, to: 6, fps: 24, draft: false }); 
 __bh.studio.rec.lastVideo();   // the last video the dialog made: { name, frames, seconds, width, height, fps, format, bytes, draft, sound,
                                //   soundError } | null (sound as __bh.studio.state()'s)
 await __bh.studio.rec.videoPart(0, 4 << 20); // its bytes from an offset, base64
+__bh.studio.rec.reapply(false); // measuring lever (the witness): the frame's fields not written again before the draw (default true)
+__bh.studio.rec.probe((t) => …); // measuring lever: called after each frame kept, t its time on the recording [s] — the scene read at
+                               //   the very frame kept (a page's requestAnimationFrame may fall before or after the capture); null: none
+__bh.studio.trace(true);       // measuring lever: each film frame's log keeps `scene` — what the scene drew of the others (below)
+__bh.studio.scene();           // what the scene drew at the last frame: { net: [{ slot, at }] (the room's craft from the camera [m]),
+                               //   others: [{ id, uid?, rel }] (airliners by their feed's id, missiles, wrecks, ships…), lamps,
+                               //   pcd: { pages, alt } | null (the F-35 PCD's pages, the altitude it shows), a320: { slats, flaps, gear }
+                               //   | null, wx: { drift, wet } (the clouds' drift with the wind [m], the ground's wetness) }
 ```
 
 Each frame drawn while recording keeps the settings changed since the last (the view as played: its mount, its look, its lens), the
 scene's time, what the renderer drew of the flight (the craft's pose, its flames, plasma, moving parts, the others, the wakes, the
 shake, the glares, the heat, the tiles' focus, the water's clock, the exposure), the flight's figures without their functions (the HUD's
-and the cockpit screens') and the trails' step (their whole state every 1.5 s). Ten minutes at most. Filmed, each film frame sets the
+and the cockpit screens') and the trails' step (their whole state every 1.5 s). Since 4 Dec 2026 (Sam: « TOUT ce qui est dans la vue en jeu doit être
+enregistré »), also: the room's others and those on foot (`netOthers`, `netWalkers`), the real traffic's lights, the gear, the cockpit's
+controls, dashboard and screens' glow, the A320's ground vehicles, windshield (rain, frost, wipers) and the deck's control under the
+pointer, the PCD's light, the rain seen, the craft's speed through the air, the swell, the weather's clocks (`renderer.weatherClocks()`:
+the clouds' drift, the ground's wetness, the rain's clock — filmed through `renderer.wxHeld`, the film's clouds where the game's were,
+not moved by the film's own time steps); and kept by their changes (`src/studio/changes.ts`:
+a frame holds the keys that moved) the A320's moving parts (surfaces, slats, flaps, spoilers, gear, doors, lights, wipers, its wings'
+bend, its fans), its deck's properties, its display units' data, and the F-35 PCD's data (its functions — the ground's sampler — left
+out) and pages (`Pcd.viewState`: its pages, halves, menu, ranges, filters, the EOTS's settings, the designation cursor). Ten minutes at most. Filmed, each film frame sets the
 recording's state at its time: the poses and the placing settings interpolated between the two frames about it (none across a change
 of mount, of motion or of the wormhole's side — whL, ℓ, is a place, interpolated), the rest the earlier frame's; the recording's clock is
-the flight's steps (a frame not drawn carries its step to the next); the HUD reads the recorded figures, the flight's own drawing is not applied. Its
+the flight's steps (a frame not drawn carries its step to the next); the HUD reads the recorded figures, the flight's own drawing is not
+applied. The loop's own writers — the room's session, the overlay's traffic lights, `game/craft-feed.ts`'s poses and cockpit — run
+after the film frame's state is set: it is written again just before `renderer.frame` (`RecSession.reapply`). The room's session is set
+aside while a recording is filmed (main.ts `filmAway`: as when the game is out of view — `NetSession.outOfView` —, our craft not sent,
+the scene never set on the room's hour; after the film, set on it and said): before 4 Dec 19:30 UTC it set the scene on the room's hour
+every 5 s once the film was 30 s behind, the room's craft drawn thousands of km off and the clouds jumping on those frames. The others are each
+interpolated with their own (`game/others-between.ts`: the traffic by its feed's id, the room's craft by their slot, the rest by mesh and
+nearest within 1 km; one without its pair as the earlier frame has it). The displays are drawn from the recording's data
+(`CraftFeed` `film`): the PCD whole at each change of its data or pages, the A320's units all each frame. Its
 sound (RV4): every loop pass while it records tapes the sound engine's calls into the frame kept next (`FilmTape.openAt`; a pass not
 drawn into the next drawn), kept with it (`Recording.sound`; in the store under `<id>:sound`); a film of [from, to] plays the calls of
 that span at their frames' times less `from`, the engines' last state before it at 0 (`recordingCalls`). Not replayed (not kept): the
-cockpit screens' own state beyond the figures, the real-time weather, the traffic's lamps and tags, the voices and the music.
+walker on foot (`renderer.character`), the Ranger's screens' inputs beyond the figures (its systems' page, the chrono), the real-time
+weather's own changes, the traffic's tags (interface), the voices and the music.
 
 `__bh.renderer.frameCompleteness()` → `{ complete, compiling, standIns, failed }` ([PLAN-RENDU-VIDEO-AAA](PLAN-RENDU-VIDEO-AAA.md) RV1, 4 Dec 2026): what the last frame lacked of its own compiles — `compiling` the tracer's kernels in flight (`compilingNow`), every async pipeline of the device still compiling by its label (`src/gpu-pipelines.ts`, all of them, not only the tracer's) and `"n queued"` variants; `standIns` the kernels the last frame drew a stand-in for (`"<kind> (stand-in)"`, `"<kind> (none)"`); `failed` the async pipelines that failed. `complete` when nothing compiles. The e2e director's `compiled()` and `frame()` wait on it. `__bh.sys.flightReady` (the data side) keeps its signature; its body is `src/studio/readiness.ts` `worldReadiness` since the same day.
 

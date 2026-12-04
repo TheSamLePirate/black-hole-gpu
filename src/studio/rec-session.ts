@@ -11,12 +11,16 @@ import { FilmTape, recordingCalls } from "../audio/film-sound";
 import type { CameraController } from "../controls";
 import { POSE_KEYS } from "../controller/util";
 import type { FlightInfo } from "../controller/telemetry";
+import type { Props } from "../a320/rig";
+import type { FilmScreens } from "../game/craft-feed";
 import { VIEW_POSE_KEYS } from "../game/view-pose";
+import { lampsBetween, netBetween } from "../game/others-between";
 import { TrailReplay } from "../game/trail-replay";
 import type { MountPose } from "../mounts";
 import type { Renderer } from "../renderer";
 import type { Settings } from "../settings";
 import type { Simulation } from "../sim";
+import { type Changes, ChangesReader, ChangesWriter } from "./changes";
 import { type Recording, Recorder, RecordingCursor, settingsBetween } from "./recording";
 import { recordingStore } from "./recording-store";
 
@@ -37,7 +41,73 @@ export interface RecRender {
   focus: Renderer["shipFocus"];
   water: number;
   ev: number;
+  /** the room's others (ui/netsession.ts) and those on foot — absent in a recording made before 4 Dec 18:00 UTC */
+  net?: Renderer["netOthers"];
+  walkers?: Renderer["netWalkers"];
+  /** the real traffic's lights (main.ts, from the overlay's marks) */
+  lamps?: Renderer["trafficLamps"];
+  /** the craft's moving parts and cockpit as game/craft-feed.ts set them: the Ranger's gear, the cockpit's controls, its dashboard, its
+   *  screens' glow */
+  gear?: Renderer["shipGear"];
+  controls?: Renderer["cockpitControls"];
+  dash?: Renderer["cockpitDash"];
+  glow?: Renderer["cockpitGlow"];
+  /** the A320's ground vehicles, its windshield (rain, frost, wipers), the deck's control under the pointer; the F-35 PCD's light */
+  ground?: Renderer["a320Ground"];
+  glass?: Renderer["a320Glass"];
+  hover?: number[] | null;
+  look?: Renderer["pcdLook"];
+  /** the rain as seen from the view (its streaks), the craft's speed through the air on the Earth's axes (the streaks' slant), the swell */
+  rain?: Renderer["rain"];
+  carrierV?: Renderer["carrierVelocity"];
+  swell?: Renderer["seaSwell"];
+  /** the weather's clocks (the clouds' drift, the ground's wetness, the rain's): the film's clouds where the game's were */
+  wx?: ReturnType<Renderer["weatherClocks"]>;
+  /** the records kept by their changes (studio/changes.ts): `a320`, `a320Spins` (the A320's moving parts — its surfaces, slats, flaps,
+   *  spoilers, gear, doors, lights, wipers, its wings' bend —, its fans), `deck` (its flight deck's properties), `du` (its displays'
+   *  data), `pcd` and `pcdView` (the F-35 PCD's data and pages) — absent in a recording made before 4 Dec 20:00 UTC */
+  ch?: Record<string, Changes>;
 }
+
+/** The renderer's flight fields a recording sets at a film frame (`held`): written by `apply`, and again just before the frame is drawn
+ *  (`reapply`) — the loop's own writers (the room's session, the overlay's traffic lights, craft-feed's moving parts and cockpit) run
+ *  between them and would put the live state back (Sam, 4 Dec: « assure-toi que ça marche avec le jeu en réseau, les avions de ligne
+ *  réels, les combats »). */
+type Held = Partial<
+  Pick<
+    Renderer,
+    | "shipPose"
+    | "shipPlace"
+    | "shipThrust"
+    | "shipPlasma"
+    | "jetPose"
+    | "combatOthers"
+    | "othersFromView"
+    | "seaWakes"
+    | "shipReentry"
+    | "shake"
+    | "combatGlares"
+    | "eotsHeat"
+    | "shipContrails"
+    | "netOthers"
+    | "netWalkers"
+    | "trafficLamps"
+    | "shipGear"
+    | "cockpitControls"
+    | "cockpitDash"
+    | "cockpitGlow"
+    | "a320Pose"
+    | "a320Ground"
+    | "a320Glass"
+    | "a320Deck"
+    | "pcdLook"
+    | "rain"
+    | "carrierVelocity"
+    | "seaSwell"
+    | "wxHeld"
+    | "rainClock"
+  >
+>;
 
 /** The flight's figures as kept: its functions left out (a sampler — `relief` —: the live one put back when played). */
 export type RecInfo = Record<string, unknown>;
@@ -69,6 +139,8 @@ export interface RecDeps {
   place(): string;
   /** the craft flown now (fleet.active) */
   active(): string;
+  /** the displays as drawn this frame (game/craft-feed.ts screensIn) */
+  screens?(): Omit<FilmScreens, "pcdRev" | "deck">;
 }
 
 const lerp = (a: readonly number[], b: readonly number[], u: number) => a.map((x, k) => x + (b[k]! - x) * u) as [number, number, number];
@@ -114,12 +186,25 @@ export class RecSession {
     focus: Renderer["shipFocus"];
     at: { t: number; i: number; u: number; distance: number; inclination: number; azimuth: number };
   } | null = null;
+  /** a measuring lever (the e2e's positive witness): false — the frame's fields not written again before it is drawn, the live writers'
+   *  left on it (the state before 4 Dec 18:00 UTC) */
+  reapplyOn = true;
+  /** a measuring lever (__bh.studio.rec.probe): called after each frame kept, with its time on the recording [s] — what the scene drew
+   *  read at the very frame kept, not at a page's animation frame that may fall before or after the capture */
+  probe: ((t: number) => void) | null = null;
+  /** the renderer's fields set at the film frame under way (reapply) */
+  private held: { fields: Held; water: number; ev: number; hover?: number[] | null } | null = null;
+  /** while one is filmed: its displays' data and pages at the frame set (game/craft-feed.ts draws them in place of the live) */
+  screens: FilmScreens | null = null;
+  /** the records kept by their changes, while recording */
+  private changes = new ChangesWriter();
   /** the game's sound while recording (RV4): its calls into the sound engine, each with the frame it belongs to */
   private tape: FilmTape | null = null;
   constructor(private d: RecDeps) {}
 
   start() {
     this.recorder.start({ craft: this.d.craft(), place: this.d.place() });
+    this.changes = new ChangesWriter();
     // (the engine tapes into one tape at a time: a film's, when one is made, keeps it)
     this.tape = new FilmTape();
     if (!sound.tape) sound.tape = this.tape;
@@ -159,7 +244,15 @@ export class RecSession {
     if (!R.active || this.play) return;
     const r = this.d.renderer;
     const c = this.d.camera;
-    let rr: RecRender;
+    const sc = this.d.screens?.();
+    const ch = this.changes.take({
+      a320: r.a320Pose?.props ?? null,
+      a320Spins: r.a320Pose?.spins ?? null,
+      deck: r.a320Deck,
+      du: sc?.du ?? null,
+      pcd: sc?.pcd ?? null,
+      pcdView: sc?.pcdView ?? null,
+    });
     const raw: RecRender = {
       pose: r.shipPose,
       place: r.shipPlace,
@@ -176,28 +269,69 @@ export class RecSession {
       focus: r.shipFocus,
       water: r.water.clock,
       ev: r.autoExposureEV,
+      net: r.netOthers,
+      walkers: r.netWalkers,
+      lamps: r.trafficLamps,
+      gear: r.shipGear,
+      controls: r.cockpitControls,
+      dash: r.cockpitDash,
+      glow: r.cockpitGlow,
+      ground: r.a320Ground,
+      glass: r.a320Glass,
+      hover: r.ship.deckHover,
+      look: r.pcdLook,
+      rain: r.rain,
+      carrierV: r.carrierVelocity,
+      swell: r.seaSwell,
+      wx: r.weatherClocks(),
     };
-    try {
-      rr = structuredClone(raw);
-    } catch {
-      rr = { ...raw };
+    // (each field its own copy: one that does not clone kept as it is, not the whole frame by reference)
+    const rr = {} as Record<string, unknown>;
+    for (const [k, v] of Object.entries(raw)) {
+      try {
+        rr[k] = typeof v === "object" && v !== null ? structuredClone(v) : v;
+      } catch {
+        rr[k] = v;
+      }
     }
+    if (ch) rr.ch = ch;
     const ok = R.push(dt, {
       settings: drawn,
       time: this.d.sim.time,
-      r: rr,
+      r: rr as unknown as RecRender,
       info: keepInfo(info),
       // (the step as the replay keeps it — its carrying a function, by reference; the store leaves it out: recording-store.ts)
       trail: c.contrailStep ? { ...c.contrailStep } : null,
       ...(R.wantsTrailSnap() && c.contrailStep ? { trailSnap: c.contrails.snapshot() } : {}),
     });
     if (!ok && R.full) void this.stop();
+    if (ok && this.probe)
+      try {
+        this.probe(R.seconds);
+      } catch {
+        this.probe = null;
+      }
+  }
+
+  /** While a recording is filmed: its frame's renderer fields written again (main.ts, just before renderer.frame — after the room's
+   *  session, the overlay and craft-feed wrote the live ones). */
+  reapply(force = false) {
+    const h = this.held;
+    if (!h || (!force && !this.reapplyOn)) return;
+    const r = this.d.renderer;
+    Object.assign(r, h.fields);
+    r.water.clock = h.water;
+    r.autoExposureEV = h.ev;
+    if (h.hover !== undefined) r.ship.deckHover = h.hover;
   }
 
   /** A recording as the Studio's source: its length, its state set at a time. `begin` before the film (its craft flown, its first
    *  frame set), `end` after (the loop's own figures again). */
   source(rec: Recording<RecRender, RecInfo>, from = 0, to?: number) {
     const cursor = new RecordingCursor(rec);
+    const changes = new ChangesReader((i) => rec.frames[i]?.r.ch);
+    // (a recording made before they were kept: the live ones left as they are)
+    const kept = !!rec.frames[0]?.r.ch;
     const t0 = Math.min(Math.max(0, from), rec.seconds);
     const t1 = Math.min(rec.seconds, Math.max(t0, to ?? rec.seconds));
     // (a recording read back from the store has lost its trails' carrying — a function —: the points left where they were made)
@@ -219,24 +353,63 @@ export class RecSession {
       // (the settings the view is drawn from — the spectator's when there is one, camera.viewSettings() — and the game's: the camera the
       // recording's exactly, not the ship's settings under a spectator still drawn from its own)
       for (const S of targets()) for (const k in s) if (!STUDIO_OWNED.has(k)) S[k] = s[k];
-      const r = d.renderer;
       const A = a.r,
         B = b.r;
-      r.shipPose = poseBetween(A.pose, B.pose, u);
-      r.shipPlace = A.place;
-      r.shipThrust = A.thrust;
-      r.shipPlasma = A.plasma;
-      r.jetPose = A.jet;
-      r.combatOthers = d.othersBetween(A.others, B.others, u);
-      r.othersFromView = A.fromView;
-      r.seaWakes = A.wakes;
-      r.shipReentry = A.reentry;
-      r.shake = A.shake;
-      r.combatGlares = A.glares;
-      r.eotsHeat = A.heat;
-      r.water.clock = A.water + (B.water - A.water) * u;
-      r.autoExposureEV = A.ev + (B.ev - A.ev) * u;
-      r.shipContrails = trails.at(i, u);
+      const fields: Held = {
+        shipPose: poseBetween(A.pose, B.pose, u),
+        shipPlace: A.place,
+        shipThrust: A.thrust,
+        shipPlasma: A.plasma,
+        jetPose: A.jet,
+        combatOthers: d.othersBetween(A.others, B.others, u),
+        othersFromView: A.fromView,
+        seaWakes: A.wakes,
+        shipReentry: A.reentry,
+        shake: A.shake,
+        combatGlares: A.glares,
+        eotsHeat: A.heat,
+        shipContrails: trails.at(i, u),
+        // (a recording made before they were kept: the live ones left as they are)
+        ...(A.net ? { netOthers: netBetween(A.net, B.net, u), netWalkers: A.walkers ?? [] } : {}),
+        ...(A.lamps ? { trafficLamps: lampsBetween(A.lamps, B.lamps, u) } : {}),
+        ...("gear" in A ? { shipGear: A.gear, cockpitControls: A.controls, cockpitDash: A.dash, cockpitGlow: A.glow } : {}),
+      };
+      let hover: number[] | null | undefined;
+      this.screens = null;
+      if (kept) {
+        const C = changes.to(i);
+        const props = C.get("a320"),
+          deck = C.get("deck") as Props | null;
+        // (copies: the reader's records are its own, the renderer's are changed in place — the wipers', the lights')
+        fields.a320Pose = props ? { props: { ...props } as Props, spins: { ...(C.get("a320Spins") ?? {}) } as Props } : null;
+        fields.a320Deck = deck ? { ...deck } : null;
+        fields.a320Ground = A.ground ?? null;
+        fields.a320Glass = A.glass ?? null;
+        fields.pcdLook = A.look ?? null;
+        fields.rain = A.rain ?? null;
+        fields.carrierVelocity = A.carrierV ?? null;
+        fields.seaSwell = A.swell ?? null;
+        if (A.wx && B.wx) {
+          // (the drift wraps — WX_DRIFT_PERIOD —: across a wrap, the earlier frame's)
+          const bw = B.wx;
+          const jump = A.wx.drift.some((x, k) => Math.abs(bw.drift[k]! - x) > 1000);
+          fields.wxHeld = {
+            drift: jump ? [...A.wx.drift] : (A.wx.drift.map((x, k) => x + (bw.drift[k]! - x) * u) as [number, number, number]),
+            wet: A.wx.wet + (bw.wet - A.wx.wet) * u,
+          };
+          fields.rainClock = A.wx.rain + (bw.rain - A.wx.rain) * u;
+        }
+        hover = A.hover ?? null;
+        this.screens = {
+          pcd: C.get("pcd"),
+          pcdView: C.get("pcdView"),
+          pcdRev: Math.max(C.rev("pcd"), C.rev("pcdView")),
+          du: C.get("du"),
+          deck,
+        };
+      }
+      this.held = { fields, water: A.water + (B.water - A.water) * u, ev: A.ev + (B.ev - A.ev) * u, hover };
+      this.reapply(true);
       const time = a.time + (b.time - a.time) * u;
       d.sim.time = time;
       d.sim.timeDirty = true;
@@ -267,6 +440,10 @@ export class RecSession {
       },
       end: () => {
         this.play = null;
+        this.held = null;
+        this.screens = null;
+        // (the weather's clocks moved by the time again)
+        d.renderer.wxHeld = null;
       },
     };
   }

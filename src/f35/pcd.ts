@@ -693,6 +693,36 @@ export class Pcd {
   /** the touch's and the page change's age held [s] (a capture, a test: the ring and the sweep caught mid-way) */
   ageHeld: number | null = null;
 
+  /** What the pilot chose on the display — its pages, its halves, its menu, its ranges and filters, the EOTS's settings, the designation
+   *  cursor —: a recording keeps it each frame, a film sets it back (PLAN-RENDU-VIDEO-AAA RV7, studio/rec-session.ts). */
+  viewState(): Record<string, unknown> {
+    return {
+      pages: this.pages,
+      halves: this.halves,
+      menu: this.menu,
+      range: this.range,
+      declutter: this.declutter,
+      fcrRange: this.fcrRange,
+      rwrSearch: this.rwrSearch,
+      dasAir: this.dasAir,
+      trkFilter: this.trkFilter,
+      trkSort: this.trkSort,
+      linkRange: this.linkRange,
+      linkOwn: this.linkOwn,
+      atkRange: this.atkRange,
+      atkShow: this.atkShow,
+      eots: this.eots,
+      tdc: this.tdc,
+    };
+  }
+  setViewState(v: Record<string, unknown>) {
+    Object.assign(this, structuredClone(v));
+  }
+  /** Every part drawn at the next frame, the data read again (a film's frame: its recorded data new). */
+  forceAll() {
+    for (const R of this.regions()) this.forced.add(R.key);
+  }
+
   /** The portals shown: each side's two, or its one twice as wide. */
   portals(): Portal[] {
     const out: Portal[] = [];

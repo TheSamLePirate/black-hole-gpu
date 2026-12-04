@@ -27,6 +27,9 @@ export interface StudioDeps {
   inCockpit: () => boolean;
   /** the view's pose of the last image drawn (its numbers), kept in each frame's log */
   sample?: () => Record<string, number> | null;
+  /** what the scene drew of the others at the frame (the room's craft as placed from the camera, the others' places): logged in each
+   *  frame while `trace` is on — a measuring lever (the e2e's against the screen's) */
+  scene?: () => unknown;
   /** the film's sound (RV4): the taped calls played back offline, `seconds` long — the engines, the wind, the game's events; none of
    *  the beeps, voices, music (audio/film-sound.ts) */
   renderSound?: (calls: TimedCall[], seconds: number, preroll: number) => Promise<AudioBuffer>;
@@ -100,6 +103,8 @@ export interface StudioFrame {
   standIns: string[];
   /** the view as its image was drawn (deps.sample: the view's pose — a measure of what was filmed against what was asked) */
   at?: Record<string, number> | null;
+  /** what the scene drew of the others (deps.scene), while `Studio.trace` is on */
+  scene?: unknown;
 }
 
 export interface StudioResult {
@@ -132,11 +137,16 @@ export class Studio {
   private run: { stop: boolean; i: number; n: number; started: number } | null = null;
   /** the last film's report, whoever asked it (its frames' log: __bh.studio.state() reads it) */
   last: StudioResult | null = null;
+  /** a measuring lever: each frame's log keeps what the scene drew of the others (deps.scene) */
+  trace = false;
   private shown: [number, number] = [0, 0];
   /** the film's progress told as it goes (the Studio's bar, studio-bar.ts): each frame done, each wait; null at its end */
   watch: ((p: StudioProgress | null) => void) | null = null;
+  /** what the frame under way waits for (the last told) */
+  private waitingNow = "";
   private tell(waiting = "") {
     const r = this.run;
+    this.waitingNow = waiting;
     if (!r || !this.watch) return;
     const s = (performance.now() - r.started) / 1000;
     this.watch({ done: r.i, frames: r.n, elapsedS: s, etaS: r.i > 0 ? (s / r.i) * (r.n - r.i) : Number.NaN, waiting });
@@ -148,7 +158,7 @@ export class Studio {
   }
   state() {
     const r = this.run;
-    return r ? { frame: r.i, frames: r.n, elapsedS: (performance.now() - r.started) / 1000 } : null;
+    return r ? { frame: r.i, frames: r.n, elapsedS: (performance.now() - r.started) / 1000, waiting: this.waitingNow } : null;
   }
   stop() {
     if (this.run) this.run.stop = true;
@@ -299,6 +309,7 @@ export class Studio {
         const { before } = this.d.clock.frame(src ? { apply: () => src.apply(i / fps) } : {});
         await this.settle(before, capMs, f);
         f.at = this.d.sample?.() ?? null;
+        if (this.trace) f.scene = this.d.scene?.();
         const img = await this.compose({ width, height, hud });
         if (i === 0) {
           res.render = [r.size.width, r.size.height];

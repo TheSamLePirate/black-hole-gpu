@@ -56,6 +56,7 @@ import type { TarsPanel } from "./ui/tars-panel";
 import type { TarsMemory } from "./ai/memory";
 import type { Tool } from "./ai/agent";
 import { VideoWriter } from "./video";
+import { sceneOthers } from "./game/others-between";
 import { CONSTELLATIONS, NAMED_STARS, type ChartFrame } from "./skychart";
 import { issAxes, issElements, issOrbit, issStart, issTrack, setIssElements, station } from "./system/iss";
 import { jwstAxes, jwstHaloLoop, jwstOrbit, jwstStart, jwstTrack } from "./system/jwst";
@@ -203,6 +204,10 @@ export interface BhContext {
     list(): Promise<import("./studio/recording-store").RecordingInfo[]>;
     film(o: Omit<import("./renderdialog").VideoJob, "shot">): string | null;
     lastVideo(): import("./renderdialog").VideoDone | null;
+    /** a measuring lever: false — a filmed recording's fields not written again before each frame is drawn (the witness) */
+    reapply(on: boolean): void;
+    /** a measuring lever: fn called after each frame kept, with its time on the recording [s]; null: none */
+    probe(fn: ((t: number) => void) | null): void;
   };
   /** the free camera set at a place as a cut (__bh.film.eye): height over the ellipsoid [m], heading and pitch [°], field [°] */
   filmEye(lat: number, lon: number, hM: number, heading: number, pitch: number, fov?: number, roll?: number, body?: string): boolean;
@@ -1165,7 +1170,18 @@ export function installBh(c: BhContext) {
          * `{ recording: id, from?, to?, width?, height?, fps?, draft?, format? }`, why not or null —, its progress by `video.state()`'s
          * twin `__bh.studio.state()`; `videoPart(offset, length)` the last video made by the dialog (base64), `lastVideo()` its figures.
          */
+        /** a measuring lever (Studio.trace): each film frame's log keeps what the scene drew of the others — `sceneOthers` */
+        trace: (on = true) => {
+          c.studio.trace = on;
+          return on;
+        },
+        /** what the scene drew of the others at the last frame (the same as a traced film frame's `scene`) */
+        scene: () => sceneOthers(c.renderer, (c.pcd?.pcd as Parameters<typeof sceneOthers>[1]) ?? null),
         rec: {
+          /** a measuring lever: false — the recording's fields not written again before each film frame is drawn (the witness) */
+          reapply: (on: boolean) => c.recordings.reapply(on),
+          /** a measuring lever: fn(t) after each frame kept, t its time on the recording [s] — the scene read at the frame kept */
+          probe: (fn: ((t: number) => void) | null) => c.recordings.probe(fn),
           toggle: () => c.recordings.toggle(),
           state: () => c.recordings.state(),
           list: () => c.recordings.list(),

@@ -311,8 +311,30 @@ constante de lieu : la caméra n'était jamais interpolée, le film sautait d'im
 spectateur, le rejeu écrit les réglages dessinés (`camera.viewSettings()`) ; le dialogue choisit l'enregistrement qui vient d'être fait
 (il gardait l'ancien — un vol précédent filmé). Aux instants enregistrés la caméra du film est celle du jeu ; entre eux, interpolée
 sur la même trajectoire (le film à 24 i/s, le jeu à sa cadence).
-**Pas encore rejoué** (rien de gardé) : l'état propre des écrans du cockpit au-delà des chiffres du vol, la météo en temps réel, les
-feux et étiquettes du trafic, le son (RV4). Un enregistrement relu du stockage perd le transport des traînées par l'air (une fonction) :
+**Tout ce qui est dans la vue (4 déc. soir ; Sam : « assure-toi que ça marche avec le jeu en réseau, les avions de ligne réels, les
+combats », puis « TOUT ce qui est dans la vue en jeu doit être enregistré »).** L'enregistrement garde aussi les autres de la salle et
+ceux à pied, les feux du trafic, le train, les commandes, la planche de bord et les écrans du cockpit, les véhicules au sol et le
+pare-brise de l'A320, la pluie vue, la houle, les horloges de la météo (dérive des nuages, mouillure, pluie) ; par leurs changements
+(`src/studio/changes.ts`) les pièces mobiles de l'A320, ses écrans, les données et les pages du PCD du F-35. Filmés : les autres
+appariés à leur paire (`game/others-between.ts` — le trafic par son identifiant, le reste du plus proche au plus loin, pas dans l'ordre
+de la liste), les écrans redessinés depuis les données enregistrées, les champs réécrits juste avant `renderer.frame`. Trois défauts
+trouvés par la mesure et corrigés : (1) **la session réseau remettait la scène à l'heure de la salle** toutes les 5 s pendant un film
+(Ben à 700–5 530 km sur ces images, les nuages qui sautent entre deux positions — Sam) : elle est mise de côté pendant un film, comme
+un onglet caché ; (2) **la dérive des nuages** était recalculée par le film (« pas conformes au jeu », Sam) : rejouée telle
+qu'enregistrée (`renderer.wxHeld`) ; (3) **le missile en vol apparié au missile sur le rail** au tir suivant (dessiné à mi-chemin,
+120–324 m) : appariement du plus proche d'abord (test unitaire qui échoue sur l'ancien code). Mesuré par l'e2e `studio-rv7-world`
+(ce Mac, M1 Max, 4 déc. ~19:50 UTC, 1/1 ; deux pages dans une salle, Paris nuageux, combat libre, 3 AIM-120, Ben abattu ; chaque image
+du film contre l'enregistrement interpolé à son temps, relevé à l'image gardée par `__bh.studio.rec.probe`) : Ben à 1,2 cm au plus,
+missiles, cibles et rampes d'approche à 1,3 cm, les 10 avions de ligne de chaque image (9–25 km) à 1,3 cm, les nuages à 1,3 cm
+(dérivés de 109 m), les pages du PCD identiques 205/205. **Le temps du film** : 343 s pour 8,5 s (brouillon 640×360) — 105 images sur
+205 attendent le plafond de 3 s du brouillon sans être complètes (cellules et couche lointaine non résidentes : 109 images ; scène proche
+reconstruite en vol : forêt, bâtiments) ; les conditions du test y pèsent (deux pages sur un GPU, réseau des tuiles bloqué), mais le
+fond est RV8 : le film connaît sa trajectoire et devrait tout précharger avant la première image. Planche
+`docs/progress/rendu-video/rv7-monde.jpg` (images du film ; pas de capture en direct à ce passage). L'e2e `studio-rv7-a320` (becs,
+volets, train de l'A320) est écrit, **non lancé**.
+**Pas encore rejoué** (rien de gardé) : l'état propre des écrans du Ranger au-delà des chiffres du vol, le marcheur à pied
+(`renderer.character`), les changements propres de la météo en temps réel, les étiquettes du trafic (interface), les voix et la
+musique. Un enregistrement relu du stockage perd le transport des traînées par l'air (une fonction) :
 leurs points restent où ils ont été faits. **Non vérifié** : le rechargement (l'enregistrement listé après écriture, pas relu après un
 rechargement), la découpe début/fin à l'écran, un enregistrement passé par plusieurs appareils.
 

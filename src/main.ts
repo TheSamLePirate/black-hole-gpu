@@ -320,6 +320,7 @@ import { Take, type TakeState } from "./take";
 import { EV, enuToEcef, FlightTape, type TapeBoom, type TapeSample } from "./game/replay";
 import { type ContrailSnap, type ContrailStep, SEG_FLOATS } from "./contrails";
 import { TrailReplay } from "./game/trail-replay";
+import { othersBetween, sceneOthers } from "./game/others-between";
 import { ReplayPlayer } from "./ui/replay";
 import { BODY_COLOURS, CameraPanel, fmtHeight, VIEW_HELP, VIEW_LABEL, VIEWS, type View } from "./ui/camerapanel";
 import { defaultAltKm, ourMouthPose, ourOrbitPose } from "./game/place";
@@ -761,6 +762,8 @@ async function main() {
   const take = new Take();
   // (the game's recordings — studio/rec-session.ts, PLAN-RENDU-VIDEO-AAA RV7 —: ● keeps each frame as drawn, the Studio films them;
   // made here, before the time bar that reads it)
+  /** a recording filmed: the room left as out of view since `at` (the loop's netSession step) */
+  const filmAway = { on: false, at: 0 };
   const recs = new RecSession({
     renderer,
     settings,
@@ -770,6 +773,7 @@ async function main() {
     othersBetween,
     craft: () => (camera.piloting ? fleet.active : null),
     active: () => fleet.active,
+    screens: () => craftFeed.screensIn(),
     place: () => {
       const g = camera.geoNow();
       const where =
@@ -810,24 +814,7 @@ async function main() {
     S[0][1] * v[0]! + S[1][1] * v[1]! + S[2][1] * v[2]!,
     S[0][2] * v[0]! + S[1][2] * v[1]! + S[2][2] * v[2]!,
   ];
-  /** The others between two frames (u: 0 … 1) — the same craft in the same order: their places and axes
-   *  interpolated; else the first frame's. */
-  function othersBetween(a: Renderer["combatOthers"], b: Renderer["combatOthers"], u: number): Renderer["combatOthers"] {
-    if (u <= 0 || a.length !== b.length || a.some((x, k) => x.id !== b[k]!.id)) return a;
-    return a.map((x, k) => {
-      const y = b[k]!;
-      return {
-        ...x,
-        rel: lerp3(x.rel, y.rel, u),
-        // (their lengths kept: the traffic's axes carry its size)
-        axes: [0, 1, 2].map((k) => {
-          const v = unit3(lerp3(x.axes[k]!, y.axes[k]!, u)),
-            l = Math.hypot(...x.axes[k]!);
-          return [v[0] * l, v[1] * l, v[2] * l];
-        }) as [Vec3r, Vec3r, Vec3r],
-      };
-    });
-  }
+  // (the others between two kept frames: game/others-between.ts — the replay's and the Studio's recordings')
   function othersTo(o: Renderer["combatOthers"], f: (v: readonly number[]) => Vec3r): Renderer["combatOthers"] {
     return o.map((x) => ({ ...x, rel: f(x.rel), axes: [f(x.axes[0]), f(x.axes[1]), f(x.axes[2])] }));
   }
@@ -851,15 +838,6 @@ async function main() {
    *  longest rebuild since last asked (__bh.flight.replay.tape()) in worstMs */
   const replayTrails = new TrailReplay((i) => tape.frames[i]?.data);
   const trailsAt = (i: number, u = 0) => replayTrails.at(i, u);
-  const lerp3 = (a: readonly number[], b: readonly number[], u: number): [number, number, number] => [
-    a[0]! + (b[0]! - a[0]!) * u,
-    a[1]! + (b[1]! - a[1]!) * u,
-    a[2]! + (b[2]! - a[2]!) * u,
-  ];
-  const unit3 = (v: [number, number, number]): [number, number, number] => {
-    const l = Math.hypot(...v) || 1;
-    return [v[0] / l, v[1] / l, v[2] / l];
-  };
 
   /** what the tape keeps of the settings: the craft's place, attitude, motion */
   const REPLAY_KEYS: (keyof Settings)[] = [...POSE_KEYS, "velR", "velT", "velP", "motion", "rotation"];
@@ -9289,6 +9267,9 @@ async function main() {
         make: (ctx) => new SoundEngine({ offline: ctx }),
       });
     },
+    // (what the scene drew of the others — a measuring lever's, Studio.trace —: the room's craft as placed from the camera, the
+    // others' places from the craft on the camera's axes, the traffic's lights)
+    scene: () => sceneOthers(renderer, jetPcd),
     // (the view as drawn: the pose's numbers, measured against a recording's — RV7)
     sample: () => {
       const v = viewPose;
@@ -9498,6 +9479,8 @@ async function main() {
       list: () => recordingStore.list(),
       film: (o) => renderDialog.startVideo({ ...o, shot: "recording" }),
       lastVideo: () => lastVideoDone,
+      reapply: (on) => (recs.reapplyOn = on),
+      probe: (fn) => (recs.probe = fn),
     },
     held: () => session.holder(),
     viewPose: () => viewPose,
@@ -10151,6 +10134,7 @@ async function main() {
     deckMarker,
     deckCtl: () => deckCtl,
     taxiGuide,
+    film: () => recs.screens,
   });
   // the frame's stages in their guards (game/frame.ts — audit AR-03, wave 4.8): a stage that throws said once (a toast, the
   // journal, the graphics diagnostic), set aside, tried again every 5 s; back, said so
@@ -10388,7 +10372,15 @@ async function main() {
     // (flying together: ours sent, the others placed — before the render's figures: their contrails come with ours — ui/netsession.ts)
     // (each in its own guard — RD1, audit AR-03: what another member sent, if it slipped past the input's reading, costs
     // its own step, counted and told once, never the image: before 13 Nov 2026 one malformed event froze every member's)
-    netGuard("session", () => netSession.frame(dt));
+    // (a recording filmed — RV7 —: the room left as when the game is out of view — the scene's time the recording's, never set on the
+    // room's hour, nor our craft sent; its craft drawn as recorded (recs.reapply) —; the film over, the scene set on the room's hour)
+    if (!!recs.play !== filmAway.on) {
+      filmAway.on = !!recs.play;
+      const s = (performance.now() - filmAway.at) / 1000;
+      filmAway.at = performance.now();
+      netGuard("session", () => netSession.outOfView(filmAway.on, s));
+    }
+    if (!recs.play) netGuard("session", () => netSession.frame(dt));
     frameGuard.run("war autopilot", () => warWatchFrame());
     frameGuard.run("missions", () => {
       missionHud.tick();
@@ -10707,6 +10699,8 @@ async function main() {
         : null;
     renderer.seeThrough = gaze && !!renderer.eots;
     jetPcd.eotsVideo = renderer.eotsLive;
+    // (a recording filmed: its frame's flight written again over what the room's session, the overlay and craft-feed set live)
+    if (recs.play) recs.reapply();
     const st = capped
       ? null
       : cpuProf.time("render (encode, submit)", () =>
@@ -10721,7 +10715,7 @@ async function main() {
       if (st) {
         const step = recDt;
         recDt = 0;
-        frameGuard.run("recording", () => recs.capture(drawn, info, step));
+        frameGuard.run("recording", () => cpuProf.time("recording (capture)", () => recs.capture(drawn, info, step)));
       }
     } else recDt = 0;
     if (!firstFrame && renderer.firstFrameDoneAt > 0) {
