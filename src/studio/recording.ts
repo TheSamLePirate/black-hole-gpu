@@ -86,6 +86,10 @@ export class Recorder<R = unknown, I = unknown> {
   get count() {
     return this.frames.length;
   }
+  /** the frame kept last (what is drawn after it in the same pass — the HUD — added to it), null before the first */
+  lastFrame(): RecFrame<R, I> | null {
+    return this.meta ? (this.frames.at(-1) ?? null) : null;
+  }
 
   start(meta: { craft: string | null; place: string }) {
     this.frames = [];

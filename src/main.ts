@@ -3924,8 +3924,9 @@ async function main() {
   flightHud.attach(flightComputer.root);
   // (the map's bodies drawn on the tracer's GPU, with its maps)
   flightHud.mapGpu = renderer.mapGpuSource();
-  flightHud.future = (at) => camera.futureView(at);
-  flightHud.runway = () => camera.runwayView();
+  // (made once a pass, kept in the frame recorded, the recording's while one is filmed — RV7: the film's runway aid was the live flight's)
+  flightHud.future = (at) => recs.hudView("future", () => camera.futureView(at), at.join());
+  flightHud.runway = () => recs.hudView("runway", () => camera.runwayView());
   flightHud.kerrApsides = () => {
     const k = camera.fcKerrInfo();
     return k && { rp: k.o.rp, ra: k.o.ra, fate: k.o.fate };
@@ -9269,7 +9270,7 @@ async function main() {
     },
     // (what the scene drew of the others — a measuring lever's, Studio.trace —: the room's craft as placed from the camera, the
     // others' places from the craft on the camera's axes, the traffic's lights)
-    scene: () => sceneOthers(renderer, jetPcd),
+    scene: () => sceneOthers(renderer, jetPcd, flightHud.runway?.() ?? null),
     // (the view as drawn: the pose's numbers, measured against a recording's — RV7)
     sample: () => {
       const v = viewPose;
@@ -9481,6 +9482,7 @@ async function main() {
       lastVideo: () => lastVideoDone,
       reapply: (on) => (recs.reapplyOn = on),
       probe: (fn) => (recs.probe = fn),
+      hudRunway: () => flightHud.runway?.() ?? null,
     },
     held: () => session.holder(),
     viewPose: () => viewPose,

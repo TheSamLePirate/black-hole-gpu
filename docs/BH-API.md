@@ -168,8 +168,17 @@ __bh.studio.trace(true);       // measuring lever: each film frame's log keeps `
 __bh.studio.scene();           // what the scene drew at the last frame: { net: [{ slot, at }] (the room's craft from the camera [m]),
                                //   others: [{ id, uid?, rel }] (airliners by their feed's id, missiles, wrecks, ships…), lamps,
                                //   pcd: { pages, alt } | null (the F-35 PCD's pages, the altitude it shows), a320: { slats, flaps, gear }
-                               //   | null, wx: { drift, wet } (the clouds' drift with the wind [m], the ground's wetness) }
+                               //   | null, wx: { drift, wet } (the clouds' drift with the wind [m], the ground's wetness),
+                               //   runway: { name, along, across, agl } | null (the HUD's runway aid as it reads it — the recording's
+                               //   while one is filmed — [m]) }
 ```
+
+A recording keeps, besides the renderer's fields, **the HUD's own views as it drew them** (RV7, 4 Dec 2026 21:30 UTC): the runway's
+aid (`camera.runwayView()`: its outline, centreline, gates, fixes, card) and the places to come and the impact (`camera.futureView(at)`)
+are made once a loop pass (`RecSession.hudView`, main.ts's `flightHud.runway` and `.future`), kept in the frame captured in that pass,
+and while it is filmed given back interpolated between the two recorded frames as the view is (`studio/tree-between.ts`; across a cut,
+the first frame's). Before, the film's HUD read the live flight's — frozen where the recording ended. Each frame also keeps the view's
+place on the Earth (`renderer.viewGeo`, the far layer's eye, ° WGS84): the film's route (RV8, `studio/route.ts`).
 
 Each frame drawn while recording keeps the settings changed since the last (the view as played: its mount, its look, its lens), the
 scene's time, what the renderer drew of the flight (the craft's pose, its flames, plasma, moving parts, the others, the wakes, the

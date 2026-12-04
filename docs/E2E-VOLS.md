@@ -541,6 +541,9 @@ expect(r.log.some((l) => /Hard landing|collapsed|tipped/.test(l))).toBe(false);
 | Après `flyAt` + `HELD`, une approche « pas établie » qui l'était avant (`crew-approach`, 16 nov.) | `HELD` volait 6 s pour engager les maintiens : 600 m plus loin, hors de la pente posée | `HELD` ne déplace plus le F-35 (3 pas, poussée posée) |
 | Un témoin « sans ombres » sur la Lune reste presque identique, ou une vue haute passe parce qu'elle est blanche (`sun-shadow-depth`, 21 nov.) | `sunShadowOn=false` reprend la marche du relief et conserve ses ombres ; calcul des horizons encore en cours, exposition et gigue variables, saturation masquant la différence | pour le témoin sans ombres du relief : `liteSkip=4` ; attendre `moonTiles.pending===0` et `horizonMaps.state==='done'`, tenir l'exposition et contrôler la luminance de la capture ; comparer à un A/A. Treize cas GPU contrôlés vérifient séparément la validité du lecteur et ses occultants réels |
 
+| L'AP de l'A320 lu « non engagé » alors qu'il vole (`studio-rv7-a320`, 4 déc.) | lu dans `jetModes` (les maintiens du F-35) ; `a320Fmgc.fma()` rend un objet, pas un texte | `__bh.camera.a320Fmgc.ap1`, `.athr`, et l'FMA composée de `[thrust, vert, lat, ap, athr]` |
+| Une grandeur du HUD comparée image à image s'écarte de quelques mètres « par blocs » (`studio-rv7-a320`, 4 déc.) | en jeu elle avance au pas du vol (deux images identiques, puis 9 m) ; relevée une image sur deux et interpolée, la mesure lisse ce que le jeu ne lisse pas | relever **chaque** image gardée (`__bh.studio.rec.probe`) et interpoler entre images consécutives, comme le film |
+
 ---
 
 ## 8. Écrire un nouvel e2e qui vole

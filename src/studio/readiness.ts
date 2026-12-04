@@ -9,13 +9,11 @@ import type { ZoneRecord } from "../pwa/rules";
 import { cellPool, forestPoolMade, meshPoolMade, streetPoolMade } from "../system/cell-workers";
 import { FOREST_CACHE } from "../system/forest-cells";
 import { CELL_CACHE } from "../system/cell-pool";
-import { tilesWithin } from "../system/ign-canopy";
 import { STREET_CACHE } from "../system/street-cells";
 import { FOREST_NEAR_M, MESH_NEAR_M } from "../system/building-cells";
-import { inBdtopoBox } from "../system/bdtopo";
 import { MESH_CACHE } from "../system/mesh-cells";
-import { cellsAlong } from "../system/zone-cells";
-import { corridorDistance, ZONE_FAR_REACH_M, ZONE_STREET_REACH_M } from "../system/zones";
+import { corridorDistance } from "../system/zones";
+import { routeCells } from "./route";
 
 /** PLAN-J8 J8-A (c), Sam's decision of 17 Nov 2026: the far layer's cells refused for its budget no nearer than this [m] do not hold
  *  the readiness — counted apart in its notes (none refused nearer over Paris's track: 17.9 km at the nearest, j8-far-track) */
@@ -101,20 +99,8 @@ export async function worldReadiness(d: ReadinessDeps, o?: { track?: { points: r
       if (!zone.meshes) why.push("the zone's mesh cells not prepared");
       if (!zone.forests) why.push("the zone's forest cells not prepared");
     }
-    // (the track sampled every 2 km: the cells within reach of each)
-    const samples: [number, number][] = [];
-    for (let k = 0; k < pts.length; k++) {
-      const [a, b] = [pts[k]!, pts[Math.min(k + 1, pts.length - 1)]!];
-      const km = Math.hypot((b[0] - a[0]) * 111.2, (b[1] - a[1]) * 111.2 * Math.cos((a[0] * Math.PI) / 180));
-      const n = Math.max(1, Math.ceil(km / 2));
-      for (let i = 0; i < n; i++) samples.push([a[0] + ((b[0] - a[0]) * i) / n, a[1] + ((b[1] - a[1]) * i) / n]);
-    }
-    samples.push(pts[pts.length - 1]!);
-    const wanted = (reach: number) => {
-      const set = new Set<string>();
-      for (const [la, lo] of samples) for (const t of tilesWithin(15, la, lo, reach)) set.add(`${t.x}/${t.y}`);
-      return set;
-    };
+    // (the cells the track wants — studio/route.ts, the selection the Studio prepares too)
+    const want = routeCells(pts);
     // (a prepared cache's keys, KEYS_WAIT_MS at most: a key listing waiting behind a zone's writes — 17 Nov 2026, the big e2e's
     // count of the caches left unanswered 300 s while Toulon's cells were made after Paris — holds the flight, said, instead of
     // the check itself)
@@ -154,7 +140,7 @@ export async function worldReadiness(d: ReadinessDeps, o?: { track?: { points: r
       if (m) meshHave.add(`${m[1]}/${m[2]}`);
     }
     // (the zone's own selection — zone-cells.ts cellsAlong: they had disagreed by 8 cells over Paris)
-    const meshMissing = cellsAlong(pts, MESH_NEAR_M).filter((t) => inBdtopoBox(t.x, t.y) && !meshHave.has(`${t.x}/${t.y}`)).length;
+    const meshMissing = want.mesh.filter((t) => !meshHave.has(`${t.x}/${t.y}`)).length;
     if (meshMissing) why.push(`${meshMissing} mesh cells within ${MESH_NEAR_M} m of the track not prepared`);
     // (J8-8b: the forest cells on the same selection — every source's, the BD TOPO's box or not)
     const forestHave = new Set<string>();
@@ -162,10 +148,10 @@ export async function worldReadiness(d: ReadinessDeps, o?: { track?: { points: r
       const m = /\/(\d+)\/(\d+)\.kfc/.exec(new URL(r.url).pathname);
       if (m) forestHave.add(`${m[1]}/${m[2]}`);
     }
-    const forestMissing = cellsAlong(pts, FOREST_NEAR_M).filter((t) => !forestHave.has(`${t.x}/${t.y}`)).length;
+    const forestMissing = want.forest.filter((t) => !forestHave.has(`${t.x}/${t.y}`)).length;
     if (forestMissing) why.push(`${forestMissing} forest cells within ${FOREST_NEAR_M} m of the track not prepared`);
-    const farMissing = [...wanted(ZONE_FAR_REACH_M)].filter((k) => !farHave.has(k)).length;
-    const streetMissing = [...wanted(ZONE_STREET_REACH_M)].filter((k) => !streetHave.has(k)).length;
+    const farMissing = want.far.filter((t) => !farHave.has(`${t.x}/${t.y}`)).length;
+    const streetMissing = want.street.filter((t) => !streetHave.has(`${t.x}/${t.y}`)).length;
     if (farMissing) why.push(`${farMissing} far cells within reach of the track not prepared`);
     if (streetMissing) why.push(`${streetMissing} street cells within reach of the track not prepared`);
     track = { zone: zone?.id ?? null, farMissing, streetMissing, meshMissing, forestMissing };

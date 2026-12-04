@@ -8,7 +8,7 @@
 
 import { sound } from "../audio/engine";
 import { FilmTape, recordingCalls } from "../audio/film-sound";
-import type { CameraController } from "../controls";
+import type { CameraController, FutureView, RunwayView } from "../controls";
 import { POSE_KEYS } from "../controller/util";
 import type { FlightInfo } from "../controller/telemetry";
 import type { Props } from "../a320/rig";
@@ -23,6 +23,7 @@ import type { Simulation } from "../sim";
 import { type Changes, ChangesReader, ChangesWriter } from "./changes";
 import { type Recording, Recorder, RecordingCursor, settingsBetween } from "./recording";
 import { recordingStore } from "./recording-store";
+import { treeBetween } from "./tree-between";
 
 /** What the renderer drew of the flight, a frame. */
 export interface RecRender {
@@ -63,6 +64,13 @@ export interface RecRender {
   swell?: Renderer["seaSwell"];
   /** the weather's clocks (the clouds' drift, the ground's wetness, the rain's): the film's clouds where the game's were */
   wx?: ReturnType<Renderer["weatherClocks"]>;
+  /** the HUD's own views as it drew them in the pass of this frame (`hudView`): the runway's aid (its outline, gates, fixes, card) and
+   *  the places to come and the impact, by their times asked — absent in a recording made before 4 Dec 21:30 UTC */
+  hud?: { runway?: RunwayView | null; future?: Record<string, FutureView | null> };
+  /** the view's place on the Earth [° WGS84 latitude, longitude] (the far layer's eye), null off it: the film's route (RV8) */
+  geo?: [number, number] | null;
+  /** the loop's pass it was captured in (what the HUD then draws in that pass is added to it) */
+  capturedIn?: number;
   /** the records kept by their changes (studio/changes.ts): `a320`, `a320Spins` (the A320's moving parts — its surfaces, slats, flaps,
    *  spoilers, gear, doors, lights, wipers, its wings' bend —, its fans), `deck` (its flight deck's properties), `du` (its displays'
    *  data), `pcd` and `pcdView` (the F-35 PCD's data and pages) — absent in a recording made before 4 Dec 20:00 UTC */
@@ -183,6 +191,8 @@ export class RecSession {
   /** while one is filmed: the HUD's figures and the tiles' focus at the frame set (main.ts's loop reads them) */
   play: {
     info: FlightInfo | null;
+    /** the HUD's views at the frame set (`hudView`) */
+    hud: RecRender["hud"] | null;
     focus: Renderer["shipFocus"];
     at: { t: number; i: number; u: number; distance: number; inclination: number; azimuth: number };
   } | null = null;
@@ -210,8 +220,43 @@ export class RecSession {
     if (!sound.tape) sound.tape = this.tape;
   }
 
+  /** the pass under way (the HUD's views made once a pass: `hudView`) */
+  private passN = 0;
+  private hudMade = new Map<string, { pass: number; v: unknown }>();
+  /**
+   * The HUD's own view `key` (its runway's aid, its places to come — main.ts's flightHud.runway, .future): made once a pass by `live`;
+   * while recording, kept in the frame captured in this pass (captured before the HUD draws: the same state); while a recording is
+   * filmed, the frame's as recorded — the live flight's would put the runway where the frozen craft sees it (studio-rv7-a320: the
+   * film's card read 21.9 km, R 6.1 km against the game's 20.3 km, L 2.8 km; its outline missing).
+   */
+  hudView<T>(key: "runway" | "future", live: () => T, at = ""): T | null {
+    if (this.play) {
+      const h = this.play.hud;
+      return ((key === "runway" ? h?.runway : h?.future?.[at]) ?? null) as T | null;
+    }
+    const k = `${key}:${at}`;
+    const m = this.hudMade.get(k);
+    if (m && m.pass === this.passN) return m.v as T;
+    const v = live();
+    this.hudMade.set(k, { pass: this.passN, v });
+    const f = this.recorder.active ? this.recorder.lastFrame() : null;
+    if (f && f.r.capturedIn === this.passN) {
+      let c: unknown = null;
+      try {
+        c = v === null || v === undefined ? null : structuredClone(v);
+      } catch {
+        c = null;
+      }
+      const h = (f.r.hud ??= {});
+      if (key === "runway") h.runway = c as RunwayView | null;
+      else (h.future ??= {})[at] = c as FutureView | null;
+    }
+    return v;
+  }
+
   /** The loop's pass begins (main.ts, after the films' `sound.tape.pass()`): while recording, its sound taped into the frame kept next. */
   pass() {
+    this.passN++;
     if (this.recorder.active && this.tape && sound.tape === this.tape) this.tape.openAt(this.recorder.count);
   }
 
@@ -284,6 +329,7 @@ export class RecSession {
       carrierV: r.carrierVelocity,
       swell: r.seaSwell,
       wx: r.weatherClocks(),
+      geo: r.viewGeo ? [r.viewGeo.lat, r.viewGeo.lon] : null,
     };
     // (each field its own copy: one that does not clone kept as it is, not the whole frame by reference)
     const rr = {} as Record<string, unknown>;
@@ -295,6 +341,7 @@ export class RecSession {
       }
     }
     if (ch) rr.ch = ch;
+    rr.capturedIn = this.passN;
     const ok = R.push(dt, {
       settings: drawn,
       time: this.d.sim.time,
@@ -419,6 +466,8 @@ export class RecSession {
       const fns = live ? Object.fromEntries(Object.entries(live).filter(([, v]) => typeof v === "function")) : {};
       this.play = {
         info: a.info ? ({ ...a.info, ...fns } as unknown as FlightInfo) : null,
+        // (the HUD's views between the two frames as the view is — the same place's: across a cut, a mount changed, the first's)
+        hud: (s as unknown) === sa ? (A.hud ?? null) : treeBetween(A.hud ?? null, B.hud ?? null, u),
         focus: A.focus,
         at: { t: t0 + t, i, u, distance: s.distance as number, inclination: s.inclination as number, azimuth: s.azimuth as number },
       };

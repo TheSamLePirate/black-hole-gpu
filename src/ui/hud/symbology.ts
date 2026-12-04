@@ -1562,8 +1562,25 @@ function drawRunway(
   const dist = Math.max(-rw.along, 0);
   const km = len(dist);
   const off = Math.abs(rw.across) < 15 ? t("ON AXIS") : `${rw.across > 0 ? "R" : "L"} ${len(Math.abs(rw.across))}`;
+  // the flare: counted down over its last fifteen seconds, then called
+  const flare = () => {
+    if (rw.final && rw.flareIn !== null && rw.flareIn > 0 && rw.flareIn <= 15 && rw.agl >= 60)
+      text(tf("FLARE IN {0}", `${Math.ceil(rw.flareIn)} s`), W / 2, H / 2 - 70 * dpr, "#7cd6ff", 14);
+    else if (rw.final && rw.agl < 60 && rw.agl > 1) {
+      const on = blinkOn();
+      if (on) text(t("FLARE"), W / 2, H / 2 - 70 * dpr, "#ffc85a", 16);
+    }
+  };
   if (F.compact) {
     if (rw.final && rw.agl < 60 && rw.agl > 1 && blinkOn()) text(t("FLARE"), W / 2, H / 2 - 70 * dpr, "#ffc85a", 16);
+    return;
+  }
+  // (a film's HUD — D8, Sam 4 Dec 2026: the symbology, not the text panels —: the runway's card left out — its distance, offset,
+  // glide path, PAPI, wind —, its outline, the MLS's marks and the flare's call kept; studio-rv7-a320 saw it in the film once the
+  // runway was picked up)
+  if (F.film) {
+    drawMls(F, rw, text);
+    flare();
     return;
   }
   // (left of the view's centre — the vertical landing's scope stands on the right —, clear of the panels:
@@ -1679,13 +1696,7 @@ function drawRunway(
     );
   }
   drawMls(F, rw, text);
-  // the flare: counted down over its last fifteen seconds, then called
-  if (rw.final && rw.flareIn !== null && rw.flareIn > 0 && rw.flareIn <= 15 && rw.agl >= 60)
-    text(tf("FLARE IN {0}", `${Math.ceil(rw.flareIn)} s`), W / 2, H / 2 - 70 * dpr, "#7cd6ff", 14);
-  else if (rw.final && rw.agl < 60 && rw.agl > 1) {
-    const on = blinkOn();
-    if (on) text(t("FLARE"), W / 2, H / 2 - 70 * dpr, "#ffc85a", 16);
-  }
+  flare();
 }
 
 /**

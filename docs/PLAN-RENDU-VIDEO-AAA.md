@@ -38,7 +38,7 @@ Précisions données pendant l'analyse :
 | D5 | Le HDR10 | **Non** pour le rendu du joueur. L'outil promo garde le sien (rien n'est retiré). |
 | D6 | Le parcours du joueur (4 déc., après RV0) | « Le joueur appuiera sur le bouton rec (en jeu), puis stop le rec, ira dans rendu, sélectionnera l'enregistrement, les réglages et fera le rendu. » **C'est le parcours principal** : il passe par la bande d'état (RV7), **avancée juste après RV2**. Le direct « à partir de maintenant » reste un plan secondaire. Choix pris à la réponse (révisables) : plusieurs enregistrements gardés, datés, conservés après un rechargement, rognables au début et à la fin ; la caméra et les changements de vue rejoués tels que joués, la qualité, la taille et le HUD choisis au rendu. |
 | D7 | L'écran pendant le rendu (4 déc.) | « Pendant le rendu, l'interface de rendu doit être cachée, seul l'avancement et un bouton stop, mais le joueur doit voir le rendu se faire. » **Fait en RV2** : `body.studio` cache toute l'interface de la page ; la vue montre chaque image du film telle qu'elle est faite, avec le HUD seulement quand le film l'a ; la barre du Studio (`src/studio/studio-bar.ts`) dit l'image, le temps restant, ce que l'image attend, et porte Stop. |
-| D8 | Le panneau texte du HUD dans les films (4 déc., après RV7) | « Faut-il garder le panneau « F-35B · AVIONICS » ? » — « **Non**. » Un film garde la symbologie du casque, pas ses panneaux texte : `drawAvionics` (F-35) et `drawCraftPanel` (les autres appareils) ne sont pas dessinés quand le HUD l'est pour le Studio (`SymFrame.film`, posé par `FlightHud` pendant un film). |
+| D8 | Le panneau texte du HUD dans les films (4 déc., après RV7) | « Faut-il garder le panneau « F-35B · AVIONICS » ? » — « **Non**. » Un film garde la symbologie du casque, pas ses panneaux texte : `drawAvionics` (F-35) et `drawCraftPanel` (les autres appareils) ne sont pas dessinés quand le HUD l'est pour le Studio (`SymFrame.film`, posé par `FlightHud` pendant un film). Même règle pour la fiche de la piste (distance, écart, pente, PAPI, vent ; 4 déc. 21:30 UTC, vue dans le film de l'A320) : son contour, ses portes, ses repères, les marques MLS et l'appel FLARE restent. |
 
 Choix pris à l'écriture, faute de question (révisables) :
 
@@ -330,8 +330,19 @@ missiles, cibles et rampes d'approche à 1,3 cm, les 10 avions de ligne de chaqu
 205 attendent le plafond de 3 s du brouillon sans être complètes (cellules et couche lointaine non résidentes : 109 images ; scène proche
 reconstruite en vol : forêt, bâtiments) ; les conditions du test y pèsent (deux pages sur un GPU, réseau des tuiles bloqué), mais le
 fond est RV8 : le film connaît sa trajectoire et devrait tout précharger avant la première image. Planche
-`docs/progress/rendu-video/rv7-monde.jpg` (images du film ; pas de capture en direct à ce passage). L'e2e `studio-rv7-a320` (becs,
-volets, train de l'A320) est écrit, **non lancé**.
+`docs/progress/rendu-video/rv7-monde.jpg` (images du film ; pas de capture en direct à ce passage).
+**L'A320 et son HUD** (4 déc., 20:20 UTC) : l'e2e `studio-rv7-a320` vole l'A320 au large de Toulon comme un pilote (AP1 et A/THR lus
+dans son FMGC, tenus avant et après ; le train et le levier des volets par les vraies touches G et P), l'enregistre 9,2 s pendant que
+les becs sortent et que le train descend, puis le filme en HD. Mesuré sur ce Mac (M1 Max), 1/1 : becs, volets et train du film à
+0,007 de l'enregistrement à chacune des 319 images relevées (témoin sans réécriture : 1) ; 220 images, médiane 61 ms, aucune
+incomplète. Deux défauts trouvés en regardant la planche et corrigés : (1) **la fiche texte de la piste** (« RWY 05 · 21,6 km · WIND… »)
+était dans le film, par un second appel du HUD de l'A320 qui ne disait pas qu'il dessinait pour un film : ôtée (D8) ; (2) **l'aide de
+piste du HUD était celle du vol vivant**, figé où l'enregistrement finit (contour et repères absents ou ailleurs, la fiche lisait
+R 6,1 km là où le jeu avait L 2,8 km) : la piste et le futur du HUD (`camera.runwayView`, `futureView`) sont faits une fois par tour
+de boucle, gardés dans l'image enregistrée de ce tour, rendus au film interpolés entre les deux images comme la vue
+(`RecSession.hudView`, `studio/tree-between.ts`). Mesuré : l'aide du film à 9 cm de l'enregistrement sur 220 images (témoin, l'ancien
+comportement : 973 m). La mesure a appris qu'en jeu cette aide avance par marches, au pas du vol (deux images identiques, puis 9 m) ;
+le film l'interpole. Planche `docs/progress/rendu-video/rv7-a320.jpg` (en jeu | film, à 1,2, 4,9 et 8,9 s).
 **Pas encore rejoué** (rien de gardé) : l'état propre des écrans du Ranger au-delà des chiffres du vol, le marcheur à pied
 (`renderer.character`), les changements propres de la météo en temps réel, les étiquettes du trafic (interface), les voix et la
 musique. Un enregistrement relu du stockage perd le transport des traînées par l'air (une fonction) :

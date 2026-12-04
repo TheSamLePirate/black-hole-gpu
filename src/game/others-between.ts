@@ -91,10 +91,12 @@ export function lampsBetween(a: Renderer["trafficLamps"], b: Renderer["trafficLa
 /** What the scene drew of the others at the last frame (a measuring lever's: Studio.trace, __bh.studio.scene): the room's craft as the
  *  renderer placed them from the camera [m], the others (their mesh, the traffic's id, their place from the craft on the camera's axes),
  *  the traffic's lights drawn; the F-35 PCD's pages and the altitude it shows [m], the A320's slats, flaps and nose gear (0 … 1) as posed;
- *  the clouds' drift with the wind [m] and the ground's wetness. */
+ *  the clouds' drift with the wind [m] and the ground's wetness; the runway's aid as the HUD reads it (its distance along the axis, across
+ *  it, the height over it [m]). */
 export function sceneOthers(
   r: Pick<Renderer, "netShipsCam" | "combatOthers" | "trafficLamps" | "a320Pose" | "weatherClocks">,
   pcd?: { pages: readonly string[]; pcdData: { alt?: number } | null } | null,
+  runway?: { name: string; along: number; across: number; agl: number } | null,
 ) {
   const round = (v: readonly number[]) => v.map((x) => Math.round(x * 100) / 100);
   const P = r.a320Pose?.props;
@@ -109,6 +111,14 @@ export function sceneOthers(
           slats: Number(P["sim/multiplay/generic/float[11]"] ?? 0),
           flaps: Number(P["sim/multiplay/generic/float[12]"] ?? 0),
           gear: Number(P["gear/gear[0]/position-norm"] ?? 0),
+        }
+      : null,
+    runway: runway
+      ? {
+          name: runway.name,
+          along: Math.round(runway.along * 10) / 10,
+          across: Math.round(runway.across * 10) / 10,
+          agl: Math.round(runway.agl * 10) / 10,
         }
       : null,
   };

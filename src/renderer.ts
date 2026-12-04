@@ -11701,6 +11701,10 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
   private buildingFar: BuildingFar | null = null;
   farBuildingsOn = true;
   private farEye: EyeState | null = null;
+  /** the live view's place on the Earth [° WGS84] (the far layer's eye), null off it — a recording's route (PLAN-RENDU-VIDEO-AAA RV8) */
+  get viewGeo(): { lat: number; lon: number } | null {
+    return this.farEye ? { lat: this.farEye.lat, lon: this.farEye.lon } : null;
+  }
   /** (the far layer's) under this projected size [px] a building one quad (8, Sam's decision; 0 boxes all) */
   set farQuadPx(px: number) {
     if (this.buildingFar) this.buildingFar.quadPx = px;

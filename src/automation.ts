@@ -208,6 +208,8 @@ export interface BhContext {
     reapply(on: boolean): void;
     /** a measuring lever: fn called after each frame kept, with its time on the recording [s]; null: none */
     probe(fn: ((t: number) => void) | null): void;
+    /** the runway's aid as the HUD reads it this frame (the recording's while one is filmed), null: none */
+    hudRunway(): import("./controls").RunwayView | null;
   };
   /** the free camera set at a place as a cut (__bh.film.eye): height over the ellipsoid [m], heading and pitch [°], field [°] */
   filmEye(lat: number, lon: number, hM: number, heading: number, pitch: number, fov?: number, roll?: number, body?: string): boolean;
@@ -1176,7 +1178,7 @@ export function installBh(c: BhContext) {
           return on;
         },
         /** what the scene drew of the others at the last frame (the same as a traced film frame's `scene`) */
-        scene: () => sceneOthers(c.renderer, (c.pcd?.pcd as Parameters<typeof sceneOthers>[1]) ?? null),
+        scene: () => sceneOthers(c.renderer, (c.pcd?.pcd as Parameters<typeof sceneOthers>[1]) ?? null, c.recordings.hudRunway()),
         rec: {
           /** a measuring lever: false — the recording's fields not written again before each film frame is drawn (the witness) */
           reapply: (on: boolean) => c.recordings.reapply(on),

@@ -2644,6 +2644,8 @@ export class FlightHud {
         outside: false,
         top: (safeFrame().top - 16) * dpr,
         only: "runway",
+        // (a film's: the runway's outline and aim, not its card — D8; studio-rv7-a320 saw the card in the film through this call)
+        film: !!sp,
       });
       return;
     }

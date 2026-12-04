@@ -1889,7 +1889,7 @@ Paris jusqu'à `earthSettled` » chronométré par étape.
 
 <!-- pipeline-inventory:begin (bun scripts/pipeline-inventory.ts --write) -->
 
-_Généré le 2026-12-04T19:55:58Z sur `4c9ee204` (arbre de travail). Ne pas éditer à la main : relancer l'outil._
+_Généré le 2026-12-04T20:22:30Z sur `e9c1d3ac` (arbre de travail). Ne pas éditer à la main : relancer l'outil._
 
 **136 sites de création de pipeline** (92 rendu, 44 calcul, dont 71 asynchrones) et 48 `createShaderModule` dans 34 fichiers ; **49 programmes WGSL** (17 fichiers .wgsl, 32 chaînes dans le TypeScript) ; **67 libellés de passes** du profileur GPU (+ 11 sites à libellé dynamique).
 
@@ -1973,7 +1973,7 @@ _Généré le 2026-12-04T19:55:58Z sur `4c9ee204` (arbre de travail). Ne pas éd
 | `src/renderer.ts:11295` | compute async | `clouds` | `cloudShadow` |
 | `src/renderer.ts:11377` | compute async | `sky ambient write` | `cloudLightVolume` |
 | `src/renderer.ts:11459` | compute async | — | `skyAmbient` |
-| `src/renderer.ts:14064` | compute async | — | `probe` |
+| `src/renderer.ts:14068` | compute async | — | `probe` |
 | `src/sea/fft-gpu.ts:131` | compute | — | — |
 | `src/ship.ts:894` | compute | — | `vs` |
 | `src/ship.ts:914` | render | — | `fsJetGlass` |
@@ -2179,12 +2179,12 @@ _Généré le 2026-12-04T19:55:58Z sur `4c9ee204` (arbre de travail). Ne pas éd
 | `clouds' shadow map` | `src/renderer.ts:11327` | 1 |
 | `clouds' light volume` | `src/renderer.ts:11408` | 1 |
 | `sky ambient` | `src/renderer.ts:11490` | 1 |
-| `clouds' history` | `src/renderer.ts:12238` | 1 |
-| `body raster heights` | `src/renderer.ts:12809` | 1 |
-| `scenery raster cull` | `src/renderer.ts:13087` | 1 |
-| `ground occlusion` | `src/renderer.ts:13131` | 1 |
-| `trees' shadow map` | `src/renderer.ts:13136` | 1 |
-| `horizon bake` | `src/renderer.ts:13422` | 1 |
+| `clouds' history` | `src/renderer.ts:12242` | 1 |
+| `body raster heights` | `src/renderer.ts:12813` | 1 |
+| `scenery raster cull` | `src/renderer.ts:13091` | 1 |
+| `ground occlusion` | `src/renderer.ts:13135` | 1 |
+| `trees' shadow map` | `src/renderer.ts:13140` | 1 |
+| `horizon bake` | `src/renderer.ts:13426` | 1 |
 | `ship probe: mips` | `src/ship.ts:2099` | 1 |
 | `ship probe: GGX` | `src/ship.ts:2111` | 1 |
 | `ship probe: SH` | `src/ship.ts:2118` | 1 |
@@ -2208,11 +2208,11 @@ Libellés dynamiques (calculés à l'exécution) :
 - `src/renderer.ts:7768` — `label`
 - `src/renderer.ts:7769` — `label`
 - `src/renderer.ts:9127` — `label`
-- `src/renderer.ts:12151` — `label`
-- `src/renderer.ts:12815` — `label`
-- `src/renderer.ts:12846` — `label`
-- `src/renderer.ts:13116` — `label`
-- `src/renderer.ts:13162` — `label`
+- `src/renderer.ts:12155` — `label`
+- `src/renderer.ts:12819` — `label`
+- `src/renderer.ts:12850` — `label`
+- `src/renderer.ts:13120` — `label`
+- `src/renderer.ts:13166` — `label`
 - `src/ship.ts:847` — `label`
 
 #### A.3b Passes jamais chronométrées (ni libellé du profileur, ni horodatage transmis)
@@ -2237,7 +2237,7 @@ Leur coût n'apparaît que dans l'intervalle de complétion de la frame (ou d'un
 | render pass | `src/noise3d.ts:124` |
 | render pass | `src/renderer.ts:5773` |
 | compute pass | `src/renderer.ts:8860` |
-| compute pass | `src/renderer.ts:14083` |
+| compute pass | `src/renderer.ts:14087` |
 | compute pass | `src/sea/fft-gpu.ts:275` |
 | compute pass | `src/sea/fft-gpu.ts:279` |
 | render pass | `src/ship.ts:3570` |
