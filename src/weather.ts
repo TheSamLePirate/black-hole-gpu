@@ -305,7 +305,9 @@ export function weatherAt(
   let w: WeatherState;
   if (s.weather === "real") w = real ?? presetWeather("fair", s.wind);
   else if (s.weather === "random") w = randomWeather(place.body, place.lat, place.lon, days, s.wind);
-  else w = presetWeather(s.weather, s.wind);
+  // (a preset this version does not know — an older save's, a setting written by hand — flown as the fair weather: undefined, the
+  // flight's step threw at every frame and the view stood on its first image — studio-rv8's « clear », 4 Dec 2026)
+  else w = (presetWeather(s.weather, s.wind) as WeatherState | undefined) ?? presetWeather("fair", s.wind);
   // (no rain on Mars — its air too thin and cold for liquid water: its clouds ice; dust only there)
   return place.body === "mars" && w.rain > 0 ? { ...w, rain: 0 } : w;
 }

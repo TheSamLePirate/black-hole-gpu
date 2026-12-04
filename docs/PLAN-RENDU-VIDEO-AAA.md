@@ -3,7 +3,9 @@
 **Écrit le 4 décembre 2026 (15:10 UTC), à la demande de Sam. État (4 déc., 15:45 UTC) : RV0 fait (constat vu à l'écran, §3) ; RV1
 implémenté en partie (compilations et remplaçants comptés, données déplacées ; modèles, KTX2 et météo à faire ; témoins navigateur passés le 4 déc.) ;
 RV2 fait (le Studio, 4 déc. 16:00 UTC) ; RV7 fait en premier palier (● → Rendu › un enregistrement, 4 déc. 16:45 UTC, D6) ;
-RV4 fait pour le son (4 déc. 17:30 UTC) — le fichier écrit au fil de l'eau et les débits par palier restent à faire.**
+RV4 fait pour le son (4 déc. 17:30 UTC) — le fichier écrit au fil de l'eau et les débits par palier restent à faire ; RV8 premier lot
+mesuré (4 déc. 21:20 UTC : le trajet préparé ne fait pas encore gagner de temps, la qualité du film est la sienne, le film rapide
+« shaders seulement » 7,3× plus vite).**
 **Mode : normal** (décision de Sam, 4 déc. 2026). **Machine visée : ce Mac (M1 Max).**
 
 Références : [stratégie](ANALYSE-STRATEGIE-RENDU-2026-11-03.md) §7 (architecture), §8 (performance), §19 (expérience complète) ;
@@ -356,6 +358,40 @@ rechargement), la découpe début/fin à l'écran, un enregistrement passé par 
   PLAN-REGLAGES-MACHINES). Les finals promo attendaient autant ou plus leurs données que leur rendu (Terre : 1,6–1,8 s d'attente
   par image) : c'est le plus gros gain de vitesse attendu. **Estimé, non mesuré.**
 
+**Premier lot fait et mesuré le 4 déc. (21:20 UTC, ce Mac, M1 Max, e2e `studio-rv8`, données Terre de l'e2e sur disque
+`~/Documents/DEV/earth-data` : l'attente réseau n'est pas mesurée, la fabrication des cellules et des scènes l'est).** Le F-35 à 500 m
+sur Paris, 220 m/s, une prise de 10,5 s (deux virages à ±30° d'inclinaison, la tête tournée dans chacun), filmée en HD (252 images).
+- **Le trajet** : chaque image enregistrée garde la place de la vue (`renderer.viewGeo`) ; `studio/route.ts` (`trackOf`, `routeCells`)
+  en tire le trajet et la sélection de cellules de J8-A, déplacée là entière ; `prepareRoute` (`studio/readiness.ts`) fait les cellules
+  avant la première image. Chaque attente d'image est comptée par raison (`waitBy`, `summary.waitMs`).
+- **Mesuré, même prise et mêmes réglages** :
+
+  | Film de 252 images | Total | Préparation | Attente des images | Dessin | Incomplètes |
+  |---|---|---|---|---|---|
+  | Référence (sans préparation) | 266 s | — | 225,5 s | 28,5 s | 3 |
+  | Trajet préparé | 316 s | 133,4 s (forêts 112,4 s) | 152,9 s | 27,4 s | 0 |
+  | Rapide (« les shaders seulement ») | 36,5 s | — | 0 s | 30,2 s | 0 |
+
+  La préparation retire 73 s d'attente (−32 %) et toutes les files de cellules (rues 99 s, cellules 107 s), mais coûte plus qu'elle ne
+  rend : les forêts prennent 112 s à préparer pour 13–26 s d'attente évitée. **Reste la mise en résidence de la couche lointaine**
+  (« n wanted cells not resident » : 98,5 s préparé, 193 s sans), qui ne dépend pas de la fabrication des cellules. **Prochaines étapes,
+  non faites** : les forêts hors de la préparation (ou en parallèle des premières images) ; un budget de mise en résidence propre au
+  Studio (aucune cadence à tenir pendant un film) ; refaire l'A/B. La préparation reste allumée par défaut (`__bh.studio.prepRoute`,
+  levier de mesure) en attendant ; elle ne fait pas gagner de temps sur ce vol.
+- **La qualité du film est celle du rendu (D6)** — Sam, 4 déc. : le jeu joué en basse qualité (raster, sous-échantillonnage ×6, rapport
+  de pixels 0,8), le film demandé en haute (raster, ×1, 1,2). Rendu › Vidéo a « Sous-échantillonnage » (×1 … ×8) et « Ratio de pixels »
+  (1 … 2) ; le Studio tient `realtimeSubsampling` au sien pendant le film et rend celui du joueur après ; un enregistrement ne le rejoue
+  plus (`STUDIO_OWNED`). Mesuré : ×1 et 1536×864 à chacune des 207–280 lectures pendant les films, ×6 et 0,8 rendus ensuite.
+- **Le film rapide** (Sam, 4 déc. : « ne pas forcément attendre toutes les données afin de faire des rendus rapides, attendre seulement les
+  shaders ») : Rendu › Vidéo « Attendre : toutes les données | les shaders seulement (rapide) » (`wait: "shaders"`) ; chaque image
+  n'attend que les compilations, pas de trajet préparé. Mesuré : 7,3× plus vite que la référence, aucune image n'a attendu une donnée ;
+  les images ont les données telles qu'elles sont (bâtiments plus grossiers par endroits). Planche
+  `docs/progress/rendu-video/rv8-base-vs-fast.jpg` (complet | rapide, à 1, 3,5, 6,5 et 9,5 s) ; `rv8-base.jpg`, `rv8-prep.jpg`.
+- **Le regard dans les virages** (Sam, 4 déc.) : enregistré et rejoué, à < 10⁻¹³° de l'enregistrement sur les 252 images (témoin : 28°).
+- **Appris** : pendant un enregistrement, chaque appel CDP du test mettait 2 à 39 s à passer ; tout le scénario de la prise est joué
+  dans la page, sur son horloge (E2E-VOLS §7). Une tache verte (une image magenta) vue dans un film de référence : le défaut connu
+  `BAT-EMISSIF` (PROBLEMES-A-REGLER).
+
 ### RV9 — Le Studio côté joueur, TARS, les docs
 
 - Le panneau : source, palier et détails, durée et cadence, HUD, son, brouillon, puis le rendu. Pendant le rendu : image n/N,
@@ -371,6 +407,9 @@ rechargement), la découpe début/fin à l'écran, un enregistrement passé par 
   le commit (absents aujourd'hui). L'HDR10 de l'outil promo reste tel quel (D5).
 
 ### RV11 — Le gros e2e de validation, puis le retrait
+
+- **Sam, 4 déc. 2026 : les prochains tests passent aussi au-dessus de Luxembourg-ville à basse altitude, pour voir les POI**, en plus
+  des tests prévus ci-dessous.
 
 - Sur ce Mac, aux trois paliers : vol bas Chamonix (raster), Toulon au ras de la mer, Paris de nuit (cellules, lampadaires),
   F-35 en cockpit (HUD gardé, puis ôté), un combat rejoué depuis sa bande, une orbite hybride, Gargantua convergé. Pour chaque

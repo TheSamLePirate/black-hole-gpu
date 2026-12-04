@@ -200,7 +200,13 @@ export interface BhContext {
   /** the game's recordings (RV7): ● as the time bar's, their list, one filmed by Render › Video, the last video made */
   recordings: {
     toggle(): void;
-    state(): { on: boolean; seconds: number; frames: number; last: { id: string; seconds: number; frames: number } | null };
+    state(): {
+      on: boolean;
+      seconds: number;
+      frames: number;
+      /** route: its points (RV8, a point every 250 m of the view's way) */
+      last: { id: string; seconds: number; frames: number; route: number } | null;
+    };
     list(): Promise<import("./studio/recording-store").RecordingInfo[]>;
     film(o: Omit<import("./renderdialog").VideoJob, "shot">): string | null;
     lastVideo(): import("./renderdialog").VideoDone | null;
@@ -308,6 +314,8 @@ export function installBh(c: BhContext) {
     wallS: Math.round(r.wallS * 10) / 10,
     sound: r.sound,
     soundError: r.soundError,
+    prep: r.prep,
+    quality: r.quality,
     kept: [...r.kept.keys()],
     summary: studioSummary(r.log),
     log: r.log,
@@ -1131,6 +1139,11 @@ export function installBh(c: BhContext) {
           return last ? { running: false, ...studioReport(last) } : null;
         },
         stop: () => c.studio.stop(),
+        /** a measuring lever (RV8): false — a film's route not prepared before its first frame (the baseline); default true */
+        prepRoute: (on = true) => {
+          c.studio.prepRoute = on;
+          return on;
+        },
         videoPart: (offset: number, length = 4 << 20) =>
           studioBytes ? b64(studioBytes.subarray(offset, Math.min(studioBytes.length, offset + length))) : "",
         /** The sound's sync witness (RV4): a 3 s film of 320×180 at 24 i/s through the Studio's writer — black, white at frames 24 and

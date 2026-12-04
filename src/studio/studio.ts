@@ -44,8 +44,15 @@ export interface StudioJob {
   frames?: number;
   /** the shutter, a share of the frame's step (0.5: 180°) */
   shutter?: number;
-  /** the image rendered at the film's size × ratio, brought down to it (1: as is) */
+  /** the image rendered at the film's size × ratio, brought down to it (1: as is; 1 … 4) */
   ratio?: number;
+  /** the film's sub-sampling (1, the default: every pixel traced each frame): the game's `realtimeSubsampling` held at it while the
+   *  film renders and set back after — a recording never brings its own (rec-session.ts STUDIO_OWNED); PLAN-RENDU-VIDEO-AAA D6 */
+  subsampling?: Exclude<Settings["realtimeSubsampling"], "auto">;
+  /** what a frame waits for (Sam, 4 Dec 2026: « ne pas forcément attendre toutes les données afin de faire des rendus rapides ») —
+   *  "all" (the default): the world's data (readiness: tiles, cells, scenes) and the compiles; "shaders": the compiles alone, the data
+   *  as they stand (the route not prepared either) — a quick film, its frames maybe with coarser tiles or a scene still coming */
+  wait?: "all" | "shaders";
   /** the HUD laid over: "cockpit" (default: in the cockpit's view only), "all", "off" */
   hud?: "cockpit" | "all" | "off";
   /** a frame's wait for its data and compiles, at most [s] (default 30): past it, the frame taken as it is and told */
@@ -60,6 +67,9 @@ export interface StudioJob {
   /** a recording filmed (RV7): its length [s] (the frames: its length × fps unless given) and its state set at a time [s] — in place
    *  of the flight stepped from now */
   source?: { seconds: number; apply(t: number): void; sound?: TimedCall[] | null };
+  /** RV8: the world's data along the film's route made before its first frame (readiness.ts prepareRoute) — its progress told, stopped
+   *  with the film; run while `Studio.prepRoute` is on */
+  prepare?: (tell: (what: string) => void, signal: AbortSignal) => Promise<StudioPrep>;
   /** the game's sound in the film (RV4, default true): a recording's, else the one taped as the film is stepped; MP4 only */
   sound?: boolean;
 }
@@ -74,6 +84,14 @@ export interface StudioSound {
   codec: string;
   bitrate: number;
   renderMs: number;
+}
+
+/** RV8: the route prepared before a film's first frame — its points, and per kind of cell the ones wanted, made (or found made),
+ *  failed and the time [ms]; the whole time [ms]. */
+export interface StudioPrep {
+  route: number;
+  ms: number;
+  cells: Record<string, { wanted: number; made: number; failed: number; ms: number }>;
 }
 
 /** A film's progress: the frames done, of how many, the time spent and left [s], what the frame under way waits for. */
@@ -97,6 +115,8 @@ export interface StudioFrame {
   /** waited for [ms], and on what (the readiness's and completeness's reasons, each once) */
   waitMs: number;
   waits: string[];
+  /** the wait by reason [ms] (RV8): each held frame's time counted under every reason the frame was waiting on then */
+  waitBy: Record<string, number>;
   /** taken at the cap with these still missing */
   incomplete: string[];
   /** stand-ins drawn in its image (a kernel's variant missing) */
@@ -124,6 +144,10 @@ export interface StudioResult {
   stopped: boolean;
   error: string | null;
   wallS: number;
+  /** the route prepared before its first frame (RV8), null when none was */
+  prep: StudioPrep | null;
+  /** the quality it was rendered at (D6): its sub-sampling and ratio, what its frames waited for */
+  quality: { subsampling: number; ratio: number; wait: "all" | "shaders" };
   /** its sound, null when none (why: `soundError`) */
   sound: StudioSound | null;
   soundError: string | null;
@@ -133,8 +157,14 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 /** the sound engine run before the film's first instant, then cut [s] (its gains settled: no fade-in the game never had) */
 const SOUND_PREROLL_S = 1;
 
+/** a reason without its numbers (« tiles 12 + orthophotos 3 pending » → « tiles n + orthophotos n pending »): one key a kind */
+const reasonKey = (w: string) => w.replace(/\d+(\.\d+)?/g, "n");
+
 export class Studio {
-  private run: { stop: boolean; i: number; n: number; started: number } | null = null;
+  private run: { stop: boolean; i: number; n: number; started: number; abort: AbortController } | null = null;
+  /** RV8: a film's route prepared before its first frame when it has one (a lever: off, the frames wait for what they need as they
+   *  come — the baseline) */
+  prepRoute = true;
   /** the last film's report, whoever asked it (its frames' log: __bh.studio.state() reads it) */
   last: StudioResult | null = null;
   /** a measuring lever: each frame's log keeps what the scene drew of the others (deps.scene) */
@@ -161,25 +191,34 @@ export class Studio {
     return r ? { frame: r.i, frames: r.n, elapsedS: (performance.now() - r.started) / 1000, waiting: this.waitingNow } : null;
   }
   stop() {
-    if (this.run) this.run.stop = true;
+    if (!this.run) return;
+    this.run.stop = true;
+    this.run.abort.abort();
   }
 
   /** The frame just stepped drawn, then held until its data and compiles are in (capped): what it waited for. */
-  private async settle(before: number, capMs: number, f: StudioFrame) {
+  /** `data`: the world's data waited for too (readiness), else the compiles alone */
+  private async settle(before: number, capMs: number, f: StudioFrame, data = true) {
     const r = this.d.renderer;
     const t0 = performance.now();
     await this.drawn(before, capMs);
     f.drawMs = performance.now() - t0;
     const why = new Set<string>();
+    // (the time since the last look counted under each reason seen then)
+    let was: string[] = [];
+    let looked = performance.now();
     for (;;) {
-      const ready = await this.d.readiness();
+      const ready = data ? await this.d.readiness() : { ready: true, why: [] as string[] };
       const done = r.frameCompleteness();
+      const now = performance.now();
+      for (const k of was) f.waitBy[k] = (f.waitBy[k] ?? 0) + (now - looked);
+      looked = now;
       if (ready.ready && done.complete) {
         f.standIns = done.standIns;
         break;
       }
-      for (const w of ready.why) why.add(w.replace(/\d+/g, "n"));
-      for (const c of done.compiling) why.add(`compile ${c.replace(/\d+ queued/, "n queued")}`);
+      was = [...ready.why.map(reasonKey), ...done.compiling.map((c) => `compile ${reasonKey(c)}`)];
+      for (const w of was) why.add(w);
       if (performance.now() - t0 > capMs) {
         f.incomplete = [...ready.why, ...done.compiling.map((c) => `compile ${c}`)];
         f.standIns = done.standIns;
@@ -262,7 +301,7 @@ export class Studio {
     const ratio = Math.min(4, Math.max(1, o.ratio ?? 1));
     const hud = o.hud ?? "cockpit";
     const capMs = (o.waitCapS ?? 30) * 1000;
-    const run = { stop: false, i: 0, n, started: performance.now() };
+    const run = { stop: false, i: 0, n, started: performance.now(), abort: new AbortController() };
     this.run = run;
     const res: StudioResult = {
       frames: 0,
@@ -279,6 +318,8 @@ export class Studio {
       stopped: false,
       error: null,
       wallS: 0,
+      prep: null,
+      quality: { subsampling: o.subsampling ?? 1, ratio, wait: o.wait ?? "all" },
       sound: null,
       soundError: null,
     };
@@ -288,6 +329,10 @@ export class Studio {
     // (the sky chart's words are the interface's: not in the film)
     const words = r.exportWords;
     r.exportWords = null;
+    // (D6: the film's sub-sampling, not the game's as it is played — the player's set back after)
+    const S = this.d.settings();
+    const playedSub = S.realtimeSubsampling;
+    S.realtimeSubsampling = res.quality.subsampling as Settings["realtimeSubsampling"];
     try {
       if (o.encode !== false) {
         const cfg = await VideoWriter.supported(width, height, fps, o.format ?? "mp4");
@@ -296,6 +341,11 @@ export class Studio {
         res.format = writer.format;
       }
       this.d.frame({ width, height, ratio });
+      // (RV8: the route's data made before the first frame — the frames then wait only for what the route could not tell)
+      if (o.prepare && this.prepRoute && res.quality.wait === "all") {
+        this.tell("route");
+        res.prep = await o.prepare((what) => this.tell(what), run.abort.signal);
+      }
       // (the sound taped as the film is stepped — a recording brings its own)
       this.d.clock.start({ fps, shutter: o.shutter ?? 0.5, audio: withSound && !o.source });
       // (the canvas at its new size: one frame drawn over the scene as it stands before the first step)
@@ -304,10 +354,10 @@ export class Studio {
         run.i = i;
         this.tell();
         const t0 = performance.now();
-        const f: StudioFrame = { i, ms: 0, drawMs: 0, held: 0, waitMs: 0, waits: [], incomplete: [], standIns: [] };
+        const f: StudioFrame = { i, ms: 0, drawMs: 0, held: 0, waitMs: 0, waits: [], waitBy: {}, incomplete: [], standIns: [] };
         const src = o.source;
         const { before } = this.d.clock.frame(src ? { apply: () => src.apply(i / fps) } : {});
-        await this.settle(before, capMs, f);
+        await this.settle(before, capMs, f, res.quality.wait === "all");
         f.at = this.d.sample?.() ?? null;
         if (this.trace) f.scene = this.d.scene?.();
         const img = await this.compose({ width, height, hud });
@@ -332,6 +382,7 @@ export class Studio {
     } finally {
       writer?.close();
       r.exportWords = words;
+      S.realtimeSubsampling = playedSub;
       this.d.clock.stop();
       this.d.frame(null);
       document.body.classList.remove("studio-nohud");
@@ -353,6 +404,9 @@ export function studioSummary(log: readonly StudioFrame[]) {
   const ms = log.map((f) => f.ms);
   const waits = new Map<string, number>();
   for (const f of log) for (const w of f.waits) waits.set(w, (waits.get(w) ?? 0) + 1);
+  // (RV8: the film's wait by reason [ms], a frame's held time under each reason it waited on then)
+  const waitMs: Record<string, number> = {};
+  for (const f of log) for (const [k, ms] of Object.entries(f.waitBy ?? {})) waitMs[k] = Math.round((waitMs[k] ?? 0) + ms);
   return {
     frames: log.length,
     median: Math.round(q(ms, 0.5)),
@@ -363,5 +417,6 @@ export function studioSummary(log: readonly StudioFrame[]) {
     incomplete: log.filter((f) => f.incomplete.length > 0).length,
     standIns: log.filter((f) => f.standIns.length > 0).length,
     waits: Object.fromEntries(waits),
+    waitMs,
   };
 }

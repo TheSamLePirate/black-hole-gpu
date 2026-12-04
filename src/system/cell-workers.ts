@@ -249,42 +249,30 @@ export function forestPool(): CellPool {
 
 /** an offline zone's cells (PLAN-J8 J8-6, pwa-zones.ts): prepared by a worker of their own — the download runs behind the game —,
  *  dropped from the prepared cache (the game's pool told: a cell dropped is prepared again when next wanted) */
+/** how a preparation runs: its progress told, stopped by `signal` (those made kept), on `workers` workers of its own (default one: a
+ *  zone's download runs behind the game; a film's route before its first frame — RV8 — takes more) */
+export type PrepareOpts = { progress?: (done: number, total: number) => void; signal?: AbortSignal; workers?: number };
+const prepareWith = async (
+  tiles: { x: number; y: number }[],
+  kind: "building" | "street" | "mesh" | "forest",
+  store: CellStore,
+  o: PrepareOpts = {},
+): Promise<ZoneCells> => {
+  const w = new CellWorkers(Math.max(1, o.workers ?? 1), "cell-worker.js", kind);
+  try {
+    return await prepareZoneCells(tiles, w, store, { progress: o.progress, signal: o.signal });
+  } finally {
+    w.dispose();
+  }
+};
 export const zoneCellsIO = {
-  async prepare(tiles: { x: number; y: number }[]): Promise<ZoneCells> {
-    const w = new CellWorkers(1);
-    try {
-      return await prepareZoneCells(tiles, w, cellStore);
-    } finally {
-      w.dispose();
-    }
-  },
-  /** its street cells (J8-L): a street worker of their own */
-  async prepareStreets(tiles: { x: number; y: number }[]): Promise<ZoneCells> {
-    const w = new CellWorkers(1, "cell-worker.js", "street");
-    try {
-      return await prepareZoneCells(tiles, w, streetStore);
-    } finally {
-      w.dispose();
-    }
-  },
-  /** its mesh cells (J8-8): a mesh worker of their own */
-  async prepareMeshes(tiles: { x: number; y: number }[]): Promise<ZoneCells> {
-    const w = new CellWorkers(1, "cell-worker.js", "mesh");
-    try {
-      return await prepareZoneCells(tiles, w, meshStore);
-    } finally {
-      w.dispose();
-    }
-  },
-  /** its forest cells (J8-8b): a forest worker of their own */
-  async prepareForests(tiles: { x: number; y: number }[]): Promise<ZoneCells> {
-    const w = new CellWorkers(1, "cell-worker.js", "forest");
-    try {
-      return await prepareZoneCells(tiles, w, forestStore);
-    } finally {
-      w.dispose();
-    }
-  },
+  prepare: (tiles: { x: number; y: number }[], o?: PrepareOpts): Promise<ZoneCells> => prepareWith(tiles, "building", cellStore, o),
+  /** its street cells (J8-L): street workers of their own */
+  prepareStreets: (tiles: { x: number; y: number }[], o?: PrepareOpts): Promise<ZoneCells> => prepareWith(tiles, "street", streetStore, o),
+  /** its mesh cells (J8-8): mesh workers of their own */
+  prepareMeshes: (tiles: { x: number; y: number }[], o?: PrepareOpts): Promise<ZoneCells> => prepareWith(tiles, "mesh", meshStore, o),
+  /** its forest cells (J8-8b): forest workers of their own */
+  prepareForests: (tiles: { x: number; y: number }[], o?: PrepareOpts): Promise<ZoneCells> => prepareWith(tiles, "forest", forestStore, o),
   async dropForests(tiles: { x: number; y: number }[]): Promise<void> {
     try {
       const c = await caches.open(FOREST_CACHE);

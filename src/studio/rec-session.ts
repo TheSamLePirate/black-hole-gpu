@@ -23,6 +23,7 @@ import type { Simulation } from "../sim";
 import { type Changes, ChangesReader, ChangesWriter } from "./changes";
 import { type Recording, Recorder, RecordingCursor, settingsBetween } from "./recording";
 import { recordingStore } from "./recording-store";
+import { trackOf } from "./route";
 import { treeBetween } from "./tree-between";
 
 /** What the renderer drew of the flight, a frame. */
@@ -125,6 +126,7 @@ const PLACE_KEYS: readonly string[] = [...new Set<string>([...POSE_KEYS, ...VIEW
 /** The settings the Studio owns while it films (the image's size and quality, the interface drawn in the scene): never the recording's. */
 const STUDIO_OWNED = new Set<string>([
   "pixelRatio",
+  "realtimeSubsampling",
   "dynamicResolution",
   "fpsCap",
   "hdr",
@@ -476,6 +478,8 @@ export class RecSession {
     return {
       seconds: t1 - t0,
       apply,
+      /** its route (RV8): the view's places from t0 to t1, a point every 250 m — none in a recording made before them */
+      track: trackOf(rec.frames.filter((f) => f.t >= t0 - 0.5 && f.t <= t1 + 0.5).map((f) => f.r.geo)),
       /** its sound for the film (RV4): the calls of [t0, t1], at their frames' times less t0 */
       sound: rec.sound ? recordingCalls(rec.sound, (f) => rec.frames[Math.min(f, last)]!.t, t0, t1) : null,
       /** its craft flown (the settings of its first frame), waited for (capped): why not, or null */

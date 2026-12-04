@@ -43,7 +43,11 @@ export function trackOf(places: readonly (LatLon | null | undefined)[], stepM = 
  * street cells within the lamps' (z 15, the track sampled every 2 km), the mesh cells within MESH_NEAR_M in the BD TOPO's box and the
  * forest cells within FOREST_NEAR_M (zone-cells.ts cellsAlong: the zones' own selection).
  */
-export function routeCells(points: readonly (readonly [number, number, number?])[]): {
+export function routeCells(
+  points: readonly (readonly [number, number, number?])[],
+  /** the far layer's reach [m] (default its own, ZONE_FAR_REACH_M) */
+  farReach: number = ZONE_FAR_REACH_M,
+): {
   far: Tile[];
   street: Tile[];
   mesh: Tile[];
@@ -67,7 +71,7 @@ export function routeCells(points: readonly (readonly [number, number, number?])
     return [...seen.values()];
   };
   return {
-    far: within(ZONE_FAR_REACH_M),
+    far: within(farReach),
     street: within(ZONE_STREET_REACH_M),
     mesh: cellsAlong(pts, MESH_NEAR_M).filter((t) => inBdtopoBox(t.x, t.y)),
     forest: cellsAlong(pts, FOREST_NEAR_M),

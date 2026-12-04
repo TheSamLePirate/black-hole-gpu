@@ -219,6 +219,18 @@ export default {
   "After the video, the scene returns to where it was (else it goes on from the video's end)":
     "Après la vidéo, la scène revient où elle était (sinon elle reprend à la fin de la vidéo)",
   "Return to the start afterwards": "Revenir au début ensuite",
+  "Sub-sampling": "Sous-échantillonnage",
+  "The film's own: one pixel in so many traced each frame (1: every one) — whatever the game's quality while it was flown":
+    "Celui du film : un pixel sur tant tracé à chaque image (1 : tous) — quelle qu'ait été la qualité du jeu pendant le vol",
+  "Wait for": "Attendre",
+  "Each frame waits for the world's data (tiles, buildings, forests) and the shaders: complete frames. Or for the shaders alone: a quick film, its frames with the data as they stand":
+    "Chaque image attend les données du monde (tuiles, bâtiments, forêts) et les shaders : des images complètes. Ou les shaders seulement : un film rapide, ses images avec les données telles qu'elles sont",
+  "All the data": "Toutes les données",
+  "The recording is filmed again as you saw it — the views, the craft, the others, the HUD — at the quality chosen, quickly: each frame with the world's data as they stand.":
+    "L'enregistrement est filmé à nouveau tel que vous l'avez vu — les vues, l'appareil, les autres, le HUD — à la qualité choisie, vite : chaque image avec les données du monde telles qu'elles sont.",
+  "The shaders only (quick)": "Les shaders seulement (rapide)",
+  "Each frame drawn this much larger, then brought down to the film's size (1.2: 44 % more pixels, finer edges)":
+    "Chaque image dessinée d'autant plus grande, puis ramenée à la taille du film (1,2 : 44 % de pixels en plus, des bords plus fins)",
   "The game's sound": "Le son du jeu",
   "The engines, the wind and the game's events, as heard in the game — without the interface's beeps, the voices and the music (MP4)":
     "Les moteurs, le vent et les événements du jeu, tels qu'entendus en jeu — sans les bips de l'interface, les voix ni la musique (MP4)",

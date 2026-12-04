@@ -3,6 +3,7 @@ import type { OfflineOptions, OfflineStatus, Renderer } from "./renderer";
 import type { Settings } from "./settings";
 import type { Simulation } from "./sim";
 import type { RecordingInfo } from "./studio/recording-store";
+import { prepareRoute } from "./studio/readiness";
 import type { Studio, StudioSound } from "./studio/studio";
 import type { Take, TakeState } from "./take";
 import { fmtFactor, fmtWarp, realTimeSpeed, warpLadder } from "./clock";
@@ -136,7 +137,9 @@ interface DialogDeps {
       id: string,
       from: number,
       to?: number,
-    ): Promise<{ seconds: number; apply(t: number): void; begin(): Promise<string | null>; end(): void } | string>;
+    ): Promise<
+      { seconds: number; apply(t: number): void; begin(): Promise<string | null>; end(): void; track?: [number, number][] } | string
+    >;
   };
 }
 
@@ -157,6 +160,14 @@ export interface VideoJob {
   restore?: boolean;
   /** the game's sound in the film (default true): the engines, the wind, the game's events — no beeps, voices, music (RV4; MP4 only) */
   sound?: boolean;
+  /** the Studio's films (a recording, the scene from now): their own sub-sampling (1: every pixel traced each frame, the default) —
+   *  the game's own (realtimeSubsampling) set back after; PLAN-RENDU-VIDEO-AAA D6 */
+  subsampling?: 1 | 2 | 3 | 4 | 6 | 8;
+  /** the Studio's films: each frame drawn at the film's size × this (1 … 2, default 1), brought down to it */
+  ratio?: number;
+  /** the Studio's films: what each frame waits for — "all" (the default: the world's data and the shaders) or "shaders" (a quick
+   *  film: the compiles alone, the data as they stand, the route not prepared) */
+  wait?: "all" | "shaders";
   /** a recording's (shot "recording"): its id, from and to [s] of it */
   recording?: string;
   from?: number;
@@ -255,6 +266,11 @@ function mountPanel(): HTMLElement {
             ${L(t("Shutter"), '<select id="v-shutter"></select>', t("Motion blur of the flow: exposure as a fraction of the frame interval"))}
           </div>
           ${L(t("Format"), '<select id="v-format"></select>', t("MP4 (H.264) plays everywhere; WebM (VP9) is open — the other one when this browser cannot encode it"))}
+          <div class="pair">
+            ${L(t("Sub-sampling"), '<select id="v-sub" data-testid="video-sub"></select>', t("The film's own: one pixel in so many traced each frame (1: every one) — whatever the game's quality while it was flown"))}
+            ${L(t("Pixel ratio"), '<input id="v-ratio" type="number" min="1" max="2" step="0.1" value="1" data-testid="video-ratio" />', t("Each frame drawn this much larger, then brought down to the film's size (1.2: 44 % more pixels, finer edges)"))}
+          </div>
+          ${L(t("Wait for"), '<select id="v-wait" data-testid="video-wait"></select>', t("Each frame waits for the world's data (tiles, buildings, forests) and the shaders: complete frames. Or for the shaders alone: a quick film, its frames with the data as they stand"))}
           <label class="check" title="${esc(t("The engines, the wind and the game's events, as heard in the game — without the interface's beeps, the voices and the music (MP4)"))}"><input id="v-sound" type="checkbox" checked data-testid="video-sound" /> ${esc(t("The game's sound"))}</label>
           <label class="check" title="${esc(t("After the video, the scene returns to where it was (else it goes on from the video's end)"))}"><input id="v-restore" type="checkbox" checked /> ${esc(t("Return to the start afterwards"))}</label>
           <div id="v-note" class="note"></div>
@@ -303,6 +319,9 @@ export function setupRenderDialog(d: DialogDeps) {
   const vFps = $<HTMLSelectElement>("v-fps");
   const vRate = $<HTMLSelectElement>("v-rate");
   const vRestore = $<HTMLInputElement>("v-restore");
+  const vSub = $<HTMLSelectElement>("v-sub");
+  const vRatio = $<HTMLInputElement>("v-ratio");
+  const vWait = $<HTMLSelectElement>("v-wait");
   const vSound = $<HTMLInputElement>("v-sound");
   const vNote = $<HTMLElement>("v-note");
   const vShutter = $<HTMLSelectElement>("v-shutter");
@@ -360,6 +379,8 @@ export function setupRenderDialog(d: DialogDeps) {
   fill(presetSel, Object.keys(PRESETS), "Custom");
   fill(vFps, ["24", "30", "60"], "24");
   fill(vShutter, Object.keys(SHUTTERS), "180° (half a frame)");
+  vSub.innerHTML = ["1", "2", "3", "4", "6", "8"].map((x) => `<option value="${x}">×${x}</option>`).join("");
+  vWait.innerHTML = `<option value="all">${esc(t("All the data"))}</option><option value="shaders">${esc(t("The shaders only (quick)"))}</option>`;
   vFormat.innerHTML = `<option value="mp4">${t("MP4 · H.264")}</option><option value="webm">${t("WebM · VP9")}</option>`;
 
   presetSel.onchange = () => {
@@ -551,9 +572,13 @@ export function setupRenderDialog(d: DialogDeps) {
     vDraft.disabled = vStart.disabled = !!video;
     vStop.disabled = !video;
     vNote.textContent = rec
-      ? t(
-          "The recording is filmed again as you saw it — the views, the craft, the others, the HUD — at the quality chosen, every frame complete.",
-        )
+      ? vWait.value === "shaders"
+        ? t(
+            "The recording is filmed again as you saw it — the views, the craft, the others, the HUD — at the quality chosen, quickly: each frame with the world's data as they stand.",
+          )
+        : t(
+            "The recording is filmed again as you saw it — the views, the craft, the others, the HUD — at the quality chosen, every frame complete.",
+          )
       : take
         ? t("The take replays what you did live — camera, ship, time — at the video's frame rate.")
         : vSource.value === "live"
@@ -565,6 +590,7 @@ export function setupRenderDialog(d: DialogDeps) {
               : "";
   };
   vSource.onchange = syncShot;
+  vWait.onchange = syncShot;
   vRate.onchange = syncShot;
   videoBox.addEventListener("toggle", () => videoBox.open && void refreshRecordings());
   vFrom.onchange = vTo.onchange = syncShot;
@@ -604,6 +630,9 @@ export function setupRenderDialog(d: DialogDeps) {
     format: vFormat.value as VideoFormat,
     restore: vRestore.checked,
     sound: vSound.checked,
+    subsampling: Number(vSub.value) as VideoJob["subsampling"],
+    ratio: Math.min(2, Math.max(1, Number(vRatio.value) || 1)),
+    wait: vWait.value === "shaders" ? "shaders" : "all",
     ...(vSource.value === "recording" ? { recording: vRec.value, from: Number(vFrom.value) || 0, to: Number(vTo.value) || undefined } : {}),
   });
   vStart.onclick = () => {
@@ -721,8 +750,14 @@ export function setupRenderDialog(d: DialogDeps) {
             frames: n,
             shutter: draft ? 0 : shutter,
             waitCapS: draft ? 3 : 30,
+            // (D6: the film's quality, the render's — not the game's as it was flown)
+            subsampling: job.subsampling,
+            ratio: draft ? 1 : job.ratio,
+            wait: job.wait,
             format: job.format,
             source: recSrc,
+            // (RV8: its route's cells made before the first frame)
+            prepare: recSrc.track?.length ? (tell, signal) => prepareRoute(recSrc.track!, tell, signal) : undefined,
             sound: job.sound !== false,
             onFrame: (i, total, f) => {
               label(i + 1 < total ? i + 1 : i);
@@ -778,6 +813,10 @@ export function setupRenderDialog(d: DialogDeps) {
             frames: n,
             shutter: draft ? 0 : shutter,
             waitCapS: draft ? 3 : 30,
+            // (D6: the film's quality, the render's — not the game's as it was flown)
+            subsampling: job.subsampling,
+            ratio: draft ? 1 : job.ratio,
+            wait: job.wait,
             format: job.format,
             sound: job.sound !== false,
             onFrame: (i, total, f) => {

@@ -346,6 +346,7 @@ import { advanceFrameClock, frameNow } from "./frameclock";
 import { FilmClock } from "./studio/film-clock";
 import { worldReadiness } from "./studio/readiness";
 import { type RecInfo, type RecRender, RecSession } from "./studio/rec-session";
+import { trackOf } from "./studio/route";
 import type { Recording } from "./studio/recording";
 import { recordingStore } from "./studio/recording-store";
 import { Studio } from "./studio/studio";
@@ -9474,7 +9475,13 @@ async function main() {
         seconds: recs.recorder.seconds,
         frames: recs.recorder.count,
         last: recs.last
-          ? { id: recs.last.id, seconds: recs.last.seconds, frames: recs.last.frames.length, soundCalls: recs.last.sound?.length ?? 0 }
+          ? {
+              id: recs.last.id,
+              seconds: recs.last.seconds,
+              frames: recs.last.frames.length,
+              soundCalls: recs.last.sound?.length ?? 0,
+              route: trackOf(recs.last.frames.map((f) => f.r.geo)).length,
+            }
           : null,
       }),
       list: () => recordingStore.list(),

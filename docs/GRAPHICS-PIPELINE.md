@@ -105,7 +105,20 @@ météo** (`renderer.weatherClocks()` : dérive des nuages, mouillure du sol, ho
 `renderer.wxHeld` : `weatherParams` écrit la dérive et la mouillure tenues au lieu de les avancer avec l'heure de la scène (le bloc
 météo du traceur, mêmes 24 paramètres). Les champs sont réécrits juste avant `renderer.frame` (`RecSession.reapply`), et la session
 réseau est mise de côté pendant un film (elle remettait la scène à l'heure de la salle toutes les 5 s : nuages qui sautent, avion de
-la salle à des milliers de km sur ces images). Aucune passe ni ressource ajoutée.
+la salle à des milliers de km sur ces images). Aucune passe ni ressource ajoutée. Le HUD (calque 2D, hors GPU) lit, pendant un film,
+l'aide de piste et le futur enregistrés (`RecSession.hudView`), interpolés entre deux images.
+**Le trajet préparé (RV8, 4 déc.)** — étape de chargement d'un film, avant sa première image : chaque image enregistrée garde la place
+de la vue (`renderer.viewGeo`, l'œil de la couche lointaine) ; `studio/route.ts` en tire le trajet et la sélection de cellules commune
+à `flightReady({ track })` ; `prepareRoute` (`studio/readiness.ts`) fait les cellules bâtiments (couche lointaine, à 12 km du trajet),
+puis rues, maillages et forêts, sur des workers à elles, dans les caches que lisent les pools du jeu. Aucune passe ni ressource GPU ;
+le temps de chaque attente d'image compté par raison (`waitBy`). Mesures : e2e `studio-rv8` (référence `RV8_PREP=0`, puis préparé).
+**La qualité du film (D6, 4 déc.)** — profil de rendu du Studio : pendant un film, `realtimeSubsampling` est celui du film (Rendu ›
+Vidéo « Sous-échantillonnage », ×1 par défaut : le bloc du traceur à 1, tous les pixels tracés à chaque image), remis à celui du
+joueur ensuite ; la cible de rendu = taille du film × « Ratio de pixels » (1 … 2), ramenée à la taille du film à la composition.
+Un enregistrement ne rejoue jamais ces réglages (`STUDIO_OWNED`) : un vol joué à ×6 et 0,8 se filme à ×1 et 1,2 (e2e `studio-rv8`).
+Ce qui bloque une image du film (Rendu › Vidéo « Attendre ») : « Toutes les données » (défaut) — `readiness` (tuiles, cellules, scènes)
+et les compilations (`frameCompleteness`), le trajet préparé d'abord ; « Les shaders seulement (rapide) » — les compilations seules,
+les données telles qu'elles sont, pas de trajet préparé (e2e `studio-rv8`, `RV8_WAIT=shaders`).
 **Le son des films (RV4, 4 déc.)** : hors GPU. Les appels au moteur sonore gardés avec chaque image (enregistrement) ou chaque pas
 (film à partir de maintenant), rejoués après les images sur un `OfflineAudioContext`, encodés AAC par `AudioEncoder` et écrits comme
 seconde piste du MP4 (`src/video.ts`). Le rendu du son se fait après la dernière image : il n'ajoute rien au temps par image.
@@ -1889,7 +1902,7 @@ Paris jusqu'à `earthSettled` » chronométré par étape.
 
 <!-- pipeline-inventory:begin (bun scripts/pipeline-inventory.ts --write) -->
 
-_Généré le 2026-12-04T20:22:30Z sur `e9c1d3ac` (arbre de travail). Ne pas éditer à la main : relancer l'outil._
+_Généré le 2026-12-04T21:22:36Z sur `f6058af9` (arbre de travail). Ne pas éditer à la main : relancer l'outil._
 
 **136 sites de création de pipeline** (92 rendu, 44 calcul, dont 71 asynchrones) et 48 `createShaderModule` dans 34 fichiers ; **49 programmes WGSL** (17 fichiers .wgsl, 32 chaînes dans le TypeScript) ; **67 libellés de passes** du profileur GPU (+ 11 sites à libellé dynamique).
 

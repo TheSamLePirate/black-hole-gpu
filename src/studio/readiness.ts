@@ -6,7 +6,8 @@
 
 import type { Renderer } from "../renderer";
 import type { ZoneRecord } from "../pwa/rules";
-import { cellPool, forestPoolMade, meshPoolMade, streetPoolMade } from "../system/cell-workers";
+import { cellPool, forestPoolMade, meshPoolMade, streetPoolMade, zoneCellsIO } from "../system/cell-workers";
+import type { StudioPrep } from "./studio";
 import { FOREST_CACHE } from "../system/forest-cells";
 import { CELL_CACHE } from "../system/cell-pool";
 import { STREET_CACHE } from "../system/street-cells";
@@ -18,6 +19,61 @@ import { routeCells } from "./route";
 /** PLAN-J8 J8-A (c), Sam's decision of 17 Nov 2026: the far layer's cells refused for its budget no nearer than this [m] do not hold
  *  the readiness — counted apart in its notes (none refused nearer over Paris's track: 17.9 km at the nearest, j8-far-track) */
 export const FAR_BUDGET_NEAR_M = 12_000;
+
+/**
+ * PLAN-RENDU-VIDEO-AAA RV8 — a film's route made before its first frame: the cells its frames will wait for (routeCells — the selection
+ * the readiness checks along a track), prepared into the caches the game's pools read — the building cells first (the forests' and
+ * meshes' read their headers), then the streets', meshes' and forests' together, on workers of their own (the film is not played: the
+ * machine is its). The far layer's within FAR_BUDGET_NEAR_M only: past it its budget refuses them and they do not hold a frame (Sam,
+ * 17 Nov 2026). Those already made are found in the caches. `tell` says how far; `signal` stops it (those made kept).
+ */
+export async function prepareRoute(
+  points: readonly (readonly [number, number])[],
+  tell: (what: string) => void,
+  signal: AbortSignal,
+): Promise<StudioPrep> {
+  const t0 = performance.now();
+  const want = routeCells(points, FAR_BUDGET_NEAR_M);
+  const cores = navigator.hardwareConcurrency ?? 4;
+  const cells: StudioPrep["cells"] = {};
+  const one = async (
+    name: string,
+    tiles: { x: number; y: number }[],
+    run: typeof zoneCellsIO.prepare,
+    workers: number,
+    shown: Record<string, string>,
+  ) => {
+    const t = performance.now();
+    shown[name] = `0/${tiles.length}`;
+    const say = () =>
+      tell(
+        `route: ${Object.entries(shown)
+          .map(([k, v]) => `${k} ${v}`)
+          .join(", ")}`,
+      );
+    say();
+    const r = await run(tiles, {
+      workers,
+      signal,
+      progress: (done, total) => {
+        shown[name] = `${done}/${total}`;
+        say();
+      },
+    });
+    cells[name] = { wanted: tiles.length, made: r.count, failed: r.failed, ms: Math.round(performance.now() - t) };
+  };
+  if (!signal.aborted) await one("buildings", want.far, zoneCellsIO.prepare, Math.max(2, Math.min(6, cores - 4)), {});
+  if (!signal.aborted) {
+    const shown: Record<string, string> = {};
+    const w = Math.max(1, Math.min(2, Math.floor((cores - 4) / 3)));
+    await Promise.all([
+      one("streets", want.street, zoneCellsIO.prepareStreets, w, shown),
+      one("meshes", want.mesh, zoneCellsIO.prepareMeshes, w, shown),
+      one("forests", want.forest, zoneCellsIO.prepareForests, w, shown),
+    ]);
+  }
+  return { route: points.length, ms: Math.round(performance.now() - t0), cells };
+}
 
 export interface ReadinessDeps {
   renderer: Renderer;

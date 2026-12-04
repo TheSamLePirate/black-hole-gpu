@@ -112,14 +112,23 @@ __bh.film.stop();                           // the page's own time again
 **The player's Studio** ([PLAN-RENDU-VIDEO-AAA](PLAN-RENDU-VIDEO-AAA.md) RV2, 4 Dec 2026; `src/studio/studio.ts`) — a film of the scene from now, everything on screen but the interface, each frame complete:
 
 ```js
-__bh.studio.start({ width: 1920, height: 1080, fps: 24, frames: 240, shutter: 0.5, ratio: 1, hud: "cockpit", waitCapS: 30, keep: [0], sound: true }); // false: one is rendering
+__bh.studio.start({ width: 1920, height: 1080, fps: 24, frames: 240, shutter: 0.5, ratio: 1, subsampling: 1, hud: "cockpit", waitCapS: 30, keep: [0], sound: true }); // false: one is rendering
+                              //   subsampling (D6): the film's own (1 … 8, default 1 — every pixel traced), the game's realtimeSubsampling
+                              //   held at it while the film renders, set back after; a recording never brings its own; ratio 1 … 4;
+                              //   wait: "all" (default: each frame waits for the world's data — readiness — and the compiles) | "shaders"
+                              //   (a quick film: the compiles alone, the data as they stand, the route not prepared)
 __bh.studio.state();          // running: { running, frame, frames, elapsedS }; done: { running: false, frames, width, height, render, shown, format, bytes,
                               //   stopped, error, wallS, sound: { seconds, peakDb, rmsDb, calls, firstUs, codec, bitrate, renderMs } | null, soundError,
                               //   kept, summary: { median, p95, max, waited, held, incomplete, standIns, waits }, log: [per frame:
                               //   { i, ms, drawMs, held, waitMs, waits, incomplete, standIns, at }] } — the last film's, ours or the render dialog's;
                               //   `at`: the view's pose as its image was drawn (distance, inclination, azimuth, yaw, pitch, roll, fov, time, frame;
                               //   a recording filmed: recT, recI, recU — the instant set — and setD/I/A, nowD/I/A — written, held)
-__bh.studio.stop();           // the film ended at the frame under way (its file not made)
+                              //   RV8: summary.waitMs — the film's wait by reason [ms], a held frame's time under each reason it
+                              //   waited on then (log[i].waitBy, per frame); prep — the route prepared before the first frame:
+                              //   { route, ms, cells: { buildings|streets|meshes|forests: { wanted, made, failed, ms } } } | null;
+                              //   quality — the film's as rendered: { subsampling, ratio, wait }
+__bh.studio.stop();           // the film ended at the frame under way (its file not made); a route's preparation stopped with it
+__bh.studio.prepRoute(false); // measuring lever (RV8): a recording's route not prepared before its film's first frame (default true)
 __bh.studio.videoPart(0, 4 << 20); // its MP4's (else WebM's) bytes from an offset, base64
 await __bh.studio.framePng(0);     // a kept frame (job.keep) as the film has it, PNG base64
 ```
@@ -153,11 +162,14 @@ time bar, a flight, ● again, then Render › Video › « a recording »:
 
 ```js
 __bh.studio.rec.toggle();      // ● as the time bar's: begins a recording, or ends it and keeps it (too short: nothing)
-__bh.studio.rec.state();       // { on, seconds, frames, last: { id, seconds, frames, soundCalls } | null } — the recorder's clock is the loop's
+__bh.studio.rec.state();       // { on, seconds, frames, last: { id, seconds, frames, soundCalls, route } | null } — the recorder's clock is the
+                               //   loop's; route: the points of its route (RV8 — a point every 250 m of the view's way)
 await __bh.studio.rec.list();  // the recordings kept in the browser (IndexedDB "kerr-studio"), latest first:
                                //   [{ id, name, created, seconds, craft, place, frames }]
-__bh.studio.rec.film({ recording: id, from: 0, to: 6, fps: 24, draft: false }); // Render › Video's « a recording » (the dialog's size and
-                               //   quality); why not, or null. Its progress: __bh.studio.state()
+__bh.studio.rec.film({ recording: id, from: 0, to: 6, fps: 24, draft: false, subsampling: 1, ratio: 1.2, wait: "all" }); // Render › Video's
+                               //   « a recording » (the dialog's size; its « Sub-sampling » ×1 … ×8, « Pixel ratio » 1 … 2 — a draft at 1 —
+                               //   and « Wait for » all the data | the shaders only: the film's quality, not the game's as flown); why not,
+                               //   or null. Its progress: __bh.studio.state()
 __bh.studio.rec.lastVideo();   // the last video the dialog made: { name, frames, seconds, width, height, fps, format, bytes, draft, sound,
                                //   soundError } | null (sound as __bh.studio.state()'s)
 await __bh.studio.rec.videoPart(0, 4 << 20); // its bytes from an offset, base64

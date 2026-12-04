@@ -53,3 +53,8 @@ test("blendWeather: the wind's direction the short way round, a missing layer at
   expect(h.layers[0]!.cover).toBeCloseTo(0.5, 6);
   expect(h.layers[0]!.base).toBe(200);
 });
+
+test("a preset this version does not know is flown as the fair weather (studio-rv8's « clear » froze the flight, 4 Dec 2026)", () => {
+  const w = weatherHere({ weather: "clear" as never, wind: 1 }, { body: "earth", lat: 48.86, lon: 2.3 }, 0, null, 0);
+  expect(w.wind).toEqual(presetWeather("fair", 1).wind);
+});

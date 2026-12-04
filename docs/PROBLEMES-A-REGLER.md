@@ -221,6 +221,12 @@ Ce qui est établi :
 - **Détecteur** : `countMagentaPixels` (`tests/e2e/lib/png.ts`, branche `luxembourg-aaa` : R > 120, B > 100, G < 30). Il voit la tache
   sur l'ancienne capture (113 px ; découpe de 108 px commitée en `tests/fixtures/ellx-magenta-witness.png`) et 0 px sur une capture
   saine. Il ne voit pas encore le vert ni le bleu.
+- **Vu aussi à Paris, dans un film du Studio** (4 déc. 2026, ce Mac, e2e `studio-rv8` de référence, film HD ×1, rapport 1,2 ; données
+  de l'e2e sur disque) : une tache verte au cœur blanc sur un îlot du 8ᵉ arrondissement, attachée au sol, des images ~190 à ~250 sur
+  264 (≈ 2,5 s), une image magenta au milieu (n° 226, celle qui a attendu 30 s la couche lointaine). Le film rejoue la scène telle qu'en
+  jeu, et Sam voit ce défaut en jeu : il n'est sans doute pas propre au Studio (non vérifié en jeu à cet endroit).
+
+  ![Film RV8, images 222–233 : la tache verte, magenta sur une image](progress/batiments/batiments-emissifs-paris-film-rv8.jpg)
 
 **Reproduire** (intermittent) :
 - Sur `luxembourg-aaa` (jusqu'à son merge) :
