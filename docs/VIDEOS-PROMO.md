@@ -197,3 +197,22 @@ raisons sont comparées sans leurs chiffres, une à une — seule une raison d'u
    le regard tenu sur un point, aucune tête tournée pour rien. La courbe des clés ne donne plus d'à-coup (tangentes au temps entre les
    clés) ni d'aller-retour (tangentes bornées, courbe monotone) : `pathAt`, `tests/director-promo.test.ts`. Chiffrer la cadence d'un
    plan avec `pathAt` avant de le filmer.
+
+## 9. La bande-annonce : montage et cartons (PV5, 4 déc. 2026)
+
+```sh
+# les cartons, filmés depuis l'intro du jeu (index.html #loading, src/intro/intro.css, Rajdhani, l'emblème), clips ProRes 4444 + alpha
+bun scripts/promo-intro.ts studio cards/studio.mov                     # « SAMLEPIRATE présente », le trait de lumière
+bun scripts/promo-intro.ts hero cards/hero.mov                         # KERR, l'emblème, la ligne, © SamLePirate
+bun scripts/promo-intro.ts act cards/terre.mov "LA TERRE ENTIÈRE" "à l'échelle réelle"   # un acte, le geste du studio
+# le montage
+bun scripts/promo-cut.ts cut.json
+```
+
+`cut.json` : `pieces` (`src`, `from`, `to`, et par plan `fade` [s] et `transition` — `fade`, `fadeblack`, `fadewhite`, `dissolve` ;
+0,04 s fait une coupe sèche —, `sound: {src, from}` le son du jeu d'un autre film sous un plan muet), `cards` (`at`, `dur`, un carton
+dessiné `title`/`sub`/`kind` — `title`, `line`, `end`, `tag` — ou un `clip` avec alpha), et pour l'ensemble `letterbox` (2,2 : bandes
+de 70 px à 720p, les cartons au-dessus), `vignette`, `fadeIn`/`fadeOut` [s], `loudness` [LUFS] (−16 pour le web). Les cartons de
+`promo-intro` ne sont pas une copie : la page du jeu est rechargée, ses animations arrêtées puis posées à l'heure de chaque image
+(`document.getAnimations()`), dessinées au double des pixels puis réduites ; un changement de l'intro passe dans la bande-annonce
+au prochain montage. Tests : `tests/promo-cut.test.ts`.

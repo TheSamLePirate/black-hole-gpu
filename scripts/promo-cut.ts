@@ -11,21 +11,39 @@
 //   "cards": [{ "at": 0.5, "dur": 4, "title": "KERR", "sub": "par SamLePirate", "kind": "title" },
 //             { "at": 12, "dur": 3.5, "title": "C'est trop réel.", "kind": "line" }] }
 // `at` on the montage's clock [s]. A piece without sound gets silence. Encoded H.264 CRF 14 (yuv420p), AAC 192k.
+//
+// The trailer's look (Sam, 4 Dec 2026: « fais la bande annonce provisoire super stylé ») — all optional:
+//   a piece's own `fade` [s] and `transition` (fade | fadeblack | fadewhite | dissolve): the join INTO it (0.04 s: a cut);
+//   `letterbox`: the frame masked to that ratio (2.2: bars of 69 px at 720p), the cards kept inside it;
+//   `vignette`: the corners darkened a little; `fadeIn` / `fadeOut` [s]: from and to black, the sound with it;
+//   `loudness` [LUFS]: the sound brought to it (loudnorm; −16 for the web);
+//   a card's kind "tag": a short line in spaced capitals, centred on the frame's lower third;
+//   a piece's `sound`: {src, from} — the game's sound from another film under a shot filmed without any.
+//   a card's `clip`: a clip with its alpha (scripts/promo-intro.ts, the game's intro filmed) laid over instead of a drawn card.
 
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 
+type Transition = "fade" | "fadeblack" | "fadewhite" | "dissolve";
 interface Piece {
   src: string;
   from: number;
   to: number;
+  /** the join into this piece [s] (the montage's `fade` unless said) */
+  fade?: number;
+  transition?: Transition;
+  /** its sound taken from another film (the game's own, from a film whose shot has none): from `from` [s] of `src` */
+  sound?: { src: string; from: number };
 }
 interface Card {
   at: number;
   dur: number;
   title: string;
   sub?: string;
-  kind?: "title" | "line" | "end";
+  kind?: "title" | "line" | "end" | "tag";
+  /** a clip with its alpha laid over instead of a drawn card (scripts/promo-intro.ts: the game's intro filmed) — played from its start,
+   *  its own fades; `dur` its length */
+  clip?: string;
 }
 interface Cut {
   out: string;
@@ -35,6 +53,18 @@ interface Cut {
   fade?: number;
   pieces: Piece[];
   cards?: Card[];
+  letterbox?: number;
+  vignette?: boolean;
+  fadeIn?: number;
+  fadeOut?: number;
+  /** the sound's integrated loudness [LUFS] (loudnorm, true peak −1.5 dB, range 11 LU): −16 for the web */
+  loudness?: number;
+}
+
+/** the bars' height for a letterbox ratio [px, even] (0 without one) */
+export function barHeight(w: number, h: number, ratio?: number): number {
+  if (!ratio || ratio <= w / h) return 0;
+  return Math.max(0, Math.round((h - w / ratio) / 4) * 2);
 }
 
 const CHROME = process.env.CHROME ?? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
@@ -42,9 +72,19 @@ const CHROME = process.env.CHROME ?? "/Applications/Google Chrome.app/Contents/M
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
 /** a card's page: transparent, the type set large (title), at the lower third (line), or centred small (end) */
-export function cardHtml(c: Card, w: number, h: number): string {
+export function cardHtml(c: Card, w: number, h: number, bar = 0): string {
   const kind = c.kind ?? "line";
   const k = h / 720;
+  if (kind === "tag")
+    return `<!doctype html><html><head><meta charset="utf-8"><style>
+    html, body { margin: 0; width: ${w}px; height: ${h}px; background: transparent; overflow: hidden; }
+    .c { position: absolute; left: 0; right: 0; bottom: ${bar + Math.round(58 * k)}px; text-align: center; color: #fff;
+         text-shadow: 0 0 ${Math.round(16 * k)}px rgba(0,0,0,0.6), 0 ${Math.round(1 * k)}px ${Math.round(4 * k)}px rgba(0,0,0,0.7); }
+    .t { font: 500 ${Math.round(26 * k)}px/1 "Avenir Next", Futura, sans-serif; letter-spacing: ${Math.round(0.42 * 26 * k)}px;
+         margin-right: -${Math.round(0.42 * 26 * k)}px; text-transform: uppercase; }
+    .r { width: ${Math.round(46 * k)}px; height: ${Math.max(1, Math.round(1.5 * k))}px; background: rgba(255,255,255,0.8); margin: ${Math.round(14 * k)}px auto 0; }
+    .s { font: 400 ${Math.round(17 * k)}px/1.3 "Avenir Next", Futura, sans-serif; letter-spacing: ${Math.round(0.2 * 17 * k)}px; opacity: 0.82; margin-top: ${Math.round(12 * k)}px; }
+  </style></head><body><div class="c"><div class="t">${esc(c.title)}</div><div class="r"></div>${c.sub ? `<div class="s">${esc(c.sub)}</div>` : ""}</div></body></html>`;
   const title =
     kind === "title"
       ? // (the spacing after the last letter given back: the word centred on its letters, not on them and a space)
@@ -55,7 +95,7 @@ export function cardHtml(c: Card, w: number, h: number): string {
   const sub = `font: 400 ${Math.round((kind === "line" ? 24 : 28) * k)}px/1.3 "Avenir Next", Futura, sans-serif; letter-spacing: ${Math.round(0.18 * 28 * k)}px; opacity: 0.86; margin-top: ${Math.round(18 * k)}px; text-transform: none;`;
   const box =
     kind === "line"
-      ? `position: absolute; left: ${Math.round(72 * k)}px; bottom: ${Math.round(86 * k)}px; text-align: left;`
+      ? `position: absolute; left: ${Math.round(72 * k)}px; bottom: ${bar + Math.round(86 * k)}px; text-align: left;`
       : "position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;";
   return `<!doctype html><html><head><meta charset="utf-8"><style>
     html, body { margin: 0; width: ${w}px; height: ${h}px; background: transparent; overflow: hidden; }
@@ -64,27 +104,54 @@ export function cardHtml(c: Card, w: number, h: number): string {
   </style></head><body><div class="c"><div class="t">${esc(c.title)}</div>${c.sub ? `<div class="s">${esc(c.sub)}</div>` : ""}</div></body></html>`;
 }
 
-/** the montage's filter graph: the pieces joined by cross-fades (video, sound), the cards laid over with their fades */
-export function graph(pieces: { dur: number }[], cards: Card[], fade: number) {
+/** the montage's filter graph: the pieces joined by cross-fades (video, sound), the look (letterbox, vignette, fades from and to
+ *  black), the cards laid over with their fades */
+export function graph(
+  pieces: { dur: number; fade?: number; transition?: Transition }[],
+  cards: Card[],
+  fade: number,
+  look: { w?: number; h?: number; letterbox?: number; vignette?: boolean; fadeIn?: number; fadeOut?: number; loudness?: number } = {},
+) {
   const f: string[] = [];
   let v = "[v0]";
   let a = "[a0]";
   let t = pieces[0]!.dur;
   for (let i = 1; i < pieces.length; i++) {
-    const off = Math.max(0, t - fade);
-    f.push(`${v}[v${i}]xfade=transition=fade:duration=${fade}:offset=${off.toFixed(3)}[vx${i}]`);
-    f.push(`${a}[a${i}]acrossfade=d=${fade}[ax${i}]`);
+    const d = Math.max(0.04, Math.min(pieces[i]!.fade ?? fade, pieces[i]!.dur / 2, t / 2));
+    const off = Math.max(0, t - d);
+    f.push(`${v}[v${i}]xfade=transition=${pieces[i]!.transition ?? "fade"}:duration=${d.toFixed(3)}:offset=${off.toFixed(3)}[vx${i}]`);
+    f.push(`${a}[a${i}]acrossfade=d=${d.toFixed(3)}[ax${i}]`);
     v = `[vx${i}]`;
     a = `[ax${i}]`;
     t = off + pieces[i]!.dur;
+  }
+  const lookF: string[] = [];
+  if (look.vignette) lookF.push("vignette=angle=PI/5.5");
+  const bar = barHeight(look.w ?? 1280, look.h ?? 720, look.letterbox);
+  if (bar > 0) lookF.push(`drawbox=x=0:y=0:w=iw:h=${bar}:color=black:t=fill`, `drawbox=x=0:y=ih-${bar}:w=iw:h=${bar}:color=black:t=fill`);
+  if (look.fadeIn) lookF.push(`fade=t=in:st=0:d=${look.fadeIn}`);
+  if (look.fadeOut) lookF.push(`fade=t=out:st=${(t - look.fadeOut).toFixed(3)}:d=${look.fadeOut}`);
+  if (lookF.length) {
+    f.push(`${v}${lookF.join(",")}[vl]`);
+    v = "[vl]";
+  }
+  const aF: string[] = [];
+  if (look.fadeIn) aF.push(`afade=t=in:st=0:d=${look.fadeIn}`);
+  if (look.loudness) aF.push(`loudnorm=I=${look.loudness}:TP=-1.5:LRA=11`, "aresample=48000");
+  if (look.fadeOut) aF.push(`afade=t=out:st=${(t - look.fadeOut).toFixed(3)}:d=${look.fadeOut}`);
+  if (aF.length) {
+    f.push(`${a}${aF.join(",")}[al]`);
+    a = "[al]";
   }
   cards.forEach((c, j) => {
     const fi = Math.min(0.8, c.dur / 4);
     const n = pieces.length + j;
     f.push(
-      `[${n}:v]format=rgba,fade=t=in:st=0:d=${fi}:alpha=1,fade=t=out:st=${(c.dur - fi).toFixed(3)}:d=${fi}:alpha=1,setpts=PTS+${c.at.toFixed(3)}/TB[c${j}]`,
+      c.clip
+        ? `[${n}:v]format=rgba,setpts=PTS-STARTPTS+${c.at.toFixed(3)}/TB[c${j}]`
+        : `[${n}:v]format=rgba,fade=t=in:st=0:d=${fi}:alpha=1,fade=t=out:st=${(c.dur - fi).toFixed(3)}:d=${fi}:alpha=1,setpts=PTS+${c.at.toFixed(3)}/TB[c${j}]`,
     );
-    f.push(`${v}[c${j}]overlay=0:0:enable='between(t,${c.at.toFixed(3)},${(c.at + c.dur).toFixed(3)})'[vc${j}]`);
+    f.push(`${v}[c${j}]overlay=0:0:eof_action=pass:enable='between(t,${c.at.toFixed(3)},${(c.at + c.dur).toFixed(3)})'[vc${j}]`);
     v = `[vc${j}]`;
   });
   return { filter: f.join(";"), v, a, length: t };
@@ -102,13 +169,20 @@ async function main() {
   const work = join(dirname(out), ".cut");
   mkdirSync(work, { recursive: true });
   // (each piece to the montage's size, rate and sound: H.264 intra-light, PCM — silence where the film has none)
-  const pieces: { file: string; dur: number }[] = [];
+  const pieces: { file: string; dur: number; fade?: number; transition?: Transition }[] = [];
   for (const [i, p] of C.pieces.entries()) {
     if (!existsSync(p.src)) throw new Error(`no ${p.src}`);
     const probe = await Bun.$`ffprobe -v error -select_streams a -show_entries stream=index -of csv=p=0 ${p.src}`.text();
     const file = join(work, `p${i}.mkv`);
     const dur = p.to - p.from;
-    const audio = probe.trim() ? ["-map", "0:a:0"] : ["-f", "lavfi", "-t", String(dur), "-i", "anullsrc=r=48000:cl=stereo"];
+    if (p.sound && !existsSync(p.sound.src)) throw new Error(`no ${p.sound.src}`);
+    // (its sound: another film's, its own, or silence)
+    const own = !p.sound && !!probe.trim();
+    const second = p.sound
+      ? ["-ss", String(p.sound.from), "-t", String(dur), "-i", p.sound.src]
+      : own
+        ? []
+        : ["-f", "lavfi", "-t", String(dur), "-i", "anullsrc=r=48000:cl=stereo"];
     const args = [
       "-y",
       "-loglevel",
@@ -119,10 +193,11 @@ async function main() {
       String(dur),
       "-i",
       p.src,
-      ...(probe.trim() ? [] : audio),
+      ...second,
       "-map",
       "0:v:0",
-      ...(probe.trim() ? audio : ["-map", "1:a:0"]),
+      "-map",
+      own ? "0:a:0" : "1:a:0",
       "-vf",
       `scale=${W}:${H}:flags=lanczos,fps=${FPS},format=yuv420p`,
       "-c:v",
@@ -140,16 +215,22 @@ async function main() {
       file,
     ];
     await Bun.$`ffmpeg ${args}`;
-    pieces.push({ file, dur });
-    console.log(`  piece ${i + 1}: ${p.src} ${p.from}–${p.to} s`);
+    pieces.push({ file, dur, fade: p.fade, transition: p.transition });
+    console.log(`  piece ${i + 1}: ${p.src} ${p.from}–${p.to} s${p.sound ? ` (sound: ${p.sound.src} from ${p.sound.from} s)` : ""}`);
   }
   // (the cards drawn by Chrome, transparent)
   const cards = C.cards ?? [];
   const pngs: string[] = [];
   for (const [j, c] of cards.entries()) {
+    if (c.clip) {
+      if (!existsSync(c.clip)) throw new Error(`card ${j + 1}: no ${c.clip}`);
+      pngs.push(c.clip);
+      console.log(`  card ${j + 1}: clip ${c.clip} at ${c.at} s for ${c.dur} s`);
+      continue;
+    }
     const html = join(work, `card${j}.html`);
     const png = join(work, `card${j}.png`);
-    writeFileSync(html, cardHtml(c, W, H));
+    writeFileSync(html, cardHtml(c, W, H, barHeight(W, H, C.letterbox)));
     // (Chrome may exit non-zero after writing it — its teardown's watchdog —: the file decides)
     rmSync(png, { force: true });
     await Bun.$`${CHROME} --headless=new --disable-gpu --hide-scrollbars --user-data-dir=${join(work, "chrome")} --default-background-color=00000000 --window-size=${W},${H} --screenshot=${png} file://${html}`
@@ -159,10 +240,20 @@ async function main() {
     pngs.push(png);
     console.log(`  card ${j + 1}: « ${c.title}${c.sub ? ` / ${c.sub}` : ""} » at ${c.at} s for ${c.dur} s`);
   }
-  const g = graph(pieces, cards, FADE);
+  const g = graph(pieces, cards, FADE, {
+    w: W,
+    h: H,
+    letterbox: C.letterbox,
+    vignette: C.vignette,
+    fadeIn: C.fadeIn,
+    fadeOut: C.fadeOut,
+    loudness: C.loudness,
+  });
   const ins = [
     ...pieces.flatMap((p) => ["-i", p.file]),
-    ...cards.flatMap((c, j) => ["-loop", "1", "-t", String(c.dur), "-framerate", String(FPS), "-i", pngs[j]!]),
+    ...cards.flatMap((c, j) =>
+      c.clip ? ["-i", pngs[j]!] : ["-loop", "1", "-t", String(c.dur), "-framerate", String(FPS), "-i", pngs[j]!],
+    ),
   ];
   const split = pieces.map((_, i) => `[${i}:v]setpts=PTS-STARTPTS[v${i}];[${i}:a]asetpts=PTS-STARTPTS[a${i}]`).join(";");
   const args = [

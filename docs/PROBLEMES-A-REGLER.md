@@ -3,6 +3,16 @@
 Problèmes constatés, pas encore réglés. Chaque entrée : la date (UTC), ce qui est mesuré ou observé et sa source, la cause
 connue ou supposée, la piste. Une entrée réglée est barrée avec le commit qui la règle, pas effacée.
 
+## Au Bourget, la caméra au sol du toucher filmée derrière des arbres noirs (relevé le 4 décembre 2026 par Sam, e2e `promo-ranger` run 12, kerr-mini)
+
+**Référence : `BOURGET-ARBRES-CAMERA`.** Le passage du réalisateur posé au sol à 110 m à gauche de l'axe de la 07, là où le Ranger
+sera 12 s plus tard (`flyby` `lead: 12`, `side: -110`, `ground: true`, plancher 3 m) : le toucher et le roulage sont filmés avec des
+arbres noirs devant l'objectif (Sam : « le e2e sur le mini finit l'atterrissage avec des arbres noirs devant la caméra »). La même
+caméra à Edwards (lac salé, sans arbres) voyait le Ranger. **Cause supposée** : le réalisateur ne regarde pas ce qui se trouve entre
+son œil et le sujet (arbres, bâtiments) ; à 3 m au-dessus du sol, la lisière du Bourget le masque. Piste : un rayon vers le sujet
+avant de poser l'œil (`__bh.sys.groundAt` le long du trait, les arbres de la scène proche), ou l'œil monté au-dessus des houppiers.
+Sam : « ça suffira pour le Ranger » — gardé tel quel.
+
 ## La rentrée depuis l'orbite n'annule pas son écart de côté : le Ranger passe au plané à 200–350 km de l'axe du Bourget et se pose loin de la piste (relevé le 4 décembre 2026, e2e `promo-ranger` runs 10–11, kerr-mini, et vol sans page)
 
 **Référence : `RENTREE-ECART-LATERAL`.** Le Ranger en orbite de 400 km à 52,4°, placé un tour et 40° avant son passage au-dessus
