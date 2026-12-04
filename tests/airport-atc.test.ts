@@ -123,5 +123,7 @@ test("an arrival and a departure in French: the same moments, the French phraseo
     "On s'aligne et on attend vingt-sept gauche, Delta deux soixante-trois.",
   ]);
   expect(fr.step([{ ...D, speed: 20, eta: 25 }])[0]!.text).toBe("Delta deux soixante-trois, piste vingt-sept gauche, autorisé décollage.");
-  expect(fr.step([{ ...D, gnd: false, eta: -30, over: 400, speed: 90 }])[1]!.text).toBe("Avec le Départ, Delta deux soixante-trois, au revoir.");
+  expect(fr.step([{ ...D, gnd: false, eta: -30, over: 400, speed: 90 }])[1]!.text).toBe(
+    "Avec le Départ, Delta deux soixante-trois, au revoir.",
+  );
 });
