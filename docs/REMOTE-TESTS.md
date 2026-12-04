@@ -29,6 +29,13 @@ Depuis le 2026-10-10 : `bun run e2e --remote [--each] <noms>` lance seulement ce
 (un nom, un chemin ou un morceau de nom) ; `--each` donne un tableau par fichier à la fin. Le guide
 complet (pour tout agent) : [E2E.md](E2E.md) ; le tableau de bord : `bun run dashboard`.
 
+**Le câble entre les deux Macs** (depuis le 4 déc. 2026) : un câble Ethernet direct, ce Mac `10.77.0.1` (adaptateur USB, adresse
+manuelle sans routeur), le mini `10.77.0.2` ; Internet reste sur le Wi-Fi. Les alias ssh y passent quand il répond, sinon par le Wi-Fi
+(`Match host … exec "nc -z -G 1 <ip> 22"` avant le bloc `Host`) : `kerr-mini` ici, `kerr-max` sur le mini. Donc `remote.ts` (envoi de
+l'arbre, résultats rapatriés, `earth-sync`) et les données Terre partagées ([E2E.md](E2E.md), `earth-peer`) passent par le câble —
+mesuré : 0,6 ms de ping, ~900 Mb/s. Un nouvel adaptateur USB reçoit son propre service réseau : lui redonner `10.77.0.1`
+(`networksetup -setmanual <service> 10.77.0.1 255.255.255.0`).
+
 ---
 
 ## Le PC Windows (kerr-pc)
