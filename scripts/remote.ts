@@ -71,14 +71,18 @@ const rsyncE = () => ["-e", ["ssh", ...SSH, ...VIA].join(" ")];
 async function reach(): Promise<boolean> {
   const tryIt = async (via: string[]) => {
     // (Windows: its Tailscale address is its name already — nothing to remember)
-    const probe = WIN ? "echo reached" : "ipconfig getifaddr en0 || ipconfig getifaddr en1";
+    // (both interfaces said: the house's address is the one remembered — never the direct cable's between the Macs, 10.77.0.x, nor a
+    // link-local one: the fallback must work with the cable out — docs/REMOTE-TESTS.md, 4 Dec 2026)
+    const probe = WIN ? "echo reached" : "ipconfig getifaddr en0; ipconfig getifaddr en1; true";
     const p = Bun.spawn(["ssh", ...SSH, ...via, HOST, remoteCommand(H, probe)], {
       stdout: "pipe",
       stderr: "pipe",
     });
     const out = (await new Response(p.stdout).text()).trim();
     const err = (await new Response(p.stderr).text()).trim();
-    return { ok: (await p.exited) === 0, ip: out.split("\n").pop() ?? "", err };
+    const ips = out.split("\n").map((l) => l.trim());
+    const house = ips.find((l) => /^\d+\.\d+\.\d+\.\d+$/.test(l) && !l.startsWith("10.77.0.") && !l.startsWith("169.254."));
+    return { ok: (await p.exited) === 0, ip: house ?? (WIN ? (ips.pop() ?? "") : ""), err };
   };
   let r = await tryIt([]);
   if (!r.ok && existsSync(IP_FILE)) {

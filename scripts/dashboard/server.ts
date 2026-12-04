@@ -391,9 +391,10 @@ for (const [sig, code] of [
     process.exit(code);
   });
 
-const lan =
-  Bun.spawnSync(["ipconfig", "getifaddr", "en0"]).stdout.toString().trim() ||
-  Bun.spawnSync(["ipconfig", "getifaddr", "en1"]).stdout.toString().trim();
+// (the house's address — never the direct cable's between the lab's Macs, 10.77.0.x, nor a link-local one: the phones are on the Wi-Fi)
+const lan = ["en0", "en1"]
+  .map((i) => Bun.spawnSync(["ipconfig", "getifaddr", i]).stdout.toString().trim())
+  .find((a) => a && !a.startsWith("10.77.0.") && !a.startsWith("169.254."));
 console.log(
   `e2e dashboard: http://localhost:${server.port}/${HOSTNAME === "0.0.0.0" && lan ? ` · on the network: http://${lan}:${server.port}/ (${Bun.spawnSync(["hostname"]).stdout.toString().trim()})` : ""}`,
 );
