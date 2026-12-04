@@ -24,6 +24,7 @@ audit est un constat daté. En cas de désaccord, vérifier dans le code et corr
 | Écrire ou lancer un e2e | [E2E.md](E2E.md) | [E2E-VOLS.md](E2E-VOLS.md) (vols, temps, attentes, échecs fréquents), [BH-API.md](BH-API.md), [E2E-CATALOGUE.md](E2E-CATALOGUE.md) |
 | Piloter la page depuis un test ou la console | [BH-API.md](BH-API.md) | [E2E-VOLS.md](E2E-VOLS.md) §2 (les recettes), [GAME-TOOLS.md](GAME-TOOLS.md) |
 | Lancer sur le Mac mini ou le PC | [REMOTE-TESTS.md](REMOTE-TESTS.md) | skill `remote-e2e`, [THERMAL.md](THERMAL.md) |
+| Régler la qualité selon la machine et le lieu, anticiper les compilations, mesurer les attentes | [PLAN-REGLAGES-MACHINES.md](PLAN-REGLAGES-MACHINES.md) | [GRAPHICS-PIPELINE.md](GRAPHICS-PIPELINE.md) §5, §7, §8, [WEBGPU-MATERIELS.md](WEBGPU-MATERIELS.md), [VIDEOS-PROMO.md](VIDEOS-PROMO.md) §8 |
 | Mesurer des performances | [PERFORMANCE.md](PERFORMANCE.md), [GRAPHICS-PIPELINE.md](GRAPHICS-PIPELINE.md) §10 | [THERMAL.md](THERMAL.md), [perf/](perf/audit-plan.md), [benchmark-analyse/](benchmark-analyse/README.md) |
 | Campagne d'autopilotes | [FLIGHTLAB.md](FLIGHTLAB.md) | [CAMPAGNE-AUTOPILOTES-2026-10-07.md](CAMPAGNE-AUTOPILOTES-2026-10-07.md) |
 | Faire des vidéos promotionnelles (clips par thème, bande-annonce), filmer n'importe quel e2e | [VIDEOS-PROMO.md](VIDEOS-PROMO.md) (réglages, lancement, sorties), [PLAN-VIDEOS-PROMO.md](PLAN-VIDEOS-PROMO.md) | le réalisateur des e2e `tests/e2e/lib/director.ts`, `lib/page-film.ts`, [E2E.md](E2E.md) (filmer un vol, le tableau de bord) |
@@ -94,6 +95,7 @@ Anglais et français (`.fr.md`) quand les deux existent. Ils décrivent les touc
 | [FLIGHTLAB.md](FLIGHTLAB.md) | Campagnes d'autopilotes notées (`scripts/flightlab.ts`) |
 | `scripts/patch.ts` (outil, pas un document) | Modifications scriptées tout ou rien, tolérantes au reformatage de Biome : à utiliser plutôt qu'un remplacement Python (CLAUDE.md « Modifications scriptées ») |
 | [PLAN-VIDEOS-PROMO.md](PLAN-VIDEOS-PROMO.md) | Plan daté (2 déc. 2026) : vidéos promotionnelles par le réalisateur des e2e, capture raster pas à pas en 24 i/s |
+| [PLAN-REGLAGES-MACHINES.md](PLAN-REGLAGES-MACHINES.md) | Plan daté (4 déc. 2026, non commencé) : les meilleurs réglages par machine et par environnement (banc de coût, sondes de qualité, votes de Sam, optimiseur, profils dans le jeu), compilations et chargements anticipés, carte des attentes, films promo au profil réel ; ses questions Q0–Q15 |
 | [VIDEOS-PROMO.md](VIDEOS-PROMO.md) | Guide (3 déc. 2026) : filmer le jeu — les films promo image par image et n'importe quel e2e en temps réel, leurs réglages de rendu (`PROMO_*`, HDR10), le lancement en ligne de commande et depuis le tableau de bord, ce qui sort |
 | [IPAD-TESTS.md](IPAD-TESTS.md) | L'iPad branché au mini |
 | [THERMAL.md](THERMAL.md) | Le service thermique : à vérifier avant toute mesure |

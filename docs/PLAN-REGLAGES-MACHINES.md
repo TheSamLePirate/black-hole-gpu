@@ -1,0 +1,400 @@
+# PLAN-REGLAGES-MACHINES — le bon réglage pour chaque machine et chaque lieu, des compilations prévues, des films vrais
+
+**Écrit le 4 décembre 2026 (04:45 UTC), à la demande de Sam. État : plan seulement, aucun lot commencé.**
+**Mode : à choisir par Sam (question Q0). Sans mention, mode normal.**
+
+Références : [stratégie](ANALYSE-STRATEGIE-RENDU-2026-11-03.md) §8 (contrat de performances), §19 (expérience continue), §24
+(paliers bornés et soutenus) ; [J0-CONTRAT](J0-CONTRAT.md) ; [GRAPHICS-PIPELINE](GRAPHICS-PIPELINE.md) §5 (profils et compilation),
+§7 (parcours joueur), §8 (mesurer) ; [PLAN-J7-FLUIDITE](PLAN-J7-FLUIDITE.md) (à-coups) ; [PLAN-CHARGEMENT-MONDE](PLAN-CHARGEMENT-MONDE.md) ;
+[VIDEOS-PROMO](VIDEOS-PROMO.md) et [PLAN-VIDEOS-PROMO](PLAN-VIDEOS-PROMO.md) ; [WEBGPU-MATERIELS](WEBGPU-MATERIELS.md) ; [E2E](E2E.md),
+[E2E-VOLS](E2E-VOLS.md).
+
+---
+
+## 0. La demande et les décisions de Sam (4 décembre 2026)
+
+> « Optimisation réglages/config, shaders, compilations prédictives… Par la suite, on fera un outil qui analyse les images et les
+> réglages pour trouver les meilleurs réglages (qualité et performances) sur ce Mac et sur le Mac mini (et d'autres ordis plus tard),
+> pour pouvoir appliquer à chaque environnement de jeu les meilleurs réglages par rapport à chaque config machine, et cet outil
+> promo-video servira. À la fin, le but c'est que les vidéos de promo soient belles mais reflètent le vrai jeu sur ce Mac et le Mac
+> mini. Ces analyses nous amèneront sûrement à modifier les shaders, les automatisations de compilation de shader (prévisions) pour
+> passer de manière fluide d'un endroit à un autre. Mais aussi peut-être à devoir trouver des stratégies (vidéos d'attente sur rail
+> pendant téléchargement et compilation). »
+
+Décisions prises à l'écriture du plan :
+
+| # | Question | Décision de Sam |
+|---|---|---|
+| D1 | Comment les réglages trouvés arrivent chez le joueur | **Profils automatiques et proposés.** Le jeu reconnaît la machine et applique d'office, en mode Jeu automatique, le profil mesuré pour chaque environnement. Sur une machine inconnue, il propose le profil le plus proche sans l'imposer (règle du 15 nov.). Un réglage changé à la main reste celui du joueur (audit M8). |
+| D2 | Qui juge la qualité | **Les métriques, puis l'œil de Sam.** Les métriques automatiques éliminent les mauvais candidats. Sam tranche les derniers en A/B à l'aveugle. Ses votes calent ensuite les seuils des métriques. |
+| D3 | Ce que veut dire « la promo reflète le vrai jeu » | **Les réglages réels, filmés image par image.** Un film « M1 Max » ou « kerr-mini » est tourné image par image avec exactement le profil que le joueur a sur cette machine dans chaque environnement, à la cadence du jeu. Le carton dit la machine et le profil, et un film témoin en temps réel l'accompagne. |
+| D4 | Que montrer pendant une longue attente (compilation, téléchargement) | **Pas encore décidé.** Sam répondra sur des données : quand on saura mesurer et prédire les longues attentes des parcours réels. « Sûrement un mélange » des rails dans le moteur, des vidéos pré-rendues et d'un secours. Question Q11, lot RM11. |
+
+Ce que le plan ne remet pas en cause (décisions antérieures) : 60 images/s bornées et soutenues pour le M1 Max, 25 images/s
+régulières (40 ms) pour kerr-mini (13 nov.) ; un palier se juge borné et soutenu, la machine dans l'état d'un jeu prolongé ;
+aucun contenu supprimé en silence pour gagner une cadence ; aucune image dégradée pour le mini (15 nov. : MSAA, petits arbres et
+nuages amortis refusés) ; sous 15 images/s, proposer plutôt qu'imposer (15 nov.) ; sol différé, petits noyaux (12–13 nov.).
+
+---
+
+## 1. Ce qui existe déjà (relevé du 4 décembre, `4ae92e07`)
+
+Le plan s'appuie sur ces outils. Il les étend et les relie ; il ne les refait pas.
+
+### 1.1 Les réglages et qui les décide
+
+| Pièce | Ce qu'elle fait | Limite pour ce plan |
+|---|---|---|
+| `src/settings.ts` `QUALITY` (low, medium, high, ultra, realtime, game) | préréglages de précision du traceur (pas, epsilon, spp, budget 16/30/60 ms) | globaux : la même valeur partout, en orbite comme au ras d'une ville |
+| `src/ui/settings/player.ts`, `menu.ts` | l'écran Réglages du joueur (Graphismes, etc.) | aucun lien vers la machine ni vers le lieu |
+| `src/tier.ts` (`guessTier`, `promoted`, `demoted`, `rememberLevel`) | palier d'appareil 0–4 = **un plafond de pixels** (0,5 à 6 Mpx), deviné puis corrigé par la mesure, retenu une semaine par adaptateur | **toutes les puces Apple sont devinées au palier 2** (le M1 et le M1 Max, un facteur 4 à 8 d'écart) ; le palier ne règle que les pixels et quatre valeurs du traceur |
+| `src/quality-policy.ts` (`effectiveQuality`, `earthMapQuality`, `LOW_RATE_FLOOR`) | plafonne la précision du mode Jeu automatique par palier, choisit les cartes de la Terre | quatre valeurs du traceur seulement ; rien pour le raster, le décor, l'eau, les nuages |
+| `src/game/governor.ts` | échelle dynamique en mouvement, échelle du raster, palier promu ou rétrogradé, proposition d'un cran plus léger sous 15 images/s (`offerLighter`) | réactif : il corrige après coup, une seule dimension (l'échelle) |
+| `src/ui/settings/costs.ts` (`SETTING_COSTS`) | coût GPU mesuré de 15 réglages, montré au joueur | **mesuré le 20 oct. sur kerr-mini, périmé** ; chaque réglage seul, sur une seule vue, sans interactions ; quatre réglages écartés (« plus lourd moins cher », inexpliqué) ; aucune mesure de qualité |
+
+### 1.2 Mesurer le coût
+
+`scripts/settings-cost.ts` (chaque réglage léger contre lourd, alternés A B B A, vues figées, ~30 min sur le mini),
+`perf-suite`/`perf-ab`/`perf-fps` (e2e), `scripts/trace-ab.ts` (±1 % sur vue figée), `ab-commit.ts`/`ab-e2e.ts` (deux révisions),
+`j0-reference` + `scripts/nightly-bench.ts` (vol J0 chaque nuit sur le mini, alerte au-delà de +10 %), `j0-fiche.ts`, le Kerr Bench
+(`src/bench/`, Kerr Score, `vram.ts`), le profileur `gpuprof.ts` (libellés par passe, GRAPHICS-PIPELINE annexe A.3), `cadence`
+(présentation réelle, fenêtre visible), la sonde des à-coups J7-0 (`tests/e2e/lib/hitch-probe.ts`), `scripts/thermal.ts` (état
+thermique des deux Macs, [THERMAL](THERMAL.md)).
+
+### 1.3 Mesurer la qualité
+
+`scripts/quality.ts` (PSNR de l'image temps réel contre la même vue convergée), `flight-quality` (même chose en vol, cockpit),
+`motion-quality` (Q6 : simulation figée et avancée de 1/30 s, la netteté en mouvement comparable entre modes), `raster-motion`,
+la sonde `export-parity` (export contre écran), `scripts/landscapes-compare.ts` (captures contre photographies Commons),
+`kernel-golden` / `kernel-equivalence` (un noyau spécialisé dessine comme le général), `scripts/gallery.ts`.
+**Il manque** une mesure perceptive (le PSNR rate le grain, le flou et le scintillement), une mesure de stabilité dans le
+temps, une mesure de complétude (tuile manquante, décor pas publié, apparition brusque), et un jugement humain calé.
+
+### 1.4 Compiler
+
+Clé de noyau : `featuresOf` + `costViewMode` + `tuneKey` (`renderer.ts`), ~18 sortes de noyaux spécialisés (`traceVariant` :
+`rt`, `q`, `env`, `shade*`, `shadeLite*`, `shadeWater*`, `clouds`…), file de compilation (`CompileQueue`, deux places),
+clé en avance (`aheadKey`), **deux anticipations seulement** : `prewarmEarthFlight` (titre ouvert 8 s) et `prewarmNear` (voyage G,
+13 nov.). Mesures : `compileReport()`, e2e `kernel-compile` (`KC_COLD=1` vide le cache Metal du mini), `compile-time`,
+`j7-first-kernel`, `boot-time`, proxy D3D12. **Les temps de compilation de GRAPHICS-PIPELINE §5.5 datent du 27–28 oct. et sont
+périmés** ; les pipelines hors traceur (vaisseau, personnage, raster, post) n'ont **jamais** été mesurés. Ordres de grandeur connus :
+Jupiter proche 203 s à froid sur ce Mac, 60 s sur le mini ; Terre sur kerr-pc (D3D12) ~2 min, sans gain de cache au relancement ;
+433–784 ms de thread principal au premier noyau de la partie (J7-7).
+
+### 1.5 Charger
+
+Cache de tuiles du SW (10 Go par défaut depuis le 4 déc.), zones hors ligne, départ préchargé (CM3), arrivée de rentrée préchargée
+(150 Mo, `arrival-prefetch.ts`), décor en worker, cellules J8. **Au lab** : les tuiles sur disque (`~/Documents/DEV/earth-data`,
+`E2E_EARTH_DATA`), partagées entre les deux Macs par le câble (`earth-peer`, 48 Go chacun depuis le 4 déc., thread « Partage de
+cache entre ordinateurs ») et `play-cached`. **Conséquence pour ce plan : le lab ne voit plus les attentes réseau d'un joueur qui
+découvre un lieu.** Les mesures d'attente doivent se faire aussi cache coupé et réseau bridé (RM8).
+
+### 1.6 Filmer (l'outil promo)
+
+Le réalisateur des e2e (`tests/e2e/lib/director.ts` `recordPromo`, `page-film.ts`, `promo-settings.ts`) : image par image
+(la simulation avance de 1/fps s, l'image est rendue seule), données attendues avant chaque plan, réglages appliqués avant la
+compilation et **relus chaque seconde** (`cuts.json › render.seen/drift`), `PROMO_FPS=game` (mesure la cadence du jeu au
+premier plan), HDR10, son, `E2E_RECORD=1` (n'importe quel e2e filmé en temps réel), la vue « Promo films » du tableau de bord
+(plusieurs versions d'un film d'affilée, un seul GPU). C'est **un banc de comparaison déjà prêt** : même trajectoire, mêmes données,
+réglages vérifiés, images à pleine définition. Les leçons de beauté sont dans VIDEOS-PROMO §8 (juger à 100 %, mélange temporel,
+obturateur, posemètre, l'ordre des scènes).
+
+### 1.7 Les machines du lab
+
+| Machine | GPU | Écran | Cible | Particularités |
+|---|---|---|---|---|
+| ce Mac | M1 Max | HDR (les mesures de couleur y passent par `hdrMap` : les faire sur le mini) | 60 images/s bornées, soutenues | chauffe (un vol « frais » à 100 °C ne vaut rien) ; à garder calme pendant une mesure |
+| kerr-mini | M1, 8 cœurs GPU | 50 Hz, SDR | 25 images/s régulières (40 ms) | machine des A/B, des e2e (depuis le 1er déc.) et du banc de nuit ; rend aussi les films promo |
+| kerr-pc | RTX 5070 Ti, Windows (D3D12) | — | non fixée | compilations ~3,4× plus lentes que le proxy ; pas de gain de cache Dawn |
+| iPad | M1 | tactile | non fixée | [IPAD-TESTS](IPAD-TESTS.md) |
+
+Hors lab, [WEBGPU-MATERIELS](WEBGPU-MATERIELS.md) : une seule limite décide des fonctions (`maxSampledTexturesPerShaderStage`,
+16 ou 48 sous Chrome) ; le reste est la puissance du GPU, de 440 à 3 805 au Kerr Score.
+
+---
+
+## 2. Le diagnostic : ce qui manque pour « le meilleur réglage partout »
+
+1. **Pas d'environnement.** Les réglages sont globaux. Or ce qui coûte change avec le lieu : en orbite, le traceur ; au ras d'une
+   ville, le sol, le décor et l'eau (J0 : eau 16,2 ms sur le mini avant le demi-rythme) ; à Gargantua, le mélange temporel
+   (84 → 117 ms). Un réglage juste à Toulon est gaspillé en orbite et insuffisant sur Paris la nuit.
+2. **Pas de machine.** Le palier ne distingue pas un M1 d'un M1 Max et ne règle que les pixels.
+3. **Des coûts périmés et isolés** (20 oct., un réglage à la fois, sans interactions, sans la qualité en face).
+4. **Pas de mesure de qualité qui ressemble à l'œil**, ni de jugement de Sam enregistré et réutilisable.
+5. **Des compilations subies.** Deux anticipations seulement ; aucune carte des clés qu'un parcours va demander ; temps périmés ;
+   un changement de réglage ou de lieu peut changer la clé du noyau en plein vol (GRAPHICS-PIPELINE §7, étapes 12 et 15).
+6. **Pas de carte des longues attentes** des parcours réels par machine, à froid et à chaud, cache plein et vide. Sans elle, D4 ne
+   peut pas être tranchée.
+7. **Les films promo sont tournés au maximum** (ratio 2, chaque pixel), pas au profil d'une machine (D3).
+
+---
+
+## 3. Principes
+
+- **Une seule autorité pour le profil.** Un module (`src/quality/`, nom à confirmer en RM0) possède : les réglages réglables et
+  leurs plages, les environnements, la machine reconnue, le profil choisi. Le jeu, les e2e, les benchs et les films le lisent
+  **par la même fonction**. Un film « kerr-mini » applique ce que le joueur du mini aurait, pas une copie à la main.
+- **Le contenu n'est pas un réglage de performance.** Chaque réglage est classé « contenu » (bâtiments, arbres, nuages volumétriques,
+  trafic… : ce que le monde contient) ou « précision » (échelle, taux d'ombrage, pas, portée de détail, résolution des tables) ;
+  l'optimiseur ne joue que sur la précision, sauf décision de Sam (Q1).
+- **Mesure bornée et soutenue** (13 nov.) : la cadence bornée, la machine chauffée comme après une longue partie, A et B alternés,
+  repos thermique vérifié (`thermal.ts`), un seul Chrome par machine (`chrome-lock`), ce Mac au calme pendant ses mesures, une seule
+  charge IGN à la fois entre les deux Macs.
+- **Toute sonde nouvelle passe ses témoins** (règle 3) : positif (elle voit un défaut injecté : flou, bruit, tuile retirée, image
+  figée) et négatif (A/A nul) avant que son chiffre n'entre dans un profil ou une recommandation.
+- **Gain maximal écrit avant chaque lot de performance** (règle 1), lu dans la fiche de coût.
+- **Provenance partout** : un profil porte la machine, le commit, la date, les mesures qui l'ont produit. Un profil dont le code a
+  changé depuis est marqué « à revérifier » par le banc de nuit, pas cru.
+- **Juger à 100 %** (VIDEOS-PROMO §8.5) : recadrages 1:1 et images en mouvement, pas des planches réduites.
+- **Les références se tiennent dans le même lot** : BH-API, GRAPHICS-PIPELINE, E2E/E2E-CATALOGUE, VIDEOS-PROMO, WEBGPU-MATERIELS, la
+  carte docs/README, le journal et l'État courant.
+
+---
+
+## 4. Le vocabulaire du plan
+
+- **Réglage** (« bouton ») : une clé de `Settings` qui change l'image ou le coût, avec sa plage, son type (continu, cran, booléen),
+  ce qu'il déclenche (uniforme seul ; nouvelle clé de noyau ; données rechargées ; worker du décor relancé) et sa famille de budget.
+- **Environnement** : une classe de scène où les coûts se ressemblent. Première liste, à valider (Q2) :
+
+  | Code | Environnement | Vues de référence existantes à reprendre |
+  |---|---|---|
+  | E-ESP | espace profond, trou noir, trou de ver (tracé) | scènes Gargantua de `settings-cost`, `promo-gargantua` |
+  | E-ORB | orbite basse de la Terre, nuages vus d'en haut | orbite Amazonie (`settings-cost`) |
+  | E-HAUT | vol haut (> 5 km), Terre raster | — |
+  | E-RELIEF | vol bas sur relief et campagne | Cévennes, Alpes, Chamonix (M0b) |
+  | E-VILLE | vol bas sur ville dense | J0 Toulon-Hyères, Paris (ponts, Seine) |
+  | E-MER | mer et littoral | Reine, Tarifa |
+  | E-PISTE | approche, piste, aéroport, trafic | OIFK, LFTH, KLAX, vue aéroport |
+  | E-METEO | orage, pluie, couches nuageuses traversées | orage J0, `cirrus-weather` |
+  | E-NUIT | nuit urbaine | parcours nuit J8 |
+  | E-SOL | à pied (le marcheur, tracé) | Chamonix (J5-3) |
+  | E-ASTRE | Lune, Mars, Titan, Jupiter proche | `moons-ground`, `titan-ground`, `aurora-jupiter` |
+
+  Chaque environnement a des **vues figées** (position WGS84, heure, météo), **un plan en mouvement pas à pas** (la méthode de
+  `motion-quality` et du réalisateur) et **un court parcours en temps réel**. Le jeu sait dans quel environnement il est grâce aux
+  signaux qu'il a déjà (corps proche `NEAR_KIND`, hauteur sur le sol, raster éligible, bits météo de la clé, densité du décor publié,
+  vue cockpit ou extérieure).
+- **Machine** : une empreinte (fournisseur, architecture et description de l'adaptateur, limites WebGPU, taille et fréquence de
+  l'écran) et une mesure courte (Kerr Score ou micro-banc). Une **classe de machine** regroupe celles qui se ressemblent.
+- **Profil** : pour une classe de machine et un environnement, le vecteur de réglages retenu, avec son coût et sa qualité mesurés.
+- **Coût** : temps GPU p50/p95 borné et soutenu, temps du thread principal, mémoire, compilations déclenchées.
+- **Qualité** : les scores de RM3 et les votes de Sam (RM4).
+- **Attente** : un moment où le joueur ne voit pas ce qu'il devrait (noyau qui compile, tuiles, décor), avec sa durée, sa cause et
+  ce qui s'affiche pendant ce temps.
+
+---
+
+## 5. Les lots
+
+Quatre phases. A mesure, B choisit et applique, C anticipe, D filme vrai. C peut commencer après RM1, en parallèle de B.
+
+```mermaid
+flowchart LR
+  RM0[RM0 boutons] --> RM2[RM2 banc de coût v2]
+  RM1[RM1 environnements] --> RM2
+  RM1 --> RM3[RM3 sondes qualité]
+  RM3 --> RM4[RM4 votes de Sam]
+  RM2 --> RM5[RM5 optimiseur]
+  RM4 --> RM5
+  RM5 --> RM6[RM6 parcours réels]
+  RM6 --> RM7[RM7 profils dans le jeu]
+  RM1 --> RM8[RM8 carte des attentes]
+  RM8 --> RM9[RM9 anticipation]
+  RM8 --> RM10[RM10 moins de compilations]
+  RM8 --> RM11[RM11 stratégies d'attente]
+  RM7 --> RM12[RM12 films vrais]
+  RM9 --> RM12
+  RM12 --> RM13[RM13 qualification continue + autres machines]
+```
+
+### Phase A — Mesurer le jeu tel qu'il est
+
+**RM0 — Les boutons (S).** Inventaire généré des réglages qui touchent l'image ou le coût : type, plage, crans du menu, effet
+(uniforme, clé de noyau via `featuresOf`/`tuneKey`, données rechargées, décor relancé), famille de budget (GRAPHICS-PIPELINE §8.4),
+ceux que le gouverneur bouge déjà, classe « contenu » ou « précision » (proposée, tranchée par Sam en Q1). Un module unique
+(`src/quality/knobs.ts` ou équivalent) généré ou vérifié depuis `settings.ts` pour ne pas dériver ; un test unitaire qui échoue si un
+réglage nouveau n'y est pas classé. *Fini quand* : la table est dans ce plan et dans GRAPHICS-PIPELINE, le test passe.
+
+**RM1 — Les environnements (M).** Le catalogue du §4 en code (vues figées, plans pas à pas, parcours), le classificateur
+d'environnement (pur, testé sur des états enregistrés, avec hystérésis pour ne pas basculer à chaque image au passage d'un seuil),
+exposé en `__bh` (lecture seule) et dans le HUD de diagnostic. *Fini quand* : le classificateur reconnaît chaque vue de référence
+(tests unitaires), un e2e court le montre basculer sur une descente orbite → ville, et Sam a validé la liste (Q2).
+
+**RM2 — Le banc de coût v2 (M).** `settings-cost.ts` étendu : par environnement, par bouton, A B B A, cadence bornée, machine chauffée
+puis tenue (protocole J0), GPU par passe (`gpuprof`), thread principal, mémoire (`vram.ts`), compilations déclenchées. Les
+interactions par un plan réduit (chaque bouton depuis une base, puis les paires qui partagent une passe : échelle × taux d'ombrage,
+portée × décor, eau × réflexions), pas la grille complète. Les témoins : A/A, et un coût injecté connu (une boucle GPU de durée
+réglée) que le banc doit retrouver. Les quatre réglages écartés le 20 oct. expliqués. Sur kerr-mini puis le M1 Max (au calme).
+*Fini quand* : une fiche par machine (tuiles, graphique coût par bouton et par environnement), `costs.ts` régénéré, la mesure
+remplacée marquée « périmée » dans GRAPHICS-PIPELINE.
+
+**RM3 — Les sondes de qualité (M).** Une référence par vue = la même vue convergée, chaque pixel tracé, ratio 2 (le chemin de
+`quality.ts`, `film.still`), à la même définition de sortie. Quatre mesures :
+1. **Fidélité perceptive** : FLIP (NVIDIA ꟻLIP) et SSIM contre la référence ; le PSNR gardé pour la continuité. La bibliothèque est
+   examinée selon la règle des bibliothèques (licence, Bun, coût) ; implémentation TS de préférence, pour tourner sur le mini sans
+   numpy (Q4).
+2. **Netteté en mouvement** : les images pas à pas du plan en mouvement contre la référence convergée à la même pose (Q6 de
+   PLAN-REFRACTION-HORIZONS, `motion-quality`).
+3. **Stabilité dans le temps** : le scintillement (différence d'une image à la suivante, caméra immobile puis panoramique lent,
+   compensée du mouvement) — arbres, eau, reflets, câbles, bords de tuiles.
+4. **Complétude** : lue dans l'état du moteur (tuiles en attente, décor publié, couronnes manquées, LOD qui saute), pas dans les pixels.
+
+Les témoins : flou, bruit, image décalée d'une image, tuile retirée injectés, qui doivent être vus ; A/A nul. *Fini quand* : les quatre
+sondes ont passé leurs témoins sur les deux Macs et leurs chiffres sur trois environnements sont montrés à Sam.
+
+**RM4 — Les votes de Sam (S).** Une page (vue du tableau de bord, montrée dans T3) : paires anonymisées A/B, recadrage 1:1 et clip en
+mouvement de deux secondes, « A mieux / B mieux / pareil ». Les votes sont gardés dans le dépôt (`docs/quality/votes.jsonl`, avec
+les vues, réglages et commit). Ils servent à caler le seuil « différence visible » de chaque sonde, par environnement. *Fini quand* :
+une séance de votes (taille en Q5) a calé les seuils, et le désaccord sonde/œil restant est écrit.
+
+### Phase B — Trouver et appliquer les meilleurs réglages
+
+**RM5 — L'optimiseur (M).** Pour chaque (machine, environnement) : la meilleure qualité sous contraintes. Contraintes : GPU p95 dans
+le budget (16,7 ms M1 Max, 40 ms mini, ou la cible propre à l'environnement selon Q6), thread principal, mémoire, aucun bouton
+« contenu » baissé, résolution interne au-dessus du plancher (Q7). Méthode : d'abord le meilleur rapport « qualité gagnée par ms »
+bouton par bouton, à partir des fiches RM2 et RM3, puis le vecteur choisi revérifié en entier (les interactions), puis les
+voisins immédiats essayés. Sortie : un fichier de profils par classe de machine (`src/quality/profiles/…`) avec sa provenance, et
+la **frontière qualité/coût** montrée à Sam : chaque candidat en point, le profil choisi entouré. Sam valide en votant sur les
+deux ou trois derniers (D2). *Fini quand* : un profil validé par environnement pour le mini et le M1 Max.
+
+**RM6 — Le profil en parcours réel (M).** Les profils joués en temps réel sur les parcours (titre → vol libre, approche, ville
+de nuit, orbite → rentrée, voyage G), fenêtre visible pour la cadence : cadence présentée (`cadence`), à-coups (`hitch-probe`), âge
+des instruments, chaleur soutenue. C'est le **gros e2e** de la phase. Un échec renvoie à RM5 pour cet environnement. *Fini quand* :
+les deux machines tiennent leur cible sur chaque parcours, mesuré, montré à Sam.
+
+**RM7 — Les profils dans le jeu (L).** Le module d'autorité (§3) : la machine reconnue (empreinte + mesure retenue, à la place du
+palier deviné quand un profil existe), le profil appliqué à l'entrée de chaque environnement **sans à-coup** (un changement qui
+change la clé du noyau est compilé avant d'arriver, RM9 ; sinon il attend, Q8), le gouverneur gardé comme ajustement fin sous le
+profil. En mode Jeu automatique, le profil est appliqué ; une machine inconnue reçoit la proposition du profil le plus proche
+(panneau ou TARS, même action métier que la proposition de `offerLighter`) ; un réglage changé à la main reste au joueur. L'écran
+Réglages montre « Profil : kerr-mini · vol bas ville » et le coût mesuré des réglages pour cette machine. `__bh.profile` (BH-API),
+pour que les e2e et les films lisent le même profil. Règle 2 : l'ancienne règle (palier deviné, plafonds de `effectiveQuality`)
+perd son chemin au lot de retrait suivant, daté. *Fini quand* : les e2e ciblés et le parcours RM6 passent avec les profils en
+jeu, et une machine inconnue (le PC sous un autre nom, ou un profil effacé) voit la proposition.
+
+### Phase C — Des compilations et des chargements prévus
+
+**RM8 — La carte des attentes (M).** Chaque compilation (clé, sorte, durée, déclencheur, bloquante ou non) et chaque attente de
+données (tuiles, cartes, décor, cellules) tracées le long de parcours réels de tous les modes : titre → chaque mode, missions,
+voyage G (Lune, Mars, Jupiter), rentrée du Ranger, vue aéroport, guerre, marcheur, changement de réglage, arrivée d'une météo,
+nuit. **À froid** (`KC_COLD`) **et à chaud**, **cache du lab coupé** (`E2E_EARTH_DATA=0`) avec un **réseau bridé** de joueur, puis
+cache plein, sur le mini et le M1 Max. Les pipelines hors traceur mesurés pour la première fois. Les chiffres de
+GRAPHICS-PIPELINE §5.5 et §7 renouvelés (les anciens marqués « périmés »). *Fini quand* : une frise par parcours et par machine
+(ce que voit le joueur seconde par seconde, en captures) et le classement des attentes par durée × fréquence. C'est la base de la
+réponse de Sam à D4.
+
+**RM9 — L'anticipation (L).** Un module unique, à la place de `prewarmEarthFlight` et `prewarmNear` qui en deviennent deux cas :
+à partir de l'état du jeu (le mode choisi au titre, le plan de mission, la cible d'un voyage, le plan de vol et la route, la météo
+qui arrive, la tombée de la nuit, la descente vers un environnement, le profil du prochain environnement), il prévoit les clés de
+noyau et les données qui seront demandées, et les prépare en arrière-plan **dans un seul budget** partagé avec le préchargement
+des tuiles (`arrival-prefetch`, départ CM3). Les démarrages de compilation, qui coûtent du thread principal (J7-7), sont placés aux
+moments où un à-coup ne se voit pas (titre, voile, voyage, rail). Mesures : le taux de réussite (la clé prête quand on en a besoin),
+les compilations faites pour rien, le coût de l'anticipation elle-même. *Fini quand* : sur les parcours de RM8, les attentes de
+compilation des cas prévisibles sont sous un seuil fixé par Sam (Q10), mesuré à froid.
+
+**RM10 — Moins de compilations, plus courtes (L, par lots).** Côté shaders, guidé par la carte RM8 et lot par lot (règle 1) :
+réduire les clés qu'un parcours traverse (un bit de clé qui pourrait devenir une branche uniforme bon marché, mesuré), garder les
+noyaux petits (décision du 12–13 nov.), viser d'abord les gros coûts mesurés (Jupiter proche, `main` D3D12, premier noyau de la
+partie), étudier ce que Chrome garde d'une session à l'autre par plateforme (cache Metal conservé sur macOS, pas de gain Dawn sur
+Windows) et ce qu'on peut compiler pendant l'intro. *Fini quand* : chaque lot ouvert a son gain mesuré à froid sur deux machines
+au moins.
+
+**RM11 — Les stratégies d'attente (selon D4, M).** Avec la carte RM8 et ce que RM9 et RM10 n'ont pas pu supprimer, Sam choisit par
+classe d'attente ce qu'on montre : un rail dans le moteur (voyage, orbite tracée, approche lente, ciel d'attente : caméra
+cinématique, son et TARS qui continuent, durée réglée sur l'attente prévue), une vidéo pré-rendue par l'outil promo (poids à
+télécharger, image qui n'est pas l'état du monde), un secours, ou un mélange. Les rails réutilisent le réalisateur (`pathAt`, plans
+sans à-coup), `__bh.tour` et le voyage G. *Fini quand* : chaque attente longue de la carte a sa réponse, prototypée et jouée dans
+un parcours, montrée à Sam.
+
+### Phase D — Des films vrais, une qualification continue
+
+**RM12 — Les films au profil réel (M).** Le réalisateur reçoit `PROMO_PROFILE=<machine>` : il applique le profil du module d'autorité
+**environnement par environnement**, comme le jeu (le classificateur tourne pendant le film), image par image à la cadence du jeu
+**mesurée par plan** et non plus une fois au premier plan (limite connue de `PROMO_FPS=game`). Le carton dit la machine et le
+profil. Un film témoin en temps réel (`E2E_RECORD=1`, même parcours, même machine) l'accompagne, et une sonde de parité (RM3)
+compare les deux images : le film image par image doit montrer la même image que le jeu, aux à-coups près. `cuts.json` garde le
+profil vu à chaque seconde (`render.seen`). *Fini quand* : un film par machine (mini, M1 Max) sur trois environnements au moins, sa
+parité mesurée, montré à Sam ; puis les films de PV5 selon Q12.
+
+**RM13 — La qualification continue, d'autres machines (M).** Le banc de nuit du mini revérifie chaque nuit un sous-ensemble des
+profils (coût et qualité, vues figées) et alerte si un commit les a fait sortir de leur budget ou baisser en qualité. Une vue
+« Profils » du tableau de bord montre la frontière qualité/coût, les votes, l'historique. Un « kit machine » (une commande, sur
+une machine nouvelle : empreinte, micro-banc, sondes, proposition de profil) ouvre kerr-pc, l'iPad, puis d'autres ordinateurs
+(Q14). *Fini quand* : une alerte de témoin (régression injectée) est attrapée par le banc de nuit, et le kit a produit le profil de
+kerr-pc.
+
+### Les e2e dans ce plan
+
+- **Les e2e normaux tournent sous un profil déclaré.** Le harnais applique le profil de la machine du lab (ou le dit quand un test
+  impose ses réglages), et l'écrit dans son bandeau. On teste ainsi le jeu du joueur, pas une configuration de test.
+- **Les e2e de mesure** (RM2, RM3, RM6, RM8) suivent E2E et E2E-VOLS : attentes plafonnées et dites, réglages relus, cockpit par
+  défaut, captures aux moments clés montrées à Sam, sorties complètes en fichier (jamais tronquées).
+- **Les films** (RM12) réutilisent les scénarios de PV4/PV5 ; ils ne remplacent pas les e2e de vol.
+
+---
+
+## 6. Les questions, à répondre au fil des lots
+
+| # | Lot | Question | Qui répond, quand |
+|---|---|---|---|
+| Q0 | — | Mode du plan : normal (vérifié au fil de l'eau) ou speed (un gros e2e à la fin de chaque phase) ? Proposition : normal pour A (des sondes neuves, à témoins), speed possible pour B à D. | Sam, avant RM0 |
+| Q1 | RM0 | Quels réglages sont du **contenu** intouchable, lesquels de la **précision** que l'optimiseur peut baisser ? (Cas limites : densité de l'herbe, décor « équilibré », portée du détail, nuages volumétriques, FFT de la mer, ombres du décor, reflets SSR.) | Sam, sur la table de RM0 |
+| Q2 | RM1 | La liste des environnements est-elle juste et assez fine ? (Ville de jour et de nuit séparées ? Cockpit et vue extérieure séparés ? Les astres un par un ?) | Sam, sur les captures de RM1 |
+| Q3 | RM2 | Quel temps de lab par semaine pour les campagnes ? Le mini fait aussi le banc de nuit, les e2e et les films ; ce Mac doit rester calme pendant ses mesures. | Sam, avant RM2 |
+| Q4 | RM3 | FLIP et SSIM conviennent-ils, ou faut-il aussi une mesure apprise (LPIPS : poids d'un réseau, Python) ? Calcul en TS (portable) ou en Python ? | la mesure (témoins), puis Sam |
+| Q5 | RM4 | Combien de paires par séance de votes, et à quel rythme ? | Sam |
+| Q6 | RM5 | La cible est-elle la même dans tous les environnements ? (60 sur le M1 Max partout, ou 30 accepté pour l'espace tracé et la vue fixe de l'observatoire ? 25 sur le mini partout ?) | Sam, sur la frontière de RM5 |
+| Q7 | RM5 | Le plancher de résolution interne : 2/3 par axe (hypothèse de la stratégie §8.1) ? 0,5 seulement avec sa preuve après désocclusion ? | la mesure, puis Sam |
+| Q8 | RM7 | En vol, un changement de profil peut-il changer la clé du noyau (compilée d'avance), ou seulement des valeurs sans recompilation ? | la mesure RM8/RM9, puis Sam |
+| Q9 | RM7 | Sur une machine inconnue, un micro-banc au premier lancement est-il acceptable ? Combien de secondes, à quel moment (pendant l'intro) ? | Sam |
+| Q10 | RM9 | Quelle attente de compilation est acceptable à froid, par moment (lancement, voyage, changement de lieu) ? | Sam, sur la carte RM8 |
+| Q11 | RM11 | **(D4)** Pour chaque classe d'attente longue : rail dans le moteur, vidéo pré-rendue, secours, ou mélange ? | Sam, sur la carte RM8 |
+| Q12 | RM12 | Les films déjà tournés au maximum (les sept films et la bande-annonce de PV5) : retournés au profil réel, ou gardés comme vitrine avec la mention de leurs réglages ? | Sam |
+| Q13 | RM12 | La bande-annonce publique montre-t-elle le mini, le M1 Max, ou les deux côte à côte ? | Sam |
+| Q14 | RM13 | Quand ajouter kerr-pc, l'iPad, d'autres ordinateurs ? Avec quelle cible pour le PC ? | Sam |
+| Q15 | RM3/RM12 | Les profils doivent-ils aussi couvrir le HDR (l'écran de ce Mac) ? Les mesures de couleur restent sur le SDR du mini. | Sam |
+
+---
+
+## 7. Risques
+
+- **Le bruit de mesure** (M1 Max « Heavy GPU » ±80 %, chaleur, autres sessions sur le même GPU, Agent Universe sur le lab) : protocole
+  J0, alternance, repos thermique, `chrome-lock`, demander la suspension d'Agent Universe avant une campagne.
+- **L'explosion combinatoire** : des boutons × des environnements × des machines. Réponse : un plan réduit (RM2), l'optimiseur glouton
+  puis vérifié (RM5) et des environnements regroupés.
+- **Le surapprentissage sur les vues de référence** : chaque profil revérifié en parcours réel (RM6), et une vue tenue à l'écart pour
+  le contrôle.
+- **Des profils périmés par le code des autres sessions** : leur provenance et le banc de nuit (RM13).
+- **Des métriques qui ne voient pas ce que voit Sam** : ses votes calent les seuils (RM4), et un écart persistant reste écrit, pas caché.
+- **Le cache du lab qui masque le réseau d'un joueur** : RM8 mesure cache coupé et réseau bridé.
+- **Le cache Metal de macOS** garde des noyaux d'un profil Chrome à l'autre : un « froid » ne l'est qu'avec `KC_COLD` (seulement sur
+  le mini). Un premier lancement chez un joueur Windows est plus lent que tout ce que mesure le lab sur Mac.
+- **Un changement de profil qui fait lui-même un à-coup** : interdit sans compilation d'avance (RM7/RM9).
+- **IGN** : une seule charge lourde à la fois entre les deux Macs (429).
+
+## 8. Ce que ce plan ne fait pas
+
+Pas de réécriture du renderer ; pas de contenu supprimé pour une cadence ; pas d'image dégradée pour le mini au-delà des décisions de
+Sam ; pas de nouvelle machine achetée ; pas de bibliothèque ajoutée sans son examen (§18 de la stratégie) ; il ne change rien aux
+cibles de cadence décidées ; les films de vitrine déjà faits restent tels quels jusqu'à Q12.
+
+## 9. Ce qui sera réutilisé, ce qui sera retiré
+
+**Réutilisé** : `settings-cost.ts`, `quality.ts`, `motion-quality`, `flight-quality`, `cadence`, `hitch-probe`, `kernel-compile`,
+`j0-reference`, le banc de nuit, le Kerr Bench, le réalisateur des films, le tableau de bord, `thermal.ts`, `remote.ts`, le cache de
+données du lab. **Retiré, au lot de retrait daté (règle 2)** : le palier deviné quand un profil mesuré existe, les plafonds de
+`effectiveQuality` que le profil remplace, les deux anticipations séparées (`prewarmEarthFlight`, `prewarmNear`) fondues dans RM9,
+`costs.ts` écrit à la main ou périmé.
+
+## 10. Contribution à la destination
+
+Stratégie §8 (régularité, temps jusqu'à une scène utile, profils par machine au lieu d'une cible unique), §19 (expérience continue :
+transitions et attentes), J7 (à-coups), 60 images/s progressifs : on mesure enfin, par machine et par lieu, où va chaque ms et ce
+qu'elle rapporte à l'image. Aucun gain n'est attendu de l'écriture de ce plan.
+
+## 11. État des lots
+
+| Lot | État |
+|---|---|
+| RM0–RM13 | non commencés (4 déc. 2026) |
