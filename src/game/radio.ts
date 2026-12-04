@@ -20,6 +20,13 @@ export const ROLE_VOICE: Record<Exclude<RadioRole, "tower">, { fr: string; en: s
   tanker: { fr: "aura-2-agathe-fr", en: "aura-2-orion-en" },
 };
 
+/** the airliners' crews on the airport's frequency (traffic/atc.ts): Aura's voices, one per movement (its id hashed — the same as the
+ *  films' radio, tests/e2e/lib/radio-voices.ts); Aura has one man's voice in French, the tower's Agathe aside */
+export const CREW_VOICES: Record<"fr" | "en", readonly string[]> = {
+  fr: ["aura-2-hector-fr"],
+  en: ["aura-2-apollo-en", "aura-2-arcas-en", "aura-2-draco-en", "aura-2-callista-en", "aura-2-atlas-en"],
+};
+
 const PREFIX = /^(?:([^,:]{1,24}),\s*(?:ici\s+)?)?(Mother|Paddles|Shooter|Darkstar|AWACS|Tour|Tower|Texaco(?: \d+)?)\s*:\s*/i;
 
 /** A radio line's role by its words, and the line without the role's name (an addressee kept: "F-35C, …"). */

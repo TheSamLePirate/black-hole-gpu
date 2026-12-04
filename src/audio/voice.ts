@@ -37,6 +37,8 @@ export interface VoiceLine {
   ttl?: number;
   /** its own language (the airport's radio in French or English whatever the interface's — traffic/atc.ts); else the interface's */
   lang?: "fr" | "en";
+  /** whose voice it is (an airliner's id on the airport's frequency): every line of one key said by the same voice */
+  voiceKey?: string;
 }
 
 interface Queued extends VoiceLine {
@@ -113,8 +115,32 @@ export function voiceScore(v: { lang: string; name: string; localService: boolea
   // (the novelty voices of macOS: not for a cockpit)
   if (/bells|bubbles|cellos|jester|organ|trinoids|whisper|zarvox|bahh|boing|wobble|bad news|good news|superstar|albert|fred/i.test(v.name))
     s -= 20;
+  // (the dated synthetic ones — Eloquence's Eddy, Flo, Grandma… and MacinTalk's Junior, Kathy, Ralph —: in a language, below its
+  // natural voices — Thomas, Jacques, Samantha, Daniel —, said only when it has none)
+  if (/^(eddy|flo|grandma|grandpa|reed|rocko|sandy|shelley|junior|kathy|ralph)\b/i.test(v.name)) s -= 8;
   if (v.localService) s += 1;
   return s;
+}
+
+/** The system voices a radio's voices are drawn from (the crews, the wingman…): the language's, best first, never a novelty one; its
+ *  dated synthetic ones only when it has fewer than two natural ones (Sam, 4 Dec 2026: an airliner's crew said by « Bubbles »). */
+export function radioVoices<V extends { lang: string; name: string; localService: boolean }>(voices: readonly V[], want: "fr" | "en"): V[] {
+  const seen = new Set<string>();
+  const ranked = voices
+    .map((v) => ({ v, s: voiceScore(v, want) }))
+    .filter((x) => x.s >= 0 && !seen.has(x.v.name) && (seen.add(x.v.name), true))
+    .sort((a, b) => b.s - a.s);
+  const natural = ranked.filter((x) => x.s >= 10);
+  return (natural.length >= 2 ? natural : ranked).map((x) => x.v);
+}
+
+/** A key's number (an airliner's id: the same crew, the same voice for all its lines) — FNV-1a, its bits mixed. */
+export function voiceHash(s: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
+  h = Math.imul(h ^ (h >>> 16), 0x85ebca6b);
+  h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);
+  return (h ^ (h >>> 16)) >>> 0;
 }
 
 /** The voice each speaker speaks with: its rate and pitch (mission control a touch quicker, the callouts

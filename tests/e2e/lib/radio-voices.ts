@@ -10,6 +10,7 @@
 
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { voiceHash } from "../../../src/audio/voice";
 
 /** a line of the radio taped with its frame (src/audio/film-sound.ts TapeVoice) */
 export interface RadioLine {
@@ -47,14 +48,9 @@ const CREWS: Record<RadioLine["lang"], RadioVoice[]> = {
   ],
 };
 
-const hash = (s: string) => {
-  let h = 2166136261;
-  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
-  // (its bits mixed — FNV's low ones alone gave two voices to eight crews)
-  h = Math.imul(h ^ (h >>> 16), 0x85ebca6b);
-  h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);
-  return (h ^ (h >>> 16)) >>> 0;
-};
+// (the game's own: a crew's voice in the game and in its film drawn by the same number — FNV's bits mixed, its low ones alone gave two
+// voices to eight crews)
+const hash = voiceHash;
 
 /** a line's voice: the tower's, or its crew's (the same for every line of one movement) */
 export function voiceFor(l: Pick<RadioLine, "who" | "lang" | "id">): RadioVoice {

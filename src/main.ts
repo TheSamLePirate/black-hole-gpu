@@ -132,7 +132,7 @@ import { type LessonId, LESSONS } from "./game/lessons";
 import { fromRunway } from "./game/ils";
 import { VIEWS as EXCEPTIONAL_VIEWS, viewSpec } from "./game/views";
 import { openViews, type ViewsHost } from "./ui/views";
-import { ROLE_VOICE, roleOfLine } from "./game/radio";
+import { CREW_VOICES, ROLE_VOICE, roleOfLine } from "./game/radio";
 import { threatRole } from "./game/threats";
 import { findRunway, runwayOf } from "./controller/ils";
 import { MissionMap } from "./ui/missionmap";
@@ -278,7 +278,7 @@ import { haptics } from "./input/haptics";
 import type { TravelGoal } from "./controller/travel";
 import type { Vec3 } from "./physics";
 import { sound } from "./audio/engine";
-import { Speech, voiceScore } from "./audio/voice";
+import { radioVoices, Speech, voiceHash, voiceScore } from "./audio/voice";
 import { synthesize } from "./audio/formant";
 import { phonemes } from "./audio/g2p";
 import { Subtitles } from "./ui/subtitles";
@@ -1901,14 +1901,16 @@ async function main() {
     systemVoice: (l) =>
       l.speaker === "tars"
         ? { name: settings.tarsSystemVoice || undefined, rate: settings.tarsVoiceRate, pitch: settings.tarsVoicePitch }
-        : roleSystemVoice(l.speaker, l.lang ?? lang),
+        : roleSystemVoice(l.speaker, l.lang ?? lang, l.voiceKey),
   });
-  /** the radio's roles' system voices (I4): another of the language's voices for each, when there are several */
-  function roleSystemVoice(sp: string, want: "fr" | "en" = lang): { name?: string } | null {
+  /** the radio's roles' system voices (I4): another of the language's voices for each, when there are several — its natural ones, never
+   *  a novelty one (radioVoices: the airliners' crews in English were said by macOS's « Bubbles », Sam 4 Dec 2026); a crew (`key`: its
+   *  airliner) the same voice for all its lines */
+  function roleSystemVoice(sp: string, want: "fr" | "en" = lang, key?: string): { name?: string } | null {
     const k = ["wingman", "awacs", "mother", "lso", "tanker", "pilot"].indexOf(sp);
     if (k < 0 || typeof speechSynthesis === "undefined") return null;
-    const vs = speechSynthesis.getVoices().filter((v) => v.lang.toLowerCase().startsWith(want));
-    return vs.length > 1 ? { name: vs[(k + 1) % vs.length]!.name } : null;
+    const vs = radioVoices(speechSynthesis.getVoices(), want);
+    return vs.length > 1 ? { name: vs[(key ? voiceHash(key) : k + 1) % vs.length]!.name } : null;
   }
   /** what speaks a line, of the game's own (null: the system's): Deepgram when chosen and within reach, the robot (English) */
   function ownVoice(l: import("./audio/voice").VoiceLine): Promise<void> | null {
@@ -1931,6 +1933,13 @@ async function main() {
       const L = l.lang ?? lang;
       if (e === "deepgram" || (e === "auto" && reach))
         return deepgramSay(l.text, L === "fr" ? settings.radioVoiceFr : settings.radioVoiceEn, false, "radio", () => null);
+    }
+    // (the airliners' crews on the airport's frequency: Aura's voices, one per airliner, like the tower's)
+    if (l.speaker === "pilot" && l.voiceKey) {
+      const e = settings.radioVoiceEngine;
+      const pool = CREW_VOICES[l.lang ?? lang];
+      if (e === "deepgram" || (e === "auto" && reach))
+        return deepgramSay(l.text, pool[voiceHash(l.voiceKey) % pool.length]!, false, "radio", () => null);
     }
     // (the radio's roles — I4 —: a voice of their own each)
     if (l.speaker === "wingman" || l.speaker === "awacs" || l.speaker === "mother" || l.speaker === "lso" || l.speaker === "tanker") {
@@ -9893,6 +9902,7 @@ async function main() {
         radio: true,
         ttl: 25_000,
         lang: l.lang,
+        voiceKey: l.who === "pilot" ? l.id : undefined,
       });
     }
   };

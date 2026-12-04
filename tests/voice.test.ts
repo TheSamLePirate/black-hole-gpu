@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { readingMs, voiceScore, VoiceQueue, type VoiceLine } from "../src/audio/voice";
+import { radioVoices, readingMs, voiceHash, voiceScore, VoiceQueue, type VoiceLine } from "../src/audio/voice";
 
 // PLAN-TARS T1: the voices' queue — the most urgent first, a more urgent line cutting the one being said, the
 // same line not said twice running, a stale one dropped — and the system voice chosen.
@@ -56,4 +56,66 @@ test("the system voice: the language, then the better ones; the novelty voices n
   expect(voiceScore(vs[1]!, "en")).toBe(-1);
   expect(readingMs("ok")).toBe(2500);
   expect(readingMs("x".repeat(100))).toBe(6900);
+});
+
+test("the radio's voices: natural ones, never a novelty one — the crews in English were said by « Bubbles » (Sam, 4 Dec 2026)", () => {
+  // (this Mac's voices as Chrome lists them, alphabetically — the old pick, the 7th English one, was « Bubbles »)
+  const mac = (name: string, lang: string) => ({ name, lang, localService: true });
+  const vs = [
+    mac("Albert", "en-US"),
+    mac("Aman", "en-IN"),
+    mac("Amélie", "fr-CA"),
+    mac("Bad News", "en-US"),
+    mac("Bahh", "en-US"),
+    mac("Bells", "en-US"),
+    mac("Boing", "en-US"),
+    mac("Bubbles", "en-US"),
+    mac("Cellos", "en-US"),
+    mac("Daniel (English (United Kingdom))", "en-GB"),
+    mac("Eddy (English (US))", "en-US"),
+    mac("Eddy (French (France))", "fr-FR"),
+    mac("Flo (French (France))", "fr-FR"),
+    mac("Grandma (French (France))", "fr-FR"),
+    mac("Jacques", "fr-FR"),
+    mac("Junior", "en-US"),
+    mac("Karen", "en-AU"),
+    mac("Moira", "en-IE"),
+    mac("Rocko (French (France))", "fr-FR"),
+    mac("Samantha", "en-US"),
+    mac("Sandy (English (US))", "en-US"),
+    mac("Thomas", "fr-FR"),
+    mac("Trinoids", "en-US"),
+    mac("Zarvox", "en-US"),
+  ];
+  const en = radioVoices(vs, "en").map((v) => v.name);
+  const fr = radioVoices(vs, "fr").map((v) => v.name);
+  expect(en.slice(0, 2).sort()).toEqual(["Daniel (English (United Kingdom))", "Samantha"]);
+  expect(en).toEqual(expect.arrayContaining(["Aman", "Karen", "Moira"]));
+  for (const bad of [
+    "Albert",
+    "Bubbles",
+    "Cellos",
+    "Trinoids",
+    "Zarvox",
+    "Bad News",
+    "Eddy (English (US))",
+    "Sandy (English (US))",
+    "Junior",
+  ])
+    expect(en).not.toContain(bad);
+  expect(fr.slice(0, 2).sort()).toEqual(["Jacques", "Thomas"]);
+  expect(fr).not.toContain("Eddy (French (France))");
+  // (a language with a single natural voice: its dated ones join it, the novelty ones never)
+  const few = radioVoices([mac("Thomas", "fr-FR"), mac("Eddy (French (France))", "fr-FR"), mac("Bubbles", "en-US")], "fr").map(
+    (v) => v.name,
+  );
+  expect(few).toEqual(["Thomas", "Eddy (French (France))"]);
+  // (the tower's — the best by score —: a natural voice, not Eloquence's first in the list)
+  const best = (w: "fr" | "en") => [...vs].sort((a, b) => voiceScore(b, w) - voiceScore(a, w))[0]!.name;
+  expect(["Jacques", "Thomas"]).toContain(best("fr"));
+  expect(["Samantha", "Daniel (English (United Kingdom))"]).toContain(best("en"));
+  // (a crew's voice: the same for all its lines, crews spread over the voices)
+  expect(voiceHash("a1b2c3")).toBe(voiceHash("a1b2c3"));
+  const spread = new Set(["ab12", "cd34", "ef56", "gh78", "ij90", "kl11", "mn22", "op33"].map((k) => voiceHash(k) % en.length));
+  expect(spread.size).toBeGreaterThanOrEqual(3);
 });
