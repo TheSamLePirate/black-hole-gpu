@@ -44,7 +44,7 @@ import type { Mission } from "./mission";
 import type { CockpitScreens } from "./ui/cockpitscreens";
 import type { SoundDirector } from "./audio/director";
 import { robotVoice, SoundEngine, sound } from "./audio/engine";
-import { FilmTape, levelOf, renderTape, wavOf } from "./audio/film-sound";
+import { levelOf, renderTape, wavOf } from "./audio/film-sound";
 import { hdr10Frame } from "./hdr10";
 import { synthesize } from "./audio/formant";
 import { phonemes } from "./audio/g2p";
@@ -84,7 +84,7 @@ import { cameraFrame, homePosition, setHolePose, setHomePose } from "./camera";
 import { mouth } from "./wormhole";
 import { bodyLook, type Body } from "./targeting";
 import { setDateNow } from "./util/now";
-import { advanceFrameClock, frameNow } from "./frameclock";
+import { advanceFrameClock } from "./frameclock";
 import type { FlightPhase } from "./game/phase";
 import type { Pwa } from "./pwa";
 import type { NetLight } from "./ui/net-light";
@@ -92,28 +92,15 @@ import type { GameMode, ModeState } from "./game/modes";
 import { DeckPicker } from "./a320/deckpick";
 import { fieldByCode } from "./world/runways";
 import { approachesForAsync } from "./world/approaches";
-import {
-  cellPool,
-  forestPool,
-  forestPoolMade,
-  meshPool,
-  meshPoolMade,
-  readBuildingCells,
-  streetPool,
-  streetPoolMade,
-} from "./system/cell-workers";
-import { FOREST_CACHE, readForestHeader } from "./system/forest-cells";
-import { CELL_CACHE, type CellWant } from "./system/cell-pool";
+import { cellPool, forestPool, meshPool, readBuildingCells, streetPool } from "./system/cell-workers";
+import { readForestHeader } from "./system/forest-cells";
+import type { CellWant } from "./system/cell-pool";
 import { tilesWithin } from "./system/ign-canopy";
-import { STREET_CACHE } from "./system/street-cells";
-import { FOREST_NEAR_M, MESH_NEAR_M } from "./system/building-cells";
-/** PLAN-J8 J8-A (c), Sam's decision of 17 Nov 2026: the far layer's cells refused for its budget no nearer than this [m] do not hold
- *  `flightReady` — counted apart in its notes (none refused nearer over Paris's track: 17.9 km at the nearest, j8-far-track) */
-const FAR_BUDGET_NEAR_M = 12_000;
-import { BDTOPO_Z, inBdtopoBox } from "./system/bdtopo";
-import { MESH_CACHE, readMeshHeader } from "./system/mesh-cells";
-import { cellsAlong, censusRings } from "./system/zone-cells";
-import { corridorDistance, ZONE_FAR_REACH_M, ZONE_STREET_REACH_M } from "./system/zones";
+import { BDTOPO_Z } from "./system/bdtopo";
+import { readMeshHeader } from "./system/mesh-cells";
+import { censusRings } from "./system/zone-cells";
+// (PLAN-RENDU-VIDEO-AAA RV1: `flightReady` is the world's readiness, owned by studio/readiness.ts)
+import { worldReadiness } from "./studio/readiness";
 
 /** the A320 deck's picker (a320DeckAt: the controls seen from the seat) */
 let deckPick: DeckPicker | null = null;
@@ -204,6 +191,8 @@ export interface BhContext {
   freeze(on: boolean): void;
   /** the loop's film hold (main.ts): on, a frame drawn only while n > 0 (__bh.film) */
   filmHold: { on: boolean; n: number; dt: number };
+  /** the film's clock (studio/film-clock.ts — PLAN-RENDU-VIDEO-AAA RV2): `__bh.film` and the player's Studio share it */
+  filmClock: import("./studio/film-clock").FilmClock;
   /** the free camera set at a place as a cut (__bh.film.eye): height over the ellipsoid [m], heading and pitch [°], field [°] */
   filmEye(lat: number, lon: number, hM: number, heading: number, pitch: number, fov?: number, roll?: number, body?: string): boolean;
   /** the craft a film can follow beyond the pilot's (main.ts: the traffic, the ships, the wingmen, a fight's aircraft and missiles):
@@ -267,8 +256,9 @@ export function installBh(c: BhContext) {
     touch();
     return sim.time;
   };
-  /** the film captured frame by frame (__bh.film): its rate, its frames so far, the real traffic's clock before it */
-  let film: { fps: number; frames: number; trafficClock: CameraController["trafficClock"] } | null = null;
+  /** the film captured frame by frame (__bh.film): its rate, its frames so far — the film's clock, studio/film-clock.ts (RV2), shared
+   *  with the player's Studio */
+  const filmNow = () => (c.filmClock.on ? { fps: c.filmClock.fps, frames: c.filmClock.frames } : null);
   /** the film's sound rendered (PV3): its WAV's bytes, read by parts (`film.audioPart`) */
   let filmWav: Uint8Array | null = null;
   /** the page's interface for the next HDR10 frame (`film.uiLayer`): the DOM's panels as the director's capture saw them, alone */
@@ -836,156 +826,8 @@ export function installBh(c: BhContext) {
           const cells = await readBuildingCells([...tiles.values()]);
           return { cells: cells.length, rings: censusRings(cells, lat, lon, ringsM) };
         },
-        flightReady: async (o?: { track?: { points: readonly (readonly [number, number, number?])[] } }) => {
-          const why: string[] = [];
-          const t = renderer.earthTiles;
-          if (t.pending > 0 || t.orthoPending > 0) why.push(`tiles ${t.pending} + orthophotos ${t.orthoPending} pending`);
-          // (a tile whose load failed is no longer « pending » — offline, one missing from a zone — but drawn from its parent: missing)
-          if (t.standIns > 0) why.push(`${t.standIns} tiles failed, drawn from their parent's`);
-          // (the Moon's or Mars's own tiles — their relief and imagery, system/moon-tiles.ts — drawn there and still coming: without
-          // them the ground is the global map's alone; the promo films down to the Moon and into Valles Marineris wait for them, PV5,
-          // 3 Dec 2026)
-          const mt = renderer.moonTiles;
-          if (mt.active && mt.enabled && mt.pending > 0) why.push(`${mt.world} tiles ${mt.pending} pending`);
-          const s = renderer.earthScenery?.stats?.() as { status?: string; quick?: boolean } | undefined;
-          // (no near scene wanted here — over 12 km, off the Earth, past 84°, off —: nothing to wait for; a promo film's eye in space
-          // waited 120 s at its first frame for « near scene altitude », PV5, 3 Dec 2026)
-          const none = ["altitude", "away-from-earth", "polar-limit", "off", "unsupported-storage-limit"];
-          if (s && !none.includes(String(s.status)) && (s.status !== "ready" || s.quick))
-            why.push(`near scene ${s.status}${s.quick ? " (quick)" : ""}`);
-          if (renderer.earthScenery?.pending) why.push(`near scene pending: ${renderer.earthScenery.pendingWhy()}`);
-          const p = cellPool().stats();
-          if (p.queued || p.running || p.beyond) why.push(`cells: ${p.queued} queued, ${p.running} running, ${p.beyond} past the bound`);
-          // (the streets' cells — J8-L —, when asked)
-          const st = streetPoolMade()?.stats();
-          const mp = meshPoolMade()?.stats();
-          if (mp && (mp.queued || mp.running || mp.beyond))
-            why.push(`mesh cells: ${mp.queued} queued, ${mp.running} running, ${mp.beyond} past the bound`);
-          const fp = forestPoolMade()?.stats();
-          if (fp && (fp.queued || fp.running || fp.beyond))
-            why.push(`forest cells: ${fp.queued} queued, ${fp.running} running, ${fp.beyond} past the bound`);
-          if (st && (st.queued || st.running || st.beyond))
-            why.push(`street cells: ${st.queued} queued, ${st.running} running, ${st.beyond} past the bound`);
-          const far = renderer.farBuildingsOn
-            ? ((await renderer.farBuildings()).layer as {
-                missing?: number;
-                refused?: number;
-                missingRefused?: number;
-                missingNearestM?: number | null;
-              } | null)
-            : null;
-          // (Sam's decision, 17 Nov 2026 — the reserve kept at 72 MiB: the cells its budget refuses past FAR_BUDGET_NEAR_M — the farthest,
-          // 17.9 km and more over Paris — counted apart, said, not holding the flight; a cell still pending, or a refused one nearer, holds it)
-          let pastBudget: { cells: number; nearestM: number } | null = null;
-          if (far?.missing) {
-            const refused = far.missingRefused ?? 0;
-            const nearest = far.missingNearestM ?? 0;
-            if (refused === far.missing && nearest >= FAR_BUDGET_NEAR_M) pastBudget = { cells: refused, nearestM: Math.round(nearest) };
-            else why.push(`far layer: ${far.missing} wanted cells not resident`);
-          }
-          // (a track — J8-A: the flight's points —: what the whole flight will ask, not only the view at the start — a ready zone whose
-          // corridor covers every point, its building and street cells prepared; and every far cell within the far layer's reach of the
-          // track, every street cell within the lamps', in the prepared caches; J8-8: every mesh cell within MESH_NEAR_M of it — the BD
-          // TOPO's, in the IGN's box: elsewhere its meshes are a later step)
-          let track: {
-            zone: string | null;
-            farMissing: number;
-            streetMissing: number;
-            meshMissing: number;
-            forestMissing: number;
-          } | null = null;
-          if (o?.track?.points.length) {
-            const pts = o.track.points.map((q) => [q[0], q[1]] as [number, number]);
-            const zones = (await c.pwa.zones?.list()) ?? [];
-            const zone = zones.find(
-              (z) =>
-                z.state === "ready" &&
-                !!z.corridor &&
-                pts.every((q) => corridorDistance(z.lat, z.lon, z.corridor!, q[0], q[1]) <= z.corridor!.halfWidthM),
-            );
-            if (!zone) why.push("no ready zone's corridor covers the track");
-            else {
-              if (!zone.cells) why.push("the zone's building cells not prepared");
-              if (!zone.streets) why.push("the zone's street cells not prepared");
-              if (!zone.meshes) why.push("the zone's mesh cells not prepared");
-              if (!zone.forests) why.push("the zone's forest cells not prepared");
-            }
-            // (the track sampled every 2 km: the cells within reach of each)
-            const samples: [number, number][] = [];
-            for (let k = 0; k < pts.length; k++) {
-              const [a, b] = [pts[k]!, pts[Math.min(k + 1, pts.length - 1)]!];
-              const km = Math.hypot((b[0] - a[0]) * 111.2, (b[1] - a[1]) * 111.2 * Math.cos((a[0] * Math.PI) / 180));
-              const n = Math.max(1, Math.ceil(km / 2));
-              for (let i = 0; i < n; i++) samples.push([a[0] + ((b[0] - a[0]) * i) / n, a[1] + ((b[1] - a[1]) * i) / n]);
-            }
-            samples.push(pts[pts.length - 1]!);
-            const wanted = (reach: number) => {
-              const set = new Set<string>();
-              for (const [la, lo] of samples) for (const t of tilesWithin(15, la, lo, reach)) set.add(`${t.x}/${t.y}`);
-              return set;
-            };
-            // (a prepared cache's keys, KEYS_WAIT_MS at most: a key listing waiting behind a zone's writes — 17 Nov 2026, the big e2e's
-            // count of the caches left unanswered 300 s while Toulon's cells were made after Paris — holds the flight, said, instead of
-            // the check itself)
-            const KEYS_WAIT_MS = 15_000;
-            const keysOf = async (name: string): Promise<readonly Request[]> => {
-              let late: ReturnType<typeof setTimeout> | undefined;
-              try {
-                return await Promise.race([
-                  (async () => await (await caches.open(name)).keys())(),
-                  new Promise<never>((_, no) => {
-                    late = setTimeout(() => no(new Error("late")), KEYS_WAIT_MS);
-                  }),
-                ]);
-              } catch (e) {
-                if ((e as Error).message === "late")
-                  why.push(`the prepared cache ${name} did not list its keys in ${KEYS_WAIT_MS / 1000} s`);
-                return [];
-              } finally {
-                clearTimeout(late);
-              }
-            };
-            const have = async (name: string) =>
-              new Set(
-                (await keysOf(name)).map((r) =>
-                  r.url
-                    .split("/")
-                    .slice(-2)
-                    .join("/")
-                    .replace(/\.[a-z]+$/, ""),
-                ),
-              );
-            const farHave = await have(CELL_CACHE),
-              streetHave = await have(STREET_CACHE);
-            // (a mesh cell's key: …/x/y.kmc?g=…&c=… — its generation and canopy in the query)
-            const meshHave = new Set<string>();
-            for (const r of await keysOf(MESH_CACHE)) {
-              const m = /\/(\d+)\/(\d+)\.kmc/.exec(new URL(r.url).pathname);
-              if (m) meshHave.add(`${m[1]}/${m[2]}`);
-            }
-            // (the zone's own selection — zone-cells.ts cellsAlong: they had disagreed by 8 cells over Paris)
-            const meshMissing = cellsAlong(pts, MESH_NEAR_M).filter((t) => inBdtopoBox(t.x, t.y) && !meshHave.has(`${t.x}/${t.y}`)).length;
-            if (meshMissing) why.push(`${meshMissing} mesh cells within ${MESH_NEAR_M} m of the track not prepared`);
-            // (J8-8b: the forest cells on the same selection — every source's, the BD TOPO's box or not)
-            const forestHave = new Set<string>();
-            for (const r of await keysOf(FOREST_CACHE)) {
-              const m = /\/(\d+)\/(\d+)\.kfc/.exec(new URL(r.url).pathname);
-              if (m) forestHave.add(`${m[1]}/${m[2]}`);
-            }
-            const forestMissing = cellsAlong(pts, FOREST_NEAR_M).filter((t) => !forestHave.has(`${t.x}/${t.y}`)).length;
-            if (forestMissing) why.push(`${forestMissing} forest cells within ${FOREST_NEAR_M} m of the track not prepared`);
-            const farMissing = [...wanted(ZONE_FAR_REACH_M)].filter((k) => !farHave.has(k)).length;
-            const streetMissing = [...wanted(ZONE_STREET_REACH_M)].filter((k) => !streetHave.has(k)).length;
-            if (farMissing) why.push(`${farMissing} far cells within reach of the track not prepared`);
-            if (streetMissing) why.push(`${streetMissing} street cells within reach of the track not prepared`);
-            track = { zone: zone?.id ?? null, farMissing, streetMissing, meshMissing, forestMissing };
-          }
-          // (said, not holding: « far layer: N past the budget, nearest X km »)
-          const notes = pastBudget
-            ? [`far layer: ${pastBudget.cells} past the budget, nearest ${(pastBudget.nearestM / 1000).toFixed(1)} km`]
-            : [];
-          return { ready: why.length === 0, why, notes, cells: p, far, track };
-        },
+        flightReady: (o?: { track?: { points: readonly (readonly [number, number, number?])[] } }) =>
+          worldReadiness({ renderer, zones: async () => (await c.pwa.zones?.list()) ?? [] }, o),
         /** PLAN-J8 J8-L: the streets' cells' pool (street-cells.ts — the lamps, the cars' roads), as `cells`: `want(list)`, `stats()`,
          *  `got()` (key, bytes, from the prepared cache, ms), `clear()` */
         streets: (() => {
@@ -1216,39 +1058,16 @@ export function installBh(c: BhContext) {
        */
       film: {
         start: (o: { fps?: number; shutter?: number; audio?: boolean } = {}) => {
-          const fps = o.fps ?? 24;
           // (its sound taped frame by frame — PV3, audio/film-sound.ts —, unless refused)
-          sound.tape = o.audio === false ? null : new FilmTape();
           filmWav = null;
-          const wall = Date.now() / 1000 - frameNow() / 1000;
-          film = { fps, frames: 0, trafficClock: c.camera.trafficClock };
-          c.freeze(true);
-          c.filmHold.on = true;
-          c.filmHold.n = 0;
-          c.renderer.film = { shutter: o.shutter ?? 0.5 };
-          // (the real traffic on the film's clock: its aircraft move one step a frame, as everything else)
-          c.camera.trafficClock = () => wall + frameNow() / 1000;
-          return { fps };
+          return c.filmClock.start(o);
         },
+        // (a frame the director captures: its sound taped by the loop's next pass; a pre-roll's — `take: false` — not)
         frame: (o: { take?: boolean } = {}) => {
-          if (!film) throw new Error("__bh.film.frame: no film started");
-          // (the last frame's converged image — `still` — let go: the live image again)
-          c.renderer.cancelOffline();
-          const before = c.renderer.completedFrames;
-          stepBy(1 / film.fps);
-          // (a frame the director captures: its sound taped by the loop's next pass; a pre-roll's — `take: false` — not)
-          sound.tape?.stepped(o.take !== false);
-          film.frames++;
-          // (the craft's poses — its gear, its control surfaces — moved by the step: main.ts's loop gives them this, not its wall time)
-          c.filmHold.dt += 1 / film.fps;
-          c.filmHold.n = 1;
-          return { before, frame: film.frames, t: film.frames / film.fps };
+          if (!c.filmClock.on) throw new Error("__bh.film.frame: no film started");
+          return c.filmClock.frame(o);
         },
-        converge: (n = 1) => {
-          if (!film) return 0;
-          c.filmHold.n = Math.max(c.filmHold.n, n);
-          return c.renderer.completedFrames;
-        },
+        converge: (n = 1) => c.filmClock.converge(n),
         /**
          * PV5 — the frame just stepped rendered to convergence (Sam, 3 Dec 2026: « on n'attend pas que chaque image soit convergée »):
          * a traced scene's live frame is one sample a pixel at the live steps, blended with the last; this renders the scene as it
@@ -1257,7 +1076,7 @@ export function installBh(c: BhContext) {
          * meanwhile (the film's clock held) until done, `capS` at most. The traced scenes only: the Earth's raster has no offline path.
          */
         still: async (o: Partial<OfflineOptions> & { capS?: number } = {}) => {
-          if (!film) throw new Error("__bh.film.still: no film started");
+          if (!c.filmClock.on) throw new Error("__bh.film.still: no film started");
           const { capS = 120, ...off } = o;
           const cv = document.getElementById("view") as HTMLCanvasElement;
           const opts: OfflineOptions = {
@@ -1295,10 +1114,10 @@ export function installBh(c: BhContext) {
           return { ms: Math.round(performance.now() - t0), spp: c.renderer.offlineState?.spp ?? 0, size: [opts.width, opts.height] };
         },
         state: () =>
-          film
+          c.filmClock.on
             ? {
-                fps: film.fps,
-                frames: film.frames,
+                fps: c.filmClock.fps,
+                frames: c.filmClock.frames,
                 held: c.filmHold.n,
                 completed: c.renderer.completedFrames,
                 taped: sound.tape ? { frames: sound.tape.taken, calls: sound.tape.recs.length } : null,
@@ -1309,6 +1128,7 @@ export function installBh(c: BhContext) {
          *  its levels [dBFS], the calls and frames taped. */
         audio: async (o: { sampleRate?: number } = {}) => {
           const tape = sound.tape;
+          const film = filmNow();
           if (!film || !tape) throw new Error("__bh.film.audio: no film with its sound taped");
           const mix = sound.mixNow();
           const buf = await renderTape(tape, {
@@ -1388,7 +1208,7 @@ export function installBh(c: BhContext) {
         },
         /** The radio's lines said during the film, each with its frame (the airport's — FilmTape.voices): their voices made after it
          *  (tests/e2e/lib/radio-voices.ts). */
-        radio: () => ({ fps: film?.fps ?? 0, lines: sound.tape?.voices ?? [] }),
+        radio: () => ({ fps: filmNow()?.fps ?? 0, lines: sound.tape?.voices ?? [] }),
         /** The HDR10 frame's bytes from `offset`, at most `length` (base64): read by parts — a 1080p frame's are 12 MB. */
         hdrPart: (offset: number, length = 4 << 20) => {
           if (!filmHdr) return "";
@@ -1448,19 +1268,11 @@ export function installBh(c: BhContext) {
           return true;
         },
         stop: () => {
-          if (!film) return false;
-          c.renderer.cancelOffline();
-          c.filmHold.on = false;
-          c.filmHold.n = 0;
-          c.renderer.film = null;
-          c.camera.trafficClock = film.trafficClock;
-          film = null;
-          sound.tape = null;
+          if (!c.filmClock.stop()) return false;
           filmWav = null;
           filmHdr = null;
           filmUi?.close();
           filmUi = null;
-          c.freeze(false);
           return true;
         },
       },

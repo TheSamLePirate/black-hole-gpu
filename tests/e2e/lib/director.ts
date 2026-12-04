@@ -1617,7 +1617,8 @@ export class Director {
     let clear = 0;
     let c: string[] = [];
     for (let k = 0; now() - t0 < capS; k++) {
-      c = await this.page.js<string[]>(`(() => { __bh.film.converge(1); return __bh.renderer.compilingNow; })()`);
+      // (PLAN-RENDU-VIDEO-AAA RV1: every pipeline the device compiles — the scenery's, the craft's, the water's —, not the tracer's alone)
+      c = await this.page.js<string[]>(`(() => { __bh.film.converge(1); return __bh.renderer.frameCompleteness().compiling; })()`);
       clear = c.length ? 0 : clear + 1;
       if (k >= 2 && clear >= 3) {
         if (now() - t0 > 2) this.say(`🎬 the scene's kernels compiled in ${(now() - t0).toFixed(1)} s`);
@@ -1723,7 +1724,7 @@ export class Director {
     // key's, its missing features not drawn (renderer.rasterStandIn: the surface's, the scenery's bits), or the waiting sky; a descent
     // to a world's ground asks new ones on the way down. Only a voyage's end was waited for: Sam, 3 Dec 2026, « pour Mars et la Lune,
     // tu es sûr que les shaders pleine qualité compilent bien ? » — the frames held until none compiles, each hold kept in cuts.json)
-    const busy = (await this.page.js<string[] | undefined>(`__bh.renderer.compilingNow`)) ?? [];
+    const busy = (await this.page.js<string[] | undefined>(`__bh.renderer.frameCompleteness().compiling`)) ?? [];
     if (Array.isArray(busy) && busy.length) {
       const t0 = now();
       this.say(`🎬 frame ${P.frames}: held for the scene's kernels — ${busy.join(", ")}`);

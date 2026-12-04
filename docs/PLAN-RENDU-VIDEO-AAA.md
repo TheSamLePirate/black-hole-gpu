@@ -1,6 +1,8 @@
 # PLAN-RENDU-VIDEO-AAA — le rendu vidéo du jeu : tout l'écran sauf l'UI, chaque image complète, des paliers de qualité
 
-**Écrit le 4 décembre 2026 (15:45 UTC), à la demande de Sam. État : plan seulement, aucun lot commencé.**
+**Écrit le 4 décembre 2026 (15:10 UTC), à la demande de Sam. État (4 déc., 15:45 UTC) : RV0 fait (constat vu à l'écran, §3) ; RV1
+implémenté en partie (compilations et remplaçants comptés, données déplacées ; modèles, KTX2, météo et témoin navigateur à faire) ;
+RV2 commencé (l'horloge du film dans `src/studio/`).**
 **Mode : normal** (décision de Sam, 4 déc. 2026). **Machine visée : ce Mac (M1 Max).**
 
 Références : [stratégie](ANALYSE-STRATEGIE-RENDU-2026-11-03.md) §7 (architecture), §8 (performance), §19 (expérience complète) ;
@@ -143,7 +145,31 @@ entre les deux Macs. Pendant une mesure sur ce Mac : pas de push, pas de `tsc` l
 - L'inventaire de ce que la prise et le replay enregistrent, comparé à ce qui se voit (appareils, armes, effets, trafic, météo).
 - L'inventaire des chargements que `flightReady` ne compte pas encore : modèles 3D du trafic, textures KTX2, météo, pipelines raster.
 
+**Fait le 4 déc. (ce Mac, M1 Max, `13dd200b` + RV1, e2e `studio-rv0`, 1600×900, réussi en 497 s).** Planches
+`docs/progress/rendu-video/rv0-*.jpg` (écran à gauche, image hors ligne à droite) ; chiffres `remote-results/studio-rv0/rv0.json`.
+- **Toulon au ras de la mer : l'écart est pire que prévu.** L'image hors ligne est **noire sauf le F-35** (ni mer, ni ciel, ni
+  côte) et n'a pas reçu un échantillon en 110 s. Écart moyen par bloc à l'écran 107,8 / 255.
+- **Chamonix, cockpit** : convergée (62 éch. en 34,8 s), mais une autre image : éclairage et contraste différents, pas de HUD.
+  Écart moyen 7,5.
+- **Gargantua** : fidèle (8 éch. en 11,6 s, écart moyen 5,6 — le HUD en plus à l'écran). Le chemin hors ligne ne vaut que pour les
+  scènes tracées : le Studio raster (RV2) est nécessaire, le traceur convergé (RV3) réservé aux scènes sans raster.
+- **L'export de l'image vivante sans UI** (`exportRGBA(true)`) suit l'écran : écart 1,0 (Gargantua), 5,2 (Chamonix), 20,2 à Toulon
+  où le HUD de la vue poursuite fait toute la différence. C'est la base de la capture de RV2.
+- **L'image vivante pas à pas** (`film.frame`, 24 images) : médiane 104 / 60 / 272 ms, 95ᵉ centile 142 / 530 / 308 ms, maximum
+  243 / 745 / 309 ms (Toulon / Chamonix / Gargantua). À Chamonix, des images longues (données qui arrivent pendant le pas) :
+  la raison de l'attente par image de RV1.
+- **Pas fait dans RV0** (reporté) : les temps du chemin hors ligne en 1080p à 64 échantillons ; l'inventaire de ce que la prise
+  enregistre (→ RV7) ; l'inventaire des chargements que `flightReady` ne compte pas (modèles, KTX2, météo → RV1, suite).
+- La scène de Toulon a été posée avant le changement d'appareil (vue poursuite au lieu du cockpit) ; l'e2e attend désormais le F-35.
+
 ### RV1 — Le contrat « image complète »
+
+**Implémenté en partie le 4 déc. (non mesuré ; témoins unitaires seulement).** `src/gpu-pipelines.ts` compte toutes les
+compilations asynchrones du device, par libellé (3 tests : positif, négatif, création qui jette). `renderer.frameCompleteness()`
+réunit les noyaux du traceur, ces pipelines, la file des variantes et les remplaçants dessinés. `src/studio/readiness.ts`
+`worldReadiness` porte le corps de `flightReady`, déplacé sans changement (`__bh.sys.flightReady` en est un client). Le
+réalisateur des e2e lit `frameCompleteness`. **Reste** : modèles et textures des appareils vus, météo du lieu ; le témoin dans le
+navigateur (un pipeline retardé, une tuile retenue ; une scène complète A/A) avant que le Studio ne s'y fie.
 
 - `world.readiness(view)` : les raisons de données (le contenu de `flightReady`, déplacé, une seule autorité). Plus les modèles et
   textures des appareils vus, et la météo du lieu.
@@ -267,7 +293,9 @@ RV11 les mesurent.
 
 ## 5. Ce qui n'est pas établi
 
-- L'écart du §1.1 est lu dans le code, pas vu à l'écran (RV0).
+- ~~L'écart du §1.1 est lu dans le code, pas vu à l'écran (RV0).~~ Vu le 4 déc. (RV0, §3) ; pire au ras de la mer que prévu.
+- Pourquoi l'image hors ligne de Toulon reste noire et à 0 échantillon : non cherché (le chemin est remplacé par RV2 pour les
+  scènes raster).
 - Tous les temps par palier sont **estimés**. Les seuls chiffres mesurés : les finals promo du 4 déc., 720p au ratio 2 (SDR
   0,35–0,50 s l'image en médiane, machine non consignée ; HDR10 1,2–1,6 s sur kerr-mini) ; PV0, 614 ms l'image en 1080p sur
   kerr-mini ; `film.still`, 31 s l'image en 720p à 16 échantillons sur kerr-mini.

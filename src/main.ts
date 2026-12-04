@@ -340,6 +340,7 @@ import { ephemerisUrls, JOVIAN } from "./system/ephemeris-files";
 import { store } from "./util/storage";
 import { caught, DEV, DEV_TOOLS } from "./debug";
 import { advanceFrameClock, frameNow } from "./frameclock";
+import { FilmClock } from "./studio/film-clock";
 import { JitterProbe } from "./jitter/probe";
 import { analyze as analyzeJitter, type AnalyzeOptions } from "./jitter/analyze";
 import { dateNow } from "./util/now";
@@ -9223,6 +9224,22 @@ async function main() {
   document.body.append(obcConsole.el);
   // (a film's hold on the loop's drawing — __bh.film —: on, a frame drawn only while n > 0, each one drawn counted down)
   const filmHold = { on: false, n: 0, dt: 0 };
+  // (the film's clock — studio/film-clock.ts, PLAN-RENDU-VIDEO-AAA RV2 —: the player's Studio and __bh.film step the flight through it,
+  // one step of the frame clock, the simulation and what it renders — as __bh.step does)
+  const filmClock = new FilmClock({
+    renderer,
+    camera,
+    filmHold,
+    freeze: (on) => (session.frozen = on),
+    step: (dt) => {
+      advanceFrameClock(dt * 1000);
+      sim.step(dt);
+      sim.applyRender(camera.piloting && !camera.cinematic ? camera.flightInfo() : null);
+      sim.timeDirty = true;
+      touch();
+      return sim.time;
+    },
+  });
   const cockpitScreenCapture = new CockpitScreenCapture(
     obc,
     () => a320Mcdus(),
@@ -9388,6 +9405,7 @@ async function main() {
     mapView: () => flightHud.mapCamera(),
     freeze: (on: boolean) => (session.frozen = on),
     filmHold,
+    filmClock,
     held: () => session.holder(),
     viewPose: () => viewPose,
     simState: () => simState,

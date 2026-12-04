@@ -349,6 +349,7 @@ import { solarWindFor } from "./system/solar-wind";
 import { AU_M, C_MPS } from "./units";
 import { windFrom } from "./wind";
 import { weatherAt, weatherGpu, weatherHere, windFromAt, type WeatherState } from "./weather";
+import { pipelinesFailed, pipelinesPending, trackPipelines } from "./gpu-pipelines";
 
 /** Venus's ground's mean albedo (a weathered basalt under its clouds — P8 V1; its coarse map's 0.689 its clouds') */
 const VENUS_GROUND = 0.12;
@@ -2613,6 +2614,8 @@ export class Renderer {
       },
     });
     onDevice(device);
+    // (PLAN-RENDU-VIDEO-AAA RV1: every pipeline compiled on it counted until it settles — renderer.frameCompleteness)
+    trackPipelines(device);
     // (the device lost — a driver reset, the GPU's memory exhausted —: said to the page, which saves the
     // flight and offers a reload; nothing more is sent to it)
     const lost = device.lost.then((info) => {
@@ -6440,7 +6443,15 @@ export class Renderer {
       this.realtimeCascade(key, v);
     if (kind === "q" || kind === "lutq") v.qWanted = true;
     if (create && v.qWanted && !v.qBusy && !v.qFailed && (!v.q || (lutOk && !v.lutq))) this.qualityCascade(key, v);
-    return v[kind] ?? general ?? this.coveringVariant(key, kind) ?? this.rasterStandIn(key, kind);
+    const own = v[kind];
+    if (own) return own;
+    if (general) return general;
+    const cover = this.coveringVariant(key, kind);
+    if (cover) return cover;
+    const standIn = this.rasterStandIn(key, kind);
+    // (PLAN-RENDU-VIDEO-AAA RV1: this frame drew a part with a nearer key's kernel — its missing features not drawn — or none at all)
+    if (key === this.featureKey) this.standInsNow.add(standIn ? `${kind} (stand-in)` : `${kind} (none)`);
+    return standIn;
   }
 
   /**
@@ -11610,6 +11621,21 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
       firstFrameDoneAt: this.firstFrameDoneAt,
     };
   }
+  /** (PLAN-RENDU-VIDEO-AAA RV1) the parts the last frame drew with a nearer key's kernel or not at all, while their own compiles */
+  private standInsNow = new Set<string>();
+  /**
+   * PLAN-RENDU-VIDEO-AAA RV1 — whether the last frame is the scene's whole image as far as the GPU's code goes: no pipeline compiling
+   * anywhere on the device (the tracer's cascade, the scenery's raster, the craft, the far layer, the water, the clouds — gpu-pipelines.ts),
+   * none queued (the tracer's variants' queue), and the parts drawn by a stand-in. `complete`: nothing compiling and none queued — a
+   * stand-in drawn with nothing compiling stays (no compile will replace it: said in `standIns`, not waited for). The data's side is the
+   * world's (studio/readiness.ts). Read after the frame (its completion).
+   */
+  frameCompleteness(): { complete: boolean; compiling: string[]; standIns: string[]; failed: string[] } {
+    const compiling = [...new Set([...this.compilingNow, ...pipelinesPending(this.device)])];
+    const queued = this.variantQueue.pending;
+    if (queued > 0) compiling.push(`${queued} queued`);
+    return { complete: compiling.length === 0, compiling, standIns: [...this.standInsNow], failed: pipelinesFailed(this.device) };
+  }
   get compilingNow(): string[] {
     const out = [...this.compiling.keys()];
     if (this.generalCompile.state === "pending") out.push(t("the general tracer"));
@@ -13334,6 +13360,8 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
     // frame: composited after it, each upload of the PCD's canvas showed the video area empty for a frame, ten times a second — Sam saw
     // « un max de flicker » —; its ground the last frame's — a frame late, its own uniforms)
     this.eotsFrame(s);
+    // (PLAN-RENDU-VIDEO-AAA RV1: the stand-ins this frame draws, counted afresh)
+    this.standInsNow.clear();
     // (the frame's frozen description — PLAN-J1 J1-1 —: its clocks read once, its camera now and before)
     {
       const c = cameraFrame(s, time);
