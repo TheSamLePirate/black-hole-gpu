@@ -100,12 +100,14 @@ describe.skipIf(!E2E)(`the airport view's film — ${CODE}, its interface, its s
       await app.step(`le trafic chargé (${LOAD_S} s)`);
       const t0 = performance.now();
       let S: St | null = null;
-      while ((performance.now() - t0) / 1000 < LOAD_S) {
-        await Bun.sleep(15_000);
+      // (the state read each second, said every 15 s — a counter on the wait, never a long silent sleep: E2E-VOLS)
+      for (let k = 1; (performance.now() - t0) / 1000 < LOAD_S; k++) {
+        await Bun.sleep(1000);
         S = await app.js<St | null>(STATE);
-        const k = Math.round((performance.now() - t0) / 1000);
-        await app.progress(`${k} / ${LOAD_S} s · ${said(S)} · ${S?.others ?? "?"} avions suivis`);
-        console.log(`  ${k} s: ${said(S)} · ${S?.others ?? "?"} aircraft held · shot ${S?.shot}`);
+        if (k % 15 !== 0) continue;
+        const s = Math.round((performance.now() - t0) / 1000);
+        await app.progress(`${s} / ${LOAD_S} s · ${said(S)} · ${S?.others ?? "?"} avions suivis`);
+        console.log(`  ${s} s: ${said(S)} · ${S?.others ?? "?"} aircraft held · shot ${S?.shot}`);
       }
       // (none in the queue yet — a quiet quarter of an hour —: 90 s more at most, said)
       if (!S?.queue.length) {
