@@ -108,7 +108,7 @@ export class JwstRenderer {
           ]);
           const errors = (await module.getCompilationInfo()).messages.filter((m) => m.type === "error");
           if (errors.length) throw new Error(`jwst.wgsl: ${errors.map((m) => `${m.lineNum}:${m.linePos} ${m.message}`).join("; ")}`);
-          const uniform = d.createBuffer({ size: 10 * 16, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+          const uniform = d.createBuffer({ size: 11 * 16, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
           this.gpu = {
             module,
             uniform,
@@ -183,7 +183,8 @@ export class JwstRenderer {
     this.stats.released++;
   }
 
-  encode(enc: GPUCommandEncoder, hdr: GPUTexture, sceneDepth: GPUBuffer, v: JwstView) {
+  /** `shown`: the image shown when it is not `hdr` (the temporal upsampling's): composited there too, scaled */
+  encode(enc: GPUCommandEncoder, hdr: GPUTexture, sceneDepth: GPUBuffer, v: JwstView, shown?: GPUTexture) {
     this.rect = [0, 0, 0, 0];
     const g = this.gpu,
       mesh = this.mesh;
@@ -207,7 +208,7 @@ export class JwstRenderer {
       v.sun[0] * v.axes[2][0] + v.sun[1] * v.axes[2][1] + v.sun[2] * v.axes[2][2],
     ];
     const shadowed = px >= JWST_SHADOW_PX;
-    const u = new Float32Array(10 * 4);
+    const u = new Float32Array(11 * 4);
     u.set([v.tanH * v.aspect, v.tanH, Math.max(dist - R * 1.4, 0.05), dist + R * 1.4], 0);
     u.set([bx, by, box.w, box.h], 4);
     u.set([W, H, v.mPerM, v.pre], 8);
@@ -219,6 +220,8 @@ export class JwstRenderer {
     for (let r = 0; r < 3; r++) u.set([v.axes[0][r]!, v.axes[1][r]!, v.axes[2][r]!, p[r]!], 24 + 4 * r);
     // the Sun in the model frame (the shadow map's light), w: its shadows on
     u.set([...sunM, shadowed ? 1 : 0], 36);
+    // (the image shown's pixels a render pixel: its composite there too — compositeMeshBox)
+    u.set([shown ? shown.width / W : 1, 0, 0, 0], 40);
     const d = this.device;
     d.queue.writeBuffer(g.uniform, 0, u);
 
@@ -274,6 +277,7 @@ export class JwstRenderer {
     rp.end();
 
     compositeMeshBox(d, enc, "jwst composite", hdr, g.comp, g.uniform, box, bx, by);
+    if (shown) compositeMeshBox(d, enc, "jwst composite (shown)", hdr, g.comp, g.uniform, box, bx, by, { out: shown, k: shown.width / W });
     this.rect = [bx, by, box.w, box.h];
     this.stats.draws++;
   }

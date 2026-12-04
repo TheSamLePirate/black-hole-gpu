@@ -83,7 +83,7 @@ export class StationRenderer {
   ) {
     const d = device;
     const module = (this.module = d.createShaderModule({ code: wgsl, label: "station" }));
-    this.uniform = d.createBuffer({ size: (6 + 9 + 39) * 16, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+    this.uniform = d.createBuffer({ size: (6 + 9 + 39 + 1) * 16, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
     // (meshbox.ts: the pipelines it shares with JWST's — its own created at start-up, as before)
     const P = meshBoxPipelines(module, "station");
     this.pipe = d.createRenderPipeline(P.main);
@@ -169,8 +169,9 @@ export class StationRenderer {
     return partTransforms(this.joints, angles);
   }
 
-  /** Draws it (when on screen) into a box and composites it into `hdr`. */
-  encode(enc: GPUCommandEncoder, hdr: GPUTexture, sceneDepth: GPUBuffer, v: StationView) {
+  /** Draws it (when on screen) into a box and composites it into `hdr` — and into `shown`, the image shown when it is not `hdr`
+   *  (the temporal upsampling's, made before the station: without it the ISS was missing from every view rendered under the canvas). */
+  encode(enc: GPUCommandEncoder, hdr: GPUTexture, sceneDepth: GPUBuffer, v: StationView, shown?: GPUTexture) {
     this.rect = [0, 0, 0, 0];
     if (!this.ready) return;
     const W = hdr.width,
@@ -189,7 +190,7 @@ export class StationRenderer {
     if (!mesh) return;
     const box = this.box.ensure(Math.ceil(bw / 64) * 64, Math.ceil(bh / 64) * 64);
     // the uniforms
-    const u = new Float32Array((6 + 9 + 39) * 4);
+    const u = new Float32Array((6 + 9 + 39 + 1) * 4);
     u.set([v.tanH * v.aspect, v.tanH, Math.max(dist - R * 1.2, 0.05), dist + R * 1.2], 0);
     u.set([bx, by, box.w, box.h], 4);
     u.set([W, H, v.mPerM, v.pre], 8);
@@ -204,6 +205,8 @@ export class StationRenderer {
       const M = m34mul(S, T);
       for (let r = 0; r < 3; r++) u.set([M[0][r]!, M[1][r]!, M[2][r]!, M[3][r]!], 60 + 12 * k + 4 * r);
     });
+    // (the image shown's pixels a render pixel: its composite there too — compositeMeshBox)
+    u.set([shown ? shown.width / W : 1, 0, 0, 0], (6 + 9 + 39) * 4);
     this.device.queue.writeBuffer(this.uniform, 0, u);
     const d = this.device;
     // its shadow map (from the Sun), then the shading
@@ -251,6 +254,8 @@ export class StationRenderer {
     }
     rp.end();
     compositeMeshBox(d, enc, "station composite", hdr, this.comp, this.uniform, box, bx, by);
+    if (shown)
+      compositeMeshBox(d, enc, "station composite (shown)", hdr, this.comp, this.uniform, box, bx, by, { out: shown, k: shown.width / W });
     this.rect = [bx, by, box.w, box.h];
   }
 }

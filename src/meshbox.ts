@@ -169,7 +169,12 @@ export function meshBoxPass(box: MeshBoxTargets): GPURenderPassDescriptor {
   };
 }
 
-/** The box composited into `hdr` (premultiplied, over), within its rectangle. */
+/**
+ * The box composited into `hdr` (premultiplied, over), within its rectangle. `scaled`: into the image shown instead — the temporal
+ * upsampling's, at the canvas's size, `k` (its uniform's `comp.x`) times the render's —, the box read bilinearly (the instance 1 of
+ * compVs/compFs). The station and the JWST are drawn after the temporal passes: the upsampling's image, made before them, never had
+ * them — the ISS missing from every view rendered under the canvas (4 Dec 2026, the docking films: only the Ranger).
+ */
 export function compositeMeshBox(
   device: GPUDevice,
   enc: GPUCommandEncoder,
@@ -180,10 +185,13 @@ export function compositeMeshBox(
   box: MeshBoxTargets,
   bx: number,
   by: number,
+  scaled?: { out: GPUTexture; k: number },
 ) {
+  const target = scaled?.out ?? hdr;
+  const k = scaled?.k ?? 1;
   const cp = enc.beginRenderPass({
     label,
-    colorAttachments: [{ view: hdr.createView({ baseMipLevel: 0, mipLevelCount: 1 }), loadOp: "load", storeOp: "store" }],
+    colorAttachments: [{ view: target.createView({ baseMipLevel: 0, mipLevelCount: 1 }), loadOp: "load", storeOp: "store" }],
   });
   cp.setPipeline(comp);
   box.comp ??= device.createBindGroup({
@@ -194,7 +202,15 @@ export function compositeMeshBox(
     ],
   });
   cp.setBindGroup(0, box.comp);
-  cp.setScissorRect(bx, by, Math.min(box.w, hdr.width - bx), Math.min(box.h, hdr.height - by));
-  cp.draw(3);
+  const x = Math.max(0, Math.floor(bx * k)),
+    y = Math.max(0, Math.floor(by * k));
+  const w = Math.min(Math.ceil((bx + box.w) * k) + 1, target.width) - x,
+    h = Math.min(Math.ceil((by + box.h) * k) + 1, target.height) - y;
+  if (w <= 0 || h <= 0) {
+    cp.end();
+    return;
+  }
+  cp.setScissorRect(x, y, w, h);
+  cp.draw(3, 1, 0, scaled ? 1 : 0);
   cp.end();
 }

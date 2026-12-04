@@ -10013,7 +10013,8 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
         return !P || Math.hypot(P.X[0] - st.X[0], P.X[1] - st.X[1], P.X[2] - st.X[2]) * M_METRES > 30e3;
       })(),
     };
-    this.station.encode(enc, t.hdr, t.sceneDepth, view);
+    // (also into the temporal upsampling's image when it is the one shown: made before the station, it never had it)
+    this.station.encode(enc, t.hdr, t.sceneDepth, view, t.taau?.on ? t.taau.out : undefined);
   }
 
   /**
@@ -10093,7 +10094,7 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
       pre: preExposure(this.ev(s)),
       mPerM: mR,
     };
-    this.jwst.encode(enc, t.hdr, t.sceneDepth, view);
+    this.jwst.encode(enc, t.hdr, t.sceneDepth, view, t.taau?.on ? t.taau.out : undefined);
   }
 
   /**

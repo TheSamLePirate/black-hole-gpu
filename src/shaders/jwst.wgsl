@@ -21,6 +21,7 @@ struct U {
   row1: vec4f,
   row2: vec4f,
   lightM: vec4f,   // towards the Sun in the model frame; w: 1 its self-shadowing on, 0 off
+  comp: vec4f,     // x: the image shown's pixels a render pixel (the composite's instance 1 — meshbox.ts compositeMeshBox)
 };
 
 @group(0) @binding(0) var<uniform> u: U;
@@ -218,16 +219,31 @@ fn fs(in: VOut) -> FOut {
 
 @group(0) @binding(4) var boxColor: texture_2d<f32>;
 
+struct CompOut {
+  @builtin(position) pos: vec4f,
+  @location(0) @interpolate(flat) scaled: u32,
+};
+
 @vertex
-fn compVs(@builtin(vertex_index) vi: u32) -> @builtin(position) vec4f {
+fn compVs(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> CompOut {
   let uv = vec2f(f32((vi << 1u) & 2u), f32(vi & 2u));
-  return vec4f(uv * 2.0 - 1.0, 0.0, 1.0);
+  return CompOut(vec4f(uv * 2.0 - 1.0, 0.0, 1.0), ii);
 }
 
-@fragment
-fn compFs(@builtin(position) p: vec4f) -> @location(0) vec4f {
-  let q = vec2i(p.xy - u.box.xy);
+fn boxAt(q: vec2i) -> vec4f {
   let dims = vec2i(textureDimensions(boxColor));
   if (any(q < vec2i(0)) || any(q >= dims)) { return vec4f(0.0); }
   return textureLoad(boxColor, q, 0);
+}
+
+@fragment
+fn compFs(in: CompOut) -> @location(0) vec4f {
+  // (into the render's image: its pixel; into the one shown, k times larger: the box read bilinearly)
+  let k = select(1.0, max(u.comp.x, 1e-3), in.scaled == 1u);
+  let r = in.pos.xy / k - u.box.xy - 0.5;
+  let i = vec2i(floor(r));
+  let f = r - floor(r);
+  let a = mix(boxAt(i), boxAt(i + vec2i(1, 0)), f.x);
+  let b = mix(boxAt(i + vec2i(0, 1)), boxAt(i + vec2i(1, 1)), f.x);
+  return mix(a, b, f.y);
 }
