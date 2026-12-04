@@ -86,6 +86,21 @@ l'état d'une mission ou d'un combat **non sauvé, dit** ; le réseau **« entre
 
 ## Journal
 
+### 2026-12-04 03:20 UTC — Le cache de tuiles du joueur agrandi (jusqu'à 10 Go par défaut) ; les données Terre du labo partagées entre les Macs
+
+- Contribution à la destination : §19 « préparer les données avant la frame », conserver la couverture utile — un vol dense ne
+  chasse plus ses propres tuiles d'un cache de 300 Mo (décision de Sam, 4 déc. : le jeu ne tourne plus sur mobile ni tablette).
+- Réalisé : `f0d1af7b` — budgets 1/3/10/30 Go, défaut le plus grand de 1/3/10 Go dans le quart du quota du site
+  (`defaultTileBudget`, `src/pwa/rules.ts`), le total tenu au fil des ajouts dans `sw.ts` (l'index relu seulement pour évincer, il
+  l'était à chaque tuile), stockage persistant demandé. Outils du labo : `play-cached` (le jeu servi par le dossier du labo,
+  `52985105`), partage en direct entre les Macs par câble Ethernet direct (`earth-peer`, `ad6ac7b9`), alias ssh par le câble
+  (`c72451a7`, `0374d8ce`).
+- Preuves : tests unitaires (pwa-rules, offline-ui, earth-peers, earth-cache, gardes e2e), `tsc`. Mesuré : câble entre les Macs
+  2 023 tuiles/s (Wi-Fi 32/s). **Non mesuré** : l'effet du gros cache sur le chargement d'un joueur ; le temps de l'éviction à 10 Go ;
+  `play-cached` en vol réel ; aucune e2e lancée (une e2e d'une autre session tournait). `bh-api --check` interrompu (il lance Chrome).
+- Limites : `ARRIVAL_BUDGET` (150 Mo de préchargement d'arrivée, posé quand le cache faisait 300 Mo) inchangé ; commits non poussés.
+- Suite : pousser quand les Macs sont libres ; mesurer une arrivée dense cache chaud ; revoir `ARRIVAL_BUDGET` avec le nouveau budget.
+
 ### 2026-12-04 00:15 UTC — Vidéos promo PV5 : KLAX et le Ranger au point ; le train du décollage automatique rentré à 15 m
 
 - **Contribution** : §19 (l'expérience complète — un décollage orbital « parfait », train compris) et PLAN-VIDEOS-PROMO PV5,
