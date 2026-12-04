@@ -87,6 +87,20 @@ l'état d'une mission ou d'un combat **non sauvé, dit** ; le réseau **« entre
 
 ## Journal
 
+### 2026-12-04 15:40 UTC — Export HDR : le post-traitement de l'image vivante n'est plus rejoué (les films HDR10 flous, le cockpit incrusté)
+
+- Contribution à la destination : §19 (l'expérience montrée) et §7 (une responsabilité par passe : l'export relit l'image finie, il
+  ne la refait pas) — un défaut du chemin d'export trouvé par Sam sur la bande-annonce HDR10.
+- Réalisé : `src/renderer.ts` `renderDisplayed` : `writeResolve` + `encodePost` seulement pour une cible hors ligne ;
+  [GRAPHICS-PIPELINE](docs/GRAPHICS-PIPELINE.md) (l'export) ; [PROBLEMES](docs/PROBLEMES-A-REGLER.md) `HDR-EXPORT-DOUBLE-POST` (réglé) ;
+  planche `docs/progress/promo/hdr-export-correctif.jpg`.
+- Preuve : **observé** — avant : finals HDR10 flous, cockpit (voler partout) et poursuite (guerre) du pilote incrustés, image par image
+  contre les finals SDR ; après : deux rendus HDR10 courts sur kerr-mini (Terre 5 s, voler partout 6 s, verts), nets, sans incrustation,
+  HDR et aperçu au même contenu. `tsc`, Biome. Non mesuré : le coût (un post de moins par image exportée) ; les autres exports de la vue
+  vivante (`exportRGBA` des time-lapses, `exportPNG`) suivent le même chemin, non revérifiés à l'écran.
+- Suite : les sept finals HDR10 à refaire (la bande-annonce HDR10 du lot précédent est faite sur les finals touchés) ; Sam hésite entre
+  SDR et HDR — un rendu HDR donne aussi son aperçu SDR, au même contenu.
+
 ### 2026-12-04 14:40 UTC — Vidéos promo : la bande-annonce remontée en HDR10 sur les sept finals
 
 - Contribution à la destination : §19 (l'expérience montrée) — la bande-annonce PV5 en HDR10, l'outil de montage tenu en PQ.

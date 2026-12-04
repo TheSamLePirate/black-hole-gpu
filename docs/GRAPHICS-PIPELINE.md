@@ -1421,8 +1421,11 @@ traceur rencontre la grille de sol que ses pieds touchent. Mesuré le 15 nov. 20
 à échelle fixe 115,8), le raster — levier de mesure `renderer.walkRasterOn` — 67,3 ms (chaque pixel, à échelle fixe 67,8), son image nette ;
 le contact des pieds en raster reste à vérifier.
 
-Le mode photo laisse converger la vue fixe sur le noyau de qualité (`rasterHold`, `main.ts:8660`) ; un PNG repasse
-`encodePost` + display dans sa propre soumission (`renderDisplayed`) — **depuis le 15 nov. 2026 (PLAN-J5 J5-4), `exportPNG` de la vue
+Le mode photo laisse converger la vue fixe sur le noyau de qualité (`rasterHold`, `main.ts:8660`) ; un PNG repasse le display dans sa
+propre soumission (`renderDisplayed`) ; **depuis le 4 déc. 2026, `encodePost` n'y repasse que pour une cible hors ligne** — la vue
+vivante l'a eu dans sa frame : repassé, il reprojetait l'historique temporel une seconde fois du mouvement de l'image et doublait le flou
+de mouvement, et l'historique sali traînait sur les images suivantes (les films promo HDR10, un `exportHDR` par image : étoiles en
+traînées, sol flou, absents des films SDR capturés à l'écran ; Sam) — **depuis le 15 nov. 2026 (PLAN-J5 J5-4), `exportPNG` de la vue
 vivante sort l'image telle que l'écran la montre** (l'image du suréchantillonnage temporel à la taille de la toile où il a tourné : 1920×1080
 sur kerr-mini, contre 1440×810 avant, l'image native à l'échelle 0,75) ; `exportRGBA` garde l'image native (une taille stable d'une image à
 l'autre : les time-lapses), `shown` l'autre ; l'état du suréchantillonnage rendu après l'export (il le coupait, l'image suivante perdait son

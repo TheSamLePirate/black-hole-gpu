@@ -14119,9 +14119,16 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
       usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC,
     });
     const enc = this.device.createCommandEncoder();
-    this.writeResolve(t, s);
     this.writeDisplay(s, t, w, h, false, bits === 8, !!hdr && bits === 16);
-    this.encodePost(enc, t, s);
+    // (the live image read back between two frames has had its post chain this frame — its temporal history, the motion blur, the
+    // craft in the scene, the bloom's levels —; run again it reprojected the history by the frame's motion once more and blurred it
+    // twice, and the history it left smeared the next frames: the HDR10 promo films — exportHDR each frame — had star trails and a
+    // blurred ground that the SDR ones, captured off the screen, did not (Sam, 4 Dec 2026: « la terre est floue, les étoiles ont un
+    // gros filet »). An offline render's target has had none: it gets it here.)
+    if (t !== this.live) {
+      this.writeResolve(t, s);
+      this.encodePost(enc, t, s);
+    }
     if (u) u.on = true;
     this.encodeDisplay(enc, t, pipeline, tex.createView());
     if (t.taau && taauWas !== undefined) t.taau.on = taauWas;

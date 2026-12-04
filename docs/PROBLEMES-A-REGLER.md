@@ -3,6 +3,18 @@
 Problèmes constatés, pas encore réglés. Chaque entrée : la date (UTC), ce qui est mesuré ou observé et sa source, la cause
 connue ou supposée, la piste. Une entrée réglée est barrée avec le commit qui la règle, pas effacée.
 
+## ~~Films promo HDR10 : sol flou, étoiles en traînées, le cockpit ou la poursuite du pilote incrustés dans la vue du réalisateur~~ (relevé par Sam le 4 décembre 2026 sur la bande-annonce HDR10 : « la terre est floue, les étoiles ont un gros filet », « à 27 s… en vue cockpit », « seconde 43… le F-35 apparaît en vue poursuite ») — réglé le même jour (`src/renderer.ts` `renderDisplayed`)
+
+**Référence : `HDR-EXPORT-DOUBLE-POST`.** Les sept finals HDR10 (kerr-mini) comparés aux finals SDR (ce Mac) : le sol et les étoiles
+traînés partout où le décor défile ; dans le fichier HDR de « voler partout », le cockpit du F-35 par-dessus la vue du réalisateur ;
+dans la guerre, notre F-35 vu de dos à la place de la poursuite, même dans l'aperçu SDR. **Cause** : `exportHDR` (une fois par image
+d'un film HDR10) passe par `renderDisplayed`, qui relançait `encodePost` sur l'image vivante déjà finie : l'historique temporel
+reprojeté une seconde fois du mouvement de l'image, le flou de mouvement doublé, l'appareil redessiné dans la scène avec les réglages
+du pilote (`settings`, pas ceux de la vue : sa monture, sans `shipPlace`), et cet historique sali gardé par les images suivantes —
+d'où l'aperçu SDR touché aussi. **Correctif** : `encodePost` n'y repasse que pour une cible hors ligne. **Vérifié** : Terre (job
+20261204-145217) et « voler partout » (20261204-145708) en HDR10 sur kerr-mini, plans accélérés ×8 : nets, étoiles en points, plus de
+cockpit, le HDR identique à l'aperçu ; planche `docs/progress/promo/hdr-export-correctif.jpg`. Les finals HDR10 du 4 déc. sont à refaire.
+
 ## La caméra libre rouverte sur un appareil posé, la scène gelée : l'appareil basculé d'une soixantaine de degrés (relevé le 4 décembre 2026, e2e `ranger-shadow-camera`, jobs 20261204-055001 et 20261204-075543, kerr-mini)
 
 **Référence : `SPECTATEUR-GEL-BASCULE`.** Le Ranger aligné à Kourou (`game.lineUp`, `freeze(true)`), vu par l'œil du réalisateur
