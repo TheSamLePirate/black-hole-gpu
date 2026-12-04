@@ -493,6 +493,18 @@ magnifiques » ; « fais-les en 720p, qualité max partout » ; « pour les test
   Gargantua échoué sur ce Mac (un noyau du ciel au-delà de 90 s).
 - **Sam : « les prochains rendus que tu fais, fais-les tous en HDR »** — la suite en HDR10 (`PROMO_HDR=1`) : Gargantua puis le Ranger
   sur kerr-mini, guerre, KLAX, Terre, planètes, monde sur ce Mac ; une charge IGN à la fois (la guerre à Toulon pendant Gargantua).
+- **HDR10 faits (4 déc., tous sur kerr-mini, Sam : « sur le mini, pas sur ce Mac »)** — sept finals, HEVC Main 10 PQ BT.2020,
+  le plus brillant 803–811 cd/m² sur 812, avec leur aperçu SDR, dans `remote-results/final/promo-*-hdr/` (non commités) :
+  Gargantua (75 s, vert), Ranger (147 s, vert), guerre (40 s, vert), KLAX (60 s ; rouge sur la seule garde des données : deux
+  images au plan « depuis l'herbe » ont renoncé à 101 tuiles de relief, images 865–867 complètes à l'œil), Terre (40 s, vert),
+  système solaire (183 s, vert ; 12 images sans 8 tuiles de Mars, 2 images retenues 11,9 s pour leurs noyaux), « voler partout »
+  (48 s, vert ; 4 images sans 68 tuiles). Les images PNG effacées ici et sur le mini après lecture.
+- **L'ombre du Ranger sur la piste de Kourou** (Sam : « le Ranger n'a pas d'ombre sur la piste… ça vient de la caméra ? ») : oui,
+  de sa place, pas du rendu. L'e2e `ranger-shadow-camera` (kerr-mini, deux passages) voit l'ombre dans toutes les montures du jeu ;
+  à 21:10Z le Soleil est à 7,6° au 292°, l'ombre (22,6 m) part au 112°, et les plans de piste du film regardent le Ranger depuis sa
+  gauche, au 113° : le Soleil dans le dos, l'ombre droit derrière la coque. Vue de la droite, elle apparaît (longue, détachée de la
+  coque posée sur son train). Remède proposé à Sam, non appliqué : les plans de piste à droite (l'ombre vers l'objectif, le flanc du
+  Ranger à contre-jour). Planche `docs/progress/promo/ranger-ombre-cote.jpg`.
 - Mars et Lune attendent leurs défauts ouverts (bande orange au ras de Mars, Apennins sombres).
 
 **La bande-annonce provisoire (4 déc. 2026)** — Sam : « fais la bande-annonce provisoire super stylé », « la super quality marketing

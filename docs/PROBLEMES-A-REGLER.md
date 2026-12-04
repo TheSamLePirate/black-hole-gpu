@@ -3,6 +3,20 @@
 Problèmes constatés, pas encore réglés. Chaque entrée : la date (UTC), ce qui est mesuré ou observé et sa source, la cause
 connue ou supposée, la piste. Une entrée réglée est barrée avec le commit qui la règle, pas effacée.
 
+## La caméra libre rouverte sur un appareil posé, la scène gelée : l'appareil basculé d'une soixantaine de degrés (relevé le 4 décembre 2026, e2e `ranger-shadow-camera`, jobs 20261204-055001 et 20261204-075543, kerr-mini)
+
+**Référence : `SPECTATEUR-GEL-BASCULE`.** Le Ranger aligné à Kourou (`game.lineUp`, `freeze(true)`), vu par l'œil du réalisateur
+(`film.eye`, donc le spectateur) : la première fois, droit sur son train ; après `spectate(false)`, deux montures (`chase`, `quarter`,
+`viewReset`) et un nouvel `film.eye` au même endroit, il apparaît dressé sur l'arrière, d'une soixantaine de degrés. Sa pose lue
+(`renderer.shipPlace.S`, les axes de la vue dans le repère de l'appareil) le confirme : la ligne « haut de la vue » passe de
+[−0,077 ; 0,995 ; 0,070] à [0,413 ; 0,308 ; −0,857]. La vue `chase` entre les deux regarde déjà presque à la verticale : c'est
+l'ensemble appareil + caméra principale qui a tourné, pas la caméra libre. **Cause supposée** : `stopSpectator` pose un transport de
+vue (`carryCommit`, 0,8 s au moins, `reorient` de la caméra principale) qui avance avec le pas de la scène (`applyCarry(dt)`) ;
+gelée, la scène ne le termine pas, et les changements de monture suivants se font au milieu de ce transport. Hors du gel, il dure
+0,8 s : les films, dont le temps avance, ne l'ont pas montré. Piste : terminer le transport ou l'annuler au changement de monture
+et à `viewReset`, ou l'avancer à l'horloge du mur quand la scène est gelée ; un e2e qui rejoue la suite (gel, spectateur, sortie,
+monture, spectateur) et lit `shipPlace.S`.
+
 ## Au Bourget, la caméra au sol du toucher filmée derrière des arbres noirs (relevé le 4 décembre 2026 par Sam, e2e `promo-ranger` run 12, kerr-mini)
 
 **Référence : `BOURGET-ARBRES-CAMERA`.** Le passage du réalisateur posé au sol à 110 m à gauche de l'axe de la 07, là où le Ranger

@@ -10,8 +10,9 @@ import { App, E2E, stopServer } from "./lib/app";
 // shot with the shadow's inputs read: the craft's sphere the ground shadows with (`renderer.ship.shadowBound`, in the camera's axes),
 // the renderer's ship flags, and that sphere compared with the craft's place seen from the eye.
 //   1. the Ranger lined up and settled;
-//   2. for each Sun: the chase mount, the quarter mount, the director's eye — a shot each, its inputs said;
-// Done when: the six shots are taken and the inputs written (`shadow.json`) — the verdict is read from the shots (a diagnosis).
+//   2. for each Sun: the chase mount, the quarter mount, the director's eye on the film's side (left) and on the right — a shot
+//      each, its inputs said (with the craft's pose the free eye draws it at);
+// Done when: the eight shots are taken and the inputs written (`shadow.json`) — the verdict is read from the shots (a diagnosis).
 // Duration: ~3 min.
 
 const DIR = process.env.E2E_SHOTS ?? "remote-results/ranger-shadow-camera";
@@ -54,11 +55,12 @@ describe.skipIf(!E2E)("the Ranger's shadow on the runway, by camera", () => {
     for (const sun of SUNS) {
       await app.step(`Soleil ${sun.key}`);
       await app.js(`(() => { __bh.game.setDate(${JSON.stringify(sun.utc)}); __bh.refresh(); return 1; })()`);
-      for (const view of ["chase", "quarter", "director"] as const) {
-        if (view === "director") {
-          // (promo-ranger's first shot: a track 22 m to the left, 3 m up, 20 m behind, looking at the craft)
+      for (const view of ["chase", "quarter", "director", "director-right"] as const) {
+        if (view === "director" || view === "director-right") {
+          // (promo-ranger's first shot: a track 22 m to the left, 3 m up, 20 m behind, looking at the craft; and its mirror, 22 m to
+          // the right — the low Sun's shadow falls to the craft's right, ~112°: seen from the left, straight behind it)
           await app.js(`(() => { const g = __bh.camera.geoNow(), D = Math.PI / 180, h = ${RWY.hdg} * D;
-            const back = -20, side = -22, cl = Math.cos(g.lat * D);
+            const back = -20, side = ${view === "director" ? -22 : 22}, cl = Math.cos(g.lat * D);
             const n = back * Math.cos(h) - side * Math.sin(h), e = back * Math.sin(h) + side * Math.cos(h);
             const lat = g.lat + n / 111195, lon = g.lon + e / (111195 * cl);
             const hM = __bh.sys.groundAt(lat, lon) + 3;
@@ -76,16 +78,20 @@ describe.skipIf(!E2E)("the Ranger's shadow on the runway, by camera", () => {
         await app.shot(file);
         const inputs = await app.js<
           Record<string, unknown>
-        >(`(() => { const r = __bh.renderer, s = __bh.settings, b = r.ship?.shadowBound ?? null;
+        >(`(() => { const r = __bh.renderer, s = __bh.settings, b = r.ship?.shadowBound ?? null, pl = r.shipPlace;
+          const g = __bh.camera.geoNow();
           return { ship: !!s.ship, shipInView: !!r.shipInView, ready: !!r.ship?.ready, spectating: !!__bh.camera.spectating, mount: s.shipMount,
             bound: b && { c: b.c.map((x) => Math.round(x * 10) / 10), r: Math.round(b.r * 10) / 10 },
+            // (the craft's axes in the view's — rows: the view's axes in the craft's frame — and its origin there: its pose as drawn)
+            place: pl && { S: pl.S.map((row) => row.map((x) => Math.round(x * 1000) / 1000)), t: pl.t.map((x) => Math.round(x * 10) / 10) },
+            main: g && { lat: +g.lat.toFixed(6), lon: +g.lon.toFixed(6), alt: +(g.alt ?? 0).toFixed(1) },
             sun: __bh.camera.sunAltAz ? __bh.camera.sunAltAz() : null }; })()`);
         out.push({ sun: sun.key, view, file, ...inputs });
         console.log(`  ${sun.key} · ${view}: ${JSON.stringify(inputs)}`);
       }
-      await app.stepDone(`3 vues, Soleil ${sun.what}`);
+      await app.stepDone(`4 vues, Soleil ${sun.what}`);
     }
     writeFileSync(join(DIR, "shadow.json"), `${JSON.stringify(out, null, 1)}\n`);
-    expect(out.length).toBe(SUNS.length * 3);
+    expect(out.length).toBe(SUNS.length * 4);
   }, 600_000);
 });
