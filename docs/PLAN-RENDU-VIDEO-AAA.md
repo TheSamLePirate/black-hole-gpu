@@ -1,0 +1,276 @@
+# PLAN-RENDU-VIDEO-AAA — le rendu vidéo du jeu : tout l'écran sauf l'UI, chaque image complète, des paliers de qualité
+
+**Écrit le 4 décembre 2026 (15:45 UTC), à la demande de Sam. État : plan seulement, aucun lot commencé.**
+**Mode : normal** (décision de Sam, 4 déc. 2026). **Machine visée : ce Mac (M1 Max).**
+
+Références : [stratégie](ANALYSE-STRATEGIE-RENDU-2026-11-03.md) §7 (architecture), §8 (performance), §19 (expérience complète) ;
+[GRAPHICS-PIPELINE](GRAPHICS-PIPELINE.md) §5.1 (passes par chemin, colonne « Offline »), « Films image par image » ;
+[PLAN-VIDEOS-PROMO](PLAN-VIDEOS-PROMO.md) et [VIDEOS-PROMO](VIDEOS-PROMO.md) (l'outil des e2e, ses leçons §8) ;
+[PLAN-REGLAGES-MACHINES](PLAN-REGLAGES-MACHINES.md) (profils, compilations anticipées) ; [PLAN-MODES-AAA](PLAN-MODES-AAA.md) M8
+(le mode photo et ses vidéos) ; [BH-API](BH-API.md) (`__bh.film`, `__bh.render`) ; [E2E](E2E.md), [E2E-VOLS](E2E-VOLS.md).
+
+---
+
+## 0. La demande et les décisions de Sam (4 décembre 2026)
+
+> « Ok, maintenant, on va travailler sur la fonctionnalité rendu hors ligne du jeu (sur ce mac).
+> Les rendus hors ligne doivent être parfaits, et faire une vidéo de TOUT ce qu'il y a à l'écran (raster ou tracer), sauf l'UI.
+> Le rendu hors ligne doit attendre pour chaque image que les données soient chargées (assemblées) et que les shaders soient compilés.
+> De plus il doit y avoir plus de réglages de qualité.
+> AAA rendu hors ligne (qui en fait devient un rendu évolué).
+> Le but : faire des vidéos du jeu rapidement et en bonne qualité. »
+
+Précisions données pendant l'analyse :
+
+- « L'idée de "hors ligne", c'est pour donner du temps au tracer de converger ; pour le raster, pas besoin de faire ça. »
+- « Le rendu vidéo doit prendre tout ce qu'il y a à l'écran sauf l'UI. »
+- « Pas de HDR10, ok. »
+
+| # | Question | Décision de Sam |
+|---|---|---|
+| D1 | Rejouer une partie jouée | **Une bande d'état.** On enregistre en jouant tout ce qui se voit, puis on le rejoue interpolé au pas du film. Le direct « à partir de maintenant » et les plans du réalisateur restent. Pas de resimulation déterministe. |
+| D2 | Le HUD et le casque en vue cockpit | **Au choix, gardés par défaut.** Le reste de l'UI est toujours ôté : panneaux, étiquettes, réticules, trajectoire prédite, compteurs. |
+| D3 | Le palier « Maximal » | **Les quatre leviers coûteux** : sous-images accumulées (vrai flou de mouvement, anticrénelage), eau et nuages à pleine cadence, ratio 2 (suréchantillonnage), traceur convergé à 64 échantillons par pixel. |
+| D4 | Le mode de travail | **Normal** : chaque lot vérifié au fil de l'eau, e2e ciblés sur ce Mac, captures et temps par image montrés. |
+| D5 | Le HDR10 | **Non** pour le rendu du joueur. L'outil promo garde le sien (rien n'est retiré). |
+
+Choix pris à l'écriture, faute de question (révisables) :
+
+- **La sortie se fait dans le navigateur** : H.264 par WebCodecs, son AAC, écrit au fil de l'eau dans un fichier choisi au départ.
+  Pas d'outil local à installer ; le jeu publié le fait aussi. Une suite d'images PNG dans un dossier est offerte en plus.
+- **Le son du jeu est enregistré image par image** (le chemin de `src/audio/film-sound.ts`) : les sons du monde et la radio.
+  Sans les bips de l'interface. La musique est en option, coupée par défaut. À confirmer au lot RV4.
+
+---
+
+## 1. Ce qui existe (inventaire du 4 décembre, `d2c257e5`)
+
+### 1.1 Le rendu du joueur (« Rendu hors ligne », mode photo F4)
+
+- **Le panneau** : `src/renderdialog.ts` (`setupRenderDialog`). Préréglages « Vidéo · Full HD » et « Méga photo 8K ». Il règle la
+  résolution (jusqu'à 8K, bornée par `renderer.maxRender`), les échantillons par pixel (16–4096), l'intégrateur des géodésiques
+  (Dormand–Prince 1e-6 / 1e-5, RK4 fixe), l'échantillonnage adaptatif (seuil de bruit), l'obturateur [M] et le budget GPU par image.
+  Exports PNG, PNG 16 bits, EXR linéaire.
+- **La vidéo** (section du même panneau, `runVideo`). Plans : direct (le jeu continue, sans les touches), prise enregistrée
+  (`src/take.ts`, le ● de la barre du temps), orbite, plongée, traversée du trou de ver, caméras du réalisateur. Durée, cadence
+  24/30/60, temps (comme en direct, figé, autre accélération), obturateur 0 / 180° / 360°, MP4 H.264 ou WebM VP9, brouillon
+  640×360 à 4 échantillons. **Chaque image est un rendu hors ligne** (`encodeFrame` → `renderer.startOffline`), relu en 8 bits
+  (`exportRGBA`), encodé par WebCodecs (`src/video.ts`, `Mp4Writer`/`WebmWriter` sans dépendance). **Pas de son.** Le fichier est
+  téléchargé à la fin ; l'écrivain garde tout le film en mémoire jusque-là.
+- **Le rendu hors ligne** (`renderer.ts` `startOffline`, `offlineFrame`) : une cible à part, tracée par bandes avec le noyau de
+  qualité (`q`), la passe d'environnement, puis la chaîne post (`encodePost`) dans `renderDisplayed`. **Aucune passe raster** :
+  GRAPHICS-PIPELINE §5.1, colonne « Offline » — ni visibilité, Soleil, GTAO, ombres des arbres (C6) ; ni nuages en
+  demi-résolution (C11–C12) ; ni astres, étoiles en points, matériau, eau raster (C15–C19) ; ni temporel (E5–E6). Dans
+  `dispatchTrace`, ces passes dépendent du paramètre `s` et de `!quality`, que le chemin hors ligne ne donne pas. Les feux du
+  trafic, les disques des astres et le masque du cockpit sont réservés à l'image vivante (`t === this.live`). Depuis le
+  15 nov. 2026, la Terre proche n'a plus de repli tracé en jeu : **la vidéo du joueur montre donc, près du sol, une autre image
+  que l'écran** (sans les cellules de bâtiments, la couche lointaine, les forêts par cellule, l'eau étagée). *Constaté dans le
+  code ; pas encore vu à l'écran (lot RV0).*
+- **L'attente** : le travail recommence quand des tuiles, des surfaces ou du décor arrivent ; « fini » attend `earthSettled`
+  (tuiles, surface, décor, cartes) — pas les cellules, ni la couche lointaine, ni les forêts, ni les rues. Le noyau de qualité est
+  attendu ; les autres compilations ne le sont pas.
+- **Les accès** : le bouton `btn-render`, la barre du mode photo (`ui/photo.ts`), le replay (`ui/replay.ts` → prise → vidéo),
+  TARS (`video.start/state/stop/shots`, `capture.*`), `__bh.render` (une image fixe sauvée par le serveur de dev).
+- **e2e** : `photo-video.e2e.test.ts` (un brouillon d'orbite d'une seconde, lu dans l'aperçu).
+
+### 1.2 L'outil des films promo (e2e, hors du jeu)
+
+`tests/e2e/lib/director.ts` (`recordPromo`), `src/automation.ts` (`__bh.film`), `main.ts` (`filmHold`) :
+
+- **L'image vivante, pas à pas** : `film.frame()` avance la simulation de 1/fps s puis laisse passer une seule image (raster et
+  traceur, tout ce que montre l'écran). L'horloge du rendu est celle du film (`frameNow`). L'obturateur est une part du pas
+  (`renderer.film.shutter`). Le décor proche n'est jamais « rapide ». Le trafic réel suit l'horloge du film.
+- **Les attentes** : avant chaque image, `__bh.sys.flightReady()` (tuiles, orthophotos, scène proche, cellules de bâtiments,
+  maillages, forêts, rues, couche lointaine, tuiles de la Lune et de Mars), plafonnée et dite dans `cuts.json`. Puis
+  `renderer.compilingNow` : les noyaux du traceur, 90 s au plus.
+- **La qualité** : ratio de pixels, ombrage (`every`), échelle 1 tenue (`forceScale`), sous-échantillonnage 1, obturateur 90°,
+  mélange temporel coupé par scène, images tenues (`film.converge(n)`), convergence tracée (`film.still`, `PROMO_SPP`).
+- **La sortie** : PNG par DevTools (base64), puis ffmpeg (H.264 CRF 14, son AAC). Ou HDR10 (`exportHDR`, `src/hdr10.ts`,
+  `libx265`). Le son est enregistré image par image (`FilmTape`) puis rejoué hors temps réel.
+- **L'UI** : ôtée par `film-clean`, sauf le HUD en vue cockpit (`canvas.fl-hud`) ; en HDR10, `hdrFrame` compose `#overlay`, le
+  HUD et la couche d'interface.
+
+### 1.3 L'écart avec la demande
+
+| Exigence | Vidéo du joueur | Outil promo |
+|---|---|---|
+| Tout l'écran, raster ou traceur | **non** — traceur seul | oui — l'image vivante |
+| Sans l'UI (le HUD au choix) | l'export n'a pas d'UI, mais pas de HUD non plus | oui |
+| Données attendues à chaque image | en partie (`earthSettled`) | oui (`flightReady`), hors du jeu |
+| Compilations attendues | le noyau de qualité seul | les noyaux du traceur ; les pipelines raster non vérifiés |
+| Traceur convergé | oui | possible, lent (31 s l'image 720p à 16 échantillons, kerr-mini) |
+| Réglages de qualité | ceux du traceur seulement | variables d'environnement d'un test |
+| Son | non | oui |
+| Rejouer ce qu'on a joué | la prise : caméra, vaisseau, quelques états | non (un découpage écrit) |
+
+**Conclusion.** Le bon cœur existe déjà, mais dans l'outil des e2e : l'image vivante avancée pas à pas, avec ses attentes.
+Le chemin du joueur reste utile pour ce que Sam lui donne : **laisser converger le traceur**. Le plan amène le premier dans le jeu,
+y branche le second pour les scènes tracées, et fait de l'outil promo un client de la même boucle.
+
+---
+
+## 2. Ce qu'on vise : le Studio, une boucle image par image
+
+```
+source            image complète ?          rendu de l'image                 capture             sortie
+(prise rejouée,   données (flightReady),    raster/hybride : l'image vivante  l'écran sans l'UI   H.264 + AAC
+ direct, plans  → noyaux et pipelines,    → au palier (images tenues,      → (HUD en option),  → écrite au fil
+ du réalisateur)  aucun remplaçant dessiné  sous-images) ; tracé : convergé   GPU, réduite        de l'eau
+                                            à N échantillons par pixel
+```
+
+Les responsabilités (CLAUDE.md, « une responsabilité commune avant plusieurs lecteurs ») :
+
+- **Le monde** dit si les données d'une vue sont là. `flightReady` quitte `automation.ts` pour un module du jeu, lu par le Studio,
+  le réalisateur des e2e et les tests.
+- **Le renderer** dit si l'image qu'il vient de dessiner est complète : ses noyaux et pipelines compilés, aucun remplaçant
+  (`rasterStandIn`, noyau voisin, ciel d'attente). Il possède aussi l'accumulation et la relecture.
+- **Le Studio** (`src/studio/`) possède la boucle du film : horloge, pas, tenue de la boucle (l'actuel `filmHold`), attentes,
+  capture, encodage, son. `__bh.film` en devient un client mince, le panneau du joueur et TARS aussi.
+- **La bande d'état** (la prise étendue) possède ce qui se rejoue. Elle unifie `take.ts` et la bande du replay (`ui/replay.ts`).
+
+## 3. Les lots
+
+Chaque lot : tests unitaires du code touché, `tsc`, Biome, `check-wgsl` si un shader change, `pipeline-inventory --check`.
+Puis un e2e ciblé sur ce Mac, captures avant/après et temps par image montrés à Sam (mode normal). Une seule charge IGN à la fois
+entre les deux Macs. Pendant une mesure sur ce Mac : pas de push, pas de `tsc` lancé à côté.
+
+### RV0 — Le constat à l'écran (diagnostic, aucun changement du jeu)
+
+- Un e2e sur ce Mac rend une image de la vidéo du joueur et capture l'écran au même instant. Trois scènes : vol bas à Chamonix
+  (raster), Toulon au ras de la mer (eau), une scène tracée (Gargantua). Il prouve ou réfute l'écart du §1.1 en images.
+- Les temps par image du chemin actuel (hors ligne, 1080p, 64 échantillons) et de l'image vivante pas à pas, sur ce Mac.
+- L'inventaire de ce que la prise et le replay enregistrent, comparé à ce qui se voit (appareils, armes, effets, trafic, météo).
+- L'inventaire des chargements que `flightReady` ne compte pas encore : modèles 3D du trafic, textures KTX2, météo, pipelines raster.
+
+### RV1 — Le contrat « image complète »
+
+- `world.readiness(view)` : les raisons de données (le contenu de `flightReady`, déplacé, une seule autorité). Plus les modèles et
+  textures des appareils vus, et la météo du lieu.
+- `renderer.frameCompleteness()` : les noyaux et pipelines que l'image a demandés et pas eus, les remplaçants dessinés, la
+  couverture publiée. Il compte tous les pipelines asynchrones, pas seulement ceux du traceur.
+- Règle 3 : un témoin positif (une tuile retenue, un pipeline retardé : la sonde le voit) et un témoin négatif (A/A : rien de signalé
+  sur une scène complète) avant que le Studio ne s'y fie.
+- Le réalisateur des e2e passe sur ce contrat (`compiled()`, `waitData()`), ses plafonds gardés.
+
+### RV2 — La boucle du Studio dans le jeu (raster et hybride)
+
+- `src/studio/` reprend de `automation.ts` et `main.ts` : `film.start/frame/converge/stop`, l'horloge du film, le trafic sur cette
+  horloge, l'obturateur. `__bh.film` en devient un client mince, ses signatures gardées (BH-API à jour).
+- La capture se fait **dans la page** : `exportRGBA(shown)`, l'image affichée à la taille de la toile, réduite sur le GPU quand le
+  ratio dépasse 1. Plus de PNG par DevTools.
+- **Sans l'UI** : seule l'image de `#view` est relue. Le HUD et le HMD du cockpit (`canvas.fl-hud`) sont composés par-dessus quand
+  l'option est cochée (D2). `#overlay` (réticules, étiquettes, lunette, mots de la carte du ciel) est ôté. La lunette du télescope
+  et l'encart de l'EOTS : à trancher au lot, selon qu'ils sont dans la scène ou non.
+- Avant chaque image : RV1 attendu, plafonné, chaque attente dite.
+- Le plan « direct » et les plans du réalisateur passent par cette boucle.
+
+### RV3 — Le traceur convergé par image (scènes tracées)
+
+- Dans une image sans raster (espace, Gargantua, Terre au-delà de 100 km, le marcheur) : la scène, à l'instant du pas, convergée
+  hors ligne à la taille de la toile (`startOffline`, N échantillons, intégrateur du palier). Puis la chaîne post de l'image
+  vivante : vaisseau, station, Endurance, profondeur de champ, reflets. C'est le rôle que Sam donne au « hors ligne ».
+- Dans une image hybride (Terre raster et ciel tracé) : n images tenues au même instant (`converge(n)`) affinent ciel, nuages et
+  reflets par le mélange temporel. Pas de cible à part.
+- Vérifier ce que la cible hors ligne perd face à l'image vivante dans une scène tracée : masque du cockpit, disques, temporel.
+  Combler ce qui se voit.
+
+### RV4 — La sortie : un fichier écrit au fil de l'eau, avec le son
+
+- `VideoWriter` écrit en continu : MP4 fragmenté vers un `FileSystemWritableFileStream` choisi au départ (`showSaveFilePicker`).
+  La mémoire reste bornée quelle que soit la durée. Téléchargement classique pour un brouillon.
+- H.264 High jusqu'en 4K (vérifié dans Chrome 158 sur ce Mac). Un débit par palier, bien au-dessus du 0,25 bit par pixel
+  actuel. Le mode `quantizer` de WebCodecs pour H.264 est à vérifier dans la documentation de la version.
+- Le son : `FilmTape` rejoué hors temps réel, encodé en AAC par `AudioEncoder` (vérifié ici), multiplexé dans le MP4. Son
+  contenu par défaut (§0) confirmé avec Sam sur un premier film.
+- Option : une suite PNG dans un dossier (`showDirectoryPicker`), pour un montage ailleurs.
+
+### RV5 — Les paliers et les réglages
+
+| Palier | Contenu | Temps par image sur ce Mac (estimé) |
+|---|---|---|
+| Brouillon | 640×360, ratio 1, données non attendues, traceur temps réel | ~0,1 s |
+| Rapide | 1080p, ratio 1, chaque pixel, échelle 1, mélange temporel, données et noyaux attendus, traceur temps réel au sous-échantillonnage 1 | ~0,3–0,5 s |
+| Équilibré | 1080p, ratio 2, 2 images tenues, traceur 16 échantillons dans les scènes tracées | ~1–2 s |
+| Maximal | 1080p ou 4K ; sous-images accumulées (4–8), eau et nuages à pleine cadence, ratio 2, traceur 64 échantillons à l'intégrateur de référence (D3) | ~5–20 s ; des minutes dans les scènes tracées en 4K |
+| Personnalisé | chaque réglage ci-dessous | — |
+
+Les réglages : résolution, cadence (24/25/30/50/60), ratio, images tenues, sous-images, obturateur, échantillons et intégrateur
+du traceur, eau et nuages pleins, portée du détail (`detailReach`), profondeur de champ, reflets d'objectif, look, HUD, son.
+Ce sont des réglages du Studio : ils ne passent pas dans le jeu et sont rendus après le film. Le piège `KEEP_ON_PRESET` est
+connu (VIDEOS-PROMO §8.2). Les temps sont des estimations tirées des finals promo (720p ratio 2 : 0,35–0,5 s l'image) ; RV0 et
+RV11 les mesurent.
+
+### RV6 — Les leviers du palier Maximal (D3)
+
+- **Sous-images accumulées** : K pas de 1/(K·fps) par image, chacun rendu sans mélange temporel, avec un décalage de sous-pixel,
+  sommés dans une cible `rgba32float`. L'obturateur choisit combien de sous-pas sont exposés. Une passe nouvelle (`studio
+  accumulate`), inscrite dans GRAPHICS-PIPELINE. Le flou de mouvement en post est coupé dans ce palier.
+- **Eau et nuages à pleine cadence** : la variante sans damier de l'eau (`WATER_HALF` à 0, eau et sa finition) et les nuages
+  rafraîchis à chaque image (`csmEvery`, `clvEvery` à 1). Un profil de noyaux du Studio seulement, compilé au départ du rendu et
+  attendu. Ce n'est pas l'ancien chemin réintroduit dans le jeu : le jeu garde le demi-rythme (J5-R2).
+- **Ratio 2** : la toile au double, réduite sur le GPU par un filtre propre. En 4K, une toile de 7680×4320 : la mémoire se vérifie
+  avant le départ (`maxRender`), avec un repli dit à l'écran.
+- **Traceur à 64 échantillons**, intégrateur de référence, dans les scènes tracées (RV3).
+
+### RV7 — La bande d'état (D1)
+
+- Une seule bande, la prise étendue et le replay réunis. En jouant, elle enregistre tout ce qui se voit : la vue (montures,
+  spectateur, regard, champ) ; l'appareil du joueur et ses pièces animées (train, gouvernes, feux) ; les autres (combat, ailiers,
+  trafic réel et simulé, navires, porte-avions) ; les armes et leurs traînées ; les effets (explosions, boules de feu, débris,
+  fumées, épaves) ; traînées de condensation et sillages ; heure, météo, exposition ; les événements sonores.
+- Mémoire bornée (le format par différences de `take.ts`), durée maximale dite. Le rejeu est interpolé au pas du film, le son
+  rejoué depuis ses événements.
+- Ce qui n'est pas enregistré n'est pas rejoué. L'inventaire de RV0 dit ce qui manque, et chaque manque est fermé ou écrit.
+
+### RV8 — Le trajet préchargé
+
+- Une prise connaît son parcours. Avant la première image : `readiness` sur toute la trace (le `flightReady({ track })` de J8-A),
+  les zones hors ligne quand elles couvrent le parcours, les noyaux des environnements traversés compilés d'avance (RM de
+  PLAN-REGLAGES-MACHINES). Les finals promo attendaient autant ou plus leurs données que leur rendu (Terre : 1,6–1,8 s d'attente
+  par image) : c'est le plus gros gain de vitesse attendu. **Estimé, non mesuré.**
+
+### RV9 — Le Studio côté joueur, TARS, les docs
+
+- Le panneau : source, palier et détails, durée et cadence, HUD, son, brouillon, puis le rendu. Pendant le rendu : image n/N,
+  temps restant, ce qui est attendu (« tuiles 12 », « noyau du ciel »), une vignette, pause et arrêt, l'avertissement si l'onglet
+  est caché (la boucle s'y arrête). À la fin : le fichier, sa durée, son temps de rendu.
+- TARS garde les mêmes actions (`video.start` avec le palier, `state`, `stop`), les mêmes validations. FR et EN.
+- Docs : BH-API (`__bh.film`, nouveaux membres), GRAPHICS-PIPELINE (passe d'accumulation, profil de noyaux du Studio, parcours),
+  MENUS (le panneau), VIDEOS-PROMO (l'outil sur la nouvelle boucle), E2E-CATALOGUE.
+
+### RV10 — L'outil promo sur la boucle du Studio
+
+- `recordPromo` appelle le Studio : attentes, capture et encodage dans la page. `cuts.json` garde son contenu, plus la machine et
+  le commit (absents aujourd'hui). L'HDR10 de l'outil promo reste tel quel (D5).
+
+### RV11 — Le gros e2e de validation, puis le retrait
+
+- Sur ce Mac, aux trois paliers : vol bas Chamonix (raster), Toulon au ras de la mer, Paris de nuit (cellules, lampadaires),
+  F-35 en cockpit (HUD gardé, puis ôté), un combat rejoué depuis sa bande, une orbite hybride, Gargantua convergé. Pour chaque
+  film : images comparées à l'écran (sonde `export-parity`), temps par image (médiane, p95), attentes, mémoire, fichier lisible
+  avec son.
+- Le retrait (règle 2), daté dans ce plan : la vidéo par rendu hors ligne pour les scènes raster et les options sans utilisateur.
+  Le rendu hors ligne reste pour les images fixes et les scènes tracées.
+
+## 4. Les risques
+
+| Risque | Ce qu'on sait | Réponse |
+|---|---|---|
+| Rejouer à l'identique | la simulation avance par pas variables : relancée au pas du film, elle diverge | bande d'état (D1) ; ce qui n'est pas enregistré est dit |
+| « Image complète » | aucun contrat unique aujourd'hui ; pipelines raster, modèles, KTX2, météo non comptés | RV1, avec ses témoins |
+| Mémoire | l'écrivain MP4 garde tout le film ; une toile 4K au ratio 2 | écriture en continu (RV4) ; vérification avant le départ (RV6) |
+| Onglet caché | `requestAnimationFrame` s'arrête | avertissement, reprise (RV9) |
+| Chaleur du M1 Max | un rendu long tient le GPU à fond : plus lent, même image | temps restant recalculé ; rien à brider |
+| Navigateur | Chrome 158, ce Mac, headless (4 déc.) : H.264 4K, HEVC 8 bits, AV1 8 bits 1080p, VP9 10 bits, AAC, Opus, `showSaveFilePicker` oui ; HEVC 10 bits et AV1 10 bits 4K non | H.264 + AAC ; le reste non utilisé |
+| Divergence promo / joueur | deux boucles aujourd'hui | une seule (RV2, RV10) |
+
+## 5. Ce qui n'est pas établi
+
+- L'écart du §1.1 est lu dans le code, pas vu à l'écran (RV0).
+- Tous les temps par palier sont **estimés**. Les seuls chiffres mesurés : les finals promo du 4 déc., 720p au ratio 2 (SDR
+  0,35–0,50 s l'image en médiane, machine non consignée ; HDR10 1,2–1,6 s sur kerr-mini) ; PV0, 614 ms l'image en 1080p sur
+  kerr-mini ; `film.still`, 31 s l'image en 720p à 16 échantillons sur kerr-mini.
+- Le mode `quantizer` de WebCodecs pour H.264, la qualité de VideoToolbox à haut débit : à vérifier (documentation de la version,
+  puis mesure).
+- Le support WebCodecs en Chrome avec fenêtre (pas headless) n'a pas été vérifié ; la sonde a tourné en headless.
