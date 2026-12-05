@@ -259,6 +259,9 @@ test.skipIf(!E2E)(
         return { red, orange, eastArm };
       };
       const fromPanel = await inks(`${OUT}/05a-atlas-from-panel.png`);
+      // (the « 2D map » frames what is drawn — the KML over Chamonix, the WMS's « controle » —, not the WMS's world-wide root group
+      // (9d3d9145e, service.ts shownBox): the path seen at once)
+      check(fromPanel.orange > 20, `« 2D map » frames Chamonix: the KML's path seen at once (${fromPanel.orange} orange px)`);
       // (the same Atlas brought on the camera's place — Chamonix — by its « ◎ Where I am » (z 8 at least), then its « + »)
       await app.click("[data-testid=atlas-here]");
       await Bun.sleep(2000);
