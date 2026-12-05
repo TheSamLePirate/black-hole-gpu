@@ -15,16 +15,20 @@ const LIMIT = promoTimeout(7_200_000);
 //   1. the terminator from orbit, sweeping over the near side's plains (×6 000);
 //   2. Copernicus at sunrise: the crater from the south, the Sun rising on the right from 0.5° to ~6° (×3 900);
 //   3. over its west rim, facing the Sun: its floor's shadow withdrawing, the central peaks lit first (×3 000);
-//   4. the Apennines at dawn, along them from their south-western end, the Sun low on the right: lit slopes, the scarp's long shadows
-//      west over Imbrium (×3 500);
+//   4. the Apennines at sunset, along them from their south-western end, 10 km up, the Sun low on the left: the scarp over Imbrium lit
+//      from the side, the peaks' shadows growing east (×3 500);
 //   5. rising over Copernicus, the shadows short now, the terminator below (×5 000).
 // Each shot's own hour: the clock set between them (`__bh.game.jumpTo`) so its place sees the Sun at its first elevation — the subsolar
 // longitude going west a turn a synodic month (`__bh.sys.subsolar`, checked). The eye's heights over the relief (`__bh.relief`, LOLA): each
 // key raised so the eye clears the highest ground under its way by its margin. The Moon's data at its fullest: its tiles — LOLA's
 // heights, imagery — waited for each frame (`flightReady`: « moon tiles n pending »), detail reach `veryFar`, every pixel shaded.
 // Done when: every shot filmed, the Sun's elevation where asked at each start (±1.5°), the eye never in the ground, the film encoded.
-// Duration: ~6 min (kerr-mini, PROMO_S=20, PROMO_WAIT=1); the film's at ratio 2, ~40 min.
+// Duration: ~6 min (kerr-mini, PROMO_S=20, PROMO_WAIT=1); the film's at ratio 2, ~40 min. `MOON_ONLY=4` (or `2,4`) some shots only.
 
+const ONLY = (process.env.MOON_ONLY ?? "")
+  .split(",")
+  .map(Number)
+  .filter((n) => n > 0);
 /** the film's length the shots are scaled to [s] */
 const SECONDS = Number(process.env.PROMO_S ?? 44);
 const K = SECONDS / 44;
@@ -45,8 +49,9 @@ interface Shot {
   hold: number;
   /** the time's pace (× real time) — the film's warp at K = 1: a shorter test the same light, faster */
   warp: number;
-  /** where the Sun is wanted at the start: the place, its elevation there [°] (east of it: a morning, the Sun rising) */
-  sun: { at: [number, number]; el: number };
+  /** where the Sun is wanted at the start: the place, its elevation there [°] (east of it: a morning, the Sun rising; `evening`: west
+   *  of it, the Sun setting) */
+  sun: { at: [number, number]; el: number; evening?: boolean };
   /** its keys' heights [m] over the highest ground under their way, `clear` at least */
   clear: number;
   keys: PathKey[];
@@ -107,26 +112,29 @@ const SHOTS: Shot[] = [
     ],
   },
   {
-    name: "the Apennines at dawn",
+    name: "the Apennines at sunset",
     hold: 9,
     warp: 3500,
-    // (the eye at the range's south-western end, looking north-east along it, the Sun low on the right: its south-eastern slopes lit,
-    // its scarp over Imbrium on the left in shadow, the shadows stretching west over the mare. From the west, the Sun ahead at 1.5°, run 1
-    // saw only their shadowed faces: dark; from the east, the Sun behind, run « full » saw them lit flat — no shadow seen, 3 Dec 2026)
-    sun: { at: APENNINES, el: 3 },
+    // (the range runs from Mons Wolff, 17° N 7° W, to Mons Hadley, 26° N 4° E, its scarp facing Imbrium to the north-west. At dawn
+    // that scarp is in shadow: from the west, the Sun ahead at 1.5°, run 1 saw only shadowed faces, dark; from the east, the Sun behind,
+    // run « full » saw them lit flat; along them, the Sun at 3°, from 26 → 19 km, « full2 » saw them dark and modest, 3 Dec 2026. At
+    // sunset the Sun is in the west: seen along the range from its south-western end, 10 km up, it lights the scarp from the left, and
+    // the peaks' shadows stretch east, growing as the Sun goes down 9° → ~4.5° in the shot. From 10–11 km and 120 km off, sunset-t1
+    // saw the lit range low on the horizon: 6 km up and ~50 km from Mons Wolff, the range above it)
+    sun: { at: APENNINES, el: 9, evening: true },
     clear: 3000,
     keys: [
       {
         u: 0,
-        at: { lat: APENNINES[0] - 5.7, lon: APENNINES[1] - 3.6, h: 2.5e4 },
-        look: { lat: APENNINES[0] + 1.1, lon: APENNINES[1] + 1.9, h: 0 },
-        fov: 50,
+        at: { lat: 16.3, lon: -8.4, h: 6000 },
+        look: { lat: 20.5, lon: -2.5, h: 2000 },
+        fov: 40,
       },
       {
         u: 1,
-        at: { lat: APENNINES[0] - 5.1, lon: APENNINES[1] - 3.1, h: 1.8e4 },
-        look: { lat: APENNINES[0] + 1.3, lon: APENNINES[1] + 2.1, h: 0 },
-        fov: 52,
+        at: { lat: 17.0, lon: -7.6, h: 6000 },
+        look: { lat: 21.3, lon: -1.5, h: 2000 },
+        fov: 40,
       },
     ],
   },
@@ -230,11 +238,12 @@ describe.skipIf(!E2E)("the Moon's terminator — sunrise, the time running fast"
         return out;
       };
 
-      for (const sh of SHOTS) {
-        // (the hour: the subsolar point moved west until the place sees the Sun at its elevation — rising, east of it —, between two
-        // frames, not filmed)
+      for (const [i, sh] of SHOTS.entries()) {
+        if (ONLY.length && !ONLY.includes(i + 1)) continue;
+        // (the hour: the subsolar point moved west until the place sees the Sun at its elevation — rising, east of it; setting, west
+        // of it —, between two frames, not filmed)
         const s0 = await app.js<[number, number]>(`__bh.sys.subsolar("moon")`);
-        const want = sh.sun.at[1] + 90 - sh.sun.el;
+        const want = sh.sun.at[1] + (sh.sun.evening ? -1 : 1) * (90 - sh.sun.el);
         const dLon = (((s0[1] - want) % 360) + 360) % 360;
         const t = await app.js<number>(`__bh.game.now()`);
         await app.js(`(() => { __bh.game.jumpTo(${t + (dLon / 360) * (SYN / S_PER_M)}); __bh.freeze(true); __bh.refresh(); return 1; })()`);

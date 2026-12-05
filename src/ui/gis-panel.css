@@ -1,0 +1,202 @@
+/* The GIS viewer's explorer (ui/gis-panel.ts — PLAN-GIS-VIEWER-AAA G1): docked right, over the view, below the top bar. */
+.gis {
+  position: fixed;
+  top: calc(var(--tb-h, 52px) + 10px);
+  right: 10px;
+  bottom: 10px;
+  width: min(380px, calc(100vw - 20px));
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  background: var(--k-panel-bg);
+  border: 1px solid var(--k-edge);
+  border-radius: 12px;
+  color: var(--k-text);
+  font: 13px/1.35 Inter, system-ui, sans-serif;
+  z-index: 40;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45);
+  overflow: hidden;
+}
+.gis[hidden] {
+  display: none;
+}
+.gis-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.gis-head h2 {
+  flex: 1;
+  margin: 0;
+  font: 700 15px/1 Rajdhani, Inter, sans-serif;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.gis-add,
+.gis-add2 {
+  display: flex;
+  gap: 6px;
+}
+.gis-url,
+.gis-filter {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 8px;
+  background: var(--k-ctl-bg);
+  border: 1px solid var(--k-ctl-edge);
+  border-radius: 7px;
+  color: inherit;
+  font: inherit;
+}
+.gis-status {
+  min-height: 1.2em;
+  font-size: 12px;
+  color: var(--k-on);
+}
+.gis-status.bad,
+.gis-note.bad {
+  color: var(--k-red);
+}
+.gis-tree {
+  flex: 1;
+  overflow: auto;
+  min-height: 80px;
+  border-top: 1px solid var(--k-line);
+  padding-top: 6px;
+}
+.gis-empty,
+.gis-count,
+.gis-note {
+  margin: 6px 4px;
+  font-size: 12px;
+  opacity: 0.8;
+}
+.gis-src {
+  margin-bottom: 6px;
+}
+.gis-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 28px;
+}
+.gis-row .k-btn {
+  padding: 2px 6px;
+  min-height: 24px;
+}
+.gis-fold.k-btn {
+  width: 22px;
+  padding: 0;
+  background: none;
+  border-color: transparent;
+}
+.gis-src-head {
+  font-weight: 600;
+}
+.gis-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.gis-pick {
+  background: none;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  padding: 2px 0;
+}
+.gis-feat.on .gis-pick {
+  color: var(--k-on);
+  font-weight: 600;
+}
+.gis-badge,
+.gis-tag {
+  font: 700 10px/1 'JetBrains Mono', monospace;
+  padding: 3px 5px;
+  border-radius: 4px;
+  background: var(--k-on-bg);
+  color: var(--k-on);
+}
+.gis-tag {
+  background: rgba(255, 179, 92, 0.14);
+  color: var(--k-amber);
+}
+.gis-n {
+  opacity: 0.6;
+  font-variant-numeric: tabular-nums;
+}
+.gis-op {
+  width: 70px;
+}
+.gis-legend {
+  display: block;
+  max-width: 100%;
+  margin: 4px 0 6px 40px;
+  background: #fff;
+  border-radius: 4px;
+}
+.gis-notes summary {
+  cursor: pointer;
+  font-size: 12px;
+  color: var(--k-amber);
+}
+.gis-notes p {
+  margin: 2px 0 2px 12px;
+  font-size: 11.5px;
+  opacity: 0.8;
+}
+.gis-card {
+  border-top: 1px solid var(--k-line);
+  padding-top: 8px;
+  max-height: 42%;
+  overflow: auto;
+}
+.gis-card[hidden] {
+  display: none;
+}
+.gis-card-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.gis-card-head h3 {
+  flex: 1;
+  margin: 0;
+  font-size: 14px;
+}
+.gis-desc,
+.gis-at,
+.gis-alt,
+.gis-src-line {
+  margin: 4px 0;
+  font-size: 12px;
+}
+.gis-at {
+  font-family: 'JetBrains Mono', monospace;
+}
+.gis-alt,
+.gis-src-line {
+  opacity: 0.7;
+}
+.gis-props {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+  margin: 6px 0;
+}
+.gis-props th {
+  text-align: left;
+  font-weight: 600;
+  opacity: 0.75;
+  padding: 2px 8px 2px 0;
+  vertical-align: top;
+  white-space: nowrap;
+}
+.gis-props td {
+  word-break: break-word;
+}

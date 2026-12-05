@@ -23,6 +23,15 @@ const GIBS_MAX_Z = 8;
 /** Where a place falls on the screen: its point [CSS px] (the nearest copy of the wrapped world). */
 export type ToScreen = (lat: number, lon: number) => [number, number];
 
+/** An image layer drawn over the Earth's ground (MapView.extra). */
+export interface MapLayer {
+  /** its tiles' cache key (changes when its request does: style, time, source revision) */
+  key: string;
+  request(z: number, x: number, y: number): { url: string; warp: "merc" | "geo" };
+  maxZ: number;
+  opacity: number;
+}
+
 export class MapView {
   readonly canvas = document.createElement("canvas");
   private ctx = this.canvas.getContext("2d")!;
@@ -41,6 +50,11 @@ export class MapView {
   night: ((ctx: CanvasRenderingContext2D, toScreen: ToScreen, W: number, H: number) => boolean) | null = null;
   /** the owner's overlays, drawn over the ground */
   overlay: (ctx: CanvasRenderingContext2D, toScreen: ToScreen, W: number, H: number) => void = () => {};
+  /** image layers over the Earth's ground (the GIS viewer's — gis/service.ts, PLAN-GIS-VIEWER-AAA G1), bottom first: each a
+   *  tile's request on the Web Mercator grid, its pixels straight or in degrees (`geo`: rows linear in latitude, warped) */
+  extra: () => readonly MapLayer[] = () => [];
+  /** a deeper zoom than the ground's imagery allows, for those layers' own detail (0: none) */
+  deepZoom = 0;
   /** a click (not a drag): the place under it */
   onPick: (lat: number, lon: number) => void = () => {};
   /** a press on something its owner moves (a point dragged — the map not panned then): its mover, else null */
@@ -149,7 +163,7 @@ export class MapView {
   }
   /** The deepest zoom the world's imagery holds (a little beyond, magnified). */
   maxZoom() {
-    return this.body === "earth" ? EARTH_MAX_Z + 2 : 7;
+    return this.body === "earth" ? Math.max(EARTH_MAX_Z + 2, this.deepZoom) : 7;
   }
 
   /** Another world: its projection, its whole face in view. */
@@ -290,7 +304,77 @@ export class MapView {
       }
       ctx.restore();
     }
+    if (this.body === "earth")
+      for (const L of this.extra()) {
+        ctx.globalAlpha = L.opacity;
+        this.drawLayer(ctx, W, H, s, L);
+        ctx.globalAlpha = 1;
+      }
     this.overlay(ctx, this.toScreen, W, H);
+  }
+
+  /** A GIS layer's tiles at the zoom's level (its parents cut down while they come; degrees warped in strips). */
+  private drawLayer(ctx: CanvasRenderingContext2D, W: number, H: number, s: number, L: MapLayer) {
+    const { z, n, tiles } = tilesFor(this.cx, this.cy, s, W, H, L.maxZ);
+    const size = s / n;
+    const D = Math.PI / 180;
+    const mercY = (lat: number) => (1 - Math.log(Math.tan(lat * D) + 1 / Math.cos(lat * D)) / Math.PI) / 2;
+    for (const t of tiles) {
+      const px = W / 2 + (t.tx / n - this.cx) * s,
+        py = H / 2 + (t.y / n - this.cy) * s;
+      let drawn = false;
+      for (let up = 0; up <= Math.min(6, z) && !drawn; up++) {
+        const k = 2 ** up;
+        const pz = z - up,
+          xT = Math.floor(t.x / k),
+          yT = Math.floor(t.y / k);
+        const req = L.request(pz, xT, yT);
+        const img =
+          up === 0
+            ? this.image(`g${L.key}/${pz}/${xT}/${yT}`, req.url, () => this.request())
+            : this.tiles.get(`g${L.key}/${pz}/${xT}/${yT}`);
+        if (!img || img === "error" || !img.complete || !img.naturalWidth) continue;
+        drawn = true;
+        // (the part of the parent over this tile, in the parent's own pixels)
+        const sub = 1 / k,
+          ox = (t.x % k) * sub,
+          oy = (t.y % k) * sub;
+        if (req.warp === "merc") {
+          const iw = img.naturalWidth,
+            ih = img.naturalHeight;
+          ctx.drawImage(img, ox * iw, oy * ih, sub * iw, sub * ih, px, py, size + 0.5, size + 0.5);
+          continue;
+        }
+        // degrees: the parent's rows are linear in latitude; this tile cut in strips placed by their latitudes
+        const pn = 2 ** pz;
+        const latOf = (yy: number) => (Math.atan(Math.sinh(Math.PI * (1 - (2 * yy) / pn))) * 180) / Math.PI;
+        const latN = latOf(yT),
+          latS = latOf(yT + 1);
+        const strips = 16;
+        for (let i = 0; i < strips; i++) {
+          // (this tile's strip i, from its Mercator rows to latitudes, then to the parent image's rows)
+          const y0 = (t.y + i / strips) / n,
+            y1 = (t.y + (i + 1) / strips) / n;
+          const la0 = (Math.atan(Math.sinh(Math.PI * (1 - 2 * y0))) * 180) / Math.PI,
+            la1 = (Math.atan(Math.sinh(Math.PI * (1 - 2 * y1))) * 180) / Math.PI;
+          const r0 = ((latN - la0) / (latN - latS)) * img.naturalHeight,
+            r1 = ((latN - la1) / (latN - latS)) * img.naturalHeight;
+          const dy0 = H / 2 + (mercY(la0) - this.cy) * s,
+            dy1 = H / 2 + (mercY(la1) - this.cy) * s;
+          ctx.drawImage(
+            img,
+            ox * img.naturalWidth,
+            r0,
+            sub * img.naturalWidth,
+            Math.max(0.01, r1 - r0),
+            px,
+            dy0,
+            size + 0.5,
+            dy1 - dy0 + 0.5,
+          );
+        }
+      }
+    }
   }
 
   /** A layer of the Earth's tiles at the level of the zoom (at most `maxZ`, magnified beyond), the coarser ones

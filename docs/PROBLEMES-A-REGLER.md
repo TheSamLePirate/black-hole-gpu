@@ -292,6 +292,23 @@ bords en escalier, piqueté de points noirs, posé *devant* la brume là où le 
 ([recadrage ×2](progress/promo/pv5-mars-bande-ouest.jpg)) : le sol au-delà de la portée du relief proche, dessiné sans brume. Piste :
 ce qui remplit l'horizon au-delà de la portée du raster des astres (`bodyRaster`, `moonTiles`) — à mesurer avec un e2e au ras de Mars.
 
+**(1) réglé le 5 décembre 2026 (PV5).** La bande était la sphère de secours du traceur (`earthNear`, branche de Mars : un rayon
+que la marche du relief n'a pas arrêté rencontre la sphère h = 0, dessinée lisse). L'œil était au-dessus de cette sphère, dans un
+canyon dont le fond (−5 km) est sous elle : ses rayons à peine plongeants la rencontraient dans l'air du canyon que la marche venait
+de traverser, plus près que le sol réel. Résultat : un sol plat, éclairé de face, avec la brume d'une distance trop courte. La
+preuve : avec `liteSkip` 8 (la sphère seule), tout le sol prend la couleur de la bande. Point resté ouvert : la hauteur réelle de
+l'œil. Le film place la caméra à −3,2 km sur la figure, mais `__bh.sys.geodetic()` (la position « home », pas forcément la caméra
+libre) rend 1 m, et le contrôle « au-dessus du sol » du film (« 5,08 km ») se fonde sur cette lecture. À vérifier avant de
+fixer des hauteurs au ras des canyons. **Correctif**
+(`trace.wgsl`, `MARCH_END`) : la sphère n'est acceptée qu'au-delà du dernier point que la marche a trouvé au-dessus du sol. Ce
+n'est pas le pas suivant, que la marche n'a jamais lu : d'orbite, son premier pas (5 % de la distance, 450 km à 9 000 km) dépasse
+déjà la portée de 120 km. Tout le disque est alors celui de la sphère (voulu depuis P8, 30 oct.). Un premier essai, qui comparait
+au pas suivant, le refusait : un disque noir au début du film (job 20261205-162753-mars-face-t1). Avant et après, même
+image du plan « entre les parois » (jobs 20261205-161147-mars-probe2 et 20261205-161508-mars-probe3, kerr-mini) ; film d'essai
+entier sans bande, aux plans 3 et 4 (job 20261205-162007-mars-fix-t1, 1 008 images, 257 ms médianes). L'allongement de la portée
+du raster des astres jusqu'aux sommets (essai `20261205-155703-mars-reach-t1`) ne l'enlevait pas ; il est retiré. (2), les ombres
+noires, n'est pas traité ici.
+
 ## Sur Mars vu de 10–50 km : des lignes noires rectilignes sur le sol (relevé le 3 décembre 2026, e2e `promo-planets` « full », kerr-mini)
 
 **Référence : `MARS-LIGNES-NOIRES`.** Descente de la caméra libre vers une plaine martienne l'après-midi (≈ 10 km sous-solaire −8°,

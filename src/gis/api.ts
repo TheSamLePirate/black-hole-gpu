@@ -1,0 +1,74 @@
+// The GIS viewer's actions for the automation handle (`__bh.gis`) and TARS (ai/game-tools.ts `gis`): the service's own
+// operations (gis/service.ts), the explorer opened or closed — the same actions, states and checks as the panel's.
+
+import type { GisService } from "./service";
+
+export interface GisPanelLike {
+  readonly isOpen: boolean;
+  show(): void;
+  hide(): void;
+}
+
+export function gisApi(g: GisService, panel: GisPanelLike, o: { why(): string | null; marks(): number }) {
+  const layerRow = (id: string) => {
+    const l = g.layers.get(id)!;
+    return {
+      id: l.id,
+      name: l.name,
+      title: l.title,
+      parent: l.parent,
+      visible: l.visible,
+      shown: g.shown(l.id),
+      opacity: l.opacity,
+      image: !!l.image,
+      queryable: l.queryable,
+      features: l.features ?? null,
+      box: l.box,
+    };
+  };
+  return {
+    /** the project told shortly: sources (state, access, notes), what is shown, the selection */
+    state: () => ({ ...g.summary(), open: panel.isOpen, rev: g.rev, marks: o.marks() }),
+    /** the explorer opened (why not, or null) or closed */
+    open(on = true): string | null {
+      if (!on) {
+        panel.hide();
+        return null;
+      }
+      const why = o.why();
+      if (why) return why;
+      panel.show();
+      return null;
+    },
+    /** a source added by its URL (WMS, WMTS, XYZ template, KML): its id, its state */
+    async add(url: string) {
+      const id = await g.addUrl(url);
+      const s = g.sources.get(id)!;
+      return { id, kind: s.kind, title: s.title, state: s.state, error: s.error ?? null, access: s.access, notes: s.notes };
+    },
+    /** a KML document added as if a file had been chosen */
+    async addKml(name: string, text: string) {
+      const id = await g.addFile(name, text);
+      const s = g.sources.get(id)!;
+      return { id, state: s.state, error: s.error ?? null, notes: s.notes };
+    },
+    remove: (sourceId: string) => g.remove(sourceId),
+    layers: (sourceId?: string) => [...g.layers.keys()].filter((id) => !sourceId || g.layers.get(id)!.sourceId === sourceId).map(layerRow),
+    show: (layerId: string, on = true) => g.setVisible(layerId, on),
+    opacity: (layerId: string, v: number) => g.setOpacity(layerId, v),
+    move: (layerId: string, by: number) => g.move(layerId, by),
+    find: (q: string, max = 50) =>
+      g.search(q, max).map((f) => ({ id: f.id, name: f.name, layer: f.layerId, type: f.geom?.type ?? null, at: g.anchorOf(f) })),
+    select: (featureId: string | null) => g.select(featureId),
+    /** « Aller à »: the free camera framed on a source, a layer or a feature — why not, or null */
+    goto: (id: string) => g.goto(id),
+    /** the features shown near a place (a click), nearest first */
+    pick: (lat: number, lon: number, tolM = 50) => g.pick(lat, lon, tolM).map((f) => ({ id: f.id, name: f.name })),
+    /** a WMS layer asked what is at a place (GetFeatureInfo), as text */
+    info: (layerId: string, lat: number, lon: number, z = 15) => g.featureInfo(layerId, lat, lon, z),
+    /** waits for the project to be written (before a reload) */
+    flush: () => g.flush(),
+  };
+}
+
+export type GisApi = ReturnType<typeof gisApi>;

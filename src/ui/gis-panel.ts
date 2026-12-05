@@ -1,0 +1,320 @@
+// The GIS viewer's explorer (docs/PLAN-GIS-VIEWER-AAA.md §4, G1): a panel docked over the view in the free camera without
+// a craft — add a service by its URL (WMS, WMTS, XYZ, KML) or a KML file; the tree source → layer/folder → feature, each
+// shown or hidden, its opacity and its place among the image layers; « Aller à » on any of them; a feature's card (its
+// name, its description as text, its attributes, its place); the 2D map (the Atlas) framed on what is shown. Everything
+// it does goes through the one service (gis/service.ts), as TARS's and `__bh.gis`'s do.
+
+import "./gis-panel.css";
+import { fmtLatLon } from "../game/geo";
+import { t, tf } from "../i18n";
+import type { GisFeature, GisLayer, GisSource } from "../gis/model";
+import type { GisService } from "../gis/service";
+import { button, el, h } from "./kit";
+import { onEscape } from "./keys";
+
+export interface GisPanelHost {
+  /** the 2D map (the Atlas) opened, a box framed */
+  openMap(box: { w: number; s: number; e: number; n: number } | null): void;
+  /** a message on the screen (a toast) */
+  toast(text: string): void;
+}
+
+const KIND_LABEL: Record<string, string> = { wms: "WMS", wmts: "WMTS", xyz: "XYZ", kml: "KML" };
+
+export class GisPanel {
+  readonly root = h("aside", { class: "gis", "data-testid": "gis-panel", "aria-label": "GIS" });
+  private tree = el("div", "gis-tree");
+  private card = el("section", "gis-card");
+  private status = el("div", "gis-status");
+  private filter = h("input", { class: "gis-filter", type: "search", "data-testid": "gis-filter" }) as HTMLInputElement;
+  private url = h("input", { class: "gis-url", type: "url", "data-testid": "gis-url", spellcheck: "false" }) as HTMLInputElement;
+  private file = h("input", {
+    type: "file",
+    accept: ".kml,.kmz,application/vnd.google-earth.kml+xml",
+    hidden: true,
+    "data-testid": "gis-file",
+  }) as HTMLInputElement;
+  private openFolders = new Set<string>();
+  private unEscape: (() => void) | null = null;
+
+  constructor(
+    private g: GisService,
+    private host: GisPanelHost,
+  ) {
+    this.url.placeholder = t("URL of a WMS, WMTS, XYZ tiles or KML…");
+    this.filter.placeholder = t("Find a feature (name, attribute)…");
+    const add = button({ label: t("Add"), kind: "primary", testid: "gis-add", onClick: () => this.addUrl() });
+    const fileBtn = button({ label: t("KML file…"), testid: "gis-file-btn", onClick: () => this.file.click() });
+    this.url.onkeydown = (e) => {
+      e.stopPropagation();
+      if (e.key === "Enter") this.addUrl();
+    };
+    this.filter.onkeydown = (e) => e.stopPropagation();
+    this.filter.oninput = () => this.render();
+    this.file.onchange = () => void this.addFiles();
+    const close = button({ icon: "close", title: t("Close the GIS (layers stay shown)"), testid: "gis-close", onClick: () => this.hide() });
+    const map = button({ label: t("2D map"), testid: "gis-map", onClick: () => this.host.openMap(this.g.shownBox()) });
+    this.root.append(
+      h("header", { class: "gis-head" }, el("h2", "", t("GIS viewer")), map, close),
+      h("div", { class: "gis-add" }, this.url, add),
+      h("div", { class: "gis-add2" }, fileBtn, this.file, this.filter),
+      this.status,
+      this.tree,
+      this.card,
+    );
+    this.root.hidden = true;
+    // (the game's keys skip what one types here; the wheel scrolls the panel, not the camera)
+    this.root.addEventListener("keydown", (e) => e.stopPropagation());
+    this.root.addEventListener("wheel", (e) => e.stopPropagation(), { passive: true });
+    this.root.addEventListener("pointerdown", (e) => e.stopPropagation());
+    g.on((e) => {
+      if (this.root.hidden) return;
+      if (e === "selected") this.renderCard();
+      this.render();
+    });
+  }
+
+  get isOpen() {
+    return !this.root.hidden;
+  }
+
+  show() {
+    if (!this.root.isConnected) document.body.append(this.root);
+    this.root.hidden = false;
+    this.g.open = true;
+    this.unEscape?.();
+    this.unEscape = onEscape(() => this.hide());
+    this.render();
+    this.renderCard();
+  }
+
+  hide() {
+    this.root.hidden = true;
+    this.unEscape?.();
+    this.unEscape = null;
+  }
+
+  toggle() {
+    if (this.isOpen) this.hide();
+    else this.show();
+  }
+
+  private say(text: string, bad = false) {
+    this.status.textContent = text;
+    this.status.classList.toggle("bad", bad);
+  }
+
+  private async addUrl() {
+    const u = this.url.value.trim();
+    if (!u) return;
+    this.say(t("Reading the service…"));
+    try {
+      const id = await this.g.addUrl(u);
+      const s = this.g.sources.get(id);
+      if (s?.state === "error") this.say(tf("Not added: {0}", s.error ?? "?"), true);
+      else {
+        this.url.value = "";
+        this.say(
+          s
+            ? tf(
+                "{0} added ({1}, {2})",
+                s.title,
+                KIND_LABEL[s.kind] ?? s.kind,
+                s.access === "proxy" ? t("through the game's proxy") : t("direct"),
+              )
+            : "",
+        );
+        if (s) this.openFolders.add(s.id);
+      }
+    } catch (e) {
+      this.say(tf("Not added: {0}", (e as Error).message), true);
+    }
+  }
+
+  private async addFiles() {
+    for (const f of this.file.files ?? []) {
+      this.say(tf("Reading {0}…", f.name));
+      try {
+        const id = await this.g.addFile(f.name, await f.arrayBuffer());
+        const s = this.g.sources.get(id);
+        if (s?.state === "error") this.say(tf("Not added: {0}", s.error ?? "?"), true);
+        else {
+          this.say(tf("{0} added", f.name));
+          this.openFolders.add(id);
+        }
+      } catch (e) {
+        this.say(tf("Not added: {0}", (e as Error).message), true);
+      }
+    }
+    this.file.value = "";
+  }
+
+  private goto(id: string) {
+    const why = this.g.goto(id);
+    if (why) this.say(why, true);
+  }
+
+  // ---------------------------------------------------------------- the tree
+
+  render() {
+    if (this.root.hidden) return;
+    const q = this.filter.value.trim();
+    this.tree.replaceChildren();
+    if (!this.g.sources.size) {
+      this.tree.append(el("p", "gis-empty", t("No layer yet: paste a service's URL, or open a KML file.")));
+      return;
+    }
+    if (q) {
+      const found = this.g.search(q, 200);
+      this.tree.append(el("p", "gis-count", tf("{0} found", found.length >= 200 ? "200+" : found.length)));
+      for (const f of found) this.tree.append(this.featureRow(f, 0));
+      return;
+    }
+    for (const s of this.g.sources.values()) this.tree.append(this.sourceRow(s));
+  }
+
+  private sourceRow(s: GisSource) {
+    const open = this.openFolders.has(s.id);
+    const box = el("div", `gis-src gis-${s.state}`);
+    box.dataset.testid = `gis-source-${s.id}`;
+    const head = el("div", "gis-row gis-src-head");
+    const fold = button({ label: open ? "▾" : "▸", title: open ? t("Fold") : t("Unfold"), onClick: () => this.fold(s.id) });
+    fold.classList.add("gis-fold");
+    head.append(
+      fold,
+      el("span", "gis-badge", KIND_LABEL[s.kind] ?? s.kind),
+      el("span", "gis-name", s.title),
+      s.access === "proxy" ? el("span", "gis-tag", t("proxy")) : "",
+      button({ label: "⌖", title: t("Go to (frame it)"), testid: "gis-goto", onClick: () => this.goto(s.id) }),
+      button({ icon: "close", title: t("Remove this source"), onClick: () => this.g.remove(s.id) }),
+    );
+    box.append(head);
+    if (s.state === "loading") box.append(el("p", "gis-note", t("Reading…")));
+    if (s.state === "error") box.append(el("p", "gis-note bad", s.error ?? "?"));
+    if (s.notes.length && open) {
+      const n = el("details", "gis-notes");
+      n.append(el("summary", "", tf("{0} not drawn or limited", s.notes.length)));
+      for (const x of s.notes) n.append(el("p", "", x));
+      box.append(n);
+    }
+    if (open) for (const id of s.layers) box.append(this.layerRow(this.g.layers.get(id)!, 1));
+    return box;
+  }
+
+  private fold(id: string) {
+    if (this.openFolders.has(id)) this.openFolders.delete(id);
+    else this.openFolders.add(id);
+    this.render();
+  }
+
+  private layerRow(l: GisLayer, depth: number): HTMLElement {
+    const wrap = el("div", "gis-layer");
+    const row = el("div", "gis-row");
+    row.style.paddingLeft = `${depth * 12}px`;
+    row.dataset.testid = `gis-layer-${l.name || l.id}`;
+    const kids = l.children.length > 0 || (l.features ?? 0) > 0;
+    const open = this.openFolders.has(l.id);
+    const vis = h("input", { type: "checkbox", title: t("Shown") }) as HTMLInputElement;
+    vis.checked = l.visible;
+    vis.onchange = () => this.g.setVisible(l.id, vis.checked);
+    const fold = button({ label: kids ? (open ? "▾" : "▸") : "·", onClick: () => kids && this.fold(l.id) });
+    fold.classList.add("gis-fold");
+    row.append(fold, vis, el("span", "gis-name", l.title));
+    if (l.features) row.append(el("small", "gis-n", String(l.features)));
+    if (l.image) {
+      const op = h("input", {
+        type: "range",
+        min: "0",
+        max: "100",
+        value: String(Math.round(l.opacity * 100)),
+        title: t("Opacity"),
+        class: "gis-op",
+      }) as HTMLInputElement;
+      op.oninput = () => this.g.setOpacity(l.id, Number(op.value) / 100);
+      row.append(op);
+      if (l.visible) {
+        row.append(button({ label: "▲", title: t("Over the others"), onClick: () => this.g.move(l.id, 1) }));
+        row.append(button({ label: "▼", title: t("Under the others"), onClick: () => this.g.move(l.id, -1) }));
+      }
+      if (l.queryable) row.append(el("span", "gis-tag", "i"));
+    }
+    if (l.box || l.features) row.append(button({ label: "⌖", title: t("Go to (frame it)"), onClick: () => this.goto(l.id) }));
+    wrap.append(row);
+    if (l.legend && l.visible && open) {
+      const img = h("img", { class: "gis-legend", alt: t("Legend"), src: l.legend, loading: "lazy", referrerpolicy: "no-referrer" });
+      wrap.append(img);
+    }
+    if (open) {
+      for (const c of l.children) {
+        const cl = this.g.layers.get(c);
+        if (cl) wrap.append(this.layerRow(cl, depth + 1));
+      }
+      // the layer's own features (a folder's), at most 300 listed
+      let n = 0;
+      for (const f of this.g.features.values()) {
+        if (f.layerId !== l.id) continue;
+        if (++n > 300) {
+          wrap.append(el("p", "gis-note", t("… more: find them by name above")));
+          break;
+        }
+        wrap.append(this.featureRow(f, depth + 1));
+      }
+    }
+    return wrap;
+  }
+
+  private featureRow(f: GisFeature, depth: number) {
+    const row = el("div", `gis-row gis-feat${f.id === this.g.selected ? " on" : ""}`);
+    row.style.paddingLeft = `${depth * 12 + 18}px`;
+    row.dataset.testid = "gis-feature";
+    const kind =
+      f.geom?.type === "Point" ? "•" : f.geom?.type === "LineString" ? "∿" : f.geom?.type === "Polygon" ? "▱" : f.geom ? "◇" : "∅";
+    const name = el("button", "gis-name gis-pick", `${kind} ${f.name || t("(unnamed)")}`);
+    name.type = "button";
+    name.onclick = () => this.g.select(f.id);
+    row.append(name);
+    if (f.geom) row.append(button({ label: "⌖", title: t("Go to (frame it)"), onClick: () => (this.g.select(f.id), this.goto(f.id)) }));
+    return row;
+  }
+
+  private renderCard() {
+    const f = this.g.selected ? this.g.features.get(this.g.selected) : null;
+    this.card.replaceChildren();
+    this.card.hidden = !f;
+    if (!f) return;
+    this.card.dataset.testid = "gis-card";
+    const at = this.g.anchorOf(f);
+    const src = this.g.sources.get(this.g.layers.get(f.layerId)?.sourceId ?? "");
+    this.card.append(
+      h(
+        "header",
+        { class: "gis-card-head" },
+        el("h3", "", f.name || t("(unnamed)")),
+        button({ icon: "close", title: t("Deselect"), onClick: () => this.g.select(null) }),
+      ),
+      // (the description as text: a KML's HTML never rendered — inert data)
+      f.description ? el("p", "gis-desc", f.description) : "",
+      at ? el("p", "gis-at", fmtLatLon(at[0], at[1], 5, [t("N"), t("S"), t("E"), t("W")])) : "",
+      el("p", "gis-alt", altitudeText(f)),
+    );
+    const props = Object.entries(f.props);
+    if (props.length) {
+      const tb = el("table", "gis-props");
+      for (const [k, v] of props.slice(0, 60)) tb.append(h("tr", {}, el("th", "", k), el("td", "", v)));
+      this.card.append(tb);
+    }
+    if (src) this.card.append(el("p", "gis-src-line", tf("Source: {0}", src.title)));
+    if (f.geom) this.card.append(button({ label: t("Go to"), kind: "primary", testid: "gis-card-goto", onClick: () => this.goto(f.id) }));
+  }
+}
+
+function altitudeText(f: GisFeature): string {
+  switch (f.alt) {
+    case "clampToGround":
+      return t("On the ground");
+    case "relativeToGround":
+      return t("Over the ground (the file's heights)");
+    case "absolute":
+      return t("Absolute heights (over the sea: EGM2008 used, EGM96's difference not corrected)");
+  }
+}

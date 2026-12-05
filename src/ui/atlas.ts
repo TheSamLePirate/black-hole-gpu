@@ -14,7 +14,7 @@ import { t, tf, tr } from "../i18n";
 import { effectiveBindings } from "../input/bindings";
 import { matchKey } from "../input/keymap";
 import { button, el, h, modal } from "./kit";
-import { MapView, type MapBody, type ToScreen } from "./mapview";
+import { MapView, type MapBody, type MapLayer, type ToScreen } from "./mapview";
 import { drawZones } from "./settings/offline";
 
 export type AtlasAction = "orbit" | "land" | "walk" | "camera" | "tripod";
@@ -58,6 +58,22 @@ export interface AtlasHost {
   /** the offline zones kept (Settings › Offline — I8b), drawn on the Earth by their state; read again at the opening */
   zones?(): readonly { lat: number; lon: number; radiusKm: number; name: string; state: "downloading" | "paused" | "ready" }[];
   refreshZones?(): Promise<unknown>;
+  /** the GIS viewer's layers on the Earth (gis/atlas-layers.ts — PLAN-GIS-VIEWER-AAA G1) */
+  gis?: AtlasGis;
+}
+
+/** What the Atlas draws and picks of the GIS viewer's project. */
+export interface AtlasGis {
+  /** its image layers, bottom first */
+  layers(): readonly MapLayer[];
+  /** the deepest zoom its layers hold (0: none shown) */
+  deepZoom(): number;
+  /** its vector features drawn over the map */
+  draw(ctx: CanvasRenderingContext2D, to: ToScreen, W: number, H: number, worldPx: number): void;
+  /** the feature nearest a click, within `tolM` [m]: selected, its place for the card; null: none */
+  pick(lat: number, lon: number, tolM: number): AtlasPlace | null;
+  /** told when the project changes (the map redrawn) */
+  onChange(f: () => void): () => void;
 }
 
 const BODIES: { id: MapBody; name: () => string }[] = [
@@ -117,6 +133,14 @@ export class AtlasPage {
 
   constructor(private d: AtlasHost) {
     this.map.overlay = (ctx, to, W, H) => this.drawOverlay(ctx, to, W, H);
+    if (d.gis) {
+      const g = d.gis;
+      this.map.extra = () => g.layers();
+      g.onChange(() => {
+        this.map.deepZoom = g.deepZoom();
+        if (this.close) this.map.request();
+      });
+    }
     this.map.night = (ctx, to, W, H) => this.nightPath(ctx, to, W, H);
     this.map.onPick = (lat, lon) => this.pick(lat, lon);
     this.map.canvas.addEventListener("pointermove", (e) => {
@@ -130,8 +154,8 @@ export class AtlasPage {
     return !!this.close;
   }
 
-  /** Opened on a world (by default the one the game is on), a search typed, a place selected. */
-  open(o: { body?: MapBody; query?: string; place?: AtlasPlace } = {}) {
+  /** Opened on a world (by default the one the game is on), a search typed, a place selected — or a box of the Earth framed. */
+  open(o: { body?: MapBody; query?: string; place?: AtlasPlace; box?: { w: number; s: number; e: number; n: number } } = {}) {
     if (this.close) this.hide();
     this.selected = null;
     this.found = [];
@@ -199,7 +223,9 @@ export class AtlasPage {
     const m = modal({ title: t("Atlas"), body: [root], cls: "at-frame", testid: "atlas", onClose: () => this.dispose() });
     this.close = m.close;
     this.setBody(body, false);
-    if (o.place) this.select(o.place, true);
+    if (this.d.gis) this.map.deepZoom = this.d.gis.deepZoom();
+    if (o.box) this.frameBox(o.box);
+    else if (o.place) this.select(o.place, true);
     else {
       const me = here.find((p) => p.body === body);
       if (me) this.map.flyTo(me.lat, me.lon, this.body === "earth" ? 5 : 3, 10);
@@ -211,6 +237,24 @@ export class AtlasPage {
 
   hide() {
     this.close?.();
+  }
+
+  /** The map flown to show a box of the Earth whole. */
+  frameBox(b: { w: number; s: number; e: number; n: number }) {
+    if (this.body !== "earth") this.setBody("earth");
+    const ew = b.e >= b.w ? b.e - b.w : b.e + 360 - b.w;
+    const merc = (lat: number) => {
+      const la = (Math.max(-85, Math.min(85, lat)) * Math.PI) / 180;
+      return (1 - Math.log(Math.tan(la) + 1 / Math.cos(la)) / Math.PI) / 2;
+    };
+    const fx = Math.max(ew / 360, 1e-7),
+      fy = Math.max(Math.abs(merc(b.s) - merc(b.n)), 1e-7);
+    const W = this.map.canvas.clientWidth || 800,
+      H = this.map.canvas.clientHeight || 600;
+    const zoom = Math.log2(Math.min(W / fx, H / fy) / 256) - 0.25;
+    let lon = b.w + ew / 2;
+    if (lon > 180) lon -= 360;
+    this.map.flyTo((b.s + b.n) / 2, lon, Math.max(1, zoom));
   }
 
   private dispose() {
@@ -391,6 +435,15 @@ export class AtlasPage {
   /** A click on the map: the mark under it, else the place itself. */
   private pick(lat: number, lon: number) {
     const [px, py] = this.map.toScreen(lat, lon);
+    // (a GIS feature under the click: selected in the viewer, its card here — 8 px of tolerance)
+    if (this.body === "earth" && this.d.gis) {
+      const mPerPx = (2 * Math.PI * 6378137 * Math.cos((lat * Math.PI) / 180)) / this.map.scale();
+      const hit = this.d.gis.pick(lat, lon, 8 * mPerPx);
+      if (hit) {
+        this.select(hit);
+        return;
+      }
+    }
     let best: AtlasPlace | null = null,
       bd = 12;
     for (const p of this.visible()) {
@@ -508,6 +561,8 @@ export class AtlasPage {
     const zones = this.body === "earth" ? (this.d.zones?.() ?? []) : [];
     this.map.canvas.dataset.zones = String(zones.length);
     if (zones.length) drawZones(ctx, to, zones, zoom > 6);
+    // the GIS viewer's features (over the ground and its layers, under the destinations)
+    if (this.body === "earth") this.d.gis?.draw(ctx, to, W, H, this.map.scale());
     // the terminator: the twilight's line (the night itself darkened by the map — its outline: nightPath)
     const sun = this.layers.night ? this.d.subsolar(this.body) : null;
     if (sun) {

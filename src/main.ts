@@ -40,6 +40,14 @@ import { analyse as analyseCam, CamProbe, type CamAnalyseOptions } from "./camer
 import { CharacterHud } from "./ui/characterhud";
 import { FootHud, type CompassMark } from "./ui/foothud";
 import { AtlasPage, type AtlasAction, type AtlasPlace } from "./ui/atlas";
+import { GisService } from "./gis/service";
+import { idbStore } from "./gis/store";
+import { atlasGis } from "./gis/atlas-layers";
+import { gisApi } from "./gis/api";
+import { gisMarks } from "./gis/marks";
+import type { Framing as GisFraming } from "./gis/frame";
+import { GisPanel } from "./ui/gis-panel";
+import { earthView as earthViewOf } from "./controller/netcraft";
 import { azAltAt } from "./eclipse/earth-moon";
 import { LiveCapture } from "./ui/livecapture";
 import { lensMm } from "./photo/skyevents";
@@ -7449,6 +7457,31 @@ async function main() {
     touch();
     return null;
   }
+  /**
+   * The free camera framing a GIS target (gis/frame.ts — PLAN-GIS-VIEWER-AAA §4 « Aller à »): at the framing's place and height
+   * over the ellipsoid, aimed at its point at its own height (the relief's, not the sea's). Why not, or null.
+   */
+  function cameraFramed(f: GisFraming): string | null {
+    if (settings.ship) return t("The GIS viewer works in the free camera without a craft: stow it first (K)");
+    atlasReady();
+    if (camera.character.active) leaveWalk("free");
+    releaseFollow();
+    const vc = camera.viewController();
+    const time = vc.viewTime();
+    const v = bodyView(time, { body: "earth", at: [f.lat, f.lon], altKm: f.hM / 1e3, aim: [f.aimLat, f.aimLon], aimH: f.aimH });
+    vc.setCinematic(null);
+    if (vc.gravity) vc.setGravity(false);
+    vc.setOurLanded(null);
+    vc.s.lookAt = false;
+    vc.s.telescope = false;
+    vc.setRotation("free");
+    vc.rig.cut = true;
+    vc.rigPlace(true, v.X, v.fwd, v.up, groundVelocity("earth", v.X, time));
+    vc.rig.key = "";
+    refreshGui();
+    touch();
+    return null;
+  }
   /** The tripod where the walker stands, looking where the view looked (PLAN-MODES-AAA M7): why not, or null. */
   function tripodHere(): string | null {
     const ch = camera.character;
@@ -7463,7 +7496,24 @@ async function main() {
       );
     return why;
   }
+  // the GIS viewer (docs/PLAN-GIS-VIEWER-AAA.md): one service for the explorer, the Atlas's map, the view's marks, TARS and
+  // __bh.gis; in the free camera without a craft (Sam, 5 Dec 2026); its project kept in IndexedDB
+  const gisWhy = () => (settings.ship ? t("The GIS viewer works in the free camera without a craft: stow it first (K)") : null);
+  const gis = new GisService(idbStore, {
+    why: gisWhy,
+    goto: (f) => cameraFramed(f),
+    view: () => ({ fovV: settings.fov, aspect: innerWidth / Math.max(1, innerHeight) }),
+    ground: (lat, lon) => groundRelief("earth", bodyFixedOf("earth", lat, lon, 0)),
+  });
+  void gis.load();
+  const gisPanel = new GisPanel(gis, {
+    openMap: (box) => atlas.open({ body: "earth", box: box ?? undefined }),
+    toast: (m) => panel.toast(m),
+  });
+  let gisMarkCount = 0;
+  const gisHandle = gisApi(gis, gisPanel, { why: gisWhy, marks: () => gisMarkCount });
   const atlas = new AtlasPage({
+    gis: atlasGis(gis),
     zones: () => offlineTab.zonesKnown,
     refreshZones: () => offlineTab.readZones(),
     lang: () => lang,
@@ -7791,6 +7841,21 @@ async function main() {
     btn("btn-camera").dataset.tip = t("Camera — placement, look at the target, lens & telescope, target, cinematics");
     $("hud-toggle").dataset.tip = t("Details and physical readouts");
     topBar.freeSlot.append(btn("btn-camera"));
+    // (the GIS viewer's explorer — ui/gis-panel.ts —: in the free camera's group; with a craft, why not said)
+    {
+      const b = document.createElement("button");
+      b.id = "btn-gis";
+      b.dataset.testid = "btn-gis";
+      b.dataset.tip = t("GIS viewer — WMS, WMTS, XYZ and KML layers over the Earth (the free camera without a craft)");
+      b.innerHTML = '<svg viewBox="0 0 24 24"><path d="M3 7l6-3 6 3 6-3v13l-6 3-6-3-6 3z"/><path d="M9 4v13M15 7v13" opacity=".6"/></svg>';
+      b.append(Object.assign(document.createElement("span"), { textContent: t("GIS") }));
+      b.onclick = () => {
+        const why = gisWhy();
+        if (why) panel.toast(why);
+        else gisPanel.toggle();
+      };
+      topBar.freeSlot.append(b);
+    }
     topBar.add({
       id: "btn-atlas",
       label: t("Atlas: the Earth, the Moon and Mars — destinations, addresses; go there"),
@@ -8743,6 +8808,7 @@ async function main() {
         return null;
       },
     },
+    gis: gisHandle,
     atlas: {
       search: async (q, body) => {
         const out: { name: string; body: string; lat: number; lon: number; kind: string; detail?: string }[] = [];
@@ -9588,6 +9654,7 @@ async function main() {
     },
     pwa,
     netLight,
+    gis: gisHandle,
     // (an itinerary: its stops voyaged to in turn, through the wormhole where one lies beyond it; null: begun)
     tour: (stops: Target[], hold?: number) => startTour(stops, hold),
     touring: () => (tour ? { stop: tour.stops[Math.max(0, tour.i - 1)] ?? null, i: tour.i, of: tour.stops.length } : null),
@@ -10467,10 +10534,34 @@ async function main() {
               ...camera.carrierOverlay(u.fSpd, vc),
             ]
           : [];
+      // (the GIS viewer's points — gis/marks.ts —: in the free camera without a craft, near the Earth; hidden like the traffic's)
+      gisMarkCount = 0;
+      if (!settings.ship && !replay.active && !titleScreen.isOpen && gis.features.size) {
+        const E = earthViewOf(vc);
+        const g = E ? vc.geoNow() : null;
+        if (E && g) {
+          const marks = gisMarks(
+            gis,
+            {
+              p0: E.p0 as [number, number, number],
+              toCam: (v) => E.toCam(E.toHome(v)) as [number, number, number],
+              lat: g.lat,
+              lon: g.lon,
+            },
+            {
+              ground: (lat, lon) => groundRelief("earth", bodyFixedOf("earth", lat, lon, 0)),
+              geoid: (lat, lon) => (geoidMap() ? geoidN((lat * Math.PI) / 180, (lon * Math.PI) / 180) : null),
+            },
+          );
+          gisMarkCount = marks.length;
+          viewOverlay.trafficMarks.push(...marks);
+        }
+      }
       // (the airport view's tags over its aircraft — ui/airportui.ts, PLAN-AEROPORT-AAA AAA-3)
-      if (airportState()) for (const m of viewOverlay.trafficMarks) if (!m.id.startsWith("sea:")) m.tag = airportUi.tagOf(m.id);
+      if (airportState())
+        for (const m of viewOverlay.trafficMarks) if (!m.id.startsWith("sea:") && !m.id.startsWith("gis:")) m.tag = airportUi.tagOf(m.id);
       renderer.trafficLamps = viewOverlay.trafficMarks.flatMap((m) =>
-        m.id.startsWith("sea:")
+        m.id.startsWith("sea:") || m.id.startsWith("gis:")
           ? []
           : m.lights
               .filter((l) => l.on)

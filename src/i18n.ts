@@ -38,6 +38,7 @@ import frA320 from "./i18n/fr-a320";
 import frA320Deck from "./i18n/fr-a320-deck";
 import frA320Ground from "./i18n/fr-a320-ground";
 import frObc from "./i18n/fr-obc";
+import frGis from "./i18n/fr-gis";
 
 export type Lang = "fr" | "en";
 export type Text = Record<Lang, string>;
@@ -177,3 +178,4 @@ addFrench(frPwa);
 addFrench(frFc);
 addFrench(frBodies);
 addFrench(frObc);
+addFrench(frGis);

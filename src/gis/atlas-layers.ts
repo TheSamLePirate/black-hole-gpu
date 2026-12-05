@@ -1,0 +1,63 @@
+// The GIS viewer on the Atlas's map (PLAN-GIS-VIEWER-AAA G1): the service's image layers as the map's tiles (by their
+// access: straight, or through the GIS proxy), its vector features drawn, a click picking one.
+
+import type { AtlasGis, AtlasPlace } from "../ui/atlas";
+import type { MapLayer } from "../ui/mapview";
+import { drawFeatures } from "./draw2d";
+import { viaAccess } from "./net";
+import type { GisService } from "./service";
+import { tileRequest } from "./tiles";
+
+export function atlasGis(g: GisService): AtlasGis {
+  let cache: { rev: number; layers: MapLayer[] } = { rev: -1, layers: [] };
+  return {
+    layers() {
+      if (cache.rev === g.rev) return cache.layers;
+      const out: MapLayer[] = [];
+      for (const l of g.imageLayers()) {
+        const s = g.sources.get(l.sourceId);
+        if (s?.state !== "ready" || !l.image) continue;
+        const spec = l.image;
+        const dims = spec.wms ? JSON.stringify(spec.wms.dims) + spec.wms.style : "";
+        out.push({
+          key: `${l.id}@${s.rev}${dims}`,
+          maxZ: spec.maxZ,
+          opacity: l.opacity,
+          request: (z, x, y) => {
+            const r = tileRequest(spec, l.name, z, x, y);
+            return { url: viaAccess(r.url, s.access), warp: r.warp };
+          },
+        });
+      }
+      cache = { rev: g.rev, layers: out };
+      return out;
+    },
+    deepZoom: () => {
+      let z = 0;
+      for (const l of g.imageLayers()) z = Math.max(z, Math.min(20, l.image?.maxZ ?? 0) + 1);
+      // (vectors: close enough to read a path)
+      if (!g.shownFeatures().next().done) return Math.max(z, 18);
+      return z;
+    },
+    draw: (ctx, to, W, H, worldPx) => drawFeatures(ctx, to, W, H, g.shownFeatures(), { selected: g.selected, worldPx }),
+    pick(lat, lon, tolM): AtlasPlace | null {
+      const f = g.pick(lat, lon, tolM)[0];
+      if (!f) return null;
+      g.select(f.id);
+      const at = g.anchorOf(f) ?? [lat, lon];
+      const src = g.sources.get(g.layers.get(f.layerId)?.sourceId ?? "");
+      return {
+        body: "earth",
+        lat: f.geom?.type === "Point" ? at[0] : lat,
+        lon: f.geom?.type === "Point" ? at[1] : lon,
+        name: f.name || "—",
+        detail: [f.description, ...Object.entries(f.props).map(([k, v]) => `${k}: ${v}`), src ? `(${src.title})` : ""]
+          .filter(Boolean)
+          .join(" · ")
+          .slice(0, 400),
+        kind: "point",
+      };
+    },
+    onChange: (f) => g.on(() => f()),
+  };
+}

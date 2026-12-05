@@ -4710,9 +4710,14 @@ var<private> MARCH_BISECT: u32 = 10u;
 var<private> MARCH_T0: f32 = 0.0;
 // (Mars's ground met by the body raster — bodyLiteAir —: its distance [radii], earthNear's hit without its march; 0: marched)
 var<private> NEAR_T: f32 = 0.0;
+// (a missed march's last point found over the ground [radii]: no ground nearer — earthNear's sphere past Mars's reach. Not the
+// step after it, never read: from orbit the first step — 5 % of the distance, 450 km at 9 000 km — passes the 120 km reach, and
+// the whole disc is the sphere's, drawn black when refused, PV5 5 Dec 2026)
+var<private> MARCH_END: f32 = 0.0;
 fn nearMarch(look: vec3f) -> NearHit {
   var o: NearHit;
   o.t = -1.0;
+  MARCH_END = 0.0;
   let k = u32(P.near1.w);
   let surf = u32(bodies[BV * k + 2u].z);
   let c = P.near0.xyz;
@@ -4797,6 +4802,7 @@ fn nearMarch(look: vec3f) -> NearHit {
     t += max(0.6 * f, least * t + 1e-9);
     if (t > t1) { break; }
   }
+  MARCH_END = tPrev;
   return o;
 }
 
@@ -13416,10 +13422,13 @@ fn earthNear(look: vec3f, rnd: f32, k: u32) -> EarthNear {
       MARCH_BISECT = 6u;
       MARCH_T0 = select(0.0, 0.5 * P.tileL[17].x / P.near4.w, rasterPrimary() && P.tileL[17].x > 0.0);
       nh = nearMarch(look);
-      // (a ray past the march's reach that meets the sphere: the ground there drawn smooth, not gone — the haze hides its relief)
+      // (a ray past the march's reach that meets the sphere: the ground there drawn smooth, not gone — the haze hides its relief;
+      // only past the last point the march found over the ground: an eye over the sphere in a canyon under it — Coprates, its floor 5 km under it — met the
+      // sphere in the canyon's air the march had crossed, a flat orange band without its haze at the canyon's end, PROBLEMES
+      // MARS-RAS-DU-SOL, PV5 5 Dec 2026)
       if (nh.t <= 0.0) {
         let tsph = unitHit(ro, rd);
-        if (tsph > 0.0) {
+        if (tsph > MARCH_END) {
           nh.t = tsph;
           nh.qb = normalize(ro + rd * tsph);
           nh.h = 0.0;

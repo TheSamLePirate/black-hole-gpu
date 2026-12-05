@@ -2,8 +2,9 @@ import index from "./index.html";
 import crew from "./crew/index.html";
 import { EAR_LIMITS, earClosed, earOpened, earRelayRefusal, foreignOrigin, queueFits } from "./server/ear-relay";
 import { createMoonTiles } from "./server/moon-tiles";
-import { createRooms, type Peer } from "./server/rooms";
+import { createRooms, defaultOrigin, type Peer } from "./server/rooms";
 import { createTraffic } from "./server/traffic";
+import { createGisProxy } from "./server/gis-proxy";
 import { pinnedDistroPath } from "./scripts/obc-distro";
 import { coiWanted, withCoi } from "./src/obc/isolation";
 import { type WispSession, wispClose, wispDrain, wispMessage, wispOpen, wispPolicyFromEnv, wispUpgrade } from "./server/wisp-relay";
@@ -57,6 +58,9 @@ function deepgramRelay(path: "listen" | "speak", names: string[]) {
 // (ignored by Git: absent in a fresh clone/worktree; SQLite creates the file, not its parent directory)
 if (dev) await Bun.$`mkdir -p snapshots`.quiet();
 const rooms = createRooms({ db: dev ? "snapshots/rooms-dev.sqlite" : ":memory:", build: "local" });
+
+// (the GIS viewer's proxy — server/gis-proxy.ts, PLAN-GIS-VIEWER-AAA §6 —: a player's WMS/KML without CORS or over http)
+const gisProxy = createGisProxy({ allowedOrigin: defaultOrigin, log: (m) => console.log(m) });
 
 const traffic = createTraffic({
   aisKey: process.env.AISSTREAM_API_KEY,
@@ -137,6 +141,8 @@ const server = Bun.serve({
     // (the real traffic — server/traffic.ts, T1 —: the keys of .env, here as on the room server)
     "/traffic/*": ((req: Request, srv: { requestIP(r: Request): { address: string } | null }) =>
       traffic.handle(req, srv.requestIP(req)?.address)) as never,
+    "/gis-proxy": ((req: Request, srv: { requestIP(r: Request): { address: string } | null }) =>
+      gisProxy.handle(req, srv.requestIP(req)?.address ?? "")) as never,
     // (the Moon's relief tiles — server/moon-tiles.ts, P6 —: a box built locally into data/, as the room server serves them)
     "/svc/v1/moon/*": async (req: Request) => (await moonTiles.handle(new URL(req.url))) ?? new Response(null, { status: 404 }),
     "/svc/v1/mars/*": async (req: Request) => (await marsTiles.handle(new URL(req.url))) ?? new Response(null, { status: 404 }),

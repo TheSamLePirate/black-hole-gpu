@@ -255,6 +255,8 @@ export interface BodyView {
   lookEl?: number;
   /** (no `look`) the nose at a place of the body instead: its latitude, east longitude [°] */
   aim?: [number, number];
+  /** that place's height over the figure [m] (0 by default: the GIS viewer's framing aims at the relief — PLAN-GIS-VIEWER-AAA) */
+  aimH?: number;
   /** on the ground, no `look` nor `aim`: the nose level towards this azimuth [° from the north, eastwards] —
    *  a fixed view (a tripod for a multiple exposure: PLAN-CIEL C8); `off` then raises it */
   heading?: number;
@@ -344,7 +346,7 @@ export function bodyView(t: number, v: BodyView) {
     vel = [B.vel[0] + vc * east[0], B.vel[1] + vc * east[1], B.vel[2] + vc * east[2]];
   }
   // the body's direction (the Moon's from here: its parallax is a degree)
-  const P = v.look ? ourState(v.look, t).pos : v.aim ? fromBodyFixed(id, bodyFixedOf(id, v.aim[0], v.aim[1], 0), t) : null;
+  const P = v.look ? ourState(v.look, t).pos : v.aim ? fromBodyFixed(id, bodyFixedOf(id, v.aim[0], v.aim[1], v.aimH ?? 0), t) : null;
   let dir = P ? unit([P[0] - X[0], P[1] - X[1], P[2] - X[2]]) : east;
   if (!P && v.heading !== undefined) {
     const n = unit(cross(up, east));

@@ -1,0 +1,186 @@
+{
+ "when": "2026-12-05T15:39:18.406Z",
+ "origin": "https://samlepirate.org",
+ "rows": [
+  {
+   "name": "Bayern DOP20",
+   "host": "geoservices.bayern.de",
+   "https": true,
+   "status": 200,
+   "acao": "https://samlepirate.org",
+   "direct": true,
+   "ms": 771
+  },
+  {
+   "name": "BRGM géologie",
+   "host": "geoservices.brgm.fr",
+   "https": false,
+   "status": 200,
+   "acao": "*",
+   "direct": false,
+   "ms": 2697
+  },
+  {
+   "name": "EEA Corine (ArcGIS)",
+   "host": "image.discomap.eea.europa.eu",
+   "https": true,
+   "status": 503,
+   "acao": null,
+   "direct": false,
+   "ms": 676
+  },
+  {
+   "name": "EOX WMS",
+   "host": "tiles.maps.eox.at",
+   "https": true,
+   "status": 200,
+   "acao": "https://samlepirate.org",
+   "direct": true,
+   "ms": 547
+  },
+  {
+   "name": "GEBCO",
+   "host": "wms.gebco.net",
+   "https": true,
+   "status": 200,
+   "acao": "*",
+   "direct": true,
+   "ms": 769
+  },
+  {
+   "name": "Geonorge topo",
+   "host": "wms.geonorge.no",
+   "https": true,
+   "status": 200,
+   "acao": "*",
+   "direct": true,
+   "ms": 907
+  },
+  {
+   "name": "geoportail.lu",
+   "host": "wms.geoportail.lu",
+   "https": true,
+   "status": 200,
+   "acao": "*",
+   "direct": true,
+   "ms": 405
+  },
+  {
+   "name": "Géorisques",
+   "host": "georisques.gouv.fr",
+   "https": true,
+   "status": 200,
+   "acao": "*",
+   "direct": true,
+   "ms": 2230
+  },
+  {
+   "name": "IGN Géoplateforme WMS raster",
+   "host": "data.geopf.fr",
+   "https": true,
+   "status": 200,
+   "acao": "*",
+   "direct": true,
+   "ms": 793
+  },
+  {
+   "name": "IGN Géoplateforme WMS vecteur",
+   "host": "data.geopf.fr",
+   "https": true,
+   "status": 200,
+   "acao": "*",
+   "direct": true,
+   "ms": 885
+  },
+  {
+   "name": "IGN Géoplateforme WMTS",
+   "host": "data.geopf.fr",
+   "https": true,
+   "status": 200,
+   "acao": "*",
+   "direct": true,
+   "ms": 807
+  },
+  {
+   "name": "mundialis WMS",
+   "host": "ows.mundialis.de",
+   "https": true,
+   "status": 404,
+   "acao": null,
+   "direct": false,
+   "ms": 710
+  },
+  {
+   "name": "NASA GIBS WMS",
+   "host": "gibs.earthdata.nasa.gov",
+   "https": true,
+   "status": 200,
+   "acao": "*",
+   "direct": true,
+   "ms": 1083
+  },
+  {
+   "name": "NASA GIBS WMTS",
+   "host": "gibs.earthdata.nasa.gov",
+   "https": true,
+   "status": 200,
+   "acao": "*",
+   "direct": true,
+   "ms": 1023
+  },
+  {
+   "name": "NOAA nowCOAST",
+   "host": "nowcoast.noaa.gov",
+   "https": true,
+   "status": 200,
+   "acao": "*",
+   "direct": true,
+   "ms": 1023
+  },
+  {
+   "name": "Sandre (eau)",
+   "host": "services.sandre.eaufrance.fr",
+   "https": true,
+   "status": 200,
+   "acao": "*",
+   "direct": true,
+   "ms": 1094
+  },
+  {
+   "name": "swisstopo WMS",
+   "host": "wms.geo.admin.ch",
+   "https": true,
+   "status": 200,
+   "acao": "*",
+   "direct": true,
+   "ms": 501
+  },
+  {
+   "name": "swisstopo WMTS",
+   "host": "wmts.geo.admin.ch",
+   "https": true,
+   "status": 200,
+   "acao": "*",
+   "direct": true,
+   "ms": 676
+  },
+  {
+   "name": "terrestris OSM WMS",
+   "host": "ows.terrestris.de",
+   "https": true,
+   "status": 200,
+   "acao": "*",
+   "direct": true,
+   "ms": 685
+  },
+  {
+   "name": "USGS Topo (ArcGIS)",
+   "host": "basemap.nationalmap.gov",
+   "https": true,
+   "status": 200,
+   "acao": "*",
+   "direct": true,
+   "ms": 913
+  }
+ ]
+}

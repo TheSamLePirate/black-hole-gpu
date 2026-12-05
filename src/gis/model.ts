@@ -1,0 +1,128 @@
+// The GIS viewer's contract (docs/PLAN-GIS-VIEWER-AAA.md §4 « Contrat partagé »): sources, layers and features, each
+// with its identity, its revision and its state — what the explorer, TARS and `__bh.gis` all read and act on through one
+// service (gis/service.ts). Plain data: kept in IndexedDB as is, sent to a worker as is.
+
+import type { LonLatBox, WmsVersion } from "./crs";
+
+export type SourceKind = "wms" | "wmts" | "xyz" | "kml";
+
+/** How the source's bytes are fetched: straight from the page (CORS allowed, HTTPS), or through the game's GIS proxy. */
+export type Access = "direct" | "proxy";
+
+export type SourceState = "loading" | "ready" | "error";
+
+/** An image layer's way of being asked (WMS GetMap tile by tile, a WMTS matrix set, an XYZ template). */
+export interface ImageLayerSpec {
+  /** WMS: the version and endpoint (GetMap's URL as announced), the CRS asked, the format, the style, dimensions (TIME…) */
+  wms?: {
+    version: WmsVersion;
+    getMap: string;
+    getFeatureInfo?: string;
+    crs: "EPSG:3857" | "EPSG:4326" | "CRS:84";
+    format: string;
+    style: string;
+    infoFormats: string[];
+    dims: Record<string, string>;
+  };
+  /** WMTS: a KVP or RESTful template with {TileMatrix} {TileRow} {TileCol} filled for a Web Mercator–like matrix set */
+  wmts?: { template: string; matrixSet: string; matrices: { id: string; z: number }[]; format: string; style: string };
+  /** XYZ: a {z}/{x}/{y} template */
+  xyz?: { template: string };
+  /** the deepest level worth asking (beyond: magnified) */
+  maxZ: number;
+}
+
+export interface GisLayer {
+  /** `<source id>/<path>`: stable across reloads */
+  id: string;
+  sourceId: string;
+  /** the service's name for it (WMS Name, WMTS Identifier), or the KML folder's path */
+  name: string;
+  title: string;
+  abstract?: string;
+  /** a group (WMS layer without a name, KML folder): its children's ids */
+  children: string[];
+  parent: string | null;
+  visible: boolean;
+  /** 0…1 */
+  opacity: number;
+  box: LonLatBox | null;
+  /** WMS: whether GetFeatureInfo is announced for it */
+  queryable: boolean;
+  legend?: string;
+  attribution?: string;
+  /** an image layer's request (absent for a group and for a vector layer) */
+  image?: ImageLayerSpec;
+  /** a vector layer (KML folder or document): its features' count */
+  features?: number;
+}
+
+export type Geometry =
+  | { type: "Point"; c: number[] }
+  | { type: "LineString"; c: number[][] }
+  | { type: "Polygon"; c: number[][][] }
+  | { type: "Multi"; g: Geometry[] };
+
+/** KML's altitude modes, read once: the ground's (clamp), over it (relative), over the sea (absolute — EGM96 in KML). */
+export type AltitudeMode = "clampToGround" | "relativeToGround" | "absolute";
+
+export interface FeatureStyle {
+  /** CSS colours (KML's aabbggrr read) */
+  line?: string;
+  lineWidth?: number;
+  fill?: string;
+  /** whether polygons are filled and outlined */
+  filled?: boolean;
+  outlined?: boolean;
+  icon?: string;
+  iconColour?: string;
+  iconScale?: number;
+  labelColour?: string;
+}
+
+export interface GisFeature {
+  /** `<layer id>#<index>` (index in document order: stable for the same file) */
+  id: string;
+  layerId: string;
+  /** the KML id attribute, when given */
+  srcId?: string;
+  name: string;
+  /** the description as text (never rendered as HTML: inert data) */
+  description?: string;
+  props: Record<string, string>;
+  geom: Geometry | null;
+  alt: AltitudeMode;
+  extrude?: boolean;
+  tessellate?: boolean;
+  style: FeatureStyle;
+  box: LonLatBox | null;
+}
+
+export interface GisSource {
+  /** content- or URL-derived, stable (gis/service.ts sourceIdOf) */
+  id: string;
+  kind: SourceKind;
+  /** the URL as given (a file: `file:<name>`) */
+  url: string;
+  title: string;
+  access: Access;
+  state: SourceState;
+  error?: string;
+  /** what was read but not supported (shown before use) */
+  notes: string[];
+  /** bumped when its content is read again */
+  rev: number;
+  added: number;
+  /** its layers' ids, top level first (order: drawn bottom to top) */
+  layers: string[];
+  attribution?: string;
+}
+
+/** The whole project: what is kept across reloads. */
+export interface GisProject {
+  v: 1;
+  sources: GisSource[];
+  layers: GisLayer[];
+  /** the order of the visible image layers, bottom first */
+  order: string[];
+}

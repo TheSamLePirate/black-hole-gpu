@@ -175,6 +175,18 @@ subscription following the zones asked for in the last two minutes). `deploy/com
 Checked by `https://stream.samlepirate.org/traffic/health` (`ais`, `opensky` true once set; `aisOpen` while a page
 looks at the sea). In development the dev server serves the same from `.env`.
 
+### The GIS viewer's proxy — `server/gis-proxy.ts` (PLAN-GIS-VIEWER-AAA §6, Sam's decision of 5 Dec 2026)
+
+`/gis-proxy?url=…` fetches a player's WMS/WMTS/XYZ tile or KML that the page cannot read itself (no CORS, or `http://`
+from the `https://` page) and hands it back with CORS. It is served by the room server and, in development, by the dev
+server; the page asks it only after a direct fetch failed (`src/gis/net.ts`). Bounds: the game's origins only
+(`defaultOrigin`), GET only; `http`/`https` on the usual web ports only (80, 443, 8000, 8080, 8081, 8443, 8888, 9000); every address of the host and of each
+redirect (3 at most) checked against private, loopback, link-local, CGNAT, ULA and metadata ranges; 32 MB and 20 s a
+request; a token bucket per client address (40 a second, 160 at once, 24 open); images, XML, OGC, JSON, KML/KMZ, ZIP, CSV and text kinds only, HTML handed back as
+`text/plain`; responses sandboxed (`content-security-policy: sandbox`, `nosniff`), no cookie sent or returned. Known
+residue: the address checked is not pinned for the connection (DNS rebinding between the two stays possible). No key,
+no environment variable.
+
 ### The Moon's and Mars's relief tiles — `server/moon-tiles.ts` (PLAN-PLANETES-AAA P6, P7)
 
 The global models have no tiled copy a page can read: the USGS's GeoTIFFs on AWS are one strip a row — LRO LOLA's 118 m

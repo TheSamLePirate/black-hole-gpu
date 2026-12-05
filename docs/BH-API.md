@@ -1339,6 +1339,33 @@ __bh.netLight.reset(); /* … a flight … */ __bh.netLight.stats().stallShare
 
 Restarts the time in each state and the `since` counts.
 
+### `__bh.gis` → `GisApi` (object, `src/gis/api.ts`)
+
+The GIS viewer ([PLAN-GIS-VIEWER-AAA](PLAN-GIS-VIEWER-AAA.md), lot G1, 5 Dec 2026): WMS 1.1.1/1.3.0, WMTS, XYZ tiles and KML over the Earth, in the free camera without a craft. The same operations as the SIG panel (`ui/gis-panel.ts`) and TARS's `gis` tool, on one service (`gis/service.ts`); the project (sources, layers' visibility, opacity, order) is kept in IndexedDB `kerr-gis`. Ids: a source `s…` (from its URL or file name), a layer `<source>/<path>`, a feature `<layer>#<index>`. Places are geodetic WGS84 degrees, heights over the ellipsoid [m]. Text read from a service or a file (names, descriptions, attributes) is data, never markup.
+
+| Member | Returns | What |
+|---|---|---|
+| `state()` | `{ sources, visible, selected, open, rev, marks }` | the project told shortly: each source (`kind`, `state` `reading`/`ready`/`error`, `error`, `access` `direct`/`proxy`, `notes` — what is not drawn —, its layer count), the layers shown (image or vector), the selection (name, props, description, `at`), whether the panel is open, the revision, the 3D marks drawn |
+| `open(on = true)` | `string \| null` | opens (or with `false` closes) the panel; a reason when refused (a craft out: « stow it first (K) ») |
+| `add(url)` | Promise<`{ id, kind, title, state, error, access, notes }`> | a source added by its URL (a GetCapabilities or a service endpoint, a WMTS, an XYZ template with `{z}/{x}/{y}`, a KML); asked directly, through `/gis-proxy` when CORS or `http://` forbids it. A service exception sent with HTTP 200 is an error |
+| `addKml(name, text)` | Promise<same> | a KML document added as if its file had been chosen (KMZ: lot G4) |
+| `remove(sourceId)` | void | a source and its layers forgotten |
+| `layers(sourceId?)` | `{ id, name, title, parent, visible, shown, opacity, image, queryable, features, box }[]` | the layers, of one source or all; `shown` with their parents |
+| `show(layerId, on = true)` · `opacity(layerId, v)` · `move(layerId, by)` | void | visibility (a WMS/WMTS group cascades), opacity 0–1, drawing order |
+| `find(q, max = 50)` | `{ id, name, layer, type, at }[]` | features by name or attribute |
+| `select(featureId \| null)` | void | the selection (its card in the panel, cyan on the map and in 3D) |
+| `goto(id)` | `string \| null` | « Aller à »: the free camera framed on a source, a layer or a feature (its box and heights, the relief's highest kept clear); a reason when refused |
+| `pick(lat, lon, tolM = 50)` | `{ id, name }[]` | the features shown near a place, nearest first |
+| `info(layerId, lat, lon, z = 15)` | Promise<string> | a queryable WMS layer asked what is there (GetFeatureInfo, as text) |
+| `flush()` | Promise<void> | waits for the project to be written (before a reload) |
+
+```js
+const s = await __bh.gis.add("http://localhost:4790/wms?SERVICE=WMS&REQUEST=GetCapabilities")
+__bh.gis.layers(s.id).filter((l) => l.image)
+__bh.gis.goto(s.id)
+```
+*Used in:* `tests/gis-service.test.ts` (the service underneath).
+
 ### `__bh.pwa` → `Pwa` (object, `src/pwa.ts`)
 
 The page's Service Worker (the offline cache, PLAN-MONDE M1). It is registered only when the page allows it: not in the e2e tests unless `App.boot({ sw: true })` (adds `&sw=1`), not on the dev server's reload, not on the benchmark page (`#bench`). Entries below.

@@ -5,6 +5,7 @@ import { createMoonTiles, DEM_PATHS } from "./moon-tiles";
 import { clientAddress } from "./address";
 import { createRooms, defaultOrigin } from "./rooms";
 import { createTraffic } from "./traffic";
+import { createGisProxy } from "./gis-proxy";
 
 const port = Number(process.env.PORT ?? 3001);
 const dir = process.env.DATA ?? "./data";
@@ -29,12 +30,17 @@ const worlds = Object.entries(DEM_PATHS).map(([body, path]) => {
   return { prefix: `/svc/v1/${path.split("/")[0]}/`, svc: createMoonTiles(d, path) };
 });
 
+// (the GIS viewer's proxy — server/gis-proxy.ts, PLAN-GIS-VIEWER-AAA §6, Sam's decision of 5 Dec 2026 —: the public Internet
+// only, the game's pages only)
+const gisProxy = createGisProxy({ allowedOrigin: defaultOrigin, log: (m) => console.log(m) });
+
 const server = Bun.serve({
   port,
   async fetch(req, srv) {
     const url = new URL(req.url);
     // (its pace by the player's address, not the proxy's — audit QA-21)
     if (url.pathname.startsWith("/traffic")) return (await traffic.handle(req, clientAddress(req, srv))) ?? new Response(null, { status: 404 });
+    if (url.pathname === "/gis-proxy") return gisProxy.handle(req, clientAddress(req, srv));
     const w = worlds.find((x) => url.pathname.startsWith(x.prefix));
     if (w) return (await w.svc.handle(url)) ?? new Response(null, { status: 404 });
     if (url.pathname === "/health") return Response.json(rooms.health(), { headers: { "access-control-allow-origin": "*" } });

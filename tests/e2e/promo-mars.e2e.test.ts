@@ -10,7 +10,7 @@ const LIMIT = promoTimeout(7_200_000);
 // Mars's canyons (docs/PLAN-VIDEOS-PROMO.md PV5 — Sam, 3 Dec 2026: « tu feras aussi une vidéo des canyons sur Mars, cinématique »):
 // Valles Marineris at the end of the afternoon, the free camera alone (no craft flown: `film.eye` sets the main camera), filmed frame by
 // frame on its path shots about Mars —
-//   1. the canyons across Mars's face, from 9 000 km down to 1 500 km;
+//   1. the canyons across Mars's face, from 9 000 km down to 1 500 km, the eye on the Sun's side;
 //   2. the rim of Coprates Chasma: the eye over the plateau, the canyon opening under it;
 //   3. between its walls: 2 km over its floor along its axis, westwards, into the low Sun's haze;
 //   4. the wall rising: up from its foot to over the rim, the look turned west into the Sun;
@@ -158,11 +158,13 @@ describe.skipIf(!E2E)("Mars's canyons — Valles Marineris at the end of the aft
         await D.roll(s, (t) => check(t, name));
       };
 
-      // 1. (the canyons across Mars's face: from 9 000 km over the plateau north of them down to 1 500 km, the look on the canyon's
-      // middle, a slow drift west)
+      // 1. (the canyons across Mars's face: from 9 000 km south-west of them down to 1 500 km, the look on the canyon's middle, a slow
+      // drift east — the eye on the Sun's side: the disc lit, the canyon in its low light, ~18° high, the terminator on its right. From
+      // the east — the eye 6° east of the canyon, the look westwards —, the disc was seen against the Sun: its night side, a grainy
+      // crescent, Sam 5 Dec 2026 « au début de la vidéo de Mars, Mars était en très mauvaise qualité »)
       await shot("Valles Marineris across Mars's face", 7, [
-        { u: 0, at: { lat: -4, lon: W(mid + 6), h: 9e6 }, look: { lat: -12, lon: W(mid - 4), h: 0 }, fov: 40 },
-        { u: 1, at: { lat: -6, lon: W(mid + 1), h: 1.5e6 }, look: { lat: -11, lon: W(mid - 6), h: 0 }, fov: 45 },
+        { u: 0, at: { lat: -22, lon: W(mid - 24), h: 9e6 }, look: { lat: -12, lon: W(mid - 2), h: 0 }, fov: 40 },
+        { u: 1, at: { lat: -17, lon: W(mid - 9), h: 1.5e6 }, look: { lat: -11, lon: W(mid + 3), h: 0 }, fov: 45 },
       ]);
 
       // 2. (the rim: the eye 1.2 km over the plateau, from 7 km behind the rim's edge to 5 km past it — the canyon opening under it —,
