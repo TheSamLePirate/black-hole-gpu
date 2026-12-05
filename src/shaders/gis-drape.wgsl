@@ -126,9 +126,19 @@ fn toLinear(c: vec3f) -> vec3f {
   let num = 2.0 * cos(phiC + 0.5 * dLat) * sin(0.5 * dLat);
   let x = clamp(num / max(1.0 - s1 * sp, 1e-6), -0.999999, 0.999999);
   let dPsi = 0.5 * log((1.0 + x) / (1.0 - x));
-  // the level whose texel is this pixel's footprint (from the finest's coordinates' derivatives — all pixels reach here)
+  // the level whose texel is this pixel's footprint: the finest's coordinates' derivatives (all pixels reach here), held
+  // to four times the footprint worked out from the distance and the incidence — across a silhouette (a ridge before a far
+  // valley) the derivatives jump by the distance between them and asked for a coarse level, its colour spread round the
+  // line: the e2e's leaks along the ridges of Chamonix
   let uv0 = vec2f(u.lv[0].x + dLon * u.lv[0].z, u.lv[0].y - dPsi * u.lv[0].z);
-  let texels = max(length(dpdx(uv0)), length(dpdy(uv0))) * 1024.0;
+  let derived = max(length(dpdx(uv0)), length(dpdy(uv0))) * 1024.0;
+  let up = vec3f(cp * cl, cp * sl, sp);
+  let wdir = u.r0.xyz * dir.x + u.r1.xyz * dir.y + u.r2.xyz * dir.z;
+  let incidence = max(abs(dot(wdir, up)), 0.05);
+  let footprint = max(dist, 0.0) * 2.0 * u.proj.y / max(u.proj.w, 1.0) / incidence;
+  // (a level 0 texel [m]: the Mercator scale's a·cos φ over its texels a radian)
+  let texel0 = 6378137.0 * max(cos(phiC + dLat), 1e-3) / max(1024.0 * u.lv[0].z, 1e-6);
+  let texels = min(derived, 4.0 * footprint / texel0);
   let levels = i32(u.misc.x);
   let want = clamp(i32(ceil(log2(max(texels, 1e-6)) - 0.25)), 0, max(levels - 1, 0));
   if (dist <= 0.0 || covered || levels == 0) {

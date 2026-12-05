@@ -48,6 +48,7 @@ import { gisMarks } from "./gis/marks";
 import type { Framing as GisFraming } from "./gis/frame";
 import { GisPanel } from "./ui/gis-panel";
 import { DrapeAtlas } from "./gis/drape-atlas";
+import { GisModels } from "./gis/models3d";
 import { drapeGeo } from "./gis/drape-math";
 import type { GisDrapePass } from "./gis/drape-pass";
 import { gisTileRules } from "./gis/sw-rules";
@@ -7516,8 +7517,33 @@ async function main() {
     view: () => ({ fovV: settings.fov, aspect: innerWidth / Math.max(1, innerHeight) }),
     ground: (lat, lon) => groundRelief("earth", bodyFixedOf("earth", lat, lon, 0)),
     geoid: (lat, lon) => (geoidMap() ? geoidN((lat * Math.PI) / 180, (lon * Math.PI) / 180) : null),
+    // (a model file added alone: placed on the ground at the view's centre)
+    aim: () => gisGroundAt(0.5, 0.5),
   });
   void gis.load();
+  // the GIS 3D objects (gis/models3d.ts, PLAN-GIS-VIEWER-AAA G4-3D): KML Models, glTF/GLB, COLLADA and extruded polygons drawn by
+  // the craft's pass as dynamic meshes — lit, shadowed and in the scene's depth as the traffic —, in the free camera only
+  const gisModels = new GisModels(
+    gis,
+    {
+      hasDynamic: (k) => renderer.ship.hasDynamic(k),
+      setDynamicMesh: (k, v, i) => renderer.ship.setDynamicMesh(k, v, i),
+    },
+    {
+      ground: (lat, lon) => groundRelief("earth", bodyFixedOf("earth", lat, lon, 0)),
+      geoid: (lat, lon) => (geoidMap() ? geoidN((lat * Math.PI) / 180, (lon * Math.PI) / 180) : null),
+    },
+  );
+  gis.on((e) => {
+    if (e === "changed") gisModels.prune();
+  });
+  sim.viewObjects = (vc) => {
+    if (settings.ship || !gis.layers.size) return [];
+    const E = earthViewOf(vc);
+    return E
+      ? (gisModels.instances({ p0: E.p0 as Vec3, toCam: (v) => E.toCam(E.toHome(v)) }) as ReturnType<NonNullable<typeof sim.viewObjects>>)
+      : [];
+  };
   const gisPanel = new GisPanel(gis, {
     openMap: (box) => atlas.open({ body: "earth", box: box ?? undefined }),
     toast: (m) => panel.toast(m),
@@ -7534,6 +7560,8 @@ async function main() {
       tiles: gisAtlas.tiles.stats,
       ...(gisPassSeen?.stats ?? {}),
     }),
+    // (the 3D objects: meshes made, failed, instances drawn — G4-3D)
+    models: () => ({ ...gisModels.stats }),
   });
   // the GIS drape (gis/drape-*.ts, PLAN-GIS-VIEWER-AAA G2): the shown layers composed round the camera, laid on the ground of the
   // finished image by the renderer's pass — each frame, the camera's Earth-fixed place and axes; nothing while none is shown
@@ -7625,12 +7653,13 @@ async function main() {
       void gisClick((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height);
     });
   }
-  const gisClick = async (fx: number, fy: number) => {
+  /** The ground under a point of the view (0…1 over the canvas): its place and distance — null where no ground is seen. */
+  const gisGroundAt = async (fx: number, fy: number) => {
     const C = gisCamera(camera.viewController());
-    if (!C) return;
+    if (!C) return null;
     const s = await renderer.surfaceAt(fx, fy);
     const dist = s && s.ground > 0 ? s.ground : 0;
-    if (!dist) return;
+    if (!dist) return null;
     // (the pixel's ray as the drape's: the field vertical, the canvas's shape)
     const tan = Math.tan((settings.fov * Math.PI) / 360);
     const nx = (fx * 2 - 1) * tan * (canvas.width / Math.max(1, canvas.height)),
@@ -7638,8 +7667,12 @@ async function main() {
     const n = Math.hypot(nx, ny, 1);
     const p: Vec3 = [0, 1, 2].map((i) => C.p0[i]! + ((C.right[i]! * nx + C.up[i]! * ny + C.fwd[i]!) / n) * dist) as Vec3;
     const g = cartToGeodetic(WGS84_A, WGS84_F, p);
-    const lat = (g.lat * 180) / Math.PI,
-      lon = (g.lon * 180) / Math.PI;
+    return { lat: (g.lat * 180) / Math.PI, lon: (g.lon * 180) / Math.PI, dist };
+  };
+  const gisClick = async (fx: number, fy: number) => {
+    const at = await gisGroundAt(fx, fy);
+    if (!at) return;
+    const { lat, lon, dist } = at;
     const hit = gis.pick(lat, lon, Math.max(4, dist * 0.006))[0];
     if (hit) {
       gis.select(hit.id);

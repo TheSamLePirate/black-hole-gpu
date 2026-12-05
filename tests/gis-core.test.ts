@@ -211,7 +211,8 @@ describe("KML", () => {
     expect(z!.style.filled).toBe(true);
     expect(z!.style.outlined).toBe(false);
     expect(m!.geom).toBeNull();
-    expect(r.notes.join(" ")).toContain("G4-3D");
+    // (a Model without its Location: noted, not drawn — G4-3D)
+    expect(r.notes.join(" ")).toContain("3D models without a place");
     expect(r.notes.join(" ")).toContain("ground overlays");
     expect(r.layers[1]!.box).toEqual({ w: 6.8, s: 45.8, e: 6.9, n: 45.93 });
     expect(r.layers[0]!.features).toBe(4); // (its folder's three counted in it)

@@ -19,7 +19,7 @@ export interface GisPanelHost {
   toast(text: string): void;
 }
 
-const KIND_LABEL: Record<string, string> = { wms: "WMS", wmts: "WMTS", xyz: "XYZ", kml: "KML", geojson: "GeoJSON" };
+const KIND_LABEL: Record<string, string> = { wms: "WMS", wmts: "WMTS", xyz: "XYZ", kml: "KML", geojson: "GeoJSON", model: "3D" };
 
 export class GisPanel {
   readonly root = h("aside", { class: "gis", "data-testid": "gis-panel", "aria-label": "GIS" });
@@ -30,7 +30,8 @@ export class GisPanel {
   private url = h("input", { class: "gis-url", type: "url", "data-testid": "gis-url", spellcheck: "false" }) as HTMLInputElement;
   private file = h("input", {
     type: "file",
-    accept: ".kml,.kmz,.geojson,.json,application/vnd.google-earth.kml+xml,application/vnd.google-earth.kmz,application/geo+json",
+    accept:
+      ".kml,.kmz,.geojson,.json,.glb,.gltf,.dae,model/gltf-binary,model/gltf+json,model/vnd.collada+xml,application/vnd.google-earth.kml+xml,application/vnd.google-earth.kmz,application/geo+json",
     hidden: true,
     "data-testid": "gis-file",
   }) as HTMLInputElement;

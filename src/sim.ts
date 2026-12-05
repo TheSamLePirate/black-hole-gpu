@@ -45,6 +45,9 @@ export class Simulation {
     private renderer: Renderer,
   ) {}
 
+  /** More instances about the view for the craft's pass, in the free camera (main.ts: the GIS viewer's 3D objects — gis/models3d.ts) */
+  viewObjects: ((vc: CameraController) => ReturnType<typeof approachLights>) | null = null;
+
   /** After each whole step — the loop's and __bh.step's —: what must see the step done, not half (main.ts: the points to
    *  resume a lost craft from, game/resume-point.ts) */
   afterStep: (() => void) | null = null;
@@ -110,7 +113,13 @@ export class Simulation {
     const vc = c.viewController();
     // (the approach lights' structures about the view — controller/approach-lights.ts — with them)
     const als = () => approachLights(vc, r.ship, r.groundStamp, performance.now());
-    const earthOthers = () => [...c.carrierShips(vc), ...c.trafficShips(vc), ...c.seaShips(vc), ...als()];
+    const earthOthers = () => [
+      ...c.carrierShips(vc),
+      ...c.trafficShips(vc),
+      ...c.seaShips(vc),
+      ...als(),
+      ...(this.viewObjects?.(vc) ?? []),
+    ];
     if (!flying) {
       if (r.shipThrust) changed = true;
       r.shipThrust = null;

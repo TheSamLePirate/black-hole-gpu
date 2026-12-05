@@ -1,0 +1,287 @@
+// The GIS viewer's 3D objects (docs/PLAN-GIS-VIEWER-AAA.md G4-3D): glTF/GLB and COLLADA read into one mesh in east, north,
+// up metres — each format's axes and units (a witness box of known, unequal sides: a swapped axis or a lost unit shows), node
+// transforms, materials and pictures, compressed geometry refused —, and a KML Model's pose (heading clockwise from north).
+
+import { describe, expect, test } from "bun:test";
+import { readCollada } from "../src/gis/collada";
+import { isGlb, readGltf } from "../src/gis/gltf";
+import { MeshError, posePoint } from "../src/gis/mesh";
+import { extrudedVerts, FLAT_MATERIAL, flatUv, SHIP_FLOATS, shipVerts } from "../src/gis/model-mesh";
+
+/** A GLB of a box: `sx` × `sy` × `sz` in glTF's axes (x left, y up, z front), its node moved by `t`; two materials. */
+function glbBox(sx: number, sy: number, sz: number, t: number[], extra: Record<string, unknown> = {}): Uint8Array {
+  const P: number[] = [];
+  for (const x of [0, sx]) for (const y of [0, sy]) for (const z of [0, sz]) P.push(x, y, z);
+  // two triangles (the bottom, material 0) and two (the top, material 1)
+  const idx = [0, 4, 5, 0, 5, 1, 2, 3, 7, 2, 7, 6];
+  const pos = new Float32Array(P);
+  const ix = new Uint16Array(idx);
+  const png = Uint8Array.from(
+    atob("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="),
+    (c) => c.charCodeAt(0),
+  );
+  const pad = (n: number) => (n + 3) & ~3;
+  const binLen = pad(pos.byteLength) + pad(ix.byteLength) + pad(png.length);
+  const bin = new Uint8Array(binLen);
+  bin.set(new Uint8Array(pos.buffer), 0);
+  bin.set(new Uint8Array(ix.buffer), pad(pos.byteLength));
+  bin.set(png, pad(pos.byteLength) + pad(ix.byteLength));
+  const json = {
+    asset: { version: "2.0" },
+    scene: 0,
+    scenes: [{ nodes: [0] }],
+    nodes: [{ mesh: 0, translation: t }],
+    meshes: [
+      {
+        primitives: [
+          { attributes: { POSITION: 0 }, indices: 1, material: 0 },
+          { attributes: { POSITION: 0 }, indices: 2, material: 1 },
+        ],
+      },
+    ],
+    accessors: [
+      { bufferView: 0, componentType: 5126, count: 8, type: "VEC3" },
+      { bufferView: 1, componentType: 5123, count: 6, type: "SCALAR" },
+      { bufferView: 1, byteOffset: 12, componentType: 5123, count: 6, type: "SCALAR" },
+    ],
+    bufferViews: [
+      { buffer: 0, byteOffset: 0, byteLength: pos.byteLength },
+      { buffer: 0, byteOffset: pad(pos.byteLength), byteLength: ix.byteLength },
+      { buffer: 0, byteOffset: pad(pos.byteLength) + pad(ix.byteLength), byteLength: png.length },
+    ],
+    buffers: [{ byteLength: binLen }],
+    images: [{ bufferView: 2, mimeType: "image/png" }],
+    textures: [{ source: 0 }],
+    materials: [
+      { pbrMetallicRoughness: { baseColorFactor: [1, 0, 0, 1] } },
+      { pbrMetallicRoughness: { baseColorTexture: { index: 0 } }, doubleSided: true, extensions: { KHR_materials_unlit: {} } },
+    ],
+    ...extra,
+  };
+  const j = new TextEncoder().encode(JSON.stringify(json));
+  const jl = pad(j.length);
+  const out = new Uint8Array(12 + 8 + jl + 8 + binLen);
+  const d = new DataView(out.buffer);
+  d.setUint32(0, 0x46546c67, true);
+  d.setUint32(4, 2, true);
+  d.setUint32(8, out.length, true);
+  d.setUint32(12, jl, true);
+  d.setUint32(16, 0x4e4f534a, true);
+  out.fill(0x20, 20, 20 + jl);
+  out.set(j, 20);
+  d.setUint32(20 + jl, binLen, true);
+  d.setUint32(24 + jl, 0x004e4942, true);
+  out.set(bin, 28 + jl);
+  return out;
+}
+
+describe("glTF / GLB", () => {
+  test("a box of unequal sides: glTF's axes turned to east, north, up; its node moved; its materials and picture", async () => {
+    const b = glbBox(4, 10, 2, [1, 0, 3]);
+    expect(isGlb(b)).toBe(true);
+    const m = await readGltf(b);
+    // x (left) → −east: 4 m wide, moved 1 m to the west; z (front) → north: 2 m, moved 3 m north; y → up: 10 m
+    expect(m.min.map((v) => Math.round(v * 1000) / 1000)).toEqual([-5, 3, 0]);
+    expect(m.max.map((v) => Math.round(v * 1000) / 1000)).toEqual([-1, 5, 10]);
+    expect(m.idx.length).toBe(12);
+    expect(m.groups.map((g) => g.material)).toEqual([0, 1]);
+    expect(m.materials[0]!.colour).toEqual([1, 0, 0, 1]);
+    expect(m.materials[1]!.image).toBe(0);
+    expect(m.materials[1]!.unlit).toBe(true);
+    expect(m.materials[1]!.twoSided).toBe(true);
+    expect(m.images[0]!.mime).toBe("image/png");
+    expect(m.images[0]!.bytes!.length).toBeGreaterThan(60);
+    // (normals made from the faces: unit length, the top's pointing up)
+    const top = m.idx[m.groups[1]!.start]!;
+    expect(m.nrm[top * 3 + 2]!).toBeGreaterThan(0.5);
+  });
+  test("compressed geometry refused with its reason; another version refused", async () => {
+    await expect(readGltf(glbBox(1, 1, 1, [0, 0, 0], { extensionsRequired: ["KHR_draco_mesh_compression"] }))).rejects.toThrow(
+      /compressed geometry/,
+    );
+    await expect(readGltf(JSON.stringify({ asset: { version: "1.0" } }))).rejects.toThrow(MeshError);
+  });
+  test("a .gltf with its buffer inline (data: URI), a rotated node (a quarter turn about up)", async () => {
+    const pos = new Float32Array([0, 0, 0, 1, 0, 0, 0, 0, 2]);
+    const b64 = btoa(String.fromCharCode(...new Uint8Array(pos.buffer)));
+    const g = {
+      asset: { version: "2.0" },
+      nodes: [{ mesh: 0, rotation: [0, Math.SQRT1_2, 0, Math.SQRT1_2] }],
+      meshes: [{ primitives: [{ attributes: { POSITION: 0 } }] }],
+      accessors: [{ bufferView: 0, componentType: 5126, count: 3, type: "VEC3" }],
+      bufferViews: [{ buffer: 0, byteLength: 36 }],
+      buffers: [{ byteLength: 36, uri: `data:application/octet-stream;base64,${b64}` }],
+    };
+    const m = await readGltf(JSON.stringify(g));
+    // (+90° about y takes x to −z: the 1 m point goes 1 m south; z's 2 m to x: 2 m to the west)
+    expect(m.max[1]!).toBeCloseTo(0, 6);
+    expect(m.min[1]!).toBeCloseTo(-1, 6);
+    expect(m.min[0]!).toBeCloseTo(-2, 6);
+    expect(m.materials.length).toBe(1);
+  });
+});
+
+const dae = (up: string, unit: number, pts: string) => `<?xml version="1.0"?>
+<COLLADA xmlns="http://www.collada.org/2005/11/COLLADASchema" version="1.4.1">
+<asset><unit meter="${unit}" name="u"/><up_axis>${up}</up_axis></asset>
+<library_images><image id="img"><init_from>tex/wall.jpg</init_from></image></library_images>
+<library_effects><effect id="fx"><profile_COMMON>
+ <newparam sid="surf"><surface type="2D"><init_from>img</init_from></surface></newparam>
+ <newparam sid="samp"><sampler2D><source>surf</source></sampler2D></newparam>
+ <technique sid="c"><lambert><diffuse><texture texture="samp" texcoord="UV"/></diffuse></lambert></technique>
+</profile_COMMON></effect>
+<effect id="fx2"><profile_COMMON><technique sid="c"><phong><diffuse><color>0 0 1 1</color></diffuse><transparency><float>0.5</float></transparency></phong></technique></profile_COMMON></effect></library_effects>
+<library_materials><material id="wall"><instance_effect url="#fx"/></material><material id="glass"><instance_effect url="#fx2"/></material></library_materials>
+<library_geometries><geometry id="g"><mesh>
+ <source id="p"><float_array id="pa" count="12">${pts}</float_array><technique_common><accessor source="#pa" count="4" stride="3"/></technique_common></source>
+ <source id="t"><float_array id="ta" count="8">0 0 1 0 1 1 0 1</float_array><technique_common><accessor source="#ta" count="4" stride="2"/></technique_common></source>
+ <vertices id="v"><input semantic="POSITION" source="#p"/></vertices>
+ <polylist material="m1" count="1"><input semantic="VERTEX" source="#v" offset="0"/><input semantic="TEXCOORD" source="#t" offset="1" set="0"/>
+  <vcount>4</vcount><p>0 0 1 1 2 2 3 3</p></polylist>
+ <triangles material="m2" count="1"><input semantic="VERTEX" source="#v" offset="0"/><p>0 1 2</p></triangles>
+ <lines count="1"><input semantic="VERTEX" source="#v" offset="0"/><p>0 1</p></lines>
+</mesh></geometry></library_geometries>
+<library_visual_scenes><visual_scene id="s"><node id="n"><translate>0 0 0</translate>
+ <instance_geometry url="#g"><bind_material><technique_common>
+  <instance_material symbol="m1" target="#wall"/><instance_material symbol="m2" target="#glass"/>
+ </technique_common></bind_material></instance_geometry></node></visual_scene></library_visual_scenes>
+<scene><instance_visual_scene url="#s"/></scene></COLLADA>`;
+
+describe("COLLADA", () => {
+  test("Z_UP in inches (SketchUp): metres east, north, up; its picture through sampler and surface; a polylist's quad as two triangles", () => {
+    // a wall 100 in east, 200 in up
+    const m = readCollada(dae("Z_UP", 0.0254, "0 0 0 100 0 0 100 0 200 0 0 200"), { resolve: (p) => `kmz:x:${p}` });
+    expect(m.max[0]!).toBeCloseTo(2.54, 5);
+    expect(m.max[2]!).toBeCloseTo(5.08, 5);
+    expect(m.max[1]!).toBeCloseTo(0, 6);
+    expect(m.images[0]!.ref).toBe("kmz:x:tex/wall.jpg");
+    const wall = m.materials.findIndex((q) => q.image === 0);
+    expect(m.groups.find((g) => g.material === wall)!.count).toBe(6);
+    const glass = m.materials.find((q) => q.blend)!;
+    expect(glass.colour).toEqual([0, 0, 1, 0.5]);
+    expect(m.notes.some((n) => /lines/.test(n))).toBe(true);
+    // (COLLADA's v up turned to the pictures' rows down)
+    expect(m.uv[1]).toBe(1);
+  });
+  test("Y_UP: −z is north", () => {
+    const m = readCollada(dae("Y_UP", 1, "0 0 0 3 0 0 3 7 0 0 0 -5"));
+    expect(m.max[1]!).toBeCloseTo(5, 6);
+    expect(m.max[2]!).toBeCloseTo(7, 6);
+    expect(m.max[0]!).toBeCloseTo(3, 6);
+  });
+  test("not COLLADA refused", () => {
+    expect(() => readCollada("<kml/>")).toThrow(/not a COLLADA/);
+  });
+});
+
+describe("a KML Model's pose", () => {
+  test("heading clockwise from north; scale per axis", () => {
+    const p = posePoint([0, 10, 0], { heading: 90, tilt: 0, roll: 0, scale: [1, 1, 1] });
+    expect(p[0]).toBeCloseTo(10, 9);
+    expect(p[1]).toBeCloseTo(0, 9);
+    const q = posePoint([1, 1, 1], { heading: 0, tilt: 0, roll: 0, scale: [2, 3, 4] });
+    expect(q).toEqual([2, 3, 4]);
+  });
+});
+
+describe("in the craft's layout", () => {
+  test("a colour packed as material 90 reads it (sRGB bytes in the UV)", () => {
+    const [u, v] = flatUv([1, 0.2140411, 0]);
+    expect(u).toBe(255 + 256 * 127);
+    expect(v).toBe(0);
+  });
+  test("east, north, up → left, up, forward; the heading applied; a vertex shared by two materials copied", async () => {
+    const m = await readGltf(glbBox(4, 10, 2, [0, 0, 0]));
+    const { verts, idx } = shipVerts(m, { heading: 0, tilt: 0, roll: 0, scale: [1, 1, 1] });
+    const n = verts.length / SHIP_FLOATS;
+    let maxUp = 0,
+      minLeft = Infinity;
+    for (let i = 0; i < n; i++) {
+      maxUp = Math.max(maxUp, verts[i * SHIP_FLOATS + 1]!);
+      minLeft = Math.min(minLeft, verts[i * SHIP_FLOATS]!);
+      expect(verts[i * SHIP_FLOATS + 6]).toBe(FLAT_MATERIAL);
+    }
+    expect(maxUp).toBeCloseTo(10, 5);
+    // (the box lies west of its origin: east −4…0 → left 0…4)
+    expect(minLeft).toBeCloseTo(0, 5);
+    expect(idx.length).toBe(12);
+    expect(n).toBeGreaterThanOrEqual(8);
+    // the red material's UV: red
+    const red = idx[0]!;
+    expect(verts[red * SHIP_FLOATS + 8]).toBe(255);
+  });
+  test("an extruded polygon: its walls both ways, its roof up at its height, its hole kept", () => {
+    const sq: [number, number][] = [
+      [0, 0],
+      [10, 0],
+      [10, 10],
+      [0, 10],
+      [0, 0],
+    ];
+    const hole: [number, number][] = [
+      [4, 4],
+      [6, 4],
+      [6, 6],
+      [4, 6],
+    ];
+    const { verts, idx } = extrudedVerts(
+      [sq, hole],
+      [
+        [20, 20, 20, 20, 20],
+        [20, 20, 20, 20],
+      ],
+      () => 5,
+      [0.5, 0.5, 0.5],
+    );
+    // 8 walls × 2 sides × 2 triangles + the roof's 8 triangles
+    expect(idx.length / 3).toBe(32 + 8);
+    const roof = idx[idx.length - 1]!;
+    expect(verts[roof * SHIP_FLOATS + 1]).toBe(20);
+    expect(verts[roof * SHIP_FLOATS + 4]).toBe(1);
+  });
+});
+
+describe("a model file added alone (the service, then the craft's pass)", () => {
+  test("put where the view looks, kept offline, read and instanced at its place on the ground", async () => {
+    const { GisService } = await import("../src/gis/service");
+    const { memoryStore } = await import("../src/gis/store");
+    const { GisModels } = await import("../src/gis/models3d");
+    const { geodeticToCart, WGS84_A, WGS84_F } = await import("../src/system/ellipsoid");
+    const at = { lat: 45.9, lon: 6.87 };
+    const g = new GisService(memoryStore(), {
+      why: () => null,
+      goto: () => null,
+      view: () => ({ fovV: 60, aspect: 16 / 9 }),
+      ground: () => 1040,
+      aim: async () => at,
+    });
+    const id = await g.addFile("box.glb", glbBox(4, 3, 2, [0, 0, 0]));
+    const s = g.sources.get(id)!;
+    expect(s.kind).toBe("model");
+    expect(s.state).toBe("ready");
+    const f = [...g.shownFeatures()][0]!;
+    expect(GisModels.is(f)).toBe(true);
+    const made = new Map<string, Float32Array>();
+    const models = new GisModels(
+      g,
+      { hasDynamic: (k) => made.has(k), setDynamicMesh: (k, v) => void made.set(k, v) },
+      { ground: () => 1040, geoid: () => 50 },
+    );
+    // the camera 100 m above the ground there, its axes the Earth's
+    const p0 = geodeticToCart(WGS84_A, WGS84_F, (at.lat * Math.PI) / 180, (at.lon * Math.PI) / 180, 1140) as [number, number, number];
+    const V = { p0, toCam: (v: [number, number, number]) => v };
+    expect(models.instances(V)).toEqual([]);
+    for (let k = 0; k < 50 && !made.size; k++) await new Promise((r) => setTimeout(r, 10));
+    expect(models.stats.made).toBe(1);
+    const [i] = models.instances(V);
+    expect(i).toBeDefined();
+    // 100 m below the camera, along the ellipsoid's normal there
+    expect(Math.hypot(...i!.rel)).toBeCloseTo(100, 1);
+    // a device recreated (its meshes gone): forgotten at the next frame, asked again at the one after
+    made.clear();
+    expect(models.instances(V)).toEqual([]);
+    expect(models.instances(V)).toEqual([]);
+    for (let k = 0; k < 50 && !made.size; k++) await new Promise((r) => setTimeout(r, 10));
+    expect(models.stats.made).toBe(2);
+  });
+});

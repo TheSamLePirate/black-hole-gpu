@@ -3,8 +3,10 @@
 // service (gis/service.ts). Plain data: kept in IndexedDB as is, sent to a worker as is.
 
 import type { LonLatBox, WmsVersion } from "./crs";
+import type { ModelPose } from "./mesh";
 
-export type SourceKind = "wms" | "wmts" | "xyz" | "kml" | "geojson";
+/** model: a 3D object's file added alone (glTF/GLB, COLLADA — G4-3D), placed where the view looked */
+export type SourceKind = "wms" | "wmts" | "xyz" | "kml" | "geojson" | "model";
 
 /** How the source's bytes are fetched: straight from the page (CORS allowed, HTTPS), or through the game's GIS proxy. */
 export type Access = "direct" | "proxy";
@@ -135,6 +137,8 @@ export interface GisFeature {
   overlay?: GroundOverlay;
   /** the Regions it lies in (its own and its folders'): drawn only while every one is active */
   regions?: Region[];
+  /** a KML Model (G4-3D): its file (a URL or `kmz:<archive>:<path>`), its pose; its place the geometry's point */
+  model?: { href: string; pose: ModelPose };
 }
 
 export interface GisSource {
@@ -154,6 +158,8 @@ export interface GisSource {
   added: number;
   /** its layers' ids, top level first (order: drawn bottom to top) */
   layers: string[];
+  /** a model file added alone (G4-3D): where it was put [°] */
+  place?: [number, number];
   attribution?: string;
 }
 

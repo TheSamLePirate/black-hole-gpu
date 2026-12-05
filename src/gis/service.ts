@@ -15,6 +15,7 @@ import type { GisFeature, GisLayer, GisProject, GisSource, Region, SourceKind } 
 import { GisFetchError, gisFetch, probeFetch, viaAccess } from "./net";
 import type { GisStore } from "./store";
 import { featureInfoRequest } from "./tiles";
+import { isGlb } from "./gltf";
 import { isZip, kmzMain, unzip, ZipError, zipResolve } from "./zip";
 
 /** the documents a source's network links may add, at most (a superoverlay's tree read as the view needs it) */
@@ -53,6 +54,8 @@ export interface GisHost {
   ground(lat: number, lon: number): number;
   /** the geoid's height N over the ellipsoid [m] (KML's heights over the sea); null while its map is not in */
   geoid?(lat: number, lon: number): number | null;
+  /** the ground at the middle of the view [°] — where a model file added alone is put (G4-3D); null: no ground there */
+  aim?(): Promise<{ lat: number; lon: number } | null>;
 }
 
 /** A source's id: stable for the same URL (or the same file's bytes). */
@@ -187,10 +190,12 @@ export class GisService {
     for (const l of p.layers) this.layers.set(l.id, l);
     this.order = p.order.filter((id) => this.layers.has(id));
     for (const s of p.sources)
-      if (s.kind === "kml" || s.kind === "geojson") {
+      if (s.kind === "kml" || s.kind === "geojson" || s.kind === "model") {
         const doc = await this.store.loadDoc(s.id).catch(() => null);
         try {
-          if (typeof doc === "string") {
+          if (s.kind === "model" && doc && s.place)
+            this.readModelFile(s, s.url.slice(5), typeof doc === "string" ? new TextEncoder().encode(doc) : new Uint8Array(doc));
+          else if (typeof doc === "string") {
             if (s.kind === "geojson") this.readGeoJson(s, doc, true);
             else this.readKml(s, doc, { keepSettings: true, base: s.url });
           } else if (doc) await this.readKmz(s, new Uint8Array(doc), true);
@@ -251,6 +256,31 @@ export class GisService {
     if (ref.startsWith("data:")) return ref;
     const s = this.sources.get(sourceId);
     return /^https?:/.test(ref) ? viaAccess(ref, s?.access ?? "direct") : null;
+  }
+
+  /** A path relative to a resource (a model's picture beside its file): in the same KMZ, or on the same server; "" none. */
+  resolveBeside(href: string, path: string): string {
+    const p = path.trim();
+    if (/^(https?:|data:)/i.test(p)) return p;
+    if (href.startsWith("kmz:")) {
+      const i = href.indexOf(":", 4);
+      const archive = href.slice(4, i);
+      const q = zipResolve(href.slice(i + 1), p);
+      return q && this.archives.get(archive)?.has(q) ? `kmz:${archive}:${q}` : "";
+    }
+    try {
+      return /^https?:/.test(href) ? new URL(p, href).toString() : "";
+    } catch {
+      return "";
+    }
+  }
+
+  /** A note on a source (what could not be drawn, found while drawing — a 3D object), once. */
+  noteOn(sourceId: string, note: string) {
+    const s = this.sources.get(sourceId);
+    if (!s || s.notes.includes(note)) return;
+    s.notes.push(note);
+    this.emit("changed");
   }
 
   /** A feature's picture (its icon, its ground overlay's image), or null while it comes. */
@@ -382,6 +412,9 @@ export class GisService {
       for (const f of r.features) this.features.set(f.id, f);
       folder.children = [r.layers[0]!.id];
       folder.box = r.layers[0]!.box;
+      // (its ancestors' boxes grown with it: the 2D map and « Aller à » frame what a link brought — e2e gis-formats, 5 Dec)
+      for (let p = folder.parent ? this.layers.get(folder.parent) : undefined; p; p = p.parent ? this.layers.get(p.parent) : undefined)
+        p.box = boxUnion(p.box, folder.box);
       for (const n of r.notes) if (!s.notes.includes(n)) s.notes.push(n);
       L.state = "ready";
       this.addLinks(s.id, r.links, L.depth + 1);
@@ -422,6 +455,8 @@ export class GisService {
     this.sources.set(id, s);
     this.emit("changed");
     try {
+      // (a 3D model alone has no place of its own: added as a file, put where the view looks — addFile)
+      if (kind === "model") throw new ServiceError("a 3D model is added as a file (.glb, .gltf, .dae)");
       if (kind === "xyz") this.readXyz(s);
       else {
         const target = kind === "kml" || kind === "geojson" ? url : capabilitiesUrl(url, kind ?? "wms");
@@ -477,6 +512,9 @@ export class GisService {
     const bytes = typeof data === "string" ? null : data instanceof Uint8Array ? data : new Uint8Array(data);
     if ((bytes?.length ?? (data as string).length) > MAX_DOC) throw new GisFetchError("file over 64 MB");
     const zip = !!bytes && isZip(bytes);
+    // (a 3D object's file alone: put where the view looks — G4-3D)
+    if (/\.(glb|gltf|dae)$/i.test(name) || (bytes && isGlb(bytes)))
+      return this.addModelFile(name, bytes ?? new TextEncoder().encode(data as string));
     const text = typeof data === "string" ? data : zip ? "" : new TextDecoder().decode(bytes!);
     let h = 0;
     if (bytes) for (let i = 0; i < bytes.length; i += Math.max(1, bytes.length >> 12)) h = (Math.imul(h, 31) + bytes[i]!) | 0;
@@ -512,6 +550,74 @@ export class GisService {
     await this.save();
     this.emit("changed");
     return id;
+  }
+
+  /** A model file added alone: kept whole (its bytes as an archive of one entry: offline), placed at the view's aim. */
+  private async addModelFile(name: string, bytes: Uint8Array): Promise<string> {
+    const at = (await this.host?.aim?.()) ?? null;
+    const id = sourceIdOf(`model:${name}:${bytes.length}:${at ? at.lat.toFixed(6) + at.lon.toFixed(6) : ""}`);
+    const s: GisSource = {
+      id,
+      kind: "model",
+      url: `file:${name}`,
+      title: name,
+      access: "direct",
+      state: "loading",
+      notes: [],
+      rev: 1,
+      added: Date.now(),
+      layers: [],
+      place: at ? [at.lat, at.lon] : undefined,
+    };
+    this.sources.set(id, s);
+    if (!at) {
+      s.state = "error";
+      s.error = "no ground in the middle of the view to put it on";
+    } else {
+      this.readModelFile(s, name, bytes);
+      s.state = "ready";
+      await this.store
+        .saveDoc(id, bytes.slice().buffer as ArrayBuffer)
+        .catch(() => s.notes.push("not kept for the next session (storage refused)"));
+    }
+    await this.save();
+    this.emit("changed");
+    return id;
+  }
+
+  private readModelFile(s: GisSource, name: string, bytes: Uint8Array) {
+    this.dropLayers(s);
+    this.archives.set(s.id, new Map([[name, bytes]]));
+    const [lat, lon] = s.place!;
+    const layer: GisLayer = {
+      id: `${s.id}/m`,
+      sourceId: s.id,
+      name,
+      title: name,
+      children: [],
+      parent: null,
+      visible: true,
+      opacity: 1,
+      box: { w: lon - 0.001, s: lat - 0.001, e: lon + 0.001, n: lat + 0.001 },
+      queryable: true,
+      features: 1,
+    };
+    this.layers.set(layer.id, layer);
+    const f: GisFeature = {
+      id: `${layer.id}#0`,
+      layerId: layer.id,
+      name,
+      props: {},
+      geom: { type: "Point", c: [lon, lat] },
+      alt: "clampToGround",
+      style: {},
+      box: layer.box,
+      model: { href: `kmz:${s.id}:${name}`, pose: { heading: 0, tilt: 0, roll: 0, scale: [1, 1, 1] } },
+    };
+    this.features.set(f.id, f);
+    s.layers = [layer.id];
+    if (/\.gltf$/i.test(name))
+      s.notes.push("a .gltf alone: its external buffers and pictures are not reachable (a GLB or a KMZ holds them)");
   }
 
   private dropLayers(s: GisSource) {

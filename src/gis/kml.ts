@@ -132,7 +132,6 @@ const merge = (a: FeatureStyle, b: FeatureStyle): FeatureStyle => {
 };
 
 const NOT_DRAWN: Record<string, string> = {
-  Model: "3D models (COLLADA): lot G4-3D",
   PhotoOverlay: "photo overlays",
   ScreenOverlay: "screen overlays",
   Tour: "tours",
@@ -178,7 +177,10 @@ export function parseKml(src: string, sourceId: string, o: KmlOptions = {}): Kml
   const doc = child(root, "Document") ?? child(root, "Folder") ?? root;
   const title = text(child(doc, "name")) || "KML";
 
-  const geometry = (x: XmlNode, f: { alt: AltitudeMode; extrude?: boolean; tessellate?: boolean }): Geometry | null => {
+  const geometry = (
+    x: XmlNode,
+    f: { alt: AltitudeMode; extrude?: boolean; tessellate?: boolean; model?: GisFeature["model"] },
+  ): Geometry | null => {
     // (gx:altitudeMode's local name is the same)
     const mode = text(child(x, "altitudeMode"));
     if (mode && ALT[mode]) f.alt = ALT[mode]!;
@@ -203,6 +205,38 @@ export function parseKml(src: string, sourceId: string, o: KmlOptions = {}): Kml
           .map((r) => kmlCoords(text(child(r, "coordinates"))))
           .filter((r) => r.length >= 3);
         return { type: "Polygon", c: [outer, ...holes] };
+      }
+      case "Model": {
+        // (a 3D object: its file, its Location as the feature's point, its Orientation and Scale — G4-3D, gis/models3d.ts)
+        const loc = child(x, "Location");
+        const n = (p: XmlNode | undefined, k: string, d: number) => {
+          const s = text(child(p, k));
+          return s !== "" && Number.isFinite(Number(s)) ? Number(s) : d;
+        };
+        const lon = n(loc, "longitude", Number.NaN),
+          lat = n(loc, "latitude", Number.NaN);
+        const href = text(child(child(x, "Link"), "href"));
+        if (!Number.isFinite(lon) || !Number.isFinite(lat) || !href) {
+          note("3D models without a place or a file");
+          return null;
+        }
+        const r = resolve(href);
+        if (!r) {
+          note("3D models whose file is not reachable");
+          return null;
+        }
+        const or = child(x, "Orientation"),
+          sc = child(x, "Scale");
+        f.model = {
+          href: r,
+          pose: {
+            heading: n(or, "heading", 0),
+            tilt: n(or, "tilt", 0),
+            roll: n(or, "roll", 0),
+            scale: [n(sc, "x", 1), n(sc, "y", 1), n(sc, "z", 1)],
+          },
+        };
+        return { type: "Point", c: [lon, lat, n(loc, "altitude", 0)] };
       }
       case "MultiGeometry": {
         const g = x.children.map((c) => geometry(c, f)).filter((q): q is Geometry => !!q);
