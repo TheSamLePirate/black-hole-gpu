@@ -167,7 +167,8 @@ export const TILE_CACHE = "kerr-tiles-v1";
 /** A tile's kind, for the caches' figures by kind (the sizes measured): the IGN's canopy grids (the scenery's survey) and
  *  relief grids (256², 512²), the swisstopo meshes, Terrarium's relief, the scenery's vector tiles (OpenFreeMap's, the BD
  *  TOPO's buildings) and land cover (WorldCover's cells), the tactical map's OSM tiles (never in a zone — §9.4), the
- *  world's runways, the rest imagery. */
+ *  world's runways, a player's GIS tiles through the game's proxy (straight to their service: counted with the imagery), the
+ *  rest imagery. */
 export function tileKind(
   url: string,
 ):
@@ -185,6 +186,7 @@ export function tileKind(
   | "cover"
   | "map"
   | "runways"
+  | "gis"
   | "imagery" {
   if (url.includes("LIDAR-HD_MNH") || (url.includes("bd-l-lidar2024") && url.endsWith(".tif"))) return "canopy";
   if (url.includes("/data/lux/trees/")) return "canopy";
@@ -201,6 +203,8 @@ export function tileKind(
     return url.includes("list-type=") ? "overture-list" : url.includes("/base.pmtiles") ? "overture-base" : "overture";
   if (url.includes("mapproxy.terrascope.be")) return "cover";
   if (url.includes("tile.openstreetmap.org")) return "map";
+  // (a player's GIS service through the game's proxy — PLAN-GIS-VIEWER-AAA G3)
+  if (url.includes("/gis-proxy?")) return "gis";
   // (the approaches' tiles — PLAN-APPROCHES — kept as the runways', their neighbours)
   if (url.includes("/runways/") || url.includes("/approaches/") || url.includes("/nav/v1/")) return "runways";
   if (url.includes(".terrain")) return "mesh";

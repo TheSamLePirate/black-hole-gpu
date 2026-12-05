@@ -42,6 +42,9 @@ export default {
     "Hauteurs absolues (au-dessus de la mer : EGM2008 utilisé, écart EGM96 non corrigé)",
   "The GIS viewer works in the free camera without a craft: stow it first (K)":
     "Le visualiseur SIG fonctionne en caméra libre sans appareil : rangez-le d’abord (K)",
+  "At this place": "À cet endroit",
+  "Asking the services…": "Interrogation des services…",
+  "Nothing here in the shown layers.": "Rien ici dans les couches affichées.",
   "The GIS viewer shows the Earth's layers: go to the Earth first":
     "Le visualiseur SIG montre les couches de la Terre : allez d’abord sur Terre",
 };

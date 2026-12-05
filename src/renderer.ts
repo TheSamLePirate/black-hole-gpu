@@ -1,5 +1,6 @@
 import { type EotsAsk, type EotsTarget, eotsAxes, type HotSpot, MESH_MAX, ThermalView } from "./system/thermal-view";
 import { TrafficLightRenderer, type TrafficLamp } from "./traffic/light-renderer";
+import { GisDrapePass } from "./gis/drape-pass";
 import { holeFleet } from "./holefleet";
 import { alsEnds } from "./world/approach-lights";
 import { ilsAt } from "./world/approaches";
@@ -10984,6 +10985,20 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
    *  field [°] and the scene's metres a unit (the occlusion depth's — renderer.mPerM). Asked each frame by the overlay. */
   /** Physical traffic lamps on the view axes, rendered against the current scene's complete depth. */
   trafficLamps: TrafficLamp[] = [];
+  /**
+   * The GIS drape (gis/drape-pass.ts — PLAN-GIS-VIEWER-AAA G2): the player's layers laid on the ground over the output, after the
+   * display (every temporal pass done). Made at the page's first ask (`gisDrape()`), encoded only while `gisDrapeShown`.
+   */
+  private gisDrapeP: GisDrapePass | null = null;
+  gisDrapeShown = false;
+  gisDrape(): GisDrapePass {
+    this.gisDrapeP ??= new GisDrapePass(this.device);
+    return this.gisDrapeP;
+  }
+  /** an overlay drawn over a still image changed (the GIS drape's picture): the next frame draws it again */
+  overlayChanged() {
+    this.chartDirty = true;
+  }
   private trafficLampRenderer: TrafficLightRenderer | null = null;
   labelAsk: { marks: { id: string; at: readonly number[]; r: number }[]; fov: number; mPerM: number } | null = null;
   /** Each mark seen (true) or hidden behind what the scene holds nearer at its object (false) — the occlusion depth (`occlusion depth`,
@@ -13697,6 +13712,23 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
     this.encodePost(enc, t, s);
     const outTex = this.context.getCurrentTexture();
     this.encodeDisplay(enc, t, this.canvasPipeline, outTex.createView());
+    // (the GIS drape: over the displayed image, on its ground — PLAN-GIS-VIEWER-AAA G2)
+    if (this.gisDrapeShown && this.gisDrapeP)
+      this.gisDrapeP.encode(
+        enc,
+        outTex.createView(),
+        outTex.format,
+        outTex.width,
+        outTex.height,
+        t.sceneDepth,
+        t.width,
+        t.height,
+        this.terrainRaster?.distanceTexture() ?? null,
+        1476.625 * (s.massSolar || 1),
+        this.hdrActive,
+        // (the profiler's row asked only when the pass is encoded: an unwritten one would read as a time)
+        () => this.prof.pass("gis drape").timestampWrites,
+      );
     this.encodeTerrainRasterInspector(enc, t, outTex, s);
     this.encodeEotsInset(enc, outTex);
     this.encodeChart(enc, s, t, outTex.createView(), outTex.format, outTex.width, outTex.height, false);

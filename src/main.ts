@@ -47,6 +47,10 @@ import { gisApi } from "./gis/api";
 import { gisMarks } from "./gis/marks";
 import type { Framing as GisFraming } from "./gis/frame";
 import { GisPanel } from "./ui/gis-panel";
+import { DrapeAtlas } from "./gis/drape-atlas";
+import { drapeGeo } from "./gis/drape-math";
+import type { GisDrapePass } from "./gis/drape-pass";
+import { gisTileRules } from "./gis/sw-rules";
 import { earthView as earthViewOf } from "./controller/netcraft";
 import { azAltAt } from "./eclipse/earth-moon";
 import { LiveCapture } from "./ui/livecapture";
@@ -999,7 +1003,14 @@ async function main() {
       // (the e2e harness's alone: its data from the e2e's disk — the WMS-R's spacing lifted; never a player's)
       wmsSpacingLifted: () => (globalThis as { __e2eWmsSpacingLifted?: boolean }).__e2eWmsSpacingLifted === true,
       busy: () => renderer.earthTiles.pending > 0 || renderer.earthTiles.orthoPending > 0,
-      sources: earthSources,
+      // (and the GIS image layers shown now: kept with the zone, their tiles in it — PLAN-GIS-VIEWER-AAA G3)
+      sources: () => {
+        const gisLayers = gis.imageLayers().flatMap((l) => {
+          const s = gis.sources.get(l.sourceId);
+          return s?.state === "ready" && l.image ? [{ spec: l.image, name: l.name, access: s.access }] : [];
+        });
+        return { ...earthSources(), ...(gisLayers.length ? { gis: gisLayers } : {}) };
+      },
     });
     // (offline, within a zone: the game's levels at most the zones' there — the finer in none, each request failing)
     renderer.earthTiles.held = (lat, lon) => (navigator.onLine ? null : (pwa.zones?.heldAt(lat, lon) ?? null));
@@ -7511,7 +7522,148 @@ async function main() {
     toast: (m) => panel.toast(m),
   });
   let gisMarkCount = 0;
-  const gisHandle = gisApi(gis, gisPanel, { why: gisWhy, marks: () => gisMarkCount });
+  const gisHandle = gisApi(gis, gisPanel, {
+    why: gisWhy,
+    marks: () => gisMarkCount,
+    // (the drape's state: its levels' zooms, pictures made and uploaded, frames drawn, tiles fetched — G2's measure)
+    drape: () => ({
+      shown: renderer.gisDrapeShown,
+      levels: gisAtlas.levels.map((l) => l.z),
+      ...gisAtlas.stats,
+      tiles: gisAtlas.tiles.stats,
+      ...(gisPassSeen?.stats ?? {}),
+    }),
+  });
+  // the GIS drape (gis/drape-*.ts, PLAN-GIS-VIEWER-AAA G2): the shown layers composed round the camera, laid on the ground of the
+  // finished image by the renderer's pass — each frame, the camera's Earth-fixed place and axes; nothing while none is shown
+  const gisAtlas = new DrapeAtlas(gis);
+  // (the Service Worker told the project's tiles — gis/sw-rules.ts, G3 —: kept under the tiles' budget, the zones' first, offline)
+  {
+    let sent = "";
+    const tell = () => {
+      const specs = [...gis.layers.values()].flatMap((l) => (l.image ? [l.image] : []));
+      const rules = gisTileRules(specs);
+      const key = JSON.stringify(rules);
+      if (key === sent) return;
+      void pwa.talk<{ ok: boolean }>({ type: "gis-rules", rules }).then((r) => {
+        if (r?.ok) sent = key;
+      });
+    };
+    gis.on(tell);
+    void pwa.ready().then(tell);
+  }
+  let gisPassSeen: GisDrapePass | null = null;
+  /** the view's camera in the Earth's axes: its place [m] and its right, up, forward — null away from the Earth */
+  const gisCamera = (vc: ReturnType<typeof camera.viewController>) => {
+    const E = earthViewOf(vc);
+    if (!E) return null;
+    const ax = (v: Vec3) => E.toCam(E.toHome(v));
+    const ex = ax([1, 0, 0]),
+      ey = ax([0, 1, 0]),
+      ez = ax([0, 0, 1]);
+    return {
+      p0: E.p0 as Vec3,
+      right: [ex[0], ey[0], ez[0]] as Vec3,
+      up: [ex[1], ey[1], ez[1]] as Vec3,
+      fwd: [ex[2], ey[2], ez[2]] as Vec3,
+    };
+  };
+  const gisDrapeFrame = (vc: ReturnType<typeof camera.viewController>) => {
+    const C = settings.ship || replay.active || titleScreen.isOpen || !gis.layers.size ? null : gisCamera(vc);
+    const geo = C ? drapeGeo(C.p0) : null;
+    if (!C || !geo || geo.h > 2e7) {
+      renderer.gisDrapeShown = false;
+      return;
+    }
+    // (the ground under one pixel at the camera's nadir: its height over the relief, the view's field over the canvas's rows)
+    const D = Math.PI / 180;
+    const ground = groundRelief("earth", bodyFixedOf("earth", geo.lat / D, geo.lon / D, 0));
+    const rows = Math.max(1, canvas.height || innerHeight);
+    const footM = (Math.max(2, geo.h - ground) * 2 * Math.tan((settings.fov * D) / 2)) / rows;
+    if (!gisAtlas.update({ lat: geo.lat, lon: geo.lon, footM })) {
+      renderer.gisDrapeShown = false;
+      return;
+    }
+    const pass = renderer.gisDrape();
+    // (a new renderer — the device recreated —: its pass empty, every picture made again)
+    if (pass !== gisPassSeen) {
+      gisPassSeen = pass;
+      gisAtlas.reset();
+    }
+    const pics = gisAtlas.take();
+    if (pics.length) {
+      pass.upload(pics);
+      renderer.overlayChanged();
+    }
+    const last = gisAtlas.levels.at(-1)!;
+    const tileM = (2 * Math.PI * WGS84_A * Math.max(0.02, Math.cos(geo.lat))) / 2 ** last.z;
+    pass.frame = {
+      right: C.right,
+      up: C.up,
+      fwd: C.fwd,
+      geo,
+      fov: settings.fov,
+      levels: gisAtlas.levels,
+      fade: [0.6 * tileM, 0.95 * tileM],
+    };
+    renderer.gisDrapeShown = true;
+  };
+  // a click on the view's ground while the explorer is open (not a drag): the shown features there, else the queryable WMS layers
+  // asked (GetFeatureInfo) — PLAN-GIS-VIEWER-AAA G2
+  {
+    let down: { x: number; y: number; t: number } | null = null;
+    canvas.addEventListener("pointerdown", (e) => {
+      down = e.button === 0 ? { x: e.clientX, y: e.clientY, t: performance.now() } : null;
+    });
+    canvas.addEventListener("pointerup", (e) => {
+      const d0 = down;
+      down = null;
+      if (!d0 || !gisPanel.isOpen || settings.ship) return;
+      if (Math.hypot(e.clientX - d0.x, e.clientY - d0.y) > 5 || performance.now() - d0.t > 600) return;
+      const r = canvas.getBoundingClientRect();
+      void gisClick((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height);
+    });
+  }
+  const gisClick = async (fx: number, fy: number) => {
+    const C = gisCamera(camera.viewController());
+    if (!C) return;
+    const s = await renderer.surfaceAt(fx, fy);
+    const dist = s && s.ground > 0 ? s.ground : 0;
+    if (!dist) return;
+    // (the pixel's ray as the drape's: the field vertical, the canvas's shape)
+    const tan = Math.tan((settings.fov * Math.PI) / 360);
+    const nx = (fx * 2 - 1) * tan * (canvas.width / Math.max(1, canvas.height)),
+      ny = (1 - fy * 2) * tan;
+    const n = Math.hypot(nx, ny, 1);
+    const p: Vec3 = [0, 1, 2].map((i) => C.p0[i]! + ((C.right[i]! * nx + C.up[i]! * ny + C.fwd[i]!) / n) * dist) as Vec3;
+    const g = cartToGeodetic(WGS84_A, WGS84_F, p);
+    const lat = (g.lat * 180) / Math.PI,
+      lon = (g.lon * 180) / Math.PI;
+    const hit = gis.pick(lat, lon, Math.max(4, dist * 0.006))[0];
+    if (hit) {
+      gis.select(hit.id);
+      return;
+    }
+    gis.select(null);
+    const ask = gis.imageLayers().filter((l) => l.queryable && l.image?.wms?.getFeatureInfo);
+    if (!ask.length) {
+      gisPanel.showInfo({ lat, lon, rows: [], asking: false });
+      return;
+    }
+    gisPanel.showInfo({ lat, lon, rows: [], asking: true });
+    // (the zoom the drape shows there: the info asked of the tile under the click at that level)
+    const z = Math.max(0, Math.min(19, gisAtlas.levels[0]?.z ?? 15));
+    const rows = await Promise.all(
+      ask.map(async (l) => {
+        try {
+          return { layer: l.title || l.name, text: (await gis.featureInfo(l.id, lat, lon, z)).trim().slice(0, 4000) };
+        } catch (err) {
+          return { layer: l.title || l.name, text: `(${(err as Error).message})` };
+        }
+      }),
+    );
+    gisPanel.showInfo({ lat, lon, rows: rows.filter((r) => r.text), asking: false });
+  };
   const atlas = new AtlasPage({
     gis: atlasGis(gis),
     zones: () => offlineTab.zonesKnown,
@@ -10557,6 +10709,7 @@ async function main() {
           viewOverlay.trafficMarks.push(...marks);
         }
       }
+      gisDrapeFrame(vc);
       // (the airport view's tags over its aircraft — ui/airportui.ts, PLAN-AEROPORT-AAA AAA-3)
       if (airportState())
         for (const m of viewOverlay.trafficMarks) if (!m.id.startsWith("sea:") && !m.id.startsWith("gis:")) m.tag = airportUi.tagOf(m.id);

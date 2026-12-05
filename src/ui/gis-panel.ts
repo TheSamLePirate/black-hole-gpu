@@ -36,6 +36,8 @@ export class GisPanel {
   }) as HTMLInputElement;
   private openFolders = new Set<string>();
   private unEscape: (() => void) | null = null;
+  /** a place clicked in the view and what the services said of it (GetFeatureInfo — G2), shown when no feature is selected */
+  private info: { lat: number; lon: number; rows: { layer: string; text: string }[]; asking: boolean } | null = null;
 
   constructor(
     private g: GisService,
@@ -277,10 +279,36 @@ export class GisPanel {
     return row;
   }
 
+  /** A place clicked in the view: the services' answers there (null: none shown); asked → given as they come. */
+  showInfo(info: { lat: number; lon: number; rows: { layer: string; text: string }[]; asking: boolean } | null) {
+    this.info = info;
+    if (this.isOpen) this.renderCard();
+  }
+
+  private renderInfo() {
+    const I = this.info!;
+    this.card.hidden = false;
+    this.card.dataset.testid = "gis-info";
+    this.card.append(
+      h(
+        "header",
+        { class: "gis-card-head" },
+        el("h3", "", t("At this place")),
+        button({ icon: "close", title: t("Close"), onClick: () => this.showInfo(null) }),
+      ),
+      el("p", "gis-at", fmtLatLon(I.lat, I.lon, 5, [t("N"), t("S"), t("E"), t("W")])),
+    );
+    if (I.asking) this.card.append(el("p", "gis-desc", t("Asking the services…")));
+    else if (!I.rows.length) this.card.append(el("p", "gis-desc", t("Nothing here in the shown layers.")));
+    // (the services' answers as text: inert data, never markup)
+    for (const r of I.rows) this.card.append(el("p", "gis-src-line", r.layer), el("pre", "gis-info-text", r.text));
+  }
+
   private renderCard() {
     const f = this.g.selected ? this.g.features.get(this.g.selected) : null;
     this.card.replaceChildren();
     this.card.hidden = !f;
+    if (!f && this.info) return this.renderInfo();
     if (!f) return;
     this.card.dataset.testid = "gis-card";
     const at = this.g.anchorOf(f);

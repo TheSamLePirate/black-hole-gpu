@@ -5,14 +5,14 @@
 import type { Access } from "./model";
 
 /** The proxy's base: the dev server's own (localhost), else the room server's. */
-export function gisProxyBase(loc: { hostname: string; protocol: string; host: string } = location): string {
-  if (/^(localhost|127\.0\.0\.1)$/.test(loc.hostname)) return `${loc.protocol}//${loc.host}`;
+export function gisProxyBase(loc: { hostname: string; protocol: string; host: string } | undefined = globalThis.location): string {
+  if (loc && /^(localhost|127\.0\.0\.1)$/.test(loc.hostname)) return `${loc.protocol}//${loc.host}`;
   return "https://stream.samlepirate.org";
 }
 
 /** A URL as the page asks it: as is (direct), or through the proxy. */
-export function viaAccess(url: string, access: Access, base = gisProxyBase()): string {
-  return access === "proxy" ? `${base}/gis-proxy?url=${encodeURIComponent(url)}` : url;
+export function viaAccess(url: string, access: Access, base?: string): string {
+  return access === "proxy" ? `${base ?? gisProxyBase()}/gis-proxy?url=${encodeURIComponent(url)}` : url;
 }
 
 /** Whether the page could never fetch the URL itself: plain http from an HTTPS page (mixed content). */

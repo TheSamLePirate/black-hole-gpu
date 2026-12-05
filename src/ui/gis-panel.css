@@ -200,3 +200,13 @@
 .gis-props td {
   word-break: break-word;
 }
+/* a service's answer at a clicked place (GetFeatureInfo, G2): its text as is, bounded */
+.gis-info-text {
+  margin: 2px 0 8px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  white-space: pre-wrap;
+  word-break: break-word;
+  max-height: 220px;
+  overflow: auto;
+}

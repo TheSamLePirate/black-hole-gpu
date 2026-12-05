@@ -54,6 +54,7 @@ import {
   rangeKey,
 } from "./system/pmtiles";
 import { overtureBaseUrl } from "./system/turbines";
+import { type GisTileRule, isGisTile } from "./gis/sw-rules";
 
 declare const self: ServiceWorkerGlobalScope;
 /** the build this worker belongs to (the build script substitutes it; dev: the time the worker was built) */
@@ -232,6 +233,7 @@ self.addEventListener("message", (ev) => {
     fresh?: boolean;
     bytes?: number;
     wmsSpacingLifted?: boolean;
+    rules?: GisTileRule[];
   } | null;
   const answer = (p: Promise<unknown>) => ev.waitUntil(p.then((v) => ev.ports[0]?.postMessage(v)));
   if (m?.type === "skip-waiting") void self.skipWaiting();
@@ -243,7 +245,21 @@ self.addEventListener("message", (ev) => {
   if (m?.type === "zone-save" && m.zone) answer(storePut(ZONES, m.zone).then(() => ({ ok: true })));
   if (m?.type === "zones") answer(storeAll<ZoneRecord>(ZONES));
   if (m?.type === "zone-delete" && m.id) answer(zoneDelete(m.id));
+  // (the player's GIS services: their tiles' rules — gis/sw-rules.ts, PLAN-GIS-VIEWER-AAA G3 —, kept across the worker's restarts)
+  if (m?.type === "gis-rules" && Array.isArray(m.rules)) {
+    gisRules = m.rules;
+    answer(storePut(META, { k: "gisRules", v: m.rules }).then(() => ({ ok: true, rules: gisRules.length })));
+  }
 });
+
+/** the player's GIS tiles' rules (G3): the page's last, read back at the worker's start */
+let gisRules: GisTileRule[] = [];
+void storeGet<{ k: string; v: GisTileRule[] }>(META, "gisRules").then(
+  (r) => {
+    if (r?.v && !gisRules.length) gisRules = r.v;
+  },
+  () => {},
+);
 
 /** what the tiles were served from since this worker started (the tests: a flight within a zone asks the network nothing),
  *  by kind too (the scenery worker's fetches, out of the page's sight, among them), the last few asked of the network */
@@ -549,7 +565,10 @@ async function clearTiles() {
 
 // ---- fetch
 self.addEventListener("fetch", (ev) => {
-  const kind = classify(ev.request.url, ROOT, ev.request.method, DIRS);
+  // (a player's GIS service — its rules sent by the page: a tile under the budget, the zones' first; asked first, the dev server's
+  // proxy being on the page's own origin)
+  const gisTile = ev.request.method === "GET" && isGisTile(ev.request.url, gisRules);
+  const kind = gisTile ? "tile" : classify(ev.request.url, ROOT, ev.request.method, DIRS);
   if (kind === "pass") return;
   if (kind === "immutable") ev.respondWith(cacheFirst(ev.request, SHELL));
   else if (kind === "shell" || kind === "elements") ev.respondWith(networkFirst(ev.request, SHELL));
@@ -799,7 +818,9 @@ async function tile(request: Request): Promise<Response> {
   }
   serving(request.url, "network");
   const res = await networkFetch(request);
-  if (res.ok && res.type !== "opaque") {
+  // (a GIS service's exception sent with HTTP 200 in place of a tile: not kept)
+  const gisRefused = !(res.headers.get("content-type") ?? "image/").startsWith("image/") && isGisTile(request.url, gisRules);
+  if (res.ok && res.type !== "opaque" && !gisRefused) {
     const copy = res.clone();
     void (async () => {
       const body = await copy.arrayBuffer();

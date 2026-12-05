@@ -32,6 +32,7 @@ import {
   ZG1,
 } from "./earth-tiles";
 import { WGS84_A } from "./ellipsoid";
+import { gisZoneChains, type ZoneGisLayer } from "../gis/zone-chains";
 import { LUX_BOX } from "./national-borders";
 import surfaceManifest from "../../assets/earth-surface/manifest.json";
 import { BDTOPO_Z, bdtopoDecksUrl, bdtopoUrl, inBdtopoBox } from "./bdtopo";
@@ -91,6 +92,8 @@ export interface ZoneSources {
    *  (earth-tiles.ts ignGround: the Calanques', Giens's interpolated sea) kept offline on the coast; elsewhere the Service Worker answers
    *  a RGE ALTI it does not hold, beside a LiDAR it holds, with a 404 at once (sw.ts) — the game keeps the LiDAR */
   seaCheck?: boolean;
+  /** the player's GIS image layers kept with the zone (PLAN-GIS-VIEWER-AAA G3, gis/zone-chains.ts): their tiles in its chains */
+  gis?: ZoneGisLayer[];
 }
 /**
  * A tile's fetches as the loads make them: a chain, each link asked only if the one before falls short — a height grid
@@ -626,6 +629,9 @@ export function zoneChains(
   for (const chain of runwayZoneChains(lat, lon, radius)) add(chain);
   // (the regional surface packs it reaches — Le Bourget's under Paris —, whatever the sources: the game asks them below 20 km)
   for (const chain of surfaceZoneChains(lat, lon, radius)) add(chain);
+  // (the player's GIS image layers shown when the zone was added — PLAN-GIS-VIEWER-AAA G3: the drape's pyramid over the disc)
+  if (o.gis?.length)
+    for (const chain of gisZoneChains(lat, lon, radius, o.gis, profile.orthoZ1, Math.min(core, radius), ZONE_CORE.orthoZ1)) add(chain);
   return out;
 }
 /** a zone's URLs, every link of every chain, once each */

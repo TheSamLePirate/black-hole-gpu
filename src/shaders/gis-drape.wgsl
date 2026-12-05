@@ -1,0 +1,117 @@
+// The GIS drape (docs/PLAN-GIS-VIEWER-AAA.md G2, §5 révisé; src/gis/drape-pass.ts): the player's layers laid on the ground of the
+// finished image, after the temporal reconstruction — sharp at any shading rate, never in a history —, as a map is: not lit.
+// Per output pixel: the ground's distance (the Earth's visibility, r) along the pixel's ray, hidden where the scene's depth is
+// nearer (a building, a tree, an aircraft); its point's longitude and latitude found as differences from the camera's — floats
+// keep the centimetre so (src/gis/drape-math.ts pixelGeo, the reference of this code) —; the atlas's level whose texel is the
+// pixel's footprint, sampled there. Nothing runs while no GIS layer is shown (the pass is not encoded).
+
+struct U {
+  /** the camera's right, up, forward in Earth-fixed axes (xyz) */
+  r0: vec4f,
+  r1: vec4f,
+  r2: vec4f,
+  /** tan of the half fields (x, y), the output's size */
+  proj: vec4f,
+  /** the scene depth's size, the visibility's size (0: none, the scene's depth used alone) */
+  img: vec4f,
+  /** cos λ_C, sin λ_C, cos φ_C, sin φ_C */
+  g0: vec4f,
+  /** p_C, N_C + h_C, z_c'(φ_C), metres per unit of the scene's depth */
+  g1: vec4f,
+  /** x the levels, y 1 for a linear (HDR) output, z the far fade's start [m], w its end [m] */
+  misc: vec4f,
+  /** each level: the camera's texture coordinates, the scale of Δλ / −Δψ, 1 when it holds something */
+  lv: array<vec4f, 9>,
+}
+
+@group(0) @binding(0) var<uniform> u: U;
+@group(0) @binding(1) var<storage, read> depth: array<f32>;
+@group(0) @binding(2) var vis: texture_2d<f32>;
+@group(0) @binding(3) var atlas: texture_2d_array<f32>;
+@group(0) @binding(4) var samp: sampler;
+
+struct FullOut {
+  @builtin(position) pos: vec4f,
+}
+
+@vertex fn vs(@builtin(vertex_index) i: u32) -> FullOut {
+  let p = vec2f(f32((i << 1u) & 2u), f32(i & 2u));
+  var o: FullOut;
+  o.pos = vec4f(p * 2.0 - 1.0, 0.0, 1.0);
+  return o;
+}
+
+fn toLinear(c: vec3f) -> vec3f {
+  return select(c / 12.92, pow((c + 0.055) / 1.055, vec3f(2.4)), c > vec3f(0.04045));
+}
+
+@fragment fn fs(i: FullOut) -> @location(0) vec4f {
+  let f = i.pos.xy / u.proj.zw;
+  // the scene's depth [m] and the ground's (the visibility's r) under this pixel
+  let q = min(vec2u(f * u.img.xy), vec2u(u.img.xy) - 1u);
+  let scene = depth[q.y * u32(u.img.x) + q.x] * u.g1.w;
+  let hasVis = u.img.z > 0.0;
+  let vq = min(vec2i(f * max(u.img.zw, vec2f(1.0))), vec2i(max(u.img.zw, vec2f(1.0))) - 1);
+  let ground = textureLoad(vis, vq, 0).r;
+  let dist = select(scene, ground, hasVis);
+  // (a nearer surface in front of the ground: a building, a tree, a vehicle — the layer not drawn on it)
+  let covered = hasVis && scene > 0.0 && scene < ground - max(0.5, 0.003 * ground);
+  // the ray, its ground point's offset from the camera (Earth-fixed axes)
+  let ndc = vec2f(f.x * 2.0 - 1.0, 1.0 - f.y * 2.0);
+  let dir = normalize(vec3f(ndc.x * u.proj.x, ndc.y * u.proj.y, 1.0));
+  let d = (u.r0.xyz * dir.x + u.r1.xyz * dir.y + u.r2.xyz * dir.z) * max(dist, 0.0);
+  // Δλ, Δφ, Δψ from the camera's (drape-math.ts pixelGeo)
+  let cl = u.g0.x;
+  let sl = u.g0.y;
+  let cp = u.g0.z;
+  let sp = u.g0.w;
+  let pC = u.g1.x;
+  let a = d.x * cl + d.y * sl;
+  let b = d.y * cl - d.x * sl;
+  let c = d.z;
+  let dLon = atan2(b, pC + a);
+  let r = sqrt((pC + a) * (pC + a) + b * b);
+  let dp = (2.0 * pC * a + a * a + b * b) / (r + pC);
+  let A0 = u.g1.y + cp * dp + sp * c;
+  let B0 = -sp * dp + cp * c;
+  var dLat = atan2(B0, A0);
+  for (var k = 0; k < 2; k++) {
+    let dzc = u.g1.z * dLat;
+    dLat = atan2(B0 - cp * dzc, A0 - sp * dzc);
+  }
+  let phiC = asin(sp);
+  let s1 = sin(phiC + dLat);
+  let num = 2.0 * cos(phiC + 0.5 * dLat) * sin(0.5 * dLat);
+  let x = clamp(num / max(1.0 - s1 * sp, 1e-6), -0.999999, 0.999999);
+  let dPsi = 0.5 * log((1.0 + x) / (1.0 - x));
+  // the level whose texel is this pixel's footprint (from the finest's coordinates' derivatives — all pixels reach here)
+  let uv0 = vec2f(u.lv[0].x + dLon * u.lv[0].z, u.lv[0].y - dPsi * u.lv[0].z);
+  let texels = max(length(dpdx(uv0)), length(dpdy(uv0))) * 1024.0;
+  let levels = i32(u.misc.x);
+  let want = clamp(i32(ceil(log2(max(texels, 1e-6)) - 0.25)), 0, max(levels - 1, 0));
+  if (dist <= 0.0 || covered || levels == 0) {
+    discard;
+  }
+  var col = vec4f(0.0);
+  var found = false;
+  for (var k = want; k < levels; k++) {
+    let L = u.lv[k];
+    if (L.w <= 0.0) {
+      continue;
+    }
+    let uv = vec2f(L.x + dLon * L.z, L.y - dPsi * L.z);
+    if (all(uv > vec2f(0.004)) && all(uv < vec2f(0.996))) {
+      col = textureSampleLevel(atlas, samp, uv, k, 0.0);
+      found = true;
+      break;
+    }
+  }
+  if (!found || col.a <= 0.002) {
+    discard;
+  }
+  // (faded out far off: the coarsest levels' last kilometres; the atlas premultiplied — its edges filtered without a dark fringe)
+  let fade = 1.0 - smoothstep(u.misc.z, u.misc.w, dist);
+  let straight = col.rgb / col.a;
+  let rgb = select(straight, toLinear(straight), u.misc.y > 0.5);
+  return vec4f(rgb * col.a * fade, col.a * fade);
+}

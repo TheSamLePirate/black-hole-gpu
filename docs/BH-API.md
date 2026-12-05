@@ -1345,7 +1345,7 @@ The GIS viewer ([PLAN-GIS-VIEWER-AAA](PLAN-GIS-VIEWER-AAA.md), lot G1, 5 Dec 202
 
 | Member | Returns | What |
 |---|---|---|
-| `state()` | `{ sources, visible, selected, open, rev, marks }` | the project told shortly: each source (`kind`, `state` `reading`/`ready`/`error`, `error`, `access` `direct`/`proxy`, `notes` — what is not drawn —, its layer count), the layers shown (image or vector), the selection (name, props, description, `at`), whether the panel is open, the revision, the 3D marks drawn |
+| `state()` | `{ sources, visible, selected, open, rev, marks, drape }` | the project told shortly: each source (`kind`, `state` `reading`/`ready`/`error`, `error`, `access` `direct`/`proxy`, `notes` — what is not drawn —, its layer count), the layers shown (image or vector), the selection (name, props, description, `at`), whether the panel is open, the revision, the 3D marks drawn; `drape` (G2) — the ground drape: `shown`, its `levels` (their zooms, finest first), pictures `made` / `partial` (a tile still coming) / `lastMs`, `tiles` `{ loaded, failed }`, `uploads`, frames `drawn` |
 | `open(on = true)` | `string \| null` | opens (or with `false` closes) the panel; a reason when refused (a craft out: « stow it first (K) ») |
 | `add(url)` | Promise<`{ id, kind, title, state, error, access, notes }`> | a source added by its URL (a GetCapabilities or a service endpoint, a WMTS, an XYZ template with `{z}/{x}/{y}`, a KML); asked directly, through `/gis-proxy` when CORS or `http://` forbids it. A service exception sent with HTTP 200 is an error |
 | `addKml(name, text)` | Promise<same> | a KML document added as if its file had been chosen (KMZ: lot G4) |

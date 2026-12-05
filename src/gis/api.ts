@@ -9,7 +9,11 @@ export interface GisPanelLike {
   hide(): void;
 }
 
-export function gisApi(g: GisService, panel: GisPanelLike, o: { why(): string | null; marks(): number }) {
+export function gisApi(
+  g: GisService,
+  panel: GisPanelLike,
+  o: { why(): string | null; marks(): number; drape?: () => Record<string, unknown> | null },
+) {
   const layerRow = (id: string) => {
     const l = g.layers.get(id)!;
     return {
@@ -28,7 +32,7 @@ export function gisApi(g: GisService, panel: GisPanelLike, o: { why(): string | 
   };
   return {
     /** the project told shortly: sources (state, access, notes), what is shown, the selection */
-    state: () => ({ ...g.summary(), open: panel.isOpen, rev: g.rev, marks: o.marks() }),
+    state: () => ({ ...g.summary(), open: panel.isOpen, rev: g.rev, marks: o.marks(), drape: o.drape?.() ?? null }),
     /** the explorer opened (why not, or null) or closed */
     open(on = true): string | null {
       if (!on) {
