@@ -511,3 +511,49 @@ describe("a model's remote files kept with the project (G4-3D: offline after a r
     }
   });
 });
+
+describe("a model made off the page's thread (G4-3D, 8th lot: model-work.ts)", () => {
+  test("its vertices made without the ground, then its foot put down: the same as made with it; put again on another ground", async () => {
+    const { shipVertsCore, footOnGround } = await import("../src/gis/model-mesh");
+    const m = await readGltf(glbBox(4, 3, 2, [0, 0, 0], { materials: [{ doubleSided: true }] }));
+    const pose = { heading: 30, tilt: 0, roll: 0, scale: [1, 1, 1] as [number, number, number] };
+    const slope = (e: number, n: number) => 0.3 * e - 0.1 * n;
+    const whole = shipVerts(m, pose, undefined, undefined, slope);
+    const core = shipVertsCore(m, pose);
+    expect(core.foot.length).toBeGreaterThan(0);
+    footOnGround(core, slope);
+    expect(Array.from(core.verts)).toEqual(Array.from(whole.verts));
+    expect(Array.from(core.idx)).toEqual(Array.from(whole.idx));
+    // (another ground, then the first again: the foot from its heights as made — never lowered twice)
+    footOnGround(core, () => -5);
+    expect(Array.from(core.verts)).not.toEqual(Array.from(whole.verts));
+    footOnGround(core, slope);
+    expect(Array.from(core.verts)).toEqual(Array.from(whole.verts));
+    // (negative witness: only the foot's band moves — a box's top stays where it was made)
+    const top = Math.max(...Array.from({ length: core.verts.length / 10 }, (_, i) => core.verts[i * 10 + 1]!));
+    expect(top).toBeCloseTo(3, 5);
+  });
+
+  test("the thread's work and the worker's message: the same mesh; arrays alone in their buffers to hand over", async () => {
+    const { inlineWork, meshTransfer, vertsInline } = await import("../src/gis/model-work");
+    const w = inlineWork();
+    const bytes = glbBox(4, 3, 2, [0, 0, 0]);
+    const a = await w.parse(bytes),
+      b = await readGltf(bytes);
+    expect(Array.from(a.pos)).toEqual(Array.from(b.pos));
+    expect(w.stats.inline).toBe(1);
+    // (a view into a bigger buffer — a GLB's — copied out, not the whole buffer carried)
+    const big = new Float32Array(100);
+    a.pos = big.subarray(10, 10 + a.pos.length);
+    a.pos.set(b.pos);
+    const bufs = meshTransfer(a);
+    expect(a.pos.buffer).not.toBe(big.buffer);
+    expect(a.pos.byteLength).toBe(a.pos.buffer.byteLength);
+    expect(bufs).toContain(a.pos.buffer as ArrayBuffer);
+    // (the outline: the box's four corners turned by its heading)
+    const core = vertsInline(b, { pose: { heading: 0, tilt: 0, roll: 0, scale: [1, 1, 1] }, means: [], layers: [] });
+    expect(core.outline!.length).toBe(8);
+    const es = Array.from(core.outline!).filter((_, i) => i % 2 === 0);
+    expect(Math.max(...es) - Math.min(...es)).toBeCloseTo(4, 3);
+  });
+});

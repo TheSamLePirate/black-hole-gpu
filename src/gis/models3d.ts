@@ -7,12 +7,10 @@
 // (its bytes by the source's access, or from its KMZ), its pictures' mean colours with it; a failure is noted on its source.
 
 import type { Vec3 } from "../math/vec3";
-import { convexHull } from "../system/building-masks";
 import { geodeticToCart, WGS84_A, WGS84_F } from "../system/ellipsoid";
-import { readCollada } from "./collada";
-import { isGlb, readGltf } from "./gltf";
 import type { GisMesh, ModelPose } from "./mesh";
-import { extrudedVerts, FOOT_SKIRT_M, shipVerts } from "./model-mesh";
+import { extrudedVerts, FOOT_SKIRT_M, footOnGround, type ShipVertsCore } from "./model-mesh";
+import { inlineWork, type ModelWork } from "./model-work";
 import type { GisFeature } from "./model";
 import type { GisService } from "./service";
 
@@ -64,6 +62,9 @@ interface ModelSource {
   mesh: GisMesh;
   layers: (number | null)[];
   means: (number[] | null)[];
+  /** its vertices as made (off the thread — model-work.ts), its foot not yet on the ground: put again on a finer ground, nothing
+   *  else made again */
+  core?: ShipVertsCore;
 }
 
 /** ready: made on the ground of revision `stamp` at `at` [ms]; an object standing on the ground (an extrusion, a model on or
@@ -181,6 +182,8 @@ export class GisModels {
     private g: GisService,
     private meshes: ModelMeshes,
     private G: ModelGround,
+    /** where a model's file is read and its vertices made (G4-3D, 8th lot: a worker in the game; the thread in the tests) */
+    private work: ModelWork = inlineWork(),
   ) {}
 
   /** Reads a model's mesh: its bytes, its format by its content (GLB, glTF's JSON, COLLADA's XML). */
@@ -191,12 +194,20 @@ export class GisModels {
     const bytes = await this.g.resourceBytes(m.href, sourceId);
     if (!bytes) throw new Error("its file could not be read (offline and not kept, or refused)");
     if (bytes.length > 64 * 2 ** 20) throw new Error("over 64 MB");
-    // (a relative path in the model: beside it, in its KMZ or on its server)
-    const resolve = (p: string) => this.g.resolveBeside(m.href, p);
-    if (isGlb(bytes)) return readGltf(bytes, { resolve });
-    const text = new TextDecoder().decode(bytes);
-    if (text.trimStart().startsWith("{")) return readGltf(text, { resolve });
-    return readCollada(text, { resolve });
+    // (read off the thread — model-work.ts —; a relative path in the model: beside it, in its KMZ or on its server)
+    const mesh = await this.work.parse(bytes);
+    for (const im of mesh.images) if (im.ref) im.ref = this.g.resolveBeside(m.href, im.ref);
+    return mesh;
+  }
+
+  /** the models' worker's use (`state().models.work`) */
+  get workStats() {
+    return this.work.stats;
+  }
+  /** (a measuring lever) made in their worker or on the thread — `__bh.gis.modelsWorker` */
+  modelsWorker(on?: boolean): boolean {
+    if (on !== undefined) this.work.on = on;
+    return this.work.on !== false;
   }
 
   /** Reads a model and its pictures (into the pass's array; a mean colour where none is left). */
@@ -271,27 +282,20 @@ export class GisModels {
         const ground = standing
           ? (e: number, n: number) => this.G.ground(a.lat + n / WGS84_A / D, a.lon + e / (WGS84_A * k) / D) - a.h
           : undefined;
-        ({ verts, idx } = shipVerts(
-          mesh,
-          model.pose,
-          (i) => means[i] ?? null,
-          (_i, k) => layers[k] ?? null,
-          ground,
-        ));
         r = Math.hypot(...mesh.max.map((v, i) => v - mesh.min[i]!)) * Math.max(...model.pose.scale);
-        // (its outline on the ground: the hull of its vertices seen from above — the craft's layout: x west, z north —, on a
-        // quarter-metre grid; its anchor's east, north as places)
-        const seen = new Set<number>();
-        const pts: [number, number][] = [];
-        for (let i = 0; i < verts.length; i += 10) {
-          const e = -verts[i]!,
-            n = verts[i + 2]!;
-          const q = Math.round(e * 4) * 1e6 + Math.round(n * 4);
-          if (seen.has(q)) continue;
-          seen.add(q);
-          pts.push([e, n]);
-        }
-        rings = [convexHull(pts).map(([e, n]) => [a.lon + e / (WGS84_A * k) / D, a.lat + n / WGS84_A / D] as [number, number])];
+        // (its vertices made once — off the thread: model-work.ts —, its foot put on this ground each time — footOnGround —; the pass
+        // handed a copy: its levels of detail made from it in their worker)
+        src.core ??= await this.work.verts(mesh, { pose: model.pose, means, layers });
+        const core = src.core;
+        if (ground) footOnGround(core, ground);
+        verts = core.verts.slice();
+        idx = core.idx;
+        // (its outline on the ground: the hull of its vertices seen from above — the made one's, east and north —; its anchor's
+        // east, north as places)
+        const o = core.outline ?? new Float32Array();
+        const hull: [number, number][] = [];
+        for (let i = 0; i + 1 < o.length; i += 2) hull.push([o[i]!, o[i + 1]!]);
+        rings = [hull.map(([e, n]) => [a.lon + e / (WGS84_A * k) / D, a.lat + n / WGS84_A / D] as [number, number])];
       } else {
         ({ verts, idx, r, h } = this.extruded(f));
         const g = f.geom!;

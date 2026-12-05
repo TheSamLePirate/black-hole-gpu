@@ -21,6 +21,8 @@ export function gisApi(
     drape?: () => Record<string, unknown> | null;
     models?: () => Record<string, unknown> | null;
     camera?: () => { p0: number[]; right: number[]; up: number[]; fwd: number[] } | null;
+    /** (a measuring lever) the models made in their worker (true) or on the page's thread */
+    modelsWorker?: (on?: boolean) => boolean;
   },
 ) {
   const layerRow = (id: string) => {
@@ -93,6 +95,9 @@ export function gisApi(
     goto: (id: string) => g.goto(id),
     /** the view's camera in the Earth's axes: its place [m] and its right, up, forward — null away from the Earth */
     camera: () => o.camera?.() ?? null,
+    /** (a measuring lever — G4-3D, 8th lot) a model's file read and its vertices made in their worker (true, the game's) or on the
+     *  page's thread (false); no argument: as it is */
+    modelsWorker: (on?: boolean) => o.modelsWorker?.(on) ?? false,
     /** the free camera at a place looking at another (each with its height over the ground [m]): why not, or null */
     look: (from: { lat: number; lon: number; agl: number }, aim: { lat: number; lon: number; agl: number }) => g.look(from, aim),
     /** the features shown near a place (a click), nearest first */

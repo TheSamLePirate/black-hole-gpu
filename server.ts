@@ -177,6 +177,11 @@ const server = Bun.serve({
       if (!r.success) return new Response(r.logs.join("\n"), { status: 500 });
       return new Response(await r.outputs[0]!.text(), { headers: { "content-type": "text/javascript" } });
     },
+    "/gis-model-worker.js": async () => {
+      const r = await Bun.build({ entrypoints: ["./src/gis/model-worker.ts"], target: "browser", minify: !dev });
+      if (!r.success) return new Response(r.logs.join("\n"), { status: 500 });
+      return new Response(await r.outputs[0]!.text(), { headers: { "content-type": "text/javascript" } });
+    },
     "/lux-cog-worker.js": async () => {
       const r = await Bun.build({ entrypoints: ["./src/system/lux-cog-worker.ts"], target: "browser", minify: !dev });
       if (!r.success) return new Response(r.logs.join("\n"), { status: 500 });
@@ -296,6 +301,7 @@ const server = Bun.serve({
         "wgsl-specialise-worker.js",
         "tile-decode-worker.js",
         "lux-cog-worker.js",
+        "gis-model-worker.js",
         "tree-asset-worker.js",
         "terrain-mesh-worker.js",
         "scenery-worker.js",

@@ -49,6 +49,7 @@ import type { Framing as GisFraming } from "./gis/frame";
 import { GisPanel } from "./ui/gis-panel";
 import { DrapeAtlas } from "./gis/drape-atlas";
 import { GisModels } from "./gis/models3d";
+import { workerWork } from "./gis/model-work";
 import { setBuildingMasks } from "./system/building-masks";
 import { drapeGeo } from "./gis/drape-math";
 import type { GisDrapePass } from "./gis/drape-pass";
@@ -7536,6 +7537,8 @@ async function main() {
       ground: (lat, lon) => groundRelief("earth", bodyFixedOf("earth", lat, lon, 0)),
       geoid: (lat, lon) => (geoidMap() ? geoidN((lat * Math.PI) / 180, (lon * Math.PI) / 180) : null),
     },
+    // (a model's file read and its vertices made off the page's thread — G4-3D, 8th lot)
+    workerWork(),
   );
   gis.on((e) => {
     if (e === "changed") gisModels.prune();
@@ -7592,8 +7595,11 @@ async function main() {
       overgroundCutWrites: renderer.earthTiles.overgroundCutWrites,
       // (a model's or picture's remote file read from the project's store for want of its server — offline after a restart)
       resourcesKept: gis.resourcesKept,
+      // (the models' worker: jobs done there, on the thread for want of it — G4-3D, 8th lot)
+      work: { ...gisModels.workStats },
     }),
     camera: () => gisCamera(camera.viewController()),
+    modelsWorker: (on) => gisModels.modelsWorker(on),
   });
   // the GIS drape (gis/drape-*.ts, PLAN-GIS-VIEWER-AAA G2): the shown layers composed round the camera, laid on the ground of the
   // finished image by the renderer's pass — each frame, the camera's Earth-fixed place and axes; nothing while none is shown

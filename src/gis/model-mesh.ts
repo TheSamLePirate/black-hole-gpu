@@ -58,8 +58,41 @@ export function shipVerts(
   layer: (image: number, material: number) => number | null = () => null,
   ground?: (east: number, north: number) => number,
 ): { verts: Float32Array; idx: Uint32Array } {
+  const core = shipVertsCore(m, pose, mean, layer);
+  if (ground) footOnGround(core, ground);
+  return { verts: core.verts, idx: core.idx };
+}
+
+/** A model's vertices in the craft's layout without its ground (shipVerts' part a worker makes — gis/model-worker.ts): `foot` the
+ *  vertices of its foot's band (a model standing on its origin: its lowest within FOOT_BAND_M of its lowest, that one within
+ *  FOOT_NEAR_M of 0), `footY` their heights as made — footOnGround lowers them to the ground, as often as the ground changes. */
+export interface ShipVertsCore {
+  verts: Float32Array;
+  idx: Uint32Array;
+  foot: Uint32Array;
+  footY: Float32Array;
+  /** its outline seen from above: the convex hull of its vertices (east, north [m] pairs, anticlockwise) — model-work.ts vertsInline */
+  outline?: Float32Array;
+}
+
+/** The foot's vertices of a model made (shipVertsCore) put down to the ground at their own place, FOOT_SKIRT_M under it — never
+ *  raised; again from their heights as made each time (a finer ground: no other vertex touched, nothing made again). In place. */
+export function footOnGround(c: ShipVertsCore, ground: (east: number, north: number) => number) {
+  for (let k = 0; k < c.foot.length; k++) {
+    const o = c.foot[k]! * SHIP_FLOATS;
+    // (the layout: x west, y up, z north)
+    c.verts[o + 1] = Math.min(c.footY[k]!, ground(-c.verts[o]!, c.verts[o + 2]!) - FOOT_SKIRT_M);
+  }
+}
+
+export function shipVertsCore(
+  m: GisMesh,
+  pose: ModelPose,
+  mean: (image: number) => readonly number[] | null = () => null,
+  layer: (image: number, material: number) => number | null = () => null,
+): ShipVertsCore {
   const n = m.pos.length / 3;
-  // (the posed positions; the foot's lowered)
+  // (the posed positions; the foot's band marked)
   const posed = new Float64Array(n * 3);
   let low = Infinity;
   for (let v = 0; v < n; v++) {
@@ -67,10 +100,8 @@ export function shipVerts(
     posed.set(p, v * 3);
     low = Math.min(low, p[2]);
   }
-  if (ground && Math.abs(low) <= FOOT_NEAR_M)
-    for (let v = 0; v < n; v++)
-      if (posed[v * 3 + 2]! <= low + FOOT_BAND_M)
-        posed[v * 3 + 2] = Math.min(posed[v * 3 + 2]!, ground(posed[v * 3]!, posed[v * 3 + 1]!) - FOOT_SKIRT_M);
+  const band = new Uint8Array(n);
+  if (Math.abs(low) <= FOOT_NEAR_M) for (let v = 0; v < n; v++) if (posed[v * 3 + 2]! <= low + FOOT_BAND_M) band[v] = 1;
   const verts = new Float32Array(n * SHIP_FLOATS);
   const linOf = m.materials.map((mt) => {
     const c = mt.image !== undefined ? mean(mt.image) : null;
@@ -138,10 +169,20 @@ export function shipVerts(
       idx[k + 1] = idx[k + 2]!;
       idx[k + 2] = b;
     }
+  // (each vertex made: the model's vertex it copies — the foot's band by it)
+  const srcOf = (i: number) => (i < n ? i : extra[2 * (i - n)]!);
+  const withFoot = (verts: Float32Array, idx: Uint32Array, src: (i: number) => number): ShipVertsCore => {
+    const foot: number[] = [];
+    const count = verts.length / SHIP_FLOATS;
+    for (let i = 0; i < count; i++) if (band[src(i)]) foot.push(i);
+    const footY = new Float32Array(foot.length);
+    foot.forEach((i, k) => (footY[k] = verts[i * SHIP_FLOATS + 1]!));
+    return { verts, idx, foot: Uint32Array.from(foot), footY };
+  };
   // two-sided materials: their triangles again, reversed, on copies of their vertices with the normals turned — but for their
   // closed pieces (whose backs are never seen: a beam, a box — the Eiffel Tower's lattice, 99 % of its edges paired)
   const two = m.groups.filter((g) => m.materials[g.material]?.twoSided);
-  if (!two.length) return { verts: out, idx };
+  if (!two.length) return withFoot(out, idx, srcOf);
   const back = new Map<number, number>();
   const backIdx: number[] = [];
   let count = out.length / SHIP_FLOATS;
@@ -159,14 +200,17 @@ export function shipVerts(
   }
   const all = new Float32Array(count * SHIP_FLOATS);
   all.set(out);
+  const backOf = new Uint32Array(count);
+  const made = out.length / SHIP_FLOATS;
   for (const [v, c] of back) {
     all.set(out.subarray(v * SHIP_FLOATS, (v + 1) * SHIP_FLOATS), c * SHIP_FLOATS);
     for (let j = 3; j < 6; j++) all[c * SHIP_FLOATS + j] = -all[c * SHIP_FLOATS + j]!;
+    backOf[c] = v;
   }
   const allIdx = new Uint32Array(idx.length + backIdx.length);
   allIdx.set(idx);
   allIdx.set(backIdx, idx.length);
-  return { verts: all, idx: allIdx };
+  return withFoot(all, allIdx, (i) => srcOf(i < made ? i : backOf[i]!));
 }
 
 /**

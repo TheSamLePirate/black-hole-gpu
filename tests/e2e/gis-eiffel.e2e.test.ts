@@ -13,7 +13,7 @@ import { readPng } from "./lib/png";
 // Steps: 1 boot · 2 Paris without it · 3 the example · 4 its place from above (its shadow on the ground) · 5 a click · 6 the
 // framing (its shadow on itself) · 7 its layer hidden · 8 its cost · 9 errors.
 // Shots in remote-results/gis-eiffel/. Each failed check is collected (the test goes on) and said at the end.
-// One IGN-heavy e2e at a time across the two Macs (Paris's tiles). Duration: 255 s on kerr-mini (5 Dec 2026, run 20261205-203935).
+// One IGN-heavy e2e at a time across the two Macs (Paris's tiles). Duration: 302 s on kerr-mini (5 Dec 2026, run 20261205-210018).
 // Done when: the nine steps said.
 afterAll(stopServer);
 
@@ -60,6 +60,7 @@ test.skipIf(!E2E)(
       "6 · le cadrage",
       "7 · la couche masquée",
       "8 · son coût",
+      "8b · le fil principal à son chargement",
       "9 · erreurs",
     ]);
     await app.js(`(() => { window.__gisToScreen = (lat, lon, h) => {
@@ -441,6 +442,57 @@ test.skipIf(!E2E)(
       await Bun.write(`${OUT}/cost.json`, JSON.stringify(runs, null, 1));
       await app.js("(__bh.freeze(false), true)");
       await app.stepDone(runs.map((r) => `${r.side} ${r.p50}`).join(" · "), true);
+
+      // ---------------------------------------------------------------- 8b
+      await app.step("8b · le fil principal à son chargement");
+      // (G4-3D, 8th lot: its file read and its vertices made in their worker — gis/model-work.ts — or on the page's thread
+      // (__bh.gis.modelsWorker false, as before): the tower taken away and shown again four times, thread, worker, worker, thread,
+      // warm — its file in the project's store —; the page's long tasks — PerformanceObserver « longtask », over 50 ms — from the ask
+      // to the tower drawn, the same masks and scene made again each time)
+      const longTasks = `(() => { window.__lt = []; window.__ltObs?.disconnect();
+        window.__ltObs = new PerformanceObserver((l) => { for (const e of l.getEntries()) window.__lt.push(Math.round(e.duration)); });
+        window.__ltObs.observe({ entryTypes: ["longtask"] }); return 1; })()`;
+      const again = async (worker: boolean) => {
+        await app.js("(__bh.freeze(false), true)");
+        await app.js(`(__bh.gis.remove(${JSON.stringify(sid)}), true)`);
+        await waitModels((m) => !!m && m.drawn === 0, "the tower gone", 10);
+        await Bun.sleep(2000);
+        await app.js(`(__bh.gis.modelsWorker(${worker}), true)`);
+        await app.js(longTasks);
+        const t = Date.now();
+        sid = (await app.js<string | null>(`__bh.gis.example("tour-eiffel")`)) ?? sid;
+        const m = await waitModels((q) => !!q && q.drawn >= 1 && q.masks >= 1, `the tower (${worker ? "worker" : "thread"})`, 40);
+        const ms = Date.now() - t;
+        await Bun.sleep(1000);
+        const lt = await app.js<number[]>("(window.__ltObs.disconnect(), window.__lt)");
+        return { worker, ms, max: Math.max(0, ...lt), sum: lt.reduce((a, b) => a + b, 0), n: lt.length, drawn: m?.drawn ?? 0 };
+      };
+      const loads: Awaited<ReturnType<typeof again>>[] = [];
+      for (const w of [false, true, true, false]) {
+        const r = await again(w);
+        loads.push(r);
+        console.log(`  ${w ? "worker" : "thread"}: ${JSON.stringify(r)}`);
+      }
+      await app.js("(__bh.gis.modelsWorker(true), true)");
+      const work = await app.js<{ worker: number; inline: number } | null>("__bh.gis.state().models?.work ?? null");
+      const avg = (w: boolean, k: "max" | "sum") => {
+        const v = loads.filter((r) => r.worker === w).map((r) => r[k]);
+        return v.reduce((a, b) => a + b, 0) / Math.max(v.length, 1);
+      };
+      console.log(
+        `  long tasks: thread max ${avg(false, "max").toFixed(0)} ms (sum ${avg(false, "sum").toFixed(0)}), worker max ${avg(true, "max").toFixed(0)} ms (sum ${avg(true, "sum").toFixed(0)}); jobs ${JSON.stringify(work)}`,
+      );
+      await Bun.write(`${OUT}/load.json`, JSON.stringify(loads, null, 1));
+      check(
+        loads.every((r) => r.drawn >= 1),
+        "the tower drawn each time",
+      );
+      check(!!work && work.worker >= 4, `its jobs done in the worker (${JSON.stringify(work)})`);
+      check(
+        avg(true, "max") < avg(false, "max"),
+        `the page's longest task shorter with the worker (${avg(true, "max").toFixed(0)} against ${avg(false, "max").toFixed(0)} ms)`,
+      );
+      await app.stepDone(`plus longue tâche : fil ${avg(false, "max").toFixed(0)} ms, worker ${avg(true, "max").toFixed(0)} ms`, true);
 
       // ---------------------------------------------------------------- 9
       await app.step("9 · erreurs");
