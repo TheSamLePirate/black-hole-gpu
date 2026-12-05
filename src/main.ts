@@ -50,7 +50,8 @@ import { GisPanel } from "./ui/gis-panel";
 import { DrapeAtlas } from "./gis/drape-atlas";
 import { GisModels } from "./gis/models3d";
 import { workerWork } from "./gis/model-work";
-import { BUILDING_SELECTED, BuildingSelection } from "./gis/buildings";
+import { BuildingJoins } from "./gis/building-join";
+import { BUILDING_SELECTED, BuildingPaint, BuildingSelection } from "./gis/buildings";
 import { bdtopoUrl } from "./system/bdtopo";
 import { setBuildingMasks } from "./system/building-masks";
 import { drapeGeo } from "./gis/drape-math";
@@ -7571,27 +7572,29 @@ async function main() {
   };
   // (G5: the game's building selected in the view — its J8 cell's record, then its BD TOPO tile read again through the Service
   // Worker for its cleabs, RNB ids and attributes; tinted amber wherever its near cell is drawn, until let go)
-  const buildingSel = new BuildingSelection(
-    {
-      cell: (x, y) => cellStore.get(x, y),
-      tile: async (x, y) => {
-        const r = await fetch(bdtopoUrl(x, y));
-        if (!r.ok) throw new Error(`BD TOPO ${x}/${y}: HTTP ${r.status}`);
-        return r.arrayBuffer();
-      },
+  const buildingDeps = {
+    cell: (x: number, y: number) => cellStore.get(x, y),
+    tile: async (x: number, y: number) => {
+      const r = await fetch(bdtopoUrl(x, y));
+      if (!r.ok) throw new Error(`BD TOPO ${x}/${y}: HTTP ${r.status}`);
+      return r.arrayBuffer();
     },
-    (p, on) =>
-      void renderer.setBuildingTint(
-        p.x,
-        p.y,
-        p.rank,
-        on ? { wall: BUILDING_SELECTED, roof: BUILDING_SELECTED, generation: p.generation } : null,
-      ),
+  };
+  // (G5, 3rd lot: the colours on the game's buildings — the selection's over the joins' —, each written once to the renderer)
+  const buildingPaint = new BuildingPaint((p, tint) => void renderer.setBuildingTint(p.x, p.y, p.rank, tint));
+  const buildingSel = new BuildingSelection(buildingDeps, (p, on) =>
+    buildingPaint.select(p, on ? { wall: BUILDING_SELECTED, roof: BUILDING_SELECTED, generation: p.generation } : null),
   );
+  // (G5, 3rd lot: a vector layer joined to the buildings — by cleabs, RNB id or place —, its buildings coloured)
+  const buildingJoins = new BuildingJoins(buildingDeps, (id) => gis.featuresOf(id), buildingPaint);
+  gis.on((e) => {
+    if (e === "changed") buildingJoins.prune((id) => gis.layers.has(id));
+  });
   const gisPanel = new GisPanel(gis, {
     openMap: (box) => atlas.open({ body: "earth", box: box ?? undefined }),
     toast: (m) => panel.toast(m),
     buildings: buildingSel,
+    joins: buildingJoins,
   });
   let gisMarkCount = 0;
   const gisHandle = gisApi(gis, gisPanel, {
@@ -7623,6 +7626,8 @@ async function main() {
     camera: () => gisCamera(camera.viewController()),
     modelsWorker: (on) => gisModels.modelsWorker(on),
     buildings: buildingSel,
+    joins: buildingJoins,
+    paint: () => buildingPaint.counts(),
     buildingAt: (fx, fy) => renderer.buildingAt(fx, fy),
     buildingTints: () => renderer.buildingTintStats(),
     buildingGrid: (nx, ny, box) => renderer.buildingGrid(nx, ny, box),

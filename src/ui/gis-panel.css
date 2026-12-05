@@ -219,3 +219,52 @@
   max-height: 220px;
   overflow: auto;
 }
+/* (G5, 3rd lot) a vector layer's join to the game's buildings */
+.gis-row button.on {
+  color: var(--k-on);
+  background: var(--k-on-bg);
+}
+.gis-join {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 6px 8px;
+  margin: 2px 0 6px;
+  border-left: 2px solid var(--k-edge);
+}
+.gis-join-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+.gis-join select {
+  background: var(--k-ctl-bg);
+  border: 1px solid var(--k-ctl-edge);
+  color: var(--k-text);
+  border-radius: 4px;
+  padding: 3px 4px;
+  max-width: 160px;
+}
+.gis-join-sum {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  align-items: center;
+}
+.gis-join-sum .gis-note {
+  flex-basis: 100%;
+  margin: 0;
+}
+.gis-legend-ramp {
+  height: 8px;
+  width: 120px;
+  border-radius: 3px;
+}
+.gis-chip {
+  font-size: 11px;
+  padding: 1px 6px;
+  border-left: 8px solid;
+  border-radius: 3px;
+  background: var(--k-ctl-bg);
+}

@@ -70,4 +70,32 @@ export default {
   Use: "Usage",
   Storeys: "Étages",
   "Source: {0} — cell {1}, rank {2}, generation {3}": "Source : {0} — cellule {1}, rang {2}, génération {3}",
+  // (G5, 3rd lot: a vector layer joined to the game's buildings)
+  joined: "joints",
+  ambiguous: "ambigus",
+  "not found": "introuvables",
+  stale: "périmés",
+  "not loaded": "non chargés",
+  "no source": "sans source",
+  "Join to the game's buildings (by cleabs, RNB id or place) and colour them":
+    "Joindre aux bâtiments du jeu (par cleabs, identifiant RNB ou position) et les colorer",
+  "Join by": "Joindre par",
+  "Auto (cleabs, else RNB, else place)": "Auto (cleabs, sinon RNB, sinon position)",
+  "RNB id": "Identifiant RNB",
+  "By its place": "Par sa position",
+  "Colour by": "Colorer selon",
+  "The layer's colour": "La couleur de la couche",
+  "Join again": "Joindre à nouveau",
+  "Join the buildings": "Joindre aux bâtiments",
+  "Joining to the buildings…": "Jointure aux bâtiments…",
+  "{0} buildings coloured of {1} features": "{0} bâtiments colorés pour {1} objets",
+  "Not joined: {0}": "Jointure impossible : {0}",
+  "Take off": "Retirer",
+  "No feature": "Aucun objet",
+  "{0} more features left out": "{0} objets de plus laissés de côté",
+  "Ambiguous features colour nothing: their building cannot be told apart.":
+    "Les objets ambigus ne colorent rien : leur bâtiment ne peut pas être distingué.",
+  "Stale: the source changed since these buildings were drawn — not coloured until made again.":
+    "Périmés : la source a changé depuis que ces bâtiments ont été dessinés — pas colorés avant d’être refaits.",
+  "Select the building": "Choisir le bâtiment",
 };

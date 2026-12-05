@@ -180,3 +180,58 @@ export class BuildingSelection {
     return c;
   }
 }
+
+/** a building's tint as the renderer takes it (near-meshes.ts BuildingTint's shape) */
+export interface PaintTint {
+  wall?: readonly [number, number, number];
+  roof?: readonly [number, number, number];
+  generation?: number;
+}
+const pickKey = (p: { x: number; y: number; rank: number }) => `${p.x}/${p.y}#${p.rank}`;
+
+/**
+ * The colours put on the game's buildings (G5, 3rd lot): the selection's over the joins', a later join's over an earlier one's — each
+ * building given the colour that wins for it, written once to the renderer (`apply`, null: its own colours back).
+ */
+export class BuildingPaint {
+  private sel: { key: string; pick: BuildingPick; tint: PaintTint } | null = null;
+  private joins = new Map<string, Map<string, { pick: BuildingPick; tint: PaintTint }>>();
+  constructor(private apply: (p: BuildingPick, tint: PaintTint | null) => void) {}
+  private winner(key: string): { pick: BuildingPick; tint: PaintTint } | null {
+    if (this.sel?.key === key) return this.sel;
+    let w: { pick: BuildingPick; tint: PaintTint } | null = null;
+    for (const m of this.joins.values()) w = m.get(key) ?? w;
+    return w;
+  }
+  private refresh(key: string, pick: BuildingPick) {
+    const w = this.winner(key);
+    this.apply(w?.pick ?? pick, w?.tint ?? null);
+  }
+  /** the selection's colour on a building (on) or taken off it */
+  select(p: BuildingPick, tint: PaintTint | null) {
+    const key = pickKey(p);
+    const was = this.sel;
+    this.sel = tint ? { key, pick: p, tint } : this.sel?.key === key ? null : this.sel;
+    if (was && was.key !== key && this.sel !== was) this.refresh(was.key, was.pick);
+    this.refresh(key, p);
+  }
+  /** a join's colours set (null: taken off): its buildings coloured, the ones it no longer colours given back what else wins */
+  setJoin(id: string, entries: readonly { pick: BuildingPick; tint: PaintTint }[] | null) {
+    const before = this.joins.get(id);
+    const next = new Map<string, { pick: BuildingPick; tint: PaintTint }>();
+    for (const e of entries ?? []) next.set(pickKey(e.pick), e);
+    // (insertion order is the order of wins: a join set again goes last — over the others)
+    this.joins.delete(id);
+    if (next.size) this.joins.set(id, next);
+    const touched = new Map<string, BuildingPick>();
+    for (const [k, e] of before ?? []) touched.set(k, e.pick);
+    for (const [k, e] of next) touched.set(k, e.pick);
+    for (const [k, p] of touched) this.refresh(k, p);
+  }
+  /** the buildings coloured now: by the selection, by the joins */
+  counts() {
+    const keys = new Set<string>();
+    for (const m of this.joins.values()) for (const k of m.keys()) keys.add(k);
+    return { selected: this.sel ? 1 : 0, joined: keys.size, joins: this.joins.size };
+  }
+}

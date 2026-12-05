@@ -7,6 +7,7 @@
 import "./gis-panel.css";
 import { fmtLatLon } from "../game/geo";
 import { t, tf } from "../i18n";
+import { type BuildingJoins, type JoinBy, type JoinState, type LayerJoin, rampAt } from "../gis/building-join";
 import type { BuildingCard, BuildingSelection } from "../gis/buildings";
 import type { GisFeature, GisLayer, GisSource } from "../gis/model";
 import { GIS_SAMPLES, sampleBytes } from "../gis/samples";
@@ -21,7 +22,21 @@ export interface GisPanelHost {
   toast(text: string): void;
   /** (G5) the game's building selected in the view: its card shown when no feature is */
   buildings?: BuildingSelection;
+  /** (G5, 3rd lot) the vector layers joined to the game's buildings */
+  joins?: BuildingJoins;
 }
+
+const JOIN_STATES: JoinState[] = ["ok", "ambiguous", "missing", "stale", "nocell", "unsourced"];
+const joinStateLabel = (s: JoinState) =>
+  ({
+    ok: t("joined"),
+    ambiguous: t("ambiguous"),
+    missing: t("not found"),
+    stale: t("stale"),
+    nocell: t("not loaded"),
+    unsourced: t("no source"),
+  })[s];
+const rgbCss = (c: readonly number[]) => `rgb(${c.map((v) => Math.round(v * 255)).join(",")})`;
 
 const KIND_LABEL: Record<string, string> = { wms: "WMS", wmts: "WMTS", xyz: "XYZ", kml: "KML", geojson: "GeoJSON", model: "3D" };
 
@@ -40,6 +55,8 @@ export class GisPanel {
     "data-testid": "gis-file",
   }) as HTMLInputElement;
   private openFolders = new Set<string>();
+  /** (G5, 3rd lot) the vector layers whose join form is open */
+  private joinForms = new Set<string>();
   private unEscape: (() => void) | null = null;
   /** a place clicked in the view and what the services said of it (GetFeatureInfo — G2), shown when no feature is selected */
   private info: { lat: number; lon: number; rows: { layer: string; text: string }[]; asking: boolean } | null = null;
@@ -99,6 +116,11 @@ export class GisPanel {
     });
     host.buildings?.listen(() => {
       if (!this.root.hidden) this.renderCard();
+    });
+    host.joins?.listen(() => {
+      if (this.root.hidden) return;
+      this.render();
+      this.renderCard();
     });
   }
 
@@ -290,7 +312,24 @@ export class GisPanel {
       if (l.queryable) row.append(el("span", "gis-tag", "i"));
     }
     if (l.box || l.features) row.append(button({ label: "⌖", title: t("Go to (frame it)"), onClick: () => this.goto(l.id) }));
+    const J = this.host.joins;
+    if (J && !l.image && l.features) {
+      const joined = J.joins.has(l.id);
+      const b = button({
+        label: "⌂",
+        title: t("Join to the game's buildings (by cleabs, RNB id or place) and colour them"),
+        testid: "gis-join-btn",
+        onClick: () => {
+          if (this.joinForms.has(l.id)) this.joinForms.delete(l.id);
+          else this.joinForms.add(l.id);
+          this.render();
+        },
+      });
+      if (joined) b.classList.add("on");
+      row.append(b);
+    }
     wrap.append(row);
+    if (J && this.joinForms.has(l.id)) wrap.append(this.joinForm(l, J, depth));
     if (l.legend && l.visible && open) {
       const img = h("img", { class: "gis-legend", alt: t("Legend"), src: l.legend, loading: "lazy", referrerpolicy: "no-referrer" });
       wrap.append(img);
@@ -312,6 +351,80 @@ export class GisPanel {
       }
     }
     return wrap;
+  }
+
+  /** (G5, 3rd lot) a vector layer's join: how (auto, cleabs, RNB id, place), coloured by which attribute; its counts and legend */
+  private joinForm(l: GisLayer, J: BuildingJoins, depth: number): HTMLElement {
+    const box = el("div", "gis-join");
+    box.dataset.testid = "gis-join";
+    box.style.marginLeft = `${depth * 12 + 18}px`;
+    const cur = J.joins.get(l.id);
+    const by = h(
+      "select",
+      { title: t("Join by"), "data-testid": "gis-join-by" },
+      ...(
+        [
+          ["auto", t("Auto (cleabs, else RNB, else place)")],
+          ["cleabs", "cleabs"],
+          ["rnb", t("RNB id")],
+          ["space", t("By its place")],
+        ] as [JoinBy, string][]
+      ).map(([v, s]) => h("option", { value: v }, s)),
+    ) as HTMLSelectElement;
+    by.value = cur?.opts.by ?? "auto";
+    const feats = this.g.featuresOf(l.id);
+    const keys = new Set<string>();
+    for (const f of feats.slice(0, 500)) for (const k of Object.keys(f.props)) keys.add(k);
+    const field = h(
+      "select",
+      { title: t("Colour by"), "data-testid": "gis-join-field" },
+      h("option", { value: "" }, t("The layer's colour")),
+      ...[...keys].sort().map((k) => h("option", { value: k }, k)),
+    ) as HTMLSelectElement;
+    field.value = cur?.opts.field ?? "";
+    const run = button({
+      label: cur ? t("Join again") : t("Join the buildings"),
+      kind: "primary",
+      testid: "gis-join-run",
+      onClick: async () => {
+        this.say(t("Joining to the buildings…"));
+        try {
+          const r = await J.join(l.id, { by: by.value as JoinBy, field: field.value || null });
+          this.say(tf("{0} buildings coloured of {1} features", r.counts.coloured, r.hits.length));
+        } catch (e) {
+          this.say(tf("Not joined: {0}", (e as Error).message), true);
+        }
+      },
+    });
+    box.append(h("div", { class: "gis-join-row" }, by, field, run));
+    if (cur) {
+      box.append(button({ label: t("Take off"), testid: "gis-join-clear", onClick: () => J.clear(l.id) }), this.joinSummary(cur));
+    }
+    return box;
+  }
+
+  private joinSummary(J: LayerJoin): HTMLElement {
+    const s = el("div", "gis-join-sum");
+    s.dataset.testid = "gis-join-sum";
+    const parts = JOIN_STATES.filter((k) => J.counts[k] > 0).map((k) => `${joinStateLabel(k)} ${J.counts[k]}`);
+    s.append(el("p", "gis-note", parts.join(" · ") || t("No feature")));
+    if (J.left) s.append(el("p", "gis-note", tf("{0} more features left out", J.left)));
+    if (J.counts.ambiguous) s.append(el("p", "gis-note", t("Ambiguous features colour nothing: their building cannot be told apart.")));
+    if (J.counts.stale)
+      s.append(el("p", "gis-note", t("Stale: the source changed since these buildings were drawn — not coloured until made again.")));
+    const L = J.legend;
+    if (L.kind === "ramp") {
+      const bar = el("div", "gis-legend-ramp");
+      bar.style.background = `linear-gradient(90deg, ${[0, 0.25, 0.5, 0.75, 1].map((x) => rgbCss(rampAt(x))).join(",")})`;
+      s.append(el("small", "", `${L.field} ${fmtN(L.min!)}`), bar, el("small", "", fmtN(L.max!)));
+    } else if (L.kind === "classes") {
+      for (const c of L.classes ?? []) {
+        const chip = el("span", "gis-chip", c.value);
+        chip.style.borderLeftColor = rgbCss(c.colour);
+        s.append(chip);
+      }
+    }
+    return s;
   }
 
   private featureRow(f: GisFeature, depth: number) {
@@ -430,10 +543,24 @@ export class GisPanel {
       for (const [k, v] of props.slice(0, 60)) tb.append(h("tr", {}, el("th", "", k), el("td", "", v)));
       this.card.append(tb);
     }
+    // (G5, 3rd lot: its join to the game's buildings — the building selected from here)
+    const hit = this.host.joins?.hitOf(f.id);
+    if (hit) {
+      const line = el("p", "gis-desc", `${t("Building")} · ${joinStateLabel(hit.state)}${hit.cleabs ? ` · ${hit.cleabs}` : ""}`);
+      line.dataset.testid = "gis-card-join";
+      this.card.append(line);
+      if (hit.state === "ok" && hit.pick && this.host.buildings) {
+        const B = this.host.buildings;
+        const p = hit.pick;
+        this.card.append(button({ label: t("Select the building"), onClick: () => (this.g.select(null), void B.select(p)) }));
+      }
+    }
     if (src) this.card.append(el("p", "gis-src-line", tf("Source: {0}", src.title)));
     if (f.geom) this.card.append(button({ label: t("Go to"), kind: "primary", testid: "gis-card-goto", onClick: () => this.goto(f.id) }));
   }
 }
+
+const fmtN = (n: number) => (Math.abs(n) >= 1000 || Number.isInteger(n) ? String(Math.round(n)) : n.toPrecision(3));
 
 function altitudeText(f: GisFeature): string {
   switch (f.alt) {

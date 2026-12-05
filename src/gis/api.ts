@@ -1,6 +1,8 @@
 // The GIS viewer's actions for the automation handle (`__bh.gis`) and TARS (ai/game-tools.ts `gis`): the service's own
 // operations (gis/service.ts), the explorer opened or closed — the same actions, states and checks as the panel's.
 
+import type { BuildingJoins, JoinBy, LayerJoin } from "./building-join";
+import { sourceKey } from "../system/building-cells";
 import type { BuildingPick, BuildingSelection } from "./buildings";
 import { GIS_SAMPLES } from "./samples";
 import type { GisService } from "./service";
@@ -26,6 +28,9 @@ export function gisApi(
     modelsWorker?: (on?: boolean) => boolean;
     /** (G5) the game's building selected, the one at a place of the view, the tints kept and drawn */
     buildings?: BuildingSelection;
+    /** (G5, 3rd lot) the layers joined to the buildings; the buildings coloured by the selection and the joins */
+    joins?: BuildingJoins;
+    paint?: () => { selected: number; joined: number; joins: number };
     buildingAt?: (fx: number, fy: number) => Promise<{ kind: string; leaf: number; building: BuildingPick | null } | null>;
     buildingTints?: () => { kept: number; drawn: number; stale: number; far: number };
     buildingGrid?: (
@@ -56,6 +61,29 @@ export function gisApi(
       error: c?.error ?? null,
     };
   };
+  const joinRow = (J: LayerJoin, hits = false) => ({
+    layer: J.layerId,
+    by: J.opts.by ?? "auto",
+    field: J.opts.field ?? null,
+    counts: J.counts,
+    left: J.left,
+    legend: J.legend,
+    ms: Math.round(J.ms),
+    ...(hits
+      ? {
+          hits: J.hits.map((h) => ({
+            feature: h.featureId,
+            by: h.by,
+            state: h.state,
+            pick: h.pick,
+            cleabs: h.cleabs,
+            candidates: h.candidates,
+            keyed: h.keyed,
+            colour: h.colour,
+          })),
+        }
+      : {}),
+  });
   const layerRow = (id: string) => {
     const l = g.layers.get(id)!;
     return {
@@ -83,6 +111,8 @@ export function gisApi(
       models: o.models?.() ?? null,
       building: buildingRow(),
       buildingTints: o.buildingTints?.() ?? null,
+      joins: o.joins ? [...o.joins.joins.values()].map((J) => joinRow(J)) : [],
+      paint: o.paint?.() ?? null,
     }),
     /** the explorer opened (why not, or null) or closed */
     open(on = true): string | null {
@@ -158,6 +188,30 @@ export function gisApi(
     building: (props = false) => {
       const r = buildingRow();
       return r && props ? { ...r, attributes: { ...(o.buildings?.card?.props ?? {}) } } : r;
+    },
+    /** (G5, 3rd lot) a vector layer joined to the game's buildings — by its features' cleabs, RNB id or place (auto: the first given),
+     *  coloured by `field`'s values (else the features' fill) —: the counts by state, the legend, each feature's join (`hits`) */
+    async joinBuildings(layerId: string, opts: { by?: JoinBy; field?: string | null } = {}) {
+      if (!o.joins) return null;
+      if (!g.layers.has(layerId)) return null;
+      return joinRow(await o.joins.join(layerId, opts), true);
+    },
+    /** (G5, 3rd lot) a layer's join taken off (its colours with it) */
+    clearJoin: (layerId: string) => (o.joins?.clear(layerId), true),
+    /** (G5, 3rd lot) the joins kept: a layer's, with each feature's (`hits`), or all of them shortly */
+    joins: (layerId?: string) => {
+      const all = o.joins ? [...o.joins.joins.values()] : [];
+      return layerId ? all.filter((J) => J.layerId === layerId).map((J) => joinRow(J, true)) : all.map((J) => joinRow(J));
+    },
+    /** (G5, 3rd lot — a test's injection) a hash collision made: the cleabs `a` given `b`'s key in the joins that follow (null: none) */
+    injectKeyCollision(a: string | null, b?: string) {
+      if (!o.joins) return false;
+      if (!a || !b) o.joins.key = null;
+      else {
+        const kb = sourceKey(b);
+        o.joins.key = (id) => (id === a ? kb : sourceKey(id));
+      }
+      return true;
     },
     /** a 3D object's extent once made: its outline on the ground (lon, lat [°]) and heights over the ellipsoid [m]; null before */
     extent: (featureId: string) => g.objects?.(featureId) ?? null,

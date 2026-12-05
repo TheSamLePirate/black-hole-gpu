@@ -8,11 +8,15 @@ import { readPng } from "./lib/png";
 // record's key against the BD TOPO tile's full cleabs: « ok »), it alone tinted (its pixels changed, its neighbour's and the rest's
 // not); a real click on the neighbour moves the selection; the camera taken 3 km away and 1 500 m up looking down at it (2nd lot: its
 // near cell evicted, the building drawn by the far layer — its far pixels named back to the same cell and rank, its far record tinted
-// alone once selected) and back (its near cell put again: the tint drawn again); let go, the image as before.
-// Steps: 1 boot · 2 Paris · 3 the two buildings · 4 the selection · 5 a click on the neighbour · 6 away and back · 7 let go · 8 errors.
+// alone once selected) and back (its near cell put again: the tint drawn again); let go, the image as before. 3rd lot: a GeoJSON layer
+// joined to the buildings — A by its cleabs, B by its RNB id, an unknown cleabs (nothing), coloured by a score (two colours apart) —;
+// a hash collision injected (A still itself, the colliding cleabs chosen nowhere); a layer by place (a point on A: A; an area over A
+// and B: ambiguous, nothing coloured); the selection over the joins; the joins taken off, the image as before.
+// Steps: 1 boot · 2 Paris · 3 the two buildings · 4 the selection · 5 a click on the neighbour · 6 away and back · 7 let go · 8 the
+// joins · 9 errors.
 // Shots in remote-results/gis-buildings/. Each failed check is collected (the test goes on) and said at the end.
 // One IGN-heavy e2e at a time across the two Macs (Paris's tiles). Duration: 122 s on kerr-mini (first lot, 5 Dec 2026, run 20261205-212139).
-// Done when: the eight steps said.
+// Done when: the nine steps said.
 afterAll(stopServer);
 
 const OUT = "remote-results/gis-buildings";
@@ -58,7 +62,8 @@ test.skipIf(!E2E)(
       "5 · un clic sur le voisin",
       "6 · loin puis retour",
       "7 · désélection",
-      "8 · erreurs",
+      "8 · jointure",
+      "9 · erreurs",
     ]);
     const look = (from: object, aim: object) => app.js<string | null>(`__bh.gis.look(${JSON.stringify(from)}, ${JSON.stringify(aim)})`);
     const ready = `(() => { const r = __bh.renderer, sc = r.earthScenery.stats(), nm = r.nearMeshes?.stats(); __bh.touch();
@@ -368,7 +373,168 @@ test.skipIf(!E2E)(
       await app.stepDone(`A ${oA.toFixed(1)}`, oA < 5);
 
       // ---------------------------------------------------------------- 8
-      await app.step("8 · erreurs");
+      await app.step("8 · jointure");
+      // (3rd lot: a GeoJSON layer naming A by its cleabs, B by its RNB id (else its cleabs) and an unknown cleabs, coloured by a score;
+      // a hash collision injected; a layer by place — a point on A, an area over A and B: ambiguous —; the selection over the join)
+      type Hit = { feature: string; by: string; state: string; pick: { x: number; y: number; rank: number } | null; keyed: number };
+      type Joined = { counts: Record<string, number>; hits: Hit[]; legend: { kind: string }; ms: number } | null;
+      const aAt = bA?.at ?? { lat: AIM.lat, lon: AIM.lon },
+        bAt = clicked?.at ?? aAt;
+      const FAKE = "BATIMENT0000000000000001";
+      const pt = (p: { lat: number; lon: number }) => ({ type: "Point", coordinates: [p.lon, p.lat] });
+      const ids = {
+        type: "FeatureCollection",
+        features: [
+          { type: "Feature", properties: { name: "A", cleabs: bA?.cleabs ?? "", score: "10" }, geometry: pt(aAt) },
+          {
+            type: "Feature",
+            properties: clicked?.rnb?.[0]
+              ? { name: "B", rnb: clicked.rnb[0], score: "90" }
+              : { name: "B", cleabs: clicked?.cleabs ?? "", score: "90" },
+            geometry: pt(bAt),
+          },
+          { type: "Feature", properties: { name: "inconnu", cleabs: FAKE, score: "50" }, geometry: pt(aAt) },
+        ],
+      };
+      const addLayer = async (name: string, doc: object) => {
+        const s = await app.js<{ id: string; state: string }>(
+          `__bh.gis.addFile(${JSON.stringify(name)}, ${JSON.stringify(JSON.stringify(doc))})`,
+        );
+        const ls = await app.js<{ id: string; features: number | null }[]>(`__bh.gis.layers(${JSON.stringify(s.id)})`);
+        const id = ls.find((l) => (l.features ?? 0) > 0)?.id ?? "";
+        // (hidden: a join reads its features shown or not — the layer's own outlines draped over the roofs would change their colour,
+        // run 20261205-222138: the area's outline over B)
+        for (const l of ls) await app.js(`__bh.gis.show(${JSON.stringify(l.id)}, false)`);
+        return id;
+      };
+      const L1 = await addLayer("g5-ids.geojson", ids);
+      check(!!L1, `the identities' layer added (${L1})`);
+      const j1 = await app.js<Joined>(`__bh.gis.joinBuildings(${JSON.stringify(L1)}, { field: "score" })`);
+      console.log(
+        `  join by ids (${j1?.ms} ms): ${JSON.stringify(j1?.counts)} · ${JSON.stringify(j1?.hits.map((h) => [h.by, h.state, h.pick?.rank ?? null, h.keyed]))}`,
+      );
+      const [hA, hB, hF] = j1?.hits ?? [];
+      check(
+        hA?.by === "cleabs" && hA.state === "ok" && same(hA.pick, A),
+        `A joined by its cleabs (${hA?.state}, ${JSON.stringify(hA?.pick)})`,
+      );
+      check(hB?.state === "ok" && same(hB.pick, Bk), `B joined by its ${hB?.by} (${hB?.state}, ${JSON.stringify(hB?.pick)})`);
+      check(hF?.state === "missing" && !hF.pick, `an unknown cleabs colours nothing (${hF?.state})`);
+      check(j1?.legend.kind === "ramp", `coloured by the score: a ramp (${j1?.legend.kind})`);
+      await waitTints((t) => t.kept === 2 && t.drawn === 2, "the two joined drawn", 10);
+      await Bun.sleep(1500);
+      await freezeShot(`${OUT}/06-jointure.png`);
+      const jA = await change(`${OUT}/00-avant.png`, `${OUT}/06-jointure.png`, ptsA),
+        jB = await change(`${OUT}/00-avant.png`, `${OUT}/06-jointure.png`, ptsB),
+        jO = await change(`${OUT}/00-avant.png`, `${OUT}/06-jointure.png`, ptsO);
+      /** the mean colour at points of a shot */
+      const meanAt = async (file: string, pts: { fx: number; fy: number }[]) => {
+        const I = readPng(new Uint8Array(await Bun.file(file).arrayBuffer()));
+        const s = [0, 0, 0];
+        for (const p of pts) {
+          const i = (Math.floor(p.fy * I.height) * I.width + Math.floor(p.fx * I.width)) * I.channels;
+          for (let c = 0; c < 3; c++) s[c]! += I.data[i + c]!;
+        }
+        return s.map((v) => v / Math.max(1, pts.length));
+      };
+      const mA = await meanAt(`${OUT}/06-jointure.png`, ptsA),
+        mB = await meanAt(`${OUT}/06-jointure.png`, ptsB);
+      const dAB = Math.hypot(mA[0]! - mB[0]!, mA[1]! - mB[1]!, mA[2]! - mB[2]!);
+      console.log(
+        `  joined: A ${jA.toFixed(1)}, B ${jB.toFixed(1)}, others ${jO.toFixed(1)}; A ${mA.map(Math.round)} vs B ${mB.map(Math.round)} (${dAB.toFixed(0)})`,
+      );
+      check(
+        jA > 20 && jB > 20 && jO < 5,
+        `A and B coloured, the rest not (A ${jA.toFixed(1)}, B ${jB.toFixed(1)}, others ${jO.toFixed(1)})`,
+      );
+      check(dAB > 30, `their scores' colours apart (${dAB.toFixed(0)})`);
+      // (the panel: a joined feature's card says its building)
+      const featA = hA?.feature ?? "";
+      await app.js(`__bh.gis.select(${JSON.stringify(featA)})`);
+      await Bun.sleep(300);
+      const cardJ = await app.js<string>(`document.querySelector('[data-testid="gis-card-join"]')?.textContent ?? ""`);
+      check(!!bA?.cleabs && cardJ.includes(bA.cleabs), `the feature's card names its building (${cardJ.slice(0, 80)})`);
+      await app.js("__bh.gis.select(null)");
+      // (a hash collision injected: the unknown cleabs given A's key — still found nowhere, A still itself)
+      await app.js(`__bh.gis.injectKeyCollision(${JSON.stringify(FAKE)}, ${JSON.stringify(bA?.cleabs ?? "")})`);
+      const j2 = await app.js<Joined>(`__bh.gis.joinBuildings(${JSON.stringify(L1)}, { field: "score" })`);
+      await app.js("__bh.gis.injectKeyCollision(null)");
+      const [kA, , kF] = j2?.hits ?? [];
+      console.log(`  collision injected: ${JSON.stringify(j2?.hits.map((h) => [h.state, h.pick?.rank ?? null, h.keyed]))}`);
+      check(kA?.state === "ok" && same(kA.pick, A), `A still joined (${kA?.state})`);
+      check(
+        kF?.state === "missing" && kF.keyed >= 1 && !kF.pick,
+        `the colliding cleabs: its key met (${kF?.keyed}), not chosen (${kF?.state})`,
+      );
+      // (a layer by place: a point on A, an area over A and B — ambiguous, colours nothing)
+      const pad = 0.00006;
+      const box = {
+        w: Math.min(aAt.lon, bAt.lon) - pad,
+        e: Math.max(aAt.lon, bAt.lon) + pad,
+        s: Math.min(aAt.lat, bAt.lat) - pad,
+        n: Math.max(aAt.lat, bAt.lat) + pad,
+      };
+      const places = {
+        type: "FeatureCollection",
+        features: [
+          { type: "Feature", properties: { name: "sur A" }, geometry: pt(aAt) },
+          {
+            type: "Feature",
+            properties: { name: "sur A et B" },
+            geometry: {
+              type: "Polygon",
+              coordinates: [
+                [
+                  [box.w, box.s],
+                  [box.e, box.s],
+                  [box.e, box.n],
+                  [box.w, box.n],
+                  [box.w, box.s],
+                ],
+              ],
+            },
+          },
+        ],
+      };
+      const L2 = await addLayer("g5-places.geojson", places);
+      const j3 = await app.js<Joined>(`__bh.gis.joinBuildings(${JSON.stringify(L2)})`);
+      const [sA, sAB] = j3?.hits ?? [];
+      console.log(`  join by place: ${JSON.stringify(j3?.hits.map((h) => [h.by, h.state, h.pick?.rank ?? null]))}`);
+      check(
+        sA?.by === "space" && sA.state === "ok" && same(sA.pick, A),
+        `a point on A: A by its place (${sA?.state}, ${JSON.stringify(sA?.pick)})`,
+      );
+      check(sAB?.state === "ambiguous" && !sAB.pick, `an area over A and B: ambiguous, nothing chosen (${sAB?.state})`);
+      await Bun.sleep(1500);
+      await freezeShot(`${OUT}/07-position.png`);
+      const pA = await change(`${OUT}/06-jointure.png`, `${OUT}/07-position.png`, ptsA),
+        pB2 = await change(`${OUT}/06-jointure.png`, `${OUT}/07-position.png`, ptsB);
+      console.log(`  the place's layer over the ids': A ${pA.toFixed(1)}, B ${pB2.toFixed(1)}`);
+      check(
+        pA > 20 && pB2 < 5,
+        `A takes the later join's colour, B (ambiguous there) keeps its own (A ${pA.toFixed(1)}, B ${pB2.toFixed(1)})`,
+      );
+      // (the selection over the joins, then let go: the join's colour back)
+      await app.js(`__bh.gis.selectBuilding(${JSON.stringify(hB?.pick ?? null)})`);
+      await waitRead();
+      await app.js("__bh.gis.selectBuilding(null)");
+      await Bun.sleep(1500);
+      await freezeShot(`${OUT}/08-apres-selection.png`);
+      const sB = await change(`${OUT}/07-position.png`, `${OUT}/08-apres-selection.png`, ptsB);
+      check(sB < 5, `B selected then let go: its join's colour back (${sB.toFixed(1)})`);
+      // (the joins taken off: the image as before)
+      await app.js(`(__bh.gis.clearJoin(${JSON.stringify(L1)}), __bh.gis.clearJoin(${JSON.stringify(L2)}), true)`);
+      const tJ = await tints();
+      check(tJ.kept === 0, `no tint kept once taken off (${JSON.stringify(tJ)})`);
+      await Bun.sleep(1500);
+      await freezeShot(`${OUT}/09-retires.png`);
+      const xA = await change(`${OUT}/00-avant.png`, `${OUT}/09-retires.png`, ptsA),
+        xB = await change(`${OUT}/00-avant.png`, `${OUT}/09-retires.png`, ptsB);
+      check(xA < 5 && xB < 5, `taken off: A and B as before (${xA.toFixed(1)}, ${xB.toFixed(1)})`);
+      await app.stepDone(`A ${jA.toFixed(0)}, B ${jB.toFixed(0)}, écart ${dAB.toFixed(0)}`, jA > 20 && jB > 20 && xA < 5);
+
+      // ---------------------------------------------------------------- 9
+      await app.step("9 · erreurs");
       check(app.cdp.errors.length === 0, `no page error (${JSON.stringify(app.cdp.errors).slice(0, 300)})`);
       await app.stepDone(`${problems.length} problème(s)`, !problems.length);
     } finally {
