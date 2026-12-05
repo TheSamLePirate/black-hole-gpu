@@ -319,7 +319,8 @@ orbite basse au-dessus de chaque lieu à chaque saut d'horloge), des plans `path
   de chaque pixel, sur l'image finale (SDR : une toile `#film-stack` au-dessus de la vue, que la capture voit ; HDR10 : le maximum
   des codes PQ). Deux modes :
   - `"on"` : toute l'image s'empile — le filet d'étoiles (×900, 37,5 s de ciel par image, les traînées continues) ;
-  - `"over"` : seuls les pixels saturés (≥ 97 % du blanc, ≥ 1 000 cd/m² en HDR) s'empilent, et la pile est posée sur l'image du
+  - `"over"` : seuls les pixels saturés (≥ 97 % du blanc ; en HDR ≥ 97 % du pic du film, `hdrPeak` × 203 cd/m² — fixé à 1 000,
+    un pic de 812 n'empilait rien : le premier final HDR10 sans analemme) s'empilent, et la pile est posée sur l'image du
     jour — l'analemme en accéléré (Sam : « fixer la vue, 24 images par seconde, une traînée qui bouge et à chaque fois l'image
     réelle de Monument Valley, avec l'ombre qui change » ; « pas besoin de rendre la vue deux fois ») : un jour par image à 15:30 UTC,
     l'exposition fixée sur la mesure du matin du solstice — le disque est alors le seul endroit saturé.

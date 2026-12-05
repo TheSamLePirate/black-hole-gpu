@@ -1844,10 +1844,10 @@ export class Director {
 
   /** (PV5, the sky's films: the analemma, the star trails) The film's multiple exposure (`__bh.film.stack`): "on" each frame from now laid
    *  on the stack — the brightest of each pixel kept — and the stack filmed; "over" only each frame's pixels at `over` of white or above
-   *  laid on it (the HDR10 frame's at `overNits` cd/m²), the stack laid on each frame filmed; "off" the view itself again (the stack
+   *  laid on it (the HDR10 frame's at `overNits` cd/m², 0: at `over` of its peak), the stack laid on each frame filmed; "off" the view itself again (the stack
    *  kept); "reset" emptied. */
   private stacking = false;
-  async stack(mode: "on" | "over" | "off" | "reset", over = 0.97, overNits = 1000) {
+  async stack(mode: "on" | "over" | "off" | "reset", over = 0.97, overNits = 0) {
     await this.page.js(`__bh.film.stack(${JSON.stringify(mode)}, ${over}, ${overNits})`);
     if (mode !== "reset") this.stacking = mode !== "off";
   }
