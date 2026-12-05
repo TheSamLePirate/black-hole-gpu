@@ -1931,7 +1931,7 @@ Paris jusqu'à `earthSettled` » chronométré par étape.
 
 <!-- pipeline-inventory:begin (bun scripts/pipeline-inventory.ts --write) -->
 
-_Généré le 2026-12-05T03:45:45Z sur `d1837bc3a` (arbre de travail). Ne pas éditer à la main : relancer l'outil._
+_Généré le 2026-12-05T04:15:41Z sur `5d2a11936` (arbre de travail). Ne pas éditer à la main : relancer l'outil._
 
 **136 sites de création de pipeline** (92 rendu, 44 calcul, dont 71 asynchrones) et 48 `createShaderModule` dans 34 fichiers ; **49 programmes WGSL** (17 fichiers .wgsl, 32 chaînes dans le TypeScript) ; **67 libellés de passes** du profileur GPU (+ 11 sites à libellé dynamique).
 

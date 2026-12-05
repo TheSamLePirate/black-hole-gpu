@@ -3,7 +3,7 @@
 Problèmes constatés, pas encore réglés. Chaque entrée : la date (UTC), ce qui est mesuré ou observé et sa source, la cause
 connue ou supposée, la piste. Une entrée réglée est barrée avec le commit qui la règle, pas effacée.
 
-## Coucher de soleil en SDR : pas de Soleil, pas de lueur autour, un ciel terne — l'écran HDR de ce Mac les montre (relevé le 5 décembre 2026, e2e `studio-free-camera` et sonde, ce Mac)
+## Coucher de soleil en SDR : pas de Soleil, pas de lueur autour, un ciel terne — l'écran HDR de ce Mac les montre (relevé le 5 décembre 2026, e2e `studio-free-camera` et sonde, ce Mac) — revu le même jour : le disque y est, la lueur non
 
 **Observé** (Golden Gate, 10 juil. 2026 03:22 UTC, le Soleil à ~2,5° à l'ouest-nord-ouest, la caméra libre au sud du pont, ciel
 « beau temps » puis sans nuages) : la vue vivante de ce Mac (sortie HDR étendue : `renderer.hdr` vrai, `matchMedia("(dynamic-range:
@@ -20,6 +20,35 @@ Soleil (le disque est-il dans l'image linéaire ?), puis la courbe SDR des haute
 contre 57,0 au terminateur de la Lune (−31 %), 113 contre 120 au Golden Gate sous « nuageux » (captures `remote-results/studio-free-camera/`,
 bandeau du haut exclu). Non vérifié : que l'écart soit tout entier celui de la courbe (l'exposition automatique du film, refaite à
 chaque image, n'est pas écartée).
+**Revu le même jour, la caméra tournée vers le Soleil** (e2e `tests/e2e/sunset-sun-rays.e2e.test.ts`, ce Mac ; le Golden Gate vu à
+3,2 km à l'est, le Soleil à 3,0° puis 0,55°, raster au maximum, sous-échantillonnage ×1, chaque pipeline compilé avant l'image ; planches
+`docs/progress/rendu-video/sunset-sun-3deg.jpg`, `sunset-sun-05deg.jpg`) — **la cause supposée est en partie fausse** :
+- **Le disque est dans l'image** : sans nuages, à 3,0°, la radiance linéaire (`renderer.sceneColor`, avant les optiques et la courbe)
+  culmine à 11 744 exactement au pixel prévu du Soleil (5 × 5 autour : 2 961) ; et l'image SDR du film le montre : un disque blanc net
+  au-dessus des collines de Marin. La sonde d'avant regardait le pont depuis le sud : le Soleil était **hors du cadre**, seule sa lueur
+  HDR débordait dedans.
+- **Ce que le SDR perd, c'est la lueur** : le même mélange de flou lumineux (`bloom` 0,1) pour l'écran et le film (`display.wgsl`) ; puis
+  `hdrMap` (HDR) rend les valeurs telles quelles jusqu'à 0,6 et au-delà du blanc SDR, quand AgX « punchy » (SDR) ramène 0,5 à ~0,28 et
+  tasse la lueur (~0,5–2) en un orange uniforme. Le disque y reste blanc ; à l'écran HDR il se noie dans une grande lueur blanche.
+- À 0,55°, le Soleil est derrière les collines de Marin (rien au pixel prévu, son reflet sur l'eau au centre) ; sous « nuageux », derrière
+  la bande de nuages à l'horizon (radiance 0,03–0,05 au pixel prévu).
+**Reste à décider avec Sam** : une lueur du Soleil en SDR (une courbe des hautes lumières, ou un flou lumineux propre au SDR) ; aucun
+code changé. Vu en passant : des étoiles dans le ciel du couchant, le Soleil à +3° (exposition 16, au plafond ?), et une route en
+zigzag orange vif sur la colline de Marin, allumée dès le couchant ; le reflet du Soleil sur l'eau dessine deux colonnes jumelles
+(planche `docs/progress/rendu-video/sunset-sun-3deg.jpg`, en bas) plutôt qu'une traînée de glitter — non cherchés.
+
+## Rayons crépusculaires : l'ombre des nuages dans l'air est là, mais aucun rayon distinct (relevé le 5 décembre 2026, e2e `sunset-sun-rays`, ce Mac)
+
+**Mesuré** (même e2e, raster au maximum, « nuageux », le temps gelé) : couper l'ombre des nuages dans l'air (`renderer.tune = {
+TUNE_GSKIP: 8192 }`, trace.wgsl N3, variante compilée avant l'image) change l'image de 19,7 % (|ΔL| moyen sur une grille 160 × 90 de la
+radiance linéaire) le Soleil à 3,0°, de 11,6 % à 0,55° — contre 0,4–0,9 % et 2,0–3,5 % entre deux images du même état (A/A). **Observé**
+(planches, carte des écarts) : l'effet est une **ombre large** — la lueur de l'air autour du Soleil et la bande de l'horizon assombries
+sous la couche de nuages —, pas des faisceaux clairs et sombres. Un premier passage (raster et traceur, avant l'attente des compilations)
+donnait le même ordre (raster 33,8 % / 17,9 %, traceur 93 % / 30 %), non retenu : des images ont pu être prises pendant une compilation.
+**Cause supposée, non vérifiée** : la marche de l'air sur un rayon de dizaines de km prend trop peu d'échantillons pour séparer des
+faisceaux de quelques centaines de mètres (la carte d'ombre : ±40 km, ~210 m le texel, `cloud-shadow.ts`) ; ou ces nuages, en couche
+continue vers le Soleil, n'en laissent pas. **Piste** : la même vue avec `TUNE_AIR_N` plus grand, puis un ciel aux nuages épars, le
+Soleil derrière un trou.
 
 ## ~~Un film du Studio sur la Lune : chaque image tenue 30 s par une tuile de la Terre en échec~~ — réglé le 5 décembre 2026 (lot RV12, `earth-tiles.ts` `standIns`)
 

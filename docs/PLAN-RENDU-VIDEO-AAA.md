@@ -558,6 +558,26 @@ publication et 2 ms de départs par image, quand une image de film en coûte plu
   le Soleil ni sa lueur au couchant — le chemin SDR du film, `PROBLEMES-A-REGLER` « Coucher de soleil en SDR » ; le bâtiment qui brille
   en vert près du pont est le défaut connu « Bâtiments émissifs ».
 
+**Suite, le même jour : le couchant face au Soleil, le Soleil et les rayons** (Sam : « un vrai coucher de soleil, vers le Soleil, du
+pont de SF », raster au maximum, nuageux puis beau temps ; « pour la Terre, uniquement le raster ; pour les nuages, le
+sous-échantillonnage à ×1 »). Réglage : `earthPipeline` raster, `earthRasterScale` 1, ombrage `every`, `realtimeSubsampling` 1,
+`quality` ultra, `detailReach` veryFar, décor high et ses ombres, nuages volumétriques, réfraction.
+
+- **Le film** (`FREE_ONLY=sunset`, `FREE_SKIES`) : la caméra sur la ligne du Soleil, qui passe par le milieu du pont. Elle s'approche de
+  3,7 à 2,6 km et descend de 75 à 45 m. Le temps est accéléré ×40 pendant ●, le Soleil passe de ≈ 3° à l'horizon le 10 juil. 2026
+  vers 03:15 UTC. Planches `docs/progress/rendu-video/free-golden-gate-sun-cloudy.jpg` et `free-golden-gate-sun-fair.jpg`.
+  Sous « nuageux » : 400 images, 175 ms par image (médiane), p95 296 ms, 81 images tenues, aucune incomplète. Par beau temps :
+  393 images, 172 ms (médiane), p95 308 ms, aucune incomplète. Les deux films sont entiers et décodés, e2e 1/1 pour chacun.
+  La vue vivante tient ≈ 9 images/s à ce réglage.
+- **e2e `sunset-sun-rays`** (le diagnostic). La caméra est tournée vers le Soleil à 3° et à 0,55°, sous trois ciels : nuageux, nuageux
+  sans l'ombre des nuages dans l'air (`TUNE_GSKIP` 8192), beau temps. Chaque capture attend la fin des compilations
+  (`frameCompleteness`). Planches `sunset-sun-3deg.jpg` et `sunset-sun-05deg.jpg`.
+  - **Le Soleil est là** : 11 744 au pixel prévu dans l'image linéaire, par beau temps à 3°. Le film SDR le montre en disque blanc.
+  - **Le SDR perd la lueur** : AgX punchy contre le `hdrMap` de la vue HDR (`PROBLEMES-A-REGLER`, « Coucher de soleil en SDR »).
+  - **Les rayons crépusculaires agissent sans se voir** : 19,7 % de l'image change à 3° (A/A 0,4–0,9 %), mais en ombre large, sans
+    faisceau.
+- À décider avec Sam : une lueur du SDR, puis des rayons distincts (plus d'échantillons dans la marche de l'air, des nuages épars).
+
 ## 4. Les risques
 
 | Risque | Ce qu'on sait | Réponse |
