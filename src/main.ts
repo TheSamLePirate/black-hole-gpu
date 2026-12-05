@@ -50,6 +50,8 @@ import { GisPanel } from "./ui/gis-panel";
 import { DrapeAtlas } from "./gis/drape-atlas";
 import { GisModels } from "./gis/models3d";
 import { workerWork } from "./gis/model-work";
+import { BUILDING_SELECTED, BuildingSelection } from "./gis/buildings";
+import { bdtopoUrl } from "./system/bdtopo";
 import { setBuildingMasks } from "./system/building-masks";
 import { drapeGeo } from "./gis/drape-math";
 import type { GisDrapePass } from "./gis/drape-pass";
@@ -117,7 +119,7 @@ import { NetVoice } from "./ui/netvoice";
 import type { JetInputs } from "./f35/pose";
 import { installPwa } from "./pwa";
 import { createZones } from "./pwa-zones";
-import { zoneCellsIO } from "./system/cell-workers";
+import { cellStore, zoneCellsIO } from "./system/cell-workers";
 import { PauseMenu } from "./ui/pause";
 import type { PauseContext } from "./ui/pausemenu";
 import { OfflineTab } from "./ui/settings/offline";
@@ -7567,9 +7569,29 @@ async function main() {
     gisMask(E ? gisModels.masks : []);
     return out;
   };
+  // (G5: the game's building selected in the view — its J8 cell's record, then its BD TOPO tile read again through the Service
+  // Worker for its cleabs, RNB ids and attributes; tinted amber wherever its near cell is drawn, until let go)
+  const buildingSel = new BuildingSelection(
+    {
+      cell: (x, y) => cellStore.get(x, y),
+      tile: async (x, y) => {
+        const r = await fetch(bdtopoUrl(x, y));
+        if (!r.ok) throw new Error(`BD TOPO ${x}/${y}: HTTP ${r.status}`);
+        return r.arrayBuffer();
+      },
+    },
+    (p, on) =>
+      void renderer.setBuildingTint(
+        p.x,
+        p.y,
+        p.rank,
+        on ? { wall: BUILDING_SELECTED, roof: BUILDING_SELECTED, generation: p.generation } : null,
+      ),
+  );
   const gisPanel = new GisPanel(gis, {
     openMap: (box) => atlas.open({ body: "earth", box: box ?? undefined }),
     toast: (m) => panel.toast(m),
+    buildings: buildingSel,
   });
   let gisMarkCount = 0;
   const gisHandle = gisApi(gis, gisPanel, {
@@ -7600,6 +7622,10 @@ async function main() {
     }),
     camera: () => gisCamera(camera.viewController()),
     modelsWorker: (on) => gisModels.modelsWorker(on),
+    buildings: buildingSel,
+    buildingAt: (fx, fy) => renderer.buildingAt(fx, fy),
+    buildingTints: () => renderer.buildingTintStats(),
+    buildingGrid: (nx, ny) => renderer.buildingGrid(nx, ny),
   });
   // the GIS drape (gis/drape-*.ts, PLAN-GIS-VIEWER-AAA G2): the shown layers composed round the camera, laid on the ground of the
   // finished image by the renderer's pass — each frame, the camera's Earth-fixed place and axes; nothing while none is shown
@@ -7712,9 +7738,19 @@ async function main() {
     const s = await renderer.surfaceAt(fx, fy);
     const obj = s?.craft != null ? GisModels.featureOfInstance(renderer.ship.instanceKey(s.craft)) : null;
     if (obj && gis.features.has(obj)) {
+      void buildingSel.select(null);
       gis.select(obj);
       return;
     }
+    // (G5: a game building — a near mesh cell's — named by its leaf: selected, its card read from its source)
+    const b = s ? renderer.buildingOf(s) : null;
+    if (b) {
+      gis.select(null);
+      gisPanel.showInfo(null);
+      void buildingSel.select(b);
+      return;
+    }
+    void buildingSel.select(null);
     const at = await gisGroundAt(fx, fy);
     if (!at) return;
     const { lat, lon, dist } = at;

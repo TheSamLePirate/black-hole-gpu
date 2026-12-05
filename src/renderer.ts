@@ -268,12 +268,12 @@ import { EarthScenery } from "./system/scenery";
 import { DETAIL_REACH, localPoint, SCENERY_STORAGE_LIMIT, type SceneryExclusion, sceneryFrame } from "./system/scenery-data";
 import { BuildingFar, FAR_BUDGET_BYTES } from "./system/building-far";
 import { StreetFar } from "./system/street-far";
-import { NEAR_REGION_BYTES, NearMeshes } from "./system/near-meshes";
+import { type BuildingTint, NEAR_REGION_BYTES, NearMeshes } from "./system/near-meshes";
 import { setNearBuildingsContact } from "./system/scenery-contact";
 import type { EyeState } from "./system/building-layer";
 import { cellPool, forestPool, meshPool, onStreetCell, streetPool } from "./system/cell-workers";
 import { CELL_CACHE, cellCacheUrl } from "./system/cell-pool";
-import { cellOf } from "./system/building-cells";
+import { cellKey, cellOf } from "./system/building-cells";
 import { roadsAbout } from "./system/street-level";
 import { forestWants } from "./system/forest-assembly";
 import { LANDSCAPES, LANDSCAPE_CLEARING_M } from "./system/landscapes";
@@ -12496,6 +12496,73 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
       generation,
     };
   }
+  /** (PLAN-GIS-VIEWER-AAA G5) the buildings' tints by J8 cell key, then rank (near-meshes.ts BuildingTint) */
+  readonly buildingTints = new Map<string, Map<number, BuildingTint>>();
+  /**
+   * (G5) The game's building at a place of the view (fractions of its width, height): its J8 cell, its rank, the cell's generation and
+   * source — the near mesh cells' buildings (within MESH_NEAR_M); `{ kind }` alone: a pixel of another kind, or a building without its
+   * source's identity (the near scene's own, a far one — later lots); null: no pass to read.
+   */
+  async buildingAt(
+    xFrac: number,
+    yFrac: number,
+  ): Promise<{
+    kind: string;
+    leaf: number;
+    building: { x: number; y: number; rank: number; generation: number; source: number; leafAt: number } | null;
+  } | null> {
+    const s = await this.surfaceAt(xFrac, yFrac);
+    return s ? { kind: s.kind, leaf: s.kind === "building" ? s.object : 0, building: this.buildingOf(s) } : null;
+  }
+  /**
+   * (G5 — a measure) The game's buildings on a grid of the view (nx × ny points at the cells' centres): each point's building (its J8
+   * cell and rank) or null — the visibility target read once, not a read a point.
+   */
+  async buildingGrid(nx: number, ny: number): Promise<({ fx: number; fy: number; x: number; y: number; rank: number } | null)[]> {
+    const tex = this.terrainRaster?.distanceTexture();
+    if (!tex) return [];
+    const row = Math.ceil((tex.width * 16) / 256) * 256;
+    const buf = this.device.createBuffer({ size: row * tex.height, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ });
+    const enc = this.device.createCommandEncoder();
+    enc.copyTextureToBuffer({ texture: tex }, { buffer: buf, bytesPerRow: row }, [tex.width, tex.height]);
+    this.device.queue.submit([enc.finish()]);
+    await buf.mapAsync(GPUMapMode.READ);
+    const f = new Float32Array(buf.getMappedRange().slice(0));
+    buf.unmap();
+    buf.destroy();
+    const out: ({ fx: number; fy: number; x: number; y: number; rank: number } | null)[] = [];
+    for (let j = 0; j < ny; j++)
+      for (let i = 0; i < nx; i++) {
+        const fx = (i + 0.5) / nx,
+          fy = (j + 0.5) / ny;
+        const px = Math.min(tex.width - 1, Math.floor(fx * tex.width)),
+          py = Math.min(tex.height - 1, Math.floor(fy * tex.height));
+        const o = (py * row) / 4 + px * 4;
+        const b = this.buildingOf(decodeSurface(f.subarray(o, o + 4), 0));
+        out.push(b ? { fx, fy, x: b.x, y: b.y, rank: b.rank } : null);
+      }
+    return out;
+  }
+  /** (G5) the game's building a surface names (surfaceAt's answer), as buildingAt's */
+  buildingOf(s: { kind: string; object: number }) {
+    const leaf = s.kind === "building" ? s.object : 0;
+    return leaf > 0 ? (this.nearMeshes?.buildingOfLeaf(leaf, this.earthScenery.geomOffset) ?? null) : null;
+  }
+  /** (G5) a building's tint set (null: taken off) — kept, drawn whenever its near cell is resident; whether it is drawn now */
+  setBuildingTint(x: number, y: number, rank: number, tint: BuildingTint | null): boolean {
+    if (this.nearMeshes) return this.nearMeshes.setTint(x, y, rank, tint);
+    const key = cellKey(x, y);
+    const m = this.buildingTints.get(key) ?? new Map<number, BuildingTint>();
+    if (tint) m.set(rank, tint);
+    else m.delete(rank);
+    if (m.size) this.buildingTints.set(key, m);
+    else this.buildingTints.delete(key);
+    return false;
+  }
+  /** (G5) the tints kept, drawn now, left for another generation */
+  buildingTintStats() {
+    return this.nearMeshes?.tintStats() ?? { kept: [...this.buildingTints.values()].reduce((s, m) => s + m.size, 0), drawn: 0, stale: 0 };
+  }
   async rasterColumn(
     xFrac = 0.5,
   ): Promise<{ width: number; height: number; rows: { d: number; step: number; m?: number; age?: number }[] } | null> {
@@ -13211,6 +13278,8 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
         if (this.nearCellsWant) {
           if (!this.nearMeshes) {
             this.nearMeshes = new NearMeshes(this.sceneryRaster, meshPool);
+            // (G5: the buildings' tints — a selection, a join — the renderer's: they outlive the near cells' manager)
+            this.nearMeshes.tints = this.buildingTints;
             this.nearMeshes.groundAt = (lat, lon) => groundBare("earth", bodyFixedOf("earth", lat, lon, 0));
             // (lot 2b: the scenery buffer's region — their records, read by the tracer as the scene's own)
             this.nearMeshes.region = () => this.earthScenery.region();

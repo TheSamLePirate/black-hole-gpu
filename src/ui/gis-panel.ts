@@ -7,6 +7,7 @@
 import "./gis-panel.css";
 import { fmtLatLon } from "../game/geo";
 import { t, tf } from "../i18n";
+import type { BuildingCard, BuildingSelection } from "../gis/buildings";
 import type { GisFeature, GisLayer, GisSource } from "../gis/model";
 import { GIS_SAMPLES, sampleBytes } from "../gis/samples";
 import type { GisService } from "../gis/service";
@@ -18,6 +19,8 @@ export interface GisPanelHost {
   openMap(box: { w: number; s: number; e: number; n: number } | null): void;
   /** a message on the screen (a toast) */
   toast(text: string): void;
+  /** (G5) the game's building selected in the view: its card shown when no feature is */
+  buildings?: BuildingSelection;
 }
 
 const KIND_LABEL: Record<string, string> = { wms: "WMS", wmts: "WMTS", xyz: "XYZ", kml: "KML", geojson: "GeoJSON", model: "3D" };
@@ -93,6 +96,9 @@ export class GisPanel {
       if (this.root.hidden || e === "image") return;
       if (e === "selected") this.renderCard();
       this.render();
+    });
+    host.buildings?.listen(() => {
+      if (!this.root.hidden) this.renderCard();
     });
   }
 
@@ -347,10 +353,60 @@ export class GisPanel {
     for (const r of I.rows) this.card.append(el("p", "gis-src-line", r.layer), el("pre", "gis-info-text", r.text));
   }
 
+  /** (G5) the game's building selected: its source's identity (cleabs, RNB), what the source says of it, its record */
+  private renderBuilding(c: BuildingCard | null) {
+    const B = this.host.buildings!;
+    this.card.hidden = false;
+    this.card.dataset.testid = "gis-building";
+    const title = c?.props.nature ?? c?.record?.usage ?? t("Building");
+    this.card.append(
+      h(
+        "header",
+        { class: "gis-card-head" },
+        el("h3", "", title),
+        button({ icon: "close", title: t("Deselect"), onClick: () => void B.select(null) }),
+      ),
+    );
+    if (!c) {
+      this.card.append(el("p", "gis-desc", t("Reading its source…")));
+      return;
+    }
+    const state: Record<string, string> = {
+      ok: "",
+      moved: t("The source changed since this building was drawn: its attributes are the source's now."),
+      ambiguous: t("Its key is shared by several buildings of the source (a collision): none chosen."),
+      missing: t("The source has no building with this identity any more (or could not be read)."),
+      unsourced: t("No source attributes kept for this building (its cell's source keeps none, or the cell is not prepared)."),
+    };
+    if (state[c.state]) this.card.append(el("p", "gis-desc", state[c.state]!));
+    if (c.stale && c.state === "ok") this.card.append(el("p", "gis-desc", t("The drawn building is older than its source.")));
+    const rows: [string, string][] = [];
+    if (c.cleabs) rows.push(["cleabs", c.cleabs]);
+    if (c.rnb.length) rows.push(["RNB", c.rnb.join(", ")]);
+    for (const [k, v] of Object.entries(c.props)) if (k !== "cleabs" && k !== "identifiants_rnb") rows.push([k, v]);
+    if (!c.cleabs && c.record) {
+      rows.push([t("Height"), `${c.record.eave.toFixed(1)} m`], [t("Use"), c.record.usage], [t("Storeys"), String(c.record.storeys)]);
+    }
+    if (rows.length) {
+      const tb = el("table", "gis-props");
+      for (const [k, v] of rows.slice(0, 60)) tb.append(h("tr", {}, el("th", "", k), el("td", "", v)));
+      this.card.append(tb);
+    }
+    this.card.append(
+      el(
+        "p",
+        "gis-src-line",
+        tf("Source: {0} — cell {1}, rank {2}, generation {3}", c.source, `${c.pick.x}/${c.pick.y}`, c.pick.rank, c.cellGeneration),
+      ),
+    );
+  }
+
   private renderCard() {
     const f = this.g.selected ? this.g.features.get(this.g.selected) : null;
     this.card.replaceChildren();
     this.card.hidden = !f;
+    const B = this.host.buildings;
+    if (!f && B?.pick) return this.renderBuilding(B.card);
     if (!f && this.info) return this.renderInfo();
     if (!f) return;
     this.card.dataset.testid = "gis-card";

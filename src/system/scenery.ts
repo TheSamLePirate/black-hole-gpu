@@ -441,6 +441,8 @@ export class EarthScenery {
         this.forestAt = new Float32Array(r.buffer, 0, 16)[8] ?? 0;
         // (its BVH's nodes — the header's first float —: the raster's box culling dispatched over them, SceneryRaster.encodeCull)
         this.nodeCount = new Float32Array(r.buffer, 0, 16)[0] ?? 0;
+        // (G5: its geometries' first vec4 — a pixel's leaf counted from it, scenery-raster.ts: the near cells' named back from it)
+        this.geomOffset = new Float32Array(r.buffer, 0, 16)[1] ?? 0;
         // (PLAN-J8 J8-0 (c): a building's leaf — the envelope bench's material —, the first node's whose primitive is a building's)
         this.buildingLeaf = -1;
         {
@@ -685,6 +687,8 @@ export class EarthScenery {
   private cellRoadsApplied = false;
   /** a building's leaf in the drawn scene (−1: none) — the envelope bench's material (PLAN-J8 J8-0 (c)) */
   buildingLeaf = -1;
+  /** (PLAN-GIS-VIEWER-AAA G5) the uploaded scene's geometries' first vec4 (its header's second float): a pixel's leaf is counted from it */
+  geomOffset = 0;
   get forestCells() {
     return this.data?.forestCells ?? 0;
   }

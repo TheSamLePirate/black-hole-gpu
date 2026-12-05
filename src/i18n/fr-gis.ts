@@ -55,4 +55,19 @@ export default {
   "Nothing here in the shown layers.": "Rien ici dans les couches affichées.",
   "The GIS viewer shows the Earth's layers: go to the Earth first":
     "Le visualiseur SIG montre les couches de la Terre : allez d’abord sur Terre",
+  // (G5: the game's buildings)
+  Building: "Bâtiment",
+  "Reading its source…": "Lecture de sa source…",
+  "The source changed since this building was drawn: its attributes are the source's now.":
+    "La source a changé depuis que ce bâtiment a été dessiné : ses attributs sont ceux de la source actuelle.",
+  "Its key is shared by several buildings of the source (a collision): none chosen.":
+    "Sa clé est partagée par plusieurs bâtiments de la source (collision) : aucun n’est choisi.",
+  "The source has no building with this identity any more (or could not be read).":
+    "La source n’a plus de bâtiment de cet identifiant (ou n’a pas pu être lue).",
+  "No source attributes kept for this building (its cell's source keeps none, or the cell is not prepared).":
+    "Aucun attribut source conservé pour ce bâtiment (la source de sa cellule n’en garde pas, ou la cellule n’est pas préparée).",
+  "The drawn building is older than its source.": "Le bâtiment dessiné est plus ancien que sa source.",
+  Use: "Usage",
+  Storeys: "Étages",
+  "Source: {0} — cell {1}, rank {2}, generation {3}": "Source : {0} — cellule {1}, rang {2}, génération {3}",
 };

@@ -213,6 +213,59 @@ export function nearCellRecords(buf: ArrayBuffer, grounds: ArrayLike<number>): F
   return rec;
 }
 
+/** (PLAN-GIS-VIEWER-AAA G5) a building's tint: its walls' and its roof's colours replaced (linear rgb 0…1; one alone: the other kept),
+ *  for the J8 cell's generation it was chosen on (another generation: not drawn — its rank may name another building) */
+export interface BuildingTint {
+  wall?: readonly [number, number, number];
+  roof?: readonly [number, number, number];
+  generation?: number;
+}
+
+/** (G5) each building's records in its cell: the first [vec4, from the records' start], their vec4s, its leaves */
+export function buildingSpans(buf: ArrayBuffer, rec: Float32Array): { firsts: Uint32Array; spans: Uint32Array; leaves: Uint16Array } {
+  const h = readMeshHeader(buf)!;
+  const firsts = new Uint32Array(h.buildings),
+    spans = new Uint32Array(h.buildings),
+    leaves = new Uint16Array(h.buildings);
+  for (let r = 0; r < h.buildings; r++) {
+    const b = readMeshBuilding(buf, r);
+    let o = b.firstRecord;
+    for (let l = 0; l < b.records && o < h.records; l++) {
+      const count = Math.round(rec[4 * o + 2]!);
+      const np = (Math.floor(rec[4 * (o + 2) + 3]!) >> 14) & 15;
+      o += 4 + count + np;
+    }
+    firsts[r] = b.firstRecord;
+    spans[r] = o - b.firstRecord;
+    leaves[r] = b.records;
+  }
+  return { firsts, spans, leaves };
+}
+
+/**
+ * (G5) A building's tinted vec4s: each leaf's walls' colour (its third vec4: rgb, the packed word kept) and roof's (after its edges:
+ * rgb, the eave kept) from `rec` with the tint's — [vec4 from the records' start, its four floats].
+ */
+export function tintedVec4s(rec: Float32Array, first: number, leaves: number, tint: BuildingTint): [number, Float32Array][] {
+  const out: [number, Float32Array][] = [];
+  let o = first;
+  for (let l = 0; l < leaves && 4 * o < rec.length; l++) {
+    const count = Math.round(rec[4 * o + 2]!);
+    const np = (Math.floor(rec[4 * (o + 2) + 3]!) >> 14) & 15;
+    for (const [at, c] of [
+      [o + 2, tint.wall],
+      [o + 3 + count, tint.roof],
+    ] as const) {
+      if (!c) continue;
+      const v = rec.slice(4 * at, 4 * at + 4);
+      v.set(c.slice(0, 3));
+      out.push([at, v]);
+    }
+    o += 4 + count + np;
+  }
+  return out;
+}
+
 /** A pool of equal blocks: a cell's in whole blocks, the lowest free first. */
 class BlockPool {
   private free: number[];
@@ -340,6 +393,12 @@ interface Resident {
   mirror?: { at: number; n: number; ball: [number, number, number, number] };
   /** its buildings left out under an imported object (building-masks.ts) */
   masked?: number;
+  /** (G5) its J8 cell's generation and source (mesh-cells.ts header), its records as put (heights on the relief, untinted), each
+   *  building's records (buildingSpans) — a leaf named back to its building, a tint written and taken off */
+  generation?: number;
+  source?: number;
+  recs?: Float32Array;
+  spans?: ReturnType<typeof buildingSpans>;
 }
 
 /** each building's box in its cell's frame (min east, min north, max east, max north; NaN: no vertex) — its ground's samples */
@@ -678,6 +737,10 @@ export class NearMeshes {
       triangles: h.triangles,
       contact: cellContact(c.buf, records, masked),
       masked: masked ? masked.reduce((s, v) => s + v, 0) : 0,
+      generation: h.generation,
+      source: h.source,
+      recs: records,
+      spans: buildingSpans(c.buf, records),
     };
     this.writeFrame(r);
     this.raster.nearUpload(vert, arrays.pos, tri, arrays.tris, slot);
@@ -710,6 +773,8 @@ export class NearMeshes {
       }
     }
     this.residents.set(key, r);
+    // (G5: its tinted buildings — a selection, a join — drawn so again: a tint outlives the cell's eviction)
+    for (const [rank, t] of this.tints.get(key) ?? []) this.writeTint(r, rank, t);
     this.writeMirrorList();
     this.counts.put++;
     this.counts.buildings += h.buildings;
@@ -800,6 +865,91 @@ export class NearMeshes {
         support = Math.max(support, k.support);
       }
     return { blocked, support };
+  }
+
+  /**
+   * (PLAN-GIS-VIEWER-AAA G5) The building a pixel's leaf names (SurfaceAt's `object` for kind "building": the record's offset from the
+   * scene's geomOffset + 1 — scenery-raster.ts nearCellVs): its cell, its rank there, its J8 cell's generation and source; null — the
+   * near scene's own buildings (no source identity), a leaf of no resident cell.
+   */
+  buildingOfLeaf(
+    leaf: number,
+    geomOffset: number,
+  ): { x: number; y: number; rank: number; generation: number; source: number; leafAt: number } | null {
+    const L = this.layout;
+    if (!L || leaf <= 0) return null;
+    const t = leaf - 1 + geomOffset - (L.base + L.records);
+    if (t < 0) return null;
+    const block = Math.floor(t / NEAR_REC_BLOCK);
+    for (const r of this.residents.values()) {
+      const i = r.rec.indexOf(block);
+      if (i < 0 || !r.spans) continue;
+      const o = i * NEAR_REC_BLOCK + (t % NEAR_REC_BLOCK);
+      const { firsts, spans } = r.spans;
+      for (let k = 0; k < firsts.length; k++)
+        if (o >= firsts[k]! && o < firsts[k]! + spans[k]!)
+          return { x: r.x, y: r.y, rank: k, generation: r.generation ?? 0, source: r.source ?? 0, leafAt: o };
+      return null;
+    }
+    return null;
+  }
+  /** (G5) the tints by cell key, then rank: kept while the cell comes and goes */
+  tints: Map<string, Map<number, BuildingTint>> = new Map();
+  /** (G5) a building's tint set (null: taken off) — drawn now if its cell is resident, else when it is put; whether it is drawn now */
+  setTint(x: number, y: number, rank: number, tint: BuildingTint | null): boolean {
+    const key = cellKey(x, y);
+    let m = this.tints.get(key);
+    if (tint) {
+      if (!m) this.tints.set(key, (m = new Map()));
+      m.set(rank, tint);
+    } else if (m) {
+      m.delete(rank);
+      if (!m.size) this.tints.delete(key);
+    }
+    const r = this.residents.get(key);
+    if (!r) return false;
+    return this.writeTint(r, rank, tint ?? {});
+  }
+  /** (G5) every tint taken off */
+  clearTints() {
+    for (const [key, m] of [...this.tints]) {
+      const [, x, y] = key.split("/").map(Number) as [number, number, number];
+      for (const rank of [...m.keys()]) this.setTint(x, y, rank, null);
+    }
+  }
+  /** (G5) the tints kept, and those drawn now (their cell resident, of the tint's generation) */
+  tintStats() {
+    let kept = 0,
+      drawn = 0,
+      stale = 0;
+    for (const [key, m] of this.tints) {
+      const r = this.residents.get(key);
+      for (const t of m.values()) {
+        kept++;
+        if (!r) continue;
+        if (t.generation !== undefined && t.generation !== r.generation) stale++;
+        else drawn++;
+      }
+    }
+    return { kept, drawn, stale };
+  }
+  /** a building's records written with its tint (none: as put) — false: not drawn (no records, another generation) */
+  private writeTint(r: Resident, rank: number, t: BuildingTint): boolean {
+    const L = this.layout;
+    if (!L || !this.writeRegion || !r.recs || !r.spans || !r.rec.length || rank >= r.spans.firsts.length) return false;
+    const stale = t.generation !== undefined && t.generation !== r.generation;
+    const first = r.spans.firsts[rank]!,
+      span = r.spans.spans[rank]!;
+    // (its records as put, then its tinted vec4s over them)
+    const v = r.recs.slice(4 * first, 4 * (first + span));
+    if (!stale) for (const [at, c] of tintedVec4s(r.recs, first, r.spans.leaves[rank]!, t)) v.set(c, 4 * (at - first));
+    for (let o = first; o < first + span; ) {
+      const b = Math.floor(o / NEAR_REC_BLOCK);
+      const end = Math.min(first + span, (b + 1) * NEAR_REC_BLOCK);
+      this.writeRegion(L.records + r.rec[b]! * NEAR_REC_BLOCK + (o % NEAR_REC_BLOCK), v.subarray(4 * (o - first), 4 * (end - first)));
+      o = end;
+    }
+    return !stale && !!(t.wall || t.roof);
   }
 
   /** what is resident: cells, the pools' free blocks; the cells wanted, those missing */

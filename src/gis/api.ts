@@ -1,6 +1,7 @@
 // The GIS viewer's actions for the automation handle (`__bh.gis`) and TARS (ai/game-tools.ts `gis`): the service's own
 // operations (gis/service.ts), the explorer opened or closed — the same actions, states and checks as the panel's.
 
+import type { BuildingPick, BuildingSelection } from "./buildings";
 import { GIS_SAMPLES } from "./samples";
 import type { GisService } from "./service";
 
@@ -23,8 +24,33 @@ export function gisApi(
     camera?: () => { p0: number[]; right: number[]; up: number[]; fwd: number[] } | null;
     /** (a measuring lever) the models made in their worker (true) or on the page's thread */
     modelsWorker?: (on?: boolean) => boolean;
+    /** (G5) the game's building selected, the one at a place of the view, the tints kept and drawn */
+    buildings?: BuildingSelection;
+    buildingAt?: (fx: number, fy: number) => Promise<{ kind: string; leaf: number; building: BuildingPick | null } | null>;
+    buildingTints?: () => { kept: number; drawn: number; stale: number };
+    buildingGrid?: (nx: number, ny: number) => Promise<({ fx: number; fy: number; x: number; y: number; rank: number } | null)[]>;
   },
 ) {
+  const buildingRow = () => {
+    const B = o.buildings;
+    if (!B?.pick) return null;
+    const c = B.card;
+    return {
+      pick: { ...B.pick },
+      read: !!c,
+      state: c?.state ?? null,
+      source: c?.source ?? null,
+      cleabs: c?.cleabs ?? null,
+      rnb: c?.rnb ?? [],
+      stale: c?.stale ?? null,
+      key: c?.key ?? null,
+      keyed: c?.keyed ?? [],
+      cellGeneration: c?.cellGeneration ?? null,
+      tileGeneration: c?.tileGeneration ?? null,
+      props: c ? Object.keys(c.props).length : 0,
+      error: c?.error ?? null,
+    };
+  };
   const layerRow = (id: string) => {
     const l = g.layers.get(id)!;
     return {
@@ -50,6 +76,8 @@ export function gisApi(
       marks: o.marks(),
       drape: o.drape?.() ?? null,
       models: o.models?.() ?? null,
+      building: buildingRow(),
+      buildingTints: o.buildingTints?.() ?? null,
     }),
     /** the explorer opened (why not, or null) or closed */
     open(on = true): string | null {
@@ -110,6 +138,21 @@ export function gisApi(
     examples: () => GIS_SAMPLES.map((s) => ({ id: s.id, title: s.title, credit: s.credit })),
     /** one example added as a file (kept, offline) and looked at, as the panel's « Examples »: its source's id, null unknown */
     example: (id: string) => panel.addExample?.(id) ?? Promise.resolve(null),
+    /** (G5) the game's building at a place of the view (fractions of its width, height): the pixel's kind, its leaf, its J8 cell and
+     *  rank (null: not a near mesh cell's building) */
+    buildingAt: (fx: number, fy: number) => o.buildingAt?.(fx, fy) ?? Promise.resolve(null),
+    /** (G5 — a measure) the game's buildings on a grid of nx × ny points of the view (row by row): each one's cell and rank, or null */
+    buildingGrid: (nx = 32, ny = 18) => o.buildingGrid?.(nx, ny) ?? Promise.resolve([]),
+    /** (G5) a game building selected (as a click on it: tinted, its card read from its source — the card's state once read), or let go */
+    async selectBuilding(pick: BuildingPick | null) {
+      await o.buildings?.select(pick);
+      return buildingRow();
+    },
+    /** (G5) the building selected: its pick, its card's state, cleabs, RNB ids; its attributes with `props` */
+    building: (props = false) => {
+      const r = buildingRow();
+      return r && props ? { ...r, attributes: { ...(o.buildings?.card?.props ?? {}) } } : r;
+    },
     /** a 3D object's extent once made: its outline on the ground (lon, lat [°]) and heights over the ellipsoid [m]; null before */
     extent: (featureId: string) => g.objects?.(featureId) ?? null,
   };
