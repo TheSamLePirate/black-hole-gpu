@@ -8,7 +8,7 @@
 
 import { earcut } from "../system/earcut";
 import { SKIRT_M } from "../system/mesh-cells";
-import { type GisMesh, type ModelPose, posePoint } from "./mesh";
+import { type GisMaterial, type GisMesh, type ModelPose, posePoint } from "./mesh";
 
 /** the layout's floats a vertex (ship.ts STRIDE) */
 export const SHIP_FLOATS = 10;
@@ -25,6 +25,19 @@ const PICTURE_LAYERS = 64;
 /** A picture's material: its layer and its addressing along u, v. */
 export function pictureMaterial(layer: number, wrap: readonly number[] = [0, 0]): number {
   return PICTURE_MATERIAL + layer + PICTURE_LAYERS * (3 * (wrap[0] ?? 0) + (wrap[1] ?? 0));
+}
+/**
+ * (G4-3D, transparency) A material's alpha word — the vertices' ambient occlusion float of a flat colour or a picture (ship.wgsl
+ * gisKeep, the AO itself clamped to 1 there): 1 opaque; 2 + c masked (glTF MASK: its picture's alpha kept from c — the cut-off over
+ * the base colour's alpha, the two compared as glTF does, alpha × factor ≥ cut-off —, c < 1); 4 + a faded (glTF BLEND, COLLADA
+ * transparency: its picture's alpha times a, the base colour's — kept by a dither the scene's history averages). A blended material
+ * wholly opaque (no picture, alpha 1): 1.
+ */
+export function alphaWord(mt: GisMaterial, picture: boolean): number {
+  const a = Math.min(1, Math.max(0, mt.colour[3] ?? 1));
+  if (mt.cutoff !== undefined) return 2 + Math.min(0.999, Math.max(0, mt.cutoff) / Math.max(a, 1e-3));
+  if (mt.blend && (picture || a < 0.999)) return 4 + a;
+  return 1;
 }
 /** an object's walls go this far under the ground at their place [m] — the buildings' skirt (mesh-cells.ts): the relief drawn
  *  differs from the game's by a metre or so (measured −0.5…+1.3 m about a model at the Plan de l'Aiguille, kerr-mini, 5 Dec) */
@@ -109,6 +122,7 @@ export function shipVertsCore(
   });
   const uvOf = linOf.map((c) => flatUv(c));
   const layerOf = m.materials.map((mt, k) => (mt.image !== undefined ? layer(mt.image, k) : null));
+  const wordOf = m.materials.map((mt, k) => alphaWord(mt, layerOf[k] !== null));
   // (a mirroring scale: the normals' axes signed as the positions', the winding turned)
   const sg = pose.scale.map((s) => (s < 0 ? -1 : 1)) as [number, number, number];
   const mirror = sg[0] * sg[1] * sg[2] < 0;
@@ -154,7 +168,8 @@ export function shipVertsCore(
         q[2],
         q[1],
         L !== null ? pictureMaterial(L, m.materials[material]?.wrap) : vc ? VERTEX_COLOUR_MATERIAL : FLAT_MATERIAL,
-        vc ? vc[2]! : 1,
+        // (a vertex colour's blue; else the material's alpha word — vertex-coloured materials drawn opaque)
+        vc ? vc[2]! : (wordOf[material] ?? 1),
         uv[0]!,
         uv[1]!,
       ],

@@ -252,8 +252,10 @@ export class GisModels {
     for (const m of missing) this.g.noteOn(sourceId, `models: picture ${m} missing (drawn in its material's colour)`);
     if (this.meshes.picture && flatImages.size > missing.size)
       this.g.noteOn(sourceId, "models: pictures over the pass's 64 drawn flat (their mean colour)");
-    if (mesh.materials.some((mt) => mt.blend || mt.cutoff !== undefined))
-      this.g.noteOn(sourceId, "models: transparent and cut-out materials drawn opaque");
+    // (cut-out and transparent materials: cut, or faded by a dither the scene's history averages — model-mesh.ts alphaWord —; with
+    // vertex colours, opaque)
+    if (mesh.col && mesh.materials.some((mt, k) => (mt.blend || mt.cutoff !== undefined) && layers[k] === null))
+      this.g.noteOn(sourceId, "models: transparent vertex-coloured materials drawn opaque");
     for (const n of mesh.notes) this.g.noteOn(sourceId, `models: ${n}`);
     return { mesh, layers, means };
   }

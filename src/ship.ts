@@ -506,6 +506,9 @@ interface Mesh {
   /** its levels of detail, coarser and coarser (ship-lod.ts — the traffic's meshes): each its triangles over the same vertices, its
    *  error [m]; made off the page's thread once the mesh is in */
   lods?: { mesh: Mesh; error: number }[];
+  /** (G4-3D, transparency) a GIS object holding a cut or faded material (its vertices' alpha word — gis/model-mesh.ts alphaWord): its
+   *  depth pre-pass, shadow and motion drawn by the cut pipelines (cutPipes), once compiled — opaque until then */
+  cut?: boolean;
 }
 
 interface ShipTargetRes {
@@ -589,7 +592,7 @@ interface ShipTargetRes {
  *  7th lot). Throws when the shader no longer has those lines (a change there must change this too). */
 export function shipWithoutGisPictures(src: string): string {
   const decl = /^@group\(0\) @binding\(44\) var gisAlbedo: texture_2d_array<f32>;.*$/m;
-  const use = /textureSampleGrad\(gisAlbedo, [^;]*\)\.rgb/;
+  const use = /textureSampleGrad\(gisAlbedo, [^;]*\)/;
   const sunDecl = /^@group\(0\) @binding\(45\) var sunMap: texture_depth_2d;.*$/m;
   const sunDims = /textureDimensions\(sunMap\)/;
   const sunUse = /textureLoad\(sunMap, [^;]*\), 0\)/;
@@ -601,7 +604,7 @@ export function shipWithoutGisPictures(src: string): string {
     [sunUse, "its reading"],
   ] as const)
     if (!re.test(src)) throw new Error(`ship.wgsl: ${what} not found`);
-  const out = src.replace(decl, "").replace(use, "vec3f(1.0)").replace(sunDecl, "").replace(sunDims, "vec2u(1u)").replace(sunUse, "1.0");
+  const out = src.replace(decl, "").replace(use, "vec4f(1.0)").replace(sunDecl, "").replace(sunDims, "vec2u(1u)").replace(sunUse, "1.0");
   if (out.includes("gisAlbedo")) throw new Error("ship.wgsl: gisAlbedo read elsewhere");
   if (out.includes("sunMap")) throw new Error("ship.wgsl: sunMap read elsewhere");
   return out;
@@ -979,6 +982,7 @@ export class ShipRenderer {
         multisample: { count: SHIP_MSAA },
       });
     this.glassPipe = glassPipe;
+    this.shipVertex = vertex;
     this.pipes = {
       copy: cp("envCopy"),
       down: cp("envDown"),
@@ -1242,6 +1246,18 @@ export class ShipRenderer {
     d.queue.writeBuffer(ibuf, 0, idx as Uint32Array<ArrayBuffer>);
     const c: V3 = [0, 1, 2].map((j) => (lo[j]! + hi[j]!) / 2) as V3;
     const mesh: Mesh = { vbuf, ibuf, count: idx.length, bound: { c, r: Math.hypot(...sub(hi, lo)) / 2, lo, hi } };
+    // (a GIS object's cut or faded material — its alpha word over 1.5 on a flat colour or a picture: ship.wgsl gisKeep —: its passes
+    // the cut pipelines', compiled at the first)
+    if (key.startsWith("gis:"))
+      for (let i = 0; i < verts.length; i += 10) {
+        const m = verts[i + 6]!;
+        if (verts[i + 7]! > 1.5 && (Math.round(m) === 90 || (m > 199.5 && m < 775.5))) {
+          mesh.cut = true;
+          this.cutWanted = true;
+          this.cutPipesFor();
+          break;
+        }
+      }
     this.meshes[key as ShipMeshId] = mesh;
     // (a GIS object — PLAN-GIS-VIEWER-AAA G4-3D: the Eiffel Tower's 559 000 triangles cost 9–17 ms of kerr-mini's frame from the
     // Trocadéro, e2e gis-eiffel 5 Dec —: its levels of detail made in the CPU worker as the traffic's, drawn whole until they come)
@@ -1251,6 +1267,76 @@ export class ShipRenderer {
         old.vbuf.destroy();
         old.ibuf.destroy();
       });
+  }
+  /** (G4-3D, transparency) the depth pre-pass, shadow map and motion pass of the meshes holding a cut or faded GIS material
+   *  (ship.wgsl depthCutVs/Fs, shadowCutVs/Fs, motionCutVs/Fs): compiled when the first such mesh comes — none otherwise, the
+   *  others' passes untouched —; their bind groups by the entries' generation */
+  private cutPipes: { depth: GPURenderPipeline; shadow: GPURenderPipeline; motion: GPURenderPipeline } | null = null;
+  private cutPipesAsked = false;
+  private cutBinds: { gen: number; depth: GPUBindGroup; shadow: GPUBindGroup; motion: GPUBindGroup } | null = null;
+  /** a mesh holding such a material came (its pipelines then wanted) */
+  private cutWanted = false;
+  /** the hull's vertex state (its layout), kept for the pipelines made later */
+  private shipVertex: GPUVertexState | null = null;
+  /** the dither's frame (ship.wgsl gisDither: S.air.y), 0…63 */
+  private ditherFrame = 0;
+  private cutPipesFor() {
+    if (this.cutPipesAsked || !this.cutWanted || !this.module || !this.shipVertex) return;
+    this.cutPipesAsked = true;
+    const d = this.device,
+      module = this.module,
+      vertex = this.shipVertex;
+    void Promise.all([
+      d.createRenderPipelineAsync({
+        layout: "auto",
+        vertex: { ...vertex, entryPoint: "depthCutVs" },
+        fragment: { module, entryPoint: "depthCutFs", targets: [{ format: "rgba16float", writeMask: 0 }] },
+        primitive: { topology: "triangle-list", cullMode: "back", frontFace: "ccw" },
+        depthStencil: { format: "depth32float", depthWriteEnabled: true, depthCompare: "greater" },
+        multisample: { count: SHIP_MSAA },
+      }),
+      d.createRenderPipelineAsync({
+        layout: "auto",
+        vertex: { ...vertex, entryPoint: "shadowCutVs" },
+        fragment: { module, entryPoint: "shadowCutFs", targets: [] },
+        primitive: { topology: "triangle-list", cullMode: "none" },
+        depthStencil: { format: "depth32float", depthWriteEnabled: true, depthCompare: "less" },
+      }),
+      d.createRenderPipelineAsync({
+        layout: "auto",
+        vertex: { ...vertex, entryPoint: "motionCutVs" },
+        fragment: { module, entryPoint: "motionCutFs", targets: [{ format: "rgba32float" }] },
+        primitive: { topology: "triangle-list", cullMode: "back", frontFace: "ccw" },
+        depthStencil: { format: "depth32float", depthWriteEnabled: true, depthCompare: "greater" },
+      }),
+    ]).then(
+      ([depth, shadow, motion]) => (this.cutPipes = { depth, shadow, motion }),
+      (e) => console.error("ship: the cut pipelines", e),
+    );
+  }
+  /** the cut pipelines' bind groups (the pictures' array, its sampler, the uniform, the instances; the light's for the shadow, the
+   *  poses before for the motion) */
+  private cutBindsNow() {
+    const P = this.cutPipes;
+    if (this.debugSkip.has("gis-cut")) return null;
+    if (!P) {
+      if (this.cutWanted) this.cutPipesFor();
+      return null;
+    }
+    if (!this.shipEntries) return null;
+    if (this.cutBinds?.gen === this.bindGen) return this.cutBinds;
+    const pick = (keep: number[]) => this.shipEntries!.filter((e) => keep.includes(e.binding));
+    const pics = this.gisPicturesOn ? [16, 44] : [];
+    this.cutBinds = {
+      gen: this.bindGen,
+      depth: this.device.createBindGroup({ layout: P.depth.getBindGroupLayout(0), entries: pick([0, 12, ...pics]) }),
+      shadow: this.device.createBindGroup({ layout: P.shadow.getBindGroupLayout(0), entries: pick([0, 1, 12, ...pics]) }),
+      motion: this.device.createBindGroup({
+        layout: P.motion.getBindGroupLayout(0),
+        entries: [...pick([0, 12, ...pics]), { binding: 30, resource: { buffer: this.prevPoseBuf! } }],
+      }),
+    };
+    return this.cutBinds;
   }
   /** whether a dynamic mesh is there under its key (setDynamicMesh) */
   hasDynamic(key: string) {
@@ -1398,7 +1484,7 @@ export class ShipRenderer {
         const b = d.createBuffer({ size: l.idx.byteLength, usage: GPUBufferUsage.INDEX | GPUBufferUsage.COPY_DST });
         d.queue.writeBuffer(b, 0, l.idx as Uint32Array<ArrayBuffer>);
         const solid = mesh.solid === undefined ? undefined : l.solid;
-        return { mesh: { vbuf: mesh.vbuf, ibuf: b, count: l.idx.length, solid, bound: mesh.bound }, error: l.error };
+        return { mesh: { vbuf: mesh.vbuf, ibuf: b, count: l.idx.length, solid, bound: mesh.bound, cut: mesh.cut }, error: l.error };
       });
     });
   }
@@ -2230,7 +2316,8 @@ export class ShipRenderer {
   /** Parts of the raster left out, to measure what each costs (the e2e's A/B): "shadow", "pre" (the depth
    *  pre-pass), "hull" (the craft's solid triangles), "glass" (the F-35's canopy and visor; "glass-sr" without the
    *  traced image's reflection, "glass-flat" a flat tint), "plume" (the flames, trails, lamps), "motion"
-   *  (its motion pass). */
+   *  (its motion pass), "gis-cut" (the GIS objects' cut pipelines: their cut-out and faded materials' depth, shadow and motion
+   *  drawn whole — the e2e gis-alpha's witness). */
   debugSkip = new Set<string>();
   /** (a measuring lever) the casters on the ground other than the war's units — the traffic's airliners, the ships (ship-casters.ts) —
    *  in the shadow map's second half; false: none of them (their shadows' cost, tests/e2e/traffic-runways) */
@@ -2913,7 +3000,9 @@ export class ShipRenderer {
       new Float32Array(G ? [G.rain, G.clock, G.airspeed, G.frost, ...G.wipers, ...G.rates] : [0, 0, 0, 0, 0, 0, 0, 0]),
     );
     this.device.queue.writeBuffer(this.uniform, LIFT_AT, new Float32Array(sea && v.lift ? v.lift : [0, 0, 0, 0]));
-    this.device.queue.writeBuffer(this.uniform, AIR_AT, new Float32Array([this.debugFs, 0, v.airOn ? 1 : 0, 0]));
+    // (y: the GIS objects' dither's frame — ship.wgsl gisDither)
+    this.ditherFrame = (this.ditherFrame + 1) % 64;
+    this.device.queue.writeBuffer(this.uniform, AIR_AT, new Float32Array([this.debugFs, this.ditherFrame, v.airOn ? 1 : 0, 0]));
     // (the flown craft's x and y axes in C — the columns of R —, else the camera's: S.shRefA/B, read by no shader since the map's
     // frame went back to the camera's, 5 Nov — its slots kept for the layout; to retire with the uniform's next reshuffle)
     this.device.queue.writeBuffer(
@@ -3340,8 +3429,17 @@ export class ShipRenderer {
       );
       sp.setPipeline(this.pipes.shadow);
       sp.setBindGroup(0, this.shadowBind!);
+      const cutB = this.cutBindsNow();
+      let cutNow = false;
       this.draws.forEach((dr) => {
         if (!dr.shadow) return;
+        // (a mesh holding a cut or faded GIS material: its own pipeline — G4-3D)
+        const cut = !!(dr.mesh.cut && cutB);
+        if (cut !== cutNow) {
+          sp.setPipeline(cut ? this.cutPipes!.shadow : this.pipes.shadow);
+          sp.setBindGroup(0, cut ? cutB!.shadow : this.shadowBind!);
+          cutNow = cut;
+        }
         sp.setVertexBuffer(0, dr.mesh.vbuf);
         sp.setIndexBuffer(dr.mesh.ibuf, "uint32");
         sp.drawIndexed(dr.cabin ? this.cockpit!.solid : (dr.mesh.solid ?? dr.mesh.count), 1, 0, 0, dr.inst);
@@ -3380,8 +3478,17 @@ export class ShipRenderer {
       });
       rp.setPipeline(this.pipes.depthPre);
       rp.setBindGroup(0, this.depthBind);
+      const cutB = this.cutBindsNow();
+      let cutNow = false;
       if (!this.debugSkip.has("pre"))
         this.draws.forEach((dr) => {
+          // (a mesh holding a cut or faded GIS material: its own pipeline — G4-3D)
+          const cut = !!(dr.mesh.cut && cutB);
+          if (cut !== cutNow) {
+            rp.setPipeline(cut ? this.cutPipes!.depth : this.pipes.depthPre);
+            rp.setBindGroup(0, cut ? cutB!.depth : this.depthBind!);
+            cutNow = cut;
+          }
           rp.setVertexBuffer(0, dr.mesh.vbuf);
           rp.setIndexBuffer(dr.mesh.ibuf, "uint32");
           rp.drawIndexed(dr.cabin ? this.cockpit!.solid : (dr.mesh.solid ?? dr.mesh.count), 1, 0, 0, dr.inst);
@@ -3803,7 +3910,16 @@ export class ShipRenderer {
       );
       mp.setPipeline(P.motion);
       mp.setBindGroup(0, this.motionBind);
+      const cutB = this.cutBindsNow();
+      let cutNow = false;
       for (const dr of this.draws) {
+        // (a mesh holding a cut or faded GIS material: its own pipeline — G4-3D)
+        const cut = !!(dr.mesh.cut && cutB);
+        if (cut !== cutNow) {
+          mp.setPipeline(cut ? this.cutPipes!.motion : P.motion);
+          mp.setBindGroup(0, cut ? cutB!.motion : this.motionBind);
+          cutNow = cut;
+        }
         mp.setVertexBuffer(0, dr.mesh.vbuf);
         mp.setIndexBuffer(dr.mesh.ibuf, "uint32");
         mp.drawIndexed(dr.cabin ? this.cockpit!.solid : (dr.mesh.solid ?? dr.mesh.count), 1, 0, 0, dr.inst);

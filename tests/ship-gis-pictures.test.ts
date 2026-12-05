@@ -15,7 +15,7 @@ test("ship.wgsl without the GIS objects' maps: bindings 44 and 45 and their read
   expect(out).not.toContain("sunMap");
   expect(out).not.toContain("@binding(44)");
   expect(out).not.toContain("@binding(45)");
-  expect(out).toContain("albedo = vec3f(1.0);");
+  expect(out).toContain("return vec4f(1.0);");
   // (the Sun's map read as clear: no texel ahead of the point)
   expect(out).toContain("let d = 1.0;");
   // (only those five lines changed: two declarations, the pictures' sampling, the map's size and its reading)

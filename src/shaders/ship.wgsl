@@ -616,12 +616,41 @@ struct DOut { @builtin(position) @invariant clip: vec4f };
 @vertex
 fn depthVs(v: VIn, @builtin(instance_index) ii: u32) -> DOut {
   var o: DOut;
-  o.clip = project((inst[ii].model * vec4f(shipPos(v, ii), 1.0)).xyz);
-  if (abs(v.mat - 71.0) < 0.5) { o.clip = vec4f(2.0, 2.0, 2.0, 1.0); }
+  o.clip = depthClip(v, ii);
+  return o;
+}
+fn depthClip(v: VIn, ii: u32) -> vec4f {
+  if (abs(v.mat - 71.0) < 0.5) { return vec4f(2.0, 2.0, 2.0, 1.0); }
   // (the A320 exterior placards (105) and flight deck overlays: their alpha holes are cut by the
   // shading, not here)
-  if (abs(v.mat - 105.0) < 0.5 || abs(v.mat - 122.0) < 0.5 || abs(v.mat - 133.0) < 0.5 || abs(v.mat - 134.0) < 0.5) { o.clip = vec4f(2.0, 2.0, 2.0, 1.0); }
-  return o;
+  if (abs(v.mat - 105.0) < 0.5 || abs(v.mat - 122.0) < 0.5 || abs(v.mat - 133.0) < 0.5 || abs(v.mat - 134.0) < 0.5) { return vec4f(2.0, 2.0, 2.0, 1.0); }
+  return project((inst[ii].model * vec4f(shipPos(v, ii), 1.0)).xyz);
+}
+
+// (PLAN-GIS-VIEWER-AAA G4-3D, transparency) the depth pre-pass, the shadow map and the motion pass for the meshes holding a cut or
+// faded GIS material (ship.ts cutPipes — their own pipelines: the others' keep their fragment-less or discard-free passes): the
+// material, its alpha word and its UV carried, the pixels gisCut leaves out
+struct CutV {
+  @builtin(position) @invariant clip: vec4f,
+  @location(0) uv: vec2f,
+  @location(1) @interpolate(flat) mw: vec2f, // the material, its alpha word
+};
+@vertex
+fn depthCutVs(v: VIn, @builtin(instance_index) ii: u32) -> CutV {
+  return CutV(depthClip(v, ii), v.uv, vec2f(v.mat, v.ao));
+}
+@fragment
+fn depthCutFs(c: CutV) -> @location(0) vec4f {
+  if (gisCut(c.mw.x, c.mw.y, c.uv, c.clip.xy)) { discard; }
+  return vec4f(0.0);
+}
+@vertex
+fn shadowCutVs(v: VIn, @builtin(instance_index) ii: u32) -> CutV {
+  return CutV(shadowClip(v, ii), v.uv, vec2f(v.mat, v.ao));
+}
+@fragment
+fn shadowCutFs(c: CutV) {
+  if (gisCut(c.mw.x, c.mw.y, c.uv, c.clip.xy)) { discard; }
 }
 
 @vertex
@@ -692,6 +721,9 @@ fn lightClip(p: vec3f) -> vec3f { return lightClipB(p, S.bound); }
 
 @vertex
 fn shadowVs(v: VIn, @builtin(instance_index) ii: u32) -> @builtin(position) vec4f {
+  return shadowClip(v, ii);
+}
+fn shadowClip(v: VIn, ii: u32) -> vec4f {
   // (the cockpit's glass lets the light in: out of the map)
   if (abs(v.mat - 71.0) < 0.5) { return vec4f(2.0, 2.0, 2.0, 1.0); }
   // (posed as drawn: the F-35's parts, a missile's fins, a ground unit's turret and gun — their shadows turning with them)
@@ -1054,6 +1086,42 @@ fn gisWrap(x: f32, mode: u32) -> f32 {
   return x;
 }
 
+/** A GIS picture's texel (sRGB → linear, its alpha as is): k its material less 200 — its layer + 64 × its addressing —, the UV's
+ *  derivatives given (read where the control flow is not uniform). */
+fn gisTexel(k: u32, uv: vec2f, dx: vec2f, dy: vec2f) -> vec4f {
+  let w = k / 64u;
+  let guv = vec2f(gisWrap(uv.x, w / 3u), gisWrap(uv.y, w % 3u));
+  return textureSampleGrad(gisAlbedo, mapSamp, guv, i32(k % 64u), dx, dy);
+}
+
+// (PLAN-GIS-VIEWER-AAA G4-3D, transparency) A GIS object's alpha word, in its vertices' ambient occlusion float (model-mesh.ts
+// alphaWord — 1 or less: opaque, the AO itself then): 2 + c, masked (glTF MASK: kept where its picture's alpha ≥ c, the cut-off over
+// the base colour's alpha); 4 + a, faded (glTF BLEND, COLLADA transparency: its picture's alpha × a, kept by an ordered dither moving
+// each frame — S.air.y — that the scene's history averages: no sorting, its depth, shadow and motion as the opaque's)
+fn gisDither(px: vec2f) -> f32 {
+  // (interleaved gradient noise — Jimenez 2014 —, shifted along the frames)
+  let q = floor(px) + 5.588238 * S.air.y;
+  return fract(52.9829189 * fract(dot(q, vec2f(0.06711056, 0.00583715))));
+}
+/** whether a GIS object's pixel stays: its alpha word, its alpha (its picture's, 1 without), the pixel. (A mask's alpha as glTF
+ *  compares it, unraised with the mip level: raised — ×(1 + lod/4), the foliage's trick —, Khronos's AlphaBlendModeTest bars stood
+ *  over their marks, e2e gis-alpha 5 Dec 2026.) */
+fn gisKeep(word: f32, a: f32, px: vec2f) -> bool {
+  if (word < 1.5) { return true; }
+  if (word < 3.5) { return a >= word - 2.0; }
+  return a * (word - 4.0) > gisDither(px);
+}
+/** whether a GIS object's pixel is cut (the depth, shadow and motion passes' cut variants): its material, alpha word, UV, pixel */
+fn gisCut(mat: f32, word: f32, uv: vec2f, px: vec2f) -> bool {
+  let dx = dpdx(uv);
+  let dy = dpdy(uv);
+  if (word < 1.5) { return false; }
+  let part = u32(mat + 0.5);
+  var a = 1.0;
+  if (part >= 200u && part < 776u) { a = gisTexel(part - 200u, uv, dx, dy).a; }
+  return !gisKeep(word, a, px);
+}
+
 @fragment
 fn fs(in: VOut, @builtin(front_facing) front: bool) -> @location(0) vec4f {
   // (S.air.x bit 8 — ship.debugFs, a measure —: a flat grey at once, the shading left out: what the geometry, its raster and its MSAA cost alone)
@@ -1380,6 +1448,8 @@ fn fs(in: VOut, @builtin(front_facing) front: bool) -> @location(0) vec4f {
       metal = 0.2;
       rough = 0.55;
       coat = 0.0;
+      // (a GIS object's flat colour faded or cut by its base colour's alpha — its alpha word: gisKeep)
+      if (part == 90u && in.ao > 1.5 && !gisKeep(in.ao, 1.0, in.clip.xy)) { discard; }
       if (part == 158u) { metal = 0.0; rough = 0.09; coat = 1.0; }
       if (part == 159u) { metal = 0.95; rough = 0.16; }
     }
@@ -1465,10 +1535,10 @@ fn fs(in: VOut, @builtin(front_facing) front: bool) -> @location(0) vec4f {
         coat = 0.0;
       }
       if (part >= 200u && part < 776u) {
-        let k = part - 200u;
-        let w = k / 64u;
-        let guv = vec2f(gisWrap(in.uv.x, w / 3u), gisWrap(in.uv.y, w % 3u));
-        albedo = textureSampleGrad(gisAlbedo, mapSamp, guv, i32(k % 64u), duvx, duvy).rgb;
+        let t = gisTexel(part - 200u, in.uv, duvx, duvy);
+        // (cut or faded: G4-3D's transparency — the pre-pass cut the same pixels, depthCutFs)
+        if (!gisKeep(in.ao, t.a, in.clip.xy)) { discard; }
+        albedo = t.rgb;
         metal = 0.0;
         rough = 0.7;
         coat = 0.0;
@@ -2862,6 +2932,9 @@ struct MotV {
 // the opaque parts as the depth pre-pass draws them (depthVs: its cut-outs)
 @vertex
 fn motionVs(v: VIn, @builtin(instance_index) ii: u32) -> MotV {
+  return motionVert(v, ii);
+}
+fn motionVert(v: VIn, ii: u32) -> MotV {
   var o: MotV;
   let pos = shipPos(v, ii);
   let p = (inst[ii].model * vec4f(pos, 1.0)).xyz;
@@ -2874,6 +2947,25 @@ fn motionVs(v: VIn, @builtin(instance_index) ii: u32) -> MotV {
     o.clip = vec4f(2.0, 2.0, 2.0, 1.0);
   }
   return o;
+}
+// (G4-3D, transparency) the motion of a mesh holding a cut or faded GIS material: its cut pixels left out (as depthCutFs)
+struct MotCutV {
+  @builtin(position) @invariant clip: vec4f,
+  @location(0) p: vec3f,
+  @location(1) q: vec3f,
+  @location(2) @interpolate(flat) k: vec2f,
+  @location(3) uv: vec2f,
+  @location(4) @interpolate(flat) mw: vec2f,
+};
+@vertex
+fn motionCutVs(v: VIn, @builtin(instance_index) ii: u32) -> MotCutV {
+  let m = motionVert(v, ii);
+  return MotCutV(m.clip, m.p, m.q, m.k, v.uv, vec2f(v.mat, v.ao));
+}
+@fragment
+fn motionCutFs(i: MotCutV) -> @location(0) vec4f {
+  if (gisCut(i.mw.x, i.mw.y, i.uv, i.clip.xy)) { discard; }
+  return motionOf(i.p, i.q, i.k);
 }
 // a point of C on the whole image [px] (the tracer's pinhole, unjittered), half tangents t
 fn imagePx(p: vec3f, t: vec2f) -> vec2f {
@@ -2903,11 +2995,14 @@ fn shipAir(p: vec3f, c: vec4f) -> vec4f {
 // distance [M] (the occlusion depth's unit — S.img.z metres an M)
 @fragment
 fn motionFs(i: MotV) -> @location(0) vec4f {
-  let now = imagePx(i.p, S.proj.xy);
-  let then = imagePx(i.q, prevPose.proj.xy);
+  return motionOf(i.p, i.q, i.k);
+}
+fn motionOf(p: vec3f, q: vec3f, k: vec2f) -> vec4f {
+  let now = imagePx(p, S.proj.xy);
+  let then = imagePx(q, prevPose.proj.xy);
   let mv = now - then;
-  let none = i.k.x < 0.5 || i.q.z <= 1e-3 || dot(mv, mv) > 0.0625 * S.img.x * S.img.x;
-  return vec4f(select(mv, vec2f(0.0), none), select(1.0, 2.0, none) + 4.0 * i.k.y, length(i.p) / max(S.img.z, 1e-30));
+  let none = k.x < 0.5 || q.z <= 1e-3 || dot(mv, mv) > 0.0625 * S.img.x * S.img.x;
+  return vec4f(select(mv, vec2f(0.0), none), select(1.0, 2.0, none) + 4.0 * k.y, length(p) / max(S.img.z, 1e-30));
 }
 
 // The composition (over the craft's box, a thread a pixel; ship.ts copied its image for the display and cleared the in-scene mask
