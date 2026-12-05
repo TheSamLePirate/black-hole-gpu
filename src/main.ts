@@ -51,6 +51,7 @@ import { DrapeAtlas } from "./gis/drape-atlas";
 import { GisModels } from "./gis/models3d";
 import { workerWork } from "./gis/model-work";
 import { BuildingJoins } from "./gis/building-join";
+import { BuildingKeep } from "./gis/building-keep";
 import { BUILDING_SELECTED, BuildingPaint, BuildingSelection } from "./gis/buildings";
 import { bdtopoUrl } from "./system/bdtopo";
 import { setBuildingMasks } from "./system/building-masks";
@@ -7525,7 +7526,8 @@ async function main() {
     // (a model file added alone: placed on the ground at the view's centre)
     aim: () => gisGroundAt(0.5, 0.5),
   });
-  void gis.load();
+  // (the project read: its layers, then — G5, 5th lot — the building selected and the layers joined put back, below)
+  const gisLoaded = gis.load();
   // the GIS 3D objects (gis/models3d.ts, PLAN-GIS-VIEWER-AAA G4-3D): KML Models, glTF/GLB, COLLADA and extruded polygons drawn by
   // the craft's pass as dynamic meshes — lit, shadowed and in the scene's depth as the traffic —, in the free camera only
   const gisModels = new GisModels(
@@ -7590,11 +7592,15 @@ async function main() {
   gis.on((e) => {
     if (e === "changed") buildingJoins.prune((id) => gis.layers.has(id));
   });
+  // (G5, 5th lot: the selection and the joins kept with the project, put back once it is read; the way back to the building)
+  const buildingKeep = new BuildingKeep(gis, buildingSel, buildingJoins);
+  void gisLoaded.then(() => buildingKeep.restore());
   const gisPanel = new GisPanel(gis, {
     openMap: (box) => atlas.open({ body: "earth", box: box ?? undefined }),
     toast: (m) => panel.toast(m),
     buildings: buildingSel,
     joins: buildingJoins,
+    buildingBack: () => buildingKeep.goBack(),
   });
   let gisMarkCount = 0;
   const gisHandle = gisApi(gis, gisPanel, {
@@ -7628,6 +7634,7 @@ async function main() {
     modelsWorker: (on) => gisModels.modelsWorker(on),
     buildings: buildingSel,
     joins: buildingJoins,
+    keep: buildingKeep,
     paint: () => buildingPaint.counts(),
     buildingAt: (fx, fy) => renderer.buildingAt(fx, fy),
     buildingTints: () => renderer.buildingTintStats(),

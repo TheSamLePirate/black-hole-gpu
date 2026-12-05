@@ -24,6 +24,8 @@ export interface GisPanelHost {
   buildings?: BuildingSelection;
   /** (G5, 3rd lot) the vector layers joined to the game's buildings */
   joins?: BuildingJoins;
+  /** (G5, 5th lot) the free camera taken back to the building selected: why not, or null */
+  buildingBack?: () => string | null;
 }
 
 const JOIN_STATES: JoinState[] = ["ok", "ambiguous", "missing", "stale", "nocell", "unsourced"];
@@ -494,6 +496,17 @@ export class GisPanel {
         "header",
         { class: "gis-card-head" },
         el("h3", "", title),
+        this.host.buildingBack
+          ? button({
+              label: "⌖",
+              title: t("Back to this building"),
+              testid: "gis-building-back",
+              onClick: () => {
+                const why = this.host.buildingBack?.();
+                if (why) this.say(why, true);
+              },
+            })
+          : "",
         button({ icon: "close", title: t("Deselect"), onClick: () => void B.select(null) }),
       ),
     );

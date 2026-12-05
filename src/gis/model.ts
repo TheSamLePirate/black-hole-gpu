@@ -177,4 +177,13 @@ export interface GisProject {
   layers: GisLayer[];
   /** the order of the visible image layers, bottom first */
   order: string[];
+  /** (G5, 5th lot) the game's building selected and the layers joined to the buildings, kept with the project */
+  buildings?: GisBuildingsKept;
+}
+
+/** (G5, 5th lot) What the project keeps of the game's buildings: the one selected (its J8 cell, rank, generation, source and place —
+ *  to go back to it), the layers joined (how, coloured by what). */
+export interface GisBuildingsKept {
+  selected: { x: number; y: number; rank: number; generation: number; source: number; at: { lat: number; lon: number } | null } | null;
+  joins: { layerId: string; by?: "auto" | "cleabs" | "rnb" | "space"; field?: string | null }[];
 }

@@ -88,6 +88,7 @@ export default {
   "Join again": "Joindre à nouveau",
   "Join the buildings": "Joindre aux bâtiments",
   "Draped on": "Drapée sur",
+  "Back to this building": "Revenir à ce bâtiment",
   ground: "sol",
   roofs: "toits",
   decks: "tabliers",

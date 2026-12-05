@@ -3,6 +3,7 @@
 
 import type { BuildingJoins, JoinBy, LayerJoin } from "./building-join";
 import { sourceKey } from "../system/building-cells";
+import type { BuildingKeep } from "./building-keep";
 import type { BuildingPick, BuildingSelection } from "./buildings";
 import type { DrapeTarget } from "./model";
 import { GIS_SAMPLES } from "./samples";
@@ -31,6 +32,8 @@ export function gisApi(
     buildings?: BuildingSelection;
     /** (G5, 3rd lot) the layers joined to the buildings; the buildings coloured by the selection and the joins */
     joins?: BuildingJoins;
+    /** (G5, 5th lot) the selection and the joins kept with the project; the way back to the building */
+    keep?: BuildingKeep;
     paint?: () => { selected: number; joined: number; joins: number };
     buildingAt?: (fx: number, fy: number) => Promise<{ kind: string; leaf: number; building: BuildingPick | null } | null>;
     buildingTints?: () => { kept: number; drawn: number; stale: number; far: number };
@@ -116,6 +119,7 @@ export function gisApi(
       buildingTints: o.buildingTints?.() ?? null,
       joins: o.joins ? [...o.joins.joins.values()].map((J) => joinRow(J)) : [],
       paint: o.paint?.() ?? null,
+      kept: o.keep ? { ...g.buildings, restored: { ...o.keep.restored } } : null,
     }),
     /** the explorer opened (why not, or null) or closed */
     open(on = true): string | null {
@@ -208,6 +212,17 @@ export function gisApi(
       if (!o.joins) return null;
       if (!g.layers.has(layerId)) return null;
       return joinRow(await o.joins.join(layerId, opts), true);
+    },
+    /** (G5, 5th lot) « Back to the building »: the free camera framed on the building selected (200 m south, 120 m up) — why not, or
+     *  null */
+    buildingBack: (): string | null => (o.keep ? o.keep.goBack() : "no buildings here"),
+    /** (G5, 5th lot — a test's injection) the kept selection made older than its cell (its generation − 1), as a project kept before
+     *  the cell was made again: put back after a reload, its card says it stale */
+    agedKept() {
+      const s = g.buildings.selected;
+      if (!s) return false;
+      g.keepBuildings({ ...g.buildings, selected: { ...s, generation: s.generation - 1 } });
+      return true;
     },
     /** (G5, 3rd lot) a layer's join taken off (its colours with it) */
     clearJoin: (layerId: string) => (o.joins?.clear(layerId), true),

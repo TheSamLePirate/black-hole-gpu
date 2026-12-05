@@ -14,6 +14,7 @@ import { type KmlLink, maxHeight, parseKml, regionActive } from "./kml";
 import {
   DRAPE_TARGETS,
   type DrapeTarget,
+  type GisBuildingsKept,
   type GisFeature,
   type GisLayer,
   type GisProject,
@@ -180,7 +181,21 @@ export class GisService {
   private project(): GisProject {
     // (a network link's documents are fetched again when wanted: not kept)
     const layers = [...this.layers.values()].filter((l) => !l.transient);
-    return { v: 1, sources: [...this.sources.values()], layers, order: this.order.filter((id) => !this.layers.get(id)?.transient) };
+    return {
+      v: 1,
+      sources: [...this.sources.values()],
+      layers,
+      order: this.order.filter((id) => !this.layers.get(id)?.transient),
+      buildings: this.buildings,
+    };
+  }
+  /** (G5, 5th lot) the game's building selected and the layers joined, kept with the project (gis/building-keep.ts) */
+  buildings: GisBuildingsKept = { selected: null, joins: [] };
+  /** (G5, 5th lot) what the project keeps of the buildings set: written with it (no redraw) */
+  keepBuildings(k: GisBuildingsKept) {
+    if (JSON.stringify(k) === JSON.stringify(this.buildings)) return;
+    this.buildings = k;
+    void this.save();
   }
   private save() {
     this.saving = this.saving.then(() => this.store.saveProject(this.project())).catch((e) => console.warn("[gis] not kept", e));
@@ -202,6 +217,7 @@ export class GisService {
     if (!p) return;
     for (const s of p.sources) this.sources.set(s.id, s);
     for (const l of p.layers) this.layers.set(l.id, l);
+    if (p.buildings) this.buildings = { selected: p.buildings.selected ?? null, joins: p.buildings.joins ?? [] };
     this.order = p.order.filter((id) => this.layers.has(id));
     for (const s of p.sources)
       if (s.kind === "kml" || s.kind === "geojson" || s.kind === "model") {

@@ -14,12 +14,15 @@ import { readPng } from "./lib/png";
 // and B: ambiguous, nothing coloured); the selection over the joins; the joins taken off, the image as before. 4th lot: an area over
 // the block draped on the ground (on the ground's points, no longer on the buildings'), then on the roofs (on the buildings' roofs,
 // the road and the walls left); at the pont Alexandre-III a line along the Seine on the ground (hidden under the deck) and one along
-// its axis on the decks (on the deck alone) — the raster's kind at each point of a 240 × 135 grid (__bh.gis.kindGrid).
+// its axis on the decks (on the deck alone) — the raster's kind at each point of a 240 × 135 grid (__bh.gis.kindGrid). 5th lot: A
+// selected and a layer joined, the page loaded again (both put back from the project), a long goto (Lyon) and « back to the building »
+// (A in the view's middle, coloured); the kept selection made older than its cell, loaded again: its card says it stale, its tint
+// not drawn.
 // Steps: 1 boot · 2 Paris · 3 the two buildings · 4 the selection · 5 a click on the neighbour · 6 away and back · 7 let go · 8 the
-// joins · 9 roofs · 10 a two-level crossing · 11 errors.
+// joins · 9 roofs · 10 a two-level crossing · 11 the project kept, a long goto, back · 12 errors.
 // Shots in remote-results/gis-buildings/. Each failed check is collected (the test goes on) and said at the end.
 // One IGN-heavy e2e at a time across the two Macs (Paris's tiles). Duration: 122 s on kerr-mini (first lot, 5 Dec 2026, run 20261205-212139).
-// Done when: the eleven steps said.
+// Done when: the twelve steps said.
 afterAll(stopServer);
 
 const OUT = "remote-results/gis-buildings";
@@ -27,6 +30,10 @@ const HASH = "scene=game:artemis";
 /** the view: over the 2nd arrondissement's blocks (rue Réaumur), 80 m up, looking north-east down at them */
 const FROM = { lat: 48.8668, lon: 2.3405, agl: 80 };
 const AIM = { lat: 48.8686, lon: 2.3437, agl: 0 };
+/** the session's settings (at the start, again after a reload) */
+const SETUP = `(() => { Object.assign(__bh.settings, { ship: false, earthPipeline: "raster", dof: false, motionBlur: 0,
+  weather: "fair", earthClouds: 0 });
+  __bh.game.setDate("2026-07-10T10:00:00Z"); __bh.touch(); return 1; })()`;
 const NX = 48,
   NY = 27;
 
@@ -68,7 +75,8 @@ test.skipIf(!E2E)(
       "8 · jointure",
       "9 · toits",
       "10 · croisement à deux niveaux",
-      "11 · erreurs",
+      "11 · projet gardé, long goto, retour",
+      "12 · erreurs",
     ]);
     const look = (from: object, aim: object) => app.js<string | null>(`__bh.gis.look(${JSON.stringify(from)}, ${JSON.stringify(aim)})`);
     const ready = `(() => { const r = __bh.renderer, sc = r.earthScenery.stats(), nm = r.nearMeshes?.stats(); __bh.touch();
@@ -141,9 +149,7 @@ test.skipIf(!E2E)(
     try {
       // ---------------------------------------------------------------- 1
       await app.step("1 · démarrage");
-      await app.js(`(() => { Object.assign(__bh.settings, { ship: false, earthPipeline: "raster", dof: false, motionBlur: 0,
-        weather: "fair", earthClouds: 0 });
-        __bh.game.setDate("2026-07-10T10:00:00Z"); __bh.touch(); return 1; })()`);
+      await app.js(SETUP);
       check((await app.js<string | null>("__bh.gis.open()")) === null, "open() in the free camera without a craft");
       await app.stepDone("prêt", true);
 
@@ -749,7 +755,103 @@ test.skipIf(!E2E)(
       await app.stepDone(`Seine ${uG} sol/${uD} tablier · axe ${oD} tablier/${oG} sol`, uD <= Math.max(3, 0.03 * uG) && oD >= 30);
 
       // ---------------------------------------------------------------- 11
-      await app.step("11 · erreurs");
+      await app.step("11 · projet gardé, long goto, retour");
+      // (5th lot: A selected and the ids' layer joined, the page loaded again — both put back from the project —; the camera taken to
+      // Lyon, 390 km off, then « back to the building »: A in the view's middle, coloured; the kept selection made older than its cell
+      // and the page loaded again — its card says it stale, its tint not drawn on a cell of another generation)
+      const errs0 = app.cdp.errors.length;
+      await app.js(`__bh.gis.selectBuilding(${JSON.stringify(pickA?.building ?? null)})`);
+      await waitRead();
+      const jK = await app.js<Joined>(`__bh.gis.joinBuildings(${JSON.stringify(L1)}, { field: "score" })`);
+      check(jK?.counts.ok === 2, `the ids' layer joined again (${JSON.stringify(jK?.counts)})`);
+      type Kept = {
+        selected: { x: number; y: number; rank: number; generation: number; at: { lat: number; lon: number } | null } | null;
+        joins: { layerId: string }[];
+        restored: { selected: boolean; joins: number; failed: number };
+      } | null;
+      const kept0 = await app.js<Kept>("__bh.gis.state().kept");
+      console.log(`  kept: ${JSON.stringify(kept0)}`);
+      check(!!kept0?.selected && same(kept0.selected, A) && !!kept0.selected.at, "the selection kept with the project, with its place");
+      check(!!kept0?.joins.some((j) => j.layerId === L1), "the join kept with the project");
+      const reload = async (what: string) => {
+        await app.js("__bh.gis.flush()");
+        await app.load(HASH);
+        await app.js(SETUP);
+        await app.js("__bh.gis.open()");
+        const ok = await app.waitOptional(
+          `(() => { const k = __bh.gis.state().kept; return !!k && k.restored.selected && k.restored.joins >= 1; })()`,
+          30_000,
+        );
+        check(!!ok, `${what}: the selection and the join put back within 30 s`);
+        return app.js<Kept>("__bh.gis.state().kept");
+      };
+      const kept1 = await reload("reload");
+      const b1 = await waitRead();
+      const jr = await app.js<{ counts: Record<string, number> }[]>(`__bh.gis.joins(${JSON.stringify(L1)})`);
+      console.log(
+        `  after the reload: ${JSON.stringify(kept1?.restored)} · building ${b1?.state} ${b1?.cleabs} · join ${JSON.stringify(jr[0]?.counts)}`,
+      );
+      check(!!b1 && same(b1.pick, A) && b1.state === "ok" && b1.cleabs === bA?.cleabs, `A selected again, its card ok (${b1?.state})`);
+      check(jr[0]?.counts.ok === 2, `the join put back: A and B again (${JSON.stringify(jr[0]?.counts)})`);
+      // (a long goto: Lyon, then back)
+      const tL = Date.now();
+      check((await look({ lat: 45.7578, lon: 4.832, agl: 400 }, { lat: 45.764, lon: 4.8357, agl: 0 })) === null, "look() at Lyon");
+      // (Lyon's ground not waited for whole — its tiles may not be on the disk yet —: the near scene there, A's cell evicted)
+      await app.waitOptional(
+        `(() => { const nm = __bh.renderer.nearMeshes?.stats(); __bh.touch(); return !!nm && nm.cells > 0; })()`,
+        30_000,
+      );
+      await Bun.sleep(2000);
+      const tLy = await tints();
+      console.log(`  at Lyon (${((Date.now() - tL) / 1000).toFixed(0)} s): tints ${JSON.stringify(tLy)}`);
+      check(tLy.kept >= 1 && tLy.drawn === 0, `at Lyon: the tints kept, none drawn (${JSON.stringify(tLy)})`);
+      const t0Back = Date.now();
+      const why = await app.js<string | null>("__bh.gis.buildingBack()");
+      check(why === null, `« back to the building » (${why})`);
+      await groundIn("A's ground again");
+      const tBk = await waitTints((t) => t.drawn >= 1, "the tints drawn again", 30);
+      await Bun.sleep(1500);
+      await freezeShot(`${OUT}/17-retour-lyon.png`);
+      await app.js("(__bh.freeze(true), true)");
+      const gBack = await app.js<Cell[]>(`__bh.gis.buildingGrid(32, 18, [0.35, 0.3, 0.65, 0.7])`);
+      await app.js("(__bh.freeze(false), true)");
+      const backA = gBack.filter((c): c is NonNullable<Cell> => !!c && same(c, A));
+      console.log(
+        `  back (${((Date.now() - t0Back) / 1000).toFixed(0)} s): tints ${JSON.stringify(tBk)} · A ${backA.length} of ${gBack.length} middle points`,
+      );
+      check(backA.length >= 20, `back at A: A in the view's middle (${backA.length} points)`);
+      // (its colours: the selection's and the join's taken off — the change at its points)
+      await app.js(`(__bh.gis.clearJoin(${JSON.stringify(L1)}), __bh.gis.selectBuilding(null), true)`);
+      await Bun.sleep(1500);
+      await freezeShot(`${OUT}/18-retour-sans.png`);
+      const cBack = await change(`${OUT}/17-retour-lyon.png`, `${OUT}/18-retour-sans.png`, backA);
+      check(cBack > 20, `back at A: it was coloured (${cBack.toFixed(1)} against its own colours)`);
+      // (the data become stale: the kept selection older than its cell, put back after a reload)
+      await app.js(`__bh.gis.selectBuilding(${JSON.stringify(pickA?.building ?? null)})`);
+      await waitRead();
+      await app.js(`__bh.gis.joinBuildings(${JSON.stringify(L1)}, { field: "score" })`);
+      check(await app.js<boolean>("__bh.gis.agedKept()"), "the kept selection made older than its cell");
+      await reload("reload with the kept selection stale");
+      const b2 = await waitRead();
+      // (the page starts elsewhere: back to the building — from its kept place —, its cell drawn there)
+      const why2 = await app.js<string | null>("__bh.gis.buildingBack()");
+      check(why2 === null, `back to the stale building (${why2})`);
+      await groundIn("A's ground after the reload");
+      const tSt = await tints();
+      const cardText = await app.js<string>(`document.querySelector('[data-testid="gis-building"]')?.textContent ?? ""`);
+      console.log(`  stale: ${b2?.state}, stale ${b2?.stale}, tints ${JSON.stringify(tSt)} · card « ${cardText.slice(0, 120)} »`);
+      check(b2?.stale === true, `the stale selection's card says it (${b2?.stale})`);
+      check(/plus ancien|older than/.test(cardText), "the card tells the player");
+      check(tSt.stale >= 1, `its tint not drawn on a cell of another generation (${JSON.stringify(tSt)})`);
+      await app.js(`(__bh.gis.selectBuilding(null), __bh.gis.clearJoin(${JSON.stringify(L1)}), true)`);
+      const errs1 = app.cdp.errors.slice(errs0);
+      await app.stepDone(
+        `rechargé ${b1?.state}, retour ${backA.length} pts, couleur ${cBack.toFixed(0)}, périmé ${b2?.stale}`,
+        backA.length >= 20 && b2?.stale === true && !errs1.length,
+      );
+
+      // ---------------------------------------------------------------- 12
+      await app.step("12 · erreurs");
       check(app.cdp.errors.length === 0, `no page error (${JSON.stringify(app.cdp.errors).slice(0, 300)})`);
       await app.stepDone(`${problems.length} problème(s)`, !problems.length);
     } finally {
