@@ -139,11 +139,33 @@ Ce qui bloque une image du film (Rendu › Vidéo « Attendre ») : « Toutes le
 et les compilations (`frameCompleteness`), le trajet préparé d'abord ; « Les shaders seulement (rapide) » — les compilations seules,
 les données telles qu'elles sont, pas de trajet préparé (e2e `studio-rv8`, `RV8_WAIT=shaders`).
 
+**Les paliers du Studio (RV5, 5 déc.)** — aucune passe nouvelle (`src/studio/tiers.ts`) :
+- **Réglages tenus.** Pendant un film, le Studio tient sur les réglages du jeu sa vue (`detailReach`, `dof`, `lensFlare`,
+  `lookProfile`), `realtimeSubsampling` et la porte du flou, puis les rend.
+- **Flou de mouvement.** La passe `motionBlur` (`post.wgsl`, après `temporal`) tourne désormais dans les films dont l'obturateur
+  dépasse 0. Avant, elle restait fermée : le réglage du jeu `motionBlur` vaut 0 par défaut. La longueur du flou est l'obturateur du
+  film (`shutterShare`).
+- **Budget de pixels de la cible.** La cible de la scène (toile × échelle) reste sous `TERRAIN_RASTER_MAX_PIXELS`, soit 4,19 Mpx
+  (`fitRatio`) : au-delà, le raster du sol se met au repos (`idle("pixel-budget")`). Le ratio est donc abaissé : 1,42 au plus en
+  1080p, une cible de 2717×1528. Un film 4K est dessiné à l'échelle 0,71 (`governor.force`), remonté par `taau`.
+- **Images convergées.** Elles sont rendues à la taille du film.
+- **Temps médians par image** (ce Mac, M1 Max, 1080p, e2e `studio-rv5`, 5 déc.) :
+
+  | Palier | Golden Gate (raster) | Gargantua (traceur) |
+  |---|---|---|
+  | Brouillon (640×360) | 46 ms | 28 ms |
+  | Rapide | 98 ms ; 172 ms en 4K | 63 ms |
+  | Équilibré | 170 ms | 22,0 s |
+  | Maximal | 169 ms | 96,4 s |
+
+  Le coût de la passe `motionBlur` seule n'est pas isolé : Rapide sans obturateur mesure 103 ms, Rapide avec 98 ms, un écart dans le
+  bruit.
+
 **Les images tracées convergées (RV3, 5 déc.)** — aucune passe nouvelle : le chemin hors ligne existant (`startOffline`,
 `offlineFrame` : le noyau qualité par bandes, puis `writeResolve`, `encodePost` et l'affichage) servi par l'horloge du film
 (`FilmClock.still`, `src/studio/film-clock.ts` ; `__bh.film.still` en est le client). Le Studio l'appelle, l'image complète, pour
-chaque image sans raster dans la vue (`renderer.rasterInView` faux : l'espace, le trou noir, la Terre lointaine), à la taille de la
-toile et à N échantillons par pixel (Rendu › Vidéo « Scènes tracées » : vivantes par défaut, 16 ou 64) ; la capture lit la cible hors
+chaque image sans raster dans la vue (`renderer.rasterInView` faux : l'espace, le trou noir, la Terre lointaine), à la taille du
+film (RV5 ; à celle de la toile avant) et à N échantillons par pixel (Rendu › Vidéo « Scènes tracées » : vivantes par défaut, 16 ou 64) ; la capture lit la cible hors
 ligne (`exportTarget`). Mesuré (ce Mac, M1 Max, 1280×720, 16 éch., e2e `studio-rv3`, 5 déc.) : Gargantua 6,6 s l'image (médiane),
 l'Endurance à 300 km 0,63 s ; une image raster reste vivante. **Le profil d'image d'une image hors ligne** (`display`, `writeDisplay`,
 5 déc.) : celui de la vue vivante quand le travail démarre (`OfflineJob.look`), Caméra en vol, ou celui qu'impose
@@ -1942,7 +1964,7 @@ Paris jusqu'à `earthSettled` » chronométré par étape.
 
 <!-- pipeline-inventory:begin (bun scripts/pipeline-inventory.ts --write) -->
 
-_Généré le 2026-12-05T04:58:26Z sur `5a9d6904b` (arbre de travail). Ne pas éditer à la main : relancer l'outil._
+_Généré le 2026-12-05T06:58:13Z sur `807a44c98` (arbre de travail). Ne pas éditer à la main : relancer l'outil._
 
 **136 sites de création de pipeline** (92 rendu, 44 calcul, dont 71 asynchrones) et 48 `createShaderModule` dans 34 fichiers ; **49 programmes WGSL** (17 fichiers .wgsl, 32 chaînes dans le TypeScript) ; **67 libellés de passes** du profileur GPU (+ 11 sites à libellé dynamique).
 

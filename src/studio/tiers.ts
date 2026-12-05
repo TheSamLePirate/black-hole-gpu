@@ -1,0 +1,147 @@
+// The Studio's quality tiers (PLAN-RENDU-VIDEO-AAA RV5): what a film's frames are worth — their pixels, what they wait for, the
+// tracer's samples, the motion blur, the file's rate — in four steps, each one the fields of the Render › Video section set at once.
+// The film's frame (its size, its rate, the HUD, the image's look, the depth of field, the lens's ghosts) is not a tier's: a tier
+// changes how well the frames are made, not what they show. A field edited by hand leaves the tier (Custom).
+//
+// The settings a film holds (the view's detail reach, its depth of field, its lens flares, its look, the motion blur's gate, the
+// sub-sampling) are the Studio's own: set on the game's settings while it renders, put back after — the player's preferences written
+// meanwhile are the ones played (Studio.played).
+
+import type { Settings } from "../settings";
+
+export type StudioTier = "draft" | "quick" | "balanced" | "maximal";
+export const STUDIO_TIERS: readonly StudioTier[] = ["draft", "quick", "balanced", "maximal"];
+
+/** The tracer's integrator for a converged traced frame (RV3): the high one (Dormand–Prince 1e-5), or the reference (1e-6). */
+export type TracedIntegrator = "high" | "reference";
+
+/** A tier's quality: the fields it sets (VideoJob's names). */
+export interface TierQuality {
+  /** a draft: the film at 640×360 at most, its waits short, the converged frames and the blur left out */
+  draft: boolean;
+  /** each frame drawn at the film's size × this, brought down to it */
+  ratio: number;
+  /** one pixel in so many traced each frame (1: every one) */
+  subsampling: 1 | 2;
+  /** what each frame waits for: the world's data and the shaders, or the shaders alone */
+  wait: "all" | "shaders";
+  /** the traced frames (no raster in view): live, or converged at so many samples a pixel */
+  traced: "live" | number;
+  integrator: TracedIntegrator;
+  /** the shutter, a share of the frame's step (0: no motion blur; 0.5: 180°) */
+  shutter: number;
+  /** the file's rate (video.ts VIDEO_RATES) */
+  bitrate: "standard" | "high" | "higher" | "constant";
+  /** the ground's detail reach: the game's own (null), or this one */
+  detailReach: Settings["detailReach"] | null;
+}
+
+export const TIERS: Record<StudioTier, TierQuality> = {
+  // the shot and its timing tested: small, quick, the data as they stand
+  draft: {
+    draft: true,
+    ratio: 1,
+    subsampling: 1,
+    wait: "shaders",
+    traced: "live",
+    integrator: "high",
+    shutter: 0,
+    bitrate: "standard",
+    detailReach: null,
+  },
+  // the game's image at its best live: every pixel traced, each frame complete (its data, its shaders), the motion blur of a 180°
+  // shutter
+  quick: {
+    draft: false,
+    ratio: 1,
+    subsampling: 1,
+    wait: "all",
+    traced: "live",
+    integrator: "high",
+    shutter: 0.5,
+    bitrate: "high",
+    detailReach: null,
+  },
+  // supersampled twice in each direction, the traced frames converged at 16 samples, the ground's detail farthest
+  balanced: {
+    draft: false,
+    ratio: 2,
+    subsampling: 1,
+    wait: "all",
+    traced: 16,
+    integrator: "high",
+    shutter: 0.5,
+    bitrate: "higher",
+    detailReach: "veryFar",
+  },
+  // D3: ratio 2, the traced frames at 64 samples by the reference integrator, the file at constant quality — the sub-images and the
+  // full-rate water and clouds are RV6's
+  maximal: {
+    draft: false,
+    ratio: 2,
+    subsampling: 1,
+    wait: "all",
+    traced: 64,
+    integrator: "reference",
+    shutter: 0.5,
+    bitrate: "constant",
+    detailReach: "veryFar",
+  },
+};
+
+/** The fields a tier sets, compared to the dialog's: the tier they match exactly, else null (Custom). */
+export function tierOf(q: Omit<TierQuality, "draft">): StudioTier | null {
+  for (const id of STUDIO_TIERS) {
+    if (id === "draft") continue;
+    const t = TIERS[id];
+    if (
+      t.ratio === q.ratio &&
+      t.subsampling === q.subsampling &&
+      t.wait === q.wait &&
+      String(t.traced) === String(q.traced) &&
+      (t.traced === "live" || t.integrator === q.integrator) &&
+      t.shutter === q.shutter &&
+      t.bitrate === q.bitrate &&
+      t.detailReach === q.detailReach
+    )
+      return id;
+  }
+  return null;
+}
+
+/** The converged traced frames' offline options (RV3) for these samples and this integrator (renderdialog.ts INTEGRATORS: the
+ *  reference's; the high one is film-clock.ts STILL_DEFAULTS'), and their cap [s] — the reference's frames longer. */
+export function convergeOptions(spp: number, integrator: TracedIntegrator) {
+  return integrator === "reference"
+    ? { spp, tolerance: 1e-6, eps: 0.02, maxSteps: 12000, noiseThreshold: 0.005, minSpp: Math.min(spp, 16), capS: 300 }
+    : { spp };
+}
+
+/** The ratio a film's frame is drawn at and its render scale: the canvas within the device's textures (`maxDim`), the scene's target
+ *  (the canvas × the scale) within the raster's pixel budget (`maxPixels`, renderer TERRAIN_RASTER_MAX_PIXELS: past it the raster
+ *  idles and the tracer alone draws the near Earth — no bridge, a green sea, 5 Dec 2026) — the asked ratio, else the largest that fits;
+ *  a film larger than the budget at ratio 1 (4K) drawn at a scale under 1, the game's temporal upsampling bringing it to the film's
+ *  size —; whether the ratio was lowered or the scale. */
+export function fitRatio(width: number, height: number, ratio: number, maxDim: number, maxPixels = Number.POSITIVE_INFINITY) {
+  // (a margin of 1 %: the target's sides rounded)
+  const budget = Math.sqrt((0.99 * maxPixels) / (width * height));
+  const fit = Math.max(1, Math.min(ratio, maxDim / width, maxDim / height, budget));
+  const scale = budget < 1 ? Math.max(0.25, budget) : 1;
+  return { ratio: fit, scale, lowered: fit < ratio - 1e-9 || scale < 1 };
+}
+
+/** The settings a film holds while it renders (the Studio's, not the game's): its view's — the ones not given left as played —, the
+ *  motion blur's gate (the post pass runs only when the game's motionBlur is on; its exposure is the film's shutter) and the
+ *  sub-sampling. */
+export function filmSettings(o: {
+  subsampling: number;
+  shutter: number;
+  view?: Partial<Pick<Settings, "detailReach" | "dof" | "lensFlare" | "lookProfile">>;
+  played: Pick<Settings, "motionBlur">;
+}): Partial<Settings> {
+  const out: Partial<Settings> = { realtimeSubsampling: o.subsampling as Settings["realtimeSubsampling"] };
+  // (the film's shutter: the blur on for it — its strength the film's, renderer.ts shutterShare —, off without one)
+  out.motionBlur = o.shutter > 0 ? (o.played.motionBlur > 0 ? o.played.motionBlur : 0.5) : 0;
+  for (const [k, v] of Object.entries(o.view ?? {})) if (v !== undefined) (out as Record<string, unknown>)[k] = v;
+  return out;
+}

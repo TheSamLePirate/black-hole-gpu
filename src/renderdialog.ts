@@ -10,6 +10,8 @@ import { fmtFactor, fmtWarp, realTimeSpeed, warpLadder } from "./clock";
 import { VIDEO_EXT, VIDEO_RATES, VideoWriter, type VideoFormat } from "./video";
 import { browserFilm, type FilmSink, fileSink, memorySink, opfsSpool, opfsWritable, sweepSpools } from "./video-file";
 import { DRAFT_SPP, draftSize, SHOTS as SHOT_IDS, type Shot, videoFrames, videoName } from "./photo/videoplan";
+import { convergeOptions, fitRatio, STUDIO_TIERS, type StudioTier, TIERS, type TracedIntegrator, tierOf } from "./studio/tiers";
+import { TERRAIN_RASTER_MAX_PIXELS } from "./system/terrain-raster-frame";
 import { onEscape } from "./ui/keys";
 import { t, tf } from "./i18n";
 
@@ -183,6 +185,38 @@ export interface VideoJob {
   /** RV3: the Studio's traced frames (space, the hole, the far Earth: no raster in the view) rendered to convergence at these samples
    *  a pixel, or "live" (the default; one sample a pixel, blended — a draft's always); the raster's frames stay live */
   traced?: "live" | number;
+  /** RV5: the film's quality tier (studio/tiers.ts TIERS) — its fields where the job does not give them (TARS's, the photo bar's);
+   *  the dialog's jobs give them all */
+  tier?: StudioTier;
+  /** RV5: the converged traced frames' integrator — "high" (Dormand–Prince 1e-5, the default) or "reference" (1e-6) */
+  integrator?: TracedIntegrator;
+  /** RV5: the HUD laid over — "cockpit" (in the cockpit's view, the default), "all", "off" */
+  hud?: "cockpit" | "all" | "off";
+  /** RV5: the film's view, held while it renders and set back after — not given: the game's as played */
+  look?: "camera" | "neutral";
+  dof?: boolean;
+  lensFlare?: number;
+  detailReach?: Settings["detailReach"];
+}
+
+/** RV5: a job's tier (if any) filled in where the job leaves a field unsaid. */
+export function withTier(job: VideoJob): VideoJob {
+  if (!job.tier) return job;
+  const q = TIERS[job.tier];
+  const out: VideoJob = { ...job };
+  const fill = <K extends keyof VideoJob>(k: K, v: VideoJob[K]) => {
+    if (out[k] === undefined && v !== undefined) out[k] = v;
+  };
+  fill("draft", q.draft);
+  fill("ratio", q.ratio);
+  fill("subsampling", q.subsampling);
+  fill("wait", q.wait);
+  fill("traced", q.traced);
+  fill("integrator", q.integrator);
+  fill("shutter", q.shutter);
+  fill("bitrate", q.bitrate);
+  fill("detailReach", q.detailReach ?? undefined);
+  return out;
 }
 
 /** A video done: its file and what it is. */
@@ -263,6 +297,8 @@ function mountPanel(): HTMLElement {
         <summary>${esc(t("Video"))}</summary>
         <div class="form">
           ${L(t("Shot"), '<select id="v-source"></select>', t("What the video films: the scene as it goes on from now (the camera's mode, the ship and its autopilot, the mission — as live), a take recorded live (● on the time bar), a camera move, or the director's cameras"))}
+          ${L(t("Film quality"), '<select id="v-tier" data-testid="video-tier"></select>', t("How well each frame is made — its pixels, what it waits for, the tracer's samples, the motion blur, the file's rate —, the settings below set at once. A setting changed by hand: Custom"))}
+          <div id="v-tier-note" class="note" data-testid="video-tier-note"></div>
           <div id="v-recbox" hidden>
             ${L(t("Recording"), '<select id="v-rec"></select>', t("The recordings made with ● on the time bar, the latest first"))}
             <div class="pair">
@@ -289,7 +325,19 @@ function mountPanel(): HTMLElement {
             ${L(t("Pixel ratio"), '<input id="v-ratio" type="number" min="1" max="2" step="0.1" value="1" data-testid="video-ratio" />', t("Each frame drawn this much larger, then brought down to the film's size (1.2: 44 % more pixels, finer edges)"))}
           </div>
           ${L(t("Wait for"), '<select id="v-wait" data-testid="video-wait"></select>', t("Each frame waits for the world's data (tiles, buildings, forests) and the shaders: complete frames. Or for the shaders alone: a quick film, its frames with the data as they stand"))}
-          ${L(t("Traced scenes"), '<select id="v-traced" data-testid="video-traced"></select>', t("The frames the tracer draws alone — space, the black hole, the Earth seen from afar — rendered to convergence at so many samples a pixel: clean, slower. Live: as on screen. The Earth's raster near the ground is always live"))}
+          <div class="pair">
+            ${L(t("Traced scenes"), '<select id="v-traced" data-testid="video-traced"></select>', t("The frames the tracer draws alone — space, the black hole, the Earth seen from afar — rendered to convergence at so many samples a pixel: clean, slower. Live: as on screen. The Earth's raster near the ground is always live"))}
+            ${L(t("Their integrator"), '<select id="v-integ" data-testid="video-integrator"></select>', t("The converged traced frames' geodesics: Dormand–Prince at 1e-5, or the reference at 1e-6 (slower, the finest rings)"))}
+          </div>
+          ${L(t("Ground detail reach"), '<select id="v-reach" data-testid="video-reach"></select>', t("How far the ground's detail is drawn (the scenery, the relief's windows) during the film — the game's own setting left as it is"))}
+          <div class="pair">
+            ${L(t("HUD"), '<select id="v-hud" data-testid="video-hud"></select>', t("The helmet's or the head-up display's symbols laid over the film: in the cockpit's view (the default), in every view, or none. The rest of the interface is never filmed"))}
+            ${L(t("Look"), '<select id="v-look" data-testid="video-look"></select>', t("The image's profile: the game's, Camera (a discreet footage grade, a light grain, a vignette) or Neutral (physical)"))}
+          </div>
+          <div class="pair">
+            ${L(t("Depth of field"), '<select id="v-dof" data-testid="video-dof"></select>', t("A thin lens's blur in front of and behind the focus — the game's own setting left as it is"))}
+            ${L(t("Lens flares"), '<select id="v-flare" data-testid="video-flare"></select>', t("The lens's ghosts and halo around the bright lights"))}
+          </div>
           <label class="check" title="${esc(t("The engines, the wind and the game's events, as heard in the game — without the interface's beeps, the voices and the music (MP4)"))}"><input id="v-sound" type="checkbox" checked data-testid="video-sound" /> ${esc(t("The game's sound"))}</label>
           <label class="check" title="${esc(t("After the video, the scene returns to where it was (else it goes on from the video's end)"))}"><input id="v-restore" type="checkbox" checked /> ${esc(t("Return to the start afterwards"))}</label>
           <div id="v-note" class="note"></div>
@@ -352,6 +400,14 @@ export function setupRenderDialog(d: DialogDeps) {
   const vDraft = $<HTMLButtonElement>("v-draft");
   const vStart = $<HTMLButtonElement>("v-start");
   const vStop = $<HTMLButtonElement>("v-stop");
+  const vTier = $<HTMLSelectElement>("v-tier");
+  const vTierNote = $<HTMLElement>("v-tier-note");
+  const vInteg = $<HTMLSelectElement>("v-integ");
+  const vReach = $<HTMLSelectElement>("v-reach");
+  const vHud = $<HTMLSelectElement>("v-hud");
+  const vLook = $<HTMLSelectElement>("v-look");
+  const vDof = $<HTMLSelectElement>("v-dof");
+  const vFlare = $<HTMLSelectElement>("v-flare");
   const vRecBox = $<HTMLElement>("v-recbox");
   const vRec = $<HTMLSelectElement>("v-rec");
   const vFrom = $<HTMLInputElement>("v-from");
@@ -400,7 +456,7 @@ export function setupRenderDialog(d: DialogDeps) {
   fill(noiseSel, ["off", "0.2 %", "0.5 %", "1 %", "2 %"], "0.5 %");
   fill(budgetSel, Object.keys(BUDGETS), "Balanced (80 ms/frame)");
   fill(presetSel, Object.keys(PRESETS), "Custom");
-  fill(vFps, ["24", "30", "60"], "24");
+  fill(vFps, ["24", "25", "30", "50", "60"], "24");
   fill(vShutter, Object.keys(SHUTTERS), "180° (half a frame)");
   vSub.innerHTML = ["1", "2", "3", "4", "6", "8"].map((x) => `<option value="${x}">×${x}</option>`).join("");
   vWait.innerHTML = `<option value="all">${esc(t("All the data"))}</option><option value="shaders">${esc(t("The shaders only (quick)"))}</option>`;
@@ -424,6 +480,108 @@ export function setupRenderDialog(d: DialogDeps) {
     .map(([v, l]) => `<option value="${v}">${esc(l!)}</option>`)
     .join("");
   vBitrate.value = "high";
+  // (RV5: the tiers — the quality's fields set at once —, then the film's own frame: the HUD, its look, its lens)
+  const options_ = (sel: HTMLSelectElement, list: [string, string][]) =>
+    (sel.innerHTML = list.map(([v, l]) => `<option value="${v}">${esc(l)}</option>`).join(""));
+  const TIER_LABEL: Record<StudioTier | "custom", string> = {
+    draft: t("Draft · 640×360, the shot tested"),
+    quick: t("Quick · the game's image at its best"),
+    balanced: t("Balanced · supersampled, traced scenes converged"),
+    maximal: t("Maximal · the finest, long"),
+    custom: t("Custom"),
+  };
+  options_(
+    vTier,
+    [...STUDIO_TIERS, "custom" as const].map((id) => [id, TIER_LABEL[id]]),
+  );
+  options_(vInteg, [
+    ["high", t("High · Dormand–Prince 1e-5")],
+    ["reference", t("Reference · Dormand–Prince 1e-6")],
+  ]);
+  options_(vReach, [
+    ["game", t("As in the game")],
+    ["normal", t("Normal")],
+    ["far", t("Far")],
+    ["veryFar", t("Very far")],
+  ]);
+  options_(vHud, [
+    ["cockpit", t("In the cockpit's view")],
+    ["all", t("In every view")],
+    ["off", t("None")],
+  ]);
+  options_(vLook, [
+    ["game", t("As in the game")],
+    ["camera", t("Camera")],
+    ["neutral", t("Neutral")],
+  ]);
+  options_(vDof, [
+    ["game", t("As in the game")],
+    ["on", t("On")],
+    ["off", t("Off")],
+  ]);
+  options_(vFlare, [
+    ["game", t("As in the game")],
+    ["0", t("None")],
+    ["0.3", t("Discreet")],
+    ["0.6", t("Strong")],
+  ]);
+  const shutterKey = (x: number) => Object.keys(SHUTTERS).find((k) => SHUTTERS[k] === x) ?? "Off";
+  /** the quality's fields as they stand */
+  const quality = () => ({
+    ratio: Math.min(2, Math.max(1, Number(vRatio.value) || 1)),
+    subsampling: Number(vSub.value) as 1 | 2,
+    wait: (vWait.value === "shaders" ? "shaders" : "all") as "all" | "shaders",
+    traced: (vTraced.value === "live" ? "live" : Number(vTraced.value)) as "live" | number,
+    integrator: vInteg.value as TracedIntegrator,
+    shutter: SHUTTERS[vShutter.value] ?? 0,
+    bitrate: vBitrate.value as "standard" | "high" | "higher" | "constant",
+    detailReach: vReach.value === "game" ? null : (vReach.value as Settings["detailReach"]),
+  });
+  /** the tier chosen: its fields set */
+  const applyTier = (id: StudioTier) => {
+    const q = TIERS[id];
+    vRatio.value = String(q.ratio);
+    vSub.value = String(q.subsampling);
+    vWait.value = q.wait;
+    vTraced.value = String(q.traced);
+    vInteg.value = q.integrator;
+    vShutter.value = shutterKey(q.shutter);
+    vBitrate.value = q.bitrate;
+    vReach.value = q.detailReach ?? "game";
+  };
+  /** what the tier makes, said under it: the film's size and its canvas's, its pixels, its waits, its traced frames, its blur, its rate */
+  const syncTier = () => {
+    const tier = vTier.value as StudioTier | "custom";
+    const q = quality();
+    const draft = tier === "draft";
+    const [fw, fh] = [size[0] & ~1, size[1] & ~1];
+    const [w, h] = draft ? draftSize(fw, fh) : [fw, fh];
+    const fit = fitRatio(w, h, draft ? 1 : q.ratio, d.renderer.maxRender.dimension, TERRAIN_RASTER_MAX_PIXELS);
+    const ratio = fit.ratio;
+    const drawn = ratio * fit.scale;
+    const parts = [
+      drawn !== 1 ? tf("{0} × {1}, drawn at {2} × {3}", w, h, Math.round(w * drawn), Math.round(h * drawn)) : `${w} × ${h}`,
+      q.subsampling === 1 ? t("every pixel each frame") : tf("one pixel in {0} each frame", q.subsampling),
+      q.wait === "all" && !draft ? t("the data and shaders waited for") : t("the shaders waited for"),
+      q.traced === "live" || draft
+        ? t("traced scenes live")
+        : tf("traced scenes at {0} samples", q.traced) + (q.integrator === "reference" ? ` (${t("reference")})` : ""),
+      q.shutter > 0 && !draft ? tf("motion blur {0}°", Math.round(q.shutter * 360)) : t("no motion blur"),
+    ];
+    vTierNote.textContent = parts.join(" · ") + (fit.lowered && !draft ? ` — ${t("held within the ground raster's pixel budget")}` : "");
+  };
+  vTier.value = "quick";
+  applyTier("quick");
+  vTier.onchange = () => {
+    if (vTier.value !== "custom") applyTier(vTier.value as StudioTier);
+    syncTier();
+  };
+  // (a quality field edited by hand: the tier it now matches, else Custom)
+  for (const el of [vRatio, vSub, vWait, vTraced, vInteg, vShutter, vBitrate, vReach])
+    el.addEventListener("change", () => {
+      vTier.value = tierOf(quality()) ?? "custom";
+      syncTier();
+    });
   const canPick = typeof (window as { showSaveFilePicker?: unknown }).showSaveFilePicker === "function";
   vSave.innerHTML = `<option value="browser">${esc(t("The browser, then downloaded"))}</option>${canPick ? `<option value="pick">${esc(t("A file chosen at the start"))}</option>` : ""}`;
   vPng.disabled = typeof (window as { showDirectoryPicker?: unknown }).showDirectoryPicker !== "function";
@@ -466,6 +624,8 @@ export function setupRenderDialog(d: DialogDeps) {
       ? `⚠ ${tf("{0} exceeds this GPU's limits (max {1}px, {2} Mpx)", `${size[0]}×${size[1]}`, max.dimension, (max.pixels / 1e6).toFixed(0))}`
       : tf("{0} Mpx · ≈{1} MB of GPU memory", ((size[0] * size[1]) / 1e6).toFixed(1), mem.toFixed(0));
     btnStart.disabled = tooBig;
+    // (RV5: the film's size is the picture's: its tier's summary with it)
+    syncTier();
   };
   resSel.onchange = syncSize;
   wIn.onchange = hIn.onchange = syncSize;
@@ -664,14 +824,21 @@ export function setupRenderDialog(d: DialogDeps) {
     await writer.addFrame(px.data, px.width, px.height);
   };
 
-  /** The dialog's fields as a video asked. */
+  /** The dialog's fields as a video asked (the Draft button's, or the tier's: a draft). */
   const formJob = (draft: boolean): VideoJob => ({
     shot: vSource.value as Shot,
     seconds: Number(vDuration.value) || 24,
     fps: Number(vFps.value),
     rate: vRate.value === "live" ? "live" : Number(vRate.value),
     shutter: SHUTTERS[vShutter.value] ?? 0,
-    draft,
+    draft: draft || vTier.value === "draft",
+    ...(vTier.value !== "custom" ? { tier: vTier.value as StudioTier } : {}),
+    integrator: vInteg.value as TracedIntegrator,
+    hud: vHud.value as VideoJob["hud"],
+    ...(vReach.value !== "game" ? { detailReach: vReach.value as Settings["detailReach"] } : {}),
+    ...(vLook.value !== "game" ? { look: vLook.value as "camera" | "neutral" } : {}),
+    ...(vDof.value !== "game" ? { dof: vDof.value === "on" } : {}),
+    ...(vFlare.value !== "game" ? { lensFlare: Number(vFlare.value) } : {}),
     format: vFormat.value as VideoFormat,
     restore: vRestore.checked,
     sound: vSound.checked,
@@ -695,8 +862,9 @@ export function setupRenderDialog(d: DialogDeps) {
 
   /** A video started (the dialog's, the photo bar's, TARS's): why not, or null — it renders on, its end told by
    *  onVideo (else downloaded). */
-  function startVideo(job: VideoJob): string | null {
+  function startVideo(asked: VideoJob): string | null {
     if (video) return t("A video is rendering: stop it first");
+    const job = withTier(asked);
     const busy = d.busy?.();
     if (busy) return busy;
     if (job.shot === "take" && !d.take.ready) return t("No take: Replay › Video makes one");
@@ -806,8 +974,17 @@ export function setupRenderDialog(d: DialogDeps) {
     const before = job.restore !== false ? d.snapshot() : null;
     const undoDirector = shot === "director" ? d.director?.set() : undefined;
     const shutter = job.shutter ?? 0.5;
-    // (RV3: the Studio's traced frames converged at the samples asked — live unless asked; a draft's always live)
-    const converge = !draft && typeof job.traced === "number" && job.traced > 0 ? { spp: job.traced } : null;
+    // (RV3: the Studio's traced frames converged at the samples asked — live unless asked; a draft's always live; RV5: by the
+    // integrator asked)
+    const converge =
+      !draft && typeof job.traced === "number" && job.traced > 0 ? convergeOptions(job.traced, job.integrator ?? "high") : null;
+    // (RV5: the film's view, held by the Studio while it renders — the keys not asked, the game's)
+    const view: Partial<Settings> = {
+      ...(job.detailReach ? { detailReach: job.detailReach } : {}),
+      ...(job.dof !== undefined ? { dof: job.dof } : {}),
+      ...(job.lensFlare !== undefined ? { lensFlare: job.lensFlare } : {}),
+      ...(job.look ? { lookProfile: job.look } : {}),
+    };
     const base: OfflineOptions = draft
       ? {
           width: w,
@@ -851,6 +1028,8 @@ export function setupRenderDialog(d: DialogDeps) {
             ratio: draft ? 1 : job.ratio,
             wait: job.wait,
             converge,
+            view,
+            hud: job.hud,
             format: job.format,
             source: recSrc,
             // (RV8: its route's cells made before the first frame)
@@ -919,6 +1098,8 @@ export function setupRenderDialog(d: DialogDeps) {
             ratio: draft ? 1 : job.ratio,
             wait: job.wait,
             converge,
+            view,
+            hud: job.hud,
             format: job.format,
             sound: job.sound !== false,
             rate: bits,

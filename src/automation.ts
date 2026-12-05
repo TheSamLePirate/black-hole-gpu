@@ -45,7 +45,7 @@ import type { CockpitScreens } from "./ui/cockpitscreens";
 import type { SoundDirector } from "./audio/director";
 import { robotVoice, SoundEngine, sound } from "./audio/engine";
 import { levelOf, renderTape, wavOf } from "./audio/film-sound";
-import { hdr10Frame, pqEncode } from "./hdr10";
+import { hdr10Frame, pqEncode, SDR_WHITE_NITS } from "./hdr10";
 import { synthesize } from "./audio/formant";
 import { phonemes } from "./audio/g2p";
 import type { Speech } from "./audio/voice";
@@ -373,6 +373,7 @@ export function installBh(c: BhContext) {
     prep: r.prep,
     foci: r.foci,
     quality: r.quality,
+    held: r.held,
     file: r.file,
     rate: r.rate,
     png: r.png,
@@ -1208,6 +1209,8 @@ export function installBh(c: BhContext) {
           return last ? { running: false, ...studioReport(last) } : null;
         },
         stop: () => c.studio.stop(),
+        /** RV5: while a film renders, the settings it holds as the player had them (null: no film) — the ones put back after */
+        played: () => c.studio.played(),
         /** a measuring lever (RV8): false — a film's route not prepared before its first frame (the baseline); default true */
         prepRoute: (on = true) => {
           c.studio.prepRoute = on;
@@ -1443,7 +1446,10 @@ export function installBh(c: BhContext) {
             filmStack.hdr = lighten(filmStack.hdr, f.data, () => f.data.slice());
             f.data.set(filmStack.hdr);
           } else if (filmStack.on) {
-            const min = Math.round(pqEncode(filmStack.overNits) * 65535);
+            // (0: `over` of the film's own peak — hdrPeak × SDR white: the Sun's disc sits there; at 1 000 cd/m² fixed, a peak of 812
+            // stacked nothing, the HDR10 final without its analemma, sky-final)
+            const nits = filmStack.overNits || filmStack.over * Math.max(1, settings.hdrPeak) * SDR_WHITE_NITS;
+            const min = Math.round(pqEncode(nits) * 65535);
             filmStack.hdr = lighten(filmStack.hdr, f.data, () => new Uint16Array(f.data.length), min, 3);
             lighten(f.data, filmStack.hdr, () => f.data);
           }
@@ -1480,10 +1486,10 @@ export function installBh(c: BhContext) {
         },
         /** (PV5) The film's multiple exposure: "on" each frame from now laid on the stack (the brightest of each pixel kept) and the stack
          *  shown — over the view, in the HDR10 frame —; "over" only each frame's pixels at `over` of white or above (all three values;
-         *  the HDR10 frame's at `overNits` cd/m², else 1 000) laid on the stack, the stack laid on each frame filmed (the analemma's Suns
+         *  the HDR10 frame's at `overNits` cd/m², else at `over` of its peak) laid on the stack, the stack laid on each frame filmed (the analemma's Suns
          *  over each day's image); "off" the view itself again (the stack kept for an "on" after); "reset" emptied. The director grows
          *  its SDR image with `stackFrame` before each capture. */
-        stack: (mode: "on" | "over" | "off" | "reset", over = 0.97, overNits = 1000) => {
+        stack: (mode: "on" | "over" | "off" | "reset", over = 0.97, overNits = 0) => {
           if (mode === "reset") stackClear();
           else {
             filmStack.on = mode !== "off";

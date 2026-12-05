@@ -8,7 +8,9 @@ mesuré (4 déc. 21:20 UTC : le trajet préparé ne fait pas encore gagner de te
 « shaders seulement » 7,3× plus vite) ; RV12 fait (5 déc. 03:55 UTC : sans appareil, la caméra libre filmée — le Golden Gate au
 couchant, le terminateur de la Lune —, une attente parasite sur la Lune corrigée) ; RV3 premier lot (5 déc. : les images tracées
 convergées par le Studio, « Scènes tracées » ; la couleur du rendu hors ligne corrigée le même jour, ci-dessous : il prend le profil
-d'image de l'écran ; vivantes par défaut, pour le coût — Sam, 5 déc. ; les images hybrides tenues mesurées sans gain et retirées).**
+d'image de l'écran ; vivantes par défaut, pour le coût — Sam, 5 déc. ; les images hybrides tenues mesurées sans gain et retirées) ;
+RV5 premier lot (5 déc. : les paliers Brouillon, Rapide, Équilibré, Maximal et Personnalisé, les réglages du film tenus puis rendus,
+le flou de mouvement des films rallumé, la toile tenue dans le budget de pixels du raster ; temps mesurés sur ce Mac).**
 **Mode : normal** (décision de Sam, 4 déc. 2026). **Machine visée : ce Mac (M1 Max).**
 
 Références : [stratégie](ANALYSE-STRATEGIE-RENDU-2026-11-03.md) §7 (architecture), §8 (performance), §19 (expérience complète) ;
@@ -351,6 +353,59 @@ du traceur, eau et nuages pleins, portée du détail (`detailReach`), profondeur
 Ce sont des réglages du Studio : ils ne passent pas dans le jeu et sont rendus après le film. Le piège `KEEP_ON_PRESET` est
 connu (VIDEOS-PROMO §8.2). Les temps sont des estimations tirées des finals promo (720p ratio 2 : 0,35–0,5 s l'image) ; RV0 et
 RV11 les mesurent.
+
+**Fait (5 déc. 2026, premier lot ; e2e `studio-rv5`, ce Mac).**
+
+- **Les paliers** (`src/studio/tiers.ts` `TIERS`) : Rendu › Vidéo « Qualité du film » (`data-testid=video-tier`).
+  - Un palier pose d'un coup les champs de la qualité : ratio, sous-échantillonnage, attente, scènes tracées et leur intégrateur,
+    obturateur, débit, portée du détail.
+  - Un champ retouché donne le palier qu'il retrouve, sinon « Personnalisé » (`tierOf`).
+  - Une ligne sous le choix dit ce que le palier fait : taille, toile dessinée, pixels, attentes, échantillons, flou.
+  - Rapide est le palier par défaut. Il reprend les anciens défauts du dialogue.
+- **Le cadre du film reste hors des paliers** : taille (celle de l'image), cadence (25 et 50 ajoutés), HUD (« En vue cockpit », « Dans
+  toutes les vues », « Aucun »), look, profondeur de champ, reflets.
+- **Les réglages du Studio** : le film les tient sur les réglages du jeu pendant le rendu, puis les rend (`Studio.hold`/`release`). Ce sont
+  sa vue (portée, profondeur de champ, reflets, look), la porte du flou et le sous-échantillonnage.
+  - Pendant le film, les préférences écrites sont celles du joueur (`Studio.played`, `main.ts` `writePrefs`, même au `pagehide`).
+  - L'autosauvegarde attend la fin du film.
+  - Un enregistrement filmé n'écrase pas ces réglages (`rec-session.ts` `studioHeld`).
+  - Ils passent par les réglages du jeu, que la vue d'un spectateur recopie à chaque image. Avant ce lot, le sous-échantillonnage était
+    posé sur la seule copie de la vue.
+- **Le flou de mouvement des films** : l'obturateur du film n'agissait pas. La passe `motionBlur` ne tourne que si le réglage du jeu
+  `motionBlur` est au-dessus de 0, ce qui n'est pas le cas par défaut. Les films sortaient donc nets quel que soit l'obturateur choisi.
+  Le Studio ouvre maintenant cette porte quand l'obturateur dépasse 0 ; la longueur du flou reste celle du film (`shutterShare`).
+  - Témoin : le grain du bas de l'image (le sol), Rapide sans puis avec obturateur, sur trois passes : 3,49 → 2,77, 2,71 → 2,50 et
+    3,41 → 2,66.
+  - Planche `docs/progress/rendu-video/rv5-golden-gate-blur.jpg`.
+- **La toile tenue dans le budget du raster** : `TERRAIN_RASTER_MAX_PIXELS` vaut 4,19 Mpx. Au-delà, le raster du sol se met au repos
+  et le traceur dessine seul la Terre proche : mer verte, pont absent (vu à la première passe, PROBLEMES-A-REGLER).
+  - Le ratio est abaissé jusqu'à ce que la toile tienne : 1,42 au plus en 1080p, une toile de 2717×1528.
+  - Un film 4K est dessiné à l'échelle 0,71, remonté par le suréchantillonnage temporel (`fitRatio`, `quality.scale`).
+  - Le vrai ratio 2 revient à RV6, avec un budget plus grand pendant le film et sa vérification mémoire.
+- **Les images tracées convergées sont rendues à la taille du film** et non plus à celle de la toile : leurs échantillons font leur
+  anticrénelage.
+- **TARS** : l'outil `video` prend `quality` (quick, balanced ou maximal).
+
+| Palier | Ce qu'il pose | Golden Gate, F-35 cockpit (raster) | Gargantua (traceur) |
+|---|---|---|---|
+| Brouillon | 640×360, attente des shaders seuls, sans flou, 0,25 bit/px | 46 ms | 28 ms |
+| Rapide | 1080p, ratio 1, chaque pixel, données et shaders attendus, obturateur 180°, 0,5 bit/px | 98 ms (4K : 172 ms) | 63 ms (4K : 169 ms) |
+| Équilibré | ratio 2 (tenu à 1,42), scènes tracées à 16 éch., portée « très loin », 1 bit/px | 170 ms | 22,0 s (convergée : 21,2 s) |
+| Maximal | ratio 2 (tenu à 1,42), 64 éch. à l'intégrateur de référence, portée « très loin », QP 14 | 169 ms | 96,4 s (convergée : 95,3 s) |
+
+Les temps sont des médianes par image sur 6 images de 1920×1080 (le Brouillon en 640×360), sur ce Mac (M1 Max), le 5 déc.
+(`remote-results/studio-rv5/rv5.json`). La première image attend les données et les compilations : le 95ᵉ centile vaut 4 à 7 s
+au Golden Gate. TARS en Équilibré, sur 24 images : médiane 167 ms, 95ᵉ centile 321 ms. Planches : `rv5-golden-gate.jpg` et
+`rv5-gargantua.jpg` (les quatre paliers, puis un recadrage ×4 du centre).
+
+**Limites.**
+- Sur une scène raster, Maximal et Équilibré font la même image tant que RV6 n'a pas apporté ses leviers : sous-images, eau et nuages
+  à pleine cadence, vrai ratio 2.
+- La résolution du film reste celle du rendu d'image, en haut du dialogue.
+- Les temps n'ont été mesurés que sur ce Mac.
+- La qualité gagnée par palier se voit sur les planches ; aucune sonde ne la chiffre.
+- Observation non vérifiée : Gargantua en Équilibré a pris 27,5 s par image convergée avec une toile de 3840×2160, contre 21,2 s avec une
+  toile de 2717×1528. Les images vivantes dessinées à la taille de la toile pendant la convergence pourraient lui prendre du GPU.
 
 ### RV6 — Les leviers du palier Maximal (D3)
 

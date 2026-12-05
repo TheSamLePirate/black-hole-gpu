@@ -3,6 +3,26 @@
 Problèmes constatés, pas encore réglés. Chaque entrée : la date (UTC), ce qui est mesuré ou observé et sa source, la cause
 connue ou supposée, la piste. Une entrée réglée est barrée avec le commit qui la règle, pas effacée.
 
+## Au-delà de 4,19 Mpx, le raster du sol se met au repos et la Terre proche est tracée seule (relevé le 5 décembre 2026, e2e `studio-rv5`, ce Mac)
+
+**Observé** (ce Mac, M1 Max ; le F-35 au-dessus du Golden Gate, cockpit, 260 m sol ; planche
+`docs/progress/rendu-video/rv5-golden-gate-ratio2-before.jpg` : Rapide, Rapide « très loin », Rapide ratio 2, Équilibré ; après :
+`rv5-golden-gate-4k.jpg`) : un film du Studio de 1920×1080 au ratio 2 (cible de 3840×2160, 8,3 Mpx) sort avec une mer verte et sans le
+pont. Le même film au ratio 1, ou avec la seule portée « très loin », est juste.
+
+**Cause** : `TERRAIN_RASTER_MAX_PIXELS` (4 194 304, `src/system/terrain-raster-frame.ts` : « au plus 32 Mio de cibles »). Au-delà, le
+raster se met au repos (`idle("pixel-budget")`, `renderer.ts`) sans rien dire, et le traceur dessine seul la Terre proche : pas de
+maillages du décor, l'eau du traceur. Aucune erreur GPU.
+
+**Réglé pour le Studio** (RV5) : la toile d'un film reste sous ce budget (`tiers.ts` `fitRatio`) ; le ratio est abaissé (1,42 au plus en
+1080p) et un film 4K est dessiné à une échelle sous 1, remontée par le suréchantillonnage temporel. Le dialogue le dit.
+
+**Ouvert** :
+- Le jeu lui-même sur un écran 4K, ou une fenêtre de plus de 4,19 Mpx à l'échelle 1 (vue tenue, résolution dynamique coupée), pourrait
+  perdre son raster de la même façon. Non vérifié en jeu.
+- Le repos du raster n'est dit nulle part à l'écran.
+- Un vrai ratio 2 pour les films demande un budget plus grand pendant le film, avec la vérification mémoire de RV6.
+
 ## La mer du Golden Gate reste blanche après un film du Studio et 20 images à +20 EV (relevé le 5 décembre 2026, e2e `studio-rv3-hold` et sondes, ce Mac)
 
 **Reproduit** (ce Mac, M1 Max, 1600×900, le Golden Gate au couchant, nuageux, caméra libre gelée, raster au maximum ; sonde

@@ -318,7 +318,15 @@ export interface GameHost {
   };
   /** a video (renderdialog.ts, PLAN-MODES-AAA M8): a shot filmed — a draft to test it, or the final —, its state, stopped */
   video?: {
-    start(o: { shot: string; seconds?: number; fps?: number; draft?: boolean; format?: "mp4" | "webm" }): string | null;
+    start(o: {
+      shot: string;
+      seconds?: number;
+      fps?: number;
+      draft?: boolean;
+      format?: "mp4" | "webm";
+      /** RV5: the Studio's quality tier (studio/tiers.ts) */
+      tier?: "draft" | "quick" | "balanced" | "maximal";
+    }): string | null;
     state(): {
       shot: string;
       draft: boolean;
@@ -1792,14 +1800,15 @@ export function gameTools(h: GameHost): Tool[] {
     {
       name: "video",
       description:
-        "A video of the view, in every mode — each frame an offline render. shot: live (the scene goes on from now as it would: the ship and its autopilot, the mission, the time), take (the take recorded live with ● on the time bar), orbit (the auto-orbit around the target), dive (to the horizon), journey (through the wormhole), director (the director's cameras on the ship flown: chase, orbit, pass, tracking). draft: true for a quick test — 640×360, 4 samples, seconds to minutes — played at once with a button for the final; false for the final at the render dialog's size and quality (minutes to hours: say so). seconds (1–600), fps (24, 30, 60), format (mp4, else webm). start, status (frame, frames, time left), stop, shots (which can film now). The pilot sees it when it is done (a draft plays by itself; a final is saved).",
+        "A video of the view, in every mode — each frame an offline render. shot: live (the scene goes on from now as it would: the ship and its autopilot, the mission, the time), take (the take recorded live with ● on the time bar), orbit (the auto-orbit around the target), dive (to the horizon), journey (through the wormhole), director (the director's cameras on the ship flown: chase, orbit, pass, tracking). draft: true for a quick test — 640×360, 4 samples, seconds to minutes — played at once with a button for the final; false for the final at the render dialog's size and quality (minutes to hours: say so). seconds (1–600), fps (24, 25, 30, 50, 60), format (mp4, else webm). quality, a final's tier: quick (the game's image at its best, every frame complete — the default), balanced (supersampled twice, the traced scenes converged at 16 samples: a few times longer), maximal (the traced scenes at 64 samples by the reference integrator: the longest — say so). start, status (frame, frames, time left), stop, shots (which can film now). The pilot sees it when it is done (a draft plays by itself; a final is saved).",
       params: {
         action: { type: "string", enum: ["start", "status", "stop", "shots"] },
         shot: { type: "string", enum: ["live", "take", "orbit", "dive", "journey", "director"] },
         seconds: { type: "number", minimum: 1, maximum: 600 },
-        fps: { type: "number", minimum: 24, maximum: 60, integer: true, description: "24, 30 or 60" },
+        fps: { type: "number", minimum: 24, maximum: 60, integer: true, description: "24, 25, 30, 50 or 60" },
         draft: { type: "boolean" },
         format: { type: "string", enum: ["mp4", "webm"] },
+        quality: { type: "string", enum: ["quick", "balanced", "maximal"] },
       },
       required: ["action"],
       run: act((a) => {
@@ -1815,8 +1824,10 @@ export function gameTools(h: GameHost): Tool[] {
           shot: String(a.shot ?? "orbit"),
           seconds: a.seconds as number | undefined,
           fps: a.fps as number | undefined,
-          draft: a.draft === undefined ? true : !!a.draft,
+          // (a quality asked: a final at that tier, unless a draft is asked too)
+          draft: a.draft === undefined ? !a.quality : !!a.draft,
           format: a.format as "mp4" | "webm" | undefined,
+          ...(a.quality && a.draft !== true ? { tier: a.quality as "quick" | "balanced" | "maximal" } : {}),
         });
         return { ok: !error, error, video: V.state() };
       }),

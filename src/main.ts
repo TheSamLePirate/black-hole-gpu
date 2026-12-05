@@ -765,11 +765,15 @@ async function main() {
   // made here, before the time bar that reads it)
   /** a recording filmed: the room left as out of view since `at` (the loop's netSession step) */
   const filmAway = { on: false, at: 0 };
+  /** the Studio (made below): while it films, the settings it holds are its own — a recording's never set over them, the player's
+   *  written in their place (RV5) */
+  let filmStudio: { readonly active: boolean; played(): Partial<Settings> | null } | null = null;
   const recs = new RecSession({
     renderer,
     settings,
     camera,
     sim,
+    studioHeld: () => filmStudio?.played() ?? null,
     setSceneTime,
     othersBetween,
     craft: () => (camera.piloting ? fleet.active : null),
@@ -6277,12 +6281,16 @@ async function main() {
   const persistence = new Persistence({
     autosave: () => ({ on: settings.autosave, every: settings.autosaveEvery }),
     autosaveNow: () => tools.autosaveNow(),
-    writePrefs: () => writePrefs(settings),
+    // (RV5: a film's held settings — its sub-sampling, its view, its blur — not the player's: theirs written, even as the page goes)
+    writePrefs: () => {
+      const played = filmStudio?.played();
+      writePrefs(played ? { ...settings, ...played } : settings);
+    },
     // (a benchmark's settings are not the player's)
     ownPrefs: !benchPage,
     started: () => firstFrame,
-    // (a render's or a replay's scene — its poses, its settings — not the flight's)
-    busy: () => renderer.offlineActive || replay.active,
+    // (a render's, a film's or a replay's scene — its poses, its settings — not the flight's)
+    busy: () => renderer.offlineActive || replay.active || !!filmStudio?.active,
     // (refused — storage full or blocked —: said once, not every ten seconds; said again after one has taken)
     refused: () => panel.toast(t("Autosave failed — the browser's storage is full or blocked; save by hand (Pause › Save) or export")),
     time: (label, f) => cpuProf.time(label, f),
@@ -6347,7 +6355,7 @@ async function main() {
   }
   /** the Studio's film (PLAN-RENDU-VIDEO-AAA RV2): the canvas rendered at its size × its ratio, whatever the window's, the view and the
    *  HUD letterboxed to its shape (body.studio) — null: the window's */
-  let studioFrame: { width: number; height: number; ratio: number } | null = null;
+  let studioFrame: { width: number; height: number; ratio: number; scale: number } | null = null;
   function resize() {
     // (the scale the governor chose — a forced one first, the raster's, the canvas's without dynamic resolution: game/governor.ts)
     const renderScale = governor.scaleForResize();
@@ -9220,6 +9228,7 @@ async function main() {
   const studio = new Studio({
     renderer,
     settings: () => camera.viewSettings(),
+    game: () => settings,
     clock: filmClock,
     readiness: () => worldReadiness({ renderer, zones: async () => (await pwa.zones?.list()) ?? [] }),
     frame: (f) => {
@@ -9246,7 +9255,8 @@ async function main() {
       }
       document.body.classList.toggle("studio", !!f);
       // (the film's image at the scene's full scale: the governor would lower it, the frames being slow)
-      governor.force(f ? 1 : null);
+      // (RV5: under 1 for a film past the raster's pixel budget — a 4K film —, the temporal upsampling bringing it to the film's size)
+      governor.force(f ? f.scale : null);
       resize();
     },
     hud: () => {
@@ -9300,6 +9310,7 @@ async function main() {
       return out;
     },
   });
+  filmStudio = studio;
   // (its only interface while it films: the progress and Stop — the page's own hidden, the frames seen as they are made)
   mountStudioBar(studio);
   const cockpitScreenCapture = new CockpitScreenCapture(

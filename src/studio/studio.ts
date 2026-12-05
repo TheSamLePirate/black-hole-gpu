@@ -13,16 +13,22 @@ import { VideoWriter, type VideoFormat, type VideoRate } from "../video";
 import { type ByteSpool, browserFilm, type FilmSink, fileSink, memorySpool, opfsSpool, opfsWritable, sweepSpools } from "../video-file";
 import type { FilmClock } from "./film-clock";
 import { focusAt, sceneFoci } from "./route";
+import { TERRAIN_RASTER_MAX_PIXELS } from "../system/terrain-raster-frame";
+import { filmSettings, fitRatio } from "./tiers";
 
 export interface StudioDeps {
   renderer: Renderer;
   /** the settings the view draws with (the exported image's tone mapping) */
   settings: () => Settings;
+  /** the game's own settings (main.ts `settings`): a film's held settings set there — the view's, a spectator's copy, takes its
+   *  other keys from them each frame (spectator.ts) —; default the view's */
+  game?: () => Settings;
   clock: FilmClock;
   /** the world's data for the frame: ready, else why (worldReadiness) */
   readiness: () => Promise<{ ready: boolean; why: string[] }>;
-  /** the canvas's render size held (the film's × ratio) and the view letterboxed to its shape; null: the window's again */
-  frame: (f: { width: number; height: number; ratio: number } | null) => void;
+  /** the canvas's render size held (the film's × ratio) and the view letterboxed to its shape, the render scale held at `scale` (1, or
+   *  under it for a film past the raster's budget — RV5); null: the window's again */
+  frame: (f: { width: number; height: number; ratio: number; scale: number } | null) => void;
   /** the cockpit's HUD canvas (canvas.fl-hud), shown — null when none is drawn */
   hud: () => HTMLCanvasElement | null;
   /** whether the view is the cockpit's (its HUD, its helmet's symbology: kept by default, D2) */
@@ -97,6 +103,9 @@ export interface StudioJob {
   sink?: () => Promise<FilmSink>;
   /** RV4: each frame also written as a PNG into this folder (frame-00000.png …), for a montage elsewhere */
   pngDir?: FileSystemDirectoryHandle | null;
+  /** RV5: the film's view — its ground's detail reach, depth of field, lens flares, image profile —, held while it renders and set
+   *  back after (Studio.played: the player's own meanwhile); a key not given: the game's as played */
+  view?: Partial<Pick<Settings, "detailReach" | "dof" | "lensFlare" | "lookProfile">>;
   /** RV3 (Sam, 4 Dec 2026: « l'idée de "hors ligne", c'est pour donner du temps au tracer de converger ; pour le raster, pas besoin »):
    *  each traced frame — no raster in its view: space, the hole, the far Earth — rendered to convergence once complete, at these
    *  samples a pixel, its image the film's; a frame the raster draws (the near Earth, a near body) stays the live one. None: every frame
@@ -191,9 +200,20 @@ export interface StudioResult {
   prep: StudioPrep | null;
   /** RV8: the near scenes the film's route asked (route.ts sceneFoci: its stretches; 0 — no places, or the lever off) */
   foci: number;
-  /** the quality it was rendered at (D6): its sub-sampling and ratio, what its frames waited for; its traced frames' samples a pixel
-   *  (RV3; 0: live) */
-  quality: { subsampling: number; ratio: number; wait: "all" | "shaders"; spp: number };
+  /** the quality it was rendered at (D6): its sub-sampling and ratio (RV5: the asked one lowered to fit the device's textures and the
+   *  raster's pixel budget — `ratioLowered` —, its render scale under 1 past that budget), what its frames waited for; its traced
+   *  frames' samples a pixel (RV3; 0: live); its shutter (0: no blur) */
+  quality: {
+    subsampling: number;
+    ratio: number;
+    scale: number;
+    ratioLowered: boolean;
+    wait: "all" | "shaders";
+    spp: number;
+    shutter: number;
+  };
+  /** RV5: the settings it held while it rendered (its view's, the blur's gate, the sub-sampling) */
+  held: Partial<Settings>;
   /** its sound, null when none (why: `soundError`) */
   sound: StudioSound | null;
   soundError: string | null;
@@ -241,6 +261,35 @@ export class Studio {
     this.watch({ done: r.i, frames: r.n, elapsedS: s, etaS: r.i > 0 ? (s / r.i) * (r.n - r.i) : Number.NaN, waiting });
   }
   constructor(private d: StudioDeps) {}
+
+  /** RV5: the settings a film holds, as the player had them (null: none held — no film) — the preferences written meanwhile are
+   *  these (main.ts's persistence), not the film's */
+  private playedValues: Partial<Settings> | null = null;
+  played(): Partial<Settings> | null {
+    return this.playedValues;
+  }
+  /** The film's settings set on the game's (and the view's, when a spectator's copy), the player's kept to be put back. */
+  private hold(values: Partial<Settings>) {
+    const game = (this.d.game?.() ?? this.d.settings()) as unknown as Record<string, unknown>;
+    const view = this.d.settings() as unknown as Record<string, unknown>;
+    const played: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(values)) {
+      played[k] = game[k];
+      game[k] = v;
+      if (view !== game) view[k] = v;
+    }
+    this.playedValues = played as Partial<Settings>;
+  }
+  /** The player's settings put back (the game's and the view's). */
+  private release() {
+    const played = this.playedValues;
+    if (!played) return;
+    const game = this.d.game?.() ?? this.d.settings();
+    const view = this.d.settings();
+    Object.assign(game, played);
+    if (view !== game) Object.assign(view, played);
+    this.playedValues = null;
+  }
 
   get active() {
     return !!this.run;
@@ -374,7 +423,16 @@ export class Studio {
     const height = Math.max(16, Math.round(o.height) & ~1);
     const fps = o.fps ?? 24;
     const n = Math.max(1, Math.round(o.frames ?? (o.source ? o.source.seconds * fps : fps)));
-    const ratio = Math.min(4, Math.max(1, o.ratio ?? 1));
+    // (RV5: the canvas within the device's textures — a 4K film at ratio 2 is 7680×4320 —, the scene's target within the raster's
+    // pixel budget: past it the raster idles, the near Earth traced alone; a larger budget for films is RV6's, with its memory check)
+    const fit = fitRatio(
+      width,
+      height,
+      Math.min(4, Math.max(1, o.ratio ?? 1)),
+      this.d.renderer.maxRender.dimension,
+      TERRAIN_RASTER_MAX_PIXELS,
+    );
+    const ratio = fit.ratio;
     const hud = o.hud ?? "cockpit";
     const capMs = (o.waitCapS ?? 30) * 1000;
     const run = { stop: false, i: 0, n, started: performance.now(), abort: new AbortController() };
@@ -396,7 +454,16 @@ export class Studio {
       wallS: 0,
       prep: null,
       foci: 0,
-      quality: { subsampling: o.subsampling ?? 1, ratio, wait: o.wait ?? "all", spp: o.converge?.spp ?? 0 },
+      quality: {
+        subsampling: o.subsampling ?? 1,
+        ratio,
+        scale: fit.scale,
+        ratioLowered: fit.lowered,
+        wait: o.wait ?? "all",
+        spp: o.converge?.spp ?? 0,
+        shutter: o.shutter ?? 0.5,
+      },
+      held: {},
       sound: null,
       soundError: null,
       file: null,
@@ -410,10 +477,15 @@ export class Studio {
     // (the sky chart's words are the interface's: not in the film)
     const words = r.exportWords;
     r.exportWords = null;
-    // (D6: the film's sub-sampling, not the game's as it is played — the player's set back after)
-    const S = this.d.settings();
-    const playedSub = S.realtimeSubsampling;
-    S.realtimeSubsampling = res.quality.subsampling as Settings["realtimeSubsampling"];
+    // (D6, RV5: the film's settings — its sub-sampling, its view, the motion blur's gate for its shutter —, not the game's as it is
+    // played: held on the game's settings, the player's set back after)
+    res.held = filmSettings({
+      subsampling: res.quality.subsampling,
+      shutter: res.quality.shutter,
+      view: o.view,
+      played: this.d.game?.() ?? this.d.settings(),
+    });
+    this.hold(res.held);
     try {
       if (o.encode !== false) {
         const cfg = await VideoWriter.supported(width, height, fps, o.format ?? "mp4", o.rate);
@@ -429,7 +501,7 @@ export class Studio {
         res.format = writer.format;
         res.rate = writer.rate;
       }
-      this.d.frame({ width, height, ratio });
+      this.d.frame({ width, height, ratio, scale: fit.scale });
       // (RV8: the near scene centred along the film's route — the first stretch's asked now, made while the route's cells are)
       const places = this.focusRoute ? (o.source?.places ?? []) : [];
       const foci = places.length ? sceneFoci(places, FOCUS_HOLD * r.earthScenery.nextRadius()) : [];
@@ -456,7 +528,7 @@ export class Studio {
         r.earthScenery.paused = false;
       }
       // (the sound taped as the film is stepped — a recording brings its own)
-      this.d.clock.start({ fps, shutter: o.shutter ?? 0.5, audio: withSound && !o.source });
+      this.d.clock.start({ fps, shutter: res.quality.shutter, audio: withSound && !o.source });
       // (the canvas at its new size: one frame drawn over the scene as it stands before the first step)
       await this.drawn(this.d.clock.converge(1), 5000);
       for (let i = 0; i < n && !run.stop; i++) {
@@ -471,7 +543,8 @@ export class Studio {
         f.at = this.d.sample?.() ?? null;
         if (this.trace) f.scene = this.d.scene?.();
         // (RV3: a traced frame converged offline — its image the one read back; the next step lets it go)
-        if (o.converge && o.converge.spp > 0) await this.converged(o.converge, f, run.abort.signal);
+        // (at the film's size: its samples are its antialiasing — the ratio's supersampling is the raster's)
+        if (o.converge && o.converge.spp > 0) await this.converged({ width, height, ...o.converge }, f, run.abort.signal);
         const img = await this.compose({ width, height, hud });
         if (i === 0) {
           res.render = [r.size.width, r.size.height];
@@ -507,7 +580,7 @@ export class Studio {
     } finally {
       writer?.close();
       r.exportWords = words;
-      S.realtimeSubsampling = playedSub;
+      this.release();
       this.d.clock.stop();
       this.d.frame(null);
       r.earthScenery.focus = null;

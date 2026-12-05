@@ -151,6 +151,8 @@ export interface RecDeps {
   active(): string;
   /** the displays as drawn this frame (game/craft-feed.ts screensIn) */
   screens?(): Omit<FilmScreens, "pcdRev" | "deck">;
+  /** RV5: the settings the Studio's film holds (Studio.played: their keys) — its own, never the recording's */
+  studioHeld?(): Partial<Settings> | null;
 }
 
 const lerp = (a: readonly number[], b: readonly number[], u: number) => a.map((x, k) => x + (b[k]! - x) * u) as [number, number, number];
@@ -401,7 +403,8 @@ export class RecSession {
       const s = settingsBetween(sa, sb, u, PLACE_KEYS) as Record<string, unknown>;
       // (the settings the view is drawn from — the spectator's when there is one, camera.viewSettings() — and the game's: the camera the
       // recording's exactly, not the ship's settings under a spectator still drawn from its own)
-      for (const S of targets()) for (const k in s) if (!STUDIO_OWNED.has(k)) S[k] = s[k];
+      const held = d.studioHeld?.() ?? {};
+      for (const S of targets()) for (const k in s) if (!STUDIO_OWNED.has(k) && !(k in held)) S[k] = s[k];
       const A = a.r,
         B = b.r;
       const fields: Held = {
@@ -491,7 +494,8 @@ export class RecSession {
       /** its craft flown (the settings of its first frame), waited for (capped): why not, or null */
       begin: async (): Promise<string | null> => {
         const first = rec.frames[0]!.set as Record<string, unknown>;
-        for (const S of targets()) for (const k in first) if (!STUDIO_OWNED.has(k)) S[k] = first[k];
+        const held = d.studioHeld?.() ?? {};
+        for (const S of targets()) for (const k in first) if (!STUDIO_OWNED.has(k) && !(k in held)) S[k] = first[k];
         apply(0);
         const t0 = performance.now();
         while (rec.craft && d.active() !== rec.craft && performance.now() - t0 < 20_000) await new Promise((q) => setTimeout(q, 50));

@@ -92,8 +92,9 @@ __bh.film.stationOver(14, 2);               // the station's port camera (shipMo
 __bh.film.stack("on");                      // (PV5) a multiple exposure: each frame laid on the ones before, the brightest of each pixel kept
                                             //   ("lighten" on the final image: star trails, an analemma); "off" stops adding, "reset" forgets
                                             //   the stack; film.stop() clears it. HDR10 frames (hdrFrame): the max of their PQ codes
-__bh.film.stack("over", 0.97, 1000);        // … only each frame's pixels at 97 % of white or above (all three values; the HDR10 frame's at
-                                            //   1 000 cd/m²) laid on the stack, the stack laid on each frame filmed: an analemma's Suns over
+__bh.film.stack("over", 0.97);              // … only each frame's pixels at 97 % of white or above (all three values; the HDR10 frame's at
+                                            //   97 % of its peak, hdrPeak × 203 cd/m², or at a 3rd argument in cd/m²) laid on the stack,
+                                            //   the stack laid on each frame filmed: an analemma's Suns over
                                             //   each day's own image (at a fixed exposure the disc is the one place that saturates)
 await __bh.film.stackFrame();               // the frame just drawn added to the stack, the stack shown over #view (a canvas #film-stack —
                                             //   "over": its stacked pixels only) for the SDR capture → [w, h]; null when no stack on (the
@@ -133,7 +134,14 @@ __bh.studio.start({ width: 1920, height: 1080, fps: 24, frames: 240, shutter: 0.
 __bh.studio.start({ …, converge: { spp: 16, capS: 120 } }); // RV3 (5 Dec): each traced frame (renderer.rasterInView false: space,
                               //   the hole, the far Earth), once complete, rendered offline to convergence at spp samples a pixel (the
                               //   film clock's still; other OfflineOptions taken, STILL_DEFAULTS otherwise) — its image the film's; a frame
-                              //   with the raster in its view stays live; a frame not converged in capS [s] (default 120) taken live, told
+                              //   with the raster in its view stays live; a frame not converged in capS [s] (default 120) taken live, told;
+                              //   RV5 (5 Dec): rendered at the film's size (its samples its antialiasing — the ratio is the raster's)
+__bh.studio.start({ …, view: { detailReach: "veryFar", dof: true, lensFlare: 0.6, lookProfile: "neutral" } }); // RV5 (5 Dec): the film's
+                              //   view, held on the game's settings while it renders (the keys not given: as played) with the motion
+                              //   blur's gate (motionBlur on for a shutter > 0 — its exposure the film's —, 0 without) and the
+                              //   sub-sampling; all set back after. The ratio lowered to fit the device's textures (quality.ratioLowered)
+__bh.studio.played();         // RV5: while a film renders, the settings it holds as the player had them (null: no film) — the preferences
+                              //   written meanwhile (pagehide included) are these, a recording filmed never sets its own over them
 __bh.studio.state();          // running: { running, frame, frames, elapsedS }; done: { running: false, frames, width, height, render, shown, format, bytes,
                               //   stopped, error, wallS, sound: { seconds, peakDb, rmsDb, calls, firstUs, codec, bitrate, renderMs } | null, soundError,
                               //   kept, summary: { median, p95, max, waited, held, incomplete, standIns, waits }, log: [per frame:
@@ -143,7 +151,8 @@ __bh.studio.state();          // running: { running, frame, frames, elapsedS }; 
                               //   RV8: summary.waitMs — the film's wait by reason [ms], a held frame's time under each reason it
                               //   waited on then (log[i].waitBy, per frame); prep — the route prepared before the first frame:
                               //   { route, ms, cells: { buildings|streets|meshes|forests: { wanted, made, failed, ms } } } | null;
-                              //   quality — the film's as rendered: { subsampling, ratio, wait, spp }; foci — the near scenes its route
+                              //   quality — the film's as rendered: { subsampling, ratio, ratioLowered, wait, spp, shutter } (RV5);
+                              //   held — the settings it held (RV5); foci — the near scenes its route
                               //   asked (RV8: route.ts sceneFoci, 0 without places or with focusRoute off)
                               //   RV3: summary.converged (frames rendered offline), convergeMs (their offline render's median [ms]),
                               //   liveRaster (left live: the raster in view), convergeFailed; log[i].still — { ms, spp } | "raster" |
@@ -218,6 +227,11 @@ __bh.studio.rec.film({ recording: id, from: 0, to: 6, fps: 24, draft: false, sub
                                //   or null. Its progress: __bh.studio.state(). RV3: traced: "live" | 16 | 64 — « Traced scenes »
                                //   (data-testid=video-traced): the traced frames converged at so many samples a pixel (default "live":
                                //   ~50× a live frame's cost; their colour the screen's since 5 Dec 2026 — a draft's always live)
+                               //   RV5 (5 Dec): tier: "draft" | "quick" | "balanced" | "maximal" (studio/tiers.ts TIERS: its ratio,
+                               //   sub-sampling, waits, traced samples and integrator, shutter, bitrate, detail reach — where the job
+                               //   says nothing; « Film quality », data-testid=video-tier); integrator: "high" | "reference"; hud:
+                               //   "cockpit" | "all" | "off"; the film's view — look: "camera" | "neutral", dof, lensFlare, detailReach —
+                               //   held while it renders and set back after (not given: the game's)
 __bh.studio.rec.lastVideo();   // the last video the dialog made: { name, frames, seconds, width, height, fps, format, bytes, draft, sound,
                                //   soundError } | null (sound as __bh.studio.state()'s)
 await __bh.studio.rec.videoPart(0, 4 << 20); // its bytes from an offset, base64
