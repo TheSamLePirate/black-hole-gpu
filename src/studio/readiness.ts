@@ -129,18 +129,24 @@ export async function worldReadiness(d: ReadinessDeps, o?: { track?: { points: r
   if (s && !none.includes(String(s.status)) && (s.status !== "ready" || s.quick))
     why.push(`near scene ${s.status}${s.quick ? " (quick)" : ""}`);
   if (d.renderer.earthScenery?.pending) why.push(`near scene pending: ${d.renderer.earthScenery.pendingWhy()}`);
+  // (no near scene — the same reasons —: its box is none (scenery.ts drawnBox), so neither the far layer nor the street, mesh and
+  // forest cells are drawn, and the cells cannot hold a frame — said in the notes. From orbit the pools' gauges and the far layer's
+  // last wanted set never empty: the sky film's two orbit shots waited 3.7 s a frame for 2 477 building cells « past the bound »,
+  // 26 of its 86 min, PV5, 5 Dec 2026)
+  const sceneless = !!s && none.includes(String(s.status));
+  const cellWhy: string[] = [];
   const p = cellPool().stats();
-  if (p.queued || p.running || p.beyond) why.push(`cells: ${p.queued} queued, ${p.running} running, ${p.beyond} past the bound`);
+  if (p.queued || p.running || p.beyond) cellWhy.push(`cells: ${p.queued} queued, ${p.running} running, ${p.beyond} past the bound`);
   // (the streets' cells — J8-L —, when asked)
   const st = streetPoolMade()?.stats();
   const mp = meshPoolMade()?.stats();
   if (mp && (mp.queued || mp.running || mp.beyond))
-    why.push(`mesh cells: ${mp.queued} queued, ${mp.running} running, ${mp.beyond} past the bound`);
+    cellWhy.push(`mesh cells: ${mp.queued} queued, ${mp.running} running, ${mp.beyond} past the bound`);
   const fp = forestPoolMade()?.stats();
   if (fp && (fp.queued || fp.running || fp.beyond))
-    why.push(`forest cells: ${fp.queued} queued, ${fp.running} running, ${fp.beyond} past the bound`);
+    cellWhy.push(`forest cells: ${fp.queued} queued, ${fp.running} running, ${fp.beyond} past the bound`);
   if (st && (st.queued || st.running || st.beyond))
-    why.push(`street cells: ${st.queued} queued, ${st.running} running, ${st.beyond} past the bound`);
+    cellWhy.push(`street cells: ${st.queued} queued, ${st.running} running, ${st.beyond} past the bound`);
   const far = d.renderer.farBuildingsOn
     ? ((await d.renderer.farBuildings()).layer as {
         missing?: number;
@@ -156,8 +162,9 @@ export async function worldReadiness(d: ReadinessDeps, o?: { track?: { points: r
     const refused = far.missingRefused ?? 0;
     const nearest = far.missingNearestM ?? 0;
     if (refused === far.missing && nearest >= FAR_BUDGET_NEAR_M) pastBudget = { cells: refused, nearestM: Math.round(nearest) };
-    else why.push(`far layer: ${far.missing} wanted cells not resident`);
+    else cellWhy.push(`far layer: ${far.missing} wanted cells not resident`);
   }
+  why.push(...(sceneless ? [] : cellWhy));
   // (a track — J8-A: the flight's points —: what the whole flight will ask, not only the view at the start — a ready zone whose
   // corridor covers every point, its building and street cells prepared; and every far cell within the far layer's reach of the
   // track, every street cell within the lamps', in the prepared caches; J8-8: every mesh cell within MESH_NEAR_M of it — the BD
@@ -244,5 +251,6 @@ export async function worldReadiness(d: ReadinessDeps, o?: { track?: { points: r
   }
   // (said, not holding: « far layer: N past the budget, nearest X km »)
   const notes = pastBudget ? [`far layer: ${pastBudget.cells} past the budget, nearest ${(pastBudget.nearestM / 1000).toFixed(1)} km`] : [];
+  if (sceneless && cellWhy.length) notes.push(`no near scene (${s?.status}), not waited for: ${cellWhy.join("; ")}`);
   return { ready: why.length === 0, why, notes, cells: p, far, track };
 }

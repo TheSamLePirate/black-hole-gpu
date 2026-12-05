@@ -137,7 +137,10 @@ joueur ensuite ; la cible de rendu = taille du film × « Ratio de pixels » (1 
 Un enregistrement ne rejoue jamais ces réglages (`STUDIO_OWNED`) : un vol joué à ×6 et 0,8 se filme à ×1 et 1,2 (e2e `studio-rv8`).
 Ce qui bloque une image du film (Rendu › Vidéo « Attendre ») : « Toutes les données » (défaut) — `readiness` (tuiles, cellules, scènes)
 et les compilations (`frameCompleteness`), le trajet préparé d'abord ; « Les shaders seulement (rapide) » — les compilations seules,
-les données telles qu'elles sont, pas de trajet préparé (e2e `studio-rv8`, `RV8_WAIT=shaders`).
+les données telles qu'elles sont, pas de trajet préparé (e2e `studio-rv8`, `RV8_WAIT=shaders`). Sans scène proche (au-dessus de 12 km,
+en orbite), les cellules et la couche lointaine ne sont pas dessinées et `readiness` ne les attend plus ; il les cite dans ses
+`notes`. Mesuré sur kerr-mini le 5 déc. 2026 : les deux plans en orbite du film du ciel passent de 432 images × 3,7 s d'attente
+abandonnée (`sky-final2`, au commit 245835660) à aucune attente (`sky-orbit-wait`).
 
 **Les paliers du Studio (RV5, 5 déc.)** — aucune passe nouvelle (`src/studio/tiers.ts`) :
 - **Réglages tenus.** Pendant un film, le Studio tient sur les réglages du jeu sa vue (`detailReach`, `dof`, `lensFlare`,

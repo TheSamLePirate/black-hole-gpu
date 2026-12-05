@@ -2490,7 +2490,10 @@ in (`earthTiles.pending`, `orthoPending` 0) and none failed (`standIns` 0: a til
 is no longer pending but drawn from its parent's), about the Moon or Mars their own tiles in (`moonTiles.pending` 0 while drawn —
 « mars tiles n pending », PV5 3 Dec 2026), the near scene complete (`earthScenery.stats().status` ready, not the quick one, nothing
 pending — none wanted where it is, `altitude` over 12 km, `away-from-earth`, `polar-limit`, `off`: nothing to wait for, PV5 3 Dec 2026), the building cells' pool idle (nothing queued, running, nor waiting past its bound — `__bh.sys.cells.stats()`), and with
-the far layer on, its wanted cells all resident (`farBuildings().layer.missing`, when the layer says it). `why`: what is not yet, in
+the far layer on, its wanted cells all resident (`farBuildings().layer.missing`, when the layer says it) — the cells' pools and the far
+layer only while a near scene is wanted: without one (over 12 km, in orbit…) none of them is drawn, they are said in `notes`
+(« no near scene (altitude), not waited for: … ») and hold nothing (from orbit the pools' last gauges never emptied: 26 of the sky
+film's 86 min waited for them, PV5 5 Dec 2026). `why`: what is not yet, in
 words (the near scene pending with its reason — `earthScenery.pendingWhy()`: a scene being built, its step and kind; a new one wanted,
 the drawn one's kind, the next's, since when asked or its error; drawn under 600 ms ago —, PLAN-VIDEOS-PROMO PV4); `cells`: the pool's stats; `far`: the layer's. The J8-A e2e waits on it before the take-off.
 

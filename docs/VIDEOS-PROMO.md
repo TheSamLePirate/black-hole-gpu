@@ -332,3 +332,12 @@ orbite basse au-dessus de chaque lieu à chaque saut d'horloge), des plans `path
   le filet d'étoiles est passé au Cervin, éclairé par la Lune dans le dos (+2 EV).
 - **Mouvements** (Sam : « un peu de mouvement caméra pour rendre la scène plus spatiale ») : les plans des aurores glissent et
   tournent (`to`, `end` : cap, tangage, hauteur d'arrivée, adoucis).
+- **Final et bande-annonce** (5 déc.) : final HDR10 `sky-final2`, 99,6 s, 1,26 s par image sur kerr-mini. Dans la bande-annonce
+  (Sam : « oui »), un acte « LE VRAI CIEL — chaque éclipse, chaque aurore, à son heure » est placé entre la rentrée du Ranger et le
+  système solaire. Il compte huit plans (Kirkjufell, couronne, Hamnøy, 400 km, 4 000 km, Everest, analemme, Cervin), soit 28,6 s de
+  plus : 148,4 s en tout (`remote-results/trailer/cut-hdr10-ciel.json`, `cut-sdr-ciel.json`). Le plan large de la totalité en est
+  écarté, parce qu'il se lit comme un ciel de jour. L'acte est muet, comme le reste de l'espace dans la bande-annonce : la caméra
+  libre n'enregistre pas de son.
+- **L'attente des données depuis l'orbite** : sans scène proche (au-dessus de 12 km), ni la couche lointaine ni les cellules ne sont
+  dessinées, et `readiness` ne les attend plus ; il les cite dans ses `notes`. Avant ce correctif, les deux plans en orbite
+  attendaient environ 3,7 s par image des cellules « hors borne » qui ne viennent jamais, soit 26 des 86 minutes du final.
