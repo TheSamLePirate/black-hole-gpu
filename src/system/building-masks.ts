@@ -29,7 +29,17 @@ export function setBuildingMasks(rings: readonly (readonly [number, number][])[]
   const k = rings.map((r) => r.map((p) => `${p[0].toFixed(7)},${p[1].toFixed(7)}`).join(";")).join("|");
   if (k === key) return null;
   key = k;
-  const next = rings
+  const next = masksOf(rings);
+  const touched = new Set<string>();
+  for (const m of [...masks, ...next]) for (const c of cellsUnder(m)) touched.add(c);
+  masks = next;
+  revision++;
+  return touched;
+}
+
+/** Masks of outlines ([lon, lat][], at least three points) — their boxes made (the scenery's worker's, from its request) */
+export function masksOf(rings: readonly (readonly (readonly [number, number])[])[]): BuildingMask[] {
+  return rings
     .filter((r) => r.length >= 3)
     .map((r) => {
       let w = Infinity,
@@ -44,11 +54,6 @@ export function setBuildingMasks(rings: readonly (readonly [number, number][])[]
       }
       return { ring: r.map((p) => [p[0], p[1]] as [number, number]), box: { w, s, e, n } };
     });
-  const touched = new Set<string>();
-  for (const m of [...masks, ...next]) for (const c of cellsUnder(m)) touched.add(c);
-  masks = next;
-  revision++;
-  return touched;
 }
 
 /** the cells (CELL_Z) a mask's box touches */

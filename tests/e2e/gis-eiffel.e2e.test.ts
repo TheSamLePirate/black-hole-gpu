@@ -2,13 +2,16 @@ import { afterAll, expect, test } from "bun:test";
 import { mkdirSync } from "node:fs";
 import { App, E2E, stopServer } from "./lib/app";
 import { gpuTimes, passesJs } from "./lib/bridge-views";
+import { readPng } from "./lib/png";
 
 // The GIS viewer's first example, the Eiffel Tower (docs/PLAN-GIS-VIEWER-AAA.md G4-3D, fourth lot — Sam, 5 Dec 2026: « des objets
 // 3D cool de bonne qualité, comme la tour Eiffel »): the panel's « Examples » adds it (scripts/build-gis-samples.ts: CC BY 4.0 model,
 // placed on the BD TOPO's footprint of its base), the game's buildings under it left out (system/building-masks.ts), a real click
-// on it selects it, « Aller à » frames it whole, hiding its layer gives the game's buildings back; its cost against them.
-// Steps: 1 boot · 2 Paris without it · 3 the example · 4 its place from above · 5 a click · 6 the framing · 7 its layer hidden ·
-// 8 its cost · 9 errors.
+// on it selects it, « Aller à » frames it whole, hiding its layer gives the game's buildings back; its cost against them. Its
+// shadows (Sam, 5 Dec 2026: « les objets 3D sont-ils ombrés et éclairés correctement ? »): on the ground from above, on itself
+// framed — each against the same frozen view with `ship.gisCast` off (the negative witness: no shadow then).
+// Steps: 1 boot · 2 Paris without it · 3 the example · 4 its place from above (its shadow on the ground) · 5 a click · 6 the
+// framing (its shadow on itself) · 7 its layer hidden · 8 its cost · 9 errors.
 // Shots in remote-results/gis-eiffel/. Each failed check is collected (the test goes on) and said at the end.
 // One IGN-heavy e2e at a time across the two Macs (Paris's tiles). Duration: unmeasured yet.
 // Done when: the nine steps said.
@@ -32,6 +35,7 @@ type Models = {
   masks: number;
   masked: { near: number; far: number };
   overgroundRemasked?: number;
+  overgroundCutWrites?: number;
   placed: { id: string; lat: number; lon: number; h: number }[];
 };
 
@@ -93,6 +97,35 @@ test.skipIf(!E2E)(
     /** the tower's triangles drawn at the last frame (the craft's pass's draws: its level of detail) */
     const towerTris = () =>
       app.js<number>(`(__bh.renderer.ship.lastDraws ?? []).filter((d) => d.id.startsWith("gis:")).reduce((s, d) => s + d.tris, 0)`);
+    /** The frozen view shot again with the GIS objects' shadows off (ship.gisCast): the pixels the shadows darkened — darker by more
+     *  than 12 % with them, in a box [fx0, fy0, fx1, fy1] of the frame — counted, their centroid [frame fractions]. */
+    const castDiff = async (on: string, off: string, box: [number, number, number, number]) => {
+      await app.js("(__bh.freeze(true), __bh.renderer.ship.gisCast = false, true)");
+      await Bun.sleep(1500);
+      await app.shot(off);
+      await app.js("(__bh.renderer.ship.gisCast = true, true)");
+      const a = readPng(new Uint8Array(await Bun.file(on).arrayBuffer())),
+        b = readPng(new Uint8Array(await Bun.file(off).arrayBuffer()));
+      const lum = (p: typeof a, i: number) =>
+        0.2126 * p.data[i * p.channels]! + 0.7152 * p.data[i * p.channels + 1]! + 0.0722 * p.data[i * p.channels + 2]!;
+      let n = 0,
+        sx = 0,
+        sy = 0,
+        all = 0;
+      for (let y = Math.floor(box[1] * a.height); y < box[3] * a.height; y++)
+        for (let x = Math.floor(box[0] * a.width); x < box[2] * a.width; x++) {
+          const i = y * a.width + x;
+          const la = lum(a, i),
+            lb = lum(b, i);
+          all++;
+          if (lb > 12 && la < 0.88 * lb) {
+            n++;
+            sx += x / a.width;
+            sy += y / a.height;
+          }
+        }
+      return { share: n / Math.max(all, 1), n, cx: n ? sx / n : -1, cy: n ? sy / n : -1 };
+    };
     const freezeShot = async (file: string) => {
       // (the image settled first: the scene, the cells, the temporal history — a shot at 3 fps after a move showed a ghost)
       await app.settled(30_000);
@@ -120,7 +153,9 @@ test.skipIf(!E2E)(
     try {
       // ---------------------------------------------------------------- 1
       await app.step("1 · démarrage");
-      await app.js(`(() => { Object.assign(__bh.settings, { ship: false, earthPipeline: "raster", dof: false, motionBlur: 0 });
+      // (a clear sky — Sam, 5 Dec: « règle weather fair et couverture nuageuse à 0 » —: the Sun's light whole, the shadows judged)
+      await app.js(`(() => { Object.assign(__bh.settings, { ship: false, earthPipeline: "raster", dof: false, motionBlur: 0,
+        weather: "fair", earthClouds: 0 });
         __bh.game.setDate("2026-07-10T08:00:00Z"); __bh.touch(); return 1; })()`);
       check((await app.js<string | null>("__bh.gis.open()")) === null, "open() in the free camera without a craft");
       const ex = await app.js<{ id: string; title: string; credit: string }[]>("__bh.gis.examples()");
@@ -158,7 +193,31 @@ test.skipIf(!E2E)(
       check(!!m1 && m1.masked.near >= 3 && m1.masked.near <= 6, `the game's tower buildings left out (${m1?.masked.near} near)`);
       // (the far levels' overground — the IGN's surface model, the real tower's lattice in it — cut under it: its tiles put again;
       // 5 Dec, without it, a dark block of it round the second floor from the Trocadéro once the J8 boxes went)
-      check((m1?.overgroundRemasked ?? 0) > 0, `the relief's tiles put again with their overground cut (${m1?.overgroundRemasked})`);
+      // (the scene made again under the mask — its street lamps and wind turbines there left out: Sam, 5 Dec, « ya 2 lampadaires au
+      // milieu de la tour … ou alors c'est des éoliennes »; OSM's two turbines of its second floor stood on the ground)
+      {
+        let st: { status: string; lampsMasked: number; turbinesMasked: number } | null = null;
+        for (let k = 0; k < 20; k++) {
+          st = await app.js(
+            "(() => { const s = __bh.renderer.earthScenery.stats(); return { status: s.status, lampsMasked: s.lampsMasked, turbinesMasked: s.turbinesMasked }; })()",
+          );
+          if (st?.status === "ready" && (st.lampsMasked > 0 || st.turbinesMasked > 0)) break;
+          if (k % 3 === 0) console.log(`  … the scene under the mask: ${k * 1.5} s — ${JSON.stringify(st)}`);
+          await Bun.sleep(1500);
+        }
+        const mk = await models();
+        console.log(`  under the tower: scene ${JSON.stringify(st)} · far lamps ${JSON.stringify(mk?.masked)}`);
+        check(
+          (st?.lampsMasked ?? 0) + (st?.turbinesMasked ?? 0) > 0,
+          `the street lamps or wind turbines under it left out (${st?.lampsMasked} lamps, ${st?.turbinesMasked} turbines)`,
+        );
+      }
+      // (put again when drawn already, or cut as they are written when they come after the mask — 5 Dec, a run had none put again)
+      const m1c = await waitModels((m) => (m?.overgroundCutWrites ?? 0) > 0, "a relief tile written with its overground cut", 20);
+      check(
+        (m1c?.overgroundCutWrites ?? 0) > 0,
+        `the relief's tiles written with their overground cut (${m1c?.overgroundCutWrites}; ${m1c?.overgroundRemasked} put again)`,
+      );
       const fid = await app.js<string | null>(`__bh.gis.find("Tour Eiffel", 5).find((f) => f.type === "Point")?.id ?? null`);
       const ext = fid
         ? await app.js<{ rings: number[][][]; hLow: number; hHigh: number } | null>(`__bh.gis.extent(${JSON.stringify(fid)})`)
@@ -222,6 +281,14 @@ test.skipIf(!E2E)(
           check(isTower === want, `${d.k} at ${rs.join("/")} m: ${want ? "the tower's plinth" : "the ground"} (${got.join(" ")})`);
         }
       console.log(`  probes: ${hits.join(" ")}`);
+      // (its shadow on the ground: the view from above against it with the objects' shadows off — 10 h in Paris, the Sun to the
+      // south-east: a shadow to the north-west of the base)
+      {
+        const base = await toScreen(C.lat, C.lon, g0);
+        const d = await castDiff(`${OUT}/02-dessus.png`, `${OUT}/02-dessus-sans-ombre.png`, [0, 0.06, 0.78, 1]);
+        console.log(`  shadow from above: ${JSON.stringify(d)} — base at ${base ? `${base.fx.toFixed(3)}, ${base.fy.toFixed(3)}` : "?"}`);
+        check(d.share > 0.003, `its shadow on the ground from above (${(100 * d.share).toFixed(2)} % of the view darkened)`);
+      }
       await app.js("(__bh.freeze(false), true)");
       await app.stepDone(hits.join(" "), true);
 
@@ -230,8 +297,32 @@ test.skipIf(!E2E)(
       check((await look(FROM, AIM)) === null, "back to the Trocadéro");
       await Bun.sleep(2500);
       await app.js("(__bh.gis.select(null), true)");
-      // (on the tower's first floor, at its centre — 57 m up: its platform)
-      const pc = await toScreen(C.lat, C.lon, g0 + 60);
+      // (on the tower: the first of its points seen there — `surfaceAt` the craft pass's instance —, along its axis from its first
+      // floor up, then its legs: the first floor is a ring round a void, a lattice is mostly air — 5 Dec, a click at its centre's
+      // 60 m met the ground through the void)
+      let pc: Pt = null;
+      for (const [e, n, h] of [
+        [0, 0, 57],
+        [0, 0, 62],
+        [0, 0, 120],
+        [0, 0, 160],
+        [0, 0, 200],
+        [-30, 30, 30],
+        [30, 30, 30],
+        [-30, -30, 30],
+        [30, -30, 30],
+      ] as const) {
+        const p = await toScreen(latAt(n), lonAt(e), g0 + h);
+        if (!p) continue;
+        const s = await app.js<{ craft: number | null } | null>(
+          `__bh.renderer.surfaceAt(${p.fx}, ${p.fy}).then((s) => s && { craft: s.craft })`,
+        );
+        if (s?.craft != null) {
+          pc = p;
+          console.log(`  the click on the tower at ${e} E ${n} N ${h} m`);
+          break;
+        }
+      }
       let picked: string | null = null;
       if (pc) {
         const top = await app.js<string>(
@@ -267,6 +358,18 @@ test.skipIf(!E2E)(
         `the tower over a third of the frame's height (${foot && tip ? Math.abs(foot.fy - tip.fy).toFixed(2) : "?"})`,
       );
       await freezeShot(`${OUT}/04-cadre.png`);
+      // (its shadow on itself — the lattice on its floors and legs —: framed, against the same view with the shadows off)
+      if (foot && tip) {
+        const d = await castDiff(`${OUT}/04-cadre.png`, `${OUT}/04-cadre-sans-ombre.png`, [
+          Math.max(0, foot.fx - 0.22),
+          Math.max(0.06, tip.fy),
+          Math.min(0.78, foot.fx + 0.22),
+          Math.min(1, foot.fy + 0.05),
+        ]);
+        console.log(`  shadow framed: ${JSON.stringify(d)}`);
+        check(d.share > 0.01, `its shadow on itself framed (${(100 * d.share).toFixed(2)} % of its box darkened)`);
+      }
+      await app.js("(__bh.freeze(false), true)");
       await app.stepDone("cadrée", inside(foot) && inside(tip));
 
       // ---------------------------------------------------------------- 7
@@ -285,21 +388,21 @@ test.skipIf(!E2E)(
 
       // ---------------------------------------------------------------- 8
       await app.step("8 · son coût");
-      // (the same view frozen: the tower shown — the game's tower buildings left out — against the layer hidden — them back —,
-      // A B B A, 30 frames each; the ship pass's own lines and the GPU's frame)
+      // (the same view frozen, four states in a mirrored order, 30 frames each; the ship pass's own lines and the GPU's frame:
+      // « sel » the tower shown and selected — the drape drawing its outline —, « tour » shown and not selected — no drape —,
+      // « tour0 » the same without its shadows (ship.gisCast off), « sans » the layer hidden — the game's buildings back)
       await Bun.sleep(2500);
       await app.js("(__bh.freeze(true), true)");
       await Bun.sleep(1500);
       type Prof = { frames: number; sum: number; passes: Record<string, number>; w: number; h: number };
       const runs: { side: string; p50: number; p95: number; ship: number; near: number }[] = [];
-      for (const side of ["tour", "sans", "sans", "tour"]) {
-        for (const id of roots) await app.js(`(__bh.gis.show(${JSON.stringify(id)}, ${side === "tour"}), true)`);
+      for (const side of ["sel", "tour", "tour0", "sans", "sans", "tour0", "tour", "sel"]) {
+        const shown = side !== "sans";
+        for (const id of roots) await app.js(`(__bh.gis.show(${JSON.stringify(id)}, ${shown}), true)`);
+        await app.js(`(__bh.gis.select(${side === "sel" && fid ? JSON.stringify(fid) : "null"}), true)`);
+        await app.js(`(__bh.renderer.ship.gisCast = ${side !== "tour0"}, true)`);
         await app.js("(__bh.freeze(false), true)");
-        await waitModels(
-          (m) => !!m && (side === "tour" ? m.drawn >= 1 && m.masked.near >= 3 : m.masked.near === 0),
-          `the ${side} side`,
-          20,
-        );
+        await waitModels((m) => !!m && (shown ? m.drawn >= 1 && m.masked.near >= 3 : m.masked.near === 0), `the ${side} side`, 20);
         await Bun.sleep(2000);
         await app.js("(__bh.freeze(true), true)");
         await Bun.sleep(1500);
@@ -310,10 +413,29 @@ test.skipIf(!E2E)(
             .filter(([k]) => re.test(k))
             .reduce((s, [, v]) => s + v, 0)
             .toFixed(2);
-        const r = { side, p50: gpu.p50, p95: gpu.p95, ship: sum(/^ship/), near: sum(/near/i), tris: await towerTris() };
+        const drapeOn = await app.js<boolean>("__bh.renderer.gisDrapeShown");
+        const r = {
+          side,
+          p50: gpu.p50,
+          p95: gpu.p95,
+          ship: sum(/^ship/),
+          drape: sum(/^gis drape/),
+          drapeOn,
+          near: sum(/near/i),
+          tris: await towerTris(),
+        };
         runs.push(r);
         console.log(`  ${side}: ${JSON.stringify(r)} — passes ${JSON.stringify(prof.passes)}`);
       }
+      await app.js("(__bh.renderer.ship.gisCast = true, true)");
+      const med = (s: string) => {
+        const v = runs.filter((r) => r.side === s).map((r) => r.p50);
+        return v.reduce((a, b) => a + b, 0) / Math.max(v.length, 1);
+      };
+      console.log(
+        `  p50 means: sel ${med("sel").toFixed(1)} · tour ${med("tour").toFixed(1)} · tour0 ${med("tour0").toFixed(1)} · sans ${med("sans").toFixed(1)} ms` +
+          ` — drape ${(med("sel") - med("tour")).toFixed(1)}, shadows ${(med("tour") - med("tour0")).toFixed(1)}, tower ${(med("tour0") - med("sans")).toFixed(1)} ms`,
+      );
       await Bun.write(`${OUT}/cost.json`, JSON.stringify(runs, null, 1));
       await app.js("(__bh.freeze(false), true)");
       await app.stepDone(runs.map((r) => `${r.side} ${r.p50}`).join(" · "), true);

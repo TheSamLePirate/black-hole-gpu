@@ -71,6 +71,7 @@ import {
 import { forestCacheUrl, FOREST_CACHE } from "./forest-cells";
 import { preparedForest } from "./forest-assembly";
 import { cellOf, cellOrigin, fromCell } from "./building-cells";
+import { maskedAt, masksOf } from "./building-masks";
 import { parkedKind } from "./car-shapes";
 import {
   type BridgeRecord,
@@ -980,6 +981,10 @@ async function prepare(q: SceneryRequest): Promise<SceneryReply> {
   let cutBuildings = 0,
     keptReachM = 0;
   let meshLeft = 0;
+  /** (G4-3D) the street lamps and the wind turbines left out under the GIS objects (q.masks) */
+  let lampsMasked = 0,
+    turbinesMasked = 0;
+  const objectMasks = q.masks?.length ? masksOf(q.masks) : [];
   const trim = () => {
     choices.sort((a, b) => a.d - b.d);
     if (choices.length <= limit) return;
@@ -2583,6 +2588,12 @@ async function prepare(q: SceneryRequest): Promise<SceneryReply> {
             lat = (Math.atan(Math.sinh(Math.PI * (1 - (2 * (t.y + g0.y / f.extent)) / n13))) * 180) / Math.PI;
           const tb = turbineOf(f.properties as Record<string, unknown>, lat, lon);
           if (!tb) continue;
+          // (G4-3D, 5 Dec 2026: none under a GIS object standing on the ground — the Eiffel Tower's two, OSM's, on its second floor in
+          // truth, stood on the ground amid its legs: Sam, « ya 2 lampadaires au milieu de la tour … ou alors c'est des éoliennes »)
+          if (objectMasks.length && maskedAt(lat, lon, objectMasks)) {
+            turbinesMasked++;
+            continue;
+          }
           const p = localPoint(frame, lat, lon, 0);
           const d = Math.hypot(p[0], p[1]);
           if (d <= TURBINE_REACH_M) found.push({ ...tb, d });
@@ -2963,6 +2974,8 @@ async function prepare(q: SceneryRequest): Promise<SceneryReply> {
       }),
     ]);
     const all: (StreetLamp & { d: number })[] = [];
+    // (G4-3D, 5 Dec 2026: none under a GIS object standing on the ground — Sam: « ya 2 lampadaires au milieu de la tour »)
+    const lampMasks = objectMasks;
     for (const r of q.lamps === false ? [] : lampLines)
       for (const l of lampsAlong(r.xy, r.cls, r.width)) {
         const d = Math.hypot(l.foot[0], l.foot[1]);
@@ -2977,6 +2990,10 @@ async function prepare(q: SceneryRequest): Promise<SceneryReply> {
           if (!foot) continue;
           const [fx, fy, zd] = foot;
           all.push({ ...l, foot: [fx, fy, zd], d });
+          continue;
+        }
+        if (lampMasks.length && maskedAt(a.lat + (b.lat - a.lat) * l.frac, a.lon + (b.lon - a.lon) * l.frac, lampMasks)) {
+          lampsMasked++;
           continue;
         }
         const h = heightNow(a.lat + (b.lat - a.lat) * l.frac, a.lon + (b.lon - a.lon) * l.frac);
@@ -3069,6 +3086,8 @@ async function prepare(q: SceneryRequest): Promise<SceneryReply> {
     cutBuildings,
     keptReachM,
     meshLeft,
+    lampsMasked,
+    turbinesMasked,
     forestPrepared: prepared
       ? { cells: prepared.cells, missing: prepared.missing, noCanopy: prepared.noCanopy, cases: prepared.cases, bdtopoSkipped }
       : null,

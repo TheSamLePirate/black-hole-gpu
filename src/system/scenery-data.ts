@@ -612,6 +612,9 @@ export interface SceneryRequest {
   /** PLAN-J8 J8-8 lot (4): the BD TOPO's buildings drawn from their mesh cells (near-meshes.ts) — left out of the scene (their
    *  footprints kept for the trees, as the cap's cut ones; counted `meshLeft`); Overture's and OSM's kept */
   meshCells?: boolean;
+  /** (PLAN-GIS-VIEWER-AAA G4-3D) the outlines ([lon, lat]) of the GIS objects standing on the ground (building-masks.ts): the street
+   *  lamps under them left out (counted `lampsMasked`) */
+  masks?: [number, number][][];
   /** PLAN-J8 J8-8b lot (2): the forest assembled from its prepared cells where they are (kerr-forest-v1 — forest-assembly.ts) */
   forestPrepared?: boolean;
   /** PLAN-J8 VB4: the parked cars — the street cells' places (kerr-street-v3, read from their cache) within PARKED_REACH_M */
@@ -652,6 +655,10 @@ export interface SceneryReply {
   forestPrepared?: { cells: number; missing: number; noCanopy: number; cases: number; bdtopoSkipped: boolean } | null;
   /** (PLAN-J8 J8-8 lot 4) the BD TOPO's buildings left to their mesh cells (meshCells) */
   meshLeft?: number;
+  /** (G4-3D) the street lamps left out under the GIS objects (the request's `masks`) */
+  lampsMasked?: number;
+  /** (G4-3D) the wind turbines left out under the GIS objects (the request's `masks`) */
+  turbinesMasked?: number;
   keptReachM?: number;
   clearedTrees?: number;
   cutHousesMs?: number;

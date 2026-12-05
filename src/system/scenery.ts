@@ -1,3 +1,4 @@
+import { buildingMasks } from "./building-masks";
 import { detailOrigin } from "./detail-scans";
 import type { Vec3 } from "../physics";
 import { forestKindTable, forestSeason } from "./forest";
@@ -338,7 +339,7 @@ export class EarthScenery {
       held ?? (this.data?.lat != null && this.data?.lon != null ? { lat: this.data.lat, lon: this.data.lon } : null),
       sceneryBox(0, 0, mode, reach).radius,
     );
-    const settingsKey = `:${mode}:${satellite}:${reach}:${this.ign}:${this.overture}:${this.lamps}:${this.corridor}:m${this.meshCells ? 1 : 0}:f${this.forestPrepared ? 1 : 0}:p${this.parkedCars ? 1 : 0}:u${this.furniture ? 1 : 0}:r${this.cellRoads ? 1 : 0}:sb${this.surveyedBridges ? 1 : 0}:rw${this.trafficRunwayRevision}:lv${this.levelsGen}:sr${this.streetRevision}`;
+    const settingsKey = `:${mode}:${satellite}:${reach}:${this.ign}:${this.overture}:${this.lamps}:${this.corridor}:m${this.meshCells ? 1 : 0}:f${this.forestPrepared ? 1 : 0}:p${this.parkedCars ? 1 : 0}:u${this.furniture ? 1 : 0}:r${this.cellRoads ? 1 : 0}:sb${this.surveyedBridges ? 1 : 0}:rw${this.trafficRunwayRevision}:lv${this.levelsGen}:sr${this.streetRevision}:gm${buildingMasks().revision}`;
     if (held && !F && this.requested.endsWith(settingsKey)) {
       const off = Math.hypot((held.lat - wanted.lat / D) * 111320, wrapLon(held.lon - wanted.lon / D) * 111320 * Math.cos(held.lat * D));
       if (off < CENTRE_HOLD_M * reach * (this.fastFlight() ? QUICK_SHARE : 1)) c = held;
@@ -503,6 +504,9 @@ export class EarthScenery {
         lamps: this.lamps,
         corridor: this.corridor,
         ...(this.meshCells ? { meshCells: true } : {}),
+        ...(buildingMasks().masks.length
+          ? { masks: buildingMasks().masks.map((m) => m.ring.map((p) => [p[0], p[1]] as [number, number])) }
+          : {}),
         ...(this.forestPrepared ? { forestPrepared: true } : {}),
         ...(this.parkedCars ? { parkedCars: true } : {}),
         ...(this.furniture ? { furniture: true } : {}),
@@ -837,6 +841,9 @@ export class EarthScenery {
       cutBuildings: d?.cutBuildings ?? 0,
       /** (PLAN-J8 J8-8 lot 4) the BD TOPO's buildings left to their mesh cells */
       meshLeft: d?.meshLeft ?? 0,
+      /** (G4-3D) the street lamps and the wind turbines left out under the GIS objects */
+      lampsMasked: d?.lampsMasked ?? 0,
+      turbinesMasked: d?.turbinesMasked ?? 0,
       /** (PLAN-J8 J8-8b lot 2) the forest's prepared cells read, missing, the cases they covered (null: not asked) */
       forestPrepared: d?.forestPrepared ?? null,
       /** (PLAN-J8 VB4) the parked cars drawn */

@@ -2175,6 +2175,10 @@ export class ShipRenderer {
   /** (a measuring lever) the casters on the ground other than the war's units — the traffic's airliners, the ships (ship-casters.ts) —
    *  in the shadow map's second half; false: none of them (their shadows' cost, tests/e2e/traffic-runways) */
   trafficCast = true;
+  /** (a measuring lever) the GIS viewer's 3D objects (keys `gis:…`, PLAN-GIS-VIEWER-AAA G4-3D) casters too, as the traffic is: in the
+   *  shadow map's second half — shadowed by their own parts (a tower's lattice on its floors) and their shadows on the ground under
+   *  them (trace.wgsl shipShadow) — when the one the view looks at; false: none (their shadows' cost, tests/e2e/gis-eiffel) */
+  gisCast = true;
   /** (a measuring mask, 0 in play — ship.wgsl fs, S.air.x): 1 no shadow map read, 2 no screen reflection, 4 no probe specular, 8 no shading
    *  at all (a flat grey: the geometry's cost alone) — the
    *  hull's shading's parts priced by A/B (tests/e2e/perf-ab.e2e.test.ts SET=ship); a uniform, no recompile */
@@ -2583,7 +2587,11 @@ export class ShipRenderer {
             list.map((it) => ({
               t: it.t,
               r: this.meshes[it.id]?.bound.r ?? 50,
-              kind: GROUND_UNITS[it.id as GroundUnitId] ? ("unit" as const) : it.cast && this.trafficCast ? ("craft" as const) : null,
+              kind: GROUND_UNITS[it.id as GroundUnitId]
+                ? ("unit" as const)
+                : (it.cast && this.trafficCast) || (this.gisCast && it.id.startsWith("gis:"))
+                  ? ("craft" as const)
+                  : null,
             })),
           )
         : new Set<number>();

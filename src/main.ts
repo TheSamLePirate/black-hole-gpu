@@ -7589,6 +7589,7 @@ async function main() {
       masks: gisModels.masks.length,
       masked: renderer.maskedBuildings(),
       overgroundRemasked: renderer.overgroundRemasked,
+      overgroundCutWrites: renderer.earthTiles.overgroundCutWrites,
     }),
     camera: () => gisCamera(camera.viewController()),
   });

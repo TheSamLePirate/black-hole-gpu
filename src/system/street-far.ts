@@ -16,6 +16,7 @@ import { BridgeFlag, readBridges, readLamp, readSegment, readStreetHeader, Segme
 import { onNotableBridge } from "./bridge-catalogue";
 import { geoidDeg } from "./geoid";
 import { LAMP_REACH_M } from "./streetlamps";
+import { buildingMasks, maskedAt } from "./building-masks";
 import { ROAD_TRAFFIC, TRAFFIC_REACH_M, trafficRunwayMask } from "./traffic";
 
 /** the far lamps' reach round the eye [m] (agreed with the approaches session: 12 km — past it night-roads' baked points) */
@@ -190,6 +191,8 @@ interface Resident {
   carBlocks: number[];
   cars: number;
   plane?: [number, number, number];
+  /** its lamps left out under the GIS objects (building-masks.ts) */
+  masked?: number;
 }
 
 export class StreetFar {
@@ -354,13 +357,34 @@ export class StreetFar {
       return;
     }
     const data = new Float32Array(h.lampCount * 4);
+    // (G4-3D, 5 Dec 2026: a lamp under an imported object standing on the ground — Sam: « ya 2 lampadaires au milieu de la tour » —
+    // buried 10 km under its cell's plane: drawn nowhere, its slot kept; the masks touching the cell's box asked alone)
+    const masks = buildingMasks().masks.filter((m) => m.box.e >= b.west && m.box.w <= b.east && m.box.n >= b.south && m.box.s <= b.north);
+    let masked = 0;
     for (let i = 0; i < h.lampCount; i++) {
       const l = readLamp(c.buf, i);
       data[4 * i] = l.east;
       data[4 * i + 1] = l.north;
       data[4 * i + 2] = l.height + (lift ? lift(l.east, l.north) : 0);
+      if (masks.length) {
+        const p = fromCell(o, l.east, l.north);
+        if (maskedAt(p.lat, p.lon, masks)) {
+          data[4 * i + 2] = -1e4;
+          masked++;
+        }
+      }
     }
-    const r: Resident = { x: c.x, y: c.y, slot, blocks, lamps: h.lampCount, carBlocks, cars: nCars, ...(plane ? { plane } : {}) };
+    const r: Resident = {
+      x: c.x,
+      y: c.y,
+      slot,
+      blocks,
+      lamps: h.lampCount,
+      carBlocks,
+      cars: nCars,
+      ...(plane ? { plane } : {}),
+      ...(masked ? { masked } : {}),
+    };
     this.writeFrame(r);
     if (blocks.length) this.raster.lampUpload(blocks, data, slot);
     if (carBlocks.length) this.raster.carUpload(carBlocks, cars, slot);
@@ -393,6 +417,17 @@ export class StreetFar {
     return [at(0, 0), (at(D, 0) - at(-D, 0)) / (2 * D), (at(0, D) - at(0, -D)) / (2 * D)];
   }
 
+  /** (G4-3D) the masks changed: the resident cells they touch (CELL_Z keys — setBuildingMasks) evicted, asked again from the pool's
+   *  cache — their lamps put again under the new masks */
+  remask(keys: ReadonlySet<string>) {
+    for (const k of keys) if (this.residents.has(k)) this.evict(k);
+  }
+  /** the far lamps left out under the GIS objects in the resident cells */
+  maskedCount(): number {
+    let n = 0;
+    for (const r of this.residents.values()) n += r.masked ?? 0;
+    return n;
+  }
   private evict(key: string) {
     const r = this.residents.get(key);
     if (!r) return;

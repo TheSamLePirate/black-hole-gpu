@@ -3153,6 +3153,8 @@ export class EarthTiles {
     if (!b) this.scratchOf.set(n, (b = new Uint32Array(n)));
     return b;
   }
+  /** the tiles written with their overground cut under a mask since the start (writeHeights — state().gis.models) */
+  overgroundCutWrites = 0;
   /** the masks' boxes the overground was last cut under (remaskOverground) */
   private overMasks: BuildingMask["box"][] = [];
   /**
@@ -3201,6 +3203,7 @@ export class EarthTiles {
     const over = h.length > TILE * TILE ? h.subarray(TILE * TILE) : null;
     // (G4-3D, 5 Dec 2026: none under an imported object standing on the ground — building-masks.ts overgroundCut)
     const cut = over ? overgroundCut(L.z, ((x % L.n) + L.n) % L.n, y, TILE) : null;
+    if (cut) this.overgroundCutWrites++;
     // (J2, the peaks: the heights' own bits written as they are when nothing is added to them — the same words, no 256 KiB copy a
     // page —; else into a buffer kept from page to page: writeTexture copies its data at the call)
     let texels = hb as Uint32Array<ArrayBuffer>;

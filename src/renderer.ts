@@ -11882,6 +11882,7 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
   remaskBuildings(keys: ReadonlySet<string>) {
     this.nearMeshes?.remask(keys);
     this.buildingFar?.remask(keys);
+    this.streetFar?.remask(keys);
     // (and the far levels' overground — the IGN's surface model on the relief, a tower's own silhouette in it —: cut there too)
     this.overgroundRemasked += this.earthTiles.remaskOverground();
   }
@@ -11889,7 +11890,13 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
   overgroundRemasked = 0;
   /** the buildings left out under the GIS objects now: near (mesh cells), far (records) */
   maskedBuildings() {
-    return { near: this.nearMeshes?.maskedCount() ?? 0, far: this.buildingFar?.maskedCount() ?? 0 };
+    return {
+      near: this.nearMeshes?.maskedCount() ?? 0,
+      far: this.buildingFar?.maskedCount() ?? 0,
+      farLamps: this.streetFar?.maskedCount() ?? 0,
+      nearLamps: this.earthScenery.stats().lampsMasked,
+      turbines: this.earthScenery.stats().turbinesMasked,
+    };
   }
   /** on by default since Sam's decision of 17 Nov 2026 (J8-A flown strict with them); the page's hash `nearCells=0`: off from the start
    *  (the e2e that check the near scene's own buildings) */
