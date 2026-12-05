@@ -4,6 +4,11 @@
 // nearer (a building, a tree, an aircraft); its point's longitude and latitude found as differences from the camera's — floats
 // keep the centimetre so (src/gis/drape-math.ts pixelGeo, the reference of this code) —; the atlas's level whose texel is the
 // pixel's footprint, sampled there. Nothing runs while no GIS layer is shown (the pass is not encoded).
+// (G5, 4th lot) Each pixel classified by what the raster drew there (the visibility's a: its code — terrain-raster-hint.ts
+// RASTER_CODE): the ground (its levels' codes, a tree's, a cloud's: its r the ground's) takes the ground's layers; a building's
+// triangles (its r their distance) the roofs' where their face turns up — its normal from the neighbouring texels' points —,
+// nothing on its walls; a bridge's triangles the decks' likewise; a bridge's box (its deck traced, its r the ground under it)
+// the decks' where the scene is nearer than the ground, the ground's elsewhere; a turbine, a pylon nothing.
 
 struct U {
   /** the camera's right, up, forward in Earth-fixed axes (xyz) */
@@ -22,15 +27,27 @@ struct U {
   misc: vec4f,
   /** xy the raster's sub-pixel jitter this frame in NDC (its rays': 0 unjittered) */
   jit: vec4f,
-  /** each level: the camera's texture coordinates, the scale of Δλ / −Δψ, 1 when it holds something */
+  /** each level: the camera's texture coordinates, the scale of Δλ / −Δψ, the targets whose picture is in (bits: 1 the ground's,
+   *  2 the roofs', 4 the decks') */
   lv: array<vec4f, 9>,
 }
+
+const CODE_SCALE = 262144.0;
+const CODE_TURBINE = 57.0;
+const CODE_PYLON = 58.0;
+const CODE_BRIDGE_MARK = 61.0;
+const CODE_MESH = 62.0;
+const CODE_BRIDGE_MESH = 63.0;
+/** a face turned up: its normal's cosine with the vertical over this (a roof up to ~66°; a wall 0) */
+const FACE_UP = 0.4;
 
 @group(0) @binding(0) var<uniform> u: U;
 @group(0) @binding(1) var<storage, read> depth: array<f32>;
 @group(0) @binding(2) var vis: texture_2d<f32>;
 @group(0) @binding(3) var atlas: texture_2d_array<f32>;
 @group(0) @binding(4) var samp: sampler;
+@group(0) @binding(5) var atlasRoofs: texture_2d_array<f32>;
+@group(0) @binding(6) var atlasDecks: texture_2d_array<f32>;
 
 struct FullOut {
   @builtin(position) pos: vec4f,
@@ -82,6 +99,40 @@ fn groundAlong(f: vec2f, dir: vec3f) -> f32 {
   return 1.0 / (inv * dir.z);
 }
 
+/** A visibility texel's point in the camera's axes [m] (its own ray, the jitter counted), and its distance. */
+fn texelPoint(t: vec2i, size: vec2f, jit: vec2f) -> vec4f {
+  let r = textureLoad(vis, t, 0).r;
+  return vec4f(rayAt((vec2f(t) + 0.5) / size + jit) * r, r);
+}
+
+/**
+ * The surface's normal at a visibility texel, in the camera's axes: from its points' differences with a neighbour along each
+ * axis — the side whose distance is nearest its own (not across an edge).
+ */
+fn texelNormal(n: vec2i, size: vec2f, jit: vec2f) -> vec3f {
+  let hi = vec2i(size) - 1;
+  let p = texelPoint(n, size, jit);
+  let xa = texelPoint(clamp(n + vec2i(1, 0), vec2i(0), hi), size, jit);
+  let xb = texelPoint(clamp(n - vec2i(1, 0), vec2i(0), hi), size, jit);
+  let ya = texelPoint(clamp(n + vec2i(0, 1), vec2i(0), hi), size, jit);
+  let yb = texelPoint(clamp(n - vec2i(0, 1), vec2i(0), hi), size, jit);
+  let dx = select(p.xyz - xb.xyz, xa.xyz - p.xyz, abs(xa.w - p.w) <= abs(xb.w - p.w));
+  let dy = select(p.xyz - yb.xyz, ya.xyz - p.xyz, abs(ya.w - p.w) <= abs(yb.w - p.w));
+  let c = cross(dx, dy);
+  return c / max(length(c), 1e-12);
+}
+
+/** A target's atlas sampled (0 the ground's, 1 the roofs', 2 the decks'). */
+fn sampleTarget(t: i32, uv: vec2f, k: i32) -> vec4f {
+  if (t == 1) {
+    return textureSampleLevel(atlasRoofs, samp, uv, k, 0.0);
+  }
+  if (t == 2) {
+    return textureSampleLevel(atlasDecks, samp, uv, k, 0.0);
+  }
+  return textureSampleLevel(atlas, samp, uv, k, 0.0);
+}
+
 fn toLinear(c: vec3f) -> vec3f {
   return select(c / 12.92, pow((c + 0.055) / 1.055, vec3f(2.4)), c > vec3f(0.04045));
 }
@@ -95,18 +146,40 @@ fn toLinear(c: vec3f) -> vec3f {
   // the ray, its ground point's offset from the camera (Earth-fixed axes)
   let dir = rayAt(f);
   var ground = 0.0;
-  if (hasVis) {
-    ground = groundAlong(f, dir);
-  }
-  let dist = select(scene, ground, hasVis);
-  // (a nearer surface in front of the ground: a building, a tree, a vehicle — the layer not drawn on it)
-  let covered = hasVis && scene > 0.0 && scene < ground - max(0.5, 0.003 * ground);
-  let d = (u.r0.xyz * dir.x + u.r1.xyz * dir.y + u.r2.xyz * dir.z) * max(dist, 0.0);
-  // Δλ, Δφ, Δψ from the camera's (drape-math.ts pixelGeo)
+  // (the surface's target: 0 the ground, 1 a roof, 2 a deck, −1 none — a wall, a turbine)
+  var aim = 0;
   let cl = u.g0.x;
   let sl = u.g0.y;
   let cp = u.g0.z;
   let sp = u.g0.w;
+  let up = vec3f(cp * cl, cp * sl, sp);
+  var deckTraced = false;
+  if (hasVis) {
+    ground = groundAlong(f, dir);
+    let size = max(u.img.zw, vec2f(1.0));
+    let jit = vec2f(u.jit.x, -u.jit.y) * 0.5;
+    let n = clamp(vec2i(floor((f - jit) * size)), vec2i(0), vec2i(size) - 1);
+    let code = floor(textureLoad(vis, n, 0).a / CODE_SCALE);
+    if (code == CODE_MESH || code == CODE_BRIDGE_MESH) {
+      let nc = texelNormal(n, size, jit);
+      let nw = u.r0.xyz * nc.x + u.r1.xyz * nc.y + u.r2.xyz * nc.z;
+      aim = select(-1, select(1, 2, code == CODE_BRIDGE_MESH), abs(dot(nw, up)) >= FACE_UP);
+    } else if (code == CODE_TURBINE || code == CODE_PYLON) {
+      aim = -1;
+    } else if (code == CODE_BRIDGE_MARK) {
+      deckTraced = true;
+    }
+  }
+  // (a nearer surface in front of the ground: a building, a tree, a vehicle — the layer not drawn on it; a bridge's box: its
+  // deck traced there, the decks' layers on it at the scene's distance)
+  let nearer = hasVis && scene > 0.0 && scene < ground - max(0.5, 0.003 * ground);
+  if (deckTraced && nearer) {
+    aim = 2;
+  }
+  let covered = nearer && !(deckTraced && aim == 2);
+  let dist = select(scene, select(ground, scene, aim == 2 && deckTraced), hasVis);
+  let d = (u.r0.xyz * dir.x + u.r1.xyz * dir.y + u.r2.xyz * dir.z) * max(dist, 0.0);
+  // Δλ, Δφ, Δψ from the camera's (drape-math.ts pixelGeo)
   let pC = u.g1.x;
   let a = d.x * cl + d.y * sl;
   let b = d.y * cl - d.x * sl;
@@ -132,7 +205,6 @@ fn toLinear(c: vec3f) -> vec3f {
   // line: the e2e's leaks along the ridges of Chamonix
   let uv0 = vec2f(u.lv[0].x + dLon * u.lv[0].z, u.lv[0].y - dPsi * u.lv[0].z);
   let derived = max(length(dpdx(uv0)), length(dpdy(uv0))) * 1024.0;
-  let up = vec3f(cp * cl, cp * sl, sp);
   let wdir = u.r0.xyz * dir.x + u.r1.xyz * dir.y + u.r2.xyz * dir.z;
   let incidence = max(abs(dot(wdir, up)), 0.05);
   let footprint = max(dist, 0.0) * 2.0 * u.proj.y / max(u.proj.w, 1.0) / incidence;
@@ -141,19 +213,20 @@ fn toLinear(c: vec3f) -> vec3f {
   let texels = min(derived, 4.0 * footprint / texel0);
   let levels = i32(u.misc.x);
   let want = clamp(i32(ceil(log2(max(texels, 1e-6)) - 0.25)), 0, max(levels - 1, 0));
-  if (dist <= 0.0 || covered || levels == 0) {
+  if (dist <= 0.0 || covered || levels == 0 || aim < 0) {
     discard;
   }
   var col = vec4f(0.0);
   var found = false;
+  let bit = 1u << u32(aim);
   for (var k = want; k < levels; k++) {
     let L = u.lv[k];
-    if (L.w <= 0.0) {
+    if ((u32(L.w) & bit) == 0u) {
       continue;
     }
     let uv = vec2f(L.x + dLon * L.z, L.y - dPsi * L.z);
     if (all(uv > vec2f(0.004)) && all(uv < vec2f(0.996))) {
-      col = textureSampleLevel(atlas, samp, uv, k, 0.0);
+      col = sampleTarget(aim, uv, k);
       found = true;
       break;
     }

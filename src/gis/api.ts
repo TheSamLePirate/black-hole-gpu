@@ -4,6 +4,7 @@
 import type { BuildingJoins, JoinBy, LayerJoin } from "./building-join";
 import { sourceKey } from "../system/building-cells";
 import type { BuildingPick, BuildingSelection } from "./buildings";
+import type { DrapeTarget } from "./model";
 import { GIS_SAMPLES } from "./samples";
 import type { GisService } from "./service";
 
@@ -38,6 +39,7 @@ export function gisApi(
       ny: number,
       box?: readonly [number, number, number, number],
     ) => Promise<({ fx: number; fy: number; x: number; y: number; rank: number; far: boolean } | null)[]>;
+    kindGrid?: (nx: number, ny: number) => Promise<string[]>;
   },
 ) {
   const buildingRow = () => {
@@ -98,6 +100,7 @@ export function gisApi(
       queryable: l.queryable,
       features: l.features ?? null,
       box: l.box,
+      drape: g.drapeTarget(l.id),
     };
   };
   return {
@@ -151,6 +154,13 @@ export function gisApi(
     show: (layerId: string, on = true) => g.setVisible(layerId, on),
     opacity: (layerId: string, v: number) => g.setOpacity(layerId, v),
     move: (layerId: string, by: number) => g.move(layerId, by),
+    /** (G5, 4th lot) what a layer is draped on — the ground, the roofs, the decks —, set when given: the target (its parent's when
+     *  unset), null for an unknown layer or target */
+    drapeTarget(layerId: string, target?: DrapeTarget): DrapeTarget | null {
+      if (!g.layers.has(layerId)) return null;
+      if (target !== undefined && !g.setDrapeTarget(layerId, target)) return null;
+      return g.drapeTarget(layerId);
+    },
     find: (q: string, max = 50) =>
       g.search(q, max).map((f) => ({ id: f.id, name: f.name, layer: f.layerId, type: f.geom?.type ?? null, at: g.anchorOf(f) })),
     select: (featureId: string | null) => g.select(featureId),
@@ -179,6 +189,9 @@ export function gisApi(
     /** (G5 — a measure) the game's buildings on a grid of nx × ny points of the view (row by row): each one's cell and rank, or null */
     buildingGrid: (nx = 32, ny = 18, box?: readonly [number, number, number, number]) =>
       o.buildingGrid?.(nx, ny, box) ?? Promise.resolve([]),
+    /** (G5, 4th lot — a measure) what the raster drew on a grid of nx × ny points of the view (row by row): each point's kind
+     *  (`ground`, `building`, `bridgeMesh`, `bridge`, `tree`, `none`…) — where the drape's targets are judged */
+    kindGrid: (nx = 32, ny = 18) => o.kindGrid?.(nx, ny) ?? Promise.resolve([]),
     /** (G5) a game building selected (as a click on it: tinted, its card read from its source — the card's state once read), or let go */
     async selectBuilding(pick: BuildingPick | null) {
       await o.buildings?.select(pick);

@@ -11,7 +11,16 @@ import { boxAround, boxRadius, frameBox, type Framing } from "./frame";
 import { isGeoJson, parseGeoJson } from "./geojson";
 import { GisImages } from "./images";
 import { type KmlLink, maxHeight, parseKml, regionActive } from "./kml";
-import type { GisFeature, GisLayer, GisProject, GisSource, Region, SourceKind } from "./model";
+import {
+  DRAPE_TARGETS,
+  type DrapeTarget,
+  type GisFeature,
+  type GisLayer,
+  type GisProject,
+  type GisSource,
+  type Region,
+  type SourceKind,
+} from "./model";
 import { GisFetchError, gisFetch, probeFetch, viaAccess } from "./net";
 import type { GisStore } from "./store";
 import { featureInfoRequest } from "./tiles";
@@ -685,7 +694,7 @@ export class GisService {
     s.notes = r.notes;
     for (const l of r.layers) {
       const k = kept.get(l.id);
-      this.layers.set(l.id, k ? { ...l, visible: k.visible, opacity: k.opacity } : l);
+      this.layers.set(l.id, k ? { ...l, visible: k.visible, opacity: k.opacity, drape: k.drape } : l);
     }
     for (const f of r.features) this.features.set(f.id, f);
     s.layers = [r.layers[0]!.id];
@@ -885,6 +894,22 @@ export class GisService {
     const l = this.layers.get(layerId);
     if (!l) return false;
     l.opacity = Math.max(0, Math.min(1, opacity));
+    void this.save();
+    this.emit("changed");
+    return true;
+  }
+
+  /** (G5, 4th lot) What a layer is draped on — its own setting, else its parent's, else the ground. */
+  drapeTarget(layerId: string): DrapeTarget {
+    for (let l = this.layers.get(layerId); l; l = l.parent ? this.layers.get(l.parent) : undefined) if (l.drape) return l.drape;
+    return "ground";
+  }
+
+  /** (G5, 4th lot) A layer draped on the ground, the roofs or the decks (its children unset follow it); kept with the project. */
+  setDrapeTarget(layerId: string, target: DrapeTarget) {
+    const l = this.layers.get(layerId);
+    if (!l || !DRAPE_TARGETS.includes(target)) return false;
+    l.drape = target;
     void this.save();
     this.emit("changed");
     return true;

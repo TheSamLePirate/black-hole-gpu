@@ -11,12 +11,15 @@ import { readPng } from "./lib/png";
 // alone once selected) and back (its near cell put again: the tint drawn again); let go, the image as before. 3rd lot: a GeoJSON layer
 // joined to the buildings — A by its cleabs, B by its RNB id, an unknown cleabs (nothing), coloured by a score (two colours apart) —;
 // a hash collision injected (A still itself, the colliding cleabs chosen nowhere); a layer by place (a point on A: A; an area over A
-// and B: ambiguous, nothing coloured); the selection over the joins; the joins taken off, the image as before.
+// and B: ambiguous, nothing coloured); the selection over the joins; the joins taken off, the image as before. 4th lot: an area over
+// the block draped on the ground (on the ground's points, no longer on the buildings'), then on the roofs (on the buildings' roofs,
+// the road and the walls left); at the pont Alexandre-III a line along the Seine on the ground (hidden under the deck) and one along
+// its axis on the decks (on the deck alone) — the raster's kind at each point of a 240 × 135 grid (__bh.gis.kindGrid).
 // Steps: 1 boot · 2 Paris · 3 the two buildings · 4 the selection · 5 a click on the neighbour · 6 away and back · 7 let go · 8 the
-// joins · 9 errors.
+// joins · 9 roofs · 10 a two-level crossing · 11 errors.
 // Shots in remote-results/gis-buildings/. Each failed check is collected (the test goes on) and said at the end.
 // One IGN-heavy e2e at a time across the two Macs (Paris's tiles). Duration: 122 s on kerr-mini (first lot, 5 Dec 2026, run 20261205-212139).
-// Done when: the nine steps said.
+// Done when: the eleven steps said.
 afterAll(stopServer);
 
 const OUT = "remote-results/gis-buildings";
@@ -63,7 +66,9 @@ test.skipIf(!E2E)(
       "6 · loin puis retour",
       "7 · désélection",
       "8 · jointure",
-      "9 · erreurs",
+      "9 · toits",
+      "10 · croisement à deux niveaux",
+      "11 · erreurs",
     ]);
     const look = (from: object, aim: object) => app.js<string | null>(`__bh.gis.look(${JSON.stringify(from)}, ${JSON.stringify(aim)})`);
     const ready = `(() => { const r = __bh.renderer, sc = r.earthScenery.stats(), nm = r.nearMeshes?.stats(); __bh.touch();
@@ -534,7 +539,217 @@ test.skipIf(!E2E)(
       await app.stepDone(`A ${jA.toFixed(0)}, B ${jB.toFixed(0)}, écart ${dAB.toFixed(0)}`, jA > 20 && jB > 20 && xA < 5);
 
       // ---------------------------------------------------------------- 9
-      await app.step("9 · erreurs");
+      await app.step("9 · toits");
+      // (4th lot: an area over A, B and the streets about them — drawn on the ground, then on the roofs: the ground's layer no longer
+      // on the buildings, the roofs' on their roofs alone — the road and the walls untouched)
+      const KX = 240,
+        KY = 135;
+      /** the grid's points changed between two shots (a pixel's mean change over 25 — and, given `hue`, its new colour the layer's: a
+       *  label of the traffic come between the shots not counted, run 20261205-224152), counted by the raster's kind there */
+      const changedBy = async (
+        a: string,
+        b: string,
+        kinds: string[],
+        keep: (k: number) => boolean = () => true,
+        hue?: (r: number, g: number, b: number) => boolean,
+      ) => {
+        const I = readPng(new Uint8Array(await Bun.file(a).arrayBuffer())),
+          J = readPng(new Uint8Array(await Bun.file(b).arrayBuffer()));
+        const by: Record<string, number> = {};
+        const pts: number[] = [];
+        for (let k = 0; k < KX * KY; k++) {
+          const fx = ((k % KX) + 0.5) / KX,
+            fy = (Math.floor(k / KX) + 0.5) / KY;
+          if (!keep(k) || !free({ fx, fy })) continue;
+          const i = (Math.floor(fy * I.height) * I.width + Math.floor(fx * I.width)) * I.channels;
+          let s = 0;
+          for (let c = 0; c < 3; c++) s += Math.abs(I.data[i + c]! - J.data[i + c]!);
+          if (s / 3 <= 25 || (hue && !hue(J.data[i]!, J.data[i + 1]!, J.data[i + 2]!))) continue;
+          by[kinds[k] ?? "?"] = (by[kinds[k] ?? "?"] ?? 0) + 1;
+          pts.push(k);
+        }
+        return { by, pts };
+      };
+      const kindCounts = (kinds: string[]) => kinds.reduce<Record<string, number>>((m, k) => ((m[k] = (m[k] ?? 0) + 1), m), {});
+      const addShown = async (name: string, doc: object) => {
+        const s = await app.js<{ id: string }>(`__bh.gis.addFile(${JSON.stringify(name)}, ${JSON.stringify(JSON.stringify(doc))})`);
+        const ls = await app.js<{ id: string; parent: string | null }[]>(`__bh.gis.layers(${JSON.stringify(s.id)})`);
+        return { source: s.id, top: ls.find((l) => l.parent === null)?.id ?? "" };
+      };
+      const drapeIn = async (target: string, what: string) => {
+        // (the target's pictures made and uploaded: the drape's state says it, then the frames)
+        for (let k = 0; k < 40; k++) {
+          const d = await app.js<{ targets?: string[]; uploads?: number } | null>("(__bh.touch(), __bh.gis.state().drape)");
+          if (d?.targets?.includes(target)) break;
+          if (k % 8 === 7) console.log(`  … ${what}: ${JSON.stringify(d)} (${(k + 1) / 4} s)`);
+          await Bun.sleep(250);
+        }
+        await Bun.sleep(1500);
+      };
+      await freezeShot(`${OUT}/10-toits-avant.png`);
+      await app.js("(__bh.freeze(true), true)");
+      const kRoof = await app.js<string[]>(`__bh.gis.kindGrid(${KX}, ${KY})`);
+      await app.js("(__bh.freeze(false), true)");
+      console.log(`  kinds: ${JSON.stringify(kindCounts(kRoof))}`);
+      const padR = 0.0011;
+      const area = {
+        type: "FeatureCollection",
+        features: [
+          {
+            type: "Feature",
+            properties: { name: "îlot", fill: "#ff00ff", "fill-opacity": 0.85, stroke: "#ff00ff", "stroke-width": 1 },
+            geometry: {
+              type: "Polygon",
+              coordinates: [
+                [
+                  [box.w - padR, box.s - padR],
+                  [box.e + padR, box.s - padR],
+                  [box.e + padR, box.n + padR],
+                  [box.w - padR, box.n + padR],
+                  [box.w - padR, box.s - padR],
+                ],
+              ],
+            },
+          },
+        ],
+      };
+      const LA = await addShown("g5-ilot.geojson", area);
+      check(!!LA.top, `the area's layer added (${LA.top})`);
+      await drapeIn("ground", "the ground's pictures");
+      await freezeShot(`${OUT}/11-ilot-sol.png`);
+      const onGround = await changedBy(`${OUT}/10-toits-avant.png`, `${OUT}/11-ilot-sol.png`, kRoof);
+      const tgt = await app.js<string | null>(`__bh.gis.drapeTarget(${JSON.stringify(LA.top)}, "roofs")`);
+      check(tgt === "roofs", `the layer draped on the roofs (${tgt})`);
+      await drapeIn("roofs", "the roofs' pictures");
+      await freezeShot(`${OUT}/12-ilot-toits.png`);
+      const onRoofs = await changedBy(`${OUT}/10-toits-avant.png`, `${OUT}/12-ilot-toits.png`, kRoof);
+      // (the buildings' points within the screen's box of what either layer changed: those the roofs' layer left — their walls)
+      let x0 = 1,
+        y0 = 1,
+        x1 = 0,
+        y1 = 0;
+      for (const k of [...onGround.pts, ...onRoofs.pts]) {
+        const fx = (k % KX) / KX,
+          fy = Math.floor(k / KX) / KY;
+        x0 = Math.min(x0, fx);
+        x1 = Math.max(x1, fx);
+        y0 = Math.min(y0, fy);
+        y1 = Math.max(y1, fy);
+      }
+      const roofSet = new Set(onRoofs.pts);
+      let bIn = 0,
+        bLeft = 0;
+      for (let k = 0; k < KX * KY; k++) {
+        const fx = (k % KX) / KX,
+          fy = Math.floor(k / KX) / KY;
+        if (kRoof[k] !== "building" || fx < x0 || fx > x1 || fy < y0 || fy > y1 || !free({ fx: fx + 0.5 / KX, fy: fy + 0.5 / KY }))
+          continue;
+        bIn++;
+        if (!roofSet.has(k)) bLeft++;
+      }
+      const gG = onGround.by.ground ?? 0,
+        gB = onGround.by.building ?? 0,
+        roofB = onRoofs.by.building ?? 0,
+        rG = onRoofs.by.ground ?? 0;
+      console.log(
+        `  on the ground: ${JSON.stringify(onGround.by)} · on the roofs: ${JSON.stringify(onRoofs.by)} · buildings in the box ${bIn}, left by the roofs' ${bLeft}`,
+      );
+      check(gG >= 200, `the ground's layer on the ground (${gG} points)`);
+      check(gB <= Math.max(5, 0.03 * gG), `the ground's layer no longer on the buildings (${gB} points against ${gG})`);
+      check(roofB >= 100, `the roofs' layer on the buildings (${roofB} points)`);
+      check(rG <= Math.max(5, 0.03 * roofB), `the roofs' layer leaves the road (${rG} ground points against ${roofB})`);
+      check(bLeft >= 0.05 * bIn, `the roofs' layer leaves the walls (${bLeft} building points left of ${bIn})`);
+      await app.js(`__bh.gis.remove(${JSON.stringify(LA.source)})`);
+      await app.stepDone(`sol ${gG}/${gB} bât. · toits ${roofB}/${rG} sol, murs ${bLeft}`, gB <= Math.max(5, 0.03 * gG) && roofB >= 100);
+
+      // ---------------------------------------------------------------- 10
+      await app.step("10 · croisement à deux niveaux");
+      // (the pont Alexandre-III over the Seine, seen from the west: a line along the river passing under it — the ground's —, a line
+      // along its axis — the decks' —: the first hidden under the deck, the second on the deck alone)
+      const BFROM = { lat: 48.8634, lon: 2.3092, agl: 110 },
+        BAIM = { lat: 48.8638, lon: 2.3134, agl: 0 };
+      check((await look(BFROM, BAIM)) === null, "look() at the pont Alexandre-III");
+      await groundIn("the bridge's ground and scenery");
+      check((await look(BFROM, BAIM)) === null, "look() again on the ground loaded");
+      await Bun.sleep(1500);
+      await freezeShot(`${OUT}/13-pont-avant.png`);
+      await app.js("(__bh.freeze(true), true)");
+      const kBr = await app.js<string[]>(`__bh.gis.kindGrid(${KX}, ${KY})`);
+      await app.js("(__bh.freeze(false), true)");
+      const kc = kindCounts(kBr);
+      console.log(`  kinds: ${JSON.stringify(kc)}`);
+      const deckKinds = new Set(["bridgeMesh", "bridge"]);
+      const deckPts = (kc.bridgeMesh ?? 0) + (kc.bridge ?? 0);
+      check(deckPts >= 100, `the bridge in the view (${deckPts} points)`);
+      const line = (name: string, colour: string, c: [number, number][]) => ({
+        type: "FeatureCollection",
+        features: [
+          {
+            type: "Feature",
+            properties: { name, stroke: colour, "stroke-width": 10 },
+            geometry: { type: "LineString", coordinates: c },
+          },
+        ],
+      });
+      const LG = await addShown(
+        "g5-seine.geojson",
+        line("la Seine", "#00ffff", [
+          [2.3085, 48.8637],
+          [2.3185, 48.864],
+        ]),
+      );
+      await drapeIn("ground", "the river's line");
+      await freezeShot(`${OUT}/14-pont-sol.png`);
+      const cyan = (r: number, g: number, b: number) => g > 150 && b > 150 && r < g - 40;
+      const yellow = (r: number, g: number, b: number) => r > 150 && g > 150 && b < Math.min(r, g) - 60;
+      // (a point counted where its four neighbours on the grid are of its kind: at an edge the raster's target, at its own resolution,
+      // and the shot may be a texel apart)
+      const inner = (k: number) => {
+        const i = k % KX,
+          j = Math.floor(k / KX);
+        if (i < 1 || j < 1 || i >= KX - 1 || j >= KY - 1) return false;
+        return [k - 1, k + 1, k - KX, k + KX].every((n) => kBr[n] === kBr[k]);
+      };
+      const under = await changedBy(`${OUT}/13-pont-avant.png`, `${OUT}/14-pont-sol.png`, kBr, inner, cyan);
+      await app.js(`__bh.gis.show(${JSON.stringify(LG.top)}, false)`);
+      const LD = await addShown(
+        "g5-axe.geojson",
+        line("l'axe du pont", "#ffff00", [
+          [2.31365, 48.8615],
+          [2.31345, 48.866],
+        ]),
+      );
+      check(
+        (await app.js<string | null>(`__bh.gis.drapeTarget(${JSON.stringify(LD.top)}, "decks")`)) === "decks",
+        "the axis draped on the decks",
+      );
+      await drapeIn("decks", "the decks' pictures");
+      await freezeShot(`${OUT}/15-pont-tablier.png`);
+      const over = await changedBy(`${OUT}/13-pont-avant.png`, `${OUT}/15-pont-tablier.png`, kBr, inner, yellow);
+      await app.js(`__bh.gis.show(${JSON.stringify(LG.top)}, true)`);
+      await drapeIn("ground", "both lines");
+      await freezeShot(`${OUT}/16-pont-deux.png`);
+      const deckOf = (by: Record<string, number>) => [...deckKinds].reduce((n, k) => n + (by[k] ?? 0), 0);
+      const uG = under.by.ground ?? 0,
+        uD = deckOf(under.by),
+        oD = deckOf(over.by),
+        oG = over.by.ground ?? 0;
+      console.log(`  the river's line: ${JSON.stringify(under.by)} · the axis: ${JSON.stringify(over.by)}`);
+      check(uG >= 40, `the river's line on the ground (${uG} points)`);
+      check(uD <= Math.max(3, 0.03 * uG), `the river's line under the deck: not on it (${uD} deck points against ${uG})`);
+      check(oD >= 30, `the axis on the deck (${oD} points)`);
+      check(oG <= Math.max(3, 0.03 * oD), `the axis not on the ground beyond the deck (${oG} ground points against ${oD})`);
+      // (the project kept: a reload of the project's layers keeps the targets — the service's test; here the state says it)
+      const ls = await app.js<{ id: string; drape: string }[]>(`__bh.gis.layers(${JSON.stringify(LD.source)})`);
+      check(
+        ls.every((l) => l.drape === "decks"),
+        `the axis's layers all on the decks (${ls.map((l) => l.drape).join(",")})`,
+      );
+      await app.js(`(__bh.gis.remove(${JSON.stringify(LG.source)}), __bh.gis.remove(${JSON.stringify(LD.source)}), true)`);
+      await app.stepDone(`Seine ${uG} sol/${uD} tablier · axe ${oD} tablier/${oG} sol`, uD <= Math.max(3, 0.03 * uG) && oD >= 30);
+
+      // ---------------------------------------------------------------- 11
+      await app.step("11 · erreurs");
       check(app.cdp.errors.length === 0, `no page error (${JSON.stringify(app.cdp.errors).slice(0, 300)})`);
       await app.stepDone(`${problems.length} problème(s)`, !problems.length);
     } finally {

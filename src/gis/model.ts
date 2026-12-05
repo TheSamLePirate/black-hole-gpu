@@ -61,7 +61,14 @@ export interface GisLayer {
   transient?: boolean;
   /** a KML Region on the folder: its content drawn only while the region is big enough on screen */
   regions?: Region[];
+  /** (G5, 4th lot) what the drape lays it on — the ground (by default), the buildings' roofs, the bridges' decks —; unset: its
+   *  parent's (gis/service.ts drapeTarget) */
+  drape?: DrapeTarget;
 }
+
+/** (G5, 4th lot) The surfaces a layer is draped on: the ground, the roofs (a building's faces turned up), the decks (a bridge's). */
+export type DrapeTarget = "ground" | "roofs" | "decks";
+export const DRAPE_TARGETS: readonly DrapeTarget[] = ["ground", "roofs", "decks"];
 
 /** A KML Region (OGC 12-007r2 §9.27): a box and the sizes on screen [px] between which what it holds is drawn and fetched. */
 export interface Region {

@@ -2,9 +2,12 @@
 // the atlas's pictures (drape-atlas.ts) in one texture array, laid over the output after the display — after every temporal
 // pass, so a line stays sharp and leaves no trail —, on the ground only: tested against the scene's depth and the Earth's
 // visibility. Its resources and pipeline are made at its first use: with no GIS layer shown it costs nothing (not encoded).
+// (G5, 4th lot) Three targets, one texture array each — the ground's, the roofs', the decks' (model.ts DrapeTarget) —, made at
+// their first picture: each pixel classified by what the raster drew there (its code) and read from its target's array only.
 
 import shader from "../shaders/gis-drape.wgsl" with { type: "text" };
 import { DRAPE_LEVELS, DRAPE_PX, type DrapeGeo, type DrapeLevel, levelKey } from "./drape-math";
+import { DRAPE_TARGETS, type DrapeTarget } from "./model";
 
 type Vec3 = [number, number, number];
 
@@ -25,48 +28,67 @@ export interface DrapeFrame {
 const U_FLOATS = (9 + DRAPE_LEVELS) * 4;
 
 export class GisDrapePass {
-  private tex: GPUTexture | null = null;
-  private view: GPUTextureView | null = null;
+  /** each target's texture array (null: none yet — the empty one bound) */
+  private tex: (GPUTexture | null)[] = [null, null, null];
+  private views: (GPUTextureView | null)[] = [null, null, null];
+  private empty: GPUTexture | null = null;
+  private emptyView: GPUTextureView | null = null;
   private pipes = new Map<GPUTextureFormat, GPURenderPipeline>();
   private module: GPUShaderModule | null = null;
   private ubuf: GPUBuffer | null = null;
   private samp: GPUSampler | null = null;
   private noVis: GPUTexture | null = null;
-  /** each level's place its texture layer holds (levelKey), "" none */
-  private held: string[] = [];
+  /** each target's levels: the place its texture layer holds (levelKey), "" none */
+  private held: string[][] = [[], [], []];
   frame: DrapeFrame | null = null;
   /** frames drawn, pictures uploaded (the drape's measure) */
   stats = { drawn: 0, uploads: 0 };
   constructor(private device: GPUDevice) {}
 
-  private ensure() {
+  private ensure(t: number) {
     const d = this.device;
-    if (this.tex) return;
-    this.tex = d.createTexture({
-      label: "gis drape atlas",
+    if (!this.ubuf) {
+      this.ubuf = d.createBuffer({ label: "gis drape", size: U_FLOATS * 4, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+      this.samp = d.createSampler({
+        magFilter: "linear",
+        minFilter: "linear",
+        addressModeU: "clamp-to-edge",
+        addressModeV: "clamp-to-edge",
+      });
+      this.noVis = d.createTexture({ size: [1, 1], format: "rgba32float", usage: GPUTextureUsage.TEXTURE_BINDING });
+      this.empty = d.createTexture({
+        label: "gis drape none",
+        size: [1, 1, 1],
+        format: "rgba8unorm",
+        usage: GPUTextureUsage.TEXTURE_BINDING,
+      });
+      this.emptyView = this.empty.createView({ dimension: "2d-array" });
+      this.module = d.createShaderModule({ code: shader, label: "gis drape" });
+    }
+    if (this.tex[t]) return;
+    const tex = d.createTexture({
+      label: `gis drape atlas ${DRAPE_TARGETS[t]}`,
       size: [DRAPE_PX, DRAPE_PX, DRAPE_LEVELS],
       format: "rgba8unorm",
       usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST | GPUTextureUsage.RENDER_ATTACHMENT,
     });
-    this.view = this.tex.createView({ dimension: "2d-array" });
-    this.ubuf = d.createBuffer({ label: "gis drape", size: U_FLOATS * 4, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
-    this.samp = d.createSampler({ magFilter: "linear", minFilter: "linear", addressModeU: "clamp-to-edge", addressModeV: "clamp-to-edge" });
-    this.noVis = d.createTexture({ size: [1, 1], format: "rgba32float", usage: GPUTextureUsage.TEXTURE_BINDING });
-    this.module = d.createShaderModule({ code: shader, label: "gis drape" });
-    this.held = [];
+    this.tex[t] = tex;
+    this.views[t] = tex.createView({ dimension: "2d-array" });
+    this.held[t] = [];
   }
 
-  /** The atlas's new pictures into their layers (`place`: the level's levelKey when it was made). */
-  upload(pics: { k: number; canvas: OffscreenCanvas; place: string }[]) {
+  /** The atlas's new pictures into their layers (`place`: the level's levelKey when it was made; `target`: the ground's when absent). */
+  upload(pics: { target?: DrapeTarget; k: number; canvas: OffscreenCanvas; place: string }[]) {
     if (!pics.length) return;
-    this.ensure();
     for (const p of pics) {
+      const t = Math.max(0, DRAPE_TARGETS.indexOf(p.target ?? "ground"));
+      this.ensure(t);
       this.device.queue.copyExternalImageToTexture(
         { source: p.canvas },
-        { texture: this.tex!, origin: [0, 0, p.k], premultipliedAlpha: true },
+        { texture: this.tex[t]!, origin: [0, 0, p.k], premultipliedAlpha: true },
         [DRAPE_PX, DRAPE_PX],
       );
-      this.held[p.k] = p.place;
+      this.held[t]![p.k] = p.place;
       this.stats.uploads++;
     }
   }
@@ -120,7 +142,7 @@ export class GisDrapePass {
     stamp?: () => GPURenderPassTimestampWrites | undefined,
   ) {
     const F = this.frame;
-    if (!F?.levels.length || !this.tex) return;
+    if (!F?.levels.length || !this.tex[0]) return;
     const u = new Float32Array(U_FLOATS);
     u.set(F.right, 0);
     u.set(F.up, 4);
@@ -132,12 +154,15 @@ export class GisDrapePass {
     u.set([F.geo.g1[0], F.geo.g1[1], F.geo.g1[2], mPerM], 24);
     u.set([F.levels.length, hdr ? 1 : 0, F.fade[0], F.fade[1]], 28);
     u.set([jitter[0], jitter[1], 0, 0], 32);
+    // (w: the targets whose picture of the level is in — bit 1 the ground's, 2 the roofs', 4 the decks')
     let any = false;
     for (let k = 0; k < F.levels.length && k < DRAPE_LEVELS; k++) {
       const l = F.levels[k]!;
-      const ok = this.held[k] === levelKey(l);
-      any ||= ok;
-      u.set([l.u, l.v, l.s, ok ? 1 : 0], 36 + k * 4);
+      const key = levelKey(l);
+      let bits = 0;
+      for (let t = 0; t < DRAPE_TARGETS.length; t++) if (this.tex[t] && this.held[t]![k] === key) bits |= 1 << t;
+      any ||= bits !== 0;
+      u.set([l.u, l.v, l.s, bits], 36 + k * 4);
     }
     if (!any) return;
     this.device.queue.writeBuffer(this.ubuf!, 0, u);
@@ -156,8 +181,10 @@ export class GisDrapePass {
           { binding: 0, resource: { buffer: this.ubuf! } },
           { binding: 1, resource: { buffer: depth } },
           { binding: 2, resource: (vis ?? this.noVis!).createView() },
-          { binding: 3, resource: this.view! },
+          { binding: 3, resource: this.views[0] ?? this.emptyView! },
           { binding: 4, resource: this.samp! },
+          { binding: 5, resource: this.views[1] ?? this.emptyView! },
+          { binding: 6, resource: this.views[2] ?? this.emptyView! },
         ],
       }),
     );
@@ -168,14 +195,18 @@ export class GisDrapePass {
 
   /** The GPU's resources dropped (the device lost, the drape off for good). */
   dispose() {
-    this.tex?.destroy();
+    for (const t of this.tex) t?.destroy();
+    this.empty?.destroy();
     this.ubuf?.destroy();
     this.noVis?.destroy();
-    this.tex = null;
+    this.tex = [null, null, null];
+    this.views = [null, null, null];
+    this.empty = null;
+    this.emptyView = null;
     this.ubuf = null;
     this.noVis = null;
     this.pipes.clear();
     this.module = null;
-    this.held = [];
+    this.held = [[], [], []];
   }
 }

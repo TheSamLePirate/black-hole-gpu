@@ -8,7 +8,7 @@
 
 import { DRAPE_LEVELS, DRAPE_PX, DRAPE_TILES, type DrapeLevel, drapeLevels, levelKey } from "./drape-math";
 import { drawFeatures, regionPx } from "./draw2d";
-import type { GisFeature } from "./model";
+import { DRAPE_TARGETS, type DrapeTarget, type GisFeature } from "./model";
 import { gisFetch } from "./net";
 import type { GisService } from "./service";
 import { TILE_PX, type TileWarp, tileRequest } from "./tiles";
@@ -171,22 +171,31 @@ export interface DrapeAtlasView {
   footM: number;
 }
 
-/** The atlas's pictures and their places; `take()` hands the pictures made since. */
+/** A picture's slot: its target's rank (DRAPE_TARGETS) × DRAPE_LEVELS + its level. */
+const slot = (t: DrapeTarget, k: number) => DRAPE_TARGETS.indexOf(t) * DRAPE_LEVELS + k;
+
+/**
+ * The atlas's pictures and their places; `take()` hands the pictures made since. (G5, 4th lot) One set of pictures per target
+ * a shown layer is draped on (the ground, the roofs, the decks — model.ts DrapeTarget), on the same levels: the pass picks the
+ * set by the surface under each pixel.
+ */
 export class DrapeAtlas {
   readonly tiles: TileStore;
   levels: DrapeLevel[] = [];
   private canvases: OffscreenCanvas[] = [];
-  /** what each level's picture holds: its place and the project's state when made; "" not made */
+  /** what each slot's picture holds: its place and the project's state when made; "" not made */
   private made: string[] = [];
   /** the place (levelKey) each picture was made for */
   private placed: string[] = [];
-  /** levels with a tile come in since they were made */
+  /** slots with a tile come in since they were made */
   private stale = new Set<number>();
-  private images: DrapeImage[] = [];
+  private images: (DrapeImage & { target: DrapeTarget })[] = [];
   private imagesRev = -1;
   private ready: number[] = [];
   /** some layer shown */
   active = false;
+  /** the targets some shown layer is draped on */
+  targets: DrapeTarget[] = [];
   /** pictures made (the drape's measure) and the last one's time [ms] */
   stats = { made: 0, partial: 0, lastMs: 0 };
   constructor(
@@ -197,7 +206,7 @@ export class DrapeAtlas {
       // (a tile in: the levels of its zoom and finer, which may show it cut down — its key `layer|zoom|url`)
       const z = Number(key.split("|")[1]);
       this.levels.forEach((l, i) => {
-        if (!Number.isFinite(z) || l.z >= z) this.stale.add(i);
+        if (!Number.isFinite(z) || l.z >= z) for (const t of this.targets) this.stale.add(slot(t, i));
       });
     });
   }
@@ -211,6 +220,7 @@ export class DrapeAtlas {
       const spec = l.image;
       const dims = spec.wms ? JSON.stringify(spec.wms.dims) + spec.wms.style : "";
       this.images.push({
+        target: this.g.drapeTarget(l.id),
         key: `${l.id}@${s.rev}${dims}`,
         maxZ: spec.maxZ,
         opacity: l.opacity,
@@ -219,10 +229,16 @@ export class DrapeAtlas {
       });
     }
   }
-  /** the vector features the drape draws (lines and areas: points are marks) */
-  private vectors(): GisFeature[] {
-    const out: GisFeature[] = [];
-    for (const f of this.g.shownFeatures()) if (f.geom && f.geom.type !== "Point") out.push(f);
+  /** the vector features the drape draws (lines and areas: points are marks), each with its layer's target */
+  private vectors(): (GisFeature & { target?: DrapeTarget })[] {
+    const out: (GisFeature & { target?: DrapeTarget })[] = [];
+    const of = new Map<string, DrapeTarget>();
+    for (const f of this.g.shownFeatures())
+      if (f.geom && f.geom.type !== "Point") {
+        let t = of.get(f.layerId);
+        if (!t) of.set(f.layerId, (t = this.g.drapeTarget(f.layerId)));
+        out.push(t === "ground" ? f : { ...f, target: t });
+      }
     // (a 3D object selected: its outline on the ground drawn as a selected polygon's — G4-3D)
     const sel = this.g.selected ? this.g.features.get(this.g.selected) : undefined;
     const ob = sel?.geom?.type === "Point" && this.g.shown(sel.layerId) ? this.g.objects?.(sel.id) : null;
@@ -248,29 +264,38 @@ export class DrapeAtlas {
     for (const L of this.images) maxZ = Math.max(maxZ, L.maxZ + 3);
     if (vec.length || this.g.linksWaiting()) maxZ = Math.max(maxZ, 21);
     this.levels = drapeLevels(v.lat, v.lon, v.footM, Math.min(21, maxZ));
+    // (the targets drawn: the ground always — its pass hides the layers from the roofs and decks —, the others while a layer wants them)
+    const used = new Set<DrapeTarget>(["ground"]);
+    for (const L of this.images) used.add(L.target);
+    for (const f of vec) if (f.target) used.add(f.target);
+    this.targets = DRAPE_TARGETS.filter((t) => used.has(t));
     // (a selected 3D object's outline drawn once its extent is known: the pictures made again then)
     const state = `${this.g.rev}|${this.g.selected ?? ""}|${this.g.selected && this.g.objects?.(this.g.selected) ? 1 : 0}`;
-    for (let k = 0; k < this.levels.length; k++) {
-      const want = `${levelKey(this.levels[k]!)}#${state}`;
-      if (this.made[k] !== want) this.stale.add(k);
-    }
+    for (const t of this.targets)
+      for (let k = 0; k < this.levels.length; k++) {
+        const want = `${levelKey(this.levels[k]!)}#${state}`;
+        if (this.made[slot(t, k)] !== want) this.stale.add(slot(t, k));
+      }
     // (the pictures to make, the finest first — the nearest ground; a few a frame)
     let n = 0;
-    for (let k = 0; k < this.levels.length && n < this.perFrame; k++) {
-      if (!this.stale.has(k)) continue;
-      this.stale.delete(k);
-      this.compose(k, vec, `${levelKey(this.levels[k]!)}#${state}`);
-      n++;
-    }
+    for (let k = 0; k < this.levels.length && n < this.perFrame; k++)
+      for (const t of this.targets) {
+        if (n >= this.perFrame || !this.stale.has(slot(t, k))) continue;
+        this.stale.delete(slot(t, k));
+        this.compose(t, k, vec, `${levelKey(this.levels[k]!)}#${state}`);
+        n++;
+      }
     return true;
   }
-  private compose(k: number, vec: GisFeature[], key: string) {
+  private compose(target: DrapeTarget, k: number, all: (GisFeature & { target?: DrapeTarget })[], key: string) {
     const t0 = performance.now();
     const l = this.levels[k]!;
-    let cv = this.canvases[k];
+    const s = slot(target, k);
+    const vec = all.filter((f) => (f.target ?? "ground") === target);
+    let cv = this.canvases[s];
     if (!cv) {
       cv = new OffscreenCanvas(DRAPE_PX, DRAPE_PX);
-      this.canvases[k] = cv;
+      this.canvases[s] = cv;
     }
     const ctx = cv.getContext("2d")!;
     ctx.clearRect(0, 0, DRAPE_PX, DRAPE_PX);
@@ -278,6 +303,7 @@ export class DrapeAtlas {
     const n = 2 ** l.z;
     let missing = false;
     for (const L of this.images) {
+      if (L.target !== target) continue;
       ctx.globalAlpha = L.opacity;
       for (let j = 0; j < DRAPE_TILES; j++) {
         const y = l.y0 + j;
@@ -313,16 +339,21 @@ export class DrapeAtlas {
         image: (f, href) => this.g.image(f, href),
       });
     // (a tile still coming: made again when one arrives — TileStore's onReady)
-    this.made[k] = key;
-    this.placed[k] = levelKey(l);
-    this.ready.push(k);
+    this.made[s] = key;
+    this.placed[s] = levelKey(l);
+    this.ready.push(s);
     this.stats.made++;
     if (missing) this.stats.partial++;
     this.stats.lastMs = performance.now() - t0;
   }
-  /** the pictures made since the last call: their level and canvas */
-  take(): { k: number; canvas: OffscreenCanvas; place: string }[] {
-    const out = this.ready.map((k) => ({ k, canvas: this.canvases[k]!, place: this.placed[k]! }));
+  /** the pictures made since the last call: their target, level and canvas */
+  take(): { target: DrapeTarget; k: number; canvas: OffscreenCanvas; place: string }[] {
+    const out = this.ready.map((s) => ({
+      target: DRAPE_TARGETS[Math.floor(s / DRAPE_LEVELS)]!,
+      k: s % DRAPE_LEVELS,
+      canvas: this.canvases[s]!,
+      place: this.placed[s]!,
+    }));
     this.ready = [];
     return out;
   }
@@ -330,6 +361,6 @@ export class DrapeAtlas {
   reset() {
     this.made = [];
     this.stale.clear();
-    for (let k = 0; k < DRAPE_LEVELS; k++) this.stale.add(k);
+    for (let s = 0; s < DRAPE_LEVELS * DRAPE_TARGETS.length; s++) this.stale.add(s);
   }
 }

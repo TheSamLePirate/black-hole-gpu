@@ -12557,6 +12557,32 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
       }
     return out;
   }
+  /**
+   * (G5, 4th lot — a measure) What the raster drew on a grid of nx × ny points of the view (row by row, each at its cell's centre):
+   * each point's kind (surfaceAt's — `ground`, `building`, `bridgeMesh`, `bridge`, `tree`, `none`…), the visibility target read once.
+   */
+  async surfaceKindGrid(nx: number, ny: number): Promise<string[]> {
+    const tex = this.terrainRaster?.distanceTexture();
+    if (!tex) return [];
+    const row = Math.ceil((tex.width * 16) / 256) * 256;
+    const buf = this.device.createBuffer({ size: row * tex.height, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ });
+    const enc = this.device.createCommandEncoder();
+    enc.copyTextureToBuffer({ texture: tex }, { buffer: buf, bytesPerRow: row }, [tex.width, tex.height]);
+    this.device.queue.submit([enc.finish()]);
+    await buf.mapAsync(GPUMapMode.READ);
+    const f = new Float32Array(buf.getMappedRange().slice(0));
+    buf.unmap();
+    buf.destroy();
+    const out: string[] = [];
+    for (let j = 0; j < ny; j++)
+      for (let i = 0; i < nx; i++) {
+        const px = Math.min(tex.width - 1, Math.floor(((i + 0.5) / nx) * tex.width)),
+          py = Math.min(tex.height - 1, Math.floor(((j + 0.5) / ny) * tex.height));
+        const o = (py * row) / 4 + px * 4;
+        out.push(decodeSurface(f.subarray(o, o + 4), 0).kind);
+      }
+    return out;
+  }
   /** (G5) the game's building a surface names (surfaceAt's answer), as buildingAt's */
   buildingOf(s: { kind: string; object: number; id?: number }) {
     if (s.kind !== "building") return null;

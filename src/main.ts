@@ -7604,6 +7604,7 @@ async function main() {
     drape: () => ({
       shown: renderer.gisDrapeShown,
       levels: gisAtlas.levels.map((l) => l.z),
+      targets: gisAtlas.targets,
       ...gisAtlas.stats,
       tiles: gisAtlas.tiles.stats,
       ...(gisPassSeen?.stats ?? {}),
@@ -7631,6 +7632,7 @@ async function main() {
     buildingAt: (fx, fy) => renderer.buildingAt(fx, fy),
     buildingTints: () => renderer.buildingTintStats(),
     buildingGrid: (nx, ny, box) => renderer.buildingGrid(nx, ny, box),
+    kindGrid: (nx, ny) => renderer.surfaceKindGrid(nx, ny),
   });
   // the GIS drape (gis/drape-*.ts, PLAN-GIS-VIEWER-AAA G2): the shown layers composed round the camera, laid on the ground of the
   // finished image by the renderer's pass — each frame, the camera's Earth-fixed place and axes; nothing while none is shown

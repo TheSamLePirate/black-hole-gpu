@@ -9,7 +9,7 @@ import { fmtLatLon } from "../game/geo";
 import { t, tf } from "../i18n";
 import { type BuildingJoins, type JoinBy, type JoinState, type LayerJoin, rampAt } from "../gis/building-join";
 import type { BuildingCard, BuildingSelection } from "../gis/buildings";
-import type { GisFeature, GisLayer, GisSource } from "../gis/model";
+import type { DrapeTarget, GisFeature, GisLayer, GisSource } from "../gis/model";
 import { GIS_SAMPLES, sampleBytes } from "../gis/samples";
 import type { GisService } from "../gis/service";
 import { button, el, h } from "./kit";
@@ -310,6 +310,23 @@ export class GisPanel {
         row.append(button({ label: "▼", title: t("Under the others"), onClick: () => this.g.move(l.id, -1) }));
       }
       if (l.queryable) row.append(el("span", "gis-tag", "i"));
+    }
+    if (l.image || l.features || l.parent === null) {
+      // (G5, 4th lot) what the layer is draped on: the ground, the roofs, the decks
+      const sel = h("select", { class: "gis-target", title: t("Draped on") }) as HTMLSelectElement;
+      sel.dataset.testid = "gis-target";
+      const cur = this.g.drapeTarget(l.id);
+      for (const [v, label] of [
+        ["ground", t("ground")],
+        ["roofs", t("roofs")],
+        ["decks", t("decks")],
+      ] as const) {
+        const o = h("option", { value: v }, label) as HTMLOptionElement;
+        o.selected = v === cur;
+        sel.append(o);
+      }
+      sel.onchange = () => this.g.setDrapeTarget(l.id, sel.value as DrapeTarget);
+      row.append(sel);
     }
     if (l.box || l.features) row.append(button({ label: "⌖", title: t("Go to (frame it)"), onClick: () => this.goto(l.id) }));
     const J = this.host.joins;
