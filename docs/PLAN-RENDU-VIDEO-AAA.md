@@ -432,6 +432,32 @@ publication et 2 ms de départs par image, quand une image de film en coûte plu
 - **Reste, prochaine étape** : l'affinage national de l'image 0 (22–27 s à chaque passage, données sur disque : ce n'est pas le
   réseau) ; les refontes de la scène proche (forêt 26–30 s, refontes 27–31 s par film).
 
+**Quatrième lot, mesuré le 5 déc. (01:40 UTC, ce Mac, e2e `studio-rv8` `RV8_PLACE=lux` trajet préparé, passages alternés).**
+- **L'affinage national de l'image 0 était une file affamée**, pas des hauteurs lentes : chaque tuile y passe 1 à 3 s, mais les places
+  (`MAX_NATIONAL` 14) allaient toujours aux tuiles les plus fines autour de la caméra ; une tuile z 11 affichée a attendu 179 s. La file
+  sert maintenant d'abord les tuiles affichées (dans leur place ou ancres), et une attente compte : une passe de priorité gagnée par
+  `NATIONAL_TIMEOUT_MS` d'attente. Relevé : l'attente la plus longue dans la file, 179 s → 24–67 s sur les passages suivants. Chaque
+  affinage dit son étape dans `pendingWhy` (« refine z/x/y (queue | heights | streets | water | imagery, t s) »).
+- **La scène proche centrée le long du trajet** (`route.ts` `sceneFoci` : le trajet coupé en tronçons dont chaque place est à moins de
+  0,6 rayon de scène du centre ; le Studio pose `earthScenery.focus` sur le tronçon de chaque image ; levier de mesure
+  `__bh.studio.focusRoute`, témoin `RV8_FOCUS=0`). Sous ce centre : pas de scène rapide (le jeu en laissait trois à l'image 0, ≈ 20 s) ;
+  la scène attend que les cellules autour de son premier centre soient faites (`prepareRoute` `near` : bâtiments puis rues dans 3,7 km
+  du centre et du début du trajet, 196 cellules, 2–6 s), puis le reste du trajet se prépare pendant qu'elle se fait.
+- **Une révision des rues par cellule, une fois** : deux cellules de rues posées sur des remplaçants Overture du Luxembourg ne sont
+  jamais gardées (`luxStandIn`) ; chaque scène les lisait absentes, le pool les rendait, et la scène se refaisait toutes les 20 s
+  (relevé `streetMissingDrawn` : 2 à chaque scène, sr5 → sr6 → sr7 à l'image 0). Une cellule rendue et encore absente ne redemande plus.
+  Vaut aussi en jeu, près des cellules hors du paquet national.
+- **Mesuré**, passages alternés sans centre / avec, machine chaude : films 142,8 / 140,4 s → 126,4 / 115,2 s (−15 % en moyenne),
+  attente 96,6 / 87,0 s → 73,5 / 51,3 s, image 0 sensiblement égale (23,6–27,7 s contre 25,2 s). Une série antérieure (avant les deux
+  derniers correctifs) : 137,7 / 163,9 s → 125,1 / 105,4 s. Les deux séries intermédiaires (rues préparées avant les bâtiments, puis
+  un disque de 3,2 km qui laissait les coins du carré des rues) ne distinguaient pas les deux côtés : chacune refaisait la scène.
+  Planches `rv8-lux-prep.jpg` (avec) et `rv8-lux-prep-nofocus.jpg` (sans) : mêmes images.
+- **Appris** : une rue préparée avant ses cellules de bâtiments sort incomplète (`CellStreetFlag.Built` absent) et se refait ; un relevé
+  par seconde manque les états brefs (les cellules manquantes, vidées dans la même image) : relever la valeur à l'événement.
+- **Reste** : la première scène complète (≈ 25–30 s à l'image 0 : forêt et paquet) ; une révision encore par film pour les cellules
+  jamais gardées (le remède : que le pool dise qu'il ne garde pas une cellule) ; Paris à remesurer ; décider si la préparation reste
+  allumée par défaut.
+
 ### RV9 — Le Studio côté joueur, TARS, les docs
 
 - Le panneau : source, palier et détails, durée et cadence, HUD, son, brouillon, puis le rendu. Pendant le rendu : image n/N,

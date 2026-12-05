@@ -14,7 +14,13 @@ import { STREET_CACHE } from "../system/street-cells";
 import { FOREST_NEAR_M, MESH_NEAR_M } from "../system/building-cells";
 import { MESH_CACHE } from "../system/mesh-cells";
 import { corridorDistance } from "../system/zones";
+import { tilesWithin } from "../system/ign-canopy";
 import { routeCells } from "./route";
+
+/** the reach of the cells made first about a film's first near centre and its eye [m]: the near scene reads its street cells in a
+ *  square of the roads' reach about each (scenery-worker.ts CELL_ROAD_REACH_M, ±2.5 km) — its corners at 3.54 km —, and a margin.
+ *  (3.2 km left the corners out: the first full scene was made again for them, studio-rv8 5 Dec 2026) */
+const NEAR_FIRST_M = 3700;
 
 /** PLAN-J8 J8-A (c), Sam's decision of 17 Nov 2026: the far layer's cells refused for its budget no nearer than this [m] do not hold
  *  the readiness — counted apart in its notes (none refused nearer over Paris's track: 17.9 km at the nearest, j8-far-track) */
@@ -33,6 +39,8 @@ export async function prepareRoute(
   points: readonly (readonly [number, number])[],
   tell: (what: string) => void,
   signal: AbortSignal,
+  /** the near scene's first centre [° WGS84] (the film's first stretch, studio.ts): its cells made first, then `made` told */
+  near?: { at: readonly [number, number]; made: () => void },
 ): Promise<StudioPrep> {
   const t0 = performance.now();
   const want = routeCells(points);
@@ -64,6 +72,27 @@ export async function prepareRoute(
     });
     cells[name] = { wanted: tiles.length, made: r.count, failed: r.failed, ms: Math.round(performance.now() - t) };
   };
+  // (RV8, 5 Dec 2026: the cells the near scene reads about its first centre — the street cells within its roads' reach and the
+  // building cells under them, those before: a street cell made without them is incomplete, made again — first; the scene asked
+  // then (`near.made`). Made without them, the first full scene was made again once they came, ≈ 20 s more at the first frame,
+  // studio-rv8 over Luxembourg-ville)
+  if (near && !signal.aborted) {
+    const t = performance.now();
+    const seen = new Map<string, { x: number; y: number }>();
+    for (const [la, lo] of [near.at, points[0]].filter((p) => !!p) as (readonly [number, number])[])
+      for (const { x, y } of tilesWithin(15, la, lo, NEAR_FIRST_M)) seen.set(`${x}/${y}`, { x, y });
+    const around = [...seen.values()];
+    tell(`route: near ${around.length} cells`);
+    const b = await zoneCellsIO.prepare(around, { workers: Math.max(2, Math.min(6, cores - 4)), signal });
+    const s = signal.aborted ? null : await zoneCellsIO.prepareStreets(around, { workers: Math.max(2, Math.min(6, cores - 4)), signal });
+    cells.near = {
+      wanted: around.length * 2,
+      made: b.count + (s?.count ?? 0),
+      failed: b.failed + (s?.failed ?? 0),
+      ms: Math.round(performance.now() - t),
+    };
+  }
+  near?.made();
   if (!signal.aborted) await one("buildings", want.far, zoneCellsIO.prepare, Math.max(2, Math.min(6, cores - 4)), {});
   if (!signal.aborted) {
     const shown: Record<string, string> = {};

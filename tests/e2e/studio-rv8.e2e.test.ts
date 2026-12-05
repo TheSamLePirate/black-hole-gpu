@@ -36,7 +36,9 @@ const WALL = process.env.RV8_RHYTHM === "wall";
 /** RV8_TILES=bounded: the witness — the ground's tiles kept to the game's budgets of an image during the film (earthTiles.filmUnbounded
  *  false), the old path */
 const BOUNDED = process.env.RV8_TILES === "bounded";
-const TAG = `${FAST ? "fast" : PREP ? "prep" : "base"}${WALL ? "-wall" : ""}${BOUNDED ? "-bounded" : ""}`;
+/** RV8_FOCUS=0: the witness — the film's near scene not centred along its route (Studio.focusRoute false), the game's own centring */
+const NOFOCUS = process.env.RV8_FOCUS === "0";
+const TAG = `${FAST ? "fast" : PREP ? "prep" : "base"}${WALL ? "-wall" : ""}${BOUNDED ? "-bounded" : ""}${NOFOCUS ? "-nofocus" : ""}`;
 /** where it flies (RV8_PLACE): Paris, or Luxembourg-ville low over its sights (Sam, 4 Dec 2026: « au-dessus de Luxembourg-ville à
  *  basse altitude pour voir les POI ») */
 const LUX = process.env.RV8_PLACE === "lux";
@@ -127,6 +129,8 @@ type Done = {
   render: [number, number];
   quality: { subsampling: number; ratio: number; wait: string };
   prep?: { ms: number; cells: Record<string, { wanted: number; made: number; failed: number; ms: number }>; route: number } | null;
+  /** the near scenes the route asked (Studio.focusRoute — 0 off) */
+  foci?: number;
   summary: {
     median: number;
     p95: number;
@@ -278,7 +282,7 @@ describe.skipIf(!E2E)(
       document.getElementById("v-wait").scrollIntoView({ block: "center" }); return 1; })()`);
       await Bun.sleep(300);
       await app.snap(`${OUT}/dialog.png`);
-      await app.js(`(__bh.studio.prepRoute(${PREP}), 1)`);
+      await app.js(`(__bh.studio.prepRoute(${PREP}), __bh.studio.focusRoute(${!NOFOCUS}), 1)`);
       const why = await app.js<string | null>(
         `__bh.studio.rec.film({ recording: "${last.id}", fps: ${FPS}, format: "mp4", draft: false, subsampling: ${FILM_Q.sub}, ratio: ${FILM_Q.ratio}, wait: "${FAST ? "shaders" : "all"}" })`,
       );
@@ -294,11 +298,12 @@ describe.skipIf(!E2E)(
       const farS: (number | null)[][] = [];
       /** the near scene read each second of the film: why it refreshes (RV8, Luxembourg-ville: « near scene refreshing » held each
        *  frame to the cap) — its status, quick, what it asked and drew (the keys' tails: the settings' part, `sr` the streets'
-       *  revision), the craft's speed it reckons with, its last full scene's time, whether it is a fast flight, the eye covered */
+       *  revision), the craft's speed it reckons with, its last full scene's time, whether it is a fast flight, the eye covered, the
+       *  street cells it lacks, those the drawn scene lacked as it was drawn */
       const sceneS: unknown[][] = [];
       /** the ground's tiles read each second of the film: what they wait for (RV8 — 80 s of a Luxembourg film's 134 s, 4 Dec 2026)
        *  — [film s, frame, pending, orthophotos pending, finest level, loads in flight, queued, in memory not placed, failed, refine,
-       *  page, state, the first three reasons] */
+       *  page, state, the first ten reasons] */
       const tilesS: unknown[][] = [];
       for (;;) {
         await Bun.sleep(1000);
@@ -312,7 +317,7 @@ describe.skipIf(!E2E)(
               unknown[]
             >(`(() => { const s = __bh.renderer.earthScenery, t = s.stats(), tail = (k) => String(k ?? "").split(":").filter((x) => /^(sr|rw|lv|q)/.test(x) || x === "q").join(":");
               return [${s.toFixed(1)}, ${st.frame ?? -1}, t.status, t.quick, s.pending ? s.pendingWhy() : null, tail(s.requested), tail(s.applied),
-                Math.round(s.speed), s.lastMs?.full ?? null, s.fastFlight(), s.fullSceneCoversEye(), s.streetMissing?.size ?? null]; })()`),
+                Math.round(s.speed), s.lastMs?.full ?? null, s.fastFlight(), s.fullSceneCoversEye(), s.streetMissing?.size ?? null, s.streetMissingDrawn]; })()`),
           );
           tilesS.push(
             await app.js<unknown[]>(`(() => {
@@ -322,7 +327,7 @@ describe.skipIf(!E2E)(
                 if (w.startsWith("load ")) c[w.includes("in flight") ? 0 : w.includes("in memory") ? 2 : w.includes("failed") ? 3 : 1]++;
                 else if (w.startsWith("refine")) c[4]++; else if (w.startsWith("page")) c[5]++; else if (w.startsWith("state")) c[6]++;
               }
-              return [${s.toFixed(1)}, ${st.frame ?? -1}, et.pending, et.orthoPending, et.finest, ...c, why.slice(0, 3)]; })()`),
+              return [${s.toFixed(1)}, ${st.frame ?? -1}, et.pending, et.orthoPending, et.finest, ...c, why.slice(0, 10)]; })()`),
           );
           farS.push(
             await app.js<
@@ -474,6 +479,8 @@ describe.skipIf(!E2E)(
       expect(lm.max).toBeLessThan(0.5);
       expect(lw.max).toBeGreaterThan(10);
       if (PREP) expect(rep.prep?.route ?? 0).toBeGreaterThan(2);
+      // (the take's 1.6 km held by one near scene — route.ts sceneFoci, 0.6 of a 2–3 km radius —; none with the witness)
+      expect(rep.foci ?? -1).toBe(NOFOCUS ? 0 : 1);
       expect(await app.js<number>("__bh.renderer.gpuErrors")).toBe(0);
     }, 1_500_000);
   },

@@ -286,7 +286,9 @@ export class EarthScenery {
       return;
     }
     if (!geo) return;
-    const wanted = priority ? cartToGeodetic(1, WGS84_F, priority) : geo;
+    // (RV8: a film's focus — its route's stretch, studio.ts — in place of the craft's lead: none in a film, its speed held at 0)
+    const F = this.focus;
+    const wanted = F ? { lat: F[0] * D, lon: F[1] * D } : priority ? cartToGeodetic(1, WGS84_F, priority) : geo;
     let c = sceneryCentre(wanted.lat / D, wanted.lon / D);
     // (the centre asked kept while the point wanted stays within CENTRE_HOLD_M × reach of it: led along the view, that point
     // crossed a 556 m cell at each turn of the head — the camera looked down, a new scene of 35–180 s asked, the old one with
@@ -294,7 +296,7 @@ export class EarthScenery {
     const held = this.requestedCentre;
     this.streetRebuildCheck();
     const settingsKey = `:${mode}:${satellite}:${reach}:${this.ign}:${this.overture}:${this.lamps}:${this.corridor}:m${this.meshCells ? 1 : 0}:f${this.forestPrepared ? 1 : 0}:p${this.parkedCars ? 1 : 0}:u${this.furniture ? 1 : 0}:r${this.cellRoads ? 1 : 0}:sb${this.surveyedBridges ? 1 : 0}:rw${this.trafficRunwayRevision}:lv${runwayLevelsRev()}:sr${this.streetRevision}`;
-    if (held && this.requested.endsWith(settingsKey)) {
+    if (held && !F && this.requested.endsWith(settingsKey)) {
       const off = Math.hypot((held.lat - wanted.lat / D) * 111320, wrapLon(held.lon - wanted.lon / D) * 111320 * Math.cos(held.lat * D));
       if (off < CENTRE_HOLD_M * reach * (this.fastFlight() ? QUICK_SHARE : 1)) c = held;
     }
@@ -308,15 +310,14 @@ export class EarthScenery {
     if ((changed || (this.requestedCentre && distance(this.requestedCentre) > 8000 * reach)) && this.busy) {
       // (the scene under way given up — the worker told, which drops it at its next step —, the worker kept: its network's
       // answers and its buildings' plans with it for the next scene; terminated, a flight's every re-centring lost them)
-      this.worker?.postMessage({ cancel: this.id });
-      this.busy = false;
-      this.requested = "";
-      this.id++;
-      // (the camera moved on: its new scene asked at once, not after the throttle)
-      this.attempted = -Infinity;
+      this.giveUpBuild();
     }
     // Keep making full scenes while the eye is covered. The published scene is a square, including at its corners.
-    const quick = this.fastFlight() || (!this.fullSceneCoversEye() && !this.applied.endsWith(":q"));
+    // (RV8, 5 Dec 2026: a film's focus wants the full scene only — its stretch of the route is held still; a quick one under way,
+    // asked as the game flew fast before the film, given up: studio-rv8 over Luxembourg-ville, its first frame waited for three quick
+    // scenes, 20 s, then for the full one, ≈ 25 s)
+    const quick = !F && (this.fastFlight() || (!this.fullSceneCoversEye() && !this.applied.endsWith(":q")));
+    if (this.busy && (this.paused || (F && this.requested.endsWith(":q")))) this.giveUpBuild();
     // (PLAN-J8 J8-5: the near scene's reach left to the far layer in its key — a new one changes the scene, asked again)
     const key = `${c.key}${settingsKey}${quick ? ":q" : ""}`;
     // (waited for — the settled frame, an offline render — until drawn, or failed and waiting to be tried again)
@@ -326,6 +327,7 @@ export class EarthScenery {
     if (this.data && this.prefetchOn) this.prefetchAhead(geo.lat / D, geo.lon / D, mode, satellite, reach);
     if (
       this.busy ||
+      this.paused ||
       this.retiredBytes ||
       (key === this.requested && (!this.lastError || performance.now() < this.retryAt)) ||
       performance.now() - this.attempted < 3000
@@ -412,6 +414,7 @@ export class EarthScenery {
         this.seasonKey = "";
         // (review A3: the street cells it lacked — asked again once the pool hands them)
         this.streetMissing = new Set(r.streetMissing ?? []);
+        this.streetMissingDrawn = this.streetMissing.size;
         this.streetArrivedAt = 0;
         // (those the pool handed while the scene was made: arrived already)
         for (const k of [...this.streetMissing]) {
@@ -568,6 +571,10 @@ export class EarthScenery {
    *  handed some of them (all, or the first 4 s ago), at most every STREET_REBUILD_MS: the scene made again with the cells' roads and
    *  bridges (it built OpenMapTiles' there, and kept them while the cells came — the cause of e633d82b's missing near bridges) */
   private streetMissing = new Set<string>();
+  /** (RV8, a measure's reading) how many street cells the drawn scene lacked as it was drawn (studio-rv8's scene samples) */
+  streetMissingDrawn = 0;
+  /** the street cells a revision was asked for already (streetCellArrived) */
+  private streetAsked = new Set<string>();
   private streetArrivedAt = 0;
   private streetRevision = 0;
   private streetRebuiltAt = -Infinity;
@@ -581,6 +588,12 @@ export class EarthScenery {
   private rhythmFilm = false;
   /** a measure's lever (studio-rv8 `RV8_RHYTHM=wall`): false keeps the wall's clock during a film too — the old path, the witness */
   filmRhythm = true;
+  /** (PLAN-RENDU-VIDEO-AAA RV8, 5 Dec 2026) where a film wants its scene centred [° WGS84 latitude, longitude] — its route's stretch
+   *  (studio.ts, route.ts sceneFoci) —, the craft's lead and the centre's hold set aside; null: the game's own (set back after a film) */
+  focus: [number, number] | null = null;
+  /** (RV8, 5 Dec 2026) no scene asked — one under way given up — while a film's route prepares the cells about its first centre
+   *  (studio.ts, readiness.ts prepareRoute `near`): made without them, the first full scene was made again once they came */
+  paused = false;
   setRhythm(film: boolean, clock: () => number) {
     film &&= this.filmRhythm;
     if (film === this.rhythmFilm) return;
@@ -592,9 +605,27 @@ export class EarthScenery {
   }
   /** the streets' pool handed a cell (renderer: streetPool().listen) */
   streetCellArrived(x: number, y: number) {
-    if (!this.cellRoads || !this.streetMissing.delete(`${x}/${y}`)) return;
+    const k = `${x}/${y}`;
+    if (!this.cellRoads || !this.streetMissing.delete(k)) return;
+    // (once a cell: one handed and still read as lacking by the next scene — incomplete as the pool keeps it — asks no more; it
+    // made a new full scene every 20 s, studio-rv8 over Luxembourg-ville 5 Dec 2026: 2 such cells, the film's first frame waited
+    // three scenes for them)
+    if (this.streetAsked.has(k)) return;
+    if (this.streetAsked.size > 4096) this.streetAsked.clear();
+    this.streetAsked.add(k);
     if (!this.streetArrivedAt) this.streetArrivedAt = this.rhythm() || 1;
   }
+  /** The scene under way given up — the worker told, which drops it at its next step —, the worker kept: its network's answers
+   *  and its buildings' plans with it for the next scene (terminated, a flight's every re-centring lost them); the next scene
+   *  asked at once, not after the throttle. */
+  private giveUpBuild() {
+    this.worker?.postMessage({ cancel: this.id });
+    this.busy = false;
+    this.requested = "";
+    this.id++;
+    this.attempted = -Infinity;
+  }
+
   private streetRebuildCheck() {
     if (!this.streetArrivedAt || this.busy) return;
     const now = this.rhythm();

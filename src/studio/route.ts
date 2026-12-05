@@ -77,3 +77,41 @@ export function routeCells(
     forest: cellsAlong(pts, FOREST_NEAR_M),
   };
 }
+
+/**
+ * (RV8, 5 Dec 2026) Where a film's near scene is centred along its route: the places split into stretches each scene holds — every
+ * place of a stretch within `holdM` [m] of its centre (the middle of their box) —, the first from 0; a stretch's `t` [s] the film's time
+ * it begins. The game centres its scene ahead of the craft by its speed × the last build's time (renderer.ts buildLead); a film knows
+ * where its view goes: one scene for the whole of a short take where the game's lead asked two (Luxembourg-ville at 150 m/s, 10.5 s:
+ * two full scenes of ~27 s each, studio-rv8, 4 Dec 2026). Empty without places.
+ */
+export function sceneFoci(places: readonly { t: number; p: LatLon }[], holdM: number): { t: number; centre: [number, number] }[] {
+  const out: { t: number; centre: [number, number] }[] = [];
+  let s = 0;
+  while (s < places.length) {
+    let box: [number, number, number, number] | null = null;
+    let j = s;
+    for (; j < places.length; j++) {
+      const p = places[j]!.p;
+      const b: [number, number, number, number] = box
+        ? [Math.min(box[0], p[0]), Math.min(box[1], p[1]), Math.max(box[2], p[0]), Math.max(box[3], p[1])]
+        : [p[0], p[1], p[0], p[1]];
+      // (its half-diagonal: every place of the box within it of the box's middle)
+      if (box && metres([b[0], b[1]], [b[2], b[3]]) / 2 > holdM) break;
+      box = b;
+    }
+    out.push({ t: places[s]!.t, centre: [(box![0] + box![2]) / 2, (box![1] + box![3]) / 2] });
+    s = j;
+  }
+  return out;
+}
+
+/** The stretch a film's time falls in (sceneFoci): its centre, or null before the first / without any. */
+export function focusAt(foci: readonly { t: number; centre: [number, number] }[], t: number): [number, number] | null {
+  let c: [number, number] | null = null;
+  for (const f of foci) {
+    if (f.t > t) break;
+    c = f.centre;
+  }
+  return c ?? foci[0]?.centre ?? null;
+}

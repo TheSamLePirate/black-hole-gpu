@@ -315,6 +315,7 @@ export function installBh(c: BhContext) {
     sound: r.sound,
     soundError: r.soundError,
     prep: r.prep,
+    foci: r.foci,
     quality: r.quality,
     kept: [...r.kept.keys()],
     summary: studioSummary(r.log),
@@ -1144,6 +1145,11 @@ export function installBh(c: BhContext) {
           c.studio.prepRoute = on;
           return on;
         },
+        /** a measuring lever (RV8, 5 Dec 2026): false — a film's near scene not centred along its route (the game's own centring) */
+        focusRoute: (on = true) => {
+          c.studio.focusRoute = on;
+          return on;
+        },
         videoPart: (offset: number, length = 4 << 20) =>
           studioBytes ? b64(studioBytes.subarray(offset, Math.min(studioBytes.length, offset + length))) : "",
         /** The sound's sync witness (RV4): a 3 s film of 320×180 at 24 i/s through the Studio's writer — black, white at frames 24 and
@@ -1396,12 +1402,6 @@ export function installBh(c: BhContext) {
          *  its own axes, `hM` over its figure */
         eye: (lat: number, lon: number, hM: number, heading: number, pitch: number, fov?: number, roll = 0, body = "earth") =>
           c.filmEye(lat, lon, hM, heading, pitch, fov, roll, body),
-        /** A film's subject (PV4: the director's shots about any craft): `self` the pilot's, `wing:<k>`, `cbt:<id>`, `msl:<id>`,
-         *  `trf:`/`ais:` …, or `msl:last` the newest missile in flight, `cbt:first` the fight's first aircraft alive — its id, place,
-         *  velocity [m/s], axes (ECEF metres), length [m]; null: none such now */
-        subject: (id: string) => {
-          if (id === "self") {
-            const o = c.camera.netOwn();
         /** (PV5, the ISS's docking) the station's port camera — the mount `station` — moved over the docking: `h` metres over the port
          *  on the station's zenith side, `ahead` metres out along its axis, straight down at the Earth, the axis across the picture
          *  (controls.ts stationOver); null or 0: back along the port's axis */
@@ -1409,6 +1409,12 @@ export function installBh(c: BhContext) {
           c.camera.stationOver = h ? { h, ahead } : null;
           return true;
         },
+        /** A film's subject (PV4: the director's shots about any craft): `self` the pilot's, `wing:<k>`, `cbt:<id>`, `msl:<id>`,
+         *  `trf:`/`ais:` …, or `msl:last` the newest missile in flight, `cbt:first` the fight's first aircraft alive — its id, place,
+         *  velocity [m/s], axes (ECEF metres), length [m]; null: none such now */
+        subject: (id: string) => {
+          if (id === "self") {
+            const o = c.camera.netOwn();
             return o ? { id, p: [...o.p], v: [...o.v], fwd: [...o.fwd], up: [...o.up], len: 16 } : null;
           }
           // (a carrier at sea — `cv:<i>`, the i-th spawned —: its middle at the waterline, its bow, its deck's normal)

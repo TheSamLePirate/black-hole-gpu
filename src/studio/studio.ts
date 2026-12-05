@@ -11,6 +11,7 @@ import type { Renderer } from "../renderer";
 import type { Settings } from "../settings";
 import { VideoWriter, type VideoFormat } from "../video";
 import type { FilmClock } from "./film-clock";
+import { focusAt, sceneFoci } from "./route";
 
 export interface StudioDeps {
   renderer: Renderer;
@@ -66,10 +67,20 @@ export interface StudioJob {
   keep?: number[];
   /** a recording filmed (RV7): its length [s] (the frames: its length × fps unless given) and its state set at a time [s] — in place
    *  of the flight stepped from now */
-  source?: { seconds: number; apply(t: number): void; sound?: TimedCall[] | null };
+  source?: {
+    seconds: number;
+    apply(t: number): void;
+    sound?: TimedCall[] | null;
+    /** RV8: the view's places [° WGS84] at the film's times [s] — the near scene centred along them (route.ts sceneFoci) */
+    places?: readonly { t: number; p: readonly [number, number] }[];
+  };
   /** RV8: the world's data along the film's route made before its first frame (readiness.ts prepareRoute) — its progress told, stopped
    *  with the film; run while `Studio.prepRoute` is on */
-  prepare?: (tell: (what: string) => void, signal: AbortSignal) => Promise<StudioPrep>;
+  prepare?: (
+    tell: (what: string) => void,
+    signal: AbortSignal,
+    near?: { at: readonly [number, number]; made: () => void },
+  ) => Promise<StudioPrep>;
   /** the game's sound in the film (RV4, default true): a recording's, else the one taped as the film is stepped; MP4 only */
   sound?: boolean;
 }
@@ -146,6 +157,8 @@ export interface StudioResult {
   wallS: number;
   /** the route prepared before its first frame (RV8), null when none was */
   prep: StudioPrep | null;
+  /** RV8: the near scenes the film's route asked (route.ts sceneFoci: its stretches; 0 — no places, or the lever off) */
+  foci: number;
   /** the quality it was rendered at (D6): its sub-sampling and ratio, what its frames waited for */
   quality: { subsampling: number; ratio: number; wait: "all" | "shaders" };
   /** its sound, null when none (why: `soundError`) */
@@ -159,12 +172,18 @@ const SOUND_PREROLL_S = 1;
 
 /** a reason without its numbers (« tiles 12 + orthophotos 3 pending » → « tiles n + orthophotos n pending »): one key a kind */
 const reasonKey = (w: string) => w.replace(/\d+(\.\d+)?/g, "n");
+/** RV8: a stretch of the route held by one near scene — its places within this share of the scene's radius of its centre (the game's
+ *  lead: 0.6 of it ahead at most, renderer.ts) */
+const FOCUS_HOLD = 0.6;
 
 export class Studio {
   private run: { stop: boolean; i: number; n: number; started: number; abort: AbortController } | null = null;
   /** RV8: a film's route prepared before its first frame when it has one (a lever: off, the frames wait for what they need as they
    *  come — the baseline) */
   prepRoute = true;
+  /** RV8 (5 Dec 2026): a film's near scene centred along its route (route.ts sceneFoci — one scene for a short take) when its source
+   *  has places; a lever: off, the game's own centring (ahead of the craft by its speed — none in a film) */
+  focusRoute = true;
   /** the last film's report, whoever asked it (its frames' log: __bh.studio.state() reads it) */
   last: StudioResult | null = null;
   /** a measuring lever: each frame's log keeps what the scene drew of the others (deps.scene) */
@@ -319,6 +338,7 @@ export class Studio {
       error: null,
       wallS: 0,
       prep: null,
+      foci: 0,
       quality: { subsampling: o.subsampling ?? 1, ratio, wait: o.wait ?? "all" },
       sound: null,
       soundError: null,
@@ -341,10 +361,30 @@ export class Studio {
         res.format = writer.format;
       }
       this.d.frame({ width, height, ratio });
-      // (RV8: the route's data made before the first frame — the frames then wait only for what the route could not tell)
+      // (RV8: the near scene centred along the film's route — the first stretch's asked now, made while the route's cells are)
+      const places = this.focusRoute ? (o.source?.places ?? []) : [];
+      const foci = places.length ? sceneFoci(places, FOCUS_HOLD * r.earthScenery.nextRadius()) : [];
+      r.earthScenery.focus = focusAt(foci, 0);
+      res.foci = foci.length;
+      // (RV8: the route's data made before the first frame — the frames then wait only for what the route could not tell; the near
+      // scene asked once the cells about its first centre are made, its first one complete)
       if (o.prepare && this.prepRoute && res.quality.wait === "all") {
         this.tell("route");
-        res.prep = await o.prepare((what) => this.tell(what), run.abort.signal);
+        const at = r.earthScenery.focus;
+        r.earthScenery.paused = !!at;
+        res.prep = await o.prepare(
+          (what) => this.tell(what),
+          run.abort.signal,
+          at
+            ? {
+                at,
+                made: () => {
+                  r.earthScenery.paused = false;
+                },
+              }
+            : undefined,
+        );
+        r.earthScenery.paused = false;
       }
       // (the sound taped as the film is stepped — a recording brings its own)
       this.d.clock.start({ fps, shutter: o.shutter ?? 0.5, audio: withSound && !o.source });
@@ -356,6 +396,7 @@ export class Studio {
         const t0 = performance.now();
         const f: StudioFrame = { i, ms: 0, drawMs: 0, held: 0, waitMs: 0, waits: [], waitBy: {}, incomplete: [], standIns: [] };
         const src = o.source;
+        if (foci.length) r.earthScenery.focus = focusAt(foci, i / fps);
         const { before } = this.d.clock.frame(src ? { apply: () => src.apply(i / fps) } : {});
         await this.settle(before, capMs, f, res.quality.wait === "all");
         f.at = this.d.sample?.() ?? null;
@@ -385,6 +426,8 @@ export class Studio {
       S.realtimeSubsampling = playedSub;
       this.d.clock.stop();
       this.d.frame(null);
+      r.earthScenery.focus = null;
+      r.earthScenery.paused = false;
       document.body.classList.remove("studio-nohud");
       this.run = null;
       this.watch?.(null);

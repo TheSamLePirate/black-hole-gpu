@@ -14,6 +14,10 @@ du cache) : ~170 s avant d'être résident. **Cause, lue dans le code** : une ce
 refaites d'Overture à chaque session et par chaque pool (couche lointaine, scène proche, préparation d'un film). **Non mesuré en
 production.** Piste : garder le remplaçant et le valider à la lecture contre le manifeste (`luxKeptCurrent` : courant si le manifeste
 est chargé et n'a pas la cellule), ou un cache de session partagé entre les pools.
+**5 déc. 2026, une conséquence mesurée et bornée** : les rues posées sur ces remplaçants ne sont pas gardées non plus ; la scène
+proche les lisait absentes à chaque scène, le pool les rendait, et elle se refaisait toutes les 20 s (e2e `studio-rv8`, Luxembourg-ville :
+2 cellules, trois scènes complètes à la première image d'un film). Depuis RV8 (4ᵉ lot), une cellule ne demande qu'une révision
+(`scenery.ts` `streetAsked`) ; reste cette révision unique, et les routes d'OpenMapTiles sur ces cellules.
 
 ## ~~Films promo HDR10 : sol flou, étoiles en traînées, le cockpit ou la poursuite du pilote incrustés dans la vue du réalisateur~~ (relevé par Sam le 4 décembre 2026 sur la bande-annonce HDR10 : « la terre est floue, les étoiles ont un gros filet », « à 27 s… en vue cockpit », « seconde 43… le F-35 apparaît en vue poursuite ») — réglé le même jour (`src/renderer.ts` `renderDisplayed`)
 

@@ -757,7 +757,7 @@ export function setupRenderDialog(d: DialogDeps) {
             format: job.format,
             source: recSrc,
             // (RV8: its route's cells made before the first frame)
-            prepare: recSrc.track?.length ? (tell, signal) => prepareRoute(recSrc.track!, tell, signal) : undefined,
+            prepare: recSrc.track?.length ? (tell, signal, near) => prepareRoute(recSrc.track!, tell, signal, near) : undefined,
             sound: job.sound !== false,
             onFrame: (i, total, f) => {
               label(i + 1 < total ? i + 1 : i);

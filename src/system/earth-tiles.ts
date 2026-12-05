@@ -1214,7 +1214,12 @@ export class EarthTiles {
   /** the loads dropped as their windows left them, the ones kept in memory instead (the network audit) */
   dropped = { loads: 0, refines: 0, ortho: 0, kept: 0 };
   /** the tiles drawn from the global data while their national source's heights come (refine) */
-  private refining = new Map<string, { ctl: AbortController; L: Level; x: number; y: number; surface: boolean }>();
+  /** the tiles being refined — `step` where each is (RV8, 4 Dec 2026, a diagnosis: pendingWhy says it with its time — « queue » for a
+   *  national slot, « heights » the source's, « streets » levelled under them, « water » flattened, « imagery » awaited) */
+  private refining = new Map<
+    string,
+    { ctl: AbortController; L: Level; x: number; y: number; surface: boolean; step: string; since: number }
+  >();
   /** (25 Nov 2026) the streets laid on the national relief's tiles z ≥ 15 (street-level.ts, in the decode worker) in
    *  street-level-book.ts's order — a tile come before its street cells levelled again from its survey when they come: the same
    *  ground whatever arrives first, the one ground of the raster and the contact. Off: the tiles fetched after kept as surveyed. */
@@ -1326,7 +1331,7 @@ export class EarthTiles {
   /** the national heights waiting for a slot: their tile, and their pass (0 the ground, 1 the far surface) — the nearest to the
    *  loads' centre now served first (the network audit, 6 Nov 2026: their distance had been fixed when they queued, the craft
    *  kilometres on since) */
-  private nationalQueue: { L: Level; x: number; y: number; pass: number; go: () => void }[] = [];
+  private nationalQueue: { L: Level; x: number; y: number; key: string; pass: number; at: number; go: () => void }[] = [];
   private failures = new Map<string, { n: number; at: number }>();
   /** CM1: the tiles drawn from their parent's heights while their own are asked again (their load failed) */
   private standInKeys = new Set<string>();
@@ -2216,7 +2221,8 @@ export class EarthTiles {
         `state: windows looked over ${((now - this.reqNowAt) / 1000).toFixed(1)} s ago, budget ${F.spent.toFixed(2)}/${F.limit} ms (a start ${F.estHi.toFixed(2)} ms, starved ${F.starved}, refused ${F.refusedAll}), levels not whole ${lv || "—"}, whole ${whole.join(",") || "—"}; ${kept.join("; ")}`,
       );
     for (const [key, r] of this.refining)
-      if (!r.surface && r.L.key[this.slotOf(r.L, r.x, r.y)] === key) out.push(`refine ${key}${r.ctl.signal.aborted ? " (aborted)" : ""}`);
+      if (!r.surface && r.L.key[this.slotOf(r.L, r.x, r.y)] === key)
+        out.push(`refine ${key} (${r.step}, ${((now - r.since) / 1000).toFixed(1)} s)${r.ctl.signal.aborted ? " (aborted)" : ""}`);
     for (const L of this.levels) {
       if (!L.want) continue;
       for (let y = L.want.y0; y < L.want.y1; y++)
@@ -2748,14 +2754,22 @@ export class EarthTiles {
     const gen = this.gen;
     const ctl = new AbortController();
     this.refining.get(key)?.ctl.abort();
-    this.refining.set(key, { ctl, L, x, y, surface: !!ground });
+    this.refining.set(key, { ctl, L, x, y, surface: !!ground, step: "queue", since: performance.now() });
+    const step = (s: string) => {
+      const r = this.refining.get(key);
+      if (r?.ctl === ctl) {
+        r.step = s;
+        r.since = performance.now();
+      }
+    };
     const wanted = () =>
       gen === this.gen && !ctl.signal.aborted && (L.key[this.slotOf(L, x, y)] === key || this.cache.has(key) || this.anchorTiles.has(key));
     let nextPass: Float32Array | null = null;
     if (this.nationalActive < MAX_NATIONAL) this.nationalActive++;
-    else await new Promise<void>((go) => this.nationalQueue.push({ L, x, y, pass: Math.floor(p), go }));
+    else await new Promise<void>((go) => this.nationalQueue.push({ L, x, y, key, pass: Math.floor(p), at: performance.now(), go }));
     try {
       if (!wanted()) return;
+      step("heights");
       const timer = setTimeout(() => ctl.abort(), NATIONAL_TIMEOUT_MS);
       // (two passes: every tile's ground first, its far silhouettes' surface — I6, z 11 … 13, two or three 512² grids — after
       // every ground, over it: the near relief no longer queued behind the far one's; kerr-mini cold, 2 Nov 2026)
@@ -2768,13 +2782,17 @@ export class EarthTiles {
         h = await nationalHeights(src, L.z, ((x % L.n) + L.n) % L.n, y, ctl.signal, !!ground, ground, coarse, fill);
         // (25 Nov 2026 — the streets laid on it: street-level-book.ts, the levelling in the decode worker; its survey kept while a street
         // cell about it is missing — levelled again when it comes, streetCellsArrived)
+        if (!ground && L.z >= STREET_LEVEL_Z && this.streetLevelOn && this.streetRead) step("streets");
         if (!ground && L.z >= STREET_LEVEL_Z && this.streetLevelOn && this.streetRead)
           this.noteLevelled(
             key,
             await this.streetBook.level(key, L.z, ((x % L.n) + L.n) % L.n, y, h.subarray(0, TILE * TILE)).catch(() => 0),
           );
         // (25 Nov 2026 — water-flatten.ts: the ground under the inland water made level here, once, for every reader of the relief)
-        if (!ground && L.z >= FLATTEN_Z0) h = await flattenInland(L.z, ((x % L.n) + L.n) % L.n, y, h, ctl.signal);
+        if (!ground && L.z >= FLATTEN_Z0) {
+          step("water");
+          h = await flattenInland(L.z, ((x % L.n) + L.n) % L.n, y, h, ctl.signal);
+        }
         // (25 Nov 2026 — the far levels' overground cleared over that water: a deck's surface model was a dam under the bridge, and the
         // inland water's falls took it for one — Cheviré's light band. Its ground levelled already at the first pass)
         else if (ground && h.length > TILE * TILE && L.z >= OVER_WATER_Z0)
@@ -2782,6 +2800,7 @@ export class EarthTiles {
       } finally {
         clearTimeout(timer);
       }
+      step("imagery");
       const col = (await img.catch(() => null)) ?? null;
       if (gen !== this.gen) return;
       if (!ground) {
@@ -2804,8 +2823,18 @@ export class EarthTiles {
         // (the nearest to the loads' centre now — in its level's tiles, over their count —, the ground's pass before the far
         // surface's)
         const lonT = cx0(this.priorityLon);
+        // (RV8, 5 Dec 2026: a tile in its slot — drawn, or wanted there — or a craft's ground before one only kept in memory — the
+        // halo's, the cache's —: the camera's 8 z 14 tiles of a Luxembourg film's first frame queued 22–27 s behind them, each refined
+        // in 1–3 s once its turn came, studio-rv8)
+        const shown = (e: (typeof q)[number]) => e.L.key[this.slotOf(e.L, e.x, e.y)] === e.key || this.anchorTiles.has(e.key);
+        // (and its wait — a pass more each NATIONAL_TIMEOUT_MS queued —: the finer tiles about the camera always first, a shown z 11
+        // tile waited 179 s behind them, studio-rv8 5 Dec 2026)
+        const now = performance.now();
         const pr = (e: (typeof q)[number]) =>
-          e.pass + (Math.hypot(e.x + 0.5 - lonT * e.L.n, e.y + 0.5 - mercY(this.prioritySinLat, e.L.n)) + 1) / e.L.n;
+          e.pass +
+          (shown(e) ? 0 : 1) -
+          (now - e.at) / NATIONAL_TIMEOUT_MS +
+          (Math.hypot(e.x + 0.5 - lonT * e.L.n, e.y + 0.5 - mercY(this.prioritySinLat, e.L.n)) + 1) / e.L.n;
         let k = 0,
           best = pr(q[0]!);
         for (let i = 1; i < q.length; i++) {

@@ -480,6 +480,12 @@ export class RecSession {
       apply,
       /** its route (RV8): the view's places from t0 to t1, a point every 250 m — none in a recording made before them */
       track: trackOf(rec.frames.filter((f) => f.t >= t0 - 0.5 && f.t <= t1 + 0.5).map((f) => f.r.geo)),
+      /** the view's places at the film's times (RV8: the near scene centred along them — Studio.focusRoute) */
+      places: rec.frames.flatMap((f) =>
+        f.t >= t0 && f.t <= t1 && f.r.geo && Number.isFinite(f.r.geo[0]) && Number.isFinite(f.r.geo[1])
+          ? [{ t: f.t - t0, p: [f.r.geo[0], f.r.geo[1]] as [number, number] }]
+          : [],
+      ),
       /** its sound for the film (RV4): the calls of [t0, t1], at their frames' times less t0 */
       sound: rec.sound ? recordingCalls(rec.sound, (f) => rec.frames[Math.min(f, last)]!.t, t0, t1) : null,
       /** its craft flown (the settings of its first frame), waited for (capped): why not, or null */

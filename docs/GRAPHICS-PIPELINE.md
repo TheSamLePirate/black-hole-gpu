@@ -124,6 +124,13 @@ z 14 (« refine », 22–27 s), données sur disque.
 `STREET_REBUILD_MS`, et 4 s après la première arrivée) suivent l'horloge du film (`setRhythm`, `frameNow`) pendant une capture, le
 temps réel sinon. Sur le temps réel, une image de film de 20–30 s déclenchait une scène complète à chaque image : Luxembourg-ville
 406,9 s pour 252 images (témoin `RV8_RHYTHM=wall`, levier `earthScenery.filmRhythm`) contre 133,5–155,4 s (ce Mac, 4 déc.).
+**La scène proche centrée le long d'un film (RV8, 5 déc.)** : le Studio pose `earthScenery.focus` sur le tronçon du trajet de chaque
+image (`route.ts` `sceneFoci`) à la place de l'avance de l'appareil ; sous ce centre, des scènes complètes seulement, et aucune
+demandée (`earthScenery.paused`) tant que `prepareRoute` n'a pas fait les cellules de bâtiments puis de rues à 3,7 km du premier
+centre (2–6 s). Une révision des rues n'est demandée qu'une fois par cellule (les cellules jamais gardées, remplaçants du
+Luxembourg, refaisaient la scène toutes les 20 s). **La file de l'affinage national** (`EarthTiles`, 14 places) sert les tuiles
+affichées d'abord et fait gagner une passe par `NATIONAL_TIMEOUT_MS` d'attente (une z 11 affichée attendait 179 s). Mesuré (ce Mac,
+e2e `studio-rv8` Luxembourg-ville, passages alternés, témoin `RV8_FOCUS=0`) : films 142,8 / 140,4 s → 126,4 / 115,2 s.
 **La qualité du film (D6, 4 déc.)** — profil de rendu du Studio : pendant un film, `realtimeSubsampling` est celui du film (Rendu ›
 Vidéo « Sous-échantillonnage », ×1 par défaut : le bloc du traceur à 1, tous les pixels tracés à chaque image), remis à celui du
 joueur ensuite ; la cible de rendu = taille du film × « Ratio de pixels » (1 … 2), ramenée à la taille du film à la composition.
@@ -1914,7 +1921,7 @@ Paris jusqu'à `earthSettled` » chronométré par étape.
 
 <!-- pipeline-inventory:begin (bun scripts/pipeline-inventory.ts --write) -->
 
-_Généré le 2026-12-04T23:24:09Z sur `1a5672d15` (arbre de travail). Ne pas éditer à la main : relancer l'outil._
+_Généré le 2026-12-05T01:40:46Z sur `4d0687003` (arbre de travail). Ne pas éditer à la main : relancer l'outil._
 
 **136 sites de création de pipeline** (92 rendu, 44 calcul, dont 71 asynchrones) et 48 `createShaderModule` dans 34 fichiers ; **49 programmes WGSL** (17 fichiers .wgsl, 32 chaînes dans le TypeScript) ; **67 libellés de passes** du profileur GPU (+ 11 sites à libellé dynamique).
 
@@ -2037,9 +2044,9 @@ _Généré le 2026-12-04T23:24:09Z sur `1a5672d15` (arbre de travail). Ne pas é
 | `src/system/earth-maps.ts:254` | render | — | `vs`, `entry` |
 | `src/system/earth-shore.ts:245` | compute async | — | — |
 | `src/system/earth-shore.ts:272` | compute async | `earth shore bake` | — |
-| `src/system/earth-tiles.ts:1499` | compute | — | `main` |
-| `src/system/earth-tiles.ts:1500` | compute | `bc7 study: a layer` | `main` |
-| `src/system/earth-tiles.ts:3679` | render | `imagery mips` | `vs`, `fs` |
+| `src/system/earth-tiles.ts:1504` | compute | — | `main` |
+| `src/system/earth-tiles.ts:1505` | compute | `bc7 study: a layer` | `main` |
+| `src/system/earth-tiles.ts:3708` | render | `imagery mips` | `vs`, `fs` |
 | `src/system/giant-tile.ts:244` | compute | `giant tile` | `e` |
 | `src/system/gtao.ts:118` | compute async | — | `gtao` |
 | `src/system/hd-maps.ts:300` | render | — | `vs`, `entry` |
@@ -2149,10 +2156,10 @@ _Généré le 2026-12-04T23:24:09Z sur `1a5672d15` (arbre de travail). Ne pas é
 | `src/system/thermal-view.ts:138` | 18 | fullVs (v), insetFs (f) |
 | `src/vegetation/tree-impostors.ts:136` | 17 | down (c) |
 | `src/renderer.ts:7789` | 16 | main (c) |
-| `src/system/earth-tiles.ts:1484` | 14 | main (c) |
+| `src/system/earth-tiles.ts:1489` | 14 | main (c) |
 | `src/renderer.ts:8847` | 10 | main (c) |
 | `src/system/terrain-cache.ts:165` | 9 | main (c) |
-| `src/system/earth-tiles.ts:1474` | 8 | main (c) |
+| `src/system/earth-tiles.ts:1479` | 8 | main (c) |
 
 #### A.3 Libellés du profileur GPU (`gpuprof.ts`)
 
@@ -2274,9 +2281,9 @@ Leur coût n'apparaît que dans l'intervalle de complétion de la frame (ou d'un
 | compute pass | `src/system/bc-encode.ts:220` |
 | render pass | `src/system/day-clouds.ts:181` |
 | render pass | `src/system/earth-maps.ts:276` |
-| compute pass | `src/system/earth-tiles.ts:1524` |
-| compute pass | `src/system/earth-tiles.ts:1553` |
-| imagery mips | `src/system/earth-tiles.ts:3710` |
+| compute pass | `src/system/earth-tiles.ts:1529` |
+| compute pass | `src/system/earth-tiles.ts:1558` |
+| imagery mips | `src/system/earth-tiles.ts:3739` |
 | render pass | `src/system/hd-maps.ts:320` |
 | horizon mips | `src/system/horizon-maps.ts:767` |
 | terrain cache fade | `src/system/terrain-cache.ts:482` |
