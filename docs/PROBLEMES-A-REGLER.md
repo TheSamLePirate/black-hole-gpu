@@ -3,6 +3,33 @@
 Problèmes constatés, pas encore réglés. Chaque entrée : la date (UTC), ce qui est mesuré ou observé et sa source, la cause
 connue ou supposée, la piste. Une entrée réglée est barrée avec le commit qui la règle, pas effacée.
 
+## Coucher de soleil en SDR : pas de Soleil, pas de lueur autour, un ciel terne — l'écran HDR de ce Mac les montre (relevé le 5 décembre 2026, e2e `studio-free-camera` et sonde, ce Mac)
+
+**Observé** (Golden Gate, 10 juil. 2026 03:22 UTC, le Soleil à ~2,5° à l'ouest-nord-ouest, la caméra libre au sud du pont, ciel
+« beau temps » puis sans nuages) : la vue vivante de ce Mac (sortie HDR étendue : `renderer.hdr` vrai, `matchMedia("(dynamic-range:
+high)")`) montre un Soleil éblouissant au bord gauche et une grande lueur orange ; la même vue avec `settings.hdr = "off"` (SDR) et chaque
+image d'un film du Studio (relu en SDR par `exportRGBA`) n'en montrent rien : un ciel gris-rose terne, le sol plus sombre. **Écarté
+par la sonde** (`zz-probe-film-sun`, non commitée) : le drapeau film du renderer, le gel, le sous-échantillonnage 1, l'échelle de rendu 1,
+les nuages (sans nuages, même absence en SDR) ; pendant le film, l'écran HDR montre encore le Soleil — c'est la sortie SDR qui le perd.
+**Cause supposée, non vérifiée** : les deux sorties sont identiques jusqu'à la courbe (`display.wgsl`) ; l'HDR passe par `hdrMap`, le SDR
+par AgX (« punchy »), qui comprime la lueur (quelques unités au-dessus du blanc) en orange terne ; et aucun disque solaire n'y paraît
+blanc, comme si le disque n'était pas dessiné dans le ciel raster à cette hauteur (seule la lueur de Mie). **Portée** : tout écran SDR
+(kerr-mini, la plupart des joueurs) et tout film du Studio ou de l'outil promo SDR. **Piste** : sonder la radiance du ciel au point du
+Soleil (le disque est-il dans l'image linéaire ?), puis la courbe SDR des hautes lumières.
+**Mesuré le même jour, même e2e** : le film est plus sombre que la vue vivante de ce Mac aux mêmes instants — luminance moyenne 39,5
+contre 57,0 au terminateur de la Lune (−31 %), 113 contre 120 au Golden Gate sous « nuageux » (captures `remote-results/studio-free-camera/`,
+bandeau du haut exclu). Non vérifié : que l'écart soit tout entier celui de la courbe (l'exposition automatique du film, refaite à
+chaque image, n'est pas écartée).
+
+## ~~Un film du Studio sur la Lune : chaque image tenue 30 s par une tuile de la Terre en échec~~ — réglé le 5 décembre 2026 (lot RV12, `earth-tiles.ts` `standIns`)
+
+**Mesuré** (e2e `studio-free-camera`, ce Mac) : après un film au Golden Gate, le film de la Lune en était à l'image 4 sur 399 après 133 s,
+chaque image attendant le plafond pour « 1 tiles failed, drawn from their parent's ». **Cause** : une tuile de la Terre en échec, gardée
+remplaçante pour le retour de la caméra (`standInKeys`), était encore comptée par `earthTiles.standIns` une fois la Terre quittée — aucune
+fenêtre n'en voulait plus et rien ne la redemandait. **Réglé** : ne comptent plus que les remplaçantes d'un niveau qu'une fenêtre veut ;
+le même film : 374 images en 30 s, puis 390 en 28 s dans le cadrage de la scène (médiane 61 ms), aucune attente. Témoin :
+`tests/earth-tiles-cm1.test.ts` passe (les remplaçantes d'une fenêtre voulue comptent toujours).
+
 ## Luxembourg : les cellules absentes du paquet sont refaites à chaque session, par chaque pool (relevé le 4 décembre 2026, e2e `studio-rv8` `RV8_PLACE=lux`, ce Mac)
 
 **Mesuré, avec le paquet d'échantillon** (`assets/lux`, 38 cellules, le serveur local sans `LUX_DATA_DIR`) : la préparation du trajet

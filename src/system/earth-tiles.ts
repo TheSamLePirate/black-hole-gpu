@@ -1335,9 +1335,17 @@ export class EarthTiles {
   private failures = new Map<string, { n: number; at: number }>();
   /** CM1: the tiles drawn from their parent's heights while their own are asked again (their load failed) */
   private standInKeys = new Set<string>();
-  /** CM1: the tiles of the windows drawn from their parent's heights now (their own failed, asked again) */
+  /** CM1: the tiles of the windows drawn from their parent's heights now (their own failed, asked again) — on a level a window
+   *  wants: the camera gone from the Earth (`clear()`, on the Moon), those kept for its return are no window's and hold nothing
+   *  (a Studio film on the Moon held every frame 30 s for one Earth tile failed at the Golden Gate, studio-free-camera, 5 Dec 2026) */
   get standIns() {
-    return this.standInKeys.size;
+    if (this.standInKeys.size === 0) return 0;
+    let n = 0;
+    for (const k of this.standInKeys) {
+      const z = Number(k.slice(0, k.indexOf("/")));
+      if (this.levels.some((L) => L.z === z && L.want)) n++;
+    }
+    return n;
   }
   /** bumped at a switch of the sources: a load begun before it is dropped */
   private gen = 0;

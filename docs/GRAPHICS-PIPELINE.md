@@ -1931,7 +1931,7 @@ Paris jusqu'à `earthSettled` » chronométré par étape.
 
 <!-- pipeline-inventory:begin (bun scripts/pipeline-inventory.ts --write) -->
 
-_Généré le 2026-12-05T02:58:38Z sur `e7068c831` (arbre de travail). Ne pas éditer à la main : relancer l'outil._
+_Généré le 2026-12-05T03:45:45Z sur `d1837bc3a` (arbre de travail). Ne pas éditer à la main : relancer l'outil._
 
 **136 sites de création de pipeline** (92 rendu, 44 calcul, dont 71 asynchrones) et 48 `createShaderModule` dans 34 fichiers ; **49 programmes WGSL** (17 fichiers .wgsl, 32 chaînes dans le TypeScript) ; **67 libellés de passes** du profileur GPU (+ 11 sites à libellé dynamique).
 
@@ -2054,9 +2054,9 @@ _Généré le 2026-12-05T02:58:38Z sur `e7068c831` (arbre de travail). Ne pas é
 | `src/system/earth-maps.ts:254` | render | — | `vs`, `entry` |
 | `src/system/earth-shore.ts:245` | compute async | — | — |
 | `src/system/earth-shore.ts:272` | compute async | `earth shore bake` | — |
-| `src/system/earth-tiles.ts:1504` | compute | — | `main` |
-| `src/system/earth-tiles.ts:1505` | compute | `bc7 study: a layer` | `main` |
-| `src/system/earth-tiles.ts:3708` | render | `imagery mips` | `vs`, `fs` |
+| `src/system/earth-tiles.ts:1512` | compute | — | `main` |
+| `src/system/earth-tiles.ts:1513` | compute | `bc7 study: a layer` | `main` |
+| `src/system/earth-tiles.ts:3716` | render | `imagery mips` | `vs`, `fs` |
 | `src/system/giant-tile.ts:244` | compute | `giant tile` | `e` |
 | `src/system/gtao.ts:118` | compute async | — | `gtao` |
 | `src/system/hd-maps.ts:300` | render | — | `vs`, `entry` |
@@ -2166,10 +2166,10 @@ _Généré le 2026-12-05T02:58:38Z sur `e7068c831` (arbre de travail). Ne pas é
 | `src/system/thermal-view.ts:138` | 18 | fullVs (v), insetFs (f) |
 | `src/vegetation/tree-impostors.ts:136` | 17 | down (c) |
 | `src/renderer.ts:7789` | 16 | main (c) |
-| `src/system/earth-tiles.ts:1489` | 14 | main (c) |
+| `src/system/earth-tiles.ts:1497` | 14 | main (c) |
 | `src/renderer.ts:8847` | 10 | main (c) |
 | `src/system/terrain-cache.ts:165` | 9 | main (c) |
-| `src/system/earth-tiles.ts:1479` | 8 | main (c) |
+| `src/system/earth-tiles.ts:1487` | 8 | main (c) |
 
 #### A.3 Libellés du profileur GPU (`gpuprof.ts`)
 
@@ -2291,9 +2291,9 @@ Leur coût n'apparaît que dans l'intervalle de complétion de la frame (ou d'un
 | compute pass | `src/system/bc-encode.ts:220` |
 | render pass | `src/system/day-clouds.ts:181` |
 | render pass | `src/system/earth-maps.ts:276` |
-| compute pass | `src/system/earth-tiles.ts:1529` |
-| compute pass | `src/system/earth-tiles.ts:1558` |
-| imagery mips | `src/system/earth-tiles.ts:3739` |
+| compute pass | `src/system/earth-tiles.ts:1537` |
+| compute pass | `src/system/earth-tiles.ts:1566` |
+| imagery mips | `src/system/earth-tiles.ts:3747` |
 | render pass | `src/system/hd-maps.ts:320` |
 | horizon mips | `src/system/horizon-maps.ts:767` |
 | terrain cache fade | `src/system/terrain-cache.ts:482` |

@@ -5,7 +5,8 @@ implémenté en partie (compilations et remplaçants comptés, données déplac�
 RV2 fait (le Studio, 4 déc. 16:00 UTC) ; RV7 fait en premier palier (● → Rendu › un enregistrement, 4 déc. 16:45 UTC, D6) ;
 RV4 fait (le son le 4 déc. 17:30 UTC ; le fichier écrit au fil de l'eau, les débits et la suite PNG le 5 déc.) ; RV8 premier lot
 mesuré (4 déc. 21:20 UTC : le trajet préparé ne fait pas encore gagner de temps, la qualité du film est la sienne, le film rapide
-« shaders seulement » 7,3× plus vite).**
+« shaders seulement » 7,3× plus vite) ; RV12 fait (5 déc. 03:55 UTC : sans appareil, la caméra libre filmée — le Golden Gate au
+couchant, le terminateur de la Lune —, une attente parasite sur la Lune corrigée).**
 **Mode : normal** (décision de Sam, 4 déc. 2026). **Machine visée : ce Mac (M1 Max).**
 
 Références : [stratégie](ANALYSE-STRATEGIE-RENDU-2026-11-03.md) §7 (architecture), §8 (performance), §19 (expérience complète) ;
@@ -519,6 +520,43 @@ publication et 2 ms de départs par image, quand une image de film en coûte plu
   avec son.
 - Le retrait (règle 2), daté dans ce plan : la vidéo par rendu hors ligne pour les scènes raster et les options sans utilisateur.
   Le rendu hors ligne reste pour les images fixes et les scènes tracées.
+
+### RV12 — Sans appareil : la caméra libre filmée (Sam, 5 déc. 2026)
+
+> « Assure-toi que ça fonctionne aussi quand il n'y a pas l'avion : fais une vidéo cinématique du pont de SF au coucher de
+> soleil, et du terminateur de la Lune. »
+
+- Le parcours D6 sans appareil (`settings.ship` éteint) : la caméra libre déplacée pendant ●, puis Rendu › Vidéo › l'enregistrement.
+  Ce qui doit tenir : l'enregistrement garde la pose de la caméra libre et le film la rejoue ; la scène proche, les tuiles et les ponts
+  suivent la vue, pas un appareil absent ; un autre corps (la Lune) filmé de même ; le son sans moteur.
+- Les deux films de Sam, en Full HD à qualité constante : le Golden Gate au coucher du soleil (le balayage du Pacifique vers sa rive
+  sud, le regard tenu entre ses tours) et le terminateur de la Lune (à 22° S, le Soleil à 2,5°, un vol plané de 30 km à 10 → 7 km).
+- e2e `studio-free-camera` : aucun appareil à chaque contrôle, les films entiers, avec son, décodables, en mouvement, éclairés ; la vue
+  vivante et le film côte à côte.
+- Sam, en cours de route : « ajoute les nuages au coucher de soleil, on aura sûrement les rayons crépusculaires », « mets la météo
+  "nuageux" » (`weather: "cloudy"`), et « pour la Lune, utilise le cadrage de la scène du terminateur de la Lune » : la scène « Moon: the
+  terminator from orbit » appliquée, sa caméra relue (lieu, regard, roulis, champ sur la figure de la Lune), puis le vol plané de 150 km
+  le long de son cap, de 300 à 240 km (`FREE_ONLY=moon` pour ce film seul).
+
+**Fait le 5 déc. 2026 (ce Mac, M1 Max, e2e `studio-free-camera`)** — planches `docs/progress/rendu-video/free-golden-gate.jpg`,
+`free-moon-terminator.jpg` :
+
+| Film | Enregistrement | Film (1920×1080, 24 im/s, QP 14) | Temps par image | Attentes |
+|---|---|---|---|---|
+| Golden Gate, coucher du soleil, « nuageux » | 17,0 s, 504 images gardées | 407 images, 38,2 Mb/s, 95 s (119 s de bout en bout) | médiane 157 ms, p95 311 ms, max 11,2 s | 147 images tenues : tuiles et orthophotos (69 fois, 10,2 s), scène proche refaite (21 s) |
+| Terminateur de la Lune, cadrage de la scène | 16,3 s, 671 images gardées | 390 images, 14,0 Mb/s, 28 s (33 s de bout en bout) | médiane 61 ms, p95 73 ms | aucune |
+
+- **Sans appareil, le parcours D6 tient** : aucun appareil à chaque contrôle (avant, après ●, après le film), la caméra libre rejouée
+  (le début et la fin des films diffèrent : 13,3 dB et 17,0 dB de PSNR), les fichiers entiers et décodés sans erreur, avec leur piste AAC.
+- **Corrigé dans ce lot** : sur la Lune, chaque image d'un film attendait 30 s (le plafond) « 1 tiles failed, drawn from their
+  parent's » — une tuile de la Terre en échec au Golden Gate, gardée pour le retour de la caméra et comptée encore. `earthTiles.standIns`
+  ne compte plus que les remplaçantes d'un niveau qu'une fenêtre veut (`earth-tiles.ts`) : le même film de la Lune est passé d'environ
+  30 s par image (image 4 sur 399 après 133 s) à 30 s pour les 374 images.
+- **Ce qui reste, non réglé ici** : la piste son est muette (−200 dB : sans appareil, rien ne joue ; le vent ou l'ambiance d'une caméra
+  libre ne sont pas enregistrés) ; les rayons crépusculaires ne se voient pas sous ce ciel (les nuages éclairés par en dessous, oui) ;
+  le film est plus sombre que la vue vivante de ce Mac (luminance 39 contre 57 sur la Lune, 113 contre 120 au Golden Gate) et n'a pas
+  le Soleil ni sa lueur au couchant — le chemin SDR du film, `PROBLEMES-A-REGLER` « Coucher de soleil en SDR » ; le bâtiment qui brille
+  en vert près du pont est le défaut connu « Bâtiments émissifs ».
 
 ## 4. Les risques
 
