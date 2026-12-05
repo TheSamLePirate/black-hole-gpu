@@ -411,7 +411,8 @@ export function setupRenderDialog(d: DialogDeps) {
   ]
     .map(([v, l]) => `<option value="${v}">${esc(l!)}</option>`)
     .join("");
-  // (live by default until the offline path's colour matches the screen's — PROBLEMES « Le rendu hors ligne vire au rouge », 5 Dec 2026)
+  // (live by default: a converged frame costs ~50× a live one — Gargantua 6.6 s against 124 ms, RV3 —; its colour is the screen's
+  // since 5 Dec 2026 — the offline image takes the live view's profile, PROBLEMES « Le rendu hors ligne vire au rouge », réglé)
   vTraced.value = "live";
   vFormat.innerHTML = `<option value="mp4">${t("MP4 · H.264")}</option><option value="webm">${t("WebM · VP9")}</option>`;
   vBitrate.innerHTML = [

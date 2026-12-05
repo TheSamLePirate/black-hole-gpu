@@ -3,7 +3,22 @@
 Problèmes constatés, pas encore réglés. Chaque entrée : la date (UTC), ce qui est mesuré ou observé et sa source, la cause
 connue ou supposée, la piste. Une entrée réglée est barrée avec le commit qui la règle, pas effacée.
 
-## Le rendu hors ligne vire au rouge face à l'écran : Gargantua plus rouge, moins bleu, même convergé sur le même noyau (relevé le 5 décembre 2026, e2e `studio-rv3` et sonde, ce Mac)
+## ~~Le rendu hors ligne vire au rouge face à l'écran : Gargantua plus rouge, moins bleu, même convergé sur le même noyau~~ (relevé le 5 décembre 2026, e2e `studio-rv3` et sonde, ce Mac) — réglé le même jour (`src/renderer.ts` `writeDisplay`, `OfflineOptions.look`)
+
+**Réglé.** **Cause** : le profil d'image. La vue vivante d'un vol (`lookProfile` « auto » et `flightView`) passe par le profil
+Caméra (`display.wgsl` `cameraLook` : saturation 0,62–0,85, noirs relevés, une pointe de bleu, vignette, grain). `writeDisplay` le
+réservait à la cible vivante, et une image hors ligne sortait en Neutre, plus saturée : plus rouge, moins bleue. **Établi par trois
+sondes** (non commitées, ce Mac) :
+- la radiance linéaire des deux cibles (`hdr`, avant l'exposition et l'affichage) est la même : disque 0,1867 / 0,1004 / 0,0525
+  à l'écran, 0,1867 / 0,1003 / 0,0525 hors ligne ;
+- la table du champ lointain et la lumière renvoyée par le disque ne changent rien.
+
+**Correctif** : une image hors ligne prend le profil de la vue vivante quand elle démarre. `OfflineOptions.look` (« camera » ou
+« neutral ») l'impose. **Vérifié** (sonde, même instant) :
+- disque : écran 101,3 / 47,8 / 24,4, hors ligne 101,3 / 47,8 / 24,4 ;
+- avec `look: "neutral"`, on retrouve l'ancien 121,2 / 45,6 / 15,4.
+
+Le reste de l'entrée ci-dessous est le relevé d'origine.
 
 **Mesuré** (ce Mac, M1 Max, 1280×720, la scène « Interstellar: the Endurance before Gargantua » à un même instant, couleur moyenne
 SDR 0–255 de trois zones ; sonde `tmpprobe-rv3-colour`, non commitée ; planche `docs/progress/rendu-video/rv3-colour-probe.jpg`,

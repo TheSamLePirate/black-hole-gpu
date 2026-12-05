@@ -7,7 +7,8 @@ RV4 fait (le son le 4 déc. 17:30 UTC ; le fichier écrit au fil de l'eau, les d
 mesuré (4 déc. 21:20 UTC : le trajet préparé ne fait pas encore gagner de temps, la qualité du film est la sienne, le film rapide
 « shaders seulement » 7,3× plus vite) ; RV12 fait (5 déc. 03:55 UTC : sans appareil, la caméra libre filmée — le Golden Gate au
 couchant, le terminateur de la Lune —, une attente parasite sur la Lune corrigée) ; RV3 premier lot (5 déc. : les images tracées
-convergées par le Studio, « Scènes tracées » ; la couleur du rendu hors ligne à corriger, vivantes par défaut en attendant).**
+convergées par le Studio, « Scènes tracées » ; la couleur du rendu hors ligne corrigée le même jour, ci-dessous : il prend le profil
+d'image de l'écran ; vivantes par défaut, pour le coût).**
 **Mode : normal** (décision de Sam, 4 déc. 2026). **Machine visée : ce Mac (M1 Max).**
 
 Références : [stratégie](ANALYSE-STRATEGIE-RENDU-2026-11-03.md) §7 (architecture), §8 (performance), §19 (expérience complète) ;
@@ -243,6 +244,14 @@ convergé, entier puis recadré ×4).
   noyau qualité, garde la couleur du temps réel (sonde, planche `rv3-colour-probe.jpg`). La cause n'est pas trouvée
   (PROBLEMES-A-REGLER, « Le rendu hors ligne vire au rouge »). Le défaut de « Scènes tracées » reste donc **vivantes** ; le choix de
   16 par défaut est repoussé à la correction. Le défaut touche aussi les films promo convergés (`film.still`, PV5).
+- **La couleur, corrigée** (5 déc. 2026). La cause était le profil d'image, ni le tracé ni le noyau.
+  - En vol, l'écran passe par le profil Caméra (`lookProfile` « auto ») ; `writeDisplay` le réservait à la cible vivante, et
+    l'image hors ligne sortait en Neutre, plus saturée.
+  - La radiance linéaire des deux cibles est la même (disque 0,1867 / 0,1003 / 0,0525).
+  - Désormais une image hors ligne prend le profil de la vue vivante quand elle démarre. `OfflineOptions.look` l'impose.
+  - Vérifié par sonde au même instant : disque 101,3 / 47,8 / 24,4 à l'écran comme hors ligne.
+  - « Scènes tracées » reste à **vivantes** par défaut, pour le coût (Gargantua 6,6 s l'image contre 124 ms). Passer à 16 par défaut
+    est le choix de Sam.
 - **Non fait dans ce lot** : n images tenues au même instant pour les images hybrides (Terre raster, ciel tracé) ; le flou de mouvement
   du flot dans l'image convergée (`shutter` hors ligne à 0) ; 64 échantillons non mesurés ; le masque du cockpit en scène tracée non
   vérifié.

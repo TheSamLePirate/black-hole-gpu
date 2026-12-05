@@ -77,7 +77,8 @@ __bh.film.frame({ take: false });          // a step played and drawn but not ca
 __bh.film.converge(3);                      // three frames over the scene as it stands (data coming in), none stepped
 await __bh.film.still({ spp: 16, capS: 180 }); // (PV5) the frame just stepped rendered offline to convergence at the canvas's size, left shown
                                             // for the capture; the next frame() lets it go → { ms, spp, size } (traced scenes; 31 s at 720p, kerr-mini)
-                                            // (RV3, 5 Dec: the film clock's `still`, studio/film-clock.ts — the Studio's converged frames too)
+                                            // (RV3, 5 Dec: the film clock's `still`, studio/film-clock.ts — the Studio's converged frames too;
+                                            // its image's profile the screen's, Camera in flight — look: "neutral" | "camera" forces one)
 __bh.film.tripod(37.81, -122.48, 3);        // the free camera's tower view kept at a place, 3 m over its ground (WGS84) — followed as finer tiles come in
 __bh.film.eye(45.9, 6.84, 2550, 50, -8, 55); // the free camera set as a cut: lat, lon, height over the ellipsoid [m], heading, pitch, field [°]
                                             // (follow let go, no turn/momentum left: the director's orbits place it each frame);
@@ -206,8 +207,8 @@ __bh.studio.rec.film({ recording: id, from: 0, to: 6, fps: 24, draft: false, sub
                                //   « a recording » (the dialog's size; its « Sub-sampling » ×1 … ×8, « Pixel ratio » 1 … 2 — a draft at 1 —
                                //   and « Wait for » all the data | the shaders only: the film's quality, not the game's as flown); why not,
                                //   or null. Its progress: __bh.studio.state(). RV3: traced: "live" | 16 | 64 — « Traced scenes »
-                               //   (data-testid=video-traced): the traced frames converged at so many samples a pixel (default "live"
-                               //   while the offline path's colour differs from the screen's — PROBLEMES; a draft's always live)
+                               //   (data-testid=video-traced): the traced frames converged at so many samples a pixel (default "live":
+                               //   ~50× a live frame's cost; their colour the screen's since 5 Dec 2026 — a draft's always live)
 __bh.studio.rec.lastVideo();   // the last video the dialog made: { name, frames, seconds, width, height, fps, format, bytes, draft, sound,
                                //   soundError } | null (sound as __bh.studio.state()'s)
 await __bh.studio.rec.videoPart(0, 4 << 20); // its bytes from an offset, base64

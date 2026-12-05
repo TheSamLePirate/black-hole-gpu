@@ -646,6 +646,8 @@ export interface OfflineOptions {
   minSpp: number;
   shutter: number; // motion-blur exposure [M]
   budgetMs: number; // GPU time per frame
+  /** the image's profile (display.wgsl cameraLook): absent, the live view's when the job starts — the image as the screen shows it */
+  look?: "camera" | "neutral";
 }
 
 export interface OfflineStatus {
@@ -832,6 +834,8 @@ interface OfflineJob {
   scenery: number;
   /** the quality kernel failed: the error control off, the fixed steps for the whole job (no mix) */
   fixedSteps?: string;
+  /** its image's profile is Camera (opts.look, else the live view's when it started — writeDisplay) */
+  look: boolean;
 }
 
 /** Trees and buildings stand above the ground [m]: the nearest scenery's distance taken this much under the camera's height. */
@@ -4899,14 +4903,19 @@ export class Renderer {
     }
     // (the image's profile — Q6 I6, decision 32; display.wgsl cameraLook —: Camera in the game's flight views (auto) — the live
     // view, the craft flown —, Neutral elsewhere; its grain, its vignette, a clock for the grain)
-    const camera =
-      target === this.live &&
-      s.renderMode === "physical" &&
-      !this.costViewMode &&
-      s.band !== "230GHz" &&
-      (s.lookProfile === "camera" || (s.lookProfile === "auto" && this.flightView)) &&
-      // (Q6-ISS: not the flight footage's grade on a live stream's camera — its own response below)
-      !this.issViewNow;
+    // (RV3 — an offline render's: the profile the live view had when it started, or the one it asked for (OfflineOptions.look).
+    // Neutral before: the Studio's converged frames, film.still's and the promo films' traced stills came out more saturated than
+    // the screen — redder, less blue —, Gargantua's disc 121/46/15 against the screen's 101/48/24, 5 Dec 2026)
+    const job = this.offline && target === this.offline.target ? this.offline : null;
+    const camera = job
+      ? job.look
+      : target === this.live &&
+        s.renderMode === "physical" &&
+        !this.costViewMode &&
+        s.band !== "230GHz" &&
+        (s.lookProfile === "camera" || (s.lookProfile === "auto" && this.flightView)) &&
+        // (Q6-ISS: not the flight footage's grade on a live stream's camera — its own response below)
+        !this.issViewNow;
     this.device.queue.writeBuffer(this.displayBuf, 256, new Float32Array([camera ? 1 : 0, 0.022, 0.12, clock]));
     // (Q6-ISS ISS3: the view through a live stream's camera — its response, the registry's: exposure, balance, contrast — unless
     // the image's profile is forced Neutral, a measure's)
@@ -13920,6 +13929,7 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
       tiles: this.earthTiles.stamp,
       surface: this.earthSurface.stamp,
       scenery: this.earthScenery.stamp,
+      look: opts.look ? opts.look === "camera" : this.lookCamera,
     };
   }
 
