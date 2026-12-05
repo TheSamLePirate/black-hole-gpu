@@ -9,7 +9,8 @@
 import { levelOf, type TimedCall } from "../audio/film-sound";
 import type { Renderer } from "../renderer";
 import type { Settings } from "../settings";
-import { VideoWriter, type VideoFormat } from "../video";
+import { VideoWriter, type VideoFormat, type VideoRate } from "../video";
+import { type ByteSpool, browserFilm, type FilmSink, fileSink, memorySpool, opfsSpool, opfsWritable, sweepSpools } from "../video-file";
 import type { FilmClock } from "./film-clock";
 import { focusAt, sceneFoci } from "./route";
 
@@ -83,6 +84,23 @@ export interface StudioJob {
   ) => Promise<StudioPrep>;
   /** the game's sound in the film (RV4, default true): a recording's, else the one taped as the film is stepped; MP4 only */
   sound?: boolean;
+  /** RV4: its rate — bits per pixel, or H.264's constant quantizer (video.ts VIDEO_RATES; default 0.25 bit per pixel) */
+  rate?: VideoRate;
+  /** RV4: where its file goes — a file the player picked at the start (video-file.ts fileSink); default a file of the browser's
+   *  own (its memory bounded), else the memory */
+  sink?: () => Promise<FilmSink>;
+  /** RV4: each frame also written as a PNG into this folder (frame-00000.png …), for a montage elsewhere */
+  pngDir?: FileSystemDirectoryHandle | null;
+}
+
+/** RV4: a film's file as written — where (a file picked, the browser's own, the memory), its name and size, its picture's bytes
+ *  spooled (where: the browser's own file system, else the memory) */
+export interface StudioFile {
+  kind: FilmSink["kind"];
+  name: string | null;
+  bytes: number;
+  spool: "browser" | "memory";
+  videoBytes: number;
 }
 
 /** A film's sound as written: its length [s], its level [dBFS], the calls played, the encoder's first packet [µs], its codec. */
@@ -164,6 +182,10 @@ export interface StudioResult {
   /** its sound, null when none (why: `soundError`) */
   sound: StudioSound | null;
   soundError: string | null;
+  /** RV4: its file as written (null: none made — stopped, failed, or `encode: false`), the rate it was encoded at, PNGs written */
+  file: StudioFile | null;
+  rate: VideoRate | null;
+  png: number;
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -188,6 +210,9 @@ export class Studio {
   last: StudioResult | null = null;
   /** a measuring lever: each frame's log keeps what the scene drew of the others (deps.scene) */
   trace = false;
+  /** RV4 (5 Dec 2026), a measuring lever: the picture spooled into the browser's own file system as it is encoded (default true where
+   *  it has one — the memory bounded); false: kept in the memory until the end, as before */
+  spoolToDisk = true;
   private shown: [number, number] = [0, 0];
   /** the film's progress told as it goes (the Studio's bar, studio-bar.ts): each frame done, each wait; null at its end */
   watch: ((p: StudioProgress | null) => void) | null = null;
@@ -342,9 +367,13 @@ export class Studio {
       quality: { subsampling: o.subsampling ?? 1, ratio, wait: o.wait ?? "all" },
       sound: null,
       soundError: null,
+      file: null,
+      rate: null,
+      png: 0,
     };
     const withSound = o.sound !== false && o.encode !== false;
     let writer: VideoWriter | null = null;
+    let spoolKind: StudioFile["spool"] = "memory";
     const r = this.d.renderer;
     // (the sky chart's words are the interface's: not in the film)
     const words = r.exportWords;
@@ -355,10 +384,18 @@ export class Studio {
     S.realtimeSubsampling = res.quality.subsampling as Settings["realtimeSubsampling"];
     try {
       if (o.encode !== false) {
-        const cfg = await VideoWriter.supported(width, height, fps, o.format ?? "mp4");
+        const cfg = await VideoWriter.supported(width, height, fps, o.format ?? "mp4", o.rate);
         if (!cfg) throw new Error(`this browser cannot encode a video at ${width}×${height}`);
-        writer = new VideoWriter(cfg, fps);
+        // (RV4: the picture spooled on disk as it is encoded — the spools a page closed mid-film left swept first)
+        let spool: ByteSpool = memorySpool();
+        if (this.spoolToDisk && opfsWritable()) {
+          await sweepSpools();
+          spool = await opfsSpool(`spool-${Date.now()}.bin`);
+          spoolKind = "browser";
+        }
+        writer = new VideoWriter(cfg, fps, spool);
         res.format = writer.format;
+        res.rate = writer.rate;
       }
       this.d.frame({ width, height, ratio });
       // (RV8: the near scene centred along the film's route — the first stretch's asked now, made while the route's cells are)
@@ -407,6 +444,10 @@ export class Studio {
           res.shown = this.shown;
         }
         if (writer) await writer.addImage(img);
+        if (o.pngDir) {
+          await writePng(o.pngDir, i, img);
+          res.png++;
+        }
         if (o.keep?.includes(i)) res.kept.set(i, img);
         f.ms = performance.now() - t0;
         res.log.push(f);
@@ -416,7 +457,16 @@ export class Studio {
       res.stopped = run.stop;
       if (writer && !run.stop) {
         if (withSound) await this.sound(writer, o, n / fps, res);
-        res.blob = await writer.finish();
+        // (RV4: the file — a file picked, else one of the browser's own: the film a File on disk, not in the page —, put together)
+        this.tell("file");
+        const sink = o.sink
+          ? await o.sink()
+          : opfsWritable()
+            ? await fileSink(await browserFilm(`${Date.now()}.${writer.format}`), "browser")
+            : undefined;
+        const videoBytes = writer.videoBytes;
+        res.blob = await writer.finish(sink);
+        res.file = { kind: sink?.kind ?? "memory", name: sink?.name ?? null, bytes: res.blob.size, spool: spoolKind, videoBytes };
       }
     } catch (e) {
       res.error = (e as Error).message;
@@ -436,6 +486,15 @@ export class Studio {
     }
     return res;
   }
+}
+
+/** RV4: a film's frame as a PNG in a folder (frame-00000.png …: a montage's image sequence) */
+async function writePng(dir: FileSystemDirectoryHandle, i: number, img: OffscreenCanvas) {
+  const blob = await img.convertToBlob({ type: "image/png" });
+  const h = await dir.getFileHandle(`frame-${String(i).padStart(5, "0")}.png`, { create: true });
+  const w = await h.createWritable({ keepExistingData: false });
+  await w.write(blob);
+  await w.close();
 }
 
 /** The frames' costs summed up: median, 95th percentile, max [ms]; how many waited, how many were taken incomplete. */

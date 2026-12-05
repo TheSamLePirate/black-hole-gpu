@@ -75,7 +75,7 @@ test("the MP4 with its sound: two traks (avc1, mp4a with its esds), two trex, th
   // (2 s of AAC: 94 packets of 1024 samples → two fragments of 47)
   for (let k = 0; k < 94; k++) W.addAudio(new Uint8Array(20).fill(9));
   expect(W.audioSeconds).toBeCloseTo((94 * 1024 - 2112) / 48000, 9);
-  const b = new Uint8Array(await W.finish().arrayBuffer());
+  const b = new Uint8Array(await (await W.finish()).arrayBuffer());
   const top = boxes(b);
   expect(top.slice(0, 2).map((x) => x.type)).toEqual(["ftyp", "moov"]);
   const moov = top[1]!;
@@ -123,7 +123,7 @@ test("the MP4 without sound: as before, one trak and one trex", async () => {
   W.add({ byteLength: 4, type: "key", copyTo: (d: Uint8Array) => d.fill(1) } as unknown as EncodedVideoChunk, {
     decoderConfig: { codec: "avc1", description: new Uint8Array([1]) },
   });
-  const b = new Uint8Array(await W.finish().arrayBuffer());
+  const b = new Uint8Array(await (await W.finish()).arrayBuffer());
   const moov = boxes(b)[1]!;
   expect(child(b, moov).map((x) => x.type)).toEqual(["mvhd", "trak", "mvex"]);
 });

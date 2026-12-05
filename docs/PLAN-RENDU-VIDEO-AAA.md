@@ -3,7 +3,7 @@
 **Écrit le 4 décembre 2026 (15:10 UTC), à la demande de Sam. État (4 déc., 15:45 UTC) : RV0 fait (constat vu à l'écran, §3) ; RV1
 implémenté en partie (compilations et remplaçants comptés, données déplacées ; modèles, KTX2 et météo à faire ; témoins navigateur passés le 4 déc.) ;
 RV2 fait (le Studio, 4 déc. 16:00 UTC) ; RV7 fait en premier palier (● → Rendu › un enregistrement, 4 déc. 16:45 UTC, D6) ;
-RV4 fait pour le son (4 déc. 17:30 UTC) — le fichier écrit au fil de l'eau et les débits par palier restent à faire ; RV8 premier lot
+RV4 fait (le son le 4 déc. 17:30 UTC ; le fichier écrit au fil de l'eau, les débits et la suite PNG le 5 déc.) ; RV8 premier lot
 mesuré (4 déc. 21:20 UTC : le trajet préparé ne fait pas encore gagner de temps, la qualité du film est la sienne, le film rapide
 « shaders seulement » 7,3× plus vite).**
 **Mode : normal** (décision de Sam, 4 déc. 2026). **Machine visée : ce Mac (M1 Max).**
@@ -248,6 +248,42 @@ au cockpit, absente de l'écran capturé avant (**expliquée en RV7** : l'avant 
   d'un enregistrement relu après un rechargement ; le WebM (sans son : son écrivain n'a qu'une piste). Le moteur hors ligne rejoue
   l'état des appels, pas les aléas du moteur vivant (bruit, phases) : même mélange, pas le même échantillon.
 - **Reste de RV4** : l'écriture au fil de l'eau (`showSaveFilePicker`), les débits par palier (RV5), la suite PNG.
+
+**Fait le 5 déc. (le reste de RV4 : le fichier, les débits, les PNG).** Rendu › Vidéo a trois réglages de plus : « Débit », « Enregistrer
+dans », « Aussi les images en PNG ».
+- **Le fichier écrit au fil de l'eau, la mémoire bornée** (`src/video-file.ts`) : l'image encodée part à chaque image dans une bobine,
+  un fichier du système de fichiers du navigateur (OPFS, `studio/spool-*.bin`) ; l'encodeur attend quand la bobine a plus de 64 Mo en
+  écriture. Le son n'existant qu'après les images (il est rendu à la fin), le MP4 fragmenté se monte au bout : ftyp + moov, puis les
+  fragments image et son triés par instant, l'image relue de la bobine, vers un puits — le fichier choisi au départ
+  (`showSaveFilePicker`, demandé dans le clic de « Rendre »), sinon un fichier du navigateur (les deux derniers gardés, puis
+  téléchargé comme avant), sinon la mémoire pour un brouillon. Mêmes octets par tous les chemins (test unitaire `video-file`). Le WebM
+  (sans son) reste monté en mémoire.
+- **Les débits** : « standard » 0,25 bit par pixel (l'ancien, le brouillon), « élevé » 0,5 (défaut d'un film fini), « très élevé » 1,
+  « qualité constante » — le mode `quantizer` de WebCodecs (QP par image, `encode(frame, { avc: { quantizer } })`), pris s'il est
+  accepté par `isConfigSupported`, sinon 1 bit par pixel. Bornés entre 4 et 200 Mb/s. Le palier de chaque profil reste à RV5.
+- **Le calibrage du quantificateur** (e2e `studio-rv4b`, ce Mac, 1280×720 depuis le cockpit du F-35 à 900 m au-dessus de Chamonix
+  sous pilote automatique, 72 images ; PSNR en luminance des images 0 / 36 / 71 contre leurs propres PNG mis en 4:2:0 BT.709) :
+
+  | Débit | Mb/s | PSNR Y (dB) | PSNR RVB (dB) |
+  |---|---|---|---|
+  | QP 18 | 10,1 | 44,6 / 43,7 / 43,7 | 36,2 |
+  | **QP 14** (2 passages) | **20,4–21,0** | **47,5–47,8 / 46,4 / 46,5–47,0** | 36,6–37,0 |
+  | QP 10 | 36,1 | 51,0 / 49,4 / 49,6 | 37,1–37,3 |
+  | 0,25 bit/pixel (4 passages) | 5,7–6,0 | 38,5–40,9 / 42,8–43,8 / 41,2–42,6 | 33,8–35,9 |
+  | 0,5 bit/pixel (4 passages) | 10,9–11,4 | 41,6–43,0 / 43,7–46,7 / 41,9–44,5 | 35,3–36,7 |
+
+  À bits égaux (QP 18 contre 0,5 bit/pixel), le quantificateur garde la première image (44,6 contre 41,6–43,0 dB) : le débit fixe
+  affame l'image clé du début. **« Qualité constante » est réglée sur QP 14** : +3 dB sur QP 18 pour deux fois les bits ; QP 10
+  en coûte encore 1,8 fois plus pour 3 dB au-delà de ce qui se voit. Le PSNR en RVB plafonne vers 37 dB quel que soit le débit :
+  la couleur en 4:2:0 des traits fins du HUD, pas l'encodeur (d'où la mesure en luminance). Un premier calibrage, fait par erreur
+  sur un ciel étoilé (l'e2e ne posait pas l'appareil : leçon E2E-VOLS §7), donnait QP 10 à 10 Mb/s ; il est remplacé.
+- **La suite PNG** : chaque image donnée à l'encodeur aussi écrite en `frame-00000.png` dans un dossier choisi (`showDirectoryPicker`).
+- **Vérifié** : e2e `studio-rv4b` passé à QP 14 (planche `docs/progress/rendu-video/rv4b-rates.jpg` ; trois films de 72 images,
+  l'appareil, le lieu et les tenues affirmés avant et après chaque film, médiane 123 ms l'image ; le film B a une image incomplète —
+  la forêt de la scène proche, refaite après la remise de l'état, au-delà des 30 s que l'e2e accorde : hors RV4, à voir avec RV8 ; son entrelacé, aucune erreur de décodage, 72 PNG chacun, témoin de
+  synchronisation 0 et +50 ms par le chemin disque, aucune bobine laissée) ; tests unitaires `video-file`, `studio-sound`.
+  **Non vérifié** : les vrais sélecteurs de fichier et de dossier (un e2e ne peut pas les ouvrir : il passe par des dossiers OPFS) ;
+  un film long (la mémoire bornée attendue, pas mesurée) ; le coût d'une image PNG à part ; la lecture du fichier par QuickTime.
 
 ### RV5 — Les paliers et les réglages
 

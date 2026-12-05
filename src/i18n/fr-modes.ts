@@ -232,6 +232,22 @@ export default {
   "Each frame drawn this much larger, then brought down to the film's size (1.2: 44 % more pixels, finer edges)":
     "Chaque image dessinée d'autant plus grande, puis ramenée à la taille du film (1,2 : 44 % de pixels en plus, des bords plus fins)",
   "The game's sound": "Le son du jeu",
+  Bitrate: "Débit",
+  "The film's bits per pixel: higher, finer details and gradients, a bigger file. Constant quality: each frame encoded at the same quality, its bits as it needs (H.264)":
+    "Les bits du film par pixel : plus haut, des détails et des dégradés plus fins, un fichier plus gros. Qualité constante : chaque image encodée à la même qualité, avec les bits qu'il lui faut (H.264)",
+  "Save to": "Enregistrer dans",
+  "A file you choose as the render starts: the film written into it as it is made, its memory bounded whatever its length. Else the browser's own storage, then downloaded":
+    "Un fichier choisi au départ du rendu : le film y est écrit au fil de l'eau, sa mémoire bornée quelle que soit sa durée. Sinon le stockage du navigateur, puis téléchargé",
+  "Each frame also saved as a PNG in a folder you choose as the render starts (frame-00000.png …), for a montage elsewhere":
+    "Chaque image aussi en PNG dans un dossier choisi au départ du rendu (frame-00000.png …), pour un montage ailleurs",
+  "Also the frames as PNGs": "Aussi les images en PNG",
+  "Standard (0.25 bit/pixel)": "Standard (0,25 bit/pixel)",
+  "High (0.5 bit/pixel)": "Haut (0,5 bit/pixel)",
+  "Very high (1 bit/pixel)": "Très haut (1 bit/pixel)",
+  "Constant quality (H.264)": "Qualité constante (H.264)",
+  "The browser, then downloaded": "Le navigateur, puis téléchargé",
+  "A file chosen at the start": "Un fichier choisi au départ",
+  "No file chosen: the video was not started": "Aucun fichier choisi : la vidéo n'a pas démarré",
   "The engines, the wind and the game's events, as heard in the game — without the interface's beeps, the voices and the music (MP4)":
     "Les moteurs, le vent et les événements du jeu, tels qu'entendus en jeu — sans les bips de l'interface, les voix ni la musique (MP4)",
   "640×360, 4 samples: the shot and its timing in seconds, before the final render":

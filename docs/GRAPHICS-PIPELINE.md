@@ -141,6 +141,16 @@ les données telles qu'elles sont, pas de trajet préparé (e2e `studio-rv8`, `R
 **Le son des films (RV4, 4 déc.)** : hors GPU. Les appels au moteur sonore gardés avec chaque image (enregistrement) ou chaque pas
 (film à partir de maintenant), rejoués après les images sur un `OfflineAudioContext`, encodés AAC par `AudioEncoder` et écrits comme
 seconde piste du MP4 (`src/video.ts`). Le rendu du son se fait après la dernière image : il n'ajoute rien au temps par image.
+**Le fichier du film (RV4, 5 déc.)** : hors GPU. L'image encodée (H.264, `VideoEncoder`) part à chaque image dans une bobine
+(`src/video-file.ts` : un fichier `studio/spool-*.bin` du système de fichiers du navigateur, OPFS ; la mémoire sans OPFS ou par
+`__bh.studio.spoolToDisk(false)`) ; l'encodeur attend tant que sa file dépasse 4 images ou la bobine 64 Mo en écriture. À la fin, le
+MP4 fragmenté se monte dans un puits (`FilmSink`) : ftyp + moov, puis les fragments image et son triés par instant, l'image relue de la
+bobine — le fichier choisi par `showSaveFilePicker`, sinon un fichier du navigateur (`studio/film-*`, les deux derniers gardés),
+sinon la mémoire (brouillon). Le débit : bits par pixel par palier (0,25 / 0,5 / 1) ou un quantificateur constant (QP 14, mode
+`quantizer` de WebCodecs détecté par `isConfigSupported`). Option : chaque image aussi en PNG dans un dossier (`showDirectoryPicker`),
+une `convertToBlob` par image (son coût par image non mesuré à part). Mesuré sur ce Mac (e2e `studio-rv4b`, 1280×720, 72 images) :
+un film de 3 s fait en 9 à 45 s de bout en bout (le premier attend ses données), PNG compris ; le montage final seul non mesuré
+à part, ni un film long (la mémoire bornée y est attendue, pas mesurée).
 
 **Constat RV0** (ce Mac, M1 Max, 4 décembre 2026, `13dd200b` + RV1 non commité, e2e `studio-rv0`, 1600×900, pixel ratio 1) : le
 rendu hors ligne du joueur (traceur seul, sans passe raster) donne **une image noire sauf l'appareil au ras de la mer à Toulon**
@@ -1921,7 +1931,7 @@ Paris jusqu'à `earthSettled` » chronométré par étape.
 
 <!-- pipeline-inventory:begin (bun scripts/pipeline-inventory.ts --write) -->
 
-_Généré le 2026-12-05T01:40:46Z sur `4d0687003` (arbre de travail). Ne pas éditer à la main : relancer l'outil._
+_Généré le 2026-12-05T02:58:38Z sur `e7068c831` (arbre de travail). Ne pas éditer à la main : relancer l'outil._
 
 **136 sites de création de pipeline** (92 rendu, 44 calcul, dont 71 asynchrones) et 48 `createShaderModule` dans 34 fichiers ; **49 programmes WGSL** (17 fichiers .wgsl, 32 chaînes dans le TypeScript) ; **67 libellés de passes** du profileur GPU (+ 11 sites à libellé dynamique).
 

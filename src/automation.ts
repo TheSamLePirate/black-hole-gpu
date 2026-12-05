@@ -56,6 +56,7 @@ import type { TarsPanel } from "./ui/tars-panel";
 import type { TarsMemory } from "./ai/memory";
 import type { Tool } from "./ai/agent";
 import { VideoWriter } from "./video";
+import { browserFilm, fileSink, opfsSpool, opfsWritable } from "./video-file";
 import { sceneOthers } from "./game/others-between";
 import { CONSTELLATIONS, NAMED_STARS, type ChartFrame } from "./skychart";
 import { issAxes, issElements, issOrbit, issStart, issTrack, setIssElements, station } from "./system/iss";
@@ -317,6 +318,9 @@ export function installBh(c: BhContext) {
     prep: r.prep,
     foci: r.foci,
     quality: r.quality,
+    file: r.file,
+    rate: r.rate,
+    png: r.png,
     kept: [...r.kept.keys()],
     summary: studioSummary(r.log),
     log: r.log,
@@ -1119,11 +1123,20 @@ export function installBh(c: BhContext) {
        * `videoPart(offset, length)` its file's bytes (base64); `framePng(i)` a kept frame (job.keep) as a PNG (base64).
        */
       studio: {
-        start: (o: import("./studio/studio").StudioJob) => {
+        start: async (o: import("./studio/studio").StudioJob & { pngFolder?: string }) => {
           if (c.studio.active) return false;
           studioLast = null;
           studioBytes = null;
-          studioRun = c.studio.render({ ...o, onFrame: undefined });
+          // (RV4: `pngFolder` — each frame also a PNG, in that folder of the browser's own file system: the e2e's stand-in for the
+          // folder the player picks; emptied first)
+          const { pngFolder, ...job } = o;
+          let pngDir: FileSystemDirectoryHandle | null = null;
+          if (pngFolder) {
+            const dir = await (await navigator.storage.getDirectory()).getDirectoryHandle("studio", { create: true });
+            await dir.removeEntry(pngFolder, { recursive: true }).catch(() => {});
+            pngDir = await dir.getDirectoryHandle(pngFolder, { create: true });
+          }
+          studioRun = c.studio.render({ ...job, pngDir, onFrame: undefined });
           void studioRun.then(async (r) => {
             studioLast = r;
             studioBytes = r.blob ? new Uint8Array(await r.blob.arrayBuffer()) : null;
@@ -1150,17 +1163,56 @@ export function installBh(c: BhContext) {
           c.studio.focusRoute = on;
           return on;
         },
+        /** a measuring lever (RV4, 5 Dec 2026): false — the film's picture kept in the memory until its end (the old path), not
+         *  spooled into the browser's own file system */
+        spoolToDisk: (on = true) => {
+          c.studio.spoolToDisk = on;
+          return on;
+        },
+        /** RV4: the PNGs of a `pngFolder` — their count, their names' first and last, their sizes [bytes] (first, total) */
+        pngInfo: async (folder: string) => {
+          const dir = await (await navigator.storage.getDirectory()).getDirectoryHandle("studio", { create: true });
+          const d = await dir.getDirectoryHandle(folder);
+          const files: { name: string; size: number }[] = [];
+          for await (const [name, h] of (d as unknown as { entries(): AsyncIterable<[string, FileSystemHandle]> }).entries())
+            if (h.kind === "file") files.push({ name, size: (await (h as FileSystemFileHandle).getFile()).size });
+          files.sort((a, b) => a.name.localeCompare(b.name));
+          return {
+            count: files.length,
+            first: files[0]?.name ?? null,
+            last: files.at(-1)?.name ?? null,
+            firstBytes: files[0]?.size ?? 0,
+            bytes: files.reduce((s, f) => s + f.size, 0),
+          };
+        },
+        /** RV4: a PNG of a `pngFolder` (base64) */
+        pngFile: async (folder: string, name: string) => {
+          const dir = await (await navigator.storage.getDirectory()).getDirectoryHandle("studio", { create: true });
+          const f = await (await (await dir.getDirectoryHandle(folder)).getFileHandle(name)).getFile();
+          return b64(new Uint8Array(await f.arrayBuffer()));
+        },
+        /** RV4: the browser's own file system as the Studio leaves it — its films and spools (names, sizes) */
+        files: async () => {
+          const dir = await (await navigator.storage.getDirectory()).getDirectoryHandle("studio", { create: true });
+          const out: { name: string; kind: string; size: number }[] = [];
+          for await (const [name, h] of (dir as unknown as { entries(): AsyncIterable<[string, FileSystemHandle]> }).entries())
+            out.push({ name, kind: h.kind, size: h.kind === "file" ? (await (h as FileSystemFileHandle).getFile()).size : 0 });
+          return out;
+        },
         videoPart: (offset: number, length = 4 << 20) =>
           studioBytes ? b64(studioBytes.subarray(offset, Math.min(studioBytes.length, offset + length))) : "",
         /** The sound's sync witness (RV4): a 3 s film of 320×180 at 24 i/s through the Studio's writer — black, white at frames 24 and
          *  48 — with 10 ms beeps of 1 kHz at `beeps` [s] (default 1 and 2.05: one on its white frame, one 50 ms late — the witness
          *  that the measure sees an offset); its bytes by `videoPart`, what the writer said. */
-        syncProbe: async (beeps: number[] = [1, 2.05]) => {
+        syncProbe: async (beeps: number[] = [1, 2.05], disk = true) => {
           const fps = 24;
           const sr = 48000;
           const cfg = await VideoWriter.supported(320, 180, fps, "mp4");
           if (!cfg || cfg.format !== "mp4") throw new Error("syncProbe: no MP4 encoder");
-          const w = new VideoWriter(cfg, fps);
+          // (RV4, 5 Dec 2026: through the film's own path — the picture spooled into the browser's file system, the file put together
+          // into one of its files —, else the memory's)
+          const onDisk = disk && opfsWritable();
+          const w = new VideoWriter(cfg, fps, onDisk ? await opfsSpool(`spool-sync-${Date.now()}.bin`) : undefined);
           const cv = new OffscreenCanvas(320, 180);
           const g = cv.getContext("2d")!;
           for (let i = 0; i < 3 * fps; i++) {
@@ -1176,9 +1228,9 @@ export function installBh(c: BhContext) {
               for (let k = 0; k < 480; k++) d[at + k] = 0.5 * Math.sin((2 * Math.PI * 1000 * k) / sr);
             }
           const s = await w.addSound(buf);
-          const blob = await w.finish();
+          const blob = await w.finish(onDisk ? await fileSink(await browserFilm(`sync-${Date.now()}.mp4`), "browser") : undefined);
           studioBytes = new Uint8Array(await blob.arrayBuffer());
-          return { ...s, bytes: studioBytes.length, beeps };
+          return { ...s, bytes: studioBytes.length, beeps, disk: onDisk };
         },
         framePng: async (i: number) => {
           const cv = studioLast?.kept.get(i);

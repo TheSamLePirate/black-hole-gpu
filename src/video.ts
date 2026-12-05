@@ -4,6 +4,10 @@
 //  - WebM (VP9, else VP8): a Matroska file, its seek head, info and track, clusters of simple blocks (one per
 //    key frame) and the cues to seek by; plays in browsers and VLC.
 // The format asked when this browser encodes it, else the other (PLAN-MODES-AAA M8: MP4 and WebM).
+// PLAN-RENDU-VIDEO-AAA RV4 (5 Dec 2026): the MP4's picture spooled as it is encoded (video-file.ts — a file of the browser's own, else
+// the memory) and the file put together at the end into a sink (a file the player picked, the browser's own, the memory).
+
+import { type ByteSpool, type FilmSink, memorySink, memorySpool } from "./video-file";
 
 const enc = new TextEncoder();
 
@@ -60,9 +64,12 @@ export interface AacTrack {
  *  sync witness (__bh.studio.syncProbe, studio-rv4 e2e, this Mac, 4 Dec 2026): a beep at 1.000 s decoded at 1.044 s. */
 export const AAC_PRIMING = 2112;
 
-/** A sample kept until the file is written: its bytes, its duration in its track's timescale, its start [s] (the fragments' order). */
+/** A sample kept until the file is written: its bytes (the sound's) or where they lie in the spool (the picture's) and their size, its
+ *  duration in its track's timescale, its start [s] (the fragments' order). */
 interface Sample {
-  data: Uint8Array;
+  data: Uint8Array | null;
+  ref: number;
+  size: number;
   duration: number;
   key: boolean;
   at: number;
@@ -81,7 +88,18 @@ export class Mp4Writer {
     private width: number,
     private height: number,
     private fps: number,
+    /** where the picture's samples wait for the file (RV4: a file of the browser's own for a film — its memory bounded) */
+    private spool: ByteSpool = memorySpool(),
   ) {}
+
+  /** the picture's bytes not yet on the spool's disk (the encoder held back above a bound) */
+  get pendingBytes() {
+    return this.spool.pending;
+  }
+  /** the picture's bytes so far */
+  get videoBytes() {
+    return this.spool.bytes;
+  }
 
   add(chunk: EncodedVideoChunk, meta?: EncodedVideoChunkMetadata) {
     const desc = meta?.decoderConfig?.description;
@@ -92,7 +110,15 @@ export class Mp4Writer {
     }
     const data = new Uint8Array(chunk.byteLength);
     chunk.copyTo(data);
-    this.video.push({ data, duration: Math.round(TIMESCALE / this.fps), key: chunk.type === "key", at: this.video.length / this.fps });
+    const ref = this.spool.put(data);
+    this.video.push({
+      data: null,
+      ref,
+      size: data.length,
+      duration: Math.round(TIMESCALE / this.fps),
+      key: chunk.type === "key",
+      at: this.video.length / this.fps,
+    });
   }
 
   /** The sound's track (PLAN-RENDU-VIDEO-AAA RV4): AAC, its samples given in order (`addAudio`), each 1024 samples long. */
@@ -102,15 +128,16 @@ export class Mp4Writer {
   addAudio(data: Uint8Array, samples = 1024) {
     if (!this.aac) throw new Error("mp4: no audio track set");
     const at = this.audio.reduce((s, a) => s + a.duration, 0) / this.aac.sampleRate;
-    this.audio.push({ data, duration: samples, key: true, at });
+    this.audio.push({ data, ref: 0, size: data.length, duration: samples, key: true, at });
   }
   /** the sound's length as played [s]: its samples less the priming its edit list skips */
   get audioSeconds() {
     return this.aac ? (this.audio.reduce((s, a) => s + a.duration, 0) - this.aac.priming) / this.aac.sampleRate : 0;
   }
 
-  /** The fragments: one per video frame, one per ~1 s of sound, interleaved by their start (a player reads them as they come). */
-  private fragments(): Uint8Array[] {
+  /** The fragments: one per video frame, one per ~1 s of sound, interleaved by their start (a player reads them as they come) —
+   *  each written into the sink: its moof, its mdat's header, its samples (the picture's read back from the spool). */
+  private async fragments(sink: FilmSink) {
     type Frag = { track: number; at: number; samples: Sample[]; base: number };
     const frags: Frag[] = [];
     let base = 0;
@@ -126,21 +153,21 @@ export class Mp4Writer {
     }
     // (stable: at the same start, the picture first)
     frags.sort((a, b) => a.at - b.at || a.track - b.track);
-    const out: Uint8Array[] = [];
-    frags.forEach((f, k) => {
+    for (let k = 0; k < frags.length; k++) {
+      const f = frags[k]!;
       const video = f.track === 1;
       // trun: data offset, then per sample its duration, its size (and its flags for the picture: sync / not)
       const per = f.samples.map((s) =>
-        video
-          ? concat([u32(s.duration), u32(s.data.length), u32(s.key ? 0x02000000 : 0x01010000)])
-          : concat([u32(s.duration), u32(s.data.length)]),
+        video ? concat([u32(s.duration), u32(s.size), u32(s.key ? 0x02000000 : 0x01010000)]) : concat([u32(s.duration), u32(s.size)]),
       );
       const trun = (offset: number) => fbox("trun", 0, video ? 0x000701 : 0x000301, u32(f.samples.length), u32(offset), ...per);
       const traf = (offset: number) => box("traf", fbox("tfhd", 0, 0x020000, u32(f.track)), fbox("tfdt", 1, 0, u64(f.base)), trun(offset));
       const moofOf = (offset: number) => box("moof", fbox("mfhd", 0, 0, u32(k + 1)), traf(offset));
-      out.push(moofOf(moofOf(0).length + 8), box("mdat", ...f.samples.map((s) => s.data))); // data offset from the start of moof
-    });
-    return out;
+      // (the data offset from the start of moof: past it and the mdat's header)
+      await sink.write(moofOf(moofOf(0).length + 8));
+      await sink.write(concat([u32(8 + f.samples.reduce((n, s) => n + s.size, 0)), enc.encode("mdat")]));
+      for (const s of f.samples) await sink.write(s.data ?? (await this.spool.read(s.ref, s.size)));
+    }
   }
 
   /** The sound's trak: an mp4a sample entry, its esds carrying the AudioSpecificConfig. */
@@ -196,8 +223,16 @@ export class Mp4Writer {
     return box("trak", tkhd, ...(t.priming > 0 ? [edts] : []), box("mdia", mdhd, hdlr, box("minf", smhd, dinf, stbl)));
   }
 
-  finish(): Blob {
+  /** its spool let go (a film stopped or failed: its file in the browser's own file system removed) */
+  dispose() {
+    return this.spool.dispose();
+  }
+
+  /** The file put together into `sink` (default the memory): its Blob (a File on disk for a file's sink). The spool sealed, then let
+   *  go — the writer is done with. */
+  async finish(sink: FilmSink = memorySink()): Promise<Blob> {
     if (!this.avcC) throw new Error("no decoder configuration from the encoder");
+    await this.spool.seal();
     const w = this.width;
     const h = this.height;
     const aac = this.aac && this.audio.length ? this.aac : null;
@@ -268,7 +303,17 @@ export class Mp4Writer {
     const trex = (id: number) => fbox("trex", 0, 0, u32(id), u32(1), u32(0), u32(0), u32(0));
     const mvex = aac ? box("mvex", trex(1), trex(2)) : box("mvex", trex(1));
     const moov = aac ? box("moov", mvhd, trak, this.audioTrak(aac), mvex) : box("moov", mvhd, trak, mvex);
-    return new Blob([ftyp, moov, ...this.fragments()] as BlobPart[], { type: "video/mp4" });
+    try {
+      await sink.write(ftyp);
+      await sink.write(moov);
+      await this.fragments(sink);
+      return await sink.close("video/mp4");
+    } catch (e) {
+      await sink.abort();
+      throw e;
+    } finally {
+      await this.spool.dispose();
+    }
   }
 }
 
@@ -427,6 +472,22 @@ export class WebmWriter {
 export type VideoFormat = "mp4" | "webm";
 export const VIDEO_EXT: Record<VideoFormat, string> = { mp4: "mp4", webm: "webm" };
 
+/** A film's rate (PLAN-RENDU-VIDEO-AAA RV4, 5 Dec 2026): bits per pixel and frame (a bitrate by the size and the rate: 0.25, the old
+ *  default, held for the live capture and the e2e), or H.264's constant quantizer (0–51, lower finer: each frame its quality, its
+ *  bits as it needs — WebCodecs' `bitrateMode: "quantizer"`, where this browser has it) */
+export type VideoRate = { bpp: number } | { qp: number };
+
+/** The Studio's rates (Rendu › Vidéo « Débit »): bits per pixel, or a constant quantizer */
+export const VIDEO_RATES: Record<string, VideoRate> = {
+  standard: { bpp: 0.25 },
+  high: { bpp: 0.5 },
+  higher: { bpp: 1 },
+  // (14: measured, 5 Dec 2026, studio-rv4b 1280×720 from the F-35's cockpit over Chamonix on this M1 Max, luma PSNR of frames
+  // 0 / 36 / 71 — 18: 10.1 Mb/s, 44.6 / 43.7 / 43.7 dB (0.5 bit per pixel, as many bits, starves its first frame: 41.6–43.0);
+  // 14: 20.4 Mb/s, 47.8 / 46.4 / 47.0; 10: 36.1 Mb/s, 51.0 / 49.4 / 49.6 — 1.8× the bits for 3 dB past what is seen)
+  constant: { qp: 14 },
+};
+
 /** The encoder (H.264 into an Mp4Writer, VP9 or VP8 into a WebmWriter). Frames are RGBA8 pixel buffers. */
 export class VideoWriter {
   private encoder: VideoEncoder;
@@ -434,29 +495,39 @@ export class VideoWriter {
   private webm: WebmWriter | null = null;
   private index = 0;
   private error: Error | null = null;
+  /** H.264's quantizer for each frame (a constant-quality film), null: by bitrate */
+  private qp: number | null = null;
 
   /**
    * The encoder's configuration for a size and a rate: the format asked if this browser encodes it there, else
-   * the other one (null: neither). Its format with it.
+   * the other one (null: neither). Its format with it, and the rate it took (`rate` asked as a quantizer where this browser has no
+   * quantizer mode: the bitrate of 1 bit per pixel in its place).
    */
-  static async supported(width: number, height: number, fps: number, prefer: VideoFormat = "mp4") {
+  static async supported(width: number, height: number, fps: number, prefer: VideoFormat = "mp4", rate: VideoRate = { bpp: 0.25 }) {
     if (typeof VideoEncoder === "undefined") return null;
-    const bitrate = VideoWriter.bitrate(width, height, fps);
+    const fallback = "qp" in rate ? 1 : rate.bpp;
+    const bitrate = VideoWriter.bitrate(width, height, fps, fallback);
+    const avc = (codec: string): VideoEncoderConfig => ({ codec, width, height, framerate: fps, bitrate, avc: { format: "avc" } });
     const tries: Record<VideoFormat, VideoEncoderConfig[]> = {
-      mp4: ["avc1.640034", "avc1.640033", "avc1.640028"].map((codec) => ({
-        codec,
-        width,
-        height,
-        framerate: fps,
-        bitrate,
-        avc: { format: "avc" },
-      })),
+      mp4: [
+        // (a constant quantizer first when asked — H.264 only)
+        ...("qp" in rate
+          ? ["avc1.640034", "avc1.640033"].map((codec) => {
+              const { bitrate: _, ...c } = avc(codec);
+              return { ...c, bitrateMode: "quantizer" as VideoEncoderBitrateMode };
+            })
+          : []),
+        ...["avc1.640034", "avc1.640033", "avc1.640028"].map(avc),
+      ],
       webm: ["vp09.00.41.08", "vp09.00.10.08", "vp8"].map((codec) => ({ codec, width, height, framerate: fps, bitrate })),
     };
     for (const format of prefer === "mp4" ? (["mp4", "webm"] as const) : (["webm", "mp4"] as const))
       for (const cfg of tries[format]) {
         try {
-          if ((await VideoEncoder.isConfigSupported(cfg)).supported) return { ...cfg, format };
+          if ((await VideoEncoder.isConfigSupported(cfg)).supported) {
+            const q = cfg.bitrateMode === "quantizer" && "qp" in rate;
+            return { ...cfg, format, rate: (q ? rate : { bpp: fallback }) as VideoRate };
+          }
         } catch {
           // try the next profile, level or codec
         }
@@ -464,20 +535,26 @@ export class VideoWriter {
     return null;
   }
 
-  /** ~0.25 bit per pixel per frame: visually lossless for smooth, noise-free renders. */
-  static bitrate(width: number, height: number, fps: number) {
-    return Math.round(Math.min(80e6, Math.max(4e6, 0.25 * width * height * fps)));
+  /** `bpp` bits per pixel per frame (default 0.25: visually lossless for smooth, noise-free renders), within 4 and 200 Mb/s (H.264
+   *  level 5.2's High profile: 240) */
+  static bitrate(width: number, height: number, fps: number, bpp = 0.25) {
+    return Math.round(Math.min(200e6, Math.max(4e6, bpp * width * height * fps)));
   }
 
   readonly format: VideoFormat;
+  readonly rate: VideoRate;
 
   constructor(
-    cfg: VideoEncoderConfig & { format?: VideoFormat },
+    cfg: VideoEncoderConfig & { format?: VideoFormat; rate?: VideoRate },
     private fps: number,
+    /** RV4: where an MP4's picture waits for the file (video-file.ts: a file of the browser's own — the memory bounded) */
+    spool?: ByteSpool,
   ) {
-    const { format = "mp4", ...config } = cfg;
+    const { format = "mp4", rate, ...config } = cfg;
     this.format = format;
-    if (format === "mp4") this.mp4 = new Mp4Writer(cfg.width, cfg.height, fps);
+    this.rate = rate ?? { bpp: config.bitrate ? config.bitrate / (cfg.width * cfg.height * fps) : 0.25 };
+    if (config.bitrateMode === "quantizer" && rate && "qp" in rate) this.qp = Math.max(0, Math.min(51, Math.round(rate.qp)));
+    if (format === "mp4") this.mp4 = new Mp4Writer(cfg.width, cfg.height, fps, spool);
     else this.webm = new WebmWriter(cfg.width, cfg.height, fps, cfg.codec.startsWith("vp8") ? "V_VP8" : "V_VP9");
     this.encoder = new VideoEncoder({
       output: (chunk, meta) => {
@@ -503,13 +580,28 @@ export class VideoWriter {
       duration: Math.round(1e6 / this.fps),
     });
     try {
-      this.encoder.encode(frame, { keyFrame: this.index % Math.round(2 * this.fps) === 0 });
+      this.encoder.encode(frame, this.options());
     } finally {
       frame.close();
     }
     this.index++;
-    // keep the encoder queue short (memory)
-    while (this.encoder.encodeQueueSize > 4) await new Promise((r) => setTimeout(r, 5));
+    await this.drain();
+  }
+
+  /** a frame's encoding options: a key frame every 2 s; its quantizer in a constant-quality film */
+  private options(): VideoEncoderEncodeOptions {
+    const keyFrame = this.index % Math.round(2 * this.fps) === 0;
+    return this.qp === null ? { keyFrame } : ({ keyFrame, avc: { quantizer: this.qp } } as VideoEncoderEncodeOptions);
+  }
+
+  /** the encoder's queue kept short, and the spool's writes caught up (memory) */
+  private async drain() {
+    while (this.encoder.encodeQueueSize > 4 || (this.mp4?.pendingBytes ?? 0) > 64 << 20) await new Promise((r) => setTimeout(r, 5));
+  }
+
+  /** the picture's encoded bytes so far (an MP4's) */
+  get videoBytes() {
+    return this.mp4?.videoBytes ?? 0;
   }
 
   /** A frame from a canvas (the Studio's composed image, PLAN-RENDU-VIDEO-AAA RV2) at the writer's size. */
@@ -520,12 +612,12 @@ export class VideoWriter {
       duration: Math.round(1e6 / this.fps),
     });
     try {
-      this.encoder.encode(frame, { keyFrame: this.index % Math.round(2 * this.fps) === 0 });
+      this.encoder.encode(frame, this.options());
     } finally {
       frame.close();
     }
     this.index++;
-    while (this.encoder.encodeQueueSize > 4) await new Promise((r) => setTimeout(r, 5));
+    await this.drain();
   }
 
   /** A film's sound (PLAN-RENDU-VIDEO-AAA RV4) encoded to AAC-LC by WebCodecs and written as the MP4's second track, from 0 s — given
@@ -592,13 +684,20 @@ export class VideoWriter {
   /** Release native codec resources on success, cancellation, or a failed render. */
   close() {
     if (this.encoder.state !== "closed") this.encoder.close();
+    void this.mp4?.dispose();
   }
 
-  async finish(): Promise<Blob> {
+  /** The film's file, put together into `sink` (default the memory): its Blob — a File on disk for a file's sink. A WebM is made in
+   *  memory, then written there. */
+  async finish(sink?: FilmSink): Promise<Blob> {
     try {
       await this.encoder.flush();
       if (this.error) throw this.error;
-      return this.mp4 ? this.mp4.finish() : this.webm!.finish();
+      if (this.mp4) return await this.mp4.finish(sink);
+      const blob = this.webm!.finish();
+      if (!sink) return blob;
+      await sink.write(new Uint8Array(await blob.arrayBuffer()));
+      return await sink.close("video/webm");
     } finally {
       this.close();
     }

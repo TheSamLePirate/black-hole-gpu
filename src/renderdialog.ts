@@ -7,7 +7,8 @@ import { prepareRoute } from "./studio/readiness";
 import type { Studio, StudioSound } from "./studio/studio";
 import type { Take, TakeState } from "./take";
 import { fmtFactor, fmtWarp, realTimeSpeed, warpLadder } from "./clock";
-import { VIDEO_EXT, VideoWriter, type VideoFormat } from "./video";
+import { VIDEO_EXT, VIDEO_RATES, VideoWriter, type VideoFormat } from "./video";
+import { browserFilm, type FilmSink, fileSink, memorySink, opfsSpool, opfsWritable, sweepSpools } from "./video-file";
 import { DRAFT_SPP, draftSize, SHOTS as SHOT_IDS, type Shot, videoFrames, videoName } from "./photo/videoplan";
 import { onEscape } from "./ui/keys";
 import { t, tf } from "./i18n";
@@ -172,6 +173,13 @@ export interface VideoJob {
   recording?: string;
   from?: number;
   to?: number;
+  /** RV4: its rate — a key of VIDEO_RATES (default "high": 0.5 bit per pixel; a draft "standard") */
+  bitrate?: keyof typeof VIDEO_RATES;
+  /** RV4: where its file goes — "browser" (written into the browser's own file system as it is made, then downloaded) or "pick" (a
+   *  file chosen at the start, written as the film is made: nothing to download) */
+  saveTo?: "browser" | "pick";
+  /** RV4: each frame also a PNG in a folder chosen at the start */
+  png?: boolean;
 }
 
 /** A video done: its file and what it is. */
@@ -191,6 +199,8 @@ export interface VideoDone {
   /** its sound as written (null: none — why in `soundError`) */
   sound?: StudioSound | null;
   soundError?: string | null;
+  /** RV4: where it was written — "picked" (the player's file: saved already), "browser" (the browser's own: to download), "memory" */
+  saved?: FilmSink["kind"];
 }
 
 /** The video rendering now (null: none). */
@@ -267,6 +277,11 @@ function mountPanel(): HTMLElement {
           </div>
           ${L(t("Format"), '<select id="v-format"></select>', t("MP4 (H.264) plays everywhere; WebM (VP9) is open — the other one when this browser cannot encode it"))}
           <div class="pair">
+            ${L(t("Bitrate"), '<select id="v-bitrate" data-testid="video-bitrate"></select>', t("The film's bits per pixel: higher, finer details and gradients, a bigger file. Constant quality: each frame encoded at the same quality, its bits as it needs (H.264)"))}
+            ${L(t("Save to"), '<select id="v-save" data-testid="video-save"></select>', t("A file you choose as the render starts: the film written into it as it is made, its memory bounded whatever its length. Else the browser's own storage, then downloaded"))}
+          </div>
+          <label class="check" title="${esc(t("Each frame also saved as a PNG in a folder you choose as the render starts (frame-00000.png …), for a montage elsewhere"))}"><input id="v-png" type="checkbox" data-testid="video-png" /> ${esc(t("Also the frames as PNGs"))}</label>
+          <div class="pair">
             ${L(t("Sub-sampling"), '<select id="v-sub" data-testid="video-sub"></select>', t("The film's own: one pixel in so many traced each frame (1: every one) — whatever the game's quality while it was flown"))}
             ${L(t("Pixel ratio"), '<input id="v-ratio" type="number" min="1" max="2" step="0.1" value="1" data-testid="video-ratio" />', t("Each frame drawn this much larger, then brought down to the film's size (1.2: 44 % more pixels, finer edges)"))}
           </div>
@@ -326,6 +341,9 @@ export function setupRenderDialog(d: DialogDeps) {
   const vNote = $<HTMLElement>("v-note");
   const vShutter = $<HTMLSelectElement>("v-shutter");
   const vFormat = $<HTMLSelectElement>("v-format");
+  const vBitrate = $<HTMLSelectElement>("v-bitrate");
+  const vSave = $<HTMLSelectElement>("v-save");
+  const vPng = $<HTMLInputElement>("v-png");
   const vDraft = $<HTMLButtonElement>("v-draft");
   const vStart = $<HTMLButtonElement>("v-start");
   const vStop = $<HTMLButtonElement>("v-stop");
@@ -382,6 +400,18 @@ export function setupRenderDialog(d: DialogDeps) {
   vSub.innerHTML = ["1", "2", "3", "4", "6", "8"].map((x) => `<option value="${x}">×${x}</option>`).join("");
   vWait.innerHTML = `<option value="all">${esc(t("All the data"))}</option><option value="shaders">${esc(t("The shaders only (quick)"))}</option>`;
   vFormat.innerHTML = `<option value="mp4">${t("MP4 · H.264")}</option><option value="webm">${t("WebM · VP9")}</option>`;
+  vBitrate.innerHTML = [
+    ["standard", t("Standard (0.25 bit/pixel)")],
+    ["high", t("High (0.5 bit/pixel)")],
+    ["higher", t("Very high (1 bit/pixel)")],
+    ["constant", t("Constant quality (H.264)")],
+  ]
+    .map(([v, l]) => `<option value="${v}">${esc(l!)}</option>`)
+    .join("");
+  vBitrate.value = "high";
+  const canPick = typeof (window as { showSaveFilePicker?: unknown }).showSaveFilePicker === "function";
+  vSave.innerHTML = `<option value="browser">${esc(t("The browser, then downloaded"))}</option>${canPick ? `<option value="pick">${esc(t("A file chosen at the start"))}</option>` : ""}`;
+  vPng.disabled = typeof (window as { showDirectoryPicker?: unknown }).showDirectoryPicker !== "function";
 
   presetSel.onchange = () => {
     const p = PRESETS[presetSel.value];
@@ -633,6 +663,9 @@ export function setupRenderDialog(d: DialogDeps) {
     subsampling: Number(vSub.value) as VideoJob["subsampling"],
     ratio: Math.min(2, Math.max(1, Number(vRatio.value) || 1)),
     wait: vWait.value === "shaders" ? "shaders" : "all",
+    bitrate: vBitrate.value as VideoJob["bitrate"],
+    saveTo: vSave.value === "pick" ? "pick" : "browser",
+    png: vPng.checked && !vPng.disabled,
     ...(vSource.value === "recording" ? { recording: vRec.value, from: Number(vFrom.value) || 0, to: Number(vTo.value) || undefined } : {}),
   });
   vStart.onclick = () => {
@@ -658,11 +691,41 @@ export function setupRenderDialog(d: DialogDeps) {
       autoSave = null;
       d.renderer.cancelOffline();
     }
-    void runVideo(job);
+    // (RV4: the file and the folder asked now, in the click that started the render — a picker needs it; a draft goes to the browser)
+    const w = window as {
+      showSaveFilePicker?: (o: unknown) => Promise<FileSystemFileHandle>;
+      showDirectoryPicker?: (o: unknown) => Promise<FileSystemDirectoryHandle>;
+    };
+    const fmt = job.format ?? "mp4";
+    const file =
+      job.saveTo === "pick" && !job.draft && w.showSaveFilePicker
+        ? w.showSaveFilePicker({
+            suggestedName: `${d.fileStem()}.${VIDEO_EXT[fmt]}`,
+            types: [{ description: fmt === "mp4" ? "MP4" : "WebM", accept: { [`video/${fmt}`]: [`.${VIDEO_EXT[fmt]}`] } }],
+          })
+        : null;
+    const folder = job.png && !job.draft && w.showDirectoryPicker ? w.showDirectoryPicker({ mode: "readwrite" }) : null;
+    void runVideo(job, { file, folder });
     return null;
   }
 
-  async function runVideo(job: VideoJob) {
+  async function runVideo(
+    job: VideoJob,
+    picked: { file: Promise<FileSystemFileHandle> | null; folder: Promise<FileSystemDirectoryHandle> | null } = {
+      file: null,
+      folder: null,
+    },
+  ) {
+    // (RV4: the pickers answered first — one closed without a choice: no render)
+    let pickedFile: FileSystemFileHandle | null = null;
+    let pngDir: FileSystemDirectoryHandle | null = null;
+    try {
+      pickedFile = picked.file ? await picked.file : null;
+      pngDir = picked.folder ? await picked.folder : null;
+    } catch {
+      status.textContent = `⚠ ${t("No file chosen: the video was not started")}`;
+      return;
+    }
     syncSize();
     const shot = job.shot;
     const draft = !!job.draft;
@@ -694,7 +757,8 @@ export function setupRenderDialog(d: DialogDeps) {
     video = run;
     setActive(true);
     syncShot();
-    const cfg = await VideoWriter.supported(w, h, fps, job.format ?? "mp4");
+    const bits = VIDEO_RATES[job.bitrate ?? (draft ? "standard" : "high")] ?? VIDEO_RATES.high!;
+    const cfg = await VideoWriter.supported(w, h, fps, job.format ?? "mp4", bits);
     if (!cfg) {
       video = null;
       setActive(false);
@@ -702,8 +766,22 @@ export function setupRenderDialog(d: DialogDeps) {
       status.textContent = `⚠ ${tf("this browser cannot encode a video at {0}", `${w}×${h}`)}`;
       return;
     }
-    const writer = new VideoWriter(cfg, fps);
+    // (RV4: the paths of the dialog's own writer — a take, a traced shot — spool on disk too; the Studio's films make their own)
+    const ownWriter = !recSrc && !(shot !== "take" && d.studio?.());
+    if (ownWriter && opfsWritable()) await sweepSpools();
+    const writer = new VideoWriter(cfg, fps, ownWriter && opfsWritable() ? await opfsSpool(`spool-${Date.now()}.bin`) : undefined);
     run.format = writer.format;
+    /** where the film's file goes: the file picked, else (a final) the browser's own file system, else the memory */
+    let sinkKind: FilmSink["kind"] = "memory";
+    const sinkFor = async (): Promise<FilmSink> => {
+      const s = pickedFile
+        ? await fileSink(pickedFile, "picked")
+        : !draft && opfsWritable()
+          ? await fileSink(await browserFilm(`${Date.now()}.${VIDEO_EXT[writer.format]}`), "browser")
+          : memorySink();
+      sinkKind = s.kind;
+      return s;
+    };
     let studioBlob: Blob | null = null;
     let studioSound: { sound: StudioSound | null; soundError: string | null } | null = null;
     const s = d.settings;
@@ -759,6 +837,10 @@ export function setupRenderDialog(d: DialogDeps) {
             // (RV8: its route's cells made before the first frame)
             prepare: recSrc.track?.length ? (tell, signal, near) => prepareRoute(recSrc.track!, tell, signal, near) : undefined,
             sound: job.sound !== false,
+            // (RV4: its rate, its file where chosen, its frames as PNGs)
+            rate: bits,
+            sink: sinkFor,
+            pngDir,
             onFrame: (i, total, f) => {
               label(i + 1 < total ? i + 1 : i);
               bar.style.width = `${(((i + 1) / total) * 100).toFixed(2)}%`;
@@ -819,6 +901,9 @@ export function setupRenderDialog(d: DialogDeps) {
             wait: job.wait,
             format: job.format,
             sound: job.sound !== false,
+            rate: bits,
+            sink: sinkFor,
+            pngDir,
             onFrame: (i, total, f) => {
               label(i + 1 < total ? i + 1 : i);
               bar.style.width = `${(((i + 1) / total) * 100).toFixed(2)}%`;
@@ -848,11 +933,12 @@ export function setupRenderDialog(d: DialogDeps) {
         }
       }
       if (!run.stop) {
-        const blob = studioBlob ?? (await writer.finish());
+        const blob = studioBlob ?? (await writer.finish(await sinkFor()));
         const done: VideoDone = {
           job: { ...job, seconds, fps },
           blob,
-          name: videoName(d.fileStem([w, h]), shot, seconds, fps, draft, VIDEO_EXT[writer.format]),
+          name: pickedFile?.name ?? videoName(d.fileStem([w, h]), shot, seconds, fps, draft, VIDEO_EXT[writer.format]),
+          saved: sinkKind,
           shot,
           draft,
           format: writer.format,

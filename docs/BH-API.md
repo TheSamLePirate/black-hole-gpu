@@ -130,6 +130,18 @@ __bh.studio.state();          // running: { running, frame, frames, elapsedS }; 
                               //   { route, ms, cells: { buildings|streets|meshes|forests: { wanted, made, failed, ms } } } | null;
                               //   quality — the film's as rendered: { subsampling, ratio, wait }; foci — the near scenes its route
                               //   asked (RV8: route.ts sceneFoci, 0 without places or with focusRoute off)
+                              //   RV4 (5 Dec): file — { kind: "browser" | "picked" | "memory", name, bytes, spool: "browser" | "memory",
+                              //   videoBytes } | null; rate — { bpp } | { qp } as encoded (a quantizer asked where this browser has
+                              //   none: { bpp: 1 }); png — the frames written as PNGs
+__bh.studio.start({ …, rate: { qp: 14 }, pngFolder: "rv4b-A" }); // RV4: its rate ({ bpp } bits per pixel — default 0.25 — or
+                              //   { qp } H.264's constant quantizer, 0–51), each frame also a PNG into that folder of the browser's own
+                              //   file system (studio/<pngFolder>, emptied first: the e2e's stand-in for the folder the player picks)
+__bh.studio.spoolToDisk(false); // measuring lever (RV4, 5 Dec): the film's picture kept in memory until its end (the old path), not
+                              //   spooled into the browser's own file system (default true where it has one)
+await __bh.studio.pngInfo("rv4b-A");  // { count, first, last, firstBytes, bytes } of a pngFolder
+await __bh.studio.pngFile("rv4b-A", "frame-00036.png"); // one of its PNGs, base64
+await __bh.studio.files();    // the browser's own file system as the Studio leaves it: [{ name, kind, size }] — its films
+                              //   (film-*, the two newest kept), its spools (spool-*: none after a film), the pngFolders
 __bh.studio.stop();           // the film ended at the frame under way (its file not made); a route's preparation stopped with it
 __bh.studio.prepRoute(false); // measuring lever (RV8): a recording's route not prepared before its film's first frame (default true)
 __bh.studio.focusRoute(false); // measuring lever (RV8, 5 Dec): a recording's film's near scene not centred along its route — the
@@ -158,9 +170,20 @@ engines, the wind, the airframe, the others, the game's events; no beep, voice, 
 (`soundError` says so); a sound that fails leaves the picture written and says why in `soundError`. A fresh offline engine's gains rise
 from silence over ~0.6 s: it is run 1 s before the film's first instant and that second cut (`renderCalls`' `preroll`). AAC's priming
 (2 112 samples, `AAC_PRIMING`) is skipped by the sound trak's edit list (`elst`): decoded by ffmpeg, a beep sounds on its frame.
-`await __bh.studio.syncProbe(beeps = [1, 2.05])` is the sync witness: a 3 s 320×180 film through the same writer, white frames at 1 s and
-2 s, 10 ms 1 kHz beeps at `beeps` [s]; its bytes by `__bh.studio.videoPart`; returns `{ seconds, firstUs, codec, bitrate, bytes, beeps }`
-(studio-rv4 measures 0.0 and +50.0 ms).
+`await __bh.studio.syncProbe(beeps = [1, 2.05], disk = true)` is the sync witness: a 3 s 320×180 film through the same writer, white frames at 1 s and
+2 s, 10 ms 1 kHz beeps at `beeps` [s]; its bytes by `__bh.studio.videoPart`; returns `{ seconds, firstUs, codec, bitrate, bytes, beeps, disk }`
+(studio-rv4 measures 0.0 and +50.0 ms; RV4, 5 Dec: `disk` — through the films' own path, the picture spooled into the browser's file
+system and the file put together into one of its files; studio-rv4b measures 0 and +50 ms there too).
+
+**A film's file (RV4, 5 Dec 2026; `src/video-file.ts`)**: the MP4's picture is spooled as it is encoded into the browser's own file system
+(OPFS `studio/spool-*.bin`, written in order; the memory where there is none, or with `spoolToDisk(false)`); the sound is made after the
+pictures, so the file is put together at the end — ftyp, moov, the fragments interleaved by their start, the picture's read back a frame
+at a time — into a sink: the file the player chose as the render started (Rendu › Vidéo « Enregistrer dans », `showSaveFilePicker`,
+written through the browser's swap file: nothing downloaded after), else a file of the browser's own (`studio/film-*`, the two newest
+kept: the film a File on disk, then downloaded), else the memory (a draft). A WebM is made in memory, then written there. Rates
+(`VIDEO_RATES`): standard 0.25, high 0.5 (the dialog's default), very high 1 bit per pixel, constant quality (QP 14, H.264's quantizer mode,
+WebCodecs `bitrateMode: "quantizer"` with `avc.quantizer` each frame). « Aussi les images en PNG »: a folder chosen at the start
+(`showDirectoryPicker`), `frame-00000.png` … — the image given to the encoder.
 
 **The game's recordings** (RV7, 4 Dec 2026; `src/studio/recording.ts`, `rec-session.ts`, `recording-store.ts`) — Sam's D6: ● on the
 time bar, a flight, ● again, then Render › Video › « a recording »:

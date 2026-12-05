@@ -6245,10 +6245,9 @@ async function main() {
     onVideo: (v) => {
       tarsVideoDone = true;
       lastVideoDone = v;
-      if (!v.draft) {
-        download(v.blob, v.name);
-        panel.toast(tf("Video saved · {0}", v.name));
-      }
+      // (RV4: a film written into the file the player chose is saved already — nothing to download)
+      if (!v.draft && v.saved !== "picked") download(v.blob, v.name);
+      if (!v.draft) panel.toast(tf("Video saved · {0}", v.name));
       videoPreview.show(v);
     },
     // (a live capture grabs the view each exposure: one user of the renderer's export at a time)
