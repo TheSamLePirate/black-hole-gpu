@@ -140,6 +140,12 @@ __bh.studio.start({ …, view: { detailReach: "veryFar", dof: true, lensFlare: 0
                               //   view, held on the game's settings while it renders (the keys not given: as played) with the motion
                               //   blur's gate (motionBlur on for a shutter > 0 — its exposure the film's —, 0 without) and the
                               //   sub-sampling; all set back after. The ratio lowered to fit the device's textures (quality.ratioLowered)
+__bh.studio.start({ …, subframes: 8, fullRate: true }); // RV6 (5 Dec): each frame the mean of 8 images drawn within its shutter's
+                              //   opening (studio/accumulate.ts: summed on the GPU in linear light at the film's size, the post blur off;
+                              //   a converged traced frame keeps one instant); the water at full rate and the clouds' maps whole each
+                              //   frame (renderer.waterFullRate, csmEvery/clvEvery 1 — their kernels compiled before the first frame).
+                              //   The raster's budget the film's (STUDIO_RASTER_MAX_PIXELS, 16.8 Mpx: a 1080p film at ratio 2) while it
+                              //   renders; an allocation the device refuses at the start → the game's budget (quality.memoryFallback)
 __bh.studio.played();         // RV5: while a film renders, the settings it holds as the player had them (null: no film) — the preferences
                               //   written meanwhile (pagehide included) are these, a recording filmed never sets its own over them
 __bh.studio.state();          // running: { running, frame, frames, elapsedS }; done: { running: false, frames, width, height, render, shown, format, bytes,
@@ -151,7 +157,9 @@ __bh.studio.state();          // running: { running, frame, frames, elapsedS }; 
                               //   RV8: summary.waitMs — the film's wait by reason [ms], a held frame's time under each reason it
                               //   waited on then (log[i].waitBy, per frame); prep — the route prepared before the first frame:
                               //   { route, ms, cells: { buildings|streets|meshes|forests: { wanted, made, failed, ms } } } | null;
-                              //   quality — the film's as rendered: { subsampling, ratio, ratioLowered, wait, spp, shutter } (RV5);
+                              //   quality — the film's as rendered: { subsampling, ratio, ratioLowered, wait, spp, shutter } (RV5),
+                              //   { subframes, fullRate, rasterBudget, canvasPixels, memoryFallback } (RV6); preroll — before the first
+                              //   frame: { ms, waits, incomplete } (RV6); log[i].sub — the sub-images its image is the mean of;
                               //   held — the settings it held (RV5); foci — the near scenes its route
                               //   asked (RV8: route.ts sceneFoci, 0 without places or with focusRoute off)
                               //   RV3: summary.converged (frames rendered offline), convergeMs (their offline render's median [ms]),
@@ -1083,6 +1091,9 @@ The other members tests read:
 | `seaOverride` | `SeaState \| null` (read/write) | a sea state imposed instead of the marine model's (`{ wind: { hs, tp, to }, swell: { hs, tp, to } }`, metres, seconds, radians towards): a measure's fixed sea |
 | `completedFrames` | number | GPU submissions finished |
 | `gpuErrors` | number | uncaptured GPU errors so far (0 expected) |
+| `gpuOutOfMemory` / `gpuOutOfMemoryLast` | number / string | of them, the allocations refused (`GPUOutOfMemoryError`) and the last one's message — a Studio film's larger canvas checked by it (PLAN-RENDU-VIDEO-AAA RV6) |
+| `rasterMaxPixels` | number (read/write) | the raster's pixel budget (its attachments): past it the raster idles (`idle("pixel-budget")`), the near Earth traced alone. The game's `TERRAIN_RASTER_MAX_PIXELS` (4 194 304); a Studio film's `STUDIO_RASTER_MAX_PIXELS` (16 777 216) while it renders, set back after (RV6). *Used in:* `studio-rv6`. |
+| `waterFullRate` | boolean (read/write) | (RV6) the water at full rate — every water pixel shaded each frame, `WATER_HALF` false, a thread a pixel — by kernels of its own (compiled the first frame that asks them, the half-rate ones drawing meanwhile as stand-ins). The Studio's films only (Maximal), set back after; the game keeps its half rate (J5-R2). Default false. *Used in:* `studio-rv6`. |
 | `lost` | string \| null | why the device is lost, or null |
 | `generation` | number | the renderer's generation (see `gpu.generation`) |
 | `pipelineStatus` | object | the compile states: `general`, `quality`, `qualityError`, `lut`, `lutQuality` (`"pending"`, `"ready"`… ) |

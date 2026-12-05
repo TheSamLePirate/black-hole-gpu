@@ -14,7 +14,7 @@ import { type ByteSpool, browserFilm, type FilmSink, fileSink, memorySpool, opfs
 import type { FilmClock } from "./film-clock";
 import { focusAt, sceneFoci } from "./route";
 import { TERRAIN_RASTER_MAX_PIXELS } from "../system/terrain-raster-frame";
-import { filmSettings, fitRatio } from "./tiers";
+import { filmSettings, fitRatio, STUDIO_RASTER_MAX_PIXELS, subSteps } from "./tiers";
 
 export interface StudioDeps {
   renderer: Renderer;
@@ -111,6 +111,14 @@ export interface StudioJob {
    *  samples a pixel, its image the film's; a frame the raster draws (the near Earth, a near body) stays the live one. None: every frame
    *  live (one sample a pixel at the live steps, blended with the last) */
   converge?: StudioConverge | null;
+  /** RV6 (D3): each frame the mean of so many images drawn within its shutter's opening (1, the default: one image, the post pass's
+   *  motion blur) — a true motion blur, their jitters an antialiasing; summed on the GPU at the film's size (accumulate.ts). A converged
+   *  traced frame keeps its one instant (its samples its antialiasing: K convergences a frame out of reach) */
+  subframes?: number;
+  /** RV6 (D3): the water at full rate (renderer.waterFullRate: every water pixel each frame) and the clouds' shadow map and light
+   *  volume refreshed whole each frame (csmEvery, clvEvery 1) while the film renders — its kernels compiled and waited for before its
+   *  first frame; the game's rhythm set back after */
+  fullRate?: boolean;
 }
 
 /** RV4: a film's file as written — where (a file picked, the browser's own, the memory), its name and size, its picture's bytes
@@ -177,6 +185,8 @@ export interface StudioFrame {
   /** RV3: its convergence — the offline render's time [ms] and samples a pixel reached; "raster": left live (the raster in its view);
    *  an error: left live, why */
   still?: { ms: number; spp: number } | "raster" | { error: string };
+  /** RV6: the sub-images its image is the mean of (1: one image) */
+  sub?: number;
 }
 
 export interface StudioResult {
@@ -211,7 +221,19 @@ export interface StudioResult {
     wait: "all" | "shaders";
     spp: number;
     shutter: number;
+    /** RV6: the sub-images a frame (1: none) */
+    subframes: number;
+    /** RV6: the raster's pixel budget it rendered within (the film's, else the game's after a refusal) and the canvas's pixels; the
+     *  device's refusal at its start, null when none (the film then drawn within the game's budget) */
+    rasterBudget: number;
+    canvasPixels: number;
+    memoryFallback: string | null;
+    /** RV6: the water and the clouds at full rate */
+    fullRate: boolean;
   };
+  /** RV6: the time before its first frame [ms] — the canvas at the film's size, its kernels (the full rate's) compiled — and what it
+   *  waited for then */
+  preroll: { ms: number; waits: string[]; incomplete: string[] };
   /** RV5: the settings it held while it rendered (its view's, the blur's gate, the sub-sampling) */
   held: Partial<Settings>;
   /** its sound, null when none (why: `soundError`) */
@@ -305,22 +327,32 @@ export class Studio {
   }
 
   /** The frame just stepped drawn, then held until its data and compiles are in (capped): what it waited for. */
-  /** `data`: the world's data waited for too (readiness), else the compiles alone */
-  private async settle(before: number, capMs: number, f: StudioFrame, data = true) {
+  /** `data`: the world's data waited for too (readiness), else the compiles alone; `sub`: a frame's later sub-image (RV6) — its waits
+   *  added to the frame's, its first draw the first one's */
+  private async settle(before: number, capMs: number, f: StudioFrame, data = true, sub = false) {
     const r = this.d.renderer;
     const t0 = performance.now();
     await this.drawn(before, capMs);
-    f.drawMs = performance.now() - t0;
-    const why = new Set<string>();
+    const drawMs = performance.now() - t0;
+    if (!sub) f.drawMs = drawMs;
+    const why = new Set<string>(sub ? f.waits : []);
     // (the time since the last look counted under each reason seen then)
     let was: string[] = [];
     let looked = performance.now();
+    let redrawn = false;
     for (;;) {
       const ready = data ? await this.d.readiness() : { ready: true, why: [] as string[] };
       const done = r.frameCompleteness();
       const now = performance.now();
       for (const k of was) f.waitBy[k] = (f.waitBy[k] ?? 0) + (now - looked);
       looked = now;
+      // (a stand-in drawn while its compile landed — complete now, the image still the stand-in's: one frame more, once)
+      if (ready.ready && done.complete && done.standIns.length > 0 && !redrawn) {
+        redrawn = true;
+        f.held++;
+        await this.drawn(this.d.clock.converge(1), 5000);
+        continue;
+      }
       if (ready.ready && done.complete) {
         f.standIns = done.standIns;
         break;
@@ -328,7 +360,7 @@ export class Studio {
       was = [...ready.why.map(reasonKey), ...done.compiling.map((c) => `compile ${reasonKey(c)}`)];
       for (const w of was) why.add(w);
       if (performance.now() - t0 > capMs) {
-        f.incomplete = [...ready.why, ...done.compiling.map((c) => `compile ${c}`)];
+        f.incomplete = [...new Set([...f.incomplete, ...ready.why, ...done.compiling.map((c) => `compile ${c}`)])];
         f.standIns = done.standIns;
         break;
       }
@@ -338,7 +370,7 @@ export class Studio {
       f.held++;
       await this.drawn(at, 5000);
     }
-    f.waitMs = performance.now() - t0 - f.drawMs;
+    f.waitMs = (sub ? f.waitMs : 0) + performance.now() - t0 - drawMs;
     f.waits = [...why];
   }
 
@@ -365,6 +397,32 @@ export class Studio {
     while (this.d.renderer.completedFrames <= before && performance.now() - t0 < capMs) await sleep(2);
   }
 
+  /** The HUD laid over the film's frame (D2), null when none: the screen's shows it only when the film has it. */
+  private hudOf(job: Required<Pick<StudioJob, "hud">>) {
+    const hud = job.hud === "off" || (job.hud === "cockpit" && !this.d.inCockpit()) ? null : this.d.hud();
+    document.body.classList.toggle("studio-nohud", !hud);
+    return hud && hud.width > 0 && hud.height > 0 ? hud : null;
+  }
+
+  /** RV6: the frame as the mean of its sub-images (renderer.studioAccumulated: at the film's size), the HUD over it when kept. */
+  private async composeAccumulated(job: Required<Pick<StudioJob, "width" | "height" | "hud">>) {
+    const img = await this.d.renderer.studioAccumulated();
+    const out = new OffscreenCanvas(img.width, img.height);
+    const ctx = out.getContext("2d")!;
+    ctx.putImageData(
+      new ImageData(new Uint8ClampedArray(img.data.buffer as ArrayBuffer, img.data.byteOffset, img.data.length), img.width, img.height),
+      0,
+      0,
+    );
+    const hud = this.hudOf(job);
+    if (hud) {
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = "high";
+      ctx.drawImage(hud, 0, 0, img.width, img.height);
+    }
+    return out;
+  }
+
   /** The image shown, without the page's interface: the view, the HUD over it when kept, at the film's size. */
   private async compose(job: Required<Pick<StudioJob, "width" | "height" | "hud">>) {
     const img = await this.d.renderer.exportRGBA(this.d.settings(), true);
@@ -375,10 +433,8 @@ export class Studio {
       0,
       0,
     );
-    const hud = job.hud === "off" || (job.hud === "cockpit" && !this.d.inCockpit()) ? null : this.d.hud();
-    // (the screen shows the film's frame: the HUD on it only when the film has it)
-    document.body.classList.toggle("studio-nohud", !hud);
-    if (hud && hud.width > 0 && hud.height > 0) sctx.drawImage(hud, 0, 0, img.width, img.height);
+    const hud = this.hudOf(job);
+    if (hud) sctx.drawImage(hud, 0, 0, img.width, img.height);
     this.shown = [img.width, img.height];
     if (img.width === job.width && img.height === job.height) return src;
     // (a ratio over 1: the image brought down — the browser's high-quality filter, a box of the ratio's width)
@@ -424,15 +480,13 @@ export class Studio {
     const fps = o.fps ?? 24;
     const n = Math.max(1, Math.round(o.frames ?? (o.source ? o.source.seconds * fps : fps)));
     // (RV5: the canvas within the device's textures — a 4K film at ratio 2 is 7680×4320 —, the scene's target within the raster's
-    // pixel budget: past it the raster idles, the near Earth traced alone; a larger budget for films is RV6's, with its memory check)
-    const fit = fitRatio(
-      width,
-      height,
-      Math.min(4, Math.max(1, o.ratio ?? 1)),
-      this.d.renderer.maxRender.dimension,
-      TERRAIN_RASTER_MAX_PIXELS,
-    );
-    const ratio = fit.ratio;
+    // pixel budget: past it the raster idles, the near Earth traced alone. RV6: the film's budget, four times the game's — a 1080p
+    // film at its true ratio 2 —, within the device's largest buffer (the live target's accumulation, 16 bytes a pixel); the device's
+    // memory checked at the start, the game's budget the fallback)
+    const asked = Math.min(4, Math.max(1, o.ratio ?? 1));
+    const budget = Math.min(STUDIO_RASTER_MAX_PIXELS, this.d.renderer.maxRender.pixels);
+    let fit = fitRatio(width, height, asked, this.d.renderer.maxRender.dimension, budget);
+    let ratio = fit.ratio;
     const hud = o.hud ?? "cockpit";
     const capMs = (o.waitCapS ?? 30) * 1000;
     const run = { stop: false, i: 0, n, started: performance.now(), abort: new AbortController() };
@@ -462,7 +516,13 @@ export class Studio {
         wait: o.wait ?? "all",
         spp: o.converge?.spp ?? 0,
         shutter: o.shutter ?? 0.5,
+        subframes: Math.max(1, Math.min(16, Math.round(o.subframes ?? 1))),
+        rasterBudget: budget,
+        canvasPixels: Math.round(width * ratio) * Math.round(height * ratio),
+        memoryFallback: null,
+        fullRate: !!o.fullRate,
       },
+      preroll: { ms: 0, waits: [], incomplete: [] },
       held: {},
       sound: null,
       soundError: null,
@@ -471,6 +531,8 @@ export class Studio {
       png: 0,
     };
     const withSound = o.sound !== false && o.encode !== false;
+    /** (RV6) the game's rhythm of the water and the clouds put back — set once the film's is */
+    let restoreRhythm: (() => void) | null = null;
     let writer: VideoWriter | null = null;
     let spoolKind: StudioFile["spool"] = "memory";
     const r = this.d.renderer;
@@ -482,6 +544,7 @@ export class Studio {
     res.held = filmSettings({
       subsampling: res.quality.subsampling,
       shutter: res.quality.shutter,
+      subframes: res.quality.subframes,
       view: o.view,
       played: this.d.game?.() ?? this.d.settings(),
     });
@@ -501,6 +564,22 @@ export class Studio {
         res.format = writer.format;
         res.rate = writer.rate;
       }
+      // (RV6: the raster's budget the film's while it renders; an allocation the device refuses at the film's size — its canvas's
+      // targets, the raster's — counted from here)
+      r.rasterMaxPixels = budget;
+      // (RV6: the water and the clouds at full rate — the Studio's kernels, compiled below before the first frame)
+      const rhythm = { csm: r.csmEvery, clv: r.clvEvery };
+      if (o.fullRate) {
+        r.waterFullRate = true;
+        r.csmEvery = 1;
+        r.clvEvery = 1;
+      }
+      restoreRhythm = () => {
+        r.waterFullRate = false;
+        r.csmEvery = rhythm.csm;
+        r.clvEvery = rhythm.clv;
+      };
+      const oomBefore = r.gpuOutOfMemory;
       this.d.frame({ width, height, ratio, scale: fit.scale });
       // (RV8: the near scene centred along the film's route — the first stretch's asked now, made while the route's cells are)
       const places = this.focusRoute ? (o.source?.places ?? []) : [];
@@ -531,6 +610,31 @@ export class Studio {
       this.d.clock.start({ fps, shutter: res.quality.shutter, audio: withSound && !o.source });
       // (the canvas at its new size: one frame drawn over the scene as it stands before the first step)
       await this.drawn(this.d.clock.converge(1), 5000);
+      // (RV6: its memory — a refusal: the film drawn within the game's budget, as RV5's, told; two frames for the errors to come back)
+      await this.drawn(this.d.clock.converge(1), 5000);
+      if (r.gpuOutOfMemory > oomBefore && budget > TERRAIN_RASTER_MAX_PIXELS) {
+        res.quality.memoryFallback = r.gpuOutOfMemoryLast || "out of memory";
+        r.rasterMaxPixels = TERRAIN_RASTER_MAX_PIXELS;
+        fit = fitRatio(width, height, asked, r.maxRender.dimension, TERRAIN_RASTER_MAX_PIXELS);
+        ratio = fit.ratio;
+        Object.assign(res.quality, {
+          ratio,
+          scale: fit.scale,
+          ratioLowered: fit.lowered,
+          rasterBudget: TERRAIN_RASTER_MAX_PIXELS,
+          canvasPixels: Math.round(width * ratio) * Math.round(height * ratio),
+        });
+        this.d.frame({ width, height, ratio, scale: fit.scale });
+        this.tell(`memory: ratio ${ratio.toFixed(2)}`);
+        await this.drawn(this.d.clock.converge(1), 5000);
+      }
+      // (RV6: before the first frame, the compiles the film's size and its kernels asked — the full rate's — landed, 120 s at most)
+      {
+        const p0 = performance.now();
+        const pf: StudioFrame = { i: -1, ms: 0, drawMs: 0, held: 0, waitMs: 0, waits: [], waitBy: {}, incomplete: [], standIns: [] };
+        await this.settle(this.d.clock.converge(1), 120_000, pf, false);
+        res.preroll = { ms: Math.round(performance.now() - p0), waits: pf.waits, incomplete: pf.incomplete };
+      }
       for (let i = 0; i < n && !run.stop; i++) {
         run.i = i;
         this.tell();
@@ -538,14 +642,32 @@ export class Studio {
         const f: StudioFrame = { i, ms: 0, drawMs: 0, held: 0, waitMs: 0, waits: [], waitBy: {}, incomplete: [], standIns: [] };
         const src = o.source;
         if (foci.length) r.earthScenery.focus = focusAt(foci, i / fps);
-        const { before } = this.d.clock.frame(src ? { apply: () => src.apply(i / fps) } : {});
-        await this.settle(before, capMs, f, res.quality.wait === "all");
+        // (RV6: the sub-images — a frame's K images within its shutter's opening, each stepped, complete, then added —; a traced frame
+        // to converge — the last one drawn had no raster in view — keeps its one instant)
+        const converging = !!o.converge && o.converge.spp > 0;
+        const k = converging && !r.rasterInView ? 1 : res.quality.subframes;
+        const steps = subSteps(1 / fps, res.quality.shutter, k);
+        for (let s = 0; s < k && !run.stop; s++) {
+          // (its instant: the frame's, less the steps after it — a recording's state set there, never before its start)
+          const t = Math.max(0, i / fps - steps.slice(s + 1).reduce((a, b) => a + b, 0));
+          const before =
+            s > 0 && steps[s]! <= 0
+              ? this.d.clock.converge(1)
+              : this.d.clock.frame({ dt: steps[s], sub: s > 0, ...(src ? { apply: () => src.apply(t) } : {}) }).before;
+          await this.settle(before, capMs, f, res.quality.wait === "all", s > 0);
+          if (k > 1) {
+            const added = await r.studioAccumulate(this.d.settings(), { width, height }, s === 0);
+            this.shown = [added.width, added.height];
+          }
+        }
+        if (run.stop) break;
+        f.sub = k;
         f.at = this.d.sample?.() ?? null;
         if (this.trace) f.scene = this.d.scene?.();
         // (RV3: a traced frame converged offline — its image the one read back; the next step lets it go)
         // (at the film's size: its samples are its antialiasing — the ratio's supersampling is the raster's)
-        if (o.converge && o.converge.spp > 0) await this.converged({ width, height, ...o.converge }, f, run.abort.signal);
-        const img = await this.compose({ width, height, hud });
+        if (converging && k === 1) await this.converged({ width, height, ...o.converge! }, f, run.abort.signal);
+        const img = k > 1 ? await this.composeAccumulated({ width, height, hud }) : await this.compose({ width, height, hud });
         if (i === 0) {
           res.render = [r.size.width, r.size.height];
           res.shown = this.shown;
@@ -579,6 +701,9 @@ export class Studio {
       res.error = (e as Error).message;
     } finally {
       writer?.close();
+      r.studioAccumulateEnd();
+      r.rasterMaxPixels = TERRAIN_RASTER_MAX_PIXELS;
+      restoreRhythm?.();
       r.exportWords = words;
       this.release();
       this.d.clock.stop();

@@ -37,7 +37,8 @@ import { CHROME, withGpuPage } from "./lib/headless-gpu";
 import { PROFILES, profileConstants, tracerSource } from "./lib/kernel-profiles";
 import { composeTracer } from "../src/system/tracer-source";
 import { specialiseWgsl } from "./lib/wgsl-inline";
-import { tracerEntryPoint } from "../src/system/tracer-kernels";
+import { tracerConstants, tracerEntryPoint } from "../src/system/tracer-kernels";
+import { STUDIO_ACCUMULATE_WGSL } from "../src/studio/accumulate";
 
 const shaders: Record<string, string> = {};
 for await (const f of new Glob("src/shaders/*.wgsl").scan(".")) shaders[f.split("/").pop()!] = await Bun.file(f).text();
@@ -123,7 +124,17 @@ shaders["the warp grid's pass (system/warp-grid.ts)"] = warpShader(shaders["trac
       seen.add(code);
       shaders[`specialised: ${p.id} ${entry}${p.quality ? " (quality)" : ""}`] = code;
     }
+  // (PLAN-RENDU-VIDEO-AAA RV6: the Studio's full-rate water — WATER_HALF 0, a thread a pixel — on the first profile that has the water)
+  const sea = PROFILES.find((p) => p.entries.includes("shadeWater") && !p.quality);
+  if (sea)
+    for (const entry of ["shadeWater", "shadeWaterOpen", "shadeWaterFinish"] as const)
+      shaders[`specialised: ${sea.id} ${entry} (full rate, RV6)`] = specialiseWgsl(
+        full,
+        tracerConstants(sea.key, entry, { rasterHint: true, waterReflDefer: true, waterFull: true }),
+        tracerEntryPoint(entry),
+      );
 }
+shaders["the Studio's sub-images (studio/accumulate.ts, RV6)"] = STUDIO_ACCUMULATE_WGSL;
 
 try {
   const v = await withGpuPage((evaluate) =>

@@ -286,6 +286,19 @@ export default {
   "motion blur {0}°": "flou de mouvement {0}°",
   "no motion blur": "sans flou de mouvement",
   "held within the ground raster's pixel budget": "tenu dans le budget de pixels du raster du sol",
+  // (RV6: the Maximal tier's levers)
+  "Sub-images": "Sous-images",
+  "Each frame the mean of so many images drawn within the shutter's opening: a true motion blur, finer edges — the time multiplied as much. The converged traced frames keep one instant":
+    "Chaque image est la moyenne d'autant d'images dessinées pendant l'ouverture de l'obturateur : un vrai flou de mouvement, des bords plus fins — le temps multiplié d'autant. Les images tracées convergées gardent un seul instant",
+  "Water and clouds": "Eau et nuages",
+  "At the game's rhythm (the water's pixels shaded one in two each frame, the clouds' shadows refreshed in turn), or at full rate: every one each frame — a kernel of its own compiled at the film's start":
+    "Au rythme du jeu (un pixel d'eau sur deux ombré à chaque image, les ombres des nuages rafraîchies tour à tour) ou à pleine cadence : tous à chaque image — un noyau à part, compilé au départ du film",
+  "One image": "Une image",
+  "At the game's rhythm": "Au rythme du jeu",
+  "At full rate": "À pleine cadence",
+  "full rate": "pleine cadence",
+  "{0} sub-images a frame": "{0} sous-images par image",
+  "water and clouds at full rate": "eau et nuages à pleine cadence",
   "Standard (0.25 bit/pixel)": "Standard (0,25 bit/pixel)",
   "High (0.5 bit/pixel)": "Haut (0,5 bit/pixel)",
   "Very high (1 bit/pixel)": "Très haut (1 bit/pixel)",

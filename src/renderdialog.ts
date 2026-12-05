@@ -10,8 +10,16 @@ import { fmtFactor, fmtWarp, realTimeSpeed, warpLadder } from "./clock";
 import { VIDEO_EXT, VIDEO_RATES, VideoWriter, type VideoFormat } from "./video";
 import { browserFilm, type FilmSink, fileSink, memorySink, opfsSpool, opfsWritable, sweepSpools } from "./video-file";
 import { DRAFT_SPP, draftSize, SHOTS as SHOT_IDS, type Shot, videoFrames, videoName } from "./photo/videoplan";
-import { convergeOptions, fitRatio, STUDIO_TIERS, type StudioTier, TIERS, type TracedIntegrator, tierOf } from "./studio/tiers";
-import { TERRAIN_RASTER_MAX_PIXELS } from "./system/terrain-raster-frame";
+import {
+  convergeOptions,
+  fitRatio,
+  STUDIO_RASTER_MAX_PIXELS,
+  STUDIO_TIERS,
+  type StudioTier,
+  TIERS,
+  type TracedIntegrator,
+  tierOf,
+} from "./studio/tiers";
 import { onEscape } from "./ui/keys";
 import { t, tf } from "./i18n";
 
@@ -197,6 +205,10 @@ export interface VideoJob {
   dof?: boolean;
   lensFlare?: number;
   detailReach?: Settings["detailReach"];
+  /** RV6: each frame the mean of so many images within its shutter's opening (1: one image, the post pass's blur) */
+  subframes?: number;
+  /** RV6: the water at full rate and the clouds' maps refreshed whole each frame (the Studio's kernels) */
+  fullRate?: boolean;
 }
 
 /** RV5: a job's tier (if any) filled in where the job leaves a field unsaid. */
@@ -216,6 +228,8 @@ export function withTier(job: VideoJob): VideoJob {
   fill("shutter", q.shutter);
   fill("bitrate", q.bitrate);
   fill("detailReach", q.detailReach ?? undefined);
+  fill("subframes", q.subframes);
+  fill("fullRate", q.fullRate);
   return out;
 }
 
@@ -331,6 +345,10 @@ function mountPanel(): HTMLElement {
           </div>
           ${L(t("Ground detail reach"), '<select id="v-reach" data-testid="video-reach"></select>', t("How far the ground's detail is drawn (the scenery, the relief's windows) during the film — the game's own setting left as it is"))}
           <div class="pair">
+            ${L(t("Sub-images"), '<select id="v-subimg" data-testid="video-subframes"></select>', t("Each frame the mean of so many images drawn within the shutter's opening: a true motion blur, finer edges — the time multiplied as much. The converged traced frames keep one instant"))}
+            ${L(t("Water and clouds"), '<select id="v-fullrate" data-testid="video-fullrate"></select>', t("At the game's rhythm (the water's pixels shaded one in two each frame, the clouds' shadows refreshed in turn), or at full rate: every one each frame — a kernel of its own compiled at the film's start"))}
+          </div>
+          <div class="pair">
             ${L(t("HUD"), '<select id="v-hud" data-testid="video-hud"></select>', t("The helmet's or the head-up display's symbols laid over the film: in the cockpit's view (the default), in every view, or none. The rest of the interface is never filmed"))}
             ${L(t("Look"), '<select id="v-look" data-testid="video-look"></select>', t("The image's profile: the game's, Camera (a discreet footage grade, a light grain, a vignette) or Neutral (physical)"))}
           </div>
@@ -404,6 +422,8 @@ export function setupRenderDialog(d: DialogDeps) {
   const vTierNote = $<HTMLElement>("v-tier-note");
   const vInteg = $<HTMLSelectElement>("v-integ");
   const vReach = $<HTMLSelectElement>("v-reach");
+  const vSubimg = $<HTMLSelectElement>("v-subimg");
+  const vFullRate = $<HTMLSelectElement>("v-fullrate");
   const vHud = $<HTMLSelectElement>("v-hud");
   const vLook = $<HTMLSelectElement>("v-look");
   const vDof = $<HTMLSelectElement>("v-dof");
@@ -504,6 +524,17 @@ export function setupRenderDialog(d: DialogDeps) {
     ["far", t("Far")],
     ["veryFar", t("Very far")],
   ]);
+  options_(vSubimg, [
+    ["1", t("One image")],
+    ["2", "2"],
+    ["4", "4"],
+    ["8", "8"],
+    ["16", "16"],
+  ]);
+  options_(vFullRate, [
+    ["game", t("At the game's rhythm")],
+    ["full", t("At full rate")],
+  ]);
   options_(vHud, [
     ["cockpit", t("In the cockpit's view")],
     ["all", t("In every view")],
@@ -536,6 +567,8 @@ export function setupRenderDialog(d: DialogDeps) {
     shutter: SHUTTERS[vShutter.value] ?? 0,
     bitrate: vBitrate.value as "standard" | "high" | "higher" | "constant",
     detailReach: vReach.value === "game" ? null : (vReach.value as Settings["detailReach"]),
+    subframes: Number(vSubimg.value) || 1,
+    fullRate: vFullRate.value === "full",
   });
   /** the tier chosen: its fields set */
   const applyTier = (id: StudioTier) => {
@@ -548,6 +581,8 @@ export function setupRenderDialog(d: DialogDeps) {
     vShutter.value = shutterKey(q.shutter);
     vBitrate.value = q.bitrate;
     vReach.value = q.detailReach ?? "game";
+    vSubimg.value = String(q.subframes);
+    vFullRate.value = q.fullRate ? "full" : "game";
   };
   /** what the tier makes, said under it: the film's size and its canvas's, its pixels, its waits, its traced frames, its blur, its rate */
   const syncTier = () => {
@@ -556,7 +591,7 @@ export function setupRenderDialog(d: DialogDeps) {
     const draft = tier === "draft";
     const [fw, fh] = [size[0] & ~1, size[1] & ~1];
     const [w, h] = draft ? draftSize(fw, fh) : [fw, fh];
-    const fit = fitRatio(w, h, draft ? 1 : q.ratio, d.renderer.maxRender.dimension, TERRAIN_RASTER_MAX_PIXELS);
+    const fit = fitRatio(w, h, draft ? 1 : q.ratio, d.renderer.maxRender.dimension, STUDIO_RASTER_MAX_PIXELS);
     const ratio = fit.ratio;
     const drawn = ratio * fit.scale;
     const parts = [
@@ -567,6 +602,8 @@ export function setupRenderDialog(d: DialogDeps) {
         ? t("traced scenes live")
         : tf("traced scenes at {0} samples", q.traced) + (q.integrator === "reference" ? ` (${t("reference")})` : ""),
       q.shutter > 0 && !draft ? tf("motion blur {0}°", Math.round(q.shutter * 360)) : t("no motion blur"),
+      ...(q.subframes > 1 && !draft ? [tf("{0} sub-images a frame", q.subframes)] : []),
+      ...(q.fullRate && !draft ? [t("water and clouds at full rate")] : []),
     ];
     vTierNote.textContent = parts.join(" · ") + (fit.lowered && !draft ? ` — ${t("held within the ground raster's pixel budget")}` : "");
   };
@@ -577,7 +614,7 @@ export function setupRenderDialog(d: DialogDeps) {
     syncTier();
   };
   // (a quality field edited by hand: the tier it now matches, else Custom)
-  for (const el of [vRatio, vSub, vWait, vTraced, vInteg, vShutter, vBitrate, vReach])
+  for (const el of [vRatio, vSub, vWait, vTraced, vInteg, vShutter, vBitrate, vReach, vSubimg, vFullRate])
     el.addEventListener("change", () => {
       vTier.value = tierOf(quality()) ?? "custom";
       syncTier();
@@ -847,6 +884,8 @@ export function setupRenderDialog(d: DialogDeps) {
     wait: vWait.value === "shaders" ? "shaders" : "all",
     traced: vTraced.value === "live" ? "live" : Number(vTraced.value),
     bitrate: vBitrate.value as VideoJob["bitrate"],
+    subframes: Number(vSubimg.value) || 1,
+    fullRate: vFullRate.value === "full",
     saveTo: vSave.value === "pick" ? "pick" : "browser",
     png: vPng.checked && !vPng.disabled,
     ...(vSource.value === "recording" ? { recording: vRec.value, from: Number(vFrom.value) || 0, to: Number(vTo.value) || undefined } : {}),
@@ -1028,6 +1067,8 @@ export function setupRenderDialog(d: DialogDeps) {
             ratio: draft ? 1 : job.ratio,
             wait: job.wait,
             converge,
+            subframes: draft ? 1 : job.subframes,
+            fullRate: !draft && !!job.fullRate,
             view,
             hud: job.hud,
             format: job.format,
@@ -1098,6 +1139,8 @@ export function setupRenderDialog(d: DialogDeps) {
             ratio: draft ? 1 : job.ratio,
             wait: job.wait,
             converge,
+            subframes: draft ? 1 : job.subframes,
+            fullRate: !draft && !!job.fullRate,
             view,
             hud: job.hud,
             format: job.format,

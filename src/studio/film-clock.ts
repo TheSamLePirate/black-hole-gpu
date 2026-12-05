@@ -67,7 +67,8 @@ export class FilmClock {
 
   /** One step of `dt` s (1/fps by default), then that step's frame alone drawn. `take: false`: a step played but not captured (a
    *  pre-roll — its sound not taped). The renderer's completed frames before it: the frame is done once they pass it. */
-  frame(o: { take?: boolean; dt?: number; apply?: () => void } = {}) {
+  /** `sub` (RV6): a later sub-image's step of the frame under way — its frame not counted again, its sound taped into that frame. */
+  frame(o: { take?: boolean; dt?: number; apply?: () => void; sub?: boolean } = {}) {
     const r = this.run;
     if (!r) throw new Error("film.frame: no film started");
     // (the last frame's converged image — `still` — let go: the live image again)
@@ -79,8 +80,8 @@ export class FilmClock {
       this.d.advance(dt);
       o.apply();
     } else this.d.step(dt);
-    sound.tape?.stepped(o.take !== false);
-    r.frames++;
+    sound.tape?.stepped(o.take !== false, !!o.sub);
+    if (!o.sub) r.frames++;
     // (the craft's poses — its gear, its control surfaces — moved by the step: main.ts's loop gives them this, not its wall time)
     this.d.filmHold.dt += dt;
     this.d.filmHold.n = 1;

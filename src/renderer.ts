@@ -350,6 +350,7 @@ import { AU_M, C_MPS } from "./units";
 import { windFrom } from "./wind";
 import { weatherAt, weatherGpu, weatherHere, windFromAt, type WeatherState } from "./weather";
 import { pipelinesFailed, pipelinesPending, trackPipelines } from "./gpu-pipelines";
+import { StudioAccumulator } from "./studio/accumulate";
 
 /** Venus's ground's mean albedo (a weathered basalt under its clouds — P8 V1; its coarse map's 0.689 its clouds') */
 const VENUS_GROUND = 0.12;
@@ -2705,8 +2706,14 @@ export class Renderer {
     // (errors the code did not scope: counted, the first ones told — a silent black image otherwise;
     // the console has the first ten, the diagnostic counts them all)
     device.addEventListener("uncapturederror", (e) => {
-      const m = (e as GPUUncapturedErrorEvent).error.message;
+      const err = (e as GPUUncapturedErrorEvent).error;
+      const m = err.message;
       r.gpuErrors++;
+      // (an allocation refused: counted apart — a Studio film's larger canvas checked by it, PLAN-RENDU-VIDEO-AAA RV6)
+      if (typeof GPUOutOfMemoryError !== "undefined" && err instanceof GPUOutOfMemoryError) {
+        r.gpuOutOfMemory++;
+        r.gpuOutOfMemoryLast = m;
+      }
       if (r.gpuErrors <= 10) console.error("WebGPU error:", m);
       if (r.gpuErrors <= 3) r.onGpuError?.(m);
     });
@@ -6574,6 +6581,65 @@ export class Renderer {
     return w;
   }
   private waterFinishOf = new WeakMap<GPUComputePipeline, GPUComputePipeline>();
+  /**
+   * PLAN-RENDU-VIDEO-AAA RV6 (D3) — the water at full rate: every water pixel shaded each frame, the game's checkerboard off (trace.wgsl
+   * WATER_HALF false, a thread a pixel). The Studio's films only (its Maximal tier), set while one renders: the game keeps its half rate
+   * (J5-R2). Its kernels — shadeWater, shadeWaterOpen and their finishing pass compiled so — a key's own, made the first frame that asks
+   * them, the half-rate ones drawing meanwhile (a stand-in told: the film waits for them).
+   */
+  waterFullRate = false;
+  private waterFull = new Map<
+    number,
+    {
+      shadeWater: GPUComputePipeline | null;
+      shadeWaterOpen: GPUComputePipeline | null;
+      shadeWaterFinish: GPUComputePipeline | null;
+      busy: boolean;
+      failed: boolean;
+    }
+  >();
+  /** The water's kernel this frame: the half-rate one, or — waterFullRate — the full-rate one once it is in (asked the first time). */
+  private waterKernel(kind: "shadeWater" | "shadeWaterOpen"): GPUComputePipeline | null {
+    const half = this.traceVariant(kind);
+    if (!this.waterFullRate || !half) return half;
+    const key = this.featureKey;
+    let f = this.waterFull.get(key);
+    if (!f) {
+      f = { shadeWater: null, shadeWaterOpen: null, shadeWaterFinish: null, busy: false, failed: false };
+      this.waterFull.set(key, f);
+      // (a key or two: a film's — the others dropped)
+      if (this.waterFull.size > 4) this.waterFull.delete(this.waterFull.keys().next().value!);
+    }
+    const own = f[kind];
+    if (own) return own;
+    if (!f.busy && !f.failed) void this.waterFullCompile(key, f, kind);
+    if (key === this.featureKey) this.standInsNow.add(`${kind} (${t("full rate")}: stand-in)`);
+    return half;
+  }
+  private async waterFullCompile(
+    key: number,
+    f: NonNullable<ReturnType<Renderer["waterFull"]["get"]>>,
+    kind: "shadeWater" | "shadeWaterOpen",
+  ) {
+    f.busy = true;
+    try {
+      const compile = (entry: "shadeWater" | "shadeWaterOpen" | "shadeWaterFinish") => this.timedVariant(key, entry, false, true);
+      f[kind] = await this.waterWithFinish(f, () => compile(kind), compile);
+      if (!f[kind]) f.failed = true;
+      // (the open sea's with it — the film's first frame waits for both, not for the second as the open sea comes into view: a frame
+      // of its sea drawn by the half-rate stand-in, the e2e studio-rv6's first pass)
+      else if (kind === "shadeWater" && this.seaWaterOpenOn && !f.shadeWaterOpen)
+        f.shadeWaterOpen = await this.waterWithFinish(f, () => compile("shadeWaterOpen"), compile);
+    } catch (e) {
+      f.failed = true;
+      gpuDiagnostics.record(
+        "optional-pipeline-failure",
+        `water at full rate (${kind}), features ${key}: ${String((e as Error)?.message ?? e)}`,
+      );
+    } finally {
+      f.busy = false;
+    }
+  }
   /** the sea's reflections out of the water's kernels (the staged water's E2): where the device takes the deferred ground's record */
   private get waterReflDefer() {
     return this.liteDeferred;
@@ -6981,15 +7047,17 @@ export class Renderer {
       | "clouds"
       | "skyFill",
     quality = false,
+    /** RV6: the water's kernels at full rate (waterFullRate) */
+    full = false,
   ) {
     const t0 = performance.now();
-    const label = this.compileLabel(key, entry, quality);
+    const label = `${this.compileLabel(key, entry, quality)}${full ? ` (${t("full rate")})` : ""}`;
     this.compiling.set(label, (this.compiling.get(label) ?? 0) + 1);
     if (entry === "main" && !quality) this.mainStartedAt.set(key, t0);
     let p: GPUComputePipeline;
     try {
       try {
-        p = await this.mkVariant(key, entry, quality);
+        p = await this.mkVariant(key, entry, quality, this.sourceSpecialise, full);
       } catch (e) {
         // (the specialised source rejected — a pruning the compiler disagrees with —: the pipeline from the whole module, as
         // before, and the diagnostic told: an image rather than none)
@@ -6999,7 +7067,7 @@ export class Renderer {
           `specialised tracer ${entry}, features ${key}: ${String((e as Error)?.message ?? e)}`,
         );
         console.warn("Specialised tracer source rejected, the whole module used:", e);
-        p = await this.mkVariant(key, entry, quality, false);
+        p = await this.mkVariant(key, entry, quality, false, full);
       }
     } catch (e) {
       this.noteCompile(`${entry}${quality ? " (quality)" : ""}`, key, t0, false);
@@ -7048,8 +7116,10 @@ export class Renderer {
       | "skyFill",
     quality: boolean,
     specialised = this.sourceSpecialise,
+    full = false,
   ): Promise<GPUComputePipeline> {
     const constants = tracerConstants(key, entryPoint, {
+      waterFull: full,
       quality,
       rasterHint: this.rasterHint,
       tune: this.tunes.get((key >> 20) & 63),
@@ -7914,7 +7984,7 @@ fn main(@builtin(global_invocation_id) g: vec3u, @builtin(workgroup_id) w: vec3u
         fp.end();
       }
       // (the water's needs its finishing pass — the staged water's first step: its pixels' air and clouds there —; none without it)
-      const water = this.rasterWaterNow && fin ? this.traceVariant("shadeWater") : null;
+      const water = this.rasterWaterNow && fin ? this.waterKernel("shadeWater") : null;
       // (the sea's surface between them — PLAN-MER-WEBGPU S2 —: the water's pass shades it at its exact point)
       if (water) this.encodeSeaSurface(enc, t);
       // (the water's tiles — those shadeLite and its light's kernel marked —: their list, the water's kernels dispatched over it)
@@ -7937,7 +8007,7 @@ fn main(@builtin(global_invocation_id) g: vec3u, @builtin(workgroup_id) w: vec3u
           this.seafftAt >= 0 &&
           this.paramsF[this.seafftAt]! > 0.5 &&
           this.frameStamp - this.seaOpenSeenStamp <= SEA_OPEN_UNSEEN_FRAMES
-            ? this.traceVariant("shadeWaterOpen")
+            ? this.waterKernel("shadeWaterOpen")
             : null;
         if (open) {
           this.device.queue.writeBuffer(this.paramBuf, this.seafftAt * 4, SEA_OPEN_FLAG);
@@ -8250,6 +8320,17 @@ fn main(@builtin(global_invocation_id) g: vec3u, @builtin(workgroup_id) w: vec3u
     return Math.min(2, (motionBlur * (1000 / 30)) / dt);
   }
   private shutterAt = 0;
+  /** The raster's pixel budget (its attachments, ~8 bytes a pixel — terrain-raster-frame.ts): past it the raster idles, the near Earth
+   *  traced alone. The game's (TERRAIN_RASTER_MAX_PIXELS, 4.19 Mpx); a Studio film's larger while it renders (studio/tiers.ts
+   *  STUDIO_RASTER_MAX_PIXELS — PLAN-RENDU-VIDEO-AAA RV6: a 1080p film at ratio 2), set back after. */
+  get rasterMaxPixels() {
+    return this.rasterMaxPixelsNow;
+  }
+  set rasterMaxPixels(px: number) {
+    this.rasterMaxPixelsNow = px;
+    if (this.terrainRaster) this.terrainRaster.maxPixels = px;
+  }
+  private rasterMaxPixelsNow = TERRAIN_RASTER_MAX_PIXELS;
   /** a film being captured frame by frame (__bh.film — PLAN-VIDEOS-PROMO PV0): its shutter, a share of each frame's motion (0.5: 180°); the
    *  renderer's clock the film's (frameNow) while it is set */
   film: { shutter: number } | null = null;
@@ -12808,7 +12889,7 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
     const tr = this.terrainRaster!;
     const near = this.lastNear!;
     const nb = this.lastBodies[near.index];
-    if (target.width * target.height > TERRAIN_RASTER_MAX_PIXELS || !nb) {
+    if (target.width * target.height > this.rasterMaxPixels || !nb) {
       tr.idle("pixel-budget");
       return;
     }
@@ -12915,11 +12996,12 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
       return;
     }
     this.terrainRaster ??= new TerrainRaster(this.device, this.traceSource);
+    this.terrainRaster.maxPixels = this.rasterMaxPixelsNow;
     if (this.bodyRasterNow) {
       this.encodeBodyRaster(enc, target, s);
       return;
     }
-    if (target.width * target.height > TERRAIN_RASTER_MAX_PIXELS) {
+    if (target.width * target.height > this.rasterMaxPixels) {
       this.terrainRaster.idle("pixel-budget");
       return;
     }
@@ -13378,6 +13460,9 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
   }
   /** uncaptured GPU errors so far, and who hears of them */
   gpuErrors = 0;
+  /** of them, allocations refused (GPUOutOfMemoryError), and the last one's message */
+  gpuOutOfMemory = 0;
+  gpuOutOfMemoryLast = "";
   onGpuError?: (message: string) => void;
 
   /**
@@ -13474,7 +13559,7 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
     const rasterInspecting =
       this.terrainRasterRequested &&
       s.earthTerrainRasterView !== "off" &&
-      t.width * t.height <= TERRAIN_RASTER_MAX_PIXELS &&
+      t.width * t.height <= this.rasterMaxPixels &&
       !this.terrainRaster?.unavailable;
     // (the raster drawing the near Earth, held — the camera still, the game paused —: realtime frames go on, the image the
     // flight's, its kernels the same — no other key, nothing to compile —; the tracer refines in the photo mode alone)
@@ -14163,6 +14248,21 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
     // (PV6 — the promo films' HDR10: the display's extended-range mapping, as the HDR canvas receives it, at the canvas's size)
     hdr?: { width: number; height: number },
   ): Promise<{ data: Uint8Array; width: number; height: number }> {
+    const { tex, enc, width: w, height: h } = await this.displayedTexture(s, t, bits, shown, hdr);
+    this.device.queue.submit([enc.finish()]);
+    const data = await this.readTexture(tex, w, h, bits === 8 ? 4 : 8);
+    tex.destroy();
+    return { data, width: w, height: h };
+  }
+
+  /** The tone-mapped image of a target drawn into a texture of its own (renderDisplayed's, unread): its encoder left to submit. */
+  private async displayedTexture(
+    s: Settings,
+    t: Target,
+    bits: 8 | 16,
+    shown = false,
+    hdr?: { width: number; height: number },
+  ): Promise<{ tex: GPUTexture; enc: GPUCommandEncoder; width: number; height: number }> {
     if (bits === 8) {
       await this.export8Compile.start();
       if (!this.export8Pipeline) throw new Error(`Export pipeline unavailable: ${this.export8Compile.error}`);
@@ -14181,7 +14281,8 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
     const tex = this.device.createTexture({
       size: [w, h],
       format,
-      usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC,
+      // (TEXTURE_BINDING: the Studio's sub-images read it — studioAccumulate)
+      usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC | GPUTextureUsage.TEXTURE_BINDING,
     });
     const enc = this.device.createCommandEncoder();
     this.writeDisplay(s, t, w, h, false, bits === 8, !!hdr && bits === 16);
@@ -14198,10 +14299,44 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
     this.encodeDisplay(enc, t, pipeline, tex.createView());
     if (t.taau && taauWas !== undefined) t.taau.on = taauWas;
     this.encodeChart(enc, s, t, tex.createView(), format, w, h, false, false);
+    return { tex, enc, width: w, height: h };
+  }
+
+  /** PLAN-RENDU-VIDEO-AAA RV6 — the Studio's sub-images: their sum at the film's size (studio/accumulate.ts), made at a film's first
+   *  and freed at its end (studioAccumulateEnd) */
+  private studioAcc: StudioAccumulator | null = null;
+  /** The live image as shown (exportRGBA's `shown`, 16 bits: no dithering) added to the film's frame's sum — `first`: the sum emptied
+   *  before (a new frame); the images added so far, and the image's size (the canvas's: as shown). */
+  async studioAccumulate(
+    s: Settings,
+    film: { width: number; height: number },
+    first: boolean,
+  ): Promise<{ n: number; width: number; height: number }> {
+    const t = this.exportTarget();
+    if (this.studioAcc && (this.studioAcc.width !== film.width || this.studioAcc.height !== film.height)) this.studioAccumulateEnd();
+    this.studioAcc ??= new StudioAccumulator(this.device, film.width, film.height);
+    const acc = this.studioAcc;
+    const { tex, enc, width, height } = await this.displayedTexture(s, t, 16, true);
+    if (first) acc.reset(enc);
+    acc.encodeAdd(enc, tex, (label) => this.prof.pass(label));
     this.device.queue.submit([enc.finish()]);
-    const data = await this.readTexture(tex, w, h, bits === 8 ? 4 : 8);
     tex.destroy();
-    return { data, width: w, height: h };
+    return { n: acc.n, width, height };
+  }
+  /** The film's frame: the mean of its sub-images, 8-bit sRGB (RGBA), at the film's size; how many were added. */
+  async studioAccumulated(): Promise<{ data: Uint8Array; width: number; height: number; n: number }> {
+    const acc = this.studioAcc;
+    if (!acc || acc.n === 0) throw new Error("studio accumulate: no sub-image added");
+    const enc = this.device.createCommandEncoder();
+    const out = acc.encodeResolve(enc, this.frameStamp, (label) => this.prof.pass(label));
+    this.device.queue.submit([enc.finish()]);
+    const data = await this.readTexture(out, acc.width, acc.height, 4);
+    return { data, width: acc.width, height: acc.height, n: acc.n };
+  }
+  /** The sub-images' sum freed (a film's end). */
+  studioAccumulateEnd() {
+    this.studioAcc?.destroy();
+    this.studioAcc = null;
   }
 
   /** Current image (the offline render if one exists, else the live view) as an 8-bit sRGB PNG. */

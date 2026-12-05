@@ -10,7 +10,9 @@ couchant, le terminateur de la Lune —, une attente parasite sur la Lune corrig
 convergées par le Studio, « Scènes tracées » ; la couleur du rendu hors ligne corrigée le même jour, ci-dessous : il prend le profil
 d'image de l'écran ; vivantes par défaut, pour le coût — Sam, 5 déc. ; les images hybrides tenues mesurées sans gain et retirées) ;
 RV5 premier lot (5 déc. : les paliers Brouillon, Rapide, Équilibré, Maximal et Personnalisé, les réglages du film tenus puis rendus,
-le flou de mouvement des films rallumé, la toile tenue dans le budget de pixels du raster ; temps mesurés sur ce Mac).**
+le flou de mouvement des films rallumé, la toile tenue dans le budget de pixels du raster ; temps mesurés sur ce Mac) ; RV6 fait
+(5 déc. 14:20 UTC : les quatre leviers du Maximal — 8 sous-images accumulées, eau et nuages à pleine cadence, vrai ratio 2 sous un
+budget du film et sa vérification mémoire, 64 éch. — mesurés sur ce Mac, ci-dessous).**
 **Mode : normal** (décision de Sam, 4 déc. 2026). **Machine visée : ce Mac (M1 Max).**
 
 Références : [stratégie](ANALYSE-STRATEGIE-RENDU-2026-11-03.md) §7 (architecture), §8 (performance), §19 (expérience complète) ;
@@ -399,8 +401,8 @@ au Golden Gate. TARS en Équilibré, sur 24 images : médiane 167 ms, 95ᵉ cent
 `rv5-gargantua.jpg` (les quatre paliers, puis un recadrage ×4 du centre).
 
 **Limites.**
-- Sur une scène raster, Maximal et Équilibré font la même image tant que RV6 n'a pas apporté ses leviers : sous-images, eau et nuages
-  à pleine cadence, vrai ratio 2.
+- Sur une scène raster, Maximal et Équilibré faisaient la même image avant RV6 et ses leviers (sous-images, eau et nuages à pleine
+  cadence, vrai ratio 2) : fait le 5 déc., ci-dessous.
 - La résolution du film reste celle du rendu d'image, en haut du dialogue.
 - Les temps n'ont été mesurés que sur ce Mac.
 - La qualité gagnée par palier se voit sur les planches ; aucune sonde ne la chiffre.
@@ -418,6 +420,61 @@ au Golden Gate. TARS en Équilibré, sur 24 images : médiane 167 ms, 95ᵉ cent
 - **Ratio 2** : la toile au double, réduite sur le GPU par un filtre propre. En 4K, une toile de 7680×4320 : la mémoire se vérifie
   avant le départ (`maxRender`), avec un repli dit à l'écran.
 - **Traceur à 64 échantillons**, intégrateur de référence, dans les scènes tracées (RV3).
+
+**Fait le 5 déc. (ce Mac, M1 Max ; e2e `studio-rv6` réussi trois fois, 1/1 chacune).** Ce qui a changé par rapport au dessin
+ci-dessus est dit en gras.
+- **Sous-images** (`src/studio/accumulate.ts`, `tiers.ts subSteps`, `studio.ts`) : Maximal en prend 8, réglables 1 à 16 dans
+  Rendu › Vidéo (« Sous-images »). Le temps fermé de l'obturateur passe avec le premier pas ; les K sous-images couvrent son
+  ouverture et la dernière tombe à l'instant de l'image. **Chaque sous-image est rendue entière, son temporel gardé** : un rendu
+  sans mélange temporel aurait perdu l'anticrénelage du raster ; chaque sous-image apporte son propre décalage de sous-pixel. Elle
+  s'ajoute en lumière linéaire dans un tampon `rgba32` à la taille du film, réduite par aire exacte (le ratio s'y résout aussi) ;
+  la moyenne est rendue en 8 bits avec un tramage. **L'accumulation se fait sur l'image affichée** (après le rendu des tons, en
+  16 bits) et non dans la lumière de la scène : une haute lumière saturée se moyenne un peu autrement. Le flou en post est coupé.
+  Le son du film reste aligné : les sous-pas comptent pour une seule image (`FilmClock.frame({ sub })`, `FilmTape.stepped`). Une
+  image tracée convergée (RV3) garde un seul instant : 64 échantillons × 8 sous-images seraient hors de prix.
+- **Pleine cadence** : `WATER_HALF` et `WATER_WG_Y` deviennent des `override` du traceur, donnés aux seuls noyaux de l'eau d'une
+  variante propre au Studio (`renderer.waterFullRate`). **Les noyaux sont compilés à la première image qui les demande et attendus
+  avant le départ du film** (`StudioResult.preroll`) ; entre-temps les noyaux du jeu dessinent, comptés comme remplaçants.
+  `csmEvery` et `clvEvery` passent à 1 pendant le film, puis sont rendus. Le jeu garde le demi-rythme.
+- **Ratio 2** : pendant un film, `renderer.rasterMaxPixels` vaut `STUDIO_RASTER_MAX_PIXELS` (16,8 Mpx, au plus le plus grand tampon
+  de l'appareil). Un film 1080p est dessiné au vrai ratio 2 (3840×2160) ; **un film 4K reste au ratio 1,42** (7680×4320 dépasserait
+  le budget et la taille de texture). Vérification mémoire : une `GPUOutOfMemoryError` pendant les deux premières images ramène le
+  film au budget du jeu et le dit (`quality.memoryFallback`, note du dialogue).
+- **Défaut trouvé et corrigé en route** : une image pouvait être prise sur le noyau demi-cadence de la mer ouverte juste après que
+  sa variante pleine cadence avait abouti. Les deux noyaux d'eau se compilent maintenant ensemble, et une image tenue sur un
+  remplaçant dont la compilation a abouti est redessinée une fois. À la troisième passe : aucun remplaçant.
+
+| Golden Gate, F-35 cockpit, film 1080p | Toile | Médiane | 95ᵉ c. | Avant la 1ʳᵉ | Mémoire de la page |
+|---|---|---|---|---|---|
+| Rapide | 1920×1080 | 103 ms | 6,6 s | — | 2 200 → 2 432 Mio |
+| Équilibré (vrai ratio 2) | 3840×2160 | 274 ms | 11,8 s | — | 2 199 → 4 617 Mio |
+| + 8 sous-images | 3840×2160 | 2 165 ms | 7,9 s | — | — |
+| + pleine cadence seule | 3840×2160 | 293–300 ms | 2,5–10,3 s | 2,8–4,2 s | 2 199 → 4 617 Mio |
+| Maximal | 3840×2160 | 2 190 ms | 7,6–7,9 s | 0,4 s (noyaux déjà là) | 2 209 → 4 604 Mio |
+
+Médianes sur 6 images, une passe par réglage (deux pour la pleine cadence et le Maximal), sources
+`remote-results/studio-rv6/rv6-pass{1,2}.json` et `rv6.json`. Équilibré passe de 170 ms (ratio 1,42, RV5) à 274 ms (ratio 2) : il
+dessine deux fois plus de pixels. Ce qui se voit et se lit sur les images (boîtes fixes, recalculées sur les images enregistrées
+après correction des boîtes) :
+- **le flou vrai** : grain du coteau sous le cockpit 3,78 obturateur fermé → 2,85 à 180°, 8 sous-images dans les deux cas
+  (planche `rv6-golden-gate-blur.jpg`, en bas le coteau ×2) ;
+- **la mer à pleine cadence** : sur la baie, le rapport des pas horizontal/vertical passe de 1,17 à 1,01, et le pas vertical gagne
+  20 %. C'est un indice de l'isotropie, pas une qualité vue : à ×2, les deux images de la baie se ressemblent (`rv6-golden-gate-sea.jpg`) ;
+- **le Maximal** contre l'Équilibré : `rv6-golden-gate.jpg` (Équilibré, 8 sous-images, pleine cadence, Maximal ; en bas le pont ×2) ;
+- **Gargantua** : en Maximal, 2 images convergées à 63,0 s chacune, à un seul instant (`rv6-gargantua.jpg`). Rapide + 8 sous-images :
+  512 ms par image (63 ms sans).
+- **Après le film**, le jeu retrouve son rythme et son budget : pleine cadence éteinte, `csmEvery` et `clvEvery` à 4, budget de
+  4 194 304 px, flou de mouvement du joueur à 0. Aucune erreur GPU.
+
+**Limites.**
+- Mesuré sur ce Mac seulement.
+- Les deux passes d'accumulation ne sont pas mesurées à part ; leur coût est sous le bruit d'une sous-image (2 165 / 8 ≈ 271 ms,
+  contre 274 ms pour une image Équilibré).
+- Le repli mémoire n'a pas été déclenché : aucun refus vu jusqu'à 4,6 Gio. Le témoin positif, avec un refus injecté, reste à faire.
+- Le 4K reste au ratio 1,42.
+- Le gain de qualité de la pleine cadence n'est chiffré que par une sonde d'isotropie.
+- Le passage de `WATER_HALF` en `override` change le texte de tous les modules du traceur : le cache des pipelines se refait à froid
+  une fois. Non mesuré.
 
 ### RV7 — La bande d'état (D1)
 

@@ -109,7 +109,13 @@ export interface TracerConstantsOptions {
   /** the sea's reflections out of the water's kernels, drawn by shadeWaterFinish (the staged water's E2 — tracer-source.ts
    *  withWaterReflDeferred; renderer: where the device takes the deferred ground's record) */
   waterReflDefer?: boolean;
+  /** the water's kernels at full rate — every water pixel shaded each frame, a thread a pixel (WATER_HALF false, WATER_WG_Y 8): the
+   *  Studio's films (PLAN-RENDU-VIDEO-AAA RV6; renderer.waterFullRate); the game's at half rate */
+  waterFull?: boolean;
 }
+
+/** the kernels a full-rate water changes (their checkerboard, their workgroup) */
+const WATER_KERNELS: ReadonlySet<TracerEntry> = new Set(["shadeWater", "shadeWaterOpen", "shadeWaterFinish"]);
 
 /** The feature bits a key's realtime kernels compile out although the key has them: the other universe's hole — its metric
  *  (512), its disk's thickness (64) — with the Earth near the camera (tracerConstants). A kernel of such a key does not
@@ -176,6 +182,8 @@ export function tracerConstants(key: number, entry: TracerEntry, o: TracerConsta
         ? (key >> NEAR_KIND_SHIFT) & 7
         : 0,
     COST_VIEW: (key >> 16) & 15,
+    // (the Studio's full-rate water: given only then — the game's pipelines keep their constants as they were)
+    ...(o.waterFull && WATER_KERNELS.has(entry) ? { WATER_HALF: 0, WATER_WG_Y: 8 } : {}),
     ...(o.tune ?? {}),
     QUALITY_PIPELINE: quality ? 1 : 0,
   };

@@ -3,7 +3,18 @@
 
 import { expect, test } from "bun:test";
 import { withTier } from "../src/renderdialog";
-import { convergeOptions, filmSettings, fitRatio, STUDIO_TIERS, TIERS, tierOf } from "../src/studio/tiers";
+import { FilmTape } from "../src/audio/film-sound";
+import {
+  convergeOptions,
+  filmSettings,
+  fitRatio,
+  STUDIO_RASTER_MAX_PIXELS,
+  STUDIO_TIERS,
+  subSteps,
+  TIERS,
+  tierOf,
+} from "../src/studio/tiers";
+import { FEATURE_TERRAIN_RASTER, tracerConstants } from "../src/system/tracer-kernels";
 
 test("each tier but the draft is recognised from its fields; a field changed leaves it", () => {
   for (const id of STUDIO_TIERS) {
@@ -64,4 +75,63 @@ test("a film's held settings: its sub-sampling, its view's given keys, the blur 
 test("the reference integrator's converged frames: 1e-6, a longer cap", () => {
   expect(convergeOptions(16, "high")).toEqual({ spp: 16 });
   expect(convergeOptions(64, "reference")).toMatchObject({ spp: 64, tolerance: 1e-6, capS: 300 });
+});
+
+// RV6 — the Maximal tier's levers: the sub-images' steps within the shutter, the blur theirs, the full rate in the tier, the film's raster
+// budget, the full-rate water's constants given to the water's kernels alone, a sub-image's sound taped into its frame.
+
+test("the sub-images' steps: the closed shutter first, the opening split in K, the last image at the frame's instant", () => {
+  const dt = 1 / 24;
+  const s = subSteps(dt, 0.5, 8);
+  expect(s).toHaveLength(8);
+  expect(s.reduce((a, b) => a + b, 0)).toBeCloseTo(dt, 12);
+  expect(s[0]).toBeCloseTo(dt / 2 + dt / 16, 12);
+  for (const x of s.slice(1)) expect(x).toBeCloseTo(dt / 16, 12);
+  // (one image: the frame's step; no shutter: one step, the others at the same instant — an antialiasing only)
+  expect(subSteps(dt, 0.5, 1)).toEqual([dt]);
+  expect(subSteps(dt, 0, 4)).toEqual([dt, 0, 0, 0]);
+  // (a 360° shutter: the whole step open)
+  expect(subSteps(dt, 1, 4)).toEqual([dt / 4, dt / 4, dt / 4, dt / 4]);
+});
+
+test("Maximal's levers: 8 sub-images, the full rate; the post blur off under sub-images", () => {
+  expect(TIERS.maximal).toMatchObject({ subframes: 8, fullRate: true, ratio: 2 });
+  for (const id of ["draft", "quick", "balanced"] as const) expect(TIERS[id]).toMatchObject({ subframes: 1, fullRate: false });
+  expect(tierOf({ ...TIERS.maximal, subframes: 4 })).toBeNull();
+  expect(tierOf({ ...TIERS.balanced, fullRate: true })).toBeNull();
+  expect(withTier({ shot: "live", tier: "maximal" })).toMatchObject({ subframes: 8, fullRate: true });
+  expect(filmSettings({ subsampling: 1, shutter: 0.5, subframes: 8, played: { motionBlur: 0.4 } }).motionBlur).toBe(0);
+  expect(filmSettings({ subsampling: 1, shutter: 0.5, subframes: 1, played: { motionBlur: 0 } }).motionBlur).toBe(0.5);
+});
+
+test("the film's raster budget: a 1080p film at its true ratio 2, a 4K one at 1.42", () => {
+  expect(STUDIO_RASTER_MAX_PIXELS).toBe(4 * 4_194_304);
+  expect(fitRatio(1920, 1080, 2, 16384, STUDIO_RASTER_MAX_PIXELS)).toEqual({ ratio: 2, scale: 1, lowered: false });
+  const uhd = fitRatio(3840, 2160, 2, 16384, STUDIO_RASTER_MAX_PIXELS);
+  expect(uhd.scale).toBe(1);
+  expect(uhd.ratio).toBeCloseTo(1.4, 1);
+});
+
+test("the full-rate water's constants: the water's kernels alone, the game's as they were", () => {
+  const key = 128 | 1024 | FEATURE_TERRAIN_RASTER;
+  const full = tracerConstants(key, "shadeWater", { waterFull: true });
+  expect(full).toMatchObject({ WATER_HALF: 0, WATER_WG_Y: 8 });
+  expect(tracerConstants(key, "shadeWaterFinish", { waterFull: true })).toMatchObject({ WATER_HALF: 0, WATER_WG_Y: 8 });
+  expect(tracerConstants(key, "shadeLite", { waterFull: true })).not.toHaveProperty("WATER_HALF");
+  expect(tracerConstants(key, "shadeWater")).not.toHaveProperty("WATER_HALF");
+});
+
+test("a sub-image's step tapes its sound into its frame, not a new one", () => {
+  const tape = new FilmTape();
+  tape.stepped(true);
+  tape.pass();
+  tape.rec("play", ["crash"]);
+  tape.stepped(true, true);
+  tape.pass();
+  tape.rec("play", ["crash"]);
+  tape.stepped(true);
+  tape.pass();
+  tape.rec("play", ["crash"]);
+  expect(tape.taken).toBe(2);
+  expect(tape.recs.map((r) => r.f)).toEqual([0, 0, 1]);
 });

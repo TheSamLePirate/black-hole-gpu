@@ -21,7 +21,10 @@ maillages du décor, l'eau du traceur. Aucune erreur GPU.
 - Le jeu lui-même sur un écran 4K, ou une fenêtre de plus de 4,19 Mpx à l'échelle 1 (vue tenue, résolution dynamique coupée), pourrait
   perdre son raster de la même façon. Non vérifié en jeu.
 - Le repos du raster n'est dit nulle part à l'écran.
-- Un vrai ratio 2 pour les films demande un budget plus grand pendant le film, avec la vérification mémoire de RV6.
+- ~~Un vrai ratio 2 pour les films demande un budget plus grand pendant le film, avec la vérification mémoire de RV6.~~ Fait le 5 déc.
+  (RV6) : pendant un film, `renderer.rasterMaxPixels` vaut 16,8 Mpx ; un film 1080p au ratio 2 est dessiné entier (3840×2160, raster
+  jamais au repos, page 2,2 → 4,6 Gio sur ce Mac) ; une `GPUOutOfMemoryError` aux deux premières images ramène le film au budget du
+  jeu, en le disant. Le 4K reste au ratio 1,42. Le budget du jeu, lui, n'a pas changé : les deux points ci-dessus restent ouverts.
 
 ## La mer du Golden Gate reste blanche après un film du Studio et 20 images à +20 EV (relevé le 5 décembre 2026, e2e `studio-rv3-hold` et sondes, ce Mac)
 

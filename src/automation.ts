@@ -373,6 +373,7 @@ export function installBh(c: BhContext) {
     prep: r.prep,
     foci: r.foci,
     quality: r.quality,
+    preroll: r.preroll,
     held: r.held,
     file: r.file,
     rate: r.rate,

@@ -60,15 +60,21 @@ export class FilmTape {
   /** the pass under way tapes this frame (−1: none) */
   private open = -1;
 
-  /** A step made by the film (`__bh.film.frame`): `take` — a frame the director captures (false: a pre-roll's, played unseen). */
-  stepped(take: boolean) {
+  /** the step armed is a later sub-image's of the frame taped last (RV6): its pass tapes into that frame */
+  private same = false;
+
+  /** A step made by the film (`__bh.film.frame`): `take` — a frame the director captures (false: a pre-roll's, played unseen);
+   *  `same` — a later sub-image's step of the frame under way (PLAN-RENDU-VIDEO-AAA RV6): taped into it, not a new frame. */
+  stepped(take: boolean, same = false) {
     this.armed = take;
+    this.same = same;
   }
 
   /** The loop's pass begins (main.ts): the frame stepped since the last pass is taped by this one, nothing else is. */
   pass() {
-    this.open = this.armed ? this.taken++ : -1;
+    this.open = this.armed ? (this.same && this.taken > 0 ? this.taken - 1 : this.taken++) : -1;
     this.armed = false;
+    this.same = false;
   }
 
   /** A recording's pass (studio/rec-session.ts, PLAN-RENDU-VIDEO-AAA RV4): every pass tapes, into the frame the recording keeps next —

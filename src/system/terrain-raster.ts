@@ -622,6 +622,8 @@ interface Attachments {
 
 /** One bounded WGS84 patch, one level at a time. Its depth is not yet authoritative for gameplay. */
 export class TerrainRaster {
+  /** the attachments' pixel budget (renderer.rasterMaxPixels: the game's, or a film's larger one — PLAN-RENDU-VIDEO-AAA RV6) */
+  maxPixels = TERRAIN_RASTER_MAX_PIXELS;
   private mesh: GPURenderPipeline | null = null;
   private overlays = new Map<GPUTextureFormat, GPURenderPipeline | null>();
   private module: GPUShaderModule;
@@ -1030,7 +1032,7 @@ export class TerrainRaster {
 
   private resize(width: number, height: number): boolean {
     if (this.attachments?.width === width && this.attachments.height === height) return true;
-    if (width * height > TERRAIN_RASTER_MAX_PIXELS) {
+    if (width * height > this.maxPixels) {
       this.idle("pixel-budget");
       return false;
     }
