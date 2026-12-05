@@ -12,7 +12,8 @@ d'image de l'écran ; vivantes par défaut, pour le coût — Sam, 5 déc. ; les
 RV5 premier lot (5 déc. : les paliers Brouillon, Rapide, Équilibré, Maximal et Personnalisé, les réglages du film tenus puis rendus,
 le flou de mouvement des films rallumé, la toile tenue dans le budget de pixels du raster ; temps mesurés sur ce Mac) ; RV6 fait
 (5 déc. 14:20 UTC : les quatre leviers du Maximal — 8 sous-images accumulées, eau et nuages à pleine cadence, vrai ratio 2 sous un
-budget du film et sa vérification mémoire, 64 éch. — mesurés sur ce Mac, ci-dessous).**
+budget du film et sa vérification mémoire, 64 éch. — mesurés sur ce Mac, ci-dessous) ; RV8 cinquième lot (5 déc. 15:00 UTC : deux
+attentes sans gain retirées, Paris de 90,3 à 50,6 s, son image 0 de 30 à 15,7 s ; les tuiles du trajet restent).**
 **Mode : normal** (décision de Sam, 4 déc. 2026). **Machine visée : ce Mac (M1 Max).**
 
 Références : [stratégie](ANALYSE-STRATEGIE-RENDU-2026-11-03.md) §7 (architecture), §8 (performance), §19 (expérience complète) ;
@@ -656,6 +657,45 @@ publication et 2 ms de départs par image, quand une image de film en coûte plu
 - **Reste** : la première scène complète (≈ 25–30 s à l'image 0 : forêt et paquet) ; une révision encore par film pour les cellules
   jamais gardées (le remède : que le pool dise qu'il ne garde pas une cellule) ; Paris à remesurer ; décider si la préparation reste
   allumée par défaut.
+
+**Cinquième lot, mesuré le 5 déc. (14:30–15:00 UTC, ce Mac, e2e `studio-rv8` sur Paris, trajet préparé).** Paris remesuré : 90,3 s
+pour les 252 images (144,2 s le 4 déc. ; les lots 3 et 4 y sont pour beaucoup), dont 60,6 s d'attente. L'image 0 tenait 30 s, au
+plafond, et sortait incomplète. Deux attentes sans gain, lues sur les relevés du test :
+- **Une cellule lointaine évincée alors qu'elle était encore voulue restait « manquante »** (`building-far.ts` `put`). Le budget de la
+  couche (72 Mio) fait de la place aux cellules proches en laissant partir les plus lointaines. Si la cellule partie était encore dans
+  l'ensemble voulu, la `readiness` l'attendait jusqu'au recensement suivant (toutes les 2 s), qui la redemandait pour la refuser aussitôt :
+  2 à 6 s à six images du film, 20,2 s en tout. Elle est maintenant tenue pour refusée pour le budget, comme une cellule qui ne tient
+  pas, et redemandée quand l'œil a bougé de `REFUSED_MOVE_M`. **Mesuré** : 323 évictions de cellules voulues dans le film
+  (`evictedWanted`), plus aucune attente de la couche lointaine ; film 90,3 → 70,1 s. Vaut aussi en jeu : ces cellules ne sont plus
+  redemandées toutes les 2 s.
+- **La scène proche refaite pour le niveau d'une piste lointaine** (`scenery.ts` `levelGradesScene`, `sites.ts`
+  `runwayLevelMovesSince`). Les niveaux des pistes du monde se remesurent 5 s, 20 s puis toutes les 10 s après leur arrivée, à mesure
+  que le relief s'affine, et la clé de la scène portait la révision globale de ces niveaux. Pendant les 20 s de la première scène,
+  un niveau bougeait à Chavenay (LFPX, 23 km, 121,5 → 122,4 m) et la scène était refaite (18 s de plus). La clé porte maintenant une
+  génération propre à la scène, qui n'avance que pour un niveau qui touche son sol : dans sa boîte, plus la longueur de la piste et la
+  portée du niveau au-delà de ses bouts (`levelPast + levelEase`, 900 m ; l'entonnoir d'approche ne lit pas le niveau). **Mesuré** :
+  30 changements écartés, aucune scène refaite ; image 0 de 30,1 s (incomplète) à 15,7 s (complète) ; film 70,1 → 50,6 s.
+  Une première version prenait la portée de l'entonnoir (19,6 km) et refaisait encore la scène pour Chavenay (relevé `levelsLast`).
+  Vaut aussi en jeu.
+
+| Paris, F-35 à 500 m, 252 images HD | Total | Préparation | Attente | Dessin | Image 0 | Incomplètes |
+|---|---|---|---|---|---|---|
+| Début de la session | 90,3 s | 6,7 s | 60,6 s | 20,3 s | 30,1 s (plafond) | 1 |
+| + cellule évincée tenue pour refusée | 70,1 s | 3,9 s | 43,1 s | 20,4 s | 30,1 s (plafond) | 1 |
+| + niveaux des pistes par scène | **50,6 s** | 4,4 s | 23,0 s | 20,3 s | 15,7 s | 0 |
+| Témoin sans préparation (`RV8_PREP=0`), deux passages | 53,8 / 55,6 s | — | 29,9 / 32,1 s | 20,6 / 20,4 s | 23,0 / 24,4 s | 0 |
+
+Passages successifs, le temps de dessin constant (20,3–20,6 s) : la chaleur n'y est pas. Les deux correctifs se lisent aussi sur
+leurs compteurs. Sources : `remote-results/studio-rv8-prep/report.json` et les rapports copiés de chaque passage.
+- **La préparation par défaut : pas tranchée.** Au frais, préparé 50,6 s contre 53,8 et 55,6 s sans : l'image 0 gagne 7 à 9 s, le film
+  3 à 5 s. Au chaud (pression thermique « Heavy » après une heure de courses), la préparation a pris 16,4 s au lieu de 4,4 s et le film
+  84,9 s. Ce Mac, chaud, ne départage pas ; elle reste allumée. À refaire en passages alternés sur une machine au repos.
+- **Luxembourg-ville** (paquet national, même e2e, pression « Heavy ») : 109,9 s (115,2–126,4 s au lot 4, au frais), préparation 32,0 s,
+  **image 0 en 1,5 s** (la scène faite pendant la préparation), aucune scène refaite (une piste du Findel, à 1,9 km, la touche : sa
+  génération est restée la même pendant le film). Il reste 40,9 s d'attente des tuiles sur 43,9 s : l'affinage national des hauteurs
+  (« refine … heights », 1 à 3 s par tuile) à mesure que les fenêtres avancent avec la caméra.
+- **Reste** : préparer les tuiles du trajet avant la première image (au Luxembourg, 41 s d'attente) ; la première scène de Paris
+  (≈ 15 s, dont la forêt ≈ 10 s) ; décider de la préparation par défaut.
 
 ### RV9 — Le Studio côté joueur, TARS, les docs
 

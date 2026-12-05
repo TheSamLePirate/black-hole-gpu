@@ -294,12 +294,13 @@ describe.skipIf(!E2E)(
       const qFilm: Quality[] = [];
       /** the far layer and its cells' pool, read each second of the film: why its cells are not resident (RV8) — [film s, frame,
        *  wanted, resident, missing, refused among them, the nearest missing [m], the pool's queued, running, beyond its bound, handed
-       *  from the cache, prepared] */
+       *  from the cache, prepared, the layer's cells evicted, of them still wanted (kept as refused, RV8 5 Dec)] */
       const farS: (number | null)[][] = [];
       /** the near scene read each second of the film: why it refreshes (RV8, Luxembourg-ville: « near scene refreshing » held each
        *  frame to the cap) — its status, quick, what it asked and drew (the keys' tails: the settings' part, `sr` the streets'
        *  revision), the craft's speed it reckons with, its last full scene's time, whether it is a fast flight, the eye covered, the
-       *  street cells it lacks, those the drawn scene lacked as it was drawn */
+       *  street cells it lacks, those the drawn scene lacked as it was drawn, its runway levels' generation, the levels' moves set
+       *  aside (not grading it), the last move (RV8 5 Dec: which runway, km, from → to, graded) */
       const sceneS: unknown[][] = [];
       /** the ground's tiles read each second of the film: what they wait for (RV8 — 80 s of a Luxembourg film's 134 s, 4 Dec 2026)
        *  — [film s, frame, pending, orthophotos pending, finest level, loads in flight, queued, in memory not placed, failed, refine,
@@ -317,7 +318,8 @@ describe.skipIf(!E2E)(
               unknown[]
             >(`(() => { const s = __bh.renderer.earthScenery, t = s.stats(), tail = (k) => String(k ?? "").split(":").filter((x) => /^(sr|rw|lv|q)/.test(x) || x === "q").join(":");
               return [${s.toFixed(1)}, ${st.frame ?? -1}, t.status, t.quick, s.pending ? s.pendingWhy() : null, tail(s.requested), tail(s.applied),
-                Math.round(s.speed), s.lastMs?.full ?? null, s.fastFlight(), s.fullSceneCoversEye(), s.streetMissing?.size ?? null, s.streetMissingDrawn]; })()`),
+                Math.round(s.speed), s.lastMs?.full ?? null, s.fastFlight(), s.fullSceneCoversEye(), s.streetMissing?.size ?? null, s.streetMissingDrawn,
+                s.levelsGen, s.levelsIgnored, s.levelsLast]; })()`),
           );
           tilesS.push(
             await app.js<unknown[]>(`(() => {
@@ -334,7 +336,7 @@ describe.skipIf(!E2E)(
               (number | null)[]
             >(`(async () => { const f = await __bh.renderer.farBuildings(); const l = f.layer ?? {}, p = f.pool ?? {};
               return [${s.toFixed(1)}, ${st.frame ?? -1}, l.wanted ?? 0, l.cells ?? 0, l.missing ?? 0, l.missingRefused ?? 0, l.missingNearestM ?? null,
-                p.queued ?? 0, p.running ?? 0, p.beyond ?? 0, p.cached ?? 0, p.prepared ?? 0]; })()`),
+                p.queued ?? 0, p.running ?? 0, p.beyond ?? 0, p.cached ?? 0, p.prepared ?? 0, l.evicted ?? 0, l.evictedWanted ?? 0]; })()`),
           );
         } else if (seen || s > 30) break;
         if (s > FILM_CAP_S && !stopped) {
@@ -357,7 +359,8 @@ describe.skipIf(!E2E)(
       );
       expect(qFilm.length).toBeGreaterThan(0);
       expect(qBad).toEqual([]);
-      expect(rep.quality).toEqual({ subsampling: FILM_Q.sub, ratio: FILM_Q.ratio, wait: FAST ? "shaders" : "all" });
+      // (the film's own quality fields — RV5/RV6 added the tier's others: ratio lowered, spp, shutter, sub-images, budget…)
+      expect(rep.quality).toMatchObject({ subsampling: FILM_Q.sub, ratio: FILM_Q.ratio, wait: FAST ? "shaders" : "all" });
       // (the quick film: no frame waited on the world's data — the compiles alone)
       const dataWaits = FAST
         ? [...new Set(rep.log.flatMap((f) => Object.keys(f.waitBy ?? {}).filter((k) => !k.startsWith("compile "))))]

@@ -131,7 +131,7 @@ export function worldRunwaysUpdate(lat: number, lon: number, now: number, force 
         k.frame.elev = k.frame.site.elev = m;
         changed = true;
         // (a level moved: the near scene graded by the old one asked again — its trees, its buildings)
-        if (Math.abs(m - was) > REMEASURE_M) runwayLevelsMoved();
+        if (Math.abs(m - was) > REMEASURE_M) runwayLevelsMoved(k.frame, was, m);
       }
     }
   if (now - lastAt < 1500) return changed;

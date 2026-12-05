@@ -131,6 +131,12 @@ centre (2–6 s). Une révision des rues n'est demandée qu'une fois par cellule
 Luxembourg, refaisaient la scène toutes les 20 s). **La file de l'affinage national** (`EarthTiles`, 14 places) sert les tuiles
 affichées d'abord et fait gagner une passe par `NATIONAL_TIMEOUT_MS` d'attente (une z 11 affichée attendait 179 s). Mesuré (ce Mac,
 e2e `studio-rv8` Luxembourg-ville, passages alternés, témoin `RV8_FOCUS=0`) : films 142,8 / 140,4 s → 126,4 / 115,2 s.
+**Deux attentes retirées (RV8, 5 déc.), en jeu comme en film** : une cellule de la couche lointaine évincée pour une plus proche alors
+qu'elle est encore voulue est tenue pour refusée pour le budget (`building-far.ts` `put`, compteur `evictedWanted`) au lieu de rester
+« manquante » jusqu'au recensement suivant (2 s) ; la scène proche n'est refaite pour le niveau d'une piste que si ce niveau touche son
+sol (`scenery.ts` `levelGradesScene` : sa boîte, la piste et 900 m au-delà de ses bouts ; génération `levelsGen` dans sa clé), et non
+plus pour toute piste remesurée à 25 km. Mesuré (ce Mac, e2e `studio-rv8` Paris, 252 images) : film 90,3 → 70,1 → 50,6 s, image 0 de
+30,1 s (au plafond, incomplète) à 15,7 s.
 **La qualité du film (D6, 4 déc.)** — profil de rendu du Studio : pendant un film, `realtimeSubsampling` est celui du film (Rendu ›
 Vidéo « Sous-échantillonnage », ×1 par défaut : le bloc du traceur à 1, tous les pixels tracés à chaque image), remis à celui du
 joueur ensuite ; la cible de rendu = taille du film × « Ratio de pixels » (1 … 2), ramenée à la taille du film à la composition.

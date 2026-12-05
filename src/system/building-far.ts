@@ -89,7 +89,8 @@ export class BuildingFar {
   /** the region the eye is in (FAR_REGIONS' index) */
   private region = 0;
   /** the counts: cells handed, put, let go, too big to fit */
-  readonly counts = { handed: 0, put: 0, evicted: 0, refused: 0, empty: 0 };
+  /** `evictedWanted`: of the evicted, those still wanted — let go for a nearer one, kept as refused (RV8) */
+  readonly counts = { handed: 0, put: 0, evicted: 0, refused: 0, empty: 0, evictedWanted: 0 };
 
   /**
    * The ground as drawn at a place [°] → its height over the ellipsoid [m] (the renderer's: groundBare): the cells whose records give
@@ -215,6 +216,14 @@ export class BuildingFar {
         return;
       }
       this.evict(worst[0]);
+      // (RV8, 5 Dec 2026: a cell let go for a better one while still wanted lost its place to the budget — refused, as one handed
+      // that does not fit: asked again once the eye moved REFUSED_MOVE_M. Left « missing », it held a film's frame — the readiness
+      // waits for wanted cells not resident — until the next `want` asked it again, only to refuse it: 2–6 s at each of six frames of
+      // a 252-frame film over Paris, studio-rv8)
+      if (this.wanted.has(worst[0]) && this.wantedAt) {
+        this.refused.set(worst[0], { lat: this.wantedAt.lat, lon: this.wantedAt.lon });
+        this.counts.evictedWanted++;
+      }
       blocks = this.pool.alloc(key, h.count);
     }
     const slot = this.freeSlots.pop();

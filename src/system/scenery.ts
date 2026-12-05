@@ -5,8 +5,8 @@ import { SceneryContact } from "./scenery-contact";
 import { swControls } from "./earth-tiles";
 import { sceneryBox, sceneryChains } from "./scenery-sources";
 import { cartToGeodetic, geodeticToCart, WGS84_A, WGS84_F } from "./ellipsoid";
-import { EARTH_RUNWAYS, runwayLevelsRev } from "../game/sites";
-import { GRADE_REACH, type GradeRunway } from "../game/runway-grade";
+import { EARTH_RUNWAYS, runwayLevelMovesSince, runwayLevelsRev } from "../game/sites";
+import { GRADE_REACH, type GradeRunway, RUNWAY_GRADE } from "../game/runway-grade";
 import { geoidN } from "./geoid-grid";
 import { PIECE_M, TRAFFIC_REACH_M, trafficRunwayMask } from "./traffic";
 import {
@@ -71,6 +71,23 @@ function runwaysAround(lat: number, lon: number): GradeRunway[] {
     world: r.world ? { measuring: r.world.measuring } : undefined,
   }));
 }
+/**
+ * (RV8, 5 Dec 2026) Whether a runway's level grades any of a scene's ground — its centre [° WGS84], its box's radius [m] (the box
+ * `radius + 650` each way, sceneryBox) —, and its threshold's distance from the centre [m]: within the box's half diagonal, the runway's
+ * length and how far past its ends its level reaches (runway-grade.ts gradeAt: `level` 0 past levelPast + levelEase; the approach
+ * funnel's cut does not read the level). Unknown — no centre, no runway —: it does. With the funnel's reach (GRADE_REACH), a level
+ * moving 0.9 m at Chavenay, 23 km off, made a film's first scene over Paris again: 20 s at its first frame, studio-rv8.
+ */
+export function levelGradesScene(
+  at: { lat: number; lon: number } | null,
+  radius: number,
+  r: { origin: readonly number[]; len: number } | null,
+): { grades: boolean; m: number } {
+  if (!at || !r) return { grades: true, m: 0 };
+  const c = geodeticToCart(WGS84_A, WGS84_F, at.lat * (Math.PI / 180), at.lon * (Math.PI / 180), 0);
+  const m = Math.hypot(c[0] - r.origin[0]!, c[1] - r.origin[1]!, c[2] - r.origin[2]!);
+  return { grades: m <= (radius + 650) * Math.SQRT2 + r.len + RUNWAY_GRADE.levelPast + RUNWAY_GRADE.levelEase, m };
+}
 export class EarthScenery {
   contact: SceneryContact | null = null;
   buffer: GPUBuffer;
@@ -91,6 +108,27 @@ export class EarthScenery {
   private lastMs = { full: 0, quick: 0 };
   private data: SceneryReply | null = null;
   private trafficRunwayRevision = 0;
+  /** (RV8, 5 Dec 2026) the runways' levels as this scene knows them: the revision read (sites.ts runwayLevelsRev) and the scene's own
+   *  generation — bumped only when a level that grades its ground moved (in its key: `lv`); the moves read and set aside, and the last
+   *  one (tests: which runway, its distance [km], from → to [m], whether it graded the scene) */
+  private levelsRevSeen = runwayLevelsRev();
+  levelsGen = 0;
+  levelsIgnored = 0;
+  levelsLast: { runway: string; km: number; from: number; to: number; graded: boolean } | null = null;
+  private levelsCheck(at: { lat: number; lon: number } | null, radius: number) {
+    const rev = runwayLevelsRev();
+    if (rev === this.levelsRevSeen) return;
+    const moves = runwayLevelMovesSince(this.levelsRevSeen);
+    this.levelsRevSeen = rev;
+    let graded = false;
+    for (const m of moves) {
+      const { grades: g, m: d } = levelGradesScene(at, radius, m.frame);
+      graded ||= g;
+      this.levelsLast = { runway: m.frame?.site.name ?? "?", km: Math.round(d / 100) / 10, from: m.from, to: m.to, graded: g };
+    }
+    if (graded) this.levelsGen++;
+    else this.levelsIgnored += moves.length;
+  }
   trafficRunwaysChanged(runways: readonly GradeRunway[]) {
     const centre = this.requestedCentre;
     if (centre && trafficRunwayMask(sceneryFrame(centre.lat, centre.lon), runways, TRAFFIC_REACH_M + PIECE_M)) this.trafficRunwayRevision++;
@@ -295,7 +333,12 @@ export class EarthScenery {
     // its boxes under the craft kept meanwhile: a scene rebuilt over and over, never the one in view)
     const held = this.requestedCentre;
     this.streetRebuildCheck();
-    const settingsKey = `:${mode}:${satellite}:${reach}:${this.ign}:${this.overture}:${this.lamps}:${this.corridor}:m${this.meshCells ? 1 : 0}:f${this.forestPrepared ? 1 : 0}:p${this.parkedCars ? 1 : 0}:u${this.furniture ? 1 : 0}:r${this.cellRoads ? 1 : 0}:sb${this.surveyedBridges ? 1 : 0}:rw${this.trafficRunwayRevision}:lv${runwayLevelsRev()}:sr${this.streetRevision}`;
+    // (the levels' moves read against the scene asked — else the one drawn —: only those grading its ground ask it again)
+    this.levelsCheck(
+      held ?? (this.data?.lat != null && this.data?.lon != null ? { lat: this.data.lat, lon: this.data.lon } : null),
+      sceneryBox(0, 0, mode, reach).radius,
+    );
+    const settingsKey = `:${mode}:${satellite}:${reach}:${this.ign}:${this.overture}:${this.lamps}:${this.corridor}:m${this.meshCells ? 1 : 0}:f${this.forestPrepared ? 1 : 0}:p${this.parkedCars ? 1 : 0}:u${this.furniture ? 1 : 0}:r${this.cellRoads ? 1 : 0}:sb${this.surveyedBridges ? 1 : 0}:rw${this.trafficRunwayRevision}:lv${this.levelsGen}:sr${this.streetRevision}`;
     if (held && !F && this.requested.endsWith(settingsKey)) {
       const off = Math.hypot((held.lat - wanted.lat / D) * 111320, wrapLon(held.lon - wanted.lon / D) * 111320 * Math.cos(held.lat * D));
       if (off < CENTRE_HOLD_M * reach * (this.fastFlight() ? QUICK_SHARE : 1)) c = held;

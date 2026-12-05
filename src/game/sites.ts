@@ -229,8 +229,22 @@ let runwaysRev = 0;
  *  runway first measured on the coarse relief (14.6 m) then on the fine one (0.5 m), promo-runway runs 4–5. The scene's key keeps it. */
 let levelsRev = 0;
 export const runwayLevelsRev = () => levelsRev;
-export function runwayLevelsMoved() {
+/** (RV8, 5 Dec 2026) the last moves of the world runways' levels: which runway, from and to [m], at which revision — a scene asks
+ *  again only for those that grade its own ground (scenery.ts levelsGen): over Paris a film's first full scene, 20 s of work, was made
+ *  twice because a level moved somewhere within 25 km of the eye (studio-rv8, 5 Dec 2026) */
+const levelMoves: { rev: number; frame: RunwayFrame; from: number; to: number }[] = [];
+export function runwayLevelsMoved(frame?: RunwayFrame, from = 0, to = 0) {
   levelsRev++;
+  if (!frame) return;
+  levelMoves.push({ rev: levelsRev, frame, from, to });
+  if (levelMoves.length > 64) levelMoves.shift();
+}
+/** The levels' moves after revision `rev` (none told for a move made without its runway: every scene asks again for it). */
+export function runwayLevelMovesSince(rev: number): { rev: number; frame: RunwayFrame | null; from: number; to: number }[] {
+  const out: { rev: number; frame: RunwayFrame | null; from: number; to: number }[] = levelMoves.filter((m) => m.rev > rev);
+  // (a revision without its move kept — older than the 64 kept, or bumped without a runway —: an unknown move)
+  if (levelsRev - rev > out.length) out.push({ rev: levelsRev, frame: null, from: 0, to: 0 });
+  return out;
 }
 // (the runways a graded point can be near — those within their cut and NEAR_CELL of a cell's centre —, the list rebuilt when a
 // point is asked more than NEAR_CELL / 2 from it on any axis or the runways change: the relief's samples ask runwayGrade
