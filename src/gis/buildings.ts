@@ -5,7 +5,7 @@
 // never trusted alone: the record's rank names the building, its full cleabs hashed must give the record's key (a collision, or the
 // tile changed since the cell was made — stale —, is said, never guessed). Pure but for the deps it is given (no DOM, no WebGPU).
 
-import { CellSource, type CellRecord, readHeader, readRecord, sourceKey } from "../system/building-cells";
+import { CellSource, type CellRecord, fromCell, readHeader, readRecord, sourceKey } from "../system/building-cells";
 import { bdtopoOwned } from "../system/cell-prep";
 
 /** a game building as the view names it: its J8 cell (z 15), its rank there, the generation it was drawn from, the cell's source */
@@ -48,6 +48,8 @@ export interface BuildingCard {
   props: Record<string, string>;
   /** the ranks in the tile whose cleabs has the record's key (more than one: a collision) */
   keyed: number[];
+  /** its footprint box's centre (WGS84 °, from its record) — null without it */
+  at: { lat: number; lon: number } | null;
   error?: string;
 }
 
@@ -95,11 +97,13 @@ export async function resolveBuilding(pick: BuildingPick, deps: BuildingDeps): P
     rnb: [],
     props: {},
     keyed: [],
+    at: null,
   };
   const buf = await deps.cell(pick.x, pick.y).catch(() => null);
   const h = buf ? readHeader(buf) : null;
   if (!buf || !h || pick.rank >= h.count) return card;
   card.record = readRecord(buf, pick.rank);
+  card.at = fromCell({ lat: h.originLat, lon: h.originLon }, card.record.east, card.record.north);
   card.key = card.record.sourceKey;
   card.cellGeneration = h.generation;
   card.source = SOURCE_NAMES[h.source] ?? card.source;

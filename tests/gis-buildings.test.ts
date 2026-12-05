@@ -5,6 +5,8 @@ import { CellSource, encodeCell, readHeader, readRecord, sourceKey } from "../sr
 import { bdtopoOwned, prepareBdtopoCell } from "../src/system/cell-prep";
 import { encodeMeshCell, meshViews, readMeshHeader } from "../src/system/mesh-cells";
 import { buildingSpans, tintedVec4s } from "../src/system/near-meshes";
+import { farTintWord } from "../src/system/building-far";
+import { craftInstanceOf, craftSurfaceId, farRecordOf, farSurfaceId, packSurfaceId } from "../src/system/surface-id";
 
 // PLAN-GIS-VIEWER-AAA G5, first lot — a game building named back to its source: a near mesh cell's leaf to its building (its records'
 // span), its tint written over its walls' and roof's colours alone; its J8 record's key checked against the BD TOPO tile's full cleabs
@@ -140,4 +142,25 @@ test("RNB ids; the selection tints at once, lets the last go, keeps only the las
   await S.select(null);
   expect(log).toEqual(["+1", "-1", "+2", "-2"]);
   expect(S.card).toBeNull();
+});
+
+test("(2nd lot) a far record's identity word: round trip to 2²¹ − 2, never a craft's, the others' generations wrapped below it", () => {
+  for (const k of [0, 1, 255, 0xffffe, 0xfffff, 0x100000, 1_572_863, 0x1ffffe]) {
+    const w = farSurfaceId(k);
+    expect(farRecordOf(w)).toBe(k);
+    expect(craftInstanceOf(w)).toBeNull();
+  }
+  // (a near leaf's, a craft's: no far record — whatever the generation, wrapped below the far's two)
+  for (const g of [0, 1, 0xffd, 0xffe, 0xfff, 0x1000, 123456]) {
+    expect(farRecordOf(packSurfaceId(42, g))).toBeNull();
+    expect(farRecordOf(craftSurfaceId(0, g))).toBeNull();
+    expect(craftInstanceOf(craftSurfaceId(3, g))).toBe(3);
+  }
+});
+
+test("(2nd lot) a far tint's word: bit 31 and the roof's colour in 3-3-2 bits (the walls' alone when no roof)", () => {
+  expect(farTintWord(null)).toBe(0);
+  expect(farTintWord({})).toBe(0);
+  expect(farTintWord({ roof: [1, 0.42, 0.05] })).toBe((0x80000000 | (7 << 5) | (3 << 2) | 0) >>> 0);
+  expect(farTintWord({ wall: [0, 0, 1] })).toBe((0x80000000 | 3) >>> 0);
 });

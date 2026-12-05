@@ -222,7 +222,13 @@ struct S { east: vec4f, north: vec4f, up: vec4f, cam: vec4f, lift: vec4f, misc: 
 // publication (ident.x, its 12 low bits); 0 nothing
 fn surfaceId(object: f32) -> u32 {
   let o = u32(round(max(object, 0.0)));
-  return select(0u, (o & 0xFFFFFu) | ((u32(sc.ident.x) & 0xFFFu) << 20u), o > 0u);
+  return select(0u, (o & 0xFFFFFu) | ((u32(sc.ident.x) % 0xFFEu) << 20u), o > 0u);
+}
+// (G5, 2nd lot) a far building's word: its pool record k + 1, its 21st bit in the generation's two kept values (surface-id.ts
+// farSurfaceId: 0xFFE, 0xFFF — the others wrap below them)
+fn farSurfaceId(k: u32) -> u32 {
+  let v = k + 1u;
+  return (v & 0xFFFFFu) | ((0xFFEu + (v >> 20u)) << 20u);
 }
 @group(0) @binding(1) var<uniform> sc: S;
 // the Sun's view for the trees' and buildings' shadow map (encodeShadow): right, up, towards the Sun in the scenery's frame —
@@ -1054,10 +1060,18 @@ fn farEnv(k: u32) -> Env {
 // (30), a seed of its own, the region's (farU.region: roofs.ts regionOf, FAR_REGIONS) — packed in the visibility's g where a near
 // building's leaf goes, negative — its bit 23 set, exact in its f32 —: the mesh's code itself whole (a fraction of it read as the
 // ground's normal's bits, the night's far quads lit white — 16 Nov 2026): trace.wgsl farRoofAlbedo, farWallAlbedo — terrainRasterFarMat)
+// (G5, 2nd lot: a building tinted — a selection, a join —, its record's last word 0x80RRGGBB-like: bit 31 and its colour in 3-3-2 bits
+// (building-far.ts farTintWord): its roof's and walls' materials 15 — trace.wgsl farTint —, the colour where the seed goes)
 fn farMat(k: u32) -> f32 {
   let w = farRec[12u * k + 7u];
-  let seed = u32(farHash(k ^ 0x9e3779b9u) * 255.0);
-  let m = (w & 15u) | (((w >> 8u) & 15u) << 4u) | (((w >> 16u) & 15u) << 8u) | (seed << 12u) | ((u32(farU.region) & 7u) << 20u);
+  let t = farRec[12u * k + 11u];
+  var seed = u32(farHash(k ^ 0x9e3779b9u) * 255.0);
+  var mats = (w & 15u) | (((w >> 8u) & 15u) << 4u);
+  if ((t & 0x80000000u) != 0u) {
+    mats = 0xFFu;
+    seed = t & 255u;
+  }
+  let m = mats | (((w >> 16u) & 15u) << 8u) | (seed << 12u) | ((u32(farU.region) & 7u) << 20u);
   return -f32(m | 0x800000u);
 }
 // (a record's walls' and roof's heights over its ground [m], its roof's shape — building-cells.ts ROOF_CODES: 0 flat, 1 gabled, 2 hipped,
@@ -1111,8 +1125,11 @@ fn farCull(@builtin(global_invocation_id) g: vec3u, @builtin(num_workgroups) n: 
   if (farCell[4u * farBlock[k >> 8u].x].w < 0.0) { return; }
   // (the near scene's own buildings: within its reach of its corridor — farMaskD, its cap's own measure —, not drawn twice; past it a
   // band of 300 m where each far one stands from its own distance — the edge a scatter, not a line)
+  // (G5, 2nd lot: no mask — maskR 0, the scene's buildings the mesh cells' —, no band either: it culled the far buildings within
+  // 0–300 m of the scene's centre while the scene had not yet followed the eye, drawn by nobody — a building chosen 3 km away
+  // missing 4 runs in 5, gis-buildings 20261205-214442…215953)
   let h = farHash(k);
-  if (farMaskD(e.c.xy) < farU.maskR + 300.0 * h) { return; }
+  if (farU.maskR > 0.0 && farMaskD(e.c.xy) < farU.maskR + 300.0 * h) { return; }
   let R = length(vec3f(e.s.x, e.s.y, 0.5 * e.s.z)) + 0.5;
   let v = view(vec3f(e.c.xy, e.c.z + 0.5 * e.s.z));
   let tx = u.right.w;
@@ -1141,8 +1158,9 @@ fn farCull(@builtin(global_invocation_id) g: vec3u, @builtin(num_workgroups) n: 
   o.leaf = select(0.0, farMat(k), farU.roofMark > 0.25);
   // (the mesh's own code: a building's triangles — its materials in g, negative: terrainRasterFar)
   o.bridge = 0.0;
-  // (its cell's fade-in — 0 → 1 over a second once it is put: farFs keeps that share of its pixels, a scatter)
-  o.pyl = vec4f(0.0, 0.0, 0.0, farCell[4u * farBlock[k >> 8u].x].w);
+  // (its cell's fade-in — 0 → 1 over a second once it is put: farFs keeps that share of its pixels, a scatter; G5: x its record + 1,
+  // its identity — farFs)
+  o.pyl = vec4f(f32(k + 1u), 0.0, 0.0, farCell[4u * farBlock[k >> 8u].x].w);
   o.clip = vec4f(v.x / u.right.w + u.output.z * v.z, v.y / u.up.w + u.output.w * v.z, u.forward.w, v.z);
   o.p = v;
   return o;
@@ -1162,7 +1180,7 @@ fn farCull(@builtin(global_invocation_id) g: vec3u, @builtin(num_workgroups) n: 
   // (the mesh's own code: a building's triangles — its materials in g, negative: terrainRasterFar)
   o.bridge = 0.0;
   // (its cell's fade-in — 0 → 1 over a second once it is put: farFs keeps that share of its pixels, a scatter)
-  o.pyl = vec4f(0.0, 0.0, 0.0, farCell[4u * farBlock[rk >> 8u].x].w);
+  o.pyl = vec4f(f32(rk + 1u), 0.0, 0.0, farCell[4u * farBlock[rk >> 8u].x].w);
   o.clip = vec4f(v.x / u.right.w + u.output.z * v.z, v.y / u.up.w + u.output.w * v.z, u.forward.w, v.z);
   o.p = v;
   return o;
@@ -1172,13 +1190,14 @@ fn farCull(@builtin(global_invocation_id) g: vec3u, @builtin(num_workgroups) n: 
   let r = fract(sin(dot(floor(v.clip.xy), vec2f(12.9898, 78.233))) * 43758.547);
   if (r >= v.pyl.w) { discard; }
   var w = v;
+  let rec = u32(round(v.pyl.x));
   w.pyl = vec4f(0.0);
   // (meshFs's own: an entry point is not called from another)
   var o: MO;
   o.vis = meshShade(w);
   o.mot = vec4f(w.mot, 0.0);
-  // (its identity a building's without a leaf: g holds its materials, not a leaf)
-  o.id = select(0u, surfaceId(0.0), floor(o.vis.a / ${RASTER_CODE_SCALE}.0) >= ${RASTER_CODE.mesh}.0);
+  // (its identity: its far record — G5, 2nd lot: surface-id.ts farRecordOf; g holds its materials, not a leaf)
+  o.id = select(0u, farSurfaceId(rec - 1u), floor(o.vis.a / ${RASTER_CODE_SCALE}.0) >= ${RASTER_CODE.mesh}.0 && rec > 0u);
   return o;
 }
 // ---- PLAN-J8 J8-L: the far street lamps — the street cells' lamps (street-cells.ts) round the eye, in a pool of blocks of 256 as the
@@ -1896,6 +1915,10 @@ export class SceneryRaster {
     const F = this.far;
     if (!F) return;
     for (const b of blocks) this.device.queue.writeBuffer(F.block, b * 8, new Uint32Array([0, 0]));
+  }
+  /** (G5, 2nd lot) one word of a far record (its record k in the pool, its word 0–11) written — a tint, its last */
+  farWord(k: number, word: number, value: number) {
+    if (this.far) this.device.queue.writeBuffer(this.far.rec, (k * 12 + word) * 4, new Uint32Array([value >>> 0]));
   }
   /** a cell's frame in the scene's (building-layer.ts cellFrameInScene: 16 floats) */
   farFrame(slot: number, frame: Float32Array) {

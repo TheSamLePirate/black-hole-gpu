@@ -2670,7 +2670,7 @@ export class ShipRenderer {
       return `${it.id}#${n}`;
     });
     const key0 = this.instKeys[0] ?? "";
-    if (key0 !== this.craftKey) (this.craftKey = key0), (this.craftGen = (this.craftGen + 1) & 0xfff);
+    if (key0 !== this.craftKey) (this.craftKey = key0), (this.craftGen = (this.craftGen + 1) % 0xffe);
     const corners: V3[] = [];
     // (the shadow map's sphere: about the flown craft and those near it)
     let sc: V3 | null = null,

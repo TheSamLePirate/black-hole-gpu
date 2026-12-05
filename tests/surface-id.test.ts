@@ -6,10 +6,12 @@ import { RASTER_CODE, RASTER_CODE_SCALE } from "../src/system/terrain-raster-hin
 
 test("the contract's word: 20 bits of object, 12 of generation, 0 nothing", () => {
   expect(packSurfaceId(0, 7)).toBe(0);
-  const id = packSurfaceId(872_356, 4095);
-  expect(unpackSurfaceId(id)).toEqual({ object: 872_356, generation: 4095 });
-  // (the generation wraps at 4096; the object at 2²⁰)
-  expect(unpackSurfaceId(packSurfaceId(5, 4096 + 3))).toEqual({ object: 5, generation: 3 });
+  const id = packSurfaceId(872_356, 4093);
+  expect(unpackSurfaceId(id)).toEqual({ object: 872_356, generation: 4093 });
+  // (the generation wraps at 4094 — 4094 and 4095 kept for the far buildings' records, G5 2nd lot: surface-id.ts farSurfaceId —; the
+  // object at 2²⁰)
+  expect(unpackSurfaceId(packSurfaceId(5, 4094 + 3))).toEqual({ object: 5, generation: 3 });
+  expect(unpackSurfaceId(packSurfaceId(5, 4095)).generation).toBe(1);
   expect(id).toBeGreaterThan(0);
 });
 

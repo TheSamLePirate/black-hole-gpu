@@ -3,14 +3,15 @@ import { mkdirSync } from "node:fs";
 import { App, E2E, stopServer } from "./lib/app";
 import { readPng } from "./lib/png";
 
-// The GIS viewer's game buildings (docs/PLAN-GIS-VIEWER-AAA.md G5, first lot): in Paris, two adjoining buildings of the near mesh
+// The GIS viewer's game buildings (docs/PLAN-GIS-VIEWER-AAA.md G5, first and second lots): in Paris, two adjoining buildings of the near mesh
 // cells — found on a grid of the view's identity (__bh.gis.buildingGrid) —, one selected: its card read from its source (its J8
 // record's key against the BD TOPO tile's full cleabs: « ok »), it alone tinted (its pixels changed, its neighbour's and the rest's
-// not); a real click on the neighbour moves the selection; the camera taken 6 km away (its cell evicted: the tint kept, not drawn)
-// and back (its cell put again: the tint drawn again); let go, the image as before.
+// not); a real click on the neighbour moves the selection; the camera taken 3 km away and 1 500 m up looking down at it (2nd lot: its
+// near cell evicted, the building drawn by the far layer — its far pixels named back to the same cell and rank, its far record tinted
+// alone once selected) and back (its near cell put again: the tint drawn again); let go, the image as before.
 // Steps: 1 boot · 2 Paris · 3 the two buildings · 4 the selection · 5 a click on the neighbour · 6 away and back · 7 let go · 8 errors.
 // Shots in remote-results/gis-buildings/. Each failed check is collected (the test goes on) and said at the end.
-// One IGN-heavy e2e at a time across the two Macs (Paris's tiles). Duration: not yet measured.
+// One IGN-heavy e2e at a time across the two Macs (Paris's tiles). Duration: 122 s on kerr-mini (first lot, 5 Dec 2026, run 20261205-212139).
 // Done when: the eight steps said.
 afterAll(stopServer);
 
@@ -19,9 +20,6 @@ const HASH = "scene=game:artemis";
 /** the view: over the 2nd arrondissement's blocks (rue Réaumur), 80 m up, looking north-east down at them */
 const FROM = { lat: 48.8668, lon: 2.3405, agl: 80 };
 const AIM = { lat: 48.8686, lon: 2.3437, agl: 0 };
-/** 6 km west: past the near meshes' reach (1.5 km) */
-const AWAY = { lat: 48.8668, lon: 2.258, agl: 120 };
-const AWAY_AIM = { lat: 48.8686, lon: 2.25, agl: 0 };
 const NX = 48,
   NY = 27;
 
@@ -37,6 +35,7 @@ type Row = {
   keyed: number[];
   props: number;
   error: string | null;
+  at: { lat: number; lon: number } | null;
 } | null;
 
 test.skipIf(!E2E)(
@@ -82,8 +81,8 @@ test.skipIf(!E2E)(
       await app.js("(__bh.freeze(false), true)");
     };
     const building = () => app.js<Row>("(__bh.touch(), __bh.gis.building())");
-    const tints = () => app.js<{ kept: number; drawn: number; stale: number }>("__bh.gis.state().buildingTints");
-    const waitTints = async (ok: (t: { kept: number; drawn: number }) => boolean, what: string, maxS = 40) => {
+    const tints = () => app.js<{ kept: number; drawn: number; stale: number; far: number }>("__bh.gis.state().buildingTints");
+    const waitTints = async (ok: (t: { kept: number; drawn: number; far: number }) => boolean, what: string, maxS = 40) => {
       let t = await tints();
       for (let k = 0; k < maxS * 2 && !ok(t); k++) {
         if (k % 6 === 5) console.log(`  … ${what}: ${JSON.stringify(t)} (${(k + 1) / 2} s)`);
@@ -262,13 +261,85 @@ test.skipIf(!E2E)(
 
       // ---------------------------------------------------------------- 6
       await app.step("6 · loin puis retour");
+      // (2nd lot: A seen from 3 km south-west through a 25° field — past the near meshes' reach, drawn by the far layer —: let go first,
+      // the far view shot untinted; its far pixels named back to A (the near/far link); selected again: its far record tinted alone)
+      await app.js("__bh.gis.selectBuilding(null)");
+      const atA = bA?.at ?? { lat: AIM.lat, lon: AIM.lon };
+      const dM = 3000 / Math.SQRT2;
+      const FARV = {
+        lat: atA.lat - dM / 111_132,
+        lon: atA.lon - dM / (111_320 * Math.cos((atA.lat * Math.PI) / 180)),
+        agl: 1500,
+      };
+      // (from 1 500 m up, 3 km away: looking down 27° — at 150 m, run 20261205-214219, the blocks before it hid it at a grazing angle)
+      check((await look(FARV, { ...atA, agl: 12 })) === null, "look() at A from 3 km");
+      await groundIn("the far view");
+      check((await look(FARV, { ...atA, agl: 12 })) === null, "the far view again");
+      const tFar0 = await tints();
+      check(tFar0.kept === 0, `nothing tinted before (${JSON.stringify(tFar0)})`);
+      await freezeShot(`${OUT}/03-loin-sans.png`);
+      await app.js("(__bh.freeze(true), true)");
+      const FX = 192,
+        FY = 108;
+      const fgrid = await app.js<((NonNullable<Cell> & { far: boolean }) | null)[]>(`__bh.gis.buildingGrid(${FX}, ${FY})`);
+      // (at 3 km A is a few pixels wide — run 20261205-214930: the 10-pixel grid fell on its neighbours 232 and 271 at the centre, never
+      // on it —: the view's centre read pixel by pixel, a window of 1/16 × 1/16)
+      const W = 1 / 32,
+        WX = Math.round(W * 2 * 1920),
+        WY = Math.round(W * 2 * 1080);
+      const wgrid = await app.js<((NonNullable<Cell> & { far: boolean }) | null)[]>(
+        `__bh.gis.buildingGrid(${WX}, ${WY}, [${0.5 - W}, ${0.5 - W}, ${0.5 + W}, ${0.5 + W}])`,
+      );
+      await app.js("(__bh.freeze(false), true)");
+      const farNamed = fgrid.filter((c): c is NonNullable<Cell> & { far: boolean } => !!c && c.far && free(c));
+      const ptsAfar = wgrid.filter((c): c is NonNullable<Cell> & { far: boolean } => !!c && c.far && same(c, A)),
+        ptsOfar = farNamed.filter((c) => !same(c, A));
+      console.log(`  far grid ${FX}×${FY}: ${farNamed.length} points on far buildings; centre ${WX}×${WY} pixels: ${ptsAfar.length} on A`);
+      if (ptsAfar.length < 2) {
+        // (diagnosis, A not found — runs 20261205-214442…215812 found it 0 times, 215953 144 —: A's cell among the named ones? its ranks there; what the screen's centre names)
+        const inA = farNamed.filter((c) => c.x === A.x && c.y === A.y);
+        const cells = new Set(farNamed.map((c) => `${c.x}/${c.y}`));
+        const near = fgrid.filter((c) => !!c && !c.far).length;
+        // (what the window's pixels are where no building is named: their kind, object, generation — a scene's own building?)
+        const kinds: Record<string, number> = {};
+        for (let j = 0; j < 9; j++)
+          for (let i = 0; i < 9; i++) {
+            const s = await app.js<{ kind: string; object: number; generation: number; id: number } | null>(
+              `__bh.renderer.surfaceAt(${0.5 - W + ((i + 0.5) / 9) * 2 * W}, ${0.5 - W + ((j + 0.5) / 9) * 2 * W})`,
+            );
+            const k = `${s?.kind}:${s ? (s.id >>> 20 >= 0xffe ? "far" : s.object > 0 ? "leaf" : "0") : "-"}`;
+            kinds[k] = (kinds[k] ?? 0) + 1;
+          }
+        const st = await app.js(
+          "JSON.stringify((({meshLeft,cutBuildings,keptReachM,buildings,bdtopoBuildings,quick}) => ({meshLeft,cutBuildings,keptReachM,buildings,bdtopoBuildings,quick}))(__bh.renderer?.earthScenery?.stats?.() ?? {}))",
+        );
+        console.log(`  far diag kinds at the centre: ${JSON.stringify(kinds)}; scene ${String(st).slice(0, 400)}`);
+        const mid = fgrid.slice(Math.floor(FY / 2) * FX + FX / 2 - 3, Math.floor(FY / 2) * FX + FX / 2 + 3);
+        console.log(
+          `  far diag: ${cells.size} cells named, A's cell ${A.x}/${A.y} ${inA.length} points (ranks ${[...new Set(inA.map((c) => c.rank))].slice(0, 12).join(",")}), A rank ${A.rank}; near-named ${near}; centre ${JSON.stringify(mid.map((c) => (c ? `${c.x}/${c.y}#${c.rank}${c.far ? "f" : "n"}` : null)))}`,
+        );
+      }
+      check(ptsAfar.length >= 2, `A seen in the far layer, named back to its cell and rank (${ptsAfar.length} points)`);
+      let farPick: { building: { x: number; y: number; rank: number; leafAt: number } | null } | null = null;
+      if (ptsAfar[0]) farPick = await app.js(`__bh.gis.buildingAt(${ptsAfar[0].fx}, ${ptsAfar[0].fy})`);
+      check(
+        !!farPick?.building && same(farPick.building, A) && farPick.building.leafAt === -1,
+        `buildingAt on its far pixel names A, from the far layer (${JSON.stringify(farPick?.building)})`,
+      );
       await app.js(`__bh.gis.selectBuilding(${JSON.stringify(pickA?.building ?? null)})`);
-      await waitRead();
-      check((await look(AWAY, AWAY_AIM)) === null, "look() 6 km away");
-      const tAway = await waitTints((t) => t.drawn === 0, "its cell evicted", 40);
-      check(tAway.kept === 1 && tAway.drawn === 0, `away: the tint kept, not drawn (its cell evicted: ${JSON.stringify(tAway)})`);
-      await app.settled(30_000);
-      await app.shot(`${OUT}/03-loin.png`);
+      const bFar = await waitRead();
+      check(bFar?.state === "ok" && bFar.cleabs === bA?.cleabs, `its card as near (${bFar?.state}, ${bFar?.cleabs})`);
+      const tAway = await waitTints((t) => t.far === 1, "its far record tinted", 20);
+      check(
+        tAway.kept === 1 && tAway.drawn === 0 && tAway.far === 1,
+        `away: its near cell evicted (not drawn near), its far record tinted (${JSON.stringify(tAway)})`,
+      );
+      await Bun.sleep(1500);
+      await freezeShot(`${OUT}/03-loin.png`);
+      const fA = await change(`${OUT}/03-loin-sans.png`, `${OUT}/03-loin.png`, ptsAfar),
+        fO = await change(`${OUT}/03-loin-sans.png`, `${OUT}/03-loin.png`, ptsOfar);
+      console.log(`  far colour change: A ${fA.toFixed(1)}, the other far buildings ${fO.toFixed(1)}`);
+      check(fA > 20 && fO < 5, `far: A alone tinted (A ${fA.toFixed(1)}, others ${fO.toFixed(1)})`);
       check((await look(FROM, AIM)) === null, "look() back");
       await groundIn("the near buildings again");
       const tBack = await waitTints((t) => t.drawn === 1, "its cell put again", 40);

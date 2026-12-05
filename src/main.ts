@@ -7625,7 +7625,7 @@ async function main() {
     buildings: buildingSel,
     buildingAt: (fx, fy) => renderer.buildingAt(fx, fy),
     buildingTints: () => renderer.buildingTintStats(),
-    buildingGrid: (nx, ny) => renderer.buildingGrid(nx, ny),
+    buildingGrid: (nx, ny, box) => renderer.buildingGrid(nx, ny, box),
   });
   // the GIS drape (gis/drape-*.ts, PLAN-GIS-VIEWER-AAA G2): the shown layers composed round the camera, laid on the ground of the
   // finished image by the renderer's pass — each frame, the camera's Earth-fixed place and axes; nothing while none is shown

@@ -223,7 +223,7 @@ import { ChartOverlay } from "./chartoverlay";
 import overlayWGSL from "./shaders/overlay.wgsl" with { type: "text" };
 import { cameraFrame, gpuTheta, homePosition, type CameraFrame } from "./camera";
 import { type FrameDesc, nextFrameDesc } from "./frame-desc";
-import { craftInstanceOf, decodeSurface, halfs, type SurfaceAt } from "./system/surface-id";
+import { craftInstanceOf, decodeSurface, farRecordOf, halfs, type SurfaceAt } from "./system/surface-id";
 import { PARAMS, PARAMS_FLOATS, PARAMS_SIZE, PARAMS_V4 } from "./gen/params-layout";
 import { frameNow } from "./frameclock";
 import { mouth, radius, setSceneTime } from "./wormhole";
@@ -12518,50 +12518,77 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
    * (G5 — a measure) The game's buildings on a grid of the view (nx × ny points at the cells' centres): each point's building (its J8
    * cell and rank) or null — the visibility target read once, not a read a point.
    */
-  async buildingGrid(nx: number, ny: number): Promise<({ fx: number; fy: number; x: number; y: number; rank: number } | null)[]> {
+  async buildingGrid(
+    nx: number,
+    ny: number,
+    box: readonly [number, number, number, number] = [0, 0, 1, 1],
+  ): Promise<({ fx: number; fy: number; x: number; y: number; rank: number; far: boolean } | null)[]> {
     const tex = this.terrainRaster?.distanceTexture();
+    const own = this.terrainRaster?.surfaceTextures() ?? null;
     if (!tex) return [];
-    const row = Math.ceil((tex.width * 16) / 256) * 256;
+    const row = Math.ceil((tex.width * 16) / 256) * 256,
+      irow = Math.ceil((tex.width * 4) / 256) * 256;
     const buf = this.device.createBuffer({ size: row * tex.height, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ });
+    const ibuf = own
+      ? this.device.createBuffer({ size: irow * tex.height, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ })
+      : null;
     const enc = this.device.createCommandEncoder();
     enc.copyTextureToBuffer({ texture: tex }, { buffer: buf, bytesPerRow: row }, [tex.width, tex.height]);
+    if (own && ibuf) enc.copyTextureToBuffer({ texture: own.identity }, { buffer: ibuf, bytesPerRow: irow }, [tex.width, tex.height]);
     this.device.queue.submit([enc.finish()]);
-    await buf.mapAsync(GPUMapMode.READ);
+    await Promise.all([buf.mapAsync(GPUMapMode.READ), ibuf?.mapAsync(GPUMapMode.READ)]);
     const f = new Float32Array(buf.getMappedRange().slice(0));
     buf.unmap();
     buf.destroy();
-    const out: ({ fx: number; fy: number; x: number; y: number; rank: number } | null)[] = [];
+    const ids = ibuf ? new Uint32Array(ibuf.getMappedRange().slice(0)) : null;
+    ibuf?.unmap();
+    ibuf?.destroy();
+    const out: ({ fx: number; fy: number; x: number; y: number; rank: number; far: boolean } | null)[] = [];
     for (let j = 0; j < ny; j++)
       for (let i = 0; i < nx; i++) {
-        const fx = (i + 0.5) / nx,
-          fy = (j + 0.5) / ny;
+        const fx = box[0] + ((i + 0.5) / nx) * (box[2] - box[0]),
+          fy = box[1] + ((j + 0.5) / ny) * (box[3] - box[1]);
         const px = Math.min(tex.width - 1, Math.floor(fx * tex.width)),
           py = Math.min(tex.height - 1, Math.floor(fy * tex.height));
         const o = (py * row) / 4 + px * 4;
-        const b = this.buildingOf(decodeSurface(f.subarray(o, o + 4), 0));
-        out.push(b ? { fx, fy, x: b.x, y: b.y, rank: b.rank } : null);
+        const id = ids ? ids[(py * irow) / 4 + px]! : 0;
+        const b = this.buildingOf({ ...decodeSurface(f.subarray(o, o + 4), 0), id });
+        out.push(b ? { fx, fy, x: b.x, y: b.y, rank: b.rank, far: b.leafAt < 0 } : null);
       }
     return out;
   }
   /** (G5) the game's building a surface names (surfaceAt's answer), as buildingAt's */
-  buildingOf(s: { kind: string; object: number }) {
-    const leaf = s.kind === "building" ? s.object : 0;
-    return leaf > 0 ? (this.nearMeshes?.buildingOfLeaf(leaf, this.earthScenery.geomOffset) ?? null) : null;
+  buildingOf(s: { kind: string; object: number; id?: number }) {
+    if (s.kind !== "building") return null;
+    // (G5, 2nd lot: a far building — its record in the identity word, surface-id.ts farRecordOf)
+    const far = s.id ? farRecordOf(s.id) : null;
+    if (far !== null) return this.buildingFar?.buildingOfRecord(far) ?? null;
+    return s.object > 0 ? (this.nearMeshes?.buildingOfLeaf(s.object, this.earthScenery.geomOffset) ?? null) : null;
   }
-  /** (G5) a building's tint set (null: taken off) — kept, drawn whenever its near cell is resident; whether it is drawn now */
+  /** (G5) a building's tint set (null: taken off) — kept, drawn whenever its near cell or its far cell is resident; whether it is
+   *  drawn now (near or far) */
   setBuildingTint(x: number, y: number, rank: number, tint: BuildingTint | null): boolean {
-    if (this.nearMeshes) return this.nearMeshes.setTint(x, y, rank, tint);
-    const key = cellKey(x, y);
-    const m = this.buildingTints.get(key) ?? new Map<number, BuildingTint>();
-    if (tint) m.set(rank, tint);
-    else m.delete(rank);
-    if (m.size) this.buildingTints.set(key, m);
-    else this.buildingTints.delete(key);
-    return false;
+    let near = false;
+    if (this.nearMeshes) near = this.nearMeshes.setTint(x, y, rank, tint);
+    else {
+      const key = cellKey(x, y);
+      const m = this.buildingTints.get(key) ?? new Map<number, BuildingTint>();
+      if (tint) m.set(rank, tint);
+      else m.delete(rank);
+      if (m.size) this.buildingTints.set(key, m);
+      else this.buildingTints.delete(key);
+    }
+    const far = this.buildingFar?.applyTint(x, y, rank) ?? false;
+    return near || far;
   }
-  /** (G5) the tints kept, drawn now, left for another generation */
+  /** (G5) the tints kept, drawn now near (their near cell resident), far (their far cell drawn), left for another generation */
   buildingTintStats() {
-    return this.nearMeshes?.tintStats() ?? { kept: [...this.buildingTints.values()].reduce((s, m) => s + m.size, 0), drawn: 0, stale: 0 };
+    const near = this.nearMeshes?.tintStats() ?? {
+      kept: [...this.buildingTints.values()].reduce((s, m) => s + m.size, 0),
+      drawn: 0,
+      stale: 0,
+    };
+    return { ...near, far: this.buildingFar?.tintsDrawn() ?? 0 };
   }
   async rasterColumn(
     xFrac = 0.5,
@@ -13247,6 +13274,8 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
       if (this.farBuildingsOn) {
         if (!this.buildingFar) {
           this.buildingFar = new BuildingFar(this.sceneryRaster, cellPool, this.farBudgetBytes);
+          // (G5, 2nd lot: the buildings' tints — the renderer's map, the near meshes' too)
+          this.buildingFar.tints = this.buildingTints;
           this.buildingFar.quadPx = this.farQuadPxWant;
           this.buildingFar.materials = this.farMaterialsWant;
           // (the ground as drawn — the records without their own: Overture's, OSM's)

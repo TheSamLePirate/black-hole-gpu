@@ -27,8 +27,12 @@ export function gisApi(
     /** (G5) the game's building selected, the one at a place of the view, the tints kept and drawn */
     buildings?: BuildingSelection;
     buildingAt?: (fx: number, fy: number) => Promise<{ kind: string; leaf: number; building: BuildingPick | null } | null>;
-    buildingTints?: () => { kept: number; drawn: number; stale: number };
-    buildingGrid?: (nx: number, ny: number) => Promise<({ fx: number; fy: number; x: number; y: number; rank: number } | null)[]>;
+    buildingTints?: () => { kept: number; drawn: number; stale: number; far: number };
+    buildingGrid?: (
+      nx: number,
+      ny: number,
+      box?: readonly [number, number, number, number],
+    ) => Promise<({ fx: number; fy: number; x: number; y: number; rank: number; far: boolean } | null)[]>;
   },
 ) {
   const buildingRow = () => {
@@ -45,6 +49,7 @@ export function gisApi(
       stale: c?.stale ?? null,
       key: c?.key ?? null,
       keyed: c?.keyed ?? [],
+      at: c?.at ?? null,
       cellGeneration: c?.cellGeneration ?? null,
       tileGeneration: c?.tileGeneration ?? null,
       props: c ? Object.keys(c.props).length : 0,
@@ -142,7 +147,8 @@ export function gisApi(
      *  rank (null: not a near mesh cell's building) */
     buildingAt: (fx: number, fy: number) => o.buildingAt?.(fx, fy) ?? Promise.resolve(null),
     /** (G5 — a measure) the game's buildings on a grid of nx × ny points of the view (row by row): each one's cell and rank, or null */
-    buildingGrid: (nx = 32, ny = 18) => o.buildingGrid?.(nx, ny) ?? Promise.resolve([]),
+    buildingGrid: (nx = 32, ny = 18, box?: readonly [number, number, number, number]) =>
+      o.buildingGrid?.(nx, ny, box) ?? Promise.resolve([]),
     /** (G5) a game building selected (as a click on it: tinted, its card read from its source — the card's state once read), or let go */
     async selectBuilding(pick: BuildingPick | null) {
       await o.buildings?.select(pick);

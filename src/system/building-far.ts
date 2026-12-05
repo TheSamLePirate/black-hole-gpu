@@ -11,6 +11,7 @@ import type { CellPool, CellPrepared, CellWant } from "./cell-pool";
 import { type Region, regionOf } from "./roofs";
 import { sceneryFrame } from "./scenery-data";
 import type { SceneryRaster } from "./scenery-raster";
+import type { BuildingTint } from "./near-meshes";
 
 /** the layer's reach round the eye [m] (the pixel's limit: ~15 km for a 10 m building, ~30 km for 20 m — §0; the first lot's) */
 export const FAR_REACH_M = 20000;
@@ -34,6 +35,18 @@ interface Resident {
   plane?: [number, number, number];
   /** its buildings left out under imported objects (building-masks.ts) */
   masked?: number;
+  /** (G5, 2nd lot) its J8 cell's generation and source: a record named back to its building, a tint of another generation not drawn */
+  generation?: number;
+  source?: number;
+}
+
+/** (PLAN-GIS-VIEWER-AAA G5, 2nd lot) a building's tint as the far record's last word reads it (scenery-raster.ts farMat): bit 31, its roof's
+ *  colour (else its walls') in 3-3-2 bits — linear rgb 0…1; 0 none */
+export function farTintWord(tint: BuildingTint | null | undefined): number {
+  const c = tint?.roof ?? tint?.wall;
+  if (!c) return 0;
+  const q = (v: number, n: number) => Math.min(n, Math.max(0, Math.round(v * n)));
+  return (0x80000000 | (q(c[0], 7) << 5) | (q(c[1], 7) << 2) | q(c[2], 3)) >>> 0;
 }
 /** the regions in the order trace.wgsl's farRoofAlbedo / farWallAlbedo read them (roofs.ts Region: their roofs' default, their colours) */
 export const FAR_REGIONS: readonly Region[] = [
@@ -236,7 +249,16 @@ export class BuildingFar {
       this.cells().forget(c.x, c.y);
       return;
     }
-    const r: Resident = { x: c.x, y: c.y, slot, blocks, records: h.count, at: performance.now() };
+    const r: Resident = {
+      x: c.x,
+      y: c.y,
+      slot,
+      blocks,
+      records: h.count,
+      at: performance.now(),
+      generation: h.generation,
+      source: h.source,
+    };
     this.writeFrame(r, r.at);
     // (the buildings under an imported object — building-masks.ts: their box's centre in a mask —: their walls, roof and sides 0,
     // nothing drawn of them)
@@ -252,6 +274,14 @@ export class BuildingFar {
       words = words.slice();
       for (let i = 0; i < h.count; i++) if (masked[i]) words.fill(0, i * RECORD_WORDS + 3, i * RECORD_WORDS + 6);
       r.masked = masked.reduce((s, v) => s + v, 0);
+    }
+    // (G5, 2nd lot: its tinted buildings — a selection, a join — their last word set: the tint outlives the cell's eviction)
+    const tinted = this.tints.get(key);
+    if (tinted?.size) {
+      if (!masked) words = words.slice();
+      for (const [rank, t] of tinted)
+        if (rank < h.count && (t.generation === undefined || t.generation === h.generation))
+          words[rank * RECORD_WORDS + 11] = farTintWord(t);
     }
     this.raster.farUpload(blocks, words, slot);
     this.residents.set(key, r);
@@ -285,6 +315,41 @@ export class BuildingFar {
     const se = (at(D, 0) - at(-D, 0)) / (2 * D),
       sn = (at(0, D) - at(0, -D)) / (2 * D);
     return [h0, se, sn];
+  }
+
+  /** (G5, 2nd lot) the tints by cell key, then rank — the renderer's own map, shared with the near meshes (near-meshes.ts setTint) */
+  tints: Map<string, Map<number, BuildingTint>> = new Map();
+  /** (G5) a building's tint as the map holds it now written into its record (its cell resident); whether it is drawn now */
+  applyTint(x: number, y: number, rank: number): boolean {
+    const key = cellKey(x, y);
+    const r = this.residents.get(key);
+    if (!r || rank >= r.records || !r.blocks.length) return false;
+    const t = this.tints.get(key)?.get(rank);
+    const ok = !!t && (t.generation === undefined || t.generation === r.generation);
+    const k = r.blocks[Math.floor(rank / 256)]! * 256 + (rank % 256);
+    this.raster.farWord(k, 11, ok ? farTintWord(t) : 0);
+    return ok && r.slot >= 0 && !this.hidden.has(key);
+  }
+  /** (G5) the tints drawn here now (their cell resident and not left to the near meshes, of their generation) */
+  tintsDrawn(): number {
+    let n = 0;
+    for (const [key, m] of this.tints) {
+      const r = this.residents.get(key);
+      if (!r || r.slot < 0 || this.hidden.has(key)) continue;
+      for (const [rank, t] of m) if (rank < r.records && (t.generation === undefined || t.generation === r.generation)) n++;
+    }
+    return n;
+  }
+  /** (G5, 2nd lot) the building a far pixel's record names (surface-id.ts farRecordOf): its cell, its rank, its generation, source */
+  buildingOfRecord(k: number): { x: number; y: number; rank: number; generation: number; source: number; leafAt: number } | null {
+    const b = Math.floor(k / 256);
+    for (const r of this.residents.values()) {
+      const i = r.blocks.indexOf(b);
+      if (i < 0) continue;
+      const rank = i * 256 + (k % 256);
+      return rank < r.records ? { x: r.x, y: r.y, rank, generation: r.generation ?? 0, source: r.source ?? 0, leafAt: -1 } : null;
+    }
+    return null;
   }
 
   /** the masks under imported objects changed (building-masks.ts): the resident cells they touch let go — asked again, put with the

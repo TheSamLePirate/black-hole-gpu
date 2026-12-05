@@ -16330,7 +16330,14 @@ fn atFarMat(a: RasterAttr) -> u32 { if (a.vis) { return terrainRasterFarMat(a.px
 fn farWarm(m: u32) -> bool { let r = (m >> 20u) & 7u; return r == 3u || r == 5u; }
 // A far building's roof's albedo from its material — roofs.ts roofColour, the same colours as the near scene's records (its region's
 // material where the registry gives none: Paris zinc, the west's and the Alps' slate, tiles elsewhere)
+// (PLAN-GIS-VIEWER-AAA G5, 2nd lot) a far building tinted (a selection, a join — scenery-raster.ts farMat: its materials 15): its colour
+// in the seed's 3-3-2 bits, linear
+fn farTint(m: u32) -> vec3f {
+  let c = (m >> 12u) & 255u;
+  return vec3f(f32((c >> 5u) & 7u) / 7.0, f32((c >> 2u) & 7u) / 7.0, f32(c & 3u) / 3.0);
+}
 fn farRoofAlbedo(m: u32) -> vec3f {
+  if ((m & 15u) == 15u) { return farTint(m); }
   var mat = m & 15u;
   let r = (m >> 20u) & 7u;
   if (mat == 0u) { mat = select(select(1u, 2u, r == 1u || r == 4u), 3u, r == 0u); }
@@ -16349,6 +16356,7 @@ fn farRoofAlbedo(m: u32) -> vec3f {
 }
 // … its walls' — roofs.ts wallColour (render, white to cream, the south's ochres, where the registry gives none)
 fn farWallAlbedo(m: u32) -> vec3f {
+  if (((m >> 4u) & 15u) == 15u) { return farTint(m); }
   let mat = (m >> 4u) & 15u;
   let s = f32((m >> 12u) & 255u) / 255.0;
   switch mat {

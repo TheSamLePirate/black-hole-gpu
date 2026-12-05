@@ -31,7 +31,24 @@ const GENERATION_MASK = (1 << SURFACE_GENERATION_BITS) - 1;
 /** The contract's word: an object (its low 20 bits) of a generation (its low 12 bits); 0 when there is no object. */
 export function packSurfaceId(object: number, generation: number): number {
   if (object <= 0) return 0;
-  return ((object & OBJECT_MASK) | ((generation & GENERATION_MASK) << SURFACE_OBJECT_BITS)) >>> 0;
+  return ((object & OBJECT_MASK) | (surfaceGeneration(generation) << SURFACE_OBJECT_BITS)) >>> 0;
+}
+/**
+ * (PLAN-GIS-VIEWER-AAA G5, 2nd lot) The far buildings' word: their record in the far pool (k, up to 2²¹ − 2 — building-far.ts, 72 MiB of
+ * 48-byte records) + 1, its low 20 bits the object, its high bit in the generation — the two generations FAR_GENERATION and
+ * FAR_GENERATION + 1 kept for them: every other generation (the scenery's, the craft's) wraps below them (surfaceGeneration).
+ */
+export const FAR_GENERATION = 0xffe;
+export const surfaceGeneration = (g: number) => (((Math.round(g) % FAR_GENERATION) + FAR_GENERATION) % FAR_GENERATION) >>> 0;
+export function farSurfaceId(record: number): number {
+  const v = record + 1;
+  return ((v & OBJECT_MASK) | ((FAR_GENERATION + (v >>> SURFACE_OBJECT_BITS)) << SURFACE_OBJECT_BITS)) >>> 0;
+}
+/** the far pool's record a word names, or null (another object, or nothing) */
+export function farRecordOf(id: number): number | null {
+  const g = (id >>> SURFACE_OBJECT_BITS) & GENERATION_MASK;
+  if (g < FAR_GENERATION) return null;
+  return (((g - FAR_GENERATION) << SURFACE_OBJECT_BITS) | (id & OBJECT_MASK)) - 1;
 }
 export function unpackSurfaceId(id: number): { object: number; generation: number } {
   return { object: id & OBJECT_MASK, generation: (id >>> SURFACE_OBJECT_BITS) & GENERATION_MASK };
@@ -46,6 +63,7 @@ export function craftSurfaceId(instance: number, generation: number): number {
 /** the craft's instance a word names, or null (another object, or nothing) */
 export function craftInstanceOf(id: number): number | null {
   const object = id & OBJECT_MASK;
+  if (farRecordOf(id) !== null) return null;
   return id !== 0 && object > OBJECT_MASK - CRAFT_OBJECTS ? OBJECT_MASK - object : null;
 }
 
