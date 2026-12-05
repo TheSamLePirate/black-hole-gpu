@@ -465,3 +465,49 @@ describe("a model file added alone (the service, then the craft's pass)", () => 
     expect(reads).toBe(1);
   });
 });
+
+describe("a model's remote files kept with the project (G4-3D: offline after a restart)", () => {
+  test("read from the server and kept; refused or offline, the kept bytes; dropped with their source", async () => {
+    const { GisService } = await import("../src/gis/service");
+    const { memoryStore } = await import("../src/gis/store");
+    const store = memoryStore();
+    const g = new GisService(store, {
+      why: () => null,
+      goto: () => null,
+      view: () => ({ fovV: 60, aspect: 16 / 9 }),
+      ground: () => 0,
+      aim: async () => ({ lat: 45.9, lon: 6.87 }),
+    });
+    const id = await g.addFile("box.glb", glbBox(4, 3, 2, [0, 0, 0]));
+    const url = "https://models.example.test/tour/box.glb";
+    const body = glbBox(1, 2, 3, [0, 0, 0]);
+    const real = globalThis.fetch;
+    let online = true;
+    let asked = 0;
+    globalThis.fetch = (async (u: string | URL | Request) => {
+      asked++;
+      if (!online) throw new TypeError("Failed to fetch");
+      expect(String(u)).toBe(url);
+      return new Response(body.slice());
+    }) as typeof fetch;
+    try {
+      const a = await g.resourceBytes(url, id);
+      expect(a && Array.from(a)).toEqual(Array.from(body));
+      expect(await store.loadDoc(`${id}#r:${url}`)).toBeInstanceOf(ArrayBuffer);
+      // (offline: the network tried, the kept bytes)
+      online = false;
+      const b = await g.resourceBytes(url, id);
+      expect(b && Array.from(b)).toEqual(Array.from(body));
+      expect(g.resourcesKept).toBe(1);
+      expect(asked).toBe(2);
+      // (negative witness: a file never read is not made up offline)
+      expect(await g.resourceBytes("https://models.example.test/other.glb", id)).toBeNull();
+      // (the source removed: its kept files with it)
+      g.remove(id);
+      await new Promise((r) => setTimeout(r, 0));
+      expect(await store.loadDoc(`${id}#r:${url}`)).toBeNull();
+    } finally {
+      globalThis.fetch = real;
+    }
+  });
+});

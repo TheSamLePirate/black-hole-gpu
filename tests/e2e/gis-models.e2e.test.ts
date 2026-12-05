@@ -17,11 +17,16 @@ import { readPng } from "./lib/png";
 // distance a few metres before its wall); the colours counted against the same view with the objects hidden (the meadows' own
 // greens and yellows taken off); `look()` aiming at the view's centre; the cube at the view's centre; the objects back after a
 // reload (the archive kept in IndexedDB). The frames' GPU time with the objects shown then hidden (a glance, not a measure).
+// Then the rest of G4-3D's criterion: a KML by URL (a server of the test's own, CORS) whose models are files beside it — the
+// box with its roof picture, the box whose picture the server lacks (404), an orange GLB cube —: each read from the server, the
+// missing picture said on the source (the served one not: negative witness), the roof and the cube drawn; then the page and its
+// Service Worker cut from the network and reloaded: the three drawn from the files kept with the project, nothing asked of the
+// server, one picture layer (the missing one takes none).
 // Steps: 1 boot · 2 the KMZ and the view · 3 the buildings (faces, north, height, roof, foot) · 4 the extruded polygon ·
-// 5 the cube alone · 6 the cost glance · 7 the reload.
+// 5 the cube alone · 6 the cost glance · 7 the reload · 8 by URL (remote models, missing picture, GLB) · 9 offline restart.
 // Shots in remote-results/gis-models/. Each failed check is collected (the test goes on) and said at the end.
-// Duration: 72 s on kerr-mini (5 Dec 2026, first run).
-// Done when: the objects drawn again after the reload.
+// Duration: 112 s on kerr-mini (5 Dec 2026, run 20261205-202211).
+// Done when: the remote objects drawn offline from their kept files.
 afterAll(stopServer);
 
 const OUT = "remote-results/gis-models";
@@ -114,8 +119,8 @@ ${model("Bâtiment cap 90", B2, 90)}
   .join(" ")}</coordinates></LinearRing></outerBoundaryIs></Polygon></Placemark>
 </Document></kml>`;
 
-/** a glTF cube (12 m, cyan), its buffer inline */
-function gltfCube(): string {
+/** a glTF cube (12 m, cyan unless said), its buffer inline */
+function gltfCube(rgb: [number, number, number] = [0, 0.9, 1]): string {
   const s = 6;
   const P: number[] = [];
   for (const z of [-s, s]) for (const y of [0, 2 * s]) for (const x of [-s, s]) P.push(x, y, z);
@@ -131,7 +136,7 @@ function gltfCube(): string {
     scenes: [{ nodes: [0] }],
     nodes: [{ mesh: 0 }],
     meshes: [{ primitives: [{ attributes: { POSITION: 0 }, indices: 1, material: 0 }] }],
-    materials: [{ pbrMetallicRoughness: { baseColorFactor: [0, 0.9, 1, 1] }, doubleSided: true }],
+    materials: [{ pbrMetallicRoughness: { baseColorFactor: [...rgb, 1] }, doubleSided: true }],
     accessors: [
       { bufferView: 0, componentType: 5126, count: 8, type: "VEC3", min: [-s, 0, -s], max: [s, 2 * s, s] },
       { bufferView: 1, componentType: 5123, count: idx.length, type: "SCALAR" },
@@ -143,6 +148,39 @@ function gltfCube(): string {
     buffers: [{ byteLength: bin.length, uri: `data:application/octet-stream;base64,${Buffer.from(bin).toString("base64")}` }],
   });
 }
+
+/** a glTF (its one buffer inline) as a GLB: the JSON chunk, the buffer's bytes in the BIN chunk */
+function glbOf(gltf: string): Uint8Array {
+  const j = JSON.parse(gltf);
+  const bin = new Uint8Array(Buffer.from(String(j.buffers[0].uri).split(",")[1]!, "base64"));
+  delete j.buffers[0].uri;
+  const pad = (n: number) => (n + 3) & ~3;
+  const js = new TextEncoder().encode(JSON.stringify(j));
+  const jl = pad(js.length),
+    bl = pad(bin.length);
+  const out = new Uint8Array(12 + 8 + jl + 8 + bl);
+  const v = new DataView(out.buffer);
+  v.setUint32(0, 0x46546c67, true);
+  v.setUint32(4, 2, true);
+  v.setUint32(8, out.length, true);
+  v.setUint32(12, jl, true);
+  v.setUint32(16, 0x4e4f534a, true);
+  out.fill(0x20, 20, 20 + jl);
+  out.set(js, 20);
+  v.setUint32(20 + jl, bl, true);
+  v.setUint32(24 + jl, 0x004e4942, true);
+  out.set(bin, 28 + jl);
+  return out;
+}
+
+/** The remote site (step 8): a KML by URL whose models are files beside it on the server — the box with its roof picture, the
+ *  box whose roof picture the server does not have (404), an orange GLB cube at the aim. */
+const remoteKml = () => `<?xml version="1.0" encoding="UTF-8"?>
+<kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>Témoin 3D distant</name>
+${model("Bâtiment distant", B1, 0)}
+${model("Bâtiment sans image", B2, 90).replace("models/bat.dae", "models/sans-image.dae")}
+${model("Cube GLB", AIM, 0).replace("models/bat.dae", "models/cube.glb")}
+</Document></kml>`;
 
 /** a pixel's hue [°], saturation, value */
 const hsv = (r: number, g: number, b: number) => {
@@ -201,7 +239,38 @@ test.skipIf(!E2E)(
         ),
       },
     ]);
-    const app = await App.boot({ width: 1440, height: 900, hash: HASH, tiles: true });
+    // (the remote site, step 8: the KML and its models' files beside it, CORS; the roof's picture of the second box absent)
+    const roofPng = encodePng(
+      64,
+      64,
+      Uint8Array.from({ length: 64 * 64 * 4 }, (_, i) => {
+        const y = Math.floor(i / 256),
+          k = i % 4;
+        return k === 3 ? 255 : y < 32 ? [0, 255, 255][k]! : [255, 0, 255][k]!;
+      }),
+    );
+    const files = new Map<string, [Uint8Array | string, string]>([
+      ["doc.kml", [remoteKml(), "application/vnd.google-earth.kml+xml"]],
+      ["models/bat.dae", [daeBox(), "model/vnd.collada+xml"]],
+      ["models/sans-image.dae", [daeBox().replace("roof.png", "absent.png"), "model/vnd.collada+xml"]],
+      ["images/roof.png", [roofPng, "image/png"]],
+      ["models/cube.glb", [glbOf(gltfCube([1, 0.45, 0])), "model/gltf-binary"]],
+    ]);
+    const served = new Map<string, number>();
+    const site = Bun.serve({
+      port: 0,
+      fetch(req) {
+        const p = new URL(req.url).pathname.replace(/^\/site\//, "");
+        served.set(p, (served.get(p) ?? 0) + 1);
+        const f = files.get(p);
+        const cors = { "access-control-allow-origin": "*" };
+        return f
+          ? new Response(f[0] as BodyInit, { headers: { ...cors, "content-type": f[1] } })
+          : new Response("not found", { status: 404, headers: cors });
+      },
+    });
+    let remoteId = "";
+    const app = await App.boot({ width: 1440, height: 900, hash: HASH, tiles: true, sw: true });
     app.steps([
       "1 · démarrage",
       "2 · le KMZ et la vue",
@@ -210,6 +279,8 @@ test.skipIf(!E2E)(
       "5 · le cube seul",
       "6 · coup d'œil au coût",
       "7 · rechargement",
+      "8 · par URL : modèles distants, image absente, GLB",
+      "9 · redémarrage hors ligne",
     ]);
     // (a place on screen [CSS px] from the drawn view: the camera's place and axes as the drape gets them; h over the ellipsoid)
     const projector = `(() => { window.__gisToScreen = (lat, lon, h) => {
@@ -313,11 +384,11 @@ test.skipIf(!E2E)(
     };
     const models = () => app.js<Models | null>("(__bh.touch(), __bh.gis.state().models)");
     /** the objects made and drawn (`n` at least), 20 s at most, counted */
-    const drawnIn = async (n: number) => {
+    const drawnIn = async (n: number, of = "") => {
       let m: Models | null = null;
       for (let k = 0; k < 40; k++) {
         m = await models();
-        if (m && m.drawn >= n) break;
+        if (m && m.drawn >= n && (!of || m.placed.filter((p) => p.id.startsWith(`${of}/`)).length >= n)) break;
         if (k % 4 === 3) console.log(`  … objects ${m?.made ?? 0} made, ${m?.drawn ?? 0} drawn of ${n} (${(k + 1) / 2} s)`);
         await Bun.sleep(500);
       }
@@ -705,9 +776,107 @@ test.skipIf(!E2E)(
       await Bun.sleep(1200);
       await app.shot(`${OUT}/06-apres-rechargement.png`);
       await app.stepDone(`${m7?.drawn ?? 0} objets redessinés`, !!m7 && m7.drawn >= 4);
+
+      // ---------------------------------------------------------------- 8
+      await app.step("8 · par URL : modèles distants, image absente, GLB");
+      // (the KMZ and the cube taken away: the remote site's three objects alone on the same places)
+      await app.js(`(__bh.gis.remove(${JSON.stringify(kz.id)}), __bh.gis.remove(${JSON.stringify(cube.id)}), true)`);
+      await app.js("(__bh.freeze(false), true)");
+      const base = `http://localhost:${site.port}/site/`;
+      const rm = await app.js<{ id: string; kind: string; state: string; error: string | null; notes: string[] }>(
+        `__bh.gis.add(${JSON.stringify(`${base}doc.kml`)})`,
+      );
+      remoteId = rm.id;
+      console.log(`  addUrl(kml) → ${JSON.stringify(rm)}`);
+      check(rm.kind === "kml" && rm.state === "ready", `the remote KML ready (${rm.kind} ${rm.state} ${rm.error ?? ""})`);
+      const m8 = await drawnIn(3, rm.id);
+      const notes8 = await app.js<string[]>(`__bh.gis.state().sources.find((s) => s.id === ${JSON.stringify(rm.id)})?.notes ?? []`);
+      console.log(
+        `  objects ${JSON.stringify(m8 && { ...m8, placed: m8.placed.length, masked: undefined })}; notes ${JSON.stringify(notes8)}`,
+      );
+      console.log(`  served: ${JSON.stringify(Object.fromEntries(served))}`);
+      check(!!m8 && m8.drawn >= 3 && m8.failed === 0, `the three remote objects drawn (${m8?.drawn}, ${m8?.failed} failed)`);
+      check(
+        ["doc.kml", "models/bat.dae", "images/roof.png", "models/sans-image.dae", "models/cube.glb"].every(
+          (p) => (served.get(p) ?? 0) >= 1,
+        ),
+        "the KML, both COLLADA, the roof's picture and the GLB read from the server",
+      );
+      check(
+        notes8.some((n) => /picture .*absent\.png missing/.test(n)),
+        `the missing picture said on the source (${notes8.filter((n) => /models/.test(n)).join(" | ")})`,
+      );
+      check(!notes8.some((n) => /roof\.png missing/.test(n)), "the served picture not said missing (negative witness)");
+      await app.js("(__bh.freeze(true), true)");
+      await Bun.sleep(1200);
+      const s8 = `${OUT}/08-distant-en-ligne.png`;
+      await app.shot(s8);
+      const at8 = m8?.placed.find((p) => Math.abs(p.lat - B1.lat) < 1e-6 && Math.abs(p.lon - B1.lon) < 1e-6) ?? null;
+      const box8 = at8 ? await boxOf(at8, 0) : null;
+      const roof8 = { c: await count(s8, box8, CYAN), m: await count(s8, box8, MAGENTA) };
+      const aim8 = m8?.placed.find((p) => Math.abs(p.lat - AIM.lat) < 1e-6 && Math.abs(p.lon - AIM.lon) < 1e-6) ?? null;
+      const ca8 = aim8 ? await toScreen(aim8.lat, aim8.lon, aim8.h + 6) : null;
+      const cubeR = ca8 ? { x0: ca8.x - 60, y0: ca8.y - 60, x1: ca8.x + 60, y1: ca8.y + 60 } : null;
+      const or8 = await count(s8, cubeR, ORANGE);
+      console.log(`  roof cyan ${roof8.c.n} px, magenta ${roof8.m.n} px; GLB cube orange ${or8.n} px`);
+      check(roof8.c.n > 20 && roof8.m.n > 20, `the remote roof's picture drawn (cyan ${roof8.c.n}, magenta ${roof8.m.n} px)`);
+      check(or8.n > 20, `the GLB cube drawn at the aim (${or8.n} orange px)`);
+      if (box8) await crop(s8, `${OUT}/08b-toit-distant-x3.png`, box8, 3);
+      await app.stepDone(
+        `${m8?.drawn ?? 0} objets, toit ${roof8.c.n}/${roof8.m.n} px, cube ${or8.n} px`,
+        !!m8 && m8.drawn >= 3 && roof8.c.n > 20 && or8.n > 20,
+      );
+
+      // ---------------------------------------------------------------- 9
+      await app.step("9 · redémarrage hors ligne");
+      // (the page and its Service Worker cut from the network — the site's server unreachable as any other —, then reloaded:
+      // the KML from the project's store, its models and picture from the bytes kept beside it)
+      await app.js("(__bh.freeze(false), __bh.gis.flush())");
+      const askedBefore = [...served.values()].reduce((a, b) => a + b, 0);
+      await app.offline(true);
+      await app.load(HASH);
+      await app.offline(true);
+      await app.waitOptional(`__bh.gis.state().sources.length >= 1`, 15_000);
+      await app.js(`(() => { Object.assign(__bh.settings, { ship: false, earthPipeline: "raster", dof: false, motionBlur: 0 });
+        __bh.game.setDate("2026-07-10T10:00:00Z"); __bh.touch(); return 1; })()`);
+      await app.js(projector);
+      const st9 = await app.js<{ state: string; notes: string[] } | undefined>(
+        `__bh.gis.state().sources.find((s) => s.id === ${JSON.stringify(rm.id)})`,
+      );
+      check(st9?.state === "ready", `the remote KML back offline (${st9?.state})`);
+      check((await look(CAM, AIM)) === null, "look() offline");
+      // (offline the far relief and pictures do not all come: a while for the near ground, not its tiles' end)
+      await app.settled(60_000).catch(() => console.log("  (not settled in 60 s offline)"));
+      const m9 = await drawnIn(3, rm.id);
+      const askedAfter = [...served.values()].reduce((a, b) => a + b, 0);
+      console.log(
+        `  offline: ${JSON.stringify(m9 && { made: m9.made, failed: m9.failed, drawn: m9.drawn, pictures: m9.pictures, resourcesKept: (m9 as Models & { resourcesKept?: number }).resourcesKept })}; server asked ${askedAfter - askedBefore} more`,
+      );
+      const kept = (m9 as (Models & { resourcesKept?: number }) | null)?.resourcesKept ?? 0;
+      check(!!m9 && m9.drawn >= 3 && m9.failed === 0, `the three objects drawn offline (${m9?.drawn}, ${m9?.failed} failed)`);
+      check(kept >= 4, `the two COLLADA, the GLB and the roof's picture read from the kept bytes (${kept})`);
+      check(askedAfter === askedBefore, `nothing reached the server offline (${askedAfter - askedBefore})`);
+      check(m9?.pictures.used === 1, `one picture layer (the roof's; the missing one none) (${m9?.pictures.used})`);
+      await app.js("(__bh.freeze(true), true)");
+      await Bun.sleep(1200);
+      const s9 = `${OUT}/09-distant-hors-ligne.png`;
+      await app.shot(s9);
+      const at9 = m9?.placed.find((p) => Math.abs(p.lat - B1.lat) < 1e-6 && Math.abs(p.lon - B1.lon) < 1e-6) ?? null;
+      const box9 = at9 ? await boxOf(at9, 0) : null;
+      const roof9 = { c: await count(s9, box9, CYAN), m: await count(s9, box9, MAGENTA) };
+      console.log(`  offline roof cyan ${roof9.c.n} px, magenta ${roof9.m.n} px`);
+      check(roof9.c.n > 20 && roof9.m.n > 20, `the roof's picture drawn offline (cyan ${roof9.c.n}, magenta ${roof9.m.n} px)`);
+      if (box9) await crop(s9, `${OUT}/09b-toit-hors-ligne-x3.png`, box9, 3);
+      await app.offline(false);
+      await app.stepDone(
+        `${m9?.drawn ?? 0} objets hors ligne, ${kept} fichiers gardés, toit ${roof9.c.n}/${roof9.m.n} px`,
+        !!m9 && m9.drawn >= 3 && kept >= 4,
+      );
       check(app.cdp.errors.length === 0, `no page error (${JSON.stringify(app.cdp.errors).slice(0, 300)})`);
     } finally {
       void kzId;
+      void remoteId;
+      site.stop(true);
       console.log(`  ${((Date.now() - t0) / 1000).toFixed(0)} s`);
       app.close();
     }

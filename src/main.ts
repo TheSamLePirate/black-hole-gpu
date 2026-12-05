@@ -7590,6 +7590,8 @@ async function main() {
       masked: renderer.maskedBuildings(),
       overgroundRemasked: renderer.overgroundRemasked,
       overgroundCutWrites: renderer.earthTiles.overgroundCutWrites,
+      // (a model's or picture's remote file read from the project's store for want of its server — offline after a restart)
+      resourcesKept: gis.resourcesKept,
     }),
     camera: () => gisCamera(camera.viewController()),
   });

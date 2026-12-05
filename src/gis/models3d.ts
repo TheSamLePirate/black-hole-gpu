@@ -109,16 +109,11 @@ export function enuAxes(lat: number, lon: number): [Vec3, Vec3, Vec3] {
   ];
 }
 
-/** A picture as a bitmap (its bytes, or fetched), null when it cannot be read. */
-async function bitmapOf(bytes: Uint8Array | null, url: string | null): Promise<ImageBitmap | null> {
-  if (typeof createImageBitmap !== "function") return null;
+/** A picture as a bitmap (its bytes), null when it cannot be read. */
+async function bitmapOf(bytes: Uint8Array | null): Promise<ImageBitmap | null> {
+  if (typeof createImageBitmap !== "function" || !bytes) return null;
   try {
-    const blob = bytes
-      ? new Blob([bytes as BlobPart])
-      : url
-        ? await (await fetch(url, { mode: "cors", credentials: "omit" })).blob()
-        : null;
-    return blob ? await createImageBitmap(blob) : null;
+    return await createImageBitmap(new Blob([bytes as BlobPart]));
   } catch {
     return null;
   }
@@ -149,15 +144,10 @@ async function tinted(b: ImageBitmap, c: readonly number[]): Promise<ImageBitmap
 }
 
 /** A picture's mean colour (linear), or null when it cannot be read here. */
-async function meanColour(bytes: Uint8Array | null, url: string | null): Promise<number[] | null> {
-  if (typeof createImageBitmap !== "function" || typeof OffscreenCanvas !== "function") return null;
+async function meanColour(bytes: Uint8Array | null): Promise<number[] | null> {
+  if (typeof createImageBitmap !== "function" || typeof OffscreenCanvas !== "function" || !bytes) return null;
   try {
-    const blob = bytes
-      ? new Blob([bytes as BlobPart])
-      : url
-        ? await (await fetch(url, { mode: "cors", credentials: "omit" })).blob()
-        : null;
-    if (!blob) return null;
+    const blob = new Blob([bytes as BlobPart]);
     const bmp = await createImageBitmap(blob, { resizeWidth: 8, resizeHeight: 8, resizeQuality: "medium" });
     const c = new OffscreenCanvas(8, 8);
     const ctx = c.getContext("2d")!;
@@ -196,11 +186,10 @@ export class GisModels {
   /** Reads a model's mesh: its bytes, its format by its content (GLB, glTF's JSON, COLLADA's XML). */
   private async readModel(f: GisFeature, m: FeatureModel): Promise<GisMesh> {
     const sourceId = f.layerId.slice(0, f.layerId.indexOf("/"));
-    const url = this.g.resourceUrl(m.href, sourceId);
-    if (!url) throw new Error("its file is not reachable");
-    const res = await fetch(url, { mode: "cors", credentials: "omit" });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const bytes = new Uint8Array(await res.arrayBuffer());
+    if (!this.g.resourceUrl(m.href, sourceId)) throw new Error("its file is not reachable");
+    // (from its server — kept with the project —, offline the kept bytes: G4-3D, service.ts resourceBytes)
+    const bytes = await this.g.resourceBytes(m.href, sourceId);
+    if (!bytes) throw new Error("its file could not be read (offline and not kept, or refused)");
     if (bytes.length > 64 * 2 ** 20) throw new Error("over 64 MB");
     // (a relative path in the model: beside it, in its KMZ or on its server)
     const resolve = (p: string) => this.g.resolveBeside(m.href, p);
@@ -214,7 +203,18 @@ export class GisModels {
   private async readSource(f: GisFeature, model: FeatureModel, key: string): Promise<ModelSource> {
     const mesh = await this.readModel(f, model);
     const sourceId = f.layerId.slice(0, f.layerId.indexOf("/"));
-    const urlOf = (im: (typeof mesh.images)[number]) => (im.ref ? this.g.resourceUrl(im.ref, sourceId) : null);
+    // (a picture's bytes: in the model, else its file — in the KMZ, on its server and kept, offline the kept ones; read once)
+    const read = new Map<number, Promise<Uint8Array | null>>();
+    const bytesOf = (i: number) => {
+      let p = read.get(i);
+      if (!p) {
+        const im = mesh.images[i]!;
+        p = im.bytes ? Promise.resolve(im.bytes) : im.ref ? this.g.resourceBytes(im.ref, sourceId) : Promise.resolve(null);
+        read.set(i, p);
+      }
+      return p;
+    };
+    const missing = new Set<string>();
     // (each material's picture a layer of the pass's array, its base colour baked in — the same picture and colour, the same
     // layer —; a flat mean colour where none is left)
     const layers = await Promise.all(
@@ -229,16 +229,17 @@ export class GisModels {
               .map((c) => Math.round(c * 1000))
               .join(",")}`;
         return this.meshes.picture(`${im.ref ? `${sourceId}:${im.ref}` : `${key}:${mt.image}`}${tint}`, async () => {
-          const b = await bitmapOf(im.bytes ?? null, urlOf(im));
+          const b = await bitmapOf(await bytesOf(mt.image!));
+          if (!b) missing.add(im.ref ? im.ref.slice(im.ref.lastIndexOf(":") + 1) : `#${mt.image}`);
           return b && !white ? tinted(b, mt.colour) : b;
         });
       }),
     );
     const flatImages = new Set(mesh.materials.flatMap((mt, k) => (mt.image !== undefined && layers[k] === null ? [mt.image] : [])));
-    const means = await Promise.all(
-      mesh.images.map((im, i) => (flatImages.has(i) ? meanColour(im.bytes ?? null, urlOf(im)) : Promise.resolve(null))),
-    );
-    if (this.meshes.picture && flatImages.size)
+    const means = await Promise.all(mesh.images.map(async (_, i) => (flatImages.has(i) ? meanColour(await bytesOf(i)) : null)));
+    // (a picture missing — not in the KMZ, not on its server, unreadable —: its material's own colour, said)
+    for (const m of missing) this.g.noteOn(sourceId, `models: picture ${m} missing (drawn in its material's colour)`);
+    if (this.meshes.picture && flatImages.size > missing.size)
       this.g.noteOn(sourceId, "models: pictures over the pass's 64 drawn flat (their mean colour)");
     if (mesh.materials.some((mt) => mt.blend || mt.cutoff !== undefined))
       this.g.noteOn(sourceId, "models: transparent and cut-out materials drawn opaque");

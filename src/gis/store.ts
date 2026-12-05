@@ -51,6 +51,8 @@ export interface GisStore {
   loadDoc(id: string): Promise<string | ArrayBuffer | null>;
   saveDoc(id: string, doc: string | ArrayBuffer): Promise<void>;
   dropDoc(id: string): Promise<void>;
+  /** drops every document whose key starts with `prefix` (a source's kept resources: `${id}#r:…`) */
+  dropDocs(prefix: string): Promise<void>;
 }
 
 export const idbStore: GisStore = {
@@ -59,6 +61,7 @@ export const idbStore: GisStore = {
   loadDoc: (id) => run([DOCS], "readonly", (tx) => req(tx.objectStore(DOCS).get(id)).then((d) => (d as string | ArrayBuffer) ?? null)),
   saveDoc: (id, doc) => run([DOCS], "readwrite", (tx) => void tx.objectStore(DOCS).put(doc, id)),
   dropDoc: (id) => run([DOCS], "readwrite", (tx) => void tx.objectStore(DOCS).delete(id)),
+  dropDocs: (prefix) => run([DOCS], "readwrite", (tx) => void tx.objectStore(DOCS).delete(IDBKeyRange.bound(prefix, `${prefix}￿`))),
 };
 
 /** A store in memory (the tests; a browser refusing IndexedDB). */
@@ -71,5 +74,8 @@ export function memoryStore(): GisStore {
     loadDoc: async (id) => docs.get(id) ?? null,
     saveDoc: async (id, d) => void docs.set(id, d),
     dropDoc: async (id) => void docs.delete(id),
+    dropDocs: async (prefix) => {
+      for (const k of [...docs.keys()]) if (k.startsWith(prefix)) docs.delete(k);
+    },
   };
 }

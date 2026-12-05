@@ -34,6 +34,8 @@ interface LinkState {
   error?: string;
 }
 
+/** a remote resource kept offline up to this [bytes] (a model or a picture: the KMZ reader's own bound for an entry) */
+const RESOURCE_KEEP_MAX = 64 * 2 ** 20;
 const MIME: Record<string, string> = {
   png: "image/png",
   jpg: "image/jpeg",
@@ -260,6 +262,44 @@ export class GisService {
     const s = this.sources.get(sourceId);
     return /^https?:/.test(ref) ? viaAccess(ref, s?.access ?? "direct") : null;
   }
+
+  /**
+   * A source's resource's bytes (a model, its pictures — G4-3D): a KMZ's entry or a data URL as they are; a URL on a server asked
+   * (by its source's access), its bytes kept in the project's store beside the source's document (`${source}#r:${url}`) — offline
+   * (refused, failed, no network), the kept ones. Null when neither: noted on the source.
+   */
+  async resourceBytes(ref: string, sourceId: string, timeoutMs = 20_000): Promise<Uint8Array | null> {
+    const url = this.resourceUrl(ref, sourceId);
+    if (!url) return null;
+    if (!/^https?:/.test(ref)) {
+      try {
+        const r = await fetch(url);
+        return r.ok ? new Uint8Array(await r.arrayBuffer()) : null;
+      } catch {
+        return null;
+      }
+    }
+    const key = `${sourceId}#r:${ref}`;
+    try {
+      const r = await fetch(url, { mode: "cors", credentials: "omit", signal: AbortSignal.timeout(timeoutMs) });
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      const bytes = new Uint8Array(await r.arrayBuffer());
+      if (bytes.length <= RESOURCE_KEEP_MAX)
+        await this.store
+          .saveDoc(key, bytes.slice().buffer as ArrayBuffer)
+          .catch(() => this.noteOn(sourceId, "models: a file not kept offline (storage refused)"));
+      return bytes;
+    } catch {
+      const kept = await this.store.loadDoc(key).catch(() => null);
+      if (kept instanceof ArrayBuffer) {
+        this.resourcesKept++;
+        return new Uint8Array(kept);
+      }
+      return null;
+    }
+  }
+  /** the resources read from the project's store for want of the network since the start (resourceBytes) */
+  resourcesKept = 0;
 
   /** A path relative to a resource (a model's picture beside its file): in the same KMZ, or on the same server; "" none. */
   resolveBeside(href: string, path: string): string {
@@ -814,6 +854,7 @@ export class GisService {
     this.sources.delete(sourceId);
     if (this.selected && !this.features.has(this.selected)) this.selected = null;
     void this.store.dropDoc(sourceId).catch(() => {});
+    void this.store.dropDocs(`${sourceId}#r:`).catch(() => {});
     void this.save();
     this.emit("changed");
     return true;

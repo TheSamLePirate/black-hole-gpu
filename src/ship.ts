@@ -646,7 +646,11 @@ export class ShipRenderer {
   get gisPicturesOn() {
     return this.device.limits.maxSampledTexturesPerShaderStage > 16;
   }
-  private gisPictures = new Map<string, number>();
+  /** each picture's key → its layer (null: unreadable — its object drawn in its material's colour), as a promise: a second ask
+   *  of the key waits on the first */
+  private gisPictures = new Map<string, Promise<number | null>>();
+  /** the next layer handed out (a picture that could not be read gives its layer back to none: the next one is the next) */
+  private gisNextLayer = 0;
   /** the instances' transforms and flags (the flown craft first) */
   private instBuf: GPUBuffer;
   private instData = new Float32Array((MAX_INST + JET_SLOTS * MAX_PARTS + DECK_PARTS + MAX_INST + MAX_INST * TRAFFIC_PARTS) * INST_FLOATS);
@@ -1257,12 +1261,21 @@ export class ShipRenderer {
     if (!this.gisPicturesOn) return null;
     const had = this.gisPictures.get(key);
     if (had !== undefined) return had;
-    const layer = this.gisPictures.size;
-    if (layer >= GIS_PICTURE_LAYERS) return null;
-    // (the layer kept before the picture arrives: a second ask of the key waits on nothing, its layer drawn once it lands)
-    this.gisPictures.set(key, layer);
-    const bm = await make();
-    if (!bm) return layer;
+    // (G4-3D, 5 Dec 2026: the picture read before its layer is taken — one that could not be read, missing, had a layer left
+    // white: its object drawn white with no word; now none, its material's colour and a note on its source)
+    const p = (async () => {
+      const bm = await make();
+      if (!bm) return null;
+      if (this.gisNextLayer >= GIS_PICTURE_LAYERS) {
+        bm.close();
+        return null;
+      }
+      return this.gisUpload(bm, this.gisNextLayer++);
+    })();
+    this.gisPictures.set(key, p);
+    return p;
+  }
+  private async gisUpload(bm: ImageBitmap, layer: number): Promise<number> {
     const d = this.device;
     const N = GIS_PICTURE_PX;
     const levels = Math.log2(N) + 1;
@@ -1302,7 +1315,7 @@ export class ShipRenderer {
   }
   /** the GIS pictures held: layers used and allocated */
   get gisPictureStats() {
-    return { used: this.gisPictures.size, layers: this.gisMaps?.depthOrArrayLayers ?? 0 };
+    return { used: this.gisNextLayer, layers: this.gisMaps?.depthOrArrayLayers ?? 0 };
   }
 
   has(id: ShipMeshId) {
