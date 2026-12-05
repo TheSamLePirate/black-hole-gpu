@@ -1367,7 +1367,7 @@ export class Director {
       // (a film's frame: the image alone — the render and its lights' overlay —; the toasts, the status pill, the minimap, the test's banner
       // hidden while it rolls (the game's H leaves them: the first films showed them, 1 Dec 2026))
       if (!document.getElementById("film-clean")) { const st = document.createElement("style"); st.id = "film-clean";
-        st.textContent = "body.film-clean > *:not(#view):not(#overlay):not(canvas.fl-hud) { visibility: hidden !important; }"
+        st.textContent = "body.film-clean > *:not(#view):not(#overlay):not(canvas.fl-hud):not(#film-stack) { visibility: hidden !important; }"
           + " body.film-clean:not(.film-cockpit) > canvas.fl-hud { visibility: hidden !important; }"
           + " body.film-clean ~ * { visibility: hidden !important; }"
           + " body.film-clean #view { pointer-events: none !important; }"; document.head.append(st); }
@@ -1425,7 +1425,7 @@ export class Director {
       ${PROMO_TREE_MOTION_OFF ? "if (__bh.renderer.sceneryRaster) __bh.renderer.sceneryRaster.motionOn = false;" : ""}
       if (!${P.ui}) document.body.classList.add("hide-ui");
       if (!document.getElementById("film-clean")) { const st = document.createElement("style"); st.id = "film-clean";
-        st.textContent = "body.film-clean > *:not(#view):not(#overlay):not(canvas.fl-hud) { visibility: hidden !important; }"
+        st.textContent = "body.film-clean > *:not(#view):not(#overlay):not(canvas.fl-hud):not(#film-stack) { visibility: hidden !important; }"
           + " body.film-clean:not(.film-cockpit) > canvas.fl-hud { visibility: hidden !important; }"
           + " body.film-clean ~ * { visibility: hidden !important; }"
           + " body.film-clean #view { pointer-events: none !important; }"; document.head.append(st); }
@@ -1785,6 +1785,9 @@ export class Director {
       P.stillMs.push(st.ms);
       if (st.ms > 10_000) this.say(`🎬 frame ${P.frames + 1}: converged to ${st.spp} samples in ${(st.ms / 1000).toFixed(1)} s`);
     }
+    // (PV5, the sky's films — a multiple exposure: the frame laid on the stack, the stack drawn over the view for the capture; its
+    // HDR10 frame stacked in the page too)
+    if (this.stacking) await this.page.js(`__bh.film.stackFrame()`);
     let shot = await cdp.send<{ data: string }>("Page.captureScreenshot", { format: "png", fromSurface: true });
     // (a frame come out black — a PNG of a few kilobytes where a frame weighs megabytes: seen once at a tripod's cut, not reproduced,
     // 2 Dec 2026 —: drawn again over the same step, up to three times, said in cuts.json)
@@ -1837,6 +1840,16 @@ export class Director {
     const file = join(this.film.dir, "frames", `${String(P.frames).padStart(5, "0")}.png`);
     writeFileSync(file, Buffer.from(shot.data, "base64"));
     this.film.frames.push({ file, t: P.frames / P.o.fps });
+  }
+
+  /** (PV5, the sky's films: the analemma, the star trails) The film's multiple exposure (`__bh.film.stack`): "on" each frame from now laid
+   *  on the stack — the brightest of each pixel kept — and the stack filmed; "over" only each frame's pixels at `over` of white or above
+   *  laid on it (the HDR10 frame's at `overNits` cd/m²), the stack laid on each frame filmed; "off" the view itself again (the stack
+   *  kept); "reset" emptied. */
+  private stacking = false;
+  async stack(mode: "on" | "over" | "off" | "reset", over = 0.97, overNits = 1000) {
+    await this.page.js(`__bh.film.stack(${JSON.stringify(mode)}, ${over}, ${overNits})`);
+    if (mode !== "reset") this.stacking = mode !== "off";
   }
 
   /** `seconds` of the promo film: a frame each 1/fps s of its clock, the shots changed on it (`tick`), progress said each second. */

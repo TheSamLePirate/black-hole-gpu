@@ -75,7 +75,8 @@ body.studio canvas.fl-hud {
 body.studio {
   background: #000;
 }
-body.studio > *:not(#view):not(canvas.fl-hud):not(#studio-bar):not(script):not(style) {
+/* (#film-stack: a film's multiple exposure laid over the view — __bh.film.stack, PV5) */
+body.studio > *:not(#view):not(canvas.fl-hud):not(#studio-bar):not(#film-stack):not(script):not(style) {
   visibility: hidden !important;
 }
 body.studio.studio-nohud > canvas.fl-hud {

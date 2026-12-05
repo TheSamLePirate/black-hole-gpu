@@ -298,3 +298,36 @@ des caméras d'amarrage, et « des longs mouvements de caméra hyper cinématiqu
   bouge pas dans l'image, le Ranger entre par un côté et la Terre défile dessous (à 7 km/s, 400 km plus bas). Réglages `GAP_H` (14),
   `GAP_AHEAD` (2,5), `GAP_FOV` (55), `GAP_FROM` (6 m : l'approche jouée hors champ jusque-là) ; couverture nuageuse à 1 (Sam). Planche
   `docs/progress/promo/pv5-amarrage-iss-dessus.jpg`.
+
+## 12. Le ciel remarquable sur des paysages remarquables (PV5, 5 déc. 2026)
+
+Demande de Sam (5 déc.), pour la bande-annonce : « l'éclipse totale de 2026, les aurores boréales, une vue magnifique de coucher de
+soleil en accéléré, analemme, filet d'étoiles circumpolaires avec paysage. Que des plans magnifiques, de préférence avec des beaux
+paysages remarquables. » Film : `promo-sky` ([E2E-CATALOGUE.md](E2E-CATALOGUE.md)), 104 s, sans appareil (l'Artemis caché, remis en
+orbite basse au-dessus de chaque lieu à chaque saut d'horloge), des plans `path` sur trépied ou en glissé.
+
+- **Les scènes** : l'éclipse du 12 août 2026 à Kirkjufell (l'ombre ×10, le dernier croissant et la couronne au téléobjectif ×2,
+  la totalité en large +2 EV — contacts du calculateur du jeu à l'œil même) ; les aurores sur Hamnøy (Lofoten, Kp 7) en travelling
+  le long du rivage, puis depuis l'espace (l'ovale sur le limbe à 400 km au-dessus du Manitoba, puis l'ovale entier en descendant de
+  4 000 à 2 600 km) ; le coucher de soleil de l'Everest depuis le Kala Patthar ×350 ; l'analemme au-dessus des Mittens de Monument
+  Valley ; le filet d'étoiles au-dessus du Cervin depuis le Lago Blu. Heures et visées tirées des éphémérides du jeu (`azAltAt`) ; la
+  hauteur du Soleil vérifiée au départ de chaque plan contre le point subsolaire du jeu (±1°).
+- **Sous-échantillonnage ×1 imposé** (Sam : « pour l'éclipse, régler le sub sampling à ×1 pour la voir en détail ») : en
+  automatique, le Soleil et la couronne sortaient en pile de carrés et les aurores en blocs (essai t1). Le test l'impose quel que
+  soit `PROMO_SUBSAMPLING`.
+- **La multi-exposition du film** (`__bh.film.stack`, `D.stack`) : chaque image posée sur les précédentes en gardant le plus clair
+  de chaque pixel, sur l'image finale (SDR : une toile `#film-stack` au-dessus de la vue, que la capture voit ; HDR10 : le maximum
+  des codes PQ). Deux modes :
+  - `"on"` : toute l'image s'empile — le filet d'étoiles (×900, 37,5 s de ciel par image, les traînées continues) ;
+  - `"over"` : seuls les pixels saturés (≥ 97 % du blanc, ≥ 1 000 cd/m² en HDR) s'empilent, et la pile est posée sur l'image du
+    jour — l'analemme en accéléré (Sam : « fixer la vue, 24 images par seconde, une traînée qui bouge et à chaque fois l'image
+    réelle de Monument Valley, avec l'ombre qui change » ; « pas besoin de rendre la vue deux fois ») : un jour par image à 15:30 UTC,
+    l'exposition fixée sur la mesure du matin du solstice — le disque est alors le seul endroit saturé.
+- **Pièges rencontrés** : la toile de la pile cachée par la règle `film-clean` du réalisateur et par celle du Studio (`body.studio`)
+  — les deux l'exemptent maintenant ; l'exposition lue sans attendre la mesure gardait celle du plan d'avant (29,6 EV de l'heure
+  bleue de l'Everest au lieu de 14,6 : la vallée blanche) — `D.exposed()` d'abord ; vu de 4 000 km, le limbe de jour au-delà du pôle
+  fait baisser l'exposition et l'ovale disparaît (+2,5 EV) ; trente-six images non filmées avant chaque plan, sinon le relief de
+  l'Everest sortait lisse aux premières images ; le Mont-Saint-Michel n'est pas modélisé (une bosse de quelques pixels à 1,2 km) :
+  le filet d'étoiles est passé au Cervin, éclairé par la Lune dans le dos (+2 EV).
+- **Mouvements** (Sam : « un peu de mouvement caméra pour rendre la scène plus spatiale ») : les plans des aurores glissent et
+  tournent (`to`, `end` : cap, tangage, hauteur d'arrivée, adoucis).

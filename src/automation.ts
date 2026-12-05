@@ -45,7 +45,7 @@ import type { CockpitScreens } from "./ui/cockpitscreens";
 import type { SoundDirector } from "./audio/director";
 import { robotVoice, SoundEngine, sound } from "./audio/engine";
 import { levelOf, renderTape, wavOf } from "./audio/film-sound";
-import { hdr10Frame } from "./hdr10";
+import { hdr10Frame, pqEncode } from "./hdr10";
 import { synthesize } from "./audio/formant";
 import { phonemes } from "./audio/g2p";
 import type { Speech } from "./audio/voice";
@@ -290,6 +290,61 @@ export function installBh(c: BhContext) {
   let filmUi: ImageBitmap | null = null;
   /** the film's last HDR10 frame (PV6): rgb48le, read by parts (`film.hdrPart`) */
   let filmHdr: Uint8Array | null = null;
+  /** (PV5, the sky's films: the analemma, the star trails) a film's multiple exposure — each frame's image laid on the ones before, the
+   *  brightest of each pixel kept (a photographer's « lighten »), the stack shown in the image's place: its SDR image (over the view, a
+   *  canvas the director's capture sees) and its HDR10 frame (rgb48le, PQ — a monotone code: the brightest code is the brightest light).
+   *  `over` (mode "over"): only a frame's brightest pixels laid on the stack — its values all at `over` or above (0…1 of the SDR
+   *  image's white; the HDR10 frame's at `overNits`) —, the stack laid on each frame filmed: the analemma's Suns, the disc the one
+   *  place an image at a fixed exposure saturates, over each day's own image of the valley (Sam, 5 Dec 2026: « pas besoin de rendre
+   *  la vue deux fois ») */
+  const filmStack: {
+    on: boolean;
+    over: number;
+    overNits: number;
+    sdr: Uint8ClampedArray<ArrayBuffer> | null;
+    w: number;
+    h: number;
+    hdr: Uint16Array | null;
+    cv: HTMLCanvasElement | null;
+  } = {
+    on: false,
+    over: 0,
+    overNits: 0,
+    sdr: null,
+    w: 0,
+    h: 0,
+    hdr: null,
+    cv: null,
+  };
+  const stackClear = () => {
+    filmStack.sdr = null;
+    filmStack.hdr = null;
+    filmStack.cv?.remove();
+    filmStack.cv = null;
+  };
+  /** `src` laid on `dst` (the brightest of each value); a new stack when none or of another size. `min` > 0: only the pixels (`n`
+   *  values each) whose values all reach it, the others leaving `dst` as it was (a new stack: zero there) */
+  const lighten = <T extends Uint8ClampedArray<ArrayBuffer> | Uint16Array>(
+    dst: T | null,
+    src: ArrayLike<number>,
+    make: () => T,
+    min = 0,
+    n = 4,
+  ): T => {
+    const fresh = !dst || dst.length !== src.length;
+    const d = fresh ? make() : dst;
+    if (fresh && min <= 0) return d;
+    if (fresh) d.fill(0);
+    if (min <= 0) {
+      for (let i = 0; i < d.length; i++) if (src[i]! > d[i]!) d[i] = src[i]!;
+      return d;
+    }
+    for (let p = 0; p < d.length; p += n) {
+      if (src[p]! < min || src[p + 1]! < min || src[p + 2]! < min) continue;
+      for (let i = p; i < p + 3; i++) if (src[i]! > d[i]!) d[i] = src[i]!;
+    }
+    return d;
+  };
   /** the Studio's last film (`studio.start`): its result, its file's bytes (read by parts) */
   let studioRun: Promise<import("./studio/studio").StudioResult> | null = null;
   let studioLast: import("./studio/studio").StudioResult | null = null;
@@ -1382,6 +1437,16 @@ export function installBh(c: BhContext) {
             ui = ctx.getImageData(0, 0, img.width, img.height).data;
           }
           const f = hdr10Frame(img.data, img.width, img.height, width, height, ui);
+          // (a multiple exposure: this frame laid on the stack, the stack the frame — or, "over", its brightest pixels added, the stack
+          // laid on this frame)
+          if (filmStack.on && !filmStack.over) {
+            filmStack.hdr = lighten(filmStack.hdr, f.data, () => f.data.slice());
+            f.data.set(filmStack.hdr);
+          } else if (filmStack.on) {
+            const min = Math.round(pqEncode(filmStack.overNits) * 65535);
+            filmStack.hdr = lighten(filmStack.hdr, f.data, () => new Uint16Array(f.data.length), min, 3);
+            lighten(f.data, filmStack.hdr, () => f.data);
+          }
           filmHdr = new Uint8Array(f.data.buffer, f.data.byteOffset, f.data.byteLength);
           return {
             bytes: filmHdr.length,
@@ -1412,6 +1477,67 @@ export function installBh(c: BhContext) {
           let s = "";
           for (let i = 0; i < part.length; i += 0x8000) s += String.fromCharCode(...part.subarray(i, i + 0x8000));
           return btoa(s);
+        },
+        /** (PV5) The film's multiple exposure: "on" each frame from now laid on the stack (the brightest of each pixel kept) and the stack
+         *  shown — over the view, in the HDR10 frame —; "over" only each frame's pixels at `over` of white or above (all three values;
+         *  the HDR10 frame's at `overNits` cd/m², else 1 000) laid on the stack, the stack laid on each frame filmed (the analemma's Suns
+         *  over each day's image); "off" the view itself again (the stack kept for an "on" after); "reset" emptied. The director grows
+         *  its SDR image with `stackFrame` before each capture. */
+        stack: (mode: "on" | "over" | "off" | "reset", over = 0.97, overNits = 1000) => {
+          if (mode === "reset") stackClear();
+          else {
+            filmStack.on = mode !== "off";
+            if (mode !== "off") {
+              filmStack.over = mode === "over" ? over : 0;
+              filmStack.overNits = overNits;
+            }
+            if (filmStack.cv) filmStack.cv.style.display = filmStack.on ? "" : "none";
+          }
+          return { on: filmStack.on, over: filmStack.over, w: filmStack.w, h: filmStack.h };
+        },
+        /** (PV5) The frame just drawn laid on the stack's SDR image (as the screen shows it, tone-mapped) — "over": its brightest pixels
+         *  only, the stack then laid on it —, the result drawn over the view for the capture; null: no stack on */
+        stackFrame: async () => {
+          if (!filmStack.on) return null;
+          const img = await renderer.exportRGBA(settings, true);
+          const S = filmStack.sdr && filmStack.w === img.width && filmStack.h === img.height ? filmStack.sdr : null;
+          let shown: Uint8ClampedArray<ArrayBuffer>;
+          if (!filmStack.over) shown = filmStack.sdr = lighten(S, img.data, () => new Uint8ClampedArray(img.data));
+          else {
+            // (only the stacked pixels shown over the view, the rest clear: the view under them at its own resolution — the exported
+            // image is the scene's, half the canvas's at a raster ×0.5)
+            filmStack.sdr = lighten(S, img.data, () => new Uint8ClampedArray(img.data.length), Math.round(filmStack.over * 255));
+            shown = new Uint8ClampedArray(filmStack.sdr);
+            for (let i = 0; i < shown.length; i += 4) shown[i + 3] = shown[i]! | shown[i + 1]! | shown[i + 2]! ? 255 : 0;
+          }
+          filmStack.w = img.width;
+          filmStack.h = img.height;
+          const view = document.getElementById("view") as HTMLCanvasElement;
+          if (!filmStack.cv) {
+            const cv = document.createElement("canvas");
+            cv.id = "film-stack";
+            const r = view.getBoundingClientRect();
+            Object.assign(cv.style, {
+              position: "fixed",
+              left: `${r.left}px`,
+              top: `${r.top}px`,
+              width: `${r.width}px`,
+              height: `${r.height}px`,
+              zIndex: "5",
+              pointerEvents: "none",
+            });
+            document.body.appendChild(cv);
+            filmStack.cv = cv;
+          }
+          const cv = filmStack.cv;
+          if (cv.width !== filmStack.w || cv.height !== filmStack.h) {
+            cv.width = filmStack.w;
+            cv.height = filmStack.h;
+          }
+          const px = shown;
+          if (!filmStack.over) for (let i = 3; i < px.length; i += 4) px[i] = 255;
+          cv.getContext("2d")!.putImageData(new ImageData(px, filmStack.w, filmStack.h), 0, 0);
+          return [filmStack.w, filmStack.h];
         },
         /** The free camera set at a place as a cut, each frame if wanted (the director's orbits and framings — PV1, PV2): latitude,
          *  longitude [°, WGS84], height over the ellipsoid [m], heading and pitch [°], field [°], roll [°]; `body` (PV5) another of ours —
@@ -1474,6 +1600,8 @@ export function installBh(c: BhContext) {
           if (!c.filmClock.stop()) return false;
           filmWav = null;
           filmHdr = null;
+          filmStack.on = false;
+          stackClear();
           filmUi?.close();
           filmUi = null;
           return true;

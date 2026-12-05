@@ -89,6 +89,15 @@ __bh.film.eye(-20, 140, 9e6, 300, -40, 45, 0, "jupiter"); // … about another b
                                             //   (__bh.sys.figure), heading and pitch on its own local horizon
 __bh.film.stationOver(14, 2);               // the station's port camera (shipMount "station") over the ISS's docking (PV5): 14 m over
                                             //   the port on the zenith side, 2 m out along its axis, straight down at the Earth; null: back
+__bh.film.stack("on");                      // (PV5) a multiple exposure: each frame laid on the ones before, the brightest of each pixel kept
+                                            //   ("lighten" on the final image: star trails, an analemma); "off" stops adding, "reset" forgets
+                                            //   the stack; film.stop() clears it. HDR10 frames (hdrFrame): the max of their PQ codes
+__bh.film.stack("over", 0.97, 1000);        // … only each frame's pixels at 97 % of white or above (all three values; the HDR10 frame's at
+                                            //   1 000 cd/m²) laid on the stack, the stack laid on each frame filmed: an analemma's Suns over
+                                            //   each day's own image (at a fixed exposure the disc is the one place that saturates)
+await __bh.film.stackFrame();               // the frame just drawn added to the stack, the stack shown over #view (a canvas #film-stack —
+                                            //   "over": its stacked pixels only) for the SDR capture → [w, h]; null when no stack on (the
+                                            //   director calls it before each capture; its film-clean and the Studio's CSS leave the canvas shown)
 __bh.film.subject("msl:last");              // a subject's pose, ECEF metres { id, p, v, fwd, up, len } — null when gone (PV4):
                                             //   "self" (the player's craft, v its velocity over the ground), "wing:<k>", "cbt:<id>" / "cbt:first" (the first live fighter
                                             //   or drone), "msl:<id>" / "msl:last" (the newest missile), "trf:", "ais:", "ejc:me",
