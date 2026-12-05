@@ -1,0 +1,119 @@
+// PLAN-GIS-VIEWER-AAA G4-3D: the game's buildings under an imported object (system/building-masks.ts) — a building whose footprint's
+// centre is inside an object's outline is left out; the cells touched by a change returned (put again), nothing when unchanged.
+import { afterEach, expect, test } from "bun:test";
+import { CELL_Z, cellOf, fromCell } from "../src/system/building-cells";
+import {
+  buildingMasks,
+  convexHull,
+  maskedAt,
+  maskedBuildings,
+  overgroundCut,
+  resetBuildingMasks,
+  setBuildingMasks,
+  tileBox,
+} from "../src/system/building-masks";
+
+afterEach(() => resetBuildingMasks());
+
+// the Eiffel Tower's base as the example's hull puts it (a square on its tips N, E, S, W 86 m from 48.858256° N 2.2945° E)
+const C = { lat: 48.858256, lon: 2.2945 };
+const at = (e: number, n: number): [number, number] => {
+  const p = fromCell(C, e, n);
+  return [p.lon, p.lat];
+};
+const tower = [at(0, 86), at(86, 0), at(0, -86), at(-86, 0)];
+
+test("inside the outline: masked; outside, or past a corner: not", () => {
+  setBuildingMasks([tower]);
+  const m = buildingMasks().masks;
+  expect(maskedAt(C.lat, C.lon, m)).toBe(true);
+  const [lon1, lat1] = at(40, 40);
+  expect(maskedAt(lat1, lon1, m)).toBe(true);
+  // (the BD TOPO's kiosk by the north pillar — BATIMENT0000000000162164, its centre 7.7 E 83.1 N —: past the square's side, kept)
+  const [lon2, lat2] = at(7.7, 83.1 + 0.45);
+  expect(maskedAt(lat2, lon2, m)).toBe(false);
+  const [lon3, lat3] = at(50, 50);
+  expect(maskedAt(lat3, lon3, m)).toBe(false);
+});
+
+test("a cell's buildings by their centres: those inside masked, null when none", () => {
+  setBuildingMasks([tower]);
+  const o = { lat: C.lat + 0.001, lon: C.lon };
+  // (centres in the cell's frame: the tower's centre — 111 m south of this origin — and a building 400 m east)
+  const centres = [0, -111.2, 400, 0, Number.NaN, Number.NaN];
+  expect(Array.from(maskedBuildings(o, centres)!)).toEqual([1, 0, 0]);
+  expect(maskedBuildings(o, [400, 0])).toBeNull();
+  resetBuildingMasks();
+  expect(maskedBuildings(o, centres)).toBeNull();
+});
+
+test("the cells touched: the old masks' and the new ones'; the same masks again: nothing", () => {
+  const first = setBuildingMasks([tower])!;
+  const c = cellOf(C.lat, C.lon);
+  expect(first.has(`${CELL_Z}/${c.x}/${c.y}`)).toBe(true);
+  expect(setBuildingMasks([tower])).toBeNull();
+  const r0 = buildingMasks().revision;
+  // (moved 2 km east: both places' cells touched)
+  const far = tower.map(([lon, lat]) => [lon + 0.027, lat] as [number, number]);
+  const moved = setBuildingMasks([far])!;
+  const c2 = cellOf(C.lat, C.lon + 0.027);
+  expect(moved.has(`${CELL_Z}/${c.x}/${c.y}`)).toBe(true);
+  expect(moved.has(`${CELL_Z}/${c2.x}/${c2.y}`)).toBe(true);
+  expect(buildingMasks().revision).toBe(r0 + 1);
+  // (none: the last cells touched again — their buildings back)
+  expect(setBuildingMasks([])!.has(`${CELL_Z}/${c2.x}/${c2.y}`)).toBe(true);
+});
+
+test("the convex hull: anticlockwise, inner points left out", () => {
+  const h = convexHull([
+    [0, 0],
+    [2, 0],
+    [1, 1],
+    [2, 2],
+    [0, 2],
+    [1, 0.5],
+  ]);
+  expect(h).toEqual([
+    [0, 0],
+    [2, 0],
+    [2, 2],
+    [0, 2],
+  ]);
+});
+
+test("the far levels' overground cut under a mask: the tower's texels, none elsewhere, none without a mask", () => {
+  const tower = [at(0, 86), at(-86, 0), at(0, -86), at(86, 0)];
+  // (the z 13 tile over the tower: 12 m texels at Paris)
+  const z = 13,
+    n = 2 ** z;
+  const x = Math.floor(((C.lon + 180) / 360) * n);
+  const y = Math.floor(((1 - Math.asinh(Math.tan((C.lat * Math.PI) / 180)) / Math.PI) / 2) * n);
+  // (negative witness: no mask, nothing cut)
+  expect(overgroundCut(z, x, y, 256)).toBeNull();
+  setBuildingMasks([tower]);
+  const cut = overgroundCut(z, x, y, 256)!;
+  expect(cut).not.toBeNull();
+  const b = tileBox(z, x, y);
+  const texel = (lat: number, lon: number) => {
+    const c = Math.floor(((lon - b.w) / (b.e - b.w)) * 256);
+    const yy = ((1 - Math.asinh(Math.tan((lat * Math.PI) / 180)) / Math.PI) / 2) * n;
+    return Math.floor((yy - y) * 256) * 256 + c;
+  };
+  // (the centre and near the tips cut; 200 m away not)
+  expect(cut[texel(C.lat, C.lon)]).toBe(1);
+  const tipN = fromCell(C, 0, 80);
+  expect(cut[texel(tipN.lat, tipN.lon)]).toBe(1);
+  const away = fromCell(C, 200, 0);
+  expect(cut[texel(away.lat, away.lon)]).toBe(0);
+  // (a cut the size of the base: (172 m / 12.6 m)² / 2 ≈ 90 texels for a square on its corner, plus the edges')
+  const count = cut.reduce((s, v) => s + v, 0);
+  expect(count).toBeGreaterThan(80);
+  expect(count).toBeLessThan(260);
+  // (a tile away from the mask: none)
+  expect(overgroundCut(z, x + 3, y, 256)).toBeNull();
+  // (a mask smaller than a texel — z 9, 200 m texels —: its centre's texel)
+  const small = [at(0, 3), at(-3, 0), at(0, -3), at(3, 0)];
+  setBuildingMasks([small]);
+  const z9 = overgroundCut(9, Math.floor(x / 16), Math.floor(y / 16), 256);
+  expect(z9?.reduce((s, v) => s + v, 0)).toBeGreaterThanOrEqual(1);
+});

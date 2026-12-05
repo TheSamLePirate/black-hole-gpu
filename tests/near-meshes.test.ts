@@ -171,3 +171,24 @@ test("the region's layout: the mirror's list right after the frames (trace.wgsl 
   expect(L.records).toBeGreaterThan(L.table);
   expect(L.records + L.blocks * 1024).toBeLessThanOrEqual(L.tail);
 });
+
+// PLAN-GIS-VIEWER-AAA G4-3D: the buildings under an imported object left out (system/building-masks.ts) — their triangles degenerate,
+// the walker does not meet them, the mirror does not hold them; the others untouched
+test("a masked building: its triangles degenerate, not met by the walker, not in the mirror's index; its neighbour kept", () => {
+  const base = 3 * NEAR_VERT_BLOCK;
+  const masked = new Uint8Array([1, 0]);
+  const a = nearCellArrays(cell(), [3], () => 0, null, masked)!;
+  expect(Array.from(a.tris)).toEqual([base, base, base, NO_RECORD, base + 3, base + 4, base + 5, NO_RECORD]);
+  // (witness: unmasked, the first triangle whole)
+  expect(Array.from(nearCellArrays(cell(), [3], () => 0)!.tris.subarray(0, 3))).toEqual([base, base + 1, base + 2]);
+  const edges = [0, 0, 10, 0, 10, 0, 10, 10, 10, 10, 0, 10, 0, 10, 0, 0];
+  const leaf = [-3, 12, 4, 1, 5, 5, 5, 5, 0.5, 0.5, 0.5, 0, ...edges, 0.3, 0.3, 0.3, 12];
+  const buf = encodeMeshCell({ source: CellSource.BdTopo, z: 15, x: 1, y: 2, flags: 0, generation: 7, originLat: 43.1, originLon: 5.9 }, [
+    { leaves: [leaf], parts: [{ leaf: 0, ...square(0, -3, 12) }], flags: 0, foot: Number.NaN },
+  ]);
+  const rec = nearCellRecords(buf, [100]);
+  expect(contactIn(cellContact(buf, rec), 5, 5, 100).blocked).toBe(true);
+  expect(contactIn(cellContact(buf, rec, new Uint8Array([1])), 5, 5, 100).blocked).toBe(false);
+  expect(cellMirrorIndex(buf, rec, (o) => o)).not.toBeNull();
+  expect(cellMirrorIndex(buf, rec, (o) => o, new Uint8Array([1]))).toBeNull();
+});

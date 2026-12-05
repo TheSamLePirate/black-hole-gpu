@@ -8,6 +8,7 @@ import "./gis-panel.css";
 import { fmtLatLon } from "../game/geo";
 import { t, tf } from "../i18n";
 import type { GisFeature, GisLayer, GisSource } from "../gis/model";
+import { GIS_SAMPLES, sampleBytes } from "../gis/samples";
 import type { GisService } from "../gis/service";
 import { button, el, h } from "./kit";
 import { onEscape } from "./keys";
@@ -60,12 +61,24 @@ export class GisPanel {
     this.filter.onkeydown = (e) => e.stopPropagation();
     this.filter.oninput = () => this.render();
     this.file.onchange = () => void this.addFiles();
+    // (the game's examples — gis/samples.ts: 3D objects at their real place)
+    const examples = h(
+      "select",
+      { class: "gis-examples", "data-testid": "gis-examples", title: t("Examples shipped with the game") },
+      h("option", { value: "" }, t("Examples…")),
+      ...GIS_SAMPLES.map((s) => h("option", { value: s.id }, t(s.title))),
+    ) as HTMLSelectElement;
+    examples.onchange = () => {
+      const id = examples.value;
+      examples.value = "";
+      if (id) void this.addExample(id);
+    };
     const close = button({ icon: "close", title: t("Close the GIS (layers stay shown)"), testid: "gis-close", onClick: () => this.hide() });
     const map = button({ label: t("2D map"), testid: "gis-map", onClick: () => this.host.openMap(this.g.shownBox()) });
     this.root.append(
       h("header", { class: "gis-head" }, el("h2", "", t("GIS viewer")), map, close),
       h("div", { class: "gis-add" }, this.url, add),
-      h("div", { class: "gis-add2" }, fileBtn, this.file, this.filter),
+      h("div", { class: "gis-add2" }, fileBtn, examples, this.file, this.filter),
       this.status,
       this.tree,
       this.card,
@@ -137,6 +150,29 @@ export class GisPanel {
       }
     } catch (e) {
       this.say(tf("Not added: {0}", (e as Error).message), true);
+    }
+  }
+
+  /** Adds one of the game's examples (as a file: kept in the project, offline), then looks at it. Its source's id, or null. */
+  async addExample(id: string): Promise<string | null> {
+    const s = GIS_SAMPLES.find((x) => x.id === id);
+    if (!s) return null;
+    this.say(tf("Reading {0}…", t(s.title)));
+    try {
+      const sid = await this.g.addFile(s.file, await sampleBytes(s));
+      const src = this.g.sources.get(sid);
+      if (src?.state === "error") {
+        this.say(tf("Not added: {0}", src.error ?? "?"), true);
+        return sid;
+      }
+      this.openFolders.add(sid);
+      this.say(tf("{0} added", t(s.title)));
+      const why = this.g.look(s.view.from, s.view.aim);
+      if (why) this.say(why, true);
+      return sid;
+    } catch (e) {
+      this.say(tf("Not added: {0}", (e as Error).message), true);
+      return null;
     }
   }
 

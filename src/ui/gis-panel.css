@@ -38,6 +38,15 @@
   display: flex;
   gap: 6px;
 }
+.gis-examples {
+  max-width: 9.5em;
+  padding: 6px 4px;
+  background: var(--k-ctl-bg);
+  border: 1px solid var(--k-ctl-edge);
+  border-radius: 7px;
+  color: inherit;
+  font: inherit;
+}
 .gis-url,
 .gis-filter {
   flex: 1;

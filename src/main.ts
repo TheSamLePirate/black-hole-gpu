@@ -49,6 +49,7 @@ import type { Framing as GisFraming } from "./gis/frame";
 import { GisPanel } from "./ui/gis-panel";
 import { DrapeAtlas } from "./gis/drape-atlas";
 import { GisModels } from "./gis/models3d";
+import { setBuildingMasks } from "./system/building-masks";
 import { drapeGeo } from "./gis/drape-math";
 import type { GisDrapePass } from "./gis/drape-pass";
 import { gisTileRules } from "./gis/sw-rules";
@@ -7539,10 +7540,20 @@ async function main() {
   gis.on((e) => {
     if (e === "changed") gisModels.prune();
   });
+  gis.objects = (id) => gisModels.extent(id);
+  // (the game's buildings under the objects standing on the ground left out — system/building-masks.ts —, their cells put again
+  // when the outlines change; none while no object is drawn)
+  const gisMask = (rings: [number, number][][]) => {
+    const touched = setBuildingMasks(rings);
+    if (touched) renderer.remaskBuildings(touched);
+  };
   sim.viewObjects = (vc) => {
-    if (settings.ship || !gis.layers.size) return [];
+    if (settings.ship || !gis.layers.size) {
+      gisMask([]);
+      return [];
+    }
     const E = earthViewOf(vc);
-    return E
+    const out = E
       ? (gisModels.instances({
           p0: E.p0 as Vec3,
           toCam: (v) => E.toCam(E.toHome(v)),
@@ -7550,6 +7561,8 @@ async function main() {
           now: performance.now(),
         }) as ReturnType<NonNullable<typeof sim.viewObjects>>)
       : [];
+    gisMask(E ? gisModels.masks : []);
+    return out;
   };
   const gisPanel = new GisPanel(gis, {
     openMap: (box) => atlas.open({ body: "earth", box: box ?? undefined }),
@@ -7568,7 +7581,15 @@ async function main() {
       ...(gisPassSeen?.stats ?? {}),
     }),
     // (the 3D objects: meshes made, failed, instances drawn — G4-3D)
-    models: () => ({ ...gisModels.stats, pictures: renderer.ship.gisPictureStats, placed: gisModels.placed }),
+    // (masks: the outlines of the objects standing on the ground, the game's buildings left out under them — near, far)
+    models: () => ({
+      ...gisModels.stats,
+      pictures: renderer.ship.gisPictureStats,
+      placed: gisModels.placed,
+      masks: gisModels.masks.length,
+      masked: renderer.maskedBuildings(),
+      overgroundRemasked: renderer.overgroundRemasked,
+    }),
     camera: () => gisCamera(camera.viewController()),
   });
   // the GIS drape (gis/drape-*.ts, PLAN-GIS-VIEWER-AAA G2): the shown layers composed round the camera, laid on the ground of the
@@ -7678,6 +7699,13 @@ async function main() {
     return { lat: (g.lat * 180) / Math.PI, lon: (g.lon * 180) / Math.PI, dist };
   };
   const gisClick = async (fx: number, fy: number) => {
+    // (a 3D object under the pointer — the craft's pass's identity there: its instance, the object's feature — selected)
+    const s = await renderer.surfaceAt(fx, fy);
+    const obj = s?.craft != null ? GisModels.featureOfInstance(renderer.ship.instanceKey(s.craft)) : null;
+    if (obj && gis.features.has(obj)) {
+      gis.select(obj);
+      return;
+    }
     const at = await gisGroundAt(fx, fy);
     if (!at) return;
     const { lat, lon, dist } = at;

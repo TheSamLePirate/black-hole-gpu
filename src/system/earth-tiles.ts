@@ -63,6 +63,7 @@ import {
   TILE_FRAME_IDLE_MS,
 } from "./earth-pages";
 import { L_MAX, L_MIN, ROAD_MVT_Z1, ROAD_Z0 } from "./night-roads";
+import { type BuildingMask, buildingMasks, overgroundCut, tileBox } from "./building-masks";
 import type { DelightStats } from "./ortho-delight";
 import { STREET_CELL_Z } from "./street-level";
 import { StreetLevelBook } from "./street-level-book";
@@ -3152,6 +3153,39 @@ export class EarthTiles {
     if (!b) this.scratchOf.set(n, (b = new Uint32Array(n)));
     return b;
   }
+  /** the masks' boxes the overground was last cut under (remaskOverground) */
+  private overMasks: BuildingMask["box"][] = [];
+  /**
+   * (PLAN-GIS-VIEWER-AAA G4-3D, 5 Dec 2026) The GIS objects' masks changed (building-masks.ts): the drawn tiles with an overground
+   * (the far levels, z ≤ HLOD_Z1) under the old masks or the new ones put again from their kept heights — written cut where a
+   * mask is (writeHeights), whole where one went. The tiles in memory only are cut when drawn. Returns the tiles put again.
+   */
+  remaskOverground(): number {
+    const now = buildingMasks().masks.map((m) => m.box);
+    const boxes = [...this.overMasks, ...now];
+    this.overMasks = now;
+    let n = 0;
+    if (!boxes.length) return n;
+    for (const L of this.levels) {
+      if (!L || L.z > HLOD_Z1) continue;
+      for (let s = 0; s < L.key.length; s++) {
+        const k = L.key[s],
+          h = L.data[s];
+        if (!k || !h || h.length <= TILE * TILE) continue;
+        const [, xs, ys] = k.split("/");
+        const x = Number(xs),
+          y = Number(ys);
+        const tb = tileBox(L.z, x, y);
+        if (!boxes.some((b) => b.e >= tb.w && b.w <= tb.e && b.n >= tb.s && b.s <= tb.n)) continue;
+        // (the packed path — heights and imagery in one texture — without the tile's imagery held: left as it is)
+        if (!this.filtered && !L.col[s]) continue;
+        const ux = [x, x - L.n, x + L.n].find((u) => inside(L.want, u, y)) ?? x;
+        this.put(L.z, ux, y, h, L.col[s] ?? null);
+        n++;
+      }
+    }
+    return n;
+  }
   /** J2-1: a page's heights written to the GPU (publish), the slot's page now that tile's */
   private writeHeights(L: Level, s: number, x: number, y: number, k: string, h: Float32Array, col: Uint32Array | null) {
     // (the same tile's heights again, drawn already — the IGN's over the Terrarium's, the far silhouettes' overground on its
@@ -3165,13 +3199,15 @@ export class EarthTiles {
     const per = this.filtered ? 1 : 2;
     // (an overground drawn on its ground — I6 —, the ground's source mark kept in the sum's last bit)
     const over = h.length > TILE * TILE ? h.subarray(TILE * TILE) : null;
+    // (G4-3D, 5 Dec 2026: none under an imported object standing on the ground — building-masks.ts overgroundCut)
+    const cut = over ? overgroundCut(L.z, ((x % L.n) + L.n) % L.n, y, TILE) : null;
     // (J2, the peaks: the heights' own bits written as they are when nothing is added to them — the same words, no 256 KiB copy a
     // page —; else into a buffer kept from page to page: writeTexture copies its data at the call)
     let texels = hb as Uint32Array<ArrayBuffer>;
     if (over || per === 2) {
       texels = this.scratch(per * TILE * TILE);
       for (let i = 0; i < hb.length; i++) {
-        if (over && over[i]! > 0) {
+        if (over && over[i]! > 0 && !cut?.[i]) {
           BITS[0] = h[i]! + over[i]!;
           texels[per * i] = (BITS_U[0]! & ~1) | (hb[i]! & 1);
         } else texels[per * i] = hb[i]!;

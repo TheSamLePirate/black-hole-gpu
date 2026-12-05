@@ -9,6 +9,7 @@
 // material (no leaf); the records (rasterBuilding's exact faces and windows) next — lot (2b); the contacts and shadows lot (3); the
 // near scene without buildings lot (4). A lever (renderer.nearCellsOn), off until those are in.
 import { CELL_Z, cellKey, cellOf, fromCell, MESH_NEAR_M, toCell } from "./building-cells";
+import { maskedBuildings } from "./building-masks";
 import { cellFrameInScene, cellPriority, type EyeState } from "./building-layer";
 import type { CellPool, CellPrepared, CellWant } from "./cell-pool";
 import { MeshCellFlag, type MeshCellHeader, meshViews, readMeshBuilding, readMeshHeader } from "./mesh-cells";
@@ -62,11 +63,18 @@ export function nearRegionLayout(vec4s: number) {
  * ray has risen over — 25 Nov 2026, the cost); the entries from entriesAt, two vec4s each: [min east, min north, max east, max north], [bottom, top, its
  * record's place in the scenery buffer (u32 bits: `recordAt(o)` from the leaf's first vec4 in `rec`), 0]. Null: no leaf.
  */
-export function cellMirrorIndex(buf: ArrayBuffer, rec: Float32Array, recordAt: (o: number) => number): Float32Array | null {
+export function cellMirrorIndex(
+  buf: ArrayBuffer,
+  rec: Float32Array,
+  recordAt: (o: number) => number,
+  masked: Uint8Array | null = null,
+): Float32Array | null {
   const h = readMeshHeader(buf);
   if (!h) return null;
   const leaves: { o: number; box: [number, number, number, number]; lo: number; hi: number }[] = [];
   for (let r = 0; r < h.buildings; r++) {
+    // (a building under an imported object — building-masks.ts —: not mirrored)
+    if (masked?.[r]) continue;
     const b = readMeshBuilding(buf, r);
     let o = b.firstRecord;
     for (let l = 0; l < b.records && o < h.records; l++) {
@@ -234,10 +242,12 @@ interface CellContact {
 }
 const binKey = (i: number, j: number) => (i + 32768) * 65536 + (j + 32768);
 /** a cell's contact: its leaves binned by their footprint's box (their edges) */
-export function cellContact(buf: ArrayBuffer, rec: Float32Array): CellContact {
+export function cellContact(buf: ArrayBuffer, rec: Float32Array, masked: Uint8Array | null = null): CellContact {
   const h = readMeshHeader(buf)!;
   const bins = new Map<number, number[]>();
   for (let r = 0; r < h.buildings; r++) {
+    // (a building under an imported object — building-masks.ts —: not met)
+    if (masked?.[r]) continue;
     const b = readMeshBuilding(buf, r);
     let o = b.firstRecord;
     for (let l = 0; l < b.records && o < h.records; l++) {
@@ -328,6 +338,8 @@ interface Resident {
   contact?: CellContact;
   /** (25 Nov 2026) its index for the water's mirror in the region's indexes [vec4 from their start, length] */
   mirror?: { at: number; n: number; ball: [number, number, number, number] };
+  /** its buildings left out under an imported object (building-masks.ts) */
+  masked?: number;
 }
 
 /** each building's box in its cell's frame (min east, min north, max east, max north; NaN: no vertex) — its ground's samples */
@@ -357,19 +369,23 @@ export function buildingBoxes(buf: ArrayBuffer, h: MeshCellHeader): Float32Array
  * A cell's vertices for the GPU (4 floats each: east, north, height over the ellipsoid, 0) and its triangles (4 u32 each: the pool's
  * vertex indices, its leaf's record — the format's tag), each building's vertices lifted by its ground (heights over its foot + the
  * relief drawn under it), the vertex indices mapped to the cell's vertex blocks. `groundOf(rank, minE, minN, maxE, maxN)`: a building's
- * ground [m over the ellipsoid] from its footprint's box in the cell's frame.
+ * ground [m over the ellipsoid] from its footprint's box in the cell's frame. `masked`: the buildings left out (under an imported
+ * object — building-masks.ts): their triangles degenerate (their three corners one vertex — nothing drawn, in the image or the shadow).
  */
 export function nearCellArrays(
   buf: ArrayBuffer,
   vertBlocks: readonly number[],
   groundOf: (rank: number, minE: number, minN: number, maxE: number, maxN: number) => number,
   recBlocks: readonly number[] | null = null,
+  masked: Uint8Array | null = null,
 ): { pos: Float32Array; tris: Uint32Array; grounds: Float32Array } | null {
   const h = readMeshHeader(buf);
   if (!h) return null;
   const v = meshViews(buf, h);
   const pos = new Float32Array(h.vertices * 4);
   const grounds = new Float32Array(h.buildings);
+  // (each vertex's building where some are masked)
+  const hiddenVert = masked ? new Uint8Array(h.vertices) : null;
   for (let i = 0; i < h.vertices; i++) {
     pos[4 * i] = v.positions[3 * i]!;
     pos[4 * i + 1] = v.positions[3 * i + 1]!;
@@ -392,6 +408,7 @@ export function nearCellArrays(
     const g = groundOf(r, minE, minN, maxE, maxN);
     grounds[r] = g;
     for (let i = b.firstVertex; i < end; i++) pos[4 * i + 2]! += g;
+    if (hiddenVert && masked![r]) hiddenVert.fill(1, b.firstVertex, end);
   }
   const at = (i: number) => vertBlocks[Math.floor(i / NEAR_VERT_BLOCK)]! * NEAR_VERT_BLOCK + (i % NEAR_VERT_BLOCK);
   const tris = new Uint32Array(h.triangles * 4);
@@ -399,6 +416,7 @@ export function nearCellArrays(
     tris[4 * t] = at(v.indices[3 * t]!);
     tris[4 * t + 1] = at(v.indices[3 * t + 1]!);
     tris[4 * t + 2] = at(v.indices[3 * t + 2]!);
+    if (hiddenVert?.[v.indices[3 * t]!]) tris[4 * t + 1] = tris[4 * t + 2] = tris[4 * t]!;
     // (its leaf's record in the region's records — through the cell's record blocks; none without them)
     const tg = v.tags[t]!;
     tris[4 * t + 3] = recBlocks ? recBlocks[Math.floor(tg / NEAR_REC_BLOCK)]! * NEAR_REC_BLOCK + (tg % NEAR_REC_BLOCK) : NO_RECORD;
@@ -478,6 +496,17 @@ export class NearMeshes {
     this.mirrorPool = new RangePool(NEAR_MIRROR_VEC4S);
     this.writeRegion(L.tail, new Float32Array([NEAR_REGION_MARK, r.base + L.frames, r.base + L.table, r.base + L.records]));
     return true;
+  }
+  /** the masks under imported objects changed (building-masks.ts): the resident cells they touch let go — asked again, put with the
+   *  masks now (from the mesh pool's cache) */
+  remask(keys: ReadonlySet<string>) {
+    for (const k of keys) if (this.residents.has(k)) this.evict(k);
+  }
+  /** the buildings left out under imported objects in the resident cells */
+  maskedCount(): number {
+    let n = 0;
+    for (const r of this.residents.values()) n += r.masked ?? 0;
+    return n;
   }
   /** the cells resident with buildings drawn (their keys: the far layer leaves them — building-far.ts setHidden) */
   residentKeys(): Set<string> {
@@ -604,11 +633,11 @@ export class NearMeshes {
       if (J.rank < J.h.buildings) return;
       this.job = null;
       this.counts.groundMs += J.ms;
-      this.finish(J.c, J.h, J.grounds);
+      this.finish(J.c, J.h, J.grounds, J.boxes);
     }
   }
   /** a cell whose ground is in: into the reserve's blocks (none free: refused, asked again when next wanted) */
-  private finish(c: CellPrepared, h: MeshCellHeader, grounds: Float32Array) {
+  private finish(c: CellPrepared, h: MeshCellHeader, grounds: Float32Array, boxes: Float32Array) {
     const key = cellKey(c.x, c.y);
     if (!this.frame || !this.wanted.has(key) || this.residents.has(key)) {
       if (!this.residents.has(key)) this.cells().forget(c.x, c.y);
@@ -627,7 +656,14 @@ export class NearMeshes {
       this.cells().forget(c.x, c.y);
       return;
     }
-    const arrays = nearCellArrays(c.buf, vert, (rank) => grounds[rank]!, rec.length ? rec : null)!;
+    // (the buildings under an imported object — building-masks.ts: their footprint box's centre in a mask —, left out)
+    const centres = new Float32Array(2 * h.buildings);
+    for (let r = 0; r < h.buildings; r++) {
+      centres[2 * r] = (boxes[4 * r]! + boxes[4 * r + 2]!) / 2;
+      centres[2 * r + 1] = (boxes[4 * r + 1]! + boxes[4 * r + 3]!) / 2;
+    }
+    const masked = maskedBuildings({ lat: h.originLat, lon: h.originLon }, centres);
+    const arrays = nearCellArrays(c.buf, vert, (rank) => grounds[rank]!, rec.length ? rec : null, masked)!;
     // (its records, their heights set on the relief: the region's and the walker's contacts')
     const records = nearCellRecords(c.buf, arrays.grounds);
     const r: Resident = {
@@ -640,7 +676,8 @@ export class NearMeshes {
       records: 0,
       buildings: h.buildings,
       triangles: h.triangles,
-      contact: cellContact(c.buf, records),
+      contact: cellContact(c.buf, records, masked),
+      masked: masked ? masked.reduce((s, v) => s + v, 0) : 0,
     };
     this.writeFrame(r);
     this.raster.nearUpload(vert, arrays.pos, tri, arrays.tris, slot);
@@ -663,6 +700,7 @@ export class NearMeshes {
         c.buf,
         records,
         (o) => base + rec[Math.floor(o / NEAR_REC_BLOCK)]! * NEAR_REC_BLOCK + (o % NEAR_REC_BLOCK),
+        masked,
       );
       const at = idx && this.mirrorPool ? this.mirrorPool.alloc(idx.length / 4) : null;
       if (idx && at !== null) {

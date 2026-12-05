@@ -6,6 +6,9 @@ export default {
   GIS: "SIG",
   "URL of a WMS, WMTS, XYZ tiles, KML, KMZ or GeoJSON…": "URL d’un WMS, WMTS, tuiles XYZ, KML, KMZ ou GeoJSON…",
   "File…": "Fichier…",
+  "Examples…": "Exemples…",
+  "Examples shipped with the game": "Exemples fournis avec le jeu",
+  "Eiffel Tower (3D model, Paris)": "Tour Eiffel (modèle 3D, Paris)",
   "Heights over the WGS84 ellipsoid (GeoJSON)": "Hauteurs sur l’ellipsoïde WGS84 (GeoJSON)",
   "A KML, KMZ or GeoJSON file": "Un fichier KML, KMZ ou GeoJSON",
   "No layer yet: paste a service's URL, or open a KML, KMZ or GeoJSON file.":

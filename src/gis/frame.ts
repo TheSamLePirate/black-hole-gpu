@@ -43,11 +43,21 @@ export function boxRadius(b: LonLatBox): number {
  * Where to stand to see `box` whole. `fovV` the view's vertical field [°], `aspect` its width over its height; `hLow`/`hHigh`
  * the heights over the ellipsoid of the lowest and the highest things in the box [m] (the ground's, the data's). A point
  * (an empty box) is framed at `minDist`. Small and medium boxes are seen obliquely from the south (45°, more from far);
- * a box wider than ~1 500 km from straight above, the globe's way.
+ * a box wider than ~1 500 km from straight above, the globe's way. `pitch` another angle [°]; `over` the height the camera keeps
+ * `clearance` above (by default the highest: a 3D object is framed from beside it, over its ground — `hLow`).
  */
 export function frameBox(
   box: LonLatBox,
-  o: { fovV: number; aspect: number; hLow: number; hHigh: number; minDist?: number; clearance?: number },
+  o: {
+    fovV: number;
+    aspect: number;
+    hLow: number;
+    hHigh: number;
+    minDist?: number;
+    clearance?: number;
+    pitch?: number;
+    over?: number;
+  },
 ): Framing {
   const [lon, lat] = boxCentre(box);
   const r = boxRadius(box);
@@ -55,13 +65,13 @@ export function frameBox(
   // (a margin of a fifth round the box; the relief's own height as part of what must fit)
   const reach = Math.max(r * 1.2, (o.hHigh - o.hLow) * 0.6);
   const dist = Math.max(o.minDist ?? 600, reach / Math.tan(Math.max(half, 5 * D)));
-  const pitch = r > 750_000 ? 90 : r > 150_000 ? 65 : 45;
+  const pitch = o.pitch ?? (r > 750_000 ? 90 : r > 150_000 ? 65 : 45);
   const aimH = r > 150_000 ? 0 : (o.hLow + o.hHigh) / 2;
   const back = dist * Math.cos(pitch * D);
   let hM = aimH + dist * Math.sin(pitch * D);
   // (never under what is highest in the box, nor too close above it)
   const clear = o.clearance ?? Math.max(150, dist * 0.08);
-  hM = Math.max(hM, o.hHigh + clear);
+  hM = Math.max(hM, (o.over ?? o.hHigh) + clear);
   const { M } = radii(lat);
   const camLat = Math.max(-89.9, Math.min(89.9, lat - back / M / D));
   return { lat: camLat, lon, hM, aimLat: lat, aimLon: lon, aimH, dist, pitch };

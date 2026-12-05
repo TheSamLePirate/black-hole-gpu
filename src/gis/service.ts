@@ -7,7 +7,7 @@
 
 import { parseWmsCaps, parseWmtsCaps, pickFormat, capsKind, wmsDrawable, ServiceError, type CapLayer } from "./capabilities";
 import { boxUnion, boxesMeet, pickCrs, type LonLatBox } from "./crs";
-import { boxAround, frameBox, type Framing } from "./frame";
+import { boxAround, boxRadius, frameBox, type Framing } from "./frame";
 import { isGeoJson, parseGeoJson } from "./geojson";
 import { GisImages } from "./images";
 import { type KmlLink, maxHeight, parseKml, regionActive } from "./kml";
@@ -121,6 +121,9 @@ export class GisService {
   /** the image layers' order, bottom first */
   order: string[] = [];
   selected: string | null = null;
+  /** the 3D objects' extents once made (gis/models3d.ts GisModels.extent): their outline on the ground (lon, lat [°]) and heights
+   *  over the ellipsoid [m] — « Aller à » frames an object by them, the drape outlines the one selected */
+  objects: ((featureId: string) => { rings: [number, number][][]; hLow: number; hHigh: number } | null) | null = null;
   /** whether the viewer is open (its drawing and its requests asked only then) */
   open = false;
   private listeners = new Set<(e: GisEvent) => void>();
@@ -975,6 +978,22 @@ export class GisService {
     const f = this.features.get(id);
     let box: LonLatBox | null = null;
     let dataH: number | null = null;
+    // (a 3D object made: its own outline and heights — a model's Location is a point, its tower 300 m over it)
+    const ob = f ? this.objects?.(id) : null;
+    if (ob) {
+      let w = Infinity,
+        s = Infinity,
+        e = -Infinity,
+        n = -Infinity;
+      for (const r of ob.rings)
+        for (const [lon, lat] of r) {
+          w = Math.min(w, lon);
+          e = Math.max(e, lon);
+          s = Math.min(s, lat);
+          n = Math.max(n, lat);
+        }
+      if (Number.isFinite(w)) return { box: { w, s, e, n }, hLow: ob.hLow, hHigh: ob.hHigh };
+    }
     if (f) {
       box = f.box;
       dataH = f.geom ? maxHeight(f.geom) : null;
@@ -1022,6 +1041,23 @@ export class GisService {
     const t = this.targetOf(id);
     if (!t) return "nothing to frame (no extent known)";
     const v = this.host.view();
+    // (a 3D object made: framed whole from beside it, at the distance it asks — a tower taller than it is wide seen nearly level
+    // (15°), anything else at 30° —, the camera kept 20 m over its ground, not over its top; e2e gis-eiffel: the 45° from 900 m
+    // over the top's 150 m left the Eiffel Tower 21 % of the frame's height)
+    if (this.features.has(id) && this.objects?.(id)) {
+      const r = boxRadius(t.box);
+      const f = frameBox(t.box, {
+        fovV: v.fovV,
+        aspect: v.aspect,
+        hLow: t.hLow,
+        hHigh: t.hHigh,
+        minDist: 30,
+        pitch: t.hHigh - t.hLow > r ? 15 : 30,
+        over: t.hLow,
+        clearance: 20,
+      });
+      return this.host.goto(f);
+    }
     const f = frameBox(t.box, { fovV: v.fovV, aspect: v.aspect, hLow: t.hLow, hHigh: t.hHigh, minDist: 900 });
     return this.host.goto(f);
   }

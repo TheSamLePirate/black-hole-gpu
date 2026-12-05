@@ -7,6 +7,7 @@
 // (its bytes by the source's access, or from its KMZ), its pictures' mean colours with it; a failure is noted on its source.
 
 import type { Vec3 } from "../math/vec3";
+import { convexHull } from "../system/building-masks";
 import { geodeticToCart, WGS84_A, WGS84_F } from "../system/ellipsoid";
 import { readCollada } from "./collada";
 import { isGlb, readGltf } from "./gltf";
@@ -71,7 +72,29 @@ interface ModelSource {
 type State =
   | { state: "loading" }
   | { state: "error"; why: string }
-  | { state: "ready"; key: string; r: number; stamp: unknown; at: number; h?: number; again?: boolean; src?: ModelSource };
+  | {
+      state: "ready";
+      key: string;
+      r: number;
+      stamp: unknown;
+      at: number;
+      h?: number;
+      again?: boolean;
+      src?: ModelSource;
+      /** its outline on the ground (lon, lat [°]): a model's footprint hull, an extrusion's outer rings — the buildings it masks,
+       *  its framing, its pick */
+      rings?: [number, number][][];
+      /** its height over its anchor at its top [m], under it at its foot */
+      top?: number;
+      low?: number;
+    };
+
+/** an object's extent: its outline (lon, lat [°]) and its heights over the ellipsoid [m] — the framing's and the pick's */
+export interface ObjectExtent {
+  rings: [number, number][][];
+  hLow: number;
+  hHigh: number;
+}
 
 /** The local axes at a place: east, north, up (Earth-fixed unit vectors). */
 export function enuAxes(lat: number, lon: number): [Vec3, Vec3, Vec3] {
@@ -160,6 +183,9 @@ export class GisModels {
   stats = { made: 0, failed: 0, drawn: 0 };
   /** the instances drawn at the last frame: their feature and anchor (° and metres over the ellipsoid) — the automation's */
   placed: { id: string; lat: number; lon: number; h: number }[] = [];
+  /** the outlines of the objects standing on the ground among those drawn: the game's buildings under them left out
+   *  (system/building-masks.ts) — at the last frame */
+  masks: [number, number][][] = [];
 
   constructor(
     private g: GisService,
@@ -225,6 +251,7 @@ export class GisModels {
       let verts: Float32Array, idx: Uint32Array;
       let r = 1;
       let h: number | undefined;
+      let rings: [number, number][][] | undefined;
       const model = (f as GisFeature & { model?: FeatureModel }).model;
       const prev = this.states.get(key);
       let src = prev?.state === "ready" ? prev.src : undefined;
@@ -251,12 +278,37 @@ export class GisModels {
           ground,
         ));
         r = Math.hypot(...mesh.max.map((v, i) => v - mesh.min[i]!)) * Math.max(...model.pose.scale);
-      } else ({ verts, idx, r, h } = this.extruded(f));
+        // (its outline on the ground: the hull of its vertices seen from above — the craft's layout: x west, z north —, on a
+        // quarter-metre grid; its anchor's east, north as places)
+        const seen = new Set<number>();
+        const pts: [number, number][] = [];
+        for (let i = 0; i < verts.length; i += 10) {
+          const e = -verts[i]!,
+            n = verts[i + 2]!;
+          const q = Math.round(e * 4) * 1e6 + Math.round(n * 4);
+          if (seen.has(q)) continue;
+          seen.add(q);
+          pts.push([e, n]);
+        }
+        rings = [convexHull(pts).map(([e, n]) => [a.lon + e / (WGS84_A * k) / D, a.lat + n / WGS84_A / D] as [number, number])];
+      } else {
+        ({ verts, idx, r, h } = this.extruded(f));
+        const g = f.geom!;
+        const polys = g.type === "Polygon" ? [g.c] : g.type === "Multi" ? g.g.flatMap((q) => (q.type === "Polygon" ? [q.c] : [])) : [];
+        rings = polys.map((p) => p[0]!.map((c) => [c[0]!, c[1]!] as [number, number]));
+      }
       if (!idx.length) throw new Error("nothing to draw");
       // (removed meanwhile: not drawn)
       if (!this.states.has(key)) return;
+      // (its heights about its anchor: the craft's layout's y)
+      let top = -Infinity,
+        low = Infinity;
+      for (let i = 1; i < verts.length; i += 10) {
+        top = Math.max(top, verts[i]!);
+        low = Math.min(low, verts[i]!);
+      }
       this.meshes.setDynamicMesh(key, verts, idx);
-      this.states.set(key, { state: "ready", key, r, stamp, at: now, h, src });
+      this.states.set(key, { state: "ready", key, r, stamp, at: now, h, src, rings, top, low });
       this.stats.made++;
     } catch (e) {
       this.states.set(key, { state: "error", why: (e as Error).message });
@@ -393,7 +445,30 @@ export class GisModels {
     }
     this.stats.drawn = out.length;
     this.placed = near.filter((n) => out.some((o) => o.id === n.key)).map((n) => ({ id: n.f.id, lat: n.a.lat, lon: n.a.lon, h: n.a.h }));
+    // (the objects standing on the ground among those drawn: their outlines mask the game's buildings under them)
+    this.masks = [];
+    for (const n of near) {
+      const s = this.states.get(n.key);
+      if (s?.state === "ready" && s.h !== undefined && s.rings && out.some((o) => o.id === n.key)) this.masks.push(...s.rings);
+    }
     return out;
+  }
+
+  /** A shown object's extent once made (its outline, its heights over the ellipsoid), null before. */
+  extent(featureId: string): ObjectExtent | null {
+    const s = this.states.get(`gis:${featureId}`);
+    const f = this.g.features.get(featureId);
+    if (s?.state !== "ready" || !s.rings || !f) return null;
+    const h = s.h ?? this.anchor(f)?.h;
+    if (h === undefined) return null;
+    return { rings: s.rings, hLow: h + (s.low ?? 0), hHigh: h + (s.top ?? 0) };
+  }
+
+  /** The object a drawn instance is (the craft's pass's instance key — `gis:<feature>#n`): its feature, null when not ours. */
+  static featureOfInstance(key: string | null | undefined): string | null {
+    if (!key?.startsWith("gis:")) return null;
+    const i = key.lastIndexOf("#");
+    return key.slice(4, i < 0 ? undefined : i);
   }
 
   /** Forgets the objects (a source removed or read again: made again when shown). */

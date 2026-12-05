@@ -1,12 +1,15 @@
 // The GIS viewer's actions for the automation handle (`__bh.gis`) and TARS (ai/game-tools.ts `gis`): the service's own
 // operations (gis/service.ts), the explorer opened or closed — the same actions, states and checks as the panel's.
 
+import { GIS_SAMPLES } from "./samples";
 import type { GisService } from "./service";
 
 export interface GisPanelLike {
   readonly isOpen: boolean;
   show(): void;
   hide(): void;
+  /** one of the game's examples added (gis/samples.ts) and looked at: its source's id, null when unknown */
+  addExample?(id: string): Promise<string | null>;
 }
 
 export function gisApi(
@@ -98,6 +101,12 @@ export function gisApi(
     info: (layerId: string, lat: number, lon: number, z = 15) => g.featureInfo(layerId, lat, lon, z),
     /** waits for the project to be written (before a reload) */
     flush: () => g.flush(),
+    /** the game's examples (3D objects at their real place — gis/samples.ts): their ids, titles, credits */
+    examples: () => GIS_SAMPLES.map((s) => ({ id: s.id, title: s.title, credit: s.credit })),
+    /** one example added as a file (kept, offline) and looked at, as the panel's « Examples »: its source's id, null unknown */
+    example: (id: string) => panel.addExample?.(id) ?? Promise.resolve(null),
+    /** a 3D object's extent once made: its outline on the ground (lon, lat [°]) and heights over the ellipsoid [m]; null before */
+    extent: (featureId: string) => g.objects?.(featureId) ?? null,
   };
 }
 

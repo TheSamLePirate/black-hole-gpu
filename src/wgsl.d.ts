@@ -34,3 +34,7 @@ declare module "*.ttf" {
   const url: string;
   export default url;
 }
+declare module "*.kmz" {
+  const url: string;
+  export default url;
+}

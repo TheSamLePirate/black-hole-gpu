@@ -138,20 +138,25 @@ export function shipVerts(
       idx[k + 1] = idx[k + 2]!;
       idx[k + 2] = b;
     }
-  // two-sided materials: their triangles again, reversed, on copies of their vertices with the normals turned
+  // two-sided materials: their triangles again, reversed, on copies of their vertices with the normals turned — but for their
+  // closed pieces (whose backs are never seen: a beam, a box — the Eiffel Tower's lattice, 99 % of its edges paired)
   const two = m.groups.filter((g) => m.materials[g.material]?.twoSided);
   if (!two.length) return { verts: out, idx };
   const back = new Map<number, number>();
   const backIdx: number[] = [];
   let count = out.length / SHIP_FLOATS;
-  for (const g of two)
-    for (let k = g.start; k + 2 < g.start + g.count; k += 3)
+  for (const g of two) {
+    const closed = closedTriangles(m.pos, m.idx, g.start, g.count);
+    for (let k = g.start; k + 2 < g.start + g.count; k += 3) {
+      if (closed[(k - g.start) / 3]) continue;
       for (const j of [0, 2, 1]) {
         const v = idx[k + j]!;
         let c = back.get(v);
         if (c === undefined) back.set(v, (c = count++));
         backIdx.push(c);
       }
+    }
+  }
   const all = new Float32Array(count * SHIP_FLOATS);
   all.set(out);
   for (const [v, c] of back) {
@@ -162,6 +167,96 @@ export function shipVerts(
   allIdx.set(idx);
   allIdx.set(backIdx, idx.length);
   return { verts: all, idx: allIdx };
+}
+
+/**
+ * Which triangles of a run (`count` indices from `start`) belong to a closed piece: its vertices welded by position, a piece the
+ * triangles joined across a shared edge (not across a vertex alone: two beams touching at a corner stay two), closed when its
+ * edges are met once each way (a watertight surface, consistently wound — its inside never seen) but for at most `openShare` of
+ * them (a small hole: the inside seen only through it — the Eiffel Tower's beams, 279 000 of its triangles in pieces with < 1 %
+ * of their edges free). 1 a triangle of a closed piece. An open sheet, a piece more open, a piece with an edge wound the same way
+ * twice (a face turned inside out): 0.
+ */
+export const CLOSED_OPEN_SHARE = 0.05;
+export function closedTriangles(
+  pos: Float32Array,
+  idx: Uint32Array,
+  start: number,
+  count: number,
+  openShare = CLOSED_OPEN_SHARE,
+): Uint8Array {
+  const nt = Math.floor(count / 3);
+  const out = new Uint8Array(nt);
+  if (!nt) return out;
+  // the vertices welded by their position's bits (an open-addressed table)
+  const bits = new Uint32Array(pos.buffer, pos.byteOffset, pos.length);
+  const nv = pos.length / 3;
+  const size = 2 ** Math.ceil(Math.log2(Math.max(2, nv * 2)));
+  const table = new Int32Array(size).fill(-1);
+  const weld = new Int32Array(nv).fill(-1);
+  const wid = (v: number) => {
+    if (weld[v]! >= 0) return weld[v]!;
+    const x = bits[3 * v]!,
+      y = bits[3 * v + 1]!,
+      z = bits[3 * v + 2]!;
+    let h = (Math.imul(x, 73856093) ^ Math.imul(y, 19349663) ^ Math.imul(z, 83492791)) & (size - 1);
+    for (;;) {
+      const o = table[h]!;
+      if (o < 0) {
+        table[h] = v;
+        return (weld[v] = v);
+      }
+      if (bits[3 * o] === x && bits[3 * o + 1] === y && bits[3 * o + 2] === z) return (weld[v] = o);
+      h = (h + 1) & (size - 1);
+    }
+  };
+  const tw = new Int32Array(nt * 3);
+  for (let t = 0; t < nt; t++) for (let k = 0; k < 3; k++) tw[3 * t + k] = wid(idx[start + 3 * t + k]!);
+  // each directed edge (a · nv + b): how often met; each edge either way: its first triangle
+  const directed = new Map<number, number>();
+  const first = new Map<number, number>();
+  // the pieces: triangles joined across a shared edge (union-find)
+  const parent = new Int32Array(nt).map((_, i) => i);
+  const find = (a: number) => {
+    while (parent[a] !== a) a = parent[a] = parent[parent[a]!]!;
+    return a;
+  };
+  for (let t = 0; t < nt; t++)
+    for (let k = 0; k < 3; k++) {
+      const a = tw[3 * t + k]!,
+        b = tw[3 * t + ((k + 1) % 3)]!;
+      const e = a * nv + b;
+      directed.set(e, (directed.get(e) ?? 0) + 1);
+      const u = Math.min(a, b) * nv + Math.max(a, b);
+      const f = first.get(u);
+      if (f === undefined) first.set(u, t);
+      else {
+        const x = find(t),
+          y = find(f);
+        if (x !== y) parent[y] = x;
+      }
+    }
+  // each piece's edges, those free (not met once each way), and whether one is wound the same way twice
+  const edges = new Int32Array(nt),
+    free = new Int32Array(nt),
+    turned = new Uint8Array(nt);
+  for (let t = 0; t < nt; t++) {
+    const r = find(t);
+    for (let k = 0; k < 3; k++) {
+      const a = tw[3 * t + k]!,
+        b = tw[3 * t + ((k + 1) % 3)]!;
+      edges[r]!++;
+      const self = directed.get(a * nv + b)!,
+        back = directed.get(b * nv + a) ?? 0;
+      if (a === b || self !== 1 || back !== 1) free[r]!++;
+      if (a !== b && self === 2 && back === 0) turned[r] = 1;
+    }
+  }
+  for (let t = 0; t < nt; t++) {
+    const r = find(t);
+    out[t] = !turned[r] && free[r]! <= openShare * edges[r]! ? 1 : 0;
+  }
+  return out;
 }
 
 /**

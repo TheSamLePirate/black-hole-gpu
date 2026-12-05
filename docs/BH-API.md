@@ -1362,6 +1362,11 @@ The GIS viewer ([PLAN-GIS-VIEWER-AAA](PLAN-GIS-VIEWER-AAA.md), lot G1, 5 Dec 202
 | `pick(lat, lon, tolM = 50)` | `{ id, name }[]` | the features shown near a place, nearest first |
 | `info(layerId, lat, lon, z = 15)` | Promise<string> | a queryable WMS layer asked what is there (GetFeatureInfo, as text) |
 | `flush()` | Promise<void> | waits for the project to be written (before a reload) |
+| `examples()` | `{ id, title, credit }[]` | (G4-3D, 4th lot) the game's examples: 3D objects shipped at their real place (`src/gis/samples.ts`, built by `scripts/build-gis-samples.ts`) — `tour-eiffel` |
+| `example(id)` | Promise<`string \| null`> | one example added as the panel's « Examples » adds it (a file: kept in the project, offline) and looked at from its view; its source's id, null when unknown |
+| `extent(featureId)` | `{ rings, hLow, hHigh } \| null` | a 3D object's extent once made: its outline on the ground (lon, lat [°] — a model's footprint hull, an extrusion's outer rings) and its heights over the ellipsoid [m]; what « Aller à » frames, what masks the game's buildings; null before it is made |
+
+`state().models` (G4-3D): `{ made, failed, drawn, pictures, placed, masks, masked, overgroundRemasked }` — meshes made and failed, instances drawn, the picture array's use, each drawn object's anchor, the outlines masking the game's buildings now, the J8 buildings left out under them (`{ near, far }`: mesh cells, far records), and the relief tiles put again since the start because a mask changed (their far levels' overground — the IGN's surface model, z ≤ 13 — cut under the masks: `earth-tiles.ts` `remaskOverground`, `building-masks.ts` `overgroundCut`).
 
 ```js
 const s = await __bh.gis.add("http://localhost:4790/wms?SERVICE=WMS&REQUEST=GetCapabilities")

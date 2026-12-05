@@ -11877,6 +11877,20 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
   get nearCellsOn() {
     return this.nearCellsWant;
   }
+  /** PLAN-GIS-VIEWER-AAA G4-3D: the game's buildings under the GIS viewer's objects (system/building-masks.ts) — the masks changed,
+   *  the cells they touch (`keys`) put again, near and far, with them */
+  remaskBuildings(keys: ReadonlySet<string>) {
+    this.nearMeshes?.remask(keys);
+    this.buildingFar?.remask(keys);
+    // (and the far levels' overground — the IGN's surface model on the relief, a tower's own silhouette in it —: cut there too)
+    this.overgroundRemasked += this.earthTiles.remaskOverground();
+  }
+  /** the relief tiles put again for the masks (their overground cut or restored) since the start — state().gis.models */
+  overgroundRemasked = 0;
+  /** the buildings left out under the GIS objects now: near (mesh cells), far (records) */
+  maskedBuildings() {
+    return { near: this.nearMeshes?.maskedCount() ?? 0, far: this.buildingFar?.maskedCount() ?? 0 };
+  }
   /** on by default since Sam's decision of 17 Nov 2026 (J8-A flown strict with them); the page's hash `nearCells=0`: off from the start
    *  (the e2e that check the near scene's own buildings) */
   private nearCellsWant = new URLSearchParams(globalThis.location?.hash.slice(1) ?? "").get("nearCells") !== "0";

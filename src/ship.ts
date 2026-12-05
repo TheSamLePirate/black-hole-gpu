@@ -580,6 +580,18 @@ interface ShipTargetRes {
  * frame's): the free look's yaw and pitch, the lens, and the mount's eye, line of sight and up on the craft — a
  * named mount none (zeros): its pose the camera's own then.
  */
+/** ship.wgsl without the GIS pictures' array (binding 44) — a device of 16 sampled textures a stage (ShipRenderer.gisPicturesOn):
+ *  its declaration out, its sampling a white albedo (no vertex has a picture's material then: gisPicture hands out none). Throws
+ *  when the shader no longer has the two lines (a change there must change this too). */
+export function shipWithoutGisPictures(src: string): string {
+  const decl = /^@group\(0\) @binding\(44\) var gisAlbedo: texture_2d_array<f32>;.*$/m;
+  const use = /textureSampleGrad\(gisAlbedo, [^;]*\)\.rgb/;
+  if (!decl.test(src) || !use.test(src)) throw new Error("ship.wgsl: the GIS pictures' binding or its sampling not found");
+  const out = src.replace(decl, "").replace(use, "vec3f(1.0)");
+  if (out.includes("gisAlbedo")) throw new Error("ship.wgsl: gisAlbedo read elsewhere");
+  return out;
+}
+
 export function ownPose(look: [number, number], fov: number, mount: Mount | MountPose): number[] {
   if (typeof mount === "string") return [look[0], look[1], fov, 0, 0, 0, 0, 0, 0, 0, 0, 0];
   const d = [mount.aim[0] - mount.eye[0], mount.aim[1] - mount.eye[1], mount.aim[2] - mount.eye[2]];
@@ -629,6 +641,11 @@ export class ShipRenderer {
   /** the GIS objects' pictures (PLAN-GIS-VIEWER-AAA G4-3D): a layer each of GIS_PICTURE_PX², mipmapped, sRGB — ship.wgsl material
    *  200 + layer; made at the first, grown by doubling to GIS_PICTURE_LAYERS; their layers by the picture's key */
   private gisMaps: GPUTexture | null = null;
+  /** the GIS pictures' array bound (ship.wgsl binding 44): the hull's fragment stage reads 17 textures with it — a device of 16 a
+   *  stage (the WebGPU minimum: the CI's software adapter, 5 Dec 2026 — its pipeline refused, the page stopped) has it left out */
+  get gisPicturesOn() {
+    return this.device.limits.maxSampledTexturesPerShaderStage > 16;
+  }
   private gisPictures = new Map<string, number>();
   /** the instances' transforms and flags (the flown craft first) */
   private instBuf: GPUBuffer;
@@ -897,7 +914,10 @@ export class ShipRenderer {
       format: "depth32float",
       usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
     });
-    const module = (this.module = d.createShaderModule({ code: shipWGSL, label: "ship" }));
+    const module = (this.module = d.createShaderModule({
+      code: this.gisPicturesOn ? shipWGSL : shipWithoutGisPictures(shipWGSL),
+      label: "ship",
+    }));
     const cp = (entryPoint: string) => d.createComputePipeline({ layout: "auto", compute: { module, entryPoint } });
     const vertex: GPUVertexState = {
       module,
@@ -1202,7 +1222,11 @@ export class ShipRenderer {
     const ibuf = d.createBuffer({ size: idx.byteLength, usage: GPUBufferUsage.INDEX | GPUBufferUsage.COPY_DST });
     d.queue.writeBuffer(ibuf, 0, idx as Uint32Array<ArrayBuffer>);
     const c: V3 = [0, 1, 2].map((j) => (lo[j]! + hi[j]!) / 2) as V3;
-    this.meshes[key as ShipMeshId] = { vbuf, ibuf, count: idx.length, bound: { c, r: Math.hypot(...sub(hi, lo)) / 2, lo, hi } };
+    const mesh: Mesh = { vbuf, ibuf, count: idx.length, bound: { c, r: Math.hypot(...sub(hi, lo)) / 2, lo, hi } };
+    this.meshes[key as ShipMeshId] = mesh;
+    // (a GIS object — PLAN-GIS-VIEWER-AAA G4-3D: the Eiffel Tower's 559 000 triangles cost 9–17 ms of kerr-mini's frame from the
+    // Trocadéro, e2e gis-eiffel 5 Dec —: its levels of detail made in the CPU worker as the traffic's, drawn whole until they come)
+    if (key.startsWith("gis:")) this.lodsFor(mesh, verts, idx);
     if (old)
       void d.queue.onSubmittedWorkDone().then(() => {
         old.vbuf.destroy();
@@ -1229,6 +1253,8 @@ export class ShipRenderer {
    * grown by doubling — its layers copied, the bind groups made again.
    */
   async gisPicture(key: string, make: () => Promise<ImageBitmap | null>): Promise<number | null> {
+    // (a device of 16 textures a stage: none — the pictures' average colours, as past the array's last layer)
+    if (!this.gisPicturesOn) return null;
     const had = this.gisPictures.get(key);
     if (had !== undefined) return had;
     const layer = this.gisPictures.size;
@@ -2101,11 +2127,17 @@ export class ShipRenderer {
       },
       { binding: 27, resource: am.albedo.createView({ dimension: "2d-array" }) },
       { binding: 28, resource: am.normal.createView({ dimension: "2d-array" }) },
-      // (the GIS objects' pictures: white until the first)
-      {
-        binding: 44,
-        resource: (this.gisMaps ?? dummyArray([255, 255, 255, 255], "rgba8unorm-srgb")).createView({ dimension: "2d-array" }),
-      },
+      // (the GIS objects' pictures: white until the first — none on a device of 16 textures a stage, gisPicturesOn)
+      ...(this.gisPicturesOn
+        ? [
+            {
+              binding: 44,
+              resource: (this.gisMaps ?? dummyArray([255, 255, 255, 255], "rgba8unorm-srgb")).createView({
+                dimension: "2d-array",
+              }),
+            },
+          ]
+        : []),
       ...this.aerialEntries(),
     ];
     this.bindGen++;
@@ -3808,6 +3840,11 @@ export class ShipRenderer {
   private prevPoseData = new Float32Array(4 + MAX_INST * 16);
   /** each instance's key this frame (writeUniform): the flown craft's by its vessel and mount, the others' by kind and rank */
   private instKeys: string[] = [];
+  /** the key of the instance drawn `i`th at the last frame (`<mesh id>#<n>`; the identity's craft instance — surfaceAt's `craft`):
+   *  a click on a GIS object finds its feature by it (gis/models3d.ts featureOfInstance) */
+  instanceKey(i: number): string | null {
+    return this.instKeys[i] ?? null;
+  }
   /** the frame before's craft → camera maps by key, its projection's half tangents, its frame's number */
   private prevModels = new Map<string, Float32Array>();
   private prevProj: [number, number] = [1, 1];

@@ -4,7 +4,8 @@
 // the GPU's record pool by blocks (building-layer.ts RecordPool) under its declared budget — the farthest of the least wanted let go
 // when a nearer one does not fit —, its frame in the scene's written (moved with the scene); drawn by SceneryRaster (culled by the
 // GPU, boxes and quads, the shadow map). The near scene keeps its own buildings: those within its reach are left out (maskR).
-import { CELL_Z, cellKey, cellOf, cellOrigin, fromCell, readHeader, recordWords } from "./building-cells";
+import { CELL_Z, cellKey, cellOf, cellOrigin, fromCell, RECORD_WORDS, readHeader, recordWords } from "./building-cells";
+import { maskedBuildings } from "./building-masks";
 import { cellFrameInScene, cellPriority, type EyeState, POOL_RECORD_BYTES, RecordPool } from "./building-layer";
 import type { CellPool, CellPrepared, CellWant } from "./cell-pool";
 import { type Region, regionOf } from "./roofs";
@@ -31,6 +32,8 @@ interface Resident {
   at: number;
   /** its drawn ground's plane (groundPlane), sampled once */
   plane?: [number, number, number];
+  /** its buildings left out under imported objects (building-masks.ts) */
+  masked?: number;
 }
 /** the regions in the order trace.wgsl's farRoofAlbedo / farWallAlbedo read them (roofs.ts Region: their roofs' default, their colours) */
 export const FAR_REGIONS: readonly Region[] = [
@@ -235,7 +238,22 @@ export class BuildingFar {
     }
     const r: Resident = { x: c.x, y: c.y, slot, blocks, records: h.count, at: performance.now() };
     this.writeFrame(r, r.at);
-    this.raster.farUpload(blocks, recordWords(c.buf), slot);
+    // (the buildings under an imported object — building-masks.ts: their box's centre in a mask —: their walls, roof and sides 0,
+    // nothing drawn of them)
+    let words = recordWords(c.buf);
+    const f32 = new Float32Array(words.buffer, words.byteOffset, words.length);
+    const centres = new Float32Array(2 * h.count);
+    for (let i = 0; i < h.count; i++) {
+      centres[2 * i] = f32[i * RECORD_WORDS]!;
+      centres[2 * i + 1] = f32[i * RECORD_WORDS + 1]!;
+    }
+    const masked = maskedBuildings({ lat: h.originLat, lon: h.originLon }, centres);
+    if (masked) {
+      words = words.slice();
+      for (let i = 0; i < h.count; i++) if (masked[i]) words.fill(0, i * RECORD_WORDS + 3, i * RECORD_WORDS + 6);
+      r.masked = masked.reduce((s, v) => s + v, 0);
+    }
+    this.raster.farUpload(blocks, words, slot);
     this.residents.set(key, r);
     this.counts.put++;
   }
@@ -267,6 +285,18 @@ export class BuildingFar {
     const se = (at(D, 0) - at(-D, 0)) / (2 * D),
       sn = (at(0, D) - at(0, -D)) / (2 * D);
     return [h0, se, sn];
+  }
+
+  /** the masks under imported objects changed (building-masks.ts): the resident cells they touch let go — asked again, put with the
+   *  masks now (from the preparation pool's cache) */
+  remask(keys: ReadonlySet<string>) {
+    for (const k of keys) if (this.residents.has(k)) this.evict(k);
+  }
+  /** the buildings left out under imported objects in the resident cells */
+  maskedCount(): number {
+    let n = 0;
+    for (const r of this.residents.values()) n += r.masked ?? 0;
+    return n;
   }
 
   private evict(key: string) {

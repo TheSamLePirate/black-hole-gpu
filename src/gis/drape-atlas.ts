@@ -223,6 +223,15 @@ export class DrapeAtlas {
   private vectors(): GisFeature[] {
     const out: GisFeature[] = [];
     for (const f of this.g.shownFeatures()) if (f.geom && f.geom.type !== "Point") out.push(f);
+    // (a 3D object selected: its outline on the ground drawn as a selected polygon's — G4-3D)
+    const sel = this.g.selected ? this.g.features.get(this.g.selected) : undefined;
+    const ob = sel?.geom?.type === "Point" && this.g.shown(sel.layerId) ? this.g.objects?.(sel.id) : null;
+    if (sel && ob)
+      out.push({
+        ...sel,
+        geom: { type: "Polygon", c: ob.rings.slice(0, 1).map((r) => [...r, r[0]!].map(([lon, lat]) => [lon, lat])) },
+        style: { ...sel.style, fill: "rgba(0, 0, 0, 0)" },
+      });
     return out;
   }
   /** Follows the view: the levels placed, the pictures to make marked; whether anything is shown. */
@@ -239,7 +248,8 @@ export class DrapeAtlas {
     for (const L of this.images) maxZ = Math.max(maxZ, L.maxZ + 3);
     if (vec.length || this.g.linksWaiting()) maxZ = Math.max(maxZ, 21);
     this.levels = drapeLevels(v.lat, v.lon, v.footM, Math.min(21, maxZ));
-    const state = `${this.g.rev}|${this.g.selected ?? ""}`;
+    // (a selected 3D object's outline drawn once its extent is known: the pictures made again then)
+    const state = `${this.g.rev}|${this.g.selected ?? ""}|${this.g.selected && this.g.objects?.(this.g.selected) ? 1 : 0}`;
     for (let k = 0; k < this.levels.length; k++) {
       const want = `${levelKey(this.levels[k]!)}#${state}`;
       if (this.made[k] !== want) this.stale.add(k);
