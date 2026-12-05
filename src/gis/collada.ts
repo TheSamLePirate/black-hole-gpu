@@ -5,7 +5,7 @@
 // the asset's unit and up axis — turned to east, north, up [m] (Z_UP: x east, y north; Y_UP: x east, −z north). Pictures
 // are references resolved by the caller (in the KMZ, or beside it). Lines and other primitives are noted. Pure.
 
-import { type GisMesh, MESH_LIMITS, MeshBuilder, MeshError, normalMatrix } from "./mesh";
+import { det3, type GisMesh, MESH_LIMITS, MeshBuilder, MeshError, normalMatrix } from "./mesh";
 import { attr, child, kids, parseXml, text, type XmlNode } from "./xml";
 
 type M4 = number[];
@@ -169,6 +169,8 @@ export function readCollada(src: string, o: { resolve?: (path: string) => string
       if (!mesh) B.notes.add("geometries other than meshes (splines, breps)");
       return;
     }
+    // (a node mirrored — a negative scale, SketchUp's flipped components —: its triangles' winding turned)
+    B.mirrored = det3(M) < 0;
     for (const prim of mesh.children) {
       if (prim.local === "lines" || prim.local === "linestrips") {
         B.notes.add("lines of models (not drawn)");

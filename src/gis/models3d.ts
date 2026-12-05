@@ -57,7 +57,8 @@ export interface FeatureModel {
   pose: ModelPose;
 }
 
-/** a model as read: its mesh, its pictures' layers and mean colours (kept: made again on finer ground without reading it again) */
+/** a model as read: its mesh, each material's picture layer and each picture's mean colour (kept: made again on finer ground
+ *  without reading it again) */
 interface ModelSource {
   mesh: GisMesh;
   layers: (number | null)[];
@@ -97,6 +98,30 @@ async function bitmapOf(bytes: Uint8Array | null, url: string | null): Promise<I
     return blob ? await createImageBitmap(blob) : null;
   } catch {
     return null;
+  }
+}
+
+/** A picture times a colour (linear RGB; glTF's base colour factor over its base colour texture), at most 1024 px a side, its
+ *  alpha kept; the picture itself where it cannot be drawn here. */
+async function tinted(b: ImageBitmap, c: readonly number[]): Promise<ImageBitmap> {
+  if (typeof OffscreenCanvas !== "function") return b;
+  try {
+    const k = Math.min(1, 1024 / Math.max(b.width, b.height));
+    const w = Math.max(1, Math.round(b.width * k)),
+      h = Math.max(1, Math.round(b.height * k));
+    const cv = new OffscreenCanvas(w, h);
+    const x = cv.getContext("2d")!;
+    x.drawImage(b, 0, 0, w, h);
+    // (multiplying in sRGB is multiplying in linear: a power law)
+    x.globalCompositeOperation = "multiply";
+    x.fillStyle = `rgb(${[0, 1, 2].map((i) => Math.round(255 * Math.min(1, Math.max(0, c[i]!)) ** (1 / 2.2))).join(",")})`;
+    x.fillRect(0, 0, w, h);
+    x.globalCompositeOperation = "destination-in";
+    x.drawImage(b, 0, 0, w, h);
+    b.close();
+    return cv.transferToImageBitmap();
+  } catch {
+    return b;
   }
 }
 
@@ -164,19 +189,33 @@ export class GisModels {
     const mesh = await this.readModel(f, model);
     const sourceId = f.layerId.slice(0, f.layerId.indexOf("/"));
     const urlOf = (im: (typeof mesh.images)[number]) => (im.ref ? this.g.resourceUrl(im.ref, sourceId) : null);
-    // (each picture a layer of the pass's array — the same picture, the same layer —; a flat mean colour where none is left)
+    // (each material's picture a layer of the pass's array, its base colour baked in — the same picture and colour, the same
+    // layer —; a flat mean colour where none is left)
     const layers = await Promise.all(
-      mesh.images.map((im, i) =>
-        this.meshes.picture
-          ? this.meshes.picture(im.ref ? `${sourceId}:${im.ref}` : `${key}:${i}`, () => bitmapOf(im.bytes ?? null, urlOf(im)))
-          : Promise.resolve(null),
-      ),
+      mesh.materials.map((mt) => {
+        const im = mt.image !== undefined ? mesh.images[mt.image] : undefined;
+        if (!im || !this.meshes.picture) return Promise.resolve(null);
+        const white = mt.colour.slice(0, 3).every((c) => c > 0.995);
+        const tint = white
+          ? ""
+          : `#${mt.colour
+              .slice(0, 3)
+              .map((c) => Math.round(c * 1000))
+              .join(",")}`;
+        return this.meshes.picture(`${im.ref ? `${sourceId}:${im.ref}` : `${key}:${mt.image}`}${tint}`, async () => {
+          const b = await bitmapOf(im.bytes ?? null, urlOf(im));
+          return b && !white ? tinted(b, mt.colour) : b;
+        });
+      }),
     );
+    const flatImages = new Set(mesh.materials.flatMap((mt, k) => (mt.image !== undefined && layers[k] === null ? [mt.image] : [])));
     const means = await Promise.all(
-      mesh.images.map((im, i) => (layers[i] === null ? meanColour(im.bytes ?? null, urlOf(im)) : Promise.resolve(null))),
+      mesh.images.map((im, i) => (flatImages.has(i) ? meanColour(im.bytes ?? null, urlOf(im)) : Promise.resolve(null))),
     );
-    if (layers.some((l, i) => l === null && this.meshes.picture && mesh.images[i]))
+    if (this.meshes.picture && flatImages.size)
       this.g.noteOn(sourceId, "models: pictures over the pass's 64 drawn flat (their mean colour)");
+    if (mesh.materials.some((mt) => mt.blend || mt.cutoff !== undefined))
+      this.g.noteOn(sourceId, "models: transparent and cut-out materials drawn opaque");
     for (const n of mesh.notes) this.g.noteOn(sourceId, `models: ${n}`);
     return { mesh, layers, means };
   }
@@ -208,7 +247,7 @@ export class GisModels {
           mesh,
           model.pose,
           (i) => means[i] ?? null,
-          (i) => layers[i] ?? null,
+          (_i, k) => layers[k] ?? null,
           ground,
         ));
         r = Math.hypot(...mesh.max.map((v, i) => v - mesh.min[i]!)) * Math.max(...model.pose.scale);

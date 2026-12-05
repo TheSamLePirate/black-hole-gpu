@@ -980,6 +980,17 @@ fn trafficPaint(base: vec3f, q: vec3f, R: mat4x4f, geo: u32, engine: bool, fw: f
   return c;
 }
 
+/** A GIS picture's coordinate along one axis by its addressing (0 repeated — the sampler's —, 1 clamped inside its edge texels,
+ *  2 mirrored). */
+fn gisWrap(x: f32, mode: u32) -> f32 {
+  if (mode == 1u) { return clamp(x, 0.001, 0.999); }
+  if (mode == 2u) {
+    let t = x - 2.0 * floor(x * 0.5);
+    return select(t, 2.0 - t, t > 1.0);
+  }
+  return x;
+}
+
 @fragment
 fn fs(in: VOut, @builtin(front_facing) front: bool) -> @location(0) vec4f {
   // (S.air.x bit 8 — ship.debugFs, a measure —: a flat grey at once, the shading left out: what the geometry, its raster and its MSAA cost alone)
@@ -1379,11 +1390,22 @@ fn fs(in: VOut, @builtin(front_facing) front: bool) -> @location(0) vec4f {
     case 24u: { albedo = vec3f(0.1); metal = 0.0; rough = 0.5; coat = 0.0; emit = vec3f(0.35, 0.6, 1.0) * 0.6; }
     case 25u: { albedo = vec3f(0.25); metal = 0.0; rough = 0.8; coat = 0.0; }
     case 26u: { albedo = vec3f(0.62, 0.62, 0.6); metal = 0.3; rough = 0.5; coat = 0.2 * coat; }
-    // the GIS viewer's imported objects (PLAN-GIS-VIEWER-AAA G4-3D, src/gis/model-mesh.ts): a picture of theirs — a layer of the
-    // GIS array each, their material 200 + layer —, a matte finish (their flat colours are 90's)
+    // the GIS viewer's imported objects (PLAN-GIS-VIEWER-AAA G4-3D, src/gis/model-mesh.ts pictureMaterial): a picture of theirs —
+    // a layer of the GIS array each, their material 200 + layer + 64 × its addressing (3 × u's + v's: repeated, clamped,
+    // mirrored — the sampler repeats, the others folded here, the derivatives the UV's own) —, a matte finish (flat colours: 90)
     default: {
-      if (part >= 200u && part < 264u) {
-        albedo = textureSampleGrad(gisAlbedo, mapSamp, in.uv, i32(part - 200u), duvx, duvy).rgb;
+      // (their vertex colours — glTF COLOR_0 —: linear RGB in the UV and the ambient occlusion's float, interpolated as they are)
+      if (part == 199u) {
+        albedo = clamp(vec3f(in.uv.x, in.uv.y, in.ao), vec3f(0.0), vec3f(1.0));
+        metal = 0.0;
+        rough = 0.7;
+        coat = 0.0;
+      }
+      if (part >= 200u && part < 776u) {
+        let k = part - 200u;
+        let w = k / 64u;
+        let guv = vec2f(gisWrap(in.uv.x, w / 3u), gisWrap(in.uv.y, w % 3u));
+        albedo = textureSampleGrad(gisAlbedo, mapSamp, guv, i32(k % 64u), duvx, duvy).rgb;
         metal = 0.0;
         rough = 0.7;
         coat = 0.0;
@@ -1402,7 +1424,7 @@ fn fs(in: VOut, @builtin(front_facing) front: bool) -> @location(0) vec4f {
   rough = sqrt(sqrt(min(alpha * alpha + kernel, 1.0)));
   metal = clamp(metal, 0.0, 1.0);
   // baked per vertex (≈ 0.45 m triangles): softened a little, and the seams' own cavity added
-  let ao = pow(clamp(in.ao, 0.0, 1.0), 0.8) * mix(1.0, 0.55, seamDepth * bumpOn);
+  let ao = pow(clamp(select(in.ao, 1.0, part == 199u), 0.0, 1.0), 0.8) * mix(1.0, 0.55, seamDepth * bumpOn);
 
   // ---- lighting
   let v = normalize(-pS);

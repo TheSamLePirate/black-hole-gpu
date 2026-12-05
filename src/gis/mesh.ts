@@ -10,6 +10,8 @@ export interface GisMaterial {
   image?: number;
   unlit?: boolean;
   twoSided?: boolean;
+  /** its picture's addressing along u then v: 0 repeated (glTF's default), 1 clamped to its edge, 2 mirrored */
+  wrap?: [number, number];
   /** alpha: blended (glTF BLEND, COLLADA transparency), or masked below `cutoff` */
   blend?: boolean;
   cutoff?: number;
@@ -28,6 +30,8 @@ export interface GisMesh {
   nrm: Float32Array;
   /** u, v (v down, as the pictures: glTF's convention; COLLADA's flipped at its reader) */
   uv: Float32Array;
+  /** each vertex's colour (linear RGB, glTF COLOR_0), times its material's — absent: white */
+  col?: Float32Array;
   idx: Uint32Array;
   /** runs of `idx` by material */
   groups: { start: number; count: number; material: number }[];
@@ -109,11 +113,20 @@ export function normalMatrix(m: M4): number[] | null {
   ];
 }
 
+/** The determinant of a 4 × 4 matrix's upper 3 × 3 (either layout: a matrix and its transpose have the same). */
+export function det3(m: readonly number[]): number {
+  return m[0]! * (m[5]! * m[10]! - m[6]! * m[9]!) - m[1]! * (m[4]! * m[10]! - m[6]! * m[8]!) + m[2]! * (m[4]! * m[9]! - m[5]! * m[8]!);
+}
+
 /** A mesh being built: vertices appended by the readers, by material. */
 export class MeshBuilder {
   private pos: number[] = [];
   private nrm: number[] = [];
   private uv: number[] = [];
+  private col: number[] = [];
+  private coloured = false;
+  /** the triangles appended now under a mirroring transform (a negative determinant): their winding turned, their front kept */
+  mirrored = false;
   private tris = new Map<number, number[]>();
   materials: GisMaterial[] = [];
   images: GisImage[] = [];
@@ -122,19 +135,23 @@ export class MeshBuilder {
     return this.pos.length / 3;
   }
   private indices = 0;
-  /** A vertex [m, east north up], its normal (null: worked out from the faces), its texture coordinates; its index. */
-  vertex(p: number[], n: number[] | null, t: number[] | null): number {
+  /** A vertex [m, east north up], its normal (null: worked out from the faces), its texture coordinates, its colour (linear
+   *  RGB; null: white); its index. */
+  vertex(p: number[], n: number[] | null, t: number[] | null, c: readonly number[] | null = null): number {
     if (this.vertices >= MESH_LIMITS.vertices) throw new MeshError(`over ${MESH_LIMITS.vertices} vertices`);
     this.pos.push(p[0]!, p[1]!, p[2]!);
     this.nrm.push(n ? n[0]! : Number.NaN, n ? n[1]! : 0, n ? n[2]! : 0);
     this.uv.push(t ? t[0]! : 0, t ? t[1]! : 0);
+    this.col.push(c ? c[0]! : 1, c ? c[1]! : 1, c ? c[2]! : 1);
+    if (c) this.coloured = true;
     return this.vertices - 1;
   }
   triangle(material: number, a: number, b: number, c: number) {
     if (this.indices >= MESH_LIMITS.indices) throw new MeshError(`over ${MESH_LIMITS.indices} indices`);
     let l = this.tris.get(material);
     if (!l) this.tris.set(material, (l = []));
-    l.push(a, b, c);
+    if (this.mirrored) l.push(a, c, b);
+    else l.push(a, b, c);
     this.indices += 3;
   }
   /** The mesh: missing normals from the faces round each vertex. */
@@ -187,7 +204,8 @@ export class MeshBuilder {
       min.fill(0);
       max.fill(0);
     }
-    return { pos, nrm, uv, idx, groups, materials: this.materials, images: this.images, min, max, notes: [...this.notes] };
+    const col = this.coloured ? new Float32Array(this.col) : undefined;
+    return { pos, nrm, uv, col, idx, groups, materials: this.materials, images: this.images, min, max, notes: [...this.notes] };
   }
 }
 

@@ -6,7 +6,16 @@ import { describe, expect, test } from "bun:test";
 import { readCollada } from "../src/gis/collada";
 import { isGlb, readGltf } from "../src/gis/gltf";
 import { MeshError, posePoint } from "../src/gis/mesh";
-import { extrudedVerts, FLAT_MATERIAL, FOOT_SKIRT_M, flatUv, PICTURE_MATERIAL, SHIP_FLOATS, shipVerts } from "../src/gis/model-mesh";
+import {
+  extrudedVerts,
+  FLAT_MATERIAL,
+  FOOT_SKIRT_M,
+  flatUv,
+  PICTURE_MATERIAL,
+  SHIP_FLOATS,
+  shipVerts,
+  VERTEX_COLOUR_MATERIAL,
+} from "../src/gis/model-mesh";
 
 /** A GLB of a box: `sx` × `sy` × `sz` in glTF's axes (x left, y up, z front), its node moved by `t`; two materials. */
 function glbBox(sx: number, sy: number, sz: number, t: number[], extra: Record<string, unknown> = {}): Uint8Array {
@@ -204,7 +213,8 @@ describe("in the craft's layout", () => {
     expect(maxUp).toBeCloseTo(10, 5);
     // (the box lies west of its origin: east −4…0 → left 0…4)
     expect(minLeft).toBeCloseTo(0, 5);
-    expect(idx.length).toBe(12);
+    // 4 triangles, the two-sided material's 2 drawn again back to back
+    expect(idx.length).toBe(12 + 6);
     expect(n).toBeGreaterThanOrEqual(8);
     // the red material's UV: red
     const red = idx[0]!;
@@ -256,6 +266,88 @@ describe("in the craft's layout", () => {
     let low = Infinity;
     for (let v = 0; v < sk.verts.length / SHIP_FLOATS; v++) low = Math.min(low, sk.verts[v * SHIP_FLOATS + 1]!);
     expect(low).toBe(5 - FOOT_SKIRT_M);
+  });
+  test("two-sided: the triangles again reversed, on copies whose normals are turned; one-sided alone", async () => {
+    const m = await readGltf(glbBox(4, 10, 2, [0, 0, 0]));
+    const pose = { heading: 0, tilt: 0, roll: 0, scale: [1, 1, 1] as [number, number, number] };
+    const { verts, idx } = shipVerts(m, pose);
+    const g = m.groups.find((q) => m.materials[q.material]!.twoSided)!;
+    expect(g).toBeDefined();
+    // the last 6 indices: the two-sided group's two triangles reversed
+    const front = Array.from(idx.subarray(0, 12)).slice(g.start, g.start + g.count);
+    const back = Array.from(idx.subarray(12));
+    for (let t = 0; t < 2; t++) {
+      const [a, b, c] = front.slice(t * 3, t * 3 + 3) as [number, number, number];
+      const [a2, b2, c2] = back.slice(t * 3, t * 3 + 3) as [number, number, number];
+      // the same corners, a then c then b
+      for (const [x, y] of [
+        [a, a2],
+        [c, b2],
+        [b, c2],
+      ] as const)
+        for (const j of [0, 1, 2]) {
+          expect(verts[y * SHIP_FLOATS + j]).toBe(verts[x * SHIP_FLOATS + j]!);
+          expect(verts[y * SHIP_FLOATS + 3 + j]).toBeCloseTo(-verts[x * SHIP_FLOATS + 3 + j]!, 6);
+        }
+    }
+  });
+  test("a mirrored node (glTF, negative scale) and a mirroring KML Scale: the winding turned, the faces still outward", async () => {
+    // a single triangle facing up (+y in glTF) under a node scaled −1 in x: mirrored, its corners' order must turn so that
+    // its geometric normal (counter-clockwise front) stays up
+    const P = new Float32Array([0, 0, 0, 0, 0, 1, 1, 0, 0]);
+    const I = new Uint16Array([0, 1, 2, 0]);
+    const bin = new Uint8Array(36 + 8);
+    bin.set(new Uint8Array(P.buffer), 0);
+    bin.set(new Uint8Array(I.buffer), 36);
+    const doc = (scale: number[]) =>
+      JSON.stringify({
+        asset: { version: "2.0" },
+        scenes: [{ nodes: [0] }],
+        nodes: [{ mesh: 0, scale }],
+        meshes: [{ primitives: [{ attributes: { POSITION: 0 }, indices: 1 }] }],
+        accessors: [
+          { bufferView: 0, componentType: 5126, count: 3, type: "VEC3" },
+          { bufferView: 1, componentType: 5123, count: 3, type: "SCALAR" },
+        ],
+        bufferViews: [
+          { buffer: 0, byteOffset: 0, byteLength: 36 },
+          { buffer: 0, byteOffset: 36, byteLength: 6 },
+        ],
+        buffers: [{ byteLength: 44, uri: `data:application/octet-stream;base64,${Buffer.from(bin).toString("base64")}` }],
+      });
+    /** the triangle's geometric normal's up component in the craft's layout (y up; its winding as the pass culls) */
+    const upOf = (verts: Float32Array, idx: Uint32Array) => {
+      const p = (i: number) => [0, 1, 2].map((j) => verts[idx[i]! * SHIP_FLOATS + j]!);
+      const [a, b, c] = [p(0), p(1), p(2)] as [number[], number[], number[]];
+      const u = [b[0]! - a[0]!, b[1]! - a[1]!, b[2]! - a[2]!],
+        v = [c[0]! - a[0]!, c[1]! - a[1]!, c[2]! - a[2]!];
+      return u[2]! * v[0]! - u[0]! * v[2]!;
+    };
+    const pose = { heading: 0, tilt: 0, roll: 0, scale: [1, 1, 1] as [number, number, number] };
+    const plain = shipVerts(await readGltf(doc([1, 1, 1])), pose);
+    const mirrored = shipVerts(await readGltf(doc([-1, 1, 1])), pose);
+    const up = upOf(plain.verts, plain.idx);
+    expect(Math.abs(up)).toBeGreaterThan(0);
+    // mirrored by its node: the same side faces the same way
+    expect(Math.sign(upOf(mirrored.verts, mirrored.idx))).toBe(Math.sign(up));
+    // mirrored by the KML Scale (east −1): the same
+    const byScale = shipVerts(await readGltf(doc([1, 1, 1])), { ...pose, scale: [-1, 1, 1] });
+    expect(Math.sign(upOf(byScale.verts, byScale.idx))).toBe(Math.sign(up));
+    // and its normal (worked out from the faces) up as well — y in the layout
+    expect(Math.sign(byScale.verts[4]!)).toBe(Math.sign(plain.verts[4]!));
+  });
+  test("vertex colours (COLOR_0) times the material's colour: material 199, linear RGB in the UV and the AO's float", async () => {
+    const m = await readGltf(glbBox(4, 10, 2, [0, 0, 0]));
+    m.col = new Float32Array((m.pos.length / 3) * 3).fill(1);
+    m.col.set([0.5, 1, 0.25], 0);
+    const { verts, idx } = shipVerts(m, { heading: 0, tilt: 0, roll: 0, scale: [1, 1, 1] });
+    // the red material's vertex 0 (red × its colour): (0.5, 0, 0); the picture's material keeps its picture
+    const g = m.groups.find((q) => q.material === 0)!;
+    const v = idx[g.start]!;
+    const src = m.idx[g.start]!;
+    expect(verts[v * SHIP_FLOATS + 6]).toBe(VERTEX_COLOUR_MATERIAL);
+    const c = [verts[v * SHIP_FLOATS + 8]!, verts[v * SHIP_FLOATS + 9]!, verts[v * SHIP_FLOATS + 7]!];
+    expect(c).toEqual([m.col[src * 3]!, 0, 0]);
   });
   test("a model on the ground: its foot lowered to the skirt under the ground at its own place (a slope), the rest kept", async () => {
     const m = await readGltf(glbBox(4, 10, 2, [0, 0, 0]));

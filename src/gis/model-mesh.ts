@@ -14,8 +14,18 @@ import { type GisMesh, type ModelPose, posePoint } from "./mesh";
 export const SHIP_FLOATS = 10;
 /** the flat colours' material (ship.wgsl case 90) */
 export const FLAT_MATERIAL = 90;
-/** a picture's material: 200 + its layer in the GIS array (ship.wgsl, ship.ts gisPicture) */
+/** vertex colours' material (ship.wgsl case 199): linear RGB in the UV and the ambient occlusion's float — material 90's packed
+ *  bytes cannot be interpolated across a face (they striped it) */
+export const VERTEX_COLOUR_MATERIAL = 199;
+/** a picture's material: 200 + its layer in the GIS array (ship.wgsl, ship.ts gisPicture) + 64 × its addressing (3 × u's + v's:
+ *  0 repeated, 1 clamped, 2 mirrored — ship.wgsl `gisWrap`): 200…775 */
 export const PICTURE_MATERIAL = 200;
+/** the GIS array's layers (ship.ts GIS_PICTURE_LAYERS) */
+const PICTURE_LAYERS = 64;
+/** A picture's material: its layer and its addressing along u, v. */
+export function pictureMaterial(layer: number, wrap: readonly number[] = [0, 0]): number {
+  return PICTURE_MATERIAL + layer + PICTURE_LAYERS * (3 * (wrap[0] ?? 0) + (wrap[1] ?? 0));
+}
 /** an object's walls go this far under the ground at their place [m] — the buildings' skirt (mesh-cells.ts): the relief drawn
  *  differs from the game's by a metre or so (measured −0.5…+1.3 m about a model at the Plan de l'Aiguille, kerr-mini, 5 Dec) */
 export const FOOT_SKIRT_M = SKIRT_M;
@@ -31,9 +41,11 @@ export function flatUv(linear: readonly number[]): [number, number] {
 
 /**
  * A mesh in the craft's layout, posed (its east, north, up turned to the instance's left, up, forward). A material whose picture
- * has a layer (`layer[image]`) drawn with it (material 200 + layer, the mesh's own UVs — the base colour not applied: most are
- * white over a picture); any other flat, its base colour times `mean[image]` (a picture's mean linear colour; none: white). Its
- * triangles' winding kept (the frame's change x = −east, z = north is a rotation).
+ * has a layer (`layer(image, material)`: the picture as that material shows it — its base colour baked in by the caller) drawn
+ * with it (material 200 + layer, the mesh's own UVs); any other flat, its base colour times `mean[image]` (a picture's mean
+ * linear colour; none: white) times each vertex's colour (glTF COLOR_0). Its triangles' winding kept (the frame's change
+ * x = −east, z = north is a rotation), turned by a mirroring Scale (an odd number of negative axes); a two-sided material's
+ * triangles drawn again back to back (their normals turned: the pass culls back faces).
  *
  * `ground(east, north)`: the ground's height there over the model's origin [m] — given, a model standing on its origin (its
  * lowest within FOOT_NEAR_M of it) has its foot's vertices lowered to FOOT_SKIRT_M under the ground at their own place, when
@@ -43,7 +55,7 @@ export function shipVerts(
   m: GisMesh,
   pose: ModelPose,
   mean: (image: number) => readonly number[] | null = () => null,
-  layer: (image: number) => number | null = () => null,
+  layer: (image: number, material: number) => number | null = () => null,
   ground?: (east: number, north: number) => number,
 ): { verts: Float32Array; idx: Uint32Array } {
   const n = m.pos.length / 3;
@@ -60,11 +72,15 @@ export function shipVerts(
       if (posed[v * 3 + 2]! <= low + FOOT_BAND_M)
         posed[v * 3 + 2] = Math.min(posed[v * 3 + 2]!, ground(posed[v * 3]!, posed[v * 3 + 1]!) - FOOT_SKIRT_M);
   const verts = new Float32Array(n * SHIP_FLOATS);
-  const uvOf = m.materials.map((mt) => {
+  const linOf = m.materials.map((mt) => {
     const c = mt.image !== undefined ? mean(mt.image) : null;
-    return flatUv(c ? [mt.colour[0] * c[0]!, mt.colour[1] * c[1]!, mt.colour[2] * c[2]!] : mt.colour);
+    return c ? [mt.colour[0] * c[0]!, mt.colour[1] * c[1]!, mt.colour[2] * c[2]!] : [mt.colour[0], mt.colour[1], mt.colour[2]];
   });
-  const layerOf = m.materials.map((mt) => (mt.image !== undefined ? layer(mt.image) : null));
+  const uvOf = linOf.map((c) => flatUv(c));
+  const layerOf = m.materials.map((mt, k) => (mt.image !== undefined ? layer(mt.image, k) : null));
+  // (a mirroring scale: the normals' axes signed as the positions', the winding turned)
+  const sg = pose.scale.map((s) => (s < 0 ? -1 : 1)) as [number, number, number];
+  const mirror = sg[0] * sg[1] * sg[2] < 0;
   // (each vertex's material: the first group holding it)
   const matOf = new Int32Array(n).fill(-1);
   for (const g of m.groups) for (let k = g.start; k < g.start + g.count; k++) if (matOf[m.idx[k]!]! < 0) matOf[m.idx[k]!] = g.material;
@@ -91,18 +107,61 @@ export function shipVerts(
   const out = extra.length ? new Float32Array(next * SHIP_FLOATS) : verts;
   const put = (dst: number, v: number, material: number) => {
     const p: [number, number, number] = [posed[v * 3]!, posed[v * 3 + 1]!, posed[v * 3 + 2]!];
-    // (normals turned only: no scale — a non-uniform one bends them a little; the shading's lighting only)
-    const q = posePoint([m.nrm[v * 3]!, m.nrm[v * 3 + 1]!, m.nrm[v * 3 + 2]!], { ...pose, scale: [1, 1, 1] });
+    // (normals turned only: no scale — a non-uniform one bends them a little; the shading's lighting only —, mirrored by its signs)
+    const q = posePoint([m.nrm[v * 3]!, m.nrm[v * 3 + 1]!, m.nrm[v * 3 + 2]!], { ...pose, scale: sg });
     const L = layerOf[material] ?? null;
-    const uv = L !== null ? [m.uv[v * 2]!, m.uv[v * 2 + 1]!] : (uvOf[material] ?? flatUv([0.8, 0.8, 0.8]));
+    const lin = linOf[material] ?? [0.8, 0.8, 0.8];
+    // (a vertex colour: its own material, its linear colour in the UV and the AO's float)
+    const vc = L === null && m.col ? [lin[0]! * m.col[v * 3]!, lin[1]! * m.col[v * 3 + 1]!, lin[2]! * m.col[v * 3 + 2]!] : null;
+    const uv = L !== null ? [m.uv[v * 2]!, m.uv[v * 2 + 1]!] : vc ? [vc[0]!, vc[1]!] : (uvOf[material] ?? flatUv(lin));
     out.set(
-      [-p[0], p[2], p[1], -q[0], q[2], q[1], L !== null ? PICTURE_MATERIAL + L : FLAT_MATERIAL, 1, uv[0]!, uv[1]!],
+      [
+        -p[0],
+        p[2],
+        p[1],
+        -q[0],
+        q[2],
+        q[1],
+        L !== null ? pictureMaterial(L, m.materials[material]?.wrap) : vc ? VERTEX_COLOUR_MATERIAL : FLAT_MATERIAL,
+        vc ? vc[2]! : 1,
+        uv[0]!,
+        uv[1]!,
+      ],
       dst * SHIP_FLOATS,
     );
   };
   for (let v = 0; v < n; v++) put(v, v, Math.max(0, matOf[v]!));
   for (let k = 0; k < extra.length; k += 2) put(n + k / 2, extra[k]!, extra[k + 1]!);
-  return { verts: out, idx };
+  if (mirror)
+    for (let k = 0; k + 2 < idx.length; k += 3) {
+      const b = idx[k + 1]!;
+      idx[k + 1] = idx[k + 2]!;
+      idx[k + 2] = b;
+    }
+  // two-sided materials: their triangles again, reversed, on copies of their vertices with the normals turned
+  const two = m.groups.filter((g) => m.materials[g.material]?.twoSided);
+  if (!two.length) return { verts: out, idx };
+  const back = new Map<number, number>();
+  const backIdx: number[] = [];
+  let count = out.length / SHIP_FLOATS;
+  for (const g of two)
+    for (let k = g.start; k + 2 < g.start + g.count; k += 3)
+      for (const j of [0, 2, 1]) {
+        const v = idx[k + j]!;
+        let c = back.get(v);
+        if (c === undefined) back.set(v, (c = count++));
+        backIdx.push(c);
+      }
+  const all = new Float32Array(count * SHIP_FLOATS);
+  all.set(out);
+  for (const [v, c] of back) {
+    all.set(out.subarray(v * SHIP_FLOATS, (v + 1) * SHIP_FLOATS), c * SHIP_FLOATS);
+    for (let j = 3; j < 6; j++) all[c * SHIP_FLOATS + j] = -all[c * SHIP_FLOATS + j]!;
+  }
+  const allIdx = new Uint32Array(idx.length + backIdx.length);
+  allIdx.set(idx);
+  allIdx.set(backIdx, idx.length);
+  return { verts: all, idx: allIdx };
 }
 
 /**

@@ -6,7 +6,7 @@
 // Its axes: +Y up, +Z the asset's front, +X its left — turned to east, north, up with the front facing north. Compressed
 // geometry (Draco, meshopt) is refused with its reason, never half-read. Pure.
 
-import { IDENTITY, type GisMesh, MESH_LIMITS, MeshBuilder, MeshError, mul, normalMatrix, trs } from "./mesh";
+import { det3, IDENTITY, type GisMesh, MESH_LIMITS, MeshBuilder, MeshError, mul, normalMatrix, trs } from "./mesh";
 
 const COMPONENTS: Record<number, { bytes: number; read: (d: DataView, o: number) => number; norm: number }> = {
   5120: { bytes: 1, read: (d, o) => d.getInt8(o), norm: 127 },
@@ -129,24 +129,32 @@ export async function readGltf(
     else B.images.push({});
   }
   const textures = arr(json.textures);
+  const samplers = arr(json.samplers);
+  // (glTF's wrap modes: 10497 REPEAT, 33071 CLAMP_TO_EDGE, 33648 MIRRORED_REPEAT)
+  const wrapOf = (w: unknown) => (Number(w) === 33071 ? 1 : Number(w) === 33648 ? 2 : 0);
   for (const m of arr(json.materials)) {
     const pbr = obj(m.pbrMetallicRoughness);
     const f = arr<number>(pbr.baseColorFactor);
     const t = obj(pbr.baseColorTexture);
-    const src = t.index !== undefined ? obj(textures[Number(t.index)]).source : undefined;
+    const tex = t.index !== undefined ? obj(textures[Number(t.index)]) : {};
+    const src = tex.source;
+    const smp = tex.sampler !== undefined ? obj(samplers[Number(tex.sampler)]) : {};
+    const wrap: [number, number] = [wrapOf(smp.wrapS ?? 10497), wrapOf(smp.wrapT ?? 10497)];
     if (t.texCoord) B.notes.add("pictures on a second texture coordinate set (the first used)");
     if (obj(t.extensions).KHR_texture_transform) B.notes.add("texture transforms (KHR_texture_transform) not applied");
     B.materials.push({
       colour: f.length === 4 ? [f[0]!, f[1]!, f[2]!, f[3]!] : [1, 1, 1, 1],
       image: src !== undefined ? Number(src) : undefined,
+      wrap: wrap[0] || wrap[1] ? wrap : undefined,
       unlit: !!obj(m.extensions).KHR_materials_unlit,
       twoSided: !!m.doubleSided,
       blend: m.alphaMode === "BLEND",
       cutoff: m.alphaMode === "MASK" ? Number(m.alphaCutoff ?? 0.5) : undefined,
     });
   }
+  // (a primitive without a material: glTF's default one, white — its vertex colours shown as they are, glTF 2.0 §3.9.6)
   const fallback = B.materials.length;
-  B.materials.push({ colour: [0.8, 0.8, 0.8, 1] });
+  B.materials.push({ colour: [1, 1, 1, 1] });
 
   // the scene's nodes
   const nodes = arr(json.nodes);
@@ -184,6 +192,8 @@ export async function readGltf(
   const primitives = (mesh: Json, M: number[]) => {
     const N = normalMatrix(M);
     if (!N) return;
+    // (a node mirrored — a negative scale —: its triangles' winding turned, glTF 2.0 §3.7.4)
+    B.mirrored = det3(M) < 0;
     for (const p of arr(mesh.primitives)) {
       const mode = Number(p.mode ?? 4);
       if (mode < 4) {
@@ -195,6 +205,8 @@ export async function readGltf(
       const P = read(Number(at.POSITION));
       const Nn = at.NORMAL !== undefined ? read(Number(at.NORMAL)) : null;
       const T = at.TEXCOORD_0 !== undefined ? read(Number(at.TEXCOORD_0)) : null;
+      // (each vertex's colour: linear RGB or RGBA, floats or normalised integers)
+      const Cc = at.COLOR_0 !== undefined ? read(Number(at.COLOR_0)) : null;
       const count = P.v.length / P.n;
       const base = B.vertices;
       for (let q = 0; q < count; q++) {
@@ -214,7 +226,12 @@ export async function readGltf(
           nn = [N[0]! * a + N[1]! * b + N[2]! * c, N[3]! * a + N[4]! * b + N[5]! * c, N[6]! * a + N[7]! * b + N[8]! * c];
           nn = [-nn[0]!, nn[2]!, nn[1]!];
         }
-        B.vertex([-w[0]!, w[2]!, w[1]!], nn, T ? [T.v[q * 2]!, T.v[q * 2 + 1]!] : null);
+        B.vertex(
+          [-w[0]!, w[2]!, w[1]!],
+          nn,
+          T ? [T.v[q * 2]!, T.v[q * 2 + 1]!] : null,
+          Cc ? [Cc.v[q * Cc.n]!, Cc.v[q * Cc.n + 1]!, Cc.v[q * Cc.n + 2]!] : null,
+        );
       }
       const ix = p.indices !== undefined ? read(Number(p.indices)).v : Float64Array.from({ length: count }, (_, k) => k);
       const mat = p.material !== undefined && Number(p.material) < fallback ? Number(p.material) : fallback;
