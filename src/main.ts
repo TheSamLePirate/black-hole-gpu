@@ -9258,6 +9258,8 @@ async function main() {
       return v.shipMount === "cockpit" || v.shipMount === "cabin";
     },
     // (the film's sound — RV4 —: its calls played back on an offline engine, the player's mix of the engines and the ambience)
+    // (RV3: a converged frame's scene at the film's time)
+    time: () => sim.time,
     renderSound: (calls, seconds, preroll) => {
       const mix = sound.mixNow();
       return renderCalls(calls, {

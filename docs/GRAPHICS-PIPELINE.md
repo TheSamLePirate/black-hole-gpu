@@ -138,6 +138,15 @@ Un enregistrement ne rejoue jamais ces réglages (`STUDIO_OWNED`) : un vol joué
 Ce qui bloque une image du film (Rendu › Vidéo « Attendre ») : « Toutes les données » (défaut) — `readiness` (tuiles, cellules, scènes)
 et les compilations (`frameCompleteness`), le trajet préparé d'abord ; « Les shaders seulement (rapide) » — les compilations seules,
 les données telles qu'elles sont, pas de trajet préparé (e2e `studio-rv8`, `RV8_WAIT=shaders`).
+
+**Les images tracées convergées (RV3, 5 déc.)** — aucune passe nouvelle : le chemin hors ligne existant (`startOffline`,
+`offlineFrame` : le noyau qualité par bandes, puis `writeResolve`, `encodePost` et l'affichage) servi par l'horloge du film
+(`FilmClock.still`, `src/studio/film-clock.ts` ; `__bh.film.still` en est le client). Le Studio l'appelle, l'image complète, pour
+chaque image sans raster dans la vue (`renderer.rasterInView` faux : l'espace, le trou noir, la Terre lointaine), à la taille de la
+toile et à N échantillons par pixel (Rendu › Vidéo « Scènes tracées » : vivantes par défaut, 16 ou 64) ; la capture lit la cible hors
+ligne (`exportTarget`). Mesuré (ce Mac, M1 Max, 1280×720, 16 éch., e2e `studio-rv3`, 5 déc.) : Gargantua 6,6 s l'image (médiane),
+l'Endurance à 300 km 0,63 s ; une image raster reste vivante. **Défaut ouvert** : l'image hors ligne vire au rouge face à celle de
+l'écran, même convergée sur le même noyau (PROBLEMES-A-REGLER, « Le rendu hors ligne vire au rouge »).
 **Le son des films (RV4, 4 déc.)** : hors GPU. Les appels au moteur sonore gardés avec chaque image (enregistrement) ou chaque pas
 (film à partir de maintenant), rejoués après les images sur un `OfflineAudioContext`, encodés AAC par `AudioEncoder` et écrits comme
 seconde piste du MP4 (`src/video.ts`). Le rendu du son se fait après la dernière image : il n'ajoute rien au temps par image.
@@ -1931,7 +1940,7 @@ Paris jusqu'à `earthSettled` » chronométré par étape.
 
 <!-- pipeline-inventory:begin (bun scripts/pipeline-inventory.ts --write) -->
 
-_Généré le 2026-12-05T04:15:41Z sur `5d2a11936` (arbre de travail). Ne pas éditer à la main : relancer l'outil._
+_Généré le 2026-12-05T04:46:09Z sur `711468324` (arbre de travail). Ne pas éditer à la main : relancer l'outil._
 
 **136 sites de création de pipeline** (92 rendu, 44 calcul, dont 71 asynchrones) et 48 `createShaderModule` dans 34 fichiers ; **49 programmes WGSL** (17 fichiers .wgsl, 32 chaînes dans le TypeScript) ; **67 libellés de passes** du profileur GPU (+ 11 sites à libellé dynamique).
 
@@ -2015,7 +2024,7 @@ _Généré le 2026-12-05T04:15:41Z sur `5d2a11936` (arbre de travail). Ne pas é
 | `src/renderer.ts:11298` | compute async | `clouds` | `cloudShadow` |
 | `src/renderer.ts:11380` | compute async | `sky ambient write` | `cloudLightVolume` |
 | `src/renderer.ts:11462` | compute async | — | `skyAmbient` |
-| `src/renderer.ts:14073` | compute async | — | `probe` |
+| `src/renderer.ts:14078` | compute async | — | `probe` |
 | `src/sea/fft-gpu.ts:131` | compute | — | — |
 | `src/ship.ts:894` | compute | — | `vs` |
 | `src/ship.ts:914` | render | — | `fsJetGlass` |
@@ -2221,12 +2230,12 @@ _Généré le 2026-12-05T04:15:41Z sur `5d2a11936` (arbre de travail). Ne pas é
 | `clouds' shadow map` | `src/renderer.ts:11330` | 1 |
 | `clouds' light volume` | `src/renderer.ts:11411` | 1 |
 | `sky ambient` | `src/renderer.ts:11493` | 1 |
-| `clouds' history` | `src/renderer.ts:12245` | 1 |
-| `body raster heights` | `src/renderer.ts:12816` | 1 |
-| `scenery raster cull` | `src/renderer.ts:13094` | 1 |
-| `ground occlusion` | `src/renderer.ts:13138` | 1 |
-| `trees' shadow map` | `src/renderer.ts:13143` | 1 |
-| `horizon bake` | `src/renderer.ts:13431` | 1 |
+| `clouds' history` | `src/renderer.ts:12250` | 1 |
+| `body raster heights` | `src/renderer.ts:12821` | 1 |
+| `scenery raster cull` | `src/renderer.ts:13099` | 1 |
+| `ground occlusion` | `src/renderer.ts:13143` | 1 |
+| `trees' shadow map` | `src/renderer.ts:13148` | 1 |
+| `horizon bake` | `src/renderer.ts:13436` | 1 |
 | `ship probe: mips` | `src/ship.ts:2099` | 1 |
 | `ship probe: GGX` | `src/ship.ts:2111` | 1 |
 | `ship probe: SH` | `src/ship.ts:2118` | 1 |
@@ -2250,11 +2259,11 @@ Libellés dynamiques (calculés à l'exécution) :
 - `src/renderer.ts:7770` — `label`
 - `src/renderer.ts:7771` — `label`
 - `src/renderer.ts:9129` — `label`
-- `src/renderer.ts:12158` — `label`
-- `src/renderer.ts:12822` — `label`
-- `src/renderer.ts:12853` — `label`
-- `src/renderer.ts:13123` — `label`
-- `src/renderer.ts:13169` — `label`
+- `src/renderer.ts:12163` — `label`
+- `src/renderer.ts:12827` — `label`
+- `src/renderer.ts:12858` — `label`
+- `src/renderer.ts:13128` — `label`
+- `src/renderer.ts:13174` — `label`
 - `src/ship.ts:847` — `label`
 
 #### A.3b Passes jamais chronométrées (ni libellé du profileur, ni horodatage transmis)
@@ -2279,7 +2288,7 @@ Leur coût n'apparaît que dans l'intervalle de complétion de la frame (ou d'un
 | render pass | `src/noise3d.ts:124` |
 | render pass | `src/renderer.ts:5775` |
 | compute pass | `src/renderer.ts:8862` |
-| compute pass | `src/renderer.ts:14092` |
+| compute pass | `src/renderer.ts:14097` |
 | compute pass | `src/sea/fft-gpu.ts:275` |
 | compute pass | `src/sea/fft-gpu.ts:279` |
 | render pass | `src/ship.ts:3570` |

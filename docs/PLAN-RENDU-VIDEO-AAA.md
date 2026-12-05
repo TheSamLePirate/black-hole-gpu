@@ -6,7 +6,8 @@ RV2 fait (le Studio, 4 déc. 16:00 UTC) ; RV7 fait en premier palier (● → Re
 RV4 fait (le son le 4 déc. 17:30 UTC ; le fichier écrit au fil de l'eau, les débits et la suite PNG le 5 déc.) ; RV8 premier lot
 mesuré (4 déc. 21:20 UTC : le trajet préparé ne fait pas encore gagner de temps, la qualité du film est la sienne, le film rapide
 « shaders seulement » 7,3× plus vite) ; RV12 fait (5 déc. 03:55 UTC : sans appareil, la caméra libre filmée — le Golden Gate au
-couchant, le terminateur de la Lune —, une attente parasite sur la Lune corrigée).**
+couchant, le terminateur de la Lune —, une attente parasite sur la Lune corrigée) ; RV3 premier lot (5 déc. : les images tracées
+convergées par le Studio, « Scènes tracées » ; la couleur du rendu hors ligne à corriger, vivantes par défaut en attendant).**
 **Mode : normal** (décision de Sam, 4 déc. 2026). **Machine visée : ce Mac (M1 Max).**
 
 Références : [stratégie](ANALYSE-STRATEGIE-RENDU-2026-11-03.md) §7 (architecture), §8 (performance), §19 (expérience complète) ;
@@ -221,6 +222,32 @@ au cockpit, absente de l'écran capturé avant (**expliquée en RV7** : l'avant 
   reflets par le mélange temporel. Pas de cible à part.
 - Vérifier ce que la cible hors ligne perd face à l'image vivante dans une scène tracée : masque du cockpit, disques, temporel.
   Combler ce qui se voit.
+
+**Fait en premier lot le 5 déc. (ce Mac, M1 Max, e2e `studio-rv3` 1/1).** L'image convergée de `__bh.film.still` (PV5) passe dans
+l'horloge du film (`FilmClock.still`, `src/studio/film-clock.ts`) : `__bh.film.still` et le Studio en sont deux clients. Le Studio
+(`StudioJob.converge: { spp, capS }`) l'appelle pour chaque image complète sans raster dans la vue (`renderer.rasterInView` faux) ;
+une image où le raster dessine (la Terre proche, un corps proche) reste vivante. Une image non convergée dans `capS` (120 s) est prise
+vivante et dite. Rendu › Vidéo a « Scènes tracées » : vivantes, convergées à 16 ou à 64 échantillons par pixel (`data-testid=video-traced`).
+Le rapport compte `converged`, `convergeMs`, `liveRaster` et `convergeFailed`. Planches `docs/progress/rendu-video/rv3-*.jpg` (vivant |
+convergé, entier puis recadré ×4).
+
+| Scène (8 images, 1280×720) | Vivant : médiane par image | Convergé 16 éch. : par image | Grain vivant → convergé | Écart de blocs vivant/convergé |
+|---|---|---|---|---|
+| Gargantua et l'Endurance | 124 ms | 6,6 s (8/8 convergées) | 1,89 → 0,97 | 4,9 (max 54) |
+| L'Endurance à 300 km au-dessus de la Terre | 60 ms (une image à 30 s) | 0,63 s (8/8) | 0,75 → 0,51 | 1,8 |
+| Chamonix, cockpit (raster) | 63 ms | 84 ms (0/8 : les 8 laissées vivantes) | — | 0,13 |
+
+- **Ce qui se gagne** : le damier du tracé entrelacé disparaît, l'anneau de photons est net, le grain est divisé par deux. L'Endurance
+  et son maillage restent dans l'image convergée (la chaîne post la compose).
+- **Ce qui se perd : la couleur.** L'image hors ligne vire au rouge : moins de bleu partout, ciel compris. L'écran, convergé sur le même
+  noyau qualité, garde la couleur du temps réel (sonde, planche `rv3-colour-probe.jpg`). La cause n'est pas trouvée
+  (PROBLEMES-A-REGLER, « Le rendu hors ligne vire au rouge »). Le défaut de « Scènes tracées » reste donc **vivantes** ; le choix de
+  16 par défaut est repoussé à la correction. Le défaut touche aussi les films promo convergés (`film.still`, PV5).
+- **Non fait dans ce lot** : n images tenues au même instant pour les images hybrides (Terre raster, ciel tracé) ; le flou de mouvement
+  du flot dans l'image convergée (`shutter` hors ligne à 0) ; 64 échantillons non mesurés ; le masque du cockpit en scène tracée non
+  vérifié.
+- **Appris** : un second `flyAt` sur un relief désormais chargé ne place pas l'appareil comme le premier, posé sur le relief grossier.
+  Pour comparer deux films, poser la scène deux fois avant le premier (l'e2e `again`).
 
 ### RV4 — La sortie : un fichier écrit au fil de l'eau, avec le son
 

@@ -180,6 +180,9 @@ export interface VideoJob {
   saveTo?: "browser" | "pick";
   /** RV4: each frame also a PNG in a folder chosen at the start */
   png?: boolean;
+  /** RV3: the Studio's traced frames (space, the hole, the far Earth: no raster in the view) rendered to convergence at these samples
+   *  a pixel, or "live" (the default; one sample a pixel, blended — a draft's always); the raster's frames stay live */
+  traced?: "live" | number;
 }
 
 /** A video done: its file and what it is. */
@@ -286,6 +289,7 @@ function mountPanel(): HTMLElement {
             ${L(t("Pixel ratio"), '<input id="v-ratio" type="number" min="1" max="2" step="0.1" value="1" data-testid="video-ratio" />', t("Each frame drawn this much larger, then brought down to the film's size (1.2: 44 % more pixels, finer edges)"))}
           </div>
           ${L(t("Wait for"), '<select id="v-wait" data-testid="video-wait"></select>', t("Each frame waits for the world's data (tiles, buildings, forests) and the shaders: complete frames. Or for the shaders alone: a quick film, its frames with the data as they stand"))}
+          ${L(t("Traced scenes"), '<select id="v-traced" data-testid="video-traced"></select>', t("The frames the tracer draws alone — space, the black hole, the Earth seen from afar — rendered to convergence at so many samples a pixel: clean, slower. Live: as on screen. The Earth's raster near the ground is always live"))}
           <label class="check" title="${esc(t("The engines, the wind and the game's events, as heard in the game — without the interface's beeps, the voices and the music (MP4)"))}"><input id="v-sound" type="checkbox" checked data-testid="video-sound" /> ${esc(t("The game's sound"))}</label>
           <label class="check" title="${esc(t("After the video, the scene returns to where it was (else it goes on from the video's end)"))}"><input id="v-restore" type="checkbox" checked /> ${esc(t("Return to the start afterwards"))}</label>
           <div id="v-note" class="note"></div>
@@ -337,6 +341,7 @@ export function setupRenderDialog(d: DialogDeps) {
   const vSub = $<HTMLSelectElement>("v-sub");
   const vRatio = $<HTMLInputElement>("v-ratio");
   const vWait = $<HTMLSelectElement>("v-wait");
+  const vTraced = $<HTMLSelectElement>("v-traced");
   const vSound = $<HTMLInputElement>("v-sound");
   const vNote = $<HTMLElement>("v-note");
   const vShutter = $<HTMLSelectElement>("v-shutter");
@@ -399,6 +404,15 @@ export function setupRenderDialog(d: DialogDeps) {
   fill(vShutter, Object.keys(SHUTTERS), "180° (half a frame)");
   vSub.innerHTML = ["1", "2", "3", "4", "6", "8"].map((x) => `<option value="${x}">×${x}</option>`).join("");
   vWait.innerHTML = `<option value="all">${esc(t("All the data"))}</option><option value="shaders">${esc(t("The shaders only (quick)"))}</option>`;
+  vTraced.innerHTML = [
+    ["live", t("Live, as on screen")],
+    ["16", tf("Converged, {0} samples / pixel", 16)],
+    ["64", tf("Converged, {0} samples / pixel", 64)],
+  ]
+    .map(([v, l]) => `<option value="${v}">${esc(l!)}</option>`)
+    .join("");
+  // (live by default until the offline path's colour matches the screen's — PROBLEMES « Le rendu hors ligne vire au rouge », 5 Dec 2026)
+  vTraced.value = "live";
   vFormat.innerHTML = `<option value="mp4">${t("MP4 · H.264")}</option><option value="webm">${t("WebM · VP9")}</option>`;
   vBitrate.innerHTML = [
     ["standard", t("Standard (0.25 bit/pixel)")],
@@ -663,6 +677,7 @@ export function setupRenderDialog(d: DialogDeps) {
     subsampling: Number(vSub.value) as VideoJob["subsampling"],
     ratio: Math.min(2, Math.max(1, Number(vRatio.value) || 1)),
     wait: vWait.value === "shaders" ? "shaders" : "all",
+    traced: vTraced.value === "live" ? "live" : Number(vTraced.value),
     bitrate: vBitrate.value as VideoJob["bitrate"],
     saveTo: vSave.value === "pick" ? "pick" : "browser",
     png: vPng.checked && !vPng.disabled,
@@ -790,6 +805,8 @@ export function setupRenderDialog(d: DialogDeps) {
     const before = job.restore !== false ? d.snapshot() : null;
     const undoDirector = shot === "director" ? d.director?.set() : undefined;
     const shutter = job.shutter ?? 0.5;
+    // (RV3: the Studio's traced frames converged at the samples asked — live unless asked; a draft's always live)
+    const converge = !draft && typeof job.traced === "number" && job.traced > 0 ? { spp: job.traced } : null;
     const base: OfflineOptions = draft
       ? {
           width: w,
@@ -832,6 +849,7 @@ export function setupRenderDialog(d: DialogDeps) {
             subsampling: job.subsampling,
             ratio: draft ? 1 : job.ratio,
             wait: job.wait,
+            converge,
             format: job.format,
             source: recSrc,
             // (RV8: its route's cells made before the first frame)
@@ -899,6 +917,7 @@ export function setupRenderDialog(d: DialogDeps) {
             subsampling: job.subsampling,
             ratio: draft ? 1 : job.ratio,
             wait: job.wait,
+            converge,
             format: job.format,
             sound: job.sound !== false,
             rate: bits,

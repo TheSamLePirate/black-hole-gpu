@@ -7,7 +7,7 @@
 // letterboxed to the film's shape so the HUD's symbols meet the world they mark.
 
 import { levelOf, type TimedCall } from "../audio/film-sound";
-import type { Renderer } from "../renderer";
+import type { OfflineOptions, Renderer } from "../renderer";
 import type { Settings } from "../settings";
 import { VideoWriter, type VideoFormat, type VideoRate } from "../video";
 import { type ByteSpool, browserFilm, type FilmSink, fileSink, memorySpool, opfsSpool, opfsWritable, sweepSpools } from "../video-file";
@@ -35,7 +35,13 @@ export interface StudioDeps {
   /** the film's sound (RV4): the taped calls played back offline, `seconds` long — the engines, the wind, the game's events; none of
    *  the beeps, voices, music (audio/film-sound.ts) */
   renderSound?: (calls: TimedCall[], seconds: number, preroll: number) => Promise<AudioBuffer>;
+  /** the scene's time [M] (sim.time): a converged frame's (RV3) offline render is of the scene at it */
+  time?: () => number;
 }
+
+/** RV3: a traced frame's convergence — its samples a pixel (and the offline render's other options, film-clock.ts STILL_DEFAULTS),
+ *  a frame's convergence at most `capS` [s] (default 120: past it, the frame taken live and told) */
+export type StudioConverge = Partial<OfflineOptions> & { spp: number; capS?: number };
 
 export interface StudioJob {
   /** the film's size [px] (even) */
@@ -91,6 +97,11 @@ export interface StudioJob {
   sink?: () => Promise<FilmSink>;
   /** RV4: each frame also written as a PNG into this folder (frame-00000.png …), for a montage elsewhere */
   pngDir?: FileSystemDirectoryHandle | null;
+  /** RV3 (Sam, 4 Dec 2026: « l'idée de "hors ligne", c'est pour donner du temps au tracer de converger ; pour le raster, pas besoin »):
+   *  each traced frame — no raster in its view: space, the hole, the far Earth — rendered to convergence once complete, at these
+   *  samples a pixel, its image the film's; a frame the raster draws (the near Earth, a near body) stays the live one. None: every frame
+   *  live (one sample a pixel at the live steps, blended with the last) */
+  converge?: StudioConverge | null;
 }
 
 /** RV4: a film's file as written — where (a file picked, the browser's own, the memory), its name and size, its picture's bytes
@@ -154,6 +165,9 @@ export interface StudioFrame {
   at?: Record<string, number> | null;
   /** what the scene drew of the others (deps.scene), while `Studio.trace` is on */
   scene?: unknown;
+  /** RV3: its convergence — the offline render's time [ms] and samples a pixel reached; "raster": left live (the raster in its view);
+   *  an error: left live, why */
+  still?: { ms: number; spp: number } | "raster" | { error: string };
 }
 
 export interface StudioResult {
@@ -177,8 +191,9 @@ export interface StudioResult {
   prep: StudioPrep | null;
   /** RV8: the near scenes the film's route asked (route.ts sceneFoci: its stretches; 0 — no places, or the lever off) */
   foci: number;
-  /** the quality it was rendered at (D6): its sub-sampling and ratio, what its frames waited for */
-  quality: { subsampling: number; ratio: number; wait: "all" | "shaders" };
+  /** the quality it was rendered at (D6): its sub-sampling and ratio, what its frames waited for; its traced frames' samples a pixel
+   *  (RV3; 0: live) */
+  quality: { subsampling: number; ratio: number; wait: "all" | "shaders"; spp: number };
   /** its sound, null when none (why: `soundError`) */
   sound: StudioSound | null;
   soundError: string | null;
@@ -278,6 +293,23 @@ export class Studio {
     f.waits = [...why];
   }
 
+  /** RV3: the frame, complete, rendered to convergence when the raster is not in its view (film-clock.ts `still`): its time and samples
+   *  logged; a failure (the cap, an error) logged and the frame left live; a film stopped mid-frame let go. */
+  private async converged(c: StudioConverge, f: StudioFrame, signal: AbortSignal) {
+    const r = this.d.renderer;
+    if (r.rasterInView) {
+      f.still = "raster";
+      return;
+    }
+    this.tell(`converging ${c.spp} samples`);
+    try {
+      f.still = await this.d.clock.still(this.d.settings(), this.d.time?.() ?? 0, c, signal);
+    } catch (e) {
+      if (signal.aborted) return;
+      f.still = { error: (e as Error).message };
+    }
+  }
+
   /** Until the renderer has completed a frame past `before` (or the cap). */
   private async drawn(before: number, capMs: number) {
     const t0 = performance.now();
@@ -364,7 +396,7 @@ export class Studio {
       wallS: 0,
       prep: null,
       foci: 0,
-      quality: { subsampling: o.subsampling ?? 1, ratio, wait: o.wait ?? "all" },
+      quality: { subsampling: o.subsampling ?? 1, ratio, wait: o.wait ?? "all", spp: o.converge?.spp ?? 0 },
       sound: null,
       soundError: null,
       file: null,
@@ -438,6 +470,8 @@ export class Studio {
         await this.settle(before, capMs, f, res.quality.wait === "all");
         f.at = this.d.sample?.() ?? null;
         if (this.trace) f.scene = this.d.scene?.();
+        // (RV3: a traced frame converged offline — its image the one read back; the next step lets it go)
+        if (o.converge && o.converge.spp > 0) await this.converged(o.converge, f, run.abort.signal);
         const img = await this.compose({ width, height, hud });
         if (i === 0) {
           res.render = [r.size.width, r.size.height];
@@ -509,8 +543,14 @@ export function studioSummary(log: readonly StudioFrame[]) {
   // (RV8: the film's wait by reason [ms], a frame's held time under each reason it waited on then)
   const waitMs: Record<string, number> = {};
   for (const f of log) for (const [k, ms] of Object.entries(f.waitBy ?? {})) waitMs[k] = Math.round((waitMs[k] ?? 0) + ms);
+  // (RV3: the converged frames — how many, their offline render's median time [ms], the ones left live by the raster or a failure)
+  const stills = log.flatMap((f) => (f.still && typeof f.still === "object" && "ms" in f.still ? [f.still.ms] : []));
   return {
     frames: log.length,
+    converged: stills.length,
+    convergeMs: Math.round(q(stills, 0.5)),
+    liveRaster: log.filter((f) => f.still === "raster").length,
+    convergeFailed: log.filter((f) => f.still && typeof f.still === "object" && "error" in f.still).length,
     median: Math.round(q(ms, 0.5)),
     p95: Math.round(q(ms, 0.95)),
     max: Math.round(Math.max(0, ...ms)),

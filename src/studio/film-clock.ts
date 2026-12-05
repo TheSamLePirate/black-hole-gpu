@@ -6,7 +6,20 @@
 import { sound } from "../audio/engine";
 import { FilmTape, type TimedCall, tapeCalls } from "../audio/film-sound";
 import { frameNow } from "../frameclock";
-import type { Renderer } from "../renderer";
+import type { OfflineOptions, Renderer } from "../renderer";
+import type { Settings } from "../settings";
+
+/** a converged frame's offline render (RV3, PV5): 16 samples a pixel at the quality kernel's tolerance, its noise threshold 1 % */
+export const STILL_DEFAULTS: Omit<OfflineOptions, "width" | "height"> = {
+  spp: 16,
+  tolerance: 1e-5,
+  eps: 0.03,
+  maxSteps: 6000,
+  noiseThreshold: 0.01,
+  minSpp: 8,
+  shutter: 0,
+  budgetMs: 250,
+};
 
 export interface FilmClockDeps {
   renderer: Renderer;
@@ -79,6 +92,45 @@ export class FilmClock {
     if (!this.run) return 0;
     this.d.filmHold.n = Math.max(this.d.filmHold.n, n);
     return this.d.renderer.completedFrames;
+  }
+
+  /**
+   * The frame just stepped rendered to convergence (PLAN-RENDU-VIDEO-AAA RV3; PV5's `__bh.film.still`, moved here — one owner for the
+   * promo films and the Studio): a traced scene's live frame is one sample a pixel at the live steps, blended with the last; this
+   * renders the scene as it stands at the film's time offline — `spp` samples a pixel at the quality kernel's tolerance, the renderer's
+   * offline path — at the canvas's size, and leaves it shown for the capture (renderer.exportRGBA reads it); the next `frame` lets it
+   * go. Frames drawn meanwhile (the film's clock held) until done, `capS` at most (then thrown). The traced scenes only: the Earth's
+   * raster has no offline path.
+   */
+  async still(settings: Settings, time: number, o: Partial<OfflineOptions> & { capS?: number } = {}, signal?: AbortSignal) {
+    if (!this.run) throw new Error("film.still: no film started");
+    const r = this.d.renderer;
+    const { capS = 120, ...off } = o;
+    const cv = document.getElementById("view") as HTMLCanvasElement;
+    const opts: OfflineOptions = { ...STILL_DEFAULTS, width: cv.width & ~1, height: cv.height & ~1, ...off };
+    const t0 = performance.now();
+    r.startOffline(settings, time, opts);
+    for (;;) {
+      const st = r.offlineState;
+      if (st?.error) throw new Error(`film.still: ${st.error}`);
+      if (st?.done) break;
+      if (signal?.aborted) {
+        r.cancelOffline();
+        throw new Error("film.still: stopped");
+      }
+      if (performance.now() - t0 > capS * 1000) {
+        const spp = st?.spp ?? 0;
+        r.cancelOffline();
+        throw new Error(`film.still: not converged in ${capS} s (${spp.toFixed(1)}/${opts.spp} samples)`);
+      }
+      this.d.filmHold.n = Math.max(this.d.filmHold.n, 1);
+      await new Promise((res) => setTimeout(res, 15));
+    }
+    // (the done image drawn to the canvas: frames let through, four of the page's — an offline frame is not counted in
+    // `completedFrames`: waiting on it held each frame the whole cap, 3 Dec 2026)
+    this.d.filmHold.n = Math.max(this.d.filmHold.n, 2);
+    for (let k = 0; k < 4; k++) await new Promise((res) => requestAnimationFrame(res));
+    return { ms: Math.round(performance.now() - t0), spp: r.offlineState?.spp ?? 0, size: [opts.width, opts.height] as [number, number] };
   }
 
   /** The sound taped so far, each call at its frame's time in the film (null: none taped — refused at the start). */

@@ -3,6 +3,28 @@
 Problèmes constatés, pas encore réglés. Chaque entrée : la date (UTC), ce qui est mesuré ou observé et sa source, la cause
 connue ou supposée, la piste. Une entrée réglée est barrée avec le commit qui la règle, pas effacée.
 
+## Le rendu hors ligne vire au rouge face à l'écran : Gargantua plus rouge, moins bleu, même convergé sur le même noyau (relevé le 5 décembre 2026, e2e `studio-rv3` et sonde, ce Mac)
+
+**Mesuré** (ce Mac, M1 Max, 1280×720, la scène « Interstellar: the Endurance before Gargantua » à un même instant, couleur moyenne
+SDR 0–255 de trois zones ; sonde `tmpprobe-rv3-colour`, non commitée ; planche `docs/progress/rendu-video/rv3-colour-probe.jpg`,
+l'écran convergé à gauche, le hors ligne à droite) :
+
+| Zone | Écran, temps réel | Écran convergé (noyau qualité, 9 éch. sur 32) | Hors ligne, 16 éch. (`film.still`) |
+|---|---|---|---|
+| Disque extérieur (droite) | 99,8 / 47,5 / 24,5 | 101,3 / 47,8 / 24,4 | **121,2 / 45,6 / 15,4** |
+| Haut de l'anneau de photons | 17,4 / 6,4 / 4,9 | 19,2 / 7,2 / 5,3 | **25,0 / 5,2 / 2,1** |
+| Coin de ciel | 2,0 / 1,7 / 2,2 | 1,8 / 1,6 / 2,0 | **2,1 / 1,3 / 1,1** |
+
+L'écran converge sur le noyau qualité sans changer de couleur ; seule l'image hors ligne (`startOffline` → `offlineFrame`, relue
+par `exportRGBA`) vire au rouge, partout (le ciel aussi : moins de bleu). Ce n'est donc pas le noyau qualité ni le nombre
+d'échantillons. **Cause non trouvée.** Écartés à la lecture : le décalage de Purkinje et l'exposition (tous deux tirés des mêmes réglages
+dans `writeDisplay`). Un essai au noyau à pas fixe (`tolerance: 0`) a rendu des valeurs identiques au premier, donc il n'est pas
+concluant (l'essai n'a peut-être pas été rendu à nouveau). **Ce que ça touche** : les images convergées des films promo (`film.still`,
+PV5 : Gargantua, le trou de ver) et, depuis RV3, les images tracées du Studio quand « Scènes tracées » est réglé à 16 ou 64.
+Le défaut du Studio reste donc « Vivantes ». **Piste** : comparer la radiance linéaire des deux cibles (`sceneColor` pour l'écran,
+`exportEXR` pour le hors ligne) pour savoir si l'écart naît dans le tracé ou à l'affichage, puis passer en revue ce que
+`offlineFrame` ne fait pas et que l'image vivante fait (les étoiles projetées, l'environnement, la chaîne temporelle).
+
 ## Coucher de soleil en SDR : pas de Soleil, pas de lueur autour, un ciel terne — l'écran HDR de ce Mac les montre (relevé le 5 décembre 2026, e2e `studio-free-camera` et sonde, ce Mac) — revu le même jour : le disque y est, la lueur non
 
 **Observé** (Golden Gate, 10 juil. 2026 03:22 UTC, le Soleil à ~2,5° à l'ouest-nord-ouest, la caméra libre au sud du pont, ciel

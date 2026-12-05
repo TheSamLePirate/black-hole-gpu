@@ -11993,6 +11993,11 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
   get terrainRasterInspecting() {
     return this.terrainRasterDiagnostic;
   }
+  /** the raster wanted and eligible for the last camera frame — the near Earth, a near body with relief —: its image is the raster's,
+   *  which has no offline path (the Studio's converged frames, RV3, leave such a frame live) */
+  get rasterInView() {
+    return this.rasterEligibleNow;
+  }
   /** the near Earth drawn by the raster pipeline in the last camera frame (main.ts: its render scale in motion) */
   get rasterPrimaryNow() {
     return this.rasterPrimaryOn;

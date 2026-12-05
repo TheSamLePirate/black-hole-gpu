@@ -241,6 +241,11 @@ export default {
   "Each frame also saved as a PNG in a folder you choose as the render starts (frame-00000.png …), for a montage elsewhere":
     "Chaque image aussi en PNG dans un dossier choisi au départ du rendu (frame-00000.png …), pour un montage ailleurs",
   "Also the frames as PNGs": "Aussi les images en PNG",
+  "Traced scenes": "Scènes tracées",
+  "The frames the tracer draws alone — space, the black hole, the Earth seen from afar — rendered to convergence at so many samples a pixel: clean, slower. Live: as on screen. The Earth's raster near the ground is always live":
+    "Les images que le traceur dessine seul (l'espace, le trou noir, la Terre vue de loin) rendues jusqu'à convergence à tant d'échantillons par pixel : nettes, plus lentes. Vivantes : comme à l'écran. Le raster de la Terre près du sol reste toujours vivant",
+  "Live, as on screen": "Vivantes, comme à l'écran",
+  "Converged, {0} samples / pixel": "Convergées, {0} échantillons / pixel",
   "Standard (0.25 bit/pixel)": "Standard (0,25 bit/pixel)",
   "High (0.5 bit/pixel)": "Haut (0,5 bit/pixel)",
   "Very high (1 bit/pixel)": "Très haut (1 bit/pixel)",
