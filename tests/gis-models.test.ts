@@ -512,6 +512,91 @@ describe("a model's remote files kept with the project (G4-3D: offline after a r
   });
 });
 
+describe("a model file by its URL (a .gltf, its buffer beside it on its server)", () => {
+  test("put where the view looks, its buffer fetched and put inside it, read; after a restart offline, the kept bytes", async () => {
+    const { GisService, guessKind } = await import("../src/gis/service");
+    const { memoryStore } = await import("../src/gis/store");
+    const { GisModels } = await import("../src/gis/models3d");
+    const { inlineGltfBuffers } = await import("../src/gis/gltf");
+    // (the GLB split into a .gltf and its .bin)
+    const glb = glbBox(4, 3, 2, [0, 0, 0]);
+    const dv = new DataView(glb.buffer, glb.byteOffset);
+    const jl = dv.getUint32(12, true);
+    const json = JSON.parse(new TextDecoder().decode(glb.subarray(20, 20 + jl)));
+    const bin = glb.slice(28 + jl);
+    json.buffers = [{ byteLength: json.buffers[0].byteLength, uri: "parts/box%20data.bin" }];
+    const gltf = new TextEncoder().encode(JSON.stringify(json));
+    const url = "https://models.example.test/m/box.gltf";
+    const binUrl = "https://models.example.test/m/parts/box%20data.bin";
+    expect(guessKind(url)).toBe("model");
+    expect(guessKind("https://a.test/x.glb?v=2")).toBe("model");
+    // (inlined: the buffer as a data URI; a missing one counted, the file left)
+    const none = await inlineGltfBuffers(gltf, async () => null);
+    expect(none).toMatchObject({ fetched: 0, missing: 1 });
+    expect(await inlineGltfBuffers(glb, async () => bin)).toMatchObject({ fetched: 0, missing: 0, bytes: glb });
+    const real = globalThis.fetch;
+    const G = globalThis as { location?: unknown };
+    const realLocation = G.location;
+    G.location = { protocol: "http:", hostname: "localhost", host: "localhost:3000" };
+    let online = true;
+    const asked: string[] = [];
+    globalThis.fetch = (async (u: string | URL | Request) => {
+      asked.push(String(u));
+      if (!online) throw new TypeError("Failed to fetch");
+      if (String(u) === url) return new Response(gltf.slice(), { headers: { "access-control-allow-origin": "*" } });
+      if (String(u) === binUrl) return new Response(bin.slice());
+      return new Response("", { status: 404 });
+    }) as typeof fetch;
+    const at = { lat: 45.9, lon: 6.87 };
+    const host = {
+      why: () => null,
+      goto: () => null,
+      view: () => ({ fovV: 60, aspect: 16 / 9 }),
+      ground: () => 1040,
+      aim: async () => at,
+    };
+    const store = memoryStore();
+    const made = new Map<string, Float32Array>();
+    const meshes = { hasDynamic: (k: string) => made.has(k), setDynamicMesh: (k: string, v: Float32Array) => void made.set(k, v) };
+    const { geodeticToCart, WGS84_A, WGS84_F } = await import("../src/system/ellipsoid");
+    const p0 = geodeticToCart(WGS84_A, WGS84_F, (at.lat * Math.PI) / 180, (at.lon * Math.PI) / 180, 1140) as [number, number, number];
+    const V = { p0, toCam: (v: [number, number, number]) => v };
+    try {
+      const g = new GisService(store, host);
+      const id = await g.addUrl(url);
+      const s = g.sources.get(id)!;
+      expect(s.kind).toBe("model");
+      expect(s.error ?? null).toBeNull();
+      expect(s.state).toBe("ready");
+      expect(s.place).toEqual([at.lat, at.lon]);
+      const models = new GisModels(g, meshes, { ground: () => 1040, geoid: () => 50 });
+      models.instances(V);
+      for (let k = 0; k < 100 && !made.size; k++) await new Promise((r) => setTimeout(r, 10));
+      expect(models.stats).toMatchObject({ made: 1, failed: 0 });
+      expect(asked).toContain(binUrl);
+      expect(Math.hypot(...models.instances(V)[0]!.rel)).toBeCloseTo(100, 1);
+      // (the vertices the GLB's: the same box)
+      const fromGlb = [...made.values()][0]!.length;
+      await g.flush();
+      // a restart offline: the source read back, its model from the kept bytes (the .gltf and its .bin)
+      online = false;
+      const g2 = new GisService(store, host);
+      await g2.load();
+      expect(g2.sources.get(id)?.state).not.toBe("error");
+      made.clear();
+      const m2 = new GisModels(g2, meshes, { ground: () => 1040, geoid: () => 50 });
+      m2.instances(V);
+      for (let k = 0; k < 100 && !made.size; k++) await new Promise((r) => setTimeout(r, 10));
+      expect(m2.stats).toMatchObject({ made: 1, failed: 0 });
+      expect([...made.values()][0]!.length).toBe(fromGlb);
+      expect(g2.resourcesKept).toBe(2);
+    } finally {
+      globalThis.fetch = real;
+      G.location = realLocation;
+    }
+  });
+});
+
 describe("a model made off the page's thread (G4-3D, 8th lot: model-work.ts)", () => {
   test("its vertices made without the ground, then its foot put down: the same as made with it; put again on another ground", async () => {
     const { shipVertsCore, footOnGround } = await import("../src/gis/model-mesh");

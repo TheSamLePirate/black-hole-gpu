@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- A KML served from the web (this repository on raw.githubusercontent.com) whose 3D models are Khronos's glTF sample assets on
+     their own server (github.com/KhronosGroup/glTF-Sample-Assets, read there, not copied here): animated by their nodes
+     (CesiumMilkTruck's wheels, BoxAnimated, AnimatedCube — a .gltf with its .bin and picture beside it), and a skinned one (Fox:
+     its skin not played, noted). Licences: CesiumMilkTruck and BoxAnimated © Cesium CC BY 4.0 (the truck carries Cesium's logo);
+     AnimatedCube CC0 (Khronos); Fox CC0 (PixelMannequin, rig by @tomkranis, CC BY 4.0). e2e: tests/e2e/gis-hosted.e2e.test.ts. -->
+<kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>Khronos animated samples (hosted)</name>
+<LookAt><longitude>6.8904</longitude><latitude>45.9043</latitude><altitude>0</altitude><range>90</range><tilt>70</tilt><heading>20</heading></LookAt>
+<Placemark><name>CesiumMilkTruck</name><description>Wheels turning (node rotations). © 2017 Cesium, CC BY 4.0.</description>
+<Model><altitudeMode>clampToGround</altitudeMode><Location><longitude>6.89</longitude><latitude>45.905</latitude><altitude>0</altitude></Location>
+<Orientation><heading>90</heading><tilt>0</tilt><roll>0</roll></Orientation><Scale><x>1</x><y>1</y><z>1</z></Scale>
+<Link><href>https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/main/Models/CesiumMilkTruck/glTF-Binary/CesiumMilkTruck.glb</href></Link></Model></Placemark>
+<Placemark><name>BoxAnimated</name><description>Rotation and translation of nodes. © Cesium, CC BY 4.0. Plays once when the camera comes within 60 m.</description><ExtendedData><Data name="animation_mode"><value>once</value></Data><Data name="animation_trigger"><value>near:60</value></Data></ExtendedData>
+<Model><altitudeMode>clampToGround</altitudeMode><Location><longitude>6.890258</longitude><latitude>45.905</latitude><altitude>0</altitude></Location>
+<Orientation><heading>0</heading><tilt>0</tilt><roll>0</roll></Orientation><Scale><x>3</x><y>3</y><z>3</z></Scale>
+<Link><href>https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/main/Models/BoxAnimated/glTF-Binary/BoxAnimated.glb</href></Link></Model></Placemark>
+<Placemark><name>AnimatedCube</name><description>A .gltf with its buffer and picture beside it; a linear rotation. CC0, Khronos.</description>
+<Model><altitudeMode>clampToGround</altitudeMode><Location><longitude>6.890517</longitude><latitude>45.905</latitude><altitude>0</altitude></Location>
+<Orientation><heading>0</heading><tilt>0</tilt><roll>0</roll></Orientation><Scale><x>2</x><y>2</y><z>2</z></Scale>
+<Link><href>https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/main/Models/AnimatedCube/glTF/AnimatedCube.gltf</href></Link></Model></Placemark>
+<Placemark><name>Fox</name><description>A skinned fox: its skin not played (noted). CC0 PixelMannequin, rig CC BY 4.0 @tomkranis.</description>
+<Model><altitudeMode>clampToGround</altitudeMode><Location><longitude>6.890775</longitude><latitude>45.905</latitude><altitude>0</altitude></Location>
+<Orientation><heading>0</heading><tilt>0</tilt><roll>0</roll></Orientation><Scale><x>0.03</x><y>0.03</y><z>0.03</z></Scale>
+<Link><href>https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/main/Models/Fox/glTF-Binary/Fox.glb</href></Link></Model></Placemark>
+</Document></kml>

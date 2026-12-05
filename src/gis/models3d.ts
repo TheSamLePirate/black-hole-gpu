@@ -10,6 +10,7 @@ import type { Vec3 } from "../math/vec3";
 import { geodeticToCart, WGS84_A, WGS84_F } from "../system/ellipsoid";
 import type { GisMesh, ModelPose } from "./mesh";
 import { extrudedVerts, FOOT_SKIRT_M, footOnGround, type ShipVertsCore } from "./model-mesh";
+import { inlineGltfBuffers } from "./gltf";
 import { inlineWork, type ModelWork } from "./model-work";
 import type { GisAnimKept, GisFeature } from "./model";
 import type { GisService } from "./service";
@@ -231,8 +232,14 @@ export class GisModels {
     const bytes = await this.g.resourceBytes(m.href, sourceId);
     if (!bytes) throw new Error("its file could not be read (offline and not kept, or refused)");
     if (bytes.length > 64 * 2 ** 20) throw new Error("over 64 MB");
+    // (a .gltf's buffers beside it — on its server, in its KMZ —: put inside it before it is read off the thread)
+    const whole = await inlineGltfBuffers(bytes, (uri) => {
+      const ref = this.g.resolveBeside(m.href, uri);
+      return ref ? this.g.resourceBytes(ref, sourceId) : Promise.resolve(null);
+    });
+    if (whole.missing) this.g.noteOn(sourceId, `models: ${whole.missing} glTF buffer(s) of ${f.name} not found`);
     // (read off the thread — model-work.ts —; a relative path in the model: beside it, in its KMZ or on its server)
-    const mesh = await this.work.parse(bytes);
+    const mesh = await this.work.parse(whole.bytes);
     for (const im of mesh.images) if (im.ref) im.ref = this.g.resolveBeside(m.href, im.ref);
     return mesh;
   }

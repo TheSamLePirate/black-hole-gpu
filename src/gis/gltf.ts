@@ -48,6 +48,46 @@ export function glbChunks(b: Uint8Array): { json: Json; bin: Uint8Array | null }
 }
 
 const fromBase64 = (s: string) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+const toBase64 = (b: Uint8Array) => {
+  let s = "";
+  for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode(...b.subarray(i, i + 0x8000));
+  return btoa(s);
+};
+
+/**
+ * A .gltf's buffers held beside it (a relative or absolute URI: on its server, in its KMZ) put inside it as data URIs, so that
+ * the file alone reads whole wherever it is read (a worker, offline from the kept bytes): `fetchBytes` a URI → its bytes, null
+ * missing (left, noted by the reader). A GLB, or a .gltf without such buffers: as it is. The number of buffers fetched and missed.
+ */
+export async function inlineGltfBuffers(
+  bytes: Uint8Array,
+  fetchBytes: (uri: string) => Promise<Uint8Array | null>,
+): Promise<{ bytes: Uint8Array; fetched: number; missing: number }> {
+  const same = { bytes, fetched: 0, missing: 0 };
+  let k = 0;
+  while (k < bytes.length && bytes[k]! <= 0x20) k++;
+  if (bytes[k] !== 0x7b) return same;
+  let json: Json;
+  try {
+    json = JSON.parse(new TextDecoder().decode(bytes)) as Json;
+  } catch {
+    return same;
+  }
+  const bufs = Array.isArray(json.buffers) ? (json.buffers as { uri?: unknown }[]) : [];
+  let fetched = 0,
+    missing = 0;
+  for (const bf of bufs) {
+    if (typeof bf.uri !== "string" || bf.uri.startsWith("data:")) continue;
+    const b = await fetchBytes(bf.uri);
+    if (!b) {
+      missing++;
+      continue;
+    }
+    bf.uri = `data:application/octet-stream;base64,${toBase64(b)}`;
+    fetched++;
+  }
+  return fetched ? { bytes: new TextEncoder().encode(JSON.stringify(json)), fetched, missing } : { ...same, missing };
+}
 
 /**
  * A glTF read into a mesh (east, north, up [m]). `bytes`: a GLB, or a .gltf's text; `external`: a buffer or picture URI

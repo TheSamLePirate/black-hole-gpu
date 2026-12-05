@@ -86,6 +86,7 @@ export function guessKind(url: string): SourceKind | null {
   if (/\{z\}/.test(url) && /\{x\}/.test(url) && /\{-?y\}/.test(url)) return "xyz";
   const u = url.toLowerCase();
   if (/\.km[lz](\?|$)/.test(u)) return "kml";
+  if (/\.(glb|gltf|dae)(\?|$)/.test(u)) return "model";
   if (/\.geojson(\?|$)|[?&](f|format|outputformat)=(geo)?json/.test(u)) return "geojson";
   if (/service=wmts|\/wmts|wmtscapabilities/.test(u)) return "wmts";
   if (/service=wms|\/wms|\/ows|mapserv|geoserver/.test(u)) return "wms";
@@ -236,7 +237,9 @@ export class GisService {
       if (s.kind === "kml" || s.kind === "geojson" || s.kind === "model") {
         const doc = await this.store.loadDoc(s.id).catch(() => null);
         try {
-          if (s.kind === "model" && doc && s.place)
+          // (a model by URL: its file read again from its server, else the kept bytes — resourceBytes)
+          if (s.kind === "model" && s.place && /^https?:/.test(s.url)) this.readModelUrl(s);
+          else if (s.kind === "model" && doc && s.place)
             this.readModelFile(s, s.url.slice(5), typeof doc === "string" ? new TextEncoder().encode(doc) : new Uint8Array(doc));
           else if (typeof doc === "string") {
             if (s.kind === "geojson") this.readGeoJson(s, doc, true);
@@ -518,6 +521,8 @@ export class GisService {
     }
     if (u.protocol !== "https:" && u.protocol !== "http:") throw new GisFetchError("only http and https URLs");
     const kind = o.kind ?? guessKind(url);
+    // (a 3D model's file by its URL: put where the view looks, read from its server — G4-3D)
+    if (kind === "model") return this.addModelUrl(url, o.signal);
     const id = sourceIdOf(url);
     const existing = this.sources.get(id);
     if (existing && existing.state === "ready") return id;
@@ -536,8 +541,6 @@ export class GisService {
     this.sources.set(id, s);
     this.emit("changed");
     try {
-      // (a 3D model alone has no place of its own: added as a file, put where the view looks — addFile)
-      if (kind === "model") throw new ServiceError("a 3D model is added as a file (.glb, .gltf, .dae)");
       if (kind === "xyz") this.readXyz(s);
       else {
         const target = kind === "kml" || kind === "geojson" ? url : capabilitiesUrl(url, kind ?? "wms");
@@ -666,9 +669,61 @@ export class GisService {
     return id;
   }
 
-  private readModelFile(s: GisSource, name: string, bytes: Uint8Array) {
+  /**
+   * A model file by its URL (`.glb`, `.gltf` — its buffers and pictures beside it on its server —, `.dae`): put at the view's aim,
+   * its file asked once here (straight, else through the proxy: the access kept) and kept with the project like a KML's models'
+   * files (resourceBytes) — offline, the kept bytes.
+   */
+  private async addModelUrl(url: string, signal?: AbortSignal): Promise<string> {
+    const at = (await this.host?.aim?.()) ?? null;
+    const id = sourceIdOf(`model:${url}:${at ? at.lat.toFixed(6) + at.lon.toFixed(6) : ""}`);
+    const name = decodeURIComponent(new URL(url).pathname.split("/").pop() || "model");
+    const s: GisSource = {
+      id,
+      kind: "model",
+      url,
+      title: name,
+      access: "direct",
+      state: "loading",
+      notes: [],
+      rev: 1,
+      added: Date.now(),
+      layers: [],
+      place: at ? [at.lat, at.lon] : undefined,
+    };
+    this.sources.set(id, s);
+    this.emit("changed");
+    try {
+      if (!at) throw new ServiceError("no ground in the middle of the view to put it on");
+      const { access, res } = await probeFetch(url, { signal });
+      s.access = access;
+      if (!res.ok) throw new GisFetchError(`HTTP ${res.status}`, res.status);
+      const bytes = new Uint8Array(await res.arrayBuffer());
+      if (bytes.length > MAX_DOC) throw new GisFetchError("model over 64 MB");
+      // (kept now as its resource: the reader's ask may come offline)
+      if (bytes.length <= RESOURCE_KEEP_MAX)
+        await this.store
+          .saveDoc(`${id}#r:${url}`, bytes.slice().buffer as ArrayBuffer)
+          .catch(() => s.notes.push("not kept for the next session (storage refused)"));
+      this.readModelUrl(s);
+      s.state = "ready";
+    } catch (e) {
+      s.state = "error";
+      s.error = (e as Error).message;
+    }
+    await this.save();
+    this.emit("changed");
+    return id;
+  }
+
+  private readModelUrl(s: GisSource) {
+    const name = s.title;
+    this.readModelFile(s, name, null, s.url);
+  }
+
+  private readModelFile(s: GisSource, name: string, bytes: Uint8Array | null, href?: string) {
     this.dropLayers(s);
-    this.archives.set(s.id, new Map([[name, bytes]]));
+    if (bytes) this.archives.set(s.id, new Map([[name, bytes]]));
     const [lat, lon] = s.place!;
     const layer: GisLayer = {
       id: `${s.id}/m`,
@@ -693,12 +748,12 @@ export class GisService {
       alt: "clampToGround",
       style: {},
       box: layer.box,
-      model: { href: `kmz:${s.id}:${name}`, pose: { heading: 0, tilt: 0, roll: 0, scale: [1, 1, 1] } },
+      model: { href: href ?? `kmz:${s.id}:${name}`, pose: { heading: 0, tilt: 0, roll: 0, scale: [1, 1, 1] } },
     };
     this.features.set(f.id, f);
     s.layers = [layer.id];
-    if (/\.gltf$/i.test(name))
-      s.notes.push("a .gltf alone: its external buffers and pictures are not reachable (a GLB or a KMZ holds them)");
+    if (!href && /\.gltf$/i.test(name))
+      s.notes.push("a .gltf alone: its external buffers and pictures are not reachable (a GLB, a KMZ or its URL holds them)");
   }
 
   private dropLayers(s: GisSource) {
