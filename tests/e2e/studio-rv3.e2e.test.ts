@@ -184,7 +184,7 @@ describe.skipIf(!E2E)("RV3 — the Studio's traced frames converged", () => {
       /** the scene posed, its data and compiles in, its exposure fixed (the first's kept for the second film: the same image scale) */
       const pose = async (ev?: number) => {
         await app.js(
-          `(async () => { document.body.classList.remove("hide-ui"); Object.assign(__bh.settings, { autoExposure: true });
+          `(async () => { document.body.classList.remove("hide-ui"); Object.assign(__bh.settings, { autoExposure: true, exposure: 0 });
             ${sc.setup} __bh.freeze(true); Object.assign(__bh.settings, ${FILM_SETTINGS}); __bh.forceScale?.(1); __bh.touch(); return 1; })()`,
         );
         if (sc.tiles)

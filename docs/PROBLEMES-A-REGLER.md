@@ -3,6 +3,37 @@
 Problèmes constatés, pas encore réglés. Chaque entrée : la date (UTC), ce qui est mesuré ou observé et sa source, la cause
 connue ou supposée, la piste. Une entrée réglée est barrée avec le commit qui la règle, pas effacée.
 
+## La mer du Golden Gate reste blanche après un film du Studio et 20 images à +20 EV (relevé le 5 décembre 2026, e2e `studio-rv3-hold` et sondes, ce Mac)
+
+**Reproduit** (ce Mac, M1 Max, 1600×900, le Golden Gate au couchant, nuageux, caméra libre gelée, raster au maximum ; sonde
+`tmpprobe-rv3-hold`, non commitée) :
+1. Un film du Studio de 8 images (`__bh.studio.start`).
+2. 20 images en exposition automatique, avec la compensation `exposure` laissée à 19,65 (l'EV mesurée auparavant), soit environ
+   +20 EV.
+3. L'exposition refixée à 19,65.
+
+La mer passe de 102,8 à 245,1 (luminance SDR moyenne 0–255) et le reste. La terre voisine blanchit par un halo, le ciel ne change pas.
+
+**Ce qui l'évite** : le même geste sans film du Studio avant (la première pose de l'e2e) ; deux films d'affilée sans ce geste ; la date
+reculée ; un film de l'horloge seule.
+
+**La lumière brute de la cible `hdr` est trop forte**, sans valeur infinie (moyenne 1 765 pré-exposée, pré-exposition 49 798). Le
+défaut naît donc à l'ombrage, pas dans l'historique.
+
+**Rien de ceci ne la répare** :
+- couper `seaProbeOn` ;
+- forcer `envReset` ;
+- couper `aerialPreExposed` ;
+- dégeler ;
+- tenir pour un saut un écart d'exposition de plus de 4 diaphragmes dans `encodeTemporal` (essayé, retiré).
+
+**Cause non trouvée.** Portée probablement faible : un joueur n'impose pas +20 EV de compensation, mais l'état reste sans retour.
+
+**Piste** : ce que le Studio laisse (son horloge, `frameMs`, `autoEVSet`, le compteur du posemètre) et ce que lit l'ombrage de l'eau ou
+du sol à partir de l'EV adaptée (la nuit calibrée, l'œil ouvert).
+
+**Contournement dans l'e2e** : `exposure: 0` avant de rallumer l'automatique.
+
 ## ~~Le rendu hors ligne vire au rouge face à l'écran : Gargantua plus rouge, moins bleu, même convergé sur le même noyau~~ (relevé le 5 décembre 2026, e2e `studio-rv3` et sonde, ce Mac) — réglé le même jour (`src/renderer.ts` `writeDisplay`, `OfflineOptions.look`)
 
 **Réglé.** **Cause** : le profil d'image. La vue vivante d'un vol (`lookProfile` « auto » et `flightView`) passe par le profil

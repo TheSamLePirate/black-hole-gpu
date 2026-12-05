@@ -8,7 +8,7 @@ mesuré (4 déc. 21:20 UTC : le trajet préparé ne fait pas encore gagner de te
 « shaders seulement » 7,3× plus vite) ; RV12 fait (5 déc. 03:55 UTC : sans appareil, la caméra libre filmée — le Golden Gate au
 couchant, le terminateur de la Lune —, une attente parasite sur la Lune corrigée) ; RV3 premier lot (5 déc. : les images tracées
 convergées par le Studio, « Scènes tracées » ; la couleur du rendu hors ligne corrigée le même jour, ci-dessous : il prend le profil
-d'image de l'écran ; vivantes par défaut, pour le coût).**
+d'image de l'écran ; vivantes par défaut, pour le coût — Sam, 5 déc. ; les images hybrides tenues mesurées sans gain et retirées).**
 **Mode : normal** (décision de Sam, 4 déc. 2026). **Machine visée : ce Mac (M1 Max).**
 
 Références : [stratégie](ANALYSE-STRATEGIE-RENDU-2026-11-03.md) §7 (architecture), §8 (performance), §19 (expérience complète) ;
@@ -252,7 +252,21 @@ convergé, entier puis recadré ×4).
   - Vérifié par sonde au même instant : disque 101,3 / 47,8 / 24,4 à l'écran comme hors ligne.
   - « Scènes tracées » reste à **vivantes** par défaut, pour le coût (Gargantua 6,6 s l'image contre 124 ms). Passer à 16 par défaut
     est le choix de Sam.
-- **Non fait dans ce lot** : n images tenues au même instant pour les images hybrides (Terre raster, ciel tracé) ; le flou de mouvement
+- **Les images hybrides tenues : mesurées sans gain, retirées** (5 déc. 2026, ce Mac, e2e `studio-rv3-hold`, non gardé). L'essai :
+  `StudioJob.hold`, chaque image vivante complète redessinée n fois à son instant avant d'être gardée, servies une à une (en rafale,
+  `converge(4)`, une sur quatre ne se terminait pas : 20 s d'attente par image). Films de 8 images en 1280×720 :
+
+  | Scène | Sans image tenue | 4 images tenues | Écart de blocs |
+  |---|---|---|---|
+  | Golden Gate au couchant, nuageux, raster au maximum, ×1 | 63 ms, grain 1,90 | 349 ms, grain 2,09 | 0,22 (témoin sans tenue : 0,23) |
+  | Chamonix, cockpit du F-35, flou de mouvement 0,5 | netteté du sol 11,23 (sans flou : 12,32) | 12,57 : le flou perdu | — |
+
+  Au sous-échantillonnage ×1, une image vivante est déjà complète : la tenir n'affine rien, coûte 5,5× et efface le flou du pas, une
+  image tenue n'ayant pas de mouvement. L'option est retirée (code, dialogue, BH-API) ; le palier « Équilibré » de RV5 perd ses
+  « 2 images tenues ». Planches `docs/progress/rendu-video/rv3-hold-golden-gate.jpg` (sans | 4 tenues | témoin) et
+  `rv3-hold-chamonix.jpg` (sans flou | flou | flou + 4 tenues). Trouvé en chemin : la mer du Golden Gate restée blanche après un film
+  et 20 images à +20 EV (PROBLEMES, cause non trouvée) ; la pose des e2e remet la compensation d'exposition à 0 avant l'automatique.
+- **Non fait dans ce lot** : le flou de mouvement
   du flot dans l'image convergée (`shutter` hors ligne à 0) ; 64 échantillons non mesurés ; le masque du cockpit en scène tracée non
   vérifié.
 - **Appris** : un second `flyAt` sur un relief désormais chargé ne place pas l'appareil comme le premier, posé sur le relief grossier.
@@ -328,7 +342,7 @@ dans », « Aussi les images en PNG ».
 |---|---|---|
 | Brouillon | 640×360, ratio 1, données non attendues, traceur temps réel | ~0,1 s |
 | Rapide | 1080p, ratio 1, chaque pixel, échelle 1, mélange temporel, données et noyaux attendus, traceur temps réel au sous-échantillonnage 1 | ~0,3–0,5 s |
-| Équilibré | 1080p, ratio 2, 2 images tenues, traceur 16 échantillons dans les scènes tracées | ~1–2 s |
+| Équilibré | 1080p, ratio 2, traceur 16 échantillons dans les scènes tracées (les images tenues retirées : sans gain, mesuré le 5 déc., RV3) | ~1–2 s |
 | Maximal | 1080p ou 4K ; sous-images accumulées (4–8), eau et nuages à pleine cadence, ratio 2, traceur 64 échantillons à l'intégrateur de référence (D3) | ~5–20 s ; des minutes dans les scènes tracées en 4K |
 | Personnalisé | chaque réglage ci-dessous | — |
 
