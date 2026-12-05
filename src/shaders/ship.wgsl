@@ -319,6 +319,7 @@ fn envSH(@builtin(local_invocation_id) lid: vec3u) {
 // its panoramic cockpit display's picture (src/f35/pcd.ts: drawn on a canvas, sRGB)
 @group(0) @binding(25) var jetScreen: texture_2d<f32>;
 @group(0) @binding(26) var trafficAlbedo: texture_2d_array<f32>; // the airliners' paint (sRGB; a layer each)
+@group(0) @binding(44) var gisAlbedo: texture_2d_array<f32>; // the GIS objects' pictures (sRGB; a layer each — ship.ts gisPicture)
 // the A320 (docs/PLAN-A320.md — scripts/build-a320-maps.py): its colour (sRGB) and normal maps, three layers — 0 the
 // livery's fuselage, 1 the static elements, 2 an atlas of 2048² cells (the livery's engines, the gear / the placards)
 @group(0) @binding(27) var a320Albedo: texture_2d_array<f32>;
@@ -1378,7 +1379,16 @@ fn fs(in: VOut, @builtin(front_facing) front: bool) -> @location(0) vec4f {
     case 24u: { albedo = vec3f(0.1); metal = 0.0; rough = 0.5; coat = 0.0; emit = vec3f(0.35, 0.6, 1.0) * 0.6; }
     case 25u: { albedo = vec3f(0.25); metal = 0.0; rough = 0.8; coat = 0.0; }
     case 26u: { albedo = vec3f(0.62, 0.62, 0.6); metal = 0.3; rough = 0.5; coat = 0.2 * coat; }
-    default: {}
+    // the GIS viewer's imported objects (PLAN-GIS-VIEWER-AAA G4-3D, src/gis/model-mesh.ts): a picture of theirs — a layer of the
+    // GIS array each, their material 200 + layer —, a matte finish (their flat colours are 90's)
+    default: {
+      if (part >= 200u && part < 264u) {
+        albedo = textureSampleGrad(gisAlbedo, mapSamp, in.uv, i32(part - 200u), duvx, duvy).rgb;
+        metal = 0.0;
+        rough = 0.7;
+        coat = 0.0;
+      }
+    }
   }
   // (a ground unit destroyed — its record's burnt, 0…1 over its first seconds —: charred, its paint gone to soot)
   if (part >= 74u && part <= 79u && I.flags.w > 0.5) {

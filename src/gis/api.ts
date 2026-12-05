@@ -17,6 +17,7 @@ export function gisApi(
     marks(): number;
     drape?: () => Record<string, unknown> | null;
     models?: () => Record<string, unknown> | null;
+    camera?: () => { p0: number[]; right: number[]; up: number[]; fwd: number[] } | null;
   },
 ) {
   const layerRow = (id: string) => {
@@ -87,6 +88,10 @@ export function gisApi(
     select: (featureId: string | null) => g.select(featureId),
     /** « Aller à »: the free camera framed on a source, a layer or a feature — why not, or null */
     goto: (id: string) => g.goto(id),
+    /** the view's camera in the Earth's axes: its place [m] and its right, up, forward — null away from the Earth */
+    camera: () => o.camera?.() ?? null,
+    /** the free camera at a place looking at another (each with its height over the ground [m]): why not, or null */
+    look: (from: { lat: number; lon: number; agl: number }, aim: { lat: number; lon: number; agl: number }) => g.look(from, aim),
     /** the features shown near a place (a click), nearest first */
     pick: (lat: number, lon: number, tolM = 50) => g.pick(lat, lon, tolM).map((f) => ({ id: f.id, name: f.name })),
     /** a WMS layer asked what is at a place (GetFeatureInfo), as text */

@@ -11,7 +11,7 @@ import { geodeticToCart, WGS84_A, WGS84_F } from "../system/ellipsoid";
 import { readCollada } from "./collada";
 import { isGlb, readGltf } from "./gltf";
 import type { GisMesh, ModelPose } from "./mesh";
-import { extrudedVerts, shipVerts } from "./model-mesh";
+import { extrudedVerts, FOOT_SKIRT_M, shipVerts } from "./model-mesh";
 import type { GisFeature } from "./model";
 import type { GisService } from "./service";
 
@@ -21,6 +21,9 @@ const D = Math.PI / 180;
 export interface ModelMeshes {
   hasDynamic(key: string): boolean;
   setDynamicMesh(key: string, verts: Float32Array, idx: Uint32Array): void;
+  dropDynamic?(key: string): void;
+  /** a picture into the craft's pass (ship.ts gisPicture): its layer, null when full */
+  picture?(key: string, make: () => Promise<ImageBitmap | null>): Promise<number | null>;
 }
 
 /** what they ask of the world (the same ground and geoid as the marks') */
@@ -33,6 +36,9 @@ export interface ModelGround {
 export interface ModelView {
   p0: Vec3;
   toCam(v: Vec3): Vec3;
+  /** the world's ground's revision (renderer.groundStamp: finer relief arrived) and now [ms] — the extrusions set on it again */
+  ground?: unknown;
+  now?: number;
 }
 
 /** An instance for the craft's pass (as controller/approach-lights.ts's). */
@@ -51,7 +57,20 @@ export interface FeatureModel {
   pose: ModelPose;
 }
 
-type State = { state: "loading" } | { state: "error"; why: string } | { state: "ready"; key: string; r: number };
+/** a model as read: its mesh, its pictures' layers and mean colours (kept: made again on finer ground without reading it again) */
+interface ModelSource {
+  mesh: GisMesh;
+  layers: (number | null)[];
+  means: (number[] | null)[];
+}
+
+/** ready: made on the ground of revision `stamp` at `at` [ms]; an object standing on the ground (an extrusion, a model on or
+ *  over it) has its anchor height `h` frozen with its mesh (its walls' feet relative to it) — kept until it is made again on
+ *  finer ground (`again`: under way) */
+type State =
+  | { state: "loading" }
+  | { state: "error"; why: string }
+  | { state: "ready"; key: string; r: number; stamp: unknown; at: number; h?: number; again?: boolean; src?: ModelSource };
 
 /** The local axes at a place: east, north, up (Earth-fixed unit vectors). */
 export function enuAxes(lat: number, lon: number): [Vec3, Vec3, Vec3] {
@@ -64,6 +83,21 @@ export function enuAxes(lat: number, lon: number): [Vec3, Vec3, Vec3] {
     [-sl * co, -sl * so, cl],
     [cl * co, cl * so, sl],
   ];
+}
+
+/** A picture as a bitmap (its bytes, or fetched), null when it cannot be read. */
+async function bitmapOf(bytes: Uint8Array | null, url: string | null): Promise<ImageBitmap | null> {
+  if (typeof createImageBitmap !== "function") return null;
+  try {
+    const blob = bytes
+      ? new Blob([bytes as BlobPart])
+      : url
+        ? await (await fetch(url, { mode: "cors", credentials: "omit" })).blob()
+        : null;
+    return blob ? await createImageBitmap(blob) : null;
+  } catch {
+    return null;
+  }
 }
 
 /** A picture's mean colour (linear), or null when it cannot be read here. */
@@ -99,6 +133,9 @@ export class GisModels {
   private states = new Map<string, State>();
   /** made, failed (the objects' measure) */
   stats = { made: 0, failed: 0, drawn: 0 };
+  /** the instances drawn at the last frame: their feature and anchor (° and metres over the ellipsoid) — the automation's */
+  placed: { id: string; lat: number; lon: number; h: number }[] = [];
+
   constructor(
     private g: GisService,
     private meshes: ModelMeshes,
@@ -122,24 +159,65 @@ export class GisModels {
     return readCollada(text, { resolve });
   }
 
-  private async make(f: GisFeature, key: string) {
+  /** Reads a model and its pictures (into the pass's array; a mean colour where none is left). */
+  private async readSource(f: GisFeature, model: FeatureModel, key: string): Promise<ModelSource> {
+    const mesh = await this.readModel(f, model);
+    const sourceId = f.layerId.slice(0, f.layerId.indexOf("/"));
+    const urlOf = (im: (typeof mesh.images)[number]) => (im.ref ? this.g.resourceUrl(im.ref, sourceId) : null);
+    // (each picture a layer of the pass's array — the same picture, the same layer —; a flat mean colour where none is left)
+    const layers = await Promise.all(
+      mesh.images.map((im, i) =>
+        this.meshes.picture
+          ? this.meshes.picture(im.ref ? `${sourceId}:${im.ref}` : `${key}:${i}`, () => bitmapOf(im.bytes ?? null, urlOf(im)))
+          : Promise.resolve(null),
+      ),
+    );
+    const means = await Promise.all(
+      mesh.images.map((im, i) => (layers[i] === null ? meanColour(im.bytes ?? null, urlOf(im)) : Promise.resolve(null))),
+    );
+    if (layers.some((l, i) => l === null && this.meshes.picture && mesh.images[i]))
+      this.g.noteOn(sourceId, "models: pictures over the pass's 64 drawn flat (their mean colour)");
+    for (const n of mesh.notes) this.g.noteOn(sourceId, `models: ${n}`);
+    return { mesh, layers, means };
+  }
+
+  private async make(f: GisFeature, key: string, stamp: unknown = null, now = 0) {
     try {
       let verts: Float32Array, idx: Uint32Array;
       let r = 1;
+      let h: number | undefined;
       const model = (f as GisFeature & { model?: FeatureModel }).model;
+      const prev = this.states.get(key);
+      let src = prev?.state === "ready" ? prev.src : undefined;
       if (model) {
-        const mesh = await this.readModel(f, model);
-        const sourceId = f.layerId.slice(0, f.layerId.indexOf("/"));
-        const means = await Promise.all(
-          mesh.images.map((im) => meanColour(im.bytes ?? null, im.ref ? this.g.resourceUrl(im.ref, sourceId) : null)),
-        );
-        ({ verts, idx } = shipVerts(mesh, model.pose, (i) => means[i] ?? null));
-        for (const n of mesh.notes) this.g.noteOn(sourceId, `models: ${n}`);
+        src ??= await this.readSource(f, model, key);
+        const { mesh, layers, means } = src;
+        const a = this.anchor(f);
+        if (!a) throw new Error("no place");
+        // a model on the ground (or over it by its Location's height): its anchor frozen on this ground, made again on finer
+        // ground; one standing on its origin has its foot lowered to the ground at its own place, under it by the skirt
+        const z = f.geom?.type === "Point" ? (f.geom.c[2] ?? 0) : 0;
+        const onGround = f.alt !== "absolute" && f.alt !== "ellipsoid";
+        const standing = onGround && (f.alt !== "relativeToGround" || Math.abs(z) < 0.5);
+        if (onGround) h = a.h;
+        const k = Math.cos(a.lat * D);
+        const ground = standing
+          ? (e: number, n: number) => this.G.ground(a.lat + n / WGS84_A / D, a.lon + e / (WGS84_A * k) / D) - a.h
+          : undefined;
+        ({ verts, idx } = shipVerts(
+          mesh,
+          model.pose,
+          (i) => means[i] ?? null,
+          (i) => layers[i] ?? null,
+          ground,
+        ));
         r = Math.hypot(...mesh.max.map((v, i) => v - mesh.min[i]!)) * Math.max(...model.pose.scale);
-      } else ({ verts, idx, r } = this.extruded(f));
+      } else ({ verts, idx, r, h } = this.extruded(f));
       if (!idx.length) throw new Error("nothing to draw");
+      // (removed meanwhile: not drawn)
+      if (!this.states.has(key)) return;
       this.meshes.setDynamicMesh(key, verts, idx);
-      this.states.set(key, { state: "ready", key, r });
+      this.states.set(key, { state: "ready", key, r, stamp, at: now, h, src });
       this.stats.made++;
     } catch (e) {
       this.states.set(key, { state: "error", why: (e as Error).message });
@@ -149,7 +227,7 @@ export class GisModels {
   }
 
   /** An extruded polygon's mesh about its anchor (its first corner on the ground). */
-  private extruded(f: GisFeature): { verts: Float32Array; idx: Uint32Array; r: number } {
+  private extruded(f: GisFeature): { verts: Float32Array; idx: Uint32Array; r: number; h: number } {
     const g = f.geom!;
     const polys =
       g.type === "Polygon" ? [g.c] : g.type === "Multi" ? g.g.filter((q) => q.type === "Polygon").map((q) => q.c as number[][][]) : [];
@@ -170,7 +248,7 @@ export class GisModels {
       const top = rings.map((ring) => ring.map(heightOf));
       const ground = (ri: number, j: number) => this.G.ground(rings[ri]![j]![1]!, rings[ri]![j]![0]!) - a.h;
       const colour = parseRgba(f.style.fill) ?? [0.8, 0.8, 0.8];
-      parts.push(extrudedVerts(en, top, ground, colour));
+      parts.push(extrudedVerts(en, top, ground, colour, FOOT_SKIRT_M));
       for (const ring of en) for (const p of ring) r = Math.max(r, Math.hypot(p[0], p[1]));
     }
     // (the parts joined)
@@ -186,7 +264,7 @@ export class GisModels {
       ov += p.verts.length;
       oi += p.idx.length;
     }
-    return { verts, idx, r };
+    return { verts, idx, r, h: a.h };
   }
 
   /** A feature's anchor: a model's Location (height by its datum), a polygon's first corner on the ground. */
@@ -229,9 +307,10 @@ export class GisModels {
 
   /** The shown 3D objects within `reach` [m] of the view, nearest first, at most `max`: their instances. */
   instances(V: ModelView, o: { reach?: number; max?: number } = {}): ModelInstance[] {
-    const reach = o.reach ?? 30_000;
-    const max = o.max ?? 48;
-    const near: { f: GisFeature; key: string; o: Vec3; d: number; a: { lat: number; lon: number } }[] = [];
+    const reach = o.reach ?? 20_000; // (the craft's pass drawn for others within 20 km: renderer.craftsShown)
+    // (the pass draws 40 instances in all — ship.ts MAX_INST —, the traffic's and the approach lights' among them)
+    const max = o.max ?? 24;
+    const near: { f: GisFeature; key: string; o: Vec3; d: number; a: { lat: number; lon: number; h: number } }[] = [];
     for (const f of this.g.shownFeatures()) {
       if (!GisModels.is(f)) continue;
       const a = this.anchor(f);
@@ -248,7 +327,7 @@ export class GisModels {
       const s = this.states.get(n.key);
       if (!s) {
         this.states.set(n.key, { state: "loading" });
-        void this.make(n.f, n.key);
+        void this.make(n.f, n.key, V.ground ?? null, V.now ?? 0);
         continue;
       }
       if (s.state !== "ready") continue;
@@ -257,11 +336,24 @@ export class GisModels {
         this.states.delete(n.key);
         continue;
       }
+      // an object on the ground stands on the ground it was made on: finer relief come (its revision changed, 2 s on — the
+      // tiles land in bursts), made again on it (a model not read again), drawn as before meanwhile — the skirt covers the
+      // difference
+      if (s.h !== undefined) {
+        if (s.stamp !== (V.ground ?? null) && !s.again && (V.now ?? 0) - s.at > 2000) {
+          s.again = true;
+          void this.make(n.f, n.key, V.ground ?? null, V.now ?? 0);
+        }
+        const q = geodeticToCart(WGS84_A, WGS84_F, n.a.lat * D, n.a.lon * D, s.h);
+        n.o = [q[0] - V.p0[0], q[1] - V.p0[1], q[2] - V.p0[2]];
+        n.a = { ...n.a, h: s.h };
+      }
       const [e, no, up] = enuAxes(n.a.lat, n.a.lon);
       const left: Vec3 = [-e[0], -e[1], -e[2]];
       out.push({ id: n.key, rel: V.toCam(n.o), axes: [V.toCam(left), V.toCam(up), V.toCam(no)], hidden: false, far: true });
     }
     this.stats.drawn = out.length;
+    this.placed = near.filter((n) => out.some((o) => o.id === n.key)).map((n) => ({ id: n.f.id, lat: n.a.lat, lon: n.a.lon, h: n.a.h }));
     return out;
   }
 
@@ -272,7 +364,11 @@ export class GisModels {
 
   /** Forgets the objects whose feature is gone (a source removed: its meshes made again if it comes back, read anew). */
   prune() {
-    for (const k of [...this.states.keys()]) if (!this.g.features.has(k.slice(4))) this.states.delete(k);
+    for (const k of [...this.states.keys()])
+      if (!this.g.features.has(k.slice(4))) {
+        this.states.delete(k);
+        this.meshes.dropDynamic?.(k);
+      }
   }
 }
 

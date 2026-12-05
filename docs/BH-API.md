@@ -1345,7 +1345,7 @@ The GIS viewer ([PLAN-GIS-VIEWER-AAA](PLAN-GIS-VIEWER-AAA.md), lot G1, 5 Dec 202
 
 | Member | Returns | What |
 |---|---|---|
-| `state()` | `{ sources, visible, selected, open, rev, marks, drape, models }` | the project told shortly: each source (`kind`, `state` `reading`/`ready`/`error`, `error`, `access` `direct`/`proxy`, `notes` — what is not drawn —, its layer count), the layers shown (image or vector), the selection (name, props, description, `at`), whether the panel is open, the revision, the 3D marks drawn; `drape` (G2) — the ground drape: `shown`, its `levels` (their zooms, finest first), pictures `made` / `partial` (a tile still coming) / `lastMs`, `tiles` `{ loaded, failed }`, `uploads`, frames `drawn`; `models` (G4-3D) — the 3D objects: meshes `made`, `failed`, instances `drawn` |
+| `state()` | `{ sources, visible, selected, open, rev, marks, drape, models }` | the project told shortly: each source (`kind`, `state` `reading`/`ready`/`error`, `error`, `access` `direct`/`proxy`, `notes` — what is not drawn —, its layer count), the layers shown (image or vector), the selection (name, props, description, `at`), whether the panel is open, the revision, the 3D marks drawn; `drape` (G2) — the ground drape: `shown`, its `levels` (their zooms, finest first), pictures `made` / `partial` (a tile still coming) / `lastMs`, `tiles` `{ loaded, failed }`, `uploads`, frames `drawn`; `models` (G4-3D) — the 3D objects: meshes `made`, `failed`, instances `drawn`, `placed` (each drawn one: `{ id, lat, lon, h }`, h over the ellipsoid) |
 | `open(on = true)` | `string \| null` | opens (or with `false` closes) the panel; a reason when refused (a craft out: « stow it first (K) ») |
 | `add(url)` | Promise<`{ id, kind, title, state, error, access, notes }`> | a source added by its URL (a GetCapabilities or a service endpoint, a WMTS, an XYZ template with `{z}/{x}/{y}`, a KML, a KMZ, a GeoJSON — G4); asked directly, through `/gis-proxy` when CORS or `http://` forbids it. A service exception sent with HTTP 200 is an error |
 | `addKml(name, text)` | Promise<same> | a KML document added as if its file had been chosen |
@@ -1357,6 +1357,8 @@ The GIS viewer ([PLAN-GIS-VIEWER-AAA](PLAN-GIS-VIEWER-AAA.md), lot G1, 5 Dec 202
 | `find(q, max = 50)` | `{ id, name, layer, type, at }[]` | features by name or attribute |
 | `select(featureId \| null)` | void | the selection (its card in the panel, cyan on the map and in 3D) |
 | `goto(id)` | `string \| null` | « Aller à »: the free camera framed on a source, a layer or a feature (its box and heights, the relief's highest kept clear); a reason when refused |
+| `camera()` | `{ p0, right, up, fwd } \| null` | the view's camera in the Earth-fixed axes (its place [m], its unit axes) — as the drape and the 3D objects get it; null away from the Earth |
+| `look(from, aim)` | `string \| null` | (G4-3D) the free camera put at `from` looking at `aim`, each `{ lat, lon, agl }` (° and metres over the ground there); a reason when refused |
 | `pick(lat, lon, tolM = 50)` | `{ id, name }[]` | the features shown near a place, nearest first |
 | `info(layerId, lat, lon, z = 15)` | Promise<string> | a queryable WMS layer asked what is there (GetFeatureInfo, as text) |
 | `flush()` | Promise<void> | waits for the project to be written (before a reload) |

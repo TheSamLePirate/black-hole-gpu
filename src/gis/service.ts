@@ -1026,6 +1026,23 @@ export class GisService {
     return this.host.goto(f);
   }
 
+  /**
+   * The free camera put at a place, looking at another — each [°] with its height over the ground [m] (the relief over the
+   * ellipsoid, the host's): a point of view chosen (TARS, the automation), as « Aller à » puts it. Why not, or null.
+   */
+  look(from: { lat: number; lon: number; agl: number }, aim: { lat: number; lon: number; agl: number }): string | null {
+    if (!this.host) return "no view";
+    const why = this.host.why();
+    if (why) return why;
+    const hM = this.host.ground(from.lat, from.lon) + from.agl,
+      aimH = this.host.ground(aim.lat, aim.lon) + aim.agl;
+    const k = Math.cos((((from.lat + aim.lat) / 2) * Math.PI) / 180);
+    const flat = Math.hypot((aim.lat - from.lat) * 111_132, (aim.lon - from.lon) * 111_320 * k);
+    const dist = Math.hypot(flat, hM - aimH);
+    const pitch = (Math.atan2(hM - aimH, flat) * 180) / Math.PI;
+    return this.host.goto({ lat: from.lat, lon: from.lon, hM, aimLat: aim.lat, aimLon: aim.lon, aimH, dist, pitch });
+  }
+
   /** A WMS layer asked what is at a place (GetFeatureInfo on the tile drawn there, at level z): the service's answer as text. */
   async featureInfo(layerId: string, lat: number, lon: number, z: number, signal?: AbortSignal): Promise<string> {
     const l = this.layers.get(layerId);

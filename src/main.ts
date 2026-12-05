@@ -7528,6 +7528,8 @@ async function main() {
     {
       hasDynamic: (k) => renderer.ship.hasDynamic(k),
       setDynamicMesh: (k, v, i) => renderer.ship.setDynamicMesh(k, v, i),
+      dropDynamic: (k) => renderer.ship.dropDynamic(k),
+      picture: (k, make) => renderer.ship.gisPicture(k, make),
     },
     {
       ground: (lat, lon) => groundRelief("earth", bodyFixedOf("earth", lat, lon, 0)),
@@ -7541,7 +7543,12 @@ async function main() {
     if (settings.ship || !gis.layers.size) return [];
     const E = earthViewOf(vc);
     return E
-      ? (gisModels.instances({ p0: E.p0 as Vec3, toCam: (v) => E.toCam(E.toHome(v)) }) as ReturnType<NonNullable<typeof sim.viewObjects>>)
+      ? (gisModels.instances({
+          p0: E.p0 as Vec3,
+          toCam: (v) => E.toCam(E.toHome(v)),
+          ground: renderer.groundStamp,
+          now: performance.now(),
+        }) as ReturnType<NonNullable<typeof sim.viewObjects>>)
       : [];
   };
   const gisPanel = new GisPanel(gis, {
@@ -7561,7 +7568,8 @@ async function main() {
       ...(gisPassSeen?.stats ?? {}),
     }),
     // (the 3D objects: meshes made, failed, instances drawn — G4-3D)
-    models: () => ({ ...gisModels.stats }),
+    models: () => ({ ...gisModels.stats, pictures: renderer.ship.gisPictureStats, placed: gisModels.placed }),
+    camera: () => gisCamera(camera.viewController()),
   });
   // the GIS drape (gis/drape-*.ts, PLAN-GIS-VIEWER-AAA G2): the shown layers composed round the camera, laid on the ground of the
   // finished image by the renderer's pass — each frame, the camera's Earth-fixed place and axes; nothing while none is shown

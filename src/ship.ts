@@ -431,6 +431,9 @@ export interface PcdLook {
 const MAX_JETS = 40;
 /** the craft drawn at once, at most */
 const MAX_INST = 40;
+/** the GIS objects' pictures (gisPicture): their size [px] and how many (ship.wgsl material 200 + layer, < 264) */
+export const GIS_PICTURE_PX = 512;
+export const GIS_PICTURE_LAYERS = 64;
 /** ship.wgsl's Ship: up to the gear's hinges 512 bytes, then the cabin's light (S.cab, S.scr: 1 + 8 × 3 vec4s) */
 /** where the lamps start in it (S.lampN) */
 const LAMPS_AT = 512 + 16 + 8 * 3 * 16;
@@ -623,6 +626,10 @@ export class ShipRenderer {
   /** the traffic's colour maps (a layer each — TRAFFIC_MAPS), loaded with the first of its meshes */
   private trafficMaps: GPUTexture | null = null;
   private trafficMapsLayers = 0;
+  /** the GIS objects' pictures (PLAN-GIS-VIEWER-AAA G4-3D): a layer each of GIS_PICTURE_PX², mipmapped, sRGB — ship.wgsl material
+   *  200 + layer; made at the first, grown by doubling to GIS_PICTURE_LAYERS; their layers by the picture's key */
+  private gisMaps: GPUTexture | null = null;
+  private gisPictures = new Map<string, number>();
   /** the instances' transforms and flags (the flown craft first) */
   private instBuf: GPUBuffer;
   private instData = new Float32Array((MAX_INST + JET_SLOTS * MAX_PARTS + DECK_PARTS + MAX_INST + MAX_INST * TRAFFIC_PARTS) * INST_FLOATS);
@@ -1205,6 +1212,71 @@ export class ShipRenderer {
   /** whether a dynamic mesh is there under its key (setDynamicMesh) */
   hasDynamic(key: string) {
     return !!this.meshes[key as ShipMeshId];
+  }
+  /** A dynamic mesh dropped (its buffers freed once the GPU is done with them). */
+  dropDynamic(key: string) {
+    const old = this.meshes[key as ShipMeshId];
+    if (!old) return;
+    delete this.meshes[key as ShipMeshId];
+    void this.device.queue.onSubmittedWorkDone().then(() => {
+      old.vbuf.destroy();
+      old.ibuf.destroy();
+    });
+  }
+  /**
+   * A picture of a GIS object into its array (its mips made from it, scaled to GIS_PICTURE_PX² — the UVs span the picture whatever
+   * its shape): its layer (the vertices' material 200 + layer), the same for the same key; null when the array is full. The array
+   * grown by doubling — its layers copied, the bind groups made again.
+   */
+  async gisPicture(key: string, make: () => Promise<ImageBitmap | null>): Promise<number | null> {
+    const had = this.gisPictures.get(key);
+    if (had !== undefined) return had;
+    const layer = this.gisPictures.size;
+    if (layer >= GIS_PICTURE_LAYERS) return null;
+    // (the layer kept before the picture arrives: a second ask of the key waits on nothing, its layer drawn once it lands)
+    this.gisPictures.set(key, layer);
+    const bm = await make();
+    if (!bm) return layer;
+    const d = this.device;
+    const N = GIS_PICTURE_PX;
+    const levels = Math.log2(N) + 1;
+    const mips: ImageBitmap[] = [];
+    for (let l = 0; l < levels; l++) {
+      const w = Math.max(1, N >> l);
+      mips.push(await createImageBitmap(bm, { resizeWidth: w, resizeHeight: w, resizeQuality: "high" }));
+    }
+    bm.close();
+    const want = Math.max(4, 2 ** Math.ceil(Math.log2(layer + 1)));
+    if (!this.gisMaps || this.gisMaps.depthOrArrayLayers < want) {
+      const t = d.createTexture({
+        size: [N, N, want],
+        format: "rgba8unorm-srgb",
+        mipLevelCount: levels,
+        usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST | GPUTextureUsage.COPY_SRC | GPUTextureUsage.RENDER_ATTACHMENT,
+      });
+      const old = this.gisMaps;
+      if (old) {
+        const e = d.createCommandEncoder();
+        for (let l = 0; l < levels; l++) {
+          const w = Math.max(1, N >> l);
+          e.copyTextureToTexture({ texture: old, mipLevel: l }, { texture: t, mipLevel: l }, [w, w, old.depthOrArrayLayers]);
+        }
+        d.queue.submit([e.finish()]);
+        void d.queue.onSubmittedWorkDone().then(() => old.destroy());
+      }
+      this.gisMaps = t;
+      this.bind();
+    }
+    for (let l = 0; l < levels; l++) {
+      const w = Math.max(1, N >> l);
+      d.queue.copyExternalImageToTexture({ source: mips[l]! }, { texture: this.gisMaps, mipLevel: l, origin: [0, 0, layer] }, [w, w]);
+      mips[l]!.close();
+    }
+    return layer;
+  }
+  /** the GIS pictures held: layers used and allocated */
+  get gisPictureStats() {
+    return { used: this.gisPictures.size, layers: this.gisMaps?.depthOrArrayLayers ?? 0 };
   }
 
   has(id: ShipMeshId) {
@@ -2029,6 +2101,11 @@ export class ShipRenderer {
       },
       { binding: 27, resource: am.albedo.createView({ dimension: "2d-array" }) },
       { binding: 28, resource: am.normal.createView({ dimension: "2d-array" }) },
+      // (the GIS objects' pictures: white until the first)
+      {
+        binding: 44,
+        resource: (this.gisMaps ?? dummyArray([255, 255, 255, 255], "rgba8unorm-srgb")).createView({ dimension: "2d-array" }),
+      },
       ...this.aerialEntries(),
     ];
     this.bindGen++;

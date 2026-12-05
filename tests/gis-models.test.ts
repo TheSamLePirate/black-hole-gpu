@@ -6,7 +6,7 @@ import { describe, expect, test } from "bun:test";
 import { readCollada } from "../src/gis/collada";
 import { isGlb, readGltf } from "../src/gis/gltf";
 import { MeshError, posePoint } from "../src/gis/mesh";
-import { extrudedVerts, FLAT_MATERIAL, flatUv, SHIP_FLOATS, shipVerts } from "../src/gis/model-mesh";
+import { extrudedVerts, FLAT_MATERIAL, FOOT_SKIRT_M, flatUv, PICTURE_MATERIAL, SHIP_FLOATS, shipVerts } from "../src/gis/model-mesh";
 
 /** A GLB of a box: `sx` × `sy` × `sz` in glTF's axes (x left, y up, z front), its node moved by `t`; two materials. */
 function glbBox(sx: number, sy: number, sz: number, t: number[], extra: Record<string, unknown> = {}): Uint8Array {
@@ -210,6 +210,19 @@ describe("in the craft's layout", () => {
     const red = idx[0]!;
     expect(verts[red * SHIP_FLOATS + 8]).toBe(255);
   });
+  test("a material with a picture in the pass's array: material 200 + its layer, the mesh's own UVs; the others flat", async () => {
+    const m = await readGltf(glbBox(4, 10, 2, [0, 0, 0]));
+    // (material 1 carries the picture 0: its layer 5)
+    const { verts, idx } = shipVerts(m, { heading: 0, tilt: 0, roll: 0, scale: [1, 1, 1] }, undefined, (image) => (image === 0 ? 5 : null));
+    const mats = new Set<number>();
+    for (let k = 0; k < idx.length; k++) mats.add(verts[idx[k]! * SHIP_FLOATS + 6]!);
+    expect([...mats].sort((a, b) => a - b)).toEqual([FLAT_MATERIAL, PICTURE_MATERIAL + 5]);
+    const g = m.groups.find((q) => m.materials[q.material]!.image === 0)!;
+    const v = idx[g.start]!;
+    const src = m.idx[g.start]!;
+    expect(verts[v * SHIP_FLOATS + 8]).toBe(m.uv[src * 2]!);
+    expect(verts[v * SHIP_FLOATS + 9]).toBe(m.uv[src * 2 + 1]!);
+  });
   test("an extruded polygon: its walls both ways, its roof up at its height, its hole kept", () => {
     const sq: [number, number][] = [
       [0, 0],
@@ -238,6 +251,36 @@ describe("in the craft's layout", () => {
     const roof = idx[idx.length - 1]!;
     expect(verts[roof * SHIP_FLOATS + 1]).toBe(20);
     expect(verts[roof * SHIP_FLOATS + 4]).toBe(1);
+    // with a skirt: the walls' feet under the ground by it, the roof where it was
+    const sk = extrudedVerts([sq], [[20, 20, 20, 20, 20]], () => 5, [0.5, 0.5, 0.5], FOOT_SKIRT_M);
+    let low = Infinity;
+    for (let v = 0; v < sk.verts.length / SHIP_FLOATS; v++) low = Math.min(low, sk.verts[v * SHIP_FLOATS + 1]!);
+    expect(low).toBe(5 - FOOT_SKIRT_M);
+  });
+  test("a model on the ground: its foot lowered to the skirt under the ground at its own place (a slope), the rest kept", async () => {
+    const m = await readGltf(glbBox(4, 10, 2, [0, 0, 0]));
+    const pose = { heading: 0, tilt: 0, roll: 0, scale: [1, 1, 1] as [number, number, number] };
+    // the ground falls 0.5 m a metre westward (the box lies west of its origin)
+    const slope = (east: number) => 0.5 * east;
+    const { verts } = shipVerts(m, pose, undefined, undefined, (e) => slope(e));
+    const n = verts.length / SHIP_FLOATS;
+    let feet = 0;
+    for (let v = 0; v < n; v++) {
+      const up = verts[v * SHIP_FLOATS + 1]!,
+        east = -verts[v * SHIP_FLOATS]!;
+      if (up > 9.99) continue;
+      feet++;
+      expect(up).toBeCloseTo(slope(east) - FOOT_SKIRT_M, 5);
+    }
+    expect(feet).toBeGreaterThan(0);
+    // its roof kept
+    expect(Math.max(...Array.from({ length: n }, (_, v) => verts[v * SHIP_FLOATS + 1]!))).toBeCloseTo(10, 5);
+    // a model standing 5 m over its origin (a sign on a pole's top, a balloon…): its foot not touched
+    const up5 = await readGltf(glbBox(4, 10, 2, [0, 5, 0]));
+    const high = shipVerts(up5, pose, undefined, undefined, (e) => slope(e));
+    let lowest = Infinity;
+    for (let v = 0; v < high.verts.length / SHIP_FLOATS; v++) lowest = Math.min(lowest, high.verts[v * SHIP_FLOATS + 1]!);
+    expect(lowest).toBeCloseTo(5, 5);
   });
 });
 
@@ -283,5 +326,50 @@ describe("a model file added alone (the service, then the craft's pass)", () => 
     expect(models.instances(V)).toEqual([]);
     for (let k = 0; k < 50 && !made.size; k++) await new Promise((r) => setTimeout(r, 10));
     expect(models.stats.made).toBe(2);
+  });
+  test("finer ground arrived: the model made again on it 2 s on (not read again), its anchor and foot with it", async () => {
+    const { GisService } = await import("../src/gis/service");
+    const { memoryStore } = await import("../src/gis/store");
+    const { GisModels } = await import("../src/gis/models3d");
+    const { geodeticToCart, WGS84_A, WGS84_F } = await import("../src/system/ellipsoid");
+    const at = { lat: 45.9, lon: 6.87 };
+    let groundH = 1040;
+    const g = new GisService(memoryStore(), {
+      why: () => null,
+      goto: () => null,
+      view: () => ({ fovV: 60, aspect: 16 / 9 }),
+      ground: () => groundH,
+      aim: async () => at,
+    });
+    await g.addFile("box.glb", glbBox(4, 3, 2, [0, 0, 0]));
+    const made = new Map<string, Float32Array>();
+    const models = new GisModels(
+      g,
+      { hasDynamic: (k) => made.has(k), setDynamicMesh: (k, v) => void made.set(k, v) },
+      { ground: () => groundH, geoid: () => 50 },
+    );
+    let reads = 0;
+    const m = models as unknown as { readSource: (...a: unknown[]) => Promise<unknown> };
+    const read = m.readSource.bind(models);
+    m.readSource = (...a) => (reads++, read(...a));
+    const p0 = geodeticToCart(WGS84_A, WGS84_F, (at.lat * Math.PI) / 180, (at.lon * Math.PI) / 180, 1140) as [number, number, number];
+    const V = (ground: number, now: number) => ({ p0, toCam: (v: [number, number, number]) => v, ground, now });
+    models.instances(V(1, 0));
+    for (let k = 0; k < 50 && !made.size; k++) await new Promise((r) => setTimeout(r, 10));
+    expect(Math.hypot(...models.instances(V(1, 100))[0]!.rel)).toBeCloseTo(100, 1);
+    // its foot at the skirt under the ground
+    const key = [...made.keys()][0]!;
+    const low = (k: string) =>
+      Math.min(...Array.from({ length: made.get(k)!.length / SHIP_FLOATS }, (_, v) => made.get(k)![v * SHIP_FLOATS + 1]!));
+    expect(low(key)).toBeCloseTo(-FOOT_SKIRT_M, 5);
+    // finer relief, 4 m higher: kept where it stood until 2 s on, then made again on it
+    groundH = 1044;
+    expect(Math.hypot(...models.instances(V(2, 1000))[0]!.rel)).toBeCloseTo(100, 1);
+    expect(models.instances(V(2, 2500))).toHaveLength(1);
+    for (let k = 0; k < 50 && models.stats.made < 2; k++) await new Promise((r) => setTimeout(r, 10));
+    expect(models.stats.made).toBe(2);
+    expect(Math.hypot(...models.instances(V(2, 2600))[0]!.rel)).toBeCloseTo(96, 1);
+    expect(models.placed[0]!.h).toBe(1044);
+    expect(reads).toBe(1);
   });
 });
