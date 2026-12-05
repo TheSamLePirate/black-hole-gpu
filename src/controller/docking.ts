@@ -236,6 +236,17 @@ function stationCam(this: CameraController): MountPose | null {
     const d = lin(sub3(P, g.X), M_METRES, P, 0);
     return [dot3(d, g.sh[0]), dot3(d, g.sh[1]), dot3(d, g.sh[2])];
   };
+  // (over the docking — Sam, 5 Dec 2026: « un plan qui regarde la Terre (de haut : direct vers la surface) attaché à l'ISS, qui
+  // regarde le gap avec la navette diminuer avec la Terre qui passe en dessous »): fixed on the station's axes — its port still in
+  // the picture, the craft closing across it, the ground streaming under them; the station's alone (its z is the nadir)
+  const O = this.stationOver;
+  if (O && g.A && (!("kind" in g) || g.kind === "iss")) {
+    const nadir = g.A[2];
+    const eye = lin(lin(g.c, 1, g.a, O.ahead * m), 1, nadir, -O.h * m);
+    const across = unitV(cross(g.a, nadir));
+    const dir = (v: Vec3): Vec3 => [dot3(v, g.sh[0]), dot3(v, g.sh[1]), dot3(v, g.sh[2])];
+    return { eye: toShip(eye), aim: toShip(lin(eye, 1, nadir, 20 * m)), up: dir(across) };
+  }
   const eye = lin(g.c, 1, g.a, 0.4 * m);
   return { eye: toShip(eye), aim: toShip(lin(eye, 1, g.a, 20 * m)) };
 }
@@ -591,7 +602,7 @@ function dockCheck(this: CameraController) {
 }
 
 /** The port the flown craft holds (its first link), and its place: the station's camera's view. */
-function linkView(this: CameraController): { c: Vec3; a: Vec3; X: Vec3; sh: [Vec3, Vec3, Vec3] } | null {
+function linkView(this: CameraController): { c: Vec3; a: Vec3; X: Vec3; sh: [Vec3, Vec3, Vec3]; A: [Vec3, Vec3, Vec3] } | null {
   const me = fleet.active;
   const l = fleet.links.find((q) => q.a === me || q.b === me);
   if (!l) return null;
@@ -613,6 +624,7 @@ function linkView(this: CameraController): { c: Vec3; a: Vec3; X: Vec3; sh: [Vec
     a: onAxesV(Q.ax as [Vec3, Vec3, Vec3], port.axis),
     X: P.X,
     sh: P.ax,
+    A: Q.ax as [Vec3, Vec3, Vec3],
   };
 }
 

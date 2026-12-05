@@ -291,3 +291,10 @@ des caméras d'amarrage, et « des longs mouvements de caméra hyper cinématiqu
   filmées (`playUnfilmed`, un trentième de seconde par pas, à ×1).
 - **La lumière** : `startLit` essaie les dates (toutes les 20 min) jusqu'à un Soleil à 25–60° au-dessus du Ranger et descendant
   quand il avance, pour avoir une lumière plus basse au moment de l'amarrage.
+- **Le plan d'au-dessus du port** (5 déc., Sam : « attaché à l'ISS, qui regarde le gap entre la navette diminuer avec la Terre qui
+  passe en dessous », un film à part à monter ensuite) : `promo-dock-iss-gap`. La caméra du port de la station (monture `station`)
+  est placée au-dessus de l'amarrage par `__bh.film.stationOver(h, ahead)` : `h` mètres côté zénith, `ahead` mètres le long de l'axe
+  du port, regard droit vers le nadir, l'axe d'amarrage en travers de l'image. Elle est fixe sur les axes de la station : l'ISS ne
+  bouge pas dans l'image, le Ranger entre par un côté et la Terre défile dessous (à 7 km/s, 400 km plus bas). Réglages `GAP_H` (14),
+  `GAP_AHEAD` (2,5), `GAP_FOV` (55), `GAP_FROM` (6 m : l'approche jouée hors champ jusque-là) ; couverture nuageuse à 1 (Sam). Planche
+  `docs/progress/promo/pv5-amarrage-iss-dessus.jpg`.

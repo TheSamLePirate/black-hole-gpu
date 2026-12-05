@@ -85,6 +85,8 @@ __bh.film.eye(45.9, 6.84, 2550, 50, -8, 55); // the free camera set as a cut: la
 __bh.film.eye(45.9, 6.84, 2550, 50, -8, 55, 12); // … and a roll [°]: positive, the camera banked right (the horizon rises on the picture's right)
 __bh.film.eye(-20, 140, 9e6, 300, -40, 45, 0, "jupiter"); // … about another body (PV5): its latitude, longitude, height over its figure
                                             //   (__bh.sys.figure), heading and pitch on its own local horizon
+__bh.film.stationOver(14, 2);               // the station's port camera (shipMount "station") over the ISS's docking (PV5): 14 m over
+                                            //   the port on the zenith side, 2 m out along its axis, straight down at the Earth; null: back
 __bh.film.subject("msl:last");              // a subject's pose, ECEF metres { id, p, v, fwd, up, len } — null when gone (PV4):
                                             //   "self" (the player's craft, v its velocity over the ground), "wing:<k>", "cbt:<id>" / "cbt:first" (the first live fighter
                                             //   or drone), "msl:<id>" / "msl:last" (the newest missile), "trf:", "ais:", "ejc:me",

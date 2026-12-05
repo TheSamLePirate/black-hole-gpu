@@ -1402,6 +1402,13 @@ export function installBh(c: BhContext) {
         subject: (id: string) => {
           if (id === "self") {
             const o = c.camera.netOwn();
+        /** (PV5, the ISS's docking) the station's port camera — the mount `station` — moved over the docking: `h` metres over the port
+         *  on the station's zenith side, `ahead` metres out along its axis, straight down at the Earth, the axis across the picture
+         *  (controls.ts stationOver); null or 0: back along the port's axis */
+        stationOver: (h: number | null, ahead = 2) => {
+          c.camera.stationOver = h ? { h, ahead } : null;
+          return true;
+        },
             return o ? { id, p: [...o.p], v: [...o.v], fwd: [...o.fwd], up: [...o.up], len: 16 } : null;
           }
           // (a carrier at sea — `cv:<i>`, the i-th spawned —: its middle at the waterline, its bow, its deck's normal)

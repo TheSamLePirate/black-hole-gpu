@@ -1510,7 +1510,12 @@ export class CameraController {
 
   /** Where the flown craft is docked (its first link): the port it holds and the flown craft's place — the
    *  station's camera's view while docked. */
-  dockedView: { c: Vec3; a: Vec3; X: Vec3; sh: [Vec3, Vec3, Vec3] } | null = null;
+  dockedView: { c: Vec3; a: Vec3; X: Vec3; sh: [Vec3, Vec3, Vec3]; A: [Vec3, Vec3, Vec3] } | null = null;
+
+  /** The station's port camera over the docking (`__bh.film.stationOver` — a promo film's, Sam, 5 Dec 2026): `h` metres over the
+   *  port on the station's zenith side, `ahead` metres out along its axis, straight down at the Earth, the axis across the picture;
+   *  null: the port camera along its axis. */
+  stationOver: { h: number; ahead: number } | null = null;
 
   lastContactMsg = 0;
 
