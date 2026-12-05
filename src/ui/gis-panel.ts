@@ -12,6 +12,7 @@ import type { BuildingCard, BuildingSelection } from "../gis/buildings";
 import type { DrapeTarget, GisFeature, GisLayer, GisSource } from "../gis/model";
 import { GIS_SAMPLES, sampleBytes } from "../gis/samples";
 import type { GisService } from "../gis/service";
+import type { AnimRow } from "../gis/models3d";
 import { button, el, h } from "./kit";
 import { onEscape } from "./keys";
 
@@ -26,6 +27,11 @@ export interface GisPanelHost {
   joins?: BuildingJoins;
   /** (G5, 5th lot) the free camera taken back to the building selected: why not, or null */
   buildingBack?: () => string | null;
+  /** (G4-3D, animations) a 3D object's animations: its row (null: none, or not made yet), set (its row, or why not) */
+  animations?: {
+    of(featureId: string): AnimRow | null;
+    set(featureId: string, patch: Record<string, unknown> & { restart?: boolean; reset?: boolean }): AnimRow | string;
+  };
 }
 
 const JOIN_STATES: JoinState[] = ["ok", "ambiguous", "missing", "stale", "nocell", "unsourced"];
@@ -585,8 +591,80 @@ export class GisPanel {
         this.card.append(button({ label: t("Select the building"), onClick: () => (this.g.select(null), void B.select(p)) }));
       }
     }
+    this.renderAnimation(f);
     if (src) this.card.append(el("p", "gis-src-line", tf("Source: {0}", src.title)));
     if (f.geom) this.card.append(button({ label: t("Go to"), kind: "primary", testid: "gis-card-goto", onClick: () => this.goto(f.id) }));
+  }
+
+  /** (G4-3D, animations) an animated object's controls in its card: play or pause, from the start, its clip, mode and trigger */
+  private renderAnimation(f: GisFeature) {
+    const A = this.host.animations;
+    const r = A?.of(f.id);
+    if (!A || !r) return;
+    const set = (p: Record<string, unknown> & { restart?: boolean; reset?: boolean }) => {
+      const out = A.set(f.id, p);
+      if (typeof out === "string") this.host.toast(out);
+      this.renderCard();
+    };
+    const box = h("div", { class: "gis-anim" });
+    box.dataset.testid = "gis-card-anim";
+    const S = r.settings;
+    const pick = (cls: string, title: string, opts: [string, string][], cur: string, on: (v: string) => void) => {
+      const sel = h("select", { class: cls, title }) as HTMLSelectElement;
+      for (const [v, label] of opts) {
+        const o = h("option", { value: v }, label) as HTMLOptionElement;
+        o.selected = v === cur;
+        sel.append(o);
+      }
+      sel.onchange = () => on(sel.value);
+      return sel;
+    };
+    box.append(
+      el(
+        "p",
+        "gis-desc",
+        `${t("Animation")} · ${r.clips.length === 1 ? r.clips[0]!.name : tf("{0} clips", r.clips.length)} · ${S.playing ? t("playing") : t("paused")}`,
+      ),
+      button({
+        label: S.playing ? "⏸" : "▶",
+        title: S.playing ? t("Pause") : t("Play"),
+        testid: "gis-anim-play",
+        onClick: () => set({ playing: !S.playing }),
+      }),
+      button({ label: "⏮", title: t("From the start"), testid: "gis-anim-restart", onClick: () => set({ restart: true }) }),
+      pick(
+        "gis-anim-clip",
+        t("Clip"),
+        [["all", t("all clips")], ...r.clips.map((c, i) => [String(i), `${c.name} (${c.duration.toFixed(1)} s)`] as [string, string])],
+        S.clip === null ? "all" : String(S.clip),
+        (v) => set({ clip: v === "all" ? null : Number(v) }),
+      ),
+      pick(
+        "gis-anim-mode",
+        t("Mode"),
+        [
+          ["loop", t("loop")],
+          ["once", t("once")],
+          ["pingpong", t("back and forth")],
+        ],
+        S.mode,
+        (v) => set({ mode: v }),
+      ),
+      pick(
+        "gis-anim-trigger",
+        t("Starts"),
+        [
+          ["always", t("always")],
+          ["near", tf("within {0} m", Math.round(S.near))],
+          ["select", t("when selected")],
+          ["manual", t("on demand")],
+        ],
+        S.trigger,
+        (v) => set({ trigger: v }),
+      ),
+    );
+    if (r.from === "player") box.append(button({ label: t("Its own settings"), onClick: () => set({ reset: true }) }));
+    this.card.append(box);
   }
 }
 

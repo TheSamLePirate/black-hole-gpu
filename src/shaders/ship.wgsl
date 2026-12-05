@@ -555,7 +555,26 @@ fn trafficPart(v: VIn, ii: u32) -> mat4x4f {
   let base = u32(inst[record].flags.x + 0.5);
   return inst[base + u32(v.ao)].model;
 }
+// (PLAN-GIS-VIEWER-AAA G4-3D, animations) a GIS object's moving part: its pose group in its AO float's eighths (gis/model-mesh.ts —
+// 0 still), the group's map now in the instance records from its instance's flags.w (ship.ts GIS_NODE_AT, gis/animation.ts
+// instanceMaps), the frame before's GIS_NODES records further (ship.ts writePrevPoses — motionVert)
+const GIS_NODES = 192u;
+fn isGisMat(m: f32) -> bool { return abs(m - 90.0) < 0.5 || (m > 198.5 && m < 775.5); }
+fn gisGroup(v: VIn) -> u32 { return select(0u, u32(max(v.ao, 0.0) * 0.125), isGisMat(v.mat)); }
+fn gisAnimated(v: VIn, ii: u32) -> bool { return gisGroup(v) > 0u && inst[ii].flags.w > 0.5; }
+fn gisNodeMap(v: VIn, ii: u32, before: bool) -> mat4x4f {
+  return inst[u32(inst[ii].flags.w + 0.5) + gisGroup(v) - 1u + select(0u, GIS_NODES, before)].model;
+}
+// (a normal through an affine map: its 3 × 3's cofactors — the inverse transposed times the determinant —, signed by it)
+fn gisNormal(M: mat4x4f, n: vec3f) -> vec3f {
+  let a = M[0].xyz;
+  let b = M[1].xyz;
+  let c = M[2].xyz;
+  let r = cross(b, c) * n.x + cross(c, a) * n.y + cross(a, b) * n.z;
+  return r * select(1.0, -1.0, dot(a, cross(b, c)) < 0.0);
+}
 fn shipPos(v: VIn, ii: u32) -> vec3f {
+  if (gisAnimated(v, ii)) { return (gisNodeMap(v, ii, false) * vec4f(v.pos, 1.0)).xyz; }
   if (isTrafficRig(v.mat)) { return (trafficPart(v, ii) * vec4f(v.pos, 1.0)).xyz; }
   if (isJet(v.mat)) { return jetPos(v, ii); }
   if (isTrafficGear(v.mat)) { return trafficGearPos(v, ii); }
@@ -563,7 +582,11 @@ fn shipPos(v: VIn, ii: u32) -> vec3f {
   if (isTurret(v.mat) && inst[ii].flags.w > 0.5) { return groundPos(v, ii); }
   return stickPos(v);
 }
-fn jetAo(v: VIn) -> f32 { return select(v.ao, fract(v.ao), isJet(v.mat) || isTrafficRig(v.mat)); }
+// (the AO float without a part's index: a jet's or a traffic rig's in its whole part, a GIS object's pose group in its eighths)
+fn jetAo(v: VIn) -> f32 {
+  if (isGisMat(v.mat)) { return v.ao - 8.0 * f32(gisGroup(v)); }
+  return select(v.ao, fract(v.ao), isJet(v.mat) || isTrafficRig(v.mat));
+}
 
 // the cockpit's controls (cockpit/controls.ts: material 73 — the control's index in uv.x, its part in
 // uv.y: 0 the base, still; 1 the arm, 2 the knob, 3 the lit cap, moving): per control its moving part's
@@ -637,7 +660,7 @@ struct CutV {
 };
 @vertex
 fn depthCutVs(v: VIn, @builtin(instance_index) ii: u32) -> CutV {
-  return CutV(depthClip(v, ii), v.uv, vec2f(v.mat, v.ao));
+  return CutV(depthClip(v, ii), v.uv, vec2f(v.mat, jetAo(v)));
 }
 @fragment
 fn depthCutFs(c: CutV) -> @location(0) vec4f {
@@ -646,7 +669,7 @@ fn depthCutFs(c: CutV) -> @location(0) vec4f {
 }
 @vertex
 fn shadowCutVs(v: VIn, @builtin(instance_index) ii: u32) -> CutV {
-  return CutV(shadowClip(v, ii), v.uv, vec2f(v.mat, v.ao));
+  return CutV(shadowClip(v, ii), v.uv, vec2f(v.mat, jetAo(v)));
 }
 @fragment
 fn shadowCutFs(c: CutV) {
@@ -672,6 +695,7 @@ fn shipVertex(v: VIn, ii: u32) -> VOut {
     nrm = rotAbout(v.nrm, L[0].xyz, L[0].w);
   }
   if (isTrafficRig(v.mat)) { nrm = (trafficPart(v, ii) * vec4f(nrm, 0.0)).xyz; }
+  if (gisAnimated(v, ii)) { nrm = gisNormal(gisNodeMap(v, ii, false), v.nrm); }
   if (a320Bent(v)) { nrm = a320FlexN(pos, nrm, a320Tip(ii)); }
   let p = (M * vec4f(pos, 1.0)).xyz;
   o.p = p;
@@ -730,7 +754,7 @@ fn shadowClip(v: VIn, ii: u32) -> vec4f {
   let q = select(
     select(v.pos, jetPos(v, ii), isJet(v.mat)),
     shipPos(v, ii),
-    ((isFin(v.mat) || isTurret(v.mat)) && inst[ii].flags.w > 0.5) || isTrafficGear(v.mat) || isTrafficRig(v.mat),
+    ((isFin(v.mat) || isTurret(v.mat)) && inst[ii].flags.w > 0.5) || isTrafficGear(v.mat) || isTrafficRig(v.mat) || gisAnimated(v, ii),
   );
   // (its half: the sphere holds the caster — none crosses into the other)
   let second = inst[ii].flags.y > 1.5;
@@ -2940,7 +2964,9 @@ fn motionVert(v: VIn, ii: u32) -> MotV {
   let p = (inst[ii].model * vec4f(pos, 1.0)).xyz;
   let M = prevPose.model[ii];
   o.p = p;
-  o.q = (M * vec4f(pos, 1.0)).xyz;
+  // (a GIS object's moving part: where its group's map put it the frame before)
+  let before = select(pos, (gisNodeMap(v, ii, true) * vec4f(v.pos, 1.0)).xyz, gisAnimated(v, ii));
+  o.q = (M * vec4f(before, 1.0)).xyz;
   o.k = vec2f(M[3][3], f32(ii));
   o.clip = project(p);
   if (abs(v.mat - 71.0) < 0.5 || abs(v.mat - 122.0) < 0.5 || abs(v.mat - 133.0) < 0.5 || abs(v.mat - 134.0) < 0.5) {
@@ -2960,7 +2986,7 @@ struct MotCutV {
 @vertex
 fn motionCutVs(v: VIn, @builtin(instance_index) ii: u32) -> MotCutV {
   let m = motionVert(v, ii);
-  return MotCutV(m.clip, m.p, m.q, m.k, v.uv, vec2f(v.mat, v.ao));
+  return MotCutV(m.clip, m.p, m.q, m.k, v.uv, vec2f(v.mat, jetAo(v)));
 }
 @fragment
 fn motionCutFs(i: MotCutV) -> @location(0) vec4f {

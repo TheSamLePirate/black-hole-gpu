@@ -4,6 +4,8 @@
 // (a colour, a picture, unlit or not, two-sided or not). Its place on the Earth (a KML Model's Location, Orientation and
 // Scale) is applied by `placeModel`: heading, tilt, roll as KML orders them; heights by their datum, as the marks'. Pure.
 
+import type { GisAnimation } from "./animation";
+
 /** A material: a base colour (linear RGBA, 0…1), its picture (an index in `images`), how it is lit. */
 export interface GisMaterial {
   colour: [number, number, number, number];
@@ -42,7 +44,14 @@ export interface GisMesh {
   max: [number, number, number];
   /** what was read but not drawn */
   notes: string[];
+  /** (G4-3D, animations) each vertex's pose group (0: still; k: `anim.groups[k − 1]`'s) — absent: none moves */
+  nodeOf?: Uint8Array;
+  /** its animations (glTF: animation.ts) */
+  anim?: GisAnimation;
 }
+
+/** a model's moving node groups at most (ship.wgsl: a vertex's group in its AO float's eighths; ship.ts GIS_NODES the pass's) */
+export const GIS_ANIM_GROUPS = 64;
 
 export class MeshError extends Error {}
 
@@ -125,6 +134,9 @@ export class MeshBuilder {
   private uv: number[] = [];
   private col: number[] = [];
   private coloured = false;
+  private nodes: number[] = [];
+  /** the pose group of the vertices appended now (G4-3D, animations; 0 still) */
+  node = 0;
   /** the triangles appended now under a mirroring transform (a negative determinant): their winding turned, their front kept */
   mirrored = false;
   private tris = new Map<number, number[]>();
@@ -143,6 +155,7 @@ export class MeshBuilder {
     this.nrm.push(n ? n[0]! : Number.NaN, n ? n[1]! : 0, n ? n[2]! : 0);
     this.uv.push(t ? t[0]! : 0, t ? t[1]! : 0);
     this.col.push(c ? c[0]! : 1, c ? c[1]! : 1, c ? c[2]! : 1);
+    this.nodes.push(this.node);
     if (c) this.coloured = true;
     return this.vertices - 1;
   }
@@ -205,7 +218,8 @@ export class MeshBuilder {
       max.fill(0);
     }
     const col = this.coloured ? new Float32Array(this.col) : undefined;
-    return { pos, nrm, uv, col, idx, groups, materials: this.materials, images: this.images, min, max, notes: [...this.notes] };
+    const nodeOf = this.nodes.some((n) => n > 0) ? Uint8Array.from(this.nodes) : undefined;
+    return { pos, nrm, uv, col, idx, groups, materials: this.materials, images: this.images, min, max, notes: [...this.notes], nodeOf };
   }
 }
 

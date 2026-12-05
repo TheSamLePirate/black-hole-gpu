@@ -7534,7 +7534,7 @@ async function main() {
     gis,
     {
       hasDynamic: (k) => renderer.ship.hasDynamic(k),
-      setDynamicMesh: (k, v, i) => renderer.ship.setDynamicMesh(k, v, i),
+      setDynamicMesh: (k, v, i, reach) => renderer.ship.setDynamicMesh(k, v, i, reach),
       dropDynamic: (k) => renderer.ship.dropDynamic(k),
       picture: (k, make) => renderer.ship.gisPicture(k, make),
     },
@@ -7567,6 +7567,8 @@ async function main() {
           toCam: (v) => E.toCam(E.toHome(v)),
           ground: renderer.groundStamp,
           now: performance.now(),
+          // (the game paused, or its time — Space: nothing the time drives moves —: the objects' animations stopped — G4-3D, animations)
+          paused: session.paused || !settings.animate,
         }) as ReturnType<NonNullable<typeof sim.viewObjects>>)
       : [];
     gisMask(E ? gisModels.masks : []);
@@ -7601,6 +7603,10 @@ async function main() {
     buildings: buildingSel,
     joins: buildingJoins,
     buildingBack: () => buildingKeep.goBack(),
+    animations: {
+      of: (id) => gisModels.animations(id)[0] ?? null,
+      set: (id, p) => gisModels.animate(id, p),
+    },
   });
   let gisMarkCount = 0;
   const gisHandle = gisApi(gis, gisPanel, {
@@ -7632,6 +7638,8 @@ async function main() {
     }),
     camera: () => gisCamera(camera.viewController()),
     modelsWorker: (on) => gisModels.modelsWorker(on),
+    animations: (id) => gisModels.animations(id),
+    animate: (id, p) => gisModels.animate(id, p),
     buildings: buildingSel,
     joins: buildingJoins,
     keep: buildingKeep,

@@ -179,6 +179,23 @@ export interface GisProject {
   order: string[];
   /** (G5, 5th lot) the game's building selected and the layers joined to the buildings, kept with the project */
   buildings?: GisBuildingsKept;
+  /** (G4-3D, animations) the 3D objects' animations as the player set them, by feature */
+  animations?: Record<string, GisAnimKept>;
+}
+
+/**
+ * (G4-3D, animations) How a 3D object's animations play (gis/models3d.ts): the clip (its index; null: all of them together), looped,
+ * once (held at its end; played back to its start when its trigger lets go) or back and forth, at a speed; what starts it — always,
+ * the camera within `near` metres, the object selected, or only the player (play / pause) —; whether it is playing, its time [s].
+ */
+export interface GisAnimKept {
+  clip: number | null;
+  mode: "loop" | "once" | "pingpong";
+  speed: number;
+  trigger: "always" | "near" | "select" | "manual";
+  near: number;
+  playing: boolean;
+  t: number;
 }
 
 /** (G5, 5th lot) What the project keeps of the game's buildings: the one selected (its J8 cell, rank, generation, source and place —

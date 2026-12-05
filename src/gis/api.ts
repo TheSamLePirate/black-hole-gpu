@@ -6,6 +6,7 @@ import { sourceKey } from "../system/building-cells";
 import type { BuildingKeep } from "./building-keep";
 import type { BuildingPick, BuildingSelection } from "./buildings";
 import type { DrapeTarget } from "./model";
+import type { AnimRow } from "./models3d";
 import { GIS_SAMPLES } from "./samples";
 import type { GisService } from "./service";
 
@@ -28,6 +29,9 @@ export function gisApi(
     camera?: () => { p0: number[]; right: number[]; up: number[]; fwd: number[] } | null;
     /** (a measuring lever) the models made in their worker (true) or on the page's thread */
     modelsWorker?: (on?: boolean) => boolean;
+    /** (G4-3D, animations) the animated 3D objects' rows; one's animations set */
+    animations?: (featureId?: string) => AnimRow[];
+    animate?: (featureId: string, patch: Record<string, unknown> & { restart?: boolean; reset?: boolean }) => AnimRow | string;
     /** (G5) the game's building selected, the one at a place of the view, the tints kept and drawn */
     buildings?: BuildingSelection;
     /** (G5, 3rd lot) the layers joined to the buildings; the buildings coloured by the selection and the joins */
@@ -175,6 +179,14 @@ export function gisApi(
     /** (a measuring lever — G4-3D, 8th lot) a model's file read and its vertices made in their worker (true, the game's) or on the
      *  page's thread (false); no argument: as it is */
     modelsWorker: (on?: boolean) => o.modelsWorker?.(on) ?? false,
+    /** (G4-3D, animations) the animated 3D objects made (one's, or all): their clips, their settings and where they come from
+     *  (the player's, the attributes', the defaults), whether their clock runs, drawn, the frames posed */
+    animations: (featureId?: string) => o.animations?.(featureId) ?? [],
+    /** (G4-3D, animations) an object's animations set — clip (index, name; null all), mode (loop, once, pingpong), speed, trigger
+     *  (always, near, select, manual), near [m], playing, t [s]; restart; reset (its own settings again) —, kept with the project: its
+     *  row, or why not */
+    animate: (featureId: string, patch: Record<string, unknown> & { restart?: boolean; reset?: boolean }) =>
+      o.animate?.(featureId, patch) ?? "no 3D objects here",
     /** the free camera at a place looking at another (each with its height over the ground [m]): why not, or null */
     look: (from: { lat: number; lon: number; agl: number }, aim: { lat: number; lon: number; agl: number }) => g.look(from, aim),
     /** the features shown near a place (a click), nearest first */

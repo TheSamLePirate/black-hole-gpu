@@ -9676,6 +9676,8 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
     cast?: boolean;
     /** a traffic airliner's gear 0…1 and livery (ship.ts ShipInstance.traffic) */
     traffic?: import("./ship").ShipInstance["traffic"];
+    /** a GIS object's moving parts' maps now (ship.ts ShipInstance.nodes — gis/models3d.ts) */
+    nodes?: Float32Array;
   }[] = [];
   /** The traffic's A320s drawn rigged — the game's A320, its gear, flaps, spoilers and reversers moving, 106 000 triangles — while their
    *  half-length covers at least this share of the image's half-height (0.06: some 60 px long on a 1 000 px image; drawn plain under
@@ -9912,6 +9914,7 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
         ground: o.ground,
         cast: o.cast,
         traffic: o.traffic,
+        nodes: o.nodes,
       }));
     this.rigShown = rigged;
     return out;

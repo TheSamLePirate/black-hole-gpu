@@ -6,7 +6,8 @@
 // Its axes: +Y up, +Z the asset's front, +X its left — turned to east, north, up with the front facing north. Compressed
 // geometry (Draco, meshopt) is refused with its reason, never half-read. Pure.
 
-import { det3, IDENTITY, type GisMesh, MESH_LIMITS, MeshBuilder, MeshError, mul, normalMatrix, trs } from "./mesh";
+import type { GisAnimation, GisChannel, GisClip } from "./animation";
+import { det3, GIS_ANIM_GROUPS, IDENTITY, type GisMesh, MESH_LIMITS, MeshBuilder, MeshError, mul, normalMatrix, trs } from "./mesh";
 
 const COMPONENTS: Record<number, { bytes: number; read: (d: DataView, o: number) => number; norm: number }> = {
   5120: { bytes: 1, read: (d, o) => d.getInt8(o), norm: 127 },
@@ -166,27 +167,47 @@ export async function readGltf(
     const children = new Set(nodes.flatMap((n) => arr<number>(n.children)));
     roots = nodes.map((_, i) => i).filter((i) => !children.has(i));
   }
+  // (the animations — G4-3D, animations: animation.ts —: the nodes a channel moves; each such node a pose group of its own, the meshes
+  // under it in it unless a deeper moved node takes them; the nodes walked kept, parents first, with their rest transforms)
+  const moving = new Set<number>();
+  for (const a of arr(json.animations))
+    for (const ch of arr(a.channels)) {
+      const tg = obj(ch.target);
+      if (tg.node !== undefined && tg.path !== "weights") moving.add(Number(tg.node));
+      if (tg.path === "weights") B.notes.add("morph target animations (weights) not played");
+    }
+  if (arr(json.skins).length) B.notes.add("skins (skeletal animation) not played: drawn at rest");
+  const animNodes: GisAnimation["nodes"] = [];
+  const animGroups: number[] = [];
+  const mine = new Map<number, number>();
   // glTF (x left, y up, z front) → east, north, up with the front to the north: east = −x, north = z, up = y (a rotation:
   // the triangles' winding kept)
   const seen = new Set<number>();
-  const walk = (i: number, parent: number[], depth: number) => {
+  const walk = (i: number, parent: number[], depth: number, up: number, group: number) => {
     if (depth > MESH_LIMITS.depth || seen.has(i)) {
       B.notes.add("a node tree too deep or looping (cut)");
       return;
     }
     seen.add(i);
     const n = obj(nodes[i]);
-    const local =
-      arr<number>(n.matrix).length === 16
-        ? arr<number>(n.matrix)
-        : trs(
-            arr<number>(n.translation).length ? arr<number>(n.translation) : undefined,
-            arr<number>(n.rotation).length ? arr<number>(n.rotation) : undefined,
-            arr<number>(n.scale).length ? arr<number>(n.scale) : undefined,
-          );
+    const tt = arr<number>(n.translation).length ? arr<number>(n.translation) : [0, 0, 0];
+    const rr = arr<number>(n.rotation).length ? arr<number>(n.rotation) : [0, 0, 0, 1];
+    const ss = arr<number>(n.scale).length ? arr<number>(n.scale) : [1, 1, 1];
+    const local = arr<number>(n.matrix).length === 16 ? arr<number>(n.matrix) : trs(tt, rr, ss);
     const M = mul(parent, local);
+    const me = animNodes.length;
+    mine.set(i, me);
+    animNodes.push({ parent: up, t: tt, r: rr, s: ss, m: arr<number>(n.matrix).length === 16 ? local : undefined });
+    let g = group;
+    if (moving.has(i)) {
+      if (animGroups.length < GIS_ANIM_GROUPS) {
+        animGroups.push(me);
+        g = animGroups.length;
+      } else B.notes.add(`over ${GIS_ANIM_GROUPS} moving nodes: the others moved with their parents`);
+    }
+    B.node = g;
     if (n.mesh !== undefined) primitives(obj(meshes[Number(n.mesh)]), M);
-    for (const c of arr<number>(n.children)) walk(c, M, depth + 1);
+    for (const c of arr<number>(n.children)) walk(c, M, depth + 1, me, g);
     seen.delete(i);
   };
   const primitives = (mesh: Json, M: number[]) => {
@@ -245,6 +266,37 @@ export async function readGltf(
       else for (let k = 1; k + 1 < ix.length; k++) tri(ix[0]!, ix[k]!, ix[k + 1]!);
     }
   };
-  for (const r of roots) walk(r, IDENTITY, 0);
-  return B.finish();
+  for (const r of roots) walk(r, IDENTITY, 0, -1, 0);
+  const mesh = B.finish();
+  // the clips: their channels on the nodes walked, their samplers read (times ascending, values by path)
+  if (animGroups.length) {
+    const clips: GisClip[] = [];
+    for (const [ai, a] of arr(json.animations).entries()) {
+      const samplers = arr(a.samplers);
+      const channels: GisChannel[] = [];
+      let duration = 0;
+      for (const ch of arr(a.channels)) {
+        const tg = obj(ch.target);
+        const path = tg.path === "translation" ? 0 : tg.path === "rotation" ? 1 : tg.path === "scale" ? 2 : -1;
+        const node = mine.get(Number(tg.node));
+        const sp = obj(samplers[Number(ch.sampler)]);
+        if (path < 0 || node === undefined || sp.input === undefined || sp.output === undefined) continue;
+        const interp = sp.interpolation === "STEP" ? 0 : sp.interpolation === "CUBICSPLINE" ? 2 : 1;
+        const times = Float32Array.from(read(Number(sp.input)).v);
+        const values = Float32Array.from(read(Number(sp.output)).v);
+        const w = path === 1 ? 4 : 3;
+        if (values.length < times.length * w * (interp === 2 ? 3 : 1)) {
+          B.notes.add("an animation's channel with too few values (left out)");
+          continue;
+        }
+        for (let k = 1; k < times.length; k++) if (times[k]! < times[k - 1]!) times[k] = times[k - 1]!;
+        if (times.length) duration = Math.max(duration, times[times.length - 1]!);
+        channels.push({ node, path: path as 0 | 1 | 2, interp: interp as 0 | 1 | 2, times, values });
+      }
+      if (channels.length) clips.push({ name: typeof a.name === "string" && a.name ? a.name : `#${ai}`, duration, channels });
+    }
+    if (clips.length) mesh.anim = { nodes: animNodes, groups: animGroups, clips };
+    else mesh.nodeOf = undefined;
+  }
+  return mesh;
 }

@@ -114,7 +114,10 @@ export function shipVertsCore(
     low = Math.min(low, p[2]);
   }
   const band = new Uint8Array(n);
-  if (Math.abs(low) <= FOOT_NEAR_M) for (let v = 0; v < n; v++) if (posed[v * 3 + 2]! <= low + FOOT_BAND_M) band[v] = 1;
+  // (a moving part — G4-3D, animations — never in the foot: its place changes; its pose group in the AO float's eighths, ship.wgsl
+  // gisGroup)
+  const group = m.nodeOf;
+  if (Math.abs(low) <= FOOT_NEAR_M) for (let v = 0; v < n; v++) if (posed[v * 3 + 2]! <= low + FOOT_BAND_M && !group?.[v]) band[v] = 1;
   const verts = new Float32Array(n * SHIP_FLOATS);
   const linOf = m.materials.map((mt) => {
     const c = mt.image !== undefined ? mean(mt.image) : null;
@@ -169,7 +172,7 @@ export function shipVertsCore(
         q[1],
         L !== null ? pictureMaterial(L, m.materials[material]?.wrap) : vc ? VERTEX_COLOUR_MATERIAL : FLAT_MATERIAL,
         // (a vertex colour's blue; else the material's alpha word — vertex-coloured materials drawn opaque)
-        vc ? vc[2]! : (wordOf[material] ?? 1),
+        (vc ? vc[2]! : (wordOf[material] ?? 1)) + 8 * (group?.[v] ?? 0),
         uv[0]!,
         uv[1]!,
       ],

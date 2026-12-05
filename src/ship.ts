@@ -297,6 +297,9 @@ export interface ShipInstance {
   /** a traffic airliner (controller/traffic.ts): its gear 0 (up) … 1 (down) — a plain mesh's, folded by ship.wgsl trafficGearPos —, its
    *  airline's livery (traffic/livery.ts; null: the mesh's own) */
   traffic?: { gear: number; livery: Livery | null; pose?: TrafficPose };
+  /** (PLAN-GIS-VIEWER-AAA G4-3D, animations) a GIS object's pose groups' maps now (gis/animation.ts instanceMaps: 12 numbers each, row-major
+   *  3 × 4 in the instance's frame) — its vertices' groups in their AO float's eighths (ship.wgsl gisGroup) */
+  nodes?: Float32Array;
 }
 
 /** PLAN-J1 J1-5 — the scene the craft goes into before the history (ShipRenderer.encodeShip's last argument): the frame's number
@@ -477,6 +480,10 @@ const JET_FLOATS = 16;
 const MSL_AT = MAX_INST + JET_SLOTS * MAX_PARTS + DECK_PARTS;
 /** an A320's slot's last record (ship.wgsl A320_LIVERY_REC): a traffic airliner's livery drawn on the game's A320 (zeros: its own) */
 const TRAFFIC_POSE_AT = MSL_AT + MAX_INST;
+/** (PLAN-GIS-VIEWER-AAA G4-3D, animations) the GIS objects' moving parts' maps (ShipInstance.nodes): GIS_NODES records shared by the
+ *  instances drawn, then as many for the frame before's (ship.wgsl GIS_NODES, gisNodeMap) */
+const GIS_NODE_AT = TRAFFIC_POSE_AT + MAX_INST * TRAFFIC_PARTS;
+export const GIS_NODES = 192;
 const A320_LIVERY_REC = MAX_PARTS - 1;
 
 const norm = (a: V3): V3 => {
@@ -671,7 +678,11 @@ export class ShipRenderer {
   private gisNextLayer = 0;
   /** the instances' transforms and flags (the flown craft first) */
   private instBuf: GPUBuffer;
-  private instData = new Float32Array((MAX_INST + JET_SLOTS * MAX_PARTS + DECK_PARTS + MAX_INST + MAX_INST * TRAFFIC_PARTS) * INST_FLOATS);
+  private instData = new Float32Array((GIS_NODE_AT + 2 * GIS_NODES) * INST_FLOATS);
+  /** (G4-3D, animations) the instances' moving parts' records this frame (their first, their count — writeUniform) and the frame
+   *  before's by the instance's key (writePrevPoses) */
+  private gisNodesNow: { i: number; base: number; n: number }[] = [];
+  private prevNodes = new Map<string, Float32Array>();
   /** the F-35's mesh as built (its parts, their tracks), its maps (two layers each; 1 × 1 until loaded) */
   private jetMesh: F35Mesh | null = null;
   private jetMaps: { albedo: GPUTexture; normal: GPUTexture; mr: GPUTexture } | null = null;
@@ -1230,7 +1241,7 @@ export class ShipRenderer {
   /** A mesh made by the game (src/world/approach-lights.ts — its vertices in the common layout, material 90's flat colours), drawn as
    *  the traffic's are under its key as the instance's id; made again under the same key: replaced (the old buffers freed once the GPU
    *  is done with them). Its levels of detail none — a few thousand triangles. */
-  setDynamicMesh(key: string, verts: Float32Array, idx: Uint32Array) {
+  setDynamicMesh(key: string, verts: Float32Array, idx: Uint32Array, reach?: { lo: V3; hi: V3 }) {
     const d = this.device;
     const old = this.meshes[key as ShipMeshId];
     const lo: V3 = [Infinity, Infinity, Infinity],
@@ -1248,20 +1259,36 @@ export class ShipRenderer {
     const mesh: Mesh = { vbuf, ibuf, count: idx.length, bound: { c, r: Math.hypot(...sub(hi, lo)) / 2, lo, hi } };
     // (a GIS object's cut or faded material — its alpha word over 1.5 on a flat colour or a picture: ship.wgsl gisKeep —: its passes
     // the cut pipelines', compiled at the first)
+    // (G4-3D, animations: the word under its pose group's eighths — ship.wgsl jetAo; a moving part's vertices: no levels of detail,
+    // their simplification would weld parts that move apart)
+    let moving = false;
     if (key.startsWith("gis:"))
       for (let i = 0; i < verts.length; i += 10) {
         const m = verts[i + 6]!;
-        if (verts[i + 7]! > 1.5 && (Math.round(m) === 90 || (m > 199.5 && m < 775.5))) {
+        const gis = Math.round(m) === 90 || (m > 198.5 && m < 775.5);
+        if (gis && verts[i + 7]! >= 8) moving = true;
+        // (a vertex colour's 199: its AO the colour's blue, never a word)
+        if (!mesh.cut && gis && m > 199.5 - 110 && Math.round(m) !== 199 && verts[i + 7]! % 8 > 1.5) {
           mesh.cut = true;
           this.cutWanted = true;
           this.cutPipesFor();
-          break;
         }
+        if (mesh.cut && moving) break;
       }
+    // (a moving object's reach: its parts' boxes over its clips — models3d.ts animReach —, its bounds those)
+    if (reach)
+      for (let k = 0; k < 3; k++) {
+        lo[k] = Math.min(lo[k]!, reach.lo[k]!);
+        hi[k] = Math.max(hi[k]!, reach.hi[k]!);
+      }
+    if (reach) {
+      mesh.bound.c = [0, 1, 2].map((j) => (lo[j]! + hi[j]!) / 2) as V3;
+      mesh.bound.r = Math.hypot(...sub(hi, lo)) / 2;
+    }
     this.meshes[key as ShipMeshId] = mesh;
     // (a GIS object — PLAN-GIS-VIEWER-AAA G4-3D: the Eiffel Tower's 559 000 triangles cost 9–17 ms of kerr-mini's frame from the
     // Trocadéro, e2e gis-eiffel 5 Dec —: its levels of detail made in the CPU worker as the traffic's, drawn whole until they come)
-    if (key.startsWith("gis:")) this.lodsFor(mesh, verts, idx);
+    if (key.startsWith("gis:") && !moving) this.lodsFor(mesh, verts, idx);
     if (old)
       void d.queue.onSubmittedWorkDone().then(() => {
         old.vbuf.destroy();
@@ -2317,7 +2344,8 @@ export class ShipRenderer {
    *  pre-pass), "hull" (the craft's solid triangles), "glass" (the F-35's canopy and visor; "glass-sr" without the
    *  traced image's reflection, "glass-flat" a flat tint), "plume" (the flames, trails, lamps), "motion"
    *  (its motion pass), "gis-cut" (the GIS objects' cut pipelines: their cut-out and faded materials' depth, shadow and motion
-   *  drawn whole — the e2e gis-alpha's witness). */
+   *  drawn whole — the e2e gis-alpha's witness), "gis-anim" (the GIS objects' animations: drawn at rest), "gis-anim-motion" (their
+   *  moving parts' own motion left out of the motion pass — the e2e gis-anim's witnesses). */
   debugSkip = new Set<string>();
   /** (a measuring lever) the casters on the ground other than the war's units — the traffic's airliners, the ships (ship-casters.ts) —
    *  in the shadow map's second half; false: none of them (their shadows' cost, tests/e2e/traffic-runways) */
@@ -2668,6 +2696,9 @@ export class ShipRenderer {
       "gu-aaa": 24,
     } as const;
     let jetSlot = 0;
+    // (G4-3D, animations: the GIS objects' moving parts' records taken this frame)
+    let gisNodes = 0;
+    this.gisNodesNow = [];
     // (the missiles' records written — up to the last one's instance —, their motors burning)
     let mslRecs = 0;
     const motors: { R: M3; t: V3; shape: (typeof MISSILE_SHAPES)[MissileMeshId]; level: number; air: number }[] = [];
@@ -2695,6 +2726,7 @@ export class ShipRenderer {
       ground?: ShipInstance["ground"];
       cast?: boolean;
       traffic?: ShipInstance["traffic"];
+      nodes?: Float32Array;
     }[] = this.flown
       ? // (hidden where the scene holds something nearer — far — whenever the eye is outside it: a spectator's, an outside view's. 25 Nov
         // 2026: the flown craft was tested only placed by a spectator; the « around » view 24 m before it on Mont Faron drew it over
@@ -2719,6 +2751,7 @@ export class ShipRenderer {
           ground: o.ground,
           cast: o.cast,
           traffic: o.traffic,
+          nodes: o.nodes,
         });
     // (the nearest carrier within 20 km: the map's second half)
     let big = -1;
@@ -2845,6 +2878,16 @@ export class ShipRenderer {
         const g = it.ground ?? { yaw: 0, pitch: unit.rest, left: unit.rails, burnt: 0 };
         this.instData.set([g.yaw, g.pitch, g.left, g.burnt, unit.turretZ, unit.armY, unit.armZ, 0], parts * INST_FLOATS);
         mslRecs = Math.max(mslRecs, i + 1);
+      }
+      // (a GIS object moving: its pose groups' maps in the pool — ship.wgsl gisNodeMap —; none left: drawn at rest)
+      const nn = it.nodes ? it.nodes.length / 12 : 0;
+      // (debugSkip "gis-anim": drawn at rest — the e2e gis-anim's witness)
+      if (nn && it.id.startsWith("gis:") && gisNodes + nn <= GIS_NODES && !this.debugSkip.has("gis-anim")) {
+        parts = GIS_NODE_AT + gisNodes;
+        this.writeParts(it.nodes!, parts, nn);
+        this.gisNodesNow.push({ i, base: parts, n: nn });
+        this.device.queue.writeBuffer(this.instBuf, parts * INST_FLOATS * 4, this.instData, parts * INST_FLOATS, nn * INST_FLOATS);
+        gisNodes += nn;
       }
       // (in the shadow maps: the first half's — 1 —, the second's — 2 —; hidden behind the traced image — bit 0 —,
       // mirrored in the sea — bit 1)
@@ -4000,6 +4043,21 @@ export class ShipRenderer {
     const next = new Map<string, Float32Array>();
     for (let i = 0; i < n; i++) next.set(this.instKeys[i]!, this.instData.slice(i * INST_FLOATS, i * INST_FLOATS + 16));
     this.prevModels = next;
+    // (G4-3D, animations: the moving parts' maps the frame before, GIS_NODES records after this frame's — the same object by its key
+    // and its count; else this frame's, no motion)
+    const nextNodes = new Map<string, Float32Array>();
+    for (const g of this.gisNodesNow) {
+      const key = this.instKeys[g.i]!;
+      const now = this.instData.slice(g.base * INST_FLOATS, (g.base + g.n) * INST_FLOATS);
+      const before = cont ? this.prevNodes.get(key) : undefined;
+      // (debugSkip "gis-anim-motion": the frame before's taken as this one's — the parts' own motion left out of the motion pass, a
+      // witness)
+      const b = before && before.length === now.length && !this.debugSkip.has("gis-anim-motion") ? before : now;
+      this.instData.set(b, (g.base + GIS_NODES) * INST_FLOATS);
+      this.device.queue.writeBuffer(this.instBuf, (g.base + GIS_NODES) * INST_FLOATS * 4, b as Float32Array<ArrayBuffer>);
+      nextNodes.set(key, now);
+    }
+    this.prevNodes = nextNodes;
     if (this.lastCam) this.prevProj = [this.lastCam.tanX, this.lastCam.tanY];
     this.poseFrame = frame;
   }

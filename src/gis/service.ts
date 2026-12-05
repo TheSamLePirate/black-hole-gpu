@@ -14,6 +14,7 @@ import { type KmlLink, maxHeight, parseKml, regionActive } from "./kml";
 import {
   DRAPE_TARGETS,
   type DrapeTarget,
+  type GisAnimKept,
   type GisBuildingsKept,
   type GisFeature,
   type GisLayer,
@@ -187,7 +188,18 @@ export class GisService {
       layers,
       order: this.order.filter((id) => !this.layers.get(id)?.transient),
       buildings: this.buildings,
+      animations: this.animations,
     };
+  }
+  /** (G4-3D, animations) the 3D objects' animations as the player set them (gis/models3d.ts GisAnimations), by feature */
+  animations: Record<string, GisAnimKept> = {};
+  /** (G4-3D, animations) a feature's animation settings kept with the project (null: its own again — its attributes, the defaults) */
+  keepAnimation(featureId: string, k: GisAnimKept | null) {
+    const was = JSON.stringify(this.animations[featureId] ?? null);
+    if (was === JSON.stringify(k)) return;
+    if (k) this.animations[featureId] = { ...k };
+    else delete this.animations[featureId];
+    void this.save();
   }
   /** (G5, 5th lot) the game's building selected and the layers joined, kept with the project (gis/building-keep.ts) */
   buildings: GisBuildingsKept = { selected: null, joins: [] };
@@ -218,6 +230,7 @@ export class GisService {
     for (const s of p.sources) this.sources.set(s.id, s);
     for (const l of p.layers) this.layers.set(l.id, l);
     if (p.buildings) this.buildings = { selected: p.buildings.selected ?? null, joins: p.buildings.joins ?? [] };
+    if (p.animations && typeof p.animations === "object") this.animations = { ...p.animations };
     this.order = p.order.filter((id) => this.layers.has(id));
     for (const s of p.sources)
       if (s.kind === "kml" || s.kind === "geojson" || s.kind === "model") {

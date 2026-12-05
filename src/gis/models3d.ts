@@ -11,15 +11,18 @@ import { geodeticToCart, WGS84_A, WGS84_F } from "../system/ellipsoid";
 import type { GisMesh, ModelPose } from "./mesh";
 import { extrudedVerts, FOOT_SKIRT_M, footOnGround, type ShipVertsCore } from "./model-mesh";
 import { inlineWork, type ModelWork } from "./model-work";
-import type { GisFeature } from "./model";
+import type { GisAnimKept, GisFeature } from "./model";
 import type { GisService } from "./service";
+import { animReach, type GisAnimation, groupMaps, instanceMaps, poseAxes, restInverses } from "./animation";
+import { AnimPlayer, animFromProps, animPatch } from "./anim-play";
 
 const D = Math.PI / 180;
 
 /** what the objects ask of the craft's pass */
 export interface ModelMeshes {
   hasDynamic(key: string): boolean;
-  setDynamicMesh(key: string, verts: Float32Array, idx: Uint32Array): void;
+  /** `reach`: a moving object's parts' reach over its clips (its bounds) */
+  setDynamicMesh(key: string, verts: Float32Array, idx: Uint32Array, reach?: { lo: Vec3; hi: Vec3 }): void;
   dropDynamic?(key: string): void;
   /** a picture into the craft's pass (ship.ts gisPicture): its layer, null when full */
   picture?(key: string, make: () => Promise<ImageBitmap | null>): Promise<number | null>;
@@ -38,6 +41,8 @@ export interface ModelView {
   /** the world's ground's revision (renderer.groundStamp: finer relief arrived) and now [ms] — the extrusions set on it again */
   ground?: unknown;
   now?: number;
+  /** the game paused: the objects' animations stopped (G4-3D, animations) */
+  paused?: boolean;
 }
 
 /** An instance for the craft's pass (as controller/approach-lights.ts's). */
@@ -47,6 +52,32 @@ export interface ModelInstance {
   axes: [Vec3, Vec3, Vec3];
   hidden: boolean;
   far: boolean;
+  /** (G4-3D, animations) its pose groups' maps now (animation.ts instanceMaps — ship.ts ShipInstance.nodes) */
+  nodes?: Float32Array;
+}
+
+/** (G4-3D, animations) a model's animations as made: its nodes and clips, its groups' rest inverses, its axes to the instance's */
+interface ModelAnim {
+  A: GisAnimation;
+  restInv: number[][];
+  axes: number[];
+}
+
+/** (G4-3D, animations) an animated object's row (`__bh.gis.animations`, the card): its clips, its settings, whether it runs */
+export interface AnimRow {
+  id: string;
+  name: string;
+  clips: { name: string; duration: number }[];
+  groups: number;
+  settings: GisAnimKept;
+  /** where they come from: the player's (kept with the project), the feature's attributes, the defaults */
+  from: "player" | "attributes" | "default";
+  /** its clock ran at the last frame */
+  running: boolean;
+  /** drawn at the last frame (its maps written) */
+  drawn: boolean;
+  /** frames whose maps were made again (its time changed) */
+  posed: number;
 }
 
 /** A KML Model as the feature carries it (kml.ts). */
@@ -88,6 +119,8 @@ type State =
       /** its height over its anchor at its top [m], under it at its foot */
       top?: number;
       low?: number;
+      /** (G4-3D, animations) its animations, made with it */
+      anim?: ModelAnim;
     };
 
 /** an object's extent: its outline (lon, lat [°]) and its heights over the ellipsoid [m] — the framing's and the pick's */
@@ -178,6 +211,10 @@ export class GisModels {
    *  (system/building-masks.ts) — at the last frame */
   masks: [number, number][][] = [];
 
+  /** (G4-3D, animations) the animated objects' players by feature, their maps at their time, their last frame's time [ms] */
+  private players = new Map<string, { p: AnimPlayer; nodes: Float32Array | null; at: number; drawn: boolean; posed: number }>();
+  private lastNow: number | null = null;
+
   constructor(
     private g: GisService,
     private meshes: ModelMeshes,
@@ -266,6 +303,8 @@ export class GisModels {
       let r = 1;
       let h: number | undefined;
       let rings: [number, number][][] | undefined;
+      let anim: ModelAnim | undefined;
+      let reach: { lo: Vec3; hi: Vec3 } | undefined;
       const model = (f as GisFeature & { model?: FeatureModel }).model;
       const prev = this.states.get(key);
       let src = prev?.state === "ready" ? prev.src : undefined;
@@ -298,6 +337,26 @@ export class GisModels {
         const hull: [number, number][] = [];
         for (let i = 0; i + 1 < o.length; i += 2) hull.push([o[i]!, o[i + 1]!]);
         rings = [hull.map(([e, n]) => [a.lon + e / (WGS84_A * k) / D, a.lat + n / WGS84_A / D] as [number, number])];
+        // (G4-3D, animations: its nodes and clips — the groups' rest inverses, the axes to the instance's —, its parts' reach over its
+        // clips as its bounds)
+        if (mesh.anim) {
+          const A = mesh.anim;
+          anim = { A, restInv: restInverses(A), axes: poseAxes(model.pose) };
+          const boxes: ({ lo: number[]; hi: number[] } | null)[] = A.groups.map(() => null);
+          for (let i = 0; i < verts.length; i += 10) {
+            const m = verts[i + 6]!;
+            const grp = Math.round(m) === 90 || (m > 198.5 && m < 775.5) ? Math.floor(verts[i + 7]! / 8) : 0;
+            if (grp < 1 || grp > boxes.length) continue;
+            const b = (boxes[grp - 1] ??= { lo: [Infinity, Infinity, Infinity], hi: [-Infinity, -Infinity, -Infinity] });
+            for (let c = 0; c < 3; c++) (b.lo[c] = Math.min(b.lo[c]!, verts[i + c]!)), (b.hi[c] = Math.max(b.hi[c]!, verts[i + c]!));
+          }
+          const R = animReach(A, anim.restInv, anim.axes, boxes);
+          // (between its samples a curve may go a little further: a margin of 5 % of the reach)
+          if (R) {
+            const pad = 0.05 * Math.hypot(R.hi[0] - R.lo[0], R.hi[1] - R.lo[1], R.hi[2] - R.lo[2]);
+            reach = { lo: R.lo.map((v) => v - pad) as Vec3, hi: R.hi.map((v) => v + pad) as Vec3 };
+          }
+        }
       } else {
         ({ verts, idx, r, h } = this.extruded(f));
         const g = f.geom!;
@@ -314,8 +373,9 @@ export class GisModels {
         top = Math.max(top, verts[i]!);
         low = Math.min(low, verts[i]!);
       }
-      this.meshes.setDynamicMesh(key, verts, idx);
-      this.states.set(key, { state: "ready", key, r, stamp, at: now, h, src, rings, top, low });
+      this.meshes.setDynamicMesh(key, verts, idx, reach);
+      if (reach) r = Math.max(r, Math.hypot(...reach.lo), Math.hypot(...reach.hi));
+      this.states.set(key, { state: "ready", key, r, stamp, at: now, h, src, rings, top, low, anim });
       this.stats.made++;
     } catch (e) {
       this.states.set(key, { state: "error", why: (e as Error).message });
@@ -421,6 +481,11 @@ export class GisModels {
     }
     near.sort((x, y) => x.d - y.d);
     const out: ModelInstance[] = [];
+    // (G4-3D, animations: the game's clock since the last frame — none while paused)
+    const now = V.now ?? 0;
+    const dt = this.lastNow === null || V.paused ? 0 : Math.max(0, (now - this.lastNow) / 1000);
+    this.lastNow = now;
+    for (const P of this.players.values()) P.drawn = false;
     for (const n of near.slice(0, max)) {
       const s = this.states.get(n.key);
       if (!s) {
@@ -448,7 +513,8 @@ export class GisModels {
       }
       const [e, no, up] = enuAxes(n.a.lat, n.a.lon);
       const left: Vec3 = [-e[0], -e[1], -e[2]];
-      out.push({ id: n.key, rel: V.toCam(n.o), axes: [V.toCam(left), V.toCam(up), V.toCam(no)], hidden: false, far: true });
+      const nodes = s.anim ? this.pose(n.f, s.anim, dt, n.d) : undefined;
+      out.push({ id: n.key, rel: V.toCam(n.o), axes: [V.toCam(left), V.toCam(up), V.toCam(no)], hidden: false, far: true, nodes });
     }
     this.stats.drawn = out.length;
     this.placed = near.filter((n) => out.some((o) => o.id === n.key)).map((n) => ({ id: n.f.id, lat: n.a.lat, lon: n.a.lon, h: n.a.h }));
@@ -459,6 +525,87 @@ export class GisModels {
       if (s?.state === "ready" && s.h !== undefined && s.rings && out.some((o) => o.id === n.key)) this.masks.push(...s.rings);
     }
     return out;
+  }
+
+  /** an animated object's player (made at its first showing: the player's settings kept with the project, else its attributes) */
+  private playerOf(f: GisFeature, A: GisAnimation) {
+    let P = this.players.get(f.id);
+    if (!P || P.p.clips !== A.clips) {
+      const kept = this.g.animations[f.id];
+      const p = new AnimPlayer(A.clips, kept ?? animFromProps(f.props, A.clips));
+      // (a kept clip no longer in the model: all of them)
+      if (p.set.clip !== null && p.set.clip >= A.clips.length) p.set.clip = null;
+      P = { p, nodes: null, at: -1, drawn: false, posed: 0 };
+      this.players.set(f.id, P);
+    }
+    return P;
+  }
+
+  /** (G4-3D, animations) an object's groups' maps this frame: its clock stepped, its trigger read; made again when its time changed */
+  private pose(f: GisFeature, M: ModelAnim, dt: number, d: number): Float32Array {
+    const P = this.playerOf(f, M.A);
+    P.drawn = true;
+    P.p.step(dt, { near: d <= P.p.set.near, selected: this.g.selected === f.id });
+    if (!P.nodes || P.at !== P.p.set.t) {
+      P.nodes = instanceMaps(groupMaps(M.A, P.p.times(), M.restInv), M.axes);
+      P.at = P.p.set.t;
+      P.posed++;
+    }
+    return P.nodes;
+  }
+
+  /** (G4-3D, animations) the animated objects shown and made — `__bh.gis.animations`, the card —: one's, or all of them */
+  animations(featureId?: string): AnimRow[] {
+    const out: AnimRow[] = [];
+    for (const [key, s] of this.states) {
+      if (s.state !== "ready" || !s.anim) continue;
+      const id = key.slice(4);
+      if (featureId !== undefined && id !== featureId) continue;
+      const f = this.g.features.get(id);
+      if (!f) continue;
+      const P = this.playerOf(f, s.anim.A);
+      const fromProps = Object.keys(animFromProps(f.props, s.anim.A.clips)).length > 0;
+      out.push({
+        id,
+        name: f.name,
+        clips: s.anim.A.clips.map((c) => ({ name: c.name, duration: +c.duration.toFixed(4) })),
+        groups: s.anim.A.groups.length,
+        settings: { ...P.p.set },
+        from: this.g.animations[id] ? "player" : fromProps ? "attributes" : "default",
+        running: P.p.running,
+        drawn: P.drawn,
+        posed: P.posed,
+      });
+    }
+    return out;
+  }
+
+  /**
+   * (G4-3D, animations) An object's animations set — its clip (an index or a name; null all), mode, speed, trigger, `near` [m], played
+   * or paused, its time [s]; `restart`: back to its start; `reset`: its own settings again (its attributes, the defaults) —, kept with
+   * the project: its row, or why not.
+   */
+  animate(featureId: string, patch: Record<string, unknown> & { restart?: boolean; reset?: boolean }): AnimRow | string {
+    const s = this.states.get(`gis:${featureId}`);
+    const f = this.g.features.get(featureId);
+    if (!f) return "no such feature";
+    if (s?.state !== "ready") return "not made yet (show it, look at it)";
+    if (!s.anim) return "no animation in this object";
+    const P = this.playerOf(f, s.anim.A);
+    if (patch.reset) {
+      this.g.keepAnimation(featureId, null);
+      this.players.delete(featureId);
+      return this.animations(featureId)[0]!;
+    }
+    const { restart, reset: _r, ...rest } = patch;
+    const p = animPatch(rest, s.anim.A.clips);
+    if (typeof p === "string") return p;
+    Object.assign(P.p.set, p);
+    if (restart) P.p.set.t = 0;
+    // (a clip or mode changed: its time from its start, unless given)
+    else if ((p.clip !== undefined || p.mode !== undefined) && p.t === undefined) P.p.set.t = 0;
+    this.g.keepAnimation(featureId, { ...P.p.set });
+    return this.animations(featureId)[0]!;
   }
 
   /** A shown object's extent once made (its outline, its heights over the ellipsoid), null before. */
@@ -481,6 +628,7 @@ export class GisModels {
   /** Forgets the objects (a source removed or read again: made again when shown). */
   reset() {
     this.states.clear();
+    this.players.clear();
   }
 
   /** Forgets the objects whose feature is gone (a source removed: its meshes made again if it comes back, read anew). */
@@ -489,6 +637,7 @@ export class GisModels {
       if (!this.g.features.has(k.slice(4))) {
         this.states.delete(k);
         this.meshes.dropDynamic?.(k);
+        this.players.delete(k.slice(4));
       }
   }
 }
