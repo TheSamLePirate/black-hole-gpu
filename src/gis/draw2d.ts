@@ -1,10 +1,90 @@
-// The GIS viewer's vector features on a 2D map (the Atlas's — ui/mapview.ts — PLAN-GIS-VIEWER-AAA G1): polygons filled
-// with their holes, lines, points as markers with their names when there is room; the selection outlined. Canvas 2D,
-// in the map's own projection (`to`); only what falls on the screen drawn, at most `max` features.
+// The GIS viewer's vector features on a 2D map (the Atlas's — ui/mapview.ts — PLAN-GIS-VIEWER-AAA G1), or on one of the
+// drape's pictures (G2): ground overlays' images first (G4: by their drawOrder, warped by triangles — a rotated box, a quad,
+// the map's projection), polygons filled with their holes, lines, points as markers or their icons with their names when there
+// is room; the selection outlined. A feature in KML Regions is drawn only while each is active at the size its box has here
+// (its Lod: the superoverlays). Canvas 2D, in the map's own projection (`to`); only what falls on the screen drawn, at most
+// `max` features.
 
-import type { Geometry, GisFeature } from "./model";
+import { overlayAt, regionActive } from "./kml";
+import type { Geometry, GisFeature, GroundOverlay, Region } from "./model";
 
 type ToScreen = (lat: number, lon: number) => [number, number];
+
+/** A Region's size on this map [px] (√ of its box's area on screen), or null when its box is off the screen. */
+export function regionPx(r: Region, to: ToScreen, W: number, H: number, worldPx = 0): number | null {
+  const a = to(r.n, r.w),
+    b = to(r.s, r.e < r.w ? r.e + 360 : r.e);
+  let x0 = Math.min(a[0], b[0]),
+    x1 = Math.max(a[0], b[0]);
+  // (a box drawn on the world's copy beside: brought back)
+  if (worldPx > 0 && x1 - x0 > worldPx / 2) [x0, x1] = [x1 - worldPx, x0];
+  const y0 = Math.min(a[1], b[1]),
+    y1 = Math.max(a[1], b[1]);
+  if (x1 < 0 || x0 > W || y1 < 0 || y0 > H) return null;
+  return Math.sqrt(Math.max(0, x1 - x0) * Math.max(0, y1 - y0));
+}
+
+/**
+ * An image warped over the ground: its (u, v) grid mapped by `at` to the screen, each cell's two triangles drawn by an affine
+ * transform (a touch enlarged: no seams between them). `grid` cells a side.
+ */
+export function drawWarped(
+  ctx: CanvasRenderingContext2D,
+  img: CanvasImageSource & { width: number; height: number },
+  at: (u: number, v: number) => [number, number],
+  grid: number,
+) {
+  const iw = img.width,
+    ih = img.height;
+  const P: [number, number][][] = [];
+  for (let j = 0; j <= grid; j++) {
+    const row: [number, number][] = [];
+    for (let i = 0; i <= grid; i++) row.push(at(i / grid, j / grid));
+    P.push(row);
+  }
+  const tri = (s: [number, number][], d: [number, number][]) => {
+    const [[sx0, sy0], [sx1, sy1], [sx2, sy2]] = s as [[number, number], [number, number], [number, number]];
+    const [[dx0, dy0], [dx1, dy1], [dx2, dy2]] = d as [[number, number], [number, number], [number, number]];
+    const det = (sx1 - sx0) * (sy2 - sy0) - (sx2 - sx0) * (sy1 - sy0);
+    if (Math.abs(det) < 1e-9) return;
+    // the affine map source → destination
+    const a = ((dx1 - dx0) * (sy2 - sy0) - (dx2 - dx0) * (sy1 - sy0)) / det,
+      b = ((dy1 - dy0) * (sy2 - sy0) - (dy2 - dy0) * (sy1 - sy0)) / det,
+      c = ((dx2 - dx0) * (sx1 - sx0) - (dx1 - dx0) * (sx2 - sx0)) / det,
+      d2 = ((dy2 - dy0) * (sx1 - sx0) - (dy1 - dy0) * (sx2 - sx0)) / det;
+    const e = dx0 - a * sx0 - c * sy0,
+      f = dy0 - b * sx0 - d2 * sy0;
+    // (the destination triangle grown by half a pixel round its centre)
+    const cx = (dx0 + dx1 + dx2) / 3,
+      cy = (dy0 + dy1 + dy2) / 3;
+    const grow = (x: number, y: number): [number, number] => {
+      const l = Math.hypot(x - cx, y - cy) || 1;
+      return [x + ((x - cx) / l) * 0.6, y + ((y - cy) / l) * 0.6];
+    };
+    ctx.save();
+    ctx.beginPath();
+    const g0 = grow(dx0, dy0),
+      g1 = grow(dx1, dy1),
+      g2 = grow(dx2, dy2);
+    ctx.moveTo(g0[0], g0[1]);
+    ctx.lineTo(g1[0], g1[1]);
+    ctx.lineTo(g2[0], g2[1]);
+    ctx.closePath();
+    ctx.clip();
+    ctx.transform(a, b, c, d2, e, f);
+    ctx.drawImage(img, 0, 0);
+    ctx.restore();
+  };
+  for (let j = 0; j < grid; j++)
+    for (let i = 0; i < grid; i++) {
+      const s00: [number, number] = [(i / grid) * iw, (j / grid) * ih],
+        s10: [number, number] = [((i + 1) / grid) * iw, (j / grid) * ih],
+        s01: [number, number] = [(i / grid) * iw, ((j + 1) / grid) * ih],
+        s11: [number, number] = [((i + 1) / grid) * iw, ((j + 1) / grid) * ih];
+      tri([s00, s10, s11], [P[j]![i]!, P[j]![i + 1]!, P[j + 1]![i + 1]!]);
+      tri([s00, s11, s01], [P[j]![i]!, P[j + 1]![i + 1]!, P[j + 1]![i]!]);
+    }
+}
 
 const DEFAULT = { line: "rgba(255, 196, 64, 1)", fill: "rgba(255, 196, 64, 0.22)", point: "rgba(255, 224, 120, 1)" };
 const SELECTED = "rgba(90, 220, 255, 1)";
@@ -16,10 +96,18 @@ export function drawFeatures(
   W: number,
   H: number,
   features: Iterable<GisFeature>,
-  o: { selected?: string | null; labels?: boolean; max?: number; worldPx?: number } = {},
+  o: {
+    selected?: string | null;
+    labels?: boolean;
+    max?: number;
+    worldPx?: number;
+    /** a feature's picture (icon, ground overlay) by its resolved href, or null while it comes */
+    image?: (f: GisFeature, href: string) => (CanvasImageSource & { width: number; height: number }) | null;
+  } = {},
 ): number {
   const max = o.max ?? 20_000;
   let n = 0;
+  const active = (f: GisFeature) => !f.regions || f.regions.every((r) => regionActive(r, regionPx(r, to, W, H, o.worldPx) ?? -1));
   const pts: { f: GisFeature; x: number; y: number }[] = [];
   // (a ring's points on screen: unwrapped against its first, so a ring near ±180° is not torn across the map)
   const ring = (r: readonly number[][]) => {
@@ -98,14 +186,44 @@ export function drawFeatures(
   ctx.lineJoin = "round";
   ctx.lineCap = "round";
   let selected: GisFeature | null = null;
+  const list: GisFeature[] = [];
+  const overlays: { f: GisFeature; o: GroundOverlay }[] = [];
   for (const f of features) {
     if (!f.geom) continue;
+    if (!active(f)) continue;
     if (++n > max) break;
+    if (f.overlay) overlays.push({ f, o: f.overlay });
+    list.push(f);
+  }
+  // the ground overlays' images under the rest, by their drawOrder (a superoverlay's finer tiles over their parents)
+  if (o.image && overlays.length) {
+    overlays.sort((a, b) => a.o.drawOrder - b.o.drawOrder);
+    for (const { f, o: ov } of overlays) {
+      const img = o.image(f, ov.href);
+      if (!img) continue;
+      const at = (u: number, v: number) => {
+        const [lon, lat] = overlayAt(ov, u, v);
+        return to(lat, lon);
+      };
+      const a = at(0, 0),
+        b = at(1, 1);
+      const size = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      if (size < 1) continue;
+      const xs = [a[0], b[0], at(1, 0)[0], at(0, 1)[0]],
+        ys = [a[1], b[1], at(1, 0)[1], at(0, 1)[1]];
+      if (Math.max(...xs) < 0 || Math.min(...xs) > W || Math.max(...ys) < 0 || Math.min(...ys) > H) continue;
+      ctx.globalAlpha = ov.alpha;
+      // (a cell every ~48 px: the map's projection and the rotation followed; 1 for a small one)
+      drawWarped(ctx, img, at, Math.max(1, Math.min(16, Math.round(size / 48))));
+      ctx.globalAlpha = 1;
+    }
+  }
+  for (const f of list) {
     if (f.id === o.selected) {
       selected = f;
       continue;
     }
-    draw(f, f.geom, false);
+    draw(f, f.geom!, false);
   }
   if (selected) draw(selected, selected.geom!, true);
   // the points last, over the lines; their names when not crowded
@@ -114,13 +232,27 @@ export function drawFeatures(
   const crowded = pts.length > 300;
   for (const { f, x, y } of pts) {
     const sel = f.id === o.selected;
-    ctx.beginPath();
-    ctx.arc(x, y, sel ? 6 : 4.5, 0, Math.PI * 2);
-    ctx.fillStyle = sel ? SELECTED : (f.style.iconColour ?? DEFAULT.point);
-    ctx.fill();
-    ctx.lineWidth = 1.5;
-    ctx.strokeStyle = "rgba(0, 0, 0, 0.75)";
-    ctx.stroke();
+    const icon = f.style.icon && o.image ? o.image(f, f.style.icon) : null;
+    if (icon) {
+      // (its icon, 24 px at scale 1, its colour's alpha; the selection ringed)
+      const s = 24 * (f.style.iconScale ?? 1);
+      ctx.drawImage(icon, x - s / 2, y - s / 2, s, s);
+      if (sel) {
+        ctx.beginPath();
+        ctx.arc(x, y, s / 2 + 3, 0, Math.PI * 2);
+        ctx.strokeStyle = SELECTED;
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      }
+    } else {
+      ctx.beginPath();
+      ctx.arc(x, y, sel ? 6 : 4.5, 0, Math.PI * 2);
+      ctx.fillStyle = sel ? SELECTED : (f.style.iconColour ?? DEFAULT.point);
+      ctx.fill();
+      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = "rgba(0, 0, 0, 0.75)";
+      ctx.stroke();
+    }
     if (f.name && o.labels !== false && (!crowded || sel)) {
       ctx.lineWidth = 3;
       ctx.strokeStyle = "rgba(0, 0, 0, 0.8)";

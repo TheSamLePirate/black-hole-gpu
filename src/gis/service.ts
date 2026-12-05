@@ -1,5 +1,6 @@
 // The GIS viewer's one service (docs/PLAN-GIS-VIEWER-AAA.md §4 « Contrat partagé »): every operation on the project —
-// add a source (a URL: WMS, WMTS, XYZ, KML; a file: KML), list, show, set the opacity and the order, select, frame
+// add a source (a URL: WMS, WMTS, XYZ, KML, KMZ, GeoJSON; a file: KML, KMZ, GeoJSON — G4), list, show, set the opacity and
+// the order, select, frame
 // (« Aller à »), remove — done here once, for the explorer (ui/gis-panel.ts), the Atlas's map, TARS (ai/game-tools.ts
 // `gis`) and `__bh.gis`. It owns the project's state and its keeping (gis/store.ts); the game's camera, ground and view
 // are asked of its host. No DOM: tested under `bun test`.
@@ -7,11 +8,39 @@
 import { parseWmsCaps, parseWmtsCaps, pickFormat, capsKind, wmsDrawable, ServiceError, type CapLayer } from "./capabilities";
 import { boxUnion, boxesMeet, pickCrs, type LonLatBox } from "./crs";
 import { boxAround, frameBox, type Framing } from "./frame";
-import { maxHeight, parseKml } from "./kml";
-import type { GisFeature, GisLayer, GisProject, GisSource, SourceKind } from "./model";
-import { GisFetchError, gisFetch, probeFetch } from "./net";
+import { isGeoJson, parseGeoJson } from "./geojson";
+import { GisImages } from "./images";
+import { type KmlLink, maxHeight, parseKml, regionActive } from "./kml";
+import type { GisFeature, GisLayer, GisProject, GisSource, Region, SourceKind } from "./model";
+import { GisFetchError, gisFetch, probeFetch, viaAccess } from "./net";
 import type { GisStore } from "./store";
 import { featureInfoRequest } from "./tiles";
+import { isZip, kmzMain, unzip, ZipError, zipResolve } from "./zip";
+
+/** the documents a source's network links may add, at most (a superoverlay's tree read as the view needs it) */
+export const MAX_LINK_DOCS = 4000;
+/** a network link's depth at most (a link in a linked document…) */
+const MAX_LINK_DEPTH = 24;
+/** a file or a document at most */
+const MAX_DOC = 64 * 2 ** 20;
+
+/** A network link followed by the service. */
+interface LinkState {
+  link: KmlLink;
+  sourceId: string;
+  depth: number;
+  state: "idle" | "loading" | "ready" | "error";
+  error?: string;
+}
+
+const MIME: Record<string, string> = {
+  png: "image/png",
+  jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+  gif: "image/gif",
+  webp: "image/webp",
+  bmp: "image/bmp",
+};
 
 export interface GisHost {
   /** why the viewer cannot act now (not in the free camera without a craft), or null */
@@ -22,6 +51,8 @@ export interface GisHost {
   view(): { fovV: number; aspect: number };
   /** the ground's height over the ellipsoid [m] at a place, as the game knows it now (0: not known) */
   ground(lat: number, lon: number): number;
+  /** the geoid's height N over the ellipsoid [m] (KML's heights over the sea); null while its map is not in */
+  geoid?(lat: number, lon: number): number | null;
 }
 
 /** A source's id: stable for the same URL (or the same file's bytes). */
@@ -39,6 +70,7 @@ export function guessKind(url: string): SourceKind | null {
   if (/\{z\}/.test(url) && /\{x\}/.test(url) && /\{-?y\}/.test(url)) return "xyz";
   const u = url.toLowerCase();
   if (/\.km[lz](\?|$)/.test(u)) return "kml";
+  if (/\.geojson(\?|$)|[?&](f|format|outputformat)=(geo)?json/.test(u)) return "geojson";
   if (/service=wmts|\/wmts|wmtscapabilities/.test(u)) return "wmts";
   if (/service=wms|\/wms|\/ows|mapserv|geoserver/.test(u)) return "wms";
   return null;
@@ -54,7 +86,8 @@ export function capabilitiesUrl(url: string, kind: "wms" | "wmts"): string {
   return u.toString();
 }
 
-export type GisEvent = "changed" | "selected";
+/** changed: the project; selected: the selection; image: a picture came (icons, ground overlays — draw again) */
+export type GisEvent = "changed" | "selected" | "image";
 
 export interface GisSummary {
   sources: {
@@ -91,11 +124,30 @@ export class GisService {
   private saving: Promise<void> = Promise.resolve();
   /** bumped at every change: the drawers' cache key */
   rev = 0;
+  /** the KMZ archives read: their entries (a source's, a linked KMZ's `<source>~<n>`) */
+  private archives = new Map<string, Map<string, Uint8Array>>();
+  /** the blob URLs made of their entries (revoked with the source) */
+  private blobs = new Map<string, string>();
+  /** the network links, by their folder's layer id */
+  readonly links = new Map<string, LinkState>();
+  private linkLoads = 0;
+  private linkQueue: string[] = [];
+  /** icons and ground overlays' pictures */
+  readonly images: GisImages;
+  private imageTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor(
     private store: GisStore,
     public host: GisHost | null = null,
-  ) {}
+  ) {
+    // (pictures come in bursts — a superoverlay's tiles —: the drawers told at most every 150 ms)
+    this.images = new GisImages(() => {
+      this.imageTimer ??= setTimeout(() => {
+        this.imageTimer = null;
+        this.emit("image");
+      }, 150);
+    });
+  }
 
   on(f: (e: GisEvent) => void) {
     this.listeners.add(f);
@@ -109,7 +161,9 @@ export class GisService {
   // ---------------------------------------------------------------- keeping
 
   private project(): GisProject {
-    return { v: 1, sources: [...this.sources.values()], layers: [...this.layers.values()], order: this.order };
+    // (a network link's documents are fetched again when wanted: not kept)
+    const layers = [...this.layers.values()].filter((l) => !l.transient);
+    return { v: 1, sources: [...this.sources.values()], layers, order: this.order.filter((id) => !this.layers.get(id)?.transient) };
   }
   private save() {
     this.saving = this.saving.then(() => this.store.saveProject(this.project())).catch((e) => console.warn("[gis] not kept", e));
@@ -133,15 +187,208 @@ export class GisService {
     for (const l of p.layers) this.layers.set(l.id, l);
     this.order = p.order.filter((id) => this.layers.has(id));
     for (const s of p.sources)
-      if (s.kind === "kml") {
+      if (s.kind === "kml" || s.kind === "geojson") {
         const doc = await this.store.loadDoc(s.id).catch(() => null);
-        if (typeof doc === "string") this.readKml(s, doc, true);
-        else {
+        try {
+          if (typeof doc === "string") {
+            if (s.kind === "geojson") this.readGeoJson(s, doc, true);
+            else this.readKml(s, doc, { keepSettings: true, base: s.url });
+          } else if (doc) await this.readKmz(s, new Uint8Array(doc), true);
+          else {
+            s.state = "error";
+            s.error = "document not kept: add it again";
+          }
+        } catch (e) {
           s.state = "error";
-          s.error = "document not kept: add it again";
+          s.error = (e as Error).message;
         }
       }
     this.emit("changed");
+  }
+
+  // ---------------------------------------------------------------- resources
+
+  /** An href of a document at `base` resolved: an absolute http(s) URL, or "" (none reachable — a file's relative path). */
+  private urlResolver(base: string) {
+    return (href: string): string => {
+      const h = href.trim();
+      if (/^data:image\//i.test(h)) return h;
+      try {
+        const u = new URL(h, /^https?:/.test(base) ? base : undefined);
+        return u.protocol === "https:" || u.protocol === "http:" ? u.toString() : "";
+      } catch {
+        return "";
+      }
+    };
+  }
+
+  /** An href of an archive's entry `from` resolved: in the archive (`kmz:<archive>:<path>`), or an absolute URL. */
+  private kmzResolver(archive: string, from: string, base: string) {
+    const outside = this.urlResolver(base);
+    return (href: string): string => {
+      const h = href.trim();
+      if (/^(https?:|data:)/i.test(h)) return outside(h);
+      const p = zipResolve(from, h);
+      if (p && this.archives.get(archive)?.has(p)) return `kmz:${archive}:${p}`;
+      // (not in the archive: beside the KMZ on its server, when it came from one)
+      return /^https?:/.test(base) ? outside(h) : "";
+    };
+  }
+
+  /** A resource's URL to fetch (a KMZ entry's blob URL; a URL by its source's access), or null. */
+  resourceUrl(ref: string, sourceId: string): string | null {
+    if (ref.startsWith("kmz:")) {
+      const cached = this.blobs.get(ref);
+      if (cached) return cached;
+      const i = ref.indexOf(":", 4);
+      const bytes = this.archives.get(ref.slice(4, i))?.get(ref.slice(i + 1));
+      if (!bytes || typeof URL.createObjectURL !== "function") return null;
+      const ext = ref.slice(ref.lastIndexOf(".") + 1).toLowerCase();
+      const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type: MIME[ext] ?? "application/octet-stream" }));
+      this.blobs.set(ref, url);
+      return url;
+    }
+    if (ref.startsWith("data:")) return ref;
+    const s = this.sources.get(sourceId);
+    return /^https?:/.test(ref) ? viaAccess(ref, s?.access ?? "direct") : null;
+  }
+
+  /** A feature's picture (its icon, its ground overlay's image), or null while it comes. */
+  image(f: GisFeature, ref: string): ImageBitmap | null {
+    const url = this.resourceUrl(ref, f.layerId.slice(0, f.layerId.indexOf("/")));
+    return url ? this.images.get(url) : null;
+  }
+
+  private dropArchives(sourceId: string) {
+    for (const k of [...this.archives.keys()]) if (k === sourceId || k.startsWith(`${sourceId}~`)) this.archives.delete(k);
+    const urls: string[] = [];
+    for (const [ref, url] of this.blobs)
+      if (ref.startsWith(`kmz:${sourceId}:`) || ref.startsWith(`kmz:${sourceId}~`)) {
+        urls.push(url);
+        this.blobs.delete(ref);
+        URL.revokeObjectURL?.(url);
+      }
+    this.images.drop(urls);
+  }
+
+  // ---------------------------------------------------------------- network links
+
+  private addLinks(sourceId: string, links: KmlLink[], depth: number) {
+    for (const l of links) this.links.set(l.layerId, { link: l, sourceId, depth, state: "idle" });
+    // (a link outside any Region: read at once, as Google Earth does; a superoverlay's when the view wants it)
+    for (const l of links) if (!l.regions.length) this.queueLink(l.layerId);
+  }
+
+  /**
+   * The links the view wants read: shown, each of their Regions active at the size `px` its box has on screen (null: not on
+   * screen) — called by the drawers (the drape's levels, the Atlas's map) with their own projection.
+   */
+  wantLinks(px: (r: Region) => number | null) {
+    for (const [id, L] of this.links) {
+      if (L.state !== "idle" || !L.link.regions.length) continue;
+      if (
+        !L.link.regions.every((r) => {
+          const p = px(r);
+          return p !== null && regionActive(r, p);
+        })
+      )
+        continue;
+      if (this.shown(id)) this.queueLink(id);
+    }
+  }
+
+  /** Whether a shown network link waits for the view (a superoverlay before its first document). */
+  linksWaiting(): boolean {
+    // (asked every frame by the drape: worked out again only when the project changed)
+    if (this.waitingRev !== this.rev) {
+      this.waitingRev = this.rev;
+      this.waiting = false;
+      for (const [id, L] of this.links)
+        if (L.state === "idle" && this.shown(id)) {
+          this.waiting = true;
+          break;
+        }
+    }
+    return this.waiting;
+  }
+  private waitingRev = -1;
+  private waiting = false;
+
+  private queueLink(id: string) {
+    const L = this.links.get(id);
+    if (L?.state !== "idle") return;
+    L!.state = "loading";
+    this.linkQueue.push(id);
+    this.pumpLinks();
+  }
+
+  private pumpLinks() {
+    while (this.linkLoads < 4 && this.linkQueue.length) {
+      const id = this.linkQueue.shift()!;
+      this.linkLoads++;
+      void this.readLink(id).finally(() => {
+        this.linkLoads--;
+        this.pumpLinks();
+      });
+    }
+  }
+
+  private async readLink(id: string) {
+    const L = this.links.get(id);
+    const s = L && this.sources.get(L.sourceId);
+    const folder = this.layers.get(id);
+    if (!L || !s || !folder) return;
+    const fail = (why: string) => {
+      L.state = "error";
+      L.error = why;
+      if (!s.notes.includes(`network links not read (${why})`)) s.notes.push(`network links not read (${why})`);
+    };
+    const docs = [...this.links.values()].filter((q) => q.sourceId === s.id && q.state === "ready").length;
+    if (docs >= MAX_LINK_DOCS) return fail(`over ${MAX_LINK_DOCS} documents`);
+    if (L.depth >= MAX_LINK_DEPTH) return fail(`deeper than ${MAX_LINK_DEPTH}`);
+    try {
+      let text: string;
+      let resolve: (h: string) => string;
+      const href = L.link.href;
+      if (href.startsWith("kmz:")) {
+        const i = href.indexOf(":", 4);
+        const archive = href.slice(4, i),
+          path = href.slice(i + 1);
+        const bytes = this.archives.get(archive)?.get(path);
+        if (!bytes) return fail("missing in the archive");
+        text = new TextDecoder().decode(bytes);
+        resolve = this.kmzResolver(archive, path, s.url);
+      } else {
+        const res = await gisFetch(href, s.access);
+        const bytes = new Uint8Array(await res.arrayBuffer());
+        if (bytes.length > MAX_DOC) return fail("document over 64 MB");
+        if (isZip(bytes)) {
+          const archive = `${s.id}~${this.archives.size}`;
+          const files = await unzip(bytes);
+          const main = kmzMain(files.keys());
+          if (!main) return fail("a KMZ without a KML");
+          this.archives.set(archive, files);
+          text = new TextDecoder().decode(files.get(main)!);
+          resolve = this.kmzResolver(archive, main, href);
+        } else {
+          text = new TextDecoder().decode(bytes);
+          resolve = this.urlResolver(href);
+        }
+      }
+      // (the source removed meanwhile: dropped)
+      if (!this.layers.has(id)) return;
+      const r = parseKml(text, s.id, { rootId: `${id}/n`, parent: id, resolve, regions: L.link.regions });
+      for (const l of r.layers) this.layers.set(l.id, l);
+      for (const f of r.features) this.features.set(f.id, f);
+      folder.children = [r.layers[0]!.id];
+      folder.box = r.layers[0]!.box;
+      for (const n of r.notes) if (!s.notes.includes(n)) s.notes.push(n);
+      L.state = "ready";
+      this.addLinks(s.id, r.links, L.depth + 1);
+      this.emit("changed");
+    } catch (e) {
+      fail(e instanceof ZipError || e instanceof GisFetchError ? e.message : `could not read it (${(e as Error).message})`);
+    }
   }
 
   // ---------------------------------------------------------------- adding
@@ -177,17 +424,27 @@ export class GisService {
     try {
       if (kind === "xyz") this.readXyz(s);
       else {
-        const target = kind === "kml" ? url : capabilitiesUrl(url, kind ?? "wms");
+        const target = kind === "kml" || kind === "geojson" ? url : capabilitiesUrl(url, kind ?? "wms");
         const { access, res } = await probeFetch(target, { signal: o.signal });
         s.access = access;
         if (!res.ok) throw new GisFetchError(`HTTP ${res.status}`, res.status);
-        const ct = res.headers.get("content-type") ?? "";
-        if (/kmz|zip/.test(ct) || /\.kmz(\?|$)/i.test(url)) throw new GisFetchError("KMZ archives arrive with lot G4 (KML works now)");
-        const body = await res.text();
-        const sniffed = capsKind(body) ?? kind;
-        if (sniffed === "kml") {
+        const bytes = new Uint8Array(await res.arrayBuffer());
+        if (bytes.length > MAX_DOC) throw new GisFetchError("document over 64 MB");
+        const body = isZip(bytes) ? "" : new TextDecoder().decode(bytes);
+        const sniffed = isZip(bytes) ? "kml" : isGeoJson(body) ? "geojson" : (capsKind(body) ?? kind);
+        if (isZip(bytes)) {
           s.kind = "kml";
-          this.readKml(s, body);
+          await this.readKmz(s, bytes);
+          await this.store
+            .saveDoc(id, bytes.slice().buffer as ArrayBuffer)
+            .catch(() => s.notes.push("document not kept offline (storage refused)"));
+        } else if (sniffed === "geojson") {
+          s.kind = "geojson";
+          this.readGeoJson(s, body);
+          await this.store.saveDoc(id, body).catch(() => s.notes.push("document not kept offline (storage refused)"));
+        } else if (sniffed === "kml") {
+          s.kind = "kml";
+          this.readKml(s, body, { base: url });
           await this.store.saveDoc(id, body).catch(() => s.notes.push("document not kept offline (storage refused)"));
         } else if (sniffed === "wmts") {
           s.kind = "wmts";
@@ -205,23 +462,29 @@ export class GisService {
         throw e;
       }
       s.state = "error";
-      s.error = e instanceof ServiceError || e instanceof GisFetchError ? e.message : `could not read it (${(e as Error).message})`;
+      s.error =
+        e instanceof ServiceError || e instanceof GisFetchError || e instanceof ZipError
+          ? e.message
+          : `could not read it (${(e as Error).message})`;
     }
     await this.save();
     this.emit("changed");
     return id;
   }
 
-  /** A source added from a file the player chose (KML now; KMZ, GeoJSON: lot G4). */
-  async addFile(name: string, bytes: ArrayBuffer | string): Promise<string> {
-    const text = typeof bytes === "string" ? bytes : new TextDecoder().decode(bytes);
-    if (/\.kmz$/i.test(name) || (typeof bytes !== "string" && new Uint8Array(bytes.slice(0, 2)).join() === "80,75"))
-      throw new GisFetchError("KMZ archives arrive with lot G4 (KML works now)");
-    if (text.length > 64 * 2 ** 20) throw new GisFetchError("file over 64 MB");
-    const id = sourceIdOf(`file:${name}:${text.length}:${text.slice(0, 4096)}`);
+  /** A source added from a file the player chose: KML, KMZ (a ZIP archive), GeoJSON. */
+  async addFile(name: string, data: ArrayBuffer | Uint8Array | string): Promise<string> {
+    const bytes = typeof data === "string" ? null : data instanceof Uint8Array ? data : new Uint8Array(data);
+    if ((bytes?.length ?? (data as string).length) > MAX_DOC) throw new GisFetchError("file over 64 MB");
+    const zip = !!bytes && isZip(bytes);
+    const text = typeof data === "string" ? data : zip ? "" : new TextDecoder().decode(bytes!);
+    let h = 0;
+    if (bytes) for (let i = 0; i < bytes.length; i += Math.max(1, bytes.length >> 12)) h = (Math.imul(h, 31) + bytes[i]!) | 0;
+    const id = sourceIdOf(`file:${name}:${bytes?.length ?? text.length}:${bytes ? h : text.slice(0, 4096)}`);
+    const geo = !zip && (/\.(geo)?json$/i.test(name) || isGeoJson(text));
     const s: GisSource = {
       id,
-      kind: "kml",
+      kind: geo ? "geojson" : "kml",
       url: `file:${name}`,
       title: name,
       access: "direct",
@@ -233,10 +496,15 @@ export class GisService {
     };
     this.sources.set(id, s);
     try {
-      if (capsKind(text) !== "kml") throw new GisFetchError("not a KML document");
-      this.readKml(s, text);
+      if (zip) await this.readKmz(s, bytes!);
+      else if (geo) this.readGeoJson(s, text);
+      else {
+        if (capsKind(text) !== "kml") throw new GisFetchError("not a KML, KMZ or GeoJSON document");
+        this.readKml(s, text, {});
+      }
       s.state = "ready";
-      await this.store.saveDoc(id, text).catch(() => s.notes.push("document not kept for the next session (storage refused)"));
+      const keep = zip ? (bytes!.slice().buffer as ArrayBuffer) : text;
+      await this.store.saveDoc(id, keep).catch(() => s.notes.push("document not kept for the next session (storage refused)"));
     } catch (e) {
       s.state = "error";
       s.error = (e as Error).message;
@@ -249,16 +517,22 @@ export class GisService {
   private dropLayers(s: GisSource) {
     for (const [id, l] of this.layers) if (l.sourceId === s.id) this.layers.delete(id);
     for (const [id, f] of this.features) if (f.layerId.startsWith(`${s.id}/`)) this.features.delete(id);
+    for (const [id, L] of this.links) if (L.sourceId === s.id) this.links.delete(id);
+    this.linkQueue = this.linkQueue.filter((id) => this.links.has(id));
+    this.dropArchives(s.id);
     this.order = this.order.filter((id) => this.layers.has(id));
     s.layers = [];
   }
 
-  private readKml(s: GisSource, doc: string, keepSettings = false) {
+  /** A document's layers and features taken in (`keepSettings`: a reload — the layers' switches and opacities kept). */
+  private take(s: GisSource, r: { title: string; layers: GisLayer[]; features: GisFeature[]; notes: string[] }, keepSettings: boolean) {
     const kept = keepSettings ? new Map([...this.layers].filter(([, l]) => l.sourceId === s.id)) : new Map<string, GisLayer>();
     if (!keepSettings) this.dropLayers(s);
-    else for (const [id, f] of this.features) if (f.layerId.startsWith(`${s.id}/`)) this.features.delete(id);
-    const r = parseKml(doc, s.id);
-    s.title = s.url.startsWith("file:") ? r.title || s.title : r.title || s.title;
+    else {
+      for (const [id, f] of this.features) if (f.layerId.startsWith(`${s.id}/`)) this.features.delete(id);
+      for (const [id, L] of this.links) if (L.sourceId === s.id) this.links.delete(id);
+    }
+    s.title = r.title || s.title;
     s.notes = r.notes;
     for (const l of r.layers) {
       const k = kept.get(l.id);
@@ -266,6 +540,30 @@ export class GisService {
     }
     for (const f of r.features) this.features.set(f.id, f);
     s.layers = [r.layers[0]!.id];
+  }
+
+  private readKml(s: GisSource, doc: string, o: { keepSettings?: boolean; base?: string; resolve?: (h: string) => string } = {}) {
+    const resolve = o.resolve ?? this.urlResolver(o.base ?? s.url);
+    const r = parseKml(doc, s.id, { resolve });
+    this.take(s, r, !!o.keepSettings);
+    this.addLinks(s.id, r.links, 0);
+  }
+
+  /** A KMZ: its archive read (hostile: zip.ts's guards), its main KML with its entries (icons, overlays, linked KML). */
+  private async readKmz(s: GisSource, bytes: Uint8Array, keepSettings = false) {
+    const files = await unzip(bytes);
+    const main = kmzMain(files.keys());
+    if (!main) throw new ZipError("a KMZ without a KML document");
+    if (!keepSettings) this.dropLayers(s);
+    else this.dropArchives(s.id);
+    this.archives.set(s.id, files);
+    const base = /^https?:/.test(s.url) ? s.url : "";
+    this.readKml(s, new TextDecoder().decode(files.get(main)!), { keepSettings: true, resolve: this.kmzResolver(s.id, main, base) });
+  }
+
+  private readGeoJson(s: GisSource, doc: string, keepSettings = false) {
+    const title = s.url.startsWith("file:") ? s.url.slice(5) : undefined;
+    this.take(s, parseGeoJson(doc, s.id, { title }), keepSettings);
   }
 
   private readWms(s: GisSource, xml: string) {
@@ -602,7 +900,11 @@ export class GisService {
         }
     }
     if (!Number.isFinite(lo)) lo = hi = 0;
-    if (dataH !== null) hi = Math.max(hi, dataH + (f?.alt === "relativeToGround" ? hi : 0));
+    if (dataH !== null)
+      hi = Math.max(
+        hi,
+        dataH + (f?.alt === "relativeToGround" ? hi : 0) + (f?.alt === "absolute" ? (this.host?.geoid?.(box.s, box.w) ?? 0) : 0),
+      );
     return { box, hLow: lo, hHigh: hi };
   }
 
@@ -680,10 +982,15 @@ export class GisService {
     };
   }
 
-  /** The box of everything shown. */
+  /**
+   * The box of everything shown: the image layers drawn and the vector documents shown — not a service's root group, whose
+   * box is often the world's (the 2D map opened on the whole Earth, e2e gis-viewer of 5 Dec 2026).
+   */
   shownBox(): LonLatBox | null {
     let b: LonLatBox | null = null;
-    for (const l of this.layers.values()) if (l.parent === null && this.shown(l.id)) b = boxUnion(b, l.box);
+    for (const l of this.imageLayers()) b = boxUnion(b, l.box);
+    for (const l of this.layers.values())
+      if (l.parent === null && !l.image && l.features !== undefined && this.shown(l.id)) b = boxUnion(b, l.box);
     return b;
   }
 }

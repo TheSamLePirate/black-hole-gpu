@@ -4,7 +4,7 @@
 
 import type { LonLatBox, WmsVersion } from "./crs";
 
-export type SourceKind = "wms" | "wmts" | "xyz" | "kml";
+export type SourceKind = "wms" | "wmts" | "xyz" | "kml" | "geojson";
 
 /** How the source's bytes are fetched: straight from the page (CORS allowed, HTTPS), or through the game's GIS proxy. */
 export type Access = "direct" | "proxy";
@@ -55,6 +55,38 @@ export interface GisLayer {
   image?: ImageLayerSpec;
   /** a vector layer (KML folder or document): its features' count */
   features?: number;
+  /** read from a network link's document (G4): fetched again when wanted, never kept in the project */
+  transient?: boolean;
+  /** a KML Region on the folder: its content drawn only while the region is big enough on screen */
+  regions?: Region[];
+}
+
+/** A KML Region (OGC 12-007r2 §9.27): a box and the sizes on screen [px] between which what it holds is drawn and fetched. */
+export interface Region {
+  n: number;
+  s: number;
+  e: number;
+  w: number;
+  /** minLodPixels (0), maxLodPixels (-1: no maximum) */
+  minPx: number;
+  maxPx: number;
+}
+
+/** A KML GroundOverlay (§11.4): an image on the ground over a box (rotated about its centre) or a quad. */
+export interface GroundOverlay {
+  /** the image: a URL (http/https) or a KMZ entry (`kmz:<archive>:<path>`) */
+  href: string;
+  n: number;
+  s: number;
+  e: number;
+  w: number;
+  /** degrees, anticlockwise from north */
+  rot: number;
+  /** gx:LatLonQuad: [lon, lat] lower left, lower right, upper right, upper left */
+  quad?: number[][];
+  /** its colour's alpha [0…1] */
+  alpha: number;
+  drawOrder: number;
 }
 
 export type Geometry =
@@ -63,8 +95,11 @@ export type Geometry =
   | { type: "Polygon"; c: number[][][] }
   | { type: "Multi"; g: Geometry[] };
 
-/** KML's altitude modes, read once: the ground's (clamp), over it (relative), over the sea (absolute — EGM96 in KML). */
-export type AltitudeMode = "clampToGround" | "relativeToGround" | "absolute";
+/**
+ * The altitude modes, read once: the ground's (clamp), over it (relative), over the sea (KML's absolute — EGM96 in KML, taken as
+ * EGM2008's: approached), over the ellipsoid (GeoJSON's heights, RFC 7946 §4).
+ */
+export type AltitudeMode = "clampToGround" | "relativeToGround" | "absolute" | "ellipsoid";
 
 export interface FeatureStyle {
   /** CSS colours (KML's aabbggrr read) */
@@ -96,6 +131,10 @@ export interface GisFeature {
   tessellate?: boolean;
   style: FeatureStyle;
   box: LonLatBox | null;
+  /** a ground overlay's image (its geometry: the outline of its box) */
+  overlay?: GroundOverlay;
+  /** the Regions it lies in (its own and its folders'): drawn only while every one is active */
+  regions?: Region[];
 }
 
 export interface GisSource {

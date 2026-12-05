@@ -22,7 +22,7 @@ export interface DrapeFrame {
   fade: [number, number];
 }
 
-const U_FLOATS = (8 + DRAPE_LEVELS) * 4;
+const U_FLOATS = (9 + DRAPE_LEVELS) * 4;
 
 export class GisDrapePass {
   private tex: GPUTexture | null = null;
@@ -101,7 +101,8 @@ export class GisDrapePass {
 
   /**
    * Draws the drape over `out` (the canvas: its format and size), the scene's depth (`depth`, depthW × depthH, in units of
-   * `mPerM` metres) and the Earth's visibility (`vis`, its r the ground's distance [m]; null: the depth alone).
+   * `mPerM` metres) and the Earth's visibility (`vis`, its r the ground's distance [m]; null: the depth alone), drawn with the
+   * raster's sub-pixel `jitter` (NDC) this frame.
    */
   encode(
     enc: GPUCommandEncoder,
@@ -115,6 +116,7 @@ export class GisDrapePass {
     vis: GPUTexture | null,
     mPerM: number,
     hdr: boolean,
+    jitter: readonly [number, number],
     stamp?: () => GPURenderPassTimestampWrites | undefined,
   ) {
     const F = this.frame;
@@ -129,12 +131,13 @@ export class GisDrapePass {
     u.set(F.geo.g0, 20);
     u.set([F.geo.g1[0], F.geo.g1[1], F.geo.g1[2], mPerM], 24);
     u.set([F.levels.length, hdr ? 1 : 0, F.fade[0], F.fade[1]], 28);
+    u.set([jitter[0], jitter[1], 0, 0], 32);
     let any = false;
     for (let k = 0; k < F.levels.length && k < DRAPE_LEVELS; k++) {
       const l = F.levels[k]!;
       const ok = this.held[k] === levelKey(l);
       any ||= ok;
-      u.set([l.u, l.v, l.s, ok ? 1 : 0], 32 + k * 4);
+      u.set([l.u, l.v, l.s, ok ? 1 : 0], 36 + k * 4);
     }
     if (!any) return;
     this.device.queue.writeBuffer(this.ubuf!, 0, u);

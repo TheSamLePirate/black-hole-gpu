@@ -3,7 +3,7 @@
 
 import type { AtlasGis, AtlasPlace } from "../ui/atlas";
 import type { MapLayer } from "../ui/mapview";
-import { drawFeatures } from "./draw2d";
+import { drawFeatures, regionPx } from "./draw2d";
 import { viaAccess } from "./net";
 import type { GisService } from "./service";
 import { tileRequest } from "./tiles";
@@ -39,7 +39,11 @@ export function atlasGis(g: GisService): AtlasGis {
       if (!g.shownFeatures().next().done) return Math.max(z, 18);
       return z;
     },
-    draw: (ctx, to, W, H, worldPx) => drawFeatures(ctx, to, W, H, g.shownFeatures(), { selected: g.selected, worldPx }),
+    draw: (ctx, to, W, H, worldPx) => {
+      // (the network links the map wants at its scale — a superoverlay's tiles —, then the features and their pictures)
+      g.wantLinks((r) => regionPx(r, to, W, H, worldPx));
+      return drawFeatures(ctx, to, W, H, g.shownFeatures(), { selected: g.selected, worldPx, image: (f, href) => g.image(f, href) });
+    },
     pick(lat, lon, tolM): AtlasPlace | null {
       const f = g.pick(lat, lon, tolM)[0];
       if (!f) return null;

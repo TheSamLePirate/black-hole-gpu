@@ -56,6 +56,15 @@ export function gisApi(
       const s = g.sources.get(id)!;
       return { id, state: s.state, error: s.error ?? null, notes: s.notes };
     },
+    /** a file added as if chosen: KML or GeoJSON text, or a KMZ's bytes (G4) */
+    async addFile(name: string, data: string | ArrayBuffer | Uint8Array) {
+      const id = await g.addFile(name, data);
+      const s = g.sources.get(id)!;
+      return { id, kind: s.kind, state: s.state, error: s.error ?? null, notes: s.notes };
+    },
+    /** the network links followed (G4): each folder's state */
+    links: () =>
+      [...g.links].map(([id, L]) => ({ id, href: L.link.href.slice(0, 200), state: L.state, depth: L.depth, error: L.error ?? null })),
     remove: (sourceId: string) => g.remove(sourceId),
     layers: (sourceId?: string) => [...g.layers.keys()].filter((id) => !sourceId || g.layers.get(id)!.sourceId === sourceId).map(layerRow),
     show: (layerId: string, on = true) => g.setVisible(layerId, on),

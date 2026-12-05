@@ -7,7 +7,7 @@
 // — net.ts) and kept as bitmaps, the nearest levels' first, at most a few at once.
 
 import { DRAPE_LEVELS, DRAPE_PX, DRAPE_TILES, type DrapeLevel, drapeLevels, levelKey } from "./drape-math";
-import { drawFeatures } from "./draw2d";
+import { drawFeatures, regionPx } from "./draw2d";
 import type { GisFeature } from "./model";
 import { gisFetch } from "./net";
 import type { GisService } from "./service";
@@ -229,14 +229,15 @@ export class DrapeAtlas {
   update(v: DrapeAtlasView): boolean {
     this.refreshImages();
     const vec = this.vectors();
-    this.active = this.images.length > 0 || vec.length > 0;
+    // (a superoverlay's first links: drawn nothing yet, but its levels placed so that they ask them)
+    this.active = this.images.length > 0 || vec.length > 0 || this.g.linksWaiting();
     if (!this.active) {
       this.levels = [];
       return false;
     }
     let maxZ = 0;
     for (const L of this.images) maxZ = Math.max(maxZ, L.maxZ + 3);
-    if (vec.length) maxZ = Math.max(maxZ, 21);
+    if (vec.length || this.g.linksWaiting()) maxZ = Math.max(maxZ, 21);
     this.levels = drapeLevels(v.lat, v.lon, v.footM, Math.min(21, maxZ));
     const state = `${this.g.rev}|${this.g.selected ?? ""}`;
     for (let k = 0; k < this.levels.length; k++) {
@@ -281,24 +282,26 @@ export class DrapeAtlas {
       }
     }
     ctx.globalAlpha = 1;
-    if (vec.length) {
-      // (lon, lat [°] → the picture's pixels, on the level's grid; columns unwrapped round the camera)
-      const to = (lat: number, lon: number): [number, number] => {
-        let X = (lon + 180) / 360;
-        X -= Math.floor(X);
-        let px = (X * n - l.x0) * TILE_PX;
-        const W = n * TILE_PX;
-        const cx = l.u * DRAPE_PX;
-        if (px - cx > W / 2) px -= W;
-        if (cx - px > W / 2) px += W;
-        return [px, (mercRow(Math.max(-85.05, Math.min(85.05, lat))) * n - l.y0) * TILE_PX];
-      };
+    // (lon, lat [°] → the picture's pixels, on the level's grid; columns unwrapped round the camera)
+    const to = (lat: number, lon: number): [number, number] => {
+      let X = (lon + 180) / 360;
+      X -= Math.floor(X);
+      let px = (X * n - l.x0) * TILE_PX;
+      const W = n * TILE_PX;
+      const cx = l.u * DRAPE_PX;
+      if (px - cx > W / 2) px -= W;
+      if (cx - px > W / 2) px += W;
+      return [px, (mercRow(Math.max(-85.05, Math.min(85.05, lat))) * n - l.y0) * TILE_PX];
+    };
+    // (the network links this level wants: their Regions' sizes on its picture — its texel the ground under a pixel)
+    this.g.wantLinks((r) => regionPx(r, to, DRAPE_PX, DRAPE_PX, n * TILE_PX));
+    if (vec.length)
       drawFeatures(ctx as unknown as CanvasRenderingContext2D, to, DRAPE_PX, DRAPE_PX, vec, {
         selected: this.g.selected,
         labels: false,
         worldPx: n * TILE_PX,
+        image: (f, href) => this.g.image(f, href),
       });
-    }
     // (a tile still coming: made again when one arrives — TileStore's onReady)
     this.made[k] = key;
     this.placed[k] = levelKey(l);

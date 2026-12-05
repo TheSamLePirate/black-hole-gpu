@@ -7515,6 +7515,7 @@ async function main() {
     goto: (f) => cameraFramed(f),
     view: () => ({ fovV: settings.fov, aspect: innerWidth / Math.max(1, innerHeight) }),
     ground: (lat, lon) => groundRelief("earth", bodyFixedOf("earth", lat, lon, 0)),
+    geoid: (lat, lon) => (geoidMap() ? geoidN((lat * Math.PI) / 180, (lon * Math.PI) / 180) : null),
   });
   void gis.load();
   const gisPanel = new GisPanel(gis, {

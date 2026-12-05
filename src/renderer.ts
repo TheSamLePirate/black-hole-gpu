@@ -13726,6 +13726,8 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
         this.terrainRaster?.distanceTexture() ?? null,
         1476.625 * (s.massSolar || 1),
         this.hdrActive,
+        // (the raster's rays' sub-pixel offset this frame: the visibility's texels read where they were drawn)
+        this.rasterHaltonNow ? this.haltonNdc(t) : [0, 0],
         // (the profiler's row asked only when the pass is encoded: an unwritten one would read as a time)
         () => this.prof.pass("gis drape").timestampWrites,
       );

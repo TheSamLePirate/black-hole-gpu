@@ -19,7 +19,7 @@ export interface GisPanelHost {
   toast(text: string): void;
 }
 
-const KIND_LABEL: Record<string, string> = { wms: "WMS", wmts: "WMTS", xyz: "XYZ", kml: "KML" };
+const KIND_LABEL: Record<string, string> = { wms: "WMS", wmts: "WMTS", xyz: "XYZ", kml: "KML", geojson: "GeoJSON" };
 
 export class GisPanel {
   readonly root = h("aside", { class: "gis", "data-testid": "gis-panel", "aria-label": "GIS" });
@@ -30,7 +30,7 @@ export class GisPanel {
   private url = h("input", { class: "gis-url", type: "url", "data-testid": "gis-url", spellcheck: "false" }) as HTMLInputElement;
   private file = h("input", {
     type: "file",
-    accept: ".kml,.kmz,application/vnd.google-earth.kml+xml",
+    accept: ".kml,.kmz,.geojson,.json,application/vnd.google-earth.kml+xml,application/vnd.google-earth.kmz,application/geo+json",
     hidden: true,
     "data-testid": "gis-file",
   }) as HTMLInputElement;
@@ -43,10 +43,15 @@ export class GisPanel {
     private g: GisService,
     private host: GisPanelHost,
   ) {
-    this.url.placeholder = t("URL of a WMS, WMTS, XYZ tiles or KML…");
+    this.url.placeholder = t("URL of a WMS, WMTS, XYZ tiles, KML, KMZ or GeoJSON…");
     this.filter.placeholder = t("Find a feature (name, attribute)…");
     const add = button({ label: t("Add"), kind: "primary", testid: "gis-add", onClick: () => this.addUrl() });
-    const fileBtn = button({ label: t("KML file…"), testid: "gis-file-btn", onClick: () => this.file.click() });
+    const fileBtn = button({
+      label: t("File…"),
+      title: t("A KML, KMZ or GeoJSON file"),
+      testid: "gis-file-btn",
+      onClick: () => this.file.click(),
+    });
     this.url.onkeydown = (e) => {
       e.stopPropagation();
       if (e.key === "Enter") this.addUrl();
@@ -70,7 +75,8 @@ export class GisPanel {
     this.root.addEventListener("wheel", (e) => e.stopPropagation(), { passive: true });
     this.root.addEventListener("pointerdown", (e) => e.stopPropagation());
     g.on((e) => {
-      if (this.root.hidden) return;
+      // (a picture come in: nothing in the panel changed)
+      if (this.root.hidden || e === "image") return;
       if (e === "selected") this.renderCard();
       this.render();
     });
@@ -163,7 +169,7 @@ export class GisPanel {
     const q = this.filter.value.trim();
     this.tree.replaceChildren();
     if (!this.g.sources.size) {
-      this.tree.append(el("p", "gis-empty", t("No layer yet: paste a service's URL, or open a KML file.")));
+      this.tree.append(el("p", "gis-empty", t("No layer yet: paste a service's URL, or open a KML, KMZ or GeoJSON file.")));
       return;
     }
     if (q) {
@@ -344,5 +350,7 @@ function altitudeText(f: GisFeature): string {
       return t("Over the ground (the file's heights)");
     case "absolute":
       return t("Absolute heights (over the sea: EGM2008 used, EGM96's difference not corrected)");
+    case "ellipsoid":
+      return t("Heights over the WGS84 ellipsoid (GeoJSON)");
   }
 }

@@ -4,10 +4,15 @@ export default {
   "GIS viewer — WMS, WMTS, XYZ and KML layers over the Earth (the free camera without a craft)":
     "Visualiseur SIG — couches WMS, WMTS, XYZ et KML sur la Terre (caméra libre, sans appareil)",
   GIS: "SIG",
-  "URL of a WMS, WMTS, XYZ tiles or KML…": "URL d’un WMS, WMTS, tuiles XYZ ou KML…",
+  "URL of a WMS, WMTS, XYZ tiles, KML, KMZ or GeoJSON…": "URL d’un WMS, WMTS, tuiles XYZ, KML, KMZ ou GeoJSON…",
+  "File…": "Fichier…",
+  "Heights over the WGS84 ellipsoid (GeoJSON)": "Hauteurs sur l’ellipsoïde WGS84 (GeoJSON)",
+  "A KML, KMZ or GeoJSON file": "Un fichier KML, KMZ ou GeoJSON",
+  "No layer yet: paste a service's URL, or open a KML, KMZ or GeoJSON file.":
+    "Aucune couche : collez l’URL d’un service ou ouvrez un fichier KML, KMZ ou GeoJSON.",
   "Find a feature (name, attribute)…": "Chercher un objet (nom, attribut)…",
   Add: "Ajouter",
-  "KML file…": "Fichier KML…",
+
   "Close the GIS (layers stay shown)": "Fermer le SIG (les couches restent affichées)",
   "2D map": "Carte 2D",
   "Reading the service…": "Lecture du service…",
@@ -17,7 +22,7 @@ export default {
   direct: "direct",
   "Reading {0}…": "Lecture de {0}…",
   "{0} added": "{0} ajouté",
-  "No layer yet: paste a service's URL, or open a KML file.": "Aucune couche : collez l’URL d’un service ou ouvrez un fichier KML.",
+
   "{0} found": "{0} trouvés",
   Fold: "Replier",
   Unfold: "Déplier",

@@ -20,6 +20,8 @@ struct U {
   g1: vec4f,
   /** x the levels, y 1 for a linear (HDR) output, z the far fade's start [m], w its end [m] */
   misc: vec4f,
+  /** xy the raster's sub-pixel jitter this frame in NDC (its rays': 0 unjittered) */
+  jit: vec4f,
   /** each level: the camera's texture coordinates, the scale of Δλ / −Δψ, 1 when it holds something */
   lv: array<vec4f, 9>,
 }
@@ -41,6 +43,45 @@ struct FullOut {
   return o;
 }
 
+/** A screen point's ray (f: 0…1 over the image), in the camera's axes, unit length. */
+fn rayAt(f: vec2f) -> vec3f {
+  let ndc = vec2f(f.x * 2.0 - 1.0, 1.0 - f.y * 2.0);
+  return normalize(vec3f(ndc.x * u.proj.x, ndc.y * u.proj.y, 1.0));
+}
+
+/**
+ * The ground's distance along this pixel's ray (`dir`, at `f`), from the visibility drawn at its own resolution: its four
+ * nearest texels' depths along the axis (distance × their own ray's forward part, the jitter counted), their inverses
+ * interpolated — exact on a plane, where the ray's distance is not linear on screen —, back along this ray. Across an edge
+ * (a ridge before a valley, the sky: depths apart by over 2 %) the nearest texel's, as before. Read at the nearest only, a
+ * slope seen obliquely put the point tens of metres along the ray: a line's colour scattered round it.
+ */
+fn groundAlong(f: vec2f, dir: vec3f) -> f32 {
+  let size = max(u.img.zw, vec2f(1.0));
+  let jit = vec2f(u.jit.x, -u.jit.y) * 0.5;
+  let tc = (f - jit) * size - 0.5;
+  let i0 = vec2i(floor(tc));
+  let w = tc - floor(tc);
+  let hi = vec2i(size) - 1;
+  var z: array<f32, 4>;
+  var lo = 1e30;
+  var top = 0.0;
+  for (var k = 0; k < 4; k++) {
+    let t = clamp(i0 + vec2i(k & 1, k >> 1), vec2i(0), hi);
+    let dt = textureLoad(vis, t, 0).r;
+    let ft = (vec2f(t) + 0.5) / size + jit;
+    z[k] = dt * rayAt(ft).z;
+    lo = min(lo, z[k]);
+    top = max(top, z[k]);
+  }
+  if (lo <= 0.0 || top > lo * 1.02) {
+    let n = clamp(vec2i(floor(tc + 0.5)), vec2i(0), hi);
+    return textureLoad(vis, n, 0).r;
+  }
+  let inv = mix(mix(1.0 / z[0], 1.0 / z[1], w.x), mix(1.0 / z[2], 1.0 / z[3], w.x), w.y);
+  return 1.0 / (inv * dir.z);
+}
+
 fn toLinear(c: vec3f) -> vec3f {
   return select(c / 12.92, pow((c + 0.055) / 1.055, vec3f(2.4)), c > vec3f(0.04045));
 }
@@ -51,14 +92,15 @@ fn toLinear(c: vec3f) -> vec3f {
   let q = min(vec2u(f * u.img.xy), vec2u(u.img.xy) - 1u);
   let scene = depth[q.y * u32(u.img.x) + q.x] * u.g1.w;
   let hasVis = u.img.z > 0.0;
-  let vq = min(vec2i(f * max(u.img.zw, vec2f(1.0))), vec2i(max(u.img.zw, vec2f(1.0))) - 1);
-  let ground = textureLoad(vis, vq, 0).r;
+  // the ray, its ground point's offset from the camera (Earth-fixed axes)
+  let dir = rayAt(f);
+  var ground = 0.0;
+  if (hasVis) {
+    ground = groundAlong(f, dir);
+  }
   let dist = select(scene, ground, hasVis);
   // (a nearer surface in front of the ground: a building, a tree, a vehicle — the layer not drawn on it)
   let covered = hasVis && scene > 0.0 && scene < ground - max(0.5, 0.003 * ground);
-  // the ray, its ground point's offset from the camera (Earth-fixed axes)
-  let ndc = vec2f(f.x * 2.0 - 1.0, 1.0 - f.y * 2.0);
-  let dir = normalize(vec3f(ndc.x * u.proj.x, ndc.y * u.proj.y, 1.0));
   let d = (u.r0.xyz * dir.x + u.r1.xyz * dir.y + u.r2.xyz * dir.z) * max(dist, 0.0);
   // Δλ, Δφ, Δψ from the camera's (drape-math.ts pixelGeo)
   let cl = u.g0.x;

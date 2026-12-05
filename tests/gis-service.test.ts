@@ -188,9 +188,11 @@ describe("KML", () => {
     expect(g2.remove(fid)).toBe(true);
     expect([...g2.layers.values()].some((l) => l.sourceId === fid)).toBe(false);
   });
-  test("a KMZ is said to come with lot G4, a non-KML file refused", async () => {
+  test("a truncated KMZ and a non-KML file refused with their reason (KMZ read since G4: tests/gis-formats.test.ts)", async () => {
     const g = new GisService(memoryStore(), host);
-    await expect(g.addFile("a.kmz", new Uint8Array([80, 75, 3, 4]).buffer)).rejects.toThrow("G4");
+    const kid = await g.addFile("a.kmz", new Uint8Array([80, 75, 3, 4]).buffer);
+    expect(g.sources.get(kid)!.state).toBe("error");
+    expect(g.sources.get(kid)!.error).toMatch(/central directory/);
     const id = await g.addFile("x.kml", "<html></html>");
     expect(g.sources.get(id)!.state).toBe("error");
   });

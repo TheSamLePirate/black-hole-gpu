@@ -34,6 +34,8 @@ const D = Math.PI / 180;
 export function pointHeight(f: GisFeature, lat: number, lon: number, z: number | undefined, G: MarkGround): number | null {
   if (f.alt === "clampToGround") return G.ground(lat, lon) + 1.5;
   if (f.alt === "relativeToGround") return G.ground(lat, lon) + (z ?? 0);
+  // (GeoJSON's heights: over the ellipsoid already)
+  if (f.alt === "ellipsoid") return z ?? G.ground(lat, lon);
   const N = G.geoid(lat, lon);
   return N === null ? null : (z ?? 0) + N;
 }

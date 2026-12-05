@@ -1,17 +1,63 @@
-// The GIS viewer's KML reader (docs/PLAN-GIS-VIEWER-AAA.md §3, OGC 12-007r2): a document's folders as layers, its
+// The GIS viewer's KML reader (docs/PLAN-GIS-VIEWER-AAA.md §3 and G4, OGC 12-007r2): a document's folders as layers, its
 // placemarks as features — points, lines, rings and polygons with holes, multi-geometries —, their shared and inline
-// styles (Style, StyleMap's normal), their names, descriptions (kept as text: inert) and ExtendedData. What is read but
-// not drawn yet is listed in `notes` (models, overlays, network links, tours, tracks), never silently dropped. Pure.
+// styles (Style, StyleMap's normal), their names, descriptions (kept as text: inert) and ExtendedData; its ground overlays
+// (a box, rotated, or a gx:LatLonQuad), its Regions (box and Lod: what they hold drawn and fetched only while big enough on
+// screen — the superoverlays) and its network links (a folder filled by the service when wanted: gis/service.ts). Every
+// href resolved by the caller (`resolve`: against the document's URL, or inside its KMZ). What is read but not drawn is
+// listed in `notes` (models, photo and screen overlays, tours, tracks, refreshes by view or by time), never silently
+// dropped. Pure.
 
 import { boxOf, boxUnion, type LonLatBox } from "./crs";
-import type { AltitudeMode, FeatureStyle, Geometry, GisFeature, GisLayer } from "./model";
+import type { AltitudeMode, FeatureStyle, Geometry, GisFeature, GisLayer, GroundOverlay, Region } from "./model";
 import { attr, child, kids, parseXml, text, unescapeXml, type XmlNode } from "./xml";
+
+/** A NetworkLink: its folder (filled when its document is read), what it points to, the Regions it lies in. */
+export interface KmlLink {
+  /** its folder's layer id */
+  layerId: string;
+  /** resolved (see parseKml's `resolve`) */
+  href: string;
+  name: string;
+  regions: Region[];
+}
 
 export interface KmlRead {
   title: string;
   layers: GisLayer[];
   features: GisFeature[];
+  links: KmlLink[];
   notes: string[];
+}
+
+export interface KmlOptions {
+  maxFeatures?: number;
+  /** the top layer's id (default `<source>/k`; a network link's document: under its folder) */
+  rootId?: string;
+  /** its parent (a network link's folder) */
+  parent?: string | null;
+  /** an href (icon, overlay, link) → what the service fetches: an absolute URL or `kmz:<archive>:<path>`; "" when it leaves */
+  resolve?: (href: string) => string;
+  /** the Regions the document lies in (a network link's) */
+  regions?: Region[];
+}
+
+/** A KML Region (`<Region>` child of a feature), or null. */
+export function regionOf(x: XmlNode): Region | null {
+  const r = child(x, "Region");
+  const b = child(r, "LatLonAltBox");
+  if (!b) return null;
+  const num = (p: XmlNode | undefined, k: string, d: number) => {
+    const s = text(child(p, k));
+    const v = Number(s);
+    return s !== "" && Number.isFinite(v) ? v : d;
+  };
+  const n = num(b, "north", Number.NaN),
+    s = num(b, "south", Number.NaN),
+    e = num(b, "east", Number.NaN),
+    w = num(b, "west", Number.NaN);
+  if (![n, s, e, w].every(Number.isFinite) || n < s) return null;
+  const lod = child(r, "Lod");
+  return { n, s, e, w, minPx: num(lod, "minLodPixels", 0), maxPx: num(lod, "maxLodPixels", -1) };
 }
 
 /** A KML colour (aabbggrr, hex) as CSS rgba(). */
@@ -49,7 +95,7 @@ const ALT: Record<string, AltitudeMode> = {
   relativeToSeaFloor: "relativeToGround",
 };
 
-function styleOf(x: XmlNode | undefined): FeatureStyle {
+function styleOf(x: XmlNode | undefined, resolve: (h: string) => string = (h) => h): FeatureStyle {
   const s: FeatureStyle = {};
   if (!x) return s;
   const ls = child(x, "LineStyle");
@@ -72,7 +118,7 @@ function styleOf(x: XmlNode | undefined): FeatureStyle {
     const sc = Number(text(child(is, "scale")));
     if (sc > 0) s.iconScale = sc;
     const h = text(child(child(is, "Icon"), "href"));
-    if (h) s.icon = h;
+    if (h) s.icon = resolve(h) || undefined;
   }
   const lb = child(x, "LabelStyle");
   if (lb) s.labelColour = kmlColour(text(child(lb, "color")));
@@ -87,18 +133,17 @@ const merge = (a: FeatureStyle, b: FeatureStyle): FeatureStyle => {
 
 const NOT_DRAWN: Record<string, string> = {
   Model: "3D models (COLLADA): lot G4-3D",
-  GroundOverlay: "ground overlays: lot G4",
   PhotoOverlay: "photo overlays",
   ScreenOverlay: "screen overlays",
-  NetworkLink: "network links: lot G4",
   Tour: "tours",
   Track: "tracks (gx:Track)",
   MultiTrack: "tracks (gx:MultiTrack)",
 };
 
 /** A KML document read into layers and features, for a source `sourceId`. Throws on a document that is not KML. */
-export function parseKml(src: string, sourceId: string, o: { maxFeatures?: number } = {}): KmlRead {
+export function parseKml(src: string, sourceId: string, o: KmlOptions = {}): KmlRead {
   const maxFeatures = o.maxFeatures ?? 200_000;
+  const resolve = o.resolve ?? ((h: string) => h);
   const root = parseXml(src);
   if (root.local !== "kml") throw new Error(`not a KML document (<${root.name}>)`);
   const notes = new Map<string, number>();
@@ -108,14 +153,14 @@ export function parseKml(src: string, sourceId: string, o: { maxFeatures?: numbe
   const maps = new Map<string, string>();
   const collect = (x: XmlNode) => {
     for (const c of x.children) {
-      if (c.local === "Style" && attr(c, "id")) styles.set(`#${attr(c, "id")}`, styleOf(c));
+      if (c.local === "Style" && attr(c, "id")) styles.set(`#${attr(c, "id")}`, styleOf(c, resolve));
       else if (c.local === "StyleMap" && attr(c, "id")) {
         const normal = kids(c, "Pair").find((p) => text(child(p, "key")) === "normal");
         const url = text(child(normal, "styleUrl"));
         if (url) maps.set(`#${attr(c, "id")}`, url.slice(url.indexOf("#")));
         else {
           const inline = child(normal, "Style");
-          if (inline) styles.set(`#${attr(c, "id")}`, styleOf(inline));
+          if (inline) styles.set(`#${attr(c, "id")}`, styleOf(inline, resolve));
         }
       }
       if (c.local === "Document" || c.local === "Folder") collect(c);
@@ -129,11 +174,13 @@ export function parseKml(src: string, sourceId: string, o: { maxFeatures?: numbe
 
   const layers: GisLayer[] = [];
   const features: GisFeature[] = [];
+  const links: KmlLink[] = [];
   const doc = child(root, "Document") ?? child(root, "Folder") ?? root;
   const title = text(child(doc, "name")) || "KML";
 
   const geometry = (x: XmlNode, f: { alt: AltitudeMode; extrude?: boolean; tessellate?: boolean }): Geometry | null => {
-    const mode = text(child(x, "altitudeMode")) || text(child(x, "gx:altitudeMode"));
+    // (gx:altitudeMode's local name is the same)
+    const mode = text(child(x, "altitudeMode"));
     if (mode && ALT[mode]) f.alt = ALT[mode]!;
     if (/SeaFloor/.test(mode)) note("sea-floor altitude modes (read as the ground's)");
     if (text(child(x, "extrude")) === "1") f.extrude = true;
@@ -169,28 +216,91 @@ export function parseKml(src: string, sourceId: string, o: { maxFeatures?: numbe
 
   const GEOMS = new Set(["Point", "LineString", "LinearRing", "Polygon", "MultiGeometry", "Model", "Track", "MultiTrack"]);
 
-  const walk = (x: XmlNode, layer: GisLayer, inherited: FeatureStyle) => {
+  // (a feature's Regions: its folders' and its own)
+  const within = (c: XmlNode, regions: Region[]) => {
+    const r = regionOf(c);
+    return r ? [...regions, r] : regions;
+  };
+  const folder = (c: XmlNode, layer: GisLayer, regions: Region[]): GisLayer => {
+    const id = `${layer.id}/${layer.children.length}`;
+    const sub: GisLayer = {
+      id,
+      sourceId,
+      name: text(child(c, "name")) || c.local,
+      title: text(child(c, "name")) || c.local,
+      abstract: text(child(c, "description")) || undefined,
+      children: [],
+      parent: layer.id,
+      visible: text(child(c, "visibility")) !== "0",
+      opacity: 1,
+      box: null,
+      queryable: true,
+      features: 0,
+      regions: regions.length ? regions : undefined,
+      transient: layer.transient,
+    };
+    layer.children.push(id);
+    layers.push(sub);
+    return sub;
+  };
+  const description = (c: XmlNode) =>
+    // (HTML in a description: its tags dropped, its entities read — shown as text, never as markup)
+    unescapeXml(
+      text(child(c, "description"))
+        .replace(/<[^>]*>/g, " ")
+        .replace(/\s+/g, " ")
+        .trim(),
+    ) || undefined;
+
+  const walk = (x: XmlNode, layer: GisLayer, inherited: FeatureStyle, regions: Region[]) => {
     let count = 0;
     for (const c of x.children) {
-      if (c.local === "Folder" || c.local === "Document") {
-        const id = `${layer.id}/${layer.children.length}`;
-        const sub: GisLayer = {
-          id,
-          sourceId,
-          name: text(child(c, "name")) || "Folder",
-          title: text(child(c, "name")) || "Folder",
-          abstract: text(child(c, "description")) || undefined,
-          children: [],
-          parent: layer.id,
-          visible: text(child(c, "visibility")) !== "0",
-          opacity: 1,
-          box: null,
-          queryable: true,
-          features: 0,
+      if (c.local === "NetworkLink") {
+        const link = child(c, "Link") ?? child(c, "Url");
+        const href = text(child(link, "href"));
+        const rg = within(c, regions);
+        const sub = folder(c, layer, rg);
+        sub.features = undefined;
+        const mode = text(child(link, "viewRefreshMode")),
+          rmode = text(child(link, "refreshMode"));
+        if (mode && mode !== "never" && mode !== "onRegion") note(`network links refreshed by the view (${mode}): read once`);
+        if (rmode === "onInterval" || rmode === "onExpire") note(`network links refreshed by time (${rmode}): read once`);
+        const r = href ? resolve(href) : "";
+        if (r) links.push({ layerId: sub.id, href: r, name: sub.title, regions: rg });
+        else note("network links without a reachable target");
+      } else if (c.local === "GroundOverlay") {
+        if (features.length >= maxFeatures) continue;
+        const ov = overlayOf(c, resolve);
+        if (!ov) {
+          note("ground overlays without an image or a box");
+          continue;
+        }
+        const ring = overlayRing(ov);
+        const f: GisFeature = {
+          id: `${layer.id}#${features.length}`,
+          layerId: layer.id,
+          srcId: attr(c, "id"),
+          name: text(child(c, "name")),
+          description: description(c),
+          props: {},
+          geom: { type: "Polygon", c: [ring] },
+          alt: "clampToGround",
+          // (its outline drawn only when selected: the image is what is shown)
+          style: { filled: false, outlined: false },
+          box: boxOf(ring.map((p) => [p[0]!, p[1]!] as [number, number])),
+          overlay: ov,
         };
-        layer.children.push(id);
-        layers.push(sub);
-        count += walk(c, sub, inherited);
+        const rg = within(c, regions);
+        if (rg.length) f.regions = rg;
+        if (text(child(c, "altitude")) && text(child(c, "altitudeMode")) === "absolute")
+          note("ground overlays at an altitude: laid on the ground");
+        features.push(f);
+        layer.box = boxUnion(layer.box, f.box);
+        count++;
+      } else if (c.local === "Folder" || c.local === "Document") {
+        const rg = within(c, regions);
+        const sub = folder(c, layer, rg);
+        count += walk(c, sub, inherited, rg);
         layer.box = boxUnion(layer.box, sub.box);
       } else if (c.local === "Placemark") {
         if (features.length >= maxFeatures) {
@@ -202,23 +312,18 @@ export function parseKml(src: string, sourceId: string, o: { maxFeatures?: numbe
           layerId: layer.id,
           srcId: attr(c, "id"),
           name: text(child(c, "name")),
-          // (HTML in a description: its tags dropped, its entities read — shown as text, never as markup)
-          description:
-            unescapeXml(
-              text(child(c, "description"))
-                .replace(/<[^>]*>/g, " ")
-                .replace(/\s+/g, " ")
-                .trim(),
-            ) || undefined,
+          description: description(c),
           props: {},
           geom: null,
           alt: "clampToGround",
           style: {},
           box: null,
         };
+        const rg = within(c, regions);
+        if (rg.length) f.regions = rg;
         // its style: shared (styleUrl), then its own inline Style over it
         const su = text(child(c, "styleUrl"));
-        f.style = merge(merge(inherited, su ? styleUrl(su) : {}), styleOf(child(c, "Style")));
+        f.style = merge(merge(inherited, su ? styleUrl(su) : {}), styleOf(child(c, "Style"), resolve));
         const ed = child(c, "ExtendedData");
         if (ed) {
           for (const d of kids(ed, "Data")) {
@@ -230,6 +335,7 @@ export function parseKml(src: string, sourceId: string, o: { maxFeatures?: numbe
         }
         const g = c.children.find((q) => GEOMS.has(q.local));
         if (g) f.geom = geometry(g, f);
+        if (f.geom && f.alt !== "clampToGround" && f.geom.type !== "Point") note("lines and areas over the ground: drawn on it");
         f.box = f.geom ? boxOf(points(f.geom)) : null;
         features.push(f);
         layer.box = boxUnion(layer.box, f.box);
@@ -242,23 +348,100 @@ export function parseKml(src: string, sourceId: string, o: { maxFeatures?: numbe
   };
 
   const top: GisLayer = {
-    id: `${sourceId}/k`,
+    id: o.rootId ?? `${sourceId}/k`,
     sourceId,
     name: title,
     title,
     abstract: text(child(doc, "description")) || undefined,
     children: [],
-    parent: null,
+    parent: o.parent ?? null,
     visible: true,
     opacity: 1,
     box: null,
     queryable: true,
     features: 0,
+    transient: o.rootId ? true : undefined,
   };
+  const rg0 = within(doc, o.regions ?? []);
+  if (rg0.length) top.regions = rg0;
   layers.unshift(top);
-  walk(doc, top, {});
-  return { title, layers, features, notes: [...notes].map(([k, n]) => (n > 1 ? `${k} ×${n}` : k)) };
+  walk(doc, top, {}, rg0);
+  return { title, layers, features, links, notes: [...notes].map(([k, n]) => (n > 1 ? `${k} ×${n}` : k)) };
 }
+
+/** A GroundOverlay read: its image, its box or quad, its rotation, alpha and order; null without an image or a place. */
+export function overlayOf(c: XmlNode, resolve: (h: string) => string = (h) => h): GroundOverlay | null {
+  const href = text(child(child(c, "Icon"), "href"));
+  const src = href ? resolve(href) : "";
+  if (!src) return null;
+  const num = (p: XmlNode | undefined, k: string) => {
+    const s = text(child(p, k));
+    return s === "" ? Number.NaN : Number(s);
+  };
+  const colour = kmlColour(text(child(c, "color")));
+  const alpha = colour ? Number(colour.slice(colour.lastIndexOf(",") + 1, -1)) : 1;
+  const drawOrder = Number(text(child(c, "drawOrder"))) || 0;
+  const quad = child(c, "LatLonQuad");
+  if (quad) {
+    const q = kmlCoords(text(child(quad, "coordinates")));
+    if (q.length !== 4) return null;
+    const lats = q.map((p) => p[1]!),
+      lons = q.map((p) => p[0]!);
+    return {
+      href: src,
+      n: Math.max(...lats),
+      s: Math.min(...lats),
+      e: Math.max(...lons),
+      w: Math.min(...lons),
+      rot: 0,
+      quad: q.map((p) => [p[0]!, p[1]!]),
+      alpha,
+      drawOrder,
+    };
+  }
+  const b = child(c, "LatLonBox");
+  const n = num(b, "north"),
+    s = num(b, "south"),
+    e = num(b, "east"),
+    w = num(b, "west");
+  if (![n, s, e, w].every(Number.isFinite) || n <= s) return null;
+  const rot = num(b, "rotation");
+  return { href: src, n, s, e, w, rot: Number.isFinite(rot) ? rot : 0, alpha, drawOrder };
+}
+
+/**
+ * A ground overlay's image point (u east, v down, each 0…1) on the ground [lon, lat]: the box rotated about its centre in a
+ * local flat frame (east, north), or the quad's bilinear map.
+ */
+export function overlayAt(o: GroundOverlay, u: number, v: number): [number, number] {
+  if (o.quad) {
+    const [ll, lr, ur, ul] = o.quad as [number[], number[], number[], number[]];
+    const top = [ul[0]! + (ur[0]! - ul[0]!) * u, ul[1]! + (ur[1]! - ul[1]!) * u];
+    const bot = [ll[0]! + (lr[0]! - ll[0]!) * u, ll[1]! + (lr[1]! - ll[1]!) * u];
+    return [top[0]! + (bot[0]! - top[0]!) * v, top[1]! + (bot[1]! - top[1]!) * v];
+  }
+  // (a box across ±180°: east past 180)
+  const e = o.e < o.w ? o.e + 360 : o.e;
+  const lon = o.w + (e - o.w) * u,
+    lat = o.n - (o.n - o.s) * v;
+  if (!o.rot) return [lon, lat];
+  const lc = (o.w + e) / 2,
+    pc = (o.n + o.s) / 2;
+  const k = Math.cos((pc * Math.PI) / 180);
+  const dx = (lon - lc) * k,
+    dy = lat - pc;
+  const a = (o.rot * Math.PI) / 180;
+  return [lc + (dx * Math.cos(a) - dy * Math.sin(a)) / k, pc + dx * Math.sin(a) + dy * Math.cos(a)];
+}
+
+/** A ground overlay's outline [lon, lat] (closed ring). */
+export function overlayRing(o: GroundOverlay): number[][] {
+  const out = [overlayAt(o, 0, 1), overlayAt(o, 1, 1), overlayAt(o, 1, 0), overlayAt(o, 0, 0)];
+  return [...out, out[0]!];
+}
+
+/** Whether a Region is active for a box seen at `px` pixels across (√ of its area on screen). */
+export const regionActive = (r: Region, px: number) => px >= r.minPx && (r.maxPx < 0 || px <= r.maxPx);
 
 /** A geometry's points [lon, lat] (its every vertex). */
 export function* points(g: Geometry): Generator<[number, number]> {
