@@ -9115,6 +9115,11 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
       const motion = motionNow ? motionNow() : this.sceneMotion(enc, t);
       compose = { frame: this.frameStamp, motion, identity: own?.identity ?? null, stars: t.stars };
     }
+    // (G4-3D, 7th lot: this frame's map from the Sun — relief and buildings — read on the GIS objects; none when it was not drawn now)
+    const ax = this.earthAxesCam;
+    this.ship.setSceneSun(
+      this.sunDrawn && this.sunFrame === this.frameStamp && ax ? { axes: ax, table: this.sunTable, cascades: this.sunCascadeRows } : null,
+    );
     this.ship.encodeShip(
       enc,
       t.hdr,
@@ -9684,6 +9689,11 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
    *  spectator's view: the Earth's traffic, the sea's ships, the carriers): drawn from its place when the view has no
    *  craft's eye; false — a craft's view, a replay's — they need one */
   othersFromView = false;
+  /** (PLAN-GIS-VIEWER-AAA G4-3D, 7th lot) the Earth's axes on the view's camera frame (each axis's coordinates there — sim.ts, from
+   *  controller/netcraft.ts earthView): the map from the Sun read on the GIS objects in the craft's pass (ship.ts setSceneSun) */
+  earthAxesCam: number[][] | null = null;
+  /** the frame (frameStamp) the map from the Sun and its table were last drawn and written in */
+  private sunFrame = -1;
   /** the scenery's exclusions: the sites' runways, the landscapes' viewpoints, the world's runways near (RD13) */
   private sceneryExclusions: SceneryExclusion[] = SCENERY_EXCLUSIONS;
   private trafficRunwayFrames = new Set(EARTH_RUNWAYS);
@@ -12323,6 +12333,7 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
         this.device.queue.writeBuffer(this.bodyBuf, TABLE_SUN * 16, this.sunTable);
         this.sunCascadeRows.set(cascades.flat());
         this.device.queue.writeBuffer(this.bodyBuf, (TABLE_SUN + 6) * 16, this.sunCascadeRows);
+        this.sunFrame = this.frameStamp;
       }
     }
     if (!on && this.sunTableOn) this.device.queue.writeBuffer(this.bodyBuf, (TABLE_SUN + 3) * 16, new Float32Array(4));
@@ -13032,6 +13043,8 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
       return;
     }
     this.terrainRaster ??= new TerrainRaster(this.device, this.traceSource);
+    // (its map from the Sun read by the craft's pass too: the scene's shadow on the GIS objects — G4-3D, 7th lot)
+    this.ship.setSunMap(this.terrainRaster.sunDepth);
     this.terrainRaster.maxPixels = this.rasterMaxPixelsNow;
     if (this.bodyRasterNow) {
       this.encodeBodyRaster(enc, target, s);

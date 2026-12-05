@@ -453,7 +453,10 @@ const AIR_AT = LIFT_AT + 16;
  *  once (traffic/airliner-gear.ts gearUniform, traffic/livery.ts TRAFFIC_PAINT_GEO) */
 const TGEAR_AT = AIR_AT + 16;
 const TPAINT_AT = TGEAR_AT + 12 * 16;
-const SHIP_UNIFORM_BYTES = TPAINT_AT + TRAFFIC_PAINT_GEO.byteLength;
+/** (PLAN-GIS-VIEWER-AAA G4-3D, 7th lot) then the scene's Sun for the GIS objects: the Earth's axes on C (S.sunAx: 3 vec4s), the
+ *  renderer's TABLE_SUN rows (S.sunT: 8) — setSceneSun */
+const SUN_AT = TPAINT_AT + TRAFFIC_PAINT_GEO.byteLength;
+const SHIP_UNIFORM_BYTES = SUN_AT + 11 * 16;
 const INST_FLOATS = 20;
 /**
  * The craft's pass's samples (its shading's pipelines, its box's colour and depth): 4, its MSAA; 1 (a measure, read once at the
@@ -580,15 +583,27 @@ interface ShipTargetRes {
  * frame's): the free look's yaw and pitch, the lens, and the mount's eye, line of sight and up on the craft — a
  * named mount none (zeros): its pose the camera's own then.
  */
-/** ship.wgsl without the GIS pictures' array (binding 44) — a device of 16 sampled textures a stage (ShipRenderer.gisPicturesOn):
- *  its declaration out, its sampling a white albedo (no vertex has a picture's material then: gisPicture hands out none). Throws
- *  when the shader no longer has the two lines (a change there must change this too). */
+/** ship.wgsl without the GIS objects' two maps — the pictures' array (binding 44) and the scene's map from the Sun (45, sceneSun) —:
+ *  a device of 16 sampled textures a stage (ShipRenderer.gisPicturesOn). Their declarations out, the pictures' sampling a white albedo
+ *  (no vertex has a picture's material then: gisPicture hands out none), the Sun's map read as clear (its objects lit as before the
+ *  7th lot). Throws when the shader no longer has those lines (a change there must change this too). */
 export function shipWithoutGisPictures(src: string): string {
   const decl = /^@group\(0\) @binding\(44\) var gisAlbedo: texture_2d_array<f32>;.*$/m;
   const use = /textureSampleGrad\(gisAlbedo, [^;]*\)\.rgb/;
-  if (!decl.test(src) || !use.test(src)) throw new Error("ship.wgsl: the GIS pictures' binding or its sampling not found");
-  const out = src.replace(decl, "").replace(use, "vec3f(1.0)");
+  const sunDecl = /^@group\(0\) @binding\(45\) var sunMap: texture_depth_2d;.*$/m;
+  const sunDims = /textureDimensions\(sunMap\)/;
+  const sunUse = /textureLoad\(sunMap, [^;]*\), 0\)/;
+  for (const [re, what] of [
+    [decl, "the GIS pictures' binding"],
+    [use, "its sampling"],
+    [sunDecl, "the Sun's map's binding"],
+    [sunDims, "its size"],
+    [sunUse, "its reading"],
+  ] as const)
+    if (!re.test(src)) throw new Error(`ship.wgsl: ${what} not found`);
+  const out = src.replace(decl, "").replace(use, "vec3f(1.0)").replace(sunDecl, "").replace(sunDims, "vec2u(1u)").replace(sunUse, "1.0");
   if (out.includes("gisAlbedo")) throw new Error("ship.wgsl: gisAlbedo read elsewhere");
+  if (out.includes("sunMap")) throw new Error("ship.wgsl: sunMap read elsewhere");
   return out;
 }
 
@@ -2028,6 +2043,32 @@ export class ShipRenderer {
     // (bound with the rest once the craft is loaded — load(); again now if it is)
     if (this.ready) this.bind();
   }
+  /** (G4-3D, 7th lot) the relief's and buildings' map from the Sun (TerrainRaster.sunDepth), read for the GIS objects (ship.wgsl
+   *  sceneSun, binding 45); a 1 × 1 clear map until it is set */
+  private sunMap: GPUTexture | null = null;
+  get sunMapSet() {
+    return this.sunMap;
+  }
+  setSunMap(t: GPUTexture) {
+    if (this.sunMap === t) return;
+    this.sunMap = t;
+    if (this.ready) this.bind();
+  }
+  /** the scene's shadow from the Sun on the GIS objects (a measuring lever: off, lit as before the 7th lot) */
+  gisSceneShadow = true;
+  private sunData = new Float32Array(44);
+  /** This frame's map from the Sun read as the tracer reads it (renderer.ts encodeSunShadow): the Earth's axes on the craft's camera
+   *  frame C (each axis's C coordinates), the TABLE_SUN rows (6) and its cascades' (2); null: no map this frame (none read) */
+  setSceneSun(s: { axes: readonly (readonly number[])[]; table: Float32Array; cascades: Float32Array } | null) {
+    const u = this.sunData;
+    u.fill(0);
+    if (s && this.gisSceneShadow) {
+      s.axes.forEach((a, j) => u.set([a[0]!, a[1]!, a[2]!, 0], 4 * j));
+      u.set(s.table.subarray(0, 24), 12);
+      u.set(s.cascades.subarray(0, 8), 36);
+    }
+    this.device.queue.writeBuffer(this.uniform, SUN_AT, u);
+  }
   private aerialEntries(): GPUBindGroupEntry[] {
     const d = this.device;
     const A = (this.aerial ??= (() => {
@@ -2148,6 +2189,12 @@ export class ShipRenderer {
               resource: (this.gisMaps ?? dummyArray([255, 255, 255, 255], "rgba8unorm-srgb")).createView({
                 dimension: "2d-array",
               }),
+            },
+            {
+              binding: 45,
+              resource: (
+                this.sunMap ?? d.createTexture({ size: [1, 1], format: "depth32float", usage: GPUTextureUsage.TEXTURE_BINDING })
+              ).createView(),
             },
           ]
         : []),
@@ -2717,7 +2764,13 @@ export class ShipRenderer {
       const second = i === big || group.has(i);
       // (a dynamic mesh — setDynamicMesh: the approach lights' structures — its flat colours' kind, the ground vehicles')
       this.instData.set(
-        [kind[it.id as keyof typeof kind] ?? 22, it.shadow ? 1 : second ? 2 : 0, (it.far ? 1 : 0) + (it.mirror ? 2 : 0), parts],
+        [
+          kind[it.id as keyof typeof kind] ?? 22,
+          it.shadow ? 1 : second ? 2 : 0,
+          // (bit 2: a GIS object — the scene's shadow from the Sun on it, ship.wgsl sceneSun)
+          (it.far ? 1 : 0) + (it.mirror ? 2 : 0) + (this.gisSceneShadow && it.id.startsWith("gis:") ? 4 : 0),
+          parts,
+        ],
         i * INST_FLOATS + 16,
       );
       {

@@ -115,6 +115,12 @@ struct Ship {
   // A320), three vec4s — its belly's, its windows' and its crown's heights [m], the fin's root (z, its front); the fuselage's
   // half-width, the nacelles' |x| from, to, their bottom; their top, their z from, to, the fin's half-thickness
   tpaint: array<vec4f, 18>,
+  // (PLAN-GIS-VIEWER-AAA G4-3D, 7th lot) the scene's shadow from the Sun on the GIS objects — the relief's and the buildings' map seen
+  // from the Sun (renderer.ts encodeSunShadow, sunDepth; binding 45): the Earth's axes on C (sunAx[j]: its j-th axis's C coordinates —
+  // a point of C on them is (dot(p, sunAx[0]), …)), then the renderer's TABLE_SUN rows as the tracer reads them (R, U, L, the switch —
+  // x 0: no map this frame —, up, the incident Sun, the two cascades)
+  sunAx: array<vec4f, 3>,
+  sunT: array<vec4f, 8>,
 };
 
 // A craft drawn: craft → camera frame, then its kind (0 Ranger, 1 Lander, 2 Endurance, 3 F-35), in the shadow
@@ -319,6 +325,7 @@ fn envSH(@builtin(local_invocation_id) lid: vec3u) {
 // its panoramic cockpit display's picture (src/f35/pcd.ts: drawn on a canvas, sRGB)
 @group(0) @binding(25) var jetScreen: texture_2d<f32>;
 @group(0) @binding(26) var trafficAlbedo: texture_2d_array<f32>; // the airliners' paint (sRGB; a layer each)
+@group(0) @binding(45) var sunMap: texture_depth_2d; // the relief and the buildings seen from the Sun (renderer sunDepth — sceneSun)
 @group(0) @binding(44) var gisAlbedo: texture_2d_array<f32>; // the GIS objects' pictures (sRGB; a layer each — ship.ts gisPicture)
 // the A320 (docs/PLAN-A320.md — scripts/build-a320-maps.py): its colour (sRGB) and normal maps, three layers — 0 the
 // livery's fuselage, 1 the static elements, 2 an atlas of 2048² cells (the livery's engines, the gear / the placards)
@@ -792,6 +799,62 @@ fn shadowHalf(p: vec3f, ng: vec3f, l: vec3f, b: vec4f, second: bool) -> f32 {
   }
   return s / 8.0;
 }
+// (G4-3D, 7th lot) A cascade of the Sun's map read about a point (terrain-raster-hint.ts sunCascadeRead, the raster ground's — its reach
+// no nearer march's, the cascade's texels its floor, longer on a face grazed by the Sun): the share of a 3 × 3 of texels with no relief
+// nor building more than the reach before it towards the Sun
+fn sceneSunRead(k: u32, x: f32, y: f32, dz: f32, H: f32, L: vec4f, nb: vec3f) -> f32 {
+  let N = i32(textureDimensions(sunMap).y);
+  let cl = clamp(dot(nb, L.xyz), 0.05, 1.0);
+  let reach = max(3.0 * H / f32(N), 4.0 * H / f32(N) * sqrt(1.0 - cl * cl) / cl);
+  let at = vec2i(vec2f((x * 0.5 + 0.5) * f32(N), (0.5 - y * 0.5) * f32(N))) + vec2i(i32(k) * N, 0);
+  let lo = vec2i(i32(k) * N, 0);
+  let hi = vec2i(i32(k + 1u) * N - 1, N - 1);
+  var lit = 0.0;
+  for (var j = -1; j <= 1; j++) {
+    for (var i = -1; i <= 1; i++) {
+      let d = textureLoad(sunMap, clamp(at + vec2i(i, j), lo, hi), 0);
+      lit += select(1.0, 0.0, (dz - d) * 2.0 * L.w > reach);
+    }
+  }
+  return lit / 9.0;
+}
+// The scene's light from the Sun at a point of C (its geometric normal ng): 1 lit, 0 in the shadow of the relief or of a building of the
+// map (terrain-raster-hint.ts sunShadowFarAt, the same cascades and their fade); 1 off the map — past its cascades or its depth — or
+// with none this frame (sunT[3].x 0)
+fn sceneSun(p: vec3f, ng: vec3f) -> f32 {
+  if (S.sunT[3].x < 0.5) { return 1.0; }
+  let rel = vec3f(dot(p, S.sunAx[0].xyz), dot(p, S.sunAx[1].xyz), dot(p, S.sunAx[2].xyz));
+  let nb = vec3f(dot(ng, S.sunAx[0].xyz), dot(ng, S.sunAx[1].xyz), dot(ng, S.sunAx[2].xyz));
+  let R = S.sunT[0];
+  let U = S.sunT[1];
+  let L = S.sunT[2];
+  let a = dot(rel, R.xyz);
+  let b = dot(rel, U.xyz);
+  for (var k = 0u; k < 2u; k++) {
+    let C = S.sunT[6u + k];
+    if (C.z <= 0.0) { continue; }
+    let along = dot(rel, L.xyz) + C.w;
+    if (abs(along) >= L.w) { continue; }
+    let x = (a - C.x) / C.z;
+    let y = (b - C.y) / C.z;
+    let m = max(abs(x), abs(y));
+    if (m >= 0.98) { continue; }
+    var r = sceneSunRead(k, x, y, 0.5 - along / (2.0 * L.w), C.z, L, nb);
+    let w = smoothstep(0.82, 0.98, m);
+    let C1 = S.sunT[7];
+    if (k == 0u && w > 0.0 && C1.z > 0.0) {
+      let x1 = (a - C1.x) / C1.z;
+      let y1 = (b - C1.y) / C1.z;
+      let along1 = dot(rel, L.xyz) + C1.w;
+      if (max(abs(x1), abs(y1)) < 0.98 && abs(along1) < L.w) {
+        r = mix(r, sceneSunRead(1u, x1, y1, 0.5 - along1 / (2.0 * L.w), C1.z, L, nb), w);
+      }
+    }
+    return r;
+  }
+  return 1.0;
+}
+
 fn shadowAt(p: vec3f, ng: vec3f, l: vec3f) -> f32 {
   return shadowHalf(p, ng, l, S.bound, false) * shadowHalf(p, ng, l, S.bound2, true);
 }
@@ -1446,6 +1509,12 @@ fn fs(in: VOut, @builtin(front_facing) front: bool) -> @location(0) vec4f {
   // shading at all — fs's first line)
   let dbg = u32(S.air.x);
   if (shOn && (dbg & 1u) == 0u) { sd = shadowAt(pR, ng, dom.xyz); }
+  // (G4-3D, 7th lot — flags.z bit 2: a GIS object) the scene's shadow from the Sun on it — the relief's and the buildings' —, where
+  // the key light is the Sun the map was drawn from
+  if ((u32(I.flags.z + 0.5) & 4u) != 0u && (dbg & 1u) == 0u && S.sunT[3].x > 0.5) {
+    let Lc = S.sunT[2].x * S.sunAx[0].xyz + S.sunT[2].y * S.sunAx[1].xyz + S.sunT[2].z * S.sunAx[2].xyz;
+    if (dot(Lc, dom.xyz) > 0.995) { sd *= sceneSun(pR, ng); }
+  }
   // (the A320's flight deck: its sky seen through its windows, and that light bounced about its grey panels — the
   // ceiling lit from below by the floor and the panels: half the light from all sides alike, whiter, the occlusion
   // softer)

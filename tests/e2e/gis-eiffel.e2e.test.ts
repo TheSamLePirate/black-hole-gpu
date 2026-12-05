@@ -13,7 +13,7 @@ import { readPng } from "./lib/png";
 // Steps: 1 boot · 2 Paris without it · 3 the example · 4 its place from above (its shadow on the ground) · 5 a click · 6 the
 // framing (its shadow on itself) · 7 its layer hidden · 8 its cost · 9 errors.
 // Shots in remote-results/gis-eiffel/. Each failed check is collected (the test goes on) and said at the end.
-// One IGN-heavy e2e at a time across the two Macs (Paris's tiles). Duration: unmeasured yet.
+// One IGN-heavy e2e at a time across the two Macs (Paris's tiles). Duration: 255 s on kerr-mini (5 Dec 2026, run 20261205-203935).
 // Done when: the nine steps said.
 afterAll(stopServer);
 
@@ -388,19 +388,21 @@ test.skipIf(!E2E)(
 
       // ---------------------------------------------------------------- 8
       await app.step("8 · son coût");
-      // (the same view frozen, four states in a mirrored order, 30 frames each; the ship pass's own lines and the GPU's frame:
+      // (the same view frozen, five states in a mirrored order, 30 frames each; the ship pass's own lines and the GPU's frame:
       // « sel » the tower shown and selected — the drape drawing its outline —, « tour » shown and not selected — no drape —,
-      // « tour0 » the same without its shadows (ship.gisCast off), « sans » the layer hidden — the game's buildings back)
+      // « tourS » without the scene's shadow on it (ship.gisSceneShadow off — G4-3D 7th lot: the map from the Sun read on its pixels),
+      // « tour0 » the same without its own shadows either (ship.gisCast off), « sans » the layer hidden — the game's buildings back)
       await Bun.sleep(2500);
       await app.js("(__bh.freeze(true), true)");
       await Bun.sleep(1500);
       type Prof = { frames: number; sum: number; passes: Record<string, number>; w: number; h: number };
       const runs: { side: string; p50: number; p95: number; ship: number; near: number }[] = [];
-      for (const side of ["sel", "tour", "tour0", "sans", "sans", "tour0", "tour", "sel"]) {
+      for (const side of ["sel", "tour", "tourS", "tour0", "sans", "sans", "tour0", "tourS", "tour", "sel"]) {
         const shown = side !== "sans";
         for (const id of roots) await app.js(`(__bh.gis.show(${JSON.stringify(id)}, ${shown}), true)`);
         await app.js(`(__bh.gis.select(${side === "sel" && fid ? JSON.stringify(fid) : "null"}), true)`);
         await app.js(`(__bh.renderer.ship.gisCast = ${side !== "tour0"}, true)`);
+        await app.js(`(__bh.renderer.ship.gisSceneShadow = ${side !== "tour0" && side !== "tourS"}, true)`);
         await app.js("(__bh.freeze(false), true)");
         await waitModels((m) => !!m && (shown ? m.drawn >= 1 && m.masked.near >= 3 : m.masked.near === 0), `the ${side} side`, 20);
         await Bun.sleep(2000);
@@ -427,14 +429,14 @@ test.skipIf(!E2E)(
         runs.push(r);
         console.log(`  ${side}: ${JSON.stringify(r)} — passes ${JSON.stringify(prof.passes)}`);
       }
-      await app.js("(__bh.renderer.ship.gisCast = true, true)");
+      await app.js("(__bh.renderer.ship.gisCast = true, __bh.renderer.ship.gisSceneShadow = true, true)");
       const med = (s: string) => {
         const v = runs.filter((r) => r.side === s).map((r) => r.p50);
         return v.reduce((a, b) => a + b, 0) / Math.max(v.length, 1);
       };
       console.log(
-        `  p50 means: sel ${med("sel").toFixed(1)} · tour ${med("tour").toFixed(1)} · tour0 ${med("tour0").toFixed(1)} · sans ${med("sans").toFixed(1)} ms` +
-          ` — drape ${(med("sel") - med("tour")).toFixed(1)}, shadows ${(med("tour") - med("tour0")).toFixed(1)}, tower ${(med("tour0") - med("sans")).toFixed(1)} ms`,
+        `  p50 means: sel ${med("sel").toFixed(1)} · tour ${med("tour").toFixed(1)} · tourS ${med("tourS").toFixed(1)} · tour0 ${med("tour0").toFixed(1)} · sans ${med("sans").toFixed(1)} ms` +
+          ` — drape ${(med("sel") - med("tour")).toFixed(1)}, scene's shadow ${(med("tour") - med("tourS")).toFixed(1)}, own shadows ${(med("tourS") - med("tour0")).toFixed(1)}, tower ${(med("tour0") - med("sans")).toFixed(1)} ms`,
       );
       await Bun.write(`${OUT}/cost.json`, JSON.stringify(runs, null, 1));
       await app.js("(__bh.freeze(false), true)");

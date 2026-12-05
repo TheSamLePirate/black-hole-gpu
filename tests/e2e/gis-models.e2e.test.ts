@@ -23,9 +23,9 @@ import { readPng } from "./lib/png";
 // Service Worker cut from the network and reloaded: the three drawn from the files kept with the project, nothing asked of the
 // server, one picture layer (the missing one takes none).
 // Steps: 1 boot · 2 the KMZ and the view · 3 the buildings (faces, north, height, roof, foot) · 4 the extruded polygon ·
-// 5 the cube alone · 6 the cost glance · 7 the reload · 8 by URL (remote models, missing picture, GLB) · 9 offline restart.
+// 5 the cube alone · 6 the cost glance · 7 the reload · 8 by URL (remote models, missing picture, GLB) · 8b the scene's shadow on them (December noon in the Aiguille du Midi's shadow; July morning, the negative witness) · 9 offline restart.
 // Shots in remote-results/gis-models/. Each failed check is collected (the test goes on) and said at the end.
-// Duration: 112 s on kerr-mini (5 Dec 2026, run 20261205-202211).
+// Duration: 141 s on kerr-mini (5 Dec 2026, run 20261205-203620).
 // Done when: the remote objects drawn offline from their kept files.
 afterAll(stopServer);
 
@@ -280,6 +280,7 @@ test.skipIf(!E2E)(
       "6 · coup d'œil au coût",
       "7 · rechargement",
       "8 · par URL : modèles distants, image absente, GLB",
+      "8b · l'ombre du décor sur les objets",
       "9 · redémarrage hors ligne",
     ]);
     // (a place on screen [CSS px] from the drawn view: the camera's place and axes as the drape gets them; h over the ellipsoid)
@@ -825,6 +826,66 @@ test.skipIf(!E2E)(
       await app.stepDone(
         `${m8?.drawn ?? 0} objets, toit ${roof8.c.n}/${roof8.m.n} px, cube ${or8.n} px`,
         !!m8 && m8.drawn >= 3 && roof8.c.n > 20 && or8.n > 20,
+      );
+
+      // ---------------------------------------------------------------- 8b
+      await app.step("8b · l'ombre du décor sur les objets");
+      // (the 21st of December at noon the Plan de l'Aiguille lies in the Aiguille du Midi's shadow — its top 1 600 m higher 2.9 km south,
+      // 29° up, the Sun 21° —: the objects darkened by the scene's map from the Sun, lever on against off — ship.gisSceneShadow —; the
+      // 10th of July at 10:00 in the sun: on and off the same — the negative witness)
+      const lum = (p: ReturnType<typeof readPng>, i: number) =>
+        0.2126 * p.data[i * p.channels]! + 0.7152 * p.data[i * p.channels + 1]! + 0.0722 * p.data[i * p.channels + 2]!;
+      const sceneDiff = async (tag: string, date: string) => {
+        await app.js(`(__bh.freeze(false), __bh.game.setDate(${JSON.stringify(date)}), __bh.touch(), true)`);
+        await app.settled(30_000).catch(() => console.log(`  (not settled in 30 s, ${tag})`));
+        await app.js("(__bh.freeze(true), __bh.renderer.ship.gisSceneShadow = true, true)");
+        await Bun.sleep(1500);
+        const on = `${OUT}/08c-ombre-decor-${tag}.png`,
+          off = `${OUT}/08c-ombre-decor-${tag}-sans.png`;
+        await app.shot(on);
+        await app.js("(__bh.renderer.ship.gisSceneShadow = false, __bh.touch(), true)");
+        await Bun.sleep(1500);
+        await app.shot(off);
+        await app.js("(__bh.renderer.ship.gisSceneShadow = true, __bh.freeze(false), true)");
+        const m = await models();
+        const at = m?.placed.find((p) => Math.abs(p.lat - B1.lat) < 1e-6 && Math.abs(p.lon - B1.lon) < 1e-6) ?? null;
+        const R = at ? await boxOf(at, 0) : null;
+        if (!R) return { share: -1, ratio: -1, R };
+        const a = readPng(new Uint8Array(await Bun.file(on).arrayBuffer())),
+          b = readPng(new Uint8Array(await Bun.file(off).arrayBuffer()));
+        const s = a.width / (await app.js<number>("innerWidth"));
+        let n = 0,
+          all = 0,
+          la = 0,
+          lb = 0;
+        for (let y = Math.max(0, Math.floor(R.y0 * s)); y < Math.min(a.height, R.y1 * s); y++)
+          for (let x = Math.max(0, Math.floor(R.x0 * s)); x < Math.min(a.width, R.x1 * s); x++) {
+            const i = y * a.width + x;
+            const ya = lum(a, i),
+              yb = lum(b, i);
+            all++;
+            la += ya;
+            lb += yb;
+            if (yb > 12 && ya < 0.8 * yb) n++;
+          }
+        if (R) await crop(on, `${OUT}/08d-ombre-decor-${tag}-x3.png`, R, 3);
+        if (R) await crop(off, `${OUT}/08d-ombre-decor-${tag}-sans-x3.png`, R, 3);
+        return { share: n / Math.max(all, 1), ratio: la / Math.max(lb, 1), R };
+      };
+      const dec = await sceneDiff("decembre", "2026-12-21T11:30:00Z");
+      const jul = await sceneDiff("juillet", "2026-07-10T10:00:00Z");
+      console.log(`  scene shadow on B1: December ${JSON.stringify(dec)}, July ${JSON.stringify(jul)}`);
+      check(
+        dec.share > 0.15,
+        `December noon: B1 in the Aiguille du Midi's shadow (${(100 * dec.share).toFixed(1)} % of its box darkened, mean ×${dec.ratio.toFixed(2)})`,
+      );
+      check(
+        jul.share >= 0 && jul.share < 0.02,
+        `July morning in the sun: nothing darkened (negative witness, ${(100 * jul.share).toFixed(1)} %)`,
+      );
+      await app.stepDone(
+        `décembre ${(100 * dec.share).toFixed(0)} % assombri (×${dec.ratio.toFixed(2)}), juillet ${(100 * jul.share).toFixed(1)} %`,
+        dec.share > 0.15 && jul.share < 0.02,
       );
 
       // ---------------------------------------------------------------- 9

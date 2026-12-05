@@ -7,20 +7,26 @@ import { shipWithoutGisPictures } from "../src/ship";
 
 const wgsl = readFileSync(`${import.meta.dir}/../src/shaders/ship.wgsl`, "utf8");
 
-test("ship.wgsl without the GIS pictures: binding 44 and its sampling gone, the rest as it was", () => {
+test("ship.wgsl without the GIS objects' maps: bindings 44 and 45 and their reading gone, the rest as it was", () => {
   expect(wgsl).toContain("gisAlbedo");
+  expect(wgsl).toContain("sunMap");
   const out = shipWithoutGisPictures(wgsl);
   expect(out).not.toContain("gisAlbedo");
+  expect(out).not.toContain("sunMap");
   expect(out).not.toContain("@binding(44)");
+  expect(out).not.toContain("@binding(45)");
   expect(out).toContain("albedo = vec3f(1.0);");
-  // (only those two lines changed)
+  // (the Sun's map read as clear: no texel ahead of the point)
+  expect(out).toContain("let d = 1.0;");
+  // (only those five lines changed: two declarations, the pictures' sampling, the map's size and its reading)
   const a = wgsl.split("\n"),
     b = out.split("\n");
   expect(b.length).toBe(a.length);
-  expect(a.filter((l, i) => l !== b[i]).length).toBe(2);
+  expect(a.filter((l, i) => l !== b[i]).length).toBe(5);
 });
 
 test("a shader without the two lines refused (the variant kept in step with ship.wgsl)", () => {
   expect(() => shipWithoutGisPictures(wgsl.replace("var gisAlbedo", "var gisPictureArray"))).toThrow();
+  expect(() => shipWithoutGisPictures(wgsl.replace("var sunMap", "var sunDepthMap"))).toThrow();
   expect(() => shipWithoutGisPictures("fn main() {}")).toThrow();
 });

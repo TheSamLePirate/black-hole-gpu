@@ -18,6 +18,7 @@ import { VESSELS } from "./vessels";
 import { RCS_LEAST } from "./jets";
 import { ourWake } from "./controller/seatraffic";
 import { approachLights } from "./controller/approach-lights";
+import { earthView } from "./controller/netcraft";
 
 /** The flight figures the renderer takes from (controller/telemetry.ts): the re-entry glow. */
 type FlightInfo = Pick<FullFlightInfo, "surface" | "air"> | null;
@@ -111,6 +112,12 @@ export class Simulation {
     // own camera — a spectator's, else this one —, the renderer told so (othersFromView: no craft's eye to add when the
     // view has none); its wakes on the sea near the view)
     const vc = c.viewController();
+    // (G4-3D, 7th lot: the Earth's axes on the view's camera — the frame the objects about it are placed in —, for the renderer's map from
+    // the Sun read on the GIS objects; null away from the Earth)
+    {
+      const E = earthView(vc);
+      r.earthAxesCam = E ? [E.toCam(E.toHome([1, 0, 0])), E.toCam(E.toHome([0, 1, 0])), E.toCam(E.toHome([0, 0, 1]))] : null;
+    }
     // (the approach lights' structures about the view — controller/approach-lights.ts — with them)
     const als = () => approachLights(vc, r.ship, r.groundStamp, performance.now());
     const earthOthers = () => [
