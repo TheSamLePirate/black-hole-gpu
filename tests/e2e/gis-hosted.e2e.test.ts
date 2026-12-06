@@ -11,8 +11,8 @@ import { readPng } from "./lib/png";
 // by its ExtendedData), AnimatedCube (a .gltf with its .bin and picture beside it), Fox (skinned: noted, not played) — on the
 // Plan de l'Aiguille; and a GLB added by its URL alone (put where the view looks), read again after a reload.
 // Steps: 1 boot · 2 Google's KMZ · 3 Google's samples · 4 the hosted KML · 5 its animations · 6 a model by URL · 7 notes.
-// Witness (rule 3): the truck's wheels moved between two times (pixels changed) against the same two times drawn at rest
-// (ship debugSkip "gis-anim": nothing changed). Shots in remote-results/gis-hosted/. Each failed check is collected and said at the
+// Witness (rule 3): AnimatedCube turned 45° between two times (its pixels changed) against the same two times drawn at rest
+// (ship debugSkip "gis-anim": nothing changed), the grass's wind stopped meanwhile; the truck's wheels shot for the eye. Shots in remote-results/gis-hosted/. Each failed check is collected and said at the
 // end. Duration: about 3 min (the network: Google, GitHub).
 afterAll(stopServer);
 
@@ -51,7 +51,9 @@ test.skipIf(!E2E)(
       "6 · un modèle par URL",
       "7 · notes",
     ]);
-    const SETUP = `(() => { Object.assign(__bh.settings, { ship: false, earthPipeline: "raster", dof: false, motionBlur: 0 });
+    // (a clear sky, as in gis-eiffel — run 20261206-005439: a cloud bank over the valley hid the view after the reload)
+    const SETUP = `(() => { Object.assign(__bh.settings, { ship: false, earthPipeline: "raster", dof: false, motionBlur: 0,
+        weather: "fair", earthClouds: 0 });
       __bh.game.setDate("2026-07-10T16:00:00Z"); __bh.touch(); return 1; })()`;
     const ready = `(() => { const r = __bh.renderer, sc = r.earthScenery.stats(); __bh.touch();
       return r.earthTiles.pending === 0 && !r.earthSurface.pending && (sc.status === "ready" || sc.status === "altitude") && !sc.pending; })()`;
@@ -97,19 +99,47 @@ test.skipIf(!E2E)(
       await Bun.sleep(1400);
       await app.shot(file);
     };
-    /** the pixels changed between two shots (any channel by more than 24) */
-    const changed = async (a: string, b: string) => {
+    const PROJ = `window.__gisToScreen = (lat, lon, h) => {
+        const F = __bh.gis.camera();
+        if (!F) return null;
+        const A = 6378137, f = 1 / 298.257223563, e2 = f * (2 - f), D = Math.PI / 180;
+        const cart = (la, lo, hh) => { const s = Math.sin(la), c = Math.cos(la), N = A / Math.sqrt(1 - e2 * s * s);
+          return [(N + hh) * c * Math.cos(lo), (N + hh) * c * Math.sin(lo), (N * (1 - e2) + hh) * s]; };
+        const P = cart(lat * D, lon * D, h);
+        const d = [P[0] - F.p0[0], P[1] - F.p0[1], P[2] - F.p0[2]];
+        const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+        const x = dot(d, F.right), y = dot(d, F.up), z = dot(d, F.fwd);
+        if (z <= 0) return null;
+        const c = [...document.querySelectorAll("canvas")].sort((a, b) => b.clientWidth * b.clientHeight - a.clientWidth * a.clientHeight)[0];
+        const r = c.getBoundingClientRect(), tan = Math.tan((__bh.settings.fov * D) / 2), aspect = c.width / c.height;
+        return { x: r.left + (0.5 + x / z / (tan * aspect) / 2) * r.width, y: r.top + (0.5 - y / z / tan / 2) * r.height };
+      }`;
+    /** an object's anchor on the screen [CSS px] (its feature's id) */
+    const anchorOnScreen = async (id: string) => {
+      await app.js(`(() => { ${PROJ}; return 1; })()`);
+      const p = (await models()).placed.find((q) => q.id === id);
+      return p ? app.js<{ x: number; y: number } | null>(`window.__gisToScreen(${p.lat}, ${p.lon}, ${p.h + 1})`) : null;
+    };
+    /** the pixels changed between two shots (any channel by more than 24), within `r` CSS px of a point when given */
+    const changed = async (a: string, b: string, at?: { x: number; y: number } | null, r = 160) => {
       const A = readPng(new Uint8Array(await Bun.file(a).arrayBuffer())),
         B = readPng(new Uint8Array(await Bun.file(b).arrayBuffer()));
+      const s = A.width / (await app.js<number>("innerWidth"));
       let n = 0;
-      for (let i = 0; i < A.data.length; i += A.channels)
+      for (let i = 0; i < A.data.length; i += A.channels) {
+        if (at) {
+          const px = (i / A.channels) % A.width,
+            py = Math.floor(i / A.channels / A.width);
+          if (Math.abs(px / s - at.x) > r || Math.abs(py / s - at.y) > r) continue;
+        }
         if (
           Math.abs(A.data[i]! - B.data[i]!) > 24 ||
           Math.abs(A.data[i + 1]! - B.data[i + 1]!) > 24 ||
           Math.abs(A.data[i + 2]! - B.data[i + 2]!) > 24
         )
           n++;
-      return n;
+      }
+      return n / (s * s);
     };
     let hostedId = "";
     try {
@@ -157,9 +187,11 @@ test.skipIf(!E2E)(
       check(hk.state === "ready", `the hosted KML read (${hk.state}${hk.error ? `: ${hk.error}` : ""})`);
       check(hk.access === "direct", `raw.githubusercontent.com read straight (CORS) (${hk.access})`);
       const mid = { lat: AT.lat, lon: lonOf(30) };
-      check((await look(mid, 70, 200, 25, 2)) === null, "look() at the four models from the south-south-west");
+      // (from the south, 90 m off, 35 m up — run 20261206-004638 from the south-south-west, 25 m up: behind a mound, the fox alone
+      // seen; run -005439 from the south-south-east, 40 m up: none seen, the slope between)
+      check((await look(mid, 90, 180, 35, 2)) === null, "look() at the four models from the south");
       await settle("the Plan de l'Aiguille's ground");
-      check((await look(mid, 70, 200, 25, 2)) === null, "look() again on the ground loaded");
+      check((await look(mid, 90, 180, 35, 2)) === null, "look() again on the ground loaded");
       const dh = await drawnNear(mid, 4, 60);
       console.log(`  models: ${JSON.stringify({ ...dh.m, placed: dh.m?.placed.length })}`);
       check(dh.near >= 4, `the four Khronos models read from GitHub and drawn (${dh.near})`);
@@ -197,35 +229,59 @@ test.skipIf(!E2E)(
         !!box && box.from === "attributes" && box.settings.mode === "once" && box.settings.trigger === "near" && box.settings.near === 60,
         `BoxAnimated's settings from its ExtendedData: once, near 60 m (${JSON.stringify(box?.settings)}, ${box?.from})`,
       );
-      // the wheels between two times: pixels changed; drawn at rest (the witness): none
-      const set = (r: Row | undefined, t: number) =>
-        r ? app.js(`__bh.gis.animate(${JSON.stringify(r.id)}, { playing: false, t: ${t} })`) : Promise.resolve();
-      for (const r of rows) await set(r, 0);
-      await still(`${OUT}/05-t0.png`);
-      await set(truck, 0.4);
-      await still(`${OUT}/05-roues-t0.4.png`);
-      const nMoved = await changed(`${OUT}/05-t0.png`, `${OUT}/05-roues-t0.4.png`);
-      await app.js(`(__bh.renderer.ship.debugSkip.add("gis-anim"), true)`);
-      await set(truck, 0);
-      await still(`${OUT}/05-temoin-t0.png`);
-      await set(truck, 0.4);
-      await still(`${OUT}/05-temoin-t0.4.png`);
-      await app.js(`(__bh.renderer.ship.debugSkip.delete("gis-anim"), true)`);
-      const nWitness = await changed(`${OUT}/05-temoin-t0.png`, `${OUT}/05-temoin-t0.4.png`);
-      console.log(`  the wheels: ${nMoved} px changed between t 0 and 0.4 s; drawn at rest: ${nWitness}`);
-      check(nMoved > 40 && nMoved > 5 * nWitness, `the truck's wheels turned (${nMoved} px changed; at rest ${nWitness})`);
-      // BoxAnimated: still from 70 m, played once within 60 m
+      // BoxAnimated: still from 90 m (over 60 m)
       if (box) await app.js(`__bh.gis.animate(${JSON.stringify(box.id)}, { playing: true, t: 0 })`);
       await app.js("(__bh.freeze(false), true)");
       await Bun.sleep(1500);
       const b1 = (await app.js<Row[]>(`__bh.gis.animations(${JSON.stringify(box?.id ?? "")})`))[0];
-      check(!!b1 && b1.settings.t === 0, `BoxAnimated still from 70 m (t ${b1?.settings.t})`);
-      await look({ lat: AT.lat, lon: lonOf(20) }, 30, 200, 12, 2);
+      check(!!b1 && b1.settings.t === 0, `BoxAnimated still from 90 m (t ${b1?.settings.t})`);
+      // AnimatedCube (a .gltf read with its .bin from GitHub) between two times, seen from 14 m: its pixels changed; drawn at rest
+      // (the witness): none. (Not the truck's wheels: dark and round, seen from above they hardly change a pixel — run
+      // 20261206-004937, 298 px changed against 267 at rest —; they are shot from the side below, for the eye.)
+      const set = (r: Row | undefined, t: number) =>
+        r ? app.js(`__bh.gis.animate(${JSON.stringify(r.id)}, { playing: false, t: ${t} })`) : Promise.resolve();
+      const placeOfRow = async (r: Row | undefined) => (r ? ((await models()).placed.find((p) => p.id === r.id) ?? null) : null);
+      const cp = await placeOfRow(cube);
+      if (cp) check((await look(cp, 14, 150, 6, 2)) === null, "look() at AnimatedCube from 14 m");
+      await Bun.sleep(1500);
+      for (const r of rows) if (r !== box) await set(r, 0);
+      // (an eighth of its clip: a 45° turn — a quarter, 90°, gives back the same square, run 20261206-005216; the grass's wind
+      // stopped: it moved the witness's pixels, 1 130 changed at rest)
+      const tq = (cube?.clips[0]?.duration ?? 2) / 8;
+      await app.js("(__bh.settings.earthGrassWind = 0, __bh.touch(), true)");
+      await still(`${OUT}/05-cube-t0.png`);
+      const cAt = cube ? await anchorOnScreen(cube.id) : null;
+      console.log(`  the cube on the screen: ${JSON.stringify(cAt)}`);
+      check(!!cAt, "the cube's anchor on the screen");
+      await set(cube, tq);
+      await still(`${OUT}/05-cube-t${tq.toFixed(2)}.png`);
+      const nMoved = await changed(`${OUT}/05-cube-t0.png`, `${OUT}/05-cube-t${tq.toFixed(2)}.png`, cAt, 200);
+      await app.js(`(__bh.renderer.ship.debugSkip.add("gis-anim"), true)`);
+      await set(cube, 0);
+      await still(`${OUT}/05-cube-temoin-t0.png`);
+      await set(cube, tq);
+      await still(`${OUT}/05-cube-temoin-t${tq.toFixed(2)}.png`);
+      await app.js(`(__bh.renderer.ship.debugSkip.delete("gis-anim"), true)`);
+      const nWitness = await changed(`${OUT}/05-cube-temoin-t0.png`, `${OUT}/05-cube-temoin-t${tq.toFixed(2)}.png`, cAt, 200);
+      console.log(`  the cube: ${nMoved} px changed between t 0 and ${tq.toFixed(2)} s; drawn at rest: ${nWitness}`);
+      await app.js("(__bh.settings.earthGrassWind = 1, __bh.touch(), true)");
+      check(nMoved > 500 && nMoved > 5 * nWitness, `AnimatedCube turned (${nMoved} px changed; at rest ${nWitness})`);
+      // the truck's wheels from the side, for the eye (observed)
+      const tp = await placeOfRow(truck);
+      if (tp) await look(tp, 9, 180, 1.5, 1);
+      await Bun.sleep(1500);
+      for (const t of [0, 0.3]) {
+        await set(truck, t);
+        await still(`${OUT}/05-roues-t${t}.png`);
+      }
+      // BoxAnimated played once within 60 m
+      await app.js("(__bh.freeze(false), true)");
+      await look({ lat: AT.lat, lon: lonOf(20) }, 30, 150, 12, 2);
       await Bun.sleep(2500);
       const b2 = (await app.js<Row[]>(`__bh.gis.animations(${JSON.stringify(box?.id ?? "")})`))[0];
       check(!!b2 && b2.settings.t > 0.5, `BoxAnimated played within 60 m (t ${b2?.settings.t.toFixed(2)})`);
       await app.shot(`${OUT}/05-box-de-pres.png`);
-      await app.stepDone(`roues ${nMoved} px (témoin ${nWitness}), boîte t ${b2?.settings.t.toFixed(1)}`, nMoved > 40);
+      await app.stepDone(`cube ${nMoved} px (témoin ${nWitness}), boîte t ${b2?.settings.t.toFixed(1)}`, nMoved > 500);
 
       // ---------------------------------------------------------------- 6
       await app.step("6 · un modèle par URL");
@@ -252,6 +308,8 @@ test.skipIf(!E2E)(
       await app.js("__bh.gis.open()");
       await look({ lat: AT.lat - 0.0005, lon: lonOf(30) }, 60, 180, 20, 0);
       await settle("the ground after the reload");
+      // (put again on the ground loaded)
+      await look({ lat: AT.lat - 0.0005, lon: lonOf(30) }, 60, 180, 20, 0);
       let pr = null as Awaited<ReturnType<typeof placeOf>> | null;
       for (let k = 0; k < 40 && !pr; k++) {
         pr = await placeOf(tu.id);

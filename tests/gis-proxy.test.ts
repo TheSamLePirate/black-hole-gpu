@@ -70,6 +70,24 @@ describe("the proxy", () => {
       405,
     );
   });
+  test("a page of the proxy's own server (no Origin, Sec-Fetch-Site same-origin): served; another site's, or no word: refused", async () => {
+    const p = make((async () => new Response("abcd", { headers: { "content-type": "image/png" } })) as Fetcher);
+    const own = (site: string | null, host = ORIGIN) =>
+      new Request(`${host}/gis-proxy?url=${encodeURIComponent("https://wms.example/a.png")}`, {
+        headers: site ? { "sec-fetch-site": site } : {},
+      });
+    expect((await p.handle(own("same-origin"), "a")).status).toBe(200);
+    expect((await p.handle(own("cross-site"), "a")).status).toBe(403);
+    expect((await p.handle(own(null), "a")).status).toBe(403);
+    // (same-origin on a server whose own origin is not the game's)
+    expect((await p.handle(own("same-origin", "https://other.example"), "a")).status).toBe(403);
+  });
+  test("a type that is no media type (« None »): read as bytes, handed back as octet-stream", async () => {
+    const p = make((async () => new Response("PK\u0003\u0004", { headers: { "content-type": "None" } })) as Fetcher);
+    const r = await p.handle(ask("https://developers.example/a.kmz"), "a");
+    expect(r.status).toBe(200);
+    expect(r.headers.get("content-type")).toBe("application/octet-stream");
+  });
   test("a redirect to a private address is checked again and refused", async () => {
     const p = make(
       (async (u: string) =>

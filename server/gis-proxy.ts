@@ -130,7 +130,10 @@ export function createGisProxy(o: {
     if (req.method === "OPTIONS")
       return new Response(null, { status: 204, headers: { ...cors(origin), "access-control-allow-methods": "GET", "access-control-max-age": "86400" } });
     if (req.method !== "GET") return fail(405, "GET only", origin);
-    if (!origin || !o.allowedOrigin(origin)) return fail(403, "the game's pages only", origin);
+    // (a page asking its own server's proxy — the dev server on localhost — sends no Origin with a GET: the browser's
+    // Sec-Fetch-Site says it is the same origin, that origin the request's own; e2e gis-hosted run 20261206-003149 refused before)
+    const from = origin ?? (req.headers.get("sec-fetch-site") === "same-origin" ? new URL(req.url).origin : null);
+    if (!from || !o.allowedOrigin(from)) return fail(403, "the game's pages only", origin);
     const raw = new URL(req.url).searchParams.get("url");
     if (!raw) return fail(400, "url missing", origin);
     // the pace: a bucket per player
@@ -164,7 +167,11 @@ export function createGisProxy(o: {
         break;
       }
       if (!res) return fail(508, "too many redirects", origin);
-      const type = (res.headers.get("content-type") ?? "application/octet-stream").split(";")[0]!.trim();
+      // (a type that is no media type — developers.google.com sends its KMZ as « None », e2e gis-hosted run 20261206-004638 —:
+      // as if none were given, bytes)
+      const given = (res.headers.get("content-type") ?? "").split(";")[0]!.trim();
+      const valid = /^[\w.+-]+\/[\w.+-]+$/.test(given);
+      const type = valid ? given : "application/octet-stream";
       if (!KINDS.test(type)) return fail(415, `not a GIS answer (${type})`, origin);
       const len = Number(res.headers.get("content-length") ?? 0);
       if (len > GIS_PROXY.maxBytes) return fail(413, "too large", origin);
@@ -191,7 +198,11 @@ export function createGisProxy(o: {
       }
       const headers: Record<string, string> = {
         ...cors(origin),
-        "content-type": /^text\/(html|javascript)/i.test(type) ? "text/plain; charset=utf-8" : (res.headers.get("content-type") ?? type),
+        "content-type": /^text\/(html|javascript)/i.test(type)
+          ? "text/plain; charset=utf-8"
+          : valid
+            ? (res.headers.get("content-type") ?? type)
+            : type,
         "cache-control": res.ok ? (res.headers.get("cache-control") ?? "public, max-age=3600") : "no-store",
         "x-gis-final-url": url === raw ? "" : new URL(url).origin,
       };
