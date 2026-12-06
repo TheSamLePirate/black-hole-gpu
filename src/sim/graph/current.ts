@@ -311,7 +311,7 @@ export const CURRENT_SIM_GRAPH: SimGraph = {
       ],
       crafts: ["f35b", "f35c", "a320"],
       mustClearOnRelease: true,
-      clearedOnRelease: false,
+      clearedOnRelease: true,
       mustResetOnVesselSwitch: false,
       resetOnVesselSwitch: true,
       craftGuarded: true,
@@ -368,54 +368,8 @@ export const CURRENT_SIM_GRAPH: SimGraph = {
     },
   ],
 
-  // Concrete grounded defects from the 4-domain audit (Lots S1 + S2 + S3 resolved!)
+  // Concrete grounded defects from the 4-domain audit (Lots S1..S4 resolved!)
   defects: [
-    // ── S4: Cross-Cutting Systems ───────────────────────────────────────────
-    {
-      id: "s4:eject-possess-warauto-bugs",
-      invariant: "SYS-7:COMBAT-EJECT-POSSESS-SAFETY",
-      domain: "crosscutting",
-      severity: "error",
-      file: "src/controller/airfleet.ts",
-      anchor: "this.ejectEnd();",
-      detail:
-        "eject() leaves warAuto/aar/deckRun/trapRun/form/icpt active; possess() calls ejectEnd() before validating onPossess(); ejectArm() uses performance.now(); warAuto leaves AP/landing sticky.",
-      counterexample: "Ejected -> possess(failed) -> ejection puppet destroyed",
-    },
-    {
-      id: "s4:character-prepare-normal-pointer-room",
-      invariant: "SYS-8:CHARACTER-EVA-SAFETY",
-      domain: "crosscutting",
-      severity: "warn",
-      file: "src/controller/character.ts",
-      anchor: "this.groundPatch.clear();",
-      detail:
-        "PlanetCharacter prepare() clears groundPatch before checking failure, up(q) uses WGS84 only on Earth, pointercancel unhandled, disembark unpauses in rooms.",
-      counterexample: "Walking -> startAt(ocean) fails -> active walker's groundPatch wiped",
-    },
-    {
-      id: "s4:session-paused-non-atomic-and-room",
-      invariant: "SYS-9:SESSION-AND-ROOM-CLOCK",
-      domain: "crosscutting",
-      severity: "error",
-      file: "src/game/session.ts",
-      anchor: "paused = false;",
-      detail:
-        "session.paused is a non-atomic boolean overwritten by 7 sites; Pause/Title freeze multiplayer rooms; advanceFrameClock/FlightTape diverge from session.runs; FilmClock.stop() unconditionally unfreezes.",
-      counterexample: "InRoom -> Escape (Pause) -> session.paused=true freezes local sim & desyncs room",
-    },
-    {
-      id: "s4:obc-adapter-and-speech-catch",
-      invariant: "SYS-10:OBC-AND-AUDIO-INTEGRITY",
-      domain: "crosscutting",
-      severity: "error",
-      file: "src/obc/sim-adapter.ts",
-      anchor: "pilotInput unavailable",
-      detail:
-        "OBC sim-adapter reads non-existent camera.gear/flaps, silently returns ok:true on gear/flaps no-ops, misses !session.runs on frozen; Speech queue lacks .catch() on voice promise.",
-      counterexample: "OBC cmd gear:1 -> returns {ok:true}, gear unchanged",
-    },
-
     // ── S5: 100% TARS Parity ────────────────────────────────────────────────
     {
       id: "s5:tars-missing-a320-and-space-tools",

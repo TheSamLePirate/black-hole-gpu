@@ -10,6 +10,7 @@
 import { EJECT, type EjectMeshId, type Ejection, type EjectPhase, ejectStep, startEject } from "../game/eject";
 import { fallStep, startFall, type WreckFall } from "../game/wreckfall";
 import { airAt } from "../aero";
+import { frameNow } from "../frameclock";
 import { fleet } from "../fleet";
 import { t, tr } from "../i18n";
 import { cartToGeodetic, geodeticNormal, WGS84_A, WGS84_F } from "../system/ellipsoid";
@@ -58,7 +59,7 @@ declare module "../controls" {
 
 /** The handle pulled once (the wheel, ⇧⌫): armed for 2 s — a second pull fires it. Said; whether it fired. */
 function ejectArm(this: CameraController): string | null {
-  const now = performance.now();
+  const now = frameNow();
   if (this.ejectArmed && now - this.ejectArmed < 2000) {
     this.ejectArmed = 0;
     return this.eject();
@@ -86,7 +87,8 @@ function eject(this: CameraController): string | null {
     onPilot: false,
     offered: false,
   };
-  // (its controls cut: nothing flies it now)
+  // (its controls cut: nothing flies it now — Lot S4 clears warAuto/aar/deckRun/trapRun/form/icpt too)
+  this.clearAircraftModes();
   if (this.pilot.auto !== "none") this.pilot.setAuto(this.pilot.auto);
   this.pilot.auto = "none";
   this.pilot.throttle = this.pilot.engineNow = 0;

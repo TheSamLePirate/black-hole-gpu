@@ -242,7 +242,7 @@ export class Speech {
     // (TARS's own voice, played by the game's audio)
     const own = this.host.robot?.(l) ?? null;
     if (own) {
-      void own.then(finish);
+      void own.then(finish, finish);
       this.timer = setTimeout(finish, 2 * readingMs(l.text) + 4000);
       return;
     }

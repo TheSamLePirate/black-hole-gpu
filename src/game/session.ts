@@ -22,12 +22,28 @@ export interface SessionDeps {
 export class Session {
   /** an automation steps the flight itself (__bh.freeze) */
   frozen = false;
-  /** a menu holds the game (the pause, the title, the missions) — not in a room */
-  paused = false;
+  /** refcounted pause holders (Lot S4: overlapping menus never unpause behind another open menu) */
+  private pauseHolders = new Set<string>();
+  private legacyPaused = false;
   /** from a GPU device's loss to the new renderer's first image */
   gpuHeld = false;
 
   constructor(private d: SessionDeps) {}
+
+  /** a menu holds the game (the pause, the title, the missions) — not in a room */
+  get paused(): boolean {
+    return this.legacyPaused || this.pauseHolders.size > 0;
+  }
+  set paused(on: boolean) {
+    this.legacyPaused = on;
+    if (!on) this.pauseHolders.clear();
+  }
+
+  /** Named refcounted pause holder (preferred over direct `paused = ...`). */
+  holdPause(id: string, on: boolean) {
+    if (on) this.pauseHolders.add(id);
+    else this.pauseHolders.delete(id);
+  }
 
   /** what holds the flight's step this frame — the first of them —, null when it runs */
   holder(): Holder | null {

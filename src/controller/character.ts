@@ -189,12 +189,10 @@ export class PlanetCharacter {
     } catch {
       return t("Unknown body, or no solid surface.");
     }
-    const prev = { body: this.body, ours: this.ours, q: this.q };
+    const prev = { body: this.body, ours: this.ours, q: this.q, lastTime: this.lastTime };
     this.body = body;
     this.ours = ours;
     this.q = q;
-    this.groundPatch.clear();
-    this.shipCache = { at: -1, frame: null, hull: null };
     // (set between frames — a placing, a load, TARS —: the scene's clock, the instant the vessel was put at; the
     // controller's own was the last frame's, months off after a date jumped)
     this.lastTime = this.c.viewTime();
@@ -212,6 +210,8 @@ export class PlanetCharacter {
       Object.assign(this, prev);
       return t("The exit is blocked.");
     }
+    this.groundPatch.clear();
+    this.shipCache = { at: -1, frame: null, hull: null };
     this.q = foot;
     if (ours && body === "earth") this.groundPatch.build(foot, this.up(), (p) => this.rawHeight(p), this.terrainRevision());
     this.forward = tangent(this.up(), forward);

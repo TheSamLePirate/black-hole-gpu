@@ -8,22 +8,8 @@ import { diffSimBaseline, verifySimGraph } from "../src/sim/graph/verify";
 // - Adding a NEW violation fails tests immediately.
 // - Fixing a violation in S1..S5 requires removing its ID here, driving the count down to 0.
 const SIM_BASELINE_VIOLATION_IDS = [
-  // SYS-2: Release completeness (S1 + S2 resolved aircraft, spacecraft, camera release)
-  "sys2:release-missed:cc-combat-war-eject",
-  // SYS-3: Vessel isolation — RESOLVED TO 0 BY LOTS S1 + S2!
-  // SYS-4: Docking & physics safety — RESOLVED TO 0 BY LOT S2!
-  // SYS-5: Spectator view authority — RESOLVED TO 0 BY LOT S3!
-  // SYS-6: Airport & ISS lifecycle — RESOLVED TO 0 BY LOT S3!
-  // SYS-7: Combat, eject, possess safety
-  "s4:eject-possess-warauto-bugs",
-  // SYS-8: Character / EVA safety
-  "s4:character-prepare-normal-pointer-room",
-  // SYS-9: Session & room clock
-  "s4:session-paused-non-atomic-and-room",
-  // SYS-10: OBC & audio integrity
-  "s4:obc-adapter-and-speech-catch",
-  // SYS-11: Wheel & hub parity — RESOLVED TO 0 BY LOTS S1 + S2!
-  // SYS-12: TARS 100% coverage
+  // SYS-2..SYS-11 — ALL RESOLVED TO 0 BY LOTS S1..S4!
+  // SYS-12: TARS 100% coverage (Lot S5)
   "sys12:tars-missing:ac-a320-easy-to",
   "sys12:tars-missing:ac-a320-ground",
   "sys12:tars-missing:sc-recover-rcs",

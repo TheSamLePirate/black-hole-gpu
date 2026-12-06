@@ -48,6 +48,7 @@ function warAutoSet(this: CameraController, on?: boolean, o: { spectate?: boolea
   const want = on ?? !this.warAuto?.on;
   if (!want) {
     this.warAuto = null;
+    this.apSet({ ap: false, athr: false });
     return t("War autopilot off");
   }
   if (fleet.active !== "f35") return t("War autopilot: the F-35's");

@@ -151,8 +151,8 @@ export function createSimObcAdapter(d: SimObcDeps): ObcHostAdapter {
           throttle: fin(pilot.throttle, 0),
           fuel_frac: fuelFrac,
           fuel_kg: fuelKg,
-          gear: fin((camera as unknown as { gear?: number }).gear, 0),
-          flaps: fin((camera as unknown as { flaps?: number }).flaps, 0),
+          gear: fin(camera.gearExt, 0),
+          flaps: fin(camera.airFlight?.cfg.flaps, 0),
           sas: Boolean(pilot.sas),
           autopilot: String(pilot.auto ?? "none"),
           hold: String(pilot.hold ?? "none"),
@@ -202,15 +202,14 @@ export function createSimObcAdapter(d: SimObcDeps): ObcHostAdapter {
           camera.pilot.sas = cmd.on;
           return { ok: true, msg: `sas=${cmd.on}` };
         case "gear": {
-          const c = camera as unknown as { setGear?: (down: boolean) => void; toggleGear?: () => void };
-          if (c.setGear) c.setGear(cmd.down);
-          else c.toggleGear?.();
+          camera.gearInit = true;
+          camera.gearDown = cmd.down;
           return { ok: true, msg: `gear=${cmd.down ? "down" : "up"}` };
         }
         case "flaps": {
-          const c = camera as unknown as { setFlaps?: (v: number) => void };
-          if (c.setFlaps) c.setFlaps(cmd.value);
-          return { ok: true, msg: `flaps=${cmd.value.toFixed(2)}` };
+          const v = Math.max(0, Math.min(1, cmd.value));
+          camera.airFlight.cfg.flaps = v;
+          return { ok: true, msg: `flaps=${v.toFixed(2)}` };
         }
         case "say":
           voice.say({ text: cmd.text, speaker: "tars", priority: 2 });

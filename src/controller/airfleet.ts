@@ -241,10 +241,10 @@ function possess(this: CameraController, k: number): string | null {
   };
   // (the damage goes with each craft — W4 —: the pilot's to the craft he leaves, the member's to him)
   const mine = ejected ? null : (this.craftDamage ?? null);
-  // (the ejection over first: the camera back aboard, the wreck's placing let go — controller/eject.ts)
-  if (ejected) this.ejectEnd();
+  // (confirm onPossess succeeds BEFORE destroying ejection state — Lot S4)
   const why = this.onPossess(to);
   if (why) return why;
+  if (ejected) this.ejectEnd();
   // (TEXACO taken over — W8 —: the pilot the tanker's captain once the swap is made)
   const tanker = !!w.texaco;
   this.craftDamage = w.dmg ?? null;
