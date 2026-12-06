@@ -15,16 +15,88 @@ import { verifyActionsGraph } from "../../src/actions/graph/verify";
 export interface PillarGuide {
   id: string;
   title: string;
+  shortTitle: string;
   whatItProves: string;
   howItWorks: string;
+  metrics: string;
   properties: string[];
   invariants: { id: string; desc: string }[];
+  mermaid: string;
 }
+
+const UI_TARGET_MERMAID = `flowchart LR
+  Title["Écran Titre"] -->|Lancer| Game["Jeu (6 modes : plane, space, foot, free, airport, studio)"]
+  Game -->|Bouton / Raccourci| Win["Fenêtre WindowManager (z:200..299)"]
+  Game -->|Modal / Palette| Modal["Modale (z:400)"]
+  Game -->|Escape niveau 1| Close["Ferme outil / saisie / fenêtre"]
+  Close --> Game
+  Game -->|Escape niveau 2| Pause["Menu Pause (z:600, 5 tiroirs)"]
+  Pause -->|Escape / Reprendre| Game
+  Pause -->|Titre| Title
+  Game -.->|Invariant P3| Topbar["Topbar Invariante : Heure + Caméra"]`;
+
+const SIM_MERMAID = `flowchart TD
+  subgraph AC["Avions (F-35B/C & A320)"]
+    F35["F-35B/C (modes, STOVL, porte-avions, ILS)"]
+    A320["A320-214 (FMGC, Easy T/O, Sol/Pushback)"]
+  end
+  subgraph SC["Vaisseaux (Ranger / Lander / Endurance)"]
+    Holds["Holds & Autopilotes (SAS, Orbit, Land, Dock)"]
+    Ring["Amarrage & Centrifugeuse Endurance"]
+  end
+  subgraph CAM["Caméras & Modes"]
+    Mount["Mounts & Spectateur (autorité unique)"]
+    Spec["Aéroport / ISS Live / Photo / Télescope / Replay"]
+  end
+  subgraph CC["Transverses"]
+    Sess["Session (pause refcountée + horloge salon)"]
+    TARS["TARS 100% & OBC & Audio"]
+  end
+  BS["⛔ Backspace / releaseControls()"] -->|Coupe 100%| AC
+  BS -->|Coupe 100%| SC
+  BS -->|Coupe 100%| CAM
+  TARS -->|Contrats uniques| AC
+  TARS -->|Contrats uniques| SC
+  TARS -->|Contrats uniques| CAM`;
+
+const WAR_MERMAID = `flowchart LR
+  Peace["Paix / Patrouille"] --> Combat["Théâtre & Dogfight / BFM"]
+  Combat --> WarAuto["Pilote Auto Guerre"]
+  Peace --> Form["Vol en Formation & Flotte"]
+  Peace --> Icpt["Interception / Escorte / Détournement A320"]
+  Peace --> AAR["Ravitaillement en vol (AAR / Tanker)"]
+  Form -.->|Exclusion mutuelle W-P1| AAR
+  Icpt -.->|Exclusion mutuelle W-P1| AAR
+  Form -.->|Exclusion mutuelle W-P1| Icpt
+  Combat --> Eject["Dégâts -> Éjection -> Parachute"]
+  Eject -->|Incarnation| Possess["Possession autre appareil (modes remis à 0)"]
+  BS["⛔ Backspace"] -->|Coupe 100%| Peace`;
+
+const ACTIVITIES_MERMAID = `flowchart LR
+  Free["Vol Libre"] <-->|Exclusivité A-P1| AirM["Missions Air & Éditeur"]
+  Free <-->|Exclusivité A-P1| SpaceM["Missions Espace"]
+  Free <-->|Exclusivité A-P1| School["École & Leçons (Instructeur)"]
+  Free <-->|Exclusivité A-P1| Chal["Défis Air / Espace"]
+  Free <-->|Exclusivité A-P1| Aero["Voltige (Demo / Judge)"]
+  Free <-->|Exclusivité A-P1| Exc["Vols d'Exception"]
+  BS["⛔ Backspace / Abandon"] -->|aeroStop + reset propre| Free`;
+
+const NET_MERMAID = `flowchart LR
+  Off["Hors ligne (Pause locale OK)"] -->|Créer / Rejoindre| Room["Salon Multijoueur (horloge jamais figée N-P1)"]
+  Room --> Follow["Formation sur pair"]
+  Room --> Dock["Amarrage réseau (netDocked)"]
+  Room --> Match["Match / Théâtre / Missions Coop"]
+  Room --> Crew["Tablettes Crew CK1 (postes + lever-guard + WebRTC PTT)"]
+  Room -->|Quitter / Déconnexion atomique N-P3| Clean["follow=null · netUndock · puppet=null"]
+  Clean --> Off`;
 
 export const PILLAR_GUIDES: PillarGuide[] = [
   {
     id: "ui-graph",
-    title: "1. Graphe UI, HUDs & Parcours (77 surfaces)",
+    title: "1. Graphe UI, HUDs & Parcours",
+    shortTitle: "UI & HUDs",
+    metrics: "78 surfaces · 11 invariants",
+    mermaid: "",
     whatItProves: "Chaque écran, fenêtre, modale, barre, roue et HUD est ancré dans le code réel, sans collision ni impasse.",
     howItWorks: "Vérification statique bidirectionnelle (Code ↔ Graphe) + 11 invariants structurels + E2E Chrome live (ui-graph-census).",
     properties: [
@@ -47,7 +119,10 @@ export const PILLAR_GUIDES: PillarGuide[] = [
   },
   {
     id: "ui-target",
-    title: "2. Model-Checker UI Exhaustif (3 738 états)",
+    title: "2. Model-Checker UI Exhaustif",
+    shortTitle: "Model-Check UI",
+    metrics: "3 738 états · 8 160 transitions",
+    mermaid: UI_TARGET_MERMAID,
     whatItProves: "Aucune séquence d'ouvertures/fermetures/changements de mode ne peut bloquer le joueur ou casser la pile Escape.",
     howItWorks: "Exploration BFS exhaustive de l'espace (mode × écrans × fenêtres × saisie × outil) sur 8 160 transitions.",
     properties: [
@@ -61,7 +136,10 @@ export const PILLAR_GUIDES: PillarGuide[] = [
   },
   {
     id: "sim-graph",
-    title: "3. Graphe Simulation, Appareils & Systèmes (19 automates · 672 états)",
+    title: "3. Graphe Simulation, Appareils & Systèmes",
+    shortTitle: "Simulation",
+    metrics: "19 automates · 672 états · 12 invariants",
+    mermaid: SIM_MERMAID,
     whatItProves:
       "F-35B/C, A320, Ranger, Lander, Endurance, Caméras, Combat, EVA, Salon multijoueur, OBC et TARS sont cohérents et réversibles.",
     howItWorks: "19 automates couplés ancrés dans le code + 12 invariants SYS-1..12 + model-checker BFS (672 états / 9 968 transitions).",
@@ -90,7 +168,10 @@ export const PILLAR_GUIDES: PillarGuide[] = [
   },
   {
     id: "settings-graph",
-    title: "4. Graphe des 401 Réglages (Settings ↔ Paramètres ↔ Labo)",
+    title: "4. Graphe des 402 Réglages",
+    shortTitle: "402 Réglages",
+    metrics: "402 clés · 6 invariants · 0 orphelin",
+    mermaid: "",
     whatItProves:
       "Zéro réglage fantôme ou mort : chacune des 401 clés de src/settings.ts est exposée dans Paramètres, Labo, UI dédiée ou déclarée interne.",
     howItWorks:
@@ -112,7 +193,10 @@ export const PILLAR_GUIDES: PillarGuide[] = [
   },
   {
     id: "actions-graph",
-    title: "5. Graphe des 131 Actions & 114 Raccourcis",
+    title: "5. Graphe des 131 Actions & Raccourcis",
+    shortTitle: "131 Actions",
+    metrics: "131 actions · 114 touches · 5 invariants",
+    mermaid: "",
     whatItProves:
       "Aucune touche en conflit dans un même mode, libellés FR/EN complets, handlers ancrés et actions cohérentes avec le mode de jeu.",
     howItWorks: "Analyse de remappables() (131 actions), BINDINGS (114 raccourcis), contextes d'activation et outils TARS.",
@@ -131,7 +215,10 @@ export const PILLAR_GUIDES: PillarGuide[] = [
   },
   {
     id: "war-graph",
-    title: "6. Graphe Guerre, Formation, Interception, Détournement & AAR (WAR-1..6)",
+    title: "6. Guerre, Formation, Interception, Détournement & AAR",
+    shortTitle: "Guerre & AAR",
+    metrics: "5 automates · 17 états BFS · 6 invariants",
+    mermaid: WAR_MERMAID,
     whatItProves:
       "Combat/BFM, interception/détournement F-35 ↔ A320, formation, ordres de flotte, ravitaillement AAR et éjection/possession sans deadlock.",
     howItWorks: "5 automates tactiques ancrés dans le code réel + 6 invariants WAR-1..6 + model-checker BFS exhaustif (W-P1..W-P4).",
@@ -152,7 +239,10 @@ export const PILLAR_GUIDES: PillarGuide[] = [
   },
   {
     id: "activities-graph",
-    title: "7. Graphe Activités : Missions, École, Défis, Voltige & Vols d'exception (ACTV-1..5)",
+    title: "7. Missions, École, Défis, Voltige & Vols d'exception",
+    shortTitle: "Activités",
+    metrics: "5 automates · 16 états BFS · 5 invariants",
+    mermaid: ACTIVITIES_MERMAID,
     whatItProves:
       "Missions air/espace, leçons, défis, figures de voltige (demo/judge) et vols d'exception s'enchaînent sans superposition ni état orphelin.",
     howItWorks: "5 automates d'activités ancrés + 5 invariants ACTV-1..5 + model-checker BFS exhaustif (A-P1..A-P4).",
@@ -172,7 +262,10 @@ export const PILLAR_GUIDES: PillarGuide[] = [
   },
   {
     id: "net-graph",
-    title: "8. Graphe Réseau, Multijoueur, Coop & Crew (NET-1..6)",
+    title: "8. Réseau, Multijoueur, Coop & Tablettes Crew",
+    shortTitle: "Réseau & Crew",
+    metrics: "3 automates · 18 états BFS · 6 invariants",
+    mermaid: NET_MERMAID,
     whatItProves:
       "Salons multijoueur, formation/combat/défis/amarrage réseau et tablettes Crew multi-postes sans gel d'horloge ni fuite à la déconnexion.",
     howItWorks: "3 automates réseau/coop/Crew ancrés + 6 invariants NET-1..6 + model-checker BFS exhaustif (N-P1..N-P4).",
@@ -242,17 +335,38 @@ export async function getProofsSnapshot(refresh = false): Promise<ProofsSnapshot
     .filter((s) => s.kind === "hud" || /hud|subtitle|hint|cockpit-tip/i.test(s.id))
     .map((s) => ({ id: s.id, kind: s.kind, file: s.file, zIndex: s.zIndex ?? 0 }));
 
+  const uiMermaid = toMermaid(CURRENT_UI_GRAPH);
+  const settingsMermaid = `flowchart LR
+  S["src/settings.ts (${settings.totalKeys} clés)"] --> P["Paramètres Joueur (${settings.counts["player-settings"] ?? 0})"]
+  S --> L["Labo Expert (${settings.counts.lab ?? 0})"]
+  S --> D["UI Dédiées ancrées (${settings.counts["dedicated-ui"] ?? 0})"]
+  S --> I["Interne justifiée (${settings.counts["internal-state"] ?? 0})"]
+  P --> TARS["TARS set_settings & QUALITY"]
+  L --> TARS`;
+  const actionsMermaid = `flowchart LR
+  K["src/input/keymap.ts (${actions.totalBindings} touches)"] --> R["remappables() (${actions.totalRemappables} actions FR/EN)"]
+  ${Object.entries(actions.byGroup)
+    .map(([g, n], i) => `R --> G${i}["${g} (${n})"]`)
+    .join("\n  ")}
+  R --> T["TARS KEYMAP / flight_action / interface"]`;
+
+  const guides = PILLAR_GUIDES.map((g) => ({
+    ...g,
+    mermaid:
+      g.id === "ui-graph" ? uiMermaid : g.id === "settings-graph" ? settingsMermaid : g.id === "actions-graph" ? actionsMermaid : g.mermaid,
+  }));
+
   const snap: ProofsSnapshot = {
     generatedAt: new Date().toISOString(),
     ok: suite.ok,
     totalMs: suite.totalMs,
     proofs: suite.results,
-    guides: PILLAR_GUIDES,
+    guides,
     uiSurfaces: {
       total: CURRENT_UI_GRAPH.surfaces.length,
       byKind,
       huds,
-      mermaid: toMermaid(CURRENT_UI_GRAPH),
+      mermaid: uiMermaid,
     },
     settings: {
       totalKeys: settings.totalKeys,
