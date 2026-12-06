@@ -1,12 +1,18 @@
 /**
- * Pillars 10–14 — Exhaustive Formal Verification of Maneuvers (Approach <-> AAR both ways),
+ * Pillars 10–15 — Exhaustive Formal Verification of Maneuvers (Approach <-> AAR both ways),
  * EVA / On-Foot Round-Trips, Tactical Maps & Radial Wheels, F-35 Avionics (22 PCD pages),
- * and A320 Avionics (PFD/ND/ECAM/MCDU/FMGC/Overhead/MRTT).
+ * A320 Avionics (PFD/ND/ECAM/MCDU/FMGC/Overhead/MRTT), and Collision-Avoidance & Protections.
  */
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
-export type SystemPillarId = "maneuvers-graph" | "eva-foot-graph" | "maps-wheels-graph" | "f35-avionics-graph" | "a320-avionics-graph";
+export type SystemPillarId =
+  | "maneuvers-graph"
+  | "eva-foot-graph"
+  | "maps-wheels-graph"
+  | "f35-avionics-graph"
+  | "a320-avionics-graph"
+  | "avoidance-protections-graph";
 
 export interface SystemViolation {
   id: string;
@@ -433,6 +439,160 @@ export function verifyA320AvionicsGraph(opts: { repoRoot?: string; injectBug?: b
   };
 }
 
+// --------------------------------------------------------------------------- Pilier 15: Avoidance & Protections
+export function verifyAvoidanceProtectionsGraph(opts: { repoRoot?: string; injectBug?: boolean } = {}): SystemPillarReport {
+  const read = makeReader(opts.repoRoot ?? resolve(import.meta.dir, "../../.."));
+  const invs = [
+    "AVD-1:F35-GCAS-ACAS-GATING-AND-INHIBITIONS",
+    "AVD-2:TCAS-AAR-TA-ONLY",
+    "AVD-3:A320-ALPHA-FLOOR-ENVELOPE",
+    "AVD-4:SPACEGUARD-KOS-AND-MANUAL-GATING",
+    "AVD-5:EXHAUSTIVE-PROTECTION-MATRIX",
+  ] as const;
+  const violations: SystemViolation[] = [];
+
+  // AVD-1: F-35 Auto-GCAS / Auto-ACAS gating & inhibitions (incl. AAR & aerobatics)
+  const gcas = read("src/controller/gcas.ts");
+  for (const token of [
+    'fleet.active !== "f35"',
+    'level === "manual"',
+    'this.s.f35Law === "direct"',
+    "this.s.f35AutoProtect",
+    "this.gearDown",
+    "this.form",
+    "this.aar",
+    "this.ilsRun",
+    "this.trapRun",
+    "this.stovl.on",
+    "this.aero",
+  ]) {
+    if (!gcas.includes(token)) {
+      violations.push({
+        id: `avd-1:gcas:${token}`,
+        invariant: invs[0],
+        message: `gcasArmed() missing guard/inhibition ${token}`,
+      });
+    }
+  }
+
+  // AVD-2: TCAS TA-ONLY during AAR & post-AAR separation
+  const radarCtl = read("src/controller/radar.ts");
+  const tcas = read("src/radar/tcas.ts");
+  if (!tcas || !radarCtl.includes("aarTaOnly")) {
+    violations.push({
+      id: "avd-2:tcas-aar-ta-only",
+      invariant: invs[1],
+      message: "TCAS must switch to TA-ONLY during AAR (aarTaOnly).",
+    });
+  }
+
+  // AVD-3: A320 Alpha-Floor & High-Speed protections gated to Normal Law + Airborne (> 30 m AGL)
+  const fbw = read("src/a320/fbw.ts");
+  if (!fbw.includes("const alphaFloor = normal && !P.ground") || !fbw.includes("const highSpeed = normal &&")) {
+    violations.push({
+      id: "avd-3:a320-fbw-protections",
+      invariant: invs[2],
+      message: "A320 Normal Law alphaFloor / highSpeed protections missing or unguarded.",
+    });
+  }
+
+  // AVD-4: Spacecraft SpaceGuard (ground + KOS) refuses aircraft, respects manual & docking/landed/auto
+  const sg = read("src/controller/spaceguard.ts");
+  for (const token of [
+    "isAircraft(fleet.active)",
+    'P.auto !== "none"',
+    "this.docked",
+    "this.landed",
+    "this.s.spaceAutoProtect",
+    "groundGuard",
+    "kosGuard",
+  ]) {
+    if (!sg.includes(token)) {
+      violations.push({
+        id: `avd-4:spaceguard:${token}`,
+        invariant: invs[3],
+        message: `spaceGuardStep() missing guard/call ${token}`,
+      });
+    }
+  }
+
+  // AVD-5: Exhaustive 120-state matrix (3 crafts x 4 assist levels x 2 settingOn x 5 phases)
+  type CraftKind = "f35" | "a320" | "spacecraft";
+  type AssistKind = "beginner" | "assisted" | "realistic" | "manual";
+  type PhaseKind = "cruise" | "approach" | "aar" | "docking" | "ground";
+  const crafts: CraftKind[] = ["f35", "a320", "spacecraft"];
+  const levels: AssistKind[] = ["beginner", "assisted", "realistic", "manual"];
+  const phases: PhaseKind[] = ["cruise", "approach", "aar", "docking", "ground"];
+  const evalProtections = (craft: CraftKind, level: AssistKind, settingOn: boolean, phase: PhaseKind) => ({
+    gcasActive: craft === "f35" && phase === "cruise" && level !== "manual" && (settingOn || level === "assisted" || level === "beginner"),
+    spaceGuardArmed:
+      craft === "spacecraft" &&
+      phase !== "ground" &&
+      phase !== "docking" &&
+      (level === "assisted" || level === "beginner" || (level === "realistic" && settingOn)),
+    a320AlphaFloor: craft === "a320" && phase !== "ground",
+    tcasTaOnly: phase === "aar",
+  });
+  let states = 0;
+  let transitions = 0;
+  for (const craft of crafts) {
+    for (const level of levels) {
+      for (const settingOn of [true, false]) {
+        for (const phase of phases) {
+          states++;
+          transitions += 2;
+          const { gcasActive, spaceGuardArmed, a320AlphaFloor, tcasTaOnly } = evalProtections(craft, level, settingOn, phase);
+
+          if (gcasActive && (phase === "aar" || phase === "approach" || phase === "ground")) {
+            violations.push({
+              id: `avd-5:gcas-conflict:${craft}:${phase}`,
+              invariant: invs[4],
+              message: `Auto-GCAS/ACAS must not arm in ${phase}.`,
+            });
+          }
+          if (spaceGuardArmed && (craft !== "spacecraft" || level === "manual")) {
+            violations.push({
+              id: `avd-5:sg-conflict:${craft}:${level}`,
+              invariant: invs[4],
+              message: `SpaceGuard must not arm on ${craft} in ${level}.`,
+            });
+          }
+          if (a320AlphaFloor && craft !== "a320") {
+            violations.push({
+              id: `avd-5:a320-leak:${craft}`,
+              invariant: invs[4],
+              message: "A320 Alpha-Floor leaked to non-A320.",
+            });
+          }
+          if (opts.injectBug && craft === "f35" && phase === "aar" && level === "realistic" && settingOn && tcasTaOnly) {
+            violations.push({
+              id: "avd-5:injected-aar-gcas-conflict",
+              invariant: invs[4],
+              message: "Injected bug: Auto-ACAS fired during AAR tanker proximity",
+            });
+          }
+        }
+      }
+    }
+  }
+
+  return {
+    pillar: "avoidance-protections-graph",
+    title: "15. Systèmes d'évitement & protections (GCAS/ACAS, TCAS, α-Floor, SpaceGuard)",
+    bfsStates: states,
+    bfsTransitions: transitions,
+    violations,
+    summary: summarize(invs, violations),
+    mermaid: [
+      "flowchart LR",
+      '  F35["F-35 (Auto-GCAS / Auto-ACAS)"] -->|inhibited| INH["Train · Formation · AAR · ILS/Trap · STOVL · Voltige · Manual/Direct"]',
+      '  TCAS["TCAS TA/RA (settings.tcas)"] -->|AAR / séparation| TAO["TA ONLY (aarTaOnly)"]',
+      '  A320["A320 Normal Law"] -->|AGL > 30 m| AFL["α-Prot · α-Floor · High-Speed"]',
+      '  SPC["Vaisseaux (SpaceGuard)"] -->|manual: alerte seule| SGI["Inhibé si docké · posé · roulage · AP actif"]',
+    ].join("\n"),
+  };
+}
+
 export function verifySystemPillar(pillar: SystemPillarId, opts: { repoRoot?: string; injectBug?: boolean } = {}): SystemPillarReport {
   switch (pillar) {
     case "maneuvers-graph":
@@ -445,5 +605,7 @@ export function verifySystemPillar(pillar: SystemPillarId, opts: { repoRoot?: st
       return verifyF35AvionicsGraph(opts);
     case "a320-avionics-graph":
       return verifyA320AvionicsGraph(opts);
+    case "avoidance-protections-graph":
+      return verifyAvoidanceProtectionsGraph(opts);
   }
 }

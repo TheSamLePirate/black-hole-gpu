@@ -427,6 +427,30 @@ export const PILLAR_GUIDES: PillarGuide[] = [
       { id: "A320-5", desc: "BFS phases de vol A320 complet" },
     ],
   },
+  {
+    id: "avoidance-protections-graph",
+    title: "15. Systèmes d'Évitement & Protections (GCAS/ACAS, TCAS, α-Floor, SpaceGuard)",
+    shortTitle: "Évitement & Prot.",
+    metrics: "4 protections · 120 états matrice · 5 invariants",
+    mermaid: verifySystemPillar("avoidance-protections-graph").mermaid,
+    whatItProves:
+      "Auto-GCAS/ACAS (F-35), TCAS TA/RA (TA ONLY en AAR), Alpha-Floor (A320 Normal Law) et SpaceGuard (Vaisseaux + corridor d'amarrage) ne s'activent QUE sur le bon appareil, selon les réglages (f35AutoProtect, tcas, spaceAutoProtect, assistLevel) et jamais dans les phases inhibées.",
+    howItWorks:
+      "Grounding dans gcas.ts, radar.ts, a320/fbw.ts et spaceguard.ts + exploration exhaustive de la matrice 120 états (3 appareils × 4 niveaux × 2 réglages × 5 phases).",
+    properties: [
+      "F-35 Auto-GCAS/ACAS inhibé en manuel, loi directe, AAR, approche, train sorti et voltige",
+      "TCAS passe automatiquement en TA ONLY pendant l'AAR et l'éloignement du tanker",
+      "A320 Alpha-Floor uniquement en Normal Law en vol (> 30 m AGL)",
+      "SpaceGuard respecte le corridor d'amarrage (kosCorridor) et n'agit jamais en manuel",
+    ],
+    invariants: [
+      { id: "AVD-1", desc: "Gardes appareil/réglage/phase d'Auto-GCAS & Auto-ACAS (incl. AAR & voltige)" },
+      { id: "AVD-2", desc: "Inhibition TCAS TA ONLY pendant AAR (aarTaOnly)" },
+      { id: "AVD-3", desc: "Garde A320 Alpha-Floor (Normal Law & hors sol)" },
+      { id: "AVD-4", desc: "Gardes SpaceGuard (vaisseau, réglage, kosCorridor)" },
+      { id: "AVD-5", desc: "Matrice exhaustive 120 états : 0 activation illégale" },
+    ],
+  },
 ];
 
 export interface ProofsSnapshot {

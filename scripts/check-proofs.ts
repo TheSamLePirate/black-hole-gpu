@@ -125,6 +125,13 @@ export const PROOF_SPECS: ProofSpec[] = [
     args: ["--pillar", "a320-avionics-graph", "--check"],
     required: true,
   },
+  {
+    id: "avoidance-protections-graph",
+    label: "Avoidance & Protections: GCAS/TCAS/aFloor/SpaceGuard (AVD-1..5)",
+    script: "scripts/system-pillar.ts",
+    args: ["--pillar", "avoidance-protections-graph", "--check"],
+    required: true,
+  },
 ];
 
 export interface ProofResult {
