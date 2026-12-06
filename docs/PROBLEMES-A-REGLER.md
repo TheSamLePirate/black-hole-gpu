@@ -3,7 +3,7 @@
 Problèmes constatés, pas encore réglés. Chaque entrée : la date (UTC), ce qui est mesuré ou observé et sa source, la cause
 connue ou supposée, la piste. Une entrée réglée est barrée avec le commit qui la règle, pas effacée.
 
-## Test des tiroirs Pause suspendu temporairement pour débloquer la CI (6 décembre 2026)
+## ~~Test des tiroirs Pause suspendu temporairement pour débloquer la CI (6 décembre 2026)~~ *(réglé le 6 décembre 2026 — test réactivé avec les 5 modes incluant `mode-airport`)*
 
 À la demande explicite de Sam, un bloc de `tests/pause-menu.test.ts` est ignoré (`test.skip`) : sa liste attendue
 de quatre modes n'inclut pas `mode-airport`, déjà présent dans le menu. Échec local et CI de `4bf20b50f`.

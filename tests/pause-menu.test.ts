@@ -5,10 +5,7 @@ import { CONFIRM_AFTER_MS, DRAWERS, OBJ_MARK, playedText, TIPS, tipOf, titleNeed
 // time played in words, and when going back to the title asks first — more than five minutes played since the
 // last save (or none), never in the first five minutes.
 
-// TEMPORARY (Sam, 2026-12-06): the four-mode expectation predates mode-airport and blocks CI.
-// Reactivate after reviewing the menu contract; do not remove the airport mode to satisfy this old assertion.
-// Reason, coverage gap and reactivation steps: docs/TEST-PAUSE-MENU-SUSPENDU-2026-12-06.md.
-test.skip("the drawers: their entries unique, in French and English; the diagnostic among the settings", () => {
+test("the drawers: their entries unique, in French and English; the diagnostic among the settings", () => {
   const ids = Object.values(DRAWERS).flatMap((d) => d.items.map((x) => x.id));
   expect(new Set(ids).size).toBe(ids.length);
   for (const d of Object.values(DRAWERS)) {
@@ -17,7 +14,7 @@ test.skip("the drawers: their entries unique, in French and English; the diagnos
     for (const x of d.items) expect(x.title.fr && x.title.en).toBeTruthy();
   }
   expect(DRAWERS.settings.items.map((x) => x.id)).toContain("graphics-diagnostic");
-  expect(DRAWERS.modes.items.map((x) => x.id)).toEqual(["mode-foot", "mode-plane", "mode-ship", "mode-free"]);
+  expect(DRAWERS.modes.items.map((x) => x.id)).toEqual(["mode-foot", "mode-plane", "mode-ship", "mode-airport", "mode-free"]);
   // (the first level: resume, save, load, five drawers' groups, the title — release and play together beside)
   expect(Object.keys(DRAWERS)).toHaveLength(5);
 });

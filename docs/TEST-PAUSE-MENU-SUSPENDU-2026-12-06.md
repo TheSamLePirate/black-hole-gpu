@@ -1,7 +1,6 @@
 # Test du menu Pause temporairement suspendu — 6 décembre 2026
 
-**État : contournement temporaire demandé explicitement par Sam le 6 décembre 2026. Le problème de contrat de test
-n'est pas corrigé. Réactiver ce test dès la reprise du chantier UI.**
+**État : RÉSOLU (6 décembre 2026) — le test `tests/pause-menu.test.ts` a été réactivé avec la liste complète des 5 modes (`mode-foot`, `mode-plane`, `mode-ship`, `mode-airport`, `mode-free`), 4/4 PASS.**
 
 ## Pourquoi
 
