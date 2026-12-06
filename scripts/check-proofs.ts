@@ -47,7 +47,7 @@ export const PROOF_SPECS: ProofSpec[] = [
     label: "Settings Graph (401 keys, SET-1..6)",
     script: "scripts/settings-graph.ts",
     args: ["--check"],
-    required: false,
+    required: true,
   },
   {
     id: "actions-graph",

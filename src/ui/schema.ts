@@ -3058,6 +3058,21 @@ export const SCHEMA: ControlDef[] = [
     keywords: "fov speed lens widen",
   },
   {
+    key: "voyageCine",
+    type: "choice",
+    section: "game",
+    group: "Camera rig",
+    label: "Cinematic voyage",
+    style: "segmented",
+    effect: "none",
+    help: "How the cinematic voyage (⇧G) films the trip: one continuous sequence shot, or a montage of cuts.",
+    keywords: "voyage cinema sequence montage camera",
+    options: [
+      { value: "sequence", label: "Sequence" },
+      { value: "montage", label: "Montage" },
+    ],
+  },
+  {
     key: "cineShot",
     type: "choice",
     section: "game",
@@ -4777,6 +4792,16 @@ export const SCHEMA: ControlDef[] = [
     effect: "none",
     help: "The real aircraft (ADS-B: adsb.lol, OpenSky) and ships (AIS: aisstream.io) about your craft — about the camera when none is flown, or when it has gone far from it —, live, through the game's relay, refreshed every few seconds. Off: none asked. Offline, or under the title screen: none.",
     keywords: "traffic real aircraft airliners ships ais adsb opensky",
+  },
+  {
+    key: "gisFlight",
+    type: "toggle",
+    section: "game",
+    group: "Traffic",
+    label: "GIS layers in flight",
+    effect: "none",
+    help: "Keep the GIS project's layers marked for flight (✈) drawn while flying an aircraft or spacecraft.",
+    keywords: "gis sig layers flight avion vaisseau carte",
   },
   {
     key: "seaLife",

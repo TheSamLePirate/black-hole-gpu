@@ -94,7 +94,11 @@ export const PLAYER_MENU: PlayerGroup[] = [
     ],
   },
   { tab: "game", title: { fr: "Formation", en: "Formation" }, keys: ["wingmen", "formShape", "formSpacing", "formPos"] },
-  { tab: "game", title: { fr: "Trafic réel", en: "Live traffic" }, keys: ["traffic", "trafficDelay", "atcRadio", "seaLife", "tcas"] },
+  {
+    tab: "game",
+    title: { fr: "Trafic réel", en: "Live traffic" },
+    keys: ["traffic", "trafficDelay", "atcRadio", "seaLife", "tcas", "gisFlight"],
+  },
   { tab: "game", title: { fr: "Sauvegardes", en: "Saved games" }, keys: ["autosave", "autosaveEvery"] },
   // ---- graphics
   {
@@ -303,6 +307,7 @@ export const LAB_ONLY: (keyof Settings)[] = [
   "camBlend",
   "camBlendTime",
   "camSpeedFov",
+  "voyageCine",
   "shipLight",
   "shipAlbedo",
   "shipMetal",
