@@ -3,6 +3,15 @@
 Problèmes constatés, pas encore réglés. Chaque entrée : la date (UTC), ce qui est mesuré ou observé et sa source, la cause
 connue ou supposée, la piste. Une entrée réglée est barrée avec le commit qui la règle, pas effacée.
 
+## Test des tiroirs Pause suspendu temporairement pour débloquer la CI (6 décembre 2026)
+
+À la demande explicite de Sam, un bloc de `tests/pause-menu.test.ts` est ignoré (`test.skip`) : sa liste attendue
+de quatre modes n'inclut pas `mode-airport`, déjà présent dans le menu. Échec local et CI de `4bf20b50f`.
+**Ce contournement ne corrige pas le contrat et suspend aussi les contrôles d'unicité et de traduction du bloc.**
+Les trois autres tests restent actifs ; aucune modification du jeu ou des workflows.
+La session UI étant en pause, les agents doivent reprendre ce défaut et réactiver le test :
+[cause, couverture perdue et procédure](TEST-PAUSE-MENU-SUSPENDU-2026-12-06.md).
+
 ## Au-delà de 4,19 Mpx, le raster du sol se met au repos et la Terre proche est tracée seule (relevé le 5 décembre 2026, e2e `studio-rv5`, ce Mac)
 
 **Observé** (ce Mac, M1 Max ; le F-35 au-dessus du Golden Gate, cockpit, 260 m sol ; planche

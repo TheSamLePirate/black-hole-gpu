@@ -25,7 +25,7 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 - Suite : prochaine étape proposée, distincte du travail réalisé.
 ```
 
-## État courant (tenu à jour à chaque lot — dernière mise à jour : 6 déc. 14:40 UTC)
+## État courant (tenu à jour à chaque lot — dernière mise à jour : 6 déc. 15:39 UTC)
 
 Un écran pour savoir où on en est (décision de Sam, 13 novembre 2026). Chaque session met à jour **ses lignes** à chaque lot ; le détail et
 les preuves restent dans les entrées datées du journal, dessous. Ce qui est fermé quitte le tableau « En cours » pour la ligne « Fermé récemment ».
@@ -34,6 +34,8 @@ les preuves restent dans les entrées datées du journal, dessous. Ce qui est fe
 **Analyse du rendu (5 déc.)** : [entrelacement et performances](docs/ANALYSE-ENTRELACEMENT-PERFORMANCES-2026-12-05.md) — chemins raster/traceurs et essais déjà menés rapprochés du code ; pas de généralisation conseillée des lignes alternées. Priorités proposées : travail invisible, attributs préparés, mémoire et parcours spécialisés. Documentation seulement ; aucun gain nouveau mesuré, aucun réglage changé.
 
 **Vitrine KERR (6 déc.)** : `docs/kerr.html` (FR/EN) et `docs/decouvrir.html` actualisés : SIG Terre/Lune/Mars, observatoire, vue Aéroport, Crew, Guerre et Studio. [Six films HDR muets intégrés](docs/marketing/SELECTION-VIDEOS-2026-12-06.md), HERO Endurance/Gargantua en autoplay contrôlable, secours SDR ; [preuves navigateur et manifest](docs/progress/marketing-2026-12-06/README.md). Documentation seulement, aucun changement du jeu, serveur et build inchangés.
+
+**Dette de vérification temporaire (6 déc.)** : à la demande de Sam, un bloc de `tests/pause-menu.test.ts` est ignoré pour débloquer la CI (attente de quatre modes antérieure à `mode-airport`). Les trois autres tests restent actifs ; contrat non corrigé. [Cause, couverture suspendue et réactivation obligatoire](docs/TEST-PAUSE-MENU-SUSPENDU-2026-12-06.md).
 
 **Les chiffres de référence (scène J0, Toulon-Hyères, vol)** — [fiche J0 de sortie de J2](docs/progress/j0/FICHE-kerr-mini-2026-11-13-sortie.md) :
 
@@ -95,6 +97,14 @@ l'état d'une mission ou d'un combat **non sauvé, dit** ; le réseau **« entre
 **Parcours joueur (5 déc.)** — [Contre-analyse et inventaire](docs/analyse-parcours-joueur/CONTRE-ANALYSE.md). Priorité proposée au secours Ranger–Endurance, à la visibilité des aurores et au retour au poste en A320. Lecture statique.
 
 ## Journal
+
+### 2026-12-06 15:39 UTC — Suspension temporaire d'un test Pause, à la demande de Sam
+
+- Lien à la destination : dette de vérification de l'interface (§19) rendue explicite et reprenable ; **aucun gain de qualité/performance ni garantie produit supplémentaire**. La suspension affaiblit temporairement la couverture.
+- Réalisé : seul le bloc « the drawers: their entries unique, in French and English; the diagnostic among the settings » passe en `test.skip` ; corps conservé et commentaire `TEMPORARY`. L'ancienne attente ne compte pas le mode Aéroport déjà présent dans le produit. Aucun autre test ni comportement du jeu, workflow ou hook modifié.
+- Reprise : [note dédiée](docs/TEST-PAUSE-MENU-SUSPENDU-2026-12-06.md), indexée dans la carte et les problèmes ouverts ; elle liste aussi les contrôles d'unicité/traduction suspendus avec ce bloc et les étapes pour corriger le contrat, retirer le `skip` et revérifier. Sam indique la session UI en pause ; elle n'est pas relancée.
+- Preuves : erreur CI de `4bf20b50f` et reproduction locale avant suspension (suite complète : 3 529 réussites, 2 496 ignorés, 1 échec). Après suspension, fichier ciblé : **3 réussites, 1 ignoré, 0 échec, 25 assertions**. Vérification complète locale avec les paramètres CI : `bun run check` réussi (96/96 shaders compilés), puis `bun test --parallel --timeout 30000 --reporter=junit --reporter-outfile=...` : **3 529 réussites, 2 497 ignorés, 0 échec**, 6 026 tests / 1 353 fichiers en 414,46 s ; exactement un test ignoré supplémentaire, nombre de réussites inchangé. CI de la nouvelle révision à constater après publication.
+- Limite : contournement temporaire pour le déblocage CI, **problème non résolu** ; ne pas présenter une CI verte avec ce `skip` comme une preuve des invariants suspendus.
 
 ### 2026-12-06 14:40 UTC — Films HDR muets et HERO de la vitrine KERR
 
