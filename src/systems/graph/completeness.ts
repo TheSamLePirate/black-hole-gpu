@@ -50,6 +50,8 @@ export interface CompletenessReport {
     controlsClassContracts: number;
     inputListenerFiles: number;
     inputListeners: number;
+    escapeHandlerFiles: number;
+    uiSubdirs: number;
     settingsKeys: number;
   };
   violations: CompletenessViolation[];
@@ -318,6 +320,50 @@ export const INPUT_LISTENER_OWNERS: Record<string, PillarOwner> = {
   "src/ui/settings/offline.ts": "settings-graph",
 };
 
+/** Explicit 1-to-1 ownership of EVERY file in `src/` registering an `onEscape(...)` handler (AST-extracted). */
+export const ESCAPE_HANDLER_OWNERS: Record<string, PillarOwner> = {
+  "src/main.ts": "ui-graph",
+  "src/renderdialog.ts": "ui-graph",
+  "src/telescope/telescope-ui.ts": "camera-graph",
+  "src/ui/bench.ts": "ui-graph",
+  "src/ui/camerapanel.ts": "camera-graph",
+  "src/ui/controls-screen.ts": "actions-graph",
+  "src/ui/flighthud.ts": "ui-graph",
+  "src/ui/gametools.ts": "ui-graph",
+  "src/ui/gis-panel.ts": "maps-wheels-graph",
+  "src/ui/keys.ts": "actions-graph",
+  "src/ui/kit/index.ts": "ui-graph",
+  "src/ui/livecapture.ts": "ui-graph",
+  "src/ui/menu/router.ts": "ui-graph",
+  "src/ui/missions.ts": "activities-graph",
+  "src/ui/musicpanel.ts": "ui-graph",
+  "src/ui/pads-screen.ts": "actions-graph",
+  "src/ui/panel.ts": "settings-graph",
+  "src/ui/photo.ts": "camera-graph",
+  "src/ui/replay.ts": "ui-graph",
+  "src/ui/scenes.ts": "ui-graph",
+  "src/ui/skypanel.ts": "ui-graph",
+  "src/ui/tars-panel.ts": "ui-graph",
+  "src/ui/transport.ts": "ui-graph",
+  "src/ui/visual-assist.ts": "ui-graph",
+  "src/ui/wheel.ts": "maps-wheels-graph",
+};
+
+/** Explicit 1-to-1 ownership of EVERY subdirectory in `src/ui/`. */
+export const UI_SUBDIR_OWNERS: Record<string, PillarOwner> = {
+  core: "ui-graph",
+  fc: "sim-graph",
+  graph: "ui-graph",
+  hud: "ui-graph",
+  kit: "ui-graph",
+  map3d: "maps-wheels-graph",
+  menu: "ui-graph",
+  settings: "settings-graph",
+  tars: "actions-graph",
+  title: "ui-graph",
+  wm: "ui-graph",
+};
+
 const SYSTEM_DIRS: Record<string, PillarOwner> = {
   controller: "sim-graph",
   ui: "ui-graph",
@@ -360,6 +406,7 @@ export function verifyCompletenessGraph(opts: { repoRoot?: string; injectBug?: b
     "META-5:GCAS-INHIBITION-CONTRACT",
     "META-6:CONTROLS-CLASS-STATES-GROUNDED",
     "META-7:RELEASE-AND-RESET-CONTRACTS",
+    "META-8:UI-ESCAPE-AND-SUBDIRS-100PCT",
   ] as const;
   const violations: CompletenessViolation[] = [];
 
@@ -582,6 +629,66 @@ export function verifyCompletenessGraph(opts: { repoRoot?: string; injectBug?: b
     }
   }
 
+  // ---- META-8: AST extraction of EVERY `onEscape(...)` handler & 100% of `src/ui/` subdirs (Code <=> Graph)
+  const escapeFiles = new Set<string>();
+  for (const abs of walkTs(srcRoot)) {
+    const rel = relative(repoRoot, abs).replace(/\\/g, "/");
+    if (rel.includes("/graph/")) continue;
+    const text = readFileSync(abs, "utf8");
+    if (!text.includes("onEscape")) continue;
+    const sf = ts.createSourceFile(abs, text, ts.ScriptTarget.Latest, true);
+    const visit = (node: ts.Node) => {
+      if (
+        (ts.isCallExpression(node) && ts.isIdentifier(node.expression) && node.expression.text === "onEscape") ||
+        (ts.isFunctionDeclaration(node) && node.name?.text === "onEscape")
+      ) {
+        escapeFiles.add(rel);
+      }
+      ts.forEachChild(node, visit);
+    };
+    visit(sf);
+  }
+  for (const f of escapeFiles) {
+    if (!ESCAPE_HANDLER_OWNERS[f]) {
+      violations.push({
+        id: `meta-8:unowned-escape:${f}`,
+        invariant: invs[7],
+        message: `${f} calls onEscape() but is not cataloged in ESCAPE_HANDLER_OWNERS.`,
+      });
+    }
+  }
+  for (const f of Object.keys(ESCAPE_HANDLER_OWNERS)) {
+    if (!escapeFiles.has(f)) {
+      violations.push({
+        id: `meta-8:stale-escape:${f}`,
+        invariant: invs[7],
+        message: `ESCAPE_HANDLER_OWNERS references ${f} which has no onEscape() call.`,
+      });
+    }
+  }
+  const uiDiskSubdirs = new Set<string>();
+  for (const entry of readdirSync(join(srcRoot, "ui"))) {
+    if (statSync(join(srcRoot, "ui", entry)).isDirectory()) uiDiskSubdirs.add(entry);
+  }
+  for (const d of uiDiskSubdirs) {
+    if (!UI_SUBDIR_OWNERS[d]) {
+      violations.push({
+        id: `meta-8:unowned-ui-subdir:${d}`,
+        invariant: invs[7],
+        message: `src/ui/${d}/ is not mapped in UI_SUBDIR_OWNERS.`,
+      });
+    }
+  }
+  for (const d of Object.keys(UI_SUBDIR_OWNERS)) {
+    if (!uiDiskSubdirs.has(d)) {
+      violations.push({
+        id: `meta-8:stale-ui-subdir:${d}`,
+        invariant: invs[7],
+        message: `UI_SUBDIR_OWNERS references missing src/ui/${d}/.`,
+      });
+    }
+  }
+
   return {
     pillar: "completeness-graph",
     title: "0. Méta-Preuve de Complétude AST (Code ⊆ Graphe · 100 %)",
@@ -593,6 +700,8 @@ export function verifyCompletenessGraph(opts: { repoRoot?: string; injectBug?: b
       controlsClassContracts: Object.keys(CONTROLS_CLASS_CONTRACTS).length,
       inputListenerFiles: listenerFiles.size,
       inputListeners,
+      escapeHandlerFiles: escapeFiles.size,
+      uiSubdirs: uiDiskSubdirs.size,
       settingsKeys,
     },
     violations,
