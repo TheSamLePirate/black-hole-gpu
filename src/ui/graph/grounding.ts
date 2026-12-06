@@ -198,7 +198,7 @@ export async function groundUiGraph(graph: UiGraph, repoRoot = process.cwd()): P
 
   // R3, R4, R5. Scan src/**/*.ts for onEscape(), kit modal(), and document.body.classList flags
   for await (const rel of new Glob("src/**/*.ts").scan(repoRoot)) {
-    if (rel.startsWith("src/ui/graph/")) continue;
+    if (rel.includes("/graph/")) continue;
     const txt = (await read(rel)) ?? "";
     if (/\bonEscape\s*\(/.test(txt) && !INFRA_ESCAPE_FILES.has(rel) && !surfaceFiles.has(rel)) {
       issues.push({

@@ -117,7 +117,9 @@ export type CameraInvariantId =
   | "CAM-5:MOUNT-AND-MODE-GROUNDING"
   | "CAM-6:BFS-REACHABILITY-AND-RETURN"
   | "CAM-7:CAMERA-PANEL-COHERENCE"
-  | "CAM-8:AUTOMATION-PARITY";
+  | "CAM-8:AUTOMATION-PARITY"
+  | "CAM-9:AIRPORT-MODE-ISOLATION-AND-ESCAPE"
+  | "CAM-10:HEAD-DISPLAY-EXIT-AND-WHEEL-ISOLATION";
 
 export interface CameraViolation {
   id: string;
@@ -147,6 +149,8 @@ const ALL_CAM_INVARIANTS: readonly CameraInvariantId[] = [
   "CAM-6:BFS-REACHABILITY-AND-RETURN",
   "CAM-7:CAMERA-PANEL-COHERENCE",
   "CAM-8:AUTOMATION-PARITY",
+  "CAM-9:AIRPORT-MODE-ISOLATION-AND-ESCAPE",
+  "CAM-10:HEAD-DISPLAY-EXIT-AND-WHEEL-ISOLATION",
 ];
 
 export interface VerifyCameraInput {
@@ -441,6 +445,64 @@ export function verifyCameraGraph(input: VerifyCameraInput = {}): CameraVerifica
         severity: "error",
         subject: "src/ai/game-commands.ts",
         message: 'TARS game-commands must expose tool: "camera".',
+      });
+    }
+
+    // CAM-9: AIRPORT-MODE-ISOLATION-AND-ESCAPE
+    // Airport View is a full gameplay mode: Esc must open Pause (never destroy Airport View),
+    // and entering Airport View must always stop On-Foot walking so the two never overlap.
+    const airportUiTs = read("src/ui/airportui.ts") ?? "";
+    const airportViewTs = read("src/controller/airportview.ts") ?? "";
+    const mainTs = read("src/main.ts") ?? "";
+    if (/onEscape\s*\(\s*\(\)\s*=>\s*airportStop\s*\(\)\s*\)/.test(airportUiTs)) {
+      violations.push({
+        id: "cam9:airport-escape-destroys-mode",
+        invariant: "CAM-9:AIRPORT-MODE-ISOLATION-AND-ESCAPE",
+        severity: "error",
+        subject: "src/ui/airportui.ts",
+        message: "AirportUi must NOT call onEscape(() => airportStop()); Esc in Airport mode must open Pause.",
+      });
+    }
+    if (!airportViewTs.includes("c.character.active") || !airportViewTs.includes("c.character.stop()")) {
+      violations.push({
+        id: "cam9:airport-missing-stop-walking",
+        invariant: "CAM-9:AIRPORT-MODE-ISOLATION-AND-ESCAPE",
+        severity: "error",
+        subject: "src/controller/airportview.ts",
+        message: "airportStart() must stop c.character if active so Airport View never overlaps On-Foot mode.",
+      });
+    }
+    if (!mainTs.includes('if (camera.character.active) leaveWalk("free")')) {
+      violations.push({
+        id: "cam9:title-airport-missing-leave-walk",
+        invariant: "CAM-9:AIRPORT-MODE-ISOLATION-AND-ESCAPE",
+        severity: "error",
+        subject: "src/main.ts",
+        message: "Title airport launcher must leave On-Foot mode before starting Airport View.",
+      });
+    }
+
+    // CAM-10: HEAD-DISPLAY-EXIT-AND-WHEEL-ISOLATION
+    // F-35 EOTS Head Display (GAZE/HMD) hides the 3D cockpit in GAZE mode, so it MUST:
+    //   1. Intercept scroll wheel exclusively (never zooming both view and EOTS)
+    //   2. Provide a guaranteed Escape + clickable exit control (eots-head-exit)
+    //   3. Auto-clear when leaving the F-35 cockpit mount
+    if (!mainTs.includes("if (jetPcd.eots.gaze || jetPcd.eots.hmd)")) {
+      violations.push({
+        id: "cam10:eots-wheel-not-isolated",
+        invariant: "CAM-10:HEAD-DISPLAY-EXIT-AND-WHEEL-ISOLATION",
+        severity: "error",
+        subject: "src/main.ts:onRadarWheel",
+        message: "onRadarWheel must exclusively capture scroll wheel when EOTS GAZE/HMD is active.",
+      });
+    }
+    if (!mainTs.includes("onEscape(leaveEotsHead)") || !mainTs.includes("eots-head-exit")) {
+      violations.push({
+        id: "cam10:eots-missing-guaranteed-exit",
+        invariant: "CAM-10:HEAD-DISPLAY-EXIT-AND-WHEEL-ISOLATION",
+        severity: "error",
+        subject: "src/main.ts:syncEotsHeadExit",
+        message: "EOTS Head Display must register onEscape(leaveEotsHead) and a visible eots-head-exit button.",
       });
     }
   }

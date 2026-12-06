@@ -456,6 +456,8 @@ export function airportStart(c: CameraController, f: Airfield, mode: AirportMode
   const ways = waysOf(f);
   if (!ways.length) return `${f.icao || f.ident}: no paved runway`;
   main = c;
+  // CAM-9: Airport View and On-Foot walking are strictly mutually exclusive — always exit walking before starting.
+  if (c.character.active) c.character.stop();
   if (!c.spectating) out();
   if (!c.spectating) return "no free camera";
   const v = c.viewController();

@@ -7,6 +7,7 @@ import { weatherAt, windFromAt, coverWord, type WeatherState } from "./weather";
 import "./net-install";
 import { NetLight } from "./ui/net-light";
 import { UiActionRegistry } from "./ui/core/actions";
+import { onEscape } from "./ui/keys";
 import { wm } from "./ui/wm/window-manager";
 import { scopeRange } from "./ui/hud/symbology";
 import { TarsOrb, TINT } from "./ui/tars/orb";
@@ -6895,6 +6896,15 @@ async function main() {
       return true;
     }
     if (settings.vessel !== "f35" || !(settings.shipMount === "cockpit" || settings.shipMount === "cabin")) return false;
+    // CAM-10: When EOTS Head Display (GAZE / HMD) is active in the F-35 cockpit, wheel zooms EOTS exclusively
+    // (never double-zooming the main camera view). Scroll up (dir < 0) = zoom in, scroll down (dir > 0) = zoom out.
+    if (jetPcd.eots.gaze || jetPcd.eots.hmd) {
+      if (dir) {
+        const said = jetPcd.eotsZoom(-Math.sign(dir));
+        panel.toast(`EOTS · ${said}`);
+      }
+      return true;
+    }
     const h = renderer.ship.jetPick(nx, ny);
     if (!h?.screen) return false;
     const said = jetPcd.wheel(h.screen.u, h.screen.v, dir);
@@ -10832,6 +10842,36 @@ async function main() {
   const airportCap = Object.assign(document.createElement("div"), { className: "airport-caption", hidden: true });
   airportCap.dataset.testid = "airport-caption";
   document.body.append(airportCap);
+  // CAM-10: Guaranteed Escape + 1-click exit pill whenever F-35 EOTS Head Display (GAZE / HMD) is active.
+  const eotsHeadExit = Object.assign(document.createElement("button"), {
+    type: "button",
+    className: "eots-head-exit",
+    hidden: true,
+  });
+  eotsHeadExit.dataset.testid = "eots-head-exit";
+  let eotsHeadUnEsc: (() => void) | null = null;
+  const leaveEotsHead = () => {
+    jetPcd.eots.gaze = false;
+    jetPcd.eots.hmd = false;
+    renderer.seeThrough = false;
+    syncEotsHeadExit(false, false);
+    panel.toast(tr({ fr: "EOTS Head Display désactivé", en: "EOTS Head Display off" }));
+  };
+  eotsHeadExit.onclick = leaveEotsHead;
+  document.body.append(eotsHeadExit);
+  function syncEotsHeadExit(active: boolean, gaze: boolean) {
+    eotsHeadExit.hidden = !active;
+    if (active) {
+      const lbl = gaze
+        ? tr({ fr: "EOTS GAZE (cockpit transparent) · Esc pour quitter", en: "EOTS GAZE (see-through) · Esc to exit" })
+        : tr({ fr: "EOTS HMD · Esc pour quitter", en: "EOTS HMD · Esc to exit" });
+      if (eotsHeadExit.textContent !== lbl) eotsHeadExit.textContent = lbl;
+      if (!eotsHeadUnEsc) eotsHeadUnEsc = onEscape(leaveEotsHead);
+    } else if (eotsHeadUnEsc) {
+      eotsHeadUnEsc();
+      eotsHeadUnEsc = null;
+    }
+  }
   const fmtClock = (s: number) => {
     const x = Math.max(0, Math.round(Math.abs(s)));
     return `${Math.floor(x / 60)}:${String(x % 60).padStart(2, "0")}`;
@@ -11721,20 +11761,18 @@ async function main() {
     const ev = jetPcd.eotsView;
     // (W14h — the EOTS on the gaze: the renderer turns its line to the view's axis this frame — renderer.eotsGaze —, the video in the
     // helmet, our own craft seen through; the page draws from the last one)
-    const gaze = jetPcd.eots.gaze && fleet.active === "f35";
+    const inF35Cockpit = fleet.active === "f35" && settings.ship && settings.shipMount === "cockpit" && !camera.spectating;
+    if (!inF35Cockpit && (jetPcd.eots.gaze || jetPcd.eots.hmd)) {
+      jetPcd.eots.gaze = false;
+      jetPcd.eots.hmd = false;
+    }
+    const gaze = jetPcd.eots.gaze && inF35Cockpit;
+    const eotsHeadActive = inF35Cockpit && (jetPcd.eots.gaze || jetPcd.eots.hmd);
+    syncEotsHeadExit(eotsHeadActive, gaze);
     jetPcd.gazeDir = gaze ? renderer.eotsGaze : null;
     renderer.eots =
       // (from the pilot's seat only — a free camera out (the spectator, a film's orbit) draws no EOTS over its own view)
-      fleet.active === "f35" &&
-      settings.ship &&
-      settings.shipMount === "cockpit" &&
-      !camera.spectating &&
-      ev &&
-      performance.now() - ev.at < 500
-        ? gaze
-          ? { ...ev, gaze: true, hmd: true }
-          : ev
-        : null;
+      inF35Cockpit && ev && performance.now() - ev.at < 500 ? (gaze ? { ...ev, gaze: true, hmd: true } : ev) : null;
     renderer.seeThrough = gaze && !!renderer.eots;
     jetPcd.eotsVideo = renderer.eotsLive;
     // (a recording filmed: its frame's flight written again over what the room's session, the overlay and craft-feed set live)
@@ -12458,10 +12496,13 @@ async function main() {
       // airport's take-offs and landings filmed by the Cinema director)
       airport: (code) =>
         void (async () => {
+          // CAM-9: Always leave On-Foot walking mode before entering Airport View so character.active never overlaps airport-mode.
+          if (camera.character.active) leaveWalk("free");
           if (!camera.piloting) {
             panel.applyScene("game:artemis");
             for (let k = 0; k < 150 && !camera.piloting; k++) await new Promise((r) => setTimeout(r, 200));
           }
+          if (camera.character.active) leaveWalk("free");
           const f = await airportByCode(camera, code);
           if (!f) return panel.toast(tf("No airport {0}", code));
           const why = await airportLaunch(camera, f, "cinema", () => setSpectator(true));

@@ -289,7 +289,7 @@ export const PILLAR_GUIDES: PillarGuide[] = [
     id: "camera-graph",
     title: "9. Caméra Unifiée, Optique, Télescope & Réalisateur",
     shortTitle: "Caméra Unifiée",
-    metrics: "8 drivers · 19 mounts · 38 états BFS · 8 invariants",
+    metrics: "8 drivers · 19 mounts · 38 états BFS · 10 invariants",
     mermaid: cameraGraphToMermaid(),
     whatItProves:
       "Tous les moteurs caméra (FreeRig, 19 Mounts, Réalisateur 6 plans, Aéroport 20 modes, SubjectCam/ISS, Voyages, Promo Director) s'excluent mutuellement, le Télescope verrouille son FOV (0.02°), la formule focale↔FOV est unique et CameraMemento conserve le suivi sidéral.",
@@ -310,6 +310,8 @@ export const PILLAR_GUIDES: PillarGuide[] = [
       { id: "CAM-6", desc: "Model-checker BFS exhaustif : 0 impasse, retour garanti" },
       { id: "CAM-7", desc: "Cohérence CameraPanel (toggleTelescope, cineShot, 4 onglets)" },
       { id: "CAM-8", desc: "Parité automatisation __bh & TARS camera" },
+      { id: "CAM-9", desc: "Mode Aéroport : Esc → Pause (jamais quitter) & exclusion stricte À pied" },
+      { id: "CAM-10", desc: "EOTS Head Display (GAZE/HMD) : molette isolée + sortie Esc/bouton garantie" },
     ],
   },
 ];

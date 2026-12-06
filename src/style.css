@@ -2660,6 +2660,24 @@ body.mobile.portrait .tf-right { right: calc(14px + env(safe-area-inset-right));
   background: rgba(8, 12, 20, 0.88); color: #e4eaf2; font: 10px/1.3 Inter, sans-serif;
 }
 .scenery-credit[hidden] { display: none; }
+.eots-head-exit {
+  position: fixed;
+  top: calc(var(--tb-bottom, 52px) + 10px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 46;
+  padding: 5px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(56, 224, 160, 0.55);
+  background: rgba(6, 16, 18, 0.86);
+  color: #a7f3d0;
+  font: 700 11px var(--hud-font);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.eots-head-exit:hover { background: rgba(16, 40, 38, 0.95); color: #fff; }
+.eots-head-exit[hidden] { display: none; }
 /* (the real traffic's sources: a line above the scenery's) */
 .traffic-credit { bottom: calc(max(3px, env(safe-area-inset-bottom)) + 22px); }
 .ortho-credit { bottom: calc(max(3px, env(safe-area-inset-bottom)) + 44px); }

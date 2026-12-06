@@ -79,7 +79,7 @@ export const PROOF_SPECS: ProofSpec[] = [
   },
   {
     id: "camera-graph",
-    label: "Unified Camera Graph (8 drivers, 19 mounts, CAM-1..8)",
+    label: "Unified Camera Graph (8 drivers, 19 mounts, CAM-1..10)",
     script: "scripts/camera-graph.ts",
     args: ["--check"],
     required: true,
