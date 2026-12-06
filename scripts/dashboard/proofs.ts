@@ -97,29 +97,33 @@ export const PILLAR_GUIDES: PillarGuide[] = [
     id: "completeness-graph",
     title: "0. Méta-Preuve de Complétude AST (Code ⊆ Graphe · 100 %)",
     shortTitle: "Méta-Complétude",
-    metrics: "89 contrôleurs · 86 états · 52 listeners · 5 invariants",
+    metrics: "533 fichiers systèmes · 440 états · 52 listeners · 25 Escape · 9 invariants",
     mermaid: `flowchart LR
-  AST["TypeScript AST (src/)"] --> M1["META-1: 89 contrôleurs · 478 fichiers systèmes (100 % possédés)"]
-  AST --> M2["META-2: 86 états CameraController (100 % typés & possédés)"]
-  AST --> M3["META-3: 52 listeners keydown/wheel (29 fichiers, 0 orphelin)"]
+  AST["TypeScript AST (src/)"] --> M1["META-1/9: 89 contrôleurs + 58 modules domaine (f35/camera/radar/net/telescope) · 533 fichiers"]
+  AST --> M2["META-2/6: 86 états contrôleurs + 354 champs controls.ts"]
+  AST --> M3["META-3/8: 52 listeners keydown/wheel + 25 handlers onEscape() + 11 sous-dossiers UI"]
   AST --> M4["META-4: 404 clés Settings (100 % extraites par AST)"]
-  M2 --> M5["META-5: Contrat inhibitsGcas vérifié dans gcas.ts"]`,
+  M2 --> M5["META-5/7: Contrats inhibitsGcas · Backspace · CraftSwitch vérifiés dans le code"]`,
     whatItProves:
-      "Prouve le sens inverse (Code ⊆ Graphe) par extraction TypeScript AST : aucun contrôleur, état mutable, listener clavier/molette ou réglage ne peut exister dans le code sans appartenir à un pilier.",
+      "Prouve le sens inverse (Code ⊆ Graphe) par extraction TypeScript AST : aucun contrôleur, état mutable, module métier, listener clavier/molette, handler onEscape() ou réglage ne peut exister dans le code sans appartenir à un pilier.",
     howItWorks:
-      "Parse les fichiers .ts via ts.createSourceFile, extrait tous les fichiers de src/controller/, tous les champs d'état de CameraController, tous les addEventListener(keydown|wheel) et l'interface Settings, et exige une correspondance 1-à-1 bidirectionnelle.",
+      "Parse les fichiers .ts via ts.createSourceFile, extrait tous les fichiers systèmes, tous les champs d'état CameraController, tous les addEventListener(keydown|wheel), tous les onEscape() et l'interface Settings, et exige une correspondance 1-à-1 bidirectionnelle.",
     properties: [
-      "Tout nouveau fichier src/controller/*.ts sans pilier fait échouer META-1 immédiatement",
-      "Tout nouvel état CameraController non déclaré fait échouer META-2 immédiatement",
-      "Tout listener keydown/wheel orphelin (type bug molette EOTS HMD) fait échouer META-3 immédiatement",
-      "Tout état marqué inhibitsGcas=true est automatiquement vérifié dans src/controller/gcas.ts (META-5)",
+      "Tout nouveau fichier src/controller/*.ts ou module f35/camera/radar/net/telescope sans pilier fait échouer META-1/META-9",
+      "Tout nouvel état CameraController non déclaré fait échouer META-2/META-6",
+      "Tout listener keydown/wheel ou onEscape() orphelin fait échouer META-3/META-8",
+      "Tout contrat inhibitsGcas / clearsOnBackspace / clearsOnCraftSwitch est vérifié automatiquement dans gcas.ts et release.ts (META-5/META-7)",
     ],
     invariants: [
-      { id: "META-1", desc: "100 % des 89 contrôleurs et 478 fichiers systèmes possédés par un pilier (bidirectionnel)" },
-      { id: "META-2", desc: "100 % des 86 états mutables de CameraController enregistrés et classés (bidirectionnel)" },
+      { id: "META-1", desc: "100 % des 89 contrôleurs et 533 fichiers systèmes possédés par un pilier (bidirectionnel)" },
+      { id: "META-2", desc: "100 % des 86 états mutables declare module CameraController enregistrés (bidirectionnel)" },
       { id: "META-3", desc: "100 % des 52 listeners keydown/wheel catalogués (0 hijacker orphelin)" },
       { id: "META-4", desc: "Extraction AST complète de l'interface Settings (404 clés)" },
       { id: "META-5", desc: "Contrat automatique inhibitsGcas vérifié dans gcasArmed() (incl. aar, stoRun, catRun, ejection)" },
+      { id: "META-6", desc: "Extraction AST des 354 champs de class CameraController (controls.ts) + contrats ancrés" },
+      { id: "META-7", desc: "Contrats automatiques clearsOnBackspace & clearsOnCraftSwitch vérifiés dans release.ts / main.ts" },
+      { id: "META-8", desc: "100 % des 25 handlers onEscape() et des 11 sous-dossiers src/ui/ catalogués (bidirectionnel)" },
+      { id: "META-9", desc: "100 % 1-à-1 des modules f35/, camera/, radar/, net/, telescope/ et sous-dossiers a320/ & crew/" },
     ],
   },
   {

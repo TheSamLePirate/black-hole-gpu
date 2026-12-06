@@ -52,6 +52,7 @@ export interface CompletenessReport {
     inputListeners: number;
     escapeHandlerFiles: number;
     uiSubdirs: number;
+    domainFilesMapped: number;
     settingsKeys: number;
   };
   violations: CompletenessViolation[];
@@ -364,6 +365,85 @@ export const UI_SUBDIR_OWNERS: Record<string, PillarOwner> = {
   wm: "ui-graph",
 };
 
+/** Explicit 1-to-1 ownership of EVERY file in `src/f35/`, `src/camera/`, `src/radar/`, `src/net/`, `src/telescope/`. */
+export const DOMAIN_MODULE_OWNERS: Record<string, PillarOwner> = {
+  // f35 (13)
+  "src/f35/attack-data.ts": "f35-avionics-graph",
+  "src/f35/cockpit.ts": "f35-avionics-graph",
+  "src/f35/cruise.ts": "f35-avionics-graph",
+  "src/f35/engine.ts": "f35-avionics-graph",
+  "src/f35/fusion.ts": "f35-avionics-graph",
+  "src/f35/glass-shell.ts": "f35-avionics-graph",
+  "src/f35/model.ts": "f35-avionics-graph",
+  "src/f35/pcd-kit.ts": "f35-avionics-graph",
+  "src/f35/pcd-size.ts": "f35-avionics-graph",
+  "src/f35/pcd.ts": "f35-avionics-graph",
+  "src/f35/pose.ts": "f35-avionics-graph",
+  "src/f35/stovl.ts": "f35-avionics-graph",
+  "src/f35/variant.ts": "f35-avionics-graph",
+  // camera (11)
+  "src/camera/cinevoyage.ts": "camera-graph",
+  "src/camera/graph/verify.ts": "camera-graph",
+  "src/camera/iss-view.ts": "camera-graph",
+  "src/camera/metrics.ts": "camera-graph",
+  "src/camera/optics.ts": "camera-graph",
+  "src/camera/skim.ts": "camera-graph",
+  "src/camera/speed.ts": "camera-graph",
+  "src/camera/subjectcam.ts": "camera-graph",
+  "src/camera/unified.ts": "camera-graph",
+  "src/camera/voyage.ts": "camera-graph",
+  "src/camera/voyager.ts": "camera-graph",
+  // radar (5)
+  "src/radar/landing.ts": "maneuvers-graph",
+  "src/radar/picture.ts": "avoidance-protections-graph",
+  "src/radar/space.ts": "maps-wheels-graph",
+  "src/radar/symbols.ts": "maps-wheels-graph",
+  "src/radar/tcas.ts": "avoidance-protections-graph",
+  // net (21)
+  "src/net/bot.ts": "net-graph",
+  "src/net/client.ts": "net-graph",
+  "src/net/clock.ts": "net-graph",
+  "src/net/crewcmd.ts": "net-graph",
+  "src/net/graph/verify.ts": "net-graph",
+  "src/net/inbound.ts": "net-graph",
+  "src/net/index.ts": "net-graph",
+  "src/net/instruments-space.ts": "net-graph",
+  "src/net/instruments.ts": "net-graph",
+  "src/net/lever-guard.ts": "net-graph",
+  "src/net/link16.ts": "war-graph",
+  "src/net/load.ts": "net-graph",
+  "src/net/p2p.ts": "net-graph",
+  "src/net/picture.ts": "net-graph",
+  "src/net/proto.ts": "net-graph",
+  "src/net/qr.ts": "net-graph",
+  "src/net/remote.ts": "net-graph",
+  "src/net/roomboard.ts": "net-graph",
+  "src/net/spacefleet.ts": "net-graph",
+  "src/net/spaceshare.ts": "net-graph",
+  "src/net/transport.ts": "net-graph",
+  // telescope (8)
+  "src/telescope/astro-import.ts": "camera-graph",
+  "src/telescope/astro-services.ts": "camera-graph",
+  "src/telescope/controller.ts": "camera-graph",
+  "src/telescope/deep-sky-loader.ts": "camera-graph",
+  "src/telescope/deep-sky-pass.ts": "camera-graph",
+  "src/telescope/messier.ts": "camera-graph",
+  "src/telescope/surveys.ts": "camera-graph",
+  "src/telescope/telescope-ui.ts": "camera-graph",
+};
+
+/** Explicit 1-to-1 ownership of EVERY subdirectory in `src/a320/` and `src/crew/`. */
+export const A320_AND_CREW_SUBDIRS: Record<string, PillarOwner> = {
+  "a320/du": "a320-avionics-graph",
+  "a320/ecam": "a320-avionics-graph",
+  "a320/fmgc": "a320-avionics-graph",
+  "a320/mcdu": "a320-avionics-graph",
+  "a320/sound": "a320-avionics-graph",
+  "a320/systems": "a320-avionics-graph",
+  "crew/draw": "net-graph",
+  "crew/sys3d": "net-graph",
+};
+
 const SYSTEM_DIRS: Record<string, PillarOwner> = {
   controller: "sim-graph",
   ui: "ui-graph",
@@ -372,6 +452,8 @@ const SYSTEM_DIRS: Record<string, PillarOwner> = {
   camera: "camera-graph",
   radar: "avoidance-protections-graph",
   net: "net-graph",
+  crew: "net-graph",
+  telescope: "camera-graph",
   game: "sim-graph",
 };
 
@@ -407,6 +489,7 @@ export function verifyCompletenessGraph(opts: { repoRoot?: string; injectBug?: b
     "META-6:CONTROLS-CLASS-STATES-GROUNDED",
     "META-7:RELEASE-AND-RESET-CONTRACTS",
     "META-8:UI-ESCAPE-AND-SUBDIRS-100PCT",
+    "META-9:DOMAIN-MODULES-100PCT-OWNED",
   ] as const;
   const violations: CompletenessViolation[] = [];
 
@@ -689,6 +772,56 @@ export function verifyCompletenessGraph(opts: { repoRoot?: string; injectBug?: b
     }
   }
 
+  // ---- META-9: 100% 1-to-1 ownership of f35/, camera/, radar/, net/, telescope/ files + a320/ & crew/ subdirs
+  const domainDisk = new Set<string>();
+  for (const d of ["f35", "camera", "radar", "net", "telescope"]) {
+    for (const abs of walkTs(join(srcRoot, d))) {
+      domainDisk.add(relative(repoRoot, abs).replace(/\\/g, "/"));
+    }
+  }
+  for (const f of domainDisk) {
+    if (!DOMAIN_MODULE_OWNERS[f]) {
+      violations.push({
+        id: `meta-9:unowned-domain:${f}`,
+        invariant: invs[8],
+        message: `${f} is not mapped in DOMAIN_MODULE_OWNERS.`,
+      });
+    }
+  }
+  for (const f of Object.keys(DOMAIN_MODULE_OWNERS)) {
+    if (!domainDisk.has(f)) {
+      violations.push({
+        id: `meta-9:stale-domain:${f}`,
+        invariant: invs[8],
+        message: `DOMAIN_MODULE_OWNERS references missing file ${f}.`,
+      });
+    }
+  }
+  const acSubdirs = new Set<string>();
+  for (const d of ["a320", "crew"]) {
+    for (const entry of readdirSync(join(srcRoot, d))) {
+      if (statSync(join(srcRoot, d, entry)).isDirectory()) acSubdirs.add(`${d}/${entry}`);
+    }
+  }
+  for (const s of acSubdirs) {
+    if (!A320_AND_CREW_SUBDIRS[s]) {
+      violations.push({
+        id: `meta-9:unowned-subdir:${s}`,
+        invariant: invs[8],
+        message: `src/${s}/ is not mapped in A320_AND_CREW_SUBDIRS.`,
+      });
+    }
+  }
+  for (const s of Object.keys(A320_AND_CREW_SUBDIRS)) {
+    if (!acSubdirs.has(s)) {
+      violations.push({
+        id: `meta-9:stale-subdir:${s}`,
+        invariant: invs[8],
+        message: `A320_AND_CREW_SUBDIRS references missing src/${s}/.`,
+      });
+    }
+  }
+
   return {
     pillar: "completeness-graph",
     title: "0. Méta-Preuve de Complétude AST (Code ⊆ Graphe · 100 %)",
@@ -702,6 +835,7 @@ export function verifyCompletenessGraph(opts: { repoRoot?: string; injectBug?: b
       inputListeners,
       escapeHandlerFiles: escapeFiles.size,
       uiSubdirs: uiDiskSubdirs.size,
+      domainFilesMapped: domainDisk.size,
       settingsKeys,
     },
     violations,

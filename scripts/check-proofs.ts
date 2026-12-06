@@ -29,7 +29,7 @@ export interface ProofSpec {
 export const PROOF_SPECS: ProofSpec[] = [
   {
     id: "completeness-graph",
-    label: "Meta-Completeness AST (Code <= Graph, 89 ctl, 86 states, 52 listeners, META-1..5)",
+    label: "Meta-Completeness AST (Code <= Graph, 533 sys files, 440 states, 52 listeners, 25 Escape, META-1..9)",
     script: "scripts/completeness-graph.ts",
     args: ["--check"],
     required: true,
