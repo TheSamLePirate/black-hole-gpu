@@ -134,7 +134,7 @@ Les plans terminés restent comme historique des décisions. Avant de reprendre 
 
 | Document | Rôle |
 |---|---|
-| [TEST-PAUSE-MENU-SUSPENDU-2026-12-06.md](TEST-PAUSE-MENU-SUSPENDU-2026-12-06.md) | Contournement temporaire demandé par Sam : un test Pause ignoré pour débloquer la CI après l'ajout du mode Aéroport ; couverture perdue et procédure de réactivation |
+| [TEST-PAUSE-MENU-SUSPENDU-2026-12-06.md](TEST-PAUSE-MENU-SUSPENDU-2026-12-06.md) | Un test Pause temporairement ignoré à la demande de Sam : cause, couverture perdue et réactivation ; second échec CI Crew et stabilisation du test d'envoi synchrone sans autre `skip` |
 | [progress-to-destination.md](../progress-to-destination.md) | Journal de la destination (depuis le 3 nov.) |
 | [AAA-PROGRESS.md](AAA-PROGRESS.md) | Suivi d'exécution AAA (oct.) |
 | [progress/](progress/) | Dont [observation du trafic et reconstruction différée](progress/airport-motion/README.md) ; [avions de ligne, émissions et occlusion](progress/airliner-quality/README.md) ; une planche de captures par phase de plan (`progress/<plan>/`) |

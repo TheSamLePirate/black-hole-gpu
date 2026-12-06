@@ -74,12 +74,12 @@ test("a pilot who holds the ground's orders: the console sends at once (he waits
   await Bun.sleep(350);
   R.model.crafts();
   const A = new CrewActions(R.net as never, R.model);
-  const t0 = performance.now();
+  // The contract is synchronous dispatch, not a wall-clock budget: a busy CI runner
+  // can deschedule this process between two performance.now() calls for > 15 ms.
   void A.send("sp.hold", { direction: "prograde" });
-  await Bun.sleep(20);
   const cmd = R.sent.find((s) => s.ev.kind === "crew-cmd");
   expect(cmd).toBeTruthy();
-  expect(cmd!.at - t0).toBeLessThan(15);
+  expect(cmd!.ev).toMatchObject({ kind: "crew-cmd", to: 1, act: "sp.hold", args: { direction: "prograde" } });
   // (an older pilot: delayed here, the light's time)
   const old = room();
   old.model.linkFor = (link, accepted) => linkFor(fido, link, accepted);

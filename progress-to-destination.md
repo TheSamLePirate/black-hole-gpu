@@ -25,7 +25,7 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 - Suite : prochaine étape proposée, distincte du travail réalisé.
 ```
 
-## État courant (tenu à jour à chaque lot — dernière mise à jour : 6 déc. 15:39 UTC)
+## État courant (tenu à jour à chaque lot — dernière mise à jour : 6 déc. 16:08 UTC)
 
 Un écran pour savoir où on en est (décision de Sam, 13 novembre 2026). Chaque session met à jour **ses lignes** à chaque lot ; le détail et
 les preuves restent dans les entrées datées du journal, dessous. Ce qui est fermé quitte le tableau « En cours » pour la ligne « Fermé récemment ».
@@ -36,6 +36,8 @@ les preuves restent dans les entrées datées du journal, dessous. Ce qui est fe
 **Vitrine KERR (6 déc.)** : `docs/kerr.html` (FR/EN) et `docs/decouvrir.html` actualisés : SIG Terre/Lune/Mars, observatoire, vue Aéroport, Crew, Guerre et Studio. [Six films HDR muets intégrés](docs/marketing/SELECTION-VIDEOS-2026-12-06.md), HERO Endurance/Gargantua en autoplay contrôlable, secours SDR ; [preuves navigateur et manifest](docs/progress/marketing-2026-12-06/README.md). Documentation seulement, aucun changement du jeu, serveur et build inchangés.
 
 **Dette de vérification temporaire (6 déc.)** : à la demande de Sam, un bloc de `tests/pause-menu.test.ts` est ignoré pour débloquer la CI (attente de quatre modes antérieure à `mode-airport`). Les trois autres tests restent actifs ; contrat non corrigé. [Cause, couverture suspendue et réactivation obligatoire](docs/TEST-PAUSE-MENU-SUSPENDU-2026-12-06.md).
+
+**Test Crew (6 déc.)** : autre échec CI apparu après cette suspension (seuil mural de 15 ms, runner à 171,49 ms). À la demande de Sam, assertion d'envoi synchrone et de contenu de commande à la place du seuil ; aucun nouveau `skip`, aucun changement du produit. Test ciblé réussi, défaut d'envoi différé détecté par témoin injecté ; `bun run check` et suite complète locale réussis (3 529 réussites, 2 497 ignorés, 0 échec). CI de ce correctif à constater.
 
 **Les chiffres de référence (scène J0, Toulon-Hyères, vol)** — [fiche J0 de sortie de J2](docs/progress/j0/FICHE-kerr-mini-2026-11-13-sortie.md) :
 
@@ -97,6 +99,14 @@ l'état d'une mission ou d'un combat **non sauvé, dit** ; le réseau **« entre
 **Parcours joueur (5 déc.)** — [Contre-analyse et inventaire](docs/analyse-parcours-joueur/CONTRE-ANALYSE.md). Priorité proposée au secours Ranger–Endurance, à la visibilité des aurores et au retour au poste en A320. Lecture statique.
 
 ## Journal
+
+### 2026-12-06 16:08 UTC — Test Crew : vérifier l'envoi synchrone sans seuil de temps mural
+
+- Contribution à la destination : preuve du contrat de commandes équipage (§19), indépendante d'un seuil de 15 ms sensible à l'ordonnanceur du runner. Test seulement, aucun gain GPU/latence produit revendiqué et aucune modification du produit.
+- Contexte : la CI de `2231ecccc` ignore bien le bloc Pause demandé, puis échoue dans `tests/crew-posts.test.ts` sur `cmd.at - t0 < 15` (171,49 ms). Run [47669286969](https://github.com/TheSamLePirate/black-hole-gpu/actions/runs/47669286969) : 3 509 réussites, 2 476 ignorés, 1 échec. Sam autorise explicitement la stabilisation de ce second test.
+- Réalisé : présence de `crew-cmd` vérifiée immédiatement après `CrewActions.send`, avant tout `await` ; contenu attendu (pilote, action et arguments) vérifié. Seuil mural et sommeil de 20 ms supprimés. La branche de compatibilité avec l'ancien pilote garde son contrôle de délai. Aucun nouveau `skip`.
+- Preuves : fichiers Crew/Pause ciblés : **6 réussites, 1 ignoré, 0 échec, 40 assertions**. Un préchargement temporaire, hors dépôt et limité au processus de test, diffère `send` par `setTimeout(..., 0)` : le témoin échoue sur la commande absente, comme attendu ; le test actif voit donc l'envoi différé. Vérification complète locale : `bun run check` réussi (96/96 shaders compilés), puis mêmes paramètres CI : **3 529 réussites, 2 497 ignorés, 0 échec**, 6 026 tests / 1 353 fichiers en 326,88 s. Aucun `skip` ajouté pour Crew ; nouvelle CI à constater après publication. [Contexte et reprise](docs/TEST-PAUSE-MENU-SUSPENDU-2026-12-06.md).
+- Limite : la suspension du test Pause reste une dette indépendante, toujours à corriger et réactiver ; les résultats locaux ne valent pas une CI distante verte.
 
 ### 2026-12-06 15:39 UTC — Suspension temporaire d'un test Pause, à la demande de Sam
 
