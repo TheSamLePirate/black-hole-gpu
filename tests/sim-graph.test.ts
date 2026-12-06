@@ -8,32 +8,14 @@ import { diffSimBaseline, verifySimGraph } from "../src/sim/graph/verify";
 // - Adding a NEW violation fails tests immediately.
 // - Fixing a violation in S1..S5 requires removing its ID here, driving the count down to 0.
 const SIM_BASELINE_VIOLATION_IDS = [
-  // SYS-2: Release completeness
-  "sys2:release-missed:ac-f35-modes",
-  "sys2:release-missed:ac-f35-stovl",
-  "sys2:release-missed:ac-f35-carrier",
-  "sys2:release-missed:ac-a320-fmgc",
-  "sys2:release-missed:ac-a320-easy-to",
+  // SYS-2: Release completeness (S1 resolved all aircraft release gaps)
   "sys2:release-missed:sc-recover-rcs",
   "sys2:release-missed:cam-spectator-free",
   "sys2:release-missed:cam-airport-iss",
   "sys2:release-missed:cc-combat-war-eject",
-  "s1:a320-release-skips-ap-athr",
-  "s1:a320-app-manual-hijack",
-  // SYS-3: Vessel isolation
-  "sys3:vessel-switch-leak:ac-f35-modes",
-  "sys3:missing-craft-guard:ac-f35-modes",
-  "sys3:vessel-switch-leak:ac-f35-stovl",
-  "sys3:vessel-switch-leak:ac-f35-carrier",
-  "sys3:vessel-switch-leak:ac-f35-ils-rwy",
-  "sys3:vessel-switch-leak:ac-a320-easy-to",
-  "sys3:vessel-switch-leak:sc-pilot-holds",
+  // SYS-3: Vessel isolation (S1 resolved all vessel-switch leaks & A320 guards)
   "sys3:missing-craft-guard:sc-pilot-holds",
-  "sys3:vessel-switch-leak:sc-pilot-autos",
   "sys3:missing-craft-guard:sc-pilot-autos",
-  "sys3:vessel-switch-leak:sc-recover-rcs",
-  "s1:a320-jetstep-hijack",
-  "s1:a320-recover-break-unguarded",
   "s2:keep-key-no-aircraft-guard",
   // SYS-4: Docking & physics safety
   "s2:pilot-nan-flat-battery",
@@ -55,10 +37,7 @@ const SIM_BASELINE_VIOLATION_IDS = [
   "s4:session-paused-non-atomic-and-room",
   // SYS-10: OBC & audio integrity
   "s4:obc-adapter-and-speech-catch",
-  // SYS-11: Wheel & hub parity
-  "s1:a320-prepareflight-final-stand",
-  "s1:a320-wheel-missing-items",
-  "s1:a320-u-key-easy-takeoff",
+  // SYS-11: Wheel & hub parity (S1 resolved A320/F-35 wheel & hub)
   "s2:spacewheel-hides-lander-endurance",
   // SYS-12: TARS 100% coverage
   "sys12:tars-missing:ac-a320-easy-to",

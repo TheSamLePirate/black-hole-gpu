@@ -3466,6 +3466,11 @@ async function main() {
           return said;
         }
       }
+      if (fleet.active === "a320" && (camera.ourLanded || camera.rolling)) {
+        const said = camera.a320EasyTakeoff();
+        panel.toast(said);
+        return said;
+      }
       const airborne = !camera.ourLanded && !camera.rolling;
       const why = airborne
         ? t("Already in the air: U takes off from a runway or a deck")
@@ -5409,12 +5414,12 @@ async function main() {
           {
             label: { fr: "Décollage auto", en: "Auto take-off" },
             key: "U",
-            on: camera.pilot.auto === "takeoff",
+            on: !!(camera.rwyRun || camera.stoRun || camera.catRun),
             run: () => pilotAuto("takeoff"),
           },
         ],
       },
-      { label: { fr: "Postcombustion", en: "Afterburner" }, key: "⇧W", on: M.ab, run: () => say(camera.jetToggle("ab")) },
+      { label: { fr: "Postcombustion", en: "Afterburner" }, key: "⇧Z", on: M.ab, run: () => say(camera.jetToggle("ab")) },
       { label: { fr: "STOVL", en: "STOVL" }, key: "⇧B", on: camera.stovl.on, run: () => say(camera.stovlToggle()) },
       {
         label: { fr: "Train, volets", en: "Gear, flaps" },
@@ -6066,7 +6071,7 @@ async function main() {
     if (camera.ejection) return [];
     if (flying() && fleet.active === "f35")
       return [...fireItems(), ...jetWheel(), fleetSector(), interceptSector(), pcdSector(), ejectSector()];
-    if (flying() && fleet.active === "a320") return [...a320WheelNow(), fleetSector(), interceptSector(), tankerSector()];
+    if (flying() && fleet.active === "a320") return [...fireItems(), ...a320WheelNow(), fleetSector(), interceptSector(), tankerSector()];
     if (flying()) return spaceWheelNow();
     return [
       { label: { fr: "Vue", en: "View" }, key: "V", run: () => nextView(1) },

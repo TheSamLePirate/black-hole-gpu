@@ -273,6 +273,10 @@ function newFlight(this: CameraController) {
   this.a320Reverse = 0;
   this.a320Park = false;
   this.a320Fmgc = this.a320FmgcIn = this.a320FmgcOut = this.a320Ils = this.a320App = null;
+  this.clearAircraftModes();
+  this.stovl.on = false;
+  this.spaceRecover = null;
+  this.guardTook = null;
   this.hubCache = this.runwayCache = this.futureCache = this.kerrInfoCache = this.aimCache = null;
   this.contrails.clear();
   this.a320Fx?.reset();
@@ -1164,8 +1168,8 @@ function flyShip(this: CameraController, dt: number, pad: ReturnType<GamepadInpu
   const onWheels0 = !!this.rolling || !!this.local?.L.rolling;
   // (the A320's systems this frame — src/a320/fcs.ts —: its surfaces, slats, flaps, spoilers, engines, fuel)
   const a320 = fleet.active === "a320" ? this.a320Step(dtPilot, onWheels0 || !!this.ourLanded) : null;
-  // (the jet's systems — controller/jet.ts —: the autopilot's holds as the plane law's, the autothrottle)
-  let jetCmd = this.jetStep(inp, dtPilot);
+  // (the jet's systems — controller/jet.ts —: never run on A320, whose FMGC owns flight guidance)
+  let jetCmd = fleet.active === "a320" ? null : this.jetStep(inp, dtPilot);
   // (the A320's flight guidance — controller/a320ap.ts —: its autopilot's orders to its law)
   if (a320) {
     // (its taxi on the ground — controller/a320taxi.ts —: the route, the clearance, the guidance)

@@ -406,9 +406,8 @@ function a320AppStep(c: CameraController, F: Fmgc, i: FmgcIn, onWheels: boolean)
     A.join = joinFrom(W, g);
     if (F.apprArm) F.apprToggle();
   }
-  if (!F.athr) F.athrToggle();
   // (the autopilot let go by the pilot: flown by hand on the flight directors from then on — before AP7b it was engaged again
-  // at the next frame, the side stick's disconnection undone)
+  // at the next frame, the side stick's disconnection undone; Lot S1: never force A/THR/FCU/flaps/gear while manual)
   if (A.apWas && !F.ap) {
     A.manual = true;
     if (!F.fd1 && !F.fd2) F.fd1 = true;
@@ -416,6 +415,8 @@ function a320AppStep(c: CameraController, F: Fmgc, i: FmgcIn, onWheels: boolean)
   if (F.ap) A.manual = false;
   else if (!A.manual) F.ap1Toggle(i);
   A.apWas = F.ap;
+  if (A.manual) return;
+  if (!F.athr) F.athrToggle();
   let joinFt: number | null = null;
   if (A.leg !== "final") {
     let hdg = W.hdg;

@@ -302,7 +302,7 @@ export function prepareFlight(H: HubHost, o: FlightSetup): string {
   const name = F.len ? (F.icao ?? F.name) : F.name;
   // (at a stand: lined up first — the stand once the airport's network is in: FlightHub.go)
   if (start === "runway" || start === "stand") T.lineUp(F.len ? F : name);
-  else if (start === "final") T.glideTo(name, 15, 0.9, 110);
+  else if (start === "final") T.glideTo(name, 15, 0.9, ac === "a320" ? 92 : 110);
   else T.glideTo(name, 40, 6, 230);
   // (the fuel after the placing: it fills the tanks)
   const full = VESSELS[ac].fuelKg ?? 0;
@@ -335,5 +335,9 @@ export function prepareFlight(H: HubHost, o: FlightSetup): string {
     C.nav.on = { l: false, v: false };
     C.routeChanged();
   }
-  return tf("Ready: {0} — {1}", F.icao ?? F.name, start === "runway" ? t("lined up") : start === "final" ? t("on final") : t("cruising"));
+  return tf(
+    "Ready: {0} — {1}",
+    F.icao ?? F.name,
+    start === "runway" ? t("lined up") : start === "stand" ? t("at stand") : start === "final" ? t("on final") : t("cruising"),
+  );
 }

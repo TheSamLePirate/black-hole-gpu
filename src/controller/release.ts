@@ -13,7 +13,32 @@ import { isAircraft } from "../vessels";
 declare module "../controls" {
   interface CameraController {
     releaseAircraft: typeof releaseAircraft;
+    clearAircraftModes: typeof clearAircraftModes;
   }
+}
+
+/** Silently resets every aircraft-specific automation mode (used by switchVessel & newFlight). */
+function clearAircraftModes(this: CameraController): void {
+  if (this.ilsRun || this.a320App) this.ilsOff();
+  if (this.deckRun) this.deckOff();
+  this.rwyRun = null;
+  this.stoRun = null;
+  this.trapRun = null;
+  this.catRun = null;
+  this.a320To = null;
+  this.recovering = null;
+  this.aimRing = null;
+  this.brk = null;
+  this.holdPat = null;
+  if (this.warAuto) this.warAutoSet(false);
+  if (this.form) this.formOff();
+  if (this.icpt) this.icptOff();
+  if (this.orbitMode || this.tfAgl != null || this.aar || this.tankerPending) this.modesOff();
+  this.nav.on = { l: false, v: false };
+  const m = this.jetModes;
+  m.alt = m.hdg = m.spd = null;
+  m.ab = false;
+  m.bankMax = undefined;
 }
 
 /** Every mode flying the aircraft let go; what was let go (empty: nothing was engaged, or not an aircraft). */
@@ -28,9 +53,29 @@ function releaseAircraft(this: CameraController): string[] {
     this.deckOff();
     let_.push(t("deck approach"));
   }
-  if (this.rwyRun) {
+  if (this.trapRun || this.catRun || this.stoRun) {
+    this.trapRun = null;
+    this.catRun = null;
+    this.stoRun = null;
+    let_.push(t("carrier automation"));
+  }
+  if (this.rwyRun || this.a320To) {
     this.rwyRun = null;
+    this.a320To = null;
     let_.push(t("take-off run"));
+  }
+  if (this.warAuto) {
+    this.warAutoSet(false);
+    let_.push(t("war autopilot"));
+  }
+  if (this.recovering) {
+    this.recovering = null;
+    let_.push(t("recovery"));
+  }
+  if (this.brk || this.holdPat) {
+    this.brk = null;
+    this.holdPat = null;
+    let_.push(t("tactical order"));
   }
   if (this.form) {
     this.formOff();
@@ -48,14 +93,24 @@ function releaseAircraft(this: CameraController): string[] {
     this.nav.on = { l: false, v: false };
     let_.push(t("NAV"));
   }
-  const m = this.jetModes;
-  if (m.alt !== null || m.hdg !== null || m.spd !== null || m.ab) {
-    this.apSet({ ap: false, athr: false });
-    let_.push(t("autopilot and autothrottle"));
+  if (fleet.active === "a320") {
+    const F = this.a320Fmgc;
+    if (F && (F.ap1 || F.ap2 || F.athr || F.lat === "NAV")) {
+      if (F.ap1 || F.ap2 || F.athr) this.apSet({ ap: false, athr: false });
+      if (F.lat === "NAV") F.hdgPull(Math.round(F.hdg));
+      let_.push(t("autopilot and autothrottle"));
+    }
+  } else {
+    const m = this.jetModes;
+    if (m.alt !== null || m.hdg !== null || m.spd !== null || m.ab) {
+      this.apSet({ ap: false, athr: false });
+      m.ab = false;
+      let_.push(t("autopilot and autothrottle"));
+    }
   }
   return let_;
 }
 
 export function installRelease(C: { prototype: CameraController }) {
-  Object.assign(C.prototype, { releaseAircraft });
+  Object.assign(C.prototype, { releaseAircraft, clearAircraftModes });
 }

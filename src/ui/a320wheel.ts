@@ -214,7 +214,7 @@ export function a320Wheel(S: A320WheelState, A: A320WheelActions): WheelItem[] {
           label: { fr: `Autofrein ${AB[S.autobrake]}`, en: `Autobrake ${AB[S.autobrake]}` },
           key: "⇧B",
           on: S.autobrake > 0,
-          sub: [1, 2, 3].map((k) => ({ label: both(AB[k]!), on: S.autobrake === k, run: () => A.autobrake(k) })),
+          sub: [0, 1, 2, 3].map((k) => ({ label: both(AB[k]!), on: S.autobrake === k, run: () => A.autobrake(k) })),
         },
         { label: { fr: "Inverseurs", en: "Reversers" }, key: "⇧Z", on: S.reverse, run: () => A.reverse() },
         { label: { fr: "Frein de parc", en: "Parking brake" }, on: S.park, run: () => A.park() },

@@ -112,6 +112,7 @@ function orderHeard(this: CameraController, o: Order, from: { name: string; slot
 
 /** A break: the hard turn 90° off our heading to its side, the afterburner lit; then the heading held. */
 function breakStart(this: CameraController, id: "breakL" | "breakR"): string {
+  if (fleet.active === "a320") return t("Break: F-35 only");
   const f = this.jetFigures();
   if (!f || !Number.isFinite(f.hdg)) return t("The break: in the air");
   this.holdPat = null;

@@ -178,10 +178,13 @@ function switchVessel(this: CameraController, id: VesselId): string | null {
     applyConfig(this, fleet.config[id]);
     delete fleet.config[id];
     this.onJetStart();
-    this.pilot.auto = "none";
-    this.pilot.hold = "none";
-    this.pilot.throttle = 0;
-    this.pilot.omega = [0, 0, 0];
+    this.clearAircraftModes();
+    this.airFlight.reset(id);
+    this.pilot.newFlight();
+    this.rcsMode = "rotate";
+    this.spaceRecover = null;
+    this.guardTook = null;
+    this.entryRun = null;
     s.flightMode = "plane";
     this.outside.dist = VESSELS[id].viewDist;
     this.settleMount();
@@ -206,8 +209,13 @@ function switchVessel(this: CameraController, id: VesselId): string | null {
   setMountVessel(id);
   applyConfig(this, fleet.config[id]);
   delete fleet.config[id];
-  this.pilot.auto = "none";
-  this.pilot.hold = "none";
+  this.clearAircraftModes();
+  this.airFlight.reset(id);
+  this.pilot.newFlight();
+  this.rcsMode = "rotate";
+  this.spaceRecover = null;
+  this.guardTook = null;
+  this.entryRun = null;
   this.pilot.throttle = 0;
   this.pilot.omega = [0, 0, 0];
   // (its own way of flying the air: the Ranger as a plane, the Lander as a rocket)
