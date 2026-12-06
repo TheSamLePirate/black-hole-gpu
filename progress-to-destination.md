@@ -25,13 +25,15 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 - Suite : prochaine étape proposée, distincte du travail réalisé.
 ```
 
-## État courant (tenu à jour à chaque lot — dernière mise à jour : 6 déc. 13:37 UTC)
+## État courant (tenu à jour à chaque lot — dernière mise à jour : 6 déc. 14:40 UTC)
 
 Un écran pour savoir où on en est (décision de Sam, 13 novembre 2026). Chaque session met à jour **ses lignes** à chaque lot ; le détail et
 les preuves restent dans les entrées datées du journal, dessous. Ce qui est fermé quitte le tableau « En cours » pour la ligne « Fermé récemment ».
 (15 nov., 19:50 : page remise à un écran par la session d'analyse, à la demande de Sam — lignes périmées corrigées, rien du journal changé.)
 
 **Analyse du rendu (5 déc.)** : [entrelacement et performances](docs/ANALYSE-ENTRELACEMENT-PERFORMANCES-2026-12-05.md) — chemins raster/traceurs et essais déjà menés rapprochés du code ; pas de généralisation conseillée des lignes alternées. Priorités proposées : travail invisible, attributs préparés, mémoire et parcours spécialisés. Documentation seulement ; aucun gain nouveau mesuré, aucun réglage changé.
+
+**Vitrine KERR (6 déc.)** : `docs/kerr.html` (FR/EN) et `docs/decouvrir.html` actualisés : SIG Terre/Lune/Mars, observatoire, vue Aéroport, Crew, Guerre et Studio. [Six films HDR muets intégrés](docs/marketing/SELECTION-VIDEOS-2026-12-06.md), HERO Endurance/Gargantua en autoplay contrôlable, secours SDR ; [preuves navigateur et manifest](docs/progress/marketing-2026-12-06/README.md). Documentation seulement, aucun changement du jeu, serveur et build inchangés.
 
 **Les chiffres de référence (scène J0, Toulon-Hyères, vol)** — [fiche J0 de sortie de J2](docs/progress/j0/FICHE-kerr-mini-2026-11-13-sortie.md) :
 
@@ -93,6 +95,26 @@ l'état d'une mission ou d'un combat **non sauvé, dit** ; le réseau **« entre
 **Parcours joueur (5 déc.)** — [Contre-analyse et inventaire](docs/analyse-parcours-joueur/CONTRE-ANALYSE.md). Priorité proposée au secours Ranger–Endurance, à la visibilité des aurores et au retour au poste en A320. Lecture statique.
 
 ## Journal
+
+### 2026-12-06 14:40 UTC — Films HDR muets et HERO de la vitrine KERR
+
+- Contribution à la destination : expérience et présentation (§19) ; montrer les parcours du jeu avec des films identifiés comme rendus image par image. Documentation et assets de présentation uniquement, sans changement du jeu ni promesse de gain GPU.
+- Autorisation : Sam valide les six films, demande leurs versions HDR, sans son, et un HERO automatique avec effets. Réalisé : six HDR10 copiés sans réencodage et sans audio, six secours SDR H.264 CRF22, affiches ; HERO Endurance devant Gargantua (extrait demandé 10–17 s, copie de flux livrée 7,083 s, 1,92 Mio HDR / 1,37 Mio SDR). Sources `remote-results/` conservées.
+- Pages : bande-annonce sur les deux vitrines, six films sur Découvrir ; HERO muet inline en boucle, fondu vers son affiche aux raccords, dégradés de lisibilité, Pause/Lecture ≥ 44 px, pause hors écran/onglet masqué, aucun MP4 du HERO demandé initialement en mouvement réduit ou économie de données, secours SDR après erreur HDR. Galerie sur demande, `preload=none`, un seul film de galerie en lecture. Sources communes `docs/marketing/experience.css` et `.js`, copies inline synchronisées par `docs/marketing/sync-pages.ts` ; médias dans les chemins déjà copiés par le build, serveur/build non modifiés.
+- Preuves fichiers : [manifest](docs/marketing/video-manifest.json), `ffprobe` et SHA-256 — 14/14 fichiers vidéo sans audio et `moov` avant `mdat`, 7/7 HDR Main 10/hvc1/BT.2020/PQ avec métadonnées d'affichage maître et niveaux de lumière ; les six flux vidéo HDR complets sont identiques aux masters. Tailles mesurées des fichiers, pas coûts de rendu.
+- Preuves navigateur T3 sur ce Mac : HERO lu en HDR ; les six films lus en HDR et seek validé ; pause/reprise et langue, secours SDR après une URL erronée injectée, retour en haut relançant le HERO ; mouvement réduit et économie de données simulés dans des iframes : pas de source ni téléchargement du MP4 du HERO. 1280 × 800 et 390 × 844 sans débordement ; fondus de boucle et cible Pause de 44 px vérifiés. [Captures et limites](docs/progress/marketing-2026-12-06/README.md). Résultats montrés dans T3 avec extrait vidéo et graphique de poids après `html_preview`, puis `html_render`.
+- Contrôles : syntaxe des scripts, ressources/ancres locales et ID, synchronisation des copies inline, `git diff --check`. Docs consultées : MDN vidéo/autoplay, WebKit formats vidéo, FFmpeg (liens dans la sélection). Le visualiseur T3 refuse les URL `file:` ; vérification HTTP sur serveur statique temporaire limité aux docs (Range), ensuite arrêté ; onglet fermé.
+- Limites : pas de visionnage critique intégral des six films revendiqué, pas de test physique Safari/iPhone, pas de déploiement, tests/e2e du jeu et mesures thermiques/GPU non exécutés. Le serveur du jeu filtre toujours les MP4 de `/docs` ; il reste inchangé pour respecter le périmètre de Sam. Le site statique utilise les chemins de publication existants. Les captures PNG ne valident pas la luminance physique HDR du moniteur.
+
+### 2026-12-06 14:22 UTC — Vitrine KERR : découverte et fonctions récentes
+
+- Contribution à la destination : présentation de l'expérience complète (§19), cohérence de marque et accès aux parcours déjà implémentés. Documentation uniquement ; aucun changement du renderer, de la simulation ou de leurs contrats.
+- Réalisé : `docs/kerr.html` (FR/EN), `docs/decouvrir.html`, présentation partagée `docs/marketing/experience.css` ; nouveaux chapitres SIG Terre/Lune/Mars, observatoire multi-longueurs d'onde, vue Aéroport, Crew ; Guerre et Studio actualisés. Navigation par expérience, raccourci d'accès au contenu, focus visible, respect du mouvement réduit, contenu lisible sans JavaScript. Nombre d'outils TARS périmé et promesses trop générales de hors ligne/résolution retirés. Carte documentaire et README marketing tenus.
+- Sources : état du dépôt `d43038e82`, journal récent, plans GIS/GIS Lune-Mars, Aéroport, Guerre et Crew, code `src/gis/` et `src/telescope/`, guide `VIDEOS-PROMO.md`. Captures existantes réutilisées ; l'illustration du télescope vient du manuel historique et ne démontre pas la nouvelle interface du ciel profond.
+- Preuves : contrôles statiques des deux HTML (aucun ID dupliqué, aucune ressource locale ou ancre locale manquante, syntaxe des deux scripts analysée), `git diff --check` sans erreur. Aperçus T3 à 1440 et 390 px : parties supérieures et nouveaux chapitres observés. Copies temporaires d'aperçu avec hauteurs fixes à la place des unités de viewport ; pour la maquette mobile finale, scripts retirés de la copie temporaire. Le premier aperçu T3 a refusé `100svh` ; le chargement dynamique du sélecteur météo est refusé dans le bac à sable d'aperçu (pas une preuve de défaut du site). Interactions complètes en navigateur, e2e et tests du jeu non exécutés ; pas de mesure de performance.
+- Vidéos : métadonnées `ffprobe` lues pour préparer une sélection de six films récents (4–5 décembre), listée dans `docs/marketing/SELECTION-VIDEOS-2026-12-06.md`. Aucune nouvelle vidéo copiée, compressée ou intégrée ; film d'archive existant conservé, lecture volontaire. La cadence des fichiers n'est pas une mesure de celle du jeu.
+- Captures documentaires : [aperçus conservés](docs/progress/marketing-2026-12-06/README.md), premiers 4 000 pixels à 728 px de large ; présentation à onglets montrée dans T3 après `html_preview`, puis `html_render`.
+- Limites / suite : validation de la sélection par Sam, visionnage intégral et choix des extraits, puis seulement copies web, affiches et intégration des films retenus. Aucun gain de qualité du jeu ou de cadence revendiqué.
 
 ### 2026-12-06 13:37 UTC — Refonte UI AAA : Lots L2 à L6 (0 violation sur INV-1..INV-11, e2e Chrome 9/9 PASS, 0 erreur JS)
 

@@ -57,7 +57,7 @@ Anglais et français (`.fr.md`) quand les deux existent. Ils décrivent les touc
 
 | Document | Sujet |
 |---|---|
-| [comment-jouer.html](comment-jouer.html), [decouvrir.html](decouvrir.html), [kerr.html](kerr.html) | Pages publiées avec le site (français, illustrées) |
+| [comment-jouer.html](comment-jouer.html), [decouvrir.html](decouvrir.html), [kerr.html](kerr.html) | Pages publiées avec le site ; vitrine KERR FR/EN et découverte détaillée actualisées le 6 décembre 2026 (SIG planétaire, observatoire, aéroports, Crew) |
 | [F35.md](F35.md) / [F35.fr.md](F35.fr.md) | Le F-35B et le F-35C : touches, loi de vol, autopilote, radar, armes, porte-avions, école |
 | [VAISSEAUX.md](VAISSEAUX.md) / [VAISSEAUX.fr.md](VAISSEAUX.fr.md) | Ranger, Lander, Endurance : assistance, touches, autopilotes, protections, école, missions |
 | [CAMERA.md](CAMERA.md) / [CAMERA.fr.md](CAMERA.fr.md) | Caméra libre, voyages, vues autour de tout appareil |
@@ -167,7 +167,7 @@ Les plans terminés restent comme historique des décisions. Avant de reprendre 
 | `AUDIT-*.md`, `REVIEW-*.md`, [MERGE-PERF-RENDER.md](MERGE-PERF-RENDER.md) | Audits et revues datés |
 | [E2E-CAMPAIGN-2026-10-13.md](E2E-CAMPAIGN-2026-10-13.md), [CAMPAGNE-AUTOPILOTES-2026-10-07.md](CAMPAGNE-AUTOPILOTES-2026-10-07.md) | Comptes rendus de campagnes |
 | [agent/](agent/) | Notes pour le Claude d'Alex (`<sujet>_<AAAA-MM-JJ-HH-MM-SS>.md`, UTC) |
-| [marketing/](marketing/README.md), [video/](video/), [img/](img/) | Matériel de présentation, vidéos, images des docs |
+| [marketing/](marketing/README.md), [video/](video/), [img/](img/) | Matériel de présentation ; [six films HDR muets et HERO validés le 6 décembre](marketing/SELECTION-VIDEOS-2026-12-06.md), [manifest vidéo](marketing/video-manifest.json) ; `marketing/experience.css` et `experience.js`, synchronisés inline par `marketing/sync-pages.ts` ; [aperçus et preuves](progress/marketing-2026-12-06/README.md) |
 
 ---
 

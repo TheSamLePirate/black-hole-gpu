@@ -1,0 +1,400 @@
+{
+  "createdUTC": "2026-12-06T14:29:38.523Z",
+  "verifiedUTC": "2026-12-06T14:36:04.688Z",
+  "sourceCommit": "d43038e82",
+  "method": "HDR video stream copy, audio removed, faststart; SDR H.264 CRF22 medium threads2; original sources untouched",
+  "heroSelection": {
+    "source": "gargantua",
+    "requestedFromSeconds": 10,
+    "requestedDurationSeconds": 7
+  },
+  "films": [
+    {
+      "id": "trailer",
+      "sourceHDR": "remote-results/trailer/kerr-bande-annonce-hdr10-ciel.mp4",
+      "sourceSDR": "remote-results/trailer/kerr-bande-annonce-sdr-apercu-ciel.mp4",
+      "hdrVideoStreamSHA256": "SHA256=ae1d74a6850881a01fda824ff0f6d52b0b03162da5553be5a5240fff3a21dc04",
+      "hdrVideoStreamIdenticalToSource": true,
+      "poster": "docs/img/marketing/kerr-trailer-poster.jpg",
+      "hdr": {
+        "path": "docs/video/kerr-trailer-hdr.mp4",
+        "bytes": 27831861,
+        "durationSeconds": 148.375,
+        "audioStreams": 0,
+        "width": 1280,
+        "height": 720,
+        "fps": "24/1",
+        "codec": "hevc",
+        "profile": "Main 10",
+        "tag": "hvc1",
+        "primaries": "bt2020",
+        "transfer": "smpte2084",
+        "faststart": true,
+        "hdrMetadata": [
+          {
+            "side_data_type": "Mastering display metadata",
+            "red_x": "35400/50000",
+            "red_y": "14600/50000",
+            "green_x": "8500/50000",
+            "green_y": "39850/50000",
+            "blue_x": "6550/50000",
+            "blue_y": "2300/50000",
+            "white_point_x": "15635/50000",
+            "white_point_y": "16450/50000",
+            "min_luminance": "1/10000",
+            "max_luminance": "8120000/10000"
+          },
+          {
+            "side_data_type": "Content light level metadata",
+            "max_content": 812,
+            "max_average": 0
+          }
+        ]
+      },
+      "sdr": {
+        "path": "docs/video/kerr-trailer-sdr.mp4",
+        "bytes": 28290341,
+        "durationSeconds": 148.375,
+        "audioStreams": 0,
+        "width": 1280,
+        "height": 720,
+        "fps": "24/1",
+        "codec": "h264",
+        "profile": "High",
+        "tag": "avc1",
+        "faststart": true
+      }
+    },
+    {
+      "id": "earth",
+      "sourceHDR": "remote-results/final2/promo-earth/film-hdr.mp4",
+      "sourceSDR": "remote-results/final2/promo-earth/film-sdr-apercu.mp4",
+      "hdrVideoStreamSHA256": "SHA256=8993cc8dd54b2e1fbf90cfc2db9eba0a0857fecc07b71f6a00056d3f74802183",
+      "hdrVideoStreamIdenticalToSource": true,
+      "poster": "docs/img/marketing/kerr-earth-poster.jpg",
+      "hdr": {
+        "path": "docs/video/kerr-earth-hdr.mp4",
+        "bytes": 20457569,
+        "durationSeconds": 40,
+        "audioStreams": 0,
+        "width": 1280,
+        "height": 720,
+        "fps": "24/1",
+        "codec": "hevc",
+        "profile": "Main 10",
+        "tag": "hvc1",
+        "primaries": "bt2020",
+        "transfer": "smpte2084",
+        "faststart": true,
+        "hdrMetadata": [
+          {
+            "side_data_type": "Mastering display metadata",
+            "red_x": "35400/50000",
+            "red_y": "14600/50000",
+            "green_x": "8500/50000",
+            "green_y": "39850/50000",
+            "blue_x": "6550/50000",
+            "blue_y": "2300/50000",
+            "white_point_x": "15635/50000",
+            "white_point_y": "16450/50000",
+            "min_luminance": "1/10000",
+            "max_luminance": "8120000/10000"
+          },
+          {
+            "side_data_type": "Content light level metadata",
+            "max_content": 812,
+            "max_average": 0
+          }
+        ]
+      },
+      "sdr": {
+        "path": "docs/video/kerr-earth-sdr.mp4",
+        "bytes": 16501919,
+        "durationSeconds": 40,
+        "audioStreams": 0,
+        "width": 1280,
+        "height": 720,
+        "fps": "24/1",
+        "codec": "h264",
+        "profile": "High",
+        "tag": "avc1",
+        "faststart": true
+      }
+    },
+    {
+      "id": "airport",
+      "sourceHDR": "remote-results/final2/promo-airliner-klax/film-hdr.mp4",
+      "sourceSDR": "remote-results/final2/promo-airliner-klax/film-sdr-apercu.mp4",
+      "hdrVideoStreamSHA256": "SHA256=69859cdf884b745b6c5f2806521f75255036e858b926dea84e5dc2860c5087fc",
+      "hdrVideoStreamIdenticalToSource": true,
+      "poster": "docs/img/marketing/kerr-airport-poster.jpg",
+      "hdr": {
+        "path": "docs/video/kerr-airport-hdr.mp4",
+        "bytes": 11912818,
+        "durationSeconds": 60,
+        "audioStreams": 0,
+        "width": 1280,
+        "height": 720,
+        "fps": "24/1",
+        "codec": "hevc",
+        "profile": "Main 10",
+        "tag": "hvc1",
+        "primaries": "bt2020",
+        "transfer": "smpte2084",
+        "faststart": true,
+        "hdrMetadata": [
+          {
+            "side_data_type": "Mastering display metadata",
+            "red_x": "35400/50000",
+            "red_y": "14600/50000",
+            "green_x": "8500/50000",
+            "green_y": "39850/50000",
+            "blue_x": "6550/50000",
+            "blue_y": "2300/50000",
+            "white_point_x": "15635/50000",
+            "white_point_y": "16450/50000",
+            "min_luminance": "1/10000",
+            "max_luminance": "8120000/10000"
+          },
+          {
+            "side_data_type": "Content light level metadata",
+            "max_content": 812,
+            "max_average": 0
+          }
+        ]
+      },
+      "sdr": {
+        "path": "docs/video/kerr-airport-sdr.mp4",
+        "bytes": 10469586,
+        "durationSeconds": 60,
+        "audioStreams": 0,
+        "width": 1280,
+        "height": 720,
+        "fps": "24/1",
+        "codec": "h264",
+        "profile": "High",
+        "tag": "avc1",
+        "faststart": true
+      }
+    },
+    {
+      "id": "moon",
+      "sourceHDR": "remote-results/moon-final/film-hdr.mp4",
+      "sourceSDR": "remote-results/moon-final/film-sdr-apercu.mp4",
+      "hdrVideoStreamSHA256": "SHA256=25bb46f970e395d0d2e332f76fcf564c0767f0f5dbd7ef10ae20304ff921b65c",
+      "hdrVideoStreamIdenticalToSource": true,
+      "poster": "docs/img/marketing/kerr-moon-poster.jpg",
+      "hdr": {
+        "path": "docs/video/kerr-moon-hdr.mp4",
+        "bytes": 34654785,
+        "durationSeconds": 44,
+        "audioStreams": 0,
+        "width": 1280,
+        "height": 720,
+        "fps": "24/1",
+        "codec": "hevc",
+        "profile": "Main 10",
+        "tag": "hvc1",
+        "primaries": "bt2020",
+        "transfer": "smpte2084",
+        "faststart": true,
+        "hdrMetadata": [
+          {
+            "side_data_type": "Mastering display metadata",
+            "red_x": "35400/50000",
+            "red_y": "14600/50000",
+            "green_x": "8500/50000",
+            "green_y": "39850/50000",
+            "blue_x": "6550/50000",
+            "blue_y": "2300/50000",
+            "white_point_x": "15635/50000",
+            "white_point_y": "16450/50000",
+            "min_luminance": "1/10000",
+            "max_luminance": "8120000/10000"
+          },
+          {
+            "side_data_type": "Content light level metadata",
+            "max_content": 812,
+            "max_average": 0
+          }
+        ]
+      },
+      "sdr": {
+        "path": "docs/video/kerr-moon-sdr.mp4",
+        "bytes": 19315947,
+        "durationSeconds": 44,
+        "audioStreams": 0,
+        "width": 1280,
+        "height": 720,
+        "fps": "24/1",
+        "codec": "h264",
+        "profile": "High",
+        "tag": "avc1",
+        "faststart": true
+      }
+    },
+    {
+      "id": "mars",
+      "sourceHDR": "remote-results/mars-final/film-hdr.mp4",
+      "sourceSDR": "remote-results/mars-final/film-sdr-apercu.mp4",
+      "hdrVideoStreamSHA256": "SHA256=d79e6d18488882896e2f144e5abd7692b141d821b8b790303a0042e4ce9599f2",
+      "hdrVideoStreamIdenticalToSource": true,
+      "poster": "docs/img/marketing/kerr-mars-poster.jpg",
+      "hdr": {
+        "path": "docs/video/kerr-mars-hdr.mp4",
+        "bytes": 2554563,
+        "durationSeconds": 42,
+        "audioStreams": 0,
+        "width": 1280,
+        "height": 720,
+        "fps": "24/1",
+        "codec": "hevc",
+        "profile": "Main 10",
+        "tag": "hvc1",
+        "primaries": "bt2020",
+        "transfer": "smpte2084",
+        "faststart": true,
+        "hdrMetadata": [
+          {
+            "side_data_type": "Mastering display metadata",
+            "red_x": "35400/50000",
+            "red_y": "14600/50000",
+            "green_x": "8500/50000",
+            "green_y": "39850/50000",
+            "blue_x": "6550/50000",
+            "blue_y": "2300/50000",
+            "white_point_x": "15635/50000",
+            "white_point_y": "16450/50000",
+            "min_luminance": "1/10000",
+            "max_luminance": "8120000/10000"
+          },
+          {
+            "side_data_type": "Content light level metadata",
+            "max_content": 812,
+            "max_average": 0
+          }
+        ]
+      },
+      "sdr": {
+        "path": "docs/video/kerr-mars-sdr.mp4",
+        "bytes": 4071122,
+        "durationSeconds": 42,
+        "audioStreams": 0,
+        "width": 1280,
+        "height": 720,
+        "fps": "24/1",
+        "codec": "h264",
+        "profile": "High",
+        "tag": "avc1",
+        "faststart": true
+      }
+    },
+    {
+      "id": "gargantua",
+      "sourceHDR": "remote-results/final2/promo-gargantua/film-hdr.mp4",
+      "sourceSDR": "remote-results/final2/promo-gargantua/film-sdr-apercu.mp4",
+      "hdrVideoStreamSHA256": "SHA256=b256da86610f35fd000b837dd8f4b0d398c7df3d4db72ba4438412fab0f6d638",
+      "hdrVideoStreamIdenticalToSource": true,
+      "poster": "docs/img/marketing/kerr-gargantua-poster.jpg",
+      "hdr": {
+        "path": "docs/video/kerr-gargantua-hdr.mp4",
+        "bytes": 12626995,
+        "durationSeconds": 75,
+        "audioStreams": 0,
+        "width": 1280,
+        "height": 720,
+        "fps": "24/1",
+        "codec": "hevc",
+        "profile": "Main 10",
+        "tag": "hvc1",
+        "primaries": "bt2020",
+        "transfer": "smpte2084",
+        "faststart": true,
+        "hdrMetadata": [
+          {
+            "side_data_type": "Mastering display metadata",
+            "red_x": "35400/50000",
+            "red_y": "14600/50000",
+            "green_x": "8500/50000",
+            "green_y": "39850/50000",
+            "blue_x": "6550/50000",
+            "blue_y": "2300/50000",
+            "white_point_x": "15635/50000",
+            "white_point_y": "16450/50000",
+            "min_luminance": "1/10000",
+            "max_luminance": "8120000/10000"
+          },
+          {
+            "side_data_type": "Content light level metadata",
+            "max_content": 812,
+            "max_average": 0
+          }
+        ]
+      },
+      "sdr": {
+        "path": "docs/video/kerr-gargantua-sdr.mp4",
+        "bytes": 10005511,
+        "durationSeconds": 75,
+        "audioStreams": 0,
+        "width": 1280,
+        "height": 720,
+        "fps": "24/1",
+        "codec": "h264",
+        "profile": "High",
+        "tag": "avc1",
+        "faststart": true
+      }
+    }
+  ],
+  "hero": {
+    "hdr": {
+      "path": "docs/video/kerr-hero-hdr.mp4",
+      "bytes": 2017247,
+      "durationSeconds": 7.083333,
+      "audioStreams": 0,
+      "width": 1280,
+      "height": 720,
+      "fps": "24/1",
+      "codec": "hevc",
+      "profile": "Main 10",
+      "tag": "hvc1",
+      "primaries": "bt2020",
+      "transfer": "smpte2084",
+      "faststart": true,
+      "hdrMetadata": [
+        {
+          "side_data_type": "Mastering display metadata",
+          "red_x": "35400/50000",
+          "red_y": "14600/50000",
+          "green_x": "8500/50000",
+          "green_y": "39850/50000",
+          "blue_x": "6550/50000",
+          "blue_y": "2300/50000",
+          "white_point_x": "15635/50000",
+          "white_point_y": "16450/50000",
+          "min_luminance": "1/10000",
+          "max_luminance": "8120000/10000"
+        },
+        {
+          "side_data_type": "Content light level metadata",
+          "max_content": 812,
+          "max_average": 0
+        }
+      ]
+    },
+    "sdr": {
+      "path": "docs/video/kerr-hero-sdr.mp4",
+      "bytes": 1441244,
+      "durationSeconds": 7.083333,
+      "audioStreams": 0,
+      "width": 1280,
+      "height": 720,
+      "fps": "24/1",
+      "codec": "h264",
+      "profile": "High",
+      "tag": "avc1",
+      "faststart": true
+    },
+    "poster": "docs/img/marketing/kerr-hero-poster.jpg"
+  }
+}

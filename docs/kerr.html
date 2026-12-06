@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>KERR — le vrai monde, le ciel vivant, jusqu'à Gargantua</title>
-<meta name="description" content="KERR : un simulateur de vol dans le navigateur. F-35B et A320 au-dessus de la vraie Terre, 5 000 aéroports, une météo vivante, puis l'orbite, la Lune et le trou noir Gargantua. Gratuit, sans installation.">
-<meta property="og:title" content="KERR — le vrai monde, le ciel vivant, jusqu'à Gargantua">
-<meta property="og:description" content="Un simulateur de vol dans le navigateur : la vraie Terre, une météo vivante, l'espace et Gargantua.">
+<title>KERR — La Terre. Les étoiles. Vous aux commandes.</title>
+<meta name="description" content="Pilotez un F-35 ou un A320, explorez Terre, Lune et Mars en SIG 3D, observez le ciel profond et le trafic des aéroports. Puis volez jusqu'à Gargantua. KERR, la simulation WebGPU gratuite dans votre navigateur.">
+<meta property="og:title" content="KERR — La Terre. Les étoiles. Vous aux commandes.">
+<meta property="og:description" content="Du vol au SIG 3D, des aéroports au ciel profond. Un même univers à explorer, de la Terre à Gargantua.">
 <meta property="og:image" content="img/showcase/og.jpg">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#050507">
@@ -200,8 +200,244 @@
   .lb button { position: absolute; background: rgba(255,255,255,0.06); border: 1px solid var(--line); color: var(--text); width: 48px; height: 48px; border-radius: 50%; font-size: 1.3rem; cursor: pointer; }
   .lb .x { top: 18px; right: 18px; } .lb .prev { left: 18px; top: 50%; } .lb .next { right: 18px; top: 50%; }
 </style>
+<!-- KERR_MARKETING_STYLE_START -->
+<style>
+/* Shared presentation for the two public KERR pages. No game styles. */
+:root { --ice: #a6d9e8; }
+.eyebrow { line-height: 1.5; }
+section[id], header[id], div[id] { scroll-margin-top: 90px; }
+:focus-visible { outline: 2px solid var(--ice); outline-offset: 6px; }
+.skip-link { position: fixed; top: -100px; left: 20px; z-index: 100; background: var(--gold); color: #080a0e; padding: 12px 20px; }
+.skip-link:focus { top: 16px; }
+.chapter-nav { display: flex; flex-wrap: wrap; justify-content: center; gap: 0; border-block: 1px solid var(--line); background: #090b10; }
+.chapter-nav a { flex: 1 1 150px; padding: 24px 20px; text-align: center; text-decoration: none; font-size: .78rem; letter-spacing: .13em; text-transform: uppercase; border-right: 1px solid var(--line); transition: color .2s, background .2s; }
+.chapter-nav a:hover { color: var(--gold); background: #12151b; }
+.chapter-nav small { color: var(--gold); margin-right: 10px; font-size: .65rem; }
+.experience { background: radial-gradient(ellipse at 90% 30%, #14252d66, transparent 60%); }
+.experience .section-intro { display: flex; justify-content: space-between; gap: 40px; align-items: flex-end; margin-bottom: 48px; }
+.experience .section-intro h2 { max-width: 760px; }
+.experience .edition { color: var(--ice); font-size: .7rem; letter-spacing: .16em; text-transform: uppercase; white-space: nowrap; padding-bottom: 22px; }
+.experience-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
+.experience-card { min-width: 0; background: #0c1016; border: 1px solid var(--line); overflow: hidden; }
+.experience-card .visual { display: block; overflow: hidden; aspect-ratio: 16 / 10; }
+.experience-card img { width: 100%; height: 100%; object-fit: cover; transition: transform .6s; }
+.experience-card:hover img { transform: scale(1.035); }
+.experience-card .copy { padding: clamp(22px, 2.8vw, 34px); }
+.experience-card .index { color: var(--ice); font-size: .7rem; letter-spacing: .16em; text-transform: uppercase; }
+.experience-card h3 { font-size: clamp(1.4rem, 2.2vw, 2rem); line-height: 1.15; margin: 16px 0; }
+.experience-card p { color: #b6beca; font-size: .94rem; line-height: 1.65; }
+.experience-card ul { padding: 18px 0 0; margin: 20px 0 0; list-style: none; border-top: 1px solid var(--line); color: #d3dae2; font-size: .8rem; line-height: 1.65; }
+.experience-card li + li { margin-top: 8px; }
+.experience-card li::before { content: "+"; color: var(--gold); margin-right: 10px; }
+.experience-note { color: var(--muted); font-size: .78rem; max-width: 850px; margin: 24px 0 0; }
+.mission-band { display: grid; grid-template-columns: 1.15fr 1fr; gap: 60px; align-items: center; padding-top: 75px; }
+.mission-band .lead { max-width: 650px; }
+.mission-links { display: grid; gap: 0; border-top: 1px solid var(--line); }
+.mission-links a { display: flex; justify-content: space-between; align-items: center; padding: 20px 0; border-bottom: 1px solid var(--line); text-decoration: none; color: #d3dae2; }
+.mission-links a:hover { color: var(--gold); }
+.mission-links a::after { content: "↗"; color: var(--gold); margin-left: 20px; }
+.hero .hero-summary { color: #c3c9d2; max-width: 660px; font-size: clamp(.9rem, 1.2vw, 1.05rem); line-height: 1.65; margin: -8px 0 28px; text-shadow: 0 2px 12px #000; }
+.hero .edition-label { display: inline-flex; gap: 10px; align-items: center; color: var(--ice); font-size: .68rem; letter-spacing: .16em; text-transform: uppercase; margin-bottom: 18px; }
+.hero .edition-label::before { content: ""; width: 6px; height: 6px; background: var(--ice); border-radius: 50%; }
+.btn { border-radius: 2px; }
+.nav, .bar { background: linear-gradient(#050507dd, #05050700); }
+.nav .brand { letter-spacing: .3em; font-size: 1.3rem; }
+.nav ul { gap: 17px; }
+.nav ul a { font-size: .8rem; }
+.hero h1 .thin { max-width: 850px; font-size: clamp(1.4rem, 3.2vw, 2.6rem); line-height: 1.15; margin-block: 24px; }
+.hero h1 .glow { letter-spacing: .14em; }
+.hero .meta { max-width: 740px; line-height: 1.8; }
+.rv { opacity: 1; transform: none; }
+/* A single native video; composited gradients keep the interface readable. */
+.hero-video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center; opacity: 0; transition: opacity .7s ease; pointer-events: none; }
+.hero.video-ready .hero-video { opacity: 1; }
+.hero::before { content: ""; position: absolute; inset: 0; z-index: 1; background: linear-gradient(90deg, #050507a6, #05050733 65%, transparent); pointer-events: none; }
+.hero::after { z-index: 1; pointer-events: none; }
+.hero-toggle { position: absolute; z-index: 4; right: var(--gutter, 28px); bottom: 24px; min-height: 44px; min-width: 44px; color: #eee; background: #080b10b3; border: 1px solid #ffffff40; border-radius: 2px; padding: 11px 16px; font: 500 .75rem/1.2 var(--sans); cursor: pointer; backdrop-filter: blur(12px); }
+.hero-toggle:hover { background: #151c25e6; border-color: var(--gold); }
+.hero-toggle[hidden] { display: none; }
+.hero .bg img, .hero .hero-bg { animation: none; transform: none; }
+.hero .hero-bg { inset: 0; }
+.film-catalogue { padding-block: clamp(70px, 9vw, 130px); }
+.film-catalogue .lead { margin-bottom: 36px; }
+.film-catalogue figure { margin: 0; min-width: 0; }
+.film-catalogue video { display: block; width: 100%; aspect-ratio: 16 / 9; background: #050507; object-fit: contain; border: 1px solid var(--line); }
+.film-catalogue figcaption { padding: 18px 0 24px; border-bottom: 1px solid var(--line); }
+.film-catalogue figcaption strong { display: block; font-size: 1.15rem; margin-bottom: 4px; }
+.film-catalogue figcaption span { font-size: .82rem; color: var(--muted); }
+.film-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 30px 24px; margin-top: 40px; }
+.film-caption { color: var(--muted); font-size: .78rem; margin-top: 24px; max-width: 850px; }
+@media (min-width: 1000px) {
+  .experience-card:nth-child(2) { margin-top: 42px; }
+  .experience-card:nth-child(3) { margin-top: 84px; }
+}
+@media (max-width: 999px) {
+  .bar nav > a:not(.play-sm) { display: none; }
+  .experience-grid { grid-template-columns: 1fr; }
+  .experience-card { display: grid; grid-template-columns: 1fr 1fr; }
+  .experience-card .visual { aspect-ratio: auto; min-height: 300px; }
+  .mission-band { gap: 32px; }
+}
+@media (max-width: 640px) {
+  .hero::before { background: linear-gradient(180deg, #05050722 20%, #05050788 48%, #05050766 70%, #050507aa); }
+  .film-grid { grid-template-columns: 1fr; }
+  .hero-toggle { bottom: 18px; right: 16px; padding: 10px 12px; }
+  .experience .section-intro { display: block; }
+  .experience .edition { display: block; padding: 8px 0 0; }
+  .experience-card { display: block; }
+  .experience-card .visual { aspect-ratio: 16 / 10; min-height: 0; }
+  .mission-band { grid-template-columns: 1fr; padding-top: 45px; }
+  .chapter-nav a { flex-basis: 33.333%; font-size: .65rem; padding: 18px 8px; }
+  .chapter-nav small { display: block; margin: 0 0 8px; }
+  .hero { min-height: 780px; height: auto; }
+  .hero-content { padding-top: 170px; padding-bottom: 90px; }
+  .hero .hero-summary { max-width: 38ch; }
+  .bar { gap: 8px; }
+  .bar nav { gap: 14px; }
+  .bar .brand { gap: 8px; font-size: 1rem; }
+  .bar .brand img { width: 30px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+}
+</style>
+<!-- KERR_MARKETING_STYLE_END -->
+<!-- KERR_MARKETING_SCRIPT_START -->
+<script type="module">
+/* Marketing pages only: silent HDR-first films and a controllable ambient hero. */
+(() => {
+  const fr = () => document.documentElement.lang === "fr";
+  const hdrType = 'video/mp4; codecs="hvc1.2.4.L93.B0"';
+  const hero = document.querySelector("[data-hero-video]");
+  const heroSection = hero?.closest(".hero");
+  const motionButton = document.querySelector("[data-hero-toggle]");
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)");
+  let visible = true;
+  let requested = !reduce.matches && !navigator.connection?.saveData;
+  let explicitlyStarted = false;
+  let userPaused = false;
+  let blocked = false;
+  let galleryPlaying = false;
+
+  function label() {
+    if (!motionButton) return;
+    const playing = hero && !hero.paused;
+    motionButton.textContent = playing ? "Ⅱ Pause" : (fr() ? "▶ Animer le paysage" : "▶ Play background");
+    motionButton.setAttribute("aria-label", playing ? (fr() ? "Mettre le paysage en pause" : "Pause background video") : (fr() ? "Lire le film de fond, sans son" : "Play silent background video"));
+    motionButton.setAttribute("aria-pressed", String(playing));
+  }
+
+  function loadHero() {
+    if (hero.hasAttribute("src")) return;
+    hero.muted = true;
+    const canHDR = Boolean(hero.canPlayType(hdrType));
+    hero.dataset.variant = canHDR ? "hdr" : "sdr";
+    hero.src = canHDR ? hero.dataset.hdr : hero.dataset.sdr;
+    hero.load();
+  }
+
+  function updateHero() {
+    if (!hero) return;
+    const allowed = requested && visible && !document.hidden && !galleryPlaying && !blocked;
+    hero.autoplay = allowed;
+    if (!allowed) {
+      hero.pause();
+      label();
+      return;
+    }
+    loadHero();
+    hero.play().catch((error) => {
+      // Leaving the viewport during load can abort play(); it is not an autoplay refusal.
+      if (error.name === "AbortError") return;
+      blocked = true;
+      label();
+    });
+  }
+
+  if (hero && motionButton) {
+    motionButton.hidden = false;
+    label();
+    hero.addEventListener("playing", () => {
+      label();
+    });
+    // Dissolve through the matching still at each loop boundary. Only CSS opacity
+    // changes; no canvas, shader, second decoder or per-frame animation loop.
+    hero.addEventListener("timeupdate", () => {
+      if (hero.paused) return;
+      heroSection.classList.toggle("video-ready", hero.currentTime > 0.25 && hero.duration - hero.currentTime > 1);
+    });
+    hero.addEventListener("pause", label);
+    hero.addEventListener("error", () => {
+      if (hero.dataset.variant === "hdr") {
+        hero.autoplay = false;
+        hero.dataset.variant = "sdr";
+        hero.src = hero.dataset.sdr;
+        hero.load();
+        blocked = false;
+        updateHero();
+      } else {
+        blocked = true;
+        heroSection.classList.remove("video-ready");
+        label();
+      }
+    });
+    motionButton.addEventListener("click", () => {
+      requested = hero.paused;
+      userPaused = !requested;
+      explicitlyStarted = requested;
+      blocked = false;
+      updateHero();
+    });
+    new IntersectionObserver(([entry]) => {
+      visible = entry.isIntersecting;
+      updateHero();
+    }, { threshold: 0.1 }).observe(heroSection);
+    document.addEventListener("visibilitychange", updateHero);
+    reduce.addEventListener("change", () => {
+      requested = !userPaused && !reduce.matches && !navigator.connection?.saveData;
+      explicitlyStarted = false;
+      blocked = false;
+      if (reduce.matches) heroSection.classList.remove("video-ready");
+      updateHero();
+    });
+    navigator.connection?.addEventListener("change", () => {
+      if (navigator.connection.saveData && !explicitlyStarted) {
+        requested = false;
+        updateHero();
+      }
+    });
+    new MutationObserver(label).observe(document.documentElement, { attributes: true, attributeFilter: ["lang"] });
+  }
+
+  const films = [...document.querySelectorAll("video[data-film]")];
+  for (const film of films) {
+    film.muted = true;
+    film.addEventListener("error", () => {
+      if (film.dataset.fallback || !film.dataset.sdr) return;
+      film.dataset.fallback = "true";
+      const resume = !film.paused;
+      film.src = film.dataset.sdr;
+      film.load();
+      if (resume) film.play().catch(() => {});
+    });
+    film.addEventListener("play", () => {
+      for (const other of films) if (other !== film) other.pause();
+      galleryPlaying = true;
+      updateHero();
+    });
+    const end = () => { galleryPlaying = films.some((other) => !other.paused); };
+    film.addEventListener("pause", end);
+    film.addEventListener("ended", end);
+    new IntersectionObserver(([entry]) => {
+      if (!entry.isIntersecting) film.pause();
+    }, { threshold: 0.05 }).observe(film);
+  }
+})();
+</script>
+<!-- KERR_MARKETING_SCRIPT_END -->
 </head>
 <body>
+<a class="skip-link" href="#monde" data-en="Skip to content">Aller au contenu</a>
 
 <header class="bar" id="bar">
   <a class="brand" href="#top" aria-label="KERR"><img src="img/showcase/kerr-mark.webp" alt="">KERR</a>
@@ -210,6 +446,7 @@
     <a href="#ciel" data-en="Sky">Ciel</a>
     <a href="#avions" data-en="Aircraft">Avions</a>
     <a href="#espace" data-en="Space">Espace</a>
+    <a href="#explorer" data-en="Explore">Explorer</a>
     <a class="play-sm" href="../" data-en="Play">Jouer</a>
     <span class="lang" role="group" aria-label="Langue / Language">
       <button type="button" data-lang="fr" aria-pressed="true">FR</button>
@@ -221,25 +458,48 @@
 <main id="top">
   <!-- ---- hero -->
   <section class="hero">
-    <div class="bg"><img src="img/showcase/f35-diamond-montblanc.webp" alt="Quatre F-35 en losange au-dessus du massif du Mont-Blanc au soleil couchant" data-en-alt="Four F-35s in diamond over the Mont Blanc massif at sunset" fetchpriority="high"></div>
+    <div class="bg"><img src="img/marketing/kerr-hero-poster.jpg" alt="L'Endurance devant Gargantua et son disque d'accrétion" data-en-alt="The Endurance in front of Gargantua and its accretion disk" fetchpriority="high"></div>
+    <video class="hero-video" data-hero-video data-hdr="video/kerr-hero-hdr.mp4" data-sdr="video/kerr-hero-sdr.mp4" poster="img/marketing/kerr-hero-poster.jpg" autoplay muted loop playsinline preload="none" aria-hidden="true" tabindex="-1" disablepictureinpicture disableremoteplayback></video>
+    <button class="hero-toggle" type="button" data-hero-toggle aria-pressed="false" hidden>▶ Animer le paysage</button>
     <div class="wrap">
-      <div class="eyebrow" data-en="Flight simulator · in your browser">Simulateur de vol · dans le navigateur</div>
+      <div class="edition-label" data-en="Flight · Space · Discovery">Vol · Espace · Découverte</div>
+      <div class="eyebrow" data-en="Your world. Your next frontier.">Votre monde. Votre prochaine frontière.</div>
       <h1>KERR</h1>
-      <p class="tag" data-en="The <b>real</b> world. A <b>living</b> sky. And all the way to <b>Gargantua</b>.">Le <b>vrai</b> monde. Un ciel <b>vivant</b>. Et jusqu'à <b>Gargantua</b>.</p>
+      <p class="tag" data-en="The Earth. The stars. <b>You at the controls.</b>">La Terre. Les étoiles. <b>Vous aux commandes.</b></p>
+      <p class="hero-summary" data-en="Skim the Alps in a fighter. Map another world. Reveal a nebula. Cross a wormhole. One simulation, a thousand ways to explore.">Rasez les Alpes en chasseur. Cartographiez un autre monde. Révélez une nébuleuse. Traversez un trou de ver. Une simulation, mille façons d'explorer.</p>
       <div class="cta">
         <a class="btn primary" href="../" data-en="Play now">Jouer maintenant</a>
-        <a class="btn ghost" href="#monde" data-en="Discover">Découvrir</a>
-        <small data-en="Free · nothing to install · a WebGPU browser (Chrome, Edge, Safari 26)">Gratuit · rien à installer · un navigateur WebGPU (Chrome, Edge, Safari 26)</small>
+        <a class="btn ghost" href="#films" data-en="Watch the film">Voir le film</a>
+        <small data-en="Free · no installation · requires a WebGPU-compatible browser and GPU">Gratuit · sans installation · navigateur et carte graphique compatibles WebGPU</small>
       </div>
     </div>
     <div class="scroll-hint" data-en="SCROLL">DÉFILER</div>
   </section>
 
+  <nav class="chapter-nav" aria-label="Expériences / Experiences">
+    <a href="#avions" data-en="<small>01</small>Fly"><small>01</small>Piloter</a>
+    <a href="#monde" data-en="<small>02</small>Roam"><small>02</small>Voyager</a>
+    <a href="#explorer" data-en="<small>03</small>Explore"><small>03</small>Explorer</a>
+    <a href="#espace" data-en="<small>04</small>Go beyond"><small>04</small>Partir loin</a>
+    <a href="decouvrir.html" data-en="<small>05</small>All experiences (FR)"><small>05</small>Toutes les expériences</a>
+  </nav>
+
   <div class="statement">
     <div class="wrap rv">
-      <p data-en="Every mountain where it stands. Every cloud lit by its own Sun. <span>And every image you see here was made by the game itself, in real time.</span>">Chaque montagne à sa place. Chaque nuage éclairé par son propre Soleil. <span>Et chaque image de cette page a été faite par le jeu lui-même, en temps réel.</span></p>
+      <p data-en="From a mountain ridge to an event horizon. <span>A living Earth, scientific data and the pull of the unknown. All in the same universe.</span>">D'une crête de montagne à l'horizon d'un trou noir. <span>Une Terre vivante, des données scientifiques et l'appel de l'inconnu. Tout un univers à explorer.</span></p>
     </div>
   </div>
+
+  <section class="film-catalogue" id="films">
+    <div class="wrap">
+      <div class="eyebrow" data-en="KERR · The films">KERR · Les films</div>
+      <h2 data-en="The next frontier.<br><em>In motion.</em>">La prochaine frontière.<br><em>En mouvement.</em></h2>
+      <p class="lead" data-en="From Earth to Gargantua. Discover the universe you are about to explore.">De la Terre à Gargantua. Découvrez l'univers que vous allez explorer.</p>
+      <figure><video data-film data-sdr="video/kerr-trailer-sdr.mp4" poster="img/marketing/kerr-trailer-poster.jpg" controls muted playsinline preload="none" aria-label="Bande-annonce KERR, sans son"><source src="video/kerr-trailer-hdr.mp4" type='video/mp4; codecs="hvc1.2.4.L93.B0"'><source src="video/kerr-trailer-sdr.mp4" type="video/mp4"><a href="video/kerr-trailer-sdr.mp4" data-en="Watch the trailer">Voir la bande-annonce</a></video><figcaption><strong data-en="KERR · The trailer">KERR · La bande-annonce</strong><span data-en="2 min 28 · Silent · HDR where supported">2 min 28 · Sans son · HDR si compatible</span></figcaption></figure>
+      <p class="film-caption" data-en="Films rendered frame by frame by the simulator, December 2026. Playback is not a measurement of real-time game performance.">Films rendus image par image par le simulateur, décembre 2026. La lecture ne constitue pas une mesure de la fluidité du jeu.</p>
+      <a class="btn ghost" href="decouvrir.html#film" data-en="Explore all six films">Explorer les six films</a>
+    </div>
+  </section>
 
   <!-- ---- the real world -->
   <section id="monde">
@@ -258,6 +518,34 @@
         <button class="tile t-d" data-full="img/showcase/f35-fjords.webp"><img loading="lazy" src="img/showcase/f35-fjords-s.webp" alt=""><span class="cap" data-en="Norway's fjords">Fjords de Norvège</span></button>
         <button class="tile t-e" data-full="img/showcase/f35-patagonia.webp"><img loading="lazy" src="img/showcase/f35-patagonia-s.webp" alt=""><span class="cap" data-en="Patagonia<small>Over a sea of clouds</small>">Patagonie<small>Au-dessus d'une mer de nuages</small></span></button>
         <button class="tile t-f" data-full="img/showcase/f35-iceland.webp"><img loading="lazy" src="img/showcase/f35-iceland-s.webp" alt=""><span class="cap" data-en="Iceland<small>The midnight Sun</small>">Islande<small>Le soleil de minuit</small></span></button>
+      </div>
+    </div>
+  </section>
+
+  <section class="experience" id="explorer">
+    <div class="wrap">
+      <div class="section-intro">
+        <div><div class="eyebrow" data-en="Beyond the cockpit">Au-delà du cockpit</div><h2 data-en="Follow your <em>curiosity.</em>">Suivez votre <em>curiosité.</em></h2><p class="lead" data-en="Take the controls. Or take your time. The same world becomes your map, your observatory and your front-row seat.">Prenez les commandes. Ou prenez le temps. Le même monde devient votre carte, votre observatoire et votre place au premier rang.</p></div>
+        <span class="edition" data-en="New horizons · December 2026">Nouveaux horizons · Décembre 2026</span>
+      </div>
+      <div class="experience-grid">
+        <article class="experience-card">
+          <a class="visual" href="decouvrir.html#sig"><img src="progress/gis/g4-3d-tour-eiffel-trocadero.jpg" alt="Un modèle 3D de la tour Eiffel importé dans le SIG de KERR" data-en-alt="An Eiffel Tower 3D model imported into KERR's GIS" loading="lazy"></a>
+          <div class="copy"><span class="index" data-en="01 / Planetary GIS">01 / SIG planétaire</span><h3 data-en="A world to read.<br>A world to build on.">Un monde à lire.<br>Un monde à enrichir.</h3><p data-en="Explore Earth, the Moon and Mars. Layer scientific maps over the terrain, inspect features and bring your own data into the scene — even in flight.">Explorez la Terre, la Lune et Mars. Superposez des cartes scientifiques au relief, interrogez les objets et apportez vos propres données dans la scène — même en vol.</p><ul><li data-en="WMS, WMTS, XYZ, KML and GeoJSON">WMS, WMTS, XYZ, KML et GeoJSON</li><li data-en="3D models, sketches and measurements">Modèles 3D, croquis et mesures</li><li data-en="Saved projects and named views">Projets sauvegardés et vues nommées</li></ul></div>
+        </article>
+        <article class="experience-card">
+          <a class="visual" href="decouvrir.html#observatoire"><img src="img/comment-jouer/46_telescope.webp" alt="Le télescope de KERR pointé vers le ciel" data-en-alt="KERR's telescope aimed at the sky" loading="lazy"></a>
+          <div class="copy"><span class="index" data-en="02 / Observatory">02 / Observatoire</span><h3 data-en="There is more<br>than meets the eye.">Le ciel a plus<br>d'une lumière.</h3><p data-en="Find a nebula by name. Compare optical, infrared, ultraviolet and radio surveys. Turn the sky into a place of discovery, with real astronomical imagery.">Cherchez une nébuleuse par son nom. Comparez les relevés optiques, infrarouges, ultraviolets et radio. Le ciel devient un terrain de découverte, avec de vraies images astronomiques.</p><ul><li data-en="Deep-sky surveys and target tracking">Relevés du ciel profond et suivi de cible</li><li data-en="Blink and side-by-side curtain comparison">Comparaison Blink et rideau A/B</li><li data-en="Import your FITS and TIFF images">Import de vos images FITS et TIFF</li></ul></div>
+        </article>
+        <article class="experience-card">
+          <a class="visual" href="decouvrir.html#aeroports"><img src="progress/airport-motion/director-roll.png" alt="Un avion de ligne filmé au roulage par la caméra Aéroport" data-en-alt="An airliner filmed on the runway by the Airport camera" loading="lazy"></a>
+          <div class="copy"><span class="index" data-en="03 / Airport view">03 / Vue Aéroport</span><h3 data-en="The world's traffic.<br>Your front-row seat.">Le trafic du monde.<br>Votre premier rang.</h3><p data-en="Choose an airport and watch real flights arrive and depart. Tower, runway threshold, tracking shot: let the director frame the action, or follow your favourite aircraft.">Choisissez un aéroport et regardez les vols réels arriver et repartir. Tour, seuil de piste, poursuite : laissez le réalisateur cadrer l'action, ou suivez l'appareil de votre choix.</p><ul><li data-en="Real ADS-B traffic, shown with a delay">Trafic ADS-B réel, affiché en différé</li><li data-en="Cinematic cameras and movement queues">Caméras cinéma et files de mouvements</li><li data-en="Flight information and generated radio">Informations de vol et radio générée</li></ul></div>
+        </article>
+      </div>
+      <p class="experience-note" data-en="Data and survey coverage depend on their providers. Airport movements are reconstructed from received positions; radio is generated. Offline exploration uses previously downloaded areas.">Les données et les relevés dépendent de la couverture de leurs fournisseurs. Les mouvements aéroportuaires sont reconstitués à partir des positions reçues ; la radio est générée. L'exploration hors ligne utilise les zones téléchargées au préalable.</p>
+      <div class="mission-band">
+        <div><div class="eyebrow" data-en="Make it your expedition">À chacun son expédition</div><h2 data-en="A cockpit.<br><em>A whole crew.</em>">Un cockpit.<br><em>Tout un équipage.</em></h2><p class="lead" data-en="Fly with TARS, learn with the flight school, share the sky with other pilots or run navigation and systems from a Crew tablet. Capture the journey in Photo mode and Studio.">Volez avec TARS, apprenez avec l'école de pilotage, retrouvez d'autres pilotes ou gérez navigation et systèmes depuis une tablette Crew. Gardez une trace du voyage avec le mode Photo et le Studio.</p></div>
+        <div class="mission-links"><a href="decouvrir.html#tars" data-en="Meet TARS, your AI copilot">Rencontrer TARS, votre copilote IA</a><a href="decouvrir.html#crew" data-en="Discover Crew and shared flying">Découvrir Crew et le vol partagé</a><a href="apprendre-avions.html" data-en="Learn to fly (FR)">Apprendre à piloter</a><a href="decouvrir.html#studio" data-en="Create your own images and films">Créer vos images et vos films</a></div>
       </div>
     </div>
   </section>
@@ -373,7 +661,7 @@
         <h2 data-en="One world, <em>whole</em>">Un monde, <em>entier</em></h2>
       </div>
       <div class="nums rv">
-        <div class="num"><b>5 026</b><span data-en="airports to take off from, anywhere on Earth">aéroports d'où décoller, partout sur Terre</span></div>
+        <div class="num"><b>3</b><span data-en="worlds to explore with planetary GIS: Earth, Moon, Mars">mondes à explorer en SIG planétaire : Terre, Lune, Mars</span></div>
         <div class="num"><b>20 cm</b><span data-en="aerial imagery over France (IGN), satellite everywhere else">d'imagerie aérienne en France (IGN), satellite partout ailleurs</span></div>
         <div class="num"><b>7</b><span data-en="weathers — or the real one, live from the airports">météos — ou la vraie, en direct des aéroports</span></div>
         <div class="num"><b>4</b><span data-en="pilots together in the same sky">pilotes ensemble dans le même ciel</span></div>
@@ -399,7 +687,7 @@
 
 <footer>
   <div class="wrap">
-    <div><b style="color: var(--text)">KERR</b> — © SamLePirate · <span data-en="Every image on this page was rendered by the game, in real time.">Toutes les images de cette page ont été rendues par le jeu, en temps réel.</span></div>
+    <div><b style="color: var(--text)">KERR</b> — © SamLePirate · <span data-en="Game captures. Features presented as of December 6, 2026. Independent project in active development.">Captures du jeu. Fonctionnalités présentées au 6 décembre 2026. Projet indépendant en développement actif.</span></div>
     <div data-en="Earth data: © IGN (BD ORTHO, RGE ALTI, LiDAR HD, BD TOPO — Licence Ouverte 2.0), © ESA WorldCover / Copernicus (CC BY 4.0), © OpenStreetMap contributors, OpenMapTiles, OpenFreeMap, OurAirports (public domain), NASA. An independent project, not affiliated with Lockheed Martin, Airbus, or the makers of Interstellar.">Données terrestres&#8239;: © IGN (BD ORTHO, RGE ALTI, LiDAR HD, BD TOPO — Licence Ouverte 2.0), © ESA WorldCover / Copernicus (CC BY 4.0), © contributeurs OpenStreetMap, OpenMapTiles, OpenFreeMap, OurAirports (domaine public), NASA. Projet indépendant, sans lien avec Lockheed Martin, Airbus ni les auteurs d'Interstellar.</div>
   </div>
 </footer>
