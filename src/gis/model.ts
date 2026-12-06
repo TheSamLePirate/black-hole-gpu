@@ -47,6 +47,8 @@ export interface ImageLayerSpec {
 export interface GisLayer {
   /** `<source id>/<path>`: stable across reloads */
   id: string;
+  /** (V1) false: not drawn while a craft flies (with « GIS data » on); unset: drawn there as in the free camera */
+  flight?: boolean;
   sourceId: string;
   /** the service's name for it (WMS Name, WMTS Identifier), or the KML folder's path */
   name: string;

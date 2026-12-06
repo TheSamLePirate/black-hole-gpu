@@ -30,6 +30,8 @@ struct U {
   /** each level: the camera's texture coordinates, the scale of Δλ / −Δψ, the targets whose picture is in (bits: 1 the ground's,
    *  2 the roofs', 4 the decks') */
   lv: array<vec4f, 9>,
+  /** (V1) the flown craft's box in the depth's pixels (x, y, w, h; w 0: none) — its image composited after the history there */
+  craft: vec4f,
 }
 
 const CODE_SCALE = 262144.0;
@@ -48,6 +50,10 @@ const FACE_UP = 0.4;
 @group(0) @binding(4) var samp: sampler;
 @group(0) @binding(5) var atlasRoofs: texture_2d_array<f32>;
 @group(0) @binding(6) var atlasDecks: texture_2d_array<f32>;
+/** (V1) the flown craft's image for the display (ship.ts `resolved`): its alpha keeps the drape off it */
+@group(0) @binding(7) var craftImg: texture_2d<f32>;
+/** (V1) its pixels composed into the scene (ship.ts `scene`, r 1) — from inside, the cabin's, whose depth is 0 */
+@group(0) @binding(8) var craftIn: texture_2d<f32>;
 
 struct FullOut {
   @builtin(position) pos: vec4f,
@@ -238,5 +244,16 @@ fn toLinear(c: vec3f) -> vec3f {
   let fade = 1.0 - smoothstep(u.misc.z, u.misc.w, dist);
   let straight = col.rgb / col.a;
   let rgb = select(straight, toLinear(straight), u.misc.y > 0.5);
-  return vec4f(rgb * col.a * fade, col.a * fade);
+  // (V1: the flown craft drawn over the scene after its history — a chase view's, its glass, its edges —: the drape under it)
+  var keep = 1.0;
+  let cr = u.craft;
+  let qf = vec2f(q);
+  if (cr.z > 0.0 && all(qf >= cr.xy) && all(qf < cr.xy + cr.zw)) {
+    let inScene = textureLoad(craftIn, vec2i(q), 0).r > 0.5;
+    keep = select(1.0 - clamp(textureLoad(craftImg, vec2i(q), 0).a, 0.0, 1.0), 0.0, inScene);
+  }
+  if (keep <= 0.002) {
+    discard;
+  }
+  return vec4f(rgb * col.a * fade * keep, col.a * fade * keep);
 }

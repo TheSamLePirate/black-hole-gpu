@@ -1702,6 +1702,21 @@ export class GisPanel {
       }
       sel.onchange = () => this.g.setDrapeTarget(l.id, sel.value as DrapeTarget);
       tools.append(sel);
+      {
+        // (V1: drawn in flight or not — with « GIS data » on, a craft flying)
+        const b = button({
+          label: "✈",
+          title:
+            l.flight === false
+              ? t("Not drawn in flight: draw it with a craft too")
+              : t("Drawn in flight (« GIS data » on): hide it with a craft"),
+          testid: "gis-flight-btn",
+          onClick: () => this.g.setLayerFlight(l.id, l.flight === false),
+        });
+        b.classList.add(l.flight === false ? "off" : "on");
+        b.setAttribute("aria-pressed", String(l.flight !== false));
+        tools.append(b);
+      }
       if (!l.image && l.features !== undefined && this.g.orderOf(l.id) === l.id) {
         const b = button({
           label: "🎨",

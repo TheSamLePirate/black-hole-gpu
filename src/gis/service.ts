@@ -1058,7 +1058,7 @@ export class GisService {
     s.notes = r.notes;
     for (const l of r.layers) {
       const k = kept.get(l.id);
-      this.layers.set(l.id, k ? { ...l, visible: k.visible, opacity: k.opacity, drape: k.drape, style: k.style } : l);
+      this.layers.set(l.id, k ? { ...l, visible: k.visible, opacity: k.opacity, drape: k.drape, style: k.style, flight: k.flight } : l);
     }
     for (const f of r.features) this.features.set(f.id, f);
     s.layers = [r.layers[0]!.id];
@@ -1385,7 +1385,35 @@ export class GisService {
 
   /** Whether a layer is shown: itself and every parent. */
   shown(layerId: string): boolean {
-    for (let l = this.layers.get(layerId); l; l = l.parent ? this.layers.get(l.parent) : undefined) if (!l.visible) return false;
+    for (let l = this.layers.get(layerId); l; l = l.parent ? this.layers.get(l.parent) : undefined)
+      if (!l.visible || (this.flying && l.flight === false)) return false;
+    return true;
+  }
+
+  // ---------------------------------------------------------------- (V1) the GIS in flight
+
+  /** (V1) whether a craft flies (the host's, each frame): the layers whose ✈ is off are then not shown */
+  flying = false;
+
+  /** (V1) A craft flying or not (the host's): what is shown changes with it. */
+  setFlying(on: boolean) {
+    if (this.flying === on) return;
+    this.flying = on;
+    this.rev++;
+    this.emit("changed");
+  }
+
+  /** (V1) A layer drawn in flight or not (its ✈; a group's for its layers), kept with the project. */
+  setLayerFlight(layerId: string, on: boolean): boolean {
+    const l = this.layers.get(layerId);
+    if (!l) return false;
+    if (on) delete l.flight;
+    else l.flight = false;
+    const s = this.sources.get(l.sourceId);
+    if (s) s.rev++;
+    this.rev++;
+    void this.save();
+    this.emit("changed");
     return true;
   }
 

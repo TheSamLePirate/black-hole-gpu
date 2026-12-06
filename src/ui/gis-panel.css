@@ -696,3 +696,7 @@
 /* (E5) sketches: the tools' row, a sketch's attributes in its card, a layer's export */
 .gis .gis-sketch-form .gis-row input { flex: 1; min-width: 0; }
 .gis .gis-export { padding-left: 24px; gap: 6px; }
+
+/* V1 — a layer's ✈: drawn in flight (lit) or not (dim) */
+.gis [data-testid="gis-flight-btn"].on { color: #8fd3ff; }
+.gis [data-testid="gis-flight-btn"].off { opacity: 0.4; text-decoration: line-through; }

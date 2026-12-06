@@ -33,6 +33,7 @@ const MODE_TIPS: Record<GameMode, () => string> = {
 };
 /** The bar's own actions' icons (24 × 24, stroked with the text's colour; `f`: filled). */
 export const TB_ICONS = {
+  gis: '<path d="M3 7l6-3 6 3 6-3v13l-6 3-6-3-6 3z"/><path d="M9 4v13M15 7v13" opacity=".6"/>',
   place: '<path d="M12 21s-6-5.6-6-10.5a6 6 0 0 1 12 0C18 15.4 12 21 12 21z"/><circle cx="12" cy="10.5" r="2.2"/>',
   weather: '<path d="M7 17h10a4 4 0 0 0 .6-7.96A5.5 5.5 0 0 0 7.1 9.6 3.75 3.75 0 0 0 7 17z"/><path d="M9 20l-1 2M13 20l-1 2M17 20l-1 2"/>',
   eclipse: '<circle cx="12" cy="12" r="7.5"/><path d="M14.6 5.2a7.5 7.5 0 0 1 0 13.6A7.5 7.5 0 0 0 14.6 5.2z" class="f"/>',

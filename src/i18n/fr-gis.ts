@@ -338,4 +338,13 @@ export default {
   "{0} vertices": "{0} sommets",
   "{0} exported": "{0} exporté",
   "nothing to undo": "rien à annuler",
+  // V1 — the GIS in flight
+  "Not drawn in flight: draw it with a craft too": "Non dessinée en vol : la dessiner aussi avec un appareil",
+  "Drawn in flight (« GIS data » on): hide it with a craft": "Dessinée en vol (« données SIG » allumé) : la cacher avec un appareil",
+  "With a craft, turn « GIS data » on (top bar) to see the GIS layers in flight, or stow the craft (K)":
+    "Avec un appareil, allumer « données SIG » (barre du haut) pour voir les couches SIG en vol, ou ranger l’appareil (K)",
+  "GIS data: the GIS project's layers drawn in flight too (each layer's ✈ chooses)":
+    "Données SIG : les couches du projet SIG dessinées aussi en vol (le ✈ de chaque couche choisit)",
+  "GIS data shown in flight": "Données SIG montrées en vol",
+  "GIS data hidden in flight": "Données SIG cachées en vol",
 };

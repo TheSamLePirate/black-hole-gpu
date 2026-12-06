@@ -7517,6 +7517,23 @@ async function main() {
   // the GIS viewer (docs/PLAN-GIS-VIEWER-AAA.md): one service for the explorer, the Atlas's map, the view's marks, TARS and
   // __bh.gis; in the free camera without a craft (Sam, 5 Dec 2026); its project kept in IndexedDB
   const gisWhy = () => (settings.ship ? t("The GIS viewer works in the free camera without a craft: stow it first (K)") : null);
+  // (V1: with a craft, the project's layers drawn only with « GIS data » on — each layer's ✈ chooses —; the explorer opens then,
+  // what moves the free camera still refused by gisWhy)
+  const gisHidden = () => settings.ship && !settings.gisFlight;
+  const gisOpenWhy = () =>
+    gisHidden() ? t("With a craft, turn « GIS data » on (top bar) to see the GIS layers in flight, or stow the craft (K)") : null;
+  /** (V1) « GIS data » set: kept with the player's settings, the bar's button lit */
+  function setGisFlight(on: boolean) {
+    settings.gisFlight = on;
+    syncGisFlightBtn();
+    scheduleUrlSave();
+  }
+  function syncGisFlightBtn() {
+    const b = document.getElementById("btn-gis-flight");
+    if (!b) return;
+    b.classList.toggle("active", settings.gisFlight);
+    b.setAttribute("aria-pressed", String(settings.gisFlight));
+  }
   const gis = new GisService(idbStore, {
     why: gisWhy,
     goto: (f) => cameraFramed(f),
@@ -7575,7 +7592,7 @@ async function main() {
     if (touched) renderer.remaskBuildings(touched);
   };
   sim.viewObjects = (vc) => {
-    if (settings.ship || !gis.layers.size) {
+    if (gisHidden() || !gis.layers.size) {
       gisMask([]);
       return [];
     }
@@ -7631,6 +7648,11 @@ async function main() {
   let gisMarkCount = 0;
   const gisHandle = gisApi(gis, gisPanel, {
     why: gisWhy,
+    openWhy: gisOpenWhy,
+    flight: (on) => {
+      if (on !== undefined && on !== settings.gisFlight) setGisFlight(on);
+      return settings.gisFlight;
+    },
     marks: () => gisMarkCount,
     // (the drape's state: its levels' zooms, pictures made and uploaded, frames drawn, tiles fetched — G2's measure)
     drape: () => ({
@@ -7704,7 +7726,8 @@ async function main() {
     };
   };
   const gisDrapeFrame = (vc: ReturnType<typeof camera.viewController>) => {
-    const C = settings.ship || replay.active || titleScreen.isOpen || !gis.layers.size ? null : gisCamera(vc);
+    gis.setFlying(settings.ship);
+    const C = gisHidden() || replay.active || titleScreen.isOpen || !gis.layers.size ? null : gisCamera(vc);
     const geo = C ? drapeGeo(C.p0) : null;
     if (!C || !geo || geo.h > 2e7) {
       renderer.gisDrapeShown = false;
@@ -8203,12 +8226,25 @@ async function main() {
       b.innerHTML = '<svg viewBox="0 0 24 24"><path d="M3 7l6-3 6 3 6-3v13l-6 3-6-3-6 3z"/><path d="M9 4v13M15 7v13" opacity=".6"/></svg>';
       b.append(Object.assign(document.createElement("span"), { textContent: t("GIS") }));
       b.onclick = () => {
-        const why = gisWhy();
+        const why = gisOpenWhy();
         if (why) panel.toast(why);
         else gisPanel.toggle();
       };
       topBar.freeSlot.append(b);
     }
+    // (V1: « GIS data » — the project's layers drawn with a craft too —, in every mode; lit when on)
+    topBar.add({
+      id: "btn-gis-flight",
+      label: t("GIS data: the GIS project's layers drawn in flight too (each layer's ✈ chooses)"),
+      icon: TB_ICONS.gis,
+      run: () => {
+        setGisFlight(!settings.gisFlight);
+        panel.toast(settings.gisFlight ? t("GIS data shown in flight") : t("GIS data hidden in flight"));
+      },
+      prio: 2,
+      testid: "topbar-gis-flight",
+    });
+    syncGisFlightBtn();
     topBar.add({
       id: "btn-atlas",
       label: t("Atlas: the Earth, the Moon and Mars — destinations, addresses; go there"),
@@ -10889,7 +10925,7 @@ async function main() {
           : [];
       // (the GIS viewer's points — gis/marks.ts —: in the free camera without a craft, near the Earth; hidden like the traffic's)
       gisMarkCount = 0;
-      if (!settings.ship && !replay.active && !titleScreen.isOpen && gis.features.size) {
+      if (!gisHidden() && !replay.active && !titleScreen.isOpen && gis.features.size) {
         const E = earthViewOf(vc);
         const g = E ? vc.geoNow() : null;
         if (E && g) {

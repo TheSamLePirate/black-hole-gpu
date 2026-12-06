@@ -469,6 +469,7 @@ export interface Settings {
   formPos: number;
   wingmen: number; // the AI wingmen flying with the F-35 (controller/wingmen.ts): 0 to 3
   traffic: boolean; // the real air and sea traffic about the craft, else the camera (traffic/focus.ts, feed.ts, the relay server/traffic.ts)
+  gisFlight: boolean; // (PLAN-GIS-VIEWER-AAA V1) « GIS data »: the GIS project's layers drawn with a craft too (aircraft, spacecraft, space) — each layer's ✈ chooses
   seaLife: boolean; // the sea's own life where the AIS shows no ship near (game/seasim.ts): cargo ships, tankers, ferries, fishing and sailing boats, at anchor
   seaFft: boolean; // the sea's waves by FFT (sea/fft-gpu.ts: three cascades, their foam and relief) — off: the twelve trains
   tcas: boolean; // the TCAS for every craft in the air (PLAN-RADAR-AAA RD4): the transponders about graded, TA and RA shown and said
@@ -877,6 +878,7 @@ export function defaultSettings(): Settings {
     formPos: 2,
     wingmen: 0,
     traffic: true,
+    gisFlight: false,
     seaLife: true,
     trafficDelay: 120,
     atcRadio: "auto",
@@ -2321,6 +2323,7 @@ export const SETTING_KIND: Record<keyof Settings, SettingKind> = {
   formPos: "pref",
   wingmen: "pref",
   traffic: "pref",
+  gisFlight: "pref",
   seaLife: "pref",
   trafficDelay: "pref",
   atcRadio: "pref",

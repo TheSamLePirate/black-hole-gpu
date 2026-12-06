@@ -34,6 +34,10 @@ export function gisApi(
   panel: GisPanelLike,
   o: {
     why(): string | null;
+    /** (V1) why the explorer cannot open now (else `why`): with a craft, « GIS data » off */
+    openWhy?(): string | null;
+    /** (V1) « GIS data » in flight: read, set when given */
+    flight?(on?: boolean): boolean;
     marks(): number;
     drape?: () => Record<string, unknown> | null;
     models?: () => Record<string, unknown> | null;
@@ -159,7 +163,7 @@ export function gisApi(
         panel.hide();
         return null;
       }
-      const why = o.why();
+      const why = o.openWhy ? o.openWhy() : o.why();
       if (why) return why;
       panel.show();
       return null;
@@ -238,6 +242,20 @@ export function gisApi(
      *  download `{ name, bytes }` */
     exportLayer: (layerId: string, format: "geojson" | "kml") => g.exportLayer(layerId, format),
     lastExport: () => panel.lastExport ?? null,
+    /** (V1) « GIS data » with a craft: on or off (set when given); whether a craft flies; the top layers and whether each is drawn
+     *  in flight (its ✈) and shown now */
+    flight(on?: boolean) {
+      const v = o.flight ? o.flight(on) : false;
+      return {
+        on: v,
+        flying: g.flying,
+        layers: [...g.layers.values()]
+          .filter((l) => !l.parent)
+          .map((l) => ({ id: l.id, title: l.title, flight: l.flight !== false, shown: g.shown(l.id) })),
+      };
+    },
+    /** (V1) a layer drawn in flight or not (its ✈) */
+    layerFlight: (layerId: string, on: boolean) => g.setLayerFlight(layerId, on),
     /** (E4) every source as `add` reports it: its format read into GeoJSON, its import's options, its credit */
     sources: () => [...g.sources.keys()].map(sourceRow),
     layers: (sourceId?: string) => [...g.layers.keys()].filter((id) => !sourceId || g.layers.get(id)!.sourceId === sourceId).map(layerRow),
