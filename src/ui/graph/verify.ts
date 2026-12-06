@@ -16,7 +16,8 @@ export type InvariantId =
   | "INV-8:TOPBAR-MODE-CONSISTENCY"
   | "INV-9:SCREEN-ZONE-COLLISIONS"
   | "INV-10:AUTOMATION-COVERAGE"
-  | "INV-11:TOPBAR-INVARIANT-ANCHORS";
+  | "INV-11:TOPBAR-INVARIANT-ANCHORS"
+  | "INV-12:SCREEN-LAYOUT-AND-GRID";
 
 export type Severity = "error" | "warn";
 
@@ -53,6 +54,7 @@ const ALL_INVARIANTS: readonly InvariantId[] = [
   "INV-9:SCREEN-ZONE-COLLISIONS",
   "INV-10:AUTOMATION-COVERAGE",
   "INV-11:TOPBAR-INVARIANT-ANCHORS",
+  "INV-12:SCREEN-LAYOUT-AND-GRID",
 ];
 
 function bfsReachable(graph: UiGraph, roots: readonly string[]): Set<string> {
@@ -178,7 +180,10 @@ export function verifyUiGraph(
     }
     // Check return path exists
     const hasExit =
-      s.escape === "stack" || incoming.some((t) => t.reversible && Boolean(t.returnTo)) || graph.transitions.some((t) => t.from === s.id);
+      s.escape === "stack" ||
+      s.escape === "mode-pause" ||
+      incoming.some((t) => t.reversible && Boolean(t.returnTo)) ||
+      graph.transitions.some((t) => t.from === s.id);
     if (!hasExit) {
       push({
         id: `inv2:no-exit:${s.id}`,
@@ -456,6 +461,29 @@ export function verifyUiGraph(
           detail: `Topbar anchor "${anchorId}" must be visible in ALL modes, but is missing in [${missingModes.join(", ")}].`,
         });
       }
+    }
+  }
+
+  // INV-12: SCREEN-LAYOUT-AND-GRID (every element's layout/visibility/window-grid contract is self-consistent)
+  for (const s of graph.surfaces) {
+    if (!s.layout) continue;
+    if (!s.layout.appearCondition.trim()) {
+      push({
+        id: `inv12:empty-appear-condition:${s.id}`,
+        invariant: "INV-12:SCREEN-LAYOUT-AND-GRID",
+        severity: "error",
+        subject: s.id,
+        detail: `Surface "${s.id}" declares layout but has an empty appearCondition.`,
+      });
+    }
+    if (s.windowing.draggable && s.layout.windowGrid !== "wm-grid") {
+      push({
+        id: `inv12:draggable-outside-wm-grid:${s.id}`,
+        invariant: "INV-12:SCREEN-LAYOUT-AND-GRID",
+        severity: "error",
+        subject: s.id,
+        detail: `Draggable surface "${s.id}" must use windowGrid="wm-grid" (found "${s.layout.windowGrid}").`,
+      });
     }
   }
 

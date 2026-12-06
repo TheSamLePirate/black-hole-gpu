@@ -27,7 +27,13 @@ export interface ProofSpec {
 }
 
 export const PROOF_SPECS: ProofSpec[] = [
-  { id: "ui-graph", label: "UI Graph (current, INV-1..11)", script: "scripts/ui-graph.ts", args: ["--check"], required: true },
+  {
+    id: "ui-graph",
+    label: "UI Graph (current, 91 screen elements, INV-1..12)",
+    script: "scripts/ui-graph.ts",
+    args: ["--check"],
+    required: true,
+  },
   {
     id: "ui-target",
     label: "UI Graph Target (3,738 states, P1..P5)",

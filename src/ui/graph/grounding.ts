@@ -21,7 +21,8 @@ export interface GroundingIssue {
     | "uncovered-escape-file"
     | "uncovered-modal-file"
     | "uncovered-tars-open"
-    | "uncovered-body-flag";
+    | "uncovered-body-flag"
+    | "uncovered-body-append";
   subject: string;
   detail: string;
 }
@@ -212,6 +213,13 @@ export async function groundUiGraph(graph: UiGraph, repoRoot = process.cwd()): P
         kind: "uncovered-modal-file",
         subject: rel,
         detail: `File ${rel} calls modal() but has no surface in UiGraph.surfaces.`,
+      });
+    }
+    if (/\bdocument\.body\.(append|appendChild|prepend)\s*\(/.test(txt) && !INFRA_MODAL_FILES.has(rel) && !surfaceFiles.has(rel)) {
+      issues.push({
+        kind: "uncovered-body-append",
+        subject: rel,
+        detail: `File ${rel} mounts DOM elements on document.body but has no surface in UiGraph.surfaces.`,
       });
     }
     for (const m of txt.matchAll(/document\.body\.classList\.(?:add|remove|toggle)\(\s*"([^"]+)"/g)) {

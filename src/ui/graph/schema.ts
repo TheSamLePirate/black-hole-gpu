@@ -53,7 +53,15 @@ export const Z_TIER_RANGE_TARGET: Record<ZTier, readonly [number, number]> = {
 export type ResizeKind = "none" | "1-corner" | "toggle" | "5-edge+split" | "8-edge";
 export type WindowImpl = "none" | "kit-modal" | "wm" | "obc" | "gis" | "tars" | "flighthud";
 export type PersistenceKind = "none" | "store" | "raw-localStorage";
-export type EscapeBehavior = "stack" | "input-only" | "pty-forward" | "shadowed" | "none" | "n/a";
+export type EscapeBehavior = "stack" | "mode-pause" | "input-only" | "pty-forward" | "shadowed" | "none" | "n/a";
+export type SizePolicy = "fullscreen" | "fixed" | "responsive" | "resizable" | "auto-pill" | "bar";
+export type WindowGridPolicy = "wm-grid" | "safe-hud" | "modal-center" | "chrome-anchor" | "fullscreen-layer";
+
+export interface ScreenLayoutSpec {
+  sizePolicy: SizePolicy;
+  appearCondition: string;
+  windowGrid: WindowGridPolicy;
+}
 export type ScreenZone =
   | "top-left"
   | "top-center"
@@ -72,6 +80,7 @@ export interface WindowingSpec {
   persistence: PersistenceKind;
   reclampOnResize: boolean;
   bringToFront: boolean;
+  gridSnap?: boolean;
 }
 
 export interface AutomationBinding {
@@ -114,6 +123,8 @@ export interface UiSurface {
   automation: AutomationBinding;
   /** Optional map engine if this surface hosts a map. */
   mapEngine?: string;
+  /** Optional explicit geometry, visibility condition, and window-grid contract (INV-12). */
+  layout?: ScreenLayoutSpec;
   /** Optional factual note grounded in code. */
   note?: string;
 }

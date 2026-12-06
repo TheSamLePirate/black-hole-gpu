@@ -220,4 +220,27 @@ describe("UI Graph Verifier — negative & positive witnesses (règle 3)", () =>
     expect(ids).toContain("inv8:topbar-surface-mode-mismatch:tb-tool-a");
     expect(ids).toContain("inv8:topbar-underexposed:tb-tool-a");
   });
+
+  test("positive witness: INV-12 catches empty appearCondition and draggable surface outside wm-grid", () => {
+    const g = cleanGraph();
+    const mutated: UiGraph = {
+      ...g,
+      surfaces: g.surfaces.map((s) =>
+        s.id === "tool-a"
+          ? {
+              ...s,
+              layout: {
+                sizePolicy: "resizable",
+                appearCondition: "   ", // INV-12 empty
+                windowGrid: "safe-hud", // INV-12 draggable outside wm-grid
+              },
+            }
+          : s,
+      ),
+    };
+    const report = verifyUiGraph(mutated);
+    const ids = report.byInvariant["INV-12:SCREEN-LAYOUT-AND-GRID"].map((v) => v.id);
+    expect(ids).toContain("inv12:empty-appear-condition:tool-a");
+    expect(ids).toContain("inv12:draggable-outside-wm-grid:tool-a");
+  });
 });
