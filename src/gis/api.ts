@@ -25,6 +25,8 @@ export interface GisPanelLike {
   geometry?(patch?: Record<string, unknown>): Record<string, unknown>;
   /** (E3) the foot as shown: the ground under the pointer, the text copied, the measure */
   pointerState?(): { at: { lat: number; lon: number } | null; text: string; copied: string | null; measure: string };
+  /** (E5) the last file the panel exported */
+  lastExport?: { name: string; bytes: number } | null;
 }
 
 export function gisApi(
@@ -210,6 +212,32 @@ export function gisApi(
     links: () =>
       [...g.links].map(([id, L]) => ({ id, href: L.link.href.slice(0, 200), state: L.state, depth: L.depth, error: L.error ?? null })),
     remove: (sourceId: string) => g.remove(sourceId),
+    /** (E5) the player's sketches (« Mes croquis »): each one's kind, vertices [lon, lat], attributes, feature id; the draft, the
+     *  vertices' mode and the vertex grabbed */
+    sketch: () => ({
+      items: g.sketch.map((s, i) => ({ i, id: `sketch/g#${i}`, kind: s.kind, pts: s.pts.map((p) => [...p]), props: { ...s.props } })),
+      draw: { mode: g.draw.mode, pts: g.draw.pts.length },
+      vertexMode: g.vertexMode,
+      grab: g.grab ? { ...g.grab } : null,
+    }),
+    /** (E5) a sketch's kind to draw (`point`, `line`, `area`; null: off), as the panel's ✎ buttons */
+    draw: (mode: "point" | "line" | "area" | null) => (g.setDraw(mode), g.draw.mode),
+    /** (E5) a vertex added to the draft as a click on the ground would (a point made at once): the item made, or null */
+    drawAdd: (lat: number, lon: number) => g.drawAdd(lat, lon),
+    /** (E5) the draft made (its kind's fewest vertices at least): its index, or null */
+    drawFinish: () => g.drawFinish(),
+    /** (E5) moving vertices on or off; a click there as the view's (`tolM`: how near a vertex) */
+    vertexMode: (on: boolean) => (g.setVertexMode(on), g.vertexMode),
+    vertexClick: (lat: number, lon: number, tolM = 30) => g.vertexClick(lat, lon, tolM),
+    moveVertex: (item: number, vertex: number, lat: number, lon: number) => g.moveVertex(item, vertex, lat, lon),
+    /** (E5) a sketch's attributes replaced, deleted; the last change undone */
+    sketchProps: (item: number, props: Record<string, string>) => g.setSketchProps(item, props),
+    deleteSketch: (item: number) => g.deleteSketch(item),
+    undoSketch: () => g.undoSketch(),
+    /** (E5) a vector layer written as GeoJSON or KML (what the panel's ⤓ downloads): its file's name and text; the panel's last
+     *  download `{ name, bytes }` */
+    exportLayer: (layerId: string, format: "geojson" | "kml") => g.exportLayer(layerId, format),
+    lastExport: () => panel.lastExport ?? null,
     /** (E4) every source as `add` reports it: its format read into GeoJSON, its import's options, its credit */
     sources: () => [...g.sources.keys()].map(sourceRow),
     layers: (sourceId?: string) => [...g.layers.keys()].filter((id) => !sourceId || g.layers.get(id)!.sourceId === sourceId).map(layerRow),

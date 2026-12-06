@@ -41,12 +41,16 @@ export function atlasGis(g: GisService): AtlasGis {
     draw: (ctx, to, W, H, worldPx) => {
       // (the network links the map wants at its scale — a superoverlay's tiles —, then the features and their pictures)
       g.wantLinks((r) => regionPx(r, to, W, H, worldPx));
-      return drawFeatures(ctx, to, W, H, g.shownFeatures(), {
+      const n = drawFeatures(ctx, to, W, H, g.shownFeatures(), {
         selected: new Set(g.selection),
         worldPx,
         shapeLabels: true,
         image: (f, href) => g.image(f, href),
       });
+      // (E3, E5) the measure, the sketch being drawn, the vertices being moved: over everything
+      const over = g.overlayFeatures();
+      if (over.length) drawFeatures(ctx, to, W, H, over, { worldPx, image: () => null });
+      return n;
     },
     pick(lat, lon, tolM): AtlasPlace | null {
       const f = g.pick(lat, lon, tolM)[0];

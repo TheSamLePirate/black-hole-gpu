@@ -265,9 +265,8 @@ export class DrapeAtlas {
         style: { ...sel.style, fill: "rgba(0, 0, 0, 0)" },
         order: "",
       });
-    // (E3) the measure being drawn, over everything
-    const m = this.g.measureFeature();
-    if (m) out.push({ ...m, order: "" });
+    // (E3) the measure being drawn, (E5) the sketch being drawn and the vertices being moved, over everything
+    for (const m of this.g.overlayFeatures()) out.push({ ...m, order: "" });
     return out;
   }
   /** Follows the view: the levels placed, the pictures to make marked; whether anything is shown. */

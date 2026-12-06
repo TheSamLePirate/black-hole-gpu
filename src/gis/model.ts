@@ -191,7 +191,7 @@ export interface GisSource {
 }
 
 /** (E4) The formats read into GeoJSON. */
-export type ImportFormat = "gpx" | "csv" | "wkt" | "wfs" | "text";
+export type ImportFormat = "gpx" | "csv" | "wkt" | "wfs" | "text" | "sketch";
 
 /** (E4) A WMS's options as the player sets them (each, when given, replacing what the capabilities chose). */
 export interface WmsOptions {

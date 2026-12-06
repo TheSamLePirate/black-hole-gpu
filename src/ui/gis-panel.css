@@ -692,3 +692,7 @@
   outline: 2px dashed rgba(120, 200, 255, 0.8);
   outline-offset: -6px;
 }
+
+/* (E5) sketches: the tools' row, a sketch's attributes in its card, a layer's export */
+.gis .gis-sketch-form .gis-row input { flex: 1; min-width: 0; }
+.gis .gis-export { padding-left: 24px; gap: 6px; }

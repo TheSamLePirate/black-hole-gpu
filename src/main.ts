@@ -7799,6 +7799,17 @@ async function main() {
     return { lat: (g.lat * 180) / Math.PI, lon: (g.lon * 180) / Math.PI, dist };
   };
   const gisClick = async (fx: number, fy: number, shift = false) => {
+    // (E5) a sketch being drawn: the click's ground its next vertex; moving vertices: the one under the click grabbed, then put
+    if (gis.draw.mode) {
+      const at = await gisGroundAt(fx, fy);
+      if (at) gis.drawAdd(at.lat, at.lon);
+      return;
+    }
+    if (gis.vertexMode) {
+      const at = await gisGroundAt(fx, fy);
+      if (at) gis.vertexClick(at.lat, at.lon, Math.max(4, at.dist * 0.012));
+      return;
+    }
     // (E3) a measure being drawn: the click's ground its next point
     if (gis.measure.mode) {
       const at = await gisGroundAt(fx, fy);

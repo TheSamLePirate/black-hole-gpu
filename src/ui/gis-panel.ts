@@ -543,6 +543,17 @@ export class GisPanel {
   private selBtn!: HTMLButtonElement;
   private distBtn!: HTMLButtonElement;
   private areaBtn!: HTMLButtonElement;
+  /** (E5) the sketch tools: a point, a line, an area to draw; moving vertices; the draft's state and its tools */
+  private drawBtns: Partial<Record<"point" | "line" | "area", HTMLButtonElement>> = {};
+  private vertexBtn!: HTMLButtonElement;
+  private sketchUndoBtn!: HTMLButtonElement;
+  private drawText = h("span", { class: "gis-measure", "data-testid": "gis-draw-state" });
+  private drawTools = h("span", { class: "gis-measure-tools" });
+  private sketchSeen = false;
+  /** (E5) the layers whose export choice is open */
+  private exportForms = new Set<string>();
+  /** (E5) the last file exported (its name, size), for the automation */
+  lastExport: { name: string; bytes: number } | null = null;
   private viewSel = h("select", { class: "gis-obj-layer", "data-testid": "gis-views", title: "" }) as HTMLSelectElement;
   private viewName = h("input", { class: "gis-filter gis-view-name", type: "text", "data-testid": "gis-view-name" }) as HTMLInputElement;
   private foot = h("div", { class: "gis-foot", "data-testid": "gis-foot" });
@@ -582,6 +593,37 @@ export class GisPanel {
       onClick: measure("distance"),
     });
     this.areaBtn = button({ label: "⬠", title: t("Measure an area on the ground"), testid: "gis-measure-area", onClick: measure("area") });
+    // (E5) the sketches
+    const draw = (k: "point" | "line" | "area") => () => {
+      this.g.setDraw(this.g.draw.mode === k ? null : k);
+      this.say(
+        this.g.draw.mode === "point"
+          ? t("Click the ground: a point per click")
+          : this.g.draw.mode
+            ? t("Click the ground: a vertex per click; ✓ ends it, ↶ takes the last one back")
+            : "",
+      );
+    };
+    this.drawBtns = {
+      point: button({ label: "✎•", title: t("Draw points in « Mes croquis »"), testid: "gis-draw-point", onClick: draw("point") }),
+      line: button({ label: "✎〰", title: t("Draw a line in « Mes croquis »"), testid: "gis-draw-line", onClick: draw("line") }),
+      area: button({ label: "✎▱", title: t("Draw an area in « Mes croquis »"), testid: "gis-draw-area", onClick: draw("area") }),
+    };
+    this.vertexBtn = button({
+      label: "✥",
+      title: t("Move a sketch's vertices: click one, then its new place"),
+      testid: "gis-vertex",
+      onClick: () => {
+        this.g.setVertexMode(!this.g.vertexMode);
+        this.say(this.g.vertexMode ? t("Select a sketch, click one of its vertices, then its new place") : "");
+      },
+    });
+    this.sketchUndoBtn = button({
+      label: "⟲",
+      title: t("Undo the sketches' last change"),
+      testid: "gis-sketch-undo",
+      onClick: () => this.sayWhy(this.g.undoSketch() ? null : "nothing to undo"),
+    });
     this.viewName.placeholder = t("View's name");
     this.viewName.onkeydown = (e) => {
       if (e.key === "Enter") saveView();
@@ -606,6 +648,8 @@ export class GisPanel {
       button({ label: "⧉", title: t("Copy these coordinates"), testid: "gis-pointer-copy", onClick: () => this.copyPointer() }),
       this.measureText,
       this.measureTools,
+      this.drawText,
+      this.drawTools,
     );
     this.renderNav();
     return h(
@@ -621,6 +665,15 @@ export class GisPanel {
         this.viewName,
         button({ label: "＋", title: t("Keep this view under its name"), testid: "gis-view-save", onClick: saveView }),
         drop,
+      ),
+      h(
+        "div",
+        { class: "gis-row gis-draw" },
+        this.drawBtns.point!,
+        this.drawBtns.line!,
+        this.drawBtns.area!,
+        this.vertexBtn,
+        this.sketchUndoBtn,
       ),
     );
   }
@@ -657,6 +710,26 @@ export class GisPanel {
     this.selBtn.disabled = this.g.selection.length === 0;
     this.distBtn.classList.toggle("on", this.g.measure.mode === "distance");
     this.areaBtn.classList.toggle("on", this.g.measure.mode === "area");
+    // (E5) the sketch tools; « Mes croquis » opened in the list the first time it is seen
+    for (const [k, b] of Object.entries(this.drawBtns)) b.classList.toggle("on", this.g.draw.mode === k);
+    if (this.g.sources.has("sketch") && !this.sketchSeen) {
+      this.sketchSeen = true;
+      this.openFolders.add("sketch");
+    }
+    this.vertexBtn.classList.toggle("on", this.g.vertexMode);
+    this.drawTools.replaceChildren();
+    const D = this.g.draw;
+    if (D.mode && D.mode !== "point") {
+      const min = D.mode === "line" ? 2 : 3;
+      this.drawText.textContent = tf("{0} vertices ({1} at least)", D.pts.length, min);
+      const end = button({ label: "✓", title: t("End the sketch"), testid: "gis-draw-end", onClick: () => this.g.drawFinish() });
+      end.disabled = D.pts.length < min;
+      this.drawTools.append(
+        end,
+        button({ label: "↶", title: t("The last vertex back"), testid: "gis-draw-undo", onClick: () => this.g.drawUndo() }),
+        button({ label: "✕", title: t("Stop drawing"), testid: "gis-draw-stop", onClick: () => this.g.setDraw(null) }),
+      );
+    } else this.drawText.textContent = this.g.grab ? t("Click the vertex's new place") : "";
     const cur = this.viewSel.value;
     this.viewSel.replaceChildren(
       h("option", { value: "" }, this.g.views.length ? tf("{0} views", this.g.views.length) : t("No view kept")),
@@ -1643,6 +1716,19 @@ export class GisPanel {
         if (l.style) b.classList.add("on");
         tools.append(b);
       }
+      if (!l.image && l.features !== undefined && this.g.orderOf(l.id) === l.id) {
+        const b = button({
+          label: "⤓",
+          title: t("Export it: GeoJSON or KML"),
+          testid: "gis-export-btn",
+          onClick: () => {
+            if (this.exportForms.has(l.id)) this.exportForms.delete(l.id);
+            else this.exportForms.add(l.id);
+            this.render();
+          },
+        });
+        tools.append(b);
+      }
       if (!l.image && l.features)
         tools.append(
           button({
@@ -1675,6 +1761,16 @@ export class GisPanel {
     if (this.infoOpen.has(l.id)) wrap.append(this.layerInfo(l, depth));
     if (J && this.joinForms.has(l.id)) wrap.append(this.joinForm(l, J, depth));
     if (this.styleForms.has(l.id) && !l.image) wrap.append(this.styleForm(l, depth));
+    // (E5) its export: GeoJSON or KML, downloaded
+    if (this.exportForms.has(l.id) && !l.image)
+      wrap.append(
+        h(
+          "div",
+          { class: "gis-row gis-export", "data-testid": "gis-export" },
+          button({ label: "GeoJSON", testid: "gis-export-geojson", onClick: () => this.exportLayer(l.id, "geojson") }),
+          button({ label: "KML", testid: "gis-export-kml", onClick: () => this.exportLayer(l.id, "kml") }),
+        ),
+      );
     if (l.legend && l.visible && (open || this.infoOpen.has(l.id))) {
       const img = h("img", { class: "gis-legend", alt: t("Legend"), src: l.legend, loading: "lazy", referrerpolicy: "no-referrer" });
       wrap.append(img);
@@ -2105,7 +2201,9 @@ export class GisPanel {
       el("p", "gis-alt", altitudeText(f)),
     );
     const props = Object.entries(f.props);
-    if (props.length) {
+    const si = this.g.sketchIndex(f.id);
+    if (si !== null) this.card.append(this.sketchForm(si));
+    else if (props.length) {
       const tb = el("table", "gis-props");
       for (const [k, v] of props.slice(0, 60)) tb.append(h("tr", {}, el("th", "", k), el("td", "", v)));
       this.card.append(tb);
@@ -2125,6 +2223,66 @@ export class GisPanel {
     this.renderAnimation(f);
     if (src) this.card.append(el("p", "gis-src-line", tf("Source: {0}", src.title)));
     if (f.geom) this.card.append(button({ label: t("Go to"), kind: "primary", testid: "gis-card-goto", onClick: () => this.goto(f.id) }));
+  }
+
+  /** (E5) a sketch's attributes edited in its card (name first, a row per attribute, one more empty), kept, or the sketch deleted */
+  private sketchForm(i: number): HTMLElement {
+    const S = this.g.sketch[i]!;
+    const rows: [string, string][] = Object.entries(S.props);
+    if (!rows.some(([k]) => k === "name")) rows.unshift(["name", ""]);
+    rows.push(["", ""]);
+    const box = h("div", { class: "gis-imp gis-sketch-form", "data-testid": "gis-sketch-form" });
+    const inputs: [HTMLInputElement, HTMLInputElement][] = [];
+    for (const [k, v] of rows) {
+      const key = h("input", { class: "gis-filter", "data-testid": "gis-sketch-key", placeholder: t("attribute") }) as HTMLInputElement;
+      const val = h("input", { class: "gis-filter", "data-testid": "gis-sketch-val", placeholder: t("value") }) as HTMLInputElement;
+      key.value = k;
+      val.value = v;
+      for (const e of [key, val]) e.onkeydown = (ev) => (ev.stopPropagation(), ev.key === "Enter" && keep());
+      inputs.push([key, val]);
+      box.append(h("div", { class: "gis-row" }, key, val));
+    }
+    const keep = () => {
+      const P: Record<string, string> = {};
+      for (const [k, v] of inputs) if (k.value.trim()) P[k.value.trim()] = v.value;
+      this.g.setSketchProps(i, P);
+      this.say(t("Attributes kept"));
+    };
+    box.append(
+      h(
+        "div",
+        { class: "gis-row" },
+        button({ label: t("Keep"), kind: "primary", testid: "gis-sketch-keep", onClick: keep }),
+        button({
+          label: t("Delete the sketch"),
+          testid: "gis-sketch-delete",
+          onClick: () => {
+            this.g.deleteSketch(i);
+            this.say(t("Sketch deleted (⟲ brings it back)"));
+          },
+        }),
+        el(
+          "span",
+          "gis-n",
+          `${S.kind === "point" ? t("point") : S.kind === "line" ? t("line") : t("area")} · ${tf("{0} vertices", S.pts.length)}`,
+        ),
+      ),
+    );
+    return box;
+  }
+
+  /** (E5) a layer's features downloaded as GeoJSON or KML */
+  private exportLayer(layerId: string, format: "geojson" | "kml") {
+    const x = this.g.exportLayer(layerId, format);
+    if (!x) return;
+    const url = URL.createObjectURL(new Blob([x.text], { type: x.type }));
+    const a = h("a", { href: url, download: x.name }) as HTMLAnchorElement;
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10_000);
+    this.lastExport = { name: x.name, bytes: new TextEncoder().encode(x.text).length };
+    this.say(tf("{0} exported", x.name));
   }
 
   /** (G4-3D, animations) an animated object's controls in its card: play or pause, from the start, its clip, mode and trigger */

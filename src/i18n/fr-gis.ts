@@ -311,4 +311,31 @@ export default {
   "A WFS: read its types and choose one first": "Un WFS : lisez d'abord ses types et choisissez-en un",
   "Its options (version, format, style, system, TIME; levels, {s}, tile size, credit)":
     "Ses options (version, format, style, système, TIME ; niveaux, {s}, taille des tuiles, crédit)",
+  // (E5) sketches, export
+  "Click the ground: a point per click": "Cliquez le sol : un point par clic",
+  "Click the ground: a vertex per click; ✓ ends it, ↶ takes the last one back":
+    "Cliquez le sol : un sommet par clic ; ✓ le termine, ↶ retire le dernier",
+  "Draw points in « Mes croquis »": "Dessiner des points dans « Mes croquis »",
+  "Draw a line in « Mes croquis »": "Dessiner une ligne dans « Mes croquis »",
+  "Draw an area in « Mes croquis »": "Dessiner une surface dans « Mes croquis »",
+  "Move a sketch's vertices: click one, then its new place": "Déplacer les sommets d'un croquis : cliquez-en un, puis sa nouvelle place",
+  "Select a sketch, click one of its vertices, then its new place":
+    "Sélectionnez un croquis, cliquez un de ses sommets, puis sa nouvelle place",
+  "Undo the sketches' last change": "Annuler la dernière modification des croquis",
+  "{0} vertices ({1} at least)": "{0} sommets ({1} au moins)",
+  "End the sketch": "Terminer le croquis",
+  "The last vertex back": "Retirer le dernier sommet",
+  "Stop drawing": "Arrêter de dessiner",
+  "Click the vertex's new place": "Cliquez la nouvelle place du sommet",
+  "Export it: GeoJSON or KML": "L'exporter : GeoJSON ou KML",
+  attribute: "attribut",
+  "Attributes kept": "Attributs gardés",
+  "Delete the sketch": "Supprimer le croquis",
+  "Sketch deleted (⟲ brings it back)": "Croquis supprimé (⟲ le rend)",
+  point: "point",
+  line: "ligne",
+  area: "surface",
+  "{0} vertices": "{0} sommets",
+  "{0} exported": "{0} exporté",
+  "nothing to undo": "rien à annuler",
 };

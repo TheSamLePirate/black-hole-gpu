@@ -46,6 +46,16 @@ import { featureInfoRequest } from "./tiles";
 import { isGlb } from "./gltf";
 import { cleanStyle, type LayerStyle, legendOf, passes, type StyleLegend, styled } from "./style";
 import { ellipsoidArea, pathLength } from "./measure";
+import {
+  featuresToGeoJson,
+  featuresToKml,
+  geoJsonToSketch,
+  nearestVertex,
+  SKETCH_MIN,
+  type SketchItem,
+  type SketchKind,
+  sketchToGeoJson,
+} from "./sketch";
 import { isZip, kmzMain, unzip, ZipError, zipResolve } from "./zip";
 
 /** the documents a source's network links may add, at most (a superoverlay's tree read as the view needs it) */
@@ -54,6 +64,9 @@ export const MAX_LINK_DOCS = 4000;
 const MAX_LINK_DEPTH = 24;
 /** a file or a document at most */
 const MAX_DOC = 64 * 2 ** 20;
+/** (E5) the player's sketches' source, and a sketch's feature id */
+export const SKETCH_SOURCE = "sketch";
+export const sketchFeatureId = (i: number) => `${SKETCH_SOURCE}/g#${i}`;
 
 /** A network link followed by the service. */
 interface LinkState {
@@ -316,8 +329,11 @@ export class GisService {
           else if (s.kind === "model" && doc && s.place)
             this.readModelFile(s, s.url.slice(5), typeof doc === "string" ? new TextEncoder().encode(doc) : new Uint8Array(doc));
           else if (typeof doc === "string") {
-            if (s.kind === "geojson") this.readGeoJson(s, doc, true);
-            else this.readKml(s, doc, { keepSettings: true, base: s.url });
+            if (s.kind === "geojson") {
+              this.readGeoJson(s, doc, true);
+              // (E5) the player's sketches: the kept GeoJSON is theirs
+              if (s.id === SKETCH_SOURCE) this.sketch = geoJsonToSketch(doc);
+            } else this.readKml(s, doc, { keepSettings: true, base: s.url });
           } else if (doc) await this.readKmz(s, new Uint8Array(doc), true);
           else {
             s.state = "error";
@@ -1214,6 +1230,11 @@ export class GisService {
     if (!s) return false;
     this.dropLayers(s);
     this.sources.delete(sourceId);
+    if (sourceId === SKETCH_SOURCE) {
+      this.sketch = [];
+      this.sketchHist = [];
+      this.grab = null;
+    }
     this.selection = this.selection.filter((id) => this.features.has(id));
     if (this.selected && !this.features.has(this.selected)) this.selected = this.selection.at(-1) ?? null;
     void this.store.dropDoc(sourceId).catch(() => {});
@@ -1789,10 +1810,15 @@ export class GisService {
   /** (E3) The measure's kind set (null: off; its points forgotten when it changes). */
   setMeasure(mode: "distance" | "area" | null) {
     if (this.measure.mode !== mode) this.measure = { mode, pts: [] };
+    if (mode) {
+      this.draw = { mode: null, pts: [] };
+      this.vertexMode = false;
+      this.grab = null;
+    }
     this.emit("changed");
   }
 
-  /** (E3) A point added to the measure (a click on the ground). */
+  /** (E3) A point added to the measure (a click on the ground). (E5: the sketch's draft and the vertices' mode put off by a measure) */
   measureAdd(lat: number, lon: number) {
     if (!this.measure.mode) return false;
     this.measure.pts.push([lon, lat]);
@@ -1815,6 +1841,215 @@ export class GisService {
       return { mode, points: pts.length, length: pathLength(ring), area: pts.length >= 3 ? ellipsoidArea(pts) : null };
     }
     return { mode, points: pts.length, length: pathLength(pts), area: null };
+  }
+
+  // ---------------------------------------------------------------- (E5) the player's sketches: drawn, edited, exported
+
+  /** (E5) the sketches (the « Mes croquis » source's features, in order: feature `sketch/g#i` is item i) */
+  sketch: SketchItem[] = [];
+  /** (E5) the sketch being drawn: its kind (null: none), its vertices [lon, lat] */
+  draw: { mode: SketchKind | null; pts: [number, number][] } = { mode: null, pts: [] };
+  /** (E5) moving vertices: on, and the vertex grabbed (its next click its new place) */
+  vertexMode = false;
+  grab: { item: number; vertex: number } | null = null;
+  /** (E5) the sketches before each change (their GeoJSON), the last 50 */
+  private sketchHist: string[] = [];
+
+  /** (E5) The sketch's kind to draw set (null: off — a draft left unfinished dropped); the measure and the vertices' mode off. */
+  setDraw(mode: SketchKind | null) {
+    this.draw = { mode, pts: [] };
+    if (mode) {
+      this.measure = { mode: null, pts: [] };
+      this.vertexMode = false;
+      this.grab = null;
+    }
+    this.emit("changed");
+  }
+
+  /** (E5) A vertex added to the sketch being drawn (a click on the ground); a point is made at once. Its item's index when made. */
+  drawAdd(lat: number, lon: number): number | null {
+    if (!this.draw.mode) return null;
+    this.draw.pts.push([lon, lat]);
+    if (this.draw.mode === "point") return this.drawFinish();
+    this.emit("changed");
+    return null;
+  }
+
+  /** (E5) The draft's last vertex taken back. */
+  drawUndo() {
+    this.draw.pts.pop();
+    this.emit("changed");
+  }
+
+  /** (E5) The sketch being drawn made (its kind's fewest vertices at least; named by its kind and rank): its index, or null. */
+  drawFinish(): number | null {
+    const { mode, pts } = this.draw;
+    if (!mode || pts.length < SKETCH_MIN[mode]) return null;
+    this.snapSketch();
+    const n = this.sketch.filter((s) => s.kind === mode).length + 1;
+    const name = `${{ point: "Point", line: "Line", area: "Area" }[mode]} ${n}`;
+    this.sketch.push({ kind: mode, pts: pts.map((p) => [p[0], p[1]] as [number, number]), props: { name } });
+    this.draw = { mode, pts: [] };
+    this.commitSketch();
+    const i = this.sketch.length - 1;
+    this.select(sketchFeatureId(i));
+    return i;
+  }
+
+  /** (E5) Moving vertices on or off (a draft dropped). */
+  setVertexMode(on: boolean) {
+    this.vertexMode = on;
+    this.grab = null;
+    if (on) {
+      this.draw = { mode: null, pts: [] };
+      this.measure = { mode: null, pts: [] };
+    }
+    this.emit("changed");
+  }
+
+  /** (E5) A click while moving vertices: the vertex within `tolM` grabbed, else — one grabbed — moved there. What it did. */
+  vertexClick(lat: number, lon: number, tolM: number): "grabbed" | "moved" | "none" {
+    if (this.grab) {
+      const { item, vertex } = this.grab;
+      this.grab = null;
+      this.moveVertex(item, vertex, lat, lon);
+      return "moved";
+    }
+    const v = nearestVertex(this.sketch, lat, lon, tolM);
+    if (!v) return "none";
+    this.grab = { item: v.item, vertex: v.vertex };
+    this.select(sketchFeatureId(v.item));
+    this.emit("changed");
+    return "grabbed";
+  }
+
+  /** (E5) A sketch's vertex put at a place. */
+  moveVertex(item: number, vertex: number, lat: number, lon: number): boolean {
+    const s = this.sketch[item];
+    if (!s?.pts[vertex] || !Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90) return false;
+    this.snapSketch();
+    s.pts[vertex] = [lon, lat];
+    this.commitSketch();
+    return true;
+  }
+
+  /** (E5) A sketch's attributes replaced (its name among them; keys and values as text, 64 and 2000 characters at most). */
+  setSketchProps(item: number, props: Record<string, string>): boolean {
+    const s = this.sketch[item];
+    if (!s) return false;
+    this.snapSketch();
+    const P: Record<string, string> = {};
+    for (const [k, v] of Object.entries(props).slice(0, 100)) {
+      const key = String(k).trim().slice(0, 64);
+      if (key) P[key] = String(v ?? "").slice(0, 2000);
+    }
+    s.props = P;
+    this.commitSketch();
+    return true;
+  }
+
+  /** (E5) A sketch deleted. */
+  deleteSketch(item: number): boolean {
+    if (!this.sketch[item]) return false;
+    this.snapSketch();
+    this.sketch.splice(item, 1);
+    this.select(null);
+    this.commitSketch();
+    return true;
+  }
+
+  /** (E5) The sketches as they were before their last change; whether there was one. */
+  undoSketch(): boolean {
+    const prev = this.sketchHist.pop();
+    if (prev === undefined) return false;
+    this.sketch = geoJsonToSketch(prev);
+    this.grab = null;
+    if (this.selected?.startsWith(`${SKETCH_SOURCE}/`)) this.select(null);
+    this.commitSketch();
+    return true;
+  }
+
+  /** (E5) The sketch index of a feature (null: not a sketch). */
+  sketchIndex(featureId: string | null): number | null {
+    const m = featureId ? /^sketch\/g#(\d+)$/.exec(featureId) : null;
+    return m && this.sketch[Number(m[1])] ? Number(m[1]) : null;
+  }
+
+  private snapSketch() {
+    this.sketchHist.push(sketchToGeoJson(this.sketch));
+    if (this.sketchHist.length > 50) this.sketchHist.shift();
+  }
+
+  /** the sketches written into their source (made the first time: « Mes croquis », a GeoJSON kept with the project), drawn */
+  private commitSketch() {
+    const text = sketchToGeoJson(this.sketch);
+    let s = this.sources.get(SKETCH_SOURCE);
+    if (!s) {
+      s = {
+        id: SKETCH_SOURCE,
+        kind: "geojson",
+        format: "sketch",
+        url: "file:Mes croquis",
+        title: "Mes croquis",
+        access: "direct",
+        state: "ready",
+        notes: [],
+        rev: 1,
+        added: Date.now(),
+        layers: [],
+      };
+      this.sources.set(SKETCH_SOURCE, s);
+    }
+    const sel = this.selected;
+    this.readGeoJson(s, text, true);
+    s.rev++;
+    this.selection = this.selection.filter((id) => this.features.has(id));
+    this.selected = sel && this.features.has(sel) ? sel : (this.selection.at(-1) ?? null);
+    void this.store.saveDoc(SKETCH_SOURCE, text).catch(() => s.notes.push("not kept for the next session (storage refused)"));
+    void this.save();
+    this.rev++;
+    this.emit("changed");
+    // (the card of a sketch selected told again: its name, attributes and vertices as now)
+    if (this.sketchIndex(this.selected) !== null) this.emit("selected");
+  }
+
+  /** (E5) A vector layer's features (its sub-layers' too) written as GeoJSON or KML: the file's name, its text, its type. */
+  exportLayer(layerId: string, format: "geojson" | "kml"): { name: string; text: string; type: string } | null {
+    const l = this.layers.get(layerId);
+    if (!l) return null;
+    const under = (id: string) => {
+      for (let x: string | null = id; x; x = this.layers.get(x)?.parent ?? null) if (x === layerId) return true;
+      return false;
+    };
+    const fs = [...this.features.values()].filter((f) => under(f.layerId));
+    const base = (l.title || "layer").replace(/[\\/:*?"<>|]+/g, "_").slice(0, 80);
+    return format === "kml"
+      ? { name: `${base}.kml`, text: featuresToKml(fs, l.title), type: "application/vnd.google-earth.kml+xml" }
+      : { name: `${base}.geojson`, text: featuresToGeoJson(fs, l.title), type: "application/geo+json" };
+  }
+
+  /** (E5) What is drawn over everything while editing: the measure, the sketch being drawn and its vertices, the vertices of the
+   *  sketch selected while moving them (the grabbed one larger). */
+  overlayFeatures(): GisFeature[] {
+    const out: GisFeature[] = [];
+    const m = this.measureFeature();
+    if (m) out.push(m);
+    const mk = (id: string, geom: Geometry, style: Record<string, unknown>) =>
+      ({ id, layerId: "overlay", name: "", props: {}, geom, style, box: null, alt: "clampToGround" }) as unknown as GisFeature;
+    const { mode, pts } = this.draw;
+    if (mode && pts.length) {
+      const st = { line: "#ffcc00", lineWidth: 3, fill: "rgba(255, 204, 0, 0.2)" };
+      if (mode === "area" && pts.length >= 3) out.push(mk("draft#0", { type: "Polygon", c: [[...pts, pts[0]!]] }, st));
+      else if (pts.length >= 2) out.push(mk("draft#0", { type: "LineString", c: pts.map((p) => [...p]) }, st));
+      pts.forEach((p, i) => out.push(mk(`draft#v${i}`, { type: "Point", c: [...p] }, { iconColour: "#ffcc00", pointSize: 5 })));
+    }
+    const si = this.vertexMode ? this.sketchIndex(this.selected) : null;
+    if (si !== null)
+      this.sketch[si]!.pts.forEach((p, j) => {
+        const g = this.grab?.item === si && this.grab.vertex === j;
+        out.push(mk(`vertex#${j}`, { type: "Point", c: [...p] }, { iconColour: g ? "#ff3355" : "#ffffff", pointSize: g ? 8 : 5 }));
+      });
+    return out;
   }
 
   /** (E3) The measure drawn as a feature (the drape's and the 2D map's), null when nothing to draw. */
