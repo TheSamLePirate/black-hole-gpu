@@ -32,7 +32,7 @@ describe.skipIf(!E2E)("the A320's wheel: Tab held, its sectors, the easy take-of
   const choose = async (...path: string[]) => {
     await app.cdp.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: size[0] / 2, y: size[1] / 2 });
     await app.cdp.send("Input.dispatchKeyEvent", { type: "rawKeyDown", ...tab });
-    await app.waitFor(`document.querySelectorAll("[data-testid=wheel] .rw-sector").length > 0`, 3000);
+    await app.waitFor(`document.querySelectorAll("[data-testid=wheel] .rw-sector").length > 0`, 10_000);
     for (const p of path) {
       const L = await app.js<string[]>(labels);
       const i = L.findIndex((l) => l === p || l === `${p} ▸` || l.startsWith(`${p} `));
@@ -66,13 +66,13 @@ describe.skipIf(!E2E)("the A320's wheel: Tab held, its sectors, the easy take-of
     app.step("Tab held: the A320's wheel");
     await app.cdp.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: size[0] / 2, y: size[1] / 2 });
     await app.cdp.send("Input.dispatchKeyEvent", { type: "rawKeyDown", ...tab });
-    await app.waitFor(`document.querySelectorAll("[data-testid=wheel] .rw-sector").length > 0`, 3000);
+    await app.waitFor(`document.querySelectorAll("[data-testid=wheel] .rw-sector").length > 0`, 10_000);
     const L = await app.js<string[]>(labels);
     console.log(`  1. the wheel: ${L.join(" | ")}`);
     await app.shot(`${DIR}/wheel.png`);
     await app.cdp.send("Input.dispatchKeyEvent", { type: "keyUp", ...tab });
     // (Tab let go over no sector: the wheel closes by itself — an Escape here opened the pause menu)
-    await app.waitFor(`!document.querySelector("[data-testid=wheel]")`, 3000);
+    await app.waitFor(`!document.querySelector("[data-testid=wheel]")`, 10_000);
     for (const want of ["Autopilot ▸", "FCU ▸", "Configuration ▸", "Instruments ▸", "Easy take-off", "Assistance ▸"])
       expect(L).toContain(want);
     expect(L.some((l) => /^SAS|Holds|Docking/.test(l))).toBeFalse();

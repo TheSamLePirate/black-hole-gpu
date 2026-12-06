@@ -8,8 +8,8 @@
 
 | Classe | Nombre | % | Action proposée |
 |---|---:|---:|---|
-| `gate` (socle CI rapide) | 10 | 1.5 % | **Conserver & verrouiller** dans `tests/e2e/` |
-| `journey` (parcours joueur / cours) | 11 | 1.7 % | **Conserver** (validation de jalon) |
+| `gate` (socle CI rapide) | 9 | 1.4 % | **Conserver & verrouiller** dans `tests/e2e/` |
+| `journey` (parcours joueur / cours) | 12 | 1.8 % | **Conserver** (validation de jalon) |
 | `functional` (régressions ciblées) | 519 | 79.5 % | **Conserver** (puis fusionner les doublons) |
 | `probe-perf` (benchs, A/B, sondes) | 46 | 7.0 % | **Déplacer** vers `tests/e2e/probes/` |
 | `tool-media` (films promo, captures) | 37 | 5.7 % | **Déplacer** vers `scripts/media/` |
@@ -148,25 +148,25 @@
 | `tests/e2e/s2-views.e2e.test.ts` | 3 | 6 | historical milestone-prefixed test (check if superseded by contracts/gates) |
 | `tests/e2e/s3-replay.e2e.test.ts` | 22 | 6 | historical milestone-prefixed test (check if superseded by contracts/gates) |
 
-## 5. Suite `gate` (socle rapide) (10)
+## 5. Suite `gate` (socle rapide) (9)
 
 | Fichier | `expect()` | Tests | Motif |
 |---|---:|---:|---|
 | `tests/e2e/a11y.e2e.test.ts` | 18 | 7 | core gate suite |
 | `tests/e2e/a320-start.e2e.test.ts` | 22 | 3 | core gate suite |
 | `tests/e2e/a320-wheel.e2e.test.ts` | 12 | 5 | core gate suite |
-| `tests/e2e/airport-ui.e2e.test.ts` | 7 | 1 | core gate suite |
 | `tests/e2e/bh-api.e2e.test.ts` | 4 | 2 | core gate suite |
-| `tests/e2e/crew.e2e.test.ts` | 34 | 8 | core gate suite |
+| `tests/e2e/crew.e2e.test.ts` | 36 | 8 | core gate suite |
 | `tests/e2e/gis-viewer.e2e.test.ts` | 1 | 8 | core gate suite |
 | `tests/e2e/smoke.e2e.test.ts` | 42 | 17 | core gate suite |
 | `tests/e2e/tars.e2e.test.ts` | 5 | 1 | core gate suite |
 | `tests/e2e/ui-graph-census.e2e.test.ts` | 29 | 9 | core gate suite |
 
-## 6. Parcours joueur (`journey`) (11)
+## 6. Parcours joueur (`journey`) (12)
 
 | Fichier | `expect()` | Tests | Motif |
 |---|---:|---:|---|
+| `tests/e2e/airport-ui.e2e.test.ts` | 7 | 1 | end-to-end player journey / lesson |
 | `tests/e2e/apprendre-avions.e2e.test.ts` | 46 | 11 | end-to-end player journey / lesson |
 | `tests/e2e/apprendre-vaisseaux.e2e.test.ts` | 28 | 9 | end-to-end player journey / lesson |
 | `tests/e2e/parcours-camera.e2e.test.ts` | 8 | 0 | end-to-end player journey / lesson |

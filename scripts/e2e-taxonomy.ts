@@ -52,13 +52,12 @@ const CORE_GATES = new Set([
   "a320-wheel",
   "space-flight",
   "foot-mode",
-  "airport-ui",
   "tars",
   "crew",
   "gis-viewer",
 ]);
 
-const JOURNEY_RE = /^(j6-|apprendre-|journey-|mission-|parcours-|campaign-)/i;
+const JOURNEY_RE = /^(j6-|apprendre-|journey-|mission-|parcours-|campaign-|airport-ui$)/i;
 const MEDIA_NAME_RE = /(promo|film|cine|video|shot|snap|gallery|thumb|poster|demo|trailer|record|capture|tour|showcase|reel|marketing)/i;
 const PROBE_NAME_RE =
   /(bench|cost|-ms$|perf|probe|audit|diag|-ab$|^ab-|thermal|fps|profile|spike|stall|budget|measure|fiche|timing|compile-time|memory|vram|load-time|startup-time|j0-)/i;

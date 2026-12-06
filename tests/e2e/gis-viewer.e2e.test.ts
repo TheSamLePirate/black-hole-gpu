@@ -113,7 +113,7 @@ test.skipIf(!E2E)(
           await Bun.sleep(150);
         }
       const tree = await app.js<{ sources: number; layers: number; features: number; notes: string }>(`(() => ({
-        sources: document.querySelectorAll("[data-testid^=gis-source-]").length,
+        sources: document.querySelectorAll("[data-testid^=gis-source-]:not([data-testid=gis-source-vis])").length,
         layers: document.querySelectorAll("[data-testid^=gis-layer-]").length,
         features: document.querySelectorAll("[data-testid=gis-feature]").length,
         notes: document.querySelector(".gis-notes summary")?.textContent ?? "" }))()`);
