@@ -46,6 +46,8 @@ export interface CompletenessReport {
     systemFiles: number;
     controllerFiles: number;
     controllerStateProps: number;
+    controlsClassProps: number;
+    controlsClassContracts: number;
     inputListenerFiles: number;
     inputListeners: number;
     settingsKeys: number;
@@ -153,6 +155,10 @@ export interface ControllerStateSpec {
   kind: "mode-activity" | "maneuver-ap" | "protection" | "telemetry-cache" | "world-pool";
   /** If true, `src/controller/gcas.ts` must explicitly inhibit Auto-GCAS/ACAS when this flag is active. */
   inhibitsGcas?: boolean;
+  /** If true, Backspace (`releaseAircraft` / `releaseControls`) must clear or stop this state. */
+  clearsOnBackspace?: boolean;
+  /** If true, `clearAircraftModes` must clear or stop this state on craft switch / new flight. */
+  clearsOnCraftSwitch?: boolean;
 }
 
 /** Explicit 1-to-1 registry of EVERY `declare module "../controls"` state property in `src/controller/`. */
@@ -163,18 +169,18 @@ export const CONTROLLER_STATE_REGISTRY: Record<string, ControllerStateSpec> = {
   hoverSecPrev: { owner: "ui-graph", kind: "telemetry-cache" },
   giantAirPrev: { owner: "ui-graph", kind: "telemetry-cache" },
   entryLog: { owner: "sim-graph", kind: "telemetry-cache" },
-  a320To: { owner: "a320-avionics-graph", kind: "maneuver-ap" },
+  a320To: { owner: "a320-avionics-graph", kind: "maneuver-ap", clearsOnBackspace: true, clearsOnCraftSwitch: true },
   a320Helped: { owner: "a320-avionics-graph", kind: "maneuver-ap" },
   a320Pulses: { owner: "a320-avionics-graph", kind: "telemetry-cache" },
-  rwyRun: { owner: "maneuvers-graph", kind: "maneuver-ap", inhibitsGcas: true },
+  rwyRun: { owner: "maneuvers-graph", kind: "maneuver-ap", inhibitsGcas: true, clearsOnBackspace: true, clearsOnCraftSwitch: true },
   spacePic: { owner: "maps-wheels-graph", kind: "telemetry-cache" },
-  a320Taxi: { owner: "a320-avionics-graph", kind: "maneuver-ap" },
-  tank320: { owner: "maneuvers-graph", kind: "maneuver-ap" },
+  a320Taxi: { owner: "a320-avionics-graph", kind: "maneuver-ap", clearsOnBackspace: true, clearsOnCraftSwitch: true },
+  tank320: { owner: "maneuvers-graph", kind: "maneuver-ap", clearsOnCraftSwitch: true },
   spaceGuard: { owner: "avoidance-protections-graph", kind: "protection" },
   guardTook: { owner: "avoidance-protections-graph", kind: "protection" },
-  deckRun: { owner: "maneuvers-graph", kind: "maneuver-ap", inhibitsGcas: true },
+  deckRun: { owner: "maneuvers-graph", kind: "maneuver-ap", inhibitsGcas: true, clearsOnBackspace: true, clearsOnCraftSwitch: true },
   deckLast: { owner: "maneuvers-graph", kind: "telemetry-cache" },
-  stoRun: { owner: "maneuvers-graph", kind: "maneuver-ap", inhibitsGcas: true },
+  stoRun: { owner: "maneuvers-graph", kind: "maneuver-ap", inhibitsGcas: true, clearsOnBackspace: true, clearsOnCraftSwitch: true },
   mission: { owner: "activities-graph", kind: "mode-activity" },
   missionLast: { owner: "activities-graph", kind: "telemetry-cache" },
   seaTaken: { owner: "war-graph", kind: "world-pool" },
@@ -197,7 +203,7 @@ export const CONTROLLER_STATE_REGISTRY: Record<string, ControllerStateSpec> = {
   ejectArmed: { owner: "f35-avionics-graph", kind: "telemetry-cache" },
   trapWire: { owner: "maneuvers-graph", kind: "maneuver-ap" },
   trapLast: { owner: "maneuvers-graph", kind: "telemetry-cache" },
-  catRun: { owner: "maneuvers-graph", kind: "maneuver-ap", inhibitsGcas: true },
+  catRun: { owner: "maneuvers-graph", kind: "maneuver-ap", inhibitsGcas: true, clearsOnBackspace: true, clearsOnCraftSwitch: true },
   trapHook: { owner: "maneuvers-graph", kind: "telemetry-cache" },
   hookUp: { owner: "maneuvers-graph", kind: "telemetry-cache" },
   glideCache: { owner: "sim-graph", kind: "telemetry-cache" },
@@ -222,7 +228,7 @@ export const CONTROLLER_STATE_REGISTRY: Record<string, ControllerStateSpec> = {
   spaceCourse: { owner: "activities-graph", kind: "mode-activity" },
   spaceStep0: { owner: "activities-graph", kind: "telemetry-cache" },
   phaseRep: { owner: "sim-graph", kind: "telemetry-cache" },
-  aar: { owner: "maneuvers-graph", kind: "maneuver-ap", inhibitsGcas: true },
+  aar: { owner: "maneuvers-graph", kind: "maneuver-ap", inhibitsGcas: true, clearsOnBackspace: true, clearsOnCraftSwitch: true },
   course: { owner: "activities-graph", kind: "mode-activity" },
   courseLast: { owner: "activities-graph", kind: "telemetry-cache" },
   qual: { owner: "activities-graph", kind: "mode-activity" },
@@ -232,17 +238,51 @@ export const CONTROLLER_STATE_REGISTRY: Record<string, ControllerStateSpec> = {
   gcas: { owner: "avoidance-protections-graph", kind: "protection" },
   carriers: { owner: "maneuvers-graph", kind: "world-pool" },
   spectating: { owner: "camera-graph", kind: "mode-activity" },
-  spaceRecover: { owner: "avoidance-protections-graph", kind: "protection" },
+  spaceRecover: { owner: "avoidance-protections-graph", kind: "protection", clearsOnBackspace: true },
   spaceRate: { owner: "avoidance-protections-graph", kind: "telemetry-cache" },
   spaceDrift: { owner: "avoidance-protections-graph", kind: "telemetry-cache" },
   rcsMode: { owner: "avoidance-protections-graph", kind: "telemetry-cache" },
-  warAuto: { owner: "war-graph", kind: "mode-activity" },
+  warAuto: { owner: "war-graph", kind: "mode-activity", clearsOnBackspace: true, clearsOnCraftSwitch: true },
   ilsLast: { owner: "maneuvers-graph", kind: "telemetry-cache" },
   cvTransit: { owner: "maneuvers-graph", kind: "maneuver-ap" },
-  orbitMode: { owner: "f35-avionics-graph", kind: "maneuver-ap" },
-  tfAgl: { owner: "f35-avionics-graph", kind: "maneuver-ap" },
-  tankerPending: { owner: "maneuvers-graph", kind: "telemetry-cache" },
+  orbitMode: { owner: "f35-avionics-graph", kind: "maneuver-ap", clearsOnBackspace: true, clearsOnCraftSwitch: true },
+  tfAgl: { owner: "f35-avionics-graph", kind: "maneuver-ap", clearsOnBackspace: true, clearsOnCraftSwitch: true },
+  tankerPending: { owner: "maneuvers-graph", kind: "telemetry-cache", clearsOnBackspace: true, clearsOnCraftSwitch: true },
   tankerSide: { owner: "maneuvers-graph", kind: "telemetry-cache" },
+};
+
+/**
+ * Critical mode / maneuver / autopilot / protection properties declared directly on
+ * `class CameraController` in `src/controls.ts` with their automatic code contracts.
+ */
+export const CONTROLS_CLASS_CONTRACTS: Record<string, ControllerStateSpec> = {
+  form: { owner: "war-graph", kind: "maneuver-ap", inhibitsGcas: true, clearsOnBackspace: true, clearsOnCraftSwitch: true },
+  icpt: { owner: "war-graph", kind: "maneuver-ap", clearsOnBackspace: true, clearsOnCraftSwitch: true },
+  brk: { owner: "war-graph", kind: "maneuver-ap", clearsOnBackspace: true, clearsOnCraftSwitch: true },
+  holdPat: { owner: "war-graph", kind: "maneuver-ap", clearsOnBackspace: true, clearsOnCraftSwitch: true },
+  aero: { owner: "activities-graph", kind: "mode-activity", inhibitsGcas: true, clearsOnBackspace: true, clearsOnCraftSwitch: true },
+  stovl: { owner: "f35-avionics-graph", kind: "maneuver-ap", inhibitsGcas: true },
+  gearDown: { owner: "sim-graph", kind: "protection", inhibitsGcas: true },
+  jetModes: { owner: "f35-avionics-graph", kind: "maneuver-ap", clearsOnBackspace: true, clearsOnCraftSwitch: true },
+  nav: { owner: "f35-avionics-graph", kind: "maneuver-ap", clearsOnBackspace: true, clearsOnCraftSwitch: true },
+  a320App: { owner: "a320-avionics-graph", kind: "maneuver-ap", clearsOnBackspace: true, clearsOnCraftSwitch: true },
+  a320Fmgc: { owner: "a320-avionics-graph", kind: "maneuver-ap", clearsOnBackspace: true },
+  combat: { owner: "war-graph", kind: "mode-activity" },
+  chal: { owner: "activities-graph", kind: "mode-activity" },
+  spaceMission: { owner: "activities-graph", kind: "mode-activity" },
+  spaceChal: { owner: "activities-graph", kind: "mode-activity" },
+  spaceCourse: { owner: "activities-graph", kind: "mode-activity" },
+  character: { owner: "eva-foot-graph", kind: "mode-activity" },
+  spectator: { owner: "camera-graph", kind: "mode-activity" },
+  cinematic: { owner: "camera-graph", kind: "mode-activity", clearsOnBackspace: true },
+  cineVoyage: { owner: "camera-graph", kind: "mode-activity", clearsOnBackspace: true },
+  voyage: { owner: "camera-graph", kind: "mode-activity", clearsOnBackspace: true },
+  pilot: { owner: "sim-graph", kind: "maneuver-ap", clearsOnBackspace: true },
+  tcas: { owner: "avoidance-protections-graph", kind: "protection" },
+  aarTaHold: { owner: "avoidance-protections-graph", kind: "protection" },
+  dockAuto: { owner: "maneuvers-graph", kind: "maneuver-ap" },
+  landRun: { owner: "maneuvers-graph", kind: "maneuver-ap" },
+  entryRun: { owner: "maneuvers-graph", kind: "maneuver-ap" },
 };
 
 /** Explicit ownership of EVERY file in `src/` registering a `keydown` or `wheel` event listener. */
@@ -318,6 +358,8 @@ export function verifyCompletenessGraph(opts: { repoRoot?: string; injectBug?: b
     "META-3:INPUT-LISTENERS-100PCT-CATALOGED",
     "META-4:SETTINGS-AST-COMPLETE",
     "META-5:GCAS-INHIBITION-CONTRACT",
+    "META-6:CONTROLS-CLASS-STATES-GROUNDED",
+    "META-7:RELEASE-AND-RESET-CONTRACTS",
   ] as const;
   const violations: CompletenessViolation[] = [];
 
@@ -467,15 +509,76 @@ export function verifyCompletenessGraph(opts: { repoRoot?: string; injectBug?: b
     });
   }
 
-  // ---- META-5: Every controller state prop with `inhibitsGcas: true` MUST be checked in `src/controller/gcas.ts`
+  // ---- META-5: Every controller/class state prop with `inhibitsGcas: true` MUST be checked in `src/controller/gcas.ts`
   const gcasSrc = readFileSync(join(srcRoot, "controller/gcas.ts"), "utf8");
-  for (const [prop, spec] of Object.entries(CONTROLLER_STATE_REGISTRY)) {
+  const allStateSpecs = [...Object.entries(CONTROLLER_STATE_REGISTRY), ...Object.entries(CONTROLS_CLASS_CONTRACTS)];
+  for (const [prop, spec] of allStateSpecs) {
     if (spec.inhibitsGcas && !gcasSrc.includes(`this.${prop}`)) {
       violations.push({
         id: `meta-5:gcas-missing-inhibit:${prop}`,
         invariant: invs[4],
         message: `State "${prop}" declares inhibitsGcas=true but src/controller/gcas.ts does not check this.${prop}.`,
       });
+    }
+  }
+
+  // ---- META-6: AST extraction of `class CameraController` properties in `src/controls.ts`
+  const classProps = new Set<string>();
+  const controlsAbs = join(srcRoot, "controls.ts");
+  if (existsSync(controlsAbs)) {
+    const sf = ts.createSourceFile(controlsAbs, readFileSync(controlsAbs, "utf8"), ts.ScriptTarget.Latest, true);
+    const visit = (node: ts.Node) => {
+      if (ts.isClassDeclaration(node) && node.name?.text === "CameraController") {
+        for (const m of node.members) {
+          if (ts.isPropertyDeclaration(m) && m.name) {
+            const init = m.initializer;
+            if (init && (ts.isArrowFunction(init) || ts.isFunctionExpression(init))) continue;
+            classProps.add(m.name.getText(sf));
+          }
+        }
+      }
+      ts.forEachChild(node, visit);
+    };
+    visit(sf);
+  }
+  for (const prop of Object.keys(CONTROLS_CLASS_CONTRACTS)) {
+    if (!classProps.has(prop)) {
+      violations.push({
+        id: `meta-6:stale-controls-contract:${prop}`,
+        invariant: invs[5],
+        message: `CONTROLS_CLASS_CONTRACTS references "${prop}" which does not exist on class CameraController.`,
+      });
+    }
+  }
+
+  // ---- META-7: Automatic release & craft-switch reset contracts (Backspace + clearAircraftModes)
+  const releaseSrc = readFileSync(join(srcRoot, "controller/release.ts"), "utf8");
+  const mainSrc = readFileSync(join(srcRoot, "main.ts"), "utf8");
+  const releaseAirBlock = releaseSrc.slice(releaseSrc.indexOf("function releaseAircraft"));
+  const clearAirBlock = releaseSrc.slice(releaseSrc.indexOf("function clearAircraftModes"), releaseSrc.indexOf("function releaseAircraft"));
+  const releaseCtlIdx = mainSrc.indexOf("const releaseControls =");
+  const releaseCtlBlock = releaseCtlIdx >= 0 ? mainSrc.slice(releaseCtlIdx, releaseCtlIdx + 1200) : "";
+
+  for (const [prop, spec] of allStateSpecs) {
+    if (spec.clearsOnBackspace) {
+      const inReleaseAir = releaseAirBlock.includes(`this.${prop}`);
+      const inReleaseCtl = releaseCtlBlock.includes(`.${prop}`);
+      if (!inReleaseAir && !inReleaseCtl) {
+        violations.push({
+          id: `meta-7:backspace-missing:${prop}`,
+          invariant: invs[6],
+          message: `State "${prop}" declares clearsOnBackspace=true but is not cleared in releaseAircraft() or releaseControls().`,
+        });
+      }
+    }
+    if (spec.clearsOnCraftSwitch) {
+      if (!clearAirBlock.includes(`this.${prop}`)) {
+        violations.push({
+          id: `meta-7:craft-switch-missing:${prop}`,
+          invariant: invs[6],
+          message: `State "${prop}" declares clearsOnCraftSwitch=true but is not cleared in clearAircraftModes().`,
+        });
+      }
     }
   }
 
@@ -486,6 +589,8 @@ export function verifyCompletenessGraph(opts: { repoRoot?: string; injectBug?: b
       systemFiles,
       controllerFiles: controllerDisk.size,
       controllerStateProps: extractedProps.size,
+      controlsClassProps: classProps.size,
+      controlsClassContracts: Object.keys(CONTROLS_CLASS_CONTRACTS).length,
       inputListenerFiles: listenerFiles.size,
       inputListeners,
       settingsKeys,
@@ -494,11 +599,11 @@ export function verifyCompletenessGraph(opts: { repoRoot?: string; injectBug?: b
     summary: summarize(invs, violations),
     mermaid: [
       "flowchart LR",
-      `  AST["TypeScript AST (src/)"] --> M1["META-1: ${controllerDisk.size} contrôleurs · ${systemFiles} fichiers systèmes (100% possédés)"]`,
-      `  AST --> M2["META-2: ${extractedProps.size} états CameraController (100% typés & possédés)"]`,
+      `  AST["TypeScript AST (src/)"] --> M1["META-1: ${controllerDisk.size} contrôleurs · ${systemFiles} fichiers systèmes"]`,
+      `  AST --> M2["META-2/6: ${extractedProps.size} états contrôleurs + ${classProps.size} champs controls.ts"]`,
       `  AST --> M3["META-3: ${inputListeners} listeners keydown/wheel (${listenerFiles.size} fichiers, 0 orphelin)"]`,
       `  AST --> M4["META-4: ${settingsKeys} clés Settings (100% extraites)"]`,
-      '  M2 --> M5["META-5: Contrat inhibitsGcas vérifié dans gcas.ts"]',
+      '  M2 --> M5["META-5/7: Contrats inhibitsGcas · Backspace · CraftSwitch vérifiés dans le code"]',
     ].join("\n"),
   };
 }

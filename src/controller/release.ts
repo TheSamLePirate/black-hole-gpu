@@ -26,6 +26,8 @@ function clearAircraftModes(this: CameraController): void {
   this.trapRun = null;
   this.catRun = null;
   this.a320To = null;
+  this.a320Taxi = null;
+  this.tank320 = null;
   this.recovering = null;
   this.aimRing = null;
   this.brk = null;
@@ -60,9 +62,10 @@ function releaseAircraft(this: CameraController): string[] {
     this.stoRun = null;
     let_.push(t("carrier automation"));
   }
-  if (this.rwyRun || this.a320To) {
+  if (this.rwyRun || this.a320To || this.a320Taxi) {
     this.rwyRun = null;
     this.a320To = null;
+    this.a320Taxi = null;
     let_.push(t("take-off run"));
   }
   if (this.warAuto) {
