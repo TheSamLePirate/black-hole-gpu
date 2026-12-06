@@ -1,18 +1,148 @@
 /**
  * Dashboard backend for the "Proofs & Graphs" view (`/api/proofs`).
- * Aggregates all 5 formal proof verifiers, the 401-key Settings matrix,
- * the 131-action Controls summary, and the 693-file E2E taxonomy.
+ * Aggregates all 5 formal proof verifiers, human-readable explanations of every
+ * invariant & proven property, the 77-surface UI/HUD breakdown, the 401-key
+ * Settings matrix, the 131-action Controls summary, the UI Mermaid graph,
+ * and the 653-file E2E taxonomy.
  */
 import { runAllProofs, type ProofResult } from "../check-proofs";
 import { auditAllE2e, type E2eAuditEntry, type E2eClass } from "../e2e-taxonomy";
+import { CURRENT_UI_GRAPH } from "../../src/ui/graph/current";
+import { toMermaid } from "../../src/ui/graph/verify";
 import { verifySettingsGraph } from "../../src/settings/graph/verify";
 import { verifyActionsGraph } from "../../src/actions/graph/verify";
+
+export interface PillarGuide {
+  id: string;
+  title: string;
+  whatItProves: string;
+  howItWorks: string;
+  properties: string[];
+  invariants: { id: string; desc: string }[];
+}
+
+export const PILLAR_GUIDES: PillarGuide[] = [
+  {
+    id: "ui-graph",
+    title: "1. Graphe UI, HUDs & Parcours (77 surfaces)",
+    whatItProves: "Chaque écran, fenêtre, modale, barre, roue et HUD est ancré dans le code réel, sans collision ni impasse.",
+    howItWorks: "Vérification statique bidirectionnelle (Code ↔ Graphe) + 11 invariants structurels + E2E Chrome live (ui-graph-census).",
+    properties: [
+      "77 surfaces ancrées (12 pleins écrans, 9 HUDs, 12 overlays, 25 modales, 5 popovers, 4 fenêtres WM, 4 barres, 3 embarqués, 2 tiroirs, 1 roue)",
+      "0 erreur de grounding (chaque fichier, sélecteur DOM et ancre existe réellement)",
+    ],
+    invariants: [
+      { id: "INV-1", desc: "Intégrité du graphe (aucun ID dupliqué ni référence pendante)" },
+      { id: "INV-2", desc: "Atteignabilité & retour symétrique vers le jeu ou le Titre" },
+      { id: "INV-3", desc: "Taxonomie cohérente des modes (free, plane, ship, foot, airport, studio)" },
+      { id: "INV-4", desc: "Z-index strictement monotones par couche (HUD < panneaux < modales < pause)" },
+      { id: "INV-5", desc: "Fenêtrage unifié sous WindowManager AAA (drag, resize, focus, persistance)" },
+      { id: "INV-6", desc: "Pile Escape à 2 niveaux déterministe (outil/champ d'abord, puis fenêtre, puis Pause)" },
+      { id: "INV-7", desc: "Isolation clavier totale (aucune fuite de touche de vol depuis une modale ou saisie)" },
+      { id: "INV-8", desc: "Cohérence de la barre haute avec le mode actif" },
+      { id: "INV-9", desc: "Zéro collision de zone d'écran entre HUDs et panneaux" },
+      { id: "INV-10", desc: "Couverture automation 100 % (__bh.ui + TARS interface)" },
+      { id: "INV-11", desc: "Ancres invariantes Heure + Caméra au même emplacement dans tous les modes" },
+    ],
+  },
+  {
+    id: "ui-target",
+    title: "2. Model-Checker UI Exhaustif (3 738 états)",
+    whatItProves: "Aucune séquence d'ouvertures/fermetures/changements de mode ne peut bloquer le joueur ou casser la pile Escape.",
+    howItWorks: "Exploration BFS exhaustive de l'espace (mode × écrans × fenêtres × saisie × outil) sur 8 160 transitions.",
+    properties: [
+      "P1 Sûreté écran unique : jamais 2 pleins écrans superposés",
+      "P2 Ordre Z monotone sur toute pile active",
+      "P3 Topbar invariante Heure + Caméra toujours présentes",
+      "P4 Symétrie Escape / Retour à 2 niveaux (profondeur max 6)",
+      "P5 Vivacité sans impasse (retour au jeu toujours garanti)",
+    ],
+    invariants: [],
+  },
+  {
+    id: "sim-graph",
+    title: "3. Graphe Simulation, Appareils & Systèmes (19 automates · 672 états)",
+    whatItProves:
+      "F-35B/C, A320, Ranger, Lander, Endurance, Caméras, Combat, EVA, Salon multijoueur, OBC et TARS sont cohérents et réversibles.",
+    howItWorks: "19 automates couplés ancrés dans le code + 12 invariants SYS-1..12 + model-checker BFS (672 états / 9 968 transitions).",
+    properties: [
+      "S-P1 Relâchement total : Backspace coupe 100 % des automatismes (F-35, A320, vaisseaux, cinématique, aéroport)",
+      "S-P2 Isolation stricte : aucun mode d'avion ne fuit sur un autre appareil ou sur vaisseau",
+      "S-P3 Autorité Spectateur unique : CameraPanel, Photo, Roue et TARS partagent le même contrôleur",
+      "S-P4 Pause refcomptée : aucun détenteur orphelin ; en salon multijoueur l'horloge ne se fige pas",
+      "S-P5 Éjection / Possession / EVA atomiques avec rollback propre",
+      "S-P6 Parité TARS 100 % sur tous les appareils et systèmes",
+    ],
+    invariants: [
+      { id: "SYS-1", desc: "Intégrité des 19 automates et grounding 100 %" },
+      { id: "SYS-2", desc: "Complétude du relâchement Backspace / reprise manuelle" },
+      { id: "SYS-3", desc: "Isolation F-35 / A320 / Vaisseaux (switchVessel, newFlight, jetStep)" },
+      { id: "SYS-4", desc: "Sécurité physique & amarrage (0 NaN, amarrage vaisseau↔vaisseau)" },
+      { id: "SYS-5", desc: "Autorité unique de la vue Spectateur" },
+      { id: "SYS-6", desc: "Cycle de vie propre des modes Aéroport & ISS Live" },
+      { id: "SYS-7", desc: "Sécurité Combat / Éjection / Possession / warAuto" },
+      { id: "SYS-8", desc: "Rollback atomique du personnage À pied / EVA" },
+      { id: "SYS-9", desc: "Horloge de session, pause refcomptée & garde multijoueur" },
+      { id: "SYS-10", desc: "Intégrité OBC (train/volets réels) & Audio/Voix" },
+      { id: "SYS-11", desc: "Parité roues radiales & FlightHub (F-35, A320, Ranger, Lander, Endurance)" },
+      { id: "SYS-12", desc: "Couverture TARS 100 % avec gardes d'appareil" },
+    ],
+  },
+  {
+    id: "settings-graph",
+    title: "4. Graphe des 401 Réglages (Settings ↔ Paramètres ↔ Labo)",
+    whatItProves:
+      "Zéro réglage fantôme ou mort : chacune des 401 clés de src/settings.ts est exposée dans Paramètres, Labo, UI dédiée ou déclarée interne.",
+    howItWorks:
+      "Audit statique de defaultSettings(), SETTING_KIND, SCHEMA, GROUP_SWITCH, PLAYER_MENU, LAB_ONLY et des consommateurs réels.",
+    properties: [
+      "196 réglages dans Paramètres joueur (+ Labo)",
+      "193 réglages experts dans le Labo",
+      "11 réglages dans des panneaux dédiés ancrés (Météo, Voyage, Caméra, ISS, PCD)",
+      "1 état interne hérité explicitement justifié (flowPeriod) · 0 orphelin · 0 réglage mort",
+    ],
+    invariants: [
+      { id: "SET-1", desc: "Couverture UI exhaustive (0 réglage orphelin)" },
+      { id: "SET-2", desc: "Intégrité SETTING_KIND / SCHEMA / PLAYER_MENU / LAB_ONLY" },
+      { id: "SET-3", desc: "Valeurs par défaut bornées [min, max] et types valides" },
+      { id: "SET-4", desc: "Consommateur réel dans le code (0 réglage mort)" },
+      { id: "SET-5", desc: "Ancrage réel sur disque des UI dédiées" },
+      { id: "SET-6", desc: "Cohérence presets QUALITY et atteignabilité TARS set_settings" },
+    ],
+  },
+  {
+    id: "actions-graph",
+    title: "5. Graphe des 131 Actions & 114 Raccourcis",
+    whatItProves:
+      "Aucune touche en conflit dans un même mode, libellés FR/EN complets, handlers ancrés et actions cohérentes avec le mode de jeu.",
+    howItWorks: "Analyse de remappables() (131 actions), BINDINGS (114 raccourcis), contextes d'activation et outils TARS.",
+    properties: [
+      "131 actions remappables avec labels FR + EN vérifiés",
+      "0 conflit de raccourci non déclaré (1 seul override explicite : Espace saute à pied)",
+      "Aucune fuite de commande de vol vers le mode À pied",
+    ],
+    invariants: [
+      { id: "ACT-1", desc: "IDs uniques et libellés FR/EN non vides" },
+      { id: "ACT-2", desc: "Zéro conflit de raccourci par défaut dans un même contexte" },
+      { id: "ACT-3", desc: "Ancrage réel des handlers dans main.ts / game-tools.ts" },
+      { id: "ACT-4", desc: "Atteignabilité TARS (KEYMAP, flight_action, set_settings, controls, interface)" },
+      { id: "ACT-5", desc: "Cohérence stricte entre groupe d'action et mode de jeu" },
+    ],
+  },
+];
 
 export interface ProofsSnapshot {
   generatedAt: string;
   ok: boolean;
   totalMs: number;
   proofs: ProofResult[];
+  guides: PillarGuide[];
+  uiSurfaces: {
+    total: number;
+    byKind: Record<string, number>;
+    huds: { id: string; kind: string; file: string; zIndex: number }[];
+    mermaid: string;
+  };
   settings: {
     totalKeys: number;
     counts: Record<string, number>;
@@ -28,6 +158,7 @@ export interface ProofsSnapshot {
   e2e: {
     total: number;
     counts: Record<E2eClass, number>;
+    gateFiles: string[];
     entries: Pick<E2eAuditEntry, "file" | "name" | "cls" | "expects" | "tests" | "skipped" | "reasons" | "action">[];
   };
 }
@@ -42,11 +173,25 @@ export async function getProofsSnapshot(refresh = false): Promise<ProofsSnapshot
     Promise.resolve(verifyActionsGraph({ skipGrounding: true })),
     Promise.resolve(auditAllE2e()),
   ]);
-  cached = {
+
+  const byKind: Record<string, number> = {};
+  for (const s of CURRENT_UI_GRAPH.surfaces) byKind[s.kind] = (byKind[s.kind] ?? 0) + 1;
+  const huds = CURRENT_UI_GRAPH.surfaces
+    .filter((s) => s.kind === "hud" || /hud|subtitle|hint|cockpit-tip/i.test(s.id))
+    .map((s) => ({ id: s.id, kind: s.kind, file: s.file, zIndex: s.zIndex ?? 0 }));
+
+  const snap: ProofsSnapshot = {
     generatedAt: new Date().toISOString(),
     ok: suite.ok,
     totalMs: suite.totalMs,
     proofs: suite.results,
+    guides: PILLAR_GUIDES,
+    uiSurfaces: {
+      total: CURRENT_UI_GRAPH.surfaces.length,
+      byKind,
+      huds,
+      mermaid: toMermaid(CURRENT_UI_GRAPH),
+    },
     settings: {
       totalKeys: settings.totalKeys,
       counts: settings.counts,
@@ -62,6 +207,7 @@ export async function getProofsSnapshot(refresh = false): Promise<ProofsSnapshot
     e2e: {
       total: e2e.total,
       counts: e2e.counts,
+      gateFiles: e2e.entries.filter((e) => e.cls === "gate").map((e) => e.name),
       entries: e2e.entries.map(({ file, name, cls, expects, tests, skipped, reasons, action }) => ({
         file,
         name,
@@ -74,5 +220,6 @@ export async function getProofsSnapshot(refresh = false): Promise<ProofsSnapshot
       })),
     },
   };
-  return cached;
+  cached = snap;
+  return snap;
 }

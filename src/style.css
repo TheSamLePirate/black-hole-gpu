@@ -2498,7 +2498,7 @@ body.mobile.portrait .tf-right { right: calc(14px + env(safe-area-inset-right));
 .fl-root[data-density].mapview > .fl-right, .fl-root[data-density].mapview > .fl-mapstrip { display: flex !important; }
 .fl-root[data-density].mapview > .fc-root:not([hidden]) { display: block !important; }
 .fl-root.mapview .fl-right {
-  inset: 0; width: auto; padding: 0; z-index: 0; border: none; border-radius: 0; clip-path: none;
+  inset: 0; width: auto; padding: 0; z-index: 0 !important; border: none; border-radius: 0; clip-path: none;
   background: radial-gradient(120% 90% at 50% 40%, #0a1322 0%, #060b14 55%, #03060b 100%);
 }
 .fl-root.mapview .fl-right.collapsed > :not(.fl-title) { display: flex !important; }
@@ -2522,7 +2522,7 @@ body.mobile.portrait .tf-right { right: calc(14px + env(safe-area-inset-right));
 /* the strip */
 .fl-mapstrip { display: none; }
 .fl-root.mapview .fl-mapstrip {
-  display: flex; align-items: center; gap: 14px; position: absolute; bottom: 12px; left: var(--fc-l); right: var(--fc-r); height: 56px; padding: 0 12px;
+  display: flex; align-items: center; gap: 14px; position: absolute; z-index: 4; bottom: 12px; left: var(--fc-l); right: var(--fc-r); height: 56px; padding: 0 12px;
   background: linear-gradient(180deg, rgba(10, 16, 28, 0.92), rgba(6, 10, 18, 0.9)); border: 1px solid rgba(140, 200, 255, 0.14); border-radius: 10px;
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.04);
 }

@@ -118,6 +118,8 @@ await __bh.film.uiLayer(png);               // VIDEOS-PROMO §10 (4 Dec 2026): t
 __bh.film.radio();                          // the radio's lines said during the film, each with its frame → { fps, lines: [{ f, who, text, lang, id }] }
                                             //   (FilmTape.voices — the airport's ATC, main.ts airportAtcFrame): their voices made after the film
                                             //   (tests/e2e/lib/radio-voices.ts)
+__bh.studio                                 // the offline Studio renderer (src/studio/studio.ts, PLAN-RENDU-VIDEO-AAA): start(), cancel(), state(), last()
+__bh.telescope                              // the astronomical telescope controller (src/telescope/controller.ts): open(), close(), point(), state()
 __bh.film.stop();                           // the page's own time again
 ```
 
@@ -945,6 +947,14 @@ The menus (PLAN-TITRE-AAA; [MENUS.md](MENUS.md)): which is up, on which screen �
 ### `__bh.ui` → object (`UiActionRegistry` + `WindowManager`)
 
 Unified UI action registry, side-effect tracer, and AAA window manager (`src/ui/core/actions.ts`, `src/ui/wm/window-manager.ts`, Refonte UI AAA L0–L6).
+
+### `__bh.studio` → object (`Studio`)
+
+Offline high-quality Studio renderer (`src/studio/studio.ts`, `PLAN-RENDU-VIDEO-AAA`): `start(job)`, `cancel()`, `state()`, `last()`.
+
+### `__bh.telescope` → object (`TelescopeApi`)
+
+Astronomical telescope controller (`src/telescope/controller.ts`): `open()`, `close()`, `point(...)`, `state()`.
 
 | member | what it is |
 |---|---|

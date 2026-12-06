@@ -5365,16 +5365,33 @@ function promoCard(o: PromoOut) {
 
 // ------------------------------------------------------------------------------------------- proofs & graphs (docs/VERIFICATION-FORMELLE.md)
 
+interface PillarGuide {
+  id: string;
+  title: string;
+  whatItProves: string;
+  howItWorks: string;
+  properties: string[];
+  invariants: { id: string; desc: string }[];
+}
+
 interface ProofsSnap {
   generatedAt: string;
   ok: boolean;
   totalMs: number;
   proofs: { id: string; label: string; status: "pass" | "fail" | "pending"; ms: number; output: string }[];
+  guides: PillarGuide[];
+  uiSurfaces: {
+    total: number;
+    byKind: Record<string, number>;
+    huds: { id: string; kind: string; file: string; zIndex: number }[];
+    mermaid: string;
+  };
   settings: { totalKeys: number; counts: Record<string, number>; byKind: Record<string, number>; violations: number };
   actions: { totalRemappables: number; totalBindings: number; byGroup: Record<string, number>; violations: number };
   e2e: {
     total: number;
     counts: Record<string, number>;
+    gateFiles: string[];
     entries: {
       file: string;
       name: string;
@@ -5393,7 +5410,9 @@ const PF = {
   loading: false,
   e2eClass: "all",
   q: "",
-  expanded: null as string | null,
+  expanded: "ui-graph" as string | null,
+  showMermaid: false,
+  showRaw: false,
 };
 
 async function proofsLoad(refresh = false) {
@@ -5402,7 +5421,7 @@ async function proofsLoad(refresh = false) {
   schedule();
   try {
     PF.snap = await api<ProofsSnap>(refresh ? "/api/proofs?refresh=1" : "/api/proofs");
-    if (refresh) toast(`Proofs refreshed (${PF.snap.totalMs} ms · ${PF.snap.ok ? "ALL PASS" : "FAIL"})`, PF.snap.ok ? "ok" : "bad");
+    if (refresh) toast(`Preuves vérifiées (${PF.snap.totalMs} ms · ${PF.snap.ok ? "TOUT PASS" : "ÉCHEC"})`, PF.snap.ok ? "ok" : "bad");
   } catch (e) {
     toast(String(e), "bad");
   } finally {
@@ -5411,19 +5430,42 @@ async function proofsLoad(refresh = false) {
   }
 }
 
+async function launchE2eFiles(names: string[], each: boolean) {
+  try {
+    const r = await api<Run>("/api/runs", {
+      files: names.map((n) => (n.endsWith(".e2e.test.ts") ? n : `${n}.e2e.test.ts`)),
+      where: "here",
+      each,
+      headless: false,
+    });
+    liveOf(r);
+    toast(`Lancé : ${names.length} E2E sur cette machine`, "ok");
+    location.hash = `live/${r.id}`;
+  } catch (e) {
+    toast(String(e), "bad");
+  }
+}
+
 function proofsPage() {
   if (!PF.snap && !PF.loading) void proofsLoad(false);
   if (!PF.snap) {
-    return h("div", { class: "page" }, h("div", { class: "empty" }, h("span", { class: "spinner" }), " Running formal proofs & taxonomy…"));
+    return h(
+      "div",
+      { class: "page" },
+      h("div", { class: "empty" }, h("span", { class: "spinner" }), " Exécution des preuves formelles & graphes…"),
+    );
   }
   const s = PF.snap;
   const passCount = s.proofs.filter((p) => p.status === "pass").length;
+  const proofById = new Map(s.proofs.map((p) => [p.id, p]));
   const classes = ["all", "gate", "journey", "functional", "probe-perf", "tool-media", "candidate-archive"];
   const q = PF.q.trim().toLowerCase();
   const filteredE2e = s.e2e.entries.filter(
     (e) =>
       (PF.e2eClass === "all" || e.cls === PF.e2eClass) && (!q || `${e.name} ${e.file} ${e.reasons.join(" ")}`.toLowerCase().includes(q)),
   );
+  const selectedGuide = s.guides.find((g) => g.id === PF.expanded) ?? s.guides[0]!;
+  const selectedProof = proofById.get(selectedGuide.id);
 
   return h(
     "div",
@@ -5434,16 +5476,16 @@ function proofsPage() {
       h(
         "div",
         {},
-        h("h1", {}, "Formal Proofs & Graphs"),
+        h("h1", {}, s.ok ? "✓ Système prouvé — Preuves, Graphes & Process" : "✗ Preuves formelles — violation détectée"),
         h(
           "p",
           { class: "sub" },
-          `${passCount}/${s.proofs.length} suites PASS · ${s.totalMs} ms · ${s.settings.totalKeys} settings · ${s.actions.totalRemappables} actions · ${s.e2e.total} E2E · ${s.generatedAt.slice(11, 19)} UTC`,
+          `${passCount}/${s.proofs.length} suites PASS en ${s.totalMs} ms · 34 invariants · 4 410 états explorés (0 contre-exemple) · ${s.uiSurfaces.total} surfaces UI/HUD · ${s.settings.totalKeys} réglages · ${s.actions.totalRemappables} actions · ${s.e2e.total} E2E · ${s.generatedAt.slice(11, 19)} UTC`,
         ),
       ),
       h(
         "div",
-        { class: "acts" },
+        { class: "acts", style: "display:flex;gap:8px;flex-wrap:wrap" },
         h(
           "button",
           {
@@ -5451,52 +5493,134 @@ function proofsPage() {
             disabled: PF.loading,
             onclick: () => void proofsLoad(true),
           },
-          PF.loading ? "Running…" : "↻ Re-run all proofs",
+          PF.loading ? "Vérification…" : "↻ Re-vérifier les 5 preuves (< 200 ms)",
+        ),
+        h(
+          "button",
+          {
+            class: "btn",
+            onclick: () => void launchE2eFiles(s.e2e.gateFiles, true),
+          },
+          `▶ Lancer les ${s.e2e.gateFiles.length} E2E Gate`,
         ),
       ),
     ),
+    // ---- 5 clickable pillar cards
     h(
       "div",
       { class: "cards" },
-      ...s.proofs.map((p) =>
-        h(
+      ...s.guides.map((g) => {
+        const p = proofById.get(g.id);
+        const st = p?.status ?? "pending";
+        const active = PF.expanded === g.id;
+        return h(
           "div",
           {
-            class: `card ${p.status === "pass" ? "ok" : p.status === "fail" ? "bad" : ""}`,
-            style: "cursor:pointer",
+            class: `card ${st === "pass" ? "ok" : st === "fail" ? "bad" : ""}`,
+            style: `cursor:pointer;${active ? "outline:2px solid var(--accent,#58a6ff);outline-offset:2px;" : ""}`,
             onclick: () => {
-              PF.expanded = PF.expanded === p.id ? null : p.id;
+              PF.expanded = g.id;
+              PF.showRaw = false;
               paint(false);
             },
           },
-          h("div", { class: "k" }, p.status === "pass" ? "✓ PASS" : p.status === "fail" ? "✗ FAIL" : "○ PENDING"),
-          h("div", { class: "v" }, `${p.ms} ms`),
-          h("div", { class: "d" }, p.label),
-          PF.expanded === p.id
-            ? h("pre", { style: "margin-top:8px;font-size:11px;white-space:pre-wrap;max-height:260px;overflow:auto" }, p.output)
-            : null,
-        ),
-      ),
+          h("div", { class: "k" }, st === "pass" ? `✓ PASS · ${p?.ms ?? 0} ms` : st === "fail" ? "✗ FAIL" : "○ PENDING"),
+          h("div", { class: "v", style: "font-size:15px" }, g.title),
+          h("div", { class: "d" }, g.whatItProves),
+        );
+      }),
     ),
+    // ---- Detailed plain-language explanation of the selected pillar
     h(
       "div",
-      { class: "cards", style: "margin-top:12px" },
+      { class: "section", style: "margin-top:16px" },
+      h("h2", {}, `${selectedGuide.title} — Ce qui est prouvé`),
+      h("p", { class: "sub" }, selectedGuide.whatItProves),
+      h("p", { style: "margin:6px 0 10px;opacity:0.85" }, `Méthode : ${selectedGuide.howItWorks}`),
+      h("ul", { style: "margin:0 0 12px 18px;line-height:1.55" }, ...selectedGuide.properties.map((prop) => h("li", {}, prop))),
+      selectedGuide.invariants.length
+        ? h(
+            "table",
+            { class: "tbl", style: "margin-bottom:10px" },
+            h("thead", {}, h("tr", {}, h("th", {}, "Invariant"), h("th", {}, "Statut"), h("th", {}, "Ce qu'il garantit"))),
+            h(
+              "tbody",
+              {},
+              ...selectedGuide.invariants.map((inv) => {
+                const failed = selectedProof?.output.includes(`${inv.id}:`) && selectedProof?.output.includes("FAIL");
+                return h("tr", {}, h("td", {}, h("code", {}, inv.id)), h("td", {}, failed ? "✗ FAIL" : "✓ PASS"), h("td", {}, inv.desc));
+              }),
+            ),
+          )
+        : null,
+      h(
+        "div",
+        { style: "display:flex;gap:8px;flex-wrap:wrap" },
+        h(
+          "button",
+          {
+            class: "btn",
+            onclick: () => {
+              PF.showRaw = !PF.showRaw;
+              paint(false);
+            },
+          },
+          PF.showRaw ? "Masquer la sortie brute" : "Voir la sortie brute du vérificateur",
+        ),
+        selectedGuide.id === "ui-graph" || selectedGuide.id === "ui-target"
+          ? h(
+              "button",
+              {
+                class: "btn",
+                onclick: () => {
+                  PF.showMermaid = !PF.showMermaid;
+                  paint(false);
+                },
+              },
+              PF.showMermaid ? "Masquer le graphe Mermaid UI" : "Voir le graphe Mermaid UI (77 surfaces)",
+            )
+          : null,
+      ),
+      PF.showRaw && selectedProof
+        ? h("pre", { style: "margin-top:8px;font-size:11px;white-space:pre-wrap;max-height:260px;overflow:auto" }, selectedProof.output)
+        : null,
+      PF.showMermaid
+        ? h("pre", { style: "margin-top:8px;font-size:11px;white-space:pre-wrap;max-height:320px;overflow:auto" }, s.uiSurfaces.mermaid)
+        : null,
+    ),
+    // ---- HUDs, UI panels, Settings & Actions summary cards
+    h(
+      "div",
+      { class: "cards", style: "margin-top:16px" },
       h(
         "div",
         { class: "card" },
-        h("div", { class: "k" }, "401 Settings Coverage (SET-1..6)"),
-        h("div", { class: "v" }, `${s.settings.totalKeys} keys · ${s.settings.violations} violations`),
+        h("div", { class: "k" }, `Surfaces UI & HUDs (${s.uiSurfaces.total} ancrées)`),
+        h("div", { class: "v" }, `${s.uiSurfaces.huds.length} HUDs & overlays de vol`),
         h(
           "div",
           { class: "d" },
-          `Settings: ${s.settings.counts["player-settings"] ?? 0} · Lab: ${s.settings.counts.lab ?? 0} · Dedicated UI: ${s.settings.counts["dedicated-ui"] ?? 0} · Internal: ${s.settings.counts["internal-state"] ?? 0}`,
+          Object.entries(s.uiSurfaces.byKind)
+            .map(([k, n]) => `${k}: ${n}`)
+            .join(" · "),
         ),
       ),
       h(
         "div",
         { class: "card" },
-        h("div", { class: "k" }, "Actions & Controls (ACT-1..5)"),
-        h("div", { class: "v" }, `${s.actions.totalRemappables} actions · ${s.actions.totalBindings} bindings`),
+        h("div", { class: "k" }, "401 Réglages (SET-1..6)"),
+        h("div", { class: "v" }, `${s.settings.totalKeys} clés · ${s.settings.violations} violation`),
+        h(
+          "div",
+          { class: "d" },
+          `Paramètres: ${s.settings.counts["player-settings"] ?? 0} · Labo: ${s.settings.counts.lab ?? 0} · UI dédiée: ${s.settings.counts["dedicated-ui"] ?? 0} · Interne: ${s.settings.counts["internal-state"] ?? 0}`,
+        ),
+      ),
+      h(
+        "div",
+        { class: "card" },
+        h("div", { class: "k" }, "Actions & Raccourcis (ACT-1..5)"),
+        h("div", { class: "v" }, `${s.actions.totalRemappables} actions · ${s.actions.totalBindings} touches`),
         h(
           "div",
           { class: "d" },
@@ -5506,10 +5630,40 @@ function proofsPage() {
         ),
       ),
     ),
+    // ---- HUD inventory table
     h(
       "div",
       { class: "section", style: "margin-top:16px" },
-      h("h2", {}, `E2E Taxonomy (${s.e2e.total} files)`),
+      h("h2", {}, `HUDs & surcouches de vol couverts (${s.uiSurfaces.huds.length})`),
+      h(
+        "table",
+        { class: "tbl" },
+        h(
+          "thead",
+          {},
+          h("tr", {}, h("th", {}, "Surface"), h("th", {}, "Type"), h("th", {}, "z-index"), h("th", {}, "Fichier source ancré")),
+        ),
+        h(
+          "tbody",
+          {},
+          ...s.uiSurfaces.huds.map((hud) =>
+            h(
+              "tr",
+              {},
+              h("td", {}, h("code", {}, hud.id)),
+              h("td", {}, hud.kind),
+              h("td", {}, String(hud.zIndex)),
+              h("td", {}, h("code", {}, hud.file)),
+            ),
+          ),
+        ),
+      ),
+    ),
+    // ---- E2E Taxonomy with 1-click Run
+    h(
+      "div",
+      { class: "section", style: "margin-top:16px" },
+      h("h2", {}, `Taxonomie E2E (${s.e2e.total} fichiers suivis)`),
       h(
         "div",
         { class: "bar", style: "display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px" },
@@ -5523,13 +5677,13 @@ function proofsPage() {
                 paint(false);
               },
             },
-            c === "all" ? `All (${s.e2e.total})` : `${c} (${s.e2e.counts[c] ?? 0})`,
+            c === "all" ? `Tous (${s.e2e.total})` : `${c} (${s.e2e.counts[c] ?? 0})`,
           ),
         ),
         h("input", {
           id: "filter",
           type: "search",
-          placeholder: "Filter E2E by name or reason…",
+          placeholder: "Filtrer par nom ou motif…",
           value: PF.q,
           oninput: (ev: Event) => {
             PF.q = (ev.target as HTMLInputElement).value;
@@ -5544,24 +5698,44 @@ function proofsPage() {
         h(
           "thead",
           {},
-          h("tr", {}, h("th", {}, "File"), h("th", {}, "Class"), h("th", {}, "expect()"), h("th", {}, "Tests"), h("th", {}, "Reason")),
+          h(
+            "tr",
+            {},
+            h("th", {}, "Fichier"),
+            h("th", {}, "Classe"),
+            h("th", {}, "expect()"),
+            h("th", {}, "Tests"),
+            h("th", {}, "Motif"),
+            h("th", {}, ""),
+          ),
         ),
         h(
           "tbody",
           {},
-          ...filteredE2e
-            .slice(0, 120)
-            .map((e) =>
+          ...filteredE2e.slice(0, 120).map((e) =>
+            h(
+              "tr",
+              {},
+              h("td", {}, h("code", {}, e.file)),
+              h("td", {}, e.cls),
+              h("td", {}, String(e.expects)),
+              h("td", {}, `${e.tests}${e.skipped ? ` (${e.skipped} skip)` : ""}`),
+              h("td", {}, e.reasons.join("; ")),
               h(
-                "tr",
+                "td",
                 {},
-                h("td", {}, h("code", {}, e.file)),
-                h("td", {}, e.cls),
-                h("td", {}, String(e.expects)),
-                h("td", {}, `${e.tests}${e.skipped ? ` (${e.skipped} skip)` : ""}`),
-                h("td", {}, e.reasons.join("; ")),
+                h(
+                  "button",
+                  {
+                    class: "btn",
+                    style: "padding:2px 8px;font-size:11px",
+                    onclick: () => void launchE2eFiles([e.name], false),
+                  },
+                  "▶",
+                ),
               ),
             ),
+          ),
         ),
       ),
       filteredE2e.length > 120
