@@ -106,9 +106,14 @@ tout le système sans régression silencieuse :
 - **Mise à jour dans le même lot** : toute modification d'UI, de réglage, de mode, d'appareil, de caméra, d'autopilote
   ou de système transverse met à jour le graphe concerné (`src/ui/graph/`, `src/sim/graph/`, puis réglages/actions) et
   maintient **0 violation** (cliquet strict, grounding 100 %, témoins positif et négatif selon la règle 3).
-- **Commandes rapides obligatoires** : `bun scripts/ui-graph.ts --check`, `bun scripts/sim-graph.ts --check`, et
-  `bun test tests/ui-graph.test.ts tests/ui-graph-target.test.ts tests/sim-graph.test.ts` (< 2 s). Pour une refonte UI
-  ou de parcours : `bun run e2e ui-graph-census` (9/9, 0 erreur JS).
+- **Réflexe obligatoire à chaque système ou bug découvert** : se demander systématiquement *« y a-t-il déjà un graphe
+  et une vérification formelle pour ce système ou ce bug ? »*. Si non, **créer ou enrichir le graphe, l'invariant et
+  le témoin positif/négatif** (règle 3) dans le même lot pour que ce type de bug ne puisse plus jamais réapparaître.
+  **100 % des systèmes du jeu** (UI, simulation, réglages, actions, guerre/formation/AAR, missions/école/défis/voltige,
+  réseau/Crew, et tout nouveau système) doivent être cartographiés et prouvés formellement.
+- **Commandes rapides obligatoires** : `bun run check:proofs` (les 8 suites formelles, 51 invariants, < 200 ms, déjà
+  exécuté par `bun run check` et `pre-push`), `bun scripts/proof-impact.ts` (sélecteur d'impact par diff), et pour une
+  refonte UI ou de parcours : `bun run e2e ui-graph-census` (9/9, 0 erreur JS).
 - **Discipline des tests & E2E** : classer chaque E2E (`gate`, `contract`, `journey`, `probe-perf`, `tool-media`),
   séparer les outils vidéo/campagnes des tests de régression, et ne conserver que des tests à valeur diagnostique claire
   (ce qu'on apprend quand il passe et quand il échoue).

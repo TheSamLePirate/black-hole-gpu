@@ -4,6 +4,8 @@
 **Objectif :** rendre **100 % de l'application vérifiable et prouvée formellement**, afin qu'**une personne et un LLM puissent tout gouverner** sans régression silencieuse, sans effet de bord oublié et sans dette cachée.
 
 > **Règle d'or :** Le code ne suffit plus ; toute surface UI, tout réglage, toute action, tout appareil, toute caméra, tout mode de jeu et tout système transverse doit appartenir à un **graphe ancré dans le code réel** et passer ses **invariants formels à 0 violation**.
+>
+> **Réflexe permanent (bug ou nouveau système) :** À **chaque** système touché et à **chaque** bug découvert, l'agent doit se poser immédiatement la question : *« Y a-t-il déjà un graphe et une vérification formelle pour ça ? »*. Si la réponse est non (ou partielle), il **étend le graphe / crée l'invariant + son témoin positif/négatif** dans le même lot afin que **100 % des systèmes du jeu** soient cartographiés et prouvés formellement, et qu'une classe de bug corrigée ne puisse plus jamais revenir.
 
 ---
 
