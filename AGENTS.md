@@ -19,6 +19,9 @@ For any AI agent (Claude, Codex, Kimi, …) working in this repository.
 - **What each e2e file covers, and how long it takes:** [docs/E2E-CATALOGUE.md](docs/E2E-CATALOGUE.md).
 - **The graphics pipeline** (every pass, compile, load step, and how to measure it):
   [docs/GRAPHICS-PIPELINE.md](docs/GRAPHICS-PIPELINE.md).
+- **Formal verification, grounded graphs & proofs** (mandatory permanent process — UI graph, Sim graph, Settings/Actions
+  target, E2E taxonomy, `ui-graph --check` / `sim-graph --check`):
+  [docs/VERIFICATION-FORMELLE.md](docs/VERIFICATION-FORMELLE.md).
 - **The e2e dashboard** (for people; agents use the commands): `bun run dashboard` → http://localhost:4700
   — the lab live, runs launched and followed, the history, every test's report (telemetry, commanded
   against flown, frame rate, estimate), the flight lab (launch, steer, reports), every capture, a live page
@@ -85,6 +88,30 @@ joueur (chargements, compilations, ce qui bloque l'image) et la façon de mesure
   pas effacée. Rien d'estimé ou de non mesuré n'y est présenté comme mesuré.
 - Lire ce document avant de travailler sur le rendu, le chargement ou la compilation : il dit ce qui existe déjà, qui
   consomme une sortie et comment mesurer le changement.
+
+### Vérification formelle, graphes et preuves (décision de Sam, 6 décembre 2026)
+
+**[docs/VERIFICATION-FORMELLE.md](docs/VERIFICATION-FORMELLE.md) définit le processus permanent de vérification formelle
+du projet.** Tout dans l'application doit être vérifiable et prouvé, afin qu'une personne et un LLM puissent gouverner
+tout le système sans régression silencieuse :
+
+- **Chaque réglage dans le code** (`src/settings.ts`) doit apparaître dans l'UI — dans **Paramètres** (joueur) ou dans
+  **Labo** (expert/dev), sauf état interne explicitement déclaré — et appartenir au graphe de vérification.
+- **Chaque action du jeu** doit être cohérente avec le mode de jeu et accessible de manière cohérente via l'UI, `__bh`
+  et TARS.
+- **Chaque avion (`F-35B/C`, `A320`) et vaisseau (`Ranger`, `Lander`, `Endurance`)** doit avoir un état toujours
+  accessible, borné, réversible (`Backspace` coupe 100 % des automatismes) et prouvé formellement.
+- **Toute UI, HUD, roue, cockpit et assistance** est soumise au même régime (fenêtrage unifié `WindowManager`, z-index
+  monotones, pile `Escape` 2 niveaux, isolation clavier, ancres invariantes).
+- **Mise à jour dans le même lot** : toute modification d'UI, de réglage, de mode, d'appareil, de caméra, d'autopilote
+  ou de système transverse met à jour le graphe concerné (`src/ui/graph/`, `src/sim/graph/`, puis réglages/actions) et
+  maintient **0 violation** (cliquet strict, grounding 100 %, témoins positif et négatif selon la règle 3).
+- **Commandes rapides obligatoires** : `bun scripts/ui-graph.ts --check`, `bun scripts/sim-graph.ts --check`, et
+  `bun test tests/ui-graph.test.ts tests/ui-graph-target.test.ts tests/sim-graph.test.ts` (< 2 s). Pour une refonte UI
+  ou de parcours : `bun run e2e ui-graph-census` (9/9, 0 erreur JS).
+- **Discipline des tests & E2E** : classer chaque E2E (`gate`, `contract`, `journey`, `probe-perf`, `tool-media`),
+  séparer les outils vidéo/campagnes des tests de régression, et ne conserver que des tests à valeur diagnostique claire
+  (ce qu'on apprend quand il passe et quand il échoue).
 
 ### Carnet du plan des réglages par machine (section temporaire, décision de Sam du 4 décembre 2026)
 

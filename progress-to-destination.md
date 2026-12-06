@@ -25,7 +25,7 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 - Suite : prochaine étape proposée, distincte du travail réalisé.
 ```
 
-## État courant (tenu à jour à chaque lot — dernière mise à jour : 6 déc. 16:45 UTC)
+## État courant (tenu à jour à chaque lot — dernière mise à jour : 6 déc. 17:18 UTC)
 
 Un écran pour savoir où on en est (décision de Sam, 13 novembre 2026). Chaque session met à jour **ses lignes** à chaque lot ; le détail et
 les preuves restent dans les entrées datées du journal, dessous. Ce qui est fermé quitte le tableau « En cours » pour la ligne « Fermé récemment ».
@@ -15423,3 +15423,12 @@ Stratégie §7.7 (la forêt de moyenne distance), [PLAN-VEGETATION-V2](docs/PLAN
   - Graphe `src/ui/graph/current.ts` et cliquet `tests/ui-graph.test.ts` mis à jour : **79 → 43 violations (−36)** ; **`INV-10:AUTOMATION-COVERAGE` = PASS (0 violation)**, `INV-6` = 0 err, `INV-7` = 0 err.
 - **Preuves** : `bun scripts/ui-graph.ts --check` PASS (0 écart d’ancrage) ; `bun test tests/ui-graph.test.ts tests/ui-graph-target.test.ts tests/ui-core-actions.test.ts` **11/11 PASS** (44 assertions) ; `tsc --noEmit` 0 erreur ; `bun run e2e ui-graph-census` (Chrome local, 29,5 s) **127/128 assertions PASS** — prouve en direct la fermeture d’`Atlas` au 1ᵉʳ `Escape`, l’arrêt de la fuite `M` dans le Télescope, la fermeture `Escape` de `transport-menu` et `tars-panel`, et `__bh.ui.open/close` (seule l’erreur JS préexistante `5-jet-f35` reste signalée).
 - **Suite** : commit Lot L0 puis **Lot L1** (`src/ui/wm/` — `WindowManager` AAA unifié : drag, resize 8 bords, dock/grille, bring-to-front, persistance `store`, re-clamp).
+
+### 2026-12-06 17:18 UTC — Processus permanent de vérification formelle, graphes et preuves
+- **Contribution à la destination** : gouvernance permanente (§19 expérience complète) — les graphes ancrés, invariants et model-checkers deviennent obligatoires pour toute évolution (UI, systèmes, réglages, actions, E2E).
+- **Réalisé** :
+  - Création de `docs/VERIFICATION-FORMELLE.md` (référence LLM complète : 5 piliers, contrats UI/Sim/Settings/Actions/E2E, workflow par lot, taxonomie des 693 E2E et 401 réglages, évolution Dashboard & CI).
+  - Mise à jour de `CLAUDE.md`, `AGENTS.md` et `docs/README.md` pour rendre ce processus connu et obligatoire à chaque session.
+- **Preuves** : documentation uniquement ; aucun changement de code produit ; `ui-graph --check` (0/11) et `sim-graph --check` (0/12) déjà verts sur `47da52602`.
+- **Limites / transitions restantes** : les piliers 3 (Settings Graph, 401 clés), 4 (Actions & Controls Graph), 5 (taxonomie & nettoyage des 693 E2E), l'intégration dans `bun run check` (`check:proofs`) et l'onglet « Preuves & Graphes » du Dashboard restent à implémenter.
+- **Suite** : validation par Sam de l'ordre des chantiers suivants (CI `check:proofs`, Settings Graph, Actions Graph, assainissement E2E, Dashboard).

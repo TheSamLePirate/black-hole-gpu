@@ -1,0 +1,155 @@
+# Vérification formelle, graphes et preuves — Processus permanent
+
+**Décision de Sam (6 décembre 2026) — Règle permanente du projet.**
+**Objectif :** rendre **100 % de l'application vérifiable et prouvée formellement**, afin qu'**une personne et un LLM puissent tout gouverner** sans régression silencieuse, sans effet de bord oublié et sans dette cachée.
+
+> **Règle d'or :** Le code ne suffit plus ; toute surface UI, tout réglage, toute action, tout appareil, toute caméra, tout mode de jeu et tout système transverse doit appartenir à un **graphe ancré dans le code réel** et passer ses **invariants formels à 0 violation**.
+
+---
+
+## 1. Principes fondamentaux (pour tout agent LLM)
+
+1. **Ancrage réel obligatoire (*grounding*)** : un graphe ne modélise jamais une intention abstraite. Chaque nœud, réglage, transition ou garde référence un fichier source et une ancre réelle vérifiée automatiquement. Si le code renomme ou supprime une ancre, `--check` échoue immédiatement.
+2. **Cliquet zéro-dette (*ratchet*)** : `BASELINE_VIOLATION_IDS = []`. Aucune violation ouverte n'est tolérée. Introduire un nouvel invariant ou une nouvelle fonctionnalité implique soit de la livrer propre (`0 violation`), soit d'ouvrir un lot explicitement daté.
+3. **Règle 3 (Témoins positif et négatif)** : toute nouvelle sonde, invariant ou model-checker doit avoir dans sa suite de tests :
+   - un **témoin négatif** (un graphe/état sain donne `0 violation`),
+   - un **témoin positif** (un défaut injecté est effectivement détecté).
+4. **Exécution ultra-rapide en boucle locale** : les vérificateurs de graphes et model-checkers tournent en **< 1 seconde** (sans navigateur). Ils s'exécutent à chaque lot avant tout E2E lourd.
+5. **Vérité unique entre joueur, UI, `__bh` et TARS** : une action ou un réglage ne doit jamais avoir deux chemins divergents. UI, raccourci clavier, `__bh` et TARS passent par le même contrat métier.
+6. **Honnêteté de preuve** : distinguer strictement :
+   - *prouvé formellement* (model-checker exhaustif / invariant statique ancré),
+   - *vérifié en unitaire* (`bun test`),
+   - *observé en E2E Chrome réel* (`bun run e2e`),
+   - *non vérifié*.
+
+---
+
+## 2. Architecture des 5 piliers de preuve
+
+| Pilier | Code & Vérificateur | État (6 déc. 2026) | Portée & Invariants |
+|---|---|---|---|
+| **1. Graphe UI & Parcours** | `src/ui/graph/` · `bun scripts/ui-graph.ts --check` · `tests/ui-graph*.test.ts` · `tests/e2e/ui-graph-census.e2e.test.ts` | **LIVRÉ — 0/11 violations** (77 surfaces, 3 738 états / 8 160 transitions, 0 contre-exemple, E2E 9/9) | `INV-1..INV-11` : intégrité, accessibilité/retour, taxonomie des modes, z-index monotones, fenêtrage unifié (`WindowManager`), pile `Escape` 2 niveaux, isolation clavier, cohérence barre haute par mode, 0 collision d'écran, couverture `__bh`/TARS, ancres invariantes Temps+Caméra |
+| **2. Graphe Simulation & Systèmes** | `src/sim/graph/` · `bun scripts/sim-graph.ts --check` · `tests/sim-graph.test.ts` | **LIVRÉ — 0/12 violations** (19 automates couplés, 672 états / 9 968 transitions, 0 contre-exemple) | `SYS-1..SYS-12` : intégrité, relâchement `Backspace` total, isolation F-35/A320/Vaisseaux, sécurité amarrage & physique (0 `NaN`), autorité unique Spectateur, cycle de vie Aéroport/ISS, sécurité Combat/Éjection/Possession, rollback atomique À pied/EVA, horloge de session & salon multijoueur (pause refcountée), OBC & audio, parité roues/hubs, parité TARS 100 % |
+| **3. Graphe des Réglages (Settings ↔ UI ↔ Labo)** | `src/settings/graph/` *(à créer)* | **À CONSTRUIRE** (401 clés dans `src/settings.ts` : `119 scene`, `231 pref`, `51 carried`) | `SET-1..SET-6` : zéro réglage orphelin (chaque clé est dans **Paramètres**, **Labo**, ou explicitement déclarée `internal-state`), bornes/type vérifiés, consommateur réel ancré, exposition TARS `set_settings` cohérente, persistance & reset propres |
+| **4. Graphe des Actions & Contrôles** | `src/actions/graph/` *(à créer)* | **À CONSTRUIRE** (`UiActionRegistry`, `src/input/bindings.ts`, roues, cockpits, `game-tools.ts`) | `ACT-1..ACT-5` : bijection Action ↔ UI ↔ Raccourci ↔ `__bh` ↔ TARS, cohérence stricte avec le mode de jeu, 0 conflit de touche dans un même mode, labels FR/EN complets, effets de bord déclarés |
+| **5. Registre & Taxonomie des Tests / E2E** | `tests/graph/` + métadonnées d'en-tête *(à créer)* | **À CONSTRUIRE** (693 fichiers E2E + 656 unitaires à classer/assainir) | `TST-1..TST-5` : chaque E2E classé (`gate`, `contract`, `journey`, `probe-perf`, `tool-media`), outils/vidéos sortis de `tests/e2e/`, zéro test obsolète/mort, diagnostic clair en cas d'échec |
+
+---
+
+## 3. Contrats cibles par domaine (l'idéal à maintenir)
+
+### 3.1 Réglages (`src/settings.ts` → UI Paramètres / Labo)
+- **Aucun réglage caché non déclaré.** Chaque clé de `Settings` appartient à exactement une destination :
+  - `player-settings` : visible dans la fenêtre Paramètres (onglet explicite, libellé FR/EN, valeur par défaut, effet vérifié).
+  - `lab` : visible dans le panneau Labo (réglage expert, debug, calibration, qualité bas niveau).
+  - `internal-state` : état sérialisé de scène/session qui n'est pas un réglage utilisateur (doit être justifié et listé dans le graphe, jamais laissé par oubli).
+- Tout réglage modifié depuis Paramètres, Labo, `__bh` ou TARS passe par le même pipeline (`setSettings`) et déclenche les mêmes invalidations (rendu, audio, persistance).
+
+### 3.2 Actions du jeu & Modes de jeu
+- Les **5 modes de jeu** (`free`, `plane`, `ship`, `foot`, `airport`) + les surcouches (`photo`, `telescope`, `replay`, `studio`, `pause`, `title`) forment une machine à états unique.
+- Chaque action disponible dans un mode est :
+  - **cohérente** avec le mode (aucun bouton/raccourci d'avion actif en caméra libre ou sur vaisseau),
+  - **accessible** depuis l'UI du mode (barre haute, roue radiale, hub, cockpit ou panneau),
+  - **reproductible** via `__bh` et TARS,
+  - **proprement annulée/nettoyée** lors d'une transition de mode ou d'un `Escape` / `Backspace`.
+
+### 3.3 Appareils (Avions F-35B/C, A320 & Vaisseaux Ranger, Lander, Endurance)
+- L'état complet de chaque appareil (vol, autopilotes, poussée, train, volets, systèmes, armement, carburant/ergols, amarrage, caméra) est :
+  - **toujours accessible** en lecture sans effet de bord (`__bh`, TARS, HUD, OBC),
+  - **borné et fini** (aucun `NaN`, aucune division par zéro, aucune fuite de variable entre appareils lors d'un `switchVessel()` ou `newFlight()`),
+  - **strictement réversible** : `Backspace` (ou bouton de reprise manuelle) coupe **100 %** des automatismes actifs (AP/ATHR/NAV/TO/APP, `warAuto`, catapulte/brin/STO, `spaceRecover`, `cineVoyage`, mode Aéroport).
+- Chaque appareil ne reçoit que ses propres commandes (ex. `jetStep` interdit sur A320, `keepKey` interdit sur avion, roues radiales spécifiques par appareil).
+
+### 3.4 UI, HUD, Interfaces de vol et Assistances
+- **Une seule autorité de fenêtrage** (`src/ui/wm/` — `WindowManager`) pour toutes les fenêtres flottantes et panneaux.
+- **Z-index monotones par couche** (HUD < panneaux < modales < pause < erreur fatale) sans recouvrement non voulu.
+- **Pile `Escape` déterministe à 2 niveaux** : ferme d'abord la surcouche/fenêtre active, puis ouvre/ferme le menu Pause (jamais d'état bloqué, jamais de détenteur de pause orphelin dans `Session.holdPause`).
+- **Isolation clavier totale** : toute saisie texte ou modale bloque les raccourcis de vol/caméra.
+- **Ancres invariantes** : Temps et Caméra restent accessibles de façon uniforme dans la barre haute (`tb-invariant`).
+
+---
+
+## 4. Workflow obligatoire pour chaque session / lot
+
+### 4.1 Avant de coder
+1. Lire les dernières entrées de [progress-to-destination.md](../progress-to-destination.md).
+2. Vérifier quel(s) graphe(s) couvrent le domaine touché (`src/ui/graph/`, `src/sim/graph/`, futurs `settings`/`actions`).
+3. Vérifier l'état courant des preuves :
+   ```bash
+   bun scripts/ui-graph.ts --check
+   bun scripts/sim-graph.ts --check
+   ```
+
+### 4.2 Pendant le développement
+- **Ajout/modification d'une surface UI, fenêtre, mode, barre haute, raccourci, modale** → mettre à jour `src/ui/graph/current.ts` (et `ui-graph-census.e2e.test.ts` si nouvelle surface majeure) dans le **même lot**.
+- **Ajout/modification d'un avion, vaisseau, autopilote, caméra, mode de vol, roue, combat, EVA, session, OBC ou outil TARS** → mettre à jour `src/sim/graph/current.ts` (et le model-checker si nouvel état couplé) dans le **même lot**.
+- **Ajout/modification d'un réglage dans `src/settings.ts`** → l'exposer immédiatement dans Paramètres ou Labo (sauf état interne explicite) et l'inscrire au graphe des réglages dès qu'il existe.
+- **Ajout d'une nouvelle règle/sonde** → inclure son témoin positif et son témoin négatif (règle 3).
+
+### 4.3 Avant de commiter / conclure un lot
+```bash
+bun scripts/ui-graph.ts --check
+bun scripts/sim-graph.ts --check
+bun test tests/ui-graph.test.ts tests/ui-graph-target.test.ts tests/sim-graph.test.ts
+bun run check
+```
+- Si une surface UI ou un parcours majeur a changé : exécuter `bun run e2e ui-graph-census` (≈ 30 s, 9 étapes, 34 surfaces, 0 erreur JS exigé).
+- Consigner l'avancée et le niveau de preuve exact dans [progress-to-destination.md](../progress-to-destination.md).
+
+---
+
+## 5. Taxonomie et assainissement des tests & E2E
+
+Le dépôt compte aujourd'hui **693 fichiers E2E** (`tests/e2e/*.e2e.test.ts`) et **656 fichiers de tests unitaires** (`tests/*.test.ts`). Une part importante des fichiers E2E sont en réalité des outils de capture vidéo (~37), des bancs/sondes de mesure (~44) ou des tests temporaires de jalons passés (~32).
+
+### 5.1 Les 5 classes cibles (classification obligatoire)
+
+| Classe | Emplacement cible | Rôle | Critère Pass / Fail |
+|---|---|---|---|
+| **`gate`** | `tests/e2e/` (tag `@class: gate`) | Suite socle rapide (< 5 min au total) couvrant UI, modes, vols de base, zéro régression | **Bloquant** : un échec indique un vrai bug produit |
+| **`contract`** | `tests/` (unitaires) + `scripts/*-graph.ts` | Preuves formelles, graphes, model-checkers, parité TARS, schémas, physique pure | **Bloquant** (< 5 s, exécuté à chaque commit/check) |
+| **`journey`** | `tests/e2e/` (tag `@class: journey`) | Parcours joueur complets (J6, cours `apprendre-*`, missions, multi-systèmes) | **Validation de jalon** : prouve l'expérience bout-en-bout |
+| **`probe-perf`** | `tests/e2e/probes/` ou `scripts/probes/` | Benchmarks GPU/CPU, A/B, thermique, temps de compilation, budget mémoire | **Mesure chiffrée** (pas un test fonctionnel ordinaire) |
+| **`tool-media`** | `scripts/media/` (hors `tests/e2e/`) | Films promo, captures marketing, galeries, tournages cinématiques | **Outil de production**, jamais mélangé aux tests de régression |
+
+### 5.2 Critère d'utilité d'un test (règle de tri)
+Avant de conserver ou d'écrire un E2E, répondre à 3 questions :
+1. **Qu'apprend-on quand il passe ?** (Quel invariant ou parcours utilisateur réel est garanti ?)
+2. **Qu'apprend-on quand il échoue ?** (Le diagnostic identifie-t-il la cause sans devoir relire 500 lignes de log ?)
+3. **Est-il au bon niveau de la pyramide ?** (Ce qui peut être prouvé en 5 ms par un graphe ou un test unitaire ne doit pas nécessiter 45 s de Chrome.)
+
+Tout test obsolète (ancienne UI remplacée, jalon terminé dont le contrat est désormais couvert par un graphe ou un `gate`) est **mis à jour ou supprimé** (jamais laissé en `test.skip` permanent).
+
+---
+
+## 6. Évolution vers le Cockpit de Preuves (Dashboard & CI)
+
+Tout comme `bun run dashboard` (`http://localhost:4700`) pilote le labo E2E, les outils de preuve convergent vers deux intégrations :
+1. **CI / `bun run check` (`check:proofs`)** : exécution automatique de tous les `--check` de graphes et model-checkers (< 1 s) dans `bun run check` et le hook `pre-push`.
+2. **Onglet « Preuves & Graphes » dans le Dashboard** :
+   - statut temps réel des graphes (`UI`, `Sim`, `Settings`, `Actions`, `E2E`),
+   - compteur d'invariants (`23/23 PASS` aujourd'hui → cible `40+/40+ PASS`),
+   - explorateur des graphes Mermaid générés,
+   - couverture des 401 réglages (Paramètres vs Labo vs interne),
+   - inventaire filtrable des E2E par classe (`gate`, `journey`, `probe-perf`, `tool-media`, `obsolète`).
+
+---
+
+## 7. Commandes de référence
+
+```bash
+# Vérification formelle UI (77 surfaces, INV-1..11, grounding)
+bun scripts/ui-graph.ts --check
+
+# Vérification formelle Simulation (19 automates, SYS-1..12, model-checker 672 états)
+bun scripts/sim-graph.ts --check
+
+# Suites unitaires de preuves (inclut model-checker UI 3 738 états + témoins règle 3)
+bun test tests/ui-graph.test.ts tests/ui-graph-target.test.ts tests/sim-graph.test.ts
+
+# Recensement E2E Chrome réel (34 surfaces, 9 étapes, 0 erreur JS)
+bun run e2e ui-graph-census
+
+# Vérification complète avant push
+bun run check && bun test
+```
