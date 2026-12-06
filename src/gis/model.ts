@@ -183,8 +183,10 @@ export interface GisProject {
   v: 1;
   sources: GisSource[];
   layers: GisLayer[];
-  /** the order of the visible image layers, bottom first */
+  /** the layers' order, bottom first: image layers and vector documents (E1: hidden ones keep their place) */
   order: string[];
+  /** (E1) the whole GIS's opacity (absent: 1) */
+  opacity?: number;
   /** (G5, 5th lot) the game's building selected and the layers joined to the buildings, kept with the project */
   buildings?: GisBuildingsKept;
   /** (G4-3D, animations) the 3D objects' animations as the player set them, by feature */

@@ -147,6 +147,14 @@ export function startGisFixture(o: { cors?: boolean; port?: number } = {}): GisF
       const q = new Map([...u.searchParams].map(([k, v]) => [k.toUpperCase(), v]));
       const base = `http://${u.host}`;
       if (u.pathname === "/rando.kml") return new Response(KML_WITNESS, { headers: head("application/vnd.google-earth.kml+xml") });
+      // (E1) a plain XYZ layer of one colour: /xyz/<r>,<g>,<b>/{z}/{x}/{y}.png — two of them over each other show their order
+      const xyz = /^\/xyz\/(\d+),(\d+),(\d+)\/\d+\/\d+\/\d+\.png$/.exec(u.pathname);
+      if (xyz) {
+        const px = new Uint8Array(256 * 256 * 4);
+        for (let i = 0; i < px.length; i += 4) px.set([Number(xyz[1]), Number(xyz[2]), Number(xyz[3]), 255], i);
+        seen.set("XYZ", (seen.get("XYZ") ?? 0) + 1);
+        return new Response(encodePng(256, 256, px) as Uint8Array<ArrayBuffer>, { headers: head("image/png") });
+      }
       if (u.pathname !== "/wms") return new Response("not found", { status: 404 });
       const r = (q.get("REQUEST") ?? "").toUpperCase();
       seen.set(r, (seen.get(r) ?? 0) + 1);

@@ -73,8 +73,10 @@ export interface PanelGeometry {
   h: number;
   card: number;
   folded: boolean;
-  tab: "layers" | "catalogue" | "objects";
+  tab: PanelTab;
 }
+type PanelTab = "layers" | "order" | "catalogue" | "objects";
+const isTab = (v: unknown): v is PanelTab => v === "layers" || v === "order" || v === "catalogue" || v === "objects";
 const GEO_KEY = "gis.panel.v1";
 const GEO0: PanelGeometry = { dock: true, x: 0, y: 0, w: 400, h: 600, card: 260, folded: false, tab: "layers" };
 const MIN_W = 300,
@@ -91,6 +93,18 @@ export class GisPanel {
   private paneLayers = el("section", "gis-pane");
   private paneCat = el("section", "gis-pane");
   private paneObj = el("section", "gis-pane");
+  private paneOrder = el("section", "gis-pane");
+  private orderBox = el("div", "gis-tree gis-order");
+  private globalOp = h("input", {
+    type: "range",
+    min: "0",
+    max: "100",
+    class: "gis-op",
+    "data-testid": "gis-global-op",
+  }) as HTMLInputElement;
+  private globalOpLabel = el("span", "gis-op-val");
+  /** (E1) the row of the order to focus again once drawn (moved by the keyboard) */
+  private orderFocus: string | null = null;
   private catList = el("div", "gis-tree");
   private objTable = el("div", "gis-tree gis-table-wrap");
   private catFilter = h("input", { class: "gis-filter", type: "search", "data-testid": "gis-cat-filter" }) as HTMLInputElement;
@@ -172,6 +186,7 @@ export class GisPanel {
     const nav = h("nav", { class: "gis-tabs", role: "tablist" });
     for (const [k, label] of [
       ["layers", t("Layers")],
+      ["order", t("Order")],
       ["catalogue", t("Catalogue")],
       ["objects", t("Objects")],
     ] as const) {
@@ -223,7 +238,17 @@ export class GisPanel {
       this.renderObjects();
     };
     this.paneObj.append(h("div", { class: "gis-add" }, this.objLayer, this.objFilter), this.objTable);
-    this.body.append(this.paneLayers, this.paneCat, this.paneObj);
+    // (E1, the order: the whole GIS's opacity, then the layers drawn, top first)
+    this.globalOp.oninput = () => {
+      this.globalOpLabel.textContent = `${this.globalOp.value} %`;
+      this.g.setGlobalOpacity(Number(this.globalOp.value) / 100);
+    };
+    this.paneOrder.append(
+      h("div", { class: "gis-add gis-order-head" }, el("span", "gis-name", t("Whole GIS")), this.globalOp, this.globalOpLabel),
+      el("p", "gis-note", t("Top first: a layer is drawn over those under it. Drag ⠿, or Alt+↑/↓ on a row.")),
+      this.orderBox,
+    );
+    this.body.append(this.paneLayers, this.paneOrder, this.paneCat, this.paneObj);
     // (the grips: the left, right and bottom edges, the two bottom corners)
     const grips = (["l", "r", "b", "bl", "br"] as const).map((k) => {
       const gr = h("div", { class: `gis-grip gis-grip-${k}`, "data-testid": `gis-grip-${k}` });
@@ -346,7 +371,7 @@ export class GisPanel {
       for (const k of ["x", "y", "w", "h", "card"] as const) if (Number.isFinite(patch[k])) G[k] = Number(patch[k]);
       if (typeof patch.dock === "boolean") G.dock = patch.dock;
       if (typeof patch.folded === "boolean") G.folded = patch.folded;
-      if (patch.tab === "layers" || patch.tab === "catalogue" || patch.tab === "objects") this.setTab(patch.tab);
+      if (isTab(patch.tab)) this.setTab(patch.tab);
       this.applyGeo();
       saveGeo(G);
     }
@@ -407,6 +432,7 @@ export class GisPanel {
       b.setAttribute("aria-selected", String(x === k));
     }
     this.paneLayers.hidden = k !== "layers";
+    this.paneOrder.hidden = k !== "order";
     this.paneCat.hidden = k !== "catalogue";
     this.paneObj.hidden = k !== "objects";
     if (this.geo.folded) this.setFolded(false);
@@ -418,6 +444,7 @@ export class GisPanel {
   private renderPane() {
     if (this.root.hidden) return;
     if (this.geo.tab === "layers") this.render();
+    else if (this.geo.tab === "order") this.renderOrder();
     else if (this.geo.tab === "catalogue") this.renderCatalogue();
     else this.renderObjects();
   }
@@ -540,6 +567,125 @@ export class GisPanel {
       this.adding.delete(id);
       this.renderPane();
     }
+  }
+
+  // ---------------------------------------------------------------- the order (E1): every layer drawn, top first
+
+  private renderOrder() {
+    if (this.root.hidden || this.geo.tab !== "order") return;
+    const G = Math.round(this.g.globalOpacity * 100);
+    if (document.activeElement !== this.globalOp) this.globalOp.value = String(G);
+    this.globalOpLabel.textContent = `${G} %`;
+    // (a slider of the list being dragged: the rows kept — drawn again, it would be let go)
+    const a = document.activeElement as HTMLInputElement | null;
+    if (a && a.type === "range" && this.orderBox.contains(a)) return;
+    const list = this.g.orderList().reverse();
+    this.orderBox.replaceChildren();
+    if (!list.length) this.orderBox.append(el("p", "gis-count", t("No layer shown yet: switch one on in Layers or the Catalogue.")));
+    list.forEach((l, k) => this.orderBox.append(this.orderRow(l, k, list.length)));
+    if (this.orderFocus) {
+      const r = this.orderBox.querySelector<HTMLElement>(`[data-id="${CSS.escape(this.orderFocus)}"]`);
+      this.orderFocus = null;
+      r?.focus();
+    }
+  }
+
+  /** a layer's kind as the order shows it: its service, its format, 3D */
+  private kindOf(l: GisLayer): string {
+    const s = this.g.sources.get(l.sourceId);
+    if (s?.kind === "model") return "3D";
+    if (!l.image && [...this.g.features.values()].some((f) => f.layerId.startsWith(`${l.sourceId}/`) && f.model)) return "3D";
+    return (s?.kind ?? "").toUpperCase();
+  }
+
+  /** a row of the order (k: its place, top first, among n) */
+  private orderRow(l: GisLayer, k: number, n: number) {
+    const s = this.g.sources.get(l.sourceId);
+    const row = h("div", { class: "gis-row gis-ord", tabindex: "0", "data-testid": `gis-ord-${l.id}` }) as HTMLDivElement;
+    row.dataset.id = l.id;
+    const shown = this.g.shown(l.id);
+    row.classList.toggle("off", !shown);
+    const grip = h("span", { class: "gis-ord-grip", title: t("Drag to another place"), "data-testid": "gis-ord-grip" }, "⠿");
+    const eye = h("input", { type: "checkbox", title: t("Shown"), "data-testid": "gis-ord-eye" }) as HTMLInputElement;
+    eye.checked = shown;
+    eye.onchange = () => this.g.setVisible(l.id, eye.checked);
+    const name = s && s.title !== l.title ? `${s.title} › ${l.title}` : l.title;
+    const op = h("input", {
+      type: "range",
+      min: "0",
+      max: "100",
+      value: String(Math.round(l.opacity * 100)),
+      title: tf("Opacity {0} %", Math.round(l.opacity * 100)),
+      class: "gis-op",
+      "data-testid": "gis-ord-op",
+    }) as HTMLInputElement;
+    op.oninput = () => {
+      op.title = tf("Opacity {0} %", op.value);
+      this.g.setOpacity(l.id, Number(op.value) / 100);
+    };
+    const kind = this.kindOf(l);
+    if (kind === "3D") op.title = t("Opacity of its marks and outlines (its 3D objects keep their materials)");
+    // (top first in the list, bottom first in the service: k's place is n − 1 − k)
+    const to = (top: number) => this.g.reorder(l.id, n - 1 - top);
+    row.onkeydown = (e) => {
+      if (!e.altKey || (e.key !== "ArrowUp" && e.key !== "ArrowDown")) return;
+      e.preventDefault();
+      e.stopPropagation();
+      this.orderFocus = l.id;
+      to(e.key === "ArrowUp" ? k - 1 : k + 1);
+    };
+    // (a drag by its grip: the row followed under the pointer, a line where it would go; placed once let go)
+    grip.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      grip.setPointerCapture(e.pointerId);
+      row.classList.add("dragging");
+      let at = k;
+      const rows = [...this.orderBox.querySelectorAll<HTMLElement>(".gis-ord")];
+      const place = (y: number) => {
+        at = rows.length - 1;
+        for (let i = 0; i < rows.length; i++) {
+          const b = rows[i]!.getBoundingClientRect();
+          if (y < b.top + b.height / 2) {
+            at = i > k ? i - 1 : i;
+            break;
+          }
+        }
+        for (let i = 0; i < rows.length; i++) {
+          rows[i]!.classList.toggle("drop-above", i !== k && i === (at < k ? at : -1));
+          rows[i]!.classList.toggle("drop-below", i !== k && i === (at > k ? at : -1));
+        }
+      };
+      const move = (ev: PointerEvent) => place(ev.clientY);
+      const up = (ev: PointerEvent) => {
+        grip.removeEventListener("pointermove", move);
+        grip.removeEventListener("pointerup", up);
+        grip.removeEventListener("pointercancel", up);
+        place(ev.clientY);
+        for (const r of rows) r.classList.remove("drop-above", "drop-below", "dragging");
+        if (at !== k) to(at);
+      };
+      grip.addEventListener("pointermove", move);
+      grip.addEventListener("pointerup", up);
+      grip.addEventListener("pointercancel", up);
+    });
+    row.append(
+      grip,
+      eye,
+      el("span", "gis-badge", kind),
+      h("span", { class: "gis-name", title: name }, name),
+      op,
+      button({ label: "▲", title: t("Over the others"), testid: "gis-ord-up", onClick: () => to(k - 1) }),
+      button({ label: "▼", title: t("Under the others"), testid: "gis-ord-down", onClick: () => to(k + 1) }),
+      button({ label: "◎", title: t("Show it alone (the others hidden)"), testid: "gis-ord-solo", onClick: () => this.g.solo(l.id) }),
+      button({
+        label: "✕",
+        title: t("Take it out of the view (its source stays)"),
+        testid: "gis-ord-remove",
+        onClick: () => this.g.unlist(l.id),
+      }),
+    );
+    return row;
   }
 
   private renderCatalogue() {
@@ -860,7 +1006,7 @@ export class GisPanel {
     if (l.visible && (l.image || l.features || l.parent === null)) {
       const tools = el("div", "gis-row gis-tools");
       tools.style.paddingLeft = `${depth * 12 + 40}px`;
-      if (l.image) {
+      if (this.g.orderable(l)) {
         const op = h("input", {
           type: "range",
           min: "0",
@@ -1306,7 +1452,7 @@ function loadGeo(): PanelGeometry {
       for (const k of ["x", "y", "w", "h", "card"] as const) if (Number.isFinite(j[k])) G[k] = j[k]!;
       G.dock = j.dock !== false;
       G.folded = j.folded === true;
-      if (j.tab === "layers" || j.tab === "catalogue" || j.tab === "objects") G.tab = j.tab;
+      if (isTab(j.tab)) G.tab = j.tab;
       return G;
     }
   } catch {}

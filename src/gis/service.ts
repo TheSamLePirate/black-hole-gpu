@@ -132,8 +132,11 @@ export class GisService {
   readonly sources = new Map<string, GisSource>();
   readonly layers = new Map<string, GisLayer>();
   readonly features = new Map<string, GisFeature>();
-  /** the image layers' order, bottom first */
+  /** the layers' order, bottom first: image layers and vector documents (E1 — a hidden one keeps its place; one shown that is not
+   *  in it yet drawn on top, as before: stack()) */
   order: string[] = [];
+  /** (E1) the whole GIS's opacity, over every layer's (the drape and the marks); kept with the project */
+  globalOpacity = 1;
   selected: string | null = null;
   /** the 3D objects' extents once made (gis/models3d.ts GisModels.extent): their outline on the ground (lon, lat [°]) and heights
    *  over the ellipsoid [m] — « Aller à » frames an object by them, the drape outlines the one selected */
@@ -188,6 +191,7 @@ export class GisService {
       sources: [...this.sources.values()],
       layers,
       order: this.order.filter((id) => !this.layers.get(id)?.transient),
+      opacity: this.globalOpacity,
       buildings: this.buildings,
       animations: this.animations,
     };
@@ -233,6 +237,7 @@ export class GisService {
     if (p.buildings) this.buildings = { selected: p.buildings.selected ?? null, joins: p.buildings.joins ?? [] };
     if (p.animations && typeof p.animations === "object") this.animations = { ...p.animations };
     this.order = p.order.filter((id) => this.layers.has(id));
+    this.globalOpacity = Number.isFinite(p.opacity) ? Math.max(0, Math.min(1, p.opacity!)) : 1;
     for (const s of p.sources)
       if (s.kind === "kml" || s.kind === "geojson" || s.kind === "model") {
         const doc = await this.store.loadDoc(s.id).catch(() => null);
@@ -953,16 +958,14 @@ export class GisService {
     return true;
   }
 
-  /** A layer shown or hidden (an image layer joins the top of the order; a group: its children too). */
+  /** A layer shown or hidden (a layer of the order shown the first time joins its top — hidden, it keeps its place: E1; a group: its
+   *  children too). */
   setVisible(layerId: string, on: boolean, notify = true) {
     const l = this.layers.get(layerId);
     if (!l) return false;
     const walk = (x: GisLayer) => {
       x.visible = on;
-      if (x.image) {
-        this.order = this.order.filter((id) => id !== x.id);
-        if (on) this.order.push(x.id);
-      }
+      if (on && this.orderable(x) && !this.order.includes(x.id)) this.order.push(x.id);
       // (a WMS/WMTS group shows its children; a KML folder only itself — its children keep their own switch)
       if (!x.image && this.sources.get(x.sourceId)?.kind !== "kml") for (const c of x.children) walk(this.layers.get(c)!);
     };
@@ -1004,16 +1007,92 @@ export class GisService {
     return true;
   }
 
-  /** An image layer moved up (towards the top: drawn over the others) or down. */
+  /** A layer of the order moved up (towards the top: drawn over the others) or down, among the layers listed. */
   move(layerId: string, by: number) {
-    const i = this.order.indexOf(layerId);
+    const i = this.orderList().findIndex((l) => l.id === layerId);
+    return i >= 0 && this.reorder(layerId, i + by);
+  }
+
+  /** (E1) A layer of the order put at a place of the list (bottom first: orderList's index); kept with the project. */
+  reorder(layerId: string, to: number) {
+    const list = this.orderList().map((l) => l.id);
+    const i = list.indexOf(layerId);
     if (i < 0) return false;
-    const j = Math.max(0, Math.min(this.order.length - 1, i + by));
-    this.order.splice(i, 1);
-    this.order.splice(j, 0, layerId);
+    const j = Math.max(0, Math.min(list.length - 1, Math.round(to)));
+    if (i !== j) {
+      list.splice(i, 1);
+      list.splice(j, 0, layerId);
+      // (the layers kept in the order but not listed — a source being read again — stay under)
+      this.order = [...this.order.filter((id) => !list.includes(id)), ...list];
+      void this.save();
+      this.emit("changed");
+    }
+    return true;
+  }
+
+  /** (E1) The order set whole (bottom first); the layers left out keep their places under. */
+  setOrder(ids: string[]) {
+    const list = this.orderList().map((l) => l.id);
+    const want = ids.filter((id, k) => list.includes(id) && ids.indexOf(id) === k);
+    this.order = [
+      ...this.order.filter((id) => !want.includes(id) && !list.includes(id)),
+      ...list.filter((id) => !want.includes(id)),
+      ...want,
+    ];
     void this.save();
     this.emit("changed");
     return true;
+  }
+
+  /** (E1) A layer taken out of the order (hidden; listed again once shown, on top). */
+  unlist(layerId: string) {
+    if (!this.layers.has(layerId)) return false;
+    this.setVisible(layerId, false, false);
+    this.order = this.order.filter((id) => id !== layerId);
+    void this.save();
+    this.emit("changed");
+    return true;
+  }
+
+  /** (E1) The whole GIS's opacity (0…1), kept with the project. */
+  setGlobalOpacity(v: number) {
+    const o = Math.max(0, Math.min(1, Number.isFinite(v) ? v : 1));
+    if (o === this.globalOpacity) return true;
+    this.globalOpacity = o;
+    void this.save();
+    this.emit("changed");
+    return true;
+  }
+
+  /** (E1) Whether a layer takes a place in the order: an image layer, or a vector document (its root: a KML, a GeoJSON, a model). */
+  orderable(l: GisLayer): boolean {
+    return !l.transient && (!!l.image || (l.features !== undefined && l.parent === null));
+  }
+
+  /** (E1) The layer of the order a layer belongs to: itself, or its nearest ancestor that is one (a KML folder → its document). */
+  orderOf(layerId: string): string | null {
+    for (let l = this.layers.get(layerId); l; l = l.parent ? this.layers.get(l.parent) : undefined) if (this.orderable(l)) return l.id;
+    return null;
+  }
+
+  /** (E1) The layers of the order, bottom first: the kept order (hidden ones too), then those shown not in it yet (on top). */
+  orderList(): GisLayer[] {
+    const out: GisLayer[] = [];
+    const seen = new Set<string>();
+    for (const id of this.order) {
+      const l = this.layers.get(id);
+      if (l && this.orderable(l) && !seen.has(id)) {
+        out.push(l);
+        seen.add(id);
+      }
+    }
+    for (const l of this.layers.values()) if (!seen.has(l.id) && this.orderable(l) && this.shown(l.id)) out.push(l);
+    return out;
+  }
+
+  /** (E1) The layers drawn, bottom first (orderList's shown ones). */
+  stack(): GisLayer[] {
+    return this.orderList().filter((l) => this.shown(l.id));
   }
 
   // ---------------------------------------------------------------- reading
@@ -1026,7 +1105,7 @@ export class GisService {
 
   /** The image layers drawn, bottom first. */
   imageLayers(): GisLayer[] {
-    return this.order.map((id) => this.layers.get(id)!).filter((l) => l?.image && this.shown(l.id));
+    return this.stack().filter((l) => l.image);
   }
 
   /** The features of the vector layers shown. */
@@ -1251,7 +1330,8 @@ export class GisService {
   solo(layerId: string) {
     const l = this.layers.get(layerId);
     if (!l) return false;
-    for (const id of [...this.order]) if (id !== layerId && !this.isAncestor(id, layerId)) this.setVisible(id, false, false);
+    for (const id of this.orderList().map((x) => x.id))
+      if (id !== layerId && !this.isAncestor(id, layerId)) this.setVisible(id, false, false);
     return this.setVisible(layerId, true);
   }
 

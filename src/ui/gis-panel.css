@@ -220,6 +220,54 @@
   background: var(--k-on-bg);
   border-color: var(--k-on);
 }
+/* the order (E1): every layer drawn, top first */
+.gis-order-head {
+  align-items: center;
+}
+.gis-op-val {
+  min-width: 3.2em;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.gis-ord {
+  gap: 4px;
+  padding: 4px 2px;
+  border-top: 2px solid transparent;
+  border-bottom: 2px solid transparent;
+}
+.gis-ord:focus-visible {
+  outline: 1px solid var(--k-on);
+}
+.gis-ord.off .gis-name {
+  opacity: 0.5;
+}
+.gis-ord.dragging {
+  background: var(--k-on-bg);
+}
+.gis-ord.drop-above {
+  border-top-color: var(--k-on);
+}
+.gis-ord.drop-below {
+  border-bottom-color: var(--k-on);
+}
+.gis-ord-grip {
+  cursor: grab;
+  padding: 0 4px;
+  touch-action: none;
+  user-select: none;
+  opacity: 0.7;
+}
+.gis-ord .gis-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.gis-ord .gis-op {
+  width: 64px;
+  flex: none;
+}
 .gis-cat {
   padding: 6px 4px 8px;
   border-bottom: 1px solid var(--k-line);

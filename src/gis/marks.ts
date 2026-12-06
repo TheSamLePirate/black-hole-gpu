@@ -58,7 +58,15 @@ export function gisMarks(g: GisService, V: MarkView, G: MarkGround, o: { reach?:
     if (near.length > 4000) break;
   }
   const out: (TrafficMark & { d2: number })[] = [];
+  // (E1) a point's light at its document's opacity and the whole GIS's; none at 0
+  const alphaOf = new Map<string, number>();
   for (const n of near) {
+    let a = alphaOf.get(n.f.layerId);
+    if (a === undefined) {
+      const L = g.layers.get(g.orderOf(n.f.layerId) ?? "");
+      alphaOf.set(n.f.layerId, (a = (L?.opacity ?? 1) * g.globalOpacity));
+    }
+    if (a < 0.02) continue;
     const h = pointHeight(n.f, n.lat, n.lon, n.z, G);
     if (h === null) continue;
     const q = geodeticToCart(WGS84_A, WGS84_F, n.lat * D, n.lon * D, h);

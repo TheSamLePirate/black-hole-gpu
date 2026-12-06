@@ -97,8 +97,13 @@ export class TileStore {
   }
 }
 
+/** A feature as the drape draws it: its target when not the ground, the layer of the order it belongs to ("" none: E1). */
+type DrapeFeature = GisFeature & { target?: DrapeTarget; order: string };
+
 /** One image layer as the drape draws it. */
 interface DrapeImage {
+  /** the layer's id (its place in the order: E1) */
+  id: string;
   key: string;
   maxZ: number;
   opacity: number;
@@ -190,6 +195,10 @@ export class DrapeAtlas {
   /** slots with a tile come in since they were made */
   private stale = new Set<number>();
   private images: (DrapeImage & { target: DrapeTarget })[] = [];
+  /** (E1) the layers in their order, bottom first, with their opacities */
+  private stack: { id: string; opacity: number }[] = [];
+  /** (E1) a vector document drawn there before being laid at its opacity */
+  private layerCanvas: OffscreenCanvas | null = null;
   private imagesRev = -1;
   private ready: number[] = [];
   /** some layer shown */
@@ -214,12 +223,15 @@ export class DrapeAtlas {
     if (this.imagesRev === this.g.rev) return;
     this.imagesRev = this.g.rev;
     this.images = [];
+    // (E1) the layers in their order, bottom first, with their opacities (a vector document's: its features laid at it)
+    this.stack = this.g.stack().map((l) => ({ id: l.id, opacity: l.opacity }));
     for (const l of this.g.imageLayers()) {
       const s = this.g.sources.get(l.sourceId);
       if (s?.state !== "ready" || !l.image) continue;
       const spec = l.image;
       const dims = spec.wms ? JSON.stringify(spec.wms.dims) + spec.wms.style : "";
       this.images.push({
+        id: l.id,
         target: this.g.drapeTarget(l.id),
         key: `${l.id}@${s.rev}${dims}`,
         maxZ: spec.maxZ,
@@ -230,14 +242,14 @@ export class DrapeAtlas {
     }
   }
   /** the vector features the drape draws (lines and areas: points are marks), each with its layer's target */
-  private vectors(): (GisFeature & { target?: DrapeTarget })[] {
-    const out: (GisFeature & { target?: DrapeTarget })[] = [];
-    const of = new Map<string, DrapeTarget>();
+  private vectors(): DrapeFeature[] {
+    const out: DrapeFeature[] = [];
+    const of = new Map<string, [DrapeTarget, string]>();
     for (const f of this.g.shownFeatures())
       if (f.geom && f.geom.type !== "Point") {
         let t = of.get(f.layerId);
-        if (!t) of.set(f.layerId, (t = this.g.drapeTarget(f.layerId)));
-        out.push(t === "ground" ? f : { ...f, target: t });
+        if (!t) of.set(f.layerId, (t = [this.g.drapeTarget(f.layerId), this.g.orderOf(f.layerId) ?? ""]));
+        out.push({ ...f, target: t[0] === "ground" ? undefined : t[0], order: t[1] });
       }
     // (a 3D object selected: its outline on the ground drawn as a selected polygon's — G4-3D)
     const sel = this.g.selected ? this.g.features.get(this.g.selected) : undefined;
@@ -247,6 +259,7 @@ export class DrapeAtlas {
         ...sel,
         geom: { type: "Polygon", c: ob.rings.slice(0, 1).map((r) => [...r, r[0]!].map(([lon, lat]) => [lon, lat])) },
         style: { ...sel.style, fill: "rgba(0, 0, 0, 0)" },
+        order: "",
       });
     return out;
   }
@@ -287,7 +300,7 @@ export class DrapeAtlas {
       }
     return true;
   }
-  private compose(target: DrapeTarget, k: number, all: (GisFeature & { target?: DrapeTarget })[], key: string) {
+  private compose(target: DrapeTarget, k: number, all: DrapeFeature[], key: string) {
     const t0 = performance.now();
     const l = this.levels[k]!;
     const s = slot(target, k);
@@ -302,9 +315,10 @@ export class DrapeAtlas {
     ctx.imageSmoothingEnabled = true;
     const n = 2 ** l.z;
     let missing = false;
-    for (const L of this.images) {
-      if (L.target !== target) continue;
-      ctx.globalAlpha = L.opacity;
+    const G = this.g.globalOpacity;
+    const drawImage = (L: DrapeImage) => {
+      ctx.globalAlpha = L.opacity * G;
+      if (ctx.globalAlpha <= 0) return;
       for (let j = 0; j < DRAPE_TILES; j++) {
         const y = l.y0 + j;
         if (y < 0 || y >= n) continue;
@@ -316,8 +330,8 @@ export class DrapeAtlas {
           if (!drawTile(ctx, L, this.tiles, l.z, x, y, i * TILE_PX, j * TILE_PX, TILE_PX, prio)) missing = true;
         }
       }
-    }
-    ctx.globalAlpha = 1;
+      ctx.globalAlpha = 1;
+    };
     // (lon, lat [°] → the picture's pixels, on the level's grid; columns unwrapped round the camera)
     const to = (lat: number, lon: number): [number, number] => {
       let X = (lon + 180) / 360;
@@ -331,13 +345,46 @@ export class DrapeAtlas {
     };
     // (the network links this level wants: their Regions' sizes on its picture — its texel the ground under a pixel)
     this.g.wantLinks((r) => regionPx(r, to, DRAPE_PX, DRAPE_PX, n * TILE_PX));
-    if (vec.length)
-      drawFeatures(ctx as unknown as CanvasRenderingContext2D, to, DRAPE_PX, DRAPE_PX, vec, {
+    // (a vector document's features: drawn whole on a picture of their own, then laid at its opacity — their overlaps not seen
+    // through each other, as a GIS fades a layer)
+    const drawVec = (fs: DrapeFeature[], a: number) => {
+      if (!fs.length || a <= 0) return;
+      const whole = a >= 0.999;
+      if (!whole) {
+        this.layerCanvas ??= new OffscreenCanvas(DRAPE_PX, DRAPE_PX);
+        this.layerCanvas.getContext("2d")!.clearRect(0, 0, DRAPE_PX, DRAPE_PX);
+      }
+      const c = whole ? ctx : this.layerCanvas!.getContext("2d")!;
+      drawFeatures(c as unknown as CanvasRenderingContext2D, to, DRAPE_PX, DRAPE_PX, fs, {
         selected: this.g.selected,
         labels: false,
         worldPx: n * TILE_PX,
         image: (f, href) => this.g.image(f, href),
       });
+      if (!whole) {
+        ctx.globalAlpha = a;
+        ctx.drawImage(this.layerCanvas!, 0, 0);
+        ctx.globalAlpha = 1;
+      }
+    };
+    // (E1) the layers in their order, bottom first; features of no layer of the order (a 3D object's outline) last
+    const groups = new Map<string, DrapeFeature[]>();
+    for (const f of vec) {
+      let a = groups.get(f.order);
+      if (!a) groups.set(f.order, (a = []));
+      a.push(f);
+    }
+    const images = new Map(this.images.filter((L) => L.target === target).map((L) => [L.id, L]));
+    for (const s of this.stack) {
+      const L = images.get(s.id);
+      if (L) drawImage(L);
+      const fs = groups.get(s.id);
+      if (fs) {
+        drawVec(fs, s.opacity * G);
+        groups.delete(s.id);
+      }
+    }
+    for (const fs of groups.values()) drawVec(fs, G);
     // (a tile still coming: made again when one arrives — TileStore's onReady)
     this.made[s] = key;
     this.placed[s] = levelKey(l);

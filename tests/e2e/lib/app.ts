@@ -601,7 +601,7 @@ export class App {
   }
 
   /** A key by its physical code (QWERTY's key text unless given). */
-  async press(code: string, key?: string, o: { shift?: boolean } = {}) {
+  async press(code: string, key?: string, o: { shift?: boolean; alt?: boolean } = {}) {
     const k =
       key ?? (code.startsWith("Key") ? code[3]!.toLowerCase() : code.startsWith("Digit") ? code[5]! : code === "Backquote" ? "`" : code);
     // (Enter types a carriage return, as a keyboard does: what activates a focused button)
@@ -609,7 +609,7 @@ export class App {
     // (no nativeVirtualKeyCode: on macOS CDP reads it as a Mac key code — the Windows codes passed there were other
     // keys to Chrome, which acted on them when the page let a key through: an Escape in TARS's field opened
     // chrome://settings/help, the game's tab hidden behind it, its frames stopped)
-    const ev = { code, key: k, windowsVirtualKeyCode: vk(code), modifiers: o.shift ? 8 : 0 };
+    const ev = { code, key: k, windowsVirtualKeyCode: vk(code), modifiers: (o.shift ? 8 : 0) | (o.alt ? 1 : 0) };
     await this.cdp.send("Input.dispatchKeyEvent", { type: text ? "keyDown" : "rawKeyDown", ...ev, text });
     await this.cdp.send("Input.dispatchKeyEvent", { type: "keyUp", ...ev });
     await Bun.sleep(60);

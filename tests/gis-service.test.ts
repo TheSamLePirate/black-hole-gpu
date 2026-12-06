@@ -229,6 +229,46 @@ describe("KML", () => {
     expect(g2.remove(fid)).toBe(true);
     expect([...g2.layers.values()].some((l) => l.sourceId === fid)).toBe(false);
   });
+  test("E1: one order for image layers and vector documents; a hidden layer keeps its place; global opacity; kept", async () => {
+    const store = memoryStore();
+    const g = new GisService(store, host);
+    const wms = await g.addUrl(`${fx.url}/wms`);
+    const ctl = [...g.layers.values()].find((l) => l.name === "controle")!;
+    g.setVisible(ctl.id, true);
+    const kml = await g.addFile("rando.kml", KML_WITNESS);
+    const doc = g.sources.get(kml)!.layers[0]!;
+    // (a document added: on top of the images, as before E1)
+    expect(g.stack().map((l) => l.id)).toEqual([ctl.id, doc]);
+    // (a KML folder's features belong to their document's place)
+    const folder = [...g.layers.values()].find((l) => l.sourceId === kml && l.parent !== null);
+    if (folder) expect(g.orderOf(folder.id)).toBe(doc);
+    expect(g.reorder(doc, 0)).toBe(true);
+    expect(g.stack().map((l) => l.id)).toEqual([doc, ctl.id]);
+    // hidden then shown again: its place kept (QGIS), not sent to the top
+    g.setVisible(doc, false);
+    expect(g.stack().map((l) => l.id)).toEqual([ctl.id]);
+    expect(g.orderList().map((l) => l.id)).toEqual([doc, ctl.id]);
+    g.setVisible(doc, true);
+    expect(g.stack().map((l) => l.id)).toEqual([doc, ctl.id]);
+    expect(g.move(doc, 1)).toBe(true);
+    expect(g.stack().map((l) => l.id)).toEqual([ctl.id, doc]);
+    g.setGlobalOpacity(0.35);
+    g.setOpacity(doc, 0.5);
+    // taken out of the view: hidden and out of the list; its source stays
+    g.unlist(ctl.id);
+    expect(g.orderList().map((l) => l.id)).toEqual([doc]);
+    expect(g.sources.has(wms)).toBe(true);
+    g.setVisible(ctl.id, true);
+    g.setOrder([ctl.id, doc]);
+    expect(g.stack().map((l) => l.id)).toEqual([ctl.id, doc]);
+    g.setOrder([doc, ctl.id]);
+    await g.flush();
+    const g2 = new GisService(store, host);
+    await g2.load();
+    expect(g2.stack().map((l) => l.id)).toEqual([doc, ctl.id]);
+    expect(g2.globalOpacity).toBe(0.35);
+    expect(g2.layers.get(doc)!.opacity).toBe(0.5);
+  });
   test("a truncated KMZ and a non-KML file refused with their reason (KMZ read since G4: tests/gis-formats.test.ts)", async () => {
     const g = new GisService(memoryStore(), host);
     const kid = await g.addFile("a.kmz", new Uint8Array([80, 75, 3, 4]).buffer);

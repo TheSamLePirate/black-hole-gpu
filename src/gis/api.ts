@@ -167,6 +167,25 @@ export function gisApi(
     show: (layerId: string, on = true) => g.setVisible(layerId, on),
     opacity: (layerId: string, v: number) => g.setOpacity(layerId, v),
     move: (layerId: string, by: number) => g.move(layerId, by),
+    /** (E1) the layers of the order, top first (hidden ones keep their place); set whole when given (ids, top first) */
+    order(ids?: string[]) {
+      if (ids) g.setOrder([...ids].reverse());
+      return g
+        .orderList()
+        .reverse()
+        .map((l) => ({ id: l.id, title: l.title, kind: l.image ? "image" : "vector", shown: g.shown(l.id), opacity: l.opacity }));
+    },
+    /** (E1) a layer put at a place of the order (0: the top) */
+    reorder: (layerId: string, top: number) => g.reorder(layerId, g.orderList().length - 1 - top),
+    /** (E1) a layer taken out of the view (hidden, out of the order; its source stays) */
+    unlist: (layerId: string) => g.unlist(layerId),
+    /** (E1) the whole GIS's opacity (0…1), set when given */
+    globalOpacity(v?: number) {
+      if (v !== undefined) g.setGlobalOpacity(v);
+      return g.globalOpacity;
+    },
+    /** (E1) a layer shown alone (the other layers of the order hidden) */
+    solo: (layerId: string) => g.solo(layerId),
     /** (G5, 4th lot) what a layer is draped on — the ground, the roofs, the decks —, set when given: the target (its parent's when
      *  unset), null for an unknown layer or target */
     drapeTarget(layerId: string, target?: DrapeTarget): DrapeTarget | null {
