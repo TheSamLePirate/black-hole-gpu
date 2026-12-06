@@ -54,7 +54,7 @@ export const PROOF_SPECS: ProofSpec[] = [
     label: "Actions & Controls Graph (ACT-1..5)",
     script: "scripts/actions-graph.ts",
     args: ["--check"],
-    required: false,
+    required: true,
   },
 ];
 
