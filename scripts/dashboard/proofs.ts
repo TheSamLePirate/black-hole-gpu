@@ -97,7 +97,7 @@ export const PILLAR_GUIDES: PillarGuide[] = [
     id: "completeness-graph",
     title: "0. Méta-Preuve de Complétude AST (Code ⊆ Graphe · 100 %)",
     shortTitle: "Méta-Complétude",
-    metrics: "533 fichiers systèmes · 440 états · 52 listeners · 25 Escape · 9 invariants",
+    metrics: "533 fichiers (100 % 1-à-1) · 440 états · 52 listeners · 25 Escape · 13 invariants",
     mermaid: `flowchart LR
   AST["TypeScript AST (src/)"] --> M1["META-1/9: 89 contrôleurs + 58 modules domaine (f35/camera/radar/net/telescope) · 533 fichiers"]
   AST --> M2["META-2/6: 86 états contrôleurs + 354 champs controls.ts"]
@@ -124,6 +124,10 @@ export const PILLAR_GUIDES: PillarGuide[] = [
       { id: "META-7", desc: "Contrats automatiques clearsOnBackspace & clearsOnCraftSwitch vérifiés dans release.ts / main.ts" },
       { id: "META-8", desc: "100 % des 25 handlers onEscape() et des 11 sous-dossiers src/ui/ catalogués (bidirectionnel)" },
       { id: "META-9", desc: "100 % 1-à-1 des modules f35/, camera/, radar/, net/, telescope/ et sous-dossiers a320/ & crew/" },
+      { id: "META-10", desc: "100 % 1-à-1 des 354 champs de class CameraController (controls.ts, 0 champ non classé)" },
+      { id: "META-11", desc: "100 % 1-à-1 des 235 fichiers racine src/ui/*.ts, src/a320/*.ts et src/game/*.ts" },
+      { id: "META-12", desc: "Contrat comportemental AST : Pause leaveActivity() reset 100 % des 10 activités (incl. spaceCourse & qual)" },
+      { id: "META-13", desc: "Contrat comportemental AST : corps de aarBegin/deckLand/trapLand/ilsStart mutuellement exclusifs" },
     ],
   },
   {

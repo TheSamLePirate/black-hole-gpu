@@ -16,6 +16,7 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import ts from "typescript";
+import { A320_ROOT_OWNERS, CONTROLS_CLASS_INTERNAL, GAME_FILE_OWNERS, UI_ROOT_OWNERS } from "./completeness-manifests";
 
 export type PillarOwner =
   | "ui-graph"
@@ -490,6 +491,10 @@ export function verifyCompletenessGraph(opts: { repoRoot?: string; injectBug?: b
     "META-7:RELEASE-AND-RESET-CONTRACTS",
     "META-8:UI-ESCAPE-AND-SUBDIRS-100PCT",
     "META-9:DOMAIN-MODULES-100PCT-OWNED",
+    "META-10:ALL-354-CONTROLS-CLASS-PROPS-100PCT-MAPPED",
+    "META-11:ALL-UI-A320-GAME-ROOT-FILES-100PCT-OWNED",
+    "META-12:ACTIVITY-EXIT-ATOMIC-RESET-AST",
+    "META-13:MUTUAL-EXCLUSION-START-BODIES-AST",
   ] as const;
   const violations: CompletenessViolation[] = [];
 
@@ -819,6 +824,124 @@ export function verifyCompletenessGraph(opts: { repoRoot?: string; injectBug?: b
         invariant: invs[8],
         message: `A320_AND_CREW_SUBDIRS references missing src/${s}/.`,
       });
+    }
+  }
+
+  // ---- META-10: 100% 1-to-1 bidirectional classification of ALL 354 class CameraController props
+  for (const prop of classProps) {
+    if (!CONTROLS_CLASS_CONTRACTS[prop] && !CONTROLS_CLASS_INTERNAL[prop]) {
+      violations.push({
+        id: `meta-10:unclassified-class-prop:${prop}`,
+        invariant: invs[9],
+        message: `class CameraController property "${prop}" in src/controls.ts is not classified in CONTROLS_CLASS_CONTRACTS or CONTROLS_CLASS_INTERNAL.`,
+      });
+    }
+  }
+  for (const prop of Object.keys(CONTROLS_CLASS_INTERNAL)) {
+    if (!classProps.has(prop)) {
+      violations.push({
+        id: `meta-10:stale-class-prop:${prop}`,
+        invariant: invs[9],
+        message: `CONTROLS_CLASS_INTERNAL references non-existent property "${prop}".`,
+      });
+    }
+  }
+
+  // ---- META-11: 100% 1-to-1 bidirectional file ownership for src/a320/*.ts, src/ui/*.ts, src/game/*.ts
+  const rootGroups: [string, Record<string, PillarOwner>][] = [
+    ["a320", A320_ROOT_OWNERS],
+    ["ui", UI_ROOT_OWNERS],
+    ["game", GAME_FILE_OWNERS],
+  ];
+  for (const [dir, manifest] of rootGroups) {
+    const disk = new Set<string>();
+    for (const entry of readdirSync(join(srcRoot, dir))) {
+      if (entry.endsWith(".ts") && statSync(join(srcRoot, dir, entry)).isFile()) disk.add(entry);
+    }
+    for (const f of disk) {
+      if (!manifest[f]) {
+        violations.push({
+          id: `meta-11:unowned:${dir}/${f}`,
+          invariant: invs[10],
+          message: `src/${dir}/${f} is not mapped in ${dir.toUpperCase()} 1-to-1 manifest.`,
+        });
+      }
+    }
+    for (const f of Object.keys(manifest)) {
+      if (!disk.has(f)) {
+        violations.push({
+          id: `meta-11:stale:${dir}/${f}`,
+          invariant: invs[10],
+          message: `${dir.toUpperCase()} manifest references missing file src/${dir}/${f}.`,
+        });
+      }
+    }
+  }
+
+  // ---- META-12: AST behavioral contract — Pause `leaveActivity` must reset EVERY activity state
+  const leaveActIdx = mainSrc.indexOf("leaveActivity: () => {");
+  const leaveActBlock = leaveActIdx >= 0 ? mainSrc.slice(leaveActIdx, leaveActIdx + 1200) : "";
+  const requiredActivityResets = [
+    "camera.missionAbort()",
+    "camera.combatEnd()",
+    "camera.courseOff()",
+    "camera.spaceMission = null",
+    "camera.challengeAbort()",
+    "camera.spaceChal = null",
+    "camera.spaceCourse = null",
+    "camera.qual = null",
+    "camera.aeroStop()",
+    "camera.instr = null",
+  ];
+  for (const stmt of requiredActivityResets) {
+    if (!leaveActBlock.includes(stmt)) {
+      violations.push({
+        id: `meta-12:leave-activity-missing:${stmt}`,
+        invariant: invs[11],
+        message: `Pause leaveActivity() in src/main.ts is missing atomic reset: ${stmt}.`,
+      });
+    }
+  }
+
+  // ---- META-13: AST body verification of mutual exclusions in maneuver entry functions
+  const extractFnBody = (relPath: string, fnName: string): string => {
+    const abs = join(srcRoot, relPath);
+    const text = readFileSync(abs, "utf8");
+    const sf = ts.createSourceFile(abs, text, ts.ScriptTarget.Latest, true);
+    let body = "";
+    const visit = (node: ts.Node) => {
+      if (ts.isFunctionDeclaration(node) && node.name?.text === fnName && node.body) {
+        body = node.body.getText(sf);
+      }
+      ts.forEachChild(node, visit);
+    };
+    visit(sf);
+    return body;
+  };
+  const mutualRules: [string, string, string[]][] = [
+    ["controller/aar.ts", "aarBegin", ["formOff()", "icptOff()", "ilsOff()", "deckOff()", "trapRun = null", "aeroStop()"]],
+    ["controller/deckland.ts", "deckLand", ["formOff()", "icptOff()", "aarOff()", "ilsOff()", "aeroStop()"]],
+    ["controller/trap.ts", "trapLand", ["formOff()", "icptOff()", "aarOff()", "ilsOff()", "aeroStop()"]],
+    ["controller/ils.ts", "ilsStart", ["aarOff()"]],
+  ];
+  for (const [relPath, fnName, tokens] of mutualRules) {
+    const body = extractFnBody(relPath, fnName);
+    if (!body) {
+      violations.push({
+        id: `meta-13:missing-fn:${relPath}:${fnName}`,
+        invariant: invs[12],
+        message: `Could not extract AST body of ${fnName}() in src/${relPath}.`,
+      });
+      continue;
+    }
+    for (const tok of tokens) {
+      if (!body.includes(tok)) {
+        violations.push({
+          id: `meta-13:missing-exclusion:${fnName}:${tok}`,
+          invariant: invs[12],
+          message: `${fnName}() in src/${relPath} must mutually exclude via "${tok}".`,
+        });
+      }
     }
   }
 

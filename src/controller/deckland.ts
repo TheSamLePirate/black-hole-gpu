@@ -80,6 +80,9 @@ function deckLand(this: CameraController, kind?: CarrierId): string | null {
     );
   if (this.form) this.formOff();
   if (this.icpt) this.icptOff();
+  if (this.aar) this.aarOff();
+  if (this.ilsRun) this.ilsOff();
+  if (this.aero) this.aeroStop();
   if (this.pilot.auto !== "none") this.pilot.setAuto(this.pilot.auto);
   this.pilot.auto = "none";
   this.deckRun = newDeckRun(k);

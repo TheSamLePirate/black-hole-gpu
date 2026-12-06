@@ -4386,6 +4386,8 @@ async function main() {
         if (camera.spaceMission) return tr({ fr: "Mission spatiale", en: "Space mission" });
         if (camera.challengeHud(() => null)) return tr({ fr: "Défi aérien", en: "Air challenge" });
         if (camera.spaceChal) return tr({ fr: "Défi spatial", en: "Space challenge" });
+        if (camera.spaceCourse) return tr({ fr: "Cours spatial", en: "Space lesson" });
+        if (camera.qual) return tr({ fr: "Qualification porte-avions", en: "Carrier qualification" });
         if (camera.aero) return tr({ fr: "Voltige", en: "Aerobatics" });
         if (mission.active) return tr({ fr: "Mission", en: "Mission" });
         return null;
@@ -4399,6 +4401,8 @@ async function main() {
         if (camera.spaceMission) camera.spaceMission = null;
         if (camera.challengeHud(() => null)) camera.challengeAbort();
         if (camera.spaceChal) camera.spaceChal = null;
+        if (camera.spaceCourse) camera.spaceCourse = null;
+        if (camera.qual) camera.qual = null;
         if (camera.aero) camera.aeroStop();
         if (mission.active) mission.stop();
         camera.instr = null;
