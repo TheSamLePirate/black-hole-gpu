@@ -154,6 +154,10 @@ function modeFor(c: CameraController): AarMode {
 function aarBegin(this: CameraController, tanker: number, name: string, side: AarSide = "right") {
   if (this.form) this.formOff();
   if (this.icpt) this.icptOff();
+  // MAN-1: Strict mutual exclusion between AAR receiver and ILS / carrier trap / aerobatics
+  if (this.ilsRun) this.ilsOff();
+  this.trapRun = null;
+  if (this.aero) this.aeroStop();
   const full = VESSELS.f35.fuelKg ?? 6125;
   const now = fleet.fuel.f35 ?? full;
   const room = full - now;

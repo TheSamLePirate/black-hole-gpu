@@ -90,6 +90,41 @@ export const PROOF_SPECS: ProofSpec[] = [
     args: ["--check"],
     required: true,
   },
+  {
+    id: "maneuvers-graph",
+    label: "Maneuvers Graph: Approach <-> AAR 2-way (MAN-1..5)",
+    script: "scripts/system-pillar.ts",
+    args: ["--pillar", "maneuvers-graph", "--check"],
+    required: true,
+  },
+  {
+    id: "eva-foot-graph",
+    label: "EVA / On-Foot Round-Trip Graph (EVA-1..5)",
+    script: "scripts/system-pillar.ts",
+    args: ["--pillar", "eva-foot-graph", "--check"],
+    required: true,
+  },
+  {
+    id: "maps-wheels-graph",
+    label: "Tactical Maps (6) & Radial Wheels Graph (MAP-1..5)",
+    script: "scripts/system-pillar.ts",
+    args: ["--pillar", "maps-wheels-graph", "--check"],
+    required: true,
+  },
+  {
+    id: "f35-avionics-graph",
+    label: "F-35 Avionics: 22 PCD Pages, EOTS & OBC (F35-1..5)",
+    script: "scripts/system-pillar.ts",
+    args: ["--pillar", "f35-avionics-graph", "--check"],
+    required: true,
+  },
+  {
+    id: "a320-avionics-graph",
+    label: "A320 Avionics: PFD/ND/ECAM/MCDU/FMGC/MRTT (A320-1..5)",
+    script: "scripts/system-pillar.ts",
+    args: ["--pillar", "a320-avionics-graph", "--check"],
+    required: true,
+  },
 ];
 
 export interface ProofResult {

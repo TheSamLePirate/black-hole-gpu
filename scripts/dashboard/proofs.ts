@@ -12,6 +12,7 @@ import { toMermaid } from "../../src/ui/graph/verify";
 import { verifySettingsGraph } from "../../src/settings/graph/verify";
 import { verifyActionsGraph } from "../../src/actions/graph/verify";
 import { cameraGraphToMermaid } from "../../src/camera/graph/verify";
+import { verifySystemPillar } from "../../src/systems/graph/verify";
 
 export interface PillarGuide {
   id: string;
@@ -314,6 +315,116 @@ export const PILLAR_GUIDES: PillarGuide[] = [
       { id: "CAM-8", desc: "Parité automatisation __bh & TARS camera" },
       { id: "CAM-9", desc: "Mode Aéroport : Esc → Pause (jamais quitter) & exclusion stricte À pied" },
       { id: "CAM-10", desc: "EOTS Head Display (GAZE/HMD) : molette isolée + sortie Esc/bouton garantie" },
+    ],
+  },
+  {
+    id: "maneuvers-graph",
+    title: "10. Manœuvres : Approches (ILS/Trap/STOVL) ↔ Ravitaillement (2 sens)",
+    shortTitle: "Approches & AAR",
+    metrics: "6 manœuvres · 2 sens AAR · 5 invariants",
+    mermaid: verifySystemPillar("maneuvers-graph").mermaid,
+    whatItProves:
+      "Approches ILS/RNAV, appontage porte-avions, STOVL, AAR F-35 récepteur et AAR A320 MRTT tanker s'excluent mutuellement et rendent la main sur Backspace.",
+    howItWorks: "Grounding dans ils.ts, trap.ts, aar.ts, a320tanker.ts, approach-wheel.ts et jetmap.ts + BFS MAN-1..5.",
+    properties: [
+      "Exclusion mutuelle stricte ILS ↔ Trap ↔ AAR récepteur ↔ AAR MRTT ↔ Voltige",
+      "Garde appareil : aucune manœuvre F-35-only (Trap/STOVL/AAR récepteur) sur A320",
+      "Retour 1-étape au vol libre sur Backspace",
+    ],
+    invariants: [
+      { id: "MAN-1", desc: "Exclusion mutuelle dans ilsStart, trapLand et aarBegin" },
+      { id: "MAN-2", desc: "A320 MRTT bidirectionnel gardé et exclusif d'ILS" },
+      { id: "MAN-3", desc: "Synchronisation Roue Approches & Map tactique" },
+      { id: "MAN-4", desc: "Relâchement Backspace complet de toutes les manœuvres" },
+      { id: "MAN-5", desc: "Model-checker BFS : 0 conflit" },
+    ],
+  },
+  {
+    id: "eva-foot-graph",
+    title: "11. Transition Avion / Vaisseau ↔ À pied (EVA) & Retour",
+    shortTitle: "À pied (EVA)",
+    metrics: "disembark / board / walkHere · 5 invariants",
+    mermaid: verifySystemPillar("eva-foot-graph").mermaid,
+    whatItProves:
+      "Passer d'un avion/vaisseau posé à pied (disembark) et remonter à bord (board) nettoie les modes cockpit (EOTS/voltige/aéroport) et les modes sol (télescope).",
+    howItWorks: "Grounding dans character.ts, modes.ts, airportview.ts et main.ts + BFS EVA-1..5.",
+    properties: [
+      "disembark coupe EOTS GAZE/HMD, voltige et vue aéroport",
+      "board ferme le télescope et la vue aéroport",
+      "Exclusion stricte À pied ↔ Vue Aéroport",
+    ],
+    invariants: [
+      { id: "EVA-1", desc: "Grounding character.ts & planMode()" },
+      { id: "EVA-2", desc: "Nettoyage cockpit au débarquement (disembark)" },
+      { id: "EVA-3", desc: "Nettoyage sol à l'embarquement (board)" },
+      { id: "EVA-4", desc: "Exclusion mutuelle À pied ↔ Vue Aéroport" },
+      { id: "EVA-5", desc: "BFS aller-retour complet sans impasse" },
+    ],
+  },
+  {
+    id: "maps-wheels-graph",
+    title: "12. Cartes Tactiques (6 moteurs) & Roues Radiales",
+    shortTitle: "Cartes & Roues",
+    metrics: "6 moteurs carte · 2 roues · 5 invariants",
+    mermaid: verifySystemPillar("maps-wheels-graph").mermaid,
+    whatItProves:
+      "La Map tactique (jetmap), Map 3D, Atlas 2D, Flight Computer, AirportMap, MissionMap et les Roues radiales sont ancrés, isolés clavier et sortables par Esc.",
+    howItWorks: "Grounding des 6 moteurs de carte et 2 roues radiales + BFS MAP-1..5.",
+    properties: [
+      "Les 6 moteurs de carte et 2 roues sont 100 % ancrés dans le code",
+      "Isolation Escape et clavier garantie",
+      "Map tactique synchronisée avec approches et routes",
+    ],
+    invariants: [
+      { id: "MAP-1", desc: "Grounding des 6 moteurs de carte" },
+      { id: "MAP-2", desc: "Grounding RadialWheel & approachWheel" },
+      { id: "MAP-3", desc: "Fonctions approche & route sur Map tactique" },
+      { id: "MAP-4", desc: "Participation à la pile Escape" },
+      { id: "MAP-5", desc: "BFS sans état bloqué" },
+    ],
+  },
+  {
+    id: "f35-avionics-graph",
+    title: "13. Avionique F-35 : 22 pages PCD, TDC, EOTS/GAZE & OBC 3D",
+    shortTitle: "Avionique F-35",
+    metrics: "22 pages PCD · 6 molettes · 5 invariants",
+    mermaid: verifySystemPillar("f35-avionics-graph").mermaid,
+    whatItProves:
+      "Les 22 pages du PCD F-35, leurs molettes (TSD/FCR/EOTS/ATK/LINK/OBC), l'EOTS HMD/GAZE et la capture clavier OBC 3D sont cohérents et réversibles.",
+    howItWorks: "Extraction réelle des 22 pages PcdPage dans src/f35/pcd.ts + vérifications EOTS/OBC + BFS F35-1..5.",
+    properties: [
+      "Les 22 pages PCD sont ancrées et atteignables",
+      "EOTS HMD/GAZE : molette isolée + sortie garantie Esc/pastille",
+      "Capture clavier OBC 3D isolée avec badge de libération",
+    ],
+    invariants: [
+      { id: "F35-1", desc: "Grounding des 22 pages PcdPage" },
+      { id: "F35-2", desc: "Gestionnaires molette TSD/FCR/EOTS/ATK/LINK" },
+      { id: "F35-3", desc: "Sécurité sortie EOTS Head Display" },
+      { id: "F35-4", desc: "Isolation capture clavier OBC 3D" },
+      { id: "F35-5", desc: "BFS avionique F-35 sans piège" },
+    ],
+  },
+  {
+    id: "a320-avionics-graph",
+    title: "14. Avionique A320 : PFD/ND/ECAM, MCDU, FMGC, Sol & MRTT",
+    shortTitle: "Avionique A320",
+    metrics: "DU · MCDU · FMGC · Sol · MRTT · 5 invariants",
+    mermaid: verifySystemPillar("a320-avionics-graph").mermaid,
+    whatItProves:
+      "Tous les écrans/boutons A320 (PFD/ND/ECAM, MCDU, FMGC, FCU, Overhead, Pushback/Services, MRTT) sont ancrés sans aucune fuite d'arme ni d'éjection F-35.",
+    howItWorks: "Grounding des modules src/a320/ et src/controller/a320*.ts + BFS cycle complet Porte → Croisière/MRTT → ILS.",
+    properties: [
+      "Cockpit 3D (deck/deckctl/deckpick), FBW, FADEC, MCDU et ECAM ancrés",
+      "Aucune fuite d'éjection ou d'armement F-35 sur A320",
+      "Cycle complet Porte → Pushback → Taxi → Décollage → Croisière/MRTT → Descente → ILS",
+    ],
+    invariants: [
+      { id: "A320-1", desc: "Grounding cockpit 3D, FBW et FADEC" },
+      { id: "A320-2", desc: "Grounding FMGC, MCDU et ECAM" },
+      { id: "A320-3", desc: "Garde stricte anti-éjection / anti-armes F-35" },
+      { id: "A320-4", desc: "Grounding opérations sol (pushback & services)" },
+      { id: "A320-5", desc: "BFS phases de vol A320 complet" },
     ],
   },
 ];

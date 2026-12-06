@@ -236,6 +236,9 @@ function ilsStart(
   }
   if (this.form) this.formOff();
   if (this.icpt) this.icptOff();
+  // MAN-1: Strict mutual exclusion between ILS approach and AAR / aerobatics
+  if (this.aar) this.aarOff();
+  if (this.aero) this.aeroStop();
   this.trapRun = null;
   this.deckRun = null;
   this.holdPat = null;

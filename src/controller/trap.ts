@@ -119,6 +119,10 @@ function trapLand(this: CameraController, kind?: CarrierId, o: { case?: Recovery
   }
   if (this.form) this.formOff();
   if (this.icpt) this.icptOff();
+  // MAN-1: Strict mutual exclusion between carrier trap and AAR / ILS / aerobatics
+  if (this.aar) this.aarOff();
+  if (this.ilsRun) this.ilsOff();
+  if (this.aero) this.aeroStop();
   this.deckRun = null;
   if (this.pilot.auto !== "none") this.pilot.setAuto(this.pilot.auto);
   this.pilot.auto = "none";

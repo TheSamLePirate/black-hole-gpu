@@ -5332,6 +5332,7 @@ async function main() {
         return null;
       case "board":
         if (airportState()) airportStop();
+        if (camera.viewController().s.telescope) camera.viewController().setTelescope(false);
         return camera.character.board();
       case "stopWalking":
         leaveWalk(planned === "ship" ? "ship" : "free");
@@ -5342,6 +5343,10 @@ async function main() {
           renderer.issViewNow = null;
           settings.issView = "off";
         }
+        // EVA-2: Clear cockpit-only EOTS Head Display & aerobatics before stepping out on foot
+        jetPcd.eots.gaze = false;
+        jetPcd.eots.hmd = false;
+        if (camera.aero) camera.aeroStop();
         if (camera.spectating) setSpectator(false);
         const err = camera.character.disembark();
         if (!err) touch(), syncButtons();

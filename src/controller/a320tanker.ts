@@ -132,6 +132,8 @@ function release(c: CameraController, h: Hose) {
  */
 function tankerRefuel(this: CameraController, k?: number): string {
   if (fleet.active !== "a320") return t("Tanker: the A320's");
+  // MAN-2: A320 MRTT tanker refuelling clears any active ILS approach
+  if (this.ilsRun) this.ilsOff();
   const T = this.tank320;
   if (!T?.trail) this.tankerTrail({ on: true });
   const H = this.tank320;
