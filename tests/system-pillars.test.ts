@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { verifyCompletenessGraph } from "../src/systems/graph/completeness";
 import { type SystemPillarId, verifySystemPillar } from "../src/systems/graph/verify";
 
 const PILLARS: SystemPillarId[] = [
@@ -9,6 +10,22 @@ const PILLARS: SystemPillarId[] = [
   "a320-avionics-graph",
   "avoidance-protections-graph",
 ];
+
+describe("Formal Verification Pillar 0 (AST Meta-Completeness: Code <= Graph)", () => {
+  test("negative witness: 100% of controllers, state props, input listeners & settings are mapped (0 violations)", () => {
+    const rep = verifyCompletenessGraph();
+    expect(rep.violations).toEqual([]);
+    expect(rep.stats.controllerFiles).toBeGreaterThanOrEqual(89);
+    expect(rep.stats.controllerStateProps).toBeGreaterThanOrEqual(86);
+    expect(rep.stats.inputListeners).toBeGreaterThanOrEqual(50);
+  });
+
+  test("positive witness (règle 3): injected unowned controller & state prop are caught by META-1 & META-2", () => {
+    const rep = verifyCompletenessGraph({ injectBug: true });
+    expect(rep.violations.some((v) => v.invariant.startsWith("META-1"))).toBe(true);
+    expect(rep.violations.some((v) => v.invariant.startsWith("META-2"))).toBe(true);
+  });
+});
 
 describe("Formal Verification Pillars 10–15 (Maneuvers, EVA, Maps/Wheels, F-35, A320, Avoidance)", () => {
   for (const pillar of PILLARS) {

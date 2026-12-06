@@ -28,6 +28,13 @@ export interface ProofSpec {
 
 export const PROOF_SPECS: ProofSpec[] = [
   {
+    id: "completeness-graph",
+    label: "Meta-Completeness AST (Code <= Graph, 89 ctl, 86 states, 52 listeners, META-1..5)",
+    script: "scripts/completeness-graph.ts",
+    args: ["--check"],
+    required: true,
+  },
+  {
     id: "ui-graph",
     label: "UI Graph (current, 91 screen elements, INV-1..12)",
     script: "scripts/ui-graph.ts",
