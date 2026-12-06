@@ -214,7 +214,16 @@ function combatEnd(this: CameraController) {
   this.combat = null;
   this.gunBurst = 0;
   this.radarSources.delete("cmb");
+  this.radarSweep = false;
   fleet.payload.f35 = 0;
+  // WAR-7: Atomic full reset of all combat-coupled states (no lingering warAuto, intercept, EOTS point, damage, or combat camera mount)
+  if (this.warAuto) this.warAutoSet(false);
+  if (this.icpt) this.icptOff();
+  this.eotsPoint = null;
+  this.damageRepair();
+  if (this.s.shipMount === "target" || this.s.shipMount === "missile") {
+    this.s.shipMount = this.hullMount ?? "cockpit";
+  }
 }
 
 /** The player in the fight's frame now: its place (east, north of the anchor; up: its origin's height over the WGS84

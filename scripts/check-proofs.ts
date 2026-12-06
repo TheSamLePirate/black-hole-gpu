@@ -64,14 +64,14 @@ export const PROOF_SPECS: ProofSpec[] = [
   },
   {
     id: "war-graph",
-    label: "War, Formation, Intercept & AAR Graph (WAR-1..6)",
+    label: "War, Formation, Intercept & AAR Graph (WAR-1..7)",
     script: "scripts/war-graph.ts",
     args: ["--check"],
     required: true,
   },
   {
     id: "activities-graph",
-    label: "Activities Graph: Missions/Lessons/Challenges (ACTV-1..5)",
+    label: "Activities Graph: Missions/Lessons/Challenges (ACTV-1..6)",
     script: "scripts/activities-graph.ts",
     args: ["--check"],
     required: true,

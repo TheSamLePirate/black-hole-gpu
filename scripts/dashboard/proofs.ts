@@ -236,6 +236,7 @@ export const PILLAR_GUIDES: PillarGuide[] = [
       { id: "WAR-4", desc: "Sécurité dégâts / éjection / possession" },
       { id: "WAR-5", desc: "Ordres de flotte & gardes appareil (breakStart hors A320)" },
       { id: "WAR-6", desc: "Model-checker BFS exhaustif : 0 contre-exemple" },
+      { id: "WAR-7", desc: "Sortie combat atomique : reset warAuto, icpt, eotsPoint, damageRepair & vue combat" },
     ],
   },
   {
@@ -259,6 +260,7 @@ export const PILLAR_GUIDES: PillarGuide[] = [
       { id: "ACTV-3", desc: "Relâchement Backspace & abandon propre (inclut aeroStop)" },
       { id: "ACTV-4", desc: "Atteignabilité TARS & __bh" },
       { id: "ACTV-5", desc: "Model-checker BFS exhaustif : 0 contre-exemple" },
+      { id: "ACTV-6", desc: "Sortie propre leçon/mission (courseOff complet + bouton Pause « Quitter l'activité »)" },
     ],
   },
   {

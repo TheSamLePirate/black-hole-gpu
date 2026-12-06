@@ -31,6 +31,11 @@ const T = {
   load: { fr: "Charger", en: "Load game" },
   release: { fr: "Rendre les commandes", en: "Release the controls" },
   releaseHint: { fr: "Coupe l'autopilote, le maintien, la mission (⌫)", en: "Stops the autopilot, the hold, the mission (⌫)" },
+  leaveActivity: { fr: "Quitter : {0}", en: "Leave: {0}" },
+  leaveActivityHint: {
+    fr: "Termine proprement le combat, la mission ou la leçon et réinitialise tous les états",
+    en: "Cleanly ends the fight, mission, or lesson and resets all states to free flight",
+  },
   network: { fr: "Jouer ensemble", en: "Play together" },
   networkHint: { fr: "2 à 4 joueurs, un spectateur", en: "2 to 4 players, a spectator" },
   title2: { fr: "Retour au titre", en: "Back to the title" },
@@ -69,6 +74,9 @@ export interface PauseDeps {
   /** an autopilot, a hold or a mission engaged — and their release */
   engaged(): boolean;
   release(): void;
+  /** ACTV-6: active combat / mission / lesson / challenge / aerobatics — clean exit back to free flight */
+  activeActivity?(): string | null;
+  leaveActivity?(): void;
   /** where one is, the mission, the time played, the last save, the room (ui/pausemenu.ts) */
   context(): PauseContext;
   settings(): void;
@@ -399,6 +407,12 @@ export class PauseMenu {
         if (d.engaged())
           add(this.item("pause-release", tr(T.release), { hint: tr(T.releaseHint) }), () => {
             d.release();
+            this.close();
+          });
+        const actName = d.activeActivity?.();
+        if (actName && d.leaveActivity)
+          add(this.item("pause-leave-activity", fill(tr(T.leaveActivity), actName), { hint: tr(T.leaveActivityHint) }), () => {
+            d.leaveActivity!();
             this.close();
           });
         list.append(el("hr", "pz-sep", ""));

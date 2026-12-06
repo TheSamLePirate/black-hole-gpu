@@ -4379,6 +4379,32 @@ async function main() {
       },
       engaged: () => mission.active || camera.pilot.hold !== "none" || camera.pilot.auto !== "none" || !!camera.cinematic,
       release: releaseControls,
+      activeActivity: () => {
+        if (camera.mission) return camera.mission.run.spec.title;
+        if (camera.combat) return tr(camera.combat.def.title);
+        if (camera.course) return tr({ fr: "Leçon de vol", en: "Flight lesson" });
+        if (camera.spaceMission) return tr({ fr: "Mission spatiale", en: "Space mission" });
+        if (camera.challengeHud(() => null)) return tr({ fr: "Défi aérien", en: "Air challenge" });
+        if (camera.spaceChal) return tr({ fr: "Défi spatial", en: "Space challenge" });
+        if (camera.aero) return tr({ fr: "Voltige", en: "Aerobatics" });
+        if (mission.active) return tr({ fr: "Mission", en: "Mission" });
+        return null;
+      },
+      leaveActivity: () => {
+        // ACTV-6 / WAR-7: Atomic full reset of combat, air/space missions, lessons, challenges & aerobatics
+        warWatch = null;
+        if (camera.mission) camera.missionAbort();
+        if (camera.combat) camera.combatEnd();
+        if (camera.course) camera.courseOff();
+        if (camera.spaceMission) camera.spaceMission = null;
+        if (camera.challengeHud(() => null)) camera.challengeAbort();
+        if (camera.spaceChal) camera.spaceChal = null;
+        if (camera.aero) camera.aeroStop();
+        if (mission.active) mission.stop();
+        camera.instr = null;
+        panel.toast(tr({ fr: "Activité quittée — retour au vol libre", en: "Activity ended — back to free flight" }));
+        refreshGui();
+      },
       settings: () => playerSettings.open(() => pauseMenu?.open()),
       lab: () => panel.openLab(),
       help: () => actions["btn-help"]!(),

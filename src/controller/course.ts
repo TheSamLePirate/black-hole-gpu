@@ -94,6 +94,13 @@ function courseStart(this: CameraController, id: CourseId, mode: CourseState["mo
 
 function courseOff(this: CameraController) {
   this.course = null;
+  // ACTV-6: Atomic full reset of all lesson-coupled states (instructor, combat drone, aerobatics, intercept, formation, AAR)
+  this.instr = null;
+  if (this.combat) this.combatEnd();
+  if (this.aero) this.aeroStop();
+  if (this.icpt) this.icptOff();
+  if (this.form) this.formOff();
+  if (this.aar) this.aarOff();
 }
 
 /** The world a lesson needs, `ahead` [m] in front of us: a leader to fly on (formation), an unknown on our right

@@ -19,7 +19,8 @@ export type WarInvariantId =
   | "WAR-3:BACKSPACE-RELEASE-COMPLETENESS"
   | "WAR-4:DAMAGE-EJECT-POSSESS-SAFETY"
   | "WAR-5:FLEET-ORDERS-AND-RADAR-HYGIENE"
-  | "WAR-6:BFS-MODEL-CHECK-ZERO-COUNTEREXAMPLES";
+  | "WAR-6:BFS-MODEL-CHECK-ZERO-COUNTEREXAMPLES"
+  | "WAR-7:COMBAT-END-FULL-RESET";
 
 export interface WarMachineSpec {
   id: string;
@@ -187,6 +188,7 @@ const ALL_INV: WarInvariantId[] = [
   "WAR-4:DAMAGE-EJECT-POSSESS-SAFETY",
   "WAR-5:FLEET-ORDERS-AND-RADAR-HYGIENE",
   "WAR-6:BFS-MODEL-CHECK-ZERO-COUNTEREXAMPLES",
+  "WAR-7:COMBAT-END-FULL-RESET",
 ];
 
 export function verifyWarGraph(opts: { repoRoot?: string; injectModelBug?: boolean } = {}): WarVerificationReport {
@@ -279,6 +281,24 @@ export function verifyWarGraph(opts: { repoRoot?: string; injectModelBug?: boole
   const modelCheck = runWarModelCheck(!!opts.injectModelBug);
   for (const cx of modelCheck.counterexamples) {
     violations.push({ id: `war6-cx:${cx}`, invariant: "WAR-6:BFS-MODEL-CHECK-ZERO-COUNTEREXAMPLES", message: cx });
+  }
+
+  // WAR-7: Combat exit full state reset (no lingering warAuto, icpt, eotsPoint, damage, or combat camera mount)
+  const combatSrc = read("src/controller/combat.ts") ?? "";
+  for (const req of [
+    "this.warAutoSet(false)",
+    "this.icptOff()",
+    "this.eotsPoint = null",
+    "this.damageRepair()",
+    'this.s.shipMount === "target"',
+  ]) {
+    if (!combatSrc.includes(req)) {
+      violations.push({
+        id: `war7-combat-end:${req}`,
+        invariant: "WAR-7:COMBAT-END-FULL-RESET",
+        message: `combatEnd() in src/controller/combat.ts missing ${req}`,
+      });
+    }
   }
 
   const summary = {} as WarVerificationReport["summary"];

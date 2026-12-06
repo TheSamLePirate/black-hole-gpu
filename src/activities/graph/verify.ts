@@ -10,7 +10,8 @@ export type ActivityInvariantId =
   | "ACTV-2:MUTUAL-EXCLUSION-OF-ACTIVITIES"
   | "ACTV-3:BACKSPACE-AND-ABORT-SAFETY"
   | "ACTV-4:TARS-AND-BH-REACHABILITY"
-  | "ACTV-5:BFS-MODEL-CHECK-ZERO-COUNTEREXAMPLES";
+  | "ACTV-5:BFS-MODEL-CHECK-ZERO-COUNTEREXAMPLES"
+  | "ACTV-6:CLEAN-EXIT-AND-PAUSE-REACHABILITY";
 
 export interface ActivityMachineSpec {
   id: string;
@@ -155,6 +156,7 @@ const ALL_INV: ActivityInvariantId[] = [
   "ACTV-3:BACKSPACE-AND-ABORT-SAFETY",
   "ACTV-4:TARS-AND-BH-REACHABILITY",
   "ACTV-5:BFS-MODEL-CHECK-ZERO-COUNTEREXAMPLES",
+  "ACTV-6:CLEAN-EXIT-AND-PAUSE-REACHABILITY",
 ];
 
 export function verifyActivitiesGraph(opts: { repoRoot?: string; injectModelBug?: boolean } = {}): ActivitiesVerificationReport {
@@ -220,6 +222,26 @@ export function verifyActivitiesGraph(opts: { repoRoot?: string; injectModelBug?
   const modelCheck = runActivitiesModelCheck(!!opts.injectModelBug);
   for (const cx of modelCheck.counterexamples) {
     violations.push({ id: `actv5-cx:${cx}`, invariant: "ACTV-5:BFS-MODEL-CHECK-ZERO-COUNTEREXAMPLES", message: cx });
+  }
+
+  // ACTV-6: Clean lesson/activity exit & Pause menu reachability
+  const courseSrc = read("src/controller/course.ts") ?? "";
+  const pauseSrc = read("src/ui/pause.ts") ?? "";
+  for (const req of ["this.instr = null", "this.combatEnd()", "this.aeroStop()", "this.icptOff()", "this.formOff()", "this.aarOff()"]) {
+    if (!courseSrc.includes(req)) {
+      violations.push({
+        id: `actv6-course-off:${req}`,
+        invariant: "ACTV-6:CLEAN-EXIT-AND-PAUSE-REACHABILITY",
+        message: `courseOff() in src/controller/course.ts missing ${req}`,
+      });
+    }
+  }
+  if (!pauseSrc.includes("pause-leave-activity") || !mainSrc.includes("leaveActivity:")) {
+    violations.push({
+      id: "actv6-pause-leave-activity",
+      invariant: "ACTV-6:CLEAN-EXIT-AND-PAUSE-REACHABILITY",
+      message: "Pause menu must expose pause-leave-activity wired to leaveActivity() in src/main.ts.",
+    });
   }
 
   const summary = {} as ActivitiesVerificationReport["summary"];
