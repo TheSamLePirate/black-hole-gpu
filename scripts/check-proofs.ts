@@ -1,0 +1,128 @@
+#!/usr/bin/env bun
+/**
+ * Unified Formal Proofs Runner (`bun run check:proofs`).
+ *
+ * Runs every grounded formal graph verifier & finite-state model-checker in parallel:
+ *   1. UI Graph (current) — INV-1..11, 100% codebase grounding
+ *   2. UI Graph (target)  — INV-1..11 + BFS model-checker (3,738 states, P1..P5)
+ *   3. Sim Graph          — SYS-1..12, 19 coupled machines + BFS model-checker (672 states, S-P1..S-P6)
+ *   4. Settings Graph     — (auto-enabled once scripts/settings-graph.ts exists)
+ *   5. Actions Graph      — (auto-enabled once scripts/actions-graph.ts exists)
+ *
+ * Flags:
+ *   --json   Print structured JSON report (consumed by the Dashboard "Proofs & Graphs" view)
+ */
+import { existsSync } from "node:fs";
+import { resolve } from "node:path";
+
+const ROOT = resolve(import.meta.dir, "..");
+const AS_JSON = process.argv.includes("--json");
+
+export interface ProofSpec {
+  id: string;
+  label: string;
+  script: string;
+  args: string[];
+  required: boolean;
+}
+
+export const PROOF_SPECS: ProofSpec[] = [
+  { id: "ui-graph", label: "UI Graph (current, INV-1..11)", script: "scripts/ui-graph.ts", args: ["--check"], required: true },
+  {
+    id: "ui-target",
+    label: "UI Graph Target (3,738 states, P1..P5)",
+    script: "scripts/ui-graph.ts",
+    args: ["--target", "--check"],
+    required: true,
+  },
+  {
+    id: "sim-graph",
+    label: "Sim Graph (19 machines, SYS-1..12, 672 states)",
+    script: "scripts/sim-graph.ts",
+    args: ["--check"],
+    required: true,
+  },
+  {
+    id: "settings-graph",
+    label: "Settings Graph (401 keys, SET-1..6)",
+    script: "scripts/settings-graph.ts",
+    args: ["--check"],
+    required: false,
+  },
+  {
+    id: "actions-graph",
+    label: "Actions & Controls Graph (ACT-1..5)",
+    script: "scripts/actions-graph.ts",
+    args: ["--check"],
+    required: false,
+  },
+];
+
+export interface ProofResult {
+  id: string;
+  label: string;
+  status: "pass" | "fail" | "pending";
+  ms: number;
+  exitCode: number;
+  output: string;
+}
+
+async function runOne(spec: ProofSpec): Promise<ProofResult> {
+  const full = resolve(ROOT, spec.script);
+  if (!existsSync(full)) {
+    if (spec.required) {
+      return { id: spec.id, label: spec.label, status: "fail", ms: 0, exitCode: 1, output: `Missing required verifier: ${spec.script}` };
+    }
+    return { id: spec.id, label: spec.label, status: "pending", ms: 0, exitCode: 0, output: "Not yet implemented" };
+  }
+  const t0 = performance.now();
+  const proc = Bun.spawn(["bun", full, ...spec.args], {
+    cwd: ROOT,
+    stdin: "ignore",
+    stdout: "pipe",
+    stderr: "pipe",
+    env: { ...process.env, FORCE_COLOR: "0", NO_COLOR: "1" },
+  });
+  const [out, err, code] = await Promise.all([new Response(proc.stdout).text(), new Response(proc.stderr).text(), proc.exited]);
+  const ms = Math.round(performance.now() - t0);
+  return {
+    id: spec.id,
+    label: spec.label,
+    status: code === 0 ? "pass" : "fail",
+    ms,
+    exitCode: code,
+    output: (out + (err ? `\n${err}` : "")).trim(),
+  };
+}
+
+export async function runAllProofs(): Promise<{ ok: boolean; totalMs: number; results: ProofResult[] }> {
+  const t0 = performance.now();
+  const results = await Promise.all(PROOF_SPECS.map(runOne));
+  const totalMs = Math.round(performance.now() - t0);
+  const ok = results.every((r) => r.status !== "fail");
+  return { ok, totalMs, results };
+}
+
+if (import.meta.main) {
+  const report = await runAllProofs();
+  if (AS_JSON) {
+    console.log(JSON.stringify(report, null, 2));
+  } else {
+    console.log(`Formal Proofs Suite (${report.totalMs} ms):`);
+    for (const r of report.results) {
+      const icon = r.status === "pass" ? "✓" : r.status === "pending" ? "○" : "✗";
+      const timing = r.status === "pending" ? "pending" : `${r.ms} ms`;
+      console.log(`  ${icon} ${r.label.padEnd(48)} [${timing}]`);
+      if (r.status === "fail") {
+        console.log(
+          r.output
+            .split("\n")
+            .map((l) => `      ${l}`)
+            .join("\n"),
+        );
+      }
+    }
+    console.log(report.ok ? "check:proofs PASSED (0 violations)." : "check:proofs FAILED.");
+  }
+  process.exit(report.ok ? 0 : 1);
+}
