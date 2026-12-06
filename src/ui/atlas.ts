@@ -62,16 +62,16 @@ export interface AtlasHost {
   gis?: AtlasGis;
 }
 
-/** What the Atlas draws and picks of the GIS viewer's project. */
+/** What the Atlas draws and picks of the GIS viewer's project (Earth, Moon and Mars — LM1). */
 export interface AtlasGis {
-  /** its image layers, bottom first */
-  layers(): readonly MapLayer[];
-  /** the deepest zoom its layers hold (0: none shown) */
-  deepZoom(): number;
-  /** its vector features drawn over the map */
-  draw(ctx: CanvasRenderingContext2D, to: ToScreen, W: number, H: number, worldPx: number): void;
-  /** the feature nearest a click, within `tolM` [m]: selected, its place for the card; null: none */
-  pick(lat: number, lon: number, tolM: number): AtlasPlace | null;
+  /** its image layers for `body`, bottom first */
+  layers(body?: MapBody): readonly MapLayer[];
+  /** the deepest zoom its layers hold on `body` (0: none shown) */
+  deepZoom(body?: MapBody): number;
+  /** its vector features drawn over the map for `body` */
+  draw(ctx: CanvasRenderingContext2D, to: ToScreen, W: number, H: number, worldPx: number, body?: MapBody): void;
+  /** the feature nearest a click on `body`, within `tolM` [m]: selected, its place for the card; null: none */
+  pick(lat: number, lon: number, tolM: number, body?: MapBody): AtlasPlace | null;
   /** told when the project changes (the map redrawn) */
   onChange(f: () => void): () => void;
 }
@@ -135,9 +135,9 @@ export class AtlasPage {
     this.map.overlay = (ctx, to, W, H) => this.drawOverlay(ctx, to, W, H);
     if (d.gis) {
       const g = d.gis;
-      this.map.extra = () => g.layers();
+      this.map.extra = () => g.layers(this.body);
       g.onChange(() => {
-        this.map.deepZoom = g.deepZoom();
+        this.map.deepZoom = g.deepZoom(this.body);
         if (this.close) this.map.request();
       });
     }
@@ -223,7 +223,7 @@ export class AtlasPage {
     const m = modal({ title: t("Atlas"), body: [root], cls: "at-frame", testid: "atlas", onClose: () => this.dispose() });
     this.close = m.close;
     this.setBody(body, false);
-    if (this.d.gis) this.map.deepZoom = this.d.gis.deepZoom();
+    if (this.d.gis) this.map.deepZoom = this.d.gis.deepZoom(this.body);
     if (o.box) this.frameBox(o.box);
     else if (o.place) this.select(o.place, true);
     else {
@@ -239,9 +239,9 @@ export class AtlasPage {
     this.close?.();
   }
 
-  /** The map flown to show a box of the Earth whole. */
-  frameBox(b: { w: number; s: number; e: number; n: number }) {
-    if (this.body !== "earth") this.setBody("earth");
+  /** The map flown to show a box of the current body whole. */
+  frameBox(b: { w: number; s: number; e: number; n: number }, body?: MapBody) {
+    if (body && this.body !== body) this.setBody(body);
     const ew = b.e >= b.w ? b.e - b.w : b.e + 360 - b.w;
     const merc = (lat: number) => {
       const la = (Math.max(-85, Math.min(85, lat)) * Math.PI) / 180;
@@ -275,6 +275,7 @@ export class AtlasPage {
       btn.setAttribute("aria-selected", String(k === b));
     }
     this.map.setBody(b);
+    if (this.d.gis) this.map.deepZoom = this.d.gis.deepZoom(b);
     this.attrib.textContent =
       b === "earth"
         ? "NASA GIBS Blue Marble · EOX Sentinel-2 cloudless 2021 (CC BY-NC-SA 4.0) · © IGN BD ORTHO, RGE ALTI, LiDAR HD (Licence Ouverte 2.0) · © OpenStreetMap — Photon, Nominatim"
@@ -436,9 +437,9 @@ export class AtlasPage {
   private pick(lat: number, lon: number) {
     const [px, py] = this.map.toScreen(lat, lon);
     // (a GIS feature under the click: selected in the viewer, its card here — 8 px of tolerance)
-    if (this.body === "earth" && this.d.gis) {
-      const mPerPx = (2 * Math.PI * 6378137 * Math.cos((lat * Math.PI) / 180)) / this.map.scale();
-      const hit = this.d.gis.pick(lat, lon, 8 * mPerPx);
+    if (this.d.gis) {
+      const mPerPx = (2 * Math.PI * RADIUS_M[this.body] * Math.cos((lat * Math.PI) / 180)) / this.map.scale();
+      const hit = this.d.gis.pick(lat, lon, 8 * mPerPx, this.body);
       if (hit) {
         this.select(hit);
         return;
@@ -562,7 +563,7 @@ export class AtlasPage {
     this.map.canvas.dataset.zones = String(zones.length);
     if (zones.length) drawZones(ctx, to, zones, zoom > 6);
     // the GIS viewer's features (over the ground and its layers, under the destinations)
-    if (this.body === "earth") this.d.gis?.draw(ctx, to, W, H, this.map.scale());
+    this.d.gis?.draw(ctx, to, W, H, this.map.scale(), this.body);
     // the terminator: the twilight's line (the night itself darkened by the map — its outline: nightPath)
     const sun = this.layers.night ? this.d.subsolar(this.body) : null;
     if (sun) {

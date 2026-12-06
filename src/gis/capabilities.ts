@@ -37,8 +37,8 @@ export interface WmtsLayer {
   box: LonLatBox | null;
   formats: string[];
   styles: { id: string; legend?: string; isDefault: boolean }[];
-  /** matrix sets usable as Web Mercator: their id, and their matrices' ids by level */
-  sets: { id: string; matrices: { id: string; z: number }[] }[];
+  /** matrix sets usable as Web Mercator or 2:1 equirectangular: their id, grid, and matrices' ids by level */
+  sets: { id: string; grid: "merc" | "eq"; matrices: { id: string; z: number }[] }[];
   /** the RESTful template, when given */
   template?: string;
   /** its dimensions' defaults (`Time` → `current`: swisstopo's template holds `{Time}`) */
@@ -182,30 +182,43 @@ export const wmsDrawable = (l: CapLayer) => !!l.name && pickCrs(l.crs) !== null;
 
 /** a matrix set on Web Mercator: by its CRS (EPSG::3857 in any URN form) or its well-known scale set */
 const WEB_MERC_SETS = /3857|900913|GoogleMapsCompatible|WebMercatorQuad/i;
+/** (LM1) a 2:1 equirectangular geographic matrix set (NASA Moon/Mars Trek default028mm, EPSG:4326/104903/104905, WorldCRS84Quad) */
+const EQ_SETS = /4326|CRS84|OGC:2:84|104903|104905|104900|default028mm|WorldCRS84Quad/i;
 
-/** A WMTS GetCapabilities document read: the layers drawable on Web Mercator matrix sets. */
+/** A WMTS GetCapabilities document read: the layers drawable on Web Mercator or 2:1 equirectangular matrix sets. */
 export function parseWmtsCaps(xml: string): WmtsCaps {
   const root = parseXml(xml);
   const ex = serviceException(root);
   if (ex) throw new ServiceError(ex);
   if (root.local !== "Capabilities") throw new ServiceError(`not a WMTS capabilities document (<${root.name}>)`);
   const contents = child(root, "Contents");
-  // the matrix sets: which are Web Mercator, their matrices by level (from their scale: level 0 = 559 082 264 at 0.28 mm)
-  const sets = new Map<string, { id: string; z: number }[]>();
+  // the matrix sets: Web Mercator (from scale: level 0 = 559 082 264 at 0.28 mm) or 2:1 equirectangular (from MatrixHeight = 2^z)
+  const sets = new Map<string, { grid: "merc" | "eq"; matrices: { id: string; z: number }[] }>();
   for (const s of kids(contents, "TileMatrixSet")) {
     const id = text(child(s, "Identifier"));
     const crs = text(child(s, "SupportedCRS"));
     const wk = text(child(s, "WellKnownScaleSet"));
-    if (!WEB_MERC_SETS.test(`${crs} ${wk}`)) continue;
+    const isMerc = WEB_MERC_SETS.test(`${crs} ${wk}`);
+    const isEq = !isMerc && EQ_SETS.test(`${id} ${crs} ${wk}`);
+    if (!isMerc && !isEq) continue;
     const ms: { id: string; z: number }[] = [];
     for (const m of kids(s, "TileMatrix")) {
-      const sd = Number(text(child(m, "ScaleDenominator")));
       const mid = text(child(m, "Identifier"));
-      if (!(sd > 0)) continue;
-      const z = Math.round(Math.log2(559082264.0287178 / sd));
-      ms.push({ id: mid, z });
+      if (isMerc) {
+        const sd = Number(text(child(m, "ScaleDenominator")));
+        if (!(sd > 0)) continue;
+        const z = Math.round(Math.log2(559082264.0287178 / sd));
+        ms.push({ id: mid, z });
+      } else {
+        const mw = Math.round(Number(text(child(m, "MatrixWidth"))));
+        const mh = Math.round(Number(text(child(m, "MatrixHeight"))));
+        if (!(mh >= 1) || Math.abs(mw - 2 * mh) > 1) continue;
+        const z = Math.round(Math.log2(mh));
+        if (Math.abs(2 ** z - mh) > 0) continue;
+        ms.push({ id: mid, z });
+      }
     }
-    if (ms.length) sets.set(id, ms);
+    if (ms.length) sets.set(id, { grid: isMerc ? "merc" : "eq", matrices: ms });
   }
   const layers: WmtsLayer[] = [];
   for (const l of kids(contents, "Layer")) {
@@ -223,8 +236,12 @@ export function parseWmtsCaps(xml: string): WmtsCaps {
     const linked = kids(l, "TileMatrixSetLink")
       .map((k) => text(child(k, "TileMatrixSet")))
       .filter((id) => sets.has(id))
-      .map((id) => ({ id, matrices: sets.get(id)! }));
+      .map((id) => ({ id, ...sets.get(id)! }))
+      .sort((a, b) => (a.grid === b.grid ? 0 : a.grid === "merc" ? -1 : 1));
     const tpl = kids(l, "ResourceURL").find((r) => (attr(r, "resourceType") ?? "tile") === "tile");
+    const rawTpl = tpl ? attr(tpl, "template") : undefined;
+    // (NASA Trek capabilities sometimes emit `1.0.0//{Style}/...`; normalise non-scheme double slashes)
+    const template = rawTpl ? rawTpl.replace(/([^:])\/\/+/g, "$1/") : undefined;
     // (each dimension's default, else its first value — a template's `{Time}` filled with it; e2e gis-catalogue, 6 Dec)
     const dims: Record<string, string> = {};
     for (const d of kids(l, "Dimension")) {
@@ -244,7 +261,7 @@ export function parseWmtsCaps(xml: string): WmtsCaps {
         isDefault: attr(s, "isDefault") === "true",
       })),
       sets: linked,
-      template: tpl ? attr(tpl, "template") : undefined,
+      template,
       dims,
     });
   }

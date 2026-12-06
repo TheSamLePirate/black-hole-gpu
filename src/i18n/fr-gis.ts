@@ -131,6 +131,8 @@ export default {
   Layers: "Couches",
   Catalogue: "Catalogue",
   Objects: "Objets",
+  Body: "Astre",
+  Science: "Science",
   "Only the layers shown": "Seulement les couches affichées",
   shown: "affichées",
   "Find in the catalogue…": "Chercher dans le catalogue…",

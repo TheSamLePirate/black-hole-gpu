@@ -1833,7 +1833,14 @@ export function gameTools(h: GameHost): Tool[] {
             "export",
             "flight",
             "layer_flight",
+            "body",
+            "example",
           ],
+        },
+        body: {
+          type: "string",
+          enum: ["earth", "moon", "mars"],
+          description: "planetary body for body/catalogue/example (earth, moon, mars)",
         },
         sketch_kind: { type: "string", enum: ["point", "line", "area"] },
         index: { type: "number", minimum: 0, maximum: 10000 },
@@ -2027,11 +2034,30 @@ export function gameTools(h: GameHost): Tool[] {
             const r = G.animate(String(id), { ...p, restart: a.restart === true, reset: a.reset === true });
             return typeof r === "string" ? { ok: false, error: r } : { ok: true, animation: r };
           }
+          case "body": {
+            const b = a.body === "earth" || a.body === "moon" || a.body === "mars" ? a.body : undefined;
+            return { ok: true, body: G.body(b) };
+          }
+          case "example": {
+            const b = a.body === "earth" || a.body === "moon" || a.body === "mars" ? a.body : undefined;
+            if (!id) return { ok: true, examples: G.examples(b) };
+            const sid = await G.example(id);
+            return sid ? { ok: true, source_id: sid } : { ok: false, error: `unknown example « ${id} »` };
+          }
           case "catalogue": {
+            const b = a.body === "earth" || a.body === "moon" || a.body === "mars" ? a.body : undefined;
             if (!id)
               return {
                 ok: true,
-                catalogue: G.catalogue().map((e) => ({ id: e.id, theme: e.theme, title: e.title, why: e.why, added: !!e.sourceId })),
+                body: b ?? G.body(),
+                catalogue: G.catalogue(b).map((e) => ({
+                  id: e.id,
+                  body: e.body,
+                  theme: e.theme,
+                  title: e.title,
+                  why: e.why,
+                  added: !!e.sourceId,
+                })),
               };
             const r = await G.fromCatalogue(id);
             return { ok: !r.why, error: r.why, source_id: r.sourceId };

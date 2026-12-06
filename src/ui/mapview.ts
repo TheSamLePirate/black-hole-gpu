@@ -23,13 +23,17 @@ const GIBS_MAX_Z = 8;
 /** Where a place falls on the screen: its point [CSS px] (the nearest copy of the wrapped world). */
 export type ToScreen = (lat: number, lon: number) => [number, number];
 
-/** An image layer drawn over the Earth's ground (MapView.extra). */
+import { eqTilesForMerc } from "../gis/tiles";
+
+/** An image layer drawn over a body's ground (MapView.extra). */
 export interface MapLayer {
   /** its tiles' cache key (changes when its request does: style, time, source revision) */
   key: string;
   request(z: number, x: number, y: number): { url: string; warp: "merc" | "geo" };
   maxZ: number;
   opacity: number;
+  /** (LM1) 2:1 equirectangular WMTS grid (NASA Moon/Mars Trek default028mm) */
+  eq?: boolean;
 }
 
 export class MapView {
@@ -304,12 +308,11 @@ export class MapView {
       }
       ctx.restore();
     }
-    if (this.body === "earth")
-      for (const L of this.extra()) {
-        ctx.globalAlpha = L.opacity;
-        this.drawLayer(ctx, W, H, s, L);
-        ctx.globalAlpha = 1;
-      }
+    for (const L of this.extra()) {
+      ctx.globalAlpha = L.opacity;
+      this.drawLayer(ctx, W, H, s, L);
+      ctx.globalAlpha = 1;
+    }
     this.overlay(ctx, this.toScreen, W, H);
   }
 
@@ -319,6 +322,66 @@ export class MapView {
     const size = s / n;
     const D = Math.PI / 180;
     const mercY = (lat: number) => (1 - Math.log(Math.tan(lat * D) + 1 / Math.cos(lat * D)) / Math.PI) / 2;
+    if (L.eq) {
+      const maxEqZ = Math.max(0, L.maxZ - 1);
+      const latOfM = (yy: number) => (Math.atan(Math.sinh(Math.PI * (1 - (2 * yy) / n))) * 180) / Math.PI;
+      for (const t of tiles) {
+        const px = W / 2 + (t.tx / n - this.cx) * s;
+        const wM = -180 + (t.x / n) * 360,
+          eM = -180 + ((t.x + 1) / n) * 360;
+        const nM = latOfM(t.y),
+          sM = latOfM(t.y + 1);
+        for (const eq of eqTilesForMerc(z, t.x, t.y, maxEqZ)) {
+          let img: HTMLImageElement | null = null;
+          let pEz = eq.ez,
+            pCol = eq.col,
+            pRow = eq.row;
+          for (let up = 0; up <= Math.min(6, eq.ez); up++) {
+            const ez = eq.ez - up,
+              col = eq.col >> up,
+              row = eq.row >> up;
+            const req = L.request(ez, col, row);
+            const got =
+              up === 0
+                ? this.image(`ge${L.key}/${ez}/${col}/${row}`, req.url, () => this.request())
+                : this.tiles.get(`ge${L.key}/${ez}/${col}/${row}`);
+            if (got && got !== "error" && got.complete && got.naturalWidth) {
+              img = got;
+              pEz = ez;
+              pCol = col;
+              pRow = row;
+              break;
+            }
+          }
+          if (!img) continue;
+          const deg = 180 / 2 ** pEz;
+          const pw = -180 + pCol * deg,
+            pe = pw + deg;
+          const pn = 90 - pRow * deg,
+            ps = pn - deg;
+          const loW = Math.max(wM, eq.w),
+            loE = Math.min(eM, eq.e);
+          const laN = Math.min(nM, eq.n),
+            laS = Math.max(sM, eq.s);
+          if (loE <= loW || laN <= laS) continue;
+          const sx = ((loW - pw) / (pe - pw)) * img.naturalWidth;
+          const sw = Math.max(0.01, ((loE - loW) / (pe - pw)) * img.naturalWidth);
+          const dx = px + ((loW - wM) / (eM - wM)) * size;
+          const dw = ((loE - loW) / (eM - wM)) * size + 0.5;
+          const strips = 12;
+          for (let i = 0; i < strips; i++) {
+            const a = laN - ((laN - laS) * i) / strips;
+            const b = laN - ((laN - laS) * (i + 1)) / strips;
+            const sy = ((pn - a) / (pn - ps)) * img.naturalHeight;
+            const sh = Math.max(0.01, ((a - b) / (pn - ps)) * img.naturalHeight);
+            const dy0 = H / 2 + (mercY(a) - this.cy) * s;
+            const dy1 = H / 2 + (mercY(b) - this.cy) * s;
+            ctx.drawImage(img, sx, sy, sw, sh, dx, dy0, dw, dy1 - dy0 + 0.5);
+          }
+        }
+      }
+      return;
+    }
     for (const t of tiles) {
       const px = W / 2 + (t.tx / n - this.cx) * s,
         py = H / 2 + (t.y / n - this.cy) * s;

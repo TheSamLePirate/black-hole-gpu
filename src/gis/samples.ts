@@ -1,10 +1,15 @@
-// The GIS viewer's examples (docs/PLAN-GIS-VIEWER-AAA.md G4-3D, fourth lot): 3D objects shipped with the game, set at their real
-// place (scripts/build-gis-samples.ts — their sources, places and poses), each added as a file would be (kept in the project,
-// offline) and looked at from a chosen point of view.
+// The GIS viewer's examples (docs/PLAN-GIS-VIEWER-AAA.md G4-3D; docs/PLAN-GIS-LUNE-MARS-AAA.md LM5): 3D objects shipped with
+// the game, set at their real place (Earth, Moon, Mars), each added as a file would be (kept in the project, offline) and
+// looked at from a chosen point of view.
+import apolloLmUrl from "../../assets/gis-samples/apollo11-lm.kmz";
+import marsRoverUrl from "../../assets/gis-samples/perseverance-ingenuity.kmz";
 import eiffelUrl from "../../assets/gis-samples/tour-eiffel.kmz";
+import type { GisBody } from "./body";
 
 export interface GisSample {
   id: string;
+  /** (LM5) which body this sample sits on (absent: `"earth"`) */
+  body?: GisBody;
   /** its title (English: the panel translates it) */
   title: string;
   /** its file's name in the project */
@@ -18,12 +23,33 @@ export interface GisSample {
 export const GIS_SAMPLES: readonly GisSample[] = [
   {
     id: "tour-eiffel",
+    body: "earth",
     title: "Eiffel Tower (3D model, Paris)",
     file: "tour-eiffel.kmz",
     url: eiffelUrl,
     // (from the Trocadéro's terrace, 1.1 km north-west, at 60 m — the tower whole, its second floor at the centre)
     view: { from: { lat: 48.8636, lon: 2.2868, agl: 60 }, aim: { lat: 48.858256, lon: 2.2945, agl: 115 } },
     credit: "« Eiffel Tower model 3D with best quality », shatlykxfree (Sketchfab), CC BY 4.0",
+  },
+  {
+    id: "apollo11-lm",
+    body: "moon",
+    title: "Apollo 11 LM Eagle (Moon, Tranquility Base)",
+    file: "apollo11-lm.kmz",
+    url: apolloLmUrl,
+    // (22 m south-west of Tranquility Base, 8 m over the regolith, looking at the ascent stage at 3.5 m)
+    view: { from: { lat: 0.67365, lon: 23.4726, agl: 8 }, aim: { lat: 0.67416, lon: 23.47314, agl: 3.5 } },
+    credit: "NASA 3D Resources — Apollo Lunar Module (Public Domain)",
+  },
+  {
+    id: "perseverance-ingenuity",
+    body: "mars",
+    title: "Perseverance & Ingenuity (Mars, Jezero Crater)",
+    file: "perseverance-ingenuity.kmz",
+    url: marsRoverUrl,
+    // (16 m south-west of Octavia E. Butler Landing, 5 m over Jezero, framing Perseverance and Ingenuity together)
+    view: { from: { lat: 18.4445, lon: 77.45065, agl: 5 }, aim: { lat: 18.4447, lon: 77.45085, agl: 1.2 } },
+    credit: "NASA 3D Resources — Mars 2020 Perseverance Rover & Ingenuity Helicopter (Public Domain)",
   },
 ];
 

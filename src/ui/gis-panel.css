@@ -700,3 +700,9 @@
 /* V1 — a layer's ✈: drawn in flight (lit) or not (dim) */
 .gis [data-testid="gis-flight-btn"].on { color: #8fd3ff; }
 .gis [data-testid="gis-flight-btn"].off { opacity: 0.4; text-decoration: line-through; }
+
+.gis-bodies {
+  display: inline-flex;
+  gap: 3px;
+  margin-right: auto;
+}

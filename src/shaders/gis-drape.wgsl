@@ -25,7 +25,7 @@ struct U {
   g1: vec4f,
   /** x the levels, y 1 for a linear (HDR) output, z the far fade's start [m], w its end [m] */
   misc: vec4f,
-  /** xy the raster's sub-pixel jitter this frame in NDC (its rays': 0 unjittered) */
+  /** xy the raster's sub-pixel jitter this frame in NDC (its rays': 0 unjittered), z the body's equatorial radius [m] (LM2), w polar sign (+1 N, -1 S, 0 Mercator — LM6) */
   jit: vec4f,
   /** each level: the camera's texture coordinates, the scale of Δλ / −Δψ, the targets whose picture is in (bits: 1 the ground's,
    *  2 the roofs', 4 the decks') */
@@ -147,8 +147,32 @@ fn toLinear(c: vec3f) -> vec3f {
   let f = i.pos.xy / u.proj.zw;
   // the scene's depth [m] and the ground's (the visibility's r) under this pixel
   let q = min(vec2u(f * u.img.xy), vec2u(u.img.xy) - 1u);
-  let scene = depth[q.y * u32(u.img.x) + q.x] * u.g1.w;
+  let imgW = u32(u.img.x);
+  let imgH = u32(u.img.y);
+  var scene = depth[q.y * imgW + q.x] * u.g1.w;
   let hasVis = u.img.z > 0.0;
+  // (LM2) on a traced world without a raster visibility texture, interleaved shading can leave untraced/sky
+  // gaps in sceneDepth on the first frames; fill from valid 3x3 neighbours only when >= 2 agree (no sky leak)
+  if (!hasVis && (scene <= 0.0 || scene > 1e8)) {
+    var sum = 0.0;
+    var cnt = 0u;
+    let qi = vec2i(q);
+    let hi = vec2i(i32(imgW) - 1, i32(imgH) - 1);
+    for (var dy = -1; dy <= 1; dy++) {
+      for (var dx = -1; dx <= 1; dx++) {
+        if (dx == 0 && dy == 0) { continue; }
+        let n = clamp(qi + vec2i(dx, dy), vec2i(0), hi);
+        let nd = depth[u32(n.y) * imgW + u32(n.x)] * u.g1.w;
+        if (nd > 0.0 && nd < 1e8) {
+          sum += nd;
+          cnt += 1u;
+        }
+      }
+    }
+    if (cnt >= 2u) {
+      scene = sum / f32(cnt);
+    }
+  }
   // the ray, its ground point's offset from the camera (Earth-fixed axes)
   let dir = rayAt(f);
   var ground = 0.0;
@@ -176,9 +200,10 @@ fn toLinear(c: vec3f) -> vec3f {
       deckTraced = true;
     }
   }
-  // (a nearer surface in front of the ground: a building, a tree, a vehicle — the layer not drawn on it; a bridge's box: its
-  // deck traced there, the decks' layers on it at the scene's distance)
-  let nearer = hasVis && scene > 0.0 && scene < ground - max(0.5, 0.003 * ground);
+  // (a nearer surface in front of the ground: a building, a tree, a vehicle — Earth only: on Moon/Mars
+  // bodyRaster runs at rasterRate=4 so sceneDepth takes the 2x2 block min and falsely self-occludes slopes)
+  let earth = u.jit.z > 6e6;
+  let nearer = hasVis && earth && scene > 0.0 && scene < ground - max(0.5, 0.003 * ground);
   if (deckTraced && nearer) {
     aim = 2;
   }
@@ -209,13 +234,24 @@ fn toLinear(c: vec3f) -> vec3f {
   // to four times the footprint worked out from the distance and the incidence — across a silhouette (a ridge before a far
   // valley) the derivatives jump by the distance between them and asked for a coarse level, its colour spread round the
   // line: the e2e's leaks along the ridges of Chamonix
-  let uv0 = vec2f(u.lv[0].x + dLon * u.lv[0].z, u.lv[0].y - dPsi * u.lv[0].z);
+  // (LM6) polar azimuthal equidistant above ±80° (Moon South Pole / Artemis III, Mars polar caps): no Mercator singularity
+  let polar = u.jit.w;
+  let rPol = max(0.0, 1.5707963268 - polar * (phiC + dLat));
+  let cd = cos(dLon);
+  let sd = sin(dLon);
+  let polP = vec2f(rPol * (sl * cd + cl * sd), -polar * rPol * (cl * cd - sl * sd));
+  let uv0 = select(
+    vec2f(u.lv[0].x + dLon * u.lv[0].z, u.lv[0].y - dPsi * u.lv[0].z),
+    vec2f(u.lv[0].x + polP.x * u.lv[0].z, u.lv[0].y + polP.y * u.lv[0].z),
+    polar != 0.0,
+  );
   let derived = max(length(dpdx(uv0)), length(dpdy(uv0))) * 1024.0;
   let wdir = u.r0.xyz * dir.x + u.r1.xyz * dir.y + u.r2.xyz * dir.z;
   let incidence = max(abs(dot(wdir, up)), 0.05);
   let footprint = max(dist, 0.0) * 2.0 * u.proj.y / max(u.proj.w, 1.0) / incidence;
-  // (a level 0 texel [m]: the Mercator scale's a·cos φ over its texels a radian)
-  let texel0 = 6378137.0 * max(cos(phiC + dLat), 1e-3) / max(1024.0 * u.lv[0].z, 1e-6);
+  // (a level 0 texel [m]: the body's radius · cos φ over its texels a radian; 1.0 in polar azimuthal equidistant)
+  let scaleCos = select(max(cos(phiC + dLat), 1e-3), 1.0, polar != 0.0);
+  let texel0 = max(u.jit.z, 1.0) * scaleCos / max(1024.0 * u.lv[0].z, 1e-6);
   let texels = min(derived, 4.0 * footprint / texel0);
   let levels = i32(u.misc.x);
   let want = clamp(i32(ceil(log2(max(texels, 1e-6)) - 0.25)), 0, max(levels - 1, 0));
@@ -230,7 +266,11 @@ fn toLinear(c: vec3f) -> vec3f {
     if ((u32(L.w) & bit) == 0u) {
       continue;
     }
-    let uv = vec2f(L.x + dLon * L.z, L.y - dPsi * L.z);
+    let uv = select(
+      vec2f(L.x + dLon * L.z, L.y - dPsi * L.z),
+      vec2f(L.x + polP.x * L.z, L.y + polP.y * L.z),
+      polar != 0.0,
+    );
     if (all(uv > vec2f(0.004)) && all(uv < vec2f(0.996))) {
       col = sampleTarget(aim, uv, k);
       found = true;

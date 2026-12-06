@@ -1,23 +1,25 @@
-// The GIS's measures on the WGS84 ellipsoid (docs/PLAN-GIS-VIEWER-AAA.md §10, E3): a distance along the geodesic (Vincenty's
-// inverse, to a tenth of a millimetre; its rare non-convergence for nearly antipodal points falls back to the authalic sphere's
-// great circle) and an area on the ellipsoid (the polygon's vertices to the authalic sphere — the sphere of the same area —, its
-// spherical area there: exact for the sphere's great-circle edges, within a few parts in a million of the ellipsoid's geodesic
-// polygon for the polygons one draws on a few kilometres). Ground heights do not enter: a measure on the ellipsoid, as a map's.
+// The GIS's measures on the active body's figure (docs/PLAN-GIS-VIEWER-AAA.md §10 E3; docs/PLAN-GIS-LUNE-MARS-AAA.md LM0):
+// a distance along the geodesic (Vincenty's inverse on an ellipsoid; exact great-circle haversine on a sphere like the Moon or
+// Mars) and an area on the figure (the polygon's vertices to the authalic sphere — the sphere of the same area —, its spherical
+// area there). Ground heights do not enter: a measure on the figure, as a map's.
 
-import { WGS84_A, WGS84_F } from "../system/ellipsoid";
+import { authalicRadius, bodyFigure, type BodyFigure, type GisBody } from "./body";
 
 const D = Math.PI / 180;
-const B = WGS84_A * (1 - WGS84_F);
-const E2 = WGS84_F * (2 - WGS84_F);
-const E = Math.sqrt(E2);
-/** the authalic sphere's radius [m]: its area the ellipsoid's */
-export const R_AUTHALIC = WGS84_A * Math.sqrt((1 + ((1 - E2) / (2 * E)) * Math.log((1 + E) / (1 - E))) / 2);
+/** the Earth's authalic sphere radius [m] (kept exported for existing tests) */
+export const R_AUTHALIC = authalicRadius(bodyFigure("earth"));
 
-/** the geodesic distance [m] between two places [°] on the WGS84 ellipsoid (Vincenty's inverse) */
-export function geodesicDistance(lat1: number, lon1: number, lat2: number, lon2: number): number {
+/** the geodesic distance [m] between two places [°] on the body's figure (WGS84 by default) */
+export function geodesicDistance(lat1: number, lon1: number, lat2: number, lon2: number, body: GisBody = "earth"): number {
+  const fig = bodyFigure(body);
   const L = (lon2 - lon1) * D;
-  const U1 = Math.atan((1 - WGS84_F) * Math.tan(lat1 * D)),
-    U2 = Math.atan((1 - WGS84_F) * Math.tan(lat2 * D));
+  if (fig.f === 0) {
+    const h = Math.sin(((lat2 - lat1) * D) / 2) ** 2 + Math.cos(lat1 * D) * Math.cos(lat2 * D) * Math.sin(L / 2) ** 2;
+    return 2 * fig.a * Math.asin(Math.min(1, Math.sqrt(h)));
+  }
+  const B = fig.a * (1 - fig.f);
+  const U1 = Math.atan((1 - fig.f) * Math.tan(lat1 * D)),
+    U2 = Math.atan((1 - fig.f) * Math.tan(lat2 * D));
   const sU1 = Math.sin(U1),
     cU1 = Math.cos(U1),
     sU2 = Math.sin(U2),
@@ -33,11 +35,11 @@ export function geodesicDistance(lat1: number, lon1: number, lat2: number, lon2:
     const sA = (cU1 * cU2 * sl) / sS;
     const c2A = 1 - sA * sA;
     const c2Sm = c2A !== 0 ? cS - (2 * sU1 * sU2) / c2A : 0;
-    const C = (WGS84_F / 16) * c2A * (4 + WGS84_F * (4 - 3 * c2A));
+    const C = (fig.f / 16) * c2A * (4 + fig.f * (4 - 3 * c2A));
     const prev = lam;
-    lam = L + (1 - C) * WGS84_F * sA * (sig + C * sS * (c2Sm + C * cS * (-1 + 2 * c2Sm * c2Sm)));
+    lam = L + (1 - C) * fig.f * sA * (sig + C * sS * (c2Sm + C * cS * (-1 + 2 * c2Sm * c2Sm)));
     if (Math.abs(lam - prev) < 1e-12) {
-      const u2 = (c2A * (WGS84_A * WGS84_A - B * B)) / (B * B);
+      const u2 = (c2A * (fig.a * fig.a - B * B)) / (B * B);
       const A = 1 + (u2 / 16384) * (4096 + u2 * (-768 + u2 * (320 - 175 * u2)));
       const Bc = (u2 / 1024) * (256 + u2 * (-128 + u2 * (74 - 47 * u2)));
       const dS =
@@ -47,21 +49,26 @@ export function geodesicDistance(lat1: number, lon1: number, lat2: number, lon2:
   }
   // (nearly antipodal: the authalic sphere's great circle)
   const h = Math.sin(((lat2 - lat1) * D) / 2) ** 2 + Math.cos(lat1 * D) * Math.cos(lat2 * D) * Math.sin(L / 2) ** 2;
-  return 2 * R_AUTHALIC * Math.asin(Math.min(1, Math.sqrt(h)));
+  return 2 * authalicRadius(fig) * Math.asin(Math.min(1, Math.sqrt(h)));
 }
 
 /** a geodetic latitude [rad] to the authalic sphere's */
-function authalic(phi: number): number {
+function authalic(phi: number, fig: BodyFigure): number {
+  if (fig.f === 0) return phi;
+  const e2 = fig.f * (2 - fig.f);
+  const e = Math.sqrt(e2);
   const s = Math.sin(phi);
-  const q = (1 - E2) * (s / (1 - E2 * s * s) - (1 / (2 * E)) * Math.log((1 - E * s) / (1 + E * s)));
-  const qp = (1 - E2) * (1 / (1 - E2) - (1 / (2 * E)) * Math.log((1 - E) / (1 + E)));
+  const q = (1 - e2) * (s / (1 - e2 * s * s) - (1 / (2 * e)) * Math.log((1 - e * s) / (1 + e * s)));
+  const qp = (1 - e2) * (1 / (1 - e2) - (1 / (2 * e)) * Math.log((1 - e) / (1 + e)));
   return Math.asin(Math.max(-1, Math.min(1, q / qp)));
 }
 
-/** a polygon's area [m²] on the WGS84 ellipsoid (its ring of [lon, lat] [°], closed or not; either way round) */
-export function ellipsoidArea(ring: readonly (readonly number[])[]): number {
+/** a polygon's area [m²] on the body's figure (its ring of [lon, lat] [°], closed or not; either way round) */
+export function ellipsoidArea(ring: readonly (readonly number[])[], body: GisBody = "earth"): number {
   const n = ring.length - (ring.length > 1 && ring[0]![0] === ring.at(-1)![0] && ring[0]![1] === ring.at(-1)![1] ? 1 : 0);
   if (n < 3) return 0;
+  const fig = bodyFigure(body);
+  const R = authalicRadius(fig);
   // (the spherical polygon's area by its edges: Σ (λ₂ − λ₁)(2 + sin β₁ + sin β₂) / 2, β the authalic latitudes)
   let s = 0;
   for (let i = 0; i < n; i++) {
@@ -70,14 +77,14 @@ export function ellipsoidArea(ring: readonly (readonly number[])[]): number {
     let dl = (q[0]! - p[0]!) * D;
     if (dl > Math.PI) dl -= 2 * Math.PI;
     if (dl < -Math.PI) dl += 2 * Math.PI;
-    s += dl * (2 + Math.sin(authalic(p[1]! * D)) + Math.sin(authalic(q[1]! * D)));
+    s += dl * (2 + Math.sin(authalic(p[1]! * D, fig)) + Math.sin(authalic(q[1]! * D, fig)));
   }
-  return Math.abs((s / 2) * R_AUTHALIC * R_AUTHALIC);
+  return Math.abs((s / 2) * R * R);
 }
 
-/** a path's length [m] on the ellipsoid (its points [lon, lat] [°]) */
-export function pathLength(pts: readonly (readonly number[])[]): number {
+/** a path's length [m] on the body's figure (its points [lon, lat] [°]) */
+export function pathLength(pts: readonly (readonly number[])[], body: GisBody = "earth"): number {
   let s = 0;
-  for (let i = 1; i < pts.length; i++) s += geodesicDistance(pts[i - 1]![1]!, pts[i - 1]![0]!, pts[i]![1]!, pts[i]![0]!);
+  for (let i = 1; i < pts.length; i++) s += geodesicDistance(pts[i - 1]![1]!, pts[i - 1]![0]!, pts[i]![1]!, pts[i]![0]!, body);
   return s;
 }

@@ -7,7 +7,8 @@
 // (its bytes by the source's access, or from its KMZ), its pictures' mean colours with it; a failure is noted on its source.
 
 import type { Vec3 } from "../math/vec3";
-import { geodeticToCart, WGS84_A, WGS84_F } from "../system/ellipsoid";
+import { geodeticToCart } from "../system/ellipsoid";
+import { bodyFigure, type GisBody } from "./body";
 import type { GisMesh, ModelPose } from "./mesh";
 import { extrudedVerts, FOOT_SKIRT_M, footOnGround, type ShipVertsCore } from "./model-mesh";
 import { inlineGltfBuffers } from "./gltf";
@@ -31,14 +32,16 @@ export interface ModelMeshes {
 
 /** what they ask of the world (the same ground and geoid as the marks') */
 export interface ModelGround {
-  ground(lat: number, lon: number): number;
-  geoid(lat: number, lon: number): number | null;
+  ground(lat: number, lon: number, body?: GisBody): number;
+  geoid(lat: number, lon: number, body?: GisBody): number | null;
 }
 
-/** the view as the objects need it: our place [m, Earth-fixed], an Earth vector → the camera's axes */
+/** the view as the objects need it: our place [m, body-fixed], a body-fixed vector → the camera's axes */
 export interface ModelView {
   p0: Vec3;
   toCam(v: Vec3): Vec3;
+  /** (LM0) which body's figure the view is on (default: `"earth"`) */
+  body?: GisBody;
   /** the world's ground's revision (renderer.groundStamp: finer relief arrived) and now [ms] — the extrusions set on it again */
   ground?: unknown;
   now?: number;
@@ -326,9 +329,10 @@ export class GisModels {
         const onGround = f.alt !== "absolute" && f.alt !== "ellipsoid";
         const standing = onGround && (f.alt !== "relativeToGround" || Math.abs(z) < 0.5);
         if (onGround) h = a.h;
+        const fig = bodyFigure(this.g.bodyOf(f.layerId));
         const k = Math.cos(a.lat * D);
         const ground = standing
-          ? (e: number, n: number) => this.G.ground(a.lat + n / WGS84_A / D, a.lon + e / (WGS84_A * k) / D) - a.h
+          ? (e: number, n: number) => this.G.ground(a.lat + n / fig.a / D, a.lon + e / (fig.a * k) / D, fig.id) - a.h
           : undefined;
         r = Math.hypot(...mesh.max.map((v, i) => v - mesh.min[i]!)) * Math.max(...model.pose.scale);
         // (its vertices made once — off the thread: model-work.ts —, its foot put on this ground each time — footOnGround —; the pass
@@ -343,7 +347,7 @@ export class GisModels {
         const o = core.outline ?? new Float32Array();
         const hull: [number, number][] = [];
         for (let i = 0; i + 1 < o.length; i += 2) hull.push([o[i]!, o[i + 1]!]);
-        rings = [hull.map(([e, n]) => [a.lon + e / (WGS84_A * k) / D, a.lat + n / WGS84_A / D] as [number, number])];
+        rings = [hull.map(([e, n]) => [a.lon + e / (fig.a * k) / D, a.lat + n / fig.a / D] as [number, number])];
         // (G4-3D, animations: its nodes and clips — the groups' rest inverses, the axes to the instance's —, its parts' reach over its
         // clips as its bounds)
         if (mesh.anim) {
@@ -396,22 +400,21 @@ export class GisModels {
     const g = f.geom!;
     const polys =
       g.type === "Polygon" ? [g.c] : g.type === "Multi" ? g.g.filter((q) => q.type === "Polygon").map((q) => q.c as number[][][]) : [];
+    const fig = bodyFigure(this.g.bodyOf(f.layerId));
     const a = this.anchor(f)!;
     const k = Math.cos(a.lat * D);
     const parts: { verts: Float32Array; idx: Uint32Array }[] = [];
     let r = 1;
     for (const rings of polys) {
-      const en = rings.map((ring) =>
-        ring.map((p) => [(p[0]! - a.lon) * D * WGS84_A * k, (p[1]! - a.lat) * D * WGS84_A] as [number, number]),
-      );
+      const en = rings.map((ring) => ring.map((p) => [(p[0]! - a.lon) * D * fig.a * k, (p[1]! - a.lat) * D * fig.a] as [number, number]));
       const heightOf = (p: number[]) => {
         const z = p[2] ?? 0;
-        if (f.alt === "relativeToGround") return this.G.ground(p[1]!, p[0]!) + z - a.h;
-        if (f.alt === "absolute") return z + (this.G.geoid(p[1]!, p[0]!) ?? 0) - a.h;
+        if (f.alt === "relativeToGround") return this.G.ground(p[1]!, p[0]!, fig.id) + z - a.h;
+        if (f.alt === "absolute") return z + (this.G.geoid(p[1]!, p[0]!, fig.id) ?? 0) - a.h;
         return z - a.h;
       };
       const top = rings.map((ring) => ring.map(heightOf));
-      const ground = (ri: number, j: number) => this.G.ground(rings[ri]![j]![1]!, rings[ri]![j]![0]!) - a.h;
+      const ground = (ri: number, j: number) => this.G.ground(rings[ri]![j]![1]!, rings[ri]![j]![0]!, fig.id) - a.h;
       const colour = parseRgba(f.style.fill) ?? [0.8, 0.8, 0.8];
       parts.push(extrudedVerts(en, top, ground, colour, FOOT_SKIRT_M));
       for (const ring of en) for (const p of ring) r = Math.max(r, Math.hypot(p[0], p[1]));
@@ -475,12 +478,13 @@ export class GisModels {
     const reach = o.reach ?? 20_000; // (the craft's pass drawn for others within 20 km: renderer.craftsShown)
     // (the pass draws 40 instances in all — ship.ts MAX_INST —, the traffic's and the approach lights' among them)
     const max = o.max ?? 24;
+    const fig = bodyFigure(V.body ?? this.g.body);
     const near: { f: GisFeature; key: string; o: Vec3; d: number; a: { lat: number; lon: number; h: number } }[] = [];
     for (const f of this.g.shownFeatures()) {
       if (!GisModels.is(f)) continue;
       const a = this.anchor(f);
       if (!a) continue;
-      const q = geodeticToCart(WGS84_A, WGS84_F, a.lat * D, a.lon * D, a.h);
+      const q = geodeticToCart(fig.a, fig.f, a.lat * D, a.lon * D, a.h);
       const rel: Vec3 = [q[0] - V.p0[0], q[1] - V.p0[1], q[2] - V.p0[2]];
       const d = Math.hypot(...rel);
       if (d > reach) continue;
@@ -514,7 +518,7 @@ export class GisModels {
           s.again = true;
           void this.make(n.f, n.key, V.ground ?? null, V.now ?? 0);
         }
-        const q = geodeticToCart(WGS84_A, WGS84_F, n.a.lat * D, n.a.lon * D, s.h);
+        const q = geodeticToCart(fig.a, fig.f, n.a.lat * D, n.a.lon * D, s.h);
         n.o = [q[0] - V.p0[0], q[1] - V.p0[1], q[2] - V.p0[2]];
         n.a = { ...n.a, h: s.h };
       }

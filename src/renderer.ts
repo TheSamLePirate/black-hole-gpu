@@ -11058,6 +11058,8 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
    */
   private gisDrapeP: GisDrapePass | null = null;
   gisDrapeShown = false;
+  /** (LM2) metres per unit of `sceneDepth` from the last live frame, for `surfaceAt` on traced worlds (Moon/Mars) */
+  private lastMPerM = 1476.625;
   gisDrape(): GisDrapePass {
     this.gisDrapeP ??= new GisDrapePass(this.device);
     return this.gisDrapeP;
@@ -12501,8 +12503,39 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
       })
     | null
   > {
-    const tex = this.terrainRaster?.distanceTexture();
-    if (!tex) return null;
+    const tex = this.rasterPrimaryOn ? (this.terrainRaster?.distanceTexture() ?? null) : null;
+    if (!tex) {
+      // (LM2) traced world / far orbit (Moon, Mars, or Earth without raster): read 1 float from the tracer's `sceneDepth`
+      const t = this.live;
+      if (!t?.sceneDepth || !t.width || !t.height) return null;
+      const x = Math.min(Math.max(Math.round(xFrac * t.width), 0), t.width - 1);
+      const y = Math.min(Math.max(Math.round(yFrac * t.height), 0), t.height - 1);
+      const buf = this.device.createBuffer({ size: 4, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ });
+      const enc = this.device.createCommandEncoder();
+      enc.copyBufferToBuffer(t.sceneDepth, (y * t.width + x) * 4, buf, 0, 4);
+      this.device.queue.submit([enc.finish()]);
+      await buf.mapAsync(GPUMapMode.READ);
+      const rawDist = new Float32Array(buf.getMappedRange())[0] ?? 0;
+      buf.unmap();
+      buf.destroy();
+      const ground = rawDist > 0 && Number.isFinite(rawDist) ? rawDist * this.lastMPerM : 0;
+      return {
+        kind: ground > 0 ? "ground" : "none",
+        ground,
+        nearest: ground,
+        id: 0,
+        object: 0,
+        level: 0,
+        x,
+        y,
+        generation: 0,
+        decodedId: 0,
+        vis: [ground, 0, ground, 0],
+        depth: null,
+        motion: null,
+        craft: null,
+      };
+    }
     const x = Math.min(Math.max(Math.round(xFrac * tex.width), 0), tex.width - 1);
     const y = Math.min(Math.max(Math.round(yFrac * tex.height), 0), tex.height - 1);
     // (the visibility's texel, and — the Earth's pass — its identity word, written by the pass itself; with `withDepth` its kept
@@ -13927,7 +13960,8 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
     this.encodePost(enc, t, s);
     const outTex = this.context.getCurrentTexture();
     this.encodeDisplay(enc, t, this.canvasPipeline, outTex.createView());
-    // (the GIS drape: over the displayed image, on its ground — PLAN-GIS-VIEWER-AAA G2)
+    this.lastMPerM = 1476.625 * (s.massSolar || 1);
+    // (the GIS drape: over the displayed image, on its ground — PLAN-GIS-VIEWER-AAA G2, PLAN-GIS-LUNE-MARS-AAA LM2)
     if (this.gisDrapeShown && this.gisDrapeP)
       this.gisDrapeP.encode(
         enc,
@@ -13938,8 +13972,8 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
         t.sceneDepth,
         t.width,
         t.height,
-        this.terrainRaster?.distanceTexture() ?? null,
-        1476.625 * (s.massSolar || 1),
+        this.rasterPrimaryOn ? (this.terrainRaster?.distanceTexture() ?? null) : null,
+        this.lastMPerM,
         this.hdrActive,
         // (the raster's rays' sub-pixel offset this frame: the visibility's texels read where they were drawn)
         this.rasterHaltonNow ? this.haltonNdc(t) : [0, 0],

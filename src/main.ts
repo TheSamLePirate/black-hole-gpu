@@ -43,6 +43,7 @@ import { AtlasPage, type AtlasAction, type AtlasPlace } from "./ui/atlas";
 import { GisService } from "./gis/service";
 import { idbStore } from "./gis/store";
 import { atlasGis } from "./gis/atlas-layers";
+import { bodyFigure, type GisBody } from "./gis/body";
 import { gisApi } from "./gis/api";
 import { TelescopeController } from "./telescope/controller";
 import { gisMarks } from "./gis/marks";
@@ -59,7 +60,7 @@ import { setBuildingMasks } from "./system/building-masks";
 import { drapeGeo } from "./gis/drape-math";
 import type { GisDrapePass } from "./gis/drape-pass";
 import { gisTileRules } from "./gis/sw-rules";
-import { earthView as earthViewOf } from "./controller/netcraft";
+import { activeGisBody, bodyView as bodyViewOf } from "./controller/netcraft";
 import { azAltAt } from "./eclipse/earth-moon";
 import { LiveCapture } from "./ui/livecapture";
 import { lensMm } from "./photo/skyevents";
@@ -7480,14 +7481,14 @@ async function main() {
    * The free camera framing a GIS target (gis/frame.ts — PLAN-GIS-VIEWER-AAA §4 « Aller à »): at the framing's place and height
    * over the ellipsoid, aimed at its point at its own height (the relief's, not the sea's). Why not, or null.
    */
-  function cameraFramed(f: GisFraming): string | null {
+  function cameraFramed(f: GisFraming, body: GisBody = "earth"): string | null {
     if (settings.ship) return t("The GIS viewer works in the free camera without a craft: stow it first (K)");
     atlasReady();
     if (camera.character.active) leaveWalk("free");
     releaseFollow();
     const vc = camera.viewController();
     const time = vc.viewTime();
-    const v = bodyView(time, { body: "earth", at: [f.lat, f.lon], altKm: f.hM / 1e3, aim: [f.aimLat, f.aimLon], aimH: f.aimH });
+    const v = bodyView(time, { body, at: [f.lat, f.lon], altKm: f.hM / 1e3, aim: [f.aimLat, f.aimLon], aimH: f.aimH });
     vc.setCinematic(null);
     if (vc.gravity) vc.setGravity(false);
     vc.setOurLanded(null);
@@ -7495,8 +7496,10 @@ async function main() {
     vc.s.telescope = false;
     vc.setRotation("free");
     vc.rig.cut = true;
-    vc.rigPlace(true, v.X, v.fwd, v.up, groundVelocity("earth", v.X, time));
+    vc.rigPlace(true, v.X, v.fwd, v.up, groundVelocity(body, v.X, time));
     vc.rig.key = "";
+    settings.target = vc.s.target = body;
+    gis.setBody(body);
     refreshGui();
     touch();
     return null;
@@ -7535,21 +7538,22 @@ async function main() {
     b.classList.toggle("active", settings.gisFlight);
     b.setAttribute("aria-pressed", String(settings.gisFlight));
   }
-  const gis = new GisService(idbStore, {
+  const gis: GisService = new GisService(idbStore, {
     why: gisWhy,
-    goto: (f) => cameraFramed(f),
+    goto: (f, b) => cameraFramed(f, b ?? gis.body),
     view: () => ({ fovV: settings.fov, aspect: innerWidth / Math.max(1, innerHeight) }),
-    ground: (lat, lon) => groundRelief("earth", bodyFixedOf("earth", lat, lon, 0)),
-    geoid: (lat, lon) => (geoidMap() ? geoidN((lat * Math.PI) / 180, (lon * Math.PI) / 180) : null),
+    ground: (lat, lon, b = gis.body) => groundRelief(b, bodyFixedOf(b, lat, lon, 0)),
+    geoid: (lat, lon, b = gis.body) => (b !== "earth" ? 0 : geoidMap() ? geoidN((lat * Math.PI) / 180, (lon * Math.PI) / 180) : null),
     // (a model file added alone: placed on the ground at the view's centre)
     aim: () => gisGroundAt(0.5, 0.5),
-    // (E3) the view now, as a framing: the camera's place and a point 1 km ahead — what « back » and the named views return to
+    // (E3, LM2) the view now, as a framing: the camera's place and a point 1 km ahead — works on Earth, Moon and Mars
     pose: () => {
       if (gisWhy()) return null;
       const C = gisCamera(camera.viewController());
       if (!C) return null;
-      const g = cartToGeodetic(WGS84_A, WGS84_F, C.p0);
-      const a = cartToGeodetic(WGS84_A, WGS84_F, [0, 1, 2].map((i) => C.p0[i]! + C.fwd[i]! * 1000) as Vec3);
+      const fig = bodyFigure(C.body);
+      const g = cartToGeodetic(fig.a, fig.f, C.p0);
+      const a = cartToGeodetic(fig.a, fig.f, [0, 1, 2].map((i) => C.p0[i]! + C.fwd[i]! * 1000) as Vec3);
       const deg = 180 / Math.PI;
       return {
         lat: g.lat * deg,
@@ -7576,8 +7580,8 @@ async function main() {
       picture: (k, make) => renderer.ship.gisPicture(k, make),
     },
     {
-      ground: (lat, lon) => groundRelief("earth", bodyFixedOf("earth", lat, lon, 0)),
-      geoid: (lat, lon) => (geoidMap() ? geoidN((lat * Math.PI) / 180, (lon * Math.PI) / 180) : null),
+      ground: (lat, lon, b = gis.body) => groundRelief(b, bodyFixedOf(b, lat, lon, 0)),
+      geoid: (lat, lon, b = gis.body) => (b !== "earth" ? 0 : geoidMap() ? geoidN((lat * Math.PI) / 180, (lon * Math.PI) / 180) : null),
     },
     // (a model's file read and its vertices made off the page's thread — G4-3D, 8th lot)
     workerWork(),
@@ -7597,18 +7601,22 @@ async function main() {
       gisMask([]);
       return [];
     }
-    const E = earthViewOf(vc);
-    const out = E
-      ? (gisModels.instances({
-          p0: E.p0 as Vec3,
-          toCam: (v) => E.toCam(E.toHome(v)),
-          ground: renderer.groundStamp,
-          now: performance.now(),
-          // (the game paused, or its time — Space: nothing the time drives moves —: the objects' animations stopped — G4-3D, animations)
-          paused: session.paused || !settings.animate,
-        }) as ReturnType<NonNullable<typeof sim.viewObjects>>)
-      : [];
-    gisMask(E ? gisModels.masks : []);
+    const b = activeGisBody(vc);
+    const E = b ? bodyViewOf(vc, b) : null;
+    if (b && b !== gis.body) gis.setBody(b);
+    const out =
+      E && b
+        ? (gisModels.instances({
+            body: b,
+            p0: E.p0 as Vec3,
+            toCam: (v) => E.toCam(E.toHome(v)),
+            ground: renderer.groundStamp,
+            now: performance.now(),
+            // (the game paused, or its time — Space: nothing the time drives moves —: the objects' animations stopped — G4-3D, animations)
+            paused: session.paused || !settings.animate,
+          }) as ReturnType<NonNullable<typeof sim.viewObjects>>)
+        : [];
+    gisMask(E && b === "earth" ? gisModels.masks : []);
     return out;
   };
   // (G5: the game's building selected in the view — its J8 cell's record, then its BD TOPO tile read again through the Service
@@ -7636,7 +7644,7 @@ async function main() {
   void gisLoaded.then(() => buildingKeep.restore());
   const gisPanel = new GisPanel(gis, {
     units: () => settings.units,
-    openMap: (box) => atlas.open({ body: "earth", box: box ?? undefined }),
+    openMap: (box) => atlas.open({ body: gis.body, box: box ?? undefined }),
     toast: (m) => panel.toast(m),
     buildings: buildingSel,
     joins: buildingJoins,
@@ -7711,15 +7719,17 @@ async function main() {
     void pwa.ready().then(tell);
   }
   let gisPassSeen: GisDrapePass | null = null;
-  /** the view's camera in the Earth's axes: its place [m] and its right, up, forward — null away from the Earth */
+  /** the view's camera in the active body's axes (Earth, Moon or Mars): its place [m] and its right, up, forward — null elsewhere */
   const gisCamera = (vc: ReturnType<typeof camera.viewController>) => {
-    const E = earthViewOf(vc);
-    if (!E) return null;
+    const b = activeGisBody(vc);
+    const E = b ? bodyViewOf(vc, b) : null;
+    if (!E || !b) return null;
     const ax = (v: Vec3) => E.toCam(E.toHome(v));
     const ex = ax([1, 0, 0]),
       ey = ax([0, 1, 0]),
       ez = ax([0, 0, 1]);
     return {
+      body: b,
       p0: E.p0 as Vec3,
       right: [ex[0], ey[0], ez[0]] as Vec3,
       up: [ex[1], ey[1], ez[1]] as Vec3,
@@ -7728,15 +7738,17 @@ async function main() {
   };
   const gisDrapeFrame = (vc: ReturnType<typeof camera.viewController>) => {
     gis.setFlying(settings.ship);
+    const bNow = activeGisBody(vc);
+    if (bNow && bNow !== gis.body) gis.setBody(bNow);
     const C = gisHidden() || replay.active || titleScreen.isOpen || !gis.layers.size ? null : gisCamera(vc);
-    const geo = C ? drapeGeo(C.p0) : null;
+    const geo = C ? drapeGeo(C.p0, C.body) : null;
     if (!C || !geo || geo.h > 2e7) {
       renderer.gisDrapeShown = false;
       return;
     }
     // (the ground under one pixel at the camera's nadir: its height over the relief, the view's field over the canvas's rows)
     const D = Math.PI / 180;
-    const ground = groundRelief("earth", bodyFixedOf("earth", geo.lat / D, geo.lon / D, 0));
+    const ground = groundRelief(C.body, bodyFixedOf(C.body, geo.lat / D, geo.lon / D, 0));
     const rows = Math.max(1, canvas.height || innerHeight);
     const footM = (Math.max(2, geo.h - ground) * 2 * Math.tan((settings.fov * D) / 2)) / rows;
     if (!gisAtlas.update({ lat: geo.lat, lon: geo.lon, footM })) {
@@ -7755,7 +7767,7 @@ async function main() {
       renderer.overlayChanged();
     }
     const last = gisAtlas.levels.at(-1)!;
-    const tileM = (2 * Math.PI * WGS84_A * Math.max(0.02, Math.cos(geo.lat))) / 2 ** last.z;
+    const tileM = (2 * Math.PI * bodyFigure(C.body).a * Math.max(0.02, Math.cos(geo.lat))) / 2 ** last.z;
     pass.frame = {
       right: C.right,
       up: C.up,
@@ -7818,8 +7830,9 @@ async function main() {
     const nx = (fx * 2 - 1) * tan * (canvas.width / Math.max(1, canvas.height)),
       ny = (1 - fy * 2) * tan;
     const n = Math.hypot(nx, ny, 1);
+    const fig = bodyFigure(C.body);
     const p: Vec3 = [0, 1, 2].map((i) => C.p0[i]! + ((C.right[i]! * nx + C.up[i]! * ny + C.fwd[i]!) / n) * dist) as Vec3;
-    const g = cartToGeodetic(WGS84_A, WGS84_F, p);
+    const g = cartToGeodetic(fig.a, fig.f, p);
     return { lat: (g.lat * 180) / Math.PI, lon: (g.lon * 180) / Math.PI, dist };
   };
   const gisClick = async (fx: number, fy: number, shift = false) => {
@@ -11019,23 +11032,25 @@ async function main() {
               ...camera.carrierOverlay(u.fSpd, vc),
             ]
           : [];
-      // (the GIS viewer's points — gis/marks.ts —: in the free camera without a craft, near the Earth; hidden like the traffic's)
+      // (the GIS viewer's points — gis/marks.ts —: in the free camera without a craft, near Earth, Moon or Mars)
       gisMarkCount = 0;
       if (!gisHidden() && !replay.active && !titleScreen.isOpen && gis.features.size) {
-        const E = earthViewOf(vc);
+        const b = activeGisBody(vc);
+        const E = b ? bodyViewOf(vc, b) : null;
         const g = E ? vc.geoNow() : null;
-        if (E && g) {
+        if (E && b && g) {
           const marks = gisMarks(
             gis,
             {
+              body: b,
               p0: E.p0 as [number, number, number],
               toCam: (v) => E.toCam(E.toHome(v)) as [number, number, number],
               lat: g.lat,
               lon: g.lon,
             },
             {
-              ground: (lat, lon) => groundRelief("earth", bodyFixedOf("earth", lat, lon, 0)),
-              geoid: (lat, lon) => (geoidMap() ? geoidN((lat * Math.PI) / 180, (lon * Math.PI) / 180) : null),
+              ground: (lat, lon) => groundRelief(b, bodyFixedOf(b, lat, lon, 0)),
+              geoid: (lat, lon) => (b !== "earth" ? 0 : geoidMap() ? geoidN((lat * Math.PI) / 180, (lon * Math.PI) / 180) : null),
             },
           );
           gisMarkCount = marks.length;

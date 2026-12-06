@@ -2,19 +2,20 @@
 // access: straight, or through the GIS proxy), its vector features drawn, a click picking one.
 
 import type { AtlasGis, AtlasPlace } from "../ui/atlas";
-import type { MapLayer } from "../ui/mapview";
+import type { MapBody, MapLayer } from "../ui/mapview";
 import { drawFeatures, regionPx } from "./draw2d";
 import { viaAccess } from "./net";
 import type { GisService } from "./service";
 import { specKey, tileRequest } from "./tiles";
 
 export function atlasGis(g: GisService): AtlasGis {
-  let cache: { rev: number; layers: MapLayer[] } = { rev: -1, layers: [] };
+  const cache = new Map<MapBody, { rev: number; layers: MapLayer[] }>();
   return {
-    layers() {
-      if (cache.rev === g.rev) return cache.layers;
+    layers(body: MapBody = "earth") {
+      const c = cache.get(body);
+      if (c && c.rev === g.rev) return c.layers;
       const out: MapLayer[] = [];
-      for (const l of g.imageLayers()) {
+      for (const l of g.imageLayers(body)) {
         const s = g.sources.get(l.sourceId);
         if (s?.state !== "ready" || !l.image) continue;
         const spec = l.image;
@@ -22,44 +23,47 @@ export function atlasGis(g: GisService): AtlasGis {
           key: `${l.id}@${s.rev}${specKey(spec)}`,
           maxZ: spec.maxZ,
           opacity: l.opacity,
+          eq: spec.wmts?.grid === "eq",
           request: (z, x, y) => {
             const r = tileRequest(spec, l.name, z, x, y);
             return { url: viaAccess(r.url, s.access), warp: r.warp };
           },
         });
       }
-      cache = { rev: g.rev, layers: out };
+      cache.set(body, { rev: g.rev, layers: out });
       return out;
     },
-    deepZoom: () => {
+    deepZoom: (body: MapBody = "earth") => {
       let z = 0;
-      for (const l of g.imageLayers()) z = Math.max(z, Math.min(20, l.image?.maxZ ?? 0) + 1);
+      for (const l of g.imageLayers(body)) z = Math.max(z, Math.min(20, l.image?.maxZ ?? 0) + 1);
       // (vectors: close enough to read a path)
-      if (!g.shownFeatures().next().done) return Math.max(z, 18);
+      if (!g.shownFeatures(undefined, body).next().done) return Math.max(z, 18);
       return z;
     },
-    draw: (ctx, to, W, H, worldPx) => {
+    draw: (ctx, to, W, H, worldPx, body: MapBody = "earth") => {
       // (the network links the map wants at its scale — a superoverlay's tiles —, then the features and their pictures)
-      g.wantLinks((r) => regionPx(r, to, W, H, worldPx));
-      const n = drawFeatures(ctx, to, W, H, g.shownFeatures(), {
+      if (body === g.body) g.wantLinks((r) => regionPx(r, to, W, H, worldPx));
+      const n = drawFeatures(ctx, to, W, H, g.shownFeatures(undefined, body), {
         selected: new Set(g.selection),
         worldPx,
         shapeLabels: true,
         image: (f, href) => g.image(f, href),
       });
       // (E3, E5) the measure, the sketch being drawn, the vertices being moved: over everything
-      const over = g.overlayFeatures();
-      if (over.length) drawFeatures(ctx, to, W, H, over, { worldPx, image: () => null });
+      if (body === g.body) {
+        const over = g.overlayFeatures();
+        if (over.length) drawFeatures(ctx, to, W, H, over, { worldPx, image: () => null });
+      }
       return n;
     },
-    pick(lat, lon, tolM): AtlasPlace | null {
-      const f = g.pick(lat, lon, tolM)[0];
+    pick(lat, lon, tolM, body: MapBody = "earth"): AtlasPlace | null {
+      const f = g.pick(lat, lon, tolM, 8, body)[0];
       if (!f) return null;
       g.select(f.id);
       const at = g.anchorOf(f) ?? [lat, lon];
       const src = g.sources.get(g.layers.get(f.layerId)?.sourceId ?? "");
       return {
-        body: "earth",
+        body,
         lat: f.geom?.type === "Point" ? at[0] : lat,
         lon: f.geom?.type === "Point" ? at[1] : lon,
         name: f.name || "—",

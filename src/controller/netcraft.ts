@@ -267,32 +267,47 @@ export function viewEcef(c: CameraController, E: { p0: Vec3; nav: { t: number } 
   return scale(toBodyFixed("earth", w.X, E.nav.t), M_METRES);
 }
 
-export function earthView(c: CameraController) {
+/** (LM0, LM2) The view in any solar body's fixed frame (`"earth"`, `"moon"`, `"mars"`, …) — works from surface to orbit. */
+export function bodyView(c: CameraController, body = "earth") {
   const cam = cameraFrame(c.s);
   const nav = c.ourNav(cam);
+  if (!nav || nav.ref !== body) return null;
+  const b = solarBody(body);
+  if (!b) return null;
   const fr = c.sfFrame(cam);
-  if (!nav || nav.ref !== "earth" || !fr) return null;
-  const A = bodyAxes(solarBody("earth")!, nav.t);
-  const q0 = toBodyFixed("earth", nav.X, nav.t);
+  const A = bodyAxes(b, nav.t);
+  const q0 = toBodyFixed(body, nav.X, nav.t);
   return {
+    body,
     cam,
     nav,
     fr,
     A,
-    /** our place in the Earth's coordinates [m] */
+    /** our place in the body's coordinates [m] */
     p0: scale(q0, M_METRES),
-    /** an Earth vector → the home frame's */
-    toHome: (b: Vec3): Vec3 => [0, 1, 2].map((i) => b[0] * A[0][i]! + b[1] * A[1][i]! + b[2] * A[2][i]!) as Vec3,
-    /** a home vector → the Earth's */
+    /** a body-fixed vector → the home frame's */
+    toHome: (v: Vec3): Vec3 => [0, 1, 2].map((i) => v[0] * A[0][i]! + v[1] * A[1][i]! + v[2] * A[2][i]!) as Vec3,
+    /** a home vector → the body's */
     toEarth: (h: Vec3): Vec3 => [dot(h, A[0]), dot(h, A[1]), dot(h, A[2])],
     /** a home vector → the camera's axes (right, up, forward), its length kept */
     toCam: (h: Vec3): Vec3 => {
       const l = Math.hypot(...h);
       if (l < 1e-9) return [0, 0, 0];
-      const v = fr.toLocal(scale(h, 1 / l));
+      const v = fr ? fr.toLocal(scale(h, 1 / l)) : unit(nav.toRep(scale(h, 1 / l)) as Vec3);
       return [dot(v, cam.right as Vec3) * l, dot(v, cam.up as Vec3) * l, dot(v, cam.fwd as Vec3) * l];
     },
   };
+}
+
+export function earthView(c: CameraController) {
+  const V = bodyView(c, "earth");
+  return V?.fr ? { ...V, fr: V.fr } : null;
+}
+
+/** (LM0) The GIS-capable body the camera is currently near (`"earth"`, `"moon"` or `"mars"`), or null elsewhere. */
+export function activeGisBody(c: CameraController): "earth" | "moon" | "mars" | null {
+  const nav = c.ourNav(cameraFrame(c.s));
+  return nav && (nav.ref === "earth" || nav.ref === "moon" || nav.ref === "mars") ? nav.ref : null;
 }
 
 export interface NetOwn {

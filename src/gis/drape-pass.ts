@@ -157,7 +157,7 @@ export class GisDrapePass {
     u.set(F.geo.g0, 20);
     u.set([F.geo.g1[0], F.geo.g1[1], F.geo.g1[2], mPerM], 24);
     u.set([F.levels.length, hdr ? 1 : 0, F.fade[0], F.fade[1]], 28);
-    u.set([jitter[0], jitter[1], 0, 0], 32);
+    u.set([jitter[0], jitter[1], F.geo.a, F.levels[0]?.polar ?? 0], 32);
     // (w: the targets whose picture of the level is in — bit 1 the ground's, 2 the roofs', 4 the decks')
     let any = false;
     for (let k = 0; k < F.levels.length && k < DRAPE_LEVELS; k++) {

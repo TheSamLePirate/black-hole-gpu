@@ -17,6 +17,7 @@ import {
   type WfsCaps,
   wfsGetFeatureUrl,
 } from "./capabilities";
+import { bodyFigure, sketchSourceOf, type GisBody } from "./body";
 import { asGeoJsonText, FormatError, isGpx, isPlacesCsv, sniffText } from "./gpx";
 import { boxUnion, boxesMeet, pickCrs, type LonLatBox } from "./crs";
 import { boxAround, boxRadius, frameBox, type Framing } from "./frame";
@@ -91,14 +92,14 @@ const MIME: Record<string, string> = {
 export interface GisHost {
   /** why the viewer cannot act now (not in the free camera without a craft), or null */
   why(): string | null;
-  /** the free camera put there (the camera's place and its aim): why not, or null */
-  goto(f: Framing): string | null;
+  /** the free camera put there (the camera's place and its aim, on `body` when given): why not, or null */
+  goto(f: Framing, body?: GisBody): string | null;
   /** the view's vertical field [°] and its width over its height */
   view(): { fovV: number; aspect: number };
-  /** the ground's height over the ellipsoid [m] at a place, as the game knows it now (0: not known) */
-  ground(lat: number, lon: number): number;
-  /** the geoid's height N over the ellipsoid [m] (KML's heights over the sea); null while its map is not in */
-  geoid?(lat: number, lon: number): number | null;
+  /** the ground's height over the figure [m] at a place (on `body` when given), as the game knows it now (0: not known) */
+  ground(lat: number, lon: number, body?: GisBody): number;
+  /** the geoid's height N over the ellipsoid [m] (Earth KML's heights over the sea; 0 on Moon/Mars); null while its map is not in */
+  geoid?(lat: number, lon: number, body?: GisBody): number | null;
   /** the ground at the middle of the view [°] — where a model file added alone is put (G4-3D); null: no ground there */
   aim?(): Promise<{ lat: number; lon: number } | null>;
   /** (E3) the free camera's view now as a framing (its place, a point 1 km ahead looked at), null when not in the free camera */
@@ -331,8 +332,8 @@ export class GisService {
           else if (typeof doc === "string") {
             if (s.kind === "geojson") {
               this.readGeoJson(s, doc, true);
-              // (E5) the player's sketches: the kept GeoJSON is theirs
-              if (s.id === SKETCH_SOURCE) this.sketch = geoJsonToSketch(doc);
+              // (E5, LM0) the player's sketches: the kept GeoJSON is theirs (per body)
+              if (s.id === sketchSourceOf(s.body ?? "earth")) this.sketches[s.body ?? "earth"] = geoJsonToSketch(doc);
             } else this.readKml(s, doc, { keepSettings: true, base: s.url });
           } else if (doc) await this.readKmz(s, new Uint8Array(doc), true);
           else {
@@ -622,7 +623,8 @@ export class GisService {
     const id = sourceIdOf(url);
     const existing = this.sources.get(id);
     const opts = importOpts(o);
-    if (existing && existing.state === "ready" && !opts) return id;
+    const body: GisBody = o.body ?? this.body;
+    if (existing && existing.state === "ready" && !opts && (existing.body ?? "earth") === body) return id;
     const s: GisSource = {
       id,
       kind: kind ?? "wms",
@@ -635,6 +637,7 @@ export class GisService {
       added: Date.now(),
       layers: [],
       ...(opts ? { opts } : {}),
+      ...(body !== "earth" ? { body } : {}),
     };
     this.sources.set(id, s);
     this.emit("changed");
@@ -844,7 +847,7 @@ export class GisService {
   async addFile(
     name: string,
     data: ArrayBuffer | Uint8Array | string,
-    o: { kind?: "geojson" | "kml" | "gpx" | "csv" | "wkt"; title?: string } = {},
+    o: { kind?: "geojson" | "kml" | "gpx" | "csv" | "wkt"; title?: string; body?: GisBody } = {},
   ): Promise<string> {
     const bytes = typeof data === "string" ? null : data instanceof Uint8Array ? data : new Uint8Array(data);
     if ((bytes?.length ?? (data as string).length) > MAX_DOC) throw new GisFetchError("file over 64 MB");
@@ -880,6 +883,7 @@ export class GisService {
         readErr = (e as Error).message;
       }
     const geo = !zip && o.kind !== "kml" && (!!fmt || o.kind === "geojson" || /\.(geo)?json$/i.test(name) || isGeoJson(text));
+    const body: GisBody = o.body ?? this.body;
     const s: GisSource = {
       id,
       kind: geo ? "geojson" : "kml",
@@ -891,6 +895,7 @@ export class GisService {
       rev: 1,
       added: Date.now(),
       layers: [],
+      ...(body !== "earth" ? { body } : {}),
     };
     if (fmt) s.format = fmt;
     this.sources.set(id, s);
@@ -1182,11 +1187,21 @@ export class GisService {
       if (set) {
         const style = wl.styles.find((q) => q.isDefault)?.id ?? wl.styles[0]?.id ?? "default";
         const template = wl.template ?? c.getTile ?? capsUrl.split("?")[0]!;
+        const top = Math.max(...set.matrices.map((m) => m.z));
         l.image = {
-          wmts: { template, matrixSet: set.id, matrices: set.matrices, format: pickFormat(wl.formats), style, dims: wl.dims },
-          maxZ: Math.max(...set.matrices.map((m) => m.z)),
+          wmts: {
+            template,
+            matrixSet: set.id,
+            matrices: set.matrices,
+            format: pickFormat(wl.formats),
+            style,
+            ...(set.grid === "eq" ? { grid: "eq" as const } : {}),
+            dims: wl.dims,
+          },
+          // (LM1) an EQ 2:1 matrix at level ez has the same column width as Mercator z = ez + 1
+          maxZ: set.grid === "eq" ? top + 1 : top,
         };
-      } else s.notes.push(`${wl.id}: no Web Mercator matrix set`);
+      } else s.notes.push(`${wl.id}: no Web Mercator or equirectangular matrix set`);
       root.children.push(id);
       root.box = boxUnion(root.box, wl.box);
       this.layers.set(id, l);
@@ -1230,10 +1245,11 @@ export class GisService {
     if (!s) return false;
     this.dropLayers(s);
     this.sources.delete(sourceId);
-    if (sourceId === SKETCH_SOURCE) {
-      this.sketch = [];
-      this.sketchHist = [];
-      this.grab = null;
+    const sb = s.body ?? "earth";
+    if (sourceId === sketchSourceOf(sb)) {
+      this.sketches[sb] = [];
+      this.sketchHists[sb] = [];
+      if (sb === this.body) this.grab = null;
     }
     this.selection = this.selection.filter((id) => this.features.has(id));
     if (this.selected && !this.features.has(this.selected)) this.selected = this.selection.at(-1) ?? null;
@@ -1361,30 +1377,69 @@ export class GisService {
     return null;
   }
 
-  /** (E1) The layers of the order, bottom first: the kept order (hidden ones too), then those shown not in it yet (on top). */
-  orderList(): GisLayer[] {
+  // ---------------------------------------------------------------- (LM0) active planetary body
+
+  /** (LM0) the planetary body currently viewed/edited (`"earth"` by default) */
+  body: GisBody = "earth";
+
+  /** (LM0) Switch the active body: the explorer, drape, marks, models and 2D map show that body's sources only. */
+  setBody(b: GisBody) {
+    if (this.body === b) return;
+    this.body = b;
+    this.draw = { mode: null, pts: [] };
+    this.vertexMode = false;
+    this.grab = null;
+    this.measure = { mode: null, pts: [] };
+    this.rev++;
+    this.emit("changed");
+  }
+
+  /** (LM0) Which body a source, layer or feature belongs to (`"earth"` when unset). */
+  bodyOf(id: string | null | undefined): GisBody {
+    if (!id) return this.body;
+    const s = this.sources.get(id);
+    if (s) return s.body ?? "earth";
+    const l = this.layers.get(id);
+    if (l) return this.sources.get(l.sourceId)?.body ?? "earth";
+    const f = this.features.get(id);
+    if (f) {
+      const lf = this.layers.get(f.layerId);
+      if (lf) return this.sources.get(lf.sourceId)?.body ?? "earth";
+    }
+    return this.body;
+  }
+
+  /** (LM0) The sources belonging to `body` (active body by default). */
+  bodySources(body: GisBody = this.body): GisSource[] {
+    return [...this.sources.values()].filter((s) => (s.body ?? "earth") === body);
+  }
+
+  /** (E1, LM0) The layers of the order for `body`, bottom first: the kept order (hidden ones too), then those shown not in it yet. */
+  orderList(body: GisBody = this.body): GisLayer[] {
     const out: GisLayer[] = [];
     const seen = new Set<string>();
     for (const id of this.order) {
       const l = this.layers.get(id);
-      if (l && this.orderable(l) && !seen.has(id)) {
+      if (l && this.orderable(l) && this.bodyOf(l.id) === body && !seen.has(id)) {
         out.push(l);
         seen.add(id);
       }
     }
-    for (const l of this.layers.values()) if (!seen.has(l.id) && this.orderable(l) && this.shown(l.id)) out.push(l);
+    for (const l of this.layers.values())
+      if (!seen.has(l.id) && this.orderable(l) && this.bodyOf(l.id) === body && this.shown(l.id, body)) out.push(l);
     return out;
   }
 
-  /** (E1) The layers drawn, bottom first (orderList's shown ones). */
-  stack(): GisLayer[] {
-    return this.orderList().filter((l) => this.shown(l.id));
+  /** (E1, LM0) The layers drawn for `body`, bottom first (orderList's shown ones). */
+  stack(body: GisBody = this.body): GisLayer[] {
+    return this.orderList(body).filter((l) => this.shown(l.id, body));
   }
 
   // ---------------------------------------------------------------- reading
 
-  /** Whether a layer is shown: itself and every parent. */
-  shown(layerId: string): boolean {
+  /** Whether a layer is shown on `body` (active body by default): belongs to `body`, itself and every parent visible. */
+  shown(layerId: string, body: GisBody = this.body): boolean {
+    if (this.bodyOf(layerId) !== body) return false;
     for (let l = this.layers.get(layerId); l; l = l.parent ? this.layers.get(l.parent) : undefined)
       if (!l.visible || (this.flying && l.flight === false)) return false;
     return true;
@@ -1417,15 +1472,15 @@ export class GisService {
     return true;
   }
 
-  /** The image layers drawn, bottom first. */
-  imageLayers(): GisLayer[] {
-    return this.stack().filter((l) => l.image);
+  /** The image layers drawn on `body` (active body by default), bottom first. */
+  imageLayers(body: GisBody = this.body): GisLayer[] {
+    return this.stack(body).filter((l) => l.image);
   }
 
-  /** The features of the vector layers shown. */
-  *shownFeatures(box?: LonLatBox): Generator<GisFeature> {
+  /** The features of the vector layers shown on `body` (active body by default). */
+  *shownFeatures(box?: LonLatBox, body: GisBody = this.body): Generator<GisFeature> {
     for (const f of this.features.values()) {
-      if (!f.geom || !this.shown(f.layerId)) continue;
+      if (!f.geom || !this.shown(f.layerId, body)) continue;
       if (box && f.box && !boxesMeet(box, f.box)) continue;
       if (!this.keeps(f)) continue;
       yield this.styledFeature(f);
@@ -1521,9 +1576,9 @@ export class GisService {
   }
 
   /** The features shown nearest a place, within `tolM` [m] (a click on the map or the view), nearest first. */
-  pick(lat: number, lon: number, tolM: number, max = 8): GisFeature[] {
-    const box = boxAround(lat, lon, tolM);
-    const mPerDeg = 111_320;
+  pick(lat: number, lon: number, tolM: number, max = 8, body: GisBody = this.body): GisFeature[] {
+    const box = boxAround(lat, lon, tolM, body);
+    const mPerDeg = bodyFigure(body).a * (Math.PI / 180);
     const cosl = Math.cos((lat * Math.PI) / 180);
     const dist = (a: [number, number], b: [number, number]) => Math.hypot((a[0] - b[0]) * cosl, a[1] - b[1]) * mPerDeg;
     const segDist = (p: [number, number], a: [number, number], b: [number, number]) => {
@@ -1558,7 +1613,7 @@ export class GisService {
           return Math.min(...g.g.map(near));
       }
     };
-    for (const f of this.shownFeatures(box)) {
+    for (const f of this.shownFeatures(box, body)) {
       const d = near(f.geom!);
       // (a polygon under the point: behind the points and lines over it)
       if (d <= tolM) found.push({ f, d: f.geom!.type === "Polygon" && d === 0 ? tolM * 0.99 : d });
@@ -1689,12 +1744,13 @@ export class GisService {
     if (why) return why;
     const t = this.targetOf(id);
     if (!t) return "nothing to frame (no extent known)";
+    const b = this.bodyOf(id);
     const v = this.host.view();
     // (a 3D object made: framed whole from beside it, at the distance it asks — a tower taller than it is wide seen nearly level
     // (15°), anything else at 30° —, the camera kept 20 m over its ground, not over its top; e2e gis-eiffel: the 45° from 900 m
     // over the top's 150 m left the Eiffel Tower 21 % of the frame's height)
     if (this.features.has(id) && this.objects?.(id)) {
-      const r = boxRadius(t.box);
+      const r = boxRadius(t.box, b);
       const f = frameBox(t.box, {
         fovV: v.fovV,
         aspect: v.aspect,
@@ -1704,11 +1760,12 @@ export class GisService {
         pitch: t.hHigh - t.hLow > r ? 15 : 30,
         over: t.hLow,
         clearance: 20,
+        body: b,
       });
-      return this.go(f);
+      return this.go(f, b);
     }
-    const f = frameBox(t.box, { fovV: v.fovV, aspect: v.aspect, hLow: t.hLow, hHigh: t.hHigh, minDist: 900 });
-    return this.go(f);
+    const f = frameBox(t.box, { fovV: v.fovV, aspect: v.aspect, hLow: t.hLow, hHigh: t.hHigh, minDist: 900, body: b });
+    return this.go(f, b);
   }
 
   // ---------------------------------------------------------------- (E3) framing, places, views, their history
@@ -1730,8 +1787,9 @@ export class GisService {
       hHigh = Math.max(hHigh, t.hHigh);
     }
     if (!box) return "nothing to frame (no extent known)";
+    const b = ids.length ? this.bodyOf(ids[0]) : this.body;
     const v = this.host.view();
-    return this.go(frameBox(box, { fovV: v.fovV, aspect: v.aspect, hLow, hHigh, minDist: 900 }));
+    return this.go(frameBox(box, { fovV: v.fovV, aspect: v.aspect, hLow, hHigh, minDist: 900, body: b }), b);
   }
 
   /** (E3) The selection framed whole. */
@@ -1753,19 +1811,20 @@ export class GisService {
     return this.lookOver({ lat, lon, dist, bearing: 180, up: dist * 0.6 });
   }
 
-  /** (E3) the views left by « Aller à », the framings and the places (the latest last), and those gone back over */
-  private backViews: Framing[] = [];
-  private nextViews: Framing[] = [];
-  /** (E3) the named views, kept with the project */
-  views: { name: string; f: Framing }[] = [];
+  /** (E3, LM0) the views left by « Aller à », the framings and the places (the latest last), and those gone back over */
+  private backViews: { f: Framing; body: GisBody }[] = [];
+  private nextViews: { f: Framing; body: GisBody }[] = [];
+  /** (E3, LM0) the named views, kept with the project */
+  views: { name: string; body?: GisBody; f: Framing }[] = [];
 
-  /** (E3) The camera sent somewhere: the view it leaves kept for « back ». */
-  private go(f: Framing): string | null {
+  /** (E3, LM0) The camera sent somewhere: the view it leaves kept for « back ». */
+  private go(f: Framing, body: GisBody = this.body): string | null {
     if (!this.host) return "no view";
     const here = this.host.pose?.() ?? null;
-    const why = this.host.goto(f);
+    const prevBody = this.body;
+    const why = this.host.goto(f, body);
     if (!why && here) {
-      this.backViews.push(here);
+      this.backViews.push({ f: here, body: prevBody });
       if (this.backViews.length > 50) this.backViews.shift();
       this.nextViews = [];
       this.emit("view");
@@ -1773,22 +1832,23 @@ export class GisService {
     return why;
   }
 
-  /** (E3) The view before the last move (back) or after it (forward): why not, or null. */
+  /** (E3, LM0) The view before the last move (back) or after it (forward): why not, or null. */
   stepView(dir: -1 | 1): string | null {
     if (!this.host) return "no view";
     const why = this.host.why();
     if (why) return why;
     const from = dir < 0 ? this.backViews : this.nextViews;
     const to = dir < 0 ? this.nextViews : this.backViews;
-    const f = from.pop();
-    if (!f) return dir < 0 ? "no view before" : "no view after";
+    const v = from.pop();
+    if (!v) return dir < 0 ? "no view before" : "no view after";
     const here = this.host.pose?.();
-    const no = this.host.goto(f);
+    const prevBody = this.body;
+    const no = this.host.goto(v.f, v.body);
     if (no) {
-      from.push(f);
+      from.push(v);
       return no;
     }
-    if (here) to.push(here);
+    if (here) to.push({ f: here, body: prevBody });
     this.emit("view");
     return null;
   }
@@ -1798,26 +1858,27 @@ export class GisService {
     return { back: this.backViews.length, forward: this.nextViews.length };
   }
 
-  /** (E3) The view as it is kept under a name (replaced when the name is taken), with the project: why not, or null. */
+  /** (E3, LM0) The view as it is kept under a name (replaced when the name is taken), with the project: why not, or null. */
   saveView(name: string): string | null {
     const f = this.host?.pose?.();
     if (!f) return "no view";
     const n = name.trim().slice(0, 80) || `Vue ${this.views.length + 1}`;
+    const entry = this.body === "earth" ? { name: n, f } : { name: n, body: this.body, f };
     const i = this.views.findIndex((v) => v.name === n);
-    if (i >= 0) this.views[i] = { name: n, f };
-    else this.views.push({ name: n, f });
+    if (i >= 0) this.views[i] = entry;
+    else this.views.push(entry);
     void this.save();
     this.emit("changed");
     return null;
   }
 
-  /** (E3) A named view gone to (back keeps where one was): why not, or null. */
+  /** (E3, LM0) A named view gone to (back keeps where one was): why not, or null. */
   gotoView(name: string): string | null {
     const v = this.views.find((x) => x.name === name);
     if (!v) return "no such view";
     if (!this.host) return "no view";
     const why = this.host.why();
-    return why ?? this.go(v.f);
+    return why ?? this.go(v.f, v.body ?? "earth");
   }
 
   /** (E3) A named view forgotten. */
@@ -1861,27 +1922,40 @@ export class GisService {
     this.emit("changed");
   }
 
-  /** (E3) The measure as figures on the WGS84 ellipsoid: the path's length, or the area and its perimeter [m, m²]. */
+  /** (E3, LM0) The measure as figures on the active body's figure: the path's length, or the area and its perimeter [m, m²]. */
   measureResult(): { mode: "distance" | "area" | null; points: number; length: number; area: number | null } {
     const { mode, pts } = this.measure;
     if (mode === "area") {
       const ring = pts.length >= 3 ? [...pts, pts[0]!] : pts;
-      return { mode, points: pts.length, length: pathLength(ring), area: pts.length >= 3 ? ellipsoidArea(pts) : null };
+      return {
+        mode,
+        points: pts.length,
+        length: pathLength(ring, this.body),
+        area: pts.length >= 3 ? ellipsoidArea(pts, this.body) : null,
+      };
     }
-    return { mode, points: pts.length, length: pathLength(pts), area: null };
+    return { mode, points: pts.length, length: pathLength(pts, this.body), area: null };
   }
 
-  // ---------------------------------------------------------------- (E5) the player's sketches: drawn, edited, exported
+  // ---------------------------------------------------------------- (E5, LM0) the player's sketches: per body
 
-  /** (E5) the sketches (the « Mes croquis » source's features, in order: feature `sketch/g#i` is item i) */
-  sketch: SketchItem[] = [];
+  private sketches: Record<GisBody, SketchItem[]> = { earth: [], moon: [], mars: [] };
+  private sketchHists: Record<GisBody, string[]> = { earth: [], moon: [], mars: [] };
+  /** (E5) the sketches of the active body (feature `<sketchSource>/g#i` is item i) */
+  get sketch(): SketchItem[] {
+    return this.sketches[this.body];
+  }
+  set sketch(v: SketchItem[]) {
+    this.sketches[this.body] = v;
+  }
+  private get sketchHist(): string[] {
+    return this.sketchHists[this.body];
+  }
   /** (E5) the sketch being drawn: its kind (null: none), its vertices [lon, lat] */
   draw: { mode: SketchKind | null; pts: [number, number][] } = { mode: null, pts: [] };
   /** (E5) moving vertices: on, and the vertex grabbed (its next click its new place) */
   vertexMode = false;
   grab: { item: number; vertex: number } | null = null;
-  /** (E5) the sketches before each change (their GeoJSON), the last 50 */
-  private sketchHist: string[] = [];
 
   /** (E5) The sketch's kind to draw set (null: off — a draft left unfinished dropped); the measure and the vertices' mode off. */
   setDraw(mode: SketchKind | null) {
@@ -1992,15 +2066,18 @@ export class GisService {
     if (prev === undefined) return false;
     this.sketch = geoJsonToSketch(prev);
     this.grab = null;
-    if (this.selected?.startsWith(`${SKETCH_SOURCE}/`)) this.select(null);
+    const sid = sketchSourceOf(this.body);
+    if (this.selected?.startsWith(`${sid}/`)) this.select(null);
     this.commitSketch();
     return true;
   }
 
-  /** (E5) The sketch index of a feature (null: not a sketch). */
+  /** (E5, LM0) The sketch index of a feature on the active body (null: not a sketch). */
   sketchIndex(featureId: string | null): number | null {
-    const m = featureId ? /^sketch\/g#(\d+)$/.exec(featureId) : null;
-    return m && this.sketch[Number(m[1])] ? Number(m[1]) : null;
+    const sid = sketchSourceOf(this.body);
+    if (!featureId || !featureId.startsWith(`${sid}/g#`)) return null;
+    const i = Number(featureId.slice(sid.length + 3));
+    return Number.isInteger(i) && this.sketch[i] ? i : null;
   }
 
   private snapSketch() {
@@ -2010,11 +2087,12 @@ export class GisService {
 
   /** the sketches written into their source (made the first time: « Mes croquis », a GeoJSON kept with the project), drawn */
   private commitSketch() {
+    const sid = sketchSourceOf(this.body);
     const text = sketchToGeoJson(this.sketch);
-    let s = this.sources.get(SKETCH_SOURCE);
+    let s = this.sources.get(sid);
     if (!s) {
       s = {
-        id: SKETCH_SOURCE,
+        id: sid,
         kind: "geojson",
         format: "sketch",
         url: "file:Mes croquis",
@@ -2025,15 +2103,16 @@ export class GisService {
         rev: 1,
         added: Date.now(),
         layers: [],
+        ...(this.body !== "earth" ? { body: this.body } : {}),
       };
-      this.sources.set(SKETCH_SOURCE, s);
+      this.sources.set(sid, s);
     }
     const sel = this.selected;
     this.readGeoJson(s, text, true);
     s.rev++;
     this.selection = this.selection.filter((id) => this.features.has(id));
     this.selected = sel && this.features.has(sel) ? sel : (this.selection.at(-1) ?? null);
-    void this.store.saveDoc(SKETCH_SOURCE, text).catch(() => s.notes.push("not kept for the next session (storage refused)"));
+    void this.store.saveDoc(sid, text).catch(() => s.notes.push("not kept for the next session (storage refused)"));
     void this.save();
     this.rev++;
     this.emit("changed");
@@ -2094,30 +2173,44 @@ export class GisService {
    * The free camera put at a place, looking at another — each [°] with its height over the ground [m] (the relief over the
    * ellipsoid, the host's): a point of view chosen (TARS, the automation), as « Aller à » puts it. Why not, or null.
    */
-  look(from: { lat: number; lon: number; agl: number }, aim: { lat: number; lon: number; agl: number }): string | null {
+  look(
+    from: { lat: number; lon: number; agl: number },
+    aim: { lat: number; lon: number; agl: number },
+    body: GisBody = this.body,
+  ): string | null {
     if (!this.host) return "no view";
     const why = this.host.why();
     if (why) return why;
-    const hM = this.host.ground(from.lat, from.lon) + from.agl,
-      aimH = this.host.ground(aim.lat, aim.lon) + aim.agl;
-    const k = Math.cos((((from.lat + aim.lat) / 2) * Math.PI) / 180);
-    const flat = Math.hypot((aim.lat - from.lat) * 111_132, (aim.lon - from.lon) * 111_320 * k);
+    const hM = this.host.ground(from.lat, from.lon, body) + from.agl,
+      aimH = this.host.ground(aim.lat, aim.lon, body) + aim.agl;
+    const D = Math.PI / 180;
+    const fig = bodyFigure(body);
+    const latM = fig.f === 0 ? fig.a * D : 111_132;
+    const lonM = fig.f === 0 ? fig.a * D : 111_320;
+    const k = Math.cos(((from.lat + aim.lat) / 2) * D);
+    const flat = Math.hypot((aim.lat - from.lat) * latM, (aim.lon - from.lon) * lonM * k);
     const dist = Math.hypot(flat, hM - aimH);
     const pitch = (Math.atan2(hM - aimH, flat) * 180) / Math.PI;
-    return this.go({ lat: from.lat, lon: from.lon, hM, aimLat: aim.lat, aimLon: aim.lon, aimH, dist, pitch });
+    return this.go({ lat: from.lat, lon: from.lon, hM, aimLat: aim.lat, aimLon: aim.lon, aimH, dist, pitch }, body);
   }
 
   /** The free camera `dist` m from a place on a bearing [°] from it, `up` m over the place's ground (at least 5 m over its own),
    *  looking at the place (`aim` m over its ground) — the catalogue's views (gis/catalogue.ts): why not, or null. */
-  lookOver(v: { lat: number; lon: number; dist: number; bearing: number; up: number; aim?: number }): string | null {
+  lookOver(
+    v: { lat: number; lon: number; dist: number; bearing: number; up: number; aim?: number },
+    body: GisBody = this.body,
+  ): string | null {
     if (!this.host) return "no view";
     const D = Math.PI / 180;
+    const fig = bodyFigure(body);
+    const latM = fig.f === 0 ? fig.a * D : 111_132;
+    const lonM = fig.f === 0 ? fig.a * D : 111_320;
     const from = {
-      lat: v.lat + (v.dist * Math.cos(v.bearing * D)) / 111_132,
-      lon: v.lon + (v.dist * Math.sin(v.bearing * D)) / (111_320 * Math.cos(v.lat * D)),
+      lat: v.lat + (v.dist * Math.cos(v.bearing * D)) / latM,
+      lon: v.lon + (v.dist * Math.sin(v.bearing * D)) / (lonM * Math.max(0.01, Math.cos(v.lat * D))),
     };
-    const agl = Math.max(5, this.host.ground(v.lat, v.lon) + v.up - this.host.ground(from.lat, from.lon));
-    return this.look({ ...from, agl }, { lat: v.lat, lon: v.lon, agl: v.aim ?? 0 });
+    const agl = Math.max(5, this.host.ground(v.lat, v.lon, body) + v.up - this.host.ground(from.lat, from.lon, body));
+    return this.look({ ...from, agl }, { lat: v.lat, lon: v.lon, agl: v.aim ?? 0 }, body);
   }
 
   /** A layer shown alone: every other image layer of every source hidden, this one (and its groups) shown. */

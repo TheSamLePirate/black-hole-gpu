@@ -6,12 +6,12 @@
 // and handed to the GPU (drape-pass.ts) as one layer of a texture array. The tiles are fetched once (CORS, or the game's proxy
 // — net.ts) and kept as bitmaps, the nearest levels' first, at most a few at once.
 
-import { DRAPE_LEVELS, DRAPE_PX, DRAPE_TILES, type DrapeLevel, drapeLevels, levelKey } from "./drape-math";
-import { drawFeatures, regionPx } from "./draw2d";
+import { DRAPE_LEVELS, DRAPE_PX, DRAPE_TILES, type DrapeLevel, drapeLevels, levelKey, polarToLatLon, polarXY } from "./drape-math";
+import { drawFeatures, drawWarped, regionPx } from "./draw2d";
 import { DRAPE_TARGETS, type DrapeTarget, type GisFeature } from "./model";
 import { gisFetch } from "./net";
 import type { GisService } from "./service";
-import { levelsOf, specKey, TILE_PX, type TileWarp, tileRequest } from "./tiles";
+import { eqTilesForMerc, levelsOf, specKey, TILE_PX, type TileWarp, tileRequest } from "./tiles";
 
 type Bitmap = ImageBitmap;
 
@@ -111,6 +111,8 @@ interface DrapeImage {
   shift: number;
   opacity: number;
   access: "direct" | "proxy";
+  /** (LM1) 2:1 equirectangular WMTS grid (NASA Moon/Mars Trek default028mm) */
+  eq?: boolean;
   request(z: number, x: number, y: number): { url: string; warp: TileWarp };
 }
 
@@ -122,6 +124,76 @@ const mercRow = (lat: number) => (1 - Math.log(Math.tan(lat * D) + 1 / Math.cos(
  * Draws the tile (z, x, y) of a layer at (px, py) of `size` — or the nearest parent already in, cut down (a "geo" tile: rows
  * linear in latitude, placed in strips). Whether something was drawn; `ask` fetches the tile itself when missing.
  */
+function drawEqTile(
+  ctx: OffscreenCanvasRenderingContext2D,
+  L: DrapeImage,
+  tiles: TileStore,
+  z: number,
+  x: number,
+  y: number,
+  px: number,
+  py: number,
+  size: number,
+  prio: number,
+): boolean {
+  const n = 2 ** z;
+  const maxEqZ = Math.max(0, L.maxZ - 1);
+  const eqs = eqTilesForMerc(z, x, y, maxEqZ);
+  const wM = -180 + (x / n) * 360;
+  const eM = -180 + ((x + 1) / n) * 360;
+  const nM = latOfRow(y, n);
+  const sM = latOfRow(y + 1, n);
+  let any = false;
+  for (const t of eqs) {
+    let img: Bitmap | null = null;
+    let pEz = t.ez,
+      pCol = t.col,
+      pRow = t.row;
+    for (let up = 0; up <= Math.min(6, t.ez); up++) {
+      const ez = t.ez - up;
+      const col = t.col >> up;
+      const row = t.row >> up;
+      const req = L.request(ez, col, row);
+      const key = `${L.key}|${ez + 1}|${req.url}`;
+      const got = up === 0 ? tiles.get(key, req.url, L.access, prio) : tiles.peek(key);
+      if (got) {
+        img = got;
+        pEz = ez;
+        pCol = col;
+        pRow = row;
+        break;
+      }
+    }
+    if (!img) continue;
+    any = true;
+    const deg = 180 / 2 ** pEz;
+    const pw = -180 + pCol * deg,
+      pe = pw + deg;
+    const pn = 90 - pRow * deg,
+      ps = pn - deg;
+    const loW = Math.max(wM, t.w),
+      loE = Math.min(eM, t.e);
+    const laN = Math.min(nM, t.n),
+      laS = Math.max(sM, t.s);
+    if (loE <= loW || laN <= laS) continue;
+    const sx = ((loW - pw) / (pe - pw)) * img.width;
+    const sw = Math.max(0.01, ((loE - loW) / (pe - pw)) * img.width);
+    const dx = px + ((loW - wM) / (eM - wM)) * size;
+    const dw = ((loE - loW) / (eM - wM)) * size + 0.25;
+    const strips = 12;
+    for (let i = 0; i < strips; i++) {
+      const a = laN - ((laN - laS) * i) / strips;
+      const b = laN - ((laN - laS) * (i + 1)) / strips;
+      const sy = ((pn - a) / (pn - ps)) * img.height;
+      const sh = Math.max(0.01, ((a - b) / (pn - ps)) * img.height);
+      const dy0 = py + (mercRow(a) * n - y) * size;
+      const dy1 = py + (mercRow(b) * n - y) * size;
+      ctx.drawImage(img, sx, sy, sw, sh, dx, dy0, dw, dy1 - dy0 + 0.25);
+    }
+  }
+  return any;
+}
+
 function drawTile(
   ctx: OffscreenCanvasRenderingContext2D,
   L: DrapeImage,
@@ -134,6 +206,7 @@ function drawTile(
   size: number,
   prio: number,
 ): boolean {
+  if (L.eq) return drawEqTile(ctx, L, tiles, z, x, y, px, py, size, prio);
   const n = 2 ** z;
   const top = Math.min(z - L.shift, L.maxZ);
   if (top < L.minZ) return false;
@@ -241,6 +314,7 @@ export class DrapeAtlas {
         ...levelsOf(spec),
         opacity: l.opacity,
         access: s.access,
+        eq: spec.wmts?.grid === "eq",
         request: (z, x, y) => tileRequest(spec, l.name, z, x, y),
       });
     }
@@ -282,7 +356,7 @@ export class DrapeAtlas {
     let maxZ = 0;
     for (const L of this.images) maxZ = Math.max(maxZ, L.maxZ + 3);
     if (vec.length || this.g.linksWaiting()) maxZ = Math.max(maxZ, 21);
-    this.levels = drapeLevels(v.lat, v.lon, v.footM, Math.min(21, maxZ));
+    this.levels = drapeLevels(v.lat, v.lon, v.footM, Math.min(21, maxZ), this.g.body);
     // (the targets drawn: the ground always — its pass hides the layers from the roofs and decks —, the others while a layer wants them)
     const used = new Set<DrapeTarget>(["ground"]);
     for (const L of this.images) used.add(L.target);
@@ -322,9 +396,97 @@ export class DrapeAtlas {
     const n = 2 ** l.z;
     let missing = false;
     const G = this.g.globalOpacity;
+    const polar = l.polar === 1 || l.polar === -1 ? (l.polar as 1 | -1) : null;
+    // (lon, lat [°] → the picture's pixels: polar azimuthal equidistant above ±80° (LM6), else Web Mercator)
+    const to = polar
+      ? (lat: number, lon: number): [number, number] => {
+          const [px, py] = polarXY(lat * D, lon * D, polar);
+          return [(l.u + px * l.s) * DRAPE_PX, (l.v + py * l.s) * DRAPE_PX];
+        }
+      : (lat: number, lon: number): [number, number] => {
+          let X = (lon + 180) / 360;
+          X -= Math.floor(X);
+          let px = (X * n - l.x0) * TILE_PX;
+          const W = n * TILE_PX;
+          const cx = l.u * DRAPE_PX;
+          if (px - cx > W / 2) px -= W;
+          if (cx - px > W / 2) px += W;
+          return [px, (mercRow(Math.max(-85.05, Math.min(85.05, lat))) * n - l.y0) * TILE_PX];
+        };
     const drawImage = (L: DrapeImage) => {
       ctx.globalAlpha = L.opacity * G;
       if (ctx.globalAlpha <= 0) return;
+      if (polar) {
+        // (LM6) polar canvas: warp EQ WMTS tiles directly onto the azimuthal equidistant plane (works right through ±90°)
+        if (L.eq) {
+          const px0 = -l.u / l.s,
+            px1 = (1 - l.u) / l.s;
+          const py0 = -l.v / l.s,
+            py1 = (1 - l.v) / l.s;
+          const corners = [
+            polarToLatLon(px0, py0, polar),
+            polarToLatLon(px1, py0, polar),
+            polarToLatLon(px0, py1, polar),
+            polarToLatLon(px1, py1, polar),
+          ];
+          const maxR = Math.max(...corners.map((c) => Math.PI / 2 - polar * c[0]));
+          const latBound = (polar * (Math.PI / 2 - maxR)) / D;
+          const latS = polar > 0 ? latBound : -90;
+          const latN = polar > 0 ? 90 : latBound;
+          const ez = Math.max(0, Math.min(Math.max(0, L.maxZ - 1), l.z - 1));
+          const rows = 2 ** ez;
+          const cols = rows * 2;
+          const deg = 180 / rows;
+          const r0 = Math.max(0, Math.floor((90 - latN) / deg));
+          const r1 = Math.min(rows - 1, Math.floor((90 - latS - 1e-9) / deg));
+          for (let row = r0; row <= r1; row++) {
+            const nT = 90 - row * deg,
+              sT = nT - deg;
+            for (let col = 0; col < cols; col++) {
+              const wT = -180 + col * deg,
+                eT = wT + deg;
+              // (skip tiles entirely outside the polar canvas)
+              const pts = [to(nT, wT), to(nT, eT), to(sT, wT), to(sT, eT), to((nT + sT) / 2, (wT + eT) / 2)];
+              if (
+                pts.every((p) => p[0] < -32) ||
+                pts.every((p) => p[0] > DRAPE_PX + 32) ||
+                pts.every((p) => p[1] < -32) ||
+                pts.every((p) => p[1] > DRAPE_PX + 32)
+              )
+                continue;
+              let img: Bitmap | null = null;
+              let pEz = ez,
+                pCol = col,
+                pRow = row;
+              for (let up = 0; up <= Math.min(6, ez); up++) {
+                const uz = ez - up,
+                  uc = col >> up,
+                  ur = row >> up;
+                const req = L.request(uz, uc, ur);
+                const key = `${L.key}|${uz + 1}|${req.url}`;
+                const got = up === 0 ? this.tiles.get(key, req.url, L.access, k * 10) : this.tiles.peek(key);
+                if (got) {
+                  img = got;
+                  pEz = uz;
+                  pCol = uc;
+                  pRow = ur;
+                  break;
+                }
+              }
+              if (!img) {
+                missing = true;
+                continue;
+              }
+              const pDeg = 180 / 2 ** pEz;
+              const pw = -180 + pCol * pDeg,
+                pn = 90 - pRow * pDeg;
+              drawWarped(ctx as unknown as CanvasRenderingContext2D, img, (u, v) => to(pn - v * pDeg, pw + u * pDeg), 6);
+            }
+          }
+        }
+        ctx.globalAlpha = 1;
+        return;
+      }
       for (let j = 0; j < DRAPE_TILES; j++) {
         const y = l.y0 + j;
         if (y < 0 || y >= n) continue;
@@ -338,19 +500,9 @@ export class DrapeAtlas {
       }
       ctx.globalAlpha = 1;
     };
-    // (lon, lat [°] → the picture's pixels, on the level's grid; columns unwrapped round the camera)
-    const to = (lat: number, lon: number): [number, number] => {
-      let X = (lon + 180) / 360;
-      X -= Math.floor(X);
-      let px = (X * n - l.x0) * TILE_PX;
-      const W = n * TILE_PX;
-      const cx = l.u * DRAPE_PX;
-      if (px - cx > W / 2) px -= W;
-      if (cx - px > W / 2) px += W;
-      return [px, (mercRow(Math.max(-85.05, Math.min(85.05, lat))) * n - l.y0) * TILE_PX];
-    };
+    const worldPx = polar ? 0 : n * TILE_PX;
     // (the network links this level wants: their Regions' sizes on its picture — its texel the ground under a pixel)
-    this.g.wantLinks((r) => regionPx(r, to, DRAPE_PX, DRAPE_PX, n * TILE_PX));
+    this.g.wantLinks((r) => regionPx(r, to, DRAPE_PX, DRAPE_PX, worldPx));
     // (a vector document's features: drawn whole on a picture of their own, then laid at its opacity — their overlaps not seen
     // through each other, as a GIS fades a layer)
     const drawVec = (fs: DrapeFeature[], a: number) => {
@@ -365,7 +517,7 @@ export class DrapeAtlas {
         selected: new Set(this.g.selection),
         labels: false,
         shapeLabels: true,
-        worldPx: n * TILE_PX,
+        worldPx,
         image: (f, href) => this.g.image(f, href),
       });
       if (!whole) {

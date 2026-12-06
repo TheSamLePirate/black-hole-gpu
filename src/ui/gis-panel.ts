@@ -15,7 +15,9 @@ import { lang, t, tf } from "../i18n";
 import { type UnitSys, type Units, unitsOf } from "./unitsys";
 import { type BuildingJoins, type JoinBy, type JoinState, type LayerJoin, rampAt } from "../gis/building-join";
 import type { BuildingCard, BuildingSelection } from "../gis/buildings";
+import { GIS_BODIES, type GisBody } from "../gis/body";
 import { addFromCatalogue, CATALOGUE_THEMES, type CatalogueEntry, catalogueSource, GIS_CATALOGUE } from "../gis/catalogue";
+import { parsePlanetaryCoords, searchPlanetaryPlaces } from "../gis/planetary-places";
 import type { DrapeTarget, GisFeature, GisLayer, GisSource, ImportOptions, WmsOptions, XyzOptions } from "../gis/model";
 import { GIS_SAMPLES, sampleBytes } from "../gis/samples";
 import { FILTER_OPS, type FilterOp, fieldsOf, type LayerStyle, toHex } from "../gis/style";
@@ -96,7 +98,11 @@ const THEME_LABEL = (k: string) =>
     city: t("City"),
     sea: t("Sea"),
     world: t("World"),
+    science: t("Science"),
+    missions: t("Missions"),
   })[k] ?? k;
+
+const BODY_LABEL = (b: GisBody) => (b === "moon" ? t("Moon") : b === "mars" ? t("Mars") : t("Earth"));
 
 /** the panel's place: docked on the right (the view's height), or free; its size; the card's height; folded; the tab */
 export interface PanelGeometry {
@@ -172,6 +178,7 @@ export class GisPanel {
   /** (G5, 3rd lot) the vector layers whose join form is open */
   private joinForms = new Set<string>();
   /** (E2) the vector layers whose look form is open */
+  private bodyBtns = new Map<GisBody, HTMLButtonElement>();
   private styleForms = new Set<string>();
   private unEscape: (() => void) | null = null;
   /** a place clicked in the view and what the services said of it (GetFeatureInfo — G2), shown when no feature is selected */
@@ -220,8 +227,19 @@ export class GisPanel {
       testid: "gis-fold-panel",
       onClick: () => this.setFolded(!this.geo.folded),
     });
+    const bodyBar = h("div", { class: "gis-bodies", role: "group", "aria-label": t("Body") });
+    for (const b of GIS_BODIES) {
+      const btn = h(
+        "button",
+        { type: "button", class: "gis-chipbtn", "data-testid": `gis-body-${b}`, "aria-pressed": String(b === this.g.body) },
+        BODY_LABEL(b),
+      ) as HTMLButtonElement;
+      btn.onclick = () => this.g.setBody(b);
+      this.bodyBtns.set(b, btn);
+      bodyBar.append(btn);
+    }
     const dock = button({ label: "⇥", title: t("Dock on the right"), testid: "gis-dock", onClick: () => this.dock() });
-    const head = h("header", { class: "gis-head" }, el("h2", "", t("GIS viewer")), map, dock, this.foldBtn, close);
+    const head = h("header", { class: "gis-head" }, el("h2", "", t("GIS viewer")), bodyBar, map, dock, this.foldBtn, close);
     // (the tabs)
     const nav = h("nav", { class: "gis-tabs", role: "tablist" });
     for (const [k, label] of [
@@ -683,17 +701,23 @@ export class GisPanel {
     else this.say(ok);
   }
 
-  /** a place typed: coordinates (decimal or DMS), else a feature of the project by name, else an address (Photon, Nominatim) */
+  /** a place typed: coordinates (decimal, DMS, or planetary 0..360°), else a feature of the project by name, else local IAU nomenclature (Moon/Mars) or Photon (Earth) */
   private async gotoTyped(q: string) {
     const s = q.trim();
     if (!s) return;
-    const c = parseCoords(s);
+    const c = parseCoords(s) ?? (this.g.body !== "earth" ? parsePlanetaryCoords(s) : null);
     if (c)
       return this.sayWhy(this.g.gotoPlace(c.lat, c.lon), tf("Going to {0}", fmtLatLon(c.lat, c.lon, 5, [t("N"), t("S"), t("E"), t("W")])));
     const f = this.g.search(s, 1)[0];
     if (f?.geom) {
       this.g.select(f.id);
       return this.sayWhy(this.g.goto(f.id), f.name);
+    }
+    if (this.g.body !== "earth") {
+      const p = searchPlanetaryPlaces(this.g.body, s, 1)[0];
+      if (!p) return this.say(tf("« {0} »: no place found", s), true);
+      const dist = Math.max(4000, Math.min(400_000, p.diamKm * 1800));
+      return this.sayWhy(this.g.gotoPlace(p.lat, p.lon, dist), `${p.name} (${p.kind})`);
     }
     this.say(t("Looking for the place…"));
     // (an answer within 12 s, else said not found: a geocoder that hangs leaves no « Looking… » for good)
@@ -704,6 +728,10 @@ export class GisPanel {
 
   /** the bar's state: back and forward, the selection's framing, the measure's buttons, the named views */
   private renderNav() {
+    for (const [b, btn] of this.bodyBtns) {
+      btn.classList.toggle("on", b === this.g.body);
+      btn.setAttribute("aria-pressed", String(b === this.g.body));
+    }
     const st = this.g.viewSteps();
     this.backBtn.disabled = st.back === 0;
     this.fwdBtn.disabled = st.forward === 0;
@@ -1131,9 +1159,11 @@ export class GisPanel {
   async addExample(id: string): Promise<string | null> {
     const s = GIS_SAMPLES.find((x) => x.id === id);
     if (!s) return null;
+    const b = s.body ?? "earth";
+    this.g.setBody(b);
     this.say(tf("Reading {0}…", t(s.title)));
     try {
-      const sid = await this.g.addFile(s.file, await sampleBytes(s));
+      const sid = await this.g.addFile(s.file, await sampleBytes(s), { body: b });
       const src = this.g.sources.get(sid);
       if (src?.state === "error") {
         this.say(tf("Not added: {0}", src.error ?? "?"), true);
@@ -1141,7 +1171,7 @@ export class GisPanel {
       }
       this.openFolders.add(sid);
       this.say(tf("{0} added", t(s.title)));
-      const why = this.g.look(s.view.from, s.view.aim);
+      const why = this.g.look(s.view.from, s.view.aim, b);
       if (why) this.say(why, true);
       return sid;
     } catch (e) {
@@ -1334,6 +1364,7 @@ export class GisPanel {
     this.catList.replaceChildren();
     const list = GIS_CATALOGUE.filter(
       (e) =>
+        (e.body ?? "earth") === this.g.body &&
         (!this.catTheme || e.theme === this.catTheme) &&
         (!q || `${e.title} ${t(e.why)} ${e.url} ${e.layer ?? ""} ${THEME_LABEL(e.theme)}`.toLowerCase().includes(q)),
     );
@@ -1372,7 +1403,7 @@ export class GisPanel {
     );
     let host = "";
     try {
-      host = new URL(e.url).host;
+      host = e.url.startsWith("kerr:") ? t("offline") : new URL(e.url).host;
     } catch {}
     box.append(
       head,
@@ -1387,8 +1418,8 @@ export class GisPanel {
 
   private renderObjects() {
     if (this.root.hidden || this.geo.tab !== "objects") return;
-    // (the vector layers with features, by source)
-    const vec = [...this.g.layers.values()].filter((l) => !l.image && (l.features ?? 0) > 0);
+    // (the vector layers with features on the active body, by source)
+    const vec = [...this.g.layers.values()].filter((l) => !l.image && (l.features ?? 0) > 0 && this.g.bodyOf(l.id) === this.g.body);
     const cur = this.objLayer.value;
     this.objLayer.replaceChildren();
     if (!vec.length) {
@@ -1489,7 +1520,7 @@ export class GisPanel {
       for (const f of found) this.tree.append(this.featureRow(f, 0));
       return;
     }
-    for (const s of this.g.sources.values()) {
+    for (const s of this.g.bodySources()) {
       if (this.onlyShown && !s.layers.some((id) => this.anyShown(id))) continue;
       this.tree.append(this.sourceRow(s));
     }

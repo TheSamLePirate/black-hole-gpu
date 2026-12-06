@@ -5,6 +5,8 @@
 // Nothing is copied: each source is read from its own server when added (direct, or through the game's GIS proxy), under its
 // own terms — its credit given here and in the source's attribution.
 
+import type { GisBody } from "./body";
+import { builtinMissionDoc } from "./planetary-places";
 import type { GisService } from "./service";
 
 /** where to look from: `dist` m from the place on a bearing [°] from it, `up` m over the place's ground; `aim` m over it */
@@ -16,13 +18,15 @@ export interface CatalogueView {
   up: number;
   aim?: number;
 }
-export type CatalogueTheme = "maps" | "outdoors" | "risks" | "history" | "city" | "sea" | "world";
-export const CATALOGUE_THEMES: CatalogueTheme[] = ["maps", "outdoors", "risks", "history", "city", "sea", "world"];
+export type CatalogueTheme = "maps" | "outdoors" | "risks" | "history" | "city" | "sea" | "world" | "science" | "missions";
+export const CATALOGUE_THEMES: CatalogueTheme[] = ["maps", "outdoors", "risks", "history", "city", "sea", "world", "science", "missions"];
 export interface CatalogueEntry {
   id: string;
+  /** (LM4) which body this entry belongs to (absent: `"earth"`) */
+  body?: GisBody;
   theme: CatalogueTheme;
   /** the e2e's batch (one IGN-heavy batch at a time across the lab's Macs) */
-  group: "alps" | "towns" | "world";
+  group: "alps" | "towns" | "world" | "moon" | "mars";
   title: string;
   url: string;
   /** the layer shown (its name in the capabilities); none: all the source's layers */
@@ -440,11 +444,289 @@ export const GIS_CATALOGUE: CatalogueEntry[] = [
     why: "The world's volcanoes active since the last ice age: a WFS answering GeoJSON, read through the proxy",
     credit: "Global Volcanism Program, Smithsonian Institution",
   },
+  // ---------------------------------------------------------------- (LM4) the Moon — scientific & mission layers (probed 6 Dec 2026)
+  {
+    id: "moon-geol-unified",
+    body: "moon",
+    theme: "science",
+    group: "moon",
+    title: "USGS · Unified Geologic Map of the Moon (1:5M)",
+    url: "https://trek.nasa.gov/tiles/Moon/EQ/Unified_Geologic_Map_of_the_Moon_RASTER/1.0.0/WMTSCapabilities.xml",
+    view: { lat: 9.62, lon: -20.08, dist: 120_000, bearing: 180, up: 90_000 },
+    why: "Global 1:5M stratigraphic geologic units, basins and crater ejecta (Fortezzo et al. 2020)",
+    credit: "USGS Astrogeology / NASA Moon Trek (Public Domain)",
+  },
+  {
+    id: "moon-grail-bouguer",
+    body: "moon",
+    theme: "science",
+    group: "moon",
+    title: "NASA GRAIL · Bouguer gravity (L1200)",
+    url: "https://trek.nasa.gov/tiles/Moon/EQ/gggrx_1200a_boug_l1200.eq/1.0.0/WMTSCapabilities.xml",
+    view: { lat: 17.0, lon: 59.1, dist: 350_000, bearing: 180, up: 300_000 },
+    why: "Subsurface mass concentrations (mascons) under lunar basins, measured by GRAIL",
+    credit: "NASA / JPL / MIT GRAIL, Moon Trek",
+  },
+  {
+    id: "moon-feo",
+    body: "moon",
+    theme: "science",
+    group: "moon",
+    title: "Clementine · FeO iron abundance (wt%)",
+    url: "https://trek.nasa.gov/tiles/Moon/EQ/Clem_UVVIS_FeO_Clr_Global_152ppd/1.0.0/WMTSCapabilities.xml",
+    view: { lat: 8.5, lon: 31.4, dist: 350_000, bearing: 180, up: 280_000 },
+    why: "Iron oxide weight percent: basaltic maria vs anorthositic highlands",
+    credit: "NASA / USGS Clementine UVVIS, Moon Trek",
+  },
+  {
+    id: "moon-tio2",
+    body: "moon",
+    theme: "science",
+    group: "moon",
+    title: "Clementine · TiO2 titanium abundance (wt%)",
+    url: "https://trek.nasa.gov/tiles/Moon/EQ/Clem_UVVIS_TiO2_Clr_Global_152ppd/1.0.0/WMTSCapabilities.xml",
+    view: { lat: 8.5, lon: 31.4, dist: 350_000, bearing: 180, up: 280_000 },
+    why: "Titanium dioxide (ilmenite) concentration — key ISRU oxygen/metal resource",
+    credit: "NASA / USGS Clementine UVVIS, Moon Trek",
+  },
+  {
+    id: "moon-he3",
+    body: "moon",
+    theme: "science",
+    group: "moon",
+    title: "LRO + Kaguya · Helium-3 potential (« 3He Dig Here »)",
+    url: "https://trek.nasa.gov/tiles/Moon/EQ/3He_Dig_Here_Layer/1.0.0/WMTSCapabilities.xml",
+    view: { lat: 8.5, lon: 31.4, dist: 350_000, bearing: 180, up: 280_000 },
+    why: "Estimated Helium-3 abundance across lunar maria",
+    credit: "NASA LRO / JAXA Kaguya, Moon Trek",
+  },
+  {
+    id: "moon-minirf-ice",
+    body: "moon",
+    theme: "science",
+    group: "moon",
+    title: "LRO Mini-RF · radar circular polarisation (CPR)",
+    url: "https://trek.nasa.gov/tiles/Moon/EQ/LRO_MiniRF_CPR_Gray_Global_128ppd/1.0.0/WMTSCapabilities.xml",
+    view: { lat: -43.31, lon: -11.36, dist: 120_000, bearing: 180, up: 85_000 },
+    why: "S-band radar circular polarisation ratio: fresh blocky ejecta & polar water-ice signatures",
+    credit: "NASA / JHU-APL LRO Mini-RF, Moon Trek",
+  },
+  {
+    id: "moon-psr-south",
+    body: "moon",
+    theme: "missions",
+    group: "moon",
+    title: "LRO LOLA · South Pole Permanently Shadowed Regions (Artemis)",
+    url: "https://trek.nasa.gov/tiles/Moon/EQ/LRO_LOLA_Illumination_SPole65S_240m_EQ/1.0.0/WMTSCapabilities.xml",
+    view: { lat: -80.0, lon: 0.0, dist: 180_000, bearing: 0, up: 140_000 },
+    why: "Permanently shadowed cold traps & illumination near the lunar South Pole (65°S–90°S)",
+    credit: "NASA GSFC LRO LOLA, Moon Trek",
+  },
+  {
+    id: "moon-apollo15-nac",
+    body: "moon",
+    theme: "missions",
+    group: "moon",
+    title: "LRO NAC · Apollo 15 Hadley Rille (~0.5 m/px)",
+    url: "https://trek.nasa.gov/tiles/Moon/EQ/LRO_NAC_Apollo15_Mosaic_p/1.0.0/WMTSCapabilities.xml",
+    view: { lat: 26.1322, lon: 3.6339, dist: 3500, bearing: 180, up: 2200 },
+    why: "Sub-metre LRO Narrow Angle Camera orthomosaic of the Apollo 15 landing site & Rima Hadley",
+    credit: "NASA / GSFC / ASU LROC, Moon Trek",
+  },
+  {
+    id: "moon-lola-color",
+    body: "moon",
+    theme: "maps",
+    group: "moon",
+    title: "USGS · LOLA colour shaded elevation",
+    url: "https://planetarymaps.usgs.gov/cgi-bin/mapserv?map=/maps/earth/moon_simp_cyl.map&SERVICE=WMS&REQUEST=GetCapabilities",
+    layer: "LOLA_color",
+    view: { lat: -43.31, lon: -11.36, dist: 160_000, bearing: 180, up: 120_000 },
+    why: "Global LOLA colour hypsometry over Tycho and the southern highlands",
+    credit: "USGS Astrogeology / NASA LRO LOLA",
+  },
+  {
+    id: "moon-opm-basemap",
+    body: "moon",
+    theme: "maps",
+    group: "moon",
+    title: "OpenPlanetaryMap · Moon named map (IAU)",
+    url: "https://cartocdn-gusc.global.ssl.fastly.net/opmbuilder/api/v1/map/named/opm-moon-basemap-v0-1/all/{z}/{x}/{y}.png",
+    view: { lat: 9.62, lon: -20.08, dist: 140_000, bearing: 180, up: 100_000 },
+    why: "Stylised lunar topographic map with official IAU crater & mare labels",
+    credit: "OpenPlanetaryMap (CC-BY)",
+  },
+  {
+    id: "moon-missions",
+    body: "moon",
+    theme: "missions",
+    group: "moon",
+    title: "Moon · landing sites (Apollo, Luna, Surveyor, Chang'e, Chandrayaan-3, SLIM)",
+    url: "kerr:missions/moon",
+    view: { lat: 0.6742, lon: 23.4731, dist: 35_000, bearing: 180, up: 25_000 },
+    features: 20,
+    why: "Every historic and modern soft landing on the Moon, with mission attributes (offline GeoJSON)",
+    credit: "NASA NSSDC / PDS / CNSA / ISRO / JAXA",
+  },
+  // ---------------------------------------------------------------- (LM4) Mars — scientific & live rover layers (probed 6 Dec 2026)
+  {
+    id: "mars-m20-traverse",
+    body: "mars",
+    theme: "missions",
+    group: "mars",
+    title: "NASA MMGIS · Perseverance live traverse (Jezero)",
+    url: "https://mars.nasa.gov/mmgis-maps/M20/Layers/json/M20_traverse.json",
+    view: { lat: 18.4447, lon: 77.4508, dist: 4500, bearing: 180, up: 3000 },
+    features: 10,
+    proxy: true,
+    why: "Live Perseverance rover drive path across Jezero Crater delta, direct from NASA JPL MMGIS",
+    credit: "NASA / JPL-Caltech (MMGIS Mars 2020)",
+  },
+  {
+    id: "mars-m20-waypoints",
+    body: "mars",
+    theme: "missions",
+    group: "mars",
+    title: "NASA MMGIS · Perseverance live waypoints (sols)",
+    url: "https://mars.nasa.gov/mmgis-maps/M20/Layers/json/M20_waypoints.json",
+    view: { lat: 18.4447, lon: 77.4508, dist: 4500, bearing: 180, up: 3000 },
+    features: 50,
+    proxy: true,
+    why: "Every Perseverance rover stop with sol, RMC and drive telemetry, live from NASA JPL",
+    credit: "NASA / JPL-Caltech (MMGIS Mars 2020)",
+  },
+  {
+    id: "mars-msl-traverse",
+    body: "mars",
+    theme: "missions",
+    group: "mars",
+    title: "NASA MMGIS · Curiosity live traverse (Gale Crater)",
+    url: "https://mars.nasa.gov/mmgis-maps/MSL/Layers/json/MSL_traverse.json",
+    view: { lat: -4.66, lon: 137.4, dist: 9000, bearing: 180, up: 6000 },
+    features: 10,
+    proxy: true,
+    why: "Live Curiosity rover path climbing Mount Sharp in Gale Crater, from NASA JPL MMGIS",
+    credit: "NASA / JPL-Caltech (MMGIS MSL)",
+  },
+  {
+    id: "mars-msl-waypoints",
+    body: "mars",
+    theme: "missions",
+    group: "mars",
+    title: "NASA MMGIS · Curiosity live waypoints (sols)",
+    url: "https://mars.nasa.gov/mmgis-maps/MSL/Layers/json/MSL_waypoints.json",
+    view: { lat: -4.66, lon: 137.4, dist: 9000, bearing: 180, up: 6000 },
+    features: 50,
+    proxy: true,
+    why: "Every Curiosity rover stop in Gale Crater with sol and distance telemetry",
+    credit: "NASA / JPL-Caltech (MMGIS MSL)",
+  },
+  {
+    id: "mars-jezero-hirise",
+    body: "mars",
+    theme: "missions",
+    group: "mars",
+    title: "MRO HiRISE · Jezero Crater 25 cm/px",
+    url: "https://trek.nasa.gov/tiles/Mars/EQ/JEZ_hirise_soc_006_orthoMosaic_25cm_Eqc_latTs0_lon0_first_dd/1.0.0/WMTSCapabilities.xml",
+    view: { lat: 18.4447, lon: 77.4508, dist: 2500, bearing: 180, up: 1800 },
+    why: "25 cm/pixel HiRISE orthomosaic of Perseverance's landing site and river delta (40× sharper than CTX)",
+    credit: "NASA / JPL / University of Arizona (HiRISE), Mars Trek",
+  },
+  {
+    id: "mars-gale-hirise",
+    body: "mars",
+    theme: "missions",
+    group: "mars",
+    title: "MRO HiRISE · Gale Crater (Curiosity)",
+    url: "https://trek.nasa.gov/tiles/Mars/EQ/curiosity_hirise_mosaic/1.0.0/WMTSCapabilities.xml",
+    view: { lat: -4.5895, lon: 137.4417, dist: 3000, bearing: 180, up: 2200 },
+    why: "Ultra-high-resolution HiRISE mosaic of Bradbury Landing and Mount Sharp foothills",
+    credit: "NASA / JPL / University of Arizona (HiRISE), Mars Trek",
+  },
+  {
+    id: "mars-sim3292-geology",
+    body: "mars",
+    theme: "science",
+    group: "mars",
+    title: "USGS SIM 3292 · Global Geologic Map of Mars",
+    url: "https://trek.nasa.gov/tiles/Mars/EQ/SIM3292_Global_Geology/1.0.0/WMTSCapabilities.xml",
+    view: { lat: -13.9, lon: -59.2, dist: 450_000, bearing: 180, up: 350_000 },
+    why: "Global Martian chronostratigraphy: Noachian, Hesperian and Amazonian units (Tanaka et al. 2014)",
+    credit: "USGS Astrogeology (SIM 3292), Mars Trek",
+  },
+  {
+    id: "mars-themis-night",
+    body: "mars",
+    theme: "science",
+    group: "mars",
+    title: "Mars Odyssey · THEMIS Night IR 100 m (thermal inertia)",
+    url: "https://trek.nasa.gov/tiles/Mars/EQ/THEMIS_NightIR_ControlledMosaics_100m_v2_oct2018/1.0.0/WMTSCapabilities.xml",
+    view: { lat: -13.9, lon: -59.2, dist: 250_000, bearing: 180, up: 180_000 },
+    why: "Nighttime infrared: exposed bedrock glows warm while fine dust cools rapidly",
+    credit: "NASA / JPL / ASU THEMIS, Mars Trek",
+  },
+  {
+    id: "mars-tes-inertia",
+    body: "mars",
+    theme: "science",
+    group: "mars",
+    title: "MGS TES · global thermal inertia",
+    url: "https://trek.nasa.gov/tiles/Mars/EQ/TES_Thermal_Inertia/1.0.0/WMTSCapabilities.xml",
+    view: { lat: -13.9, lon: -59.2, dist: 500_000, bearing: 180, up: 400_000 },
+    why: "Global surface thermal inertia derived from Mars Global Surveyor TES",
+    credit: "NASA / JPL / ASU MGS TES, Mars Trek",
+  },
+  {
+    id: "mars-mola-roughness",
+    body: "mars",
+    theme: "science",
+    group: "mars",
+    title: "MGS MOLA · global surface roughness",
+    url: "https://trek.nasa.gov/tiles/Mars/EQ/mola_roughness/1.0.0/WMTSCapabilities.xml",
+    view: { lat: 18.65, lon: -133.8, dist: 450_000, bearing: 180, up: 350_000 },
+    why: "Laser altimeter pulse-spread surface roughness: lava flows, boulder fields & landing hazards",
+    credit: "NASA GSFC MGS MOLA, Mars Trek",
+  },
+  {
+    id: "mars-mola-color",
+    body: "mars",
+    theme: "maps",
+    group: "mars",
+    title: "MOLA + HRSC · colour shaded elevation (200 m)",
+    url: "https://trek.nasa.gov/tiles/Mars/EQ/Mars_MOLA_blend200ppx_HRSC_ClrShade_clon0dd_200mpp_lzw/1.0.0/WMTSCapabilities.xml",
+    view: { lat: -13.9, lon: -59.2, dist: 450_000, bearing: 180, up: 350_000 },
+    why: "Colour hypsometry from Olympus Mons (+21 km) to Hellas Planitia (−8 km)",
+    credit: "NASA MOLA / ESA HRSC / USGS, Mars Trek",
+  },
+  {
+    id: "mars-opm-basemap",
+    body: "mars",
+    theme: "maps",
+    group: "mars",
+    title: "OpenPlanetaryMap · Mars named map (IAU)",
+    url: "https://cartocdn-gusc.global.ssl.fastly.net/opmbuilder/api/v1/map/named/opm-mars-basemap-v0-2/all/{z}/{x}/{y}.png",
+    view: { lat: -13.9, lon: -59.2, dist: 450_000, bearing: 180, up: 350_000 },
+    why: "Stylised Martian topographic map with official IAU names",
+    credit: "OpenPlanetaryMap (CC-BY)",
+  },
+  {
+    id: "mars-missions",
+    body: "mars",
+    theme: "missions",
+    group: "mars",
+    title: "Mars · landing sites (Viking, Pathfinder, Spirit, Opportunity, Curiosity, InSight, Perseverance, Zhurong)",
+    url: "kerr:missions/mars",
+    view: { lat: 18.4447, lon: 77.4508, dist: 40_000, bearing: 180, up: 28_000 },
+    features: 10,
+    why: "Every successful surface mission on Mars, with agency, year and notes (offline GeoJSON)",
+    credit: "NASA NSSDC / JPL / CNSA",
+  },
 ];
 
-/** The catalogue's entry already among the sources (the same URL): its source's id, or null. */
+/** The catalogue's entry already among the sources (the same URL and body): its source's id, or null. */
 export function catalogueSource(g: GisService, e: CatalogueEntry): string | null {
-  for (const s of g.sources.values()) if (s.url === e.url) return s.id;
+  const b = e.body ?? "earth";
+  for (const s of g.sources.values()) if ((s.body ?? "earth") === b && (s.url === e.url || s.url === `file:${e.id}.geojson`)) return s.id;
   return null;
 }
 
@@ -453,7 +735,14 @@ export function catalogueSource(g: GisService, e: CatalogueEntry): string | null
 export async function addFromCatalogue(g: GisService, id: string): Promise<{ sourceId: string | null; why: string | null }> {
   const e = GIS_CATALOGUE.find((x) => x.id === id);
   if (!e) return { sourceId: null, why: `no « ${id} » in the catalogue` };
-  const sid = catalogueSource(g, e) ?? (await g.addUrl(e.url));
+  const b = e.body ?? "earth";
+  g.setBody(b);
+  const builtin = builtinMissionDoc(e.url);
+  const sid =
+    catalogueSource(g, e) ??
+    (builtin
+      ? await g.addFile(`${e.id}.geojson`, builtin.text, { kind: "geojson", title: e.title, body: b })
+      : await g.addUrl(e.url, { body: b, ...(e.proxy ? { proxy: true } : {}) }));
   const s = g.sources.get(sid);
   if (!s || s.state === "error") return { sourceId: sid, why: s?.error ?? "not read" };
   // (its name and credit in the tree: the catalogue's, not a template's host)
@@ -464,5 +753,5 @@ export async function addFromCatalogue(g: GisService, id: string): Promise<{ sou
     for (const r of s.layers) g.setVisible(r, false, false);
     g.setVisible(L.id, true);
   } else for (const r of s.layers) g.setVisible(r, true);
-  return { sourceId: sid, why: e.view ? g.lookOver(e.view) : null };
+  return { sourceId: sid, why: e.view ? g.lookOver(e.view, b) : null };
 }

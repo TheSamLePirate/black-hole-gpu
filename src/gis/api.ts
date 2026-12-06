@@ -1,6 +1,7 @@
 // The GIS viewer's actions for the automation handle (`__bh.gis`) and TARS (ai/game-tools.ts `gis`): the service's own
 // operations (gis/service.ts), the explorer opened or closed — the same actions, states and checks as the panel's.
 
+import type { GisBody } from "./body";
 import type { BuildingJoins, JoinBy, LayerJoin } from "./building-join";
 import { sourceKey } from "../system/building-cells";
 import type { BuildingKeep } from "./building-keep";
@@ -370,11 +371,16 @@ export function gisApi(
     info: (layerId: string, lat: number, lon: number, z = 15) => g.featureInfo(layerId, lat, lon, z),
     /** waits for the project to be written (before a reload) */
     flush: () => g.flush(),
-    /** (6 Dec) the catalogue of public layers on the web (gis/catalogue.ts): each entry's id, theme, title, URL, layer, what it
-     *  shows, its credit, whether it has a place to look at, its source's id once added */
-    catalogue: () =>
-      GIS_CATALOGUE.map((e) => ({
+    /** (LM0) active planetary body (`"earth"`, `"moon"`, `"mars"`); set when given */
+    body: (b?: GisBody) => {
+      if (b) g.setBody(b);
+      return g.body;
+    },
+    /** (6 Dec, LM4) the catalogue of public layers on the web (gis/catalogue.ts), optionally filtered by body */
+    catalogue: (body?: GisBody) =>
+      GIS_CATALOGUE.filter((e) => !body || (e.body ?? "earth") === body).map((e) => ({
         id: e.id,
+        body: e.body ?? "earth",
         theme: e.theme,
         title: e.title,
         url: e.url,
@@ -389,8 +395,14 @@ export function gisApi(
     fromCatalogue: (id: string) => (panel.addCatalogue ? panel.addCatalogue(id) : addFromCatalogue(g, id)),
     /** (6 Dec) the explorer's place and size (docked or free, x, y, w, h, the card's height, folded, the tab), set from a patch */
     panel: (patch?: Record<string, unknown>) => panel.geometry?.(patch) ?? null,
-    /** the game's examples (3D objects at their real place — gis/samples.ts): their ids, titles, credits */
-    examples: () => GIS_SAMPLES.map((s) => ({ id: s.id, title: s.title, credit: s.credit })),
+    /** the game's examples (3D objects at their real place — gis/samples.ts): their ids, body, titles, credits */
+    examples: (body?: GisBody) =>
+      GIS_SAMPLES.filter((s) => !body || (s.body ?? "earth") === body).map((s) => ({
+        id: s.id,
+        body: s.body ?? "earth",
+        title: s.title,
+        credit: s.credit,
+      })),
     /** one example added as a file (kept, offline) and looked at, as the panel's « Examples »: its source's id, null unknown */
     example: (id: string) => panel.addExample?.(id) ?? Promise.resolve(null),
     /** (G5) the game's building at a place of the view (fractions of its width, height): the pixel's kind, its leaf, its J8 cell and

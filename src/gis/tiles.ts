@@ -64,7 +64,8 @@ export function tileRequest(spec: ImageLayerSpec, name: string, z: number, x: nu
       for (const [k, v] of Object.entries(W.dims ?? {})) u = u.replace(new RegExp(`\\{${k}\\}`, "gi"), encodeURIComponent(v));
       return u;
     };
-    if (/\{TileMatrix\}/i.test(W.template)) return { url: fill(W.template), warp: "merc" };
+    const warp: TileWarp = W.grid === "eq" ? "geo" : "merc";
+    if (/\{TileMatrix\}/i.test(W.template)) return { url: fill(W.template), warp };
     return {
       url: withParams(W.template, {
         SERVICE: "WMTS",
@@ -79,7 +80,7 @@ export function tileRequest(spec: ImageLayerSpec, name: string, z: number, x: nu
         FORMAT: W.format,
         ...(W.dims ?? {}),
       }),
-      warp: "merc",
+      warp,
     };
   }
   const S = spec.wms!;
@@ -140,4 +141,36 @@ export function featureInfoRequest(
     p.Y = j;
   }
   return withParams(S.getFeatureInfo, p);
+}
+
+/** (LM1) One tile of a 2:1 equirectangular WMTS grid (NASA Moon/Mars Trek default028mm: 2^(ez+1) × 2^ez tiles on [-180..180] × [-90..90]). */
+export interface EqTile {
+  ez: number;
+  col: number;
+  row: number;
+  w: number;
+  e: number;
+  n: number;
+  s: number;
+}
+
+/**
+ * (LM1) The 2:1 equirectangular WMTS tiles covering Web Mercator tile `(z, x, y)`, capped at `maxEqZ`.
+ * At `ez = z - 1`, an EQ tile's longitude span equals the Mercator tile's (1 column, 1–2 rows typically).
+ */
+export function eqTilesForMerc(z: number, x: number, y: number, maxEqZ: number): EqTile[] {
+  const g = tileLonLat(z, x, y);
+  const ez = Math.max(0, Math.min(maxEqZ, z - 1));
+  const rows = 2 ** ez;
+  const cols = rows * 2;
+  const deg = 180 / rows;
+  const c0 = Math.max(0, Math.min(cols - 1, Math.floor((g.w + 180) / deg)));
+  const c1 = Math.max(c0, Math.min(cols - 1, Math.floor((g.e - 1e-9 + 180) / deg)));
+  const r0 = Math.max(0, Math.min(rows - 1, Math.floor((90 - g.n) / deg)));
+  const r1 = Math.max(r0, Math.min(rows - 1, Math.floor((90 - g.s - 1e-9) / deg)));
+  const out: EqTile[] = [];
+  for (let row = r0; row <= r1; row++)
+    for (let col = c0; col <= c1; col++)
+      out.push({ ez, col, row, w: -180 + col * deg, e: -180 + (col + 1) * deg, n: 90 - row * deg, s: 90 - (row + 1) * deg });
+  return out;
 }

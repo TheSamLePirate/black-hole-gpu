@@ -15,7 +15,8 @@
 // - The Mercator row: Δψ = atanh(2 cos(φ_C + Δφ/2) sin(Δφ/2) / (1 − sin φ·sin φ_C)) (ψ = atanh sin φ), exact in differences.
 // - Each level's texture coordinates: the camera's own (from doubles, small) plus Δλ and −Δψ times the level's scale.
 
-import { cartToGeodetic, WGS84_A, WGS84_F } from "../system/ellipsoid";
+import { cartToGeodetic, WGS84_F } from "../system/ellipsoid";
+import { bodyFigure, type GisBody } from "./body";
 
 type Vec3 = [number, number, number];
 
@@ -32,24 +33,29 @@ export interface DrapeGeo {
   g0: [number, number, number, number];
   /** p_C = (N_C + h_C) cos φ_C, N_C + h_C, z_c'(φ_C), (unused) */
   g1: [number, number, number, number];
+  /** equatorial radius [m] of the body (LM0/LM2: passed to the drape shader for texel footprint) */
+  a: number;
   lat: number;
   lon: number;
   h: number;
 }
 
-/** The camera's terms (Earth-fixed position [m]). */
-export function drapeGeo(p0: Vec3): DrapeGeo {
-  const g = cartToGeodetic(WGS84_A, WGS84_F, p0);
+/** The camera's terms (body-fixed position [m], Earth by default). */
+export function drapeGeo(p0: Vec3, body: GisBody = "earth"): DrapeGeo {
+  const { a, f } = bodyFigure(body);
+  const e2 = f * (2 - f);
+  const g = cartToGeodetic(a, f, p0);
   const sφ = Math.sin(g.lat),
     cφ = Math.cos(g.lat);
-  const w = 1 - E2 * sφ * sφ;
-  const N = WGS84_A / Math.sqrt(w);
-  const dN = (N * E2 * sφ * cφ) / w;
-  // z_c(φ) = −e² N sin φ
-  const zcp = -E2 * (dN * sφ + N * cφ);
+  const w = 1 - e2 * sφ * sφ;
+  const N = a / Math.sqrt(w);
+  const dN = (N * e2 * sφ * cφ) / w;
+  // z_c(φ) = −e² N sin φ (0 on a sphere)
+  const zcp = -e2 * (dN * sφ + N * cφ);
   return {
     g0: [Math.cos(g.lon), Math.sin(g.lon), cφ, sφ],
     g1: [(N + g.h) * cφ, N + g.h, zcp, 0],
+    a,
     lat: g.lat,
     lon: g.lon,
     h: g.h,
@@ -89,9 +95,10 @@ export function pixelGeo(d: Vec3, G: DrapeGeo, f: (x: number) => number = (x) =>
 }
 
 /** The exact answer, from the absolute geodetic coordinates in doubles (the tests' truth). */
-export function pixelGeoExact(p0: Vec3, d: Vec3): { dLon: number; dLat: number; dPsi: number } {
-  const g0 = cartToGeodetic(WGS84_A, WGS84_F, p0);
-  const g1 = cartToGeodetic(WGS84_A, WGS84_F, [p0[0] + d[0], p0[1] + d[1], p0[2] + d[2]]);
+export function pixelGeoExact(p0: Vec3, d: Vec3, body: GisBody = "earth"): { dLon: number; dLat: number; dPsi: number } {
+  const { a, f } = bodyFigure(body);
+  const g0 = cartToGeodetic(a, f, p0);
+  const g1 = cartToGeodetic(a, f, [p0[0] + d[0], p0[1] + d[1], p0[2] + d[2]]);
   let dLon = g1.lon - g0.lon;
   if (dLon > Math.PI) dLon -= 2 * Math.PI;
   if (dLon < -Math.PI) dLon += 2 * Math.PI;
@@ -99,14 +106,30 @@ export function pixelGeoExact(p0: Vec3, d: Vec3): { dLon: number; dLat: number; 
 }
 
 export interface DrapeLevel {
-  /** the level's zoom, its texture's first tile (column, row); null: unused */
+  /** the level's zoom, its texture's first tile (column, row) */
   z: number;
   x0: number;
   y0: number;
-  /** the camera's texture coordinates on it and the scale of Δλ / −Δψ to them */
+  /** the camera's texture coordinates on it (or polar origin offset) and the scale of Δλ / −Δψ (or polar rad) to them */
   u: number;
   v: number;
   s: number;
+  /** (LM6) 0: Web Mercator, +1: North Pole azimuthal equidistant, -1: South Pole azimuthal equidistant */
+  polar?: number;
+}
+
+/** (LM6) Polar azimuthal equidistant projection [rad from pole]: (px, py) with +y south at North Pole, +y north at South Pole. */
+export function polarXY(lat: number, lon: number, sign: 1 | -1): [number, number] {
+  const r = Math.max(0, Math.PI / 2 - sign * lat);
+  return [r * Math.sin(lon), -sign * r * Math.cos(lon)];
+}
+
+/** (LM6) Inverse of `polarXY`: (px, py) [rad] → [lat, lon] [rad]. */
+export function polarToLatLon(px: number, py: number, sign: 1 | -1): [number, number] {
+  const r = Math.hypot(px, py);
+  const lat = sign * Math.max(-Math.PI / 2, Math.min(Math.PI / 2, Math.PI / 2 - r));
+  const lon = Math.atan2(px, -sign * py);
+  return [lat, lon];
 }
 
 /** The camera's place on the Web Mercator grid [0, 1) (x east, y south). */
@@ -116,13 +139,38 @@ export function mercXY(lat: number, lon: number): [number, number] {
   return [x - Math.floor(x), (1 - Math.atanh(Math.sin(la)) / Math.PI) / 2];
 }
 
+/** Latitude threshold [rad] above which the drape switches to polar azimuthal equidistant (80° — LM6). */
+export const POLAR_LAT = (80 * Math.PI) / 180;
+
 /**
  * The atlas's levels for a view: the finest whose texel is ~ the ground under the camera's pixel (`footM` [m]), then each coarser,
  * each texture `DRAPE_TILES` tiles wide with the camera in its middle two (a tile's margin round it at least).
+ * Above ±80° (LM6: Moon South Pole / Artemis III, Mars polar caps), uses polar azimuthal equidistant with zero pole singularity.
  */
-export function drapeLevels(lat: number, lon: number, footM: number, maxZ = DRAPE_MAX_Z): DrapeLevel[] {
+export function drapeLevels(lat: number, lon: number, footM: number, maxZ = DRAPE_MAX_Z, body: GisBody = "earth"): DrapeLevel[] {
+  const bodyA = bodyFigure(body).a;
+  if (Math.abs(lat) > POLAR_LAT) {
+    const sign: 1 | -1 = lat >= 0 ? 1 : -1;
+    const texel0 = (2 * Math.PI * bodyA) / 256;
+    const zf = Math.round(Math.log2(texel0 / Math.max(0.05, footM)));
+    const z0 = Math.max(0, Math.min(maxZ, zf));
+    const [px, py] = polarXY(lat, lon, sign);
+    const out: DrapeLevel[] = [];
+    for (let k = 0; k < DRAPE_LEVELS; k++) {
+      const z = z0 - k;
+      if (z < 0) break;
+      // (each tile is (2π / 2^z) radians wide; 4 tiles = span radians)
+      const tileRad = (2 * Math.PI) / 2 ** z;
+      const x0 = Math.floor(px / tileRad - DRAPE_TILES / 2 + 0.5);
+      const y0 = Math.floor(py / tileRad - DRAPE_TILES / 2 + 0.5);
+      const s = 1 / (tileRad * DRAPE_TILES);
+      // (uv = (p - origin) * s = (-origin * s) + p * s → u = -x0 / DRAPE_TILES, v = -y0 / DRAPE_TILES)
+      out.push({ z, x0, y0, u: -x0 / DRAPE_TILES, v: -y0 / DRAPE_TILES, s, polar: sign });
+    }
+    return out;
+  }
   // (a texel at zoom z: 2πa cos φ / (256 · 2^z) metres)
-  const texel0 = (2 * Math.PI * WGS84_A * Math.max(0.02, Math.cos(lat))) / 256;
+  const texel0 = (2 * Math.PI * bodyA * Math.max(0.02, Math.cos(lat))) / 256;
   const zf = Math.round(Math.log2(texel0 / Math.max(0.05, footM)));
   const z0 = Math.max(0, Math.min(maxZ, zf));
   const [X, Y] = mercXY(lat, lon);
@@ -143,5 +191,5 @@ export function drapeLevels(lat: number, lon: number, footM: number, maxZ = DRAP
   return out;
 }
 
-/** A level's identity: what its texture holds (its zoom and first tile). */
-export const levelKey = (l: DrapeLevel) => `${l.z}/${l.x0}/${l.y0}`;
+/** A level's identity: what its texture holds (its zoom, first tile, and polar sign when polar). */
+export const levelKey = (l: DrapeLevel) => (l.polar ? `p${l.polar}/${l.z}/${l.x0}/${l.y0}` : `${l.z}/${l.x0}/${l.y0}`);

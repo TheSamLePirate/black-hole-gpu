@@ -2,9 +2,12 @@
 // with its identity, its revision and its state — what the explorer, TARS and `__bh.gis` all read and act on through one
 // service (gis/service.ts). Plain data: kept in IndexedDB as is, sent to a worker as is.
 
+import type { GisBody } from "./body";
 import type { LonLatBox, WmsVersion } from "./crs";
 import type { ModelPose } from "./mesh";
 import type { LayerStyle } from "./style";
+
+export { GIS_BODIES, isGisBody, type GisBody } from "./body";
 
 /** model: a 3D object's file added alone (glTF/GLB, COLLADA — G4-3D), placed where the view looked */
 export type SourceKind = "wms" | "wmts" | "xyz" | "kml" | "geojson" | "model";
@@ -27,13 +30,15 @@ export interface ImageLayerSpec {
     infoFormats: string[];
     dims: Record<string, string>;
   };
-  /** WMTS: a KVP or RESTful template with {TileMatrix} {TileRow} {TileCol} filled for a Web Mercator–like matrix set */
+  /** WMTS: a KVP or RESTful template with {TileMatrix} {TileRow} {TileCol} filled for a Web Mercator or 2:1 equirectangular matrix set */
   wmts?: {
     template: string;
     matrixSet: string;
     matrices: { id: string; z: number }[];
     format: string;
     style: string;
+    /** (LM1) `"merc"` (Web Mercator, default when absent) or `"eq"` (2:1 plate carrée: 2^(z+1) × 2^z tiles on [-180..180] × [-90..90], NASA Trek) */
+    grid?: "merc" | "eq";
     /** its dimensions at their defaults (`Time`: `current`…) — absent in a project kept before 6 Dec 2026 */
     dims?: Record<string, string>;
   };
@@ -190,6 +195,8 @@ export interface GisSource {
   format?: ImportFormat;
   /** (E4) the import's choices, kept: the title, the proxy forced, a WMS's or an XYZ's options, a WFS's type */
   opts?: ImportOptions;
+  /** (LM0) which body this source belongs to (absent: `"earth"`, backwards-compatible with projects saved before 6 Dec 2026) */
+  body?: GisBody;
 }
 
 /** (E4) The formats read into GeoJSON. */
@@ -225,6 +232,8 @@ export interface ImportOptions {
   xyz?: XyzOptions;
   /** a WFS's feature type (its Name) */
   wfsType?: string;
+  /** (LM0) which body this source belongs to (default: the service's active body) */
+  body?: GisBody;
 }
 
 /** The whole project: what is kept across reloads. */
@@ -236,8 +245,8 @@ export interface GisProject {
   order: string[];
   /** (E1) the whole GIS's opacity (absent: 1) */
   opacity?: number;
-  /** (E3) the named views: the free camera's place and aim (gis/frame.ts Framing) */
-  views?: { name: string; f: import("./frame").Framing }[];
+  /** (E3, LM0) the named views: the free camera's place and aim (gis/frame.ts Framing), with its body (absent: `"earth"`) */
+  views?: { name: string; body?: GisBody; f: import("./frame").Framing }[];
   /** (G5, 5th lot) the game's building selected and the layers joined to the buildings, kept with the project */
   buildings?: GisBuildingsKept;
   /** (G4-3D, animations) the 3D objects' animations as the player set them, by feature */

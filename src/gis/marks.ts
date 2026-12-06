@@ -5,7 +5,8 @@
 // absolute over the sea (KML's EGM96 heights taken as EGM2008's, said in the card) — never before the geoid's map is in.
 
 import type { TrafficMark } from "../controller/traffic";
-import { geodeticToCart, WGS84_A, WGS84_F } from "../system/ellipsoid";
+import { geodeticToCart } from "../system/ellipsoid";
+import { bodyFigure, type GisBody } from "./body";
 import type { GisFeature } from "./model";
 import type { GisService } from "./service";
 import { withAlpha } from "./style";
@@ -13,13 +14,15 @@ import { withAlpha } from "./style";
 type Vec3 = [number, number, number];
 
 export interface MarkView {
-  /** our place in the Earth's coordinates [m] (Earth-fixed) */
+  /** our place in the body's coordinates [m] (body-fixed) */
   p0: Vec3;
-  /** an Earth vector → the camera's axes (right, up, forward) [m] */
+  /** a body-fixed vector → the camera's axes (right, up, forward) [m] */
   toCam(v: Vec3): Vec3;
   /** the view's place [°] */
   lat: number;
   lon: number;
+  /** (LM0) which body's figure to place marks on (default: `"earth"`) */
+  body?: GisBody;
 }
 
 export interface MarkGround {
@@ -45,8 +48,10 @@ export function pointHeight(f: GisFeature, lat: number, lon: number, z: number |
 export function gisMarks(g: GisService, V: MarkView, G: MarkGround, o: { reach?: number; max?: number } = {}): TrafficMark[] {
   const reach = o.reach ?? 60_000;
   const max = o.max ?? 64;
-  const dLat = reach / 111_000,
-    dLon = reach / (111_000 * Math.max(0.05, Math.cos(V.lat * D)));
+  const fig = bodyFigure(V.body);
+  const mPerDeg = fig.a * D;
+  const dLat = reach / mPerDeg,
+    dLon = reach / (mPerDeg * Math.max(0.05, Math.cos(V.lat * D)));
   const near: { f: GisFeature; lat: number; lon: number; z?: number }[] = [];
   for (const f of g.shownFeatures()) {
     if (f.geom?.type !== "Point") continue;
@@ -70,7 +75,7 @@ export function gisMarks(g: GisService, V: MarkView, G: MarkGround, o: { reach?:
     if (a < 0.02) continue;
     const h = pointHeight(n.f, n.lat, n.lon, n.z, G);
     if (h === null) continue;
-    const q = geodeticToCart(WGS84_A, WGS84_F, n.lat * D, n.lon * D, h);
+    const q = geodeticToCart(fig.a, fig.f, n.lat * D, n.lon * D, h);
     const rel: Vec3 = [q[0] - V.p0[0], q[1] - V.p0[1], q[2] - V.p0[2]];
     const d2 = rel[0] * rel[0] + rel[1] * rel[1] + rel[2] * rel[2];
     if (d2 > reach * reach) continue;
