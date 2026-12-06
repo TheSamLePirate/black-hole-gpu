@@ -29,9 +29,9 @@ export const CURRENT_UI_GRAPH: UiGraph = {
   version: "1.0.0-baseline",
   capturedAt: "2026-12-06",
   taxonomies: {
-    title: ["foot", "plane", "ship", "airport", "free", "studio"],
-    pause: ["foot", "plane", "ship", "airport", "free", "studio"],
-    topbar: ["foot", "plane", "ship", "airport", "free", "studio"],
+    title: ["foot", "plane", "ship", "airport", "free"],
+    pause: ["foot", "plane", "ship", "airport", "free"],
+    topbar: ["foot", "plane", "ship", "airport", "free", "photo"],
     implicit: [],
   },
   bodyFlags: [

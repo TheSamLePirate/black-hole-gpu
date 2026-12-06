@@ -1453,7 +1453,7 @@ export class ShipRenderer {
       (isTraffic(id) ? this.loadTraffic(id) : this.loadVessel(id)).then(
         () => this.onLoaded?.(),
         (e) => {
-          const name = isTraffic(id) ? id : VESSELS[id].name;
+          const name = isTraffic(id) ? id : (VESSELS[id]?.name ?? String(id));
           // (the network's failure — offline, a file the Service Worker never kept —: the craft not drawn for now, asked
           // again after a while; it had stayed "loading" for the session, never asked again — zones-usa-night, 10 Nov 2026)
           if (e instanceof TypeError) {

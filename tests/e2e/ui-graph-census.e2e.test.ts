@@ -214,14 +214,14 @@ describe.skipIf(!E2E)("ui-graph-census: exhaustive live DOM, menus, modes & side
     await app.waitFor(`!!document.querySelector('[data-testid="pads"]')`, 4_000);
     await app.press("Escape");
     await app.waitFor(`!document.querySelector('[data-testid="pads"]')`, 4_000);
-    // Live confirmation of INV-2 asymmetric return: ControlsScreen opened instead of Settings!
-    const landedOnControls = await app.js<boolean>(`!!document.querySelector('[data-testid="controls"]')`);
-    expect(landedOnControls).toBe(true);
+    // Live confirmation of L3 symmetric return: Settings → Pads → Escape returns to Settings (not ControlsScreen)!
+    await app.waitFor(`!!document.querySelector('[data-testid="settings"]')`, 4_000);
+    const landedOnSettings = await app.js<boolean>(
+      `!!document.querySelector('[data-testid="settings"]') && !document.querySelector('[data-testid="controls"]')`,
+    );
+    expect(landedOnSettings).toBe(true);
     await app.press("Escape");
-    await app.waitFor(`!document.querySelector('[data-testid="controls"]')`, 4_000);
-    if (await app.js<boolean>(`!!document.querySelector('[data-testid="settings"]')`)) {
-      await app.press("Escape");
-    }
+    await app.waitFor(`!document.querySelector('[data-testid="settings"]')`, 4_000);
     if (await app.js<boolean>(`document.body.classList.contains("paused")`)) {
       await app.press("Escape");
       await app.waitFor(`!document.body.classList.contains("paused")`, 4_000);
@@ -434,6 +434,13 @@ describe.skipIf(!E2E)("ui-graph-census: exhaustive live DOM, menus, modes & side
       15_000,
     );
     await assertBodyFlagsKnown(app);
+    recordStageErrors("5a-f35-launch");
+
+    // Sam's invariant rule (L4): Time + Camera stay visible in ship mode too!
+    const invInShip = await app.js<{ camVis: boolean; timeVis: boolean }>(
+      `({ camVis: !document.querySelector('#btn-camera')?.closest('[hidden], .tb-off'), timeVis: !document.querySelector('#topbar .tb-time')?.closest('[hidden]') })`,
+    );
+    expect(invInShip).toEqual({ camVis: true, timeVis: true });
 
     for (const p of [
       { surfaceId: "route-panel", openJs: `__bh.flight.route.open()`, visibleSel: '[data-testid="route-panel"]' },
@@ -452,6 +459,7 @@ describe.skipIf(!E2E)("ui-graph-census: exhaustive live DOM, menus, modes & side
       },
     ]) {
       allResults.push(await probeSurface(app, p));
+      recordStageErrors(`5b-${p.surfaceId}`);
       if (await app.js<boolean>(`!!document.querySelector('[data-testid="challenge-panel"]')`)) {
         await app.press("Escape");
         await app.waitFor(`!document.querySelector('[data-testid="challenge-panel"]')`, 3_000);
@@ -465,7 +473,7 @@ describe.skipIf(!E2E)("ui-graph-census: exhaustive live DOM, menus, modes & side
     expect(insZ).toBe(31);
     await app.press("Backspace"); // stop lesson cleanly
 
-    recordStageErrors("5-jet-f35");
+    recordStageErrors("5c-instructor");
     await app.stepDone("Avion OK (F-35B, JetMap, Brief, Editor, InstructorPanel z:31)");
   }, 90_000);
 

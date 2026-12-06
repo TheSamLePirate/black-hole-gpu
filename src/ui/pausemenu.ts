@@ -130,14 +130,14 @@ export const DRAWERS: Record<DrawerId, { title: Text; hint: Text; items: { id: s
         hint: { fr: "Le hangar, les missions, les destinations", en: "The hangar, the missions, the destinations" },
       },
       {
-        id: "mode-free",
-        title: { fr: "Caméra libre", en: "Free camera" },
-        hint: { fr: "La galerie : trous noirs, Gargantua…", en: "The gallery: black holes, Gargantua…" },
-      },
-      {
         id: "mode-airport",
         title: { fr: "Aéroport", en: "Airport" },
         hint: { fr: "Le trafic réel filmé en direct sur les pistes", en: "Live real-world traffic filmed on the runways" },
+      },
+      {
+        id: "mode-free",
+        title: { fr: "Caméra libre", en: "Free camera" },
+        hint: { fr: "La galerie : trous noirs, Gargantua…", en: "The gallery: black holes, Gargantua…" },
       },
     ],
   },
