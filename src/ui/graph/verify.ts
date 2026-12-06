@@ -391,7 +391,7 @@ export function verifyUiGraph(
     }
   }
 
-  // INV-9: SCREEN-ZONE-COLLISIONS
+  // INV-9: SCREEN-ZONE-COLLISIONS (explicitly declared + automatically computed fixed/non-draggable overlaps per zone)
   for (const col of graph.screenCollisions) {
     push({
       id: `inv9:collision:${col.id}`,
@@ -400,6 +400,51 @@ export function verifyUiGraph(
       subject: `${col.zone} (${col.surfaces.join(" × ")})`,
       detail: col.detail,
     });
+  }
+  {
+    const fixedByZone = new Map<string, (typeof graph.surfaces)[number][]>();
+    for (const s of graph.surfaces) {
+      // Only non-draggable, non-fullscreen, non-modal elements that anchor to a fixed screen edge/corner can collide silently.
+      // Exclude the root topbar (publishes --tb-bottom) and transient button-anchored popovers.
+      if (
+        s.id === "topbar" ||
+        s.windowing.draggable ||
+        s.screenZone === "fullscreen" ||
+        s.screenZone === "embedded" ||
+        s.kind === "modal" ||
+        s.kind === "fullscreen" ||
+        s.kind === "popover" ||
+        s.kind === "wheel" ||
+        s.expectedTier === "tip"
+      ) {
+        continue;
+      }
+      const list = fixedByZone.get(s.screenZone) ?? [];
+      list.push(s);
+      fixedByZone.set(s.screenZone, list);
+    }
+    const allModes = graph.taxonomies.topbar;
+    for (const [zone, list] of [...fixedByZone.entries()].sort((a, b) => a[0].localeCompare(b[0]))) {
+      if (list.length < 2) continue;
+      // Check if at least 2 elements in this fixed zone can appear in the same mode
+      const coOccur = new Set<string>();
+      for (const m of allModes) {
+        const active = list.filter((s) => s.modesAllowed === "all" || s.modesAllowed.includes(m));
+        if (active.length >= 2) {
+          for (const a of active) coOccur.add(a.id);
+        }
+      }
+      if (coOccur.size >= 2) {
+        const ids = [...coOccur].sort();
+        push({
+          id: `inv9:zone-overlap:${zone}`,
+          invariant: "INV-9:SCREEN-ZONE-COLLISIONS",
+          severity: "warn",
+          subject: `${zone} (${ids.length} fixed elements)`,
+          detail: `${ids.length} non-draggable elements share fixed zone "${zone}" without a shared layout rail: ${ids.join(", ")}.`,
+        });
+      }
+    }
   }
 
   // INV-10: AUTOMATION-COVERAGE (every interactive surface & topbar action reachable via __bh AND TARS)

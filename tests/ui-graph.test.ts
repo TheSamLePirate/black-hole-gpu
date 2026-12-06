@@ -4,9 +4,17 @@ import { groundUiGraph } from "../src/ui/graph/grounding.ts";
 import type { UiGraph } from "../src/ui/graph/schema.ts";
 import { diffAgainstBaseline, toMermaid, verifyUiGraph } from "../src/ui/graph/verify.ts";
 
-// Ratchet: ALL 79 baseline violations captured on 2026-12-06 have been driven down to ZERO across Lots L0–L4!
-// Any regression on any of INV-1..INV-11 now fails tests immediately.
-const BASELINE_VIOLATION_IDS = [] as const;
+// Ratchet: ALL 79 structural violations (INV-1..8, INV-10..12) are ZERO.
+// Computed INV-9 automatically detects the 6 real fixed-zone overlaps still open in the current CSS layout
+// (until unified flex rails / WM grid replace raw fixed positioning). No new overlap can slip in silently!
+const BASELINE_VIOLATION_IDS = [
+  "inv9:zone-overlap:bottom-center",
+  "inv9:zone-overlap:bottom-left",
+  "inv9:zone-overlap:bottom-right",
+  "inv9:zone-overlap:top-center",
+  "inv9:zone-overlap:top-left",
+  "inv9:zone-overlap:top-right",
+] as const;
 
 describe("UI Reference Graph — current baseline", () => {
   test("100% grounded in real source files, DOM anchors, __bh & TARS", async () => {
@@ -242,5 +250,57 @@ describe("UI Graph Verifier — negative & positive witnesses (règle 3)", () =>
     const ids = report.byInvariant["INV-12:SCREEN-LAYOUT-AND-GRID"].map((v) => v.id);
     expect(ids).toContain("inv12:empty-appear-condition:tool-a");
     expect(ids).toContain("inv12:draggable-outside-wm-grid:tool-a");
+  });
+
+  test("positive witness: computed INV-9 automatically detects fixed-zone overlap without manual screenCollisions", () => {
+    const g = cleanGraph();
+    const fixed = {
+      draggable: false,
+      resizable: "none" as const,
+      implementation: "none" as const,
+      persistence: "none" as const,
+      reclampOnResize: false,
+      bringToFront: false,
+    };
+    const mutated: UiGraph = {
+      ...g,
+      surfaces: [
+        ...g.surfaces,
+        {
+          id: "hud-a",
+          label: "HUD A",
+          file: "src/main.ts",
+          domAnchor: "hud-a",
+          kind: "hud",
+          screenZone: "top-left",
+          zIndex: 10,
+          expectedTier: "chrome",
+          windowing: fixed,
+          escape: "n/a",
+          modesAllowed: "all",
+          userFacing: false,
+          passiveChrome: true,
+          automation: { bh: null, tars: null },
+        },
+        {
+          id: "hud-b",
+          label: "HUD B",
+          file: "src/main.ts",
+          domAnchor: "hud-b",
+          kind: "hud",
+          screenZone: "top-left",
+          zIndex: 12,
+          expectedTier: "chrome",
+          windowing: fixed,
+          escape: "n/a",
+          modesAllowed: "all",
+          userFacing: false,
+          passiveChrome: true,
+          automation: { bh: null, tars: null },
+        },
+      ],
+    };
+    const report = verifyUiGraph(mutated);
+    expect(report.byInvariant["INV-9:SCREEN-ZONE-COLLISIONS"].map((v) => v.id)).toContain("inv9:zone-overlap:top-left");
   });
 });
