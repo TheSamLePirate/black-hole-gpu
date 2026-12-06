@@ -133,12 +133,78 @@ export interface GisFixture {
   port: number;
   /** requests seen, by kind (GetMap, GetFeatureInfo, …) */
   seen: Map<string, number>;
+  /** (E4) every request's host, path and query, in order */
+  log: string[];
   stop(): void;
 }
+
+/** (E4) A WFS 1.1.0's capabilities: two feature types over Chamonix, GeoJSON announced. */
+const WFS_CAPS = (base: string) => `<?xml version="1.0" encoding="UTF-8"?>
+<wfs:WFS_Capabilities version="1.1.0" xmlns:wfs="http://www.opengis.net/wfs" xmlns:ows="http://www.opengis.net/ows" xmlns:xlink="http://www.w3.org/1999/xlink">
+<ows:ServiceIdentification><ows:Title>Témoin WFS (kerr)</ows:Title></ows:ServiceIdentification>
+<ows:OperationsMetadata><ows:Operation name="GetFeature"><ows:DCP><ows:HTTP><ows:Get xlink:href="${base}/wfs?"/></ows:HTTP></ows:DCP>
+<ows:Parameter name="outputFormat"><ows:Value>text/xml; subtype=gml/3.1.1</ows:Value><ows:Value>application/json</ows:Value></ows:Parameter></ows:Operation></ows:OperationsMetadata>
+<FeatureTypeList>
+ <FeatureType><Name>kerr:refuges</Name><Title>Refuges</Title><ows:WGS84BoundingBox><ows:LowerCorner>6.8 45.85</ows:LowerCorner><ows:UpperCorner>6.95 45.95</ows:UpperCorner></ows:WGS84BoundingBox></FeatureType>
+ <FeatureType><Name>kerr:lacs</Name><Title>Lacs</Title><ows:WGS84BoundingBox><ows:LowerCorner>6.8 45.85</ows:LowerCorner><ows:UpperCorner>6.95 45.95</ows:UpperCorner></ows:WGS84BoundingBox></FeatureType>
+</FeatureTypeList></wfs:WFS_Capabilities>`;
+
+/** (E4) The WFS's features in GeoJSON, by type. */
+export const WFS_FEATURES: Record<string, unknown> = {
+  "kerr:refuges": {
+    type: "FeatureCollection",
+    features: [
+      {
+        type: "Feature",
+        properties: { nom: "Refuge du Lac Blanc", alt: 2352 },
+        geometry: { type: "Point", coordinates: [6.8848, 45.9692] },
+      },
+      {
+        type: "Feature",
+        properties: { nom: "Refuge de Bellachat", alt: 2136 },
+        geometry: { type: "Point", coordinates: [6.8357, 45.8986] },
+      },
+    ],
+  },
+  "kerr:lacs": {
+    type: "FeatureCollection",
+    features: [
+      {
+        type: "Feature",
+        properties: { nom: "Lac témoin" },
+        geometry: {
+          type: "Polygon",
+          coordinates: [
+            [
+              [6.85, 45.9],
+              [6.87, 45.9],
+              [6.87, 45.91],
+              [6.85, 45.91],
+              [6.85, 45.9],
+            ],
+          ],
+        },
+      },
+    ],
+  },
+};
+
+/** (E4) A GPX: a waypoint and a track of two segments over Chamonix. */
+export const GPX_WITNESS = `<?xml version="1.0" encoding="UTF-8"?>
+<gpx version="1.1" creator="kerr" xmlns="http://www.topografix.com/GPX/1/1"><metadata><name>Trace témoin</name></metadata>
+<wpt lat="45.9237" lon="6.8694"><ele>1035</ele><name>Église</name></wpt>
+<trk><name>Sentier</name><trkseg><trkpt lat="45.90" lon="6.85"/><trkpt lat="45.91" lon="6.86"/><trkpt lat="45.92" lon="6.87"/></trkseg>
+<trkseg><trkpt lat="45.93" lon="6.88"/><trkpt lat="45.94" lon="6.89"/></trkseg></trk></gpx>`;
+
+/** (E4) A CSV of places by lat/lon (semicolons, a comma decimal), and one by WKT. */
+export const CSV_WITNESS = "nom;lat;lon;alt\nÉglise;45,9237;6,8694;1035\nTacul;45,8326;6,865;4248\nsans lieu;;;0\n";
+export const WKT_CSV_WITNESS =
+  'id,wkt\n1,"POLYGON ((6.85 45.9, 6.87 45.9, 6.87 45.91, 6.85 45.91, 6.85 45.9))"\n2,"LINESTRING (6.84 45.89, 6.88 45.93)"\n';
 
 /** The witness service started on a free port. `cors`: whether it sends CORS headers (false: the proxy's case). */
 export function startGisFixture(o: { cors?: boolean; port?: number } = {}): GisFixture {
   const seen = new Map<string, number>();
+  const log: string[] = [];
   const head = (type: string) => ({ "content-type": type, ...(o.cors !== false ? { "access-control-allow-origin": "*" } : {}) });
   const server = Bun.serve({
     port: o.port ?? 0,
@@ -146,7 +212,24 @@ export function startGisFixture(o: { cors?: boolean; port?: number } = {}): GisF
       const u = new URL(req.url);
       const q = new Map([...u.searchParams].map(([k, v]) => [k.toUpperCase(), v]));
       const base = `http://${u.host}`;
+      log.push(`${u.host}${u.pathname}${u.search}`);
+      if (log.length > 5000) log.splice(0, 1000);
       if (u.pathname === "/rando.kml") return new Response(KML_WITNESS, { headers: head("application/vnd.google-earth.kml+xml") });
+      // (E4) a GPX, CSV files, a WFS
+      if (u.pathname === "/trace.gpx") return new Response(GPX_WITNESS, { headers: head("application/gpx+xml") });
+      if (u.pathname === "/lieux.csv") return new Response(CSV_WITNESS, { headers: head("text/csv") });
+      if (u.pathname === "/zones.csv") return new Response(WKT_CSV_WITNESS, { headers: head("text/csv") });
+      if (u.pathname === "/wfs") {
+        const r = (q.get("REQUEST") ?? "").toUpperCase();
+        seen.set(`WFS ${r}`, (seen.get(`WFS ${r}`) ?? 0) + 1);
+        if (r === "GETCAPABILITIES") return new Response(WFS_CAPS(base), { headers: head("text/xml") });
+        const fc = WFS_FEATURES[q.get("TYPENAME") ?? q.get("TYPENAMES") ?? ""];
+        if (r === "GETFEATURE" && fc && /json/i.test(q.get("OUTPUTFORMAT") ?? ""))
+          return new Response(JSON.stringify(fc), { headers: head("application/json") });
+        return new Response('<ExceptionReport><Exception exceptionCode="InvalidParameterValue"/></ExceptionReport>', {
+          headers: head("text/xml"),
+        });
+      }
       // (E1) a plain XYZ layer of one colour: /xyz/<r>,<g>,<b>/{z}/{x}/{y}.png — two of them over each other show their order
       const xyz = /^\/xyz\/(\d+),(\d+),(\d+)\/\d+\/\d+\/\d+\.png$/.exec(u.pathname);
       if (xyz) {
@@ -183,7 +266,7 @@ export function startGisFixture(o: { cors?: boolean; port?: number } = {}): GisF
       return new Response("bad request", { status: 400 });
     },
   });
-  return { url: `http://localhost:${server.port}`, port: server.port!, seen, stop: () => server.stop(true) };
+  return { url: `http://localhost:${server.port}`, port: server.port!, seen, log, stop: () => server.stop(true) };
 }
 
 /** A hiking KML over the witness's control points (a refuge, a path, a zone with a hole). */

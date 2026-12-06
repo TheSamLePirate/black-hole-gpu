@@ -13945,6 +13945,10 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
         this.rasterHaltonNow ? this.haltonNdc(t) : [0, 0],
         // (the profiler's row asked only when the pass is encoded: an unwritten one would read as a time)
         () => this.prof.pass("gis drape").timestampWrites,
+        // (V1, the GIS in flight: the craft drawn after the history kept over the drape)
+        (s.ship || this.craftsShown) && this.ship.ready && !this.debugSkipShip
+          ? { tex: this.ship.target(t.hdr).resolved, mask: this.ship.target(t.hdr).scene, rect: this.ship.rectFor(t.hdr) }
+          : null,
       );
     this.encodeTerrainRasterInspector(enc, t, outTex, s);
     this.encodeEotsInset(enc, outTex);

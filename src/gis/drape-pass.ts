@@ -25,7 +25,7 @@ export interface DrapeFrame {
   fade: [number, number];
 }
 
-const U_FLOATS = (9 + DRAPE_LEVELS) * 4;
+const U_FLOATS = (10 + DRAPE_LEVELS) * 4;
 
 export class GisDrapePass {
   /** each target's texture array (null: none yet — the empty one bound) */
@@ -140,6 +140,10 @@ export class GisDrapePass {
     hdr: boolean,
     jitter: readonly [number, number],
     stamp?: () => GPURenderPassTimestampWrites | undefined,
+    /** (V1) the flown craft's image composited after the history (the ship renderer's `resolved`, the depth's size), its mask of
+     *  the pixels composed into the scene (`scene`: r 1 — a cabin from inside among them, its depth 0) and its box [px] — the drape
+     *  kept off both; null: no craft drawn */
+    craft?: { tex: GPUTexture; mask: GPUTexture; rect: readonly [number, number, number, number] } | null,
   ) {
     const F = this.frame;
     if (!F?.levels.length || !this.tex[0]) return;
@@ -164,6 +168,7 @@ export class GisDrapePass {
       any ||= bits !== 0;
       u.set([l.u, l.v, l.s, bits], 36 + k * 4);
     }
+    u.set(craft ? craft.rect : [0, 0, 0, 0], 36 + DRAPE_LEVELS * 4);
     if (!any) return;
     this.device.queue.writeBuffer(this.ubuf!, 0, u);
     const pipe = this.pipe(format);
@@ -185,6 +190,8 @@ export class GisDrapePass {
           { binding: 4, resource: this.samp! },
           { binding: 5, resource: this.views[1] ?? this.emptyView! },
           { binding: 6, resource: this.views[2] ?? this.emptyView! },
+          { binding: 7, resource: (craft?.tex ?? this.noVis!).createView() },
+          { binding: 8, resource: (craft?.mask ?? this.noVis!).createView() },
         ],
       }),
     );

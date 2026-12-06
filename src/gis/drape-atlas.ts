@@ -11,7 +11,7 @@ import { drawFeatures, regionPx } from "./draw2d";
 import { DRAPE_TARGETS, type DrapeTarget, type GisFeature } from "./model";
 import { gisFetch } from "./net";
 import type { GisService } from "./service";
-import { TILE_PX, type TileWarp, tileRequest } from "./tiles";
+import { levelsOf, specKey, TILE_PX, type TileWarp, tileRequest } from "./tiles";
 
 type Bitmap = ImageBitmap;
 
@@ -106,6 +106,9 @@ interface DrapeImage {
   id: string;
   key: string;
   maxZ: number;
+  /** (E4) its first level (nothing drawn coarser), its tiles asked `shift` levels lower (512 px tiles) */
+  minZ: number;
+  shift: number;
   opacity: number;
   access: "direct" | "proxy";
   request(z: number, x: number, y: number): { url: string; warp: TileWarp };
@@ -132,8 +135,9 @@ function drawTile(
   prio: number,
 ): boolean {
   const n = 2 ** z;
-  const top = Math.min(z, L.maxZ);
-  for (let pz = top; pz >= Math.max(0, top - 8); pz--) {
+  const top = Math.min(z - L.shift, L.maxZ);
+  if (top < L.minZ) return false;
+  for (let pz = top; pz >= Math.max(L.minZ, top - 8); pz--) {
     const k = 2 ** (z - pz);
     const xT = Math.floor(x / k),
       yT = Math.floor(y / k);
@@ -229,12 +233,12 @@ export class DrapeAtlas {
       const s = this.g.sources.get(l.sourceId);
       if (s?.state !== "ready" || !l.image) continue;
       const spec = l.image;
-      const dims = spec.wms ? JSON.stringify(spec.wms.dims) + spec.wms.style : "";
       this.images.push({
         id: l.id,
         target: this.g.drapeTarget(l.id),
-        key: `${l.id}@${s.rev}${dims}`,
+        key: `${l.id}@${s.rev}${specKey(spec)}`,
         maxZ: spec.maxZ,
+        ...levelsOf(spec),
         opacity: l.opacity,
         access: s.access,
         request: (z, x, y) => tileRequest(spec, l.name, z, x, y),
@@ -261,6 +265,8 @@ export class DrapeAtlas {
         style: { ...sel.style, fill: "rgba(0, 0, 0, 0)" },
         order: "",
       });
+    // (E3) the measure being drawn, (E5) the sketch being drawn and the vertices being moved, over everything
+    for (const m of this.g.overlayFeatures()) out.push({ ...m, order: "" });
     return out;
   }
   /** Follows the view: the levels placed, the pictures to make marked; whether anything is shown. */
@@ -356,8 +362,9 @@ export class DrapeAtlas {
       }
       const c = whole ? ctx : this.layerCanvas!.getContext("2d")!;
       drawFeatures(c as unknown as CanvasRenderingContext2D, to, DRAPE_PX, DRAPE_PX, fs, {
-        selected: this.g.selected,
+        selected: new Set(this.g.selection),
         labels: false,
+        shapeLabels: true,
         worldPx: n * TILE_PX,
         image: (f, href) => this.g.image(f, href),
       });

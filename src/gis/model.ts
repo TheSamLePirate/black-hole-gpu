@@ -4,6 +4,7 @@
 
 import type { LonLatBox, WmsVersion } from "./crs";
 import type { ModelPose } from "./mesh";
+import type { LayerStyle } from "./style";
 
 /** model: a 3D object's file added alone (glTF/GLB, COLLADA — G4-3D), placed where the view looked */
 export type SourceKind = "wms" | "wmts" | "xyz" | "kml" | "geojson" | "model";
@@ -36,8 +37,9 @@ export interface ImageLayerSpec {
     /** its dimensions at their defaults (`Time`: `current`…) — absent in a project kept before 6 Dec 2026 */
     dims?: Record<string, string>;
   };
-  /** XYZ: a {z}/{x}/{y} template */
-  xyz?: { template: string };
+  /** XYZ: a {z}/{x}/{y} template — (E4) its `{s}` subdomains taken in turn, its tiles' size (512: asked a level lower for the
+   *  same sharpness), its first level (none drawn above it) */
+  xyz?: { template: string; subdomains?: string[]; size?: 256 | 512; minZ?: number };
   /** the deepest level worth asking (beyond: magnified) */
   maxZ: number;
 }
@@ -45,6 +47,8 @@ export interface ImageLayerSpec {
 export interface GisLayer {
   /** `<source id>/<path>`: stable across reloads */
   id: string;
+  /** (V1) false: not drawn while a craft flies (with « GIS data » on); unset: drawn there as in the free camera */
+  flight?: boolean;
   sourceId: string;
   /** the service's name for it (WMS Name, WMTS Identifier), or the KML folder's path */
   name: string;
@@ -72,6 +76,8 @@ export interface GisLayer {
   /** (G5, 4th lot) what the drape lays it on — the ground (by default), the buildings' roofs, the bridges' decks —; unset: its
    *  parent's (gis/service.ts drapeTarget) */
   drape?: DrapeTarget;
+  /** (E2) a vector document's look as the player set it: colours, widths, labels, colour by an attribute, filter (gis/style.ts) */
+  style?: LayerStyle;
 }
 
 /** (G5, 4th lot) The surfaces a layer is draped on: the ground, the roofs (a building's faces turned up), the decks (a bridge's). */
@@ -130,6 +136,10 @@ export interface FeatureStyle {
   iconColour?: string;
   iconScale?: number;
   labelColour?: string;
+  /** (E2) a point's radius [px] (absent: 4.5) */
+  pointSize?: number;
+  /** (E2) the text shown as its label (absent: its name) */
+  label?: string;
 }
 
 export interface GisFeature {
@@ -176,6 +186,45 @@ export interface GisSource {
   /** a model file added alone (G4-3D): where it was put [°] */
   place?: [number, number];
   attribution?: string;
+  /** (E4) what it was read from when not its kind's own format: a GPX, a CSV, WKT, a WFS, pasted text — read as GeoJSON */
+  format?: ImportFormat;
+  /** (E4) the import's choices, kept: the title, the proxy forced, a WMS's or an XYZ's options, a WFS's type */
+  opts?: ImportOptions;
+}
+
+/** (E4) The formats read into GeoJSON. */
+export type ImportFormat = "gpx" | "csv" | "wkt" | "wfs" | "text" | "sketch";
+
+/** (E4) A WMS's options as the player sets them (each, when given, replacing what the capabilities chose). */
+export interface WmsOptions {
+  version?: "1.1.1" | "1.3.0";
+  format?: string;
+  style?: string;
+  crs?: "EPSG:3857" | "EPSG:4326" | "CRS:84";
+  /** the TIME dimension (ISO 8601: a date, a period); "" taken off */
+  time?: string;
+}
+
+/** (E4) An XYZ template's options. */
+export interface XyzOptions {
+  minZ?: number;
+  maxZ?: number;
+  /** `{s}`'s values, taken in turn by tile (a, b, c by default) */
+  subdomains?: string[];
+  size?: 256 | 512;
+  /** its credit, shown with the others */
+  credit?: string;
+}
+
+/** (E4) An import's choices: the kind forced, a title, the proxy forced, a WMS's or an XYZ's options, a WFS's feature type. */
+export interface ImportOptions {
+  kind?: SourceKind | "wfs" | "gpx" | "csv";
+  title?: string;
+  proxy?: boolean;
+  wms?: WmsOptions;
+  xyz?: XyzOptions;
+  /** a WFS's feature type (its Name) */
+  wfsType?: string;
 }
 
 /** The whole project: what is kept across reloads. */
@@ -187,6 +236,8 @@ export interface GisProject {
   order: string[];
   /** (E1) the whole GIS's opacity (absent: 1) */
   opacity?: number;
+  /** (E3) the named views: the free camera's place and aim (gis/frame.ts Framing) */
+  views?: { name: string; f: import("./frame").Framing }[];
   /** (G5, 5th lot) the game's building selected and the layers joined to the buildings, kept with the project */
   buildings?: GisBuildingsKept;
   /** (G4-3D, animations) the 3D objects' animations as the player set them, by feature */

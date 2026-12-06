@@ -18,20 +18,37 @@ export function withParams(base: string, params: Record<string, string>): string
   return u.toString();
 }
 
+/** (E4) What a layer's requests depend on beyond its source: its WMS options, its XYZ options — part of its tiles' cache key. */
+export function specKey(spec: ImageLayerSpec): string {
+  if (spec.wms) return JSON.stringify([spec.wms.version, spec.wms.format, spec.wms.style, spec.wms.crs, spec.wms.dims]);
+  if (spec.xyz) return JSON.stringify([spec.xyz.subdomains ?? null, spec.xyz.size ?? 256, spec.xyz.minZ ?? 0, spec.maxZ]);
+  return spec.wmts ? JSON.stringify([spec.wmts.style, spec.wmts.dims ?? {}]) : "";
+}
+
+/** (E4) A layer's levels as the drape and the map ask them: its first (none above) and how many levels lower its tiles are asked
+ *  (512 px tiles: one — the same sharpness for half the requests). */
+export function levelsOf(spec: ImageLayerSpec): { minZ: number; shift: number } {
+  return { minZ: spec.xyz?.minZ ?? 0, shift: spec.xyz?.size === 512 ? 1 : 0 };
+}
+
 /** How a tile's image lies on the Web Mercator tile: straight, or in degrees (rows linear in latitude — warped when drawn). */
 export type TileWarp = "merc" | "geo";
 
 /** A layer's tile: its URL and how its pixels lie. */
 export function tileRequest(spec: ImageLayerSpec, name: string, z: number, x: number, y: number): { url: string; warp: TileWarp } {
-  if (spec.xyz)
+  if (spec.xyz) {
+    // (E4: `{s}` by tile, the subdomains in turn — the same tile always on the same one, for the caches)
+    const S = spec.xyz.subdomains?.length ? spec.xyz.subdomains : ["a", "b", "c"];
     return {
       url: spec.xyz.template
+        .replace("{s}", S[(x + y) % S.length]!)
         .replace("{z}", String(z))
         .replace("{x}", String(x))
         .replace("{y}", String(y))
         .replace("{-y}", String(2 ** z - 1 - y)),
       warp: "merc",
     };
+  }
   if (spec.wmts) {
     const W = spec.wmts;
     const m = W.matrices.find((q) => q.z === z)?.id ?? String(z);

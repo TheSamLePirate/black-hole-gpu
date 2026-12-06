@@ -97,8 +97,11 @@ export function drawFeatures(
   H: number,
   features: Iterable<GisFeature>,
   o: {
-    selected?: string | null;
+    /** the feature selected, or (E3) the features selected */
+    selected?: string | null | ReadonlySet<string>;
     labels?: boolean;
+    /** (E2) lines' and areas' labels (style.label) drawn too, at their middle */
+    shapeLabels?: boolean;
     max?: number;
     worldPx?: number;
     /** a feature's picture (icon, ground overlay) by its resolved href, or null while it comes */
@@ -163,6 +166,7 @@ export function drawFeatures(
       ctx.strokeStyle = st.line ?? DEFAULT.line;
       ctx.lineWidth = Math.max(1, st.lineWidth ?? 2);
       ctx.stroke();
+      if (st.label && o.shapeLabels) shapeLabels.push({ text: st.label, at: ps[Math.floor(ps.length / 2)]! });
       return;
     }
     const rings = g.c.map(ring);
@@ -181,11 +185,28 @@ export function drawFeatures(
       ctx.lineWidth = sel ? 3 : Math.max(1, st.lineWidth ?? 1.5);
       ctx.stroke();
     }
+    if (st.label && o.shapeLabels) {
+      // (an area's label at its outer ring's box centre)
+      let x0 = Infinity,
+        x1 = -Infinity,
+        y0 = Infinity,
+        y1 = -Infinity;
+      for (const [x, y] of rings[0]!) {
+        x0 = Math.min(x0, x);
+        x1 = Math.max(x1, x);
+        y0 = Math.min(y0, y);
+        y1 = Math.max(y1, y);
+      }
+      if (x1 - x0 > 30) shapeLabels.push({ text: st.label, at: [(x0 + x1) / 2, (y0 + y1) / 2] });
+    }
   };
+  const shapeLabels: { text: string; at: [number, number] }[] = [];
   ctx.save();
   ctx.lineJoin = "round";
   ctx.lineCap = "round";
-  let selected: GisFeature | null = null;
+  const isSel = (f: GisFeature) =>
+    typeof o.selected === "string" ? f.id === o.selected : o.selected ? (o.selected as ReadonlySet<string>).has(f.id) : false;
+  const selectedList: GisFeature[] = [];
   const list: GisFeature[] = [];
   const overlays: { f: GisFeature; o: GroundOverlay }[] = [];
   for (const f of features) {
@@ -219,19 +240,19 @@ export function drawFeatures(
     }
   }
   for (const f of list) {
-    if (f.id === o.selected) {
-      selected = f;
+    if (isSel(f)) {
+      selectedList.push(f);
       continue;
     }
     draw(f, f.geom!, false);
   }
-  if (selected) draw(selected, selected.geom!, true);
+  for (const s of selectedList) draw(s, s.geom!, true);
   // the points last, over the lines; their names when not crowded
   ctx.font = "600 11px system-ui, sans-serif";
   ctx.textBaseline = "middle";
   const crowded = pts.length > 300;
   for (const { f, x, y } of pts) {
-    const sel = f.id === o.selected;
+    const sel = isSel(f);
     const icon = f.style.icon && o.image ? o.image(f, f.style.icon) : null;
     if (icon) {
       // (its icon, 24 px at scale 1, its colour's alpha; the selection ringed)
@@ -246,20 +267,33 @@ export function drawFeatures(
       }
     } else {
       ctx.beginPath();
-      ctx.arc(x, y, sel ? 6 : 4.5, 0, Math.PI * 2);
+      const r = f.style.pointSize ?? 4.5;
+      ctx.arc(x, y, sel ? r + 1.5 : r, 0, Math.PI * 2);
       ctx.fillStyle = sel ? SELECTED : (f.style.iconColour ?? DEFAULT.point);
       ctx.fill();
       ctx.lineWidth = 1.5;
       ctx.strokeStyle = "rgba(0, 0, 0, 0.75)";
       ctx.stroke();
     }
-    if (f.name && o.labels !== false && (!crowded || sel)) {
+    const text = f.style.label ?? f.name;
+    if (text && o.labels !== false && (!crowded || sel)) {
+      const dx = (f.style.pointSize ?? 4.5) + 4;
       ctx.lineWidth = 3;
       ctx.strokeStyle = "rgba(0, 0, 0, 0.8)";
-      ctx.strokeText(f.name, x + 8, y);
+      ctx.strokeText(text, x + dx, y);
       ctx.fillStyle = sel ? SELECTED : "#fff";
-      ctx.fillText(f.name, x + 8, y);
+      ctx.fillText(text, x + dx, y);
     }
+  }
+  // (E2) the lines' and areas' labels, centred, over everything
+  ctx.textAlign = "center";
+  for (const { text, at } of shapeLabels.length > 400 ? [] : shapeLabels) {
+    if (!text) continue;
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = "rgba(0, 0, 0, 0.8)";
+    ctx.strokeText(text, at[0], at[1]);
+    ctx.fillStyle = "#fff";
+    ctx.fillText(text, at[0], at[1]);
   }
   ctx.restore();
   return n;

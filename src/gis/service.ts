@@ -5,7 +5,19 @@
 // `gis`) and `__bh.gis`. It owns the project's state and its keeping (gis/store.ts); the game's camera, ground and view
 // are asked of its host. No DOM: tested under `bun test`.
 
-import { parseWmsCaps, parseWmtsCaps, pickFormat, capsKind, wmsDrawable, ServiceError, type CapLayer } from "./capabilities";
+import {
+  parseWmsCaps,
+  parseWmtsCaps,
+  parseWfsCaps,
+  pickFormat,
+  capsKind,
+  wmsDrawable,
+  ServiceError,
+  type CapLayer,
+  type WfsCaps,
+  wfsGetFeatureUrl,
+} from "./capabilities";
+import { asGeoJsonText, FormatError, isGpx, isPlacesCsv, sniffText } from "./gpx";
 import { boxUnion, boxesMeet, pickCrs, type LonLatBox } from "./crs";
 import { boxAround, boxRadius, frameBox, type Framing } from "./frame";
 import { isGeoJson, parseGeoJson } from "./geojson";
@@ -16,17 +28,34 @@ import {
   type DrapeTarget,
   type GisAnimKept,
   type GisBuildingsKept,
+  type Geometry,
   type GisFeature,
   type GisLayer,
   type GisProject,
   type GisSource,
+  type ImportFormat,
+  type ImportOptions,
   type Region,
   type SourceKind,
+  type WmsOptions,
+  type XyzOptions,
 } from "./model";
 import { GisFetchError, gisFetch, probeFetch, viaAccess } from "./net";
 import type { GisStore } from "./store";
 import { featureInfoRequest } from "./tiles";
 import { isGlb } from "./gltf";
+import { cleanStyle, type LayerStyle, legendOf, passes, type StyleLegend, styled } from "./style";
+import { ellipsoidArea, pathLength } from "./measure";
+import {
+  featuresToGeoJson,
+  featuresToKml,
+  geoJsonToSketch,
+  nearestVertex,
+  SKETCH_MIN,
+  type SketchItem,
+  type SketchKind,
+  sketchToGeoJson,
+} from "./sketch";
 import { isZip, kmzMain, unzip, ZipError, zipResolve } from "./zip";
 
 /** the documents a source's network links may add, at most (a superoverlay's tree read as the view needs it) */
@@ -35,6 +64,9 @@ export const MAX_LINK_DOCS = 4000;
 const MAX_LINK_DEPTH = 24;
 /** a file or a document at most */
 const MAX_DOC = 64 * 2 ** 20;
+/** (E5) the player's sketches' source, and a sketch's feature id */
+export const SKETCH_SOURCE = "sketch";
+export const sketchFeatureId = (i: number) => `${SKETCH_SOURCE}/g#${i}`;
 
 /** A network link followed by the service. */
 interface LinkState {
@@ -69,6 +101,8 @@ export interface GisHost {
   geoid?(lat: number, lon: number): number | null;
   /** the ground at the middle of the view [°] — where a model file added alone is put (G4-3D); null: no ground there */
   aim?(): Promise<{ lat: number; lon: number } | null>;
+  /** (E3) the free camera's view now as a framing (its place, a point 1 km ahead looked at), null when not in the free camera */
+  pose?(): Framing | null;
 }
 
 /** A source's id: stable for the same URL (or the same file's bytes). */
@@ -94,17 +128,62 @@ export function guessKind(url: string): SourceKind | null {
 }
 
 /** The capabilities' URL of a service endpoint (its own query kept; the request added unless already there). */
-export function capabilitiesUrl(url: string, kind: "wms" | "wmts"): string {
+export function capabilitiesUrl(url: string, kind: "wms" | "wmts", version?: string): string {
   const u = new URL(url);
   if (kind === "wmts" && /\.xml$/i.test(u.pathname)) return url;
   const has = (k: string) => [...u.searchParams.keys()].some((q) => q.toLowerCase() === k);
   if (!has("service")) u.searchParams.set("SERVICE", kind.toUpperCase());
   if (!has("request")) u.searchParams.set("REQUEST", "GetCapabilities");
+  // (E4: the version the player chose asked of the capabilities too)
+  if (version) {
+    for (const k of [...u.searchParams.keys()]) if (k.toLowerCase() === "version") u.searchParams.delete(k);
+    u.searchParams.set("VERSION", version);
+  }
   return u.toString();
 }
 
+const WMS_CRS = new Set(["EPSG:3857", "EPSG:4326", "CRS:84"]);
+/** (E4) A WMS's options checked: known versions and systems only, short strings, a TIME without control characters. */
+export function cleanWms(w: WmsOptions): WmsOptions {
+  const o: WmsOptions = {};
+  if (w.version === "1.1.1" || w.version === "1.3.0") o.version = w.version;
+  if (typeof w.format === "string" && /^[\w.+-]+\/[\w.+;= -]+$/.test(w.format.trim())) o.format = w.format.trim().slice(0, 64);
+  if (typeof w.style === "string") o.style = w.style.trim().slice(0, 120);
+  if (typeof w.crs === "string" && WMS_CRS.has(w.crs)) o.crs = w.crs;
+  if (typeof w.time === "string") o.time = w.time.replace(/[^\w:./,+-]/g, "").slice(0, 120);
+  return o;
+}
+
+/** (E4) An XYZ's options checked: levels 0…22, subdomains as short names, 256 or 512 px, a short credit. */
+export function cleanXyz(x: XyzOptions): XyzOptions {
+  const o: XyzOptions = {};
+  const lv = (v: unknown) => (Number.isFinite(v) ? Math.max(0, Math.min(22, Math.round(v as number))) : undefined);
+  const a = lv(x.minZ),
+    b = lv(x.maxZ);
+  if (a !== undefined) o.minZ = a;
+  if (b !== undefined) o.maxZ = Math.max(b, a ?? 0);
+  if (Array.isArray(x.subdomains)) {
+    const s = x.subdomains.map((v) => String(v).trim()).filter((v) => /^[\w-]{1,32}$/.test(v));
+    if (s.length) o.subdomains = s.slice(0, 16);
+  }
+  if (x.size === 256 || x.size === 512) o.size = x.size;
+  if (typeof x.credit === "string") o.credit = x.credit.trim().slice(0, 200);
+  return o;
+}
+
+/** (E4) An import's options worth keeping (null: none). */
+function importOpts(o: ImportOptions): ImportOptions | null {
+  const k: ImportOptions = {};
+  if (o.kind) k.kind = o.kind;
+  if (o.title?.trim()) k.title = o.title.trim().slice(0, 120);
+  if (o.proxy) k.proxy = true;
+  if (o.wms) k.wms = cleanWms(o.wms);
+  if (o.xyz) k.xyz = cleanXyz(o.xyz);
+  return Object.keys(k).length ? k : null;
+}
+
 /** changed: the project; selected: the selection; image: a picture came (icons, ground overlays — draw again) */
-export type GisEvent = "changed" | "selected" | "image";
+export type GisEvent = "changed" | "selected" | "image" | "view";
 
 export interface GisSummary {
   sources: {
@@ -194,6 +273,7 @@ export class GisService {
       opacity: this.globalOpacity,
       buildings: this.buildings,
       animations: this.animations,
+      views: this.views,
     };
   }
   /** (G4-3D, animations) the 3D objects' animations as the player set them (gis/models3d.ts GisAnimations), by feature */
@@ -236,6 +316,8 @@ export class GisService {
     for (const l of p.layers) this.layers.set(l.id, l);
     if (p.buildings) this.buildings = { selected: p.buildings.selected ?? null, joins: p.buildings.joins ?? [] };
     if (p.animations && typeof p.animations === "object") this.animations = { ...p.animations };
+    if (Array.isArray(p.views))
+      this.views = p.views.filter((v) => v && typeof v.name === "string" && v.f && Number.isFinite(v.f.lat) && Number.isFinite(v.f.aimLat));
     this.order = p.order.filter((id) => this.layers.has(id));
     this.globalOpacity = Number.isFinite(p.opacity) ? Math.max(0, Math.min(1, p.opacity!)) : 1;
     for (const s of p.sources)
@@ -247,8 +329,11 @@ export class GisService {
           else if (s.kind === "model" && doc && s.place)
             this.readModelFile(s, s.url.slice(5), typeof doc === "string" ? new TextEncoder().encode(doc) : new Uint8Array(doc));
           else if (typeof doc === "string") {
-            if (s.kind === "geojson") this.readGeoJson(s, doc, true);
-            else this.readKml(s, doc, { keepSettings: true, base: s.url });
+            if (s.kind === "geojson") {
+              this.readGeoJson(s, doc, true);
+              // (E5) the player's sketches: the kept GeoJSON is theirs
+              if (s.id === SKETCH_SOURCE) this.sketch = geoJsonToSketch(doc);
+            } else this.readKml(s, doc, { keepSettings: true, base: s.url });
           } else if (doc) await this.readKmz(s, new Uint8Array(doc), true);
           else {
             s.state = "error";
@@ -516,7 +601,7 @@ export class GisService {
   // ---------------------------------------------------------------- adding
 
   /** A source added from a URL (its kind guessed, else sniffed). The source's id; its state says how it went. */
-  async addUrl(raw: string, o: { kind?: SourceKind; signal?: AbortSignal } = {}): Promise<string> {
+  async addUrl(raw: string, o: ImportOptions & { signal?: AbortSignal } = {}): Promise<string> {
     const url = raw.trim();
     let u: URL;
     try {
@@ -525,12 +610,19 @@ export class GisService {
       throw new GisFetchError("not a URL");
     }
     if (u.protocol !== "https:" && u.protocol !== "http:") throw new GisFetchError("only http and https URLs");
-    const kind = o.kind ?? guessKind(url);
+    // (E4) a WFS: its feature type asked by GetFeature in GeoJSON
+    if (o.kind === "wfs") {
+      if (!o.wfsType) throw new GisFetchError("a WFS: choose its feature type first");
+      return this.addWfs(url, o.wfsType, o);
+    }
+    const fmt: ImportFormat | null = o.kind === "gpx" || o.kind === "csv" ? o.kind : null;
+    const kind: SourceKind | null = fmt ? "geojson" : ((o.kind as SourceKind | undefined) ?? guessKind(url));
     // (a 3D model's file by its URL: put where the view looks, read from its server — G4-3D)
     if (kind === "model") return this.addModelUrl(url, o.signal);
     const id = sourceIdOf(url);
     const existing = this.sources.get(id);
-    if (existing && existing.state === "ready") return id;
+    const opts = importOpts(o);
+    if (existing && existing.state === "ready" && !opts) return id;
     const s: GisSource = {
       id,
       kind: kind ?? "wms",
@@ -542,20 +634,41 @@ export class GisService {
       rev: (existing?.rev ?? 0) + 1,
       added: Date.now(),
       layers: [],
+      ...(opts ? { opts } : {}),
     };
     this.sources.set(id, s);
     this.emit("changed");
+    let skipped = 0;
     try {
       if (kind === "xyz") this.readXyz(s);
       else {
-        const target = kind === "kml" || kind === "geojson" ? url : capabilitiesUrl(url, kind ?? "wms");
-        const { access, res } = await probeFetch(target, { signal: o.signal });
+        const target =
+          kind === "kml" || kind === "geojson" ? url : capabilitiesUrl(url, kind ?? "wms", kind === "wms" ? o.wms?.version : undefined);
+        const { access, res } = await probeFetch(target, { signal: o.signal, proxy: o.proxy });
         s.access = access;
         if (!res.ok) throw new GisFetchError(`HTTP ${res.status}`, res.status);
         const bytes = new Uint8Array(await res.arrayBuffer());
         if (bytes.length > MAX_DOC) throw new GisFetchError("document over 64 MB");
-        const body = isZip(bytes) ? "" : new TextDecoder().decode(bytes);
+        let body = isZip(bytes) ? "" : new TextDecoder().decode(bytes);
+        // (E4) a GPX or a CSV of places — forced, or seen in the answer —: read as GeoJSON, kept as such
+        const asText =
+          fmt ?? (isZip(bytes) ? null : isGpx(body) ? "gpx" : !isGeoJson(body) && !capsKind(body) && isPlacesCsv(body) ? "csv" : null);
+        if (asText) {
+          const r = asGeoJsonText(body, asText);
+          body = r.text;
+          s.format = asText;
+          skipped = r.skipped ?? 0;
+        }
         const sniffed = isZip(bytes) ? "kml" : isGeoJson(body) ? "geojson" : (capsKind(body) ?? kind);
+        if (sniffed === "wfs") {
+          const c = parseWfsCaps(body);
+          throw new ServiceError(
+            `a WFS: choose its feature type in Import (${c.types
+              .slice(0, 6)
+              .map((t) => t.name)
+              .join(", ")})`,
+          );
+        }
         if (isZip(bytes)) {
           s.kind = "kml";
           await this.readKmz(s, bytes);
@@ -578,6 +691,10 @@ export class GisService {
           this.readWms(s, body);
         }
       }
+      // (E4) the import's options laid over what was read: a WMS's, the title; rows left out said (after the reading, which sets the notes)
+      if (skipped) s.notes.push(`${skipped} rows without a place left out`);
+      if (s.kind === "wms" && o.wms) this.applyWms(s, o.wms);
+      if (o.title?.trim()) this.retitle(s, o.title);
       s.state = "ready";
     } catch (e) {
       if ((e as Error).name === "AbortError") {
@@ -587,7 +704,7 @@ export class GisService {
       }
       s.state = "error";
       s.error =
-        e instanceof ServiceError || e instanceof GisFetchError || e instanceof ZipError
+        e instanceof ServiceError || e instanceof GisFetchError || e instanceof ZipError || e instanceof FormatError
           ? e.message
           : `could not read it (${(e as Error).message})`;
     }
@@ -596,19 +713,173 @@ export class GisService {
     return id;
   }
 
-  /** A source added from a file the player chose: KML, KMZ (a ZIP archive), GeoJSON. */
-  async addFile(name: string, data: ArrayBuffer | Uint8Array | string): Promise<string> {
+  // ---------------------------------------------------------------- (E4) import: WFS, pasted text, options
+
+  /** (E4) A WFS's feature types read from its capabilities (straight, else through the proxy; `proxy`: through it at once). */
+  async wfsTypes(raw: string, o: { proxy?: boolean; signal?: AbortSignal } = {}): Promise<WfsCaps & { endpoint: string; access: string }> {
+    const url = raw.trim();
+    const u = new URL(url);
+    for (const k of [...u.searchParams.keys()]) if (/^(service|request|version|typename|typenames)$/i.test(k)) u.searchParams.delete(k);
+    u.searchParams.set("SERVICE", "WFS");
+    u.searchParams.set("REQUEST", "GetCapabilities");
+    const { access, res } = await probeFetch(u.toString(), { signal: o.signal, proxy: o.proxy });
+    if (!res.ok) throw new GisFetchError(`HTTP ${res.status}`, res.status);
+    const c = parseWfsCaps(await res.text());
+    return { ...c, endpoint: c.getFeature ?? url, access };
+  }
+
+  /** (E4) A WFS feature type added: its GetFeature in GeoJSON, read as a GeoJSON source titled by the type. */
+  async addWfs(raw: string, typeName: string, o: ImportOptions & { signal?: AbortSignal } = {}): Promise<string> {
+    let endpoint = raw.trim();
+    let format: string | null = "application/json";
+    let title = o.title?.trim() || typeName;
+    try {
+      const c = await this.wfsTypes(endpoint, o);
+      endpoint = c.endpoint;
+      format = c.json ?? format;
+      if (!o.title?.trim()) title = c.types.find((t) => t.name === typeName)?.title || typeName;
+    } catch (e) {
+      if ((e as Error).name === "AbortError") throw e;
+      // (capabilities not read: GetFeature asked at the URL given, in GeoJSON)
+    }
+    const id = await this.addUrl(wfsGetFeatureUrl(endpoint, typeName, { format }), {
+      kind: "geojson",
+      title,
+      proxy: o.proxy,
+      signal: o.signal,
+    });
+    const s = this.sources.get(id);
+    if (s) {
+      s.format = "wfs";
+      s.opts = { ...(s.opts ?? {}), kind: "wfs", wfsType: typeName, ...(o.proxy ? { proxy: true } : {}) };
+      await this.save();
+      this.emit("changed");
+    }
+    return id;
+  }
+
+  /** (E4) Text pasted (GeoJSON, KML, GPX, CSV of places, WKT lines) added as a document: its source's id. */
+  async addText(text: string, o: { kind?: "geojson" | "kml" | "gpx" | "csv" | "wkt"; title?: string } = {}): Promise<string> {
+    const kind = o.kind ?? sniffText(text);
+    if (!kind) throw new FormatError("not a GeoJSON, KML, GPX, CSV of places nor WKT");
+    const title = o.title?.trim() || `${({ geojson: "GeoJSON", kml: "KML", gpx: "GPX", csv: "CSV", wkt: "WKT" } as const)[kind]} collé`;
+    const id = await this.addFile(`${title}.${kind}`, text, { kind, title });
+    const s = this.sources.get(id);
+    if (s && s.state === "ready") {
+      s.format = kind === "geojson" || kind === "kml" ? "text" : kind;
+      await this.save();
+      this.emit("changed");
+    }
+    return id;
+  }
+
+  /** (E4) A WMS source's options (version, format, style, CRS, TIME) laid over its layers' requests, kept. */
+  setWmsOptions(sourceId: string, w: WmsOptions): boolean {
+    const s = this.sources.get(sourceId);
+    if (!s || s.kind !== "wms") return false;
+    this.applyWms(s, w);
+    void this.save();
+    this.emit("changed");
+    return true;
+  }
+
+  /** (E4) An XYZ source's options (levels, `{s}`, tile size, credit), kept. */
+  setXyzOptions(sourceId: string, x: XyzOptions): boolean {
+    const s = this.sources.get(sourceId);
+    if (!s || s.kind !== "xyz") return false;
+    s.opts = { ...(s.opts ?? {}), xyz: { ...(s.opts?.xyz ?? {}), ...cleanXyz(x) } };
+    this.applyXyz(s);
+    void this.save();
+    this.emit("changed");
+    return true;
+  }
+
+  private applyWms(s: GisSource, w: WmsOptions) {
+    const W = { ...(s.opts?.wms ?? {}), ...cleanWms(w) };
+    s.opts = { ...(s.opts ?? {}), wms: W };
+    for (const l of this.layers.values()) {
+      const m = l.sourceId === s.id ? l.image?.wms : undefined;
+      if (!m) continue;
+      if (W.version) m.version = W.version;
+      if (W.format) m.format = W.format;
+      if (W.style !== undefined) m.style = W.style;
+      if (W.crs) m.crs = W.crs;
+      if (W.time !== undefined) {
+        const dims = { ...m.dims };
+        if (W.time) dims.TIME = W.time;
+        else delete dims.TIME;
+        m.dims = dims;
+      }
+    }
+    s.rev++;
+  }
+
+  private applyXyz(s: GisSource) {
+    const X = s.opts?.xyz ?? {};
+    for (const id of s.layers) {
+      const l = this.layers.get(id);
+      if (!l?.image?.xyz) continue;
+      l.image.xyz = {
+        template: l.image.xyz.template,
+        ...(X.subdomains?.length ? { subdomains: X.subdomains } : {}),
+        ...(X.size ? { size: X.size } : {}),
+        ...(X.minZ ? { minZ: X.minZ } : {}),
+      };
+      l.image.maxZ = X.maxZ ?? 19;
+    }
+    if (X.credit !== undefined) s.attribution = X.credit || undefined;
+    s.rev++;
+  }
+
+  /** A source and its top layer titled as the player chose. */
+  private retitle(s: GisSource, title: string) {
+    const t = title.trim().slice(0, 120);
+    s.title = t;
+    s.opts = { ...(s.opts ?? {}), title: t };
+    const top = this.layers.get(s.layers[0] ?? "");
+    if (top) top.title = t;
+  }
+
+  /** A source added from a file the player chose: KML, KMZ (a ZIP archive), GeoJSON — (E4) GPX, CSV of places, WKT lines. */
+  async addFile(
+    name: string,
+    data: ArrayBuffer | Uint8Array | string,
+    o: { kind?: "geojson" | "kml" | "gpx" | "csv" | "wkt"; title?: string } = {},
+  ): Promise<string> {
     const bytes = typeof data === "string" ? null : data instanceof Uint8Array ? data : new Uint8Array(data);
     if ((bytes?.length ?? (data as string).length) > MAX_DOC) throw new GisFetchError("file over 64 MB");
     const zip = !!bytes && isZip(bytes);
     // (a 3D object's file alone: put where the view looks — G4-3D)
     if (/\.(glb|gltf|dae)$/i.test(name) || (bytes && isGlb(bytes)))
       return this.addModelFile(name, bytes ?? new TextEncoder().encode(data as string));
-    const text = typeof data === "string" ? data : zip ? "" : new TextDecoder().decode(bytes!);
+    let text = typeof data === "string" ? data : zip ? "" : new TextDecoder().decode(bytes!);
     let h = 0;
     if (bytes) for (let i = 0; i < bytes.length; i += Math.max(1, bytes.length >> 12)) h = (Math.imul(h, 31) + bytes[i]!) | 0;
     const id = sourceIdOf(`file:${name}:${bytes?.length ?? text.length}:${bytes ? h : text.slice(0, 4096)}`);
-    const geo = !zip && (/\.(geo)?json$/i.test(name) || isGeoJson(text));
+    // (E4) a GPX, a CSV of places, WKT lines: read as GeoJSON (kept as such)
+    const fmt =
+      o.kind === "gpx" || o.kind === "csv" || o.kind === "wkt"
+        ? o.kind
+        : zip || o.kind
+          ? null
+          : /\.gpx$/i.test(name) || isGpx(text)
+            ? "gpx"
+            : /\.(csv|tsv)$/i.test(name) || (/\.txt$/i.test(name) && isPlacesCsv(text))
+              ? "csv"
+              : /\.wkt$/i.test(name)
+                ? "wkt"
+                : null;
+    let skipped = 0;
+    let readErr: string | null = null;
+    if (fmt)
+      try {
+        const r = asGeoJsonText(text, fmt);
+        text = r.text;
+        skipped = r.skipped ?? 0;
+      } catch (e) {
+        readErr = (e as Error).message;
+      }
+    const geo = !zip && o.kind !== "kml" && (!!fmt || o.kind === "geojson" || /\.(geo)?json$/i.test(name) || isGeoJson(text));
     const s: GisSource = {
       id,
       kind: geo ? "geojson" : "kml",
@@ -621,14 +892,18 @@ export class GisService {
       added: Date.now(),
       layers: [],
     };
+    if (fmt) s.format = fmt;
     this.sources.set(id, s);
     try {
+      if (readErr) throw new FormatError(readErr);
       if (zip) await this.readKmz(s, bytes!);
       else if (geo) this.readGeoJson(s, text);
       else {
-        if (capsKind(text) !== "kml") throw new GisFetchError("not a KML, KMZ or GeoJSON document");
+        if (capsKind(text) !== "kml") throw new GisFetchError("not a KML, KMZ, GeoJSON, GPX, CSV of places nor WKT document");
         this.readKml(s, text, {});
       }
+      if (skipped) s.notes.push(`${skipped} rows without a place left out`);
+      if (o.title?.trim()) this.retitle(s, o.title);
       s.state = "ready";
       const keep = zip ? (bytes!.slice().buffer as ArrayBuffer) : text;
       await this.store.saveDoc(id, keep).catch(() => s.notes.push("document not kept for the next session (storage refused)"));
@@ -783,10 +1058,12 @@ export class GisService {
     s.notes = r.notes;
     for (const l of r.layers) {
       const k = kept.get(l.id);
-      this.layers.set(l.id, k ? { ...l, visible: k.visible, opacity: k.opacity, drape: k.drape } : l);
+      this.layers.set(l.id, k ? { ...l, visible: k.visible, opacity: k.opacity, drape: k.drape, style: k.style, flight: k.flight } : l);
     }
     for (const f of r.features) this.features.set(f.id, f);
     s.layers = [r.layers[0]!.id];
+    // (E4) a title given at the import outlives the document's own, at every reading
+    if (s.opts?.title) this.retitle(s, s.opts.title);
   }
 
   private readKml(s: GisSource, doc: string, o: { keepSettings?: boolean; base?: string; resolve?: (h: string) => string } = {}) {
@@ -923,8 +1200,10 @@ export class GisService {
     this.dropLayers(s);
     const u = new URL(s.url.replace(/\{[^}]+\}/g, "0"));
     s.title = u.host;
-    s.access = "direct";
-    const template = s.url.replace("{s}", "a");
+    // (E4: the proxy forced for its tiles too)
+    s.access = s.opts?.proxy ? "proxy" : "direct";
+    // (E4: `{s}` kept, filled by tile — tiles.ts —, the subdomains a, b, c unless given)
+    const template = s.url;
     const l: GisLayer = {
       id: `${s.id}/0`,
       sourceId: s.id,
@@ -940,6 +1219,7 @@ export class GisService {
     };
     this.layers.set(l.id, l);
     s.layers = [l.id];
+    if (s.opts?.xyz) this.applyXyz(s);
     this.setVisible(l.id, true, false);
   }
 
@@ -950,7 +1230,13 @@ export class GisService {
     if (!s) return false;
     this.dropLayers(s);
     this.sources.delete(sourceId);
-    if (this.selected && !this.features.has(this.selected)) this.selected = null;
+    if (sourceId === SKETCH_SOURCE) {
+      this.sketch = [];
+      this.sketchHist = [];
+      this.grab = null;
+    }
+    this.selection = this.selection.filter((id) => this.features.has(id));
+    if (this.selected && !this.features.has(this.selected)) this.selected = this.selection.at(-1) ?? null;
     void this.store.dropDoc(sourceId).catch(() => {});
     void this.store.dropDocs(`${sourceId}#r:`).catch(() => {});
     void this.save();
@@ -1099,7 +1385,35 @@ export class GisService {
 
   /** Whether a layer is shown: itself and every parent. */
   shown(layerId: string): boolean {
-    for (let l = this.layers.get(layerId); l; l = l.parent ? this.layers.get(l.parent) : undefined) if (!l.visible) return false;
+    for (let l = this.layers.get(layerId); l; l = l.parent ? this.layers.get(l.parent) : undefined)
+      if (!l.visible || (this.flying && l.flight === false)) return false;
+    return true;
+  }
+
+  // ---------------------------------------------------------------- (V1) the GIS in flight
+
+  /** (V1) whether a craft flies (the host's, each frame): the layers whose ✈ is off are then not shown */
+  flying = false;
+
+  /** (V1) A craft flying or not (the host's): what is shown changes with it. */
+  setFlying(on: boolean) {
+    if (this.flying === on) return;
+    this.flying = on;
+    this.rev++;
+    this.emit("changed");
+  }
+
+  /** (V1) A layer drawn in flight or not (its ✈; a group's for its layers), kept with the project. */
+  setLayerFlight(layerId: string, on: boolean): boolean {
+    const l = this.layers.get(layerId);
+    if (!l) return false;
+    if (on) delete l.flight;
+    else l.flight = false;
+    const s = this.sources.get(l.sourceId);
+    if (s) s.rev++;
+    this.rev++;
+    void this.save();
+    this.emit("changed");
     return true;
   }
 
@@ -1113,8 +1427,77 @@ export class GisService {
     for (const f of this.features.values()) {
       if (!f.geom || !this.shown(f.layerId)) continue;
       if (box && f.box && !boxesMeet(box, f.box)) continue;
-      yield f;
+      if (!this.keeps(f)) continue;
+      yield this.styledFeature(f);
     }
+  }
+
+  // ---------------------------------------------------------------- (E2) the vector layers' looks
+
+  /** the features as styled, and the legends, made again at each change (rev) */
+  private styledRev = -1;
+  private styledOf = new Map<string, GisFeature>();
+  private legends = new Map<string, StyleLegend | null>();
+
+  /** (E2) A vector document's look (its root's: a KML folder's is its document's), or null. */
+  styleOf(layerId: string): LayerStyle | null {
+    const id = this.orderOf(layerId);
+    return (id && this.layers.get(id)?.style) || null;
+  }
+
+  /** (E2) A vector document's look changed (merged; null: its own again), kept with the project. */
+  setStyle(layerId: string, patch: Partial<LayerStyle> | null) {
+    const id = this.orderOf(layerId);
+    const l = id ? this.layers.get(id) : undefined;
+    if (!l || l.image) return false;
+    if (patch === null) delete l.style;
+    else {
+      const next = cleanStyle({ ...l.style, ...patch });
+      // (a key set to null or "" taken off)
+      for (const [k, v] of Object.entries(patch)) if (v === null || v === "") delete (next as Record<string, unknown>)[k];
+      l.style = next;
+    }
+    void this.save();
+    this.emit("changed");
+    return true;
+  }
+
+  /** (E2) A vector document's colour by an attribute over its features (null: none). */
+  legend(layerId: string): StyleLegend | null {
+    this.freshLooks();
+    const id = this.orderOf(layerId);
+    if (!id) return null;
+    if (!this.legends.has(id)) {
+      const by = this.layers.get(id)?.style?.by;
+      this.legends.set(id, by ? legendOf(this.featuresOf(id), by) : null);
+    }
+    return this.legends.get(id)!;
+  }
+
+  /** (E2) Whether a feature passes its document's filter. */
+  keeps(f: GisFeature): boolean {
+    const s = this.styleOf(f.layerId);
+    return !s?.filter || passes(f, s.filter);
+  }
+
+  /** (E2) A feature as its document's look draws it (itself when the document has none). */
+  styledFeature(f: GisFeature): GisFeature {
+    const s = this.styleOf(f.layerId);
+    if (!s) return f;
+    this.freshLooks();
+    let x = this.styledOf.get(f.id);
+    if (!x) {
+      x = { ...f, style: styled(f, s, this.legend(f.layerId)) };
+      this.styledOf.set(f.id, x);
+    }
+    return x;
+  }
+
+  private freshLooks() {
+    if (this.styledRev === this.rev) return;
+    this.styledRev = this.rev;
+    this.styledOf.clear();
+    this.legends.clear();
   }
 
   /** A layer's features (its subtree's). */
@@ -1130,6 +1513,7 @@ export class GisService {
     const out: GisFeature[] = [];
     for (const f of this.features.values()) {
       if (k && !`${f.name} ${f.description ?? ""} ${Object.values(f.props).join(" ")}`.toLowerCase().includes(k)) continue;
+      if (!this.keeps(f)) continue;
       out.push(f);
       if (out.length >= max) break;
     }
@@ -1203,8 +1587,39 @@ export class GisService {
   select(featureId: string | null) {
     if (featureId && !this.features.has(featureId)) return false;
     this.selected = featureId;
+    this.selection = featureId ? [featureId] : [];
     this.emit("selected");
     return true;
+  }
+
+  /** (E3) the features selected (Shift adds or takes off one), in the order chosen — `selected` the last, whose card shows */
+  selection: string[] = [];
+
+  /** (E3) A feature added to the selection, or taken off when in it (Shift + click). */
+  toggleSelect(featureId: string) {
+    if (!this.features.has(featureId)) return false;
+    const i = this.selection.indexOf(featureId);
+    if (i >= 0) this.selection.splice(i, 1);
+    else this.selection.push(featureId);
+    this.selected = this.selection.at(-1) ?? null;
+    this.emit("selected");
+    return true;
+  }
+
+  /** (E3) One of the selection's features whose card is shown (the selection kept). */
+  focus(featureId: string) {
+    if (!this.selection.includes(featureId)) return false;
+    this.selected = featureId;
+    this.emit("selected");
+    return true;
+  }
+
+  /** (E3) Several features selected at once (unknown ids left out). */
+  selectMany(ids: readonly string[]) {
+    this.selection = [...new Set(ids.filter((id) => this.features.has(id)))];
+    this.selected = this.selection.at(-1) ?? null;
+    this.emit("selected");
+    return this.selection.length;
   }
 
   /** What « Aller à » frames for a source, a layer or a feature: its box and its heights. */
@@ -1290,10 +1705,389 @@ export class GisService {
         over: t.hLow,
         clearance: 20,
       });
-      return this.host.goto(f);
+      return this.go(f);
     }
     const f = frameBox(t.box, { fovV: v.fovV, aspect: v.aspect, hLow: t.hLow, hHigh: t.hHigh, minDist: 900 });
-    return this.host.goto(f);
+    return this.go(f);
+  }
+
+  // ---------------------------------------------------------------- (E3) framing, places, views, their history
+
+  /** (E3) The free camera framed on several sources, layers or features together (their boxes and heights): why not, or null. */
+  frameIds(ids: readonly string[]): string | null {
+    if (!this.host) return "no view";
+    const why = this.host.why();
+    if (why) return why;
+    if (ids.length === 1) return this.goto(ids[0]!);
+    let box: LonLatBox | null = null;
+    let hLow = Infinity,
+      hHigh = -Infinity;
+    for (const id of ids) {
+      const t = this.targetOf(id);
+      if (!t) continue;
+      box = boxUnion(box, t.box);
+      hLow = Math.min(hLow, t.hLow);
+      hHigh = Math.max(hHigh, t.hHigh);
+    }
+    if (!box) return "nothing to frame (no extent known)";
+    const v = this.host.view();
+    return this.go(frameBox(box, { fovV: v.fovV, aspect: v.aspect, hLow, hHigh, minDist: 900 }));
+  }
+
+  /** (E3) The selection framed whole. */
+  frameSelection(): string | null {
+    return this.selection.length ? this.frameIds(this.selection) : "nothing selected";
+  }
+
+  /** (E3) Everything shown framed: the layers of the order shown. */
+  frameAll(): string | null {
+    const ids = this.stack()
+      .filter((l) => l.box)
+      .map((l) => l.id);
+    return ids.length ? this.frameIds(ids) : "nothing shown";
+  }
+
+  /** (E3) The free camera over a place [°], `dist` m from it on the south, looking at it: why not, or null. */
+  gotoPlace(lat: number, lon: number, dist = 3000): string | null {
+    if (!Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) return "not a place";
+    return this.lookOver({ lat, lon, dist, bearing: 180, up: dist * 0.6 });
+  }
+
+  /** (E3) the views left by « Aller à », the framings and the places (the latest last), and those gone back over */
+  private backViews: Framing[] = [];
+  private nextViews: Framing[] = [];
+  /** (E3) the named views, kept with the project */
+  views: { name: string; f: Framing }[] = [];
+
+  /** (E3) The camera sent somewhere: the view it leaves kept for « back ». */
+  private go(f: Framing): string | null {
+    if (!this.host) return "no view";
+    const here = this.host.pose?.() ?? null;
+    const why = this.host.goto(f);
+    if (!why && here) {
+      this.backViews.push(here);
+      if (this.backViews.length > 50) this.backViews.shift();
+      this.nextViews = [];
+      this.emit("view");
+    }
+    return why;
+  }
+
+  /** (E3) The view before the last move (back) or after it (forward): why not, or null. */
+  stepView(dir: -1 | 1): string | null {
+    if (!this.host) return "no view";
+    const why = this.host.why();
+    if (why) return why;
+    const from = dir < 0 ? this.backViews : this.nextViews;
+    const to = dir < 0 ? this.nextViews : this.backViews;
+    const f = from.pop();
+    if (!f) return dir < 0 ? "no view before" : "no view after";
+    const here = this.host.pose?.();
+    const no = this.host.goto(f);
+    if (no) {
+      from.push(f);
+      return no;
+    }
+    if (here) to.push(here);
+    this.emit("view");
+    return null;
+  }
+
+  /** (E3) How many views back and forward. */
+  viewSteps(): { back: number; forward: number } {
+    return { back: this.backViews.length, forward: this.nextViews.length };
+  }
+
+  /** (E3) The view as it is kept under a name (replaced when the name is taken), with the project: why not, or null. */
+  saveView(name: string): string | null {
+    const f = this.host?.pose?.();
+    if (!f) return "no view";
+    const n = name.trim().slice(0, 80) || `Vue ${this.views.length + 1}`;
+    const i = this.views.findIndex((v) => v.name === n);
+    if (i >= 0) this.views[i] = { name: n, f };
+    else this.views.push({ name: n, f });
+    void this.save();
+    this.emit("changed");
+    return null;
+  }
+
+  /** (E3) A named view gone to (back keeps where one was): why not, or null. */
+  gotoView(name: string): string | null {
+    const v = this.views.find((x) => x.name === name);
+    if (!v) return "no such view";
+    if (!this.host) return "no view";
+    const why = this.host.why();
+    return why ?? this.go(v.f);
+  }
+
+  /** (E3) A named view forgotten. */
+  dropView(name: string) {
+    const n = this.views.length;
+    this.views = this.views.filter((v) => v.name !== name);
+    if (this.views.length === n) return false;
+    void this.save();
+    this.emit("changed");
+    return true;
+  }
+
+  // ---------------------------------------------------------------- (E3) the measure: a distance along a path, an area
+
+  /** (E3) the measure being drawn: its kind, its points [lon, lat] (clicked on the ground) */
+  measure: { mode: "distance" | "area" | null; pts: [number, number][] } = { mode: null, pts: [] };
+
+  /** (E3) The measure's kind set (null: off; its points forgotten when it changes). */
+  setMeasure(mode: "distance" | "area" | null) {
+    if (this.measure.mode !== mode) this.measure = { mode, pts: [] };
+    if (mode) {
+      this.draw = { mode: null, pts: [] };
+      this.vertexMode = false;
+      this.grab = null;
+    }
+    this.emit("changed");
+  }
+
+  /** (E3) A point added to the measure (a click on the ground). (E5: the sketch's draft and the vertices' mode put off by a measure) */
+  measureAdd(lat: number, lon: number) {
+    if (!this.measure.mode) return false;
+    this.measure.pts.push([lon, lat]);
+    this.emit("changed");
+    return true;
+  }
+
+  /** (E3) The measure's last point taken back, or all of them. */
+  measureUndo(all = false) {
+    if (all) this.measure.pts = [];
+    else this.measure.pts.pop();
+    this.emit("changed");
+  }
+
+  /** (E3) The measure as figures on the WGS84 ellipsoid: the path's length, or the area and its perimeter [m, m²]. */
+  measureResult(): { mode: "distance" | "area" | null; points: number; length: number; area: number | null } {
+    const { mode, pts } = this.measure;
+    if (mode === "area") {
+      const ring = pts.length >= 3 ? [...pts, pts[0]!] : pts;
+      return { mode, points: pts.length, length: pathLength(ring), area: pts.length >= 3 ? ellipsoidArea(pts) : null };
+    }
+    return { mode, points: pts.length, length: pathLength(pts), area: null };
+  }
+
+  // ---------------------------------------------------------------- (E5) the player's sketches: drawn, edited, exported
+
+  /** (E5) the sketches (the « Mes croquis » source's features, in order: feature `sketch/g#i` is item i) */
+  sketch: SketchItem[] = [];
+  /** (E5) the sketch being drawn: its kind (null: none), its vertices [lon, lat] */
+  draw: { mode: SketchKind | null; pts: [number, number][] } = { mode: null, pts: [] };
+  /** (E5) moving vertices: on, and the vertex grabbed (its next click its new place) */
+  vertexMode = false;
+  grab: { item: number; vertex: number } | null = null;
+  /** (E5) the sketches before each change (their GeoJSON), the last 50 */
+  private sketchHist: string[] = [];
+
+  /** (E5) The sketch's kind to draw set (null: off — a draft left unfinished dropped); the measure and the vertices' mode off. */
+  setDraw(mode: SketchKind | null) {
+    this.draw = { mode, pts: [] };
+    if (mode) {
+      this.measure = { mode: null, pts: [] };
+      this.vertexMode = false;
+      this.grab = null;
+    }
+    this.emit("changed");
+  }
+
+  /** (E5) A vertex added to the sketch being drawn (a click on the ground); a point is made at once. Its item's index when made. */
+  drawAdd(lat: number, lon: number): number | null {
+    if (!this.draw.mode) return null;
+    this.draw.pts.push([lon, lat]);
+    if (this.draw.mode === "point") return this.drawFinish();
+    this.emit("changed");
+    return null;
+  }
+
+  /** (E5) The draft's last vertex taken back. */
+  drawUndo() {
+    this.draw.pts.pop();
+    this.emit("changed");
+  }
+
+  /** (E5) The sketch being drawn made (its kind's fewest vertices at least; named by its kind and rank): its index, or null. */
+  drawFinish(): number | null {
+    const { mode, pts } = this.draw;
+    if (!mode || pts.length < SKETCH_MIN[mode]) return null;
+    this.snapSketch();
+    const n = this.sketch.filter((s) => s.kind === mode).length + 1;
+    const name = `${{ point: "Point", line: "Line", area: "Area" }[mode]} ${n}`;
+    this.sketch.push({ kind: mode, pts: pts.map((p) => [p[0], p[1]] as [number, number]), props: { name } });
+    this.draw = { mode, pts: [] };
+    this.commitSketch();
+    const i = this.sketch.length - 1;
+    this.select(sketchFeatureId(i));
+    return i;
+  }
+
+  /** (E5) Moving vertices on or off (a draft dropped). */
+  setVertexMode(on: boolean) {
+    this.vertexMode = on;
+    this.grab = null;
+    if (on) {
+      this.draw = { mode: null, pts: [] };
+      this.measure = { mode: null, pts: [] };
+    }
+    this.emit("changed");
+  }
+
+  /** (E5) A click while moving vertices: the vertex within `tolM` grabbed, else — one grabbed — moved there. What it did. */
+  vertexClick(lat: number, lon: number, tolM: number): "grabbed" | "moved" | "none" {
+    if (this.grab) {
+      const { item, vertex } = this.grab;
+      this.grab = null;
+      this.moveVertex(item, vertex, lat, lon);
+      return "moved";
+    }
+    const v = nearestVertex(this.sketch, lat, lon, tolM);
+    if (!v) return "none";
+    this.grab = { item: v.item, vertex: v.vertex };
+    this.select(sketchFeatureId(v.item));
+    this.emit("changed");
+    return "grabbed";
+  }
+
+  /** (E5) A sketch's vertex put at a place. */
+  moveVertex(item: number, vertex: number, lat: number, lon: number): boolean {
+    const s = this.sketch[item];
+    if (!s?.pts[vertex] || !Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90) return false;
+    this.snapSketch();
+    s.pts[vertex] = [lon, lat];
+    this.commitSketch();
+    return true;
+  }
+
+  /** (E5) A sketch's attributes replaced (its name among them; keys and values as text, 64 and 2000 characters at most). */
+  setSketchProps(item: number, props: Record<string, string>): boolean {
+    const s = this.sketch[item];
+    if (!s) return false;
+    this.snapSketch();
+    const P: Record<string, string> = {};
+    for (const [k, v] of Object.entries(props).slice(0, 100)) {
+      const key = String(k).trim().slice(0, 64);
+      if (key) P[key] = String(v ?? "").slice(0, 2000);
+    }
+    s.props = P;
+    this.commitSketch();
+    return true;
+  }
+
+  /** (E5) A sketch deleted. */
+  deleteSketch(item: number): boolean {
+    if (!this.sketch[item]) return false;
+    this.snapSketch();
+    this.sketch.splice(item, 1);
+    this.select(null);
+    this.commitSketch();
+    return true;
+  }
+
+  /** (E5) The sketches as they were before their last change; whether there was one. */
+  undoSketch(): boolean {
+    const prev = this.sketchHist.pop();
+    if (prev === undefined) return false;
+    this.sketch = geoJsonToSketch(prev);
+    this.grab = null;
+    if (this.selected?.startsWith(`${SKETCH_SOURCE}/`)) this.select(null);
+    this.commitSketch();
+    return true;
+  }
+
+  /** (E5) The sketch index of a feature (null: not a sketch). */
+  sketchIndex(featureId: string | null): number | null {
+    const m = featureId ? /^sketch\/g#(\d+)$/.exec(featureId) : null;
+    return m && this.sketch[Number(m[1])] ? Number(m[1]) : null;
+  }
+
+  private snapSketch() {
+    this.sketchHist.push(sketchToGeoJson(this.sketch));
+    if (this.sketchHist.length > 50) this.sketchHist.shift();
+  }
+
+  /** the sketches written into their source (made the first time: « Mes croquis », a GeoJSON kept with the project), drawn */
+  private commitSketch() {
+    const text = sketchToGeoJson(this.sketch);
+    let s = this.sources.get(SKETCH_SOURCE);
+    if (!s) {
+      s = {
+        id: SKETCH_SOURCE,
+        kind: "geojson",
+        format: "sketch",
+        url: "file:Mes croquis",
+        title: "Mes croquis",
+        access: "direct",
+        state: "ready",
+        notes: [],
+        rev: 1,
+        added: Date.now(),
+        layers: [],
+      };
+      this.sources.set(SKETCH_SOURCE, s);
+    }
+    const sel = this.selected;
+    this.readGeoJson(s, text, true);
+    s.rev++;
+    this.selection = this.selection.filter((id) => this.features.has(id));
+    this.selected = sel && this.features.has(sel) ? sel : (this.selection.at(-1) ?? null);
+    void this.store.saveDoc(SKETCH_SOURCE, text).catch(() => s.notes.push("not kept for the next session (storage refused)"));
+    void this.save();
+    this.rev++;
+    this.emit("changed");
+    // (the card of a sketch selected told again: its name, attributes and vertices as now)
+    if (this.sketchIndex(this.selected) !== null) this.emit("selected");
+  }
+
+  /** (E5) A vector layer's features (its sub-layers' too) written as GeoJSON or KML: the file's name, its text, its type. */
+  exportLayer(layerId: string, format: "geojson" | "kml"): { name: string; text: string; type: string } | null {
+    const l = this.layers.get(layerId);
+    if (!l) return null;
+    const under = (id: string) => {
+      for (let x: string | null = id; x; x = this.layers.get(x)?.parent ?? null) if (x === layerId) return true;
+      return false;
+    };
+    const fs = [...this.features.values()].filter((f) => under(f.layerId));
+    const base = (l.title || "layer").replace(/[\\/:*?"<>|]+/g, "_").slice(0, 80);
+    return format === "kml"
+      ? { name: `${base}.kml`, text: featuresToKml(fs, l.title), type: "application/vnd.google-earth.kml+xml" }
+      : { name: `${base}.geojson`, text: featuresToGeoJson(fs, l.title), type: "application/geo+json" };
+  }
+
+  /** (E5) What is drawn over everything while editing: the measure, the sketch being drawn and its vertices, the vertices of the
+   *  sketch selected while moving them (the grabbed one larger). */
+  overlayFeatures(): GisFeature[] {
+    const out: GisFeature[] = [];
+    const m = this.measureFeature();
+    if (m) out.push(m);
+    const mk = (id: string, geom: Geometry, style: Record<string, unknown>) =>
+      ({ id, layerId: "overlay", name: "", props: {}, geom, style, box: null, alt: "clampToGround" }) as unknown as GisFeature;
+    const { mode, pts } = this.draw;
+    if (mode && pts.length) {
+      const st = { line: "#ffcc00", lineWidth: 3, fill: "rgba(255, 204, 0, 0.2)" };
+      if (mode === "area" && pts.length >= 3) out.push(mk("draft#0", { type: "Polygon", c: [[...pts, pts[0]!]] }, st));
+      else if (pts.length >= 2) out.push(mk("draft#0", { type: "LineString", c: pts.map((p) => [...p]) }, st));
+      pts.forEach((p, i) => out.push(mk(`draft#v${i}`, { type: "Point", c: [...p] }, { iconColour: "#ffcc00", pointSize: 5 })));
+    }
+    const si = this.vertexMode ? this.sketchIndex(this.selected) : null;
+    if (si !== null)
+      this.sketch[si]!.pts.forEach((p, j) => {
+        const g = this.grab?.item === si && this.grab.vertex === j;
+        out.push(mk(`vertex#${j}`, { type: "Point", c: [...p] }, { iconColour: g ? "#ff3355" : "#ffffff", pointSize: g ? 8 : 5 }));
+      });
+    return out;
+  }
+
+  /** (E3) The measure drawn as a feature (the drape's and the 2D map's), null when nothing to draw. */
+  measureFeature(): GisFeature | null {
+    const { mode, pts } = this.measure;
+    if (!mode || pts.length < 2) return null;
+    const style = { line: "#ffffff", lineWidth: 3, fill: "rgba(255, 255, 255, 0.18)" };
+    const geom: Geometry =
+      mode === "area" && pts.length >= 3 ? { type: "Polygon", c: [[...pts, pts[0]!]] } : { type: "LineString", c: pts.map((p) => [...p]) };
+    return { id: "measure#0", layerId: "measure", name: "", props: {}, geom, style, box: null } as unknown as GisFeature;
   }
 
   /**
@@ -1310,7 +2104,7 @@ export class GisService {
     const flat = Math.hypot((aim.lat - from.lat) * 111_132, (aim.lon - from.lon) * 111_320 * k);
     const dist = Math.hypot(flat, hM - aimH);
     const pitch = (Math.atan2(hM - aimH, flat) * 180) / Math.PI;
-    return this.host.goto({ lat: from.lat, lon: from.lon, hM, aimLat: aim.lat, aimLon: aim.lon, aimH, dist, pitch });
+    return this.go({ lat: from.lat, lon: from.lon, hM, aimLat: aim.lat, aimLon: aim.lon, aimH, dist, pitch });
   }
 
   /** The free camera `dist` m from a place on a bearing [°] from it, `up` m over the place's ground (at least 5 m over its own),

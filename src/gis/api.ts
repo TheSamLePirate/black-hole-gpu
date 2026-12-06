@@ -5,11 +5,13 @@ import type { BuildingJoins, JoinBy, LayerJoin } from "./building-join";
 import { sourceKey } from "../system/building-cells";
 import type { BuildingKeep } from "./building-keep";
 import type { BuildingPick, BuildingSelection } from "./buildings";
-import type { DrapeTarget } from "./model";
+import type { DrapeTarget, ImportOptions, WmsOptions, XyzOptions } from "./model";
+import { tileRequest } from "./tiles";
 import type { AnimRow } from "./models3d";
 import { addFromCatalogue, catalogueSource, GIS_CATALOGUE } from "./catalogue";
 import { GIS_SAMPLES } from "./samples";
 import type { GisService } from "./service";
+import { fieldsOf, type LayerStyle } from "./style";
 
 export interface GisPanelLike {
   readonly isOpen: boolean;
@@ -21,6 +23,10 @@ export interface GisPanelLike {
   addCatalogue?(id: string): Promise<{ sourceId: string | null; why: string | null }>;
   /** (6 Dec) the panel's place, size, card height, folded, tab — and set from a patch */
   geometry?(patch?: Record<string, unknown>): Record<string, unknown>;
+  /** (E3) the foot as shown: the ground under the pointer, the text copied, the measure */
+  pointerState?(): { at: { lat: number; lon: number } | null; text: string; copied: string | null; measure: string };
+  /** (E5) the last file the panel exported */
+  lastExport?: { name: string; bytes: number } | null;
 }
 
 export function gisApi(
@@ -28,6 +34,10 @@ export function gisApi(
   panel: GisPanelLike,
   o: {
     why(): string | null;
+    /** (V1) why the explorer cannot open now (else `why`): with a craft, « GIS data » off */
+    openWhy?(): string | null;
+    /** (V1) « GIS data » in flight: read, set when given */
+    flight?(on?: boolean): boolean;
     marks(): number;
     drape?: () => Record<string, unknown> | null;
     models?: () => Record<string, unknown> | null;
@@ -98,6 +108,23 @@ export function gisApi(
         }
       : {}),
   });
+  /** a source as the handle reports it (E4: its format read into GeoJSON, its import's options) */
+  const sourceRow = (id: string) => {
+    const s = g.sources.get(id)!;
+    return {
+      id,
+      kind: s.kind,
+      format: s.format ?? null,
+      title: s.title,
+      state: s.state,
+      error: s.error ?? null,
+      access: s.access,
+      notes: s.notes,
+      opts: s.opts ?? null,
+      attribution: s.attribution ?? null,
+      layers: s.layers.length,
+    };
+  };
   const layerRow = (id: string) => {
     const l = g.layers.get(id)!;
     return {
@@ -136,16 +163,40 @@ export function gisApi(
         panel.hide();
         return null;
       }
-      const why = o.why();
+      const why = o.openWhy ? o.openWhy() : o.why();
       if (why) return why;
       panel.show();
       return null;
     },
-    /** a source added by its URL (WMS, WMTS, XYZ template, KML): its id, its state */
-    async add(url: string) {
-      const id = await g.addUrl(url);
-      const s = g.sources.get(id)!;
-      return { id, kind: s.kind, title: s.title, state: s.state, error: s.error ?? null, access: s.access, notes: s.notes };
+    /** a source added by its URL (WMS, WMTS, XYZ template, KML, GeoJSON — E4: GPX, CSV, a WFS's type), with the import's options
+     *  (kind forced, title, proxy forced, WMS and XYZ options, `wfsType`): its id, its state */
+    async add(url: string, opts: ImportOptions = {}) {
+      const id = await g.addUrl(url, opts);
+      return sourceRow(id);
+    },
+    /** (E4) a WFS's feature types (its capabilities read; `proxy`: through the game's proxy at once) */
+    wfsTypes: async (url: string, proxy = false) => {
+      const c = await g.wfsTypes(url, { proxy });
+      return { title: c.title, version: c.version, json: c.json, access: c.access, types: c.types };
+    },
+    /** (E4) text pasted — GeoJSON, KML, GPX, a CSV of places, WKT lines — added as a document */
+    async addText(text: string, opts: { kind?: "geojson" | "kml" | "gpx" | "csv" | "wkt"; title?: string } = {}) {
+      return sourceRow(await g.addText(text, opts));
+    },
+    /** (E4) a WMS source's options (version, format, style, crs, time), set when given; its layers' requests use them */
+    wmsOptions(sourceId: string, w?: WmsOptions) {
+      if (w) g.setWmsOptions(sourceId, w);
+      return g.sources.get(sourceId)?.opts?.wms ?? null;
+    },
+    /** (E4) an XYZ source's options (minZ, maxZ, subdomains, size 256 | 512, credit), set when given */
+    xyzOptions(sourceId: string, x?: XyzOptions) {
+      if (x) g.setXyzOptions(sourceId, x);
+      return g.sources.get(sourceId)?.opts?.xyz ?? null;
+    },
+    /** (E4) a layer's tile request as the drape asks it (z, x, y): what an option changes */
+    tileUrl(layerId: string, z: number, x: number, y: number) {
+      const l = g.layers.get(layerId);
+      return l?.image ? tileRequest(l.image, l.name, z, x, y).url : null;
     },
     /** a KML document added as if a file had been chosen */
     async addKml(name: string, text: string) {
@@ -153,16 +204,60 @@ export function gisApi(
       const s = g.sources.get(id)!;
       return { id, state: s.state, error: s.error ?? null, notes: s.notes };
     },
-    /** a file added as if chosen: KML or GeoJSON text, or a KMZ's bytes (G4) */
-    async addFile(name: string, data: string | ArrayBuffer | Uint8Array) {
-      const id = await g.addFile(name, data);
-      const s = g.sources.get(id)!;
-      return { id, kind: s.kind, state: s.state, error: s.error ?? null, notes: s.notes };
+    /** a file added as if chosen: KML or GeoJSON text, or a KMZ's bytes (G4) — E4: GPX, CSV, WKT; a kind forced, a title */
+    async addFile(
+      name: string,
+      data: string | ArrayBuffer | Uint8Array,
+      opts: { kind?: "geojson" | "kml" | "gpx" | "csv" | "wkt"; title?: string } = {},
+    ) {
+      return sourceRow(await g.addFile(name, data, opts));
     },
     /** the network links followed (G4): each folder's state */
     links: () =>
       [...g.links].map(([id, L]) => ({ id, href: L.link.href.slice(0, 200), state: L.state, depth: L.depth, error: L.error ?? null })),
     remove: (sourceId: string) => g.remove(sourceId),
+    /** (E5) the player's sketches (« Mes croquis »): each one's kind, vertices [lon, lat], attributes, feature id; the draft, the
+     *  vertices' mode and the vertex grabbed */
+    sketch: () => ({
+      items: g.sketch.map((s, i) => ({ i, id: `sketch/g#${i}`, kind: s.kind, pts: s.pts.map((p) => [...p]), props: { ...s.props } })),
+      draw: { mode: g.draw.mode, pts: g.draw.pts.length },
+      vertexMode: g.vertexMode,
+      grab: g.grab ? { ...g.grab } : null,
+    }),
+    /** (E5) a sketch's kind to draw (`point`, `line`, `area`; null: off), as the panel's ✎ buttons */
+    draw: (mode: "point" | "line" | "area" | null) => (g.setDraw(mode), g.draw.mode),
+    /** (E5) a vertex added to the draft as a click on the ground would (a point made at once): the item made, or null */
+    drawAdd: (lat: number, lon: number) => g.drawAdd(lat, lon),
+    /** (E5) the draft made (its kind's fewest vertices at least): its index, or null */
+    drawFinish: () => g.drawFinish(),
+    /** (E5) moving vertices on or off; a click there as the view's (`tolM`: how near a vertex) */
+    vertexMode: (on: boolean) => (g.setVertexMode(on), g.vertexMode),
+    vertexClick: (lat: number, lon: number, tolM = 30) => g.vertexClick(lat, lon, tolM),
+    moveVertex: (item: number, vertex: number, lat: number, lon: number) => g.moveVertex(item, vertex, lat, lon),
+    /** (E5) a sketch's attributes replaced, deleted; the last change undone */
+    sketchProps: (item: number, props: Record<string, string>) => g.setSketchProps(item, props),
+    deleteSketch: (item: number) => g.deleteSketch(item),
+    undoSketch: () => g.undoSketch(),
+    /** (E5) a vector layer written as GeoJSON or KML (what the panel's ⤓ downloads): its file's name and text; the panel's last
+     *  download `{ name, bytes }` */
+    exportLayer: (layerId: string, format: "geojson" | "kml") => g.exportLayer(layerId, format),
+    lastExport: () => panel.lastExport ?? null,
+    /** (V1) « GIS data » with a craft: on or off (set when given); whether a craft flies; the top layers and whether each is drawn
+     *  in flight (its ✈) and shown now */
+    flight(on?: boolean) {
+      const v = o.flight ? o.flight(on) : false;
+      return {
+        on: v,
+        flying: g.flying,
+        layers: [...g.layers.values()]
+          .filter((l) => !l.parent)
+          .map((l) => ({ id: l.id, title: l.title, flight: l.flight !== false, shown: g.shown(l.id) })),
+      };
+    },
+    /** (V1) a layer drawn in flight or not (its ✈) */
+    layerFlight: (layerId: string, on: boolean) => g.setLayerFlight(layerId, on),
+    /** (E4) every source as `add` reports it: its format read into GeoJSON, its import's options, its credit */
+    sources: () => [...g.sources.keys()].map(sourceRow),
     layers: (sourceId?: string) => [...g.layers.keys()].filter((id) => !sourceId || g.layers.get(id)!.sourceId === sourceId).map(layerRow),
     show: (layerId: string, on = true) => g.setVisible(layerId, on),
     opacity: (layerId: string, v: number) => g.setOpacity(layerId, v),
@@ -186,6 +281,62 @@ export function gisApi(
     },
     /** (E1) a layer shown alone (the other layers of the order hidden) */
     solo: (layerId: string) => g.solo(layerId),
+    /** (E3) the features selected (the last one's card shown); set when given (Shift + click adds one: `toggleSelect`) */
+    selection(ids?: string[]) {
+      if (ids) g.selectMany(ids);
+      return [...g.selection];
+    },
+    /** (E3) a feature added to the selection, or taken off */
+    toggleSelect: (featureId: string) => g.toggleSelect(featureId),
+    /** (E3) the free camera framed on several sources, layers or features together; on the selection; on everything shown */
+    frame: (ids: string[]) => g.frameIds(ids),
+    frameSelection: () => g.frameSelection(),
+    frameAll: () => g.frameAll(),
+    /** (E3) the free camera over a place [°] (`dist` m away on the south) */
+    gotoPlace: (lat: number, lon: number, dist?: number) => g.gotoPlace(lat, lon, dist),
+    /** (E3) the view before the last move (-1) or after (1); the steps there are */
+    stepView: (dir: -1 | 1) => g.stepView(dir),
+    viewSteps: () => g.viewSteps(),
+    /** (E3) the named views (kept with the project); one kept under a name, gone to, forgotten */
+    views: () => g.views.map((v) => ({ name: v.name, ...v.f })),
+    saveView: (name: string) => g.saveView(name),
+    gotoView: (name: string) => g.gotoView(name),
+    dropView: (name: string) => g.dropView(name),
+    /** (E3) the free camera's view now (its place, a point 1 km ahead): what a named view keeps */
+    pose: () => g.host?.pose?.() ?? null,
+    /** (E3) the measure: its kind set (distance, area, null: off), a point added [°], the last taken back; its figures on the
+     *  WGS84 ellipsoid (length [m] — the path's, or the area's perimeter —, area [m²]) */
+    measure(mode?: "distance" | "area" | null) {
+      if (mode !== undefined) g.setMeasure(mode);
+      return { ...g.measureResult(), pts: g.measure.pts.map((p) => [...p]) };
+    },
+    measureAdd: (lat: number, lon: number) => g.measureAdd(lat, lon),
+    measureUndo: (all = false) => g.measureUndo(all),
+    /** (E3) the explorer's foot: the ground under the pointer as shown, and the text last copied */
+    pointer: () => panel.pointerState?.() ?? null,
+    /** (E2) a vector document's look (its root's), changed first when given (merged; a key at null or "" taken off; null: its own
+     *  again); with its legend (colour by an attribute), its attributes, its features kept by the filter and in all; null when
+     *  not a vector layer */
+    style(layerId: string, patch?: Partial<LayerStyle> | null) {
+      if (patch !== undefined && !g.setStyle(layerId, patch)) return null;
+      const root = g.orderOf(layerId);
+      const l = root ? g.layers.get(root) : undefined;
+      if (!l || l.image) return null;
+      const all = g.featuresOf(root!);
+      return {
+        layer: root,
+        style: g.styleOf(root!),
+        legend: g.legend(root!),
+        fields: fieldsOf(all),
+        kept: all.filter((f) => g.keeps(f)).length,
+        features: all.length,
+        /** the labels drawn of its first features kept (their name when no label attribute is set) */
+        labels: all
+          .filter((f) => g.keeps(f))
+          .slice(0, 8)
+          .map((f) => g.styledFeature(f).style.label ?? f.name),
+      };
+    },
     /** (G5, 4th lot) what a layer is draped on — the ground, the roofs, the decks —, set when given: the target (its parent's when
      *  unset), null for an unknown layer or target */
     drapeTarget(layerId: string, target?: DrapeTarget): DrapeTarget | null {

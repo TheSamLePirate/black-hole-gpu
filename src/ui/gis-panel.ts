@@ -11,18 +11,37 @@
 
 import "./gis-panel.css";
 import { fmtLatLon } from "../game/geo";
-import { t, tf } from "../i18n";
+import { lang, t, tf } from "../i18n";
+import { type UnitSys, type Units, unitsOf } from "./unitsys";
 import { type BuildingJoins, type JoinBy, type JoinState, type LayerJoin, rampAt } from "../gis/building-join";
 import type { BuildingCard, BuildingSelection } from "../gis/buildings";
 import { addFromCatalogue, CATALOGUE_THEMES, type CatalogueEntry, catalogueSource, GIS_CATALOGUE } from "../gis/catalogue";
-import type { DrapeTarget, GisFeature, GisLayer, GisSource } from "../gis/model";
+import type { DrapeTarget, GisFeature, GisLayer, GisSource, ImportOptions, WmsOptions, XyzOptions } from "../gis/model";
 import { GIS_SAMPLES, sampleBytes } from "../gis/samples";
+import { FILTER_OPS, type FilterOp, fieldsOf, type LayerStyle, toHex } from "../gis/style";
 import type { GisService } from "../gis/service";
 import type { AnimRow } from "../gis/models3d";
+import { geocode, parseCoords } from "../game/geocode";
 import { button, el, h } from "./kit";
 import { onEscape } from "./keys";
 
+/** (E3) a measured length in the player's units: metres to a kilometre, then kilometres (feet, then miles) */
+function fmtLen(m: number, U: Units): string {
+  if (U.sys === "imperial") return m < 1609.344 ? `${(m / 0.3048).toFixed(0)} ft` : `${(m / 1609.344).toFixed(3)} mi`;
+  return m < 1000 ? `${m.toFixed(1)} m` : `${(m / 1000).toFixed(3)} km`;
+}
+/** (E3) a measured area: m² to a hectare, ha to a km², then km² (ft², acres, mi²) */
+function fmtArea(a: number, U: Units): string {
+  if (U.sys === "imperial") {
+    const ft2 = a / 0.09290304;
+    return ft2 < 43560 ? `${ft2.toFixed(0)} ft²` : a < 2589988 ? `${(ft2 / 43560).toFixed(2)} acres` : `${(a / 2589988.11).toFixed(3)} mi²`;
+  }
+  return a < 1e4 ? `${a.toFixed(0)} m²` : a < 1e6 ? `${(a / 1e4).toFixed(2)} ha` : `${(a / 1e6).toFixed(3)} km²`;
+}
+
 export interface GisPanelHost {
+  /** (E3) the player's units (metric by default) */
+  units?(): UnitSys | undefined;
   /** the 2D map (the Atlas) opened, a box framed */
   openMap(box: { w: number; s: number; e: number; n: number } | null): void;
   /** a message on the screen (a toast) */
@@ -53,6 +72,21 @@ const joinStateLabel = (s: JoinState) =>
 const rgbCss = (c: readonly number[]) => `rgb(${c.map((v) => Math.round(v * 255)).join(",")})`;
 
 const KIND_LABEL: Record<string, string> = { wms: "WMS", wmts: "WMTS", xyz: "XYZ", kml: "KML", geojson: "GeoJSON", model: "3D" };
+
+/** (E4) an XYZ form's fields as options (`{s}` typed as a list) */
+function xyzOf(X: { minZ?: number; maxZ?: number; subdomains?: string; size?: number; credit?: string }): XyzOptions {
+  const o: XyzOptions = {};
+  if (Number.isFinite(X.minZ)) o.minZ = X.minZ;
+  if (Number.isFinite(X.maxZ)) o.maxZ = X.maxZ;
+  const s = (X.subdomains ?? "")
+    .split(/[\s,;]+/)
+    .map((v) => v.trim())
+    .filter(Boolean);
+  if (s.length) o.subdomains = s;
+  if (X.size === 256 || X.size === 512) o.size = X.size;
+  if (X.credit !== undefined) o.credit = X.credit;
+  return o;
+}
 const THEME_LABEL = (k: string) =>
   ({
     maps: t("Maps"),
@@ -129,13 +163,16 @@ export class GisPanel {
   private file = h("input", {
     type: "file",
     accept:
-      ".kml,.kmz,.geojson,.json,.glb,.gltf,.dae,model/gltf-binary,model/gltf+json,model/vnd.collada+xml,application/vnd.google-earth.kml+xml,application/vnd.google-earth.kmz,application/geo+json",
+      ".kml,.kmz,.geojson,.json,.gpx,.csv,.tsv,.wkt,.txt,.glb,.gltf,.dae,model/gltf-binary,model/gltf+json,model/vnd.collada+xml,application/vnd.google-earth.kml+xml,application/vnd.google-earth.kmz,application/geo+json,application/gpx+xml,text/csv",
+    multiple: true,
     hidden: true,
     "data-testid": "gis-file",
   }) as HTMLInputElement;
   private openFolders = new Set<string>();
   /** (G5, 3rd lot) the vector layers whose join form is open */
   private joinForms = new Set<string>();
+  /** (E2) the vector layers whose look form is open */
+  private styleForms = new Set<string>();
   private unEscape: (() => void) | null = null;
   /** a place clicked in the view and what the services said of it (GetFeatureInfo — G2), shown when no feature is selected */
   private info: { lat: number; lon: number; rows: { layer: string; text: string }[]; asking: boolean } | null = null;
@@ -145,6 +182,9 @@ export class GisPanel {
     private host: GisPanelHost,
   ) {
     this.url.placeholder = t("URL of a WMS, WMTS, XYZ tiles, KML, KMZ or GeoJSON…");
+    // (E4) the URLs added lately, offered as one types
+    this.url.setAttribute("list", "gis-recent-urls");
+    this.renderRecent();
     this.filter.placeholder = t("Find a layer or a feature (name, attribute)…");
     const add = button({ label: t("Add"), kind: "primary", testid: "gis-add", onClick: () => this.addUrl() });
     const fileBtn = button({
@@ -203,8 +243,18 @@ export class GisPanel {
       this.render();
     };
     only.append(onlyBox, t("shown"));
+    const importBtn = button({
+      label: "⋯",
+      title: t("Import: its type, title, options, the proxy, a WFS, pasted text"),
+      testid: "gis-import-btn",
+      onClick: () => {
+        this.importBox.hidden = !this.importBox.hidden;
+        if (!this.importBox.hidden) this.renderImport();
+      },
+    });
     this.paneLayers.append(
-      h("div", { class: "gis-add" }, this.url, add),
+      h("div", { class: "gis-add" }, this.url, importBtn, add, this.recent),
+      this.importBox,
       h("div", { class: "gis-add2" }, fileBtn, examples, this.file, this.filter, only),
       this.tree,
     );
@@ -267,19 +317,37 @@ export class GisPanel {
       this.geo.card = g0.card - dy;
       this.applyGeo();
     });
-    this.root.append(head, nav, this.status, this.body, this.split, this.card, ...grips);
+    this.root.append(head, nav, this.navBar(), this.status, this.body, this.split, this.card, this.foot, ...grips);
     this.root.hidden = true;
     this.geo = loadGeo();
     // (the game's keys skip what one types here; the wheel scrolls the panel, not the camera)
     this.root.addEventListener("keydown", (e) => e.stopPropagation());
     this.root.addEventListener("wheel", (e) => e.stopPropagation(), { passive: true });
     this.root.addEventListener("pointerdown", (e) => e.stopPropagation());
+    // (E4) files dropped on the panel, several at once
+    this.root.addEventListener("dragover", (e) => {
+      if (![...(e.dataTransfer?.types ?? [])].includes("Files")) return;
+      e.preventDefault();
+      this.root.classList.add("gis-drop");
+    });
+    this.root.addEventListener("dragleave", (e) => {
+      if (e.target === this.root) this.root.classList.remove("gis-drop");
+    });
+    this.root.addEventListener("drop", (e) => {
+      this.root.classList.remove("gis-drop");
+      const files = e.dataTransfer?.files;
+      if (!files?.length) return;
+      e.preventDefault();
+      void this.addFiles(files);
+    });
     addEventListener("resize", () => {
       if (!this.root.hidden) this.applyGeo();
     });
     g.on((e) => {
       // (a picture come in: nothing in the panel changed)
       if (this.root.hidden || e === "image") return;
+      this.renderNav();
+      if (e === "view") return;
       if (e === "selected") this.renderCard();
       this.renderPane();
     });
@@ -304,6 +372,8 @@ export class GisPanel {
     this.unEscape?.();
     this.unEscape = onEscape(() => this.hide());
     this.setTab(this.geo.tab);
+    // (the bar as the project is now: a project read while the panel was closed — its views, the history — told no one)
+    this.renderNav();
     this.renderCard();
   }
 
@@ -460,20 +530,585 @@ export class GisPanel {
     else this.show();
   }
 
+  // ---------------------------------------------------------------- (E3) going places, the views, the measure, the pointer
+
+  private gotoBox = h("input", {
+    class: "gis-filter gis-goto",
+    type: "search",
+    spellcheck: "false",
+    "data-testid": "gis-goto",
+  }) as HTMLInputElement;
+  private backBtn!: HTMLButtonElement;
+  private fwdBtn!: HTMLButtonElement;
+  private selBtn!: HTMLButtonElement;
+  private distBtn!: HTMLButtonElement;
+  private areaBtn!: HTMLButtonElement;
+  /** (E5) the sketch tools: a point, a line, an area to draw; moving vertices; the draft's state and its tools */
+  private drawBtns: Partial<Record<"point" | "line" | "area", HTMLButtonElement>> = {};
+  private vertexBtn!: HTMLButtonElement;
+  private sketchUndoBtn!: HTMLButtonElement;
+  private drawText = h("span", { class: "gis-measure", "data-testid": "gis-draw-state" });
+  private drawTools = h("span", { class: "gis-measure-tools" });
+  private sketchSeen = false;
+  /** (E5) the layers whose export choice is open */
+  private exportForms = new Set<string>();
+  /** (E5) the last file exported (its name, size), for the automation */
+  lastExport: { name: string; bytes: number } | null = null;
+  private viewSel = h("select", { class: "gis-obj-layer", "data-testid": "gis-views", title: "" }) as HTMLSelectElement;
+  private viewName = h("input", { class: "gis-filter gis-view-name", type: "text", "data-testid": "gis-view-name" }) as HTMLInputElement;
+  private foot = h("div", { class: "gis-foot", "data-testid": "gis-foot" });
+  private pointerText = h("span", { class: "gis-pointer", "data-testid": "gis-pointer" });
+  private pointerAt: { lat: number; lon: number } | null = null;
+  private measureText = h("span", { class: "gis-measure", "data-testid": "gis-measure" });
+  private measureTools = h("span", { class: "gis-measure-tools" });
+
+  /** the bar under the tabs: a place or coordinates to go to, back and forward, framings, the measure, the named views */
+  private navBar(): HTMLElement {
+    this.gotoBox.placeholder = t("A place, or 45.92 6.87 · 45°55′N 6°52′E");
+    this.gotoBox.onkeydown = (e) => {
+      if (e.key === "Enter") void this.gotoTyped(this.gotoBox.value);
+    };
+    this.backBtn = button({ label: "←", title: t("The view before"), testid: "gis-back", onClick: () => this.sayWhy(this.g.stepView(-1)) });
+    this.fwdBtn = button({ label: "→", title: t("The view after"), testid: "gis-forward", onClick: () => this.sayWhy(this.g.stepView(1)) });
+    const all = button({
+      label: "⛶",
+      title: t("Frame everything shown"),
+      testid: "gis-frame-all",
+      onClick: () => this.sayWhy(this.g.frameAll()),
+    });
+    this.selBtn = button({
+      label: "◱",
+      title: t("Frame the selection"),
+      testid: "gis-frame-sel",
+      onClick: () => this.sayWhy(this.g.frameSelection()),
+    });
+    const measure = (m: "distance" | "area") => () => {
+      this.g.setMeasure(this.g.measure.mode === m ? null : m);
+      this.say(this.g.measure.mode ? t("Click the ground: a point per click; ↶ takes the last one back") : "");
+    };
+    this.distBtn = button({
+      label: "📏",
+      title: t("Measure a distance on the ground"),
+      testid: "gis-measure-dist",
+      onClick: measure("distance"),
+    });
+    this.areaBtn = button({ label: "⬠", title: t("Measure an area on the ground"), testid: "gis-measure-area", onClick: measure("area") });
+    // (E5) the sketches
+    const draw = (k: "point" | "line" | "area") => () => {
+      this.g.setDraw(this.g.draw.mode === k ? null : k);
+      this.say(
+        this.g.draw.mode === "point"
+          ? t("Click the ground: a point per click")
+          : this.g.draw.mode
+            ? t("Click the ground: a vertex per click; ✓ ends it, ↶ takes the last one back")
+            : "",
+      );
+    };
+    this.drawBtns = {
+      point: button({ label: "✎•", title: t("Draw points in « Mes croquis »"), testid: "gis-draw-point", onClick: draw("point") }),
+      line: button({ label: "✎〰", title: t("Draw a line in « Mes croquis »"), testid: "gis-draw-line", onClick: draw("line") }),
+      area: button({ label: "✎▱", title: t("Draw an area in « Mes croquis »"), testid: "gis-draw-area", onClick: draw("area") }),
+    };
+    this.vertexBtn = button({
+      label: "✥",
+      title: t("Move a sketch's vertices: click one, then its new place"),
+      testid: "gis-vertex",
+      onClick: () => {
+        this.g.setVertexMode(!this.g.vertexMode);
+        this.say(this.g.vertexMode ? t("Select a sketch, click one of its vertices, then its new place") : "");
+      },
+    });
+    this.sketchUndoBtn = button({
+      label: "⟲",
+      title: t("Undo the sketches' last change"),
+      testid: "gis-sketch-undo",
+      onClick: () => this.sayWhy(this.g.undoSketch() ? null : "nothing to undo"),
+    });
+    this.viewName.placeholder = t("View's name");
+    this.viewName.onkeydown = (e) => {
+      if (e.key === "Enter") saveView();
+    };
+    const saveView = () => {
+      const why = this.g.saveView(this.viewName.value);
+      this.sayWhy(why, t("View kept with the project"));
+      if (!why) this.viewName.value = "";
+    };
+    this.viewSel.title = t("The named views");
+    this.viewSel.onchange = () => {
+      if (this.viewSel.value) this.sayWhy(this.g.gotoView(this.viewSel.value));
+    };
+    const drop = button({
+      label: "🗑",
+      title: t("Forget this view"),
+      testid: "gis-view-drop",
+      onClick: () => this.viewSel.value && this.g.dropView(this.viewSel.value),
+    });
+    this.foot.append(
+      this.pointerText,
+      button({ label: "⧉", title: t("Copy these coordinates"), testid: "gis-pointer-copy", onClick: () => this.copyPointer() }),
+      this.measureText,
+      this.measureTools,
+      this.drawText,
+      this.drawTools,
+    );
+    this.renderNav();
+    return h(
+      "div",
+      { class: "gis-nav" },
+      h("div", { class: "gis-row" }, this.gotoBox, this.backBtn, this.fwdBtn, all, this.selBtn),
+      h(
+        "div",
+        { class: "gis-row" },
+        this.distBtn,
+        this.areaBtn,
+        this.viewSel,
+        this.viewName,
+        button({ label: "＋", title: t("Keep this view under its name"), testid: "gis-view-save", onClick: saveView }),
+        drop,
+      ),
+      h(
+        "div",
+        { class: "gis-row gis-draw" },
+        this.drawBtns.point!,
+        this.drawBtns.line!,
+        this.drawBtns.area!,
+        this.vertexBtn,
+        this.sketchUndoBtn,
+      ),
+    );
+  }
+
+  private sayWhy(why: string | null, ok = "") {
+    if (why) this.say(t(why), true);
+    else this.say(ok);
+  }
+
+  /** a place typed: coordinates (decimal or DMS), else a feature of the project by name, else an address (Photon, Nominatim) */
+  private async gotoTyped(q: string) {
+    const s = q.trim();
+    if (!s) return;
+    const c = parseCoords(s);
+    if (c)
+      return this.sayWhy(this.g.gotoPlace(c.lat, c.lon), tf("Going to {0}", fmtLatLon(c.lat, c.lon, 5, [t("N"), t("S"), t("E"), t("W")])));
+    const f = this.g.search(s, 1)[0];
+    if (f?.geom) {
+      this.g.select(f.id);
+      return this.sayWhy(this.g.goto(f.id), f.name);
+    }
+    this.say(t("Looking for the place…"));
+    // (an answer within 12 s, else said not found: a geocoder that hangs leaves no « Looking… » for good)
+    const p = (await geocode(s, { lang, fallback: true, signal: AbortSignal.timeout(12_000) }).catch(() => []))[0];
+    if (!p) return this.say(tf("« {0} »: no place found", s), true);
+    this.sayWhy(this.g.gotoPlace(p.lat, p.lon, 4000), p.name);
+  }
+
+  /** the bar's state: back and forward, the selection's framing, the measure's buttons, the named views */
+  private renderNav() {
+    const st = this.g.viewSteps();
+    this.backBtn.disabled = st.back === 0;
+    this.fwdBtn.disabled = st.forward === 0;
+    this.selBtn.disabled = this.g.selection.length === 0;
+    this.distBtn.classList.toggle("on", this.g.measure.mode === "distance");
+    this.areaBtn.classList.toggle("on", this.g.measure.mode === "area");
+    // (E5) the sketch tools; « Mes croquis » opened in the list the first time it is seen
+    for (const [k, b] of Object.entries(this.drawBtns)) b.classList.toggle("on", this.g.draw.mode === k);
+    if (this.g.sources.has("sketch") && !this.sketchSeen) {
+      this.sketchSeen = true;
+      this.openFolders.add("sketch");
+    }
+    this.vertexBtn.classList.toggle("on", this.g.vertexMode);
+    this.drawTools.replaceChildren();
+    const D = this.g.draw;
+    if (D.mode && D.mode !== "point") {
+      const min = D.mode === "line" ? 2 : 3;
+      this.drawText.textContent = tf("{0} vertices ({1} at least)", D.pts.length, min);
+      const end = button({ label: "✓", title: t("End the sketch"), testid: "gis-draw-end", onClick: () => this.g.drawFinish() });
+      end.disabled = D.pts.length < min;
+      this.drawTools.append(
+        end,
+        button({ label: "↶", title: t("The last vertex back"), testid: "gis-draw-undo", onClick: () => this.g.drawUndo() }),
+        button({ label: "✕", title: t("Stop drawing"), testid: "gis-draw-stop", onClick: () => this.g.setDraw(null) }),
+      );
+    } else this.drawText.textContent = this.g.grab ? t("Click the vertex's new place") : "";
+    const cur = this.viewSel.value;
+    this.viewSel.replaceChildren(
+      h("option", { value: "" }, this.g.views.length ? tf("{0} views", this.g.views.length) : t("No view kept")),
+      ...this.g.views.map((v) => h("option", { value: v.name }, v.name)),
+    );
+    this.viewSel.value = this.g.views.some((v) => v.name === cur) ? cur : "";
+    // (the measure)
+    const m = this.g.measureResult();
+    const U = unitsOf(this.host.units?.());
+    this.measureTools.replaceChildren();
+    if (!m.mode) this.measureText.textContent = "";
+    else {
+      this.measureText.textContent =
+        m.mode === "area"
+          ? m.area === null
+            ? tf("{0} points: 3 at least", m.points)
+            : `${fmtArea(m.area, U)} · ${t("perimeter")} ${fmtLen(m.length, U)}`
+          : `${fmtLen(m.length, U)} · ${tf("{0} points", m.points)}`;
+      this.measureTools.append(
+        button({ label: "↶", title: t("The last point back"), testid: "gis-measure-undo", onClick: () => this.g.measureUndo() }),
+        button({ label: "✕", title: t("End the measure"), testid: "gis-measure-end", onClick: () => this.g.setMeasure(null) }),
+      );
+    }
+  }
+
+  /** (E3) the ground under the pointer (null: none there) */
+  pointer(at: { lat: number; lon: number } | null) {
+    this.pointerAt = at;
+    this.pointerText.textContent = at ? fmtLatLon(at.lat, at.lon, 5, [t("N"), t("S"), t("E"), t("W")]) : "—";
+    this.pointerText.dataset.lat = at ? at.lat.toFixed(6) : "";
+    this.pointerText.dataset.lon = at ? at.lon.toFixed(6) : "";
+  }
+
+  /** (E3) the foot as shown: the ground under the pointer [°] and its text, the text last copied */
+  pointerState() {
+    return {
+      at: this.pointerAt ? { ...this.pointerAt } : null,
+      text: this.pointerText.textContent ?? "",
+      copied: this.foot.dataset.copied ?? null,
+      measure: this.measureText.textContent ?? "",
+    };
+  }
+
+  private copyPointer() {
+    const p = this.pointerAt;
+    if (!p) return;
+    const text = `${p.lat.toFixed(6)}, ${p.lon.toFixed(6)}`;
+    this.foot.dataset.copied = text;
+    void navigator.clipboard?.writeText(text).then(
+      () => this.say(tf("Copied: {0}", text)),
+      () => this.say(tf("Not copied (the browser refused): {0}", text), true),
+    );
+  }
+
   private say(text: string, bad = false) {
     this.status.textContent = text;
     this.status.classList.toggle("bad", bad);
   }
 
+  // ---------------------------------------------------------------- (E4) the import: type, title, options, proxy, WFS, text, drops
+
+  private recent = h("datalist", { id: "gis-recent-urls", "data-testid": "gis-recent" }) as HTMLDataListElement;
+  private importBox = h("div", { class: "gis-import", "data-testid": "gis-import", hidden: true });
+  private imp: {
+    kind: string;
+    title: string;
+    proxy: boolean;
+    wms: WmsOptions;
+    xyz: { minZ?: number; maxZ?: number; subdomains?: string; size?: number; credit?: string };
+    wfsTypes: { name: string; title: string }[];
+    wfsType: string;
+    text: string;
+  } = { kind: "", title: "", proxy: false, wms: {}, xyz: {}, wfsTypes: [], wfsType: "", text: "" };
+  /** (E4) the WMS and XYZ sources whose options form is open */
+  private optForms = new Set<string>();
+
+  private static RECENT = "gis.recent.v1";
+  private recentUrls(): string[] {
+    try {
+      const v = JSON.parse(localStorage.getItem(GisPanel.RECENT) ?? "[]");
+      return Array.isArray(v) ? v.filter((x) => typeof x === "string").slice(0, 12) : [];
+    } catch {
+      return [];
+    }
+  }
+  private keepRecent(u: string) {
+    const list = [u, ...this.recentUrls().filter((x) => x !== u)].slice(0, 12);
+    try {
+      localStorage.setItem(GisPanel.RECENT, JSON.stringify(list));
+    } catch {}
+    this.renderRecent();
+  }
+  private renderRecent() {
+    this.recent.replaceChildren(...this.recentUrls().map((u) => h("option", { value: u })));
+  }
+
+  /** the import's form: type forced, title, proxy; the WMS's or the XYZ's options; a WFS's types; pasted text */
+  private renderImport() {
+    const I = this.imp;
+    const field = (testid: string, value: string, on: (v: string) => void, o: { ph?: string; type?: string; title?: string } = {}) => {
+      const e = h("input", {
+        class: "gis-filter",
+        type: o.type ?? "text",
+        "data-testid": testid,
+        spellcheck: "false",
+        placeholder: o.ph ?? "",
+        title: o.title ?? o.ph ?? "",
+      }) as HTMLInputElement;
+      e.value = value;
+      e.oninput = () => on(e.value);
+      e.onkeydown = (ev) => ev.stopPropagation();
+      return e;
+    };
+    const pick = (testid: string, value: string, opts: [string, string][], on: (v: string) => void, title = "") => {
+      const s = h("select", { class: "gis-obj-layer", "data-testid": testid, title }) as HTMLSelectElement;
+      s.append(...opts.map(([v, l]) => h("option", { value: v }, l)));
+      s.value = value;
+      s.onchange = () => on(s.value);
+      return s;
+    };
+    const kind = pick(
+      "gis-imp-kind",
+      I.kind,
+      [
+        ["", t("Type: found by itself")],
+        ["wms", "WMS"],
+        ["wmts", "WMTS"],
+        ["xyz", t("XYZ tiles")],
+        ["wfs", "WFS"],
+        ["kml", "KML / KMZ"],
+        ["geojson", "GeoJSON"],
+        ["gpx", "GPX"],
+        ["csv", "CSV"],
+        ["model", t("3D model")],
+      ],
+      (v) => {
+        I.kind = v;
+        this.renderImport();
+      },
+      t("Its type, forced"),
+    );
+    const proxy = h("label", { class: "gis-check", title: t("Through the game's proxy at once (a server refusing the page)") });
+    const pb = h("input", { type: "checkbox", "data-testid": "gis-imp-proxy" }) as HTMLInputElement;
+    pb.checked = I.proxy;
+    pb.onchange = () => (I.proxy = pb.checked);
+    proxy.append(pb, t("proxy"));
+    const rows: HTMLElement[] = [
+      h(
+        "div",
+        { class: "gis-row" },
+        kind,
+        field("gis-imp-title", I.title, (v) => (I.title = v), { ph: t("Title (its own if empty)") }),
+        proxy,
+      ),
+    ];
+    const xyzish = I.kind === "xyz" || (!I.kind && /\{z\}/.test(this.url.value));
+    if (I.kind === "wms") rows.push(this.wmsFields(I.wms, field, pick));
+    if (xyzish) rows.push(this.xyzFields(I.xyz, field, pick));
+    if (I.kind === "wfs") {
+      const read = button({
+        label: t("Read its types"),
+        testid: "gis-imp-wfs-read",
+        onClick: async () => {
+          const u = this.url.value.trim();
+          if (!u) return this.say(t("Its URL first"), true);
+          this.say(t("Reading the service…"));
+          try {
+            const c = await this.g.wfsTypes(u, { proxy: I.proxy });
+            I.wfsTypes = c.types.map((x) => ({ name: x.name, title: x.title }));
+            I.wfsType = I.wfsTypes[0]?.name ?? "";
+            this.say(tf("{0}: {1} feature types{2}", c.title, I.wfsTypes.length, c.json ? "" : t(" (no GeoJSON announced)")));
+          } catch (e) {
+            this.say(tf("Not read: {0}", (e as Error).message), true);
+          }
+          this.renderImport();
+        },
+      });
+      rows.push(
+        h(
+          "div",
+          { class: "gis-row" },
+          read,
+          pick(
+            "gis-imp-wfs-type",
+            I.wfsType,
+            I.wfsTypes.map((x) => [x.name, x.title === x.name ? x.name : `${x.title} (${x.name})`] as [string, string]),
+            (v) => (I.wfsType = v),
+            t("Its feature type"),
+          ),
+        ),
+      );
+    }
+    const go = button({ label: t("Import the URL"), kind: "primary", testid: "gis-imp-go", onClick: () => void this.addUrl() });
+    rows.push(h("div", { class: "gis-row" }, go));
+    // (pasted text)
+    const ta = h("textarea", {
+      class: "gis-imp-text",
+      rows: "3",
+      spellcheck: "false",
+      "data-testid": "gis-imp-text",
+      placeholder: t("Or paste here GeoJSON, KML, GPX, a CSV of places or WKT lines"),
+    }) as HTMLTextAreaElement;
+    ta.value = I.text;
+    ta.oninput = () => (I.text = ta.value);
+    ta.onkeydown = (e) => e.stopPropagation();
+    const addText = button({ label: t("Add the text"), testid: "gis-imp-text-add", onClick: () => void this.addPasted() });
+    rows.push(ta, h("div", { class: "gis-row" }, addText));
+    this.importBox.replaceChildren(...rows);
+  }
+
+  private wmsFields(
+    W: WmsOptions,
+    field: (id: string, v: string, on: (v: string) => void, o?: { ph?: string; type?: string; title?: string }) => HTMLInputElement,
+    pick: (id: string, v: string, opts: [string, string][], on: (v: string) => void, title?: string) => HTMLSelectElement,
+    pre = "gis-imp",
+  ) {
+    return h(
+      "div",
+      { class: "gis-imp-opts", "data-testid": `${pre}-wms` },
+      pick(
+        `${pre}-wms-version`,
+        W.version ?? "",
+        [
+          ["", t("Version: its own")],
+          ["1.3.0", "1.3.0"],
+          ["1.1.1", "1.1.1"],
+        ],
+        (v) => (W.version = (v || undefined) as WmsOptions["version"]),
+        t("The WMS version asked"),
+      ),
+      field(`${pre}-wms-format`, W.format ?? "", (v) => (W.format = v || undefined), { ph: "image/png" }),
+      field(`${pre}-wms-style`, W.style ?? "", (v) => (W.style = v), { ph: t("Style (its default)") }),
+      pick(
+        `${pre}-wms-crs`,
+        W.crs ?? "",
+        [
+          ["", t("System: its own")],
+          ["EPSG:3857", "EPSG:3857"],
+          ["EPSG:4326", "EPSG:4326"],
+          ["CRS:84", "CRS:84"],
+        ],
+        (v) => (W.crs = (v || undefined) as WmsOptions["crs"]),
+        t("The system asked"),
+      ),
+      field(`${pre}-wms-time`, W.time ?? "", (v) => (W.time = v), { ph: "TIME (2026-12-01)" }),
+    );
+  }
+
+  private xyzFields(
+    X: { minZ?: number; maxZ?: number; subdomains?: string; size?: number; credit?: string },
+    field: (id: string, v: string, on: (v: string) => void, o?: { ph?: string; type?: string; title?: string }) => HTMLInputElement,
+    pick: (id: string, v: string, opts: [string, string][], on: (v: string) => void, title?: string) => HTMLSelectElement,
+    pre = "gis-imp",
+  ) {
+    const num = (v: string) => (v.trim() === "" ? undefined : Number(v));
+    return h(
+      "div",
+      { class: "gis-imp-opts", "data-testid": `${pre}-xyz` },
+      field(`${pre}-xyz-min`, X.minZ?.toString() ?? "", (v) => (X.minZ = num(v)), { ph: t("first level"), type: "number" }),
+      field(`${pre}-xyz-max`, X.maxZ?.toString() ?? "", (v) => (X.maxZ = num(v)), { ph: t("last level"), type: "number" }),
+      field(`${pre}-xyz-sub`, X.subdomains ?? "", (v) => (X.subdomains = v), { ph: "{s}: a,b,c" }),
+      pick(
+        `${pre}-xyz-size`,
+        String(X.size ?? 256),
+        [
+          ["256", "256 px"],
+          ["512", "512 px"],
+        ],
+        (v) => (X.size = Number(v)),
+        t("Its tiles' size"),
+      ),
+      field(`${pre}-xyz-credit`, X.credit ?? "", (v) => (X.credit = v), { ph: t("Credit") }),
+    );
+  }
+
+  /** the import's choices as the service takes them (null: the import closed — none) */
+  private importOptions(): ImportOptions | null {
+    if (this.importBox.hidden) return null;
+    const I = this.imp;
+    const o: ImportOptions = {};
+    if (I.kind) o.kind = I.kind as ImportOptions["kind"];
+    if (I.title.trim()) o.title = I.title.trim();
+    if (I.proxy) o.proxy = true;
+    if (I.kind === "wms") o.wms = { ...I.wms };
+    if (I.kind === "xyz" || (!I.kind && /\{z\}/.test(this.url.value))) o.xyz = xyzOf(I.xyz);
+    if (I.kind === "wfs") o.wfsType = I.wfsType;
+    return o;
+  }
+
+  private async addPasted() {
+    const text = this.imp.text;
+    if (!text.trim()) return;
+    this.say(t("Reading the text…"));
+    try {
+      const k = this.imp.kind;
+      const kind = k === "geojson" || k === "kml" || k === "gpx" || k === "csv" ? k : undefined;
+      const id = await this.g.addText(text, { kind, title: this.imp.title });
+      const s = this.g.sources.get(id);
+      if (s?.state === "error") this.say(tf("Not added: {0}", s.error ?? "?"), true);
+      else if (s) {
+        this.say(tf("{0} added", s.title));
+        this.openFolders.add(id);
+        this.imp.text = "";
+        this.renderImport();
+      }
+    } catch (e) {
+      this.say(tf("Not added: {0}", (e as Error).message), true);
+    }
+  }
+
+  /** (E4) a WMS's or an XYZ's options form, under its source's head */
+  private optionsForm(s: GisSource): HTMLElement {
+    const field = (testid: string, value: string, on: (v: string) => void, o: { ph?: string; type?: string; title?: string } = {}) => {
+      const e = h("input", { class: "gis-filter", type: o.type ?? "text", "data-testid": testid, spellcheck: "false" }) as HTMLInputElement;
+      e.placeholder = o.ph ?? "";
+      e.value = value;
+      e.oninput = () => on(e.value);
+      e.onkeydown = (ev) => ev.stopPropagation();
+      return e;
+    };
+    const pick = (testid: string, value: string, opts: [string, string][], on: (v: string) => void, title = "") => {
+      const x = h("select", { class: "gis-obj-layer", "data-testid": testid, title }) as HTMLSelectElement;
+      x.append(...opts.map(([v, l]) => h("option", { value: v }, l)));
+      x.value = value;
+      x.onchange = () => on(x.value);
+      return x;
+    };
+    const box = h("div", { class: "gis-imp gis-src-opts", "data-testid": "gis-src-opts" });
+    if (s.kind === "wms") {
+      const l = [...this.g.layers.values()].find((x) => x.sourceId === s.id && x.image?.wms)?.image?.wms;
+      const W: WmsOptions = { ...(s.opts?.wms ?? {}) };
+      W.version ??= l?.version;
+      W.format ??= l?.format;
+      W.style ??= l?.style;
+      W.crs ??= l?.crs;
+      W.time ??= l?.dims.TIME ?? "";
+      box.append(this.wmsFields(W, field, pick, "gis-opt"));
+      box.append(
+        button({
+          label: t("Apply"),
+          kind: "primary",
+          testid: "gis-opt-apply",
+          onClick: () => {
+            this.g.setWmsOptions(s.id, W);
+            this.say(t("Options applied: its tiles asked again"));
+          },
+        }),
+      );
+    } else {
+      const X0 = s.opts?.xyz ?? {};
+      const X = { ...X0, subdomains: X0.subdomains?.join(",") };
+      box.append(this.xyzFields(X, field, pick, "gis-opt"));
+      box.append(
+        button({
+          label: t("Apply"),
+          kind: "primary",
+          testid: "gis-opt-apply",
+          onClick: () => {
+            this.g.setXyzOptions(s.id, xyzOf(X));
+            this.say(t("Options applied: its tiles asked again"));
+          },
+        }),
+      );
+    }
+    return box;
+  }
+
   private async addUrl() {
     const u = this.url.value.trim();
     if (!u) return;
+    const o = this.importOptions() ?? {};
+    if (o.kind === "wfs" && !o.wfsType) return this.say(t("A WFS: read its types and choose one first"), true);
     this.say(t("Reading the service…"));
     try {
-      const id = await this.g.addUrl(u);
+      const id = await this.g.addUrl(u, o);
       const s = this.g.sources.get(id);
       if (s?.state === "error") this.say(tf("Not added: {0}", s.error ?? "?"), true);
       else {
+        this.keepRecent(u);
         this.url.value = "";
         this.say(
           s
@@ -515,11 +1150,16 @@ export class GisPanel {
     }
   }
 
-  private async addFiles() {
-    for (const f of this.file.files ?? []) {
+  /** files chosen or dropped (several at once): each added, the import's title on a single one */
+  async addFiles(list: Iterable<File> = this.file.files ?? []) {
+    const files = [...list];
+    const I = this.importOptions();
+    for (const f of files) {
       this.say(tf("Reading {0}…", f.name));
       try {
-        const id = await this.g.addFile(f.name, await f.arrayBuffer());
+        const k = I?.kind;
+        const kind = k === "geojson" || k === "kml" || k === "gpx" || k === "csv" ? k : undefined;
+        const id = await this.g.addFile(f.name, await f.arrayBuffer(), { kind, title: files.length === 1 ? I?.title : undefined });
         const s = this.g.sources.get(id);
         if (s?.state === "error") this.say(tf("Not added: {0}", s.error ?? "?"), true);
         else {
@@ -768,7 +1408,7 @@ export class GisPanel {
       this.objLayer.append(o);
     }
     this.objLayer.value = vec.some((l) => l.id === cur) ? cur : vec[0]!.id;
-    const feats = this.g.featuresOf(this.objLayer.value);
+    const feats = this.g.featuresOf(this.objLayer.value).filter((f) => this.g.keeps(f));
     // (the columns: the name, then the attributes most often given — at most 8)
     const freq = new Map<string, number>();
     for (const f of feats.slice(0, 2000)) for (const k of Object.keys(f.props)) freq.set(k, (freq.get(k) ?? 0) + 1);
@@ -893,19 +1533,35 @@ export class GisPanel {
           () => this.say(s.url),
         ),
     });
+    // (E4) a WMS's or an XYZ's options
+    const opt =
+      s.kind === "wms" || s.kind === "xyz"
+        ? button({
+            label: "⚙",
+            title: t("Its options (version, format, style, system, TIME; levels, {s}, tile size, credit)"),
+            testid: "gis-src-opt",
+            onClick: () => {
+              if (this.optForms.has(s.id)) this.optForms.delete(s.id);
+              else this.optForms.add(s.id);
+              this.render();
+            },
+          })
+        : "";
     head.append(
       fold,
       vis,
-      el("span", "gis-badge", KIND_LABEL[s.kind] ?? s.kind),
+      el("span", "gis-badge", s.format ? s.format.toUpperCase() : (KIND_LABEL[s.kind] ?? s.kind)),
       el("span", "gis-name", s.title),
       all.length > 1 ? el("small", "gis-n", String(all.length)) : "",
       s.access === "proxy" ? el("span", "gis-tag", t("proxy")) : "",
+      opt,
       copy,
-      button({ label: "⌖", title: t("Go to (frame it)"), testid: "gis-goto", onClick: () => this.goto(s.id) }),
+      button({ label: "⌖", title: t("Go to (frame it)"), testid: "gis-src-goto", onClick: () => this.goto(s.id) }),
       button({ icon: "close", title: t("Remove this source"), onClick: () => this.g.remove(s.id) }),
     );
     head.title = s.url.startsWith("file:") ? s.url.slice(5) : s.url;
     box.append(head);
+    if (this.optForms.has(s.id) && s.state === "ready" && (s.kind === "wms" || s.kind === "xyz")) box.append(this.optionsForm(s));
     if (s.state === "loading") box.append(el("p", "gis-note", t("Reading…")));
     if (s.state === "error") box.append(el("p", "gis-note bad", s.error ?? "?"));
     if (open && s.attribution) box.append(el("p", "gis-note gis-attr", `© ${s.attribution}`));
@@ -1046,6 +1702,48 @@ export class GisPanel {
       }
       sel.onchange = () => this.g.setDrapeTarget(l.id, sel.value as DrapeTarget);
       tools.append(sel);
+      {
+        // (V1: drawn in flight or not — with « GIS data » on, a craft flying)
+        const b = button({
+          label: "✈",
+          title:
+            l.flight === false
+              ? t("Not drawn in flight: draw it with a craft too")
+              : t("Drawn in flight (« GIS data » on): hide it with a craft"),
+          testid: "gis-flight-btn",
+          onClick: () => this.g.setLayerFlight(l.id, l.flight === false),
+        });
+        b.classList.add(l.flight === false ? "off" : "on");
+        b.setAttribute("aria-pressed", String(l.flight !== false));
+        tools.append(b);
+      }
+      if (!l.image && l.features !== undefined && this.g.orderOf(l.id) === l.id) {
+        const b = button({
+          label: "🎨",
+          title: t("Its look: colours, widths, labels, colour by an attribute, filter"),
+          testid: "gis-style-btn",
+          onClick: () => {
+            if (this.styleForms.has(l.id)) this.styleForms.delete(l.id);
+            else this.styleForms.add(l.id);
+            this.render();
+          },
+        });
+        if (l.style) b.classList.add("on");
+        tools.append(b);
+      }
+      if (!l.image && l.features !== undefined && this.g.orderOf(l.id) === l.id) {
+        const b = button({
+          label: "⤓",
+          title: t("Export it: GeoJSON or KML"),
+          testid: "gis-export-btn",
+          onClick: () => {
+            if (this.exportForms.has(l.id)) this.exportForms.delete(l.id);
+            else this.exportForms.add(l.id);
+            this.render();
+          },
+        });
+        tools.append(b);
+      }
       if (!l.image && l.features)
         tools.append(
           button({
@@ -1077,6 +1775,17 @@ export class GisPanel {
     }
     if (this.infoOpen.has(l.id)) wrap.append(this.layerInfo(l, depth));
     if (J && this.joinForms.has(l.id)) wrap.append(this.joinForm(l, J, depth));
+    if (this.styleForms.has(l.id) && !l.image) wrap.append(this.styleForm(l, depth));
+    // (E5) its export: GeoJSON or KML, downloaded
+    if (this.exportForms.has(l.id) && !l.image)
+      wrap.append(
+        h(
+          "div",
+          { class: "gis-row gis-export", "data-testid": "gis-export" },
+          button({ label: "GeoJSON", testid: "gis-export-geojson", onClick: () => this.exportLayer(l.id, "geojson") }),
+          button({ label: "KML", testid: "gis-export-kml", onClick: () => this.exportLayer(l.id, "kml") }),
+        ),
+      );
     if (l.legend && l.visible && (open || this.infoOpen.has(l.id))) {
       const img = h("img", { class: "gis-legend", alt: t("Legend"), src: l.legend, loading: "lazy", referrerpolicy: "no-referrer" });
       wrap.append(img);
@@ -1180,6 +1889,152 @@ export class GisPanel {
     if (cur) {
       box.append(button({ label: t("Take off"), testid: "gis-join-clear", onClick: () => J.clear(l.id) }), this.joinSummary(cur));
     }
+    return box;
+  }
+
+  /** (E2) a vector document's look: its colours, widths, point size, labels, colour by an attribute, filter — each change kept */
+  private styleForm(l: GisLayer, depth: number): HTMLElement {
+    const box = el("div", "gis-join gis-style");
+    box.dataset.testid = "gis-style";
+    box.style.marginLeft = `${depth * 12 + 18}px`;
+    const s = this.g.styleOf(l.id) ?? {};
+    const set = (p: Partial<LayerStyle> | null) => this.g.setStyle(l.id, p);
+    const feats = this.g.featuresOf(l.id);
+    const fields = fieldsOf(feats);
+    const colour = (v: string | undefined, dflt: string, testid: string, title: string, on: (c: string) => void) => {
+      const i = h("input", { type: "color", title, "data-testid": testid, value: toHex(v) ?? dflt }) as HTMLInputElement;
+      i.onchange = () => on(i.value);
+      return i;
+    };
+    const range = (v: number, min: number, max: number, step: number, testid: string, title: string, on: (x: number) => void) => {
+      const i = h("input", {
+        type: "range",
+        min: String(min),
+        max: String(max),
+        step: String(step),
+        value: String(v),
+        title,
+        class: "gis-op",
+      });
+      (i as HTMLInputElement).dataset.testid = testid;
+      i.onchange = () => on(Number((i as HTMLInputElement).value));
+      return i as HTMLInputElement;
+    };
+    const pick = (opts: [string, string][], v: string, testid: string, title: string, on: (x: string) => void) => {
+      const sel = h(
+        "select",
+        { title, "data-testid": testid },
+        ...opts.map(([k, label]) => h("option", { value: k }, label)),
+      ) as HTMLSelectElement;
+      sel.value = v;
+      sel.onchange = () => on(sel.value);
+      return sel;
+    };
+    const fieldOpts = (none: string): [string, string][] => [
+      ["", none],
+      ...fields.map((k): [string, string] => [k, k === "name" ? t("its name") : k]),
+    ];
+    const lbl = (text: string) => el("span", "gis-style-k", text);
+    const filled = h("input", { type: "checkbox", "data-testid": "gis-style-filled", title: t("Areas filled") }) as HTMLInputElement;
+    filled.checked = s.filled !== false;
+    filled.onchange = () => set({ filled: filled.checked });
+    box.append(
+      h(
+        "div",
+        { class: "gis-join-row" },
+        lbl(t("Lines")),
+        colour(s.line, "#ffb000", "gis-style-line", t("Lines' colour"), (c) => set({ line: c })),
+        range(s.lineWidth ?? 2, 0.5, 12, 0.5, "gis-style-width", t("Lines' width"), (x) => set({ lineWidth: x })),
+      ),
+      h(
+        "div",
+        { class: "gis-join-row" },
+        lbl(t("Areas")),
+        filled,
+        colour(s.fill, "#ffb000", "gis-style-fill", t("Areas' colour"), (c) => set({ fill: c })),
+        range(s.fillOpacity ?? 0.6, 0, 1, 0.05, "gis-style-fill-op", t("Areas' opacity"), (x) => set({ fillOpacity: x })),
+      ),
+      h(
+        "div",
+        { class: "gis-join-row" },
+        lbl(t("Points")),
+        colour(s.pointColour, "#ffc846", "gis-style-point", t("Points' colour"), (c) => set({ pointColour: c })),
+        range(s.pointSize ?? 4.5, 1, 20, 0.5, "gis-style-size", t("Points' size"), (x) => set({ pointSize: x })),
+      ),
+      h(
+        "div",
+        { class: "gis-join-row" },
+        lbl(t("Labels")),
+        pick(fieldOpts(t("its name")), s.label ?? "", "gis-style-label", t("The attribute shown as label"), (k) =>
+          set({ label: k || null } as never),
+        ),
+      ),
+      h(
+        "div",
+        { class: "gis-join-row" },
+        lbl(t("Colour by")),
+        pick(fieldOpts(t("none")), s.by?.field ?? "", "gis-style-by", t("Colour by an attribute"), (k) =>
+          set({ by: k ? { field: k, mode: s.by?.mode ?? "classes" } : null }),
+        ),
+        pick(
+          [
+            ["classes", t("classes")],
+            ["ramp", t("ramp")],
+          ],
+          s.by?.mode ?? "classes",
+          "gis-style-mode",
+          t("Its values as classes, or numbers along a ramp"),
+          (m) => s.by && set({ by: { field: s.by.field, mode: m as "classes" | "ramp" } }),
+        ),
+      ),
+    );
+    // (the filter: an attribute, a comparison, a value — applied at Enter or on leaving the field)
+    const fval = h("input", {
+      type: "text",
+      class: "gis-filter",
+      placeholder: t("value"),
+      "data-testid": "gis-style-fval",
+      value: s.filter?.value ?? "",
+    }) as HTMLInputElement;
+    const ffield = pick(fieldOpts(t("no filter")), s.filter?.field ?? "", "gis-style-ffield", t("Keep the features whose attribute…"), () =>
+      apply(),
+    );
+    const fop = pick(
+      FILTER_OPS.map((o): [string, string] => [o, o === "contains" ? t("contains") : o === "!contains" ? t("lacks") : o]),
+      s.filter?.op ?? "=",
+      "gis-style-fop",
+      t("Comparison"),
+      () => apply(),
+    );
+    const apply = () => set({ filter: ffield.value ? { field: ffield.value, op: fop.value as FilterOp, value: fval.value } : null });
+    fval.onkeydown = (e) => {
+      e.stopPropagation();
+      if (e.key === "Enter") apply();
+    };
+    fval.onchange = () => apply();
+    box.append(h("div", { class: "gis-join-row" }, lbl(t("Filter")), ffield, fop, fval));
+    if (s.filter) {
+      const kept = feats.filter((f) => this.g.keeps(f)).length;
+      box.append(el("p", "gis-note", tf("{0} of {1} features kept", kept, feats.length)));
+    }
+    // (the legend of the colour by an attribute)
+    const L = this.g.legend(l.id);
+    if (L) {
+      const leg = el("div", "gis-join-sum");
+      leg.dataset.testid = "gis-style-legend";
+      if (L.mode === "ramp" && L.max >= L.min) {
+        const bar = el("div", "gis-legend-ramp");
+        bar.style.background = `linear-gradient(90deg, ${[0, 0.25, 0.5, 0.75, 1].map((x) => rgbCss(rampAt(x))).join(",")})`;
+        leg.append(el("small", "", `${L.field} ${fmtN(L.min)}`), bar, el("small", "", fmtN(L.max)));
+      } else
+        for (const c of L.classes.slice(0, 24)) {
+          const chip = el("span", "gis-chip", `${c.value} (${c.count})`);
+          chip.style.borderLeftColor = c.colour;
+          leg.append(chip);
+        }
+      box.append(leg);
+    }
+    box.append(button({ label: t("Its own look again"), testid: "gis-style-reset", onClick: () => set(null) }));
     return box;
   }
 
@@ -1314,6 +2169,33 @@ export class GisPanel {
     const f = this.g.selected ? this.g.features.get(this.g.selected) : null;
     this.card.replaceChildren();
     this.card.hidden = !f;
+    // (E3) several features selected: their list over the card — each shown by a click, taken off by ✕ —, framed or let go
+    if (f && this.g.selection.length > 1) {
+      const box = el("div", "gis-selection");
+      box.dataset.testid = "gis-selection";
+      box.append(
+        h(
+          "div",
+          { class: "gis-row" },
+          el("span", "gis-name", tf("{0} selected", this.g.selection.length)),
+          button({ label: t("Frame"), testid: "gis-sel-frame", onClick: () => this.sayWhy(this.g.frameSelection()) }),
+          button({ label: t("Let go"), testid: "gis-sel-clear", onClick: () => this.g.select(null) }),
+        ),
+      );
+      for (const id of this.g.selection) {
+        const x = this.g.features.get(id);
+        if (!x) continue;
+        const row = el("div", `gis-row gis-sel-row${id === f.id ? " on" : ""}`);
+        row.dataset.testid = "gis-sel-row";
+        row.dataset.id = id;
+        const name = el("button", "gis-name gis-pick", x.name || t("(unnamed)"));
+        name.type = "button";
+        name.onclick = () => this.g.focus(id);
+        row.append(name, button({ label: "✕", title: t("Take it off the selection"), onClick: () => this.g.toggleSelect(id) }));
+        box.append(row);
+      }
+      this.card.append(box);
+    }
     const B = this.host.buildings;
     if (!f && B?.pick) return this.renderBuilding(B.card);
     if (!f && this.info) return this.renderInfo();
@@ -1334,7 +2216,9 @@ export class GisPanel {
       el("p", "gis-alt", altitudeText(f)),
     );
     const props = Object.entries(f.props);
-    if (props.length) {
+    const si = this.g.sketchIndex(f.id);
+    if (si !== null) this.card.append(this.sketchForm(si));
+    else if (props.length) {
       const tb = el("table", "gis-props");
       for (const [k, v] of props.slice(0, 60)) tb.append(h("tr", {}, el("th", "", k), el("td", "", v)));
       this.card.append(tb);
@@ -1354,6 +2238,66 @@ export class GisPanel {
     this.renderAnimation(f);
     if (src) this.card.append(el("p", "gis-src-line", tf("Source: {0}", src.title)));
     if (f.geom) this.card.append(button({ label: t("Go to"), kind: "primary", testid: "gis-card-goto", onClick: () => this.goto(f.id) }));
+  }
+
+  /** (E5) a sketch's attributes edited in its card (name first, a row per attribute, one more empty), kept, or the sketch deleted */
+  private sketchForm(i: number): HTMLElement {
+    const S = this.g.sketch[i]!;
+    const rows: [string, string][] = Object.entries(S.props);
+    if (!rows.some(([k]) => k === "name")) rows.unshift(["name", ""]);
+    rows.push(["", ""]);
+    const box = h("div", { class: "gis-imp gis-sketch-form", "data-testid": "gis-sketch-form" });
+    const inputs: [HTMLInputElement, HTMLInputElement][] = [];
+    for (const [k, v] of rows) {
+      const key = h("input", { class: "gis-filter", "data-testid": "gis-sketch-key", placeholder: t("attribute") }) as HTMLInputElement;
+      const val = h("input", { class: "gis-filter", "data-testid": "gis-sketch-val", placeholder: t("value") }) as HTMLInputElement;
+      key.value = k;
+      val.value = v;
+      for (const e of [key, val]) e.onkeydown = (ev) => (ev.stopPropagation(), ev.key === "Enter" && keep());
+      inputs.push([key, val]);
+      box.append(h("div", { class: "gis-row" }, key, val));
+    }
+    const keep = () => {
+      const P: Record<string, string> = {};
+      for (const [k, v] of inputs) if (k.value.trim()) P[k.value.trim()] = v.value;
+      this.g.setSketchProps(i, P);
+      this.say(t("Attributes kept"));
+    };
+    box.append(
+      h(
+        "div",
+        { class: "gis-row" },
+        button({ label: t("Keep"), kind: "primary", testid: "gis-sketch-keep", onClick: keep }),
+        button({
+          label: t("Delete the sketch"),
+          testid: "gis-sketch-delete",
+          onClick: () => {
+            this.g.deleteSketch(i);
+            this.say(t("Sketch deleted (⟲ brings it back)"));
+          },
+        }),
+        el(
+          "span",
+          "gis-n",
+          `${S.kind === "point" ? t("point") : S.kind === "line" ? t("line") : t("area")} · ${tf("{0} vertices", S.pts.length)}`,
+        ),
+      ),
+    );
+    return box;
+  }
+
+  /** (E5) a layer's features downloaded as GeoJSON or KML */
+  private exportLayer(layerId: string, format: "geojson" | "kml") {
+    const x = this.g.exportLayer(layerId, format);
+    if (!x) return;
+    const url = URL.createObjectURL(new Blob([x.text], { type: x.type }));
+    const a = h("a", { href: url, download: x.name }) as HTMLAnchorElement;
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10_000);
+    this.lastExport = { name: x.name, bytes: new TextEncoder().encode(x.text).length };
+    this.say(tf("{0} exported", x.name));
   }
 
   /** (G4-3D, animations) an animated object's controls in its card: play or pause, from the start, its clip, mode and trigger */

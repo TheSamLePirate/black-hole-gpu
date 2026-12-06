@@ -7518,6 +7518,23 @@ async function main() {
   // the GIS viewer (docs/PLAN-GIS-VIEWER-AAA.md): one service for the explorer, the Atlas's map, the view's marks, TARS and
   // __bh.gis; in the free camera without a craft (Sam, 5 Dec 2026); its project kept in IndexedDB
   const gisWhy = () => (settings.ship ? t("The GIS viewer works in the free camera without a craft: stow it first (K)") : null);
+  // (V1: with a craft, the project's layers drawn only with « GIS data » on — each layer's ✈ chooses —; the explorer opens then,
+  // what moves the free camera still refused by gisWhy)
+  const gisHidden = () => settings.ship && !settings.gisFlight;
+  const gisOpenWhy = () =>
+    gisHidden() ? t("With a craft, turn « GIS data » on (top bar) to see the GIS layers in flight, or stow the craft (K)") : null;
+  /** (V1) « GIS data » set: kept with the player's settings, the bar's button lit */
+  function setGisFlight(on: boolean) {
+    settings.gisFlight = on;
+    syncGisFlightBtn();
+    scheduleUrlSave();
+  }
+  function syncGisFlightBtn() {
+    const b = document.getElementById("btn-gis-flight");
+    if (!b) return;
+    b.classList.toggle("active", settings.gisFlight);
+    b.setAttribute("aria-pressed", String(settings.gisFlight));
+  }
   const gis = new GisService(idbStore, {
     why: gisWhy,
     goto: (f) => cameraFramed(f),
@@ -7526,6 +7543,25 @@ async function main() {
     geoid: (lat, lon) => (geoidMap() ? geoidN((lat * Math.PI) / 180, (lon * Math.PI) / 180) : null),
     // (a model file added alone: placed on the ground at the view's centre)
     aim: () => gisGroundAt(0.5, 0.5),
+    // (E3) the view now, as a framing: the camera's place and a point 1 km ahead — what « back » and the named views return to
+    pose: () => {
+      if (gisWhy()) return null;
+      const C = gisCamera(camera.viewController());
+      if (!C) return null;
+      const g = cartToGeodetic(WGS84_A, WGS84_F, C.p0);
+      const a = cartToGeodetic(WGS84_A, WGS84_F, [0, 1, 2].map((i) => C.p0[i]! + C.fwd[i]! * 1000) as Vec3);
+      const deg = 180 / Math.PI;
+      return {
+        lat: g.lat * deg,
+        lon: g.lon * deg,
+        hM: g.h,
+        aimLat: a.lat * deg,
+        aimLon: a.lon * deg,
+        aimH: a.h,
+        dist: 1000,
+        pitch: Math.asin(Math.max(-1, Math.min(1, (g.h - a.h) / 1000))) * deg,
+      };
+    },
   });
   // (the project read: its layers, then — G5, 5th lot — the building selected and the layers joined put back, below)
   const gisLoaded = gis.load();
@@ -7557,7 +7593,7 @@ async function main() {
     if (touched) renderer.remaskBuildings(touched);
   };
   sim.viewObjects = (vc) => {
-    if (settings.ship || !gis.layers.size) {
+    if (gisHidden() || !gis.layers.size) {
       gisMask([]);
       return [];
     }
@@ -7599,6 +7635,7 @@ async function main() {
   const buildingKeep = new BuildingKeep(gis, buildingSel, buildingJoins);
   void gisLoaded.then(() => buildingKeep.restore());
   const gisPanel = new GisPanel(gis, {
+    units: () => settings.units,
     openMap: (box) => atlas.open({ body: "earth", box: box ?? undefined }),
     toast: (m) => panel.toast(m),
     buildings: buildingSel,
@@ -7612,6 +7649,11 @@ async function main() {
   let gisMarkCount = 0;
   const gisHandle = gisApi(gis, gisPanel, {
     why: gisWhy,
+    openWhy: gisOpenWhy,
+    flight: (on) => {
+      if (on !== undefined && on !== settings.gisFlight) setGisFlight(on);
+      return settings.gisFlight;
+    },
     marks: () => gisMarkCount,
     // (the drape's state: its levels' zooms, pictures made and uploaded, frames drawn, tiles fetched — G2's measure)
     drape: () => ({
@@ -7685,7 +7727,8 @@ async function main() {
     };
   };
   const gisDrapeFrame = (vc: ReturnType<typeof camera.viewController>) => {
-    const C = settings.ship || replay.active || titleScreen.isOpen || !gis.layers.size ? null : gisCamera(vc);
+    gis.setFlying(settings.ship);
+    const C = gisHidden() || replay.active || titleScreen.isOpen || !gis.layers.size ? null : gisCamera(vc);
     const geo = C ? drapeGeo(C.p0) : null;
     if (!C || !geo || geo.h > 2e7) {
       renderer.gisDrapeShown = false;
@@ -7737,7 +7780,30 @@ async function main() {
       if (!d0 || !gisPanel.isOpen || settings.ship) return;
       if (Math.hypot(e.clientX - d0.x, e.clientY - d0.y) > 5 || performance.now() - d0.t > 600) return;
       const r = canvas.getBoundingClientRect();
-      void gisClick((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height);
+      void gisClick((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height, e.shiftKey);
+    });
+    // (E3) the ground under the pointer told in the explorer's foot — read back at most 8 times a second, the last move only
+    let pending: { fx: number; fy: number } | null = null;
+    let reading = false;
+    const readPointer = async () => {
+      if (reading || !pending) return;
+      reading = true;
+      const p = pending;
+      pending = null;
+      try {
+        gisPanel.pointer(await gisGroundAt(p.fx, p.fy));
+      } finally {
+        setTimeout(() => {
+          reading = false;
+          void readPointer();
+        }, 125);
+      }
+    };
+    canvas.addEventListener("pointermove", (e) => {
+      if (!gisPanel.isOpen || settings.ship) return;
+      const r = canvas.getBoundingClientRect();
+      pending = { fx: (e.clientX - r.left) / r.width, fy: (e.clientY - r.top) / r.height };
+      void readPointer();
     });
   }
   /** The ground under a point of the view (0…1 over the canvas): its place and distance — null where no ground is seen. */
@@ -7756,13 +7822,31 @@ async function main() {
     const g = cartToGeodetic(WGS84_A, WGS84_F, p);
     return { lat: (g.lat * 180) / Math.PI, lon: (g.lon * 180) / Math.PI, dist };
   };
-  const gisClick = async (fx: number, fy: number) => {
+  const gisClick = async (fx: number, fy: number, shift = false) => {
+    // (E5) a sketch being drawn: the click's ground its next vertex; moving vertices: the one under the click grabbed, then put
+    if (gis.draw.mode) {
+      const at = await gisGroundAt(fx, fy);
+      if (at) gis.drawAdd(at.lat, at.lon);
+      return;
+    }
+    if (gis.vertexMode) {
+      const at = await gisGroundAt(fx, fy);
+      if (at) gis.vertexClick(at.lat, at.lon, Math.max(4, at.dist * 0.012));
+      return;
+    }
+    // (E3) a measure being drawn: the click's ground its next point
+    if (gis.measure.mode) {
+      const at = await gisGroundAt(fx, fy);
+      if (at) gis.measureAdd(at.lat, at.lon);
+      return;
+    }
     // (a 3D object under the pointer — the craft's pass's identity there: its instance, the object's feature — selected)
     const s = await renderer.surfaceAt(fx, fy);
     const obj = s?.craft != null ? GisModels.featureOfInstance(renderer.ship.instanceKey(s.craft)) : null;
     if (obj && gis.features.has(obj)) {
       void buildingSel.select(null);
-      gis.select(obj);
+      if (shift) gis.toggleSelect(obj);
+      else gis.select(obj);
       return;
     }
     // (G5: a game building — a near mesh cell's — named by its leaf: selected, its card read from its source)
@@ -7779,9 +7863,12 @@ async function main() {
     const { lat, lon, dist } = at;
     const hit = gis.pick(lat, lon, Math.max(4, dist * 0.006))[0];
     if (hit) {
-      gis.select(hit.id);
+      // (E3) Shift: added to the selection, or taken off it
+      if (shift) gis.toggleSelect(hit.id);
+      else gis.select(hit.id);
       return;
     }
+    if (shift) return;
     gis.select(null);
     const ask = gis.imageLayers().filter((l) => l.queryable && l.image?.wms?.getFeatureInfo);
     if (!ask.length) {
@@ -8218,12 +8305,25 @@ async function main() {
       b.innerHTML = '<svg viewBox="0 0 24 24"><path d="M3 7l6-3 6 3 6-3v13l-6 3-6-3-6 3z"/><path d="M9 4v13M15 7v13" opacity=".6"/></svg>';
       b.append(Object.assign(document.createElement("span"), { textContent: t("GIS") }));
       b.onclick = () => {
-        const why = gisWhy();
+        const why = gisOpenWhy();
         if (why) panel.toast(why);
         else gisPanel.toggle();
       };
       topBar.freeSlot.append(b);
     }
+    // (V1: « GIS data » — the project's layers drawn with a craft too —, in every mode; lit when on)
+    topBar.add({
+      id: "btn-gis-flight",
+      label: t("GIS data: the GIS project's layers drawn in flight too (each layer's ✈ chooses)"),
+      icon: TB_ICONS.gis,
+      run: () => {
+        setGisFlight(!settings.gisFlight);
+        panel.toast(settings.gisFlight ? t("GIS data shown in flight") : t("GIS data hidden in flight"));
+      },
+      prio: 2,
+      testid: "topbar-gis-flight",
+    });
+    syncGisFlightBtn();
     topBar.add({
       id: "btn-atlas",
       label: t("Atlas: the Earth, the Moon and Mars — destinations, addresses; go there"),
@@ -10921,7 +11021,7 @@ async function main() {
           : [];
       // (the GIS viewer's points — gis/marks.ts —: in the free camera without a craft, near the Earth; hidden like the traffic's)
       gisMarkCount = 0;
-      if (!settings.ship && !replay.active && !titleScreen.isOpen && gis.features.size) {
+      if (!gisHidden() && !replay.active && !titleScreen.isOpen && gis.features.size) {
         const E = earthViewOf(vc);
         const g = E ? vc.geoNow() : null;
         if (E && g) {

@@ -596,3 +596,107 @@
   border-radius: 3px;
   background: var(--k-ctl-bg);
 }
+/* (E3) the bar under the tabs: going places, back and forward, framings, the measure, the named views */
+.gis-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 4px 0;
+  border-bottom: 1px solid var(--k-line);
+}
+.gis-nav .gis-row {
+  gap: 4px;
+  align-items: center;
+}
+.gis-nav .gis-goto {
+  flex: 1;
+  min-width: 0;
+}
+.gis-nav .gis-obj-layer {
+  flex: 1;
+  min-width: 0;
+}
+.gis-nav .gis-view-name {
+  flex: 1;
+  min-width: 60px;
+}
+.gis-nav button.on {
+  color: var(--k-on);
+  background: var(--k-on-bg);
+}
+/* (E3) the foot: the ground under the pointer, the measure */
+.gis-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  align-items: center;
+  padding: 4px 0 0;
+  border-top: 1px solid var(--k-line);
+  font: 12px/1.3 Inter, system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+.gis-pointer {
+  opacity: 0.85;
+}
+.gis-measure {
+  color: var(--k-on);
+  font-weight: 600;
+}
+.gis-folded .gis-nav,
+.gis-folded .gis-foot {
+  display: none;
+}
+/* (E3) the selection's list over the card */
+.gis-selection {
+  border-bottom: 1px solid var(--k-line);
+  padding-bottom: 4px;
+  margin-bottom: 4px;
+}
+.gis-sel-row.on .gis-name {
+  color: var(--k-on);
+}
+
+/* (E4) the import: its type, title, proxy, a WMS's or an XYZ's options, a WFS's types, pasted text; files dropped */
+.gis-import,
+.gis-src-opts {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 4px 0 8px;
+  padding: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.03);
+}
+.gis-import[hidden] {
+  display: none;
+}
+.gis-imp-opts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+  gap: 6px;
+}
+.gis-imp-text {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 64px;
+  resize: vertical;
+  font: 12px/1.35 var(--k-mono, ui-monospace, monospace);
+  color: inherit;
+  background: rgba(0, 0, 0, 0.25);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 4px;
+  padding: 6px;
+}
+.gis.gis-drop {
+  outline: 2px dashed rgba(120, 200, 255, 0.8);
+  outline-offset: -6px;
+}
+
+/* (E5) sketches: the tools' row, a sketch's attributes in its card, a layer's export */
+.gis .gis-sketch-form .gis-row input { flex: 1; min-width: 0; }
+.gis .gis-export { padding-left: 24px; gap: 6px; }
+
+/* V1 — a layer's ✈: drawn in flight (lit) or not (dim) */
+.gis [data-testid="gis-flight-btn"].on { color: #8fd3ff; }
+.gis [data-testid="gis-flight-btn"].off { opacity: 0.4; text-decoration: line-through; }

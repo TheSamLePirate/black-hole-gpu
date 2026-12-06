@@ -8,6 +8,7 @@ import type { TrafficMark } from "../controller/traffic";
 import { geodeticToCart, WGS84_A, WGS84_F } from "../system/ellipsoid";
 import type { GisFeature } from "./model";
 import type { GisService } from "./service";
+import { withAlpha } from "./style";
 
 type Vec3 = [number, number, number];
 
@@ -74,13 +75,21 @@ export function gisMarks(g: GisService, V: MarkView, G: MarkGround, o: { reach?:
     const d2 = rel[0] * rel[0] + rel[1] * rel[1] + rel[2] * rel[2];
     if (d2 > reach * reach) continue;
     const at = V.toCam(rel);
-    const sel = g.selected === n.f.id;
+    const sel = g.selected === n.f.id || g.selection.includes(n.f.id);
     out.push({
       id: `gis:${n.f.id}`,
       at,
       dist: Math.sqrt(d2),
-      label: n.f.name || "•",
-      lights: [{ at, colour: sel ? "rgba(90, 220, 255, 1)" : "rgba(255, 200, 70, 1)", on: true, size: sel ? 3.5 : 2.5 }],
+      label: (n.f.style.label ?? n.f.name) || "•",
+      lights: [
+        {
+          at,
+          // (E2) its colour and size as its layer's look sets them
+          colour: sel ? `rgba(90, 220, 255, ${a})` : withAlpha((g.styleOf(n.f.layerId) && n.f.style.iconColour) || "rgb(255, 200, 70)", a),
+          on: true,
+          size: ((sel ? 3.5 : 2.5) * (n.f.style.pointSize ?? 4.5)) / 4.5,
+        },
+      ],
       r: 6,
       d2,
     });
