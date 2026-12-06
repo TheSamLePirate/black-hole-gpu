@@ -1430,7 +1430,6 @@ export const CURRENT_UI_GRAPH: UiGraph = {
       shortcut: "V",
       opensSurface: "camera-panel",
       automation: { bh: "__bh.ui", tars: "interface.open:camera" },
-      invariantAnchor: { group: "camera", order: 1 },
     },
     {
       id: "tb-gis",

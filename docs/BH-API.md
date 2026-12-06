@@ -942,6 +942,19 @@ The menus (PLAN-TITRE-AAA; [MENUS.md](MENUS.md)): which is up, on which screen �
 | `pause()` | the pause opened |
 | `settings(tab?)` | the player's settings opened, on a tab |
 
+### `__bh.ui` → object (`UiActionRegistry` + `WindowManager`)
+
+Unified UI action registry, side-effect tracer, and AAA window manager (`src/ui/core/actions.ts`, `src/ui/wm/window-manager.ts`, Refonte UI AAA L0–L6).
+
+| member | what it is |
+|---|---|
+| `open(id, arg?)`, `close(id)`, `toggle(id, arg?)` | open, close, or toggle any of the 39 registered interactive UI surfaces with explicit guard & before/after snapshot |
+| `dispatch(actionId, arg?, source?)` | run a registered UI/topbar action (`topbar.gisFlight`, `topbar.tripod`, `topbar.sound`, `topbar.capture`, `surface.open:*`, etc.) and record a `UiTraceEntry` |
+| `state()` | `{ mode, held, openSurfaces }` live UI snapshot |
+| `list()`, `listSurfaces()`, `trace()`, `clearTrace()` | inspect registered actions/surfaces and bounded side-effect ring buffer (200 entries) |
+| `wm.list()`, `wm.state()` | list attached floating windows/modals and their live `{ id, open, z, rect, maximized, folded }` state |
+| `wm.focus(id)`, `wm.dock(id, zone)`, `wm.maximize(id, on?)`, `wm.fold(id, on?)`, `wm.tile()`, `wm.reset(id?)`, `wm.reclampAll()` | bring-to-front focus, edge docking (`left`/`right`/`bottom`/`center`), maximize, fold, non-overlapping grid tiling, persisted geometry reset (`store`), and viewport re-clamp |
+
 ### `__bh.entry` → object
 
 The way into the game from the menus (`src/ui/entry.ts`, PLAN-TITRE-AAA E10): a fade to black, the launch under it,
