@@ -1,6 +1,6 @@
 // The nightly bench (audit 2026-11-10, QA-12 — Sam, 14 Nov 2026: « banc de nuit sur le mini »): no performance regression was caught by
 // anything automatic — the tools existed (bench, trace-ab, ab-commit), all run by hand. Each night on kerr-mini, in its own clone of
-// main: J0's measured flight (tests/e2e/j0-reference.e2e.test.ts, J0_PHASES=flight — the way in cold, then the flight), the machine
+// main: J0's measured flight (tests/e2e/probes/j0-reference.e2e.test.ts, J0_PHASES=flight — the way in cold, then the flight), the machine
 // rested first (its thermal pressure Nominal, waited for); its figures appended to a history; a night whose GPU p50 passes the last
 // nights' median by more than 10 % written to the alerts.
 //
@@ -150,7 +150,7 @@ async function run(pull: boolean, dry = false) {
     const log = join(DIR, "log.txt");
     // (J0's flight, its output kept in log.txt — Bun.spawn: Bun's shell takes no « > file 2>&1 »)
     say("J0 flying");
-    const p = Bun.spawn(["bun", "test", "tests/e2e/j0-reference.e2e.test.ts", "--timeout", "900000"], {
+    const p = Bun.spawn(["bun", "test", "tests/e2e/probes/j0-reference.e2e.test.ts", "--timeout", "900000"], {
       cwd: ROOT,
       env: { ...process.env, E2E: "1", E2E_HEADED: "0", J0_PHASES: "flight", J0_MACHINE: "nightly", J0_OUT: out },
       stdout: "pipe",

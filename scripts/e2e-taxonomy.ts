@@ -69,7 +69,7 @@ function scanDir(relDir: string): string[] {
   const full = resolve(ROOT, relDir);
   if (!existsSync(full)) return [];
   return readdirSync(full)
-    .filter((f) => f.endsWith(".e2e.test.ts"))
+    .filter((f) => f.endsWith(".e2e.test.ts") && !f.startsWith("zz-"))
     .sort()
     .map((f) => join(relDir, f));
 }
@@ -107,7 +107,15 @@ export function auditAllE2e(): {
     let cls: E2eClass = "functional";
     let action: E2eAuditEntry["action"] = "keep";
 
-    if (CORE_GATES.has(name)) {
+    if (rel.startsWith("scripts/media/")) {
+      cls = "tool-media";
+      action = "keep";
+      reasons.push("migrated to scripts/media/");
+    } else if (rel.startsWith("tests/e2e/probes/")) {
+      cls = "probe-perf";
+      action = "keep";
+      reasons.push("migrated to tests/e2e/probes/");
+    } else if (CORE_GATES.has(name)) {
       cls = "gate";
       reasons.push("core gate suite");
     } else if (usesRecordPromo || MEDIA_NAME_RE.test(name)) {

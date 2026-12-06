@@ -1,5 +1,5 @@
 #!/usr/bin/env bun
-// PLAN-J2 J2-0 — the reference fiche's numbers from tests/e2e/j2-probes.e2e.test.ts's j2.json (one or more: a leak run, a flight
+// PLAN-J2 J2-0 — the reference fiche's numbers from tests/e2e/probes/j2-probes.e2e.test.ts's j2.json (one or more: a leak run, a flight
 // run), as Markdown tables on stdout: the leak per view, the seams, the sea's white points by stage, the sharpness's dips at the
 // changes of scale and each pause's moving/held ratio, the tiles' publication per image (the load, the flight).
 // Usage: bun scripts/j2-fiche.ts <j2.json> [<j2.json> …] [--chart <out.json>] (--chart: the sharpness and publication series, for

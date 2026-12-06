@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { PROMO_CHOICES, PROMO_ENV } from "../../tests/e2e/lib/promo-settings";
 import { DASH, RESULTS, type Run } from "./runs";
 
-const E2E_DIR = "tests/e2e";
+const PROMO_DIRS = ["scripts/media", "tests/e2e"];
 
 export interface PromoFilmInfo {
   /** promo-<name> */
@@ -22,11 +22,20 @@ export interface PromoFilmInfo {
 
 /** The promo e2e and what each films. */
 export function promoFilms(): PromoFilmInfo[] {
-  return readdirSync(E2E_DIR)
-    .filter((f) => /^promo-[a-z-]+\.e2e\.test\.ts$/.test(f))
-    .sort()
-    .map((f) => {
-      const src = readFileSync(join(E2E_DIR, f), "utf8");
+  const seen = new Set<string>();
+  const hits: { dir: string; f: string }[] = [];
+  for (const dir of PROMO_DIRS) {
+    if (!existsSync(dir)) continue;
+    for (const f of readdirSync(dir)) {
+      if (!/^promo-[a-z-]+\.e2e\.test\.ts$/.test(f) || seen.has(f)) continue;
+      seen.add(f);
+      hits.push({ dir, f });
+    }
+  }
+  return hits
+    .sort((a, b) => a.f.localeCompare(b.f))
+    .map(({ dir, f }) => {
+      const src = readFileSync(join(dir, f), "utf8");
       const name = f.replace(/^promo-/, "").replace(/\.e2e\.test\.ts$/, "");
       // (the scenario's banner: « Vidéo promo · PV4-7 · ponts de France, … »)
       const banner = /scenario\(\s*`Vidéo promo · ([^`]*?)(?:, \$\{|`)/.exec(src)?.[1] ?? "";

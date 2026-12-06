@@ -1,4 +1,4 @@
-// J0's fiche from a run of tests/e2e/j0-reference.e2e.test.ts (docs/J0-CONTRAT.md §9): its j0.json read, the figures the
+// J0's fiche from a run of tests/e2e/probes/j0-reference.e2e.test.ts (docs/J0-CONTRAT.md §9): its j0.json read, the figures the
 // contract names written as Markdown — the way in, the flight's intervals against the palier, the effective quality, the CPU,
 // the memory, the thermal state, the compute passes, the ablations against their baselines. Every figure from the file; nothing
 // estimated.

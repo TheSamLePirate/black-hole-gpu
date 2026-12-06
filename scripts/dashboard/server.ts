@@ -79,32 +79,39 @@ function catalogue() {
 function files() {
   const cat = catalogue();
   const stats = fileStats();
-  return readdirSync("tests/e2e")
-    .filter((f) => f.endsWith(".e2e.test.ts"))
-    .sort()
-    .map((f) => {
-      const s = stats.get(f);
-      const head = readFileSync(join("tests/e2e", f), "utf8").split("\n");
-      const comment = head
-        .filter((l) => l.startsWith("//"))
-        .slice(0, 6)
-        .map((l) => l.replace(/^\/\/\s?/, ""))
-        .join(" ");
-      const tests = head.filter((l) => /^\s*test(\.skipIf\([^)]*\))?\(\s*["'`]/.test(l)).length;
-      const sorted = [...(s?.seconds ?? [])].sort((a, b) => a - b);
-      return {
-        file: f,
-        name: f.replace(/\.e2e\.test\.ts$/, ""),
-        tests,
-        comment,
-        ...(cat[f] ?? { group: "Uncatalogued", order: 9999, what: comment.slice(0, 140), scenes: "", seconds: "", needs: "" }),
-        runs: s?.runs ?? 0,
-        passed: s?.passed ?? 0,
-        last: s?.last ?? null,
-        recent: s?.recent ?? [],
-        medianS: sorted.length ? sorted[Math.floor(sorted.length / 2)] : Number(cat[f]?.seconds) || null,
-      };
-    });
+  const dirs = ["tests/e2e", "tests/e2e/probes", "scripts/media"];
+  const all = dirs
+    .flatMap((dir) =>
+      existsSync(dir)
+        ? readdirSync(dir)
+            .filter((f) => f.endsWith(".e2e.test.ts"))
+            .map((f) => ({ dir, f }))
+        : [],
+    )
+    .sort((a, b) => a.f.localeCompare(b.f));
+  return all.map(({ dir, f }) => {
+    const s = stats.get(f);
+    const head = readFileSync(join(dir, f), "utf8").split("\n");
+    const comment = head
+      .filter((l) => l.startsWith("//"))
+      .slice(0, 6)
+      .map((l) => l.replace(/^\/\/\s?/, ""))
+      .join(" ");
+    const tests = head.filter((l) => /^\s*test(\.skipIf\([^)]*\))?\(\s*["'`]/.test(l)).length;
+    const sorted = [...(s?.seconds ?? [])].sort((a, b) => a - b);
+    return {
+      file: f,
+      name: f.replace(/\.e2e\.test\.ts$/, ""),
+      tests,
+      comment,
+      ...(cat[f] ?? { group: "Uncatalogued", order: 9999, what: comment.slice(0, 140), scenes: "", seconds: "", needs: "" }),
+      runs: s?.runs ?? 0,
+      passed: s?.passed ?? 0,
+      last: s?.last ?? null,
+      recent: s?.recent ?? [],
+      medianS: sorted.length ? sorted[Math.floor(sorted.length / 2)] : Number(cat[f]?.seconds) || null,
+    };
+  });
 }
 
 /** The __bh reference's entries: path, its heading, its section, its body (Markdown). */

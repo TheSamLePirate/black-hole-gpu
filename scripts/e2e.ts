@@ -16,7 +16,7 @@
 // (E2E_REPORT_ROOT to choose; E2E_TELEMETRY=0: none) — its line "e2e reports: <root>" says where.
 //
 // (it replaces `E2E=1 bun test tests/e2e …`, whose tests/e2e filter added to a file named after it: every e2e ran)
-import { readdirSync } from "node:fs";
+import { existsSync, readdirSync } from "node:fs";
 import { reportRoot } from "../tests/e2e/lib/telemetry";
 import { shellJoin } from "./lib/shell";
 
@@ -30,15 +30,21 @@ const quote = (v: string) => (/^[\w@%+=:,./-]*$/.test(v) ? v : `'${v.replace(/'/
 const PRELOAD = ["--preload", "./tests/e2e/lib/preload.ts"];
 
 const DIR = "tests/e2e";
-const files = readdirSync(DIR)
-  .filter((f) => f.endsWith(".e2e.test.ts"))
-  .sort();
+const ALL_DIRS = [DIR, "tests/e2e/probes", "scripts/media"];
+const fileEntries: { dir: string; file: string; path: string }[] = ALL_DIRS.flatMap((dir) =>
+  existsSync(dir)
+    ? readdirSync(dir)
+        .filter((f) => f.endsWith(".e2e.test.ts"))
+        .sort()
+        .map((file) => ({ dir, file, path: `${dir}/${file}` }))
+    : [],
+);
 // (a session's probe — zz-*, ignored by git: never run with "all" nor by a partial name, only named — QA-25)
 const isProbe = (f: string) => f.startsWith("zz-");
 
 const argv = process.argv.slice(2);
 if (argv.includes("--list")) {
-  for (const f of files) console.log(`${DIR}/${f}`);
+  for (const e of fileEntries) console.log(e.path);
   process.exit(0);
 }
 
@@ -74,18 +80,19 @@ if (remoteArgs.length && !remote) {
 // (a name: a path, a file's name, or a part of one — "smoke", "assist-", "tars-agent.e2e")
 const chosen: string[] = [];
 for (const n of names) {
-  const exact = files.filter((f) => `${DIR}/${f}` === n || f === n || f === `${n}.e2e.test.ts`);
-  const hits = exact.length ? exact : files.filter((f) => f.includes(n) && (!isProbe(f) || n.includes("zz-")));
+  const exact = fileEntries.filter((e) => e.path === n || e.file === n || e.file === `${n}.e2e.test.ts`);
+  const hits = exact.length ? exact : fileEntries.filter((e) => e.file.includes(n) && (!isProbe(e.file) || n.includes("zz-")));
   if (!hits.length) {
     console.error(`e2e: no e2e file matches "${n}" (bun run e2e --list)`);
     process.exit(2);
   }
-  for (const h of hits) if (!chosen.includes(`${DIR}/${h}`)) chosen.push(`${DIR}/${h}`);
+  for (const h of hits) if (!chosen.includes(h.path)) chosen.push(h.path);
 }
 
-const targets = chosen.length ? chosen : files.filter((f) => !isProbe(f)).map((f) => `${DIR}/${f}`);
+// ("all" runs only the regression tests in tests/e2e, never media tools or perf probes unless explicitly named)
+const targets = chosen.length ? chosen : fileEntries.filter((e) => e.dir === DIR && !isProbe(e.file)).map((e) => e.path);
 console.error(
-  `e2e: ${chosen.length || "all"} file${chosen.length === 1 ? "" : "s"}${each ? ", one process each" : ""}${remote ? ` on ${host ?? process.env.KERR_REMOTE ?? "kerr-mini"}` : ""}: ${chosen.map((c) => c.slice(DIR.length + 1)).join(" ") || DIR}`,
+  `e2e: ${chosen.length || "all"} file${chosen.length === 1 ? "" : "s"}${each ? ", one process each" : ""}${remote ? ` on ${host ?? process.env.KERR_REMOTE ?? "kerr-mini"}` : ""}: ${chosen.map((c) => c.split("/").pop()).join(" ") || DIR}`,
 );
 
 if (remote) {
