@@ -12,7 +12,7 @@ import { headerProblems } from "./e2e/lib/header-check";
 /** The files written before the rule (16 Nov 2026), with what they lacked then. */
 const WAITING = new Set([
   "a11y.e2e.test.ts", // no « // Duration: » line; no « // Done when: » line
-  "a320-cine.e2e.test.ts", // no « // Duration: » line; no « // Done when: » line
+  // no « // Duration: » line; no « // Done when: » line
   "a320-ecam.e2e.test.ts", // no « // Duration: » line; no « // Done when: » line
   "a320-gate.e2e.test.ts", // no « // Duration: » line; no « // Done when: » line
   "a320-services.e2e.test.ts", // no « // Duration: » line; no « // Done when: » line
@@ -20,9 +20,9 @@ const WAITING = new Set([
   "a320-start.e2e.test.ts", // no « // Duration: » line; no « // Done when: » line
   "aar.e2e.test.ts", // no « // Duration: » line; no « // Done when: » line
   "air-aerosols.e2e.test.ts", // runs through cases without app.scenario(label)
-  "air-cost.e2e.test.ts", // no « // Duration: » line
+  // no « // Duration: » line
   "air-grain.e2e.test.ts", // no « // Duration: » line; no « // Done when: » line
-  "air-ms.e2e.test.ts", // no « // Duration: » line; runs through cases without app.scenario(label)
+  // no « // Duration: » line; runs through cases without app.scenario(label)
   "air-tlut-read.e2e.test.ts", // no « // Done when: » line
   "air-tlut.e2e.test.ts", // no « // Duration: » line; runs through cases without app.scenario(label)
   "aircraft-autokeys.e2e.test.ts", // no « // Duration: » line; runs through cases without app.scenario(label)
@@ -40,15 +40,15 @@ const WAITING = new Set([
   "assistlevel.e2e.test.ts", // no « // Duration: » line; no « // Done when: » line
   "atlas.e2e.test.ts", // no « // Duration: » line; no « // Done when: » line
   "audio-space.e2e.test.ts", // no « // Duration: » line; no « // Done when: » line
-  "aurora-cost.e2e.test.ts", // no « // Duration: » line; no « // Done when: » line
+  // no « // Duration: » line; no « // Done when: » line
   "aurora-giants.e2e.test.ts", // no « // Duration: » line; no « // Done when: » line
   "aurora-jupiter.e2e.test.ts", // no « // Duration: » line; no « // Done when: » line
   "aurora-mars.e2e.test.ts", // no « // Duration: » line; no « // Done when: » line
   "aurora-oval.e2e.test.ts", // no « // Duration: » line; no « // Done when: » line
-  "autosave-cost.e2e.test.ts", // no « // Duration: » line
+  // no « // Duration: » line
   "bakes-loading.e2e.test.ts", // no « // Duration: » line; no « // Done when: » line; runs through cases without app.scenario(label)
   "bh-api.e2e.test.ts", // no « // Duration: » line; no « // Done when: » line
-  "boot-debug.e2e.test.ts", // no « // Duration: » line; no « // Done when: » line
+  // no « // Duration: » line; no « // Done when: » line
   "boot-time.e2e.test.ts", // no « // Duration: » line; no « // Done when: » line
   "buildings.e2e.test.ts", // runs through cases without app.scenario(label)
   "cadence.e2e.test.ts", // runs through cases without app.scenario(label)
@@ -68,7 +68,7 @@ const WAITING = new Set([
   "cloud-occlusion.e2e.test.ts", // no « // Duration: » line; no « // Done when: » line; runs through cases without app.scenario(label)
   "cloud-shadow-c6.e2e.test.ts", // runs through cases without app.scenario(label)
   "cloud-volume-fade.e2e.test.ts", // runs through cases without app.scenario(label)
-  "coast-cost.e2e.test.ts", // no « // Duration: » line; no « // Done when: » line
+  // no « // Duration: » line; no « // Done when: » line
   "coast-flight.e2e.test.ts", // no « // Duration: » line; runs through cases without app.scenario(label)
   "coast-loading.e2e.test.ts", // no « // Duration: » line
   "coast-refs.e2e.test.ts", // no « // Duration: » line; runs through cases without app.scenario(label)
@@ -76,14 +76,14 @@ const WAITING = new Set([
   "coast-swell.e2e.test.ts", // no « // Done when: » line
   "cockpit-flight.e2e.test.ts", // no « // Duration: » line; no « // Done when: » line
   "cockpit.e2e.test.ts", // no « // Duration: » line; no « // Done when: » line
-  "compile-time.e2e.test.ts", // no « // Duration: » line; no « // Done when: » line
+  // no « // Duration: » line; no « // Done when: » line
   "copilot.e2e.test.ts", // no « // Duration: » line; no « // Done when: » line
-  "cost-view.e2e.test.ts", // no « // Duration: » line; no « // Done when: » line; runs through cases without app.scenario(label)
+  // no « // Duration: » line; no « // Done when: » line; runs through cases without app.scenario(label)
   "course.e2e.test.ts", // no « // Duration: » line; no « // Done when: » line
   "crew-aar.e2e.test.ts", // no « // Duration: » line; no « // Done when: » line
   "crew-actions.e2e.test.ts", // no « // Duration: » line; no « // Done when: » line
   "crew-craft.e2e.test.ts", // no « // Duration: » line; no « // Done when: » line
-  "crew-demo-space.e2e.test.ts", // no « // Duration: » line; no « // Done when: » line
+  // no « // Duration: » line; no « // Done when: » line
   "crew-en.e2e.test.ts", // no « // Duration: » line; no « // Done when: » line
   "crew-lvlh.e2e.test.ts", // no « // Duration: » line; no « // Done when: » line
   "crew-posts.e2e.test.ts", // no « // Duration: » line; no « // Done when: » line
@@ -96,14 +96,14 @@ const WAITING = new Set([
   "deckland.e2e.test.ts", // no « // Duration: » line; no « // Done when: » line
   "decoys.e2e.test.ts", // no « // Duration: » line; no « // Done when: » line
   "detail-reach.e2e.test.ts", // no « // Duration: » line; no « // Done when: » line; runs through cases without app.scenario(label)
-  "diag-boot.e2e.test.ts", // no « // Duration: » line; no « // Done when: » line
+  // no « // Duration: » line; no « // Done when: » line
   "dock-undock.e2e.test.ts", // no « // Duration: » line; no « // Done when: » line
   "earth-horizons-truth.e2e.test.ts", // runs through cases without app.scenario(label)
   "earth-horizons.e2e.test.ts", // no « // Duration: » line; runs through cases without app.scenario(label)
   "earth-scenery.e2e.test.ts", // no « // Duration: » line; no « // Done when: » line; runs through cases without app.scenario(label)
   "earth-surface.e2e.test.ts", // no « // Duration: » line; no « // Done when: » line; runs through cases without app.scenario(label)
   "eclipse-atmosphere.e2e.test.ts", // no header saying what it proves and what it does; no « // Duration: » line; no « // Done when: » line
-  "eclipse-raster.e2e.test.ts", // no « // Duration: » line
+  // no « // Duration: » line
   "eclipses.e2e.test.ts", // no « // Duration: » line; no « // Done when: » line
   "ellipsoid.e2e.test.ts", // no header saying what it proves and what it does; no « // Duration: » line; no « // Done when: » line
   "entry.e2e.test.ts", // no « // Duration: » line; no « // Done when: » line
@@ -123,11 +123,11 @@ const WAITING = new Set([
   "f35-wingmen.e2e.test.ts", // no « // Duration: » line; no « // Done when: » line
   "first-image-downloads.e2e.test.ts", // no « // Duration: » line; no « // Done when: » line
   "fleet-switch.e2e.test.ts", // no « // Duration: » line; no « // Done when: » line; runs through cases without app.scenario(label)
-  "flight-quality.e2e.test.ts", // no « // Duration: » line; no « // Done when: » line; runs through cases without app.scenario(label)
+  // no « // Duration: » line; no « // Done when: » line; runs through cases without app.scenario(label)
   "forest-aaa.e2e.test.ts", // no « // Duration: » line; no « // Done when: » line; runs through cases without app.scenario(label)
   "forest-impostors.e2e.test.ts", // no « // Done when: » line
   "forest-wind.e2e.test.ts", // no « // Done when: » line
-  "fps-truth.e2e.test.ts", // no « // Duration: » line
+  // no « // Duration: » line
   "frame-guard.e2e.test.ts", // no « // Duration: » line
   "gargantua-circ.e2e.test.ts", // no « // Done when: » line
   "gargantua-ground.e2e.test.ts", // no « // Duration: » line; no « // Done when: » line
@@ -135,7 +135,7 @@ const WAITING = new Set([
   "gear.e2e.test.ts", // no « // Duration: » line; no « // Done when: » line
   "ghost.e2e.test.ts", // runs through cases without app.scenario(label)
   "giants-flow.e2e.test.ts", // runs through cases without app.scenario(label)
-  "gibraltar-shots.e2e.test.ts", // no « // Duration: » line; no « // Done when: » line
+  // no « // Duration: » line; no « // Done when: » line
   "golden.e2e.test.ts", // no « // Duration: » line; no « // Done when: » line; runs through cases without app.scenario(label)
   "gpu-recovery-hold.e2e.test.ts", // no « // Duration: » line
   "gpu-recovery.e2e.test.ts", // no « // Duration: » line; no « // Done when: » line
@@ -166,7 +166,7 @@ const WAITING = new Set([
   "iss-moonset.e2e.test.ts", // runs through cases without app.scenario(label)
   "iss-sunset.e2e.test.ts", // runs through cases without app.scenario(label)
   "j2-cover.e2e.test.ts", // runs through cases without app.scenario(label)
-  "j2-probes.e2e.test.ts", // runs through cases without app.scenario(label)
+  // runs through cases without app.scenario(label)
   "jetmap.e2e.test.ts", // no « // Duration: » line; no « // Done when: » line
   "jetpad.e2e.test.ts", // no « // Duration: » line; no « // Done when: » line
   "knowledge.e2e.test.ts", // no « // Duration: » line; no « // Done when: » line
@@ -174,14 +174,14 @@ const WAITING = new Set([
   "lander-radar.e2e.test.ts", // no « // Duration: » line; no « // Done when: » line
   "landing.e2e.test.ts", // no « // Duration: » line; no « // Done when: » line; runs through cases without app.scenario(label)
   "landscapes.e2e.test.ts", // no « // Duration: » line; no « // Done when: » line
-  "lightning-probe.e2e.test.ts", // no « // Duration: » line; no « // Done when: » line
+  // no « // Duration: » line; no « // Done when: » line
   "link16.e2e.test.ts", // no « // Duration: » line; no « // Done when: » line
   "lite-sky-share.e2e.test.ts", // runs through cases without app.scenario(label)
   "loop-cpu.e2e.test.ts", // no « // Duration: » line
   "low-cover.e2e.test.ts", // runs through cases without app.scenario(label)
   "lowflight-governor.e2e.test.ts", // runs through cases without app.scenario(label)
   "lunar-eclipse-ring.e2e.test.ts", // runs through cases without app.scenario(label)
-  "magnetosphere-diagram.e2e.test.ts", // no « // Duration: » line; no « // Done when: » line
+  // no « // Duration: » line; no « // Done when: » line
   "menus-campaign.e2e.test.ts", // no « // Duration: » line; no « // Done when: » line
   "metar.e2e.test.ts", // no « // Duration: » line; no « // Done when: » line
   "missile-cues.e2e.test.ts", // no « // Duration: » line; no « // Done when: » line; runs through cases without app.scenario(label)
@@ -192,7 +192,7 @@ const WAITING = new Set([
   "modes.e2e.test.ts", // no « // Duration: » line; no « // Done when: » line
   "modifier-keys.e2e.test.ts", // no « // Duration: » line
   "monument-relief.e2e.test.ts", // no « // Duration: » line; no « // Done when: » line
-  "moon-telescope.e2e.test.ts", // no « // Duration: » line
+  // no « // Duration: » line
   "moons-ground.e2e.test.ts", // runs through cases without app.scenario(label)
   "motion-detail.e2e.test.ts", // no « // Duration: » line; no « // Done when: » line
   "motion-quality.e2e.test.ts", // runs through cases without app.scenario(label)
@@ -212,7 +212,7 @@ const WAITING = new Set([
   "net-orders.e2e.test.ts", // no « // Duration: » line; no « // Done when: » line
   "net-rooms.e2e.test.ts", // no « // Duration: » line; no « // Done when: » line
   "net-share.e2e.test.ts", // no « // Duration: » line; no « // Done when: » line
-  "net-shotdown.e2e.test.ts", // no « // Duration: » line; no « // Done when: » line; runs through cases without app.scenario(label)
+  // no « // Duration: » line; no « // Done when: » line; runs through cases without app.scenario(label)
   "net-space.e2e.test.ts", // no « // Duration: » line; no « // Done when: » line
   "net-spectate.e2e.test.ts", // no « // Duration: » line; no « // Done when: » line
   "net-time.e2e.test.ts", // no « // Duration: » line; no « // Done when: » line
@@ -227,16 +227,16 @@ const WAITING = new Set([
   "pad-rotation.e2e.test.ts", // no « // Duration: » line; no « // Done when: » line
   "pad.e2e.test.ts", // no « // Duration: » line; no « // Done when: » line
   "pause.e2e.test.ts", // no « // Duration: » line; no « // Done when: » line
-  "perf-ab.e2e.test.ts", // no « // Duration: » line; no « // Done when: » line; runs through cases without app.scenario(label)
-  "perf-fps.e2e.test.ts", // no « // Duration: » line; no « // Done when: » line; runs through cases without app.scenario(label)
-  "perf-suite.e2e.test.ts", // no « // Duration: » line; no « // Done when: » line; runs through cases without app.scenario(label)
-  "photo-fps.e2e.test.ts", // no « // Duration: » line; no « // Done when: » line
-  "photo-video.e2e.test.ts", // no « // Duration: » line; no « // Done when: » line
+  // no « // Duration: » line; no « // Done when: » line; runs through cases without app.scenario(label)
+  // no « // Duration: » line; no « // Done when: » line; runs through cases without app.scenario(label)
+  // no « // Duration: » line; no « // Done when: » line; runs through cases without app.scenario(label)
+  // no « // Duration: » line; no « // Done when: » line
+  // no « // Duration: » line; no « // Done when: » line
   "place-docked.e2e.test.ts", // no « // Duration: » line; no « // Done when: » line
   "place.e2e.test.ts", // no « // Duration: » line; no « // Done when: » line
   "plan-views.e2e.test.ts", // runs through cases without app.scenario(label)
   "planet-detail.e2e.test.ts", // no « // Duration: » line; no « // Done when: » line; runs through cases without app.scenario(label)
-  "planets-baseline.e2e.test.ts", // runs through cases without app.scenario(label)
+  // runs through cases without app.scenario(label)
   "prefs.e2e.test.ts", // no « // Duration: » line; no « // Done when: » line
   "quals.e2e.test.ts", // no « // Duration: » line; no « // Done when: » line
   "radar-relief.e2e.test.ts", // no « // Duration: » line; no « // Done when: » line
@@ -247,16 +247,16 @@ const WAITING = new Set([
   "rain.e2e.test.ts", // no « // Duration: » line; no « // Done when: » line
   "ranger-radar.e2e.test.ts", // no « // Duration: » line; no « // Done when: » line
   "raster-companion.e2e.test.ts", // runs through cases without app.scenario(label)
-  "raster-diagnose.e2e.test.ts", // no « // Duration: » line; no « // Done when: » line
+  // no « // Duration: » line; no « // Done when: » line
   "raster-flight.e2e.test.ts", // no « // Duration: » line; no « // Done when: » line; runs through cases without app.scenario(label)
   "raster-motion.e2e.test.ts", // no « // Duration: » line; no « // Done when: » line; runs through cases without app.scenario(label)
   "raster-paths.e2e.test.ts", // no « // Duration: » line; no « // Done when: » line
   "raster-primary.e2e.test.ts", // runs through cases without app.scenario(label)
-  "raster-pulse.e2e.test.ts", // runs through cases without app.scenario(label)
+  // runs through cases without app.scenario(label)
   "raster-roads.e2e.test.ts", // no « // Duration: » line
   "raster-shade-ablation.e2e.test.ts", // no « // Duration: » line; no « // Done when: » line
   "rates.e2e.test.ts", // no « // Duration: » line; no « // Done when: » line; runs through cases without app.scenario(label)
-  "refr-cost.e2e.test.ts", // no « // Duration: » line
+  // no « // Duration: » line
   "refraction-wgs84.e2e.test.ts", // no « // Duration: » line
   "relief-shadows.e2e.test.ts", // no « // Duration: » line; no « // Done when: » line; runs through cases without app.scenario(label)
   "reload.e2e.test.ts", // no « // Duration: » line; no « // Done when: » line
@@ -270,17 +270,17 @@ const WAITING = new Set([
   "s5.e2e.test.ts", // no « // Duration: » line; no « // Done when: » line
   "saves-storage.e2e.test.ts", // no « // Duration: » line
   "saves.e2e.test.ts", // no « // Duration: » line; no « // Done when: » line
-  "scenery-bench.e2e.test.ts", // no « // Duration: » line; no « // Done when: » line; runs through cases without app.scenario(label)
+  // no « // Duration: » line; no « // Done when: » line; runs through cases without app.scenario(label)
   "scenery-hitboxes.e2e.test.ts", // no « // Duration: » line; no « // Done when: » line
-  "school-demos.e2e.test.ts", // no « // Duration: » line; no « // Done when: » line; runs through cases without app.scenario(label)
-  "sea-cost.e2e.test.ts", // no « // Duration: » line; no « // Done when: » line
-  "sea-depth-probe.e2e.test.ts", // no « // Duration: » line; no « // Done when: » line
+  // no « // Duration: » line; no « // Done when: » line; runs through cases without app.scenario(label)
+  // no « // Duration: » line; no « // Done when: » line
+  // no « // Duration: » line; no « // Done when: » line
   "sea-fft.e2e.test.ts", // no « // Duration: » line; no « // Done when: » line
   "sea-life.e2e.test.ts", // no « // Duration: » line; no « // Done when: » line; runs through cases without app.scenario(label)
   "sea-motion.e2e.test.ts", // no « // Duration: » line; no « // Done when: » line
   "sea-pieces.e2e.test.ts", // no « // Duration: » line; runs through cases without app.scenario(label)
   "sea-repeat.e2e.test.ts", // no « // Duration: » line; runs through cases without app.scenario(label)
-  "sea-sparkle-probe.e2e.test.ts", // no « // Done when: » line
+  // no « // Done when: » line
   "sea-sunset.e2e.test.ts", // no « // Duration: » line; no « // Done when: » line; runs through cases without app.scenario(label)
   "season-snow.e2e.test.ts", // runs through cases without app.scenario(label)
   "settings.e2e.test.ts", // no « // Duration: » line; no « // Done when: » line
@@ -288,14 +288,14 @@ const WAITING = new Set([
   "shootdown.e2e.test.ts", // no « // Duration: » line; no « // Done when: » line
   "sky-events.e2e.test.ts", // no « // Duration: » line; no « // Done when: » line
   "sky-open.e2e.test.ts", // no « // Done when: » line; runs through cases without app.scenario(label)
-  "sky-showcase.e2e.test.ts", // no « // Duration: » line; no « // Done when: » line; runs through cases without app.scenario(label)
+  // no « // Duration: » line; no « // Done when: » line; runs through cases without app.scenario(label)
   "smoke.e2e.test.ts", // no « // Duration: » line; no « // Done when: » line
   "snowfall.e2e.test.ts", // runs through cases without app.scenario(label)
   "space-missions.e2e.test.ts", // no « // Duration: » line; no « // Done when: » line
   "space-school.e2e.test.ts", // no « // Duration: » line; no « // Done when: » line
   "space-sensors.e2e.test.ts", // no « // Duration: » line; no « // Done when: » line
   "spectator.e2e.test.ts", // no « // Duration: » line; no « // Done when: » line
-  "storm-blotch.e2e.test.ts", // no « // Duration: » line; no « // Done when: » line
+  // no « // Duration: » line; no « // Done when: » line
   "sunset-incident.e2e.test.ts", // no « // Done when: » line; runs through cases without app.scenario(label)
   "surface-id.e2e.test.ts", // no « // Done when: » line
   "tars-agent-live.e2e.test.ts", // no « // Duration: » line; no « // Done when: » line
@@ -314,7 +314,7 @@ const WAITING = new Set([
   "terrain-fade.e2e.test.ts", // no « // Duration: » line; no « // Done when: » line
   "terrain-raster-hint.e2e.test.ts", // no « // Duration: » line; no « // Done when: » line; runs through cases without app.scenario(label)
   "tile-arrival.e2e.test.ts", // runs through cases without app.scenario(label)
-  "tile-memory.e2e.test.ts", // no « // Duration: » line; runs through cases without app.scenario(label)
+  // no « // Duration: » line; runs through cases without app.scenario(label)
   "time.e2e.test.ts", // no « // Duration: » line; no « // Done when: » line
   "title-departure.e2e.test.ts", // runs through cases without app.scenario(label)
   "title-foot.e2e.test.ts", // no « // Duration: » line; no « // Done when: » line
@@ -332,7 +332,7 @@ const WAITING = new Set([
   "view-pose.e2e.test.ts", // no « // Duration: » line
   "view-reset.e2e.test.ts", // no « // Duration: » line; no « // Done when: » line
   "voice.e2e.test.ts", // no « // Duration: » line; no « // Done when: » line
-  "wake-probe.e2e.test.ts", // no « // Duration: » line; no « // Done when: » line
+  // no « // Duration: » line; no « // Done when: » line
   "walk-raster.e2e.test.ts", // runs through cases without app.scenario(label)
   "war-airbase.e2e.test.ts", // no « // Duration: » line; no « // Done when: » line
   "war-mode.e2e.test.ts", // no « // Duration: » line; no « // Done when: » line
