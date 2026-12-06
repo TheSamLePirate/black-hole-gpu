@@ -8,21 +8,11 @@ import { diffAgainstBaseline, toMermaid, verifyUiGraph } from "../src/ui/graph/v
 // - Adding a NEW violation fails tests immediately.
 // - Fixing a violation requires removing its ID here, driving the count down to 0.
 const BASELINE_VIOLATION_IDS = [
-  // INV-2: Reachability & return
-  "inv2:wheel-only-orphan:views-exception",
-  "inv2:asymmetric-return:t-settings-pads",
-  // INV-3: Mode taxonomy
-  "inv3:pause-missing-mode:airport",
-  "inv3:topbar-missing-mode:plane",
-  "inv3:topbar-missing-mode:airport",
-  "inv3:implicit-body-modes",
+  // INV-2: Reachability & return — RESOLVED TO 0 BY LOT L3!
+  // INV-3: Mode taxonomy — RESOLVED TO 0 BY LOT L3!
   // INV-4: Z-index monotonicity — RESOLVED TO 0 BY LOTS L1 + L2!
   // INV-5: Windowing uniformity — RESOLVED TO 0 BY LOT L1 (unified WindowManager + store)!
-  // INV-6: Escape stack safety (L0 resolved controls-screen, tars-panel, transport-menu, atlas, mission-editor, net-panel)
-  "inv6:escape-missing:live-capture",
-  "inv6:escape-missing:airport-ui",
-  "inv6:escape-missing:telescope-ui",
-  "inv6:escape-missing:bench-screen",
+  // INV-6: Escape stack safety — RESOLVED TO 0 BY LOTS L0 + L3!
   // INV-7: Keyboard isolation (L0 resolved telescope-13, flighthud-del-node, missioneditor-esc, controls-rebind-esc, photo-hide)
   "inv7:shortcut-collision:key-shift-y-collision",
   // INV-8: Topbar mode consistency

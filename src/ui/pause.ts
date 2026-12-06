@@ -104,6 +104,8 @@ export interface PauseDeps {
   keepOffline?: (() => void) | null;
   /** the eclipse calculator (ui/eclipses.ts) */
   eclipses?(): void;
+  /** exceptional views (ui/views.ts) */
+  views?(): void;
   /** a way to play's launch screen (the title's), over the game — its back: this menu again */
   modes(id: ModeId): void;
   titleScreen(): void;
@@ -328,6 +330,7 @@ export class PauseMenu {
           time: () => this.leaveFor(d.time),
           weather: () => this.leaveFor(d.weather),
           offline: d.keepOffline ? () => this.leaveFor(() => d.keepOffline?.()) : undefined,
+          views: d.views ? () => this.leaveFor(() => d.views?.()) : undefined,
           sky: () => this.leaveFor(d.skyEvents),
           observe: d.observe ? () => this.leaveFor(() => d.observe?.()) : undefined,
           eclipses: d.eclipses ? () => this.leaveFor(() => d.eclipses?.()) : undefined,
@@ -335,6 +338,7 @@ export class PauseMenu {
           "mode-plane": () => this.leaveFor(() => d.modes("plane")),
           "mode-ship": () => this.leaveFor(() => d.modes("ship")),
           "mode-free": () => this.leaveFor(() => d.modes("free")),
+          "mode-airport": () => this.leaveFor(() => d.modes("airport")),
           settings: () => this.leaveFor(d.settings),
           lab: () => this.leaveFor(d.lab),
           controls: () => this.leaveFor(d.controls),

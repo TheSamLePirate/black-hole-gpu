@@ -41,6 +41,7 @@ import { liveryOf } from "../traffic/livery";
 import { airlineName, typeName } from "../traffic/airlines";
 import { AIRPORT_MODE_HELP, AIRPORT_MODE_LABEL } from "./camerapanel";
 import { el as h } from "./kit";
+import { onEscape } from "./keys";
 import { unitsFor } from "./unitsys";
 import { type AirportTag, countdown, type MovementStatus, movementStatus } from "./airportstatus";
 
@@ -133,6 +134,7 @@ export class AirportUi {
   readonly root: HTMLElement;
   private map: AirportMap;
   private key = "";
+  private unEscape: (() => void) | null = null;
   private at = -1;
   private interacting = false;
   private transition: HTMLElement;
@@ -276,11 +278,14 @@ export class AirportUi {
     this.root.hidden = !S;
     this.bars.hidden = !S || !this.layers.bars;
     if (!S) {
+      this.unEscape?.();
+      this.unEscape = null;
       this.transition.hidden = true;
       this.key = "";
       this.tags.clear();
       return;
     }
+    if (!this.unEscape) this.unEscape = onEscape(() => airportStop());
     this.map.root.hidden = !this.layers.plan;
     this.map.update(
       nowMs,

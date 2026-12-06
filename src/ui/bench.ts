@@ -19,6 +19,7 @@ import {
 } from "../bench/report";
 import { itemsFor } from "../bench/suites";
 import { store } from "../util/storage";
+import { onEscape } from "./keys";
 
 const T = {
   title: { fr: "Kerr Bench", en: "Kerr Bench" },
@@ -136,6 +137,7 @@ function kept<X>(key: string, ok: (x: unknown) => x is X, fallback: X): X {
 
 export class BenchScreen {
   private root = el("div", "kb");
+  private unEscape: (() => void) | null = null;
   private mode: BenchMode = kept("kerr.bench-mode", (x): x is BenchMode => BENCH_MODES.includes(x as BenchMode), "standard");
   private suites: SuiteId[] = kept(
     "kerr.bench-suites",
@@ -151,6 +153,7 @@ export class BenchScreen {
     this.root.setAttribute("aria-label", tr(T.title));
     document.body.append(this.root);
     document.body.classList.add("benching");
+    this.unEscape = onEscape(() => this.close());
     this.intro();
   }
 
@@ -401,6 +404,8 @@ export class BenchScreen {
   }
 
   private close() {
+    this.unEscape?.();
+    this.unEscape = null;
     this.root.remove();
     document.body.classList.remove("benching");
     this.o.onClose();

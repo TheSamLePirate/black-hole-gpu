@@ -120,6 +120,7 @@ export class PadsScreen {
   /** calibrating: each axis's extremes */
   private calib: { lo: number[]; hi: number[] } | null = null;
   private shownModels = "";
+  private backOverride: (() => void) | null = null;
 
   constructor(private d: PadsDeps) {}
 
@@ -127,8 +128,9 @@ export class PadsScreen {
     return !!this.root;
   }
 
-  open() {
+  open(onBack?: () => void) {
     if (this.root) return;
+    this.backOverride = onBack ?? null;
     this.list = h("div", { class: "ps-list", "data-testid": "pads-list" });
     this.editor = h("div", { class: "ps-editor", "data-testid": "pads-editor" });
     this.live = h("div", { class: "ps-live" });
@@ -163,7 +165,9 @@ export class PadsScreen {
     this.root.remove();
     this.root = null;
     this.d.pads.suspended = false;
-    if (back) this.d.back();
+    const onBack = this.backOverride;
+    this.backOverride = null;
+    if (back) (onBack ?? this.d.back)();
   }
 
   private devices(): DeviceSnapshot[] {

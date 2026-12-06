@@ -7,6 +7,7 @@ import { t } from "../i18n";
 import { nextSeen, seenAt, skyLight, spotOf, type Observable } from "../system/observing";
 import { observeCatalog, windowText, type ObserveItem } from "../ui/observe";
 import { fmtAngle, focalLength, type ReticleStyle } from "../ui/telescope";
+import { onEscape } from "../ui/keys";
 import { findMessier, fmtDecDms, fmtRaHms, MESSIER_BY_ID, parseRaDec, raDecToHome, type MessierObject } from "./messier";
 import { DEEP_SKY_SURVEYS, getSurvey, type SurveyGroup, type SurveyId } from "./surveys";
 import { OVERLAY_TINTS, type DeepSkyBlendMode, type DeepSkyRenderParams, type OverlayBlendMode, type OverlayTintId } from "./deep-sky-pass";
@@ -328,6 +329,7 @@ export class TelescopeEyepieceUI {
 
   // Local UI state
   private open = false;
+  private unEscape: (() => void) | null = null;
   private cleanView = false;
   private nightVision = false;
   private reticle: ReticleStyle = "cross";
@@ -712,6 +714,8 @@ export class TelescopeEyepieceUI {
     this.root.hidden = !on;
     document.body.classList.toggle("telescope-open", on);
     if (!on) {
+      this.unEscape?.();
+      this.unEscape = null;
       this.activeTab = null;
       this.drawer.hidden = true;
       this.cleanView = false;
@@ -721,6 +725,8 @@ export class TelescopeEyepieceUI {
       this.splitHandle.hidden = true;
       this.host.setDeepSkyParams({ splitX: -1 });
     } else {
+      this.unEscape?.();
+      this.unEscape = onEscape(() => this.host.exit());
       this.updateTelemetry(true);
       this.syncDock();
     }

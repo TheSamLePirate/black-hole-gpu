@@ -9,6 +9,7 @@ import "./livecapture.css";
 import { t, tf } from "../i18n";
 import { VIDEO_EXT, VideoWriter } from "../video";
 import { button, el, h } from "./kit";
+import { onEscape } from "./keys";
 
 export interface LiveHost {
   /** the scene at a time [ms UTC], settled (`first`: the first exposure — the place's ground loaded) */
@@ -68,6 +69,7 @@ export function timeLeft(done: number, total: number, elapsedS: number): number 
 
 export class LiveCapture {
   private root: HTMLElement | null = null;
+  private unEscape: (() => void) | null = null;
   private stop = false;
   running = false;
   /** the capture lived now: its exposures done of how many (TARS's situation) */
@@ -100,6 +102,17 @@ export class LiveCapture {
     this.root?.remove();
     this.root = root;
     document.body.append(root);
+    this.unEscape?.();
+    this.unEscape = onEscape(() => {
+      if (this.running) {
+        this.stop = true;
+      } else {
+        this.root?.remove();
+        this.root = null;
+        this.unEscape?.();
+        this.unEscape = null;
+      }
+    });
     const was = this.d.hold();
     const started = performance.now();
     let stack: ImageData | null = null;

@@ -14,9 +14,18 @@ export interface ViewsHost {
 }
 
 /** The views of exception, their cards. */
-export function openViews(host: ViewsHost) {
+export function openViews(host: ViewsHost, onBack?: () => void) {
   const grid = h("div", "vw-grid");
-  const m = modal({ title: t("Views of exception"), body: [grid], cls: "vw-frame", testid: "views" });
+  let picked = false;
+  const m = modal({
+    title: t("Views of exception"),
+    body: [grid],
+    cls: "vw-frame",
+    testid: "views",
+    onClose: () => {
+      if (!picked) onBack?.();
+    },
+  });
   for (const v of VIEWS) {
     const c = h("button", "vw-card");
     c.type = "button";
@@ -29,6 +38,7 @@ export function openViews(host: ViewsHost) {
       h("span", "vw-photo", `📷 ${v.photo.note}`),
     );
     c.onclick = () => {
+      picked = true;
       m.close();
       host.toast(host.fly(v.id));
     };

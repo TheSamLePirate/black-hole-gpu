@@ -29,10 +29,10 @@ export const CURRENT_UI_GRAPH: UiGraph = {
   version: "1.0.0-baseline",
   capturedAt: "2026-12-06",
   taxonomies: {
-    title: ["foot", "plane", "ship", "airport", "free"],
-    pause: ["foot", "plane", "ship", "free"],
-    topbar: ["ship", "foot", "free", "photo"],
-    implicit: ["intro", "title", "pause", "settings", "airport", "replay", "studio", "telescope", "bench", "mapview", "offline"],
+    title: ["foot", "plane", "ship", "airport", "free", "studio"],
+    pause: ["foot", "plane", "ship", "airport", "free", "studio"],
+    topbar: ["foot", "plane", "ship", "airport", "free", "studio"],
+    implicit: [],
   },
   bodyFlags: [
     "airport-mode",
@@ -469,7 +469,7 @@ export const CURRENT_UI_GRAPH: UiGraph = {
       zIndex: 60,
       expectedTier: "alert",
       windowing: FIXED_NONE,
-      escape: "none",
+      escape: "stack",
       modesAllowed: ["foot", "free"],
       userFacing: true,
       automation: { bh: "__bh.mx", tars: null },
@@ -978,7 +978,7 @@ export const CURRENT_UI_GRAPH: UiGraph = {
       zIndex: 41,
       expectedTier: "popover",
       windowing: FIXED_NONE,
-      escape: "none",
+      escape: "stack",
       modesAllowed: ["free"],
       userFacing: true,
       automation: { bh: "__bh.airport", tars: "airport" },
@@ -994,7 +994,7 @@ export const CURRENT_UI_GRAPH: UiGraph = {
       zIndex: 60,
       expectedTier: "alert",
       windowing: FIXED_NONE,
-      escape: "none",
+      escape: "stack",
       modesAllowed: "all",
       userFacing: true,
       automation: { bh: "__bh.telescope", tars: "telescope" },
@@ -1041,7 +1041,7 @@ export const CURRENT_UI_GRAPH: UiGraph = {
       zIndex: 50,
       expectedTier: "modal",
       windowing: FIXED_NONE,
-      escape: "none",
+      escape: "stack",
       modesAllowed: "all",
       userFacing: true,
       automation: { bh: "__bh.bench", tars: null },
@@ -1852,7 +1852,7 @@ export const CURRENT_UI_GRAPH: UiGraph = {
       trigger: "settings-pads",
       triggerKind: "button",
       reversible: true,
-      returnTo: "controls-screen",
+      returnTo: "player-settings",
     },
     // Topbar & in-game tools
     {
@@ -2087,8 +2087,16 @@ export const CURRENT_UI_GRAPH: UiGraph = {
       reversible: true,
       returnTo: "game",
     },
-    // Note: views-exception is intentionally NOT linked from title/pause/topbar to reflect its real orphan status in primary nav;
-    // it is reachable only via the F-35 wheel sub-menu & __bh.
+    // L3: views-exception is now reachable directly from Pause › World › Views of exception (as well as F-35 wheel & __bh).
+    {
+      id: "t-pause-views",
+      from: "pause",
+      to: "views-exception",
+      trigger: "pause-views",
+      triggerKind: "button",
+      reversible: true,
+      returnTo: "pause",
+    },
     {
       id: "t-wheel-views",
       from: "radial-wheel",

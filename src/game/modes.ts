@@ -7,6 +7,10 @@
 export type GameMode = "ship" | "foot" | "free" | "photo";
 export const GAME_MODES: GameMode[] = ["ship", "foot", "free", "photo"];
 
+/** Canonical 6-mode taxonomy shared across Title, Pause, Topbar, and UI Graph (Lot L3). */
+export type UnifiedModeId = "plane" | "space" | "foot" | "free" | "airport" | "studio";
+export const UNIFIED_MODES: readonly UnifiedModeId[] = ["plane", "space", "foot", "free", "airport", "studio"];
+
 /** What the mode is read from. */
 export interface ModeState {
   /** the ship in the scene (settings.ship), flown by the controller (piloting) */

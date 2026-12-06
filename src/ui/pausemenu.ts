@@ -82,6 +82,11 @@ export const DRAWERS: Record<DrawerId, { title: Text; hint: Text; items: { id: s
         title: { fr: "Garder cette zone hors ligne", en: "Keep this zone offline" },
         hint: { fr: "Ses tuiles téléchargées : la voler sans réseau", en: "Its tiles downloaded: fly it without a network" },
       },
+      {
+        id: "views",
+        title: { fr: "Vues d'exception", en: "Exceptional views" },
+        hint: { fr: "Les panoramas et lieux remarquables du monde", en: "Iconic views and landmarks around the world" },
+      },
     ],
   },
   sky: {
@@ -128,6 +133,11 @@ export const DRAWERS: Record<DrawerId, { title: Text; hint: Text; items: { id: s
         id: "mode-free",
         title: { fr: "Caméra libre", en: "Free camera" },
         hint: { fr: "La galerie : trous noirs, Gargantua…", en: "The gallery: black holes, Gargantua…" },
+      },
+      {
+        id: "mode-airport",
+        title: { fr: "Aéroport", en: "Airport" },
+        hint: { fr: "Le trafic réel filmé en direct sur les pistes", en: "Live real-world traffic filmed on the runways" },
       },
     ],
   },

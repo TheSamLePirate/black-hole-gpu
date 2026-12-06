@@ -4292,7 +4292,7 @@ async function main() {
   let controlsBack = () => (pauseMenu ??= makePauseMenu()).open();
   const controlsScreen: ControlsScreen = new ControlsScreen({
     help: () => actions["btn-help"]!(),
-    pads: () => padsScreen.open(),
+    pads: () => padsScreen.open(() => controlsScreen.open()),
     back: () => controlsBack(),
     toast: (t) => panel.toast(t),
   });
@@ -4327,7 +4327,7 @@ async function main() {
       };
       controlsScreen.open();
     },
-    pads: () => padsScreen.open(),
+    pads: () => padsScreen.open(() => playerSettings.reopen("controls")),
     connectController: HidPads.supported ? () => connectController() : undefined,
     // (in a room the common clock does not stop: nothing held)
     hold: (on) => {
@@ -4392,6 +4392,7 @@ async function main() {
         return pwa.zones && g && g.alt < 50_000 ? () => playerSettings.openAddZone(() => pauseMenu?.open()) : null;
       },
       eclipses: () => eclipses.open(),
+      views: () => openViews(viewsHost, () => pauseMenu?.open()),
       titleScreen: () => titleScreen?.open(),
       modes: (id) => titleScreen.openMode(id, () => pauseMenu?.open()),
       context: (): PauseContext => {
@@ -9233,7 +9234,7 @@ async function main() {
         route: () => routePanel.open(),
         challenges: () => challengePanel.open(),
         title: () => titleScreen?.open(),
-        pads: () => padsScreen.open(),
+        pads: () => padsScreen.open(() => playerSettings.reopen("controls")),
         missioneditor: () => missionEditor.open(),
         missions: () => uiRegistry.open("mission-select", undefined, "tars"),
         gis: () => gisPanel.show(),
