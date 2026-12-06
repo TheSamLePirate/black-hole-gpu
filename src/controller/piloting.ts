@@ -1169,7 +1169,8 @@ function flyShip(this: CameraController, dt: number, pad: ReturnType<GamepadInpu
   // (the A320's systems this frame — src/a320/fcs.ts —: its surfaces, slats, flaps, spoilers, engines, fuel)
   const a320 = fleet.active === "a320" ? this.a320Step(dtPilot, onWheels0 || !!this.ourLanded) : null;
   // (the jet's systems — controller/jet.ts —: never run on A320, whose FMGC owns flight guidance)
-  let jetCmd = fleet.active === "a320" ? null : this.jetStep(inp, dtPilot);
+  let jetCmd: { gamma: number | null; bank: number | null } =
+    fleet.active === "a320" ? { gamma: null, bank: null } : this.jetStep(inp, dtPilot);
   // (the A320's flight guidance — controller/a320ap.ts —: its autopilot's orders to its law)
   if (a320) {
     // (its taxi on the ground — controller/a320taxi.ts —: the route, the clearance, the guidance)

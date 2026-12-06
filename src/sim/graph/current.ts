@@ -104,7 +104,7 @@ export const CURRENT_SIM_GRAPH: SimGraph = {
       mustResetOnVesselSwitch: true,
       resetOnVesselSwitch: true,
       craftGuarded: true,
-      tarsReachable: false,
+      tarsReachable: true,
       bhReachable: true,
     },
     {
@@ -120,7 +120,7 @@ export const CURRENT_SIM_GRAPH: SimGraph = {
       mustResetOnVesselSwitch: false,
       resetOnVesselSwitch: true,
       craftGuarded: true,
-      tarsReachable: false,
+      tarsReachable: true,
       bhReachable: true,
     },
 
@@ -184,7 +184,7 @@ export const CURRENT_SIM_GRAPH: SimGraph = {
       mustResetOnVesselSwitch: true,
       resetOnVesselSwitch: true,
       craftGuarded: true,
-      tarsReachable: false,
+      tarsReachable: true,
       bhReachable: true,
     },
     {
@@ -200,7 +200,7 @@ export const CURRENT_SIM_GRAPH: SimGraph = {
       mustResetOnVesselSwitch: false,
       resetOnVesselSwitch: true,
       craftGuarded: true,
-      tarsReachable: false,
+      tarsReachable: true,
       bhReachable: true,
     },
 
@@ -368,19 +368,6 @@ export const CURRENT_SIM_GRAPH: SimGraph = {
     },
   ],
 
-  // Concrete grounded defects from the 4-domain audit (Lots S1..S4 resolved!)
-  defects: [
-    // ── S5: 100% TARS Parity ────────────────────────────────────────────────
-    {
-      id: "s5:tars-missing-a320-and-space-tools",
-      invariant: "SYS-12:TARS-100PCT-COVERAGE",
-      domain: "crosscutting",
-      severity: "warn",
-      file: "src/ai/game-tools.ts",
-      anchor: 'name: "autopilot"',
-      detail:
-        "TARS autopilot/hold only guard a320 (not f35), controls writes flightMode without V.flies guard, and TARS lacks A320 ground/config/failures/MCDU and Spacecraft rcsMode/ringSet/spaceRecover/spaceAssist/refuel/challenges/missions/school/fix.",
-      counterexample: "TARS autopilot('circularize') on F-35 -> bypasses jetOnly()",
-    },
-  ],
+  // ALL 47 baseline violations across SYS-1..SYS-12 resolved in Lots S1..S5!
+  defects: [],
 };

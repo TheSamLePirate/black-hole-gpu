@@ -4,18 +4,8 @@ import { groundSimGraph } from "../src/sim/graph/grounding";
 import { runSimModelCheck } from "../src/sim/graph/model-check";
 import { diffSimBaseline, verifySimGraph } from "../src/sim/graph/verify";
 
-// Ratchet: known simulation system violations captured on 2026-12-06 (Step S0).
-// - Adding a NEW violation fails tests immediately.
-// - Fixing a violation in S1..S5 requires removing its ID here, driving the count down to 0.
-const SIM_BASELINE_VIOLATION_IDS = [
-  // SYS-2..SYS-11 — ALL RESOLVED TO 0 BY LOTS S1..S4!
-  // SYS-12: TARS 100% coverage (Lot S5)
-  "sys12:tars-missing:ac-a320-easy-to",
-  "sys12:tars-missing:ac-a320-ground",
-  "sys12:tars-missing:sc-recover-rcs",
-  "sys12:tars-missing:sc-docking-ring",
-  "s5:tars-missing-a320-and-space-tools",
-] as const;
+// Ratchet: ALL 47 baseline violations across SYS-1..SYS-12 have been driven down to ZERO across Lots S1..S5!
+const SIM_BASELINE_VIOLATION_IDS = [] as const;
 
 describe("Unified Simulation Systems Graph (Step S0)", () => {
   test("100% grounded in real source files and code anchors", async () => {

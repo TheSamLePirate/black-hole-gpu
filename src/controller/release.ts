@@ -97,7 +97,7 @@ function releaseAircraft(this: CameraController): string[] {
     const F = this.a320Fmgc;
     if (F && (F.ap1 || F.ap2 || F.athr || F.lat === "NAV")) {
       if (F.ap1 || F.ap2 || F.athr) this.apSet({ ap: false, athr: false });
-      if (F.lat === "NAV") F.hdgPull(Math.round(F.hdg));
+      if (F.lat === "NAV" && this.a320FmgcIn) F.hdgPull(this.a320FmgcIn);
       let_.push(t("autopilot and autothrottle"));
     }
   } else {

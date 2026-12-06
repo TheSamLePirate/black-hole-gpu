@@ -17,6 +17,7 @@ import { parseCoords } from "../game/geocode";
 // Every result is short, and carries what the game said (its toasts) since the call.
 
 import { fleet } from "../fleet";
+import { isAircraft, VESSELS } from "../vessels";
 import { ISS_CAMERA_IDS, type IssCameraId } from "../system/iss-cameras";
 import { apEngage, apNav, apSelect } from "../controller/jet-ap-acts";
 import { type Airfield, fieldByCode } from "../world/runways";
@@ -1250,9 +1251,9 @@ export function gameTools(h: GameHost): Tool[] {
       required: ["mode"],
       run: act((a) => {
         const mode = a.mode as Auto;
-        // (the A320's autopilot is its FMGC: jet_autopilot, approach — not a spacecraft's, PLAN-A320-VOL-AAA G1)
-        if (fleet.active === "a320" && mode !== "none")
-          throw new Error("the A320 flies by its FMGC: use jet_autopilot (AP1, A/THR, the FCU's altitude/heading/speed, NAV) or approach");
+        // (aircraft use jet_autopilot / approach — not spacecraft orbital autopilots, Lot S5)
+        if (isAircraft(fleet.active) && mode !== "none")
+          throw new Error("aircraft use jet_autopilot (AP, A/THR, FCU, NAV) or approach — not spacecraft orbital autopilots");
         if (a.site !== undefined) {
           const s = resolveSite(String(a.site));
           if (!s) throw new Error(`no site named "${a.site}" — list_places lists them`);
@@ -1274,7 +1275,7 @@ export function gameTools(h: GameHost): Tool[] {
       required: ["direction"],
       run: act((a) => {
         const d = a.direction as Hold;
-        if (fleet.active === "a320" && d !== "none") throw new Error("the A320 holds no spacecraft attitude: use jet_autopilot (its FCU)");
+        if (isAircraft(fleet.active) && d !== "none") throw new Error("aircraft hold no spacecraft orbital attitude: use jet_autopilot");
         if (d === "none") {
           if (camera.pilot.hold !== "none") h.pilotHold(camera.pilot.hold);
         } else if (camera.pilot.hold !== d) h.pilotHold(d);
@@ -1296,6 +1297,12 @@ export function gameTools(h: GameHost): Tool[] {
         assist: { type: "boolean" },
         flightMode: { type: "string", enum: ["rocket", "plane", "sf"] },
         antigrav: { type: "boolean" },
+        rcsMode: { type: "string", enum: ["rotate", "translate"], description: "Spacecraft RCS stick mode" },
+        ringRpm: { type: "number", minimum: 0, maximum: 10, description: "Endurance centrifuge ring speed [rpm]" },
+        autobrake: { type: "number", minimum: 0, maximum: 3, description: "A320 autobrake (0: off, 1: LO, 2: MED, 3: MAX)" },
+        parkBrake: { type: "boolean", description: "A320 parking brake" },
+        reversers: { type: "boolean", description: "A320 thrust reversers" },
+        gravityGear: { type: "boolean", description: "A320 gravity gear extension" },
       },
       run: act((a) => {
         const p = camera.pilot;
@@ -1313,10 +1320,20 @@ export function gameTools(h: GameHost): Tool[] {
         if (a.precision !== undefined && p.precision !== a.precision) h.key("precision");
         if (a.assist !== undefined && p.assist !== a.assist) h.toggleAssist();
         if (a.flightMode !== undefined && settings.flightMode !== a.flightMode) {
+          if (isAircraft(fleet.active) || !VESSELS[fleet.active]?.flies) throw new Error(`flightMode not available on ${fleet.active}`);
           settings.flightMode = a.flightMode as Settings["flightMode"];
           h.changed(["flightMode"]);
         }
         if (a.antigrav !== undefined && settings.antigrav !== a.antigrav) h.key("antigrav");
+        if (a.rcsMode !== undefined && !isAircraft(fleet.active)) camera.rcsMode = a.rcsMode as "rotate" | "translate";
+        if (a.ringRpm !== undefined && VESSELS[fleet.active]?.ring) camera.ringRpm = Math.max(0, Math.min(10, a.ringRpm as number));
+        if (fleet.active === "a320") {
+          if (a.autobrake !== undefined && camera.a320)
+            camera.a320.autobrake = Math.max(0, Math.min(3, Math.round(a.autobrake as number))) as 0 | 1 | 2 | 3;
+          if (a.parkBrake !== undefined) camera.a320Park = Boolean(a.parkBrake);
+          if (a.reversers !== undefined && Boolean(camera.a320Reverse) !== Boolean(a.reversers)) camera.a320ReverseToggle();
+          if (a.gravityGear === true) camera.a320Gravity = true;
+        }
         return {
           throttle: round(p.throttle, 2),
           gearDown: camera.gearDown,
@@ -1328,6 +1345,8 @@ export function gameTools(h: GameHost): Tool[] {
           assist: p.assist,
           flightMode: settings.flightMode,
           antigrav: settings.antigrav,
+          rcsMode: camera.rcsMode,
+          ringRpm: camera.ringRpm ?? null,
         };
       }),
     },
@@ -1336,7 +1355,23 @@ export function gameTools(h: GameHost): Tool[] {
       description:
         "go_around: on a runway approach — the entry autopilot's, or an ILS approach (F-35: climb ahead and round again; A320: the levers to TOGA) — the missed approach flown; undock; release: stops the mission, the hold, the autopilot; acknowledge: the master caution silenced; extinguish: the F-35's burning engine's extinguisher (the engine shut down; the A320's fires its ECAM's agents); eject: the F-35's ejection seat — only with confirm true (PLAN-GUERRE-AAA W5).",
       params: {
-        action: { type: "string", enum: ["go_around", "undock", "release", "acknowledge", "extinguish", "eject"] },
+        action: {
+          type: "string",
+          enum: [
+            "go_around",
+            "undock",
+            "release",
+            "acknowledge",
+            "extinguish",
+            "eject",
+            "recover",
+            "easy_takeoff",
+            "pushback",
+            "refuel",
+            "keep",
+            "fix_systems",
+          ],
+        },
         confirm: { type: "boolean" },
       },
       required: ["action"],
@@ -1359,6 +1394,22 @@ export function gameTools(h: GameHost): Tool[] {
             // (the handle: never pulled by a word alone)
             if (a.confirm !== true) return "not ejected: eject needs confirm true";
             return camera.eject() ?? "ejected";
+          case "recover":
+            return camera.recoverStart();
+          case "easy_takeoff":
+            return fleet.active === "a320" ? camera.a320EasyTakeoff() : "easy_takeoff is for the A320";
+          case "pushback":
+            return fleet.active === "a320" ? camera.a320PushCmd("straight") : "pushback is for the A320";
+          case "refuel":
+            return camera.refuelFromDocked() ?? "not docked to a fuel source";
+          case "keep":
+            return camera.keepKey();
+          case "fix_systems": {
+            const S = camera.systemsOf(fleet.active);
+            const kinds = S ? S.failures.filter((f) => !f.fixed).map((f) => f.kind) : [];
+            if (!kinds.length) return "no failed systems to repair";
+            return kinds.map((k) => camera.systemsFixChecked(k)).join("; ");
+          }
           default:
             h.key("ack");
             return "acknowledged";

@@ -4345,7 +4345,7 @@ async function main() {
     // (in a room the common clock does not stop: nothing held)
     hold: (on) => {
       if (netPanel.net?.room) return;
-      session.paused = on;
+      session.holdPause("settings", on);
       touch();
     },
     toast: (s) => panel.toast(s),
@@ -4368,7 +4368,8 @@ async function main() {
     new PauseMenu({
       tools,
       hold: (on) => {
-        session.paused = on;
+        if (netPanel.net?.room) return;
+        session.holdPause("pause", on);
         touch();
       },
       engaged: () => mission.active || camera.pilot.hold !== "none" || camera.pilot.auto !== "none" || !!camera.cinematic,
@@ -7131,7 +7132,8 @@ async function main() {
     camera,
     toast: (s) => panel.toast(s),
     hold: (on) => {
-      session.paused = on;
+      if (netPanel.net?.room) return;
+      session.holdPause("instructor", on);
       touch();
     },
     demo: (id) => lessonPlace(id, true),
@@ -8617,7 +8619,7 @@ async function main() {
     // held, it was left 290 km behind the station flown on)
     if (C.s.issView === "off") issViewPrev = { hold: C.s.target === "iss" ? null : viewHold(), target: C.s.target };
     if (C.s.target !== "iss" && !C.selectTarget("iss", { focus: true })) return t("The ISS is not in this universe");
-    if (camera.spectating && camera.spectatorFollow) camera.releaseFollow();
+    if (camera.spectating && camera.spectatorFollow) camera.spectatorFollow = false;
     C.s.issView = settings.issView = id;
     renderer.issViewNow = id;
     // (its native framing: the head straight, the lens its field — subjectcam sets it, gives the one before back)
@@ -11026,7 +11028,7 @@ async function main() {
     const wallDt = Math.max(0, (now - last) / 1000);
     const dt = Math.min(0.1, wallDt);
     // (the flight's clock: the frame's time while it runs — frozen, only the steps move it)
-    if (!session.frozen && !session.paused && !session.gpuHeld && !replay.active) advanceFrameClock(dt * 1000);
+    if (!session.frozen && !session.paused && !session.gpuHeld && !replay.active && !renderer.offlineActive) advanceFrameClock(dt * 1000);
     if (!session.paused && firstFrame) playedMs += dt * 1000;
     // (the flight's time against the wall's while it runs — under 10 images/s the step's bound slows it: said, below)
     if (session.runs) {
@@ -12085,17 +12087,21 @@ async function main() {
     // the missions (ui/missions.ts): from the title screen; back, the title again
     const missionSelect = new MissionSelect({
       launch: (scene) => {
+        session.holdPause("mission-select", false);
         session.paused = false;
         panel.applyScene(scene);
       },
-      back: () => titleScreen.open(),
+      back: () => {
+        session.holdPause("mission-select", false);
+        titleScreen.open();
+      },
     });
     regDomSurface("mission-select", '[data-testid="missions"]', () => missionSelect.open());
     /** the title open this long after the intro: the Earth flight's kernels compiled ahead (renderer.prewarmEarthFlight) */
     const PREWARM_DELAY_MS = 8000;
     let prewarmAsk = 0;
     titleHold = (on) => {
-      session.paused = on;
+      if (!netPanel.net?.room) session.holdPause("title", on);
       // (the background compiles — the general kernel, a key's LUT — wait while the title holds the game: the launch that
       // follows compiles its own scene, which they would slow — docs/PLAN-LEAN-TRACER-KERNELS.md P1)
       renderer.backgroundHold = on;
@@ -12229,7 +12235,7 @@ async function main() {
         ),
       spaceSchool: () => flightSchool(instrHost, { spaceFirst: true }),
       missions: () => {
-        session.paused = true; // (the scene behind held while one chooses)
+        if (!netPanel.net?.room) session.holdPause("mission-select", true); // (the scene behind held while one chooses)
         missionSelect.open();
       },
       scene: (name) => panel.applyScene(name),
