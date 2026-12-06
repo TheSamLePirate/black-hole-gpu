@@ -88,7 +88,7 @@ body.studio.studio-nohud > canvas.fl-hud {
   bottom: 18px;
   transform: translateX(-50%);
   width: min(560px, calc(100vw - 32px));
-  z-index: 100;
+  z-index: var(--z-alert, 60);
   padding: 10px 14px;
   border-radius: 10px;
   background: rgba(10, 12, 16, 0.72);
@@ -1288,7 +1288,7 @@ body.mobile .fl-dock { top: calc(var(--tb-bottom, 52px) + 40px); transform: tran
 
 /* the automatic mission's captions: a film's lower third */
 .mission-caption {
-  position: fixed; left: 50%; bottom: 23vh; transform: translate(-50%, 8px); z-index: 4; pointer-events: none;
+  position: fixed; left: 50%; bottom: max(23vh, var(--tars-clear, 0px)); transform: translate(-50%, 8px); z-index: 4; pointer-events: none;
   display: flex; flex-direction: column; align-items: center; gap: 3px; text-align: center;
   opacity: 0; transition: opacity 0.8s ease, transform 0.8s ease; text-shadow: 0 2px 14px rgba(0, 0, 0, 0.9);
 }
@@ -2614,7 +2614,7 @@ body.mobile.portrait .tf-right { right: calc(14px + env(safe-area-inset-right));
 .fps-meter[hidden] { display: none; }
 /* the shaders compiling in the background: a thinking orb and their count, under the frame rate */
 .compile-meter {
-  position: fixed; top: 15px; left: 50%; transform: translateX(-50%); z-index: var(--z-toast); pointer-events: none;
+  position: fixed; top: calc(var(--tb-bottom, 52px) + 6px); left: 50%; transform: translateX(-50%); z-index: var(--z-toast); pointer-events: none;
   display: flex; align-items: center; gap: 6px; padding: 1px 8px 1px 4px; border-radius: 4px;
   background: rgba(4, 8, 14, 0.78); border: 1px solid rgba(124, 214, 255, 0.25);
   font: 600 10px/14px var(--mono); color: #bfe9ff; letter-spacing: 0.02em; white-space: nowrap;
@@ -2622,7 +2622,7 @@ body.mobile.portrait .tf-right { right: calc(14px + env(safe-area-inset-right));
 .compile-meter[hidden] { display: none; }
 /* the world's data loading (Settings › Render › Show the data's loading): its sources still coming, under the compiles */
 .data-meter {
-  position: fixed; top: 15px; left: 50%; transform: translateX(-50%); z-index: var(--z-toast); pointer-events: none;
+  position: fixed; top: calc(var(--tb-bottom, 52px) + 26px); left: 50%; transform: translateX(-50%); z-index: var(--z-toast); pointer-events: none;
   display: flex; align-items: center; gap: 0; padding: 1px 8px; border-radius: 4px;
   background: rgba(4, 8, 14, 0.78); border: 1px solid rgba(160, 210, 255, 0.18);
   font: 600 10px/14px var(--mono); color: #cfe3f2; letter-spacing: 0.02em; white-space: nowrap;
@@ -2664,7 +2664,7 @@ body.mobile.portrait .tf-right { right: calc(14px + env(safe-area-inset-right));
 
 /* On-foot exploration shares the game, with a compact context-specific HUD. */
 .on-foot .fl-root, .on-foot .kh { display: none !important; }
-.character-hud { position: fixed; z-index: 24; bottom: max(24px, env(safe-area-inset-bottom)); left: 24px; min-width: 280px; max-width: calc(100vw - 32px); padding: 14px 20px; border: 1px solid #b7ccdf38; border-radius: 14px; background: #080e18b5; backdrop-filter: blur(16px); color: #e8f0f7; text-align: center; box-shadow: 0 8px 32px #0005; font: 12px Inter, sans-serif; }
+.character-hud { position: fixed; z-index: 24; bottom: max(96px, env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); min-width: 280px; max-width: calc(100vw - 32px); padding: 14px 20px; border: 1px solid #b7ccdf38; border-radius: 14px; background: #080e18b5; backdrop-filter: blur(16px); color: #e8f0f7; text-align: center; box-shadow: 0 8px 32px #0005; font: 12px Inter, sans-serif; }
 .character-hud[hidden], .hide-ui .character-hud { display: none; }
 .character-status { font-size: 11px; font-weight: 600; letter-spacing: .14em; margin-bottom: 8px; }
 .character-controls { color: #b9c9d7; line-height: 1.7; margin-bottom: 8px; }
@@ -2673,7 +2673,7 @@ body.mobile.portrait .tf-right { right: calc(14px + env(safe-area-inset-right));
 .character-touch { display: none; gap: 6px; margin-top: 8px; touch-action: none; }
 @media (pointer: coarse) { .on-foot .character-touch { display: flex; justify-content: center; } .character-controls { display: none; } .character-hud { left: 12px; bottom: max(12px, env(safe-area-inset-bottom)); } }
 
-.on-foot .character-hud { bottom: auto; top: max(calc(var(--tb-bottom, 52px) + 76px), env(safe-area-inset-top)); }
+.on-foot .character-hud { left: 24px; transform: none; bottom: auto; top: max(calc(var(--tb-bottom, 52px) + 76px), env(safe-area-inset-top)); }
 
 /* ---- the on-foot HUD (ui/foothud.ts, PLAN-MODES-AAA M5): the compass under the top bar, the place bottom left,
    the minimap bottom right */

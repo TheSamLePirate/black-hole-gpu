@@ -13,6 +13,7 @@
 .msn-lost { color: #ff7a6a; }
 .msn-row { display: flex; gap: 8px; justify-content: flex-end; margin-top: 6px; }
 .msn-hud { position: fixed; right: 12px; top: 168px; z-index: 30; max-width: min(340px, calc(100vw - 24px)); padding: 8px 10px; border: 1px solid var(--k-line, rgba(255,255,255,0.15)); border-radius: 8px; background: rgba(8, 12, 16, 0.62); backdrop-filter: blur(4px); pointer-events: none; font: 12.5px/1.4 var(--font, system-ui); color: #e8eef2; }
+body:has(.gis:not([hidden])) .msn-hud { right: 420px; }
 .msn-hud-t { letter-spacing: 0.06em; text-transform: uppercase; font-size: 11.5px; color: #ffc861; }
 .msn-hud-c { float: right; margin-left: 10px; font-family: var(--mono, monospace); color: #b8c4cc; }
 .msn-hud-o { margin-top: 3px; }

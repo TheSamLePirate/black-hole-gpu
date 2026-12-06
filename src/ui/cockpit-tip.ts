@@ -11,7 +11,7 @@ export class CockpitTip {
     this.el.setAttribute("role", "tooltip");
     Object.assign(this.el.style, {
       position: "fixed",
-      zIndex: "40",
+      zIndex: "var(--z-tip, 72)",
       pointerEvents: "none",
       display: "none",
       padding: "6px 9px",

@@ -79,7 +79,7 @@ select.netp-in { flex: 0 0 auto; cursor: pointer; }
 
 .net-badge {
   /* (beside the target's card, clear of the heading tape at the top's middle) */
-  position: fixed; top: 62px; left: 306px; z-index: var(--z-chrome, 20);
+  position: fixed; top: 62px; left: 306px; z-index: var(--z-chrome);
   display: inline-flex; align-items: center; gap: 8px;
   padding: 4px 12px 4px 9px; border: 1px solid var(--k-edge-hi, rgba(120, 205, 255, 0.55)); border-radius: 999px;
   background: rgba(5, 9, 16, 0.82); color: #9fe3ff; font: 600 12px/1.2 var(--mono); letter-spacing: 0.06em; cursor: pointer;

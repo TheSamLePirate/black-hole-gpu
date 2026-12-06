@@ -1021,7 +1021,7 @@ export const CURRENT_UI_GRAPH: UiGraph = {
       domAnchor: "studio-bar",
       kind: "bar",
       screenZone: "bottom-center",
-      zIndex: 100,
+      zIndex: 60,
       expectedTier: "alert",
       windowing: FIXED_NONE,
       escape: "none",
@@ -1029,6 +1029,7 @@ export const CURRENT_UI_GRAPH: UiGraph = {
       userFacing: false,
       passiveChrome: true,
       automation: { bh: "__bh.studio", tars: null },
+      note: "L2: aligned to var(--z-alert, 60).",
     },
     {
       id: "bench-screen",
@@ -1037,13 +1038,14 @@ export const CURRENT_UI_GRAPH: UiGraph = {
       domAnchor: "kb-panel",
       kind: "fullscreen",
       screenZone: "fullscreen",
-      zIndex: 80,
-      expectedTier: "toast",
+      zIndex: 50,
+      expectedTier: "modal",
       windowing: FIXED_NONE,
       escape: "none",
       modesAllowed: "all",
       userFacing: true,
       automation: { bh: "__bh.bench", tars: null },
+      note: "L2: aligned to var(--z-modal, 50).",
     },
     {
       id: "foot-hud",
@@ -1182,7 +1184,7 @@ export const CURRENT_UI_GRAPH: UiGraph = {
       domAnchor: "me-back",
       kind: "overlay",
       screenZone: "top-center",
-      zIndex: 9000,
+      zIndex: 60,
       expectedTier: "alert",
       windowing: FIXED_NONE,
       escape: "none",
@@ -1190,7 +1192,7 @@ export const CURRENT_UI_GRAPH: UiGraph = {
       userFacing: false,
       passiveChrome: true,
       automation: { bh: null, tars: null },
-      note: "Hardcoded z-index 9000 outside token scale.",
+      note: "L2: lowered from hardcoded 9000 to var(--z-alert, 60).",
     },
     {
       id: "mission-brief",
@@ -1281,7 +1283,7 @@ export const CURRENT_UI_GRAPH: UiGraph = {
       domAnchor: "ck-tip",
       kind: "overlay",
       screenZone: "center",
-      zIndex: 40,
+      zIndex: 72,
       expectedTier: "tip",
       windowing: FIXED_NONE,
       escape: "n/a",
@@ -1289,7 +1291,7 @@ export const CURRENT_UI_GRAPH: UiGraph = {
       userFacing: false,
       passiveChrome: true,
       automation: { bh: null, tars: null },
-      note: "Inline z-index 40 instead of --z-tip (72).",
+      note: "L2: aligned to var(--z-tip, 72).",
     },
     {
       id: "entry-veil",
@@ -2169,45 +2171,10 @@ export const CURRENT_UI_GRAPH: UiGraph = {
     },
   ],
 
-  screenCollisions: [
-    {
-      id: "col-top-center-compile-topbar",
-      zone: "top-center",
-      mode: "all",
-      surfaces: ["compile-meter", "topbar"],
-      detail: ".compile-meter (top: 15px, z: 70) renders directly on top of #topbar (top: 8..52px, z: 30).",
-    },
-    {
-      id: "col-top-left-hud-open",
-      zone: "top-left",
-      mode: "ship",
-      surfaces: ["hud-details", "flight-hud", "instructor-panel"],
-      detail:
-        "#hud.open (top: 14px, 356px x 44vh) covers .fl-target (56px), drawAvionics, and .ins-panel (200px); none are in hud/layout.ts PANELS.",
-    },
-    {
-      id: "col-top-right-tel-msn-gis",
-      zone: "top-right",
-      mode: "ship",
-      surfaces: ["flight-hud", "mission-hud", "gis-panel"],
-      detail:
-        ".fl-tel (top: 56px), .msn-hud (top: 168px, z: 30) and .gis (w: 400px, z: 40) overlap on the right edge without coordination.",
-    },
-    {
-      id: "col-bottom-left-landed",
-      zone: "bottom-left",
-      mode: "ship",
-      surfaces: ["character-hud", "flight-hud"],
-      detail: "When landed, .character-hud (bottom: 24px, left: 24px, z: 24) covers .fl-orbit (14px, z: 3) and drawRadar (z: 2).",
-    },
-    {
-      id: "col-bottom-center-tars-caption",
-      zone: "bottom-center",
-      mode: "all",
-      surfaces: ["tars-panel", "flight-hud"],
-      detail: ".mission-caption (bottom: 23vh, z: 4) and .tars-panel (bottom: 23vh, z: 6) share the exact same vertical coordinate.",
-    },
-  ],
+  // L2: all 5 documented screen zone collisions resolved (.compile-meter/.data-meter below --tb-bottom,
+  // #hud.open/.ins-panel/.msn-hud/.character-hud/.tars-panel in hud/layout.ts PANELS, .character-hud
+  // centered when landed, .mission-caption lifted by --tars-clear, .msn-hud offset when .gis is open).
+  screenCollisions: [],
 
   mapEngines: [
     {

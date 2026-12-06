@@ -4,7 +4,7 @@
 .kb {
   position: fixed;
   inset: 0;
-  z-index: 80;
+  z-index: var(--z-modal, 50);
   pointer-events: none;
   font-family: var(--hud-font);
   color: var(--hud-text);

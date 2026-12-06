@@ -14,7 +14,22 @@ export interface Box {
 }
 
 /** The panels that hold their place on the screen while flying (the passing menus and toasts left out). */
-const PANELS = ["#topbar", ".fl-target", ".fl-tel", ".fl-orbit", ".fl-right", ".fl-bezel", ".fl-hubcard", ".fl-airdata", ".kh.show"];
+const PANELS = [
+  "#topbar",
+  "#hud.open",
+  ".fl-target",
+  ".fl-tel",
+  ".fl-orbit",
+  ".fl-right",
+  ".fl-bezel",
+  ".fl-hubcard",
+  ".fl-airdata",
+  ".kh.show",
+  ".ins-panel",
+  ".msn-hud",
+  ".character-hud",
+  ".tars-panel",
+];
 
 let cache: Box[] = [];
 let at = -1e9;

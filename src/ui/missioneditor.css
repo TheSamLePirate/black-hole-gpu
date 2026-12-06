@@ -52,4 +52,4 @@
 .me-tl-k.me-tl-appear { color: #ff4a3a; }
 .me-tl-k.me-tl-say { color: #5fc8ff; }
 .me-tl-k.me-tl-trigger { color: #ffb35c; }
-.me-back { position: fixed; left: 50%; top: 112px; transform: translateX(-50%); z-index: 9000; padding: 8px 18px; }
+.me-back { position: fixed; left: 50%; top: 112px; transform: translateX(-50%); z-index: var(--z-alert, 60); padding: 8px 18px; }

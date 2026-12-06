@@ -16,11 +16,7 @@ const BASELINE_VIOLATION_IDS = [
   "inv3:topbar-missing-mode:plane",
   "inv3:topbar-missing-mode:airport",
   "inv3:implicit-body-modes",
-  // INV-4: Z-index monotonicity (L1 resolved obc-console, tars-panel, gametools, music-panel, render-dialog)
-  "inv4:z-out-of-tier:studio-bar",
-  "inv4:z-out-of-tier:bench-screen",
-  "inv4:z-out-of-tier:mission-editor-back",
-  "inv4:z-out-of-tier:cockpit-tip",
+  // INV-4: Z-index monotonicity — RESOLVED TO 0 BY LOTS L1 + L2!
   // INV-5: Windowing uniformity — RESOLVED TO 0 BY LOT L1 (unified WindowManager + store)!
   // INV-6: Escape stack safety (L0 resolved controls-screen, tars-panel, transport-menu, atlas, mission-editor, net-panel)
   "inv6:escape-missing:live-capture",
@@ -41,12 +37,7 @@ const BASELINE_VIOLATION_IDS = [
   "inv8:topbar-overexposed:tb-info",
   "inv8:topbar-overexposed:tb-tools",
   "inv8:topbar-overexposed:tb-obc",
-  // INV-9: Screen zone collisions
-  "inv9:collision:col-top-center-compile-topbar",
-  "inv9:collision:col-top-left-hud-open",
-  "inv9:collision:col-top-right-tel-msn-gis",
-  "inv9:collision:col-bottom-left-landed",
-  "inv9:collision:col-bottom-center-tars-caption",
+  // INV-9: Screen zone collisions — RESOLVED TO 0 BY LOT L2!
   // INV-10: Automation coverage — RESOLVED TO 0 BY LOT L0 (__bh.ui + TARS)!
 ] as const;
 
