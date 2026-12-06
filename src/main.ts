@@ -9923,20 +9923,67 @@ async function main() {
     });
   regDomSurface("title", '[data-testid="title"]', () => titleScreen?.open());
   regDomSurface("pause", '[data-testid="pause"]', () => (pauseMenu ??= makePauseMenu()).open());
-  regDomSurface("player-settings", '[data-testid="settings"]', (tab) => playerSettings.open(undefined, { tab: tab as PlayerTab | undefined }));
+  regDomSurface("player-settings", '[data-testid="settings"]', (tab) =>
+    playerSettings.open(undefined, { tab: tab as PlayerTab | undefined }),
+  );
   regDomSurface("controls-screen", '[data-testid="controls"]', () => controlsScreen.open());
   regDomSurface("pads-screen", '[data-testid="pads"]', () => padsScreen.open());
-  regDomSurface("lab-panel", "#panel:not(.collapsed)", () => panel.toggle(true), () => panel.toggle(false));
-  regDomSurface("gis-panel", '[data-testid="gis-panel"]:not([hidden])', () => gisPanel.show(), () => gisPanel.hide());
-  regDomSurface("obc-console", '[data-testid="obc-console"]:not([hidden])', () => obcConsole.open(), () => obcConsole.close());
-  regDomSurface("tars-panel", '[data-testid="tars-panel"]:not([hidden])', () => tarsPanel.show(), () => tarsPanel.close());
-  regDomSurface("gametools", ".gt-root:not([hidden])", () => toolsWin.toggle(true), () => toolsWin.toggle(false));
+  regDomSurface(
+    "lab-panel",
+    "#panel:not(.collapsed)",
+    () => panel.toggle(true),
+    () => panel.toggle(false),
+  );
+  regDomSurface(
+    "gis-panel",
+    '[data-testid="gis-panel"]:not([hidden])',
+    () => gisPanel.show(),
+    () => gisPanel.hide(),
+  );
+  regDomSurface(
+    "obc-console",
+    '[data-testid="obc-console"]:not([hidden])',
+    () => obcConsole.open(),
+    () => obcConsole.close(),
+  );
+  regDomSurface(
+    "tars-panel",
+    '[data-testid="tars-panel"]:not([hidden])',
+    () => tarsPanel.show(),
+    () => tarsPanel.close(),
+  );
+  regDomSurface(
+    "gametools",
+    ".gt-root:not([hidden])",
+    () => toolsWin.toggle(true),
+    () => toolsWin.toggle(false),
+  );
   regDomSurface("camera-panel", "#cam-pop:not([hidden])", () => actions["btn-camera"]!());
   regDomSurface("sky-panel", "#sky-pop:not([hidden])", () => actions["btn-sky"]!());
-  regDomSurface("music-panel", "#music-pop:not([hidden])", () => musicPanel.toggle(true), () => musicPanel.toggle(false));
-  regDomSurface("render-dialog", "#render:not([hidden])", () => renderDialog.toggle(true), () => renderDialog.toggle(false));
-  regDomSurface("atlas", '[data-testid="atlas"]', () => atlas.open(), () => atlas.hide());
-  regDomSurface("scenes", ".sg-backdrop:not([hidden])", () => scenes.open(), () => scenes.close());
+  regDomSurface(
+    "music-panel",
+    "#music-pop:not([hidden])",
+    () => musicPanel.toggle(true),
+    () => musicPanel.toggle(false),
+  );
+  regDomSurface(
+    "render-dialog",
+    "#render:not([hidden])",
+    () => renderDialog.toggle(true),
+    () => renderDialog.toggle(false),
+  );
+  regDomSurface(
+    "atlas",
+    '[data-testid="atlas"]',
+    () => atlas.open(),
+    () => atlas.hide(),
+  );
+  regDomSurface(
+    "scenes",
+    ".sg-backdrop:not([hidden])",
+    () => scenes.open(),
+    () => scenes.close(),
+  );
   regDomSurface("time-panel", '[data-testid="time-panel"]', () => timePanel.open());
   regDomSurface("weather-panel", '[data-testid="weather-panel"]', () => weatherPanel.open());
   regDomSurface("sky-events", '[data-testid="sky-events"]', () => void skyEvents.open());
@@ -9946,7 +9993,12 @@ async function main() {
   regDomSurface("place-panel", '[data-testid="place-panel"]', () => placePanel.open());
   regDomSurface("flight-hub", '[data-testid="flight-hub"]', () => flightHub.open());
   regDomSurface("route-panel", '[data-testid="route-panel"]', () => routePanel.open());
-  regDomSurface("fleet-panel", '[data-testid="fleet-panel"]', () => fleetPanel.open(), () => fleetPanel.shut());
+  regDomSurface(
+    "fleet-panel",
+    '[data-testid="fleet-panel"]',
+    () => fleetPanel.open(),
+    () => fleetPanel.shut(),
+  );
   regDomSurface("challenge-panel", '[data-testid="challenge-panel"]', () => challengePanel.open());
   regDomSurface("mission-editor", '[data-testid="mission-editor"]', () => missionEditor.open());
   regDomSurface("space-missions", '[data-testid="space-missions"]', () => spaceMissionPanel(spaceMissionHost));
@@ -9960,8 +10012,18 @@ async function main() {
   regDomSurface("views-exception", ".vw-grid", () => openViews(viewsHost));
   regDomSurface("net-panel", '[data-testid="net-panel"]', () => netPanel.open());
   regDomSurface("help-shortcuts", ".k-modal", () => actions["btn-help"]!());
-  regDomSurface("hud-details", "#hud.open", () => actions["btn-info"]!(), () => document.getElementById("btn-info")?.click());
-  regDomSurface("radial-wheel", '[data-testid="wheel"]', () => wheel.open(wheelItems(), { fr: "Actions", en: "Actions" }), () => wheel.close());
+  regDomSurface(
+    "hud-details",
+    "#hud.open",
+    () => actions["btn-info"]!(),
+    () => document.getElementById("btn-info")?.click(),
+  );
+  regDomSurface(
+    "radial-wheel",
+    '[data-testid="wheel"]',
+    () => wheel.open(wheelItems(), { fr: "Actions", en: "Actions" }),
+    () => wheel.close(),
+  );
   regDomSurface("photo-mode", ".ph-bar", () => void setGameMode("photo"));
   regDomSurface(
     "telescope-ui",
@@ -9973,7 +10035,12 @@ async function main() {
       if (camera.viewSettings().telescope) toggleTelescope();
     },
   );
-  regDomSurface("replay-bar", ".rp-bar", () => replayOpen(false), () => replay.close());
+  regDomSurface(
+    "replay-bar",
+    ".rp-bar",
+    () => replayOpen(false),
+    () => replay.close(),
+  );
   uiRegistry.register({ id: "topbar.gisFlight", label: "Toggle GIS data in flight", run: () => setGisFlight(!settings.gisFlight) });
   uiRegistry.register({ id: "topbar.tripod", label: "Toggle tripod", run: () => keyActions.standOn(new KeyboardEvent("keydown")) });
   uiRegistry.register({ id: "topbar.sound", label: "Toggle sound mute", run: () => document.getElementById("btn-sound")?.click() });

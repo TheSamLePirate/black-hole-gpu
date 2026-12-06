@@ -328,6 +328,19 @@ const ACTION_LABELS: Partial<Record<KeyAction, Text>> = {
   details: { fr: "Détails et mesures", en: "Details & readouts" },
   help: { fr: "Aide", en: "Help" },
   stopCinematic: { fr: "Arrêter la cinématique", en: "Stop the cinematic" },
+  observe: { fr: "Observatoire & télescope", en: "Observatory & telescope" },
+  voyage: { fr: "Voyage vers la cible", en: "Voyage to target" },
+  voyageCine: { fr: "Voyage cinématique", en: "Cinematic voyage" },
+  pushback: { fr: "Repoussage au sol", en: "Ground pushback" },
+  orders: { fr: "Ordres de patrouille", en: "Flight orders" },
+  pcdPortal: { fr: "Portail PCD (F-35)", en: "PCD Portal (F-35)" },
+  pcdPage: { fr: "Page PCD suivante", en: "Next PCD page" },
+  assist: { fr: "Assistance au pilotage", en: "Flight assist" },
+  hudKind: { fr: "Style de HUD", en: "HUD style" },
+  eject: { fr: "Éjection d'urgence", en: "Emergency ejection" },
+  atlas: { fr: "Atlas mondial", en: "World Atlas" },
+  skyEvents: { fr: "Événements du ciel & analemme", en: "Sky events & analemma" },
+  obcConsole: { fr: "Console Linux OBC", en: "Linux OBC Console" },
 };
 
 const HOLD_LABELS: Record<string, Text> = {
@@ -347,11 +360,21 @@ const AUTO_LABELS: Record<string, Text> = {
   takeoff: { fr: "Autopilote : décoller", en: "Autopilot: take off" },
   dock: { fr: "Autopilote : amarrer", en: "Autopilot: dock" },
   entry: { fr: "Autopilote : rentrée et atterrissage", en: "Autopilot: entry and landing" },
+  orbit: { fr: "Autopilote : mise en orbite", en: "Autopilot: attain orbit" },
+};
+
+const MODE_LABELS: Record<string, Text> = {
+  ship: { fr: "Mode : Vaisseau / Avion", en: "Mode: Ship / Aircraft" },
+  foot: { fr: "Mode : À pied", en: "Mode: On foot" },
+  free: { fr: "Mode : Caméra libre", en: "Mode: Free camera" },
+  photo: { fr: "Mode : Photo & Studio", en: "Mode: Photo & Studio" },
 };
 
 function actionLabel(b: KeyBind): Text {
   if (b.do === "hold") return HOLD_LABELS[b.arg ?? ""] ?? { fr: b.arg ?? "", en: b.arg ?? "" };
   if (b.do === "auto") return AUTO_LABELS[b.arg ?? ""] ?? { fr: b.arg ?? "", en: b.arg ?? "" };
+  if (b.do === "gameMode") return MODE_LABELS[b.arg ?? ""] ?? { fr: b.arg ?? "", en: b.arg ?? "" };
+  if (b.do === "pcdPage" && b.arg === "prev") return { fr: "Page PCD précédente", en: "Previous PCD page" };
   if (b.do === "warp")
     return b.arg === "1" ? { fr: "Accélérer le temps", en: "Time warp faster" } : { fr: "Ralentir le temps", en: "Time warp slower" };
   if (b.do === "vessel") return b.arg === "1" ? { fr: "Engin suivant", en: "Next craft" } : { fr: "Engin précédent", en: "Previous craft" };
