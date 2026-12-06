@@ -31,7 +31,7 @@ Un écran pour savoir où on en est (décision de Sam, 13 novembre 2026). Chaque
 les preuves restent dans les entrées datées du journal, dessous. Ce qui est fermé quitte le tableau « En cours » pour la ligne « Fermé récemment ».
 (15 nov., 19:50 : page remise à un écran par la session d'analyse, à la demande de Sam — lignes périmées corrigées, rien du journal changé.)
 
-**Observatoire** · [Plan révisé](docs/ANALYSE-CIEL-PROFOND-2026-12-06.md) pour le télescope, son suivi et la superposition des relevés avec transparence.
+**Observatoire** · [Plan révisé](docs/ANALYSE-CIEL-PROFOND-2026-12-06.md) du Télescope AAA : oculaire interactif, monture, couches, capture et recette par lot.
 
 **Les chiffres de référence (scène J0, Toulon-Hyères, vol)** — [fiche J0 de sortie de J2](docs/progress/j0/FICHE-kerr-mini-2026-11-13-sortie.md) :
 
@@ -90,6 +90,10 @@ l'état d'une mission ou d'un combat **non sauvé, dit** ; le réseau **« entre
 **Décidé par Sam (16 nov., 15:58 UTC)** : J8-4 allumée par défaut (quads sous 8 px), J8-5 avec une jonction choisie sur captures, J8-1b suspendu, l'e2e de J8-6 par la voie (b), J8-9 ajouté ([PLAN-J8](docs/PLAN-J8-BATIMENTS.md) §6 point 6). **But fixé par Sam (16 nov., ~16:19 UTC)** : [J8-A](docs/PLAN-J8-BATIMENTS.md), un vol Paris et Toulon-Hyères, de jour et de nuit, tous les bâtiments, lampadaires, voitures (J8-L) et rivières (J8-E) chargés avant le vol, en « high » partout, sans différence visible entre les qualités. **Décidé par Sam (16 nov., ~21:40 UTC)** : J8-8 ouvert (le proche en cellules), la jonction à 0, l'éclat de nuit lointain gardé ([PLAN-J8](docs/PLAN-J8-BATIMENTS.md) §6 point 11). **Décidé par Sam (17 nov., ~08:00 UTC)** : J8-8b ouvert, les arbres par cellule, après un vol de référence à froid sur le M1 Max (§6 point 12). **Mode speed pour finir J8, J8-VB compris** (Sam, 17 nov. ~09:20 UTC ; [CLAUDE.md](CLAUDE.md), modes de travail ; §6 point 13) : contrôles rapides par lot, un gros e2e J8-A à la fin sur kerr-mini et le M1 Max. **J8-RP, les routes et les ponts AAA** (Sam, 17 nov. ~10:20 UTC ; [PLAN-J8](docs/PLAN-J8-BATIMENTS.md) §3 bis) : ajouté à J8 en mode speed, RP1 (les routes et marquages visibles sous l'orthophoto) en tête. **Attend Sam** : les quatre premières questions de PLAN-J8 §6, réglées provisoirement (même contenu sur les deux machines, retour si > 3 ms sur le mini ; portée au pixel ; J7 en pause, les arbres proches deviennent J9 ; pas de préparation côté serveur pour l'instant) ; les trois questions de [PLAN-J7](docs/PLAN-J7-FLUIDITE.md) §4, réglées provisoirement (les 40 ms du mini en dernier, J7-6 ; les arbres proches en géométrie ensuite, désormais J9 ; l'aplanissement du détail sous les trouées jusqu'à la FAF ou 10 km) ; les seuils du mini attendent la reprise de la cible 40 ms.
 
 ## Journal
+
+### 2026-12-06 01:18 UTC — Plan de réalisation du Télescope AAA (§19–20)
+
+- Analyse de la monture et des entrées, des contrôles DOM et du réticule canvas, des lecteurs live/export et des contrats de capture. Plan recentré sur cinq lots et leurs recettes. Lecture statique sur `24add4986`, aucun changement du jeu ni mesure. Prochain lot proposé : oculaire et commandes.
 
 ### 2026-12-06 01:11 UTC — Observatoire réservé au télescope (§19–20)
 
