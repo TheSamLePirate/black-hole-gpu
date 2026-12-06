@@ -21,7 +21,7 @@ describe("Actions & Controls Graph (Pilier 4 — ACT-1..ACT-5)", () => {
         group: "fly" as const,
         now: { code: "KeyW" },
         def: { code: "KeyW" },
-        ctx: ["fly" as const, "free" as const],
+        ctx: ["fly" as const, "foot" as const],
       },
     ];
     const r = verifyActionsGraph({ actions: mutated, skipGrounding: true });

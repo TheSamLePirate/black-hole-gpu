@@ -511,6 +511,7 @@ const VIEWS: [string, string, string][] = [
   ["history", "☰", "History"],
   ["captures", "▣", "Captures"],
   ["flight", "✈", "Flight lab"],
+  ["proofs", "✓", "Proofs & Graphs"],
   ["page", "◈", "Live page · __bh"],
   ["api", "ƒ", "__bh API"],
   ["doc", "¶", "Docs"],
@@ -5362,6 +5363,214 @@ function promoCard(o: PromoOut) {
   );
 }
 
+// ------------------------------------------------------------------------------------------- proofs & graphs (docs/VERIFICATION-FORMELLE.md)
+
+interface ProofsSnap {
+  generatedAt: string;
+  ok: boolean;
+  totalMs: number;
+  proofs: { id: string; label: string; status: "pass" | "fail" | "pending"; ms: number; output: string }[];
+  settings: { totalKeys: number; counts: Record<string, number>; byKind: Record<string, number>; violations: number };
+  actions: { totalRemappables: number; totalBindings: number; byGroup: Record<string, number>; violations: number };
+  e2e: {
+    total: number;
+    counts: Record<string, number>;
+    entries: {
+      file: string;
+      name: string;
+      cls: string;
+      expects: number;
+      tests: number;
+      skipped: number;
+      reasons: string[];
+      action: string;
+    }[];
+  };
+}
+
+const PF = {
+  snap: null as ProofsSnap | null,
+  loading: false,
+  e2eClass: "all",
+  q: "",
+  expanded: null as string | null,
+};
+
+async function proofsLoad(refresh = false) {
+  if (PF.loading) return;
+  PF.loading = true;
+  schedule();
+  try {
+    PF.snap = await api<ProofsSnap>(refresh ? "/api/proofs?refresh=1" : "/api/proofs");
+    if (refresh) toast(`Proofs refreshed (${PF.snap.totalMs} ms · ${PF.snap.ok ? "ALL PASS" : "FAIL"})`, PF.snap.ok ? "ok" : "bad");
+  } catch (e) {
+    toast(String(e), "bad");
+  } finally {
+    PF.loading = false;
+    paint(false);
+  }
+}
+
+function proofsPage() {
+  if (!PF.snap && !PF.loading) void proofsLoad(false);
+  if (!PF.snap) {
+    return h("div", { class: "page" }, h("div", { class: "empty" }, h("span", { class: "spinner" }), " Running formal proofs & taxonomy…"));
+  }
+  const s = PF.snap;
+  const passCount = s.proofs.filter((p) => p.status === "pass").length;
+  const classes = ["all", "gate", "journey", "functional", "probe-perf", "tool-media", "candidate-archive"];
+  const q = PF.q.trim().toLowerCase();
+  const filteredE2e = s.e2e.entries.filter(
+    (e) =>
+      (PF.e2eClass === "all" || e.cls === PF.e2eClass) && (!q || `${e.name} ${e.file} ${e.reasons.join(" ")}`.toLowerCase().includes(q)),
+  );
+
+  return h(
+    "div",
+    { class: "page" },
+    h(
+      "div",
+      { class: "head" },
+      h(
+        "div",
+        {},
+        h("h1", {}, "Formal Proofs & Graphs"),
+        h(
+          "p",
+          { class: "sub" },
+          `${passCount}/${s.proofs.length} suites PASS · ${s.totalMs} ms · ${s.settings.totalKeys} settings · ${s.actions.totalRemappables} actions · ${s.e2e.total} E2E · ${s.generatedAt.slice(11, 19)} UTC`,
+        ),
+      ),
+      h(
+        "div",
+        { class: "acts" },
+        h(
+          "button",
+          {
+            class: "btn primary",
+            disabled: PF.loading,
+            onclick: () => void proofsLoad(true),
+          },
+          PF.loading ? "Running…" : "↻ Re-run all proofs",
+        ),
+      ),
+    ),
+    h(
+      "div",
+      { class: "cards" },
+      ...s.proofs.map((p) =>
+        h(
+          "div",
+          {
+            class: `card ${p.status === "pass" ? "ok" : p.status === "fail" ? "bad" : ""}`,
+            style: "cursor:pointer",
+            onclick: () => {
+              PF.expanded = PF.expanded === p.id ? null : p.id;
+              paint(false);
+            },
+          },
+          h("div", { class: "k" }, p.status === "pass" ? "✓ PASS" : p.status === "fail" ? "✗ FAIL" : "○ PENDING"),
+          h("div", { class: "v" }, `${p.ms} ms`),
+          h("div", { class: "d" }, p.label),
+          PF.expanded === p.id
+            ? h("pre", { style: "margin-top:8px;font-size:11px;white-space:pre-wrap;max-height:260px;overflow:auto" }, p.output)
+            : null,
+        ),
+      ),
+    ),
+    h(
+      "div",
+      { class: "cards", style: "margin-top:12px" },
+      h(
+        "div",
+        { class: "card" },
+        h("div", { class: "k" }, "401 Settings Coverage (SET-1..6)"),
+        h("div", { class: "v" }, `${s.settings.totalKeys} keys · ${s.settings.violations} violations`),
+        h(
+          "div",
+          { class: "d" },
+          `Settings: ${s.settings.counts["player-settings"] ?? 0} · Lab: ${s.settings.counts.lab ?? 0} · Dedicated UI: ${s.settings.counts["dedicated-ui"] ?? 0} · Internal: ${s.settings.counts["internal-state"] ?? 0}`,
+        ),
+      ),
+      h(
+        "div",
+        { class: "card" },
+        h("div", { class: "k" }, "Actions & Controls (ACT-1..5)"),
+        h("div", { class: "v" }, `${s.actions.totalRemappables} actions · ${s.actions.totalBindings} bindings`),
+        h(
+          "div",
+          { class: "d" },
+          Object.entries(s.actions.byGroup)
+            .map(([g, n]) => `${g}: ${n}`)
+            .join(" · "),
+        ),
+      ),
+    ),
+    h(
+      "div",
+      { class: "section", style: "margin-top:16px" },
+      h("h2", {}, `E2E Taxonomy (${s.e2e.total} files)`),
+      h(
+        "div",
+        { class: "bar", style: "display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px" },
+        ...classes.map((c) =>
+          h(
+            "button",
+            {
+              class: `btn ${PF.e2eClass === c ? "primary" : ""}`,
+              onclick: () => {
+                PF.e2eClass = c;
+                paint(false);
+              },
+            },
+            c === "all" ? `All (${s.e2e.total})` : `${c} (${s.e2e.counts[c] ?? 0})`,
+          ),
+        ),
+        h("input", {
+          id: "filter",
+          type: "search",
+          placeholder: "Filter E2E by name or reason…",
+          value: PF.q,
+          oninput: (ev: Event) => {
+            PF.q = (ev.target as HTMLInputElement).value;
+            paint(false);
+          },
+          style: "margin-left:auto;min-width:220px",
+        }),
+      ),
+      h(
+        "table",
+        { class: "tbl" },
+        h(
+          "thead",
+          {},
+          h("tr", {}, h("th", {}, "File"), h("th", {}, "Class"), h("th", {}, "expect()"), h("th", {}, "Tests"), h("th", {}, "Reason")),
+        ),
+        h(
+          "tbody",
+          {},
+          ...filteredE2e
+            .slice(0, 120)
+            .map((e) =>
+              h(
+                "tr",
+                {},
+                h("td", {}, h("code", {}, e.file)),
+                h("td", {}, e.cls),
+                h("td", {}, String(e.expects)),
+                h("td", {}, `${e.tests}${e.skipped ? ` (${e.skipped} skip)` : ""}`),
+                h("td", {}, e.reasons.join("; ")),
+              ),
+            ),
+        ),
+      ),
+      filteredE2e.length > 120
+        ? h("p", { class: "sub", style: "margin-top:8px" }, `Showing 120 of ${filteredE2e.length} matching E2E files.`)
+        : null,
+    ),
+  );
+}
+
 const PAGES: Record<string, () => HTMLElement> = {
   overview,
   monitor: monitorPage,
@@ -5371,6 +5580,7 @@ const PAGES: Record<string, () => HTMLElement> = {
   history: historyPage,
   captures: capturesPage,
   flight: flightPage,
+  proofs: proofsPage,
   campaign: campaignPage,
   report: reportPage,
   page: probePage,

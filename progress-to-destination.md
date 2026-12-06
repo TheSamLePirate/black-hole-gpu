@@ -15432,3 +15432,15 @@ Stratégie §7.7 (la forêt de moyenne distance), [PLAN-VEGETATION-V2](docs/PLAN
 - **Preuves** : documentation uniquement ; aucun changement de code produit ; `ui-graph --check` (0/11) et `sim-graph --check` (0/12) déjà verts sur `47da52602`.
 - **Limites / transitions restantes** : les piliers 3 (Settings Graph, 401 clés), 4 (Actions & Controls Graph), 5 (taxonomie & nettoyage des 693 E2E), l'intégration dans `bun run check` (`check:proofs`) et l'onglet « Preuves & Graphes » du Dashboard restent à implémenter.
 - **Suite** : validation par Sam de l'ordre des chantiers suivants (CI `check:proofs`, Settings Graph, Actions Graph, assainissement E2E, Dashboard).
+
+### 2026-12-06 17:30 UTC — P0 → P5 : Suite unifiée de preuves formelles (34/34 invariants), 401 Réglages, 131 Actions, Tri 693 E2E, Dashboard & Impact
+- **Contribution à la destination** : industrialisation complète du socle de vérification formelle (§19 expérience complète) — 5 piliers opérationnels en < 200 ms, branchés dans `bun run check`, `pre-push` et le Dashboard.
+- **Réalisé** :
+  - **P0 (`148ed6244`)** : `scripts/check-proofs.ts` branché dans `package.json` (`check`, `check:proofs`) et `scripts/pre-push.ts`.
+  - **P1 (`60792e292`)** : `src/settings/graph/verify.ts`, `scripts/settings-graph.ts`, `tests/settings-graph.test.ts` — 401 clés vérifiées (`SET-1..6`, 0 violation), exposition de `voyageCine` et `gisFlight` dans `src/ui/schema.ts` et `src/ui/settings/menu.ts`.
+  - **P2 (`ca39dbac3`)** : `src/actions/graph/verify.ts`, `scripts/actions-graph.ts`, `tests/actions-graph.test.ts` — 131 actions & 114 bindings vérifiés (`ACT-1..5`, 0 violation).
+  - **P3 (`7ca6fc268`)** : `scripts/e2e-taxonomy.ts` & `docs/RAPPORT-TRI-E2E-2026-12-06.md` — classification des 693 E2E (`10 gate`, `11 journey`, `526 functional`, `47 probe-perf`, `38 tool-media`, `61 candidate-archive`), aucune suppression avant revue de Sam.
+  - **P4** : `scripts/dashboard/proofs.ts`, `/api/proofs` dans `scripts/dashboard/server.ts`, onglet « Proofs & Graphs » dans `scripts/dashboard/ui/app.ts`.
+  - **P5** : `scripts/proof-impact.ts` (sélecteur d'impact diff → preuves/unitaires/WGSL/E2E gates).
+- **Preuves** : `bun run check` (`biome ci .`, `tsc --noEmit`, 96/96 WGSL, `check:proofs` 5/5 PASS en < 200 ms), 18/18 tests unitaires de preuves (incluant témoins positifs & négatifs règle 3).
+- **Suite** : validation par Sam du rapport de tri `docs/RAPPORT-TRI-E2E-2026-12-06.md` avant déplacement (`scripts/media/`, `tests/e2e/probes/`) et archivage/suppression des E2E obsolètes.

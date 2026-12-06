@@ -30,9 +30,9 @@
 |---|---|---|---|
 | **1. Graphe UI & Parcours** | `src/ui/graph/` · `bun scripts/ui-graph.ts --check` · `tests/ui-graph*.test.ts` · `tests/e2e/ui-graph-census.e2e.test.ts` | **LIVRÉ — 0/11 violations** (77 surfaces, 3 738 états / 8 160 transitions, 0 contre-exemple, E2E 9/9) | `INV-1..INV-11` : intégrité, accessibilité/retour, taxonomie des modes, z-index monotones, fenêtrage unifié (`WindowManager`), pile `Escape` 2 niveaux, isolation clavier, cohérence barre haute par mode, 0 collision d'écran, couverture `__bh`/TARS, ancres invariantes Temps+Caméra |
 | **2. Graphe Simulation & Systèmes** | `src/sim/graph/` · `bun scripts/sim-graph.ts --check` · `tests/sim-graph.test.ts` | **LIVRÉ — 0/12 violations** (19 automates couplés, 672 états / 9 968 transitions, 0 contre-exemple) | `SYS-1..SYS-12` : intégrité, relâchement `Backspace` total, isolation F-35/A320/Vaisseaux, sécurité amarrage & physique (0 `NaN`), autorité unique Spectateur, cycle de vie Aéroport/ISS, sécurité Combat/Éjection/Possession, rollback atomique À pied/EVA, horloge de session & salon multijoueur (pause refcountée), OBC & audio, parité roues/hubs, parité TARS 100 % |
-| **3. Graphe des Réglages (Settings ↔ UI ↔ Labo)** | `src/settings/graph/` *(à créer)* | **À CONSTRUIRE** (401 clés dans `src/settings.ts` : `119 scene`, `231 pref`, `51 carried`) | `SET-1..SET-6` : zéro réglage orphelin (chaque clé est dans **Paramètres**, **Labo**, ou explicitement déclarée `internal-state`), bornes/type vérifiés, consommateur réel ancré, exposition TARS `set_settings` cohérente, persistance & reset propres |
-| **4. Graphe des Actions & Contrôles** | `src/actions/graph/` *(à créer)* | **À CONSTRUIRE** (`UiActionRegistry`, `src/input/bindings.ts`, roues, cockpits, `game-tools.ts`) | `ACT-1..ACT-5` : bijection Action ↔ UI ↔ Raccourci ↔ `__bh` ↔ TARS, cohérence stricte avec le mode de jeu, 0 conflit de touche dans un même mode, labels FR/EN complets, effets de bord déclarés |
-| **5. Registre & Taxonomie des Tests / E2E** | `tests/graph/` + métadonnées d'en-tête *(à créer)* | **À CONSTRUIRE** (693 fichiers E2E + 656 unitaires à classer/assainir) | `TST-1..TST-5` : chaque E2E classé (`gate`, `contract`, `journey`, `probe-perf`, `tool-media`), outils/vidéos sortis de `tests/e2e/`, zéro test obsolète/mort, diagnostic clair en cas d'échec |
+| **3. Graphe des Réglages (Settings ↔ UI ↔ Labo)** | `src/settings/graph/verify.ts` · `bun scripts/settings-graph.ts --check` · `tests/settings-graph.test.ts` | **LIVRÉ — 0/6 violations** (401 clés : `196` Paramètres, `193` Labo, `11` UI dédiées ancrées, `1` interne justifiée) | `SET-1..SET-6` : zéro réglage orphelin (Paramètres, Labo, UI dédiée ou interne justifiée), bornes/types vérifiés, consommateur réel ancré, exposition TARS `set_settings` & presets `QUALITY` |
+| **4. Graphe des Actions & Contrôles** | `src/actions/graph/verify.ts` · `bun scripts/actions-graph.ts --check` · `tests/actions-graph.test.ts` | **LIVRÉ — 0/5 violations** (131 actions remappables, 114 bindings keymap) | `ACT-1..ACT-5` : IDs uniques & labels FR/EN, 0 conflit de touche par contexte (hors overrides déclarés), handlers ancrés, atteignabilité TARS, cohérence stricte avec le mode de jeu |
+| **5. Registre & Taxonomie des Tests / E2E** | `scripts/e2e-taxonomy.ts` · `docs/RAPPORT-TRI-E2E-2026-12-06.md` · `scripts/proof-impact.ts` | **LIVRÉ — Rapport de tri prêt** (693 E2E classés : `10 gate`, `11 journey`, `526 functional`, `47 probe-perf`, `38 tool-media`, `61 candidate-archive`) | `TST-1..TST-5` : classification stricte (`gate`, `journey`, `functional`, `probe-perf`, `tool-media`, `candidate-archive`), séparation outils/sondes, sélecteur d'impact par diff, diagnostic clair |
 
 ---
 
@@ -138,18 +138,21 @@ Tout comme `bun run dashboard` (`http://localhost:4700`) pilote le labo E2E, les
 ## 7. Commandes de référence
 
 ```bash
-# Vérification formelle UI (77 surfaces, INV-1..11, grounding)
-bun scripts/ui-graph.ts --check
+# Suite unifiée des 5 preuves formelles (< 200 ms, exécutée aussi dans `bun run check` et pre-push)
+bun run check:proofs
 
-# Vérification formelle Simulation (19 automates, SYS-1..12, model-checker 672 états)
-bun scripts/sim-graph.ts --check
+# Sélecteur d'impact automatique à partir du diff git
+bun scripts/proof-impact.ts
 
-# Suites unitaires de preuves (inclut model-checker UI 3 738 états + témoins règle 3)
-bun test tests/ui-graph.test.ts tests/ui-graph-target.test.ts tests/sim-graph.test.ts
+# Audit & taxonomie des 693 E2E
+bun scripts/e2e-taxonomy.ts
+
+# Suites unitaires de preuves (inclut model-checkers 3 738 + 672 états + témoins règle 3)
+bun test tests/ui-graph.test.ts tests/ui-graph-target.test.ts tests/sim-graph.test.ts tests/settings-graph.test.ts tests/actions-graph.test.ts
 
 # Recensement E2E Chrome réel (34 surfaces, 9 étapes, 0 erreur JS)
 bun run e2e ui-graph-census
 
-# Vérification complète avant push
+# Vérification complète avant push (biome + tsc + 96 WGSL + 5 preuves formelles)
 bun run check && bun test
 ```

@@ -13,6 +13,7 @@ import type { ServerWebSocket } from "bun";
 import index from "./ui/index.html";
 import { doctor, flightCtl, heat, lab, peek, pollHere, pollMini, pollPc } from "./lab";
 import { promoOffer, promoOutputs } from "./promo";
+import { getProofsSnapshot } from "./proofs";
 import { campaigns, e2eReports, report, reportRootOf, safeDir, scenarios, series } from "./reports";
 import { buildReplay, replayText } from "../../tests/flight/lib/replay";
 import { type Timeline, timeline } from "./timeline";
@@ -216,6 +217,8 @@ const server = Bun.serve<{ frames: boolean }>({
     // (PV6: the promo films — what can be filmed and how, every film made)
     "/api/promo": () => json(promoOffer()),
     "/api/promo/films": () => json(promoOutputs(history())),
+    // (Formal verification cockpit — docs/VERIFICATION-FORMELLE.md)
+    "/api/proofs": (req: Req) => guard(async () => json(await getProofsSnapshot(new URL(req.url).searchParams.get("refresh") === "1"))),
     // (the reports: one recorded flight — an e2e test's or a scenario's —; a run's recorded tests)
     "/api/report": (req: Req) => {
       const dir = safeDir(new URL(req.url).searchParams.get("dir") ?? "");

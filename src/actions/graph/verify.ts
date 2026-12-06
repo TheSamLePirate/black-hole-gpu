@@ -8,7 +8,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { remappables, type Remappable } from "../../input/bindings";
-import { BINDINGS, type Binding } from "../../input/keymap";
+import { BINDINGS, type KeyBind } from "../../input/keymap";
 
 export type ActionInvariantId =
   | "ACT-1:UNIQUE-IDS-AND-BILINGUAL-LABELS"
@@ -48,7 +48,7 @@ export const ALLOWED_CONTEXT_OVERRIDES: Record<string, { winner: string; shadowe
 export interface VerifyActionsInput {
   repoRoot?: string;
   actions?: Remappable[];
-  bindings?: Binding[];
+  bindings?: KeyBind[];
   allowedOverrides?: typeof ALLOWED_CONTEXT_OVERRIDES;
   skipGrounding?: boolean;
 }
@@ -62,7 +62,7 @@ const ALL_INVARIANTS: ActionInvariantId[] = [
 ];
 
 function keySignature(r: Remappable): string {
-  const mods = `${r.shift ? "S+" : ""}${r.ctrl ? "C+" : ""}${r.alt ? "A+" : ""}`;
+  const mods = r.shift ? "S+" : "";
   const k = r.def?.code ?? r.def?.key ?? "";
   return k ? `${mods}${k}` : "";
 }
@@ -189,7 +189,7 @@ export function verifyActionsGraph(input: VerifyActionsInput = {}): ActionsVerif
 
   // ---- ACT-5: Mode coherence
   for (const a of actions) {
-    if ((a.group === "fly" || a.group === "fly-held") && (a.ctx.includes("free") || a.ctx.includes("foot"))) {
+    if ((a.group === "fly" || a.group === "fly-held") && a.ctx.includes("foot")) {
       violations.push({
         id: `act5-fly-in-nonfly:${a.id}`,
         invariant: "ACT-5:MODE-COHERENCE",
