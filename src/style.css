@@ -2678,6 +2678,28 @@ body.mobile.portrait .tf-right { right: calc(14px + env(safe-area-inset-right));
 }
 .eots-head-exit:hover { background: rgba(16, 40, 38, 0.95); color: #fff; }
 .eots-head-exit[hidden] { display: none; }
+
+/* UX-2: Unified non-overlapping HUD flex rails (INV-9) */
+.hud-rail {
+  position: fixed;
+  z-index: 32;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  pointer-events: none;
+  max-width: calc(100vw - 24px);
+}
+.hud-rail > * {
+  position: static !important;
+  transform: none !important;
+  pointer-events: auto;
+}
+.hud-rail-tl { top: calc(var(--tb-bottom, 52px) + 8px); left: 12px; align-items: flex-start; }
+.hud-rail-tc { top: calc(var(--tb-bottom, 52px) + 8px); left: 50%; transform: translateX(-50%); align-items: center; z-index: 46; }
+.hud-rail-tr { top: calc(var(--tb-bottom, 52px) + 8px); right: 12px; align-items: flex-end; }
+.hud-rail-bl { bottom: calc(max(8px, env(safe-area-inset-bottom)) + 4px); left: 12px; align-items: flex-start; }
+.hud-rail-bc { bottom: calc(max(8px, env(safe-area-inset-bottom)) + 4px); left: 50%; transform: translateX(-50%); align-items: center; }
+.hud-rail-br { bottom: calc(max(6px, env(safe-area-inset-bottom))); right: 10px; align-items: flex-end; gap: 3px; }
 /* (the real traffic's sources: a line above the scenery's) */
 .traffic-credit { bottom: calc(max(3px, env(safe-area-inset-bottom)) + 22px); }
 .ortho-credit { bottom: calc(max(3px, env(safe-area-inset-bottom)) + 44px); }

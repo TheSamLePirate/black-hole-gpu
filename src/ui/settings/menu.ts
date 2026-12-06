@@ -166,7 +166,7 @@ export const PLAYER_MENU: PlayerGroup[] = [
   {
     tab: "display",
     title: { fr: "HUD", en: "HUD" },
-    keys: ["hudKind", "hudViews", "hudJet", "visualAssist", "keyHints", "cockpitAids", "speedLines", "gVignette"],
+    keys: ["hudKind", "hudViews", "hudJet", "showNavball", "visualAssist", "keyHints", "cockpitAids", "speedLines", "gVignette"],
   },
   {
     tab: "display",

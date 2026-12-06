@@ -1119,6 +1119,9 @@ export default {
   "Show licenses on screen": "Afficher les licences à l'écran",
   "Show or hide the data source and license attributions at the bottom right of the screen (IGN, OpenStreetMap, ESA, Overture, CAMS, traffic).":
     "Afficher ou cacher les mentions de sources et licences en bas à droite de l'écran (IGN, OpenStreetMap, ESA, Overture, CAMS, trafic).",
+  "3D attitude ball (navball)": "Boule d'attitude 3D (navball)",
+  "Show or hide the 3D attitude ball (navball) at the bottom center of the flight HUD.":
+    "Afficher ou masquer la boule d'attitude 3D (navball) en bas au centre du HUD de vol.",
   "Burn cue": "Repère de poussée",
   "With a flight plan: the next burn — its countdown, its Δv, how long the engine needs —, and the aim: a ring about the manoeuvre marker, green within 2° of the nose, amber within 10°, red beyond; TURN TO THE BURN when it is near and the craft is not turned.":
     "Avec un plan de vol : la prochaine poussée — son compte à rebours, son Δv, la durée nécessaire au moteur —, et la visée : un anneau autour du marqueur de manœuvre, vert à moins de 2° du nez, ambre à moins de 10°, rouge au-delà ; TURN TO THE BURN quand elle est proche et que l'engin n'est pas orienté.",

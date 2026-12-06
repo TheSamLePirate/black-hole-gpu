@@ -3923,6 +3923,16 @@ export const SCHEMA: ControlDef[] = [
     keywords: "licenses attributions credits bottom right ign osm esa copernicus hide show",
   },
   {
+    key: "showNavball",
+    type: "toggle",
+    section: "game",
+    group: "HUD aids",
+    label: "3D attitude ball (navball)",
+    effect: "none",
+    help: "Show or hide the 3D attitude ball (navball) at the bottom center of the flight HUD.",
+    keywords: "navball ball 3d attitude hud flight hide show collapse",
+  },
+  {
     key: "hudBurn",
     type: "toggle",
     section: "game",

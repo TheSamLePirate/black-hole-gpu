@@ -77,6 +77,8 @@ export interface TopBarAction {
   run?: () => void;
   /** how readily it goes into the ⋯ menu when the bar is too wide: 0 never, 1 … 9 (9 first) */
   prio: number;
+  /** UX-1 (INV-13): always kept in the ⋯ "More / Tools" menu so the main bar stays ≤ 14 items */
+  secondary?: boolean;
   /** the modes it shows in (all when absent) */
   modes?: GameMode[];
   testid?: string;
@@ -124,6 +126,7 @@ interface BarItem {
   el: HTMLElement;
   label: string;
   prio: number;
+  secondary?: boolean;
   key?: string;
   modes?: GameMode[];
   control?: HTMLElement;
@@ -295,7 +298,7 @@ export class TopBar {
     if (a.key) b.dataset.key = a.key;
     if (a.testid) b.dataset.testid = a.testid;
     b.setAttribute("aria-label", a.label);
-    this.items.push({ id: a.id, el: b, label: a.label, prio: a.prio, key: a.key, modes: a.modes, control: b });
+    this.items.push({ id: a.id, el: b, label: a.label, prio: a.prio, secondary: a.secondary, key: a.key, modes: a.modes, control: b });
     this.acts.append(b);
     this.fit(true);
     return b;
@@ -392,7 +395,9 @@ export class TopBar {
     if (this.hidden || (!now && at - this.fitAt < (this.dirty ? 500 : 3000))) return;
     this.fitAt = at;
     this.dirty = false;
-    const shown = this.items.filter(({ el }) => !el.classList.contains("tb-off"));
+    const shown = this.items.filter(({ el, secondary }) => !el.classList.contains("tb-off") && !secondary);
+    const secondaryShown = this.items.filter(({ el, secondary }) => !el.classList.contains("tb-off") && !!secondary);
+    for (const { el } of secondaryShown) el.classList.add("tb-over");
     // (measured at its own width: the held one would read as content)
     this.el.style.minWidth = "";
     // (what yields, in turn, until the bar fits the window: the actions and the mode's least used pieces into ⋯;
@@ -410,7 +415,7 @@ export class TopBar {
     }
     const over = r.over;
     shown.forEach(({ el }, i) => el.classList.toggle("tb-over", over[i]!));
-    this.more.hidden = !over.some(Boolean);
+    this.more.hidden = !over.some(Boolean) && secondaryShown.length === 0;
     const sig = over.join() + this.el.className + this.mode;
     if (sig !== this.lastFit) {
       this.lastFit = sig;

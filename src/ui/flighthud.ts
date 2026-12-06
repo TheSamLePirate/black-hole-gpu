@@ -1074,13 +1074,15 @@ export class FlightHud {
         ),
       ),
     );
-    this.bar.acts.append(craftBox, planBtn, viewBox, pathBtn, dens);
-    // (the least used of them, the top bar's ⋯ menu takes first: the clocks, the path, then the craft and the view)
+    // UX-1: viewBox removed from topbar (duplicates invariant btn-camera in topBar.invariantSlot).
+    this.bar.acts.append(craftBox, planBtn, pathBtn, dens);
+    // (the least used of them, the top bar's ⋯ menu takes first: the clocks, the path, then the craft)
     this.barPieces.push(
       { id: "tb-path", el: pathBtn, label: pathBtn.title, prio: 8, key: "⇧Y", control: pathBtn },
       { id: "tb-craft", el: craftBox, label: craftBtn.title, prio: 7, key: "[ · ]", control: craftBtn },
-      { id: "tb-view", el: viewBox, label: viewBtn.title, prio: 7, control: viewBtn },
     );
+    void viewBox;
+    void viewBtn;
 
     // ---- target: its name (the ball's target mark) and range; the rest as tiles
     this.target.append(panelHead(this.target, "target", t("Target")).head);
@@ -1351,6 +1353,7 @@ export class FlightHud {
     ballBox.style.top = `${CY - BALL}px`;
     ballBox.append(this.ball);
     this.cockpit.prepend(ballBox);
+    this.cockpit.dataset.testid = "fl-navball-cluster";
     const read = h("div", "fl-bread");
     read.style.left = `${CX}px`;
     read.style.top = `${CY + BALL + 4}px`;
@@ -1648,6 +1651,11 @@ export class FlightHud {
     });
     addEventListener("pointerdown", hide);
     addEventListener("scroll", hide, true);
+  }
+
+  /** UX-3: Show or hide the 3D attitude ball (navball) cluster per settings.showNavball. */
+  setNavballVisible(on: boolean) {
+    if (this.cockpit.hidden !== !on) this.cockpit.hidden = !on;
   }
 
   show(on: boolean) {

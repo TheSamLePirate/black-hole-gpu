@@ -7,6 +7,7 @@ import { weatherAt, windFromAt, coverWord, type WeatherState } from "./weather";
 import "./net-install";
 import { NetLight } from "./ui/net-light";
 import { UiActionRegistry } from "./ui/core/actions";
+import { getHudRails } from "./ui/hud/rails";
 import { onEscape } from "./ui/keys";
 import { wm } from "./ui/wm/window-manager";
 import { scopeRange } from "./ui/hud/symbology";
@@ -8577,6 +8578,7 @@ async function main() {
       run: () => keyActions.standOn(new KeyboardEvent("keydown")),
       modes: ["foot", "free"],
       prio: 3,
+      secondary: true,
       testid: "topbar-tripod",
     });
     topBar.add({
@@ -8587,6 +8589,7 @@ async function main() {
       run: () => void skyEventsToggle(),
       modes: ["foot", "free"],
       prio: 3,
+      secondary: true,
       testid: "topbar-skyevents",
     });
     topBar.add({
@@ -8597,6 +8600,7 @@ async function main() {
       run: () => openObserve(),
       modes: ["foot", "free", "photo"],
       prio: 3,
+      secondary: true,
       testid: "topbar-observe",
     });
     topBar.add({
@@ -8624,6 +8628,7 @@ async function main() {
       button: btn("btn-scenes"),
       modes: ["ship", "foot", "free"],
       prio: 4,
+      secondary: true,
     });
     topBar.add({
       id: "btn-weather",
@@ -8651,6 +8656,7 @@ async function main() {
       key: "N",
       modes: ["ship", "foot", "free"],
       prio: 5,
+      secondary: true,
     });
     topBar.add({
       id: "btn-music",
@@ -8658,6 +8664,7 @@ async function main() {
       tip: t("Music — the themes, listen, the mode, the mixer, which theme when"),
       button: btn("btn-music"),
       prio: 3,
+      secondary: true,
     });
     topBar.add({
       id: "btn-sound",
@@ -8693,8 +8700,9 @@ async function main() {
       run: () => actions["hud-toggle"]!(),
       modes: ["ship", "foot", "free"],
       prio: 8,
+      secondary: true,
     });
-    topBar.add({ id: "btn-help", label: t("Keyboard & mouse"), button: btn("btn-help"), key: "?", prio: 7 });
+    topBar.add({ id: "btn-help", label: t("Keyboard & mouse"), button: btn("btn-help"), key: "?", prio: 7, secondary: true });
     topBar.add({
       id: "btn-settings",
       label: t("Settings"),
@@ -8712,6 +8720,7 @@ async function main() {
         run: () => toolsWin.toggle(),
         modes: ["ship", "foot", "free"],
         prio: 9,
+        secondary: true,
       });
     topBar.add({
       id: "btn-obc",
@@ -8721,6 +8730,7 @@ async function main() {
       run: () => obcConsole.toggle(),
       modes: ["ship", "foot", "free"],
       prio: 6,
+      secondary: true,
       testid: "topbar-obc",
     });
     // the ship's least used controls (ui/flighthud.ts): the ⋯ menu takes them when narrow, like the actions
@@ -10777,7 +10787,8 @@ async function main() {
   overtureCredit.dataset.testid = "overture-credit";
   overtureCredit.append(" · ", creditLink("© Overture Maps Foundation", "https://docs.overturemaps.org/attribution/"));
   sceneryCredit.append(overtureCredit);
-  document.body.append(sceneryCredit);
+  const hudRails = getHudRails();
+  hudRails["rail-br"].append(sceneryCredit);
   // (the IGN's orthophotos drawn — I1 —: their source credited while they are)
   const orthoCredit = Object.assign(document.createElement("div"), { className: "scenery-credit ortho-credit", hidden: true });
   orthoCredit.dataset.testid = "ortho-credit";
@@ -10785,7 +10796,7 @@ async function main() {
     t("© IGN — aerial photographs, relief, buildings (BD ORTHO, RGE ALTI, LiDAR HD, BD TOPO) · "),
     creditLink(t("Licence Ouverte 2.0"), "https://www.etalab.gouv.fr/licence-ouverte-open-licence/"),
   );
-  document.body.append(orthoCredit);
+  hudRails["rail-br"].append(orthoCredit);
   // (swisstopo's over Switzerland — I7)
   const swissCredit = Object.assign(document.createElement("div"), { className: "scenery-credit ortho-credit", hidden: true });
   swissCredit.dataset.testid = "swiss-credit";
@@ -10793,7 +10804,7 @@ async function main() {
     t("© swisstopo — aerial photographs, relief (SWISSIMAGE, swissALTI3D) · "),
     creditLink(t("free geodata"), "https://www.swisstopo.admin.ch/en/terms-of-use-free-geodata-and-geoservices"),
   );
-  document.body.append(swissCredit);
+  hudRails["rail-br"].append(swissCredit);
   // (ACT Luxembourg's — PLAN-LUXEMBOURG-AAA LU-1/LU-2)
   const luxCredit = Object.assign(document.createElement("div"), { className: "scenery-credit ortho-credit", hidden: true });
   luxCredit.dataset.testid = "lux-credit";
@@ -10803,7 +10814,7 @@ async function main() {
     ),
     creditLink("data.public.lu", "https://data.public.lu/"),
   );
-  document.body.append(luxCredit);
+  hudRails["rail-br"].append(luxCredit);
   // (the USA's — lot D —: the National Map's imagery, 3DEP's relief through Mapterhorn)
   const usaCredit = Object.assign(document.createElement("div"), { className: "scenery-credit ortho-credit", hidden: true });
   usaCredit.dataset.testid = "usa-credit";
@@ -10811,12 +10822,12 @@ async function main() {
     t("USGS The National Map — aerial photographs (NAIP), relief (3DEP) · "),
     creditLink("Mapterhorn", "https://mapterhorn.com/attribution/"),
   );
-  document.body.append(usaCredit);
+  hudRails["rail-br"].append(usaCredit);
   // (the world's relief from Mapterhorn — lot E —: its national surveys, credited by its own page)
   const mapterhornCredit = Object.assign(document.createElement("div"), { className: "scenery-credit ortho-credit", hidden: true });
   mapterhornCredit.dataset.testid = "mapterhorn-credit";
   mapterhornCredit.append(t("Relief: national surveys through "), creditLink("Mapterhorn", "https://mapterhorn.com/attribution/"));
-  document.body.append(mapterhornCredit);
+  hudRails["rail-br"].append(mapterhornCredit);
   // (the day's aerosols — Q5 C3 —: CAMS's through Open-Meteo, credited while the air is drawn with them)
   const aerosolCredit = Object.assign(document.createElement("div"), { className: "scenery-credit aerosol-credit", hidden: true });
   aerosolCredit.dataset.testid = "aerosol-credit";
@@ -10824,7 +10835,7 @@ async function main() {
     t("Aerosols: Copernicus Atmosphere Monitoring Service (CAMS) · "),
     creditLink("Open-Meteo", "https://open-meteo.com/en/docs/air-quality-api"),
   );
-  document.body.append(aerosolCredit);
+  hudRails["rail-br"].append(aerosolCredit);
   // (the real traffic — traffic/feed.ts, T1 —: asked of the relay about the flown craft, its sources credited)
   // (a report on the ground its source did not flag — parked, taxiing: traffic/feed.ts GROUNDED — told by the ground
   // of the airfield about it, 5 km at most, from the runways' tiles: its elevation over the sea raised by the geoid)
@@ -10837,11 +10848,11 @@ async function main() {
   const trafficFocus = new TrafficFocus();
   const trafficCredit = Object.assign(document.createElement("div"), { className: "scenery-credit traffic-credit", hidden: true });
   trafficCredit.dataset.testid = "traffic-credit";
-  document.body.append(trafficCredit);
+  hudRails["rail-br"].append(trafficCredit);
   // (the airport view's broadcast caption — controller/airportview.ts, PLAN-AEROPORT-AAA)
   const airportCap = Object.assign(document.createElement("div"), { className: "airport-caption", hidden: true });
   airportCap.dataset.testid = "airport-caption";
-  document.body.append(airportCap);
+  hudRails["rail-bc"].append(airportCap);
   // CAM-10: Guaranteed Escape + 1-click exit pill whenever F-35 EOTS Head Display (GAZE / HMD) is active.
   const eotsHeadExit = Object.assign(document.createElement("button"), {
     type: "button",
@@ -10858,7 +10869,7 @@ async function main() {
     panel.toast(tr({ fr: "EOTS Head Display désactivé", en: "EOTS Head Display off" }));
   };
   eotsHeadExit.onclick = leaveEotsHead;
-  document.body.append(eotsHeadExit);
+  hudRails["rail-tc"].append(eotsHeadExit);
   function syncEotsHeadExit(active: boolean, gaze: boolean) {
     eotsHeadExit.hidden = !active;
     if (active) {
@@ -11928,6 +11939,7 @@ async function main() {
     persistence.tick(dt);
     const hudVisible = (pil && !replay.active) || (camera.character.active && flightHud.mapView);
     if (flightHud.visible !== hudVisible) flightHud.show(hudVisible);
+    flightHud.setNavballVisible(settings.showNavball);
     syncMode(now);
     topBar.fit();
     if (camera.character.active && flightHud.mapView && now - localMapAt > 50) {

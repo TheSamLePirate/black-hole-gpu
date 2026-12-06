@@ -411,10 +411,11 @@ export function verifyUiGraph(
     const fixedByZone = new Map<string, (typeof graph.surfaces)[number][]>();
     for (const s of graph.surfaces) {
       // Only non-draggable, non-fullscreen, non-modal elements that anchor to a fixed screen edge/corner can collide silently.
-      // Exclude the root topbar (publishes --tb-bottom) and transient button-anchored popovers.
+      // Exclude the root topbar (publishes --tb-bottom), transient button-anchored popovers, and elements managed by a CSS flex rail (layout.railId).
       if (
         s.id === "topbar" ||
         s.windowing.draggable ||
+        s.layout?.railId ||
         s.screenZone === "fullscreen" ||
         s.screenZone === "embedded" ||
         s.kind === "modal" ||
@@ -538,10 +539,10 @@ export function verifyUiGraph(
     }
   }
 
-  // INV-13: TOPBAR-BUDGET-AND-STABILITY (UX rule: at most 14 topbar actions visible in any single mode)
+  // INV-13: TOPBAR-BUDGET-AND-STABILITY (UX rule: at most 14 direct topbar actions visible in any single mode; slot="more" lives in ⋯)
   const MAX_TOPBAR_PER_MODE = 14;
   for (const m of graph.taxonomies.topbar) {
-    const visible = graph.topbar.filter((tb) => tb.shownInModes.includes(m));
+    const visible = graph.topbar.filter((tb) => tb.slot !== "more" && tb.shownInModes.includes(m));
     if (visible.length > MAX_TOPBAR_PER_MODE) {
       push({
         id: `inv13:topbar-overloaded:${m}`,

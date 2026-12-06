@@ -66,10 +66,14 @@ export interface UserControlSpec {
   settingKey: string | null;
 }
 
+export type HudRailId = "rail-tl" | "rail-tc" | "rail-tr" | "rail-bl" | "rail-bc" | "rail-br";
+
 export interface ScreenLayoutSpec {
   sizePolicy: SizePolicy;
   appearCondition: string;
   windowGrid: WindowGridPolicy;
+  /** Unified CSS flex rail preventing geometric overlap in fixed screen zones (UX-2 / INV-9). */
+  railId?: HudRailId;
   /** Explicit reactive state dependencies driving visibility/content (INV-15). */
   stateDeps?: readonly string[];
   /** Explicit user-control contract (collapsible / hideable / settingKey — INV-14). */
@@ -146,7 +150,7 @@ export interface TopbarAction {
   id: string;
   domId: string;
   label: string;
-  slot: "left" | "modes" | "invariant" | "ship-modes" | "free" | "time" | "ship-clocks" | "ship-acts" | "acts";
+  slot: "left" | "modes" | "invariant" | "ship-modes" | "free" | "time" | "ship-clocks" | "ship-acts" | "acts" | "more";
   /** Modes in which the button is currently shown in #topbar. */
   shownInModes: readonly TopbarModeId[];
   /** Modes in which the action actually makes sense semantically. */
