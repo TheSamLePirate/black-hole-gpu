@@ -4,6 +4,7 @@
 
 import type { LonLatBox, WmsVersion } from "./crs";
 import type { ModelPose } from "./mesh";
+import type { LayerStyle } from "./style";
 
 /** model: a 3D object's file added alone (glTF/GLB, COLLADA — G4-3D), placed where the view looked */
 export type SourceKind = "wms" | "wmts" | "xyz" | "kml" | "geojson" | "model";
@@ -72,6 +73,8 @@ export interface GisLayer {
   /** (G5, 4th lot) what the drape lays it on — the ground (by default), the buildings' roofs, the bridges' decks —; unset: its
    *  parent's (gis/service.ts drapeTarget) */
   drape?: DrapeTarget;
+  /** (E2) a vector document's look as the player set it: colours, widths, labels, colour by an attribute, filter (gis/style.ts) */
+  style?: LayerStyle;
 }
 
 /** (G5, 4th lot) The surfaces a layer is draped on: the ground, the roofs (a building's faces turned up), the decks (a bridge's). */
@@ -130,6 +133,10 @@ export interface FeatureStyle {
   iconColour?: string;
   iconScale?: number;
   labelColour?: string;
+  /** (E2) a point's radius [px] (absent: 4.5) */
+  pointSize?: number;
+  /** (E2) the text shown as its label (absent: its name) */
+  label?: string;
 }
 
 export interface GisFeature {

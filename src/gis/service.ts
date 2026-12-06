@@ -27,6 +27,7 @@ import { GisFetchError, gisFetch, probeFetch, viaAccess } from "./net";
 import type { GisStore } from "./store";
 import { featureInfoRequest } from "./tiles";
 import { isGlb } from "./gltf";
+import { cleanStyle, type LayerStyle, legendOf, passes, type StyleLegend, styled } from "./style";
 import { isZip, kmzMain, unzip, ZipError, zipResolve } from "./zip";
 
 /** the documents a source's network links may add, at most (a superoverlay's tree read as the view needs it) */
@@ -783,7 +784,7 @@ export class GisService {
     s.notes = r.notes;
     for (const l of r.layers) {
       const k = kept.get(l.id);
-      this.layers.set(l.id, k ? { ...l, visible: k.visible, opacity: k.opacity, drape: k.drape } : l);
+      this.layers.set(l.id, k ? { ...l, visible: k.visible, opacity: k.opacity, drape: k.drape, style: k.style } : l);
     }
     for (const f of r.features) this.features.set(f.id, f);
     s.layers = [r.layers[0]!.id];
@@ -1113,8 +1114,77 @@ export class GisService {
     for (const f of this.features.values()) {
       if (!f.geom || !this.shown(f.layerId)) continue;
       if (box && f.box && !boxesMeet(box, f.box)) continue;
-      yield f;
+      if (!this.keeps(f)) continue;
+      yield this.styledFeature(f);
     }
+  }
+
+  // ---------------------------------------------------------------- (E2) the vector layers' looks
+
+  /** the features as styled, and the legends, made again at each change (rev) */
+  private styledRev = -1;
+  private styledOf = new Map<string, GisFeature>();
+  private legends = new Map<string, StyleLegend | null>();
+
+  /** (E2) A vector document's look (its root's: a KML folder's is its document's), or null. */
+  styleOf(layerId: string): LayerStyle | null {
+    const id = this.orderOf(layerId);
+    return (id && this.layers.get(id)?.style) || null;
+  }
+
+  /** (E2) A vector document's look changed (merged; null: its own again), kept with the project. */
+  setStyle(layerId: string, patch: Partial<LayerStyle> | null) {
+    const id = this.orderOf(layerId);
+    const l = id ? this.layers.get(id) : undefined;
+    if (!l || l.image) return false;
+    if (patch === null) delete l.style;
+    else {
+      const next = cleanStyle({ ...l.style, ...patch });
+      // (a key set to null or "" taken off)
+      for (const [k, v] of Object.entries(patch)) if (v === null || v === "") delete (next as Record<string, unknown>)[k];
+      l.style = next;
+    }
+    void this.save();
+    this.emit("changed");
+    return true;
+  }
+
+  /** (E2) A vector document's colour by an attribute over its features (null: none). */
+  legend(layerId: string): StyleLegend | null {
+    this.freshLooks();
+    const id = this.orderOf(layerId);
+    if (!id) return null;
+    if (!this.legends.has(id)) {
+      const by = this.layers.get(id)?.style?.by;
+      this.legends.set(id, by ? legendOf(this.featuresOf(id), by) : null);
+    }
+    return this.legends.get(id)!;
+  }
+
+  /** (E2) Whether a feature passes its document's filter. */
+  keeps(f: GisFeature): boolean {
+    const s = this.styleOf(f.layerId);
+    return !s?.filter || passes(f, s.filter);
+  }
+
+  /** (E2) A feature as its document's look draws it (itself when the document has none). */
+  styledFeature(f: GisFeature): GisFeature {
+    const s = this.styleOf(f.layerId);
+    if (!s) return f;
+    this.freshLooks();
+    let x = this.styledOf.get(f.id);
+    if (!x) {
+      x = { ...f, style: styled(f, s, this.legend(f.layerId)) };
+      this.styledOf.set(f.id, x);
+    }
+    return x;
+  }
+
+  private freshLooks() {
+    if (this.styledRev === this.rev) return;
+    this.styledRev = this.rev;
+    this.styledOf.clear();
+    this.legends.clear();
   }
 
   /** A layer's features (its subtree's). */
@@ -1130,6 +1200,7 @@ export class GisService {
     const out: GisFeature[] = [];
     for (const f of this.features.values()) {
       if (k && !`${f.name} ${f.description ?? ""} ${Object.values(f.props).join(" ")}`.toLowerCase().includes(k)) continue;
+      if (!this.keeps(f)) continue;
       out.push(f);
       if (out.length >= max) break;
     }

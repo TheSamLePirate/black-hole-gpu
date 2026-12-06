@@ -358,6 +358,7 @@ export class DrapeAtlas {
       drawFeatures(c as unknown as CanvasRenderingContext2D, to, DRAPE_PX, DRAPE_PX, fs, {
         selected: this.g.selected,
         labels: false,
+        shapeLabels: true,
         worldPx: n * TILE_PX,
         image: (f, href) => this.g.image(f, href),
       });

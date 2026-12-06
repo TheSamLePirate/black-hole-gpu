@@ -10,6 +10,7 @@ import type { AnimRow } from "./models3d";
 import { addFromCatalogue, catalogueSource, GIS_CATALOGUE } from "./catalogue";
 import { GIS_SAMPLES } from "./samples";
 import type { GisService } from "./service";
+import { fieldsOf, type LayerStyle } from "./style";
 
 export interface GisPanelLike {
   readonly isOpen: boolean;
@@ -186,6 +187,29 @@ export function gisApi(
     },
     /** (E1) a layer shown alone (the other layers of the order hidden) */
     solo: (layerId: string) => g.solo(layerId),
+    /** (E2) a vector document's look (its root's), changed first when given (merged; a key at null or "" taken off; null: its own
+     *  again); with its legend (colour by an attribute), its attributes, its features kept by the filter and in all; null when
+     *  not a vector layer */
+    style(layerId: string, patch?: Partial<LayerStyle> | null) {
+      if (patch !== undefined && !g.setStyle(layerId, patch)) return null;
+      const root = g.orderOf(layerId);
+      const l = root ? g.layers.get(root) : undefined;
+      if (!l || l.image) return null;
+      const all = g.featuresOf(root!);
+      return {
+        layer: root,
+        style: g.styleOf(root!),
+        legend: g.legend(root!),
+        fields: fieldsOf(all),
+        kept: all.filter((f) => g.keeps(f)).length,
+        features: all.length,
+        /** the labels drawn of its first features kept (their name when no label attribute is set) */
+        labels: all
+          .filter((f) => g.keeps(f))
+          .slice(0, 8)
+          .map((f) => g.styledFeature(f).style.label ?? f.name),
+      };
+    },
     /** (G5, 4th lot) what a layer is draped on — the ground, the roofs, the decks —, set when given: the target (its parent's when
      *  unset), null for an unknown layer or target */
     drapeTarget(layerId: string, target?: DrapeTarget): DrapeTarget | null {

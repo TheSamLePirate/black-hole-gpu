@@ -17,6 +17,7 @@ import type { BuildingCard, BuildingSelection } from "../gis/buildings";
 import { addFromCatalogue, CATALOGUE_THEMES, type CatalogueEntry, catalogueSource, GIS_CATALOGUE } from "../gis/catalogue";
 import type { DrapeTarget, GisFeature, GisLayer, GisSource } from "../gis/model";
 import { GIS_SAMPLES, sampleBytes } from "../gis/samples";
+import { FILTER_OPS, type FilterOp, fieldsOf, type LayerStyle, toHex } from "../gis/style";
 import type { GisService } from "../gis/service";
 import type { AnimRow } from "../gis/models3d";
 import { button, el, h } from "./kit";
@@ -136,6 +137,8 @@ export class GisPanel {
   private openFolders = new Set<string>();
   /** (G5, 3rd lot) the vector layers whose join form is open */
   private joinForms = new Set<string>();
+  /** (E2) the vector layers whose look form is open */
+  private styleForms = new Set<string>();
   private unEscape: (() => void) | null = null;
   /** a place clicked in the view and what the services said of it (GetFeatureInfo — G2), shown when no feature is selected */
   private info: { lat: number; lon: number; rows: { layer: string; text: string }[]; asking: boolean } | null = null;
@@ -768,7 +771,7 @@ export class GisPanel {
       this.objLayer.append(o);
     }
     this.objLayer.value = vec.some((l) => l.id === cur) ? cur : vec[0]!.id;
-    const feats = this.g.featuresOf(this.objLayer.value);
+    const feats = this.g.featuresOf(this.objLayer.value).filter((f) => this.g.keeps(f));
     // (the columns: the name, then the attributes most often given — at most 8)
     const freq = new Map<string, number>();
     for (const f of feats.slice(0, 2000)) for (const k of Object.keys(f.props)) freq.set(k, (freq.get(k) ?? 0) + 1);
@@ -1046,6 +1049,20 @@ export class GisPanel {
       }
       sel.onchange = () => this.g.setDrapeTarget(l.id, sel.value as DrapeTarget);
       tools.append(sel);
+      if (!l.image && l.features !== undefined && this.g.orderOf(l.id) === l.id) {
+        const b = button({
+          label: "🎨",
+          title: t("Its look: colours, widths, labels, colour by an attribute, filter"),
+          testid: "gis-style-btn",
+          onClick: () => {
+            if (this.styleForms.has(l.id)) this.styleForms.delete(l.id);
+            else this.styleForms.add(l.id);
+            this.render();
+          },
+        });
+        if (l.style) b.classList.add("on");
+        tools.append(b);
+      }
       if (!l.image && l.features)
         tools.append(
           button({
@@ -1077,6 +1094,7 @@ export class GisPanel {
     }
     if (this.infoOpen.has(l.id)) wrap.append(this.layerInfo(l, depth));
     if (J && this.joinForms.has(l.id)) wrap.append(this.joinForm(l, J, depth));
+    if (this.styleForms.has(l.id) && !l.image) wrap.append(this.styleForm(l, depth));
     if (l.legend && l.visible && (open || this.infoOpen.has(l.id))) {
       const img = h("img", { class: "gis-legend", alt: t("Legend"), src: l.legend, loading: "lazy", referrerpolicy: "no-referrer" });
       wrap.append(img);
@@ -1180,6 +1198,152 @@ export class GisPanel {
     if (cur) {
       box.append(button({ label: t("Take off"), testid: "gis-join-clear", onClick: () => J.clear(l.id) }), this.joinSummary(cur));
     }
+    return box;
+  }
+
+  /** (E2) a vector document's look: its colours, widths, point size, labels, colour by an attribute, filter — each change kept */
+  private styleForm(l: GisLayer, depth: number): HTMLElement {
+    const box = el("div", "gis-join gis-style");
+    box.dataset.testid = "gis-style";
+    box.style.marginLeft = `${depth * 12 + 18}px`;
+    const s = this.g.styleOf(l.id) ?? {};
+    const set = (p: Partial<LayerStyle> | null) => this.g.setStyle(l.id, p);
+    const feats = this.g.featuresOf(l.id);
+    const fields = fieldsOf(feats);
+    const colour = (v: string | undefined, dflt: string, testid: string, title: string, on: (c: string) => void) => {
+      const i = h("input", { type: "color", title, "data-testid": testid, value: toHex(v) ?? dflt }) as HTMLInputElement;
+      i.onchange = () => on(i.value);
+      return i;
+    };
+    const range = (v: number, min: number, max: number, step: number, testid: string, title: string, on: (x: number) => void) => {
+      const i = h("input", {
+        type: "range",
+        min: String(min),
+        max: String(max),
+        step: String(step),
+        value: String(v),
+        title,
+        class: "gis-op",
+      });
+      (i as HTMLInputElement).dataset.testid = testid;
+      i.onchange = () => on(Number((i as HTMLInputElement).value));
+      return i as HTMLInputElement;
+    };
+    const pick = (opts: [string, string][], v: string, testid: string, title: string, on: (x: string) => void) => {
+      const sel = h(
+        "select",
+        { title, "data-testid": testid },
+        ...opts.map(([k, label]) => h("option", { value: k }, label)),
+      ) as HTMLSelectElement;
+      sel.value = v;
+      sel.onchange = () => on(sel.value);
+      return sel;
+    };
+    const fieldOpts = (none: string): [string, string][] => [
+      ["", none],
+      ...fields.map((k): [string, string] => [k, k === "name" ? t("its name") : k]),
+    ];
+    const lbl = (text: string) => el("span", "gis-style-k", text);
+    const filled = h("input", { type: "checkbox", "data-testid": "gis-style-filled", title: t("Areas filled") }) as HTMLInputElement;
+    filled.checked = s.filled !== false;
+    filled.onchange = () => set({ filled: filled.checked });
+    box.append(
+      h(
+        "div",
+        { class: "gis-join-row" },
+        lbl(t("Lines")),
+        colour(s.line, "#ffb000", "gis-style-line", t("Lines' colour"), (c) => set({ line: c })),
+        range(s.lineWidth ?? 2, 0.5, 12, 0.5, "gis-style-width", t("Lines' width"), (x) => set({ lineWidth: x })),
+      ),
+      h(
+        "div",
+        { class: "gis-join-row" },
+        lbl(t("Areas")),
+        filled,
+        colour(s.fill, "#ffb000", "gis-style-fill", t("Areas' colour"), (c) => set({ fill: c })),
+        range(s.fillOpacity ?? 0.6, 0, 1, 0.05, "gis-style-fill-op", t("Areas' opacity"), (x) => set({ fillOpacity: x })),
+      ),
+      h(
+        "div",
+        { class: "gis-join-row" },
+        lbl(t("Points")),
+        colour(s.pointColour, "#ffc846", "gis-style-point", t("Points' colour"), (c) => set({ pointColour: c })),
+        range(s.pointSize ?? 4.5, 1, 20, 0.5, "gis-style-size", t("Points' size"), (x) => set({ pointSize: x })),
+      ),
+      h(
+        "div",
+        { class: "gis-join-row" },
+        lbl(t("Labels")),
+        pick(fieldOpts(t("its name")), s.label ?? "", "gis-style-label", t("The attribute shown as label"), (k) =>
+          set({ label: k || null } as never),
+        ),
+      ),
+      h(
+        "div",
+        { class: "gis-join-row" },
+        lbl(t("Colour by")),
+        pick(fieldOpts(t("none")), s.by?.field ?? "", "gis-style-by", t("Colour by an attribute"), (k) =>
+          set({ by: k ? { field: k, mode: s.by?.mode ?? "classes" } : null }),
+        ),
+        pick(
+          [
+            ["classes", t("classes")],
+            ["ramp", t("ramp")],
+          ],
+          s.by?.mode ?? "classes",
+          "gis-style-mode",
+          t("Its values as classes, or numbers along a ramp"),
+          (m) => s.by && set({ by: { field: s.by.field, mode: m as "classes" | "ramp" } }),
+        ),
+      ),
+    );
+    // (the filter: an attribute, a comparison, a value — applied at Enter or on leaving the field)
+    const fval = h("input", {
+      type: "text",
+      class: "gis-filter",
+      placeholder: t("value"),
+      "data-testid": "gis-style-fval",
+      value: s.filter?.value ?? "",
+    }) as HTMLInputElement;
+    const ffield = pick(fieldOpts(t("no filter")), s.filter?.field ?? "", "gis-style-ffield", t("Keep the features whose attribute…"), () =>
+      apply(),
+    );
+    const fop = pick(
+      FILTER_OPS.map((o): [string, string] => [o, o === "contains" ? t("contains") : o === "!contains" ? t("lacks") : o]),
+      s.filter?.op ?? "=",
+      "gis-style-fop",
+      t("Comparison"),
+      () => apply(),
+    );
+    const apply = () => set({ filter: ffield.value ? { field: ffield.value, op: fop.value as FilterOp, value: fval.value } : null });
+    fval.onkeydown = (e) => {
+      e.stopPropagation();
+      if (e.key === "Enter") apply();
+    };
+    fval.onchange = () => apply();
+    box.append(h("div", { class: "gis-join-row" }, lbl(t("Filter")), ffield, fop, fval));
+    if (s.filter) {
+      const kept = feats.filter((f) => this.g.keeps(f)).length;
+      box.append(el("p", "gis-note", tf("{0} of {1} features kept", kept, feats.length)));
+    }
+    // (the legend of the colour by an attribute)
+    const L = this.g.legend(l.id);
+    if (L) {
+      const leg = el("div", "gis-join-sum");
+      leg.dataset.testid = "gis-style-legend";
+      if (L.mode === "ramp" && L.max >= L.min) {
+        const bar = el("div", "gis-legend-ramp");
+        bar.style.background = `linear-gradient(90deg, ${[0, 0.25, 0.5, 0.75, 1].map((x) => rgbCss(rampAt(x))).join(",")})`;
+        leg.append(el("small", "", `${L.field} ${fmtN(L.min)}`), bar, el("small", "", fmtN(L.max)));
+      } else
+        for (const c of L.classes.slice(0, 24)) {
+          const chip = el("span", "gis-chip", `${c.value} (${c.count})`);
+          chip.style.borderLeftColor = c.colour;
+          leg.append(chip);
+        }
+      box.append(leg);
+    }
+    box.append(button({ label: t("Its own look again"), testid: "gis-style-reset", onClick: () => set(null) }));
     return box;
   }
 

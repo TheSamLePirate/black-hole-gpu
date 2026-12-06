@@ -42,7 +42,12 @@ export function atlasGis(g: GisService): AtlasGis {
     draw: (ctx, to, W, H, worldPx) => {
       // (the network links the map wants at its scale — a superoverlay's tiles —, then the features and their pictures)
       g.wantLinks((r) => regionPx(r, to, W, H, worldPx));
-      return drawFeatures(ctx, to, W, H, g.shownFeatures(), { selected: g.selected, worldPx, image: (f, href) => g.image(f, href) });
+      return drawFeatures(ctx, to, W, H, g.shownFeatures(), {
+        selected: g.selected,
+        worldPx,
+        shapeLabels: true,
+        image: (f, href) => g.image(f, href),
+      });
     },
     pick(lat, lon, tolM): AtlasPlace | null {
       const f = g.pick(lat, lon, tolM)[0];
