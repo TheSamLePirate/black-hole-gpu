@@ -254,6 +254,8 @@ export interface BhContext {
   pwa: Pwa;
   /** the GIS viewer (gis/api.ts — docs/PLAN-GIS-VIEWER-AAA.md): its project, its explorer, its actions */
   gis: import("./gis/api").GisApi;
+  /** the AAA deep-sky telescope (telescope/controller.ts) */
+  telescope: import("./telescope/controller").TelescopeApi;
   /** the network's light (ui/net-light.ts): its counts now, the time in each state since reset() */
   netLight: Pick<NetLight, "stats" | "reset">;
   /** (Q6-ISS ISS4) the view through a live stream's camera on the station, or back to the view before; why not, or null */
@@ -1161,6 +1163,7 @@ export function installBh(c: BhContext) {
       /** the offline cache: ready(), stats(), clearTiles(), update(), waiting */
       pwa: c.pwa,
       gis: c.gis,
+      telescope: c.telescope,
       /** the network's light: stats() — in flight now by kind, requests, failures, 429s, MB, seconds in each state and the
        *  share of the time data was asked with nothing in flight (stallShare) since reset() */
       netLight: { stats: () => c.netLight.stats(), reset: () => c.netLight.reset() },

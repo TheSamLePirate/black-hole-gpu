@@ -299,6 +299,7 @@ export interface GameHost {
   };
   /** the GIS viewer (gis/api.ts — docs/PLAN-GIS-VIEWER-AAA.md): the same actions as its explorer's */
   gis?: import("../gis/api").GisApi;
+  telescopeApi?: import("../telescope/controller").TelescopeApi;
   /** the sky's events from where one stands on the Earth (ui/skyevents.ts): listed, taken a way, the page opened */
   skyEvents?: {
     list(): Promise<
@@ -2967,20 +2968,86 @@ export function gameTools(h: GameHost): Tool[] {
     {
       name: "observe",
       description:
-        "The observatory, from where the player stands on the Earth's ground (walking, the tripod, the free camera near the ground): any planet, moon, dwarf world, the Sun (filtered), the Moon, the ISS, a bright star by name, the wormhole (Gargantua beyond it). when: its windows over `days` (default 14; the ISS 10) from a date (default now) — when it is above the horizon in a sky dark enough for it, its best moment (the highest) with its altitude, azimuth and the sky (day/twilight/night), and where it is now. look: the telescope taken to it — at: 'now' (default), 'best' (the clock set to its next best moment) or an ISO date; on foot the tripod is set where they stand first; a star is tracked at the view's centre. open: the observatory page, a search typed.",
+        "The AAA observatory & deep-sky telescope: any planet, moon, dwarf world, the Sun (filtered), the Moon, the ISS, any Messier deep-sky object (M1–M110, e.g. M42, Andromeda, Orion Nebula), a bright star, RA/Dec coordinates, or the wormhole. when: visibility windows over `days` from a date. look: aim the telescope (at: 'now', 'best', or ISO date). open: open the eyepiece Targets drawer. deepsky: configure the CDS deep-sky survey overlay (enabled, survey: dss2/panstarrs/2mass/allwise/halpha/planck, opacity 0..1, blendMode: fade/screen, reticle: cross/telrad/minimal/off, nightVision, northUp, splitX). state: read the real telescope & deep-sky status.",
       params: {
-        action: { type: "string", enum: ["when", "look", "open"] },
-        name: { type: "string", description: "Jupiter, Lune, Saturn, Sirius, Bételgeuse, ISS, wormhole…" },
+        action: { type: "string", enum: ["when", "look", "open", "deepsky", "import", "state"] },
+        name: { type: "string", description: "Jupiter, Lune, M42, M31, Sirius, ISS, wormhole, or '05h35m -05°23''…" },
         at: { type: "string", description: "look: now, best, or an ISO date" },
         from: { type: "string", description: "when: from this ISO date (default the game's)" },
         days: { type: "number", minimum: 1, maximum: 120 },
+        enabled: { type: "boolean", description: "deepsky: turn the CDS deep-sky survey layer on or off" },
+        survey: { type: "string", enum: ["dss2", "panstarrs", "2mass", "allwise", "halpha", "planck"] },
+        opacity: { type: "number", minimum: 0, maximum: 1 },
+        blendMode: { type: "string", enum: ["fade", "screen"] },
+        overlayEnabled: { type: "boolean", description: "deepsky: turn Layer 2 simultaneous spectral overlay on or off" },
+        overlaySurvey: { type: "string", enum: ["dss2", "panstarrs", "2mass", "allwise", "halpha", "planck"] },
+        overlayOpacity: { type: "number", minimum: 0, maximum: 1 },
+        overlayBlendMode: { type: "string", enum: ["fade", "screen", "add"] },
+        overlayIntensity: { type: "number", minimum: 0.2, maximum: 3 },
+        overlayTint: { type: "string", enum: ["none", "halpha", "oiii", "sii", "ir", "uv"] },
+        url: { type: "string", description: "import: URL of a FITS (.fits) or Astro-TIFF (.tif) image" },
+        slot: { type: "string", enum: ["base", "overlay"], description: "import: target layer (default base)" },
+        reticle: { type: "string", enum: ["cross", "telrad", "minimal", "off"] },
+        nightVision: { type: "boolean" },
+        northUp: { type: "boolean" },
+        exposureEv: { type: "number", minimum: -4, maximum: 4 },
+        autoExposure: { type: "boolean" },
+        splitX: { type: "number", minimum: -1, maximum: 1 },
       },
       required: ["action"],
-      run: act((a, signal) => {
+      run: act(async (a, signal) => {
+        const T = h.telescopeApi;
+        if (a.action === "state") {
+          return T ? T.state() : { error: "telescope API not available" };
+        }
+        if (a.action === "import") {
+          if (!T) return { error: "telescope API not available" };
+          if (!a.url) throw new Error("give a FITS or Astro-TIFF url");
+          if (!T.state().open) T.open();
+          const meta = await T.importUrl(String(a.url), (a.slot as "base" | "overlay") ?? "base");
+          return { imported: meta, state: T.state() };
+        }
+        if (a.action === "deepsky") {
+          if (!T) return { error: "telescope API not available" };
+          if (!T.state().open && (a.enabled || a.overlayEnabled)) T.open();
+          if (a.reticle !== undefined) T.setReticle(a.reticle as "cross");
+          if (a.nightVision !== undefined) T.setNightVision(Boolean(a.nightVision));
+          if (a.northUp !== undefined) T.setNorthUp(Boolean(a.northUp));
+          if (a.exposureEv !== undefined) T.setExposureEv(Number(a.exposureEv));
+          if (a.autoExposure !== undefined) T.setAutoExposure(Boolean(a.autoExposure));
+          T.deepSky({
+            enabled: a.enabled as boolean | undefined,
+            survey: a.survey as "dss2" | undefined,
+            opacity: a.opacity as number | undefined,
+            blendMode: a.blendMode as "fade" | undefined,
+            splitX: a.splitX as number | undefined,
+          });
+          if (
+            a.overlayEnabled !== undefined ||
+            a.overlaySurvey !== undefined ||
+            a.overlayOpacity !== undefined ||
+            a.overlayBlendMode !== undefined ||
+            a.overlayIntensity !== undefined ||
+            a.overlayTint !== undefined
+          ) {
+            T.overlay({
+              enabled: a.overlayEnabled as boolean | undefined,
+              survey: a.overlaySurvey as "halpha" | undefined,
+              opacity: a.overlayOpacity as number | undefined,
+              blendMode: a.overlayBlendMode as "screen" | undefined,
+              intensity: a.overlayIntensity as number | undefined,
+              tint: a.overlayTint as "halpha" | undefined,
+            });
+          }
+          return T.state();
+        }
         const O = h.observe;
         if (!O) return { error: "not available" };
-        if (a.action === "open") return O.open(a.name ? String(a.name) : undefined), "the observatory opened";
-        if (a.name === undefined) throw new Error("give a name: a planet, a moon, a star, the ISS, the wormhole");
+        if (a.action === "open") {
+          O.open(a.name ? String(a.name) : undefined);
+          return T ? T.state() : "the observatory opened";
+        }
+        if (a.name === undefined) throw new Error("give a name: a planet, a moon, a Messier object (M42…), a star, the ISS, the wormhole");
         if (a.action === "when") {
           const from = a.from ? Date.parse(String(a.from)) : undefined;
           if (from !== undefined && !Number.isFinite(from)) throw new Error(`not a date: ${a.from}`);
@@ -2999,9 +3066,9 @@ export function gameTools(h: GameHost): Tool[] {
         const at = a.at === undefined || a.at === "now" ? undefined : a.at === "best" ? ("best" as const) : Date.parse(String(a.at));
         if (typeof at === "number" && !Number.isFinite(at)) throw new Error(`not a date: ${a.at}`);
         if (at !== undefined) net(signal);
-        const why = O.look(String(a.name), at);
+        const why = T ? T.aim(String(a.name), at) : O.look(String(a.name), at);
         if (why) throw new Error(why);
-        return `the telescope on ${a.name}`;
+        return T ? T.state() : `the telescope on ${a.name}`;
       }),
     },
     {

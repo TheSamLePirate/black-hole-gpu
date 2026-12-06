@@ -10,9 +10,9 @@ import { criticalCurveDirections, projectLook } from "../shadow";
 import { BODY_NAMES } from "../targeting";
 import { shipToCamera } from "../mounts";
 import { VESSELS } from "../vessels";
-import type { ChartFrame } from "../skychart";
+import { lookOf, type ChartFrame } from "../skychart";
 import { drawChartLabels } from "./skylabels";
-import { drawTelescope, type TelescopeView } from "./telescope";
+import { drawTelescope, type ReticleStyle, type TelescopeView } from "./telescope";
 import { BODY_COLOURS } from "./camerapanel";
 import { drawLock, lockKey } from "./targethud";
 import { FONT, MONO } from "./hudkit";
@@ -30,6 +30,20 @@ export class ViewOverlay {
   netTags: NetTag[] = [];
   /** the real traffic's labels and lights (controller/traffic.ts — docs/PLAN-AVIATION-AAA.md T2) */
   trafficMarks: TrafficMark[] = [];
+  /** optional AAA telescope eyepiece overlay provider (reticle, measures, vignette, cleanView, night vision, split curtain, celestial compass) */
+  telescopeExtras:
+    | ((cam: ReturnType<typeof cameraFrame>) => {
+        reticle: ReticleStyle;
+        showMeasures: boolean;
+        vignette: boolean;
+        cleanView: boolean;
+        nightVision: boolean;
+        splitX: number;
+        northAngleRad: number | null;
+        eastAngleRad: number | null;
+        domHud: boolean;
+      })
+    | null = null;
   /** each mark's opacity now (its occlusion faded — trafficDrawn) and the clock of its last step */
   private labelAlpha = new Map<string, number>();
   private labelClock = 0;
@@ -93,7 +107,18 @@ export class ViewOverlay {
             hover?.x,
             hover?.y,
             ship?.key,
-            tele && [tele.target?.name, tele.target?.ndc?.map((x) => x.toFixed(4)), tele.target?.dist.toPrecision(5), tele.tracking],
+            tele && [
+              tele.target?.name,
+              tele.target?.ndc?.map((x) => x.toFixed(4)),
+              tele.target?.dist?.toPrecision(5) ?? "",
+              tele.tracking,
+              tele.reticle,
+              tele.showMeasures,
+              tele.vignette,
+              tele.nightVision,
+              tele.splitX?.toFixed(3) ?? "",
+              tele.northAngleRad?.toFixed(3) ?? "",
+            ],
             sky ? skyKey : "",
           ].join()
         : "off";
@@ -605,15 +630,35 @@ export class ViewOverlay {
   /** The telescope's overlay (ui/telescope.ts): the lens, the target where it is, the tracking. */
   private telescopeView(cam: ReturnType<typeof cameraFrame>): TelescopeView | null {
     if (!this.settings.telescope || this.renderer.offlineActive || uiHidden()) return null;
-    const info = this.camera.targetInfo();
     const tanH = Math.tan((this.settings.fov * Math.PI) / 360);
-    const ndc = info ? projectLook(cam, info.look, tanH, this.overlay.width / this.overlay.height) : null;
+    const aspect = this.overlay.width / Math.max(this.overlay.height, 1);
+    const rig = this.camera.rig;
+    let target: TelescopeView["target"] = null;
+    if (rig.star) {
+      const look = lookOf(this.settings, cam, rig.star);
+      const ndc = projectLook(cam, look, tanH, aspect);
+      target = { name: rig.starName || "Sidereal", ang: rig.starAng, ndc: ndc ? [ndc[0], ndc[1]] : null };
+    } else if (this.settings.lookAt) {
+      const info = this.camera.targetInfo();
+      const ndc = info ? projectLook(cam, info.look, tanH, aspect) : null;
+      target = info ? { name: info.name, ang: info.seen, dist: info.dist, ndc: ndc ? [ndc[0], ndc[1]] : null } : null;
+    }
+    const ex = this.telescopeExtras?.(cam);
+    const clean = !!ex?.cleanView;
     return {
       fov: this.settings.fov,
       mPerM: 1476.625 * this.settings.massSolar,
-      tracking: this.settings.lookAt,
-      spot: this.settings.telescopeSpot && this.settings.autoExposure,
-      target: info ? { name: info.name, ang: info.seen, dist: info.dist, ndc: ndc ? [ndc[0], ndc[1]] : null } : null,
+      tracking: !!rig.star || this.settings.lookAt,
+      spot: this.settings.telescopeSpot && this.settings.autoExposure && !rig.star,
+      target,
+      reticle: clean ? "off" : (ex?.reticle ?? "cross"),
+      showMeasures: clean ? false : (ex?.showMeasures ?? true),
+      vignette: clean ? false : (ex?.vignette ?? true),
+      nightVision: ex?.nightVision ?? false,
+      northAngleRad: ex?.northAngleRad ?? null,
+      eastAngleRad: ex?.eastAngleRad ?? null,
+      splitX: ex?.splitX ?? -1,
+      domHud: ex?.domHud ?? false,
     };
   }
 

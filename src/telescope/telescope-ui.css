@@ -1,0 +1,1184 @@
+/* AAA Observatory / Telescope Cockpit HUD & Floating Draggable/Resizable Console */
+
+/* Suppress non-telescope ground/spectator banners while looking through the eyepiece */
+body.telescope-open .fl-spect,
+body.telescope-open .character-hud,
+body.telescope-open .al-advisory {
+  display: none !important;
+}
+
+/* Clean View [U]: hide all game chrome & overlays, leaving 100% pure sky + discreet recall pill */
+body.telescope-clean #hud,
+body.telescope-clean #hint,
+body.telescope-clean #panel,
+body.telescope-clean #topbar,
+body.telescope-clean .tb-handle,
+body.telescope-clean .gt-root,
+body.telescope-clean .kh,
+body.telescope-clean .fl-root,
+body.telescope-clean .net-badge,
+body.telescope-clean .mission-caption,
+body.telescope-clean #sky-card,
+body.telescope-clean #sky-pop,
+body.telescope-clean #cam-pop,
+body.telescope-clean .toast,
+body.hide-ui .toast {
+  display: none !important;
+}
+
+/* Global H key (hide-ui) hides the entire telescope HUD (including recall pill) for 100% clean full-screen captures */
+body.hide-ui .tele-root {
+  display: none !important;
+}
+
+/* Ensure HTML [hidden] always wins over display:flex/grid on telescope HUD elements */
+.tele-root [hidden] {
+  display: none !important;
+}
+
+.tele-root {
+  --t-bg: rgba(7, 11, 20, 0.78);
+  --t-bg-strong: rgba(8, 12, 22, 0.88);
+  --t-surface: rgba(255, 255, 255, 0.042);
+  --t-surface-hi: rgba(255, 255, 255, 0.085);
+  --t-border: rgba(168, 208, 255, 0.14);
+  --t-border-hi: rgba(110, 185, 255, 0.52);
+  --t-inner: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  --t-text: rgba(238, 245, 255, 0.96);
+  --t-muted: rgba(166, 192, 224, 0.72);
+  --t-accent: #60a5fa;
+  --t-accent-glow: rgba(96, 165, 250, 0.32);
+  --t-accent-bg: rgba(96, 165, 250, 0.18);
+  --t-warm: #fbbf24;
+  --t-ok: #34d399;
+  --t-warn: #f59e0b;
+  --t-err: #f87171;
+  --t-shadow: 0 18px 48px rgba(0, 0, 0, 0.65), 0 2px 10px rgba(0, 0, 0, 0.4);
+
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  pointer-events: none;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Segoe UI", system-ui, sans-serif;
+  color: var(--t-text);
+  user-select: none;
+  -webkit-font-smoothing: antialiased;
+}
+
+.tele-root.tele-night {
+  --t-bg: rgba(18, 4, 4, 0.84);
+  --t-bg-strong: rgba(14, 3, 3, 0.92);
+  --t-surface: rgba(255, 72, 64, 0.06);
+  --t-surface-hi: rgba(255, 72, 64, 0.13);
+  --t-border: rgba(255, 78, 68, 0.24);
+  --t-border-hi: rgba(255, 104, 92, 0.65);
+  --t-inner: inset 0 1px 0 rgba(255, 100, 90, 0.1);
+  --t-text: rgba(255, 128, 118, 0.96);
+  --t-muted: rgba(220, 86, 78, 0.74);
+  --t-accent: #ff4d42;
+  --t-accent-glow: rgba(255, 77, 66, 0.35);
+  --t-accent-bg: rgba(255, 68, 58, 0.22);
+  --t-warm: #ff705c;
+  --t-ok: #ff705c;
+  --t-warn: #ff4d42;
+  --t-err: #ff2d20;
+}
+
+.tele-root[hidden] {
+  display: none;
+}
+
+.tele-svg {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+  display: block;
+}
+
+/* ---------------- Top Observation Telemetry Pill ---------------- */
+.tele-topbar {
+  position: absolute;
+  top: 56px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 5px 12px;
+  background: var(--t-bg);
+  backdrop-filter: blur(22px) saturate(140%);
+  -webkit-backdrop-filter: blur(22px) saturate(140%);
+  border: 1px solid var(--t-border);
+  border-radius: 999px;
+  box-shadow: var(--t-shadow), var(--t-inner);
+  pointer-events: auto;
+  max-width: calc(100vw - 24px);
+  white-space: nowrap;
+}
+
+.tele-target-badge {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+.tele-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--t-muted);
+  flex-shrink: 0;
+  transition: background 180ms ease, box-shadow 180ms ease;
+}
+.tele-dot.tracking {
+  background: var(--t-ok);
+  box-shadow: 0 0 10px var(--t-ok);
+}
+
+.tele-sep {
+  width: 1px;
+  height: 14px;
+  background: var(--t-border);
+  flex-shrink: 0;
+}
+
+.tele-mono {
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-size: 11px;
+  color: var(--t-muted);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+}
+
+.tele-mono strong {
+  color: var(--t-text);
+  font-weight: 600;
+}
+
+.tele-top-actions {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  margin-left: 2px;
+}
+
+.tele-icon-btn {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--t-muted);
+  font-size: 11px;
+  font-weight: 600;
+  padding: 4px 8px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background 130ms ease, color 130ms ease, border-color 130ms ease, transform 100ms ease;
+}
+
+.tele-icon-btn:hover {
+  background: var(--t-surface-hi);
+  color: var(--t-text);
+}
+
+.tele-icon-btn:active {
+  transform: scale(0.96);
+}
+
+.tele-icon-btn.on {
+  background: var(--t-accent-bg);
+  border-color: var(--t-border-hi);
+  color: var(--t-text);
+  box-shadow: 0 0 12px var(--t-accent-glow);
+}
+
+.tele-icon-btn.exit {
+  color: var(--t-warm);
+}
+.tele-icon-btn.exit:hover {
+  background: rgba(251, 191, 36, 0.14);
+}
+
+.tele-zoom-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.tele-zoom-btn {
+  appearance: none;
+  width: 21px;
+  height: 21px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  border: 1px solid var(--t-border);
+  background: var(--t-surface);
+  color: var(--t-text);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+  transition: background 120ms ease, border-color 120ms ease;
+}
+.tele-zoom-btn:hover {
+  background: var(--t-accent-bg);
+  border-color: var(--t-border-hi);
+}
+
+/* ---------------- Quick Multi-Wavelength Spectrum Strip ---------------- */
+.tele-strip {
+  position: absolute;
+  bottom: 70px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  padding: 4px 8px;
+  background: var(--t-bg);
+  backdrop-filter: blur(22px) saturate(140%);
+  -webkit-backdrop-filter: blur(22px) saturate(140%);
+  border: 1px solid var(--t-border);
+  border-radius: 999px;
+  box-shadow: var(--t-shadow), var(--t-inner);
+  pointer-events: auto;
+  max-width: calc(100vw - 24px);
+  overflow-x: auto;
+}
+
+.tele-strip-btn {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--t-muted);
+  font-size: 11px;
+  font-weight: 600;
+  padding: 4px 9px;
+  border-radius: 999px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 120ms ease, color 120ms ease, border-color 120ms ease;
+}
+.tele-strip-btn:hover {
+  background: var(--t-surface-hi);
+  color: var(--t-text);
+}
+.tele-strip-btn.on {
+  background: var(--t-accent-bg);
+  border-color: var(--t-border-hi);
+  color: var(--t-text);
+  box-shadow: 0 0 12px var(--t-accent-glow);
+}
+
+.tele-strip-range {
+  width: 72px;
+  height: 4px;
+  -webkit-appearance: none;
+  appearance: none;
+  border-radius: 999px;
+  background: linear-gradient(to right, var(--t-accent) 0%, var(--t-accent) var(--pct, 85%), rgba(255, 255, 255, 0.14) var(--pct, 85%));
+  cursor: pointer;
+  margin: 0 4px;
+  outline: none;
+}
+.tele-strip-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #fff;
+  border: 2px solid var(--t-accent);
+  box-shadow: 0 0 8px var(--t-accent-glow);
+}
+
+/* ---------------- Bottom Floating Observatory Dock ---------------- */
+.tele-dock {
+  position: absolute;
+  bottom: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 7px;
+  background: var(--t-bg);
+  backdrop-filter: blur(22px) saturate(140%);
+  -webkit-backdrop-filter: blur(22px) saturate(140%);
+  border: 1px solid var(--t-border);
+  border-radius: 16px;
+  box-shadow: var(--t-shadow), var(--t-inner);
+  pointer-events: auto;
+  max-width: calc(100vw - 24px);
+  overflow-x: auto;
+}
+
+.tele-dock-btn {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--t-text);
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 6px 11px;
+  border-radius: 11px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 120ms ease, border-color 120ms ease, color 120ms ease, transform 100ms ease;
+}
+.tele-dock-btn:hover {
+  background: var(--t-surface-hi);
+}
+.tele-dock-btn:active {
+  transform: scale(0.97);
+}
+.tele-dock-btn.active {
+  background: var(--t-accent-bg);
+  border-color: var(--t-border-hi);
+  box-shadow: 0 0 14px var(--t-accent-glow);
+}
+
+.tele-dock-btn .tele-pill {
+  font-size: 9.5px;
+  font-family: ui-monospace, "SF Mono", Menlo, monospace;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--t-muted);
+}
+.tele-dock-btn.active .tele-pill {
+  background: var(--t-accent);
+  color: #05080f;
+  font-weight: 700;
+}
+
+/* ---------------- Clean View Discreet Recall Pill ---------------- */
+.tele-recall {
+  position: absolute;
+  bottom: 18px;
+  right: 18px;
+  pointer-events: auto;
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid var(--t-border);
+  background: var(--t-bg);
+  backdrop-filter: blur(16px);
+  color: var(--t-text);
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 6px 12px;
+  border-radius: 999px;
+  cursor: pointer;
+  box-shadow: var(--t-shadow);
+  opacity: 0.4;
+  transition: opacity 160ms ease, border-color 160ms ease;
+}
+.tele-recall:hover {
+  opacity: 1;
+  border-color: var(--t-border-hi);
+}
+
+/* ---------------- Draggable & Resizable Floating Observatory Console ---------------- */
+.tele-drawer {
+  position: absolute;
+  top: 108px;
+  right: 16px;
+  width: 392px;
+  height: calc(100vh - 196px);
+  min-width: 310px;
+  max-width: min(720px, calc(100vw - 24px));
+  min-height: 300px;
+  max-height: calc(100vh - 96px);
+  display: flex;
+  flex-direction: column;
+  background: var(--t-bg-strong);
+  backdrop-filter: blur(24px) saturate(150%);
+  -webkit-backdrop-filter: blur(24px) saturate(150%);
+  border: 1px solid var(--t-border);
+  border-radius: 18px;
+  box-shadow: var(--t-shadow), var(--t-inner);
+  pointer-events: auto;
+  overflow: hidden;
+}
+
+.tele-drawer.dragging,
+.tele-drawer.resizing {
+  border-color: var(--t-border-hi);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.78), 0 0 0 1px var(--t-accent-glow);
+}
+
+/* Console Header (Drag Handle + Integrated Segmented Tabs) */
+.tele-drawer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 10px 9px 12px;
+  border-bottom: 1px solid var(--t-border);
+  background: rgba(255, 255, 255, 0.025);
+  cursor: grab;
+  flex-shrink: 0;
+}
+.tele-drawer.dragging .tele-drawer-head {
+  cursor: grabbing;
+}
+
+.tele-drag-grip {
+  display: grid;
+  grid-template-columns: repeat(2, 3px);
+  gap: 2.5px;
+  opacity: 0.42;
+  flex-shrink: 0;
+}
+.tele-drag-grip span {
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: var(--t-text);
+}
+.tele-drawer-head:hover .tele-drag-grip {
+  opacity: 0.85;
+}
+
+.tele-drawer-tabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.28);
+  border: 1px solid var(--t-border);
+  flex: 1;
+  min-width: 0;
+}
+
+.tele-drawer-tab {
+  appearance: none;
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  border: none;
+  background: transparent;
+  color: var(--t-muted);
+  font-size: 11px;
+  font-weight: 600;
+  padding: 5px 7px;
+  border-radius: 8px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 130ms ease, color 130ms ease;
+}
+.tele-drawer-tab:hover {
+  color: var(--t-text);
+}
+.tele-drawer-tab.on {
+  background: var(--t-accent-bg);
+  color: var(--t-text);
+  box-shadow: inset 0 0 0 1px var(--t-border-hi);
+}
+
+.tele-drawer-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+.tele-drawer-title {
+  display: none;
+}
+
+.tele-drawer-body {
+  flex: 1;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 12px 13px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(168, 208, 255, 0.22) transparent;
+}
+.tele-drawer-body::-webkit-scrollbar {
+  width: 6px;
+}
+.tele-drawer-body::-webkit-scrollbar-thumb {
+  background: rgba(168, 208, 255, 0.22);
+  border-radius: 999px;
+}
+
+/* Resize Rails & Corner Grips */
+.tele-resize {
+  position: absolute;
+  z-index: 5;
+  touch-action: none;
+}
+.tele-resize-w {
+  left: 0;
+  top: 14px;
+  bottom: 14px;
+  width: 7px;
+  cursor: ew-resize;
+}
+.tele-resize-e {
+  right: 0;
+  top: 14px;
+  bottom: 14px;
+  width: 7px;
+  cursor: ew-resize;
+}
+.tele-resize-s {
+  bottom: 0;
+  left: 14px;
+  right: 14px;
+  height: 7px;
+  cursor: ns-resize;
+}
+.tele-resize-sw {
+  left: 0;
+  bottom: 0;
+  width: 14px;
+  height: 14px;
+  cursor: nesw-resize;
+}
+.tele-resize-se {
+  right: 0;
+  bottom: 0;
+  width: 16px;
+  height: 16px;
+  cursor: nwse-resize;
+}
+.tele-resize-se::after {
+  content: "";
+  position: absolute;
+  right: 5px;
+  bottom: 5px;
+  width: 7px;
+  height: 7px;
+  border-right: 1.5px solid var(--t-muted);
+  border-bottom: 1.5px solid var(--t-muted);
+  border-bottom-right-radius: 2px;
+  opacity: 0.45;
+  transition: opacity 120ms ease, border-color 120ms ease;
+}
+.tele-resize-se:hover::after {
+  opacity: 1;
+  border-color: var(--t-accent);
+}
+.tele-resize-w:hover,
+.tele-resize-e:hover {
+  background: linear-gradient(to right, transparent, var(--t-accent-glow), transparent);
+}
+.tele-resize-s:hover {
+  background: linear-gradient(to bottom, transparent, var(--t-accent-glow), transparent);
+}
+
+/* ---------------- Section Blocks & Headers ---------------- */
+.tele-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 11px;
+  border-radius: 13px;
+  border: 1px solid var(--t-border);
+  background: var(--t-surface);
+  box-shadow: var(--t-inner);
+}
+
+.tele-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.tele-section-label {
+  font-size: 10.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: var(--t-muted);
+}
+
+/* ---------------- Segmented Pill Switch ---------------- */
+.tele-seg {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.3);
+  border: 1px solid var(--t-border);
+}
+
+.tele-seg-btn {
+  appearance: none;
+  flex: 1;
+  border: none;
+  background: transparent;
+  color: var(--t-muted);
+  font-size: 11px;
+  font-weight: 600;
+  padding: 5px 6px;
+  border-radius: 7px;
+  cursor: pointer;
+  white-space: nowrap;
+  text-align: center;
+  transition: background 130ms ease, color 130ms ease, box-shadow 130ms ease;
+}
+.tele-seg-btn:hover {
+  color: var(--t-text);
+}
+.tele-seg-btn.on {
+  background: var(--t-accent-bg);
+  color: var(--t-text);
+  box-shadow: inset 0 0 0 1px var(--t-border-hi), 0 0 10px var(--t-accent-glow);
+}
+
+/* ---------------- Tactile Instrument Toggle Tiles (with LED) ---------------- */
+.tele-toggle-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(144px, 1fr));
+  gap: 6px;
+}
+
+.tele-toggle {
+  appearance: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--t-border);
+  background: rgba(255, 255, 255, 0.025);
+  color: var(--t-muted);
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  text-align: left;
+  transition: background 120ms ease, border-color 120ms ease, color 120ms ease;
+}
+.tele-toggle:hover {
+  background: var(--t-surface-hi);
+  color: var(--t-text);
+}
+.tele-toggle.on {
+  background: var(--t-accent-bg);
+  border-color: var(--t-border-hi);
+  color: var(--t-text);
+}
+
+.tele-led {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.18);
+  flex-shrink: 0;
+  transition: background 140ms ease, box-shadow 140ms ease;
+}
+.tele-toggle.on .tele-led {
+  background: var(--t-ok);
+  box-shadow: 0 0 8px var(--t-ok);
+}
+
+/* ---------------- Search Box with Icon ---------------- */
+.tele-search-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.tele-search-ico {
+  position: absolute;
+  left: 11px;
+  color: var(--t-muted);
+  pointer-events: none;
+}
+
+.tele-search {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 8px 11px;
+  border-radius: 11px;
+  border: 1px solid var(--t-border);
+  background: rgba(0, 0, 0, 0.28);
+  color: var(--t-text);
+  font-size: 12px;
+  outline: none;
+  transition: border-color 130ms ease, background 130ms ease, box-shadow 130ms ease;
+}
+.tele-search-wrap .tele-search {
+  padding-left: 32px;
+}
+.tele-search:focus {
+  border-color: var(--t-border-hi);
+  background: rgba(0, 0, 0, 0.4);
+  box-shadow: 0 0 0 3px var(--t-accent-glow);
+}
+
+/* ---------------- Chips & Pills ---------------- */
+.tele-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.tele-chip {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: 1px solid var(--t-border);
+  background: rgba(255, 255, 255, 0.035);
+  color: var(--t-muted);
+  font-size: 11px;
+  font-weight: 600;
+  padding: 4px 9px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background 120ms ease, border-color 120ms ease, color 120ms ease;
+}
+.tele-chip:hover {
+  background: var(--t-surface-hi);
+  color: var(--t-text);
+}
+.tele-chip.on {
+  background: var(--t-accent-bg);
+  border-color: var(--t-border-hi);
+  color: var(--t-text);
+}
+
+/* ---------------- Target Catalog List ---------------- */
+.tele-list {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.tele-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  background: rgba(255, 255, 255, 0.025);
+  cursor: pointer;
+  text-align: left;
+  color: var(--t-text);
+  transition: background 120ms ease, border-color 120ms ease;
+}
+.tele-item:hover {
+  background: var(--t-surface-hi);
+}
+.tele-item.selected {
+  background: var(--t-accent-bg);
+  border-color: var(--t-border-hi);
+}
+
+.tele-item-main {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.tele-item-title {
+  font-size: 12px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tele-item-sub {
+  font-size: 10.5px;
+  color: var(--t-muted);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.tele-alt-tag {
+  font-family: ui-monospace, "SF Mono", Menlo, monospace;
+  font-size: 10px;
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--t-muted);
+  flex-shrink: 0;
+}
+.tele-alt-tag.up {
+  color: var(--t-ok);
+  background: rgba(52, 211, 153, 0.14);
+}
+
+/* ---------------- Cards & 24h Altitude Chart ---------------- */
+.tele-card {
+  padding: 10px 11px;
+  border-radius: 13px;
+  border: 1px solid var(--t-border);
+  background: var(--t-surface);
+  box-shadow: var(--t-inner);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.tele-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.tele-card-title {
+  font-size: 12.5px;
+  font-weight: 700;
+}
+.tele-card-meta {
+  font-size: 11px;
+  color: var(--t-muted);
+  line-height: 1.4;
+}
+
+.tele-alt-chart {
+  width: 100%;
+  height: 58px;
+  border-radius: 9px;
+  background: rgba(0, 0, 0, 0.34);
+  border: 1px solid var(--t-border);
+  display: block;
+}
+
+/* ---------------- Buttons ---------------- */
+.tele-btn-row {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.tele-btn {
+  appearance: none;
+  flex: 1;
+  min-width: 86px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 1px solid var(--t-border);
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--t-text);
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 7px 10px;
+  border-radius: 10px;
+  cursor: pointer;
+  text-align: center;
+  transition: background 120ms ease, border-color 120ms ease, filter 120ms ease, transform 100ms ease;
+}
+.tele-btn:hover {
+  background: rgba(255, 255, 255, 0.12);
+  border-color: var(--t-border-hi);
+}
+.tele-btn:active {
+  transform: scale(0.98);
+}
+.tele-btn.primary {
+  background: var(--t-accent);
+  border-color: transparent;
+  color: #060a14;
+  font-weight: 700;
+}
+.tele-btn.primary:hover {
+  filter: brightness(1.1);
+}
+.tele-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* ---------------- Adaptive Visual Survey Cards ---------------- */
+.tele-survey-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 7px;
+}
+
+.tele-survey-card {
+  appearance: none;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  padding: 9px 10px 9px 12px;
+  border-radius: 11px;
+  border: 1px solid var(--t-border);
+  background: rgba(255, 255, 255, 0.028);
+  color: var(--t-text);
+  cursor: pointer;
+  text-align: left;
+  overflow: hidden;
+  transition: background 130ms ease, border-color 130ms ease, transform 100ms ease;
+}
+.tele-survey-card::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  background: var(--band-col, var(--t-accent));
+  opacity: 0.6;
+  transition: opacity 130ms ease, width 130ms ease;
+}
+.tele-survey-card:hover {
+  background: var(--t-surface-hi);
+  border-color: rgba(180, 215, 255, 0.28);
+}
+.tele-survey-card:hover::before {
+  opacity: 1;
+}
+.tele-survey-card.on {
+  background: var(--t-accent-bg);
+  border-color: var(--t-border-hi);
+  box-shadow: 0 0 14px var(--t-accent-glow);
+}
+.tele-survey-card.on::before {
+  opacity: 1;
+  width: 4px;
+}
+
+.tele-band-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 9.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--t-muted);
+}
+
+.tele-band-swatch {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+/* ---------------- Precision Optical Faders ---------------- */
+.tele-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.tele-field-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11.5px;
+  color: var(--t-text);
+}
+
+.tele-val-badge {
+  font-family: ui-monospace, "SF Mono", Menlo, monospace;
+  font-size: 10.5px;
+  font-weight: 600;
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.34);
+  border: 1px solid var(--t-border);
+  color: var(--t-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.tele-range {
+  width: 100%;
+  height: 5px;
+  -webkit-appearance: none;
+  appearance: none;
+  border-radius: 999px;
+  background: linear-gradient(to right, var(--t-accent) 0%, var(--t-accent) var(--pct, 50%), rgba(255, 255, 255, 0.13) var(--pct, 50%));
+  cursor: pointer;
+  outline: none;
+}
+.tele-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #f8fbff;
+  border: 2px solid var(--t-accent);
+  box-shadow: 0 0 10px var(--t-accent-glow);
+  transition: transform 100ms ease;
+}
+.tele-range:hover::-webkit-slider-thumb {
+  transform: scale(1.14);
+}
+
+/* ---------------- Collapsible Instrument Accordions ---------------- */
+.tele-accordion {
+  border-radius: 13px;
+  border: 1px solid var(--t-border);
+  background: var(--t-surface);
+  overflow: hidden;
+}
+.tele-accordion summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 9px 11px;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--t-muted);
+  cursor: pointer;
+  user-select: none;
+}
+.tele-accordion summary::-webkit-details-marker {
+  display: none;
+}
+.tele-accordion summary::after {
+  content: "▸";
+  font-size: 11px;
+  transition: transform 140ms ease;
+}
+.tele-accordion[open] summary::after {
+  transform: rotate(90deg);
+}
+.tele-accordion[open] summary {
+  color: var(--t-text);
+  border-bottom: 1px solid var(--t-border);
+}
+.tele-accordion-body {
+  padding: 10px 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+/* ---------------- FITS / Astro-TIFF Drag-and-Drop Zone ---------------- */
+.tele-dropzone {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 12px 10px;
+  border-radius: 11px;
+  border: 1.5px dashed rgba(168, 208, 255, 0.28);
+  background: rgba(0, 0, 0, 0.22);
+  color: var(--t-muted);
+  font-size: 11.5px;
+  text-align: center;
+  cursor: pointer;
+  transition: border-color 140ms ease, background 140ms ease, color 140ms ease;
+}
+.tele-dropzone:hover,
+.tele-dropzone.over {
+  border-color: var(--t-accent);
+  background: var(--t-accent-bg);
+  color: var(--t-text);
+}
+
+/* ---------------- Status Bar & Credits ---------------- */
+.tele-status-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 9px;
+  border: 1px solid var(--t-border);
+  background: rgba(0, 0, 0, 0.25);
+  font-size: 11px;
+}
+.tele-status-bar.ready { border-color: rgba(52, 211, 153, 0.35); color: var(--t-ok); }
+.tele-status-bar.loading { border-color: rgba(96, 165, 250, 0.4); color: var(--t-accent); }
+.tele-status-bar.warn { border-color: rgba(245, 158, 11, 0.4); color: var(--t-warn); }
+.tele-status-bar.err { border-color: rgba(248, 113, 113, 0.4); color: var(--t-err); }
+
+.tele-credit {
+  font-size: 10px;
+  color: var(--t-muted);
+  line-height: 1.35;
+  opacity: 0.82;
+}
+
+/* Loading pulse animation */
+@keyframes tele-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.45; }
+}
+.tele-loading {
+  animation: tele-pulse 1.1s ease-in-out infinite;
+}
+
+/* ---------------- Interactive A/B Split Curtain Handle ---------------- */
+.tele-split-handle {
+  position: absolute;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: 28px;
+  height: 52px;
+  border-radius: 999px;
+  border: 1px solid var(--t-border-hi);
+  background: var(--t-bg-strong);
+  backdrop-filter: blur(16px);
+  color: var(--t-text);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: ew-resize;
+  pointer-events: auto;
+  box-shadow: var(--t-shadow), 0 0 16px var(--t-accent-glow);
+}
+
+/* Keyboard shortcut badge */
+.tele-kbd {
+  display: inline-block;
+  font-family: ui-monospace, "SF Mono", Menlo, monospace;
+  font-size: 9.5px;
+  padding: 1px 4px;
+  border-radius: 4px;
+  border: 1px solid var(--t-border);
+  background: rgba(0, 0, 0, 0.35);
+  color: var(--t-muted);
+}
+
+/* Responsive bottom sheet on narrow screens */
+@media (max-width: 720px) {
+  .tele-drawer {
+    top: auto !important;
+    left: 10px !important;
+    right: 10px !important;
+    bottom: 72px !important;
+    width: auto !important;
+    height: 52vh !important;
+    max-width: none;
+  }
+  .tele-topbar .tele-hide-sm {
+    display: none;
+  }
+}

@@ -44,6 +44,7 @@ import type { V3 } from "../cine/rig";
 import { viewBlend } from "./camrig";
 import { clearStand, sceneryContact } from "../system/scenery-contact";
 import { drawnRefractivity, refractDirection } from "../system/refraction";
+import { eclOf } from "../system/orientation";
 import { fleet } from "../fleet";
 import { VESSEL_IDS } from "../vessels";
 import type { CameraController } from "../controls";
@@ -413,13 +414,14 @@ function rigStep(this: CameraController, dt: number, move: number[], fast: boole
       // the view free: fixed on the ground, turning with it (the sky wheels overhead — a time-lapse's
       // camera); turned by the user, fixed again as it is then
       const now = [s.yaw, s.pitch, s.roll].join();
-      // (a star tracked: held at the centre, level on the place's geodetic up — turned by the player, let go)
+      // (a star or deep-sky object tracked: held at the centre, level on local up or celestial North — turned by the player, let go)
       if (R.star && R.lookKey && R.lookKey !== now) R.star = null;
       if (R.star && w.ours) {
         const zen = figureUp(ref.id, X, t);
         // (where it is seen: aberrated by the view's own motion — the Earth's — 20″ off its catalogue's place)
         const f = refracted(ref.id, aberrateRep(R.star, V), zen);
-        let u = sub3(zen, lin(f, dot3(zen, f), f, 0));
+        const refUp = R.northUp ? eclOf([0, 0, 1]) : zen;
+        let u = sub3(refUp, lin(f, dot3(refUp, f), f, 0));
         if (Math.hypot(...u) < 1e-6) u = sub3(w.up, lin(f, dot3(w.up, f), f, 0));
         this.rigPlace(w.ours, X, f, unitV(u), V);
         R.look = null;

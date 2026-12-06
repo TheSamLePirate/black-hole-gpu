@@ -11,6 +11,7 @@ import { OUR_TARGETS } from "../settings";
 import { NAMED_STARS } from "../skychart";
 import { nextSeen, type Observable, seenAt, type SeenWindow, spotOf } from "../system/observing";
 import { BODY_NAMES } from "../targeting";
+import { findMessier, MESSIER } from "../telescope/messier";
 import { button, el, h, modal } from "./kit";
 
 export interface ObserveHost {
@@ -22,12 +23,12 @@ export interface ObserveHost {
   aim(o: Observable, at?: number): string | null;
 }
 
-type Group = "sky" | "planets" | "moons" | "stars" | "far";
+type Group = "sky" | "planets" | "moons" | "dso" | "stars" | "far";
 export interface ObserveItem {
   o: Observable;
   name: string;
   group: Group;
-  /** its key: a body's id, "star:Name", "iss", "wormhole" */
+  /** its key: a body's id, "messier:M42", "star:Name", "iss", "wormhole" */
   key: string;
 }
 
@@ -35,6 +36,7 @@ const GROUPS: [Group, string][] = [
   ["sky", "The Sun, the Moon, the ISS"],
   ["planets", "Planets"],
   ["moons", "Moons and dwarf worlds"],
+  ["dso", "Deep sky (Messier)"],
   ["stars", "Bright stars"],
   ["far", "The wormhole"],
 ];
@@ -49,6 +51,13 @@ export function observeCatalog(): ObserveItem[] {
     out.push({ o: { kind: "body", id }, name: t(BODY_NAMES[id] ?? id), group, key: id });
   }
   out.push({ o: { kind: "iss" }, name: t("ISS"), group: "sky", key: "iss" });
+  for (const m of MESSIER)
+    out.push({
+      o: { kind: "dso", id: m.id, name: `${m.id} · ${m.name}`, v: m.v, angRad: m.angRad },
+      name: `${m.id} · ${m.name}`,
+      group: "dso",
+      key: `messier:${m.id}`,
+    });
   for (const s of [...NAMED_STARS].sort((a, b) => a.mag - b.mag).slice(0, 60))
     out.push({ o: { kind: "star", name: s.name, v: s.v }, name: s.name, group: "stars", key: `star:${s.name}` });
   out.push({ o: { kind: "wormhole" }, name: t("Wormhole (Gargantua beyond it)"), group: "far", key: "wormhole" });
@@ -74,8 +83,10 @@ export function findObservable(q: string, list = observeCatalog()): ObserveItem 
   const fold = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
   const n = fold(q);
   if (THROUGH_THE_MOUTH.some((a) => n === a || n.startsWith(`${a} `))) return list.find((x) => x.key === "wormhole") ?? null;
+  const messier = findMessier(q);
+  if (messier) return list.find((x) => x.key === `messier:${messier.id}`) ?? null;
   return (
-    list.find((x) => fold(x.key) === n || fold(x.name) === n || fold(x.key.replace(/^star:/, "")) === n) ??
+    list.find((x) => fold(x.key) === n || fold(x.name) === n || fold(x.key.replace(/^(star|messier):/, "")) === n) ??
     list.find((x) => fold(x.name).startsWith(n) || fold(x.key).startsWith(n)) ??
     null
   );

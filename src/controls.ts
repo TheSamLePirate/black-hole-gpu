@@ -1621,9 +1621,17 @@ export class CameraController {
     clearAt: "",
     /** the next placement a cut, not a turn from the aim before (a scene applied, a multiple exposure's frame) */
     cut: false,
-    /** a tripod tracking a star: its direction [unit, home frame] held at the view's centre as the sky turns (a
+    /** a tripod tracking a star or deep-sky object: its direction [unit, home frame] held at the view's centre as the sky turns (a
      *  telescope's mount); turned by the player, free again */
     star: null as Vec3 | null,
+    /** metadata for the tracked sidereal target (name, catalog key, angular radius [rad]) */
+    starName: "",
+    starKey: "",
+    starAng: 0,
+    /** last sidereal target aimed, preserved after manual pan so "Recenter" can re-acquire it */
+    lastSkyTarget: null as { key: string; name: string; v: Vec3; ang: number } | null,
+    /** equatorial mount orientation: celestial North up instead of local horizon up */
+    northUp: false,
     /** the tripod's free view: its forward and up on the body's own axes (as offsets from its foot) */
     look: null as { f: Vec3; u: Vec3 } | null,
     lookKey: "",

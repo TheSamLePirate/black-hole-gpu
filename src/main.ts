@@ -44,6 +44,7 @@ import { GisService } from "./gis/service";
 import { idbStore } from "./gis/store";
 import { atlasGis } from "./gis/atlas-layers";
 import { gisApi } from "./gis/api";
+import { TelescopeController } from "./telescope/controller";
 import { gisMarks } from "./gis/marks";
 import type { Framing as GisFraming } from "./gis/frame";
 import { GisPanel } from "./ui/gis-panel";
@@ -7970,16 +7971,25 @@ async function main() {
       const why = vc.standOn("earth" as Body);
       if (why) return why;
     }
-    if (o.kind === "star") {
-      if (vc.s.telescope) vc.setTelescope(false);
+    if (o.kind === "star" || o.kind === "dso") {
       if (vc.s.lookAt) vc.setLookAt(false);
+      const ang = o.kind === "dso" ? o.angRad : 0;
+      const key = o.kind === "dso" ? `messier:${o.id}` : `star:${o.name}`;
       vc.rig.star = [...o.v] as Vec3;
+      vc.rig.starName = o.name;
+      vc.rig.starKey = key;
+      vc.rig.starAng = ang;
+      vc.rig.lastSkyTarget = { key, name: o.name, v: [...o.v] as Vec3, ang };
       // (its look not yet the player's: not let go at the first frame for a turn it did not make)
       vc.rig.lookKey = "";
-      vc.setFov(2);
+      if (!vc.s.telescope) vc.setTelescope(true);
+      else vc.setFov(ang > 0 ? Math.max(0.15, Math.min(12, ((ang * 360) / Math.PI) * 2.8)) : 2);
       panel.toast(tf("{0} — held at the centre as the sky turns; drag to let it go", o.name));
     } else {
       vc.rig.star = null;
+      vc.rig.starName = "";
+      vc.rig.starKey = "";
+      vc.rig.starAng = 0;
       const id = (o.kind === "body" ? o.id : o.kind) as Target;
       if (vc.s.target !== id && !vc.selectTarget(id, { focus: false })) return tf("{0} is not in this universe", BODY_NAMES[id] ?? id);
       if (!vc.s.lookAt) vc.setLookAt(true);
@@ -8000,6 +8010,56 @@ async function main() {
     now: () => utcOf(sim.time),
     aim: (o, at) => observeAt(o, at),
   });
+  const telescopeCtrl = new TelescopeController({
+    camera,
+    renderer,
+    canvas,
+    getTime: () => sim.time,
+    getPlace: () => {
+      const p = skyPlace();
+      return p ? { lat: p.lat, lon: p.lon } : null;
+    },
+    observeAt: (o, at) => observeAt(o, at),
+    toggleTelescope: () => toggleTelescope(),
+    setSkyOption: (k, on) => {
+      const vc = camera.viewController();
+      settings[k] = vc.s[k] = on;
+      if (k === "skyLines") settings.skyNames = vc.s.skyNames = on;
+      onSettingsChange(k === "skyLines" ? ["skyLines", "skyNames"] : [k]);
+      refreshGui();
+      touch();
+    },
+    setSkyOpacity: (opacity) => {
+      const clamped = Math.max(0.05, Math.min(1, opacity));
+      const vc = camera.viewController();
+      settings.skyChartOpacity = vc.s.skyChartOpacity = clamped;
+      onSettingsChange(["skyChartOpacity"]);
+      refreshGui();
+      touch();
+    },
+    onSettingsChanged: (keys) => {
+      onSettingsChange(keys as (keyof Settings)[]);
+      refreshGui();
+      touch();
+    },
+    downloadBlob: (blob, filename) => download(blob, filename),
+    touch: () => touch(),
+  });
+  const telescopeHandle = telescopeCtrl.api();
+  window.addEventListener(
+    "keydown",
+    (e) => {
+      if (e.key === "Escape" && telescopeCtrl.ui.isOpen) {
+        if (document.activeElement instanceof HTMLInputElement || document.activeElement instanceof HTMLTextAreaElement) return;
+        if (telescopeCtrl.handleEscape()) {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+        }
+      }
+    },
+    { capture: true },
+  );
+
   /**
    * The telescope's spot meter (its option, on by default): where the target's disc is in the image — its centre
    * (fractions of the width and the height) and its radius (a fraction of the height; the mouth's for a body beyond
@@ -8007,9 +8067,10 @@ async function main() {
    * out of the view).
    */
   function telescopeSpot(): { x: number; y: number; r: number; key: string; solid: boolean } | null {
-    const vs = camera.viewSettings();
-    if (!vs.telescope || !vs.telescopeSpot || !vs.autoExposure) return null;
-    const info = camera.viewController().targetInfo();
+    const vc = camera.viewController();
+    const vs = vc.s;
+    if (!vs.telescope || !vs.telescopeSpot || !vs.autoExposure || vc.rig.star) return null;
+    const info = vc.targetInfo();
     if (!info) return null;
     const tanH = Math.tan((vs.fov * Math.PI) / 360);
     const ndc = projectLook(info.cam, info.look, tanH, canvas.width / Math.max(canvas.height, 1));
@@ -8026,9 +8087,27 @@ async function main() {
     const solid = !["hole", "wormhole", "star", "barycentre"].includes(vs.target);
     return x + r < 0 || x - r > 1 || y + r < 0 || y - r > 1 ? null : { x, y, r, key: String(vs.target), solid };
   }
-  /** The observatory opened (a search typed), or why not. */
+  /** The observatory opened (a search typed): opens the AAA Telescope eyepiece with the Targets drawer. */
   function openObserve(query = "") {
     if (observePage.isOpen) return void observePage.hide();
+    if (camera.viewSettings().telescope) {
+      telescopeCtrl.ui.toggleDrawer("targets");
+      return;
+    }
+    const vc = camera.viewController();
+    if (!vc.s.telescope) toggleTelescope();
+    telescopeCtrl.tick();
+    if (vc.s.telescope) {
+      telescopeCtrl.ui.setDrawer("targets");
+      if (query) {
+        const inp = telescopeCtrl.ui.root.querySelector<HTMLInputElement>('[data-testid="tele-target-search"]');
+        if (inp) {
+          inp.value = query;
+          inp.dispatchEvent(new Event("input"));
+        }
+      }
+      return;
+    }
     const why = observePage.open(query);
     if (why) panel.toast(why);
   }
@@ -9098,6 +9177,7 @@ async function main() {
       },
     },
     gis: gisHandle,
+    telescopeApi: telescopeHandle,
     atlas: {
       search: async (q, body) => {
         const out: { name: string; body: string; lat: number; lon: number; kind: string; detail?: string }[] = [];
@@ -9944,6 +10024,7 @@ async function main() {
     pwa,
     netLight,
     gis: gisHandle,
+    telescope: telescopeHandle,
     // (an itinerary: its stops voyaged to in turn, through the wormhole where one lies beyond it; null: begun)
     tour: (stops: Target[], hold?: number) => startTour(stops, hold),
     touring: () => (tour ? { stop: tour.stops[Math.max(0, tour.i - 1)] ?? null, i: tour.i, of: tour.stops.length } : null),
@@ -10006,6 +10087,21 @@ async function main() {
 
   // -------------------------------------------------------------------- loop
   const viewOverlay = new ViewOverlay(overlay, settings, camera, renderer);
+  viewOverlay.telescopeExtras = (cam) => {
+    const ex = telescopeCtrl.overlayOptions;
+    const comp = telescopeCtrl.celestialCompass(cam);
+    return {
+      reticle: ex.reticle,
+      showMeasures: ex.showMeasures,
+      vignette: ex.vignette,
+      cleanView: ex.cleanView,
+      nightVision: ex.nightVision,
+      splitX: ex.splitX,
+      northAngleRad: comp.north,
+      eastAngleRad: comp.east,
+      domHud: telescopeCtrl.ui.isOpen,
+    };
+  };
   let last = performance.now();
   const loopIv: number[] = [];
   let renderedAt = 0;
@@ -11227,6 +11323,7 @@ async function main() {
     // (the resolution governor — game/governor.ts, out of main() since 13 Nov 2026, audit AR-12: the scale, the tier, the raster
     // pipeline's fallback, decided on what was measured)
     governor.tick(dt, lastStats?.phase);
+    telescopeCtrl.tick();
     cpuProf.time("overlay (guide, marker)", () => viewOverlay.draw(chart && !renderer.offlineActive ? chart : null, chartKey));
     const hideSceneryCredit = !renderer.earthScenery.active;
     if (sceneryCredit.hidden !== hideSceneryCredit) sceneryCredit.hidden = hideSceneryCredit;

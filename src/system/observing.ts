@@ -12,8 +12,13 @@ import type { Vec3 } from "../physics";
 const D = Math.PI / 180;
 const MIN = 60e3;
 
-/** What is looked for: a body of ours (its id), a named star (its direction, home frame), the ISS, the wormhole's mouth. */
-export type Observable = { kind: "body"; id: string } | { kind: "star"; name: string; v: Vec3 } | { kind: "iss" } | { kind: "wormhole" };
+/** What is looked for: a body of ours (its id), a named star, a deep-sky object (direction, home frame), the ISS, the wormhole's mouth. */
+export type Observable =
+  | { kind: "body"; id: string }
+  | { kind: "star"; name: string; v: Vec3 }
+  | { kind: "dso"; id: string; name: string; v: Vec3; angRad: number }
+  | { kind: "iss" }
+  | { kind: "wormhole" };
 
 export interface SkySpot {
   /** azimuth (from the north, eastwards) and geometric altitude [°] */
@@ -61,7 +66,8 @@ export function spotOf(o: Observable, lat: number, lon: number, ms: number): Sky
   switch (o.kind) {
     case "body":
       return azAltAt(o.id, la, lo, 0, ms);
-    case "star": {
+    case "star":
+    case "dso": {
       // (a fixed direction: a point far along it from the place)
       const p = earthPointKm(la, lo, 0, ms);
       return azAltOfKm([p[0] + o.v[0] * 1e15, p[1] + o.v[1] * 1e15, p[2] + o.v[2] * 1e15], la, lo, 0, ms);

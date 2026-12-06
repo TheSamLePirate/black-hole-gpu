@@ -1,6 +1,7 @@
 import { type EotsAsk, type EotsTarget, eotsAxes, type HotSpot, MESH_MAX, ThermalView } from "./system/thermal-view";
 import { TrafficLightRenderer, type TrafficLamp } from "./traffic/light-renderer";
 import { GisDrapePass } from "./gis/drape-pass";
+import { DeepSkyPass, type DeepSkyRenderParams } from "./telescope/deep-sky-pass";
 import { holeFleet } from "./holefleet";
 import { alsEnds } from "./world/approach-lights";
 import { ilsAt } from "./world/approaches";
@@ -2059,6 +2060,7 @@ export class Renderer {
     this.displayBuf = device.createBuffer({ size: 512, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
     this.chart = new ChartOverlay(device, src.overlay);
     this.magneto = new ChartOverlay(device, src.overlay, true);
+    this.deepSky = new DeepSkyPass(device);
     // (trace.wgsl: the colours' LUTs at LUT_OFF — the synchrotron's from LUT_N = BB_LUT_SIZE)
     const lut = buildBlackbodyLUT();
     const sync = buildSynchrotronLUT();
@@ -2796,7 +2798,18 @@ export class Renderer {
 
   /** the sky chart's lines over the image (skychart.ts) */
   private chart: ChartOverlay;
+  /** deep-sky survey compositing pass for the AAA telescope (telescope/deep-sky-pass.ts) */
+  readonly deepSky: DeepSkyPass;
   private chartDirty = false;
+  /** Updates deep-sky render parameters and marks the overlay dirty so paused frames redraw immediately. */
+  setDeepSkyParams(p: Partial<DeepSkyRenderParams>) {
+    Object.assign(this.deepSky.params, p);
+    this.chartDirty = true;
+  }
+  /** Marks the deep-sky pass dirty after a cutout upload or clear. */
+  markDeepSkyDirty() {
+    this.chartDirty = true;
+  }
   /** the sky chart's lines from now on (skychart.ts's segments; none: null) — redrawn at once, even over a
    *  still image */
   setChart(segs: Float32Array | null, count: number) {
@@ -3016,6 +3029,47 @@ export class Renderer {
       sy = (target.height * k) / outH;
     return [sx, sy, (1 - sx) / 2, (1 - sy) / 2];
   }
+  private encodeDeepSky(
+    enc: GPUCommandEncoder,
+    s: Settings,
+    t: Target,
+    view: GPUTextureView,
+    format: GPUTextureFormat,
+    outW: number,
+    outH: number,
+    letterbox: boolean,
+  ) {
+    if (!s.telescope || !this.deepSky.active) return;
+    const cam = this.lastCam ?? cameraFrame(s);
+    const ship =
+      (s.ship || this.craftsShown) && this.ship.ready
+        ? {
+            view: this.ship.target(t.hdr).resolved.createView(),
+            scene: this.ship.target(t.hdr).scene.createView(),
+            rect: this.ship.rectFor(t.hdr),
+          }
+        : null;
+    this.deepSky.encode(
+      enc,
+      s,
+      cam,
+      this.lastTime,
+      view,
+      format,
+      outW,
+      outH,
+      this.displayView(t, outW, outH, letterbox),
+      t.moments,
+      t.sceneDepth,
+      t.width,
+      t.height,
+      this.rasterPrimaryOn,
+      this.hdrActive && format === "rgba16float",
+      ship,
+      this.prof.pass("deep sky").timestampWrites,
+    );
+  }
+
   /** (the lines' widths are CSS pixels of the view: output pixels per CSS pixel on the page, or — an export —
    *  per CSS pixel of the image as the page shows it) */
   private encodeChart(
@@ -13894,6 +13948,7 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
       );
     this.encodeTerrainRasterInspector(enc, t, outTex, s);
     this.encodeEotsInset(enc, outTex);
+    this.encodeDeepSky(enc, s, t, outTex.createView(), outTex.format, outTex.width, outTex.height, false);
     this.encodeChart(enc, s, t, outTex.createView(), outTex.format, outTex.width, outTex.height, false);
     this.chartDirty = false;
     const auto = s.realtimeSubsampling === "auto";
@@ -14340,6 +14395,7 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
     this.encodePost(enc, t, s);
     const outTex = this.context.getCurrentTexture();
     this.encodeDisplay(enc, t, this.canvasPipeline, outTex.createView());
+    this.encodeDeepSky(enc, s, t, outTex.createView(), outTex.format, outTex.width, outTex.height, true);
     this.encodeChart(enc, s, t, outTex.createView(), outTex.format, outTex.width, outTex.height, true);
     this.chartDirty = false;
     this.submit(enc, (ms) => {
@@ -14493,6 +14549,7 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
     if (u) u.on = true;
     this.encodeDisplay(enc, t, pipeline, tex.createView());
     if (t.taau && taauWas !== undefined) t.taau.on = taauWas;
+    this.encodeDeepSky(enc, s, t, tex.createView(), format, w, h, false);
     this.encodeChart(enc, s, t, tex.createView(), format, w, h, false, false);
     return { tex, enc, width: w, height: h };
   }

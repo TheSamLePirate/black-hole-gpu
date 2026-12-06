@@ -15035,3 +15035,32 @@ Stratégie §7.7 (la forêt de moyenne distance), [PLAN-VEGETATION-V2](docs/PLAN
   - E2E `luxembourg-ellx.e2e.test.ts` (headless M1 Max) : **1/2** — Test #2 F10 A320 ILS 06 vert (`595,5 m` après seuil, `0,74 m` axe, `0,58 m/s`, arrêt `2 111 m`, 0 tuile en échec) ; **Test #1 échoue sur Point #8 (reproduit par intermittence)** : `ellx-av-apron.png` détecte **481 px magenta** (cœur blanc + halo bloom magenta sur un bâtiment en arrière-plan pendant `sceneryStatus: "refreshing"` / `Relief · 180 tiles`), alors que `establishing`, `tower`, `threshold` = 0 px. Audit des 38 `.kbm` : `0` NaN, `0` OOB, mais `15 280` triangles dégénérés d'aire nulle (sommet de fermeture dupliqué des anneaux WKB).
   - Non effectué : GPU sur `kerr-mini`, `check-wgsl` (aucun shader bâtiment/terrain/bloom modifié), génération du pack national complet (en attente de validation).
 - **Limites / suite** : Point #8 reste ouvert (reproduit de façon intermittente sur `ellx-av-apron.png`, cause racine à trancher ; nettoyage des sommets dupliqués des anneaux WKB recommandé avant génération du pack national) ; branche `luxembourg-aaa` prête pour contre-revue n° 5 (pas mergée dans `main`).
+
+
+### 2026-12-06 01:48 UTC — Télescope AAA Ciel profond (worktree `feat/telescope-aaa-deep-sky`)
+
+- **Contribution à la destination** : expérience complète d’observatoire WebGPU AAA (§19) — oculaire non modal, 110 objets Messier hors ligne, 6 relevés CDS multi-longueurs d’onde reprojetés en WebGPU avec précision float64 côté CPU, zéro coût GPU hors télescope.
+- **Réalisé** :
+  - Catalogue Messier complet (`src/telescope/messier.ts`) : M1–M110 en J2000 ICRS + `eclOf`, noms FR/EN, parseur AD/Dec sexagésimal et décimal ; intégré à `src/ui/observe.ts` et `src/system/observing.ts`.
+  - 6 relevés CDS HiPS2FITS (`src/telescope/surveys.ts`) : DSS2 Color, Pan-STARRS DR1 (`Dec ≥ −30°`), 2MASS Color, AllWISE Color, Finkbeiner H-alpha, Planck HFI ; projection TAN WCS vectorielle 3D vérifiée sur en-tête FITS réel (`CDELT1 = −0,0078132933712006°` à 2°/256 px).
+  - Chargeur asynchrone 2 niveaux (`src/telescope/deep-sky-loader.ts`) : CORS direct CDS + repli `/gis-proxy`, annulation `AbortController` + jetons de génération, cache LRU borné 48 Mio, repli large + découpe fine, injection synthétique pour tests.
+  - Passe WebGPU (`src/shaders/deep-sky.wgsl`, `src/telescope/deep-sky-pass.ts`, `src/renderer.ts`, `docs/GRAPHICS-PIPELINE.md` F1c) : après `encodeDisplay` et avant `encodeChart`, matrices projectives float64 (dé-réfraction, dé-aberration, roulis arbitraire), masquage `moments` + `sceneDepth` + `ship`/`shipScene`, modes `fade` et `screen`, réglages luminosité/contraste/saturation et rideau comparateur A/B.
+  - Monture unifiée (`src/controls.ts`, `src/controller/rig.ts`, `src/controller/lens.ts`, `src/main.ts`) : suivi sidéral compatible avec le télescope, pan manuel + « Recentrer », orientation horizon local / Nord céleste, posemètre spot corrigé.
+  - Interface oculaire AAA (`src/telescope/telescope-ui.ts`, `src/telescope/telescope-ui.css`, `src/ui/telescope.ts`, `src/ui/overlay.ts`) : barre d’observation live (AD/Dec, Az/Alt, FOV, UTC), dock flottant (Cibles, Ciel profond, Instrument, Blink, Rideau A/B, Photo PNG propre/annotée), vision nocturne rouge, réticules (Croix ouverte, Telrad 0,5°/2°/4°, Minimal, Masqué), boussole céleste N/E, favoris persistants.
+  - API `__bh.telescope` (`src/telescope/controller.ts`, `src/automation.ts`) et outil TARS `observe` étendu (`src/ai/game-tools.ts`).
+- **Preuves** :
+  - Tests unitaires (`tests/telescope-deepsky.test.ts`) : 9/9 verts (1 040 assertions).
+  - Compilation WGSL (`bun scripts/check-wgsl.ts`) : 96/96 shaders compilent (apple).
+  - `tsc --noEmit`, Biome (`src/telescope/`, `src/ui/telescope.ts`, tests) et `pipeline-inventory.ts --check` : verts.
+  - E2E WebGPU local sur ce Mac (`tests/e2e/telescope-deepsky.e2e.test.ts`) : 4/4 verts en 42 s ; captures vérifiées visuellement (`docs/progress/telescope/board.html`) — alignement étoiles + constellations Orion (Mintaka, Alnilam, Alnitak) et M42 (DSS2 0/50/100 %, 2MASS 100 %), mire WCS synthétique + témoin négatif AD inversée.
+- **Limites / non vérifié** : coût GPU isolé non mesuré sur `kerr-mini` (machine utilisée par la session SIG en parallèle) ; mise en cache hors ligne persistante IndexedDB des découpes CDS non encore ajoutée (cache mémoire LRU de session uniquement).
+- **Suite** : revue et fusion de la branche `feat/telescope-aaa-deep-sky` après le lot SIG, puis mesure de coût GPU sur `kerr-mini` si souhaité.
+
+### 2026-12-06 03:05 UTC — Télescope AAA : grilles/mesures/vue épurée + tous les services astronomiques sans clé API
+- **Contribution** : enrichissement produit de l'observatoire/télescope (expérience complète §19) sans toucher au pipeline de rendu terrain/eau ni à `src/gis/*`.
+- **Changements** :
+  - Grilles & mesures indépendantes : ajout de la grille azimutale (`gridHorizontal`), de l'écliptique (`skyEcliptic`), de l'opacité des grilles (`skyChartOpacity`), du découplage réticule / mesures optiques (N/E + échelle) / vignettage, de la vue épurée `[U]` (`body.telescope-clean`, correctif CSS `.tele-root [hidden]`) et du masquage total `[H]` (`body.hide-ui .tele-root`) dans `src/ui/telescope.ts`, `src/ui/overlay.ts`, `src/telescope/telescope-ui.ts`, `src/telescope/telescope-ui.css`, `src/telescope/controller.ts`, `src/main.ts`.
+  - Catalogue étendu à **19 relevés HiPS2FITS** vérifiés (optique profond DESI DR10 / DECaPS2 / Mellinger / Gaia DR3, GALEX UV, ROSAT & XMM-Newton Rayons X, Fermi Gamma, Haslam 408 MHz & NVSS Radio, Hubble HST, Euclid Q1, JWST NIRCam) avec `format=png` + alpha `texel.a` dans `src/shaders/deep-sky.wgsl` pour supprimer les bords blancs hors empreinte.
+  - Nouveau module `src/telescope/astro-services.ts` : résolveur universel **CDS Sesame** (`resolve`, `aimOnline`), détection de couverture **CDS MocServer** (`coverage`), identification de champ **SIMBAD TAP** (`identifyField`), et import FITS 32-bit **DESI Legacy Survey** (`importLegacyFits`).
+- **Preuves** : `bunx tsc --noEmit` (0 erreur), `bun scripts/check-wgsl.ts` (96/96 shaders apple), `bun scripts/pipeline-inventory.ts --check` (OK), `bun test tests/telescope-deepsky.test.ts` (14/14 pass, 1 084 assertions), e2e 1080p locaux sur Mac `tests/e2e/telescope-grids-clean.e2e.test.ts` (3/3 pass) et `tests/e2e/telescope-all-services.e2e.test.ts` (4/4 pass). Aucun run sur `kerr-mini` (réservé à la session SIG).
+- **Prochaine étape** : commit/merge de `feat/telescope-aaa-deep-sky` selon décision de Sam.
