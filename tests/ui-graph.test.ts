@@ -5,15 +5,53 @@ import type { UiGraph } from "../src/ui/graph/schema.ts";
 import { diffAgainstBaseline, toMermaid, verifyUiGraph } from "../src/ui/graph/verify.ts";
 
 // Ratchet: ALL 79 structural violations (INV-1..8, INV-10..12) are ZERO.
-// Computed INV-9 automatically detects the 6 real fixed-zone overlaps still open in the current CSS layout
-// (until unified flex rails / WM grid replace raw fixed positioning). No new overlap can slip in silently!
+// Computed UX invariants (INV-9, INV-13, INV-14, INV-15) honestly expose the 40 real UX/layout defects
+// currently present in the codebase so we can burn them down to 0 without any silent regression.
 const BASELINE_VIOLATION_IDS = [
+  // INV-9: 6 fixed-zone overlaps (elements without a shared flex rail)
   "inv9:zone-overlap:bottom-center",
   "inv9:zone-overlap:bottom-left",
   "inv9:zone-overlap:bottom-right",
   "inv9:zone-overlap:top-center",
   "inv9:zone-overlap:top-left",
   "inv9:zone-overlap:top-right",
+  // INV-13: 3 overloaded topbar modes (> 14 direct actions)
+  "inv13:topbar-overloaded:foot",
+  "inv13:topbar-overloaded:free",
+  "inv13:topbar-overloaded:ship",
+  // INV-14: 17 HUDs/overlays without declared userControl (collapsible / hideable / settingKey)
+  "inv14:no-user-control:airport-caption",
+  "inv14:no-user-control:character-hud",
+  "inv14:no-user-control:deck-marker",
+  "inv14:no-user-control:hud-details",
+  "inv14:no-user-control:instructor-panel",
+  "inv14:no-user-control:key-hints",
+  "inv14:no-user-control:mission-caption",
+  "inv14:no-user-control:mission-editor-back",
+  "inv14:no-user-control:mission-hud",
+  "inv14:no-user-control:net-ask",
+  "inv14:no-user-control:net-badge",
+  "inv14:no-user-control:scenery-hitboxes",
+  "inv14:no-user-control:subtitles",
+  "inv14:no-user-control:tars-display",
+  "inv14:no-user-control:taxi-guide",
+  "inv14:no-user-control:touch-flight",
+  "inv14:no-user-control:voyage-hud",
+  // INV-15: 14 surfaces missing structured stateDeps[]
+  "inv15:missing-state-deps:airport-caption",
+  "inv15:missing-state-deps:airport-ui",
+  "inv15:missing-state-deps:cockpit-window-frame",
+  "inv15:missing-state-deps:data-meter",
+  "inv15:missing-state-deps:deck-marker",
+  "inv15:missing-state-deps:eots-head-exit",
+  "inv15:missing-state-deps:film-stack-canvas",
+  "inv15:missing-state-deps:fps-meter",
+  "inv15:missing-state-deps:gopro-hud",
+  "inv15:missing-state-deps:licenses-credit-stack",
+  "inv15:missing-state-deps:mission-caption",
+  "inv15:missing-state-deps:obc-screen-capture",
+  "inv15:missing-state-deps:pwa-banner",
+  "inv15:missing-state-deps:touch-flight-controls",
 ] as const;
 
 describe("UI Reference Graph — current baseline", () => {
@@ -302,5 +340,6 @@ describe("UI Graph Verifier — negative & positive witnesses (règle 3)", () =>
     };
     const report = verifyUiGraph(mutated);
     expect(report.byInvariant["INV-9:SCREEN-ZONE-COLLISIONS"].map((v) => v.id)).toContain("inv9:zone-overlap:top-left");
+    expect(report.byInvariant["INV-14:USER-CONTROL-AND-COLLAPSIBILITY"].map((v) => v.id)).toContain("inv14:no-user-control:hud-a");
   });
 });

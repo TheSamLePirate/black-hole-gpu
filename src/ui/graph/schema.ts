@@ -57,10 +57,23 @@ export type EscapeBehavior = "stack" | "mode-pause" | "input-only" | "pty-forwar
 export type SizePolicy = "fullscreen" | "fixed" | "responsive" | "resizable" | "auto-pill" | "bar";
 export type WindowGridPolicy = "wm-grid" | "safe-hud" | "modal-center" | "chrome-anchor" | "fullscreen-layer";
 
+export interface UserControlSpec {
+  /** Whether the user can collapse/fold this HUD/panel in place. */
+  collapsible: boolean;
+  /** Whether the user can hide/toggle this surface (via button, shortcut, or setting). */
+  hideable: boolean;
+  /** Associated key in src/settings.ts (Paramètres / Labo), or null if none exists. */
+  settingKey: string | null;
+}
+
 export interface ScreenLayoutSpec {
   sizePolicy: SizePolicy;
   appearCondition: string;
   windowGrid: WindowGridPolicy;
+  /** Explicit reactive state dependencies driving visibility/content (INV-15). */
+  stateDeps?: readonly string[];
+  /** Explicit user-control contract (collapsible / hideable / settingKey — INV-14). */
+  userControl?: UserControlSpec;
 }
 export type ScreenZone =
   | "top-left"

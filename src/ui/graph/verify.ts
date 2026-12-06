@@ -17,7 +17,10 @@ export type InvariantId =
   | "INV-9:SCREEN-ZONE-COLLISIONS"
   | "INV-10:AUTOMATION-COVERAGE"
   | "INV-11:TOPBAR-INVARIANT-ANCHORS"
-  | "INV-12:SCREEN-LAYOUT-AND-GRID";
+  | "INV-12:SCREEN-LAYOUT-AND-GRID"
+  | "INV-13:TOPBAR-BUDGET-AND-STABILITY"
+  | "INV-14:USER-CONTROL-AND-COLLAPSIBILITY"
+  | "INV-15:STATE-DEPENDENCY-DECLARATION";
 
 export type Severity = "error" | "warn";
 
@@ -55,6 +58,9 @@ const ALL_INVARIANTS: readonly InvariantId[] = [
   "INV-10:AUTOMATION-COVERAGE",
   "INV-11:TOPBAR-INVARIANT-ANCHORS",
   "INV-12:SCREEN-LAYOUT-AND-GRID",
+  "INV-13:TOPBAR-BUDGET-AND-STABILITY",
+  "INV-14:USER-CONTROL-AND-COLLAPSIBILITY",
+  "INV-15:STATE-DEPENDENCY-DECLARATION",
 ];
 
 function bfsReachable(graph: UiGraph, roots: readonly string[]): Set<string> {
@@ -528,6 +534,53 @@ export function verifyUiGraph(
         severity: "error",
         subject: s.id,
         detail: `Draggable surface "${s.id}" must use windowGrid="wm-grid" (found "${s.layout.windowGrid}").`,
+      });
+    }
+  }
+
+  // INV-13: TOPBAR-BUDGET-AND-STABILITY (UX rule: at most 14 topbar actions visible in any single mode)
+  const MAX_TOPBAR_PER_MODE = 14;
+  for (const m of graph.taxonomies.topbar) {
+    const visible = graph.topbar.filter((tb) => tb.shownInModes.includes(m));
+    if (visible.length > MAX_TOPBAR_PER_MODE) {
+      push({
+        id: `inv13:topbar-overloaded:${m}`,
+        invariant: "INV-13:TOPBAR-BUDGET-AND-STABILITY",
+        severity: "warn",
+        subject: `topbar @ ${m} (${visible.length}/${MAX_TOPBAR_PER_MODE})`,
+        detail: `Topbar shows ${visible.length} actions in mode "${m}" (budget ≤ ${MAX_TOPBAR_PER_MODE}), causing wrap/overflow instability.`,
+      });
+    }
+  }
+
+  // INV-14: USER-CONTROL-AND-COLLAPSIBILITY (UX rule: no persistent HUD/assistance overlay without user control)
+  for (const s of graph.surfaces) {
+    if (!s.passiveChrome) continue;
+    if (s.kind !== "hud" && s.kind !== "overlay") continue;
+    if (s.screenZone === "fullscreen" || s.expectedTier === "tip" || s.expectedTier === "toast") continue;
+    const uc = s.layout?.userControl;
+    const hasSettingOrControl = Boolean(uc && (uc.collapsible || uc.hideable || uc.settingKey));
+    const hasAutomationSetting = s.automation.tars === "set_settings" || s.automation.bh === "__bh.settings";
+    if (!hasSettingOrControl && !hasAutomationSetting) {
+      push({
+        id: `inv14:no-user-control:${s.id}`,
+        invariant: "INV-14:USER-CONTROL-AND-COLLAPSIBILITY",
+        severity: "warn",
+        subject: s.id,
+        detail: `HUD/overlay "${s.id}" (${s.screenZone}) has no declared user control (not collapsible, not hideable, and no Paramètres/Labo setting).`,
+      });
+    }
+  }
+
+  // INV-15: STATE-DEPENDENCY-DECLARATION (UX rule: surfaces with layout specs must declare explicit stateDeps)
+  for (const s of graph.surfaces) {
+    if (s.layout && (!s.layout.stateDeps || s.layout.stateDeps.length === 0)) {
+      push({
+        id: `inv15:missing-state-deps:${s.id}`,
+        invariant: "INV-15:STATE-DEPENDENCY-DECLARATION",
+        severity: "warn",
+        subject: s.id,
+        detail: `Surface "${s.id}" declares layout.appearCondition ("${s.layout.appearCondition}") without structured stateDeps[].`,
       });
     }
   }
