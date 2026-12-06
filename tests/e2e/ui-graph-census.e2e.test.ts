@@ -69,7 +69,12 @@ async function probeSurface(
   }
 
   if (after.z !== null && spec.zIndex !== null) {
-    expect({ surface: o.surfaceId, z: after.z }).toEqual({ surface: o.surfaceId, z: spec.zIndex });
+    if (spec.windowing.bringToFront) {
+      expect(after.z).toBeGreaterThanOrEqual(spec.zIndex);
+      expect(after.z).toBeLessThanOrEqual(spec.zIndex + 99);
+    } else {
+      expect({ surface: o.surfaceId, z: after.z }).toEqual({ surface: o.surfaceId, z: spec.zIndex });
+    }
   }
   if (spec.escape === "stack") {
     expect({ surface: o.surfaceId, closedByEscape }).toEqual({ surface: o.surfaceId, closedByEscape: true });

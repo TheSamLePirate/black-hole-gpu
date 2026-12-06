@@ -25,6 +25,7 @@ import { checkDeepgramKey, deepgramKey } from "../ai/deepgram";
 import { earKeyLine } from "./ear-key";
 import { type SettingsTabHost, TarsSettingsTab } from "./tars/settings-tab";
 import { exchangeLabel, rememberAsked, stepAsked } from "./tars-panel-pure";
+import { wm } from "./wm/window-manager";
 
 export interface TarsPanelHost {
   /** a question asked */
@@ -393,6 +394,15 @@ export class TarsPanel {
       this.show();
     });
     parent.append(this.el, this.presence);
+    wm.attach({
+      id: "tars-panel",
+      el: this.el,
+      noDrag: true,
+      minW: 320,
+      minH: 220,
+      lazyPosition: true,
+      isOpen: () => !this.el.hidden,
+    });
     // (the subtitles kept above the console while it is open: his words not hidden behind his actions)
     const clear = () =>
       document.documentElement.style.setProperty(

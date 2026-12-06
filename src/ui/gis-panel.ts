@@ -26,6 +26,8 @@ import type { AnimRow } from "../gis/models3d";
 import { geocode, parseCoords } from "../game/geocode";
 import { button, el, h } from "./kit";
 import { onEscape } from "./keys";
+import { store } from "../util/storage";
+import { wm } from "./wm/window-manager";
 
 /** (E3) a measured length in the player's units: metres to a kilometre, then kilometres (feet, then miles) */
 function fmtLen(m: number, U: Units): string {
@@ -377,6 +379,14 @@ export class GisPanel {
       this.render();
       this.renderCard();
     });
+    wm.attach({
+      id: "gis-panel",
+      el: this.root,
+      noDrag: true,
+      noResize: true,
+      lazyPosition: true,
+      isOpen: () => !this.root.hidden,
+    });
   }
 
   get isOpen() {
@@ -386,6 +396,7 @@ export class GisPanel {
   show() {
     if (!this.root.isConnected) document.body.append(this.root);
     this.root.hidden = false;
+    wm.focus("gis-panel");
     this.g.open = true;
     this.unEscape?.();
     this.unEscape = onEscape(() => this.hide());
@@ -836,18 +847,12 @@ export class GisPanel {
 
   private static RECENT = "gis.recent.v1";
   private recentUrls(): string[] {
-    try {
-      const v = JSON.parse(localStorage.getItem(GisPanel.RECENT) ?? "[]");
-      return Array.isArray(v) ? v.filter((x) => typeof x === "string").slice(0, 12) : [];
-    } catch {
-      return [];
-    }
+    const v = store.getJSON<unknown>(GisPanel.RECENT, []);
+    return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string").slice(0, 12) : [];
   }
   private keepRecent(u: string) {
     const list = [u, ...this.recentUrls().filter((x) => x !== u)].slice(0, 12);
-    try {
-      localStorage.setItem(GisPanel.RECENT, JSON.stringify(list));
-    } catch {}
+    store.setJSON(GisPanel.RECENT, list);
     this.renderRecent();
   }
   private renderRecent() {
@@ -2420,22 +2425,18 @@ function altitudeText(f: GisFeature): string {
 
 /** the panel's place kept in this browser (a convenience: its default when the storage is refused or empty) */
 function loadGeo(): PanelGeometry {
-  try {
-    const j = JSON.parse(localStorage.getItem(GEO_KEY) ?? "null") as Partial<PanelGeometry> | null;
-    if (j && typeof j === "object") {
-      const G = { ...GEO0 };
-      for (const k of ["x", "y", "w", "h", "card"] as const) if (Number.isFinite(j[k])) G[k] = j[k]!;
-      G.dock = j.dock !== false;
-      G.folded = j.folded === true;
-      if (isTab(j.tab)) G.tab = j.tab;
-      return G;
-    }
-  } catch {}
+  const j = store.getJSON<Partial<PanelGeometry> | null>(GEO_KEY, null);
+  if (j && typeof j === "object") {
+    const G = { ...GEO0 };
+    for (const k of ["x", "y", "w", "h", "card"] as const) if (Number.isFinite(j[k])) G[k] = j[k]!;
+    G.dock = j.dock !== false;
+    G.folded = j.folded === true;
+    if (isTab(j.tab)) G.tab = j.tab;
+    return G;
+  }
   return { ...GEO0 };
 }
 
 function saveGeo(G: PanelGeometry) {
-  try {
-    localStorage.setItem(GEO_KEY, JSON.stringify(G));
-  } catch {}
+  store.setJSON(GEO_KEY, G);
 }

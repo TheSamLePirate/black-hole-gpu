@@ -1,0 +1,40 @@
+/* Unified AAA WindowManager styles (Lot L1): 8-edge resize grips, drag handle, focus ring, fold/max. */
+
+.wm-win.wm-positioned {
+  box-sizing: border-box;
+  overflow: auto;
+}
+
+.wm-win.wm-focused {
+  box-shadow: 0 0 0 1px rgba(125, 211, 252, 0.45), 0 18px 42px rgba(0, 0, 0, 0.55);
+}
+
+.wm-handle {
+  cursor: grab;
+  user-select: none;
+}
+
+.wm-handle:active {
+  cursor: grabbing;
+}
+
+.wm-win.wm-folded {
+  height: auto !important;
+  min-height: 0 !important;
+  overflow: hidden !important;
+}
+
+/* 8-way resize handles */
+.wm-rz {
+  position: absolute;
+  z-index: 25;
+  touch-action: none;
+}
+.wm-rz-n { top: -3px; left: 8px; right: 8px; height: 7px; cursor: ns-resize; }
+.wm-rz-s { bottom: -3px; left: 8px; right: 8px; height: 7px; cursor: ns-resize; }
+.wm-rz-e { right: -3px; top: 8px; bottom: 8px; width: 7px; cursor: ew-resize; }
+.wm-rz-w { left: -3px; top: 8px; bottom: 8px; width: 7px; cursor: ew-resize; }
+.wm-rz-ne { top: -4px; right: -4px; width: 12px; height: 12px; cursor: nesw-resize; }
+.wm-rz-nw { top: -4px; left: -4px; width: 12px; height: 12px; cursor: nwse-resize; }
+.wm-rz-se { bottom: -4px; right: -4px; width: 12px; height: 12px; cursor: nwse-resize; }
+.wm-rz-sw { bottom: -4px; left: -4px; width: 12px; height: 12px; cursor: nesw-resize; }

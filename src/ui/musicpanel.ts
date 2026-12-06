@@ -14,6 +14,7 @@ import type { Settings } from "../settings";
 import { t } from "../i18n";
 import { el as h } from "./kit";
 import { onEscape } from "./keys";
+import { wm } from "./wm/window-manager";
 
 const NOTE_NAMES = ["C", "C♯", "D", "E♭", "E", "F", "F♯", "G", "A♭", "A", "B♭", "B"];
 /** A chord's name from its notes (its lowest as the root — the voicing's), e.g. "Am9". */
@@ -63,7 +64,7 @@ const MODES: [MusicMode | "off", () => string, () => string][] = [
 
 const CSS = `
 #music-pop { position: fixed; right: 16px; top: 64px; width: min(560px, calc(100vw - 32px)); max-height: calc(100vh - 96px);
-  overflow: auto; z-index: 60; border-radius: 14px; padding: 14px 16px 16px; color: #e8f2ff;
+  overflow: auto; z-index: var(--z-window, 40); border-radius: 14px; padding: 14px 16px 16px; color: #e8f2ff;
   background: var(--k-panel-bg, rgba(8, 14, 24, 0.92)); border: 1px solid rgba(160, 210, 255, 0.18);
   box-shadow: 0 18px 50px rgba(0,0,0,0.45); font: 13px/1.35 var(--k-font, system-ui, sans-serif); }
 #music-pop[hidden] { display: none; }
@@ -133,6 +134,15 @@ export class MusicPanel {
     this.el.hidden = true;
     this.el.dataset.testid = "music-panel";
     document.body.append(this.el);
+    wm.attach({
+      id: "music-panel",
+      el: this.el,
+      handle: ".mp-head",
+      minW: 340,
+      minH: 260,
+      lazyPosition: true,
+      isOpen: () => !this.el.hidden,
+    });
   }
 
   get open() {
@@ -146,6 +156,7 @@ export class MusicPanel {
     cancelAnimationFrame(this.raf);
     if (open) {
       this.build();
+      wm.focus("music-panel");
       const tick = () => {
         this.live();
         this.raf = requestAnimationFrame(tick);

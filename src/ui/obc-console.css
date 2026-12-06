@@ -21,7 +21,7 @@
   backdrop-filter: blur(14px);
   color: var(--obc-text);
   font-family: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
-  z-index: 950;
+  z-index: var(--z-window, 40);
   overflow: hidden;
 }
 

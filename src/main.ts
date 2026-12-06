@@ -7,6 +7,7 @@ import { weatherAt, windFromAt, coverWord, type WeatherState } from "./weather";
 import "./net-install";
 import { NetLight } from "./ui/net-light";
 import { UiActionRegistry } from "./ui/core/actions";
+import { wm } from "./ui/wm/window-manager";
 import { scopeRange } from "./ui/hud/symbology";
 import { TarsOrb, TINT } from "./ui/tars/orb";
 import { SystemsPage } from "./ui/systemspage";
@@ -9957,6 +9958,21 @@ async function main() {
   uiRegistry.register({ id: "topbar.tripod", label: "Toggle tripod", run: () => keyActions.standOn(new KeyboardEvent("keydown")) });
   uiRegistry.register({ id: "topbar.sound", label: "Toggle sound mute", run: () => document.getElementById("btn-sound")?.click() });
   uiRegistry.register({ id: "topbar.capture", label: "Capture PNG", run: () => renderDialog.capture() });
+
+  // Unified AAA WindowManager attachment for floating panels & popovers (Lot L1).
+  const attachWmEl = (
+    id: string,
+    sel: string,
+    opts: { handle?: string; minW?: number; minH?: number; noDrag?: boolean; noResize?: boolean; manageZ?: boolean } = {},
+  ) => {
+    const el = document.querySelector<HTMLElement>(sel);
+    if (el) wm.attach({ id, el, lazyPosition: true, ...opts });
+  };
+  attachWmEl("camera-panel", "#cam-pop", { handle: ".cp-head", minW: 300, minH: 220 });
+  attachWmEl("sky-panel", "#sky-pop", { handle: ".sp-head", minW: 300, minH: 220 });
+  attachWmEl("render-dialog", "#render", { handle: "header", minW: 340, minH: 240 });
+  attachWmEl("gametools", ".gt-root", { handle: ".gt-head", minW: 340, minH: 240 });
+  attachWmEl("lab-panel", "#panel", { noDrag: true, noResize: true, manageZ: false });
   obc.setAdapter(
     createSimObcAdapter({
       camera,

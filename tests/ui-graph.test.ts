@@ -16,24 +16,12 @@ const BASELINE_VIOLATION_IDS = [
   "inv3:topbar-missing-mode:plane",
   "inv3:topbar-missing-mode:airport",
   "inv3:implicit-body-modes",
-  // INV-4: Z-index monotonicity
-  "inv4:z-out-of-tier:obc-console",
-  "inv4:z-out-of-tier:tars-panel",
-  "inv4:z-out-of-tier:gametools",
-  "inv4:z-out-of-tier:music-panel",
-  "inv4:z-out-of-tier:render-dialog",
+  // INV-4: Z-index monotonicity (L1 resolved obc-console, tars-panel, gametools, music-panel, render-dialog)
   "inv4:z-out-of-tier:studio-bar",
   "inv4:z-out-of-tier:bench-screen",
   "inv4:z-out-of-tier:mission-editor-back",
   "inv4:z-out-of-tier:cockpit-tip",
-  // INV-5: Windowing uniformity
-  "inv5:raw-localstorage:gis-panel",
-  "inv5:no-bring-to-front:gis-panel",
-  "inv5:no-bring-to-front:obc-console",
-  "inv5:no-reclamp:tars-panel",
-  "inv5:no-bring-to-front:tars-panel",
-  "inv5:no-bring-to-front:flight-hud",
-  "inv5:multiple-window-impls",
+  // INV-5: Windowing uniformity — RESOLVED TO 0 BY LOT L1 (unified WindowManager + store)!
   // INV-6: Escape stack safety (L0 resolved controls-screen, tars-panel, transport-menu, atlas, mission-editor, net-panel)
   "inv6:escape-missing:live-capture",
   "inv6:escape-missing:airport-ui",

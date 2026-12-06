@@ -6,6 +6,7 @@
 //   icon("close")  button({ label, icon, onClick })  kbd("⇧M")  modal({ title, body })
 
 import { onEscape } from "../keys";
+import { wm } from "../wm/window-manager";
 
 type Kid = Node | string | null | undefined | false;
 
@@ -119,7 +120,9 @@ export function modal(o: ModalOptions): { root: HTMLElement; close: () => void }
   const before = document.activeElement as HTMLElement | null;
   const id = `k-modal-${Math.random().toString(36).slice(2, 8)}`;
   let unEscape = () => {};
+  let detachWm = () => {};
   const close = () => {
+    detachWm();
     root.remove();
     unEscape();
     before?.focus?.();
@@ -135,6 +138,16 @@ export function modal(o: ModalOptions): { root: HTMLElement; close: () => void }
   const root = h("div", { class: "k-modal", "data-testid": o.testid }, frame);
   root.addEventListener("click", (e) => e.target === root && close());
   document.body.append(root);
+  detachWm = wm.attach({
+    id: `modal:${o.testid ?? id}`,
+    el: frame,
+    handle: ".k-modal-head",
+    minW: 320,
+    minH: 200,
+    lazyPosition: true,
+    manageZ: false,
+    isOpen: () => root.isConnected,
+  });
   unEscape = onEscape(close);
   closeBtn.focus();
   return { root, close };

@@ -459,7 +459,7 @@ body.map-open .asset-pill { top: auto; bottom: 138px; left: calc(50% + (var(--fc
   transform: translateX(-50%);
   width: min(460px, calc(100vw - 28px));
   padding: 14px 16px 16px;
-  z-index: 5;
+  z-index: var(--z-window, 40);
 }
 
 #render[hidden] {
@@ -1328,7 +1328,7 @@ body.hide-ui .subtitles { display: none; }
 .tars-panel[data-state="acting"], .tars-presence[data-state="acting"] { --tc: 255, 200, 90; }
 .tars-panel[data-state="error"], .tars-presence[data-state="error"] { --tc: 255, 120, 110; }
 .tars-panel {
-  position: fixed; left: 50%; bottom: 23vh; transform: translateX(-50%); z-index: 6;
+  position: fixed; left: 50%; bottom: 23vh; transform: translateX(-50%); z-index: var(--z-window, 40);
   /* (its body scrolls, not itself: the completions overflow above it) */
   display: flex; flex-direction: column; gap: 6px; width: min(600px, 92vw); max-height: 70vh; overflow: visible;
   padding: 10px 14px 9px; border-radius: 10px;
@@ -1619,7 +1619,7 @@ body.hide-ui .fl-root > :not(.fl-warn) { display: none; }
 
 /* ---- game tools (F2): a window over the view, in the HUD's style */
 .gt-root {
-  position: fixed; top: calc(var(--tb-bottom, 52px) + 12px); left: 288px; z-index: 6; width: min(560px, calc(100vw - 32px)); max-height: calc(100vh - 88px);
+  position: fixed; top: calc(var(--tb-bottom, 52px) + 12px); left: 288px; z-index: var(--z-window, 40); width: min(560px, calc(100vw - 32px)); max-height: calc(100vh - 88px);
   display: flex; flex-direction: column; font-family: var(--hud-font); color: var(--hud-text);
   background: linear-gradient(180deg, rgba(8, 13, 24, 0.95), rgba(6, 10, 18, 0.9));
 }

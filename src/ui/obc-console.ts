@@ -20,6 +20,7 @@ import { TERMINAL_FULL_SANE_SEQ, TERMINAL_MOUSE_RESET_SEQ, TerminalMouseGuard } 
 import type { ObcTheme, ObcViewMode, ObcWindowBounds } from "../obc/types";
 import { store } from "../util/storage";
 import { ObcMachineManager, obcPhaseLabel } from "./obc-manager";
+import { wm } from "./wm/window-manager";
 
 const WIN_STORAGE_KEY = "kerr.obc.win";
 export const OBC_MIN_WIDTH = 560;
@@ -170,6 +171,14 @@ export class ObcConsoleOverlay {
     this.el.dataset.testid = "obc-console";
     this.el.tabIndex = -1;
     this.el.hidden = true;
+    wm.attach({
+      id: "obc-console",
+      el: this.el,
+      noDrag: true,
+      noResize: true,
+      lazyPosition: true,
+      isOpen: () => !this.el.hidden,
+    });
 
     const mkBtn = (label: string, onClick: () => void, opts: { cls?: string; testid?: string; title?: string } = {}) => {
       const b = document.createElement("button");

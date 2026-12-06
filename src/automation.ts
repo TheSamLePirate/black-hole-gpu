@@ -1,4 +1,5 @@
 import { trafficAudit } from "./traffic/audit";
+import { wm } from "./ui/wm/window-manager";
 import { airportExperience } from "./traffic/experience";
 // The automation handle, globalThis.__bh: what the devtools, the end-to-end tests (tests/e2e), the
 // benchmark and the scripts (scripts/*.ts) drive the app with — the scenes, the settings, the
@@ -520,7 +521,21 @@ export function installBh(c: BhContext) {
       /** the intro: what drew its background, the orb's state, its sequence played / passed, docked, lifted */
       intro: () => c.intro(),
       entry: c.entry,
-      ui: c.ui,
+      ui: c.ui
+        ? Object.assign(c.ui, {
+            wm: {
+              list: () => wm.list(),
+              state: () => wm.state(),
+              focus: (id: string) => wm.focus(id),
+              dock: (id: string, zone: Parameters<typeof wm.dock>[1]) => wm.dock(id, zone),
+              maximize: (id: string, on?: boolean) => wm.maximize(id, on),
+              fold: (id: string, on?: boolean) => wm.fold(id, on),
+              tile: () => wm.tile(),
+              reset: (id?: string) => wm.reset(id),
+              reclampAll: () => wm.reclampAll(),
+            },
+          })
+        : undefined,
       menu: c.menu,
       /** the game's tools: __bh.game.help() */
       game: tools,

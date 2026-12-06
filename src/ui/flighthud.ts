@@ -44,6 +44,7 @@ import { unitsFor } from "./unitsys";
 import { sub } from "../math/vec3";
 import { store } from "../util/storage";
 import { onEscape } from "./keys";
+import { wm } from "./wm/window-manager";
 import { el as h } from "./kit";
 import { alertsOf, MasterCaution } from "./hud/alerts";
 import { sound } from "../audio/engine";
@@ -1502,6 +1503,7 @@ export class FlightHud {
     });
     this.mapBody = mapBody;
     this.right.append(mapHead.head, mapBody);
+    wm.attach({ id: "flight-hud", el: this.right, noDrag: true, noResize: true, lazyPosition: true });
     this.setMapTab(this.mapTab);
 
     // the spectator's banner
