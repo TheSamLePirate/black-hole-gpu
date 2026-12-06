@@ -164,6 +164,36 @@ describe("capabilities", () => {
       { id: "0", z: 0 },
       { id: "12", z: 12 },
     ]);
+    expect(l.dims).toEqual({});
+  });
+  test("WMTS: a dimension's default fills its template (swisstopo's {Time}, 6 Dec); in KVP, a parameter", () => {
+    const x = `<Capabilities xmlns="http://www.opengis.net/wmts/1.0" xmlns:ows="http://www.opengis.net/ows/1.1" version="1.0.0"><Contents>
+       <Layer><ows:Title>Carte</ows:Title><ows:Identifier>ch.carte</ows:Identifier><Format>image/jpeg</Format>
+        <Dimension><ows:Identifier>Time</ows:Identifier><Default>current</Default><Value>current</Value><Value>2019</Value></Dimension>
+        <TileMatrixSetLink><TileMatrixSet>3857_19</TileMatrixSet></TileMatrixSetLink>
+        <ResourceURL format="image/jpeg" resourceType="tile" template="https://w.example/1.0.0/ch.carte/default/{Time}/3857/{TileMatrix}/{TileCol}/{TileRow}.jpeg"/></Layer>
+       <TileMatrixSet><ows:Identifier>3857_19</ows:Identifier><ows:SupportedCRS>urn:ogc:def:crs:EPSG:3857</ows:SupportedCRS>
+        <TileMatrix><ows:Identifier>12</ows:Identifier><ScaleDenominator>136494.69336638</ScaleDenominator></TileMatrix></TileMatrixSet>
+      </Contents></Capabilities>`;
+    const l = parseWmtsCaps(x).layers[0]!;
+    expect(l.dims).toEqual({ Time: "current" });
+    const spec = {
+      wmts: {
+        template: l.template!,
+        matrixSet: "3857_19",
+        matrices: l.sets[0]!.matrices,
+        format: "image/jpeg",
+        style: "default",
+        dims: l.dims,
+      },
+      maxZ: 19,
+    };
+    expect(tileRequest(spec, l.id, 12, 2133, 1458).url).toBe("https://w.example/1.0.0/ch.carte/default/current/3857/12/2133/1458.jpeg");
+    // (KVP: the dimension a parameter; a project kept before, without dims: unchanged)
+    const kvp = new URL(tileRequest({ ...spec, wmts: { ...spec.wmts, template: "https://w.example/wmts?" } }, l.id, 12, 1, 2).url);
+    expect(kvp.searchParams.get("Time")).toBe("current");
+    const old = tileRequest({ ...spec, wmts: { ...spec.wmts, dims: undefined, template: "https://w.example/wmts?" } }, l.id, 12, 1, 2).url;
+    expect(new URL(old).searchParams.has("Time")).toBe(false);
   });
 });
 

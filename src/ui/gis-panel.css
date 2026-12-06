@@ -1,10 +1,13 @@
-/* The GIS viewer's explorer (ui/gis-panel.ts — PLAN-GIS-VIEWER-AAA G1): docked right, over the view, below the top bar. */
+/* The GIS viewer's explorer (ui/gis-panel.ts — PLAN-GIS-VIEWER-AAA G1): docked right, over the view, below the top bar; moved
+   by its head, resized by its edges and corners (its place set by the script: left, top, width, height). */
 .gis {
   position: fixed;
   top: calc(var(--tb-h, 52px) + 10px);
   right: 10px;
   bottom: 10px;
-  width: min(380px, calc(100vw - 20px));
+  width: min(400px, calc(100vw - 20px));
+  min-width: 0;
+  box-sizing: border-box;
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -24,7 +27,252 @@
 .gis-head {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
+  cursor: grab;
+  user-select: none;
+  touch-action: none;
+}
+.gis-dragging,
+.gis-dragging * {
+  user-select: none;
+}
+.gis-dragging .gis-head {
+  cursor: grabbing;
+}
+.gis-head .k-btn {
+  padding: 3px 8px;
+  min-height: 26px;
+}
+/* the edges and corners that resize it, the bar over the card */
+.gis-grip {
+  position: absolute;
+  z-index: 2;
+  touch-action: none;
+}
+.gis-grip-l,
+.gis-grip-r {
+  top: 12px;
+  bottom: 12px;
+  width: 8px;
+  cursor: ew-resize;
+}
+.gis-grip-l {
+  left: -3px;
+}
+.gis-grip-r {
+  right: -3px;
+}
+.gis-grip-b {
+  left: 12px;
+  right: 12px;
+  bottom: -3px;
+  height: 8px;
+  cursor: ns-resize;
+}
+.gis-grip-bl,
+.gis-grip-br {
+  bottom: -3px;
+  width: 16px;
+  height: 16px;
+}
+.gis-grip-bl {
+  left: -3px;
+  cursor: nesw-resize;
+}
+.gis-grip-br {
+  right: -3px;
+  cursor: nwse-resize;
+}
+.gis-grip:hover,
+.gis-dragging .gis-grip:active {
+  background: color-mix(in srgb, var(--k-on) 30%, transparent);
+  border-radius: 4px;
+}
+.gis-docked .gis-grip-r {
+  display: none;
+}
+.gis-split {
+  flex: none;
+  height: 7px;
+  margin: -4px 0;
+  cursor: ns-resize;
+  touch-action: none;
+  position: relative;
+}
+.gis-split::after {
+  content: "";
+  position: absolute;
+  left: calc(50% - 22px);
+  top: 2px;
+  width: 44px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--k-line);
+}
+.gis-split:hover::after {
+  background: var(--k-on);
+}
+.gis-split[hidden] {
+  display: none;
+}
+.gis-folded .gis-tabs,
+.gis-folded .gis-status,
+.gis-folded .gis-body,
+.gis-folded .gis-split,
+.gis-folded .gis-card,
+.gis-folded .gis-grip-b,
+.gis-folded .gis-grip-bl,
+.gis-folded .gis-grip-br {
+  display: none;
+}
+/* the tabs */
+.gis-tabs {
+  display: flex;
+  gap: 2px;
+  border-bottom: 1px solid var(--k-line);
+}
+.gis-tab {
+  flex: 1;
+  padding: 6px 4px;
+  background: none;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  color: inherit;
+  font: 600 12px/1 Inter, system-ui, sans-serif;
+  letter-spacing: 0.03em;
+  opacity: 0.7;
+  cursor: pointer;
+}
+.gis-tab.on {
+  opacity: 1;
+  color: var(--k-on);
+  border-bottom-color: var(--k-on);
+}
+.gis-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.gis-pane {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.gis-pane[hidden] {
+  display: none;
+}
+.gis-pane > .gis-filter,
+.gis-pane > .gis-note,
+.gis-pane > .gis-chips,
+.gis-pane > .gis-add,
+.gis-pane > .gis-add2 {
+  flex: none;
+}
+.gis-check {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.gis-unseen .gis-name {
+  opacity: 0.45;
+  font-style: italic;
+}
+.gis-tools {
+  flex-wrap: wrap;
+  min-height: 24px;
+  gap: 4px;
+}
+.gis-layer-filter {
+  margin: 2px 0 4px 18px;
+  flex: none;
+}
+.gis-layer-about {
+  margin: 2px 0 6px;
+  padding: 4px 8px;
+  border-left: 2px solid var(--k-edge);
+}
+.gis-attr {
+  font-size: 11px;
+  opacity: 0.6;
+}
+/* the catalogue */
+.gis-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.gis-chipbtn {
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--k-ctl-edge);
+  background: var(--k-ctl-bg);
+  color: inherit;
+  font: 12px/1.2 Inter, system-ui, sans-serif;
+  cursor: pointer;
+}
+.gis-chipbtn.on {
+  color: var(--k-on);
+  background: var(--k-on-bg);
+  border-color: var(--k-on);
+}
+.gis-cat {
+  padding: 6px 4px 8px;
+  border-bottom: 1px solid var(--k-line);
+}
+.gis-cat .gis-desc,
+.gis-cat .gis-src-line {
+  margin: 2px 0 0 4px;
+}
+.gis-tag-on {
+  background: var(--k-on-bg);
+  color: var(--k-on);
+}
+/* the objects: a vector layer's attribute table */
+.gis-obj-layer {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 4px;
+  background: var(--k-ctl-bg);
+  border: 1px solid var(--k-ctl-edge);
+  border-radius: 7px;
+  color: inherit;
+  font: inherit;
+}
+.gis-table {
+  border-collapse: collapse;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.gis-table th {
+  position: sticky;
+  top: 0;
+  background: var(--k-panel-bg);
+  text-align: left;
+  padding: 4px 8px 4px 4px;
+  cursor: pointer;
+  border-bottom: 1px solid var(--k-line);
+}
+.gis-table th.on {
+  color: var(--k-on);
+}
+.gis-table td {
+  padding: 3px 8px 3px 4px;
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  border-bottom: 1px solid color-mix(in srgb, var(--k-line) 50%, transparent);
+}
+.gis-table tbody tr {
+  cursor: pointer;
+}
+.gis-table tbody tr:hover,
+.gis-table tbody tr.on {
+  background: var(--k-on-bg);
 }
 .gis-head h2 {
   flex: 1;
@@ -70,7 +318,7 @@
 .gis-tree {
   flex: 1;
   overflow: auto;
-  min-height: 80px;
+  min-height: 60px;
   border-top: 1px solid var(--k-line);
   padding-top: 6px;
 }
@@ -192,9 +440,9 @@
   opacity: 0.8;
 }
 .gis-card {
+  flex: none;
   border-top: 1px solid var(--k-line);
   padding-top: 8px;
-  max-height: 42%;
   overflow: auto;
 }
 .gis-card[hidden] {

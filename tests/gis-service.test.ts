@@ -148,6 +148,47 @@ describe("the witness WMS", () => {
     expect(fx.seen.get("GETFEATUREINFO")).toBeGreaterThan(0);
     expect(await g.featureInfo(geo.id, 45.9, 6.8, 14)).toContain("no query");
   });
+  test("a layer turned on under a hidden group turns its groups on (6 Dec, e2e gis-catalogue); alone; a whole source", async () => {
+    const g = new GisService(memoryStore(), host);
+    const id = await g.addUrl(`${fx.url}/wms`);
+    const s = g.sources.get(id)!;
+    const ctl = [...g.layers.values()].find((l) => l.name === "controle")!;
+    const geo = [...g.layers.values()].find((l) => l.name === "geo")!;
+    expect(ctl.parent).not.toBeNull();
+    for (const r of s.layers) g.setVisible(r, false);
+    expect(g.imageLayers()).toEqual([]);
+    // (witness of the old fault: its switch alone left it unseen under its hidden group)
+    ctl.visible = true;
+    expect(g.shown(ctl.id)).toBe(false);
+    ctl.visible = false;
+    g.setVisible(ctl.id, true);
+    expect(g.imageLayers().map((l) => l.name)).toEqual(["controle"]);
+    // (its siblings untouched)
+    expect(g.shown(geo.id)).toBe(false);
+    g.setVisible(geo.id, true);
+    g.solo(geo.id);
+    expect(g.imageLayers().map((l) => l.name)).toEqual(["geo"]);
+    g.showSource(id, false);
+    expect(g.imageLayers()).toEqual([]);
+    g.showSource(id, true);
+    expect(
+      g
+        .imageLayers()
+        .map((l) => l.name)
+        .sort(),
+    ).toEqual(["controle", "geo"]);
+  });
+  test("lookOver: the camera on the bearing, its height over the place's ground", () => {
+    let framed: { lat: number; lon: number; hM: number; aimLat: number; aimH: number } | null = null;
+    const g = new GisService(memoryStore(), { ...host, goto: (f) => ((framed = f as typeof framed), null) });
+    expect(g.lookOver({ lat: 45.86, lon: 6.87, dist: 2000, bearing: 180, up: 1500 })).toBeNull();
+    expect(framed!.lat).toBeCloseTo(45.86 - 2000 / 111_132, 6);
+    // (the place at 1040 m, the camera south of 45.85 over 3500 m: 1500 m over the place would be under its own ground — 5 m over it)
+    expect(framed!.hM).toBe(3505);
+    expect(framed!.aimH).toBe(1040);
+    expect(g.lookOver({ lat: 46.2, lon: 6.87, dist: 2000, bearing: 0, up: 1500 })).toBeNull();
+    expect(framed!.hM).toBe(1040 + 1500);
+  });
   test("an unreachable or wrong URL is an error said, not a throw", async () => {
     const g = new GisService(memoryStore(), host);
     const id = await g.addUrl(`${fx.url}/nothing-here?SERVICE=WMS`);

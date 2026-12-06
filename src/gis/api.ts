@@ -7,6 +7,7 @@ import type { BuildingKeep } from "./building-keep";
 import type { BuildingPick, BuildingSelection } from "./buildings";
 import type { DrapeTarget } from "./model";
 import type { AnimRow } from "./models3d";
+import { addFromCatalogue, catalogueSource, GIS_CATALOGUE } from "./catalogue";
 import { GIS_SAMPLES } from "./samples";
 import type { GisService } from "./service";
 
@@ -16,6 +17,10 @@ export interface GisPanelLike {
   hide(): void;
   /** one of the game's examples added (gis/samples.ts) and looked at: its source's id, null when unknown */
   addExample?(id: string): Promise<string | null>;
+  /** (6 Dec) an entry of the catalogue added as its « Add » does (gis/catalogue.ts) */
+  addCatalogue?(id: string): Promise<{ sourceId: string | null; why: string | null }>;
+  /** (6 Dec) the panel's place, size, card height, folded, tab — and set from a patch */
+  geometry?(patch?: Record<string, unknown>): Record<string, unknown>;
 }
 
 export function gisApi(
@@ -195,6 +200,25 @@ export function gisApi(
     info: (layerId: string, lat: number, lon: number, z = 15) => g.featureInfo(layerId, lat, lon, z),
     /** waits for the project to be written (before a reload) */
     flush: () => g.flush(),
+    /** (6 Dec) the catalogue of public layers on the web (gis/catalogue.ts): each entry's id, theme, title, URL, layer, what it
+     *  shows, its credit, whether it has a place to look at, its source's id once added */
+    catalogue: () =>
+      GIS_CATALOGUE.map((e) => ({
+        id: e.id,
+        theme: e.theme,
+        title: e.title,
+        url: e.url,
+        layer: e.layer ?? null,
+        why: e.why,
+        credit: e.credit,
+        place: !!e.view,
+        sourceId: catalogueSource(g, e),
+      })),
+    /** (6 Dec) an entry of the catalogue added, its layer shown alone in its source, the camera over its place (as the panel's
+     *  « Add »): its source's id and why not (null: done) */
+    fromCatalogue: (id: string) => (panel.addCatalogue ? panel.addCatalogue(id) : addFromCatalogue(g, id)),
+    /** (6 Dec) the explorer's place and size (docked or free, x, y, w, h, the card's height, folded, the tab), set from a patch */
+    panel: (patch?: Record<string, unknown>) => panel.geometry?.(patch) ?? null,
     /** the game's examples (3D objects at their real place — gis/samples.ts): their ids, titles, credits */
     examples: () => GIS_SAMPLES.map((s) => ({ id: s.id, title: s.title, credit: s.credit })),
     /** one example added as a file (kept, offline) and looked at, as the panel's « Examples »: its source's id, null unknown */

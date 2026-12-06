@@ -27,7 +27,15 @@ export interface ImageLayerSpec {
     dims: Record<string, string>;
   };
   /** WMTS: a KVP or RESTful template with {TileMatrix} {TileRow} {TileCol} filled for a Web Mercator–like matrix set */
-  wmts?: { template: string; matrixSet: string; matrices: { id: string; z: number }[]; format: string; style: string };
+  wmts?: {
+    template: string;
+    matrixSet: string;
+    matrices: { id: string; z: number }[];
+    format: string;
+    style: string;
+    /** its dimensions at their defaults (`Time`: `current`…) — absent in a project kept before 6 Dec 2026 */
+    dims?: Record<string, string>;
+  };
   /** XYZ: a {z}/{x}/{y} template */
   xyz?: { template: string };
   /** the deepest level worth asking (beyond: magnified) */

@@ -35,14 +35,18 @@ export function tileRequest(spec: ImageLayerSpec, name: string, z: number, x: nu
   if (spec.wmts) {
     const W = spec.wmts;
     const m = W.matrices.find((q) => q.z === z)?.id ?? String(z);
-    const fill = (t: string) =>
-      t
+    const fill = (t: string) => {
+      let u = t
         .replace(/\{TileMatrixSet\}/gi, W.matrixSet)
         .replace(/\{TileMatrix\}/gi, m)
         .replace(/\{TileRow\}/gi, String(y))
         .replace(/\{TileCol\}/gi, String(x))
         .replace(/\{Style\}/gi, W.style)
         .replace(/\{Layer\}/gi, name);
+      // (the layer's dimensions — Time and the like — at their defaults)
+      for (const [k, v] of Object.entries(W.dims ?? {})) u = u.replace(new RegExp(`\\{${k}\\}`, "gi"), encodeURIComponent(v));
+      return u;
+    };
     if (/\{TileMatrix\}/i.test(W.template)) return { url: fill(W.template), warp: "merc" };
     return {
       url: withParams(W.template, {
@@ -56,6 +60,7 @@ export function tileRequest(spec: ImageLayerSpec, name: string, z: number, x: nu
         TILEROW: String(y),
         TILECOL: String(x),
         FORMAT: W.format,
+        ...(W.dims ?? {}),
       }),
       warp: "merc",
     };

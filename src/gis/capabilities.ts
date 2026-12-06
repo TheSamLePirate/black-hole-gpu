@@ -41,6 +41,8 @@ export interface WmtsLayer {
   sets: { id: string; matrices: { id: string; z: number }[] }[];
   /** the RESTful template, when given */
   template?: string;
+  /** its dimensions' defaults (`Time` → `current`: swisstopo's template holds `{Time}`) */
+  dims: Record<string, string>;
 }
 
 export interface WmtsCaps {
@@ -223,6 +225,13 @@ export function parseWmtsCaps(xml: string): WmtsCaps {
       .filter((id) => sets.has(id))
       .map((id) => ({ id, matrices: sets.get(id)! }));
     const tpl = kids(l, "ResourceURL").find((r) => (attr(r, "resourceType") ?? "tile") === "tile");
+    // (each dimension's default, else its first value — a template's `{Time}` filled with it; e2e gis-catalogue, 6 Dec)
+    const dims: Record<string, string> = {};
+    for (const d of kids(l, "Dimension")) {
+      const id = text(child(d, "Identifier"));
+      const v = text(child(d, "Default")) || text(child(d, "Value"));
+      if (id && v) dims[id] = v;
+    }
     layers.push({
       id: text(child(l, "Identifier")),
       title: text(child(l, "Title")) || text(child(l, "Identifier")),
@@ -236,6 +245,7 @@ export function parseWmtsCaps(xml: string): WmtsCaps {
       })),
       sets: linked,
       template: tpl ? attr(tpl, "template") : undefined,
+      dims,
     });
   }
   // the KVP endpoint (OperationsMetadata › GetTile › Get)

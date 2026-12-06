@@ -3,12 +3,18 @@
 // shown or hidden, its opacity and its place among the image layers; « Aller à » on any of them; a feature's card (its
 // name, its description as text, its attributes, its place); the 2D map (the Atlas) framed on what is shown. Everything
 // it does goes through the one service (gis/service.ts), as TARS's and `__bh.gis`'s do.
+// (6 Dec 2026, Sam: « un full GIS Explorer, drag-resizable ») Three tabs — the layers (the tree, its filters, a layer's
+// information, shown alone), the catalogue (public layers on the web, gis/catalogue.ts, each added over its place in one
+// click), the objects (a vector layer's attribute table, sorted by any column); the panel moved by its head, resized by its
+// edges and corner, the card's height by the bar above it, folded to its head, docked again by a double click on its head —
+// its place kept in the browser (a convenience: lost with the site's data, never needed).
 
 import "./gis-panel.css";
 import { fmtLatLon } from "../game/geo";
 import { t, tf } from "../i18n";
 import { type BuildingJoins, type JoinBy, type JoinState, type LayerJoin, rampAt } from "../gis/building-join";
 import type { BuildingCard, BuildingSelection } from "../gis/buildings";
+import { addFromCatalogue, CATALOGUE_THEMES, type CatalogueEntry, catalogueSource, GIS_CATALOGUE } from "../gis/catalogue";
 import type { DrapeTarget, GisFeature, GisLayer, GisSource } from "../gis/model";
 import { GIS_SAMPLES, sampleBytes } from "../gis/samples";
 import type { GisService } from "../gis/service";
@@ -47,12 +53,63 @@ const joinStateLabel = (s: JoinState) =>
 const rgbCss = (c: readonly number[]) => `rgb(${c.map((v) => Math.round(v * 255)).join(",")})`;
 
 const KIND_LABEL: Record<string, string> = { wms: "WMS", wmts: "WMTS", xyz: "XYZ", kml: "KML", geojson: "GeoJSON", model: "3D" };
+const THEME_LABEL = (k: string) =>
+  ({
+    maps: t("Maps"),
+    outdoors: t("Outdoors"),
+    risks: t("Risks"),
+    history: t("History"),
+    city: t("City"),
+    sea: t("Sea"),
+    world: t("World"),
+  })[k] ?? k;
+
+/** the panel's place: docked on the right (the view's height), or free; its size; the card's height; folded; the tab */
+export interface PanelGeometry {
+  dock: boolean;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  card: number;
+  folded: boolean;
+  tab: "layers" | "catalogue" | "objects";
+}
+const GEO_KEY = "gis.panel.v1";
+const GEO0: PanelGeometry = { dock: true, x: 0, y: 0, w: 400, h: 600, card: 260, folded: false, tab: "layers" };
+const MIN_W = 300,
+  MIN_H = 220,
+  MAX_ROWS = 400;
+const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 
 export class GisPanel {
   readonly root = h("aside", { class: "gis", "data-testid": "gis-panel", "aria-label": "GIS" });
   private tree = el("div", "gis-tree");
   private card = el("section", "gis-card");
   private status = el("div", "gis-status");
+  private body = el("div", "gis-body");
+  private paneLayers = el("section", "gis-pane");
+  private paneCat = el("section", "gis-pane");
+  private paneObj = el("section", "gis-pane");
+  private catList = el("div", "gis-tree");
+  private objTable = el("div", "gis-tree gis-table-wrap");
+  private catFilter = h("input", { class: "gis-filter", type: "search", "data-testid": "gis-cat-filter" }) as HTMLInputElement;
+  private catTheme = "";
+  private objLayer = h("select", { class: "gis-obj-layer", "data-testid": "gis-obj-layer" }) as HTMLSelectElement;
+  private objFilter = h("input", { class: "gis-filter", type: "search", "data-testid": "gis-obj-filter" }) as HTMLInputElement;
+  private objSort: { key: string; dir: 1 | -1 } = { key: "", dir: 1 };
+  private split = h("div", { class: "gis-split", role: "separator", "aria-orientation": "horizontal", "data-testid": "gis-split" });
+  private tabs = new Map<PanelGeometry["tab"], HTMLButtonElement>();
+  private foldBtn!: HTMLButtonElement;
+  /** only the layers shown (and their groups) in the tree */
+  private onlyShown = false;
+  /** a source's layers filtered by their title or name (a WMTS of 1 338 layers) */
+  private layerFilters = new Map<string, string>();
+  /** the layers whose information is open */
+  private infoOpen = new Set<string>();
+  /** the catalogue's entries being added */
+  private adding = new Set<string>();
+  geo: PanelGeometry = { ...GEO0 };
   private filter = h("input", { class: "gis-filter", type: "search", "data-testid": "gis-filter" }) as HTMLInputElement;
   private url = h("input", { class: "gis-url", type: "url", "data-testid": "gis-url", spellcheck: "false" }) as HTMLInputElement;
   private file = h("input", {
@@ -74,7 +131,7 @@ export class GisPanel {
     private host: GisPanelHost,
   ) {
     this.url.placeholder = t("URL of a WMS, WMTS, XYZ tiles, KML, KMZ or GeoJSON…");
-    this.filter.placeholder = t("Find a feature (name, attribute)…");
+    this.filter.placeholder = t("Find a layer or a feature (name, attribute)…");
     const add = button({ label: t("Add"), kind: "primary", testid: "gis-add", onClick: () => this.addUrl() });
     const fileBtn = button({
       label: t("File…"),
@@ -103,24 +160,103 @@ export class GisPanel {
     };
     const close = button({ icon: "close", title: t("Close the GIS (layers stay shown)"), testid: "gis-close", onClick: () => this.hide() });
     const map = button({ label: t("2D map"), testid: "gis-map", onClick: () => this.host.openMap(this.g.shownBox()) });
-    this.root.append(
-      h("header", { class: "gis-head" }, el("h2", "", t("GIS viewer")), map, close),
+    this.foldBtn = button({
+      label: "▁",
+      title: t("Fold to its head"),
+      testid: "gis-fold-panel",
+      onClick: () => this.setFolded(!this.geo.folded),
+    });
+    const dock = button({ label: "⇥", title: t("Dock on the right"), testid: "gis-dock", onClick: () => this.dock() });
+    const head = h("header", { class: "gis-head" }, el("h2", "", t("GIS viewer")), map, dock, this.foldBtn, close);
+    // (the tabs)
+    const nav = h("nav", { class: "gis-tabs", role: "tablist" });
+    for (const [k, label] of [
+      ["layers", t("Layers")],
+      ["catalogue", t("Catalogue")],
+      ["objects", t("Objects")],
+    ] as const) {
+      const b = h("button", { type: "button", class: "gis-tab", role: "tab", "data-testid": `gis-tab-${k}` }, label) as HTMLButtonElement;
+      b.onclick = () => this.setTab(k);
+      this.tabs.set(k, b);
+      nav.append(b);
+    }
+    // (the layers: add, the filters, the tree)
+    const only = h("label", { class: "gis-check", title: t("Only the layers shown") }) as HTMLLabelElement;
+    const onlyBox = h("input", { type: "checkbox", "data-testid": "gis-only-shown" }) as HTMLInputElement;
+    onlyBox.onchange = () => {
+      this.onlyShown = onlyBox.checked;
+      this.render();
+    };
+    only.append(onlyBox, t("shown"));
+    this.paneLayers.append(
       h("div", { class: "gis-add" }, this.url, add),
-      h("div", { class: "gis-add2" }, fileBtn, examples, this.file, this.filter),
-      this.status,
+      h("div", { class: "gis-add2" }, fileBtn, examples, this.file, this.filter, only),
       this.tree,
-      this.card,
     );
+    // (the catalogue: its filter, its themes, its entries)
+    this.catFilter.placeholder = t("Find in the catalogue…");
+    this.catFilter.onkeydown = (e) => e.stopPropagation();
+    this.catFilter.oninput = () => this.renderCatalogue();
+    const themes = h("div", { class: "gis-chips", "data-testid": "gis-cat-themes" });
+    for (const k of ["", ...CATALOGUE_THEMES]) {
+      const c = h("button", { type: "button", class: "gis-chipbtn", "data-theme": k }, k ? THEME_LABEL(k) : t("All")) as HTMLButtonElement;
+      c.onclick = () => {
+        this.catTheme = k;
+        for (const x of themes.children) x.classList.toggle("on", (x as HTMLElement).dataset.theme === k);
+        this.renderCatalogue();
+      };
+      if (!k) c.classList.add("on");
+      themes.append(c);
+    }
+    this.paneCat.append(
+      el("p", "gis-note", t("Public layers on the web, each read from its own server and shown over a place where it says something.")),
+      this.catFilter,
+      themes,
+      this.catList,
+    );
+    // (the objects: a vector layer's table)
+    this.objFilter.placeholder = t("Filter the rows…");
+    this.objFilter.onkeydown = (e) => e.stopPropagation();
+    this.objFilter.oninput = () => this.renderObjects();
+    this.objLayer.onchange = () => {
+      this.objSort = { key: "", dir: 1 };
+      this.renderObjects();
+    };
+    this.paneObj.append(h("div", { class: "gis-add" }, this.objLayer, this.objFilter), this.objTable);
+    this.body.append(this.paneLayers, this.paneCat, this.paneObj);
+    // (the grips: the left, right and bottom edges, the two bottom corners)
+    const grips = (["l", "r", "b", "bl", "br"] as const).map((k) => {
+      const gr = h("div", { class: `gis-grip gis-grip-${k}`, "data-testid": `gis-grip-${k}` });
+      this.dragOn(gr, (dx, dy, g0) => this.resizeBy(k, dx, dy, g0));
+      return gr;
+    });
+    this.dragOn(
+      head,
+      (dx, dy, g0) => this.moveBy(dx, dy, g0),
+      (e) => !(e.target as HTMLElement).closest("button,select,input"),
+    );
+    head.addEventListener("dblclick", (e) => {
+      if (!(e.target as HTMLElement).closest("button")) this.dock();
+    });
+    this.dragOn(this.split, (_dx, dy, g0) => {
+      this.geo.card = g0.card - dy;
+      this.applyGeo();
+    });
+    this.root.append(head, nav, this.status, this.body, this.split, this.card, ...grips);
     this.root.hidden = true;
+    this.geo = loadGeo();
     // (the game's keys skip what one types here; the wheel scrolls the panel, not the camera)
     this.root.addEventListener("keydown", (e) => e.stopPropagation());
     this.root.addEventListener("wheel", (e) => e.stopPropagation(), { passive: true });
     this.root.addEventListener("pointerdown", (e) => e.stopPropagation());
+    addEventListener("resize", () => {
+      if (!this.root.hidden) this.applyGeo();
+    });
     g.on((e) => {
       // (a picture come in: nothing in the panel changed)
       if (this.root.hidden || e === "image") return;
       if (e === "selected") this.renderCard();
-      this.render();
+      this.renderPane();
     });
     host.buildings?.listen(() => {
       if (!this.root.hidden) this.renderCard();
@@ -142,8 +278,148 @@ export class GisPanel {
     this.g.open = true;
     this.unEscape?.();
     this.unEscape = onEscape(() => this.hide());
-    this.render();
+    this.setTab(this.geo.tab);
     this.renderCard();
+  }
+
+  // ---------------------------------------------------------------- the panel's place and size
+
+  /** a drag on an element (the pointer captured): `on(dx, dy, the geometry at its start)` as it moves; kept once let go */
+  private dragOn(
+    target: HTMLElement,
+    on: (dx: number, dy: number, g0: PanelGeometry) => void,
+    when: (e: PointerEvent) => boolean = () => true,
+  ) {
+    target.addEventListener("pointerdown", (e) => {
+      if (e.button !== 0 || !when(e)) return;
+      e.preventDefault();
+      const g0 = { ...this.geo, ...this.rect() };
+      const x0 = e.clientX,
+        y0 = e.clientY;
+      target.setPointerCapture(e.pointerId);
+      this.root.classList.add("gis-dragging");
+      const move = (m: PointerEvent) => on(m.clientX - x0, m.clientY - y0, g0);
+      const up = () => {
+        target.removeEventListener("pointermove", move);
+        target.removeEventListener("pointerup", up);
+        target.removeEventListener("pointercancel", up);
+        this.root.classList.remove("gis-dragging");
+        saveGeo(this.geo);
+      };
+      target.addEventListener("pointermove", move);
+      target.addEventListener("pointerup", up);
+      target.addEventListener("pointercancel", up);
+    });
+  }
+
+  /** the panel's rectangle as drawn */
+  private rect() {
+    const b = this.root.getBoundingClientRect();
+    return { x: b.left, y: b.top, w: b.width, h: b.height };
+  }
+
+  private moveBy(dx: number, dy: number, g0: PanelGeometry) {
+    Object.assign(this.geo, { dock: false, x: g0.x + dx, y: g0.y + dy, w: g0.w, h: g0.folded ? this.geo.h : g0.h });
+    this.applyGeo();
+  }
+
+  private resizeBy(k: "l" | "r" | "b" | "bl" | "br", dx: number, dy: number, g0: PanelGeometry) {
+    const G = this.geo;
+    if (k === "l" || k === "bl") {
+      const w = clamp(g0.w - dx, MIN_W, g0.x + g0.w - 4);
+      G.x = g0.x + g0.w - w;
+      G.w = w;
+    }
+    if (k === "r" || k === "br") G.w = g0.w + dx;
+    // (a docked panel keeps its height and its right edge, as long as only its width changes)
+    if (k === "b" || k === "bl" || k === "br") {
+      Object.assign(G, { dock: false, folded: false, x: k === "b" || k === "br" ? g0.x : G.x, y: g0.y, h: g0.h + dy });
+      if (k === "b") G.w = g0.w;
+    } else if (k === "r") Object.assign(G, { dock: false, x: g0.x, y: g0.y, h: g0.h });
+    this.applyGeo();
+  }
+
+  /** the panel's geometry (and its rectangle as drawn), set from a patch first (dock, x, y, w, h, card, folded, tab) */
+  geometry(patch?: Record<string, unknown>) {
+    if (patch) {
+      const G = this.geo;
+      for (const k of ["x", "y", "w", "h", "card"] as const) if (Number.isFinite(patch[k])) G[k] = Number(patch[k]);
+      if (typeof patch.dock === "boolean") G.dock = patch.dock;
+      if (typeof patch.folded === "boolean") G.folded = patch.folded;
+      if (patch.tab === "layers" || patch.tab === "catalogue" || patch.tab === "objects") this.setTab(patch.tab);
+      this.applyGeo();
+      saveGeo(G);
+    }
+    return { ...this.geo, rect: this.root.hidden ? null : this.rect(), card: this.card.hidden ? null : this.geo.card };
+  }
+
+  /** the panel docked on the right again, the view's height */
+  dock() {
+    Object.assign(this.geo, { dock: true, folded: false });
+    this.applyGeo();
+    saveGeo(this.geo);
+  }
+
+  setFolded(on: boolean) {
+    this.geo.folded = on;
+    this.applyGeo();
+    saveGeo(this.geo);
+  }
+
+  /** the geometry laid out, kept in the viewport (a panel never lost off screen: its head at least 80 px in) */
+  applyGeo() {
+    const G = this.geo,
+      vw = innerWidth,
+      vh = innerHeight;
+    const top = (Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--tb-h")) || 52) + 10;
+    G.w = clamp(G.w, MIN_W, Math.max(MIN_W, vw - 20));
+    const s = this.root.style;
+    if (G.dock) {
+      G.x = vw - G.w - 10;
+      G.y = top;
+      G.h = vh - top - 10;
+    } else {
+      G.h = clamp(G.h, MIN_H, Math.max(MIN_H, vh - 20));
+      G.x = clamp(G.x, 80 - G.w, vw - 80);
+      // (its bottom edge kept in the view, its grips with it; folded, its head)
+      G.y = clamp(G.y, 0, Math.max(0, vh - (G.folded ? 40 : G.h) - 10));
+    }
+    s.left = `${G.x}px`;
+    s.top = `${G.y}px`;
+    s.width = `${G.w}px`;
+    s.height = G.folded ? "auto" : `${G.h}px`;
+    s.right = s.bottom = "auto";
+    this.root.classList.toggle("gis-folded", G.folded);
+    this.root.classList.toggle("gis-docked", G.dock);
+    this.foldBtn.querySelector("span")!.textContent = G.folded ? "▢" : "▁";
+    this.foldBtn.title = G.folded ? t("Unfold") : t("Fold to its head");
+    // (the card: at least 80 px, the lists keep 140)
+    G.card = clamp(G.card, 80, Math.max(80, G.h - 240));
+    this.card.style.height = `${G.card}px`;
+    this.split.hidden = this.card.hidden || G.folded;
+  }
+
+  setTab(k: PanelGeometry["tab"]) {
+    this.geo.tab = k;
+    saveGeo(this.geo);
+    for (const [x, b] of this.tabs) {
+      b.classList.toggle("on", x === k);
+      b.setAttribute("aria-selected", String(x === k));
+    }
+    this.paneLayers.hidden = k !== "layers";
+    this.paneCat.hidden = k !== "catalogue";
+    this.paneObj.hidden = k !== "objects";
+    if (this.geo.folded) this.setFolded(false);
+    this.applyGeo();
+    this.renderPane();
+  }
+
+  /** the tab shown drawn again (the others when they are shown) */
+  private renderPane() {
+    if (this.root.hidden) return;
+    if (this.geo.tab === "layers") this.render();
+    else if (this.geo.tab === "catalogue") this.renderCatalogue();
+    else this.renderObjects();
   }
 
   hide() {
@@ -235,6 +511,174 @@ export class GisPanel {
     if (why) this.say(why, true);
   }
 
+  // ---------------------------------------------------------------- the catalogue
+
+  /** An entry of the catalogue added (its layer alone, the camera over its place), as its « Add » does: why not, or null. */
+  async addCatalogue(id: string): Promise<{ sourceId: string | null; why: string | null }> {
+    const e = GIS_CATALOGUE.find((x) => x.id === id);
+    this.adding.add(id);
+    this.renderPane();
+    this.say(tf("Reading {0}…", e?.title ?? id));
+    try {
+      const r = await addFromCatalogue(this.g, id);
+      if (r.sourceId) this.openFolders.add(r.sourceId);
+      const s = r.sourceId ? this.g.sources.get(r.sourceId) : null;
+      if (r.why) this.say(r.why, true);
+      else
+        this.say(
+          s
+            ? tf(
+                "{0} added ({1}, {2})",
+                s.title,
+                KIND_LABEL[s.kind] ?? s.kind,
+                s.access === "proxy" ? t("through the game's proxy") : t("direct"),
+              )
+            : "",
+        );
+      return r;
+    } finally {
+      this.adding.delete(id);
+      this.renderPane();
+    }
+  }
+
+  private renderCatalogue() {
+    if (this.root.hidden || this.geo.tab !== "catalogue") return;
+    const q = this.catFilter.value.trim().toLowerCase();
+    this.catList.replaceChildren();
+    const list = GIS_CATALOGUE.filter(
+      (e) =>
+        (!this.catTheme || e.theme === this.catTheme) &&
+        (!q || `${e.title} ${t(e.why)} ${e.url} ${e.layer ?? ""} ${THEME_LABEL(e.theme)}`.toLowerCase().includes(q)),
+    );
+    this.catList.append(el("p", "gis-count", tf("{0} sources", list.length)));
+    for (const e of list) this.catList.append(this.catalogueRow(e));
+  }
+
+  private catalogueRow(e: CatalogueEntry) {
+    const box = el("div", "gis-cat");
+    box.dataset.testid = `gis-cat-${e.id}`;
+    const sid = catalogueSource(this.g, e);
+    const kind = /\{z\}/.test(e.url)
+      ? "XYZ"
+      : /wmts/i.test(e.url)
+        ? "WMTS"
+        : /service=wfs/i.test(e.url)
+          ? "WFS"
+          : /wms|mapserv|services\?/i.test(e.url)
+            ? "WMS"
+            : "GeoJSON";
+    const busy = this.adding.has(e.id);
+    const go = button({
+      label: busy ? t("Reading…") : sid ? t("See it") : t("Add"),
+      kind: sid ? "plain" : "primary",
+      title: e.view ? t("Add it, show this layer alone and look at its place") : t("Add it (the 2D map shows it whole)"),
+      testid: "gis-cat-add",
+      onClick: () => void this.addCatalogue(e.id),
+    });
+    go.disabled = busy;
+    const head = el("div", "gis-row");
+    head.append(
+      el("span", "gis-badge", kind),
+      el("span", "gis-name", e.title),
+      sid ? el("span", "gis-tag gis-tag-on", t("added")) : "",
+      go,
+    );
+    let host = "";
+    try {
+      host = new URL(e.url).host;
+    } catch {}
+    box.append(
+      head,
+      el("p", "gis-desc", t(e.why)),
+      el("p", "gis-src-line", `${THEME_LABEL(e.theme)} · ${host}${e.layer ? ` · ${e.layer}` : ""}`),
+      el("p", "gis-src-line gis-attr", e.credit),
+    );
+    return box;
+  }
+
+  // ---------------------------------------------------------------- the objects: a vector layer's attribute table
+
+  private renderObjects() {
+    if (this.root.hidden || this.geo.tab !== "objects") return;
+    // (the vector layers with features, by source)
+    const vec = [...this.g.layers.values()].filter((l) => !l.image && (l.features ?? 0) > 0);
+    const cur = this.objLayer.value;
+    this.objLayer.replaceChildren();
+    if (!vec.length) {
+      this.objLayer.append(h("option", { value: "" }, t("No vector layer")));
+      this.objTable.replaceChildren(
+        el("p", "gis-empty", t("Add a KML, GeoJSON or WFS layer: its objects are listed here, sortable by their attributes.")),
+      );
+      return;
+    }
+    for (const l of vec) {
+      const s = this.g.sources.get(l.sourceId);
+      const o = h(
+        "option",
+        { value: l.id },
+        `${s && s.title !== l.title ? `${s.title} › ` : ""}${l.title} (${l.features})`,
+      ) as HTMLOptionElement;
+      this.objLayer.append(o);
+    }
+    this.objLayer.value = vec.some((l) => l.id === cur) ? cur : vec[0]!.id;
+    const feats = this.g.featuresOf(this.objLayer.value);
+    // (the columns: the name, then the attributes most often given — at most 8)
+    const freq = new Map<string, number>();
+    for (const f of feats.slice(0, 2000)) for (const k of Object.keys(f.props)) freq.set(k, (freq.get(k) ?? 0) + 1);
+    const cols = [...freq]
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 8)
+      .map(([k]) => k);
+    const q = this.objFilter.value.trim().toLowerCase();
+    let rows = q ? feats.filter((f) => `${f.name} ${Object.values(f.props).join(" ")}`.toLowerCase().includes(q)) : feats;
+    const { key, dir } = this.objSort;
+    if (key) {
+      const val = (f: GisFeature) => (key === "\u0000name" ? f.name : (f.props[key] ?? ""));
+      rows = [...rows].sort((a, b) => {
+        const x = val(a),
+          y = val(b);
+        const nx = Number(x),
+          ny = Number(y);
+        const c =
+          x !== "" && y !== "" && Number.isFinite(nx) && Number.isFinite(ny) ? nx - ny : x.localeCompare(y, undefined, { numeric: true });
+        return c * dir;
+      });
+    }
+    const tb = el("table", "gis-table");
+    tb.dataset.testid = "gis-table";
+    const hr = el("tr");
+    // (the name's column only when some have one: a GeoJSON's features are often all unnamed)
+    const named = feats.some((f) => f.name);
+    for (const [k, label] of [...(named ? [["\u0000name", t("Name")] as const] : []), ...cols.map((c) => [c, c] as const)]) {
+      const th = el("th", key === k ? "on" : "", `${label}${key === k ? (dir > 0 ? " ▴" : " ▾") : ""}`);
+      th.title = t("Sort by this column");
+      th.onclick = () => {
+        this.objSort = { key: k, dir: this.objSort.key === k ? (-this.objSort.dir as 1 | -1) : 1 };
+        this.renderObjects();
+      };
+      hr.append(th);
+    }
+    tb.append(h("thead", {}, hr));
+    const body = el("tbody");
+    for (const f of rows.slice(0, 500)) {
+      const tr = el("tr", f.id === this.g.selected ? "on" : "");
+      tr.dataset.testid = "gis-table-row";
+      if (named) tr.append(el("td", "", f.name || t("(unnamed)")));
+      for (const c of cols) tr.append(el("td", "", f.props[c] ?? ""));
+      tr.onclick = () => {
+        this.g.select(f.id);
+        if (f.geom) this.goto(f.id);
+      };
+      body.append(tr);
+    }
+    tb.append(body);
+    this.objTable.replaceChildren(
+      el("p", "gis-count", rows.length > 500 ? tf("{0} rows (the first 500 shown)", rows.length) : tf("{0} rows", rows.length)),
+      tb,
+    );
+  }
+
   // ---------------------------------------------------------------- the tree
 
   render() {
@@ -245,13 +689,36 @@ export class GisPanel {
       this.tree.append(el("p", "gis-empty", t("No layer yet: paste a service's URL, or open a KML, KMZ or GeoJSON file.")));
       return;
     }
+    this.rows = 0;
     if (q) {
+      // (the layers whose title or name holds it, then the features)
+      const ql = q.toLowerCase();
+      const layers = [...this.g.layers.values()].filter((l) => `${l.title} ${l.name}`.toLowerCase().includes(ql)).slice(0, 60);
       const found = this.g.search(q, 200);
+      if (layers.length) {
+        this.tree.append(el("p", "gis-count", tf("{0} layers", layers.length >= 60 ? "60+" : layers.length)));
+        for (const l of layers) this.tree.append(this.layerRow(l, 0, true)!);
+      }
       this.tree.append(el("p", "gis-count", tf("{0} found", found.length >= 200 ? "200+" : found.length)));
       for (const f of found) this.tree.append(this.featureRow(f, 0));
       return;
     }
-    for (const s of this.g.sources.values()) this.tree.append(this.sourceRow(s));
+    for (const s of this.g.sources.values()) {
+      if (this.onlyShown && !s.layers.some((id) => this.anyShown(id))) continue;
+      this.tree.append(this.sourceRow(s));
+    }
+    if (this.rows > MAX_ROWS) this.tree.append(el("p", "gis-note", t("… more layers: filter them by name")));
+  }
+
+  /** the rows drawn in the tree (a capabilities of a thousand layers listed a few hundred at a time) */
+  private rows = 0;
+
+  /** whether a layer or one under it is shown */
+  private anyShown(id: string): boolean {
+    const l = this.g.layers.get(id);
+    if (!l) return false;
+    if (this.g.shown(id) && (l.image || l.features)) return true;
+    return l.visible && l.children.some((c) => this.anyShown(c));
   }
 
   private sourceRow(s: GisSource) {
@@ -261,24 +728,81 @@ export class GisPanel {
     const head = el("div", "gis-row gis-src-head");
     const fold = button({ label: open ? "▾" : "▸", title: open ? t("Fold") : t("Unfold"), onClick: () => this.fold(s.id) });
     fold.classList.add("gis-fold");
+    const all = [...this.g.layers.values()].filter((l) => l.sourceId === s.id);
+    const vis = h("input", {
+      type: "checkbox",
+      title: t("All its layers shown or hidden"),
+      "data-testid": "gis-source-vis",
+    }) as HTMLInputElement;
+    const on = s.layers.filter((id) => this.anyShown(id)).length;
+    vis.checked = on > 0;
+    vis.indeterminate = on > 0 && all.some((l) => (l.image || l.features) && !this.g.shown(l.id));
+    vis.onchange = () => this.g.showSource(s.id, vis.checked);
+    const copy = button({
+      label: "⧉",
+      title: t("Copy its URL"),
+      onClick: () =>
+        void navigator.clipboard?.writeText(s.url).then(
+          () => this.say(t("URL copied")),
+          () => this.say(s.url),
+        ),
+    });
     head.append(
       fold,
+      vis,
       el("span", "gis-badge", KIND_LABEL[s.kind] ?? s.kind),
       el("span", "gis-name", s.title),
+      all.length > 1 ? el("small", "gis-n", String(all.length)) : "",
       s.access === "proxy" ? el("span", "gis-tag", t("proxy")) : "",
+      copy,
       button({ label: "⌖", title: t("Go to (frame it)"), testid: "gis-goto", onClick: () => this.goto(s.id) }),
       button({ icon: "close", title: t("Remove this source"), onClick: () => this.g.remove(s.id) }),
     );
+    head.title = s.url.startsWith("file:") ? s.url.slice(5) : s.url;
     box.append(head);
     if (s.state === "loading") box.append(el("p", "gis-note", t("Reading…")));
     if (s.state === "error") box.append(el("p", "gis-note bad", s.error ?? "?"));
+    if (open && s.attribution) box.append(el("p", "gis-note gis-attr", `© ${s.attribution}`));
     if (s.notes.length && open) {
       const n = el("details", "gis-notes");
       n.append(el("summary", "", tf("{0} not drawn or limited", s.notes.length)));
       for (const x of s.notes) n.append(el("p", "", x));
       box.append(n);
     }
-    if (open) for (const id of s.layers) box.append(this.layerRow(this.g.layers.get(id)!, 1));
+    if (!open) return box;
+    // (a source of many layers: filtered by their title or name, the matches listed flat)
+    const lf = this.layerFilters.get(s.id) ?? "";
+    if (all.length > 12) {
+      const f = h("input", {
+        class: "gis-filter gis-layer-filter",
+        type: "search",
+        placeholder: tf("Filter its {0} layers…", all.length),
+        "data-testid": "gis-layer-filter",
+      }) as HTMLInputElement;
+      f.value = lf;
+      f.onkeydown = (e) => e.stopPropagation();
+      f.oninput = () => {
+        this.layerFilters.set(s.id, f.value);
+        const pos = f.selectionStart;
+        this.render();
+        const again = this.tree.querySelector<HTMLInputElement>(`[data-testid="gis-source-${CSS.escape(s.id)}"] .gis-layer-filter`);
+        again?.focus();
+        if (again && pos !== null) again.setSelectionRange(pos, pos);
+      };
+      box.append(f);
+    }
+    if (lf.trim()) {
+      const ql = lf.trim().toLowerCase();
+      const hits = all.filter((l) => `${l.title} ${l.name}`.toLowerCase().includes(ql));
+      box.append(el("p", "gis-count", tf("{0} layers", hits.length)));
+      for (const l of hits.slice(0, 120)) box.append(this.layerRow(l, 1, true)!);
+      return box;
+    }
+    for (const id of s.layers) {
+      if (this.rows > MAX_ROWS) break;
+      const r = this.layerRow(this.g.layers.get(id)!, 1);
+      if (r) box.append(r);
+    }
     return box;
   }
 
@@ -288,38 +812,79 @@ export class GisPanel {
     this.render();
   }
 
-  private layerRow(l: GisLayer, depth: number): HTMLElement {
+  /** a layer's rows: its switch, name, count, information and « go to »; once shown, its tools (opacity, order, alone, drape
+   *  target, join); open, its children and features. `flat`: a filter's match, its groups' path in its name. Null: hidden by
+   *  « only the layers shown » */
+  private layerRow(l: GisLayer, depth: number, flat = false): HTMLElement | null {
+    if (!flat && this.onlyShown && !this.anyShown(l.id)) return null;
+    this.rows++;
     const wrap = el("div", "gis-layer");
     const row = el("div", "gis-row");
     row.style.paddingLeft = `${depth * 12}px`;
     row.dataset.testid = `gis-layer-${l.name || l.id}`;
-    const kids = l.children.length > 0 || (l.features ?? 0) > 0;
+    const kids = !flat && (l.children.length > 0 || (l.features ?? 0) > 0);
     const open = this.openFolders.has(l.id);
+    const shown = this.g.shown(l.id);
     const vis = h("input", { type: "checkbox", title: t("Shown") }) as HTMLInputElement;
     vis.checked = l.visible;
+    // (switched on but under a hidden group: drawn as « not seen »)
+    if (l.visible && !shown) row.classList.add("gis-unseen");
     vis.onchange = () => this.g.setVisible(l.id, vis.checked);
     const fold = button({ label: kids ? (open ? "▾" : "▸") : "·", onClick: () => kids && this.fold(l.id) });
     fold.classList.add("gis-fold");
-    row.append(fold, vis, el("span", "gis-name", l.title));
+    let name = l.title || l.name;
+    if (flat)
+      for (let p = l.parent ? this.g.layers.get(l.parent) : undefined; p; p = p.parent ? this.g.layers.get(p.parent) : undefined)
+        name = `${p.title} › ${name}`;
+    const nm = el("span", "gis-name", name);
+    nm.title = l.name && l.name !== l.title ? `${l.title}\n${l.name}` : l.title;
+    row.append(fold, vis, nm);
     if (l.features) row.append(el("small", "gis-n", String(l.features)));
-    if (l.image) {
-      const op = h("input", {
-        type: "range",
-        min: "0",
-        max: "100",
-        value: String(Math.round(l.opacity * 100)),
-        title: t("Opacity"),
-        class: "gis-op",
-      }) as HTMLInputElement;
-      op.oninput = () => this.g.setOpacity(l.id, Number(op.value) / 100);
-      row.append(op);
-      if (l.visible) {
-        row.append(button({ label: "▲", title: t("Over the others"), onClick: () => this.g.move(l.id, 1) }));
-        row.append(button({ label: "▼", title: t("Under the others"), onClick: () => this.g.move(l.id, -1) }));
+    if (l.image && l.queryable) row.append(el("span", "gis-tag", "i"));
+    const info = button({
+      label: "ⓘ",
+      title: t("About this layer"),
+      testid: "gis-layer-info",
+      onClick: () => {
+        if (this.infoOpen.has(l.id)) this.infoOpen.delete(l.id);
+        else this.infoOpen.add(l.id);
+        this.render();
+      },
+    });
+    if (this.infoOpen.has(l.id)) info.classList.add("on");
+    row.append(info);
+    if (l.box || l.features) row.append(button({ label: "⌖", title: t("Go to (frame it)"), onClick: () => this.goto(l.id) }));
+    wrap.append(row);
+    // (its tools, once it is switched on)
+    const J = this.host.joins;
+    if (l.visible && (l.image || l.features || l.parent === null)) {
+      const tools = el("div", "gis-row gis-tools");
+      tools.style.paddingLeft = `${depth * 12 + 40}px`;
+      if (l.image) {
+        const op = h("input", {
+          type: "range",
+          min: "0",
+          max: "100",
+          value: String(Math.round(l.opacity * 100)),
+          title: tf("Opacity {0} %", Math.round(l.opacity * 100)),
+          class: "gis-op",
+        }) as HTMLInputElement;
+        op.oninput = () => {
+          op.title = tf("Opacity {0} %", op.value);
+          this.g.setOpacity(l.id, Number(op.value) / 100);
+        };
+        tools.append(
+          op,
+          button({ label: "▲", title: t("Over the others"), onClick: () => this.g.move(l.id, 1) }),
+          button({ label: "▼", title: t("Under the others"), onClick: () => this.g.move(l.id, -1) }),
+          button({
+            label: "◎",
+            title: t("Show it alone (the other image layers hidden)"),
+            testid: "gis-solo",
+            onClick: () => this.g.solo(l.id),
+          }),
+        );
       }
-      if (l.queryable) row.append(el("span", "gis-tag", "i"));
-    }
-    if (l.image || l.features || l.parent === null) {
       // (G5, 4th lot) what the layer is draped on: the ground, the roofs, the decks
       const sel = h("select", { class: "gis-target", title: t("Draped on") }) as HTMLSelectElement;
       sel.dataset.testid = "gis-target";
@@ -334,35 +899,48 @@ export class GisPanel {
         sel.append(o);
       }
       sel.onchange = () => this.g.setDrapeTarget(l.id, sel.value as DrapeTarget);
-      row.append(sel);
+      tools.append(sel);
+      if (!l.image && l.features)
+        tools.append(
+          button({
+            label: "▦",
+            title: t("Its attribute table"),
+            testid: "gis-table-btn",
+            onClick: () => {
+              this.objLayer.value = l.id;
+              this.objSort = { key: "", dir: 1 };
+              this.setTab("objects");
+            },
+          }),
+        );
+      if (J && !l.image && l.features) {
+        const b = button({
+          label: "⌂",
+          title: t("Join to the game's buildings (by cleabs, RNB id or place) and colour them"),
+          testid: "gis-join-btn",
+          onClick: () => {
+            if (this.joinForms.has(l.id)) this.joinForms.delete(l.id);
+            else this.joinForms.add(l.id);
+            this.render();
+          },
+        });
+        if (J.joins.has(l.id)) b.classList.add("on");
+        tools.append(b);
+      }
+      wrap.append(tools);
     }
-    if (l.box || l.features) row.append(button({ label: "⌖", title: t("Go to (frame it)"), onClick: () => this.goto(l.id) }));
-    const J = this.host.joins;
-    if (J && !l.image && l.features) {
-      const joined = J.joins.has(l.id);
-      const b = button({
-        label: "⌂",
-        title: t("Join to the game's buildings (by cleabs, RNB id or place) and colour them"),
-        testid: "gis-join-btn",
-        onClick: () => {
-          if (this.joinForms.has(l.id)) this.joinForms.delete(l.id);
-          else this.joinForms.add(l.id);
-          this.render();
-        },
-      });
-      if (joined) b.classList.add("on");
-      row.append(b);
-    }
-    wrap.append(row);
+    if (this.infoOpen.has(l.id)) wrap.append(this.layerInfo(l, depth));
     if (J && this.joinForms.has(l.id)) wrap.append(this.joinForm(l, J, depth));
-    if (l.legend && l.visible && open) {
+    if (l.legend && l.visible && (open || this.infoOpen.has(l.id))) {
       const img = h("img", { class: "gis-legend", alt: t("Legend"), src: l.legend, loading: "lazy", referrerpolicy: "no-referrer" });
       wrap.append(img);
     }
-    if (open) {
+    if (open && kids) {
       for (const c of l.children) {
+        if (this.rows > MAX_ROWS) break;
         const cl = this.g.layers.get(c);
-        if (cl) wrap.append(this.layerRow(cl, depth + 1));
+        const r = cl && this.layerRow(cl, depth + 1);
+        if (r) wrap.append(r);
       }
       // the layer's own features (a folder's), at most 300 listed
       let n = 0;
@@ -376,6 +954,37 @@ export class GisPanel {
       }
     }
     return wrap;
+  }
+
+  /** a layer's information: its service name, its abstract (as text), its extent, what it answers, its credit */
+  private layerInfo(l: GisLayer, depth: number): HTMLElement {
+    const box = el("div", "gis-layer-about");
+    box.dataset.testid = "gis-layer-about";
+    box.style.marginLeft = `${depth * 12 + 18}px`;
+    const rows: [string, string][] = [];
+    if (l.name) rows.push([t("Name"), l.name]);
+    const I = l.image;
+    const kind = I
+      ? I.wms
+        ? `WMS ${I.wms.version} · ${I.wms.crs} · ${I.wms.format}`
+        : I.wmts
+          ? `WMTS · ${I.wmts.matrixSet} · ${I.wmts.format}`
+          : "XYZ"
+      : l.features !== undefined
+        ? t("vector")
+        : t("group");
+    rows.push([t("Kind"), kind]);
+    if (l.features !== undefined) rows.push([t("Features"), String(l.features)]);
+    if (l.box) rows.push([t("Extent"), `${l.box.w.toFixed(3)}°, ${l.box.s.toFixed(3)}° → ${l.box.e.toFixed(3)}°, ${l.box.n.toFixed(3)}°`]);
+    if (l.image) rows.push([t("Answers a click"), l.queryable ? t("yes (GetFeatureInfo)") : t("no")]);
+    if (l.children.length) rows.push([t("Holds"), tf("{0} layers", l.children.length)]);
+    if (l.attribution) rows.push([t("Credit"), l.attribution]);
+    const tb = el("table", "gis-props");
+    for (const [k, v] of rows) tb.append(h("tr", {}, el("th", "", k), el("td", "", v)));
+    // (a service's abstract as text: inert data)
+    if (l.abstract) box.append(el("p", "gis-desc", l.abstract.slice(0, 1200)));
+    box.append(tb);
+    return box;
   }
 
   /** (G5, 3rd lot) a vector layer's join: how (auto, cleabs, RNB id, place), coloured by which attribute; its counts and legend */
@@ -551,6 +1160,11 @@ export class GisPanel {
   }
 
   private renderCard() {
+    this.renderCardBody();
+    this.split.hidden = this.card.hidden || this.geo.folded;
+  }
+
+  private renderCardBody() {
     const f = this.g.selected ? this.g.features.get(this.g.selected) : null;
     this.card.replaceChildren();
     this.card.hidden = !f;
@@ -681,4 +1295,26 @@ function altitudeText(f: GisFeature): string {
     case "ellipsoid":
       return t("Heights over the WGS84 ellipsoid (GeoJSON)");
   }
+}
+
+/** the panel's place kept in this browser (a convenience: its default when the storage is refused or empty) */
+function loadGeo(): PanelGeometry {
+  try {
+    const j = JSON.parse(localStorage.getItem(GEO_KEY) ?? "null") as Partial<PanelGeometry> | null;
+    if (j && typeof j === "object") {
+      const G = { ...GEO0 };
+      for (const k of ["x", "y", "w", "h", "card"] as const) if (Number.isFinite(j[k])) G[k] = j[k]!;
+      G.dock = j.dock !== false;
+      G.folded = j.folded === true;
+      if (j.tab === "layers" || j.tab === "catalogue" || j.tab === "objects") G.tab = j.tab;
+      return G;
+    }
+  } catch {}
+  return { ...GEO0 };
+}
+
+function saveGeo(G: PanelGeometry) {
+  try {
+    localStorage.setItem(GEO_KEY, JSON.stringify(G));
+  } catch {}
 }

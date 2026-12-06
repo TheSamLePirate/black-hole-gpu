@@ -901,7 +901,7 @@ export class GisService {
         const style = wl.styles.find((q) => q.isDefault)?.id ?? wl.styles[0]?.id ?? "default";
         const template = wl.template ?? c.getTile ?? capsUrl.split("?")[0]!;
         l.image = {
-          wmts: { template, matrixSet: set.id, matrices: set.matrices, format: pickFormat(wl.formats), style },
+          wmts: { template, matrixSet: set.id, matrices: set.matrices, format: pickFormat(wl.formats), style, dims: wl.dims },
           maxZ: Math.max(...set.matrices.map((m) => m.z)),
         };
       } else s.notes.push(`${wl.id}: no Web Mercator matrix set`);
@@ -967,6 +967,11 @@ export class GisService {
       if (!x.image && this.sources.get(x.sourceId)?.kind !== "kml") for (const c of x.children) walk(this.layers.get(c)!);
     };
     walk(l);
+    // (a layer turned on turns on its groups — their switches only, their other children unchanged — as QGIS does: else a
+    // layer chosen under a hidden group stayed unseen; e2e gis-catalogue, 6 Dec)
+    if (on)
+      for (let p = l.parent ? this.layers.get(l.parent) : undefined; p; p = p.parent ? this.layers.get(p.parent) : undefined)
+        p.visible = true;
     if (notify) {
       void this.save();
       this.emit("changed");
@@ -1227,6 +1232,55 @@ export class GisService {
     const dist = Math.hypot(flat, hM - aimH);
     const pitch = (Math.atan2(hM - aimH, flat) * 180) / Math.PI;
     return this.host.goto({ lat: from.lat, lon: from.lon, hM, aimLat: aim.lat, aimLon: aim.lon, aimH, dist, pitch });
+  }
+
+  /** The free camera `dist` m from a place on a bearing [°] from it, `up` m over the place's ground (at least 5 m over its own),
+   *  looking at the place (`aim` m over its ground) — the catalogue's views (gis/catalogue.ts): why not, or null. */
+  lookOver(v: { lat: number; lon: number; dist: number; bearing: number; up: number; aim?: number }): string | null {
+    if (!this.host) return "no view";
+    const D = Math.PI / 180;
+    const from = {
+      lat: v.lat + (v.dist * Math.cos(v.bearing * D)) / 111_132,
+      lon: v.lon + (v.dist * Math.sin(v.bearing * D)) / (111_320 * Math.cos(v.lat * D)),
+    };
+    const agl = Math.max(5, this.host.ground(v.lat, v.lon) + v.up - this.host.ground(from.lat, from.lon));
+    return this.look({ ...from, agl }, { lat: v.lat, lon: v.lon, agl: v.aim ?? 0 });
+  }
+
+  /** A layer shown alone: every other image layer of every source hidden, this one (and its groups) shown. */
+  solo(layerId: string) {
+    const l = this.layers.get(layerId);
+    if (!l) return false;
+    for (const id of [...this.order]) if (id !== layerId && !this.isAncestor(id, layerId)) this.setVisible(id, false, false);
+    return this.setVisible(layerId, true);
+  }
+
+  /** A source's title and credit given (the catalogue's — gis/catalogue.ts —, over a template's host or a GeoJSON's « GeoJSON »);
+   *  kept with the project. */
+  describe(sourceId: string, d: { title?: string; attribution?: string }) {
+    const s = this.sources.get(sourceId);
+    if (!s) return false;
+    if (d.title) s.title = d.title;
+    if (d.attribution && !s.attribution) s.attribution = d.attribution;
+    void this.save();
+    this.emit("changed");
+    return true;
+  }
+
+  /** A source's layers all shown or all hidden (its top-level layers and what they hold). */
+  showSource(sourceId: string, on: boolean) {
+    const s = this.sources.get(sourceId);
+    if (!s) return false;
+    for (const r of s.layers) this.setVisible(r, on, false);
+    void this.save();
+    this.emit("changed");
+    return true;
+  }
+
+  /** Whether `id` lies under the layer `of` (a group's child, at any depth). */
+  private isAncestor(id: string, of: string) {
+    for (let l = this.layers.get(id)?.parent; l; l = this.layers.get(l)?.parent ?? null) if (l === of) return true;
+    return false;
   }
 
   /** A WMS layer asked what is at a place (GetFeatureInfo on the tile drawn there, at level z): the service's answer as text. */
