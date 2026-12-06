@@ -148,6 +148,8 @@ function advanceSpectator(this: CameraController, dt: number, time: number | und
   sp.flySpeed = this.flySpeed;
   sp.flyMode = this.flyMode;
   sp.enabled = this.enabled;
+  sp.scripted = this.scripted;
+  sp.bulletTime = this.bulletTime;
   sp.placedByGame = this.placedByGame;
   sp.padFrame = pad ?? null;
   // (the scene's time, also while it follows the ship and its own update is not run: its clock left NaN, nowTime

@@ -20,7 +20,8 @@ import { el as h } from "./kit";
 import { t, tf } from "../i18n";
 import { issCameraList } from "../camera/iss-view";
 import type { IssCameraId } from "../system/iss-cameras";
-import { VESSEL_IDS } from "../vessels";
+import { fleet } from "../fleet";
+import { VESSEL_IDS, VESSELS } from "../vessels";
 import { AIRPORT_MODES, type AirportMode } from "../cine/airport";
 import { airportByCode, airportMode, airportNext, airportLaunch, airportState, airportStop } from "../controller/airportview";
 
@@ -114,6 +115,8 @@ const MOUNT_ICON = {
     '<rect x="3" y="8" width="12" height="9" rx="1.5"/><path d="M15 11l6-3v9l-6-3"/><circle cx="7" cy="5" r="2"/><circle cx="12" cy="5" r="2"/>',
   station:
     '<rect x="3" y="9" width="18" height="6" rx="1"/><path d="M8 9V4M16 9V4M8 15v5M16 15v5"/><circle cx="12" cy="12" r="1.5" class="f"/>',
+  target: '<circle cx="12" cy="12" r="7"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/><circle cx="12" cy="12" r="1.5" class="f"/>',
+  missile: '<path d="M4 20l13-13M17 7l-1 5-4-4 5-1zM4 20l3-1-2-2-1 3z"/>',
 };
 const ICON = {
   look: '<circle cx="12" cy="12" r="7.5"/><circle cx="12" cy="12" r="2.4" class="f"/><path d="M12 1.5v4M12 18.5v4M1.5 12h4M18.5 12h4"/>',
@@ -321,7 +324,8 @@ export class CameraPanel {
     const scroll = el.scrollTop;
     el.replaceChildren();
     const head = h("div", "fl-title cp-head");
-    head.append(h("span", "fl-htext", s.ship ? t("Camera · Ranger") : t("Camera")));
+    const shipView = s.ship && !c.spectating;
+    head.append(h("span", "fl-htext", shipView ? tf("Camera · {0}", VESSELS[fleet.active]?.name ?? t("Ship")) : t("Camera")));
     const x = h("button", "cp-x", "×");
     x.title = t("Close (Esc)");
     x.onclick = () => this.toggle(false);
@@ -330,7 +334,7 @@ export class CameraPanel {
     st.append(this.statusMode, this.statusText);
     el.append(head, st);
 
-    if (s.ship) this.shipViews();
+    if (shipView) this.shipViews();
     else this.placements();
     this.looks();
     this.lens();
@@ -338,7 +342,7 @@ export class CameraPanel {
     this.subjectViews();
     this.airport();
     this.voyage();
-    if (!s.ship) {
+    if (!shipView) {
       this.motion();
       this.cinematics();
     }
@@ -904,7 +908,7 @@ export class CameraPanel {
         ),
       );
     const go = h("div", "cp-chips");
-    const on = !!c.voyage;
+    const on = !!(c.voyage || c.cineVoyage);
     go.append(
       this.chip(
         ICON.go,
@@ -914,8 +918,10 @@ export class CameraPanel {
           : t("At relativistic speed: the world's clock runs t, yours τ; drag to look around on the way"),
         on,
         () => {
-          if (c.voyage) c.endVoyage(false);
-          else {
+          if (c.cineVoyage || c.voyage) {
+            if (c.cineVoyage) c.stopCineVoyage();
+            if (c.voyage) c.endVoyage(false);
+          } else {
             const why = this.d.goTo(vs.target);
             if (why) this.d.toast(why);
           }
@@ -1035,17 +1041,19 @@ export class CameraPanel {
   status() {
     if (this.el.hidden) return;
     const { settings: s, camera: c } = this.d;
-    const f = focalLength(s.fov);
-    this.lensValue.textContent = `${fmtFocal(f)} · ${fmtAngle(s.fov)}`;
+    const vs = this.viewOf().s;
+    const shipView = s.ship && !c.spectating;
+    const f = focalLength(vs.fov);
+    this.lensValue.textContent = `${fmtFocal(f)} · ${fmtAngle(vs.fov)}`;
     if (document.activeElement !== this.lensRange) {
-      const [lo, hi] = s.telescope ? SCOPE_RANGE : LENS_RANGE;
+      const [lo, hi] = vs.telescope ? SCOPE_RANGE : LENS_RANGE;
       this.lensRange.value = String(Math.min(1000, Math.max(0, Math.round((1000 * Math.log(f / lo)) / Math.log(hi / lo)))));
     }
-    const look = s.lookAt || (!s.ship && this.d.view() === "orbit") ? ` · ${tf("on {0}", BODY_NAMES[s.target])}` : "";
-    const scope = s.telescope ? ` · ${t("telescope")}` : "";
-    if (s.ship) {
+    const look = vs.lookAt || (!shipView && this.d.view() === "orbit") ? ` · ${tf("on {0}", BODY_NAMES[vs.target])}` : "";
+    const scope = vs.telescope ? ` · ${t("telescope")}` : "";
+    if (shipView) {
       this.statusMode.textContent = MOUNTS[s.shipMount as Mount]?.short ?? "";
-      this.statusText.textContent = `${tf("Target: {0}", BODY_NAMES[s.target])}${s.lookAt ? ` · ${t("locked")}` : ""}${scope}`;
+      this.statusText.textContent = `${tf("Target: {0}", BODY_NAMES[vs.target])}${vs.lookAt ? ` · ${t("locked")}` : ""}${scope}`;
       return;
     }
     const v = this.d.view();

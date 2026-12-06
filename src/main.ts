@@ -5093,7 +5093,7 @@ async function main() {
         onSettingsChange(keys);
         refreshGui();
       },
-      setFov: (deg) => camera.setFov(deg),
+      setFov: (deg) => camera.viewController().setFov(deg),
       playPause: (on) => playPause(on),
       png: () => void savePNG(),
       render: () => renderDialog.toggle(),
@@ -5291,20 +5291,36 @@ async function main() {
         setSpectator(true);
         return camera.spectating ? null : t("The spectator leaves a ship flown: fly one first (K)");
       case "stopSpectator":
+        if (airportState()) airportStop();
+        if (renderer.issViewNow) {
+          renderer.issViewNow = null;
+          settings.issView = "off";
+        }
         setSpectator(false);
         return null;
       case "board":
+        if (airportState()) airportStop();
         return camera.character.board();
       case "stopWalking":
         leaveWalk(planned === "ship" ? "ship" : "free");
         return null;
       case "disembark": {
+        if (airportState()) airportStop();
+        if (renderer.issViewNow) {
+          renderer.issViewNow = null;
+          settings.issView = "off";
+        }
         if (camera.spectating) setSpectator(false);
         const err = camera.character.disembark();
         if (!err) touch(), syncButtons();
         return err;
       }
       case "walkHere": {
+        if (airportState()) airportStop();
+        if (renderer.issViewNow) {
+          renderer.issViewNow = null;
+          settings.issView = "off";
+        }
         // (a spectator out: its view becomes the walker's — character.ts prepare)
         if (!below) return t("On foot: no ground near the camera — the Atlas puts the explorer anywhere");
         const err = camera.character.start(below.body, below.lat, below.lon);
@@ -6082,8 +6098,8 @@ async function main() {
     if (flying()) return spaceWheelNow();
     return [
       { label: { fr: "Vue", en: "View" }, key: "V", run: () => nextView(1) },
-      { label: { fr: "Regarder la cible", en: "Look at target" }, key: "C", on: settings.lookAt, run: toggleLookAt },
-      { label: { fr: "Télescope", en: "Telescope" }, key: "Y", on: settings.telescope, run: toggleTelescope },
+      { label: { fr: "Regarder la cible", en: "Look at target" }, key: "C", on: camera.viewSettings().lookAt, run: toggleLookAt },
+      { label: { fr: "Télescope", en: "Telescope" }, key: "Y", on: camera.viewSettings().telescope, run: toggleTelescope },
       ...(framedView()
         ? [
             { label: { fr: "Le ciel d'ici", en: "The sky from here" }, key: "⇧F8", run: () => void skyEventsToggle() },
@@ -8601,6 +8617,7 @@ async function main() {
     // held, it was left 290 km behind the station flown on)
     if (C.s.issView === "off") issViewPrev = { hold: C.s.target === "iss" ? null : viewHold(), target: C.s.target };
     if (C.s.target !== "iss" && !C.selectTarget("iss", { focus: true })) return t("The ISS is not in this universe");
+    if (camera.spectating && camera.spectatorFollow) camera.releaseFollow();
     C.s.issView = settings.issView = id;
     renderer.issViewNow = id;
     // (its native framing: the head straight, the lens its field — subjectcam sets it, gives the one before back)
@@ -9213,9 +9230,12 @@ async function main() {
     issCameraView,
     setSpectator,
     setView: (v) => setView(v),
-    cinematic: (c) => (c === null ? camera.setCinematic(null) : camera.cinematic !== c && cinematic(c)),
-    lookAt: (on) => settings.lookAt !== on && toggleLookAt(),
-    telescope: (on) => settings.telescope !== on && toggleTelescope(),
+    cinematic: (c) => {
+      const vc = camera.viewController();
+      return c === null ? vc.setCinematic(null) : vc.cinematic !== c && cinematic(c);
+    },
+    lookAt: (on) => camera.viewSettings().lookAt !== on && toggleLookAt(),
+    telescope: (on) => camera.viewSettings().telescope !== on && toggleTelescope(),
     goTo,
     standOn,
     replay: (what, shot) => {

@@ -12,13 +12,8 @@ const SIM_BASELINE_VIOLATION_IDS = [
   "sys2:release-missed:cc-combat-war-eject",
   // SYS-3: Vessel isolation — RESOLVED TO 0 BY LOTS S1 + S2!
   // SYS-4: Docking & physics safety — RESOLVED TO 0 BY LOT S2!
-  // SYS-5: Spectator view authority
-  "s3:spectator-split-brain-tars-keys-photo",
-  "s3:camerapanel-spectator-svg-title",
-  "s3:spectator-missing-scripted-bullettime",
-  // SYS-6: Airport & ISS lifecycle
-  "s3:airport-never-stops-on-exit",
-  "s3:iss-camera-leak-and-follow",
+  // SYS-5: Spectator view authority — RESOLVED TO 0 BY LOT S3!
+  // SYS-6: Airport & ISS lifecycle — RESOLVED TO 0 BY LOT S3!
   // SYS-7: Combat, eject, possess safety
   "s4:eject-possess-warauto-bugs",
   // SYS-8: Character / EVA safety

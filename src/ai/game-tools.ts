@@ -1646,7 +1646,7 @@ export function gameTools(h: GameHost): Tool[] {
           camera.viewController().s.telescopeSpot = settings.telescopeSpot = a.spot as boolean;
           h.changed(["telescopeSpot"]);
         }
-        if (a.fovDeg !== undefined) camera.setFov(a.fovDeg as number);
+        if (a.fovDeg !== undefined) camera.viewController().setFov(a.fovDeg as number);
         if (a.cinematic !== undefined) h.cinematic(a.cinematic === "none" ? null : (a.cinematic as "orbit"));
         if (a.goTo !== undefined) {
           const why = h.goTo(body(a.goTo));
@@ -1664,14 +1664,15 @@ export function gameTools(h: GameHost): Tool[] {
           const why = h.replay?.((a.replay as "open") ?? "open", a.replayShot as string | undefined);
           if (why) notes.push(why);
         }
+        const vs = camera.viewSettings();
         return {
           mount: settings.shipMount,
           spectating: camera.spectating,
-          view: settings.rotation,
-          lookAt: settings.lookAt,
-          telescope: settings.telescope,
-          spot: settings.telescopeSpot,
-          issCamera: settings.issView,
+          view: vs.rotation,
+          lookAt: vs.lookAt,
+          telescope: vs.telescope,
+          spot: vs.telescopeSpot,
+          issCamera: vs.issView,
           notes,
         };
       }),

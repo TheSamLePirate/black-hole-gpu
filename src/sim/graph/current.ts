@@ -368,64 +368,8 @@ export const CURRENT_SIM_GRAPH: SimGraph = {
     },
   ],
 
-  // Concrete grounded defects from the 4-domain audit (Lots S1 + S2 resolved!)
+  // Concrete grounded defects from the 4-domain audit (Lots S1 + S2 + S3 resolved!)
   defects: [
-    // ── S3: Cameras & Modes ─────────────────────────────────────────────────
-    {
-      id: "s3:airport-never-stops-on-exit",
-      invariant: "SYS-6:AIRPORT-AND-ISS-LIFECYCLE",
-      domain: "camera",
-      severity: "error",
-      file: "src/controller/airportview.ts",
-      anchor: "export function airportStop",
-      detail:
-        "Exiting Airport mode via F1/F2/V/goTo/standOn/TARS never calls airportStop(), leaking S, DoF, weather='real', and subjectView='airport'.",
-      counterexample: "AirportMode -> F1 -> airportState() !== null, DoF stuck",
-    },
-    {
-      id: "s3:spectator-split-brain-tars-keys-photo",
-      invariant: "SYS-5:SPECTATOR-VIEW-AUTHORITY",
-      domain: "camera",
-      severity: "error",
-      file: "src/main.ts",
-      anchor: "lookAt: (on) => settings.lookAt !== on && toggleLookAt()",
-      detail:
-        "TARS camera, PhotoMode, Free wheel, and shortcuts (⇧R/O/⇧C/T/⌫/Y) read/write ship settings/camera instead of camera.viewController()/viewSettings() while spectating.",
-      counterexample: "Spectator(telescope=true, ship.telescope=false) -> TARS telescope:true -> toggles OFF",
-    },
-    {
-      id: "s3:camerapanel-spectator-svg-title",
-      invariant: "SYS-5:SPECTATOR-VIEW-AUTHORITY",
-      domain: "camera",
-      severity: "error",
-      file: "src/ui/camerapanel.ts",
-      anchor: "Camera · Ranger",
-      detail:
-        "CameraPanel checks ship settings while spectating, hardcodes 'Camera · Ranger', omits target/missile SVG icons, and Voyage Stop ignores cineVoyage.",
-      counterexample: "Spectator -> CameraPanel shows ship mounts & overwrites lens with ship FOV",
-    },
-    {
-      id: "s3:iss-camera-leak-and-follow",
-      invariant: "SYS-6:AIRPORT-AND-ISS-LIFECYCLE",
-      domain: "camera",
-      severity: "error",
-      file: "src/main.ts",
-      anchor: "renderer.issViewNow = id;",
-      detail:
-        "issCameraView() does not release spectatorFollow (silently fails on F3) and leaving never clears renderer.issViewNow/settings.issView.",
-      counterexample: "F3 (spectatorFollow=true) -> issCamera('sen-nadir') -> never activates",
-    },
-    {
-      id: "s3:spectator-missing-scripted-bullettime",
-      invariant: "SYS-5:SPECTATOR-VIEW-AUTHORITY",
-      domain: "camera",
-      severity: "warn",
-      file: "src/controller/spectator.ts",
-      anchor: "sp.placedByGame = this.placedByGame;",
-      detail: "advanceSpectator() omits sp.scripted and sp.bulletTime propagation during Studio/offline renders.",
-      counterexample: "Spectator + offline render (scripted=true) -> keys still move spectator",
-    },
-
     // ── S4: Cross-Cutting Systems ───────────────────────────────────────────
     {
       id: "s4:eject-possess-warauto-bugs",
