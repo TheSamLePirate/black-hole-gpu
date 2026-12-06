@@ -188,11 +188,11 @@ export const CURRENT_UI_GRAPH: UiGraph = {
       zIndex: 50,
       expectedTier: "modal",
       windowing: FIXED_NONE,
-      escape: "shadowed",
+      escape: "stack",
       modesAllowed: "all",
       userFacing: true,
-      automation: { bh: null, tars: "interface.open:controls" },
-      note: "Escape while listening for a rebind is swallowed by ui/keys.ts capture stack and closes the whole screen.",
+      automation: { bh: "__bh.ui", tars: "interface.open:controls" },
+      note: "L0: onEscapePriority cancels active rebind listener before closing screen.",
     },
     {
       id: "pads-screen",
@@ -207,7 +207,7 @@ export const CURRENT_UI_GRAPH: UiGraph = {
       escape: "stack",
       modesAllowed: "all",
       userFacing: true,
-      automation: { bh: null, tars: null },
+      automation: { bh: "__bh.ui", tars: "interface.open:pads" },
       note: "Back button hardcoded to ControlsScreen even when opened from PlayerSettings.",
     },
     {
@@ -240,7 +240,7 @@ export const CURRENT_UI_GRAPH: UiGraph = {
       modesAllowed: "all",
       userFacing: true,
       passiveChrome: true,
-      automation: { bh: null, tars: null },
+      automation: { bh: "__bh.ui", tars: "interface.open:hud" },
     },
     {
       id: "lab-panel",
@@ -255,7 +255,7 @@ export const CURRENT_UI_GRAPH: UiGraph = {
       escape: "stack",
       modesAllowed: "all",
       userFacing: true,
-      automation: { bh: null, tars: "interface.open:settings" },
+      automation: { bh: "__bh.ui", tars: "interface.open:settings" },
       note: "Opener hidden when topbar visible; Shift+M shadowed by NAV on QWERTY in flight.",
     },
 
@@ -280,8 +280,8 @@ export const CURRENT_UI_GRAPH: UiGraph = {
       escape: "stack",
       modesAllowed: ["free"],
       userFacing: true,
-      automation: { bh: null, tars: null },
-      note: "__bh.gis exposes data API, not panel open/close; uses raw localStorage key gis.panel.v1.",
+      automation: { bh: "__bh.ui", tars: "interface.open:gis" },
+      note: "L0: panel toggle wired on __bh.ui + TARS; still uses raw localStorage key gis.panel.v1 (L1).",
     },
     {
       id: "obc-console",
@@ -303,7 +303,7 @@ export const CURRENT_UI_GRAPH: UiGraph = {
       escape: "pty-forward",
       modesAllowed: "all",
       userFacing: true,
-      automation: { bh: "__bh.obc", tars: "obc" },
+      automation: { bh: "__bh.obc", tars: "interface.open:obc" },
       note: "z-index 950 covers toasts (70), tooltips (72), and GPU-lost error (61).",
     },
     {
@@ -323,11 +323,11 @@ export const CURRENT_UI_GRAPH: UiGraph = {
         reclampOnResize: false,
         bringToFront: false,
       },
-      escape: "input-only",
+      escape: "stack",
       modesAllowed: "all",
       userFacing: true,
-      automation: { bh: "__bh.tars.panel", tars: null },
-      note: "z-index 6 slides under topbar (30) and popovers (40); Escape ignored when focus is outside input.",
+      automation: { bh: "__bh.ui", tars: "interface.open:tars" },
+      note: "L0: registered on onEscape stack; z-index 6 still under topbar (L2).",
     },
     {
       id: "tars-display",
@@ -358,9 +358,9 @@ export const CURRENT_UI_GRAPH: UiGraph = {
       escape: "stack",
       modesAllowed: "all",
       userFacing: true,
-      automation: { bh: null, tars: null },
+      automation: { bh: "__bh.ui", tars: "interface.open:gametools" },
       mapEngine: "groundtrack",
-      note: "z-index 6 sits under topbar (30); __bh.game is data API, not window toggle.",
+      note: "z-index 6 sits under topbar (30) (L2).",
     },
     {
       id: "camera-panel",
@@ -375,7 +375,7 @@ export const CURRENT_UI_GRAPH: UiGraph = {
       escape: "stack",
       modesAllowed: "all",
       userFacing: true,
-      automation: { bh: null, tars: "interface.open:camera" },
+      automation: { bh: "__bh.ui", tars: "interface.open:camera" },
     },
     {
       id: "sky-panel",
@@ -390,7 +390,7 @@ export const CURRENT_UI_GRAPH: UiGraph = {
       escape: "stack",
       modesAllowed: "all",
       userFacing: true,
-      automation: { bh: null, tars: "interface.open:sky" },
+      automation: { bh: "__bh.ui", tars: "interface.open:sky" },
     },
     {
       id: "music-panel",
@@ -405,7 +405,7 @@ export const CURRENT_UI_GRAPH: UiGraph = {
       escape: "stack",
       modesAllowed: "all",
       userFacing: true,
-      automation: { bh: null, tars: "interface.open:music" },
+      automation: { bh: "__bh.ui", tars: "interface.open:music" },
       note: "Hardcoded z-index 60 floats ABOVE all kit.modal() dialogs (50).",
     },
     {
@@ -421,7 +421,7 @@ export const CURRENT_UI_GRAPH: UiGraph = {
       escape: "stack",
       modesAllowed: "all",
       userFacing: true,
-      automation: { bh: null, tars: "interface.open:render" },
+      automation: { bh: "__bh.ui", tars: "interface.open:render" },
       note: "z-index 5 is buried under TARS (6), topbar (30), and all popovers (40).",
     },
     {
@@ -482,11 +482,11 @@ export const CURRENT_UI_GRAPH: UiGraph = {
       zIndex: 45,
       expectedTier: "popover",
       windowing: FIXED_NONE,
-      escape: "none",
+      escape: "stack",
       modesAllowed: "all",
       userFacing: true,
       automation: { bh: "__bh.time", tars: "set_warp" },
-      note: "Not registered on onEscape (closes only on outside pointerdown).",
+      note: "L0: registered on onEscape stack.",
     },
 
     // --- Modals (kit.modal(), z-index 50) ---
@@ -500,12 +500,12 @@ export const CURRENT_UI_GRAPH: UiGraph = {
       zIndex: 50,
       expectedTier: "modal",
       windowing: KIT_MODAL,
-      escape: "shadowed",
+      escape: "stack",
       modesAllowed: "all",
       userFacing: true,
-      automation: { bh: null, tars: "interface.open:atlas" },
+      automation: { bh: "__bh.ui", tars: "interface.open:atlas" },
       mapEngine: "mapview",
-      note: "Auto-focuses search input on open (isTyping=true), so ui/keys.ts skips Escape and input.onkeydown ignores Escape (live E2E verified).",
+      note: "L0: 2-level Escape in ui/keys.ts blurs empty search input and closes Atlas cleanly.",
     },
     {
       id: "scenes",
@@ -520,7 +520,7 @@ export const CURRENT_UI_GRAPH: UiGraph = {
       escape: "stack",
       modesAllowed: "all",
       userFacing: true,
-      automation: { bh: null, tars: "interface.open:scenes" },
+      automation: { bh: "__bh.ui", tars: "interface.open:scenes" },
     },
     {
       id: "time-panel",
@@ -535,7 +535,7 @@ export const CURRENT_UI_GRAPH: UiGraph = {
       escape: "stack",
       modesAllowed: "all",
       userFacing: true,
-      automation: { bh: null, tars: "interface.open:time" },
+      automation: { bh: "__bh.ui", tars: "interface.open:time" },
     },
     {
       id: "weather-panel",
@@ -550,7 +550,7 @@ export const CURRENT_UI_GRAPH: UiGraph = {
       escape: "stack",
       modesAllowed: "all",
       userFacing: true,
-      automation: { bh: null, tars: "interface.open:weather" },
+      automation: { bh: "__bh.ui", tars: "interface.open:weather" },
     },
     {
       id: "sky-events",
@@ -565,7 +565,7 @@ export const CURRENT_UI_GRAPH: UiGraph = {
       escape: "stack",
       modesAllowed: ["foot", "free"],
       userFacing: true,
-      automation: { bh: null, tars: "interface.open:skyevents" },
+      automation: { bh: "__bh.ui", tars: "interface.open:skyevents" },
     },
     {
       id: "eclipses",
@@ -580,7 +580,7 @@ export const CURRENT_UI_GRAPH: UiGraph = {
       escape: "stack",
       modesAllowed: "all",
       userFacing: true,
-      automation: { bh: null, tars: "interface.open:eclipses" },
+      automation: { bh: "__bh.ui", tars: "interface.open:eclipses" },
     },
     {
       id: "observe-panel",
@@ -595,7 +595,7 @@ export const CURRENT_UI_GRAPH: UiGraph = {
       escape: "stack",
       modesAllowed: ["foot", "free", "photo"],
       userFacing: true,
-      automation: { bh: null, tars: "interface.open:observe" },
+      automation: { bh: "__bh.ui", tars: "interface.open:observe" },
       note: "Live E2E verified: #btn-observe / openObserve() now opens telescope-ui (.tele-root targets drawer) first; observe.ts is only a fallback.",
     },
     {
@@ -611,7 +611,7 @@ export const CURRENT_UI_GRAPH: UiGraph = {
       escape: "stack",
       modesAllowed: ["foot", "free", "photo"],
       userFacing: true,
-      automation: { bh: null, tars: "interface.open:multiexposure" },
+      automation: { bh: "__bh.ui", tars: "interface.open:multiexposure" },
     },
     {
       id: "place-panel",
@@ -626,7 +626,7 @@ export const CURRENT_UI_GRAPH: UiGraph = {
       escape: "stack",
       modesAllowed: "all",
       userFacing: true,
-      automation: { bh: null, tars: "interface.open:place" },
+      automation: { bh: "__bh.ui", tars: "interface.open:place" },
       mapEngine: "groundtrack",
     },
     {
@@ -673,7 +673,7 @@ export const CURRENT_UI_GRAPH: UiGraph = {
       escape: "stack",
       modesAllowed: ["ship"],
       userFacing: true,
-      automation: { bh: "__bh.flight.fleet", tars: null },
+      automation: { bh: "__bh.flight.fleet", tars: "interface.open:fleet" },
       mapEngine: "mapview",
     },
     {
@@ -704,7 +704,7 @@ export const CURRENT_UI_GRAPH: UiGraph = {
       escape: "stack",
       modesAllowed: "all",
       userFacing: true,
-      automation: { bh: null, tars: null },
+      automation: { bh: "__bh.ui", tars: "interface.open:missions" },
       note: "Reuses body.title-open outside Title screen.",
     },
     {
@@ -733,12 +733,12 @@ export const CURRENT_UI_GRAPH: UiGraph = {
       zIndex: 50,
       expectedTier: "modal",
       windowing: KIT_MODAL,
-      escape: "shadowed",
+      escape: "stack",
       modesAllowed: "all",
       userFacing: true,
-      automation: { bh: null, tars: null },
+      automation: { bh: "__bh.ui", tars: "interface.open:missioneditor" },
       mapEngine: "mapview",
-      note: "Bubble-phase Escape to drop active tool is shadowed by ui/keys.ts capture stack; .me-back uses z-index 9000.",
+      note: "L0: onEscapePriority drops active tool before closing modal; .me-back z:9000 remains (L2).",
     },
     {
       id: "space-missions",
@@ -753,7 +753,7 @@ export const CURRENT_UI_GRAPH: UiGraph = {
       escape: "stack",
       modesAllowed: ["ship"],
       userFacing: true,
-      automation: { bh: "__bh.flight.spaceMissions", tars: null },
+      automation: { bh: "__bh.flight.spaceMissions", tars: "interface.open:spacemissions" },
     },
     {
       id: "space-challenges",
@@ -768,7 +768,7 @@ export const CURRENT_UI_GRAPH: UiGraph = {
       escape: "stack",
       modesAllowed: ["ship"],
       userFacing: true,
-      automation: { bh: "__bh.flight.spaceChallenges", tars: null },
+      automation: { bh: "__bh.flight.spaceChallenges", tars: "interface.open:spacechallenges" },
     },
     {
       id: "mission-plan",
@@ -798,7 +798,7 @@ export const CURRENT_UI_GRAPH: UiGraph = {
       escape: "stack",
       modesAllowed: ["ship"],
       userFacing: true,
-      automation: { bh: "__bh.flight.school", tars: null },
+      automation: { bh: "__bh.flight.school", tars: "interface.open:school" },
     },
     {
       id: "views-exception",
@@ -813,7 +813,7 @@ export const CURRENT_UI_GRAPH: UiGraph = {
       escape: "stack",
       modesAllowed: ["ship"],
       userFacing: true,
-      automation: { bh: "__bh.flight.views", tars: null },
+      automation: { bh: "__bh.flight.views", tars: "interface.open:views" },
       note: "Orphaned from Title, Pause, Topbar, and Labo; reachable only from F-35 wheel & __bh.",
     },
     {
@@ -826,11 +826,11 @@ export const CURRENT_UI_GRAPH: UiGraph = {
       zIndex: 50,
       expectedTier: "modal",
       windowing: KIT_MODAL,
-      escape: "shadowed",
+      escape: "stack",
       modesAllowed: "all",
       userFacing: true,
-      automation: { bh: "__bh.net", tars: null },
-      note: "Escape while rebinding PTT key is shadowed by ui/keys.ts capture stack.",
+      automation: { bh: "__bh.net", tars: "interface.open:net" },
+      note: "L0: onEscapePriority cancels PTT key grab before closing modal.",
     },
     {
       id: "help-shortcuts",
@@ -845,7 +845,7 @@ export const CURRENT_UI_GRAPH: UiGraph = {
       escape: "stack",
       modesAllowed: "all",
       userFacing: true,
-      automation: { bh: null, tars: "interface.open:help" },
+      automation: { bh: "__bh.ui", tars: "interface.open:help" },
     },
     {
       id: "video-preview",
@@ -916,7 +916,7 @@ export const CURRENT_UI_GRAPH: UiGraph = {
       escape: "stack",
       modesAllowed: "all",
       userFacing: true,
-      automation: { bh: null, tars: null },
+      automation: { bh: "__bh.ui", tars: "interface.open:wheel" },
     },
     {
       id: "photo-mode",
@@ -1412,7 +1412,7 @@ export const CURRENT_UI_GRAPH: UiGraph = {
       shownInModes: ALL4,
       semanticModes: ["ship"],
       prio: 2,
-      automation: { bh: null, tars: null },
+      automation: { bh: "__bh.ui", tars: "set_settings" },
     },
     {
       id: "tb-atlas",
@@ -1435,7 +1435,7 @@ export const CURRENT_UI_GRAPH: UiGraph = {
       semanticModes: ["foot", "free"],
       shortcut: "⇧T",
       prio: 3,
-      automation: { bh: null, tars: null },
+      automation: { bh: "__bh.ui", tars: null },
     },
     {
       id: "tb-skyevents",
@@ -1547,7 +1547,7 @@ export const CURRENT_UI_GRAPH: UiGraph = {
       shownInModes: ALL4,
       semanticModes: ALL4,
       prio: 3,
-      automation: { bh: null, tars: null },
+      automation: { bh: "__bh.ui", tars: "set_settings" },
     },
     {
       id: "tb-capture",
@@ -2077,45 +2077,28 @@ export const CURRENT_UI_GRAPH: UiGraph = {
       id: "key-telescope-13",
       key: "b,s,n,r,m,u,c,g,⇧g,k,0,1-6",
       file: "src/telescope/telescope-ui.ts",
-      phase: "bubble",
-      stopsPropagation: false,
+      phase: "capture",
+      stopsPropagation: true,
       hasTypingGuard: true,
       documentedInKeymap: false,
-      conflict: {
-        kind: "leaks-to-lower-layer",
-        withId: "main-keymap-and-panel",
-        detail:
-          "Calls preventDefault() without stopPropagation(): all 13 keys leak into main.ts and panel.ts (m opens Labo, 1-6 changes quality, b toggles free fall).",
-      },
     },
     {
       id: "key-flighthud-del-node",
       key: "Backspace / Delete",
       file: "src/ui/flighthud.ts",
-      phase: "bubble",
-      stopsPropagation: false,
+      phase: "capture",
+      stopsPropagation: true,
       hasTypingGuard: true,
       documentedInKeymap: false,
-      conflict: {
-        kind: "leaks-to-lower-layer",
-        withId: "main-stopFlight",
-        detail: "Deletes maneuver node on 3D map AND leaks Backspace to main.ts stopFlight (disengages autopilot/mission).",
-      },
     },
     {
       id: "key-missioneditor-esc",
       key: "Escape",
       file: "src/ui/missioneditor.ts",
-      phase: "bubble",
+      phase: "capture",
       stopsPropagation: true,
       hasTypingGuard: true,
       documentedInKeymap: false,
-      conflict: {
-        kind: "shadowed-by-capture",
-        withId: "ui-keys-escape-stack",
-        detail:
-          "ui/keys.ts runs in capture phase and closes the entire MissionEditor modal before bubble handler can drop the active tool.",
-      },
     },
     {
       id: "key-controls-rebind-esc",
@@ -2125,12 +2108,6 @@ export const CURRENT_UI_GRAPH: UiGraph = {
       stopsPropagation: true,
       hasTypingGuard: false,
       documentedInKeymap: false,
-      conflict: {
-        kind: "shadowed-by-capture",
-        withId: "ui-keys-escape-stack",
-        detail:
-          "ui/keys.ts registers earlier at module load in capture phase, closing ControlsScreen instead of cancelling rebind listening.",
-      },
     },
     {
       id: "key-photo-hide",
@@ -2138,13 +2115,8 @@ export const CURRENT_UI_GRAPH: UiGraph = {
       file: "src/ui/photo.ts",
       phase: "capture",
       stopsPropagation: true,
-      hasTypingGuard: false,
+      hasTypingGuard: true,
       documentedInKeymap: false,
-      conflict: {
-        kind: "missing-typing-guard",
-        withId: "photo-inputs",
-        detail: "PhotoMode H handler in capture phase lacks isTyping(e) guard, swallowing 'h' typed in inputs.",
-      },
     },
     {
       id: "key-shift-y-collision",

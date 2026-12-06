@@ -424,6 +424,21 @@ export const PANELS = [
   "route",
   "challenges",
   "title",
+  "pads",
+  "missioneditor",
+  "missions",
+  "gis",
+  "gametools",
+  "wheel",
+  "hud",
+  "obc",
+  "tars",
+  "fleet",
+  "spacemissions",
+  "spacechallenges",
+  "school",
+  "views",
+  "net",
 ] as const;
 export type Panel = (typeof PANELS)[number];
 

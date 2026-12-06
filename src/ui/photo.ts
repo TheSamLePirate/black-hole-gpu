@@ -4,6 +4,7 @@
 // (live, a take, the camera moves, the director's cameras), its length and rate, a draft to test it in seconds or
 // the final, its progress. Escape leaves it as it found the scene.
 
+import { isTyping } from "../controls";
 import { t, tf, tr, type Text } from "../i18n";
 import type { Shot } from "../photo/videoplan";
 import type { VideoState } from "../renderdialog";
@@ -71,8 +72,8 @@ export class PhotoMode {
   /** the video's progress read four times a second while the bar is open */
   private tick = 0;
   private onKey = (e: KeyboardEvent) => {
-    // (H: the bar out of the picture, and back)
-    if (e.key.toLowerCase() === "h" && !e.metaKey && !e.ctrlKey) {
+    // (H: the bar out of the picture, and back — never while typing in an input)
+    if (e.key.toLowerCase() === "h" && !e.metaKey && !e.ctrlKey && !isTyping(e)) {
       e.preventDefault();
       e.stopImmediatePropagation();
       this.hideBar(!this.bar?.classList.contains("ph-hidden"));

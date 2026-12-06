@@ -16,6 +16,7 @@
 // memory (his notes, each forgotten by its ×, the summary).
 
 import { t, tf, tr, type Text } from "../i18n";
+import { onEscape } from "./keys";
 import { store } from "../util/storage";
 import { TarsOrb, TINT, type TarsState } from "./tars/orb";
 import type { Proposal } from "../ai/game-tools";
@@ -552,9 +553,13 @@ export class TarsPanel {
     return !this.el.hidden;
   }
 
+  private unEscape: (() => void) | null = null;
+
   show() {
     this.setKeyMode("");
     this.el.hidden = false;
+    this.unEscape?.();
+    this.unEscape = onEscape(() => this.close());
     this.syncPresence();
     this.refresh();
     this.input.focus();
@@ -562,6 +567,8 @@ export class TarsPanel {
 
   close() {
     this.el.hidden = true;
+    this.unEscape?.();
+    this.unEscape = null;
     this.input.blur();
     this.syncPresence();
   }

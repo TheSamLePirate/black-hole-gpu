@@ -6,6 +6,7 @@
 import type { Settings } from "../settings";
 import { fmtClock, fmtFactor, fmtWarp, realTimeSpeed, roomPace, secondsPerM, warpFactor, warpLadder } from "../clock";
 import { el as h } from "./kit";
+import { onEscape } from "./keys";
 import { t, tf } from "../i18n";
 
 export interface TransportDeps {
@@ -54,6 +55,7 @@ export class TransportBar {
   private rec = h("button", "tp-btn tp-rec");
   private recTime = h("span", "tp-rectime");
   private menu = h("div", "tp-menu");
+  private unEscape: (() => void) | null = null;
   private last = "";
 
   constructor(private d: TransportDeps) {
@@ -123,10 +125,21 @@ export class TransportBar {
     this.update(true);
   }
 
+  private closeMenu() {
+    this.menu.hidden = true;
+    this.unEscape?.();
+    this.unEscape = null;
+  }
+
   private toggleMenu() {
     const m = this.menu;
-    m.hidden = !m.hidden;
-    if (m.hidden) return;
+    if (!m.hidden) {
+      this.closeMenu();
+      return;
+    }
+    m.hidden = false;
+    this.unEscape?.();
+    this.unEscape = onEscape(() => this.closeMenu());
     const s = this.d.settings;
     m.replaceChildren();
     const rt = realTimeSpeed(s);
@@ -140,7 +153,7 @@ export class TransportBar {
       b.classList.toggle("on", Math.abs(w - s.timeSpeed) <= 1e-6 * w);
       b.onclick = () => {
         this.d.setWarp(w);
-        m.hidden = true;
+        this.closeMenu();
         this.update(true);
       };
       m.append(b);

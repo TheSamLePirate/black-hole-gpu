@@ -659,8 +659,12 @@ export class TelescopeEyepieceUI {
           if (this.activeTab === "deepsky") this.renderDrawer();
         }
       }
+      if (e.defaultPrevented) {
+        e.stopPropagation();
+        e.stopImmediatePropagation();
+      }
     };
-    window.addEventListener("keydown", this.onKeyDown);
+    window.addEventListener("keydown", this.onKeyDown, true);
   }
 
   get isOpen(): boolean {

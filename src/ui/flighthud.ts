@@ -1386,15 +1386,21 @@ export class FlightHud {
       insets: () => this.mapInsets(),
       gpu: () => this.mapGpu,
     });
-    addEventListener("keydown", (e: KeyboardEvent) => {
-      // Delete / Backspace: the selected node (map view or planner open)
-      if ((e.key === "Delete" || e.key === "Backspace") && this.mapView && this.lastInfo?.plan?.nodes.length) {
-        const t = e.target as HTMLElement | null;
-        if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA")) return;
-        e.preventDefault();
-        this.act.deleteNode(Math.min(this.sel, this.lastInfo.plan.nodes.length - 1));
-      }
-    });
+    addEventListener(
+      "keydown",
+      (e: KeyboardEvent) => {
+        // Delete / Backspace: the selected node (map view or planner open)
+        if ((e.key === "Delete" || e.key === "Backspace") && this.mapView && this.lastInfo?.plan?.nodes.length) {
+          const t = e.target as HTMLElement | null;
+          if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA")) return;
+          e.preventDefault();
+          e.stopPropagation();
+          e.stopImmediatePropagation();
+          this.act.deleteNode(Math.min(this.sel, this.lastInfo.plan.nodes.length - 1));
+        }
+      },
+      true,
+    );
     const mapHead = panelHead(this.right, "map", t("Map"));
     const mapBody = h("div", "fl-body fl-mapbody");
     // (the map's tabs: the system in 3D, the globe and the planisphere of the world the ship orbits)

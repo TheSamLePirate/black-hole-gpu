@@ -5,7 +5,7 @@
 
 import { tr, type Text } from "../i18n";
 import { keyLabel, rebind, remappables, resetBindings, type Remappable } from "../input/bindings";
-import { onEscape } from "./keys";
+import { onEscape, onEscapePriority } from "./keys";
 import { button, el, h } from "./kit";
 
 const T = {
@@ -45,6 +45,7 @@ export class ControlsScreen {
   private root: HTMLElement | null = null;
   private body!: HTMLElement;
   private unEscape: (() => void) | null = null;
+  private unEscapePrio: (() => void) | null = null;
   private listening: { id: string; chip: HTMLButtonElement; usesCode: boolean } | null = null;
 
   constructor(private d: ControlsDeps) {}
@@ -89,6 +90,12 @@ export class ControlsScreen {
     this.root = h("div", { class: "k-modal" }, frame);
     document.body.append(this.root);
     this.unEscape = onEscape(() => this.close(true));
+    this.unEscapePrio = onEscapePriority(() => {
+      if (!this.listening) return false;
+      this.listening = null;
+      this.render();
+      return true;
+    });
     addEventListener("keydown", this.onKey, true);
     this.render();
   }
@@ -152,6 +159,8 @@ export class ControlsScreen {
     this.listening = null;
     this.unEscape?.();
     this.unEscape = null;
+    this.unEscapePrio?.();
+    this.unEscapePrio = null;
     this.root.remove();
     this.root = null;
     if (back) this.d.back();

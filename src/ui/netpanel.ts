@@ -9,6 +9,7 @@ import { loadNet, netLoaded, netParams, serverUrl, type NetModule } from "../net
 import { store } from "../util/storage";
 import { ago, crewLinkOf, errorText, type Known, rememberRoom, why } from "./netpanel-pure";
 import { button, el as h, modal } from "./kit";
+import { onEscapePriority } from "./keys";
 import { netRadar } from "./hud/symbology";
 import type { NetMatch } from "./netmatch";
 import type { NetSession } from "./netsession";
@@ -384,14 +385,24 @@ export class NetPanel {
         testid: "net-voice-key",
         onClick: () => {
           key.textContent = t("Press a key…");
+          let unPrio = () => {};
+          const finish = () => {
+            removeEventListener("keydown", grab, true);
+            unPrio();
+          };
           const grab = (e: KeyboardEvent) => {
             e.preventDefault();
             e.stopImmediatePropagation();
-            removeEventListener("keydown", grab, true);
+            finish();
             if (e.code !== "Escape") P.pttKey = e.code;
             V.save();
             this.render();
           };
+          unPrio = onEscapePriority(() => {
+            finish();
+            this.render();
+            return true;
+          });
           addEventListener("keydown", grab, true);
         },
       });

@@ -22,6 +22,7 @@ import {
   type UnitRole,
 } from "../game/missionedit";
 import { lang, t, tf, tr } from "../i18n";
+import { onEscapePriority } from "./keys";
 import { WAR_TEMPLATES } from "../game/war-templates";
 import { measure, preview, snapRoad, timeline } from "../game/missiontools";
 import { geocode } from "../game/geocode";
@@ -145,6 +146,7 @@ export class MissionEditor {
   private lastSnap = "";
   private found: { name: string; detail: string; lat: number; lon: number }[] = [];
   private frame: HTMLElement | null = null;
+  private unEscapePrio: (() => void) | null = null;
 
   constructor(private host: EditorHost) {}
 
@@ -189,7 +191,15 @@ export class MissionEditor {
         cancelAnimationFrame(this.playing);
         this.playing = 0;
         removeEventListener("keydown", this.keys);
+        this.unEscapePrio?.();
+        this.unEscapePrio = null;
       },
+    });
+    this.unEscapePrio = onEscapePriority(() => {
+      if (!this.tool) return false;
+      this.tool = null;
+      this.refresh();
+      return true;
     });
     this.close = m.close;
     this.frame = root.closest(".k-modal") as HTMLElement | null;

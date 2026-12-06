@@ -339,16 +339,22 @@ describe.skipIf(!E2E)("ui-graph-census: exhaustive live DOM, menus, modes & side
       }),
     );
 
-    // Live proof of INV-7: pressing M inside Telescope leaks to panel.ts and opens Labo (#panel)!
+    // Live proof of Lot L0 fix: pressing M inside Telescope NO LONGER leaks to panel.ts (#panel Labo stays collapsed)!
     await app.js(`__bh.telescope.open()`);
     await app.waitFor(`!!document.querySelector(".tele-root:not([hidden])")`, 4_000);
     await app.press("KeyM");
     await new Promise((r) => setTimeout(r, 120));
     const labLeakedOpen = await app.js<boolean>(`!!document.querySelector("#panel:not(.collapsed)")`);
-    expect(labLeakedOpen).toBe(true);
-    await app.press("Escape"); // close leaked Labo
+    expect(labLeakedOpen).toBe(false);
     await app.js(`__bh.telescope.close()`);
     await app.waitFor(`!document.querySelector(".tele-root:not([hidden])")`, 4_000);
+
+    // Live proof of Lot L0 __bh.ui action registry & side-effect trace
+    const uiRes = await app.js<{ ok: boolean; openAfter: string[] }>(
+      `(() => { const r = __bh.ui.open("atlas", undefined, "bh"); const after = r.after.openSurfaces; __bh.ui.close("atlas", "bh"); return { ok: r.ok, openAfter: after }; })()`,
+    );
+    expect(uiRes.ok).toBe(true);
+    expect(uiRes.openAfter).toContain("atlas");
 
     recordStageErrors("3-ground-telescope");
     await app.stepDone("Sol, Télescope & fuite touche M prouvée en direct");

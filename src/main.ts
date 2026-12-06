@@ -6,6 +6,7 @@ import { weatherAt, windFromAt, coverWord, type WeatherState } from "./weather";
 // (first: the network counted from the first request — net-activity.ts)
 import "./net-install";
 import { NetLight } from "./ui/net-light";
+import { UiActionRegistry } from "./ui/core/actions";
 import { scopeRange } from "./ui/hud/symbology";
 import { TarsOrb, TINT } from "./ui/tars/orb";
 import { SystemsPage } from "./ui/systemspage";
@@ -9231,6 +9232,25 @@ async function main() {
         route: () => routePanel.open(),
         challenges: () => challengePanel.open(),
         title: () => titleScreen?.open(),
+        pads: () => padsScreen.open(),
+        missioneditor: () => missionEditor.open(),
+        missions: () => uiRegistry.open("mission-select", undefined, "tars"),
+        gis: () => gisPanel.show(),
+        gametools: () => toolsWin.toggle(true),
+        wheel: () => wheel.open(wheelItems(), { fr: "Actions", en: "Actions" }),
+        hud: () => actions["btn-info"]!(),
+        obc: () => obcConsole.open(),
+        tars: () => tarsPanel.show(),
+        fleet: () => fleetPanel.open(),
+        spacemissions: () => spaceMissionPanel(spaceMissionHost),
+        spacechallenges: () =>
+          spaceChallengePanel(
+            (id) => panel.toast(spaceChallengePlace(id)),
+            netPanel.net?.room ? (id) => panel.toast(netSession.proposeChallenge(id)) : undefined,
+          ),
+        school: () => flightSchool(instrHost),
+        views: () => openViews(viewsHost),
+        net: () => netPanel.open(),
       };
       open[p]();
     },
@@ -9870,6 +9890,73 @@ async function main() {
     () => cockpitScreenCapture.current(),
     () => cockpitScreenCapture.release(),
   );
+
+  // Unified UI Action Registry & side-effect tracer (Lot L0 — exposed on __bh.ui and used by TARS).
+  const uiRegistry = new UiActionRegistry(() => ({ mode: gameMode(), held: !session.runs }));
+  const regDomSurface = (id: string, sel: string, open: (arg?: unknown) => void, close?: () => void) =>
+    uiRegistry.registerSurface({
+      id,
+      isOpen: () => !!document.querySelector(sel),
+      open,
+      close: close ?? (() => void closeTop()),
+    });
+  regDomSurface("title", '[data-testid="title"]', () => titleScreen?.open());
+  regDomSurface("pause", '[data-testid="pause"]', () => (pauseMenu ??= makePauseMenu()).open());
+  regDomSurface("player-settings", '[data-testid="settings"]', (tab) => playerSettings.open(undefined, { tab: tab as PlayerTab | undefined }));
+  regDomSurface("controls-screen", '[data-testid="controls"]', () => controlsScreen.open());
+  regDomSurface("pads-screen", '[data-testid="pads"]', () => padsScreen.open());
+  regDomSurface("lab-panel", "#panel:not(.collapsed)", () => panel.toggle(true), () => panel.toggle(false));
+  regDomSurface("gis-panel", '[data-testid="gis-panel"]:not([hidden])', () => gisPanel.show(), () => gisPanel.hide());
+  regDomSurface("obc-console", '[data-testid="obc-console"]:not([hidden])', () => obcConsole.open(), () => obcConsole.close());
+  regDomSurface("tars-panel", '[data-testid="tars-panel"]:not([hidden])', () => tarsPanel.show(), () => tarsPanel.close());
+  regDomSurface("gametools", ".gt-root:not([hidden])", () => toolsWin.toggle(true), () => toolsWin.toggle(false));
+  regDomSurface("camera-panel", "#cam-pop:not([hidden])", () => actions["btn-camera"]!());
+  regDomSurface("sky-panel", "#sky-pop:not([hidden])", () => actions["btn-sky"]!());
+  regDomSurface("music-panel", "#music-pop:not([hidden])", () => musicPanel.toggle(true), () => musicPanel.toggle(false));
+  regDomSurface("render-dialog", "#render:not([hidden])", () => renderDialog.toggle(true), () => renderDialog.toggle(false));
+  regDomSurface("atlas", '[data-testid="atlas"]', () => atlas.open(), () => atlas.hide());
+  regDomSurface("scenes", ".sg-backdrop:not([hidden])", () => scenes.open(), () => scenes.close());
+  regDomSurface("time-panel", '[data-testid="time-panel"]', () => timePanel.open());
+  regDomSurface("weather-panel", '[data-testid="weather-panel"]', () => weatherPanel.open());
+  regDomSurface("sky-events", '[data-testid="sky-events"]', () => void skyEvents.open());
+  regDomSurface("eclipses", '[data-testid="eclipses"]', () => eclipses.open());
+  regDomSurface("observe-panel", '[data-testid="observe"]', () => openObserve());
+  regDomSurface("multi-exposure", '[data-testid="multi-exposure"]', () => openMultiExposure());
+  regDomSurface("place-panel", '[data-testid="place-panel"]', () => placePanel.open());
+  regDomSurface("flight-hub", '[data-testid="flight-hub"]', () => flightHub.open());
+  regDomSurface("route-panel", '[data-testid="route-panel"]', () => routePanel.open());
+  regDomSurface("fleet-panel", '[data-testid="fleet-panel"]', () => fleetPanel.open(), () => fleetPanel.shut());
+  regDomSurface("challenge-panel", '[data-testid="challenge-panel"]', () => challengePanel.open());
+  regDomSurface("mission-editor", '[data-testid="mission-editor"]', () => missionEditor.open());
+  regDomSurface("space-missions", '[data-testid="space-missions"]', () => spaceMissionPanel(spaceMissionHost));
+  regDomSurface("space-challenges", '[data-testid="space-challenges"]', () =>
+    spaceChallengePanel(
+      (id) => panel.toast(spaceChallengePlace(id)),
+      netPanel.net?.room ? (id) => panel.toast(netSession.proposeChallenge(id)) : undefined,
+    ),
+  );
+  regDomSurface("flight-school", '[data-testid="flight-school"]', () => flightSchool(instrHost));
+  regDomSurface("views-exception", ".vw-grid", () => openViews(viewsHost));
+  regDomSurface("net-panel", '[data-testid="net-panel"]', () => netPanel.open());
+  regDomSurface("help-shortcuts", ".k-modal", () => actions["btn-help"]!());
+  regDomSurface("hud-details", "#hud.open", () => actions["btn-info"]!(), () => document.getElementById("btn-info")?.click());
+  regDomSurface("radial-wheel", '[data-testid="wheel"]', () => wheel.open(wheelItems(), { fr: "Actions", en: "Actions" }), () => wheel.close());
+  regDomSurface("photo-mode", ".ph-bar", () => void setGameMode("photo"));
+  regDomSurface(
+    "telescope-ui",
+    ".tele-root:not([hidden])",
+    () => {
+      if (!camera.viewSettings().telescope) toggleTelescope();
+    },
+    () => {
+      if (camera.viewSettings().telescope) toggleTelescope();
+    },
+  );
+  regDomSurface("replay-bar", ".rp-bar", () => replayOpen(false), () => replay.close());
+  uiRegistry.register({ id: "topbar.gisFlight", label: "Toggle GIS data in flight", run: () => setGisFlight(!settings.gisFlight) });
+  uiRegistry.register({ id: "topbar.tripod", label: "Toggle tripod", run: () => keyActions.standOn(new KeyboardEvent("keydown")) });
+  uiRegistry.register({ id: "topbar.sound", label: "Toggle sound mute", run: () => document.getElementById("btn-sound")?.click() });
+  uiRegistry.register({ id: "topbar.capture", label: "Capture PNG", run: () => renderDialog.capture() });
   obc.setAdapter(
     createSimObcAdapter({
       camera,
@@ -9912,6 +9999,7 @@ async function main() {
       pause: () => (pauseMenu ??= makePauseMenu()).open(),
       settings: (tab) => playerSettings.open(undefined, { tab: tab as PlayerTab | undefined }),
     },
+    ui: uiRegistry,
     settings,
     renderer,
     camera,
@@ -11867,6 +11955,7 @@ async function main() {
       },
       back: () => titleScreen.open(),
     });
+    regDomSurface("mission-select", '[data-testid="missions"]', () => missionSelect.open());
     /** the title open this long after the intro: the Earth flight's kernels compiled ahead (renderer.prewarmEarthFlight) */
     const PREWARM_DELAY_MS = 8000;
     let prewarmAsk = 0;

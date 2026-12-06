@@ -115,6 +115,8 @@ export interface BhContext {
   intro(): unknown;
   /** the way into the game (ui/entry.ts, PLAN-TITRE-AAA E10): its veil up; a scene tracer's compile held `ms` */
   entry: { readonly busy: boolean; readonly lastWait: import("./ui/entry").EntryWait | null; compile(ms: number): boolean };
+  /** Unified UI action registry & side-effect tracer (Lot L0 — src/ui/core/actions.ts). */
+  ui?: import("./ui/core/actions").UiActionRegistry;
   /** the menus (PLAN-TITRE-AAA): which is up, on which screen — and opened by the tests */
   menu: {
     state(): { title: string | null; pause: string | null; settings: string | null; entry: boolean };
@@ -518,6 +520,7 @@ export function installBh(c: BhContext) {
       /** the intro: what drew its background, the orb's state, its sequence played / passed, docked, lifted */
       intro: () => c.intro(),
       entry: c.entry,
+      ui: c.ui,
       menu: c.menu,
       /** the game's tools: __bh.game.help() */
       game: tools,
