@@ -11,7 +11,8 @@
 
 import "./gis-panel.css";
 import { fmtLatLon } from "../game/geo";
-import { t, tf } from "../i18n";
+import { lang, t, tf } from "../i18n";
+import { type UnitSys, type Units, unitsOf } from "./unitsys";
 import { type BuildingJoins, type JoinBy, type JoinState, type LayerJoin, rampAt } from "../gis/building-join";
 import type { BuildingCard, BuildingSelection } from "../gis/buildings";
 import { addFromCatalogue, CATALOGUE_THEMES, type CatalogueEntry, catalogueSource, GIS_CATALOGUE } from "../gis/catalogue";
@@ -20,10 +21,27 @@ import { GIS_SAMPLES, sampleBytes } from "../gis/samples";
 import { FILTER_OPS, type FilterOp, fieldsOf, type LayerStyle, toHex } from "../gis/style";
 import type { GisService } from "../gis/service";
 import type { AnimRow } from "../gis/models3d";
+import { geocode, parseCoords } from "../game/geocode";
 import { button, el, h } from "./kit";
 import { onEscape } from "./keys";
 
+/** (E3) a measured length in the player's units: metres to a kilometre, then kilometres (feet, then miles) */
+function fmtLen(m: number, U: Units): string {
+  if (U.sys === "imperial") return m < 1609.344 ? `${(m / 0.3048).toFixed(0)} ft` : `${(m / 1609.344).toFixed(3)} mi`;
+  return m < 1000 ? `${m.toFixed(1)} m` : `${(m / 1000).toFixed(3)} km`;
+}
+/** (E3) a measured area: m² to a hectare, ha to a km², then km² (ft², acres, mi²) */
+function fmtArea(a: number, U: Units): string {
+  if (U.sys === "imperial") {
+    const ft2 = a / 0.09290304;
+    return ft2 < 43560 ? `${ft2.toFixed(0)} ft²` : a < 2589988 ? `${(ft2 / 43560).toFixed(2)} acres` : `${(a / 2589988.11).toFixed(3)} mi²`;
+  }
+  return a < 1e4 ? `${a.toFixed(0)} m²` : a < 1e6 ? `${(a / 1e4).toFixed(2)} ha` : `${(a / 1e6).toFixed(3)} km²`;
+}
+
 export interface GisPanelHost {
+  /** (E3) the player's units (metric by default) */
+  units?(): UnitSys | undefined;
   /** the 2D map (the Atlas) opened, a box framed */
   openMap(box: { w: number; s: number; e: number; n: number } | null): void;
   /** a message on the screen (a toast) */
@@ -270,7 +288,7 @@ export class GisPanel {
       this.geo.card = g0.card - dy;
       this.applyGeo();
     });
-    this.root.append(head, nav, this.status, this.body, this.split, this.card, ...grips);
+    this.root.append(head, nav, this.navBar(), this.status, this.body, this.split, this.card, this.foot, ...grips);
     this.root.hidden = true;
     this.geo = loadGeo();
     // (the game's keys skip what one types here; the wheel scrolls the panel, not the camera)
@@ -283,6 +301,8 @@ export class GisPanel {
     g.on((e) => {
       // (a picture come in: nothing in the panel changed)
       if (this.root.hidden || e === "image") return;
+      this.renderNav();
+      if (e === "view") return;
       if (e === "selected") this.renderCard();
       this.renderPane();
     });
@@ -307,6 +327,8 @@ export class GisPanel {
     this.unEscape?.();
     this.unEscape = onEscape(() => this.hide());
     this.setTab(this.geo.tab);
+    // (the bar as the project is now: a project read while the panel was closed — its views, the history — told no one)
+    this.renderNav();
     this.renderCard();
   }
 
@@ -461,6 +483,187 @@ export class GisPanel {
   toggle() {
     if (this.isOpen) this.hide();
     else this.show();
+  }
+
+  // ---------------------------------------------------------------- (E3) going places, the views, the measure, the pointer
+
+  private gotoBox = h("input", {
+    class: "gis-filter gis-goto",
+    type: "search",
+    spellcheck: "false",
+    "data-testid": "gis-goto",
+  }) as HTMLInputElement;
+  private backBtn!: HTMLButtonElement;
+  private fwdBtn!: HTMLButtonElement;
+  private selBtn!: HTMLButtonElement;
+  private distBtn!: HTMLButtonElement;
+  private areaBtn!: HTMLButtonElement;
+  private viewSel = h("select", { class: "gis-obj-layer", "data-testid": "gis-views", title: "" }) as HTMLSelectElement;
+  private viewName = h("input", { class: "gis-filter gis-view-name", type: "text", "data-testid": "gis-view-name" }) as HTMLInputElement;
+  private foot = h("div", { class: "gis-foot", "data-testid": "gis-foot" });
+  private pointerText = h("span", { class: "gis-pointer", "data-testid": "gis-pointer" });
+  private pointerAt: { lat: number; lon: number } | null = null;
+  private measureText = h("span", { class: "gis-measure", "data-testid": "gis-measure" });
+  private measureTools = h("span", { class: "gis-measure-tools" });
+
+  /** the bar under the tabs: a place or coordinates to go to, back and forward, framings, the measure, the named views */
+  private navBar(): HTMLElement {
+    this.gotoBox.placeholder = t("A place, or 45.92 6.87 · 45°55′N 6°52′E");
+    this.gotoBox.onkeydown = (e) => {
+      if (e.key === "Enter") void this.gotoTyped(this.gotoBox.value);
+    };
+    this.backBtn = button({ label: "←", title: t("The view before"), testid: "gis-back", onClick: () => this.sayWhy(this.g.stepView(-1)) });
+    this.fwdBtn = button({ label: "→", title: t("The view after"), testid: "gis-forward", onClick: () => this.sayWhy(this.g.stepView(1)) });
+    const all = button({
+      label: "⛶",
+      title: t("Frame everything shown"),
+      testid: "gis-frame-all",
+      onClick: () => this.sayWhy(this.g.frameAll()),
+    });
+    this.selBtn = button({
+      label: "◱",
+      title: t("Frame the selection"),
+      testid: "gis-frame-sel",
+      onClick: () => this.sayWhy(this.g.frameSelection()),
+    });
+    const measure = (m: "distance" | "area") => () => {
+      this.g.setMeasure(this.g.measure.mode === m ? null : m);
+      this.say(this.g.measure.mode ? t("Click the ground: a point per click; ↶ takes the last one back") : "");
+    };
+    this.distBtn = button({
+      label: "📏",
+      title: t("Measure a distance on the ground"),
+      testid: "gis-measure-dist",
+      onClick: measure("distance"),
+    });
+    this.areaBtn = button({ label: "⬠", title: t("Measure an area on the ground"), testid: "gis-measure-area", onClick: measure("area") });
+    this.viewName.placeholder = t("View's name");
+    this.viewName.onkeydown = (e) => {
+      if (e.key === "Enter") saveView();
+    };
+    const saveView = () => {
+      const why = this.g.saveView(this.viewName.value);
+      this.sayWhy(why, t("View kept with the project"));
+      if (!why) this.viewName.value = "";
+    };
+    this.viewSel.title = t("The named views");
+    this.viewSel.onchange = () => {
+      if (this.viewSel.value) this.sayWhy(this.g.gotoView(this.viewSel.value));
+    };
+    const drop = button({
+      label: "🗑",
+      title: t("Forget this view"),
+      testid: "gis-view-drop",
+      onClick: () => this.viewSel.value && this.g.dropView(this.viewSel.value),
+    });
+    this.foot.append(
+      this.pointerText,
+      button({ label: "⧉", title: t("Copy these coordinates"), testid: "gis-pointer-copy", onClick: () => this.copyPointer() }),
+      this.measureText,
+      this.measureTools,
+    );
+    this.renderNav();
+    return h(
+      "div",
+      { class: "gis-nav" },
+      h("div", { class: "gis-row" }, this.gotoBox, this.backBtn, this.fwdBtn, all, this.selBtn),
+      h(
+        "div",
+        { class: "gis-row" },
+        this.distBtn,
+        this.areaBtn,
+        this.viewSel,
+        this.viewName,
+        button({ label: "＋", title: t("Keep this view under its name"), testid: "gis-view-save", onClick: saveView }),
+        drop,
+      ),
+    );
+  }
+
+  private sayWhy(why: string | null, ok = "") {
+    if (why) this.say(t(why), true);
+    else this.say(ok);
+  }
+
+  /** a place typed: coordinates (decimal or DMS), else a feature of the project by name, else an address (Photon, Nominatim) */
+  private async gotoTyped(q: string) {
+    const s = q.trim();
+    if (!s) return;
+    const c = parseCoords(s);
+    if (c)
+      return this.sayWhy(this.g.gotoPlace(c.lat, c.lon), tf("Going to {0}", fmtLatLon(c.lat, c.lon, 5, [t("N"), t("S"), t("E"), t("W")])));
+    const f = this.g.search(s, 1)[0];
+    if (f?.geom) {
+      this.g.select(f.id);
+      return this.sayWhy(this.g.goto(f.id), f.name);
+    }
+    this.say(t("Looking for the place…"));
+    // (an answer within 12 s, else said not found: a geocoder that hangs leaves no « Looking… » for good)
+    const p = (await geocode(s, { lang, fallback: true, signal: AbortSignal.timeout(12_000) }).catch(() => []))[0];
+    if (!p) return this.say(tf("« {0} »: no place found", s), true);
+    this.sayWhy(this.g.gotoPlace(p.lat, p.lon, 4000), p.name);
+  }
+
+  /** the bar's state: back and forward, the selection's framing, the measure's buttons, the named views */
+  private renderNav() {
+    const st = this.g.viewSteps();
+    this.backBtn.disabled = st.back === 0;
+    this.fwdBtn.disabled = st.forward === 0;
+    this.selBtn.disabled = this.g.selection.length === 0;
+    this.distBtn.classList.toggle("on", this.g.measure.mode === "distance");
+    this.areaBtn.classList.toggle("on", this.g.measure.mode === "area");
+    const cur = this.viewSel.value;
+    this.viewSel.replaceChildren(
+      h("option", { value: "" }, this.g.views.length ? tf("{0} views", this.g.views.length) : t("No view kept")),
+      ...this.g.views.map((v) => h("option", { value: v.name }, v.name)),
+    );
+    this.viewSel.value = this.g.views.some((v) => v.name === cur) ? cur : "";
+    // (the measure)
+    const m = this.g.measureResult();
+    const U = unitsOf(this.host.units?.());
+    this.measureTools.replaceChildren();
+    if (!m.mode) this.measureText.textContent = "";
+    else {
+      this.measureText.textContent =
+        m.mode === "area"
+          ? m.area === null
+            ? tf("{0} points: 3 at least", m.points)
+            : `${fmtArea(m.area, U)} · ${t("perimeter")} ${fmtLen(m.length, U)}`
+          : `${fmtLen(m.length, U)} · ${tf("{0} points", m.points)}`;
+      this.measureTools.append(
+        button({ label: "↶", title: t("The last point back"), testid: "gis-measure-undo", onClick: () => this.g.measureUndo() }),
+        button({ label: "✕", title: t("End the measure"), testid: "gis-measure-end", onClick: () => this.g.setMeasure(null) }),
+      );
+    }
+  }
+
+  /** (E3) the ground under the pointer (null: none there) */
+  pointer(at: { lat: number; lon: number } | null) {
+    this.pointerAt = at;
+    this.pointerText.textContent = at ? fmtLatLon(at.lat, at.lon, 5, [t("N"), t("S"), t("E"), t("W")]) : "—";
+    this.pointerText.dataset.lat = at ? at.lat.toFixed(6) : "";
+    this.pointerText.dataset.lon = at ? at.lon.toFixed(6) : "";
+  }
+
+  /** (E3) the foot as shown: the ground under the pointer [°] and its text, the text last copied */
+  pointerState() {
+    return {
+      at: this.pointerAt ? { ...this.pointerAt } : null,
+      text: this.pointerText.textContent ?? "",
+      copied: this.foot.dataset.copied ?? null,
+      measure: this.measureText.textContent ?? "",
+    };
+  }
+
+  private copyPointer() {
+    const p = this.pointerAt;
+    if (!p) return;
+    const text = `${p.lat.toFixed(6)}, ${p.lon.toFixed(6)}`;
+    this.foot.dataset.copied = text;
+    void navigator.clipboard?.writeText(text).then(
+      () => this.say(tf("Copied: {0}", text)),
+      () => this.say(tf("Not copied (the browser refused): {0}", text), true),
+    );
   }
 
   private say(text: string, bad = false) {
@@ -1478,6 +1681,33 @@ export class GisPanel {
     const f = this.g.selected ? this.g.features.get(this.g.selected) : null;
     this.card.replaceChildren();
     this.card.hidden = !f;
+    // (E3) several features selected: their list over the card — each shown by a click, taken off by ✕ —, framed or let go
+    if (f && this.g.selection.length > 1) {
+      const box = el("div", "gis-selection");
+      box.dataset.testid = "gis-selection";
+      box.append(
+        h(
+          "div",
+          { class: "gis-row" },
+          el("span", "gis-name", tf("{0} selected", this.g.selection.length)),
+          button({ label: t("Frame"), testid: "gis-sel-frame", onClick: () => this.sayWhy(this.g.frameSelection()) }),
+          button({ label: t("Let go"), testid: "gis-sel-clear", onClick: () => this.g.select(null) }),
+        ),
+      );
+      for (const id of this.g.selection) {
+        const x = this.g.features.get(id);
+        if (!x) continue;
+        const row = el("div", `gis-row gis-sel-row${id === f.id ? " on" : ""}`);
+        row.dataset.testid = "gis-sel-row";
+        row.dataset.id = id;
+        const name = el("button", "gis-name gis-pick", x.name || t("(unnamed)"));
+        name.type = "button";
+        name.onclick = () => this.g.focus(id);
+        row.append(name, button({ label: "✕", title: t("Take it off the selection"), onClick: () => this.g.toggleSelect(id) }));
+        box.append(row);
+      }
+      this.card.append(box);
+    }
     const B = this.host.buildings;
     if (!f && B?.pick) return this.renderBuilding(B.card);
     if (!f && this.info) return this.renderInfo();

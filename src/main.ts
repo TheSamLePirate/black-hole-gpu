@@ -7525,6 +7525,25 @@ async function main() {
     geoid: (lat, lon) => (geoidMap() ? geoidN((lat * Math.PI) / 180, (lon * Math.PI) / 180) : null),
     // (a model file added alone: placed on the ground at the view's centre)
     aim: () => gisGroundAt(0.5, 0.5),
+    // (E3) the view now, as a framing: the camera's place and a point 1 km ahead — what « back » and the named views return to
+    pose: () => {
+      if (gisWhy()) return null;
+      const C = gisCamera(camera.viewController());
+      if (!C) return null;
+      const g = cartToGeodetic(WGS84_A, WGS84_F, C.p0);
+      const a = cartToGeodetic(WGS84_A, WGS84_F, [0, 1, 2].map((i) => C.p0[i]! + C.fwd[i]! * 1000) as Vec3);
+      const deg = 180 / Math.PI;
+      return {
+        lat: g.lat * deg,
+        lon: g.lon * deg,
+        hM: g.h,
+        aimLat: a.lat * deg,
+        aimLon: a.lon * deg,
+        aimH: a.h,
+        dist: 1000,
+        pitch: Math.asin(Math.max(-1, Math.min(1, (g.h - a.h) / 1000))) * deg,
+      };
+    },
   });
   // (the project read: its layers, then — G5, 5th lot — the building selected and the layers joined put back, below)
   const gisLoaded = gis.load();
@@ -7598,6 +7617,7 @@ async function main() {
   const buildingKeep = new BuildingKeep(gis, buildingSel, buildingJoins);
   void gisLoaded.then(() => buildingKeep.restore());
   const gisPanel = new GisPanel(gis, {
+    units: () => settings.units,
     openMap: (box) => atlas.open({ body: "earth", box: box ?? undefined }),
     toast: (m) => panel.toast(m),
     buildings: buildingSel,
@@ -7736,7 +7756,30 @@ async function main() {
       if (!d0 || !gisPanel.isOpen || settings.ship) return;
       if (Math.hypot(e.clientX - d0.x, e.clientY - d0.y) > 5 || performance.now() - d0.t > 600) return;
       const r = canvas.getBoundingClientRect();
-      void gisClick((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height);
+      void gisClick((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height, e.shiftKey);
+    });
+    // (E3) the ground under the pointer told in the explorer's foot — read back at most 8 times a second, the last move only
+    let pending: { fx: number; fy: number } | null = null;
+    let reading = false;
+    const readPointer = async () => {
+      if (reading || !pending) return;
+      reading = true;
+      const p = pending;
+      pending = null;
+      try {
+        gisPanel.pointer(await gisGroundAt(p.fx, p.fy));
+      } finally {
+        setTimeout(() => {
+          reading = false;
+          void readPointer();
+        }, 125);
+      }
+    };
+    canvas.addEventListener("pointermove", (e) => {
+      if (!gisPanel.isOpen || settings.ship) return;
+      const r = canvas.getBoundingClientRect();
+      pending = { fx: (e.clientX - r.left) / r.width, fy: (e.clientY - r.top) / r.height };
+      void readPointer();
     });
   }
   /** The ground under a point of the view (0…1 over the canvas): its place and distance — null where no ground is seen. */
@@ -7755,13 +7798,20 @@ async function main() {
     const g = cartToGeodetic(WGS84_A, WGS84_F, p);
     return { lat: (g.lat * 180) / Math.PI, lon: (g.lon * 180) / Math.PI, dist };
   };
-  const gisClick = async (fx: number, fy: number) => {
+  const gisClick = async (fx: number, fy: number, shift = false) => {
+    // (E3) a measure being drawn: the click's ground its next point
+    if (gis.measure.mode) {
+      const at = await gisGroundAt(fx, fy);
+      if (at) gis.measureAdd(at.lat, at.lon);
+      return;
+    }
     // (a 3D object under the pointer — the craft's pass's identity there: its instance, the object's feature — selected)
     const s = await renderer.surfaceAt(fx, fy);
     const obj = s?.craft != null ? GisModels.featureOfInstance(renderer.ship.instanceKey(s.craft)) : null;
     if (obj && gis.features.has(obj)) {
       void buildingSel.select(null);
-      gis.select(obj);
+      if (shift) gis.toggleSelect(obj);
+      else gis.select(obj);
       return;
     }
     // (G5: a game building — a near mesh cell's — named by its leaf: selected, its card read from its source)
@@ -7778,9 +7828,12 @@ async function main() {
     const { lat, lon, dist } = at;
     const hit = gis.pick(lat, lon, Math.max(4, dist * 0.006))[0];
     if (hit) {
-      gis.select(hit.id);
+      // (E3) Shift: added to the selection, or taken off it
+      if (shift) gis.toggleSelect(hit.id);
+      else gis.select(hit.id);
       return;
     }
+    if (shift) return;
     gis.select(null);
     const ask = gis.imageLayers().filter((l) => l.queryable && l.image?.wms?.getFeatureInfo);
     if (!ask.length) {

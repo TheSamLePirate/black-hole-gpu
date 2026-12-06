@@ -97,7 +97,8 @@ export function drawFeatures(
   H: number,
   features: Iterable<GisFeature>,
   o: {
-    selected?: string | null;
+    /** the feature selected, or (E3) the features selected */
+    selected?: string | null | ReadonlySet<string>;
     labels?: boolean;
     /** (E2) lines' and areas' labels (style.label) drawn too, at their middle */
     shapeLabels?: boolean;
@@ -203,7 +204,9 @@ export function drawFeatures(
   ctx.save();
   ctx.lineJoin = "round";
   ctx.lineCap = "round";
-  let selected: GisFeature | null = null;
+  const isSel = (f: GisFeature) =>
+    typeof o.selected === "string" ? f.id === o.selected : o.selected ? (o.selected as ReadonlySet<string>).has(f.id) : false;
+  const selectedList: GisFeature[] = [];
   const list: GisFeature[] = [];
   const overlays: { f: GisFeature; o: GroundOverlay }[] = [];
   for (const f of features) {
@@ -237,19 +240,19 @@ export function drawFeatures(
     }
   }
   for (const f of list) {
-    if (f.id === o.selected) {
-      selected = f;
+    if (isSel(f)) {
+      selectedList.push(f);
       continue;
     }
     draw(f, f.geom!, false);
   }
-  if (selected) draw(selected, selected.geom!, true);
+  for (const s of selectedList) draw(s, s.geom!, true);
   // the points last, over the lines; their names when not crowded
   ctx.font = "600 11px system-ui, sans-serif";
   ctx.textBaseline = "middle";
   const crowded = pts.length > 300;
   for (const { f, x, y } of pts) {
-    const sel = f.id === o.selected;
+    const sel = isSel(f);
     const icon = f.style.icon && o.image ? o.image(f, f.style.icon) : null;
     if (icon) {
       // (its icon, 24 px at scale 1, its colour's alpha; the selection ringed)

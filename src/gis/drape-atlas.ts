@@ -261,6 +261,9 @@ export class DrapeAtlas {
         style: { ...sel.style, fill: "rgba(0, 0, 0, 0)" },
         order: "",
       });
+    // (E3) the measure being drawn, over everything
+    const m = this.g.measureFeature();
+    if (m) out.push({ ...m, order: "" });
     return out;
   }
   /** Follows the view: the levels placed, the pictures to make marked; whether anything is shown. */
@@ -356,7 +359,7 @@ export class DrapeAtlas {
       }
       const c = whole ? ctx : this.layerCanvas!.getContext("2d")!;
       drawFeatures(c as unknown as CanvasRenderingContext2D, to, DRAPE_PX, DRAPE_PX, fs, {
-        selected: this.g.selected,
+        selected: new Set(this.g.selection),
         labels: false,
         shapeLabels: true,
         worldPx: n * TILE_PX,

@@ -596,3 +596,62 @@
   border-radius: 3px;
   background: var(--k-ctl-bg);
 }
+/* (E3) the bar under the tabs: going places, back and forward, framings, the measure, the named views */
+.gis-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 4px 0;
+  border-bottom: 1px solid var(--k-line);
+}
+.gis-nav .gis-row {
+  gap: 4px;
+  align-items: center;
+}
+.gis-nav .gis-goto {
+  flex: 1;
+  min-width: 0;
+}
+.gis-nav .gis-obj-layer {
+  flex: 1;
+  min-width: 0;
+}
+.gis-nav .gis-view-name {
+  flex: 1;
+  min-width: 60px;
+}
+.gis-nav button.on {
+  color: var(--k-on);
+  background: var(--k-on-bg);
+}
+/* (E3) the foot: the ground under the pointer, the measure */
+.gis-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  align-items: center;
+  padding: 4px 0 0;
+  border-top: 1px solid var(--k-line);
+  font: 12px/1.3 Inter, system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+.gis-pointer {
+  opacity: 0.85;
+}
+.gis-measure {
+  color: var(--k-on);
+  font-weight: 600;
+}
+.gis-folded .gis-nav,
+.gis-folded .gis-foot {
+  display: none;
+}
+/* (E3) the selection's list over the card */
+.gis-selection {
+  border-bottom: 1px solid var(--k-line);
+  padding-bottom: 4px;
+  margin-bottom: 4px;
+}
+.gis-sel-row.on .gis-name {
+  color: var(--k-on);
+}

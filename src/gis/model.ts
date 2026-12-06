@@ -194,6 +194,8 @@ export interface GisProject {
   order: string[];
   /** (E1) the whole GIS's opacity (absent: 1) */
   opacity?: number;
+  /** (E3) the named views: the free camera's place and aim (gis/frame.ts Framing) */
+  views?: { name: string; f: import("./frame").Framing }[];
   /** (G5, 5th lot) the game's building selected and the layers joined to the buildings, kept with the project */
   buildings?: GisBuildingsKept;
   /** (G4-3D, animations) the 3D objects' animations as the player set them, by feature */

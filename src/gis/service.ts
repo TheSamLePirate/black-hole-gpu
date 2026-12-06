@@ -16,6 +16,7 @@ import {
   type DrapeTarget,
   type GisAnimKept,
   type GisBuildingsKept,
+  type Geometry,
   type GisFeature,
   type GisLayer,
   type GisProject,
@@ -28,6 +29,7 @@ import type { GisStore } from "./store";
 import { featureInfoRequest } from "./tiles";
 import { isGlb } from "./gltf";
 import { cleanStyle, type LayerStyle, legendOf, passes, type StyleLegend, styled } from "./style";
+import { ellipsoidArea, pathLength } from "./measure";
 import { isZip, kmzMain, unzip, ZipError, zipResolve } from "./zip";
 
 /** the documents a source's network links may add, at most (a superoverlay's tree read as the view needs it) */
@@ -70,6 +72,8 @@ export interface GisHost {
   geoid?(lat: number, lon: number): number | null;
   /** the ground at the middle of the view [°] — where a model file added alone is put (G4-3D); null: no ground there */
   aim?(): Promise<{ lat: number; lon: number } | null>;
+  /** (E3) the free camera's view now as a framing (its place, a point 1 km ahead looked at), null when not in the free camera */
+  pose?(): Framing | null;
 }
 
 /** A source's id: stable for the same URL (or the same file's bytes). */
@@ -105,7 +109,7 @@ export function capabilitiesUrl(url: string, kind: "wms" | "wmts"): string {
 }
 
 /** changed: the project; selected: the selection; image: a picture came (icons, ground overlays — draw again) */
-export type GisEvent = "changed" | "selected" | "image";
+export type GisEvent = "changed" | "selected" | "image" | "view";
 
 export interface GisSummary {
   sources: {
@@ -195,6 +199,7 @@ export class GisService {
       opacity: this.globalOpacity,
       buildings: this.buildings,
       animations: this.animations,
+      views: this.views,
     };
   }
   /** (G4-3D, animations) the 3D objects' animations as the player set them (gis/models3d.ts GisAnimations), by feature */
@@ -237,6 +242,8 @@ export class GisService {
     for (const l of p.layers) this.layers.set(l.id, l);
     if (p.buildings) this.buildings = { selected: p.buildings.selected ?? null, joins: p.buildings.joins ?? [] };
     if (p.animations && typeof p.animations === "object") this.animations = { ...p.animations };
+    if (Array.isArray(p.views))
+      this.views = p.views.filter((v) => v && typeof v.name === "string" && v.f && Number.isFinite(v.f.lat) && Number.isFinite(v.f.aimLat));
     this.order = p.order.filter((id) => this.layers.has(id));
     this.globalOpacity = Number.isFinite(p.opacity) ? Math.max(0, Math.min(1, p.opacity!)) : 1;
     for (const s of p.sources)
@@ -951,7 +958,8 @@ export class GisService {
     if (!s) return false;
     this.dropLayers(s);
     this.sources.delete(sourceId);
-    if (this.selected && !this.features.has(this.selected)) this.selected = null;
+    this.selection = this.selection.filter((id) => this.features.has(id));
+    if (this.selected && !this.features.has(this.selected)) this.selected = this.selection.at(-1) ?? null;
     void this.store.dropDoc(sourceId).catch(() => {});
     void this.store.dropDocs(`${sourceId}#r:`).catch(() => {});
     void this.save();
@@ -1274,8 +1282,39 @@ export class GisService {
   select(featureId: string | null) {
     if (featureId && !this.features.has(featureId)) return false;
     this.selected = featureId;
+    this.selection = featureId ? [featureId] : [];
     this.emit("selected");
     return true;
+  }
+
+  /** (E3) the features selected (Shift adds or takes off one), in the order chosen — `selected` the last, whose card shows */
+  selection: string[] = [];
+
+  /** (E3) A feature added to the selection, or taken off when in it (Shift + click). */
+  toggleSelect(featureId: string) {
+    if (!this.features.has(featureId)) return false;
+    const i = this.selection.indexOf(featureId);
+    if (i >= 0) this.selection.splice(i, 1);
+    else this.selection.push(featureId);
+    this.selected = this.selection.at(-1) ?? null;
+    this.emit("selected");
+    return true;
+  }
+
+  /** (E3) One of the selection's features whose card is shown (the selection kept). */
+  focus(featureId: string) {
+    if (!this.selection.includes(featureId)) return false;
+    this.selected = featureId;
+    this.emit("selected");
+    return true;
+  }
+
+  /** (E3) Several features selected at once (unknown ids left out). */
+  selectMany(ids: readonly string[]) {
+    this.selection = [...new Set(ids.filter((id) => this.features.has(id)))];
+    this.selected = this.selection.at(-1) ?? null;
+    this.emit("selected");
+    return this.selection.length;
   }
 
   /** What « Aller à » frames for a source, a layer or a feature: its box and its heights. */
@@ -1361,10 +1400,175 @@ export class GisService {
         over: t.hLow,
         clearance: 20,
       });
-      return this.host.goto(f);
+      return this.go(f);
     }
     const f = frameBox(t.box, { fovV: v.fovV, aspect: v.aspect, hLow: t.hLow, hHigh: t.hHigh, minDist: 900 });
-    return this.host.goto(f);
+    return this.go(f);
+  }
+
+  // ---------------------------------------------------------------- (E3) framing, places, views, their history
+
+  /** (E3) The free camera framed on several sources, layers or features together (their boxes and heights): why not, or null. */
+  frameIds(ids: readonly string[]): string | null {
+    if (!this.host) return "no view";
+    const why = this.host.why();
+    if (why) return why;
+    if (ids.length === 1) return this.goto(ids[0]!);
+    let box: LonLatBox | null = null;
+    let hLow = Infinity,
+      hHigh = -Infinity;
+    for (const id of ids) {
+      const t = this.targetOf(id);
+      if (!t) continue;
+      box = boxUnion(box, t.box);
+      hLow = Math.min(hLow, t.hLow);
+      hHigh = Math.max(hHigh, t.hHigh);
+    }
+    if (!box) return "nothing to frame (no extent known)";
+    const v = this.host.view();
+    return this.go(frameBox(box, { fovV: v.fovV, aspect: v.aspect, hLow, hHigh, minDist: 900 }));
+  }
+
+  /** (E3) The selection framed whole. */
+  frameSelection(): string | null {
+    return this.selection.length ? this.frameIds(this.selection) : "nothing selected";
+  }
+
+  /** (E3) Everything shown framed: the layers of the order shown. */
+  frameAll(): string | null {
+    const ids = this.stack()
+      .filter((l) => l.box)
+      .map((l) => l.id);
+    return ids.length ? this.frameIds(ids) : "nothing shown";
+  }
+
+  /** (E3) The free camera over a place [°], `dist` m from it on the south, looking at it: why not, or null. */
+  gotoPlace(lat: number, lon: number, dist = 3000): string | null {
+    if (!Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) return "not a place";
+    return this.lookOver({ lat, lon, dist, bearing: 180, up: dist * 0.6 });
+  }
+
+  /** (E3) the views left by « Aller à », the framings and the places (the latest last), and those gone back over */
+  private backViews: Framing[] = [];
+  private nextViews: Framing[] = [];
+  /** (E3) the named views, kept with the project */
+  views: { name: string; f: Framing }[] = [];
+
+  /** (E3) The camera sent somewhere: the view it leaves kept for « back ». */
+  private go(f: Framing): string | null {
+    if (!this.host) return "no view";
+    const here = this.host.pose?.() ?? null;
+    const why = this.host.goto(f);
+    if (!why && here) {
+      this.backViews.push(here);
+      if (this.backViews.length > 50) this.backViews.shift();
+      this.nextViews = [];
+      this.emit("view");
+    }
+    return why;
+  }
+
+  /** (E3) The view before the last move (back) or after it (forward): why not, or null. */
+  stepView(dir: -1 | 1): string | null {
+    if (!this.host) return "no view";
+    const why = this.host.why();
+    if (why) return why;
+    const from = dir < 0 ? this.backViews : this.nextViews;
+    const to = dir < 0 ? this.nextViews : this.backViews;
+    const f = from.pop();
+    if (!f) return dir < 0 ? "no view before" : "no view after";
+    const here = this.host.pose?.();
+    const no = this.host.goto(f);
+    if (no) {
+      from.push(f);
+      return no;
+    }
+    if (here) to.push(here);
+    this.emit("view");
+    return null;
+  }
+
+  /** (E3) How many views back and forward. */
+  viewSteps(): { back: number; forward: number } {
+    return { back: this.backViews.length, forward: this.nextViews.length };
+  }
+
+  /** (E3) The view as it is kept under a name (replaced when the name is taken), with the project: why not, or null. */
+  saveView(name: string): string | null {
+    const f = this.host?.pose?.();
+    if (!f) return "no view";
+    const n = name.trim().slice(0, 80) || `Vue ${this.views.length + 1}`;
+    const i = this.views.findIndex((v) => v.name === n);
+    if (i >= 0) this.views[i] = { name: n, f };
+    else this.views.push({ name: n, f });
+    void this.save();
+    this.emit("changed");
+    return null;
+  }
+
+  /** (E3) A named view gone to (back keeps where one was): why not, or null. */
+  gotoView(name: string): string | null {
+    const v = this.views.find((x) => x.name === name);
+    if (!v) return "no such view";
+    if (!this.host) return "no view";
+    const why = this.host.why();
+    return why ?? this.go(v.f);
+  }
+
+  /** (E3) A named view forgotten. */
+  dropView(name: string) {
+    const n = this.views.length;
+    this.views = this.views.filter((v) => v.name !== name);
+    if (this.views.length === n) return false;
+    void this.save();
+    this.emit("changed");
+    return true;
+  }
+
+  // ---------------------------------------------------------------- (E3) the measure: a distance along a path, an area
+
+  /** (E3) the measure being drawn: its kind, its points [lon, lat] (clicked on the ground) */
+  measure: { mode: "distance" | "area" | null; pts: [number, number][] } = { mode: null, pts: [] };
+
+  /** (E3) The measure's kind set (null: off; its points forgotten when it changes). */
+  setMeasure(mode: "distance" | "area" | null) {
+    if (this.measure.mode !== mode) this.measure = { mode, pts: [] };
+    this.emit("changed");
+  }
+
+  /** (E3) A point added to the measure (a click on the ground). */
+  measureAdd(lat: number, lon: number) {
+    if (!this.measure.mode) return false;
+    this.measure.pts.push([lon, lat]);
+    this.emit("changed");
+    return true;
+  }
+
+  /** (E3) The measure's last point taken back, or all of them. */
+  measureUndo(all = false) {
+    if (all) this.measure.pts = [];
+    else this.measure.pts.pop();
+    this.emit("changed");
+  }
+
+  /** (E3) The measure as figures on the WGS84 ellipsoid: the path's length, or the area and its perimeter [m, m²]. */
+  measureResult(): { mode: "distance" | "area" | null; points: number; length: number; area: number | null } {
+    const { mode, pts } = this.measure;
+    if (mode === "area") {
+      const ring = pts.length >= 3 ? [...pts, pts[0]!] : pts;
+      return { mode, points: pts.length, length: pathLength(ring), area: pts.length >= 3 ? ellipsoidArea(pts) : null };
+    }
+    return { mode, points: pts.length, length: pathLength(pts), area: null };
+  }
+
+  /** (E3) The measure drawn as a feature (the drape's and the 2D map's), null when nothing to draw. */
+  measureFeature(): GisFeature | null {
+    const { mode, pts } = this.measure;
+    if (!mode || pts.length < 2) return null;
+    const style = { line: "#ffffff", lineWidth: 3, fill: "rgba(255, 255, 255, 0.18)" };
+    const geom: Geometry =
+      mode === "area" && pts.length >= 3 ? { type: "Polygon", c: [[...pts, pts[0]!]] } : { type: "LineString", c: pts.map((p) => [...p]) };
+    return { id: "measure#0", layerId: "measure", name: "", props: {}, geom, style, box: null } as unknown as GisFeature;
   }
 
   /**
@@ -1381,7 +1585,7 @@ export class GisService {
     const flat = Math.hypot((aim.lat - from.lat) * 111_132, (aim.lon - from.lon) * 111_320 * k);
     const dist = Math.hypot(flat, hM - aimH);
     const pitch = (Math.atan2(hM - aimH, flat) * 180) / Math.PI;
-    return this.host.goto({ lat: from.lat, lon: from.lon, hM, aimLat: aim.lat, aimLon: aim.lon, aimH, dist, pitch });
+    return this.go({ lat: from.lat, lon: from.lon, hM, aimLat: aim.lat, aimLon: aim.lon, aimH, dist, pitch });
   }
 
   /** The free camera `dist` m from a place on a bearing [°] from it, `up` m over the place's ground (at least 5 m over its own),

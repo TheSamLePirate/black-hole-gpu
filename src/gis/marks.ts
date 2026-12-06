@@ -75,7 +75,7 @@ export function gisMarks(g: GisService, V: MarkView, G: MarkGround, o: { reach?:
     const d2 = rel[0] * rel[0] + rel[1] * rel[1] + rel[2] * rel[2];
     if (d2 > reach * reach) continue;
     const at = V.toCam(rel);
-    const sel = g.selected === n.f.id;
+    const sel = g.selected === n.f.id || g.selection.includes(n.f.id);
     out.push({
       id: `gis:${n.f.id}`,
       at,

@@ -22,6 +22,8 @@ export interface GisPanelLike {
   addCatalogue?(id: string): Promise<{ sourceId: string | null; why: string | null }>;
   /** (6 Dec) the panel's place, size, card height, folded, tab — and set from a patch */
   geometry?(patch?: Record<string, unknown>): Record<string, unknown>;
+  /** (E3) the foot as shown: the ground under the pointer, the text copied, the measure */
+  pointerState?(): { at: { lat: number; lon: number } | null; text: string; copied: string | null; measure: string };
 }
 
 export function gisApi(
@@ -187,6 +189,39 @@ export function gisApi(
     },
     /** (E1) a layer shown alone (the other layers of the order hidden) */
     solo: (layerId: string) => g.solo(layerId),
+    /** (E3) the features selected (the last one's card shown); set when given (Shift + click adds one: `toggleSelect`) */
+    selection(ids?: string[]) {
+      if (ids) g.selectMany(ids);
+      return [...g.selection];
+    },
+    /** (E3) a feature added to the selection, or taken off */
+    toggleSelect: (featureId: string) => g.toggleSelect(featureId),
+    /** (E3) the free camera framed on several sources, layers or features together; on the selection; on everything shown */
+    frame: (ids: string[]) => g.frameIds(ids),
+    frameSelection: () => g.frameSelection(),
+    frameAll: () => g.frameAll(),
+    /** (E3) the free camera over a place [°] (`dist` m away on the south) */
+    gotoPlace: (lat: number, lon: number, dist?: number) => g.gotoPlace(lat, lon, dist),
+    /** (E3) the view before the last move (-1) or after (1); the steps there are */
+    stepView: (dir: -1 | 1) => g.stepView(dir),
+    viewSteps: () => g.viewSteps(),
+    /** (E3) the named views (kept with the project); one kept under a name, gone to, forgotten */
+    views: () => g.views.map((v) => ({ name: v.name, ...v.f })),
+    saveView: (name: string) => g.saveView(name),
+    gotoView: (name: string) => g.gotoView(name),
+    dropView: (name: string) => g.dropView(name),
+    /** (E3) the free camera's view now (its place, a point 1 km ahead): what a named view keeps */
+    pose: () => g.host?.pose?.() ?? null,
+    /** (E3) the measure: its kind set (distance, area, null: off), a point added [°], the last taken back; its figures on the
+     *  WGS84 ellipsoid (length [m] — the path's, or the area's perimeter —, area [m²]) */
+    measure(mode?: "distance" | "area" | null) {
+      if (mode !== undefined) g.setMeasure(mode);
+      return { ...g.measureResult(), pts: g.measure.pts.map((p) => [...p]) };
+    },
+    measureAdd: (lat: number, lon: number) => g.measureAdd(lat, lon),
+    measureUndo: (all = false) => g.measureUndo(all),
+    /** (E3) the explorer's foot: the ground under the pointer as shown, and the text last copied */
+    pointer: () => panel.pointerState?.() ?? null,
     /** (E2) a vector document's look (its root's), changed first when given (merged; a key at null or "" taken off; null: its own
      *  again); with its legend (colour by an attribute), its attributes, its features kept by the filter and in all; null when
      *  not a vector layer */

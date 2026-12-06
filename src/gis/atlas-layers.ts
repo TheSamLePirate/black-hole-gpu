@@ -43,7 +43,7 @@ export function atlasGis(g: GisService): AtlasGis {
       // (the network links the map wants at its scale — a superoverlay's tiles —, then the features and their pictures)
       g.wantLinks((r) => regionPx(r, to, W, H, worldPx));
       return drawFeatures(ctx, to, W, H, g.shownFeatures(), {
-        selected: g.selected,
+        selected: new Set(g.selection),
         worldPx,
         shapeLabels: true,
         image: (f, href) => g.image(f, href),
