@@ -402,8 +402,8 @@ export class FlightComputer {
   setAuto(a: Auto) {
     this.auto = this.auto === a ? "none" : a;
     this.anchor = null;
-    if (this.auto !== "none" && !this.assist) this.hold = "none";
-    else this.throttle = 0;
+    if (this.auto === "none") this.throttle = 0;
+    else if (!this.assist) this.hold = "none";
   }
 
   step(c: FlightContext, inp: PilotInput): FlightOutput {
@@ -763,7 +763,7 @@ export class FlightComputer {
       const ai = i === 2 && c.spinHold != null && c.spinAcc ? Math.min(acc3[i]!, c.spinAcc) : acc3[i]!;
       const d = clamp(want[i]! - this.omega[i]!, -ai * dt, ai * dt);
       if (dt > 0) {
-        torque[i] = d / (acc3[i]! * dt);
+        torque[i] = acc3[i]! > 0 ? d / (acc3[i]! * dt) : 0;
         effort = Math.max(effort, Math.abs(torque[i]!));
       }
       // (no faster than 1.5 × the commanded rate — but a turn the craft has past it kept, only slowed: docked

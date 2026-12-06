@@ -149,14 +149,14 @@ export function spaceWheel(S: SpaceWheelState, A: SpaceWheelActions): WheelItem[
           run: () => A.auto("dock"),
         },
         { label: { fr: "Maintien à poste", en: "Station keeping" }, key: "⇧8", on: S.auto === "keep", run: A.keep },
+        auto("hover", "Stationnaire", "Hover", "8"),
         ...(S.lands
           ? [
-              auto("hover", "Stationnaire", "Hover", "8"),
               auto("land", "Descente et atterrissage", "Descent & landing", "F7"),
               auto("takeoff", "Décoller vers l'orbite", "Take off to orbit", "U"),
             ]
           : []),
-        ...(S.vessel === "ranger" ? [auto("entry", "Rentrée", "Entry", "⇧G")] : []),
+        ...(S.vessel === "ranger" || S.vessel === "lander" ? [auto("entry", "Rentrée", "Entry", "⇧G")] : []),
         { label: { fr: "Coupé", en: "Off" }, on: S.auto === "none", run: () => A.auto("none") },
       ],
     },
@@ -302,7 +302,9 @@ export function spaceWheel(S: SpaceWheelState, A: SpaceWheelActions): WheelItem[
             run: () => A.assist(lv),
           })),
         },
-        ...(S.vessel === "ranger" ? [{ label: { fr: "Mode de vol (air)", en: "Flight mode (air)" }, key: "F", run: A.flightMode }] : []),
+        ...(S.vessel === "ranger" || S.vessel === "lander"
+          ? [{ label: { fr: "Mode de vol (air)", en: "Flight mode (air)" }, key: "F", run: A.flightMode }]
+          : []),
         { label: { fr: "HUD suivant", en: "Next HUD" }, key: "⇧²", run: A.hudKind },
         { label: { fr: "Commandes fines", en: "Fine controls" }, key: "Caps", run: A.precision },
       ],

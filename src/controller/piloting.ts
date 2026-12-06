@@ -1349,7 +1349,7 @@ function flyShip(this: CameraController, dt: number, pad: ReturnType<GamepadInpu
         (this.pilot.auto !== "none" &&
           ((s.engine === "crew" && cam.region === "hole") || onOurSide(s, cam)) &&
           timeRate(s) * dt * 4.925490947e-6 * s.massSolar > 20) ||
-        (this.nodeBurning && onOurSide(s, cam)),
+        (this.nodeBurning && onOurSide(s, cam) && !this.pilot.assist),
       // (assisted: the pilot's nose and engine — none held on the burn for it)
       gimbal: this.nodeBurning && onOurSide(s, cam) && !this.pilot.assist,
       // (the Crew engine's lag, over the frame's flight time; the Cinema engine's, none)

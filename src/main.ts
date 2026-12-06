@@ -93,7 +93,7 @@ import { afterSkyPrefetch, prefetchSkyAssets, Renderer, type FrameStats, type Of
 import { ArrivalPrefetch } from "./system/arrival-prefetch";
 import { airwayLegs, navFind, navFindSync, navResolve, navWarm } from "./world/navdb";
 import { terminalsOf } from "./world/terminals";
-import { airportByCode, airportCaption, airportHooks, airportLaunch, airportState } from "./controller/airportview";
+import { airportByCode, airportCaption, airportHooks, airportLaunch, airportState, airportStop } from "./controller/airportview";
 import { AIRPORT_MODE_LABEL } from "./ui/camerapanel";
 import { AirportUi } from "./ui/airportui";
 import { AirportAtc, type AtcLine, towerName } from "./traffic/atc";
@@ -4281,12 +4281,20 @@ async function main() {
     }
   }
 
-  // the pause menu (Escape with nothing open): the time held, the game's own (ui/pause.ts)
+  // Unified strict release (Sam's decision A2 — Lots S1/S2/S3): Backspace / Pause / 3D AP OFF / TARS release
+  // stops EVERY active automation, cinematic, voyage, recovery, and airport broadcast mode.
   const releaseControls = () => {
     mission.stop(t("Mission stopped — you have the controls"));
     camera.pilot.hold = "none";
     if (camera.pilot.auto !== "none") pilotAuto(camera.pilot.auto);
+    camera.spaceRecover = null;
+    camera.recovering = null;
     if (camera.cinematic) camera.setCinematic(null);
+    const vc = camera.viewController();
+    if (vc !== camera && vc.cinematic) vc.setCinematic(null);
+    if (vc.cineVoyage) vc.stopCineVoyage();
+    if (vc.voyage) vc.endVoyage(false);
+    if (airportState()) airportStop();
     // (an aircraft's own modes too — its approach, formation, intercept, NAV, AP and A/THR: the same promise on every craft —
     // controller/release.ts, audit FX-06)
     const let_ = camera.releaseAircraft();
@@ -4791,8 +4799,7 @@ async function main() {
     setGear: (down) => setGear(down),
     gearNow: () => ({ down: camera.gearDown, ext: camera.gearExt }),
     apOff: () => {
-      camera.pilot.setAuto("none");
-      camera.pilot.setHold("none");
+      releaseControls();
       panel.toast(t("Autopilot and holds off"));
     },
     toast: (m) => panel.toast(m),

@@ -8,20 +8,10 @@ import { diffSimBaseline, verifySimGraph } from "../src/sim/graph/verify";
 // - Adding a NEW violation fails tests immediately.
 // - Fixing a violation in S1..S5 requires removing its ID here, driving the count down to 0.
 const SIM_BASELINE_VIOLATION_IDS = [
-  // SYS-2: Release completeness (S1 resolved all aircraft release gaps)
-  "sys2:release-missed:sc-recover-rcs",
-  "sys2:release-missed:cam-spectator-free",
-  "sys2:release-missed:cam-airport-iss",
+  // SYS-2: Release completeness (S1 + S2 resolved aircraft, spacecraft, camera release)
   "sys2:release-missed:cc-combat-war-eject",
-  // SYS-3: Vessel isolation (S1 resolved all vessel-switch leaks & A320 guards)
-  "sys3:missing-craft-guard:sc-pilot-holds",
-  "sys3:missing-craft-guard:sc-pilot-autos",
-  "s2:keep-key-no-aircraft-guard",
-  // SYS-4: Docking & physics safety
-  "s2:pilot-nan-flat-battery",
-  "s2:assist-zeroes-throttle-and-lpd",
-  "s2:docked-excludes-craft-links",
-  "s2:rcs-translate-breaks-undock-recover",
+  // SYS-3: Vessel isolation — RESOLVED TO 0 BY LOTS S1 + S2!
+  // SYS-4: Docking & physics safety — RESOLVED TO 0 BY LOT S2!
   // SYS-5: Spectator view authority
   "s3:spectator-split-brain-tars-keys-photo",
   "s3:camerapanel-spectator-svg-title",
@@ -37,8 +27,7 @@ const SIM_BASELINE_VIOLATION_IDS = [
   "s4:session-paused-non-atomic-and-room",
   // SYS-10: OBC & audio integrity
   "s4:obc-adapter-and-speech-catch",
-  // SYS-11: Wheel & hub parity (S1 resolved A320/F-35 wheel & hub)
-  "s2:spacewheel-hides-lander-endurance",
+  // SYS-11: Wheel & hub parity — RESOLVED TO 0 BY LOTS S1 + S2!
   // SYS-12: TARS 100% coverage
   "sys12:tars-missing:ac-a320-easy-to",
   "sys12:tars-missing:ac-a320-ground",

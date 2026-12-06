@@ -137,7 +137,7 @@ export const CURRENT_SIM_GRAPH: SimGraph = {
       clearedOnRelease: true,
       mustResetOnVesselSwitch: true,
       resetOnVesselSwitch: true,
-      craftGuarded: false,
+      craftGuarded: true,
       tarsReachable: true,
       bhReachable: true,
     },
@@ -167,7 +167,7 @@ export const CURRENT_SIM_GRAPH: SimGraph = {
       clearedOnRelease: true,
       mustResetOnVesselSwitch: true,
       resetOnVesselSwitch: true,
-      craftGuarded: false,
+      craftGuarded: true,
       tarsReachable: true,
       bhReachable: true,
     },
@@ -180,7 +180,7 @@ export const CURRENT_SIM_GRAPH: SimGraph = {
       states: ["idle", "recovering", "rotate", "translate", "guardGround", "guardKos"],
       crafts: ["ranger", "lander", "endurance"],
       mustClearOnRelease: true,
-      clearedOnRelease: false,
+      clearedOnRelease: true,
       mustResetOnVesselSwitch: true,
       resetOnVesselSwitch: true,
       craftGuarded: true,
@@ -247,7 +247,7 @@ export const CURRENT_SIM_GRAPH: SimGraph = {
       states: ["orbit", "follow", "free", "tripod", "fall", "spectatorFollow", "spectatorFree", "voyage", "cineVoyage", "cinematic"],
       crafts: "all",
       mustClearOnRelease: true,
-      clearedOnRelease: false,
+      clearedOnRelease: true,
       mustResetOnVesselSwitch: false,
       resetOnVesselSwitch: true,
       craftGuarded: true,
@@ -263,7 +263,7 @@ export const CURRENT_SIM_GRAPH: SimGraph = {
       states: ["off", "airportAuto", "airportCinema", "airportShot", "issNadir", "issHorizon", "issDocking", "issHarmony"],
       crafts: "none",
       mustClearOnRelease: true,
-      clearedOnRelease: false,
+      clearedOnRelease: true,
       mustResetOnVesselSwitch: false,
       resetOnVesselSwitch: true,
       craftGuarded: true,
@@ -368,74 +368,8 @@ export const CURRENT_SIM_GRAPH: SimGraph = {
     },
   ],
 
-  // Concrete grounded defects from the 4-domain audit (Lot S1 aircraft defects resolved!)
+  // Concrete grounded defects from the 4-domain audit (Lots S1 + S2 resolved!)
   defects: [
-    // ── S2: Spacecraft (Ranger, Lander, Endurance) ──────────────────────────
-    {
-      id: "s2:pilot-nan-flat-battery",
-      invariant: "SYS-4:DOCKING-AND-PHYSICS-SAFETY",
-      domain: "spacecraft",
-      severity: "error",
-      file: "src/pilot.ts",
-      anchor: "d / (acc3[i]! * dt)",
-      detail: "When battery is flat (wheelsOff=true) in vacuum (A3=0), torque[i] computes 0/0 = NaN.",
-      counterexample: "Spacecraft(wheelsOff=true, vacuum) -> torque = [NaN, NaN, NaN]",
-    },
-    {
-      id: "s2:assist-zeroes-throttle-and-lpd",
-      invariant: "SYS-4:DOCKING-AND-PHYSICS-SAFETY",
-      domain: "spacecraft",
-      severity: "error",
-      file: "src/pilot.ts",
-      anchor: 'if (this.auto !== "none" && !this.assist) this.hold = "none";',
-      detail:
-        "Engaging an autopilot with pilot.assist=true falls into else and zeroes manual throttle; assisted land steals pitch/yaw via LPD and assisted node triggers attitude snap.",
-      counterexample: "Spacecraft(assist=true, throttle=0.5) -> setAuto('orbit') -> throttle=0",
-    },
-    {
-      id: "s2:docked-excludes-craft-links",
-      invariant: "SYS-4:DOCKING-AND-PHYSICS-SAFETY",
-      domain: "spacecraft",
-      severity: "error",
-      file: "src/controls.ts",
-      anchor: "get docked()",
-      detail:
-        "camera.docked omits craft-to-craft fleet.links (e.g., Ranger <-> Endurance), breaking TARS undock and SpaceWheel Undock/Refuel.",
-      counterexample: "Ranger docked to Endurance -> camera.docked === false -> TARS undock refused",
-    },
-    {
-      id: "s2:keep-key-no-aircraft-guard",
-      invariant: "SYS-3:VESSEL-ISOLATION",
-      domain: "spacecraft",
-      severity: "error",
-      file: "src/controller/stationkeep.ts",
-      anchor: "function keepKey",
-      detail:
-        "⇧8 (keepKey) has no isAircraft() guard and engages spacecraft station-keeping on F-35/A320; FlightHUD KEEP button bypasses keepKey().",
-      counterexample: "F-35 -> Shift+8 -> pilot.auto = 'keep'",
-    },
-    {
-      id: "s2:spacewheel-hides-lander-endurance",
-      invariant: "SYS-11:WHEEL-AND-HUB-PARITY",
-      domain: "spacecraft",
-      severity: "warn",
-      file: "src/ui/spacewheel.ts",
-      anchor: 'S.vessel === "ranger"',
-      detail: "SpaceWheel hides entry (⇧G) and flightMode (F) on Lander and hides hover (8) on Endurance.",
-      counterexample: "Lander -> SpaceWheel -> entry missing despite 2300K shield",
-    },
-    {
-      id: "s2:rcs-translate-breaks-undock-recover",
-      invariant: "SYS-4:DOCKING-AND-PHYSICS-SAFETY",
-      domain: "spacecraft",
-      severity: "warn",
-      file: "src/controller/spaceassist.ts",
-      anchor: "translateKeys(inp)",
-      detail:
-        "RCS translate mode runs after docked undock check and before spaceRecover stick-cancel check; spaceRecoverStart ignores Gargantua planets.",
-      counterexample: "Spacecraft(rcsMode=translate, spaceRecover=true) -> W/S/A/D fails to cancel",
-    },
-
     // ── S3: Cameras & Modes ─────────────────────────────────────────────────
     {
       id: "s3:airport-never-stops-on-exit",

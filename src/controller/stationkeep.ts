@@ -9,6 +9,7 @@ import { t, tf } from "../i18n";
 import { cross, dot as dot3, lin, sub as sub3 } from "../math/vec3";
 import type { Vec3 } from "../physics";
 import { fleet } from "../fleet";
+import { isAircraft } from "../vessels";
 import { gravityHome, ourState } from "../system/our-side";
 import { BODY_NAMES, type Body, isCraft, isLagrangeTarget, isNetTarget } from "../targeting";
 import { lagrangeState } from "../system/lagrange";
@@ -108,6 +109,7 @@ function inApproachEllipsoid(this: CameraController, g: { X: Vec3; tgt: { X: Vec
 
 /** ⇧8: docked, undock and back off (then hold); else station keeping on or off. What to say. */
 function keepKey(this: CameraController): string {
+  if (isAircraft(fleet.active)) return t("Station keeping: spacecraft only");
   // (docked: to the station, or a craft of the fleet in one assembly — not another player's: his own undocking)
   const me = fleet.active;
   if ((this.docked || fleet.links.some((l) => l.a === me || l.b === me)) && !this.netDocked) {
