@@ -168,7 +168,7 @@ Les plans terminés restent comme historique des décisions. Avant de reprendre 
 | `AUDIT-*.md`, `REVIEW-*.md`, [MERGE-PERF-RENDER.md](MERGE-PERF-RENDER.md) | Audits et revues datés |
 | [E2E-CAMPAIGN-2026-10-13.md](E2E-CAMPAIGN-2026-10-13.md), [CAMPAGNE-AUTOPILOTES-2026-10-07.md](CAMPAGNE-AUTOPILOTES-2026-10-07.md) | Comptes rendus de campagnes |
 | [agent/](agent/) | Notes pour le Claude d'Alex (`<sujet>_<AAAA-MM-JJ-HH-MM-SS>.md`, UTC) |
-| [marketing/](marketing/README.md), [video/](video/), [img/](img/) | Matériel de présentation ; [six films HDR muets et HERO validés le 6 décembre](marketing/SELECTION-VIDEOS-2026-12-06.md), [manifest vidéo](marketing/video-manifest.json) ; `marketing/experience.css` et `experience.js`, synchronisés inline par `marketing/sync-pages.ts` ; [aperçus et preuves](progress/marketing-2026-12-06/README.md) |
+| [marketing/](marketing/README.md), [video/](video/), [img/](img/) | Matériel de présentation ; [six films HDR muets et HERO validés le 6 décembre, recompressés pour le budget Pages](marketing/SELECTION-VIDEOS-2026-12-06.md), [manifest vidéo](marketing/video-manifest.json) ; `marketing/experience.css` et `experience.js`, synchronisés inline par `marketing/sync-pages.ts` ; [aperçus et preuves](progress/marketing-2026-12-06/README.md) |
 
 ---
 

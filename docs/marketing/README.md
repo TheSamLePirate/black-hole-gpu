@@ -10,6 +10,9 @@ notamment celles du SIG et du mode Aéroport ; l'image du télescope reste une i
 Les textes intègrent le SIG Terre/Lune/Mars, le ciel profond, la vue Aéroport, Crew et les outils de création.
 La [sélection vidéo du 6 décembre](SELECTION-VIDEOS-2026-12-06.md) est validée et intégrée : six films HDR muets,
 secours SDR, HERO Endurance/Gargantua en autoplay contrôlable. Sources, tailles et empreintes dans [`video-manifest.json`](video-manifest.json).
+Les copies web HDR10 et SDR sont recompressées depuis les masters pour respecter le budget Pages de 900 Mo ;
+les masters restent intacts. Le manifest décrit les paramètres et les métadonnées conservées ; il ne revendique plus
+l'identité binaire des sorties HDR avec les sources.
 
 ## Images historiques
 

@@ -3,7 +3,30 @@
 Documentation uniquement : `docs/kerr.html`, `docs/decouvrir.html`, `docs/marketing/experience.css`.
 Source lue : `d43038e82`, puis modifications locales de cette session.
 
+## Recompression web après l'échec du budget Pages (16:55 UTC)
+
+- La [CI de `3a182e514`](https://github.com/TheSamLePirate/black-hole-gpu/actions/runs/47671994178) valide
+  le correctif Crew : **3 510 réussites, 2 476 ignorés, 0 échec**, build et smoke test réussis. Son assemblage Pages
+  échoue ensuite à **988 Mo**, au-dessus du plafond de **900 Mo**. Ce n'est pas un nouvel échec de test.
+- Copies web réencodées depuis les masters : HDR10 Main 10/PQ x265 CRF 24 medium ; SDR H.264 CRF 24 slow.
+  1280 × 720, 24 images/s, six films complets conservés ; HERO exactement 10–17 s, affiche réextraite à 0,5 s.
+  Les sources restent intactes. Compression avec perte : la copie binaire des flux HDR du premier lot n'est plus revendiquée.
+- Les 14 vidéos passent les contrôles de flux unique sans audio, de durée, de format et de `faststart` ; les sept HDR
+  gardent exactement les métadonnées d'affichage maître et les niveaux de lumière d'origine. Le manifest contient
+  les empreintes des sources et des nouveaux flux HDR. Décodage intégral avec `ffmpeg -v error -xerror` vérifié séparément.
+- Poids des 14 copies : **202 151 508 → 87 394 796 octets**, soit **114,76 Mo retirés**.
+  Build complet isolé depuis `3a182e514` avec ces médias : `bun scripts/build-pages.ts` réussi ; somme des fichiers
+  **988 170 705 → 873 412 883 octets**, soit **26,59 Mo de marge** sous 900 Mo. Mesure locale du 6 décembre à 16:55 UTC,
+  hors métadonnées des répertoires ; l'assemblage Linux et le déploiement restent à constater après le push.
+- Comparaison visuelle d'échantillons SDR, dont la Lune ci-dessous. Pas de nouvelle vérification physique de luminance HDR,
+  de Safari/iPhone, de cadence du jeu ou de GPU. Le navigateur a vérifié le lecteur dans le premier lot ; pas de changement du lecteur ici.
+- Documentation et médias seulement : aucun réglage du produit, seuil CI ou test modifié par ce lot.
+
+![Lune à 18 s, source SDR à gauche et copie web CRF24 à droite ; ce Mac, 6 décembre 2026, base de build 3a182e514.](moon-source-web-comparison.png)
+
 ## Après validation : films HDR et HERO (14:38 UTC)
+
+Preuves historiques du premier lot `4bf20b50f` ; le manifest courant décrit désormais la recompression ci-dessus.
 
 - Six films complets, HDR10 conservé, sans audio ; secours SDR compressés, sans audio. Un HERO Endurance/Gargantua de 7,083 s,
   1,92 Mio en HDR, avec poster, autoplay muet, pause, fondus et dégradés de lisibilité.
