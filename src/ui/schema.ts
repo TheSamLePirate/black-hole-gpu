@@ -3617,6 +3617,16 @@ export const SCHEMA: ControlDef[] = [
     keywords: "hud jet fighter green tape airspeed altitude knots feet mach g radar autopilot afterburner",
   },
   {
+    key: "visualAssist",
+    type: "toggle",
+    section: "game",
+    group: "HUD aids",
+    label: "Visual Copilot Deck",
+    effect: "none",
+    help: "Interactive, explained autopilot and cockpit control strip for the A320 (FCU Push/Pull, AP1, A/THR, Easy Take-off), F-35, and spacecraft — shows what is engaged right now and lets you toggle any system in one click.",
+    keywords: "visual assist copilot fcu autopilot a320 f35 deck pupitre visuel pilote automatique",
+  },
+  {
     key: "units",
     type: "choice",
     section: "game",

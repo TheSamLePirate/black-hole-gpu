@@ -41,14 +41,38 @@ export function controlStates(
     holdTarget: { pos: 0, lit: on(P.hold === "target") },
     assist: { pos: 0, lit: on(P.assist) },
     autoEntry: { pos: 0, lit: on(P.auto === "entry") },
-    autoLand: { pos: 0, lit: on(P.auto === "land") },
-    autoTakeoff: { pos: 0, lit: on(P.auto === "takeoff") },
+    autoLand: { pos: 0, lit: on(P.auto === "land" || !!c.ilsRun || !!c.a320App || !!c.deckRun) },
+    autoTakeoff: { pos: 0, lit: on(P.auto === "takeoff" || !!c.rwyRun || !!c.stoRun || !!c.catRun || !!c.a320To) },
     // (CIRC flies its burn as a node: lit while that node is CIRC's — as the hub's button)
     autoCirc: { pos: 0, lit: on(P.auto === "circularize" || (P.auto === "node" && !!c.ourCirc)) },
     autoApproach: { pos: 0, lit: on(P.auto === "approach") },
     sas: { pos: 0, lit: on(P.sas) },
     chrono: { pos: 0, lit: on(!!chrono?.running) },
-    apOff: { pos: 0, lit: on(P.auto !== "none" || P.hold !== "none") * 0.25 },
+    apOff: {
+      pos: 0,
+      lit:
+        on(
+          P.auto !== "none" ||
+            P.hold !== "none" ||
+            !!c.spaceRecover ||
+            !!c.a320To ||
+            !!c.rwyRun ||
+            !!c.stoRun ||
+            !!c.catRun ||
+            !!c.trapRun ||
+            !!c.ilsRun ||
+            !!c.a320App ||
+            !!c.warAuto ||
+            !!c.recovering ||
+            c.nav.on.l ||
+            c.nav.on.v ||
+            c.jetModes.alt !== null ||
+            c.jetModes.hdg !== null ||
+            c.jetModes.spd !== null ||
+            !!c.a320Fmgc?.ap ||
+            !!c.a320Fmgc?.athr,
+        ) * 0.25,
+    },
     rcsMode: { pos: 0, lit: on(c.rcsMode === "translate") },
     // (a failure under way: the master caution flashing — X3)
     masterCaution: { pos: 0, lit: (c.systemsInfo()?.failures.length ?? 0) > 0 ? on(Math.floor(performance.now() / 400) % 2 === 0) : 0 },

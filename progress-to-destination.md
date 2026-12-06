@@ -15453,3 +15453,12 @@ Stratégie §7.7 (la forêt de moyenne distance), [PLAN-VEGETATION-V2](docs/PLAN
   - **P5** : `scripts/proof-impact.ts` (sélecteur d'impact diff → preuves/unitaires/WGSL/E2E gates).
 - **Preuves** : `bun run check` (`biome ci .`, `tsc --noEmit`, 96/96 WGSL, `check:proofs` 5/5 PASS en < 200 ms), 18/18 tests unitaires de preuves (incluant témoins positifs & négatifs règle 3).
 - **Suite** : validation par Sam du rapport de tri `docs/RAPPORT-TRI-E2E-2026-12-06.md` avant déplacement (`scripts/media/`, `tests/e2e/probes/`) et archivage/suppression des E2E obsolètes.
+
+### 2026-12-06 18:50 UTC — V1–V3 : Bijection Roue ↔ Cockpit 3D & Pupitre « Assisté Visuel » (A320 / F-35 / Vaisseaux)
+- **Contribution à la destination** : lisibilité et contrôle joueur AAA (§19 expérience complète) — connexion bidirectionnelle prouvée entre la roue radiale et le cockpit 3D, plus pupitre interactif expliqué en clair pour les autopilotes A320 (FCU Push/Pull), F-35 et vaisseaux.
+- **Réalisé** :
+  - **V1 (Bijection Roue ↔ Cockpit 3D)** : `deckSync()` (`src/a320/deckgame.ts`) synchronise désormais `airBrake`, `groundSpoilers`, `a320Park`, `gearDown`, `a320Reverse`, `autobrake` et `exped` vers les `Props` 3D du cockpit A320 ; `deckTip()` affiche l'état engagé/valeur FCU, l'explication Push/Pull et le raccourci ; `controlStates()` (`src/cockpit/state.ts`) allume `apOff`, `autoTakeoff` et `autoLand` sur 100 % des automatismes avion et vaisseau.
+  - **V2 (Pupitre Assisté Visuel)** : `src/ui/visual-assist-pure.ts`, `src/ui/visual-assist.ts`, `src/ui/visual-assist.css` (fenêtre `WindowManager` déplaçable), réglage `visualAssist` (`src/settings.ts`, `src/ui/schema.ts`, `src/ui/settings/menu.ts`, `src/main.ts`, `regDomSurface("visual-assist")` → `__bh.ui` & TARS `set_settings`).
+  - **V3 (Preuves & tests)** : `visual-assist` ajouté dans `src/ui/graph/current.ts` (78 surfaces), 402 réglages vérifiés par `SET-1..6`, `tests/visual-assist.test.ts` (4/4 PASS).
+- **Preuves** : `bun run check:proofs` 5/5 PASS (168 ms, 0 violation), `26/26` tests unitaires (429 assertions), `ui-graph-census` Chrome live + `pre-push` complet (`biome`, `tsc`, 96/96 WGSL, `check-proofs`).
+- **Suite** : disponible immédiatement via **Paramètres → Affichage & HUD → Visual Copilot Deck**, Labo ou TARS (`set_settings`).

@@ -98,6 +98,8 @@ import { AIRPORT_MODE_LABEL } from "./ui/camerapanel";
 import { AirportUi } from "./ui/airportui";
 import { AirportAtc, type AtcLine, towerName } from "./traffic/atc";
 import { a320Wheel } from "./ui/a320wheel";
+import { VisualAssistDeck } from "./ui/visual-assist";
+import type { VisualAssistSnapshot } from "./ui/visual-assist-pure";
 import type { ZoneSources } from "./system/zones";
 import { swappable } from "./util/swappable";
 import { bootMark, bootReport, bootWatchStop } from "./boot-timeline";
@@ -5052,7 +5054,7 @@ async function main() {
         if (!c || id === null) return cockpitTip.show(null);
         const k = Number(id);
         if (!deckWire.has(k)) deckWire.set(k, deckWired(c));
-        return cockpitTip.show(deckTip(c, deckWire.get(k)!), x, y);
+        return cockpitTip.show(deckTip(c, deckWire.get(k)!, deckGame), x, y);
       }
       cockpitTip.show(id ? controlTip(id, controlStates(camera, settings, cockpitChrono)[id], cockpitDeps) : null, x, y);
     },
@@ -5839,6 +5841,180 @@ async function main() {
       },
     );
   };
+  /** Visual Copilot Deck ("Assisté Visuel", ui/visual-assist.ts): live explained autopilots & FCU connected 1:1 to wheel & 3D cockpit. */
+  const visualAssistDeck = new VisualAssistDeck(
+    {
+      read: (): VisualAssistSnapshot | null => {
+        if (!camera.piloting || camera.character.active || camera.ejection) return null;
+        const vid = fleet.active;
+        const vName = VESSELS[vid]?.name ?? vid;
+        const onGround = !!(camera.rolling || camera.ourLanded);
+        const air = camera.airInfo();
+        const aglFt = (camera.geoNow()?.alt ?? 0) * 3.28084;
+        const iasKt = (air.speed ?? 0) * 1.943844;
+        const P = camera.pilot;
+        const anyAuto =
+          P.auto !== "none" ||
+          P.hold !== "none" ||
+          !!camera.spaceRecover ||
+          !!camera.a320To ||
+          !!camera.rwyRun ||
+          !!camera.stoRun ||
+          !!camera.catRun ||
+          !!camera.trapRun ||
+          !!camera.ilsRun ||
+          !!camera.a320App ||
+          !!camera.warAuto ||
+          !!camera.recovering ||
+          camera.nav.on.l ||
+          camera.nav.on.v ||
+          camera.jetModes.alt !== null ||
+          camera.jetModes.hdg !== null ||
+          camera.jetModes.spd !== null ||
+          !!camera.a320Fmgc?.ap ||
+          !!camera.a320Fmgc?.athr;
+        if (vid === "a320") {
+          const F = camera.a320Fmgc;
+          return {
+            kind: "a320",
+            vesselName: vName,
+            onGround,
+            aglFt: camera.a320FmgcIn?.ra ?? aglFt,
+            iasKt: camera.a320FmgcIn?.ias ?? iasKt,
+            anyAuto,
+            a320: {
+              ap: !!F?.ap,
+              athr: !!F?.athr,
+              fd: !!(F?.fd1 || F?.fd2),
+              loc: !!(F && (F.locArm || F.lat === "LOC*" || F.lat === "LOC")),
+              appr: !!(F && (F.apprArm || F.vert === "G/S*" || F.vert === "G/S")),
+              exped: !!F?.exped,
+              vert: F?.vert ?? "ALT",
+              lat: F?.lat ?? "HDG",
+              spd: F?.spd ?? 250,
+              spdManaged: !!F?.spdManaged,
+              hdg: F?.hdg ?? 0,
+              alt: F?.alt ?? 5000,
+              vs: F?.vs ?? 0,
+              flapLever: Math.round((camera.airFlight.cfg.flaps ?? 0) * 4),
+              gearDown: camera.gearDown,
+              speedBrake: camera.airBrake,
+              spoilersArmed: !!camera.groundSpoilers,
+              autobrake: camera.a320?.autobrake ?? 0,
+              reverse: (camera.a320Reverse ?? 0) > 0,
+              park: !!camera.a320Park,
+              easyTakeoff: !!camera.a320To,
+              route: camera.nav.route.wps.length >= 2,
+              throttle: P.throttle,
+            },
+          };
+        }
+        if (isAircraft(vid)) {
+          const M = camera.jetModes;
+          return {
+            kind: "f35",
+            vesselName: vName,
+            onGround,
+            aglFt,
+            iasKt,
+            anyAuto,
+            f35: {
+              ap: M.hdg !== null || M.alt !== null || camera.nav.on.l || camera.nav.on.v,
+              athr: M.spd !== null,
+              hdg: M.hdg,
+              alt: M.alt,
+              spd: M.spd,
+              nav: camera.nav.on.l || camera.nav.on.v,
+              ils: !!camera.ilsRun,
+              stovl: camera.stovl.on,
+              ab: M.ab,
+              gearDown: camera.gearDown,
+              flaps: camera.airFlight.cfg.flaps ?? 0,
+              airBrake: camera.airBrake,
+              recovering: !!camera.recovering,
+              autoTakeoff: !!(camera.rwyRun || camera.stoRun || camera.catRun),
+            },
+          };
+        }
+        return {
+          kind: "space",
+          vesselName: vName,
+          onGround,
+          aglFt,
+          iasKt,
+          anyAuto,
+          space: {
+            sas: P.sas,
+            assist: P.assist,
+            hold: P.hold,
+            auto: P.auto,
+            rcsMode: camera.rcsMode ?? "rotate",
+            hasRing: !!VESSELS[vid]?.ring,
+            ringRpm: camera.ringRpm ?? 0,
+            recovering: !!camera.spaceRecover,
+            docked: camera.docked,
+          },
+        };
+      },
+      releaseAll: () => releaseControls(),
+      close: () => {
+        panel.setValue("visualAssist", false);
+        visualAssistDeck.close();
+      },
+      a320Nasal: (fn, ...args) => void deckCall(deckGame, deckPoser.props, { fn, args }),
+      a320Exped: () => camera.a320Fmgc?.expedToggle(),
+      a320EasyTakeoff: () => panel.toast(camera.a320EasyTakeoff()),
+      a320Nav: () => {
+        const s = camera.navToggle();
+        if (s) panel.toast(s);
+      },
+      a320Gear: () => setGear(!camera.gearDown),
+      a320FlapsCycle: () => {
+        const next = (Math.round((camera.airFlight.cfg.flaps ?? 0) * 4) + 1) % 5;
+        camera.airFlight.cfg.flaps = next / 4;
+        panel.toast(tf("Flaps {0}", ["0", "1+F", "2", "3", "FULL"][next]!));
+      },
+      a320SpoilersArm: () => {
+        camera.groundSpoilers = !camera.groundSpoilers;
+        panel.toast(camera.groundSpoilers ? t("Ground spoilers armed") : t("Ground spoilers disarmed"));
+      },
+      a320Autobrake: () => {
+        const s = camera.a320AutobrakeCycle();
+        if (s) panel.toast(s);
+      },
+      a320Park: () => {
+        camera.a320Park = !camera.a320Park;
+        panel.toast(camera.a320Park ? t("Parking brake set") : t("Parking brake released"));
+      },
+      a320Reverse: () => {
+        const s = camera.a320ReverseToggle();
+        if (s) panel.toast(s);
+      },
+      f35Toggle: (mode) => {
+        const say = (s: string | null) => s && panel.toast(s);
+        if (mode === "hdg" || mode === "alt") say(camera.jetToggle("ap"));
+        else if (mode === "spd") say(camera.jetToggle("athr"));
+        else if (mode === "ab") say(camera.jetToggle("ab"));
+        else if (mode === "nav") say(camera.navToggle());
+        else if (mode === "stovl") say(camera.stovlToggle());
+        else if (mode === "gear") setGear(!camera.gearDown);
+        else if (mode === "flaps") keyActions.flaps?.(new KeyboardEvent("keydown"));
+        else if (mode === "airBrake") keyActions.airBrake?.(new KeyboardEvent("keydown"));
+        else if (mode === "ils") keyActions.auto?.(new KeyboardEvent("keydown"), "land");
+        else if (mode === "recover") say(camera.recoverStart());
+        else if (mode === "autoTakeoff") pilotAuto("takeoff");
+      },
+      spaceToggle: (mode) => {
+        if (mode === "sas") keyActions.sas?.(new KeyboardEvent("keydown"));
+        else if (mode === "assist") keyActions.assist?.(new KeyboardEvent("keydown"));
+        else if (mode === "prograde" || mode === "retrograde" || mode === "target") pilotHold(mode);
+        else if (mode === "hover" || mode === "orbit" || mode === "approach" || mode === "land" || mode === "entry") pilotAuto(mode);
+        else if (mode === "rcsMode" || mode === "ringDown" || mode === "ringUp")
+          keyActions.spaceSystem?.(new KeyboardEvent("keydown"), mode);
+      },
+    },
+    wm,
+  );
   /** The air fleet (PLAN-GUERRE-AAA W1 — controller/airfleet.ts): each member taken over (« Incarner »), an A320 or an
    *  F-35 added to the formation — the F-35's wheel and the A320's alike. */
   // (W13e — Sam: « sélectionner des cibles et les assigner aux membres de l'équipe (IA ou network) »: the target selected — a touch on a
@@ -10058,6 +10234,18 @@ async function main() {
     () => wheel.open(wheelItems(), { fr: "Actions", en: "Actions" }),
     () => wheel.close(),
   );
+  regDomSurface(
+    "visual-assist",
+    '[data-testid="visual-assist"]',
+    () => {
+      panel.setValue("visualAssist", true);
+      visualAssistDeck.open();
+    },
+    () => {
+      panel.setValue("visualAssist", false);
+      visualAssistDeck.close();
+    },
+  );
   regDomSurface("photo-mode", ".ph-bar", () => void setGameMode("photo"));
   regDomSurface(
     "telescope-ui",
@@ -11733,6 +11921,20 @@ async function main() {
       now,
       fleet.active === "a320" ? "airliner" : isAircraft(fleet.active) ? (camera.combat?.status === "run" ? "fight" : "plane") : null,
     );
+    const wantVa =
+      settings.visualAssist &&
+      pil &&
+      !camera.character.active &&
+      !titleScreen?.isOpen &&
+      !photoMode?.isOpen &&
+      !document.body.classList.contains("hide-ui") &&
+      !document.body.classList.contains("airport-mode");
+    if (wantVa) {
+      if (!visualAssistDeck.isOpen) visualAssistDeck.open();
+      visualAssistDeck.refresh();
+    } else if (visualAssistDeck.isOpen) {
+      visualAssistDeck.close();
+    }
     // (after the render: the instruments, the HUD, the sound — a stage that throws here skipped the rest of the frame, every frame)
     frameGuard.run("instruments", () => {
       if (pil && info) {

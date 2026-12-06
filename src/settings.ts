@@ -549,6 +549,7 @@ export interface Settings {
   hudKind: "auto" | "atmo" | "space" | "approach"; // the ship's HUD (game/hudkind.ts): chosen by the flight's phase, or forced
   hudViews: "chaseDorsal" | "outside" | "all"; // where the whole HUD shows: the chase and dorsal views, every outside view, everywhere
   hudJet: "on" | "off"; // plane mode in the air: a fighter's HUD (ui/hud/jethud.ts) in green — in the units chosen
+  visualAssist: boolean; // interactive Visual Copilot Deck (ui/visual-assist.ts): live explained autopilots & FCU controls for A320, F-35, and spacecraft
   units: "metric" | "imperial"; // the units shown everywhere (ui/unitsys.ts): metres, m/s, km — or feet, knots, nautical miles
   hudHeading: boolean; // the heading tape (the world's north)
   hudBank: boolean; // the bank scale and its pointer
@@ -953,6 +954,7 @@ export function defaultSettings(): Settings {
     hudKind: "auto",
     hudViews: "chaseDorsal",
     hudJet: "on",
+    visualAssist: false,
     units: "metric",
     speedLines: 0.7,
     gVignette: true,
@@ -2397,6 +2399,7 @@ export const SETTING_KIND: Record<keyof Settings, SettingKind> = {
   hudKind: "pref",
   hudViews: "pref",
   hudJet: "pref",
+  visualAssist: "pref",
   units: "pref",
   speedLines: "pref",
   gVignette: "pref",

@@ -364,7 +364,17 @@ export function deckSync(g: DeckGame, P: Props) {
     P["controls/lighting/main-panel-knb"] = S.cabinLight;
   // (the FCU's windows, its lights: the flight guidance's state — fmgc.ts deckProps)
   const G = g.fmgc();
-  if (G) Object.assign(P, G.F.deckProps(G.i));
+  if (G) {
+    Object.assign(P, G.F.deckProps(G.i));
+    P["it-autoflight/output/exped"] = G.F.exped ? 1 : 0;
+  }
+  // (V1: wheel / keyboard / TARS -> 3D cockpit bidirectional sync for levers & switches)
+  P["controls/flight/speedbrake"] = C.airBrake;
+  P["controls/flight/speedbrake-arm"] = C.groundSpoilers ? 1 : 0;
+  P["controls/gear/brake-parking"] = C.a320Park ? 1 : 0;
+  P["controls/gear/gear-down"] = C.gearDown ? 1 : 0;
+  P["controls/engines/engine/reverser"] = C.a320Reverse;
+  if (C.a320) P["controls/autobrake/mode"] = C.a320.autobrake;
   P["instrumentation/altimeter/setting-hpa"] ??= 1013;
   P["instrumentation/altimeter/setting-inhg"] ??= 29.92;
   // (the sliding windows: eased to where they were sent)
@@ -374,7 +384,6 @@ export function deckSync(g: DeckGame, P: Props) {
     const now = Number(P[k] ?? 0);
     P[k] = now + Math.min(Math.max(want - now, -0.02), 0.02);
   }
-  void C;
 }
 
 /** The exterior's lights as the deck's switches set them (pose.ts / ship.ts: the taxi and turn-off lights, the
@@ -450,7 +459,59 @@ export function deckName(c: DeckControl): string {
   return named[o] ? t(named[o]) : o;
 }
 
-/** The tooltip: the control's name, whether the game answers it yet. */
-export function deckTip(c: DeckControl, wired: boolean): { name: string; state: string; key: string | null } {
-  return { name: deckName(c), state: wired ? "" : t("Not wired yet: its system comes later"), key: null };
+/** The tooltip: the control's name, its live engaged/value state & plain-language hint when wired. */
+export function deckTip(c: DeckControl, wired: boolean, g?: DeckGame | null): { name: string; state: string; key: string | null } {
+  const name = deckName(c);
+  if (!wired) return { name, state: t("Not wired yet: its system comes later"), key: null };
+  if (!g) return { name, state: "", key: null };
+  const all = c.actions.flatMap((a) => [...a.bindings, ...(a.up ?? [])]);
+  const calls = all.filter((b) => b.command === "nasal").flatMap((b) => nasalCalls(b.script ?? "").map((x) => x.fn));
+  const props = all.map((b) => (b.property ? norm(b.property) : "")).filter(Boolean);
+  const F = g.fmgc()?.F ?? null;
+  const C = g.craft;
+  const onOff = (b: boolean) => (b ? t("ON") : t("OFF"));
+  if (calls.some((fn) => /AP1|AP2/.test(fn)))
+    return { name, state: `${F?.ap ? t("ENGAGED") : t("OFF")} · ${t("Flies heading, altitude & route (>100 ft)")}`, key: "Backspace" };
+  if (calls.some((fn) => /ATHR/.test(fn)))
+    return { name, state: `${F?.athr ? t("ENGAGED") : t("OFF")} · ${t("Manages engine thrust automatically")}`, key: null };
+  if (calls.some((fn) => /LOC/.test(fn)))
+    return {
+      name,
+      state: `${F?.locArm || F?.lat === "LOC*" || F?.lat === "LOC" ? t("ENGAGED") : t("OFF")} · ${t("Captures runway localizer")}`,
+      key: null,
+    };
+  if (calls.some((fn) => /APPR/.test(fn)))
+    return {
+      name,
+      state: `${F?.apprArm || F?.vert === "G/S*" || F?.vert === "G/S" ? t("ENGAGED") : t("OFF")} · ${t("Captures ILS localizer + glide slope")}`,
+      key: null,
+    };
+  if (calls.some((fn) => /SPD/.test(fn)))
+    return {
+      name,
+      state: `${Math.round(F?.spd ?? 250)} kt (${F?.spdManaged ? t("Managed") : t("Selected")}) · ${t("Push = plan, Pull = manual")}`,
+      key: null,
+    };
+  if (calls.some((fn) => /HDG/.test(fn)))
+    return {
+      name,
+      state: `${String(Math.round(F?.hdg ?? 0)).padStart(3, "0")}° (${F?.lat ?? "HDG"}) · ${t("Push = NAV, Pull = HDG")}`,
+      key: null,
+    };
+  if (calls.some((fn) => /ALT/.test(fn)))
+    return {
+      name,
+      state: `${Math.round(F?.alt ?? 5000)} ft (${F?.vert ?? "ALT"}) · ${t("Push = CLB/DES, Pull = OP CLB/DES")}`,
+      key: null,
+    };
+  if (calls.some((fn) => /VS/.test(fn)))
+    return { name, state: `${Math.round(F?.vs ?? 0)} fpm · ${t("Pull = vertical speed, Push = level off")}`, key: null };
+  if (calls.includes("controls.gearDownSmart")) return { name, state: C.gearDown ? t("DOWN") : t("UP"), key: "G" };
+  if (calls.includes("controls.flapsDown")) return { name, state: t("Flaps lever"), key: "P" };
+  if (calls.includes("systems.Autobrake.arm_autobrake"))
+    return { name, state: ["OFF", "LO", "MED", "MAX"][C.a320?.autobrake ?? 0] ?? "OFF", key: "⇧B" };
+  if (props.includes("controls/gear/brake-parking")) return { name, state: onOff(C.a320Park), key: null };
+  if (props.includes("controls/flight/speedbrake-arm")) return { name, state: C.groundSpoilers ? t("ARMED") : t("OFF"), key: null };
+  if (props.includes("controls/flight/speedbrake")) return { name, state: `${Math.round(C.airBrake * 100)}%`, key: "⇧P" };
+  return { name, state: "", key: null };
 }
