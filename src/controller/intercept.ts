@@ -53,6 +53,7 @@ function icptStart(this: CameraController): string {
   // (its velocity measured: TWS at least)
   if (R.mode === "RWS") R.mode = "TWS";
   if (this.form) this.formOff();
+  if (this.aar) this.aarOff();
   this.icpt = { id: T.id, name: T.name, phase: "run", seen: null, armed: false, last: null };
   this.s.flightMode = "plane";
   return tf("Intercept: {0} · {1}", T.name, unitsOf(this.s.units).fDist(Math.hypot(...T.r)));

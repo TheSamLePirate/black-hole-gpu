@@ -34,6 +34,7 @@ function clearAircraftModes(this: CameraController): void {
   if (this.form) this.formOff();
   if (this.icpt) this.icptOff();
   if (this.orbitMode || this.tfAgl != null || this.aar || this.tankerPending) this.modesOff();
+  if (this.aero) this.aeroStop();
   this.nav.on = { l: false, v: false };
   const m = this.jetModes;
   m.alt = m.hdg = m.spd = null;
@@ -88,6 +89,10 @@ function releaseAircraft(this: CameraController): string[] {
   if (this.orbitMode || this.tfAgl != null || this.aar || this.tankerPending) {
     this.modesOff();
     let_.push(t("orbit, terrain following, refuelling"));
+  }
+  if (this.aero) {
+    this.aeroStop();
+    let_.push(t("aerobatics"));
   }
   if (this.nav.on.l || this.nav.on.v) {
     this.nav.on = { l: false, v: false };

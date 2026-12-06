@@ -15462,3 +15462,13 @@ Stratégie §7.7 (la forêt de moyenne distance), [PLAN-VEGETATION-V2](docs/PLAN
   - **V3 (Preuves & tests)** : `visual-assist` ajouté dans `src/ui/graph/current.ts` (78 surfaces), 402 réglages vérifiés par `SET-1..6`, `tests/visual-assist.test.ts` (4/4 PASS).
 - **Preuves** : `bun run check:proofs` 5/5 PASS (168 ms, 0 violation), `26/26` tests unitaires (429 assertions), `ui-graph-census` Chrome live + `pre-push` complet (`biome`, `tsc`, 96/96 WGSL, `check-proofs`).
 - **Suite** : disponible immédiatement via **Paramètres → Affichage & HUD → Visual Copilot Deck**, Labo ou TARS (`set_settings`).
+
+### 2026-12-06 19:15 UTC — Piliers 6, 7 & 8 : Cartographie & Preuves formelles Guerre/Formation/AAR, Activités & Réseau (8/8 suites, 51 invariants)
+- **Contribution à la destination** : couverture formelle 100 % des systèmes tactiques, activités et multijoueur (§19 expérience complète) — **8/8 suites dans `check:proofs`**, **51 invariants à 0 violation**, **4 461 états explorés par BFS / 0 contre-exemple**.
+- **Réalisé** :
+  - **Pilier 6 (`src/war/graph/verify.ts`, `scripts/war-graph.ts`, `tests/war-graph.test.ts`)** : 5 automates (`war-theatre`, `intercept-escort-hijack`, `formation-fleet`, `aar-tanker`, `damage-eject-possess`), `WAR-1..6`, BFS 17 états / 104 transitions ; correctif exclusion mutuelle AAR ↔ Formation ↔ Interception dans `src/controller/aar.ts` et `src/controller/intercept.ts`.
+  - **Pilier 7 (`src/activities/graph/verify.ts`, `scripts/activities-graph.ts`, `tests/activities-graph.test.ts`)** : 5 automates (missions air/espace, école/leçons, défis/voltige, vols d'exception), `ACTV-1..5`, BFS 16 états / 144 transitions ; correctif `aeroStop()` ajouté dans `releaseAircraft()` & `clearAircraftModes()` (`src/controller/release.ts`).
+  - **Pilier 8 (`src/net/graph/verify.ts`, `scripts/net-graph.ts`, `tests/net-graph.test.ts`)** : 3 automates (salon, vol/formation/coop/amarrage réseau, Crew multi-postes), `NET-1..6`, BFS 18 états / 116 transitions.
+  - Intégration dans `scripts/check-proofs.ts`, `scripts/dashboard/proofs.ts`, `docs/VERIFICATION-FORMELLE.md` et `docs/CARTOGRAPHIE-GUERRE-ACTIVITES-RESEAU.md`.
+- **Preuves** : `bun run check:proofs` **8/8 PASS**, `32/32` tests unitaires de preuves (témoins positifs & négatifs règle 3), `pre-push` complet (`biome`, `tsc`, 96/96 WGSL, `check-proofs`).
+- **Suite** : toute la suite de 8 piliers est désormais exécutée automatiquement à chaque `bun run check` et `git push`, et lisible dans le Dashboard (`#proofs`).

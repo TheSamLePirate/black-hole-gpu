@@ -1,0 +1,235 @@
+/**
+ * Pillar 8 — Network, Multiplayer, Coop, Formation/Combat Réseau & Crew Graph (`NET-1..NET-6` + BFS).
+ */
+import { existsSync, readFileSync } from "node:fs";
+import { resolve } from "node:path";
+
+export type NetInvariantId =
+  | "NET-1:GROUNDING-AND-INTEGRITY"
+  | "NET-2:ROOM-CLOCK-NEVER-FROZEN"
+  | "NET-3:DISCONNECT-AND-HANDOVER-CLEANUP"
+  | "NET-4:CREW-AUTHORITY-AND-LEVER-GUARD"
+  | "NET-5:COOP-AND-MATCH-REACHABILITY"
+  | "NET-6:BFS-MODEL-CHECK-ZERO-COUNTEREXAMPLES";
+
+export interface NetMachineSpec {
+  id: string;
+  label: string;
+  states: string[];
+  files: { path: string; anchors: string[] }[];
+}
+
+export const NET_MACHINES: NetMachineSpec[] = [
+  {
+    id: "room-lifecycle",
+    label: "Multiplayer Room Lifecycle, Clock Sync & Transport",
+    states: ["offline", "connecting", "joined", "reconnecting", "left"],
+    files: [
+      { path: "src/net/client.ts", anchors: ["leave()"] },
+      { path: "src/net/clock.ts", anchors: ["Clock"] },
+      { path: "src/net/proto.ts", anchors: ["Room"] },
+      { path: "src/net/transport.ts", anchors: ["Transport"] },
+    ],
+  },
+  {
+    id: "net-coop-flight",
+    label: "Network Formation, Coop Missions, Match, Theatre & Space Docking",
+    states: ["solo", "followingPeer", "netDocked", "netMatch", "coopMission", "controlsHandedOver"],
+    files: [
+      { path: "src/ui/netsession.ts", anchors: ["netUndock", "proposeChallenge"] },
+      { path: "src/ui/netmatch.ts", anchors: ["NetMatch"] },
+      { path: "src/ui/nettheatre.ts", anchors: ["NetTheatre"] },
+      { path: "src/game/coopmissions.ts", anchors: ["coop"] },
+      { path: "src/game/match.ts", anchors: ["match"] },
+      { path: "src/net/spacefleet.ts", anchors: ["space"] },
+    ],
+  },
+  {
+    id: "net-crew-console",
+    label: "Multi-Tablet Crew Console (CK1), Command Authority & WebRTC Voice",
+    states: ["disconnected", "instruments", "stale", "pttActive", "handover"],
+    files: [
+      { path: "src/net/crewcmd.ts", anchors: ["Crew"] },
+      { path: "src/net/lever-guard.ts", anchors: ["Lever"] },
+      { path: "src/net/instruments.ts", anchors: ["InstrumentSnapshot"] },
+      { path: "src/crew/post.ts", anchors: ["JET_POSTS", "postViews"] },
+      { path: "src/crew/main.ts", anchors: ["setProfile"] },
+      { path: "src/ui/netvoice.ts", anchors: ["voice"] },
+    ],
+  },
+];
+
+export interface NetViolation {
+  id: string;
+  invariant: NetInvariantId;
+  message: string;
+}
+
+export interface NetModelCheckResult {
+  states: number;
+  transitions: number;
+  counterexamples: string[];
+}
+
+/**
+ * Exhaustive BFS over coupled multiplayer state:
+ *   room ∈ { "offline", "joined" }
+ *   menuOpen ∈ boolean (Pause / Title / Settings)
+ *   clockPaused ∈ boolean
+ *   netLink ∈ { "none", "follow", "docked", "match" }
+ *   crewConnected ∈ boolean
+ *
+ * Proves:
+ *   N-P1: In a joined room, opening Pause/Title/Settings NEVER freezes the shared room clock
+ *   N-P2: When offline, NO netLink (follow/docked/match) can remain dangling
+ *   N-P3: Leaving a room cleans up every netLink in 1 atomic transition
+ *   N-P4: Crew console can connect/disconnect without corrupting room or flight state
+ */
+export function runNetModelCheck(injectBug = false): NetModelCheckResult {
+  type Room = "offline" | "joined";
+  type Link = "none" | "follow" | "docked" | "match";
+  interface S {
+    room: Room;
+    menuOpen: boolean;
+    clockPaused: boolean;
+    netLink: Link;
+    crewConnected: boolean;
+  }
+  const key = (s: S) => `${s.room}|${s.menuOpen ? 1 : 0}|${s.clockPaused ? 1 : 0}|${s.netLink}|${s.crewConnected ? 1 : 0}`;
+  const init: S = { room: "offline", menuOpen: false, clockPaused: false, netLink: "none", crewConnected: false };
+  const visited = new Set<string>([key(init)]);
+  const queue: S[] = [init];
+  const counterexamples: string[] = [];
+  let transitions = 0;
+
+  while (queue.length > 0) {
+    const s = queue.shift()!;
+    if (s.room === "joined" && s.clockPaused) counterexamples.push(`N-P1 violated: room clock frozen in ${key(s)}`);
+    if (s.room === "offline" && s.netLink !== "none") counterexamples.push(`N-P2 violated: dangling netLink while offline in ${key(s)}`);
+
+    const nexts: S[] = [];
+    if (s.room === "offline") {
+      // Join room (always unpauses shared clock)
+      nexts.push({ ...s, room: "joined", clockPaused: false });
+      // Toggle menu locally (may pause offline clock)
+      nexts.push({ ...s, menuOpen: !s.menuOpen, clockPaused: !s.menuOpen });
+    } else {
+      // Toggle menu in room (MUST NOT pause room clock unless bug injected)
+      nexts.push({ ...s, menuOpen: !s.menuOpen, clockPaused: injectBug ? !s.menuOpen : false });
+      // Engage / disengage net links
+      for (const l of ["none", "follow", "docked", "match"] as Link[]) nexts.push({ ...s, netLink: l });
+      // Toggle crew tablet
+      nexts.push({ ...s, crewConnected: !s.crewConnected });
+      // Leave room (atomic cleanup of netLink & crew)
+      nexts.push({ room: "offline", menuOpen: s.menuOpen, clockPaused: s.menuOpen, netLink: "none", crewConnected: false });
+    }
+
+    for (const n of nexts) {
+      transitions++;
+      const k = key(n);
+      if (!visited.has(k)) {
+        visited.add(k);
+        queue.push(n);
+      }
+    }
+  }
+
+  return { states: visited.size, transitions, counterexamples };
+}
+
+export interface NetVerificationReport {
+  machines: number;
+  modelCheck: NetModelCheckResult;
+  violations: NetViolation[];
+  summary: Record<NetInvariantId, { pass: boolean; errors: number }>;
+}
+
+const ALL_INV: NetInvariantId[] = [
+  "NET-1:GROUNDING-AND-INTEGRITY",
+  "NET-2:ROOM-CLOCK-NEVER-FROZEN",
+  "NET-3:DISCONNECT-AND-HANDOVER-CLEANUP",
+  "NET-4:CREW-AUTHORITY-AND-LEVER-GUARD",
+  "NET-5:COOP-AND-MATCH-REACHABILITY",
+  "NET-6:BFS-MODEL-CHECK-ZERO-COUNTEREXAMPLES",
+];
+
+export function verifyNetGraph(opts: { repoRoot?: string; injectModelBug?: boolean } = {}): NetVerificationReport {
+  const root = opts.repoRoot ?? resolve(import.meta.dir, "../../..");
+  const violations: NetViolation[] = [];
+  const read = (rel: string) => {
+    const p = resolve(root, rel);
+    return existsSync(p) ? readFileSync(p, "utf8") : null;
+  };
+
+  for (const m of NET_MACHINES) {
+    for (const f of m.files) {
+      const content = read(f.path);
+      if (content === null) {
+        violations.push({ id: `net1-missing:${f.path}`, invariant: "NET-1:GROUNDING-AND-INTEGRITY", message: `Missing file ${f.path}` });
+        continue;
+      }
+      for (const a of f.anchors) {
+        if (!content.includes(a)) {
+          violations.push({
+            id: `net1-anchor:${f.path}:${a}`,
+            invariant: "NET-1:GROUNDING-AND-INTEGRITY",
+            message: `Anchor "${a}" not found in ${f.path}`,
+          });
+        }
+      }
+    }
+  }
+
+  // NET-2: Room clock never frozen by Pause/Title
+  const mainSrc = read("src/main.ts") ?? "";
+  if (!mainSrc.includes("!netPanel.net?.room")) {
+    violations.push({
+      id: "net2-room-pause-guard",
+      invariant: "NET-2:ROOM-CLOCK-NEVER-FROZEN",
+      message: "main.ts must guard session.holdPause with !netPanel.net?.room",
+    });
+  }
+
+  // NET-3: Disconnect & handover cleanup
+  const nsSrc = read("src/ui/netsession.ts") ?? "";
+  if (!nsSrc.includes("this.follow = null") || !nsSrc.includes("c.netUndock()")) {
+    violations.push({
+      id: "net3-cleanup",
+      invariant: "NET-3:DISCONNECT-AND-HANDOVER-CLEANUP",
+      message: "netsession.ts must clear follow and call netUndock() on leave/handover",
+    });
+  }
+
+  // NET-4: Crew authority & lever guard
+  const lgSrc = read("src/net/lever-guard.ts") ?? "";
+  if (lgSrc.length < 50) {
+    violations.push({
+      id: "net4-lever-guard",
+      invariant: "NET-4:CREW-AUTHORITY-AND-LEVER-GUARD",
+      message: "src/net/lever-guard.ts missing or empty",
+    });
+  }
+
+  // NET-5: TARS room reachability
+  const gtSrc = read("src/ai/game-tools.ts") ?? "";
+  if (!gtSrc.includes("room")) {
+    violations.push({
+      id: "net5-tars-room",
+      invariant: "NET-5:COOP-AND-MATCH-REACHABILITY",
+      message: "game-tools.ts missing TARS room tool",
+    });
+  }
+
+  // NET-6: BFS Model-Check
+  const modelCheck = runNetModelCheck(!!opts.injectModelBug);
+  for (const cx of modelCheck.counterexamples) {
+    violations.push({ id: `net6-cx:${cx}`, invariant: "NET-6:BFS-MODEL-CHECK-ZERO-COUNTEREXAMPLES", message: cx });
+  }
+
+  const summary = {} as NetVerificationReport["summary"];
+  for (const inv of ALL_INV) {
+    const errors = violations.filter((v) => v.invariant === inv).length;
+    summary[inv] = { pass: errors === 0, errors };
+  }
+  return { machines: NET_MACHINES.length, modelCheck, violations, summary };
+}

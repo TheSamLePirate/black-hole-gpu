@@ -56,6 +56,27 @@ export const PROOF_SPECS: ProofSpec[] = [
     args: ["--check"],
     required: true,
   },
+  {
+    id: "war-graph",
+    label: "War, Formation, Intercept & AAR Graph (WAR-1..6)",
+    script: "scripts/war-graph.ts",
+    args: ["--check"],
+    required: true,
+  },
+  {
+    id: "activities-graph",
+    label: "Activities Graph: Missions/Lessons/Challenges (ACTV-1..5)",
+    script: "scripts/activities-graph.ts",
+    args: ["--check"],
+    required: true,
+  },
+  {
+    id: "net-graph",
+    label: "Network, Multiplayer & Crew Graph (NET-1..6)",
+    script: "scripts/net-graph.ts",
+    args: ["--check"],
+    required: true,
+  },
 ];
 
 export interface ProofResult {

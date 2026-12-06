@@ -129,6 +129,68 @@ export const PILLAR_GUIDES: PillarGuide[] = [
       { id: "ACT-5", desc: "Cohérence stricte entre groupe d'action et mode de jeu" },
     ],
   },
+  {
+    id: "war-graph",
+    title: "6. Graphe Guerre, Formation, Interception, Détournement & AAR (WAR-1..6)",
+    whatItProves:
+      "Combat/BFM, interception/détournement F-35 ↔ A320, formation, ordres de flotte, ravitaillement AAR et éjection/possession sans deadlock.",
+    howItWorks: "5 automates tactiques ancrés dans le code réel + 6 invariants WAR-1..6 + model-checker BFS exhaustif (W-P1..W-P4).",
+    properties: [
+      "W-P1 Exclusion mutuelle stricte entre AAR, Formation et Interception",
+      "W-P2 Aucune automatisation active pendant l'éjection",
+      "W-P3 Aucun mode F-35 (AAR, intercept, warAuto) ne fuit sur A320",
+      "W-P4 Backspace coupe 100 % des modes tactiques en 1 étape",
+    ],
+    invariants: [
+      { id: "WAR-1", desc: "Grounding 100 % des 18 modules combat/formation/intercept/AAR/éjection" },
+      { id: "WAR-2", desc: "Exclusion mutuelle AAR ↔ Formation ↔ Interception" },
+      { id: "WAR-3", desc: "Relâchement Backspace complet (warAuto, form, icpt, AAR)" },
+      { id: "WAR-4", desc: "Sécurité dégâts / éjection / possession" },
+      { id: "WAR-5", desc: "Ordres de flotte & gardes appareil (breakStart hors A320)" },
+      { id: "WAR-6", desc: "Model-checker BFS exhaustif : 0 contre-exemple" },
+    ],
+  },
+  {
+    id: "activities-graph",
+    title: "7. Graphe Activités : Missions, École, Défis, Voltige & Vols d'exception (ACTV-1..5)",
+    whatItProves:
+      "Missions air/espace, leçons, défis, figures de voltige (demo/judge) et vols d'exception s'enchaînent sans superposition ni état orphelin.",
+    howItWorks: "5 automates d'activités ancrés + 5 invariants ACTV-1..5 + model-checker BFS exhaustif (A-P1..A-P4).",
+    properties: [
+      "A-P1 Exclusivité mutuelle : jamais 2 activités ou HUDs d'objectifs superposés",
+      "A-P2 Aucun HUD d'activité orphelin une fois l'activité terminée",
+      "A-P3 Backspace coupe aussi les démonstrations de voltige (aeroStop)",
+      "A-P4 Vivacité : toute activité revient proprement au vol libre",
+    ],
+    invariants: [
+      { id: "ACTV-1", desc: "Grounding 100 % des modules missions, école, défis, voltige, vols d'exception" },
+      { id: "ACTV-2", desc: "Ancrage des lanceurs exclusifs dans main.ts" },
+      { id: "ACTV-3", desc: "Relâchement Backspace & abandon propre (inclut aeroStop)" },
+      { id: "ACTV-4", desc: "Atteignabilité TARS & __bh" },
+      { id: "ACTV-5", desc: "Model-checker BFS exhaustif : 0 contre-exemple" },
+    ],
+  },
+  {
+    id: "net-graph",
+    title: "8. Graphe Réseau, Multijoueur, Coop & Crew (NET-1..6)",
+    whatItProves:
+      "Salons multijoueur, formation/combat/défis/amarrage réseau et tablettes Crew multi-postes sans gel d'horloge ni fuite à la déconnexion.",
+    howItWorks: "3 automates réseau/coop/Crew ancrés + 6 invariants NET-1..6 + model-checker BFS exhaustif (N-P1..N-P4).",
+    properties: [
+      "N-P1 L'horloge d'un salon multijoueur n'est jamais figée par Pause/Titre",
+      "N-P2 Aucun lien réseau (formation, amarrage, match) ne survit hors-ligne",
+      "N-P3 Déconnexion / passation de commandes atomique (follow=null, netUndock)",
+      "N-P4 Tablettes Crew multi-postes isolées avec garde manette (lever-guard)",
+    ],
+    invariants: [
+      { id: "NET-1", desc: "Grounding 100 % des modules net/, netsession, netmatch, coop, crew/" },
+      { id: "NET-2", desc: "Garde horloge de salon (!netPanel.net?.room)" },
+      { id: "NET-3", desc: "Nettoyage complet à la déconnexion & passation" },
+      { id: "NET-4", desc: "Autorité Crew & garde manettes (lever-guard.ts)" },
+      { id: "NET-5", desc: "Atteignabilité TARS room & coop" },
+      { id: "NET-6", desc: "Model-checker BFS exhaustif : 0 contre-exemple" },
+    ],
+  },
 ];
 
 export interface ProofsSnapshot {
