@@ -70,6 +70,7 @@ export class SettingsPanel {
   private tab: SectionId = "scene";
   private query = "";
   private advanced = false;
+  private showHidden = false;
   private collapsedGroups = new Set<string>();
   private updaters: (() => void)[] = [];
 
@@ -358,6 +359,29 @@ export class SettingsPanel {
       t("Advanced"),
     );
 
+    const hiddenToggle = h(
+      "label",
+      {
+        class: "sp-adv sp-hidden-toggle",
+        dataset: { testid: "lab-show-hidden" },
+        title: tr({
+          fr: "Afficher tous les champs conditionnellement masqués dans le Labo (y compris experts et inactifs)",
+          en: "Show all conditionally hidden fields in the Lab (including expert and inactive ones)",
+        }),
+      },
+      h("input", {
+        type: "checkbox",
+        ...(this.showHidden ? { checked: true } : {}),
+        onchange: (e: Event) => {
+          this.showHidden = (e.target as HTMLInputElement).checked;
+          this.saveUiState();
+          this.renderBody();
+        },
+      }),
+      h("span", { class: "sp-switch" }),
+      tr({ fr: "Voir champs cachés", en: "Show hidden fields" }),
+    );
+
     this.presetsEl = h("div", { class: "sp-presets" });
     this.qualityEl = h("div", { class: "sp-quality" });
     this.tabsEl = h("nav", { class: "sp-tabs", role: "tablist" });
@@ -373,7 +397,8 @@ export class SettingsPanel {
         h("h2", {}, tr({ fr: "Labo", en: "Lab" })),
         h("div", { class: "sp-head-actions" }, this.undoBtn, this.redoBtn, menuBtn, closeBtn),
       ),
-      h("div", { class: "sp-search" }, icon("search"), this.searchInput, advToggle),
+      h("div", { class: "sp-search" }, icon("search"), this.searchInput),
+      h("div", { class: "sp-lab-filters" }, advToggle, hiddenToggle),
       this.presetsEl,
       this.qualityEl,
       this.tabsEl,
@@ -641,7 +666,9 @@ export class SettingsPanel {
     this.body.replaceChildren();
     const searching = this.query.length > 0;
     this.tabsEl.classList.toggle("dim", searching);
-    const defs = SCHEMA.filter((d) => (searching ? this.matches(d, this.query) : d.section === this.tab && (this.advanced || !d.advanced)));
+    const defs = SCHEMA.filter((d) =>
+      searching ? this.matches(d, this.query) : d.section === this.tab && (this.advanced || this.showHidden || !d.advanced),
+    );
     // (the scenes match a search too)
     const scenes = searching
       ? this.o.presetNames.filter((n) => {
@@ -801,6 +828,7 @@ export class SettingsPanel {
         ondblclick: () => this.set(d.key, def()),
       },
       t(d.label),
+      d.visible ? h("span", { class: "sp-hidden-tag" }, tr({ fr: "caché", en: "hidden" })) : null,
       d.help ? h("i", { class: "sp-info" }, "i") : null,
     );
 
@@ -811,7 +839,9 @@ export class SettingsPanel {
     else update = this.choiceControl(d, row, reset, label);
 
     this.updaters.push(() => {
-      row.hidden = d.visible ? !d.visible(this.s) : false;
+      const normallyHidden = d.visible ? !d.visible(this.s) : false;
+      row.hidden = normallyHidden && !this.showHidden;
+      row.classList.toggle("is-hidden-field", normallyHidden && this.showHidden);
       const enabled = d.enabled ? d.enabled(this.s) : true;
       row.classList.toggle("disabled", !enabled);
       // (said to a screen reader too — and exempt from the contrast rule, as an inactive control)
@@ -1174,15 +1204,25 @@ export class SettingsPanel {
   };
 
   private loadUiState() {
-    const st = store.getJSON<{ tab?: string; advanced?: boolean; collapsed?: string[]; closed?: boolean }>(STORE_UI, {});
+    const st = store.getJSON<{ tab?: string; advanced?: boolean; showHidden?: boolean; collapsed?: string[]; closed?: boolean }>(
+      STORE_UI,
+      {},
+    );
     if (SECTIONS.some((s) => s.id === st.tab)) this.tab = st.tab as typeof this.tab;
     this.advanced = !!st.advanced;
+    this.showHidden = !!st.showHidden;
     this.collapsedGroups = new Set(st.collapsed ?? []);
     // closed until the user opens it once (the view first)
     if (st.closed !== false || innerWidth < 800) this.root.classList.add("collapsed");
   }
 
   private saveUiState() {
-    store.setJSON(STORE_UI, { tab: this.tab, advanced: this.advanced, collapsed: [...this.collapsedGroups], closed: !this.isOpen });
+    store.setJSON(STORE_UI, {
+      tab: this.tab,
+      advanced: this.advanced,
+      showHidden: this.showHidden,
+      collapsed: [...this.collapsedGroups],
+      closed: !this.isOpen,
+    });
   }
 }

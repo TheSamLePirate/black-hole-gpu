@@ -333,6 +333,10 @@ export class TopBar {
     this.mode = m;
     this.el.dataset.mode = m;
     document.body.dataset.mode = m;
+    // Always close the overflow menu and reset held width when switching modes so stale
+    // mode items or widths never linger across mode transitions (INV-8).
+    this.menu.hidden = true;
+    this.holdW = 0;
     for (const [k, b] of this.tabs) {
       b.classList.toggle("on", k === m);
       b.setAttribute("aria-selected", String(k === m));

@@ -269,6 +269,7 @@ export const PLAYER_MENU: PlayerGroup[] = [
   { tab: "access", title: { fr: "Mouvement", en: "Motion" }, keys: ["reduceMotion"] },
   // ---- interface
   { tab: "interface", title: { fr: "Langue et unités", en: "Language and units" }, keys: ["@language", "units"] },
+  { tab: "interface", title: { fr: "Affichage", en: "Display" }, keys: ["showLicenses"] },
   // ---- network
   {
     tab: "network",

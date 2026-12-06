@@ -343,9 +343,11 @@ export function verifyUiGraph(
     }
   }
 
-  // INV-8: TOPBAR-MODE-CONSISTENCY (shownInModes must match semanticModes)
+  // INV-8: TOPBAR-MODE-CONSISTENCY (shownInModes must match semanticModes and opened surface's modesAllowed)
+  const surfaceById = new Map(graph.surfaces.map((s) => [s.id, s]));
   for (const tb of graph.topbar) {
     const sem = new Set(tb.semanticModes);
+    const shown = new Set(tb.shownInModes);
     const extra = tb.shownInModes.filter((m) => !sem.has(m));
     if (extra.length > 0) {
       push({
@@ -355,6 +357,32 @@ export function verifyUiGraph(
         subject: tb.id,
         detail: `Topbar button "${tb.domId}" is shown in [${extra.join(", ")}] although semantically scoped to [${tb.semanticModes.join(", ")}].`,
       });
+    }
+    const missing = tb.semanticModes.filter((m) => !shown.has(m));
+    if (missing.length > 0) {
+      push({
+        id: `inv8:topbar-underexposed:${tb.id}`,
+        invariant: "INV-8:TOPBAR-MODE-CONSISTENCY",
+        severity: "warn",
+        subject: tb.id,
+        detail: `Topbar button "${tb.domId}" is missing from [${missing.join(", ")}] although semantically scoped to [${tb.semanticModes.join(", ")}].`,
+      });
+    }
+    if (tb.opensSurface) {
+      const targetSurface = surfaceById.get(tb.opensSurface);
+      if (targetSurface && targetSurface.modesAllowed !== "all") {
+        const allowed = new Set(targetSurface.modesAllowed);
+        const badModes = tb.shownInModes.filter((m) => !allowed.has(m));
+        if (badModes.length > 0) {
+          push({
+            id: `inv8:topbar-surface-mode-mismatch:${tb.id}`,
+            invariant: "INV-8:TOPBAR-MODE-CONSISTENCY",
+            severity: "error",
+            subject: tb.id,
+            detail: `Topbar button "${tb.domId}" is shown in [${badModes.join(", ")}] but opens surface "${targetSurface.id}" restricted to [${targetSurface.modesAllowed.join(", ")}].`,
+          });
+        }
+      }
     }
   }
 

@@ -13,6 +13,8 @@ export interface GroundingIssue {
     | "missing-file"
     | "missing-anchor"
     | "missing-topbar-id"
+    | "topbar-modes-mismatch"
+    | "lab-sections-mismatch"
     | "missing-bh-root"
     | "missing-tars-open"
     | "uncovered-topbar-add"
@@ -121,7 +123,6 @@ export async function groundUiGraph(graph: UiGraph, repoRoot = process.cwd()): P
 
   // ===== REVERSE COMPLETENESS (Code ⊆ Graph) =====
   const surfaceFiles = new Set(graph.surfaces.map((s) => s.file));
-  const topbarDomIds = new Set(graph.topbar.map((t) => t.domId));
   const bodyFlags = new Set(graph.bodyFlags);
   const tarsOpenKeys = new Set(
     graph.surfaces
@@ -130,14 +131,52 @@ export async function groundUiGraph(graph: UiGraph, repoRoot = process.cwd()): P
       .map((t) => t.slice("interface.open:".length)),
   );
 
-  // R1. Every topBar.add({ id: "..." }) in src/main.ts
-  for (const m of mainTs.matchAll(/topBar\.add\(\s*\{[\s\S]*?id:\s*"([^"]+)"/g)) {
-    const id = m[1]!;
-    if (!topbarDomIds.has(id)) {
+  // R1. Every topBar.add({ id: "..." }) in src/main.ts — presence AND runtime modes[] parity
+  const ALL4_SORTED = ["foot", "free", "photo", "ship"].join(",");
+  const topbarByDomId = new Map(graph.topbar.map((t) => [t.domId, t]));
+  for (const m of mainTs.matchAll(/topBar\.add\(\s*\{([\s\S]*?)\}\s*\)/g)) {
+    const body = m[1]!;
+    const idM = body.match(/id:\s*"([^"]+)"/);
+    if (!idM) continue;
+    const id = idM[1]!;
+    const spec = topbarByDomId.get(id);
+    if (!spec) {
       issues.push({
         kind: "uncovered-topbar-add",
         subject: id,
         detail: `topBar.add({ id: "${id}" }) in src/main.ts is missing from UiGraph.topbar.`,
+      });
+      continue;
+    }
+    const modesM = body.match(/modes:\s*\[([^\]]*)\]/);
+    const codeModes = modesM
+      ? [...modesM[1]!.matchAll(/"([^"]+)"/g)]
+          .map((x) => x[1]!)
+          .sort()
+          .join(",")
+      : ALL4_SORTED;
+    const graphModes = [...spec.shownInModes].sort().join(",");
+    if (codeModes !== graphModes) {
+      issues.push({
+        kind: "topbar-modes-mismatch",
+        subject: id,
+        detail: `topBar.add("${id}") has modes [${codeModes}] in src/main.ts, but UiGraph.topbar has shownInModes [${graphModes}].`,
+      });
+    }
+  }
+
+  // R1b. Labo sections in UiGraph.menus ("lab:sections") must match SECTIONS in src/ui/schema.ts
+  const schemaTs = (await read("src/ui/schema.ts")) ?? "";
+  const sectionsMatch = schemaTs.match(/export const SECTIONS[^=]*=\s*\[([\s\S]*?)\];/);
+  const labMenu = graph.menus.find((m) => m.id === "lab:sections");
+  if (sectionsMatch && labMenu) {
+    const codeSections = [...sectionsMatch[1]!.matchAll(/id:\s*"([^"]+)"/g)].map((x) => x[1]!);
+    const graphSections = [...labMenu.items];
+    if (codeSections.join(",") !== graphSections.join(",")) {
+      issues.push({
+        kind: "lab-sections-mismatch",
+        subject: "lab:sections",
+        detail: `SECTIONS in src/ui/schema.ts is [${codeSections.join(", ")}], but UiGraph.menus["lab:sections"] has [${graphSections.join(", ")}].`,
       });
     }
   }

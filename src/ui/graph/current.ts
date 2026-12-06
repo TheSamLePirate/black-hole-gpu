@@ -1444,6 +1444,16 @@ export const CURRENT_UI_GRAPH: UiGraph = {
       automation: { bh: "__bh.tars.panel", tars: null },
     },
     {
+      id: "tb-time",
+      domId: "tb-time",
+      label: "Time & Calendar",
+      slot: "invariant",
+      shownInModes: ALL4,
+      semanticModes: ALL4,
+      opensSurface: "time-panel",
+      automation: { bh: "__bh.time", tars: "interface.open:time" },
+    },
+    {
       id: "tb-camera",
       domId: "btn-camera",
       label: "Camera",

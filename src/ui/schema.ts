@@ -3913,6 +3913,16 @@ export const SCHEMA: ControlDef[] = [
     keywords: "keys hints shortcuts help prompts controls",
   },
   {
+    key: "showLicenses",
+    type: "toggle",
+    section: "game",
+    group: "Interface",
+    label: "Show licenses on screen",
+    effect: "none",
+    help: "Show or hide the data source and license attributions at the bottom right of the screen (IGN, OpenStreetMap, ESA, Overture, CAMS, traffic).",
+    keywords: "licenses attributions credits bottom right ign osm esa copernicus hide show",
+  },
+  {
     key: "hudBurn",
     type: "toggle",
     section: "game",

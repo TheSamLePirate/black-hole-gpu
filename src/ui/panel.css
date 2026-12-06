@@ -192,6 +192,39 @@
   user-select: none;
 }
 
+.sp-lab-filters {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: -2px 12px 6px;
+  padding: 2px 4px;
+}
+
+.sp-hidden-tag {
+  display: none;
+  margin-left: 6px;
+  padding: 1px 5px;
+  border-radius: 3px;
+  font: 600 9px var(--hud-font);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #fbbf24;
+  background: rgba(251, 191, 36, 0.12);
+  border: 1px solid rgba(251, 191, 36, 0.35);
+}
+
+.sp-row.is-hidden-field {
+  border-left: 2px solid rgba(251, 191, 36, 0.45);
+  padding-left: 6px;
+  background: rgba(251, 191, 36, 0.04);
+}
+
+.sp-row.is-hidden-field .sp-hidden-tag {
+  display: inline-block;
+}
+
 /* ---------------------------------------------------------- labels, chips */
 .sp-label {
   margin: 10px 14px 6px;

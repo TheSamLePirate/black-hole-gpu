@@ -572,6 +572,7 @@ export interface Settings {
   markerAudio: boolean; // the marker beacons' tones over them (outer 400 Hz, middle 1 300 Hz, inner 3 000 Hz — AP9)
   hudHover: boolean; // the vertical landing: drift scope, vertical speed, the stop burn, the touchdown spot
   keyHints: boolean; // the keys that matter now, in a strip that fades (ui/keyhints.ts)
+  showLicenses: boolean; // show or hide data source / license attributions in the bottom-right corner
   uiScale: number; // the interface's panels, menus and dock, scaled (0.8 … 1.5)
   hudPalette: "default" | "okabe"; // the markers' colours (Okabe–Ito: told apart by every eye)
   reduceMotion: boolean; // no blinking, no sliding, no animated panels
@@ -979,6 +980,7 @@ export function defaultSettings(): Settings {
     markerAudio: true,
     hudHover: true,
     keyHints: true,
+    showLicenses: true,
     uiScale: 1,
     hudPalette: "default",
     reduceMotion: false,
@@ -2424,6 +2426,7 @@ export const SETTING_KIND: Record<keyof Settings, SettingKind> = {
   markerAudio: "pref",
   hudHover: "pref",
   keyHints: "pref",
+  showLicenses: "pref",
   uiScale: "pref",
   hudPalette: "pref",
   reduceMotion: "pref",

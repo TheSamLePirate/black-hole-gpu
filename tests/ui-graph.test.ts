@@ -197,4 +197,27 @@ describe("UI Graph Verifier — negative & positive witnesses (règle 3)", () =>
     expect(report.byInvariant["INV-9:SCREEN-ZONE-COLLISIONS"].length).toBeGreaterThan(0);
     expect(report.byInvariant["INV-10:AUTOMATION-COVERAGE"].length).toBeGreaterThan(0);
   });
+
+  test("positive witness: INV-8 catches topbar/surface mode mismatch and underexposure", () => {
+    const g = cleanGraph();
+    const mutated: UiGraph = {
+      ...g,
+      topbar: [
+        {
+          id: "tb-tool-a",
+          domId: "btn-gis",
+          label: "Tool A",
+          slot: "free",
+          shownInModes: ["free", "ship"], // tool-a is restricted to ["free"]!
+          semanticModes: ["free", "ship", "foot"], // missing "foot" -> underexposed
+          opensSurface: "tool-a",
+          automation: { bh: "__bh.gis", tars: "gis" },
+        },
+      ],
+    };
+    const report = verifyUiGraph(mutated);
+    const ids = report.byInvariant["INV-8:TOPBAR-MODE-CONSISTENCY"].map((v) => v.id);
+    expect(ids).toContain("inv8:topbar-surface-mode-mismatch:tb-tool-a");
+    expect(ids).toContain("inv8:topbar-underexposed:tb-tool-a");
+  });
 });

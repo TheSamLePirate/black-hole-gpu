@@ -11425,7 +11425,7 @@ async function main() {
           (trafficFeed.planes.size > 0 || trafficFeed.ships.size > 0);
         const txt = live ? trafficFeed.attribution.join(" · ") : "";
         if (trafficCredit.textContent !== txt) trafficCredit.textContent = txt;
-        trafficCredit.hidden = !live;
+        trafficCredit.hidden = !settings.showLicenses || !live;
       }
       airportSceneFrame();
       airportCaptionFrame();
@@ -11853,13 +11853,14 @@ async function main() {
     governor.tick(dt, lastStats?.phase);
     telescopeCtrl.tick();
     cpuProf.time("overlay (guide, marker)", () => viewOverlay.draw(chart && !renderer.offlineActive ? chart : null, chartKey));
-    const hideSceneryCredit = !renderer.earthScenery.active;
+    const showLic = settings.showLicenses;
+    const hideSceneryCredit = !showLic || !renderer.earthScenery.active;
     if (sceneryCredit.hidden !== hideSceneryCredit) sceneryCredit.hidden = hideSceneryCredit;
     // (its buildings outside France, the wind turbines everywhere — Q8 D1)
-    const hideOverture = renderer.earthScenery.overtureBuildings === 0 && renderer.earthScenery.turbines === 0;
+    const hideOverture = !showLic || (renderer.earthScenery.overtureBuildings === 0 && renderer.earthScenery.turbines === 0);
     if (overtureCredit.hidden !== hideOverture) overtureCredit.hidden = hideOverture;
     // (a national source's tiles drawn — orthophotos, its relief's finer levels —: the one under the camera credited)
-    const nationalDrawn = renderer.earthTiles.orthoFinest > 0 || renderer.earthTiles.finest > ZG1;
+    const nationalDrawn = showLic && (renderer.earthTiles.orthoFinest > 0 || renderer.earthTiles.finest > ZG1);
     const hideOrthoCredit = !nationalDrawn || renderer.earthTiles.nationalAt !== "ign";
     if (orthoCredit.hidden !== hideOrthoCredit) orthoCredit.hidden = hideOrthoCredit;
     const hideSwissCredit = !nationalDrawn || renderer.earthTiles.nationalAt !== "swisstopo";
@@ -11868,9 +11869,9 @@ async function main() {
     if (luxCredit.hidden !== hideLuxCredit) luxCredit.hidden = hideLuxCredit;
     const hideUsaCredit = !nationalDrawn || renderer.earthTiles.nationalAt !== "usa";
     if (usaCredit.hidden !== hideUsaCredit) usaCredit.hidden = hideUsaCredit;
-    const hideMapterhornCredit = renderer.earthTiles.finest <= ZG1 || renderer.earthTiles.nationalAt !== "mapterhorn";
+    const hideMapterhornCredit = !showLic || renderer.earthTiles.finest <= ZG1 || renderer.earthTiles.nationalAt !== "mapterhorn";
     if (mapterhornCredit.hidden !== hideMapterhornCredit) mapterhornCredit.hidden = hideMapterhornCredit;
-    const hideAerosolCredit = renderer.aerosolSource !== "cams";
+    const hideAerosolCredit = !showLic || renderer.aerosolSource !== "cams";
     if (aerosolCredit.hidden !== hideAerosolCredit) aerosolCredit.hidden = hideAerosolCredit;
     applyTuning(settings);
     cpuProf.time("game tools window", () => toolsWin.tick());
