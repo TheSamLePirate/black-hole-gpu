@@ -4,6 +4,7 @@
 // (live, a take, the camera moves, the director's cameras), its length and rate, a draft to test it in seconds or
 // the final, its progress. Escape leaves it as it found the scene.
 
+import { focalMmToFov, fovToFocalMm } from "../camera/optics";
 import { isTyping } from "../controls";
 import { t, tf, tr, type Text } from "../i18n";
 import type { Shot } from "../photo/videoplan";
@@ -130,8 +131,8 @@ export class PhotoMode {
       return b;
     };
     // (the lens as a focal length on a 24 mm-high frame, logarithmic: 8 mm to 2 400 mm)
-    const fovToMm = (fov: number) => 12 / Math.tan((fov * Math.PI) / 360);
-    const mmToFov = (mm: number) => (360 / Math.PI) * Math.atan(12 / mm);
+    const fovToMm = fovToFocalMm;
+    const mmToFov = focalMmToFov;
     this.bar = h(
       "div",
       { class: "ph-bar k-frame", role: "toolbar", "aria-label": tr(T.title), "data-testid": "photo" },

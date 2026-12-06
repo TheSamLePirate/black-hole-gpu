@@ -10,6 +10,7 @@ import { mouth } from "../wormhole";
 
 import type { CameraController } from "../controls";
 import { TELE_MIN, clamp } from "./util";
+import { canDriverOverrideFov } from "../camera/optics";
 import { freeCameraKeys } from "../input/bindings";
 import { fleet } from "../fleet";
 import { isAircraft } from "../vessels";
@@ -309,16 +310,16 @@ function advanceMethod(this: CameraController, dt: number, time?: number): boole
   // (the F-35's pad: the head where the right stick points, back ahead as it is let go; R3 held: the zoom)
   if (J && !away) {
     if (!padlocked && (J.lookYaw !== s.shipLookYaw || J.lookPitch !== s.shipLookPitch)) this.setLook(J.lookYaw, J.lookPitch);
-    if (J.zoom > 0) {
+    if (J.zoom > 0 && canDriverOverrideFov(s.telescope)) {
       if (this.padZoomBase === null) this.padZoomBase = this.fovTarget ?? s.fov;
       this.fovTarget = null;
       s.fov = this.padZoomBase / (1 + (JETPAD.zoom - 1) * J.zoom);
     } else if (this.padZoomBase !== null) {
-      s.fov = this.padZoomBase;
+      if (canDriverOverrideFov(s.telescope)) s.fov = this.padZoomBase;
       this.padZoomBase = null;
     }
   } else if (this.padZoomBase !== null) {
-    s.fov = this.padZoomBase;
+    if (canDriverOverrideFov(s.telescope)) s.fov = this.padZoomBase;
     this.padZoomBase = null;
   }
   // (a spacecraft's pad: its right stick the look unless it aims the wheel)

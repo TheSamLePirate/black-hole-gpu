@@ -7,6 +7,7 @@ import { airportExperience } from "./traffic/experience";
 //   __bh.settings.spin = 0.5; __bh.touch()
 //   __bh.game.help()
 import { issCameraList } from "./camera/iss-view";
+import { snapshotUnifiedCamera } from "./camera/unified";
 import {
   airportByCode,
   airportCaption,
@@ -561,6 +562,8 @@ export function installBh(c: BhContext) {
       settings,
       renderer,
       camera,
+      /** unified camera state snapshot (active PoseDriver + Optics + Mount/Director — src/camera/unified.ts) */
+      cameraState: () => snapshotUnifiedCamera(camera, settings),
       touch,
       snapshot,
       render,

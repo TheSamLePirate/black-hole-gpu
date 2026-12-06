@@ -1,4 +1,5 @@
 import { AU_M } from "../units";
+import { fovToFocalMm } from "../camera/optics";
 import { FONT, MONO } from "./hudkit";
 // The telescope's optical overlay: reticle (open cross, Telrad 0.5°/2°/4° circles, minimal, or off),
 // target disc, projected celestial North/East compass, angular scale bar, and optional A/B split hairline.
@@ -26,7 +27,7 @@ export function fmtAngle(deg: number): string {
 }
 
 /** The 35 mm equivalent focal length [mm] of a vertical field of view [°] (a 24 mm high frame). */
-export const focalLength = (fovDeg: number) => 12 / Math.tan((fovDeg * Math.PI) / 360);
+export const focalLength = fovToFocalMm;
 
 /** A distance [m] in its unit: m, km, AU, ly. */
 export function fmtDistance(m: number): string {

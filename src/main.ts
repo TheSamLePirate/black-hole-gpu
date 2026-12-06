@@ -2435,7 +2435,7 @@ async function main() {
   }
   function toggleTelescope() {
     // (on foot: the tripod set where he stands, at his eyes, then the telescope on it)
-    if (camera.character.active && !settings.telescope) {
+    if (camera.character.active && !camera.viewController().s.telescope) {
       const why = tripodHere();
       if (why) return void panel.toast(why);
     }
@@ -3011,6 +3011,7 @@ async function main() {
     changed: (keys) => onSettingsChange(keys),
     toast: (t) => panel.toast(t),
     spectate: (on) => setSpectator(on),
+    toggleTelescope,
     // (the voyage as the settings would make it: straight to the target's framing, the worlds' bound left out)
     voyagePreview: (b) => {
       const vc = camera.viewController();
@@ -8744,6 +8745,12 @@ async function main() {
       lookAt: s.lookAt,
       telescope: s.telescope,
       target: s.target,
+      // CAM-4: preserve sidereal star tracking and pre-telescope saved FOV across memento round-trips.
+      star: vc.rig.star ? ([...vc.rig.star] as Vec3) : null,
+      starName: vc.rig.starName,
+      starKey: vc.rig.starKey,
+      starAng: vc.rig.starAng,
+      northUp: vc.rig.northUp,
     };
   }
   /** A view held, given back at the scene's clock as restored. */
@@ -8760,6 +8767,11 @@ async function main() {
     vc.rig.cut = true;
     vc.rigPlace(true, X, to(h.f), to(h.u), groundVelocity("earth", X, t));
     Object.assign(vc.s, { rotation: h.rotation, fov: h.fov, lookAt: h.lookAt, telescope: h.telescope, target: h.target });
+    vc.rig.star = h.star ? ([...h.star] as Vec3) : null;
+    vc.rig.starName = h.starName;
+    vc.rig.starKey = h.starKey;
+    vc.rig.starAng = h.starAng;
+    vc.rig.northUp = h.northUp;
     vc.rig.key = "";
     vc.rig.standH = h.standH;
   }

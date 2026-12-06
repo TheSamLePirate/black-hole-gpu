@@ -6,6 +6,8 @@
 // toolbar's camera button, the flight HUD's view button, or C / Y / V and Tab from the keyboard.
 
 import { FLY_SPEED_MAX, FLY_SPEED_MIN } from "../camera/speed";
+import { EXPOSURE_EV_MAX, EXPOSURE_EV_MIN, focalMmToFov, fovToFocalMm } from "../camera/optics";
+import { SHOTS, type Shot } from "../cine/brain";
 import { fmtDuration } from "./voyagehud";
 import type { CameraController } from "../controls";
 import { TELE_MIN } from "../controls";
@@ -15,9 +17,10 @@ import { MOUNTS, mountKeys, type Mount } from "../mounts";
 import type { Settings, Target } from "../settings";
 import { BODY_NAMES, isCraftLike } from "../targeting";
 import { SOLAR_BODIES } from "../system/solar";
-import { fmtAngle, focalLength } from "./telescope";
+import { fmtAngle } from "./telescope";
 import { el as h } from "./kit";
-import { t, tf } from "../i18n";
+import { t, tf, tr } from "../i18n";
+import { store } from "../util/storage";
 import { issCameraList } from "../camera/iss-view";
 import type { IssCameraId } from "../system/iss-cameras";
 import { fleet } from "../fleet";
@@ -199,8 +202,21 @@ const SOLID = new Set<Target>([
 const LENSES = [14, 24, 35, 50, 85, 200, 600];
 const SCOPES = [2000, 8000, 20000, 70000];
 /** The slider's ranges of focal length [mm]: a lens, the telescope. */
-const LENS_RANGE: [number, number] = [8, focalLength(1)];
-const SCOPE_RANGE: [number, number] = [300, focalLength(TELE_MIN)];
+const LENS_RANGE: [number, number] = [8, fovToFocalMm(1)];
+const SCOPE_RANGE: [number, number] = [300, fovToFocalMm(TELE_MIN)];
+
+export type CameraPanelTab = "view" | "optics" | "director" | "target";
+const CP_TAB_KEY = "kerr.campanel.tab";
+
+const DIRECTOR_SHOT_LABELS: Record<Shot | "auto", { fr: string; en: string }> = {
+  auto: { fr: "Auto (Réalisateur)", en: "Auto (Director)" },
+  chase: { fr: "Poursuite", en: "Chase" },
+  orbit: { fr: "Orbite", en: "Orbit" },
+  pass: { fr: "Passage (Fly-by)", en: "Fly-by" },
+  tracking: { fr: "Suivi sol", en: "Ground tracking" },
+  planet: { fr: "Limbe planète", en: "Planet limb" },
+  system: { fr: "Destination", en: "Destination" },
+};
 
 export interface CameraPanelDeps {
   settings: Settings;
@@ -227,6 +243,8 @@ export interface CameraPanelDeps {
   toast(t: string): void;
   /** the free camera out (F3) or back */
   spectate?(on: boolean): void;
+  /** unified telescope toggle (main.ts toggleTelescope: drops tripod on foot, clears sidereal star) */
+  toggleTelescope?(): void;
 }
 
 const svg = (body: string) => `<svg viewBox="0 0 24 24" aria-hidden="true">${body}</svg>`;
@@ -235,6 +253,7 @@ const fmtFocal = (f: number) => (f >= 1e4 ? `${(f / 1e3).toFixed(f >= 1e5 ? 0 : 
 export class CameraPanel {
   readonly el = h("div");
   private filter = "";
+  private activeTab: CameraPanelTab = "view";
   private statusMode = h("span", "cp-mode");
   private statusText = h("span", "cp-carried");
   private lensValue = h("span", "cp-value");
@@ -242,9 +261,20 @@ export class CameraPanel {
   private lastKey = "";
 
   constructor(private d: CameraPanelDeps) {
+    const saved = store.get(CP_TAB_KEY);
+    if (saved === "view" || saved === "optics" || saved === "director" || saved === "target") this.activeTab = saved;
     this.el.id = "cam-pop";
     this.el.hidden = true;
     document.body.append(this.el);
+  }
+
+  /** Switches the active tab of the Camera panel (programmatic or UI click). */
+  setTab(tab: CameraPanelTab) {
+    if (this.activeTab === tab) return;
+    this.activeTab = tab;
+    store.set(CP_TAB_KEY, tab);
+    this.lastKey = "";
+    this.refresh(true);
   }
   private unEscape?: () => void;
 
@@ -289,8 +319,15 @@ export class CameraPanel {
       c = this.d.camera;
     const v = this.viewOf().s;
     return [
+      this.activeTab,
       s.ship,
+      c.spectating ? 1 : 0,
       s.shipMount,
+      s.cineShot,
+      s.cineDynamicFov,
+      s.cameraLens,
+      s.autoExposure,
+      s.dof,
       this.d.view(),
       v.lookAt,
       v.telescope,
@@ -305,6 +342,7 @@ export class CameraPanel {
       s.voyageWho,
       s.voyageWall,
       s.subjectView,
+      v.issView,
       c.viewController().voyage ? 1 : 0,
       (() => {
         const A = airportState();
@@ -332,23 +370,46 @@ export class CameraPanel {
     head.append(x);
     const st = h("div", "cp-state");
     st.append(this.statusMode, this.statusText);
-    el.append(head, st);
 
-    if (shipView) this.shipViews();
-    else this.placements();
-    this.looks();
-    this.lens();
-    this.targets();
-    this.subjectViews();
-    this.airport();
-    this.voyage();
-    if (!shipView) {
-      this.motion();
-      this.cinematics();
+    // 4 coherent tabs (CAM-2): View, Optics, Director, Target & Voyage
+    const tabs = h("nav", "cp-tabs");
+    tabs.setAttribute("role", "tablist");
+    for (const [id, label] of [
+      ["view", tr({ fr: "Vue", en: "View" })],
+      ["optics", tr({ fr: "Optique", en: "Optics" })],
+      ["director", tr({ fr: "Réalisateur", en: "Director" })],
+      ["target", tr({ fr: "Cible & Voyage", en: "Target & Voyage" })],
+    ] as const) {
+      const b = h("button", "cp-tab", label) as HTMLButtonElement;
+      b.type = "button";
+      b.setAttribute("role", "tab");
+      b.setAttribute("aria-selected", String(this.activeTab === id));
+      b.classList.toggle("active", this.activeTab === id);
+      b.dataset.testid = `cp-tab-${id}`;
+      b.onclick = () => this.setTab(id);
+      tabs.append(b);
+    }
+    el.append(head, st, tabs);
+
+    if (this.activeTab === "view") {
+      if (shipView) this.shipViews();
+      else this.placements();
+      this.looks();
+      this.subjectViews();
+      if (!shipView) this.motion();
+    } else if (this.activeTab === "optics") {
+      this.lens();
+      this.opticsControls();
+    } else if (this.activeTab === "director") {
+      this.directorControls();
+      this.airport();
+      if (!shipView) this.cinematics();
+    } else {
+      this.targets();
+      this.voyage();
     }
     this.status();
     el.scrollTop = scroll;
-    void c;
   }
 
   // ---------------------------------------------------------------------------------- pieces
@@ -464,7 +525,7 @@ export class CameraPanel {
         t("Telescope"),
         t("A long lens down to a 0.02° field, held on the target, with a reticle and the angular scale — the wheel zooms"),
         s.telescope,
-        () => c.setTelescope(!s.telescope),
+        () => (this.d.toggleTelescope ? this.d.toggleTelescope() : c.setTelescope(!s.telescope)),
         "Y",
       ),
     );
@@ -514,17 +575,17 @@ export class CameraPanel {
     r.setAttribute("aria-label", s.telescope ? t("Telescope field") : t("Lens focal length"));
     const toU = (f: number) => Math.round((1000 * Math.log(f / lo)) / Math.log(hi / lo));
     const toF = (u: number) => lo * (hi / lo) ** (u / 1000);
-    r.value = String(Math.min(1000, Math.max(0, toU(focalLength(s.fov)))));
+    r.value = String(Math.min(1000, Math.max(0, toU(fovToFocalMm(s.fov)))));
     r.oninput = () => {
       const f = toF(Number(r.value));
-      c.setFov((360 / Math.PI) * Math.atan(12 / f));
+      c.setFov(focalMmToFov(f));
     };
     const row = h("div", "cp-speed");
     row.append(r, this.lensValue);
     const presets = h("div", "cp-chips cp-lenses");
     for (const f of s.telescope ? SCOPES : LENSES) {
       const b = h("button", "cp-chip cp-lens", fmtFocal(f));
-      b.onclick = () => c.setFov((360 / Math.PI) * Math.atan(12 / f));
+      b.onclick = () => c.setFov(focalMmToFov(f));
       presets.append(b);
     }
     if (s.telescope) {
@@ -550,6 +611,135 @@ export class CameraPanel {
       presets.prepend(b, spot);
     }
     sec.append(row, presets);
+  }
+
+  /** Unified optics mode, GoPro lens, exposure EV, auto-exposure and depth of field (CAM-2). */
+  private opticsControls() {
+    const s = this.d.settings;
+    const { s: vs, c } = this.viewOf();
+    const sec = this.section(tr({ fr: "Optique & Exposition", en: "Optics & Exposure" }));
+    const chips = h("div", "cp-chips");
+    chips.append(
+      this.chip(
+        ICON.tele,
+        t("Telescope"),
+        t("A long lens down to a 0.02° field, held on the target, with a reticle and the angular scale — the wheel zooms"),
+        vs.telescope,
+        () => (this.d.toggleTelescope ? this.d.toggleTelescope() : c.setTelescope(!vs.telescope)),
+        "Y",
+      ),
+      this.chip(
+        ICON.frame,
+        tr({ fr: "Lentille GoPro", en: "GoPro lens" }),
+        tr({ fr: "Objectif grand-angle 2.39:1 façon caméra d'action", en: "Action-camera 2.39:1 wide-angle lens" }),
+        s.cameraLens === "gopro",
+        () => {
+          s.cameraLens = s.cameraLens === "gopro" ? "standard" : "gopro";
+          this.d.changed(["cameraLens"]);
+        },
+      ),
+      this.chip(
+        ICON.look,
+        tr({ fr: "Auto-expo", en: "Auto-exposure" }),
+        tr({
+          fr: "Ajuste automatiquement l'exposition sur la luminosité de la scène",
+          en: "Automatically adapts exposure to scene luminance",
+        }),
+        s.autoExposure,
+        () => {
+          s.autoExposure = !s.autoExposure;
+          this.d.changed(["autoExposure"]);
+        },
+      ),
+      this.chip(
+        ICON.level,
+        tr({ fr: "Profondeur de champ", en: "Depth of field" }),
+        tr({ fr: "Flou optique hors plan focal", en: "Optical bokeh outside the focal plane" }),
+        s.dof,
+        () => {
+          s.dof = !s.dof;
+          this.d.changed(["dof"]);
+        },
+      ),
+    );
+    const evRow = h("div", "cp-speed");
+    const ev = h("input") as HTMLInputElement;
+    ev.type = "range";
+    ev.min = String(EXPOSURE_EV_MIN);
+    ev.max = String(EXPOSURE_EV_MAX);
+    ev.step = "0.1";
+    ev.value = String(s.exposure);
+    ev.setAttribute("aria-label", tr({ fr: "Exposition [EV]", en: "Exposure [EV]" }));
+    const evVal = h("span", "cp-value", `${s.exposure >= 0 ? "+" : ""}${s.exposure.toFixed(1)} EV`);
+    ev.oninput = () => {
+      s.exposure = Number(ev.value);
+      evVal.textContent = `${s.exposure >= 0 ? "+" : ""}${s.exposure.toFixed(1)} EV`;
+      this.d.changed(["exposure"]);
+    };
+    evRow.append(h("span", "cp-sub", tr({ fr: "Exposition", en: "Exposure" })), ev, evVal);
+    sec.append(chips, evRow);
+  }
+
+  /** Flight Director controls directly inside CameraPanel (CAM-2: cineShot, cineShake, cineDynamicFov). */
+  private directorControls() {
+    const s = this.d.settings;
+    const sec = this.section(tr({ fr: "Réalisateur (Vol)", en: "Flight Director" }));
+    if (s.ship) {
+      const act = h("div", "cp-chips");
+      act.append(
+        this.chip(
+          MOUNT_ICON.director,
+          s.shipMount === "director"
+            ? tr({ fr: "Vue Réalisateur active", en: "Director view active" })
+            : tr({ fr: "Activer la vue Réalisateur", en: "Switch to Director view" }),
+          tr({
+            fr: "Confie la caméra au réalisateur virtuel (6 plans automatiques ou choisis)",
+            en: "Hand the camera to the virtual director (6 auto or manual shots)",
+          }),
+          s.shipMount === "director",
+          () => this.d.setMount("director"),
+        ),
+        this.chip(
+          ICON.ahead,
+          tr({ fr: "FOV dynamique", en: "Dynamic FOV" }),
+          tr({ fr: "Élargit le champ avec la vitesse et la postcombustion", en: "Widens the lens with airspeed and afterburner" }),
+          s.cineDynamicFov,
+          () => {
+            s.cineDynamicFov = !s.cineDynamicFov;
+            this.d.changed(["cineDynamicFov"]);
+          },
+        ),
+      );
+      sec.append(act);
+    }
+    const seg = h("div", "cp-seg cp-seg-wrap");
+    for (const shot of ["auto", ...SHOTS] as const) {
+      const b = h("button", "", tr(DIRECTOR_SHOT_LABELS[shot]));
+      b.classList.toggle("on", s.cineShot === shot);
+      b.dataset.testid = `cp-cine-${shot}`;
+      b.onclick = () => {
+        s.cineShot = shot;
+        this.d.changed(["cineShot"]);
+        this.refresh(true);
+      };
+      seg.append(b);
+    }
+    const shakeRow = h("div", "cp-speed");
+    const sr = h("input") as HTMLInputElement;
+    sr.type = "range";
+    sr.min = "0";
+    sr.max = "1";
+    sr.step = "0.05";
+    sr.value = String(s.cineShake);
+    sr.setAttribute("aria-label", tr({ fr: "Tremblement réalisateur", en: "Director shake" }));
+    const sv = h("span", "cp-value", `${Math.round(s.cineShake * 100)}%`);
+    sr.oninput = () => {
+      s.cineShake = Number(sr.value);
+      sv.textContent = `${Math.round(s.cineShake * 100)}%`;
+      this.d.changed(["cineShake"]);
+    };
+    shakeRow.append(h("span", "cp-sub", tr({ fr: "Tremblement", en: "Shake" })), sr, sv);
+    sec.append(seg, shakeRow);
   }
 
   private targets() {
@@ -1043,7 +1233,7 @@ export class CameraPanel {
     const { settings: s, camera: c } = this.d;
     const vs = this.viewOf().s;
     const shipView = s.ship && !c.spectating;
-    const f = focalLength(vs.fov);
+    const f = fovToFocalMm(vs.fov);
     this.lensValue.textContent = `${fmtFocal(f)} · ${fmtAngle(vs.fov)}`;
     if (document.activeElement !== this.lensRange) {
       const [lo, hi] = vs.telescope ? SCOPE_RANGE : LENS_RANGE;

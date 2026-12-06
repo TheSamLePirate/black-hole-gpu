@@ -77,6 +77,13 @@ export const PROOF_SPECS: ProofSpec[] = [
     args: ["--check"],
     required: true,
   },
+  {
+    id: "camera-graph",
+    label: "Unified Camera Graph (8 drivers, 19 mounts, CAM-1..8)",
+    script: "scripts/camera-graph.ts",
+    args: ["--check"],
+    required: true,
+  },
 ];
 
 export interface ProofResult {

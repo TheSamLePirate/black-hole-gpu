@@ -11,6 +11,7 @@ import { CURRENT_UI_GRAPH } from "../../src/ui/graph/current";
 import { toMermaid } from "../../src/ui/graph/verify";
 import { verifySettingsGraph } from "../../src/settings/graph/verify";
 import { verifyActionsGraph } from "../../src/actions/graph/verify";
+import { cameraGraphToMermaid } from "../../src/camera/graph/verify";
 
 export interface PillarGuide {
   id: string;
@@ -282,6 +283,33 @@ export const PILLAR_GUIDES: PillarGuide[] = [
       { id: "NET-4", desc: "Autorité Crew & garde manettes (lever-guard.ts)" },
       { id: "NET-5", desc: "Atteignabilité TARS room & coop" },
       { id: "NET-6", desc: "Model-checker BFS exhaustif : 0 contre-exemple" },
+    ],
+  },
+  {
+    id: "camera-graph",
+    title: "9. Caméra Unifiée, Optique, Télescope & Réalisateur",
+    shortTitle: "Caméra Unifiée",
+    metrics: "8 drivers · 19 mounts · 38 états BFS · 8 invariants",
+    mermaid: cameraGraphToMermaid(),
+    whatItProves:
+      "Tous les moteurs caméra (FreeRig, 19 Mounts, Réalisateur 6 plans, Aéroport 20 modes, SubjectCam/ISS, Voyages, Promo Director) s'excluent mutuellement, le Télescope verrouille son FOV (0.02°), la formule focale↔FOV est unique et CameraMemento conserve le suivi sidéral.",
+    howItWorks:
+      "8 PoseDrivers + 3 modes optiques + Memento explorés en BFS (38 états, 360 transitions) + grounding réel dans camrig.ts, lens.ts, main.ts et camerapanel.ts.",
+    properties: [
+      "Exclusion mutuelle : exactement 1 PoseDriver actif à chaque image",
+      "Verrou optique télescope : ni lensApply() ni R3 zoom n'écrasent le champ télescope (0.02°–20°)",
+      "Conservation CameraMemento : rig.star, northUp et teleSaved préservés sur Photo / Multi-expo / Studio / ISS",
+      "CameraPanel cohérent : 4 onglets (Vue, Optique, Réalisateur, Cible & Voyage) + toggleTelescope()",
+    ],
+    invariants: [
+      { id: "CAM-1", desc: "Exclusivité mutuelle des 8 PoseDrivers et réversibilité nominale" },
+      { id: "CAM-2", desc: "Verrou optique télescope ancré dans camrig.ts et lens.ts" },
+      { id: "CAM-3", desc: "Bijection unique fovToFocalMm ↔ focalMmToFov et bornes [0.02°,20°]/[1°,150°]" },
+      { id: "CAM-4", desc: "Conservation sidérale (rig.star, northUp) dans viewHold/viewBack" },
+      { id: "CAM-5", desc: "Grounding 100 % des 19 mounts, 6 plans Réalisateur et 20 modes Aéroport" },
+      { id: "CAM-6", desc: "Model-checker BFS exhaustif : 0 impasse, retour garanti" },
+      { id: "CAM-7", desc: "Cohérence CameraPanel (toggleTelescope, cineShot, 4 onglets)" },
+      { id: "CAM-8", desc: "Parité automatisation __bh & TARS camera" },
     ],
   },
 ];

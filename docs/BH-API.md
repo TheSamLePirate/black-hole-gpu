@@ -323,6 +323,12 @@ The loop clamps its `dt` to 0.1 s: under 10 fps the flight runs slower than the 
 Scene names that exist: `__bh.scenes()` (96 keys on 6 Nov 2026 of `__bh.presets`, e.g. `"Interstellar (no shifts)"`, `"Earth: docking to the ISS"`, `"Miller: the water world"`, `"game:artemis"`, `"game:interstellar"`). The `game:` ones are flight scenes.
 
 ### `__bh.viewPose()` → `ViewPose` | null
+
+Returns the frozen `ViewPose` (`src/game/view-pose.ts`) of the current frame, or null before the first frame.
+
+### `__bh.cameraState()` → `UnifiedCameraSnapshot`
+
+Returns the unified camera snapshot (`src/camera/unified.ts`): active `PoseDriver` (`free-rig` | `ship-mount` | `director` | `airport-director` | `subject-cam` | `iss-feed` | `voyage-cinematic` | `promo-script`), `spectating`, `piloting`, `shipMount`, `directorShot`, `rotation`, `lookAt`, `target`, and unified `optics` (`mode`, `fovDeg`, `focalMm`, `telescope`, `telescopeSpot`, `cameraLens`, `exposureEv`, `autoExposure`, `dof`).
 ### `__bh.simState()` → `SimState` | null
 
 The frame's two descriptions (`src/game/view-pose.ts`, 13 Nov 2026 — audit AR-07, wave 4.3), made once each loop and frozen:

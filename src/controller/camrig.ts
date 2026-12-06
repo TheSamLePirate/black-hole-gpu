@@ -33,6 +33,7 @@ import { C_MPS, M_METRES } from "../units";
 import { VESSELS } from "../vessels";
 import type { CameraController } from "../controls";
 import { clamp } from "./util";
+import { canDriverOverrideFov } from "../camera/optics";
 
 declare module "../controls" {
   interface CameraController {
@@ -231,6 +232,8 @@ function lensBaseNow(this: CameraController): number {
  */
 function lensApply(this: CameraController, want: number | null) {
   const s = this.s;
+  // CAM-2: strict optical lock — never overwrite telescope FOV with driver/director/speed-FOV overrides.
+  if (!canDriverOverrideFov(s.telescope)) return;
   if (want !== null && Number.isFinite(want)) {
     if (this.lensBase === null) this.lensBase = this.fovTarget ?? s.fov;
     this.fovTarget = null;
