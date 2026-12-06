@@ -25,7 +25,7 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 - Suite : prochaine étape proposée, distincte du travail réalisé.
 ```
 
-## État courant (tenu à jour à chaque lot — dernière mise à jour : 6 déc. 17:18 UTC)
+## État courant (tenu à jour à chaque lot — dernière mise à jour : 6 déc. 17:30 UTC)
 
 Un écran pour savoir où on en est (décision de Sam, 13 novembre 2026). Chaque session met à jour **ses lignes** à chaque lot ; le détail et
 les preuves restent dans les entrées datées du journal, dessous. Ce qui est fermé quitte le tableau « En cours » pour la ligne « Fermé récemment ».
@@ -37,7 +37,7 @@ les preuves restent dans les entrées datées du journal, dessous. Ce qui est fe
 
 **Dette de vérification temporaire (6 déc.)** : ~~à la demande de Sam, un bloc de `tests/pause-menu.test.ts` est ignoré pour débloquer la CI~~ — **résolu (`b062f6c18`)**, test réactivé avec les 5 modes (`mode-airport` inclus), 4/4 PASS.
 
-**Test Crew (6 déc.)** : autre échec CI apparu après cette suspension (seuil mural de 15 ms, runner à 171,49 ms). À la demande de Sam, assertion d'envoi synchrone et de contenu de commande à la place du seuil ; aucun nouveau `skip`, aucun changement du produit. Test ciblé réussi, défaut d'envoi différé détecté par témoin injecté ; `bun run check` et suite complète locale réussis (3 529 réussites, 2 497 ignorés, 0 échec). CI de ce correctif à constater.
+**Test Crew (6 déc.)** : seuil mural de 15 ms remplacé, à la demande de Sam, par l'envoi synchrone et le contenu de commande ; aucun nouveau `skip`, aucun changement du produit. Suite locale et témoin d'envoi différé vérifiés. CI de `3a182e514` : **3 510 réussites, 2 476 ignorés, 0 échec**, build et smoke test réussis. Blocage suivant, documentaire : site à 988 Mo ; copies web recompressées, build local à **873,41 Mo** pour un plafond de 900 Mo. Assemblage distant à constater après le push.
 
 **Les chiffres de référence (scène J0, Toulon-Hyères, vol)** — [fiche J0 de sortie de J2](docs/progress/j0/FICHE-kerr-mini-2026-11-13-sortie.md) :
 
@@ -99,6 +99,15 @@ l'état d'une mission ou d'un combat **non sauvé, dit** ; le réseau **« entre
 **Parcours joueur (5 déc.)** — [Contre-analyse et inventaire](docs/analyse-parcours-joueur/CONTRE-ANALYSE.md). Priorité proposée au secours Ranger–Endurance, à la visibilité des aurores et au retour au poste en A320. Lecture statique.
 
 ## Journal
+
+### 2026-12-06 16:55 UTC — Vitrine : respecter le budget Pages en gardant HDR10 et secours SDR
+
+- Contribution à la destination : présentation et distribution de l'expérience complète (§19), sans modification du jeu ou de son pipeline.
+- Constat distant : CI de `3a182e514`, tests **3 510 réussites / 2 476 ignorés / 0 échec**, build et smoke test réussis ; assemblage Pages en échec à **988 Mo > 900 Mo**. Le correctif Crew est donc vérifié sur le runner ; ce nouveau blocage vient du poids des médias.
+- Réalisé : 14 copies de `docs/video/kerr-*.mp4` réencodées depuis les masters (HDR10 Main 10/PQ x265 CRF24 medium, secours SDR H.264 CRF24 slow), sans audio et `faststart`. Six films complets, HERO exact de 7 s et affiche associée ; sources intactes. Manifest, sélection et preuves documentaires tenus ; les anciennes preuves d'identité binaire HDR restent historiques, les copies actuelles sont avec perte.
+- Preuves : contrôles des 14 fichiers, durées et dimensions conservées ; sept métadonnées HDR10 identiques aux sources ; décodage intégral sans erreur. Build complet isolé depuis `3a182e514` : **988 170 705 → 873 412 883 octets** de fichiers, soit **26,59 Mo sous le plafond** ; source détaillée dans [les preuves marketing](docs/progress/marketing-2026-12-06/README.md) et le [manifest](docs/marketing/video-manifest.json). Comparaison d'échantillons SDR, planche Lune conservée.
+- Limites : mesure locale hors métadonnées de répertoires ; assemblage distant et déploiement à constater après le push. Pas de nouvelle preuve de luminance HDR physique, de Safari/iPhone, de cadence GPU ou d'e2e du jeu ; aucun gain de rendu revendiqué. Aucun seuil CI, test ou fichier produit changé par ce lot.
+- Suite : constater l'assemblage Pages ; la dette Pause reste suivie dans sa note, indépendamment de ce lot documentaire.
 
 ### 2026-12-06 16:45 UTC — Vérification formelle et refonte des Systèmes (S0–S5 : Avions F-35/A320, Vaisseaux, Caméras & Transverses) + réactivation CI `pause-menu`
 

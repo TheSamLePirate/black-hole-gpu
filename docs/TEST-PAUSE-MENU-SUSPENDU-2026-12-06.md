@@ -98,4 +98,10 @@ Témoin avec défaut injecté uniquement dans un processus de test (préchargeme
 assertion détecte une commande différée, plutôt que simplement élargir une tolérance de temps.
 Après stabilisation Crew : `bun run check` réussi (96/96 shaders compilés) puis suite complète avec les paramètres CI :
 **3 529 réussites, 2 497 ignorés, 0 échec**, 6 026 tests / 1 353 fichiers en 326,88 s sur ce Mac.
-Aucun test ignoré supplémentaire pour Crew. Nouvelle CI à constater pour ce second changement ; ne pas confondre résultat local et distant.
+Aucun test ignoré supplémentaire pour Crew.
+
+La [CI de `3a182e514`](https://github.com/TheSamLePirate/black-hole-gpu/actions/runs/47671994178)
+confirme ensuite **3 510 réussites, 2 476 ignorés, 0 échec** sur Linux (5 986 tests / 1 313 fichiers).
+Le job principal, le build et le smoke test réussissent. Le workflow complet échoue plus loin, à l'assemblage du site :
+**988 Mo au-dessus du plafond de 900 Mo**. Ce défaut de poids des médias est distinct des deux incidents de test ;
+les copies web sont recompressées dans un lot documentaire, sans changer le plafond ni les tests.
