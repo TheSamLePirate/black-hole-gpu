@@ -8,6 +8,7 @@ import { airportExperience } from "./traffic/experience";
 //   __bh.game.help()
 import { issCameraList } from "./camera/iss-view";
 import { snapshotUnifiedCamera } from "./camera/unified";
+import { auditLiveScreenRects } from "./ui/core/domains";
 import {
   airportByCode,
   airportCaption,
@@ -564,6 +565,8 @@ export function installBh(c: BhContext) {
       camera,
       /** unified camera state snapshot (active PoseDriver + Optics + Mount/Director — src/camera/unified.ts) */
       cameraState: () => snapshotUnifiedCamera(camera, settings),
+      /** live browser DOM geometry & pixel-overlap auditor (src/ui/core/domains.ts) */
+      auditLayout: () => auditLiveScreenRects(),
       touch,
       snapshot,
       render,

@@ -8,7 +8,7 @@ import type { GameTools } from "../game/tools";
 import type { Settings } from "../settings";
 import { EPOCH_DATE, M_SECONDS } from "../system/solar";
 import { fmtClock, hasCalendar } from "../clock";
-import { t } from "../i18n";
+import { t, tr } from "../i18n";
 import { dateNow } from "../util/now";
 import { button, el as h, modal } from "./kit";
 
@@ -18,6 +18,12 @@ export interface TimeHost {
   /** the scene's clock when it was applied [M] */
   sceneStart(): number;
   toast(text: string): void;
+  /** TIME_SKY unified domain hooks: warp, play/pause, eclipses, sky events, sky chart */
+  setWarp?(rate: number): void;
+  playPause?(on?: boolean): void;
+  openEclipses?(): void;
+  openSkyEvents?(): void;
+  openSkyChart?(): void;
 }
 
 const DAY = 86400;
@@ -115,6 +121,72 @@ export class TimePanel {
       steps.append(button({ label: t(label), onClick: () => jump(H.tools.now() + sec / M_SECONDS) }));
     root.append(clock, h("div", "k-label pp-h", t("Back to")), resets);
     if (cal) root.append(h("div", "k-label pp-h", t("A date")), pick, h("div", "k-label pp-h", t("Steps")), steps);
+    // TIME_SKY unified domain grouping: Warp / time acceleration
+    if (H.setWarp || H.playPause) {
+      const warps = h("div", "pp-quick");
+      if (H.playPause) {
+        warps.append(
+          button({
+            label: tr({ fr: "Lecture / Pause", en: "Play / Pause" }),
+            testid: "time-play-pause",
+            onClick: () => H.playPause!(),
+          }),
+        );
+      }
+      if (H.setWarp) {
+        for (const rate of [1, 10, 100, 1000, 10000] as const) {
+          warps.append(
+            button({
+              label: `×${rate.toLocaleString("en-US")}`,
+              testid: `time-warp-${rate}`,
+              onClick: () => H.setWarp!(rate),
+            }),
+          );
+        }
+      }
+      root.append(h("div", "k-label pp-h", tr({ fr: "Accélération (Warp)", en: "Time warp" })), warps);
+    }
+    // TIME_SKY unified domain grouping: Eclipses, Sky events, Sky chart
+    if (H.openEclipses || H.openSkyEvents || H.openSkyChart) {
+      const skyRow = h("div", "pp-seg");
+      if (H.openEclipses) {
+        skyRow.append(
+          button({
+            label: tr({ fr: "Éclipses…", en: "Eclipses…" }),
+            testid: "time-open-eclipses",
+            onClick: () => {
+              this.close?.();
+              H.openEclipses!();
+            },
+          }),
+        );
+      }
+      if (H.openSkyEvents) {
+        skyRow.append(
+          button({
+            label: tr({ fr: "Événements du ciel…", en: "Sky events…" }),
+            testid: "time-open-skyevents",
+            onClick: () => {
+              this.close?.();
+              H.openSkyEvents!();
+            },
+          }),
+        );
+      }
+      if (H.openSkyChart) {
+        skyRow.append(
+          button({
+            label: tr({ fr: "Carte du ciel…", en: "Sky chart…" }),
+            testid: "time-open-sky",
+            onClick: () => {
+              this.close?.();
+              H.openSkyChart!();
+            },
+          }),
+        );
+      }
+      root.append(h("div", "k-label pp-h", tr({ fr: "Éclipses & Ciel", en: "Eclipses & Sky" })), skyRow);
+    }
     root.append(note, err);
     show();
     this.timer = window.setInterval(show, 250);

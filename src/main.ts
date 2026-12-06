@@ -8205,7 +8205,22 @@ async function main() {
     }
   }
   // the date and time (ui/timepanel.ts): the transport bar's clock, the pause menu
-  const timePanel = new TimePanel({ tools, settings, sceneStart: () => sceneStart, toast: (x) => panel.toast(x) });
+  const timePanel = new TimePanel({
+    tools,
+    settings,
+    sceneStart: () => sceneStart,
+    toast: (x) => panel.toast(x),
+    setWarp: (rate) => {
+      settings.timeSpeed = rate;
+      if (!settings.animate) playPause(true);
+      onSettingsChange(["timeSpeed"]);
+      panel.toast(`×${rate.toLocaleString("en-US")}`);
+    },
+    playPause: (on) => playPause(on),
+    openEclipses: () => eclipses.open(),
+    openSkyEvents: () => void skyEventsToggle(),
+    openSkyChart: () => skyPanel.toggle(true),
+  });
   // the weather (ui/weatherpanel.ts, PLAN-METEO W2): the HUD's Weather button, the pause menu
   const weatherPanel = new WeatherPanel({
     settings,
