@@ -4,32 +4,9 @@ import { groundUiGraph } from "../src/ui/graph/grounding.ts";
 import type { UiGraph } from "../src/ui/graph/schema.ts";
 import { diffAgainstBaseline, toMermaid, verifyUiGraph } from "../src/ui/graph/verify.ts";
 
-// Ratchet: known current-state violations captured on 2026-12-06.
-// - Adding a NEW violation fails tests immediately.
-// - Fixing a violation requires removing its ID here, driving the count down to 0.
-const BASELINE_VIOLATION_IDS = [
-  // INV-2: Reachability & return — RESOLVED TO 0 BY LOT L3!
-  // INV-3: Mode taxonomy — RESOLVED TO 0 BY LOT L3!
-  // INV-4: Z-index monotonicity — RESOLVED TO 0 BY LOTS L1 + L2!
-  // INV-5: Windowing uniformity — RESOLVED TO 0 BY LOT L1 (unified WindowManager + store)!
-  // INV-6: Escape stack safety — RESOLVED TO 0 BY LOTS L0 + L3!
-  // INV-7: Keyboard isolation (L0 resolved telescope-13, flighthud-del-node, missioneditor-esc, controls-rebind-esc, photo-hide)
-  "inv7:shortcut-collision:key-shift-y-collision",
-  // INV-8: Topbar mode consistency
-  "inv8:topbar-overexposed:tb-gis-flight",
-  "inv8:topbar-overexposed:tb-atlas",
-  "inv8:topbar-overexposed:tb-skyevents",
-  "inv8:topbar-overexposed:tb-place",
-  "inv8:topbar-overexposed:tb-scenes",
-  "inv8:topbar-overexposed:tb-weather",
-  "inv8:topbar-overexposed:tb-eclipses",
-  "inv8:topbar-overexposed:tb-sky",
-  "inv8:topbar-overexposed:tb-info",
-  "inv8:topbar-overexposed:tb-tools",
-  "inv8:topbar-overexposed:tb-obc",
-  // INV-9: Screen zone collisions — RESOLVED TO 0 BY LOT L2!
-  // INV-10: Automation coverage — RESOLVED TO 0 BY LOT L0 (__bh.ui + TARS)!
-] as const;
+// Ratchet: ALL 79 baseline violations captured on 2026-12-06 have been driven down to ZERO across Lots L0–L4!
+// Any regression on any of INV-1..INV-11 now fails tests immediately.
+const BASELINE_VIOLATION_IDS = [] as const;
 
 describe("UI Reference Graph — current baseline", () => {
   test("100% grounded in real source files, DOM anchors, __bh & TARS", async () => {

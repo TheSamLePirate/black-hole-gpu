@@ -197,9 +197,9 @@ export const KEYMAP: KeySection[] = [
         bind: [scene("y", "telescope", off)],
       },
       {
-        keys: "⇧Y",
+        keys: "⇧F7",
         text: "The observatory: what to see from the Earth's ground — when it is up, at its best — and the telescope taken to it",
-        bind: [scene("y", "observe", on)],
+        bind: [scene("F7", "observe", on)],
       },
       {
         keys: "Tab · ⇧Tab",

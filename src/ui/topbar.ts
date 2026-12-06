@@ -149,8 +149,10 @@ export class TopBar {
   readonly shipModes = h("div", "tb-group tb-ship tb-ship-modes");
   readonly shipClocks = h("div", "tb-group tb-ship tb-ship-clocks");
   readonly shipActs = h("div", "tb-group tb-ship tb-ship-acts");
-  /** the free camera's group (the camera's button: its mode, its target) */
+  /** the free camera's group (GIS button in free mode) */
   readonly freeSlot = h("div", "tb-group tb-free");
+  /** permanent invariant slot (Heure + Caméra, always anchored in the exact same position in every mode — Lot L4) */
+  readonly invariantSlot = h("div", "tb-group tb-invariant");
   /** the time: the transport bar */
   readonly time = h("div", "tb-group tb-time");
   readonly orb = new TarsOrb(24);
@@ -242,10 +244,11 @@ export class TopBar {
     this.el.append(
       this.tarsBtn,
       tabs,
+      this.time,
+      this.invariantSlot,
       this.shipModes,
       this.freeSlot,
       this.context,
-      this.time,
       this.shipClocks,
       this.spacer,
       this.shipActs,

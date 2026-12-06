@@ -6075,7 +6075,7 @@ async function main() {
       ...(framedView()
         ? [
             { label: { fr: "Le ciel d'ici", en: "The sky from here" }, key: "⇧F8", run: () => void skyEventsToggle() },
-            { label: { fr: "Observatoire", en: "Observatory" }, key: "⇧Y", run: () => openObserve() },
+            { label: { fr: "Observatoire", en: "Observatory" }, key: "⇧F7", run: () => openObserve() },
             { label: { fr: "Surimpression", en: "Multiple exposure" }, run: () => openMultiExposure() },
           ]
         : []),
@@ -8311,7 +8311,8 @@ async function main() {
     // (the page's buttons moved in: their tooltips in the interface's language)
     btn("btn-camera").dataset.tip = t("Camera — placement, look at the target, lens & telescope, target, cinematics");
     $("hud-toggle").dataset.tip = t("Details and physical readouts");
-    topBar.freeSlot.append(btn("btn-camera"));
+    // Sam's invariant rule (Lot L4): Camera always anchored beside Time in every mode.
+    topBar.invariantSlot.append(btn("btn-camera"));
     // (the GIS viewer's explorer — ui/gis-panel.ts —: in the free camera's group; with a craft, why not said)
     {
       const b = document.createElement("button");
@@ -8336,6 +8337,7 @@ async function main() {
         setGisFlight(!settings.gisFlight);
         panel.toast(settings.gisFlight ? t("GIS data shown in flight") : t("GIS data hidden in flight"));
       },
+      modes: ["ship"],
       prio: 2,
       testid: "topbar-gis-flight",
     });
@@ -8346,6 +8348,7 @@ async function main() {
       icon: TB_ICONS.atlas,
       key: "F8",
       run: () => atlas.open(),
+      modes: ["ship", "foot", "free"],
       prio: 1,
       testid: "topbar-atlas",
     });
@@ -8365,6 +8368,7 @@ async function main() {
       icon: TB_ICONS.skyEvents,
       key: "⇧F8",
       run: () => void skyEventsToggle(),
+      modes: ["foot", "free"],
       prio: 3,
       testid: "topbar-skyevents",
     });
@@ -8372,7 +8376,7 @@ async function main() {
       id: "btn-observe",
       label: t("The observatory: what to see from here and when — the telescope taken to it"),
       icon: TB_ICONS.observe,
-      key: "⇧Y",
+      key: "⇧F7",
       run: () => openObserve(),
       modes: ["foot", "free", "photo"],
       prio: 3,
@@ -8392,6 +8396,7 @@ async function main() {
       label: t("Place: in orbit, on a ground, on foot, beside a body"),
       icon: TB_ICONS.place,
       run: () => placePanel.open(),
+      modes: ["ship", "foot", "free"],
       prio: 2,
       testid: "hud-place",
     });
@@ -8400,6 +8405,7 @@ async function main() {
       label: t("Scenes"),
       tip: t("Scenes — every black hole, the wormhole, Gargantua and the game's missions"),
       button: btn("btn-scenes"),
+      modes: ["ship", "foot", "free"],
       prio: 4,
     });
     topBar.add({
@@ -8407,6 +8413,7 @@ async function main() {
       label: t("The weather"),
       icon: TB_ICONS.weather,
       run: () => weatherPanel.open(),
+      modes: ["ship", "foot", "free"],
       prio: 6,
       testid: "hud-weather",
     });
@@ -8415,6 +8422,7 @@ async function main() {
       label: t("Eclipses"),
       icon: TB_ICONS.eclipse,
       run: () => eclipses.open(),
+      modes: ["ship", "foot", "free"],
       prio: 6,
       testid: "hud-eclipses",
     });
@@ -8424,6 +8432,7 @@ async function main() {
       tip: t("Sky chart — constellations, star names, equatorial & horizontal grids (U: grids)"),
       button: btn("btn-sky"),
       key: "N",
+      modes: ["ship", "foot", "free"],
       prio: 5,
     });
     topBar.add({
@@ -8465,6 +8474,7 @@ async function main() {
       icon: TB_ICONS.info,
       key: "I",
       run: () => actions["hud-toggle"]!(),
+      modes: ["ship", "foot", "free"],
       prio: 8,
     });
     topBar.add({ id: "btn-help", label: t("Keyboard & mouse"), button: btn("btn-help"), key: "?", prio: 7 });
@@ -8477,13 +8487,22 @@ async function main() {
       testid: "topbar-settings",
     });
     if (DEV_TOOLS)
-      topBar.add({ id: "btn-tools", label: t("Game tools"), icon: TB_ICONS.tools, key: "F10", run: () => toolsWin.toggle(), prio: 9 });
+      topBar.add({
+        id: "btn-tools",
+        label: t("Game tools"),
+        icon: TB_ICONS.tools,
+        key: "F10",
+        run: () => toolsWin.toggle(),
+        modes: ["ship", "foot", "free"],
+        prio: 9,
+      });
     topBar.add({
       id: "btn-obc",
       label: t("Linux OBC"),
       icon: TB_ICONS.obc,
       key: "F11",
       run: () => obcConsole.toggle(),
+      modes: ["ship", "foot", "free"],
       prio: 6,
       testid: "topbar-obc",
     });

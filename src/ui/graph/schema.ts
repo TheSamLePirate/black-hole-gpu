@@ -122,7 +122,7 @@ export interface TopbarAction {
   id: string;
   domId: string;
   label: string;
-  slot: "left" | "modes" | "ship-modes" | "free" | "time" | "ship-clocks" | "ship-acts" | "acts";
+  slot: "left" | "modes" | "invariant" | "ship-modes" | "free" | "time" | "ship-clocks" | "ship-acts" | "acts";
   /** Modes in which the button is currently shown in #topbar. */
   shownInModes: readonly TopbarModeId[];
   /** Modes in which the action actually makes sense semantically. */
