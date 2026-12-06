@@ -37,8 +37,9 @@ export interface ImageLayerSpec {
     /** its dimensions at their defaults (`Time`: `current`…) — absent in a project kept before 6 Dec 2026 */
     dims?: Record<string, string>;
   };
-  /** XYZ: a {z}/{x}/{y} template */
-  xyz?: { template: string };
+  /** XYZ: a {z}/{x}/{y} template — (E4) its `{s}` subdomains taken in turn, its tiles' size (512: asked a level lower for the
+   *  same sharpness), its first level (none drawn above it) */
+  xyz?: { template: string; subdomains?: string[]; size?: 256 | 512; minZ?: number };
   /** the deepest level worth asking (beyond: magnified) */
   maxZ: number;
 }
@@ -183,6 +184,45 @@ export interface GisSource {
   /** a model file added alone (G4-3D): where it was put [°] */
   place?: [number, number];
   attribution?: string;
+  /** (E4) what it was read from when not its kind's own format: a GPX, a CSV, WKT, a WFS, pasted text — read as GeoJSON */
+  format?: ImportFormat;
+  /** (E4) the import's choices, kept: the title, the proxy forced, a WMS's or an XYZ's options, a WFS's type */
+  opts?: ImportOptions;
+}
+
+/** (E4) The formats read into GeoJSON. */
+export type ImportFormat = "gpx" | "csv" | "wkt" | "wfs" | "text";
+
+/** (E4) A WMS's options as the player sets them (each, when given, replacing what the capabilities chose). */
+export interface WmsOptions {
+  version?: "1.1.1" | "1.3.0";
+  format?: string;
+  style?: string;
+  crs?: "EPSG:3857" | "EPSG:4326" | "CRS:84";
+  /** the TIME dimension (ISO 8601: a date, a period); "" taken off */
+  time?: string;
+}
+
+/** (E4) An XYZ template's options. */
+export interface XyzOptions {
+  minZ?: number;
+  maxZ?: number;
+  /** `{s}`'s values, taken in turn by tile (a, b, c by default) */
+  subdomains?: string[];
+  size?: 256 | 512;
+  /** its credit, shown with the others */
+  credit?: string;
+}
+
+/** (E4) An import's choices: the kind forced, a title, the proxy forced, a WMS's or an XYZ's options, a WFS's feature type. */
+export interface ImportOptions {
+  kind?: SourceKind | "wfs" | "gpx" | "csv";
+  title?: string;
+  proxy?: boolean;
+  wms?: WmsOptions;
+  xyz?: XyzOptions;
+  /** a WFS's feature type (its Name) */
+  wfsType?: string;
 }
 
 /** The whole project: what is kept across reloads. */

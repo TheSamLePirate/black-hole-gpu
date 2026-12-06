@@ -655,3 +655,40 @@
 .gis-sel-row.on .gis-name {
   color: var(--k-on);
 }
+
+/* (E4) the import: its type, title, proxy, a WMS's or an XYZ's options, a WFS's types, pasted text; files dropped */
+.gis-import,
+.gis-src-opts {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 4px 0 8px;
+  padding: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.03);
+}
+.gis-import[hidden] {
+  display: none;
+}
+.gis-imp-opts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+  gap: 6px;
+}
+.gis-imp-text {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 64px;
+  resize: vertical;
+  font: 12px/1.35 var(--k-mono, ui-monospace, monospace);
+  color: inherit;
+  background: rgba(0, 0, 0, 0.25);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 4px;
+  padding: 6px;
+}
+.gis.gis-drop {
+  outline: 2px dashed rgba(120, 200, 255, 0.8);
+  outline-offset: -6px;
+}

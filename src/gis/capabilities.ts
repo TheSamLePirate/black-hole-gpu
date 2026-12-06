@@ -258,9 +258,89 @@ export function parseWmtsCaps(xml: string): WmtsCaps {
   return { kind: "wmts", title: text(path(root, "ServiceIdentification", "Title")) || "WMTS", getTile, layers };
 }
 
+/** (E4) A WFS's feature types as its capabilities list them. */
+export interface WfsCaps {
+  kind: "wfs";
+  version: string;
+  title: string;
+  /** GetFeature's endpoint (GET), else the capabilities' own */
+  getFeature?: string;
+  /** whether it answers GeoJSON (an outputFormat with « json »): the format asked */
+  json: string | null;
+  types: { name: string; title: string; box: LonLatBox | null }[];
+}
+
+/** (E4) A WFS 1.0 / 1.1 / 2.0 GetCapabilities read: its feature types, its GetFeature endpoint, its GeoJSON format if any. */
+export function parseWfsCaps(xml: string): WfsCaps {
+  const root = parseXml(xml);
+  const ex = serviceException(root);
+  if (ex) throw new ServiceError(ex);
+  if (root.local !== "WFS_Capabilities") throw new ServiceError(`not a WFS capabilities document (<${root.name}>)`);
+  const version = attr(root, "version") ?? "1.1.0";
+  // (the formats: 2.0/1.1 under OperationsMetadata's Parameter « outputFormat »; 1.0 under GetFeature's ResultFormat)
+  const formats: string[] = [];
+  let getFeature: string | undefined;
+  for (const op of descendants(root, "Operation"))
+    if (attr(op, "name") === "GetFeature") {
+      const g = descendants(op, "Get")[0];
+      getFeature ??= g ? attr(g, "href") : undefined;
+      for (const p of kids(op, "Parameter"))
+        if (/^outputformat$/i.test(attr(p, "name") ?? "")) formats.push(...descendants(p, "Value").map(text));
+    }
+  const gf10 = path(root, "Capability", "Request", "GetFeature");
+  if (gf10) {
+    const g = descendants(gf10, "Get")[0];
+    getFeature ??= g ? (attr(g, "onlineResource") ?? attr(g, "href")) : undefined;
+    for (const f of child(gf10, "ResultFormat")?.children ?? []) formats.push(f.local);
+  }
+  const types = descendants(root, "FeatureType").map((ft) => {
+    const name = text(child(ft, "Name"));
+    let box: LonLatBox | null = null;
+    const wgs = child(ft, "WGS84BoundingBox");
+    if (wgs) {
+      const lo = text(child(wgs, "LowerCorner")).split(/\s+/).map(Number),
+        hi = text(child(wgs, "UpperCorner")).split(/\s+/).map(Number);
+      if (lo.length === 2 && hi.length === 2 && [...lo, ...hi].every(Number.isFinite)) box = { w: lo[0]!, s: lo[1]!, e: hi[0]!, n: hi[1]! };
+    }
+    const ll = child(ft, "LatLongBoundingBox");
+    if (!box && ll) {
+      const [w, s, e, n] = ["minx", "miny", "maxx", "maxy"].map((k) => Number(attr(ll, k)));
+      if ([w, s, e, n].every(Number.isFinite)) box = { w: w!, s: s!, e: e!, n: n! };
+    }
+    for (const f of descendants(ft, "Format")) formats.push(text(f));
+    return { name, title: text(child(ft, "Title")) || name, box };
+  });
+  if (!types.some((t) => t.name)) throw new ServiceError("no feature type in the WFS capabilities");
+  const json = formats.find((f) => /^application\/(geo\+)?json$/i.test(f)) ?? formats.find((f) => /json/i.test(f)) ?? null;
+  return {
+    kind: "wfs",
+    version,
+    title: text(path(root, "ServiceIdentification", "Title")) || text(path(root, "Service", "Title")) || "WFS",
+    getFeature,
+    json,
+    types: types.filter((t) => t.name),
+  };
+}
+
+/** (E4) A WFS GetFeature for a type in GeoJSON — in WFS 1.0.0, whose EPSG:4326 is always longitude, latitude (1.1 and 2.0 turn it to latitude first) —, its count capped. */
+export function wfsGetFeatureUrl(endpoint: string, typeName: string, o: { format?: string | null; max?: number } = {}): string {
+  const u = new URL(endpoint);
+  for (const k of [...u.searchParams.keys()])
+    if (/^(service|request|version|typename|typenames|outputformat|srsname|maxfeatures|count)$/i.test(k)) u.searchParams.delete(k);
+  u.searchParams.set("SERVICE", "WFS");
+  u.searchParams.set("VERSION", "1.0.0");
+  u.searchParams.set("REQUEST", "GetFeature");
+  u.searchParams.set("TYPENAME", typeName);
+  u.searchParams.set("OUTPUTFORMAT", o.format ?? "application/json");
+  u.searchParams.set("SRSNAME", "EPSG:4326");
+  u.searchParams.set("MAXFEATURES", String(o.max ?? 20000));
+  return u.toString();
+}
+
 /** Which kind of capabilities a document is, from its root (null: neither). */
-export function capsKind(xml: string): "wms" | "wmts" | "kml" | null {
+export function capsKind(xml: string): "wms" | "wmts" | "wfs" | "kml" | null {
   const head = xml.slice(0, 4000);
+  if (/<(\w+:)?WFS_Capabilities/.test(head)) return "wfs";
   if (/<(\w+:)?WMS_Capabilities|<WMT_MS_Capabilities/.test(head)) return "wms";
   if (/<(\w+:)?Capabilities[\s>]/.test(head) && /wmts/i.test(head)) return "wmts";
   if (/<(\w+:)?kml[\s>]/.test(head)) return "kml";

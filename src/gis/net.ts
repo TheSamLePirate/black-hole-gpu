@@ -40,11 +40,17 @@ export class GisFetchError extends Error {
  */
 export async function probeFetch(
   url: string,
-  o: { signal?: AbortSignal; fetch?: typeof fetch; page?: { protocol: string; hostname: string; host: string } } = {},
+  o: {
+    signal?: AbortSignal;
+    fetch?: typeof fetch;
+    page?: { protocol: string; hostname: string; host: string };
+    /** (E4) through the game's proxy at once, the direct request not tried (the import's « by the proxy ») */
+    proxy?: boolean;
+  } = {},
 ): Promise<{ access: Access; res: Response }> {
   const get = o.fetch ?? fetch;
   const page = o.page ?? location;
-  if (!mixedContent(url, page))
+  if (!o.proxy && !mixedContent(url, page))
     try {
       const res = await get(url, { mode: "cors", credentials: "omit", signal: o.signal });
       return { access: "direct", res };

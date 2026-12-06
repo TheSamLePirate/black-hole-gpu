@@ -5,7 +5,19 @@
 // `gis`) and `__bh.gis`. It owns the project's state and its keeping (gis/store.ts); the game's camera, ground and view
 // are asked of its host. No DOM: tested under `bun test`.
 
-import { parseWmsCaps, parseWmtsCaps, pickFormat, capsKind, wmsDrawable, ServiceError, type CapLayer } from "./capabilities";
+import {
+  parseWmsCaps,
+  parseWmtsCaps,
+  parseWfsCaps,
+  pickFormat,
+  capsKind,
+  wmsDrawable,
+  ServiceError,
+  type CapLayer,
+  type WfsCaps,
+  wfsGetFeatureUrl,
+} from "./capabilities";
+import { asGeoJsonText, FormatError, isGpx, isPlacesCsv, sniffText } from "./gpx";
 import { boxUnion, boxesMeet, pickCrs, type LonLatBox } from "./crs";
 import { boxAround, boxRadius, frameBox, type Framing } from "./frame";
 import { isGeoJson, parseGeoJson } from "./geojson";
@@ -21,8 +33,12 @@ import {
   type GisLayer,
   type GisProject,
   type GisSource,
+  type ImportFormat,
+  type ImportOptions,
   type Region,
   type SourceKind,
+  type WmsOptions,
+  type XyzOptions,
 } from "./model";
 import { GisFetchError, gisFetch, probeFetch, viaAccess } from "./net";
 import type { GisStore } from "./store";
@@ -99,13 +115,58 @@ export function guessKind(url: string): SourceKind | null {
 }
 
 /** The capabilities' URL of a service endpoint (its own query kept; the request added unless already there). */
-export function capabilitiesUrl(url: string, kind: "wms" | "wmts"): string {
+export function capabilitiesUrl(url: string, kind: "wms" | "wmts", version?: string): string {
   const u = new URL(url);
   if (kind === "wmts" && /\.xml$/i.test(u.pathname)) return url;
   const has = (k: string) => [...u.searchParams.keys()].some((q) => q.toLowerCase() === k);
   if (!has("service")) u.searchParams.set("SERVICE", kind.toUpperCase());
   if (!has("request")) u.searchParams.set("REQUEST", "GetCapabilities");
+  // (E4: the version the player chose asked of the capabilities too)
+  if (version) {
+    for (const k of [...u.searchParams.keys()]) if (k.toLowerCase() === "version") u.searchParams.delete(k);
+    u.searchParams.set("VERSION", version);
+  }
   return u.toString();
+}
+
+const WMS_CRS = new Set(["EPSG:3857", "EPSG:4326", "CRS:84"]);
+/** (E4) A WMS's options checked: known versions and systems only, short strings, a TIME without control characters. */
+export function cleanWms(w: WmsOptions): WmsOptions {
+  const o: WmsOptions = {};
+  if (w.version === "1.1.1" || w.version === "1.3.0") o.version = w.version;
+  if (typeof w.format === "string" && /^[\w.+-]+\/[\w.+;= -]+$/.test(w.format.trim())) o.format = w.format.trim().slice(0, 64);
+  if (typeof w.style === "string") o.style = w.style.trim().slice(0, 120);
+  if (typeof w.crs === "string" && WMS_CRS.has(w.crs)) o.crs = w.crs;
+  if (typeof w.time === "string") o.time = w.time.replace(/[^\w:./,+-]/g, "").slice(0, 120);
+  return o;
+}
+
+/** (E4) An XYZ's options checked: levels 0…22, subdomains as short names, 256 or 512 px, a short credit. */
+export function cleanXyz(x: XyzOptions): XyzOptions {
+  const o: XyzOptions = {};
+  const lv = (v: unknown) => (Number.isFinite(v) ? Math.max(0, Math.min(22, Math.round(v as number))) : undefined);
+  const a = lv(x.minZ),
+    b = lv(x.maxZ);
+  if (a !== undefined) o.minZ = a;
+  if (b !== undefined) o.maxZ = Math.max(b, a ?? 0);
+  if (Array.isArray(x.subdomains)) {
+    const s = x.subdomains.map((v) => String(v).trim()).filter((v) => /^[\w-]{1,32}$/.test(v));
+    if (s.length) o.subdomains = s.slice(0, 16);
+  }
+  if (x.size === 256 || x.size === 512) o.size = x.size;
+  if (typeof x.credit === "string") o.credit = x.credit.trim().slice(0, 200);
+  return o;
+}
+
+/** (E4) An import's options worth keeping (null: none). */
+function importOpts(o: ImportOptions): ImportOptions | null {
+  const k: ImportOptions = {};
+  if (o.kind) k.kind = o.kind;
+  if (o.title?.trim()) k.title = o.title.trim().slice(0, 120);
+  if (o.proxy) k.proxy = true;
+  if (o.wms) k.wms = cleanWms(o.wms);
+  if (o.xyz) k.xyz = cleanXyz(o.xyz);
+  return Object.keys(k).length ? k : null;
 }
 
 /** changed: the project; selected: the selection; image: a picture came (icons, ground overlays — draw again) */
@@ -524,7 +585,7 @@ export class GisService {
   // ---------------------------------------------------------------- adding
 
   /** A source added from a URL (its kind guessed, else sniffed). The source's id; its state says how it went. */
-  async addUrl(raw: string, o: { kind?: SourceKind; signal?: AbortSignal } = {}): Promise<string> {
+  async addUrl(raw: string, o: ImportOptions & { signal?: AbortSignal } = {}): Promise<string> {
     const url = raw.trim();
     let u: URL;
     try {
@@ -533,12 +594,19 @@ export class GisService {
       throw new GisFetchError("not a URL");
     }
     if (u.protocol !== "https:" && u.protocol !== "http:") throw new GisFetchError("only http and https URLs");
-    const kind = o.kind ?? guessKind(url);
+    // (E4) a WFS: its feature type asked by GetFeature in GeoJSON
+    if (o.kind === "wfs") {
+      if (!o.wfsType) throw new GisFetchError("a WFS: choose its feature type first");
+      return this.addWfs(url, o.wfsType, o);
+    }
+    const fmt: ImportFormat | null = o.kind === "gpx" || o.kind === "csv" ? o.kind : null;
+    const kind: SourceKind | null = fmt ? "geojson" : ((o.kind as SourceKind | undefined) ?? guessKind(url));
     // (a 3D model's file by its URL: put where the view looks, read from its server — G4-3D)
     if (kind === "model") return this.addModelUrl(url, o.signal);
     const id = sourceIdOf(url);
     const existing = this.sources.get(id);
-    if (existing && existing.state === "ready") return id;
+    const opts = importOpts(o);
+    if (existing && existing.state === "ready" && !opts) return id;
     const s: GisSource = {
       id,
       kind: kind ?? "wms",
@@ -550,20 +618,41 @@ export class GisService {
       rev: (existing?.rev ?? 0) + 1,
       added: Date.now(),
       layers: [],
+      ...(opts ? { opts } : {}),
     };
     this.sources.set(id, s);
     this.emit("changed");
+    let skipped = 0;
     try {
       if (kind === "xyz") this.readXyz(s);
       else {
-        const target = kind === "kml" || kind === "geojson" ? url : capabilitiesUrl(url, kind ?? "wms");
-        const { access, res } = await probeFetch(target, { signal: o.signal });
+        const target =
+          kind === "kml" || kind === "geojson" ? url : capabilitiesUrl(url, kind ?? "wms", kind === "wms" ? o.wms?.version : undefined);
+        const { access, res } = await probeFetch(target, { signal: o.signal, proxy: o.proxy });
         s.access = access;
         if (!res.ok) throw new GisFetchError(`HTTP ${res.status}`, res.status);
         const bytes = new Uint8Array(await res.arrayBuffer());
         if (bytes.length > MAX_DOC) throw new GisFetchError("document over 64 MB");
-        const body = isZip(bytes) ? "" : new TextDecoder().decode(bytes);
+        let body = isZip(bytes) ? "" : new TextDecoder().decode(bytes);
+        // (E4) a GPX or a CSV of places — forced, or seen in the answer —: read as GeoJSON, kept as such
+        const asText =
+          fmt ?? (isZip(bytes) ? null : isGpx(body) ? "gpx" : !isGeoJson(body) && !capsKind(body) && isPlacesCsv(body) ? "csv" : null);
+        if (asText) {
+          const r = asGeoJsonText(body, asText);
+          body = r.text;
+          s.format = asText;
+          skipped = r.skipped ?? 0;
+        }
         const sniffed = isZip(bytes) ? "kml" : isGeoJson(body) ? "geojson" : (capsKind(body) ?? kind);
+        if (sniffed === "wfs") {
+          const c = parseWfsCaps(body);
+          throw new ServiceError(
+            `a WFS: choose its feature type in Import (${c.types
+              .slice(0, 6)
+              .map((t) => t.name)
+              .join(", ")})`,
+          );
+        }
         if (isZip(bytes)) {
           s.kind = "kml";
           await this.readKmz(s, bytes);
@@ -586,6 +675,10 @@ export class GisService {
           this.readWms(s, body);
         }
       }
+      // (E4) the import's options laid over what was read: a WMS's, the title; rows left out said (after the reading, which sets the notes)
+      if (skipped) s.notes.push(`${skipped} rows without a place left out`);
+      if (s.kind === "wms" && o.wms) this.applyWms(s, o.wms);
+      if (o.title?.trim()) this.retitle(s, o.title);
       s.state = "ready";
     } catch (e) {
       if ((e as Error).name === "AbortError") {
@@ -595,7 +688,7 @@ export class GisService {
       }
       s.state = "error";
       s.error =
-        e instanceof ServiceError || e instanceof GisFetchError || e instanceof ZipError
+        e instanceof ServiceError || e instanceof GisFetchError || e instanceof ZipError || e instanceof FormatError
           ? e.message
           : `could not read it (${(e as Error).message})`;
     }
@@ -604,19 +697,173 @@ export class GisService {
     return id;
   }
 
-  /** A source added from a file the player chose: KML, KMZ (a ZIP archive), GeoJSON. */
-  async addFile(name: string, data: ArrayBuffer | Uint8Array | string): Promise<string> {
+  // ---------------------------------------------------------------- (E4) import: WFS, pasted text, options
+
+  /** (E4) A WFS's feature types read from its capabilities (straight, else through the proxy; `proxy`: through it at once). */
+  async wfsTypes(raw: string, o: { proxy?: boolean; signal?: AbortSignal } = {}): Promise<WfsCaps & { endpoint: string; access: string }> {
+    const url = raw.trim();
+    const u = new URL(url);
+    for (const k of [...u.searchParams.keys()]) if (/^(service|request|version|typename|typenames)$/i.test(k)) u.searchParams.delete(k);
+    u.searchParams.set("SERVICE", "WFS");
+    u.searchParams.set("REQUEST", "GetCapabilities");
+    const { access, res } = await probeFetch(u.toString(), { signal: o.signal, proxy: o.proxy });
+    if (!res.ok) throw new GisFetchError(`HTTP ${res.status}`, res.status);
+    const c = parseWfsCaps(await res.text());
+    return { ...c, endpoint: c.getFeature ?? url, access };
+  }
+
+  /** (E4) A WFS feature type added: its GetFeature in GeoJSON, read as a GeoJSON source titled by the type. */
+  async addWfs(raw: string, typeName: string, o: ImportOptions & { signal?: AbortSignal } = {}): Promise<string> {
+    let endpoint = raw.trim();
+    let format: string | null = "application/json";
+    let title = o.title?.trim() || typeName;
+    try {
+      const c = await this.wfsTypes(endpoint, o);
+      endpoint = c.endpoint;
+      format = c.json ?? format;
+      if (!o.title?.trim()) title = c.types.find((t) => t.name === typeName)?.title || typeName;
+    } catch (e) {
+      if ((e as Error).name === "AbortError") throw e;
+      // (capabilities not read: GetFeature asked at the URL given, in GeoJSON)
+    }
+    const id = await this.addUrl(wfsGetFeatureUrl(endpoint, typeName, { format }), {
+      kind: "geojson",
+      title,
+      proxy: o.proxy,
+      signal: o.signal,
+    });
+    const s = this.sources.get(id);
+    if (s) {
+      s.format = "wfs";
+      s.opts = { ...(s.opts ?? {}), kind: "wfs", wfsType: typeName, ...(o.proxy ? { proxy: true } : {}) };
+      await this.save();
+      this.emit("changed");
+    }
+    return id;
+  }
+
+  /** (E4) Text pasted (GeoJSON, KML, GPX, CSV of places, WKT lines) added as a document: its source's id. */
+  async addText(text: string, o: { kind?: "geojson" | "kml" | "gpx" | "csv" | "wkt"; title?: string } = {}): Promise<string> {
+    const kind = o.kind ?? sniffText(text);
+    if (!kind) throw new FormatError("not a GeoJSON, KML, GPX, CSV of places nor WKT");
+    const title = o.title?.trim() || `${({ geojson: "GeoJSON", kml: "KML", gpx: "GPX", csv: "CSV", wkt: "WKT" } as const)[kind]} collé`;
+    const id = await this.addFile(`${title}.${kind}`, text, { kind, title });
+    const s = this.sources.get(id);
+    if (s && s.state === "ready") {
+      s.format = kind === "geojson" || kind === "kml" ? "text" : kind;
+      await this.save();
+      this.emit("changed");
+    }
+    return id;
+  }
+
+  /** (E4) A WMS source's options (version, format, style, CRS, TIME) laid over its layers' requests, kept. */
+  setWmsOptions(sourceId: string, w: WmsOptions): boolean {
+    const s = this.sources.get(sourceId);
+    if (!s || s.kind !== "wms") return false;
+    this.applyWms(s, w);
+    void this.save();
+    this.emit("changed");
+    return true;
+  }
+
+  /** (E4) An XYZ source's options (levels, `{s}`, tile size, credit), kept. */
+  setXyzOptions(sourceId: string, x: XyzOptions): boolean {
+    const s = this.sources.get(sourceId);
+    if (!s || s.kind !== "xyz") return false;
+    s.opts = { ...(s.opts ?? {}), xyz: { ...(s.opts?.xyz ?? {}), ...cleanXyz(x) } };
+    this.applyXyz(s);
+    void this.save();
+    this.emit("changed");
+    return true;
+  }
+
+  private applyWms(s: GisSource, w: WmsOptions) {
+    const W = { ...(s.opts?.wms ?? {}), ...cleanWms(w) };
+    s.opts = { ...(s.opts ?? {}), wms: W };
+    for (const l of this.layers.values()) {
+      const m = l.sourceId === s.id ? l.image?.wms : undefined;
+      if (!m) continue;
+      if (W.version) m.version = W.version;
+      if (W.format) m.format = W.format;
+      if (W.style !== undefined) m.style = W.style;
+      if (W.crs) m.crs = W.crs;
+      if (W.time !== undefined) {
+        const dims = { ...m.dims };
+        if (W.time) dims.TIME = W.time;
+        else delete dims.TIME;
+        m.dims = dims;
+      }
+    }
+    s.rev++;
+  }
+
+  private applyXyz(s: GisSource) {
+    const X = s.opts?.xyz ?? {};
+    for (const id of s.layers) {
+      const l = this.layers.get(id);
+      if (!l?.image?.xyz) continue;
+      l.image.xyz = {
+        template: l.image.xyz.template,
+        ...(X.subdomains?.length ? { subdomains: X.subdomains } : {}),
+        ...(X.size ? { size: X.size } : {}),
+        ...(X.minZ ? { minZ: X.minZ } : {}),
+      };
+      l.image.maxZ = X.maxZ ?? 19;
+    }
+    if (X.credit !== undefined) s.attribution = X.credit || undefined;
+    s.rev++;
+  }
+
+  /** A source and its top layer titled as the player chose. */
+  private retitle(s: GisSource, title: string) {
+    const t = title.trim().slice(0, 120);
+    s.title = t;
+    s.opts = { ...(s.opts ?? {}), title: t };
+    const top = this.layers.get(s.layers[0] ?? "");
+    if (top) top.title = t;
+  }
+
+  /** A source added from a file the player chose: KML, KMZ (a ZIP archive), GeoJSON — (E4) GPX, CSV of places, WKT lines. */
+  async addFile(
+    name: string,
+    data: ArrayBuffer | Uint8Array | string,
+    o: { kind?: "geojson" | "kml" | "gpx" | "csv" | "wkt"; title?: string } = {},
+  ): Promise<string> {
     const bytes = typeof data === "string" ? null : data instanceof Uint8Array ? data : new Uint8Array(data);
     if ((bytes?.length ?? (data as string).length) > MAX_DOC) throw new GisFetchError("file over 64 MB");
     const zip = !!bytes && isZip(bytes);
     // (a 3D object's file alone: put where the view looks — G4-3D)
     if (/\.(glb|gltf|dae)$/i.test(name) || (bytes && isGlb(bytes)))
       return this.addModelFile(name, bytes ?? new TextEncoder().encode(data as string));
-    const text = typeof data === "string" ? data : zip ? "" : new TextDecoder().decode(bytes!);
+    let text = typeof data === "string" ? data : zip ? "" : new TextDecoder().decode(bytes!);
     let h = 0;
     if (bytes) for (let i = 0; i < bytes.length; i += Math.max(1, bytes.length >> 12)) h = (Math.imul(h, 31) + bytes[i]!) | 0;
     const id = sourceIdOf(`file:${name}:${bytes?.length ?? text.length}:${bytes ? h : text.slice(0, 4096)}`);
-    const geo = !zip && (/\.(geo)?json$/i.test(name) || isGeoJson(text));
+    // (E4) a GPX, a CSV of places, WKT lines: read as GeoJSON (kept as such)
+    const fmt =
+      o.kind === "gpx" || o.kind === "csv" || o.kind === "wkt"
+        ? o.kind
+        : zip || o.kind
+          ? null
+          : /\.gpx$/i.test(name) || isGpx(text)
+            ? "gpx"
+            : /\.(csv|tsv)$/i.test(name) || (/\.txt$/i.test(name) && isPlacesCsv(text))
+              ? "csv"
+              : /\.wkt$/i.test(name)
+                ? "wkt"
+                : null;
+    let skipped = 0;
+    let readErr: string | null = null;
+    if (fmt)
+      try {
+        const r = asGeoJsonText(text, fmt);
+        text = r.text;
+        skipped = r.skipped ?? 0;
+      } catch (e) {
+        readErr = (e as Error).message;
+      }
+    const geo = !zip && o.kind !== "kml" && (!!fmt || o.kind === "geojson" || /\.(geo)?json$/i.test(name) || isGeoJson(text));
     const s: GisSource = {
       id,
       kind: geo ? "geojson" : "kml",
@@ -629,14 +876,18 @@ export class GisService {
       added: Date.now(),
       layers: [],
     };
+    if (fmt) s.format = fmt;
     this.sources.set(id, s);
     try {
+      if (readErr) throw new FormatError(readErr);
       if (zip) await this.readKmz(s, bytes!);
       else if (geo) this.readGeoJson(s, text);
       else {
-        if (capsKind(text) !== "kml") throw new GisFetchError("not a KML, KMZ or GeoJSON document");
+        if (capsKind(text) !== "kml") throw new GisFetchError("not a KML, KMZ, GeoJSON, GPX, CSV of places nor WKT document");
         this.readKml(s, text, {});
       }
+      if (skipped) s.notes.push(`${skipped} rows without a place left out`);
+      if (o.title?.trim()) this.retitle(s, o.title);
       s.state = "ready";
       const keep = zip ? (bytes!.slice().buffer as ArrayBuffer) : text;
       await this.store.saveDoc(id, keep).catch(() => s.notes.push("document not kept for the next session (storage refused)"));
@@ -795,6 +1046,8 @@ export class GisService {
     }
     for (const f of r.features) this.features.set(f.id, f);
     s.layers = [r.layers[0]!.id];
+    // (E4) a title given at the import outlives the document's own, at every reading
+    if (s.opts?.title) this.retitle(s, s.opts.title);
   }
 
   private readKml(s: GisSource, doc: string, o: { keepSettings?: boolean; base?: string; resolve?: (h: string) => string } = {}) {
@@ -931,8 +1184,10 @@ export class GisService {
     this.dropLayers(s);
     const u = new URL(s.url.replace(/\{[^}]+\}/g, "0"));
     s.title = u.host;
-    s.access = "direct";
-    const template = s.url.replace("{s}", "a");
+    // (E4: the proxy forced for its tiles too)
+    s.access = s.opts?.proxy ? "proxy" : "direct";
+    // (E4: `{s}` kept, filled by tile — tiles.ts —, the subdomains a, b, c unless given)
+    const template = s.url;
     const l: GisLayer = {
       id: `${s.id}/0`,
       sourceId: s.id,
@@ -948,6 +1203,7 @@ export class GisService {
     };
     this.layers.set(l.id, l);
     s.layers = [l.id];
+    if (s.opts?.xyz) this.applyXyz(s);
     this.setVisible(l.id, true, false);
   }
 

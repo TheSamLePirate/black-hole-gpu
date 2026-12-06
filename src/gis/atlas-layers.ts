@@ -6,7 +6,7 @@ import type { MapLayer } from "../ui/mapview";
 import { drawFeatures, regionPx } from "./draw2d";
 import { viaAccess } from "./net";
 import type { GisService } from "./service";
-import { tileRequest } from "./tiles";
+import { specKey, tileRequest } from "./tiles";
 
 export function atlasGis(g: GisService): AtlasGis {
   let cache: { rev: number; layers: MapLayer[] } = { rev: -1, layers: [] };
@@ -18,9 +18,8 @@ export function atlasGis(g: GisService): AtlasGis {
         const s = g.sources.get(l.sourceId);
         if (s?.state !== "ready" || !l.image) continue;
         const spec = l.image;
-        const dims = spec.wms ? JSON.stringify(spec.wms.dims) + spec.wms.style : "";
         out.push({
-          key: `${l.id}@${s.rev}${dims}`,
+          key: `${l.id}@${s.rev}${specKey(spec)}`,
           maxZ: spec.maxZ,
           opacity: l.opacity,
           request: (z, x, y) => {

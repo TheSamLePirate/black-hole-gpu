@@ -5,7 +5,8 @@ import type { BuildingJoins, JoinBy, LayerJoin } from "./building-join";
 import { sourceKey } from "../system/building-cells";
 import type { BuildingKeep } from "./building-keep";
 import type { BuildingPick, BuildingSelection } from "./buildings";
-import type { DrapeTarget } from "./model";
+import type { DrapeTarget, ImportOptions, WmsOptions, XyzOptions } from "./model";
+import { tileRequest } from "./tiles";
 import type { AnimRow } from "./models3d";
 import { addFromCatalogue, catalogueSource, GIS_CATALOGUE } from "./catalogue";
 import { GIS_SAMPLES } from "./samples";
@@ -101,6 +102,23 @@ export function gisApi(
         }
       : {}),
   });
+  /** a source as the handle reports it (E4: its format read into GeoJSON, its import's options) */
+  const sourceRow = (id: string) => {
+    const s = g.sources.get(id)!;
+    return {
+      id,
+      kind: s.kind,
+      format: s.format ?? null,
+      title: s.title,
+      state: s.state,
+      error: s.error ?? null,
+      access: s.access,
+      notes: s.notes,
+      opts: s.opts ?? null,
+      attribution: s.attribution ?? null,
+      layers: s.layers.length,
+    };
+  };
   const layerRow = (id: string) => {
     const l = g.layers.get(id)!;
     return {
@@ -144,11 +162,35 @@ export function gisApi(
       panel.show();
       return null;
     },
-    /** a source added by its URL (WMS, WMTS, XYZ template, KML): its id, its state */
-    async add(url: string) {
-      const id = await g.addUrl(url);
-      const s = g.sources.get(id)!;
-      return { id, kind: s.kind, title: s.title, state: s.state, error: s.error ?? null, access: s.access, notes: s.notes };
+    /** a source added by its URL (WMS, WMTS, XYZ template, KML, GeoJSON — E4: GPX, CSV, a WFS's type), with the import's options
+     *  (kind forced, title, proxy forced, WMS and XYZ options, `wfsType`): its id, its state */
+    async add(url: string, opts: ImportOptions = {}) {
+      const id = await g.addUrl(url, opts);
+      return sourceRow(id);
+    },
+    /** (E4) a WFS's feature types (its capabilities read; `proxy`: through the game's proxy at once) */
+    wfsTypes: async (url: string, proxy = false) => {
+      const c = await g.wfsTypes(url, { proxy });
+      return { title: c.title, version: c.version, json: c.json, access: c.access, types: c.types };
+    },
+    /** (E4) text pasted — GeoJSON, KML, GPX, a CSV of places, WKT lines — added as a document */
+    async addText(text: string, opts: { kind?: "geojson" | "kml" | "gpx" | "csv" | "wkt"; title?: string } = {}) {
+      return sourceRow(await g.addText(text, opts));
+    },
+    /** (E4) a WMS source's options (version, format, style, crs, time), set when given; its layers' requests use them */
+    wmsOptions(sourceId: string, w?: WmsOptions) {
+      if (w) g.setWmsOptions(sourceId, w);
+      return g.sources.get(sourceId)?.opts?.wms ?? null;
+    },
+    /** (E4) an XYZ source's options (minZ, maxZ, subdomains, size 256 | 512, credit), set when given */
+    xyzOptions(sourceId: string, x?: XyzOptions) {
+      if (x) g.setXyzOptions(sourceId, x);
+      return g.sources.get(sourceId)?.opts?.xyz ?? null;
+    },
+    /** (E4) a layer's tile request as the drape asks it (z, x, y): what an option changes */
+    tileUrl(layerId: string, z: number, x: number, y: number) {
+      const l = g.layers.get(layerId);
+      return l?.image ? tileRequest(l.image, l.name, z, x, y).url : null;
     },
     /** a KML document added as if a file had been chosen */
     async addKml(name: string, text: string) {
@@ -156,16 +198,20 @@ export function gisApi(
       const s = g.sources.get(id)!;
       return { id, state: s.state, error: s.error ?? null, notes: s.notes };
     },
-    /** a file added as if chosen: KML or GeoJSON text, or a KMZ's bytes (G4) */
-    async addFile(name: string, data: string | ArrayBuffer | Uint8Array) {
-      const id = await g.addFile(name, data);
-      const s = g.sources.get(id)!;
-      return { id, kind: s.kind, state: s.state, error: s.error ?? null, notes: s.notes };
+    /** a file added as if chosen: KML or GeoJSON text, or a KMZ's bytes (G4) — E4: GPX, CSV, WKT; a kind forced, a title */
+    async addFile(
+      name: string,
+      data: string | ArrayBuffer | Uint8Array,
+      opts: { kind?: "geojson" | "kml" | "gpx" | "csv" | "wkt"; title?: string } = {},
+    ) {
+      return sourceRow(await g.addFile(name, data, opts));
     },
     /** the network links followed (G4): each folder's state */
     links: () =>
       [...g.links].map(([id, L]) => ({ id, href: L.link.href.slice(0, 200), state: L.state, depth: L.depth, error: L.error ?? null })),
     remove: (sourceId: string) => g.remove(sourceId),
+    /** (E4) every source as `add` reports it: its format read into GeoJSON, its import's options, its credit */
+    sources: () => [...g.sources.keys()].map(sourceRow),
     layers: (sourceId?: string) => [...g.layers.keys()].filter((id) => !sourceId || g.layers.get(id)!.sourceId === sourceId).map(layerRow),
     show: (layerId: string, on = true) => g.setVisible(layerId, on),
     opacity: (layerId: string, v: number) => g.setOpacity(layerId, v),
