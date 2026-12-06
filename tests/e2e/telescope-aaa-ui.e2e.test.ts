@@ -8,7 +8,7 @@ import { App, stopServer } from "./lib/app";
 
 const OUT = "docs/progress/telescope/aaa-ui";
 
-describe("AAA Observatory Cockpit UI (Drag, Resize, Ergonomics — 1080p)", () => {
+describe.skipIf(!process.env.E2E)("AAA Observatory Cockpit UI (Drag, Resize, Ergonomics — 1080p)", () => {
   let app: App;
 
   beforeAll(async () => {

@@ -9,7 +9,7 @@ import { App, stopServer } from "./lib/app";
 
 const OUT = "docs/progress/telescope/all-services";
 
-describe("Telescope All Keyless Astronomy Services (1080p)", () => {
+describe.skipIf(!process.env.E2E)("Telescope All Keyless Astronomy Services (1080p)", () => {
   let app: App;
 
   beforeAll(async () => {

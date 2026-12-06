@@ -5,7 +5,7 @@ import { App, stopServer } from "./lib/app";
 
 const OUT = "docs/progress/telescope/grids-clean";
 
-describe("Telescope Grids, Measures, Reticle & Clean View (1080p)", () => {
+describe.skipIf(!process.env.E2E)("Telescope Grids, Measures, Reticle & Clean View (1080p)", () => {
   let app: App;
 
   beforeAll(async () => {
