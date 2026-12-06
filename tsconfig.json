@@ -32,6 +32,7 @@
     "scripts/check-repo-size.ts",
     "scripts/pre-push.ts",
     "scripts/pipeline-inventory.ts",
+    "scripts/ui-graph.ts",
     "scripts/e2e-catalogue.ts",
     "scripts/remote.ts",
     "scripts/site-smoke.ts",
