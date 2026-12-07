@@ -296,8 +296,8 @@ export const CURRENT_UI_GRAPH: UiGraph = {
       escape: "stack",
       modesAllowed: ["free"],
       userFacing: true,
-      automation: { bh: "__bh.ui", tars: "interface.open:gis" },
-      note: "L1: migrated persistence from raw localStorage to store + attached unified WindowManager (bring-to-front).",
+      automation: { bh: "__bh.gis", tars: "interface.open:gis" },
+      note: "WindowManager and project persistence. Cranes of the World uses gis-examples, __bh.gis.example and TARS gis example. Its feature card exposes model provenance and playback.",
     },
     {
       id: "obc-console",

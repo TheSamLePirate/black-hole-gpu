@@ -7,10 +7,11 @@
 // (its bytes by the source's access, or from its KMZ), its pictures' mean colours with it; a failure is noted on its source.
 
 import type { Vec3 } from "../math/vec3";
+import { convexHull } from "../system/building-masks";
 import { geodeticToCart } from "../system/ellipsoid";
 import { bodyFigure, type GisBody } from "./body";
 import type { GisMesh, ModelPose } from "./mesh";
-import { extrudedVerts, FOOT_SKIRT_M, footOnGround, type ShipVertsCore } from "./model-mesh";
+import { extrudedVerts, FOOT_SKIRT_M, footOnGround, SHIP_FLOATS, type ShipVertsCore } from "./model-mesh";
 import { inlineGltfBuffers } from "./gltf";
 import { inlineWork, type ModelWork } from "./model-work";
 import type { GisAnimKept, GisFeature } from "./model";
@@ -120,6 +121,8 @@ type State =
       /** its outline on the ground (lon, lat [°]): a model's footprint hull, an extrusion's outer rings — the buildings it masks,
        *  its framing, its pick */
       rings?: [number, number][][];
+      /** An explicit foot-only mask can leave the buildings below a cantilever visible. */
+      footMask?: [number, number][];
       /** its height over its anchor at its top [m], under it at its foot */
       top?: number;
       low?: number;
@@ -313,6 +316,7 @@ export class GisModels {
       let r = 1;
       let h: number | undefined;
       let rings: [number, number][][] | undefined;
+      let footMask: [number, number][] | undefined;
       let anim: ModelAnim | undefined;
       let reach: { lo: Vec3; hi: Vec3 } | undefined;
       const model = (f as GisFeature & { model?: FeatureModel }).model;
@@ -347,7 +351,12 @@ export class GisModels {
         const o = core.outline ?? new Float32Array();
         const hull: [number, number][] = [];
         for (let i = 0; i + 1 < o.length; i += 2) hull.push([o[i]!, o[i + 1]!]);
-        rings = [hull.map(([e, n]) => [a.lon + e / (fig.a * k) / D, a.lat + n / fig.a / D] as [number, number])];
+        const toPlace = ([e, n]: [number, number]): [number, number] => [a.lon + e / (fig.a * k) / D, a.lat + n / fig.a / D];
+        rings = [hull.map(toPlace)];
+        if (standing && f.props.building_mask === "foot") {
+          const feet = Array.from(core.foot, (i): [number, number] => [-verts[i * SHIP_FLOATS]!, verts[i * SHIP_FLOATS + 2]!]);
+          footMask = convexHull(feet).map(toPlace);
+        }
         // (G4-3D, animations: its nodes and clips — the groups' rest inverses, the axes to the instance's —, its parts' reach over its
         // clips as its bounds)
         if (mesh.anim) {
@@ -386,7 +395,7 @@ export class GisModels {
       }
       this.meshes.setDynamicMesh(key, verts, idx, reach);
       if (reach) r = Math.max(r, Math.hypot(...reach.lo), Math.hypot(...reach.hi));
-      this.states.set(key, { state: "ready", key, r, stamp, at: now, h, src, rings, top, low, anim });
+      this.states.set(key, { state: "ready", key, r, stamp, at: now, h, src, rings, footMask, top, low, anim });
       this.stats.made++;
     } catch (e) {
       this.states.set(key, { state: "error", why: (e as Error).message });
@@ -533,7 +542,12 @@ export class GisModels {
     this.masks = [];
     for (const n of near) {
       const s = this.states.get(n.key);
-      if (s?.state === "ready" && s.h !== undefined && s.rings && out.some((o) => o.id === n.key)) this.masks.push(...s.rings);
+      if (s?.state !== "ready" || s.h === undefined || !out.some((o) => o.id === n.key)) continue;
+      if (n.f.props.building_mask === "foot") {
+        if (s.footMask && s.footMask.length >= 3) this.masks.push(s.footMask);
+      } else if (n.f.props.building_mask !== "off" && s.rings) {
+        this.masks.push(...s.rings);
+      }
     }
     return out;
   }

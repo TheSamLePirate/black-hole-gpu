@@ -1801,6 +1801,7 @@ fini. Les marques entre crochets sont celles de `__bh.boot()` (`src/boot-timelin
 | 12 | Voyage vers un autre corps | `NEAR_KIND` change → nouvelle clé — **depuis le 13/11, le noyau du corps visé demandé dès le départ du voyage** (`renderer.prewarmNear`, `main.ts` `travelTo`, non urgent ; levier de mesure `prewarmVoyage`) ; cartes HD + tuiles Lune/Mars ; bake des horizons ; raster des corps | `main`/`env`/`shadeLite` du corps (Mars 86k, Lune 73k lignes) ; **Jupiter proche 203–219 s à froid** (M1 Max, 6/11) ; **60 s** sur kerr-mini (13/11), ~47 s à l'arrivée d'un voyage anticipé | l'ancienne clé couvre si possible | parfois | Lune prête 7,9 s, trou de ver 8,6 s (kerr-mini 27/10) | `compileReport()` ; aucun chrono de re-streaming |
 | 13 | Carte 3D, trace au sol | `MapGpu` : 6 pipelines sync à l'ouverture, même device | 6 sync | carte | court | non mesuré | aucun |
 | 13 b | Visualiseur SIG : un objet 3D montré (PLAN-GIS-VIEWER-AAA G4-3D) | son fichier lu (réseau ou magasin du projet), **lu et maillé dans le worker `gis-model-worker.js`** depuis le 8ᵉ lot (`gis/model-work.ts` : `parseModel`, `shipVertsCore` ; son pied posé ensuite sur le sol sur le fil, `footOnGround` ; refait sur un sol plus fin sans être remaillé), ses images décodées et montées dans `gisMaps`, ses niveaux de détail dans le worker CPU de la passe | aucune (la passe de l'appareil déjà compilée) | l'objet quand il est fait | non | **la tour Eiffel de l'exemple, à chaud** (kerr-mini, 5 déc., e2e `gis-eiffel` run `20261205-210018`, deux passages chaque) : **plus longue tâche du fil 1 113 ms sur le fil contre 62 ms avec le worker** (somme 1 285 contre 119 ms) ; affichée 1,4 s contre 1,75–2,3 s après la demande (le worker copie le fichier et rend les tableaux) | `__bh.gis.modelsWorker(false)` (levier), `PerformanceObserver` « longtask », `state().models.work` |
+| 13 c | Visualiseur SIG · grues du monde OSM | Le KMZ hors ligne porte 349 positions et neuf GLB préparés (7 formes, 4 764 à 10 624 triangles). Le modèle choisi selon ses attributs et ses références suit 13 b. Dans `gis/models3d.ts`, `building_mask=off` garde les bâtiments sous la flèche. `building_mask=foot` masque uniquement les bâtiments dont le centre tombe dans l’enveloppe des sommets statiques de contact, sans changer l’emprise de sélection. Animation en quatre groupes mobiles et chemin E12a pour l’éclairage et l’ombre. | E12a | Grues animées près de la caméra | non | Coût GPU dédié non mesuré | `__bh.gis.state().models`, `__bh.gis.animations()` |
 | 14 | Photo / vue fixe | noyau de qualité `q` (`qualityCascade`), convergence par bandes | `main` Q, `lut` Q | image qui s'affine | non | photo `main` 67k lignes, non chronométré récemment | `compileReport()` |
 | 15 | Réglages | bits de `featuresOf` → nouvelle clé ; portée/ortho/IGN → tuiles rechargées (anciennes gardées « stale ») ; décor → worker tué | selon la clé | l'ancienne image tant que possible | parfois | coût par réglage (GPU, pas compilation) : `src/ui/settings/costs.ts` | `compileReport()` sans lien vers le réglage |
 | 16 | Redimensionnement | cible live refaite, `carryHistory` | `carryHistory` sync au 1er | — | court | non mesuré | aucun |
@@ -2015,7 +2016,7 @@ Paris jusqu'à `earthSettled` » chronométré par étape.
 
 <!-- pipeline-inventory:begin (bun scripts/pipeline-inventory.ts --write) -->
 
-_Généré le 2026-12-06T04:19:05Z sur `54ca17b3f` (arbre de travail). Ne pas éditer à la main : relancer l'outil._
+_Généré le 2026-12-07T14:07:57Z sur `f97639cfe` (arbre de travail). Ne pas éditer à la main : relancer l'outil._
 
 **143 sites de création de pipeline** (97 rendu, 46 calcul, dont 74 asynchrones) et 51 `createShaderModule` dans 37 fichiers ; **52 programmes WGSL** (19 fichiers .wgsl, 33 chaînes dans le TypeScript) ; **71 libellés de passes** du profileur GPU (+ 13 sites à libellé dynamique).
 
@@ -2224,8 +2225,8 @@ _Généré le 2026-12-06T04:19:05Z sur `54ca17b3f` (arbre de travail). Ne pas é
 | `src/shaders/map.wgsl` | 616 | bodyVs (v), bodyFs (f), skyVs (v), skyFs (f), bodyDepthFs (f), lineVs (v), lineFs (f), planiVs (v), planiFs (f), markVs (v), markFs (f) |
 | `src/shaders/forest.wgsl` | 422 |  |
 | `src/system/terrain-raster.ts:186` | 341 | terrainVs (v), terrainSunVs (v), terrainFs (f), thermalVs (v), thermalFs (f), ringFs (f), screenVs (v), inspectFs (f) |
+| `src/shaders/gis-drape.wgsl` | 300 | vs (v), fs (f) |
 | `src/shaders/overlay.wgsl` | 279 | vsLine (v), fsLine (f), vsLineD (v), fsLineD (f), vsFull (v), fsComposite (f), fsMagVol (f), fsMagComp (f) |
-| `src/shaders/gis-drape.wgsl` | 275 | vs (v), fs (f) |
 | `src/shaders/jwst.wgsl` | 250 | vs (v), shadowVs (v), fs (f), compVs (v), compFs (f) |
 | `src/shaders/seafft.wgsl` | 232 | rowsSpec (c), colsAssemble (c), mip (c), foamWorld (c) |
 | `src/shaders/deep-sky.wgsl` | 230 | vsDeepSky (v), fsDeepSky (f) |

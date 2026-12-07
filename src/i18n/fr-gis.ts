@@ -9,6 +9,7 @@ export default {
   "Examples…": "Exemples…",
   "Examples shipped with the game": "Exemples fournis avec le jeu",
   "Eiffel Tower (3D model, Paris)": "Tour Eiffel (modèle 3D, Paris)",
+  "Cranes of the World (OpenStreetMap, animated)": "Grues du monde (OpenStreetMap, animées)",
   "Heights over the WGS84 ellipsoid (GeoJSON)": "Hauteurs sur l’ellipsoïde WGS84 (GeoJSON)",
   "A KML, KMZ or GeoJSON file": "Un fichier KML, KMZ ou GeoJSON",
   "No layer yet: paste a service's URL, or open a KML, KMZ or GeoJSON file.":

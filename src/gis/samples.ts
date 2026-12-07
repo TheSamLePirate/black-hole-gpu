@@ -4,6 +4,7 @@
 import apolloLmUrl from "../../assets/gis-samples/apollo11-lm.kmz";
 import marsRoverUrl from "../../assets/gis-samples/perseverance-ingenuity.kmz";
 import eiffelUrl from "../../assets/gis-samples/tour-eiffel.kmz";
+import cranesUrl from "../../assets/gis-samples/osm-tower-cranes.kmz";
 import type { GisBody } from "./body";
 
 export interface GisSample {
@@ -30,6 +31,16 @@ export const GIS_SAMPLES: readonly GisSample[] = [
     // (from the Trocadéro's terrace, 1.1 km north-west, at 60 m — the tower whole, its second floor at the centre)
     view: { from: { lat: 48.8636, lon: 2.2868, agl: 60 }, aim: { lat: 48.858256, lon: 2.2945, agl: 115 } },
     credit: "« Eiffel Tower model 3D with best quality », shatlykxfree (Sketchfab), CC BY 4.0",
+  },
+  {
+    id: "osm-tower-cranes",
+    body: "earth",
+    title: "Cranes of the World (OpenStreetMap, animated)",
+    file: "osm-tower-cranes.kmz",
+    url: cranesUrl,
+    // Hirtshals shipyard: OSM node 4762276268 gives the location, a height of 41 m and a working radius of 60 m.
+    view: { from: { lat: 57.71593, lon: 10.58819, agl: 34 }, aim: { lat: 57.7167204, lon: 10.588, agl: 23 } },
+    credit: "© OpenStreetMap contributors (ODbL 1.0) · https://www.openstreetmap.org/copyright",
   },
   {
     id: "apollo11-lm",

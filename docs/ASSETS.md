@@ -94,6 +94,7 @@ pointer, the object goes to GitHub's LFS store.
   `scripts/build-gis-samples.ts`) in LFS — the Eiffel Tower 11.3 MB (CC BY 4.0, shatlykxfree on Sketchfab; its credit in the KML and in
   `src/gis/samples.ts`). Their sources (`assets/<folder>/scene.gltf`, `scene.bin`: 29 MB for the tower) stay out of the repository,
   fetched by hand from the page the script names.
+- **7 December 2026** — [OSM tower cranes](../assets/gis-samples/osm-tower-cranes.kmz) uses nine procedural animated GLBs (seven forms plus paint variants) and a KML generated from the [bundled OSM snapshot](../assets/gis-samples/osm-tower-cranes.json). Run `bun scripts/build-gis-cranes.ts` to rebuild it. The snapshot and KML data are credited to © OpenStreetMap contributors under [ODbL 1.0](https://www.openstreetmap.org/copyright).
 - **Setting up a clone**: `git lfs install` once per machine (Homebrew: `brew install git-lfs`), then
   `git lfs pull` in a clone made before. Without it the files are their pointers (a few lines of text):
   the app shows no regional surface, no astronaut. kerr-mini has no git-lfs yet — its clone pulled by

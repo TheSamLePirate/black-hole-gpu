@@ -412,6 +412,11 @@ describe("a model file added alone (the service, then the craft's pass)", () => 
     expect(i).toBeDefined();
     // 100 m below the camera, along the ellipsoid's normal there
     expect(Math.hypot(...i!.rel)).toBeCloseTo(100, 1);
+    // A replacement model still masks buildings; a crane must leave the buildings below its jib visible.
+    expect(models.masks).toHaveLength(1);
+    f.props.building_mask = "off";
+    expect(models.instances(V)).toHaveLength(1);
+    expect(models.masks).toEqual([]);
     // a device recreated (its meshes gone): forgotten at the next frame, asked again at the one after
     made.clear();
     expect(models.instances(V)).toEqual([]);
