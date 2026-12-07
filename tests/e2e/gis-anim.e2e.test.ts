@@ -631,6 +631,10 @@ test.skipIf(!E2E)(
       __bh.touch();
       return true;
     })()`);
+      const defaults = `__bh.gis.sources().filter((s) => s.state === "ready" &&
+        ["Tour Eiffel", "Cranes of the World · OpenStreetMap"].includes(s.title))`;
+      await app.waitProgress(`${defaults}.length === 2`, "la Tour Eiffel et les Grues du monde actives par défaut", { maxMs: 30_000 });
+      expect(await app.js<boolean>(`${defaults}.every((s) => __bh.gis.layers(s.id).some((l) => l.shown))`)).toBe(true);
       expect(await app.js("__bh.gis.open()")).toBeNull();
       expect(
         await app.js<boolean>(`(() => {
@@ -672,6 +676,9 @@ test.skipIf(!E2E)(
       await app.stepDone("41 m de hauteur, 60 m de portée");
 
       await app.step("Arrêter l’animation");
+      await app.waitProgress('!!document.querySelector("[data-testid=gis-card-anim]")', "la fiche propose les commandes d’animation", {
+        maxMs: 5_000,
+      });
       await app.click("[data-testid=gis-anim-play]");
       await app.waitProgress(`${row}?.settings.playing === false && ${row}?.running === false`, "animation arrêtée", { maxMs: 15_000 });
       await app.shot(`${OUT}/osm-hirtshals-card.png`);

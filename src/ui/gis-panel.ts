@@ -366,6 +366,7 @@ export class GisPanel {
     g.on((e) => {
       // (a picture come in: nothing in the panel changed)
       if (this.root.hidden || e === "image") return;
+      if (e === "animation-ready") return this.renderCard();
       this.renderNav();
       if (e === "view") return;
       if (e === "selected") this.renderCard();
@@ -1168,12 +1169,14 @@ export class GisPanel {
     this.g.setBody(b);
     this.say(tf("Reading {0}…", t(s.title)));
     try {
-      const sid = await this.g.addFile(s.file, await sampleBytes(s), { body: b });
+      const sid = await this.g.addExample(s, () => sampleBytes(s));
+      if (!sid) return null;
       const src = this.g.sources.get(sid);
       if (src?.state === "error") {
         this.say(tf("Not added: {0}", src.error ?? "?"), true);
         return sid;
       }
+      for (const layer of src?.layers ?? []) if (!this.g.shown(layer, b)) this.g.setVisible(layer, true);
       this.openFolders.add(sid);
       this.say(tf("{0} added", t(s.title)));
       const why = this.g.look(s.view.from, s.view.aim, b);

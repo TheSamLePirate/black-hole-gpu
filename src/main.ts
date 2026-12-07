@@ -45,6 +45,7 @@ import { CharacterHud } from "./ui/characterhud";
 import { FootHud, type CompassMark } from "./ui/foothud";
 import { AtlasPage, type AtlasAction, type AtlasPlace } from "./ui/atlas";
 import { GisService } from "./gis/service";
+import { GIS_SAMPLES, sampleBytes } from "./gis/samples";
 import { idbStore } from "./gis/store";
 import { atlasGis } from "./gis/atlas-layers";
 import { bodyFigure, type GisBody } from "./gis/body";
@@ -7825,6 +7826,10 @@ async function main() {
   });
   // (the project read: its layers, then — G5, 5th lot — the building selected and the layers joined put back, below)
   const gisLoaded = gis.load();
+  for (const sample of GIS_SAMPLES) {
+    if (sample.defaultOn)
+      void gis.addExample(sample, () => sampleBytes(sample), true).catch((e) => console.warn("[gis] example not loaded", sample.id, e));
+  }
   // the GIS 3D objects (gis/models3d.ts, PLAN-GIS-VIEWER-AAA G4-3D): KML Models, glTF/GLB, COLLADA and extruded polygons drawn by
   // the craft's pass as dynamic meshes — lit, shadowed and in the scene's depth as the traffic —, in the free camera only
   const gisModels = new GisModels(

@@ -311,16 +311,16 @@ export class GisModels {
   }
 
   private async make(f: GisFeature, key: string, stamp: unknown = null, now = 0) {
+    const prev = this.states.get(key);
+    let anim: ModelAnim | undefined;
     try {
       let verts: Float32Array, idx: Uint32Array;
       let r = 1;
       let h: number | undefined;
       let rings: [number, number][][] | undefined;
       let footMask: [number, number][] | undefined;
-      let anim: ModelAnim | undefined;
       let reach: { lo: Vec3; hi: Vec3 } | undefined;
       const model = (f as GisFeature & { model?: FeatureModel }).model;
-      const prev = this.states.get(key);
       let src = prev?.state === "ready" ? prev.src : undefined;
       if (model) {
         src ??= await this.readSource(f, model, key);
@@ -401,7 +401,9 @@ export class GisModels {
       this.states.set(key, { state: "error", why: (e as Error).message });
       this.stats.failed++;
       this.g.noteOn(f.layerId.slice(0, f.layerId.indexOf("/")), `a 3D object not drawn (${f.name || f.id}: ${(e as Error).message})`);
+      return;
     }
+    if (anim && (prev?.state !== "ready" || !prev.anim)) this.g.animationReady(f.id);
   }
 
   /** An extruded polygon's mesh about its anchor (its first corner on the ground). */

@@ -402,6 +402,7 @@ export function gisApi(
         body: s.body ?? "earth",
         title: s.title,
         credit: s.credit,
+        defaultOn: s.defaultOn === true,
       })),
     /** one example added as a file (kept, offline) and looked at, as the panel's « Examples »: its source's id, null unknown */
     example: (id: string) => panel.addExample?.(id) ?? Promise.resolve(null),

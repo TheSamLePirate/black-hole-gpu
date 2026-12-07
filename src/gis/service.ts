@@ -183,8 +183,8 @@ function importOpts(o: ImportOptions): ImportOptions | null {
   return Object.keys(k).length ? k : null;
 }
 
-/** changed: the project; selected: the selection; image: a picture came (icons, ground overlays — draw again) */
-export type GisEvent = "changed" | "selected" | "image" | "view";
+/** Project, selection, imagery, view, or playback controls for the selected 3D object. */
+export type GisEvent = "changed" | "selected" | "image" | "view" | "animation-ready";
 
 export interface GisSummary {
   sources: {
@@ -225,6 +225,9 @@ export class GisService {
   open = false;
   private listeners = new Set<(e: GisEvent) => void>();
   private saving: Promise<void> = Promise.resolve();
+  private restoring: Promise<void> = Promise.resolve();
+  private introducedExamples = new Set<string>();
+  private loadingExamples = new Map<string, Promise<string>>();
   /** bumped at every change: the drawers' cache key */
   rev = 0;
   /** the KMZ archives read: their entries (a source's, a linked KMZ's `<source>~<n>`) */
@@ -275,10 +278,14 @@ export class GisService {
       buildings: this.buildings,
       animations: this.animations,
       views: this.views,
+      introducedExamples: [...this.introducedExamples],
     };
   }
   /** (G4-3D, animations) the 3D objects' animations as the player set them (gis/models3d.ts GisAnimations), by feature */
   animations: Record<string, GisAnimKept> = {};
+  animationReady(featureId: string) {
+    if (this.selected === featureId) this.emit("animation-ready");
+  }
   /** (G4-3D, animations) a feature's animation settings kept with the project (null: its own again — its attributes, the defaults) */
   keepAnimation(featureId: string, k: GisAnimKept | null) {
     const was = JSON.stringify(this.animations[featureId] ?? null);
@@ -305,7 +312,12 @@ export class GisService {
   }
 
   /** The project read back (after a reload): the sources, their layers, the KML documents parsed again. */
-  async load() {
+  load() {
+    this.restoring = this.restore();
+    return this.restoring;
+  }
+
+  private async restore() {
     let p: GisProject | null = null;
     try {
       p = await this.store.loadProject();
@@ -313,6 +325,7 @@ export class GisService {
       console.warn("[gis] project not read", e);
     }
     if (!p) return;
+    this.introducedExamples = new Set(p.introducedExamples ?? []);
     for (const s of p.sources) this.sources.set(s.id, s);
     for (const l of p.layers) this.layers.set(l.id, l);
     if (p.buildings) this.buildings = { selected: p.buildings.selected ?? null, joins: p.buildings.joins ?? [] };
@@ -346,6 +359,27 @@ export class GisService {
         }
       }
     this.emit("changed");
+  }
+
+  /** Adds a shipped sample through the normal KMZ importer, sharing a concurrent installation. */
+  async addExample(sample: { id: string; file: string; body?: GisBody }, read: () => Promise<ArrayBuffer>, automatic = false) {
+    await this.restoring;
+    if (automatic && this.introducedExamples.has(sample.id)) return null;
+    const pending = this.loadingExamples.get(sample.id);
+    if (pending) return pending;
+    const install = async () => {
+      const body = sample.body ?? "earth";
+      const existing = this.bodySources(body).find((s) => s.url === `file:${sample.file}` && s.state === "ready");
+      const id = existing?.id ?? (await this.addFile(sample.file, await read(), { body }));
+      if (this.sources.get(id)?.state === "ready" && !this.introducedExamples.has(sample.id)) {
+        this.introducedExamples.add(sample.id);
+        await this.save();
+      }
+      return id;
+    };
+    const task = install().finally(() => this.loadingExamples.delete(sample.id));
+    this.loadingExamples.set(sample.id, task);
+    return task;
   }
 
   // ---------------------------------------------------------------- resources

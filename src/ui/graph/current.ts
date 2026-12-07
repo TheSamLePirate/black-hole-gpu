@@ -297,7 +297,7 @@ export const CURRENT_UI_GRAPH: UiGraph = {
       modesAllowed: ["free"],
       userFacing: true,
       automation: { bh: "__bh.gis", tars: "interface.open:gis" },
-      note: "WindowManager and project persistence. Cranes of the World uses gis-examples, __bh.gis.example and TARS gis example. Its feature card exposes model provenance and playback.",
+      note: "WindowManager and project persistence. Eiffel Tower and Cranes of the World appear on first use; the project keeps hide and remove. gis-examples, __bh.gis.example and TARS use the same importer. Crane cards expose provenance and playback, even when selected while their models load.",
     },
     {
       id: "obc-console",

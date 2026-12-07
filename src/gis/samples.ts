@@ -16,6 +16,7 @@ export interface GisSample {
   /** its file's name in the project */
   file: string;
   url: string;
+  defaultOn?: true;
   /** where it is looked at from once added: a place and a point aimed at, each with its height over the ground [m] */
   view: { from: { lat: number; lon: number; agl: number }; aim: { lat: number; lon: number; agl: number } };
   credit: string;
@@ -25,6 +26,7 @@ export const GIS_SAMPLES: readonly GisSample[] = [
   {
     id: "tour-eiffel",
     body: "earth",
+    defaultOn: true,
     title: "Eiffel Tower (3D model, Paris)",
     file: "tour-eiffel.kmz",
     url: eiffelUrl,
@@ -35,6 +37,7 @@ export const GIS_SAMPLES: readonly GisSample[] = [
   {
     id: "osm-tower-cranes",
     body: "earth",
+    defaultOn: true,
     title: "Cranes of the World (OpenStreetMap, animated)",
     file: "osm-tower-cranes.kmz",
     url: cranesUrl,

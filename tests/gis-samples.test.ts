@@ -17,6 +17,43 @@ import { geodeticToCart, WGS84_A, WGS84_F } from "../src/system/ellipsoid";
 
 const KMZ = new URL("../assets/gis-samples/tour-eiffel.kmz", import.meta.url).pathname;
 
+test("shipped examples appear once without moving the view, and hiding and removing survive reload", async () => {
+  const store = memoryStore();
+  const first = new GisService(store);
+  const tower = { id: "tour-eiffel", file: "tour-eiffel.kml", body: "earth" } as const;
+  const cranes = { id: "osm-tower-cranes", file: "osm-tower-cranes.kml", body: "earth" } as const;
+  let reads = 0;
+  const read = async () => {
+    reads++;
+    return new TextEncoder().encode("<kml><Placemark><Point><coordinates>2,48</coordinates></Point></Placemark></kml>").buffer;
+  };
+  first.setBody("moon");
+  const [towerId, same, craneId] = await Promise.all([
+    first.addExample(tower, read, true),
+    first.addExample(tower, read),
+    first.addExample(cranes, read, true),
+  ]);
+  expect(same).toBe(towerId);
+  expect(reads).toBe(2);
+  expect(first.body).toBe("moon");
+  const towerLayer = first.sources.get(towerId!)!.layers[0]!;
+  expect(first.shown(towerLayer, "earth")).toBe(true);
+  first.setVisible(towerLayer, false);
+  expect(first.remove(craneId!)).toBe(true);
+  await first.flush();
+
+  const second = new GisService(store);
+  const restore = second.load();
+  expect(await second.addExample(tower, read, true)).toBeNull();
+  expect(await second.addExample(cranes, read, true)).toBeNull();
+  await restore;
+  expect(second.shown(towerLayer)).toBe(false);
+  expect(second.sources.has(craneId!)).toBe(false);
+  expect(reads).toBe(2);
+  expect(await second.addExample(cranes, read)).toBe(craneId);
+  expect(reads).toBe(3);
+});
+
 test("the OSM crane example covers its worldwide snapshot, assigns evidenced variants and keeps hoists attached", async () => {
   type Point = { lon: number; lat: number };
   type Entry = { id: number } & ((Point & { type: "node" }) | { type: "way" | "relation"; center: Point });

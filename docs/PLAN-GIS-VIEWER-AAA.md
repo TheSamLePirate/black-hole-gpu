@@ -240,7 +240,11 @@ ED-269 des zones drones).
 
 ## 11. Grues du monde OpenStreetMap
 
-Ouvrir **SIG → Exemples → Grues du monde (OpenStreetMap, animées)**. La vue s’ouvre sur
+**Grues du monde** et **Tour Eiffel** sont visibles dès le premier chargement du projet SIG sur Terre,
+sans déplacement de la caméra. Le projet garde ensuite les couches masquées ou les sources retirées.
+En vol, le bouton **données SIG** commande leur affichage comme celui des autres couches.
+
+Pour se rendre sur place, choisir **SIG → Exemples → Grues du monde (OpenStreetMap, animées)**. La vue s’ouvre sur
 [la grue de Hirtshals](https://www.openstreetmap.org/node/4762276268), dont les tags donnent 41 m de hauteur
 et 60 m de portée. Les autres grues sont cherchables par nom, attribut ou identifiant OSM. Les commandes de la
 fiche et `__bh.gis.animate` pilotent le cycle de 48 s. Par défaut, les grues actives jouent à moins de 450 m et

@@ -168,6 +168,9 @@ test.skipIf(!E2E)(
 
       // ---------------------------------------------------------------- 2
       await app.step("2 · Paris sans la tour");
+      const defaultTower = '__bh.gis.sources().find((s) => s.title === "Tour Eiffel" && s.state === "ready")';
+      await app.waitProgress(`!!(${defaultTower})`, "la Tour Eiffel active par défaut", { maxMs: 30_000 });
+      await app.js(`__bh.gis.remove((${defaultTower}).id)`);
       check((await look(FROM, AIM)) === null, "look() from the Trocadéro");
       await groundIn("Paris's ground and buildings");
       check((await look(FROM, AIM)) === null, "look() again on the ground loaded");
