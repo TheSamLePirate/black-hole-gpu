@@ -104,6 +104,13 @@ l'état d'une mission ou d'un combat **non sauvé, dit** ; le réseau **« entre
 
 ## Journal
 
+### 2026-12-07 18:25 UTC — Budget CPU A320 mesuré après la suite parallèle
+
+- Contribution à la destination · Vérification de l’expérience complète (§19) et séparation des preuves fonctionnelles et des mesures. Le run Pages `47881030469` sur `da5319c9c` échouait sur un seul chronométrage A320, 571,6 µs pour un seuil de 500 µs, pendant la suite parallèle (3 553 tests passés).
+- Réalisé · Le test de 6 000 pas vérifie les bus alimentés et finis ainsi que la pression hydraulique. Les quatre chemins du workflow Pages relancent ensuite ce cas seul avec `A320_SYSTEMS_PERF=1`, en conservant le seuil de 500 µs. Contrat expliqué dans `docs/VERIFICATION-FORMELLE.md`. Aucun système produit modifié, graphes de simulation existants conservés.
+- Preuves · Cas A320 local passé (5/5), puis budget dédié passé (46,4 µs par pas sur le M1 Max). Les mesures locales et du runner ont des contextes différents et ne constituent pas un A/B de performance.
+- Limites · Validation du nouveau workflow GitHub encore à effectuer. Aucun gain du simulateur revendiqué.
+
 ### 2026-12-07 17:26 UTC — Exemples SIG actifs par défaut
 
 - Contribution à la destination · G4-3D, stratégie §§7.16 et 19.11. Les deux exemples terrestres enrichissent la scène dès la première ouverture du projet, en reprenant le chargement de fichiers et le rendu des objets SIG.

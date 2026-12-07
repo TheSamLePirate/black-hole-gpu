@@ -82,6 +82,8 @@ jobs:
       - run: bun scripts/check-wgsl.ts
       - run: bun scripts/check-forest.ts --rays 2000
       - run: bun test --parallel --timeout 30000 --reporter=junit --reporter-outfile=junit.xml
+      - name: A320 systems CPU budget after the parallel suite
+        run: A320_SYSTEMS_PERF=1 bun test tests/a320-systems.test.ts -t "6 000 frames"
       - if: always()
         uses: actions/upload-artifact@v4
         with:
@@ -193,6 +195,8 @@ jobs:
           bun scripts/check-wgsl.ts
           if [ -f scripts/check-forest.ts ]; then bun scripts/check-forest.ts --rays 2000; fi
           bun test --parallel --timeout 30000 --reporter=junit --reporter-outfile=junit.xml
+          # Measure the CPU budget after the parallel workers have finished.
+          A320_SYSTEMS_PERF=1 bun test tests/a320-systems.test.ts -t "6 000 frames"
           bun run build:pages
           tar -cf site-main.tar -C _site .
       # (the built site opened in a browser before it ships — audit QA-02: none was. A gate up to the renderer made — the shaders
@@ -271,6 +275,8 @@ jobs:
           bun scripts/check-wgsl.ts
           if [ -f scripts/check-forest.ts ]; then bun scripts/check-forest.ts --rays 2000; fi
           bun test --parallel --timeout 30000 --reporter=junit --reporter-outfile=junit.xml
+          # Measure the CPU budget after the parallel workers have finished.
+          A320_SYSTEMS_PERF=1 bun test tests/a320-systems.test.ts -t "6 000 frames"
           bun run build:pages
           tar -cf site-test.tar -C _site .
       - if: always() && steps.checkout.outcome == 'success'
@@ -345,6 +351,8 @@ jobs:
           bun scripts/check-wgsl.ts
           if [ -f scripts/check-forest.ts ]; then bun scripts/check-forest.ts --rays 2000; fi
           bun test --parallel --timeout 30000 --reporter=junit --reporter-outfile=junit.xml
+          # Measure the CPU budget after the parallel workers have finished.
+          A320_SYSTEMS_PERF=1 bun test tests/a320-systems.test.ts -t "6 000 frames"
           bun run build:pages
           tar -cf site-ineptie.tar -C _site .
       - if: always() && steps.checkout.outcome == 'success'

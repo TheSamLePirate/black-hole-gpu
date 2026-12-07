@@ -126,6 +126,13 @@ Le dépôt compte aujourd'hui **693 fichiers E2E** (`tests/e2e/*.e2e.test.ts`) e
 | **`probe-perf`** | `tests/e2e/probes/` ou `scripts/probes/` | Benchmarks GPU/CPU, A/B, thermique, temps de compilation, budget mémoire | **Mesure chiffrée** (pas un test fonctionnel ordinaire) |
 | **`tool-media`** | `scripts/media/` (hors `tests/e2e/`) | Films promo, captures marketing, galeries, tournages cinématiques | **Outil de production**, jamais mélangé aux tests de régression |
 
+**Budget CPU A320, 7 décembre 2026.** Le test `a320-systems.test.ts` vérifie les sorties électriques et
+hydrauliques après 6 000 pas dans la suite parallèle. Le seuil historique de **500 µs par pas** est vérifié ensuite,
+dans une invocation dédiée, une fois les autres fichiers de tests terminés
+(`A320_SYSTEMS_PERF=1 bun test tests/a320-systems.test.ts -t "6 000 frames"`).
+Le workflow Pages applique cette séquence aux PR et aux révisions publiées. Le temps de la suite parallèle reste
+informatif, car il comprend la concurrence CPU des autres fichiers.
+
 ### 5.2 Critère d'utilité d'un test (règle de tri)
 Avant de conserver ou d'écrire un E2E, répondre à 3 questions :
 1. **Qu'apprend-on quand il passe ?** (Quel invariant ou parcours utilisateur réel est garanti ?)
