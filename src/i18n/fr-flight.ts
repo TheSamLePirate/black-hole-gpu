@@ -55,6 +55,7 @@ export default {
   "2 min": "2 min",
   "Formation on the lock: lock an airliner first (Tab)": "Formation sur la cible : verrouillez d'abord un avion de ligne (Tab)",
   "Deck landing: the F-35B's": "Appontage : celui du F-35B",
+  "Deck landing: the F-35's": "Appontage : celui du F-35",
   "Deck landing: that carrier is not at sea": "Appontage : ce porte-avions n'est pas en mer",
   "Deck landing: the deck's map still loading": "Appontage : la carte du pont se charge encore",
   "Deck landing: too heavy to hover — {0} t, {1} t at most: {2} kg of fuel to burn":

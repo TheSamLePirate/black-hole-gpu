@@ -37,6 +37,10 @@ les preuves restent dans les entrées datées du journal, dessous. Ce qui est fe
 
 **Dette de vérification temporaire (6 déc.)** : ~~à la demande de Sam, un bloc de `tests/pause-menu.test.ts` est ignoré pour débloquer la CI~~ — **résolu (`b062f6c18`)**, test réactivé avec les 5 modes (`mode-airport` inclus), 4/4 PASS.
 
+**Catalogue E2E (7 déc.)** : entrées `ui-layout-audit` et `flight-transitions-fuzz` ajoutées depuis leurs en-têtes ; 572/572 fichiers catalogués, test de complétude 3/3 et preuves formelles sans violation. Correction documentaire du blocage CI, aucun changement du jeu ni gain de rendu revendiqué.
+
+**Traduction CI (7 déc.)** : message de refus d'appontage hors F-35 traduit dans `fr-flight.ts` ; les deux suites qui échouaient dans le run `47720295419` passent localement (8/8). `bun run check` PASS (96/96 shaders, 0 violation formelle), `bun test` : 3 570 PASS / 2 508 ignorés / 0 échec. Prochaine CI à constater avant de déclarer le déploiement rétabli.
+
 **Test Crew (6 déc.)** : seuil mural de 15 ms remplacé, à la demande de Sam, par l'envoi synchrone et le contenu de commande ; aucun nouveau `skip`, aucun changement du produit. Suite locale et témoin d'envoi différé vérifiés. CI de `3a182e514` : **3 510 réussites, 2 476 ignorés, 0 échec**, build et smoke test réussis. Blocage suivant, documentaire : site à 988 Mo ; copies web recompressées, build local à **873,41 Mo** pour un plafond de 900 Mo. Assemblage distant à constater après le push.
 
 **Les chiffres de référence (scène J0, Toulon-Hyères, vol)** — [fiche J0 de sortie de J2](docs/progress/j0/FICHE-kerr-mini-2026-11-13-sortie.md) :
@@ -99,6 +103,22 @@ l'état d'une mission ou d'un combat **non sauvé, dit** ; le réseau **« entre
 **Parcours joueur (5 déc.)** — [Contre-analyse et inventaire](docs/analyse-parcours-joueur/CONTRE-ANALYSE.md). Priorité proposée au secours Ranger–Endurance, à la visibilité des aurores et au retour au poste en A320. Lecture statique.
 
 ## Journal
+
+### 2026-12-07 01:43 UTC — CI : traduction du refus d'appontage F-35
+
+- Contribution à la destination : messages de pilotage accessibles en français et preuves de complétude de l'expérience (§19), sans modification du modèle de vol ni du rendu.
+- Constat : run GitHub Actions `47720295419`, révision `37d88e3d7` : 3 549 tests réussis, deux échecs (catalogue E2E et couverture française). La traduction manquante `Deck landing: the F-35's` se reproduit localement.
+- Réalisé : entrée française ajoutée à `src/i18n/fr-flight.ts` ; les deux lignes du catalogue du lot précédent sont incluses dans le même correctif CI. Les contrôles existants restent stricts.
+- Preuves : `bun test tests/i18n.test.ts tests/e2e-catalogue.test.ts` : 8/8 PASS, valeurs interpolées et cohérence des dictionnaires comprises.
+- Vérifications complètes (02:02 UTC) : `bun run check` PASS (TypeScript, 96/96 shaders compilés sur Apple, preuves formelles sans violation ; avertissements Biome existants non bloquants) ; `bun test` : 3 570 réussites / 2 508 ignorés / 0 échec, 1 364 fichiers, 1 164,90 s. Sources locales : `/tmp/black-hole-ci-fix-check.log`, `/tmp/black-hole-ci-fix-tests.log`.
+- Limites / suite : aucun changement de graphe ou d'action métier ; CI après push à suivre, aucun e2e navigateur ni mesure GPU propre à ce lot.
+
+### 2026-12-07 00:16 UTC — CI : compléter le catalogue E2E
+
+- Contribution à la destination : traçabilité des preuves de l'expérience complète (§19), en conservant le contrôle de complétude existant.
+- Réalisé : `bun scripts/e2e-catalogue.ts --write` ajoute dans `docs/E2E-CATALOGUE.md` les lignes manquantes de `ui-layout-audit.e2e.test.ts` (échec CI signalé) et `flight-transitions-fuzz.e2e.test.ts` (ajout ultérieur déjà présent dans le dépôt).
+- Preuves : échec reproduit localement avec les deux absences, puis catalogue 572/572 ; `bun test tests/e2e-catalogue.test.ts` 3/3 PASS, témoins positif/négatif inclus ; `bun run check:proofs` sans violation ; `proof-impact.ts` sans preuve impactée ; `pipeline-inventory.ts --check` PASS.
+- Limites / suite : modification documentaire uniquement ; aucun e2e navigateur, suite unitaire complète ou mesure GPU exécuté. La prochaine CI distante reste à constater.
 
 ### 2026-12-06 16:55 UTC — Vitrine : respecter le budget Pages en gardant HDR10 et secours SDR
 
