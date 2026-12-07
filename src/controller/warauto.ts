@@ -53,6 +53,11 @@ function warAutoSet(this: CameraController, on?: boolean, o: { spectate?: boolea
   }
   if (fleet.active !== "f35") return t("War autopilot: the F-35's");
   if (!this.mission || !this.combat) return t("War autopilot: in a mission");
+  if (this.ilsRun) this.ilsOff();
+  if (this.deckRun) this.deckOff();
+  this.trapRun = null;
+  if (this.aar) this.aarOff();
+  if (this.aero) this.aeroStop();
   this.warAuto = {
     on: true,
     task: "",

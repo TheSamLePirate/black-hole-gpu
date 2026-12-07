@@ -54,6 +54,7 @@ function a320EasyTakeoff(this: CameraController): string {
   // (CONF 1+F — the flap lever's first notch —, the parking brake off, TOGA; the A/THR armed by the levers' detent)
   this.airFlight.cfg.flaps = 0.25;
   this.a320Park = false;
+  this.a320Taxi = null;
   this.gearDown = true;
   this.pilot.throttle = 1;
   this.a320To = { phase: "roll", liftAt: null, field: this.geoNow()?.alt ?? 0 };

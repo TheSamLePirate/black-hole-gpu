@@ -15472,3 +15472,20 @@ Stratégie §7.7 (la forêt de moyenne distance), [PLAN-VEGETATION-V2](docs/PLAN
   - Intégration dans `scripts/check-proofs.ts`, `scripts/dashboard/proofs.ts`, `docs/VERIFICATION-FORMELLE.md` et `docs/CARTOGRAPHIE-GUERRE-ACTIVITES-RESEAU.md`.
 - **Preuves** : `bun run check:proofs` **8/8 PASS**, `32/32` tests unitaires de preuves (témoins positifs & négatifs règle 3), `pre-push` complet (`biome`, `tsc`, 96/96 WGSL, `check-proofs`).
 - **Suite** : toute la suite de 8 piliers est désormais exécutée automatiquement à chaque `bun run check` et `git push`, et lisible dans le Dashboard (`#proofs`).
+
+
+### 2026-12-07 00:05 UTC — Vérification formelle AAA 16 piliers, Pilier 0 AST (Code ⊆ Graphe · META-1..13) & exclusions mutuelles de vol
+
+- Contribution à la destination : §19 (expérience complète, réversibilité, absence de régression silencieuse) et processus permanent [docs/VERIFICATION-FORMELLE.md](docs/VERIFICATION-FORMELLE.md).
+- Réalisé :
+  - **Pilier 0 (`completeness-graph`, `META-1..13`)** dans `src/systems/graph/completeness.ts` & `completeness-manifests.ts` : extraction TypeScript AST bidirectionnelle (`Code ⇔ Graphe`) couvrant 100 % des 89 contrôleurs, 533 fichiers systèmes (0 wildcard de dossier), 440 propriétés d'état `CameraController`, 52 listeners `keydown`/`wheel`, 25 handlers `onEscape()`, 404 clés `Settings`, et les contrats comportementaux (`inhibitsGcas`, `clearsOnBackspace`, `clearsOnCraftSwitch`, `leaveActivity`, exclusions mutuelles dans les corps de `aarBegin`, `deckLand`, `trapLand`, `ilsStart`, `icptStart`, `warAutoSet`, `aeroStart`, `a320EasyTakeoff`).
+  - **Piliers 10–15** (`maneuvers-graph`, `eva-foot-graph`, `maps-wheels-graph`, `f35-avionics-graph`, `a320-avionics-graph`, `avoidance-protections-graph`) intégrés à `bun run check:proofs` et au cockpit Dashboard `#proofs` (`scripts/dashboard/proofs.ts`).
+  - **Corrections réelles de vol trouvées par l'audit AST** : inhibitions manquantes Auto-GCAS/ACAS (`aar`, `aero`, `stoRun`, `catRun`, `ejection` dans `src/controller/gcas.ts`), nettoyage `a320Taxi` & `tank320` (`src/controller/release.ts`), exclusions mutuelles manquantes dans `deckLand()`, `aarBegin()`, `ilsStart()`, `icptStart()`, `warAutoSet()`, `aeroStart()`, garde appareil `fleet.active !== "f35"` dans `trapLand()`, nettoyage `a320Taxi` dans `a320EasyTakeoff()`, et reset `spaceCourse`/`qual` dans Pause `leaveActivity()`.
+  - Commits sur `main` : `f44b288fe`, `39ebfca6f`, `daec285a7`, `6ad75fbc4`, `333c3d673`, `2c620defa`, `b739086ae`, `ce08f7b26` + lot final d'exclusions comportementales.
+- Preuves :
+  - Vérifié statiquement : `bun run check:proofs` (**16/16 suites PASS**, 0 violation, < 1 s), `pre-push` 6/6 (`biome ci`, `tsc`, `check-wgsl`, `gen-layouts`, `check-proofs`, `check-repo-size`).
+  - Vérifié en unitaire : `bun test tests/system-pillars.test.ts` (**14/14 PASS**, témoins négatifs et positifs règle 3).
+  - Observé en E2E Chrome live : `bun run e2e ui-layout-audit` (**4/4 PASS**, 0 chevauchement, 0 erreur JS).
+  - Non vérifié dans ce lot : pas de campagne E2E de fuzzing multi-transitions vol/protections en Chrome, ni de mesure GPU/perf (aucun shader ni passe de rendu modifié).
+- Limites / transitions restantes : la parité d'entrées Clavier ↔ Souris ↔ Manette (`ACT-6`, auditée par sonde temporaire) est reportée à plus tard sur décision de Sam.
+- Suite : E2E de fuzzing multi-transitions vol/approches/protections en Chrome puis, plus tard, invariant `ACT-6` (parité Souris & Manette).

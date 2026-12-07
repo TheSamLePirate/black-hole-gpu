@@ -106,6 +106,7 @@ function nearWires(c: CameraController, within = 6000) {
  * gate astern, down the glide path at its approach speed, the hook and the gear down. What to say; null: none near.
  */
 function trapLand(this: CameraController, kind?: CarrierId, o: { case?: RecoveryCase; marshal?: number } = {}): string | null {
+  if (fleet.active !== "f35") return t("Deck landing: the F-35's");
   const near = this.carrierNow()
     .filter((c) => (!kind || c.sp.kind === kind) && LANDING[c.sp.kind])
     .map((c) => {

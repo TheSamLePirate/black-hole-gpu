@@ -236,11 +236,12 @@ function ilsStart(
   }
   if (this.form) this.formOff();
   if (this.icpt) this.icptOff();
-  // MAN-1: Strict mutual exclusion between ILS approach and AAR / aerobatics
+  // MAN-1: Strict mutual exclusion between ILS approach and AAR / aerobatics / carrier deck / warAuto
   if (this.aar) this.aarOff();
   if (this.aero) this.aeroStop();
+  if (this.deckRun) this.deckOff();
+  if (this.warAuto) this.warAutoSet(false);
   this.trapRun = null;
-  this.deckRun = null;
   this.holdPat = null;
   this.brk = null;
   if (this.stovl.on) this.stovl.on = false;

@@ -130,6 +130,13 @@ function aeroState(this: CameraController, run: Pick<AeroRun, "o" | "E" | "N" | 
 function aeroStart(this: CameraController, id: FigureId | "box", mode: "demo" | "judge"): string {
   const o = this.netOwn();
   if (!o || !this.airFlight.inAir || fleet.active !== "f35") return t("The figures: in the F-35, in the air");
+  if (this.ilsRun) this.ilsOff();
+  if (this.deckRun) this.deckOff();
+  this.trapRun = null;
+  if (this.aar) this.aarOff();
+  if (this.form) this.formOff();
+  if (this.icpt) this.icptOff();
+  if (this.warAuto) this.warAutoSet(false);
   const U = unit(o.p as V3);
   const E = unit(cross([0, 0, 1], U));
   const N = cross(U, E);

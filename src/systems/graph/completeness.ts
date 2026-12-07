@@ -920,9 +920,21 @@ export function verifyCompletenessGraph(opts: { repoRoot?: string; injectBug?: b
   };
   const mutualRules: [string, string, string[]][] = [
     ["controller/aar.ts", "aarBegin", ["formOff()", "icptOff()", "ilsOff()", "deckOff()", "trapRun = null", "aeroStop()"]],
-    ["controller/deckland.ts", "deckLand", ["formOff()", "icptOff()", "aarOff()", "ilsOff()", "aeroStop()"]],
-    ["controller/trap.ts", "trapLand", ["formOff()", "icptOff()", "aarOff()", "ilsOff()", "aeroStop()"]],
-    ["controller/ils.ts", "ilsStart", ["aarOff()"]],
+    ["controller/deckland.ts", "deckLand", ['fleet.active !== "f35"', "formOff()", "icptOff()", "aarOff()", "ilsOff()", "aeroStop()"]],
+    ["controller/trap.ts", "trapLand", ['fleet.active !== "f35"', "formOff()", "icptOff()", "aarOff()", "ilsOff()", "aeroStop()"]],
+    ["controller/ils.ts", "ilsStart", ["aarOff()", "aeroStop()", "deckOff()", "warAutoSet(false)"]],
+    ["controller/intercept.ts", "icptStart", ["formOff()", "aarOff()", "ilsOff()", "deckOff()", "trapRun = null", "aeroStop()"]],
+    [
+      "controller/warauto.ts",
+      "warAutoSet",
+      ['fleet.active !== "f35"', "ilsOff()", "deckOff()", "trapRun = null", "aarOff()", "aeroStop()"],
+    ],
+    [
+      "controller/aerobatics.ts",
+      "aeroStart",
+      ['fleet.active !== "f35"', "ilsOff()", "deckOff()", "trapRun = null", "aarOff()", "formOff()", "icptOff()", "warAutoSet(false)"],
+    ],
+    ["controller/a320assist.ts", "a320EasyTakeoff", ['fleet.active !== "a320"', "a320Taxi = null"]],
   ];
   for (const [relPath, fnName, tokens] of mutualRules) {
     const body = extractFnBody(relPath, fnName);
