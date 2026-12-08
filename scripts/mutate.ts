@@ -30,7 +30,16 @@ export interface Mutant {
   id: string;
   file: string;
   line: number;
-  op: "arbiter-call-removed" | "owner-off-noop" | "craft-flag-flipped" | "variant-flipped" | "guard-disabled" | "statement-removed";
+  op:
+    | "arbiter-call-removed"
+    | "owner-off-noop"
+    | "craft-flag-flipped"
+    | "variant-flipped"
+    | "guard-disabled"
+    | "statement-removed"
+    | "rule-disabled"
+    | "comparison-flipped"
+    | "escape-element-removed";
   /** the text replaced, and its replacement */
   before: string;
   after: string;
@@ -184,7 +193,109 @@ const GUIDANCE_DOMAIN: Domain = {
   },
 };
 
-export const DOMAINS: Domain[] = [GUIDANCE_DOMAIN];
+/** The Escape key (V5a): its decision table, the front surface's choice, its stack; and each window registering its element. */
+const ESCAPE_DOMAIN: Domain = {
+  id: "escape",
+  text: "the Escape key: ui/keys.ts (ESCAPE_RULES, the front's choice, the stack), the WindowManager's link, each window's onEscape(close, el)",
+  threshold: 0.9,
+  verify: [
+    ["bun", "test", "tests/verify/ui-escape.test.ts", "tests/verify/machine.test.ts"],
+    // (each window's element given: META-8 — the stand-in DOM of the explorer cannot see the real files' wiring)
+    ["bun", "scripts/check-proofs.ts"],
+  ],
+  mutants(read) {
+    const out: Mutant[] = [];
+    const add = (sf: ts.SourceFile, file: string, op: Mutant["op"], node: ts.Node, after: string, tag: string) => {
+      out.push({
+        id: `${op}:${file.replace(/^src\//, "")}:${lineOf(sf, node.getStart(sf))}:${tag}`,
+        file,
+        line: lineOf(sf, node.getStart(sf)),
+        op,
+        before: node.getText(sf),
+        after,
+        start: node.getStart(sf),
+        end: node.getEnd(),
+      });
+    };
+    {
+      const file = "src/ui/keys.ts";
+      const sf = src(file, read(file));
+      // (1) each rule of the table that never fires
+      walk(sf, (n) => {
+        if (ts.isPropertyAssignment(n) && ts.isIdentifier(n.name) && n.name.text === "when" && ts.isArrowFunction(n.initializer)) {
+          const rule = (n.parent as ts.ObjectLiteralExpression).properties.find(
+            (p) => ts.isPropertyAssignment(p) && ts.isIdentifier(p.name) && p.name.text === "outcome",
+          ) as ts.PropertyAssignment | undefined;
+          add(sf, file, "rule-disabled", n.initializer, "() => false", rule?.initializer.getText(sf).replace(/"/g, "") ?? "?");
+        }
+      });
+      // (2) the front's choice, the stack's keeping, the key's execution: guards disabled, statements removed, the tie flipped
+      for (const name of ["escapeFront", "onEscape", "escapeKey", "closeTop"]) {
+        const f = fnNamed(sf, name);
+        if (!f?.body) continue;
+        walk(f.body, (n) => {
+          if (ts.isIfStatement(n))
+            add(sf, file, "guard-disabled", n.expression, "false", `${name}:${n.expression.getText(sf).slice(0, 40)}`);
+          if (ts.isExpressionStatement(n) && !/^(swallow|e\.preventDefault|e\.stopImmediatePropagation)\(/.test(n.getText(sf)))
+            add(sf, file, "statement-removed", n, ";", `${name}:${n.getText(sf).slice(0, 40)}`);
+          if (ts.isBinaryExpression(n) && n.operatorToken.kind === ts.SyntaxKind.GreaterThanEqualsToken)
+            add(sf, file, "comparison-flipped", n.operatorToken, ">", `${name}:>=`);
+        });
+      }
+      // (the closing of the front entry: its removal from the stack, its close)
+      walk(sf, (n) => {
+        if (
+          ts.isVariableDeclaration(n) &&
+          ts.isIdentifier(n.name) &&
+          n.name.text === "closeFront" &&
+          n.initializer &&
+          ts.isArrowFunction(n.initializer)
+        )
+          walk(n.initializer.body, (m) => {
+            if (ts.isExpressionStatement(m)) add(sf, file, "statement-removed", m, ";", `closeFront:${m.getText(sf).slice(0, 40)}`);
+          });
+        // (a bare surface's layer: the modals' — 50 — counted as a window's)
+        if (ts.isVariableDeclaration(n) && ts.isIdentifier(n.name) && n.name.text === "layerOf" && n.initializer)
+          walk(n.initializer, (m) => {
+            if (ts.isIdentifier(m) && m.text === "Z_MODAL") add(sf, file, "comparison-flipped", m, "Z_WINDOW", "layerOf:bare→window");
+          });
+      });
+    }
+    // (3) the WindowManager's link: a window that opens brought to the front
+    {
+      const file = "src/ui/wm/window-manager.ts";
+      const sf = src(file, read(file));
+      walk(sf, (n) => {
+        if (ts.isConstructorDeclaration(n) && n.body)
+          for (const s of n.body.statements) add(sf, file, "statement-removed", s, ";", "constructor:escapeLink");
+      });
+    }
+    // (4) each window's element given to the stack: taken away (registered as a bare surface, at the modals' layer)
+    for (const file of [
+      "src/ui/camerapanel.ts",
+      "src/ui/skypanel.ts",
+      "src/renderdialog.ts",
+      "src/ui/gametools.ts",
+      "src/ui/musicpanel.ts",
+      "src/ui/tars-panel.ts",
+      "src/ui/gis-panel.ts",
+      "src/ui/panel.ts",
+      "src/ui/photo.ts",
+      "src/telescope/telescope-ui.ts",
+      "src/ui/visual-assist.ts",
+      "src/ui/replay.ts",
+    ]) {
+      const sf = src(file, read(file));
+      walk(sf, (n) => {
+        if (ts.isCallExpression(n) && ts.isIdentifier(n.expression) && n.expression.text === "onEscape" && n.arguments.length >= 2)
+          add(sf, file, "escape-element-removed", n, `onEscape(${n.arguments[0]!.getText(sf)})`, file.split("/").pop()!.replace(".ts", ""));
+      });
+    }
+    return out;
+  },
+};
+
+export const DOMAINS: Domain[] = [GUIDANCE_DOMAIN, ESCAPE_DOMAIN];
 
 /** The copy of the tree the mutants are written into: the code and the tests copied, the dependencies and the assets linked. */
 function makeCopy(): string {

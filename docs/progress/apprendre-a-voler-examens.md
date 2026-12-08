@@ -263,6 +263,18 @@ sous 594 m. Mission refilmée sur kerr-mini (run 10, `20261203-023312-promo-miss
 **Ouvert** : la passe de ce court final est notée « Cut » (trop basse tout près), ce qui relève de la finale de 900 m et non du toucher ;
 l'attente de l'ailier n'est pas filmée.
 
+## 2026-12-08 (nuit) — A320 : ⌫ désarme NAV, LOC et l'approche ; « voler vers » arme vraiment la NAV (code changé ; vérifié par l'explorateur, recettes non revolées)
+
+Le monde A320 de l'explorateur (PLAN-VERIFICATION-REELLE V6 : l'avion vole 6 s avant d'être exploré, son AP1 s'engage alors) a
+fait changer deux choses que le joueur peut voir :
+
+- **⌫ désarme aussi ce qui n'est qu'armé** : une NAV armée (ou le LOC, l'approche) survivait à ⌫ et reprenait l'avion un
+  instant plus tard. ⌫ tire maintenant le cap dès que quelque chose est armé.
+- **« Voler vers » sans plan préalable** (la carte, TARS) disait « NAV armed » sans rien armer : la FMGC lisait encore l'état du
+  plan de l'image d'avant. L'AP1 tenait le cap au lieu d'aller au point. La NAV est maintenant armée puis engagée à l'image suivante.
+
+Non revolé en e2e : les recettes A320 de la leçon de navigation (à revoler au prochain passage d'`apprendre-avions`).
+
 ## 2026-12-08 (soir) — Avions, leçon 0 et porte-avions : chaque version ses automatismes, le changement d'appareil au ralenti (code changé ; vérifié par l'explorateur, recettes non revolées)
 
 Le banc de mutation (PLAN-VERIFICATION-REELLE V4) a fait changer trois choses que le joueur peut voir :

@@ -118,7 +118,8 @@ export class ReplayPlayer<R> {
       this.restore = this.host.enter();
       this.build();
       document.body.classList.add("replay");
-      this.unEscape = onEscape(() => this.close());
+      // (with its bar: the replay's layer is its bar's z — 60, over the modals —, V5c)
+      this.unEscape = onEscape(() => this.close(), this.bar ?? undefined);
       addEventListener("keydown", this.onKey, true);
     }
     if (o.trailer) return this.startTrailer();

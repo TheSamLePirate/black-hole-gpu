@@ -738,6 +738,12 @@ export function verifyCompletenessGraph(opts: { repoRoot?: string; injectBug?: b
     "src/ui/musicpanel.ts",
     "src/ui/tars-panel.ts",
     "src/ui/gis-panel.ts",
+    // (V5c: the surfaces whose real layer is not the modals' — the Lab at 4, the photo bar at 40, the telescope at 60)
+    "src/ui/panel.ts",
+    "src/ui/photo.ts",
+    "src/telescope/telescope-ui.ts",
+    "src/ui/visual-assist.ts",
+    "src/ui/replay.ts",
   ];
   // (files that attach a window AND register Escape surfaces that are not that window — each with why)
   const NOT_WINDOW_ESCAPES: Record<string, string> = {

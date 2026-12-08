@@ -1,7 +1,7 @@
 # Plan — Vérification réelle : les graphes sont le code, les preuves explorent le vrai jeu
 
 **État (8 décembre 2026)** : ouvert à la demande de Sam (« tout doit être vérifiable et dans de vrais graphes, 100 % AST ;
-si c'est possible, il faut le faire »). **V0, V1, V2, V2b, V3, V4, V5a et V5b faits le 8 déc.** (D1–D3 acceptées par Sam, §6) ; suite : V5… Mode normal.
+si c'est possible, il faut le faire »). **V0 à V5c faits le 8 déc.** ; V6 en cours (D1–D3 acceptées par Sam, §6) ; suite : V5… Mode normal.
 Le code fait foi ; ce plan dit où il va.
 
 Références : [VERIFICATION-FORMELLE.md](VERIFICATION-FORMELLE.md) (le processus permanent, requalifié au §0 de ce plan),
@@ -83,9 +83,9 @@ mesure (chaque arête extraite parcourue par l'explorateur ou un e2e `journey`),
 | **V4** | Banc de mutation `scripts/mutate.ts` (D3 : 90 %, la nuit en CI — `.github/workflows/mutation.yml` —, jamais en pre-push ; `--jobs` ; mutants équivalents écartés avec leur raison) — **guidage prouvé à 92,5 %** ; score par domaine dans `check:proofs` et l'onglet Preuves ; **ce qu'il a fait corriger** : une seule autorité « qui peut lancer » (`guidanceRefusal` : éjection, appareil, version B/C, demandée avant tout placement) et « que lâche ⌫ » (`releaseGuidance`), la catapulte qui plaçait un A320 ou un avion abandonné, le changement d'appareil qui gardait la manette ; l'explorateur sur six mondes, leurs ordres qui doivent s'engager | **fait 8 déc.** (§5 sexies) |
 | **V5a** | La touche Escape : sa décision en table exécutée (`ui/keys.ts` `ESCAPE_RULES`), la machine déclarée construite depuis elle (`src/verify/machines/escape.ts`), l'explorateur sur le vrai `keys.ts` et le vrai `WindowManager` (`tests/verify/ui-escape.test.ts`, UI-ESC-1..5) ; **ce qu'il a fait corriger** : Escape fermait dans l'ordre d'ouverture — une fenêtre derrière celle cliquée, une fenêtre rouverte restée derrière, une fenêtre ouverte sous la pause ou une modale avant elles — ; il ferme maintenant la surface au premier plan (couche, puis la plus récente) ; garde META-8 : une fenêtre s'inscrit avec son élément | **fait 8 déc.** (§5 septies) |
 | **V5b** | Modes de jeu : le vrai planificateur `game/modes.ts` `planMode` (exécuté par `setGameMode`, lu par les onglets de la barre haute) exploré sur tous les états atteignables depuis les départs du jeu, ses étapes par leurs effets déclarés (`src/verify/machines/modes.ts` `MODE_STEP_EFFECTS`, la spécification de `runModeStep`), MODE-1..4 + machine `MODE_MACHINE` | **fait 8 déc.** (§5 octies) ; les effets réels de `runModeStep` : V5c |
-| V5c | Explorateur sur `__bh.ui` dans Chrome (le registre `UiActionRegistry` : chaque surface ouverte, mise devant, fermée par Escape ; les champs de texte ; le z réel de chaque surface) | à faire |
+| **V5c** | L'e2e `ui-explore` (contract) : chaque surface de `__bh.ui` ouverte, fermée par la vraie touche Escape puis par son action, sa couche réelle ; par paires, Escape ferme celle que le navigateur dessine devant ; les modes par `__bh.mode` contre `MODE_STEP_EFFECTS` ; **ce qu'il a fait corriger** : la couche réelle (z calculé) décide d'Escape pour toute surface inscrite avec son élément (Labo 4, photo 40, assistance visuelle 48, replay et télescope 60), le tiroir du télescope a sa propre entrée, `help-shortcuts`/`hud-details`/caméra/ciel/observer dans le registre, MissionSelect revient d'où il a été ouvert ; les pièges d'écriture de l'e2e consignés (E2E.md règle 17) et gardés (`tests/e2e-ui-guard.test.ts`, `assertInGame`) ; domaine de mutation `escape` | **fait 8 déc.** (§5 nonies) |
 | V5d | Retrait de `src/ui/graph/current.ts` écrit à la main (2 775 lignes) au profit du graphe extrait (registre, `planMode`, AST de `regDomSurface`/`onEscape`) | à faire |
-| V6 | Modes de jeu et montures de caméra (déclarées, explorées) ; A320 et vaisseaux dans l'explorateur (mondes A320 au sol/en vol, Ranger/Lander/Endurance) | à faire |
+| V6 | Modes de jeu et montures de caméra (déclarées, explorées) ; A320 et vaisseaux dans l'explorateur (mondes A320 au sol/en vol, Ranger/Lander/Endurance) | **en cours** : monde `air-A320` (8 déc. : ⌫ désarme NAV/LOC/APPR, « voler vers » arme vraiment la NAV) ; restent l'A320 au sol (roulage), les vaisseaux, les montures de caméra |
 | V7 | Activités, missions, guerre/formation/AAR à plusieurs appareils (mondes avec scénario) | à faire |
 | V8 | Session, salon, Crew (deux contrôleurs dans un même monde) | à faire |
 | V9 | Réglages et actions : graphes extraits des registres (`src/settings.ts`, keymap, `UiActionRegistry`, outils TARS) ; parité UI/`__bh`/TARS vérifiée par appel réel | à faire |
@@ -230,6 +230,7 @@ d'appareil à sa façon, et `release.ts` relistait les automatismes que `jetTogg
 | 2 (16:24 UTC) | 70,2 % (66/94) | l'arbitre seule autorité, six mondes, leurs ordres qui doivent s'engager |
 | 3 (16:45 UTC) | 89,2 % (83/93) | la spécification des drapeaux déclarée à part (`src/verify/flight-spec.ts`, 11 drapeaux tués) ; ce que ⌫ dit lâcher ; FLT-5 lit aussi les maintiens ; un mutant équivalent écarté |
 | **4 (16:54 UTC)** | **92,5 % (86/93), ≥ 90 % : domaine prouvé** | après chaque ordre de chaque monde, ⌫ puis le changement d'appareil ne doivent rien laisser voler — le décollage de l'A320 et son AP |
+| 5 (19:00 UTC, V6) | 93,5 % (87/93) | le monde `air-A320` (AP1, NAV, APPR ; ce qui est armé lu) : le cap tiré après ⌫ tué |
 
 Par opérateur au passage 4 : appel à l'arbitre retiré 32/34, lâcher inopérant 15/15, drapeau d'appareil 15/15, version 4/4, garde
 5/6, instruction du relâchement 15/19. Le banc entier dure **8 min** (tués vite par `EXPLORE_BAIL`, chaque survivant déroule
@@ -311,6 +312,43 @@ peut lancer que dans une page. Le lot sépare donc les deux :
 
 Témoin positif : `stopWalking` qui laisse le marcheur est vu (MODE-1). La machine `MODE_MACHINE` est volontairement large
 (tout mode vers tout autre, ou refus) ; les règles précises sont dans les invariants.
+
+## 5 nonies. V5c : l'interface explorée dans la vraie page (8 déc. 2026, kerr-mini)
+
+**L'e2e `ui-explore`** (`tests/e2e/ui-explore.e2e.test.ts`) ouvre chacune des 40 surfaces du registre `__bh.ui` par son action,
+la ferme par la vraie touche Escape (CDP), puis par son action ; il lit sa couche réelle (z calculé du plus haut ancêtre
+positionné) et l'entrée qu'elle a mise sur la pile (`__bh.ui.escape()`). Par paires (~160), il vérifie qu'Escape ferme celle
+que le navigateur dessine devant. Il change enfin de mode par `__bh.mode` et compare l'état réel aux effets déclarés de V5b.
+Invariants UIX-1 (un Escape, une surface), UIX-2 (son action la ferme, rien ne reste), UIX-3 (sa couche du bon côté de la
+bande des fenêtres), UIX-4 (Escape ferme celle de devant), MODE-R (`runModeStep` = `MODE_STEP_EFFECTS`).
+
+**Quatre passages.** Le premier n'avait jamais quitté l'écran titre (Sam l'a vu à l'écran du mini) : toutes ses mesures
+étaient prises par-dessus. Les erreurs d'écriture sont consignées (E2E.md règle 17) et gardées : `assertInGame`
+(`tests/e2e/lib/ui.ts`), `tests/e2e-ui-guard.test.ts` (qui a aussitôt attrapé `ui-layout-audit`, qui « fermait » le titre en
+cachant son DOM, et le recensement, qui mesurait sous le voile d'entrée). Second passage : modes ✓ (les effets réels de
+`runModeStep` sont ceux déclarés), 10 paires fausses ; troisième : 1 paire ; **quatrième (`20261208-185215-ui-explore-4`) : 39/40 surfaces ouvertes, 37 fermées par Escape (les deux
+autres n'ont pas d'entrée : `hud-details`, la console OBC ; `sky-events` ne s'ouvre pas sans événement), 165 paires dont 1
+fausse, modes 8/8, 0 erreur JS** ; `ui-graph-census` 9/9 (35 surfaces), `ui-layout-audit` 4/4.
+
+**Ouvert** : la paire galerie des scènes + éditeur de missions — un Escape a fermé les deux, alors que la pile n'en ferme qu'un
+(l'éditeur, devant). La galerie a un second chemin Escape à elle (`scenes.ts` `onKey`), en double de son entrée sur la pile :
+suspect, non prouvé. À reproduire par une sonde ciblée avant toute correction.
+
+**Ce qu'il a fait corriger dans le jeu** :
+
+- la couche d'Escape est le z réel de toute surface inscrite avec son élément (`zOf`, calculé dans la page) — mesuré : le
+  Labo à 4 (il passait devant les fenêtres), la barre photo à 40, l'assistance visuelle à 48 (une fenêtre du WM oubliée), le
+  replay et le télescope à 60 (sous les modales pour Escape, au-dessus à l'écran) ;
+- le tiroir du télescope (les cibles, « observer ») a sa propre entrée : Escape ferme le tiroir, puis le télescope ;
+- dans le registre : `help-shortcuts` se disait ouvert dès qu'une modale l'était (`.k-modal`) ; ouvrir `hud-details` levait
+  une exception (`btn-info` disparu) ; la caméra et le ciel se fermaient par `closeTop` (la surface de devant, une autre
+  quand une était au-dessus) ; « observer » lisait une page remplacée par le télescope ;
+- MissionSelect ouvert en jeu (TARS, `__bh`) rouvrait l'écran titre en se fermant.
+
+**Composition écrite** : quitter le replay restaure le jeu d'avant lui et emporte le mode photo ouvert pendant le replay.
+
+**Banc de mutation** : domaine `escape` (36 mutants : règles de `ESCAPE_RULES`, choix du devant, pile, lien du WM, élément de
+chaque surface) **100 %** — après l'ajout d'UI-ESC-6 (une fenêtre ouverte vient devant), que le banc a montré manquant.
 
 ## 6. Décisions de Sam
 

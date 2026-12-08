@@ -702,7 +702,7 @@ export const CURRENT_UI_GRAPH: UiGraph = {
       modesAllowed: ["foot", "free", "photo"],
       userFacing: true,
       automation: { bh: "__bh.ui", tars: "interface.open:observe" },
-      note: "Live E2E verified: #btn-observe / openObserve() now opens telescope-ui (.tele-root targets drawer) first; observe.ts is only a fallback.",
+      note: "Live E2E verified: #btn-observe / openObserve() now opens telescope-ui (.tele-root targets drawer) first; observe.ts is only a fallback. Since V5c (8 Dec 2026) the drawer has its own Escape entry: Escape closes it, the telescope at the next.",
     },
     {
       id: "multi-exposure",

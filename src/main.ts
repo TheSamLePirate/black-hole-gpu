@@ -10224,6 +10224,7 @@ async function main() {
       isOpen: () => !!document.querySelector(sel),
       open,
       close: close ?? (() => void closeTop()),
+      sel,
     });
   regDomSurface("title", '[data-testid="title"]', () => titleScreen?.open());
   regDomSurface("pause", '[data-testid="pause"]', () => (pauseMenu ??= makePauseMenu()).open());
@@ -10262,8 +10263,25 @@ async function main() {
     () => toolsWin.toggle(true),
     () => toolsWin.toggle(false),
   );
-  regDomSurface("camera-panel", "#cam-pop:not([hidden])", () => actions["btn-camera"]!());
-  regDomSurface("sky-panel", "#sky-pop:not([hidden])", () => actions["btn-sky"]!());
+  // (their own close: the default — closeTop — closes the FRONT surface, another when one is over them: V5c)
+  regDomSurface(
+    "camera-panel",
+    "#cam-pop:not([hidden])",
+    () => actions["btn-camera"]!(),
+    () => {
+      camPanel!.toggle(false);
+      syncCameraButton();
+    },
+  );
+  regDomSurface(
+    "sky-panel",
+    "#sky-pop:not([hidden])",
+    () => actions["btn-sky"]!(),
+    () => {
+      skyPanel.toggle(false);
+      syncButtons();
+    },
+  );
   regDomSurface(
     "music-panel",
     "#music-pop:not([hidden])",
@@ -10292,7 +10310,13 @@ async function main() {
   regDomSurface("weather-panel", '[data-testid="weather-panel"]', () => weatherPanel.open());
   regDomSurface("sky-events", '[data-testid="sky-events"]', () => void skyEvents.open());
   regDomSurface("eclipses", '[data-testid="eclipses"]', () => eclipses.open());
-  regDomSurface("observe-panel", '[data-testid="observe"]', () => openObserve());
+  // (the targets: the observe page, or — since the telescope took them — its targets' drawer; closed by its own way, V5c)
+  regDomSurface(
+    "observe-panel",
+    '[data-testid="observe"], .tele-root:not([hidden]) .tele-drawer:not([hidden])',
+    () => openObserve(),
+    () => (observePage.isOpen ? observePage.hide() : telescopeCtrl.ui.setDrawer(null)),
+  );
   regDomSurface("multi-exposure", '[data-testid="multi-exposure"]', () => openMultiExposure());
   regDomSurface("place-panel", '[data-testid="place-panel"]', () => placePanel.open());
   regDomSurface("flight-hub", '[data-testid="flight-hub"]', () => flightHub.open());
@@ -10315,12 +10339,14 @@ async function main() {
   regDomSurface("flight-school", '[data-testid="flight-school"]', () => flightSchool(instrHost));
   regDomSurface("views-exception", ".vw-grid", () => openViews(viewsHost));
   regDomSurface("net-panel", '[data-testid="net-panel"]', () => netPanel.open());
-  regDomSurface("help-shortcuts", ".k-modal", () => actions["btn-help"]!());
+  // (its own modal — ".k-modal" was every kit modal: the registry said it open whenever another was, V5c)
+  regDomSurface("help-shortcuts", '[data-testid="help"]', () => actions["btn-help"]!());
+  // (the HUD's details: its toggle is "hud-toggle" — "btn-info" no longer existed, the open threw, V5c)
   regDomSurface(
     "hud-details",
     "#hud.open",
-    () => actions["btn-info"]!(),
-    () => document.getElementById("btn-info")?.click(),
+    () => setHudOpen(true),
+    () => setHudOpen(false),
   );
   regDomSurface(
     "radial-wheel",
@@ -12423,10 +12449,16 @@ async function main() {
       },
       back: () => {
         session.holdPause("mission-select", false);
-        titleScreen.open();
+        // (back where it was opened from: the title when the title opened it; the game when the game did — TARS, __bh, the
+        //  wheel: before V5c the title opened over the game)
+        if (missionsFromTitle) titleScreen.open();
       },
     });
-    regDomSurface("mission-select", '[data-testid="missions"]', () => missionSelect.open());
+    let missionsFromTitle = false;
+    regDomSurface("mission-select", '[data-testid="missions"]', () => {
+      missionsFromTitle = false;
+      missionSelect.open();
+    });
     /** the title open this long after the intro: the Earth flight's kernels compiled ahead (renderer.prewarmEarthFlight) */
     const PREWARM_DELAY_MS = 8000;
     let prewarmAsk = 0;
@@ -12566,6 +12598,7 @@ async function main() {
       spaceSchool: () => flightSchool(instrHost, { spaceFirst: true }),
       missions: () => {
         if (!netPanel.net?.room) session.holdPause("mission-select", true); // (the scene behind held while one chooses)
+        missionsFromTitle = true;
         missionSelect.open();
       },
       scene: (name) => panel.applyScene(name),

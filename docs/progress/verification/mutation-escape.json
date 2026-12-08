@@ -1,0 +1,18 @@
+{
+ "domain": "escape",
+ "text": "the Escape key: ui/keys.ts (ESCAPE_RULES, the front's choice, the stack), the WindowManager's link, each window's onEscape(close, el)",
+ "date": "2026-12-08T17:35:28.674Z",
+ "commit": "c32bf7b42",
+ "dirty": true,
+ "host": "MacBook-Pro-de-olivier",
+ "mutants": 36,
+ "killed": 36,
+ "score": 1,
+ "threshold": 0.9,
+ "verify": [
+  "bun test tests/verify/ui-escape.test.ts tests/verify/machine.test.ts",
+  "bun scripts/check-proofs.ts"
+ ],
+ "equivalent": [],
+ "survivors": []
+}

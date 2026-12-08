@@ -1,4 +1,5 @@
 import { trafficAudit } from "./traffic/audit";
+import { escapeStack } from "./ui/keys";
 import { wm } from "./ui/wm/window-manager";
 import { airportExperience } from "./traffic/experience";
 // The automation handle, globalThis.__bh: what the devtools, the end-to-end tests (tests/e2e), the
@@ -544,6 +545,14 @@ export function installBh(c: BhContext) {
       entry: c.entry,
       ui: c.ui
         ? Object.assign(c.ui, {
+            /** the Escape stack (ui/keys.ts), in opening order: each surface's layer, whether it is the front one (the one
+             *  Escape closes), its element's testid or id when it registered one (a window) */
+            escape: () =>
+              escapeStack().map((x) => ({
+                layer: x.layer,
+                front: x.front,
+                id: (x.el as HTMLElement | null)?.dataset?.testid || (x.el as HTMLElement | null)?.id || null,
+              })),
             wm: {
               list: () => wm.list(),
               state: () => wm.state(),

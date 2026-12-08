@@ -6,19 +6,20 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import type { LiveLayoutAudit } from "../../src/ui/core/domains";
 import { App, E2E, stopServer } from "./lib/app";
+import { assertInGame } from "./lib/ui";
 
 describe.skipIf(!E2E)("UI Layout, Domains & Overlap Audit (AAA E2E)", () => {
   let app: App;
 
   beforeAll(async () => {
-    app = await App.boot({ hash: "", width: 1440, height: 900 });
-    await app.waitFor(`!!window.__bh?.auditLayout && !!document.getElementById("topbar")`, 30_000);
-    // Dismiss Title screen cleanly into a ship-capable scene
-    await app.js(`__bh.preset("game:artemis")`);
-    await app.js(`document.querySelector(".tt-root")?.setAttribute("hidden", "")`);
-    await app.js(`document.body.classList.remove("title-open")`);
-    await app.waitFor(`!document.body.classList.contains("title-open")`, 5_000);
-    await new Promise((r) => setTimeout(r, 400));
+    // (straight into a ship-capable scene by the URL — the title never opened. It was "dismissed" by hiding its DOM and removing
+    //  its body class: the title stayed open for the game, the audit measured over it — docs/E2E.md, pièges de l'interface)
+    app = await App.boot({ hash: "scene=game:artemis", width: 1440, height: 900, tiles: false });
+    await app.waitFor(
+      `!!window.__bh?.auditLayout && !!document.getElementById("topbar") && __bh.camera.piloting && !__bh.menu.state().entry`,
+      60_000,
+    );
+    await assertInGame(app, "setup");
   }, 90_000);
 
   afterAll(async () => {

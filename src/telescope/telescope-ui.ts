@@ -330,6 +330,8 @@ export class TelescopeEyepieceUI {
   // Local UI state
   private open = false;
   private unEscape: (() => void) | null = null;
+  /** the drawer's own entry on the Escape stack: Escape closes the drawer first, the telescope at the next (V5c) */
+  private unEscapeDrawer: (() => void) | null = null;
   private cleanView = false;
   private nightVision = false;
   private reticle: ReticleStyle = "cross";
@@ -716,6 +718,8 @@ export class TelescopeEyepieceUI {
     if (!on) {
       this.unEscape?.();
       this.unEscape = null;
+      this.unEscapeDrawer?.();
+      this.unEscapeDrawer = null;
       this.activeTab = null;
       this.drawer.hidden = true;
       this.cleanView = false;
@@ -726,7 +730,8 @@ export class TelescopeEyepieceUI {
       this.host.setDeepSkyParams({ splitX: -1 });
     } else {
       this.unEscape?.();
-      this.unEscape = onEscape(() => this.host.exit());
+      // (with its root: the telescope's layer is its z — 60, over the modals —, V5c)
+      this.unEscape = onEscape(() => this.host.exit(), this.root);
       this.updateTelemetry(true);
       this.syncDock();
     }
@@ -736,6 +741,13 @@ export class TelescopeEyepieceUI {
     this.activeTab = tab;
     if (tab && this.cleanView) this.setCleanView(false);
     this.drawer.hidden = !tab;
+    // (the drawer on the Escape stack with its element — the telescope's layer, opened after it: Escape closes the drawer, then
+    //  the telescope; before V5c one Escape left the telescope with its drawer)
+    if (tab && !this.unEscapeDrawer) this.unEscapeDrawer = onEscape(() => this.setDrawer(null), this.drawer);
+    if (!tab) {
+      this.unEscapeDrawer?.();
+      this.unEscapeDrawer = null;
+    }
     this.syncDock();
     if (tab) this.renderDrawer();
   }

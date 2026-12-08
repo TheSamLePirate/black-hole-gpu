@@ -24,7 +24,21 @@ interface EscapeEntry {
 export const Z_WINDOW = 40;
 export const Z_MODAL = 50;
 
-const layerOf = (x: EscapeEntry) => (x.el ? Number((x.el as HTMLElement).style?.zIndex) || Z_WINDOW : (x.layer ?? Z_MODAL));
+/** An element's layer: the z the page stacks it by — its outermost positioned ancestor's under the body (computed: the CSS's
+ *  and the WindowManager's alike) —; without a page (the unit explorer), its own inline z. V5c measured the real ones: the Lab
+ *  at 4, the photo bar at 40, the windows 40..49, the telescope at 60 — registered without element, all counted 50. */
+function zOf(el: Element): number {
+  if (typeof document !== "undefined" && typeof getComputedStyle === "function") {
+    let z: number | null = null;
+    for (let n: Element | null = el; n && n !== document.body; n = n.parentElement) {
+      const cs = getComputedStyle(n);
+      if (cs.position !== "static" && cs.zIndex !== "auto") z = Number(cs.zIndex);
+    }
+    if (z !== null && Number.isFinite(z)) return z;
+  }
+  return Number((el as HTMLElement).style?.zIndex) || Z_WINDOW;
+}
+const layerOf = (x: EscapeEntry) => (x.el ? zOf(x.el) : (x.layer ?? Z_MODAL));
 
 /** The index of the front entry: the highest layer, the latest among equals (-1: none). */
 function escapeFront(): number {
@@ -52,9 +66,9 @@ export function onEscapePriority(cancel: () => boolean): () => void {
 }
 
 /**
- * Registers a surface's close on the Escape stack; returns its unregistering (call it on close). `el`: the window's element
- * when the surface is a window of the WindowManager (the one given to wm.attach — its z is its layer); `layer`: a surface
- * without element under the modals' layer (the wheel, --z-popover 40).
+ * Registers a surface's close on the Escape stack; returns its unregistering (call it on close). `el`: the surface's element —
+ * a window of the WindowManager's (the one given to wm.attach), or any surface whose layer is not the modals' (the Lab, the
+ * photo bar, the telescope): its real z is its layer; `layer`: a surface without element under the modals' layer.
  */
 export function onEscape(close: () => void, el?: Element, layer?: number): () => void {
   const entry: EscapeEntry = { close, el, layer };

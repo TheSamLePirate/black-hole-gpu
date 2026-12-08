@@ -188,7 +188,8 @@ export class PhotoMode {
     this.peek.hidden = true;
     this.peek.addEventListener("click", () => this.hideBar(false));
     document.body.append(this.bar, this.peek);
-    this.unEscape = onEscape(() => this.close());
+    // (with its bar: the photo mode's layer is its bar's z — 40, under the windows opened over it —, V5c)
+    this.unEscape = onEscape(() => this.close(), this.bar);
     addEventListener("keydown", this.onKey, true);
   }
 

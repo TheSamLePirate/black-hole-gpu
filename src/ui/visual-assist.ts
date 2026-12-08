@@ -114,7 +114,8 @@ export class VisualAssistDeck {
     ) as HTMLDivElement;
     document.body.append(this.root);
     this.unWm = this.wm?.attach({ id: "visual-assist", el: this.root, handle: head, lazyPosition: true, noResize: true }) ?? null;
-    this.unEscape = onEscape(() => this.act.close());
+    // (a window of the WindowManager: on the stack with its element — its z is its layer, V5c)
+    this.unEscape = onEscape(() => this.act.close(), this.root);
     this.lastSig = "";
     this.refresh(true);
   }

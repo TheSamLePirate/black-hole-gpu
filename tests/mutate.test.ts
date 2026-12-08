@@ -47,3 +47,20 @@ describe("the mutation bench's guidance domain", () => {
     );
   });
 });
+
+describe("the mutation bench's escape domain", () => {
+  const D = DOMAINS.find((d) => d.id === "escape")!;
+  const ms = D.mutants(read);
+
+  test("every rule of the table disabled once, every surface that gives its element has it taken away, each a real change", () => {
+    for (const op of ["rule-disabled", "comparison-flipped", "guard-disabled", "statement-removed", "escape-element-removed"])
+      expect(new Set(ms.map((m) => m.op))).toContain(op as never);
+    for (const m of ms) {
+      expect(m.before).not.toBe(m.after);
+      expect(read(m.file).slice(m.start, m.end)).toBe(m.before);
+    }
+    // (the six rules of ESCAPE_RULES)
+    expect(ms.filter((m) => m.op === "rule-disabled").length).toBe(6);
+    expect(new Set(ms.map((m) => m.id)).size).toBe(ms.length);
+  });
+});

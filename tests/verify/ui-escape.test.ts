@@ -214,6 +214,15 @@ function check(w: World, action: string, b?: unknown): { id: string; why: string
     if (bf.tool && (closed.length || w.last !== "intercepted"))
       v.push({ id: "UI-ESC-5:TOOL-FIRST", why: `tool active: ${w.last}, closed ${closed}` });
   }
+  // UI-ESC-6: a window just opened comes in front of the other windows — the player sees what they opened (the WindowManager's
+  // link, escapeLink: without it a window reopened stayed behind the one clicked last)
+  if (bf && /^open:w\d$/.test(action)) {
+    const id = action.slice(5) as Win;
+    const others = WINDOWS.filter((x) => x !== id && winOpen(w, x));
+    const z = (x: Win) => Number(w.win[x].el.style.zIndex || 40);
+    if (!bf.open.includes(id) && winOpen(w, id) && others.some((x) => z(x) > z(id)))
+      v.push({ id: "UI-ESC-6:OPENED-IN-FRONT", why: `${id} opened behind ${others.filter((x) => z(x) > z(id))}` });
+  }
   // MCH: the step is an edge of the declared machine
   if (bf) {
     const ev = eventOf(action);
@@ -253,6 +262,54 @@ describe("the Escape key, explored on the real keys.ts and WindowManager", () =>
     expect(ids).toContain("UI-ESC-1:CLOSES-FRONT");
     // (and the windows opened under the pause or a modal: the pause or the modal first — what the player sees)
     expect(r.counterexamples.some((c) => c.path.join() === "esc,open:w1,esc")).toBe(true);
+  });
+
+  test("the fields: a full search field cleared first, an empty one left and its surface closed; a select, the console keep Escape", () => {
+    // (a stand-in of the field the key's target is — what isTyping and the table read: its tag, type, value, closest, blur)
+    const G = globalThis as { HTMLInputElement?: unknown };
+    const had = G.HTMLInputElement;
+    class Input {
+      tagName = "INPUT";
+      blurred = 0;
+      inputs = 0;
+      constructor(
+        public type: string,
+        public value: string,
+        private inConsole = false,
+      ) {}
+      closest(sel: string) {
+        return this.inConsole && sel.includes("obc-console") ? this : null;
+      }
+      blur() {
+        this.blurred++;
+      }
+      dispatchEvent() {
+        this.inputs++;
+        return true;
+      }
+    }
+    G.HTMLInputElement = Input;
+    const closed: string[] = [];
+    const un = onEscape(() => closed.push("surface"));
+    try {
+      const ev = (target: unknown) =>
+        ({ key: "Escape", target, preventDefault() {}, stopImmediatePropagation() {} }) as unknown as KeyboardEvent;
+      const full = new Input("search", "paris");
+      expect(escapeKey(ev(full))).toBe("clear-field");
+      expect([full.value, full.inputs, closed.length]).toEqual(["", 1, 0]);
+      const empty = new Input("text", "");
+      expect(escapeKey(ev(empty))).toBe("blur-and-close");
+      expect([empty.blurred, closed]).toEqual([1, ["surface"]]);
+      const un2 = onEscape(() => closed.push("again"));
+      const sel = Object.assign(new Input("", ""), { tagName: "SELECT" });
+      expect(escapeKey(ev(sel))).toBe("pass-to-field");
+      expect(escapeKey(ev(new Input("text", "ls", true)))).toBe("pass-to-field");
+      expect(closed).toEqual(["surface"]);
+      un2();
+    } finally {
+      un();
+      G.HTMLInputElement = had;
+    }
   });
 
   test("negative witness (A/A): the same exploration twice finds the same states and nothing", () => {

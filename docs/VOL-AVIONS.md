@@ -493,7 +493,9 @@ point (magenta). Le manche coupe la NAV.
 
 **Autres modes** (Tab › Navigation › Modes du pilote automatique) : orbite autour d'un point, hippodrome d'attente,
 **suivi de terrain** à 100, 150 ou 300 m (il suit le relief, **pas les bâtiments** — le GCAS non plus ; il engage
-seul l'AP et l'auto-manette), ravitaillement en vol, « voler vers… » un point de la carte.
+seul l'AP et l'auto-manette), ravitaillement en vol, « voler vers… » un point de la carte (sur l'A320 aussi : AP1 et NAV
+engagés vers le point, même sans plan de vol préalable — corrigé le 8 déc. 2026). **⌫** coupe aussi ce qui n'est qu'armé
+(NAV, LOC, approche de l'A320).
 
 **Ravitaillement en vol** (F-35B et C, perche dans le panier ; Tab › Navigation › Modes du pilote automatique ›
 Ravitaillement en vol : **Ravitailleur à 25 km** ou **tout près**, puis **Automatique / Assisté / Manuel**). TEXACO 11
@@ -1017,7 +1019,9 @@ La loi avion exige le mode `"plane"`, **q > 300 Pa** et aucun maintien.
   (son APPR, `a320App`, lu par le même propriétaire) et `form` (la formation d'un salon vole tout appareil qui vole) ; `rwy` est
   au F-35 (l'A320 a son propre décollage, `a320To`). **⌫** (`releaseAircraft`) et le changement d'appareil
   (`clearAircraftModes`) lâchent la même table (`releaseGuidance`), puis le suivi de terrain, la NAV, les tenues et, sur l'A320,
-  son AP/A/THR ; le changement d'appareil remet aussi la manette au ralenti dans ses deux branches (V4 : la branche « placé par la
+  son AP/A/THR et **ce qui est armé** (NAV, LOC, APPR : le cap tiré les désarme — depuis le 8 déc. 2026, V6 : une NAV armée
+  survivait à ⌫ et reprenait l'avion) ; sur l'A320, « voler vers » sans plan préalable **arme vraiment la NAV** (la FMGC lit le
+  plan tel qu'il est au moment de l'appui, `lnavNow` — avant, « NAV armed » était dit et l'avion gardait son cap) ; le changement d'appareil remet aussi la manette au ralenti dans ses deux branches (V4 : la branche « placé par la
   page » la gardait — vu dans l'explorateur, crochet de la page neutre). Compositions voulues (`guidanceComposed`) : l'interception
   de rendez-vous de son propre ravitailleur (`icpt.id === cmb:<tanker>`), l'autopilote de guerre pendant son propre atterrissage
   (`warAuto.landing` + `ils`/`trap`/`deck`). Prouvé sur le vrai contrôleur par l'explorateur (`bun run check:explore`, FLT-1..6,

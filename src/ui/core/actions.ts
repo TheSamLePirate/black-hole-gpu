@@ -51,6 +51,8 @@ export interface UiSurfaceHandle {
   isOpen: () => boolean;
   open: (arg?: unknown) => void;
   close: () => void;
+  /** the selector of its element when open — the verification reads its real layer (z) there (V5c) */
+  sel?: string;
 }
 
 const MAX_TRACE = 200;
@@ -104,6 +106,11 @@ export class UiActionRegistry {
 
   hasSurface(id: string): boolean {
     return this.surfaces.has(id);
+  }
+
+  /** The selector of a surface's element (null: none declared) — for the verification (tests/e2e/ui-explore). */
+  surfaceSel(id: string): string | null {
+    return this.surfaces.get(id)?.sel ?? null;
   }
 
   list(): string[] {

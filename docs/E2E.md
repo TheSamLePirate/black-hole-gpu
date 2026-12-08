@@ -512,6 +512,21 @@ is written there, and is not brought back by `remote.ts`. Test: `tests/e2e-emit.
     and how long it lasted ([PLAN-VERIFICATION-REELLE](PLAN-VERIFICATION-REELLE.md) V3). A new journey does the same. The
     monitor itself is proved by `verify-monitor.e2e.test.ts`.
 
+17. **An e2e of the interface proves the state it measures in (since 8 Dec 2026).** The pièges below, each met once, each
+    now kept out by a guard (`tests/e2e-ui-guard.test.ts`, with its witnesses) or a helper (`tests/e2e/lib/ui.ts`):
+
+    | Symptôme | Cause | Remède |
+    |---|---|---|
+    | 40 surfaces and 144 pairs « measured », the title drawn behind them on the mini's screen (`ui-explore`, first run, 8 Dec) | the setup « left » the title by waiting for `title-open` to go — the class went, the title stayed | straight into a scene by the URL (`hash: "scene=game:artemis"`); `assertInGame(app, where)` after the setup and before each probe: it reads `__bh.menu.state()` and throws saying what is up |
+    | an audit of the layout taken over the title (`ui-layout-audit`, until 8 Dec) | the title « dismissed » by hiding `.tt-root` and removing `title-open`: the game still had it open | never fake a menu's leaving (DOM hidden, class removed): the guard refuses it; leave by the game's own ways |
+    | every probe after one surface confounded (`ui-explore`, first run) | that surface's close reopened the title (MissionSelect's « back » — a game bug, fixed the same day) | the clean-up between probes checks the menus and **stops** with a shot (`menu-left-after-<id>.png`): a probe over a menu is never reported as one in the game |
+    | a surface's « layer » read as the title's (`ui-explore`, first run) | the field read the stack's FRONT entry, not the surface's own | read the entry the surface added (the last of the stack); measure the thing named, not its neighbour |
+    | figures read before the screens were looked at (`ui-explore`, first run: Sam saw the title, the report did not) | the agent's brief asked for the numbers first | the setup's shot (`setup.png`) is looked at before any figure; a brief to an agent asks for it first |
+    | a wait missed in silence | `waitFor(…).catch(() => {})` | `app.waitOptional(…)` (guard `e2e-honesty`) |
+
+    A file that opens surfaces through `__bh.ui` calls `assertInGame(` — or says in a `// UI-STATE:` header line which menus it
+    measures over on purpose (`ui-graph-census`: the title in its stage 1).
+
 ### A watchdog for long real-time flights
 
 A flight flown at real time by the game's own autopilots (a lesson, a mission) cannot be stepped in one call.

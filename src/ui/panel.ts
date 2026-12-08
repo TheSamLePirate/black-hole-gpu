@@ -99,7 +99,8 @@ export class SettingsPanel {
       const t = (e.target as HTMLElement).closest<HTMLElement>("[data-help]");
       if (t && !t.contains(e.relatedTarget as Node)) this.tooltip.classList.remove("show");
     });
-    if (this.isOpen) this.unEscape = onEscape(() => this.toggle(false));
+    // (with its element: the Lab's layer is its z — 4, under every window —, V5c)
+    if (this.isOpen) this.unEscape = onEscape(() => this.toggle(false), this.root);
     addEventListener("keydown", this.onKey);
     addEventListener("pointerup", () => this.commit());
   }
@@ -167,7 +168,7 @@ export class SettingsPanel {
     const open = show ?? this.root.classList.contains("collapsed");
     this.root.classList.toggle("collapsed", !open);
     this.unEscape?.();
-    this.unEscape = open ? onEscape(() => this.toggle(false)) : undefined;
+    this.unEscape = open ? onEscape(() => this.toggle(false), this.root) : undefined;
     this.saveUiState();
   }
 

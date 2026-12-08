@@ -37,6 +37,9 @@ export function holdsOn(c: CameraController): string[] {
   if (F?.ap1 || F?.ap2) out.push("a320:ap");
   if (F?.athr) out.push("a320:athr");
   if (F?.lat === "NAV") out.push("a320:nav");
+  // (armed: NAV, the LOC or the approach waiting to capture — they engage on their own: as much an automation as engaged ones,
+  //  V6 found ⌫ leaving an armed NAV that took the A320 back a moment later)
+  if (F && (F.latArmed === "NAV" || F.apprArm || F.locArm)) out.push("a320:armed");
   return out;
 }
 

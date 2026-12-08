@@ -212,6 +212,11 @@ export class Fmgc {
     }
     this.spdManaged = false;
   }
+  /** The LNAV's validity as the plan is NOW — a plan just made (a direct-to from nothing) is valid before the next step's input
+   *  says so; without it the push armed nothing while "NAV armed" was said (V6, the explorer's A320 world). */
+  lnavNow(ok: boolean) {
+    this.lnavOk = ok;
+  }
   hdgPush() {
     if (this.lnavOk) this.latArmed = this.lat === "NAV" ? "" : "NAV";
     if (this.lnavOk && this.lat !== "" && this.lat !== "RWY") this.setLat("NAV");

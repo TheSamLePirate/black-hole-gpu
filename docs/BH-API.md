@@ -993,6 +993,8 @@ Astronomical telescope controller (`src/telescope/controller.ts`): `open()`, `cl
 | `dispatch(actionId, arg?, source?)` | run a registered UI/topbar action (`topbar.gisFlight`, `topbar.tripod`, `topbar.sound`, `topbar.capture`, `surface.open:*`, etc.) and record a `UiTraceEntry` |
 | `state()` | `{ mode, held, openSurfaces }` live UI snapshot |
 | `list()`, `listSurfaces()`, `trace()`, `clearTrace()` | inspect registered actions/surfaces and bounded side-effect ring buffer (200 entries) |
+| `surfaceSel(id)` | the selector of a surface's element when open (null: none declared) — the e2e `ui-explore` reads its real z there (V5c) |
+| `escape()` | the Escape stack (`ui/keys.ts`), in opening order: `{ layer, front, id }` — each surface's layer (a window's z in the WindowManager, 50 for the pause/screens/modals, 40 for the wheel), whether it is the front one (the one Escape closes: highest layer, latest among equals), its element's testid or id for a window |
 | `wm.list()`, `wm.state()` | list attached floating windows/modals and their live `{ id, open, z, rect, maximized, folded }` state |
 | `wm.focus(id)`, `wm.dock(id, zone)`, `wm.maximize(id, on?)`, `wm.fold(id, on?)`, `wm.tile()`, `wm.reset(id?)`, `wm.reclampAll()` | bring-to-front focus, edge docking (`left`/`right`/`bottom`/`center`), maximize, fold, non-overlapping grid tiling, persisted geometry reset (`store`), and viewport re-clamp |
 

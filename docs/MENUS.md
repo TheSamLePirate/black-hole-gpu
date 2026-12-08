@@ -51,9 +51,11 @@ The prompts at the foot of each screen follow the device used last (`ui/menu/gly
 - **The Escape key** (`ui/keys.ts`, since 8 Dec 2026 — PLAN-VERIFICATION-REELLE V5): its decision is a table the key executes
   (`ESCAPE_RULES`): an inner tool or a key rebinding cancelled first; nothing open → the keymap's Escape opens the pause; the
   OBC console and the cockpit screen keep their own Escape; a full search field is cleared first, an empty one left; else
-  **the surface in front closes** — the highest layer, the latest among equals: a window of the WindowManager by its z (the one
-  clicked or just opened on top), the pause, the screens and the kit's modals above every window (`--z-modal`), the wheel at
-  `--z-popover`. A window registers with its element (`onEscape(close, el)`) and is brought to the front when it opens. Before,
+  **the surface in front closes** — the highest layer, the latest among equals. A surface registered with its element
+  (`onEscape(close, el)`) is at its real z in the page (computed): the windows of the WindowManager (40–49, the one clicked or
+  just opened on top), the Lab (4, under every window), the photo bar (40), the telescope (60, over the modals); one without
+  element is at the modals' layer (`--z-modal`, 50: the pause, the screens, the kit's modals), the wheel at `--z-popover`. A
+  window is brought to the front when it opens. The real layers were measured by the e2e `ui-explore` (V5c). Before,
   Escape closed in opening order: a window behind the one clicked, a window opened under the pause before the pause. Proved
   by the explorer over the real `keys.ts` and WindowManager (`tests/verify/ui-escape.test.ts`, UI-ESC-1..5 and the declared
   machine `src/verify/machines/escape.ts`).

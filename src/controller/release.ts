@@ -53,9 +53,12 @@ function releaseAircraft(this: CameraController): string[] {
   }
   if (fleet.active === "a320") {
     const F = this.a320Fmgc;
-    if (F && (F.ap1 || F.ap2 || F.athr || F.lat === "NAV")) {
+    // (armed too — NAV, the LOC, the approach waiting to capture: they would engage on their own after ⌫; the heading pulled
+    //  disarms them all — V6)
+    const armed = !!F && (F.lat === "NAV" || F.latArmed === "NAV" || F.apprArm || F.locArm);
+    if (F && (F.ap1 || F.ap2 || F.athr || armed)) {
       if (F.ap1 || F.ap2 || F.athr) this.apSet({ ap: false, athr: false });
-      if (F.lat === "NAV" && this.a320FmgcIn) F.hdgPull(this.a320FmgcIn);
+      if (armed && this.a320FmgcIn) F.hdgPull(this.a320FmgcIn);
       let_.push(t("autopilot and autothrottle"));
     }
   } else {

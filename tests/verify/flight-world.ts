@@ -149,6 +149,23 @@ export const WORLDS: readonly FlightWorld[] = [
     ],
   },
   {
+    id: "air-A320",
+    text: "the A320 at 3 000 m over Edwards, flown 6 s (its AP1 engages 5 s after the lift-off): its FMGC — AP1, NAV, the APPR",
+    setup: () => {
+      const run = airborne(EDWARDS, 3000, 200, "B");
+      run.c.switchVessel("a320");
+      run.c.pilot.throttle = 0.6;
+      run.fly(6);
+      return run;
+    },
+    live: [
+      { path: ["ap"], owner: "a320:ap" },
+      // (a direct-to from no plan: NAV armed, engaged at the next step — V6: it armed nothing, the A320 held its heading)
+      { path: ["navto"], owner: "a320:nav" },
+      { path: ["ils"], owner: "ils" },
+    ],
+  },
+  {
     id: "war-B",
     text: "an F-35B at 3 000 m over Edwards in a mission (its fight's world): the war autopilot",
     setup: () => {

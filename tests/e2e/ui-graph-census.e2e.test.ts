@@ -1,3 +1,4 @@
+// UI-STATE: stage 1 measures the title and its screens on purpose; from stage 2 the game is proved in play (assertInGame).
 // Exhaustive live UI census across every mode, menu, sub-screen, radial wheel, and surface of the game.
 // Verifies DOM completeness, computed z-indices, Escape behavior, keyboard leaks, asymmetric returns, and simulation side effects against CURRENT_UI_GRAPH.
 // Duration: ~1.5 min on this Mac
@@ -6,6 +7,7 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { CURRENT_UI_GRAPH } from "../../src/ui/graph/current";
 import { App, E2E, stopServer } from "./lib/app";
+import { assertInGame } from "./lib/ui";
 
 interface ProbeResult {
   surfaceId: string;
@@ -243,6 +245,10 @@ describe.skipIf(!E2E)("ui-graph-census: exhaustive live DOM, menus, modes & side
     }
     await app.js(`(() => { __bh.preset("Earth: the Blue Marble"); __bh.settings.ship = false; __bh.mode.set("free"); })()`);
     await app.waitFor(`!!document.querySelector("#topbar") && document.body.dataset.mode === "free"`, 15_000);
+    // (from here the game's surfaces: proved in play — stage 1 measures the title on purpose, the others must not — E2E.md;
+    //  the entry's veil lifted first: until 8 Dec this stage measured under it)
+    await app.waitFor("!__bh.menu.state().entry", 30_000);
+    await assertInGame(app, "stage 2: the free camera");
 
     await assertBodyFlagsKnown(app);
     const liveBtnIds = await app.js<string[]>(
@@ -334,15 +340,28 @@ describe.skipIf(!E2E)("ui-graph-census: exhaustive live DOM, menus, modes & side
       allResults.push(await probeSurface(app, p));
     }
 
-    // #btn-observe opens telescope-ui (.tele-root) in live game
+    // the telescope alone: one Escape leaves it
     allResults.push(
       await probeSurface(app, {
         surfaceId: "telescope-ui",
-        openJs: `document.querySelector("#btn-observe").click()`,
+        openJs: `__bh.telescope.open()`,
         visibleSel: ".tele-root:not([hidden])",
         closeJs: `__bh.telescope.close()`,
       }),
     );
+    // #btn-observe opens the telescope WITH its targets' drawer: Escape closes the drawer first (the 2-level stack — since V5c,
+    // 8 Dec 2026, the drawer has its own entry), the telescope at the next
+    allResults.push(
+      await probeSurface(app, {
+        surfaceId: "observe-panel",
+        openJs: `document.querySelector("#btn-observe").click()`,
+        visibleSel: ".tele-root:not([hidden]) .tele-drawer:not([hidden])",
+        closeJs: `__bh.telescope.close()`,
+      }),
+    );
+    // (the drawer closed by its Escape, the telescope stays: left by its own close before the next probe)
+    await app.js(`__bh.telescope.close()`);
+    await app.waitFor(`!document.querySelector(".tele-root:not([hidden])")`, 4_000);
 
     // Live proof of Lot L0 fix: pressing M inside Telescope NO LONGER leaks to panel.ts (#panel Labo stays collapsed)!
     await app.js(`__bh.telescope.open()`);

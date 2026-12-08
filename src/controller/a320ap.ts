@@ -198,6 +198,8 @@ function a320ApKey(this: CameraController, what: "ap" | "athr" | "nav"): string 
   }
   if (what === "nav") {
     if (this.nav.route.wps.length < 2) return t("NAV: no flight plan — make one (the plan's panel)");
+    // (the plan as it is now: a direct-to just made from no plan is valid before the next step's input says so)
+    F.lnavNow(!!this.nav.lnav);
     F.hdgPush();
     if (!F.ap) F.ap1Toggle(i);
     return F.lat === "NAV" ? t("NAV engaged") : t("NAV armed");
