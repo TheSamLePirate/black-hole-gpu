@@ -159,6 +159,27 @@ describe("the A320 on the ground, explored on the real controller (V6)", () => {
     expect(bad).toEqual([]);
   }, 300_000);
 
+  test("GRD-1 / GRD-5 on the real code: pushed back, a turn on the F-35, the A320 taken back — not pushed on", () => {
+    // (the explorer's depth 2 never reaches it — tug, push, then the turn is a third action —: the mutation bench found the
+    //  push's stop removed unseen, 8 Dec 2026; this path, flown as is)
+    const s = spec(0);
+    const w = s.setup();
+    try {
+      tugOn(w);
+      ACTIONS.find((a) => a.id === "push")!.run(w);
+      w.run.fly(5);
+      expect(w.run.c.a320Push?.phase).toBe("pushing");
+      ACTIONS.find((a) => a.id === "swap")!.run(w);
+      const v = check(w, "swap").map((x) => `${x.id} ${x.why}`);
+      w.run.fly(3);
+      console.log(`  taken back: push ${w.run.c.a320Push?.phase}, ${gs(w).toFixed(2)} m/s`);
+      expect(v).toEqual([]);
+      expect(gs(w)).toBeLessThan(0.3);
+    } finally {
+      s.teardown();
+    }
+  }, 120_000);
+
   test("positive witness: the tug's stop taken out of clearAircraftModes is caught (GRD-1)", () => {
     // (the defect V6 found: the push kept on across a turn on the F-35)
     const s = spec(0);

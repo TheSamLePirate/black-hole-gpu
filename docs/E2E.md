@@ -771,6 +771,10 @@ already going (they end on their own; their logs stay in `remote-results/dash/`)
   fails on one.
 - A test that must fail somewhere (a « known defect » ratchet) may not hold on the CI's x64 runner: floating point differs
   from this Mac's arm64. Tolerate a listed case; fail only on a new one (`aar-law-explore.test.ts`, 8 Dec 2026).
+- A positive witness that injects the defect itself (a method stubbed) proves the check can see it, not that the explorer
+  reaches the path. On 8 Dec 2026, the push's stop was removed by the bench and nothing saw it: the ground explorer's
+  depth 2 never got to tug → push → change of craft, and its witness stubbed `stop`. Fly the path that found the defect as a
+  plain test on the real code too; the bench says whether it does.
 - The mutation bench (`scripts/mutate.ts`) snapshots each file when it makes the mutants. Before 8 Dec 2026 it re-read the
   file at each mutant, so an edit during a run shifted the later mutants of that file: 9 false survivors.
 
