@@ -800,7 +800,10 @@ fusée vous monte assez haut pour que la voile s'ouvre.
 Une fois éjecté, l'avion abandonné ne vole plus rien pour vous : toute demande d'automatisme (approche, ravitaillement,
 voltige, orbite, attente, et aussi les maintiens : pilote automatique **U**, NAV et « voler vers », suivi de terrain) est refusée
 avec le message « Éjecté : l'avion abandonné ne vole plus rien pour vous » (depuis le 8 déc. 2026 ; avant, plusieurs
-s'engageaient encore sur l'épave).
+s'engageaient encore sur l'épave). Ses armes non plus : missiles, bombes, leurres et canon sont refusés (« Éjecté : plus
+d'armes »). Il en va de même quand vous passez sur l'A320 pendant un combat (« Armes : celles du F-35 »). Avant le 8 déc. 2026,
+l'A320 pris en plein combat tirait encore les missiles, les leurres et le canon du F-35, et l'épave abandonnée ses leurres et
+son canon.
 
 Posé — au sol, ou dans l'eau avec votre canot —, **la roue s'ouvre** : incarnez un appareil de votre flotte encore en vol
 (*Incarner Deux*…) et reprenez le combat. Sans flotte, c'est le débriefing (« Éjecté — posé sain et sauf »).

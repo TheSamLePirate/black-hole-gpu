@@ -56,6 +56,7 @@ declare module "../controls" {
     combatStep: typeof combatStep;
     combatEnd: typeof combatEnd;
     combatTrigger: typeof combatTrigger;
+    weaponsRefusal: typeof weaponsRefusal;
     combatPlayer: typeof combatPlayer;
     combatFocus: typeof combatFocus;
     focusShip: typeof focusShip;
@@ -270,11 +271,24 @@ export function trackType(q: Target): string {
   return (q.drive?.convoy ? `${t} · CONVOY` : t).slice(0, 16);
 }
 
+/**
+ * Who may use the fight's weapons: the F-35 flown, its pilot in his seat. Null: yes; else why not. V7's explorer
+ * (tests/verify/combat-explore.test.ts, CMB-2) found the F-35's missiles, flares and gun firing from the A320 taken in the
+ * fight, and the flares and the gun from the jet abandoned by ejection — the one rule now of the triggers and of the gun.
+ */
+function weaponsRefusal(this: CameraController): string | null {
+  if (fleet.active !== "f35") return t("Weapons: the F-35's");
+  if (this.ejection) return t("Ejected: no weapons");
+  return null;
+}
+
 /** A trigger of the player's: "fire" (the weapon chosen), "lock" (the radar's next), "weapon" (the next one
  *  carried), "cm" (a flare and chaff). What to say. */
 function combatTrigger(this: CameraController, what: "fire" | "lock" | "weapon" | "cm"): string | null {
   const C = this.combat;
   if (!C || C.status !== "run") return null;
+  const no = this.weaponsRefusal();
+  if (no) return no;
   const P = this.combatPlayer();
   if (!P) return null;
   const W = C.world;
@@ -372,7 +386,7 @@ function combatStep(this: CameraController, dt: number) {
   // (shot down in a match: no gun until flying again)
   const burst = this.gunBurst > 0;
   if (burst) this.gunBurst = Math.max(0, this.gunBurst - dt);
-  W.firing = C.downAt === null && (this.codes.has("Space") || this.gunTrigger || burst || !!this.jetPadOut?.gun);
+  W.firing = C.downAt === null && !this.weaponsRefusal() && (this.codes.has("Space") || this.gunTrigger || burst || !!this.jetPadOut?.gun);
   // (the free fight: the outside craft near, and the one locked, in the world as targets)
   proxyStep(this);
   // (TEXACO, a member of the fleet: the fight's stand-in placed where it flies — controller/texaco.ts)
@@ -1188,6 +1202,7 @@ export function installCombat(Ctl: { prototype: CameraController }) {
     combatStep,
     combatEnd,
     combatTrigger,
+    weaponsRefusal,
     combatPlayer,
     combatShips,
     combatGlares,

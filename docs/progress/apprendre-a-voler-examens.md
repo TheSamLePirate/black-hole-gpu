@@ -382,3 +382,13 @@ et que le changement d'appareil l'arrête.
 
 **Vérifié** : l'explorateur au sol (41 états à la profondeur 3, 0 contre-exemple), son témoin positif, le graphe de
 simulation. **Ouvert** : aucun e2e du repoussage n'est relancé.
+
+## 8 déc. 2026 (au soir) — Leçon 15 : les armes après l'éjection et sur l'A320 (V7, le combat)
+
+La leçon 15 dit maintenant qu'après l'éjection les armes sont refusées (« Éjecté : plus d'armes »). Elles le sont aussi
+quand on passe sur l'A320 en plein combat (« Armes : celles du F-35 »). L'explorateur du combat
+(`tests/verify/combat-explore.test.ts`) a trouvé que l'A320 tirait les missiles, les leurres et le canon du F-35, et que
+l'épave tirait ses leurres et son canon. La recette de la leçon (la poignée, la voile, la roue une fois posé) ne change pas.
+
+**Vérifié** : l'explorateur du combat (12 états, 100 transitions, 0 cause ; trois témoins positifs), `tars-tools`.
+**Ouvert** : aucun e2e de combat ni de la leçon 15 n'est relancé.

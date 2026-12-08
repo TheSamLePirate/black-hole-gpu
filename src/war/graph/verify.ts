@@ -16,6 +16,7 @@ import { resolve } from "node:path";
 import { type ProofRef, proofRefIssues } from "../../verify/proof-ref";
 
 const FLIGHT_EXPLORE = "tests/verify/flight-explore.test.ts";
+const COMBAT_EXPLORE = "tests/verify/combat-explore.test.ts";
 const FLIGHT_INVARIANTS = "src/verify/flight-invariants.ts";
 
 export type WarInvariantId =
@@ -125,7 +126,16 @@ export const WAR_PROOFS: readonly { claim: string; proof: ProofRef }[] = [
     claim: "taking a wingman over carries nothing of the craft left",
     proof: { test: "tests/verify/fleet-explore.test.ts", invariant: "FLEET-3:TAKEN" },
   },
+  // (V7, the fight: controller/combat.ts on the real controller, its triggers mixed with the ejection and a change of craft)
+  {
+    claim: "only the F-35 flown fights: not the A320, not the abandoned jet",
+    proof: { test: COMBAT_EXPLORE, invariant: "CMB-2:ONLY-THE-JET-FIGHTS" },
+  },
+  { claim: "the stores stay within the loadout", proof: { test: COMBAT_EXPLORE, invariant: "CMB-1:STORES-BOUNDED" } },
 ];
+
+/** WAR-7: the fight's end leaves nothing — explored on the real controller (a textual guard of five lines before, 8 Dec) */
+export const WAR_END_PROOF: ProofRef = { test: COMBAT_EXPLORE, invariant: "CMB-3:END-RESETS" };
 
 export interface WarVerificationReport {
   machines: number;
@@ -145,7 +155,7 @@ const ALL_INV: WarInvariantId[] = [
 ];
 
 export function verifyWarGraph(
-  opts: { repoRoot?: string; proofs?: readonly { claim: string; proof: ProofRef }[] } = {},
+  opts: { repoRoot?: string; proofs?: readonly { claim: string; proof: ProofRef }[]; endProof?: ProofRef } = {},
 ): WarVerificationReport {
   const root = opts.repoRoot ?? resolve(import.meta.dir, "../../..");
   const violations: WarViolation[] = [];
@@ -246,23 +256,10 @@ export function verifyWarGraph(
     for (const i of p.issues)
       violations.push({ id: `war6-proof:${p.ref.invariant}`, invariant: "WAR-6:PROVED-BY-EXPLORERS", message: `${p.claim}: ${i}` });
 
-  // WAR-7: Combat exit full state reset (no lingering warAuto, icpt, eotsPoint, damage, or combat camera mount)
-  const combatSrc = read("src/controller/combat.ts") ?? "";
-  for (const req of [
-    "this.warAutoSet(false)",
-    "this.icptOff()",
-    "this.eotsPoint = null",
-    "this.damageRepair()",
-    'this.s.shipMount === "target"',
-  ]) {
-    if (!combatSrc.includes(req)) {
-      violations.push({
-        id: `war7-combat-end:${req}`,
-        invariant: "WAR-7:COMBAT-END-FULL-RESET",
-        message: `combatEnd() in src/controller/combat.ts missing ${req}`,
-      });
-    }
-  }
+  // WAR-7: the fight's end leaves nothing (no fight, radar source, stores' mass, war autopilot, intercept, EOTS point, damage nor
+  // fight's mount) — renvoie to the combat explorer (V7); before, five lines looked for in combat.ts
+  for (const i of proofRefIssues(opts.endProof ?? WAR_END_PROOF, read))
+    violations.push({ id: "war7-proof", invariant: "WAR-7:COMBAT-END-FULL-RESET", message: `the fight's end: ${i}` });
 
   const summary = {} as WarVerificationReport["summary"];
   for (const inv of ALL_INV) {

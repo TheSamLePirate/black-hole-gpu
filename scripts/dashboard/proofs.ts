@@ -277,7 +277,7 @@ export const PILLAR_GUIDES: PillarGuide[] = [
       { id: "WAR-4", desc: "Sécurité dégâts / éjection / possession" },
       { id: "WAR-5", desc: "Ordres de flotte & gardes appareil (breakStart hors A320)" },
       { id: "WAR-6", desc: "Model-checker BFS exhaustif : 0 contre-exemple" },
-      { id: "WAR-7", desc: "Sortie combat atomique : reset warAuto, icpt, eotsPoint, damageRepair & vue combat" },
+      { id: "WAR-7", desc: "Fin du combat sans reste : renvoi vérifié à l'explorateur du combat (CMB-3, tests/verify/combat-explore)" },
     ],
   },
   {

@@ -2712,6 +2712,9 @@ export function gameTools(h: GameHost): Tool[] {
             }
           case "gun": {
             if (!live) return "No fight running: the weapons are live in a fight or a mission";
+            // (the A320's, an abandoned jet's: no gun — the fight's one rule, controller/combat.ts weaponsRefusal)
+            const no = c.weaponsRefusal();
+            if (no) return no;
             const sec = Math.min(Math.max(Number(a.seconds ?? 1), 0.2), 3);
             // (held for that much flight time — controller/combat.ts spends it —, not the wall clock: a pause holds it — TA-21)
             c.gunBurst = sec;

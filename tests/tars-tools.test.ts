@@ -1037,7 +1037,8 @@ test("his wingmen set the Lab's way; his gun's burst held in flight time, not th
   const { gameTools } = await import("../src/ai/game-tools");
   const sets: Record<string, unknown>[] = [];
   const s = { wingmen: 0 };
-  const camera = { s, combat: { status: "run" }, gunTrigger: false, gunBurst: 0 };
+  // (the F-35 flown, its pilot in his seat: the fight's weapons rule says yes — controller/combat.ts weaponsRefusal, V7)
+  const camera = { s, combat: { status: "run" }, gunTrigger: false, gunBurst: 0, weaponsRefusal: () => null };
   const host = {
     settings: s,
     camera,
