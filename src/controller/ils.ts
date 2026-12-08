@@ -234,16 +234,10 @@ function ilsStart(
       }
     }
   }
-  if (this.form) this.formOff();
-  if (this.icpt) this.icptOff();
-  // MAN-1: Strict mutual exclusion between ILS approach and AAR / aerobatics / carrier deck / warAuto
-  if (this.aar) this.aarOff();
-  if (this.aero) this.aeroStop();
-  if (this.deckRun) this.deckOff();
-  if (this.warAuto) this.warAutoSet(false);
-  this.trapRun = null;
-  this.holdPat = null;
-  this.brk = null;
+  // (every other automation let go — controller/guidance.ts, the last order wins; the war autopilot kept when this approach
+  // is its own landing: before 8 Dec its landing's ILS switched it off, the war autopilot gone as it came home)
+  const took = this.takeGuidance("ils");
+  if (took) return took;
   if (this.stovl.on) this.stovl.on = false;
   if (this.pilot.auto !== "none") this.pilot.setAuto(this.pilot.auto);
   this.pilot.auto = "none";

@@ -102,6 +102,12 @@ rentrée atmosphérique ; `pause(false)` sans nouveau placement repart dans l'é
 - **⇧X** ramène toujours au vol stable : ailes à plat, légère montée (6°), puis altitude, cap et vitesse tenus (au
   moins 150 m/s). Toute touche de tangage ou de roulis l'annule. C'est le bouton « je suis perdu » ; par code :
   `__bh.camera.recoverStart()`.
+- **Un seul automatisme vole l'avion à la fois : le dernier ordre gagne** (depuis le 8 déc. 2026, décision D1). Engager
+  l'approche ILS, l'appontage, les brins, la catapulte, le décollage court, la course au décollage, le ravitaillement, une
+  formation, une interception, l'autopilote de guerre, une figure de voltige, l'orbite, l'attente, le break ou **⇧X** coupe
+  tous les autres. Deux exceptions voulues : le rendez-vous du ravitaillement est une interception de son propre ravitailleur,
+  et l'autopilote de guerre reste engagé pendant l'approche qu'il vole lui-même pour se poser. Sur l'A320, les automatismes
+  propres au F-35 sont refusés (« Celui du F-35 — pas de l'A320 »). **⌫** coupe tout.
 - **F6** : TARS. Il répond aux questions de pilotage et peut voler une démonstration (leçon 11).
 
 **Par `__bh`**
@@ -247,8 +253,8 @@ inclinaison tenues). On pilote par petites impulsions, puis on lâche. **L'attit
 main, et au lâcher le nouveau cap ou la nouvelle altitude est tenu ; mais avec le maintien de cap engagé, lâcher le
 roulis fait **reprendre le cap du moment et remettre les ailes à plat**. (La règle « sans maintien » de la loi avion,
 en partie II, concerne les maintiens d'attitude des vaisseaux, pas ceux du jet.) Pour voler vraiment à la main,
-**couper l'autopilote avec '** — ⌫ ne coupe pas les maintiens du jet (seulement les missions et les autopilotes du
-vaisseau).
+**couper l'autopilote avec '** ; **⌫** coupe tout, maintiens compris (altitude, cap, vitesse, postcombustion, NAV — vérifié
+sur le vrai contrôleur par l'explorateur, FLT-2 ; avant le 8 déc. 2026 ce cours disait le contraire, à tort).
 
 **Au clavier**
 - **Palier** : le vecteur vitesse sur l'horizon, ailes à plat, **200 m/s**. Ajuster la manette (Maj / Alt, ou ↑ ↓)
@@ -379,7 +385,7 @@ route) à moins de 150 km. L'extrémité et l'approche sont choisies comme un co
 localizer, puis l'approche construite) ; une piste trop juste est écartée
 (A320 : 2 000 m) ; enfin le **sens d'arrivée** — par vent calme, l'extrémité dont l'approche vient du côté de l'avion (venu du
 sud à Toulon-Hyères : la 31 ; de l'est : la 23 ; du nord, la 13 construite est écartée — sa pente passe sur les collines au
-nord-ouest de Hyères — : la 23). Le message dit le choix et sa raison (« LFML ILS 31R — CAT I »). L'approche coupe la formation, l'interception, le STOVL et l'autopilote en cours, puis vole
+nord-ouest de Hyères — : la 23). Le message dit le choix et sa raison (« LFML ILS 31R — CAT I »). L'approche coupe tous les autres automatismes (le dernier ordre gagne, leçon 0 ; l'autopilote de guerre reste engagé quand c'est lui qui se pose — avant le 8 déc. 2026, l'approche le coupait), le STOVL et l'autopilote en cours, puis vole
 elle-même (`ilsRun.phase` : `toIaf`, `intercept`, `final`, `flare`, `rollout`, `missed`, `done` ; et `base`, `hold`),
 sort le train et les volets, coupe la manette à l'arrondi. Elle refuse une approche **construite** dont la pente rentre dans le
 relief (une approche réelle, publiée dégagée de ses obstacles, est volée comme publiée — le relief connu qui la contredit est dit ; avant
@@ -769,6 +775,10 @@ laisse d'abord descendre sous le petit parachute jusqu'à un air respirable. Sou
 vous suit, l'avion abandonné s'écrase plus loin (sa colonne de fumée). Le siège marche aussi **au sol, à l'arrêt** (zéro-zéro) : la
 fusée vous monte assez haut pour que la voile s'ouvre.
 
+Une fois éjecté, l'avion abandonné ne vole plus rien pour vous : toute demande d'automatisme (approche, ravitaillement,
+voltige, orbite, attente…) est refusée avec le message « Éjecté : l'avion abandonné ne vole plus rien pour vous » (depuis le
+8 déc. 2026 ; avant, plusieurs s'engageaient encore sur l'épave).
+
 Posé — au sol, ou dans l'eau avec votre canot —, **la roue s'ouvre** : incarnez un appareil de votre flotte encore en vol
 (*Incarner Deux*…) et reprenez le combat. Sans flotte, c'est le débriefing (« Éjecté — posé sain et sauf »).
 
@@ -992,6 +1002,14 @@ La loi avion exige le mode `"plane"`, **q > 300 Pa** et aucun maintien.
 
 ### 4.1 F-35
 
+- **Arbitre des automatismes** (`controller/guidance.ts`, depuis le 8 déc. 2026 — [PLAN-VERIFICATION-REELLE](PLAN-VERIFICATION-REELLE.md)
+  V2, décision D1) : une table `GUIDANCE` des 15 automatismes qui volent la trajectoire (`ils`, `deck`, `trap`, `cat`, `sto`,
+  `rwy`, `aar` — rendez-vous en attente compris —, `form`, `icpt`, `warAuto`, `aero`, `orbit`, `hold`, `break`, `recover`) ;
+  chaque fonction qui en engage un appelle `takeGuidance(id)`, qui coupe tous les autres (le dernier ordre gagne), refuse après
+  l'éjection et refuse sur l'A320 ceux du F-35 (`form` et `ils`, `rwy` restent permis : la formation d'un salon vole tout
+  appareil qui vole). Compositions voulues (`guidanceComposed`) : l'interception de rendez-vous de son propre ravitailleur
+  (`icpt.id === cmb:<tanker>`), l'autopilote de guerre pendant son propre atterrissage (`warAuto.landing` + `ils`/`trap`/`deck`).
+  Prouvé sur le vrai contrôleur par l'explorateur (`bun run check:explore`, FLT-1..6 ; 0 cause aux profondeurs 2 et 3).
 - **Carburant** (`f35/engine.ts` `fuelFlow`) : sec 0,81 lb/lbf/h × (1 + 0,25 M), incrément de postcombustion 4,5,
   plancher de ralenti 0,12·σ kg/s. **Calcul** : ≈ 37 min plein sec, ≈ 10 min pleine postcombustion au niveau de la mer.
   `fleet.fuel.f35` [kg] ; `f35InfiniteFuel` ; chaque placement remplit les réservoirs.

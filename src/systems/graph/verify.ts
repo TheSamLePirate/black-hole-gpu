@@ -66,14 +66,28 @@ export function verifyManeuversGraph(opts: { repoRoot?: string; injectBug?: bool
   const appWheel = read("src/ui/approach-wheel.ts");
   const jetMap = read("src/ui/jetmap.ts");
 
-  if (!ils.includes("this.aarOff()") || !ils.includes("this.aeroStop()")) {
-    violations.push({ id: "man1:ils-missing-clears", invariant: invs[0], message: "ilsStart() must clear AAR and aerobatics." });
+  // (a textual guard since V2, 8 Dec 2026: each start hands the jet to the arbiter — controller/guidance.ts —; what the arbiter
+  // does is proved on the real controller by tests/verify/flight-explore.test.ts, FLT-1)
+  if (!ils.includes('this.takeGuidance("ils")')) {
+    violations.push({
+      id: "man1:ils-missing-clears",
+      invariant: invs[0],
+      message: 'ilsStart() must take the guidance (takeGuidance("ils")).',
+    });
   }
-  if (!trap.includes("this.aarOff()") || !trap.includes("this.ilsOff()") || !trap.includes("this.aeroStop()")) {
-    violations.push({ id: "man1:trap-missing-clears", invariant: invs[0], message: "trapLand() must clear AAR, ILS, and aerobatics." });
+  if (!trap.includes('this.takeGuidance("trap")')) {
+    violations.push({
+      id: "man1:trap-missing-clears",
+      invariant: invs[0],
+      message: 'trapLand() must take the guidance (takeGuidance("trap")).',
+    });
   }
-  if (!aar.includes("this.ilsOff()") || !aar.includes("this.trapRun = null") || !aar.includes("this.aeroStop()")) {
-    violations.push({ id: "man1:aar-missing-clears", invariant: invs[0], message: "aarBegin() must clear ILS, trapRun, and aerobatics." });
+  if (!aar.includes('this.takeGuidance("aar")')) {
+    violations.push({
+      id: "man1:aar-missing-clears",
+      invariant: invs[0],
+      message: 'aarBegin() must take the guidance (takeGuidance("aar")).',
+    });
   }
   if (!mrtt.includes('fleet.active !== "a320"') || !mrtt.includes("this.ilsOff()")) {
     violations.push({ id: "man2:mrtt-guard-clear", invariant: invs[1], message: "tankerRefuel() must guard A320 and clear ILS." });

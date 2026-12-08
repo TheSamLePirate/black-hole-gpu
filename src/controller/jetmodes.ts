@@ -66,8 +66,9 @@ function orbitStart(this: CameraController, o: { lat?: number; lon?: number; rad
     o.lat !== undefined && o.lon !== undefined
       ? { lat: o.lat, lon: o.lon }
       : offset(g.lat, g.lon, Math.cos(h) * R * dir, -Math.sin(h) * R * dir);
-  this.holdPat = null;
-  this.brk = null;
+  // (every other automation let go — controller/guidance.ts, the last order wins)
+  const took = this.takeGuidance("orbit");
+  if (took) return took;
   this.orbitMode = { ...c, R, dir };
   holdsOn(this, f);
   return tf("Orbit: {0}, to the {1}", unitsOf(this.s.units).fDist(R), dir > 0 ? t("right") : t("left"));
@@ -112,6 +113,9 @@ function tankerStart(this: CameraController, o: { near?: boolean; side?: AarSide
     this.aarOff();
     return t("Refuelling off");
   }
+  // (every other automation let go — controller/guidance.ts, the last order wins —, before the rendezvous is pending)
+  const took = this.takeGuidance("aar");
+  if (took) return took;
   const side = o.side ?? "right";
   // (one flying already: joined again)
   const old = this.combat?.world.targets.find((x) => x.alive && x.friendly && x.name === TANKER);

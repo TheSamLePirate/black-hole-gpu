@@ -262,3 +262,16 @@ même et le nez reste près du pont. Témoin positif : avec l'ancien `trap.ts`, 
 sous 594 m. Mission refilmée sur kerr-mini (run 10, `20261203-023312-promo-mission`) : brin pris à 45,4 s, 17 m stables, à plat, à 14 m/s.
 **Ouvert** : la passe de ce court final est notée « Cut » (trop basse tout près), ce qui relève de la finale de 900 m et non du toucher ;
 l'attente de l'ailier n'est pas filmée.
+
+## 2026-12-08 — Avions, leçons 0, 4, 7 et 15 : un seul automatisme à la fois, rien après l'éjection (code changé ; vérifié par l'explorateur, recettes non revolées)
+
+L'arbitre `controller/guidance.ts` (PLAN-VERIFICATION-REELLE V2, décision D1 de Sam) applique désormais « le dernier ordre gagne » à
+15 automatismes. Avant, orbite, attente, break et ⇧X ne coupaient rien et n'étaient coupés par rien ; la formation sur un appareil se
+posait par-dessus un ravitaillement ; plusieurs automatismes s'engageaient encore sur l'épave après l'éjection. Ces 51 cas
+ont été trouvés et sont maintenant refusés sur le vrai contrôleur. Leçon 4 : le cours disait que ⌫ ne coupait pas les maintiens du jet,
+c'était faux, il les coupe (FLT-2). La leçon est corrigée.
+
+**Vérifié** : `bun run check:explore` (profondeurs 2 et 3, 0 cause ; témoins positifs), 229 tests unitaires ciblés.
+**Ouvert** : `apprendre-avions.e2e.test.ts` n'a pas été relancé. Aucune touche des recettes ne change, mais une recette qui enchaînait
+deux automatismes en comptant sur leur cumul se comporte autrement. L'atterrissage de l'autopilote de guerre n'est pas exploré
+(il faut un monde avec mission, V7).

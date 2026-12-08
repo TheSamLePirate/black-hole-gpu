@@ -1,7 +1,7 @@
 // The aircraft automations' invariants, read on the live controller (docs/PLAN-VERIFICATION-REELLE.md, lot V1).
 import type { CameraController } from "../controls";
 import { fleet } from "../fleet";
-import { GUIDANCE_OWNERS, guidanceOn, holdsOn } from "./flight-state";
+import { GUIDANCE_OWNERS, guidanceComposed, guidanceOn, holdsOn } from "./flight-state";
 
 /** What was just done to the controller — some invariants are post-conditions of one action. */
 export interface StepContext {
@@ -24,9 +24,10 @@ export const FLIGHT_INVARIANTS: readonly FlightInvariant[] = [
     text: "At most one automation flies the jet's path at a time (ILS, deck, trap, refuelling, formation, intercept, war autopilot, aerobatics, orbit, hold, break, recovery…).",
     check(c) {
       let on = guidanceOn(c);
-      // (the one composition by design: the refuelling's rendezvous IS an intercept — of its own tanker, to its observation
-      // slot (controller/jetmodes.ts modesStep) —; any other intercept beside a refuelling stays a violation)
-      if (c.aar && c.icpt?.slot && c.icpt.id === `cmb:${c.aar.tanker}`) on = on.filter((x) => x !== "icpt");
+      // (the two compositions by design, read from the game's arbiter — controller/guidance.ts guidanceComposed: the
+      // refuelling's rendezvous IS an intercept of its own tanker; the war autopilot flies its own landing —; any other pair
+      // stays a violation)
+      on = on.filter((x) => !guidanceComposed(c, x));
       return on.length > 1 ? `${on.length} flying at once: ${on.join(" + ")}` : null;
     },
   },
@@ -44,8 +45,8 @@ export const FLIGHT_INVARIANTS: readonly FlightInvariant[] = [
     text: "The A320 never carries an F-35-only automation.",
     check(c) {
       if (fleet.active !== "a320") return null;
+      // (the refuelling's owner reads its pending rendezvous too — controller/guidance.ts)
       const bad = GUIDANCE_OWNERS.filter((g) => g.f35Only && g.on(c)).map((g) => g.id);
-      if (c.tankerPending != null) bad.push("tankerPending");
       return bad.length ? `A320 with F-35 automations: ${bad.join(", ")}` : null;
     },
   },

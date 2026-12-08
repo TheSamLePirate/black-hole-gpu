@@ -121,8 +121,9 @@ function icptOn(this: CameraController, name: string): string {
   // (locked if the radar sees it; else followed from the picture shared — its transponder, the datalink)
   R.lockOn(a.id);
   if (R.mode === "RWS") R.mode = "TWS";
-  if (this.form) this.formOff();
-  this.orbitMode = null;
+  // (every other automation let go — controller/guidance.ts, the last order wins)
+  const took = this.takeGuidance("icpt");
+  if (took) return took;
   this.icpt = { id: a.id, name: a.name, phase: "run", seen: null, armed: false, last: null };
   this.s.flightMode = "plane";
   return tf("Intercept: {0} · {1}", a.name, unitsOf(this.s.units).fDist(Math.hypot(...a.r)));

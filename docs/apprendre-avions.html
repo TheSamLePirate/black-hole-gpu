@@ -153,6 +153,7 @@ lire();</pre></details>
 <li>Réglages › Jeu › F-35 › <b>Assistance</b> (par défaut Réaliste) : commencez en <b>Assisté</b> (gaz automatiques, incidence limitée à 20°, protection du sol), passez en <b>Réaliste</b> après la leçon 6.</li>
 <li><kbd>V</kbd> change de vue : le <b>cockpit</b> est la vue du pilote. <kbd>Échap</kbd> met en pause. <kbd>F6</kbd> appelle TARS.</li>
 <li><kbd>⇧</kbd><kbd>X</kbd> ramène toujours au vol stable : ailes à plat, légère montée, puis tout tenu ; toute touche de tangage ou de roulis l'annule. C'est le bouton « je suis perdu » (par code : <code>c.recoverStart()</code>).</li>
+<li><b>Un seul automatisme vole l'avion à la fois : le dernier ordre gagne</b> (depuis le 8 déc. 2026). Engager une approche, un appontage, le ravitaillement, une formation, une interception, une figure, l'orbite, l'attente, le break ou <kbd>⇧</kbd><kbd>X</kbd> coupe tous les autres ; seuls le rendez-vous du ravitaillement et l'atterrissage de l'autopilote de guerre se composent. <kbd>⌫</kbd> coupe tout.</li>
 </ol>
 <details><summary>Par <code>__bh</code></summary>
 <pre>__bh.settings.vessel = "f35";            // "a320" pour l'airliner ; f35Variant "B" | "C"
@@ -553,7 +554,7 @@ __bh.camera.possess(5);           // vous pilotez la place 5 ; null = fait, sino
 
 <section id="l15">
 <h2>Leçon 15 — S'éjecter</h2>
-<p>Le F-35 seulement. <b>⇧⌫ deux fois en 2 s</b>, ou Tab › <i>Éjection</i> › <i>S'éjecter !</i> : la verrière part, la fusée du siège vous sort (16 g), le petit parachute stabilise, puis la voile principale s'ouvre en moins de trois secondes à basse altitude (au-dessus de 4 500 m, après la descente sous le petit parachute). Sous la voile, environ 7 m/s ; l'avion abandonné s'écrase plus loin.</p>
+<p>Le F-35 seulement. <b>⇧⌫ deux fois en 2 s</b>, ou Tab › <i>Éjection</i> › <i>S'éjecter !</i> : la verrière part, la fusée du siège vous sort (16 g), le petit parachute stabilise, puis la voile principale s'ouvre en moins de trois secondes à basse altitude (au-dessus de 4 500 m, après la descente sous le petit parachute). Sous la voile, environ 7 m/s ; l'avion abandonné s'écrase plus loin. Une fois éjecté, toute demande d'automatisme est refusée : « Éjecté : l'avion abandonné ne vole plus rien pour vous ».</p>
 <p>Posé au sol ou dans l'eau (votre canot), <b>la roue s'ouvre</b> : incarnez un appareil de la flotte encore en vol. Sans flotte : le débriefing.</p>
 </section>
 

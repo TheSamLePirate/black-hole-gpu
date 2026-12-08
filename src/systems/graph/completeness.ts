@@ -68,6 +68,7 @@ export const CONTROLLER_OWNERSHIP: Record<string, PillarOwner> = {
   "a320assist.ts": "a320-avionics-graph",
   "a320ground.ts": "a320-avionics-graph",
   "a320tanker.ts": "maneuvers-graph",
+  "guidance.ts": "maneuvers-graph",
   "a320taxi.ts": "a320-avionics-graph",
   "aar.ts": "maneuvers-graph",
   "aerobatics.ts": "activities-graph",
@@ -918,22 +919,29 @@ export function verifyCompletenessGraph(opts: { repoRoot?: string; injectBug?: b
     visit(sf);
     return body;
   };
+  // (since V2, 8 Dec 2026: every start function hands the jet to the one arbiter — controller/guidance.ts takeGuidance —, which
+  // lets every other automation go; this guard only checks the call is there. What the arbiter DOES is proved by the real-code
+  // explorer, tests/verify/flight-explore.test.ts — FLT-1/FLT-5 —, not by these substrings: docs/PLAN-VERIFICATION-REELLE.md)
+  const take = (id: string) => `takeGuidance("${id}")`;
   const mutualRules: [string, string, string[]][] = [
-    ["controller/aar.ts", "aarBegin", ["formOff()", "icptOff()", "ilsOff()", "deckOff()", "trapRun = null", "aeroStop()"]],
-    ["controller/deckland.ts", "deckLand", ['fleet.active !== "f35"', "formOff()", "icptOff()", "aarOff()", "ilsOff()", "aeroStop()"]],
-    ["controller/trap.ts", "trapLand", ['fleet.active !== "f35"', "formOff()", "icptOff()", "aarOff()", "ilsOff()", "aeroStop()"]],
-    ["controller/ils.ts", "ilsStart", ["aarOff()", "aeroStop()", "deckOff()", "warAutoSet(false)"]],
-    ["controller/intercept.ts", "icptStart", ["formOff()", "aarOff()", "ilsOff()", "deckOff()", "trapRun = null", "aeroStop()"]],
-    [
-      "controller/warauto.ts",
-      "warAutoSet",
-      ['fleet.active !== "f35"', "ilsOff()", "deckOff()", "trapRun = null", "aarOff()", "aeroStop()"],
-    ],
-    [
-      "controller/aerobatics.ts",
-      "aeroStart",
-      ['fleet.active !== "f35"', "ilsOff()", "deckOff()", "trapRun = null", "aarOff()", "formOff()", "icptOff()", "warAutoSet(false)"],
-    ],
+    ["controller/aar.ts", "aarBegin", [take("aar")]],
+    ["controller/jetmodes.ts", "tankerStart", ['fleet.active !== "f35"', take("aar")]],
+    ["controller/deckland.ts", "deckLand", ['fleet.active !== "f35"', take("deck")]],
+    ["controller/deckland.ts", "deckTakeoff", [take("sto")]],
+    ["controller/trap.ts", "trapLand", ['fleet.active !== "f35"', take("trap")]],
+    ["controller/trap.ts", "catLaunch", [take("cat")]],
+    ["controller/runwaytakeoff.ts", "runwayTakeoff", [take("rwy")]],
+    ["controller/ils.ts", "ilsStart", [take("ils")]],
+    ["controller/intercept.ts", "icptStart", [take("icpt")]],
+    ["controller/copilot.ts", "icptOn", [take("icpt")]],
+    ["controller/traffic.ts", "trafficForm", [take("form")]],
+    ["controller/warauto.ts", "warAutoSet", ['fleet.active !== "f35"', take("warAuto")]],
+    ["controller/aerobatics.ts", "aeroStart", ['fleet.active !== "f35"', take("aero")]],
+    ["controller/jetmodes.ts", "orbitStart", ['fleet.active === "a320"', take("orbit")]],
+    ["controller/orders.ts", "holdStart", ['fleet.active === "a320"', take("hold")]],
+    ["controller/orders.ts", "breakStart", ['fleet.active === "a320"', take("break")]],
+    ["controller/assistlevel.ts", "recoverStart", ['fleet.active === "a320"', take("recover")]],
+    ["controller/guidance.ts", "takeGuidance", ["this.ejection", "f35Only", "g.off(this)"]],
     ["controller/a320assist.ts", "a320EasyTakeoff", ['fleet.active !== "a320"', "a320Taxi = null"]],
   ];
   for (const [relPath, fnName, tokens] of mutualRules) {

@@ -55,6 +55,9 @@ function recoverStart(this: CameraController): string {
   if (fleet.active === "a320") return t("Recovery: A320 is protected by Airbus flight laws");
   if (!isAircraft(fleet.active)) return this.spaceRecoverStart();
   if (!this.jetFigures()) return t("Recovery: in the air, flown as a plane");
+  // (every other automation let go — controller/guidance.ts, the last order wins)
+  const took = this.takeGuidance("recover");
+  if (took) return took;
   this.recovering = { t: 0, level: 0 };
   this.aimRing = null;
   return t("Recovery: wings level, climbing");

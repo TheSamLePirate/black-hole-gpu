@@ -152,13 +152,8 @@ function modeFor(c: CameraController): AarMode {
 
 /** The refuelling begun on a tanker the rendezvous goes to (its fight's id, its name, the hose's side). */
 function aarBegin(this: CameraController, tanker: number, name: string, side: AarSide = "right") {
-  if (this.form) this.formOff();
-  if (this.icpt) this.icptOff();
-  // MAN-1: Strict mutual exclusion between AAR receiver and ILS / carrier trap / deck landing / aerobatics
-  if (this.ilsRun) this.ilsOff();
-  if (this.deckRun) this.deckOff();
-  this.trapRun = null;
-  if (this.aero) this.aeroStop();
+  // (every other automation let go — controller/guidance.ts, the last order wins)
+  if (this.takeGuidance("aar")) return;
   const full = VESSELS.f35.fuelKg ?? 6125;
   const now = fleet.fuel.f35 ?? full;
   const room = full - now;

@@ -222,14 +222,16 @@ export function verifyWarGraph(opts: { repoRoot?: string; injectModelBug?: boole
   // WAR-2: Mutual exclusion between AAR, Formation, Intercept
   const aarSrc = read("src/controller/aar.ts") ?? "";
   const icptSrc = read("src/controller/intercept.ts") ?? "";
-  if (!aarSrc.includes("this.formOff()") || !aarSrc.includes("this.icptOff()")) {
+  // (a textual guard since V2, 8 Dec 2026: the arbiter — controller/guidance.ts — lets the others go; proved on the real
+  // controller by tests/verify/flight-explore.test.ts, FLT-1)
+  if (!aarSrc.includes('this.takeGuidance("aar")')) {
     violations.push({
       id: "war2-aar-mutex",
       invariant: "WAR-2:AAR-FORMATION-INTERCEPT-MUTEX",
       message: "aarBegin must disengage form and icpt",
     });
   }
-  if (!icptSrc.includes("this.formOff()") || !icptSrc.includes("this.aarOff()")) {
+  if (!icptSrc.includes('this.takeGuidance("icpt")')) {
     violations.push({
       id: "war2-icpt-mutex",
       invariant: "WAR-2:AAR-FORMATION-INTERCEPT-MUTEX",

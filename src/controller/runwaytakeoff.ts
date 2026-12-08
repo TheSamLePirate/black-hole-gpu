@@ -79,6 +79,8 @@ function runwayTakeoff(this: CameraController): string | null {
   const at = this.attitudeNow() as { heading?: number };
   const g = this.geoNow();
   if (at.heading === undefined || !g) return null;
+  const took = this.takeGuidance("rwy");
+  if (took) return took;
   this.pilot.auto = "none";
   this.stovl.on = false;
   this.gearDown = true;

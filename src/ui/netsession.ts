@@ -2259,8 +2259,9 @@ export class NetSession {
       if (this.d.tools.placings === n) return said;
     }
     this.d.settings.flightMode = "plane";
-    if (c.icpt) c.icptOff();
-    c.brk = c.holdPat = null;
+    // (every other automation let go — controller/guidance.ts, the last order wins)
+    const took = c.takeGuidance("form");
+    if (took) return took;
     c.jetModes.bankMax = c.jetModes.order = undefined;
     const tr = () => this.net?.remotes.track(slot);
     // (his turn from his bank — eased over a quarter second, his roll's own shake left out — and led by his roll's

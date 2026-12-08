@@ -842,7 +842,9 @@ function trafficForm(this: CameraController): string {
   const id = L.slice(4);
   const c = this.trafficNow().find((x) => x.id === id);
   if (!c) return t("Formation on the lock: lock an airliner first (Tab)");
-  if (this.icpt) this.icptOff();
+  // (every other automation let go — controller/guidance.ts, the last order wins)
+  const took = this.takeGuidance("form");
+  if (took) return took;
   const S = this.s;
   // (the close formations' gap: both half spans and 15 m — as the room's — over the F-35s' 26 m)
   const kspan = (c.span / 2 + 5.4 + 15) / 26;

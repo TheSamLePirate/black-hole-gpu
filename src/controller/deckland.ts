@@ -78,11 +78,9 @@ function deckLand(this: CameraController, kind?: CarrierId): string | null {
       (most / 1000).toFixed(1),
       Math.ceil(mass - most),
     );
-  if (this.form) this.formOff();
-  if (this.icpt) this.icptOff();
-  if (this.aar) this.aarOff();
-  if (this.ilsRun) this.ilsOff();
-  if (this.aero) this.aeroStop();
+  // (every other automation let go — controller/guidance.ts, the last order wins)
+  const took = this.takeGuidance("deck");
+  if (took) return took;
   if (this.pilot.auto !== "none") this.pilot.setAuto(this.pilot.auto);
   this.pilot.auto = "none";
   this.deckRun = newDeckRun(k);
@@ -259,7 +257,8 @@ function deckTakeoff(this: CameraController, mode?: "short" | "vertical"): strin
       (mass / 1000).toFixed(1),
       (most / 1000).toFixed(1),
     );
-  this.deckOff();
+  const took = this.takeGuidance("sto");
+  if (took) return took;
   this.stoRun = { kind: on.kind, phase: "convert", t: 0, bow, vto };
   this.onRadio?.(
     vto

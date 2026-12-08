@@ -104,6 +104,22 @@ describe("aircraft automations, explored on the real controller", () => {
     }
   }, 600_000);
 
+  test("positive witness: the guidance arbiter made a no-op is caught (the 51 V1 causes come back)", () => {
+    const P = CameraController.prototype;
+    const real = P.takeGuidance;
+    P.takeGuidance = () => null;
+    try {
+      const causes = new Map<string, string[]>();
+      explore(spec(causes, { depth: 2 }));
+      const keys = [...causes.keys()];
+      console.log(`  caught ${keys.length}: ${keys.slice(0, 6).join(" · ")} …`);
+      expect(keys).toContain("FLT-1:ONE-GUIDANCE break: break engaged over ils");
+      expect(keys).toContain("FLT-5:EJECTED-NOTHING ils: ils engaged");
+    } finally {
+      P.takeGuidance = real;
+    }
+  }, 600_000);
+
   test("positive witness: the F-35 guard of trapLand taken away is caught on the A320", () => {
     const P = CameraController.prototype;
     const real = P.trapLand;

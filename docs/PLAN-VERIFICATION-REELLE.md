@@ -1,7 +1,7 @@
 # Plan — Vérification réelle : les graphes sont le code, les preuves explorent le vrai jeu
 
 **État (8 décembre 2026)** : ouvert à la demande de Sam (« tout doit être vérifiable et dans de vrais graphes, 100 % AST ;
-si c'est possible, il faut le faire »). **V0 et V1 faits le 8 déc.** ; V2 attend la décision D1 de Sam (§6). Mode normal.
+si c'est possible, il faut le faire »). **V0, V1 et V2 faits le 8 déc.** (D1–D3 acceptées par Sam, §6) ; suite : V2b, V3… Mode normal.
 Le code fait foi ; ce plan dit où il va.
 
 Références : [VERIFICATION-FORMELLE.md](VERIFICATION-FORMELLE.md) (le processus permanent, requalifié au §0 de ce plan),
@@ -77,7 +77,8 @@ mesure (chaque arête extraite parcourue par l'explorateur ou un e2e `journey`),
 |---|---|---|
 | **V0** | Audit des 16 piliers (§0), requalification dans VERIFICATION-FORMELLE, ce plan | **fait 8 déc.** |
 | **V1** | Explorateur générique sur le vrai code ; invariants FLT-1..6 du guidage avion (`src/verify/flight-*.ts`) ; monde F-35 (Edwards, porte-avions) et 18 actions réelles ; témoins positifs sur mutations réelles (`aarOff` inopérant, garde de `trapLand`) ; 51 causes réelles dans la ligne de base datée | **fait 8 déc.** |
-| **V2** | Un arbitre unique du guidage (`engageGuidance(id)` : coupe les autres, refuse après éjection, garde l'exception du rendez-vous), puis l'union discriminée `guidance` (E1) ; les 51 causes corrigées et sorties de la ligne de base ; VOL-AVIONS + cours + e2e à jour | attend **D1** |
+| **V2** | Un arbitre unique du guidage (`src/controller/guidance.ts` : table `GUIDANCE` exécutée par le jeu et lue par la vérification ; `takeGuidance(id)` dans les 18 fonctions de départ : coupe les autres, refuse après éjection, refuse sur l'A320 ceux du F-35 ; compositions voulues : rendez-vous AAR, atterrissage de l'autopilote de guerre) ; les 51 causes corrigées, ligne de base vide ; META-13/MAN-1/WAR-2 ramenées à des gardes d'appel ; VOL-AVIONS à jour | **fait 8 déc.** |
+| V2b | L'union discriminée `guidance` (E1) par une `defineMachine` locale typée (D2) : un seul champ au lieu de 15 | à faire |
 | V3 | `__bh.verify` + crochet `afterEach` des e2e `journey` ; témoin dans le Labo | à faire |
 | V4 | Banc de mutation `scripts/mutate.ts`, score par domaine dans `check:proofs` et le Dashboard | à faire |
 | V5 | UI : pile Escape/Pause, `WindowManager`, barre haute en machines déclarées ; explorateur sur `__bh.ui` dans Chrome ; retrait de `src/ui/graph/current.ts` écrit à la main (2 775 lignes) au profit du graphe extrait | à faire |
@@ -105,7 +106,27 @@ mesure (chaque arête extraite parcourue par l'explorateur ou un e2e `journey`),
 - Non vérifié : l'accessibilité de chaque cause depuis l'UI (une touche peut être bloquée en amont, en éjection par exemple) —
   V3 le dira par les parcours.
 
+## 5 bis. Mesures V2 (8 déc. 2026, M1 Max, HEAD `f153da92d` + V2)
+
+- `bun test tests/verify/flight-explore.test.ts` : profondeur 2 → **39 états, 216 transitions, 3,9 s, 0 cause** (4 tests
+  verts) ; profondeur 3 → **63 états, 702 transitions, 14,4 s, 0 cause**. L'espace d'états a fondu (63 → 39 à la profondeur 2,
+  188 → 63 à la profondeur 3) : les états cassés, qui se multipliaient, n'existent plus.
+- **La régression du 7 déc. corrigée** : `ilsStart` appelait `warAutoSet(false)`, alors que l'autopilote de guerre engage
+  lui-même l'ILS pour se poser (`warauto.ts`, `landing = true` puis `ilsStart`) : il se coupait en rentrant. L'arbitre garde
+  l'autopilote de guerre quand l'approche est la sienne. Non exploré : le monde de l'explorateur n'a pas de mission (V7).
+- Témoins positifs : arbitre rendu inopérant (`takeGuidance` → `null` sans rien couper) → **67 causes** reviennent (FLT-1 et
+  FLT-5) ; `aarOff()` inopérant → `FLT-2 release` ; garde de `trapLand` retirée → `FLT-3 trap`.
+- `bun run check:proofs` : 0 violation (META-13, MAN-1, WAR-2 vérifient désormais l'appel à l'arbitre — des gardes, pas des
+  preuves). Tests ciblés : 229 tests, 39 fichiers, 0 échec (aar, carrier, ils, formation, intercept, orders, aerobatics,
+  assistlevel, deckland, trap, missions, war-graph, netsession…). Aucun e2e lancé pour ce lot.
+- Changement de comportement voulu (D1) : orbite, attente, break et ⇧X coupent désormais les autres automatismes et sont
+  coupés par eux ; la formation sur un appareil coupe ravitaillement et ILS ; après l'éjection, tout départ est refusé avec un
+  message. La formation d'un salon reste permise à tout appareil qui vole (`form` n'est pas propre au F-35).
+
 ## 6. Décisions de Sam
+
+**Les trois décisions ont été acceptées par Sam le 8 déc. 2026** (« D1 : OK, D2 : OK, D3 : OK »).
+
 
 - **D1 (avant V2)** : la sémantique des automatismes concurrents. Proposition : **le dernier ordre l'emporte** (engager un
   automatisme coupe les autres, comme le font déjà ILS, AAR, interception, voltige, appontage depuis le 7 déc.), sauf le

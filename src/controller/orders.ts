@@ -115,7 +115,9 @@ function breakStart(this: CameraController, id: "breakL" | "breakR"): string {
   if (fleet.active === "a320") return t("Break: F-35 only");
   const f = this.jetFigures();
   if (!f || !Number.isFinite(f.hdg)) return t("The break: in the air");
-  this.holdPat = null;
+  // (every other automation let go — controller/guidance.ts, the last order wins)
+  const took = this.takeGuidance("break");
+  if (took) return took;
   const m = this.jetModes;
   m.alt ??= Math.round(f.h / 10) * 10;
   this.brk = { hdg: breakHeading(f.hdg, id) };
@@ -133,7 +135,9 @@ function holdStart(this: CameraController, fix: { lat: number; lon: number }, in
   if (fleet.active === "a320") return t("Hold: the A320's is its MCDU's (HOLD at a fix of its plan)");
   const f = this.jetFigures();
   if (!f) return t("Hold: in the air");
-  this.brk = null;
+  // (every other automation let go — controller/guidance.ts, the last order wins)
+  const took = this.takeGuidance("hold");
+  if (took) return took;
   const m = this.jetModes;
   m.bankMax = undefined;
   m.alt = Math.round((f.h + above) / 10) * 10;

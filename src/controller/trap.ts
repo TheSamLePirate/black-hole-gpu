@@ -118,13 +118,9 @@ function trapLand(this: CameraController, kind?: CarrierId, o: { case?: Recovery
     const other = kind && !LANDING[kind];
     return other ? tf("No wires on {0}: the F-35B lands there", CARRIER[kind].name) : kind ? null : null;
   }
-  if (this.form) this.formOff();
-  if (this.icpt) this.icptOff();
-  // MAN-1: Strict mutual exclusion between carrier trap and AAR / ILS / aerobatics
-  if (this.aar) this.aarOff();
-  if (this.ilsRun) this.ilsOff();
-  if (this.aero) this.aeroStop();
-  this.deckRun = null;
+  // (every other automation let go — controller/guidance.ts, the last order wins)
+  const took = this.takeGuidance("trap");
+  if (took) return took;
   if (this.pilot.auto !== "none") this.pilot.setAuto(this.pilot.auto);
   this.pilot.auto = "none";
   this.trapRun = newTrapRun(near.c.sp.kind);
@@ -355,6 +351,8 @@ function catLaunch(this: CameraController, n = 0): string | null {
   if (!said.startsWith("On")) return said;
   const Dk = this.ourLanded?.deck;
   if (!Dk) return null;
+  const took = this.takeGuidance("cat");
+  if (took) return took;
   Dk.cat = { dirL: [cat.dir[0], 0, cat.dir[1]], l0: [...Dk.l] as Vec3, s: 0, v: 0, a: catPull(cat.len), len: cat.len, fired: false };
   this.catRun = { t: 0, phase: "tension", cat: n + 1 };
   this.onCatEnd = (v) => {

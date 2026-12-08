@@ -27,7 +27,7 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 
 ## État courant (tenu à jour à chaque lot — dernière mise à jour : 7 déc. 17:15 UTC)
 
-**Vérification réelle (8 déc.)** : l'audit du 8 déc. montre que les 16 piliers de `check:proofs` sont un inventaire AST, des gardes textuelles et des modèles écrits à la main ; deux mutations réelles du vrai code passaient. Lot **V1** livré : explorateur sur le vrai contrôleur (`bun run check:explore`, 3/3, ~11 s), invariants FLT-1..6, **51 défauts réels du guidage avion trouvés** et tenus dans une ligne de base datée ; Backspace, garde A320 et changement d'appareil tiennent. V2 (arbitre unique du guidage) attend la décision D1 de Sam. [Plan](docs/PLAN-VERIFICATION-REELLE.md).
+**Vérification réelle (8 déc.)** : l'audit du 8 déc. montre que les 16 piliers de `check:proofs` sont un inventaire AST, des gardes textuelles et des modèles écrits à la main ; deux mutations réelles du vrai code passaient. Lot **V1** livré : explorateur sur le vrai contrôleur (`bun run check:explore`, 3/3, ~11 s), invariants FLT-1..6, **51 défauts réels du guidage avion trouvés** et tenus dans une ligne de base datée ; Backspace, garde A320 et changement d'appareil tiennent. **V2 livré** (D1–D3 acceptées) : un arbitre unique (`controller/guidance.ts`) dans 18 fonctions de départ, le dernier ordre gagne, refus après éjection, **les 51 défauts corrigés** (0 cause aux profondeurs 2 et 3). Suite : V2b, V3, V4. [Plan](docs/PLAN-VERIFICATION-REELLE.md).
 
 Un écran pour savoir où on en est (décision de Sam, 13 novembre 2026). Chaque session met à jour **ses lignes** à chaque lot ; le détail et
 les preuves restent dans les entrées datées du journal, dessous. Ce qui est fermé quitte le tableau « En cours » pour la ligne « Fermé récemment ».
@@ -105,6 +105,33 @@ l'état d'une mission ou d'un combat **non sauvé, dit** ; le réseau **« entre
 **Parcours joueur (5 déc.)** — [Contre-analyse et inventaire](docs/analyse-parcours-joueur/CONTRE-ANALYSE.md). Priorité proposée au secours Ranger–Endurance, à la visibilité des aurores et au retour au poste en A320. Lecture statique.
 
 ## Journal
+
+### 2026-12-08 15:15 UTC — Vérification réelle V2 : un arbitre unique du guidage avion, les 51 défauts corrigés
+
+**Contribution** : expérience complète (§19, la réponse des commandes et la réversibilité des automatismes), contrats de
+simulation (une responsabilité commune avant plusieurs lecteurs, §7) ; [PLAN-VERIFICATION-REELLE](docs/PLAN-VERIFICATION-REELLE.md) V2.
+Décisions D1–D3 acceptées par Sam.
+
+**Changements** :
+- `src/controller/guidance.ts` (nouveau) : une table `GUIDANCE` de 15 automatismes, que le jeu exécute et que la vérification
+  lit ; `src/verify/flight-state.ts` la réexporte au lieu de la recopier. `takeGuidance(id)` est appelé par les 18 fonctions de
+  départ (ILS, pont, brins, catapulte, STO, décollage, ravitaillement ×2, formation ×2 dont celle des salons, interception ×2,
+  autopilote de guerre, voltige, orbite, attente, break, ⇧X). Il coupe les autres (le dernier ordre gagne), refuse après
+  l'éjection et refuse sur l'A320 ceux du F-35.
+- La régression du 7 déc. est corrigée : l'ILS que l'autopilote de guerre engage pour se poser le coupait.
+- META-13, MAN-1 et WAR-2 vérifient l'appel à l'arbitre. Ce sont des gardes, pas des preuves.
+- VOL-AVIONS (leçons 0, 4, 7, 15, §4.1 ; la leçon 4 disait à tort que ⌫ ne coupe pas les maintiens), apprendre-avions.html, examens.
+
+**Preuve** (mesuré, M1 Max) :
+- explorateur : 0 cause à la profondeur 2 (39 états, 216 transitions, 3,9 s) et à la profondeur 3 (63 états,
+  702 transitions, 14,4 s) ;
+- témoin positif : un arbitre neutralisé fait revenir 67 causes ;
+- `check:proofs` : 0 violation ; 229 tests unitaires ciblés verts ; `tsc` propre ; Biome propre sur les fichiers touchés.
+
+**Non vérifié** : aucun e2e, `apprendre-avions` non revolé ; l'atterrissage de l'autopilote de guerre n'est pas exploré (pas de
+mission dans le monde de l'explorateur, V7).
+
+**Suite** : V2b (union discriminée `guidance` par `defineMachine`), V3 (`__bh.verify`), V4 (banc de mutation, seuil 90 %).
 
 ### 2026-12-08 14:50 UTC — Vérification réelle : audit des 16 piliers, explorateur sur le vrai code (V0–V1)
 

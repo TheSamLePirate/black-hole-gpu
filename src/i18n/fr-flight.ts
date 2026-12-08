@@ -56,6 +56,8 @@ export default {
   "Formation on the lock: lock an airliner first (Tab)": "Formation sur la cible : verrouillez d'abord un avion de ligne (Tab)",
   "Deck landing: the F-35B's": "Appontage : celui du F-35B",
   "Deck landing: the F-35's": "Appontage : celui du F-35",
+  "Ejected: the jet abandoned flies nothing more for you": "Éjecté : l'avion abandonné ne vole plus rien pour vous",
+  "The F-35's — not the A320's": "Celui du F-35 — pas de l'A320",
   "Deck landing: that carrier is not at sea": "Appontage : ce porte-avions n'est pas en mer",
   "Deck landing: the deck's map still loading": "Appontage : la carte du pont se charge encore",
   "Deck landing: too heavy to hover — {0} t, {1} t at most: {2} kg of fuel to burn":
