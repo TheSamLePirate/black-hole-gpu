@@ -1,7 +1,7 @@
 # Plan — Vérification réelle : les graphes sont le code, les preuves explorent le vrai jeu
 
 **État (8 décembre 2026)** : ouvert à la demande de Sam (« tout doit être vérifiable et dans de vrais graphes, 100 % AST ;
-si c'est possible, il faut le faire »). **V0, V1, V2, V2b, V3, V4 et V5a faits le 8 déc.** (D1–D3 acceptées par Sam, §6) ; suite : V5… Mode normal.
+si c'est possible, il faut le faire »). **V0, V1, V2, V2b, V3, V4, V5a et V5b faits le 8 déc.** (D1–D3 acceptées par Sam, §6) ; suite : V5… Mode normal.
 Le code fait foi ; ce plan dit où il va.
 
 Références : [VERIFICATION-FORMELLE.md](VERIFICATION-FORMELLE.md) (le processus permanent, requalifié au §0 de ce plan),
@@ -82,7 +82,7 @@ mesure (chaque arête extraite parcourue par l'explorateur ou un e2e `journey`),
 | **V3** | `__bh.verify` (`src/verify/runtime.ts`), le moniteur lu à chaque image (boucle de `main.ts`) et à chaque `__bh.step` : invariants d'état FLT-1/3/5/6 et machine du guidage ; le réglage `verifyWatch` (Labo › Jeu › Vérification), sa ligne en direct et son bouton *Témoin* ; `verifyClean` (`tests/e2e/lib/verify.ts`) dans les 12 e2e `journey` ; e2e `verify-monitor` | **fait 8 déc.** (§5 quater) |
 | **V4** | Banc de mutation `scripts/mutate.ts` (D3 : 90 %, la nuit en CI — `.github/workflows/mutation.yml` —, jamais en pre-push ; `--jobs` ; mutants équivalents écartés avec leur raison) — **guidage prouvé à 92,5 %** ; score par domaine dans `check:proofs` et l'onglet Preuves ; **ce qu'il a fait corriger** : une seule autorité « qui peut lancer » (`guidanceRefusal` : éjection, appareil, version B/C, demandée avant tout placement) et « que lâche ⌫ » (`releaseGuidance`), la catapulte qui plaçait un A320 ou un avion abandonné, le changement d'appareil qui gardait la manette ; l'explorateur sur six mondes, leurs ordres qui doivent s'engager | **fait 8 déc.** (§5 sexies) |
 | **V5a** | La touche Escape : sa décision en table exécutée (`ui/keys.ts` `ESCAPE_RULES`), la machine déclarée construite depuis elle (`src/verify/machines/escape.ts`), l'explorateur sur le vrai `keys.ts` et le vrai `WindowManager` (`tests/verify/ui-escape.test.ts`, UI-ESC-1..5) ; **ce qu'il a fait corriger** : Escape fermait dans l'ordre d'ouverture — une fenêtre derrière celle cliquée, une fenêtre rouverte restée derrière, une fenêtre ouverte sous la pause ou une modale avant elles — ; il ferme maintenant la surface au premier plan (couche, puis la plus récente) ; garde META-8 : une fenêtre s'inscrit avec son élément | **fait 8 déc.** (§5 septies) |
-| V5b | Modes de jeu et barre haute : la machine construite depuis `game/modes.ts` `planMode` (table déjà exécutée par `setGameMode`), explorée | à faire |
+| **V5b** | Modes de jeu : le vrai planificateur `game/modes.ts` `planMode` (exécuté par `setGameMode`, lu par les onglets de la barre haute) exploré sur tous les états atteignables depuis les départs du jeu, ses étapes par leurs effets déclarés (`src/verify/machines/modes.ts` `MODE_STEP_EFFECTS`, la spécification de `runModeStep`), MODE-1..4 + machine `MODE_MACHINE` | **fait 8 déc.** (§5 octies) ; les effets réels de `runModeStep` : V5c |
 | V5c | Explorateur sur `__bh.ui` dans Chrome (le registre `UiActionRegistry` : chaque surface ouverte, mise devant, fermée par Escape ; les champs de texte ; le z réel de chaque surface) | à faire |
 | V5d | Retrait de `src/ui/graph/current.ts` écrit à la main (2 775 lignes) au profit du graphe extrait (registre, `planMode`, AST de `regDomSurface`/`onEscape`) | à faire |
 | V6 | Modes de jeu et montures de caméra (déclarées, explorées) ; A320 et vaisseaux dans l'explorateur (mondes A320 au sol/en vol, Ranger/Lander/Endurance) | à faire |
@@ -292,6 +292,25 @@ fenêtres passent leur élément ; META-8 le garde (témoin : la fenêtre du cie
 
 **Pas ici** (il faut une page réelle, V5c) : les champs de texte, le câblage de chaque vraie surface, le z réel des surfaces
 sans élément (le panneau du Labo, les surcouches du HUD) — la règle « couche 50 par défaut » y est à confirmer.
+
+## 5 octies. V5b : les modes de jeu (8 déc. 2026)
+
+`planMode` est pur. Ses étapes (`openPhoto`, `stopWalking`, `disembark`…) s'exécutent dans `main.ts` (`runModeStep`), qu'on ne
+peut lancer que dans une page. Le lot sépare donc les deux :
+
+- **ici, dans `bun test`** (`tests/verify/modes-explore.test.ts`) : le vrai planificateur, chaque étape par son effet déclaré
+  (`MODE_STEP_EFFECTS`, lu dans `runModeStep`, `leaveWalk` et l'action `btn-ship`). Trois départs (un appareil en vol, la
+  caméra libre sans vaisseau, à pied), avec et sans la trappe à portée ; 10 actions (les 4 modes demandés ; posé, décollé, un
+  sol proche ou non, un rendu hors ligne lancé ou non). 48 à 61 états par départ, 0 contre-exemple. Invariants :
+  - MODE-1 : un changement accepté mène au mode demandé, sans étape qui échoue ;
+  - MODE-2 : refusé seulement quand il le faut (un rendu ; à pied sans sol proche ni appareil posé) ;
+  - MODE-3 : le mode photo revient à son mode de base sans rien changer d'autre ;
+  - MODE-4 : l'état reste possible (pas à pied et spectateur à la fois, pas de spectateur sans vaisseau piloté, pas de photo
+    sans base).
+- **dans Chrome (V5c)** : les effets réels de `runModeStep`, comparés aux effets déclarés.
+
+Témoin positif : `stopWalking` qui laisse le marcheur est vu (MODE-1). La machine `MODE_MACHINE` est volontairement large
+(tout mode vers tout autre, ou refus) ; les règles précises sont dans les invariants.
 
 ## 6. Décisions de Sam
 
