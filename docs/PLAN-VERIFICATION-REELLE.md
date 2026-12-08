@@ -89,7 +89,7 @@ mesure (chaque arête extraite parcourue par l'explorateur ou un e2e `journey`),
 | V7 | Activités, missions, guerre/formation/AAR à plusieurs appareils (mondes avec scénario) | **en cours** (8 déc., §5 undecies) : le moteur des missions (`missionStep`, MSN-1..7) et le tuyau du ravitaillement (`aarStep`, AAR-1..8) explorés, domaine de mutation `missions` **99,4 %** avec tous les genres d'objectifs ; l'atterrissage de l'autopilote de guerre (monde `war-land-B`, guidage 94,6 %) ; **la flotte** (`fleet-explore`, banc `fleet` **90,7 %** ; la prise d'un ailier du même type n'emporte plus les automatismes — corrigé) ; **la loi de formation** (2 418 vols, banc `formation` **90,9 %** ; la place 4 du V et du losange coupe le leader en ralliant — consigné, ligne de base) ; restent la guerre (combat), le pilotage du ravitaillement |
 | V8 | Session, salon, Crew (deux contrôleurs dans un même monde) | à faire |
 | V9 | Réglages et actions : graphes extraits des registres (`src/settings.ts`, keymap, `UiActionRegistry`, outils TARS) ; parité UI/`__bh`/TARS vérifiée par appel réel | **en grande partie** (8 déc., §5 duodecies) : les 405 réglages à leurs bornes par le vrai vérificateur de TARS contre le schéma de l'UI (PAR-1..4) — **TARS bornait mal les 15 réglages des panneaux dédiés (un voyage à 5 c accepté) : corrigé**, bornes en un seul module ; les 40 surfaces mesurées contre les voies de TARS (SURF-1..3) ; les touches égales par construction ; reste l'appel réel en page (e2e) |
-| V10 | Retrait des modèles écrits à la main remplacés (sim/war/systems BFS, drapeaux de `current.ts`) ; les gardes textuelles restantes listées comme telles | **lot 1 fait 8 déc.** (§5 terdecies) : les drapeaux du graphe de simulation remplacés par des renvois vérifiés aux explorateurs, 8 obligations non prouvées au cliquet, S-P1/S-P2/S-P4/S-P6 retirés, les 16 suites étiquetées par nature ; un défaut corrigé (le FMGC de l'A320 gardé à travers un changement d'appareil) ; suite : BFS guerre/activités/piliers, transitions UI |
+| V10 | Retrait des modèles écrits à la main remplacés (sim/war/systems BFS, drapeaux de `current.ts`) ; les gardes textuelles restantes listées comme telles | **lots 1–2 faits 8 déc.** (§5 terdecies) : les drapeaux du graphe de simulation remplacés par des renvois vérifiés aux explorateurs, 5 obligations non prouvées au cliquet (les gardes spatiaux prouvés par FLT-7, une commande unique `pilotcmd.ts`), S-P1/S-P2/S-P4/S-P6 retirés, les 16 suites étiquetées par nature ; un défaut corrigé (le FMGC de l'A320 gardé à travers un changement d'appareil) ; suite : BFS guerre/activités/piliers, transitions UI |
 | V11 | Couverture des parcours : arêtes du graphe produit parcourues, trous listés | à faire |
 
 ## 5. Mesures V1 (8 déc. 2026, M1 Max, HEAD `3eeda2312` + V1, `bun test tests/verify/`)
@@ -718,7 +718,28 @@ Aucune ne fait tourner le jeu ; le message final le dit et renvoie à `check:exp
 - Retirer les BFS de guerre et d'activités, que remplacent `formation-explore`, `aar-explore`, `mission-explore` et le
   pilote automatique de guerre de `flight-explore`. Même traitement pour les drapeaux des piliers.
 - Les 59 transitions déclaratives du graphe UI (V5d).
-- Extraire de `main.ts` les entrées spatiales (`pilotAuto`, `pilotHold`) pour prouver leurs gardes.
+- ~~Extraire de `main.ts` les entrées spatiales (`pilotAuto`, `pilotHold`) pour prouver leurs gardes~~ : fait au lot 2,
+  ci-dessous.
+
+**Lot 2 (8 déc. 2026) : les gardes spatiaux prouvés.**
+
+- **Avant.** Les tenues et autopilotes d'un vaisseau n'avaient pas de garde commun. Le clavier les refusait sur un avion
+  (`jetOnly` de `main.ts`), et TARS levait une erreur. Mais le « engager » du hub et les puces du HUD appelaient
+  `pilotAuto` et `pilotHold` sans demander l'appareil.
+- **Correctif.** Ces deux fonctions deviennent des commandes du contrôleur (`src/controller/pilotcmd.ts`, `pilotHoldCmd`,
+  `pilotAutoCmd`) avec un seul garde. `main.ts` ne fait plus qu'afficher. Engager une fonction de vaisseau sur un avion est
+  refusé et dit ; lâcher reste toujours permis. L'atterrissage et le décollage d'un avion restent les siens (pont, ILS,
+  piste).
+- **FLT-7:NO-SPACECRAFT-ON-AIRCRAFT.** Un avion ne porte ni autopilote orbital, ni tenue d'attitude, ni RCS en
+  translation, ni récupération spatiale. Il est lu après chaque pas de l'explorateur, qui reçoit trois actions :
+  `space:hold`, `space:auto` et `space:rcs` (la récupération ⇧X y était déjà).
+- **Témoin positif.** Les commandes remplacées par l'ancien chemin sans garde, FLT-7 voit `space:hold` et `space:auto`.
+- **Graphe de simulation.** Les gardes de `sc-pilot-holds`, `sc-pilot-autos` et `sc-recover-rcs` renvoient à FLT-7. Le
+  cliquet passe de **8 à 5** obligations non prouvées.
+- **Vérifié.** `flight-explore` : 11/11, en 2 min 52 s. `fleet-explore` et `vessel-explore` : 7/7. `sim-graph` : 7/7.
+  `check:proofs` et `tsc` : verts.
+- **Non vérifié.** Aucun e2e ne clique les puces du HUD sur un avion. FLT-7 n'est pas ajouté au moniteur en jeu
+  (`src/verify/runtime.ts`) : sans e2e de parcours pour l'éprouver, un faux positif casserait les 12 `verifyClean`.
 
 ## 6. Décisions de Sam
 

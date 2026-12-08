@@ -333,6 +333,11 @@ export const FLIGHT_ACTIONS: readonly ExploreAction<Run>[] = [
   { id: "war", run: ({ c }) => c.warAutoSet() },
   { id: "ap", run: ({ c }) => c.jetToggle("ap") },
   { id: "stovl", run: ({ c }) => c.stovlToggle() },
+  // (a spacecraft's functions asked of an aircraft — the hub's « engage », the HUD, the wheel, TARS: the controller's commands,
+  //  controller/pilotcmd.ts; ⇧9's RCS mode — V10, the sim graph's spacecraft guards)
+  { id: "space:hold", run: ({ c }) => c.pilotHoldCmd("prograde") },
+  { id: "space:auto", run: ({ c }) => c.pilotAutoCmd("hover").said },
+  { id: "space:rcs", run: ({ c }) => c.rcsModeToggle() },
   { id: "eject", run: ({ c }) => c.eject() },
   { id: "release", run: ({ c }) => c.releaseAircraft() },
   { id: "switch:a320", run: ({ c }) => c.switchVessel("a320") },

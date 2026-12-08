@@ -127,6 +127,7 @@ export const CONTROLLER_OWNERSHIP: Record<string, PillarOwner> = {
   "release.ts": "war-graph",
   "replay.ts": "sim-graph",
   "rig.ts": "sim-graph",
+  "pilotcmd.ts": "sim-graph",
   "ring.ts": "sim-graph",
   "rotation.ts": "sim-graph",
   "runwaytakeoff.ts": "maneuvers-graph",

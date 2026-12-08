@@ -2,6 +2,7 @@
 import type { CameraController } from "../controls";
 import { f35Variant } from "../f35/variant";
 import { fleet } from "../fleet";
+import { isAircraft } from "../vessels";
 import { GUIDANCE_SPEC } from "./flight-spec";
 import { GUIDANCE_OWNERS, guidanceComposed, guidanceOn, holdsOn } from "./flight-state";
 
@@ -89,6 +90,21 @@ export const FLIGHT_INVARIANTS: readonly FlightInvariant[] = [
       // (the holds too since V4: the abandoned jet's autopilot let go — eject.ts clearAircraftModes)
       const left = [...guidanceOn(c), ...holdsOn(c)];
       return left.length ? `automations on after ejection: ${left.join(", ")}` : null;
+    },
+  },
+  {
+    id: "FLT-7:NO-SPACECRAFT-ON-AIRCRAFT",
+    text: "An aircraft never carries a spacecraft's function: no orbital autopilot, no attitude hold, no RCS translation, no spacecraft recovery.",
+    check(c) {
+      if (!isAircraft(fleet.active)) return null;
+      // (V10: the hub's « engage » and the HUD set them on the F-35 unasked — controller/pilotcmd.ts guards every input now)
+      const P = c.pilot;
+      const bad: string[] = [];
+      if (P.auto !== "none") bad.push(`auto ${P.auto}`);
+      if (P.hold !== "none") bad.push(`hold ${P.hold}`);
+      if (c.rcsMode === "translate") bad.push("RCS translation");
+      if (c.spaceRecover) bad.push("spaceRecover");
+      return bad.length ? `${fleet.active} with ${bad.join(", ")}` : null;
     },
   },
   {

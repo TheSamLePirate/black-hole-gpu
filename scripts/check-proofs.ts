@@ -64,7 +64,7 @@ export const PROOF_SPECS: ProofSpec[] = [
   {
     id: "sim-graph",
     nature: ["declared", "textual", "explorer-ref", "model"],
-    label: "Sim Graph (19 machines, SYS-2/3 by explorers, 8 unproved)",
+    label: "Sim Graph (19 machines, SYS-2/3 by explorers, 5 unproved)",
     script: "scripts/sim-graph.ts",
     args: ["--check"],
     required: true,

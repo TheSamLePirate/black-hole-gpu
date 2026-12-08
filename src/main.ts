@@ -249,7 +249,7 @@ import { shownSpeed } from "./ui/hud/model";
 import { CockpitScreens, tabAt } from "./ui/cockpitscreens";
 import { isAircraft, type SpacecraftId, VESSEL_IDS, VESSELS } from "./vessels";
 import { FlightHud } from "./ui/flighthud";
-import { AUTO_NAMES, HOLD_NAMES, type Auto, type Hold } from "./pilot";
+import { AUTO_NAMES, type Auto, type Hold } from "./pilot";
 import { Mission } from "./mission";
 import { physicalReadouts } from "./readouts";
 import {
@@ -3456,52 +3456,14 @@ async function main() {
     touch();
     panel.toast(settings.pathInView ? t("Future path shown in the view") : t("Future path hidden in the view (the map keeps it)"));
   }
+  // (the holds and the autopilots: the controller's own commands — controller/pilotcmd.ts, one guard for every input, V10)
   function pilotHold(h: Hold) {
-    camera.pilot.setHold(h);
-    panel.toast(camera.pilot.hold === "none" ? t("Attitude hold off") : tf("Hold: {0}", HOLD_NAMES[h]));
+    panel.toast(camera.pilotHoldCmd(h));
   }
   function pilotAuto(a: Auto) {
-    // (an aircraft's take-off and landing are its own — never the spacecraft's orbital autopilot, which refused at once
-    // and cut the throttle to 0 in flight: audit FX-02. A refusal is said, the throttle and the controls left as they are)
-    if (isAircraft(fleet.active) && (a === "land" || a === "takeoff")) {
-      if (a === "land") {
-        // (the F-35 near a carrier: its deck — controller/deckland.ts, trap.ts —; else, the F-35 and the A320: the ILS
-        // to the nearest runway — the A320 through its FMGC — controller/ils.ts)
-        const said = (fleet.active === "f35" ? camera.deckLand() : null) ?? camera.ilsStart();
-        panel.toast(said);
-        return said;
-      }
-      if (fleet.active === "f35") {
-        // (off a carrier's deck, or a runway's automatic take-off — controller/deckland.ts, runwaytakeoff.ts)
-        const said = camera.deckTakeoff() ?? camera.runwayTakeoff();
-        if (said) {
-          panel.toast(said);
-          return said;
-        }
-      }
-      if (fleet.active === "a320" && (camera.ourLanded || camera.rolling)) {
-        const said = camera.a320EasyTakeoff();
-        panel.toast(said);
-        return said;
-      }
-      const airborne = !camera.ourLanded && !camera.rolling;
-      const why = airborne
-        ? t("Already in the air: U takes off from a runway or a deck")
-        : fleet.active === "a320"
-          ? t("The A320 takes off by hand — brakes, TOGA, rotate at VR — or through its FMGC (the MCDU)")
-          : t("Take-off: line up on a runway first");
-      panel.toast(why);
-      return why;
-    }
-    if (a === "dock" && camera.docked)
-      return panel.toast(camera.netDocked ? t("Docked to another's craft — UNDOCK first") : t("Docked to the ISS — UNDOCK first"));
-    // (the station or a craft targeted beyond 3 km: the whole rendezvous, planned and flown, then docked)
-    if (a === "dock" && camera.pilot.auto !== "dock") {
-      const said = camera.rendezvousStart();
-      if (said) return panel.toast(said);
-    }
-    camera.pilot.setAuto(a);
-    panel.toast(camera.pilot.auto === "none" ? t("Autopilot off") : tf("Autopilot: {0}", AUTO_NAMES[a]));
+    const r = camera.pilotAutoCmd(a);
+    panel.toast(r.said);
+    return r.answer;
   }
   /** The flaps set to a position 0…1 — the A320's lever by its detents (0, 1, 2, 3, FULL: quarters, its CONF said), the
    *  others' up, half, full —: TARS's and the crew console's way (audit TA-10). What is said. */

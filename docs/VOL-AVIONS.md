@@ -1026,7 +1026,10 @@ La loi avion exige le mode `"plane"`, **q > 300 Pa** et aucun maintien.
   conditions tenues, **`takeGuidance(id)`**, qui coupe tous les autres (le dernier ordre gagne). Les maintiens sous eux
   (`jetToggle`, `navToggle`/`routeFlyTo`, `tfStart`) demandent `ejectedRefusal` : rien ne s'engage sur l'avion abandonné. Sur l'A320 restent permis `ils`
   (son APPR, `a320App`, lu par le même propriétaire) et `form` (la formation d'un salon vole tout appareil qui vole) ; `rwy` est
-  au F-35 (l'A320 a son propre décollage, `a320To`). **⌫** (`releaseAircraft`) et le changement d'appareil
+  au F-35 (l'A320 a son propre décollage, `a320To`). Les fonctions d'un vaisseau (autopilotes orbitaux, tenues d'attitude,
+  RCS, récupération spatiale) sont refusées à un avion par une seule commande, `controller/pilotcmd.ts`, quelle que soit
+  l'entrée : touches, hub, HUD, roue ou TARS. Avant le 8 déc. 2026 (V10), le « engager » du hub et le HUD les posaient sur
+  le F-35. C'est prouvé par FLT-7. **⌫** (`releaseAircraft`) et le changement d'appareil
   (`clearAircraftModes`) lâchent la même table (`releaseGuidance`), puis le suivi de terrain, la NAV, les tenues et, sur l'A320,
   son AP/A/THR et **ce qui est armé** (NAV, LOC, APPR : le cap tiré les désarme — depuis le 8 déc. 2026, V6 : une NAV armée
   survivait à ⌫ et reprenait l'avion ; au changement d'appareil, en silence, par `Fmgc.letGo`, depuis le 8 déc. 2026, V10 :

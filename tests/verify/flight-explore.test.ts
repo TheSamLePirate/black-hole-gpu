@@ -45,6 +45,10 @@ const EVENTS: Record<string, GuidanceEvent[]> = {
   tf: ["other"],
   ap: ["other"],
   stovl: ["other"],
+  // (a spacecraft's functions asked of an aircraft: refused — the guidance untouched; FLT-7 judges them)
+  "space:hold": ["other"],
+  "space:auto": ["other"],
+  "space:rcs": ["other"],
   eject: ["eject"],
   release: ["release"],
   "switch:a320": ["switch:a320"],
@@ -337,6 +341,30 @@ describe("aircraft automations, explored on the real controller", () => {
       expect(fresh).toContain("FLT-3:CRAFT-GUARD switch:f35");
     } finally {
       P.letGo = real;
+    }
+  }, 600_000);
+
+  test("positive witness: a spacecraft's hold and autopilot unguarded are caught on the aircraft (FLT-7 — V10)", () => {
+    const P = CameraController.prototype;
+    const [hold, auto] = [P.pilotHoldCmd, P.pilotAutoCmd];
+    // (what the hub's « engage » and the HUD did before V10: straight to the pilot, no craft asked)
+    P.pilotHoldCmd = function (this: CameraController, h) {
+      this.pilot.setHold(h);
+      return "";
+    };
+    P.pilotAutoCmd = function (this: CameraController, a) {
+      this.pilot.setAuto(a);
+      return { said: "" };
+    };
+    try {
+      const causes = new Map<string, string[]>();
+      explore(spec(causes, { depth: 1 }));
+      const fresh = [...causes.keys()].filter((k) => k.includes("FLT-7"));
+      console.log(`  caught: ${fresh.join(" · ")}`);
+      expect(fresh.some((k) => k.includes("space:hold"))).toBe(true);
+      expect(fresh.some((k) => k.includes("space:auto"))).toBe(true);
+    } finally {
+      [P.pilotHoldCmd, P.pilotAutoCmd] = [hold, auto];
     }
   }, 600_000);
 
