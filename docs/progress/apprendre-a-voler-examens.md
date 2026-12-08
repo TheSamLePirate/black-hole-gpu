@@ -354,3 +354,20 @@ reprise. VOL-AVIONS affirmait déjà que le changement d'appareil coupait l'AP/A
 **Ouvert** :
 - `apprendre-avions.e2e.test.ts` n'est pas relancé ;
 - aucune recette du cours ne passe d'un avion à l'autre en vol.
+
+## 2026-12-08 (soir) — Avions, leçon 9 : le pilotage derrière le panier exploré ; un dépassement par vent consigné (code inchangé ; recettes non revolées)
+
+L'entrée « Ouvert, inchangé » ci-dessus est en partie fermée : `tests/verify/aar-law-explore.test.ts` fait voler le vrai
+`aarJet` en boucle fermée sur 42 cas : modes, côtés, 6 et 10 km, vent, et gestes du pilote en plein ravitaillement.
+
+- **Tient** :
+  - en automatique, la manette fait passer en assisté et le manche à fond en manuel ; rien d'autre ne change le mode ;
+  - pente et manette restent bornées ;
+  - un pilote qui coopère finit plein et autorisé au départ ;
+  - le nez ne passe jamais à moins de 30 m du centre du ravitailleur.
+- **Défaut consigné, non corrigé** : par vent, après une rupture ou une déconnexion, la nouvelle approche dépasse sa visée
+  d'une dizaine de mètres. La sonde passe 4 à 5,4 m au-delà du panier. La leçon 9 (VOL-AVIONS) le dit maintenant et donne le
+  geste : reculer à la position d'attente avant de repartir.
+- **Observation** : en manuel, les tenues posées par la loi restent ; manche lâché, le jet peut dériver vers le
+  ravitailleur.
+- **Ouvert** : l'e2e `aar` n'a toujours pas revolé la recette de d97a6ee4.

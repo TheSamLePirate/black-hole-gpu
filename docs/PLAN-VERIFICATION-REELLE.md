@@ -86,7 +86,7 @@ mesure (chaque arête extraite parcourue par l'explorateur ou un e2e `journey`),
 | **V5c** | L'e2e `ui-explore` (contract) : chaque surface de `__bh.ui` ouverte, fermée par la vraie touche Escape puis par son action, sa couche réelle ; par paires, Escape ferme celle que le navigateur dessine devant ; les modes par `__bh.mode` contre `MODE_STEP_EFFECTS` ; **ce qu'il a fait corriger** : la couche réelle (z calculé) décide d'Escape pour toute surface inscrite avec son élément (Labo 4, photo 40, assistance visuelle 48, replay et télescope 60), le tiroir du télescope a sa propre entrée, `help-shortcuts`/`hud-details`/caméra/ciel/observer dans le registre, MissionSelect revient d'où il a été ouvert ; les pièges d'écriture de l'e2e consignés (E2E.md règle 17) et gardés (`tests/e2e-ui-guard.test.ts`, `assertInGame`) ; domaine de mutation `escape` | **fait 8 déc.** (§5 nonies) |
 | **V5d** | `src/ui/graph/current.ts` (écrit à la main) **tenu aux mesures** de la vraie page : `tests/ui-graph-measured.test.ts` compare, pour chaque surface de `__bh.ui`, son z et son Escape aux mesures de `ui-explore` (`docs/progress/verification/ui-explore.json`), et la présence dans le registre ; un écart corrigé (`observe-panel` : z 60, le tiroir du télescope). **Pas retiré** : le recensement, le tableau de bord et ses tests le lisent ; ses transitions (59), encore déclaratives, vont à V10 | **fait 8 déc.** (tenu aux mesures) ; retrait des transitions : V10 |
 | V6 | Modes de jeu et montures de caméra (déclarées, explorées) ; A320 et vaisseaux dans l'explorateur (mondes A320 au sol/en vol, Ranger/Lander/Endurance) | **en cours** : monde `air-A320` (8 déc. : ⌫ désarme NAV/LOC/APPR, « voler vers » arme vraiment la NAV) ; **les vaisseaux** (8 déc., §5 decies : ⌫ en `releaseFlight` dans le contrôleur, le changement de vaisseau ne garde plus l'autopilote) ; restent l'A320 au sol (roulage), les montures de caméra |
-| V7 | Activités, missions, guerre/formation/AAR à plusieurs appareils (mondes avec scénario) | **en cours** (8 déc., §5 undecies) : le moteur des missions (`missionStep`, MSN-1..7) et le tuyau du ravitaillement (`aarStep`, AAR-1..8) explorés, domaine de mutation `missions` **99,4 %** avec tous les genres d'objectifs ; l'atterrissage de l'autopilote de guerre (monde `war-land-B`, guidage 94,6 %) ; **la flotte** (`fleet-explore`, banc `fleet` **90,7 %** ; la prise d'un ailier du même type n'emporte plus les automatismes — corrigé) ; **la loi de formation** (2 418 vols, banc `formation` **90,9 %** ; la place 4 du V et du losange coupe le leader en ralliant — consigné, ligne de base) ; restent la guerre (combat), le pilotage du ravitaillement |
+| V7 | Activités, missions, guerre/formation/AAR à plusieurs appareils (mondes avec scénario) | **en cours** (8 déc., §5 undecies) : le moteur des missions (`missionStep`, MSN-1..7) et le tuyau du ravitaillement (`aarStep`, AAR-1..8) explorés, domaine de mutation `missions` **99,4 %** avec tous les genres d'objectifs ; l'atterrissage de l'autopilote de guerre (monde `war-land-B`, guidage 94,6 %) ; **la flotte** (`fleet-explore`, banc `fleet` **90,7 %** ; la prise d'un ailier du même type n'emporte plus les automatismes — corrigé) ; **la loi de formation** (2 418 vols, banc `formation` **90,9 %** ; la place 4 du V et du losange coupe le leader en ralliant — consigné, ligne de base) ; **le jet derrière le panier** (`aar-law-explore`, 42 vols en boucle fermée ; la nouvelle approche par vent dépasse le panier de 4–5,4 m — consigné, 4 cas au cliquet) ; reste la guerre (combat) |
 | V8 | Session, salon, Crew (deux contrôleurs dans un même monde) | à faire |
 | V9 | Réglages et actions : graphes extraits des registres (`src/settings.ts`, keymap, `UiActionRegistry`, outils TARS) ; parité UI/`__bh`/TARS vérifiée par appel réel | **en grande partie** (8 déc., §5 duodecies) : les 405 réglages à leurs bornes par le vrai vérificateur de TARS contre le schéma de l'UI (PAR-1..4) — **TARS bornait mal les 15 réglages des panneaux dédiés (un voyage à 5 c accepté) : corrigé**, bornes en un seul module ; les 40 surfaces mesurées contre les voies de TARS (SURF-1..3) ; les touches égales par construction ; reste l'appel réel en page (e2e) |
 | V10 | Retrait des modèles écrits à la main remplacés (sim/war/systems BFS, drapeaux de `current.ts`) ; les gardes textuelles restantes listées comme telles | **lots 1–3 faits 8 déc.** (§5 terdecies ; lot 3 : BFS de la guerre et des manœuvres retirés, renvois aux explorateurs) : les drapeaux du graphe de simulation remplacés par des renvois vérifiés aux explorateurs, 5 obligations non prouvées au cliquet (les gardes spatiaux prouvés par FLT-7, une commande unique `pilotcmd.ts`), S-P1/S-P2/S-P4/S-P6 retirés, les 16 suites étiquetées par nature ; un défaut corrigé (le FMGC de l'A320 gardé à travers un changement d'appareil) ; suite : BFS guerre/activités/piliers, transitions UI |
@@ -598,8 +598,42 @@ Survivants :
 **Pas ici** :
 
 - la guerre (cibles, combat) ;
-- le ravitaillement vu depuis le contrôleur (les modes automatique, assisté et manuel de `controller/aar.ts`) ;
+- ~~le ravitaillement vu depuis le contrôleur~~ : exploré le 8 déc. au soir, ci-dessous ;
 - les ordres longs (atterrissage complet, interception) au-delà de deux pas.
+
+**Le jet derrière le panier** (`tests/verify/aar-law-explore.test.ts`, 8 déc. 2026 au soir, M1 Max). Le vrai `aarJet`
+(modes automatique, assisté, manuel) vole en boucle fermée sur 42 cas : mode × côté du tuyau × 6 000 ou 10 000 m × beau
+temps ou vent × geste du pilote. Les gestes : rien ; la manette en automatique ; le manche à fond au contact ; la manette
+en arrière pendant le contact ; le manche agité 10 s à l'approche puis lâché.
+
+- **Invariants** :
+  - AARL-1, sûr : en vol libre piloté par la loi, la sonde jamais plus de 4 m au-delà du panier (la visée y est bornée à
+    2,5 m), le nez jamais à moins de 18 m du centre du ravitailleur ;
+  - AARL-2, borné : la pente et la manette demandées restent dans leurs limites ;
+  - AARL-3, modes : en automatique, le manche fait passer en manuel et la manette en assisté ; rien d'autre ne change le
+    mode ; en manuel, la loi ne demande rien ;
+  - AARL-4, vivant : un pilote qui coopère finit plein et autorisé au départ en 420 s.
+- **Résultat** : 42 vols, 36 menés au bout (les 6 autres sont les cas du manche à fond, passés en manuel). Pire
+  approche du ravitailleur : 30,3 m. Les trois passages ont donné les mêmes chiffres (simulation déterministe : A/A).
+- **Témoin positif** : la visée poussée de 8 m à travers le panier à chaque image est vue (AARL-1).
+- **Erreurs d'écriture corrigées en chemin (à retenir)** :
+  - mon premier pilote poussait encore après un raté (l'autorisation reste donnée), alors que la loi automatique recule et
+    attend ;
+  - une sonde « au-delà » juste après une rupture ou une déconnexion mesure le panier revenu en arrière du tuyau poussé, pas
+    un labourage : 3 s exclues ;
+  - un pilote qui agite le manche sans fin ne se connecte jamais, ce qui est réaliste.
+- **Défaut consigné, en attente d'une décision de Sam** : la nouvelle approche après une rupture ou une déconnexion par
+  vent.
+  - Non autorisée, la visée revient à la position d'attente (5 m) à 3 m/s, mais le jet ferme à environ 3,3 m/s : la
+    manette sort encore de la rupture.
+  - Il dépasse sa propre visée d'environ 10 m : la sonde passe 4 à 5,4 m au-delà du panier, à 2 m de sa ligne, le long du
+    nez. Mesure : `auto/left/6000/windy/none`, entre 270 et 281 s.
+  - 4 cas datés au cliquet (`KNOWN_OVERSHOOTS`).
+  - Piste : ne laisser fermer le jet qu'à la vitesse de sa visée, et reculer plus vite que 1,4 m/s quand le panier vient.
+    Elle n'est pas appliquée : c'est une loi réglée à la main (`AAR_LAW`), qui se revole par l'e2e `aar`.
+- **Observation, non jugée** : passé en manuel au manche et le manche lâché, le jet garde les tenues d'altitude, de cap et
+  de vitesse que la loi avait posées. Sans pilote, il dérive jusqu'à 12,6 m du centre du ravitailleur. Le manuel est au
+  pilote ; reste à décider si ces tenues doivent sauter.
 
 ## 5 duodecies. V9 : la parité des réglages et des actions (8 déc. 2026, M1 Max)
 

@@ -532,7 +532,13 @@ pas encore revolé (voir [apprendre-a-voler-examens.md](progress/apprendre-a-vol
 (8 déc. 2026) : `tests/verify/aar-explore.test.ts` pilote le vrai `aarStep` à travers ces manœuvres, enchaînées de toutes les
 façons sur 6 pas (2 267 états). Les règles de ce paragraphe y tiennent : capture, rebond, bord, plage du flux, fouet, recul de
 15 m et 6 s avant la nouvelle autorisation, départ plein. Ce sont les règles du tuyau, pas le pilotage du jet. Le panier se
-verrouille aussi sans le « cleared contact », comme un vrai : l'autorisation est l'appel du ravitailleur.
+verrouille aussi sans le « cleared contact », comme un vrai : l'autorisation est l'appel du ravitailleur. **Le pilotage du
+jet** (modes automatique, assisté, manuel) est exploré en boucle fermée depuis le 8 déc. au soir
+(`tests/verify/aar-law-explore.test.ts`, 42 vols). En automatique, la manette fait passer en assisté et le manche à fond en
+manuel. En manuel, les tenues d'altitude, de cap et de vitesse posées par la loi restent engagées : manche lâché, le jet
+garde sa vitesse et peut dériver vers le ravitailleur. **Défaut connu** : par vent, la nouvelle approche après une rupture
+ou une déconnexion peut faire passer la sonde 4 à 5 m au-delà du panier. Reculez à la manette jusqu'à la position d'attente
+avant de repartir.
 
 **Par `__bh`** : `c.nav` (le plan), `c.tfStart(150)`, `c.orbitStart({…})`, `c.tankerStart({ near: true })`,
 `c.modesOff()` ; TARS fait la même chose par ses outils `jet_mode` et `approach`.
