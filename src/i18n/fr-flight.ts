@@ -66,7 +66,8 @@ export default {
   "terrain following": "suivi de terrain",
   "the hold": "le maintien",
   autopilot: "le pilote automatique",
-  recovery: "la récupération",
+  // (« recovery » — ⌫'s word for the jet's return to stable flight — is fr-copilot's « rétablissement »: one English text,
+  //  one French — tests/i18n.test.ts, the dictionaries agree)
   "Deck landing: that carrier is not at sea": "Appontage : ce porte-avions n'est pas en mer",
   "Deck landing: the deck's map still loading": "Appontage : la carte du pont se charge encore",
   "Deck landing: too heavy to hover — {0} t, {1} t at most: {2} kg of fuel to burn":

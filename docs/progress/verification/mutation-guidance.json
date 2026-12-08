@@ -1,19 +1,20 @@
 {
  "domain": "guidance",
  "text": "the aircraft's automations: controller/guidance.ts (arbiter, table), every guidanceRefusal and takeGuidance call, controller/release.ts",
- "date": "2026-12-08T18:39:57.555Z",
- "commit": "1d9992394",
+ "date": "2026-12-08T21:42:45.468Z",
+ "commit": "48269bd0d",
  "dirty": true,
  "host": "MacBook-Pro-de-olivier",
- "mutants": 93,
- "killed": 88,
- "score": 0.9462,
+ "mutants": 104,
+ "killed": 98,
+ "score": 0.9423,
  "threshold": 0.9,
  "verify": [
   "bun test tests/verify/flight-spec.test.ts",
   "bun test tests/verify/flight-explore.test.ts -t engage where they apply|Backspace says what",
   "bun test tests/verify/flight-explore.test.ts -t no cause beyond",
-  "bun test tests/verify/runtime.test.ts tests/verify/machine.test.ts"
+  "bun test tests/verify/runtime.test.ts tests/verify/machine.test.ts",
+  "bun test tests/pilotcmd.test.ts"
  ],
  "equivalent": [
   {
@@ -57,9 +58,17 @@
    "after": ";"
   },
   {
-   "id": "statement-removed:controller/release.ts:44:releaseAircraft:this.a320Taxi = null;",
+   "id": "statement-removed:controller/release.ts:33:clearAircraftModes:this.a320Push?.stop();",
    "file": "src/controller/release.ts",
-   "line": 44,
+   "line": 33,
+   "op": "statement-removed",
+   "before": "this.a320Push?.stop();",
+   "after": ";"
+  },
+  {
+   "id": "statement-removed:controller/release.ts:49:releaseAircraft:this.a320Taxi = null;",
+   "file": "src/controller/release.ts",
+   "line": 49,
    "op": "statement-removed",
    "before": "this.a320Taxi = null;",
    "after": ";"

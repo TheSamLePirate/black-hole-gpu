@@ -39,6 +39,9 @@ const EVENTS: Record<string, GuidanceEvent[]> = {
   rwy: ["take:rwy"],
   form: ["take:icpt", "take:form"],
   tform: ["take:form"],
+  // (a room's formation on another player: the same owner, « form » — ui/netsession.ts; a toggle on the same player, as the
+  //  room panel's button: asked again, it ends — formOnAircraft is not one, so « form » stays out of the machine's TOGGLES)
+  netform: ["take:form", "end"],
   war: ["take:warAuto"],
   navto: ["other"],
   a320to: ["other"],

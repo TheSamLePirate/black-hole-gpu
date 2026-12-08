@@ -91,6 +91,8 @@ const GUIDANCE_DOMAIN: Domain = {
     ["bun", "test", "tests/verify/runtime.test.ts", "tests/verify/machine.test.ts"],
     // (V10: the spacecraft's functions served on a spacecraft, an aircraft's « land » its ILS, the FMGC let go whole and silent)
     ["bun", "test", "tests/pilotcmd.test.ts"],
+    // (V6: the tug's push stopped at a change of craft — clearAircraftModes' a320Push?.stop())
+    ["bun", "test", "tests/verify/a320-ground-explore.test.ts"],
   ],
   equivalent: {
     "takeGuidance:g.id === id || !g.on(this)":
@@ -479,7 +481,14 @@ if (import.meta.main) {
   const only = arg("--only");
   const max = Number(arg("--max") ?? Infinity);
   const domains = DOMAINS.filter((d) => !arg("--domain") || d.id === arg("--domain"));
-  const read = (f: string) => require("node:fs").readFileSync(join(ROOT, f), "utf8") as string;
+  // (each file read ONCE — the run's snapshot: the mutants' offsets are its, and each is written into the copies from it.
+  //  8 Dec 2026: read afresh at each mutant, a file edited in the working tree during the run shifted every later mutant of
+  //  it — release.ts edited mid-run, 9 « survivors » that were mutants applied at the wrong place)
+  const snapshot = new Map<string, string>();
+  const read = (f: string) => {
+    if (!snapshot.has(f)) snapshot.set(f, require("node:fs").readFileSync(join(ROOT, f), "utf8") as string);
+    return snapshot.get(f)!;
+  };
   const commit = (await Bun.$`git -C ${ROOT} rev-parse --short HEAD`.text()).trim();
   const dirty = (await Bun.$`git -C ${ROOT} status --porcelain -- src tests`.text()).trim() !== "";
   let bad = false;
@@ -497,6 +506,8 @@ if (import.meta.main) {
     // (several copies of the tree, one mutant at a time in each — the verification is single-threaded)
     const jobs = Math.max(1, Math.min(ms.length, Number(arg("--jobs") ?? Math.min(4, Math.floor(require("node:os").cpus().length / 2)))));
     const dirs = Array.from({ length: jobs }, makeCopy);
+    // (the copies hold the snapshot's text of every mutated file, whatever the tree became since)
+    for (const w of dirs) for (const [f, text] of snapshot) writeFileSync(join(w, f), text);
     const dir = dirs[0]!;
     try {
       const base = await runVerify(dir, d.verify, 600_000);
@@ -516,6 +527,8 @@ if (import.meta.main) {
           const m = ms[next++]!;
           const path = join(wdir, m.file);
           const text = read(m.file);
+          // (the mutant where it was made, or the run is wrong — never a mutant at the wrong place counted)
+          if (text.slice(m.start, m.end) !== m.before) throw new Error(`${m.id}: its text moved — the snapshot is not the mutants'`);
           writeFileSync(path, text.slice(0, m.start) + m.after + text.slice(m.end));
           const r = await runVerify(wdir, d.verify, timeout);
           writeFileSync(path, text);

@@ -6,6 +6,7 @@
 // unnoticed), the radar had no track (the intercept never engaged) and the C's wires and the B's deck are each one version's. So
 // the explorer now walks each of these worlds, and each world says the orders that MUST engage in it (`live`): a guard turned
 // too strict is caught as surely as one turned too lax.
+import { readFileSync } from "node:fs";
 import { putDeck, setDeckGetter } from "../../src/controller/carriers";
 import { gcasForget } from "../../src/controller/gcas";
 import type { GuidanceId } from "../../src/controller/guidance";
@@ -29,7 +30,12 @@ const D = Math.PI / 180;
 
 /** The Ford's deck map (the page fetches it; here read from the assets once): deckLand flies only on a deck it knows. Since V4 —
  *  before, the explorer's « deck » was always refused (« the deck's map still loading ») and never reached the arbiter. */
-const FORD_DECK = readDeck(await Bun.file(`${import.meta.dir}/../../assets/carriers/ford.deck.bin`).arrayBuffer());
+// (read synchronously, once, when a world needs it — never a top-level await: under `bun test --parallel`, the CI's, a module
+//  awaiting at its top left its exports uninitialised for its importers — WORLDS « before initialization », 12 to 19 tests
+//  failed on every main push from 840a03ab3 to e97d030b9, 8 Dec 2026)
+let fordDeck: ReturnType<typeof readDeck> | null = null;
+const FORD_DECK = () =>
+  (fordDeck ??= readDeck(new Uint8Array(readFileSync(`${import.meta.dir}/../../assets/carriers/ford.deck.bin`)).buffer));
 
 /** An F-35 (version `v`) `h` m over `at`, on the ground pose's heading at `speed` m/s, gear up, flown 1 s. (ourGroundPose's
  *  last argument is a time, not a heading: V1's world passed 90 there, its « east » was the pose 90 s later.) */
@@ -51,7 +57,7 @@ function airborne(at: { lat: number; lon: number }, h: number, speed: number, v:
   run.fly(1);
   // (the deck's map: put from the assets — the page's fetch never answers here)
   setDeckGetter(() => new Promise(() => {}));
-  putDeck("ford", FORD_DECK);
+  putDeck("ford", FORD_DECK());
   return run;
 }
 
@@ -293,8 +299,72 @@ const here = (c: CameraController) => {
   return { lat: g.lat, lon: g.lon };
 };
 
+/**
+ * A room's formation on another player (ui/netsession.ts formation — the room panel's, TARS's `room` tool): the real
+ * NetSession over a room of two — us and « Bob », a remote track flying our path 300 m ahead (V8, 8 Dec 2026: the guidance
+ * domain's two survivors were its arbiter calls, no test flew it). The module needs a page to load (its audio engine is
+ * made on import): a document stood in for the import alone, taken back at once (docs/E2E.md, test-state leaks).
+ */
+type NetSessionT = import("../../src/ui/netsession").NetSession;
+const rooms = new WeakMap<Run, NetSessionT>();
+function roomOf(run: Run): NetSessionT | null {
+  const have = rooms.get(run);
+  if (have) return have;
+  const c = run.c;
+  const own = c.netOwn();
+  if (!own) return null;
+  const G = globalThis as unknown as Record<string, unknown>;
+  const stood = ["document", "addEventListener"].filter((k) => !(k in G));
+  G.document ??= { hidden: false, addEventListener: () => {} };
+  G.addEventListener ??= () => {};
+  let NetSession: typeof import("../../src/ui/netsession").NetSession;
+  let axesQuat: typeof import("../../src/controller/netcraft").axesQuat;
+  try {
+    ({ NetSession } = require("../../src/ui/netsession"));
+    ({ axesQuat } = require("../../src/controller/netcraft"));
+  } finally {
+    for (const k of stood) delete G[k];
+  }
+  const t0 = c.nowTime();
+  const q = axesQuat(own.fwd, own.up, own.right);
+  const fwd = own.v.map((x) => x / (Math.hypot(...own.v) || 1));
+  const bob = (t: number) => ({
+    slot: 2,
+    t,
+    frame: 0,
+    body: 0,
+    kind: 3,
+    flags: 0,
+    p: own.p.map((x, k) => x + fwd[k]! * 300 + own.v[k]! * (t - t0)),
+    v: own.v,
+    q,
+    w: [0, 0, 0],
+    vis: {},
+    ahead: 0,
+    ghost: false,
+  });
+  const net = {
+    room: {
+      code: "VFY",
+      slot: 1,
+      members: [
+        { slot: 1, name: "me", colour: "#ffffff" },
+        { slot: 2, name: "Bob", colour: "#ff8000" },
+      ],
+    },
+    remotes: { track: (slot: number) => (slot === 2 ? { at: bob, raw: () => null } : null) },
+    clock: { synced: true },
+  };
+  const deps = { camera: c, settings: c.s, panel: { net }, tools: { placings: 0 }, renderer: {}, toast: () => {} };
+  const ns = new NetSession({ ...deps, jetIn: () => null, sceneTime: () => c.nowTime(), onCollide: () => {} } as never);
+  rooms.set(run, ns);
+  return ns;
+}
+
 /** The aircraft's actions, as the keys, the wheels, __bh and TARS call them. */
 export const FLIGHT_ACTIONS: readonly ExploreAction<Run>[] = [
+  // (a room's formation on Bob — the netsession's start: its own arbiter calls)
+  { id: "netform", run: (run) => roomOf(run)?.formation(2) ?? null },
   { id: "tanker", run: ({ c }) => c.tankerStart({ near: true }) },
   { id: "ils", run: ({ c }) => c.ilsStart() },
   { id: "icpt", run: ({ c }) => c.icptStart() },

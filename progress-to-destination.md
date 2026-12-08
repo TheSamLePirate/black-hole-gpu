@@ -106,6 +106,39 @@ l'état d'une mission ou d'un combat **non sauvé, dit** ; le réseau **« entre
 
 ## Journal
 
+### 2026-12-08 23:55 UTC — CI rouge depuis 16:02 UTC (mes lots V4–V7) : réparée ; le banc de mutation ne compte plus de faux survivants
+
+- **Contribution** : tenir le déploiement de `main`. Vérification formelle : un banc qui ne ment pas.
+- **Diagnostic** : un agent a analysé les échecs GitHub Actions. Depuis 840a03ab3 (V4), aucun push de `main` ne s'était
+  déployé. Les causes, toutes de mes lots :
+  - **A** : un `await` de niveau supérieur dans `tests/verify/flight-world.ts`. Sous `bun test --parallel` (la CI), ses
+    exports n'étaient pas encore initialisés : 12 à 19 tests en `ReferenceError`. En local, sans `--parallel`, tout passait.
+  - **B** : deux traductions de `recovery` (V6).
+  - **C** : le cliquet du ravitaillement exigeait des cas connus qu'ils échouent, alors que la trajectoire diffère entre
+    arm64 et x64.
+- **Réalisé** :
+  - Lecture synchrone et paresseuse du pont.
+  - `recovery` = « rétablissement » (une seule traduction).
+  - Les cas connus sont tolérés, plus exigés.
+  - Nouvelle garde `tests/test-helpers-guard.test.ts` : aucun `await` de niveau supérieur dans `tests/verify` et
+    `tests/helpers`. Témoins : un `await` de niveau supérieur et un `for await` sont vus, un `await` dans une fonction ne
+    l'est pas, et l'ancien fichier de HEAD est vu.
+  - Banc de mutation : il relisait chaque fichier au moment d'appliquer un mutant. Un fichier modifié pendant le passage
+    décalait donc ses mutants, d'où 9 faux survivants et 90,3 %. Il fige maintenant le texte au départ, l'écrit dans ses
+    copies et refuse un mutant dont le texte a bougé. Repassé : `guidance` **94,2 %** (98/104).
+  - V8 (début) : la formation en salon (`ui/netsession.ts`) est une action de l'explorateur de vol (`netform`), avec une
+    vraie `NetSession` et un autre pilote simulé.
+- **Preuve (vérifié statiquement)** :
+  - `bun test --parallel` sur les fichiers qui échouaient en CI : 13/13 ;
+  - i18n et garde : verts ;
+  - explorateurs de vol, de flotte et des montures, `pilotcmd` : 21/21 ;
+  - `tsc`.
+  - La CI elle-même reste à voir sur ce push.
+- **Limites** :
+  - la cause D (un worker tué par SIGKILL, une seule fois) reste à surveiller ;
+  - le test du ravitaillement dure 417 s en CI ;
+  - les e2e lib gardent leurs `await` de niveau supérieur (hors suite unitaire).
+
 ### 2026-12-08 23:05 UTC — Vérification réelle V6 (fin) : les montures de caméra explorées ; deux défauts corrigés, dont un A320 repris sans position
 
 - **Contribution** : VERIFICATION-FORMELLE (états toujours accessibles et bornés, caméras comprises) ;

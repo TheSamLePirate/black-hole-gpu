@@ -27,7 +27,8 @@ const AARL_FREE = 4;
  * in windy weather. Not cleared, the aim walks in to pre-contact (5 m behind) at the automatic's 3 m/s; the jet closes
  * faster (≈ 3.3 m/s, the throttle's PI still backing out of the breakaway) and passes its own aim by ~10 m: the probe 4–5.4 m
  * past the basket, ~2 m off its line — beside the nose. Measured on auto/left/6000/windy/none from 270 to 281 s (the aim
- * d 16.4 → 5.0 m, the tip 19.7 → −5.4 m). A ratchet: a case not listed failing AARL-1 is new; a listed one no longer
+ * d 16.4 → 5.0 m, the tip 19.7 → −5.4 m). A case not listed failing AARL-1 is new; a listed one is tolerated, not required
+ * to fail (it does not on the CI's x64 runner — floating point differs). Formerly: a listed one no longer
  * failing must leave the list.
  */
 const KNOWN_OVERSHOOTS = new Set([
@@ -246,7 +247,9 @@ describe("the jet behind the basket, explored in a closed loop (aarJet — V7)",
       );
       const known = KNOWN_OVERSHOOTS.has(tag);
       const v = known ? r.v.filter((x) => x.id !== "AARL-1:SAFE" || !/past the basket/.test(x.why)) : r.v;
-      if (known && v.length === r.v.length) fails.push(`${tag}: listed as a known overshoot, no longer one — take it off the list`);
+      // (a known case is tolerated, not required to fail: the trajectory differs between this Mac (arm64) and the CI's
+      //  runner (x64) — assisted/right/6000/windy/pull-back stopped at 3.0 m there, 8 Dec 2026 —; a case not listed fails)
+      if (known && v.length === r.v.length) console.log(`  (${tag}: listed as a known overshoot, none this run)`);
       for (const x of v) fails.push(`${tag} ${x.id}: ${x.why}`);
     }
     console.log(`  ${all.length} flights, ${done} done; worst past the basket ${(-minFree).toFixed(1)} m, nearest ${minNear.toFixed(1)} m`);
