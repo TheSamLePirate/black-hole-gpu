@@ -44,16 +44,26 @@ export const FLIGHT_INVARIANTS: readonly FlightInvariant[] = [
   },
   {
     id: "FLT-3:CRAFT-GUARD",
-    text: "The A320 never carries an F-35-only automation; the F-35B never the C's wires nor catapult, the C never the B's deck.",
+    text: "The A320 never carries an F-35-only automation; the F-35B never the C's wires nor catapult, the C never the B's deck; the F-35 never the A320's take-off, taxi, autopilot nor autothrust.",
     check(c) {
       // (judged by the specification declared apart — src/verify/flight-spec.ts —, not by the table's own flags: V4's bench
       // flipped them unseen while FLT-3 read them)
       if (fleet.active === "f35") {
         const v = f35Variant();
-        const bad = GUIDANCE_OWNERS.filter((g) => GUIDANCE_SPEC[g.id].variant && GUIDANCE_SPEC[g.id].variant !== v && g.on(c)).map(
-          (g) => g.id,
-        );
-        return bad.length ? `F-35${v} with the other version's: ${bad.join(", ")}` : null;
+        const bad: string[] = GUIDANCE_OWNERS.filter(
+          (g) => GUIDANCE_SPEC[g.id].variant && GUIDANCE_SPEC[g.id].variant !== v && g.on(c),
+        ).map((g) => g.id);
+        // (and never the A320's own: its easy take-off, its taxi, its FMGC's autopilot or autothrottle — V10, the sim graph's
+        //  guard of ac-a320-easy-to and ac-a320-fmgc, until then declared by a flag)
+        const F = c.a320Fmgc;
+        for (const [on, id] of [
+          [!!c.a320To, "a320To"],
+          [!!c.a320Taxi, "a320Taxi"],
+          [!!(F?.ap1 || F?.ap2), "a320:ap"],
+          [!!F?.athr, "a320:athr"],
+        ] as const)
+          if (on) bad.push(id);
+        return bad.length ? `F-35${v} with the other version's or the A320's: ${bad.join(", ")}` : null;
       }
       if (fleet.active !== "a320") return null;
       // (the refuelling's owner reads its pending rendezvous too — controller/guidance.ts)

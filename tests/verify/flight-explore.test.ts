@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { Fmgc } from "../../src/a320/fmgc/fmgc";
 import { CameraController } from "../../src/controls";
 import { fleet } from "../../src/fleet";
 import { flightViolations } from "../../src/verify/flight-invariants";
@@ -314,6 +315,28 @@ describe("aircraft automations, explored on the real controller", () => {
       expect(keys).toContain("MCH:guidance orbit: f35:ils → f35:idle");
     } finally {
       P.orbitStart = real;
+    }
+  }, 600_000);
+
+  test("positive witness: the A320's FMGC kept engaged at a change of craft is caught (FLT-3 on the F-35 taken — V10)", () => {
+    const P = Fmgc.prototype;
+    const real = P.letGo;
+    // (the defect V10 found: clearAircraftModes left the FMGC's AP1 and NAV armed — the A320 taken again flew on them)
+    P.letGo = () => {};
+    try {
+      const causes = new Map<string, string[]>();
+      explore(
+        spec(
+          causes,
+          { depth: 2 },
+          WORLDS.find((w) => w.id === "air-A320"),
+        ),
+      );
+      const fresh = [...causes.keys()].filter((k) => k.startsWith("FLT-3"));
+      console.log(`  caught: ${fresh.join(" · ")}`);
+      expect(fresh).toContain("FLT-3:CRAFT-GUARD switch:f35");
+    } finally {
+      P.letGo = real;
     }
   }, 600_000);
 

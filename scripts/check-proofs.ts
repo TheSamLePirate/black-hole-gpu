@@ -2,12 +2,8 @@
 /**
  * Unified Formal Proofs Runner (`bun run check:proofs`).
  *
- * Runs every grounded formal graph verifier & finite-state model-checker in parallel:
- *   1. UI Graph (current) — INV-1..11, 100% codebase grounding
- *   2. UI Graph (target)  — INV-1..11 + BFS model-checker (3,738 states, P1..P5)
- *   3. Sim Graph          — SYS-1..12, 19 coupled machines + BFS model-checker (672 states, S-P1..S-P6)
- *   4. Settings Graph     — (auto-enabled once scripts/settings-graph.ts exists)
- *   5. Actions Graph      — (auto-enabled once scripts/actions-graph.ts exists)
+ * Runs the 16 graph suites in parallel (PROOF_SPECS below, each with its `nature`: what it really checks — V10 sorted them;
+ * none runs the game) and shows the mutation bench's last scores.
  *
  * Flags:
  *   --json   Print structured JSON report (consumed by the Dashboard "Proofs & Graphs" view)
@@ -18,8 +14,22 @@ import { resolve } from "node:path";
 const ROOT = resolve(import.meta.dir, "..");
 const AS_JSON = process.argv.includes("--json");
 
+/**
+ * What a suite really checks (V10, 8 Dec 2026 — docs/PLAN-VERIFICATION-REELLE.md §5 terdecies). None of these runs the game:
+ *   inventory     the real code's own tables or AST read and counted (every setting in a menu, every key bound, every file);
+ *   declared      a graph written by hand, kept consistent with itself;
+ *   textual       its anchors found as text in the source (a name present, not a behaviour);
+ *   model         a breadth-first search over transitions written by hand: it proves the model, not the code;
+ *   measured      held to measures taken on the real page (ui-explore.json);
+ *   explorer-ref  its obligations name the explorer that proves them on the real code (checked to exist; the explorer itself
+ *                 runs in `bun run check:explore` / bun test tests/verify).
+ * The proofs of the behaviour are the explorers (`bun run check:explore`) and the mutation scores shown below.
+ */
+export type ProofNature = "inventory" | "declared" | "textual" | "model" | "measured" | "explorer-ref";
+
 export interface ProofSpec {
   id: string;
+  nature: ProofNature[];
   label: string;
   script: string;
   args: string[];
@@ -29,6 +39,7 @@ export interface ProofSpec {
 export const PROOF_SPECS: ProofSpec[] = [
   {
     id: "completeness-graph",
+    nature: ["inventory"],
     label: "Meta-Completeness AST (100% Code <= Graph: 533 files, 440 states, 52 listeners, 25 Escape, META-1..13)",
     script: "scripts/completeness-graph.ts",
     args: ["--check"],
@@ -36,6 +47,7 @@ export const PROOF_SPECS: ProofSpec[] = [
   },
   {
     id: "ui-graph",
+    nature: ["declared", "textual", "measured"],
     label: "UI Graph (current, 91 screen elements, INV-1..12)",
     script: "scripts/ui-graph.ts",
     args: ["--check"],
@@ -43,6 +55,7 @@ export const PROOF_SPECS: ProofSpec[] = [
   },
   {
     id: "ui-target",
+    nature: ["model"],
     label: "UI Graph Target (3,738 states, P1..P5)",
     script: "scripts/ui-graph.ts",
     args: ["--target", "--check"],
@@ -50,13 +63,15 @@ export const PROOF_SPECS: ProofSpec[] = [
   },
   {
     id: "sim-graph",
-    label: "Sim Graph (19 machines, SYS-1..12, 672 states)",
+    nature: ["declared", "textual", "explorer-ref", "model"],
+    label: "Sim Graph (19 machines, SYS-2/3 by explorers, 8 unproved)",
     script: "scripts/sim-graph.ts",
     args: ["--check"],
     required: true,
   },
   {
     id: "settings-graph",
+    nature: ["inventory", "textual"],
     label: "Settings Graph (401 keys, SET-1..6)",
     script: "scripts/settings-graph.ts",
     args: ["--check"],
@@ -64,6 +79,7 @@ export const PROOF_SPECS: ProofSpec[] = [
   },
   {
     id: "actions-graph",
+    nature: ["inventory", "textual"],
     label: "Actions & Controls Graph (ACT-1..5)",
     script: "scripts/actions-graph.ts",
     args: ["--check"],
@@ -71,6 +87,7 @@ export const PROOF_SPECS: ProofSpec[] = [
   },
   {
     id: "war-graph",
+    nature: ["declared", "textual", "model"],
     label: "War, Formation, Intercept & AAR Graph (WAR-1..7)",
     script: "scripts/war-graph.ts",
     args: ["--check"],
@@ -78,6 +95,7 @@ export const PROOF_SPECS: ProofSpec[] = [
   },
   {
     id: "activities-graph",
+    nature: ["declared", "textual", "model"],
     label: "Activities Graph: Missions/Lessons/Challenges (ACTV-1..6)",
     script: "scripts/activities-graph.ts",
     args: ["--check"],
@@ -85,6 +103,7 @@ export const PROOF_SPECS: ProofSpec[] = [
   },
   {
     id: "net-graph",
+    nature: ["declared", "textual", "model"],
     label: "Network, Multiplayer & Crew Graph (NET-1..6)",
     script: "scripts/net-graph.ts",
     args: ["--check"],
@@ -92,6 +111,7 @@ export const PROOF_SPECS: ProofSpec[] = [
   },
   {
     id: "camera-graph",
+    nature: ["declared", "inventory", "textual", "model"],
     label: "Unified Camera Graph (8 drivers, 19 mounts, CAM-1..10)",
     script: "scripts/camera-graph.ts",
     args: ["--check"],
@@ -99,6 +119,7 @@ export const PROOF_SPECS: ProofSpec[] = [
   },
   {
     id: "maneuvers-graph",
+    nature: ["declared", "textual", "model"],
     label: "Maneuvers Graph: Approach <-> AAR 2-way (MAN-1..5)",
     script: "scripts/system-pillar.ts",
     args: ["--pillar", "maneuvers-graph", "--check"],
@@ -106,6 +127,7 @@ export const PROOF_SPECS: ProofSpec[] = [
   },
   {
     id: "eva-foot-graph",
+    nature: ["declared", "textual", "model"],
     label: "EVA / On-Foot Round-Trip Graph (EVA-1..5)",
     script: "scripts/system-pillar.ts",
     args: ["--pillar", "eva-foot-graph", "--check"],
@@ -113,6 +135,7 @@ export const PROOF_SPECS: ProofSpec[] = [
   },
   {
     id: "maps-wheels-graph",
+    nature: ["declared", "textual", "model"],
     label: "Tactical Maps (6) & Radial Wheels Graph (MAP-1..5)",
     script: "scripts/system-pillar.ts",
     args: ["--pillar", "maps-wheels-graph", "--check"],
@@ -120,6 +143,7 @@ export const PROOF_SPECS: ProofSpec[] = [
   },
   {
     id: "f35-avionics-graph",
+    nature: ["declared", "textual", "model"],
     label: "F-35 Avionics: 22 PCD Pages, EOTS & OBC (F35-1..5)",
     script: "scripts/system-pillar.ts",
     args: ["--pillar", "f35-avionics-graph", "--check"],
@@ -127,6 +151,7 @@ export const PROOF_SPECS: ProofSpec[] = [
   },
   {
     id: "a320-avionics-graph",
+    nature: ["declared", "textual", "model"],
     label: "A320 Avionics: PFD/ND/ECAM/MCDU/FMGC/MRTT (A320-1..5)",
     script: "scripts/system-pillar.ts",
     args: ["--pillar", "a320-avionics-graph", "--check"],
@@ -134,6 +159,7 @@ export const PROOF_SPECS: ProofSpec[] = [
   },
   {
     id: "avoidance-protections-graph",
+    nature: ["declared", "textual", "model"],
     label: "Avoidance & Protections: GCAS/TCAS/aFloor/SpaceGuard (AVD-1..5)",
     script: "scripts/system-pillar.ts",
     args: ["--pillar", "avoidance-protections-graph", "--check"],
@@ -218,7 +244,8 @@ if (import.meta.main) {
     for (const r of report.results) {
       const icon = r.status === "pass" ? "✓" : r.status === "pending" ? "○" : "✗";
       const timing = r.status === "pending" ? "pending" : `${r.ms} ms`;
-      console.log(`  ${icon} ${r.label.padEnd(48)} [${timing}]`);
+      const nature = PROOF_SPECS.find((s) => s.id === r.id)?.nature.join("+") ?? "";
+      console.log(`  ${icon} ${r.label.padEnd(48)} [${timing}] ${nature}`);
       if (r.status === "fail") {
         console.log(
           r.output
@@ -238,7 +265,11 @@ if (import.meta.main) {
         `  ${m.score >= m.threshold ? "✓" : "✗"} ${m.domain.padEnd(14)} ${m.killed}/${m.mutants} killed = ${pct(m.score)} (threshold ${pct(m.threshold)}: ${verdict}) — ${m.date.slice(0, 16)}Z, ${m.commit}${m.dirty ? "+changes" : ""}, ${m.survivors.length} survivor(s)`,
       );
     }
-    console.log(report.ok ? "check:proofs PASSED (0 violations)." : "check:proofs FAILED.");
+    console.log(
+      report.ok
+        ? "check:proofs PASSED — inventories, textual guards and hand-written models (none runs the game; the behaviour's proofs: bun run check:explore)."
+        : "check:proofs FAILED.",
+    );
   }
   process.exit(report.ok ? 0 : 1);
 }

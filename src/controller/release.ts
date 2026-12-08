@@ -26,6 +26,8 @@ function clearAircraftModes(this: CameraController): void {
   this.a320To = null;
   this.a320Taxi = null;
   this.tank320 = null;
+  // (the A320's FMGC too — V10: its AP1 and its NAV armed came back with the A320 taken again after a turn on the F-35)
+  this.a320Fmgc?.letGo(this.a320FmgcIn ?? undefined);
   if (this.tfAgl != null) this.modesOff();
   this.nav.on = { l: false, v: false };
   const m = this.jetModes;

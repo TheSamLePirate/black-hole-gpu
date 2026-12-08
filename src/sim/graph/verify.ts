@@ -1,6 +1,6 @@
 // Formal verifier for SimGraph across all 12 invariants (SYS-1..SYS-12) + baseline ratcheting.
 
-import type { SimGraph, SimInvariantId } from "./schema";
+import { isProved, type SimGraph, type SimInvariantId } from "./schema";
 
 export const ALL_SIM_INVARIANTS: readonly SimInvariantId[] = [
   "SYS-1:GRAPH-INTEGRITY",
@@ -16,6 +16,16 @@ export const ALL_SIM_INVARIANTS: readonly SimInvariantId[] = [
   "SYS-11:WHEEL-AND-HUB-PARITY",
   "SYS-12:TARS-100PCT-COVERAGE",
 ];
+
+/** The invariants a rule here actually judges (V10): SYS-2 and SYS-3 by the explorers their proofs name, SYS-1 the graph's
+ *  integrity, SYS-12 a flag the graph declares. SYS-4..SYS-11 have no rule — only defects written in by hand (none): their
+ *  « PASS » meant nothing was checked. */
+export const SIM_JUDGED: Readonly<Partial<Record<SimInvariantId, string>>> = {
+  "SYS-1:GRAPH-INTEGRITY": "graph integrity",
+  "SYS-2:RELEASE-COMPLETENESS": "proof named (explorer)",
+  "SYS-3:VESSEL-ISOLATION": "proof named (explorer)",
+  "SYS-12:TARS-100PCT-COVERAGE": "declared flag",
+};
 
 export interface SimViolation {
   id: string;
@@ -68,15 +78,16 @@ export function verifySimGraph(graph: SimGraph): SimVerificationReport {
     }
   }
 
-  // SYS-2: RELEASE-COMPLETENESS
+  // SYS-2: RELEASE-COMPLETENESS — judged by the proof on the real code named, not by a flag the graph set itself (V10)
+  const why = (p: { unproved: string } | undefined) => (p ? ` — ${p.unproved}` : " — no proof named");
   for (const m of graph.machines) {
-    if (m.mustClearOnRelease && !m.clearedOnRelease) {
+    if (m.mustClearOnRelease && !isProved(m.release)) {
       push({
-        id: `sys2:release-missed:${m.id}`,
+        id: `sys2:release-unproved:${m.id}`,
         invariant: "SYS-2:RELEASE-COMPLETENESS",
         severity: "error",
         subject: m.id,
-        detail: `Active automation "${m.id}" is NOT cleared by unified Backspace / release.`,
+        detail: `No explorer proves Backspace clears "${m.id}"${why(m.release)}`,
         counterexample: `Engage(${m.id}) -> Backspace -> ${m.id} still active`,
       });
     }
@@ -84,23 +95,23 @@ export function verifySimGraph(graph: SimGraph): SimVerificationReport {
 
   // SYS-3: VESSEL-ISOLATION
   for (const m of graph.machines) {
-    if (m.mustResetOnVesselSwitch && !m.resetOnVesselSwitch) {
+    if (m.mustResetOnVesselSwitch && !isProved(m.vesselSwitch)) {
       push({
-        id: `sys3:vessel-switch-leak:${m.id}`,
+        id: `sys3:switch-unproved:${m.id}`,
         invariant: "SYS-3:VESSEL-ISOLATION",
         severity: "error",
         subject: m.id,
-        detail: `State machine "${m.id}" leaks across switchVessel() / newFlight().`,
+        detail: `No explorer proves "${m.id}" stays behind at a change of craft${why(m.vesselSwitch)}`,
         counterexample: `Engage(${m.id}) -> switchVessel() -> ${m.id} leaks onto new craft`,
       });
     }
-    if (!m.craftGuarded) {
+    if (Array.isArray(m.crafts) && !isProved(m.guard)) {
       push({
-        id: `sys3:missing-craft-guard:${m.id}`,
+        id: `sys3:guard-unproved:${m.id}`,
         invariant: "SYS-3:VESSEL-ISOLATION",
         severity: "error",
         subject: m.id,
-        detail: `Machine "${m.id}" lacks strict craft-family guard.`,
+        detail: `No explorer proves "${m.id}" never runs outside ${(m.crafts as readonly string[]).join("/")}${why(m.guard)}`,
         counterexample: `Invoke(${m.id}) on incompatible craft -> corrupts flight control`,
       });
     }

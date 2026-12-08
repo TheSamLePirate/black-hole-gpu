@@ -24,6 +24,24 @@ export type SimInvariantId =
 
 export type CraftKind = "f35b" | "f35c" | "a320" | "ranger" | "lander" | "endurance";
 
+/**
+ * A property proved on the real code: the explorer `test` that runs the game's own controller and the invariant id it
+ * checks, read in `definedIn` when the invariant is written there (grounding.ts checks the file, the id and that the test
+ * imports it). Until V10 (docs/PLAN-VERIFICATION-REELLE.md §5 terdecies) these were booleans the graph set to true itself:
+ * a check that could only fail if someone wrote `false`.
+ */
+export interface ProofRef {
+  test: string;
+  invariant: string;
+  definedIn?: string;
+}
+/** Proved, or honestly not yet — with what is missing; the verifier counts an unproved obligation as a violation. */
+export type Proof = ProofRef | { unproved: string };
+
+export function isProved(p: Proof | undefined): p is ProofRef {
+  return !!p && "test" in p;
+}
+
 export interface SimMachine {
   id: string;
   domain: SimDomain;
@@ -35,12 +53,14 @@ export interface SimMachine {
   crafts: readonly CraftKind[] | "all" | "none";
   /** Whether Backspace / unified release must clear this automation when active. */
   mustClearOnRelease: boolean;
-  clearedOnRelease: boolean;
+  /** What proves it on the real code (required when `mustClearOnRelease`). */
+  release?: Proof;
   /** Whether switchVessel() / newFlight() must reset this machine's state. */
   mustResetOnVesselSwitch: boolean;
-  resetOnVesselSwitch: boolean;
-  /** Whether this machine is properly guarded against incompatible crafts. */
-  craftGuarded: boolean;
+  /** What proves it on the real code (required when `mustResetOnVesselSwitch`). */
+  vesselSwitch?: Proof;
+  /** What proves the machine never runs on a craft outside `crafts` (required when `crafts` is a list). */
+  guard?: Proof;
   tarsReachable: boolean;
   bhReachable: boolean;
   note?: string;

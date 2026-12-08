@@ -303,6 +303,16 @@ export class Fmgc {
       this.event = "athr engaged";
     }
   }
+  /** The A320 left (another craft taken, a new flight): its autopilots, its autothrust and what it has armed let go, silently —
+   *  nothing said when it is taken again. V10's explorer found AP1 and NAV armed kept through a turn on the F-35, flying the A320
+   *  taken back (controller/release.ts clearAircraftModes calls it). */
+  letGo(i?: FmgcIn) {
+    this.ap1 = this.ap2 = false;
+    this.athr = this.athrActive = this.togaLk = false;
+    if (this.lat === "NAV" || this.lat === "LOC*" || this.lat === "LOC" || this.latArmed === "NAV" || this.locArm || this.apprArm)
+      this.hdgPull(i);
+    this.event = "";
+  }
   /** the instinctive buttons: the sticks' (the autopilots off), the levers' (the autothrust off) */
   apDisc() {
     if (this.ap) this.event = "ap off";

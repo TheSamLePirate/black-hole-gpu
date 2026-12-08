@@ -712,7 +712,8 @@ l'A320.
 - **Incarner un appareil, c'est changer d'appareil** : rien de ce qui pilotait l'appareil quitté ne vous suit (ILS, orbite,
   ravitaillement, pilote automatique, maintiens, NAV), même vers un appareil du même type. Engagez ceux du nouveau. Avant le
   8 décembre 2026, d'un F-35 à un autre, l'ILS ou l'orbite continuait sur l'appareil pris ; c'est corrigé et prouvé
-  (`tests/verify/fleet-explore.test.ts`).
+  (`tests/verify/fleet-explore.test.ts`). De même, un A320 quitté avec AP1 ou NAV armé les retrouve coupés quand on le
+  reprend (corrigé le même jour, `tests/verify/flight-explore.test.ts`, FLT-3).
 - Un appareil envoyé atterrir rejoint l'axe de la piste la plus proche (1 800 m au moins pour l'A320, 1 200 pour le F-35) 12 km avant
   le seuil à 900 m au-dessus, puis se pose seul et s'arrête sur l'axe.
 - **Avec un A320 dans la formation, menez-la à sa vitesse** : sous sa VMO (350 kt indiqués) — 170 m/s à 3 000 m (≈ 285 kt
@@ -1028,7 +1029,9 @@ La loi avion exige le mode `"plane"`, **q > 300 Pa** et aucun maintien.
   au F-35 (l'A320 a son propre décollage, `a320To`). **⌫** (`releaseAircraft`) et le changement d'appareil
   (`clearAircraftModes`) lâchent la même table (`releaseGuidance`), puis le suivi de terrain, la NAV, les tenues et, sur l'A320,
   son AP/A/THR et **ce qui est armé** (NAV, LOC, APPR : le cap tiré les désarme — depuis le 8 déc. 2026, V6 : une NAV armée
-  survivait à ⌫ et reprenait l'avion) ; sur l'A320, « voler vers » sans plan préalable **arme vraiment la NAV** (la FMGC lit le
+  survivait à ⌫ et reprenait l'avion ; au changement d'appareil, en silence, par `Fmgc.letGo`, depuis le 8 déc. 2026, V10 :
+  avant, `clearAircraftModes` ne touchait pas au FMGC et l'A320 repris après un tour en F-35 revolait sur son AP1 et sa NAV
+  armée) ; sur l'A320, « voler vers » sans plan préalable **arme vraiment la NAV** (la FMGC lit le
   plan tel qu'il est au moment de l'appui, `lnavNow` — avant, « NAV armed » était dit et l'avion gardait son cap) ; le changement d'appareil remet aussi la manette au ralenti dans ses deux branches (V4 : la branche « placé par la
   page » la gardait — vu dans l'explorateur, crochet de la page neutre). Compositions voulues (`guidanceComposed`) : l'interception
   de rendez-vous de son propre ravitailleur (`icpt.id === cmb:<tanker>`), l'autopilote de guerre pendant son propre atterrissage

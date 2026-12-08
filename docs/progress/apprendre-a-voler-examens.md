@@ -337,3 +337,20 @@ les tenues ne suivaient pas ; elle dit maintenant que rien ne suit, même vers l
 
 **Vérifié** : l'explorateur (249 états, 0 contre-exemple), 18 chemins de vivacité, le banc `fleet` à 90,7 %. **Ouvert** : l'e2e
 `war-fleet` et `apprendre-avions.e2e.test.ts` ne sont pas relancés.
+
+## 2026-12-08 — Avions, leçon 12 et A320 : l'A320 repris ne revole plus sur l'AP qu'on lui a laissé (code changé ; vérifié par l'explorateur, recettes non revolées)
+
+En étendant FLT-3 au FMGC de l'A320 lu sur le F-35 (PLAN-VERIFICATION-REELLE V10), l'explorateur de vol a trouvé
+`[air-A320] ap → switch:f35`. Le changement d'appareil (`clearAircraftModes`) ne touchait pas au FMGC : AP1 et NAV armé
+restaient engagés, et l'A320 repris après un tour en F-35 revolait sur eux. La sonde l'a montré encore engagé 3 s après la
+reprise. VOL-AVIONS affirmait déjà que le changement d'appareil coupait l'AP/A/THR de l'A320 : c'était vrai de ⌫ seulement.
+`Fmgc.letGo` le fait maintenant, en silence (aucune alarme de déconnexion à la reprise).
+
+**Vérifié** :
+- l'explorateur de vol, 10/10, dont un nouveau témoin positif (`letGo` neutralisé : le défaut revient) ;
+- les explorateurs de la flotte et des vaisseaux ;
+- les 10 tests de l'A320 (33/33).
+
+**Ouvert** :
+- `apprendre-avions.e2e.test.ts` n'est pas relancé ;
+- aucune recette du cours ne passe d'un avion à l'autre en vol.

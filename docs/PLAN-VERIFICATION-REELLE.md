@@ -1,7 +1,7 @@
 # Plan — Vérification réelle : les graphes sont le code, les preuves explorent le vrai jeu
 
 **État (8 décembre 2026)** : ouvert à la demande de Sam (« tout doit être vérifiable et dans de vrais graphes, 100 % AST ;
-si c'est possible, il faut le faire »). **V0 à V5d faits le 8 déc.** ; V6 et V7 en cours (D1–D3 acceptées par Sam, §6) ; suite : V8–V11. Mode normal.
+si c'est possible, il faut le faire »). **V0 à V5d faits le 8 déc.** ; V6, V7, V9 et V10 en cours (D1–D3 acceptées par Sam, §6) ; suite : V8, V11. Mode normal.
 Le code fait foi ; ce plan dit où il va.
 
 Références : [VERIFICATION-FORMELLE.md](VERIFICATION-FORMELLE.md) (le processus permanent, requalifié au §0 de ce plan),
@@ -89,7 +89,7 @@ mesure (chaque arête extraite parcourue par l'explorateur ou un e2e `journey`),
 | V7 | Activités, missions, guerre/formation/AAR à plusieurs appareils (mondes avec scénario) | **en cours** (8 déc., §5 undecies) : le moteur des missions (`missionStep`, MSN-1..7) et le tuyau du ravitaillement (`aarStep`, AAR-1..8) explorés, domaine de mutation `missions` **99,4 %** avec tous les genres d'objectifs ; l'atterrissage de l'autopilote de guerre (monde `war-land-B`, guidage 94,6 %) ; **la flotte** (`fleet-explore`, banc `fleet` **90,7 %** ; la prise d'un ailier du même type n'emporte plus les automatismes — corrigé) ; **la loi de formation** (2 418 vols, banc `formation` **90,9 %** ; la place 4 du V et du losange coupe le leader en ralliant — consigné, ligne de base) ; restent la guerre (combat), le pilotage du ravitaillement |
 | V8 | Session, salon, Crew (deux contrôleurs dans un même monde) | à faire |
 | V9 | Réglages et actions : graphes extraits des registres (`src/settings.ts`, keymap, `UiActionRegistry`, outils TARS) ; parité UI/`__bh`/TARS vérifiée par appel réel | **en grande partie** (8 déc., §5 duodecies) : les 405 réglages à leurs bornes par le vrai vérificateur de TARS contre le schéma de l'UI (PAR-1..4) — **TARS bornait mal les 15 réglages des panneaux dédiés (un voyage à 5 c accepté) : corrigé**, bornes en un seul module ; les 40 surfaces mesurées contre les voies de TARS (SURF-1..3) ; les touches égales par construction ; reste l'appel réel en page (e2e) |
-| V10 | Retrait des modèles écrits à la main remplacés (sim/war/systems BFS, drapeaux de `current.ts`) ; les gardes textuelles restantes listées comme telles | au fil des lots |
+| V10 | Retrait des modèles écrits à la main remplacés (sim/war/systems BFS, drapeaux de `current.ts`) ; les gardes textuelles restantes listées comme telles | **lot 1 fait 8 déc.** (§5 terdecies) : les drapeaux du graphe de simulation remplacés par des renvois vérifiés aux explorateurs, 8 obligations non prouvées au cliquet, S-P1/S-P2/S-P4/S-P6 retirés, les 16 suites étiquetées par nature ; un défaut corrigé (le FMGC de l'A320 gardé à travers un changement d'appareil) ; suite : BFS guerre/activités/piliers, transitions UI |
 | V11 | Couverture des parcours : arêtes du graphe produit parcourues, trous listés | à faire |
 
 ## 5. Mesures V1 (8 déc. 2026, M1 Max, HEAD `3eeda2312` + V1, `bun test tests/verify/`)
@@ -643,6 +643,82 @@ vérificateur de types garantit qu'elle couvre toutes les actions. Un test n'y a
   `ui-explore` à étendre ;
 - les actions métier hors réglages (vol, missions) : leur cohérence est celle des explorateurs V1–V7 ;
 - les outils TARS qui ne règlent ni n'ouvrent rien (lecture, attente).
+
+## 5 terdecies. V10, lot 1 : le graphe de simulation renvoie aux explorateurs ; les 16 suites classées (8 déc. 2026, M1 Max)
+
+**Ce qui était faux.** Les 19 machines de `src/sim/graph/current.ts` déclaraient elles-mêmes `clearedOnRelease`,
+`resetOnVesselSwitch` et `craftGuarded`, toutes à `true`. SYS-2 et SYS-3 lisaient ces drapeaux : ils ne pouvaient échouer
+que si quelqu'un écrivait `false`. Le « 0 violation » comptait des drapeaux, pas des preuves. Le BFS écrit à la main
+(`model-check.ts`, S-P1…S-P6) fixait lui-même `autoActive = false` au relâchement et au changement d'appareil. Quant à S-P4,
+aucune transition ne pouvait le faire échouer.
+
+**Ce qui le remplace.**
+
+- Chaque obligation (`release`, `vesselSwitch`, `guard`) nomme sa preuve : l'explorateur qui fait tourner le vrai contrôleur
+  et l'invariant qu'il vérifie (`{ test, invariant, definedIn? }`). À défaut, elle porte un `{ unproved: "ce qui manque" }`
+  explicite.
+- `grounding.ts` vérifie que la preuve existe : le fichier de l'explorateur, l'invariant écrit là où il est défini, et
+  l'import de ce fichier par l'explorateur.
+- SYS-2 et SYS-3 comptent toute obligation non prouvée comme une violation.
+- Les F-35 (modes, STOVL, porte-avions, ILS et piste) renvoient à FLT-2, FLT-4 et FLT-3. L'A320 (FMGC, décollage assisté)
+  renvoie à FLT-2, FLT-4 et FLT-3, étendu ci-dessous. Les autopilotes, tenues et récupérations spatiaux renvoient à VSL-1 et
+  VSL-2. Le combat (pilote automatique de guerre, ravitaillement) renvoie à FLT-2.
+
+**Le cliquet passe de 0 à 8 obligations non prouvées, nommées :**
+
+- Backspace sur la caméra libre, le spectateur et le voyage ;
+- Backspace sur le directeur d'aéroport et les caméras ISS ;
+- le garde de l'A320 au sol (repoussage, services, MCDU : reste de V6) ;
+- trois gardes spatiaux (tenue, autopilote, récupération ⇧X et RCS sur un avion piloté). Leurs entrées sont dans `main.ts`,
+  que les tests n'importent pas ;
+- l'amarrage et l'anneau ;
+- le combat avec un vaisseau spatial piloté.
+
+Le CLI dit désormais « no rule (nothing checked) » pour SYS-4…SYS-11, qui n'ont aucune règle (ils affichaient PASS), et
+« declared flag » pour SYS-12.
+
+**Un défaut trouvé en chemin.** FLT-3 lit maintenant, sur le F-35, ce qui appartient à l'A320 : décollage assisté, roulage,
+AP et A/THR du FMGC. Dès le premier passage, l'explorateur trouve `[air-A320] ap → switch:f35`.
+`clearAircraftModes` ne touchait pas au FMGC : AP1 et NAV armé restaient engagés, et **l'A320 repris après un tour en F-35
+revolait sur eux**. FLT-4 ne pouvait pas le voir : `holdsOn` ne lit le FMGC que sur l'A320, et l'aller-retour demande une
+profondeur de 3. La sonde a montré `ap → switch:f35 → switch:a320 : a320:ap`, encore engagé 3 s plus tard.
+
+- Correctif : `Fmgc.letGo()` lâche en silence les AP, l'A/THR, NAV, LOC et APPR armés, sans annonce à la reprise.
+  `clearAircraftModes` l'appelle.
+- Témoin positif : `letGo` neutralisé, l'explorateur voit `FLT-3:CRAFT-GUARD switch:f35`.
+
+**Le BFS écrit à la main** perd S-P1, S-P2 et S-P6 (prouvés par FLT-2/VSL-1, FLT-4/VSL-2/FLEET-3 et FLT-5) ainsi que S-P4
+(jamais vérifié). Restent S-P3 et S-P5, étiquetés « modèle, pas le code », avec leurs témoins : une fuite ISS et une pause
+de salon injectées sont vues.
+
+**Les 16 suites de `check:proofs`**, chacune avec sa `nature` affichée :
+
+| Nature | Suites |
+|---|---|
+| inventaire (le vrai code lu et compté) | complétude AST ; réglages et actions (+ ancrage textuel) |
+| graphe déclaré, ancrage textuel, tenu aux mesures | UI courante |
+| modèle écrit à la main (BFS) | UI cible |
+| graphe déclaré, ancrage textuel, renvois aux explorateurs, modèle | simulation |
+| graphe déclaré, ancrage textuel, modèle | guerre, activités, réseau, caméra (+ inventaire des montures), les 6 piliers |
+
+Aucune ne fait tourner le jeu ; le message final le dit et renvoie à `check:explore`. Les gardes ACT-3 et ACT-4 et les
+« contrats automatiques » de la complétude AST sont des gardes textuelles.
+
+**Vérifié.**
+
+- `tests/sim-graph.test.ts` passe à 7/7 : grounding, intégrité, cliquet, témoin positif (une preuve retirée, un invariant
+  inexistant, un explorateur absent, un explorateur qui n'importe pas les invariants) et A/A.
+- `flight-explore`, `fleet-explore` et `vessel-explore` : 17/17, en 3 min 41 s.
+- Les 10 tests de l'A320 et `visual-assist` : 33/33.
+- `check:proofs`, `tsc` : verts.
+- **Non relancé** : le banc de mutation `guidance`. Sa nuit suivante comptera `letGo`.
+
+**Lots suivants de V10.**
+
+- Retirer les BFS de guerre et d'activités, que remplacent `formation-explore`, `aar-explore`, `mission-explore` et le
+  pilote automatique de guerre de `flight-explore`. Même traitement pour les drapeaux des piliers.
+- Les 59 transitions déclaratives du graphe UI (V5d).
+- Extraire de `main.ts` les entrées spatiales (`pilotAuto`, `pilotHold`) pour prouver leurs gardes.
 
 ## 6. Décisions de Sam
 

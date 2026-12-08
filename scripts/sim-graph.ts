@@ -6,7 +6,7 @@
 import { CURRENT_SIM_GRAPH } from "../src/sim/graph/current";
 import { groundSimGraph } from "../src/sim/graph/grounding";
 import { runSimModelCheck } from "../src/sim/graph/model-check";
-import { ALL_SIM_INVARIANTS, verifySimGraph } from "../src/sim/graph/verify";
+import { ALL_SIM_INVARIANTS, SIM_JUDGED, verifySimGraph } from "../src/sim/graph/verify";
 
 const issues = await groundSimGraph(CURRENT_SIM_GRAPH);
 const report = verifySimGraph(CURRENT_SIM_GRAPH);
@@ -21,11 +21,13 @@ for (const inv of ALL_SIM_INVARIANTS) {
   const vs = report.byInvariant[inv];
   const errs = vs.filter((v) => v.severity === "error").length;
   const warns = vs.filter((v) => v.severity === "warn").length;
-  console.log(`  ${inv.padEnd(36)} ${vs.length === 0 ? "PASS" : `${errs} err, ${warns} warn`}`);
+  const how = SIM_JUDGED[inv];
+  if (!how) console.log(`  ${inv.padEnd(36)} — no rule (nothing checked)`);
+  else console.log(`  ${inv.padEnd(36)} ${vs.length === 0 ? "PASS" : `${errs} err, ${warns} warn`} [${how}]`);
 }
 console.log(`\nTotal open violations tracked: ${report.violations.length}`);
 console.log(
-  `Target model-check: ${mc.statesExplored} reachable states, ${mc.transitionsExplored} transitions, counterexamples: ${mc.counterexamples.length}`,
+  `Hand-written model (S-P3, S-P5 — a model, not the code): ${mc.statesExplored} states, ${mc.transitionsExplored} transitions, counterexamples: ${mc.counterexamples.length}`,
 );
 
 if (issues.length > 0 || report.byInvariant["SYS-1:GRAPH-INTEGRITY"].length > 0 || mc.counterexamples.length > 0) {
