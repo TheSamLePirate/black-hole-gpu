@@ -28,6 +28,9 @@ function clearAircraftModes(this: CameraController): void {
   this.tank320 = null;
   // (the A320's FMGC too — V10: its AP1 and its NAV armed came back with the A320 taken again after a turn on the F-35)
   this.a320Fmgc?.letGo(this.a320FmgcIn ?? undefined);
+  // (and its tug's push stopped — the tow bar left on, to push on or disconnect: V6's ground explorer found the A320 taken
+  //  back after a turn on the F-35 pushed on by itself)
+  this.a320Push?.stop();
   if (this.tfAgl != null) this.modesOff();
   this.nav.on = { l: false, v: false };
   const m = this.jetModes;

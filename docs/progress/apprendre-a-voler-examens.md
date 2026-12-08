@@ -371,3 +371,14 @@ L'entrée « Ouvert, inchangé » ci-dessus est en partie fermée : `tests/verif
 - **Observation** : en manuel, les tenues posées par la loi restent ; manche lâché, le jet peut dériver vers le
   ravitailleur.
 - **Ouvert** : l'e2e `aar` n'a toujours pas revolé la recette de d97a6ee4.
+
+## 2026-12-08 (soir) — A320 au sol : le repoussage s'arrête au changement d'appareil (code changé ; vérifié par l'explorateur, recettes non revolées)
+
+`tests/verify/a320-ground-explore.test.ts` (PLAN-VERIFICATION-REELLE V6) a trouvé ceci : passer au F-35 pendant un
+repoussage de l'A320, puis reprendre l'A320, et l'avion repartait poussé à 1,5 m/s. Le changement d'appareil arrête
+maintenant la poussée ; le tracteur reste attelé, et Fin reprend ou dételle. Les recettes du cours au sol (leçon « Au poste »)
+ne changent pas : on ne quitte pas l'avion pendant un repoussage. VOL-AVIONS dit désormais que ⌫ ne touche pas au tracteur
+et que le changement d'appareil l'arrête.
+
+**Vérifié** : l'explorateur au sol (41 états à la profondeur 3, 0 contre-exemple), son témoin positif, le graphe de
+simulation. **Ouvert** : aucun e2e du repoussage n'est relancé.

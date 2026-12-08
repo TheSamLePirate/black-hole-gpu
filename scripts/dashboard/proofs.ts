@@ -177,7 +177,7 @@ export const PILLAR_GUIDES: PillarGuide[] = [
     id: "sim-graph",
     title: "3. Graphe Simulation, Appareils & Systèmes",
     shortTitle: "Simulation",
-    metrics: "19 automates · 28/33 obligations prouvées par les explorateurs · 5 non prouvées",
+    metrics: "19 automates · 30/34 obligations prouvées par les explorateurs · 4 non prouvées",
     mermaid: SIM_MERMAID,
     whatItProves:
       "F-35B/C, A320, Ranger, Lander, Endurance, Caméras, Combat, EVA, Salon multijoueur, OBC et TARS sont cohérents et réversibles.",

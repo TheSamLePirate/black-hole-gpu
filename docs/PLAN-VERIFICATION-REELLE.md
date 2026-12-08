@@ -85,7 +85,7 @@ mesure (chaque arête extraite parcourue par l'explorateur ou un e2e `journey`),
 | **V5b** | Modes de jeu : le vrai planificateur `game/modes.ts` `planMode` (exécuté par `setGameMode`, lu par les onglets de la barre haute) exploré sur tous les états atteignables depuis les départs du jeu, ses étapes par leurs effets déclarés (`src/verify/machines/modes.ts` `MODE_STEP_EFFECTS`, la spécification de `runModeStep`), MODE-1..4 + machine `MODE_MACHINE` | **fait 8 déc.** (§5 octies) ; les effets réels de `runModeStep` : V5c |
 | **V5c** | L'e2e `ui-explore` (contract) : chaque surface de `__bh.ui` ouverte, fermée par la vraie touche Escape puis par son action, sa couche réelle ; par paires, Escape ferme celle que le navigateur dessine devant ; les modes par `__bh.mode` contre `MODE_STEP_EFFECTS` ; **ce qu'il a fait corriger** : la couche réelle (z calculé) décide d'Escape pour toute surface inscrite avec son élément (Labo 4, photo 40, assistance visuelle 48, replay et télescope 60), le tiroir du télescope a sa propre entrée, `help-shortcuts`/`hud-details`/caméra/ciel/observer dans le registre, MissionSelect revient d'où il a été ouvert ; les pièges d'écriture de l'e2e consignés (E2E.md règle 17) et gardés (`tests/e2e-ui-guard.test.ts`, `assertInGame`) ; domaine de mutation `escape` | **fait 8 déc.** (§5 nonies) |
 | **V5d** | `src/ui/graph/current.ts` (écrit à la main) **tenu aux mesures** de la vraie page : `tests/ui-graph-measured.test.ts` compare, pour chaque surface de `__bh.ui`, son z et son Escape aux mesures de `ui-explore` (`docs/progress/verification/ui-explore.json`), et la présence dans le registre ; un écart corrigé (`observe-panel` : z 60, le tiroir du télescope). **Pas retiré** : le recensement, le tableau de bord et ses tests le lisent ; ses transitions (59), encore déclaratives, vont à V10 | **fait 8 déc.** (tenu aux mesures) ; retrait des transitions : V10 |
-| V6 | Modes de jeu et montures de caméra (déclarées, explorées) ; A320 et vaisseaux dans l'explorateur (mondes A320 au sol/en vol, Ranger/Lander/Endurance) | **en cours** : monde `air-A320` (8 déc. : ⌫ désarme NAV/LOC/APPR, « voler vers » arme vraiment la NAV) ; **les vaisseaux** (8 déc., §5 decies : ⌫ en `releaseFlight` dans le contrôleur, le changement de vaisseau ne garde plus l'autopilote) ; restent l'A320 au sol (roulage), les montures de caméra |
+| V6 | Modes de jeu et montures de caméra (déclarées, explorées) ; A320 et vaisseaux dans l'explorateur (mondes A320 au sol/en vol, Ranger/Lander/Endurance) | **en cours** : monde `air-A320` (8 déc. : ⌫ désarme NAV/LOC/APPR, « voler vers » arme vraiment la NAV) ; **les vaisseaux** (8 déc., §5 decies : ⌫ en `releaseFlight` dans le contrôleur, le changement de vaisseau ne garde plus l'autopilote) ; **l'A320 au sol** (8 déc. au soir : `a320-ground-explore`, GRD-1…5 ; le repoussage poussait l'A320 repris après un tour en F-35 — corrigé) ; restent les montures de caméra |
 | V7 | Activités, missions, guerre/formation/AAR à plusieurs appareils (mondes avec scénario) | **en cours** (8 déc., §5 undecies) : le moteur des missions (`missionStep`, MSN-1..7) et le tuyau du ravitaillement (`aarStep`, AAR-1..8) explorés, domaine de mutation `missions` **99,4 %** avec tous les genres d'objectifs ; l'atterrissage de l'autopilote de guerre (monde `war-land-B`, guidage 94,6 %) ; **la flotte** (`fleet-explore`, banc `fleet` **90,7 %** ; la prise d'un ailier du même type n'emporte plus les automatismes — corrigé) ; **la loi de formation** (2 418 vols, banc `formation` **90,9 %** ; la place 4 du V et du losange coupe le leader en ralliant — consigné, ligne de base) ; **le jet derrière le panier** (`aar-law-explore`, 42 vols en boucle fermée ; la nouvelle approche par vent dépasse le panier de 4–5,4 m — consigné, 4 cas au cliquet) ; reste la guerre (combat) |
 | V8 | Session, salon, Crew (deux contrôleurs dans un même monde) | à faire |
 | V9 | Réglages et actions : graphes extraits des registres (`src/settings.ts`, keymap, `UiActionRegistry`, outils TARS) ; parité UI/`__bh`/TARS vérifiée par appel réel | **en grande partie** (8 déc., §5 duodecies) : les 405 réglages à leurs bornes par le vrai vérificateur de TARS contre le schéma de l'UI (PAR-1..4) — **TARS bornait mal les 15 réglages des panneaux dédiés (un voyage à 5 c accepté) : corrigé**, bornes en un seul module ; les 40 surfaces mesurées contre les voies de TARS (SURF-1..3) ; les touches égales par construction ; reste l'appel réel en page (e2e) |
@@ -372,6 +372,35 @@ vol stationnaire ou l'amarrage du Ranger continuaient sur le Lander. Les deux br
 **Observé, voulu** : un tiers de seconde après certains changements, la protection de la sphère d'exclusion (`guardTook`,
 `kos`) prend le maintien en station — le vaisseau quitté était à 5 m (le placement du monde, pas les 3 km voulus) ; c'est la
 protection, comme le GCAS d'un avion, jugée hors de VSL-2.
+
+**L'A320 au sol** (`tests/verify/a320-ground-explore.test.ts`, 8 déc. 2026 au soir, M1 Max). L'A320 est à l'arrêt sur
+le sol d'Edwards. L'explorateur enchaîne les actions de son MCDU, de sa roue, de `__bh` et de TARS :
+
+- le tracteur appelé, la poussée, l'arrêt, le dételage (`a320PushCmd`) ;
+- le frein de parc, les escaliers, les cales (`a320Service`) ;
+- la poussée pour rouler et le retour au ralenti ;
+- ⌫ ;
+- un tour en F-35 puis l'A320 repris.
+
+Les invariants :
+
+- GRD-1 : l'A320 repris n'est pas poussé par son tracteur ;
+- GRD-2 : l'avion roule, aucun service ne reste ;
+- GRD-3 : frein de parc ou cales, au ralenti, l'avion ne roule pas ;
+- GRD-4 : l'état reste borné ;
+- GRD-5 : pendant le tour en F-35, rien de l'A320 au sol ne le pousse.
+
+**Résultats.**
+
+- Profondeur 2 : 21 états en 13 s. Profondeur 3 : 41 états et 231 transitions en 68 s, 0 contre-exemple.
+- **Défaut trouvé et corrigé.** La sonde montrait l'A320 repris roulant à 1,53 m/s, toujours en repoussage : l'état
+  « pushing » du tracteur survivait au changement d'appareil. `clearAircraftModes` arrête maintenant la poussée
+  (`a320Push.stop()`) et laisse la barre attelée.
+- **Témoin positif** : `stop` neutralisé, GRD-1 et GRD-5 sont vus.
+- **Graphe de simulation** : `ac-a320-ground` a désormais une remise à zéro au changement d'appareil (GRD-1) et un garde
+  (GRD-5) prouvés. Le cliquet passe de 5 à 4.
+- **Observation, non jugée** : rien n'empêche de rouler sur ses moteurs le tracteur encore attelé (`connected|thr|rolling`).
+- **Pas ici** : le roulage guidé par le réseau OSM (son chargement est asynchrone, depuis le réseau) ; les pannes.
 
 ## 5 undecies. V7 : les missions, le ravitaillement, l'atterrissage de guerre (8 déc. 2026, M1 Max, HEAD `1d9992394` + V7)
 

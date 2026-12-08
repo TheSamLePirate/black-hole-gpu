@@ -174,8 +174,10 @@ export const CURRENT_SIM_GRAPH: SimGraph = {
       states: ["cold", "apu", "ready", "pushback", "taxiOut", "taxiIn", "air"],
       crafts: ["a320"],
       mustClearOnRelease: false,
-      mustResetOnVesselSwitch: false,
-      guard: { unproved: "pushback, ground services, MCDU: no explorer yet (V6 remainder, the A320 on the ground)" },
+      // (since V6's ground explorer, 8 Dec 2026: the tug's push stopped at a change of craft — it pushed on the A320 taken back)
+      mustResetOnVesselSwitch: true,
+      vesselSwitch: { test: "tests/verify/a320-ground-explore.test.ts", invariant: "GRD-1:TAKEN-BACK" },
+      guard: { test: "tests/verify/a320-ground-explore.test.ts", invariant: "GRD-5:F35-UNTOUCHED" },
       tarsReachable: true,
       bhReachable: true,
     },

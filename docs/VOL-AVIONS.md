@@ -1163,7 +1163,11 @@ La loi avion exige le mode `"plane"`, **q > 300 Pa** et aucun maintien.
   manettes au ralenti, armés ou non** (l'armement est effacé au-dessus de 30 m) ; autofrein LO 1,7, MED 3,0, MAX m/s² ;
   frein de parc `a320Park`.
 - **Sol** : repoussage (`a320/pushback.ts`, port d'Autopush ; touche Fin), services (escaliers, GPU, camion de
-  carburant 1 000 kg/min, cales…), roulage par le réseau OSM de l'aéroport (`controller/a320taxi.ts`).
+  carburant 1 000 kg/min, cales…), roulage par le réseau OSM de l'aéroport (`controller/a320taxi.ts`). ⌫ ne touche pas au
+  tracteur : le repoussage est un service au sol (Fin l'arrête). Changer d'appareil l'arrête, barre de remorquage laissée en
+  place : depuis le 8 déc. 2026 (V6), l'A320 repris après un tour en F-35 n'est plus repoussé tout seul. Le frein de parc
+  ou les cales tiennent l'avion au ralenti, et les services se retirent dès qu'il roule. C'est prouvé par
+  `tests/verify/a320-ground-explore.test.ts` (GRD-1…5).
 - **Pannes** : 76 (`a320/failures.ts`) — moteurs, feux, hydraulique, électricité, calculateurs, données air, pressurisation,
   pneumatique, carburant, train, APU ; déclenchées `now`, `v1`, `takeoff`, `random`, `ias` : `camera.a320Fail.arm(id, when)`.
 - **Masse** : 56,8 t + carburant ; la ZFW du MCDU ne change ni la masse ni le centrage ; « Préparer un vol » plafonne le

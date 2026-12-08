@@ -89,6 +89,8 @@ const GUIDANCE_DOMAIN: Domain = {
     ["bun", "test", "tests/verify/flight-explore.test.ts", "-t", "engage where they apply|Backspace says what"],
     ["bun", "test", "tests/verify/flight-explore.test.ts", "-t", "no cause beyond"],
     ["bun", "test", "tests/verify/runtime.test.ts", "tests/verify/machine.test.ts"],
+    // (V10: the spacecraft's functions served on a spacecraft, an aircraft's « land » its ILS, the FMGC let go whole and silent)
+    ["bun", "test", "tests/pilotcmd.test.ts"],
   ],
   equivalent: {
     "takeGuidance:g.id === id || !g.on(this)":
@@ -190,6 +192,32 @@ const GUIDANCE_DOMAIN: Domain = {
             add(sf, file, "arbiter-call-removed", n, "[]", `${name}:releaseGuidance`);
         });
       }
+    }
+    // (4) V10: the one guard of a spacecraft's holds and autopilots (controller/pilotcmd.ts — FLT-7), and what the A320's FMGC
+    // lets go when the craft is changed (Fmgc.letGo — FLT-3 on the F-35 taken)
+    {
+      const file = "src/controller/pilotcmd.ts";
+      const sf = src(file, read(file));
+      for (const name of ["pilotHoldCmd", "pilotAutoCmd", "notOnAircraft"]) {
+        const f = fnNamed(sf, name);
+        if (f?.body)
+          walk(f.body, (n) => {
+            if (ts.isIfStatement(n) && /\bno\b|isAircraft/.test(n.expression.getText(sf)))
+              add(sf, file, "guard-disabled", n.expression, "false", `${name}:${n.expression.getText(sf).slice(0, 40)}`);
+          });
+      }
+    }
+    {
+      const file = "src/a320/fmgc/fmgc.ts";
+      const sf = src(file, read(file));
+      sf.forEachChild(function visit(n): void {
+        if (ts.isMethodDeclaration(n) && n.name.getText(sf) === "letGo" && n.body)
+          walk(n.body, (s) => {
+            if (ts.isExpressionStatement(s)) add(sf, file, "statement-removed", s, ";", `letGo:${s.getText(sf).slice(0, 40)}`);
+            if (ts.isIfStatement(s)) add(sf, file, "guard-disabled", s.expression, "false", "letGo:armed");
+          });
+        else n.forEachChild(visit);
+      });
     }
     return out;
   },

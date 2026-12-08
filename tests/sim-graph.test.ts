@@ -11,7 +11,6 @@ import { diffSimBaseline, verifySimGraph } from "../src/sim/graph/verify";
 const SIM_BASELINE_VIOLATION_IDS = [
   "sys2:release-unproved:cam-spectator-free",
   "sys2:release-unproved:cam-airport-iss",
-  "sys3:guard-unproved:ac-a320-ground",
 
   "sys3:guard-unproved:sc-docking-ring",
   "sys3:guard-unproved:cc-combat-war-eject",

@@ -62,6 +62,7 @@ export const FLIGHT_INVARIANTS: readonly FlightInvariant[] = [
           [!!c.a320Taxi, "a320Taxi"],
           [!!(F?.ap1 || F?.ap2), "a320:ap"],
           [!!F?.athr, "a320:athr"],
+          [!!F && (F.lat === "NAV" || F.latArmed === "NAV" || F.apprArm || F.locArm), "a320:armed"],
         ] as const)
           if (on) bad.push(id);
         return bad.length ? `F-35${v} with the other version's or the A320's: ${bad.join(", ")}` : null;
