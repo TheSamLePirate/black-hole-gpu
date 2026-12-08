@@ -86,7 +86,7 @@ mesure (chaque arête extraite parcourue par l'explorateur ou un e2e `journey`),
 | **V5c** | L'e2e `ui-explore` (contract) : chaque surface de `__bh.ui` ouverte, fermée par la vraie touche Escape puis par son action, sa couche réelle ; par paires, Escape ferme celle que le navigateur dessine devant ; les modes par `__bh.mode` contre `MODE_STEP_EFFECTS` ; **ce qu'il a fait corriger** : la couche réelle (z calculé) décide d'Escape pour toute surface inscrite avec son élément (Labo 4, photo 40, assistance visuelle 48, replay et télescope 60), le tiroir du télescope a sa propre entrée, `help-shortcuts`/`hud-details`/caméra/ciel/observer dans le registre, MissionSelect revient d'où il a été ouvert ; les pièges d'écriture de l'e2e consignés (E2E.md règle 17) et gardés (`tests/e2e-ui-guard.test.ts`, `assertInGame`) ; domaine de mutation `escape` | **fait 8 déc.** (§5 nonies) |
 | **V5d** | `src/ui/graph/current.ts` (écrit à la main) **tenu aux mesures** de la vraie page : `tests/ui-graph-measured.test.ts` compare, pour chaque surface de `__bh.ui`, son z et son Escape aux mesures de `ui-explore` (`docs/progress/verification/ui-explore.json`), et la présence dans le registre ; un écart corrigé (`observe-panel` : z 60, le tiroir du télescope). **Pas retiré** : le recensement, le tableau de bord et ses tests le lisent ; ses transitions (59), encore déclaratives, vont à V10 | **fait 8 déc.** (tenu aux mesures) ; retrait des transitions : V10 |
 | V6 | Modes de jeu et montures de caméra (déclarées, explorées) ; A320 et vaisseaux dans l'explorateur (mondes A320 au sol/en vol, Ranger/Lander/Endurance) | **en cours** : monde `air-A320` (8 déc. : ⌫ désarme NAV/LOC/APPR, « voler vers » arme vraiment la NAV) ; **les vaisseaux** (8 déc., §5 decies : ⌫ en `releaseFlight` dans le contrôleur, le changement de vaisseau ne garde plus l'autopilote) ; restent l'A320 au sol (roulage), les montures de caméra |
-| V7 | Activités, missions, guerre/formation/AAR à plusieurs appareils (mondes avec scénario) | **en cours** (8 déc., §5 undecies) : le moteur des missions (`missionStep`, MSN-1..7) et le tuyau du ravitaillement (`aarStep`, AAR-1..8) explorés, domaine de mutation `missions` **99,4 %** avec tous les genres d'objectifs ; l'atterrissage de l'autopilote de guerre (monde `war-land-B`, guidage 94,6 %) ; **la flotte** (`fleet-explore`, banc `fleet` **90,7 %** ; la prise d'un ailier du même type n'emporte plus les automatismes — corrigé) ; restent la loi de formation, la guerre (combat), le pilotage du ravitaillement |
+| V7 | Activités, missions, guerre/formation/AAR à plusieurs appareils (mondes avec scénario) | **en cours** (8 déc., §5 undecies) : le moteur des missions (`missionStep`, MSN-1..7) et le tuyau du ravitaillement (`aarStep`, AAR-1..8) explorés, domaine de mutation `missions` **99,4 %** avec tous les genres d'objectifs ; l'atterrissage de l'autopilote de guerre (monde `war-land-B`, guidage 94,6 %) ; **la flotte** (`fleet-explore`, banc `fleet` **90,7 %** ; la prise d'un ailier du même type n'emporte plus les automatismes — corrigé) ; **la loi de formation** (2 418 vols, banc `formation` **90,9 %** ; la place 4 du V et du losange coupe le leader en ralliant — consigné, ligne de base) ; restent la guerre (combat), le pilotage du ravitaillement |
 | V8 | Session, salon, Crew (deux contrôleurs dans un même monde) | à faire |
 | V9 | Réglages et actions : graphes extraits des registres (`src/settings.ts`, keymap, `UiActionRegistry`, outils TARS) ; parité UI/`__bh`/TARS vérifiée par appel réel | à faire |
 | V10 | Retrait des modèles écrits à la main remplacés (sim/war/systems BFS, drapeaux de `current.ts`) ; les gardes textuelles restantes listées comme telles | au fil des lots |
@@ -552,9 +552,52 @@ Survivants assumés de `fleet` :
 
 **Observé, laissé** : en vaisseau, la ligne « Vous » de `fleetMembers()` dit « f35 » (son type ne connaît que F-35 et A320).
 
+### Troisième lot : la loi de formation (8 déc. 2026, 19:55 UTC)
+
+`tests/verify/formation-explore.test.ts` fait voler le vrai `formationStep` en boucle fermée, sur le modèle d'avion de
+`tests/formation.test.ts`. Le banc de vols couvre toutes les places de toutes les formations, à chaque espacement (8 × 3 × 3),
+ralliées de huit directions, de près et de loin, d'en dessus et d'en dessous, derrière un leader droit ou qui vire de 180° à
+25°. S'y ajoutent les traversées (à 30 m, du mauvais côté de sa place), les dérives vers lui (à 11,5 m, 0,5°) et les cas
+extrêmes (vitesse quasi nulle, leader qui monte ou descend à 40 m/s).
+
+Invariants :
+
+- FORM-1 : les ordres restent dans les bornes de l'avion (inclinaison, pente, vitesse demandée à une seconde de moteur, aérofrein,
+  intégrateurs), tous finis ;
+- FORM-2 : les boîtes des deux F-35 (envergure, longueur, hauteur) ne se coupent jamais, et une traversée reste hors de la zone
+  des ailes que la loi se donne ;
+- FORM-3 : la place est atteinte (à 0,5 m pour une place serrée, à 5 m pour une place tactique), une place serrée tenue dans le
+  virage, toute place reprise après.
+
+**2 418 vols, 8,7 s, 0 violation hors ligne de base.** Témoin positif : sans zone d'exclusion, les boîtes se coupent ; une
+inclinaison non bornée est vue.
+
+**Défaut trouvé, consigné, non corrigé** : à la **place 4 du V et du losange** (juste derrière le leader, quelques mètres
+dessous), en ralliant par l'avant ou par-dessus, ou à travers son virage, **les boîtes se coupent, jusqu'à 2,4 m** (11 cas sur
+2 418). La zone d'exclusion de la loi ne pousse que sur le côté, et une place dans l'axe n'a pas de côté. Une poussée vers
+l'arrière, essayée dans la loi, n'a rien changé : l'automanette (±3 m/s², 0,6 s de retard) arrive trop tard. Elle est retirée.
+C'est une loi à reprendre ; ces 11 cas forment une ligne de base datée (`KNOWN_CROSSINGS`), à cliquet : ils peuvent cesser de
+se couper, aucun autre ne peut commencer.
+
+**Ce que le banc a appris** :
+
+- FORM-2 n'est juste qu'avec les vraies dimensions de l'avion. Une sphère de 11 m signalait des passages sous le leader qui ne
+  le touchaient pas.
+- FORM-3 « tenu dans le virage » ne vaut que pour une place serrée. Une place tactique à 1–3 km ne peut pas suivre un virage à
+  25° : il lui faudrait 25 à 60 m/s de plus. Elle reprend sa place après.
+
+**Banc `formation`** (avec deux opérateurs nouveaux pour les lois de commande : « borne retirée » et « signe inversé ») :
+**72,7 % → 84,8 % → 90,9 % (30/33)**.
+
+Survivants :
+
+- les intégrateurs (`mem`) : ce modèle d'avion n'a pas les biais de l'`AiJet` du jeu, rien ne les rend nécessaires ici ;
+- la marge de 20 m de la traversée (deux mutants) : l'ailier reste hors de la zone des ailes même sans elle. C'est une marge de
+  conception, pas une garantie vérifiable ici.
+
 **Pas ici** :
 
-- la formation vue de l'intérieur (`game/formation.ts formationStep`, sa loi de commande) et la guerre (cibles, combat) ;
+- la guerre (cibles, combat) ;
 - le ravitaillement vu depuis le contrôleur (les modes automatique, assisté et manuel de `controller/aar.ts`) ;
 - les ordres longs (atterrissage complet, interception) au-delà de deux pas.
 

@@ -1,0 +1,42 @@
+{
+ "domain": "formation",
+ "text": "the formation law: game/formation.ts formationStep (continuous: no strictness flips)",
+ "date": "2026-12-08T19:52:56.100Z",
+ "commit": "eb04d7f4f",
+ "dirty": true,
+ "host": "MacBook-Pro-de-olivier",
+ "mutants": 33,
+ "killed": 30,
+ "score": 0.9091,
+ "threshold": 0.9,
+ "verify": [
+  "bun test tests/verify/formation-explore.test.ts -t every place"
+ ],
+ "equivalent": [],
+ "survivors": [
+  {
+   "id": "bound-removed:game/formation.ts:145:formationStep:Math.max(FORM.keepOut + 6, here * lat)",
+   "file": "src/game/formation.ts",
+   "line": 145,
+   "op": "bound-removed",
+   "before": "Math.max(FORM.keepOut + 6, here * lat)",
+   "after": "(FORM.keepOut + 6)"
+  },
+  {
+   "id": "sign-flipped:game/formation.ts:145:formationStep:FORM.keepOut + 6",
+   "file": "src/game/formation.ts",
+   "line": 145,
+   "op": "sign-flipped",
+   "before": "+",
+   "after": "-"
+  },
+  {
+   "id": "guard-disabled:game/formation.ts:168:formationStep:mem",
+   "file": "src/game/formation.ts",
+   "line": 168,
+   "op": "guard-disabled",
+   "before": "mem",
+   "after": "false"
+  }
+ ]
+}

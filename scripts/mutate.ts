@@ -39,7 +39,9 @@ export interface Mutant {
     | "statement-removed"
     | "rule-disabled"
     | "comparison-flipped"
-    | "escape-element-removed";
+    | "escape-element-removed"
+    | "bound-removed"
+    | "sign-flipped";
   /** the text replaced, and its replacement */
   before: string;
   after: string;
@@ -302,7 +304,9 @@ function stepMutants(
   name: string,
   /** flips: no strictness flips at all; continuous: no flip of a comparison against a continuous measure (its text matches) —
    *  a flip there changes only an exact tie; skipCases: a switch's clauses the explorer does not drive */
-  opt: { flips?: boolean; continuous?: RegExp; skipCases?: string[]; words?: RegExp } = {},
+  /** law: a control law's own — each bound taken away (clamp, Math.min/max: their first argument), each sum's term turned (a `+`
+   *  made `-`) */
+  opt: { flips?: boolean; continuous?: RegExp; skipCases?: string[]; words?: RegExp; law?: boolean } = {},
 ): Mutant[] {
   const out: Mutant[] = [];
   const sf = src(file, read(file));
@@ -338,6 +342,13 @@ function stepMutants(
     if (ts.isExpressionStatement(n) && !opt.words?.test(n.getText(sf))) add("statement-removed", n, ";", n.getText(sf).slice(0, 40));
     if (opt.flips !== false && ts.isBinaryExpression(n) && FLIP[n.operatorToken.kind] && !opt.continuous?.test(n.getText(sf)))
       add("comparison-flipped", n.operatorToken, FLIP[n.operatorToken.kind]!, n.getText(sf).slice(0, 40));
+    if (opt.law && ts.isCallExpression(n) && n.arguments.length >= 2) {
+      const callee = n.expression.getText(sf);
+      if (callee === "clamp" || callee === "Math.min" || callee === "Math.max")
+        add("bound-removed", n, `(${n.arguments[0]!.getText(sf)})`, n.getText(sf).slice(0, 40));
+    }
+    if (opt.law && ts.isBinaryExpression(n) && n.operatorToken.kind === ts.SyntaxKind.PlusToken)
+      add("sign-flipped", n.operatorToken, "-", n.getText(sf).slice(0, 40));
   });
   return out;
 }
@@ -396,7 +407,16 @@ const FLEET_DOMAIN: Domain = {
     ),
 };
 
-export const DOMAINS: Domain[] = [GUIDANCE_DOMAIN, ESCAPE_DOMAIN, MISSIONS_DOMAIN, FLEET_DOMAIN];
+/** The formation law (V7): game/formation.ts formationStep, judged in a closed loop over every slot and side. */
+const FORMATION_DOMAIN: Domain = {
+  id: "formation",
+  text: "the formation law: game/formation.ts formationStep (continuous: no strictness flips)",
+  threshold: 0.9,
+  verify: [["bun", "test", "tests/verify/formation-explore.test.ts", "-t", "every place"]],
+  mutants: (read) => stepMutants(read, "src/game/formation.ts", "formationStep", { flips: false, law: true }),
+};
+
+export const DOMAINS: Domain[] = [GUIDANCE_DOMAIN, ESCAPE_DOMAIN, MISSIONS_DOMAIN, FLEET_DOMAIN, FORMATION_DOMAIN];
 
 /** The copy of the tree the mutants are written into: the code and the tests copied, the dependencies and the assets linked. */
 function makeCopy(): string {
