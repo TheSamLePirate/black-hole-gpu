@@ -764,6 +764,15 @@ already going (they end on their own; their logs stay in `remote-results/dash/`)
 - A dashboard change: `bun test tests/dashboard-*.test.ts`, then `bun run dashboard` and look at it.
 - `harness.e2e.test.ts` proves the harness itself: a hung call times out, a dead Chrome fails fast, the
   lock follows the browser.
+- **No top-level `await` in a unit test's helper module** (`tests/verify/*.ts`, `tests/helpers/*.ts`), and **run a touched
+  test with `--parallel`** as the CI does. Under `bun test --parallel` a module awaiting at its top level leaves its exports
+  uninitialised for its importers. On 8 Dec 2026, `flight-world.ts` read a deck that way: 12 to 19 `ReferenceError`s on
+  every main push for five hours, while everything passed locally without `--parallel`. `tests/test-helpers-guard.test.ts`
+  fails on one.
+- A test that must fail somewhere (a « known defect » ratchet) may not hold on the CI's x64 runner: floating point differs
+  from this Mac's arm64. Tolerate a listed case; fail only on a new one (`aar-law-explore.test.ts`, 8 Dec 2026).
+- The mutation bench (`scripts/mutate.ts`) snapshots each file when it makes the mutants. Before 8 Dec 2026 it re-read the
+  file at each mutant, so an edit during a run shifted the later mutants of that file: 9 false survivors.
 
 ### Interaction d’un overlay à télémétrie (Airport, 28 novembre 2026)
 
