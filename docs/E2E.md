@@ -505,6 +505,13 @@ is written there, and is not brought back by `remote.ts`. Test: `tests/e2e-emit.
     then (`tests/e2e/lib/place.ts` `placeLow`); `jetToggle` toggles and refuses until the jet flies in plane mode
     (`apSet` is safe); a crash pauses the game; cockpit view + `refresh()` + `camera.viewReset()` after every placement.
 
+16. **A journey checks the page's own monitor (since 8 Dec 2026).** The 12 `journey` files call `verifyClean(app, label)`
+    (`tests/e2e/lib/verify.ts`) after each test: an `afterEach` when the page is shared, or the end of the `try` when the test
+    boots its own. The call reads `__bh.verify.report()` ([BH-API](BH-API.md)), prints it, empties it, and fails the test if one
+    of the game's invariants broke or if a guidance step left the declared machine. The failure names the invariant, the frame
+    and how long it lasted ([PLAN-VERIFICATION-REELLE](PLAN-VERIFICATION-REELLE.md) V3). A new journey does the same. The
+    monitor itself is proved by `verify-monitor.e2e.test.ts`.
+
 ### A watchdog for long real-time flights
 
 A flight flown at real time by the game's own autopilots (a lesson, a mission) cannot be stepped in one call.

@@ -7,6 +7,8 @@ import { airportExperience } from "./traffic/experience";
 //   __bh.settings.spin = 0.5; __bh.touch()
 //   __bh.game.help()
 import { issCameraList } from "./camera/iss-view";
+import { GUIDANCE_MACHINE } from "./verify/machines/guidance";
+import { verifyMonitor } from "./verify/runtime";
 import { snapshotUnifiedCamera } from "./camera/unified";
 import { auditLiveScreenRects } from "./ui/core/domains";
 import {
@@ -285,6 +287,8 @@ export function installBh(c: BhContext) {
   const stepBy = (dt: number) => {
     advanceFrameClock(dt * 1000);
     sim.step(dt);
+    // (each step watched — src/verify/runtime.ts: a frozen e2e steps several times between two frames)
+    verifyMonitor.tick(camera);
     sim.applyRender(camera.piloting && !camera.cinematic ? camera.flightInfo() : null);
     sim.timeDirty = true;
     touch();
@@ -518,6 +522,21 @@ export function installBh(c: BhContext) {
   Object.assign(globalThis, {
     __bh: {
       graphicsDiagnostic: () => gpuDiagnostics.report(),
+      /** The invariants watching the game that runs (docs/PLAN-VERIFICATION-REELLE.md V3, src/verify/runtime.ts): the state
+       *  invariants FLT-1/3/5/6 and the guidance machine, read once a frame and each step. report(): ok, frames, the guidance
+       *  state, its steps, the violations (first frame, frames lasted); reset(); watch(on); witness(): the monitor's positive
+       *  witness on the live game (nothing written); machine: its states, edges, Mermaid graph. */
+      verify: {
+        report: () => verifyMonitor.report(camera),
+        reset: () => verifyMonitor.reset(),
+        watch: (on = true) => (settings.verifyWatch = verifyMonitor.watching = on),
+        witness: () => verifyMonitor.witness(camera),
+        machine: {
+          states: () => [...GUIDANCE_MACHINE.states],
+          edges: () => GUIDANCE_MACHINE.edges().filter((e) => e.from !== e.to),
+          mermaid: () => GUIDANCE_MACHINE.mermaid(),
+        },
+      },
       /** the boot's timeline: its stages (ms since the navigation), the main thread's long tasks and frame gaps */
       boot: () => c.boot(),
       /** the intro: what drew its background, the orb's state, its sequence played / passed, docked, lifted */

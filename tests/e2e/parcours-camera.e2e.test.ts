@@ -1,6 +1,7 @@
 import { afterAll, expect, test } from "bun:test";
 import { mkdirSync } from "node:fs";
 import { App, E2E, stopServer } from "./lib/app";
+import { verifyClean } from "./lib/verify";
 import { CRUISE, expectFlight, type FlightState, flightState, placeJetFrozen } from "./lib/flight-state";
 import { J0_FIXED } from "./lib/j0-scene";
 // PLAN-J6 J6-5 — the journeys « move away in free camera » and « film then return to the game » (strategy §19.13), in the main profile:
@@ -121,6 +122,8 @@ test.skipIf(!E2E)(
       expect((segs.afterPhoto.at as { holds: unknown }).holds).toEqual(holds0);
       out.summary = { frames: all.reduce((a, s) => a + s.frames, 0), gapMax: Math.max(...all.map((s) => s.gapMax)) };
       expect(await app.js<number>("__bh.renderer.gpuErrors")).toBe(0);
+      // (the page's monitor — __bh.verify: no invariant broken, no step outside the guidance machine, all along the journey)
+      await verifyClean(app, "parcours-camera");
     } finally {
       out.finishedAt = new Date().toISOString();
       await Bun.write(`${OUT}/parcours-camera.json`, JSON.stringify(out, null, 1));

@@ -1,6 +1,7 @@
 import { afterAll, expect, test } from "bun:test";
 import { mkdirSync } from "node:fs";
 import { App, E2E, stopServer } from "./lib/app";
+import { verifyClean } from "./lib/verify";
 import { CRUISE, expectFlight, type FlightState, flightState } from "./lib/flight-state";
 import { J0_FIXED, J0_SCENE } from "./lib/j0-scene";
 import { sceneryReady } from "./lib/plan-views";
@@ -248,6 +249,8 @@ test.skipIf(!E2E)(
       expect(arrival.buildingsNear).toBeGreaterThan(0);
       expect(Math.abs(((((hdgEnd - 180) % 360) + 540) % 360) - 180)).toBeLessThan(60);
       expect(await app.js<number>("__bh.renderer.gpuErrors")).toBe(0);
+      // (the page's monitor — __bh.verify: no invariant broken, no step outside the guidance machine, all along the journey)
+      await verifyClean(app, "parcours-ville");
     } finally {
       out.finishedAt = new Date().toISOString();
       await Bun.write(`${OUT}/parcours-ville.json`, JSON.stringify(out, null, 1));

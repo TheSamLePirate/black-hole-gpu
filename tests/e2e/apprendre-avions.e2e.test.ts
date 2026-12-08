@@ -1,6 +1,7 @@
-import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { afterAll, afterEach, beforeAll, describe, expect, test } from "bun:test";
 import { mkdirSync } from "node:fs";
 import { App, E2E, stopServer } from "./lib/app";
+import { verifyClean } from "./lib/verify";
 
 // Le cours de pilotage des avions (docs/VOL-AVIONS.md, partie I ; docs/apprendre-avions.html) volé en jeu, recette par
 // recette, tel qu'un LLM élève l'applique : le F-35B aligné à Edwards et son décollage (leçons 0 et 3), puis par la touche U, le palier sous
@@ -38,6 +39,10 @@ describe.skipIf(!E2E)("apprendre à voler : les avions", () => {
     await app.waitFor("__bh.camera.piloting", 60_000);
     await app.waitFor(`__bh.relief("earth", 34.905, -117.884) > 100`, 60_000);
   }, 180_000);
+  // (the page's monitor after each test — __bh.verify: no invariant broken, no step outside the guidance machine)
+  afterEach(async () => {
+    if (app) await verifyClean(app, "apprendre-avions");
+  });
   afterAll(() => {
     app?.close();
     stopServer();

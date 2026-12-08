@@ -1117,6 +1117,17 @@ export default {
   "The keys that matter now — flying by hand, on an autopilot, landed, in the air, docking, on foot — in a strip at the bottom left, shown when the flight's phase changes, fading after a few seconds.":
     "Les touches utiles maintenant — pilotage manuel, pilote automatique, posé, dans l'air, amarrage, à pied — dans un bandeau en bas à gauche, affiché quand la phase de vol change, s'estompant après quelques secondes.",
   "Show licenses on screen": "Afficher les licences à l'écran",
+  Verification: "Vérification",
+  "Watch the invariants": "Surveiller les invariants",
+  "Every frame, the game's own monitor (__bh.verify) checks that at most one automation flies the aircraft, that the A320 carries none of the F-35's, that nothing flies an abandoned jet, and that each change of automation is one the declared machine allows. The line below says what it sees; its witness proves it sees.":
+    "À chaque image, le moniteur du jeu (__bh.verify) vérifie qu'un seul automatisme au plus vole l'avion, que l'A320 n'en porte aucun du F-35, que rien ne vole un avion abandonné, et que chaque changement d'automatisme est permis par la machine déclarée. La ligne dessous dit ce qu'il voit ; son témoin prouve qu'il voit.",
+  "Not watching": "Pas de surveillance",
+  "Clean — {0} frames, now {1}": "Propre — {0} images, maintenant {1}",
+  "{0} violation(s): {1}": "{0} violation(s) : {1}",
+  Witness: "Témoin",
+  Reset: "Remettre à zéro",
+  "witness caught: the monitor sees": "témoin détecté : le moniteur voit",
+  "witness MISSED: the monitor is blind": "témoin MANQUÉ : le moniteur est aveugle",
   "Show or hide the data source and license attributions at the bottom right of the screen (IGN, OpenStreetMap, ESA, Overture, CAMS, traffic).":
     "Afficher ou cacher les mentions de sources et licences en bas à droite de l'écran (IGN, OpenStreetMap, ESA, Overture, CAMS, trafic).",
   "3D attitude ball (navball)": "Boule d'attitude 3D (navball)",

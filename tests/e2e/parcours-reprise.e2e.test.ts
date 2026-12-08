@@ -1,6 +1,7 @@
-import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { afterAll, afterEach, beforeAll, describe, expect, test } from "bun:test";
 import { mkdirSync } from "node:fs";
 import { App, E2E, stopServer } from "./lib/app";
+import { verifyClean } from "./lib/verify";
 import { expectFlight, FLIGHT_STATE_JS, type FlightState } from "./lib/flight-state";
 // PLAN-J6 J6-4 — the journey « resume an aircraft on the ground » (strategy §19.13): a craft at rest on Edwards' runway (tiles and the
 // IGN blocked), saved by the real key F5, then the player's start preference changed (settings.a320Start — what a placement gives the
@@ -39,6 +40,10 @@ describe.skipIf(!E2E)("J6-4: resume an aircraft on the ground — the state the 
     });
     await app.waitFor("__bh.camera.piloting", 30_000);
   }, 300_000);
+  // (the page's monitor after each test — __bh.verify: no invariant broken, no step outside the guidance machine)
+  afterEach(async () => {
+    if (app) await verifyClean(app, "parcours-reprise");
+  });
   afterAll(() => app?.close());
 
   // (a craft switched to and lined up at Edwards, its start preference set first; the clock stepped)

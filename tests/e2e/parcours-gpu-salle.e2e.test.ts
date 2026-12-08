@@ -1,5 +1,6 @@
-import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { afterAll, afterEach, beforeAll, describe, expect, test } from "bun:test";
 import { App, E2E, stopServer } from "./lib/app";
+import { verifyClean } from "./lib/verify";
 // PLAN-J6 J6-6, its second part — the journey « rebuild the GPU » in a network room (strategy §19.13: « in a room, an explicit resync »):
 // two pages (tiles off), Ana makes a room, Ben joins it as a pilot; Ben's GPU device lost (__bh.gpu.lose()). Asserted: the room's time
 // goes on for Ana while Ben recovers (his recovery does not hold the room — the solo hold, gpu-recovery-hold, is his alone); Ben back on a
@@ -18,6 +19,11 @@ describe.skipIf(!E2E)("J6-6: the GPU lost in a network room — the room goes on
     b = await App.boot({ width: 1280, height: 800, hash: "scene=game:artemis", tiles: false });
     await b.waitFor("__bh.camera.piloting && __bh.gpu.frames().completedFrames > 30", 120_000);
   }, 300_000);
+  // (each page's monitor after each test — __bh.verify: no invariant broken, no step outside the guidance machine)
+  afterEach(async () => {
+    if (a) await verifyClean(a, "parcours-gpu-salle A");
+    if (b) await verifyClean(b, "parcours-gpu-salle B");
+  });
   afterAll(() => {
     b?.close();
     a?.close();

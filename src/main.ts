@@ -284,6 +284,7 @@ import { dynamicResolutionOn, earthDetailFor, LOW_RATE_FLOOR, LOW_RATE_REFUSED_K
 import { cappedRatio, windowsIntegratedGpu } from "./tier";
 import { gpuTipText } from "./ui/gpu-tip";
 import { cpuProf } from "./perf";
+import { verifyMonitor } from "./verify/runtime";
 import { GOPRO, goproRenderFov, goproRowShare } from "./lens";
 import { visibleTimeout } from "./util/visible-timeout";
 import { gameLog } from "./game/log";
@@ -333,6 +334,7 @@ import { DeepgramEar, earState, earTarget, probeRelay } from "./ai/deepgram";
 import { DeepgramVoice, VOICE_RATE } from "./audio/deepgram-voice";
 import { AURA_VOICES } from "./audio/aura-voices";
 import { earKeyLine } from "./ui/ear-key";
+import { verifyLine } from "./ui/verify-line";
 import { Triggers, TARS_TRIGGERS_KEY, wakeText, type GameEvent, type Trigger } from "./ai/triggers";
 import { Budget } from "./ai/budget";
 import { READ_TOOLS, runSubagents } from "./ai/subagents";
@@ -975,7 +977,12 @@ async function main() {
     connectController: HidPads.supported ? () => connectController() : undefined,
     shareUrl: () => tools.shareLink(),
     // (under "TARS's ear": his Deepgram key — pasted, tried, changed, forgotten)
-    controlExtra: (key) => (key === "tarsEar" ? earKeyLine({ testid: "settings-ear-key", changed: () => tarsPanel?.refresh() }) : null),
+    controlExtra: (key) =>
+      key === "tarsEar"
+        ? earKeyLine({ testid: "settings-ear-key", changed: () => tarsPanel?.refresh() })
+        : key === "verifyWatch"
+          ? verifyLine(() => camera)
+          : null,
   });
   // (the Earth's sources as the game draws them now: the offline zones' URLs follow them, the landing zone's asked ahead too)
   const earthSources = (): ZoneSources => ({
@@ -11322,6 +11329,9 @@ async function main() {
     if (startupFailed) return;
     requestAnimationFrame(loop);
     cpuProf.begin();
+    // (the invariants watching the game — src/verify/runtime.ts, __bh.verify: the last frame's state, read once; Labo › Verification)
+    verifyMonitor.watching = settings.verifyWatch;
+    verifyMonitor.tick(camera);
     // (a film's sound — PV3, audio/film-sound.ts —: the pass after a captured frame's step tapes its calls, no other)
     sound.tape?.pass();
     // (a recording's sound — RV4 —: every pass taped, into the frame it keeps next)

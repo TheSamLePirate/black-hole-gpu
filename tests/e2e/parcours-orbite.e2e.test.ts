@@ -1,6 +1,7 @@
 import { afterAll, expect, test } from "bun:test";
 import { mkdirSync } from "node:fs";
 import { App, E2E, stopServer } from "./lib/app";
+import { verifyClean } from "./lib/verify";
 // PLAN-J6 J6-8 — the journey « go to orbit and observe » (strategy §19.13): the Ranger on the Cape's pad (28.573° N, 80.649° W, tiles and the
 // IGN blocked), its orbital take-off by the real key U; the clock stepped by slices of 10 s of flight (300 steps of 1/30 s, the world
 // frozen between), a few images drawn between slices. At every step the craft's altitude over the sea (game.status().altKm) and the time:
@@ -80,6 +81,8 @@ test.skipIf(!E2E)(
       expect((out.summary as { jumps: number }).jumps).toBe(0);
       expect((out.summary as { back: number }).back).toBe(0);
       expect(await app.js<number>("__bh.renderer.gpuErrors")).toBe(0);
+      // (the page's monitor — __bh.verify: no invariant broken, no step outside the guidance machine, all along the journey)
+      await verifyClean(app, "parcours-orbite");
     } finally {
       out.finishedAt = new Date().toISOString();
       await Bun.write(`${OUT}/parcours-orbite.json`, JSON.stringify(out, null, 1));

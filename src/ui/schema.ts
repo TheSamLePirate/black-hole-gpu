@@ -3923,6 +3923,16 @@ export const SCHEMA: ControlDef[] = [
     keywords: "licenses attributions credits bottom right ign osm esa copernicus hide show",
   },
   {
+    key: "verifyWatch",
+    type: "toggle",
+    section: "game",
+    group: "Verification",
+    label: "Watch the invariants",
+    effect: "none",
+    help: "Every frame, the game's own monitor (__bh.verify) checks that at most one automation flies the aircraft, that the A320 carries none of the F-35's, that nothing flies an abandoned jet, and that each change of automation is one the declared machine allows. The line below says what it sees; its witness proves it sees.",
+    keywords: "verification invariants monitor proof formal machine automation witness verify",
+  },
+  {
     key: "showNavball",
     type: "toggle",
     section: "game",

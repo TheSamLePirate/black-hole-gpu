@@ -1,6 +1,7 @@
 import { afterAll, expect, test } from "bun:test";
 import { mkdirSync } from "node:fs";
 import { App, E2E, stopServer } from "./lib/app";
+import { verifyClean } from "./lib/verify";
 import { CRUISE, expectFlight, flightState, placeJetFrozen } from "./lib/flight-state";
 import { J0_FIXED } from "./lib/j0-scene";
 import { readPng } from "./lib/png";
@@ -122,6 +123,8 @@ test.skipIf(!E2E)(
       expect(back.age ?? 9e9).toBeLessThan(1000);
       expect(lumAfter).toBeGreaterThan(lumBefore * 0.5);
       expect(await app.js<number>("__bh.renderer.gpuErrors")).toBe(0);
+      // (the page's monitor — __bh.verify: no invariant broken, no step outside the guidance machine, all along the journey)
+      await verifyClean(app, "parcours-gpu");
     } finally {
       out.finishedAt = new Date().toISOString();
       await Bun.write(`${OUT}/parcours-gpu.json`, JSON.stringify(out, null, 1));

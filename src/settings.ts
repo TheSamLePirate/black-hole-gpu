@@ -573,6 +573,7 @@ export interface Settings {
   hudHover: boolean; // the vertical landing: drift scope, vertical speed, the stop burn, the touchdown spot
   keyHints: boolean; // the keys that matter now, in a strip that fades (ui/keyhints.ts)
   showLicenses: boolean; // show or hide data source / license attributions in the bottom-right corner
+  verifyWatch: boolean; // __bh.verify's monitor: the game's invariants and guidance machine read every frame (docs/PLAN-VERIFICATION-REELLE.md V3)
   showNavball: boolean; // show or hide the 3D attitude ball (navball) in the flight HUD
   uiScale: number; // the interface's panels, menus and dock, scaled (0.8 … 1.5)
   hudPalette: "default" | "okabe"; // the markers' colours (Okabe–Ito: told apart by every eye)
@@ -982,6 +983,7 @@ export function defaultSettings(): Settings {
     hudHover: true,
     keyHints: true,
     showLicenses: true,
+    verifyWatch: true,
     showNavball: true,
     uiScale: 1,
     hudPalette: "default",
@@ -2429,6 +2431,7 @@ export const SETTING_KIND: Record<keyof Settings, SettingKind> = {
   hudHover: "pref",
   keyHints: "pref",
   showLicenses: "pref",
+  verifyWatch: "pref",
   showNavball: "pref",
   uiScale: "pref",
   hudPalette: "pref",

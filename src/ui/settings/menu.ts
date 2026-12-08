@@ -288,6 +288,8 @@ export const REVERT_S = 15;
  * Game section is either on the player's screen or here (the test checks it).
  */
 export const LAB_ONLY: (keyof Settings)[] = [
+  // (the monitor of the game's invariants — a tool of verification, not of play: docs/PLAN-VERIFICATION-REELLE.md V3)
+  "verifyWatch",
   "characterShoulder",
   "ship",
   "massRatio",

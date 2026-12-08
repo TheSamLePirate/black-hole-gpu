@@ -1,5 +1,6 @@
-import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { afterAll, afterEach, beforeAll, describe, expect, test } from "bun:test";
 import { App, E2E, stopServer } from "./lib/app";
+import { verifyClean } from "./lib/verify";
 import { CRUISE, expectFlight, flightState } from "./lib/flight-state";
 // PLAN-J6 J6-7 — the journey « command TARS during a transition » (strategy §19.13): the F-35 lined up at Edwards (tiles off), its automatic
 // take-off started by the real key U; during its run the pilot types to TARS « Cap 270, 2 500 m, 150 m/s » — the model simulated in the page
@@ -73,6 +74,10 @@ describe.skipIf(!E2E)("J6-7: TARS during the automatic take-off — the truth of
     await app.js(`(__bh.settings.voice = false, __bh.settings.tarsRemarks = false, true)`);
     await app.js(MODEL);
   }, 240_000);
+  // (the page's monitor after each test — __bh.verify: no invariant broken, no step outside the guidance machine)
+  afterEach(async () => {
+    if (app) await verifyClean(app, "parcours-tars");
+  });
   afterAll(() => app?.close());
 
   test("« Cap 270, 2 500 m, 150 m/s » during the take-off's run: armed, said so, held at its end", async () => {

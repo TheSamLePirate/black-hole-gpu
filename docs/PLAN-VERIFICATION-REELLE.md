@@ -1,7 +1,7 @@
 # Plan — Vérification réelle : les graphes sont le code, les preuves explorent le vrai jeu
 
 **État (8 décembre 2026)** : ouvert à la demande de Sam (« tout doit être vérifiable et dans de vrais graphes, 100 % AST ;
-si c'est possible, il faut le faire »). **V0, V1, V2 et V2b faits le 8 déc.** (D1–D3 acceptées par Sam, §6) ; suite : V3… Mode normal.
+si c'est possible, il faut le faire »). **V0, V1, V2, V2b et V3 faits le 8 déc.** (D1–D3 acceptées par Sam, §6) ; suite : V4… Mode normal.
 Le code fait foi ; ce plan dit où il va.
 
 Références : [VERIFICATION-FORMELLE.md](VERIFICATION-FORMELLE.md) (le processus permanent, requalifié au §0 de ce plan),
@@ -79,7 +79,7 @@ mesure (chaque arête extraite parcourue par l'explorateur ou un e2e `journey`),
 | **V1** | Explorateur générique sur le vrai code ; invariants FLT-1..6 du guidage avion (`src/verify/flight-*.ts`) ; monde F-35 (Edwards, porte-avions) et 18 actions réelles ; témoins positifs sur mutations réelles (`aarOff` inopérant, garde de `trapLand`) ; 51 causes réelles dans la ligne de base datée | **fait 8 déc.** |
 | **V2** | Un arbitre unique du guidage (`src/controller/guidance.ts` : table `GUIDANCE` exécutée par le jeu et lue par la vérification ; `takeGuidance(id)` dans les 18 fonctions de départ : coupe les autres, refuse après éjection, refuse sur l'A320 ceux du F-35 ; compositions voulues : rendez-vous AAR, atterrissage de l'autopilote de guerre) ; les 51 causes corrigées, ligne de base vide ; META-13/MAN-1/WAR-2 ramenées à des gardes d'appel ; VOL-AVIONS à jour | **fait 8 déc.** |
 | **V2b** | `defineMachine` locale typée (D2, `src/verify/machine.ts` : états, événements, transitions en données ; `problems()`, `edges()`, `mermaid()`) ; la machine du guidage (`src/verify/machines/guidance.ts`, 21 états) **construite depuis la table de l'arbitre** ; l'explorateur vérifie que chaque pas réel est une arête de la machine (**raffinement**) ; témoins positif (ordre refusé qui lâche les autres : vu par la machine seule) et négatif (machine mal formée signalée). L'union à un seul champ est écartée (§5 ter) | **fait 8 déc.** |
-| V3 | `__bh.verify` + crochet `afterEach` des e2e `journey` ; témoin dans le Labo | à faire |
+| **V3** | `__bh.verify` (`src/verify/runtime.ts`), le moniteur lu à chaque image (boucle de `main.ts`) et à chaque `__bh.step` : invariants d'état FLT-1/3/5/6 et machine du guidage ; le réglage `verifyWatch` (Labo › Jeu › Vérification), sa ligne en direct et son bouton *Témoin* ; `verifyClean` (`tests/e2e/lib/verify.ts`) dans les 12 e2e `journey` ; e2e `verify-monitor` | **fait 8 déc.** (§5 quater) |
 | V4 | Banc de mutation `scripts/mutate.ts`, score par domaine dans `check:proofs` et le Dashboard | à faire |
 | V5 | UI : pile Escape/Pause, `WindowManager`, barre haute en machines déclarées ; explorateur sur `__bh.ui` dans Chrome ; retrait de `src/ui/graph/current.ts` écrit à la main (2 775 lignes) au profit du graphe extrait | à faire |
 | V6 | Modes de jeu et montures de caméra (déclarées, explorées) ; A320 et vaisseaux dans l'explorateur (mondes A320 au sol/en vol, Ranger/Lander/Endurance) | à faire |
@@ -138,6 +138,23 @@ mesure (chaque arête extraite parcourue par l'explorateur ou un e2e `journey`),
   fois » inatteignable, ce qui est prouvé par FLT-1. La machine apporte au lecteur le graphe de ce qui peut suivre quoi,
   vérifié sur le vrai code. Si Sam veut quand même l'union (une garantie par `tsc` plutôt que par exploration bornée), c'est
   un lot à part.
+
+## 5 quater. V3 : le moniteur dans le jeu qui tourne (8 déc. 2026)
+
+- **Unitaire, sur le vrai contrôleur** (`tests/verify/runtime.test.ts`, 4 tests verts) :
+  - témoin négatif : une orbite puis l'ILS, 70 images surveillées, 0 violation ;
+  - témoins positifs : deux automatismes écrits derrière l'arbitre sont signalés (FLT-1, 5 images), et le témoin intégré voit
+    les deux défauts sans rien écrire dans le jeu.
+- **Dans la vraie page** (`verify-monitor.e2e.test.ts`, kerr-mini, plein écran, run `20261208-162933-verify-monitor`, 3/3) :
+  - vol par pas : 62 images, 2 pas de guidage, état final `f35:ils`, 0 violation ;
+  - défaut injecté : `FLT-1 … ils + orbit (3 frames)` ;
+  - après le relâchement : propre, état `f35:idle` ;
+  - Labo ouvert par le vrai chemin (Paramètres → recherche « invariants » → le résultat du Labo) : la ligne dit « Clean — 25
+    frames », et le bouton *Witness* cliqué au pointeur répond « witness caught ».
+- Les 12 e2e `journey` appellent `verifyClean` (§4 E2E.md règle 16). **Ils n'ont pas été relancés dans ce lot** : leur
+  premier passage dira si un parcours sort de la machine.
+- **Coût non mesuré** : environ 15 lectures de champs, 4 prédicats et une pose par image. À mesurer au profileur CPU au
+  prochain gros e2e ; le moniteur se coupe dans le Labo.
 
 ## 6. Décisions de Sam
 

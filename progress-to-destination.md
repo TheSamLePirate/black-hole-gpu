@@ -27,7 +27,7 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 
 ## État courant (tenu à jour à chaque lot — dernière mise à jour : 7 déc. 17:15 UTC)
 
-**Vérification réelle (8 déc.)** : l'audit du 8 déc. montre que les 16 piliers de `check:proofs` sont un inventaire AST, des gardes textuelles et des modèles écrits à la main ; deux mutations réelles du vrai code passaient. Lot **V1** livré : explorateur sur le vrai contrôleur (`bun run check:explore`, 3/3, ~11 s), invariants FLT-1..6, **51 défauts réels du guidage avion trouvés** et tenus dans une ligne de base datée ; Backspace, garde A320 et changement d'appareil tiennent. **V2 livré** (D1–D3 acceptées) : un arbitre unique (`controller/guidance.ts`) dans 18 fonctions de départ, le dernier ordre gagne, refus après éjection, **les 51 défauts corrigés** (0 cause aux profondeurs 2 et 3). **V2b** : `defineMachine` (D2) et machine du guidage, raffinement vérifié sur le vrai code (202 pas réels). Suite : V3, V4. [Plan](docs/PLAN-VERIFICATION-REELLE.md).
+**Vérification réelle (8 déc.)** : l'audit du 8 déc. montre que les 16 piliers de `check:proofs` sont un inventaire AST, des gardes textuelles et des modèles écrits à la main ; deux mutations réelles du vrai code passaient. Lot **V1** livré : explorateur sur le vrai contrôleur (`bun run check:explore`, 3/3, ~11 s), invariants FLT-1..6, **51 défauts réels du guidage avion trouvés** et tenus dans une ligne de base datée ; Backspace, garde A320 et changement d'appareil tiennent. **V2 livré** (D1–D3 acceptées) : un arbitre unique (`controller/guidance.ts`) dans 18 fonctions de départ, le dernier ordre gagne, refus après éjection, **les 51 défauts corrigés** (0 cause aux profondeurs 2 et 3). **V2b** : `defineMachine` (D2) et machine du guidage, raffinement vérifié sur le vrai code (202 pas réels). **V3** : `__bh.verify` surveille les invariants à chaque image (Labo › Vérification, témoin), `verifyClean` dans les 12 e2e de parcours ; e2e `verify-monitor` 3/3 sur kerr-mini. Suite : V4 (banc de mutation). [Plan](docs/PLAN-VERIFICATION-REELLE.md).
 
 Un écran pour savoir où on en est (décision de Sam, 13 novembre 2026). Chaque session met à jour **ses lignes** à chaque lot ; le détail et
 les preuves restent dans les entrées datées du journal, dessous. Ce qui est fermé quitte le tableau « En cours » pour la ligne « Fermé récemment ».
@@ -105,6 +105,30 @@ l'état d'une mission ou d'un combat **non sauvé, dit** ; le réseau **« entre
 **Parcours joueur (5 déc.)** — [Contre-analyse et inventaire](docs/analyse-parcours-joueur/CONTRE-ANALYSE.md). Priorité proposée au secours Ranger–Endurance, à la visibilité des aurores et au retour au poste en A320. Lecture statique.
 
 ## Journal
+
+### 2026-12-08 15:30 UTC — Vérification réelle V3 : `__bh.verify`, les invariants surveillent le jeu qui tourne
+
+**Contribution** : préserver toute l'expérience (§19), en rendant les automatismes vérifiables en jeu par la personne, par
+TARS et par les e2e. [PLAN-VERIFICATION-REELLE](docs/PLAN-VERIFICATION-REELLE.md) V3 (E3).
+
+**Changements** :
+- `src/verify/runtime.ts` : le moniteur, appelé dans la boucle de `main.ts` et dans `__bh.step` (`automation.ts`). Il lit les
+  invariants FLT-1/3/5/6 et la machine du guidage. Son témoin intégré ne touche pas à l'état du jeu.
+- `__bh.verify` (BH-API).
+- Le réglage `verifyWatch` (Labo › Jeu › Vérification, `LAB_ONLY`), avec sa ligne en direct (`src/ui/verify-line.ts`) et son
+  bouton *Témoin*.
+- `tests/e2e/lib/verify.ts` `verifyClean`, ajouté aux 12 e2e `journey` (E2E.md, règle 16).
+- Le nouvel e2e `verify-monitor` (catalogue).
+
+**Preuve** :
+- unitaires : 4/4 (`tests/verify/runtime.test.ts`), avec témoins négatif et positifs ;
+- e2e sur kerr-mini (`20261208-162933-verify-monitor`, 3/3) : vol propre (62 images), défaut injecté signalé, relâchement
+  propre, témoin cliqué dans le Labo et détecté ;
+- `check:proofs` : 0 violation ; `tsc` propre ; tests i18n et réglages verts.
+
+**Non vérifié** : les 12 e2e `journey` ne sont pas relancés avec `verifyClean`, et le coût du moniteur par image n'est pas
+mesuré. Le premier essai de l'e2e a échoué parce qu'il appuyait sur ⇧M pour ouvrir le Labo ; en vol, cette touche engage la
+NAV. Il passe désormais par la recherche des Paramètres.
 
 ### 2026-12-08 15:45 UTC — Vérification réelle V2b : machines déclarées et raffinement sur le vrai code
 

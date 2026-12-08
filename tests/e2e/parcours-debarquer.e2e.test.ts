@@ -1,6 +1,7 @@
 import { afterAll, expect, test } from "bun:test";
 import { mkdirSync } from "node:fs";
 import { App, E2E, stopServer } from "./lib/app";
+import { verifyClean } from "./lib/verify";
 import { expectFlight, expectFlightPhase, flightState } from "./lib/flight-state";
 import { J0_FIXED, J0_SCENE } from "./lib/j0-scene";
 // PLAN-J6 J6-3 — the journey « land then disembark » (strategy §19.13), in the main profile (raster, the cockpit): the F-35 over the sea
@@ -183,6 +184,8 @@ test.skipIf(!E2E)(
       expect(off.off ?? 99).toBeLessThan(30);
       expect(gapMax).toBeLessThan(1000);
       expect(await app.js<number>("__bh.renderer.gpuErrors")).toBe(0);
+      // (the page's monitor — __bh.verify: no invariant broken, no step outside the guidance machine, all along the journey)
+      await verifyClean(app, "parcours-debarquer");
     } finally {
       out.finishedAt = new Date().toISOString();
       await Bun.write(`${OUT}/parcours-debarquer.json`, JSON.stringify(out, null, 1));

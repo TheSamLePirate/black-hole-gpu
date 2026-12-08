@@ -1,6 +1,7 @@
-import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { afterAll, afterEach, beforeAll, describe, expect, test } from "bun:test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { App, E2E, stopServer } from "./lib/app";
+import { verifyClean } from "./lib/verify";
 
 // The airport view's interface (PLAN-AEROPORT-AAA AAA-3 — Sam, 2 Dec 2026: « améliore l'ui/ux de la vue airport view, fais la AAA, et avec
 // des toggles, une super manière de montrer les infos des vols, avions, leur status ») and its movements told once (D10): a busy airport
@@ -24,6 +25,10 @@ describe.skipIf(!E2E)("the airport view's interface — strap, board, tags, togg
     app = await App.boot({ width: 1600, height: 900, tiles: true, hash: "scene=game:artemis" });
     await app.waitFor("__bh.camera.piloting", 60_000);
   }, 300_000);
+  // (the page's monitor after each test — __bh.verify: no invariant broken, no step outside the guidance machine)
+  afterEach(async () => {
+    if (app) await verifyClean(app, "airport-ui");
+  });
   afterAll(() => {
     app?.close();
     stopServer();

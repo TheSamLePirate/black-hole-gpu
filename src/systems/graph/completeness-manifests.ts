@@ -382,6 +382,7 @@ export const UI_ROOT_OWNERS: Record<string, PillarOwner> = {
   "crew-feed.ts": "net-graph",
   "crew-space.ts": "net-graph",
   "ear-key.ts": "actions-graph",
+  "verify-line.ts": "settings-graph",
   "eclipses.ts": "ui-graph",
   "entry.ts": "ui-graph",
   "fleetpanel.ts": "settings-graph",

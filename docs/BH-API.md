@@ -930,6 +930,31 @@ The multiple-exposure runners the game wires into the automation (PLAN-CIEL C8):
 
 `__bh.mx.framedView()` → `{ lat, lon, az, alt, fov } | null`: the view framed on the Earth's ground (on foot, the tripod, the free camera near the ground) — its own geodetic place [°], its aim (azimuth from the north, altitude, from the geodetic zenith) and its vertical field [°]; null when the view is not on the Earth's ground (flying a ship). What a multiple exposure takes "from this view". *Used in:* `tests/e2e/multiexposure.e2e.test.ts`, `tests/e2e/observatory.e2e.test.ts`.
 
+### `__bh.verify` → object
+
+The page's own monitor of the game's invariants ([PLAN-VERIFICATION-REELLE](PLAN-VERIFICATION-REELLE.md) V3,
+`src/verify/runtime.ts`), on by default (setting `verifyWatch`, Labo › Game › Verification). Each frame, and each
+`__bh.step`, it reads on the live controller the state invariants of the real-code explorer (`FLT-1` at most one automation
+flies the aircraft, `FLT-3` the A320's guard, `FLT-5` nothing after ejection, `FLT-6` finite throttle and pose). It also checks
+that each change of the guidance state is an edge of the declared machine (`MCH:guidance`, `src/verify/machines/guidance.ts`).
+
+- `__bh.verify.report()` → `{ ok, frames, state, steps, violations }`:
+  - `state` is the guidance state now (`"f35:ils"`, `"a320:idle"`, `"ejected"`), and `steps` the state changes seen;
+  - each violation has its `id`, `why`, the `frame` it began at, how many `frames` it lasted, and the `craft`.
+- `__bh.verify.reset()` empties the log; the e2e journeys reset it after each test (`tests/e2e/lib/verify.ts` `verifyClean`).
+- `__bh.verify.watch(on = true)` turns the monitor on or off. It writes `settings.verifyWatch`.
+- `__bh.verify.witness()` → `{ caught, seen }` is the monitor's positive witness, run on the live game without writing to it:
+  - two automations at once, seen through a lens;
+  - a step the machine forbids.
+
+  Both must be caught. The Labo's *Witness* button runs it.
+- `__bh.verify.machine.states()`, `.edges()` (without self-loops) and `.mermaid()` give the guidance machine and its graph.
+
+```js
+__bh.verify.report().ok === true
+```
+*Used in:* the 12 `journey` e2e (`airport-ui`, `apprendre-*`, `parcours-*`) through `verifyClean`.
+
 ### `__bh.graphicsDiagnostic()` → object
 
 The GPU diagnostic report (`gpu-diagnostics.ts`): `version`, `timestamp`, `status`, `stage`, `elapsedMs`, the adapter and the events (`events[].message`), and `previousIncompleteSession` when the last session ended unexpectedly. The same report the page downloads as `graphics-diagnostic.json`.
