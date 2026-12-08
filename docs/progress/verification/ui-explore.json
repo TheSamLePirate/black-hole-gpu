@@ -1,0 +1,2101 @@
+{
+ "probes": [
+  {
+   "id": "atlas",
+   "opened": true,
+   "z": 50,
+   "layer": 50,
+   "closedByEscape": true,
+   "othersClosed": [],
+   "closedByAction": true,
+   "leak": []
+  },
+  {
+   "id": "camera-panel",
+   "opened": true,
+   "z": 48,
+   "layer": 48,
+   "closedByEscape": true,
+   "othersClosed": [],
+   "closedByAction": true,
+   "leak": []
+  },
+  {
+   "id": "challenge-panel",
+   "opened": true,
+   "z": 50,
+   "layer": 50,
+   "closedByEscape": true,
+   "othersClosed": [],
+   "closedByAction": true,
+   "leak": []
+  },
+  {
+   "id": "controls-screen",
+   "opened": true,
+   "z": 50,
+   "layer": 50,
+   "closedByEscape": true,
+   "othersClosed": [],
+   "closedByAction": true,
+   "leak": []
+  },
+  {
+   "id": "eclipses",
+   "opened": true,
+   "z": 50,
+   "layer": 50,
+   "closedByEscape": true,
+   "othersClosed": [],
+   "closedByAction": true,
+   "leak": []
+  },
+  {
+   "id": "fleet-panel",
+   "opened": true,
+   "z": 50,
+   "layer": 50,
+   "closedByEscape": true,
+   "othersClosed": [],
+   "closedByAction": true,
+   "leak": []
+  },
+  {
+   "id": "flight-hub",
+   "opened": true,
+   "z": 50,
+   "layer": 50,
+   "closedByEscape": true,
+   "othersClosed": [],
+   "closedByAction": true,
+   "leak": []
+  },
+  {
+   "id": "flight-school",
+   "opened": true,
+   "z": 50,
+   "layer": 50,
+   "closedByEscape": true,
+   "othersClosed": [],
+   "closedByAction": true,
+   "leak": []
+  },
+  {
+   "id": "gametools",
+   "opened": true,
+   "z": 48,
+   "layer": 48,
+   "closedByEscape": true,
+   "othersClosed": [],
+   "closedByAction": true,
+   "leak": []
+  },
+  {
+   "id": "gis-panel",
+   "opened": true,
+   "z": 48,
+   "layer": 48,
+   "closedByEscape": true,
+   "othersClosed": [],
+   "closedByAction": true,
+   "leak": []
+  },
+  {
+   "id": "help-shortcuts",
+   "opened": true,
+   "z": 50,
+   "layer": 50,
+   "closedByEscape": true,
+   "othersClosed": [],
+   "closedByAction": true,
+   "leak": []
+  },
+  {
+   "id": "hud-details",
+   "opened": true,
+   "z": 3,
+   "layer": null,
+   "closedByEscape": false,
+   "othersClosed": [],
+   "closedByAction": true,
+   "leak": []
+  },
+  {
+   "id": "lab-panel",
+   "opened": true,
+   "z": 4,
+   "layer": 4,
+   "closedByEscape": true,
+   "othersClosed": [],
+   "closedByAction": true,
+   "leak": []
+  },
+  {
+   "id": "mission-editor",
+   "opened": true,
+   "z": 50,
+   "layer": 50,
+   "closedByEscape": true,
+   "othersClosed": [],
+   "closedByAction": true,
+   "leak": []
+  },
+  {
+   "id": "mission-select",
+   "opened": true,
+   "z": 50,
+   "layer": 50,
+   "closedByEscape": true,
+   "othersClosed": [],
+   "closedByAction": true,
+   "leak": []
+  },
+  {
+   "id": "multi-exposure",
+   "opened": true,
+   "z": 50,
+   "layer": 50,
+   "closedByEscape": true,
+   "othersClosed": [],
+   "closedByAction": true,
+   "leak": []
+  },
+  {
+   "id": "music-panel",
+   "opened": true,
+   "z": 48,
+   "layer": 48,
+   "closedByEscape": true,
+   "othersClosed": [],
+   "closedByAction": true,
+   "leak": []
+  },
+  {
+   "id": "net-panel",
+   "opened": true,
+   "z": 50,
+   "layer": 50,
+   "closedByEscape": true,
+   "othersClosed": [],
+   "closedByAction": true,
+   "leak": []
+  },
+  {
+   "id": "obc-console",
+   "opened": true,
+   "z": 42,
+   "layer": null,
+   "closedByEscape": false,
+   "othersClosed": [],
+   "closedByAction": true,
+   "leak": []
+  },
+  {
+   "id": "observe-panel",
+   "opened": true,
+   "z": 60,
+   "layer": 60,
+   "closedByEscape": true,
+   "othersClosed": [],
+   "closedByAction": true,
+   "leak": []
+  },
+  {
+   "id": "pads-screen",
+   "opened": true,
+   "z": 50,
+   "layer": 50,
+   "closedByEscape": true,
+   "othersClosed": [],
+   "closedByAction": true,
+   "leak": []
+  },
+  {
+   "id": "pause",
+   "opened": true,
+   "z": 50,
+   "layer": 50,
+   "closedByEscape": true,
+   "othersClosed": [],
+   "closedByAction": true,
+   "leak": []
+  },
+  {
+   "id": "photo-mode",
+   "opened": true,
+   "z": 40,
+   "layer": 40,
+   "closedByEscape": true,
+   "othersClosed": [],
+   "closedByAction": true,
+   "leak": []
+  },
+  {
+   "id": "place-panel",
+   "opened": true,
+   "z": 50,
+   "layer": 50,
+   "closedByEscape": true,
+   "othersClosed": [],
+   "closedByAction": true,
+   "leak": []
+  },
+  {
+   "id": "player-settings",
+   "opened": true,
+   "z": 50,
+   "layer": 50,
+   "closedByEscape": true,
+   "othersClosed": [],
+   "closedByAction": true,
+   "leak": []
+  },
+  {
+   "id": "radial-wheel",
+   "opened": true,
+   "z": 40,
+   "layer": 40,
+   "closedByEscape": true,
+   "othersClosed": [],
+   "closedByAction": true,
+   "leak": []
+  },
+  {
+   "id": "render-dialog",
+   "opened": true,
+   "z": 48,
+   "layer": 48,
+   "closedByEscape": true,
+   "othersClosed": [],
+   "closedByAction": true,
+   "leak": []
+  },
+  {
+   "id": "replay-bar",
+   "opened": true,
+   "z": 60,
+   "layer": 60,
+   "closedByEscape": true,
+   "othersClosed": [],
+   "closedByAction": true,
+   "leak": []
+  },
+  {
+   "id": "route-panel",
+   "opened": true,
+   "z": 50,
+   "layer": 50,
+   "closedByEscape": true,
+   "othersClosed": [],
+   "closedByAction": true,
+   "leak": []
+  },
+  {
+   "id": "scenes",
+   "opened": true,
+   "z": 50,
+   "layer": 50,
+   "closedByEscape": true,
+   "othersClosed": [],
+   "closedByAction": true,
+   "leak": []
+  },
+  {
+   "id": "sky-events",
+   "opened": false,
+   "z": null,
+   "layer": null,
+   "closedByEscape": false,
+   "othersClosed": [],
+   "closedByAction": false,
+   "leak": []
+  },
+  {
+   "id": "sky-panel",
+   "opened": true,
+   "z": 48,
+   "layer": 48,
+   "closedByEscape": true,
+   "othersClosed": [],
+   "closedByAction": true,
+   "leak": []
+  },
+  {
+   "id": "space-challenges",
+   "opened": true,
+   "z": 50,
+   "layer": 50,
+   "closedByEscape": true,
+   "othersClosed": [],
+   "closedByAction": true,
+   "leak": []
+  },
+  {
+   "id": "space-missions",
+   "opened": true,
+   "z": 50,
+   "layer": 50,
+   "closedByEscape": true,
+   "othersClosed": [],
+   "closedByAction": true,
+   "leak": []
+  },
+  {
+   "id": "tars-panel",
+   "opened": true,
+   "z": 48,
+   "layer": 48,
+   "closedByEscape": true,
+   "othersClosed": [],
+   "closedByAction": true,
+   "leak": []
+  },
+  {
+   "id": "telescope-ui",
+   "opened": true,
+   "z": 60,
+   "layer": 60,
+   "closedByEscape": true,
+   "othersClosed": [],
+   "closedByAction": true,
+   "leak": []
+  },
+  {
+   "id": "time-panel",
+   "opened": true,
+   "z": 50,
+   "layer": 50,
+   "closedByEscape": true,
+   "othersClosed": [],
+   "closedByAction": true,
+   "leak": []
+  },
+  {
+   "id": "views-exception",
+   "opened": true,
+   "z": 50,
+   "layer": 50,
+   "closedByEscape": true,
+   "othersClosed": [],
+   "closedByAction": true,
+   "leak": []
+  },
+  {
+   "id": "visual-assist",
+   "opened": true,
+   "z": 48,
+   "layer": 48,
+   "closedByEscape": true,
+   "othersClosed": [],
+   "closedByAction": true,
+   "leak": []
+  },
+  {
+   "id": "weather-panel",
+   "opened": true,
+   "z": 50,
+   "layer": 50,
+   "closedByEscape": true,
+   "othersClosed": [],
+   "closedByAction": true,
+   "leak": []
+  }
+ ],
+ "pairs": [
+  {
+   "a": "atlas",
+   "b": "camera-panel",
+   "front": "atlas",
+   "closed": [
+    "atlas"
+   ],
+   "za": 50,
+   "zb": 48
+  },
+  {
+   "a": "atlas",
+   "b": "gis-panel",
+   "front": "atlas",
+   "closed": [
+    "atlas"
+   ],
+   "za": 50,
+   "zb": 48
+  },
+  {
+   "a": "atlas",
+   "b": "observe-panel",
+   "front": "observe-panel",
+   "closed": [
+    "observe-panel"
+   ],
+   "za": 50,
+   "zb": 60
+  },
+  {
+   "a": "atlas",
+   "b": "replay-bar",
+   "front": "replay-bar",
+   "closed": [
+    "replay-bar"
+   ],
+   "za": 50,
+   "zb": 60
+  },
+  {
+   "a": "atlas",
+   "b": "time-panel",
+   "front": "time-panel",
+   "closed": [
+    "time-panel"
+   ],
+   "za": 50,
+   "zb": 50
+  },
+  {
+   "a": "camera-panel",
+   "b": "fleet-panel",
+   "front": "fleet-panel",
+   "closed": [
+    "fleet-panel"
+   ],
+   "za": 48,
+   "zb": 50
+  },
+  {
+   "a": "camera-panel",
+   "b": "mission-select",
+   "front": "mission-select",
+   "closed": [
+    "mission-select"
+   ],
+   "za": 48,
+   "zb": 50
+  },
+  {
+   "a": "camera-panel",
+   "b": "place-panel",
+   "front": "place-panel",
+   "closed": [
+    "place-panel"
+   ],
+   "za": 48,
+   "zb": 50
+  },
+  {
+   "a": "camera-panel",
+   "b": "space-challenges",
+   "front": "space-challenges",
+   "closed": [
+    "space-challenges"
+   ],
+   "za": 48,
+   "zb": 50
+  },
+  {
+   "a": "challenge-panel",
+   "b": "atlas",
+   "front": "atlas",
+   "closed": [
+    "atlas"
+   ],
+   "za": 50,
+   "zb": 50
+  },
+  {
+   "a": "challenge-panel",
+   "b": "gis-panel",
+   "front": "challenge-panel",
+   "closed": [
+    "challenge-panel"
+   ],
+   "za": 50,
+   "zb": 48
+  },
+  {
+   "a": "challenge-panel",
+   "b": "observe-panel",
+   "front": "observe-panel",
+   "closed": [
+    "observe-panel"
+   ],
+   "za": 50,
+   "zb": 60
+  },
+  {
+   "a": "challenge-panel",
+   "b": "replay-bar",
+   "front": "replay-bar",
+   "closed": [
+    "replay-bar"
+   ],
+   "za": 50,
+   "zb": 60
+  },
+  {
+   "a": "challenge-panel",
+   "b": "time-panel",
+   "front": "time-panel",
+   "closed": [
+    "time-panel"
+   ],
+   "za": 50,
+   "zb": 50
+  },
+  {
+   "a": "controls-screen",
+   "b": "fleet-panel",
+   "front": "fleet-panel",
+   "closed": [
+    "fleet-panel"
+   ],
+   "za": 50,
+   "zb": 50
+  },
+  {
+   "a": "controls-screen",
+   "b": "mission-select",
+   "front": "mission-select",
+   "closed": [
+    "mission-select"
+   ],
+   "za": 50,
+   "zb": 50
+  },
+  {
+   "a": "controls-screen",
+   "b": "place-panel",
+   "front": "place-panel",
+   "closed": [
+    "place-panel"
+   ],
+   "za": 50,
+   "zb": 50
+  },
+  {
+   "a": "controls-screen",
+   "b": "space-challenges",
+   "front": "space-challenges",
+   "closed": [
+    "space-challenges"
+   ],
+   "za": 50,
+   "zb": 50
+  },
+  {
+   "a": "eclipses",
+   "b": "atlas",
+   "front": "atlas",
+   "closed": [
+    "atlas"
+   ],
+   "za": 50,
+   "zb": 50
+  },
+  {
+   "a": "eclipses",
+   "b": "gis-panel",
+   "front": "eclipses",
+   "closed": [
+    "eclipses"
+   ],
+   "za": 50,
+   "zb": 48
+  },
+  {
+   "a": "eclipses",
+   "b": "observe-panel",
+   "front": "observe-panel",
+   "closed": [
+    "observe-panel"
+   ],
+   "za": 50,
+   "zb": 60
+  },
+  {
+   "a": "eclipses",
+   "b": "replay-bar",
+   "front": "replay-bar",
+   "closed": [
+    "replay-bar"
+   ],
+   "za": 50,
+   "zb": 60
+  },
+  {
+   "a": "eclipses",
+   "b": "time-panel",
+   "front": "time-panel",
+   "closed": [
+    "time-panel"
+   ],
+   "za": 50,
+   "zb": 50
+  },
+  {
+   "a": "fleet-panel",
+   "b": "eclipses",
+   "front": "eclipses",
+   "closed": [
+    "eclipses"
+   ],
+   "za": 50,
+   "zb": 50
+  },
+  {
+   "a": "fleet-panel",
+   "b": "mission-select",
+   "front": "mission-select",
+   "closed": [
+    "mission-select"
+   ],
+   "za": 50,
+   "zb": 50
+  },
+  {
+   "a": "fleet-panel",
+   "b": "place-panel",
+   "front": "place-panel",
+   "closed": [
+    "place-panel"
+   ],
+   "za": 50,
+   "zb": 50
+  },
+  {
+   "a": "fleet-panel",
+   "b": "space-challenges",
+   "front": "space-challenges",
+   "closed": [
+    "space-challenges"
+   ],
+   "za": 50,
+   "zb": 50
+  },
+  {
+   "a": "flight-hub",
+   "b": "atlas",
+   "front": "atlas",
+   "closed": [
+    "atlas"
+   ],
+   "za": 50,
+   "zb": 50
+  },
+  {
+   "a": "flight-hub",
+   "b": "gis-panel",
+   "front": "flight-hub",
+   "closed": [
+    "flight-hub"
+   ],
+   "za": 50,
+   "zb": 48
+  },
+  {
+   "a": "flight-hub",
+   "b": "observe-panel",
+   "front": "observe-panel",
+   "closed": [
+    "observe-panel"
+   ],
+   "za": 50,
+   "zb": 60
+  },
+  {
+   "a": "flight-hub",
+   "b": "replay-bar",
+   "front": "replay-bar",
+   "closed": [
+    "replay-bar"
+   ],
+   "za": 50,
+   "zb": 60
+  },
+  {
+   "a": "flight-hub",
+   "b": "time-panel",
+   "front": "time-panel",
+   "closed": [
+    "time-panel"
+   ],
+   "za": 50,
+   "zb": 50
+  },
+  {
+   "a": "flight-school",
+   "b": "eclipses",
+   "front": "eclipses",
+   "closed": [
+    "eclipses"
+   ],
+   "za": 50,
+   "zb": 50
+  },
+  {
+   "a": "flight-school",
+   "b": "mission-select",
+   "front": "mission-select",
+   "closed": [
+    "mission-select"
+   ],
+   "za": 50,
+   "zb": 50
+  },
+  {
+   "a": "flight-school",
+   "b": "place-panel",
+   "front": "place-panel",
+   "closed": [
+    "place-panel"
+   ],
+   "za": 50,
+   "zb": 50
+  },
+  {
+   "a": "flight-school",
+   "b": "space-challenges",
+   "front": "space-challenges",
+   "closed": [
+    "space-challenges"
+   ],
+   "za": 50,
+   "zb": 50
+  },
+  {
+   "a": "gametools",
+   "b": "atlas",
+   "front": "atlas",
+   "closed": [
+    "atlas"
+   ],
+   "za": 48,
+   "zb": 50
+  },
+  {
+   "a": "gametools",
+   "b": "gis-panel",
+   "front": "gis-panel",
+   "closed": [
+    "gis-panel"
+   ],
+   "za": 48,
+   "zb": 48
+  },
+  {
+   "a": "gametools",
+   "b": "observe-panel",
+   "front": "observe-panel",
+   "closed": [
+    "observe-panel"
+   ],
+   "za": 48,
+   "zb": 60
+  },
+  {
+   "a": "gametools",
+   "b": "replay-bar",
+   "front": "replay-bar",
+   "closed": [
+    "replay-bar"
+   ],
+   "za": 48,
+   "zb": 60
+  },
+  {
+   "a": "gametools",
+   "b": "time-panel",
+   "front": "time-panel",
+   "closed": [
+    "time-panel"
+   ],
+   "za": 48,
+   "zb": 50
+  },
+  {
+   "a": "gis-panel",
+   "b": "eclipses",
+   "front": "eclipses",
+   "closed": [
+    "eclipses"
+   ],
+   "za": 48,
+   "zb": 50
+  },
+  {
+   "a": "gis-panel",
+   "b": "mission-select",
+   "front": "mission-select",
+   "closed": [
+    "mission-select"
+   ],
+   "za": 48,
+   "zb": 50
+  },
+  {
+   "a": "gis-panel",
+   "b": "place-panel",
+   "front": "place-panel",
+   "closed": [
+    "place-panel"
+   ],
+   "za": 48,
+   "zb": 50
+  },
+  {
+   "a": "gis-panel",
+   "b": "space-challenges",
+   "front": "space-challenges",
+   "closed": [
+    "space-challenges"
+   ],
+   "za": 48,
+   "zb": 50
+  },
+  {
+   "a": "help-shortcuts",
+   "b": "atlas",
+   "front": "atlas",
+   "closed": [
+    "atlas"
+   ],
+   "za": 50,
+   "zb": 50
+  },
+  {
+   "a": "help-shortcuts",
+   "b": "gametools",
+   "front": "help-shortcuts",
+   "closed": [
+    "help-shortcuts"
+   ],
+   "za": 50,
+   "zb": 48
+  },
+  {
+   "a": "help-shortcuts",
+   "b": "observe-panel",
+   "front": "observe-panel",
+   "closed": [
+    "observe-panel"
+   ],
+   "za": 50,
+   "zb": 60
+  },
+  {
+   "a": "help-shortcuts",
+   "b": "replay-bar",
+   "front": "replay-bar",
+   "closed": [
+    "replay-bar"
+   ],
+   "za": 50,
+   "zb": 60
+  },
+  {
+   "a": "help-shortcuts",
+   "b": "time-panel",
+   "front": "time-panel",
+   "closed": [
+    "time-panel"
+   ],
+   "za": 50,
+   "zb": 50
+  },
+  {
+   "a": "lab-panel",
+   "b": "eclipses",
+   "front": "eclipses",
+   "closed": [
+    "eclipses"
+   ],
+   "za": 4,
+   "zb": 50
+  },
+  {
+   "a": "lab-panel",
+   "b": "mission-select",
+   "front": "mission-select",
+   "closed": [
+    "mission-select"
+   ],
+   "za": 4,
+   "zb": 50
+  },
+  {
+   "a": "lab-panel",
+   "b": "place-panel",
+   "front": "place-panel",
+   "closed": [
+    "place-panel"
+   ],
+   "za": 4,
+   "zb": 50
+  },
+  {
+   "a": "lab-panel",
+   "b": "space-challenges",
+   "front": "space-challenges",
+   "closed": [
+    "space-challenges"
+   ],
+   "za": 4,
+   "zb": 50
+  },
+  {
+   "a": "mission-editor",
+   "b": "atlas",
+   "front": "atlas",
+   "closed": [
+    "atlas"
+   ],
+   "za": 50,
+   "zb": 50
+  },
+  {
+   "a": "mission-editor",
+   "b": "gametools",
+   "front": "mission-editor",
+   "closed": [
+    "mission-editor"
+   ],
+   "za": 50,
+   "zb": 48
+  },
+  {
+   "a": "mission-editor",
+   "b": "observe-panel",
+   "front": "observe-panel",
+   "closed": [
+    "observe-panel"
+   ],
+   "za": 50,
+   "zb": 60
+  },
+  {
+   "a": "mission-editor",
+   "b": "replay-bar",
+   "front": "replay-bar",
+   "closed": [
+    "replay-bar"
+   ],
+   "za": 50,
+   "zb": 60
+  },
+  {
+   "a": "mission-editor",
+   "b": "time-panel",
+   "front": "time-panel",
+   "closed": [
+    "time-panel"
+   ],
+   "za": 50,
+   "zb": 50
+  },
+  {
+   "a": "mission-select",
+   "b": "eclipses",
+   "front": "eclipses",
+   "closed": [
+    "eclipses"
+   ],
+   "za": 50,
+   "zb": 50
+  },
+  {
+   "a": "mission-select",
+   "b": "mission-editor",
+   "front": "mission-editor",
+   "closed": [
+    "mission-editor"
+   ],
+   "za": 50,
+   "zb": 50
+  },
+  {
+   "a": "mission-select",
+   "b": "place-panel",
+   "front": "place-panel",
+   "closed": [
+    "place-panel"
+   ],
+   "za": 50,
+   "zb": 50
+  },
+  {
+   "a": "mission-select",
+   "b": "space-challenges",
+   "front": "space-challenges",
+   "closed": [
+    "space-challenges"
+   ],
+   "za": 50,
+   "zb": 50
+  },
+  {
+   "a": "multi-exposure",
+   "b": "atlas",
+   "front": "atlas",
+   "closed": [
+    "atlas"
+   ],
+   "za": 50,
+   "zb": 50
+  },
+  {
+   "a": "multi-exposure",
+   "b": "gametools",
+   "front": "multi-exposure",
+   "closed": [
+    "multi-exposure"
+   ],
+   "za": 50,
+   "zb": 48
+  },
+  {
+   "a": "multi-exposure",
+   "b": "observe-panel",
+   "front": "observe-panel",
+   "closed": [
+    "observe-panel"
+   ],
+   "za": 50,
+   "zb": 60
+  },
+  {
+   "a": "multi-exposure",
+   "b": "replay-bar",
+   "front": "replay-bar",
+   "closed": [
+    "replay-bar"
+   ],
+   "za": 50,
+   "zb": 60
+  },
+  {
+   "a": "multi-exposure",
+   "b": "time-panel",
+   "front": "time-panel",
+   "closed": [
+    "time-panel"
+   ],
+   "za": 50,
+   "zb": 50
+  },
+  {
+   "a": "music-panel",
+   "b": "eclipses",
+   "front": "eclipses",
+   "closed": [
+    "eclipses"
+   ],
+   "za": 48,
+   "zb": 50
+  },
+  {
+   "a": "music-panel",
+   "b": "mission-editor",
+   "front": "mission-editor",
+   "closed": [
+    "mission-editor"
+   ],
+   "za": 48,
+   "zb": 50
+  },
+  {
+   "a": "music-panel",
+   "b": "place-panel",
+   "front": "place-panel",
+   "closed": [
+    "place-panel"
+   ],
+   "za": 48,
+   "zb": 50
+  },
+  {
+   "a": "music-panel",
+   "b": "space-challenges",
+   "front": "space-challenges",
+   "closed": [
+    "space-challenges"
+   ],
+   "za": 48,
+   "zb": 50
+  },
+  {
+   "a": "net-panel",
+   "b": "atlas",
+   "front": "atlas",
+   "closed": [
+    "atlas"
+   ],
+   "za": 50,
+   "zb": 50
+  },
+  {
+   "a": "net-panel",
+   "b": "gametools",
+   "front": "net-panel",
+   "closed": [
+    "net-panel"
+   ],
+   "za": 50,
+   "zb": 48
+  },
+  {
+   "a": "net-panel",
+   "b": "observe-panel",
+   "front": "observe-panel",
+   "closed": [
+    "observe-panel"
+   ],
+   "za": 50,
+   "zb": 60
+  },
+  {
+   "a": "net-panel",
+   "b": "replay-bar",
+   "front": "replay-bar",
+   "closed": [
+    "replay-bar"
+   ],
+   "za": 50,
+   "zb": 60
+  },
+  {
+   "a": "net-panel",
+   "b": "time-panel",
+   "front": "time-panel",
+   "closed": [
+    "time-panel"
+   ],
+   "za": 50,
+   "zb": 50
+  },
+  {
+   "a": "observe-panel",
+   "b": "eclipses",
+   "front": "observe-panel",
+   "closed": [
+    "observe-panel"
+   ],
+   "za": 60,
+   "zb": 50
+  },
+  {
+   "a": "observe-panel",
+   "b": "mission-editor",
+   "front": "observe-panel",
+   "closed": [
+    "observe-panel"
+   ],
+   "za": 60,
+   "zb": 50
+  },
+  {
+   "a": "observe-panel",
+   "b": "place-panel",
+   "front": "observe-panel",
+   "closed": [
+    "observe-panel"
+   ],
+   "za": 60,
+   "zb": 50
+  },
+  {
+   "a": "observe-panel",
+   "b": "space-challenges",
+   "front": "observe-panel",
+   "closed": [
+    "observe-panel"
+   ],
+   "za": 60,
+   "zb": 50
+  },
+  {
+   "a": "pads-screen",
+   "b": "atlas",
+   "front": "atlas",
+   "closed": [
+    "atlas"
+   ],
+   "za": 50,
+   "zb": 50
+  },
+  {
+   "a": "pads-screen",
+   "b": "gametools",
+   "front": "pads-screen",
+   "closed": [
+    "pads-screen"
+   ],
+   "za": 50,
+   "zb": 48
+  },
+  {
+   "a": "pads-screen",
+   "b": "net-panel",
+   "front": "net-panel",
+   "closed": [
+    "net-panel"
+   ],
+   "za": 50,
+   "zb": 50
+  },
+  {
+   "a": "pads-screen",
+   "b": "replay-bar",
+   "front": "replay-bar",
+   "closed": [
+    "replay-bar"
+   ],
+   "za": 50,
+   "zb": 60
+  },
+  {
+   "a": "pads-screen",
+   "b": "time-panel",
+   "front": "time-panel",
+   "closed": [
+    "time-panel"
+   ],
+   "za": 50,
+   "zb": 50
+  },
+  {
+   "a": "pause",
+   "b": "eclipses",
+   "front": "eclipses",
+   "closed": [
+    "eclipses"
+   ],
+   "za": 50,
+   "zb": 50
+  },
+  {
+   "a": "pause",
+   "b": "mission-editor",
+   "front": "mission-editor",
+   "closed": [
+    "mission-editor"
+   ],
+   "za": 50,
+   "zb": 50
+  },
+  {
+   "a": "pause",
+   "b": "place-panel",
+   "front": "place-panel",
+   "closed": [
+    "place-panel"
+   ],
+   "za": 50,
+   "zb": 50
+  },
+  {
+   "a": "pause",
+   "b": "space-challenges",
+   "front": "space-challenges",
+   "closed": [
+    "space-challenges"
+   ],
+   "za": 50,
+   "zb": 50
+  },
+  {
+   "a": "photo-mode",
+   "b": "atlas",
+   "front": "atlas",
+   "closed": [
+    "atlas"
+   ],
+   "za": 40,
+   "zb": 50
+  },
+  {
+   "a": "photo-mode",
+   "b": "gametools",
+   "front": "gametools",
+   "closed": [
+    "gametools"
+   ],
+   "za": 40,
+   "zb": 48
+  },
+  {
+   "a": "photo-mode",
+   "b": "net-panel",
+   "front": "net-panel",
+   "closed": [
+    "net-panel"
+   ],
+   "za": 40,
+   "zb": 50
+  },
+  {
+   "a": "photo-mode",
+   "b": "time-panel",
+   "front": "time-panel",
+   "closed": [
+    "time-panel"
+   ],
+   "za": 40,
+   "zb": 50
+  },
+  {
+   "a": "place-panel",
+   "b": "eclipses",
+   "front": "eclipses",
+   "closed": [
+    "eclipses"
+   ],
+   "za": 50,
+   "zb": 50
+  },
+  {
+   "a": "place-panel",
+   "b": "mission-editor",
+   "front": "mission-editor",
+   "closed": [
+    "mission-editor"
+   ],
+   "za": 50,
+   "zb": 50
+  },
+  {
+   "a": "place-panel",
+   "b": "photo-mode",
+   "front": "place-panel",
+   "closed": [
+    "place-panel"
+   ],
+   "za": 50,
+   "zb": 40
+  },
+  {
+   "a": "place-panel",
+   "b": "space-challenges",
+   "front": "space-challenges",
+   "closed": [
+    "space-challenges"
+   ],
+   "za": 50,
+   "zb": 50
+  },
+  {
+   "a": "player-settings",
+   "b": "atlas",
+   "front": "atlas",
+   "closed": [
+    "atlas"
+   ],
+   "za": 50,
+   "zb": 50
+  },
+  {
+   "a": "player-settings",
+   "b": "gametools",
+   "front": "player-settings",
+   "closed": [
+    "player-settings"
+   ],
+   "za": 50,
+   "zb": 48
+  },
+  {
+   "a": "player-settings",
+   "b": "net-panel",
+   "front": "net-panel",
+   "closed": [
+    "net-panel"
+   ],
+   "za": 50,
+   "zb": 50
+  },
+  {
+   "a": "player-settings",
+   "b": "replay-bar",
+   "front": "replay-bar",
+   "closed": [
+    "replay-bar"
+   ],
+   "za": 50,
+   "zb": 60
+  },
+  {
+   "a": "player-settings",
+   "b": "time-panel",
+   "front": "time-panel",
+   "closed": [
+    "time-panel"
+   ],
+   "za": 50,
+   "zb": 50
+  },
+  {
+   "a": "radial-wheel",
+   "b": "eclipses",
+   "front": "eclipses",
+   "closed": [
+    "eclipses"
+   ],
+   "za": 40,
+   "zb": 50
+  },
+  {
+   "a": "radial-wheel",
+   "b": "mission-editor",
+   "front": "mission-editor",
+   "closed": [
+    "mission-editor"
+   ],
+   "za": 40,
+   "zb": 50
+  },
+  {
+   "a": "radial-wheel",
+   "b": "photo-mode",
+   "front": "photo-mode",
+   "closed": [
+    "photo-mode"
+   ],
+   "za": 40,
+   "zb": 40
+  },
+  {
+   "a": "radial-wheel",
+   "b": "space-challenges",
+   "front": "space-challenges",
+   "closed": [
+    "space-challenges"
+   ],
+   "za": 40,
+   "zb": 50
+  },
+  {
+   "a": "render-dialog",
+   "b": "atlas",
+   "front": "atlas",
+   "closed": [
+    "atlas"
+   ],
+   "za": 48,
+   "zb": 50
+  },
+  {
+   "a": "render-dialog",
+   "b": "gametools",
+   "front": "gametools",
+   "closed": [
+    "gametools"
+   ],
+   "za": 47,
+   "zb": 48
+  },
+  {
+   "a": "render-dialog",
+   "b": "net-panel",
+   "front": "net-panel",
+   "closed": [
+    "net-panel"
+   ],
+   "za": 48,
+   "zb": 50
+  },
+  {
+   "a": "render-dialog",
+   "b": "replay-bar",
+   "front": "replay-bar",
+   "closed": [
+    "replay-bar"
+   ],
+   "za": 48,
+   "zb": 60
+  },
+  {
+   "a": "render-dialog",
+   "b": "time-panel",
+   "front": "time-panel",
+   "closed": [
+    "time-panel"
+   ],
+   "za": 48,
+   "zb": 50
+  },
+  {
+   "a": "replay-bar",
+   "b": "eclipses",
+   "front": "replay-bar",
+   "closed": [
+    "replay-bar"
+   ],
+   "za": 60,
+   "zb": 50
+  },
+  {
+   "a": "replay-bar",
+   "b": "mission-editor",
+   "front": "replay-bar",
+   "closed": [
+    "replay-bar"
+   ],
+   "za": 60,
+   "zb": 50
+  },
+  {
+   "a": "replay-bar",
+   "b": "photo-mode",
+   "front": "replay-bar",
+   "closed": [
+    "replay-bar",
+    "photo-mode"
+   ],
+   "za": 60,
+   "zb": 40
+  },
+  {
+   "a": "replay-bar",
+   "b": "space-challenges",
+   "front": "replay-bar",
+   "closed": [
+    "replay-bar"
+   ],
+   "za": 60,
+   "zb": 50
+  },
+  {
+   "a": "route-panel",
+   "b": "atlas",
+   "front": "atlas",
+   "closed": [
+    "atlas"
+   ],
+   "za": 50,
+   "zb": 50
+  },
+  {
+   "a": "route-panel",
+   "b": "gametools",
+   "front": "route-panel",
+   "closed": [
+    "route-panel"
+   ],
+   "za": 50,
+   "zb": 48
+  },
+  {
+   "a": "route-panel",
+   "b": "net-panel",
+   "front": "net-panel",
+   "closed": [
+    "net-panel"
+   ],
+   "za": 50,
+   "zb": 50
+  },
+  {
+   "a": "route-panel",
+   "b": "render-dialog",
+   "front": "route-panel",
+   "closed": [
+    "route-panel"
+   ],
+   "za": 50,
+   "zb": 48
+  },
+  {
+   "a": "route-panel",
+   "b": "time-panel",
+   "front": "time-panel",
+   "closed": [
+    "time-panel"
+   ],
+   "za": 50,
+   "zb": 50
+  },
+  {
+   "a": "scenes",
+   "b": "eclipses",
+   "front": "eclipses",
+   "closed": [
+    "eclipses"
+   ],
+   "za": 50,
+   "zb": 50
+  },
+  {
+   "a": "scenes",
+   "b": "mission-editor",
+   "front": "mission-editor",
+   "closed": [
+    "scenes",
+    "mission-editor"
+   ],
+   "za": 50,
+   "zb": 50
+  },
+  {
+   "a": "scenes",
+   "b": "photo-mode",
+   "front": "scenes",
+   "closed": [
+    "scenes"
+   ],
+   "za": 50,
+   "zb": 40
+  },
+  {
+   "a": "scenes",
+   "b": "space-challenges",
+   "front": "space-challenges",
+   "closed": [
+    "space-challenges"
+   ],
+   "za": 50,
+   "zb": 50
+  },
+  {
+   "a": "sky-panel",
+   "b": "atlas",
+   "front": "atlas",
+   "closed": [
+    "atlas"
+   ],
+   "za": 48,
+   "zb": 50
+  },
+  {
+   "a": "sky-panel",
+   "b": "gametools",
+   "front": "gametools",
+   "closed": [
+    "gametools"
+   ],
+   "za": 47,
+   "zb": 48
+  },
+  {
+   "a": "sky-panel",
+   "b": "net-panel",
+   "front": "net-panel",
+   "closed": [
+    "net-panel"
+   ],
+   "za": 48,
+   "zb": 50
+  },
+  {
+   "a": "sky-panel",
+   "b": "render-dialog",
+   "front": "render-dialog",
+   "closed": [
+    "render-dialog"
+   ],
+   "za": 47,
+   "zb": 48
+  },
+  {
+   "a": "sky-panel",
+   "b": "time-panel",
+   "front": "time-panel",
+   "closed": [
+    "time-panel"
+   ],
+   "za": 48,
+   "zb": 50
+  },
+  {
+   "a": "space-challenges",
+   "b": "eclipses",
+   "front": "eclipses",
+   "closed": [
+    "eclipses"
+   ],
+   "za": 50,
+   "zb": 50
+  },
+  {
+   "a": "space-challenges",
+   "b": "mission-editor",
+   "front": "mission-editor",
+   "closed": [
+    "mission-editor"
+   ],
+   "za": 50,
+   "zb": 50
+  },
+  {
+   "a": "space-challenges",
+   "b": "photo-mode",
+   "front": "space-challenges",
+   "closed": [
+    "space-challenges"
+   ],
+   "za": 50,
+   "zb": 40
+  },
+  {
+   "a": "space-challenges",
+   "b": "sky-panel",
+   "front": "space-challenges",
+   "closed": [
+    "space-challenges"
+   ],
+   "za": 50,
+   "zb": 48
+  },
+  {
+   "a": "space-missions",
+   "b": "atlas",
+   "front": "atlas",
+   "closed": [
+    "atlas"
+   ],
+   "za": 50,
+   "zb": 50
+  },
+  {
+   "a": "space-missions",
+   "b": "gametools",
+   "front": "space-missions",
+   "closed": [
+    "space-missions"
+   ],
+   "za": 50,
+   "zb": 48
+  },
+  {
+   "a": "space-missions",
+   "b": "net-panel",
+   "front": "net-panel",
+   "closed": [
+    "net-panel"
+   ],
+   "za": 50,
+   "zb": 50
+  },
+  {
+   "a": "space-missions",
+   "b": "render-dialog",
+   "front": "space-missions",
+   "closed": [
+    "space-missions"
+   ],
+   "za": 50,
+   "zb": 48
+  },
+  {
+   "a": "space-missions",
+   "b": "time-panel",
+   "front": "time-panel",
+   "closed": [
+    "time-panel"
+   ],
+   "za": 50,
+   "zb": 50
+  },
+  {
+   "a": "tars-panel",
+   "b": "eclipses",
+   "front": "eclipses",
+   "closed": [
+    "eclipses"
+   ],
+   "za": 48,
+   "zb": 50
+  },
+  {
+   "a": "tars-panel",
+   "b": "mission-editor",
+   "front": "mission-editor",
+   "closed": [
+    "mission-editor"
+   ],
+   "za": 48,
+   "zb": 50
+  },
+  {
+   "a": "tars-panel",
+   "b": "photo-mode",
+   "front": "tars-panel",
+   "closed": [
+    "tars-panel"
+   ],
+   "za": 48,
+   "zb": 40
+  },
+  {
+   "a": "tars-panel",
+   "b": "sky-panel",
+   "front": "sky-panel",
+   "closed": [
+    "sky-panel"
+   ],
+   "za": 47,
+   "zb": 48
+  },
+  {
+   "a": "telescope-ui",
+   "b": "atlas",
+   "front": "telescope-ui",
+   "closed": [
+    "telescope-ui"
+   ],
+   "za": 60,
+   "zb": 50
+  },
+  {
+   "a": "telescope-ui",
+   "b": "gametools",
+   "front": "telescope-ui",
+   "closed": [
+    "telescope-ui"
+   ],
+   "za": 60,
+   "zb": 48
+  },
+  {
+   "a": "telescope-ui",
+   "b": "net-panel",
+   "front": "telescope-ui",
+   "closed": [
+    "telescope-ui"
+   ],
+   "za": 60,
+   "zb": 50
+  },
+  {
+   "a": "telescope-ui",
+   "b": "render-dialog",
+   "front": "telescope-ui",
+   "closed": [
+    "telescope-ui"
+   ],
+   "za": 60,
+   "zb": 48
+  },
+  {
+   "a": "telescope-ui",
+   "b": "time-panel",
+   "front": "telescope-ui",
+   "closed": [
+    "telescope-ui"
+   ],
+   "za": 60,
+   "zb": 50
+  },
+  {
+   "a": "time-panel",
+   "b": "eclipses",
+   "front": "eclipses",
+   "closed": [
+    "eclipses"
+   ],
+   "za": 50,
+   "zb": 50
+  },
+  {
+   "a": "time-panel",
+   "b": "mission-editor",
+   "front": "mission-editor",
+   "closed": [
+    "mission-editor"
+   ],
+   "za": 50,
+   "zb": 50
+  },
+  {
+   "a": "time-panel",
+   "b": "photo-mode",
+   "front": "time-panel",
+   "closed": [
+    "time-panel"
+   ],
+   "za": 50,
+   "zb": 40
+  },
+  {
+   "a": "time-panel",
+   "b": "sky-panel",
+   "front": "time-panel",
+   "closed": [
+    "time-panel"
+   ],
+   "za": 50,
+   "zb": 48
+  },
+  {
+   "a": "views-exception",
+   "b": "atlas",
+   "front": "atlas",
+   "closed": [
+    "atlas"
+   ],
+   "za": 50,
+   "zb": 50
+  },
+  {
+   "a": "views-exception",
+   "b": "gametools",
+   "front": "views-exception",
+   "closed": [
+    "views-exception"
+   ],
+   "za": 50,
+   "zb": 48
+  },
+  {
+   "a": "views-exception",
+   "b": "net-panel",
+   "front": "net-panel",
+   "closed": [
+    "net-panel"
+   ],
+   "za": 50,
+   "zb": 50
+  },
+  {
+   "a": "views-exception",
+   "b": "render-dialog",
+   "front": "views-exception",
+   "closed": [
+    "views-exception"
+   ],
+   "za": 50,
+   "zb": 48
+  },
+  {
+   "a": "views-exception",
+   "b": "telescope-ui",
+   "front": "telescope-ui",
+   "closed": [
+    "telescope-ui"
+   ],
+   "za": 50,
+   "zb": 60
+  },
+  {
+   "a": "visual-assist",
+   "b": "eclipses",
+   "front": "eclipses",
+   "closed": [
+    "eclipses"
+   ],
+   "za": 48,
+   "zb": 50
+  },
+  {
+   "a": "visual-assist",
+   "b": "mission-editor",
+   "front": "mission-editor",
+   "closed": [
+    "mission-editor"
+   ],
+   "za": 48,
+   "zb": 50
+  },
+  {
+   "a": "visual-assist",
+   "b": "sky-panel",
+   "front": "sky-panel",
+   "closed": [
+    "sky-panel"
+   ],
+   "za": 48,
+   "zb": 48
+  },
+  {
+   "a": "weather-panel",
+   "b": "atlas",
+   "front": "atlas",
+   "closed": [
+    "atlas"
+   ],
+   "za": 50,
+   "zb": 50
+  },
+  {
+   "a": "weather-panel",
+   "b": "gametools",
+   "front": "weather-panel",
+   "closed": [
+    "weather-panel"
+   ],
+   "za": 50,
+   "zb": 48
+  },
+  {
+   "a": "weather-panel",
+   "b": "net-panel",
+   "front": "net-panel",
+   "closed": [
+    "net-panel"
+   ],
+   "za": 50,
+   "zb": 50
+  },
+  {
+   "a": "weather-panel",
+   "b": "render-dialog",
+   "front": "weather-panel",
+   "closed": [
+    "weather-panel"
+   ],
+   "za": 50,
+   "zb": 48
+  },
+  {
+   "a": "weather-panel",
+   "b": "telescope-ui",
+   "front": "telescope-ui",
+   "closed": [
+    "telescope-ui"
+   ],
+   "za": 50,
+   "zb": 60
+  }
+ ],
+ "modes": [
+  {
+   "from": "ship",
+   "to": "photo",
+   "diff": []
+  },
+  {
+   "from": "photo",
+   "to": "free",
+   "diff": []
+  },
+  {
+   "from": "free",
+   "to": "ship",
+   "diff": []
+  },
+  {
+   "from": "ship",
+   "to": "photo",
+   "diff": []
+  },
+  {
+   "from": "photo",
+   "to": "ship",
+   "diff": []
+  },
+  {
+   "from": "ship",
+   "to": "free",
+   "diff": []
+  },
+  {
+   "from": "free",
+   "to": "ship",
+   "diff": []
+  },
+  {
+   "from": "ship",
+   "to": "free",
+   "diff": []
+  }
+ ],
+ "errors": []
+}

@@ -185,6 +185,7 @@ EXPLORE_DEPTH=3 bun test tests/verify/flight-explore.test.ts -t baseline   # plu
 # La nuit en CI (.github/workflows/mutation.yml, 03:15 UTC) ; jamais en pre-push.
 bun scripts/mutate.ts --domain guidance        # 93 mutants, ~8 min sur le M1 Max (4 copies) ; prouvé à 92,5 % le 8 déc.
 bun scripts/mutate.ts --domain escape          # la touche Escape (V5c) : 36 mutants, ~1 min ; 100 % le 8 déc.
+bun test tests/ui-graph-measured.test.ts       # le graphe de l'interface tenu aux mesures de ui-explore (V5d) — < 1 s
 bun scripts/mutate.ts --list                   # les mutants seulement
 # L'interface dans la vraie page (V5c) : chaque surface de __bh.ui, Escape réel, paires, modes — kerr-mini, ~3 min
 bun scripts/remote.ts run --name ui-explore -- E2E=1 bun test tests/e2e/ui-explore.e2e.test.ts --timeout 600000
