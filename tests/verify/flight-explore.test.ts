@@ -2,11 +2,13 @@ import { describe, expect, test } from "bun:test";
 import { Fmgc } from "../../src/a320/fmgc/fmgc";
 import { CameraController } from "../../src/controls";
 import { fleet } from "../../src/fleet";
+import { coverageOf, edgeKey, explaining } from "../../src/verify/coverage";
 import { flightViolations } from "../../src/verify/flight-invariants";
 import { flightKey, guidanceOn, holdsOn } from "../../src/verify/flight-state";
 import { GUIDANCE_MACHINE, type GuidanceEvent, type GuidanceState, guidanceStateOf } from "../../src/verify/machines/guidance";
 import type { Run } from "../helpers/flight";
 import { explore, type ExploreSpec } from "./explorer";
+import { GUIDANCE_HOLES } from "./coverage-baseline";
 import { FLIGHT_BASELINE } from "./flight-baseline";
 import { FLIGHT_ACTIONS, type FlightWorld, teardownWorld, WORLDS } from "./flight-world";
 
@@ -70,6 +72,8 @@ function machineTargets(s: string, act: string, settled: boolean): Set<string> {
 
 /** The machine's edges the exploration took (its coverage). */
 const machineSeen = new Set<string>();
+/** (V11) the guidance machine's edges the real steps were — the event explaining each (src/verify/coverage.ts) */
+const guidanceEdges = new Set<string>();
 
 interface Before {
   craft: string;
@@ -78,6 +82,8 @@ interface Before {
   on: string[];
   /** the state invariants (not the post-conditions) already broken before the step */
   broken: string[];
+  /** (V11) the machine's state right after the action, before the moment flown */
+  mid?: string;
 }
 
 /** The explorer's spec in `world` (by default the first: V1's), collecting each violation's cause into `causes` (its key prefixed
@@ -130,7 +136,14 @@ function spec(
           const k = `${tag}MCH:guidance ${act}${settled ? ":settled" : ""}: ${b.gs} → ${now}`;
           if (!causes.has(k)) causes.set(k, [...path]);
           v.push({ id: "MCH:guidance", why: k });
-        } else if (!settled) machineSeen.add(`${b.gs} --${act}--> ${now}`);
+        } else if (!settled) {
+          machineSeen.add(`${b.gs} --${act}--> ${now}`);
+          // (V11: the edge it was — the first of the action's events that explains it)
+          const e = explaining(GUIDANCE_MACHINE, b.gs as GuidanceState, EVENTS[act]!, now as GuidanceState)[0];
+          if (e) guidanceEdges.add(edgeKey(b.gs, e, now));
+          b.mid = now;
+        } else if (b.mid && GUIDANCE_MACHINE.allows(b.mid as GuidanceState, "end", now as GuidanceState))
+          guidanceEdges.add(edgeKey(b.mid, "end", now));
       }
       return v;
     },
@@ -161,6 +174,21 @@ describe("aircraft automations, explored on the real controller", () => {
       if (process.env.EXPLORE_BAIL && (causes.size || r.thrown.length)) break;
     }
     console.log(`  machine: ${GUIDANCE_MACHINE.states.length} states, ${machineSeen.size} distinct real steps inside it`);
+    // (V11: the machine's edges walked by the real code, the holes listed — all the worlds explored, not a bench's bail)
+    if (!process.env.EXPLORE_BAIL) {
+      const cov = coverageOf(GUIDANCE_MACHINE, guidanceEdges);
+      console.log(`  coverage: ${cov.covered.length}/${cov.total} edges of ${cov.machine} walked; ${cov.holes.length} holes`);
+      expect(cov.strays).toEqual([]);
+      // (the ratchet, at the default depth: no edge walked before lost, no hole walked now left in the list)
+      if (DEPTH === 2) {
+        const known = new Set(GUIDANCE_HOLES);
+        const lost = cov.holes.filter((h) => !known.has(h));
+        const walked = GUIDANCE_HOLES.filter((h) => !cov.holes.includes(h));
+        for (const h of lost) console.log(`    lost ${h}`);
+        for (const h of walked) console.log(`    walked now ${h}`);
+        expect({ lost, walked }).toEqual({ lost: [], walked: [] });
+      }
+    }
     expect(thrown).toEqual([]);
     const known = new Set(FLIGHT_BASELINE.filter((b) => b.depth <= DEPTH).map((b) => b.cause));
     const fresh = [...causes.keys()].filter((k) => !known.has(k)).sort();

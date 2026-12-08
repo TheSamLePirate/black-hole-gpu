@@ -90,7 +90,7 @@ mesure (chaque arête extraite parcourue par l'explorateur ou un e2e `journey`),
 | V8 | Session, salon, Crew (deux contrôleurs dans un même monde) | **commencé 8 déc.** : la formation en salon (`ui/netsession.ts formation`) est une action de l'explorateur de vol (`netform`, une vraie `NetSession`, l'autre pilote une piste simulée 300 m devant) : FLT-1/3/5 et la machine du guidage la jugent sur tous les mondes ; **les ordres de Crew** (8 déc. au soir, §5 quattuordecies : `crew-explore`, CREW-1…6 sur le vrai exécuteur et les vrais outils, F-35B/A320/Ranger ; un « ✓ » rendu pour un mode ou un ILS refusés — corrigé ; NET-4 renvoie à l'explorateur) ; **l'horloge du salon** (une seule règle dans la session, SES-1/2 sur ses 64 états ; NET-2 y renvoie) ; **deux programmes dans un salon par le vrai serveur** (`room-explore`, ROOM-1/2/3/5 : pilote, console, second pilote) ; **deux joueurs en vol ensemble par le serveur** (9 déc. : `room-form-explore`, la formation du pilote sur Bob — le joueur sans écran de `src/net/bot.ts` —, ROOM-6 ; le monde de salon commun `tests/verify/room-world.ts`) ; reste : l'amarrage de deux vaisseaux en salon, deux parties complètes du jeu (le contrôleur n'existe qu'une fois par processus : `fleet` est un module partagé) |
 | V9 | Réglages et actions : graphes extraits des registres (`src/settings.ts`, keymap, `UiActionRegistry`, outils TARS) ; parité UI/`__bh`/TARS vérifiée par appel réel | **en grande partie** (8 déc., §5 duodecies) : les 405 réglages à leurs bornes par le vrai vérificateur de TARS contre le schéma de l'UI (PAR-1..4) — **TARS bornait mal les 15 réglages des panneaux dédiés (un voyage à 5 c accepté) : corrigé**, bornes en un seul module ; les 40 surfaces mesurées contre les voies de TARS (SURF-1..3) ; les touches égales par construction ; reste l'appel réel en page (e2e) |
 | V10 | Retrait des modèles écrits à la main remplacés (sim/war/systems BFS, drapeaux de `current.ts`) ; les gardes textuelles restantes listées comme telles | **lots 1–3 faits 8 déc.** (§5 terdecies ; lot 3 : BFS de la guerre et des manœuvres retirés, renvois aux explorateurs) : les drapeaux du graphe de simulation remplacés par des renvois vérifiés aux explorateurs, 5 obligations non prouvées au cliquet (les gardes spatiaux prouvés par FLT-7, une commande unique `pilotcmd.ts`), S-P1/S-P2/S-P4/S-P6 retirés, les 16 suites étiquetées par nature ; un défaut corrigé (le FMGC de l'A320 gardé à travers un changement d'appareil) ; suite : BFS guerre/activités/piliers, transitions UI |
-| V11 | Couverture des parcours : arêtes du graphe produit parcourues, trous listés | à faire |
+| V11 | Couverture des parcours : arêtes du graphe produit parcourues, trous listés | **lot 1 fait 8–9 déc.** (§5 quindecies) : les arêtes des trois machines déclarées que le vrai code parcourt, comptées par leurs explorateurs (`src/verify/coverage.ts`) — Escape 28/28, modes 32/32 (les pas d'environnement n'étaient jugés par rien : jugés), guidage 518/733 (215 trous listés au cliquet, `tests/verify/coverage-baseline.ts`) ; reste : le guidage par les mondes qui manquent (fins d'automatismes, refus par conditions, autopilote de guerre), les e2e `journey` et les transitions de l'UI (V10) dans le même compte |
 
 ## 5. Mesures V1 (8 déc. 2026, M1 Max, HEAD `3eeda2312` + V1, `bun test tests/verify/`)
 
@@ -1019,6 +1019,58 @@ complète du jeu.
   de la famille « jet », qui passe par le même outil que TARS. L'explorateur l'ajoute à son alphabet (`crew:releaseAll`) et
   le juge comme ⌫ (FLT-2) ; deux tests vérifient qu'il lâche tout, sur le F-35 après un ravitaillement et sur l'A320 après
   son AP.
+
+## 5 quindecies. V11, lot 1 : les arêtes des machines parcourues par le vrai code (8–9 déc. 2026, M1 Max)
+
+**Ce que compte la couverture.** Les explorateurs vérifiaient déjà le **raffinement** : chaque pas du vrai code est une
+arête de la machine déclarée (code ⊆ machine). Ce lot mesure l'autre sens : quelles arêtes de la machine le vrai code a
+été **vu** parcourir. Une arête jamais parcourue est un **trou**. Soit le comportement n'est jamais exploré, soit la machine
+promet plus que le code ne fait.
+
+- `src/verify/coverage.ts` : `edgeKey`, `explaining` (l'événement qui explique un pas réel) et `coverageOf` (couvertes,
+  trous, pas égarés).
+- Les explorateurs notent chaque arête qu'ils parcourent :
+  - `ui-escape` et `modes-explore`, un événement par action ;
+  - `flight-explore`, le premier événement de l'action qui explique le pas, puis la « fin » pendant le moment volé.
+
+  Seule l'exploration principale compte, jamais un témoin.
+
+| Machine | Arêtes | Parcourues | Trous | Règle |
+|---|---|---|---|---|
+| Escape (`ui-escape`, profondeur 4) | 28 | 28 | 0 | toute arête perdue échoue |
+| Modes (`modes-explore`, profondeur 5) | 32 | 32 | 0 | toute arête perdue échoue |
+| Guidage (`flight-explore`, profondeur 2, tous les mondes) | 733 | 518 | 215 | cliquet daté (`coverage-baseline.ts`) |
+
+**Un trou trouvé, comblé : les modes.** Les pas d'environnement de l'explorateur des modes (un rendu, un sol sous la
+caméra, l'appareil au repos…) étaient dans l'alphabet, mais rien ne les jugeait contre la machine : l'événement « env » de
+la machine, qui garde le mode, n'était jamais vérifié. Ils le sont désormais (`MCH:modes`), sans défaut. Les 4 trous
+« env » sont parcourus.
+
+**Les 215 trous du guidage, par famille.** Le détail est dans `coverage-baseline.ts`.
+
+- **`take:warAuto` (49)** : l'autopilote de guerre engagé depuis chaque autre automatisme. Seul le monde `war-B` a l'action
+  `war` ; depuis un ILS, un ravitaillement… il n'est pas exploré.
+- **`take:X → =` depuis un automatisme en cours (≈ 130)** : l'ordre X refusé pour ses propres conditions (pas de piste,
+  pas en l'air, pas de porte-avions…) pendant qu'un autre vole. La machine l'autorise ; les mondes explorés ne réunissent
+  pas ces conditions.
+- **`end` (16)** : un automatisme qui finit de lui-même (un ILS posé, un ravitaillement plein, une voltige achevée).
+  1/3 s de vol par pas ne suffit pas.
+- **`other` (13)** : l'AP, le STOVL ou le suivi de terrain qui lâchent un automatisme.
+- **`ejected --switch:a320--> a320:idle` (1)** : prendre l'A320 après l'éjection.
+
+**Le cliquet.** Une arête parcourue avant et perdue échoue : le comportement n'est plus exploré. Un trou parcouru
+maintenant doit quitter la liste. Le cliquet ne s'applique qu'à la profondeur par défaut et sur tous les mondes, pas sur
+l'arrêt anticipé du banc.
+
+**Témoin positif** : l'ordre « photo » retiré de l'alphabet des modes laisse ses 14 arêtes comme trous.
+
+**Reste** :
+
+- combler les familles du guidage avec des mondes : l'autopilote de guerre depuis les autres, les fins, les refus par
+  conditions ;
+- compter les e2e `journey` et les transitions de l'UI (V10) dans la même mesure ;
+- produire un fichier de couverture que le tableau de bord lise. Aujourd'hui, la couverture n'est lue que dans les sorties
+  des tests.
 
 ## 6. Décisions de Sam
 

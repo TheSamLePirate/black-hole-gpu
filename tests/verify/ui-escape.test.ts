@@ -2,7 +2,12 @@ import { describe, expect, test } from "bun:test";
 import { escapeKey, escapeStack, onEscape, onEscapePriority, type EscapeOutcome } from "../../src/ui/keys";
 import { wm } from "../../src/ui/wm/window-manager";
 import { ESCAPE_MACHINE, type EscapeEvent, type EscapeState } from "../../src/verify/machines/escape";
+import { coverageOf, edgeKey } from "../../src/verify/coverage";
 import { type ExploreAction, explore } from "./explorer";
+
+/** (V11) the Escape machine's edges the real keys.ts and WindowManager walked — the main exploration's, not a witness's */
+const escapeEdges = new Set<string>();
+let recording = false;
 
 // The Escape key over the REAL ui/keys.ts and the REAL WindowManager (docs/PLAN-VERIFICATION-REELLE.md, V5). The surfaces are
 // registered exactly as the game's are — a window as camerapanel.ts/skypanel.ts (wm.attach, then onEscape(close, its element) when
@@ -228,6 +233,8 @@ function check(w: World, action: string, b?: unknown): { id: string; why: string
     const ev = eventOf(action);
     if (!ESCAPE_MACHINE.allows(bf.state, ev, stateOf(w)))
       v.push({ id: `MCH:escape ${action}`, why: `${bf.state} --${ev}--> ${stateOf(w)} not an edge` });
+    // (V11: the edge walked)
+    else if (recording) escapeEdges.add(edgeKey(bf.state, ev, stateOf(w)));
   }
   return v;
 }
@@ -246,12 +253,21 @@ const spec = (depth: number, bare = false) => ({
 describe("the Escape key, explored on the real keys.ts and WindowManager", () => {
   test("Escape closes the surface in front, one at a time; the stack is the open surfaces; the machine holds", () => {
     const depth = Number(process.env.EXPLORE_DEPTH ?? 4);
+    recording = true;
     const r = explore(spec(depth));
+    recording = false;
     console.log(`  depth ${depth}: ${r.states} states, ${r.transitions} transitions, ${Math.round(r.ms)} ms`);
     for (const c of r.counterexamples) console.log(`  ✗ ${c.invariant}: ${c.why} — ${c.path.join(" → ")}`);
     expect(r.thrown).toEqual([]);
     expect(r.counterexamples.map((c) => `${c.invariant} — ${c.path.join(" → ")}`)).toEqual([]);
     expect(ESCAPE_MACHINE.problems()).toEqual([]);
+    // (V11: the machine's edges walked by the real keys.ts and WindowManager, the holes listed)
+    const cov = coverageOf(ESCAPE_MACHINE, escapeEdges);
+    console.log(`  coverage: ${cov.covered.length}/${cov.total} edges of ${cov.machine} walked; ${cov.holes.length} holes`);
+    for (const h of cov.holes) console.log(`    hole ${h}`);
+    expect(cov.strays).toEqual([]);
+    // (every edge walked at the default depth: one lost fails)
+    if (depth >= 4) expect(cov.holes).toEqual([]);
   });
 
   test("positive witness: windows registered without their element (as before V5) are caught — the window behind closed", () => {
