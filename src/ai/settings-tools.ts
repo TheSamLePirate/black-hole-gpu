@@ -5,6 +5,7 @@
 
 import { FRENCH } from "../i18n";
 import type { Settings } from "../settings";
+import { OWN_SURFACE, VOYAGE_NUM, VOYAGE_WALLS } from "../settings/bounds";
 import { SCHEMA, SCHEMA_BY_KEY, type ControlDef } from "../ui/schema";
 
 const fold = (s: string) => s.toLowerCase().normalize("NFKD").replace(/[̀-ͯ]/g, "");
@@ -58,13 +59,43 @@ export function findSettings(query: string, s: Settings, max = 10) {
   return scored.map((x) => describe(x.d, s));
 }
 
+/** A toggle's value from what the model says (true/false, on/off, yes/no, oui/non), or null. */
+function asToggle(value: unknown): boolean | null {
+  if (typeof value === "boolean") return value;
+  const v = typeof value === "string" ? fold(value) : "";
+  if (["true", "on", "yes", "oui"].includes(v)) return true;
+  if (["false", "off", "no", "non"].includes(v)) return false;
+  return null;
+}
+
 /** A value checked for a setting: the value to set, or what is wrong. */
 export function checkSetting(key: string, value: unknown, s: Settings): { ok: true; value: unknown } | { ok: false; error: string } {
   if (!(key in s)) return { ok: false, error: `no setting "${key}" — find_settings finds them by words` };
   const d = SCHEMA_BY_KEY.get(key as keyof Settings);
   if (!d) {
+    // (outside the schema: bounded as their own surface bounds them — settings/bounds.ts, one authority —, or sent there; a
+    // group's switch is a plain toggle. Before V9 any value of the right type went: a voyage at 5 c, a weather « banana »)
+    const own = OWN_SURFACE[key];
+    if (own) return { ok: false, error: `${key} is set by ${own}, not by set_settings` };
+    const n = VOYAGE_NUM[key as keyof typeof VOYAGE_NUM];
+    if (n) {
+      const v = typeof value === "string" ? Number(value) : value;
+      if (typeof v !== "number" || !Number.isFinite(v) || v < n.min || v > n.max)
+        return { ok: false, error: `${key} must be within ${n.min} … ${n.max} (got ${String(value)})` };
+      return { ok: true, value: v };
+    }
+    if (key === "voyageWall") {
+      const v = typeof value === "string" ? Number(value) : value;
+      return VOYAGE_WALLS.includes(v as (typeof VOYAGE_WALLS)[number])
+        ? { ok: true, value: v }
+        : { ok: false, error: `voyageWall is one of ${VOYAGE_WALLS.join(", ")} s` };
+    }
     const cur = s[key as keyof Settings];
-    return typeof value === typeof cur ? { ok: true, value } : { ok: false, error: `${key} is a ${typeof cur}` };
+    if (typeof cur === "boolean") {
+      const b = asToggle(value);
+      return b === null ? { ok: false, error: `${key} is true or false` } : { ok: true, value: b };
+    }
+    return { ok: false, error: `${key} is not a setting set_settings sets` };
   }
   switch (d.type) {
     case "number": {
@@ -75,11 +106,8 @@ export function checkSetting(key: string, value: unknown, s: Settings): { ok: tr
       return { ok: true, value: v };
     }
     case "toggle": {
-      if (typeof value === "boolean") return { ok: true, value };
-      const v = typeof value === "string" ? fold(value) : "";
-      if (["true", "on", "yes", "oui"].includes(v)) return { ok: true, value: true };
-      if (["false", "off", "no", "non"].includes(v)) return { ok: true, value: false };
-      return { ok: false, error: `${key} is true or false` };
+      const b = asToggle(value);
+      return b === null ? { ok: false, error: `${key} is true or false` } : { ok: true, value: b };
     }
     case "choice": {
       const o =

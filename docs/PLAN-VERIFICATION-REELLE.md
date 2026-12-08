@@ -88,7 +88,7 @@ mesure (chaque arête extraite parcourue par l'explorateur ou un e2e `journey`),
 | V6 | Modes de jeu et montures de caméra (déclarées, explorées) ; A320 et vaisseaux dans l'explorateur (mondes A320 au sol/en vol, Ranger/Lander/Endurance) | **en cours** : monde `air-A320` (8 déc. : ⌫ désarme NAV/LOC/APPR, « voler vers » arme vraiment la NAV) ; **les vaisseaux** (8 déc., §5 decies : ⌫ en `releaseFlight` dans le contrôleur, le changement de vaisseau ne garde plus l'autopilote) ; restent l'A320 au sol (roulage), les montures de caméra |
 | V7 | Activités, missions, guerre/formation/AAR à plusieurs appareils (mondes avec scénario) | **en cours** (8 déc., §5 undecies) : le moteur des missions (`missionStep`, MSN-1..7) et le tuyau du ravitaillement (`aarStep`, AAR-1..8) explorés, domaine de mutation `missions` **99,4 %** avec tous les genres d'objectifs ; l'atterrissage de l'autopilote de guerre (monde `war-land-B`, guidage 94,6 %) ; **la flotte** (`fleet-explore`, banc `fleet` **90,7 %** ; la prise d'un ailier du même type n'emporte plus les automatismes — corrigé) ; **la loi de formation** (2 418 vols, banc `formation` **90,9 %** ; la place 4 du V et du losange coupe le leader en ralliant — consigné, ligne de base) ; restent la guerre (combat), le pilotage du ravitaillement |
 | V8 | Session, salon, Crew (deux contrôleurs dans un même monde) | à faire |
-| V9 | Réglages et actions : graphes extraits des registres (`src/settings.ts`, keymap, `UiActionRegistry`, outils TARS) ; parité UI/`__bh`/TARS vérifiée par appel réel | à faire |
+| V9 | Réglages et actions : graphes extraits des registres (`src/settings.ts`, keymap, `UiActionRegistry`, outils TARS) ; parité UI/`__bh`/TARS vérifiée par appel réel | **en grande partie** (8 déc., §5 duodecies) : les 405 réglages à leurs bornes par le vrai vérificateur de TARS contre le schéma de l'UI (PAR-1..4) — **TARS bornait mal les 15 réglages des panneaux dédiés (un voyage à 5 c accepté) : corrigé**, bornes en un seul module ; les 40 surfaces mesurées contre les voies de TARS (SURF-1..3) ; les touches égales par construction ; reste l'appel réel en page (e2e) |
 | V10 | Retrait des modèles écrits à la main remplacés (sim/war/systems BFS, drapeaux de `current.ts`) ; les gardes textuelles restantes listées comme telles | au fil des lots |
 | V11 | Couverture des parcours : arêtes du graphe produit parcourues, trous listés | à faire |
 
@@ -600,6 +600,49 @@ Survivants :
 - la guerre (cibles, combat) ;
 - le ravitaillement vu depuis le contrôleur (les modes automatique, assisté et manuel de `controller/aar.ts`) ;
 - les ordres longs (atterrissage complet, interception) au-delà de deux pas.
+
+## 5 duodecies. V9 : la parité des réglages et des actions (8 déc. 2026, M1 Max)
+
+**Les réglages** (`tests/verify/settings-parity.test.ts`). L'UI règle par les contrôles du schéma (`ui/schema.ts`), TARS par
+`set_settings`, c'est-à-dire `ai/settings-tools.ts checkSetting` puis le `setSettings` du Labo. Le test juge les 405 réglages
+par le vrai vérificateur, à leurs bornes :
+
+- PAR-1 : ce que l'UI peut régler, TARS le peut (min, max, milieu ; chaque option, par valeur et par libellé ; les deux
+  bascules ; une couleur ; la valeur par défaut) ;
+- PAR-2 : ce que l'UI ne peut pas, TARS non plus (juste hors bornes, option absente, non-couleur, non-bascule) ;
+- PAR-3 : un réglage hors du schéma est borné comme son panneau le borne, ou refusé et renvoyé à son panneau ;
+- PAR-4 : TARS trouve chaque réglage du schéma par sa clé.
+
+**Ce qu'il a fait corriger.** Les 15 réglages hors du schéma, ceux d'un panneau dédié, étaient acceptés par TARS pour toute
+valeur du bon type : un voyage à 5 fois la vitesse de la lumière (`voyageBeta = 5`), une météo « banana ». Les bornes du voyage
+sont désormais dans un seul module, `src/settings/bounds.ts`, que lisent le panneau caméra et TARS. Les autres réglages sont
+refusés et renvoyés à leur panneau (`OWN_SURFACE`). Les interrupteurs de groupe (`disk`, `jet`, `hotFlow`) restent de simples
+booléens. Témoin positif : le vérificateur d'avant est pris par PAR-3, et un vérificateur qui laisse passer un nombre hors bornes
+est pris par PAR-2. Témoin négatif : un A/A. `__bh.settings` reste l'état brut, la poignée de l'automatisation, que le test ne
+juge pas.
+
+**Les surfaces** (`tests/verify/surfaces-parity.test.ts`). Les 40 surfaces mesurées dans la vraie page
+(`ui-explore.json`) sont confrontées aux voies de TARS, lues dans ses outils :
+
+- SURF-1 : chaque surface a sa voie (un panneau d'`interface.open`, `telescope` ou `replay` de l'outil caméra, ou le réglage
+  qui la montre, comme `visualAssist`), ou elle est déclarée hors de portée avec sa raison. Seul le Labo l'est : TARS en règle
+  chaque clé sans l'ouvrir ;
+- SURF-2 : chaque voie existe dans les outils ;
+- SURF-3 : chaque panneau que TARS ouvre est une surface mesurée, ou déclaré pour ce qu'il est (`planner`, `title`).
+
+Témoins : une surface sans voie, et une voie vers un panneau absent, sont vues.
+
+**Les touches : égales par construction.** Le catalogue `press_key` de TARS et les liaisons du clavier sont tous deux `KEYMAP`.
+Le clavier, les manettes et le `key` de TARS exécutent une même table, `main.ts keyActions: Record<KeyAction, …>`, dont le
+vérificateur de types garantit qu'elle couvre toutes les actions. Un test n'y apprendrait rien. Les gardes ACT-3/ACT-4 de
+`check:proofs` restent ce qu'elles sont : des gardes textuelles (V10 les listera).
+
+**Pas ici** :
+
+- la parité par appel réel dans la page (`__bh` contre l'UI contre TARS sur un même réglage, observée) : c'est l'e2e
+  `ui-explore` à étendre ;
+- les actions métier hors réglages (vol, missions) : leur cohérence est celle des explorateurs V1–V7 ;
+- les outils TARS qui ne règlent ni n'ouvrent rien (lecture, attente).
 
 ## 6. Décisions de Sam
 

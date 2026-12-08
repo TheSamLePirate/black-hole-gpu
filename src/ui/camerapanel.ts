@@ -25,6 +25,7 @@ import { issCameraList } from "../camera/iss-view";
 import type { IssCameraId } from "../system/iss-cameras";
 import { fleet } from "../fleet";
 import { VESSEL_IDS, VESSELS } from "../vessels";
+import { VOYAGE_NUM, VOYAGE_WALLS } from "../settings/bounds";
 import { AIRPORT_MODES, type AirportMode } from "../cine/airport";
 import { airportByCode, airportMode, airportNext, airportLaunch, airportState, airportStop } from "../controller/airportview";
 
@@ -1066,20 +1067,25 @@ export class CameraPanel {
       row.append(h("span", "cp-sub", label), i);
       sec.append(row);
     };
-    if (s.voyageBy === "beta") num("voyageBeta", t("Peak speed [c]"), 0.001, 0.9999, 0.01);
-    if (s.voyageBy === "tau" || s.voyageBy === "t") num("voyageSeconds", t("Duration [s]"), 1, 1e9, 60);
-    if (s.voyageBy === "accel") num("voyageG", t("Acceleration [g]"), 0.01, 1e9, 1000);
+    // (the bounds: settings/bounds.ts — TARS's set_settings reads the same)
+    const B = VOYAGE_NUM;
+    if (s.voyageBy === "beta") num("voyageBeta", t("Peak speed [c]"), B.voyageBeta.min, B.voyageBeta.max, B.voyageBeta.step);
+    if (s.voyageBy === "tau" || s.voyageBy === "t")
+      num("voyageSeconds", t("Duration [s]"), B.voyageSeconds.min, B.voyageSeconds.max, B.voyageSeconds.step);
+    if (s.voyageBy === "accel") num("voyageG", t("Acceleration [g]"), B.voyageG.min, B.voyageG.max, B.voyageG.step);
     // played back in…
     const wall = h("select", "cp-select") as HTMLSelectElement;
     wall.dataset.testid = "cp-voyage-wall";
-    for (const [v, label] of [
-      [10, t("Played in 10 s")],
-      [20, t("Played in 20 s")],
-      [40, t("Played in 40 s")],
-      [60, t("Played in 1 min")],
-      [120, t("Played in 2 min")],
-      [0, t("Played in real time")],
-    ] as const) {
+    const wallLabel: Record<(typeof VOYAGE_WALLS)[number], string> = {
+      10: t("Played in 10 s"),
+      20: t("Played in 20 s"),
+      40: t("Played in 40 s"),
+      60: t("Played in 1 min"),
+      120: t("Played in 2 min"),
+      0: t("Played in real time"),
+    };
+    for (const v of VOYAGE_WALLS) {
+      const label = wallLabel[v];
       const o = h("option", "", label) as HTMLOptionElement;
       o.value = String(v);
       o.selected = s.voyageWall === v;
