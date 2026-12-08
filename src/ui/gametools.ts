@@ -141,7 +141,7 @@ export class GameToolsWindow {
     this.open = on;
     this.root.hidden = !on;
     this.unEscape?.();
-    this.unEscape = on ? onEscape(() => this.toggle(false)) : undefined;
+    this.unEscape = on ? onEscape(() => this.toggle(false), this.root) : undefined;
     if (on) this.show(this.tab);
   }
 

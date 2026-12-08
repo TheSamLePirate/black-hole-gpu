@@ -27,7 +27,7 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 
 ## État courant (tenu à jour à chaque lot — dernière mise à jour : 7 déc. 17:15 UTC)
 
-**Vérification réelle (8 déc.)** : l'audit du 8 déc. montre que les 16 piliers de `check:proofs` sont un inventaire AST, des gardes textuelles et des modèles écrits à la main ; deux mutations réelles du vrai code passaient. Lot **V1** livré : explorateur sur le vrai contrôleur (`bun run check:explore`, 3/3, ~11 s), invariants FLT-1..6, **51 défauts réels du guidage avion trouvés** et tenus dans une ligne de base datée ; Backspace, garde A320 et changement d'appareil tiennent. **V2 livré** (D1–D3 acceptées) : un arbitre unique (`controller/guidance.ts`) dans 18 fonctions de départ, le dernier ordre gagne, refus après éjection, **les 51 défauts corrigés** (0 cause aux profondeurs 2 et 3). **V2b** : `defineMachine` (D2) et machine du guidage, raffinement vérifié sur le vrai code (202 pas réels). **V3** : `__bh.verify` surveille les invariants à chaque image (Labo › Vérification, témoin), `verifyClean` dans les 12 e2e de parcours ; e2e `verify-monitor` 3/3 sur kerr-mini. **V4** : banc de mutation `scripts/mutate.ts` (90 %, la nuit en CI) — **guidage avion prouvé à 92,5 %** (86/93, 33 % au premier passage) ; il a fait corriger la catapulte (A320, avion abandonné), les brins au B, la manette gardée au changement d'appareil, l'AP/NAV/suivi de terrain après l'éjection. Suite : V5 (UI en machines). [Plan](docs/PLAN-VERIFICATION-REELLE.md).
+**Vérification réelle (8 déc.)** : l'audit du 8 déc. montre que les 16 piliers de `check:proofs` sont un inventaire AST, des gardes textuelles et des modèles écrits à la main ; deux mutations réelles du vrai code passaient. Lot **V1** livré : explorateur sur le vrai contrôleur (`bun run check:explore`, 3/3, ~11 s), invariants FLT-1..6, **51 défauts réels du guidage avion trouvés** et tenus dans une ligne de base datée ; Backspace, garde A320 et changement d'appareil tiennent. **V2 livré** (D1–D3 acceptées) : un arbitre unique (`controller/guidance.ts`) dans 18 fonctions de départ, le dernier ordre gagne, refus après éjection, **les 51 défauts corrigés** (0 cause aux profondeurs 2 et 3). **V2b** : `defineMachine` (D2) et machine du guidage, raffinement vérifié sur le vrai code (202 pas réels). **V3** : `__bh.verify` surveille les invariants à chaque image (Labo › Vérification, témoin), `verifyClean` dans les 12 e2e de parcours ; e2e `verify-monitor` 3/3 sur kerr-mini. **V4** : banc de mutation `scripts/mutate.ts` (90 %, la nuit en CI) — **guidage avion prouvé à 92,5 %** (86/93, 33 % au premier passage) ; il a fait corriger la catapulte (A320, avion abandonné), les brins au B, la manette gardée au changement d'appareil, l'AP/NAV/suivi de terrain après l'éjection. **V5a** : la touche Escape prouvée sur le vrai `keys.ts` et le vrai WindowManager (246 états, 0 contre-exemple) ; elle ferme maintenant la surface au premier plan (avant : l'ordre d'ouverture, une fenêtre derrière celle cliquée, une fenêtre sous la pause). Suite : V5b (modes), V5c (`__bh.ui` dans Chrome). [Plan](docs/PLAN-VERIFICATION-REELLE.md).
 
 Un écran pour savoir où on en est (décision de Sam, 13 novembre 2026). Chaque session met à jour **ses lignes** à chaque lot ; le détail et
 les preuves restent dans les entrées datées du journal, dessous. Ce qui est fermé quitte le tableau « En cours » pour la ligne « Fermé récemment ».
@@ -105,6 +105,26 @@ l'état d'une mission ou d'un combat **non sauvé, dit** ; le réseau **« entre
 **Parcours joueur (5 déc.)** — [Contre-analyse et inventaire](docs/analyse-parcours-joueur/CONTRE-ANALYSE.md). Priorité proposée au secours Ranger–Endurance, à la visibilité des aurores et au retour au poste en A320. Lecture statique.
 
 ## Journal
+
+### 2026-12-08 18:00 UTC — Vérification réelle V5a : la touche Escape prouvée sur le vrai code, elle ferme ce qui est devant
+
+- **Contribution** : premier lot UI de [PLAN-VERIFICATION-REELLE](docs/PLAN-VERIFICATION-REELLE.md) §5 septies (fenêtrage
+  unifié, pile Escape 2 niveaux, CLAUDE.md décision du 6 déc.). La décision d'Escape est une table que la touche exécute
+  (`ui/keys.ts` `ESCAPE_RULES`) ; la machine déclarée en est construite (`src/verify/machines/escape.ts`) ; l'explorateur
+  pilote le vrai `keys.ts` et le vrai `WindowManager` (`tests/verify/ui-escape.test.ts`, UI-ESC-1..5 + raffinement).
+- **Ce que l'explorateur a fait corriger dans le jeu** : Escape fermait dans l'ordre d'ouverture — une fenêtre derrière celle
+  qu'on venait de cliquer ; une fenêtre rouverte par son bouton restait derrière et partait la première ; une fenêtre ouverte
+  pendant la pause ou sous une modale partait avant elles, invisible. Il ferme maintenant la surface au premier plan (la
+  couche la plus haute, la plus récente à égalité : z du WM pour les fenêtres, 50 pour la pause, les écrans et les modales, 40
+  pour la roue) ; une fenêtre qui s'ouvre passe devant. Les 7 fenêtres (caméra, ciel, rendu, outils, musique, TARS, SIG)
+  s'inscrivent avec leur élément ; META-8 le garde.
+- **Preuves** : vérifié — explorateur profondeur 6 : 246 états, 2 886 transitions, 0 contre-exemple ; témoin positif (fenêtres
+  sans élément, comme avant : les trois défauts retrouvés), négatif (A/A) ; témoin de la garde META-8 (fenêtre du ciel sans
+  élément signalée) ; 88 tests UI et de vérification (20 fichiers) ; `check:proofs` 0 violation ; `tsc`, Biome.
+- **Limites, non vérifié** : aucun e2e lancé pour ce lot (l'e2e `ui-graph-census` reste à passer, V5c) ; les champs de texte, le
+  câblage de chaque vraie surface et le z réel des surfaces sans élément (Labo, surcouches du HUD) ne se voient que dans une
+  page réelle — la règle « couche 50 par défaut » y est à confirmer.
+- **Suite** : V5b (modes et barre haute depuis `planMode`), V5c (explorateur `__bh.ui` dans Chrome), V5d (retrait de `current.ts`).
 
 ### 2026-12-08 17:00 UTC — Vérification réelle V4 : le banc de mutation prouve les preuves, guidage avion prouvé à 92,5 %
 

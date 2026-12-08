@@ -1,7 +1,7 @@
 # Plan — Vérification réelle : les graphes sont le code, les preuves explorent le vrai jeu
 
 **État (8 décembre 2026)** : ouvert à la demande de Sam (« tout doit être vérifiable et dans de vrais graphes, 100 % AST ;
-si c'est possible, il faut le faire »). **V0, V1, V2, V2b, V3 et V4 faits le 8 déc.** (D1–D3 acceptées par Sam, §6) ; suite : V5… Mode normal.
+si c'est possible, il faut le faire »). **V0, V1, V2, V2b, V3, V4 et V5a faits le 8 déc.** (D1–D3 acceptées par Sam, §6) ; suite : V5… Mode normal.
 Le code fait foi ; ce plan dit où il va.
 
 Références : [VERIFICATION-FORMELLE.md](VERIFICATION-FORMELLE.md) (le processus permanent, requalifié au §0 de ce plan),
@@ -81,7 +81,10 @@ mesure (chaque arête extraite parcourue par l'explorateur ou un e2e `journey`),
 | **V2b** | `defineMachine` locale typée (D2, `src/verify/machine.ts` : états, événements, transitions en données ; `problems()`, `edges()`, `mermaid()`) ; la machine du guidage (`src/verify/machines/guidance.ts`, 21 états) **construite depuis la table de l'arbitre** ; l'explorateur vérifie que chaque pas réel est une arête de la machine (**raffinement**) ; témoins positif (ordre refusé qui lâche les autres : vu par la machine seule) et négatif (machine mal formée signalée). L'union à un seul champ est écartée (§5 ter) | **fait 8 déc.** |
 | **V3** | `__bh.verify` (`src/verify/runtime.ts`), le moniteur lu à chaque image (boucle de `main.ts`) et à chaque `__bh.step` : invariants d'état FLT-1/3/5/6 et machine du guidage ; le réglage `verifyWatch` (Labo › Jeu › Vérification), sa ligne en direct et son bouton *Témoin* ; `verifyClean` (`tests/e2e/lib/verify.ts`) dans les 12 e2e `journey` ; e2e `verify-monitor` | **fait 8 déc.** (§5 quater) |
 | **V4** | Banc de mutation `scripts/mutate.ts` (D3 : 90 %, la nuit en CI — `.github/workflows/mutation.yml` —, jamais en pre-push ; `--jobs` ; mutants équivalents écartés avec leur raison) — **guidage prouvé à 92,5 %** ; score par domaine dans `check:proofs` et l'onglet Preuves ; **ce qu'il a fait corriger** : une seule autorité « qui peut lancer » (`guidanceRefusal` : éjection, appareil, version B/C, demandée avant tout placement) et « que lâche ⌫ » (`releaseGuidance`), la catapulte qui plaçait un A320 ou un avion abandonné, le changement d'appareil qui gardait la manette ; l'explorateur sur six mondes, leurs ordres qui doivent s'engager | **fait 8 déc.** (§5 sexies) |
-| V5 | UI : pile Escape/Pause, `WindowManager`, barre haute en machines déclarées ; explorateur sur `__bh.ui` dans Chrome ; retrait de `src/ui/graph/current.ts` écrit à la main (2 775 lignes) au profit du graphe extrait | à faire |
+| **V5a** | La touche Escape : sa décision en table exécutée (`ui/keys.ts` `ESCAPE_RULES`), la machine déclarée construite depuis elle (`src/verify/machines/escape.ts`), l'explorateur sur le vrai `keys.ts` et le vrai `WindowManager` (`tests/verify/ui-escape.test.ts`, UI-ESC-1..5) ; **ce qu'il a fait corriger** : Escape fermait dans l'ordre d'ouverture — une fenêtre derrière celle cliquée, une fenêtre rouverte restée derrière, une fenêtre ouverte sous la pause ou une modale avant elles — ; il ferme maintenant la surface au premier plan (couche, puis la plus récente) ; garde META-8 : une fenêtre s'inscrit avec son élément | **fait 8 déc.** (§5 septies) |
+| V5b | Modes de jeu et barre haute : la machine construite depuis `game/modes.ts` `planMode` (table déjà exécutée par `setGameMode`), explorée | à faire |
+| V5c | Explorateur sur `__bh.ui` dans Chrome (le registre `UiActionRegistry` : chaque surface ouverte, mise devant, fermée par Escape ; les champs de texte ; le z réel de chaque surface) | à faire |
+| V5d | Retrait de `src/ui/graph/current.ts` écrit à la main (2 775 lignes) au profit du graphe extrait (registre, `planMode`, AST de `regDomSurface`/`onEscape`) | à faire |
 | V6 | Modes de jeu et montures de caméra (déclarées, explorées) ; A320 et vaisseaux dans l'explorateur (mondes A320 au sol/en vol, Ranger/Lander/Endurance) | à faire |
 | V7 | Activités, missions, guerre/formation/AAR à plusieurs appareils (mondes avec scénario) | à faire |
 | V8 | Session, salon, Crew (deux contrôleurs dans un même monde) | à faire |
@@ -249,6 +252,46 @@ et la garde META-13 les couvre.
 - le roulage de l'A320 (`a320Taxi`, ×2) demande le réseau de roulage d'un aéroport, et le ravitaillement de l'A320 (`tank320`)
   un ravitailleur pour lui : un monde « aéroport » à V6 ;
 - `F.hdgPull` après ⌫ sur l'A320 : le cap tiré n'est pas encore lu par `holdsOn` (V6, avec les modes de l'A320).
+
+## 5 septies. V5a : la touche Escape (8 déc. 2026)
+
+**La table.** `ESCAPE_RULES` (`ui/keys.ts`) : la première règle vraie décide — outil intérieur annulé, rien d'ouvert (la touche
+passe au clavier, qui ouvre la pause), champ qui garde sa touche (console OBC, écran capturé du cockpit, autre champ), champ
+de recherche plein vidé, champ vide quitté et sa surface fermée, sinon la surface au premier plan fermée. Le listener l'exécute
+(`escapeKey`) ; la machine `ESCAPE_MACHINE` (4 états : jeu, pause, surfaces, outil ; 5 événements) en est construite.
+
+**L'explorateur** pilote le vrai `keys.ts` et le vrai `WindowManager` (le singleton `wm`) dans `bun test`. Les surfaces y
+sont inscrites exactement comme celles du jeu : une fenêtre comme `camerapanel.ts`, une modale comme `kit/index.ts`, la pause
+comme le routeur de son menu, un outil intérieur comme `missioneditor.ts`. Elles tournent sur un faux élément qui ne porte que
+les membres touchés. Trois fenêtres, une modale, la pause, l'outil ; 10 actions (ouvrir, mettre devant, fermer, outil, Escape).
+Invariants :
+
+- UI-ESC-1 : Escape ferme la surface au premier plan (z du WM pour les fenêtres, couche des modales au-dessus) ;
+- UI-ESC-2 : une à la fois ; rien d'ouvert → la pause et elle seule ;
+- UI-ESC-3 : la pile est exactement les surfaces ouvertes ;
+- UI-ESC-4 : dans chaque état, ce qu'Escape fermerait est ce qui est devant ;
+- UI-ESC-5 : un outil actif est annulé d'abord, rien ne se ferme.
+
+Plus le raffinement sur la machine. **Profondeur 6 : 246 états, 2 886 transitions, 46 ms, 0 contre-exemple.**
+
+**Ce qu'il a trouvé** sur le code d'avant (pile dans l'ordre d'ouverture, `stack.pop()`) :
+
+- une fenêtre cliquée pour la mettre devant : Escape fermait l'autre, derrière ;
+- une fenêtre rouverte par son bouton restait derrière la dernière cliquée (seul le panneau SIG se mettait devant) et Escape la
+  fermait d'abord ;
+- une fenêtre ouverte pendant la pause ou sous une modale (bande 40–49, sous la couche 50) : Escape la fermait, invisible,
+  avant la pause ou la modale.
+
+**Correctif** : Escape ferme l'entrée de plus haute couche, la plus récente à égalité ; la couche d'une fenêtre est son z dans
+le WM (`onEscape(close, el)`), celle d'une surface sans élément est celle des modales (50), sauf déclarée (la roue : 40). Une
+fenêtre qui s'inscrit est mise devant (`escapeLink`, module sans import : `keys.ts` atteint le WM par ses imports). Les 7
+fenêtres passent leur élément ; META-8 le garde (témoin : la fenêtre du ciel sans élément est signalée).
+
+**Témoins** : positif (les fenêtres inscrites sans élément, comme avant : UI-ESC-1 et UI-ESC-4 sur les trois chemins) ; négatif
+(A/A : deux explorations identiques, aucun contre-exemple).
+
+**Pas ici** (il faut une page réelle, V5c) : les champs de texte, le câblage de chaque vraie surface, le z réel des surfaces
+sans élément (le panneau du Labo, les surcouches du HUD) — la règle « couche 50 par défaut » y est à confirmer.
 
 ## 6. Décisions de Sam
 

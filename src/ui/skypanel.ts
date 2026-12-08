@@ -68,7 +68,7 @@ export class SkyPanel {
   toggle(open = this.el.hidden) {
     this.el.hidden = !open;
     this.unEscape?.();
-    this.unEscape = open ? onEscape(() => this.toggle(false)) : undefined;
+    this.unEscape = open ? onEscape(() => this.toggle(false), this.el) : undefined;
     this.lastKey = "";
     this.refresh();
   }

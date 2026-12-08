@@ -569,7 +569,7 @@ export class TarsPanel {
     this.setKeyMode("");
     this.el.hidden = false;
     this.unEscape?.();
-    this.unEscape = onEscape(() => this.close());
+    this.unEscape = onEscape(() => this.close(), this.el);
     this.syncPresence();
     this.refresh();
     this.input.focus();

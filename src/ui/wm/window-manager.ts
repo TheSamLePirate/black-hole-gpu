@@ -5,6 +5,7 @@
 //   - Exposed on window.__bh.ui.wm for e2e & TARS layout control
 
 import { store } from "../../util/storage";
+import { escapeLink } from "./escape-link";
 import { applyEdgeResize, clampRect, gridTileRects, snapRect, WM_EDGES, type WmDockZone, type WmRect } from "./geometry";
 
 export interface WmAttachSpec {
@@ -66,6 +67,13 @@ export class WindowManager {
   private wins = new Map<string, ManagedWin>();
   private zCursor = Z_BASE;
   private resizeWired = false;
+
+  constructor() {
+    // (a window that opens — registered on the Escape stack with its element — is brought to the front: ui/keys.ts)
+    escapeLink.windowOpened = (el) => {
+      for (const [id, w] of this.wins) if (w.spec.el === el) return this.focus(id);
+    };
+  }
 
   attach(spec: WmAttachSpec): () => void {
     this.ensureResizeListener();
@@ -217,6 +225,7 @@ export class WindowManager {
     target.z = this.zCursor++;
     if (target.z > Z_MAX) target.z = Z_MAX;
     target.spec.el.style.zIndex = String(target.z);
+
     for (const [k, w] of this.wins) {
       w.spec.el.classList.toggle("wm-focused", k === id);
     }

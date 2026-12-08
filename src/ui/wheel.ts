@@ -6,7 +6,7 @@
 // sub-wheels taken —, read at a glance in flight.
 
 import { tr, type Text } from "../i18n";
-import { onEscape } from "./keys";
+import { onEscape, Z_WINDOW } from "./keys";
 import { el, h } from "./kit";
 
 export interface WheelItem {
@@ -50,7 +50,8 @@ export class RadialWheel {
     this.close();
     this.root = h("div", { class: "rw-root", role: "menu", "aria-label": tr(title), "data-testid": "wheel" });
     document.body.append(this.root);
-    this.unEscape = onEscape(() => this.close());
+    // (the wheel's layer: --z-popover, under the windows the player brought forward — ui/menus.css .rw-root)
+    this.unEscape = onEscape(() => this.close(), undefined, Z_WINDOW);
     addEventListener("pointermove", this.onMove);
     this.root.addEventListener("click", this.onClick);
     this.show(items, title);

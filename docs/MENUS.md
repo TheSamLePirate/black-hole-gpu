@@ -48,6 +48,15 @@ The prompts at the foot of each screen follow the device used last (`ui/menu/gly
 - **The router** (`router.ts`): a stack of screens in a host, each remembering its focused item; Escape and B on the
   game's Escape stack (a screen may keep it: a drawer, a confirmation); screens changed by a View Transition where
   the browser has them (the pause's and the settings' at once: `cut`).
+- **The Escape key** (`ui/keys.ts`, since 8 Dec 2026 — PLAN-VERIFICATION-REELLE V5): its decision is a table the key executes
+  (`ESCAPE_RULES`): an inner tool or a key rebinding cancelled first; nothing open → the keymap's Escape opens the pause; the
+  OBC console and the cockpit screen keep their own Escape; a full search field is cleared first, an empty one left; else
+  **the surface in front closes** — the highest layer, the latest among equals: a window of the WindowManager by its z (the one
+  clicked or just opened on top), the pause, the screens and the kit's modals above every window (`--z-modal`), the wheel at
+  `--z-popover`. A window registers with its element (`onEscape(close, el)`) and is brought to the front when it opens. Before,
+  Escape closed in opening order: a window behind the one clicked, a window opened under the pause before the pause. Proved
+  by the explorer over the real `keys.ts` and WindowManager (`tests/verify/ui-escape.test.ts`, UI-ESC-1..5 and the declared
+  machine `src/verify/machines/escape.ts`).
 - **The focus** (`focus.ts`): the nearest item in the direction pressed, by the items' geometry.
 - **The actions** (`actions.ts`): one meaning per key for the keyboard and the pad.
 - **The pad** (`ui/padnav.ts`): its buttons sent as those keys while a menu is up — in full on the title, the

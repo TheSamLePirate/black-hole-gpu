@@ -173,6 +173,10 @@ Tout comme `bun run dashboard` (`http://localhost:4700`) pilote le labo E2E, les
 # la machine déclarée du guidage (src/verify/machines/guidance.ts — chaque pas réel est une de ses arêtes), les ordres qui doivent
 # s'engager dans chaque monde, ligne de base datée (vide) et témoins positifs par mutation du code — ~1 min 30
 bun run check:explore
+# (dont, depuis V5 : la touche Escape sur le vrai ui/keys.ts et le vrai WindowManager — UI-ESC-1..5 : Escape ferme la surface au
+#  premier plan, une à la fois, la pile est exactement les surfaces ouvertes, l'outil intérieur d'abord ; machine
+#  src/verify/machines/escape.ts construite depuis ESCAPE_RULES — ~0,3 s, 246 états à la profondeur 6)
+EXPLORE_DEPTH=6 bun test tests/verify/ui-escape.test.ts
 EXPLORE_DEPTH=3 bun test tests/verify/flight-explore.test.ts -t baseline   # plus profond, les six mondes
 
 # Le banc de mutation (V4, décision D3) : prouve les preuves. Chaque mutant = le vrai code avec un défaut qu'une régression

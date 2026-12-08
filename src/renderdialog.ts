@@ -1276,7 +1276,7 @@ export function setupRenderDialog(d: DialogDeps) {
     const visible = show ?? panel.hidden;
     panel.hidden = !visible;
     unEscape?.();
-    unEscape = visible ? onEscape(() => toggle(false)) : undefined;
+    unEscape = visible ? onEscape(() => toggle(false), panel) : undefined;
     document.getElementById("btn-render")?.classList.toggle("active", visible || active);
     if (visible) {
       syncSize();

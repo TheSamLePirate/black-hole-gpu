@@ -1,6 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import { GUIDANCE } from "../../src/controller/guidance";
 import { defineMachine } from "../../src/verify/machine";
+import { ESCAPE_RULES, escapeOutcome } from "../../src/ui/keys";
+import { ESCAPE_MACHINE } from "../../src/verify/machines/escape";
 import { GUIDANCE_MACHINE } from "../../src/verify/machines/guidance";
 
 // The declared machines checked for themselves (docs/PLAN-VERIFICATION-REELLE.md, E1/V2b): every state reachable, every event
@@ -18,6 +20,26 @@ describe("declared machines", () => {
     expect(GUIDANCE_MACHINE.next("ejected", "take:ils")).toEqual(["ejected"]);
     expect(GUIDANCE_MACHINE.next("f35:aar", "release")).toEqual(["f35:idle"]);
     expect(GUIDANCE_MACHINE.mermaid()).toContain("f35_idle --> f35_ils");
+  });
+
+  test("the Escape machine is well formed and built from the key's decision table (ui/keys.ts ESCAPE_RULES)", () => {
+    expect(ESCAPE_MACHINE.problems()).toEqual([]);
+    // (the table: the inner tool first, then nothing open → the pause, a field's own Escape, then the front surface)
+    expect(ESCAPE_RULES.map((r) => r.outcome)).toEqual([
+      "intercepted",
+      "pass-to-pause",
+      "pass-to-field",
+      "clear-field",
+      "blur-and-close",
+      "close-front",
+    ]);
+    expect(escapeOutcome({ intercepted: true, depth: 2, typing: "text-full" })).toBe("intercepted");
+    expect(escapeOutcome({ intercepted: false, depth: 0, typing: "text-full" })).toBe("pass-to-pause");
+    expect(escapeOutcome({ intercepted: false, depth: 1, typing: "console" })).toBe("pass-to-field");
+    expect(escapeOutcome({ intercepted: false, depth: 1, typing: "none" })).toBe("close-front");
+    expect(ESCAPE_MACHINE.next("game", "esc")).toEqual(["pause"]);
+    expect(ESCAPE_MACHINE.next("pause", "esc")).toEqual(["game"]);
+    expect(ESCAPE_MACHINE.next("tool", "esc")).toEqual(["surfaces"]);
   });
 
   test("negative witness: a broken machine is reported (unknown target, unreachable state, unused event)", () => {

@@ -400,7 +400,7 @@ export class GisPanel {
     wm.focus("gis-panel");
     this.g.open = true;
     this.unEscape?.();
-    this.unEscape = onEscape(() => this.hide());
+    this.unEscape = onEscape(() => this.hide(), this.root);
     this.setTab(this.geo.tab);
     // (the bar as the project is now: a project read while the panel was closed — its views, the history — told no one)
     this.renderNav();

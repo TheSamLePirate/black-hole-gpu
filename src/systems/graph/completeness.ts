@@ -727,6 +727,25 @@ export function verifyCompletenessGraph(opts: { repoRoot?: string; injectBug?: b
 
   // ---- META-8: AST extraction of EVERY `onEscape(...)` handler & 100% of `src/ui/` subdirs (Code <=> Graph)
   const escapeFiles = new Set<string>();
+  // (V5: a window of the WindowManager registers on the Escape stack WITH its element — its z is its layer, ui/keys.ts —:
+  //  each onEscape(...) of these files has it; a file that attaches a window and registers bare is reported. The behaviour
+  //  itself is the explorer's, tests/verify/ui-escape.test.ts.)
+  const WINDOW_ESCAPE_FILES = [
+    "src/ui/camerapanel.ts",
+    "src/ui/skypanel.ts",
+    "src/renderdialog.ts",
+    "src/ui/gametools.ts",
+    "src/ui/musicpanel.ts",
+    "src/ui/tars-panel.ts",
+    "src/ui/gis-panel.ts",
+  ];
+  // (files that attach a window AND register Escape surfaces that are not that window — each with why)
+  const NOT_WINDOW_ESCAPES: Record<string, string> = {
+    "src/ui/flighthud.ts": "its Escape closes the map view, the report and the big display — overlays, not its window",
+    "src/main.ts": "its Escape leaves the EOTS head display — a full view, not one of the windows it attaches",
+  };
+  const bareEscapes = new Map<string, number>();
+  const attachesWindow = new Set<string>();
   for (const abs of walkTs(srcRoot)) {
     const rel = relative(repoRoot, abs).replace(/\\/g, "/");
     if (rel.includes("/graph/")) continue;
@@ -739,7 +758,16 @@ export function verifyCompletenessGraph(opts: { repoRoot?: string; injectBug?: b
         (ts.isFunctionDeclaration(node) && node.name?.text === "onEscape")
       ) {
         escapeFiles.add(rel);
+        if (ts.isCallExpression(node) && node.arguments.length < 2) bareEscapes.set(rel, (bareEscapes.get(rel) ?? 0) + 1);
       }
+      if (
+        ts.isCallExpression(node) &&
+        ts.isPropertyAccessExpression(node.expression) &&
+        node.expression.name.text === "attach" &&
+        node.expression.expression.getText() === "wm" &&
+        !node.arguments[0]?.getText().includes("manageZ: false")
+      )
+        attachesWindow.add(rel);
       ts.forEachChild(node, visit);
     };
     visit(sf);
@@ -752,6 +780,14 @@ export function verifyCompletenessGraph(opts: { repoRoot?: string; injectBug?: b
         message: `${f} calls onEscape() but is not cataloged in ESCAPE_HANDLER_OWNERS.`,
       });
     }
+  }
+  for (const f of new Set([...WINDOW_ESCAPE_FILES, ...[...attachesWindow].filter((x) => escapeFiles.has(x) && !NOT_WINDOW_ESCAPES[x])])) {
+    if (bareEscapes.get(f))
+      violations.push({
+        id: `meta-8:window-escape-without-element:${f}`,
+        invariant: invs[7],
+        message: `${f} is a window of the WindowManager: its onEscape(close, el) must give its element (its z decides the front — ui/keys.ts).`,
+      });
   }
   for (const f of Object.keys(ESCAPE_HANDLER_OWNERS)) {
     if (!escapeFiles.has(f)) {
