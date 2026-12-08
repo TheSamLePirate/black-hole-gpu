@@ -1,0 +1,91 @@
+// The jet's guidance as a declared machine (docs/PLAN-VERIFICATION-REELLE.md, V2b). Built from the game's own arbiter table
+// (controller/guidance.ts GUIDANCE — the code that executes): its states are the one automation flying the jet, per craft, and the
+// abandoned jet; its events the orders. The real-code explorer (tests/verify/flight-explore.test.ts) checks every step the real
+// controller takes is one of its edges: the code refines the machine.
+//
+// Why a declared machine and not one `guidance` field in place of the 15 (the first idea of V2b): the 15 are read by ~500 lines of
+// the game (HUD, saves, network, cockpit), two of them compose by design (the refuelling's rendezvous, the war autopilot's own
+// landing), and the arbiter already makes "two at once" unreachable from every start — proved by the explorer, FLT-1. The machine
+// adds what the field would have given the reader: one graph of what may follow what, checked against the real code.
+import { GUIDANCE, type GuidanceId, guidanceComposed, guidanceOn } from "../../controller/guidance";
+import type { CameraController } from "../../controls";
+import { fleet } from "../../fleet";
+import { defineMachine, type Transition } from "../machine";
+
+type Craft = "f35" | "a320";
+const IDS = GUIDANCE.map((g) => g.id);
+const ON_A320 = GUIDANCE.filter((g) => !g.f35Only).map((g) => g.id);
+/** The orders that are toggles: given again, they let their automation go (intercept.ts icptStart, jetmodes.ts tankerStart
+ *  without options, warauto.ts warAutoSet without an argument) — found by the explorer at depth 3, 8 Dec 2026. */
+const TOGGLES: readonly GuidanceId[] = ["icpt", "aar", "warAuto"];
+
+export type GuidanceState = `${Craft}:idle` | `${Craft}:${GuidanceId}` | "ejected";
+export type GuidanceEvent = `take:${GuidanceId}` | "end" | "release" | "eject" | "switch:a320" | "switch:f35" | "other";
+
+const states: GuidanceState[] = [
+  "f35:idle",
+  ...IDS.map((id) => `f35:${id}` as const),
+  "a320:idle",
+  ...ON_A320.map((id) => `a320:${id}` as const),
+  "ejected",
+];
+const events: GuidanceEvent[] = [
+  ...IDS.map((id) => `take:${id}` as const),
+  "end",
+  "release",
+  "eject",
+  "switch:a320",
+  "switch:f35",
+  "other",
+];
+
+const T: Transition<GuidanceState, GuidanceEvent>[] = [];
+for (const s of states) {
+  if (s === "ejected") continue;
+  const craft = s.slice(0, s.indexOf(":")) as Craft;
+  const idle = `${craft}:idle` as const;
+  for (const id of IDS) {
+    const may = craft === "f35" || ON_A320.includes(id);
+    if (s === `${craft}:${id}` && TOGGLES.includes(id)) {
+      T.push({ from: s, event: `take:${id}`, to: ["=", idle], note: "a toggle: given again, it lets its automation go" });
+      continue;
+    }
+    T.push({
+      from: s,
+      event: `take:${id}`,
+      to: may ? [`${craft}:${id}` as GuidanceState, "="] : ["="],
+      note: may
+        ? "the last order wins: it alone flies — or it is refused (no runway, no carrier near…) and nothing changes"
+        : "the F-35's: refused on the A320",
+    });
+  }
+  T.push({ from: s, event: "end", to: ["=", idle], note: "a moment of flight: the automation flies on, or ends by itself" });
+  T.push({ from: s, event: "release", to: [idle], note: "Backspace: everything let go" });
+  T.push({ from: s, event: "other", to: ["=", idle], note: "the AP, the STOVL, terrain following: may let the automation go" });
+  T.push({ from: s, event: "eject", to: craft === "f35" ? ["ejected"] : ["="], note: "the A320 has no ejection seat" });
+  T.push({ from: s, event: "switch:a320", to: craft === "a320" ? ["="] : ["a320:idle"], note: "a craft changed carries nothing over" });
+  T.push({ from: s, event: "switch:f35", to: craft === "f35" ? ["="] : ["f35:idle"], note: "a craft changed carries nothing over" });
+}
+for (const id of IDS) T.push({ from: "ejected", event: `take:${id}`, to: ["="], note: "the abandoned jet flies nothing more" });
+T.push({ from: "ejected", event: "end", to: ["="] });
+T.push({ from: "ejected", event: "release", to: ["="] });
+T.push({ from: "ejected", event: "other", to: ["="] });
+T.push({ from: "ejected", event: "eject", to: ["="] });
+T.push({ from: "ejected", event: "switch:a320", to: ["a320:idle", "="], note: "another craft of the fleet taken (or refused)" });
+T.push({ from: "ejected", event: "switch:f35", to: ["="] });
+
+export const GUIDANCE_MACHINE = defineMachine<GuidanceState, GuidanceEvent>({
+  id: "guidance",
+  text: "The one automation flying the jet's path, per craft, and the abandoned jet — implemented by controller/guidance.ts takeGuidance.",
+  initial: "f35:idle",
+  states,
+  events,
+  transitions: T,
+});
+
+/** The real controller's guidance state, as the machine names it ("f35:ils+orbit" — not a state of the machine — when two fly). */
+export function guidanceStateOf(c: CameraController): string {
+  if (c.ejection) return "ejected";
+  const on = guidanceOn(c).filter((id) => !guidanceComposed(c, id));
+  return `${fleet.active}:${on.length ? on.join("+") : "idle"}`;
+}

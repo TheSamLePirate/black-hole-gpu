@@ -3,6 +3,7 @@ import { CameraController } from "../../src/controls";
 import { fleet } from "../../src/fleet";
 import { flightViolations } from "../../src/verify/flight-invariants";
 import { flightKey, guidanceOn } from "../../src/verify/flight-state";
+import { GUIDANCE_MACHINE, type GuidanceEvent, type GuidanceState, guidanceStateOf } from "../../src/verify/machines/guidance";
 import type { Run } from "../helpers/flight";
 import { explore, type ExploreSpec } from "./explorer";
 import { FLIGHT_BASELINE } from "./flight-baseline";
@@ -18,8 +19,45 @@ import { f35World, FLIGHT_ACTIONS, teardownWorld } from "./flight-world";
 
 const DEPTH = Number(process.env.EXPLORE_DEPTH ?? 2);
 
+/** The machine's events each explorer action may be (the formation on an aircraft: its shadowing intercept, or a formation). */
+const EVENTS: Record<string, GuidanceEvent[]> = {
+  tanker: ["take:aar"],
+  ils: ["take:ils"],
+  icpt: ["take:icpt"],
+  aero: ["take:aero"],
+  orbit: ["take:orbit"],
+  hold: ["take:hold"],
+  break: ["take:break"],
+  recover: ["take:recover"],
+  trap: ["take:trap"],
+  deck: ["take:deck"],
+  form: ["take:icpt", "take:form"],
+  tf: ["other"],
+  ap: ["other"],
+  stovl: ["other"],
+  eject: ["eject"],
+  release: ["release"],
+  "switch:a320": ["switch:a320"],
+  "switch:f35": ["switch:f35"],
+};
+
+/** The machine's states the real step may reach from `s` by `act` (then, settled, a moment of flight more). */
+function machineTargets(s: string, act: string, settled: boolean): Set<string> {
+  const M = GUIDANCE_MACHINE;
+  if (!(M.states as readonly string[]).includes(s)) return new Set();
+  const evs = EVENTS[act];
+  if (!evs) throw new Error(`no machine event for the explorer's action ${act}`);
+  const now = new Set(evs.flatMap((e) => M.next(s as GuidanceState, e)));
+  return settled ? new Set([...now].flatMap((m) => M.next(m, "end"))) : now;
+}
+
+/** The machine's edges the exploration took (its coverage). */
+const machineSeen = new Set<string>();
+
 interface Before {
   craft: string;
+  /** the guidance machine's state before the step */
+  gs: string;
   on: string[];
   /** the state invariants (not the post-conditions) already broken before the step */
   broken: string[];
@@ -38,6 +76,7 @@ function spec(causes: Map<string, string[]>, over: Partial<ExploreSpec<Run>> = {
     key: (w) => flightKey(w.c),
     before: (w): Before => ({
       craft: fleet.active,
+      gs: guidanceStateOf(w.c),
       on: guidanceOn(w.c),
       broken: flightViolations(w.c, { action: "-" }).map((x) => x.id),
     }),
@@ -60,6 +99,16 @@ function spec(causes: Map<string, string[]>, over: Partial<ExploreSpec<Run>> = {
         else keys = [`${x.id} ${act}`];
         for (const k of keys) if (!causes.has(k)) causes.set(k, [...path]);
       }
+      // (the refinement: the real step is an edge of the declared machine — src/verify/machines/guidance.ts)
+      if (b && (GUIDANCE_MACHINE.states as readonly string[]).includes(b.gs)) {
+        const settled = action.endsWith(":settled");
+        const now = guidanceStateOf(w.c);
+        if (!machineTargets(b.gs, act, settled).has(now)) {
+          const k = `MCH:guidance ${act}${settled ? ":settled" : ""}: ${b.gs} → ${now}`;
+          if (!causes.has(k)) causes.set(k, [...path]);
+          v.push({ id: "MCH:guidance", why: k });
+        } else if (!settled) machineSeen.add(`${b.gs} --${act}--> ${now}`);
+      }
       return v;
     },
     settle: (w) => void w.fly(1 / 3),
@@ -81,6 +130,7 @@ describe("aircraft automations, explored on the real controller", () => {
     const causes = new Map<string, string[]>();
     const r = explore(spec(causes));
     show(r, causes);
+    console.log(`  machine: ${GUIDANCE_MACHINE.states.length} states, ${machineSeen.size} distinct real steps inside it`);
     expect(r.thrown).toEqual([]);
     const known = new Set(FLIGHT_BASELINE.filter((b) => b.depth <= DEPTH).map((b) => b.cause));
     const fresh = [...causes.keys()].filter((k) => !known.has(k)).sort();
@@ -117,6 +167,26 @@ describe("aircraft automations, explored on the real controller", () => {
       expect(keys).toContain("FLT-5:EJECTED-NOTHING ils: ils engaged");
     } finally {
       P.takeGuidance = real;
+    }
+  }, 600_000);
+
+  test("positive witness: an order refused after letting the others go leaves the declared machine (caught by refinement only)", () => {
+    const P = CameraController.prototype;
+    const real = P.orbitStart;
+    // (a start that hands the jet over, then refuses: the flying automation lost for nothing — no invariant FLT-1..6 sees it)
+    P.orbitStart = function (this: CameraController) {
+      this.takeGuidance("orbit");
+      return "Orbit: refused";
+    };
+    try {
+      const causes = new Map<string, string[]>();
+      explore(spec(causes, { depth: 2 }));
+      const keys = [...causes.keys()];
+      console.log(`  caught: ${keys.join(" · ")}`);
+      expect(keys.some((k) => k.startsWith("FLT-"))).toBe(false);
+      expect(keys).toContain("MCH:guidance orbit: f35:ils → f35:idle");
+    } finally {
+      P.orbitStart = real;
     }
   }, 600_000);
 

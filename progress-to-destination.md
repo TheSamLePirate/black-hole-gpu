@@ -27,7 +27,7 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 
 ## État courant (tenu à jour à chaque lot — dernière mise à jour : 7 déc. 17:15 UTC)
 
-**Vérification réelle (8 déc.)** : l'audit du 8 déc. montre que les 16 piliers de `check:proofs` sont un inventaire AST, des gardes textuelles et des modèles écrits à la main ; deux mutations réelles du vrai code passaient. Lot **V1** livré : explorateur sur le vrai contrôleur (`bun run check:explore`, 3/3, ~11 s), invariants FLT-1..6, **51 défauts réels du guidage avion trouvés** et tenus dans une ligne de base datée ; Backspace, garde A320 et changement d'appareil tiennent. **V2 livré** (D1–D3 acceptées) : un arbitre unique (`controller/guidance.ts`) dans 18 fonctions de départ, le dernier ordre gagne, refus après éjection, **les 51 défauts corrigés** (0 cause aux profondeurs 2 et 3). Suite : V2b, V3, V4. [Plan](docs/PLAN-VERIFICATION-REELLE.md).
+**Vérification réelle (8 déc.)** : l'audit du 8 déc. montre que les 16 piliers de `check:proofs` sont un inventaire AST, des gardes textuelles et des modèles écrits à la main ; deux mutations réelles du vrai code passaient. Lot **V1** livré : explorateur sur le vrai contrôleur (`bun run check:explore`, 3/3, ~11 s), invariants FLT-1..6, **51 défauts réels du guidage avion trouvés** et tenus dans une ligne de base datée ; Backspace, garde A320 et changement d'appareil tiennent. **V2 livré** (D1–D3 acceptées) : un arbitre unique (`controller/guidance.ts`) dans 18 fonctions de départ, le dernier ordre gagne, refus après éjection, **les 51 défauts corrigés** (0 cause aux profondeurs 2 et 3). **V2b** : `defineMachine` (D2) et machine du guidage, raffinement vérifié sur le vrai code (202 pas réels). Suite : V3, V4. [Plan](docs/PLAN-VERIFICATION-REELLE.md).
 
 Un écran pour savoir où on en est (décision de Sam, 13 novembre 2026). Chaque session met à jour **ses lignes** à chaque lot ; le détail et
 les preuves restent dans les entrées datées du journal, dessous. Ce qui est fermé quitte le tableau « En cours » pour la ligne « Fermé récemment ».
@@ -105,6 +105,31 @@ l'état d'une mission ou d'un combat **non sauvé, dit** ; le réseau **« entre
 **Parcours joueur (5 déc.)** — [Contre-analyse et inventaire](docs/analyse-parcours-joueur/CONTRE-ANALYSE.md). Priorité proposée au secours Ranger–Endurance, à la visibilité des aurores et au retour au poste en A320. Lecture statique.
 
 ## Journal
+
+### 2026-12-08 15:45 UTC — Vérification réelle V2b : machines déclarées et raffinement sur le vrai code
+
+**Contribution** : contrats vérifiables (§7, une responsabilité commune lisible par la personne et le LLM) ;
+[PLAN-VERIFICATION-REELLE](docs/PLAN-VERIFICATION-REELLE.md) V2b, décision D2 de Sam.
+
+**Changements** :
+- `src/verify/machine.ts` : `defineMachine` locale typée. Une machine y est une donnée, avec `next`, `allows`, `problems`,
+  `edges` et `mermaid`.
+- `src/verify/machines/guidance.ts` : 21 états, construits depuis la table `GUIDANCE` de l'arbitre.
+- L'explorateur vérifie le **raffinement** : chaque pas réel du contrôleur est une arête de la machine.
+- `tests/verify/machine.test.ts` : la machine est bien formée ; le témoin négatif est une machine cassée, qui est signalée.
+- Plan (§5 ter), VERIFICATION-FORMELLE §7.
+
+**Preuve** (mesuré, M1 Max) :
+- `bun test tests/verify/` : 7 tests verts.
+- Profondeur 3 : 202 pas réels distincts, tous dans la machine.
+- Le raffinement a trouvé une lacune de la spécification : l'interception, le ravitailleur et l'autopilote de guerre sont des
+  interrupteurs. La machine est corrigée, le code n'avait pas à l'être.
+- Témoin positif : un départ qui lâche les autres puis refuse n'est vu que par la machine.
+
+**Écart assumé** : le plan prévoyait de remplacer les 15 champs par une union à un seul champ. C'est écarté (environ
+500 lecteurs, deux compositions voulues), pour les raisons écrites au §5 ter.
+
+**Non vérifié** : aucun e2e.
 
 ### 2026-12-08 15:15 UTC — Vérification réelle V2 : un arbitre unique du guidage avion, les 51 défauts corrigés
 

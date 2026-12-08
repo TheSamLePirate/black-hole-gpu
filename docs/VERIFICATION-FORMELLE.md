@@ -168,10 +168,12 @@ Tout comme `bun run dashboard` (`http://localhost:4700`) pilote le labo E2E, les
 ## 7. Commandes de référence
 
 ```bash
-# Explorateur sur le VRAI code (lot V1) : séquences d'actions réelles, invariants FLT-1..6 lus sur l'état vivant,
-# ligne de base datée (tests/verify/flight-baseline.ts) et deux témoins positifs par mutation du code — ~11 s
+# Explorateur sur le VRAI code (lots V1–V2b) : séquences d'actions réelles, invariants FLT-1..6 lus sur l'état vivant,
+# raffinement de la machine déclarée du guidage (src/verify/machines/guidance.ts — chaque pas réel est une de ses arêtes),
+# ligne de base datée (vide depuis V2) et témoins positifs par mutation du code — ~20 s
 bun run check:explore
-EXPLORE_DEPTH=3 bun test tests/verify/flight-explore.test.ts -t baseline   # plus profond : 188 états, ~21 s
+EXPLORE_DEPTH=3 bun test tests/verify/flight-explore.test.ts -t baseline   # plus profond : 63 états, 702 transitions, ~13 s
+# Une machine déclarée : src/verify/machine.ts defineMachine (D2) — .problems() (bien formée), .mermaid() (son graphe)
 
 # Suite unifiée des 5 preuves formelles (< 200 ms, exécutée aussi dans `bun run check` et pre-push)
 bun run check:proofs

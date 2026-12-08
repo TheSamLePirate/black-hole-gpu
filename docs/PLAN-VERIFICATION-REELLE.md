@@ -1,7 +1,7 @@
 # Plan — Vérification réelle : les graphes sont le code, les preuves explorent le vrai jeu
 
 **État (8 décembre 2026)** : ouvert à la demande de Sam (« tout doit être vérifiable et dans de vrais graphes, 100 % AST ;
-si c'est possible, il faut le faire »). **V0, V1 et V2 faits le 8 déc.** (D1–D3 acceptées par Sam, §6) ; suite : V2b, V3… Mode normal.
+si c'est possible, il faut le faire »). **V0, V1, V2 et V2b faits le 8 déc.** (D1–D3 acceptées par Sam, §6) ; suite : V3… Mode normal.
 Le code fait foi ; ce plan dit où il va.
 
 Références : [VERIFICATION-FORMELLE.md](VERIFICATION-FORMELLE.md) (le processus permanent, requalifié au §0 de ce plan),
@@ -78,7 +78,7 @@ mesure (chaque arête extraite parcourue par l'explorateur ou un e2e `journey`),
 | **V0** | Audit des 16 piliers (§0), requalification dans VERIFICATION-FORMELLE, ce plan | **fait 8 déc.** |
 | **V1** | Explorateur générique sur le vrai code ; invariants FLT-1..6 du guidage avion (`src/verify/flight-*.ts`) ; monde F-35 (Edwards, porte-avions) et 18 actions réelles ; témoins positifs sur mutations réelles (`aarOff` inopérant, garde de `trapLand`) ; 51 causes réelles dans la ligne de base datée | **fait 8 déc.** |
 | **V2** | Un arbitre unique du guidage (`src/controller/guidance.ts` : table `GUIDANCE` exécutée par le jeu et lue par la vérification ; `takeGuidance(id)` dans les 18 fonctions de départ : coupe les autres, refuse après éjection, refuse sur l'A320 ceux du F-35 ; compositions voulues : rendez-vous AAR, atterrissage de l'autopilote de guerre) ; les 51 causes corrigées, ligne de base vide ; META-13/MAN-1/WAR-2 ramenées à des gardes d'appel ; VOL-AVIONS à jour | **fait 8 déc.** |
-| V2b | L'union discriminée `guidance` (E1) par une `defineMachine` locale typée (D2) : un seul champ au lieu de 15 | à faire |
+| **V2b** | `defineMachine` locale typée (D2, `src/verify/machine.ts` : états, événements, transitions en données ; `problems()`, `edges()`, `mermaid()`) ; la machine du guidage (`src/verify/machines/guidance.ts`, 21 états) **construite depuis la table de l'arbitre** ; l'explorateur vérifie que chaque pas réel est une arête de la machine (**raffinement**) ; témoins positif (ordre refusé qui lâche les autres : vu par la machine seule) et négatif (machine mal formée signalée). L'union à un seul champ est écartée (§5 ter) | **fait 8 déc.** |
 | V3 | `__bh.verify` + crochet `afterEach` des e2e `journey` ; témoin dans le Labo | à faire |
 | V4 | Banc de mutation `scripts/mutate.ts`, score par domaine dans `check:proofs` et le Dashboard | à faire |
 | V5 | UI : pile Escape/Pause, `WindowManager`, barre haute en machines déclarées ; explorateur sur `__bh.ui` dans Chrome ; retrait de `src/ui/graph/current.ts` écrit à la main (2 775 lignes) au profit du graphe extrait | à faire |
@@ -122,6 +122,22 @@ mesure (chaque arête extraite parcourue par l'explorateur ou un e2e `journey`),
 - Changement de comportement voulu (D1) : orbite, attente, break et ⇧X coupent désormais les autres automatismes et sont
   coupés par eux ; la formation sur un appareil coupe ravitaillement et ILS ; après l'éjection, tout départ est refusé avec un
   message. La formation d'un salon reste permise à tout appareil qui vole (`form` n'est pas propre au F-35).
+
+## 5 ter. V2b : la machine déclarée et le raffinement (8 déc. 2026, M1 Max)
+
+- `bun test tests/verify/` : 7 tests verts. Profondeur 2 : 180 pas réels distincts, tous des arêtes de la machine ;
+  profondeur 3 : **202**, 0 écart (63 états, 702 transitions, 12,9 s).
+- **Ce que la machine a appris à l'explorateur** : à la profondeur 3, `f35:icpt --icpt--> f35:idle`. L'ordre d'interception est
+  un **interrupteur** (donné à nouveau, il coupe), comme le ravitailleur sans options et l'autopilote de guerre sans argument.
+  La machine le dit désormais (`TOGGLES`). Le code n'a pas changé : c'est la spécification qui était incomplète.
+- **Ce que la machine voit et que les invariants ne voient pas** (témoin positif) : un départ qui lâche les autres puis refuse
+  (`orbitStart` muté). Le jet perd son automatisme pour rien, sans que FLT-1..6 ne bronche, et la machine le voit (6 pas hors
+  de ses arêtes).
+- **L'union à un seul champ `guidance` est écartée**, et c'est un écart à l'E1 du §2. Les 15 champs sont lus par environ
+  500 lignes du jeu (HUD, sauvegardes, réseau, cockpit) ; deux compositions sont voulues ; l'arbitre rend déjà « deux à la
+  fois » inatteignable, ce qui est prouvé par FLT-1. La machine apporte au lecteur le graphe de ce qui peut suivre quoi,
+  vérifié sur le vrai code. Si Sam veut quand même l'union (une garantie par `tsc` plutôt que par exploration bornée), c'est
+  un lot à part.
 
 ## 6. Décisions de Sam
 
