@@ -777,6 +777,12 @@ already going (they end on their own; their logs stay in `remote-results/dash/`)
   plain test on the real code too; the bench says whether it does.
 - The mutation bench (`scripts/mutate.ts`) snapshots each file when it makes the mutants. Before 8 Dec 2026 it re-read the
   file at each mutant, so an edit during a run shifted the later mutants of that file: 9 false survivors.
+- **An explorer's test gets a timeout sized for the CI's runner**, about three times slower than this Mac. Bun's default
+  is 5 s. On 8 Dec 2026 two tests timed out:
+  - the fleet's explorer: 40 s here, 125 s on the CI against its 120 s;
+  - an AAR witness: 5.1 s here under load.
+
+  Explorers' witnesses now take 30 s or `setDefaultTimeout(120_000)`, and an exploration 600 s.
 
 ### Interaction d’un overlay à télémétrie (Airport, 28 novembre 2026)
 

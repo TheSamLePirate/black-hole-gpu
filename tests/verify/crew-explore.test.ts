@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, setDefaultTimeout, test } from "bun:test";
 import { gameTools } from "../../src/ai/game-tools";
 import { fleet } from "../../src/fleet";
 import { type CrewAck, CrewGate } from "../../src/net/crewcmd";
@@ -24,6 +24,9 @@ import { FLIGHT_ACTIONS, type FlightWorld, teardownWorld, WORLDS } from "./fligh
 // wormhole's cut — tests/crew-actions.test.ts, tests/net-rooms.test.ts) and the console's side (crew/actions.ts).
 
 const DEPTH = Number(process.env.EXPLORE_DEPTH ?? 2);
+// (each witness explores — 3 s on the A320 here, about three times as long on the CI's runner: over bun's 5 s default; the
+//  fleet's explorer timed out there the same way, run 48169343735)
+setDefaultTimeout(120_000);
 const PILOT = 1;
 const ANN = 2;
 

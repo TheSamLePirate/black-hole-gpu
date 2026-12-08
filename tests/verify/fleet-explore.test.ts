@@ -336,7 +336,8 @@ describe("the air fleet, explored on the real controller", () => {
     for (const [k, x] of seen) console.log(`  ✗ ${k}: ${x}`);
     expect(r.thrown).toEqual([]);
     expect([...seen.keys()]).toEqual([]);
-  }, 120_000);
+    // (~40 s on the M1 Max, 125 s on the CI's runner: it timed out there at 120 s — run 48169343735, 8 Dec)
+  }, 600_000);
 
   // (what must be accepted, and what must be refused: a guard turned too strict is caught as surely as one turned too lax —
   // flight-world's `live`; each path from the world's start, its last action judged)
@@ -384,7 +385,7 @@ describe("the air fleet, explored on the real controller", () => {
       }
     }
     expect(bad).toEqual([]);
-  }, 120_000);
+  }, 600_000);
 
   test("negative witness (A/A): two explorations of the real controller agree and find nothing (depth 1)", () => {
     const a = explore(spec(1));
