@@ -50,16 +50,25 @@ for (const s of states) {
       T.push({ from: s, event: `take:${id}`, to: ["=", idle], note: "a toggle: given again, it lets its automation go" });
       continue;
     }
+    // (the war autopilot, its mission's objective a landing, engages its approach and keeps flying under it — WAR_LANDING: the
+    //  pair reads as the approach, the war autopilot composed — V7's world war-land-B)
+    const landing: GuidanceState[] = id === "warAuto" && craft === "f35" ? ["f35:ils", "f35:trap", "f35:deck"] : [];
     T.push({
       from: s,
       event: `take:${id}`,
-      to: may ? [`${craft}:${id}` as GuidanceState, "="] : ["="],
+      to: may ? [`${craft}:${id}` as GuidanceState, "=", ...landing] : ["="],
       note: may
         ? "the last order wins: it alone flies — or it is refused (no runway, no carrier near…) and nothing changes"
         : "the F-35's: refused on the A320",
     });
   }
-  T.push({ from: s, event: "end", to: ["=", idle], note: "a moment of flight: the automation flies on, or ends by itself" });
+  T.push({
+    from: s,
+    event: "end",
+    // (the war autopilot reaching its landing objective: its approach engaged under it — WAR_LANDING)
+    to: s === "f35:warAuto" ? ["=", idle, "f35:ils", "f35:trap", "f35:deck"] : ["=", idle],
+    note: "a moment of flight: the automation flies on, or ends by itself (the war autopilot: begins its landing)",
+  });
   T.push({ from: s, event: "release", to: [idle], note: "Backspace: everything let go" });
   T.push({ from: s, event: "other", to: ["=", idle], note: "the AP, the STOVL, terrain following: may let the automation go" });
   T.push({ from: s, event: "eject", to: craft === "f35" ? ["ejected"] : ["="], note: "the A320 has no ejection seat" });

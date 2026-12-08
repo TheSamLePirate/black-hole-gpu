@@ -295,7 +295,76 @@ const ESCAPE_DOMAIN: Domain = {
   },
 };
 
-export const DOMAINS: Domain[] = [GUIDANCE_DOMAIN, ESCAPE_DOMAIN];
+/** The mutants of a pure step function: each guard that never holds, each statement removed, each bound's comparison flipped. */
+function stepMutants(
+  read: (file: string) => string,
+  file: string,
+  name: string,
+  /** flips: no strictness flips at all; continuous: no flip of a comparison against a continuous measure (its text matches) —
+   *  a flip there changes only an exact tie; skipCases: a switch's clauses the explorer does not drive */
+  opt: { flips?: boolean; continuous?: RegExp; skipCases?: string[] } = {},
+): Mutant[] {
+  const out: Mutant[] = [];
+  const sf = src(file, read(file));
+  const f = fnNamed(sf, name);
+  if (!f?.body) throw new Error(`${file}: no function ${name}`);
+  // (a switch's clauses the explorer does not drive: out of the domain, named in its text — not counted as proved)
+  const skipped = (n: ts.Node): boolean => {
+    for (let p: ts.Node | undefined = n; p; p = p.parent)
+      if (ts.isCaseClause(p) && ts.isStringLiteral(p.expression) && opt.skipCases?.includes(p.expression.text)) return true;
+    return false;
+  };
+  const add = (op: Mutant["op"], node: ts.Node, after: string, tag: string) =>
+    out.push({
+      id: `${op}:${file.replace(/^src\//, "")}:${lineOf(sf, node.getStart(sf))}:${name}:${tag}`,
+      file,
+      line: lineOf(sf, node.getStart(sf)),
+      op,
+      before: node.getText(sf),
+      after,
+      start: node.getStart(sf),
+      end: node.getEnd(),
+    });
+  const FLIP: Partial<Record<ts.SyntaxKind, string>> = {
+    [ts.SyntaxKind.LessThanToken]: "<=",
+    [ts.SyntaxKind.LessThanEqualsToken]: "<",
+    [ts.SyntaxKind.GreaterThanToken]: ">=",
+    [ts.SyntaxKind.GreaterThanEqualsToken]: ">",
+  };
+  walk(f.body, (n) => {
+    if (skipped(n)) return;
+    if (ts.isIfStatement(n)) add("guard-disabled", n.expression, "false", n.expression.getText(sf).slice(0, 40));
+    if (ts.isExpressionStatement(n)) add("statement-removed", n, ";", n.getText(sf).slice(0, 40));
+    if (opt.flips !== false && ts.isBinaryExpression(n) && FLIP[n.operatorToken.kind] && !opt.continuous?.test(n.getText(sf)))
+      add("comparison-flipped", n.operatorToken, FLIP[n.operatorToken.kind]!, n.getText(sf).slice(0, 40));
+  });
+  return out;
+}
+
+/** The objectives' kinds the mission explorer drives (tests/verify/mission-explore.test.ts); the others are V7's rest. */
+const MISSION_KINDS_LEFT = ["qual", "route", "eclipse", "formation", "show"];
+
+/** The missions' engine and the air refuelling's hose (V7): pure steps, judged by their explorers. */
+const MISSIONS_DOMAIN: Domain = {
+  id: "missions",
+  text:
+    "the missions' engine (game/mission.ts missionStep: reach, destroy, identify, escort, protect, land, triggers on time and " +
+    `done — not yet ${MISSION_KINDS_LEFT.join(", ")}; no strictness flip on a distance) and the refuelling's hose (game/aar.ts ` +
+    "aarStep: no strictness flips — its comparisons are against continuous measures, a flip changes only an exact tie)",
+  threshold: 0.9,
+  verify: [["bun", "test", "tests/verify/mission-explore.test.ts", "tests/verify/aar-explore.test.ts", "-t", "fuel only|ended missions"]],
+  equivalent: {
+    "aar.ts:287:aarStep:s.t = 0;":
+      "the phase's time at the contact: nothing reads it while locked (aarStep's contact branch does not; the breakaway and the " +
+      "disconnect set it to 0 as they leave; no reader of `.s.t` outside game/aar.ts — grep, 8 Dec 2026)",
+  },
+  mutants: (read) => [
+    ...stepMutants(read, "src/game/mission.ts", "missionStep", { skipCases: MISSION_KINDS_LEFT, continuous: /distM\(|Math\.abs\(/ }),
+    ...stepMutants(read, "src/game/aar.ts", "aarStep", { flips: false }),
+  ],
+};
+
+export const DOMAINS: Domain[] = [GUIDANCE_DOMAIN, ESCAPE_DOMAIN, MISSIONS_DOMAIN];
 
 /** The copy of the tree the mutants are written into: the code and the tests copied, the dependencies and the assets linked. */
 function makeCopy(): string {

@@ -27,7 +27,7 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 
 ## État courant (tenu à jour à chaque lot — dernière mise à jour : 7 déc. 17:15 UTC)
 
-**Vérification réelle (8 déc.)** : l'audit du 8 déc. montre que les 16 piliers de `check:proofs` sont un inventaire AST, des gardes textuelles et des modèles écrits à la main ; deux mutations réelles du vrai code passaient. Lot **V1** livré : explorateur sur le vrai contrôleur (`bun run check:explore`, 3/3, ~11 s), invariants FLT-1..6, **51 défauts réels du guidage avion trouvés** et tenus dans une ligne de base datée ; Backspace, garde A320 et changement d'appareil tiennent. **V2 livré** (D1–D3 acceptées) : un arbitre unique (`controller/guidance.ts`) dans 18 fonctions de départ, le dernier ordre gagne, refus après éjection, **les 51 défauts corrigés** (0 cause aux profondeurs 2 et 3). **V2b** : `defineMachine` (D2) et machine du guidage, raffinement vérifié sur le vrai code (202 pas réels). **V3** : `__bh.verify` surveille les invariants à chaque image (Labo › Vérification, témoin), `verifyClean` dans les 12 e2e de parcours ; e2e `verify-monitor` 3/3 sur kerr-mini. **V4** : banc de mutation `scripts/mutate.ts` (90 %, la nuit en CI) — **guidage avion prouvé à 92,5 %** (86/93, 33 % au premier passage) ; il a fait corriger la catapulte (A320, avion abandonné), les brins au B, la manette gardée au changement d'appareil, l'AP/NAV/suivi de terrain après l'éjection. **V5a** : la touche Escape prouvée sur le vrai `keys.ts` et le vrai WindowManager (246 états, 0 contre-exemple) ; elle ferme maintenant la surface au premier plan (avant : l'ordre d'ouverture, une fenêtre derrière celle cliquée, une fenêtre sous la pause). **V5b** : les modes explorés sur le vrai planificateur (0 contre-exemple). **V5c** : l'interface explorée dans la vraie page (40 surfaces, 165 paires, modes ; 9 défauts corrigés, erreurs d'écriture des e2e gardées) ; banc `escape` 100 %, guidage 93,5 %. **V5d** : le graphe de l'interface tenu aux mesures. **V6** : A320 en vol et vaisseaux prouvés (⌫, changement d'appareil). Suite : V6 (A320 au sol, caméras), V7. [Plan](docs/PLAN-VERIFICATION-REELLE.md).
+**Vérification réelle (8 déc.)** : l'audit du 8 déc. montre que les 16 piliers de `check:proofs` sont un inventaire AST, des gardes textuelles et des modèles écrits à la main ; deux mutations réelles du vrai code passaient. Lot **V1** livré : explorateur sur le vrai contrôleur (`bun run check:explore`, 3/3, ~11 s), invariants FLT-1..6, **51 défauts réels du guidage avion trouvés** et tenus dans une ligne de base datée ; Backspace, garde A320 et changement d'appareil tiennent. **V2 livré** (D1–D3 acceptées) : un arbitre unique (`controller/guidance.ts`) dans 18 fonctions de départ, le dernier ordre gagne, refus après éjection, **les 51 défauts corrigés** (0 cause aux profondeurs 2 et 3). **V2b** : `defineMachine` (D2) et machine du guidage, raffinement vérifié sur le vrai code (202 pas réels). **V3** : `__bh.verify` surveille les invariants à chaque image (Labo › Vérification, témoin), `verifyClean` dans les 12 e2e de parcours ; e2e `verify-monitor` 3/3 sur kerr-mini. **V4** : banc de mutation `scripts/mutate.ts` (90 %, la nuit en CI) — **guidage avion prouvé à 92,5 %** (86/93, 33 % au premier passage) ; il a fait corriger la catapulte (A320, avion abandonné), les brins au B, la manette gardée au changement d'appareil, l'AP/NAV/suivi de terrain après l'éjection. **V5a** : la touche Escape prouvée sur le vrai `keys.ts` et le vrai WindowManager (246 états, 0 contre-exemple) ; elle ferme maintenant la surface au premier plan (avant : l'ordre d'ouverture, une fenêtre derrière celle cliquée, une fenêtre sous la pause). **V5b** : les modes explorés sur le vrai planificateur (0 contre-exemple). **V5c** : l'interface explorée dans la vraie page (40 surfaces, 165 paires, modes ; 9 défauts corrigés, erreurs d'écriture des e2e gardées) ; banc `escape` 100 %, guidage 93,5 %. **V5d** : le graphe de l'interface tenu aux mesures. **V6** : A320 en vol et vaisseaux prouvés (⌫, changement d'appareil). **V7** (début) : le moteur des missions et le tuyau du ravitaillement explorés sur le vrai code (0 contre-exemple), banc `missions` 99,2 %, guidage 94,6 % (atterrissage de l'autopilote de guerre). Suite : V7 (formation, flotte, genres d'objectifs restants), V6 (A320 au sol, caméras), V8. [Plan](docs/PLAN-VERIFICATION-REELLE.md).
 
 Un écran pour savoir où on en est (décision de Sam, 13 novembre 2026). Chaque session met à jour **ses lignes** à chaque lot ; le détail et
 les preuves restent dans les entrées datées du journal, dessous. Ce qui est fermé quitte le tableau « En cours » pour la ligne « Fermé récemment ».
@@ -105,6 +105,37 @@ l'état d'une mission ou d'un combat **non sauvé, dit** ; le réseau **« entre
 **Parcours joueur (5 déc.)** — [Contre-analyse et inventaire](docs/analyse-parcours-joueur/CONTRE-ANALYSE.md). Priorité proposée au secours Ranger–Endurance, à la visibilité des aurores et au retour au poste en A320. Lecture statique.
 
 ## Journal
+
+### 2026-12-08 18:55 UTC — Vérification réelle V7 (début) : le moteur des missions et le tuyau du ravitaillement prouvés sur le vrai code, l'atterrissage de l'autopilote de guerre exploré
+
+- Contribution à la destination · VERIFICATION-FORMELLE (décision de Sam du 6 déc.) et §19 (missions, guerre, ravitaillement
+  tenus sans régression silencieuse) ; [PLAN-VERIFICATION-REELLE](docs/PLAN-VERIFICATION-REELLE.md) V7, §5 undecies.
+- Réalisé ·
+  - `tests/verify/mission-explore.test.ts` : le vrai `missionStep` exploré (six objectifs, trois déclencheurs, une limite ;
+    13 actions du monde), MSN-1..7, dont deux oracles écrits depuis le monde, pas depuis le code (fait ⇔ atteint ; échoué ⇔ sa
+    cause, dans les deux sens) ;
+  - `tests/verify/aar-explore.test.ts` : le vrai `aarStep` exploré (11 manœuvres de la perche, dont un à-coup d'image),
+    AAR-1..8, chaque événement jugé à chaque image contre sa transition, chaque manœuvre contre la recette de VOL-AVIONS ;
+  - monde `war-land-B` (`tests/verify/flight-world.ts`) et arêtes `WAR_LANDING` dans la machine du guidage ;
+  - domaine de mutation `missions` dans `scripts/mutate.ts` (`stepMutants` : gardes, instructions, inégalités ; inégalités
+    sur une mesure continue et genres d'objectifs non pilotés écartés, nommés dans le domaine ; un équivalent avec sa raison).
+- Preuves (M1 Max, HEAD `1d9992394` + ce lot) ·
+  - missions, profondeur 5 : 6 343 états, 28 145 transitions, 142 ms, 0 contre-exemple ; 5/5 tests (dont 3 témoins positifs
+    à 6 défauts injectés et un A/A) ;
+  - ravitaillement, profondeur 6 : 2 267 états, 11 916 transitions, 2 s, 0 contre-exemple ; 4/4 tests (témoins positifs à
+    5 défauts, A/A) ;
+  - banc `missions` : 57,3 % → **99,2 % (121/122)** en trois passages, `docs/progress/verification/mutation-missions.json` ;
+  - banc `guidance`, passage 6 : **94,6 % (88/93)**, la composition `WAR_LANDING` tuée.
+- Rien à corriger dans le jeu : les deux moteurs tiennent dans tout l'espace exploré. Observé et écrit au cours (VOL-AVIONS) :
+  sans le « cleared contact », le panier se verrouille quand même, comme un vrai.
+- Limites · Les genres d'objectifs qualification, route, éclipse, formation et démonstration ne sont pas pilotés, ni les
+  déclencheurs `near` et `enter`. La formation, la guerre à plusieurs appareils et le pilotage du ravitaillement
+  (`controller/aar.ts`) ne sont pas explorés. Un survivant est assumé (une image de la vitesse de rapprochement affichée).
+  Aucun e2e lancé ; la recette du ravitaillement n'est pas revolée.
+- Correction d'horodatage · Les entrées V5c, V5d et V6 de ce jour, et la ligne « passage 5 » du plan, portent l'heure de
+  Paris notée UTC (commits à 18:01, 18:05 et 18:20 UTC). Elles sont laissées telles quelles.
+- Suite · V7 : les genres d'objectifs restants, la formation (`game/formation.ts`, `formflow.ts`), les ordres de flotte
+  (`fleetorders.ts`) ; puis V8 (salon, deux contrôleurs).
 
 ### 2026-12-08 19:50 UTC — Vérification réelle V6 (vaisseaux) : ⌫ prouvé sur chaque vaisseau, le changement de vaisseau ne garde plus l'autopilote
 

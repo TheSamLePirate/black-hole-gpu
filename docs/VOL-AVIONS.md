@@ -528,7 +528,11 @@ pousse le tuyau : le carburant passe (feu vert, `FUEL FLOW`) tant qu'il est enfo
 `want` ; « cleared to depart » à la fin. **Erreurs** : arriver trop vite (rebond, « too fast ») ; pousser au-delà de
 6,5 m (breakaway) ; en assisté, pousser les gaz avant le pré-contact sans regarder l'écart. **Recette non revolée** :
 la loi et les repères du HUD ont changé le 21 novembre 2026 (d97a6ee4) ; ce texte suit le code, l'e2e `aar` ne l'a
-pas encore revolé (voir [apprendre-a-voler-examens.md](progress/apprendre-a-voler-examens.md)).
+pas encore revolé (voir [apprendre-a-voler-examens.md](progress/apprendre-a-voler-examens.md)). **Prouvé sur le vrai code**
+(8 déc. 2026) : `tests/verify/aar-explore.test.ts` pilote le vrai `aarStep` à travers ces manœuvres, enchaînées de toutes les
+façons sur 6 pas (2 267 états). Les règles de ce paragraphe y tiennent : capture, rebond, bord, plage du flux, fouet, recul de
+15 m et 6 s avant la nouvelle autorisation, départ plein. Ce sont les règles du tuyau, pas le pilotage du jet. Le panier se
+verrouille aussi sans le « cleared contact », comme un vrai : l'autorisation est l'appel du ravitailleur.
 
 **Par `__bh`** : `c.nav` (le plan), `c.tfStart(150)`, `c.orbitStart({…})`, `c.tankerStart({ near: true })`,
 `c.modesOff()` ; TARS fait la même chose par ses outils `jet_mode` et `approach`.

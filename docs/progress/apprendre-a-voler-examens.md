@@ -315,3 +315,15 @@ c'était faux, il les coupe (FLT-2). La leçon est corrigée.
 **Ouvert** : `apprendre-avions.e2e.test.ts` n'a pas été relancé. Aucune touche des recettes ne change, mais une recette qui enchaînait
 deux automatismes en comptant sur leur cumul se comporte autrement. L'atterrissage de l'autopilote de guerre n'est pas exploré
 (il faut un monde avec mission, V7).
+
+## 2026-12-08 — Avions, leçon 9 : les règles du tuyau prouvées ; l'atterrissage de l'autopilote de guerre exploré (code inchangé ; recettes non revolées)
+
+L'explorateur `tests/verify/aar-explore.test.ts` (PLAN-VERIFICATION-REELLE V7, §5 undecies) pilote le vrai `aarStep` à travers les
+manœuvres de la leçon 9, enchaînées de toutes les façons sur 6 pas : 2 267 états, 0 contre-exemple. Il vérifie que chaque
+manœuvre obtient ce que le cours promet (pré-contact puis autorisation, contact doux, rebond trop vite, bord, flux dans la plage,
+breakaway au fouet, recul de 15 m et 6 s, départ plein) ; un banc de mutation le confirme (99,2 %). Le monde `war-land-B`
+explore l'atterrissage de l'autopilote de guerre : son approche ILS, brins ou pont est la sienne et ne le coupe pas.
+
+**Vérifié** : la règle du tuyau, sur le vrai code ; rien du cours n'est faux. **Observé, écrit au cours** : sans le « cleared contact »,
+le panier se verrouille quand même (comme un vrai). **Ouvert, inchangé** : le pilotage du jet derrière le panier (modes automatique,
+assisté et manuel, `controller/aar.ts`) n'est pas exploré, et l'e2e `aar` n'a pas revolé la recette de d97a6ee4.

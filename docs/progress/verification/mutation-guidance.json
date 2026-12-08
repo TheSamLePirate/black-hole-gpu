@@ -1,13 +1,13 @@
 {
  "domain": "guidance",
  "text": "the aircraft's automations: controller/guidance.ts (arbiter, table), every guidanceRefusal and takeGuidance call, controller/release.ts",
- "date": "2026-12-08T17:58:45.111Z",
- "commit": "c32bf7b42",
+ "date": "2026-12-08T18:39:57.555Z",
+ "commit": "1d9992394",
  "dirty": true,
  "host": "MacBook-Pro-de-olivier",
  "mutants": 93,
- "killed": 87,
- "score": 0.9355,
+ "killed": 88,
+ "score": 0.9462,
  "threshold": 0.9,
  "verify": [
   "bun test tests/verify/flight-spec.test.ts",
@@ -41,33 +41,25 @@
    "after": "null"
   },
   {
-   "id": "guard-disabled:controller/guidance.ts:235:takeGuidance:g.id === \"warAuto\" && this.warAuto?.land",
-   "file": "src/controller/guidance.ts",
-   "line": 235,
-   "op": "guard-disabled",
-   "before": "g.id === \"warAuto\" && this.warAuto?.landing && WAR_LANDING.includes(id)",
-   "after": "false"
-  },
-  {
-   "id": "statement-removed:controller/release.ts:26:clearAircraftModes:this.a320Taxi = null;",
+   "id": "statement-removed:controller/release.ts:27:clearAircraftModes:this.a320Taxi = null;",
    "file": "src/controller/release.ts",
-   "line": 26,
+   "line": 27,
    "op": "statement-removed",
    "before": "this.a320Taxi = null;",
    "after": ";"
   },
   {
-   "id": "statement-removed:controller/release.ts:27:clearAircraftModes:this.tank320 = null;",
+   "id": "statement-removed:controller/release.ts:28:clearAircraftModes:this.tank320 = null;",
    "file": "src/controller/release.ts",
-   "line": 27,
+   "line": 28,
    "op": "statement-removed",
    "before": "this.tank320 = null;",
    "after": ";"
   },
   {
-   "id": "statement-removed:controller/release.ts:43:releaseAircraft:this.a320Taxi = null;",
+   "id": "statement-removed:controller/release.ts:44:releaseAircraft:this.a320Taxi = null;",
    "file": "src/controller/release.ts",
-   "line": 43,
+   "line": 44,
    "op": "statement-removed",
    "before": "this.a320Taxi = null;",
    "after": ";"

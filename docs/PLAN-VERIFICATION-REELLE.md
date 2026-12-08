@@ -1,7 +1,7 @@
 # Plan — Vérification réelle : les graphes sont le code, les preuves explorent le vrai jeu
 
 **État (8 décembre 2026)** : ouvert à la demande de Sam (« tout doit être vérifiable et dans de vrais graphes, 100 % AST ;
-si c'est possible, il faut le faire »). **V0 à V5c faits le 8 déc.** ; V6 en cours (D1–D3 acceptées par Sam, §6) ; suite : V5… Mode normal.
+si c'est possible, il faut le faire »). **V0 à V5d faits le 8 déc.** ; V6 et V7 en cours (D1–D3 acceptées par Sam, §6) ; suite : V8–V11. Mode normal.
 Le code fait foi ; ce plan dit où il va.
 
 Références : [VERIFICATION-FORMELLE.md](VERIFICATION-FORMELLE.md) (le processus permanent, requalifié au §0 de ce plan),
@@ -86,7 +86,7 @@ mesure (chaque arête extraite parcourue par l'explorateur ou un e2e `journey`),
 | **V5c** | L'e2e `ui-explore` (contract) : chaque surface de `__bh.ui` ouverte, fermée par la vraie touche Escape puis par son action, sa couche réelle ; par paires, Escape ferme celle que le navigateur dessine devant ; les modes par `__bh.mode` contre `MODE_STEP_EFFECTS` ; **ce qu'il a fait corriger** : la couche réelle (z calculé) décide d'Escape pour toute surface inscrite avec son élément (Labo 4, photo 40, assistance visuelle 48, replay et télescope 60), le tiroir du télescope a sa propre entrée, `help-shortcuts`/`hud-details`/caméra/ciel/observer dans le registre, MissionSelect revient d'où il a été ouvert ; les pièges d'écriture de l'e2e consignés (E2E.md règle 17) et gardés (`tests/e2e-ui-guard.test.ts`, `assertInGame`) ; domaine de mutation `escape` | **fait 8 déc.** (§5 nonies) |
 | **V5d** | `src/ui/graph/current.ts` (écrit à la main) **tenu aux mesures** de la vraie page : `tests/ui-graph-measured.test.ts` compare, pour chaque surface de `__bh.ui`, son z et son Escape aux mesures de `ui-explore` (`docs/progress/verification/ui-explore.json`), et la présence dans le registre ; un écart corrigé (`observe-panel` : z 60, le tiroir du télescope). **Pas retiré** : le recensement, le tableau de bord et ses tests le lisent ; ses transitions (59), encore déclaratives, vont à V10 | **fait 8 déc.** (tenu aux mesures) ; retrait des transitions : V10 |
 | V6 | Modes de jeu et montures de caméra (déclarées, explorées) ; A320 et vaisseaux dans l'explorateur (mondes A320 au sol/en vol, Ranger/Lander/Endurance) | **en cours** : monde `air-A320` (8 déc. : ⌫ désarme NAV/LOC/APPR, « voler vers » arme vraiment la NAV) ; **les vaisseaux** (8 déc., §5 decies : ⌫ en `releaseFlight` dans le contrôleur, le changement de vaisseau ne garde plus l'autopilote) ; restent l'A320 au sol (roulage), les montures de caméra |
-| V7 | Activités, missions, guerre/formation/AAR à plusieurs appareils (mondes avec scénario) | à faire |
+| V7 | Activités, missions, guerre/formation/AAR à plusieurs appareils (mondes avec scénario) | **en cours** (8 déc., §5 undecies) : le moteur des missions (`missionStep`, MSN-1..7) et le tuyau du ravitaillement (`aarStep`, AAR-1..8) explorés, domaine de mutation `missions` **99,2 %** ; l'atterrissage de l'autopilote de guerre (monde `war-land-B`, guidage 94,6 %) ; restent les genres d'objectifs qual/route/éclipse/formation/démonstration, la formation et la guerre à plusieurs appareils |
 | V8 | Session, salon, Crew (deux contrôleurs dans un même monde) | à faire |
 | V9 | Réglages et actions : graphes extraits des registres (`src/settings.ts`, keymap, `UiActionRegistry`, outils TARS) ; parité UI/`__bh`/TARS vérifiée par appel réel | à faire |
 | V10 | Retrait des modèles écrits à la main remplacés (sim/war/systems BFS, drapeaux de `current.ts`) ; les gardes textuelles restantes listées comme telles | au fil des lots |
@@ -231,6 +231,7 @@ d'appareil à sa façon, et `release.ts` relistait les automatismes que `jetTogg
 | 3 (16:45 UTC) | 89,2 % (83/93) | la spécification des drapeaux déclarée à part (`src/verify/flight-spec.ts`, 11 drapeaux tués) ; ce que ⌫ dit lâcher ; FLT-5 lit aussi les maintiens ; un mutant équivalent écarté |
 | **4 (16:54 UTC)** | **92,5 % (86/93), ≥ 90 % : domaine prouvé** | après chaque ordre de chaque monde, ⌫ puis le changement d'appareil ne doivent rien laisser voler — le décollage de l'A320 et son AP |
 | 5 (19:00 UTC, V6) | 93,5 % (87/93) | le monde `air-A320` (AP1, NAV, APPR ; ce qui est armé lu) : le cap tiré après ⌫ tué |
+| 6 (18:50 UTC, V7) | 94,6 % (88/93) | le monde `war-land-B` (une mission qui rentre se poser) : la composition `WAR_LANDING` tuée |
 
 Par opérateur au passage 4 : appel à l'arbitre retiré 32/34, lâcher inopérant 15/15, drapeau d'appareil 15/15, version 4/4, garde
 5/6, instruction du relâchement 15/19. Le banc entier dure **8 min** (tués vite par `EXPLORE_BAIL`, chaque survivant déroule
@@ -249,7 +250,8 @@ et la garde META-13 les couvre.
 **Les 7 survivants, hors de portée de ce domaine, à reprendre** :
 
 - la formation d'un salon (`ui/netsession.ts`, ses deux appels) demande deux contrôleurs : V8 ;
-- l'atterrissage de l'autopilote de guerre (composition `WAR_LANDING`) demande une mission qui rentre se poser : V7 ;
+- ~~l'atterrissage de l'autopilote de guerre (composition `WAR_LANDING`) demande une mission qui rentre se poser : V7~~ — tué au
+  passage 6 (monde `war-land-B`, §5 undecies) ;
 - le roulage de l'A320 (`a320Taxi`, ×2) demande le réseau de roulage d'un aéroport, et le ravitaillement de l'A320 (`tank320`)
   un ravitailleur pour lui : un monde « aéroport » à V6 ;
 - `F.hdgPull` après ⌫ sur l'A320 : le cap tiré n'est pas encore lu par `holdsOn` (V6, avec les modes de l'A320).
@@ -370,6 +372,120 @@ vol stationnaire ou l'amarrage du Ranger continuaient sur le Lander. Les deux br
 **Observé, voulu** : un tiers de seconde après certains changements, la protection de la sphère d'exclusion (`guardTook`,
 `kos`) prend le maintien en station — le vaisseau quitté était à 5 m (le placement du monde, pas les 3 km voulus) ; c'est la
 protection, comme le GCAS d'un avion, jugée hors de VSL-2.
+
+## 5 undecies. V7 : les missions, le ravitaillement, l'atterrissage de guerre (8 déc. 2026, M1 Max, HEAD `1d9992394` + V7)
+
+**L'atterrissage de l'autopilote de guerre.** Le monde `war-land-B` (`tests/verify/flight-world.ts`) lance une mission dont
+l'objectif est de se poser ; l'autopilote de guerre y engage lui-même son approche (ILS, brins, pont). La machine du guidage
+(`src/verify/machines/guidance.ts`) déclare ces arêtes : `take:warAuto` et sa fin peuvent mener à `ils`, `trap` ou `deck`.
+Le banc du guidage, passage 6 : **94,6 % (88/93)**. La garde `g.id === "warAuto" && this.warAuto?.landing` est tuée.
+
+**Le moteur des missions** (`tests/verify/mission-explore.test.ts`). Il pilote le vrai `missionStep` (`game/mission.ts`, ce que
+tournent les missions, la guerre, l'école, les défis et le réseau).
+
+La mission a six objectifs :
+
+- atteindre A ;
+- détruire après l'avoir atteint ;
+- identifier après l'avoir atteint (optionnel) ;
+- escorter (optionnel) ;
+- protéger 20 s (exigé) ;
+- se poser au terrain après la destruction.
+
+Elle a aussi trois déclencheurs (un temps qui dit un mot ; un objectif fait qui dit un mot, puis fait échouer ; un objectif fait
+qui fait gagner) et une limite de 60 s.
+
+Le monde change par 13 actions : voler vers A, le terrain ou le départ ; se poser ; détruire l'une des quatre unités ; amener
+l'escorté ; attendre 10 s ou 30 s ; perdre l'avion ; et « frappe », deux choses dans la même image. Le temps n'avance que par
+les attentes, si bien que 20 s, 30 s et 60 s tombent exactement.
+
+Invariants :
+
+- MSN-1 : une mission finie est figée ;
+- MSN-2 : fait ou échoué le reste ; un objectif « après » n'est pas actif avant son préalable, et l'est dès qu'il est fait ;
+- MSN-3 : gagné ⇔ les exigés faits ou un déclencheur de victoire ;
+- MSN-4 : chaque « fait » dit une fois, à son heure ;
+- MSN-5 : fait ⇔ atteint, jugé par un oracle écrit depuis le monde, pas depuis le code ;
+- MSN-6 : échoué ⇔ sa cause, dans les deux sens (l'unité perdue, l'escorte quittée plus de 30 s ; pour la mission : l'avion
+  perdu, la limite passée, un exigé échoué, l'échec d'un déclencheur) ;
+- MSN-7 : ce qui est dit est ce qui s'est passé (`fail` et `win` à la fin et en dernier, `failedObj`, chaque déclencheur une
+  fois et dans le journal).
+
+**Profondeur 5 : 6 343 états, 28 145 transitions, 142 ms, 0 contre-exemple.**
+
+**Le tuyau du ravitaillement** (`tests/verify/aar-explore.test.ts`). Il pilote le vrai `aarStep`, ce que tournent le
+ravitaillement du F-35 (`controller/aar.ts`) et les ailiers du ravitailleur A320. Onze manœuvres de la perche durent chacune
+quelques secondes d'images de 50 ms :
+
+- tenir le pré-contact ;
+- entrer doucement, trop vite, sur le bord, trop à côté ;
+- pousser ;
+- tenir ;
+- pousser jusqu'au fouet ;
+- un à-coup d'image de 0,25 s ;
+- reculer ;
+- glisser de côté ;
+- s'éloigner.
+
+Invariants :
+
+- AAR-1 : le carburant ne passe que verrouillé, dans la plage, réservoirs non pleins ; le donné ne fait que croître ;
+- AAR-2 : les feux, et « fini » seulement plein et définitif ;
+- AAR-3 : contacts comptés ⇔ dits ;
+- AAR-4 : après un breakaway, pas de contact avant la nouvelle autorisation ;
+- AAR-5, à chaque image : chaque événement dit ⇔ sa transition ;
+- AAR-6, les règles du tuyau à chaque image : breakaway ⇔ fouet, 6 s et 15 m avant la nouvelle autorisation, flux ⇔ verrouillé
+  et dans la plage, l'enfoncement mesuré depuis le point de rencontre, départ après 2 s ;
+- AAR-7 : chaque manœuvre obtient ce que la recette de VOL-AVIONS promet, et la vitesse de rapprochement affichée est celle de
+  la perche ;
+- AAR-8 : la pointe et le panier affichés.
+
+**Profondeur 6 : 2 267 états, 11 916 transitions, 2 s, 0 contre-exemple.**
+
+Les quatre phases (pré-contact, contact, breakaway, fini) sont atteintes.
+
+**Témoins.** Chaque explorateur a ses témoins positifs : le vrai pas, enveloppé d'un défaut injecté.
+
+- Côté missions : une mission qui continue après la fin, un « fait » dit deux fois, un objectif rouvert, une victoire avec un
+  objectif restant, une unité dont la perte n'est pas vue. Chacun est vu par l'invariant visé.
+- Côté ravitaillement : du carburant hors contact, le flux laissé ouvert après un débranchement, un « fini » sans plein, un
+  breakaway pardonné aussitôt ou au bout d'une seconde. Chacun est vu aussi.
+- Témoins négatifs : deux explorations A/A sont identiques et ne trouvent rien.
+
+**Le domaine de mutation `missions`** (`scripts/mutate.ts`) porte sur les gardes désactivées, les instructions retirées et les
+inégalités retournées de `missionStep` et `aarStep`.
+
+Ce qui est écarté, avec la raison écrite dans le domaine :
+
+- les inégalités contre une distance ou une mesure continue, qu'un retournement ne change qu'à égalité exacte ;
+- les genres d'objectifs que l'explorateur ne pilote pas encore (qualification, route, éclipse, formation, démonstration) ;
+- un mutant équivalent : le temps de la phase au contact, que personne ne lit.
+
+Le score est passé de **57,3 % à 99,2 % (121/122)** en trois passages. Le banc complet dure environ 30 s.
+
+Les survivants ont fait ajouter les jugements qui manquaient : une cause qui doit faire échouer, l'activation d'un objectif
+« après », les mots dits, la vitesse de rapprochement, l'enfoncement depuis le point de rencontre, le débranchement. Ils ont
+aussi fait ajouter les mondes qui manquaient : deux choses dans la même image, un à-coup d'image, un déclencheur qui fait
+échouer. Le premier monde rendait la victoire par les objectifs inatteignable : l'intrus à identifier était au terrain où l'on
+se pose.
+
+**Le survivant** est `s.lastAlong = null` au contact. Sans cette ligne, la première image verrouillée calcule la vitesse de
+rapprochement depuis la mesure libre ; l'affichage diffère de moins de 0,2 m/s pendant 0,3 s. Il n'est pas équivalent, et il
+reste compté.
+
+**Rien à corriger dans le jeu** : le moteur des missions et le tuyau tiennent leurs promesses dans tout l'espace exploré.
+
+**Observé, laissé tel quel** : sans le « cleared contact » du ravitailleur, le panier se verrouille quand même, comme un vrai
+panier. L'autorisation est un appel du ravitailleur, pas une propriété du coupleur. VOL-AVIONS ne promet une nouvelle
+autorisation qu'après un breakaway, ce que tient AAR-4.
+
+**Pas ici** :
+
+- les genres d'objectifs restants ;
+- la formation (`game/formation.ts`, `formflow.ts`) et la guerre à plusieurs appareils (`fleetorders.ts`) ;
+- les déclencheurs `near` et `enter` ;
+- le ravitaillement vu depuis le contrôleur (les modes automatique, assisté et manuel de `controller/aar.ts`), qui demande un
+  monde avec un ravitailleur.
 
 ## 6. Décisions de Sam
 

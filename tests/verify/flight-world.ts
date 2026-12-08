@@ -188,6 +188,32 @@ export const WORLDS: readonly FlightWorld[] = [
     live: [{ path: ["war"], owner: "warAuto" }],
   },
   {
+    id: "war-land-B",
+    text: "an F-35B at 3 000 m over Edwards in a mission whose objective is to land: the war autopilot's own landing (V7)",
+    setup: () => {
+      const run = airborne(EDWARDS, 3000, 200, "B");
+      const { c } = run;
+      const g = c.geoNow()!;
+      // (the war autopilot, given this objective, engages the ILS and keeps flying the mission — the composition WAR_LANDING of
+      //  controller/guidance.ts: before V7 no world reached it, its guard survived the mutation bench)
+      c.missionStart({
+        v: 1,
+        id: "vfy-land",
+        title: "VFY land",
+        brief: "",
+        start: { lat: g.lat, lon: g.lon, alt: 3000, hdg: g.track / D, speed: 200 },
+        units: [],
+        objectives: [{ id: "o1", text: "land", kind: "land" }],
+      });
+      run.fly(1);
+      return run;
+    },
+    live: [
+      { path: ["war"], owner: "warAuto" },
+      { path: ["war"], owner: "ils" },
+    ],
+  },
+  {
     id: "carrier-C",
     text: "an F-35C at 300 m over the sea, the Ford 9 km ahead: its wires, its catapults",
     setup: () => {

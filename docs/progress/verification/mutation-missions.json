@@ -1,0 +1,33 @@
+{
+ "domain": "missions",
+ "text": "the missions' engine (game/mission.ts missionStep: reach, destroy, identify, escort, protect, land, triggers on time and done — not yet qual, route, eclipse, formation, show; no strictness flip on a distance) and the refuelling's hose (game/aar.ts aarStep: no strictness flips — its comparisons are against continuous measures, a flip changes only an exact tie)",
+ "date": "2026-12-08T18:51:41.707Z",
+ "commit": "1d9992394",
+ "dirty": true,
+ "host": "MacBook-Pro-de-olivier",
+ "mutants": 122,
+ "killed": 121,
+ "score": 0.9918,
+ "threshold": 0.9,
+ "verify": [
+  "bun test tests/verify/mission-explore.test.ts tests/verify/aar-explore.test.ts -t fuel only|ended missions"
+ ],
+ "equivalent": [
+  {
+   "id": "statement-removed:game/aar.ts:287:aarStep:s.t = 0;",
+   "file": "src/game/aar.ts",
+   "line": 287,
+   "why": "the phase's time at the contact: nothing reads it while locked (aarStep's contact branch does not; the breakaway and the disconnect set it to 0 as they leave; no reader of `.s.t` outside game/aar.ts — grep, 8 Dec 2026)"
+  }
+ ],
+ "survivors": [
+  {
+   "id": "statement-removed:game/aar.ts:291:aarStep:s.lastAlong = null;",
+   "file": "src/game/aar.ts",
+   "line": 291,
+   "op": "statement-removed",
+   "before": "s.lastAlong = null;",
+   "after": ";"
+  }
+ ]
+}
