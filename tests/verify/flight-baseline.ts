@@ -1,0 +1,62 @@
+// The causes the real-code explorer found on 8 Dec 2026 and that are not fixed yet (docs/PLAN-VERIFICATION-REELLE.md, V1 → V2).
+// Each one is a real defect of the game's controller, reached from an F-35 in the air by the real actions (the path in the test's
+// log). A ratchet: a new cause fails the test; a cause fixed must be taken out of this list (the test fails until it is).
+// `depth`: the exploration depth at which it is first reached (the test runs at EXPLORE_DEPTH, 2 by default).
+//
+// Three families (V2 fixes them by one arbiter of the jet's guidance, src/verify/flight-state.ts GUIDANCE_OWNERS):
+//   - orbit, hold, break, recover (⇧X) engaged over another automation, and the others engaged over them: none clears the rest;
+//   - the formation on an aircraft (copilot.ts formOnAircraft) sets its shadowing intercept over a refuelling or an approach;
+//   - after an ejection, the abandoned jet's automations can still be engaged (no start function checks `ejection`).
+export const FLIGHT_BASELINE: readonly { cause: string; depth: number }[] = [
+  { cause: "FLT-1:ONE-GUIDANCE aero: aero engaged over break", depth: 2 },
+  { cause: "FLT-1:ONE-GUIDANCE aero: aero engaged over hold", depth: 2 },
+  { cause: "FLT-1:ONE-GUIDANCE aero: aero engaged over orbit", depth: 2 },
+  { cause: "FLT-1:ONE-GUIDANCE aero: aero engaged over recover", depth: 2 },
+  { cause: "FLT-1:ONE-GUIDANCE break: break engaged over aar", depth: 2 },
+  { cause: "FLT-1:ONE-GUIDANCE break: break engaged over aero", depth: 2 },
+  { cause: "FLT-1:ONE-GUIDANCE break: break engaged over icpt", depth: 2 },
+  { cause: "FLT-1:ONE-GUIDANCE break: break engaged over ils", depth: 2 },
+  { cause: "FLT-1:ONE-GUIDANCE break: break engaged over orbit", depth: 2 },
+  { cause: "FLT-1:ONE-GUIDANCE break: break engaged over recover", depth: 2 },
+  { cause: "FLT-1:ONE-GUIDANCE form", depth: 2 },
+  { cause: "FLT-1:ONE-GUIDANCE hold: hold engaged over aar", depth: 2 },
+  { cause: "FLT-1:ONE-GUIDANCE hold: hold engaged over aero", depth: 2 },
+  { cause: "FLT-1:ONE-GUIDANCE hold: hold engaged over icpt", depth: 2 },
+  { cause: "FLT-1:ONE-GUIDANCE hold: hold engaged over ils", depth: 2 },
+  { cause: "FLT-1:ONE-GUIDANCE hold: hold engaged over orbit", depth: 2 },
+  { cause: "FLT-1:ONE-GUIDANCE hold: hold engaged over recover", depth: 2 },
+  { cause: "FLT-1:ONE-GUIDANCE ils: ils engaged over orbit", depth: 2 },
+  { cause: "FLT-1:ONE-GUIDANCE ils: ils engaged over recover", depth: 2 },
+  { cause: "FLT-1:ONE-GUIDANCE orbit: orbit engaged over aar", depth: 2 },
+  { cause: "FLT-1:ONE-GUIDANCE orbit: orbit engaged over aero", depth: 2 },
+  { cause: "FLT-1:ONE-GUIDANCE orbit: orbit engaged over icpt", depth: 2 },
+  { cause: "FLT-1:ONE-GUIDANCE orbit: orbit engaged over ils", depth: 2 },
+  { cause: "FLT-1:ONE-GUIDANCE orbit: orbit engaged over recover", depth: 2 },
+  { cause: "FLT-1:ONE-GUIDANCE recover: recover engaged over aar", depth: 2 },
+  { cause: "FLT-1:ONE-GUIDANCE recover: recover engaged over aero", depth: 2 },
+  { cause: "FLT-1:ONE-GUIDANCE recover: recover engaged over break", depth: 2 },
+  { cause: "FLT-1:ONE-GUIDANCE recover: recover engaged over hold", depth: 2 },
+  { cause: "FLT-1:ONE-GUIDANCE recover: recover engaged over icpt", depth: 2 },
+  { cause: "FLT-1:ONE-GUIDANCE recover: recover engaged over ils", depth: 2 },
+  { cause: "FLT-1:ONE-GUIDANCE recover: recover engaged over orbit", depth: 2 },
+  { cause: "FLT-1:ONE-GUIDANCE tanker: aar engaged over break", depth: 2 },
+  { cause: "FLT-1:ONE-GUIDANCE tanker: aar engaged over hold", depth: 2 },
+  { cause: "FLT-1:ONE-GUIDANCE tanker: aar engaged over orbit", depth: 2 },
+  { cause: "FLT-1:ONE-GUIDANCE tanker: aar engaged over recover", depth: 2 },
+  { cause: "FLT-1:ONE-GUIDANCE tanker: icpt engaged over break", depth: 2 },
+  { cause: "FLT-1:ONE-GUIDANCE tanker: icpt engaged over hold", depth: 2 },
+  { cause: "FLT-1:ONE-GUIDANCE trap: trap engaged over break", depth: 2 },
+  { cause: "FLT-1:ONE-GUIDANCE trap: trap engaged over hold", depth: 2 },
+  { cause: "FLT-1:ONE-GUIDANCE trap: trap engaged over orbit", depth: 2 },
+  { cause: "FLT-1:ONE-GUIDANCE trap: trap engaged over recover", depth: 2 },
+  { cause: "FLT-5:EJECTED-NOTHING aero: aero engaged", depth: 2 },
+  { cause: "FLT-5:EJECTED-NOTHING break: break engaged", depth: 2 },
+  { cause: "FLT-5:EJECTED-NOTHING hold: hold engaged", depth: 2 },
+  { cause: "FLT-5:EJECTED-NOTHING ils: ils engaged", depth: 2 },
+  { cause: "FLT-5:EJECTED-NOTHING orbit: orbit engaged", depth: 2 },
+  { cause: "FLT-5:EJECTED-NOTHING recover: recover engaged", depth: 2 },
+  { cause: "FLT-5:EJECTED-NOTHING tanker: aar engaged", depth: 2 },
+  { cause: "FLT-5:EJECTED-NOTHING trap: trap engaged", depth: 2 },
+  { cause: "FLT-1:ONE-GUIDANCE form: icpt engaged over aar", depth: 3 },
+  { cause: "FLT-1:ONE-GUIDANCE form: icpt engaged over ils", depth: 3 },
+];

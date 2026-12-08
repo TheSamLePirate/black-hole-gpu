@@ -80,7 +80,9 @@ tout le système sans régression silencieuse :
   le témoin positif/négatif** (règle 3) dans le même lot pour que ce type de bug ne puisse plus jamais réapparaître.
   **100 % des systèmes du jeu** (UI, simulation, réglages, actions, guerre/formation/AAR, missions/école/défis/voltige,
   réseau/Crew, et tout nouveau système) doivent être cartographiés et prouvés formellement.
-- **Commandes rapides obligatoires** : `bun run check:proofs` (les 8 suites formelles, 51 invariants, < 200 ms, déjà
+- **Commandes rapides obligatoires** : `bun run check:explore` (l'explorateur sur le vrai code, ~11 s — ce qui prouve
+  vraiment, [PLAN-VERIFICATION-REELLE](docs/PLAN-VERIFICATION-REELLE.md) ; ses invariants dans `src/verify/`), `bun run check:proofs`
+  (16 suites, ~1 s : l'inventaire AST et des gardes textuelles — pas des preuves du comportement, audit du 8 déc. ; déjà
   exécuté par `bun run check` et `pre-push`), `bun scripts/proof-impact.ts` (sélecteur d'impact par diff), et pour une
   refonte UI ou de parcours : `bun run e2e ui-graph-census` (9/9, 0 erreur JS).
 - **Discipline des tests & E2E** : classer chaque E2E (`gate`, `contract`, `journey`, `probe-perf`, `tool-media`),

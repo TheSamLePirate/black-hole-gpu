@@ -1,0 +1,91 @@
+// The aircraft automations' invariants, read on the live controller (docs/PLAN-VERIFICATION-REELLE.md, lot V1).
+import type { CameraController } from "../controls";
+import { fleet } from "../fleet";
+import { GUIDANCE_OWNERS, guidanceOn, holdsOn } from "./flight-state";
+
+/** What was just done to the controller — some invariants are post-conditions of one action. */
+export interface StepContext {
+  action: string;
+  /** the craft flown just before the action (a switch to the craft already flown is no switch) */
+  craftBefore?: string;
+}
+
+export interface FlightInvariant {
+  id: string;
+  /** what it guarantees, in the player's terms */
+  text: string;
+  /** null: it holds; else what is wrong */
+  check(c: CameraController, ctx: StepContext): string | null;
+}
+
+export const FLIGHT_INVARIANTS: readonly FlightInvariant[] = [
+  {
+    id: "FLT-1:ONE-GUIDANCE",
+    text: "At most one automation flies the jet's path at a time (ILS, deck, trap, refuelling, formation, intercept, war autopilot, aerobatics, orbit, hold, break, recovery…).",
+    check(c) {
+      let on = guidanceOn(c);
+      // (the one composition by design: the refuelling's rendezvous IS an intercept — of its own tanker, to its observation
+      // slot (controller/jetmodes.ts modesStep) —; any other intercept beside a refuelling stays a violation)
+      if (c.aar && c.icpt?.slot && c.icpt.id === `cmb:${c.aar.tanker}`) on = on.filter((x) => x !== "icpt");
+      return on.length > 1 ? `${on.length} flying at once: ${on.join(" + ")}` : null;
+    },
+  },
+  {
+    id: "FLT-2:RELEASE-ALL",
+    text: "Backspace (releaseAircraft) leaves no automation, hold, NAV, afterburner, terrain following nor pending tanker engaged.",
+    check(c, ctx) {
+      if (ctx.action !== "release") return null;
+      const left = [...guidanceOn(c), ...holdsOn(c)];
+      return left.length ? `still engaged after Backspace: ${left.join(", ")}` : null;
+    },
+  },
+  {
+    id: "FLT-3:CRAFT-GUARD",
+    text: "The A320 never carries an F-35-only automation.",
+    check(c) {
+      if (fleet.active !== "a320") return null;
+      const bad = GUIDANCE_OWNERS.filter((g) => g.f35Only && g.on(c)).map((g) => g.id);
+      if (c.tankerPending != null) bad.push("tankerPending");
+      return bad.length ? `A320 with F-35 automations: ${bad.join(", ")}` : null;
+    },
+  },
+  {
+    id: "FLT-4:SWITCH-CLEARS",
+    text: "Changing craft carries no automation over to the new one.",
+    check(c, ctx) {
+      if (!ctx.action.startsWith("switch:") || ctx.craftBefore === fleet.active) return null;
+      const left = guidanceOn(c);
+      return left.length ? `carried over by ${ctx.action}: ${left.join(", ")}` : null;
+    },
+  },
+  {
+    id: "FLT-5:EJECTED-NOTHING",
+    text: "Once ejected, nothing flies the abandoned jet for the pilot.",
+    check(c) {
+      if (!c.ejection) return null;
+      const left = guidanceOn(c);
+      return left.length ? `automations on after ejection: ${left.join(", ")}` : null;
+    },
+  },
+  {
+    id: "FLT-6:FINITE",
+    text: "The throttle stays within 0…1 and the craft's pose stays finite.",
+    check(c) {
+      const thr = c.pilot.throttle;
+      if (!Number.isFinite(thr) || thr < 0 || thr > 1) return `throttle ${thr}`;
+      const p = c.activePoseNow();
+      if (p && !p.X.every(Number.isFinite)) return "pose not finite";
+      return null;
+    },
+  },
+];
+
+/** Every invariant that fails now. */
+export function flightViolations(c: CameraController, ctx: StepContext): { id: string; why: string }[] {
+  const out: { id: string; why: string }[] = [];
+  for (const inv of FLIGHT_INVARIANTS) {
+    const why = inv.check(c, ctx);
+    if (why) out.push({ id: inv.id, why });
+  }
+  return out;
+}

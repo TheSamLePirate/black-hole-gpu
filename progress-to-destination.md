@@ -27,6 +27,8 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 
 ## État courant (tenu à jour à chaque lot — dernière mise à jour : 7 déc. 17:15 UTC)
 
+**Vérification réelle (8 déc.)** : l'audit du 8 déc. montre que les 16 piliers de `check:proofs` sont un inventaire AST, des gardes textuelles et des modèles écrits à la main ; deux mutations réelles du vrai code passaient. Lot **V1** livré : explorateur sur le vrai contrôleur (`bun run check:explore`, 3/3, ~11 s), invariants FLT-1..6, **51 défauts réels du guidage avion trouvés** et tenus dans une ligne de base datée ; Backspace, garde A320 et changement d'appareil tiennent. V2 (arbitre unique du guidage) attend la décision D1 de Sam. [Plan](docs/PLAN-VERIFICATION-REELLE.md).
+
 Un écran pour savoir où on en est (décision de Sam, 13 novembre 2026). Chaque session met à jour **ses lignes** à chaque lot ; le détail et
 les preuves restent dans les entrées datées du journal, dessous. Ce qui est fermé quitte le tableau « En cours » pour la ligne « Fermé récemment ».
 (15 nov., 19:50 : page remise à un écran par la session d'analyse, à la demande de Sam — lignes périmées corrigées, rien du journal changé.)
@@ -103,6 +105,14 @@ l'état d'une mission ou d'un combat **non sauvé, dit** ; le réseau **« entre
 **Parcours joueur (5 déc.)** — [Contre-analyse et inventaire](docs/analyse-parcours-joueur/CONTRE-ANALYSE.md). Priorité proposée au secours Ranger–Endurance, à la visibilité des aurores et au retour au poste en A320. Lecture statique.
 
 ## Journal
+
+### 2026-12-08 14:50 UTC — Vérification réelle : audit des 16 piliers, explorateur sur le vrai code (V0–V1)
+
+- Contribution à la destination · §19 (expérience complète gouvernable sans régression silencieuse) et décision de Sam du 6 déc. : rendre la vérification formelle **effective**. Nouveau plan [PLAN-VERIFICATION-REELLE](docs/PLAN-VERIFICATION-REELLE.md), demandé par Sam le 8 déc.
+- Réalisé · **V0** : audit des commits du 5–7 déc. ; les vérificateurs des piliers 3, 6–8 et 10–15 sont requalifiés (gardes textuelles, modèles écrits à la main sans lien avec le code exécuté) dans [VERIFICATION-FORMELLE](docs/VERIFICATION-FORMELLE.md), CLAUDE.md/AGENTS.md corrigés (16 suites, ~1 s, pas 8/51/< 200 ms). **V1** : `tests/verify/explorer.ts` (exploration en largeur des séquences d'actions réelles, rejouées sur un monde reconstruit, état abstrait déclaré, contre-exemple le plus court), `src/verify/flight-state.ts` + `flight-invariants.ts` (FLT-1..6 lus sur le `CameraController` vivant, sans DOM, réutilisables en page en V3), monde F-35 au-dessus d'Edwards avec porte-avions et 18 actions réelles (`tests/verify/flight-world.ts`), ligne de base datée des défauts trouvés (`flight-baseline.ts`, cliquet dans les deux sens), script `bun run check:explore`, carte de la documentation.
+- Preuves · Mesuré sur ce M1 Max, HEAD `3eeda2312` + V1 : profondeur 2, 63 états / 216 transitions / 3,9 s ; profondeur 3, 188 états / 1 134 transitions / 21 s. **51 causes réelles** : orbite, attente, break et récupération ne coupent pas les autres automatismes et ne sont pas coupés par eux ; `formOnAircraft` pose son interception par-dessus un ravitaillement ou un ILS ; après l'éjection, ILS, ravitaillement, voltige, appontage, orbite, attente, break et récupération s'engagent encore. **Tiennent partout** : FLT-2 (Backspace), FLT-3 (A320), FLT-4 (changement d'appareil), FLT-6 (valeurs finies). Témoins positifs par mutation du vrai code : `aarOff()` inopérant → 7 causes nouvelles dont `FLT-2 release` ; garde F-35 de `trapLand` retirée → `FLT-3 trap` (les deux passaient les 16 suites de `check:proofs`, copie hors dépôt). `bun test tests/verify/` 3/3, `check:proofs` 0 violation, `tsc` 0 erreur, Biome propre.
+- Limites / transitions restantes · Aucune correction du jeu dans ce lot : les 51 causes sont des défauts constatés, pas corrigés. L'accessibilité de chaque cause depuis l'UI n'est pas vérifiée (V3). Explorateur limité au F-35 en vol, sans mission/combat (`warAuto` absent de l'alphabet), A320 et vaisseaux seulement par changement d'appareil. Les gardes textuelles et modèles écrits à la main restent en place jusqu'à leur remplacement domaine par domaine (V10). Pas d'e2e lancé, aucun coût de rendu concerné.
+- Suite · V2 après la décision D1 de Sam (« le dernier ordre l'emporte » + refus après éjection) : un arbitre unique du guidage, puis l'union discriminée, les 51 causes sorties de la ligne de base, VOL-AVIONS et cours à jour.
 
 ### 2026-12-07 18:25 UTC — Budget CPU A320 mesuré après la suite parallèle
 

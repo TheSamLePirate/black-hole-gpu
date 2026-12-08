@@ -1,0 +1,115 @@
+# Plan — Vérification réelle : les graphes sont le code, les preuves explorent le vrai jeu
+
+**État (8 décembre 2026)** : ouvert à la demande de Sam (« tout doit être vérifiable et dans de vrais graphes, 100 % AST ;
+si c'est possible, il faut le faire »). **V0 et V1 faits le 8 déc.** ; V2 attend la décision D1 de Sam (§6). Mode normal.
+Le code fait foi ; ce plan dit où il va.
+
+Références : [VERIFICATION-FORMELLE.md](VERIFICATION-FORMELLE.md) (le processus permanent, requalifié au §0 de ce plan),
+[CLAUDE.md](../CLAUDE.md) (décision du 6 déc.).
+
+---
+
+## 0. Point de départ : ce que prouvaient les 16 piliers du 6–7 déc. (audit du 8 déc.)
+
+L'audit du 8 déc. a lu chaque vérificateur et les a soumis à des mutations du vrai code. Trois natures très différentes
+s'y mêlaient sous le même mot « preuve » :
+
+| Nature | Où | Ce qu'elle garantit vraiment | Sort dans ce plan |
+|---|---|---|---|
+| **Inventaire AST** | `src/systems/graph/completeness.ts` (META-1..13) | aucun fichier, champ de `CameraController`, listener clavier/molette ou `onEscape` n'existe sans propriétaire déclaré ; certains appels présents dans le corps d'une fonction (META-12/13) | **gardé** : c'est l'index de couverture des étages E1–E4 |
+| **Garde textuelle** | `src/war/`, `src/sim/`, `src/systems/`, `src/net/`, `src/activities/`, `src/camera/` `graph/verify.ts` | une sous-chaîne (`"this.aarOff()"`) présente dans un fichier | **requalifiée « garde »**, plus jamais « preuve » ; remplacée domaine par domaine |
+| **Modèle écrit à la main** | BFS des piliers 3, 6–8, 10–15 ; drapeaux `clearedOnRelease: true` de `src/sim/graph/current.ts` ; matrice AVD-5 | la cohérence d'un modèle avec lui-même — aucun lien avec le code exécuté ; leurs témoins positifs modifient le modèle, pas le code | **retirés** au lot de remplacement de leur domaine (règle 2 de CLAUDE.md) |
+
+Mesure qui a tranché (copie hors dépôt, HEAD `3eeda2312`) : `aarOff()` rendu inopérant et la garde F-35 de `trapLand`
+neutralisée (`&& false`) — **les 16 suites passaient**. Seule la suppression pure d'une ligne gardée était vue (META-13).
+
+## 1. Ce qui est prouvable, et ce qui ne l'est pas
+
+- **Indécidable en général** (théorème de Rice) : aucun outil ne prouve n'importe quelle propriété de n'importe quel code
+  TypeScript. Toute « preuve » ici est relative à **une abstraction déclarée** et, pour l'exploration, **une profondeur
+  déclarée**. Ces deux hypothèses sont écrites dans le code, à un seul endroit, et affichées avec le résultat.
+- **Prouvable fortement** : ce que le type rend irreprésentable (`tsc`), et ce qu'une machine déclarée exécutée par le jeu
+  permet ou interdit (le graphe s'extrait de la table que le jeu exécute : il ne peut pas mentir).
+- **Prouvable dans les bornes** : les invariants vérifiés sur l'état réel par l'explorateur, pour tout chemin d'actions
+  réelles jusqu'à la profondeur d, aux états confondus par l'abstraction près.
+- **Hors preuve formelle** : la physique continue, le rendu, la qualité d'image, les performances. Ils relèvent des tests,
+  e2e, A/B et mesures — le système le dit au lieu de le cacher.
+
+## 2. Architecture cible : quatre étages sur le vrai code
+
+**E1 — Les machines déclarées sont le code.** Chaque famille d'états du jeu (guidage de l'avion, pile Escape/Pause,
+fenêtres, modes de jeu, montures de caméra, activités, session/salon) devient une machine déclarée : états en union
+discriminée (un seul champ `guidance: { kind: "ils", … } | { kind: "aar", … } | …` au lieu de 15 champs nullables), table de
+transitions, gardes nommées. Le jeu **exécute** cette table ; le graphe s'en extrait par l'AST et par import. Les
+exclusions mutuelles deviennent vraies par construction (`tsc`), plus besoin de les chercher.
+
+**E2 — L'explorateur parcourt le vrai code.** `tests/verify/explorer.ts` : en largeur, toutes les séquences d'actions
+réelles (les fonctions qu'appellent touches, roues, `__bh` et TARS) appliquées à un monde construit par le jeu lui-même
+(le vrai `CameraController`, sans navigateur — 24 tests le faisaient déjà) ; les invariants lus sur l'état vivant après
+chaque action et après un moment de vol ; deux chemins au même état abstrait n'en font qu'un. Contre-exemple le plus court,
+rejouable. Pour l'UI, le même explorateur sur `__bh.ui` (le registre `src/ui/core/actions.ts`) dans Chrome.
+
+**E3 — Les invariants surveillent le jeu qui tourne.** Les mêmes prédicats (`src/verify/*-invariants.ts`, sans DOM)
+exposés par `__bh.verify` ; chaque e2e de parcours (`journey`) échoue sur une violation ; un témoin dans le Labo.
+
+**E4 — Les preuves sont prouvées.** Un banc de mutation (`scripts/mutate.ts`) applique au vrai code : appel supprimé,
+garde neutralisée, condition inversée, fonction rendue inopérante ; il compte les mutants tués par E1–E3. Le **score de
+mutation par domaine** remplace « 0 violation » comme chiffre de confiance. Un domaine n'est « prouvé » qu'au-dessus de
+son seuil (proposé : 90 % des mutants des fonctions couvertes).
+
+**Les parcours utilisateurs** sont des chemins du graphe produit (machines UI × machines du jeu) : leur couverture se
+mesure (chaque arête extraite parcourue par l'explorateur ou un e2e `journey`), au lieu d'être une liste écrite à la main.
+
+## 3. Règles de preuve
+
+1. Toute affirmation dit sa nature : **typé** (`tsc`), **machine déclarée**, **exploré** (profondeur, abstraction, états,
+   transitions), **observé e2e**, **inventaire AST**, **garde textuelle**, **non vérifié**.
+2. Un invariant naît avec ses deux témoins **sur le vrai code** : négatif (le jeu tel quel, ou sa ligne de base datée) et
+   positif (une mutation du vrai code, faite dans le test — `CameraController.prototype` remplacé le temps du test).
+3. Une ligne de base n'est permise que pour des **défauts réels trouvés**, datés, chacun avec son chemin ; elle ne fait que
+   descendre (un défaut corrigé doit en sortir, sinon le test échoue).
+4. Une exception à un invariant est écrite dans l'invariant, bornée et vérifiée (exemple : le rendez-vous du ravitaillement
+   est une interception de **son** ravitailleur, vers **son** créneau d'observation — `FLT-1`).
+
+## 4. Lots
+
+| Lot | Contenu | État |
+|---|---|---|
+| **V0** | Audit des 16 piliers (§0), requalification dans VERIFICATION-FORMELLE, ce plan | **fait 8 déc.** |
+| **V1** | Explorateur générique sur le vrai code ; invariants FLT-1..6 du guidage avion (`src/verify/flight-*.ts`) ; monde F-35 (Edwards, porte-avions) et 18 actions réelles ; témoins positifs sur mutations réelles (`aarOff` inopérant, garde de `trapLand`) ; 51 causes réelles dans la ligne de base datée | **fait 8 déc.** |
+| **V2** | Un arbitre unique du guidage (`engageGuidance(id)` : coupe les autres, refuse après éjection, garde l'exception du rendez-vous), puis l'union discriminée `guidance` (E1) ; les 51 causes corrigées et sorties de la ligne de base ; VOL-AVIONS + cours + e2e à jour | attend **D1** |
+| V3 | `__bh.verify` + crochet `afterEach` des e2e `journey` ; témoin dans le Labo | à faire |
+| V4 | Banc de mutation `scripts/mutate.ts`, score par domaine dans `check:proofs` et le Dashboard | à faire |
+| V5 | UI : pile Escape/Pause, `WindowManager`, barre haute en machines déclarées ; explorateur sur `__bh.ui` dans Chrome ; retrait de `src/ui/graph/current.ts` écrit à la main (2 775 lignes) au profit du graphe extrait | à faire |
+| V6 | Modes de jeu et montures de caméra (déclarées, explorées) ; A320 et vaisseaux dans l'explorateur (mondes A320 au sol/en vol, Ranger/Lander/Endurance) | à faire |
+| V7 | Activités, missions, guerre/formation/AAR à plusieurs appareils (mondes avec scénario) | à faire |
+| V8 | Session, salon, Crew (deux contrôleurs dans un même monde) | à faire |
+| V9 | Réglages et actions : graphes extraits des registres (`src/settings.ts`, keymap, `UiActionRegistry`, outils TARS) ; parité UI/`__bh`/TARS vérifiée par appel réel | à faire |
+| V10 | Retrait des modèles écrits à la main remplacés (sim/war/systems BFS, drapeaux de `current.ts`) ; les gardes textuelles restantes listées comme telles | au fil des lots |
+| V11 | Couverture des parcours : arêtes du graphe produit parcourues, trous listés | à faire |
+
+## 5. Mesures V1 (8 déc. 2026, M1 Max, HEAD `3eeda2312` + V1, `bun test tests/verify/`)
+
+- Profondeur 2 : **63 états, 216 transitions, 3,9 s** ; profondeur 3 : **188 états, 1 134 transitions, 21 s**.
+- **51 causes réelles** (49 à la profondeur 2, 2 de plus à 3), en trois familles :
+  - orbite, attente, break et récupération (⇧X) s'engagent par-dessus une autre automatisation, et les autres par-dessus
+    elles : aucune ne coupe les autres (`orbitStart`, `holdStart`, `breakStart`, `recoverStart`, et `tankerStart`, `ilsStart`,
+    `aeroStart`, `trapLand` envers ces quatre) ;
+  - la formation sur un appareil (`formOnAircraft`) pose son interception d'ombre par-dessus un ravitaillement ou un ILS ;
+  - après l'éjection, les automatismes du jet abandonné s'engagent encore (aucune fonction de départ ne lit `ejection`).
+- **Tiennent dans tout l'espace exploré** : Backspace coupe tout (FLT-2), l'A320 ne porte aucun automatisme du F-35
+  (FLT-3), un changement d'appareil n'emporte rien (FLT-4), manette et pose finies (FLT-6) — le travail du 6–7 déc. sur ces
+  points est confirmé par l'exploration.
+- Témoins positifs : `aarOff()` inopérant → 7 causes nouvelles dont `FLT-2 release` ; garde de `trapLand` retirée →
+  `FLT-3 trap`. Les deux passaient les 16 suites de `check:proofs`.
+- Non vérifié : l'accessibilité de chaque cause depuis l'UI (une touche peut être bloquée en amont, en éjection par exemple) —
+  V3 le dira par les parcours.
+
+## 6. Décisions de Sam
+
+- **D1 (avant V2)** : la sémantique des automatismes concurrents. Proposition : **le dernier ordre l'emporte** (engager un
+  automatisme coupe les autres, comme le font déjà ILS, AAR, interception, voltige, appontage depuis le 7 déc.), sauf le
+  rendez-vous du ravitaillement ; **après l'éjection, tout départ d'automatisme est refusé** avec un message.
+- D2 : l'outil des machines déclarées (E1) — une petite `defineMachine` locale typée (proposée) ou XState (dépendance à
+  examiner selon CLAUDE.md : licence, bundle, Bun).
+- D3 : le seuil du score de mutation (proposé 90 %) et la place du banc (CI de nuit, pas pre-push).

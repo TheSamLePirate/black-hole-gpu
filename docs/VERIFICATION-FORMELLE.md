@@ -7,6 +7,15 @@
 >
 > **Réflexe permanent (bug ou nouveau système) :** À **chaque** système touché et à **chaque** bug découvert, l'agent doit se poser immédiatement la question : *« Y a-t-il déjà un graphe et une vérification formelle pour ça ? »*. Si la réponse est non (ou partielle), il **étend le graphe / crée l'invariant + son témoin positif/négatif** dans le même lot afin que **100 % des systèmes du jeu** soient cartographiés et prouvés formellement, et qu'une classe de bug corrigée ne puisse plus jamais revenir.
 
+> **Requalification (audit du 8 décembre 2026, [PLAN-VERIFICATION-REELLE](PLAN-VERIFICATION-REELLE.md) §0).** Les piliers
+> ci-dessous mêlent trois natures : l'**inventaire AST** du pilier 0 (réel), des **gardes textuelles** (une sous-chaîne
+> présente dans un fichier) et des **modèles écrits à la main** (BFS des piliers 3, 6–8, 10–15, drapeaux de
+> `src/sim/graph/current.ts`), sans lien avec le code exécuté. Leurs « 0 violation » et « 0 contre-exemple » ne prouvent pas
+> le comportement du jeu : `aarOff()` rendu inopérant et la garde F-35 de `trapLand` neutralisée passaient les 16 suites.
+> **La vérification réelle commence avec l'explorateur sur le vrai code** (`tests/verify/`, lot V1) : 51 défauts réels du
+> guidage avion trouvés le 8 déc. et tenus dans une ligne de base datée. Lire « LIVRÉ » ci-dessous comme « garde en place »,
+> sauf pour le pilier 0 et l'explorateur.
+
 ---
 
 ## 1. Principes fondamentaux (pour tout agent LLM)
@@ -159,6 +168,11 @@ Tout comme `bun run dashboard` (`http://localhost:4700`) pilote le labo E2E, les
 ## 7. Commandes de référence
 
 ```bash
+# Explorateur sur le VRAI code (lot V1) : séquences d'actions réelles, invariants FLT-1..6 lus sur l'état vivant,
+# ligne de base datée (tests/verify/flight-baseline.ts) et deux témoins positifs par mutation du code — ~11 s
+bun run check:explore
+EXPLORE_DEPTH=3 bun test tests/verify/flight-explore.test.ts -t baseline   # plus profond : 188 états, ~21 s
+
 # Suite unifiée des 5 preuves formelles (< 200 ms, exécutée aussi dans `bun run check` et pre-push)
 bun run check:proofs
 
