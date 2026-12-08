@@ -327,3 +327,13 @@ explore l'atterrissage de l'autopilote de guerre : son approche ILS, brins ou po
 **Vérifié** : la règle du tuyau, sur le vrai code ; rien du cours n'est faux. **Observé, écrit au cours** : sans le « cleared contact »,
 le panier se verrouille quand même (comme un vrai). **Ouvert, inchangé** : le pilotage du jet derrière le panier (modes automatique,
 assisté et manuel, `controller/aar.ts`) n'est pas exploré, et l'e2e `aar` n'a pas revolé la recette de d97a6ee4.
+
+## 2026-12-08 — Avions, leçon 12 : incarner un ailier du même type n'emporte plus les automatismes (code changé ; vérifié par l'explorateur, recette non revolée)
+
+L'explorateur de la flotte (`tests/verify/fleet-explore.test.ts`, PLAN-VERIFICATION-REELLE V7) a trouvé ceci : prendre un F-35 de
+la flotte depuis un F-35 gardait l'ILS, l'orbite, le rendez-vous du ravitaillement ou l'AP de l'appareil quitté. La page ne
+change de véhicule, ce qui efface tout, que si le type change. `possess` efface maintenant lui-même. La leçon 12 disait déjà que
+les tenues ne suivaient pas ; elle dit maintenant que rien ne suit, même vers le même type (VOL-AVIONS et apprendre-avions.html).
+
+**Vérifié** : l'explorateur (249 états, 0 contre-exemple), 18 chemins de vivacité, le banc `fleet` à 90,7 %. **Ouvert** : l'e2e
+`war-fleet` et `apprendre-avions.e2e.test.ts` ne sont pas relancés.

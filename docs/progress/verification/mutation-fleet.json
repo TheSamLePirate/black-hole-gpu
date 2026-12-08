@@ -1,0 +1,72 @@
+{
+ "domain": "fleet",
+ "text": "the air fleet: controller/airfleet.ts possess, fleetOrder, fleetRemove (what is only said left out)",
+ "date": "2026-12-08T19:32:40.344Z",
+ "commit": "615dc289b",
+ "dirty": true,
+ "host": "MacBook-Pro-de-olivier",
+ "mutants": 54,
+ "killed": 49,
+ "score": 0.9074,
+ "threshold": 0.9,
+ "verify": [
+  "bun test tests/verify/fleet-explore.test.ts -t accepted where",
+  "bun test tests/verify/fleet-explore.test.ts -t the fleet's book"
+ ],
+ "equivalent": [
+  {
+   "id": "statement-removed:controller/airfleet.ts:279:possess:left_.extra = true;",
+   "file": "src/controller/airfleet.ts",
+   "line": 279,
+   "why": "the craft left is made by member(), which sets `extra: true` itself — the line says it again (airfleet.ts member)"
+  },
+  {
+   "id": "comparison-flipped:controller/airfleet.ts:360:fleetRemove:(this.s.wingmen ?? 0) > 0",
+   "file": "src/controller/airfleet.ts",
+   "line": 360,
+   "why": "`> 0` turned `>= 0`: at 0 the setting is written Math.max(0, 0 − 1) = 0, what it was — the same setting"
+  }
+ ],
+ "survivors": [
+  {
+   "id": "guard-disabled:controller/airfleet.ts:230:possess:!left && !ejected",
+   "file": "src/controller/airfleet.ts",
+   "line": 230,
+   "op": "guard-disabled",
+   "before": "!left && !ejected",
+   "after": "false"
+  },
+  {
+   "id": "statement-removed:controller/airfleet.ts:255:possess:this.damageA320();",
+   "file": "src/controller/airfleet.ts",
+   "line": 255,
+   "op": "statement-removed",
+   "before": "this.damageA320();",
+   "after": ";"
+  },
+  {
+   "id": "statement-removed:controller/airfleet.ts:273:possess:W.lastP = [...to.p];",
+   "file": "src/controller/airfleet.ts",
+   "line": 273,
+   "op": "statement-removed",
+   "before": "W.lastP = [...to.p];",
+   "after": ";"
+  },
+  {
+   "id": "statement-removed:controller/airfleet.ts:287:possess:W.lastP = [...to.p];",
+   "file": "src/controller/airfleet.ts",
+   "line": 287,
+   "op": "statement-removed",
+   "before": "W.lastP = [...to.p];",
+   "after": ";"
+  },
+  {
+   "id": "statement-removed:controller/airfleet.ts:322:fleetOrder:w.td = null;",
+   "file": "src/controller/airfleet.ts",
+   "line": 322,
+   "op": "statement-removed",
+   "before": "w.td = null;",
+   "after": ";"
+  }
+ ]
+}

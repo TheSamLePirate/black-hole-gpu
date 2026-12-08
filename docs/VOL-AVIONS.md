@@ -709,6 +709,10 @@ l'A320.
   formation* le ramène.
 - **Incarner un appareil qui suit un plan de vol** : son plan devient le vôtre — engagez NAV (A320 : AP1 et NAV ; F-35 : ⇧M) pour le
   suivre. L'appareil que vous quittez rejoint votre formation.
+- **Incarner un appareil, c'est changer d'appareil** : rien de ce qui pilotait l'appareil quitté ne vous suit (ILS, orbite,
+  ravitaillement, pilote automatique, maintiens, NAV), même vers un appareil du même type. Engagez ceux du nouveau. Avant le
+  8 décembre 2026, d'un F-35 à un autre, l'ILS ou l'orbite continuait sur l'appareil pris ; c'est corrigé et prouvé
+  (`tests/verify/fleet-explore.test.ts`).
 - Un appareil envoyé atterrir rejoint l'axe de la piste la plus proche (1 800 m au moins pour l'A320, 1 200 pour le F-35) 12 km avant
   le seuil à 900 m au-dessus, puis se pose seul et s'arrête sur l'axe.
 - **Avec un A320 dans la formation, menez-la à sa vitesse** : sous sa VMO (350 kt indiqués) — 170 m/s à 3 000 m (≈ 285 kt

@@ -302,7 +302,7 @@ function stepMutants(
   name: string,
   /** flips: no strictness flips at all; continuous: no flip of a comparison against a continuous measure (its text matches) —
    *  a flip there changes only an exact tie; skipCases: a switch's clauses the explorer does not drive */
-  opt: { flips?: boolean; continuous?: RegExp; skipCases?: string[] } = {},
+  opt: { flips?: boolean; continuous?: RegExp; skipCases?: string[]; words?: RegExp } = {},
 ): Mutant[] {
   const out: Mutant[] = [];
   const sf = src(file, read(file));
@@ -334,37 +334,69 @@ function stepMutants(
   walk(f.body, (n) => {
     if (skipped(n)) return;
     if (ts.isIfStatement(n)) add("guard-disabled", n.expression, "false", n.expression.getText(sf).slice(0, 40));
-    if (ts.isExpressionStatement(n)) add("statement-removed", n, ";", n.getText(sf).slice(0, 40));
+    // (words: the statements that only say something — a message, a radio call —, out: no proof of state can see them)
+    if (ts.isExpressionStatement(n) && !opt.words?.test(n.getText(sf))) add("statement-removed", n, ";", n.getText(sf).slice(0, 40));
     if (opt.flips !== false && ts.isBinaryExpression(n) && FLIP[n.operatorToken.kind] && !opt.continuous?.test(n.getText(sf)))
       add("comparison-flipped", n.operatorToken, FLIP[n.operatorToken.kind]!, n.getText(sf).slice(0, 40));
   });
   return out;
 }
 
-/** The objectives' kinds the mission explorer drives (tests/verify/mission-explore.test.ts); the others are V7's rest. */
-const MISSION_KINDS_LEFT = ["qual", "route", "eclipse", "formation", "show"];
-
 /** The missions' engine and the air refuelling's hose (V7): pure steps, judged by their explorers. */
 const MISSIONS_DOMAIN: Domain = {
   id: "missions",
   text:
-    "the missions' engine (game/mission.ts missionStep: reach, destroy, identify, escort, protect, land, triggers on time and " +
-    `done — not yet ${MISSION_KINDS_LEFT.join(", ")}; no strictness flip on a distance) and the refuelling's hose (game/aar.ts ` +
-    "aarStep: no strictness flips — its comparisons are against continuous measures, a flip changes only an exact tie)",
+    "the missions' engine (game/mission.ts missionStep: every objective kind and trigger — mission-explore and " +
+    "mission-kinds-explore —; no strictness flip on a distance, a height over the ground or the Sun's share hidden) and the " +
+    "refuelling's hose (game/aar.ts aarStep: no strictness " +
+    "flips — its comparisons are against continuous measures, a flip changes only an exact tie)",
   threshold: 0.9,
-  verify: [["bun", "test", "tests/verify/mission-explore.test.ts", "tests/verify/aar-explore.test.ts", "-t", "fuel only|ended missions"]],
+  verify: [
+    [
+      "bun",
+      "test",
+      "tests/verify/mission-explore.test.ts",
+      "tests/verify/mission-kinds-explore.test.ts",
+      "tests/verify/aar-explore.test.ts",
+      "-t",
+      "fuel only|ended missions|route, formation",
+    ],
+  ],
   equivalent: {
     "aar.ts:287:aarStep:s.t = 0;":
       "the phase's time at the contact: nothing reads it while locked (aarStep's contact branch does not; the breakaway and the " +
       "disconnect set it to 0 as they leave; no reader of `.s.t` outside game/aar.ts — grep, 8 Dec 2026)",
   },
   mutants: (read) => [
-    ...stepMutants(read, "src/game/mission.ts", "missionStep", { skipCases: MISSION_KINDS_LEFT, continuous: /distM\(|Math\.abs\(/ }),
+    // (continuous measures: a distance, a height over the ground, the share of the Sun hidden)
+    ...stepMutants(read, "src/game/mission.ts", "missionStep", { continuous: /distM\(|Math\.abs\(|\.agl\b|sunHidden/ }),
     ...stepMutants(read, "src/game/aar.ts", "aarStep", { flips: false }),
   ],
 };
 
-export const DOMAINS: Domain[] = [GUIDANCE_DOMAIN, ESCAPE_DOMAIN, MISSIONS_DOMAIN];
+/** The air fleet (V7): a craft taken over, an order given, a member removed — judged by the fleet's explorer. */
+const FLEET_DOMAIN: Domain = {
+  id: "fleet",
+  text: "the air fleet: controller/airfleet.ts possess, fleetOrder, fleetRemove (what is only said left out)",
+  threshold: 0.9,
+  verify: [
+    // (the quick one first: what must be accepted and refused, each path judged; then the explorer)
+    ["bun", "test", "tests/verify/fleet-explore.test.ts", "-t", "accepted where"],
+    ["bun", "test", "tests/verify/fleet-explore.test.ts", "-t", "the fleet's book"],
+  ],
+  equivalent: {
+    "possess:left_.extra = true;":
+      "the craft left is made by member(), which sets `extra: true` itself — the line says it again (airfleet.ts member)",
+    "fleetRemove:(this.s.wingmen ?? 0) > 0":
+      "`> 0` turned `>= 0`: at 0 the setting is written Math.max(0, 0 − 1) = 0, what it was — the same setting",
+  },
+  mutants: (read) =>
+    ["possess", "fleetOrder", "fleetRemove"].flatMap((f) =>
+      stepMutants(read, "src/controller/airfleet.ts", f, { words: /^this\.(onPilotMessage|onRadio)\?\./ }),
+    ),
+};
+
+export const DOMAINS: Domain[] = [GUIDANCE_DOMAIN, ESCAPE_DOMAIN, MISSIONS_DOMAIN, FLEET_DOMAIN];
 
 /** The copy of the tree the mutants are written into: the code and the tests copied, the dependencies and the assets linked. */
 function makeCopy(): string {

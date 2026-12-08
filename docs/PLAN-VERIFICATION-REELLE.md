@@ -86,7 +86,7 @@ mesure (chaque arête extraite parcourue par l'explorateur ou un e2e `journey`),
 | **V5c** | L'e2e `ui-explore` (contract) : chaque surface de `__bh.ui` ouverte, fermée par la vraie touche Escape puis par son action, sa couche réelle ; par paires, Escape ferme celle que le navigateur dessine devant ; les modes par `__bh.mode` contre `MODE_STEP_EFFECTS` ; **ce qu'il a fait corriger** : la couche réelle (z calculé) décide d'Escape pour toute surface inscrite avec son élément (Labo 4, photo 40, assistance visuelle 48, replay et télescope 60), le tiroir du télescope a sa propre entrée, `help-shortcuts`/`hud-details`/caméra/ciel/observer dans le registre, MissionSelect revient d'où il a été ouvert ; les pièges d'écriture de l'e2e consignés (E2E.md règle 17) et gardés (`tests/e2e-ui-guard.test.ts`, `assertInGame`) ; domaine de mutation `escape` | **fait 8 déc.** (§5 nonies) |
 | **V5d** | `src/ui/graph/current.ts` (écrit à la main) **tenu aux mesures** de la vraie page : `tests/ui-graph-measured.test.ts` compare, pour chaque surface de `__bh.ui`, son z et son Escape aux mesures de `ui-explore` (`docs/progress/verification/ui-explore.json`), et la présence dans le registre ; un écart corrigé (`observe-panel` : z 60, le tiroir du télescope). **Pas retiré** : le recensement, le tableau de bord et ses tests le lisent ; ses transitions (59), encore déclaratives, vont à V10 | **fait 8 déc.** (tenu aux mesures) ; retrait des transitions : V10 |
 | V6 | Modes de jeu et montures de caméra (déclarées, explorées) ; A320 et vaisseaux dans l'explorateur (mondes A320 au sol/en vol, Ranger/Lander/Endurance) | **en cours** : monde `air-A320` (8 déc. : ⌫ désarme NAV/LOC/APPR, « voler vers » arme vraiment la NAV) ; **les vaisseaux** (8 déc., §5 decies : ⌫ en `releaseFlight` dans le contrôleur, le changement de vaisseau ne garde plus l'autopilote) ; restent l'A320 au sol (roulage), les montures de caméra |
-| V7 | Activités, missions, guerre/formation/AAR à plusieurs appareils (mondes avec scénario) | **en cours** (8 déc., §5 undecies) : le moteur des missions (`missionStep`, MSN-1..7) et le tuyau du ravitaillement (`aarStep`, AAR-1..8) explorés, domaine de mutation `missions` **99,2 %** ; l'atterrissage de l'autopilote de guerre (monde `war-land-B`, guidage 94,6 %) ; restent les genres d'objectifs qual/route/éclipse/formation/démonstration, la formation et la guerre à plusieurs appareils |
+| V7 | Activités, missions, guerre/formation/AAR à plusieurs appareils (mondes avec scénario) | **en cours** (8 déc., §5 undecies) : le moteur des missions (`missionStep`, MSN-1..7) et le tuyau du ravitaillement (`aarStep`, AAR-1..8) explorés, domaine de mutation `missions` **99,4 %** avec tous les genres d'objectifs ; l'atterrissage de l'autopilote de guerre (monde `war-land-B`, guidage 94,6 %) ; **la flotte** (`fleet-explore`, banc `fleet` **90,7 %** ; la prise d'un ailier du même type n'emporte plus les automatismes — corrigé) ; restent la loi de formation, la guerre (combat), le pilotage du ravitaillement |
 | V8 | Session, salon, Crew (deux contrôleurs dans un même monde) | à faire |
 | V9 | Réglages et actions : graphes extraits des registres (`src/settings.ts`, keymap, `UiActionRegistry`, outils TARS) ; parité UI/`__bh`/TARS vérifiée par appel réel | à faire |
 | V10 | Retrait des modèles écrits à la main remplacés (sim/war/systems BFS, drapeaux de `current.ts`) ; les gardes textuelles restantes listées comme telles | au fil des lots |
@@ -479,13 +479,84 @@ reste compté.
 panier. L'autorisation est un appel du ravitailleur, pas une propriété du coupleur. VOL-AVIONS ne promet une nouvelle
 autorisation qu'après un breakaway, ce que tient AAR-4.
 
+### Deuxième lot (8 déc. 2026, 19:30 UTC, M1 Max, HEAD `615dc289b` + ce lot)
+
+**Les autres genres d'objectifs** (`tests/verify/mission-kinds-explore.test.ts`) : la route basse, la formation tenue, l'éclipse,
+la démonstration, la qualification, et les déclencheurs sur une zone (`enter`) et une unité proche (`near`). Chaque genre est
+jugé par un modèle du monde écrit depuis sa déclaration dans `game/mission.ts`, pas depuis le code :
+
+- KIND-1 : la route est faite à ses deux portes franchies dans l'ordre, basses ; « 1/2 » est dit à la première ;
+- KIND-2 : la formation est faite après 10 s tenues sans rupture ;
+- KIND-3 : l'éclipse est faite après 10 s de totalité en tout ;
+- KIND-4 : un passage de démonstration compte en sortant de la zone, bas, plus d'une seconde dedans, les ailiers en place tout
+  du long ;
+- KIND-5 : la qualification est faite ou échouée, et la mission avec elle ;
+- KIND-6 : chaque déclencheur parle une fois, à sa première occasion.
+
+**Profondeur 7 : 32 926 états, 156 534 transitions, 0,9 s, 0 contre-exemple** ; témoins positifs et A/A.
+
+**Leçon d'abstraction.** La clé de l'explorateur ne retenait d'abord que le modèle du test. Deux chemins au même modèle, mais à
+un état différent du moteur (le « depuis » d'un passage de démonstration), ne faisaient qu'un : le banc l'a montré, un
+`delete R.since[k]` retiré survivait. La clé contient désormais la mémoire du moteur (`apart`, `since`, `fired`).
+
+**La flotte aérienne** (`tests/verify/fleet-explore.test.ts`). Le monde : le F-35B du joueur, deux ailiers du réglage (2, 3) et
+deux appareils de la flotte (Cinq, un F-35 ; Six, un A320), les dégâts actifs.
+
+Ses actions sont celles de la roue, de `__bh.camera` et de TARS :
+
+- les ordres (formation, attente, orbite, suivre, route, rentrer) ;
+- retirer, abattre, ajouter un membre ;
+- prendre un membre (`possess`), y compris TEXACO et depuis l'éjection ;
+- toucher l'avion du joueur ou un membre ;
+- les automatismes du joueur (ILS, orbite, ravitaillement, AP) ;
+- quelques états construits : un membre posé, le joueur au sol, pas de page, une page qui refuse, le Ranger garé.
+
+Invariants :
+
+- FLEET-1 : le carnet (rôle ⇔ ordre, TEXACO à part ; pas d'hippodrome pour un ailier ; l'IA vole avec les dégâts de son
+  appareil) ;
+- FLEET-2 : un ordre refusé ne change rien ; un ordre accepté est celui du membre (son mode, sa progression, l'altitude tenue)
+  et repart à neuf (ni course ni mémoire de formation reprise) ; un retrait ôte le membre, et un ailier du réglage décompte ce
+  réglage ;
+- FLEET-3 : une prise garde autant d'appareils, met le pilote dans le type pris et laisse l'appareil quitté à sa place, avec
+  ses dégâts et son indicatif. Rien ne suit le pilote : aucun automatisme, aucun maintien. La route du membre devient la sienne,
+  guidage construit ; TEXACO pris, le commandant est attendu ; depuis l'éjection, aucun appareil n'est laissé ;
+- FLEET-4 : un membre perdu, un appareil non aérien, pas de page : refusé ;
+- FLEET-5 : la flotte montrée.
+
+Un test de vivacité exige 18 chemins acceptés ou refusés comme il le faut.
+
+**Profondeur 2 : 249 états, 600 transitions, 35 s, 0 contre-exemple.** Témoin positif : la prise sans effacement, comme avant
+le correctif, est vue. Témoin négatif : un A/A.
+
+**Ce qu'il a fait corriger dans le jeu.** Prendre un ailier **du même type** (F-35 → F-35) emportait les automatismes de
+l'appareil quitté : un ILS, une orbite, le rendez-vous du ravitaillement ou l'AP continuaient sur l'appareil pris. La page ne
+change de véhicule (`switchVessel`, qui efface tout) que si le type change. `possess` efface maintenant lui-même
+(`clearAircraftModes`), comme FLT-4 le veut pour tout changement d'appareil. VOL-AVIONS, BH-API et le cours (leçon 12) sont
+corrigés : le cours disait déjà que les tenues ne suivaient pas.
+
+**Bancs** :
+
+- `fleet` : 25,0 % → 70,9 % → 83,3 % → **90,7 % (49/54)**, deux équivalents écartés avec leur raison ;
+- `missions` étendu à tous les genres : **99,4 % (155/156)**. Les inégalités sur la hauteur au-dessus du sol et la part du
+  Soleil cachée sont écartées comme mesures continues.
+
+Survivants assumés de `fleet` :
+
+- `!left && !ejected` : l'avion du joueur sans pose terrestre, hors de ce monde ;
+- `damageA320()` : un A320 endommagé pris voit ses pannes appliquées par le pas des dégâts dans les deux secondes (sondé), la
+  ligne les applique une image plus tôt ;
+- `W.lastP` ×2 : la prise d'un membre lointain ne doit pas passer pour un placement. Mon substitut de page ne déplace pas le
+  pilote, donc rien ne le juge ici ;
+- `w.td = null` : le point de toucher d'un atterrissage précédent, qu'aucun chemin court n'atteint.
+
+**Observé, laissé** : en vaisseau, la ligne « Vous » de `fleetMembers()` dit « f35 » (son type ne connaît que F-35 et A320).
+
 **Pas ici** :
 
-- les genres d'objectifs restants ;
-- la formation (`game/formation.ts`, `formflow.ts`) et la guerre à plusieurs appareils (`fleetorders.ts`) ;
-- les déclencheurs `near` et `enter` ;
-- le ravitaillement vu depuis le contrôleur (les modes automatique, assisté et manuel de `controller/aar.ts`), qui demande un
-  monde avec un ravitailleur.
+- la formation vue de l'intérieur (`game/formation.ts formationStep`, sa loi de commande) et la guerre (cibles, combat) ;
+- le ravitaillement vu depuis le contrôleur (les modes automatique, assisté et manuel de `controller/aar.ts`) ;
+- les ordres longs (atterrissage complet, interception) au-delà de deux pas.
 
 ## 6. Décisions de Sam
 

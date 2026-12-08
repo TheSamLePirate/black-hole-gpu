@@ -245,6 +245,10 @@ function possess(this: CameraController, k: number): string | null {
   const why = this.onPossess(to);
   if (why) return why;
   if (ejected) this.ejectEnd();
+  // (nothing of the craft left flies the one taken — its automations, holds and NAV stay behind, the AI's now: FLT-4's rule for a
+  // craft changed. V7's explorer found an ILS, an orbit, the tanker's rendezvous or the AP carried into a wingman of the same type:
+  // the page's onPossess switches the vessel — which clears them — only when the type changes)
+  this.clearAircraftModes();
   // (TEXACO taken over — W8 —: the pilot the tanker's captain once the swap is made)
   const tanker = !!w.texaco;
   this.craftDamage = w.dmg ?? null;
