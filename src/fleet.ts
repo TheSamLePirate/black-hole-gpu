@@ -169,7 +169,14 @@ export class Fleet {
     const P = this.coastRaw(f, t, exact);
     // (a coast that cannot be reckoned — a craft left low in the air, its arc through the ground —: where it
     // was left, carried by nothing, rather than NaN in every display and the contacts)
-    if (P.X.every(Number.isFinite) && P.V.every(Number.isFinite) && P.ax.every((a) => a.every(Number.isFinite))) return P;
+    // (and one finite but absurd — V6's camera explorer, 8 Dec 2026: the A320 left at 3 km in the air for half a second came
+    //  back at 1e170 with a velocity of 1e172 c, the thin air's decay of a « rails » orbit run in the low air; the camera then
+    //  NaN: what the NaN check let through. Plausible: no faster than three times its own speed (heliocentric: its body's
+    //  orbit included) plus 300 km/s, nor farther than that speed allows in the time gone — geometric units, c = 1)
+    const vMax = 3 * Math.hypot(...f.V) + 1e-3;
+    const plausible =
+      Math.hypot(...P.V) <= vMax && Math.hypot(P.X[0] - f.X[0], P.X[1] - f.X[1], P.X[2] - f.X[2]) <= vMax * Math.abs(t - f.t) + 1e-6;
+    if (plausible && P.X.every(Number.isFinite) && P.V.every(Number.isFinite) && P.ax.every((a) => a.every(Number.isFinite))) return P;
     return { X: f.X, V: f.V, ax: f.ax };
   }
 

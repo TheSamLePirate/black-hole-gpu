@@ -5,7 +5,7 @@ import { applyConfig, captureConfig } from "./craftsave";
 import { cameraFrame, setHomePose } from "../camera";
 import type { Vec3 } from "../physics";
 import { type Body, onOurSide } from "../targeting";
-import { mountPose, setMountVessel, shipToCamera } from "../mounts";
+import { mountPose, shipToCamera } from "../mounts";
 import { fleet, type Pose } from "../fleet";
 import { dockedFrame, isAircraft, isPlane, VESSEL_IDS, VESSELS, type VesselId } from "../vessels";
 import { mouth } from "../wormhole";
@@ -81,7 +81,7 @@ function turnAboutCom(this: CameraController, before: [Vec3, Vec3, Vec3] | null,
 
 /** A scene's start: the camera on the flown craft at a pose (home), at its attach point. */
 function flyFrom(this: CameraController, p: Pose) {
-  setMountVessel(fleet.active);
+  this.craftMounts(fleet.active);
   this.settleMount();
   this.placeOnPose(p);
 }
@@ -174,7 +174,7 @@ function switchVessel(this: CameraController, id: VesselId): string | null {
     fleet.config[old] = captureConfig(this);
     fleet.active = id;
     s.vessel = id;
-    setMountVessel(id);
+    this.craftMounts(id);
     applyConfig(this, fleet.config[id]);
     delete fleet.config[id];
     this.onJetStart();
@@ -214,7 +214,7 @@ function switchVessel(this: CameraController, id: VesselId): string | null {
   fleet.config[old] = captureConfig(this);
   fleet.active = id;
   s.vessel = id;
-  setMountVessel(id);
+  this.craftMounts(id);
   applyConfig(this, fleet.config[id]);
   delete fleet.config[id];
   this.clearAircraftModes();

@@ -719,7 +719,9 @@ l'A320.
   ravitaillement, pilote automatique, maintiens, NAV), même vers un appareil du même type. Engagez ceux du nouveau. Avant le
   8 décembre 2026, d'un F-35 à un autre, l'ILS ou l'orbite continuait sur l'appareil pris ; c'est corrigé et prouvé
   (`tests/verify/fleet-explore.test.ts`). De même, un A320 quitté avec AP1 ou NAV armé les retrouve coupés quand on le
-  reprend (corrigé le même jour, `tests/verify/flight-explore.test.ts`, FLT-3).
+  reprend (corrigé le même jour, `tests/verify/flight-explore.test.ts`, FLT-3). Un avion laissé en vol reste là où on l'a
+  laissé, suspendu ; avant le 8 décembre 2026, repris après une demi-seconde, il pouvait revenir sans position (`NaN`).
+  Une vue propre à l'A320 (hublot, train, dérive) revient à la poursuite sur un autre appareil.
 - Un appareil envoyé atterrir rejoint l'axe de la piste la plus proche (1 800 m au moins pour l'A320, 1 200 pour le F-35) 12 km avant
   le seuil à 900 m au-dessus, puis se pose seul et s'arrête sur l'axe.
 - **Avec un A320 dans la formation, menez-la à sa vitesse** : sous sa VMO (350 kt indiqués) — 170 m/s à 3 000 m (≈ 285 kt

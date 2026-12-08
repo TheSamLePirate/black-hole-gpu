@@ -21,7 +21,7 @@ import { gradeDocking } from "../game/report";
 import { t, tf } from "../i18n";
 import { betaToCoord, zamoBeta } from "../landing";
 import { add, cross, dot, lin, sub } from "../math/vec3";
-import { setMountVessel } from "../mounts";
+
 import type { Vec3 } from "../physics";
 import type { Want } from "../pilot";
 import { mapToRest } from "../system/local-patch";
@@ -324,7 +324,7 @@ function holeSwitch(this: CameraController, id: VesselId): string | null {
   if (!to) return tf("{0}: not found", VESSELS[id].name);
   fleet.active = id;
   s.vessel = id;
-  setMountVessel(id);
+  this.craftMounts(id);
   this.pilot.auto = "none";
   this.pilot.hold = "none";
   this.pilot.throttle = 0;

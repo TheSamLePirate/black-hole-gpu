@@ -20,7 +20,7 @@ import { worldRunwaysUpdate } from "../world/runways3d";
 import { fleet } from "../fleet";
 import { VESSEL_IDS } from "../vessels";
 import { GEARS } from "../gear";
-import { setMountVessel } from "../mounts";
+
 import type { Settings, Target } from "../settings";
 import { defaultSettings, pickSettings, QUALITY } from "../settings";
 import type { CameraController } from "../controls";
@@ -1013,7 +1013,7 @@ export class GameTools {
     fleet.config = {};
     fleet.active = save.fleet?.active ?? s.vessel;
     s.vessel = fleet.active;
-    setMountVessel(fleet.active);
+    c.craftMounts(fleet.active);
     // (the camera straight at the saved craft's attach point, as a scene does: the last craft's pose kept
     // turned the ship by its own mount — a docking reloaded 169° off the port's axis, spun back at 30°/s)
     c.settleMount();

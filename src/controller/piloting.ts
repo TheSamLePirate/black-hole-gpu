@@ -24,13 +24,23 @@ import { giantWindAt } from "../system/giant-winds";
 import { GEAR, groundR, localAccel, localToZamo, planetFrame, toGlobal, toLocal, zamoBeta, zamoToLocal } from "../landing";
 import { circularSpeed, type FlightMode, type PilotInput } from "../pilot";
 import { JET } from "../game/jet";
-import { MOUNTS, mountKeys, mountPose, shipToCamera, type M3, type Mount, type MountPose, type OutsideView } from "../mounts";
+import {
+  MOUNTS,
+  mountKeys,
+  mountPose,
+  setMountVessel,
+  shipToCamera,
+  type M3,
+  type Mount,
+  type MountPose,
+  type OutsideView,
+} from "../mounts";
 import { blendCurve, blendPose } from "../cine/follow";
 import type { V3 } from "../cine/rig";
 import { upOf, viewBlend } from "./camrig";
 import { fleet } from "../fleet";
 import { fuelOn, loadShare } from "../engine";
-import { isAircraft, isPlane, VESSELS } from "../vessels";
+import { isAircraft, isPlane, VESSELS, type VesselId } from "../vessels";
 import { fuelFlow } from "../f35/engine";
 import type { GamepadInput } from "../gamepad";
 import { mouth } from "../wormhole";
@@ -75,6 +85,7 @@ declare module "../controls" {
     resetShipView: typeof resetShipView;
     viewReset: typeof viewReset;
     cycleMount: typeof cycleMount;
+    craftMounts: typeof craftMounts;
     shipPose: typeof shipPose;
     outsideView: typeof outsideView;
     aimShipViews: typeof aimShipViews;
@@ -554,6 +565,18 @@ function cycleMount(this: CameraController, dir: 1 | -1) {
   s.shipMount = keys[(i + dir + keys.length) % keys.length]!;
   this.viewReset();
   return s.shipMount as Mount;
+}
+
+/**
+ * The attach points made the craft's (setMountVessel), and the view kept only if it is one of them: another craft's own
+ * view — the A320's gear, window or fin top on the F-35 — back to the chase. V6's camera explorer found it kept: the
+ * panel said « Main gear » while the image was the chase (mountPose's fallback), and « previous » jumped to the missile.
+ */
+function craftMounts(this: CameraController, id: VesselId) {
+  setMountVessel(id);
+  const keys = mountKeys();
+  if (!keys.includes(this.hullMount)) this.hullMount = "chase";
+  if (!keys.includes(this.s.shipMount as Mount)) this.s.shipMount = this.hullMount;
 }
 
 /** Where the camera is on the ship now (between two attach points while the view moves). */
@@ -2325,6 +2348,7 @@ export function installPiloting(C: { prototype: CameraController }) {
     resetShipView,
     viewReset,
     cycleMount,
+    craftMounts,
     shipPose,
     outsideView,
     aimShipViews,

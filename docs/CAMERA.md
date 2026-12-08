@@ -53,6 +53,15 @@ target alone takes you to the mouth on your side.
 **An itinerary**: `__bh.tour(["saturn", "wormhole", "hole"])` voyages to each stop in turn, a pause at each — from
 the Earth: Saturn, the wormhole, down its throat, Gargantua.
 
+## Your craft's own views (attach points)
+
+V / ⇧V cycle the craft flown's attach points (`cycleMount`; `mountKeys()` — some are one craft's own: the A320's
+passenger window, main gear and fin top). At a change of craft (`switchVessel`, a scene, a save loaded, the Endurance
+on Gargantua's side) the controller's `craftMounts` sets the new craft's points, and a view that is not one of them —
+the A320's gear on the F-35 — goes back to the chase (since 8 Dec 2026, PLAN-VERIFICATION-REELLE V6: it was kept, the
+panel saying « Main gear » over the chase's image). Proved by `tests/verify/mount-explore.test.ts` (MNT-1…3, the F-35
+and the A320, 112 states at depth 3).
+
 ## The camera on any craft
 
 Target a craft — the fleet's, the ISS, an airliner of the traffic, a ship at sea, a wingman, another player's —

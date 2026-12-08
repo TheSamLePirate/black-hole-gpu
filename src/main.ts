@@ -242,7 +242,7 @@ import {
   type Body,
 } from "./targeting";
 import { HidPads } from "./gamepad";
-import { MOUNTS, mountKeys, mountPose, setMountVessel, shipToCamera, type Mount } from "./mounts";
+import { MOUNTS, mountKeys, mountPose, shipToCamera, type Mount } from "./mounts";
 import { fleet, fleetSpinStart, fleetStart } from "./fleet";
 import { recorder } from "./game/recorder";
 import { shownSpeed } from "./ui/hud/model";
@@ -2173,7 +2173,7 @@ async function main() {
     Object.assign(settings, defaultSettings(), keep, preset);
     // (the craft the scene flies: its attach points — fleetStart below places the others)
     fleet.active = settings.vessel;
-    setMountVessel(settings.vessel);
+    camera.craftMounts(settings.vessel);
     camera.settleMount();
     camera.newFlight();
     // (the last scene's voices let go, its callouts armed again)
@@ -2271,7 +2271,7 @@ async function main() {
     }
     // the fleet near the Earth (fleet.ts): the Endurance 800 km up, the Lander 500 km up; the craft flown
     // where the scene puts it — or, "fleet", where the fleet's start has it
-    setMountVessel(settings.vessel);
+    camera.craftMounts(settings.vessel);
     const starts = pose === "fleetSpin" ? fleetSpinStart(sim.time) : fleetStart(sim.time, settings.vessel);
     if ((pose === "fleet" || pose === "fleetSpin") && settings.ship && !isAircraft(settings.vessel))
       camera.flyFrom(starts[settings.vessel]);

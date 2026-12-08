@@ -85,7 +85,7 @@ mesure (chaque arête extraite parcourue par l'explorateur ou un e2e `journey`),
 | **V5b** | Modes de jeu : le vrai planificateur `game/modes.ts` `planMode` (exécuté par `setGameMode`, lu par les onglets de la barre haute) exploré sur tous les états atteignables depuis les départs du jeu, ses étapes par leurs effets déclarés (`src/verify/machines/modes.ts` `MODE_STEP_EFFECTS`, la spécification de `runModeStep`), MODE-1..4 + machine `MODE_MACHINE` | **fait 8 déc.** (§5 octies) ; les effets réels de `runModeStep` : V5c |
 | **V5c** | L'e2e `ui-explore` (contract) : chaque surface de `__bh.ui` ouverte, fermée par la vraie touche Escape puis par son action, sa couche réelle ; par paires, Escape ferme celle que le navigateur dessine devant ; les modes par `__bh.mode` contre `MODE_STEP_EFFECTS` ; **ce qu'il a fait corriger** : la couche réelle (z calculé) décide d'Escape pour toute surface inscrite avec son élément (Labo 4, photo 40, assistance visuelle 48, replay et télescope 60), le tiroir du télescope a sa propre entrée, `help-shortcuts`/`hud-details`/caméra/ciel/observer dans le registre, MissionSelect revient d'où il a été ouvert ; les pièges d'écriture de l'e2e consignés (E2E.md règle 17) et gardés (`tests/e2e-ui-guard.test.ts`, `assertInGame`) ; domaine de mutation `escape` | **fait 8 déc.** (§5 nonies) |
 | **V5d** | `src/ui/graph/current.ts` (écrit à la main) **tenu aux mesures** de la vraie page : `tests/ui-graph-measured.test.ts` compare, pour chaque surface de `__bh.ui`, son z et son Escape aux mesures de `ui-explore` (`docs/progress/verification/ui-explore.json`), et la présence dans le registre ; un écart corrigé (`observe-panel` : z 60, le tiroir du télescope). **Pas retiré** : le recensement, le tableau de bord et ses tests le lisent ; ses transitions (59), encore déclaratives, vont à V10 | **fait 8 déc.** (tenu aux mesures) ; retrait des transitions : V10 |
-| V6 | Modes de jeu et montures de caméra (déclarées, explorées) ; A320 et vaisseaux dans l'explorateur (mondes A320 au sol/en vol, Ranger/Lander/Endurance) | **en cours** : monde `air-A320` (8 déc. : ⌫ désarme NAV/LOC/APPR, « voler vers » arme vraiment la NAV) ; **les vaisseaux** (8 déc., §5 decies : ⌫ en `releaseFlight` dans le contrôleur, le changement de vaisseau ne garde plus l'autopilote) ; **l'A320 au sol** (8 déc. au soir : `a320-ground-explore`, GRD-1…5 ; le repoussage poussait l'A320 repris après un tour en F-35 — corrigé) ; restent les montures de caméra |
+| V6 | Modes de jeu et montures de caméra (déclarées, explorées) ; A320 et vaisseaux dans l'explorateur (mondes A320 au sol/en vol, Ranger/Lander/Endurance) | **fait 8 déc.** (hors e2e) : monde `air-A320` (8 déc. : ⌫ désarme NAV/LOC/APPR, « voler vers » arme vraiment la NAV) ; **les vaisseaux** (8 déc., §5 decies : ⌫ en `releaseFlight` dans le contrôleur, le changement de vaisseau ne garde plus l'autopilote) ; **l'A320 au sol** (8 déc. au soir : `a320-ground-explore`, GRD-1…5 ; le repoussage poussait l'A320 repris après un tour en F-35 — corrigé) ; **les montures de caméra** (8 déc. au soir : `mount-explore`, MNT-1…3 ; une vue de l'A320 gardée sur le F-35, et la position de l'A320 repris après une demi-seconde de F-35 devenue NaN — corrigés) |
 | V7 | Activités, missions, guerre/formation/AAR à plusieurs appareils (mondes avec scénario) | **en cours** (8 déc., §5 undecies) : le moteur des missions (`missionStep`, MSN-1..7) et le tuyau du ravitaillement (`aarStep`, AAR-1..8) explorés, domaine de mutation `missions` **99,4 %** avec tous les genres d'objectifs ; l'atterrissage de l'autopilote de guerre (monde `war-land-B`, guidage 94,6 %) ; **la flotte** (`fleet-explore`, banc `fleet` **90,7 %** ; la prise d'un ailier du même type n'emporte plus les automatismes — corrigé) ; **la loi de formation** (2 418 vols, banc `formation` **90,9 %** ; la place 4 du V et du losange coupe le leader en ralliant — consigné, ligne de base) ; **le jet derrière le panier** (`aar-law-explore`, 42 vols en boucle fermée ; la nouvelle approche par vent dépasse le panier de 4–5,4 m — consigné, 4 cas au cliquet) ; reste la guerre (combat) |
 | V8 | Session, salon, Crew (deux contrôleurs dans un même monde) | à faire |
 | V9 | Réglages et actions : graphes extraits des registres (`src/settings.ts`, keymap, `UiActionRegistry`, outils TARS) ; parité UI/`__bh`/TARS vérifiée par appel réel | **en grande partie** (8 déc., §5 duodecies) : les 405 réglages à leurs bornes par le vrai vérificateur de TARS contre le schéma de l'UI (PAR-1..4) — **TARS bornait mal les 15 réglages des panneaux dédiés (un voyage à 5 c accepté) : corrigé**, bornes en un seul module ; les 40 surfaces mesurées contre les voies de TARS (SURF-1..3) ; les touches égales par construction ; reste l'appel réel en page (e2e) |
@@ -401,6 +401,37 @@ Les invariants :
   (GRD-5) prouvés. Le cliquet passe de 5 à 4.
 - **Observation, non jugée** : rien n'empêche de rouler sur ses moteurs le tracteur encore attelé (`connected|thr|rolling`).
 - **Pas ici** : le roulage guidé par le réseau OSM (son chargement est asynchrone, depuis le réseau) ; les pannes.
+
+**Les montures de caméra** (`tests/verify/mount-explore.test.ts`, 8 déc. 2026 au soir, M1 Max). Depuis le F-35 et depuis
+l'A320 en vol, l'explorateur enchaîne :
+
+- le choix d'une vue, comme `setMount` (le poste, la poursuite, le train de l'A320) ;
+- les vues suivante et précédente (`cycleMount`) ;
+- la remise à zéro (`resetShipView`) ;
+- les changements d'appareil dans les deux sens ;
+- l'éjection.
+
+Invariants :
+
+- MNT-1 : la vue gardée et la dernière vue de coque appartiennent à l'appareil piloté ;
+- MNT-2 : la vue est une de la table ;
+- MNT-3 : la place de la caméra est finie.
+
+Profondeur 2 : 41 états ; profondeur 3 : 112 états et 369 transitions ; 0 contre-exemple après les corrections.
+
+- **Défaut 1, corrigé.** La vue du train de l'A320, gardée sur le F-35 : le panneau disait « Train principal » alors que
+  l'image était la poursuite (repli de `mountPose`), et « vue précédente » sautait sur `missile`. Correctif : `craftMounts`
+  (contrôleur) pose les points d'attache du nouvel appareil et ramène une vue étrangère à la poursuite. Les sept appels à
+  `setMountVessel` passent par lui. Témoin positif : l'ancien chemin est vu (`view:gear → switch:f35`).
+- **Défaut 2, corrigé, grave.** A320 → F-35 (0,5 s) → A320, et la position de l'A320 repris devenait `NaN`. `fleet.coast`
+  rendait, pour un avion laissé à 3 km dans l'air, une position finie mais absurde (10¹⁷⁰), avec une vitesse de 10¹⁷² c :
+  la décroissance d'orbite « sur rails » calculée dans l'air bas. Le garde existant ne refusait que `NaN`. Correctif : le
+  même repli (« là où il a été laissé ») pour un résultat invraisemblable, plus de 3 fois sa vitesse + 300 km/s ou plus
+  loin que ce temps ne le permet. La cause dans `coastRaw` reste : un avion laissé en vol reste suspendu là où il a été
+  laissé. FLT-6 ne l'avait pas vu, parce que la clé de l'explorateur de vol, sans la position, fusionnait cet état avec un
+  autre déjà visité.
+- **Vérifié** : les tests de la flotte (`fleet`, `fleet-coast`, `rails-mean-orbit`, `hole-endurance`, `dock-spin`…),
+  52/52.
 
 ## 5 undecies. V7 : les missions, le ravitaillement, l'atterrissage de guerre (8 déc. 2026, M1 Max, HEAD `1d9992394` + V7)
 
