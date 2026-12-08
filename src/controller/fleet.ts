@@ -184,6 +184,11 @@ function switchVessel(this: CameraController, id: VesselId): string | null {
     // (the throttle back to idle, as the other branch below: V4's explorer found the F-35's full power of a take-off run carried
     // to the A320 — at TOGA, its A/THR armed on its own)
     this.pilot.throttle = 0;
+    // (the craft taken flies nothing of the one left: V6's explorer found its autopilot and its hold carried — the Ranger's hover
+    // or docking flown on by the Lander)
+    this.pilot.auto = "none";
+    this.pilot.hold = "none";
+    this.recovering = null;
     this.rcsMode = "rotate";
     this.spaceRecover = null;
     this.guardTook = null;
@@ -221,6 +226,10 @@ function switchVessel(this: CameraController, id: VesselId): string | null {
   this.entryRun = null;
   this.pilot.throttle = 0;
   this.pilot.omega = [0, 0, 0];
+  // (the craft taken flies nothing of the one left — V6, as the branch above)
+  this.pilot.auto = "none";
+  this.pilot.hold = "none";
+  this.recovering = null;
   // (its own way of flying the air: the Ranger as a plane, the Lander as a rocket)
   s.flightMode = isPlane(id) ? "plane" : "rocket";
   this.sfCmd = null;

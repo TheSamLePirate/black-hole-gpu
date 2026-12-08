@@ -137,7 +137,10 @@ l'horizon du corps de référence, la **brune** en dessous ; le **repère fixe**
 | **Nœud** | — | la direction de la prochaine poussée planifiée | panneau (NODE) |
 
 Un maintien pointe le nez sur son marqueur et l'y garde ; il est aligné à moins de 5°. **⌫ (Retour arrière)** lâche
-tout (mission, maintien, autopilote).
+tout (mission, maintien, autopilote, récupération). **Changer de vaisseau** (la flotte, Tab) laisse aussi tout : le vaisseau
+pris ne vole rien de celui quitté (depuis le 8 déc. 2026 ; avant, son vol stationnaire, son amarrage ou son maintien
+continuaient sur le nouveau). Une protection peut ensuite prendre son propre autopilote — trop près d'un engin, le maintien en
+station ; le sol devant les moteurs, le vol stationnaire.
 
 ![Le HUD Espace : l'orbite, la cible, la prochaine poussée](progress/162_hud_space.jpg)
 
@@ -530,6 +533,13 @@ vole pas encore ces recettes).
 `VesselId = "ranger" | "lander" | "endurance" | "f35" | "a320"` (`src/vessels.ts`). `SPACECRAFT` = les trois premiers,
 toujours quelque part dans la flotte ; `isAircraft` = les deux derniers, posés sur une piste quand on les choisit ;
 `isPlane` = le Ranger et les avions (loi avion par défaut, piste). Spécifications : `VesselDef` (`vessels.ts`).
+
+**⌫ et le changement d'appareil, prouvés** (PLAN-VERIFICATION-REELLE V6, 8 déc. 2026) : la partie « vol » de ⌫ est
+`releaseFlight` (`controller/release.ts` : maintien, autopilote, récupérations, puis les modes d'un avion), appelée par
+`releaseControls` de `main.ts` ; `switchVessel` remet autopilote, maintien et récupération à zéro dans ses deux branches.
+L'explorateur `tests/verify/vessel-explore.test.ts` (Ranger, Lander, Endurance au-dessus de la Lune) vérifie, après chacun des
+12 autopilotes, 9 maintiens et la récupération, que ⌫ ne laisse rien et qu'un vaisseau pris ne vole rien de l'autre (198
+séquences), et que l'état reste borné (autopilote et maintien connus, manette dans [0, 1], position finie).
 
 | | Ranger | Lander | Endurance |
 |---|---|---|---|

@@ -263,6 +263,15 @@ sous 594 m. Mission refilmée sur kerr-mini (run 10, `20261203-023312-promo-miss
 **Ouvert** : la passe de ce court final est notée « Cut » (trop basse tout près), ce qui relève de la finale de 900 m et non du toucher ;
 l'attente de l'ailier n'est pas filmée.
 
+## 2026-12-08 (nuit) — Vaisseaux : changer de vaisseau ne garde plus l'autopilote (code changé ; vérifié par l'explorateur, recettes non revolées)
+
+L'explorateur des vaisseaux (PLAN-VERIFICATION-REELLE V6, `tests/verify/vessel-explore.test.ts`) a trouvé que changer de
+vaisseau emportait l'autopilote et le maintien du vaisseau quitté : le vol stationnaire, l'amarrage, le maintien en station
+ou un maintien prograde du Ranger continuaient sur le Lander ou l'Endurance. Le vaisseau pris part maintenant sans rien.
+⌫ passe par `releaseFlight` (même effet qu'avant : maintien, autopilote, récupération, puis les modes d'un avion).
+
+Non revolé en e2e : les recettes d'`apprendre-vaisseaux` qui changent de vaisseau en vol.
+
 ## 2026-12-08 (nuit) — A320 : ⌫ désarme NAV, LOC et l'approche ; « voler vers » arme vraiment la NAV (code changé ; vérifié par l'explorateur, recettes non revolées)
 
 Le monde A320 de l'explorateur (PLAN-VERIFICATION-REELLE V6 : l'avion vole 6 s avant d'être exploré, son AP1 s'engage alors) a

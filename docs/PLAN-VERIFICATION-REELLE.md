@@ -85,7 +85,7 @@ mesure (chaque arête extraite parcourue par l'explorateur ou un e2e `journey`),
 | **V5b** | Modes de jeu : le vrai planificateur `game/modes.ts` `planMode` (exécuté par `setGameMode`, lu par les onglets de la barre haute) exploré sur tous les états atteignables depuis les départs du jeu, ses étapes par leurs effets déclarés (`src/verify/machines/modes.ts` `MODE_STEP_EFFECTS`, la spécification de `runModeStep`), MODE-1..4 + machine `MODE_MACHINE` | **fait 8 déc.** (§5 octies) ; les effets réels de `runModeStep` : V5c |
 | **V5c** | L'e2e `ui-explore` (contract) : chaque surface de `__bh.ui` ouverte, fermée par la vraie touche Escape puis par son action, sa couche réelle ; par paires, Escape ferme celle que le navigateur dessine devant ; les modes par `__bh.mode` contre `MODE_STEP_EFFECTS` ; **ce qu'il a fait corriger** : la couche réelle (z calculé) décide d'Escape pour toute surface inscrite avec son élément (Labo 4, photo 40, assistance visuelle 48, replay et télescope 60), le tiroir du télescope a sa propre entrée, `help-shortcuts`/`hud-details`/caméra/ciel/observer dans le registre, MissionSelect revient d'où il a été ouvert ; les pièges d'écriture de l'e2e consignés (E2E.md règle 17) et gardés (`tests/e2e-ui-guard.test.ts`, `assertInGame`) ; domaine de mutation `escape` | **fait 8 déc.** (§5 nonies) |
 | **V5d** | `src/ui/graph/current.ts` (écrit à la main) **tenu aux mesures** de la vraie page : `tests/ui-graph-measured.test.ts` compare, pour chaque surface de `__bh.ui`, son z et son Escape aux mesures de `ui-explore` (`docs/progress/verification/ui-explore.json`), et la présence dans le registre ; un écart corrigé (`observe-panel` : z 60, le tiroir du télescope). **Pas retiré** : le recensement, le tableau de bord et ses tests le lisent ; ses transitions (59), encore déclaratives, vont à V10 | **fait 8 déc.** (tenu aux mesures) ; retrait des transitions : V10 |
-| V6 | Modes de jeu et montures de caméra (déclarées, explorées) ; A320 et vaisseaux dans l'explorateur (mondes A320 au sol/en vol, Ranger/Lander/Endurance) | **en cours** : monde `air-A320` (8 déc. : ⌫ désarme NAV/LOC/APPR, « voler vers » arme vraiment la NAV) ; restent l'A320 au sol (roulage), les vaisseaux, les montures de caméra |
+| V6 | Modes de jeu et montures de caméra (déclarées, explorées) ; A320 et vaisseaux dans l'explorateur (mondes A320 au sol/en vol, Ranger/Lander/Endurance) | **en cours** : monde `air-A320` (8 déc. : ⌫ désarme NAV/LOC/APPR, « voler vers » arme vraiment la NAV) ; **les vaisseaux** (8 déc., §5 decies : ⌫ en `releaseFlight` dans le contrôleur, le changement de vaisseau ne garde plus l'autopilote) ; restent l'A320 au sol (roulage), les montures de caméra |
 | V7 | Activités, missions, guerre/formation/AAR à plusieurs appareils (mondes avec scénario) | à faire |
 | V8 | Session, salon, Crew (deux contrôleurs dans un même monde) | à faire |
 | V9 | Réglages et actions : graphes extraits des registres (`src/settings.ts`, keymap, `UiActionRegistry`, outils TARS) ; parité UI/`__bh`/TARS vérifiée par appel réel | à faire |
@@ -349,6 +349,27 @@ suspect, non prouvé. À reproduire par une sonde ciblée avant toute correction
 
 **Banc de mutation** : domaine `escape` (36 mutants : règles de `ESCAPE_RULES`, choix du devant, pile, lien du WM, élément de
 chaque surface) **100 %** — après l'ajout d'UI-ESC-6 (une fenêtre ouverte vient devant), que le banc a montré manquant.
+
+## 5 decies. V6 : les vaisseaux (8 déc. 2026)
+
+**⌫ dans le contrôleur.** La partie « vol » de `releaseControls` (`main.ts`, une fermeture hors de portée d'un test) est
+devenue `releaseFlight` (`controller/release.ts`) : maintien, autopilote, récupérations, puis `releaseAircraft`. `main.ts`
+l'appelle et ne garde que ce qui est à la page (mission, cinématique, voyage, aéroport).
+
+**L'explorateur** `tests/verify/vessel-explore.test.ts`, trois mondes (Ranger, Lander, Endurance au-dessus de la Lune ; les deux
+autres placés à côté, à prendre) :
+
+- profondeur 1, chacun des 12 autopilotes, 9 maintiens et la récupération, puis un tiers de seconde de vol : VSL-3 (borné :
+  autopilote et maintien connus, manette dans [0, 1], position finie), rien ne lève ;
+- 198 séquences ciblées « un automatisme, puis ⌫ ou un autre vaisseau » : VSL-1 (⌫ ne laisse rien), VSL-2 (le vaisseau pris ne
+  vole rien de l'autre, jugé au changement même) ; témoin positif (l'autopilote remis après le changement : vu).
+
+**Ce qu'il a fait corriger** : changer de vaisseau gardait l'autopilote et le maintien (`pilot.newFlight` ne les remet pas) — le
+vol stationnaire ou l'amarrage du Ranger continuaient sur le Lander. Les deux branches de `switchVessel` les remettent à zéro.
+
+**Observé, voulu** : un tiers de seconde après certains changements, la protection de la sphère d'exclusion (`guardTook`,
+`kos`) prend le maintien en station — le vaisseau quitté était à 5 m (le placement du monde, pas les 3 km voulus) ; c'est la
+protection, comme le GCAS d'un avion, jugée hors de VSL-2.
 
 ## 6. Décisions de Sam
 

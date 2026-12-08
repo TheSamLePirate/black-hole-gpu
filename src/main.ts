@@ -4298,19 +4298,15 @@ async function main() {
   // stops EVERY active automation, cinematic, voyage, recovery, and airport broadcast mode.
   const releaseControls = () => {
     mission.stop(t("Mission stopped — you have the controls"));
-    camera.pilot.hold = "none";
-    if (camera.pilot.auto !== "none") pilotAuto(camera.pilot.auto);
-    camera.spaceRecover = null;
-    camera.recovering = null;
+    // (the flight's part — the hold, the autopilot, the recoveries, an aircraft's own modes: controller/release.ts, every
+    // craft, proved by the explorer — tests/verify/vessel-explore.test.ts, V6)
+    const let_ = camera.releaseFlight();
     if (camera.cinematic) camera.setCinematic(null);
     const vc = camera.viewController();
     if (vc !== camera && vc.cinematic) vc.setCinematic(null);
     if (vc.cineVoyage) vc.stopCineVoyage();
     if (vc.voyage) vc.endVoyage(false);
     if (airportState()) airportStop();
-    // (an aircraft's own modes too — its approach, formation, intercept, NAV, AP and A/THR: the same promise on every craft —
-    // controller/release.ts, audit FX-06)
-    const let_ = camera.releaseAircraft();
     if (let_.length) panel.toast(tf("You have the controls — {0} off", let_.join(", ")));
   };
   // the controls screen (ui/controls-screen.ts): from the pause menu, back to it

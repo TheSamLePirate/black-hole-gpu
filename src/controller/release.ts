@@ -15,6 +15,7 @@ declare module "../controls" {
   interface CameraController {
     releaseAircraft: typeof releaseAircraft;
     clearAircraftModes: typeof clearAircraftModes;
+    releaseFlight: typeof releaseFlight;
   }
 }
 
@@ -72,6 +73,32 @@ function releaseAircraft(this: CameraController): string[] {
   return [...new Set(let_)];
 }
 
+/**
+ * « Release the controls », the flight's part — every craft: the hold, the spacecraft's autopilot, the spacecraft's recovery
+ * and the aircraft's, then the aircraft's own modes (releaseAircraft). What was let go. main.ts's releaseControls (Backspace, the
+ * pause's item, TARS's `release`) calls it, then lets go what is the page's (the mission, a cinematic, a voyage, the airport
+ * view). Here since V6 (8 Dec 2026) so that the explorer (tests/verify/vessel-explore.test.ts) proves it on every craft.
+ */
+function releaseFlight(this: CameraController): string[] {
+  const let_: string[] = [];
+  const P = this.pilot;
+  if (P.hold !== "none") {
+    P.hold = "none";
+    let_.push(t("the hold"));
+  }
+  // (the autopilot given again: off — Pilot.setAuto toggles —, the throttle to idle with it, as the key always did)
+  if (P.auto !== "none") {
+    P.setAuto(P.auto);
+    let_.push(t("autopilot"));
+  }
+  if (this.spaceRecover) {
+    this.spaceRecover = null;
+    let_.push(t("recovery"));
+  }
+  this.recovering = null;
+  return [...new Set([...let_, ...this.releaseAircraft()])];
+}
+
 export function installRelease(C: { prototype: CameraController }) {
-  Object.assign(C.prototype, { releaseAircraft, clearAircraftModes });
+  Object.assign(C.prototype, { releaseAircraft, clearAircraftModes, releaseFlight });
 }
