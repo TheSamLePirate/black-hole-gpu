@@ -1,8 +1,32 @@
 /**
  * Pillar 8 — Network, Multiplayer, Coop, Formation/Combat Réseau & Crew Graph (`NET-1..NET-6` + BFS).
+ *
+ * NET-4 (the crew's authority, the thrust lever's guard) renvoie since V8 (8 Dec 2026) to the crew's explorer on the real
+ * executor and controller (tests/verify/crew-explore.test.ts, CREW-1…6) — it checked a file longer than 50 characters before.
+ * NET-2 (no menu holds a room's flight) renvoie to the session's explorer (tests/verify/session-explore.test.ts, SES-1) — the rule
+ * lives in game/session.ts since V8, main.ts repeated it at five holders before. NET-3/5 are TEXTUAL guards (a line present in the
+ * source); NET-6 a hand-written MODEL (its BFS fixes its own transitions).
  */
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { type ProofRef, proofRefIssues } from "../../verify/proof-ref";
+
+const CREW_EXPLORE = "tests/verify/crew-explore.test.ts";
+
+/** NET-2: no menu holds the flight in a room — explored on the real session (game/session.ts), every order of menus and rooms. */
+export const NET_SESSION_PROOF: ProofRef = { test: "tests/verify/session-explore.test.ts", invariant: "SES-1:ROOM-NEVER-HELD" };
+
+/** The crew's authority aboard, each claim proved by the crew's explorer on the real code (NET-4). */
+export const NET_CREW_PROOFS: readonly { claim: string; proof: ProofRef }[] = [
+  {
+    claim: "a crew screen's order is answered once, its retry never carried out twice",
+    proof: { test: CREW_EXPLORE, invariant: "CREW-2:ONCE" },
+  },
+  { claim: "the pilot's lock holds: under it no order acts", proof: { test: CREW_EXPLORE, invariant: "CREW-3:LOCKED-NOTHING" } },
+  { claim: "an order refused changes nothing aboard", proof: { test: CREW_EXPLORE, invariant: "CREW-4:REFUSED-NOTHING" } },
+  { claim: "an order answered « ✓ » was carried out", proof: { test: CREW_EXPLORE, invariant: "CREW-5:OK-MEANS-DONE" } },
+  { claim: "the thrust lever: the pilot first, one tablet at a time", proof: { test: CREW_EXPLORE, invariant: "CREW-6:PILOT-FIRST" } },
+];
 
 export type NetInvariantId =
   | "NET-1:GROUNDING-AND-INTEGRITY"
@@ -153,7 +177,9 @@ const ALL_INV: NetInvariantId[] = [
   "NET-6:BFS-MODEL-CHECK-ZERO-COUNTEREXAMPLES",
 ];
 
-export function verifyNetGraph(opts: { repoRoot?: string; injectModelBug?: boolean } = {}): NetVerificationReport {
+export function verifyNetGraph(
+  opts: { repoRoot?: string; injectModelBug?: boolean; crewProofs?: typeof NET_CREW_PROOFS; sessionProof?: ProofRef } = {},
+): NetVerificationReport {
   const root = opts.repoRoot ?? resolve(import.meta.dir, "../../..");
   const violations: NetViolation[] = [];
   const read = (rel: string) => {
@@ -180,13 +206,16 @@ export function verifyNetGraph(opts: { repoRoot?: string; injectModelBug?: boole
     }
   }
 
-  // NET-2: Room clock never frozen by Pause/Title
+  // NET-2: Room clock never frozen by Pause/Title — the session's rule explored on the real Session (V8), and the game's session
+  // given the room (a textual guard: main.ts passes `inRoom`)
+  for (const i of proofRefIssues(opts.sessionProof ?? NET_SESSION_PROOF, read))
+    violations.push({ id: "net2-proof", invariant: "NET-2:ROOM-CLOCK-NEVER-FROZEN", message: `no menu holds a room's flight: ${i}` });
   const mainSrc = read("src/main.ts") ?? "";
-  if (!mainSrc.includes("!netPanel.net?.room")) {
+  if (!/new Session\(\{[\s\S]{0,400}?inRoom:/.test(mainSrc)) {
     violations.push({
       id: "net2-room-pause-guard",
       invariant: "NET-2:ROOM-CLOCK-NEVER-FROZEN",
-      message: "main.ts must guard session.holdPause with !netPanel.net?.room",
+      message: "main.ts must give its Session the room (inRoom) — game/session.ts holds no menu in a room",
     });
   }
 
@@ -200,15 +229,14 @@ export function verifyNetGraph(opts: { repoRoot?: string; injectModelBug?: boole
     });
   }
 
-  // NET-4: Crew authority & lever guard
-  const lgSrc = read("src/net/lever-guard.ts") ?? "";
-  if (lgSrc.length < 50) {
-    violations.push({
-      id: "net4-lever-guard",
-      invariant: "NET-4:CREW-AUTHORITY-AND-LEVER-GUARD",
-      message: "src/net/lever-guard.ts missing or empty",
-    });
-  }
+  // NET-4: Crew authority & lever guard — each claim's explorer real (the file, the id written; the explorers run in check:explore)
+  for (const { claim, proof } of opts.crewProofs ?? NET_CREW_PROOFS)
+    for (const i of proofRefIssues(proof, read))
+      violations.push({
+        id: `net4-proof:${proof.invariant}`,
+        invariant: "NET-4:CREW-AUTHORITY-AND-LEVER-GUARD",
+        message: `${claim}: ${i}`,
+      });
 
   // NET-5: TARS room reachability
   const gtSrc = read("src/ai/game-tools.ts") ?? "";

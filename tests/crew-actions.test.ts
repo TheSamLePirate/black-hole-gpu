@@ -53,14 +53,14 @@ test("nothing in the catalogue nor the executor flies the craft", async () => {
 });
 
 /** a pilot's room, an executor and what it said */
-function rig(o: { lock?: boolean; fams?: string[]; role?: string } = {}) {
+function rig(o: { lock?: boolean; fams?: string[]; role?: string; tools?: Tool[]; roomRole?: string } = {}) {
   const sent: Record<string, unknown>[] = [];
   const toasts: string[] = [];
   const ran: { name: string; args: unknown }[] = [];
   const net = {
     room: {
       slot: 0,
-      role: "pilot",
+      role: o.roomRole ?? "pilot",
       members: [
         { slot: 0, name: "Ana", role: "pilot" },
         { slot: 2, name: "Ben", role: o.role ?? "instruments" },
@@ -81,7 +81,7 @@ function rig(o: { lock?: boolean; fams?: string[]; role?: string } = {}) {
   const exec = new CrewExec({
     camera: {} as never,
     settings: { netCrewActions: o.lock !== true } as never,
-    tools: () => [tool("flight_action")],
+    tools: () => o.tools ?? [tool("flight_action")],
     toast: (s) => toasts.push(s),
     nameOf: (s) => net.room.members.find((m) => m.slot === s)?.name ?? "?",
     families: () => (o.fams ?? ["config"]) as never,
@@ -89,6 +89,71 @@ function rig(o: { lock?: boolean; fams?: string[]; role?: string } = {}) {
   return { exec, net: net as never, sent, toasts, ran };
 }
 const order = (id: string, to = 0) => ({ kind: "crew-cmd", v: 1, id, to, act: "cfg.ack", args: {} });
+
+// The executor's gates and answer, each one a mutant of the bench's `crew` domain once survived (V8, 8 Dec 2026 — scripts/mutate.ts):
+// written so that taking the line away fails here.
+const ackTool = (run: Tool["run"], params: Tool["params"] = { action: { type: "string" } }): Tool => ({
+  name: "flight_action",
+  description: "",
+  params,
+  run,
+});
+test("the executor: a screen that is not the pilot's carries out nothing, answers nothing", async () => {
+  const r = rig({ roomRole: "instruments" });
+  await r.exec.handle(r.net, 2, order("a"));
+  expect(r.sent).toEqual([]);
+  expect(r.ran).toEqual([]);
+});
+test("the executor: a sender's burst answered, the next order over its pace refused as such", async () => {
+  const r = rig();
+  for (let i = 0; i < 9; i++) await r.exec.handle(r.net, 2, order(`p${i}`));
+  expect(r.sent.slice(0, 8).every((x) => x.ok === true)).toBe(true);
+  expect(r.sent[8]).toMatchObject({ ok: false, msg: "Trop d'ordres — un à la fois" });
+  expect(r.ran).toHaveLength(8);
+});
+test("the executor: a tool the game lacks — refused, saying which", async () => {
+  const r = rig({ tools: [] });
+  await r.exec.handle(r.net, 2, order("a"));
+  expect(r.sent[0]).toMatchObject({ ok: false, msg: "no tool flight_action" });
+});
+test("the executor: arguments the game's own tool refuses — refused, the tool not run", async () => {
+  let runs = 0;
+  const r = rig({ tools: [ackTool(() => ++runs, { action: { type: "string", enum: ["go_around"] } })] });
+  await r.exec.handle(r.net, 2, order("a"));
+  expect(r.sent[0]).toMatchObject({ ok: false });
+  expect(runs).toBe(0);
+});
+test("the executor: the tool's figures carried in the answer, its error said", async () => {
+  // (words no dictionary of the game knows: said as they are, in the console's language)
+  const r = rig({ tools: [ackTool(() => ({ note: "VFY tanks 1200", fuelKg: 1200 }))] });
+  await r.exec.handle(r.net, 2, order("a"));
+  expect(r.sent[0]).toMatchObject({ ok: true, msg: "VFY tanks 1200", data: { fuelKg: 1200 } });
+  const e = rig({
+    tools: [
+      ackTool(() => {
+        throw new Error("VFY engine 2 out");
+      }),
+    ],
+  });
+  await e.exec.handle(e.net, 2, order("a"));
+  expect(e.sent[0]).toMatchObject({ ok: false, msg: "VFY engine 2 out" });
+});
+test("the executor: two orders at once carried out one after the other (CK1)", async () => {
+  const log: string[] = [];
+  const r = rig({
+    tools: [
+      ackTool(async () => {
+        const n = log.length;
+        log.push(`start ${n}`);
+        await new Promise((f) => setTimeout(f, 5));
+        log.push(`end ${n}`);
+        return "ok";
+      }),
+    ],
+  });
+  await Promise.all([r.exec.handle(r.net, 2, order("a")), r.exec.handle(r.net, 2, order("b"))]);
+  expect(log).toEqual(["start 0", "end 0", "start 2", "end 2"]);
+});
 
 test("the executor: a crew screen's order for us, done through the game's tool, said and answered", async () => {
   const r = rig();

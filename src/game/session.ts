@@ -17,6 +17,9 @@ export interface SessionDeps {
   rendering(): boolean;
   /** a replay playing (ReplayPlayer.active) */
   replaying(): boolean;
+  /** in a network room (netPanel.net?.room): the room's clock is common — no menu holds the flight (V8: the one place that says
+   *  it; main.ts repeated `if (room) return` at five holders before, the network graph's NET-2 only checked one was written) */
+  inRoom?(): boolean;
 }
 
 export class Session {
@@ -30,8 +33,9 @@ export class Session {
 
   constructor(private d: SessionDeps) {}
 
-  /** a menu holds the game (the pause, the title, the missions) — not in a room */
+  /** a menu holds the game (the pause, the title, the missions) — not in a room: there, its holders wait, held again once out */
   get paused(): boolean {
+    if (this.d.inRoom?.()) return false;
     return this.legacyPaused || this.pauseHolders.size > 0;
   }
   set paused(on: boolean) {

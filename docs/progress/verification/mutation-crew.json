@@ -1,0 +1,18 @@
+{
+ "domain": "crew",
+ "text": "the crew's orders: ui/crew-exec.ts CrewExec.handle (sender, lock, pace, family, answer), approachAnswer",
+ "date": "2026-12-08T22:26:28.584Z",
+ "commit": "06b1f56ba",
+ "dirty": true,
+ "host": "MacBook-Pro-de-olivier",
+ "mutants": 25,
+ "killed": 25,
+ "score": 1,
+ "threshold": 0.9,
+ "verify": [
+  "bun test tests/crew-actions.test.ts tests/crew-aar.test.ts tests/crew-lang.test.ts",
+  "bun test tests/verify/crew-explore.test.ts"
+ ],
+ "equivalent": [],
+ "survivors": []
+}

@@ -67,13 +67,13 @@ const walk = (n: ts.Node, f: (n: ts.Node) => void) => {
   f(n);
   ts.forEachChild(n, (c) => walk(c, f));
 };
-/** a function declaration's node by its name */
+/** a function declaration's node by its name — or a class's method (V8: CrewExec.handle) */
 const fnNamed = (sf: ts.SourceFile, name: string) => {
-  let out: ts.FunctionDeclaration | null = null;
+  let out: ts.FunctionDeclaration | ts.MethodDeclaration | null = null;
   walk(sf, (n) => {
-    if (ts.isFunctionDeclaration(n) && n.name?.text === name) out = n;
+    if ((ts.isFunctionDeclaration(n) || ts.isMethodDeclaration(n)) && n.name?.getText(sf) === name) out ??= n;
   });
-  return out as ts.FunctionDeclaration | null;
+  return out as ts.FunctionDeclaration | ts.MethodDeclaration | null;
 };
 
 /** The aircraft's guidance: the arbiter, its table, the start functions' calls to it, Backspace's release. */
@@ -446,14 +446,28 @@ const FORMATION_DOMAIN: Domain = {
   mutants: (read) => stepMutants(read, "src/game/formation.ts", "formationStep", { flips: false, law: true }),
 };
 
-export const DOMAINS: Domain[] = [GUIDANCE_DOMAIN, ESCAPE_DOMAIN, MISSIONS_DOMAIN, FLEET_DOMAIN, FORMATION_DOMAIN];
+/** The crew's orders carried out aboard (V8): ui/crew-exec.ts's executor — its gates —, an approach's and a jet mode's answer. */
+const CREW_DOMAIN: Domain = {
+  id: "crew",
+  text: "the crew's orders: ui/crew-exec.ts CrewExec.handle (sender, lock, pace, family, answer), approachAnswer",
+  threshold: 0.9,
+  verify: [
+    // (the quick ones first: the executor's unit tests, then the explorer over the F-35, the A320 and the Ranger)
+    ["bun", "test", "tests/crew-actions.test.ts", "tests/crew-aar.test.ts", "tests/crew-lang.test.ts"],
+    ["bun", "test", "tests/verify/crew-explore.test.ts"],
+  ],
+  mutants: (read) => ["handle", "approachAnswer"].flatMap((f) => stepMutants(read, "src/ui/crew-exec.ts", f)),
+};
+
+export const DOMAINS: Domain[] = [GUIDANCE_DOMAIN, ESCAPE_DOMAIN, MISSIONS_DOMAIN, FLEET_DOMAIN, FORMATION_DOMAIN, CREW_DOMAIN];
 
 /** The copy of the tree the mutants are written into: the code and the tests copied, the dependencies and the assets linked. */
 function makeCopy(): string {
   const dir = mkdtempSync(join(tmpdir(), "kerr-mutate-"));
   for (const p of ["src", "tests", "scripts", "data", "package.json", "tsconfig.json", "bunfig.toml", "index.html"])
     if (existsSync(join(ROOT, p))) cpSync(join(ROOT, p), join(dir, p), { recursive: true });
-  for (const p of ["node_modules", "assets"]) if (existsSync(join(ROOT, p))) symlinkSync(join(ROOT, p), join(dir, p));
+  // (docs linked too: TARS's knowledge imports its pages — src/ai/knowledge.ts —, and the crew's domain builds his tools)
+  for (const p of ["node_modules", "assets", "docs"]) if (existsSync(join(ROOT, p))) symlinkSync(join(ROOT, p), join(dir, p));
   return dir;
 }
 

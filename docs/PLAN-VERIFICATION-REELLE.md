@@ -87,7 +87,7 @@ mesure (chaque arête extraite parcourue par l'explorateur ou un e2e `journey`),
 | **V5d** | `src/ui/graph/current.ts` (écrit à la main) **tenu aux mesures** de la vraie page : `tests/ui-graph-measured.test.ts` compare, pour chaque surface de `__bh.ui`, son z et son Escape aux mesures de `ui-explore` (`docs/progress/verification/ui-explore.json`), et la présence dans le registre ; un écart corrigé (`observe-panel` : z 60, le tiroir du télescope). **Pas retiré** : le recensement, le tableau de bord et ses tests le lisent ; ses transitions (59), encore déclaratives, vont à V10 | **fait 8 déc.** (tenu aux mesures) ; retrait des transitions : V10 |
 | V6 | Modes de jeu et montures de caméra (déclarées, explorées) ; A320 et vaisseaux dans l'explorateur (mondes A320 au sol/en vol, Ranger/Lander/Endurance) | **fait 8 déc.** (hors e2e) : monde `air-A320` (8 déc. : ⌫ désarme NAV/LOC/APPR, « voler vers » arme vraiment la NAV) ; **les vaisseaux** (8 déc., §5 decies : ⌫ en `releaseFlight` dans le contrôleur, le changement de vaisseau ne garde plus l'autopilote) ; **l'A320 au sol** (8 déc. au soir : `a320-ground-explore`, GRD-1…5 ; le repoussage poussait l'A320 repris après un tour en F-35 — corrigé) ; **les montures de caméra** (8 déc. au soir : `mount-explore`, MNT-1…3 ; une vue de l'A320 gardée sur le F-35, et la position de l'A320 repris après une demi-seconde de F-35 devenue NaN — corrigés) |
 | V7 | Activités, missions, guerre/formation/AAR à plusieurs appareils (mondes avec scénario) | **en cours** (8 déc., §5 undecies) : le moteur des missions (`missionStep`, MSN-1..7) et le tuyau du ravitaillement (`aarStep`, AAR-1..8) explorés, domaine de mutation `missions` **99,4 %** avec tous les genres d'objectifs ; l'atterrissage de l'autopilote de guerre (monde `war-land-B`, guidage 94,6 %) ; **la flotte** (`fleet-explore`, banc `fleet` **90,7 %** ; la prise d'un ailier du même type n'emporte plus les automatismes — corrigé) ; **la loi de formation** (2 418 vols, banc `formation` **90,9 %** ; la place 4 du V et du losange coupe le leader en ralliant — consigné, ligne de base) ; **le jet derrière le panier** (`aar-law-explore`, 42 vols en boucle fermée ; la nouvelle approche par vent dépasse le panier de 4–5,4 m — consigné, 4 cas au cliquet) ; reste la guerre (combat) |
-| V8 | Session, salon, Crew (deux contrôleurs dans un même monde) | **commencé 8 déc.** : la formation en salon (`ui/netsession.ts formation`) est une action de l'explorateur de vol (`netform`, une vraie `NetSession`, l'autre pilote une piste simulée 300 m devant) : FLT-1/3/5 et la machine du guidage la jugent sur tous les mondes ; restent deux contrôleurs réels dans un salon (le serveur de `net-rooms.test.ts`), Crew, l'horloge de salon sous pause |
+| V8 | Session, salon, Crew (deux contrôleurs dans un même monde) | **commencé 8 déc.** : la formation en salon (`ui/netsession.ts formation`) est une action de l'explorateur de vol (`netform`, une vraie `NetSession`, l'autre pilote une piste simulée 300 m devant) : FLT-1/3/5 et la machine du guidage la jugent sur tous les mondes ; **les ordres de Crew** (8 déc. au soir, §5 quattuordecies : `crew-explore`, CREW-1…6 sur le vrai exécuteur et les vrais outils, F-35B/A320/Ranger ; un « ✓ » rendu pour un mode ou un ILS refusés — corrigé ; NET-4 renvoie à l'explorateur) ; restent deux contrôleurs réels dans un salon (le serveur de `net-rooms.test.ts`), l'horloge de salon sous pause |
 | V9 | Réglages et actions : graphes extraits des registres (`src/settings.ts`, keymap, `UiActionRegistry`, outils TARS) ; parité UI/`__bh`/TARS vérifiée par appel réel | **en grande partie** (8 déc., §5 duodecies) : les 405 réglages à leurs bornes par le vrai vérificateur de TARS contre le schéma de l'UI (PAR-1..4) — **TARS bornait mal les 15 réglages des panneaux dédiés (un voyage à 5 c accepté) : corrigé**, bornes en un seul module ; les 40 surfaces mesurées contre les voies de TARS (SURF-1..3) ; les touches égales par construction ; reste l'appel réel en page (e2e) |
 | V10 | Retrait des modèles écrits à la main remplacés (sim/war/systems BFS, drapeaux de `current.ts`) ; les gardes textuelles restantes listées comme telles | **lots 1–3 faits 8 déc.** (§5 terdecies ; lot 3 : BFS de la guerre et des manœuvres retirés, renvois aux explorateurs) : les drapeaux du graphe de simulation remplacés par des renvois vérifiés aux explorateurs, 5 obligations non prouvées au cliquet (les gardes spatiaux prouvés par FLT-7, une commande unique `pilotcmd.ts`), S-P1/S-P2/S-P4/S-P6 retirés, les 16 suites étiquetées par nature ; un défaut corrigé (le FMGC de l'A320 gardé à travers un changement d'appareil) ; suite : BFS guerre/activités/piliers, transitions UI |
 | V11 | Couverture des parcours : arêtes du graphe produit parcourues, trous listés | à faire |
@@ -855,6 +855,85 @@ Aucune ne fait tourner le jeu ; le message final le dit et renvoie à `check:exp
 - **Mis à jour** : le tableau de bord (`scripts/dashboard/proofs.ts` : cartes simulation, guerre et manœuvres, dont la
   liste S-P devenue fausse), la cartographie de la guerre, les natures dans `check:proofs`.
 - **Vérifié** : `war-graph`, `system-pillars`, `sim-graph` (23/23), `check:proofs`, `tsc` et Biome.
+
+## 5 quattuordecies. V8 : les ordres de l'équipage sur le vrai contrôleur (8 déc. 2026, M1 Max)
+
+**Ce qui est exploré.** Une console Crew (Ann, membre « instruments ») donne ses ordres au jeu du pilote. Le test
+`tests/verify/crew-explore.test.ts` les passe par le vrai code :
+
+- l'exécuteur `ui/crew-exec.ts CrewExec` (expéditeur, verrou, cadence, familles, réponse) ;
+- les vrais outils de TARS (`ai/game-tools.ts`), avec l'hôte réduit aux appels du contrôleur que `main.ts` lui donne ;
+- le vrai contrôleur des mondes de `flight-world.ts`.
+
+Ces ordres sont mêlés aux actions du pilote : éjection, ⌫, changement d'appareil, ravitaillement, ILS. Pour le Ranger, ce
+sont ses tenues et son vol stationnaire. L'explorateur parcourt toutes les suites jusqu'à la profondeur 2 sur trois mondes :
+`air-B` (33 états, 210 transitions), `air-A320` (10 états, 105 transitions) et `ranger-moon` (10 états, 60 transitions).
+L'explorateur sait désormais attendre une action asynchrone : `exploreAsync` dans `tests/verify/explorer.ts`, un seul
+parcours pour deux moteurs, l'un synchrone et l'autre asynchrone.
+
+**Ce qui est jugé.**
+
+- FLT-1…7 et la machine du guidage s'appliquent après chaque ordre : un ordre de l'équipage n'est pas une porte dérobée.
+  Le « libérer » de l'équipage, quand il est accepté, est jugé comme ⌫ (FLT-2).
+- **CREW-1:ANSWERED-ONCE** : une seule réponse par ordre, avec son id, adressée à son expéditeur.
+- **CREW-2:ONCE** : le même ordre renvoyé, par exemple lors d'une reprise à travers le délai de la lumière, n'est ni
+  répondu ni exécuté une seconde fois.
+- **CREW-3:LOCKED-NOTHING** : sous le verrou du pilote (`netCrewActions`), rien n'agit.
+- **CREW-4:REFUSED-NOTHING** : un ordre refusé ne change ni automatisme, ni tenue, ni autopilote.
+- **CREW-5:OK-MEANS-DONE** : un « ✓ » veut dire que c'est fait. Ravitaillement, orbite, hippodrome, suivi de terrain, ILS,
+  armement de l'approche, libération, manette, tenue et autopilote d'un vaisseau sont jugés par leur effet.
+- **CREW-6:PILOT-FIRST** (suite de temps réel, non explorée) : sur la manette, le pilote passe d'abord. Après sa main, l'ordre
+  suivant d'Ann est refusé. Une autre tablette est refusée pendant la tenue d'Ann.
+- **Témoins positifs** (des mutants du vrai code, remis après) :
+  - le portillon qui prend tout pour une répétition : CREW-1 ;
+  - le portillon qui oublie les ids : CREW-2 ;
+  - l'exécuteur qui lit une copie périmée des réglages : CREW-3 ;
+  - l'orbite jugée coupée alors qu'elle vole : CREW-4 ;
+  - le ravitaillement non jugé par son effet : CREW-5 ;
+  - la garde de la manette qui laisse tout passer : CREW-6.
+- **Témoins d'atteinte** : huit ordres doivent engager dès le départ de leur monde. Sans eux, les invariants pourraient
+  tenir sur des refus seuls.
+
+**Ce qu'il a fait corriger.**
+
+- Sur l'A320, le refus de l'arbitre (« Tanker: the F-35's », « Orbit: the F-35's… ») revenait en vert sur la console.
+  Correctif : un mode du jet est jugé par ce qu'il a engagé (`MODE_ON`, lu dans les propriétaires du guidage).
+- Après une éjection, « Ejected: the jet abandoned flies nothing more » revenait en vert pour un ILS demandé par
+  l'équipage. Correctif : `approachAnswer`, commune à `ap.ils` et `app.arm`.
+
+**Renvoi dans le graphe réseau.** NET-4 (autorité de l'équipage, garde de la manette) ne vérifiait qu'une chose : que
+`lever-guard.ts` dépassait 50 caractères. Il renvoie désormais à CREW-2…6 (`NET_CREW_PROOFS`, `proofRefIssues`), avec un
+témoin : un renvoi vers `CREW-99:NOWHERE` est vu.
+
+**Pas couvert.**
+
+- Le routage du salon avant l'exécuteur : la boîte d'arrivée, le délai de la lumière d'une station au sol, la coupure du
+  trou de ver (`ui/netsession.ts`). Ses tests unitaires restent `crew-actions` et `net-rooms`.
+- Le côté console (`crew/actions.ts`).
+- Les outils `tool.run` et `wheel.run`.
+- Deux contrôleurs réels dans un salon, et l'horloge du salon sous pause : la suite de V8.
+
+**L'horloge du salon sous les menus.** En salon, l'horloge est commune : aucun menu ne doit arrêter le vol. La règle était
+répétée en cinq endroits de `main.ts` (`if (netPanel.net?.room) return` avant la pause, les réglages, l'instructeur, le
+titre et le choix des missions). NET-2 ne vérifiait que la présence d'une de ces lignes. Elle a maintenant une seule
+place : `game/session.ts` reçoit le salon (`inRoom`) et n'y tient aucun menu. Les cinq gardes sont retirées.
+`tests/verify/session-explore.test.ts` explore la vraie session sur les 64 états : salon dedans ou dehors, chaque ensemble
+des cinq menus, reprise.
+
+- **SES-1:ROOM-NEVER-HELD** : en salon, ni le vol ni le monde ne sont tenus.
+- **SES-2:MENUS-HOLD** : hors salon, le vol est tenu tant qu'un menu le tient, avec un décompte. Un menu fermé derrière un
+  autre encore ouvert ne relâche pas le vol.
+- **Témoins** : la session sans sa règle de salon (vu par SES-1) ; les menus sans décompte (vu par SES-2).
+
+NET-2 renvoie à SES-1 et vérifie aussi, par une garde textuelle, que `main.ts` donne bien le salon à sa session.
+**Un changement de comportement** : un menu ouvert en salon reste inscrit. Si l'on quitte le salon menu ouvert, le vol est
+alors tenu, comme hors salon. Avant, il ne l'était pas.
+
+**À décider par Sam.**
+
+- **Pas de « tout lâcher » pour l'équipage sur un avion.** `sp.release` appartient à la famille « space ». Sur un avion,
+  l'équipage peut couper un mode (`ap.mode off`, `app.clear`, `ap.engage`), mais pas tout lâcher, alors que TARS
+  (`flight_action release`) et ⌫ le peuvent. Est-ce voulu ?
 
 ## 6. Décisions de Sam
 

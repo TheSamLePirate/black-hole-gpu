@@ -447,6 +447,15 @@ FLIGHT.
   (Kepler) et la poussée est déplacée d'autant (`sp.node`).
 - Comme toujours, « tout sauf piloter » : liste blanche, verrou du pilote, 4 ordres par seconde — bornés dès leur arrivée chez le pilote (une rafale de 8 par écran, 16 au plus en attente du délai lumière ; au-delà, abandonnés sans réponse : audit NET-25, 13 nov. 2026). Un ordre refusé l'est
   avec sa raison, dans la langue de la console (français ou anglais).
+- **Un « ✓ » veut dire que c'est fait** (V8, 8 déc. 2026). Un mode du F-35 (ravitaillement, orbite, hippodrome, suivi de
+  terrain) et une approche ILS sont jugés par ce qu'ils ont engagé, pas par leurs mots. Avant, sur l'A320 ou sur le jet
+  abandonné après éjection, le refus de l'arbitre (« Tanker: the F-35's », « Ejected: … ») revenait en vert. L'explorateur
+  `tests/verify/crew-explore.test.ts` le vérifie sur le vrai exécuteur, avec CREW-1…6 :
+  - une seule réponse par ordre, et jamais deux fois pour le même ordre ;
+  - le verrou du pilote tient ;
+  - un refus ne change rien ;
+  - un « ✓ » est vrai ;
+  - le pilote passe d'abord sur la manette.
 
 ## Commandes tactiles et radio
 

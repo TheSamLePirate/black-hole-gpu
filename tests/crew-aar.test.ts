@@ -85,7 +85,12 @@ function rig(camera: Record<string, unknown>) {
       refuelMode: { type: "string", enum: ["auto", "assisted", "manual"] },
     },
     required: ["action"],
-    run: async (a: Record<string, unknown>) => (ran.push({ name: "jet_mode", args: a }), "Tanker: TEXACO 11"),
+    // (the tanker set: its rendezvous pending — the crew's answer is judged by what it did since V8, ui/crew-exec.ts MODE_ON)
+    run: async (a: Record<string, unknown>) => {
+      ran.push({ name: "jet_mode", args: a });
+      if (a.action === "tanker") camera.tankerPending = 0;
+      return "Tanker: TEXACO 11";
+    },
   };
   const exec = new CrewExec({
     camera: camera as never,
@@ -104,7 +109,8 @@ test("the executor: the tanker always asked with its side (never jet_mode's togg
   await r.exec.handle(r.net, 2, { kind: "crew-cmd", v: 1, id: "t", to: 0, act: "ap.mode", args: { mode: "tanker" } });
   expect(r.ran[0]).toEqual({ name: "jet_mode", args: { action: "tanker", side: "right" } });
   expect(r.sent[0]).toMatchObject({ ok: true });
-  // (let go with none engaged: refused)
+  // (let go with none engaged: refused — the rendezvous dropped first)
+  cam.tankerPending = null;
   await r.exec.handle(r.net, 2, { kind: "crew-cmd", v: 1, id: "u", to: 0, act: "ap.mode", args: { mode: "tankerOff" } });
   expect(r.sent[1]).toMatchObject({ ok: false });
   // (engaged: let go — the orbit and the terrain following untouched: jet_mode's off never called)

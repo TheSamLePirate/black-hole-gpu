@@ -672,7 +672,18 @@ async function main() {
   // (game/session.ts; audit AR-02, AR-12 — wave 4.8's second lot). `gpuHeld`: from a device's loss to the new renderer's
   // first image (strategy §19.8; AR-02: the flight ran on without an image, a landing or a crash possible unseen); still
   // held if the recovery fails
-  const session = new Session({ rendering: () => renderer.offlineActive, replaying: () => replay.active });
+  const session = new Session({
+    rendering: () => renderer.offlineActive,
+    replaying: () => replay.active,
+    // (netPanel made further down: read once it is — before, no room)
+    inRoom: () => {
+      try {
+        return !!netPanel.net?.room;
+      } catch {
+        return false;
+      }
+    },
+  });
   const losses: number[] = [];
   const recoverGpu = async (why: string) => {
     if (recovering) return;
@@ -4313,9 +4324,8 @@ async function main() {
     },
     pads: () => padsScreen.open(() => playerSettings.reopen("controls")),
     connectController: HidPads.supported ? () => connectController() : undefined,
-    // (in a room the common clock does not stop: nothing held)
+    // (in a room the common clock does not stop: nothing held — the session's own rule, game/session.ts)
     hold: (on) => {
-      if (netPanel.net?.room) return;
       session.holdPause("settings", on);
       touch();
     },
@@ -4339,7 +4349,6 @@ async function main() {
     new PauseMenu({
       tools,
       hold: (on) => {
-        if (netPanel.net?.room) return;
         session.holdPause("pause", on);
         touch();
       },
@@ -7321,7 +7330,6 @@ async function main() {
     camera,
     toast: (s) => panel.toast(s),
     hold: (on) => {
-      if (netPanel.net?.room) return;
       session.holdPause("instructor", on);
       touch();
     },
@@ -12421,7 +12429,7 @@ async function main() {
     const PREWARM_DELAY_MS = 8000;
     let prewarmAsk = 0;
     titleHold = (on) => {
-      if (!netPanel.net?.room) session.holdPause("title", on);
+      session.holdPause("title", on);
       // (the background compiles — the general kernel, a key's LUT — wait while the title holds the game: the launch that
       // follows compiles its own scene, which they would slow — docs/PLAN-LEAN-TRACER-KERNELS.md P1)
       renderer.backgroundHold = on;
@@ -12555,7 +12563,7 @@ async function main() {
         ),
       spaceSchool: () => flightSchool(instrHost, { spaceFirst: true }),
       missions: () => {
-        if (!netPanel.net?.room) session.holdPause("mission-select", true); // (the scene behind held while one chooses)
+        session.holdPause("mission-select", true); // (the scene behind held while one chooses — not in a room: game/session.ts)
         missionsFromTitle = true;
         missionSelect.open();
       },

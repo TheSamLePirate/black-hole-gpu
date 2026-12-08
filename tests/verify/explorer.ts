@@ -45,7 +45,38 @@ export interface ExploreReport {
   thrown: { path: string[]; error: string }[];
 }
 
+/** The exploration, synchronous: an action's promise is not waited for (what the keys do: they fire and forget). */
 export function explore<W>(spec: ExploreSpec<W>): ExploreReport {
+  const g = walk(spec);
+  let n = g.next();
+  while (!n.done) n = g.next();
+  return n.value;
+}
+
+/** The exploration with each action's promise waited for before its check (V8: a crew's order is carried out
+ *  asynchronously — ui/crew-exec.ts `handle` — and judged once done); a rejected promise is an action that threw. */
+export async function exploreAsync<W>(spec: ExploreSpec<W>): Promise<ExploreReport> {
+  const g = walk(spec);
+  let n = g.next();
+  while (!n.done) {
+    try {
+      await n.value;
+    } catch (e) {
+      n = g.throw(e);
+      continue;
+    }
+    n = g.next();
+  }
+  return n.value;
+}
+
+/** an action run: its promise, if it returns one, handed to the driver (one walk, two drivers) */
+function* act<W>(a: ExploreAction<W>, w: W): Generator<PromiseLike<unknown>, void, unknown> {
+  const r = a.run(w);
+  if (r && typeof (r as PromiseLike<unknown>).then === "function") yield r as PromiseLike<unknown>;
+}
+
+function* walk<W>(spec: ExploreSpec<W>): Generator<PromiseLike<unknown>, ExploreReport, unknown> {
   const t0 = performance.now();
   const reached = new Map<string, string[]>();
   const counterexamples: Counterexample[] = [];
@@ -65,12 +96,12 @@ export function explore<W>(spec: ExploreSpec<W>): ExploreReport {
     }
   };
   /** the world rebuilt and walked along `path`; null when a step threw */
-  const replay = (path: string[]): W | null => {
+  const replay = function* (path: string[]): Generator<PromiseLike<unknown>, W | null, unknown> {
     replays++;
     const w = spec.setup();
     for (const id of path) {
       try {
-        byId.get(id)!.run(w);
+        yield* act(byId.get(id)!, w);
         spec.settle(w);
       } catch (e) {
         thrown.push({ path, error: String((e as Error)?.message ?? e) });
@@ -81,7 +112,7 @@ export function explore<W>(spec: ExploreSpec<W>): ExploreReport {
     return w;
   };
 
-  const w0 = replay([]);
+  const w0 = yield* replay([]);
   if (!w0) throw new Error("the explorer's world did not build");
   record([], "now", spec.check(w0, "setup"));
   reached.set(spec.key(w0), []);
@@ -93,12 +124,12 @@ export function explore<W>(spec: ExploreSpec<W>): ExploreReport {
     for (const path of frontier) {
       for (const a of spec.actions) {
         transitions++;
-        const w = replay(path);
+        const w = yield* replay(path);
         if (!w) break;
         const p = [...path, a.id];
         const before = spec.before?.(w);
         try {
-          a.run(w);
+          yield* act(a, w);
         } catch (e) {
           thrown.push({ path: p, error: String((e as Error)?.message ?? e) });
           spec.teardown?.(w);

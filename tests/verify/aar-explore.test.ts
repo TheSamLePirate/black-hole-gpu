@@ -305,9 +305,10 @@ describe("the air refuelling's hose, explored on the real aarStep", () => {
     // (the hose went everywhere: contact, flow, breakaway, done — else the invariants judged nothing)
     const phases = new Set([...r.reached.keys()].map((k) => JSON.parse(k)[0]));
     expect([...phases].sort()).toEqual(["astern", "breakaway", "contact", "done"]);
-  });
+  }, 30_000);
 
-  // Positive witnesses (rule 3): the real step wrapped with one defect each — the explorer must find it.
+  // Positive witnesses (rule 3): the real step wrapped with one defect each — the explorer must find it. (Each test here runs
+  // explorations of ~1.5 s: over bun's 5 s default under load — a full tests/verify/ run timed one out, 8 Dec —: 30 s.)
   const caught = (broken: typeof aarStep) => {
     STEP = broken;
     try {
@@ -339,7 +340,7 @@ describe("the air refuelling's hose, explored on the real aarStep", () => {
       return ev;
     };
     expect(caught(quits)).toContain("AAR-2:LIGHTS");
-  });
+  }, 30_000);
 
   test("positive witness: a breakaway cleared at once, without backing off, is caught (AAR-3, AAR-4)", () => {
     const forgives: typeof aarStep = (s, tip, t, dt) => {
@@ -355,11 +356,11 @@ describe("the air refuelling's hose, explored on the real aarStep", () => {
       return ev;
     };
     expect(caught(lapses)).toContain("AAR-3:SAID");
-  });
+  }, 30_000);
 
   test("negative witness (A/A): two explorations of the real step agree and find nothing", () => {
     const a = explore(spec(5));
     const b = explore(spec(5));
     expect([a.states, a.transitions, a.counterexamples.length]).toEqual([b.states, b.transitions, 0]);
-  });
+  }, 30_000);
 });

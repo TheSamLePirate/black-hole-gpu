@@ -60,3 +60,6 @@
 - **`N-P1`** : L'horloge d'un salon multijoueur n'est jamais figée par Pause, Titre ou Réglages (`!netPanel.net?.room`).
 - **`N-P2 / N-P3`** : Aucun lien réseau (`follow`, `netDocked`, `netMatch`) ne survit hors-ligne ; la déconnexion / passation nettoie atomiquement `follow`, `netUndock()` et `puppet`.
 - **`N-P4`** : Tablettes Crew multi-postes (`CK1`) isolées avec `lever-guard.ts`, détection de données périmées et voix WebRTC/PTT.
+  *(V8, 8 déc. 2026)* L'autorité de l'équipage est prouvée sur le vrai exécuteur par `tests/verify/crew-explore.test.ts`
+  (CREW-1…6 : réponse unique, ordre jamais rejoué, verrou du pilote, refus sans effet, « ✓ » vrai, le pilote d'abord sur la
+  manette) ; NET-4 y renvoie (`NET_CREW_PROOFS`) au lieu de mesurer la taille de `lever-guard.ts`.

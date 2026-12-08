@@ -6,6 +6,7 @@ import { fleet } from "../fleet";
 // tool's — then done through the very functions TARS's tools are (called directly: no agent, no model), said in a
 // toast with who asked, and answered to every screen.
 import { LeverGuard } from "../net/lever-guard";
+import { GUIDANCE } from "../controller/guidance";
 import type { FleetOrder } from "../game/fleetorders";
 import { type EcamButton, ecamDo, ecamPress } from "../controller/jsys-acts";
 import { type FcuAsk, fcuAct } from "../controller/fcu-acts";
@@ -89,6 +90,23 @@ function nameOf(a: Args, x: ExecCtx): string | undefined {
   return T?.name ?? (typeof a.name === "string" ? a.name : undefined);
 }
 
+/** (V8) whether a jet mode asked of the crew is on now — the guidance's owners (controller/guidance.ts), the terrain following's
+ *  height —: its answer « ✓ » only when it did */
+const owner = (id: string) => (C: CameraController) => !!GUIDANCE.find((g) => g.id === id)?.on(C);
+export const MODE_ON: Record<string, ((C: CameraController) => boolean) | undefined> = {
+  tanker: owner("aar"),
+  orbit: owner("orbit"),
+  hold: owner("hold"),
+  tf: (C) => C.tfAgl != null,
+};
+
+/** (V8) an approach asked: « ✓ » when it is flown (or its airfield's data on the way: flown when they come); else its refusal —
+ *  V8's explorer found « Ejected: the jet abandoned flies nothing more » answered « ✓ » to the crew's ILS */
+function approachAnswer(r: unknown, C: CameraController) {
+  const said = readResult(r).line;
+  return C.ilsRun || C.a320App || /coming|arrivent/.test(said) ? r : { ok: false, note: said };
+}
+
 const RUN: Record<Act, Run> = {
   "cfg.ack": (_a, x) => x.tool("flight_action", { action: "acknowledge" }),
   // (the controls tool for its switches alone)
@@ -153,25 +171,22 @@ const RUN: Record<Act, Run> = {
       "crew",
     ),
   "app.auto": (_a, x) => x.camera.approachSelect({ field: "auto" }, "crew"),
-  "app.arm": (_a, x) => {
-    // (refused — the slope into the relief, no runway —: said as a refusal to the crew, not « ✓ »)
-    const said = x.camera.ilsStart();
-    return x.camera.ilsRun || x.camera.a320App || /coming|arrivent/.test(said) ? said : { ok: false, note: said };
-  },
+  // (refused — the slope into the relief, no runway, the jet abandoned —: said as a refusal to the crew, not « ✓ »)
+  "app.arm": (_a, x) => approachAnswer(x.camera.ilsStart(), x.camera),
   "app.clear": (_a, x) => x.tool("approach", { action: "off" }),
   "app.goAround": (_a, x) => x.tool("flight_action", { action: "go_around" }),
   "app.hold": (a, x) => x.tool("approach", { action: "ils", hold: Number(a.laps) }),
-  "ap.ils": (a, x) => {
+  "ap.ils": async (a, x) => {
     // (its runway or approach: the selection made first, then flown — the old call kept: a field alone)
     if (a.field && (a.rwy || a.approach))
       x.camera.approachSelect(
         { field: String(a.field), ...(a.rwy ? { rwy: String(a.rwy) } : {}), ...(a.approach ? { approach: String(a.approach) } : {}) },
         "crew",
       );
-    return x.tool("approach", { action: "ils", ...(a.field ? { field: a.field } : {}) });
+    return approachAnswer(await x.tool("approach", { action: "ils", ...(a.field ? { field: a.field } : {}) }), x.camera);
   },
   "ap.ilsOff": (_a, x) => x.tool("approach", { action: "off" }),
-  "ap.mode": (a, x) => {
+  "ap.mode": async (a, x) => {
     const { mode, ...rest } = a;
     // (the refuelling let go alone — jet_mode's off would drop the orbit and the terrain following with it)
     if (mode === "tankerOff") {
@@ -184,9 +199,16 @@ const RUN: Record<Act, Run> = {
     }
     // (the tanker always asked with its side: jet_mode's tanker alone toggles a refuelling off — a crew's order
     // repeated across the light's delay never undoes itself)
-    if (mode === "tanker") return x.tool("jet_mode", { action: "tanker", side: rest.side ?? "right", ...rest });
     if (mode === "refuelMode" && !rest.refuelMode) return { ok: false, note: "refuelMode: which way" };
-    return x.tool("jet_mode", { action: mode, ...rest });
+    const r = await x.tool(
+      "jet_mode",
+      mode === "tanker" ? { action: "tanker", side: rest.side ?? "right", ...rest } : { action: mode, ...rest },
+    );
+    // (answered by what it did — V8's explorer, tests/verify/crew-explore.test.ts: the arbiter's refusals on the A320 or the
+    //  abandoned jet, « Tanker: the F-35's », came back to the console as « ✓ »)
+    const on = MODE_ON[String(mode)];
+    const want = !(mode === "tf" && !Number(rest.aglM));
+    return on && on(x.camera) !== want ? { ok: false, note: readResult(r).line } : r;
   },
   "ap.traffic": (a, x) => {
     const name = nameOf(a, x);

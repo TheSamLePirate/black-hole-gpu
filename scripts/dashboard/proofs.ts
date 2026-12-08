@@ -318,12 +318,16 @@ export const PILLAR_GUIDES: PillarGuide[] = [
       "N-P2 Aucun lien réseau (formation, amarrage, match) ne survit hors-ligne",
       "N-P3 Déconnexion / passation de commandes atomique (follow=null, netUndock)",
       "N-P4 Tablettes Crew multi-postes isolées avec garde manette (lever-guard)",
+      "CREW-1…6 (V8, explorateur sur le vrai exécuteur) : un ordre répondu une fois, le verrou du pilote, un refus sans effet, un « ✓ » vrai, le pilote d'abord sur la manette",
     ],
     invariants: [
       { id: "NET-1", desc: "Grounding 100 % des modules net/, netsession, netmatch, coop, crew/" },
-      { id: "NET-2", desc: "Garde horloge de salon (!netPanel.net?.room)" },
+      {
+        id: "NET-2",
+        desc: "Aucun menu n'arrête le vol d'un salon : renvoi vérifié à l'explorateur de la session (SES-1, tests/verify/session-explore, 64 états)",
+      },
       { id: "NET-3", desc: "Nettoyage complet à la déconnexion & passation" },
-      { id: "NET-4", desc: "Autorité Crew & garde manettes (lever-guard.ts)" },
+      { id: "NET-4", desc: "Autorité Crew & garde manette : renvois vérifiés à l'explorateur Crew (CREW-2…6, tests/verify/crew-explore)" },
       { id: "NET-5", desc: "Atteignabilité TARS room & coop" },
       { id: "NET-6", desc: "Model-checker BFS exhaustif : 0 contre-exemple" },
     ],
