@@ -263,6 +263,25 @@ sous 594 m. Mission refilmée sur kerr-mini (run 10, `20261203-023312-promo-miss
 **Ouvert** : la passe de ce court final est notée « Cut » (trop basse tout près), ce qui relève de la finale de 900 m et non du toucher ;
 l'attente de l'ailier n'est pas filmée.
 
+## 2026-12-08 (soir) — Avions, leçon 0 et porte-avions : chaque version ses automatismes, le changement d'appareil au ralenti (code changé ; vérifié par l'explorateur, recettes non revolées)
+
+Le banc de mutation (PLAN-VERIFICATION-REELLE V4) a fait changer trois choses que le joueur peut voir :
+
+- **Les brins et la catapulte sont au F-35C, l'appontage vertical et le décollage court au F-35B.** Avant, un ordre direct, de TARS
+  ou de `__bh`, posait un B sur les brins ; un A320 près d'un porte-avions était même placé sur la catapulte avant d'être refusé.
+- **Après l'éjection, la catapulte est refusée** avant de rien placer. Avant, elle replaçait l'avion abandonné sur la navette, ce qui
+  ouvrait un nouveau vol. Le pilote automatique (**U**), NAV, « voler vers » et le suivi de terrain sont aussi refusés après
+  l'éjection : l'explorateur, qui lit maintenant les maintiens, les voyait s'engager sur l'avion abandonné.
+- **Changer d'appareil remet la manette au ralenti** dans les deux branches du code. L'une gardait la poussée du F-35, si bien
+  qu'un A320 pris après une course au décollage arrivait en TOGA, avec son A/THR armé.
+
+Les refus de l'A320 disent leurs propres mots (« Orbite : celle du F-35… »), plus « Celui du F-35 — pas de l'A320 ».
+
+**Vérifié** : l'explorateur parcourt six mondes, de 16 à 46 états chacun, 0 cause ; les ordres de chaque monde s'engagent ; les
+6 témoins passent ; 183 tests unitaires ciblés (porte-avions, appontage, catapulte, relâchement, ordres, A320, i18n…).
+**Ouvert** : `apprendre-avions.e2e.test.ts` n'est pas relancé. Les recettes des leçons de porte-avions volent la bonne version (B pour
+l'appontage, C pour les brins) ; c'est à confirmer en les revolant.
+
 ## 2026-12-08 — Avions, leçons 0, 4, 7 et 15 : un seul automatisme à la fois, rien après l'éjection (code changé ; vérifié par l'explorateur, recettes non revolées)
 
 L'arbitre `controller/guidance.ts` (PLAN-VERIFICATION-REELLE V2, décision D1 de Sam) applique désormais « le dernier ordre gagne » à

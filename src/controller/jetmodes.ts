@@ -11,6 +11,7 @@ import { altHoldGamma } from "../game/jet";
 import { MODES, orbitHeading, tankerTrack, tfGamma } from "../game/jetmodes";
 import type { Scenario } from "../game/scenarios";
 import { t, tf } from "../i18n";
+import { ejectedRefusal } from "./guidance";
 import { unitsOf } from "../ui/unitsys";
 import type { PilotInput } from "../pilot";
 import { fleet } from "../fleet";
@@ -53,8 +54,10 @@ function holdsOn(c: CameraController, f: { h: number; hdg: number; V: number }) 
 /** An orbit over a point (`lat`, `lon` — else one `radius` to our right or left, so we fly onto it at once), at
  *  `radius` [m], to the right (dir 1) or the left. What to say. */
 function orbitStart(this: CameraController, o: { lat?: number; lon?: number; radius?: number; dir?: 1 | -1 } = {}): string {
-  // (the A320 flies by its FMGC — its FCU, its MCDU's hold —, never by the F-35's modes around it: PLAN-A320-VOL-AAA G1)
-  if (fleet.active === "a320") return t("Orbit: the F-35's — the A320 flies its FCU (a heading) or its MCDU's hold");
+  // (the A320 flies by its FMGC — its FCU, its MCDU's hold —, never by the F-35's modes around it: PLAN-A320-VOL-AAA G1; the
+  // arbiter's table, controller/guidance.ts)
+  const no = this.guidanceRefusal("orbit");
+  if (no) return no;
   const f = this.jetFigures();
   const g = this.geoNow();
   if (!f || !g) return t("Orbit: in the air");
@@ -85,6 +88,8 @@ function tfStart(this: CameraController, agl: number | null): string {
     return t("Terrain following off — the altitude held");
   }
   if (!f) return t("Terrain following: in the air");
+  const ej = ejectedRefusal(this);
+  if (ej) return ej;
   this.tfAgl = agl;
   holdsOn(this, f);
   return tf("Terrain following: {0} over the ground", unitsOf(this.s.units).fAlt(agl));
@@ -105,8 +110,10 @@ export const observation = (side: AarSide) => ({ right: (side === "left" ? -1 : 
 function tankerStart(this: CameraController, o: { near?: boolean; side?: AarSide } = {}): string {
   const g = this.geoNow();
   const f = this.jetFigures();
+  // (the craft: the arbiter's table — controller/guidance.ts)
+  const no = this.guidanceRefusal("aar");
+  if (no) return no;
   if (!g || !f) return t("Tanker: in the air");
-  if (fleet.active !== "f35") return t("Tanker: the F-35's");
   if ((this.aar || this.tankerPending != null) && o.near === undefined && o.side === undefined) {
     this.tankerPending = null;
     if (this.icpt) this.icptOff();

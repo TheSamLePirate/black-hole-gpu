@@ -70,7 +70,10 @@ const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 /** U on the ground with the F-35 (not on a deck): its automatic take-off started — or, running, stopped. What to say;
  *  null: not the F-35, or not on the ground. */
 function runwayTakeoff(this: CameraController): string | null {
-  if (fleet.active !== "f35") return null;
+  // (another craft: null — the A320's take-off is its own —; the F-35 refused — ejected —: said; the arbiter's table,
+  // controller/guidance.ts)
+  const no = this.guidanceRefusal("rwy");
+  if (no) return fleet.active === "f35" ? no : null;
   if (this.rwyRun) {
     this.rwyRun = null;
     return t("Automatic take-off off");

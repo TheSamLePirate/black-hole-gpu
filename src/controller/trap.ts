@@ -106,7 +106,9 @@ function nearWires(c: CameraController, within = 6000) {
  * gate astern, down the glide path at its approach speed, the hook and the gear down. What to say; null: none near.
  */
 function trapLand(this: CameraController, kind?: CarrierId, o: { case?: RecoveryCase; marshal?: number } = {}): string | null {
-  if (fleet.active !== "f35") return t("Deck landing: the F-35's");
+  // (the craft and its version — the F-35C's wires: the arbiter's table, controller/guidance.ts)
+  const no = this.guidanceRefusal("trap");
+  if (no) return no;
   const near = this.carrierNow()
     .filter((c) => (!kind || c.sp.kind === kind) && LANDING[c.sp.kind])
     .map((c) => {
@@ -338,6 +340,9 @@ function trapAccel(this: CameraController, Xq: Vec3, Vq: Vec3, tq: number): Vec3
  * holds on the climb. What to say; null: none near.
  */
 function catLaunch(this: CameraController, n = 0): string | null {
+  // (the craft and its version first — before it is set on the shuttle: V4 found an A320 set on the catapult, then refused)
+  const no = this.guidanceRefusal("cat");
+  if (no) return no;
   const w = nearWires(this, 600);
   const kind = w?.sp.kind ?? this.carrierNow().find((c) => CATS[c.sp.kind])?.sp.kind;
   if (!kind || !CATS[kind]) return null;
@@ -351,8 +356,9 @@ function catLaunch(this: CameraController, n = 0): string | null {
   if (!said.startsWith("On")) return said;
   const Dk = this.ourLanded?.deck;
   if (!Dk) return null;
-  const took = this.takeGuidance("cat");
-  if (took) return took;
+  // (no takeGuidance here: the placing on the shuttle is a new flight — carrierLand → newFlight → clearAircraftModes — which let
+  // every automation go already. V4's bench found the call redundant (its removal unseen); the explorer proves the behaviour,
+  // FLT-1 after « orbit → cat », not the call)
   Dk.cat = { dirL: [cat.dir[0], 0, cat.dir[1]], l0: [...Dk.l] as Vec3, s: 0, v: 0, a: catPull(cat.len), len: cat.len, fired: false };
   this.catRun = { t: 0, phase: "tension", cat: n + 1 };
   this.onCatEnd = (v) => {

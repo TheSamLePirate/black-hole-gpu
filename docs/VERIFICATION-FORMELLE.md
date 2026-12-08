@@ -168,11 +168,20 @@ Tout comme `bun run dashboard` (`http://localhost:4700`) pilote le labo E2E, les
 ## 7. Commandes de référence
 
 ```bash
-# Explorateur sur le VRAI code (lots V1–V2b) : séquences d'actions réelles, invariants FLT-1..6 lus sur l'état vivant,
-# raffinement de la machine déclarée du guidage (src/verify/machines/guidance.ts — chaque pas réel est une de ses arêtes),
-# ligne de base datée (vide depuis V2) et témoins positifs par mutation du code — ~20 s
+# Explorateur sur le VRAI code (lots V1–V4) : séquences d'actions réelles depuis six mondes (tests/verify/flight-world.ts : en
+# vol, en mission de guerre, porte-avions en F-35B et F-35C, sur son pont, sur la piste), invariants FLT-1..6 lus sur l'état vivant, raffinement de
+# la machine déclarée du guidage (src/verify/machines/guidance.ts — chaque pas réel est une de ses arêtes), les ordres qui doivent
+# s'engager dans chaque monde, ligne de base datée (vide) et témoins positifs par mutation du code — ~1 min 30
 bun run check:explore
-EXPLORE_DEPTH=3 bun test tests/verify/flight-explore.test.ts -t baseline   # plus profond : 63 états, 702 transitions, ~13 s
+EXPLORE_DEPTH=3 bun test tests/verify/flight-explore.test.ts -t baseline   # plus profond, les six mondes
+
+# Le banc de mutation (V4, décision D3) : prouve les preuves. Chaque mutant = le vrai code avec un défaut qu'une régression
+# pourrait apporter, écrit dans une copie de l'arbre ; la vérification du domaine doit échouer. Score par domaine, prouvé à 90 %,
+# écrit dans docs/progress/verification/mutation-<domaine>.json et affiché par check:proofs et l'onglet Preuves du Dashboard.
+# La nuit en CI (.github/workflows/mutation.yml, 03:15 UTC) ; jamais en pre-push.
+bun scripts/mutate.ts --domain guidance        # 93 mutants, ~8 min sur le M1 Max (4 copies) ; prouvé à 92,5 % le 8 déc.
+bun scripts/mutate.ts --list                   # les mutants seulement
+bun scripts/mutate.ts --only may: --keep       # un sous-ensemble, la copie gardée pour rejouer un survivant
 # Une machine déclarée : src/verify/machine.ts defineMachine (D2) — .problems() (bien formée), .mermaid() (son graphe)
 
 # Suite unifiée des 5 preuves formelles (< 200 ms, exécutée aussi dans `bun run check` et pre-push)

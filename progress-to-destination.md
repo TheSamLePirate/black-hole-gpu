@@ -27,7 +27,7 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 
 ## État courant (tenu à jour à chaque lot — dernière mise à jour : 7 déc. 17:15 UTC)
 
-**Vérification réelle (8 déc.)** : l'audit du 8 déc. montre que les 16 piliers de `check:proofs` sont un inventaire AST, des gardes textuelles et des modèles écrits à la main ; deux mutations réelles du vrai code passaient. Lot **V1** livré : explorateur sur le vrai contrôleur (`bun run check:explore`, 3/3, ~11 s), invariants FLT-1..6, **51 défauts réels du guidage avion trouvés** et tenus dans une ligne de base datée ; Backspace, garde A320 et changement d'appareil tiennent. **V2 livré** (D1–D3 acceptées) : un arbitre unique (`controller/guidance.ts`) dans 18 fonctions de départ, le dernier ordre gagne, refus après éjection, **les 51 défauts corrigés** (0 cause aux profondeurs 2 et 3). **V2b** : `defineMachine` (D2) et machine du guidage, raffinement vérifié sur le vrai code (202 pas réels). **V3** : `__bh.verify` surveille les invariants à chaque image (Labo › Vérification, témoin), `verifyClean` dans les 12 e2e de parcours ; e2e `verify-monitor` 3/3 sur kerr-mini. Suite : V4 (banc de mutation). [Plan](docs/PLAN-VERIFICATION-REELLE.md).
+**Vérification réelle (8 déc.)** : l'audit du 8 déc. montre que les 16 piliers de `check:proofs` sont un inventaire AST, des gardes textuelles et des modèles écrits à la main ; deux mutations réelles du vrai code passaient. Lot **V1** livré : explorateur sur le vrai contrôleur (`bun run check:explore`, 3/3, ~11 s), invariants FLT-1..6, **51 défauts réels du guidage avion trouvés** et tenus dans une ligne de base datée ; Backspace, garde A320 et changement d'appareil tiennent. **V2 livré** (D1–D3 acceptées) : un arbitre unique (`controller/guidance.ts`) dans 18 fonctions de départ, le dernier ordre gagne, refus après éjection, **les 51 défauts corrigés** (0 cause aux profondeurs 2 et 3). **V2b** : `defineMachine` (D2) et machine du guidage, raffinement vérifié sur le vrai code (202 pas réels). **V3** : `__bh.verify` surveille les invariants à chaque image (Labo › Vérification, témoin), `verifyClean` dans les 12 e2e de parcours ; e2e `verify-monitor` 3/3 sur kerr-mini. **V4** : banc de mutation `scripts/mutate.ts` (90 %, la nuit en CI) — **guidage avion prouvé à 92,5 %** (86/93, 33 % au premier passage) ; il a fait corriger la catapulte (A320, avion abandonné), les brins au B, la manette gardée au changement d'appareil, l'AP/NAV/suivi de terrain après l'éjection. Suite : V5 (UI en machines). [Plan](docs/PLAN-VERIFICATION-REELLE.md).
 
 Un écran pour savoir où on en est (décision de Sam, 13 novembre 2026). Chaque session met à jour **ses lignes** à chaque lot ; le détail et
 les preuves restent dans les entrées datées du journal, dessous. Ce qui est fermé quitte le tableau « En cours » pour la ligne « Fermé récemment ».
@@ -105,6 +105,40 @@ l'état d'une mission ou d'un combat **non sauvé, dit** ; le réseau **« entre
 **Parcours joueur (5 déc.)** — [Contre-analyse et inventaire](docs/analyse-parcours-joueur/CONTRE-ANALYSE.md). Priorité proposée au secours Ranger–Endurance, à la visibilité des aurores et au retour au poste en A320. Lecture statique.
 
 ## Journal
+
+### 2026-12-08 17:00 UTC — Vérification réelle V4 : le banc de mutation prouve les preuves, guidage avion prouvé à 92,5 %
+
+- **Contribution** : la vérification formelle mesure maintenant ce qu'elle voit (décision D3 de Sam : un score par domaine, 90 %
+  pour dire « prouvé », le banc la nuit ou en CI). Gouverner le jeu sans régression silencieuse passe par là (CLAUDE.md, décision
+  du 6 déc.). [PLAN-VERIFICATION-REELLE](docs/PLAN-VERIFICATION-REELLE.md) §5 sexies.
+- **Le banc** (`scripts/mutate.ts`) écrit chaque mutant dans une copie de l'arbre, puis lance la vérification du domaine. Les
+  mutants : appel à l'arbitre retiré, « lâcher » d'un automatisme rendu inopérant, drapeau d'appareil ou de version inversé, garde
+  désactivée, instruction du relâchement retirée. Il tourne avec `--jobs` ; les mutants équivalents sont écartés avec leur raison
+  (un seul). Le score s'écrit dans `docs/progress/verification/mutation-guidance.json` ; `check:proofs` et l'onglet Preuves du
+  Dashboard l'affichent ; `.github/workflows/mutation.yml` le relance chaque nuit à 03:15 UTC. `tests/mutate.test.ts` garde chaque
+  opérateur et chaque site d'appel.
+- **Scores** : 33,3 % au premier passage (32/96, `b9ea788f0`), puis 70,2 %, 89,2 %, et **92,5 % (86/93) au quatrième : domaine
+  prouvé**, en 8 min sur le M1 Max (4 copies). L'explorateur V1–V3 ne voyait ni le pont, ni la catapulte, ni la piste, ni le radar,
+  ni le trafic, ni la guerre ; le relâchement listait les automatismes à la main, en double.
+- **Ce que le banc a fait corriger dans le jeu** :
+  - une seule autorité, la table de l'arbitre : `guidanceRefusal` (éjection, appareil, version) est demandé en premier par les 17
+    fonctions de départ, avant tout placement ; `releaseGuidance` sert à ⌫ et au changement d'appareil ;
+  - la catapulte plaçait un A320 sur sa navette avant de le refuser, et replaçait l'avion abandonné après l'éjection ;
+  - un F-35B pouvait prendre les brins par un ordre direct (TARS, `__bh`) ;
+  - le changement d'appareil gardait la manette (un A320 en TOGA, son A/THR armé) ;
+  - après l'éjection, l'AP, NAV, « voler vers » et le suivi de terrain s'engageaient encore sur l'avion abandonné (`ejectedRefusal`) ;
+  - deux appels redondants retirés (`aarBegin`, `catLaunch`).
+- **La vérification renforcée** : six mondes (`tests/verify/flight-world.ts`) — en vol avec radar et trafic, en mission, au-dessus
+  du porte-avions en B et en C, sur son pont, sur la piste ; dans chacun, les ordres qui doivent s'engager, puis ⌫ et le changement
+  d'appareil qui ne doivent rien laisser voler ; la spécification des drapeaux déclarée à part (`src/verify/flight-spec.ts`) ;
+  FLT-3 sur la version, FLT-4/FLT-5 sur les maintiens. 0 cause dans les six mondes.
+- **Preuves** : vérifié — `bun test tests/verify tests/mutate.test.ts` 19/19 ; `bun run check:proofs` 0 violation ; `tsc`, Biome ;
+  mesuré — banc `bun scripts/mutate.ts --domain guidance --jobs 4` (M1 Max, 16:54 UTC, arbre `b9ea788f0` + ce lot).
+- **Limites** : 7 survivants hors de portée de ce domaine (formation d'un salon → V8 ; atterrissage de l'autopilote de guerre → V7 ;
+  roulage et ravitaillement de l'A320, cap tiré après ⌫ → V6). Le banc ne couvre que le guidage avion. **Non vérifié** : la recette
+  `apprendre-avions` non revolée, aucun e2e relancé pour ce lot (le jeu n'a changé que par des refus et la manette au ralenti au
+  changement d'appareil) ; le workflow de nuit n'a pas encore tourné en CI.
+- **Suite** : V5 (les UI en machines déclarées).
 
 ### 2026-12-08 15:30 UTC — Vérification réelle V3 : `__bh.verify`, les invariants surveillent le jeu qui tourne
 

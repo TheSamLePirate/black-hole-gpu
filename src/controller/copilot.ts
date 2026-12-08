@@ -114,6 +114,9 @@ function findAircraft(this: CameraController, name: string): Around | null {
 
 /** The intercept engaged on an aircraft by its name (controller/intercept.ts): what to say. */
 function icptOn(this: CameraController, name: string): string {
+  // (the craft: the arbiter's table — controller/guidance.ts)
+  const no = this.guidanceRefusal("icpt");
+  if (no) return no;
   if (!this.radarFix()) return t("The radar: in the F-35, in the air");
   const a = this.findAircraft(name);
   if (!a) return tf("No aircraft called {0} about us", name);

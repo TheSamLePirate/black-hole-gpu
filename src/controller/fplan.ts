@@ -9,6 +9,7 @@ import { fleet } from "../fleet";
 import { cruiseBurn } from "../f35/cruise";
 import { bingo, Lnav, newPlan, vnav, type FlightPlan, type LnavOut, type VnavOut } from "../game/flightplan";
 import { t, tf } from "../i18n";
+import { ejectedRefusal } from "./guidance";
 import type { PilotInput } from "../pilot";
 import { cartToGeodetic, WGS84_A, WGS84_F } from "../system/ellipsoid";
 import { geoidN } from "../system/geoid-grid";
@@ -102,6 +103,8 @@ function routeBingo(this: CameraController): number | null {
  * when there is none —, direct to it, NAV engaged. What to say.
  */
 function routeFlyTo(this: CameraController, name: string, lat: number, lon: number): string {
+  const ej = ejectedRefusal(this);
+  if (ej) return ej;
   const N = this.nav;
   const R = N.route;
   const g = this.geoNow();
@@ -136,6 +139,8 @@ function navToggle(this: CameraController, what: "both" | "l" | "v" = "both"): s
     if (what !== "l") N.on.v = false;
     return what === "v" ? t("VNAV off — altitude held") : t("NAV off — heading and altitude held");
   }
+  const ej = ejectedRefusal(this);
+  if (ej) return ej;
   // (the holds engaged first: NAV moves their targets)
   if (m.alt === null && m.hdg === null) this.jetToggle("ap");
   if (m.spd === null && !m.ab) this.jetToggle("athr");

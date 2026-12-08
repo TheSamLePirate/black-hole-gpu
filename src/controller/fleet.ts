@@ -181,6 +181,9 @@ function switchVessel(this: CameraController, id: VesselId): string | null {
     this.clearAircraftModes();
     this.airFlight.reset(id);
     this.pilot.newFlight();
+    // (the throttle back to idle, as the other branch below: V4's explorer found the F-35's full power of a take-off run carried
+    // to the A320 — at TOGA, its A/THR armed on its own)
+    this.pilot.throttle = 0;
     this.rcsMode = "rotate";
     this.spaceRecover = null;
     this.guardTook = null;

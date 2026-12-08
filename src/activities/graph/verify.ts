@@ -199,8 +199,11 @@ export function verifyActivitiesGraph(opts: { repoRoot?: string; injectModelBug?
   }
 
   // ACTV-3: Backspace & release stops aerobatics + missions
+  // (since V4 release.ts lets every automation go through the arbiter's table — controller/guidance.ts releaseGuidance —: the
+  // figures' owner there, `c.aeroStop()`; FLT-2 proves it on the real controller)
   const relSrc = read("src/controller/release.ts") ?? "";
-  if (!relSrc.includes("this.aeroStop()")) {
+  const guidSrc = read("src/controller/guidance.ts") ?? "";
+  if (!relSrc.includes("releaseGuidance(this)") || !guidSrc.includes("c.aeroStop()")) {
     violations.push({
       id: "actv3-release-aero",
       invariant: "ACTV-3:BACKSPACE-AND-ABORT-SAFETY",

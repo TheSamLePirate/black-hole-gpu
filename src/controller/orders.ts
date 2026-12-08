@@ -4,7 +4,6 @@
 // break, the hold over his fix stacked by our place, the way home), and the break's and the hold's own flying
 // in the jet's step.
 // (Its methods, out of controls.ts: installed on its prototype — `this` the controller.)
-import { fleet } from "../fleet";
 import { runwaySitesNear } from "../world/fieldsite";
 import { formReshape, formationLabel } from "./formation";
 import { spacingStep } from "../game/formations";
@@ -112,7 +111,9 @@ function orderHeard(this: CameraController, o: Order, from: { name: string; slot
 
 /** A break: the hard turn 90° off our heading to its side, the afterburner lit; then the heading held. */
 function breakStart(this: CameraController, id: "breakL" | "breakR"): string {
-  if (fleet.active === "a320") return t("Break: F-35 only");
+  // (the craft: the arbiter's table — controller/guidance.ts)
+  const no = this.guidanceRefusal("break");
+  if (no) return no;
   const f = this.jetFigures();
   if (!f || !Number.isFinite(f.hdg)) return t("The break: in the air");
   // (every other automation let go — controller/guidance.ts, the last order wins)
@@ -131,8 +132,10 @@ function breakStart(this: CameraController, id: "breakL" | "breakR"): string {
 
 /** The hold: the racetrack over a fix, inbound on a course, `above` [m] over our level now (a stack). */
 function holdStart(this: CameraController, fix: { lat: number; lon: number }, inbound: number, above = 0): string {
-  // (the A320's hold is its MCDU's: not the F-35's racetrack around its FMGC — PLAN-A320-VOL-AAA G1)
-  if (fleet.active === "a320") return t("Hold: the A320's is its MCDU's (HOLD at a fix of its plan)");
+  // (the A320's hold is its MCDU's: not the F-35's racetrack around its FMGC — PLAN-A320-VOL-AAA G1; the arbiter's table,
+  // controller/guidance.ts)
+  const no = this.guidanceRefusal("hold");
+  if (no) return no;
   const f = this.jetFigures();
   if (!f) return t("Hold: in the air");
   // (every other automation let go — controller/guidance.ts, the last order wins)

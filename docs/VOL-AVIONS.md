@@ -107,7 +107,10 @@ rentrée atmosphérique ; `pause(false)` sans nouveau placement repart dans l'é
   formation, une interception, l'autopilote de guerre, une figure de voltige, l'orbite, l'attente, le break ou **⇧X** coupe
   tous les autres. Deux exceptions voulues : le rendez-vous du ravitaillement est une interception de son propre ravitailleur,
   et l'autopilote de guerre reste engagé pendant l'approche qu'il vole lui-même pour se poser. Sur l'A320, les automatismes
-  propres au F-35 sont refusés (« Celui du F-35 — pas de l'A320 »). **⌫** coupe tout.
+  propres au F-35 sont refusés, chacun avec ses mots (« Orbite : celle du F-35… », « Attente : celle de l'A320 est celle de son
+  MCDU… ») ; **chaque version du F-35 a ses automatismes de porte-avions** (depuis le 8 déc. 2026, V4) : les brins et la catapulte
+  au F-35C, l'appontage vertical et le décollage court au F-35B (« … : réservé au F-35C »). **Après l'éjection**, tout ordre est
+  refusé avant de rien changer (la catapulte ne replace plus l'avion abandonné sur sa navette). **⌫** coupe tout.
 - **F6** : TARS. Il répond aux questions de pilotage et peut voler une démonstration (leçon 11).
 
 **Par `__bh`**
@@ -776,8 +779,9 @@ vous suit, l'avion abandonné s'écrase plus loin (sa colonne de fumée). Le si�
 fusée vous monte assez haut pour que la voile s'ouvre.
 
 Une fois éjecté, l'avion abandonné ne vole plus rien pour vous : toute demande d'automatisme (approche, ravitaillement,
-voltige, orbite, attente…) est refusée avec le message « Éjecté : l'avion abandonné ne vole plus rien pour vous » (depuis le
-8 déc. 2026 ; avant, plusieurs s'engageaient encore sur l'épave).
+voltige, orbite, attente, et aussi les maintiens : pilote automatique **U**, NAV et « voler vers », suivi de terrain) est refusée
+avec le message « Éjecté : l'avion abandonné ne vole plus rien pour vous » (depuis le 8 déc. 2026 ; avant, plusieurs
+s'engageaient encore sur l'épave).
 
 Posé — au sol, ou dans l'eau avec votre canot —, **la roue s'ouvre** : incarnez un appareil de votre flotte encore en vol
 (*Incarner Deux*…) et reprenez le combat. Sans flotte, c'est le débriefing (« Éjecté — posé sain et sauf »).
@@ -1005,11 +1009,21 @@ La loi avion exige le mode `"plane"`, **q > 300 Pa** et aucun maintien.
 - **Arbitre des automatismes** (`controller/guidance.ts`, depuis le 8 déc. 2026 — [PLAN-VERIFICATION-REELLE](PLAN-VERIFICATION-REELLE.md)
   V2, décision D1) : une table `GUIDANCE` des 15 automatismes qui volent la trajectoire (`ils`, `deck`, `trap`, `cat`, `sto`,
   `rwy`, `aar` — rendez-vous en attente compris —, `form`, `icpt`, `warAuto`, `aero`, `orbit`, `hold`, `break`, `recover`) ;
-  chaque fonction qui en engage un appelle `takeGuidance(id)`, qui coupe tous les autres (le dernier ordre gagne), refuse après
-  l'éjection et refuse sur l'A320 ceux du F-35 (`form` et `ils`, `rwy` restent permis : la formation d'un salon vole tout
-  appareil qui vole). Compositions voulues (`guidanceComposed`) : l'interception de rendez-vous de son propre ravitailleur
-  (`icpt.id === cmb:<tanker>`), l'autopilote de guerre pendant son propre atterrissage (`warAuto.landing` + `ils`/`trap`/`deck`).
-  Prouvé sur le vrai contrôleur par l'explorateur (`bun run check:explore`, FLT-1..6 ; 0 cause aux profondeurs 2 et 3).
+  chaque fonction qui en engage un demande d'abord **`guidanceRefusal(id)`** — qui peut le lancer : pas après l'éjection, pas
+  sur un autre appareil que le F-35 pour ceux du F-35 (message de la table, `refusal`), pas sur l'autre version pour ceux du
+  porte-avions (`variant` : `deck`/`sto` au B, `trap`/`cat` au C) —, **avant de rien lire, placer ou changer**, puis, ses
+  conditions tenues, **`takeGuidance(id)`**, qui coupe tous les autres (le dernier ordre gagne). Les maintiens sous eux
+  (`jetToggle`, `navToggle`/`routeFlyTo`, `tfStart`) demandent `ejectedRefusal` : rien ne s'engage sur l'avion abandonné. Sur l'A320 restent permis `ils`
+  (son APPR, `a320App`, lu par le même propriétaire) et `form` (la formation d'un salon vole tout appareil qui vole) ; `rwy` est
+  au F-35 (l'A320 a son propre décollage, `a320To`). **⌫** (`releaseAircraft`) et le changement d'appareil
+  (`clearAircraftModes`) lâchent la même table (`releaseGuidance`), puis le suivi de terrain, la NAV, les tenues et, sur l'A320,
+  son AP/A/THR ; le changement d'appareil remet aussi la manette au ralenti dans ses deux branches (V4 : la branche « placé par la
+  page » la gardait — vu dans l'explorateur, crochet de la page neutre). Compositions voulues (`guidanceComposed`) : l'interception
+  de rendez-vous de son propre ravitailleur (`icpt.id === cmb:<tanker>`), l'autopilote de guerre pendant son propre atterrissage
+  (`warAuto.landing` + `ils`/`trap`/`deck`). Prouvé sur le vrai contrôleur par l'explorateur (`bun run check:explore`, FLT-1..6,
+  **six mondes** depuis V4 : en vol, en mission de guerre, au-dessus du porte-avions en F-35B et en F-35C, sur son pont, sur la piste ; et dans chacun
+  les ordres qui doivent s'engager), et la preuve elle-même mesurée par le banc de mutation (`bun scripts/mutate.ts`, §5 sexies
+  du plan).
 - **Carburant** (`f35/engine.ts` `fuelFlow`) : sec 0,81 lb/lbf/h × (1 + 0,25 M), incrément de postcombustion 4,5,
   plancher de ralenti 0,12·σ kg/s. **Calcul** : ≈ 37 min plein sec, ≈ 10 min pleine postcombustion au niveau de la mer.
   `fleet.fuel.f35` [kg] ; `f35InfiniteFuel` ; chaque placement remplit les réservoirs.

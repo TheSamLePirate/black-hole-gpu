@@ -60,7 +60,7 @@ export function verifyManeuversGraph(opts: { repoRoot?: string; injectBug?: bool
 
   const ils = read("src/controller/ils.ts");
   const trap = read("src/controller/trap.ts");
-  const aar = read("src/controller/aar.ts");
+  const aar = read("src/controller/jetmodes.ts");
   const mrtt = read("src/controller/a320tanker.ts");
   const rel = read("src/controller/release.ts");
   const appWheel = read("src/ui/approach-wheel.ts");
@@ -86,7 +86,7 @@ export function verifyManeuversGraph(opts: { repoRoot?: string; injectBug?: bool
     violations.push({
       id: "man1:aar-missing-clears",
       invariant: invs[0],
-      message: 'aarBegin() must take the guidance (takeGuidance("aar")).',
+      message: 'tankerStart() must take the guidance (takeGuidance("aar")) — its only caller of aarBegin, since V4.',
     });
   }
   if (!mrtt.includes('fleet.active !== "a320"') || !mrtt.includes("this.ilsOff()")) {
@@ -99,7 +99,8 @@ export function verifyManeuversGraph(opts: { repoRoot?: string; injectBug?: bool
       message: "approach-wheel.ts and jetmap.ts must ground approach sync.",
     });
   }
-  if (!rel.includes("this.aeroStop()") || !rel.includes("this.modesOff()")) {
+  // (since V4 through the arbiter's table — controller/guidance.ts releaseGuidance —; FLT-2 proves it on the real controller)
+  if (!rel.includes("releaseGuidance(this)") || !rel.includes("this.modesOff()")) {
     violations.push({ id: "man4:backspace-release", invariant: invs[3], message: "release.ts must clear all maneuvers on Backspace." });
   }
 

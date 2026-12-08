@@ -45,6 +45,9 @@ const BLIND = 150;
 /** The intercept engaged on the radar's lock (or the nearest track) — again: off. What to say. */
 function icptStart(this: CameraController): string {
   if (this.icpt) return this.icptOff(), t("Intercept off — altitude, heading and speed held");
+  // (the craft: the arbiter's table — controller/guidance.ts)
+  const no = this.guidanceRefusal("icpt");
+  if (no) return no;
   if (!this.radarFix()) return t("The radar: in the F-35, in the air");
   const R = this.radar;
   if (!R.lock) R.lockNext();

@@ -17,7 +17,7 @@ const IDS = GUIDANCE.map((g) => g.id);
 const ON_A320 = GUIDANCE.filter((g) => !g.f35Only).map((g) => g.id);
 /** The orders that are toggles: given again, they let their automation go (intercept.ts icptStart, jetmodes.ts tankerStart
  *  without options, warauto.ts warAutoSet without an argument) — found by the explorer at depth 3, 8 Dec 2026. */
-const TOGGLES: readonly GuidanceId[] = ["icpt", "aar", "warAuto"];
+const TOGGLES: readonly GuidanceId[] = ["icpt", "aar", "warAuto", "rwy"];
 
 export type GuidanceState = `${Craft}:idle` | `${Craft}:${GuidanceId}` | "ejected";
 export type GuidanceEvent = `take:${GuidanceId}` | "end" | "release" | "eject" | "switch:a320" | "switch:f35" | "other";

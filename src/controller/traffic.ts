@@ -837,6 +837,9 @@ function trafficNow(this: CameraController): TrafficCraft[] {
 /** Formation on the radar's lock when it is a traffic aircraft (our place in the formation chosen, its span's
  *  clearance): what to say. */
 function trafficForm(this: CameraController): string {
+  // (who may start it: the arbiter's — controller/guidance.ts —, first)
+  const no = this.guidanceRefusal("form");
+  if (no) return no;
   const L = this.radar.lock;
   if (!L?.startsWith("trf:")) return t("Formation on the lock: lock an airliner first (Tab)");
   const id = L.slice(4);

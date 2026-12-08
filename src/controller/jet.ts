@@ -9,6 +9,7 @@ import { fleet } from "../fleet";
 import { JET, jetCommands, noJetModes } from "../game/jet";
 import { formGrace } from "./formation";
 import { t, tf } from "../i18n";
+import { ejectedRefusal } from "./guidance";
 import { unitsOf } from "../ui/unitsys";
 import type { PilotInput } from "../pilot";
 import { seaAltitudeOver, solidBody } from "../system/our-surface";
@@ -128,6 +129,8 @@ function apSet(this: CameraController, want: { alt?: number; hdg?: number; spd?:
 function jetToggle(this: CameraController, what: "ap" | "athr" | "ab"): string {
   // (the A320's own: its FMGC — controller/a320ap.ts)
   if (fleet.active === "a320" && what !== "ab") return this.a320ApKey(what);
+  const ej = ejectedRefusal(this);
+  if (ej) return ej;
   if (!jetReady(this)) return t("The jet's systems: in plane mode (F)");
   const m = this.jetModes;
   // (the holds or the autothrottle taken while in formation: the formation let go, them on as they are)

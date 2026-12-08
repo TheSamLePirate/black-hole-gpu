@@ -695,9 +695,16 @@ export function verifyCompletenessGraph(opts: { repoRoot?: string; injectBug?: b
   const releaseCtlIdx = mainSrc.indexOf("const releaseControls =");
   const releaseCtlBlock = releaseCtlIdx >= 0 ? mainSrc.slice(releaseCtlIdx, releaseCtlIdx + 1200) : "";
 
+  // (since V4 release.ts lets every guidance owner go through the arbiter's table — controller/guidance.ts releaseGuidance —: a
+  // state the table reads, `(c) => !!c.<prop>`, is let go by both; what they DO is proved by the explorer, FLT-2 and FLT-4)
+  const guidanceSrc = readFileSync(join(srcRoot, "controller/guidance.ts"), "utf8");
+  const tableOf = (prop: string) =>
+    guidanceSrc.includes(`c.${prop}`) &&
+    releaseAirBlock.includes("releaseGuidance(this)") &&
+    clearAirBlock.includes("releaseGuidance(this)");
   for (const [prop, spec] of allStateSpecs) {
     if (spec.clearsOnBackspace) {
-      const inReleaseAir = releaseAirBlock.includes(`this.${prop}`);
+      const inReleaseAir = releaseAirBlock.includes(`this.${prop}`) || tableOf(prop);
       const inReleaseCtl = releaseCtlBlock.includes(`.${prop}`);
       if (!inReleaseAir && !inReleaseCtl) {
         violations.push({
@@ -708,7 +715,7 @@ export function verifyCompletenessGraph(opts: { repoRoot?: string; injectBug?: b
       }
     }
     if (spec.clearsOnCraftSwitch) {
-      if (!clearAirBlock.includes(`this.${prop}`)) {
+      if (!clearAirBlock.includes(`this.${prop}`) && !tableOf(prop)) {
         violations.push({
           id: `meta-7:craft-switch-missing:${prop}`,
           invariant: invs[6],
@@ -922,26 +929,38 @@ export function verifyCompletenessGraph(opts: { repoRoot?: string; injectBug?: b
   // (since V2, 8 Dec 2026: every start function hands the jet to the one arbiter — controller/guidance.ts takeGuidance —, which
   // lets every other automation go; this guard only checks the call is there. What the arbiter DOES is proved by the real-code
   // explorer, tests/verify/flight-explore.test.ts — FLT-1/FLT-5 —, not by these substrings: docs/PLAN-VERIFICATION-REELLE.md)
+  // (since V4: each start asks first who may start it — guidanceRefusal: ejection, craft, version, the table's — then takes the
+  // guidance; the mutation bench, scripts/mutate.ts, proves both calls matter: each taken away is caught by the explorer)
   const take = (id: string) => `takeGuidance("${id}")`;
+  const may = (id: string) => `guidanceRefusal("${id}")`;
   const mutualRules: [string, string, string[]][] = [
-    ["controller/aar.ts", "aarBegin", [take("aar")]],
-    ["controller/jetmodes.ts", "tankerStart", ['fleet.active !== "f35"', take("aar")]],
-    ["controller/deckland.ts", "deckLand", ['fleet.active !== "f35"', take("deck")]],
-    ["controller/deckland.ts", "deckTakeoff", [take("sto")]],
-    ["controller/trap.ts", "trapLand", ['fleet.active !== "f35"', take("trap")]],
-    ["controller/trap.ts", "catLaunch", [take("cat")]],
-    ["controller/runwaytakeoff.ts", "runwayTakeoff", [take("rwy")]],
-    ["controller/ils.ts", "ilsStart", [take("ils")]],
-    ["controller/intercept.ts", "icptStart", [take("icpt")]],
-    ["controller/copilot.ts", "icptOn", [take("icpt")]],
-    ["controller/traffic.ts", "trafficForm", [take("form")]],
-    ["controller/warauto.ts", "warAutoSet", ['fleet.active !== "f35"', take("warAuto")]],
-    ["controller/aerobatics.ts", "aeroStart", ['fleet.active !== "f35"', take("aero")]],
-    ["controller/jetmodes.ts", "orbitStart", ['fleet.active === "a320"', take("orbit")]],
-    ["controller/orders.ts", "holdStart", ['fleet.active === "a320"', take("hold")]],
-    ["controller/orders.ts", "breakStart", ['fleet.active === "a320"', take("break")]],
-    ["controller/assistlevel.ts", "recoverStart", ['fleet.active === "a320"', take("recover")]],
-    ["controller/guidance.ts", "takeGuidance", ["this.ejection", "f35Only", "g.off(this)"]],
+    ["controller/jetmodes.ts", "tankerStart", [may("aar"), take("aar")]],
+    ["controller/deckland.ts", "deckLand", [may("deck"), take("deck")]],
+    ["controller/deckland.ts", "deckTakeoff", [may("sto"), take("sto")]],
+    ["controller/trap.ts", "trapLand", [may("trap"), take("trap")]],
+    // (the catapult's placing is a new flight: every automation let go by it — clearAircraftModes)
+    ["controller/trap.ts", "catLaunch", [may("cat"), "this.carrierLand("]],
+    ["controller/runwaytakeoff.ts", "runwayTakeoff", [may("rwy"), take("rwy")]],
+    ["controller/ils.ts", "ilsStart", [may("ils"), take("ils")]],
+    ["controller/intercept.ts", "icptStart", [may("icpt"), take("icpt")]],
+    ["controller/copilot.ts", "icptOn", [may("icpt"), take("icpt")]],
+    ["controller/traffic.ts", "trafficForm", [may("form"), take("form")]],
+    ["controller/warauto.ts", "warAutoSet", [may("warAuto"), take("warAuto")]],
+    ["controller/aerobatics.ts", "aeroStart", [may("aero"), take("aero")]],
+    ["controller/jetmodes.ts", "orbitStart", [may("orbit"), take("orbit")]],
+    ["controller/orders.ts", "holdStart", [may("hold"), take("hold")]],
+    ["controller/orders.ts", "breakStart", [may("break"), take("break")]],
+    ["controller/assistlevel.ts", "recoverStart", [may("recover"), take("recover")]],
+    ["controller/guidance.ts", "guidanceRefusal", ["ejectedRefusal(this)", "f35Only", "variant"]],
+    ["controller/guidance.ts", "ejectedRefusal", ["c.ejection"]],
+    // (the holds under the orders: nothing engages on the jet abandoned by ejection — D1)
+    ["controller/jet.ts", "jetToggle", ["ejectedRefusal(this)"]],
+    ["controller/fplan.ts", "navToggle", ["ejectedRefusal(this)"]],
+    ["controller/fplan.ts", "routeFlyTo", ["ejectedRefusal(this)"]],
+    ["controller/jetmodes.ts", "tfStart", ["ejectedRefusal(this)"]],
+    ["controller/guidance.ts", "takeGuidance", ["g.off(this)"]],
+    ["controller/release.ts", "releaseAircraft", ["releaseGuidance(this)"]],
+    ["controller/release.ts", "clearAircraftModes", ["releaseGuidance(this)"]],
     ["controller/a320assist.ts", "a320EasyTakeoff", ['fleet.active !== "a320"', "a320Taxi = null"]],
   ];
   for (const [relPath, fnName, tokens] of mutualRules) {

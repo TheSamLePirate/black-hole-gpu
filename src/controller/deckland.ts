@@ -57,9 +57,11 @@ const memo = new WeakMap<DeckRun, { at: number; out: DeckOut | null }>();
  * What to say; null: none near (the runway's landing then).
  */
 function deckLand(this: CameraController, kind?: CarrierId): string | null {
-  if (fleet.active !== "f35") return t("Deck landing: the F-35B's");
   // (the F-35C: on the wires — controller/trap.ts)
-  if (f35Variant() === "C") return this.trapLand(kind);
+  if (fleet.active === "f35" && f35Variant() === "C") return this.trapLand(kind);
+  // (the craft and its version: the arbiter's table — controller/guidance.ts)
+  const no = this.guidanceRefusal("deck");
+  if (no) return no;
   const o = this.netOwn();
   const near = this.carrierNow()
     .filter((c) => !kind || c.sp.kind === kind)
@@ -238,9 +240,11 @@ function onCarrier(c: CameraController): { kind: CarrierId; l: [number, number, 
 /** The F-35B's take-off from the deck it stands on (game/deckland.ts STO): short when the deck's run allows its
  *  weight, else vertical when light enough to hover (or as asked); what to say; null: not on a deck. */
 function deckTakeoff(this: CameraController, mode?: "short" | "vertical"): string | null {
-  if (fleet.active !== "f35") return null;
   // (the F-35C: by catapult — controller/trap.ts)
-  if (f35Variant() === "C") return this.catLaunch();
+  if (fleet.active === "f35" && f35Variant() === "C") return this.catLaunch();
+  // (another craft: null — none of its deck, the runway's take-off then —; the F-35 refused — ejected —: said; the arbiter's table)
+  const no = this.guidanceRefusal("sto");
+  if (no) return fleet.active === "f35" ? no : null;
   const on = onCarrier(this);
   if (!on || !(this.ourLanded || this.rolling)) return null;
   const bow = bowEnd(on.D, on.l[0], on.l[2]);

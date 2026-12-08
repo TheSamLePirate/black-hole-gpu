@@ -2,16 +2,17 @@ import { describe, expect, test } from "bun:test";
 import { CameraController } from "../../src/controls";
 import { fleet } from "../../src/fleet";
 import { flightViolations } from "../../src/verify/flight-invariants";
-import { flightKey, guidanceOn } from "../../src/verify/flight-state";
+import { flightKey, guidanceOn, holdsOn } from "../../src/verify/flight-state";
 import { GUIDANCE_MACHINE, type GuidanceEvent, type GuidanceState, guidanceStateOf } from "../../src/verify/machines/guidance";
 import type { Run } from "../helpers/flight";
 import { explore, type ExploreSpec } from "./explorer";
 import { FLIGHT_BASELINE } from "./flight-baseline";
-import { f35World, FLIGHT_ACTIONS, teardownWorld } from "./flight-world";
+import { FLIGHT_ACTIONS, type FlightWorld, teardownWorld, WORLDS } from "./flight-world";
 
-// The aircraft's automations explored on the REAL controller (docs/PLAN-VERIFICATION-REELLE.md, lot V1): every sequence of
-// the real actions up to EXPLORE_DEPTH (default 2: ~4 s; 3: ~20 s) from an F-35 in the air, the invariants of
-// src/verify/flight-invariants.ts checked on the live state after each action and after a moment of flight.
+// The aircraft's automations explored on the REAL controller (docs/PLAN-VERIFICATION-REELLE.md, lots V1 and V4): every sequence
+// of the real actions up to EXPLORE_DEPTH (default 2) from each of the worlds of flight-world.ts (in the air, over the carrier in
+// each F-35 version, on its deck, on the runway), the invariants of src/verify/flight-invariants.ts checked on the live state
+// after each action and after a moment of flight; and each world's `live` orders engaged from its start.
 //
 // Each violation is reduced to its cause — "action A left automation B engaged" (FLT-1, FLT-5), "invariant I after action A"
 // otherwise — and compared with the dated baseline (flight-baseline.ts): a cause not in it fails (a regression), a cause in it
@@ -30,8 +31,16 @@ const EVENTS: Record<string, GuidanceEvent[]> = {
   break: ["take:break"],
   recover: ["take:recover"],
   trap: ["take:trap"],
-  deck: ["take:deck"],
+  // (the C's deck landing is its wires — deckLand routes it —; the C's take-off from the deck its catapult)
+  deck: ["take:deck", "take:trap"],
+  cat: ["take:cat"],
+  sto: ["take:sto", "take:cat"],
+  rwy: ["take:rwy"],
   form: ["take:icpt", "take:form"],
+  tform: ["take:form"],
+  war: ["take:warAuto"],
+  navto: ["other"],
+  a320to: ["other"],
   tf: ["other"],
   ap: ["other"],
   stovl: ["other"],
@@ -63,13 +72,19 @@ interface Before {
   broken: string[];
 }
 
-/** The explorer's spec, collecting each violation's cause into `causes`. */
-function spec(causes: Map<string, string[]>, over: Partial<ExploreSpec<Run>> = {}): ExploreSpec<Run> {
+/** The explorer's spec in `world` (by default the first: V1's), collecting each violation's cause into `causes` (its key prefixed
+ *  by `tag`). */
+function spec(
+  causes: Map<string, string[]>,
+  over: Partial<ExploreSpec<Run>> = {},
+  world: FlightWorld = WORLDS[0]!,
+  tag = "",
+): ExploreSpec<Run> {
   let path: string[] = [];
   return {
     setup: () => {
       path = [];
-      return f35World();
+      return world.setup();
     },
     teardown: teardownWorld,
     actions: FLIGHT_ACTIONS.map((a) => ({ id: a.id, run: (w: Run) => (path.push(a.id), a.run(w)) })),
@@ -97,14 +112,14 @@ function spec(causes: Map<string, string[]>, over: Partial<ExploreSpec<Run>> = {
           keys = engaged.flatMap((e) => kept.map((k) => `${x.id} ${act}: ${e} engaged over ${k}`));
         else if (x.id === "FLT-5:EJECTED-NOTHING" && engaged.length) keys = engaged.map((e) => `${x.id} ${act}: ${e} engaged`);
         else keys = [`${x.id} ${act}`];
-        for (const k of keys) if (!causes.has(k)) causes.set(k, [...path]);
+        for (const k of keys) if (!causes.has(tag + k)) causes.set(tag + k, [...path]);
       }
       // (the refinement: the real step is an edge of the declared machine — src/verify/machines/guidance.ts)
       if (b && (GUIDANCE_MACHINE.states as readonly string[]).includes(b.gs)) {
         const settled = action.endsWith(":settled");
         const now = guidanceStateOf(w.c);
         if (!machineTargets(b.gs, act, settled).has(now)) {
-          const k = `MCH:guidance ${act}${settled ? ":settled" : ""}: ${b.gs} → ${now}`;
+          const k = `${tag}MCH:guidance ${act}${settled ? ":settled" : ""}: ${b.gs} → ${now}`;
           if (!causes.has(k)) causes.set(k, [...path]);
           v.push({ id: "MCH:guidance", why: k });
         } else if (!settled) machineSeen.add(`${b.gs} --${act}--> ${now}`);
@@ -128,15 +143,111 @@ const show = (r: ReturnType<typeof explore>, causes: Map<string, string[]>) => {
 describe("aircraft automations, explored on the real controller", () => {
   test("no cause beyond the dated baseline, none of the baseline gone unnoticed", () => {
     const causes = new Map<string, string[]>();
-    const r = explore(spec(causes));
-    show(r, causes);
+    const thrown: unknown[] = [];
+    for (const w of WORLDS) {
+      const r = explore(spec(causes, {}, w, w === WORLDS[0] ? "" : `[${w.id}] `));
+      console.log(`  world ${w.id} — ${w.text}`);
+      show(r, causes);
+      thrown.push(...r.thrown.map((x) => ({ world: w.id, ...x })));
+      // (the mutation bench — scripts/mutate.ts — asks only whether a cause is found: the first world with one is enough)
+      if (process.env.EXPLORE_BAIL && (causes.size || r.thrown.length)) break;
+    }
     console.log(`  machine: ${GUIDANCE_MACHINE.states.length} states, ${machineSeen.size} distinct real steps inside it`);
-    expect(r.thrown).toEqual([]);
+    expect(thrown).toEqual([]);
     const known = new Set(FLIGHT_BASELINE.filter((b) => b.depth <= DEPTH).map((b) => b.cause));
     const fresh = [...causes.keys()].filter((k) => !known.has(k)).sort();
     const fixed = [...known].filter((k) => !causes.has(k)).sort();
     expect({ fresh, fixed }).toEqual({ fresh: [], fixed: [] });
   }, 600_000);
+
+  test("each world's orders engage where they apply (a guard turned too strict is caught too), and ⌫ or the craft changed lets them go", () => {
+    const act = new Map(FLIGHT_ACTIONS.map((a) => [a.id, a]));
+    const dead: string[] = [];
+    const kept: string[] = [];
+    for (const w of WORLDS)
+      for (const l of w.live) {
+        const run = w.setup();
+        try {
+          let said: unknown;
+          for (const id of l.path) {
+            said = act.get(id)!.run(run);
+            run.fly(1 / 3);
+          }
+          const on = [...guidanceOn(run.c), ...holdsOn(run.c)] as string[];
+          console.log(`  ${w.id}: ${l.path.join(" → ")} → ${l.owner} ${on.includes(l.owner) ? "✓" : "✗"}  (« ${said} »)`);
+          if (!on.includes(l.owner)) dead.push(`${w.id}: ${l.path.join(" → ")} did not engage ${l.owner} — « ${said} »`);
+          // (then ⌫: everything let go — the bench found the A320's take-off run and FMGC kept by a Backspace nothing checked)
+          run.c.releaseAircraft();
+          const left = [...guidanceOn(run.c), ...holdsOn(run.c)];
+          if (left.length) kept.push(`${w.id}: ${l.path.join(" → ")} → ⌫ kept ${left.join(", ")}`);
+        } finally {
+          teardownWorld(run);
+        }
+        // (and the craft changed instead: the one left flies nothing more — clearAircraftModes)
+        const run2 = w.setup();
+        try {
+          for (const id of l.path) {
+            act.get(id)!.run(run2);
+            run2.fly(1 / 3);
+          }
+          const other = fleet.active === "a320" ? "f35" : "a320";
+          act.get(`switch:${other}`)!.run(run2);
+          const left = [...guidanceOn(run2.c), ...holdsOn(run2.c)];
+          if (left.length) kept.push(`${w.id}: ${l.path.join(" → ")} → switch:${other} kept ${left.join(", ")}`);
+        } finally {
+          teardownWorld(run2);
+        }
+      }
+    expect(dead).toEqual([]);
+    expect(kept).toEqual([]);
+  }, 120_000);
+
+  test("Backspace says what it let go, and only that (V4: the bench found nothing checked it)", () => {
+    const act = new Map(FLIGHT_ACTIONS.map((a) => [a.id, a]));
+    const cases: [string, string, string][] = [
+      ["air-B", "orbit", "orbit"],
+      ["air-B", "ils", "approach"],
+      ["carrier-C", "trap", "carrier automation"],
+      ["war-B", "war", "war autopilot"],
+    ];
+    for (const [wid, id, label] of cases) {
+      const run = WORLDS.find((w) => w.id === wid)!.setup();
+      try {
+        act.get(id)!.run(run);
+        const said = run.c.releaseAircraft();
+        console.log(`  ${wid}: ${id} → ⌫ « ${said.join(", ")} »`);
+        expect(said).toContain(label);
+        // (nothing else of the arbiter's table named: the holds and the autothrottle may follow)
+        expect(said.filter((x) => x !== label && !/autopilot and autothrottle|NAV|terrain/.test(x))).toEqual([]);
+      } finally {
+        teardownWorld(run);
+      }
+    }
+  }, 120_000);
+
+  test("negative witness: the C's wires refused to the B, the B's deck to the C, the F-35's orders to the A320", () => {
+    const act = new Map(FLIGHT_ACTIONS.map((a) => [a.id, a]));
+    const cases: [string, string[], string][] = [
+      ["air-B", ["trap"], "trap"],
+      ["air-B", ["cat"], "cat"],
+      ["carrier-C", ["switch:a320", "cat"], "cat"],
+      ["carrier-C", ["switch:a320", "trap"], "trap"],
+      ["air-B", ["switch:a320", "orbit"], "orbit"],
+      ["air-B", ["switch:a320", "icpt"], "icpt"],
+    ];
+    for (const [wid, path, owner] of cases) {
+      const w = WORLDS.find((x) => x.id === wid)!;
+      const run = w.setup();
+      try {
+        let said: unknown;
+        for (const id of path) said = act.get(id)!.run(run);
+        console.log(`  ${wid}: ${path.join(" → ")} → « ${said} »`);
+        expect(guidanceOn(run.c)).not.toContain(owner);
+      } finally {
+        teardownWorld(run);
+      }
+    }
+  }, 120_000);
 
   test("positive witness: aarOff() made a no-op is caught (the mutation the 7 Dec proofs let through)", () => {
     const P = CameraController.prototype;
@@ -164,9 +275,25 @@ describe("aircraft automations, explored on the real controller", () => {
       const keys = [...causes.keys()];
       console.log(`  caught ${keys.length}: ${keys.slice(0, 6).join(" · ")} …`);
       expect(keys).toContain("FLT-1:ONE-GUIDANCE break: break engaged over ils");
-      expect(keys).toContain("FLT-5:EJECTED-NOTHING ils: ils engaged");
     } finally {
       P.takeGuidance = real;
+    }
+  }, 600_000);
+
+  test("positive witness: who may start an order made a yes-to-all is caught (ejected, the A320, the other version)", () => {
+    const P = CameraController.prototype;
+    const real = P.guidanceRefusal;
+    P.guidanceRefusal = () => null;
+    try {
+      const causes = new Map<string, string[]>();
+      explore(spec(causes, { depth: 2 }));
+      const keys = [...causes.keys()];
+      console.log(`  caught ${keys.length}: ${keys.slice(0, 6).join(" · ")} …`);
+      // (V2's arbiter refused after an ejection; since V4 the refusal is asked first, before any placing — guidanceRefusal)
+      expect(keys).toContain("FLT-5:EJECTED-NOTHING ils: ils engaged");
+      expect(keys.some((k) => k.startsWith("FLT-3:CRAFT-GUARD"))).toBe(true);
+    } finally {
+      P.guidanceRefusal = real;
     }
   }, 600_000);
 
@@ -204,8 +331,15 @@ describe("aircraft automations, explored on the real controller", () => {
       }
     };
     try {
+      // (in the C's world: the B's would refuse the wires for its version before the craft's guard is asked)
       const causes = new Map<string, string[]>();
-      explore(spec(causes, { depth: 2 }));
+      explore(
+        spec(
+          causes,
+          { depth: 2 },
+          WORLDS.find((w) => w.id === "carrier-C"),
+        ),
+      );
       const fresh = [...causes.keys()].filter((k) => k.startsWith("FLT-3"));
       console.log(`  caught: ${fresh.join(" · ")}`);
       expect(fresh).toContain("FLT-3:CRAFT-GUARD trap");

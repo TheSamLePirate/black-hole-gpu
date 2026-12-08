@@ -220,7 +220,8 @@ export function verifyWarGraph(opts: { repoRoot?: string; injectModelBug?: boole
   }
 
   // WAR-2: Mutual exclusion between AAR, Formation, Intercept
-  const aarSrc = read("src/controller/aar.ts") ?? "";
+  // (the refuelling takes the guidance in tankerStart, the rendezvous' start — aarBegin's second call was redundant: V4's bench)
+  const aarSrc = read("src/controller/jetmodes.ts") ?? "";
   const icptSrc = read("src/controller/intercept.ts") ?? "";
   // (a textual guard since V2, 8 Dec 2026: the arbiter — controller/guidance.ts — lets the others go; proved on the real
   // controller by tests/verify/flight-explore.test.ts, FLT-1)
@@ -228,7 +229,7 @@ export function verifyWarGraph(opts: { repoRoot?: string; injectModelBug?: boole
     violations.push({
       id: "war2-aar-mutex",
       invariant: "WAR-2:AAR-FORMATION-INTERCEPT-MUTEX",
-      message: "aarBegin must disengage form and icpt",
+      message: "tankerStart must disengage form and icpt",
     });
   }
   if (!icptSrc.includes('this.takeGuidance("icpt")')) {
@@ -240,9 +241,13 @@ export function verifyWarGraph(opts: { repoRoot?: string; injectModelBug?: boole
   }
 
   // WAR-3: Backspace release completeness
+  // (since V4 release.ts lets every automation go through the arbiter's table — controller/guidance.ts releaseGuidance —: the
+  // offs are read there; the terrain following's modesOff stays release.ts'. FLT-2 proves them on the real controller)
   const relSrc = read("src/controller/release.ts") ?? "";
+  const guidSrc = read("src/controller/guidance.ts") ?? "";
+  const released = relSrc.includes("releaseGuidance(this)") ? relSrc + guidSrc.replace(/\bc\./g, "this.") : relSrc;
   for (const req of ["this.warAutoSet(false)", "this.formOff()", "this.icptOff()", "this.modesOff()"]) {
-    if (!relSrc.includes(req)) {
+    if (!released.includes(req)) {
       violations.push({
         id: `war3-release:${req}`,
         invariant: "WAR-3:BACKSPACE-RELEASE-COMPLETENESS",
@@ -270,8 +275,9 @@ export function verifyWarGraph(opts: { repoRoot?: string; injectModelBug?: boole
   }
 
   // WAR-5: Fleet orders & radar hygiene
+  // (since V4 the craft is the arbiter's table's — controller/guidance.ts guidanceRefusal, asked first)
   const ordSrc = read("src/controller/orders.ts") ?? "";
-  if (!ordSrc.includes('fleet.active === "a320"')) {
+  if (!ordSrc.includes('this.guidanceRefusal("break")')) {
     violations.push({
       id: "war5-break-guard",
       invariant: "WAR-5:FLEET-ORDERS-AND-RADAR-HYGIENE",

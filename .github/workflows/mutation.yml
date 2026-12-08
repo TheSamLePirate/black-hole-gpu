@@ -1,0 +1,53 @@
+name: Mutation bench
+
+# The proofs proved (docs/PLAN-VERIFICATION-REELLE.md, lot V4 — decision D3 of Sam, 8 Dec 2026: a score per domain, 90 % to call
+# it proved, the bench at night or in CI, never in pre-push). scripts/mutate.ts writes each mutant — the real code with one defect
+# a regression could bring — into a copy of the tree and runs the domain's verification on it; a mutant it passes is a survivor,
+# a defect the proofs cannot see. The scores land in docs/progress/verification/mutation-<domain>.json: uploaded here as the run's
+# artifact (the files committed in the repository are the last local run's, which `bun run check:proofs` shows).
+
+on:
+  schedule:
+    # (03:15 UTC each night — after the day's pushes, before the morning's)
+    - cron: "15 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mutation
+  cancel-in-progress: true
+
+jobs:
+  mutate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      # (the Git LFS objects — docs/ASSETS.md —: the explorer's worlds read the carrier's deck)
+      - run: git lfs ls-files --long | cut -d' ' -f1 | sort > .lfs-ids
+      - uses: actions/cache@v4
+        with:
+          path: .git/lfs
+          key: lfs-${{ hashFiles('.lfs-ids') }}
+          restore-keys: lfs-
+      - run: git lfs pull
+      - uses: oven-sh/setup-bun@v2
+        with:
+          # (the Bun of .bun-version — tests/bun-version.test.ts)
+          bun-version: 1.3.14
+      - uses: actions/cache@v4
+        with:
+          path: ~/.bun/install/cache
+          key: bun-${{ runner.os }}-${{ hashFiles('bun.lock') }}
+      - run: bun install --frozen-lockfile
+      # (exit 1 when a domain is under its threshold: the run is red, its survivors listed in the log and the artifact)
+      - run: bun scripts/mutate.ts
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mutation-scores
+          path: docs/progress/verification/

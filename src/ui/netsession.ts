@@ -2239,6 +2239,9 @@ export class NetSession {
       c.formOff();
       return t("Formation off — altitude, heading and speed held");
     }
+    // (who may start it: the arbiter's — controller/guidance.ts —, first: before any placing beside him)
+    const no = c.guidanceRefusal("form");
+    if (no) return no;
     if (!this.net?.room) return t("Not in a room");
     const p = this.others().find((x) => x.slot === slot);
     if (!p) return t("No such player in the room");

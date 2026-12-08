@@ -1,7 +1,7 @@
 # Plan — Vérification réelle : les graphes sont le code, les preuves explorent le vrai jeu
 
 **État (8 décembre 2026)** : ouvert à la demande de Sam (« tout doit être vérifiable et dans de vrais graphes, 100 % AST ;
-si c'est possible, il faut le faire »). **V0, V1, V2, V2b et V3 faits le 8 déc.** (D1–D3 acceptées par Sam, §6) ; suite : V4… Mode normal.
+si c'est possible, il faut le faire »). **V0, V1, V2, V2b, V3 et V4 faits le 8 déc.** (D1–D3 acceptées par Sam, §6) ; suite : V5… Mode normal.
 Le code fait foi ; ce plan dit où il va.
 
 Références : [VERIFICATION-FORMELLE.md](VERIFICATION-FORMELLE.md) (le processus permanent, requalifié au §0 de ce plan),
@@ -80,7 +80,7 @@ mesure (chaque arête extraite parcourue par l'explorateur ou un e2e `journey`),
 | **V2** | Un arbitre unique du guidage (`src/controller/guidance.ts` : table `GUIDANCE` exécutée par le jeu et lue par la vérification ; `takeGuidance(id)` dans les 18 fonctions de départ : coupe les autres, refuse après éjection, refuse sur l'A320 ceux du F-35 ; compositions voulues : rendez-vous AAR, atterrissage de l'autopilote de guerre) ; les 51 causes corrigées, ligne de base vide ; META-13/MAN-1/WAR-2 ramenées à des gardes d'appel ; VOL-AVIONS à jour | **fait 8 déc.** |
 | **V2b** | `defineMachine` locale typée (D2, `src/verify/machine.ts` : états, événements, transitions en données ; `problems()`, `edges()`, `mermaid()`) ; la machine du guidage (`src/verify/machines/guidance.ts`, 21 états) **construite depuis la table de l'arbitre** ; l'explorateur vérifie que chaque pas réel est une arête de la machine (**raffinement**) ; témoins positif (ordre refusé qui lâche les autres : vu par la machine seule) et négatif (machine mal formée signalée). L'union à un seul champ est écartée (§5 ter) | **fait 8 déc.** |
 | **V3** | `__bh.verify` (`src/verify/runtime.ts`), le moniteur lu à chaque image (boucle de `main.ts`) et à chaque `__bh.step` : invariants d'état FLT-1/3/5/6 et machine du guidage ; le réglage `verifyWatch` (Labo › Jeu › Vérification), sa ligne en direct et son bouton *Témoin* ; `verifyClean` (`tests/e2e/lib/verify.ts`) dans les 12 e2e `journey` ; e2e `verify-monitor` | **fait 8 déc.** (§5 quater) |
-| V4 | Banc de mutation `scripts/mutate.ts`, score par domaine dans `check:proofs` et le Dashboard | à faire |
+| **V4** | Banc de mutation `scripts/mutate.ts` (D3 : 90 %, la nuit en CI — `.github/workflows/mutation.yml` —, jamais en pre-push ; `--jobs` ; mutants équivalents écartés avec leur raison) — **guidage prouvé à 92,5 %** ; score par domaine dans `check:proofs` et l'onglet Preuves ; **ce qu'il a fait corriger** : une seule autorité « qui peut lancer » (`guidanceRefusal` : éjection, appareil, version B/C, demandée avant tout placement) et « que lâche ⌫ » (`releaseGuidance`), la catapulte qui plaçait un A320 ou un avion abandonné, le changement d'appareil qui gardait la manette ; l'explorateur sur six mondes, leurs ordres qui doivent s'engager | **fait 8 déc.** (§5 sexies) |
 | V5 | UI : pile Escape/Pause, `WindowManager`, barre haute en machines déclarées ; explorateur sur `__bh.ui` dans Chrome ; retrait de `src/ui/graph/current.ts` écrit à la main (2 775 lignes) au profit du graphe extrait | à faire |
 | V6 | Modes de jeu et montures de caméra (déclarées, explorées) ; A320 et vaisseaux dans l'explorateur (mondes A320 au sol/en vol, Ranger/Lander/Endurance) | à faire |
 | V7 | Activités, missions, guerre/formation/AAR à plusieurs appareils (mondes avec scénario) | à faire |
@@ -155,6 +155,100 @@ mesure (chaque arête extraite parcourue par l'explorateur ou un e2e `journey`),
   premier passage dira si un parcours sort de la machine.
 - **Coût non mesuré** : environ 15 lectures de champs, 4 prédicats et une pose par image. À mesurer au profileur CPU au
   prochain gros e2e ; le moniteur se coupe dans le Labo.
+
+## 5 sexies. V4 : le banc de mutation (8 déc. 2026, M1 Max)
+
+**Ce qu'il mesure.** Chaque mutant est le vrai code avec un défaut qu'une régression pourrait apporter :
+
+- l'appel à l'arbitre retiré d'une fonction de départ (`guidanceRefusal` ou `takeGuidance`) ;
+- le « lâcher » d'un propriétaire rendu inopérant ;
+- le drapeau F-35 ou la version d'un propriétaire inversé ;
+- une garde de l'arbitre désactivée ;
+- une instruction du relâchement retirée.
+
+Le mutant est écrit dans une copie de l'arbre, puis la vérification du domaine tourne : les ordres qui doivent s'engager, puis
+l'explorateur sur les six mondes, arrêté au premier monde qui trouve une cause, puis le moniteur et la machine. Un mutant que la
+vérification laisse passer est un survivant, c'est-à-dire un défaut que les preuves ne voient pas. Les instructions qui ne
+construisent que des mots (`let_.push`, `said.add`) sont écartées, parce qu'aucune preuve d'état ne peut les voir.
+Témoin négatif : l'arbre non muté passe (sinon, aucun score). Témoin positif : les mutants tués, chacun par sa cause nommée.
+
+**Premier passage : 33,3 %** (32 tués sur 96, `b9ea788f0`, 15:39 UTC). Par opérateur :
+
+| Opérateur | Tués |
+|---|---|
+| appel retiré | 9/18 |
+| lâcher inopérant | 8/15 |
+| drapeau d'appareil inversé | 1/15 |
+| garde désactivée | 1/4 |
+| instruction du relâchement retirée | 13/44 |
+
+L'explorateur V1–V3, un seul monde, n'atteignait ni le pont, ni la catapulte, ni le décollage court, ni la piste. Il n'atteignait
+pas non plus le radar : sa cible était dans le dos de l'avion, parce que le 4ᵉ argument de `ourGroundPose` est un temps et non un
+cap. Il n'atteignait ni le trafic, ni la guerre. Deux autorités étaient dupliquées : chaque fonction de départ redisait la garde
+d'appareil à sa façon, et `release.ts` relistait les automatismes que `jetToggle("ap")` coupait déjà.
+
+**Ce qui a changé** :
+
+- **Une seule autorité** dans la table de l'arbitre :
+  - `guidanceRefusal(id)` (éjection, appareil `f35Only` avec le message propre à l'ordre, version `variant`) est demandé en
+    premier par les 17 départs ;
+  - `takeGuidance(id)` ne fait plus que couper les autres ;
+  - `releaseGuidance` sert à ⌫ (`releaseAircraft`) et au changement d'appareil (`clearAircraftModes`) ;
+  - `rwy` est au F-35 ;
+  - l'APPR de l'A320 (`a320App`) est lu par le propriétaire `ils`.
+- **Défauts du jeu corrigés** :
+  - `catLaunch` plaçait un A320 voisin sur la navette avant de le refuser, et replaçait l'avion abandonné après l'éjection (un
+    nouveau vol, qui effaçait l'éjection) ;
+  - un F-35B prenait les brins par un ordre direct (TARS, `__bh`) ;
+  - le changement d'appareil « placé par la page » gardait la manette : un A320 pris après une course au décollage arrivait en
+    TOGA, son A/THR armé ;
+  - deux appels redondants sont retirés, `takeGuidance` dans `aarBegin` (seul appelant : `tankerStart`, qui la prend déjà) et
+    dans `catLaunch` (le placement est un nouveau vol, qui lâche tout).
+- **L'explorateur sur six mondes** (`tests/verify/flight-world.ts`) :
+  - `air-B` : Edwards, le Ford devant, un avion sur le radar et un avion de ligne du trafic réel ;
+  - `war-B` : une mission ;
+  - `carrier-C`, `carrier-B` : 300 m au-dessus de la mer, le Ford à 9 km ;
+  - `deck-B` : sur sa voie de décollage ;
+  - `runway-B` : au sol.
+
+  Chaque monde déclare les ordres qui doivent s'engager depuis son départ (`live`), pour qu'une garde devenue trop stricte se
+  voie aussi. FLT-3 couvre la version, FLT-4 les tenues et l'AP de l'A320. Témoins :
+  - « qui peut lancer » rendu oui-à-tout fait ressortir 35 causes ;
+  - un refus sans arbitre sur le pont est vu ;
+  - le refus des brins au B, de la catapulte à l'A320, de l'orbite à l'A320.
+
+  **0 cause dans les six mondes**, et 515 pas réels distincts dans la machine du guidage.
+
+**Les passages suivants** (M1 Max, 4 copies de l'arbre, `b9ea788f0` + les changements de ce lot ; `mutation-guidance.json`) :
+
+| Passage | Score | Ce qui l'a fait monter |
+|---|---|---|
+| 1 (15:39 UTC) | 33,3 % (32/96) | — |
+| 2 (16:24 UTC) | 70,2 % (66/94) | l'arbitre seule autorité, six mondes, leurs ordres qui doivent s'engager |
+| 3 (16:45 UTC) | 89,2 % (83/93) | la spécification des drapeaux déclarée à part (`src/verify/flight-spec.ts`, 11 drapeaux tués) ; ce que ⌫ dit lâcher ; FLT-5 lit aussi les maintiens ; un mutant équivalent écarté |
+| **4 (16:54 UTC)** | **92,5 % (86/93), ≥ 90 % : domaine prouvé** | après chaque ordre de chaque monde, ⌫ puis le changement d'appareil ne doivent rien laisser voler — le décollage de l'A320 et son AP |
+
+Par opérateur au passage 4 : appel à l'arbitre retiré 32/34, lâcher inopérant 15/15, drapeau d'appareil 15/15, version 4/4, garde
+5/6, instruction du relâchement 15/19. Le banc entier dure **8 min** (tués vite par `EXPLORE_BAIL`, chaque survivant déroule
+toute la vérification).
+
+**Un mutant équivalent**, écarté du score et affiché avec sa raison (`equivalent` du domaine dans `scripts/mutate.ts`) : la garde
+`g.id === id || !g.on(this)` de `takeGuidance`. Sans elle, le `off()` de chaque propriétaire est appelé aussi pour ceux qui ne
+volent pas (chaque `off()` est sans effet sur un automatisme coupé) et pour l'ordre lui-même, dont le départ réécrit son état juste
+après : même état. Chaque entrée de cette liste est une affirmation qu'un lecteur vérifie dans le code.
+
+**Le passage 3 a fait corriger encore une chose dans le jeu** : après l'éjection, le pilote automatique (`jetToggle`), NAV
+(`navToggle`, `routeFlyTo`) et le suivi de terrain (`tfStart`) s'engageaient encore sur l'avion abandonné. FLT-5, qui ne lisait
+que les ordres du guidage, lit maintenant les maintiens (`holdsOn`) et l'a vu. Ces quatre départs demandent `ejectedRefusal`,
+et la garde META-13 les couvre.
+
+**Les 7 survivants, hors de portée de ce domaine, à reprendre** :
+
+- la formation d'un salon (`ui/netsession.ts`, ses deux appels) demande deux contrôleurs : V8 ;
+- l'atterrissage de l'autopilote de guerre (composition `WAR_LANDING`) demande une mission qui rentre se poser : V7 ;
+- le roulage de l'A320 (`a320Taxi`, ×2) demande le réseau de roulage d'un aéroport, et le ravitaillement de l'A320 (`tank320`)
+  un ravitailleur pour lui : un monde « aéroport » à V6 ;
+- `F.hdgPull` après ⌫ sur l'A320 : le cap tiré n'est pas encore lu par `holdsOn` (V6, avec les modes de l'A320).
 
 ## 6. Décisions de Sam
 

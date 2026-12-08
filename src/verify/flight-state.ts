@@ -25,10 +25,18 @@ export function holdsOn(c: CameraController): string[] {
   if (m.hdg !== null) out.push("hold:hdg");
   if (m.spd !== null) out.push("hold:spd");
   if (m.ab) out.push("afterburner");
+  // (the break's hard bank limit, left after it: the next turn of the holds banked as a break — V4)
+  if (m.bankMax !== undefined) out.push("hold:bankMax");
   if (c.nav.on.l || c.nav.on.v) out.push("nav");
   if (c.tankerPending != null) out.push("tankerPending");
   if (c.tfAgl != null) out.push("terrainFollowing");
   if (c.a320To) out.push("a320To");
+  if (c.a320Taxi) out.push("a320Taxi");
+  // (the A320's autopilot and autothrottle are its FMGC's, not the F-35's holds — PLAN-A320-VOL-AAA G1)
+  const F = fleet.active === "a320" ? c.a320Fmgc : null;
+  if (F?.ap1 || F?.ap2) out.push("a320:ap");
+  if (F?.athr) out.push("a320:athr");
+  if (F?.lat === "NAV") out.push("a320:nav");
   return out;
 }
 

@@ -5,7 +5,7 @@
  * Settings matrix, the 131-action Controls summary, the UI Mermaid graph,
  * and the 653-file E2E taxonomy.
  */
-import { runAllProofs, type ProofResult } from "../check-proofs";
+import { type MutationScore, runAllProofs, type ProofResult } from "../check-proofs";
 import { auditAllE2e, type E2eAuditEntry, type E2eClass } from "../e2e-taxonomy";
 import { CURRENT_UI_GRAPH } from "../../src/ui/graph/current";
 import { toMermaid } from "../../src/ui/graph/verify";
@@ -495,6 +495,8 @@ export interface ProofsSnapshot {
   ok: boolean;
   totalMs: number;
   proofs: ProofResult[];
+  /** the mutation bench's last scores per domain (scripts/mutate.ts — what proves the proofs; PLAN-VERIFICATION-REELLE V4) */
+  mutation: MutationScore[];
   guides: PillarGuide[];
   uiSurfaces: {
     total: number;
@@ -565,6 +567,7 @@ export async function getProofsSnapshot(refresh = false): Promise<ProofsSnapshot
     ok: suite.ok,
     totalMs: suite.totalMs,
     proofs: suite.results,
+    mutation: suite.mutation,
     guides,
     uiSurfaces: {
       total: CURRENT_UI_GRAPH.surfaces.length,

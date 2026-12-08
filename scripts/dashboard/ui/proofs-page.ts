@@ -27,6 +27,8 @@ export interface ProofsSnap {
   ok: boolean;
   totalMs: number;
   proofs: { id: string; label: string; status: "pass" | "fail" | "pending"; ms: number; output: string }[];
+  /** the mutation bench's last score per domain (scripts/mutate.ts) */
+  mutation: { domain: string; date: string; commit: string; mutants: number; killed: number; score: number; threshold: number }[];
   guides: PillarGuide[];
   uiSurfaces: {
     total: number;
@@ -194,12 +196,14 @@ export function createProofsPage(d: ProofsPageDeps): () => HTMLElement {
         h(
           "div",
           {},
-          h("span", { class: `pf-badge${s.ok ? "" : " bad"}` }, s.ok ? "✓ SYSTÈME FORMELLEMENT PROUVÉ" : "✗ VIOLATION DÉTECTÉE"),
+          // (8 Dec 2026 — PLAN-VERIFICATION-REELLE §0: these suites are an AST inventory and textual guards, not proofs of the
+          // behaviour; what proves is the real-code explorer, check:explore, and what proves the proofs is the mutation score below)
+          h("span", { class: `pf-badge${s.ok ? "" : " bad"}` }, s.ok ? "✓ 0 VIOLATION — INVENTAIRE AST ET GARDES" : "✗ VIOLATION DÉTECTÉE"),
           h("h1", { style: "margin:8px 0 4px" }, "Cockpit de Preuves, Graphes & Process"),
           h(
             "p",
             { class: "sub", style: "margin:0" },
-            `100 % ancré dans le code réel · Cliquet zéro-dette · Vérifié automatiquement sur bun run check & pre-push · Mis à jour ${s.generatedAt.slice(11, 19)} UTC`,
+            `Inventaire AST et gardes textuelles (bun run check & pre-push) · le comportement se prouve par bun run check:explore · les preuves, par le score de mutation · Mis à jour ${s.generatedAt.slice(11, 19)} UTC`,
           ),
         ),
         h(
@@ -228,6 +232,20 @@ export function createProofsPage(d: ProofsPageDeps): () => HTMLElement {
       h(
         "div",
         { class: "pf-kpis" },
+        // (the mutation score per domain: a domain proved only at or over its threshold — D3, scripts/mutate.ts at night or in CI)
+        ...s.mutation.map((m) =>
+          h(
+            "div",
+            { class: "pf-kpi" },
+            h("div", { class: "k" }, `Mutation · ${m.domain}`),
+            h("div", { class: "v" }, `${(m.score * 100).toFixed(1)} %`),
+            h(
+              "div",
+              { class: "d" },
+              `${m.killed}/${m.mutants} tués · seuil ${(m.threshold * 100).toFixed(0)} % : ${m.score >= m.threshold ? "prouvé" : "NON prouvé"} · ${m.date.slice(0, 10)} ${m.commit}`,
+            ),
+          ),
+        ),
         h(
           "div",
           { class: "pf-kpi" },

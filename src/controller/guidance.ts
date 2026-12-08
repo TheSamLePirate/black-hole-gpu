@@ -5,12 +5,18 @@
 // (src/verify/flight-state.ts, the real-code explorer). Before it, each start function cleared by hand the others it thought
 // of: on 8 Dec the explorer found 51 pairs left engaged together and automations engaged on a jet abandoned by ejection.
 //
+// Since V4 (8 Dec 2026, the mutation bench — scripts/mutate.ts) the table is also the one authority of WHO may fly each
+// automation (guidanceRefusal: the F-35's; the B's deck, the C's wires and catapult — before, each start function said it again
+// in its own way, and catLaunch did not: an A320 near a carrier was set on its catapult before being refused) and of what
+// Backspace and a change of craft let go (releaseGuidance — before, release.ts listed them again, twice).
+//
 // Two compositions are by design, and only these:
 //   - the refuelling's rendezvous IS an intercept — of its own tanker, to its observation slot (controller/jetmodes.ts);
 //   - the war autopilot flies its own landing: the approach it engages (controller/warauto.ts, `landing`) keeps it.
 import type { CameraController } from "../controls";
+import { f35Variant } from "../f35/variant";
 import { fleet } from "../fleet";
-import { t } from "../i18n";
+import { t, tf } from "../i18n";
 
 export type GuidanceId =
   | "ils"
@@ -37,15 +43,68 @@ export interface GuidanceOwner {
   off(c: CameraController): void;
   /** only the F-35 has it (the A320 flies by its FMGC — PLAN-A320-VOL-AAA G1) */
   f35Only: boolean;
+  /** the F-35's version it is for: the B's deck (a hover), the C's wires and catapult */
+  variant?: "B" | "C";
+  /** what Backspace says it let go */
+  label(): string;
+  /** the refusal on another craft than the F-35, in the order's own words (f35Only) */
+  refusal?(): string;
 }
 
 export const GUIDANCE: readonly GuidanceOwner[] = [
-  { id: "ils", on: (c) => !!c.ilsRun, off: (c) => c.ilsOff(), f35Only: false },
-  { id: "deck", on: (c) => !!c.deckRun, off: (c) => c.deckOff(), f35Only: true },
-  { id: "trap", on: (c) => !!c.trapRun, off: (c) => void (c.trapRun = null), f35Only: true },
-  { id: "cat", on: (c) => !!c.catRun, off: (c) => void (c.catRun = null), f35Only: true },
-  { id: "sto", on: (c) => !!c.stoRun, off: (c) => void (c.stoRun = null), f35Only: true },
-  { id: "rwy", on: (c) => !!c.rwyRun, off: (c) => void (c.rwyRun = null), f35Only: false },
+  {
+    // (the A320's approach too — its FMGC's APPR, a320App: let go by the same ilsOff)
+    id: "ils",
+    on: (c) => !!c.ilsRun || !!c.a320App,
+    off: (c) => c.ilsOff(),
+    f35Only: false,
+    label: () => t("approach"),
+  },
+  {
+    id: "deck",
+    on: (c) => !!c.deckRun,
+    off: (c) => c.deckOff(),
+    f35Only: true,
+    variant: "B",
+    label: () => t("deck approach"),
+    refusal: () => t("Deck landing: the F-35B's"),
+  },
+  {
+    id: "trap",
+    on: (c) => !!c.trapRun,
+    off: (c) => void (c.trapRun = null),
+    f35Only: true,
+    variant: "C",
+    label: () => t("carrier automation"),
+    refusal: () => t("Deck landing: the F-35's"),
+  },
+  {
+    id: "cat",
+    on: (c) => !!c.catRun,
+    off: (c) => void (c.catRun = null),
+    f35Only: true,
+    variant: "C",
+    label: () => t("carrier automation"),
+    refusal: () => t("Catapult: the F-35C's"),
+  },
+  {
+    id: "sto",
+    on: (c) => !!c.stoRun,
+    off: (c) => void (c.stoRun = null),
+    f35Only: true,
+    variant: "B",
+    label: () => t("carrier automation"),
+    refusal: () => t("Take-off from the deck: the F-35B's"),
+  },
+  {
+    // (the A320's take-off is its own — a320To, controller/a320assist.ts —, not this run)
+    id: "rwy",
+    on: (c) => !!c.rwyRun,
+    off: (c) => void (c.rwyRun = null),
+    f35Only: true,
+    label: () => t("take-off run"),
+    refusal: () => t("Automatic take-off: the F-35's — the A320's by its own take-off"),
+  },
   {
     // (the refuelling, its rendezvous pending as much as under way)
     id: "aar",
@@ -55,15 +114,59 @@ export const GUIDANCE: readonly GuidanceOwner[] = [
       c.tankerPending = null;
     },
     f35Only: true,
+    label: () => t("refuelling"),
+    refusal: () => t("Tanker: the F-35's"),
   },
   // (a room's formation flies on any craft that flies — ui/netsession.ts —; the radar's, the F-35's, gated by its radar)
-  { id: "form", on: (c) => !!c.form, off: (c) => c.formOff(), f35Only: false },
-  { id: "icpt", on: (c) => !!c.icpt, off: (c) => c.icptOff(), f35Only: true },
-  { id: "warAuto", on: (c) => !!c.warAuto, off: (c) => void c.warAutoSet(false), f35Only: true },
-  { id: "aero", on: (c) => !!c.aero, off: (c) => c.aeroStop(), f35Only: true },
-  { id: "orbit", on: (c) => !!c.orbitMode, off: (c) => void (c.orbitMode = null), f35Only: true },
-  { id: "hold", on: (c) => !!c.holdPat, off: (c) => void (c.holdPat = null), f35Only: true },
-  { id: "break", on: (c) => !!c.brk, off: (c) => void (c.brk = null), f35Only: true },
+  { id: "form", on: (c) => !!c.form, off: (c) => c.formOff(), f35Only: false, label: () => t("formation") },
+  {
+    id: "icpt",
+    on: (c) => !!c.icpt,
+    off: (c) => c.icptOff(),
+    f35Only: true,
+    label: () => t("intercept"),
+    refusal: () => t("The radar: in the F-35, in the air"),
+  },
+  {
+    id: "warAuto",
+    on: (c) => !!c.warAuto,
+    off: (c) => void c.warAutoSet(false),
+    f35Only: true,
+    label: () => t("war autopilot"),
+    refusal: () => t("War autopilot: the F-35's"),
+  },
+  {
+    id: "aero",
+    on: (c) => !!c.aero,
+    off: (c) => c.aeroStop(),
+    f35Only: true,
+    label: () => t("aerobatics"),
+    refusal: () => t("The figures: in the F-35, in the air"),
+  },
+  {
+    id: "orbit",
+    on: (c) => !!c.orbitMode,
+    off: (c) => void (c.orbitMode = null),
+    f35Only: true,
+    label: () => t("orbit"),
+    refusal: () => t("Orbit: the F-35's — the A320 flies its FCU (a heading) or its MCDU's hold"),
+  },
+  {
+    id: "hold",
+    on: (c) => !!c.holdPat,
+    off: (c) => void (c.holdPat = null),
+    f35Only: true,
+    label: () => t("tactical order"),
+    refusal: () => t("Hold: the A320's is its MCDU's (HOLD at a fix of its plan)"),
+  },
+  {
+    id: "break",
+    on: (c) => !!c.brk,
+    off: (c) => void (c.brk = null),
+    f35Only: true,
+    label: () => t("tactical order"),
+    refusal: () => t("Break: F-35 only"),
+  },
   {
     id: "recover",
     on: (c) => !!c.recovering,
@@ -72,6 +175,8 @@ export const GUIDANCE: readonly GuidanceOwner[] = [
       c.aimRing = null;
     },
     f35Only: true,
+    label: () => t("recovery"),
+    refusal: () => t("Recovery: A320 is protected by Airbus flight laws"),
   },
 ];
 
@@ -93,16 +198,38 @@ const WAR_LANDING: readonly GuidanceId[] = ["ils", "trap", "deck"];
 declare module "../controls" {
   interface CameraController {
     takeGuidance: typeof takeGuidance;
+    guidanceRefusal: typeof guidanceRefusal;
   }
 }
 
 /**
+ * The jet abandoned by ejection: no automation starts on it any more (D1) — the guidance's orders (guidanceRefusal) and the holds
+ * under them (the autopilot's keys, NAV, the terrain following: V4's explorer found them engaging on the empty jet). Null: not ejected.
+ */
+export function ejectedRefusal(c: CameraController): string | null {
+  return c.ejection ? t("Ejected: the jet abandoned flies nothing more for you") : null;
+}
+
+/**
+ * May `id` start at all — not on a jet abandoned by ejection, on the craft and the version it is for? Null: yes; else the refusal
+ * to say. Asked FIRST by each start function, before it reads, places or changes anything: V4's explorer found the catapult
+ * setting an ejected pilot's jet back on its shuttle (a new flight) before the arbiter could refuse it.
+ */
+function guidanceRefusal(this: CameraController, id: GuidanceId): string | null {
+  const ej = ejectedRefusal(this);
+  if (ej) return ej;
+  const g = GUIDANCE.find((x) => x.id === id);
+  if (!g?.f35Only) return null;
+  if (fleet.active !== "f35") return g.refusal?.() ?? t("The F-35's — not the A320's");
+  if (g.variant && f35Variant() !== g.variant) return tf("{0}: the F-35{1}'s", g.label(), g.variant);
+  return null;
+}
+
+/**
  * `id` about to fly the jet: every other automation let go (the last order wins — D1), the war autopilot kept when it is the one
- * landing; refused on a jet abandoned by ejection. Null: go on; else the refusal to say.
+ * landing. Called once the start's own conditions hold (who may start it at all is guidanceRefusal's, asked first). Null: go on.
  */
 function takeGuidance(this: CameraController, id: GuidanceId): string | null {
-  if (this.ejection) return t("Ejected: the jet abandoned flies nothing more for you");
-  if (fleet.active === "a320" && GUIDANCE.find((g) => g.id === id)?.f35Only) return t("The F-35's — not the A320's");
   for (const g of GUIDANCE) {
     if (g.id === id || !g.on(this)) continue;
     if (g.id === "warAuto" && this.warAuto?.landing && WAR_LANDING.includes(id)) continue;
@@ -111,6 +238,17 @@ function takeGuidance(this: CameraController, id: GuidanceId): string | null {
   return null;
 }
 
+/** Every automation flying the jet let go (Backspace, a change of craft, an ejection); what was let go, each said once. */
+export function releaseGuidance(c: CameraController): string[] {
+  const said = new Set<string>();
+  for (const g of GUIDANCE) {
+    if (!g.on(c)) continue;
+    g.off(c);
+    said.add(g.label());
+  }
+  return [...said];
+}
+
 export function installGuidance(C: { prototype: CameraController }) {
-  Object.assign(C.prototype, { takeGuidance });
+  Object.assign(C.prototype, { takeGuidance, guidanceRefusal });
 }

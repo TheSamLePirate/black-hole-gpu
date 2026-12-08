@@ -51,9 +51,11 @@ function gammaNow(c: CameraController): number {
 /** Back to stable flight (the key, TARS): the wings rolled level, the nose to a gentle climb, a safe speed; then the
  *  altitude, the heading and the speed held. What to say. */
 function recoverStart(this: CameraController): string {
-  // (A320 uses Airbus FBW protections, never F-35 jetModes; spacecraft use spaceRecoverStart even in atmosphere)
-  if (fleet.active === "a320") return t("Recovery: A320 is protected by Airbus flight laws");
+  // (spacecraft use spaceRecoverStart even in atmosphere; the A320 Airbus FBW protections, never F-35 jetModes: the arbiter's
+  // table, controller/guidance.ts)
   if (!isAircraft(fleet.active)) return this.spaceRecoverStart();
+  const no = this.guidanceRefusal("recover");
+  if (no) return no;
   if (!this.jetFigures()) return t("Recovery: in the air, flown as a plane");
   // (every other automation let go — controller/guidance.ts, the last order wins)
   const took = this.takeGuidance("recover");

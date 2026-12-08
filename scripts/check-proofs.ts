@@ -12,7 +12,7 @@
  * Flags:
  *   --json   Print structured JSON report (consumed by the Dashboard "Proofs & Graphs" view)
  */
-import { existsSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
 const ROOT = resolve(import.meta.dir, "..");
@@ -178,12 +178,35 @@ async function runOne(spec: ProofSpec): Promise<ProofResult> {
   };
 }
 
-export async function runAllProofs(): Promise<{ ok: boolean; totalMs: number; results: ProofResult[] }> {
+/** A domain's last mutation score (scripts/mutate.ts — PLAN-VERIFICATION-REELLE V4, D3): read, never run here (the bench runs at
+ *  night or in CI, ~15 min a domain). A domain is « proved » only at or over its threshold. */
+export interface MutationScore {
+  domain: string;
+  date: string;
+  commit: string;
+  dirty: boolean;
+  mutants: number;
+  killed: number;
+  score: number;
+  threshold: number;
+  survivors: { id: string }[];
+}
+
+export function mutationScores(): MutationScore[] {
+  const dir = resolve(ROOT, "docs/progress/verification");
+  if (!existsSync(dir)) return [];
+  return readdirSync(dir)
+    .filter((f) => /^mutation-.+\.json$/.test(f))
+    .sort()
+    .map((f) => JSON.parse(readFileSync(resolve(dir, f), "utf8")) as MutationScore);
+}
+
+export async function runAllProofs(): Promise<{ ok: boolean; totalMs: number; results: ProofResult[]; mutation: MutationScore[] }> {
   const t0 = performance.now();
   const results = await Promise.all(PROOF_SPECS.map(runOne));
   const totalMs = Math.round(performance.now() - t0);
   const ok = results.every((r) => r.status !== "fail");
-  return { ok, totalMs, results };
+  return { ok, totalMs, results, mutation: mutationScores() };
 }
 
 if (import.meta.main) {
@@ -204,6 +227,16 @@ if (import.meta.main) {
             .join("\n"),
         );
       }
+    }
+    // (what proves the proofs: the mutation bench's last scores — shown, never run nor failed on here)
+    console.log("Mutation scores (scripts/mutate.ts, last run — a domain is proved at or over its threshold):");
+    if (!report.mutation.length) console.log("  (none yet: bun scripts/mutate.ts)");
+    for (const m of report.mutation) {
+      const pct = (x: number) => `${(x * 100).toFixed(1)} %`;
+      const verdict = m.score >= m.threshold ? "proved" : "NOT proved";
+      console.log(
+        `  ${m.score >= m.threshold ? "✓" : "✗"} ${m.domain.padEnd(14)} ${m.killed}/${m.mutants} killed = ${pct(m.score)} (threshold ${pct(m.threshold)}: ${verdict}) — ${m.date.slice(0, 16)}Z, ${m.commit}${m.dirty ? "+changes" : ""}, ${m.survivors.length} survivor(s)`,
+      );
     }
     console.log(report.ok ? "check:proofs PASSED (0 violations)." : "check:proofs FAILED.");
   }

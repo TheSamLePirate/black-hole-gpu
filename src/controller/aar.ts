@@ -152,8 +152,8 @@ function modeFor(c: CameraController): AarMode {
 
 /** The refuelling begun on a tanker the rendezvous goes to (its fight's id, its name, the hose's side). */
 function aarBegin(this: CameraController, tanker: number, name: string, side: AarSide = "right") {
-  // (every other automation let go — controller/guidance.ts, the last order wins)
-  if (this.takeGuidance("aar")) return;
+  // (the guidance taken by its only caller, tankerStart — controller/guidance.ts —, before the rendezvous is pending: V4's bench
+  // found a second call here, redundant — its mutant survived, as it would any test)
   const full = VESSELS.f35.fuelKg ?? 6125;
   const now = fleet.fuel.f35 ?? full;
   const room = full - now;

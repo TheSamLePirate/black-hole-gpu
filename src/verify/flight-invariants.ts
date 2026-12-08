@@ -1,6 +1,8 @@
 // The aircraft automations' invariants, read on the live controller (docs/PLAN-VERIFICATION-REELLE.md, lot V1).
 import type { CameraController } from "../controls";
+import { f35Variant } from "../f35/variant";
 import { fleet } from "../fleet";
+import { GUIDANCE_SPEC } from "./flight-spec";
 import { GUIDANCE_OWNERS, guidanceComposed, guidanceOn, holdsOn } from "./flight-state";
 
 /** What was just done to the controller — some invariants are post-conditions of one action. */
@@ -42,20 +44,30 @@ export const FLIGHT_INVARIANTS: readonly FlightInvariant[] = [
   },
   {
     id: "FLT-3:CRAFT-GUARD",
-    text: "The A320 never carries an F-35-only automation.",
+    text: "The A320 never carries an F-35-only automation; the F-35B never the C's wires nor catapult, the C never the B's deck.",
     check(c) {
+      // (judged by the specification declared apart — src/verify/flight-spec.ts —, not by the table's own flags: V4's bench
+      // flipped them unseen while FLT-3 read them)
+      if (fleet.active === "f35") {
+        const v = f35Variant();
+        const bad = GUIDANCE_OWNERS.filter((g) => GUIDANCE_SPEC[g.id].variant && GUIDANCE_SPEC[g.id].variant !== v && g.on(c)).map(
+          (g) => g.id,
+        );
+        return bad.length ? `F-35${v} with the other version's: ${bad.join(", ")}` : null;
+      }
       if (fleet.active !== "a320") return null;
       // (the refuelling's owner reads its pending rendezvous too — controller/guidance.ts)
-      const bad = GUIDANCE_OWNERS.filter((g) => g.f35Only && g.on(c)).map((g) => g.id);
+      const bad = GUIDANCE_OWNERS.filter((g) => GUIDANCE_SPEC[g.id].f35Only && g.on(c)).map((g) => g.id);
       return bad.length ? `A320 with F-35 automations: ${bad.join(", ")}` : null;
     },
   },
   {
     id: "FLT-4:SWITCH-CLEARS",
-    text: "Changing craft carries no automation over to the new one.",
+    text: "Changing craft carries no automation, hold, NAV nor autopilot over to the new one.",
     check(c, ctx) {
       if (!ctx.action.startsWith("switch:") || ctx.craftBefore === fleet.active) return null;
-      const left = guidanceOn(c);
+      // (the holds too since V4: the bench took clearAircraftModes' lines away one by one, unseen)
+      const left = [...guidanceOn(c), ...holdsOn(c)];
       return left.length ? `carried over by ${ctx.action}: ${left.join(", ")}` : null;
     },
   },
@@ -64,7 +76,8 @@ export const FLIGHT_INVARIANTS: readonly FlightInvariant[] = [
     text: "Once ejected, nothing flies the abandoned jet for the pilot.",
     check(c) {
       if (!c.ejection) return null;
-      const left = guidanceOn(c);
+      // (the holds too since V4: the abandoned jet's autopilot let go — eject.ts clearAircraftModes)
+      const left = [...guidanceOn(c), ...holdsOn(c)];
       return left.length ? `automations on after ejection: ${left.join(", ")}` : null;
     },
   },

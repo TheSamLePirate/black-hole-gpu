@@ -12,7 +12,6 @@
 import type { CameraController } from "../controls";
 import { launchZone, type Target, type V3 } from "../game/combat";
 import { t } from "../i18n";
-import { fleet } from "../fleet";
 
 const D = Math.PI / 180;
 const R_EARTH = 6_371_008.8;
@@ -51,7 +50,9 @@ function warAutoSet(this: CameraController, on?: boolean, o: { spectate?: boolea
     this.apSet({ ap: false, athr: false });
     return t("War autopilot off");
   }
-  if (fleet.active !== "f35") return t("War autopilot: the F-35's");
+  // (the craft: the arbiter's table — controller/guidance.ts)
+  const no = this.guidanceRefusal("warAuto");
+  if (no) return no;
   if (!this.mission || !this.combat) return t("War autopilot: in a mission");
   // (every other automation let go — controller/guidance.ts, the last order wins)
   const took = this.takeGuidance("warAuto");

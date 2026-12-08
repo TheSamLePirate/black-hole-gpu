@@ -189,6 +189,9 @@ function ilsStart(
   o: { hold?: number; rwy?: IlsRunway; base?: boolean; runway?: string } = {},
 ): string {
   if (!isAircraft(fleet.active)) return t("ILS: the F-35, the A320");
+  // (who may start it: the arbiter's — controller/guidance.ts —, first)
+  const no = this.guidanceRefusal("ils");
+  if (no) return no;
   const g = this.geoNow();
   if (!g || this.rolling || this.ourLanded) return t("ILS: in the air");
   // (a carrier chosen — its code or name, or the approach's selection (PLAN-GUERRE-AAA W7: « les porte-avions sélectionnables comme piste

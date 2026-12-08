@@ -1,0 +1,315 @@
+#!/usr/bin/env bun
+// The mutation bench (docs/PLAN-VERIFICATION-REELLE.md E4 — lot V4, decision D3 of Sam: a score per domain, 90 % to call it proved,
+// run at night or in CI, never in pre-push). It proves the proofs: each mutant is the real code with one defect a regression could
+// bring — the arbiter's call taken out of a start, an automation's « let go » made a no-op, a guard disabled, a craft's flag flipped,
+// a statement of Backspace's release removed —, written into a copy of the tree, and the domain's verification run on it. A mutant
+// the verification fails on is killed; one it passes is a survivor: a defect the proofs cannot see, listed with its place.
+//
+//   bun scripts/mutate.ts                      every domain, every mutant (the guidance: ~100 mutants, ~30 min on an M1 Max)
+//   bun scripts/mutate.ts --domain guidance    one domain
+//   bun scripts/mutate.ts --list               the mutants only, nothing run
+//   bun scripts/mutate.ts --max 10             the first 10 of each domain (a quick look; the score then says « partial »)
+//   bun scripts/mutate.ts --only release       the mutants whose id contains « release »
+//   bun scripts/mutate.ts --keep               the copy kept (its path printed) to replay a survivor by hand
+//   bun scripts/mutate.ts --jobs 4             4 copies, 4 mutants at once (default: half the cores, 4 at most)
+//
+// Writes docs/progress/verification/mutation-<domain>.json (date, commit, mutants, killed, score, threshold, survivors), which
+// `bun run check:proofs` shows. Exit 1 when a full domain is under its threshold, or the copy's own verification fails unmutated.
+import { cpSync, existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import ts from "typescript";
+
+const ROOT = resolve(import.meta.dir, "..");
+const arg = (k: string) => {
+  const i = process.argv.indexOf(k);
+  return i > 0 ? process.argv[i + 1] : undefined;
+};
+
+export interface Mutant {
+  id: string;
+  file: string;
+  line: number;
+  op: "arbiter-call-removed" | "owner-off-noop" | "craft-flag-flipped" | "variant-flipped" | "guard-disabled" | "statement-removed";
+  /** the text replaced, and its replacement */
+  before: string;
+  after: string;
+  start: number;
+  end: number;
+}
+
+export interface Domain {
+  id: string;
+  text: string;
+  threshold: number;
+  /** the verification that must fail on a mutant: each command run in the copy, killed at the first that fails */
+  verify: string[][];
+  /** the mutants shown equivalent — no behaviour of the game changes —, each with its reason (a text the mutant's id contains →
+   *  why): not run, not counted, listed with the score. Kept short: each entry is a claim a reader checks against the code. */
+  equivalent?: Record<string, string>;
+  mutants(read: (file: string) => string): Mutant[];
+}
+
+const src = (file: string, text: string) => ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
+const lineOf = (sf: ts.SourceFile, pos: number) => sf.getLineAndCharacterOfPosition(pos).line + 1;
+const walk = (n: ts.Node, f: (n: ts.Node) => void) => {
+  f(n);
+  ts.forEachChild(n, (c) => walk(c, f));
+};
+/** a function declaration's node by its name */
+const fnNamed = (sf: ts.SourceFile, name: string) => {
+  let out: ts.FunctionDeclaration | null = null;
+  walk(sf, (n) => {
+    if (ts.isFunctionDeclaration(n) && n.name?.text === name) out = n;
+  });
+  return out as ts.FunctionDeclaration | null;
+};
+
+/** The aircraft's guidance: the arbiter, its table, the start functions' calls to it, Backspace's release. */
+const GUIDANCE_DOMAIN: Domain = {
+  id: "guidance",
+  text: "the aircraft's automations: controller/guidance.ts (arbiter, table), every guidanceRefusal and takeGuidance call, controller/release.ts",
+  threshold: 0.9,
+  // (the quick ones first: the orders that must engage in each world — a guard turned too strict —, then the explorer over every
+  // world, stopped at the first world with a cause — EXPLORE_BAIL)
+  verify: [
+    // (the table against its specification declared apart — src/verify/flight-spec.ts: two keys)
+    ["bun", "test", "tests/verify/flight-spec.test.ts"],
+    ["bun", "test", "tests/verify/flight-explore.test.ts", "-t", "engage where they apply|Backspace says what"],
+    ["bun", "test", "tests/verify/flight-explore.test.ts", "-t", "no cause beyond"],
+    ["bun", "test", "tests/verify/runtime.test.ts", "tests/verify/machine.test.ts"],
+  ],
+  equivalent: {
+    "takeGuidance:g.id === id || !g.on(this)":
+      "without it every owner's off() is called — those not engaged (each off() is idempotent: a field set to null, or a stop " +
+      "that returns when nothing runs) and the one taking over (its start writes its own state right after): the same state",
+  },
+  mutants(read) {
+    const out: Mutant[] = [];
+    const add = (sf: ts.SourceFile, file: string, op: Mutant["op"], node: ts.Node, after: string, tag: string) => {
+      const before = node.getText(sf);
+      out.push({
+        id: `${op}:${file.replace(/^src\//, "")}:${lineOf(sf, node.getStart(sf))}:${tag}`,
+        file,
+        line: lineOf(sf, node.getStart(sf)),
+        op,
+        before,
+        after,
+        start: node.getStart(sf),
+        end: node.getEnd(),
+      });
+    };
+    // (1) every start's calls to the arbiter, taken out: `this.guidanceRefusal("x")` → null (anyone may start it: ejected, the
+    // A320, the other version), `this.takeGuidance("x")` → null (the start goes on, nothing let go)
+    const glob = new Bun.Glob("src/{controller,ui}/**/*.ts");
+    for (const file of [...glob.scanSync({ cwd: ROOT })].sort()) {
+      const text = read(file);
+      if (!text.includes("takeGuidance(") && !text.includes("guidanceRefusal(")) continue;
+      const sf = src(file, text);
+      walk(sf, (n) => {
+        if (
+          ts.isCallExpression(n) &&
+          ts.isPropertyAccessExpression(n.expression) &&
+          (n.expression.name.text === "takeGuidance" || n.expression.name.text === "guidanceRefusal") &&
+          file !== "src/controller/guidance.ts"
+        )
+          add(
+            sf,
+            file,
+            "arbiter-call-removed",
+            n,
+            "null",
+            `${n.expression.name.text === "guidanceRefusal" ? "may:" : ""}${n.arguments[0]?.getText(sf).replace(/"/g, "") ?? "?"}`,
+          );
+      });
+    }
+    // (2) the arbiter's table and function
+    {
+      const file = "src/controller/guidance.ts";
+      const sf = src(file, read(file));
+      walk(sf, (n) => {
+        if (!ts.isPropertyAssignment(n) || !ts.isIdentifier(n.name)) return;
+        const owner = (n.parent as ts.ObjectLiteralExpression).properties.find(
+          (p) => ts.isPropertyAssignment(p) && ts.isIdentifier(p.name) && p.name.text === "id",
+        ) as ts.PropertyAssignment | undefined;
+        const id = owner?.initializer.getText(sf).replace(/"/g, "") ?? "?";
+        if (n.name.text === "off" && ts.isArrowFunction(n.initializer)) add(sf, file, "owner-off-noop", n.initializer, "() => {}", id);
+        if (
+          n.name.text === "f35Only" &&
+          (n.initializer.kind === ts.SyntaxKind.TrueKeyword || n.initializer.kind === ts.SyntaxKind.FalseKeyword)
+        )
+          add(sf, file, "craft-flag-flipped", n.initializer, n.initializer.kind === ts.SyntaxKind.TrueKeyword ? "false" : "true", id);
+        if (n.name.text === "variant" && ts.isStringLiteral(n.initializer))
+          add(sf, file, "variant-flipped", n.initializer, n.initializer.text === "B" ? '"C"' : '"B"', id);
+      });
+      for (const name of ["guidanceRefusal", "takeGuidance", "releaseGuidance"]) {
+        const f = fnNamed(sf, name);
+        if (f?.body)
+          walk(f.body, (n) => {
+            if (ts.isIfStatement(n))
+              add(sf, file, "guard-disabled", n.expression, "false", `${name}:${n.expression.getText(sf).slice(0, 40)}`);
+            // (what is said — `said.add(g.label())` — left out, as release.ts' `let_.push`: the words are not the domain's state)
+            if (ts.isExpressionStatement(n) && !/^said\.add\(/.test(n.getText(sf)))
+              add(sf, file, "statement-removed", n, ";", `${name}:${n.getText(sf).slice(0, 40)}`);
+          });
+      }
+    }
+    // (3) Backspace's release: each statement of clearAircraftModes and releaseAircraft removed, each guard disabled
+    {
+      const file = "src/controller/release.ts";
+      const sf = src(file, read(file));
+      for (const name of ["clearAircraftModes", "releaseAircraft"]) {
+        const f = fnNamed(sf, name);
+        if (!f?.body) continue;
+        walk(f.body, (n) => {
+          // (the statements that only build what is said — `let_.push(t("approach"))` — left out: the state is the domain's,
+          // the words are not; their mutants would be equivalent ones, counted against a score that cannot see them)
+          if (!ts.isExpressionStatement(n) || ts.isStringLiteral(n.expression)) return;
+          if (/^let_\.push\(/.test(n.getText(sf))) return;
+          add(sf, file, "statement-removed", n, ";", `${name}:${n.getText(sf).slice(0, 40)}`);
+        });
+        // (the table's release, called for its value in releaseAircraft: taken out — nothing let go)
+        walk(f.body, (n) => {
+          if (
+            ts.isCallExpression(n) &&
+            ts.isIdentifier(n.expression) &&
+            n.expression.text === "releaseGuidance" &&
+            !ts.isExpressionStatement(n.parent)
+          )
+            add(sf, file, "arbiter-call-removed", n, "[]", `${name}:releaseGuidance`);
+        });
+      }
+    }
+    return out;
+  },
+};
+
+export const DOMAINS: Domain[] = [GUIDANCE_DOMAIN];
+
+/** The copy of the tree the mutants are written into: the code and the tests copied, the dependencies and the assets linked. */
+function makeCopy(): string {
+  const dir = mkdtempSync(join(tmpdir(), "kerr-mutate-"));
+  for (const p of ["src", "tests", "scripts", "data", "package.json", "tsconfig.json", "bunfig.toml", "index.html"])
+    if (existsSync(join(ROOT, p))) cpSync(join(ROOT, p), join(dir, p), { recursive: true });
+  for (const p of ["node_modules", "assets"]) if (existsSync(join(ROOT, p))) symlinkSync(join(ROOT, p), join(dir, p));
+  return dir;
+}
+
+async function runVerify(dir: string, cmds: string[][], timeoutMs: number): Promise<{ ok: boolean; failed: string; ms: number }> {
+  const t0 = performance.now();
+  for (const cmd of cmds) {
+    const p = Bun.spawn(cmd, {
+      cwd: dir,
+      stdout: "pipe",
+      stderr: "pipe",
+      env: { ...process.env, FORCE_COLOR: "0", NO_COLOR: "1", EXPLORE_BAIL: "1" },
+    });
+    const timer = setTimeout(() => p.kill(), timeoutMs);
+    const [out, err, code] = await Promise.all([new Response(p.stdout).text(), new Response(p.stderr).text(), p.exited]);
+    clearTimeout(timer);
+    if (code !== 0) {
+      const why = `${out}\n${err}`.split("\n").find((l) => /\(fail\)|error:|✗/.test(l)) ?? `exit ${code}`;
+      return { ok: false, failed: `${cmd.slice(2).join(" ")} — ${why.trim().slice(0, 200)}`, ms: performance.now() - t0 };
+    }
+  }
+  return { ok: true, failed: "", ms: performance.now() - t0 };
+}
+
+if (import.meta.main) {
+  const only = arg("--only");
+  const max = Number(arg("--max") ?? Infinity);
+  const domains = DOMAINS.filter((d) => !arg("--domain") || d.id === arg("--domain"));
+  const read = (f: string) => require("node:fs").readFileSync(join(ROOT, f), "utf8") as string;
+  const commit = (await Bun.$`git -C ${ROOT} rev-parse --short HEAD`.text()).trim();
+  const dirty = (await Bun.$`git -C ${ROOT} status --porcelain -- src tests`.text()).trim() !== "";
+  let bad = false;
+  for (const d of domains) {
+    const eqOf = (m: Mutant) => Object.entries(d.equivalent ?? {}).find(([k]) => m.id.includes(k))?.[1];
+    const equivalent = d.mutants(read).filter((m) => eqOf(m) !== undefined);
+    let ms = d.mutants(read).filter((m) => eqOf(m) === undefined && (!only || m.id.includes(only)));
+    const all = ms.length;
+    ms = ms.slice(0, max);
+    console.log(`\n${d.id} — ${d.text}: ${ms.length}${ms.length < all ? ` of ${all}` : ""} mutants, threshold ${d.threshold * 100} %`);
+    if (process.argv.includes("--list")) {
+      for (const m of ms) console.log(`  ${m.id}   ${m.before.slice(0, 60).replace(/\s+/g, " ")} → ${m.after}`);
+      continue;
+    }
+    // (several copies of the tree, one mutant at a time in each — the verification is single-threaded)
+    const jobs = Math.max(1, Math.min(ms.length, Number(arg("--jobs") ?? Math.min(4, Math.floor(require("node:os").cpus().length / 2)))));
+    const dirs = Array.from({ length: jobs }, makeCopy);
+    const dir = dirs[0]!;
+    try {
+      const base = await runVerify(dir, d.verify, 600_000);
+      if (!base.ok) {
+        console.log(`  ✗ the verification fails on the tree unmutated — no score: ${base.failed}`);
+        bad = true;
+        continue;
+      }
+      console.log(`  unmutated: verification passes (${(base.ms / 1000).toFixed(1)} s); ${jobs} at once`);
+      const timeout = Math.max(60_000, base.ms * 4);
+      const survivors: (Mutant & { note?: string })[] = [];
+      let killed = 0;
+      let next = 0;
+      let done = 0;
+      const worker = async (wdir: string) => {
+        while (next < ms.length) {
+          const m = ms[next++]!;
+          const path = join(wdir, m.file);
+          const text = read(m.file);
+          writeFileSync(path, text.slice(0, m.start) + m.after + text.slice(m.end));
+          const r = await runVerify(wdir, d.verify, timeout);
+          writeFileSync(path, text);
+          if (r.ok) survivors.push(m);
+          else killed++;
+          console.log(`  [${++done}/${ms.length}] ${r.ok ? "SURVIVED" : "killed  "} ${m.id}${r.ok ? "" : `   (${r.failed.slice(0, 90)})`}`);
+        }
+      };
+      await Promise.all(dirs.map(worker));
+      survivors.sort((a, b) => ms.indexOf(a) - ms.indexOf(b));
+      const score = ms.length ? killed / ms.length : 0;
+      const partial = ms.length < all || !!only;
+      console.log(
+        `  ${d.id}: ${killed}/${ms.length} killed = ${(score * 100).toFixed(1)} % ${score >= d.threshold ? "≥" : "<"} ${d.threshold * 100} %${partial ? " (partial run)" : ""}`,
+      );
+      for (const s of survivors) console.log(`    survivor ${s.id}: ${s.before.slice(0, 80).replace(/\s+/g, " ")} → ${s.after}`);
+      for (const e of equivalent) console.log(`    equivalent ${e.id} (not counted): ${eqOf(e)}`);
+      if (!partial) {
+        if (score < d.threshold) bad = true;
+        mkdirSync(join(ROOT, "docs/progress/verification"), { recursive: true });
+        writeFileSync(
+          join(ROOT, `docs/progress/verification/mutation-${d.id}.json`),
+          `${JSON.stringify(
+            {
+              domain: d.id,
+              text: d.text,
+              date: new Date().toISOString(),
+              commit,
+              dirty,
+              host: require("node:os").hostname(),
+              mutants: ms.length,
+              killed,
+              score: +score.toFixed(4),
+              threshold: d.threshold,
+              verify: d.verify.map((c) => c.join(" ")),
+              equivalent: equivalent.map((e) => ({ id: e.id, file: e.file, line: e.line, why: eqOf(e) })),
+              survivors: survivors.map((s) => ({
+                id: s.id,
+                file: s.file,
+                line: s.line,
+                op: s.op,
+                before: s.before.slice(0, 160),
+                after: s.after,
+              })),
+            },
+            null,
+            1,
+          )}\n`,
+        );
+      }
+    } finally {
+      if (process.argv.includes("--keep")) console.log(`  copies kept: ${dirs.join(" ")}`);
+      else for (const x of dirs) rmSync(x, { recursive: true, force: true });
+    }
+  }
+  process.exit(bad ? 1 : 0);
+}

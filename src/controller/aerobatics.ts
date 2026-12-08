@@ -128,8 +128,11 @@ function aeroState(this: CameraController, run: Pick<AeroRun, "o" | "E" | "N" | 
 
 /** A figure begun: flown by its program (demo), or armed for the player — judged once its entry is met. */
 function aeroStart(this: CameraController, id: FigureId | "box", mode: "demo" | "judge"): string {
+  // (the craft: the arbiter's table — controller/guidance.ts)
+  const no = this.guidanceRefusal("aero");
+  if (no) return no;
   const o = this.netOwn();
-  if (!o || !this.airFlight.inAir || fleet.active !== "f35") return t("The figures: in the F-35, in the air");
+  if (!o || !this.airFlight.inAir) return t("The figures: in the F-35, in the air");
   // (every other automation let go — controller/guidance.ts, the last order wins)
   const took = this.takeGuidance("aero");
   if (took) return took;

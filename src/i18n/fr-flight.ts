@@ -58,6 +58,12 @@ export default {
   "Deck landing: the F-35's": "Appontage : celui du F-35",
   "Ejected: the jet abandoned flies nothing more for you": "Éjecté : l'avion abandonné ne vole plus rien pour vous",
   "The F-35's — not the A320's": "Celui du F-35 — pas de l'A320",
+  "Catapult: the F-35C's": "Catapulte : celle du F-35C",
+  "Take-off from the deck: the F-35B's": "Décollage du pont : celui du F-35B",
+  "Automatic take-off: the F-35's — the A320's by its own take-off": "Décollage automatique : celui du F-35 — l'A320 a le sien",
+  "{0}: the F-35{1}'s": "{0} : réservé au F-35{1}",
+  refuelling: "ravitaillement",
+  "terrain following": "suivi de terrain",
   "Deck landing: that carrier is not at sea": "Appontage : ce porte-avions n'est pas en mer",
   "Deck landing: the deck's map still loading": "Appontage : la carte du pont se charge encore",
   "Deck landing: too heavy to hover — {0} t, {1} t at most: {2} kg of fuel to burn":
