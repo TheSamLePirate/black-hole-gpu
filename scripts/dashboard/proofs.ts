@@ -177,18 +177,19 @@ export const PILLAR_GUIDES: PillarGuide[] = [
     id: "sim-graph",
     title: "3. Graphe Simulation, Appareils & Systèmes",
     shortTitle: "Simulation",
-    metrics: "19 automates · 672 états · 12 invariants",
+    metrics: "19 automates · 28/33 obligations prouvées par les explorateurs · 5 non prouvées",
     mermaid: SIM_MERMAID,
     whatItProves:
       "F-35B/C, A320, Ranger, Lander, Endurance, Caméras, Combat, EVA, Salon multijoueur, OBC et TARS sont cohérents et réversibles.",
-    howItWorks: "19 automates couplés ancrés dans le code + 12 invariants SYS-1..12 + model-checker BFS (672 états / 9 968 transitions).",
+    howItWorks:
+      "19 automates déclarés et ancrés dans le code ; SYS-2/SYS-3 renvoient aux explorateurs qui les prouvent sur le vrai contrôleur (FLT-2/3/4/7, VSL-1/2) — V10, 8 déc. ; S-P3/S-P5 restent un modèle écrit à la main ; SYS-4…11 sans règle.",
     properties: [
-      "S-P1 Relâchement total : Backspace coupe 100 % des automatismes (F-35, A320, vaisseaux, cinématique, aéroport)",
-      "S-P2 Isolation stricte : aucun mode d'avion ne fuit sur un autre appareil ou sur vaisseau",
-      "S-P3 Autorité Spectateur unique : CameraPanel, Photo, Roue et TARS partagent le même contrôleur",
-      "S-P4 Pause refcomptée : aucun détenteur orphelin ; en salon multijoueur l'horloge ne se fige pas",
-      "S-P5 Éjection / Possession / EVA atomiques avec rollback propre",
-      "S-P6 Parité TARS 100 % sur tous les appareils et systèmes",
+      "Backspace coupe les automatismes des avions et des vaisseaux — FLT-2, VSL-1 (explorateurs) ; caméras libres et aéroport/ISS : non prouvé",
+      "Changer d'appareil n'emporte rien — FLT-4, VSL-2, FLEET-3",
+      "Chaque appareil ses fonctions seulement — FLT-3 (F-35/A320), FLT-7 (rien d'un vaisseau sur un avion)",
+      "Rien ne pilote un avion abandonné — FLT-5",
+      "S-P3 (modèle) : la caméra du vaisseau ne garde pas une caméra ISS",
+      "S-P5 (modèle) : en salon, une pause de menu ne fige pas la simulation",
     ],
     invariants: [
       { id: "SYS-1", desc: "Intégrité des 19 automates et grounding 100 %" },
@@ -256,16 +257,18 @@ export const PILLAR_GUIDES: PillarGuide[] = [
     id: "war-graph",
     title: "6. Guerre, Formation, Interception, Détournement & AAR",
     shortTitle: "Guerre & AAR",
-    metrics: "5 automates · 17 états BFS · 6 invariants",
+    metrics: "5 automates · 5 propriétés prouvées par les explorateurs · 7 invariants",
     mermaid: WAR_MERMAID,
     whatItProves:
       "Combat/BFM, interception/détournement F-35 ↔ A320, formation, ordres de flotte, ravitaillement AAR et éjection/possession sans deadlock.",
-    howItWorks: "5 automates tactiques ancrés dans le code réel + 6 invariants WAR-1..6 + model-checker BFS exhaustif (W-P1..W-P4).",
+    howItWorks:
+      "5 automates déclarés ; WAR-2/3/4/5/7 sont des gardes textuelles ; WAR-6 vérifie que les explorateurs du vrai contrôleur prouvent ce que le BFS écrit à la main affirmait (retiré le 8 déc., V10).",
     properties: [
-      "W-P1 Exclusion mutuelle stricte entre AAR, Formation et Interception",
-      "W-P2 Aucune automatisation active pendant l'éjection",
-      "W-P3 Aucun mode F-35 (AAR, intercept, warAuto) ne fuit sur A320",
-      "W-P4 Backspace coupe 100 % des modes tactiques en 1 étape",
+      "W-P1 Exclusion mutuelle AAR, Formation, Interception — FLT-1 (flight-explore)",
+      "W-P2 Aucune automatisation pendant l'éjection — FLT-5",
+      "W-P3 Aucun mode F-35 (AAR, intercept, warAuto) sur l'A320 — FLT-3",
+      "W-P4 Backspace coupe tous les modes — FLT-2",
+      "Prendre un ailier n'emporte rien de l'appareil quitté — FLEET-3 (fleet-explore)",
     ],
     invariants: [
       { id: "WAR-1", desc: "Grounding 100 % des 18 modules combat/formation/intercept/AAR/éjection" },
@@ -362,7 +365,8 @@ export const PILLAR_GUIDES: PillarGuide[] = [
     mermaid: verifySystemPillar("maneuvers-graph").mermaid,
     whatItProves:
       "Approches ILS/RNAV, appontage porte-avions, STOVL, AAR F-35 récepteur et AAR A320 MRTT tanker s'excluent mutuellement et rendent la main sur Backspace.",
-    howItWorks: "Grounding dans ils.ts, trap.ts, aar.ts, a320tanker.ts, approach-wheel.ts et jetmap.ts + BFS MAN-1..5.",
+    howItWorks:
+      "Gardes textuelles dans ils.ts, trap.ts, jetmodes.ts, a320tanker.ts, approach-wheel.ts et jetmap.ts (MAN-1..4) ; MAN-5 renvoie à FLT-1 et FLT-3 de l'explorateur (le BFS écrit à la main retiré le 8 déc., V10).",
     properties: [
       "Exclusion mutuelle stricte ILS ↔ Trap ↔ AAR récepteur ↔ AAR MRTT ↔ Voltige",
       "Garde appareil : aucune manœuvre F-35-only (Trap/STOVL/AAR récepteur) sur A320",
@@ -373,7 +377,7 @@ export const PILLAR_GUIDES: PillarGuide[] = [
       { id: "MAN-2", desc: "A320 MRTT bidirectionnel gardé et exclusif d'ILS" },
       { id: "MAN-3", desc: "Synchronisation Roue Approches & Map tactique" },
       { id: "MAN-4", desc: "Relâchement Backspace complet de toutes les manœuvres" },
-      { id: "MAN-5", desc: "Model-checker BFS : 0 conflit" },
+      { id: "MAN-5", desc: "Prouvé sur le vrai contrôleur : FLT-1 (exclusion), FLT-3 (garde A320)" },
     ],
   },
   {

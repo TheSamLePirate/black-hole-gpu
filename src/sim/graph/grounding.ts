@@ -3,7 +3,8 @@
 
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
-import { isProved, type SimGraph } from "./schema";
+import { isProved, proofRefIssues } from "../../verify/proof-ref";
+import type { SimGraph } from "./schema";
 
 export interface SimGroundingIssue {
   kind: "missing-file" | "missing-anchor" | "missing-proof";
@@ -43,22 +44,10 @@ export async function groundSimGraph(graph: SimGraph, rootDir = process.cwd()): 
       ["guard", m.guard],
     ] as const) {
       if (!isProved(p)) continue;
-      const subject = `${m.id}.${what}`;
-      const test = await load(p.test);
-      if (test === null) {
-        issues.push({ kind: "missing-proof", subject, detail: `Explorer not found: ${p.test}` });
-        continue;
-      }
-      if (!/\btest\(|\bit\(/.test(test)) issues.push({ kind: "missing-proof", subject, detail: `${p.test} runs no test` });
-      const where = p.definedIn ?? p.test;
-      const def = p.definedIn ? await load(p.definedIn) : test;
-      if (def === null) issues.push({ kind: "missing-proof", subject, detail: `Invariants not found: ${p.definedIn}` });
-      else if (!def.includes(`"${p.invariant}`))
-        issues.push({ kind: "missing-proof", subject, detail: `Invariant "${p.invariant}" not written in ${where}` });
-      if (p.definedIn) {
-        const mod = p.definedIn.replace(/^src\//, "").replace(/\.ts$/, "");
-        if (!test.includes(`/${mod}"`)) issues.push({ kind: "missing-proof", subject, detail: `${p.test} does not import ${p.definedIn}` });
-      }
+      await load(p.test);
+      if (p.definedIn) await load(p.definedIn);
+      for (const detail of proofRefIssues(p, (rel) => cache.get(rel) ?? null))
+        issues.push({ kind: "missing-proof", subject: `${m.id}.${what}`, detail });
     }
   }
 

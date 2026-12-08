@@ -30,17 +30,9 @@ export type CraftKind = "f35b" | "f35c" | "a320" | "ranger" | "lander" | "endura
  * imports it). Until V10 (docs/PLAN-VERIFICATION-REELLE.md §5 terdecies) these were booleans the graph set to true itself:
  * a check that could only fail if someone wrote `false`.
  */
-export interface ProofRef {
-  test: string;
-  invariant: string;
-  definedIn?: string;
-}
-/** Proved, or honestly not yet — with what is missing; the verifier counts an unproved obligation as a violation. */
-export type Proof = ProofRef | { unproved: string };
-
-export function isProved(p: Proof | undefined): p is ProofRef {
-  return !!p && "test" in p;
-}
+// (the type and its check are shared with the other graphs — src/verify/proof-ref.ts)
+import type { Proof } from "../../verify/proof-ref";
+export { isProved, type Proof, type ProofRef } from "../../verify/proof-ref";
 
 export interface SimMachine {
   id: string;

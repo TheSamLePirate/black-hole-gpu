@@ -1,5 +1,5 @@
 /**
- * Pillar 6 — War, Combat, Formation, Interception, Hijack & AAR Formal Graph & BFS Model-Checker.
+ * Pillar 6 — War, Combat, Formation, Interception, Hijack & AAR graph (declared) and its textual guards.
  *
  * Maps 100% of tactical / multi-aircraft flight systems:
  *   1. war-theatre (peace | alert | combat | dogfight | bfm | victory | withdrawn)
@@ -8,10 +8,15 @@
  *   4. aar-tanker (idle | tankerPending | join | preContact | contact | transfer | breakaway)
  *   5. damage-eject-possess (nominal | zoneDamaged | critical | canopy | seat | chute | landed | possessed)
  *
- * Invariants: WAR-1..WAR-6 + exhaustive BFS model-check (W-P1..W-P4).
+ * Invariants: WAR-1..WAR-7. WAR-2/3/4/5/7 are TEXTUAL guards (a call present in the source, not a behaviour); WAR-6 checks
+ * that the explorers proving the old BFS’s W-P1..W-P4 on the real controller are there (V10, 8 Dec 2026).
  */
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { type ProofRef, proofRefIssues } from "../../verify/proof-ref";
+
+const FLIGHT_EXPLORE = "tests/verify/flight-explore.test.ts";
+const FLIGHT_INVARIANTS = "src/verify/flight-invariants.ts";
 
 export type WarInvariantId =
   | "WAR-1:GROUNDING-AND-INTEGRITY"
@@ -19,7 +24,7 @@ export type WarInvariantId =
   | "WAR-3:BACKSPACE-RELEASE-COMPLETENESS"
   | "WAR-4:DAMAGE-EJECT-POSSESS-SAFETY"
   | "WAR-5:FLEET-ORDERS-AND-RADAR-HYGIENE"
-  | "WAR-6:BFS-MODEL-CHECK-ZERO-COUNTEREXAMPLES"
+  | "WAR-6:PROVED-BY-EXPLORERS"
   | "WAR-7:COMBAT-END-FULL-RESET";
 
 export interface WarMachineSpec {
@@ -94,89 +99,37 @@ export interface WarViolation {
   message: string;
 }
 
-export interface WarModelCheckResult {
-  states: number;
-  transitions: number;
-  counterexamples: string[];
-}
-
 /**
- * Exhaustive BFS over coupled tactical state:
- *   mode ∈ { "none", "form", "icpt", "aar", "warAuto" }
- *   combat ∈ { "peace", "combat" }
- *   ejected ∈ boolean
- *   craft ∈ { "f35", "a320" }
- *
- * Proves:
- *   W-P1: AAR, Formation, and Intercept are strictly mutually exclusive (never 2 active together)
- *   W-P2: While ejected, NO flight automation (form/icpt/aar/warAuto) is active
- *   W-P3: On A320, F-35-only AAR/icpt/warAuto are never active
- *   W-P4: Backspace (release) ALWAYS reaches mode="none" in 1 step from any state
+ * What the hand-written BFS (W-P1..W-P4, retired at V10 — PLAN-VERIFICATION-REELLE §5 terdecies) claimed, and the explorer
+ * that proves it on the real controller instead. The model fixed the answer itself (its release set mode "none", so W-P4
+ * could not fail); these run the game’s own code at every step of tests/verify/flight-explore.test.ts.
  */
-export function runWarModelCheck(injectBug = false): WarModelCheckResult {
-  type Mode = "none" | "form" | "icpt" | "aar" | "warAuto" | "form+aar";
-  interface S {
-    mode: Mode;
-    combat: boolean;
-    ejected: boolean;
-    craft: "f35" | "a320";
-  }
-  const key = (s: S) => `${s.mode}|${s.combat ? 1 : 0}|${s.ejected ? 1 : 0}|${s.craft}`;
-  const init: S = { mode: "none", combat: false, ejected: false, craft: "f35" };
-  const visited = new Set<string>([key(init)]);
-  const queue: S[] = [init];
-  const counterexamples: string[] = [];
-  let transitions = 0;
-
-  while (queue.length > 0) {
-    const s = queue.shift()!;
-    // Check safety properties
-    if (s.mode === "form+aar") counterexamples.push(`W-P1 violated: simultaneous form+aar in ${key(s)}`);
-    if (s.ejected && s.mode !== "none") counterexamples.push(`W-P2 violated: automation active while ejected in ${key(s)}`);
-    if (s.craft === "a320" && (s.mode === "aar" || s.mode === "icpt" || s.mode === "warAuto"))
-      counterexamples.push(`W-P3 violated: F-35 mode ${s.mode} on A320 in ${key(s)}`);
-
-    const nexts: S[] = [];
-    // Toggle combat
-    nexts.push({ ...s, combat: !s.combat, mode: !s.combat ? s.mode : s.mode === "warAuto" ? "none" : s.mode });
-    // Engage tactical modes (when not ejected)
-    if (!s.ejected) {
-      nexts.push({ ...s, mode: "form" });
-      if (s.craft === "f35") {
-        nexts.push({ ...s, mode: "icpt" });
-        nexts.push({ ...s, mode: injectBug && s.mode === "form" ? "form+aar" : "aar" });
-        if (s.combat) nexts.push({ ...s, mode: "warAuto" });
-      }
-      // Eject clears all modes
-      nexts.push({ ...s, ejected: true, mode: "none" });
-      // Switch craft clears all modes
-      nexts.push({ ...s, craft: s.craft === "f35" ? "a320" : "f35", mode: "none" });
-    } else {
-      // Possess craft
-      nexts.push({ ...s, ejected: false, craft: "f35", mode: "none" });
-      nexts.push({ ...s, ejected: false, craft: "a320", mode: "none" });
-    }
-    // Backspace release
-    const released: S = { ...s, mode: "none" };
-    if (released.mode !== "none") counterexamples.push(`W-P4 violated: release did not clear mode in ${key(s)}`);
-    nexts.push(released);
-
-    for (const n of nexts) {
-      transitions++;
-      const k = key(n);
-      if (!visited.has(k)) {
-        visited.add(k);
-        queue.push(n);
-      }
-    }
-  }
-
-  return { states: visited.size, transitions, counterexamples };
-}
+export const WAR_PROOFS: readonly { claim: string; proof: ProofRef }[] = [
+  {
+    claim: "W-P1 refuelling, formation and intercept never fly together",
+    proof: { test: FLIGHT_EXPLORE, invariant: "FLT-1:ONE-GUIDANCE", definedIn: FLIGHT_INVARIANTS },
+  },
+  {
+    claim: "W-P2 nothing flies an ejected jet",
+    proof: { test: FLIGHT_EXPLORE, invariant: "FLT-5:EJECTED-NOTHING", definedIn: FLIGHT_INVARIANTS },
+  },
+  {
+    claim: "W-P3 the A320 never carries the refuelling, the intercept nor the war autopilot",
+    proof: { test: FLIGHT_EXPLORE, invariant: "FLT-3:CRAFT-GUARD", definedIn: FLIGHT_INVARIANTS },
+  },
+  {
+    claim: "W-P4 Backspace lets every automation go",
+    proof: { test: FLIGHT_EXPLORE, invariant: "FLT-2:RELEASE-ALL", definedIn: FLIGHT_INVARIANTS },
+  },
+  {
+    claim: "taking a wingman over carries nothing of the craft left",
+    proof: { test: "tests/verify/fleet-explore.test.ts", invariant: "FLEET-3:TAKEN" },
+  },
+];
 
 export interface WarVerificationReport {
   machines: number;
-  modelCheck: WarModelCheckResult;
+  proofs: { claim: string; ref: ProofRef; issues: string[] }[];
   violations: WarViolation[];
   summary: Record<WarInvariantId, { pass: boolean; errors: number }>;
 }
@@ -187,11 +140,13 @@ const ALL_INV: WarInvariantId[] = [
   "WAR-3:BACKSPACE-RELEASE-COMPLETENESS",
   "WAR-4:DAMAGE-EJECT-POSSESS-SAFETY",
   "WAR-5:FLEET-ORDERS-AND-RADAR-HYGIENE",
-  "WAR-6:BFS-MODEL-CHECK-ZERO-COUNTEREXAMPLES",
+  "WAR-6:PROVED-BY-EXPLORERS",
   "WAR-7:COMBAT-END-FULL-RESET",
 ];
 
-export function verifyWarGraph(opts: { repoRoot?: string; injectModelBug?: boolean } = {}): WarVerificationReport {
+export function verifyWarGraph(
+  opts: { repoRoot?: string; proofs?: readonly { claim: string; proof: ProofRef }[] } = {},
+): WarVerificationReport {
   const root = opts.repoRoot ?? resolve(import.meta.dir, "../../..");
   const violations: WarViolation[] = [];
   const read = (rel: string) => {
@@ -285,11 +240,11 @@ export function verifyWarGraph(opts: { repoRoot?: string; injectModelBug?: boole
     });
   }
 
-  // WAR-6: Exhaustive BFS model-check
-  const modelCheck = runWarModelCheck(!!opts.injectModelBug);
-  for (const cx of modelCheck.counterexamples) {
-    violations.push({ id: `war6-cx:${cx}`, invariant: "WAR-6:BFS-MODEL-CHECK-ZERO-COUNTEREXAMPLES", message: cx });
-  }
+  // WAR-6: the old BFS’s claims, each proved by an explorer on the real controller — the reference checked real
+  const proofs = (opts.proofs ?? WAR_PROOFS).map(({ claim, proof }) => ({ claim, ref: proof, issues: proofRefIssues(proof, read) }));
+  for (const p of proofs)
+    for (const i of p.issues)
+      violations.push({ id: `war6-proof:${p.ref.invariant}`, invariant: "WAR-6:PROVED-BY-EXPLORERS", message: `${p.claim}: ${i}` });
 
   // WAR-7: Combat exit full state reset (no lingering warAuto, icpt, eotsPoint, damage, or combat camera mount)
   const combatSrc = read("src/controller/combat.ts") ?? "";
@@ -314,5 +269,5 @@ export function verifyWarGraph(opts: { repoRoot?: string; injectModelBug?: boole
     const errors = violations.filter((v) => v.invariant === inv).length;
     summary[inv] = { pass: errors === 0, errors };
   }
-  return { machines: WAR_MACHINES.length, modelCheck, violations, summary };
+  return { machines: WAR_MACHINES.length, proofs, violations, summary };
 }

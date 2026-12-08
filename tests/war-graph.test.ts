@@ -1,18 +1,25 @@
 import { describe, expect, test } from "bun:test";
-import { verifyWarGraph } from "../src/war/graph/verify";
+import { verifyWarGraph, WAR_PROOFS } from "../src/war/graph/verify";
 
-describe("Pillar 6 — War, Formation, Intercept, Hijack & AAR Graph (WAR-1..6)", () => {
-  test("negative witness: real War graph passes ALL 6 invariants with 0 violations and 0 BFS counterexamples", () => {
+// (V10, 8 Dec 2026: the hand-written BFS — W-P1..W-P4 — retired; WAR-6 checks that the explorers proving them on the real
+//  controller are there. WAR-2/3/4/5/7 stay what they are: textual guards.)
+describe("Pillar 6 — War, Formation, Intercept, Hijack & AAR Graph (WAR-1..7)", () => {
+  test("negative witness: the real graph passes, every claim of the old BFS proved by a real explorer", () => {
     const r = verifyWarGraph();
     expect(r.violations).toEqual([]);
-    expect(r.modelCheck.states).toBeGreaterThan(15);
-    expect(r.modelCheck.counterexamples).toEqual([]);
+    expect(r.proofs.length).toBe(WAR_PROOFS.length);
+    for (const p of r.proofs) expect(p.issues).toEqual([]);
     for (const s of Object.values(r.summary)) expect(s.pass).toBe(true);
   });
 
-  test("positive witness (règle 3): injected simultaneous form+aar conflict is caught by BFS model-checker", () => {
-    const r = verifyWarGraph({ injectModelBug: true });
-    expect(r.summary["WAR-6:BFS-MODEL-CHECK-ZERO-COUNTEREXAMPLES"].pass).toBe(false);
-    expect(r.modelCheck.counterexamples.some((c) => c.includes("W-P1"))).toBe(true);
+  test("positive witness (règle 3): a claim pointing at an invariant no explorer checks is caught", () => {
+    const r = verifyWarGraph({
+      proofs: [
+        ...WAR_PROOFS,
+        { claim: "a claim nobody proves", proof: { test: "tests/verify/flight-explore.test.ts", invariant: "FLT-99:NOWHERE" } },
+      ],
+    });
+    expect(r.summary["WAR-6:PROVED-BY-EXPLORERS"].pass).toBe(false);
+    expect(r.violations.some((v) => v.message.includes("FLT-99:NOWHERE"))).toBe(true);
   });
 });

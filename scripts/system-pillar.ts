@@ -21,7 +21,12 @@ if (argv.includes("--json")) {
   process.exit(0);
 }
 
-console.log(`${report.title} — BFS: ${report.bfsStates} states, ${report.bfsTransitions} transitions`);
+console.log(
+  report.proofs
+    ? `${report.title} — proved on the real controller (the references checked; the explorers run in check:explore):`
+    : `${report.title} — hand-written model, BFS: ${report.bfsStates} states, ${report.bfsTransitions} transitions`,
+);
+for (const p of report.proofs ?? []) console.log(`  ${p.issues.length ? "✗" : "✓"} ${p.claim} → ${p.ref.invariant}`);
 for (const [inv, st] of Object.entries(report.summary)) {
   console.log(`  ${st.pass ? "✓" : "✗"} ${inv.padEnd(36)} ${st.pass ? "PASS" : `${st.errors} err`}`);
 }

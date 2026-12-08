@@ -13,10 +13,10 @@ if (AS_JSON) {
   process.exit(CHECK && r.violations.length > 0 ? 1 : 0);
 }
 
-console.log(
-  `War & Tactical Flight Graph — ${r.machines} coupled machines, BFS: ${r.modelCheck.states} states / ${r.modelCheck.transitions} transitions / ${r.modelCheck.counterexamples.length} counterexamples`,
-);
-console.log("\nInvariant summary (WAR-1..WAR-6):");
+console.log(`War & Tactical Flight Graph — ${r.machines} declared machines (WAR-2/3/4/5/7: textual guards)`);
+console.log("Proved on the real controller (WAR-6 checks the references; the explorers run in check:explore):");
+for (const p of r.proofs) console.log(`  ${p.issues.length ? "✗" : "✓"} ${p.claim} → ${p.ref.invariant} (${p.ref.test})`);
+console.log("\nInvariant summary (WAR-1..WAR-7):");
 for (const [inv, s] of Object.entries(r.summary)) {
   console.log(`  ${inv.padEnd(44)} ${s.pass ? "PASS" : `FAIL (${s.errors} err)`}`);
 }

@@ -87,7 +87,7 @@ export const PROOF_SPECS: ProofSpec[] = [
   },
   {
     id: "war-graph",
-    nature: ["declared", "textual", "model"],
+    nature: ["declared", "textual", "explorer-ref"],
     label: "War, Formation, Intercept & AAR Graph (WAR-1..7)",
     script: "scripts/war-graph.ts",
     args: ["--check"],
@@ -119,7 +119,7 @@ export const PROOF_SPECS: ProofSpec[] = [
   },
   {
     id: "maneuvers-graph",
-    nature: ["declared", "textual", "model"],
+    nature: ["declared", "textual", "explorer-ref"],
     label: "Maneuvers Graph: Approach <-> AAR 2-way (MAN-1..5)",
     script: "scripts/system-pillar.ts",
     args: ["--pillar", "maneuvers-graph", "--check"],

@@ -7,7 +7,9 @@
 ## 1. Pilier 6 — Guerre, Combat, Formation, Interception, Détournement & AAR (`WAR-1..6`)
 
 - **Code vérificateur :** `src/war/graph/verify.ts` · `scripts/war-graph.ts` · `tests/war-graph.test.ts`
-- **Model-checker BFS :** `17` états atteignables, `104` transitions, **`0` contre-exemple** (`W-P1..W-P4`)
+- **Model-checker BFS :** retiré le 8 déc. 2026 (PLAN-VERIFICATION-REELLE V10). Il fixait lui-même ses réponses ; W-P1…W-P4
+  sont prouvés sur le vrai contrôleur par `tests/verify/flight-explore.test.ts` (FLT-1, FLT-5, FLT-3, FLT-2). `WAR-6`
+  vérifie que ces renvois sont réels. WAR-2/3/4/5/7 restent des gardes textuelles.
 
 ### Automates couplés (5)
 | Automate | États | Fichiers source ancrés |

@@ -32,7 +32,9 @@ describe("Formal Verification Pillars 10–15 (Maneuvers, EVA, Maps/Wheels, F-35
     test(`negative witness: ${pillar} passes all invariants with 0 violations`, () => {
       const rep = verifySystemPillar(pillar);
       expect(rep.violations).toEqual([]);
-      expect(rep.bfsStates).toBeGreaterThanOrEqual(5);
+      // (a hand-written model explores its states; a pillar whose claims the explorers prove names them instead — V10)
+      if (rep.proofs) expect(rep.proofs.every((p) => p.issues.length === 0) && rep.proofs.length > 0).toBe(true);
+      else expect(rep.bfsStates).toBeGreaterThanOrEqual(5);
       expect(rep.mermaid).toContain("flowchart LR");
     });
 

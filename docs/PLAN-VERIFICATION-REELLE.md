@@ -89,7 +89,7 @@ mesure (chaque arête extraite parcourue par l'explorateur ou un e2e `journey`),
 | V7 | Activités, missions, guerre/formation/AAR à plusieurs appareils (mondes avec scénario) | **en cours** (8 déc., §5 undecies) : le moteur des missions (`missionStep`, MSN-1..7) et le tuyau du ravitaillement (`aarStep`, AAR-1..8) explorés, domaine de mutation `missions` **99,4 %** avec tous les genres d'objectifs ; l'atterrissage de l'autopilote de guerre (monde `war-land-B`, guidage 94,6 %) ; **la flotte** (`fleet-explore`, banc `fleet` **90,7 %** ; la prise d'un ailier du même type n'emporte plus les automatismes — corrigé) ; **la loi de formation** (2 418 vols, banc `formation` **90,9 %** ; la place 4 du V et du losange coupe le leader en ralliant — consigné, ligne de base) ; restent la guerre (combat), le pilotage du ravitaillement |
 | V8 | Session, salon, Crew (deux contrôleurs dans un même monde) | à faire |
 | V9 | Réglages et actions : graphes extraits des registres (`src/settings.ts`, keymap, `UiActionRegistry`, outils TARS) ; parité UI/`__bh`/TARS vérifiée par appel réel | **en grande partie** (8 déc., §5 duodecies) : les 405 réglages à leurs bornes par le vrai vérificateur de TARS contre le schéma de l'UI (PAR-1..4) — **TARS bornait mal les 15 réglages des panneaux dédiés (un voyage à 5 c accepté) : corrigé**, bornes en un seul module ; les 40 surfaces mesurées contre les voies de TARS (SURF-1..3) ; les touches égales par construction ; reste l'appel réel en page (e2e) |
-| V10 | Retrait des modèles écrits à la main remplacés (sim/war/systems BFS, drapeaux de `current.ts`) ; les gardes textuelles restantes listées comme telles | **lots 1–2 faits 8 déc.** (§5 terdecies) : les drapeaux du graphe de simulation remplacés par des renvois vérifiés aux explorateurs, 5 obligations non prouvées au cliquet (les gardes spatiaux prouvés par FLT-7, une commande unique `pilotcmd.ts`), S-P1/S-P2/S-P4/S-P6 retirés, les 16 suites étiquetées par nature ; un défaut corrigé (le FMGC de l'A320 gardé à travers un changement d'appareil) ; suite : BFS guerre/activités/piliers, transitions UI |
+| V10 | Retrait des modèles écrits à la main remplacés (sim/war/systems BFS, drapeaux de `current.ts`) ; les gardes textuelles restantes listées comme telles | **lots 1–3 faits 8 déc.** (§5 terdecies ; lot 3 : BFS de la guerre et des manœuvres retirés, renvois aux explorateurs) : les drapeaux du graphe de simulation remplacés par des renvois vérifiés aux explorateurs, 5 obligations non prouvées au cliquet (les gardes spatiaux prouvés par FLT-7, une commande unique `pilotcmd.ts`), S-P1/S-P2/S-P4/S-P6 retirés, les 16 suites étiquetées par nature ; un défaut corrigé (le FMGC de l'A320 gardé à travers un changement d'appareil) ; suite : BFS guerre/activités/piliers, transitions UI |
 | V11 | Couverture des parcours : arêtes du graphe produit parcourues, trous listés | à faire |
 
 ## 5. Mesures V1 (8 déc. 2026, M1 Max, HEAD `3eeda2312` + V1, `bun test tests/verify/`)
@@ -740,6 +740,27 @@ Aucune ne fait tourner le jeu ; le message final le dit et renvoie à `check:exp
   `check:proofs` et `tsc` : verts.
 - **Non vérifié.** Aucun e2e ne clique les puces du HUD sur un avion. FLT-7 n'est pas ajouté au moniteur en jeu
   (`src/verify/runtime.ts`) : sans e2e de parcours pour l'éprouver, un faux positif casserait les 12 `verifyClean`.
+
+**Lot 3 (8 déc. 2026) : les BFS écrits à la main de la guerre et des manœuvres retirés.**
+
+- **Règle commune.** `src/verify/proof-ref.ts` porte `ProofRef` et `proofRefIssues` : le fichier de l'explorateur, l'id
+  écrit, l'import. Le graphe de simulation, la guerre et les manœuvres lisent cette même règle.
+- **Guerre.** `runWarModelCheck` (W-P1…W-P4) est retiré : son modèle fixait lui-même l'état relâché, si bien que W-P4 ne
+  pouvait pas échouer. `WAR-6:PROVED-BY-EXPLORERS` renvoie à FLT-1, FLT-5, FLT-3 et FLT-2 (`flight-explore`) et à
+  FLEET-3:TAKEN (`fleet-explore`). WAR-2/3/4/5/7 sont désormais présentés pour ce qu'ils sont : des gardes textuelles.
+- **Manœuvres.** Le BFS de MAN-5 (aucun chevauchement, aucune manœuvre du F-35 sur l'A320) devient
+  `MAN-5:PROVED-BY-EXPLORERS`, qui renvoie à FLT-1 et FLT-3.
+- **Témoins.** Un renvoi vers un invariant qu'aucun explorateur ne vérifie (`FLT-99:NOWHERE`) est vu, dans la guerre comme
+  dans les manœuvres. Le passage normal (A/A) est vert.
+- **Gardés comme modèles, faute d'explorateur équivalent** :
+  - les activités (A-P1…A-P4 : l'exclusion entre activités vit dans `main.ts`) ;
+  - l'EVA ;
+  - les cartes et les roues ;
+  - l'avionique du F-35 et de l'A320 ;
+  - le réseau, qui relève de V8.
+- **Mis à jour** : le tableau de bord (`scripts/dashboard/proofs.ts` : cartes simulation, guerre et manœuvres, dont la
+  liste S-P devenue fausse), la cartographie de la guerre, les natures dans `check:proofs`.
+- **Vérifié** : `war-graph`, `system-pillars`, `sim-graph` (23/23), `check:proofs`, `tsc` et Biome.
 
 ## 6. Décisions de Sam
 

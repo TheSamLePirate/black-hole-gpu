@@ -5,6 +5,7 @@
  */
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { type ProofRef, proofRefIssues } from "../../verify/proof-ref";
 
 export type SystemPillarId =
   | "maneuvers-graph"
@@ -25,6 +26,8 @@ export interface SystemPillarReport {
   title: string;
   bfsStates: number;
   bfsTransitions: number;
+  /** the claims an explorer proves on the real controller instead of a hand-written BFS (V10) */
+  proofs?: { claim: string; ref: ProofRef; issues: string[] }[];
   violations: SystemViolation[];
   summary: Record<string, { pass: boolean; errors: number }>;
   mermaid: string;
@@ -54,7 +57,7 @@ export function verifyManeuversGraph(opts: { repoRoot?: string; injectBug?: bool
     "MAN-2:A320-MRTT-BIDIRECTIONAL-AAR",
     "MAN-3:WHEEL-AND-MAP-APPROACH-SYNC",
     "MAN-4:BACKSPACE-RELEASES-ALL-MANEUVERS",
-    "MAN-5:BFS-MANEUVER-MUTEX",
+    "MAN-5:PROVED-BY-EXPLORERS",
   ] as const;
   const violations: SystemViolation[] = [];
 
@@ -104,46 +107,25 @@ export function verifyManeuversGraph(opts: { repoRoot?: string; injectBug?: bool
     violations.push({ id: "man4:backspace-release", invariant: invs[3], message: "release.ts must clear all maneuvers on Backspace." });
   }
 
-  // BFS over (craft ∈ {f35, a320} × active ∈ {none, ils, trap, aarRecv, aarTanker, stovl, conflict})
-  type M = "none" | "ils" | "trap" | "aarRecv" | "aarTanker" | "stovl" | "conflict";
-  type C = "f35" | "a320";
-  const seen = new Set<string>(["f35|none"]);
-  const q: { c: C; m: M }[] = [{ c: "f35", m: "none" }];
-  let transitions = 0;
-  while (q.length) {
-    const cur = q.shift()!;
-    if (cur.m === "conflict") violations.push({ id: "man5:conflict", invariant: invs[4], message: `Overlapping maneuver in ${cur.c}` });
-    if (cur.c === "a320" && (cur.m === "trap" || cur.m === "aarRecv" || cur.m === "stovl")) {
-      violations.push({ id: "man5:a320-guard", invariant: invs[4], message: `F-35-only maneuver ${cur.m} on A320` });
-    }
-    const nexts: { c: C; m: M }[] = [
-      { c: cur.c, m: "none" }, // Backspace
-      { c: cur.c, m: "ils" },
-      ...(cur.c === "f35"
-        ? ([
-            { c: "f35", m: "trap" },
-            { c: "f35", m: "aarRecv" },
-            { c: "f35", m: "stovl" },
-          ] as { c: C; m: M }[])
-        : ([{ c: "a320", m: "aarTanker" }] as { c: C; m: M }[])),
-      { c: cur.c === "f35" ? "a320" : "f35", m: "none" }, // vessel switch resets maneuvers
-    ];
-    if (opts.injectBug && cur.c === "f35" && cur.m === "ils") nexts.push({ c: "f35", m: "conflict" });
-    for (const n of nexts) {
-      transitions++;
-      const k = `${n.c}|${n.m}`;
-      if (!seen.has(k)) {
-        seen.add(k);
-        q.push(n);
-      }
-    }
-  }
+  // MAN-5: the hand-written BFS (an overlap never reached, no F-35-only manoeuvre on the A320) retired at V10, 8 Dec 2026 —
+  // its model fixed the answer itself; the explorer proves both on the real controller (FLT-1, FLT-3). Checked: the references.
+  const FX = "tests/verify/flight-explore.test.ts";
+  const FI = "src/verify/flight-invariants.ts";
+  const refs: { claim: string; proof: ProofRef }[] = [
+    { claim: "never two manoeuvres flown at once", proof: { test: FX, invariant: "FLT-1:ONE-GUIDANCE", definedIn: FI } },
+    { claim: "no F-35-only manoeuvre on the A320", proof: { test: FX, invariant: "FLT-3:CRAFT-GUARD", definedIn: FI } },
+  ];
+  if (opts.injectBug) refs.push({ claim: "a claim nobody proves", proof: { test: FX, invariant: "FLT-99:NOWHERE" } });
+  const proofs = refs.map(({ claim, proof }) => ({ claim, ref: proof, issues: proofRefIssues(proof, (r) => read(r) || null) }));
+  for (const p of proofs)
+    for (const i of p.issues) violations.push({ id: `man5:${p.ref.invariant}`, invariant: invs[4], message: `${p.claim}: ${i}` });
 
   return {
     pillar: "maneuvers-graph",
     title: "10. Manœuvres : Approches (ILS/Trap/STOVL) ↔ Ravitaillement (2 sens)",
-    bfsStates: seen.size,
-    bfsTransitions: transitions,
+    bfsStates: 0,
+    bfsTransitions: 0,
+    proofs,
     violations,
     summary: summarize(invs, violations),
     mermaid: [
