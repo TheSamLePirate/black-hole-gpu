@@ -26,6 +26,15 @@ export const NET_CREW_PROOFS: readonly { claim: string; proof: ProofRef }[] = [
   { claim: "an order refused changes nothing aboard", proof: { test: CREW_EXPLORE, invariant: "CREW-4:REFUSED-NOTHING" } },
   { claim: "an order answered « ✓ » was carried out", proof: { test: CREW_EXPLORE, invariant: "CREW-5:OK-MEANS-DONE" } },
   { claim: "the thrust lever: the pilot first, one tablet at a time", proof: { test: CREW_EXPLORE, invariant: "CREW-6:PILOT-FIRST" } },
+  // (through the real room server: two players' programs — the pilot's NetSession, a crew console, another pilot)
+  {
+    claim: "through the room: another pilot's order acts on nothing",
+    proof: { test: "tests/verify/room-explore.test.ts", invariant: "ROOM-3:CREW-ONLY" },
+  },
+  {
+    claim: "through the room: a burst bounded by the pilot's inbox, no order answered twice",
+    proof: { test: "tests/verify/room-explore.test.ts", invariant: "ROOM-2:BURST-BOUNDED" },
+  },
 ];
 
 export type NetInvariantId =

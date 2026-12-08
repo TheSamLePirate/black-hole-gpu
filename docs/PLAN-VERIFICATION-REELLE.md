@@ -87,7 +87,7 @@ mesure (chaque arête extraite parcourue par l'explorateur ou un e2e `journey`),
 | **V5d** | `src/ui/graph/current.ts` (écrit à la main) **tenu aux mesures** de la vraie page : `tests/ui-graph-measured.test.ts` compare, pour chaque surface de `__bh.ui`, son z et son Escape aux mesures de `ui-explore` (`docs/progress/verification/ui-explore.json`), et la présence dans le registre ; un écart corrigé (`observe-panel` : z 60, le tiroir du télescope). **Pas retiré** : le recensement, le tableau de bord et ses tests le lisent ; ses transitions (59), encore déclaratives, vont à V10 | **fait 8 déc.** (tenu aux mesures) ; retrait des transitions : V10 |
 | V6 | Modes de jeu et montures de caméra (déclarées, explorées) ; A320 et vaisseaux dans l'explorateur (mondes A320 au sol/en vol, Ranger/Lander/Endurance) | **fait 8 déc.** (hors e2e) : monde `air-A320` (8 déc. : ⌫ désarme NAV/LOC/APPR, « voler vers » arme vraiment la NAV) ; **les vaisseaux** (8 déc., §5 decies : ⌫ en `releaseFlight` dans le contrôleur, le changement de vaisseau ne garde plus l'autopilote) ; **l'A320 au sol** (8 déc. au soir : `a320-ground-explore`, GRD-1…5 ; le repoussage poussait l'A320 repris après un tour en F-35 — corrigé) ; **les montures de caméra** (8 déc. au soir : `mount-explore`, MNT-1…3 ; une vue de l'A320 gardée sur le F-35, et la position de l'A320 repris après une demi-seconde de F-35 devenue NaN — corrigés) |
 | V7 | Activités, missions, guerre/formation/AAR à plusieurs appareils (mondes avec scénario) | **en cours** (8 déc., §5 undecies) : le moteur des missions (`missionStep`, MSN-1..7) et le tuyau du ravitaillement (`aarStep`, AAR-1..8) explorés, domaine de mutation `missions` **99,4 %** avec tous les genres d'objectifs ; l'atterrissage de l'autopilote de guerre (monde `war-land-B`, guidage 94,6 %) ; **la flotte** (`fleet-explore`, banc `fleet` **90,7 %** ; la prise d'un ailier du même type n'emporte plus les automatismes — corrigé) ; **la loi de formation** (2 418 vols, banc `formation` **90,9 %** ; la place 4 du V et du losange coupe le leader en ralliant — consigné, ligne de base) ; **le jet derrière le panier** (`aar-law-explore`, 42 vols en boucle fermée ; la nouvelle approche par vent dépasse le panier de 4–5,4 m — consigné, 4 cas au cliquet) ; reste la guerre (combat) |
-| V8 | Session, salon, Crew (deux contrôleurs dans un même monde) | **commencé 8 déc.** : la formation en salon (`ui/netsession.ts formation`) est une action de l'explorateur de vol (`netform`, une vraie `NetSession`, l'autre pilote une piste simulée 300 m devant) : FLT-1/3/5 et la machine du guidage la jugent sur tous les mondes ; **les ordres de Crew** (8 déc. au soir, §5 quattuordecies : `crew-explore`, CREW-1…6 sur le vrai exécuteur et les vrais outils, F-35B/A320/Ranger ; un « ✓ » rendu pour un mode ou un ILS refusés — corrigé ; NET-4 renvoie à l'explorateur) ; restent deux contrôleurs réels dans un salon (le serveur de `net-rooms.test.ts`), l'horloge de salon sous pause |
+| V8 | Session, salon, Crew (deux contrôleurs dans un même monde) | **commencé 8 déc.** : la formation en salon (`ui/netsession.ts formation`) est une action de l'explorateur de vol (`netform`, une vraie `NetSession`, l'autre pilote une piste simulée 300 m devant) : FLT-1/3/5 et la machine du guidage la jugent sur tous les mondes ; **les ordres de Crew** (8 déc. au soir, §5 quattuordecies : `crew-explore`, CREW-1…6 sur le vrai exécuteur et les vrais outils, F-35B/A320/Ranger ; un « ✓ » rendu pour un mode ou un ILS refusés — corrigé ; NET-4 renvoie à l'explorateur) ; **l'horloge du salon** (une seule règle dans la session, SES-1/2 sur ses 64 états ; NET-2 y renvoie) ; **deux programmes dans un salon par le vrai serveur** (`room-explore`, ROOM-1/2/3/5 : pilote, console, second pilote) ; reste : un vol de deux pilotes réels l'un près de l'autre (formation, amarrage) par le serveur |
 | V9 | Réglages et actions : graphes extraits des registres (`src/settings.ts`, keymap, `UiActionRegistry`, outils TARS) ; parité UI/`__bh`/TARS vérifiée par appel réel | **en grande partie** (8 déc., §5 duodecies) : les 405 réglages à leurs bornes par le vrai vérificateur de TARS contre le schéma de l'UI (PAR-1..4) — **TARS bornait mal les 15 réglages des panneaux dédiés (un voyage à 5 c accepté) : corrigé**, bornes en un seul module ; les 40 surfaces mesurées contre les voies de TARS (SURF-1..3) ; les touches égales par construction ; reste l'appel réel en page (e2e) |
 | V10 | Retrait des modèles écrits à la main remplacés (sim/war/systems BFS, drapeaux de `current.ts`) ; les gardes textuelles restantes listées comme telles | **lots 1–3 faits 8 déc.** (§5 terdecies ; lot 3 : BFS de la guerre et des manœuvres retirés, renvois aux explorateurs) : les drapeaux du graphe de simulation remplacés par des renvois vérifiés aux explorateurs, 5 obligations non prouvées au cliquet (les gardes spatiaux prouvés par FLT-7, une commande unique `pilotcmd.ts`), S-P1/S-P2/S-P4/S-P6 retirés, les 16 suites étiquetées par nature ; un défaut corrigé (le FMGC de l'A320 gardé à travers un changement d'appareil) ; suite : BFS guerre/activités/piliers, transitions UI |
 | V11 | Couverture des parcours : arêtes du graphe produit parcourues, trous listés | à faire |
@@ -928,6 +928,42 @@ des cinq menus, reprise.
 NET-2 renvoie à SES-1 et vérifie aussi, par une garde textuelle, que `main.ts` donne bien le salon à sa session.
 **Un changement de comportement** : un menu ouvert en salon reste inscrit. Si l'on quitte le salon menu ouvert, le vol est
 alors tenu, comme hors salon. Avant, il ne l'était pas.
+
+**Deux programmes dans un salon, par le vrai serveur (8 déc. 2026, plus tard).** `tests/verify/room-explore.test.ts` met trois
+clients `NetClient` réels dans un même salon, servi par le vrai `server/rooms.ts` sur de vraies WebSockets :
+
+- le jeu du pilote : sa vraie `NetSession`, sur le contrôleur du F-35B ;
+- la console Crew d'Ann ;
+- Bob, un second pilote.
+
+Leurs actions sont explorées jusqu'à la profondeur 2 (20 états, 63 transitions, 66 s) :
+
+- un ordre d'Ann, le même renvoyé, une rafale de 12 ;
+- un ordre de Bob ;
+- le verrou et ⌫ du pilote ;
+- les départs d'Ann et du pilote.
+
+Les invariants :
+
+- **ROOM-1:ANSWERED-ONCE** : aucun ordre n'est répondu deux fois à la console, et chaque ordre d'Ann reçoit sa réponse
+  tant que les deux sont dans le salon. Seule exception, voulue (audit NET-25) : un ordre au-delà de la cadence d'Ann, après
+  sa rafale, est abandonné sans réponse.
+- **ROOM-2:BURST-BOUNDED** : une rafale n'obtient pas plus de réponses que la boîte d'arrivée n'en laisse passer (8).
+- **ROOM-3:CREW-ONLY** : l'ordre d'un autre pilote n'agit sur rien.
+- **ROOM-5:LOCKED-NOTHING** : le verrou tient à travers le réseau.
+- FLT-1…7 sur le contrôleur du pilote.
+
+Témoins positifs, des mutants du vrai code :
+
+- le portillon qui oublie les ids : ROOM-1 ;
+- la boîte d'arrivée qui laisse tout passer : ROOM-2 ;
+- l'exécuteur qui prend chaque membre pour une console : ROOM-3 ;
+- l'exécuteur qui ne lit pas le verrou : ROOM-5.
+
+Les départs restent dans l'alphabet, mais sans invariant propre : c'est le serveur qui ne relaie plus rien, et ce routage
+est vérifié par `net-rooms.test.ts`. Pour tenir, l'explorateur attend désormais une mise en place asynchrone (le salon
+créé et rejoint). La page dont la session a besoin (`document`) n'est simulée que pendant son import et ses frames. NET-4
+renvoie aussi à ROOM-2 et ROOM-3.
 
 **À décider par Sam.**
 

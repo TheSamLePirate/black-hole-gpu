@@ -12,8 +12,9 @@ export interface ExploreAction<W> {
 }
 
 export interface ExploreSpec<W> {
-  setup(): W;
-  teardown?(w: W): void;
+  /** the world built fresh (a promise: exploreAsync only — V8's room, its server and clients joined) */
+  setup(): W | Promise<W>;
+  teardown?(w: W): void | Promise<void>;
   actions: readonly ExploreAction<W>[];
   key(w: W): string;
   /** what an action's post-conditions compare with (taken just before it) */
@@ -59,21 +60,26 @@ export async function exploreAsync<W>(spec: ExploreSpec<W>): Promise<ExploreRepo
   const g = walk(spec);
   let n = g.next();
   while (!n.done) {
+    let v: unknown;
     try {
-      await n.value;
+      v = await n.value;
     } catch (e) {
       n = g.throw(e);
       continue;
     }
-    n = g.next();
+    n = g.next(v);
   }
   return n.value;
 }
 
 /** an action run: its promise, if it returns one, handed to the driver (one walk, two drivers) */
 function* act<W>(a: ExploreAction<W>, w: W): Generator<PromiseLike<unknown>, void, unknown> {
-  const r = a.run(w);
-  if (r && typeof (r as PromiseLike<unknown>).then === "function") yield r as PromiseLike<unknown>;
+  yield* done(a.run(w));
+}
+/** a value, or a promise's — waited for by the asynchronous driver (the synchronous one hands back nothing: sync specs only) */
+function* done<T>(v: T | PromiseLike<T>): Generator<PromiseLike<unknown>, T, unknown> {
+  if (v && typeof (v as PromiseLike<T>).then === "function") return (yield v as PromiseLike<T>) as T;
+  return v as T;
 }
 
 function* walk<W>(spec: ExploreSpec<W>): Generator<PromiseLike<unknown>, ExploreReport, unknown> {
@@ -98,14 +104,14 @@ function* walk<W>(spec: ExploreSpec<W>): Generator<PromiseLike<unknown>, Explore
   /** the world rebuilt and walked along `path`; null when a step threw */
   const replay = function* (path: string[]): Generator<PromiseLike<unknown>, W | null, unknown> {
     replays++;
-    const w = spec.setup();
+    const w = yield* done(spec.setup());
     for (const id of path) {
       try {
         yield* act(byId.get(id)!, w);
         spec.settle(w);
       } catch (e) {
         thrown.push({ path, error: String((e as Error)?.message ?? e) });
-        spec.teardown?.(w);
+        yield* done(spec.teardown?.(w));
         return null;
       }
     }
@@ -116,7 +122,7 @@ function* walk<W>(spec: ExploreSpec<W>): Generator<PromiseLike<unknown>, Explore
   if (!w0) throw new Error("the explorer's world did not build");
   record([], "now", spec.check(w0, "setup"));
   reached.set(spec.key(w0), []);
-  spec.teardown?.(w0);
+  yield* done(spec.teardown?.(w0));
 
   let frontier: string[][] = [[]];
   for (let d = 0; d < spec.depth; d++) {
@@ -132,7 +138,7 @@ function* walk<W>(spec: ExploreSpec<W>): Generator<PromiseLike<unknown>, Explore
           yield* act(a, w);
         } catch (e) {
           thrown.push({ path: p, error: String((e as Error)?.message ?? e) });
-          spec.teardown?.(w);
+          yield* done(spec.teardown?.(w));
           continue;
         }
         record(p, "now", spec.check(w, a.id, before));
@@ -143,7 +149,7 @@ function* walk<W>(spec: ExploreSpec<W>): Generator<PromiseLike<unknown>, Explore
           reached.set(k, p);
           next.push(p);
         }
-        spec.teardown?.(w);
+        yield* done(spec.teardown?.(w));
       }
     }
     frontier = next;
