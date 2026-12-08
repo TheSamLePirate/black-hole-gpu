@@ -106,6 +106,18 @@ l'état d'une mission ou d'un combat **non sauvé, dit** ; le réseau **« entre
 
 ## Journal
 
+### 2026-12-08 23:34 UTC — Vérification réelle V8 : deux joueurs en vol ensemble par le vrai serveur
+
+- **Contribution** : V8 ([plan](docs/PLAN-VERIFICATION-REELLE.md) §5 quattuordecies).
+- **Réalisé** : `tests/verify/room-form-explore.test.ts` relie, par le vrai serveur, le pilote (sa `NetSession` sur le F-35B)
+  et Bob, le joueur sans écran de `src/net/bot.ts`. Le pilote prend l'aile de Bob, et l'explorateur mêle cela au guidage, à
+  ⌫, à l'éjection, à l'A320 et aux départs. Profondeur 2 : 27 états, 64 transitions, aucune cause. ROOM-6 : la formation ne
+  vole que sur un joueur présent ; un témoin positif le confirme. Monde de salon commun : `tests/verify/room-world.ts`.
+- **Preuve (vérifié statiquement)** : `room-form-explore` 3/3, `room-explore` 6/6 (profondeur 1 après la mise en commun),
+  `tsc` et Biome.
+- **Limites** : l'autre joueur est le bot du réseau, pas une seconde partie du jeu (le contrôleur est unique par processus).
+  L'amarrage en salon n'est pas exploré ; aucun e2e.
+
 ### 2026-12-08 23:24 UTC — Crew : un « Tout relâcher » sur les avions (décision de Sam)
 
 - **Contribution** : cohérence des actions entre l'UI, TARS et Crew ([VERIFICATION-FORMELLE](docs/VERIFICATION-FORMELLE.md)).

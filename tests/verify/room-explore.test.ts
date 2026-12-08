@@ -1,6 +1,4 @@
 import { afterAll, describe, expect, setDefaultTimeout, test } from "bun:test";
-import { createRooms } from "../../server/rooms";
-import { gameTools } from "../../src/ai/game-tools";
 import { NetClient } from "../../src/net/client";
 import { CrewGate, CrewInbox } from "../../src/net/crewcmd";
 import { CrewExec } from "../../src/ui/crew-exec";
@@ -9,6 +7,7 @@ import { flightKey, guidanceOn, holdsOn } from "../../src/verify/flight-state";
 import type { Run } from "../helpers/flight";
 import { type ExploreAction, type ExploreSpec, exploreAsync } from "./explorer";
 import { teardownWorld, WORLDS } from "./flight-world";
+import { type NetSessionT, page, pilotSession, startRooms, until } from "./room-world";
 
 // Two players' programs in one room, through the REAL room server (docs/PLAN-VERIFICATION-REELLE.md, lot V8): the pilot's game — its
 // real NetSession (ui/netsession.ts: the room's events heard, the crew's inbox, the executor) on the real controller of the F-35B
@@ -31,40 +30,12 @@ const BURST = 12;
 const INBOX_BURST = (new CrewInbox() as unknown as { burst: number }).burst;
 const INBOX_RATE = (new CrewInbox() as unknown as { rate: number }).rate;
 
-const dbFile = `/tmp/kerr-rooms-verify-${process.pid}.sqlite`;
-// (a room per explored path: the server's own bound on one address's rooms an hour lifted for the exploration)
-const rooms = createRooms({ db: dbFile, build: "test", roomsPerHour: 1e6 });
-const server = Bun.serve({ port: 0, fetch: (req, srv) => rooms.upgrade(req, srv as never), websocket: rooms.websocket });
-const url = `ws://127.0.0.1:${server.port}/`;
-afterAll(async () => {
-  rooms.close();
-  server.stop(true);
-  await Bun.$`rm -f ${dbFile} ${dbFile}-wal ${dbFile}-shm`.nothrow();
-});
-
-const G = globalThis as unknown as Record<string, unknown>;
-/** a page stood in while `f` runs (the session's import and frames read `document`), taken back after */
-function page<T>(f: () => T): T {
-  const had = ["document", "addEventListener"].filter((k) => k in G);
-  G.document ??= { hidden: false, addEventListener: () => {}, timeline: { currentTime: performance.now() } };
-  G.addEventListener ??= () => {};
-  try {
-    return f();
-  } finally {
-    for (const k of ["document", "addEventListener"]) if (!had.includes(k)) delete G[k];
-  }
-}
-const { NetSession } = page(() => require("../../src/ui/netsession") as typeof import("../../src/ui/netsession"));
-
-const until = async (f: () => boolean, ms: number) => {
-  const t0 = Date.now();
-  while (!f() && Date.now() - t0 < ms) await Bun.sleep(5);
-  return f();
-};
+const { url, stop } = startRooms("verify");
+afterAll(stop);
 
 interface W {
   run: Run;
-  ns: InstanceType<typeof NetSession>;
+  ns: NetSessionT;
   pilot: NetClient;
   ann: NetClient;
   bob: NetClient;
@@ -82,7 +53,6 @@ interface W {
 let devices = 0;
 async function setup(): Promise<W> {
   const run = WORLDS[0]!.setup();
-  const c = run.c;
   const id = ++devices;
   const mk = (name: string) => new NetClient({ url, build: "test", id: { device: `${name}-${id}`, name, colour: "#ff8800" } });
   const pilot = mk("Pia");
@@ -92,30 +62,7 @@ async function setup(): Promise<W> {
   await ann.join(code, "instruments");
   await bob.join(code, "pilot");
   if (!(await until(() => pilot.room?.members.length === 3 && pilot.clock.synced, 3000))) throw new Error("the room did not gather");
-  const host = {
-    settings: c.s,
-    camera: c,
-    tools: {},
-    log: () => [],
-    autoWhy: () => "",
-    pilotAuto: (a: never) => c.pilotAutoCmd(a).answer,
-    pilotHold: (h: never) => void c.pilotHoldCmd(h),
-    releaseControls: () => void c.releaseFlight(),
-    key: () => {},
-  } as unknown as Parameters<typeof gameTools>[0];
-  const tools = gameTools(host);
-  const ns = new NetSession({
-    camera: c,
-    renderer: { netWalkers: [], netOthers: [], netShipsCam: [] },
-    settings: c.s,
-    tools: { placings: 0, setDate: () => {} },
-    panel: { net: pilot },
-    toast: () => {},
-    jetIn: () => null,
-    sceneTime: () => c.nowTime(),
-    onCollide: () => {},
-    crewTools: () => tools,
-  } as never);
+  const ns = pilotSession(run, pilot);
   const w: W = { run, ns, pilot, ann, bob, acks: new Map(), bobAcks: new Set(), n: 0, sent: [], last: null, burstAt: -Infinity };
   ann.on("event", ({ ev }) => {
     const a = ev as { kind?: string; id?: string; ok?: boolean };
@@ -128,8 +75,6 @@ async function setup(): Promise<W> {
     const a = ev as { kind?: string; id?: string };
     if (a.kind === "crew-ack" && typeof a.id === "string") w.bobAcks.add(a.id);
   });
-  // (the session's frame binds the room's events — its first one, as the game's loop does)
-  page(() => ns.frame(1 / 60));
   return w;
 }
 async function teardown(w: W) {
