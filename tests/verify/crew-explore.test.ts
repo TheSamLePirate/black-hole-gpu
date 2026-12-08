@@ -115,6 +115,8 @@ const CREW_ACTIONS: readonly ExploreAction<Run>[] = [
   { id: "crew:land", run: (r) => order(r, "sp.auto", { mode: "land" }) },
   { id: "crew:hover", run: (r) => order(r, "sp.auto", { mode: "hover" }) },
   { id: "crew:release", run: (r) => order(r, "sp.release") },
+  // (an aircraft's « Release all » — Sam, 9 Dec 2026: the crew had none on an aircraft; ⌫'s release, by the same tool)
+  { id: "crew:releaseAll", run: (r) => order(r, "ap.release") },
   {
     id: "crew:repeat",
     run: (r) => {
@@ -179,6 +181,7 @@ const EVENTS: Record<string, GuidanceEvent[]> = {
   "pilot:hold": ["other"],
   "pilot:hover": ["other"],
   "crew:release": ["release"],
+  "crew:releaseAll": ["release"],
   "crew:repeat": ["other"],
   lock: ["other"],
 };
@@ -197,6 +200,10 @@ const DONE: Record<string, (r: Run) => string | null> = {
     return left.length ? `still on: ${left.join(", ")}` : null;
   },
   "crew:release": ({ c }) => {
+    const left = [...guidanceOn(c), ...holdsOn(c), ...spaceOn(c)];
+    return left.length ? `still on: ${left.join(", ")}` : null;
+  },
+  "crew:releaseAll": ({ c }) => {
     const left = [...guidanceOn(c), ...holdsOn(c), ...spaceOn(c)];
     return left.length ? `still on: ${left.join(", ")}` : null;
   },
@@ -266,7 +273,8 @@ function crewSpec(
           : undefined;
       const refused = crewAct && !ack?.ok;
       // (the crew's release, accepted, is Backspace's: FLT-2 judges it as one)
-      const v = flightViolations(w.c, { action: act === "crew:release" && !refused ? "release" : act, craftBefore: b?.craft }).filter(
+      const releases = act === "crew:release" || act === "crew:releaseAll";
+      const v = flightViolations(w.c, { action: releases && !refused ? "release" : act, craftBefore: b?.craft }).filter(
         (x) => !b?.broken.includes(x.id),
       );
       for (const x of v) note(`${world.id} ${x.id} ${act}`);
@@ -448,6 +456,23 @@ describe("V8 — the crew's orders on the real controller", () => {
       LeverGuard.prototype.check = was;
     }
   });
+  // (the aircraft's « Release all » accepted and letting everything go — the refuelling, the A320's AP —: not a refusal)
+  for (const [wid, engage, owner] of [
+    ["air-B", "crew:tanker", "aar"],
+    ["air-A320", "crew:ap", "a320:ap"],
+  ] as const)
+    test(`${wid}: crew:releaseAll after ${engage} — answered ok, ${owner} and everything let go`, async () => {
+      const run = WORLDS.find((w) => w.id === wid)!.setup();
+      try {
+        await CREW_ACTIONS.find((a) => a.id === engage)!.run(run);
+        expect([...guidanceOn(run.c), ...holdsOn(run.c)]).toContain(owner);
+        await CREW_ACTIONS.find((a) => a.id === "crew:releaseAll")!.run(run);
+        expect(crewOf(run).acks.at(-1)).toMatchObject({ ok: true, act: "ap.release" });
+        expect([...guidanceOn(run.c), ...holdsOn(run.c), ...spaceOn(run.c)]).toEqual([]);
+      } finally {
+        teardownWorld(run);
+      }
+    });
   for (const [wid, act, owner] of LIVE)
     test(`${wid}: ${act} engages ${owner}, answered ok`, async () => {
       const world = wid === RANGER.id ? RANGER : WORLDS.find((w) => w.id === wid)!;

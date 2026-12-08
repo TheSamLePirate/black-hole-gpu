@@ -990,11 +990,14 @@ est vérifié par `net-rooms.test.ts`. Pour tenir, l'explorateur attend désorma
 créé et rejoint). La page dont la session a besoin (`document`) n'est simulée que pendant son import et ses frames. NET-4
 renvoie aussi à ROOM-2 et ROOM-3.
 
-**À décider par Sam.**
+**Décidé par Sam (9 déc. 2026).**
 
-- **Pas de « tout lâcher » pour l'équipage sur un avion.** `sp.release` appartient à la famille « space ». Sur un avion,
-  l'équipage peut couper un mode (`ap.mode off`, `app.clear`, `ap.engage`), mais pas tout lâcher, alors que TARS
-  (`flight_action release`) et ⌫ le peuvent. Est-ce voulu ?
+- **Un « tout lâcher » pour l'équipage sur un avion** (« Non, c'est pas voulu »). `sp.release` appartenait à la famille
+  « space » : sur un avion, l'équipage pouvait couper un mode, mais pas tout lâcher, alors que TARS
+  (`flight_action release`) et ⌫ le pouvaient. Depuis, la console Crew a un bouton **Tout relâcher**, l'acte `ap.release`
+  de la famille « jet », qui passe par le même outil que TARS. L'explorateur l'ajoute à son alphabet (`crew:releaseAll`) et
+  le juge comme ⌫ (FLT-2) ; deux tests vérifient qu'il lâche tout, sur le F-35 après un ravitaillement et sur l'A320 après
+  son AP.
 
 ## 6. Décisions de Sam
 

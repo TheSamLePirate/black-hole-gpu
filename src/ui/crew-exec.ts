@@ -274,6 +274,8 @@ const RUN: Record<Act, Run> = {
   "sp.plan": (a, x) => x.tool("manage_plan", { action: a.action }),
   "sp.target": (a, x) => x.tool("set_target", { name: a.name }),
   "sp.release": (_a, x) => x.tool("flight_action", { action: "release" }),
+  // (an aircraft's: the same release — controller/release.ts, ⌫'s —, answered by what it let go)
+  "ap.release": (_a, x) => x.tool("flight_action", { action: "release" }),
   // (PLAN-VAISSEAUX K6: the controller's own calls — the docking's, the ring's, the plan's burns, the systems')
   "sp.dock": (a, x) => {
     const C = x.camera;

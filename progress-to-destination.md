@@ -106,6 +106,17 @@ l'état d'une mission ou d'un combat **non sauvé, dit** ; le réseau **« entre
 
 ## Journal
 
+### 2026-12-08 23:24 UTC — Crew : un « Tout relâcher » sur les avions (décision de Sam)
+
+- **Contribution** : cohérence des actions entre l'UI, TARS et Crew ([VERIFICATION-FORMELLE](docs/VERIFICATION-FORMELLE.md)).
+  Sam (9 déc.) : l'absence de « tout lâcher » pour l'équipage sur un avion n'était pas voulue.
+- **Réalisé** : nouvel acte `ap.release` (famille « jet »), exécuté par le même outil que TARS (`flight_action release`,
+  le ⌫ du contrôleur). Bouton **Tout relâcher** dans le MCP de la console, pour le F-35 comme pour l'A320 (FCU).
+  L'explorateur Crew l'ajoute à son alphabet et le juge comme ⌫ (FLT-2) : 0 cause. Deux tests le vérifient, sur le F-35
+  après un ravitaillement et sur l'A320 après son AP : tout est lâché, réponse ✓. CREW.md et le plan sont à jour.
+- **Preuve (vérifié statiquement)** : `crew-explore` et les tests de l'équipage (43/43), `tsc` et Biome.
+- **Limites** : la console n'a pas été ouverte dans un navigateur ; aucun e2e Crew relancé.
+
 ### 2026-12-08 22:46 UTC — Vérification réelle V7 : le combat exploré sur le vrai contrôleur ; l'A320 et l'épave ne tirent plus
 
 - **Contribution** : V7 du [plan](docs/PLAN-VERIFICATION-REELLE.md), §5 undecies, quatrième lot.

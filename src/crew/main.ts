@@ -1374,10 +1374,12 @@ function buildMcp() {
   fuel.append(fuelBox);
   const go = actButton(L("Remise de gaz", "Go-around"), "ap.goAround", {}, "mcp-ga");
   go.classList.add("mcp-ga");
+  // (everything let go, as the pilot's ⌫ and TARS's release — Sam, 9 Dec 2026: the crew had none on an aircraft, only a spacecraft's)
+  const rel = actButton(L("Tout relâcher", "Release all"), "ap.release", {}, "mcp-release");
   // (the A320: its own FCU and FMA — CK2 —, the approach and the go-around beside)
   if (snapNow()?.fcu) {
     mcp.dataset.kind = "a320";
-    buildFcu(app, go);
+    buildFcu(app, go, rel);
     return;
   }
   // the switches on one row (a phone scrolls it), the three selectors on the other
@@ -1416,6 +1418,7 @@ function buildMcp() {
     modes,
     fuel,
     go,
+    rel,
   );
   const kn = el("div", "", "mcp-knobs");
   kn.append(selector("spd", L("VIT", "SPD")), selector("hdg", L("CAP", "HDG")), selector("alt", "ALT"));
@@ -1485,7 +1488,7 @@ function syncLever() {
   const r = document.getElementById("lever-range") as HTMLInputElement | null;
   if (r && v !== undefined && document.activeElement !== r) r.value = String(Math.round(v * 100));
 }
-function buildFcu(app: HTMLElement, go: HTMLElement) {
+function buildFcu(app: HTMLElement, go: HTMLElement, rel: HTMLElement) {
   const F = () => snapNow()?.fcu;
   const fma = el("div", "", "fma");
   fma.id = "fcu-fma";
@@ -1509,6 +1512,7 @@ function buildFcu(app: HTMLElement, go: HTMLElement) {
     lamp("EXPED", "exped", () => !!F()?.exped),
     app,
     go,
+    rel,
   );
   const sw2 = el("div", "", "mcp-sw fcu-sw");
   sw2.append(

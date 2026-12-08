@@ -412,6 +412,8 @@ export const ACTS = {
     },
   },
   "ap.goAround": { fam: "jet", say: () => ({ fr: "remise de gaz", en: "go-around" }) },
+  // (an aircraft's everything let go — the pilot's ⌫, TARS's release: Sam, 9 Dec 2026 — the crew had only the spacecraft's sp.release)
+  "ap.release": { fam: "jet", say: () => ({ fr: "tout relâché", en: "everything released" }) },
   // (the A320's FCU — PLAN-CREW-COCKPIT CK2: a knob turned, set, pushed or pulled; a button pressed — controller/fcu-acts.ts)
   "ap.fcu": {
     fam: "jet",
