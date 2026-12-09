@@ -11,53 +11,205 @@ import { MESH_CACHE, meshCacheUrl } from "./mesh-cells";
 import { STREET_CACHE, streetCacheUrl, streetCellComplete } from "./street-cells";
 import { prepareZoneCells, type ZoneCells } from "./zone-cells";
 
-type Reply = { id: number; buf?: ArrayBuffer; ms?: number; error?: string };
+type Reply = { id: number; buf?: ArrayBuffer; ms?: number; error?: string; cancelled?: boolean };
 
-/** the workers: each `run` given to an idle one; an abort cancels its fetch */
+/** PLAN-REGLAGES-MACHINES M2 (lightSceneryStream, Sam's decision of 9 Dec 2026: small machines only): the game's cell pools — near
+ *  meshes, buildings, forests, streets — share a bound on the cells prepared at once. Unbounded (the standard): each pool runs its
+ *  workers as before. Bounded: a job waits for its turn, the near meshes' first (rank 0), then the buildings', the forests', the
+ *  streets'; a turn is held until the worker has really ended the job — a cancelled one's decode included. (On the iPad, arriving over
+ *  Los Angeles, seven cell jobs and the scene's worker decoded Overture's tiles at once, each in its own heap: the page went from 1.9 to
+ *  3.2 GiB in 8 s and iOS closed Safari's GPU process — 9 Dec 2026.) */
+export class CellGate {
+  private limit = Number.POSITIVE_INFINITY;
+  private used = 0;
+  private seq = 0;
+  private waiting: { rank: number; seq: number; go: () => void }[] = [];
+  /** turns given since the page started, and those that waited for theirs (a gauge) */
+  readonly counts = { entered: 0, waited: 0 };
+  /** whether the bound is on */
+  get bounded() {
+    return Number.isFinite(this.limit);
+  }
+  /** the cells prepared at once at most (Infinity: unbounded — those waiting go at once) */
+  setLimit(n: number) {
+    this.limit = n > 0 ? n : Number.POSITIVE_INFINITY;
+    this.wake();
+  }
+  /** a turn: at once if one is free and nobody waits, else in rank order; rejected (« cancelled ») if `signal` aborts first */
+  enter(rank: number, signal: AbortSignal): Promise<void> {
+    this.counts.entered++;
+    if (this.used < this.limit && !this.waiting.length) {
+      this.used++;
+      return Promise.resolve();
+    }
+    this.counts.waited++;
+    return new Promise<void>((ok, no) => {
+      const w = {
+        rank,
+        seq: this.seq++,
+        go: () => {
+          signal.removeEventListener("abort", off);
+          ok();
+        },
+      };
+      const off = () => {
+        const i = this.waiting.indexOf(w);
+        if (i >= 0) this.waiting.splice(i, 1);
+        no(new Error("cancelled"));
+      };
+      if (signal.aborted) return off();
+      signal.addEventListener("abort", off, { once: true });
+      const at = this.waiting.findIndex((o) => o.rank > rank);
+      if (at < 0) this.waiting.push(w);
+      else this.waiting.splice(at, 0, w);
+    });
+  }
+  /** a turn given back */
+  leave() {
+    this.used = Math.max(0, this.used - 1);
+    this.wake();
+  }
+  private wake() {
+    while (this.used < this.limit && this.waiting.length) {
+      this.used++;
+      this.waiting.shift()!.go();
+    }
+  }
+  stats() {
+    return { limit: this.limit, used: this.used, waiting: this.waiting.length, ...this.counts };
+  }
+}
+/** the game's gate (its bound set by renderer.ts from settings.lightSceneryStream) */
+export const cellGate = new CellGate();
+/** a bounded gate's workers ended after this long without a job: their heaps — Overture's tiles decoded, the archives' directories —
+ *  given back (made again at the next job) */
+export const CELL_WORKER_IDLE_MS = 15_000;
+/** the cells prepared at once by the game's pools on a small machine (lightSceneryStream): unbounded, up to 3 + 2 + 2 (+ 2 forests) */
+export const CELL_JOBS_LIGHT = 2;
+/** the scene worker's network cache on a small machine (lightSceneryStream) [MiB]: 96 else on the iPad (Safari gives no deviceMemory) */
+export const SCENE_FETCH_CACHE_LIGHT_MIB = 32;
+
+type Slot = { w: Worker; busy: boolean; idleSince: number };
+type Call = { ok: (r: { buf: ArrayBuffer; ms: number }) => void; no: (e: Error) => void; slot: Slot; held: boolean; settled: boolean };
+
+/** the workers: each `run` given to an idle one; an abort cancels its fetch. With a bounded gate (lightSceneryStream) each job waits for
+ *  its turn, its worker kept busy until it answers, the workers made as needed and ended when idle. */
 export class CellWorkers implements CellExecutor {
   readonly size: number;
-  private workers: { w: Worker; busy: boolean }[] = [];
+  private workers: Slot[] = [];
   private next = 1;
   /** the geoid's grid given to the workers (it may come in after them: given at the first run once it is) */
   private geoidGiven = false;
-  private calls = new Map<number, { ok: (r: { buf: ArrayBuffer; ms: number }) => void; no: (e: Error) => void }>();
+  private calls = new Map<number, Call>();
+  private reaper: ReturnType<typeof setInterval> | null = null;
 
   constructor(
     size = (navigator.hardwareConcurrency ?? 4) >= 8 ? 3 : 2,
-    url = "cell-worker.js",
+    private url = "cell-worker.js",
     /** the cells it prepares: the buildings' (J8-3), the streets' (J8-L), the near meshes' (J8-8) */
     private kind: "building" | "street" | "mesh" | "forest" = "building",
+    /** the game's pools' shared bound (null: the zones' own preparations, never bounded) and this pool's rank in it */
+    private gate: CellGate | null = null,
+    private rank = 0,
   ) {
     this.size = size;
-    for (let i = 0; i < size; i++) {
-      const w = new Worker(new URL(url, location.href), { type: "module" });
-      w.onmessage = (e: MessageEvent<Reply>) => {
-        const c = this.calls.get(e.data.id);
-        if (!c) return;
-        this.calls.delete(e.data.id);
-        if (e.data.buf) c.ok({ buf: e.data.buf, ms: e.data.ms ?? 0 });
-        else c.no(new Error(e.data.error ?? "the cell worker failed"));
-      };
-      this.workers.push({ w, busy: false });
-    }
+    // (bounded at its making: its workers made as its jobs come)
+    if (!gate?.bounded) for (let i = 0; i < size; i++) this.spawn();
   }
 
-  run(x: number, y: number, signal: AbortSignal): Promise<{ buf: ArrayBuffer; ms: number }> {
+  private spawn(): Slot {
+    const w = new Worker(new URL(this.url, location.href), { type: "module" });
+    const slot: Slot = { w, busy: false, idleSince: performance.now() };
+    w.onmessage = (e: MessageEvent<Reply>) => this.answer(e.data);
+    // (a worker that died: its jobs failed, their turns given back — never a turn held for ever)
+    w.onerror = () => {
+      for (const [id, c] of this.calls) if (c.slot === slot) this.settle(id, c, null, new Error("the cell worker failed"));
+    };
+    if (this.geoidGiven) {
+      const geoid = geoidMap();
+      if (geoid) w.postMessage({ geoid });
+    }
+    this.workers.push(slot);
+    return slot;
+  }
+
+  private answer(r: Reply) {
+    const c = this.calls.get(r.id);
+    if (!c) return;
+    if (r.buf) this.settle(r.id, c, { buf: r.buf, ms: r.ms ?? 0 }, null);
+    else this.settle(r.id, c, null, new Error(r.cancelled ? "cancelled" : (r.error ?? "the cell worker failed")));
+  }
+
+  private settle(id: number, c: Call, ok: { buf: ArrayBuffer; ms: number } | null, no: Error | null) {
+    this.calls.delete(id);
+    c.slot.busy = false;
+    c.slot.idleSince = performance.now();
+    if (c.held) this.gate?.leave();
+    if (c.settled) return;
+    c.settled = true;
+    if (ok) c.ok(ok);
+    else c.no(no ?? new Error("the cell worker failed"));
+  }
+
+  async run(x: number, y: number, signal: AbortSignal): Promise<{ buf: ArrayBuffer; ms: number }> {
+    const held = !!this.gate?.bounded;
+    if (held) {
+      await this.gate!.enter(this.rank, signal);
+      if (signal.aborted) {
+        this.gate!.leave();
+        throw new Error("cancelled");
+      }
+      this.reap();
+    }
     if (!this.geoidGiven) this.geoidIn();
-    const slot = this.workers.find((s) => !s.busy) ?? this.workers[0]!;
+    const slot =
+      this.workers.find((s) => !s.busy) ?? (this.workers.length < this.size || !this.workers.length ? this.spawn() : this.workers[0]!);
     slot.busy = true;
     const id = this.next++;
     return new Promise<{ buf: ArrayBuffer; ms: number }>((ok, no) => {
-      this.calls.set(id, { ok, no });
+      const c: Call = { ok, no, slot, held, settled: false };
+      this.calls.set(id, c);
       signal.addEventListener("abort", () => {
+        // (an abort after the answer: nothing under way — the slot may already run another job)
+        if (c.settled || this.calls.get(id) !== c) return;
         slot.w.postMessage({ cancel: id });
+        if (held) {
+          // (bounded: the job's promise fails now, its worker and its turn kept until the worker says it has ended)
+          if (!c.settled) {
+            c.settled = true;
+            no(new Error("cancelled"));
+          }
+          return;
+        }
         this.calls.delete(id);
+        slot.busy = false;
         no(new Error("cancelled"));
       });
       slot.w.postMessage({ id, x, y, kind: this.kind });
-    }).finally(() => {
-      slot.busy = false;
     });
+  }
+
+  /** (bounded) the workers idle past CELL_WORKER_IDLE_MS ended, checked every 5 s while some live */
+  private reap() {
+    if (this.reaper) return;
+    this.reaper = setInterval(() => {
+      const now = performance.now();
+      const bounded = !!this.gate?.bounded;
+      this.workers = this.workers.filter((s) => {
+        if (!bounded || s.busy || now - s.idleSince < CELL_WORKER_IDLE_MS) return true;
+        s.w.terminate();
+        return false;
+      });
+      if (!bounded || !this.workers.length) {
+        clearInterval(this.reaper!);
+        this.reaper = null;
+      }
+    }, 5_000);
+  }
+
+  /** the workers alive (a gauge: bounded, they come and go) */
+  alive() {
+    return this.workers.length;
   }
 
   /** the geoid's grid given to the workers once it is in (the page loads it with the Earth's maps) */
@@ -71,11 +223,12 @@ export class CellWorkers implements CellExecutor {
   /** the workers ended — their calls under way failed (« disposed »), not left pending: a zone's preparation stopped mid-way never
    *  waits on a worker gone */
   dispose() {
+    if (this.reaper) clearInterval(this.reaper);
+    this.reaper = null;
     for (const s of this.workers) s.w.terminate();
     this.workers = [];
-    const pending = [...this.calls.values()];
-    this.calls.clear();
-    for (const c of pending) c.no(new Error("the cell workers were disposed"));
+    const pending = [...this.calls.entries()];
+    for (const [id, c] of pending) this.settle(id, c, null, new Error("the cell workers were disposed"));
   }
 }
 
@@ -140,7 +293,7 @@ export async function readBuildingCells(tiles: readonly { x: number; y: number }
 /** the game's pool (made at its first use) */
 let pool: CellPool | null = null;
 export function cellPool(): CellPool {
-  pool ??= new CellPool(new CellWorkers(), cellStore);
+  pool ??= new CellPool(new CellWorkers(undefined, "cell-worker.js", "building", cellGate, 1), cellStore);
   return pool;
 }
 
@@ -177,7 +330,7 @@ export function onStreetCell(fn: (c: CellPrepared) => void): () => void {
 export function streetPool(): CellPool {
   if (!streets) {
     void sweepStreetCaches();
-    streets = new CellPool(new CellWorkers(2, "cell-worker.js", "street"), streetStore);
+    streets = new CellPool(new CellWorkers(2, "cell-worker.js", "street", cellGate, 3), streetStore);
     for (const fn of streetHearers) streets.listen(fn);
   }
   return streets;
@@ -216,7 +369,7 @@ let meshes: CellPool | null = null;
 /** the meshes' pool if it was made (null: never asked — flightReady reads it without making its workers) */
 export const meshPoolMade = () => meshes;
 export function meshPool(): CellPool {
-  meshes ??= new CellPool(new CellWorkers(2, "cell-worker.js", "mesh"), meshStore);
+  meshes ??= new CellPool(new CellWorkers(2, "cell-worker.js", "mesh", cellGate, 0), meshStore);
   return meshes;
 }
 
@@ -243,7 +396,7 @@ let forests: CellPool | null = null;
 /** the forests' pool if it was made (null: never asked) */
 export const forestPoolMade = () => forests;
 export function forestPool(): CellPool {
-  forests ??= new CellPool(new CellWorkers(2, "cell-worker.js", "forest"), forestStore);
+  forests ??= new CellPool(new CellWorkers(2, "cell-worker.js", "forest", cellGate, 2), forestStore);
   return forests;
 }
 

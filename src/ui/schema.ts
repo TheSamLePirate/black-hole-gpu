@@ -2019,6 +2019,23 @@ export const SCHEMA: ControlDef[] = [
       "lightening small machine ipad tablet memory still pause refinement quality kernel traced allegement petite machine memoire raffinement",
   },
   {
+    key: "lightSceneryStream",
+    type: "choice",
+    section: "render",
+    group: "Small machines",
+    label: "Lightening: scenery prepared a little at a time",
+    advanced: true,
+    effect: "none",
+    options: [
+      { value: "auto", label: "Auto (small machines)" },
+      { value: "on", label: "On" },
+      { value: "off", label: "Off" },
+    ],
+    help: "The scenery's cells — near buildings, far buildings, forests, streets — prepared two at a time, the nearest buildings first, and their idle workers closed after 15 s; the scene's download cache kept to 32 MB. Nothing is left out: a dense city arrives over a longer time. On the iPad, arriving over Los Angeles, seven preparations at once took the page from 1.9 to 3.2 GB in 8 s and iOS closed the browser's graphics process. Auto: on a modest device.",
+    keywords:
+      "lightening small machine ipad tablet memory scenery buildings cells workers streaming arrival allegement petite machine memoire decor batiments",
+  },
+  {
     key: "temporalReprojection",
     type: "toggle",
     section: "render",

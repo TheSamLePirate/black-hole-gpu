@@ -359,6 +359,7 @@ export interface Settings {
   lightCraftMaps: LightToggle; // the aircraft's textures (real traffic's atlas, the F-35's maps) at half their size: a quarter of their memory
   lightKernels: LightToggle; // the tracer's compiled variants kept for two feature keys, not four (the browser's GPU process memory)
   lightStillTrace: LightToggle; // near the Earth, a still view keeps the flight's realtime frames: no traced refinement, no quality kernel compiled
+  lightSceneryStream: LightToggle; // the scenery's cells prepared two at a time (near meshes first), idle cell workers ended, the scene's network cache 32 MiB
   earthGrass: "off" | "balanced";
   earthStreetLamps: boolean; // Q8 L10: the streets' lamps along the town streets (plausible places, not the real ones) and their pools of light at night in place of the streets' even wash
   earthDetail: boolean; // Q7 L8 / VIPER B3: the ground's detail scans near (grass, soil, gravel, rock, asphalt; CC0 ambientCG) over the photographs, their hue kept
@@ -783,6 +784,7 @@ export function defaultSettings(): Settings {
     lightCraftMaps: "auto",
     lightKernels: "auto",
     lightStillTrace: "auto",
+    lightSceneryStream: "auto",
     earthGrass: "balanced",
     earthLowCover: false,
     earthDetail: true,
@@ -2236,6 +2238,7 @@ export const SETTING_KIND: Record<keyof Settings, SettingKind> = {
   lightCraftMaps: "pref",
   lightKernels: "pref",
   lightStillTrace: "pref",
+  lightSceneryStream: "pref",
   earthGrass: "pref",
   earthLowCover: "pref",
   earthDetail: "pref",

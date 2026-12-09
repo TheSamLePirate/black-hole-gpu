@@ -506,6 +506,7 @@ export class EarthScenery {
         lamps: this.lamps,
         corridor: this.corridor,
         ...(this.meshCells ? { meshCells: true } : {}),
+        ...(this.fetchCacheMiB > 0 ? { fetchCacheMiB: this.fetchCacheMiB } : {}),
         ...(buildingMasks().masks.length
           ? { masks: buildingMasks().masks.map((m) => m.ring.map((p) => [p[0], p[1]] as [number, number])) }
           : {}),
@@ -601,6 +602,8 @@ export class EarthScenery {
    *  the scene made again */
   meshCells = false;
   private meshCellsApplied = false;
+  /** (PLAN-REGLAGES-MACHINES M2, lightSceneryStream) the scene worker's network cache bound [MiB] (0: its own) — taken at the next scene */
+  fetchCacheMiB = 0;
   /** PLAN-J8 J8-8b lot (2): the forest assembled from its prepared cells where they are (renderer.forestCellsOn); changed, the scene made
    *  again */
   forestPrepared = false;

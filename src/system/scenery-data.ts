@@ -612,6 +612,9 @@ export interface SceneryRequest {
   /** PLAN-J8 J8-8 lot (4): the BD TOPO's buildings drawn from their mesh cells (near-meshes.ts) — left out of the scene (their
    *  footprints kept for the trees, as the cap's cut ones; counted `meshLeft`); Overture's and OSM's kept */
   meshCells?: boolean;
+  /** (PLAN-REGLAGES-MACHINES M2, lightSceneryStream) the worker's network answers kept up to this many MiB (absent: 192, or 96 where
+   *  the browser says less than 8 GB) — a small machine's heap */
+  fetchCacheMiB?: number;
   /** (PLAN-GIS-VIEWER-AAA G4-3D) the outlines ([lon, lat]) of the GIS objects standing on the ground (building-masks.ts): the street
    *  lamps under them left out (counted `lampsMasked`) */
   masks?: [number, number][][];

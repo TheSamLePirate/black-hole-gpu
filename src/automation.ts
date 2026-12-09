@@ -100,7 +100,7 @@ import type { GameMode, ModeState } from "./game/modes";
 import { DeckPicker } from "./a320/deckpick";
 import { fieldByCode } from "./world/runways";
 import { approachesForAsync } from "./world/approaches";
-import { cellPool, forestPool, meshPool, readBuildingCells, streetPool } from "./system/cell-workers";
+import { cellGate, cellPool, forestPool, meshPool, readBuildingCells, streetPool } from "./system/cell-workers";
 import { readForestHeader } from "./system/forest-cells";
 import type { CellWant } from "./system/cell-pool";
 import { tilesWithin } from "./system/ign-canopy";
@@ -984,6 +984,8 @@ export function installBh(c: BhContext) {
             stats: () => P().stats(),
             got: () => [...got].map(([key, v]) => ({ key, ...v })),
             clear: () => got.clear(),
+            /** (PLAN-REGLAGES-MACHINES M2, lightSceneryStream) the game's cell pools' shared bound: { limit, used, waiting, entered, waited } */
+            gate: () => cellGate.stats(),
           };
         })(),
         /** PLAN-J8 J8-A — « all loaded before the flight » (Sam, 16 Nov 2026): whether the place is ready to be flown with nothing more to

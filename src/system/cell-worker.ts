@@ -83,6 +83,9 @@ g.onmessage = async (e) => {
     if (!abort.signal.aborted) g.postMessage({ id: m.id, error: String(err).slice(0, 300) });
   } finally {
     aborts.delete(m.id);
+    // (PLAN-REGLAGES-MACHINES M2, lightSceneryStream: a cancelled job told when it has really ended — its decode is not aborted —, the
+    // page's gate holding its place until then; a page without the gate drops the answer)
+    if (abort.signal.aborted) g.postMessage({ id: m.id, cancelled: true });
   }
 };
 

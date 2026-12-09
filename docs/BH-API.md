@@ -2644,6 +2644,11 @@ no roof planned), put in the prepared cache (Cache Storage `kerr-cells-v1`) and 
 - `got()` → the cells handed since `clear()`: `{ key: "x/y", bytes, cached, ms }` (`cached`: from the prepared cache, no worker;
   `ms`: the worker's time, fetch and decoding).
 - `clear()` — `got()` emptied.
+- `gate()` → `{ limit, used, waiting, entered, waited }` — the bound shared by the game's four cell pools (near meshes, buildings,
+  forests, streets: `cell-workers.ts` `cellGate`, PLAN-REGLAGES-MACHINES M2, 9 Dec 2026). `limit` Infinity in the standard; 2 with
+  `settings.lightSceneryStream` on (auto: tier ≤ 1) — the jobs then wait their turn, near meshes first, a turn held until the worker
+  has ended its job (a cancelled one's decode included), the idle cell workers ended after 15 s (`CELL_WORKER_IDLE_MS`); `used` the
+  turns taken now, `waiting` those queued, `entered`/`waited` since the page started.
 
 An offline zone (`__bh.pwa.zones`, PLAN-J8 J8-6: `src/system/zone-cells.ts`) prepares its BD TOPO cells into the same prepared cache
 once its tiles are in, with a pool and a worker of its own (this pool's `want` is the far layer's whole set); its record's `cells`

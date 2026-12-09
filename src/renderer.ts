@@ -273,7 +273,16 @@ import { StreetFar } from "./system/street-far";
 import { type BuildingTint, NEAR_REGION_BYTES, NearMeshes } from "./system/near-meshes";
 import { setNearBuildingsContact } from "./system/scenery-contact";
 import type { EyeState } from "./system/building-layer";
-import { cellPool, forestPool, meshPool, onStreetCell, streetPool } from "./system/cell-workers";
+import {
+  CELL_JOBS_LIGHT,
+  cellGate,
+  cellPool,
+  forestPool,
+  meshPool,
+  onStreetCell,
+  SCENE_FETCH_CACHE_LIGHT_MIB,
+  streetPool,
+} from "./system/cell-workers";
 import { CELL_CACHE, cellCacheUrl } from "./system/cell-pool";
 import { cellKey, cellOf } from "./system/building-cells";
 import { roadsAbout } from "./system/street-level";
@@ -4616,6 +4625,11 @@ export class Renderer {
     this.ship.setLightMaps(lightOn(s.lightCraftMaps, this.tier));
     this.lightKernels = lightOn(s.lightKernels, this.tier);
     this.lightStillTrace = lightOn(s.lightStillTrace, this.tier);
+    // (lightSceneryStream: the scenery's cells prepared two at a time, near meshes first, their idle workers ended; the scene worker's
+    // network cache at 32 MiB — a small machine's arrival over a dense city spread out)
+    const stream = lightOn(s.lightSceneryStream, this.tier);
+    if (stream !== cellGate.bounded) cellGate.setLimit(stream ? CELL_JOBS_LIGHT : 0);
+    this.earthScenery.fetchCacheMiB = stream ? SCENE_FETCH_CACHE_LIGHT_MIB : 0;
     // (Q7 L8: the detail scans drawn when asked and in)
     this.earthScenery.detailOn = s.earthDetail && !!this.detail?.ready;
     // (V2c: the impostors baked the first time the forest is drawn; drawn once ready — treeImpostorsOn the A/B)
