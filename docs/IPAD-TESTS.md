@@ -182,6 +182,11 @@ bun scripts/remote.ts run --cpu -- bun scripts/ipad-device.ts crashes   # les ra
 `ipad.ts` l'attend (`LEFTOVER`, `--leftover-wait`) et, avec `--kill-leftover` (autorisé par Sam, jamais par défaut), arrête les
 processus de page de 1 Gio ou plus avant l'essai.
 
+`bun scripts/ipad.ts leftover [--watch 60] [--hold 90]` mesure ce que la page du jeu garde une fois quittée : le vol, puis une autre
+page du site, puis la fenêtre fermée ; une ligne `LEFT` toutes les 5 s (la page du jeu, le pilote GPU, toutes les pages).
+**Mesuré le 9 déc.** : ~1,7 Gio gardés sur une autre page, ~1,55 Gio fenêtre fermée ; WebKit ne rend la mémoire WebGPU qu'avec le
+processus de la page (l'arrêter rend 983 Mio au pilote GPU) — [PLAN-REGLAGES-MACHINES](PLAN-REGLAGES-MACHINES.md) §0 ter.
+
 ---
 
 ## Les limites du WebDriver de Safari sur iOS

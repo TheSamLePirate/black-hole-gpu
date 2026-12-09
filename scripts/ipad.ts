@@ -772,11 +772,16 @@ async function adapters(ipad: IPad) {
 async function leftover(ipad: IPad) {
   const hold = Number(arg("hold", "90"));
   const pages = async () => (await processes().then((ps) => (ps ? safariOf(ps).pages : null))) ?? [];
+  // (the GPU driver's allocations alongside: whether what the page frees at pagehide goes back to the GPU)
+  let alloc = 0;
+  const gpu = followGpu((g) => {
+    alloc = g.allocMiB;
+  });
   const show = async (stage: string, game: number | null) => {
     const l = await pages();
     const g = l.find((p) => p.pid === game);
     console.log(
-      `LEFT ${clock()} ${stage}: the game's page ${g ? `${g.footprint} MiB` : "gone"} · all pages ${l.map((p) => `${p.pid}:${p.footprint}`).join(" ") || "none"}`,
+      `LEFT ${clock()} ${stage}: the game's page ${g ? `${g.footprint} MiB` : "gone"} · GPU driver ${alloc} MiB · all pages ${l.map((p) => `${p.pid}:${p.footprint}`).join(" ") || "none"}`,
     );
     return g?.footprint ?? 0;
   };
@@ -785,10 +790,10 @@ async function leftover(ipad: IPad) {
   await ipad.scene();
   const ev = arg("eval", "");
   if (ev) await ipad.js(`return (${ev}, 1)`).catch((e) => say(`eval: ${e}`));
-  // (the game's page: the heaviest process not there before)
+  // (the game's page: the heaviest page process — Safari keeps a small one ready beside it, 8 MiB: picked by mistake on 9 Dec)
   await Bun.sleep(10_000);
-  const fresh = (await pages()).filter((p) => !before.has(p.pid)).sort((a, b) => b.footprint - a.footprint);
-  const game = fresh[0]?.pid ?? (await pages()).sort((a, b) => b.footprint - a.footprint)[0]?.pid ?? null;
+  const now = (await pages()).sort((a, b) => b.footprint - a.footprint);
+  const game = (now.find((p) => !before.has(p.pid)) && now[0]?.pid) || null;
   say(`the game's page: process ${game}`);
   const watch = Number(arg("watch", "60"));
   let flying = 0;
@@ -798,6 +803,13 @@ async function leftover(ipad: IPad) {
   }
   // (left for another page of the site: pagehide — persisted when Safari keeps it — and the game's release)
   await ipad.wd("POST", "/url", { url: `${URL}version.json?left=${Date.now()}` });
+  // (the game's own word on its leaving — its GPU report, same origin: « page-left », kept in the cache or not)
+  const said = await ipad
+    .js(
+      `try { const r = JSON.parse(localStorage.getItem("kerr.gpu-diagnostic.v1") || "{}"); return (r.events || []).filter((e) => e.kind === "page-left").slice(-1); } catch (e) { return String(e); }`,
+    )
+    .catch((e) => String(e));
+  say(`the game at its leaving: ${JSON.stringify(said).slice(0, 240)}`);
   let cached = 0;
   for (let t = 0; t < hold; t += 5) {
     cached = await show("another page", game);
@@ -813,6 +825,7 @@ async function leftover(ipad: IPad) {
   say(
     `LEFT-SUMMARY the game's page: ${flying} MiB flying · ${cached} MiB ${hold} s after another page · ${closed} MiB ${hold} s after the window closed`,
   );
+  gpu.stop();
   return true;
 }
 const COMMANDS: Record<string, (ipad: IPad) => Promise<boolean>> = { check, flight, settings, diag, adapters, leftover };

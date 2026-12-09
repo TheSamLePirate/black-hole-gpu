@@ -217,6 +217,24 @@ une soumission par passe pour isoler celle qui dure, et la bissection par les le
   jeu tient sur l'iPad seul ; ce qui le faisait tomber, c'était une seconde page du jeu dans Safari — chez un joueur, un
   deuxième onglet du jeu ou une page gardée en cache aurait le même effet. Suite : mesurer ce qui reste de la page dans le cache
   de navigation (le jeu y garde ~1,5 Gio après `pagehide`, le GPU libéré), et un parcours plus long que 150 s.
+- **Le vol long et la page laissée (9 déc., 14:17–15:05 UTC, `d3b207596`)** :
+  - **10 min de vol tenues** (Toulon, F-35 au pilote automatique, décor complet, allègements `auto`) : page ~2,48 Gio stable dès
+    4 min (pic 2 744), processus GPU 420 → 470 Mio en 5 min (~+10 Mio/min, pic 502, au-dessus de sa limite douce sans mise à mort :
+    1,06 Gio disponibles au plus bas selon jetsam), allocations du pilote GPU 2 693 Mio au plus haut, écran 34 images/s en moyenne
+    (5ᵉ centile 23), GPU occupé à 97 %, batterie 32,5 → 35,3 °C. **Mesuré.**
+  - **Ce que la page garde** (`ipad.ts leftover`) : en vol 2,1–2,3 Gio ; 90 s après une autre page du site (le jeu y note
+    `page-left`, gardée dans le cache de navigation, son device détruit) **1,7–1,8 Gio** ; 90 s après la fenêtre fermée
+    **1,55–1,59 Gio**. Le pilote GPU suit : 2 158 → 1 619 → 1 555 Mio. **Arrêter ce seul processus de page rend 983 Mio au pilote
+    GPU** (1 436 → 453 Mio) et ~1 Gio de mémoire disponible : ce gigaoctet est bien celui de la page, que WebKit ne rend qu'à la
+    mort de son processus.
+  - **Deux remèdes essayés, sans effet mesuré** : détruire à `pagehide` chaque texture et tampon encore vivant (284 détruits —
+    le pilote garde 1 664 Mio ; essai retiré, pas de code sans gain) ; sur une page vivante, `renderer.release()` et le canevas
+    déconfiguré rendent 140 Mio au pilote (1 841 → 1 698) et arrêtent le rendu (GPU 100 → 37 %), la page restant à ~1,5 Gio.
+  - **Conclusion provisoire** : sur l'iPad, la mémoire WebGPU d'une page n'est rendue qu'avec son processus ; une page du jeu
+    quittée (cache de navigation, onglet fermé) garde ~1,5 Gio tant que Safari la garde. Un joueur qui revient au jeu par un second
+    onglet ou par « précédent » cumule deux pages. Pistes, non essayées : rendre la page inéligible au cache de navigation
+    (`Cache-Control: no-store` du document — à vérifier sur WebKit), laisser le ramasse-miettes reprendre les objets (références du
+    renderer coupées à `pagehide`). Q à Sam : faut-il le traiter avant d'autres allègements ?
 
 ## 0 quater. Le banc de l'iPad : l'arbre local et le cache du lab (9 décembre 2026, décisions de Sam)
 

@@ -106,6 +106,19 @@ l'état d'une mission ou d'un combat **non sauvé, dit** ; le réseau **« entre
 
 ## Journal
 
+### 2026-12-09 15:10 UTC — M2 : nos e2e sur l'iPad (pilote WebDriver + CDP), le vol de 10 min, la mémoire d'une page quittée
+
+- Contribution : stratégie §8 et §19 (l'expérience complète vérifiée sur une petite machine réelle) ; les e2e du projet sur l'iPad.
+- Réalisé : `E2E_DEVICE=ipad` (`a634a6c3c`) — `tests/e2e/lib/ipad-cdp.ts` : le WebDriver de Safari ouvre la page, le pont DevTools de
+  Web Inspector (pymobiledevice3) la conduit ; le même `Cdp` que Chrome, les tests inchangés ; `ipad.ts leftover` (`d3b207596`).
+- Preuves : **mesuré/observé** sur l'iPad Pro M1 — `smoke` **17 sur 17** par le pilote (vraies touches et vrais clics, Kerr Bench) ;
+  **10 min de vol tenues** à Toulon (page ~2,48 Gio stable, processus GPU +10 Mio/min jusqu'à 502, écran 34 images/s en moyenne) ;
+  une page du jeu quittée garde ~1,5 Gio (cache de navigation ou fenêtre fermée) — arrêter son processus rend 983 Mio au pilote GPU ;
+  ni la destruction du device ni celle des 284 ressources vivantes à `pagehide` ne les rendent (essai retiré).
+- Limites : le pilote iPad n'a ni `Emulation`, ni `offline`/`throttle`, ni `Fetch` ; un seul e2e passé par lui (`smoke`). La mémoire
+  d'une page quittée reste un risque pour un joueur (second onglet, « précédent »). Suite : la décision de Sam sur ce point ; une
+  campagne d'e2e iPad.
+
 ### 2026-12-09 13:35 UTC — M2 lot 2 (suite) : la série A/B équitable — le jeu seul tient sur l'iPad ; le banc de l'iPad outillé
 
 - Contribution : stratégie §8 (mémoire par machine, mesure juste) ; PLAN-REGLAGES-MACHINES §0 ter lot 2 ; les e2e de l'iPad.
