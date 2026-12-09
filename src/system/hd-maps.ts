@@ -21,7 +21,7 @@ import mercuryDem from "../../assets/planets-hd/mercury-dem.bin";
 import jupiterColor from "../../assets/planets-hd/jupiter-color.jpg";
 import jupiterKtx from "../../assets/planets-hd/jupiter-color.ktx2";
 import jupiterMetadata from "../../assets/planets-hd/jupiter.json";
-import { ktxFormat, ktxLevels, ktxTarget, writeLevels } from "./ktx2";
+import { KTX_PRIORITY, ktxFormat, ktxLevels, ktxTarget, writeLevels } from "./ktx2";
 import { gpuDiagnostics } from "../gpu-diagnostics";
 import type { Tier } from "../tier";
 import saturnColor from "../../assets/planets-hd/saturn-color.jpg";
@@ -241,7 +241,7 @@ async function jupiterCompressed(device: GPUDevice): Promise<HdMap | null> {
   let color: GPUTexture | null = null;
   let relief: GPUTexture | null = null;
   try {
-    const data = await ktxLevels(jupiterKtx, target);
+    const data = await ktxLevels(jupiterKtx, target, KTX_PRIORITY.planets);
     if (
       data.width !== jupiterMetadata.width ||
       data.height !== jupiterMetadata.height ||

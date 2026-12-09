@@ -60,7 +60,7 @@ import ktxHighUp from "../../assets/earth/ktx2/high-up.ktx2";
 import ktxHighDn from "../../assets/earth/ktx2/high-dn.ktx2";
 import ktxHighFt from "../../assets/earth/ktx2/high-ft.ktx2";
 import ktxHighBk from "../../assets/earth/ktx2/high-bk.ktx2";
-import { ktxFormat, ktxLevels, ktxTarget, writeLevels } from "./ktx2";
+import { KTX_PRIORITY, ktxFormat, ktxLevels, ktxTarget, writeLevels } from "./ktx2";
 import { type HeightMap, loadHeights } from "./heights-file";
 
 export type EarthTier = "med" | "high";
@@ -140,9 +140,13 @@ async function compressedCube(device: GPUDevice, tier: EarthTier): Promise<GPUTe
   const target = ktxTarget(device);
   if (target === "rgba") return null;
   let cube: GPUTexture | null = null;
+  // (the six faces asked at once, first in the transcoder's queue — KTX_PRIORITY.earth —, written in their order as they come: asked
+  // one after the other, each waited behind every planet's map — the iPad, 9 Dec 2026: the Earth's maps at 148 s)
+  const faces = Array.from({ length: 6 }, (_, f) => ktxLevels(KTX[tier][f]!, target, KTX_PRIORITY.earth));
+  for (const p of faces) p.catch(() => {});
   try {
     for (let f = 0; f < 6; f++) {
-      const k = await ktxLevels(KTX[tier][f]!, target);
+      const k = await faces[f]!;
       cube ??= device.createTexture({
         size: [k.width, k.height, 6],
         format: ktxFormat(target),

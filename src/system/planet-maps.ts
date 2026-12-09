@@ -54,7 +54,7 @@ import k_uranus from "../../assets/planets/ktx2/uranus.ktx2";
 import k_neptune from "../../assets/planets/ktx2/neptune.ktx2";
 import k_pluto from "../../assets/planets/ktx2/pluto.ktx2";
 import ktxMeans from "../../assets/planets/ktx2/means.json";
-import { ktxFormat, ktxLevels, ktxTarget, writeLevels } from "./ktx2";
+import { KTX_PRIORITY, ktxFormat, ktxLevels, ktxTarget, writeLevels } from "./ktx2";
 import { gpuDiagnostics } from "../gpu-diagnostics";
 
 // the maps GPU-compressed at their arrays' sizes (scripts/build-ktx2.ts), their means measured there
@@ -154,7 +154,7 @@ async function compressedArray(device: GPUDevice, names: MapName[], w: number, h
   const results = await Promise.allSettled(
     names
       .map(async (name, layer) => {
-        const k = await ktxLevels(KTX[name], target);
+        const k = await ktxLevels(KTX[name], target, KTX_PRIORITY.planets);
         if (failed) return;
         writeLevels(device, tex, k.levels, k.width, k.height, target, layer);
         mean.set(name, (ktxMeans as Record<string, number>)[name] ?? 0.25);

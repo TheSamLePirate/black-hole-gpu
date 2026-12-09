@@ -116,6 +116,19 @@ describe.skipIf(!E2E)("an A320 lands at KLAX in real time, its images and its nu
     await app.step("held until the data and the kernels are in");
     // (the pause Sam asked: frozen until the place's tiles and scenery are in and every kernel compiled — the landing's images then
     // the game's own, no compile in them)
+    // (positive first — 9 Dec 2026, the iPad: nothing asked yet reads as « nothing pending », dataSettled passed with the relief at z 0
+    // and no scene, the A320 flown over a bare Earth to a flare where the relief came in under it —: the relief fine under the craft
+    // and the full scene drawn, then nothing pending)
+    await app.waitFor(
+      `(() => { const r = __bh.renderer, s = r.earthScenery.stats(); return r.earthTiles.finest >= 14 && /^ready/.test(s.status) && !s.quick; })()`,
+      600_000,
+    );
+    // (placed over a relief not yet in: placed again over the one now in — its 900 m are then over the real ground)
+    if (!placed.reliefIn) {
+      const again = await placeLow(app, [lat, lon, 900, 250, 120]);
+      console.log(`  placed again ${again.agl.toFixed(0)} m over the ground (relief z ${again.finest})`);
+      expect(again.reliefIn).toBe(true);
+    }
     await app.dataSettled("Los Angeles", { maxMs: 600_000 });
     await app.settled(600_000);
     await app.stepDone(`ready: ${await app.js<string>(`__bh.renderer.compileReport().pending + " kernel(s) pending"`).catch(() => "?")}`);

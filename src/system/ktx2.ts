@@ -26,7 +26,9 @@ function getWorker(): Worker | null {
     worker.onmessage = (e: MessageEvent<KtxReply>) => {
       const f = waiting.get(e.data.id);
       waiting.delete(e.data.id);
+      inFlight = false;
       f?.(e.data);
+      pump();
       if (!waiting.size) idle = setTimeout(release, KTX_IDLE_MS);
     };
     worker.onerror = () => {
@@ -35,6 +37,8 @@ function getWorker(): Worker | null {
       setTimeout(() => (failed = false), KTX_RETRY_MS);
       worker?.terminate();
       worker = null;
+      inFlight = false;
+      queued.length = 0;
       for (const [id, f] of waiting) f({ id, error: "KTX2 worker unavailable" });
       waiting.clear();
     };
@@ -47,6 +51,35 @@ function getWorker(): Worker | null {
 function release() {
   worker?.terminate();
   worker = null;
+}
+
+/** The order the files are transcoded in (PLAN-REGLAGES-MACHINES M2, 9 Dec 2026): the worker takes one file at a time, in the order
+ *  it is sent them — on the iPad the Earth's six faces were each sent behind every planet's map (its faces asked one after the other,
+ *  the planets' all at once): the Earth's maps came at 148 s, its relief and scenery asked only then, the A320 over KLAX waiting on a
+ *  bare Earth. The files now wait on the page and go one at a time, the lowest rank first, in their order within a rank. */
+export const KTX_PRIORITY = { earth: 0, normal: 1, planets: 2 } as const;
+const queued: { msg: KtxRequest; rank: number; seq: number }[] = [];
+let inFlight = false;
+let seq = 0;
+/** (tests) the worker ended, the queue emptied: the next file starts a new worker */
+export function ktxReset() {
+  clearTimeout(idle);
+  release();
+  inFlight = false;
+  queued.length = 0;
+  waiting.clear();
+}
+function pump() {
+  if (inFlight || !queued.length || !worker) return;
+  let best = 0;
+  for (let i = 1; i < queued.length; i++) {
+    const a = queued[i]!,
+      b = queued[best]!;
+    if (a.rank < b.rank || (a.rank === b.rank && a.seq < b.seq)) best = i;
+  }
+  const q = queued.splice(best, 1)[0]!;
+  inFlight = true;
+  worker.postMessage(q.msg);
 }
 
 /** What this device can sample of the compressed formats (the features the renderer asked for). */
@@ -62,7 +95,12 @@ export function ktxFormat(t: KtxTarget): GPUTextureFormat {
 }
 
 /** A KTX2 file's levels, transcoded for the target (rejects without a worker or on error). */
-export function ktxLevels(url: string, target: KtxTarget): Promise<{ width: number; height: number; levels: Uint8Array[] }> {
+export function ktxLevels(
+  url: string,
+  target: KtxTarget,
+  /** its rank in the worker's queue (KTX_PRIORITY: the Earth's maps first, the planets' last) */
+  rank: number = KTX_PRIORITY.normal,
+): Promise<{ width: number; height: number; levels: Uint8Array[] }> {
   clearTimeout(idle);
   const w = getWorker();
   if (!w) return Promise.reject(new Error("no KTX2 worker"));
@@ -72,12 +110,12 @@ export function ktxLevels(url: string, target: KtxTarget): Promise<{ width: numb
   noteAsset(href);
   return new Promise((resolve, reject) => {
     waiting.set(id, (r) => (r.error ? reject(new Error(r.error)) : resolve({ width: r.width!, height: r.height!, levels: r.levels! })));
-    w.postMessage({
-      id,
-      url: href,
-      target,
-      wasm: new URL("basis_transcoder.wasm", location.href).href,
-    } satisfies KtxRequest);
+    queued.push({
+      msg: { id, url: href, target, wasm: new URL("basis_transcoder.wasm", location.href).href } satisfies KtxRequest,
+      rank,
+      seq: seq++,
+    });
+    pump();
   });
 }
 
