@@ -143,7 +143,7 @@ export const PROOF_SPECS: ProofSpec[] = [
   },
   {
     id: "f35-avionics-graph",
-    nature: ["declared", "textual", "model"],
+    nature: ["declared", "textual", "explorer-ref"],
     label: "F-35 Avionics: 22 PCD Pages, EOTS & OBC (F35-1..5)",
     script: "scripts/system-pillar.ts",
     args: ["--pillar", "f35-avionics-graph", "--check"],

@@ -313,29 +313,28 @@ export function verifyF35AvionicsGraph(opts: { repoRoot?: string; injectBug?: bo
     violations.push({ id: "f35-4:obc-capture", invariant: invs[3], message: "OBC 3D screen capture badge missing." });
   }
 
-  type FS = "cockpit" | "pcd-touch" | "eots-hmd" | "eots-gaze" | "obc-cap" | "trapped";
-  const seen = new Set<string>(["cockpit"]);
-  const q: FS[] = ["cockpit"];
-  let transitions = 0;
-  while (q.length) {
-    const s = q.shift()!;
-    if (s === "trapped") violations.push({ id: "f35-5:trapped", invariant: invs[4], message: "F-35 trapped in EOTS gaze" });
-    const nexts: FS[] = s === "cockpit" ? ["pcd-touch", "eots-hmd", "eots-gaze", "obc-cap"] : ["cockpit"];
-    if (opts.injectBug && s === "eots-gaze") nexts.push("trapped");
-    for (const n of nexts) {
-      transitions++;
-      if (!seen.has(n)) {
-        seen.add(n);
-        q.push(n);
-      }
-    }
-  }
+  // F35-5: the hand-written BFS of six named states (« trapped » reachable only by its own injection) retired at V10 lot 9, 9 Dec
+  // 2026: the display explored on its real code (tests/verify/pcd-explore — the pages in every order, their keys pressed, the
+  // portals, the wheel); F35-1…F35-3 refer to it too, their textual lists kept and said as such
+  const PX = "tests/verify/pcd-explore.test.ts";
+  const refs: { claim: string; inv: (typeof invs)[number]; proof: ProofRef }[] = [
+    { claim: "every page of PCD_PAGES shown", inv: invs[0], proof: { test: PX, invariant: "PCD-PAGES" } },
+    { claim: "every key listed active pressed without a throw", inv: invs[1], proof: { test: PX, invariant: "PCD-KEYS" } },
+    { claim: "the EOTS on the head always let go by its page's keys", inv: invs[2], proof: { test: PX, invariant: "PCD-HEAD-EXIT" } },
+    { claim: "the display's states in every order, none a trap", inv: invs[4], proof: { test: PX, invariant: "PCD-HEAD-EXIT" } },
+  ];
+  if (opts.injectBug) refs.push({ claim: "a claim nobody proves", inv: invs[4], proof: { test: PX, invariant: "PCD-99:NOWHERE" } });
+  const proofs = refs.map(({ claim, proof }) => ({ claim, ref: proof, issues: proofRefIssues(proof, (r) => read(r) || null) }));
+  refs.forEach((r, k) => {
+    for (const i of proofs[k]!.issues) violations.push({ id: `f35:${r.proof.invariant}`, invariant: r.inv, message: `${r.claim}: ${i}` });
+  });
 
   return {
     pillar: "f35-avionics-graph",
     title: "13. Avionique F-35 : 22 pages PCD, TDC, EOTS/GAZE & OBC 3D",
-    bfsStates: seen.size,
-    bfsTransitions: transitions,
+    bfsStates: 0,
+    bfsTransitions: 0,
+    proofs,
     violations,
     summary: summarize(invs, violations),
     mermaid: [
