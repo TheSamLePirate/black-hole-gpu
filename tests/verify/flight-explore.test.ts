@@ -501,6 +501,72 @@ describe("aircraft automations, explored on the real controller", () => {
     expect(kept).toEqual([]);
   }, 120_000);
 
+  test("V11's guards at their states — quick, for the mutation bench (its explorer stops before the probes and the ends)", () => {
+    const world = (id: string) => ALL_WORLDS.find((w) => w.id === id)!;
+    const act = (id: string) => PROBE_ACTIONS.find((a) => a.id === id)!;
+    // (the wires refused on the catapult's shuttle — lot 4)
+    let run = world("carrier-C").setup();
+    try {
+      act("cat").run(run);
+      run.fly(5);
+      expect(guidanceStateOf(run.c)).toBe("f35:cat");
+      act("trap").run(run);
+      expect(guidanceStateOf(run.c)).toBe("f35:cat");
+    } finally {
+      teardownWorld(run);
+    }
+    // (the deck landing and the runway's run refused on the deck — lot 4; the deck take-off there taken: the world is right)
+    run = world("deck-B").setup();
+    try {
+      act("deck").run(run);
+      expect(guidanceStateOf(run.c)).toBe("f35:idle");
+      act("rwy").run(run);
+      expect(guidanceStateOf(run.c)).toBe("f35:idle");
+      act("sto").run(run);
+      expect(guidanceStateOf(run.c)).toBe("f35:sto");
+    } finally {
+      teardownWorld(run);
+    }
+    // (the starts from the ground let go what flies there — the bench's survivors of 9 Dec, their arbiter call taken out: only the
+    //  probes saw it. The runway's run on the ILS's rollout lets the approach go; the deck take-off, the war autopilot)
+    edwardsGround();
+    run = world("air-B").setup();
+    try {
+      act("ils").run(run);
+      for (let t = 0; t < 900 && !(run.c.rolling && run.c.ilsRun?.phase === "rollout"); t += 1 / 3) run.fly(1 / 3);
+      expect(guidanceStateOf(run.c)).toBe("f35:ils");
+      // (an air-only order refused while it rolls — the arbiter's « in the air », FLT-8: the bench's explorer never rolls a jet)
+      act("orbit").run(run);
+      act("tanker").run(run);
+      expect(guidanceStateOf(run.c)).toBe("f35:ils");
+      act("rwy").run(run);
+      expect(guidanceStateOf(run.c)).toBe("f35:rwy");
+    } finally {
+      teardownWorld(run);
+    }
+    run = world("coast-deck-B").setup();
+    try {
+      act("war").run(run);
+      expect(guidanceStateOf(run.c)).toBe("f35:warAuto");
+      act("sto").run(run);
+      expect(guidanceStateOf(run.c)).toBe("f35:sto");
+    } finally {
+      teardownWorld(run);
+    }
+    // (the orbit: held without the stick, let go by its roll — lot 5)
+    run = world("air-B").setup();
+    try {
+      act("orbit").run(run);
+      run.fly(2);
+      expect(guidanceStateOf(run.c)).toBe("f35:orbit");
+      run.c.touchInput.roll = 0.5;
+      run.fly(0.5);
+      expect(guidanceStateOf(run.c)).toBe("f35:idle");
+    } finally {
+      teardownWorld(run);
+    }
+  }, 120_000);
+
   test("the war autopilot's landing refused is asked again: the B too heavy over the deck, then light enough (V11 lot 5)", () => {
     // (before: asked once, the refusal left it flying on for ever — controller/warauto.ts; checked failing on that code, 9 Dec)
     const run = ALL_WORLDS.find((w) => w.id === "sea-war-B")!.setup();

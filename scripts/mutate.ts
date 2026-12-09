@@ -87,6 +87,14 @@ const GUIDANCE_DOMAIN: Domain = {
     // (the table against its specification declared apart — src/verify/flight-spec.ts: two keys)
     ["bun", "test", "tests/verify/flight-spec.test.ts"],
     ["bun", "test", "tests/verify/flight-explore.test.ts", "-t", "engage where they apply|Backspace says what"],
+    // (V11's guards, each at its state — quick; the explorer below stops before its probes and ends)
+    [
+      "bun",
+      "test",
+      "tests/verify/flight-explore.test.ts",
+      "-t",
+      "guards at their states|landing refused is asked again|a real roll on the ground",
+    ],
     ["bun", "test", "tests/verify/flight-explore.test.ts", "-t", "no cause beyond"],
     ["bun", "test", "tests/verify/runtime.test.ts", "tests/verify/machine.test.ts"],
     // (V10: the spacecraft's functions served on a spacecraft, an aircraft's « land » its ILS, the FMGC let go whole and silent)
@@ -157,7 +165,7 @@ const GUIDANCE_DOMAIN: Domain = {
         if (n.name.text === "variant" && ts.isStringLiteral(n.initializer))
           add(sf, file, "variant-flipped", n.initializer, n.initializer.text === "B" ? '"C"' : '"B"', id);
       });
-      for (const name of ["guidanceRefusal", "takeGuidance", "releaseGuidance"]) {
+      for (const name of ["guidanceRefusal", "takeGuidance", "releaseGuidance", "releaseAirborne"]) {
         const f = fnNamed(sf, name);
         if (f?.body)
           walk(f.body, (n) => {
@@ -220,6 +228,32 @@ const GUIDANCE_DOMAIN: Domain = {
           });
         else n.forEachChild(visit);
       });
+    }
+    // (5) V11's guards (lots 2–5, 9 Dec 2026), each disabled — the bench's explorer stops before the probes and the ends that found
+    //     them, so a quick test holds each at its state (flight-explore « V11's guards at their states », the war autopilot's
+    //     landing asked again, the jet's real roll): the jet's ground release of the air's automations, the deck landings and the
+    //     runway's run refused on a deck, the stick ending an orbit; the war autopilot's landing asked again turned back to « once »
+    const guards: { file: string; fn: string; cond: RegExp; after?: string; tag: string }[] = [
+      { file: "src/controller/jet.ts", fn: "jetStep", cond: /^this\.rolling && f$/, tag: "ground-release" },
+      { file: "src/controller/trap.ts", fn: "trapLand", cond: /onCarrier\(this\)/, tag: "trap-on-deck" },
+      { file: "src/controller/deckland.ts", fn: "deckLand", cond: /onCarrier\(this\)/, tag: "deck-on-deck" },
+      { file: "src/controller/runwaytakeoff.ts", fn: "runwayTakeoff", cond: /^onCarrier\(this\)$/, tag: "rwy-on-deck" },
+      { file: "src/controller/jetmodes.ts", fn: "orbitJet", cond: /^inp\.roll !== 0$/, tag: "orbit-stick" },
+      { file: "src/controller/warauto.ts", fn: "warAutoStep", cond: /A\.landAt/, after: "!A.landing", tag: "war-landing-again" },
+    ];
+    for (const g of guards) {
+      const sf = src(g.file, read(g.file));
+      const f = fnNamed(sf, g.fn);
+      let found = 0;
+      if (f?.body)
+        walk(f.body, (n) => {
+          if (ts.isIfStatement(n) && g.cond.test(n.expression.getText(sf))) {
+            found++;
+            add(sf, g.file, g.after ? "rule-disabled" : "guard-disabled", n.expression, g.after ?? "false", `v11:${g.tag}`);
+          }
+        });
+      // (a guard moved or renamed: said, not silently left out of the bench)
+      if (found !== 1) throw new Error(`mutate: V11 guard ${g.tag} found ${found} times in ${g.file} ${g.fn}`);
     }
     return out;
   },
