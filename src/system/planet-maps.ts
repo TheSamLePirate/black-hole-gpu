@@ -55,6 +55,7 @@ import k_neptune from "../../assets/planets/ktx2/neptune.ktx2";
 import k_pluto from "../../assets/planets/ktx2/pluto.ktx2";
 import ktxMeans from "../../assets/planets/ktx2/means.json";
 import { ktxFormat, ktxLevels, ktxTarget, writeLevels } from "./ktx2";
+import { gpuDiagnostics } from "../gpu-diagnostics";
 
 // the maps GPU-compressed at their arrays' sizes (scripts/build-ktx2.ts), their means measured there
 const KTX: Record<MapName, string> = {
@@ -146,20 +147,30 @@ async function compressedArray(device: GPUDevice, names: MapName[], w: number, h
     dimension: "2d",
     usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
   });
-  try {
-    await Promise.all(
-      names.map(async (name, layer) => {
+  // (every layer settled before the array is judged: with Promise.all the first failure destroyed it while the others still
+  //  arrived and wrote into it — the iPad, 9 Dec 2026, 20 « writeTexture: destination texture is destroyed » a run; once one
+  //  layer failed, the others are no longer written)
+  let failed: unknown = null;
+  const results = await Promise.allSettled(
+    names
+      .map(async (name, layer) => {
         const k = await ktxLevels(KTX[name], target);
+        if (failed) return;
         writeLevels(device, tex, k.levels, k.width, k.height, target, layer);
         mean.set(name, (ktxMeans as Record<string, number>)[name] ?? 0.25);
-      }),
-    );
-    return tex;
-  } catch (e) {
-    console.warn("Compressed planet maps unavailable, JPEG instead:", e);
-    tex.destroy();
-    return null;
-  }
+      })
+      .map((p) =>
+        p.catch((e) => {
+          failed ??= e;
+          throw e;
+        }),
+      ),
+  );
+  if (!results.some((r) => r.status === "rejected")) return tex;
+  console.warn("Compressed planet maps unavailable, JPEG instead:", failed);
+  gpuDiagnostics.record("planet-maps-ktx-fallback", failed);
+  tex.destroy();
+  return null;
 }
 
 /** A texture array of maps, every mip level resampled from the full image by the browser. */
