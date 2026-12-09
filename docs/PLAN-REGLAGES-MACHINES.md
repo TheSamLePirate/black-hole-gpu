@@ -235,6 +235,13 @@ une soumission par passe pour isoler celle qui dure, et la bissection par les le
     onglet ou par « précédent » cumule deux pages. Pistes, non essayées : rendre la page inéligible au cache de navigation
     (`Cache-Control: no-store` du document — à vérifier sur WebKit), laisser le ramasse-miettes reprendre les objets (références du
     renderer coupées à `pagehide`). Q à Sam : faut-il le traiter avant d'autres allègements ?
+  - **Remède trouvé : la page servie `Cache-Control: no-store`** (Sam, 9 déc. : « explore les pistes, seulement si ça fait
+    avancer » ; run `ipad-leftover-nostore`, 15:39 UTC, iPad nettoyé des pages ≥ 256 Mio) : à sa sortie le jeu note « left » (plus
+    gardée dans le cache de navigation) ; la page tombe de 2 078 Mio en vol à **228 Mio** 90 s après une autre page, **105 Mio**
+    fenêtre fermée ; le pilote GPU de 2 172 à 699 puis 661 Mio — contre 1,7–1,8 Gio et 1,55 Gio gardés sans. **Mesuré.** Fait le
+    défaut de `server.ts` (la page `/` ; `KERR_PAGE_BFCACHE=1` le retire) : rien de perdu, une page reprise du cache était déjà
+    rechargée (`main.ts` `pageshow`). **Limite** : un hébergement qui ne pose pas d'en-têtes (GitHub Pages) n'en bénéficie pas ; la
+    piste du ramasse-miettes n'a pas été essayée, `no-store` suffisant.
 
 ## 0 quater. Le banc de l'iPad : l'arbre local et le cache du lab (9 décembre 2026, décisions de Sam)
 
