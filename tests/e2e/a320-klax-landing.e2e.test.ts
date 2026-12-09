@@ -48,10 +48,25 @@ describe.skipIf(!E2E)("an A320 lands at KLAX in real time, its images and its nu
   // (the iPad's own GPU view — scripts/ipad-device.ts, through pymobiledevice3 on kerr-mini)
   const dev = { busy: 0, alloc: 0, screen: 0, stop: [] as { stop(): void }[] };
 
-  // (a JPEG of the page — the iPad's is 3180 px wide: a PNG of it is heavy for its Safari —, never fatal)
+  // (a JPEG of the page — the iPad's is 3180 px wide: a PNG of it is heavy for its Safari —, never fatal. On the iPad, the game's image
+  // itself, as the screen shows it, at its render size (renderer.exportRGBA, ~1120×800), not the page's snapshot: Web Inspector's
+  // snapshotRect of the whole page at 3180×2384 came as iOS closed Safari's GPU process, 9 Dec 2026, the margin then ~120 MiB — the
+  // page's DOM (the HUD's overlays) left out of the iPad's shots)
   const grab = async (name: string) => {
     try {
-      const r = await app.cdp.send<{ data: string }>("Page.captureScreenshot", { format: "jpeg", quality: 70 }, 30);
+      const r = IPAD
+        ? {
+            data: await app.js<string>(`(async () => {
+              const img = await __bh.renderer.exportRGBA(__bh.settings, true);
+              const c = new OffscreenCanvas(img.width, img.height);
+              c.getContext("2d").putImageData(new ImageData(new Uint8ClampedArray(img.data.buffer, img.data.byteOffset, img.data.length), img.width, img.height), 0, 0);
+              const u = new Uint8Array(await (await c.convertToBlob({ type: "image/jpeg", quality: 0.8 })).arrayBuffer());
+              let s = "";
+              for (let i = 0; i < u.length; i += 32768) s += String.fromCharCode(...u.subarray(i, i + 32768));
+              return btoa(s);
+            })()`),
+          }
+        : await app.cdp.send<{ data: string }>("Page.captureScreenshot", { format: "jpeg", quality: 70 }, 30);
       const f = `${OUT}/${name}.jpg`;
       await Bun.write(f, Buffer.from(r.data, "base64"));
       shots.push(f);
