@@ -117,7 +117,7 @@ function followSyslog() {
  * Without the tunnel: said once, nothing sampled. --no-mem: not sampled.
  */
 const PMD3 = `${process.env.HOME}/.venvs/pmd3/bin/pymobiledevice3`;
-const mem = { last: "", peak: { gpu: 0, content: 0, safari: 0 }, on: false, samples: 0 };
+const mem = { last: "", peak: { gpu: 0, content: 0, safari: 0 }, on: false, samples: 0, failed: 0 };
 function followMemory() {
   mem.on = true;
   void (async () => {
@@ -147,7 +147,8 @@ function followMemory() {
           `MEM ${clock()} gpu=${gpu} content=${content} contents=${contents.join("+")} safari=${safari} free=${sys.freeLast ? Math.round((sys.freeLast * 16) / 1024) : ""}`,
         );
       } catch {
-        if (mem.samples === 0) {
+        // (a first snapshot can fail while the tunnel wakes: 9 Dec 2026 — given up only after 3 failures in a row before any sample)
+        if (mem.samples === 0 && ++mem.failed >= 3) {
           say("memory: no snapshot from pymobiledevice3 (its tunnel: sudo pymobiledevice3 remote tunneld on kerr-mini) — not sampled");
           mem.on = false;
         }
@@ -574,6 +575,11 @@ async function diag(ipad: IPad) {
     await Bun.sleep(5000);
   }
   printCensus("at the end");
+  // (a write into a destroyed resource, with its caller — src/bench/vram.ts —: printed loss or not)
+  const intoGone = (await ipad
+    .js(`return (window.__bh?.bench?.gpuOps?.() ?? []).filter((o) => / INTO A DESTROYED /.test(o.op))`)
+    .catch(() => [])) as { at: number; op: string; label: string }[];
+  for (const o of intoGone.slice(0, 20)) console.log(`DIAG-DESTROYED-WRITE ${o.at} ms ${o.op} ${o.label}`);
   const after = await ipad.js(REPORT).catch((e) => ({ error: String(e) }));
   console.log(`DIAG-AFTER ${JSON.stringify(after)}`);
   return up;

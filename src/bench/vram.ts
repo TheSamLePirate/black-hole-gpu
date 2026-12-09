@@ -105,6 +105,7 @@ export function installVramHook() {
   for (const C of [GPUTexture, GPUBuffer] as unknown as { prototype: { destroy(): void } }[]) {
     const ds = C.prototype.destroy;
     C.prototype.destroy = function () {
+      gone.add(this);
       const a = live.get(this);
       if (a !== undefined) {
         total -= a.n;
@@ -129,6 +130,17 @@ export interface GpuOp {
   size: number;
 }
 const OPS_MAX = 4000;
+/** (the resources destroyed: a write into one is logged with its caller, whatever its size — the iPad, 9 Dec 2026: four
+ *  « writeTexture: destination texture is destroyed » with no name) */
+const gone = new WeakSet<object>();
+const stackOf = () =>
+  `@${(new Error().stack ?? "")
+    .split("\n")
+    .map((l) => l.trim())
+    .filter((l) => l && l !== "Error")
+    .slice(2, 6)
+    .join(" < ")
+    .replace(/https?:\/\/[^/]+\//g, "")}`;
 const ops: GpuOp[] = [];
 const note = (op: string, label: string | undefined, size = 0) => {
   // (the frame's small writes — uniforms — left out; consecutive submissions counted in one entry: the log keeps what is rare)
@@ -164,6 +176,25 @@ function installOpLog() {
     if (typeof f !== "function") return;
     proto[name] = function (this: unknown, ...a: unknown[]) {
       try {
+        const dst = (
+          name === "writeBuffer"
+            ? a[0]
+            : name === "writeTexture"
+              ? (a[0] as { texture?: object })?.texture
+              : name === "copyExternalImageToTexture"
+                ? (a[1] as { texture?: object })?.texture
+                : undefined
+        ) as { label?: string } | undefined;
+        if (dst && gone.has(dst)) {
+          const kind = name === "writeBuffer" ? "buffer" : "texture";
+          ops.push({
+            at: Math.round(performance.now()),
+            op: `${name} INTO A DESTROYED ${kind}`,
+            label: `${dst.label || ""} ${stackOf()}`,
+            size: 1,
+          });
+          if (ops.length > OPS_MAX) ops.shift();
+        }
         const [label, size] = info(a);
         // (an unlabelled call named by its caller — the stack's first frame out of this file —: the iPad's 1 MiB writes had no name)
         const who =

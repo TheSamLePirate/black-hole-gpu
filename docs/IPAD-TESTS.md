@@ -44,6 +44,24 @@ celui du script : 0 si `check` n'a vu aucune erreur de page, si `flight` s'est a
 | `settings` | la scène, puis `__bh.settings` (ses valeurs simples), le niveau de rendu, l'écran — une ligne JSON | toujours |
 | `diag [--scene s] [--direct] [--watch 60] [--eval js]` | lit le rapport GPU laissé par la dernière session (`DIAG-STORED`, `previousIncompleteSession` si elle a planté) et l'adaptateur ; avec `--scene`, charge la scène (`--direct` : sans passer par le titre) et la relève toutes les 5 s pendant `--watch` s (images/s, GPU ms, compilations en attente, dernier événement du rapport, erreurs de la page) ; `--eval` est lancé une fois la scène levée ; à la fin, le rapport complet (`DIAG-AFTER`) | la scène s'est levée |
 
+Options de `diag` ajoutées le 9 décembre 2026 :
+
+- `--until-loss` : s'arrête à la première perte du GPU ; `--vram` : le relevé des ressources WebGPU de la page à la fin
+  (`__bh.bench.vram()` et les 4 000 derniers appels, `__bh.bench.gpuOps()`).
+- `--repeat N` : N essais dans **une seule** session (iPadOS garde une fenêtre Safari par session WebDriver), un résultat
+  par essai et une ligne `DIAG-SERIES`. Une perte du GPU sur l'iPad est aléatoire : on la juge sur une série, jamais sur un essai.
+- **Le journal système de l'iPad** est suivi pendant l'essai (`idevicesyslog`, libimobiledevice) : lignes `SYSLOG` à chaque
+  mise à mort par jetsam, limite de mémoire ou sortie du processus GPU de Safari, puis `SYSLOG-SUMMARY` (la mémoire libre la
+  plus basse).
+- **La mémoire de Safari** est relevée toutes les ~5 s (`pymobiledevice3 developer dvt sysmon`) : lignes
+  `MEM … gpu= content= safari= free=`, puis `MEM-PEAK` ; `--no-mem` la coupe. Il faut le tunnel de pymobiledevice3 sur le
+  Mac de l'iPad (`sudo ~/.venvs/pmd3/bin/pymobiledevice3 remote tunneld`, à relancer après un redémarrage du mini) ; sans lui,
+  les lignes `MEM` restent à 0.
+- `--clean` : arrête les apps ouvertes sur l'iPad (sauf Tailscale et NordVPN) avant l'essai. **Jamais par défaut, et jamais
+  sans demander à Sam** : il se sert de l'iPad pendant les essais, et un nettoyage a fermé ses apps le 9 décembre. Juste
+  après un Safari arrêté, la session peut ne plus s'ouvrir (« timed out while connecting to a Safari instance ») : `ipad.ts`
+  redemande une fois.
+
 Options communes : `--url <site>` (par défaut le site publié, `https://thesamlepirate.github.io/black-hole-gpu/`),
 `--out <dossier>`, `--no-shots`. Les pistes : celles de `src/game/sites.ts` (Kennedy, Edwards, Kourou,
 Baïkonour, Paris – Le Bourget, Tanegashima, Woomera, la plaine d'Edmunds).
@@ -152,6 +170,13 @@ page sait ce qu'elle a détruit ; e2e `gpu-loss-browser`) ; la cause de la perte
 (30 s à froid) : le geler (`__bh.freeze(true)`) jusqu'à `__bh.renderer.compileReport().pending == 0`, sinon il se pose dur.
 La Remote Automation était coupée ce jour-là (rallumée par Sam) ; juste après une session, l'iPad se dit parfois « not paired »
 quelques secondes : `ipad.ts` redemande.
+
+**La cause, trouvée le même jour par le journal système** : jetsam (le gardien de la mémoire d'iOS) tue le processus GPU de
+Safari (`com.apple.WebKit.GPU`) quand il dépasse sa limite douce de 300 Mo pendant que la mémoire libre de l'iPad tombe sous
+~1 Go ; Safari le rapporte comme un plantage du processus GPU, et la page voit `destroyed` sans message. Sur iOS, la mémoire
+WebGPU est comptée à la page (1,7 à 2,9 Go en vol sur la Terre) ; le processus GPU garde les pipelines (190 à 440 Mo, ~100 Mo
+par jeu de noyaux compilé). Les allègements des petites machines (Labo › Rendu › Petites machines) en découlent ;
+le détail, les mesures et la série A/B : [PLAN-REGLAGES-MACHINES](PLAN-REGLAGES-MACHINES.md) §0 ter, lot 2.
 
 ## Ce que ça a montré (2026-10-04, le site publié)
 
