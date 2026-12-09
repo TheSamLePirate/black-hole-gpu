@@ -1,0 +1,42 @@
+{
+ "domain": "a320-phases",
+ "text": "the A320's flight phases: a320/fmgc/fmgc.ts step's rules on this.phase and the go-around, TOGA's latch, goAround",
+ "date": "2026-12-09T15:02:35.316Z",
+ "commit": "4186afec5",
+ "dirty": true,
+ "host": "MacBook-Pro-de-olivier",
+ "mutants": 50,
+ "killed": 50,
+ "score": 1,
+ "threshold": 0.9,
+ "verify": [
+  "bun test tests/verify/a320-phases-explore.test.ts"
+ ],
+ "equivalent": [
+  {
+   "id": "guard-disabled:a320/fmgc/fmgc.ts:438:step:[this.phase === \"takeoff\"] !i.onGround→true",
+   "file": "src/a320/fmgc/fmgc.ts",
+   "line": 438,
+   "why": "on the wheels the height is the radio altitude's — 0 at the field —: never past the acceleration height"
+  },
+  {
+   "id": "guard-disabled:a320/fmgc/fmgc.ts:441:step:[this.phase === \"climb\" || this.phase === \"descent\"] !i.onGround→true",
+   "file": "src/a320/fmgc/fmgc.ts",
+   "line": 441,
+   "why": "the ALT modes held on the wheels, the FCU at the field's height: a climb landed becomes a cruise there — both end « done » at 30 kt, nothing flown in between (the rollout's speeds are the pilot's)"
+  },
+  {
+   "id": "guard-disabled:a320/fmgc/fmgc.ts:453:step:[i.detent >= 6] i.detent >= 6→true",
+   "file": "src/a320/fmgc/fmgc.ts",
+   "line": 453,
+   "why": "the latch set below TOGA is cleared by the next statement (detent < 6): the same latch"
+  },
+  {
+   "id": "guard-disabled:a320/fmgc/fmgc.ts:466:step:[i.onGround] i.onGround→true",
+   "file": "src/a320/fmgc/fmgc.ts",
+   "line": 466,
+   "why": "in the air an A320 never flies under 30 kt over the ground (its VLS over 110 kt: a headwind of 80 kt and more in the circuit)"
+  }
+ ],
+ "survivors": []
+}

@@ -597,6 +597,71 @@ const PROTECTIONS_DOMAIN: Domain = {
   },
 };
 
+/** The A320's flight phases (V10 lot 10): the FMGC's rules that set the phase or go around (a320/fmgc/fmgc.ts step), each turned
+ *  off and each of its conditions' terms taken away; TOGA's « set » latch; goAround's statements. */
+const A320_PHASES_DOMAIN: Domain = {
+  id: "a320-phases",
+  text: "the A320's flight phases: a320/fmgc/fmgc.ts step's rules on this.phase and the go-around, TOGA's latch, goAround",
+  threshold: 0.9,
+  verify: [["bun", "test", "tests/verify/a320-phases-explore.test.ts"]],
+  equivalent: {
+    '[this.phase === "takeoff"] !i.onGround→true':
+      "on the wheels the height is the radio altitude's — 0 at the field —: never past the acceleration height",
+    '[this.phase === "climb" || this.phase === "descent"] !i.onGround→true':
+      "the ALT modes held on the wheels, the FCU at the field's height: a climb landed becomes a cruise there — both end « done » " +
+      "at 30 kt, nothing flown in between (the rollout's speeds are the pilot's)",
+    "[i.detent >= 6] i.detent >= 6→true": "the latch set below TOGA is cleared by the next statement (detent < 6): the same latch",
+    "[i.onGround] i.onGround→true":
+      "in the air an A320 never flies under 30 kt over the ground (its VLS over 110 kt: a headwind of 80 kt and more in the circuit)",
+  },
+  mutants(read) {
+    const out: Mutant[] = [];
+    const file = "src/a320/fmgc/fmgc.ts";
+    const sf = src(file, read(file));
+    const push = (op: Mutant["op"], n: ts.Node, after: string, fn: string, tag: string) =>
+      out.push({
+        id: `${op}:a320/fmgc/fmgc.ts:${lineOf(sf, n.getStart(sf))}:${fn}:${tag}`,
+        file,
+        line: lineOf(sf, n.getStart(sf)),
+        op,
+        before: n.getText(sf),
+        after,
+        start: n.getStart(sf),
+        end: n.getEnd(),
+      });
+    const step = fnNamed(sf, "step");
+    if (!step?.body) throw new Error(`${file}: no step`);
+    const PHASE = /this\.phase =|this\.goAround\(|this\.togaSet = /;
+    for (const s of step.body.statements) {
+      if (ts.isIfStatement(s) && PHASE.test(s.thenStatement.getText(sf))) {
+        push("rule-disabled", s.expression, "false", "step", "rule→false");
+        // (each term of the condition's « && » taken away)
+        const terms: ts.Expression[] = [];
+        const split = (e: ts.Expression) => {
+          if (ts.isParenthesizedExpression(e)) return split(e.expression);
+          if (ts.isBinaryExpression(e) && e.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken) {
+            split(e.left);
+            split(e.right);
+          } else terms.push(e);
+        };
+        split(s.expression);
+        const head = terms[0]!.getText(sf);
+        if (terms.length > 1) terms.forEach((t) => push("guard-disabled", t, "true", "step", `[${head}] ${t.getText(sf)}→true`));
+      }
+      // (TOGA's latch and the landing's phases: their statements)
+      if (ts.isExpressionStatement(s) && /this\.toga(Was|Set) =/.test(s.getText(sf))) push("statement-removed", s, "", "step", "latch");
+      if (ts.isVariableStatement(s) && /const airPhase/.test(s.getText(sf)))
+        for (const d of s.declarationList.declarations)
+          if (d.initializer) push("rule-disabled", d.initializer, "false", "step", "airPhase→false");
+    }
+    const ga = fnNamed(sf, "goAround");
+    if (ga?.body)
+      for (const s of ga.body.statements)
+        if (ts.isExpressionStatement(s) && !/void /.test(s.getText(sf))) push("statement-removed", s, "", "goAround", "stmt");
+    return out;
+  },
+};
+
 export const DOMAINS: Domain[] = [
   GUIDANCE_DOMAIN,
   ESCAPE_DOMAIN,
@@ -607,6 +672,7 @@ export const DOMAINS: Domain[] = [
   ACTIVITIES_DOMAIN,
   EVA_DOMAIN,
   PROTECTIONS_DOMAIN,
+  A320_PHASES_DOMAIN,
 ];
 
 /** The copy of the tree the mutants are written into: the code and the tests copied, the dependencies and the assets linked. */

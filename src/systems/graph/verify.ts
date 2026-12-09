@@ -372,46 +372,39 @@ export function verifyA320AvionicsGraph(opts: { repoRoot?: string; injectBug?: b
     violations.push({ id: "a320-4:ground-ops", invariant: invs[3], message: "Missing A320 pushback/services." });
   }
 
-  type AS = "gate" | "pushback" | "taxi" | "takeoff" | "climb" | "cruise" | "descent" | "approach" | "mrtt" | "weapon-leak";
-  const seen = new Set<string>(["gate"]);
-  const q: AS[] = ["gate"];
-  let transitions = 0;
-  while (q.length) {
-    const s = q.shift()!;
-    if (s === "weapon-leak") violations.push({ id: "a320-5:leak", invariant: invs[4], message: "Weapon leak on A320" });
-    const nexts: AS[] =
-      s === "gate"
-        ? ["pushback", "taxi"]
-        : s === "pushback"
-          ? ["taxi", "gate"]
-          : s === "taxi"
-            ? ["takeoff", "gate"]
-            : s === "takeoff"
-              ? ["climb"]
-              : s === "climb"
-                ? ["cruise", "descent"]
-                : s === "cruise"
-                  ? ["descent", "mrtt"]
-                  : s === "mrtt"
-                    ? ["cruise", "descent"]
-                    : s === "descent"
-                      ? ["approach"]
-                      : ["taxi", "climb"];
-    if (opts.injectBug && s === "cruise") nexts.push("weapon-leak");
-    for (const n of nexts) {
-      transitions++;
-      if (!seen.has(n)) {
-        seen.add(n);
-        q.push(n);
-      }
-    }
-  }
+  // A320-3…A320-5 on the real code (V10 lot 10, 9 Dec 2026): the hand-written BFS of ten named phases (its « weapon-leak » reachable
+  // only by its own injection) retired. The FMGC's phases explored frame by frame (tests/verify/a320-phases-explore — it found the
+  // go-around re-run every frame with the levers left at TOGA, and a landing out of the approach phase kept on the ground); the
+  // ground's tug, services and brakes (a320-ground-explore, V6); no weapon away from the A320 (combat-explore) and its ejection
+  // refused (the guidance machine's edge, flight-explore). A320-1/A320-2 stay textual: the files of the deck and the MCDU exist.
+  const PH = "tests/verify/a320-phases-explore.test.ts";
+  const GR = "tests/verify/a320-ground-explore.test.ts";
+  const refs: { claim: string; inv: (typeof invs)[number]; proof: ProofRef }[] = [
+    { claim: "no weapon away from the A320", inv: invs[2], proof: { test: "tests/verify/combat-explore.test.ts", invariant: "CMB-2" } },
+    {
+      claim: "the A320's ejection refused (no seat)",
+      inv: invs[2],
+      proof: { test: "tests/verify/flight-explore.test.ts", invariant: "MCH:guidance" },
+    },
+    { claim: "taken back, its tug does not push on", inv: invs[3], proof: { test: GR, invariant: "GRD-1" } },
+    { claim: "rolling, no ground service left on", inv: invs[3], proof: { test: GR, invariant: "GRD-2" } },
+    { claim: "the parking brake or the chocks hold it", inv: invs[3], proof: { test: GR, invariant: "GRD-3" } },
+    { claim: "every phase change an edge of the machine, every edge made", inv: invs[4], proof: { test: PH, invariant: "A320-PHASES" } },
+    { claim: "TOGA set in the approach goes around (a touch-and-go too)", inv: invs[4], proof: { test: PH, invariant: "A320-GO-AROUND" } },
+    { claim: "held still, the phase settles", inv: invs[4], proof: { test: PH, invariant: "A320-SETTLED" } },
+  ];
+  if (opts.injectBug) refs.push({ claim: "a claim nobody proves", inv: invs[4], proof: { test: PH, invariant: "A320-99:NOWHERE" } });
+  const proofs = refs.map(({ claim, proof }) => ({ claim, ref: proof, issues: proofRefIssues(proof, (r) => read(r) || null) }));
+  refs.forEach((r, k) => {
+    for (const i of proofs[k]!.issues) violations.push({ id: `a320:${r.proof.invariant}`, invariant: r.inv, message: `${r.claim}: ${i}` });
+  });
 
   return {
     pillar: "a320-avionics-graph",
     title: "14. Avionique A320 : PFD/ND/ECAM, MCDU, FMGC, Sol & MRTT",
-    bfsStates: seen.size,
-    bfsTransitions: transitions,
+    bfsStates: 0,
+    bfsTransitions: 0,
+    proofs,
     violations,
     summary: summarize(invs, violations),
     mermaid: [
@@ -419,6 +412,7 @@ export function verifyA320AvionicsGraph(opts: { repoRoot?: string; injectBug?: b
       '  G["Porte / Services"] --> PB["Pushback"] --> TX["Roulage (Taxi)"] --> TO["Décollage (Easy-TO / FLEX)"]',
       '  TO --> CLB["Montée (CLB / ALT CST)"] --> CRZ["Croisière"] <--> MRTT["Tanker MRTT"]',
       '  CRZ --> DES["Descente (T/D · VDEV)"] --> APP["Approche ILS (LOC / G/S)"] --> TX',
+      '  APP -->|TOGA posé| GA["Remise des gaz"] --> CLB',
     ].join("\n"),
   };
 }

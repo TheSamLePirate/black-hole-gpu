@@ -594,6 +594,11 @@ atterrissage automatique, roulage —, en sachant ce que fait l'automatisme à c
 | 12 | Au poste | la tour donne un poste libre ; frein de parc | — |
 
 Remise de gaz : levier **TOGA** (Z — W en AZERTY) en approche → `GA TRK`, `SRS`, montée ; train et volets rentrés par étapes.
+C'est **l'appui sur TOGA** qui remet les gaz, une seule fois. Les manettes laissées sur TOGA ne la relancent pas. Avant le
+9 déc. 2026, elles la relançaient à chaque image quand l'approche revenait (volets encore sortis), et l'altitude n'était
+jamais tenue. En **touch-and-go**, TOGA poussé sur la piste en approche remet les gaz au décollage. Posé et ralenti sous
+30 kt, le vol est terminé (`done`), quelle que soit la phase où l'on s'est posé ; le décollage suivant est un vrai
+décollage (V10 lot 10).
 
 **La base de navigation** (26 nov. 2026, `world/navdb.ts`, `assets/nav/v1` — les VOR, NDB, DME, points et voies aériennes de
 FlightGear, cycle 2013.10, GPL v2) : au MCDU, un **VOR ou un point** se tape par son identifiant dans F-PLN (le plus proche de
@@ -1177,7 +1182,11 @@ La loi avion exige le mode `"plane"`, **q > 300 Pa** et aucun maintien.
 - **FMGC** (`a320/fmgc/fmgc.ts`, colle `controller/a320ap.ts`) : **AP1/AP2 s'enclenchent au sol ou ≥ 5 s après le
   décollage et ≥ 100 ft radiosonde** ; le stick au-delà de 0,5 le déconnecte. Latéral : HDG/TRK (2,5°/° d'écart, ≤ 25°),
   NAV (LNAV du jeu ; passer l'IF d'une arrivée publiée en NAV enclenche l'approche — PLAN-APPROCHES AP3), LOC*/LOC, RWY/ROLL OUT. Vertical : SRS/CLB/OP CLB, DES/OP DES, ALT*/ALT, V/S, FPA, G/S, LAND sous
-  400 ft, **FLARE à 50 ft seulement avec l'AP**, ROLL OUT. Remise de gaz TOGA. EXPED ne fait que renommer ; `cstr` est
+  400 ft, **FLARE à 50 ft seulement avec l'AP**, ROLL OUT. Remise de gaz à l'appui sur TOGA, en approche ou avec LAND
+  engagé (une seule fois ; gardée au sol jusqu'au décollage pour un touch-and-go). Phases (`Fmgc.phase`) : preflight,
+  takeoff, climb, cruise, descent, approach, go around, done. Le vol passe en done une fois posé sous 30 kt, depuis toute
+  phase de vol. La machine déclarée est `src/verify/machines/a320-phases.ts`, explorée par `a320-phases-explore`.
+  EXPED ne fait que renommer ; `cstr` est
   toujours nul (ALT CST jamais produit). Vitesse gérée : V2+10 au décollage, 250 kt sous FL100, ECON (indice de coût 30),
   vitesses d'approche par configuration. FCU par code : `spdTurn/Push/Pull`, `hdgTurn…`, `altTurn…`, `vsTurn…`,
   `ap1Toggle`, `athrToggle`, `locToggle`, `apprToggle`… (SPD 100–399 kt, ALT 100–49 000 ft).

@@ -151,7 +151,7 @@ export const PROOF_SPECS: ProofSpec[] = [
   },
   {
     id: "a320-avionics-graph",
-    nature: ["declared", "textual", "model"],
+    nature: ["declared", "textual", "explorer-ref"],
     label: "A320 Avionics: PFD/ND/ECAM/MCDU/FMGC/MRTT (A320-1..5)",
     script: "scripts/system-pillar.ts",
     args: ["--pillar", "a320-avionics-graph", "--check"],

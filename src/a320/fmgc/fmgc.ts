@@ -174,6 +174,10 @@ export class Fmgc {
   private event: FmgcOut["event"] = "";
   /** the TOGA LK's latch (α floor let go: TOGA held until the A/THR is pressed off) */
   private togaLk = false;
+  /** the levers at TOGA the frame before: the go-around is the levers SET to TOGA, not held there */
+  private togaWas = false;
+  /** TOGA set and not yet flown: kept on the ground (a touch-and-go's levers pushed on the runway go around at the lift-off) */
+  private togaSet = false;
 
   get ap() {
     return this.ap1 || this.ap2;
@@ -442,9 +446,24 @@ export class Fmgc {
     if ((this.phase === "cruise" || this.phase === "climb") && (this.vert === "DES" || this.vert === "OP DES") && this.alt < i.alt - 500)
       this.phase = "descent";
     if ((this.phase === "descent" || this.phase === "cruise") && (i.flapLever > 0 || (this.apprArm && agl < 8000))) this.phase = "approach";
-    if (this.phase !== "go around" && !i.onGround && i.detent >= 6 && (this.phase === "approach" || this.lat === "LAND")) this.goAround(i);
+    // (the go-around: the levers SET to TOGA — their detent reached this frame. Held there, they do not go around again: before
+    // 9 Dec 2026 a go-around that levelled off with the flaps still out, the levers left at TOGA, went back to the approach — the
+    // flaps — and around again every frame, SRS re-engaged each time instead of the altitude held — V10's phases explorer)
+    // (set on the runway — a touch-and-go —: kept until the lift-off)
+    if (i.detent >= 6 && !this.togaWas) this.togaSet = true;
+    if (i.detent < 6) this.togaSet = false;
+    this.togaWas = i.detent >= 6;
+    // (in the go-around's phase too: a second ILS flown down to LAND below the acceleration height + 500 ft — a tight circuit — goes
+    // around again when TOGA is set; before 9 Dec 2026 the phase « go around » refused it — the set latch now keeps a held TOGA
+    // from going around twice)
+    if (!i.onGround && this.togaSet && (this.phase === "approach" || this.lat === "LAND")) this.goAround(i);
+    if (!i.onGround) this.togaSet = false;
     if (this.phase === "go around" && agl > accel + 500) this.phase = "climb";
-    if (i.onGround && i.gs < 30 && (this.phase === "approach" || this.lat === "ROLL OUT")) this.phase = "done";
+    // (the wheels on the runway, slowed: the flight done — from whatever phase it landed in. Before 9 Dec 2026 only the
+    // approach's or the autoland's: an A320 landed in the descent, the cruise or the climb — no flaps, a circuit flown in the climb —
+    // kept that phase on the ground, and its next take-off was never one (no TAKEOFF phase, the descent's speeds managed): V10)
+    const airPhase = this.phase === "climb" || this.phase === "cruise" || this.phase === "descent" || this.phase === "go around";
+    if (i.onGround && i.gs < 30 && (this.phase === "approach" || airPhase || this.lat === "ROLL OUT")) this.phase = "done";
     if (this.phase === "done" && take) this.phase = "takeoff";
 
     // ---- the take-off: RWY and SRS with the levers at FLX or TOGA on the ground (the FDs on), the autothrust armed

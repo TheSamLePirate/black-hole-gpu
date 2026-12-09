@@ -416,3 +416,19 @@ s'exécutait jamais. Il est maintenant dans `orbitJet`. L'attente et le break, e
 **Vérifié** : l'explorateur (`flight-explore`, la fin « orbit » volée manche tenu : coupée ; avant le correctif, toujours
 engagée après 30 s — le même test, sur l'ancien code). **Ouvert** : aucune recette e2e ne vole l'orbite ; la capture de la
 page n'est pas refaite.
+
+## 9 déc. 2026 (soir) — Leçon A320 « Remise de gaz » : l'appui sur TOGA, le touch-and-go, la fin du vol (V10 lot 10)
+
+Le cours (VOL-AVIONS, la remise de gaz de l'A320 et le FMGC) dit maintenant ce que fait le FMGC :
+- la remise des gaz est l'appui sur TOGA, une seule fois ;
+- en touch-and-go, TOGA posé sur la piste remet les gaz au décollage ;
+- posé et ralenti, le vol est terminé quelle que soit la phase.
+
+L'explorateur des phases (`a320-phases-explore`) a trouvé trois défauts :
+- les manettes laissées sur TOGA relançaient la remise des gaz à chaque image une fois l'approche revenue ;
+- un atterrissage hors phase d'approche laissait le vol dans sa phase, et le décollage suivant n'en était pas un ;
+- une seconde approche en phase de remise des gaz refusait TOGA.
+
+**Vérifié** : l'explorateur et trois tests ciblés sur le vrai `Fmgc`, qui échouent sur l'ancien code ; les 185 tests A320
+(dont les vols ILS et l'approche) passent. **Ouvert** : aucune recette e2e ne vole une remise des gaz de l'A320 ni un
+touch-and-go ; la page illustrée ne décrit pas ce détail et n'a pas changé.
