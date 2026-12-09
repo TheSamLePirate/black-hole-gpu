@@ -29,6 +29,13 @@ const GROUND_STARTS: readonly GuidanceId[] = ["rwy", "sto"];
  *  machine's « or refused » there was 36 edges the code cannot take (V11 lot 2). Should one of them gain a condition in the air
  *  (a height for the figures…), the explorer's refinement sees a step outside the machine: widen it then, on purpose. */
 const REFUSED_ONLY_ON_GROUND: readonly GuidanceId[] = ["aar", "aero", "break", "hold", "orbit", "recover"];
+/** The F-35's version each automation is for (the arbiter's `variant`): in a state of one version's automation, the jet is that
+ *  version — no action changes it —, so the other version's orders can only be refused (V11 lot 4: the C's catapult and wires
+ *  could not take the B's deck landing or deck take-off, nor the reverse). */
+const VARIANT = new Map(GUIDANCE.filter((g) => g.variant).map((g) => [g.id, g.variant!] as const));
+/** The carrier's automations: under them the jet is on a deck or off it in the air — never on a runway, so the runway's take-off
+ *  is only refused there (V11 lot 4: runwayTakeoff gives way on a deck since — controller/runwaytakeoff.ts onCarrier). */
+const CARRIER_OWNED: readonly GuidanceId[] = ["cat", "sto", "deck", "trap"];
 
 export type GuidanceState = `${Craft}:idle` | `${Craft}:${GuidanceId}` | "ejected";
 export type GuidanceEvent = `take:${GuidanceId}` | "end" | "release" | "eject" | "switch:a320" | "switch:f35" | "other";
@@ -68,7 +75,11 @@ for (const s of states) {
     //  war autopilot is refused from a figure — the edge left out, found by the coverage's ratchet, 9 Dec 2026)
     const blocked = s === "f35:aero" && id === "warAuto";
     const flying = AIR_ONLY.some((a) => s === `${craft}:${a}`);
-    const aloft = GROUND_STARTS.includes(id) && flying;
+    const own = VARIANT.get(s.slice(s.indexOf(":") + 1) as GuidanceId);
+    const otherVersion = !!own && !!VARIANT.get(id) && VARIANT.get(id) !== own;
+    // (and the reverse: the runway's run is never on a deck — the B's deck take-off, from it, only refused)
+    const atSea = (id === "rwy" && CARRIER_OWNED.some((a) => s === `${craft}:${a}`)) || (id === "sto" && s === `${craft}:rwy`);
+    const aloft = (GROUND_STARTS.includes(id) && flying) || otherVersion || atSea;
     const sure = REFUSED_ONLY_ON_GROUND.includes(id) && flying && s !== `${craft}:${id}` && may && !blocked;
     T.push({
       from: s,
@@ -77,7 +88,11 @@ for (const s of states) {
       note: blocked
         ? "the war autopilot wants a mission: a figure begun has ended it"
         : aloft
-          ? "a start from the ground, asked of a jet an air automation flies: refused"
+          ? otherVersion
+            ? "the other F-35 version's order, asked in this version's automation: refused"
+            : atSea
+              ? "the runway's take-off, asked at sea (a deck, or off it in the air): refused"
+              : "a start from the ground, asked of a jet an air automation flies: refused"
           : sure
             ? "an order refused only off the air, given in the air: it alone flies"
             : may

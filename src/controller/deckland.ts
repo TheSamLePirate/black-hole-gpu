@@ -62,6 +62,9 @@ function deckLand(this: CameraController, kind?: CarrierId): string | null {
   // (the craft and its version: the arbiter's table — controller/guidance.ts)
   const no = this.guidanceRefusal("deck");
   if (no) return no;
+  // (a landing: from the air — V11's probes found it taken set down on the deck, letting the deck's take-off go. On the deck, not
+  //  « without the figures »: a jet just placed on a final has none yet — trap.test's short final)
+  if (this.rolling || this.ourLanded || onCarrier(this)) return t("Deck landing: in the air");
   const o = this.netOwn();
   const near = this.carrierNow()
     .filter((c) => !kind || c.sp.kind === kind)
@@ -226,7 +229,7 @@ declare module "../controls" {
 }
 
 /** The craft's place on the carrier it stands on (within 400 m of one), its frame [m]. */
-function onCarrier(c: CameraController): { kind: CarrierId; l: [number, number, number]; D: DeckMap } | null {
+export function onCarrier(c: CameraController): { kind: CarrierId; l: [number, number, number]; D: DeckMap } | null {
   const o = c.netOwn();
   if (!o) return null;
   for (const { sp, P } of c.carrierNow()) {

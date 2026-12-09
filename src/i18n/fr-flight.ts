@@ -56,6 +56,7 @@ export default {
   "Formation on the lock: lock an airliner first (Tab)": "Formation sur la cible : verrouillez d'abord un avion de ligne (Tab)",
   "Deck landing: the F-35B's": "Appontage : celui du F-35B",
   "Deck landing: the F-35's": "Appontage : celui du F-35",
+  "Deck landing: in the air": "Appontage : en vol",
   "Ejected: the jet abandoned flies nothing more for you": "Éjecté : l'avion abandonné ne vole plus rien pour vous",
   "The F-35's — not the A320's": "Celui du F-35 — pas de l'A320",
   "In the air only, not rolling on the ground: {0}": "En l'air seulement, pas en roulant au sol : {0}",

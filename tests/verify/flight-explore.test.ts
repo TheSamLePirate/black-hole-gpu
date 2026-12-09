@@ -232,6 +232,52 @@ function flyToEnd(e: (typeof END_RUNS)[number], causes: Map<string, string[]>) {
   }
 }
 
+/**
+ * (V11 lot 4) Every action tried once from a state the depth-2 exploration never reaches — an automation part-way through: the
+ * catapult just launched, the deck take-off off the deck, the wires caught, the deck landing set down. The run re-flown to it for
+ * each action; the step judged as the explorer's (the machine's edge, the invariants).
+ */
+const PROBES: { world: string; path: string[]; fly: number; expect: string }[] = [
+  { world: "carrier-C", path: ["cat"], fly: 5, expect: "f35:cat" },
+  // (off the bow, the catapult's run still engaged: the air's orders and the wires its own now)
+  { world: "carrier-C", path: ["cat"], fly: 9, expect: "f35:cat" },
+  { world: "deck-B", path: ["sto"], fly: 8, expect: "f35:sto" },
+  // (off the deck, the take-off still engaged: the deck's landing its own again)
+  { world: "deck-B", path: ["sto"], fly: 14, expect: "f35:sto" },
+  { world: "carrier-C", path: ["trap"], fly: 112, expect: "f35:trap" },
+  { world: "carrier-B", path: ["deck"], fly: 160, expect: "f35:deck" },
+];
+
+function probeFrom(p: (typeof PROBES)[number], causes: Map<string, string[]>) {
+  const w = WORLDS.find((x) => x.id === p.world)!;
+  const tag = `[probe ${p.world}:${p.path.join(",")}+${p.fly}s] `;
+  const out: string[] = [];
+  for (const a of FLIGHT_ACTIONS) {
+    const run = w.setup();
+    try {
+      for (const id of p.path) FLIGHT_ACTIONS.find((x) => x.id === id)!.run(run);
+      run.fly(p.fly);
+      const b = guidanceStateOf(run.c);
+      if (b !== p.expect) {
+        out.push(`${a.id}: not reached (${b})`);
+        continue;
+      }
+      const craft = fleet.active;
+      a.run(run);
+      const now = guidanceStateOf(run.c);
+      const ev = explaining(GUIDANCE_MACHINE, b as GuidanceState, EVENTS[a.id]!, now as GuidanceState)[0];
+      if (ev) guidanceEdges.add(edgeKey(b, ev, now));
+      else if (!causes.has(`${tag}MCH:guidance ${a.id}: ${b} → ${now}`)) causes.set(`${tag}MCH:guidance ${a.id}: ${b} → ${now}`, p.path);
+      for (const v of flightViolations(run.c, { action: a.id, craftBefore: craft }))
+        if (!causes.has(`${tag}${v.id} ${a.id}`)) causes.set(`${tag}${v.id} ${a.id}`, [...p.path, v.why]);
+      if (now !== b) out.push(`${a.id}→${now}`);
+    } finally {
+      teardownWorld(run);
+    }
+  }
+  console.log(`  probe ${p.world} ${p.path.join(",")} +${p.fly} s (${p.expect}): ${out.join(" · ") || "every action refused"}`);
+}
+
 const show = (r: ReturnType<typeof explore>, causes: Map<string, string[]>) => {
   console.log(
     `  explored: ${r.states} states, ${r.transitions} transitions, ${r.replays} replays, ${(r.ms / 1000).toFixed(1)} s, depth ${DEPTH}`,
@@ -253,6 +299,7 @@ describe("aircraft automations, explored on the real controller", () => {
       if (process.env.EXPLORE_BAIL && (causes.size || r.thrown.length)) break;
     }
     if (!process.env.EXPLORE_BAIL) for (const e of END_RUNS) flyToEnd(e, causes);
+    if (!process.env.EXPLORE_BAIL) for (const p of PROBES) probeFrom(p, causes);
     console.log(`  machine: ${GUIDANCE_MACHINE.states.length} states, ${machineSeen.size} distinct real steps inside it`);
     // (V11: the machine's edges walked by the real code, the holes listed — all the worlds explored, not a bench's bail)
     if (!process.env.EXPLORE_BAIL) {

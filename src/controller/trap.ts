@@ -34,6 +34,7 @@ import { fromBodyFixed, groundVelocity, type Platform, platformUnder, toBodyFixe
 import { C_MPS, M_METRES } from "../units";
 import { VESSELS } from "../vessels";
 import { deckOf } from "./carriers";
+import { onCarrier } from "./deckland";
 import type { Vec3 } from "../math/vec3";
 import type { CameraController } from "../controls";
 
@@ -109,6 +110,9 @@ function trapLand(this: CameraController, kind?: CarrierId, o: { case?: Recovery
   // (the craft and its version — the F-35C's wires: the arbiter's table, controller/guidance.ts)
   const no = this.guidanceRefusal("trap");
   if (no) return no;
+  // (a landing: from the air — V11's probes found it taken on the catapult's shuttle, the launch let go for an approach. On the
+  //  deck, not « without the figures »: a jet just placed on a final has none yet — trap.test's short final)
+  if (this.rolling || this.ourLanded || onCarrier(this)) return t("Deck landing: in the air");
   const near = this.carrierNow()
     .filter((c) => (!kind || c.sp.kind === kind) && LANDING[c.sp.kind])
     .map((c) => {

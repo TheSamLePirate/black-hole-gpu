@@ -6,6 +6,7 @@
 // again take it back. (Before it, U on a runway started the orbital take-off, which refused: 0.6 g of thrust.)
 // (Its methods, out of controls.ts: installed on its prototype — `this` the controller.)
 import { fleet } from "../fleet";
+import { onCarrier } from "./deckland";
 import { t, tf } from "../i18n";
 import { unitsOf } from "../ui/unitsys";
 import type { PilotInput } from "../pilot";
@@ -79,6 +80,9 @@ function runwayTakeoff(this: CameraController): string | null {
     return t("Automatic take-off off");
   }
   if (!(this.ourLanded || this.rolling) || this.onBelly) return null;
+  // (a carrier's deck is no runway: its own take-off there — deckTakeoff, which the keys and TARS ask first; V11's probes found
+  //  this run taken on the catapult's shuttle and from the deck's own take-off, called directly)
+  if (onCarrier(this)) return null;
   const at = this.attitudeNow() as { heading?: number };
   const g = this.geoNow();
   if (at.heading === undefined || !g) return null;

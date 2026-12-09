@@ -90,7 +90,7 @@ mesure (chaque arête extraite parcourue par l'explorateur ou un e2e `journey`),
 | V8 | Session, salon, Crew (deux contrôleurs dans un même monde) | **commencé 8 déc.** : la formation en salon (`ui/netsession.ts formation`) est une action de l'explorateur de vol (`netform`, une vraie `NetSession`, l'autre pilote une piste simulée 300 m devant) : FLT-1/3/5 et la machine du guidage la jugent sur tous les mondes ; **les ordres de Crew** (8 déc. au soir, §5 quattuordecies : `crew-explore`, CREW-1…6 sur le vrai exécuteur et les vrais outils, F-35B/A320/Ranger ; un « ✓ » rendu pour un mode ou un ILS refusés — corrigé ; NET-4 renvoie à l'explorateur) ; **l'horloge du salon** (une seule règle dans la session, SES-1/2 sur ses 64 états ; NET-2 y renvoie) ; **deux programmes dans un salon par le vrai serveur** (`room-explore`, ROOM-1/2/3/5 : pilote, console, second pilote) ; **deux joueurs en vol ensemble par le serveur** (9 déc. : `room-form-explore`, la formation du pilote sur Bob — le joueur sans écran de `src/net/bot.ts` —, ROOM-6 ; le monde de salon commun `tests/verify/room-world.ts`) ; reste : l'amarrage de deux vaisseaux en salon, deux parties complètes du jeu (le contrôleur n'existe qu'une fois par processus : `fleet` est un module partagé) |
 | V9 | Réglages et actions : graphes extraits des registres (`src/settings.ts`, keymap, `UiActionRegistry`, outils TARS) ; parité UI/`__bh`/TARS vérifiée par appel réel | **en grande partie** (8 déc., §5 duodecies) : les 405 réglages à leurs bornes par le vrai vérificateur de TARS contre le schéma de l'UI (PAR-1..4) — **TARS bornait mal les 15 réglages des panneaux dédiés (un voyage à 5 c accepté) : corrigé**, bornes en un seul module ; les 40 surfaces mesurées contre les voies de TARS (SURF-1..3) ; les touches égales par construction ; reste l'appel réel en page (e2e) |
 | V10 | Retrait des modèles écrits à la main remplacés (sim/war/systems BFS, drapeaux de `current.ts`) ; les gardes textuelles restantes listées comme telles | **lots 1–3 faits 8 déc.** (§5 terdecies ; lot 3 : BFS de la guerre et des manœuvres retirés, renvois aux explorateurs) : les drapeaux du graphe de simulation remplacés par des renvois vérifiés aux explorateurs, 5 obligations non prouvées au cliquet (les gardes spatiaux prouvés par FLT-7, une commande unique `pilotcmd.ts`), S-P1/S-P2/S-P4/S-P6 retirés, les 16 suites étiquetées par nature ; un défaut corrigé (le FMGC de l'A320 gardé à travers un changement d'appareil) ; **lot 4 fait 9 déc.** : les activités explorées sur le vrai contrôleur (`activities-explore`, ACT-1/ACT-2), une seule autorité (`controller/activity.ts`), 26 paires simultanées et ⌫ pendant une démonstration corrigés, BFS A-P1…A-P4 retiré ; suite : BFS des piliers restants (EVA, cartes et roues, avionique), transitions UI |
-| V11 | Couverture des parcours : arêtes du graphe produit parcourues, trous listés | **lot 1 fait 8–9 déc.** (§5 quindecies) : les arêtes des trois machines déclarées que le vrai code parcourt, comptées par leurs explorateurs (`src/verify/coverage.ts`) — Escape 28/28, modes 32/32 (les pas d'environnement n'étaient jugés par rien : jugés), guidage 518/733 (215 trous listés au cliquet, `tests/verify/coverage-baseline.ts`) ; **lot 2 fait 9 déc.** (§5 quindecies) : guidage 523/640, **117 trous** — les mondes au sol en loi d'avion (celui d'avant, en loi de fusée, n'existe pas dans le jeu), un monde juste décollé (`climb-B`), « en l'air » dans l'arbitre (`airborne`, FLT-8 et ses témoins), la machine resserrée sur le code (50 arêtes impossibles) ; **lot 3 fait 9 déc.** : les automatismes volés jusqu'à leur fin (`END_RUNS`, 12 fins, aucun invariant rompu), **106 trous**, `check:explore` 109/109 (le « flake » GRD-5 était une fuite de `fleet.config`) ; reste : les fins d'automatismes, les ordres pendant la catapulte, l'appontage et l'autopilote de guerre, les e2e `journey` et les transitions de l'UI (V10) dans le même compte |
+| V11 | Couverture des parcours : arêtes du graphe produit parcourues, trous listés | **lot 1 fait 8–9 déc.** (§5 quindecies) : les arêtes des trois machines déclarées que le vrai code parcourt, comptées par leurs explorateurs (`src/verify/coverage.ts`) — Escape 28/28, modes 32/32 (les pas d'environnement n'étaient jugés par rien : jugés), guidage 518/733 (215 trous listés au cliquet, `tests/verify/coverage-baseline.ts`) ; **lot 2 fait 9 déc.** (§5 quindecies) : guidage 523/640, **117 trous** — les mondes au sol en loi d'avion (celui d'avant, en loi de fusée, n'existe pas dans le jeu), un monde juste décollé (`climb-B`), « en l'air » dans l'arbitre (`airborne`, FLT-8 et ses témoins), la machine resserrée sur le code (50 arêtes impossibles) ; **lot 3 fait 9 déc.** : les automatismes volés jusqu'à leur fin (`END_RUNS`, 12 fins, aucun invariant rompu), **106 trous**, `check:explore` 109/109 (le « flake » GRD-5 était une fuite de `fleet.config`) ; **lot 4 fait 9 déc.** : des sondes depuis les états du porte-avions, trois défauts corrigés (les brins et l'appontage vertical acceptés sur le pont, la course de décollage acceptée en mer), la machine connaît les versions du F-35, **85 trous** ; reste : les fins d'automatismes, les ordres pendant la catapulte, l'appontage et l'autopilote de guerre, les e2e `journey` et les transitions de l'UI (V10) dans le même compte |
 
 ## 5. Mesures V1 (8 déc. 2026, M1 Max, HEAD `3eeda2312` + V1, `bun test tests/verify/`)
 
@@ -1352,6 +1352,41 @@ Aucun invariant n'est rompu le long de ces vols, jusqu'à 15 minutes de vol simu
 - l'A320 pris après l'éjection.
 
 `flight-explore` passe de ~170 s à ~394 s : les ILS volent 11 à 15 minutes de temps simulé.
+
+### V11, lot 4 : les ordres pendant les automatismes du porte-avions, 106 → 85 trous (9 déc. 2026, M1 Max)
+
+**Des sondes depuis des états intermédiaires** (`PROBES`, `flight-explore.test.ts`). Chaque action est essayée une fois
+depuis un état que l'exploration de profondeur 2 n'atteint pas. Pour chaque action, on revole la course jusqu'à cet état :
+- la catapulte sur sa navette (+5 s), puis partie de l'étrave (+9 s) ;
+- le décollage du pont, encore sur le pont (+8 s), puis en l'air (+14 s) ;
+- les brins pris (+112 s) ;
+- l'appontage vertical (+160 s).
+
+**Trois défauts du jeu trouvés et corrigés :**
+- **les brins (`trapLand`)** étaient acceptés le F-35C posé sur la navette de la catapulte : la catapulte lâchée pour une
+  approche sans objet ;
+- **l'appontage vertical (`deckLand`)** était accepté le F-35B déjà posé sur le pont : le décollage du pont lâché ;
+- **la course de décollage (`runwayTakeoff`)** était acceptée sur un pont de porte-avions, depuis la catapulte comme
+  depuis le décollage du pont. Son commentaire disait pourtant « pas sur un pont ». Les touches et TARS demandent
+  d'abord le décollage du pont, mais l'appel direct (`__bh`, l'explorateur) la prenait.
+
+Les deux appontages refusent maintenant sur un pont, au roulage ou posés (« Appontage : en vol »). La course de décollage
+cède sur un pont (`onCarrier`). Le critère est « sur un pont », pas « sans chiffres de vol » : un premier essai avec ce
+dernier refusait l'avion posé sur une courte finale par la mission promo, et `trap.test` l'a vu (corrigé avant le
+commit). Tests du porte-avions : 22/22.
+
+**La machine resserrée** : elle connaît les versions du F-35. Dans un automatisme du C (catapulte, brins), le pont et le
+décollage du pont du B ne peuvent qu'être refusés, et inversement. La course de décollage n'est jamais en mer : refusée
+sous un automatisme du porte-avions, et le décollage du pont refusé sous elle. Résultat : 627 arêtes, 542 parcourues,
+**85 trous**. Huit refus reviennent parmi les trous : ils n'étaient parcourus qu'à travers les défauts corrigés. Ce sont
+les refus pendant l'appontage vertical une fois posé, et le passage de l'appontage au décollage du pont.
+
+**Restent 85 trous**, surtout :
+- les ordres pendant l'ILS au roulage et pendant l'autopilote de guerre (ses fins vers le pont et les brins demandent
+  une mission sur porte-avions) ;
+- les refus dans la fenêtre étroite entre le toucher et la fin d'un appontage ;
+- la formation ; `other` ;
+- l'A320 pris après l'éjection.
 
 ## 6. Décisions de Sam
 
