@@ -28,7 +28,23 @@ describe.skipIf(!E2E)("topbar-crafts: one group per craft, the aircraft's chips 
       for (const k of ["ap", "athr", "gear", "nav", "sas", "hudk", "hold", "auto"]) o[k] = vis("[data-testid=tb-chip-" + k + "]");
       o.tau = vis("#tb-clock-tau");
       return o; })()`);
-  const lit = (k: string) => app.js<boolean>(`!!document.querySelector("[data-testid=tb-chip-${k}]")?.classList.contains("on")`);
+  /** whether the chip lights (or goes out) within 3 s: the HUD redraws its text ten times a second, in real time — not
+   *  on __bh.step —, so a reading taken at once sees the previous state */
+  const lit = (k: string, on = true) =>
+    app.waitFor(`${on ? "" : "!"}document.querySelector("[data-testid=tb-chip-${k}]")?.classList.contains("on")`, 3_000).then(
+      () => on,
+      () => !on,
+    );
+  /** the group once it settled (≤ 1 s: a craft changed, its pieces shown again at once — MH5's vacant groups refit then) */
+  const groupSoon = async (ok: (g: Record<string, boolean>) => boolean) => {
+    const until = Date.now() + 1_000;
+    let g = await group();
+    while (!ok(g) && Date.now() < until) {
+      await Bun.sleep(100);
+      g = await group();
+    }
+    return g;
+  };
   const jet = () =>
     app.js<{ alt: number | null; hdg: number | null; spd: number | null; gear: boolean; airborne: boolean }>(
       `(() => { const c = __bh.camera; return { alt: c.jetModes.alt, hdg: c.jetModes.hdg, spd: c.jetModes.spd, gear: !!c.gearDown, airborne: !!c.airFlight.inAir }; })()`,
@@ -57,7 +73,7 @@ describe.skipIf(!E2E)("topbar-crafts: one group per craft, the aircraft's chips 
     await app.js(`(() => { __bh.game.flyAt(45.72, 6.5, 4800, 55, 180); return 1; })()`);
     await step(20);
     const j = await jet();
-    const g = await group();
+    const g = await groupSoon((x) => !!(x.ap && x.athr && x.gear && x.nav && !x.sas));
     log.f35 = { jet: j, group: g };
     await app.shot(`${OUT}/f35-bar.png`);
     expect(j.airborne).toBe(true);
@@ -105,7 +121,7 @@ describe.skipIf(!E2E)("topbar-crafts: one group per craft, the aircraft's chips 
     await step(5);
     await app.waitFor(`__bh.fleet.active === "ranger"`, 30_000);
     await step(10);
-    const g = await group();
+    const g = await groupSoon((x) => !!(x.sas && x.hudk && x.tau && !x.ap));
     log.ranger = g;
     await app.shot(`${OUT}/ranger-bar.png`);
     expect([g.sas, g.hudk, g.tau]).toEqual([true, true, true]);

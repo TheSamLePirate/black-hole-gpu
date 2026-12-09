@@ -1,6 +1,6 @@
 # Plan — le menu du haut réorganisé (9 déc. 2026)
 
-**État en tête** : plan écrit le 9 déc. 2026, **mode normal**. **MH1 à MH4 faits** (9 déc.) ; MH5 à faire. Le code fait foi.
+**État en tête** : plan écrit le 9 déc. 2026, **mode normal**. **MH1 à MH5 faits** (9 déc.) ; les questions ouvertes attendent Sam. Le code fait foi.
 
 ## 1. D'où il part
 
@@ -174,6 +174,36 @@ huit décisions, M1 à M8 (même document, §6) :
 
 - Un squelette compact sur une rangée. Mesure par `topbar-states` (téléphone debout et couché) : une seule rangée, entrées
   atteignables.
+
+**Fait (9 déc. 2026).**
+- **Une rangée** : sur un écran tactile (`body.mobile`), la barre ne passe plus jamais sur deux rangées (`topbar.ts`,
+  `style.css`). Ce qui ne tient pas va dans ⋯.
+- **Ce qui cède, dans l'ordre** : les pièces du mode d'abord (horloges, trajectoire, appareil, densité du HUD, puces,
+  planificateur ; la densité et le planificateur étaient fixes, ils sont devenus des pièces comme la trajectoire). Puis,
+  sur téléphone seulement, deux pièces fixes du squelette (`narrowPrio`) : le Son (le téléphone a ses boutons) et l'aide
+  clavier.
+- **Le temps debout** : la barre ne garde que lecture/pause ; la date et l'heure, dont la fenêtre porte aussi
+  l'accélération du temps, passent dans ⋯ (`yieldOnPhone`) au lieu de disparaître. L'enregistrement direct reste absent
+  des écrans tactiles, comme avant MH5.
+- **Groupes vides** : un groupe dont toutes les pièces sont parties dans ⋯ ne laisse ni marge ni séparateur
+  (`tb-vacant`). La barre se recale dès qu'un appareil montre ou cache une pièce (sinon un groupe resté vide pouvait
+  manquer jusqu'à 3 s après un changement d'appareil). Sur téléphone, TARS et les groupes sont plus serrés.
+- **Mesures** (`topbar-states`, headless, ce Mac) :
+  - test 4 durci : une rangée, dans l'écran, et chaque entrée montrée entière dans la barre et atteignable au doigt.
+  - témoins négatifs : avant le correctif, le test échouait (debout, Son, Réglages, ⋯ et le bouton de masquage étaient
+    rognés au-delà de 386 px, puis le bouton de masquage à 2 px près ; la date ni sur la barre ni dans ⋯) ;
+  - après : 4/4. Debout (390 px), la barre va de 7 à 384 px, hauteur 44, 11 entrées toutes atteignables, 28 dans ⋯
+    dont la date. Couché (844 px), 14 entrées, toutes atteignables.
+  - `topbar-crafts` 3/3 : son premier passage après MH5 échouait, une lecture des puces juste après `__bh.step` alors
+    que le HUD les redessine dix fois par seconde en temps réel ; le test attend l'état (≤ 1 s, ≤ 3 s pour une puce
+    allumée). Leçon dans E2E-VOLS §7.
+  - `topbar-map`, condensé et confronté au graphe (`tests/topbar-measured.test.ts`), a trouvé deux écarts. (1) Sur un
+    avion à 1 440 px, NAV partait dans ⋯ avant le planificateur orbital : les puces d'avion cèdent désormais en dernier
+    (NAV 3, A/THR 2, AP et TRAIN 1 ; le planificateur à 4). (2) Un angle mort de la mesure : le choix d'appareil est une
+    boîte autour d'un bouton ; partie dans ⋯, la mesure ne la voyait nulle part. `topbar-map` et `topbar-states`
+    comptent maintenant dans ⋯ tout élément dont un parent y est parti.
+- **Limites** : sur téléphone, la place libre couchée n'est pas reprise par une pièce du mode (le calcul compte encore
+  les marges des groupes qui deviendront vides) ; mesuré sur un viewport émulé dans Chrome, pas sur un vrai téléphone.
 
 ## 4. Hors du plan
 

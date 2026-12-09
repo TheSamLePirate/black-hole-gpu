@@ -2056,12 +2056,12 @@ body .sp-tooltip, #tip {
 #topbar b { font-variant-numeric: tabular-nums; }
 .tb-group { display: flex; align-items: center; gap: 2px; height: 100%; padding: 0 8px; }
 .tb-group + .tb-group, .tb-more, .tb-hide { border-left: 1px solid rgba(160, 210, 255, 0.09); }
-.tb-group:empty, .tb-context.empty { display: none; }
+.tb-group:empty, .tb-context.empty, #topbar > .tb-group.tb-vacant { display: none; }
 /* (the actions at the bar's right end — ui/topbar.ts holdW: the bar's width held, what grows in the middle takes
    the room, the actions and the tabs stay put) */
 .tb-spacer { flex: 1 1 0; min-width: 0; align-self: stretch; }
 .tb-spacer + .tb-group { border-left: 1px solid rgba(160, 210, 255, 0.09); }
-#topbar.tb-wrap .tb-spacer, body.mobile.portrait #topbar .tb-spacer { display: none; }
+#topbar.tb-wrap .tb-spacer, body.mobile #topbar .tb-spacer { display: none; }
 /* (the mode's groups: only the mode's own shown) */
 #topbar:not([data-mode="ship"]) .tb-ship, #topbar:not([data-mode="free"]) .tb-free { display: none; }
 .tb-ic { display: grid; place-items: center; width: 18px; height: 18px; flex: none; }
@@ -2426,15 +2426,24 @@ body.mobile:has(#panel.sp:not(.collapsed)) .tf { display: none; }
 body.mobile:not(.portrait) .sp-shell { overflow-y: auto; overscroll-behavior: contain; }
 body.mobile:not(.portrait) .sp-body { flex: none; overflow: visible; min-height: auto; }
 
-/* the top bar on a touch screen: the safe area, the names shortened, a second row for the time when upright */
+/* the top bar on a touch screen: the safe area, the names shortened — one row always (PLAN-MENU-HAUT MH5, Sam's M8): what
+   does not fit goes into ⋯ (ui/topbar.ts fit: no wrap on a touch screen), the buttons and the time made compact */
 body.mobile .tp-rec, body.mobile .tp-sep:last-of-type { display: none; }
 body.mobile #topbar { top: calc(4px + env(safe-area-inset-top)); max-width: calc(100vw - 8px - env(safe-area-inset-left) - env(safe-area-inset-right)); }
 body.mobile #topbar .tb-tab-name, body.mobile #topbar .tb-tars-name, body.mobile .fl-viewname, body.mobile .fl-planbtn > span:not(.fl-ic) { display: none; }
 body.mobile #topbar #btn-camera { max-width: 150px; }
 body.mobile #topbar #btn-camera .cam-target { overflow: hidden; text-overflow: ellipsis; }
 body.mobile .fl-chip { padding: 5px 6px; font-size: 11px; letter-spacing: 0.08em; }
-body.mobile.portrait #topbar { flex-wrap: wrap; justify-content: center; row-gap: 2px; }
-body.mobile.portrait #topbar .tb-time { order: 9; flex-basis: 100%; justify-content: center; border-left: none; }
+body.mobile #topbar { flex-wrap: nowrap; padding: 0 2px; }
+body.mobile #topbar .tb-tars { padding: 0 4px; }
+body.mobile #topbar .tb-group { padding: 0 2px; gap: 1px; }
+body.mobile #topbar .tb-btn, body.mobile #topbar .tb-tab { width: 28px; min-width: 28px; }
+body.mobile #topbar .tb-menubtn { padding: 0 5px; gap: 2px; }
+body.mobile.portrait #topbar #btn-camera .cam-target, body.mobile.portrait #topbar #btn-camera .cam-mode { display: none; }
+body.mobile.portrait #topbar #btn-camera { padding: 0 6px; }
+body.mobile.portrait .tb-time .tp-btn:not(.tp-play, .tp-time), body.mobile.portrait .tb-time :is(.tp-warp, .tp-clock, .tp-sep) {
+  display: none;
+}
 body.mobile.portrait .fl-chip { padding: 5px 4px; gap: 4px; font-size: 11px; letter-spacing: 0.02em; }
 body.mobile.portrait .fl-viewbtn .fl-caret { display: none; }
 /* (the bar measured too wide for the window — ui/topbar.ts fit —, after its actions and the mode's least used

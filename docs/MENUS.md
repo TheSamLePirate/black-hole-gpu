@@ -92,6 +92,18 @@ The prompts at the foot of each screen follow the device used last (`ui/menu/gly
   - A spacecraft's bar carries the HUD kind, SAS, hold, autopilot and the relativistic clocks.
   - A piece its craft does not show is neither on the bar nor in ⋯. The craft is chosen on all three.
   - Proved by the e2e `topbar-crafts`, and by `topbar-map` (the `crafts` of each chip).
+- **On a phone, one row** (since 9 Dec 2026 — PLAN-MENU-HAUT MH5, Sam's M8):
+  - A touch screen (`body.mobile`) never wraps the bar: what does not fit goes into ⋯. The mode's group yields first —
+    its clocks, the path, the craft, the HUD density, the chips, the planner —, then what is fixed on a computer but
+    not on a phone (`narrowPrio`): Sound (the phone's own buttons) and the keyboard's help.
+  - Upright, the time keeps play only on the bar; the date and time — whose window has the warp too — goes into ⋯
+    (`yieldOnPhone`). The live recording is not offered on a touch screen.
+  - A group whose pieces all went into ⋯ leaves neither padding nor separator (`tb-vacant`); the bar refits as soon as
+    a craft shows or hides one of its pieces.
+  - Upright (390 px) the bar keeps TARS, the four modes, play, the camera, World ▾, Picture ▾, Settings, ⋯ and its
+    hide button; on its side (844 px) Sound, Help and the time too.
+  - Proved by `topbar-states` test 4: one row (height ≤ 50 px), inside the screen, every entry shown wholly inside the
+    bar and reachable by a finger (`elementFromPoint` at its centre).
 - **The focus** (`focus.ts`): the nearest item in the direction pressed, by the items' geometry.
 - **The actions** (`actions.ts`): one meaning per key for the keyboard and the pad.
 - **The pad** (`ui/padnav.ts`): its buttons sent as those keys while a menu is up — in full on the title, the

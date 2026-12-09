@@ -1097,7 +1097,18 @@ export class FlightHud {
     this.barPieces.push(
       { id: "tb-path", el: pathBtn, label: pathBtn.title, prio: 8, key: "⇧Y", control: pathBtn },
       { id: "tb-craft", el: craftBox, label: craftBtn.title, prio: 7, key: "[ · ]", control: craftBtn },
+      // (the HUD's density and the planner too, last of them: a phone upright has no room for them — Sam's M8)
+      { id: "tb-density", el: dens, label: dens.title, prio: 6, control: dens },
+      { id: "tb-plan", el: planBtn, label: planBtn.title, prio: 4, control: planBtn },
     );
+    // (the chips too go into ⋯ when the window is narrow — a phone's one row, Sam's M8 —, the least needed first; their
+    //  own label in the menu, a click there their click)
+    //  (an aircraft's: the orbital planner, at 4, before them — NAV, then A/THR, then AP and the gear last)
+    const chipPrio: Record<string, number> = { hudk: 6, hold: 5, auto: 3, sas: 3, nav: 3, athr: 2, ap: 1, gear: 1 };
+    for (const [k, prio] of Object.entries(chipPrio)) {
+      const c = this.missionEls[k]!;
+      this.barPieces.push({ id: `tb-chip-${k}`, el: c, label: c.dataset.label ?? k, prio, control: c });
+    }
     void viewBox;
     void viewBtn;
 

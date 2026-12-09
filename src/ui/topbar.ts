@@ -93,6 +93,9 @@ export interface TopBarAction {
   run?: () => void;
   /** how readily it goes into the ⋯ menu when the bar is too wide: 0 never, 1 … 9 (9 first) */
   prio: number;
+  /** (Sam's M8, PLAN-MENU-HAUT MH5) its `prio` on a touch screen, when it differs: a fixed piece of the skeleton that
+   *  a phone's one row cannot hold (the sound: the phone's own buttons; the keyboard's help) */
+  narrowPrio?: number;
   /** UX-1 (INV-13): always kept in the ⋯ "More / Tools" menu so the main bar stays ≤ 14 items */
   secondary?: boolean;
   /** the modes it shows in (all when absent) */
@@ -125,6 +128,14 @@ export function overflowed(fixed: number, items: { w: number; prio: number }[], 
   return out;
 }
 
+/** Whether something of `el` is drawn: a button or a leaf with a width (a wrapper's own padding is not content). */
+function drawn(el: Element): boolean {
+  if (el.getBoundingClientRect().width === 0) return false;
+  if (el.tagName === "BUTTON" || !el.children.length) return true;
+  for (const c of el.children) if (drawn(c)) return true;
+  return false;
+}
+
 /**
  * A piece of a mode's own group on the bar (the flight HUD's clocks, the craft and the views): it stays on the bar
  * while the window has room, and goes into the ⋯ menu when not, by its `prio` like an action. Its `control` is what
@@ -146,6 +157,7 @@ interface BarItem {
   el: HTMLElement;
   label: string;
   prio: number;
+  narrowPrio?: number;
   secondary?: boolean;
   key?: string;
   modes?: GameMode[];
@@ -206,6 +218,8 @@ export class TopBar {
    *  stay where they are when a clock's or a chip's text changes width — a real click lands where it was aimed */
   private holdW = 0;
   private fitAt = 0;
+  /** which items are hidden by their mode or craft, as a hash: a change refits at once */
+  private hidSig = 0;
   private lastFit = "";
   /** something on the bar changed size since the last fit (its groups observed): measured again */
   private dirty = true;
@@ -361,6 +375,7 @@ export class TopBar {
       el: b,
       label: a.label,
       prio: a.prio,
+      narrowPrio: a.narrowPrio,
       secondary: a.secondary,
       key: a.key,
       modes: a.modes,
@@ -388,6 +403,13 @@ export class TopBar {
         value: p.value,
       });
     }
+    this.fit(true);
+  }
+
+  /** A piece of a group always on the bar (the time's: the date, the live recording) that stays fixed on a computer and
+   *  that a phone's one row may send into ⋯ (Sam's M8, MH5): there, its label in the menu, a click there its click. */
+  yieldOnPhone(p: { id: string; el: HTMLElement; label: string; narrowPrio: number }) {
+    this.items.push({ id: p.id, el: p.el, label: p.label, prio: 0, narrowPrio: p.narrowPrio, control: p.el });
     this.fit(true);
   }
 
@@ -476,7 +498,13 @@ export class TopBar {
    *  shrank resizes nothing on the bar). */
   fit(now = false) {
     const at = performance.now();
-    if (this.hidden || this.family === "full" || (!now && at - this.fitAt < (this.dirty ? 500 : 3000))) return;
+    if (this.hidden || this.family === "full") return;
+    // (a piece shown or hidden by its craft — an aircraft's chips, a spacecraft's clocks — refits now: a group left vacant
+    //  would otherwise stay out of the bar until the next periodic fit, up to 3 s — MH5)
+    let hid = 0;
+    for (let i = 0; i < this.items.length; i++) if (this.items[i]!.el.hidden) hid = (hid * 31 + i + 1) | 0;
+    if (hid !== this.hidSig) (this.hidSig = hid), (now = true);
+    if (!now && at - this.fitAt < (this.dirty ? 500 : 3000)) return;
     this.fitAt = at;
     this.dirty = false;
     // (a piece its craft does not show — a spacecraft's clocks on an aircraft, MH4 — is neither on the bar nor in ⋯)
@@ -484,8 +512,9 @@ export class TopBar {
     const shown = this.items.filter(({ el, secondary, menu }) => !el.classList.contains("tb-off") && !el.hidden && !secondary && !menu);
     const secondaryShown = this.items.filter(({ el, secondary, menu }) => !el.classList.contains("tb-off") && !!secondary && !menu);
     for (const { el } of secondaryShown) el.classList.add("tb-over");
-    // (measured at its own width: the held one would read as content)
+    // (measured at its own width: the held one would read as content; every group back, to be measured)
     this.el.style.minWidth = "";
+    for (const g of this.el.querySelectorAll<HTMLElement>(".tb-vacant")) g.classList.remove("tb-vacant");
     // (what yields, in turn, until the bar fits the window: the actions and the mode's least used pieces into ⋯;
     // then the names shortened — tb-compact —; then the groups on rows of their own — tb-wrap. Measured, not
     // guessed from the width: a mode's groups, a scene's chips and the language change what fits)
@@ -495,12 +524,15 @@ export class TopBar {
       this.el.classList.add("tb-compact");
       r = this.layout(shown);
     }
-    if (!r.fits) {
+    // (a touch screen: one row always — Sam's M8, PLAN-MENU-HAUT MH5 —; what does not fit stays in ⋯)
+    if (!r.fits && !document.body.classList.contains("mobile")) {
       this.el.classList.add("tb-wrap");
       r = this.layout(shown);
     }
     const over = r.over;
     shown.forEach(({ el }, i) => el.classList.toggle("tb-over", over[i]!));
+    // (a group whose pieces all went into ⋯ leaves no padding nor separator behind: a phone's row has no room — M8)
+    for (const g of this.el.querySelectorAll<HTMLElement>(":scope > .tb-group")) g.classList.toggle("tb-vacant", !drawn(g));
     this.more.hidden = !over.some(Boolean) && secondaryShown.length === 0;
     const sig = over.join() + this.el.className + this.mode;
     if (sig !== this.lastFit) {
@@ -530,7 +562,10 @@ export class TopBar {
     const wrap = getComputedStyle(this.el).flexWrap === "wrap";
     const moreW = this.more.getBoundingClientRect().width;
     const fixed = wrap ? this.hideBtn.getBoundingClientRect().width + 24 : W - widths.reduce((a, w) => a + w, 0) - moreW;
-    const items = shown.map(({ prio, el }, i) => (wrap && !el.classList.contains("tb-btn") ? { w: 0, prio: 0 } : { w: widths[i]!, prio }));
+    const touch = document.body.classList.contains("mobile");
+    const items = shown.map(({ prio, narrowPrio, el }, i) =>
+      wrap && !el.classList.contains("tb-btn") ? { w: 0, prio: 0 } : { w: widths[i]!, prio: touch ? (narrowPrio ?? prio) : prio },
+    );
     const over = overflowed(fixed, items, max, 36);
     const left = fixed + items.reduce((a, it, i) => a + (over[i] ? 0 : it.w), 0) + (over.some(Boolean) ? 36 : 0);
     return { over, fits: wrap || left <= max };

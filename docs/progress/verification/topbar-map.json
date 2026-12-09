@@ -1,7 +1,7 @@
 {
  "source": "tests/e2e/topbar-map.e2e.test.ts (remote-results/topbar-map/report.json)",
- "date": "2026-12-09T05:25Z",
- "commit": "c3a20bec8",
+ "date": "2026-12-09T06:39Z",
+ "commit": "41d2537b5",
  "machine": "M1 Max (this Mac)",
  "states": [
   {
@@ -17,15 +17,9 @@
     "time-open",
     "time-record",
     "btn-camera",
-    "tb-chip-hudk",
     "tb-chip-sas",
-    "tb-chip-hold",
     "tb-chip-auto",
-    "tb-clock-tau",
-    "tb-craft-btn",
     "tb-plan",
-    "tb-path",
-    "tb-density",
     "topbar-menu-world",
     "topbar-menu-image",
     "topbar-sound",
@@ -35,9 +29,15 @@
     "topbar-hide"
    ],
    "more": [
+    "tb-chip-hudk",
+    "tb-chip-hold",
+    "tb-clock-tau",
     "tb-clock-t",
     "tb-clock-ratio",
     "tb-clock-lost",
+    "tb-craft-btn",
+    "tb-path",
+    "tb-density",
     "topbar-gis-flight",
     "topbar-atlas",
     "hud-place",
@@ -347,10 +347,6 @@
     "tb-chip-athr",
     "tb-chip-gear",
     "tb-chip-nav",
-    "tb-craft-btn",
-    "tb-plan",
-    "tb-path",
-    "tb-density",
     "topbar-menu-world",
     "topbar-menu-image",
     "topbar-sound",
@@ -360,6 +356,10 @@
     "topbar-hide"
    ],
    "more": [
+    "tb-craft-btn",
+    "tb-plan",
+    "tb-path",
+    "tb-density",
     "topbar-gis-flight",
     "topbar-atlas",
     "hud-place",
@@ -389,14 +389,6 @@
     "time-open",
     "time-record",
     "btn-camera",
-    "tb-chip-ap",
-    "tb-chip-athr",
-    "tb-chip-gear",
-    "tb-chip-nav",
-    "tb-craft-btn",
-    "tb-plan",
-    "tb-path",
-    "tb-density",
     "topbar-menu-world",
     "topbar-menu-image",
     "topbar-sound",
@@ -406,6 +398,14 @@
     "topbar-hide"
    ],
    "more": [
+    "tb-chip-ap",
+    "tb-chip-athr",
+    "tb-chip-gear",
+    "tb-chip-nav",
+    "tb-craft-btn",
+    "tb-plan",
+    "tb-path",
+    "tb-density",
     "topbar-gis-flight",
     "topbar-atlas",
     "hud-place",
@@ -665,10 +665,6 @@
     "tb-chip-athr",
     "tb-chip-gear",
     "tb-chip-nav",
-    "tb-craft-btn",
-    "tb-plan",
-    "tb-path",
-    "tb-density",
     "topbar-menu-world",
     "topbar-menu-image",
     "topbar-sound",
@@ -678,6 +674,10 @@
     "topbar-hide"
    ],
    "more": [
+    "tb-craft-btn",
+    "tb-plan",
+    "tb-path",
+    "tb-density",
     "topbar-gis-flight",
     "topbar-atlas",
     "hud-place",
@@ -707,14 +707,6 @@
     "time-open",
     "time-record",
     "btn-camera",
-    "tb-chip-ap",
-    "tb-chip-athr",
-    "tb-chip-gear",
-    "tb-chip-nav",
-    "tb-craft-btn",
-    "tb-plan",
-    "tb-path",
-    "tb-density",
     "topbar-menu-world",
     "topbar-menu-image",
     "topbar-sound",
@@ -724,6 +716,14 @@
     "topbar-hide"
    ],
    "more": [
+    "tb-chip-ap",
+    "tb-chip-athr",
+    "tb-chip-gear",
+    "tb-chip-nav",
+    "tb-craft-btn",
+    "tb-plan",
+    "tb-path",
+    "tb-density",
     "topbar-gis-flight",
     "topbar-atlas",
     "hud-place",
@@ -1757,7 +1757,7 @@
    }
   },
   "tb-chip-hudk": {
-   "id": "",
+   "id": "tb-chip-hudk",
    "testid": "tb-chip-hudk",
    "label": "The ship's HUD: Atmosphere, Space or Approach, chosen by the flight — click: the",
    "group": "tb-ship tb-ship-modes",
@@ -1766,7 +1766,9 @@
      "ship"
     ]
    },
-   "inMore": [],
+   "inMore": [
+    "ranger/ship/1440"
+   ],
    "menu": "",
    "effects": {
     "ranger/ship": {
@@ -1783,7 +1785,7 @@
    }
   },
   "tb-chip-sas": {
-   "id": "",
+   "id": "tb-chip-sas",
    "testid": "tb-chip-sas",
    "label": "Holds the attitude, damps any rotation — click to toggle",
    "group": "tb-ship tb-ship-modes",
@@ -1809,7 +1811,7 @@
    }
   },
   "tb-chip-hold": {
-   "id": "",
+   "id": "tb-chip-hold",
    "testid": "tb-chip-hold",
    "label": "The direction the nose is held along — click to release it",
    "group": "tb-ship tb-ship-modes",
@@ -1818,7 +1820,9 @@
      "ship"
     ]
    },
-   "inMore": [],
+   "inMore": [
+    "ranger/ship/1440"
+   ],
    "menu": "",
    "effects": {
     "ranger/ship": {
@@ -1835,7 +1839,7 @@
    }
   },
   "tb-chip-auto": {
-   "id": "",
+   "id": "tb-chip-auto",
    "testid": "tb-chip-auto",
    "label": "What the autopilot flies — click to hand the controls back",
    "group": "tb-ship tb-ship-modes",
@@ -1864,13 +1868,15 @@
    "id": "tb-clock-tau",
    "testid": "",
    "label": "Ship τ00:00:06",
-   "group": "tb-ship tb-ship-clocks",
+   "group": "tb-ship tb-ship-clocks tb-vacant",
    "shown": {
     "ranger": [
      "ship"
     ]
    },
-   "inMore": [],
+   "inMore": [
+    "ranger/ship/1440"
+   ],
    "menu": "",
    "effects": {
     "ranger/ship": {
@@ -1890,7 +1896,7 @@
    "id": "tb-clock-t",
    "testid": "",
    "label": "Far t00:00:06",
-   "group": "tb-ship tb-ship-clocks",
+   "group": "tb-ship tb-ship-clocks tb-vacant",
    "shown": {
     "ranger": [
      "ship"
@@ -1918,7 +1924,7 @@
    "id": "tb-clock-ratio",
    "testid": "",
    "label": "τ / t1.0000",
-   "group": "tb-ship tb-ship-clocks",
+   "group": "tb-ship tb-ship-clocks tb-vacant",
    "shown": {
     "ranger": [
      "ship"
@@ -1946,7 +1952,7 @@
    "id": "tb-clock-lost",
    "testid": "",
    "label": "Earth +00:00:00",
-   "group": "tb-ship tb-ship-clocks",
+   "group": "tb-ship tb-ship-clocks tb-vacant",
    "shown": {
     "ranger": [
      "ship"
@@ -1986,7 +1992,13 @@
      "ship"
     ]
    },
-   "inMore": [],
+   "inMore": [
+    "ranger/ship/1440",
+    "f35/ship/1440",
+    "f35/ship/1024",
+    "a320/ship/1440",
+    "a320/ship/1024"
+   ],
    "menu": "",
    "effects": {
     "ranger/ship": {
@@ -2025,7 +2037,7 @@
    }
   },
   "tb-plan": {
-   "id": "",
+   "id": "tb-plan",
    "testid": "tb-plan",
    "label": "Plan",
    "group": "tb-ship tb-ship-acts",
@@ -2040,7 +2052,12 @@
      "ship"
     ]
    },
-   "inMore": [],
+   "inMore": [
+    "f35/ship/1440",
+    "f35/ship/1024",
+    "a320/ship/1440",
+    "a320/ship/1024"
+   ],
    "menu": "",
    "effects": {
     "ranger/ship": {
@@ -2100,7 +2117,13 @@
      "ship"
     ]
    },
-   "inMore": [],
+   "inMore": [
+    "ranger/ship/1440",
+    "f35/ship/1440",
+    "f35/ship/1024",
+    "a320/ship/1440",
+    "a320/ship/1024"
+   ],
    "menu": "",
    "effects": {
     "ranger/ship": {
@@ -2139,7 +2162,7 @@
    }
   },
   "tb-density": {
-   "id": "",
+   "id": "tb-density",
    "testid": "tb-density",
    "label": "",
    "group": "tb-ship tb-ship-acts",
@@ -2154,7 +2177,13 @@
      "ship"
     ]
    },
-   "inMore": [],
+   "inMore": [
+    "ranger/ship/1440",
+    "f35/ship/1440",
+    "f35/ship/1024",
+    "a320/ship/1440",
+    "a320/ship/1024"
+   ],
    "menu": "",
    "effects": {
     "ranger/ship": {
@@ -4063,7 +4092,7 @@
      "reachable": true,
      "clickCloses": false,
      "left": [],
-     "render": 5.3
+     "render": 5.5
     },
     "ranger/foot": {
      "opened": [
@@ -4082,7 +4111,7 @@
      "reachable": true,
      "clickCloses": false,
      "left": [],
-     "render": 3.7
+     "render": 5.5
     },
     "ranger/free": {
      "opened": [
@@ -4101,7 +4130,7 @@
      "reachable": true,
      "clickCloses": false,
      "left": [],
-     "render": 3
+     "render": 4.9
     },
     "ranger/photo": {
      "opened": [
@@ -4120,7 +4149,7 @@
      "reachable": true,
      "clickCloses": false,
      "left": [],
-     "render": 2.9
+     "render": 5.1
     },
     "f35/ship": {
      "opened": [
@@ -4141,7 +4170,7 @@
      "left": [
       "render:running (chip)"
      ],
-     "render": 43.7
+     "render": 10.7
     },
     "f35/foot": {
      "opened": [
@@ -4160,7 +4189,7 @@
      "reachable": true,
      "clickCloses": false,
      "left": [],
-     "render": 4.2
+     "render": 5.4
     },
     "f35/free": {
      "opened": [
@@ -4179,7 +4208,7 @@
      "reachable": true,
      "clickCloses": false,
      "left": [],
-     "render": 3.9
+     "render": 4.9
     },
     "f35/photo": {
      "opened": [
@@ -4198,7 +4227,7 @@
      "reachable": true,
      "clickCloses": false,
      "left": [],
-     "render": 3.8
+     "render": 4.8
     },
     "a320/ship": {
      "opened": [
@@ -4219,7 +4248,7 @@
      "left": [
       "render:running (chip)"
      ],
-     "render": 18.4
+     "render": 14.7
     },
     "a320/foot": {
      "opened": [
@@ -4238,7 +4267,7 @@
      "reachable": true,
      "clickCloses": false,
      "left": [],
-     "render": 3.4
+     "render": 5.3
     },
     "a320/free": {
      "opened": [
@@ -4257,7 +4286,7 @@
      "reachable": true,
      "clickCloses": false,
      "left": [],
-     "render": 4.4
+     "render": 5.1
     },
     "a320/photo": {
      "opened": [
@@ -4276,7 +4305,7 @@
      "reachable": true,
      "clickCloses": false,
      "left": [],
-     "render": 3.1
+     "render": 4.9
     }
    }
   },
@@ -6319,7 +6348,7 @@
    }
   },
   "tb-chip-ap": {
-   "id": "",
+   "id": "tb-chip-ap",
    "testid": "tb-chip-ap",
    "label": "The autopilot: the heading and altitude holds — click to engage or release (')",
    "group": "tb-ship tb-ship-modes",
@@ -6331,7 +6360,10 @@
      "ship"
     ]
    },
-   "inMore": [],
+   "inMore": [
+    "f35/ship/1024",
+    "a320/ship/1024"
+   ],
    "menu": "",
    "effects": {
     "f35/ship": {
@@ -6359,7 +6391,7 @@
    }
   },
   "tb-chip-athr": {
-   "id": "",
+   "id": "tb-chip-athr",
    "testid": "tb-chip-athr",
    "label": "The autothrottle: the speed held — click to engage or release (⇧')",
    "group": "tb-ship tb-ship-modes",
@@ -6371,7 +6403,10 @@
      "ship"
     ]
    },
-   "inMore": [],
+   "inMore": [
+    "f35/ship/1024",
+    "a320/ship/1024"
+   ],
    "menu": "",
    "effects": {
     "f35/ship": {
@@ -6399,7 +6434,7 @@
    }
   },
   "tb-chip-gear": {
-   "id": "",
+   "id": "tb-chip-gear",
    "testid": "tb-chip-gear",
    "label": "The landing gear: down or up (G)",
    "group": "tb-ship tb-ship-modes",
@@ -6411,7 +6446,10 @@
      "ship"
     ]
    },
-   "inMore": [],
+   "inMore": [
+    "f35/ship/1024",
+    "a320/ship/1024"
+   ],
    "menu": "",
    "effects": {
     "f35/ship": {
@@ -6439,7 +6477,7 @@
    }
   },
   "tb-chip-nav": {
-   "id": "",
+   "id": "tb-chip-nav",
    "testid": "tb-chip-nav",
    "label": "The flight plan's guidance: the route flown — click to engage or release (⇧M)",
    "group": "tb-ship tb-ship-modes",
@@ -6451,7 +6489,10 @@
      "ship"
     ]
    },
-   "inMore": [],
+   "inMore": [
+    "f35/ship/1024",
+    "a320/ship/1024"
+   ],
    "menu": "",
    "effects": {
     "f35/ship": {

@@ -74,10 +74,12 @@ const HELPERS = `(() => {
         // (tb-off: not this mode's — topbar.ts setMode —; tb-over: in the ⋯ menu — topbar.ts fit)
         const off = el.classList.contains("tb-off") || !!el.closest(".tb-off");
         const visible = r.width > 0 && r.height > 0 && !el.closest("[hidden]") && getComputedStyle(el).visibility !== "hidden";
-        const inMore = !off && el.classList.contains("tb-over");
+        // (in ⋯ itself or inside a piece that went there — the craft's chooser, a box around its button: MH5)
+        const over = off ? null : el.closest("#topbar .tb-over");
+        const inMore = !!over;
         out.push({ key, id: el.id || "", testid: el.dataset.testid || "",
           sel: el.id ? "#" + CSS.escape(el.id) : el.dataset.testid ? '[data-testid="' + el.dataset.testid + '"]' : null,
-          label: labelOf(el), group: groupOf(el), inMore, menu: inMore ? el.dataset.inMenu || "" : "", shown: !off && (visible || inMore) });
+          label: labelOf(el), group: groupOf(el), inMore, menu: inMore ? over.dataset.inMenu || "" : "", shown: !off && (visible || inMore) });
       }
       return out;
     },
@@ -93,7 +95,7 @@ const HELPERS = `(() => {
     reachable: (sel) => {
       let el = document.querySelector(sel);
       if (!el) return false;
-      if (el.classList.contains("tb-over")) el = document.querySelector("[data-testid=topbar-more]");
+      if (el.closest("#topbar .tb-over")) el = document.querySelector("[data-testid=topbar-more]");
       const b = el.getBoundingClientRect();
       const top = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
       return !!top && (top === el || el.contains(top));

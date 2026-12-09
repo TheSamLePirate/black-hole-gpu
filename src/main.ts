@@ -4112,6 +4112,12 @@ async function main() {
     openTime: () => timePanel.open(),
   });
   transport.mount(topBar.time, false);
+  // (an upright phone keeps only play on the bar: the date — whose window has the warp too — goes into ⋯ instead of out
+  //  of reach; Sam's M8, PLAN-MENU-HAUT MH5. The live recording is not offered on a touch screen at all)
+  {
+    const el = transport.el.querySelector<HTMLElement>(`[data-testid="time-open"]`);
+    if (el) topBar.yieldOnPhone({ id: "time-open", el, label: t("Date and time"), narrowPrio: 2 });
+  }
   /** Starts or stops a recording (● on the time bar — PLAN-RENDU-VIDEO-AAA RV7, Sam's D6: « rec », « stop », then Render › Video films
    *  it at the quality chosen). */
   function toggleRecording() {
@@ -8762,6 +8768,8 @@ async function main() {
       icon: TB_ICONS.sound,
       run: () => toggleSound(),
       prio: 0,
+      // (a phone upright: into ⋯ — its own buttons set the volume; Sam's M8, MH5)
+      narrowPrio: 1,
       testid: "topbar-sound",
     });
     // (Sam's M7, PLAN-MENU-HAUT MH2: the interface hidden from the bar, always reachable — in Image ▾ — and by ⇧H, which
@@ -8807,7 +8815,7 @@ async function main() {
       secondary: true,
     });
     // (Sam's M2: Settings · Help at the bar's end, always there)
-    topBar.add({ id: "btn-help", label: t("Keyboard & mouse"), button: btn("btn-help"), key: "?", prio: 0 });
+    topBar.add({ id: "btn-help", label: t("Keyboard & mouse"), button: btn("btn-help"), key: "?", prio: 0, narrowPrio: 1 });
     topBar.add({
       id: "btn-settings",
       label: t("Settings"),

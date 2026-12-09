@@ -32,25 +32,29 @@ interface Measure {
   /** what is on top at the handle's centre when it is not the handle */
   handleOver?: string;
   family: string;
+  /** the bar's box (PLAN-MENU-HAUT MH5: one row on a phone, inside the screen) and the window's width */
+  barBox?: { h: number; left: number; right: number; vw: number };
   dimmed: boolean;
   shown: string[];
   more: string[];
   reachable: string[];
+  /** each shown entry's left edge and width, px (what a phone's bar pushes out of the screen) */
+  widths: Record<string, [number, number]>;
 }
 
 const MEASURE = `(() => {
   const vis = (el) => { if (!el) return false; const r = el.getBoundingClientRect(); const cs = getComputedStyle(el);
     return r.width > 0 && r.height > 0 && cs.display !== "none" && cs.visibility !== "hidden" && Number(cs.opacity) > 0.05; };
   const bar = document.querySelector("#topbar"), handle = document.querySelector("[data-testid=topbar-handle]");
-  const shown = [], more = [], reachable = [];
+  const shown = [], more = [], reachable = [], widths = {};
   for (const el of document.querySelectorAll("#topbar button, #topbar [id^=tb-clock-]")) {
     const key = el.dataset.testid || el.id; if (!key) continue;
     const off = el.classList.contains("tb-off") || !!el.closest(".tb-off");
     if (off) continue;
-    if (el.classList.contains("tb-over")) { more.push(key); continue; }
+    if (el.closest("#topbar .tb-over")) { more.push(key); continue; }
     if (!vis(el)) continue;
     shown.push(key);
-    const b = el.getBoundingClientRect(); const top = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
+    const b = el.getBoundingClientRect(); widths[key] = [Math.round(b.left), Math.round(b.width)]; const top = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
     if (top && (top === el || el.contains(top))) reachable.push(key);
   }
   const f = bar ? getComputedStyle(bar).filter : "none";
@@ -59,7 +63,8 @@ const MEASURE = `(() => {
     handleReach = !!top && (top === handle || handle.contains(top));
     if (!handleReach && top) handleOver = top.tagName.toLowerCase() + (top.id ? "#" + top.id : "") + (typeof top.className === "string" && top.className ? "." + top.className.split(" ").join(".") : "") + " z " + getComputedStyle(top).zIndex; }
   return { flags: [...document.body.classList].sort(), menus: __bh.menu.state(), bar: vis(bar), handle: vis(handle), handleReach, handleOver,
-    family: document.body.dataset.barFamily || "", dimmed: !!f && f !== "none", shown, more, reachable };
+    family: document.body.dataset.barFamily || "", dimmed: !!f && f !== "none", shown, more, reachable, widths,
+    barBox: bar && vis(bar) ? (() => { const b = bar.getBoundingClientRect(); return { h: Math.round(b.height), left: Math.round(b.left), right: Math.round(b.right), vw: innerWidth }; })() : undefined };
 })()`;
 
 describe.skipIf(!E2E)("topbar-states: the top bar in the game's other states, in the real page", () => {
@@ -260,6 +265,30 @@ describe.skipIf(!E2E)("topbar-states: the top bar in the game's other states, in
       )
         broken.push(`${m.state}: ${m.family} — bar ${m.bar}, dimmed ${m.dimmed}, ${m.reachable.length} reachable`);
     }
+    expect(broken).toEqual([]);
+  });
+
+  test("4. a phone, upright or on its side: the bar on one row, inside the screen, every entry it shows reachable (M8)", () => {
+    const phones = measures.filter((m) => m.state.startsWith("phone-"));
+    expect(phones.length).toBe(2);
+    const broken = phones
+      .filter((m) => !m.barBox || m.barBox.h > 50 || m.barBox.left < 0 || m.barBox.right > m.barBox.vw)
+      .map((m) => `${m.state}: ${JSON.stringify(m.barBox)}`);
+    // (one row is not enough: an entry drawn past the bar's edge is clipped — shown, and no finger reaches it)
+    for (const m of phones) {
+      const box = m.barBox;
+      const lost = m.shown.filter(
+        (k) =>
+          !m.reachable.includes(k) || (box && m.widths[k] && (m.widths[k]![0] < box.left || m.widths[k]![0] + m.widths[k]![1] > box.right)),
+      );
+      if (lost.length) broken.push(`${m.state}: not reachable ${lost.map((k) => `${k}@${m.widths[k]?.join("+")}`).join(" ")}`);
+      // (what a phone's row gives up goes into ⋯, never out of reach: the date — its window has the warp too)
+      if (!m.shown.includes("time-open") && !m.more.includes("time-open")) broken.push(`${m.state}: time-open neither on the bar nor in ⋯`);
+    }
+    console.log(
+      `  phones: ${phones.map((m) => `${m.state} ${JSON.stringify(m.barBox)} shown ${m.shown.length} reachable ${m.reachable.length} ⋯ ${m.more.length}`).join(" · ")}`,
+    );
+    for (const m of phones) console.log(`  ${m.state} widths ${JSON.stringify(m.widths)}`);
     expect(broken).toEqual([]);
   });
 });

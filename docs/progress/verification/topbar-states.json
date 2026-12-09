@@ -1,7 +1,7 @@
 {
  "source": "tests/e2e/topbar-states.e2e.test.ts",
- "date": "2026-12-09T05:25Z",
- "commit": "c3a20bec8",
+ "date": "2026-12-09T06:39Z",
+ "commit": "41d2537b5",
  "machine": "M1 Max (this Mac)",
  "states": [
   {
@@ -15,9 +15,9 @@
    "handle": false,
    "handleReach": false,
    "dimmed": false,
-   "shown": 24,
-   "more": 17,
-   "reachable": 24
+   "shown": 18,
+   "more": 23,
+   "reachable": 18
   },
   {
    "state": "pause",
@@ -31,8 +31,8 @@
    "handle": false,
    "handleReach": false,
    "dimmed": true,
-   "shown": 24,
-   "more": 17,
+   "shown": 18,
+   "more": 23,
    "reachable": 0
   },
   {
@@ -46,8 +46,8 @@
    "handle": false,
    "handleReach": false,
    "dimmed": true,
-   "shown": 24,
-   "more": 17,
+   "shown": 18,
+   "more": 23,
    "reachable": 0
   },
   {
@@ -63,7 +63,7 @@
    "handleReach": true,
    "dimmed": false,
    "shown": 0,
-   "more": 17,
+   "more": 23,
    "reachable": 0
   },
   {
@@ -79,7 +79,7 @@
    "handleReach": true,
    "dimmed": false,
    "shown": 0,
-   "more": 17,
+   "more": 23,
    "reachable": 0
   },
   {
@@ -95,7 +95,7 @@
    "handleReach": false,
    "dimmed": false,
    "shown": 0,
-   "more": 17,
+   "more": 23,
    "reachable": 0
   },
   {
@@ -110,9 +110,9 @@
    "handle": false,
    "handleReach": false,
    "dimmed": false,
-   "shown": 24,
-   "more": 17,
-   "reachable": 24
+   "shown": 18,
+   "more": 23,
+   "reachable": 18
   },
   {
    "state": "replay",
@@ -126,7 +126,7 @@
    "handleReach": true,
    "dimmed": false,
    "shown": 0,
-   "more": 17,
+   "more": 23,
    "reachable": 0
   },
   {
@@ -142,9 +142,9 @@
    "handle": false,
    "handleReach": false,
    "dimmed": false,
-   "shown": 25,
-   "more": 14,
-   "reachable": 25
+   "shown": 11,
+   "more": 29,
+   "reachable": 11
   },
   {
    "state": "phone-side",
@@ -158,9 +158,9 @@
    "handle": false,
    "handleReach": false,
    "dimmed": false,
-   "shown": 26,
-   "more": 14,
-   "reachable": 26
+   "shown": 14,
+   "more": 26,
+   "reachable": 14
   },
   {
    "state": "airport",

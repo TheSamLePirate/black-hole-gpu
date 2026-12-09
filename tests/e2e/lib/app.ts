@@ -672,8 +672,9 @@ export class App {
    */
   async click(selector: string, tries = 3): Promise<void> {
     const found = await this.js<{ action: string; menu: string } | null>(`(() => {
-      const el = document.querySelector(${JSON.stringify(selector)});
-      return el && el.classList.contains("tb-over") ? { action: el.id, menu: el.dataset.inMenu || "topbar-more" } : null;
+      // (the element, or the piece around it that went into ⋯ — the craft's chooser, a box around its button: MH5)
+      const el = document.querySelector(${JSON.stringify(selector)})?.closest("#topbar .tb-over");
+      return el ? { action: el.id, menu: el.dataset.inMenu || "topbar-more" } : null;
     })()`);
     // (PLAN-MENU-HAUT MH3: an entry in a named menu — Monde ▾, Image ▾ — is clicked there, its menu opened first)
     const action = found?.action;
