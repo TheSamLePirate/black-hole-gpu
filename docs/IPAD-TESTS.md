@@ -130,8 +130,9 @@ Vérifier : `bun scripts/remote.ts run --cpu -- bun scripts/ipad.ts check` → `
 iOS 27.2.1, Safari 27.2, site publié `034a2db`. Six essais `diag` ([PLAN-REGLAGES-MACHINES](PLAN-REGLAGES-MACHINES.md) §0 ter) :
 l'espace tient (24–28 images/s) quand il démarre seul ; **sur la Terre basse (Toulon), le GPU est perdu 0,2 à 1,4 s après
 l'entrée en service du noyau d'ombrage du sol `shade`**, après des images de 2 à 4 s. Safari donne la raison `destroyed` sans
-message ; le jeu la prend pour sa propre libération et **ne reprend pas** : l'image se fige, la barre du haut devient
-transparente, la boucle tourne à 60 images/s sur un appareil mort. Un avion placé par `flyAt` plane pendant les compilations
+message ; le jeu la prenait pour sa propre libération et **ne reprenait pas** : l'image se figeait, la barre du haut devenait
+transparente, la boucle tournait à 60 images/s sur un appareil mort. **Corrigé le même jour** (`src/gpu-loss.ts` : seule la
+page sait ce qu'elle a détruit ; e2e `gpu-loss-browser`) ; la cause de la perte elle-même reste à trouver. Un avion placé par `flyAt` plane pendant les compilations
 (30 s à froid) : le geler (`__bh.freeze(true)`) jusqu'à `__bh.renderer.compileReport().pending == 0`, sinon il se pose dur.
 La Remote Automation était coupée ce jour-là (rallumée par Sam) ; juste après une session, l'iPad se dit parfois « not paired »
 quelques secondes : `ipad.ts` redemande.

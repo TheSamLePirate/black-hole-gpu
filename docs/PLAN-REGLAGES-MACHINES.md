@@ -88,6 +88,14 @@ Ce qui est établi (observé ; perte dans 5 essais sur 6) :
    pas**. Il continue à 60 images/s sur un appareil mort (GPU 0 ms, `createTexture`/`createShaderModule` refusés) : **l'image se
    fige et la barre du haut devient transparente** (vu par Sam). C'est un défaut du jeu, indépendant de la cause de la perte :
    la reprise après perte (PLAN-MONDE M2) n'est jamais déclenchée sur Safari.
+   **Corrigé le 9 déc. (M2 lot 1)** : `src/gpu-loss.ts` — la page marque chaque appareil qu'elle détruit elle-même
+   (`markReleased` : sa fermeture, un démarrage abandonné ; `markSimulated` : `__bh.gpu.lose()`), et toute autre perte est
+   une vraie perte, reprise, quelle que soit la raison du navigateur ; le diagnostic l'écrit `device-lost:<raison>:<sorte>`.
+   Preuves : `tests/gpu-loss.test.ts` (5 cas ; l'ancienne règle échoue le cas de l'iPad) ; e2e `gpu-loss-browser` sur
+   kerr-mini — `__bh.gpu.lose("browser")` (appareil détruit sans marque, rapporté `destroyed` comme sur l'iPad) **repris**,
+   `lose("released")` (la fermeture de la page) **non repris** ; **témoin négatif** : l'ancienne règle remise, l'e2e échoue
+   (aucune reprise en 90 s, run `20261209-021427`) ; `gpu-recovery`, `gpu-recovery-hold`, `gpu-startup` (18) inchangés, verts.
+   Sur l'iPad lui-même : à revoir une fois le site publié.
 2. **Sur la Terre basse, la perte suit de 0,2 à 1,4 s l'entrée en service du noyau `shade`** (ou du dernier noyau du sol) —
    essais 3, 4, 6 —, après des images de plusieurs secondes (essai 6). Hypothèses à départager en M2, par ordre de plausibilité :
    (a) une soumission trop longue tuée par le chien de garde du GPU d'iOS (images de 2–4 s juste avant) ; (b) la mémoire (le sol
@@ -482,5 +490,5 @@ carnet est la première source de RM2, RM3, RM8 et de la décision D4.
 | Lot | État |
 |---|---|
 | RM0–RM13 | non commencés (4 déc. 2026) |
-| M2 (iPad) | **commencée le 9 déc. 2026** : l'iPad relié et piloté (`ipad.ts diag`), le plantage reproduit 5 fois sur 6, deux constats (§0 ter) ; rien corrigé encore |
+| M2 (iPad) | **commencée le 9 déc. 2026** : l'iPad relié et piloté (`ipad.ts diag`), le plantage reproduit 5 fois sur 6, deux constats (§0 ter). **Lot 1 fait** : la reprise après une perte que la page n'a pas demandée (`gpu-loss.ts`, témoins unitaires et e2e). Reste : la cause de la perte (lot 2 : mémoire, horodatages par passe, bissection) |
 | M1, M3 | non commencées (9 déc. 2026) |

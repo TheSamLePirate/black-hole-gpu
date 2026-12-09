@@ -1081,14 +1081,19 @@ The renderer's generation: 1 at start, plus one for each renderer made again on 
 
 *Used in:* `tests/e2e/gpu-recovery.e2e.test.ts`.
 
-### `__bh.gpu.lose()` → void
+### `__bh.gpu.lose(kind = "simulated")` → void
 
-Destroys the device on purpose (`renderer.simulateLoss()`): the page then recovers, with a new generation, as a reset (not a reload). Used to test the recovery. Since 13 Nov 2026 (audit AR-02, strategy §19.8) the flight is held — its step and its clock — from the loss to the new renderer's first image (e2e `gpu-recovery-hold`).
+Destroys the device on purpose: the page then recovers, with a new generation, as a reset (not a reload). Used to test the recovery. Since 13 Nov 2026 (audit AR-02, strategy §19.8) the flight is held — its step and its clock — from the loss to the new renderer's first image (e2e `gpu-recovery-hold`).
+
+- `"simulated"` (`renderer.simulateLoss()`): the device marked as a test's loss, told `lost() === "simulated"`, recovered.
+- `"browser"` (`renderer.browserLoss()`, since 9 Dec 2026): the device destroyed **with no mark** — what Safari reports when it loses the GPU under the page (reason `"destroyed"`, no message: the iPad, PLAN-REGLAGES-MACHINES §0 ter). Recovered: who lost a device is read from the page's own marks (`src/gpu-loss.ts`), never from the browser's reason. The diagnostic records `device-lost:destroyed:lost`.
+- `"released"` (`renderer.release()`, the page going away): the device marked as released, `lost() === "released"`, **not** recovered — the game stops drawing; for the negative witness only.
 
 ```js
 (__bh.gpu.lose(), true)
+(__bh.gpu.lose("browser"), true)
 ```
-*Used in:* `tests/e2e/gpu-recovery.e2e.test.ts`.
+*Used in:* `tests/e2e/gpu-recovery.e2e.test.ts`, `tests/e2e/gpu-recovery-hold.e2e.test.ts`, `tests/e2e/gpu-loss-browser.e2e.test.ts`.
 
 ### `__bh.gpu.lost()` → string | null
 

@@ -303,7 +303,8 @@ describe.skipIf(!E2E)("WebGPU startup and quality failures", () => {
       );
       expect(report.status).toBe("failed");
       expect(report.events.some((event) => event.message.includes("GPU lost during startup"))).toBe(true);
-      expect(report.events.some((event) => event.kind === "device-lost:destroyed")).toBe(true);
+      // (destroyed with no mark of the page: a loss it did not ask for — gpu-loss.ts, 9 Dec 2026)
+      expect(report.events.some((event) => event.kind === "device-lost:destroyed:lost")).toBe(true);
     } finally {
       app.close();
     }

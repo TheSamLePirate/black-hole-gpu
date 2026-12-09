@@ -49,8 +49,8 @@ const server = Bun.serve({
   },
 });
 const url = `http://127.0.0.1:${server.port}/#${hash}`;
-/** an error the game itself does not count as a failure — a device destroyed on purpose (renderer.ts: gpuDiagnostics records
- *  device-lost:destroyed as no failure; a new device follows) —: said, not failed on */
+/** an error the game itself does not count as a failure — a device destroyed on purpose (renderer.ts: gpuDiagnostics records the page's own
+ *  release, device-lost:destroyed:released, as no failure — gpu-loss.ts; a new device follows) —: said, not failed on */
 const benign = (e: string) => /^WebGPU device lost: Device was destroyed/.test(e);
 const t0 = Date.now();
 const cdp = await launch({

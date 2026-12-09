@@ -106,6 +106,23 @@ l'état d'une mission ou d'un combat **non sauvé, dit** ; le réseau **« entre
 
 ## Journal
 
+### 2026-12-09 01:22 UTC — M2 lot 1 : le jeu reprend après une perte du GPU que la page n'a pas demandée (le cas de l'iPad)
+
+- Contribution à la destination : stratégie §19 (reprise GPU, expérience continue) ;
+  [PLAN-REGLAGES-MACHINES](docs/PLAN-REGLAGES-MACHINES.md) §0 ter point 1.
+- Réalisé : `src/gpu-loss.ts` — la page marque les appareils qu'elle détruit elle-même (fermeture, démarrage abandonné,
+  perte simulée) ; toute autre perte est reprise quelle que soit la raison du navigateur (Safari rapporte une vraie perte en
+  `destroyed`, sans message ; le jeu la prenait pour sa fermeture et restait sur un appareil mort). `renderer.ts` (les trois
+  `destroy()` marqués, le classement par la marque, `browserLoss()`), `__bh.gpu.lose("simulated" | "browser" | "released")`,
+  diagnostic `device-lost:<raison>:<sorte>`. BH-API, E2E-CATALOGUE, IPAD-TESTS, plan tenus.
+- Preuves : **vérifié** — `tests/gpu-loss.test.ts` (5) ; e2e `gpu-loss-browser` sur kerr-mini (la perte « navigateur » reprise,
+  la fermeture non reprise) ; témoin négatif : l'ancienne règle remise, l'e2e échoue (run `20261209-021427`) ; `gpu-recovery`,
+  `gpu-recovery-hold`, `gpu-startup` (18/18) verts. **Non vérifié sur l'iPad** : le site publié doit d'abord porter le correctif.
+- Limites : la cause de la perte sur l'iPad (noyau `shade`, Terre basse) reste entière ; la reprise refait le renderer, qui
+  peut reperdre l'appareil (trois pertes en une minute : abandon, page de rechargement).
+- Suite : revoir l'iPad sur le site publié (la reprise vue), puis M2 lot 2 (recensement mémoire, horodatages par passe,
+  bissection).
+
 ### 2026-12-09 01:10 UTC — Pipeline par machine : le plan réorienté (deux pipelines), l'iPad relié, son plantage reproduit
 
 - Contribution à la destination : stratégie §8 (profils par machine), §19 (reprise GPU, expérience continue) ;

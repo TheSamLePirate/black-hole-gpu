@@ -257,6 +257,7 @@ import { RefrTableBuilder } from "./system/refraction-gpu";
 import { LIFT_FADE, liftPolynomial } from "./system/refraction-lift";
 import { type AirState, airOfModel } from "./system/refraction-layered";
 import { gpuDiagnostics } from "./gpu-diagnostics";
+import { lossKind, markReleased, markSimulated, recovers } from "./gpu-loss";
 import { EarthTiles, TILE_REACH } from "./system/earth-tiles";
 import { STREET_CACHE, streetCacheUrl, streetCellComplete } from "./system/street-cells";
 import { HORIZON_BINDINGS, HORIZON_TEXTURE_LIMIT, HorizonMaps } from "./system/horizon-maps";
@@ -2434,6 +2435,8 @@ export class Renderer {
     this.nearMeshes?.dispose();
     this.nearMeshes = null;
     this.sceneryRaster?.dispose();
+    // (marked first: its loss then read as the page's own release, not recovered — gpu-loss.ts)
+    markReleased(this.device);
     this.device.destroy();
   }
 
@@ -2541,6 +2544,7 @@ export class Renderer {
         Renderer.createGraphics(canvas, (created) => {
           device = created;
           if (abandoned) {
+            markReleased(created);
             created.destroy();
             throw new Error("Graphics startup already terminated");
           }
@@ -2552,6 +2556,7 @@ export class Renderer {
       ]);
     } catch (error) {
       abandoned = true;
+      if (device) markReleased(device);
       (device as GPUDevice | null)?.destroy();
       throw error;
     } finally {
@@ -2625,9 +2630,11 @@ export class Renderer {
     // (PLAN-RENDU-VIDEO-AAA RV1: every pipeline compiled on it counted until it settles — renderer.frameCompleteness)
     trackPipelines(device);
     // (the device lost — a driver reset, the GPU's memory exhausted —: said to the page, which saves the
-    // flight and offers a reload; nothing more is sent to it)
+    // flight and makes the renderer again; nothing more is sent to it. Who lost it is read from the page's own
+    // marks, never from the browser's reason: Safari reports a real loss as "destroyed" — gpu-loss.ts, 9 Dec 2026)
     const lost = device.lost.then((info) => {
-      gpuDiagnostics.record(`device-lost:${info.reason}`, info.message || "Browser supplied no explanation", info.reason !== "destroyed");
+      const kind = lossKind(device, info.reason);
+      gpuDiagnostics.record(`device-lost:${info.reason}:${kind}`, info.message || "Browser supplied no explanation", recovers(kind));
       console.error("WebGPU device lost:", info.message);
       return info;
     });
@@ -2701,10 +2708,12 @@ export class Renderer {
       r.nearMeshes?.dispose();
       r.nearMeshes = null;
       r.sceneryRaster?.dispose();
-      // (a loss simulated — the e2e's, __bh.gpu.lose(): the device destroyed — told as a real one)
-      r.lost = r.simulatedLoss ? "simulated" : info.reason === "destroyed" ? "released" : info.message || t("the GPU was reset");
+      // (a loss simulated — the e2e's, __bh.gpu.lose(): the device destroyed — told as a real one; the page's own
+      // release not recovered; every other loss recovered, whatever the browser's reason — gpu-loss.ts)
+      const kind = lossKind(device, info.reason);
+      r.lost = kind === "lost" ? info.message || t("the GPU was reset") : kind;
       if (r.offline) r.offline.error = r.lost;
-      if (info.reason !== "destroyed" || r.simulatedLoss) r.onLost?.(r.lost);
+      if (recovers(kind)) r.onLost?.(r.lost);
     });
     // (errors the code did not scope: counted, the first ones told — a silent black image otherwise;
     // the console has the first ten, the diagnostic counts them all)
@@ -13650,8 +13659,6 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
   onLost?: (why: string) => void;
   /** this renderer's generation: 1 at the start, one more for each made again after a loss (adopt) */
   generation = 1;
-  /** the loss was simulated (simulateLoss) */
-  private simulatedLoss = false;
 
   /**
    * The Earth's medium maps (22.7 MB) downloaded ahead of need — 3 s after the first image and once the sky is
@@ -13672,10 +13679,19 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
     });
   }
 
+  /**
+   * The device destroyed with no mark — the page has not asked for it: what Safari reports when it loses the GPU
+   * under the page (reason "destroyed", no message — the iPad, 9 Dec 2026). The witness that a loss the page did
+   * not ask for is recovered whatever its reason (gpu-loss.ts); before, the game stayed on the dead device.
+   */
+  browserLoss() {
+    this.device.destroy();
+  }
+
   /** The device lost on purpose — its recovery tested (PLAN-MONDE M2): destroyed, told as a reset. */
   simulateLoss() {
     this.earthScenery.dispose();
-    this.simulatedLoss = true;
+    markSimulated(this.device);
     this.earthSurface.dispose();
     this.terrainSurfaceCache?.dispose();
     this.terrainRaster?.dispose();

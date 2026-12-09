@@ -862,7 +862,10 @@ export function installBh(c: BhContext) {
        *  the e2e "nothing overlaps" reads them */
       /** the GPU device (PLAN-MONDE M2): lost on purpose — its recovery tested —, how many frames since */
       gpu: {
-        lose: () => renderer.simulateLoss(),
+        /** "simulated" (default): told as a reset; "browser": destroyed with no mark, as Safari reports a real loss
+         *  (recovered); "released": the page's own release, as when it goes away (not recovered — the game stops) */
+        lose: (kind: "simulated" | "browser" | "released" = "simulated") =>
+          kind === "browser" ? renderer.browserLoss() : kind === "released" ? renderer.release() : renderer.simulateLoss(),
         /** the renderer's generation: one more for each made again after a loss */
         generation: () => renderer.generation,
         lost: () => renderer.lost,
