@@ -95,7 +95,7 @@ export const PROOF_SPECS: ProofSpec[] = [
   },
   {
     id: "activities-graph",
-    nature: ["declared", "textual", "model"],
+    nature: ["declared", "textual", "explorer-ref"],
     label: "Activities Graph: Missions/Lessons/Challenges (ACTV-1..6)",
     script: "scripts/activities-graph.ts",
     args: ["--check"],

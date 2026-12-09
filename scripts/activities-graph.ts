@@ -13,10 +13,10 @@ if (AS_JSON) {
   process.exit(CHECK && r.violations.length > 0 ? 1 : 0);
 }
 
-console.log(
-  `Activities Graph — ${r.machines} coupled machines, BFS: ${r.modelCheck.states} states / ${r.modelCheck.transitions} transitions / ${r.modelCheck.counterexamples.length} counterexamples`,
-);
-console.log("\nInvariant summary (ACTV-1..ACTV-5):");
+console.log(`Activities Graph — ${r.machines} coupled machines; proved on the real controller (tests/verify/activities-explore):`);
+for (const p of r.proofs)
+  console.log(`  ${p.issues.length ? "✗" : "✓"} ${p.claim} — ${p.ref.invariant}${p.issues.map((i) => `\n      ${i}`).join("")}`);
+console.log("\nInvariant summary (ACTV-1..ACTV-6):");
 for (const [inv, s] of Object.entries(r.summary)) {
   console.log(`  ${inv.padEnd(44)} ${s.pass ? "PASS" : `FAIL (${s.errors} err)`}`);
 }

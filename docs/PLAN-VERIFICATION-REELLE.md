@@ -89,7 +89,7 @@ mesure (chaque arête extraite parcourue par l'explorateur ou un e2e `journey`),
 | V7 | Activités, missions, guerre/formation/AAR à plusieurs appareils (mondes avec scénario) | **en cours** (8 déc., §5 undecies) : le moteur des missions (`missionStep`, MSN-1..7) et le tuyau du ravitaillement (`aarStep`, AAR-1..8) explorés, domaine de mutation `missions` **99,4 %** avec tous les genres d'objectifs ; l'atterrissage de l'autopilote de guerre (monde `war-land-B`, guidage 94,6 %) ; **la flotte** (`fleet-explore`, banc `fleet` **90,7 %** ; la prise d'un ailier du même type n'emporte plus les automatismes — corrigé) ; **la loi de formation** (2 418 vols, banc `formation` **90,9 %** ; la place 4 du V et du losange coupe le leader en ralliant — consigné, ligne de base) ; **le jet derrière le panier** (`aar-law-explore`, 42 vols en boucle fermée ; la nouvelle approche par vent dépasse le panier de 4–5,4 m — consigné, 4 cas au cliquet) ; **le combat** (8 déc. au soir, §5 undecies, quatrième lot : `combat-explore`, CMB-1…3 ; l'A320 pris en plein combat tirait les missiles, leurres et canon du F-35, l'épave éjectée ses leurres et son canon — corrigé, une seule règle `weaponsRefusal` ; WAR-7 renvoie à l'explorateur) |
 | V8 | Session, salon, Crew (deux contrôleurs dans un même monde) | **commencé 8 déc.** : la formation en salon (`ui/netsession.ts formation`) est une action de l'explorateur de vol (`netform`, une vraie `NetSession`, l'autre pilote une piste simulée 300 m devant) : FLT-1/3/5 et la machine du guidage la jugent sur tous les mondes ; **les ordres de Crew** (8 déc. au soir, §5 quattuordecies : `crew-explore`, CREW-1…6 sur le vrai exécuteur et les vrais outils, F-35B/A320/Ranger ; un « ✓ » rendu pour un mode ou un ILS refusés — corrigé ; NET-4 renvoie à l'explorateur) ; **l'horloge du salon** (une seule règle dans la session, SES-1/2 sur ses 64 états ; NET-2 y renvoie) ; **deux programmes dans un salon par le vrai serveur** (`room-explore`, ROOM-1/2/3/5 : pilote, console, second pilote) ; **deux joueurs en vol ensemble par le serveur** (9 déc. : `room-form-explore`, la formation du pilote sur Bob — le joueur sans écran de `src/net/bot.ts` —, ROOM-6 ; le monde de salon commun `tests/verify/room-world.ts`) ; reste : l'amarrage de deux vaisseaux en salon, deux parties complètes du jeu (le contrôleur n'existe qu'une fois par processus : `fleet` est un module partagé) |
 | V9 | Réglages et actions : graphes extraits des registres (`src/settings.ts`, keymap, `UiActionRegistry`, outils TARS) ; parité UI/`__bh`/TARS vérifiée par appel réel | **en grande partie** (8 déc., §5 duodecies) : les 405 réglages à leurs bornes par le vrai vérificateur de TARS contre le schéma de l'UI (PAR-1..4) — **TARS bornait mal les 15 réglages des panneaux dédiés (un voyage à 5 c accepté) : corrigé**, bornes en un seul module ; les 40 surfaces mesurées contre les voies de TARS (SURF-1..3) ; les touches égales par construction ; reste l'appel réel en page (e2e) |
-| V10 | Retrait des modèles écrits à la main remplacés (sim/war/systems BFS, drapeaux de `current.ts`) ; les gardes textuelles restantes listées comme telles | **lots 1–3 faits 8 déc.** (§5 terdecies ; lot 3 : BFS de la guerre et des manœuvres retirés, renvois aux explorateurs) : les drapeaux du graphe de simulation remplacés par des renvois vérifiés aux explorateurs, 5 obligations non prouvées au cliquet (les gardes spatiaux prouvés par FLT-7, une commande unique `pilotcmd.ts`), S-P1/S-P2/S-P4/S-P6 retirés, les 16 suites étiquetées par nature ; un défaut corrigé (le FMGC de l'A320 gardé à travers un changement d'appareil) ; suite : BFS guerre/activités/piliers, transitions UI |
+| V10 | Retrait des modèles écrits à la main remplacés (sim/war/systems BFS, drapeaux de `current.ts`) ; les gardes textuelles restantes listées comme telles | **lots 1–3 faits 8 déc.** (§5 terdecies ; lot 3 : BFS de la guerre et des manœuvres retirés, renvois aux explorateurs) : les drapeaux du graphe de simulation remplacés par des renvois vérifiés aux explorateurs, 5 obligations non prouvées au cliquet (les gardes spatiaux prouvés par FLT-7, une commande unique `pilotcmd.ts`), S-P1/S-P2/S-P4/S-P6 retirés, les 16 suites étiquetées par nature ; un défaut corrigé (le FMGC de l'A320 gardé à travers un changement d'appareil) ; **lot 4 fait 9 déc.** : les activités explorées sur le vrai contrôleur (`activities-explore`, ACT-1/ACT-2), une seule autorité (`controller/activity.ts`), 26 paires simultanées et ⌫ pendant une démonstration corrigés, BFS A-P1…A-P4 retiré ; suite : BFS des piliers restants (EVA, cartes et roues, avionique), transitions UI |
 | V11 | Couverture des parcours : arêtes du graphe produit parcourues, trous listés | **lot 1 fait 8–9 déc.** (§5 quindecies) : les arêtes des trois machines déclarées que le vrai code parcourt, comptées par leurs explorateurs (`src/verify/coverage.ts`) — Escape 28/28, modes 32/32 (les pas d'environnement n'étaient jugés par rien : jugés), guidage 518/733 (215 trous listés au cliquet, `tests/verify/coverage-baseline.ts`) ; reste : le guidage par les mondes qui manquent (fins d'automatismes, refus par conditions, autopilote de guerre), les e2e `journey` et les transitions de l'UI (V10) dans le même compte |
 
 ## 5. Mesures V1 (8 déc. 2026, M1 Max, HEAD `3eeda2312` + V1, `bun test tests/verify/`)
@@ -880,6 +880,53 @@ Aucune ne fait tourner le jeu ; le message final le dit et renvoie à `check:exp
 - **Mis à jour** : le tableau de bord (`scripts/dashboard/proofs.ts` : cartes simulation, guerre et manœuvres, dont la
   liste S-P devenue fausse), la cartographie de la guerre, les natures dans `check:proofs`.
 - **Vérifié** : `war-graph`, `system-pillars`, `sim-graph` (23/23), `check:proofs`, `tsc` et Biome.
+
+**Lot 4 (9 déc. 2026) : les activités explorées sur le vrai contrôleur, une seule autorité.**
+
+- **Explorateur.** `tests/verify/activities-explore.test.ts` lance les activités par les fonctions de départ du contrôleur
+  (celles qu'appellent les menus, la roue, TARS et le salon), dans tous les ordres, sur le F-35B en vol :
+  - une mission aérienne, un combat, une leçon (canon, démonstration), un défi, une qualification, une figure ;
+  - mêlées à « Quitter l'activité » (Pause), ⌫, l'éjection et le passage à l'A320.
+  - **Invariants.**
+    - **ACT-1:ONE-ACTIVITY** : une activité à la fois. Les compositions voulues sont déclarées dans le test, à part du code :
+      le monde de combat fait pour une autre activité (`def.mission`), la figure d'une leçon de voltige, la qualification
+      qu'une mission commence.
+    - **ACT-2:LEAVE-ALL** : « Quitter l'activité » n'en laisse aucune.
+    - FLT-1…7.
+- **Premier passage, avant correction.** 26 paires d'activités tournaient ensemble sur le vrai contrôleur : mission et
+  leçon, défi et qualification, combat et figure… Chaque menu de `main.ts` n'arrêtait que les activités auxquelles il
+  pensait. Et **⌫ pendant une démonstration de leçon** laissait la postcombustion (FLT-2) : TARS vole une leçon par sa
+  propre loi (`courseJet`), hors de la table des automatismes. ⌫ coupait les maintiens, et la leçon les remettait à l'image
+  suivante.
+- **Correctifs** (D1 : le dernier ordre gagne).
+  - `src/controller/activity.ts` est la seule autorité : la table des neuf activités (air et espace). `takeActivity` est
+    appelé par chaque départ, une fois ses refus passés. `leaveActivities` remplace la liste écrite à la main dans le
+    `leaveActivity` de `main.ts`.
+  - Une partie commencée par son tout n'arrête rien : la figure d'une leçon, ou la qualification d'une mission
+    (`qualStart(…, { ofMission })`).
+  - `lessonFlying` (`controller/course.ts`) dit si TARS vole l'étape. ⌫ (`releaseAircraft`) arrête alors la leçon, avec son
+    combat et sa figure. `clearAircraftModes` fait de même à l'éjection et au changement d'appareil. Une leçon ne commence
+    pas une fois éjecté (« Éjecté : pas de leçon »). `holdsOn` compte `lesson:tars`, ce que lisent FLT-2, FLT-4 et FLT-5.
+- **Graphe des activités.**
+  - Le BFS écrit à la main (A-P1…A-P4) est retiré.
+  - ACTV-2 renvoie à ACT-1, ACTV-3 à FLT-2 (défini dans `src/verify/flight-invariants.ts`). ACTV-5, renommé
+    `LEAVE-ALL-ON-THE-REAL-CODE`, renvoie à ACT-2.
+  - Les lanceurs de `main.ts` passent en ACTV-4 (atteignabilité), ce qu'ils vérifiaient. ACTV-6 exige que l'entrée de la
+    Pause appelle `leaveActivities(camera)`.
+  - Témoin du graphe : un renvoi à `ACT-99:NOWHERE`, ou à un explorateur absent, est vu.
+- **Témoins sur le vrai code** (règle 3), chacun vu :
+  - la ligne du défi rendue aveugle dans la table : ACT-1, sur 5 départs ;
+  - `aeroStop` neutralisé : ACT-2 ;
+  - `courseOff` neutralisé : FLT-2.
+  - Le passage nominal fait le témoin négatif : 26 états, 90 transitions, 0 cause, en 4 s.
+- **Vérifié.**
+  - L'explorateur des activités : 6/6.
+  - 24 fichiers de tests unitaires (leçons, voltige, défis, qualifications, missions, combat, espace, TARS, guerre,
+    équipage, graphe) : 158/158.
+  - `activities-graph --check` : 0 violation. `tsc` : vert.
+- **Non vérifié.**
+  - Aucun e2e ne lance deux activités à la suite dans la vraie page, ni ⌫ pendant une démonstration de l'école.
+  - Les activités spatiales sont dans la table, mais l'explorateur ne les lance pas : il lui faudrait un monde de vaisseau.
 
 ## 5 quattuordecies. V8 : les ordres de l'équipage sur le vrai contrôleur (8 déc. 2026, M1 Max)
 

@@ -1,6 +1,7 @@
 // The guidance machine's edges no exploration walks yet (docs/PLAN-VERIFICATION-REELLE.md, lot V11) — the holes of its coverage
 // by tests/verify/flight-explore.test.ts at depth 2, every world (8 Dec 2026, M1 Max: 518 of 691 edges walked — 733 before the war autopilot's direct landing on its order, never taken,
-// was taken out of the machine: it lands at its next step). A ratchet: a hole
+// was taken out of the machine: it lands at its next step; 9 Dec 2026, V10 lot 4: 517 of 690 — the war autopilot from a figure
+// taken out too, the figure an activity that ends the mission it needs). A ratchet: a hole
 // walked must leave this list (else the test fails), an edge walked before and lost fails too. Generated from the test's own
 // listing, grouped by event; why each family is a hole is in the plan (§5 quindecies).
 export const GUIDANCE_HOLES: readonly string[] = [

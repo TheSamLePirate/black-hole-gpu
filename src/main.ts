@@ -169,6 +169,7 @@ import { AIR_MISSIONS } from "./game/airmissions";
 import { checkMission, type MissionSpec } from "./game/mission";
 import { ChallengePanel, type ChallengeHost, flyChallenge, flyFight, flyFigure } from "./ui/challengepanel";
 import { aeroBests } from "./controller/aerobatics";
+import { leaveActivities } from "./controller/activity";
 import { FIGURE_ORDER, FIGURES, type FigureId } from "./game/aerobatics";
 import { TimePanel } from "./ui/timepanel";
 import { WeatherPanel, WEATHER_NAMES } from "./ui/weatherpanel";
@@ -4368,17 +4369,11 @@ async function main() {
         return null;
       },
       leaveActivity: () => {
-        // ACTV-6 / WAR-7: Atomic full reset of combat, air/space missions, lessons, challenges & aerobatics
+        // ACTV-6 / WAR-7: every activity ended — the game's one table (controller/activity.ts), proved by the activities'
+        // explorer (tests/verify/activities-explore.test.ts, ACT-2:LEAVE-ALL) —, then the page's own: the war's watch, the
+        // traced flight's mission
         warWatch = null;
-        if (camera.mission) camera.missionAbort();
-        if (camera.combat) camera.combatEnd();
-        if (camera.course) camera.courseOff();
-        if (camera.spaceMission) camera.spaceMission = null;
-        if (camera.challengeHud(() => null)) camera.challengeAbort();
-        if (camera.spaceChal) camera.spaceChal = null;
-        if (camera.spaceCourse) camera.spaceCourse = null;
-        if (camera.qual) camera.qual = null;
-        if (camera.aero) camera.aeroStop();
+        leaveActivities(camera);
         if (mission.active) mission.stop();
         camera.instr = null;
         panel.toast(tr({ fr: "Activité quittée — retour au vol libre", en: "Activity ended — back to free flight" }));

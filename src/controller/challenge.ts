@@ -24,6 +24,7 @@ import { unitsOf } from "../ui/unitsys";
 import { altitudeOver, bodyFixedOf, groundRelief } from "../system/our-surface";
 import { store } from "../util/storage";
 import type { CameraController } from "../controls";
+import { takeActivity } from "./activity";
 
 type V3 = [number, number, number];
 const D = Math.PI / 180;
@@ -90,6 +91,8 @@ function heightNow(c: CameraController, cam: ReturnType<typeof cameraFrame>): nu
 
 /** A challenge begun (the craft already placed at its start — ui/challengepanel.ts). */
 function challengeStart(this: CameraController, def: ChallengeDef) {
+  // (every other activity ended — the last one begun wins: controller/activity.ts)
+  takeActivity(this, "challenge");
   this.chal = {
     def,
     gates: (def.gates ?? []).map((g) => ({ ...g, alt: relief(g.lat, g.lon) + g.agl })),

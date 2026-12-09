@@ -3,6 +3,7 @@
 // the site then —, or failed past its time; the result, its medal, the best kept on this device, said in a report.
 
 import type { CameraController } from "../controls";
+import { takeActivity } from "./activity";
 import { holds } from "../game/spacecourse";
 import {
   keepBest,
@@ -46,6 +47,7 @@ export const spaceBests = (): Record<string, SpaceBest> => store.getJSON<Record<
 function spaceChallengeBegin(this: CameraController, id: SpaceChallengeId): string {
   const C = SPACE_CHALLENGES.find((x) => x.id === id);
   if (!C) return t("No such challenge");
+  takeActivity(this, "spaceChal");
   this.spaceChal = { C, t: 0, spent0: this.spent, gMax: 0, held: 0, body: "" };
   // (the hoverslam: the engine off, falling)
   if (C.freefall) {

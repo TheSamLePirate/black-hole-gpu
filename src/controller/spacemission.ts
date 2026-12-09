@@ -4,6 +4,7 @@
 // next chapter opened when a chapter is flown whole.
 
 import type { CameraController } from "../controls";
+import { takeActivity } from "./activity";
 import { holds } from "../game/spacecourse";
 import { CAMPAIGN, objText, SPACE_MISSIONS, type SpaceMission, type SpaceMissionId } from "../game/spacemissions";
 import type { RangerStatus } from "../game/status";
@@ -42,6 +43,7 @@ export const campaignDone = (): number => store.getJSON<number>(KEY, 0);
 function spaceMissionBegin(this: CameraController, id: SpaceMissionId | SpaceMission): string {
   const M = typeof id === "string" ? SPACE_MISSIONS.find((x) => x.id === id) : id;
   if (!M) return t("No such mission");
+  takeActivity(this, "spaceMission");
   this.spaceMission = { M, i: 0, t: 0, spent0: this.spent, held: 0, injected: 0, said: 0, results: [] };
   this.onLessonSay?.(tf("Objective: {0}", objText(M.objectives[0]!)));
   return tf("Mission: {0}", t(M.title));

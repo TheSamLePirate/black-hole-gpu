@@ -71,6 +71,7 @@ export const CONTROLLER_OWNERSHIP: Record<string, PillarOwner> = {
   "guidance.ts": "maneuvers-graph",
   "a320taxi.ts": "a320-avionics-graph",
   "aar.ts": "maneuvers-graph",
+  "activity.ts": "activities-graph",
   "aerobatics.ts": "activities-graph",
   "airfleet.ts": "war-graph",
   "airportview.ts": "camera-graph",
@@ -929,27 +930,33 @@ export function verifyCompletenessGraph(opts: { repoRoot?: string; injectBug?: b
     }
   }
 
-  // ---- META-12: AST behavioral contract — Pause `leaveActivity` must reset EVERY activity state
+  // ---- META-12: Pause `leaveActivity` resets EVERY activity state — since V10 lot 4 (9 Dec 2026) through the game's one table
+  // (controller/activity.ts leaveActivities: each activity's own end, ACT-2:LEAVE-ALL proved by the activities' explorer on the
+  // real controller); before, the nine ends were listed here and in main.ts by hand. Checked: main.ts calls it, and the table
+  // names each activity's end.
   const leaveActIdx = mainSrc.indexOf("leaveActivity: () => {");
   const leaveActBlock = leaveActIdx >= 0 ? mainSrc.slice(leaveActIdx, leaveActIdx + 1200) : "";
+  const actSrc = readFileSync(join(srcRoot, "controller/activity.ts"), "utf8");
   const requiredActivityResets = [
-    "camera.missionAbort()",
-    "camera.combatEnd()",
-    "camera.courseOff()",
-    "camera.spaceMission = null",
-    "camera.challengeAbort()",
-    "camera.spaceChal = null",
-    "camera.spaceCourse = null",
-    "camera.qual = null",
-    "camera.aeroStop()",
-    "camera.instr = null",
+    ...["leaveActivities(camera)", "camera.instr = null"].map((s) => ({ s, where: leaveActBlock })),
+    ...[
+      "c.missionAbort()",
+      "c.combatEnd()",
+      "c.courseOff()",
+      "c.spaceMission = null",
+      "c.challengeAbort()",
+      "c.spaceChal = null",
+      "c.spaceCourse = null",
+      "c.qualStop()",
+      "c.aeroStop()",
+    ].map((s) => ({ s, where: actSrc })),
   ];
-  for (const stmt of requiredActivityResets) {
-    if (!leaveActBlock.includes(stmt)) {
+  for (const { s: stmt, where } of requiredActivityResets) {
+    if (!where.includes(stmt)) {
       violations.push({
         id: `meta-12:leave-activity-missing:${stmt}`,
         invariant: invs[11],
-        message: `Pause leaveActivity() in src/main.ts is missing atomic reset: ${stmt}.`,
+        message: `Pause leaveActivity() (src/main.ts → controller/activity.ts leaveActivities) is missing atomic reset: ${stmt}.`,
       });
     }
   }

@@ -53,13 +53,18 @@ for (const s of states) {
     // (the war autopilot, its mission's objective a landing, engages its approach at its NEXT step, not as it is given — the « end »
     //  edge below: V11's coverage found « take:warAuto → ils/trap/deck » never taken from any of 14 states, the machine promising
     //  more than the code does)
+    // (a figure is an activity too — controller/activity.ts, V10 lot 4: begun, it ended the mission the war autopilot needs; the
+    //  war autopilot is refused from a figure — the edge left out, found by the coverage's ratchet, 9 Dec 2026)
+    const blocked = s === "f35:aero" && id === "warAuto";
     T.push({
       from: s,
       event: `take:${id}`,
-      to: may ? [`${craft}:${id}` as GuidanceState, "="] : ["="],
-      note: may
-        ? "the last order wins: it alone flies — or it is refused (no runway, no carrier near…) and nothing changes"
-        : "the F-35's: refused on the A320",
+      to: may && !blocked ? [`${craft}:${id}` as GuidanceState, "="] : ["="],
+      note: blocked
+        ? "the war autopilot wants a mission: a figure begun has ended it"
+        : may
+          ? "the last order wins: it alone flies — or it is refused (no runway, no carrier near…) and nothing changes"
+          : "the F-35's: refused on the A320",
     });
   }
   T.push({

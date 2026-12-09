@@ -1,0 +1,218 @@
+import { describe, expect, setDefaultTimeout, test } from "bun:test";
+import { ACTIVITIES, leaveActivities } from "../../src/controller/activity";
+import { CameraController } from "../../src/controls";
+import { fleet } from "../../src/fleet";
+import { CHALLENGES } from "../../src/game/challenges";
+import { SCENARIOS } from "../../src/game/scenarios";
+import { flightViolations } from "../../src/verify/flight-invariants";
+import { flightKey } from "../../src/verify/flight-state";
+import type { Run } from "../helpers/flight";
+import { type ExploreAction, type ExploreSpec, explore } from "./explorer";
+import { FLIGHT_ACTIONS, teardownWorld, WORLDS } from "./flight-world";
+
+// The game's activities, explored on the REAL controller (docs/PLAN-VERIFICATION-REELLE.md, lot V10 — the activities graph's
+// A-P1…A-P4 were a hand-written BFS, its ACTV-2/ACTV-6 names looked for in main.ts): an air mission, a fight, a lesson, a
+// challenge, a carrier qualification, a figure of aerobatics — each begun by the controller's own start function, as the menus,
+// the wheel, TARS and the room begin them —, mixed with Backspace, the ejection, a change of craft and the pause's « leave the
+// activity ». Judged:
+//   ACT-1:ONE-ACTIVITY — at most one activity at a time (the last one begun: Sam's D1), but those composed by design, declared
+//   HERE apart from the game's table (controller/activity.ts): a world of combat made for another one (`def.mission`), a figure
+//   lesson's own figure, a mission's own qualification;
+//   ACT-2:LEAVE-ALL — the pause's « leave the activity » leaves none;
+//   and the flight's FLT-1…7 (FLT-2: a lesson TARS flies is an automation — ⌫ ends it).
+// First run (9 Dec 2026, before controller/activity.ts): 26 pairs at once — a mission and a lesson, a challenge and a
+// qualification… — and ⌫ in a lesson's demonstration leaving the afterburner, set again by the lesson at its next frame.
+
+setDefaultTimeout(600_000);
+const DEPTH = Number(process.env.EXPLORE_DEPTH ?? 2);
+
+/** The activities, read from the controller's fields (as main.ts's activeActivity reads them) — not the game's table. */
+const FIELDS: Record<string, (r: Run) => boolean> = {
+  mission: ({ c }) => !!c.mission,
+  combat: ({ c }) => !!c.combat && !c.combat.def.mission,
+  course: ({ c }) => !!c.course,
+  challenge: ({ c }) => !!c.chal,
+  qual: ({ c }) => !!c.qual,
+  aero: ({ c }) => !!c.aero || !!c.aeroPending,
+};
+/** The activities under way, the compositions by design declared apart: a figure lesson's own figure, a mission's own
+ *  qualification. */
+function activeOf(r: Run): string[] {
+  const c = r.c;
+  const fig = c.aero?.id ?? c.aeroPending?.id;
+  return Object.keys(FIELDS).filter(
+    (k) =>
+      FIELDS[k]!(r) &&
+      !(k === "aero" && !!c.course && (c.course.id as string) === fig) &&
+      !(k === "qual" && !!c.mission && !!c.qual?.ofMission),
+  );
+}
+
+const D = Math.PI / 180;
+const pilot = (id: string) => FLIGHT_ACTIONS.find((a) => a.id === id)!;
+const STARTS: ExploreAction<Run>[] = [
+  {
+    id: "mission",
+    run: ({ c }) => {
+      const g = c.geoNow();
+      if (!g) return "not in the air";
+      c.missionStart({
+        v: 1,
+        id: "vfy",
+        title: "VFY",
+        brief: "",
+        start: { lat: g.lat, lon: g.lon, alt: 3000, hdg: g.track / D, speed: 200 },
+        units: [],
+        objectives: [{ id: "o1", text: "north", kind: "reach", at: { lat: g.lat + 1, lon: g.lon, radius: 500 } }],
+      });
+      return undefined;
+    },
+  },
+  {
+    id: "combat",
+    run: ({ c }) => {
+      const g = c.geoNow();
+      if (g) c.combatStart({ ...SCENARIOS.find((s) => s.id === "drones")!, anchor: { lat: g.lat, lon: g.lon } });
+    },
+  },
+  { id: "course", run: ({ c }) => void c.courseStart("guns", "demo") },
+  { id: "challenge", run: ({ c }) => c.challengeStart(CHALLENGES[0]!) },
+  { id: "qual", run: ({ c }) => void c.qualStart("day") },
+  { id: "aero", run: ({ c }) => void c.aeroStart("loop", "demo") },
+];
+const ACTIONS: ExploreAction<Run>[] = [
+  ...STARTS,
+  // (the pause's « leave the activity »: main.ts's leaveActivity, its controller's part)
+  { id: "leave", run: ({ c }) => void leaveActivities(c) },
+  pilot("release"),
+  pilot("eject"),
+  pilot("switch:a320"),
+];
+
+interface Before {
+  craft: string;
+  broken: string[];
+  over: boolean;
+}
+
+function spec(causes: Map<string, string[]>, depth = DEPTH): ExploreSpec<Run> {
+  let path: string[] = [];
+  return {
+    setup: () => {
+      path = [];
+      return WORLDS[0]!.setup();
+    },
+    teardown: (r) => {
+      leaveActivities(r.c);
+      teardownWorld(r);
+    },
+    actions: ACTIONS.map((a) => ({ id: a.id, run: (r: Run) => (path.push(a.id), a.run(r)) })),
+    key: (r) => `${flightKey(r.c)}|${activeOf(r).join("+") || "-"}`,
+    before: (r): Before => ({
+      craft: fleet.active,
+      broken: flightViolations(r.c, { action: "-" }).map((x) => x.id),
+      over: activeOf(r).length > 1,
+    }),
+    check: (r, action, before) => {
+      const b = before as Before | undefined;
+      const act = action.replace(/:settled$/, "");
+      const out = flightViolations(r.c, { action: act, craftBefore: b?.craft }).filter((x) => !b?.broken.includes(x.id));
+      const on = activeOf(r);
+      if (on.length > 1 && !b?.over) out.push({ id: "ACT-1:ONE-ACTIVITY", why: `${act}: ${on.join(" + ")}` });
+      if (act === "leave" && on.length) out.push({ id: "ACT-2:LEAVE-ALL", why: `left after « leave »: ${on.join(", ")}` });
+      for (const x of out) {
+        const k = `${x.id} ${act}`;
+        if (!causes.has(k)) causes.set(k, [...path, `(${x.why})`]);
+      }
+      return out;
+    },
+    settle: (r) => void r.fly(1 / 3),
+    depth,
+  };
+}
+
+describe("V10 — the activities, explored on the real controller", () => {
+  test(`the activities begun in every order, « leave », Backspace, the ejection, a change of craft — depth ${DEPTH}`, () => {
+    const causes = new Map<string, string[]>();
+    const r = explore(spec(causes));
+    console.log(
+      `  ${r.states} states, ${r.transitions} transitions, ${Math.round(r.ms)} ms; ${causes.size} cause(s)` +
+        [...causes].map(([k, p]) => `\n    ${k}  ← ${p.join(" › ")}`).join("") +
+        r.thrown.map((x) => `\n    ! ${x.path.join(" › ")}: ${x.error}`).join(""),
+    );
+    expect(r.thrown).toEqual([]);
+    expect([...causes.keys()]).toEqual([]);
+  });
+
+  test("the starts reach: each one begins its activity, alone, on the F-35 in the air", () => {
+    for (const s of STARTS) {
+      const r = WORLDS[0]!.setup();
+      try {
+        s.run(r);
+        r.fly(1 / 3);
+        expect([s.id, activeOf(r)]).toEqual([s.id, [s.id]]);
+      } finally {
+        leaveActivities(r.c);
+        teardownWorld(r);
+      }
+    }
+  });
+
+  test("the compositions by design stay: a figure lesson's own figure, a mission's own qualification", () => {
+    const r = WORLDS[0]!.setup();
+    try {
+      const c = r.c;
+      c.aeroStart("loop", "demo");
+      c.courseStart("loop" as never, "demo");
+      expect([!!c.aero || !!c.aeroPending, !!c.course]).toEqual([true, true]);
+      leaveActivities(c);
+      STARTS[0]!.run(r);
+      c.qualStart("day", { ofMission: true });
+      expect([!!c.mission, !!c.qual]).toEqual([true, true]);
+      // (a qualification the player begins over a mission: the mission ended — the last one begun wins)
+      leaveActivities(c);
+      STARTS[0]!.run(r);
+      c.qualStart("day");
+      expect([!!c.mission, !!c.qual]).toEqual([false, true]);
+    } finally {
+      leaveActivities(r.c);
+      teardownWorld(r);
+    }
+  });
+
+  // (rule 3's positive witnesses: a mutant of the real code each, put back after)
+  const witness = (mutate: () => () => void, id: string) => {
+    const causes = new Map<string, string[]>();
+    const undo = mutate();
+    try {
+      explore(spec(causes));
+    } finally {
+      undo();
+    }
+    console.log(`  ${id}: ${[...causes.keys()].filter((k) => k.startsWith(id)).join(" · ") || "nothing seen"}`);
+    expect([...causes.keys()].some((k) => k.startsWith(`${id} `))).toBe(true);
+  };
+  const swap =
+    <T extends object, K extends keyof T>(o: T, k: K, v: T[K]) =>
+    () => {
+      const was = o[k];
+      o[k] = v;
+      return () => void (o[k] = was);
+    };
+  const row = (id: string) => ACTIVITIES.find((a) => a.id === id)! as { on: (c: CameraController) => boolean };
+  test("witness ACT-1: the table blind to the challenge — begun over, never ended (before V10)", () =>
+    witness(
+      swap(row("challenge"), "on", () => false),
+      "ACT-1:ONE-ACTIVITY",
+    ));
+  test("witness ACT-2: the figure's end let go — the pause's « leave » leaves it flying", () =>
+    witness(
+      swap(CameraController.prototype, "aeroStop", () => {}),
+      "ACT-2:LEAVE-ALL",
+    ));
+  test("witness FLT-2: the lesson's end let go — ⌫ in a demonstration, TARS flying on (before V10)", () =>
+    witness(
+      swap(CameraController.prototype, "courseOff", () => {}),
+      "FLT-2:RELEASE-ALL",
+    ));
+});

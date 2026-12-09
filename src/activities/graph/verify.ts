@@ -1,17 +1,31 @@
 /**
  * Pillar 7 — Activities Graph: Missions (Air & Space), Flight School / Lessons,
- * Challenges, Aerobatics Figures & Exceptional Flights (`ACTV-1..ACTV-5` + BFS).
+ * Challenges, Aerobatics Figures & Exceptional Flights (`ACTV-1..ACTV-6`).
+ * Since V10 (9 Dec 2026) the behaviour is proved on the real controller by the activities' explorer
+ * (tests/verify/activities-explore.test.ts): ACTV-2, ACTV-3 and ACTV-5 are references to its invariants (ProofRef) — they
+ * replaced a hand-written BFS (A-P1…A-P4) that modelled no line of the game and a list of names looked for in main.ts, while
+ * the real controller ran 26 pairs of activities at once.
  */
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { type ProofRef, proofRefIssues } from "../../verify/proof-ref";
 
 export type ActivityInvariantId =
   | "ACTV-1:GROUNDING-AND-INTEGRITY"
   | "ACTV-2:MUTUAL-EXCLUSION-OF-ACTIVITIES"
   | "ACTV-3:BACKSPACE-AND-ABORT-SAFETY"
   | "ACTV-4:TARS-AND-BH-REACHABILITY"
-  | "ACTV-5:BFS-MODEL-CHECK-ZERO-COUNTEREXAMPLES"
+  | "ACTV-5:LEAVE-ALL-ON-THE-REAL-CODE"
   | "ACTV-6:CLEAN-EXIT-AND-PAUSE-REACHABILITY";
+
+const ACTIVITIES_EXPLORE = "tests/verify/activities-explore.test.ts";
+/** The properties proved on the real controller: one activity at a time (the last one begun wins, D1), Backspace ending a
+ *  lesson TARS flies with the rest, the pause's « leave the activity » leaving none. */
+export const ACTIVITY_PROOFS: Record<"mutex" | "release" | "leave", ProofRef> = {
+  mutex: { test: ACTIVITIES_EXPLORE, invariant: "ACT-1:ONE-ACTIVITY" },
+  release: { test: ACTIVITIES_EXPLORE, invariant: "FLT-2:RELEASE-ALL", definedIn: "src/verify/flight-invariants.ts" },
+  leave: { test: ACTIVITIES_EXPLORE, invariant: "ACT-2:LEAVE-ALL" },
+};
 
 export interface ActivityMachineSpec {
   id: string;
@@ -80,72 +94,10 @@ export interface ActivityViolation {
   message: string;
 }
 
-export interface ActivityModelCheckResult {
-  states: number;
-  transitions: number;
-  counterexamples: string[];
-}
-
-/**
- * Exhaustive BFS over coupled activity state:
- *   active ∈ { "none", "airMission", "spaceMission", "lesson", "challenge", "aeroDemo", "aeroJudge", "exceptional", "overlap" }
- *   hudOpen ∈ boolean
- *   paused ∈ boolean
- *
- * Proves:
- *   A-P1: Strict mutual exclusion (never two competing activities active simultaneously)
- *   A-P2: Activity HUD is only open while an activity is active
- *   A-P3: Abort / Backspace always returns cleanly to active="none" & paused=false
- *   A-P4: Liveness — every activity can reach completion or clean abort back to free flight
- */
-export function runActivitiesModelCheck(injectBug = false): ActivityModelCheckResult {
-  type Act = "none" | "airMission" | "spaceMission" | "lesson" | "challenge" | "aeroDemo" | "aeroJudge" | "exceptional" | "overlap";
-  interface S {
-    active: Act;
-    hudOpen: boolean;
-    paused: boolean;
-  }
-  const key = (s: S) => `${s.active}|${s.hudOpen ? 1 : 0}|${s.paused ? 1 : 0}`;
-  const init: S = { active: "none", hudOpen: false, paused: false };
-  const visited = new Set<string>([key(init)]);
-  const queue: S[] = [init];
-  const counterexamples: string[] = [];
-  let transitions = 0;
-
-  const allActs: Act[] = ["airMission", "spaceMission", "lesson", "challenge", "aeroDemo", "aeroJudge", "exceptional"];
-
-  while (queue.length > 0) {
-    const s = queue.shift()!;
-    if (s.active === "overlap") counterexamples.push(`A-P1 violated: overlapping activities in ${key(s)}`);
-    if (s.active === "none" && s.hudOpen) counterexamples.push(`A-P2 violated: stale activity HUD open in ${key(s)}`);
-
-    const nexts: S[] = [];
-    // Start any activity (must cleanly replace any previous one)
-    for (const a of allActs) {
-      const nextAct: Act = injectBug && s.active !== "none" && s.active !== a ? "overlap" : a;
-      nexts.push({ active: nextAct, hudOpen: true, paused: false });
-    }
-    // Pause / resume
-    nexts.push({ ...s, paused: !s.paused });
-    // Finish / abort / Backspace
-    nexts.push({ active: "none", hudOpen: false, paused: false });
-
-    for (const n of nexts) {
-      transitions++;
-      const k = key(n);
-      if (!visited.has(k)) {
-        visited.add(k);
-        queue.push(n);
-      }
-    }
-  }
-
-  return { states: visited.size, transitions, counterexamples };
-}
-
 export interface ActivitiesVerificationReport {
   machines: number;
-  modelCheck: ActivityModelCheckResult;
+  /** the references to the explorer's invariants, and what is wrong with each (empty: real) */
+  proofs: { claim: string; ref: ProofRef; issues: string[] }[];
   violations: ActivityViolation[];
   summary: Record<ActivityInvariantId, { pass: boolean; errors: number }>;
 }
@@ -155,11 +107,13 @@ const ALL_INV: ActivityInvariantId[] = [
   "ACTV-2:MUTUAL-EXCLUSION-OF-ACTIVITIES",
   "ACTV-3:BACKSPACE-AND-ABORT-SAFETY",
   "ACTV-4:TARS-AND-BH-REACHABILITY",
-  "ACTV-5:BFS-MODEL-CHECK-ZERO-COUNTEREXAMPLES",
+  "ACTV-5:LEAVE-ALL-ON-THE-REAL-CODE",
   "ACTV-6:CLEAN-EXIT-AND-PAUSE-REACHABILITY",
 ];
 
-export function verifyActivitiesGraph(opts: { repoRoot?: string; injectModelBug?: boolean } = {}): ActivitiesVerificationReport {
+export function verifyActivitiesGraph(
+  opts: { repoRoot?: string; proofs?: Partial<typeof ACTIVITY_PROOFS> } = {},
+): ActivitiesVerificationReport {
   const root = opts.repoRoot ?? resolve(import.meta.dir, "../../..");
   const violations: ActivityViolation[] = [];
   const read = (rel: string) => {
@@ -186,32 +140,28 @@ export function verifyActivitiesGraph(opts: { repoRoot?: string; injectModelBug?
     }
   }
 
-  // ACTV-2: Mutual exclusion hooks present in main.ts
+  // ACTV-2, ACTV-3, ACTV-5: proved on the real controller — the explorer's invariants, their references checked real
+  const P = { ...ACTIVITY_PROOFS, ...opts.proofs };
+  const claims: [keyof typeof ACTIVITY_PROOFS, ActivityInvariantId, string][] = [
+    ["mutex", "ACTV-2:MUTUAL-EXCLUSION-OF-ACTIVITIES", "one activity at a time, the last one begun wins"],
+    ["release", "ACTV-3:BACKSPACE-AND-ABORT-SAFETY", "Backspace lets every automation go, a lesson TARS flies with them"],
+    ["leave", "ACTV-5:LEAVE-ALL-ON-THE-REAL-CODE", "the pause's « leave the activity » leaves none"],
+  ];
+  const proofs = claims.map(([k, inv, claim]) => ({ claim, inv, ref: P[k], issues: proofRefIssues(P[k], read) }));
+  for (const p of proofs)
+    for (const i of p.issues) violations.push({ id: `${p.inv.slice(0, 6).toLowerCase()}-proof:${i}`, invariant: p.inv, message: i });
+
+  // ACTV-4: TARS & __bh reachability — and the page's launchers (main.ts)
   const mainSrc = read("src/main.ts") ?? "";
   for (const hook of ["airMissions.fly", "flyChallenge", "flyFigure", "flightSchool", "spaceChallengePlace"]) {
     if (!mainSrc.includes(hook)) {
       violations.push({
-        id: `actv2-missing-hook:${hook}`,
-        invariant: "ACTV-2:MUTUAL-EXCLUSION-OF-ACTIVITIES",
+        id: `actv4-missing-hook:${hook}`,
+        invariant: "ACTV-4:TARS-AND-BH-REACHABILITY",
         message: `main.ts missing activity launcher "${hook}"`,
       });
     }
   }
-
-  // ACTV-3: Backspace & release stops aerobatics + missions
-  // (since V4 release.ts lets every automation go through the arbiter's table — controller/guidance.ts releaseGuidance —: the
-  // figures' owner there, `c.aeroStop()`; FLT-2 proves it on the real controller)
-  const relSrc = read("src/controller/release.ts") ?? "";
-  const guidSrc = read("src/controller/guidance.ts") ?? "";
-  if (!relSrc.includes("releaseGuidance(this)") || !guidSrc.includes("c.aeroStop()")) {
-    violations.push({
-      id: "actv3-release-aero",
-      invariant: "ACTV-3:BACKSPACE-AND-ABORT-SAFETY",
-      message: "release.ts must call this.aeroStop() on Backspace and clearAircraftModes()",
-    });
-  }
-
-  // ACTV-4: TARS & __bh reachability
   const gtSrc = read("src/ai/game-tools.ts") ?? "";
   if (!gtSrc.includes("mission") || (!gtSrc.includes("school") && !gtSrc.includes("challenge") && !gtSrc.includes("flight_action"))) {
     violations.push({
@@ -219,12 +169,6 @@ export function verifyActivitiesGraph(opts: { repoRoot?: string; injectModelBug?
       invariant: "ACTV-4:TARS-AND-BH-REACHABILITY",
       message: "game-tools.ts missing activity reachability anchors",
     });
-  }
-
-  // ACTV-5: BFS Model-Check
-  const modelCheck = runActivitiesModelCheck(!!opts.injectModelBug);
-  for (const cx of modelCheck.counterexamples) {
-    violations.push({ id: `actv5-cx:${cx}`, invariant: "ACTV-5:BFS-MODEL-CHECK-ZERO-COUNTEREXAMPLES", message: cx });
   }
 
   // ACTV-6: Clean lesson/activity exit & Pause menu reachability
@@ -239,11 +183,12 @@ export function verifyActivitiesGraph(opts: { repoRoot?: string; injectModelBug?
       });
     }
   }
-  if (!pauseSrc.includes("pause-leave-activity") || !mainSrc.includes("leaveActivity:")) {
+  // (the pause's item wired to the game's one table — controller/activity.ts leaveActivities, what ACT-2 proves)
+  if (!pauseSrc.includes("pause-leave-activity") || !/leaveActivity: \(\) => \{[\s\S]{0,600}?leaveActivities\(camera\)/.test(mainSrc)) {
     violations.push({
       id: "actv6-pause-leave-activity",
       invariant: "ACTV-6:CLEAN-EXIT-AND-PAUSE-REACHABILITY",
-      message: "Pause menu must expose pause-leave-activity wired to leaveActivity() in src/main.ts.",
+      message: "Pause menu must expose pause-leave-activity wired to leaveActivity() → leaveActivities(camera) in src/main.ts.",
     });
   }
 
@@ -252,5 +197,10 @@ export function verifyActivitiesGraph(opts: { repoRoot?: string; injectModelBug?
     const errors = violations.filter((v) => v.invariant === inv).length;
     summary[inv] = { pass: errors === 0, errors };
   }
-  return { machines: ACTIVITY_MACHINES.length, modelCheck, violations, summary };
+  return {
+    machines: ACTIVITY_MACHINES.length,
+    proofs: proofs.map(({ claim, ref, issues }) => ({ claim, ref, issues })),
+    violations,
+    summary,
+  };
 }

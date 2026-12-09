@@ -24,6 +24,7 @@ import { fleet } from "../fleet";
 import { store } from "../util/storage";
 import { VESSELS } from "../vessels";
 import type { CameraController } from "../controls";
+import { takeActivity } from "./activity";
 
 /** A figure's cue, in the language and the units shown: its entry's speed for "{v}". */
 function cueText(c: CameraController, F: { cues: readonly string[]; entry: { v: number } }, i: number): string {
@@ -144,6 +145,8 @@ function aeroStart(this: CameraController, id: FigureId | "box", mode: "demo" | 
     id = AERO_BOX[0]!;
     mode = "judge";
   }
+  // (every other activity ended — the last one begun wins: controller/activity.ts —, but the figure lesson flying this one)
+  takeActivity(this, "aero", { fig: seq ? undefined : id });
   this.aero = {
     id,
     mode,

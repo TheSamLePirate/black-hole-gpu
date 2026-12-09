@@ -8,6 +8,7 @@
 import type { CameraController } from "../controls";
 import { fleet } from "../fleet";
 import { t } from "../i18n";
+import { lessonFlying } from "./course";
 import { releaseGuidance } from "./guidance";
 import { isAircraft } from "../vessels";
 
@@ -23,6 +24,8 @@ declare module "../controls" {
 function clearAircraftModes(this: CameraController): void {
   // (every automation flying the jet: the arbiter's table — controller/guidance.ts, V4 —, the same list Backspace lets go)
   releaseGuidance(this);
+  // (a lesson TARS flies ends with the jet left — ejected from, or another craft taken: V10's explorer found it flying on)
+  if (lessonFlying(this)) this.courseOff();
   this.a320To = null;
   this.a320Taxi = null;
   this.tank320 = null;
@@ -44,6 +47,11 @@ function releaseAircraft(this: CameraController): string[] {
   if (!isAircraft(fleet.active)) return [];
   // (every automation flying the jet: the arbiter's table — controller/guidance.ts, V4: before, listed here again by hand)
   const let_ = releaseGuidance(this);
+  // (a lesson TARS is flying: ended, its fight and its figure with it — the holds it sets came back at its next frame)
+  if (lessonFlying(this)) {
+    this.courseOff();
+    let_.push(t("the lesson"));
+  }
   if (this.a320To || this.a320Taxi) {
     this.a320To = null;
     this.a320Taxi = null;

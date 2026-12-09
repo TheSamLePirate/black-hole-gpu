@@ -75,13 +75,14 @@ const WAR_MERMAID = `flowchart LR
   BS["⛔ Backspace"] -->|Coupe 100%| Peace`;
 
 const ACTIVITIES_MERMAID = `flowchart LR
-  Free["Vol Libre"] <-->|Exclusivité A-P1| AirM["Missions Air & Éditeur"]
-  Free <-->|Exclusivité A-P1| SpaceM["Missions Espace"]
-  Free <-->|Exclusivité A-P1| School["École & Leçons (Instructeur)"]
-  Free <-->|Exclusivité A-P1| Chal["Défis Air / Espace"]
-  Free <-->|Exclusivité A-P1| Aero["Voltige (Demo / Judge)"]
-  Free <-->|Exclusivité A-P1| Exc["Vols d'Exception"]
-  BS["⛔ Backspace / Abandon"] -->|aeroStop + reset propre| Free`;
+  Free["Vol Libre"] <-->|ACT-1 takeActivity| AirM["Missions Air & Éditeur"]
+  Free <-->|ACT-1 takeActivity| SpaceM["Missions Espace"]
+  Free <-->|ACT-1 takeActivity| School["École & Leçons (Instructeur)"]
+  Free <-->|ACT-1 takeActivity| Chal["Défis Air / Espace"]
+  Free <-->|ACT-1 takeActivity| Aero["Voltige (Demo / Judge)"]
+  Free <-->|placement, hors table| Exc["Vols d'Exception"]
+  BS["⛔ Backspace"] -->|FLT-2 : leçon que TARS vole arrêtée| Free
+  Leave["Pause › Quitter l'activité"] -->|ACT-2 leaveActivities| Free`;
 
 const NET_MERMAID = `flowchart LR
   Off["Hors ligne (Pause locale OK)"] -->|Créer / Rejoindre| Room["Salon Multijoueur (horloge jamais figée N-P1)"]
@@ -284,23 +285,23 @@ export const PILLAR_GUIDES: PillarGuide[] = [
     id: "activities-graph",
     title: "7. Missions, École, Défis, Voltige & Vols d'exception",
     shortTitle: "Activités",
-    metrics: "5 automates · 16 états BFS · 5 invariants",
+    metrics: "5 automates · explorateur du vrai contrôleur · 6 invariants",
     mermaid: ACTIVITIES_MERMAID,
     whatItProves:
       "Missions air/espace, leçons, défis, figures de voltige (demo/judge) et vols d'exception s'enchaînent sans superposition ni état orphelin.",
-    howItWorks: "5 automates d'activités ancrés + 5 invariants ACTV-1..5 + model-checker BFS exhaustif (A-P1..A-P4).",
+    howItWorks:
+      "5 automates d'activités ancrés + 6 invariants ACTV-1..6 ; ACTV-2/3/5 renvoient à l'explorateur des activités sur le vrai contrôleur (tests/verify/activities-explore, V10 9 déc. — le BFS écrit à la main A-P1..A-P4 est retiré).",
     properties: [
-      "A-P1 Exclusivité mutuelle : jamais 2 activités ou HUDs d'objectifs superposés",
-      "A-P2 Aucun HUD d'activité orphelin une fois l'activité terminée",
-      "A-P3 Backspace coupe aussi les démonstrations de voltige (aeroStop)",
-      "A-P4 Vivacité : toute activité revient proprement au vol libre",
+      "ACT-1 Une activité à la fois — le dernier choix l'emporte (une seule autorité : controller/activity.ts), sauf la figure d'une leçon de voltige et la qualification d'une mission",
+      "ACT-2 Pause « Quitter l'activité » n'en laisse aucune",
+      "FLT-2 ⌫ coupe tout, une leçon que TARS vole comprise (avant : la leçon remettait ses maintiens à l'image suivante)",
     ],
     invariants: [
       { id: "ACTV-1", desc: "Grounding 100 % des modules missions, école, défis, voltige, vols d'exception" },
-      { id: "ACTV-2", desc: "Ancrage des lanceurs exclusifs dans main.ts" },
-      { id: "ACTV-3", desc: "Relâchement Backspace & abandon propre (inclut aeroStop)" },
-      { id: "ACTV-4", desc: "Atteignabilité TARS & __bh" },
-      { id: "ACTV-5", desc: "Model-checker BFS exhaustif : 0 contre-exemple" },
+      { id: "ACTV-2", desc: "Exclusivité des activités : renvoi vérifié à ACT-1 (explorateur)" },
+      { id: "ACTV-3", desc: "Backspace : renvoi vérifié à FLT-2 (explorateur des activités)" },
+      { id: "ACTV-4", desc: "Atteignabilité TARS & __bh, lanceurs de main.ts (garde textuelle)" },
+      { id: "ACTV-5", desc: "Pause « Quitter l'activité » : renvoi vérifié à ACT-2 (explorateur)" },
       { id: "ACTV-6", desc: "Sortie propre leçon/mission (courseOff complet + bouton Pause « Quitter l'activité »)" },
     ],
   },

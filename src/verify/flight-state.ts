@@ -4,6 +4,7 @@
 // (tests/verify/flight-explore.test.ts) drives the real controller through sequences of real actions and checks these
 // invariants after each one; the same functions can run in the page (a later lot: __bh.verify, every e2e).
 import { GUIDANCE, type GuidanceOwner, guidanceComposed, guidanceOn } from "../controller/guidance";
+import { lessonFlying } from "../controller/course";
 import type { CameraController } from "../controls";
 import { fleet } from "../fleet";
 
@@ -32,6 +33,8 @@ export function holdsOn(c: CameraController): string[] {
   if (c.tfAgl != null) out.push("terrainFollowing");
   if (c.a320To) out.push("a320To");
   if (c.a320Taxi) out.push("a320Taxi");
+  // (a lesson TARS flies: its own law and the holds it sets again each step — V10)
+  if (lessonFlying(c)) out.push("lesson:tars");
   // (the A320's autopilot and autothrottle are its FMGC's, not the F-35's holds — PLAN-A320-VOL-AAA G1)
   const F = fleet.active === "a320" ? c.a320Fmgc : null;
   if (F?.ap1 || F?.ap2) out.push("a320:ap");

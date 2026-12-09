@@ -112,6 +112,7 @@ export default {
   "No JDAM left": "Plus de JDAM",
   "Weapons: the F-35's": "Armes : celles du F-35",
   "Ejected: no weapons": "Éjecté : plus d'armes",
+  "Ejected: no lesson": "Éjecté : pas de leçon",
   "No {0} left": "Plus d'{0}",
   "AIM-120: lock a target first (Tab)": "AIM-120 : verrouillez d'abord une cible (Tab)",
   "No target for the seeker": "Pas de cible pour l'autodirecteur",

@@ -682,6 +682,19 @@ chacune avec son schéma, ses étapes chiffrées et ses erreurs courantes.
 - **Essayer** : vous volez, l'instructeur regarde, annonce les écarts et rend un **débriefing** (une lettre, une note
   sur 20, les courbes volées contre l'idéal, deux points à travailler).
 
+**Reprendre la main** : **⌫** pendant que TARS vole (la démonstration, ou une étape de TARS en Guidé) **arrête la
+leçon** et vous rend un avion sans aucun automatisme. Avant le 9 déc. 2026, ⌫ coupait les maintiens, puis la leçon les
+remettait à l'image suivante, postcombustion comprise. Pendant une étape qui est la vôtre, ⌫ coupe vos maintiens et la
+leçon continue. La leçon s'arrête aussi quand on s'éjecte ou qu'on change d'appareil, et on ne la commence pas une fois
+éjecté.
+
+**Une activité à la fois** : commencer une leçon, une mission, un combat, un défi, une qualification ou une figure
+**arrête celle en cours**, car le dernier choix l'emporte. Deux compositions sont voulues : la figure d'une leçon de
+voltige, et la qualification qu'une mission commence. Le menu Pause › *Quitter l'activité* les arrête toutes. C'est vérifié
+sur le vrai contrôleur par l'explorateur des activités (`tests/verify/activities-explore.test.ts` : ACT-1, ACT-2, FLT-2),
+pas encore par un e2e. Avant, chaque menu n'arrêtait que les activités auxquelles il pensait : une mission et une leçon,
+ou un défi et une qualification, tournaient ensemble.
+
 **Par `__bh`** : `__bh.flight.school.open()`, `.demo(id)`, `.guided(id)`, `.tryIt(id)` (id : `"first"`, `"circuit"`,
 `"landing"`, `"ils"`, `"case1"`, `"formation"`, `"intercept"`, `"guns"`, ou une figure : `"loop"`, `"immelmann"`…),
 `.state()` (l'étape, son temps, `left`, `stalled`), `__bh.camera.courseLast` (la fin de la dernière leçon) ; un test suit l'état toutes les 2 s

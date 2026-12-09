@@ -6,6 +6,7 @@
 
 import { cameraFrame } from "../camera";
 import type { CameraController } from "../controls";
+import { takeActivity } from "./activity";
 import { fleet } from "../fleet";
 import type { FailureKind } from "../game/systems";
 import {
@@ -54,6 +55,7 @@ const D = 180 / Math.PI;
 function spaceCourseBegin(this: CameraController, id: SpaceLessonId, mode: SpaceRun["mode"]): string {
   const L = SPACE_LESSONS.find((x) => x.id === id);
   if (!L) return t("No such lesson");
+  takeActivity(this, "spaceCourse");
   this.spaceCourse = startRun(L, mode);
   this.spaceStep0 = undefined;
   return tf("Lesson: {0}", t(L.title));

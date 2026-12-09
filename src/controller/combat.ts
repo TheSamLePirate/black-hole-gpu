@@ -42,6 +42,7 @@ import { unitsOf } from "../ui/unitsys";
 import { altitudeOver, bodyFixedOf, groundRelief } from "../system/our-surface";
 import { store } from "../util/storage";
 import type { CameraController } from "../controls";
+import { takeActivity } from "./activity";
 import type { ShipMeshId } from "../ship";
 import type { WreckFall } from "../game/wreckfall";
 
@@ -143,6 +144,9 @@ function groundAt(anchor: { lat: number; lon: number }) {
 
 /** A fight begun (the craft already placed at its start — ui/challengepanel.ts). */
 function combatStart(this: CameraController, def: Scenario, net: { host: boolean; rules: MatchRules } | null = null) {
+  // (a fight: every other activity ended — the last one begun wins, controller/activity.ts; a world made for another one —
+  //  `def.mission`: a mission's, a lesson's, the tanker's — ends nothing)
+  if (!def.mission) takeActivity(this, "combat");
   const L = LOADOUTS[def.loadout];
   const world = new CombatWorld(def.targets, L, groundAt(def.anchor));
   // (its frame's anchor: the fighters' real flight model placed through it — W6)

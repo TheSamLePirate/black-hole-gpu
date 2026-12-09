@@ -27,6 +27,7 @@ import { t, tf } from "../i18n";
 import { unitsOf } from "../ui/unitsys";
 import { VESSELS } from "../vessels";
 import type { CameraController } from "../controls";
+import { takeActivity } from "./activity";
 import { geoidDeg } from "../system/geoid-grid";
 
 const D = Math.PI / 180;
@@ -83,8 +84,13 @@ declare module "../controls" {
 /** A guided lesson begun where the page has placed the craft (its world and its first step at the first frame with
  *  the figures). What to say. */
 function courseStart(this: CameraController, id: CourseId, mode: CourseState["mode"], o: { rwy?: IlsRunway } = {}): string {
+  // (no lesson flown for a pilot under his parachute — the page's placement ends the ejection first: V10's explorer, D1)
+  if (this.ejection) return t("Ejected: no lesson");
   this.course = { id, mode, run: null, rwy: o.rwy };
   this.courseLast = null;
+  // (every other activity ended — the last one begun wins: controller/activity.ts —, but a figure lesson's own figure, begun
+  //  just before by the page: hence once the lesson is set)
+  takeActivity(this, "course");
   return mode === "demo"
     ? t("TARS flies it: watch")
     : mode === "try"
@@ -431,6 +437,17 @@ function leftOf(
 
 /** A demonstration that has not come nearer its step's end this long is given up [s]. */
 export const COURSE_STALL = 90;
+
+/** TARS flying the lesson's step now — a demonstration, or a guided lesson's step of his (before its first frame too: its
+ *  first step is built there, his) —: an automation flying the jet, Backspace's to let go (controller/release.ts). Found by
+ *  the activities' explorer (tests/verify/activities-explore.test.ts, V10, 9 Dec 2026): ⌫ in a demonstration let go the
+ *  holds, the lesson set them again at its next frame, the afterburner on. */
+export function lessonFlying(c: CameraController): boolean {
+  const S = c.course;
+  if (!S || S.mode === "try") return false;
+  const st = S.run?.steps[S.run.i];
+  return !st || st.who === "tars";
+}
 
 /** A frame of the lesson: its world made, its first step begun, its steps followed; its end said. */
 function courseFrame(this: CameraController, dt: number) {

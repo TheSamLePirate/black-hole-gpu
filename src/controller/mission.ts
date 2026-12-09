@@ -25,6 +25,7 @@ import { MISSILES, type TargetKind } from "../game/combat";
 import { t, tf } from "../i18n";
 import { cartToGeodetic, geodeticToCart, WGS84_A, WGS84_F } from "../system/ellipsoid";
 import type { CameraController } from "../controls";
+import { takeActivity } from "./activity";
 import { enuAt } from "./traffic";
 import { bodyFixedOf, groundRelief, platformUnder } from "../system/our-surface";
 import { M_METRES } from "../units";
@@ -105,6 +106,8 @@ const toLl = (a: { lat: number; lon: number }, e: number, n: number) => ({
  */
 function missionStart(this: CameraController, spec: MissionSpec, o: { lead?: boolean; role?: number } = {}) {
   if (this.mission) this.missionAbort();
+  // (every other activity ended — the last one begun wins: controller/activity.ts)
+  takeActivity(this, "mission");
   const anchor = { lat: spec.start.lat, lon: spec.start.lon };
   const role = spec.roles?.length ? Math.min(Math.max(o.role ?? 0, 0), spec.roles.length - 1) : 0;
   const loadout = spec.roles?.[role]?.start?.loadout ?? spec.start.loadout ?? "aa";
@@ -329,7 +332,7 @@ function missionFrame(this: CameraController, dt: number) {
   for (const o of M.run.spec.objectives)
     if (o.kind === "qual" && M.run.state[o.id] === "active" && !M.quals.has(o.id)) {
       M.quals.add(o.id);
-      this.qualStart(o.qual, { auto: o.auto ?? false, passes: o.passes });
+      this.qualStart(o.qual, { auto: o.auto ?? false, passes: o.passes, ofMission: true });
     }
   // (in a room each judges it on his own world, what one has done shared to all — missionApply)
   const outs = missionStep(M.run, worldOf(this, M), dt);

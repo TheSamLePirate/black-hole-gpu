@@ -459,7 +459,29 @@ const CREW_DOMAIN: Domain = {
   mutants: (read) => ["handle", "approachAnswer"].flatMap((f) => stepMutants(read, "src/ui/crew-exec.ts", f)),
 };
 
-export const DOMAINS: Domain[] = [GUIDANCE_DOMAIN, ESCAPE_DOMAIN, MISSIONS_DOMAIN, FLEET_DOMAIN, FORMATION_DOMAIN, CREW_DOMAIN];
+const ACTIVITIES_DOMAIN: Domain = {
+  id: "activities",
+  text: "the activities' one authority: controller/activity.ts (takeActivity, leaveActivities, the compositions), course.ts lessonFlying",
+  threshold: 0.9,
+  verify: [
+    // (the explorer's own runs — not its witnesses, which want a cause —, then the graph's references)
+    ["bun", "test", "tests/verify/activities-explore.test.ts", "-t", "begun in every order|the starts reach|compositions by design"],
+  ],
+  mutants: (read) => [
+    ...["partOf", "activityComposed", "takeActivity", "leaveActivities"].flatMap((f) => stepMutants(read, "src/controller/activity.ts", f)),
+    ...stepMutants(read, "src/controller/course.ts", "lessonFlying"),
+  ],
+};
+
+export const DOMAINS: Domain[] = [
+  GUIDANCE_DOMAIN,
+  ESCAPE_DOMAIN,
+  MISSIONS_DOMAIN,
+  FLEET_DOMAIN,
+  FORMATION_DOMAIN,
+  CREW_DOMAIN,
+  ACTIVITIES_DOMAIN,
+];
 
 /** The copy of the tree the mutants are written into: the code and the tests copied, the dependencies and the assets linked. */
 function makeCopy(): string {

@@ -9,6 +9,7 @@ import { fleet } from "../fleet";
 import { t, tf } from "../i18n";
 import { store } from "../util/storage";
 import type { CameraController } from "../controls";
+import { takeActivity } from "./activity";
 
 const BEST_KEY = "kerr.quals";
 
@@ -27,6 +28,8 @@ export interface QualRun {
   t: number;
   /** refuelled on the deck this time */
   pumped?: boolean;
+  /** begun by a mission's objective: part of it (controller/activity.ts) */
+  ofMission?: boolean;
 }
 
 declare module "../controls" {
@@ -55,12 +58,18 @@ export function qualBests(): Record<string, { gpa: number; qualified: boolean; a
  * set (the hour is the caller's: game/quals.ts utcHourAt), the F-35B's bring-back fuel; flown by the autopilot when
  * `auto`. What to say.
  */
-function qualStart(this: CameraController, id: QualId, o: { kind?: CarrierId; auto?: boolean; passes?: number } = {}): string {
+function qualStart(
+  this: CameraController,
+  id: QualId,
+  o: { kind?: CarrierId; auto?: boolean; passes?: number; ofMission?: boolean } = {},
+): string {
   if (fleet.active !== "f35") return t("Carrier qualification: the F-35's");
   const variant = f35Variant();
   const Q = QUALS[id];
   const kind = o.kind ?? (variant === "C" ? "ford" : (this.carrierNow()[0]?.sp.kind ?? "ford"));
   if (variant === "C" && kind !== "ford") return t("Carrier qualification: the F-35C's on the Ford, its wires");
+  // (every other activity ended — the last one begun wins: controller/activity.ts —, but the mission that begins it)
+  takeActivity(this, "qual", { ofMission: o.ofMission });
   if (!this.carrierNow().some((c) => c.sp.kind === kind)) this.carrierSpawn(kind);
   this.s.wind = Q.wind;
   this.seaSwell = Q.swell;
@@ -76,6 +85,7 @@ function qualStart(this: CameraController, id: QualId, o: { kind?: CarrierId; au
     seenDeck: this.deckLast ?? null,
     onDeck: null,
     t: 0,
+    ofMission: o.ofMission,
   };
   this.onRadio?.(tf("Mother: {0} qualification on {1} — {2} passes. Charlie.", t(Q.name), CARRIER[kind].name, o.passes ?? Q.passes));
   return tf("{0} qualification on {1}", t(Q.name), CARRIER[kind].name);

@@ -65,6 +65,7 @@ export default {
   refuelling: "ravitaillement",
   "terrain following": "suivi de terrain",
   "the hold": "le maintien",
+  "the lesson": "la leçon",
   autopilot: "le pilote automatique",
   // (« recovery » — ⌫'s word for the jet's return to stable flight — is fr-copilot's « rétablissement »: one English text,
   //  one French — tests/i18n.test.ts, the dictionaries agree)
