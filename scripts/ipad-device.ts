@@ -236,12 +236,16 @@ export function followApps(on: (e: { kind: string; app?: string; pid?: number; s
  * The iPad's system log (idevicesyslog, libimobiledevice): its memory lines — jetsam's kills, a WebKit process over its limit,
  * Safari's GPU process or a page gone — each to `on`, with jetsam's own count of the available memory when a line has it [MiB].
  */
-export function followSyslog(on: (line: string, availMiB?: number) => void): { stop(): void } {
+export function followSyslog(on: (line: string, availMiB?: number) => void): { stop(): void; recent(): string[] } {
   let p: ReturnType<typeof Bun.spawn>;
+  // (the last lines of WebKit, the GPU, Metal and the memory, whatever they say: a GPU process gone without a jetsam line — the 9th
+  //  landing at KLAX, 10 Dec 2026: « gpuProcessExited: reason=Crash », 2.2 GiB available — read in them afterwards)
+  const ring: string[] = [];
+  const RING = 400;
   try {
     p = Bun.spawn(["/opt/homebrew/bin/idevicesyslog", "-u", IPAD_UDID], { stdout: "pipe", stderr: "ignore" });
   } catch {
-    return { stop() {} };
+    return { stop() {}, recent: () => [] };
   }
   void (async () => {
     const dec = new TextDecoder();
@@ -253,6 +257,10 @@ export function followSyslog(on: (line: string, availMiB?: number) => void): { s
       const ls = (rest + dec.decode(value, { stream: true })).split("\n");
       rest = ls.pop() ?? "";
       for (const l of ls) {
+        if (/WebKit|memorystatus|jetsam|AGX|IOGPU|Metal|GPU|EXC_RESOURCE|ReportCrash|SpringBoard.*Safari/i.test(l)) {
+          ring.push(l.slice(0, 400));
+          if (ring.length > RING) ring.shift();
+        }
         if (
           !/memorystatus: (killing process|killing_highwater|.*WebKit.*exceeded mem limit)|gpuProcessExited|WebProcessProxy::didClose/.test(
             l,
@@ -264,7 +272,7 @@ export function followSyslog(on: (line: string, availMiB?: number) => void): { s
       }
     }
   })();
-  return { stop: () => p.kill() };
+  return { stop: () => p.kill(), recent: () => ring.slice() };
 }
 
 /** One GPU sample now (the stream's first). */

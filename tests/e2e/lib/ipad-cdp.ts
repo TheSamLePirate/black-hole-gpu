@@ -132,6 +132,16 @@ export async function launchIpad(): Promise<Cdp> {
       killed = `the iPad's GPU process was killed (${/killing process/.test(line) ? "jetsam, the device's memory" : "crash"}) — ${line.slice(0, 160)}${mem.last ? ` — last MEM ${mem.last}` : ""}`;
       say(`LOST ${killed}`);
       onKilled?.();
+      // (the system log's last lines of WebKit, the GPU, Metal and the memory, 5 s on — what came after the loss too —, kept in the
+      //  run's results: the cause of a GPU process gone without a jetsam line)
+      const file = `remote-results/ipad-syslog-${new Date().toISOString().replace(/[:.]/g, "-")}.txt`;
+      const dump = (end: boolean) =>
+        void Bun.write(file, `${syslog.recent().join("\n")}\n`).then(
+          () => end && say(`the system log's last WebKit/GPU/memory lines: ${file}`),
+          () => {},
+        );
+      dump(false);
+      setTimeout(() => dump(true), 5000);
     }
   });
   const mem = { on: MEM, last: "", t0: Date.now(), peak: { gpu: 0, page: 0 }, least: Number.POSITIVE_INFINITY, avail: 0 };
