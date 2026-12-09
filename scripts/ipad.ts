@@ -43,6 +43,75 @@ const clock = () => {
 };
 const say = (s: string) => console.log(`[${clock()}] ${s}`);
 
+// (the iPad as devicectl and libimobiledevice name it — its UDID; IPAD_UDID for another one)
+const IPAD_UDID = process.env.IPAD_UDID ?? "00008103-001915CC1A53001E";
+const BREW = "/opt/homebrew/bin";
+
+/**
+ * The iPad cleaned before a run (Sam, 9 Dec 2026): Safari and every installed app stopped through devicectl — the GPU loss
+ * was jetsam, the device's free memory the limit, what other apps and Safari's kept windows hold counting against the game.
+ * Kept: Tailscale (the run's way to the server) and NordVPN. --no-clean leaves the iPad as it is.
+ */
+function cleanIpad() {
+  const r = Bun.spawnSync(["xcrun", "devicectl", "device", "info", "processes", "--device", IPAD_UDID], { stderr: "ignore" });
+  const stopped: string[] = [];
+  for (const line of r.stdout.toString().split("\n")) {
+    const m = line.match(/^(\d+)\s+(\/\S.*?)\s*$/);
+    if (!m) continue;
+    const path = m[2]!;
+    // (an app's own executable — not its extensions —: …/Bundle/Application/<id>/<Name>.app/<exe>)
+    if (!/\/Bundle\/Application\/[^/]+\/[^/]+\.app\/[^/]+$/.test(path) || /Tailscale|NordVPN/.test(path)) continue;
+    Bun.spawnSync(["xcrun", "devicectl", "device", "process", "terminate", "--device", IPAD_UDID, "--pid", m[1]!], {
+      stdout: "ignore",
+      stderr: "ignore",
+    });
+    stopped.push(path.split("/").pop()!);
+  }
+  say(`iPad cleaned: ${stopped.length ? stopped.join(", ") : "no app running"} stopped`);
+}
+
+/**
+ * The iPad's system log followed during the run (idevicesyslog, libimobiledevice on kerr-mini): jetsam's kills, the
+ * processes over their memory limits, the GPU process's exits, and the device's free memory (memorystatus_available_pages,
+ * pages of 16 KiB) — PLAN-REGLAGES-MACHINES M2: the loss read from the system, not guessed. --no-syslog: not followed.
+ */
+const sys = { lines: [] as string[], freeMin: Number.POSITIVE_INFINITY, freeLast: 0, kill: null as (() => void) | null };
+function followSyslog() {
+  let p: ReturnType<typeof Bun.spawn>;
+  try {
+    p = Bun.spawn([`${BREW}/idevicesyslog`, "-u", IPAD_UDID], { stdout: "pipe", stderr: "ignore" });
+  } catch {
+    say("system log: idevicesyslog missing (brew install libimobiledevice) — not followed");
+    return;
+  }
+  sys.kill = () => p.kill();
+  void (async () => {
+    const dec = new TextDecoder();
+    let rest = "";
+    for await (const chunk of p.stdout as ReadableStream<Uint8Array>) {
+      const text = rest + dec.decode(chunk);
+      const ls = text.split("\n");
+      rest = ls.pop() ?? "";
+      for (const l of ls) {
+        const free = l.match(/memorystatus_available_pages:? (\d+)/);
+        if (free) {
+          sys.freeLast = Number(free[1]);
+          sys.freeMin = Math.min(sys.freeMin, sys.freeLast);
+        }
+        if (
+          /memorystatus: (killing process|killing_highwater|.*WebKit.*exceeded mem limit)|gpuProcessExited|WebProcessProxy::didClose/.test(
+            l,
+          )
+        ) {
+          sys.lines.push(l.replace(/^(\w+ +\d+ [\d:.]+) /, "$1 ").slice(0, 260));
+          say(`SYSLOG ${l.slice(0, 220)}`);
+        }
+      }
+    }
+  })();
+}
+const freeMiB = (pages: number) => (Number.isFinite(pages) ? `${Math.round((pages * 16) / 1024)} MiB` : "?");
+
 /** A WebDriver session on the iPad's Safari: its JavaScript, its URL, its screenshots. */
 class IPad {
   private n = 0;
@@ -390,7 +459,7 @@ async function diag(ipad: IPad) {
           vram: v, pending: pend, frozen: !!window.__ipadFrozen, ap: (() => { try { const m = __bh.camera.jetModes; const g = __bh.camera.geoNow(); return { said: window.__ap ?? null, alt: m && m.alt, spd: m && m.spd, h: g && Math.round(g.alt) }; } catch { return null; } })(), shade: window.__bh && __bh.renderer ? __bh.renderer.shadeDispatched : null, fps: p && p.loopFps, gpuMs: p && p.gpuFrameMs, tier: p && p.tier && p.tier.label, stage: d && d.stage, status: d && d.status,
           events: d && d.events ? d.events.length : 0, last: d && d.events && d.events.length ? d.events[d.events.length - 1] : null };`)
       .catch((e) => ({ lost: String(e).slice(0, 200) }));
-    say(`  ${JSON.stringify(s)}`);
+    say(`  ${JSON.stringify(s)}${sys.freeLast ? ` · iPad free ${freeMiB(sys.freeLast)}` : ""}`);
     if (!s || typeof s !== "object" || "lost" in s) {
       diagOutcome = "session lost";
       break;
@@ -503,6 +572,8 @@ if (!run) {
 let ok = false;
 let ipad: IPad | null = null;
 try {
+  if (!argv.includes("--no-clean")) cleanIpad();
+  if (!argv.includes("--no-syslog")) followSyslog();
   ipad = await IPad.open();
   // (--repeat <n>: n runs in the one session — Sam, 9 Dec 2026: iPadOS keeps a Safari window for every WebDriver session, closing
   //  its tab is not enough; and a GPU loss on the iPad is random, judged on a series, never on one run)
@@ -522,5 +593,12 @@ try {
   say(`ERROR: ${(e as Error).message}`);
 } finally {
   await ipad?.close();
+  if (sys.kill) {
+    say(
+      `SYSLOG-SUMMARY the iPad's free memory: least ${freeMiB(sys.freeMin)}, last ${freeMiB(sys.freeLast)}; ${sys.lines.length} kill/limit/exit line(s)`,
+    );
+    for (const l of sys.lines) console.log(`  ${l}`);
+    sys.kill();
+  }
 }
 process.exit(ok ? 0 : 1);
