@@ -21,7 +21,8 @@
 //   the iPad's own view (scripts/ipad-device.ts, pymobiledevice3 on kerr-mini): DEVICE before/after, GPU (load, the driver's
 //   allocations, the screen's fps), APP (the apps' state changes), MEM (Safari's processes, the device's available memory),
 //   SYSLOG (jetsam), CRASH-NEW — --no-device, --no-mem, --no-syslog turn them off
-//   --kill-leftover     Safari's page processes ≥ 1 GiB (the pages earlier runs left) stopped first — opt-in, authorised by Sam
+//   --kill-leftover     Safari's heavy page processes (the pages earlier runs left) stopped first — opt-in, authorised by Sam;
+//   --kill-leftover-mib <m> heavy: m MiB or more (256)
 //   --leftover-wait <s> waits up to s seconds for those pages to go (240; 0: not waited)
 //   --clean             every app stopped first (never without asking Sam: he uses the iPad meanwhile)
 //
@@ -218,20 +219,22 @@ async function pagesNow(): Promise<number[] | null> {
   return (await pagesWithPids())?.map((p) => p.mib) ?? null;
 }
 /**
- * --kill-leftover: Safari's page processes of 1 GiB or more stopped before the run — the game's pages the runs before left alive
- * (a WebDriver window closed on the iPad keeps its page: 1.5–2 GiB for minutes, measured 9 Dec 2026). Authorised by Sam for the
- * lightenings' A/B (9 Dec 2026): a page process only, never an app; one of his tabs that heavy would be reloaded. Never by default.
+ * --kill-leftover: Safari's heavy page processes stopped before the run — the game's pages the runs before left alive (a WebDriver
+ * window closed on the iPad keeps its page: 1.5–2 GiB for minutes, measured 9 Dec 2026); heavy: --kill-leftover-mib (256 — Sam,
+ * 9 Dec: « arrêter toutes les pages lourdes, pas que celles de plus de 1 Go »: an 823 MiB one was left in a measure). Authorised by
+ * Sam: a page process only, never an app; one of his tabs that heavy would be reloaded. Never by default.
  */
 async function killLeftover() {
   const pages = await pagesWithPids();
   if (!pages) return say("kill-leftover: no snapshot (pymobiledevice3's tunnel) — nothing stopped");
-  const big = pages.filter((p) => p.mib >= 1024 && p.pid > 0);
+  const min = Number(arg("kill-leftover-mib", "256"));
+  const big = pages.filter((p) => p.mib >= min && p.pid > 0);
   for (const p of big)
     Bun.spawnSync(["xcrun", "devicectl", "device", "process", "terminate", "--device", IPAD_UDID, "--pid", String(p.pid)], {
       stdout: "ignore",
       stderr: "ignore",
     });
-  say(`kill-leftover: ${big.length ? big.map((p) => `page ${p.pid} (${p.mib} MiB)`).join(", ") : "no page of 1 GiB or more"} stopped`);
+  say(`kill-leftover: ${big.length ? big.map((p) => `page ${p.pid} (${p.mib} MiB)`).join(", ") : `no page of ${min} MiB or more`} stopped`);
   if (big.length) await Bun.sleep(3000);
 }
 /**

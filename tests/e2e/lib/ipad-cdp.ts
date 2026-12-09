@@ -7,7 +7,7 @@
 //  2. pymobiledevice3's Web Inspector bridge (`webinspector cdp`) serves that tab over the DevTools protocol; the tab is found by
 //     its token and driven as Chrome's page is: Page.navigate, Runtime.evaluate, the console's events, the screenshots;
 //  3. at the close, the session ended; with E2E_IPAD_KILL_LEFTOVER=1 (authorised by Sam, never by default) Safari's page processes
-//     of 1 GiB or more stopped before the session — the pages earlier runs left alive (a closed WebDriver window keeps its page).
+//     of 256 MiB or more (E2E_IPAD_KILL_LEFTOVER_MIB) stopped before the session — the pages earlier runs left alive (a closed WebDriver window keeps its page).
 //
 // Needs: E2E_URL (the lab's HTTPS address — WebGPU wants it: https://mac-mini-de-olivier.taile8d75d.ts.net:8443/), the tunnel
 // `sudo pymobiledevice3 remote tunneld` for the memory reads. Not the iPad's: Emulation (its screen is its own, 1590 × 1106 CSS
@@ -34,17 +34,18 @@ async function wd(base: string, method: string, path: string, body?: unknown) {
   return j.value;
 }
 
-/** The pages earlier runs left (Safari page processes ≥ 1 GiB) stopped — E2E_IPAD_KILL_LEFTOVER=1 only. */
+/** The pages earlier runs left (Safari page processes ≥ 256 MiB, E2E_IPAD_KILL_LEFTOVER_MIB) stopped — E2E_IPAD_KILL_LEFTOVER=1 only. */
 async function killLeftover() {
   const ps = await processes();
   if (!ps) return say("leftover: no snapshot (the tunnel?) — nothing stopped");
-  const big = safariOf(ps).pages.filter((p) => p.footprint >= 1024);
+  // (heavy: E2E_IPAD_KILL_LEFTOVER_MIB, 256 — Sam, 9 Dec 2026: every heavy page, not only those over 1 GiB)
+  const big = safariOf(ps).pages.filter((p) => p.footprint >= Number(process.env.E2E_IPAD_KILL_LEFTOVER_MIB || 256));
   for (const p of big)
     Bun.spawnSync(["xcrun", "devicectl", "device", "process", "terminate", "--device", IPAD_UDID, "--pid", String(p.pid)], {
       stdout: "ignore",
       stderr: "ignore",
     });
-  say(`leftover: ${big.map((p) => `page ${p.pid} (${p.footprint} MiB)`).join(", ") || "none ≥ 1 GiB"} stopped`);
+  say(`leftover: ${big.map((p) => `page ${p.pid} (${p.footprint} MiB)`).join(", ") || "none heavy"} stopped`);
   if (big.length) await Bun.sleep(3000);
 }
 

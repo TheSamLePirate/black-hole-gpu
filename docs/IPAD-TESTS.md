@@ -140,7 +140,7 @@ bun scripts/remote.ts run --cpu --name ipad-smoke -- env E2E=1 E2E_DEVICE=ipad \
   doit tourner au tout début d'une page (sonde d'à-coups) n'y est pas garanti.
 - **Il faut** : `E2E_URL` en HTTPS (WebGPU), le serveur du lab à jour (§ « Quel code est testé ? »), le tunnel de
   pymobiledevice3 ; `E2E_IPAD_KILL_LEFTOVER=1` (autorisé par Sam, jamais par défaut) arrête avant la session les pages de
-  1 Gio ou plus laissées par les essais précédents.
+  256 Mio ou plus (`E2E_IPAD_KILL_LEFTOVER_MIB`) laissées par les essais précédents.
 
 ---
 
@@ -180,7 +180,7 @@ bun scripts/remote.ts run --cpu -- bun scripts/ipad-device.ts crashes   # les ra
 **Une fenêtre WebDriver fermée sur l'iPad garde sa page** : 1,5 à 2 Gio vivants des minutes durant (et, passée par
 `about:blank`, dans le cache de navigation de Safari) — c'est elle qui faisait tuer le processus GPU de l'essai suivant.
 `ipad.ts` l'attend (`LEFTOVER`, `--leftover-wait`) et, avec `--kill-leftover` (autorisé par Sam, jamais par défaut), arrête les
-processus de page de 1 Gio ou plus avant l'essai.
+processus de page de 256 Mio ou plus (`--kill-leftover-mib`) avant l'essai — Sam, 9 déc. : toutes les pages lourdes.
 
 `bun scripts/ipad.ts leftover [--watch 60] [--hold 90]` mesure ce que la page du jeu garde une fois quittée : le vol, puis une autre
 page du site, puis la fenêtre fermée ; une ligne `LEFT` toutes les 5 s (la page du jeu, le pilote GPU, toutes les pages).
