@@ -50,7 +50,7 @@ const BREW = "/opt/homebrew/bin";
 /**
  * The iPad cleaned before a run (Sam, 9 Dec 2026): Safari and every installed app stopped through devicectl — the GPU loss
  * was jetsam, the device's free memory the limit, what other apps and Safari's kept windows hold counting against the game.
- * Kept: Tailscale (the run's way to the server) and NordVPN. --no-clean leaves the iPad as it is.
+ * Kept: Tailscale (the run's way to the server) and NordVPN. Only with --clean (Sam uses the iPad meanwhile: 9 Dec 2026, a run stopped his T3 Code, YouTube, Notes — never by default).
  */
 function cleanIpad() {
   const r = Bun.spawnSync(["xcrun", "devicectl", "device", "info", "processes", "--device", IPAD_UDID], { stderr: "ignore" });
@@ -198,7 +198,8 @@ class IPad {
           continue;
         }
         // (and, just after a session, the iPad may call itself "not paired" for a while: asked again too)
-        if (!/already paired|not paired/.test(String(e)) || k >= 24) {
+        // (and Safari just stopped by the cleaning — devicectl —: "timed out while connecting to a Safari instance", asked again)
+        if (!/already paired|not paired|timed out while connecting/.test(String(e)) || k >= 24) {
           drv.kill();
           throw e;
         }
@@ -618,7 +619,11 @@ if (!run) {
 let ok = false;
 let ipad: IPad | null = null;
 try {
-  if (!argv.includes("--no-clean")) cleanIpad();
+  if (argv.includes("--clean")) {
+    cleanIpad();
+    // (the apps' processes gone before a session asks Safari to start again)
+    await Bun.sleep(4000);
+  }
   if (!argv.includes("--no-syslog")) followSyslog();
   if (!argv.includes("--no-mem")) followMemory();
   ipad = await IPad.open();
