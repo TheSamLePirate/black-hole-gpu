@@ -147,6 +147,8 @@ export function verdictOf(out: string, code: number): { ok: boolean; pass: numbe
   return { ok, pass, fail, ...(ok ? {} : { note: (first ?? `exit ${code}, ${pass} pass`).trim().slice(0, 240) }) };
 }
 
+/** the PATH an e2e gets: this bun's folder first (the test starts the page's server with `bun`; an ssh session's PATH has none) */
+const BUN_PATH = `${dirname(process.execPath)}:${process.env.PATH ?? "/usr/bin:/bin"}`;
 const CONTRACTS_LOG = join(DIR, "contracts.jsonl");
 const CONTRACTS_DIR = join(DIR, "contracts");
 
@@ -161,7 +163,7 @@ async function contracts(commit: string, only: string[] | null) {
     // (the bun running this one: an ssh session's PATH has none — 9 Dec 2026, the first run on kerr-mini)
     const p = Bun.spawn([process.execPath, "test", c.file, "--timeout", "900000"], {
       cwd: ROOT,
-      env: { ...process.env, E2E: "1", E2E_HEADED: "0" },
+      env: { ...process.env, PATH: BUN_PATH, E2E: "1", E2E_HEADED: "0" },
       stdout: "pipe",
       stderr: "pipe",
     });
@@ -224,7 +226,7 @@ async function run(pull: boolean, dry = false) {
     say("J0 flying");
     const p = Bun.spawn([process.execPath, "test", "tests/e2e/probes/j0-reference.e2e.test.ts", "--timeout", "900000"], {
       cwd: ROOT,
-      env: { ...process.env, E2E: "1", E2E_HEADED: "0", J0_PHASES: "flight", J0_MACHINE: "nightly", J0_OUT: out },
+      env: { ...process.env, PATH: BUN_PATH, E2E: "1", E2E_HEADED: "0", J0_PHASES: "flight", J0_MACHINE: "nightly", J0_OUT: out },
       stdout: "pipe",
       stderr: "pipe",
     });
