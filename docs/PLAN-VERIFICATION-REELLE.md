@@ -1234,3 +1234,31 @@ l'arrêt anticipé du banc.
 - D2 : l'outil des machines déclarées (E1) — une petite `defineMachine` locale typée (proposée) ou XState (dépendance à
   examiner selon CLAUDE.md : licence, bundle, Bun).
 - D3 : le seuil du score de mutation (proposé 90 %) et la place du banc (CI de nuit, pas pre-push).
+
+**Le menu du haut : décisions de Sam du 9 déc. 2026**, sur la carte mesurée (V10 lots 5 et 6, 14 constats). Les quatre
+propositions recommandées sont acceptées.
+
+- **M1, un groupe par appareil.** Chaque appareil a ses propres puces dans le menu du haut. Les avions ont les leurs (AP,
+  A/THR, train, NAV…) ; les vaisseaux gardent les horloges relativistes, le SAS, la tenue et l'autopilote. Le choix de
+  l'appareil est présent partout, A320 compris. Cela répond au constat 3.
+- **M2, un squelette fixe et des menus.** Toujours au même endroit : TARS · modes · heure · caméra | le groupe du mode |
+  Monde ▾ (lieu, météo, éclipses, ciel, atlas, scènes, SIG) · Image ▾ (capture, rendu, multi-exposition, observatoire,
+  trépied, enregistrer) · Son | Réglages · Aide. Rien ne change de place selon la largeur. Cela répond aux constats 4, 8,
+  9 et 13.
+- **M3, les couches.** Fenêtres < barre et ses menus déroulants < modales. Une fenêtre ne cache jamais ⋯ ni un menu de la
+  barre ; une modale reste au-dessus de tout. Cela répond aux constats 2 et 6.
+- **M4, une règle par famille d'états.**
+  - Écrans pleins (titre, rejeu, aéroport, studio) : barre cachée, avec sa poignée.
+  - Menus (pause, réglages) : barre grisée et inactive.
+  - Vues de travail (télescope, photo) : barre active.
+  - Cela répond aux constats 11, 12 et 14.
+- **M5, Capture.** Escape cache la fenêtre ; le rendu continue jusqu'à l'image enregistrée. Une puce « Rendu 42 % · ✕ »
+  reste dans la barre (un clic la rouvre, ✕ arrête le rendu) et, à la fin, le jeu reprend tout seul. Constat 1.
+- **M6, les boutons qui refusent sont cachés** quand ils ne peuvent pas servir (choix de Sam, différent de la recommandation
+  « grisé avec la raison »). Pour rester d'accord avec M2, le squelette ne bouge jamais : ce sont les entrées *dans* les
+  menus (Monde ▾, Image ▾) qui apparaissent ou disparaissent. Constat 5.
+- **M7, masquer l'interface.** Une entrée « Masquer l'interface » dans Image ▾, toujours atteignable, et une touche qui ne
+  vole pas (⇧H ou F9) ; H reste aux commandes de vol. Constat 10.
+- **M8, téléphone.** Un squelette compact sur une seule rangée : TARS, les modes en icônes, l'heure, la caméra, le groupe du
+  mode réduit à 2 ou 3 puces, puis Monde ▾, Image ▾, Son et Réglages en icônes. Jamais deux rangées. Constat 13.
+- La mise en œuvre est dans [PLAN-MENU-HAUT](PLAN-MENU-HAUT.md).
