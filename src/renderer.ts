@@ -268,8 +268,8 @@ import { WarpGrid } from "./system/warp-grid";
 import { EarthSurface, SURFACE_TEXTURE_LIMIT } from "./system/earth-surface";
 import { EarthScenery } from "./system/scenery";
 import { DETAIL_REACH, localPoint, SCENERY_STORAGE_LIMIT, type SceneryExclusion, sceneryFrame } from "./system/scenery-data";
-import { BuildingFar, FAR_BUDGET_BYTES } from "./system/building-far";
-import { StreetFar } from "./system/street-far";
+import { BuildingFar, FAR_BUDGET_BYTES, FAR_BUDGET_LIGHT_MIB, FAR_REACH_LIGHT_M, FAR_REACH_M } from "./system/building-far";
+import { LAMP_FAR_REACH_LIGHT_M, LAMP_FAR_REACH_M, StreetFar } from "./system/street-far";
 import { type BuildingTint, NEAR_REGION_BYTES, NearMeshes } from "./system/near-meshes";
 import { setNearBuildingsContact } from "./system/scenery-contact";
 import type { EyeState } from "./system/building-layer";
@@ -4630,6 +4630,13 @@ export class Renderer {
     const stream = lightOn(s.lightSceneryStream, this.tier);
     if (stream !== cellGate.bounded) cellGate.setLimit(stream ? CELL_JOBS_LIGHT : 0);
     this.earthScenery.fetchCacheMiB = stream ? SCENE_FETCH_CACHE_LIGHT_MIB : 0;
+    // (lightScenery: the far buildings within 8 km in a 32 MiB pool, the far lamps and cars within 4 km — a small machine's city;
+    // the budget only at a change of the toggle: farBudgetMiB stays a lever of measure)
+    this.lightScenery = lightOn(s.lightScenery, this.tier);
+    if (this.lightScenery !== this.lightSceneryWas) {
+      this.lightSceneryWas = this.lightScenery;
+      this.farBudgetMiB = this.lightScenery ? FAR_BUDGET_LIGHT_MIB : FAR_BUDGET_BYTES / (1024 * 1024);
+    }
     // (Q7 L8: the detail scans drawn when asked and in)
     this.earthScenery.detailOn = s.earthDetail && !!this.detail?.ready;
     // (V2c: the impostors baked the first time the forest is drawn; drawn once ready — treeImpostorsOn the A/B)
@@ -11987,6 +11994,9 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
     return this.farBudgetBytes / (1024 * 1024);
   }
   private farBudgetBytes = FAR_BUDGET_BYTES;
+  /** PLAN-REGLAGES-MACHINES M2 (settings.lightScenery through lightOn): the far layers' reach and budget a small machine's */
+  private lightScenery = false;
+  private lightSceneryWas = false;
   /** PLAN-J8 J8-L: the far street lamps (street-far.ts) — the street cells within 12 km, their heads drawn at night as the near ones' (on
    *  with the far layer; false: none) */
   farLampsOn = true;
@@ -13476,6 +13486,7 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
           // (the ground as drawn — the records without their own: Overture's, OSM's)
           this.buildingFar.groundAt = (lat, lon) => groundBare("earth", bodyFixedOf("earth", lat, lon, 0));
         }
+        this.buildingFar.reachM = this.lightScenery ? FAR_REACH_LIGHT_M : FAR_REACH_M;
         const box = this.earthScenery.drawnBox();
         const st = this.earthScenery.stats();
         // (the scene keeps its buildings within its kept reach where its cap cut, else its box; PLAN-J8 J8-8 lot 4: its BD TOPO and
@@ -13493,6 +13504,7 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
             this.streetSceneUnlisten = streetPool().listen((c) => scene.streetCellArrived(c.x, c.y));
             scene.streetHas = (x, y) => streetPool().has(x, y);
           }
+          this.streetFar.reachM = this.lightScenery ? LAMP_FAR_REACH_LIGHT_M : LAMP_FAR_REACH_M;
           this.streetFar.update(this.farEye, box, this.earthTiles.nightRoads, performance.now(), {
             lamps: st.lampReachM,
             cars: st.trafficReachM,

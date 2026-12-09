@@ -2036,6 +2036,23 @@ export const SCHEMA: ControlDef[] = [
       "lightening small machine ipad tablet memory scenery buildings cells workers streaming arrival allegement petite machine memoire decor batiments",
   },
   {
+    key: "lightScenery",
+    type: "choice",
+    section: "render",
+    group: "Small machines",
+    label: "Lightening: a smaller city around you",
+    advanced: true,
+    effect: "none",
+    options: [
+      { value: "auto", label: "Auto (small machines)" },
+      { value: "on", label: "On" },
+      { value: "off", label: "Off" },
+    ],
+    help: "The far buildings drawn within 8 km instead of 20, in a 32 MB reserve instead of 72; the far street lamps and cars within 4 km instead of 12. The near buildings, forests and streets are kept. Over a dense city this is content left out at a distance, for the memory of a small machine: on the iPad, Los Angeles's scenery took the page past 3 GB. Auto: on a modest device.",
+    keywords:
+      "lightening small machine ipad tablet memory scenery far buildings lamps cars reach distance city allegement petite machine memoire decor batiments lointains",
+  },
+  {
     key: "temporalReprojection",
     type: "toggle",
     section: "render",

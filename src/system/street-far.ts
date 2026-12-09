@@ -21,6 +21,8 @@ import { ROAD_TRAFFIC, TRAFFIC_REACH_M, trafficRunwayMask } from "./traffic";
 
 /** the far lamps' reach round the eye [m] (agreed with the approaches session: 12 km — past it night-roads' baked points) */
 export const LAMP_FAR_REACH_M = 12000;
+/** the reach on a small machine (PLAN-REGLAGES-MACHINES M2, lightScenery) [m]: outside France each street cell reads four building cells */
+export const LAMP_FAR_REACH_LIGHT_M = 4000;
 /** the lamps the pool holds (in blocks of 256) */
 export const LAMP_FAR_CAPACITY = 262144;
 /** the cells' frames held at once */
@@ -210,6 +212,9 @@ export class StreetFar {
   /** the ground as drawn at a place [°] → its height over the ellipsoid [m] (the renderer's: groundBare) */
   groundAt: ((lat: number, lon: number) => number) | null = null;
 
+  /** the street cells asked round the eye, the far lamps and cars drawn within it [m]: LAMP_FAR_REACH_M, LAMP_FAR_REACH_LIGHT_M with
+   *  lightScenery (renderer.ts) */
+  reachM = LAMP_FAR_REACH_M;
   constructor(
     private raster: SceneryRaster,
     private cells: () => CellPool,
@@ -249,7 +254,7 @@ export class StreetFar {
     }
     // (by day too: the cars' bodies)
     this.raster.lampsOn = !!this.frame;
-    this.raster.lampParams(near.lamps, LAMP_FAR_REACH_M, night, near.cars);
+    this.raster.lampParams(near.lamps, this.reachM, night, near.cars);
     if (!eye) return;
     const w = this.wantedAt;
     const cosL = Math.cos((eye.lat * Math.PI) / 180);
@@ -263,7 +268,7 @@ export class StreetFar {
   private want(eye: EyeState) {
     const c = cellOf(eye.lat, eye.lon);
     const side = (40075016 * Math.cos((eye.lat * Math.PI) / 180)) / 2 ** CELL_Z;
-    const k = Math.ceil(LAMP_FAR_REACH_M / side) + 1;
+    const k = Math.ceil(this.reachM / side) + 1;
     const list: CellWant[] = [];
     const n = 2 ** CELL_Z;
     this.wanted.clear();
@@ -273,14 +278,13 @@ export class StreetFar {
           y = c.y + j;
         if (y < 0 || y >= n) continue;
         const [priority, d] = cellPriority(x, y, eye);
-        if (d > LAMP_FAR_REACH_M) continue;
+        if (d > this.reachM) continue;
         const want = { x, y, priority: priority as CellWant["priority"], d };
         this.wanted.set(cellKey(x, y), want);
         if (!this.residents.has(cellKey(x, y))) list.push(want);
       }
     this.cells().want(list);
-    for (const [key, r] of this.residents)
-      if (!this.wanted.has(key) && cellPriority(r.x, r.y, eye)[1] > LAMP_FAR_REACH_M * 1.3) this.evict(key);
+    for (const [key, r] of this.residents) if (!this.wanted.has(key) && cellPriority(r.x, r.y, eye)[1] > this.reachM * 1.3) this.evict(key);
   }
 
   private put(c: CellPrepared) {

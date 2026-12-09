@@ -15,6 +15,10 @@ import type { BuildingTint } from "./near-meshes";
 
 /** the layer's reach round the eye [m] (the pixel's limit: ~15 km for a 10 m building, ~30 km for 20 m — §0; the first lot's) */
 export const FAR_REACH_M = 20000;
+/** the reach on a small machine (PLAN-REGLAGES-MACHINES M2, lightScenery — Sam's decision of 9 Dec 2026, small machines only) [m] */
+export const FAR_REACH_LIGHT_M = 8000;
+/** the pool's budget on a small machine (lightScenery) [MiB] */
+export const FAR_BUDGET_LIGHT_MIB = 32;
 /** its pool's budget [bytes] — 72 MiB (Sam's decision of 16 Nov 2026 ~18:45 UTC, « ok 72 »: all Paris resident — 1 947 cells, 1,12 M
  *  buildings — for +1.9 ms on the M1 Max, +3.7 ms on kerr-mini; the nearest first, the flight's corridor first, past it) */
 export const FAR_BUDGET_BYTES = 72 * 1024 * 1024;
@@ -114,6 +118,8 @@ export class BuildingFar {
    */
   groundAt: ((lat: number, lon: number) => number) | null = null;
 
+  /** the cells asked round the eye [m]: FAR_REACH_M, FAR_REACH_LIGHT_M with lightScenery (renderer.ts) — taken at the next want */
+  reachM = FAR_REACH_M;
   constructor(
     private raster: SceneryRaster,
     private cells: () => CellPool,
@@ -173,7 +179,7 @@ export class BuildingFar {
   private want(eye: EyeState) {
     const c = cellOf(eye.lat, eye.lon);
     const side = (40075016 * Math.cos((eye.lat * Math.PI) / 180)) / 2 ** CELL_Z;
-    const k = Math.ceil(FAR_REACH_M / side) + 1;
+    const k = Math.ceil(this.reachM / side) + 1;
     const list: CellWant[] = [];
     const n = 2 ** CELL_Z;
     this.wanted.clear();
@@ -183,7 +189,7 @@ export class BuildingFar {
           y = c.y + j;
         if (y < 0 || y >= n) continue;
         const [priority, d] = cellPriority(x, y, eye);
-        if (d > FAR_REACH_M) continue;
+        if (d > this.reachM) continue;
         const want = { x, y, priority: priority as CellWant["priority"], d };
         this.wanted.set(cellKey(x, y), want);
         const r = this.refused.get(cellKey(x, y));
@@ -194,7 +200,7 @@ export class BuildingFar {
       }
     this.cells().want(list);
     // (resident cells past the reach and a margin let go: their blocks for the nearer)
-    for (const [key, r] of this.residents) if (!this.wanted.has(key) && cellPriority(r.x, r.y, eye)[1] > FAR_REACH_M * 1.3) this.evict(key);
+    for (const [key, r] of this.residents) if (!this.wanted.has(key) && cellPriority(r.x, r.y, eye)[1] > this.reachM * 1.3) this.evict(key);
   }
 
   /** a cell handed: into the pool's blocks — the least wanted farthest let go first when it does not fit */
