@@ -129,7 +129,7 @@ import {
 import { anchorTileCoord } from "./system/earth-tiles";
 import { AsyncResource, CompileQueue } from "./util/async-resource";
 import { visibleTimeout } from "./util/visible-timeout";
-import { automaticQuality, earthDetailFor, effectiveQuality, earthMapQuality } from "./quality-policy";
+import { automaticQuality, earthDetailFor, effectiveQuality, earthMapQuality, lightOn } from "./quality-policy";
 import { adapterId, guessTier, rememberedLevel, tierAt, type Tier } from "./tier";
 import { GOPRO, GOPRO_F, GOPRO_SRC_TAN } from "./lens";
 import displayWGSL from "./shaders/display.wgsl" with { type: "text" };
@@ -4611,6 +4611,10 @@ export class Renderer {
       this.orthoSent = ortho;
     }
     f.set(this.earthSurface.params(), PARAMS.surface);
+    // (the lightening lightCraftMaps — PLAN-REGLAGES-MACHINES M2 —: the aircraft's textures halved on a small machine; only a change
+    // reloads them)
+    this.ship.setLightMaps(lightOn(s.lightCraftMaps, this.tier));
+    this.lightKernels = lightOn(s.lightKernels, this.tier);
     // (Q7 L8: the detail scans drawn when asked and in)
     this.earthScenery.detailOn = s.earthDetail && !!this.detail?.ready;
     // (V2c: the impostors baked the first time the forest is drawn; drawn once ready — treeImpostorsOn the A/B)
@@ -7462,7 +7466,8 @@ export class Renderer {
       this.specialisedModules.delete(code);
     } else {
       m = this.device.createShaderModule({ code, label: `trace ${entryPoint} (specialised)` });
-      if (this.specialisedModules.size >= 32) this.specialisedModules.delete(this.specialisedModules.keys().next().value!);
+      if (this.specialisedModules.size >= (this.lightKernels ? 12 : 32))
+        this.specialisedModules.delete(this.specialisedModules.keys().next().value!);
     }
     this.specialisedModules.set(code, m);
     return m;
@@ -7474,8 +7479,13 @@ export class Renderer {
    *  key is up to five specialised compiles — and the browser's shader disk cache has a budget (plan §2.2-F). */
   private evictVariants() {
     const keys = [...this.variants.keys()];
-    for (const k of keys.slice(0, Math.max(0, keys.length - this.variantCacheMax))) this.variants.delete(k);
+    const max = this.lightKernels ? Math.min(2, this.variantCacheMax) : this.variantCacheMax;
+    for (const k of keys.slice(0, Math.max(0, keys.length - max))) this.variants.delete(k);
   }
+  /** (the lightening lightKernels — PLAN-REGLAGES-MACHINES M2, 9 Dec 2026 —: two keys' variants kept, not four, and 12 specialised
+   *  modules, not 32 — on the iPad Safari's GPU process grew ~100 MiB with each key's set compiled, 190 → 442 MiB from space to
+   *  Toulon's scenery, and jetsam killed it over its 300 MB soft limit; a key gone back to is compiled again) */
+  lightKernels = false;
   /** how many keys' variants are kept (four in play; a measuring bench that goes back and forth between many tunings keeps
    *  them all: each compiled once — tests/e2e/raster-shade-ablation.e2e.test.ts) */
   variantCacheMax = 4;

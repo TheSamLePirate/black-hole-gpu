@@ -1,5 +1,11 @@
-import { defaultSettings, QUALITY, type Settings } from "./settings";
+import { defaultSettings, type LightToggle, QUALITY, type Settings } from "./settings";
 import type { Tier } from "./tier";
+
+/** A small machine's lightening on (PLAN-REGLAGES-MACHINES M2, Sam's decision of 9 Dec 2026): "on" always, "off" never, "auto"
+ *  on a modest device — tier ≤ 1: a tablet, a phone, an integrated GPU, 4 GB of memory, the software adapter. */
+export function lightOn(toggle: LightToggle, tier: Pick<Tier, "level">): boolean {
+  return toggle === "on" || (toggle === "auto" && tier.level <= 1);
+}
 
 const STEPS = [150, 250, 350, Infinity, Infinity] as const;
 const EPS = [0.18, 0.14, 0.1, 0, 0] as const;

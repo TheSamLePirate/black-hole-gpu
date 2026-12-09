@@ -803,6 +803,17 @@ export default {
   "Dynamic resolution": "Résolution dynamique",
   "When the realtime subsampling alone cannot keep the frame budget, the render scale is lowered (down to half the pixel ratio) — only where a smaller image is measured to be faster —, and raised again when the GPU has room or when it gains nothing. The Game quality turns it on.":
     "Quand le sous-échantillonnage temps réel ne suffit pas à tenir le budget de trame, l'échelle de rendu est abaissée (jusqu'à la moitié du ratio de pixels) — seulement là où une image plus petite s'avère plus rapide —, puis remontée quand le GPU a de la marge ou n'y gagne rien. La qualité Jeu l'active.",
+  "Small machines": "Petites machines",
+  "Lightening: pixel budget": "Allègement : budget de pixels",
+  "Auto (small machines)": "Auto (petites machines)",
+  "The device's pixel budget caps the image's resolution even without dynamic resolution. Auto: on a modest device (a tablet, a phone, an integrated GPU). On the iPad the first image was made at the screen's full 4 million pixels — 210 MB of buffers — before the game's 0.9: the page's memory peak, which iOS judges.":
+    "Le budget de pixels de l'appareil plafonne la résolution de l'image même sans résolution dynamique. Auto : sur un appareil modeste (tablette, téléphone, GPU intégré). Sur l'iPad, la première image était faite aux 4 millions de pixels de l'écran — 210 Mo de tampons — avant les 0,9 du jeu : le pic de mémoire de la page, celui que juge iOS.",
+  "Lightening: aircraft textures": "Allègement : textures des avions",
+  "The aircraft's textures at half their size — the real traffic's liveries at 1024 pixels a side instead of 2048, the F-35's maps without their finest level —: a quarter of their memory (on the iPad the traffic's were 107 to 171 MB). Sharper only within a few metres of an aircraft. Auto: on a modest device. Changed: the textures loaded are made again.":
+    "Les textures des avions à la moitié de leur taille — les livrées du trafic réel en 1024 pixels de côté au lieu de 2048, les cartes du F-35 sans leur niveau le plus fin — : le quart de leur mémoire (sur l'iPad, celles du trafic pesaient 107 à 171 Mo). Plus nettes seulement à quelques mètres d'un avion. Auto : sur un appareil modeste. Changé : les textures chargées sont refaites.",
+  "Lightening: compiled kernels kept": "Allègement : noyaux compilés gardés",
+  "The ray tracer's compiled kernels kept for two sets of features instead of four (12 specialised modules instead of 32). On the iPad the browser's graphics process grew by ~100 MB with each set — 190 to 440 MB from space to a low flight over the scenery — and iOS closed it past 300 MB. Going back to a set let go compiles it again. Auto: on a modest device.":
+    "Les noyaux compilés du lancer de rayons gardés pour deux jeux de fonctions au lieu de quatre (12 modules spécialisés au lieu de 32). Sur l'iPad, le processus graphique du navigateur grossissait d'environ 100 Mo par jeu — de 190 à 440 Mo de l'espace à un vol bas au-dessus du décor — et iOS le fermait passé 300 Mo. Revenir à un jeu abandonné le recompile. Auto : sur un appareil modeste.",
   "Temporal reprojection": "Reprojection temporelle",
   Sharpening: "Netteté",
   "Motion blur": "Flou de mouvement",

@@ -285,7 +285,7 @@ import { fmtDate, GameTools } from "./game/tools";
 import { rangerStatus, type RangerStatus } from "./game/status";
 import { GameToolsWindow, rangerView } from "./ui/gametools";
 import { applyTuning } from "./game/tuning";
-import { dynamicResolutionOn, earthDetailFor, LOW_RATE_FLOOR, LOW_RATE_REFUSED_KEY, lighterSettings } from "./quality-policy";
+import { dynamicResolutionOn, earthDetailFor, LOW_RATE_FLOOR, LOW_RATE_REFUSED_KEY, lighterSettings, lightOn } from "./quality-policy";
 import { cappedRatio, windowsIntegratedGpu } from "./tier";
 import { gpuTipText } from "./ui/gpu-tip";
 import { cpuProf } from "./perf";
@@ -6638,11 +6638,11 @@ async function main() {
     // (with the dynamic resolution — the Game quality turns it on, any quality may —, the image within
     // the hardware tier's pixel budget, then its scale; without it the ratio asked for: the still image
     // is the point)
-    // (on a modest machine — tier ≤ 1: a tablet, a phone, an integrated GPU — the budget is a ceiling always: 9 Dec 2026, the
-    // iPad's first resize, dynamic resolution not yet on, made its targets at the canvas's full 4.06 Mpx — 210 MiB of buffers,
-    // the page's peak — before the game's 0.9; its memory is what jetsam judges — PLAN-REGLAGES-MACHINES M2)
+    // (the lightening lightPixelCap — auto: a modest machine, tier ≤ 1 —: the budget a ceiling always. 9 Dec 2026, the iPad's
+    // first resize, dynamic resolution not yet on, made its targets at the canvas's full 4.06 Mpx — 210 MiB of buffers, the page's
+    // peak — before the game's 0.9; its memory is what jetsam judges — PLAN-REGLAGES-MACHINES M2)
     const ratio =
-      dynamicResolutionOn(settings) || renderer.tier.level <= 1
+      dynamicResolutionOn(settings) || lightOn(settings.lightPixelCap, renderer.tier)
         ? cappedRatio(settings.pixelRatio, canvas.clientWidth, canvas.clientHeight, renderer.tier.capMpx)
         : settings.pixelRatio;
     // (the canvas at the display's size; the image rendered at its scale of it — upscaled by the display

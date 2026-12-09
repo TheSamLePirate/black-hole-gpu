@@ -687,6 +687,22 @@ export class ShipRenderer {
   private jetMesh: F35Mesh | null = null;
   private jetMaps: { albedo: GPUTexture; normal: GPUTexture; mr: GPUTexture } | null = null;
   private jetMapsLoading = false;
+  /** (the lightening lightCraftMaps — PLAN-REGLAGES-MACHINES M2, 9 Dec 2026 —: the traffic's atlas at 1024² a layer, not 2048², and
+   *  the F-35's maps without their finest level — a quarter of their memory: on the iPad the atlas was 107–171 MiB of rgba8) */
+  private lightMaps = false;
+  /** The aircraft's textures halved or not (settings.lightCraftMaps through quality-policy lightOn): those loaded made again. */
+  setLightMaps(on: boolean) {
+    if (on === this.lightMaps) return;
+    this.lightMaps = on;
+    if (this.trafficMaps) void this.loadTrafficMaps(this.trafficMapsLayers);
+    if (this.jetMaps) {
+      const old = this.jetMaps;
+      this.jetMapsLoading = false;
+      void this.loadJetMaps().then(() => {
+        if (this.jetMaps !== old) for (const t of [old.albedo, old.normal, old.mr]) t.destroy();
+      });
+    }
+  }
   /** the A320's mesh as built (its rig), its maps (three layers each: the livery's fuselage, the static elements,
    *  the atlas — scripts/build-a320-maps.py; the colours' a fourth once a traffic airliner asks it: the plain white livery, under the
    *  airlines' colours — loadTrafficWhite), the livery painted on them and the one asked */
@@ -1520,7 +1536,7 @@ export class ShipRenderer {
   private async loadTrafficMaps(layers: number) {
     const d = this.device;
     const urls = [...TRAFFIC_MAPS, ...BOEING_MAPS, ...CARRIER_MAPS].slice(0, layers);
-    const size = 2048;
+    const size = this.lightMaps ? 1024 : 2048;
     const levels = Math.floor(Math.log2(size)) + 1;
     // (each map's mip chain made off the page's thread — cpu-worker.ts: 115 ms of resizes held the flight's start, PLAN-J7 J7-8 —; the
     // copies into the array a map an image)
@@ -1959,7 +1975,10 @@ export class ShipRenderer {
     const target = ktxTarget(d);
     const make = async (urls: string[], srgb: boolean) => {
       const imgs = await Promise.all(urls.map((u) => ktxLevels(u, target)));
-      const { width, height } = imgs[0]!;
+      // (lightened: their finest level left out — lightCraftMaps)
+      const skip = this.lightMaps && imgs[0]!.levels.length > 1 ? 1 : 0;
+      const width = imgs[0]!.width >> skip;
+      const height = imgs[0]!.height >> skip;
       const format: GPUTextureFormat =
         target === "bc7"
           ? srgb
@@ -1975,10 +1994,10 @@ export class ShipRenderer {
       const tex = d.createTexture({
         size: [width, height, urls.length],
         format,
-        mipLevelCount: imgs[0]!.levels.length,
+        mipLevelCount: imgs[0]!.levels.length - skip,
         usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
       });
-      imgs.forEach((im, layer) => writeLevels(d, tex, im.levels, im.width, im.height, target, layer));
+      imgs.forEach((im, layer) => writeLevels(d, tex, im.levels.slice(skip), im.width >> skip, im.height >> skip, target, layer));
       return tex;
     };
     try {
