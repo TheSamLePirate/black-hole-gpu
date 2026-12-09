@@ -1,0 +1,176 @@
+{
+ "source": "tests/e2e/topbar-states.e2e.test.ts",
+ "date": "2026-12-09T02:58Z",
+ "commit": "d2c2a7546",
+ "machine": "M1 Max (this Mac)",
+ "states": [
+  {
+   "state": "play",
+   "flags": [
+    "has-topbar",
+    "piloting"
+   ],
+   "bar": true,
+   "handle": false,
+   "dimmed": false,
+   "shown": 21,
+   "more": 16,
+   "reachable": 21
+  },
+  {
+   "state": "pause",
+   "flags": [
+    "has-topbar",
+    "paused",
+    "piloting"
+   ],
+   "bar": true,
+   "handle": false,
+   "dimmed": true,
+   "shown": 21,
+   "more": 16,
+   "reachable": 0
+  },
+  {
+   "state": "settings",
+   "flags": [
+    "has-topbar",
+    "piloting"
+   ],
+   "bar": true,
+   "handle": false,
+   "dimmed": false,
+   "shown": 21,
+   "more": 16,
+   "reachable": 0
+  },
+  {
+   "state": "title",
+   "flags": [
+    "has-topbar",
+    "piloting",
+    "title-open"
+   ],
+   "bar": false,
+   "handle": false,
+   "dimmed": false,
+   "shown": 0,
+   "more": 16,
+   "reachable": 0
+  },
+  {
+   "state": "bar-hidden",
+   "flags": [
+    "has-topbar",
+    "piloting",
+    "topbar-hidden"
+   ],
+   "bar": false,
+   "handle": true,
+   "dimmed": false,
+   "shown": 0,
+   "more": 16,
+   "reachable": 0
+  },
+  {
+   "state": "interface-hidden",
+   "refused": "H is a flight key while a craft flies (even in the free camera); btn-hide has no element",
+   "flags": [
+    "has-topbar",
+    "piloting"
+   ],
+   "bar": true,
+   "handle": false,
+   "dimmed": false,
+   "shown": 20,
+   "more": 10,
+   "reachable": 20
+  },
+  {
+   "state": "telescope",
+   "flags": [
+    "has-topbar",
+    "piloting",
+    "telescope-open"
+   ],
+   "bar": true,
+   "handle": false,
+   "dimmed": false,
+   "shown": 21,
+   "more": 16,
+   "reachable": 21
+  },
+  {
+   "state": "replay",
+   "flags": [
+    "has-topbar",
+    "replay"
+   ],
+   "bar": false,
+   "handle": false,
+   "dimmed": false,
+   "shown": 0,
+   "more": 7,
+   "reachable": 0
+  },
+  {
+   "state": "phone-upright",
+   "flags": [
+    "has-topbar",
+    "mobile",
+    "piloting",
+    "portrait"
+   ],
+   "bar": true,
+   "handle": false,
+   "dimmed": false,
+   "shown": 29,
+   "more": 7,
+   "reachable": 29
+  },
+  {
+   "state": "phone-side",
+   "flags": [
+    "has-topbar",
+    "mobile",
+    "piloting"
+   ],
+   "bar": true,
+   "handle": false,
+   "dimmed": false,
+   "shown": 30,
+   "more": 7,
+   "reachable": 30
+  },
+  {
+   "state": "airport",
+   "flags": [
+    "airport-mode",
+    "has-topbar",
+    "jet-hud",
+    "piloting"
+   ],
+   "bar": true,
+   "handle": false,
+   "dimmed": false,
+   "shown": 20,
+   "more": 10,
+   "reachable": 20
+  },
+  {
+   "state": "after-airport",
+   "flags": [
+    "has-topbar",
+    "jet-hud",
+    "piloting"
+   ],
+   "bar": true,
+   "handle": false,
+   "dimmed": false,
+   "shown": 20,
+   "more": 10,
+   "reachable": 20
+  }
+ ],
+ "errors": []
+}

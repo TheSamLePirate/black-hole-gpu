@@ -88,3 +88,38 @@ for (const [k, e] of Object.entries(entries))
       .map(([c, m]) => `${c}:${m.join("+")}`)
       .join("  ")}`,
   );
+
+// (the bar in the game's other states — tests/e2e/topbar-states.e2e.test.ts, V10 lot 6 — when its report is there)
+const statesFile = Bun.file("remote-results/topbar-states/report.json");
+if (await statesFile.exists()) {
+  const s = (await statesFile.json()) as {
+    measures: {
+      state: string;
+      refused?: string;
+      flags: string[];
+      bar: boolean;
+      handle: boolean;
+      dimmed: boolean;
+      shown: string[];
+      more: string[];
+      reachable: string[];
+    }[];
+    errors: unknown[];
+  };
+  const states = s.measures.map((m) => ({
+    state: m.state,
+    refused: m.refused,
+    flags: m.flags,
+    bar: m.bar,
+    handle: m.handle,
+    dimmed: m.dimmed,
+    shown: m.shown.length,
+    more: m.more.length,
+    reachable: m.reachable.length,
+  }));
+  writeFileSync(
+    "docs/progress/verification/topbar-states.json",
+    `${JSON.stringify({ source: "tests/e2e/topbar-states.e2e.test.ts", date: out.date, commit, machine, states, errors: s.errors }, null, 1)}\n`,
+  );
+  console.log(`topbar-states.json: ${states.length} states`);
+}

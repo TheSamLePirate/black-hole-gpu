@@ -995,7 +995,33 @@ une cartographie complète et prouvée, ensuite les questions.
   9. **Le budget** : 26 actions déclarées en mode vaisseau, pour 14 prévues.
 - **Reste pour une carte complète** : les états qui changent la barre au-delà de l'appareil et du mode. Ceux qui la cachent
   (titre, rejeu, banc d'essai, interface masquée, photo sans barre), ceux qui la grisent (la pause), ceux qui la réorganisent
-  (mobile, portrait), le salon et la vue aéroport. Ensuite, la carte croisée avec les touches et TARS (V9).
+  (mobile, portrait), le salon et la vue aéroport. Ensuite, la carte croisée avec les touches et TARS (V9). Fait en partie
+  au lot 6, ci-dessous.
+
+**Lot 6 (9 déc. 2026, M1 Max) : la barre dans les autres états du jeu.**
+
+- **E2E `topbar-states`** (`contract`, environ 2 min, 2/2). Douze états, depuis le Ranger en mode vaisseau : jeu, pause,
+  réglages, titre (quitté par son « Continuer »), barre cachée par son bouton, interface cachée (H), télescope, rejeu (après
+  quelques secondes de bande), téléphone debout et couché (émulation tactile), vue aéroport (LFPB), et l'état laissé
+  après elle. Dans chacun, il relève : barre et poignée dessinées, grisée, entrées montrées, dans ⋯, atteignables. Chaque
+  état est quitté jusqu'au jeu (`assertInGame`). Mesure condensée dans `docs/progress/verification/topbar-states.json`.
+- **Le graphe déclare ces états** : `CURRENT_UI_GRAPH.topbarStates` (schéma `TopbarStateSpec`). Le test
+  `tests/topbar-measured.test.ts` les tient à la mesure : 14/14 avec le menu du haut. Un état faux sur la barre, le grisé,
+  la poignée, l'atteignable ou le refus est vu, de même qu'un état manquant.
+- **Constats ajoutés pour les questions** :
+  10. **Masquer l'interface est impossible tant qu'un appareil vole, même en caméra libre.** H y est une touche de vol
+      (`keymap.ts` coupe la couche « scène »), et l'action `btn-hide` n'a aucun élément dans la page : c'est une action
+      morte.
+  11. **La pause grise la barre, les réglages non**, alors que l'une et l'autre la recouvrent : aucune entrée n'est
+      atteignable dans les deux cas.
+  12. **Dans la vue aéroport, la barre est cachée sous les bandes « cinéma »** (couche 39 au-dessus de ses 30, sans
+      capter le pointeur). Elle est invisible à l'écran (capture `airport.png`) mais ses 20 entrées restent cliquables à
+      l'aveugle. Le drapeau `jet-hud` reste posé après la sortie de cette vue.
+  13. **Un téléphone montre plus d'entrées qu'un écran de bureau** : 29 debout et 30 couché, contre 21 à 1440 px. La
+      barre passe sur plusieurs rangées au lieu de ranger dans ⋯.
+  14. **Le télescope laisse toute la barre active** (21 entrées atteignables), alors que la vue aéroport la cache et que le
+      rejeu la retire.
+- **Non mesuré** : la barre dans un salon (réseau), sur l'écran d'entrée et pendant le banc d'essai.
 
 ## 5 quattuordecies. V8 : les ordres de l'équipage sur le vrai contrôleur (8 déc. 2026, M1 Max)
 

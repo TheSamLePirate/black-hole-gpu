@@ -1931,6 +1931,33 @@ export const CURRENT_UI_GRAPH: UiGraph = {
     },
   ],
 
+  // (the top bar in the game's states, measured by tests/e2e/topbar-states.e2e.test.ts — V10 lot 6, 9 Dec 2026: the map before
+  //  the bar's reorganisation, Sam; held to the measure by tests/topbar-measured.test.ts)
+  topbarStates: [
+    { state: "play", bar: "shown", reachable: "all" },
+    { state: "pause", bar: "shown", dimmed: true, reachable: "none" },
+    // (the settings cover it as the pause does, not dimmed: a finding)
+    { state: "settings", bar: "shown", reachable: "none" },
+    { state: "title", bar: "hidden", reachable: "none" },
+    { state: "bar-hidden", bar: "hidden", handle: true, reachable: "none" },
+    {
+      state: "interface-hidden",
+      bar: "shown",
+      reachable: "all",
+      refused: "H is a flight key while a craft flies, even in the free camera; btn-hide has no element",
+    },
+    { state: "telescope", bar: "shown", reachable: "all" },
+    { state: "replay", bar: "hidden", reachable: "none" },
+    { state: "phone-upright", bar: "shown", reachable: "all", note: "wrapped: more entries on the bar than on a desktop" },
+    { state: "phone-side", bar: "shown", reachable: "all", note: "wrapped: more entries on the bar than on a desktop" },
+    {
+      state: "airport",
+      bar: "shown",
+      reachable: "all",
+      note: "under the cinema bars (z 39 over the bar's 30, pointer-events none): invisible, clicked blind",
+    },
+    { state: "after-airport", bar: "shown", reachable: "all", note: "body.jet-hud left after the airport view" },
+  ],
   topbar: [
     {
       id: "tb-tars",

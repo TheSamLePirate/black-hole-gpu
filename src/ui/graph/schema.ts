@@ -216,9 +216,29 @@ export interface MenuBranch {
   items: readonly string[];
 }
 
+/** The top bar in one of the game's states (V10 lot 6: measured by tests/e2e/topbar-states.e2e.test.ts). */
+export interface TopbarStateSpec {
+  /** the state, as the e2e names it (play, pause, settings, title, bar-hidden, interface-hidden, telescope, replay, …) */
+  state: string;
+  /** the bar drawn, or not */
+  bar: "shown" | "hidden";
+  /** drawn dimmed (a filter: the pause) */
+  dimmed?: boolean;
+  /** its handle drawn (the bar hidden by its button) */
+  handle?: boolean;
+  /** its entries a click reaches: all of them, or none (a menu over them) */
+  reachable: "all" | "none";
+  /** the state cannot be entered from the interface here (why) */
+  refused?: string;
+  /** what the measure alone does not say (a cover the pointer goes through, a flag left) */
+  note?: string;
+}
+
 export interface UiGraph {
   version: string;
   capturedAt: string;
+  /** The top bar in the game's states (measured, V10 lot 6). */
+  topbarStates?: readonly TopbarStateSpec[];
   taxonomies: {
     title: readonly TitleModeId[];
     pause: readonly PauseModeId[];

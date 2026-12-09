@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { CURRENT_UI_GRAPH } from "../src/ui/graph/current";
-import type { TopbarAction } from "../src/ui/graph/schema";
+import type { TopbarAction, TopbarStateSpec } from "../src/ui/graph/schema";
 
 // The top bar of the UI graph (src/ui/graph/current.ts, written by hand) held to what the real page measured
 // (docs/PLAN-VERIFICATION-REELLE.md V10 lot 5, Sam 9 Dec 2026: the map before the reorganisation): the e2e topbar-map —
@@ -105,5 +105,62 @@ describe("V10 lot 5 — the top bar of the UI graph held to the real page's meas
       ["missing", tb.filter((t) => t.id !== "tb-density")],
     ];
     for (const [what, g] of cases) expect([what, topbarMismatches(g, map).length > 0]).toEqual([what, true]);
+  });
+});
+
+// (V10 lot 6: the bar in the game's other states — tests/e2e/topbar-states.e2e.test.ts — held the same way: each state the
+// graph declares (CURRENT_UI_GRAPH.topbarStates) as the page measured it — the bar drawn or hidden, dimmed, its handle, its
+// entries reachable, the state refused —, and every state measured declared)
+interface StateMeasure {
+  state: string;
+  refused?: string;
+  bar: boolean;
+  handle: boolean;
+  dimmed: boolean;
+  shown: number;
+  reachable: number;
+}
+const statesMap = (await Bun.file(`${import.meta.dir}/../docs/progress/verification/topbar-states.json`).json()) as {
+  states: StateMeasure[];
+};
+
+export function topbarStateMismatches(declared: readonly TopbarStateSpec[], measured: readonly StateMeasure[]): string[] {
+  const out: string[] = [];
+  for (const m of measured) {
+    const d = declared.find((x) => x.state === m.state);
+    if (!d) {
+      out.push(`${m.state}: measured, not in the graph`);
+      continue;
+    }
+    if ((d.bar === "shown") !== m.bar) out.push(`${m.state}: graph bar ${d.bar}, measured ${m.bar ? "shown" : "hidden"}`);
+    if (!!d.dimmed !== m.dimmed)
+      out.push(`${m.state}: graph ${d.dimmed ? "dimmed" : "not dimmed"}, measured ${m.dimmed ? "dimmed" : "not"}`);
+    if (!!d.handle !== m.handle) out.push(`${m.state}: graph handle ${!!d.handle}, measured ${m.handle}`);
+    const reach = m.shown > 0 && m.reachable === m.shown ? "all" : m.reachable === 0 ? "none" : "some";
+    if (d.reachable !== reach) out.push(`${m.state}: graph reachable ${d.reachable}, measured ${reach} (${m.reachable}/${m.shown})`);
+    if (!!d.refused !== !!m.refused)
+      out.push(`${m.state}: graph ${d.refused ? "refused" : "entered"}, measured ${m.refused ? `refused (${m.refused})` : "entered"}`);
+  }
+  for (const d of declared) if (!measured.some((m) => m.state === d.state)) out.push(`${d.state}: in the graph, not measured`);
+  return out;
+}
+
+describe("V10 lot 6 — the top bar's states held to the real page's measure", () => {
+  const declared = CURRENT_UI_GRAPH.topbarStates ?? [];
+  test("negative witness: every state as measured", () => {
+    expect(statesMap.states.length).toBe(12);
+    expect(topbarStateMismatches(declared, statesMap.states)).toEqual([]);
+  });
+  test("positive witnesses: a state declared wrong is caught — the bar, dimmed, the handle, reachable, refused, missing", () => {
+    const patch = (s: string, p: Partial<TopbarStateSpec>) => declared.map((x) => (x.state === s ? { ...x, ...p } : x));
+    const cases: [string, TopbarStateSpec[]][] = [
+      ["bar", patch("replay", { bar: "shown" })],
+      ["dimmed", patch("settings", { dimmed: true })],
+      ["handle", patch("bar-hidden", { handle: false })],
+      ["reachable", patch("pause", { reachable: "all" })],
+      ["refused", patch("interface-hidden", { refused: undefined })],
+      ["missing", declared.filter((x) => x.state !== "telescope")],
+    ];
+    for (const [what, g] of cases) expect([what, topbarStateMismatches(g, statesMap.states).length > 0]).toEqual([what, true]);
   });
 });
