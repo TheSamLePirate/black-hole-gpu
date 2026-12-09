@@ -141,7 +141,12 @@ export async function launchIpad(): Promise<Cdp> {
           () => {},
         );
       dump(false);
-      setTimeout(() => dump(true), 5000);
+      // (the GPU process lost, the page lives on with a new one — the game reloaded: 2.1 GiB and the GPU at 77 % after the 9th KLAX
+      //  landing, 10 Dec 2026, the next run's memory short —: with E2E_IPAD_CLEAN=1 Safari stopped once the log is kept)
+      setTimeout(() => {
+        dump(true);
+        if (process.env.E2E_IPAD_CLEAN === "1") say(`after the loss: ${cleanApps().join(", ") || "no app"} stopped`);
+      }, 5000);
     }
   });
   const mem = { on: MEM, last: "", t0: Date.now(), peak: { gpu: 0, page: 0 }, least: Number.POSITIVE_INFINITY, avail: 0 };
