@@ -1,6 +1,6 @@
 # Plan — le menu du haut réorganisé (9 déc. 2026)
 
-**État en tête** : plan écrit le 9 déc. 2026, **mode normal**. **MH1 et MH2 faits** (9 déc.) ; MH3 à MH5 à faire. Le code fait foi.
+**État en tête** : plan écrit le 9 déc. 2026, **mode normal**. **MH1, MH2 et MH3 faits** (9 déc.) ; MH4 et MH5 à faire. Le code fait foi.
 
 ## 1. D'où il part
 
@@ -104,9 +104,9 @@ huit décisions, M1 à M8 (même document, §6) :
     - `topbar-capture` 5/5 : la puce affiche 9 % ; le jeu reprend seul 3,8 s après Escape. Sur le F-35 piloté (posé sur sa piste), le rendu
       converge en 71,5 s, la puce passe à « Render ✔ », le PNG est enregistré et le jeu reprend 0,5 s après Escape.
     - `topbar-map` 4/4, sans constat restant.
-- **Ouvert** : dans `topbar-map`, la première capture du F-35 et de l'A320 en mode vaisseau (31 s et 18 s de
-  convergence) tournait encore 5 s après Escape ; la puce était présente et ✕ l'a arrêtée. Ce n'est pas reproduit par
-  `topbar-capture` sur le F-35, et la cause n'est pas établie. La carte note maintenant l'état du rendu quand cela arrive.
+- **Expliqué (relevé de la carte, MH3)** : dans `topbar-map`, la première capture du F-35 et de l'A320 en mode vaisseau
+  tournait encore 5 s après Escape. Le rendu n'avait pas convergé : 31 % et 4 % quand la carte a cessé d'attendre, après
+  60 s (`done: false`). Il continuait donc, avec sa puce, comme le veut M5 : ce n'est pas un défaut.
 
 ### MH3 — le squelette et les menus Monde, Image, Son (M2, M6)
 
@@ -118,6 +118,32 @@ huit décisions, M1 à M8 (même document, §6) :
   disparaissent.
 - Preuve : `topbar-map` montre les mêmes éléments du squelette à 1440 et à 1024 px, dans tous les états ; INV-13 sans
   avertissement.
+
+**Fait (9 déc. 2026).**
+- **Menus nommés** : `TopBarAction.menu` range une entrée dans Monde ▾ ou Image ▾, jamais sur la barre. Un seul menu
+  déroulant sert ⋯ et les deux menus, à la couche 49.
+  - Monde ▾ : le lieu, la météo, les éclipses, la carte du ciel, l'atlas, les scènes, le SIG (le visualiseur en caméra
+    libre, « données SIG » avec un appareil) et les événements du ciel.
+  - Image ▾ : capture, rendu, multi-exposition, observatoire, trépied et « Masquer l'interface ».
+- **Boutons toujours en place** : Son, Aide et Réglages ne passent plus dans ⋯ (`prio: 0`).
+- **M6** : une entrée qui ne peut pas servir n'est pas dans son menu (`available`). C'est le cas du visualiseur SIG quand
+  un appareil vole, et des événements du ciel hors de la Terre (`SkyEvents.canOpen`). Un menu vide dans un mode dit
+  « Rien ici dans ce mode », et son bouton reste.
+- **Placements choisis en cours de lot, à confirmer par Sam** : la musique, les détails (I) et la console OBC restent
+  dans ⋯. « Son » reste un simple bouton, comme M2 l'écrit.
+- **Mesures** :
+  - mode libre : 8 entrées sur la barre, sous le budget de 14 ; son entrée du cliquet INV-13 retirée ;
+  - mode vaisseau : 20 entrées, qui attendent MH4 ;
+  - le choix d'appareil apparaît désormais sur l'A320, avec la place que les menus ont libérée.
+- **Graphe** : nouveaux emplacements `world` et `image`, tenus par `topbar-measured`. L'entrée doit être relevée dans ce
+  menu par `topbar-map`, qui note désormais le menu de chaque entrée. Deux témoins positifs sont ajoutés.
+- **E2E** :
+  - `app.click` ouvre le bon menu avant de cliquer une entrée ;
+  - `topbar-map` compte une entrée retirée par M6 comme « non proposée » ; il est passé à 4/4 ;
+  - `topbar-states` 3/3 et `topbar-capture` 5/5 ;
+  - `ui-graph-census` 9/9 au second passage. Au premier, la carte « Aéroport » du titre avait été remplacée pendant
+    une View Transition ; le test attend maintenant la fin de la transition.
+- **Reste** : le compteur d'images recouvre toujours la poignée, et un menu Son ▾ n'est pas fait (pas décidé).
 
 ### MH4 — un groupe par appareil (M1)
 

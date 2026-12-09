@@ -2116,6 +2116,15 @@ body .sp-tooltip, #tip {
 .tb-more, .tb-hide { margin-left: 2px; border-radius: 0; }
 .tb-hide { width: 26px; color: var(--hud-dim); }
 .tb-acts { gap: 1px; padding: 0 4px; }
+/* (the named menus — Monde ▾, Image ▾, Sam's M2 —: fixed in the skeleton, their entries in the drop-down) */
+.tb-menus { gap: 2px; padding: 0 4px; }
+#topbar .tb-menubtn { width: auto; display: inline-flex; align-items: center; gap: 6px; padding: 0 9px; }
+#topbar .tb-menubtn .tb-tab-name { display: inline; font: 600 11.5px var(--hud-font); letter-spacing: 0.12em; text-transform: uppercase; }
+#topbar .tb-menubtn .tb-caret { display: inline; font-size: 10px; opacity: 0.7; }
+#topbar .tb-menubtn svg { width: 17px; height: 17px; }
+/* (compact or on a phone: the icon and its ▾, the name in its tip) */
+#topbar.tb-compact .tb-menubtn .tb-tab-name, body.mobile #topbar .tb-menubtn .tb-tab-name { display: none; }
+.tb-mi-empty { padding: 8px 10px; font: 500 12px var(--hud-font); color: var(--hud-dim); }
 /* (what runs on behind the game — the offline render's chip, Sam's M5: a click opens its box, ✕ stops it) */
 .tb-status:not(:has(> :not([hidden]))) { display: none; }
 .tb-render { display: inline-flex; align-items: stretch; height: 28px; border: 1px solid rgba(255, 179, 92, 0.45); border-radius: 3px; background: rgba(255, 179, 92, 0.1); }

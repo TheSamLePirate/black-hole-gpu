@@ -75,6 +75,18 @@ The prompts at the foot of each screen follow the device used last (`ui/menu/gly
   - « Hide the interface » is a bar entry (`btn-hide`, in ⋯ until Image ▾, MH3). Its key is ⇧H, in the system layer,
     which flies nothing: H stays the RCS while a craft flies. TARS has the same action: `interface { ui: "hide" | "show" }`.
   - Proved by the e2e `topbar-capture` and by `topbar-states` (the interface hidden while flying).
+- **The bar's skeleton and its named menus** (since 9 Dec 2026 — PLAN-MENU-HAUT MH3, Sam's M2 and M6):
+  - The order never changes: TARS · the modes · the time · the camera · what runs on (the render's chip) | the mode's
+    group | **World ▾ · Picture ▾** · Sound · Help · Settings | ⋯ · hide.
+  - **World ▾** holds the place, the weather, the eclipses, the sky chart, the atlas, the scenes, the GIS (the viewer in
+    the free camera, « GIS data » with a craft) and the sky's events.
+  - **Picture ▾** holds capture, render, multiple exposure, the observatory, the tripod and « Hide the interface ».
+  - An entry is declared in its menu with `TopBarAction.menu`. It is never on the bar, and the width never moves it.
+  - An entry that cannot serve now (its `available()`) is not in its menu: the GIS viewer with a craft flying, the sky's
+    events off the Earth. A menu with nothing to offer in a mode says « Nothing here in this mode »; its button stays.
+  - ⋯ keeps the music, the details (I), the OBC console and the mode group's pieces when the window is too narrow.
+  - The graph's slots `world` and `image` are held by `tests/topbar-measured.test.ts`: the entry must be measured in that
+    menu by `topbar-map`.
 - **The focus** (`focus.ts`): the nearest item in the direction pressed, by the items' geometry.
 - **The actions** (`actions.ts`): one meaning per key for the keyboard and the pad.
 - **The pad** (`ui/padnav.ts`): its buttons sent as those keys while a menu is up — in full on the title, the

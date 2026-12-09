@@ -30,6 +30,8 @@ interface Item {
   label: string;
   group: string;
   inMore: boolean;
+  /** the named menu that holds it (PLAN-MENU-HAUT MH3: topbar-menu-world, topbar-menu-image), "" for ⋯ */
+  menu: string;
   shown: boolean;
 }
 interface Effect {
@@ -49,6 +51,8 @@ interface Effect {
   render?: number;
   left: string[];
   error?: string;
+  /** (Sam's M6, PLAN-MENU-HAUT MH3) in a named menu, not offered now — it cannot serve here: absent from its menu, not clicked */
+  notOffered?: boolean;
 }
 
 /** The page's helpers: the bar's inventory, a snapshot of what is open, a surface's real z. */
@@ -73,7 +77,7 @@ const HELPERS = `(() => {
         const inMore = !off && el.classList.contains("tb-over");
         out.push({ key, id: el.id || "", testid: el.dataset.testid || "",
           sel: el.id ? "#" + CSS.escape(el.id) : el.dataset.testid ? '[data-testid="' + el.dataset.testid + '"]' : null,
-          label: labelOf(el), group: groupOf(el), inMore, shown: !off && (visible || inMore) });
+          label: labelOf(el), group: groupOf(el), inMore, menu: inMore ? el.dataset.inMenu || "" : "", shown: !off && (visible || inMore) });
       }
       return out;
     },
@@ -125,7 +129,7 @@ const findingsOf = (e: { left: string[]; error?: string }) => Object.keys(FINDIN
 const CYCLES: Record<string, number> = { "tb-density": 3, "time-record": 2 };
 
 /** The entries not clicked: the modes' tabs (the mode loop changes them), the bar's own hide, the ⋯ button itself. */
-const NOT_CLICKED = /^(mode-|topbar-hide$|topbar-more$|topbar-handle$|btn-photo$)/;
+const NOT_CLICKED = /^(mode-|topbar-hide$|topbar-more$|topbar-menu-|topbar-handle$|btn-photo$)/;
 
 describe.skipIf(!E2E)("topbar-map: the top bar measured in the real page, every mode, two widths, two crafts", () => {
   let app: App;
@@ -307,7 +311,9 @@ describe.skipIf(!E2E)("topbar-map: the top bar measured in the real page, every 
             await frames(4);
           }
         } catch (err) {
-          e.error = String(err).slice(0, 200);
+          // (an entry of a named menu that cannot serve now is not in it — Sam's M6 —: the menu opened, the entry absent)
+          if (/\.tb-menu \[data-action=.*is not clickable: \(absent\)/.test(String(err)) && it.menu) e.notOffered = true;
+          else e.error = String(err).slice(0, 200);
         }
         e.left = await clean(tag);
         effects.push(e);

@@ -155,7 +155,21 @@ export interface TopbarAction {
   id: string;
   domId: string;
   label: string;
-  slot: "left" | "modes" | "invariant" | "status" | "ship-modes" | "free" | "time" | "ship-clocks" | "ship-acts" | "acts" | "more";
+  /** (world, image: the bar's named menus, Monde ▾ and Image ▾ — PLAN-MENU-HAUT MH3, Sam's M2) */
+  slot:
+    | "left"
+    | "modes"
+    | "invariant"
+    | "status"
+    | "ship-modes"
+    | "free"
+    | "time"
+    | "ship-clocks"
+    | "ship-acts"
+    | "acts"
+    | "world"
+    | "image"
+    | "more";
   /** On the bar only while this holds (the render's chip: a render running, its box closed) — absent from the bar's
    *  resting map (topbar-map), proved by its own e2e (named here). */
   shownWhen?: string;

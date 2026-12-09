@@ -671,18 +671,25 @@ export class App {
    * bar's ⋯ menu (ui/topbar.ts): the menu opens by a click on ⋯, and the action is clicked there.
    */
   async click(selector: string, tries = 3): Promise<void> {
-    const action = await this.js<string | null>(`(() => {
+    const found = await this.js<{ action: string; menu: string } | null>(`(() => {
       const el = document.querySelector(${JSON.stringify(selector)});
-      return el && el.classList.contains("tb-over") ? el.id : null;
+      return el && el.classList.contains("tb-over") ? { action: el.id, menu: el.dataset.inMenu || "topbar-more" } : null;
     })()`);
+    // (PLAN-MENU-HAUT MH3: an entry in a named menu — Monde ▾, Image ▾ — is clicked there, its menu opened first)
+    const action = found?.action;
+    const menuBtn = found?.menu ?? "topbar-more";
     if (action) {
-      if (await this.js<boolean>(`document.querySelector(".tb-menu").hidden`)) await this.click("[data-testid=topbar-more]");
+      const forNow = await this.js<string | null>(
+        `(() => { const m = document.querySelector(".tb-menu"); return m.hidden ? null : (m.dataset.for || "more"); })()`,
+      );
+      const want = menuBtn === "topbar-more" ? "more" : menuBtn.replace("topbar-menu-", "");
+      if (forNow !== want) await this.click(`[data-testid=${menuBtn}]`);
       // (the bar laid out again meanwhile — a mode's buttons shown, a chip's text —: the button back in it, not in
       // the menu any more; the menu closed and the button looked for again)
       const inMenu = await this.js<boolean>(`!!document.querySelector('.tb-menu [data-action="${action}"]')`);
       if (!inMenu && tries > 0) {
         await this.js(
-          `(() => { const m = document.querySelector(".tb-menu"); if (m && !m.hidden) document.querySelector("[data-testid=topbar-more]")?.click(); return 1; })()`,
+          `(() => { const m = document.querySelector(".tb-menu"); if (m && !m.hidden) document.querySelector("[data-testid=${menuBtn}]")?.click(); return 1; })()`,
         );
         await Bun.sleep(150);
         return this.click(selector, tries - 1);

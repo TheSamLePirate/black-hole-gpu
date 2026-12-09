@@ -8609,21 +8609,24 @@ async function main() {
     $("hud-toggle").dataset.tip = t("Details and physical readouts");
     // Sam's invariant rule (Lot L4): Camera always anchored beside Time in every mode.
     topBar.invariantSlot.append(btn("btn-camera"));
-    // (the GIS viewer's explorer — ui/gis-panel.ts —: in the free camera's group; with a craft, why not said)
-    {
-      const b = document.createElement("button");
-      b.id = "btn-gis";
-      b.dataset.testid = "btn-gis";
-      b.dataset.tip = t("GIS viewer — WMS, WMTS, XYZ and KML layers over the Earth (the free camera without a craft)");
-      b.innerHTML = '<svg viewBox="0 0 24 24"><path d="M3 7l6-3 6 3 6-3v13l-6 3-6-3-6 3z"/><path d="M9 4v13M15 7v13" opacity=".6"/></svg>';
-      b.append(Object.assign(document.createElement("span"), { textContent: t("GIS") }));
-      b.onclick = () => {
+    // (PLAN-MENU-HAUT MH3, Sam's M2 and M6: the world's and the picture's entries in their menus — Monde ▾, Image ▾ —,
+    //  fixed in the skeleton; an entry that cannot serve now is not in its menu)
+    // (the GIS viewer's explorer — ui/gis-panel.ts —: the free camera's; with a craft flying, not offered)
+    topBar.add({
+      id: "btn-gis",
+      label: t("GIS viewer — WMS, WMTS, XYZ and KML layers over the Earth (the free camera without a craft)"),
+      icon: TB_ICONS.gis,
+      run: () => {
         const why = gisOpenWhy();
         if (why) panel.toast(why);
         else gisPanel.toggle();
-      };
-      topBar.freeSlot.append(b);
-    }
+      },
+      modes: ["free"],
+      prio: 2,
+      menu: "world",
+      available: () => !gisOpenWhy(),
+      testid: "btn-gis",
+    });
     // (V1: « GIS data » — the project's layers drawn with a craft too —, in every mode; lit when on)
     topBar.add({
       id: "btn-gis-flight",
@@ -8635,6 +8638,7 @@ async function main() {
       },
       modes: ["ship"],
       prio: 2,
+      menu: "world",
       testid: "topbar-gis-flight",
     });
     syncGisFlightBtn();
@@ -8646,6 +8650,7 @@ async function main() {
       run: () => atlas.open(),
       modes: ["ship", "foot", "free"],
       prio: 1,
+      menu: "world",
       testid: "topbar-atlas",
     });
     topBar.add({
@@ -8656,7 +8661,7 @@ async function main() {
       run: () => keyActions.standOn(new KeyboardEvent("keydown")),
       modes: ["foot", "free"],
       prio: 3,
-      secondary: true,
+      menu: "image",
       testid: "topbar-tripod",
     });
     topBar.add({
@@ -8667,7 +8672,9 @@ async function main() {
       run: () => void skyEventsToggle(),
       modes: ["foot", "free"],
       prio: 3,
-      secondary: true,
+      menu: "world",
+      // (only where one stands on the Earth — walking, the tripod, the free camera over the ground —, or to close it)
+      available: () => skyEvents.isOpen || skyEvents.canOpen(),
       testid: "topbar-skyevents",
     });
     topBar.add({
@@ -8678,7 +8685,7 @@ async function main() {
       run: () => openObserve(),
       modes: ["foot", "free", "photo"],
       prio: 3,
-      secondary: true,
+      menu: "image",
       testid: "topbar-observe",
     });
     topBar.add({
@@ -8688,6 +8695,7 @@ async function main() {
       run: () => openMultiExposure(),
       modes: ["foot", "free", "photo"],
       prio: 3,
+      menu: "image",
       testid: "topbar-multiexposure",
     });
     topBar.add({
@@ -8697,6 +8705,7 @@ async function main() {
       run: () => placePanel.open(),
       modes: ["ship", "foot", "free"],
       prio: 2,
+      menu: "world",
       testid: "hud-place",
     });
     topBar.add({
@@ -8706,7 +8715,7 @@ async function main() {
       button: btn("btn-scenes"),
       modes: ["ship", "foot", "free"],
       prio: 4,
-      secondary: true,
+      menu: "world",
     });
     topBar.add({
       id: "btn-weather",
@@ -8715,6 +8724,7 @@ async function main() {
       run: () => weatherPanel.open(),
       modes: ["ship", "foot", "free"],
       prio: 6,
+      menu: "world",
       testid: "hud-weather",
     });
     topBar.add({
@@ -8724,6 +8734,7 @@ async function main() {
       run: () => eclipses.open(),
       modes: ["ship", "foot", "free"],
       prio: 6,
+      menu: "world",
       testid: "hud-eclipses",
     });
     topBar.add({
@@ -8734,7 +8745,7 @@ async function main() {
       key: "N",
       modes: ["ship", "foot", "free"],
       prio: 5,
-      secondary: true,
+      menu: "world",
     });
     topBar.add({
       id: "btn-music",
@@ -8749,11 +8760,11 @@ async function main() {
       label: t("Sound on / off"),
       icon: TB_ICONS.sound,
       run: () => toggleSound(),
-      prio: 3,
+      prio: 0,
       testid: "topbar-sound",
     });
-    // (Sam's M7, PLAN-MENU-HAUT MH2: the interface hidden from the bar, always reachable — its menu Image ▾ comes with MH3,
-    //  in ⋯ until then — and by ⇧H, which flies nothing; H stays a flight key while a craft flies)
+    // (Sam's M7, PLAN-MENU-HAUT MH2: the interface hidden from the bar, always reachable — in Image ▾ — and by ⇧H, which
+    //  flies nothing; H stays a flight key while a craft flies)
     topBar.add({
       id: "btn-hide",
       label: t("Hide the interface (⇧H brings it back)"),
@@ -8761,7 +8772,7 @@ async function main() {
       key: "⇧H",
       run: () => toggleUi(),
       prio: 9,
-      secondary: true,
+      menu: "image",
       testid: "topbar-hide-ui",
     });
     topBar.add({
@@ -8773,6 +8784,7 @@ async function main() {
         if (why) panel.toast(why);
       },
       prio: 3,
+      menu: "image",
       testid: "topbar-capture",
     });
     topBar.add({
@@ -8781,6 +8793,7 @@ async function main() {
       icon: TB_ICONS.render,
       run: () => renderDialog.toggle(),
       prio: 5,
+      menu: "image",
     });
     topBar.add({
       id: "btn-info",
@@ -8792,13 +8805,14 @@ async function main() {
       prio: 8,
       secondary: true,
     });
-    topBar.add({ id: "btn-help", label: t("Keyboard & mouse"), button: btn("btn-help"), key: "?", prio: 7, secondary: true });
+    // (Sam's M2: Settings · Help at the bar's end, always there)
+    topBar.add({ id: "btn-help", label: t("Keyboard & mouse"), button: btn("btn-help"), key: "?", prio: 0 });
     topBar.add({
       id: "btn-settings",
       label: t("Settings"),
       icon: TB_ICONS.settings,
       run: () => (playerSettings.isOpen ? playerSettings.close() : playerSettings.open()),
-      prio: 1,
+      prio: 0,
       testid: "topbar-settings",
     });
     if (DEV_TOOLS)

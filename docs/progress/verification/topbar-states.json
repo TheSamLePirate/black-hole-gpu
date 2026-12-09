@@ -1,7 +1,7 @@
 {
  "source": "tests/e2e/topbar-states.e2e.test.ts",
- "date": "2026-12-09T04:19Z",
- "commit": "3f4beb094",
+ "date": "2026-12-09T05:03Z",
+ "commit": "5a2023bcc",
  "machine": "M1 Max (this Mac)",
  "states": [
   {
@@ -15,9 +15,9 @@
    "handle": false,
    "handleReach": false,
    "dimmed": false,
-   "shown": 21,
+   "shown": 24,
    "more": 17,
-   "reachable": 21
+   "reachable": 24
   },
   {
    "state": "pause",
@@ -31,7 +31,7 @@
    "handle": false,
    "handleReach": false,
    "dimmed": true,
-   "shown": 21,
+   "shown": 24,
    "more": 17,
    "reachable": 0
   },
@@ -46,7 +46,7 @@
    "handle": false,
    "handleReach": false,
    "dimmed": true,
-   "shown": 21,
+   "shown": 24,
    "more": 17,
    "reachable": 0
   },
@@ -110,9 +110,9 @@
    "handle": false,
    "handleReach": false,
    "dimmed": false,
-   "shown": 21,
+   "shown": 24,
    "more": 17,
-   "reachable": 21
+   "reachable": 24
   },
   {
    "state": "replay",
@@ -142,9 +142,9 @@
    "handle": false,
    "handleReach": false,
    "dimmed": false,
-   "shown": 29,
-   "more": 8,
-   "reachable": 29
+   "shown": 25,
+   "more": 14,
+   "reachable": 25
   },
   {
    "state": "phone-side",
@@ -158,9 +158,9 @@
    "handle": false,
    "handleReach": false,
    "dimmed": false,
-   "shown": 30,
-   "more": 8,
-   "reachable": 30
+   "shown": 26,
+   "more": 14,
+   "reachable": 26
   },
   {
    "state": "airport",
@@ -176,7 +176,7 @@
    "handleReach": true,
    "dimmed": false,
    "shown": 0,
-   "more": 11,
+   "more": 18,
    "reachable": 0
   },
   {
@@ -191,9 +191,9 @@
    "handle": false,
    "handleReach": false,
    "dimmed": false,
-   "shown": 20,
-   "more": 11,
-   "reachable": 20
+   "shown": 15,
+   "more": 18,
+   "reachable": 15
   }
  ],
  "errors": []

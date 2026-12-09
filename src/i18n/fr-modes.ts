@@ -36,6 +36,12 @@ export default {
   "The render goes on: open its box": "Le rendu continue : ouvrir sa fenêtre",
   "Stop the render: back to the game": "Arrêter le rendu : retour au jeu",
   "Hide the interface (⇧H brings it back)": "Masquer l'interface (⇧H la ramène)",
+  Picture: "Image",
+  "The world: the place, the weather, the eclipses, the sky, the atlas, the scenes, the GIS":
+    "Le monde : le lieu, la météo, les éclipses, le ciel, l'atlas, les scènes, le SIG",
+  "The picture: capture, render, multiple exposure, observatory, tripod, the interface hidden":
+    "L'image : capture, rendu, multi-exposition, observatoire, trépied, l'interface masquée",
+  "Nothing here in this mode": "Rien ici dans ce mode",
   "Details and physical readouts": "Détails et mesures physiques",
   "Game tools": "Outils de jeu",
   "north-east": "nord-est",

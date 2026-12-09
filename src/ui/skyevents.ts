@@ -110,6 +110,11 @@ export class SkyEventsPage {
   }
 
   /** Opened from where one stands; why not, or null. */
+  /** Whether it can open here (one stands on the Earth): the bar offers it only then (PLAN-MENU-HAUT MH3, Sam's M6). */
+  canOpen(): boolean {
+    return !!this.d.place();
+  }
+
   open(): string | null {
     const p = this.d.place();
     if (!p) return t("The sky's events: stand on the Earth first — walking, on the tripod, or the free camera over the ground");

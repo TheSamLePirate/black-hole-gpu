@@ -4,13 +4,15 @@ import { groundUiGraph } from "../src/ui/graph/grounding.ts";
 import type { UiGraph } from "../src/ui/graph/schema.ts";
 import { diffAgainstBaseline, toMermaid, verifyUiGraph } from "../src/ui/graph/verify.ts";
 
-// Ratchet: the formal UI/UX invariants (INV-1..INV-15) at zero violations, but the two below.
+// Ratchet: the formal UI/UX invariants (INV-1..INV-15) at zero violations, but the one below.
 // Any regression on layout collisions, topbar budget, user control, or stateDeps fails immediately.
 // (9 Dec 2026, V10 lot 5: the top bar measured in the real page — tests/e2e/topbar-map.e2e.test.ts — declared whole: its ship
 //  groups, the flight HUD's 13 pieces, were not in the graph, which counted the ship's bar without them. Measured, the bar
 //  exceeds INV-13's budget of 14 in the ship mode (26 declared, 21 shown at 1440 px) and the free camera (15). Not hidden: open
 //  findings for the top bar's reorganisation, Sam's questions — docs/PLAN-VERIFICATION-REELLE.md §5 terdecies lot 5.)
-const BASELINE_VIOLATION_IDS = ["inv13:topbar-overloaded:ship", "inv13:topbar-overloaded:free"] as const;
+// (9 Dec 2026, PLAN-MENU-HAUT MH3, Sam's M2: the world's and the picture's entries in Monde ▾ and Image ▾ — the free camera's
+//  bar down to 8, its baseline entry gone. The ship's, 20 with the flight HUD's pieces, waits for MH4: its group by craft.)
+const BASELINE_VIOLATION_IDS = ["inv13:topbar-overloaded:ship"] as const;
 
 describe("UI Reference Graph — current baseline", () => {
   test("100% grounded in real source files, DOM anchors, __bh & TARS", async () => {

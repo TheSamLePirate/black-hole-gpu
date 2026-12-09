@@ -170,6 +170,12 @@ describe.skipIf(!E2E)("ui-graph-census: exhaustive live DOM, menus, modes & side
       await app.waitFor(`!!document.querySelector('[data-testid="title-mode-airport"]')`, 4_000);
     }
 
+    // (the title's View Transition still running — ui/menu/router.ts —: its cards replaced under the click; seen once on
+    //  9 Dec 2026, « title-mode-airport is not clickable: (absent) » just after it was found — E2E.md rule 17)
+    await app.waitOptional(
+      `!document.getAnimations().some((a) => String(a.effect?.pseudoElement ?? "").startsWith("::view-transition"))`,
+      3_000,
+    );
     await app.click('[data-testid="title-mode-airport"]');
     await app.waitFor(`!!document.querySelector('[data-testid="title-airport-search"]')`, 4_000);
     await app.press("Escape");

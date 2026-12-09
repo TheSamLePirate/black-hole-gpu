@@ -1,7 +1,7 @@
 {
  "source": "tests/e2e/topbar-map.e2e.test.ts (remote-results/topbar-map/report.json)",
- "date": "2026-12-09T04:19Z",
- "commit": "3f4beb094",
+ "date": "2026-12-09T05:03Z",
+ "commit": "5a2023bcc",
  "machine": "M1 Max (this Mac)",
  "states": [
   {
@@ -21,22 +21,26 @@
     "tb-chip-sas",
     "tb-chip-hold",
     "tb-chip-auto",
+    "tb-clock-tau",
+    "tb-craft-btn",
     "tb-plan",
+    "tb-path",
     "tb-density",
-    "topbar-gis-flight",
-    "topbar-atlas",
-    "hud-place",
+    "topbar-menu-world",
+    "topbar-menu-image",
     "topbar-sound",
+    "btn-help",
     "topbar-settings",
     "topbar-more",
     "topbar-hide"
    ],
    "more": [
-    "tb-clock-tau",
     "tb-clock-t",
     "tb-clock-ratio",
     "tb-clock-lost",
-    "tb-path",
+    "topbar-gis-flight",
+    "topbar-atlas",
+    "hud-place",
     "btn-scenes",
     "hud-weather",
     "hud-eclipses",
@@ -46,7 +50,6 @@
     "topbar-capture",
     "btn-render",
     "btn-info",
-    "btn-help",
     "btn-tools",
     "topbar-obc"
    ]
@@ -76,25 +79,27 @@
     "tb-plan",
     "tb-path",
     "tb-density",
+    "topbar-menu-world",
+    "topbar-menu-image",
+    "topbar-sound",
+    "btn-help",
+    "topbar-settings",
+    "topbar-more",
+    "topbar-hide"
+   ],
+   "more": [
     "topbar-gis-flight",
     "topbar-atlas",
     "hud-place",
+    "btn-scenes",
     "hud-weather",
     "hud-eclipses",
-    "topbar-sound",
-    "topbar-capture",
-    "btn-render",
-    "topbar-settings",
-    "topbar-more",
-    "topbar-hide"
-   ],
-   "more": [
-    "btn-scenes",
     "btn-sky",
     "btn-music",
     "topbar-hide-ui",
+    "topbar-capture",
+    "btn-render",
     "btn-info",
-    "btn-help",
     "btn-tools",
     "topbar-obc"
    ]
@@ -112,28 +117,30 @@
     "time-clock",
     "time-record",
     "btn-camera",
-    "topbar-atlas",
-    "topbar-multiexposure",
-    "hud-place",
-    "hud-weather",
-    "hud-eclipses",
+    "topbar-menu-world",
+    "topbar-menu-image",
     "topbar-sound",
-    "topbar-capture",
-    "btn-render",
+    "btn-help",
     "topbar-settings",
     "topbar-more",
     "topbar-hide"
    ],
    "more": [
+    "topbar-atlas",
     "topbar-tripod",
     "topbar-skyevents",
     "topbar-observe",
+    "topbar-multiexposure",
+    "hud-place",
     "btn-scenes",
+    "hud-weather",
+    "hud-eclipses",
     "btn-sky",
     "btn-music",
     "topbar-hide-ui",
+    "topbar-capture",
+    "btn-render",
     "btn-info",
-    "btn-help",
     "btn-tools",
     "topbar-obc"
    ]
@@ -151,11 +158,16 @@
     "time-clock",
     "time-record",
     "btn-camera",
-    "topbar-atlas",
+    "topbar-menu-world",
+    "topbar-menu-image",
+    "topbar-sound",
+    "btn-help",
+    "topbar-settings",
     "topbar-more",
     "topbar-hide"
    ],
    "more": [
+    "topbar-atlas",
     "topbar-tripod",
     "topbar-skyevents",
     "topbar-observe",
@@ -166,13 +178,10 @@
     "hud-eclipses",
     "btn-sky",
     "btn-music",
-    "topbar-sound",
     "topbar-hide-ui",
     "topbar-capture",
     "btn-render",
     "btn-info",
-    "btn-help",
-    "topbar-settings",
     "btn-tools",
     "topbar-obc"
    ]
@@ -190,29 +199,31 @@
     "time-clock",
     "time-record",
     "btn-camera",
-    "btn-gis",
-    "topbar-atlas",
-    "topbar-multiexposure",
-    "hud-place",
-    "hud-weather",
-    "hud-eclipses",
+    "topbar-menu-world",
+    "topbar-menu-image",
     "topbar-sound",
-    "topbar-capture",
-    "btn-render",
+    "btn-help",
     "topbar-settings",
     "topbar-more",
     "topbar-hide"
    ],
    "more": [
+    "btn-gis",
+    "topbar-atlas",
     "topbar-tripod",
     "topbar-skyevents",
     "topbar-observe",
+    "topbar-multiexposure",
+    "hud-place",
     "btn-scenes",
+    "hud-weather",
+    "hud-eclipses",
     "btn-sky",
     "btn-music",
     "topbar-hide-ui",
+    "topbar-capture",
+    "btn-render",
     "btn-info",
-    "btn-help",
     "btn-tools",
     "topbar-obc"
    ]
@@ -230,29 +241,31 @@
     "time-clock",
     "time-record",
     "btn-camera",
-    "btn-gis",
-    "topbar-atlas",
-    "hud-place",
+    "topbar-menu-world",
+    "topbar-menu-image",
+    "topbar-sound",
+    "btn-help",
     "topbar-settings",
     "topbar-more",
     "topbar-hide"
    ],
    "more": [
+    "btn-gis",
+    "topbar-atlas",
     "topbar-tripod",
     "topbar-skyevents",
     "topbar-observe",
     "topbar-multiexposure",
+    "hud-place",
     "btn-scenes",
     "hud-weather",
     "hud-eclipses",
     "btn-sky",
     "btn-music",
-    "topbar-sound",
     "topbar-hide-ui",
     "topbar-capture",
     "btn-render",
     "btn-info",
-    "btn-help",
     "btn-tools",
     "topbar-obc"
    ]
@@ -270,19 +283,21 @@
     "time-clock",
     "time-record",
     "btn-camera",
-    "topbar-multiexposure",
+    "topbar-menu-world",
+    "topbar-menu-image",
     "topbar-sound",
-    "topbar-capture",
-    "btn-render",
+    "btn-help",
     "topbar-settings",
     "topbar-more",
     "topbar-hide"
    ],
    "more": [
     "topbar-observe",
+    "topbar-multiexposure",
     "btn-music",
     "topbar-hide-ui",
-    "btn-help"
+    "topbar-capture",
+    "btn-render"
    ]
   },
   {
@@ -298,6 +313,11 @@
     "time-clock",
     "time-record",
     "btn-camera",
+    "topbar-menu-world",
+    "topbar-menu-image",
+    "topbar-sound",
+    "btn-help",
+    "topbar-settings",
     "topbar-more",
     "topbar-hide"
    ],
@@ -305,12 +325,9 @@
     "topbar-observe",
     "topbar-multiexposure",
     "btn-music",
-    "topbar-sound",
     "topbar-hide-ui",
     "topbar-capture",
-    "btn-render",
-    "btn-help",
-    "topbar-settings"
+    "btn-render"
    ]
   },
   {
@@ -328,32 +345,35 @@
     "btn-camera",
     "tb-chip-hudk",
     "tb-chip-sas",
+    "tb-clock-tau",
+    "tb-clock-t",
+    "tb-craft-btn",
     "tb-plan",
+    "tb-path",
     "tb-density",
-    "topbar-gis-flight",
-    "topbar-atlas",
-    "hud-place",
+    "topbar-menu-world",
+    "topbar-menu-image",
     "topbar-sound",
-    "topbar-capture",
-    "btn-render",
+    "btn-help",
     "topbar-settings",
     "topbar-more",
     "topbar-hide"
    ],
    "more": [
-    "tb-clock-tau",
-    "tb-clock-t",
     "tb-clock-ratio",
     "tb-clock-lost",
-    "tb-path",
+    "topbar-gis-flight",
+    "topbar-atlas",
+    "hud-place",
     "btn-scenes",
     "hud-weather",
     "hud-eclipses",
     "btn-sky",
     "btn-music",
     "topbar-hide-ui",
+    "topbar-capture",
+    "btn-render",
     "btn-info",
-    "btn-help",
     "btn-tools",
     "topbar-obc"
    ]
@@ -381,25 +401,27 @@
     "tb-plan",
     "tb-path",
     "tb-density",
+    "topbar-menu-world",
+    "topbar-menu-image",
+    "topbar-sound",
+    "btn-help",
+    "topbar-settings",
+    "topbar-more",
+    "topbar-hide"
+   ],
+   "more": [
     "topbar-gis-flight",
     "topbar-atlas",
     "hud-place",
+    "btn-scenes",
     "hud-weather",
     "hud-eclipses",
-    "topbar-sound",
-    "topbar-capture",
-    "btn-render",
-    "topbar-settings",
-    "topbar-more",
-    "topbar-hide"
-   ],
-   "more": [
-    "btn-scenes",
     "btn-sky",
     "btn-music",
     "topbar-hide-ui",
+    "topbar-capture",
+    "btn-render",
     "btn-info",
-    "btn-help",
     "btn-tools",
     "topbar-obc"
    ]
@@ -417,28 +439,30 @@
     "time-clock",
     "time-record",
     "btn-camera",
-    "topbar-atlas",
-    "topbar-multiexposure",
-    "hud-place",
-    "hud-weather",
-    "hud-eclipses",
+    "topbar-menu-world",
+    "topbar-menu-image",
     "topbar-sound",
-    "topbar-capture",
-    "btn-render",
+    "btn-help",
     "topbar-settings",
     "topbar-more",
     "topbar-hide"
    ],
    "more": [
+    "topbar-atlas",
     "topbar-tripod",
     "topbar-skyevents",
     "topbar-observe",
+    "topbar-multiexposure",
+    "hud-place",
     "btn-scenes",
+    "hud-weather",
+    "hud-eclipses",
     "btn-sky",
     "btn-music",
     "topbar-hide-ui",
+    "topbar-capture",
+    "btn-render",
     "btn-info",
-    "btn-help",
     "btn-tools",
     "topbar-obc"
    ]
@@ -456,11 +480,16 @@
     "time-clock",
     "time-record",
     "btn-camera",
-    "topbar-atlas",
+    "topbar-menu-world",
+    "topbar-menu-image",
+    "topbar-sound",
+    "btn-help",
+    "topbar-settings",
     "topbar-more",
     "topbar-hide"
    ],
    "more": [
+    "topbar-atlas",
     "topbar-tripod",
     "topbar-skyevents",
     "topbar-observe",
@@ -471,13 +500,10 @@
     "hud-eclipses",
     "btn-sky",
     "btn-music",
-    "topbar-sound",
     "topbar-hide-ui",
     "topbar-capture",
     "btn-render",
     "btn-info",
-    "btn-help",
-    "topbar-settings",
     "btn-tools",
     "topbar-obc"
    ]
@@ -495,29 +521,31 @@
     "time-clock",
     "time-record",
     "btn-camera",
-    "btn-gis",
-    "topbar-atlas",
-    "topbar-multiexposure",
-    "hud-place",
-    "hud-weather",
-    "hud-eclipses",
+    "topbar-menu-world",
+    "topbar-menu-image",
     "topbar-sound",
-    "topbar-capture",
-    "btn-render",
+    "btn-help",
     "topbar-settings",
     "topbar-more",
     "topbar-hide"
    ],
    "more": [
+    "btn-gis",
+    "topbar-atlas",
     "topbar-tripod",
     "topbar-skyevents",
     "topbar-observe",
+    "topbar-multiexposure",
+    "hud-place",
     "btn-scenes",
+    "hud-weather",
+    "hud-eclipses",
     "btn-sky",
     "btn-music",
     "topbar-hide-ui",
+    "topbar-capture",
+    "btn-render",
     "btn-info",
-    "btn-help",
     "btn-tools",
     "topbar-obc"
    ]
@@ -535,29 +563,31 @@
     "time-clock",
     "time-record",
     "btn-camera",
-    "btn-gis",
-    "topbar-atlas",
-    "hud-place",
+    "topbar-menu-world",
+    "topbar-menu-image",
+    "topbar-sound",
+    "btn-help",
     "topbar-settings",
     "topbar-more",
     "topbar-hide"
    ],
    "more": [
+    "btn-gis",
+    "topbar-atlas",
     "topbar-tripod",
     "topbar-skyevents",
     "topbar-observe",
     "topbar-multiexposure",
+    "hud-place",
     "btn-scenes",
     "hud-weather",
     "hud-eclipses",
     "btn-sky",
     "btn-music",
-    "topbar-sound",
     "topbar-hide-ui",
     "topbar-capture",
     "btn-render",
     "btn-info",
-    "btn-help",
     "btn-tools",
     "topbar-obc"
    ]
@@ -575,19 +605,21 @@
     "time-clock",
     "time-record",
     "btn-camera",
-    "topbar-multiexposure",
+    "topbar-menu-world",
+    "topbar-menu-image",
     "topbar-sound",
-    "topbar-capture",
-    "btn-render",
+    "btn-help",
     "topbar-settings",
     "topbar-more",
     "topbar-hide"
    ],
    "more": [
     "topbar-observe",
+    "topbar-multiexposure",
     "btn-music",
     "topbar-hide-ui",
-    "btn-help"
+    "topbar-capture",
+    "btn-render"
    ]
   },
   {
@@ -603,6 +635,11 @@
     "time-clock",
     "time-record",
     "btn-camera",
+    "topbar-menu-world",
+    "topbar-menu-image",
+    "topbar-sound",
+    "btn-help",
+    "topbar-settings",
     "topbar-more",
     "topbar-hide"
    ],
@@ -610,12 +647,9 @@
     "topbar-observe",
     "topbar-multiexposure",
     "btn-music",
-    "topbar-sound",
     "topbar-hide-ui",
     "topbar-capture",
-    "btn-render",
-    "btn-help",
-    "topbar-settings"
+    "btn-render"
    ]
   },
   {
@@ -633,32 +667,35 @@
     "btn-camera",
     "tb-chip-hudk",
     "tb-chip-sas",
+    "tb-clock-tau",
+    "tb-clock-t",
+    "tb-craft-btn",
     "tb-plan",
+    "tb-path",
     "tb-density",
-    "topbar-gis-flight",
-    "topbar-atlas",
-    "hud-place",
-    "hud-weather",
+    "topbar-menu-world",
+    "topbar-menu-image",
     "topbar-sound",
-    "topbar-capture",
-    "btn-render",
+    "btn-help",
     "topbar-settings",
     "topbar-more",
     "topbar-hide"
    ],
    "more": [
-    "tb-clock-tau",
-    "tb-clock-t",
     "tb-clock-ratio",
     "tb-clock-lost",
-    "tb-path",
+    "topbar-gis-flight",
+    "topbar-atlas",
+    "hud-place",
     "btn-scenes",
+    "hud-weather",
     "hud-eclipses",
     "btn-sky",
     "btn-music",
     "topbar-hide-ui",
+    "topbar-capture",
+    "btn-render",
     "btn-info",
-    "btn-help",
     "btn-tools",
     "topbar-obc"
    ]
@@ -678,17 +715,23 @@
     "btn-camera",
     "tb-chip-hudk",
     "tb-chip-sas",
-    "tb-plan",
-    "tb-density",
-    "topbar-more",
-    "topbar-hide"
-   ],
-   "more": [
     "tb-clock-tau",
     "tb-clock-t",
     "tb-clock-ratio",
     "tb-clock-lost",
+    "tb-craft-btn",
+    "tb-plan",
     "tb-path",
+    "tb-density",
+    "topbar-menu-world",
+    "topbar-menu-image",
+    "topbar-sound",
+    "btn-help",
+    "topbar-settings",
+    "topbar-more",
+    "topbar-hide"
+   ],
+   "more": [
     "topbar-gis-flight",
     "topbar-atlas",
     "hud-place",
@@ -697,13 +740,10 @@
     "hud-eclipses",
     "btn-sky",
     "btn-music",
-    "topbar-sound",
     "topbar-hide-ui",
     "topbar-capture",
     "btn-render",
     "btn-info",
-    "btn-help",
-    "topbar-settings",
     "btn-tools",
     "topbar-obc"
    ]
@@ -721,28 +761,30 @@
     "time-clock",
     "time-record",
     "btn-camera",
-    "topbar-atlas",
-    "topbar-multiexposure",
-    "hud-place",
-    "hud-weather",
-    "hud-eclipses",
+    "topbar-menu-world",
+    "topbar-menu-image",
     "topbar-sound",
-    "topbar-capture",
-    "btn-render",
+    "btn-help",
     "topbar-settings",
     "topbar-more",
     "topbar-hide"
    ],
    "more": [
+    "topbar-atlas",
     "topbar-tripod",
     "topbar-skyevents",
     "topbar-observe",
+    "topbar-multiexposure",
+    "hud-place",
     "btn-scenes",
+    "hud-weather",
+    "hud-eclipses",
     "btn-sky",
     "btn-music",
     "topbar-hide-ui",
+    "topbar-capture",
+    "btn-render",
     "btn-info",
-    "btn-help",
     "btn-tools",
     "topbar-obc"
    ]
@@ -760,11 +802,16 @@
     "time-clock",
     "time-record",
     "btn-camera",
-    "topbar-atlas",
+    "topbar-menu-world",
+    "topbar-menu-image",
+    "topbar-sound",
+    "btn-help",
+    "topbar-settings",
     "topbar-more",
     "topbar-hide"
    ],
    "more": [
+    "topbar-atlas",
     "topbar-tripod",
     "topbar-skyevents",
     "topbar-observe",
@@ -775,13 +822,10 @@
     "hud-eclipses",
     "btn-sky",
     "btn-music",
-    "topbar-sound",
     "topbar-hide-ui",
     "topbar-capture",
     "btn-render",
     "btn-info",
-    "btn-help",
-    "topbar-settings",
     "btn-tools",
     "topbar-obc"
    ]
@@ -799,29 +843,31 @@
     "time-clock",
     "time-record",
     "btn-camera",
-    "btn-gis",
-    "topbar-atlas",
-    "topbar-multiexposure",
-    "hud-place",
-    "hud-weather",
-    "hud-eclipses",
+    "topbar-menu-world",
+    "topbar-menu-image",
     "topbar-sound",
-    "topbar-capture",
-    "btn-render",
+    "btn-help",
     "topbar-settings",
     "topbar-more",
     "topbar-hide"
    ],
    "more": [
+    "btn-gis",
+    "topbar-atlas",
     "topbar-tripod",
     "topbar-skyevents",
     "topbar-observe",
+    "topbar-multiexposure",
+    "hud-place",
     "btn-scenes",
+    "hud-weather",
+    "hud-eclipses",
     "btn-sky",
     "btn-music",
     "topbar-hide-ui",
+    "topbar-capture",
+    "btn-render",
     "btn-info",
-    "btn-help",
     "btn-tools",
     "topbar-obc"
    ]
@@ -839,29 +885,31 @@
     "time-clock",
     "time-record",
     "btn-camera",
-    "btn-gis",
-    "topbar-atlas",
-    "hud-place",
+    "topbar-menu-world",
+    "topbar-menu-image",
+    "topbar-sound",
+    "btn-help",
     "topbar-settings",
     "topbar-more",
     "topbar-hide"
    ],
    "more": [
+    "btn-gis",
+    "topbar-atlas",
     "topbar-tripod",
     "topbar-skyevents",
     "topbar-observe",
     "topbar-multiexposure",
+    "hud-place",
     "btn-scenes",
     "hud-weather",
     "hud-eclipses",
     "btn-sky",
     "btn-music",
-    "topbar-sound",
     "topbar-hide-ui",
     "topbar-capture",
     "btn-render",
     "btn-info",
-    "btn-help",
     "btn-tools",
     "topbar-obc"
    ]
@@ -879,19 +927,21 @@
     "time-clock",
     "time-record",
     "btn-camera",
-    "topbar-multiexposure",
+    "topbar-menu-world",
+    "topbar-menu-image",
     "topbar-sound",
-    "topbar-capture",
-    "btn-render",
+    "btn-help",
     "topbar-settings",
     "topbar-more",
     "topbar-hide"
    ],
    "more": [
     "topbar-observe",
+    "topbar-multiexposure",
     "btn-music",
     "topbar-hide-ui",
-    "btn-help"
+    "topbar-capture",
+    "btn-render"
    ]
   },
   {
@@ -907,6 +957,11 @@
     "time-clock",
     "time-record",
     "btn-camera",
+    "topbar-menu-world",
+    "topbar-menu-image",
+    "topbar-sound",
+    "btn-help",
+    "topbar-settings",
     "topbar-more",
     "topbar-hide"
    ],
@@ -914,12 +969,9 @@
     "topbar-observe",
     "topbar-multiexposure",
     "btn-music",
-    "topbar-sound",
     "topbar-hide-ui",
     "topbar-capture",
-    "btn-render",
-    "btn-help",
-    "topbar-settings"
+    "btn-render"
    ]
   }
  ],
@@ -950,6 +1002,7 @@
     ]
    },
    "inMore": [],
+   "menu": "",
    "effects": {
     "ranger/ship": {
      "opened": [
@@ -1159,6 +1212,7 @@
     ]
    },
    "inMore": [],
+   "menu": "",
    "effects": {}
   },
   "mode-foot": {
@@ -1187,6 +1241,7 @@
     ]
    },
    "inMore": [],
+   "menu": "",
    "effects": {}
   },
   "mode-free": {
@@ -1215,6 +1270,7 @@
     ]
    },
    "inMore": [],
+   "menu": "",
    "effects": {}
   },
   "mode-photo": {
@@ -1243,6 +1299,7 @@
     ]
    },
    "inMore": [],
+   "menu": "",
    "effects": {}
   },
   "time-open": {
@@ -1262,6 +1319,7 @@
     ]
    },
    "inMore": [],
+   "menu": "",
    "effects": {
     "ranger/ship": {
      "opened": [
@@ -1336,6 +1394,7 @@
     ]
    },
    "inMore": [],
+   "menu": "",
    "effects": {
     "ranger/ship": {
      "opened": [],
@@ -1521,6 +1580,7 @@
     ]
    },
    "inMore": [],
+   "menu": "",
    "effects": {
     "ranger/ship": {
      "opened": [
@@ -1721,6 +1781,7 @@
     ]
    },
    "inMore": [],
+   "menu": "",
    "effects": {
     "ranger/ship": {
      "opened": [],
@@ -1774,6 +1835,7 @@
     ]
    },
    "inMore": [],
+   "menu": "",
    "effects": {
     "ranger/ship": {
      "opened": [],
@@ -1821,6 +1883,7 @@
     ]
    },
    "inMore": [],
+   "menu": "",
    "effects": {
     "ranger/ship": {
      "opened": [],
@@ -1846,6 +1909,7 @@
     ]
    },
    "inMore": [],
+   "menu": "",
    "effects": {
     "ranger/ship": {
      "opened": [],
@@ -1863,7 +1927,7 @@
   "tb-clock-tau": {
    "id": "tb-clock-tau",
    "testid": "",
-   "label": "Ship τ00:00:09",
+   "label": "Ship τ00:00:07",
    "group": "tb-ship tb-ship-clocks",
    "shown": {
     "ranger": [
@@ -1876,12 +1940,8 @@
      "ship"
     ]
    },
-   "inMore": [
-    "ranger/ship/1440",
-    "f35/ship/1440",
-    "a320/ship/1440",
-    "a320/ship/1024"
-   ],
+   "inMore": [],
+   "menu": "",
    "effects": {
     "ranger/ship": {
      "opened": [],
@@ -1921,7 +1981,7 @@
   "tb-clock-t": {
    "id": "tb-clock-t",
    "testid": "",
-   "label": "Far t00:00:09",
+   "label": "Far t00:00:07",
    "group": "tb-ship tb-ship-clocks",
    "shown": {
     "ranger": [
@@ -1935,11 +1995,9 @@
     ]
    },
    "inMore": [
-    "ranger/ship/1440",
-    "f35/ship/1440",
-    "a320/ship/1440",
-    "a320/ship/1024"
+    "ranger/ship/1440"
    ],
+   "menu": "",
    "effects": {
     "ranger/ship": {
      "opened": [],
@@ -1995,9 +2053,9 @@
    "inMore": [
     "ranger/ship/1440",
     "f35/ship/1440",
-    "a320/ship/1440",
-    "a320/ship/1024"
+    "a320/ship/1440"
    ],
+   "menu": "",
    "effects": {
     "ranger/ship": {
      "opened": [],
@@ -2053,9 +2111,63 @@
    "inMore": [
     "ranger/ship/1440",
     "f35/ship/1440",
-    "a320/ship/1440",
-    "a320/ship/1024"
+    "a320/ship/1440"
    ],
+   "menu": "",
+   "effects": {
+    "ranger/ship": {
+     "opened": [],
+     "windows": [],
+     "flags": [],
+     "actions": [],
+     "z": null,
+     "escCloses": null,
+     "reachable": null,
+     "clickCloses": null,
+     "left": []
+    },
+    "f35/ship": {
+     "opened": [],
+     "windows": [],
+     "flags": [],
+     "actions": [],
+     "z": null,
+     "escCloses": null,
+     "reachable": null,
+     "clickCloses": null,
+     "left": []
+    },
+    "a320/ship": {
+     "opened": [],
+     "windows": [],
+     "flags": [],
+     "actions": [],
+     "z": null,
+     "escCloses": null,
+     "reachable": null,
+     "clickCloses": null,
+     "left": []
+    }
+   }
+  },
+  "tb-craft-btn": {
+   "id": "",
+   "testid": "tb-craft-btn",
+   "label": "Ranger",
+   "group": "tb-ship tb-ship-acts",
+   "shown": {
+    "ranger": [
+     "ship"
+    ],
+    "f35": [
+     "ship"
+    ],
+    "a320": [
+     "ship"
+    ]
+   },
+   "inMore": [],
+   "menu": "",
    "effects": {
     "ranger/ship": {
      "opened": [],
@@ -2109,6 +2221,7 @@
     ]
    },
    "inMore": [],
+   "menu": "",
    "effects": {
     "ranger/ship": {
      "opened": [],
@@ -2167,12 +2280,8 @@
      "ship"
     ]
    },
-   "inMore": [
-    "ranger/ship/1440",
-    "f35/ship/1440",
-    "a320/ship/1440",
-    "a320/ship/1024"
-   ],
+   "inMore": [],
+   "menu": "",
    "effects": {
     "ranger/ship": {
      "opened": [],
@@ -2226,6 +2335,7 @@
     ]
    },
    "inMore": [],
+   "menu": "",
    "effects": {
     "ranger/ship": {
      "opened": [],
@@ -2268,6 +2378,64 @@
     }
    }
   },
+  "topbar-menu-world": {
+   "id": "",
+   "testid": "topbar-menu-world",
+   "label": "The world: the place, the weather, the eclipses, the sky, the atlas, the scenes,",
+   "group": "tb-menus",
+   "shown": {
+    "ranger": [
+     "ship",
+     "foot",
+     "free",
+     "photo"
+    ],
+    "f35": [
+     "ship",
+     "foot",
+     "free",
+     "photo"
+    ],
+    "a320": [
+     "ship",
+     "foot",
+     "free",
+     "photo"
+    ]
+   },
+   "inMore": [],
+   "menu": "",
+   "effects": {}
+  },
+  "topbar-menu-image": {
+   "id": "",
+   "testid": "topbar-menu-image",
+   "label": "The picture: capture, render, multiple exposure, observatory, tripod, the interf",
+   "group": "tb-menus",
+   "shown": {
+    "ranger": [
+     "ship",
+     "foot",
+     "free",
+     "photo"
+    ],
+    "f35": [
+     "ship",
+     "foot",
+     "free",
+     "photo"
+    ],
+    "a320": [
+     "ship",
+     "foot",
+     "free",
+     "photo"
+    ]
+   },
+   "inMore": [],
+   "menu": "",
+   "effects": {}
+  },
   "topbar-gis-flight": {
    "id": "btn-gis-flight",
    "testid": "topbar-gis-flight",
@@ -2285,8 +2453,14 @@
     ]
    },
    "inMore": [
+    "ranger/ship/1440",
+    "ranger/ship/1024",
+    "f35/ship/1440",
+    "f35/ship/1024",
+    "a320/ship/1440",
     "a320/ship/1024"
    ],
+   "menu": "topbar-menu-world",
    "effects": {
     "ranger/ship": {
      "opened": [],
@@ -2346,8 +2520,26 @@
     ]
    },
    "inMore": [
-    "a320/ship/1024"
+    "ranger/ship/1440",
+    "ranger/ship/1024",
+    "ranger/foot/1440",
+    "ranger/foot/1024",
+    "ranger/free/1440",
+    "ranger/free/1024",
+    "f35/ship/1440",
+    "f35/ship/1024",
+    "f35/foot/1440",
+    "f35/foot/1024",
+    "f35/free/1440",
+    "f35/free/1024",
+    "a320/ship/1440",
+    "a320/ship/1024",
+    "a320/foot/1440",
+    "a320/foot/1024",
+    "a320/free/1440",
+    "a320/free/1024"
    ],
+   "menu": "topbar-menu-world",
    "effects": {
     "ranger/ship": {
      "opened": [
@@ -2509,11 +2701,26 @@
     ]
    },
    "inMore": [
+    "ranger/ship/1440",
+    "ranger/ship/1024",
+    "ranger/foot/1440",
     "ranger/foot/1024",
+    "ranger/free/1440",
+    "ranger/free/1024",
+    "f35/ship/1440",
+    "f35/ship/1024",
+    "f35/foot/1440",
     "f35/foot/1024",
+    "f35/free/1440",
+    "f35/free/1024",
+    "a320/ship/1440",
     "a320/ship/1024",
-    "a320/foot/1024"
+    "a320/foot/1440",
+    "a320/foot/1024",
+    "a320/free/1440",
+    "a320/free/1024"
    ],
+   "menu": "topbar-menu-world",
    "effects": {
     "ranger/ship": {
      "opened": [
@@ -2694,6 +2901,7 @@
     "a320/free/1440",
     "a320/free/1024"
    ],
+   "menu": "topbar-menu-world",
    "effects": {
     "ranger/ship": {
      "opened": [
@@ -2838,15 +3046,25 @@
    },
    "inMore": [
     "ranger/ship/1440",
+    "ranger/ship/1024",
+    "ranger/foot/1440",
     "ranger/foot/1024",
+    "ranger/free/1440",
     "ranger/free/1024",
     "f35/ship/1440",
+    "f35/ship/1024",
+    "f35/foot/1440",
     "f35/foot/1024",
+    "f35/free/1440",
     "f35/free/1024",
+    "a320/ship/1440",
     "a320/ship/1024",
+    "a320/foot/1440",
     "a320/foot/1024",
+    "a320/free/1440",
     "a320/free/1024"
    ],
+   "menu": "topbar-menu-world",
    "effects": {
     "ranger/ship": {
      "opened": [
@@ -3009,16 +3227,25 @@
    },
    "inMore": [
     "ranger/ship/1440",
+    "ranger/ship/1024",
+    "ranger/foot/1440",
     "ranger/foot/1024",
+    "ranger/free/1440",
     "ranger/free/1024",
     "f35/ship/1440",
+    "f35/ship/1024",
+    "f35/foot/1440",
     "f35/foot/1024",
+    "f35/free/1440",
     "f35/free/1024",
     "a320/ship/1440",
     "a320/ship/1024",
+    "a320/foot/1440",
     "a320/foot/1024",
+    "a320/free/1440",
     "a320/free/1024"
    ],
+   "menu": "topbar-menu-world",
    "effects": {
     "ranger/ship": {
      "opened": [
@@ -3199,6 +3426,7 @@
     "a320/free/1440",
     "a320/free/1024"
    ],
+   "menu": "topbar-menu-world",
    "effects": {
     "ranger/ship": {
      "opened": [
@@ -3388,6 +3616,7 @@
     "a320/photo/1440",
     "a320/photo/1024"
    ],
+   "menu": "",
    "effects": {
     "ranger/ship": {
      "opened": [
@@ -3596,18 +3825,8 @@
      "photo"
     ]
    },
-   "inMore": [
-    "ranger/foot/1024",
-    "ranger/free/1024",
-    "ranger/photo/1024",
-    "f35/foot/1024",
-    "f35/free/1024",
-    "f35/photo/1024",
-    "a320/ship/1024",
-    "a320/foot/1024",
-    "a320/free/1024",
-    "a320/photo/1024"
-   ],
+   "inMore": [],
+   "menu": "",
    "effects": {
     "ranger/ship": {
      "opened": [],
@@ -3794,6 +4013,7 @@
     "a320/photo/1440",
     "a320/photo/1024"
    ],
+   "menu": "topbar-menu-image",
    "effects": {
     "ranger/ship": {
      "opened": [],
@@ -3980,17 +4200,31 @@
    },
    "inMore": [
     "ranger/ship/1440",
+    "ranger/ship/1024",
+    "ranger/foot/1440",
     "ranger/foot/1024",
+    "ranger/free/1440",
     "ranger/free/1024",
+    "ranger/photo/1440",
     "ranger/photo/1024",
+    "f35/ship/1440",
+    "f35/ship/1024",
+    "f35/foot/1440",
     "f35/foot/1024",
+    "f35/free/1440",
     "f35/free/1024",
+    "f35/photo/1440",
     "f35/photo/1024",
+    "a320/ship/1440",
     "a320/ship/1024",
+    "a320/foot/1440",
     "a320/foot/1024",
+    "a320/free/1440",
     "a320/free/1024",
+    "a320/photo/1440",
     "a320/photo/1024"
    ],
+   "menu": "topbar-menu-image",
    "effects": {
     "ranger/ship": {
      "opened": [
@@ -4009,7 +4243,7 @@
      "reachable": true,
      "clickCloses": false,
      "left": [],
-     "render": 6.2
+     "render": 6.5
     },
     "ranger/foot": {
      "opened": [
@@ -4028,7 +4262,7 @@
      "reachable": true,
      "clickCloses": false,
      "left": [],
-     "render": 5.1
+     "render": 5
     },
     "ranger/free": {
      "opened": [
@@ -4047,7 +4281,7 @@
      "reachable": true,
      "clickCloses": false,
      "left": [],
-     "render": 3.6
+     "render": 4
     },
     "ranger/photo": {
      "opened": [
@@ -4066,7 +4300,7 @@
      "reachable": true,
      "clickCloses": false,
      "left": [],
-     "render": 3.8
+     "render": 3
     },
     "f35/ship": {
      "opened": [
@@ -4087,7 +4321,7 @@
      "left": [
       "render:running (chip)"
      ],
-     "render": 31.3
+     "render": 30.2
     },
     "f35/foot": {
      "opened": [
@@ -4106,7 +4340,7 @@
      "reachable": true,
      "clickCloses": false,
      "left": [],
-     "render": 3.6
+     "render": 4.4
     },
     "f35/free": {
      "opened": [
@@ -4125,7 +4359,7 @@
      "reachable": true,
      "clickCloses": false,
      "left": [],
-     "render": 3.5
+     "render": 3.4
     },
     "f35/photo": {
      "opened": [
@@ -4144,7 +4378,7 @@
      "reachable": true,
      "clickCloses": false,
      "left": [],
-     "render": 3.1
+     "render": 3.8
     },
     "a320/ship": {
      "opened": [
@@ -4165,7 +4399,7 @@
      "left": [
       "render:running (chip)"
      ],
-     "render": 18.1
+     "render": 17.6
     },
     "a320/foot": {
      "opened": [
@@ -4253,17 +4487,31 @@
    },
    "inMore": [
     "ranger/ship/1440",
+    "ranger/ship/1024",
+    "ranger/foot/1440",
     "ranger/foot/1024",
+    "ranger/free/1440",
     "ranger/free/1024",
+    "ranger/photo/1440",
     "ranger/photo/1024",
+    "f35/ship/1440",
+    "f35/ship/1024",
+    "f35/foot/1440",
     "f35/foot/1024",
+    "f35/free/1440",
     "f35/free/1024",
+    "f35/photo/1440",
     "f35/photo/1024",
+    "a320/ship/1440",
     "a320/ship/1024",
+    "a320/foot/1440",
     "a320/foot/1024",
+    "a320/free/1440",
     "a320/free/1024",
+    "a320/photo/1440",
     "a320/photo/1024"
    ],
+   "menu": "topbar-menu-image",
    "effects": {
     "ranger/ship": {
      "opened": [
@@ -4489,6 +4737,7 @@
     "a320/free/1440",
     "a320/free/1024"
    ],
+   "menu": "",
    "effects": {
     "ranger/ship": {
      "opened": [
@@ -4634,32 +4883,8 @@
      "photo"
     ]
    },
-   "inMore": [
-    "ranger/ship/1440",
-    "ranger/ship/1024",
-    "ranger/foot/1440",
-    "ranger/foot/1024",
-    "ranger/free/1440",
-    "ranger/free/1024",
-    "ranger/photo/1440",
-    "ranger/photo/1024",
-    "f35/ship/1440",
-    "f35/ship/1024",
-    "f35/foot/1440",
-    "f35/foot/1024",
-    "f35/free/1440",
-    "f35/free/1024",
-    "f35/photo/1440",
-    "f35/photo/1024",
-    "a320/ship/1440",
-    "a320/ship/1024",
-    "a320/foot/1440",
-    "a320/foot/1024",
-    "a320/free/1440",
-    "a320/free/1024",
-    "a320/photo/1440",
-    "a320/photo/1024"
-   ],
+   "inMore": [],
+   "menu": "",
    "effects": {
     "ranger/ship": {
      "opened": [
@@ -4868,15 +5093,8 @@
      "photo"
     ]
    },
-   "inMore": [
-    "ranger/foot/1024",
-    "ranger/photo/1024",
-    "f35/foot/1024",
-    "f35/photo/1024",
-    "a320/ship/1024",
-    "a320/foot/1024",
-    "a320/photo/1024"
-   ],
+   "inMore": [],
+   "menu": "",
    "effects": {
     "ranger/ship": {
      "opened": [
@@ -5078,6 +5296,7 @@
     "a320/free/1440",
     "a320/free/1024"
    ],
+   "menu": "",
    "effects": {
     "ranger/ship": {
      "opened": [
@@ -5258,6 +5477,7 @@
     "a320/free/1440",
     "a320/free/1024"
    ],
+   "menu": "",
    "effects": {
     "ranger/ship": {
      "opened": [
@@ -5422,6 +5642,7 @@
     ]
    },
    "inMore": [],
+   "menu": "",
    "effects": {}
   },
   "topbar-hide": {
@@ -5450,22 +5671,7 @@
     ]
    },
    "inMore": [],
-   "effects": {}
-  },
-  "tb-craft-btn": {
-   "id": "",
-   "testid": "tb-craft-btn",
-   "label": "Ranger",
-   "group": "tb-ship tb-ship-acts",
-   "shown": {
-    "ranger": [
-     "ship"
-    ],
-    "f35": [
-     "ship"
-    ]
-   },
-   "inMore": [],
+   "menu": "",
    "effects": {}
   },
   "time-clock": {
@@ -5491,6 +5697,7 @@
     ]
    },
    "inMore": [],
+   "menu": "",
    "effects": {
     "ranger/foot": {
      "opened": [
@@ -5662,6 +5869,7 @@
     "a320/free/1440",
     "a320/free/1024"
    ],
+   "menu": "topbar-menu-image",
    "effects": {
     "ranger/foot": {
      "opened": [],
@@ -5773,6 +5981,7 @@
     "a320/free/1440",
     "a320/free/1024"
    ],
+   "menu": "topbar-menu-world",
    "effects": {
     "ranger/foot": {
      "opened": [],
@@ -5783,7 +5992,8 @@
      "escCloses": null,
      "reachable": null,
      "clickCloses": null,
-     "left": []
+     "left": [],
+     "notOffered": true
     },
     "ranger/free": {
      "opened": [],
@@ -5794,7 +6004,8 @@
      "escCloses": null,
      "reachable": null,
      "clickCloses": null,
-     "left": []
+     "left": [],
+     "notOffered": true
     },
     "f35/foot": {
      "opened": [],
@@ -5805,7 +6016,8 @@
      "escCloses": null,
      "reachable": null,
      "clickCloses": null,
-     "left": []
+     "left": [],
+     "notOffered": true
     },
     "f35/free": {
      "opened": [],
@@ -5816,7 +6028,8 @@
      "escCloses": null,
      "reachable": null,
      "clickCloses": null,
-     "left": []
+     "left": [],
+     "notOffered": true
     },
     "a320/foot": {
      "opened": [],
@@ -5827,7 +6040,8 @@
      "escCloses": null,
      "reachable": null,
      "clickCloses": null,
-     "left": []
+     "left": [],
+     "notOffered": true
     },
     "a320/free": {
      "opened": [],
@@ -5838,7 +6052,8 @@
      "escCloses": null,
      "reachable": null,
      "clickCloses": null,
-     "left": []
+     "left": [],
+     "notOffered": true
     }
    }
   },
@@ -5884,6 +6099,7 @@
     "a320/photo/1440",
     "a320/photo/1024"
    ],
+   "menu": "topbar-menu-image",
    "effects": {
     "ranger/foot": {
      "opened": [
@@ -6054,16 +6270,26 @@
     ]
    },
    "inMore": [
+    "ranger/foot/1440",
     "ranger/foot/1024",
+    "ranger/free/1440",
     "ranger/free/1024",
+    "ranger/photo/1440",
     "ranger/photo/1024",
+    "f35/foot/1440",
     "f35/foot/1024",
+    "f35/free/1440",
     "f35/free/1024",
+    "f35/photo/1440",
     "f35/photo/1024",
+    "a320/foot/1440",
     "a320/foot/1024",
+    "a320/free/1440",
     "a320/free/1024",
+    "a320/photo/1440",
     "a320/photo/1024"
    ],
+   "menu": "topbar-menu-image",
    "effects": {
     "ranger/foot": {
      "opened": [
@@ -6206,7 +6432,7 @@
    "id": "btn-gis",
    "testid": "btn-gis",
    "label": "GIS viewer — WMS, WMTS, XYZ and KML layers over the Earth (the free camera witho",
-   "group": "tb-free",
+   "group": "tb-acts",
    "shown": {
     "ranger": [
      "free"
@@ -6218,7 +6444,15 @@
      "free"
     ]
    },
-   "inMore": [],
+   "inMore": [
+    "ranger/free/1440",
+    "ranger/free/1024",
+    "f35/free/1440",
+    "f35/free/1024",
+    "a320/free/1440",
+    "a320/free/1024"
+   ],
+   "menu": "topbar-menu-world",
    "effects": {
     "ranger/free": {
      "opened": [
@@ -6244,7 +6478,8 @@
      "escCloses": null,
      "reachable": null,
      "clickCloses": null,
-     "left": []
+     "left": [],
+     "notOffered": true
     },
     "a320/free": {
      "opened": [

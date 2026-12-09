@@ -67,6 +67,19 @@ export const modeName = (m: GameMode) => MODE_NAMES[m]();
 
 const HIDDEN_KEY = "kerr.topbar.hidden";
 
+/** The bar's named menus (PLAN-MENU-HAUT MH3, Sam's M2): fixed in the skeleton, their entries inside. */
+export type TopMenu = "world" | "image";
+const MENU_NAMES: Record<TopMenu, () => string> = { world: () => t("World"), image: () => t("Picture") };
+const MENU_TIPS: Record<TopMenu, () => string> = {
+  world: () => t("The world: the place, the weather, the eclipses, the sky, the atlas, the scenes, the GIS"),
+  image: () => t("The picture: capture, render, multiple exposure, observatory, tripod, the interface hidden"),
+};
+const MENU_ICONS: Record<TopMenu, string> = {
+  world:
+    '<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.6 2.4 3.8 5.3 3.8 8.5s-1.2 6.1-3.8 8.5c-2.6-2.4-3.8-5.3-3.8-8.5s1.2-6.1 3.8-8.5z"/>',
+  image: '<rect x="3.5" y="6" width="17" height="13" rx="2"/><circle cx="12" cy="12.5" r="3.4"/><path d="M8.5 6l1.4-2.2h4.2L15.5 6"/>',
+};
+
 /** An action of the bar: an icon button (or a button already on the page, adopted with its id). */
 export interface TopBarAction {
   id: string;
@@ -85,6 +98,10 @@ export interface TopBarAction {
   /** the modes it shows in (all when absent) */
   modes?: GameMode[];
   testid?: string;
+  /** (Sam's M2) in one of the bar's named menus — Monde ▾, Image ▾ —, never on the bar itself */
+  menu?: TopMenu;
+  /** (Sam's M6) whether it can serve now: when not, it is not in its menu (the skeleton itself never moves) */
+  available?: () => boolean;
 }
 
 /**
@@ -134,6 +151,8 @@ interface BarItem {
   modes?: GameMode[];
   control?: HTMLElement;
   value?: HTMLElement;
+  menu?: TopMenu;
+  available?: () => boolean;
 }
 
 export interface TopBarDeps {
@@ -175,6 +194,9 @@ export class TopBar {
   private liveValues: (() => void)[] = [];
   private more = h("button", "tb-btn tb-more") as HTMLButtonElement;
   private menu = h("div", "tb-menu");
+  /** the named menus' buttons (Monde ▾, Image ▾), and the one the drop-down shows now */
+  private menuBtns = new Map<TopMenu, HTMLButtonElement>();
+  private menuFor: TopMenu | "more" = "more";
   private handle = h("button", "tb-handle") as HTMLButtonElement;
   private tarsBtn = h("button", "tb-tars") as HTMLButtonElement;
   private hideBtn = h("button", "tb-btn tb-hide") as HTMLButtonElement;
@@ -238,8 +260,24 @@ export class TopBar {
     this.menu.hidden = true;
     this.menu.setAttribute("role", "menu");
     addEventListener("pointerdown", (e) => {
-      if (!this.menu.hidden && !this.menu.contains(e.target as Node) && !this.more.contains(e.target as Node)) this.menu.hidden = true;
+      const t = e.target as Node;
+      if (this.menu.hidden || this.menu.contains(t) || this.more.contains(t)) return;
+      for (const b of this.menuBtns.values()) if (b.contains(t)) return;
+      this.menu.hidden = true;
     });
+    // the named menus (Sam's M2): always there, in the same place, their entries inside
+    const menus = h("div", "tb-group tb-menus");
+    for (const m of ["world", "image"] as const) {
+      const b = h("button", "tb-btn tb-menubtn") as HTMLButtonElement;
+      b.type = "button";
+      b.dataset.testid = `topbar-menu-${m}`;
+      b.dataset.tip = MENU_TIPS[m]();
+      b.setAttribute("aria-haspopup", "menu");
+      b.append(svg(MENU_ICONS[m]), h("span", "tb-tab-name", MENU_NAMES[m]()), h("span", "tb-caret", "▾"));
+      b.onclick = () => this.toggleMenu(m);
+      this.menuBtns.set(m, b);
+      menus.append(b);
+    }
     // hide, and the handle that brings it back (TARS still in it)
     this.hideBtn.type = "button";
     this.hideBtn.append(svg('<path d="M7 14l5-5 5 5"/>'));
@@ -264,6 +302,7 @@ export class TopBar {
       this.shipClocks,
       this.spacer,
       this.shipActs,
+      menus,
       this.acts,
       this.more,
       this.hideBtn,
@@ -315,7 +354,20 @@ export class TopBar {
     if (a.key) b.dataset.key = a.key;
     if (a.testid) b.dataset.testid = a.testid;
     b.setAttribute("aria-label", a.label);
-    this.items.push({ id: a.id, el: b, label: a.label, prio: a.prio, secondary: a.secondary, key: a.key, modes: a.modes, control: b });
+    // (in a named menu: never on the bar — tb-over, the menu that holds it named for the tests' real clicks)
+    if (a.menu) b.classList.add("tb-over", "tb-in-menu"), (b.dataset.inMenu = `topbar-menu-${a.menu}`);
+    this.items.push({
+      id: a.id,
+      el: b,
+      label: a.label,
+      prio: a.prio,
+      secondary: a.secondary,
+      key: a.key,
+      modes: a.modes,
+      control: b,
+      menu: a.menu,
+      available: a.available,
+    });
     this.acts.append(b);
     this.fit(true);
     return b;
@@ -427,8 +479,8 @@ export class TopBar {
     if (this.hidden || this.family === "full" || (!now && at - this.fitAt < (this.dirty ? 500 : 3000))) return;
     this.fitAt = at;
     this.dirty = false;
-    const shown = this.items.filter(({ el, secondary }) => !el.classList.contains("tb-off") && !secondary);
-    const secondaryShown = this.items.filter(({ el, secondary }) => !el.classList.contains("tb-off") && !!secondary);
+    const shown = this.items.filter(({ el, secondary, menu }) => !el.classList.contains("tb-off") && !secondary && !menu);
+    const secondaryShown = this.items.filter(({ el, secondary, menu }) => !el.classList.contains("tb-off") && !!secondary && !menu);
     for (const { el } of secondaryShown) el.classList.add("tb-over");
     // (measured at its own width: the held one would read as content)
     this.el.style.minWidth = "";
@@ -482,11 +534,14 @@ export class TopBar {
     return { over, fits: wrap || left <= max };
   }
 
-  private toggleMenu() {
-    this.menu.hidden = !this.menu.hidden;
-    if (this.menu.hidden) return;
+  /** The drop-down: ⋯'s (what does not fit, the secondary actions) or a named menu's; a second click closes it. */
+  private toggleMenu(which: TopMenu | "more" = "more") {
+    if (!this.menu.hidden && this.menuFor === which) return void (this.menu.hidden = true);
+    this.menuFor = which;
+    this.menu.dataset.for = which;
+    this.menu.hidden = false;
     this.fillMenu();
-    const r = this.more.getBoundingClientRect();
+    const r = (which === "more" ? this.more : this.menuBtns.get(which)!).getBoundingClientRect();
     this.menu.style.top = `${Math.round(r.bottom + 8)}px`;
     this.menu.style.left = `${Math.round(Math.max(8, Math.min(innerWidth - 248, r.right - 240)))}px`;
   }
@@ -494,8 +549,12 @@ export class TopBar {
   private fillMenu() {
     this.menu.replaceChildren();
     this.liveValues = [];
+    const which = this.menuFor;
     for (const it of this.items) {
       if (!it.el.classList.contains("tb-over") || it.el.classList.contains("tb-off")) continue;
+      // (⋯ holds what is in no named menu; a named menu its own entries — those that can serve now: Sam's M6)
+      if ((it.menu ?? "more") !== which) continue;
+      if (it.available && !it.available()) continue;
       const i = h("button", "tb-mi") as HTMLButtonElement;
       i.type = "button";
       i.setAttribute("role", "menuitem");
@@ -523,5 +582,7 @@ export class TopBar {
       } else i.disabled = true;
       this.menu.append(i);
     }
+    // (a named menu with nothing to offer in this mode and this state: it says so, it does not vanish — the skeleton holds)
+    if (which !== "more" && !this.menu.children.length) this.menu.append(h("div", "tb-mi-empty", t("Nothing here in this mode")));
   }
 }

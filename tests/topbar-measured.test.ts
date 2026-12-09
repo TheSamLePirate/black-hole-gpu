@@ -17,6 +17,7 @@ interface Measured {
       testid: string;
       group: string;
       shown: Record<string, string[]>;
+      menu?: string;
       effects: Record<string, { opened: string[]; windows: string[] }>;
     }
   >;
@@ -24,7 +25,8 @@ interface Measured {
 const map = (await Bun.file(`${import.meta.dir}/../docs/progress/verification/topbar-map.json`).json()) as Measured;
 
 /** The bar's own chrome — the modes' tabs (the graph's modes), ⋯ and the hide button —: not actions of the graph. */
-const CHROME = /^(mode-(ship|foot|free|photo)|topbar-more|topbar-hide)$/;
+// (the bar's own chrome: the mode tabs, ⋯, hide, and the named menus' buttons — Monde ▾, Image ▾, PLAN-MENU-HAUT MH3)
+const CHROME = /^(mode-(ship|foot|free|photo)|topbar-more|topbar-hide|topbar-menu-(world|image))$/;
 const MODES = ["ship", "foot", "free", "photo"];
 
 /** What the graph says of the bar that the page did not show or do. */
@@ -76,11 +78,16 @@ export function topbarMismatches(declared: readonly TopbarAction[], m: Measured)
         out.push(`${d.id} @ ${where}: graph opens ${d.opensSurface}, measured [${opened}]`);
       if (!d.opensSurface && opened.length) out.push(`${d.id} @ ${where}: graph opens nothing, measured [${opened}]`);
     }
-    // (slot « more »: always in ⋯ — the bar's secondary actions)
+    // (slot « more »: always in ⋯ — the bar's secondary actions; slot « world » / « image »: always in its named menu —
+    //  PLAN-MENU-HAUT MH3, Sam's M2)
     const states = m.states.filter((s) => s.bar.includes(k) || s.more.includes(k));
     const always = states.length > 0 && states.every((s) => s.more.includes(k));
-    if ((d.slot === "more") !== always)
-      out.push(`${d.id}: graph slot "${d.slot}", measured ${always ? "always in ⋯" : "in the bar in some states"}`);
+    const named = d.slot === "world" || d.slot === "image";
+    if ((d.slot === "more" || named) !== always)
+      out.push(`${d.id}: graph slot "${d.slot}", measured ${always ? "always in a menu" : "in the bar in some states"}`);
+    const menu = e.menu ?? "";
+    if (named ? menu !== `topbar-menu-${d.slot}` : menu !== "")
+      out.push(`${d.id}: graph slot "${d.slot}", measured in ${menu || (always ? "⋯" : "the bar")}`);
   }
   return out;
 }
@@ -100,9 +107,12 @@ describe("V10 lot 5 — the top bar of the UI graph held to the real page's meas
     const patch = (id: string, p: Partial<TopbarAction>) => tb.map((t) => (t.id === id ? { ...t, ...p } : t));
     const cases: [string, TopbarAction[]][] = [
       ["mode", patch("tb-chip-sas", { shownInModes: ["ship", "free"] })],
-      ["craft", patch("tb-craft", { crafts: undefined })],
+      ["craft", patch("tb-chip-hold", { crafts: undefined })],
       ["surface", patch("tb-render", { opensSurface: "atlas" })],
       ["slot", patch("tb-music", { slot: "acts" })],
+      // (MH3: an entry declared on the bar that the page keeps in Monde ▾, and one put in the wrong named menu)
+      ["named menu", patch("tb-weather", { slot: "acts" })],
+      ["which menu", patch("tb-capture", { slot: "world" })],
       ["missing", tb.filter((t) => t.id !== "tb-density")],
     ];
     for (const [what, g] of cases) expect([what, topbarMismatches(g, map).length > 0]).toEqual([what, true]);

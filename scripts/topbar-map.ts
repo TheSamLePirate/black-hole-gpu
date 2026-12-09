@@ -12,6 +12,7 @@ interface Item {
   label: string;
   group: string;
   inMore: boolean;
+  menu?: string;
   shown: boolean;
 }
 interface Effect {
@@ -46,8 +47,10 @@ const entries: Record<
     group: string;
     /** craft → the modes it is shown in (in the bar or in ⋯) */
     shown: Record<string, string[]>;
-    /** craft/mode/width where it is in ⋯ */
+    /** craft/mode/width where it is in ⋯ (or in its named menu) */
     inMore: string[];
+    /** the named menu that holds it (PLAN-MENU-HAUT MH3), "" for ⋯ or none */
+    menu: string;
     /** what a click does, per craft/mode */
     effects: Record<string, Omit<Effect, "key" | "craft" | "mode">>;
   }
@@ -55,7 +58,17 @@ const entries: Record<
 for (const inv of r.inventory)
   for (const it of inv.items) {
     if (!it.shown) continue;
-    const e = (entries[it.key] ??= { id: it.id, testid: it.testid, label: it.label, group: it.group, shown: {}, inMore: [], effects: {} });
+    const e = (entries[it.key] ??= {
+      id: it.id,
+      testid: it.testid,
+      label: it.label,
+      group: it.group,
+      shown: {},
+      inMore: [],
+      menu: "",
+      effects: {},
+    });
+    if (it.menu) e.menu = it.menu;
     const ms = (e.shown[inv.craft] ??= []);
     if (!ms.includes(inv.mode)) ms.push(inv.mode);
     if (it.inMore) e.inMore.push(`${inv.craft}/${inv.mode}/${inv.width}`);

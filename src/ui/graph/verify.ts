@@ -544,7 +544,10 @@ export function verifyUiGraph(
   const MAX_TOPBAR_PER_MODE = 14;
   for (const m of graph.taxonomies.topbar) {
     // (the resting bar: an entry shown only while something runs — the render's chip, shownWhen — is not counted)
-    const visible = graph.topbar.filter((tb) => tb.slot !== "more" && !tb.shownWhen && tb.shownInModes.includes(m));
+    // (in a menu — ⋯, Monde ▾, Image ▾ — an entry is not on the bar)
+    const visible = graph.topbar.filter(
+      (tb) => !["more", "world", "image"].includes(tb.slot) && !tb.shownWhen && tb.shownInModes.includes(m),
+    );
     if (visible.length > MAX_TOPBAR_PER_MODE) {
       push({
         id: `inv13:topbar-overloaded:${m}`,
