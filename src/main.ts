@@ -10063,11 +10063,21 @@ async function main() {
     });
   });
   addEventListener("pagehide", (e) => {
+    const cached = (e as PageTransitionEvent).persisted;
     persistence.leaving();
+    // (said in the report the next page reads — PLAN-REGLAGES-MACHINES M2, 9 Dec 2026)
+    gpuDiagnostics.record("page-left", cached ? "kept in the back-forward cache: its GPU freed all the same" : "left");
     gpuDiagnostics.flush();
-    // (the GPU's memory — the Earth's maps are hundreds of MB — freed now, not when the old page is
-    // collected: reloads in a row would stack them)
-    if (!(e as PageTransitionEvent).persisted) renderer.release();
+    // (the GPU's memory — the Earth's maps are hundreds of MB — freed now, not when the old page is collected: reloads in a row
+    // would stack them. Also when the page goes into the back-forward cache (since 9 Dec 2026; before, kept there whole): on the
+    // iPad, the pages after the first in one tab were refused their allocations — « Unable to create texture » — and lost the
+    // GPU, the first one holding; a page taken back from the cache is reloaded, below). The browser's event only: a pagehide a
+    // test dispatches — the preferences' writing checked, a film rendering on (saves-storage, studio-rv5) — leaves the GPU be
+    if (e.isTrusted) renderer.release();
+  });
+  addEventListener("pageshow", (e) => {
+    // (back from the back-forward cache: its GPU freed when it left — the page loaded again, as at its address)
+    if ((e as PageTransitionEvent).persisted) location.reload();
   });
 
   // (the network's light in the top-left corner — Settings › Render › Show the network —: green while requests are in flight,

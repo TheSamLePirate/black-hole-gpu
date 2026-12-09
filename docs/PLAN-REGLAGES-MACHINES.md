@@ -160,6 +160,14 @@ une soumission par passe pour isoler celle qui dure, et la bissection par les le
     fermer) ou un délai mesuré entre deux essais ; (2) **la reprise du jeu par rechargement (`#resume=1`, lot 1) rencontre
     le même mur** : c'est la « reperte » vue après chaque rechargement. Une reprise sur l'iPad devra d'abord libérer (ou
     attendre la libération de) la mémoire, ou recharger avec un profil plus léger.
+- **Correctif essayé (9 déc., 05:25 UTC) : le GPU libéré au `pagehide` même quand la page entre dans le cache avant/arrière**
+  (avant : gardé entier ; une page ressortie du cache se recharge ; seul l'événement du navigateur libère). Safari y mettait
+  bien les pages (`page-left` : 6 fois sur 8 « kept in the back-forward cache »). **Mais la série refaite donne 5 pertes sur 5,
+  le premier essai compris** (perdu à 44 s, ~1,1 Gio recensés) : ce cache n'était pas la cause, ou pas la seule. Le correctif
+  reste (une page en cache ne doit pas garder des centaines de Mio de GPU), sans gain mesuré sur la perte. L'hypothèse « le
+  premier chargement tient » ne tient pas (2 sur 3 en tout). **La cause reste inconnue** : une perte aléatoire du processus GPU
+  autour de l'arrivée sur Toulon, ~1,0–1,4 Gio recensés, sans message. Il faut le journal du système de l'iPad au moment du
+  plantage (`idevicesyslog` en direct sur le mini, ou `log collect` avec sudo) pour lire ce que WebKit et Metal disent.
 - **Conclusion provisoire (observée, pas encore prouvée par la correction)** : sur l'iPad, Safari tue son processus GPU quand
   la mémoire disponible ne suffit plus en scène terrestre — ~2 Gio d'allocations WebGPU dans l'essai au lest ; le décor
   (~0,3–0,8 Gio, arrivé d'un coup) fait passer le seuil. Remèdes à mesurer : un budget mémoire par classe de machine (tier `touch` 8 Go), le décor et ses tampons dimensionnés par ce
