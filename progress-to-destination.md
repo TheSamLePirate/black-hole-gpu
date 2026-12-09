@@ -106,6 +106,15 @@ l'état d'une mission ou d'un combat **non sauvé, dit** ; le réseau **« entre
 
 ## Journal
 
+### 2026-12-09 00:09 UTC — V11 : la machine du guidage resserrée sur le code (733 → 691 arêtes, 215 → 173 trous)
+
+- **Réalisé** : la couverture a montré que la machine promettait l'approche de l'autopilote de guerre dès son ordre, depuis
+  14 états. Le code ne le fait jamais : l'approche commence au pas suivant. Ces 42 arêtes sont retirées. Le moniteur en jeu
+  (`machineExplains`) accepte désormais un ordre suivi du pas de l'image, pour ne pas lever de faux positif. Le cliquet
+  des trous est régénéré.
+- **Preuve (vérifié statiquement)** : `flight-explore` 11/11 (raffinement et cliquet), `runtime` et `machine` 7/7, `tsc`.
+- **Limites** : aucun e2e ; le moniteur en jeu n'a pas été réessayé dans la page.
+
 ### 2026-12-08 23:58 UTC — Vérification réelle V11 (lot 1) : les arêtes des machines parcourues par le vrai code, les trous listés
 
 - **Contribution** : V11 du [plan](docs/PLAN-VERIFICATION-REELLE.md), §5 quindecies. On mesure l'autre sens du raffinement :

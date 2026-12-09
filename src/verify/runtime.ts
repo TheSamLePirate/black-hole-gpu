@@ -51,10 +51,12 @@ export function verifyNow(c: CameraController): { id: string; why: string }[] {
 
 const isState = (s: string): s is GuidanceState => (GUIDANCE_MACHINE.states as readonly string[]).includes(s);
 
-/** Some event of the machine takes s to t (a state change at run time, its order unknown). */
+/** Some event of the machine takes s to t — or an event then the frame's step (« end »): a frame is the orders given, then the
+ *  flight stepped (the war autopilot given on a landing mission begins its approach at that step: V11 took the direct edge out). */
 export function machineExplains(s: string, t: string): boolean {
   if (s === t || !isState(s) || !isState(t)) return true;
-  return GUIDANCE_MACHINE.events.some((e) => GUIDANCE_MACHINE.allows(s, e, t));
+  const M = GUIDANCE_MACHINE;
+  return M.events.some((e) => M.allows(s, e, t) || M.next(s, e).some((m) => M.allows(m, "end", t)));
 }
 
 /** The monitor: one per page. */

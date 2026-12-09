@@ -50,13 +50,13 @@ for (const s of states) {
       T.push({ from: s, event: `take:${id}`, to: ["=", idle], note: "a toggle: given again, it lets its automation go" });
       continue;
     }
-    // (the war autopilot, its mission's objective a landing, engages its approach and keeps flying under it — WAR_LANDING: the
-    //  pair reads as the approach, the war autopilot composed — V7's world war-land-B)
-    const landing: GuidanceState[] = id === "warAuto" && craft === "f35" ? ["f35:ils", "f35:trap", "f35:deck"] : [];
+    // (the war autopilot, its mission's objective a landing, engages its approach at its NEXT step, not as it is given — the « end »
+    //  edge below: V11's coverage found « take:warAuto → ils/trap/deck » never taken from any of 14 states, the machine promising
+    //  more than the code does)
     T.push({
       from: s,
       event: `take:${id}`,
-      to: may ? [`${craft}:${id}` as GuidanceState, "=", ...landing] : ["="],
+      to: may ? [`${craft}:${id}` as GuidanceState, "="] : ["="],
       note: may
         ? "the last order wins: it alone flies — or it is refused (no runway, no carrier near…) and nothing changes"
         : "the F-35's: refused on the A320",

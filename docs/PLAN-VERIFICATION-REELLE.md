@@ -1039,17 +1039,26 @@ promet plus que le code ne fait.
 |---|---|---|---|---|
 | Escape (`ui-escape`, profondeur 4) | 28 | 28 | 0 | toute arête perdue échoue |
 | Modes (`modes-explore`, profondeur 5) | 32 | 32 | 0 | toute arête perdue échoue |
-| Guidage (`flight-explore`, profondeur 2, tous les mondes) | 733 | 518 | 215 | cliquet daté (`coverage-baseline.ts`) |
+| Guidage (`flight-explore`, profondeur 2, tous les mondes) | 691 (733 avant) | 518 | 173 (215 avant) | cliquet daté (`coverage-baseline.ts`) |
 
 **Un trou trouvé, comblé : les modes.** Les pas d'environnement de l'explorateur des modes (un rendu, un sol sous la
 caméra, l'appareil au repos…) étaient dans l'alphabet, mais rien ne les jugeait contre la machine : l'événement « env » de
 la machine, qui garde le mode, n'était jamais vérifié. Ils le sont désormais (`MCH:modes`), sans défaut. Les 4 trous
 « env » sont parcourus.
 
-**Les 215 trous du guidage, par famille.** Le détail est dans `coverage-baseline.ts`.
+**La machine resserrée sur le code.** 42 des 49 trous `take:warAuto` étaient des arêtes que le code ne prend jamais. La
+machine promettait que l'ordre de l'autopilote de guerre mène tout droit à son approche (ILS, brins, pont), depuis
+14 états. En réalité, l'approche commence au pas suivant : c'est l'arête « end » depuis `f35:warAuto`. Ces 42 arêtes sont
+retirées de la machine : 733 → 691 arêtes, 215 → 173 trous. Le raffinement tient toujours (`flight-explore` 11/11).
 
-- **`take:warAuto` (49)** : l'autopilote de guerre engagé depuis chaque autre automatisme. Seul le monde `war-B` a l'action
-  `war` ; depuis un ILS, un ravitaillement… il n'est pas exploré.
+Le moniteur en jeu (`src/verify/runtime.ts machineExplains`) compare l'état d'une image à la suivante. Il accepte désormais
+un événement **suivi du pas de l'image** (« end ») : sinon, l'autopilote de guerre qui commence son approche dans la même
+image serait un faux positif.
+
+**Les 173 trous du guidage, par famille.** Le détail est dans `coverage-baseline.ts`.
+
+- **`take:warAuto` (7)** : l'ordre de guerre donné pendant un autre automatisme, puis refusé, ou rendu inopérant parce que
+  c'est une bascule.
 - **`take:X → =` depuis un automatisme en cours (≈ 130)** : l'ordre X refusé pour ses propres conditions (pas de piste,
   pas en l'air, pas de porte-avions…) pendant qu'un autre vole. La machine l'autorise ; les mondes explorés ne réunissent
   pas ces conditions.
