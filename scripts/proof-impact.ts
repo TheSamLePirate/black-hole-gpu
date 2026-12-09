@@ -4,7 +4,9 @@
  *
  * Reads changed files (from `git diff --name-only HEAD` or CLI args) and prints
  * the exact fast proof verifiers, unit tests, and E2E gates required to prove
- * the change without wasting time or missing a critical check.
+ * the change without wasting time or missing a critical check — and, first, the
+ * explorers of tests/verify/ it touches (src/verify/explorers.ts: the behaviour's
+ * proofs on the real code; run them with `bun run check:impact`).
  *
  * Usage:
  *   bun scripts/proof-impact.ts                 # Inspect working tree vs HEAD
@@ -13,8 +15,13 @@
  *   bun scripts/proof-impact.ts --json          # Structured JSON output
  */
 
+import { EXPLORERS, impactedExplorers } from "../src/verify/explorers";
+import { estimateOf, importsOf } from "./explore";
+
 export interface ImpactPlan {
   files: string[];
+  /** the explorers the change touches (their file's name without .test.ts) */
+  explorers: string[];
   proofs: string[];
   unitTests: string[];
   e2eGates: string[];
@@ -90,6 +97,7 @@ export function computeImpact(files: string[]): ImpactPlan {
 
   return {
     files,
+    explorers: impactedExplorers(files, importsOf).map((e) => e.file.replace(/\.test\.ts$/, "")),
     proofs: [...proofs],
     unitTests: [...unitTests],
     e2eGates: [...e2eGates],
@@ -103,7 +111,7 @@ if (import.meta.main) {
   const asJson = args.includes("--json");
   const baseIdx = args.indexOf("--base");
   const base = baseIdx >= 0 ? args[baseIdx + 1] : null;
-  const explicit = args.filter((a, i) => a !== "--json" && a !== "--base" && i !== baseIdx + 1);
+  const explicit = args.filter((a, i) => a !== "--json" && a !== "--base" && !(baseIdx >= 0 && i === baseIdx + 1));
 
   let files = explicit;
   if (files.length === 0) {
@@ -119,12 +127,18 @@ if (import.meta.main) {
   }
 
   console.log(`Proof Impact Analysis (${plan.files.length} changed file${plan.files.length === 1 ? "" : "s"}):`);
+  if (plan.explorers.length) {
+    const s = estimateOf(EXPLORERS.filter((e) => plan.explorers.includes(e.file.replace(/\.test\.ts$/, ""))));
+    console.log(
+      `  Explore: bun run check:impact  (${plan.explorers.length} explorer${plan.explorers.length === 1 ? "" : "s"}, ≈ ${Math.max(1, Math.round(s / 60))} min — the behaviour's proofs: ${plan.explorers.join(", ")})`,
+    );
+  }
   if (plan.proofs.length) console.log(`  Proofs : bun run check:proofs  (${plan.proofs.join(", ")})`);
   if (plan.unitTests.length) console.log(`  Unit   : bun test ${plan.unitTests.join(" ")}`);
   if (plan.wgsl) console.log("  WGSL   : bun scripts/check-wgsl.ts");
   if (plan.pipelineInventory) console.log("  Pipe   : bun scripts/pipeline-inventory.ts --check");
   if (plan.e2eGates.length) console.log(`  E2E    : bun run e2e ${plan.e2eGates.join(" ")}`);
-  if (!plan.proofs.length && !plan.unitTests.length && !plan.wgsl && !plan.e2eGates.length) {
+  if (!plan.explorers.length && !plan.proofs.length && !plan.unitTests.length && !plan.wgsl && !plan.e2eGates.length) {
     console.log("  (no formal proof / shader / E2E gate impacted — standard biome + tsc check suffices)");
   }
 }

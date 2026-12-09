@@ -80,11 +80,38 @@ tout le système sans régression silencieuse :
   le témoin positif/négatif** (règle 3) dans le même lot pour que ce type de bug ne puisse plus jamais réapparaître.
   **100 % des systèmes du jeu** (UI, simulation, réglages, actions, guerre/formation/AAR, missions/école/défis/voltige,
   réseau/Crew, et tout nouveau système) doivent être cartographiés et prouvés formellement.
-- **Commandes rapides obligatoires** : `bun run check:explore` (l'explorateur sur le vrai code, ~11 s — ce qui prouve
-  vraiment, [PLAN-VERIFICATION-REELLE](docs/PLAN-VERIFICATION-REELLE.md) ; ses invariants dans `src/verify/`), `bun run check:proofs`
-  (16 suites, ~1 s : l'inventaire AST et des gardes textuelles — pas des preuves du comportement, audit du 8 déc. ; déjà
-  exécuté par `bun run check` et `pre-push`), `bun scripts/proof-impact.ts` (sélecteur d'impact par diff), et pour une
-  refonte UI ou de parcours : `bun run e2e ui-graph-census` (9/9, 0 erreur JS).
+- **Les preuves, et ce qu'elles valent** (plan [PLAN-VERIFICATION-REELLE](docs/PLAN-VERIFICATION-REELLE.md), terminé le 9 déc.) :
+  1. **Les explorateurs** (`tests/verify/`, registre `src/verify/explorers.ts`) : le vrai code du jeu, piloté dans toutes
+     les suites de ses actions jusqu'à une profondeur, jugé par ses invariants (`src/verify/`) et ses machines déclarées
+     (chaque pas réel est une arête). **C'est la preuve du comportement.** `bun run check:explore` les passe tous
+     (≈ 25 min sur le M1 Max) ; `bun run check:impact` passe ceux que le changement touche (leurs gardes dans le registre).
+     Le résultat de chaque fichier est gardé dans `docs/progress/verification/explore-last.json`.
+  2. **Le banc de mutation** (`bun scripts/mutate.ts --domain <d>`, seuil 90 %, la nuit en CI) : il prouve les preuves.
+     Chaque mutant est un défaut plausible écrit dans une copie du code, et l'explorateur du domaine doit le voir.
+  3. **Les e2e `contract`** de la vraie page : `ui-explore`, `ui-walk`, `settings-parity`, `ui-graph-census`. Leurs
+     rapports copiés dans `docs/progress/verification/` sont relus par des tests unitaires.
+  4. **`bun run check:proofs`** (≈ 1 s, dans `bun run check` et le pre-push) : l'inventaire AST et des gardes textuelles.
+     Ce n'est pas une preuve du comportement.
+- **Fini, pour un lot qui touche `src/`** :
+  - `bun scripts/proof-impact.ts` dit quoi prouver ; `bun run check:impact` doit passer avant le commit ;
+  - un défaut trouvé devient un invariant, avec son témoin positif (le défaut injecté est vu) et son témoin négatif ;
+  - un défaut gardé pour plus tard entre dans une ligne de base datée et motivée, tenue au cliquet (il peut disparaître,
+    aucun autre ne peut apparaître) ;
+  - le `check:explore` complet passe à la fin d'un jalon ou d'un plan, avant de le dire fini ;
+  - un explorateur nouveau reçoit son entrée dans le registre (`tests/verify-register.test.ts` le vérifie), et une loi de
+    commande nouvelle son domaine de mutation.
+- **Écrire une preuve** : un monde (`tests/verify/flight-world.ts`, `room-world.ts`…), un alphabet d'actions par les
+  mêmes entrées que le joueur, TARS et `__bh`, des invariants lus sur l'état vivant, `explore`/`exploreAsync`
+  (`tests/verify/explorer.ts`). Méthode et pièges : [VERIFICATION-FORMELLE](docs/VERIFICATION-FORMELLE.md) §4.
+- **Le tableau de bord** (`bun run dashboard`, vue *Proofs & Graphs*) montre :
+  - chaque explorateur et son dernier résultat ;
+  - ceux que le changement en cours touche, lançables de là (ou la suite complète) ;
+  - la couverture des machines et de l'interface ;
+  - les lignes de base au cliquet ;
+  - les scores de mutation ;
+  - les e2e contrats.
+- **Autres commandes** : pour une refonte de l'UI ou d'un parcours, `bun run e2e ui-graph-census`, `ui-walk` et
+  `settings-parity` (headless sur ce Mac).
 - **Discipline des tests & E2E** : classer chaque E2E (`gate`, `contract`, `journey`, `probe-perf`, `tool-media`),
   séparer les outils vidéo/campagnes des tests de régression, et ne conserver que des tests à valeur diagnostique claire
   (ce qu'on apprend quand il passe et quand il échoue).

@@ -1,0 +1,322 @@
+{
+ "full": {
+  "at": "2026-12-09T21:12:44.738Z",
+  "rev": "d7031d45f+changes",
+  "files": 31,
+  "tests": 139,
+  "failures": 0,
+  "time": 1568
+ },
+ "files": {
+  "flight-spec.test.ts": {
+   "file": "flight-spec.test.ts",
+   "tests": 2,
+   "failures": 0,
+   "skipped": 0,
+   "time": 0,
+   "at": "2026-12-09T21:12:44.738Z",
+   "rev": "d7031d45f+changes",
+   "failed": []
+  },
+  "ui-walk-coverage.test.ts": {
+   "file": "ui-walk-coverage.test.ts",
+   "tests": 2,
+   "failures": 0,
+   "skipped": 0,
+   "time": 0,
+   "at": "2026-12-09T21:12:44.738Z",
+   "rev": "d7031d45f+changes",
+   "failed": []
+  },
+  "machine.test.ts": {
+   "file": "machine.test.ts",
+   "tests": 3,
+   "failures": 0,
+   "skipped": 0,
+   "time": 0,
+   "at": "2026-12-09T21:12:44.738Z",
+   "rev": "d7031d45f+changes",
+   "failed": []
+  },
+  "mission-explore.test.ts": {
+   "file": "mission-explore.test.ts",
+   "tests": 5,
+   "failures": 0,
+   "skipped": 0,
+   "time": 0.46,
+   "at": "2026-12-09T21:12:44.738Z",
+   "rev": "d7031d45f+changes",
+   "failed": []
+  },
+  "mount-explore.test.ts": {
+   "file": "mount-explore.test.ts",
+   "tests": 3,
+   "failures": 0,
+   "skipped": 0,
+   "time": 18.85,
+   "at": "2026-12-09T21:12:44.738Z",
+   "rev": "d7031d45f+changes",
+   "failed": []
+  },
+  "session-explore.test.ts": {
+   "file": "session-explore.test.ts",
+   "tests": 3,
+   "failures": 0,
+   "skipped": 0,
+   "time": 0.01,
+   "at": "2026-12-09T21:12:44.738Z",
+   "rev": "d7031d45f+changes",
+   "failed": []
+  },
+  "room-form-explore.test.ts": {
+   "file": "room-form-explore.test.ts",
+   "tests": 4,
+   "failures": 0,
+   "skipped": 0,
+   "time": 104.43,
+   "at": "2026-12-09T21:12:44.738Z",
+   "rev": "d7031d45f+changes",
+   "failed": []
+  },
+  "aar-explore.test.ts": {
+   "file": "aar-explore.test.ts",
+   "tests": 4,
+   "failures": 0,
+   "skipped": 0,
+   "time": 16.58,
+   "at": "2026-12-09T21:12:44.738Z",
+   "rev": "d7031d45f+changes",
+   "failed": []
+  },
+  "formation-explore.test.ts": {
+   "file": "formation-explore.test.ts",
+   "tests": 3,
+   "failures": 0,
+   "skipped": 0,
+   "time": 60.25,
+   "at": "2026-12-09T21:12:44.738Z",
+   "rev": "d7031d45f+changes",
+   "failed": []
+  },
+  "ui-escape.test.ts": {
+   "file": "ui-escape.test.ts",
+   "tests": 4,
+   "failures": 0,
+   "skipped": 0,
+   "time": 0.05,
+   "at": "2026-12-09T21:12:44.738Z",
+   "rev": "d7031d45f+changes",
+   "failed": []
+  },
+  "surfaces-parity.test.ts": {
+   "file": "surfaces-parity.test.ts",
+   "tests": 2,
+   "failures": 0,
+   "skipped": 0,
+   "time": 0,
+   "at": "2026-12-09T21:12:44.738Z",
+   "rev": "d7031d45f+changes",
+   "failed": []
+  },
+  "a320-ground-explore.test.ts": {
+   "file": "a320-ground-explore.test.ts",
+   "tests": 4,
+   "failures": 0,
+   "skipped": 0,
+   "time": 17.46,
+   "at": "2026-12-09T21:12:44.738Z",
+   "rev": "d7031d45f+changes",
+   "failed": []
+  },
+  "a320-phases-explore.test.ts": {
+   "file": "a320-phases-explore.test.ts",
+   "tests": 5,
+   "failures": 0,
+   "skipped": 0,
+   "time": 17.92,
+   "at": "2026-12-09T21:12:44.738Z",
+   "rev": "d7031d45f+changes",
+   "failed": []
+  },
+  "vessel-explore.test.ts": {
+   "file": "vessel-explore.test.ts",
+   "tests": 3,
+   "failures": 0,
+   "skipped": 0,
+   "time": 55.31,
+   "at": "2026-12-09T21:12:44.738Z",
+   "rev": "d7031d45f+changes",
+   "failed": []
+  },
+  "eva-explore.test.ts": {
+   "file": "eva-explore.test.ts",
+   "tests": 3,
+   "failures": 0,
+   "skipped": 0,
+   "time": 2.19,
+   "at": "2026-12-09T21:12:44.738Z",
+   "rev": "d7031d45f+changes",
+   "failed": []
+  },
+  "activities-explore.test.ts": {
+   "file": "activities-explore.test.ts",
+   "tests": 6,
+   "failures": 0,
+   "skipped": 0,
+   "time": 23,
+   "at": "2026-12-09T21:12:44.738Z",
+   "rev": "d7031d45f+changes",
+   "failed": []
+  },
+  "pcd-explore.test.ts": {
+   "file": "pcd-explore.test.ts",
+   "tests": 2,
+   "failures": 0,
+   "skipped": 0,
+   "time": 1.48,
+   "at": "2026-12-09T21:12:44.738Z",
+   "rev": "d7031d45f+changes",
+   "failed": []
+  },
+  "combat-explore.test.ts": {
+   "file": "combat-explore.test.ts",
+   "tests": 6,
+   "failures": 0,
+   "skipped": 0,
+   "time": 72.05,
+   "at": "2026-12-09T21:12:44.738Z",
+   "rev": "d7031d45f+changes",
+   "failed": []
+  },
+  "crew-explore.test.ts": {
+   "file": "crew-explore.test.ts",
+   "tests": 20,
+   "failures": 0,
+   "skipped": 0,
+   "time": 51.02,
+   "at": "2026-12-09T21:12:44.738Z",
+   "rev": "d7031d45f+changes",
+   "failed": []
+  },
+  "camera-release-explore.test.ts": {
+   "file": "camera-release-explore.test.ts",
+   "tests": 2,
+   "failures": 0,
+   "skipped": 0,
+   "time": 24.88,
+   "at": "2026-12-09T21:12:44.738Z",
+   "rev": "d7031d45f+changes",
+   "failed": []
+  },
+  "aar-law-explore.test.ts": {
+   "file": "aar-law-explore.test.ts",
+   "tests": 2,
+   "failures": 0,
+   "skipped": 0,
+   "time": 226.71,
+   "at": "2026-12-09T21:12:44.738Z",
+   "rev": "d7031d45f+changes",
+   "failed": []
+  },
+  "craft-guards-explore.test.ts": {
+   "file": "craft-guards-explore.test.ts",
+   "tests": 4,
+   "failures": 0,
+   "skipped": 0,
+   "time": 4.8,
+   "at": "2026-12-09T21:12:44.738Z",
+   "rev": "d7031d45f+changes",
+   "failed": []
+  },
+  "flight-explore.test.ts": {
+   "file": "flight-explore.test.ts",
+   "tests": 16,
+   "failures": 0,
+   "skipped": 0,
+   "time": 664.63,
+   "at": "2026-12-09T21:12:44.738Z",
+   "rev": "d7031d45f+changes",
+   "failed": []
+  },
+  "modes-explore.test.ts": {
+   "file": "modes-explore.test.ts",
+   "tests": 3,
+   "failures": 0,
+   "skipped": 0,
+   "time": 0.01,
+   "at": "2026-12-09T21:12:44.738Z",
+   "rev": "d7031d45f+changes",
+   "failed": []
+  },
+  "protections-explore.test.ts": {
+   "file": "protections-explore.test.ts",
+   "tests": 3,
+   "failures": 0,
+   "skipped": 0,
+   "time": 9.95,
+   "at": "2026-12-09T21:12:44.738Z",
+   "rev": "d7031d45f+changes",
+   "failed": []
+  },
+  "fleet-explore.test.ts": {
+   "file": "fleet-explore.test.ts",
+   "tests": 4,
+   "failures": 0,
+   "skipped": 0,
+   "time": 61.31,
+   "at": "2026-12-09T21:12:44.738Z",
+   "rev": "d7031d45f+changes",
+   "failed": []
+  },
+  "mission-kinds-explore.test.ts": {
+   "file": "mission-kinds-explore.test.ts",
+   "tests": 3,
+   "failures": 0,
+   "skipped": 0,
+   "time": 1.92,
+   "at": "2026-12-09T21:12:44.738Z",
+   "rev": "d7031d45f+changes",
+   "failed": []
+  },
+  "room-dock-explore.test.ts": {
+   "file": "room-dock-explore.test.ts",
+   "tests": 4,
+   "failures": 0,
+   "skipped": 0,
+   "time": 52.16,
+   "at": "2026-12-09T21:12:44.738Z",
+   "rev": "d7031d45f+changes",
+   "failed": []
+  },
+  "runtime.test.ts": {
+   "file": "runtime.test.ts",
+   "tests": 4,
+   "failures": 0,
+   "skipped": 0,
+   "time": 0.2,
+   "at": "2026-12-09T21:12:44.738Z",
+   "rev": "d7031d45f+changes",
+   "failed": []
+  },
+  "room-explore.test.ts": {
+   "file": "room-explore.test.ts",
+   "tests": 6,
+   "failures": 0,
+   "skipped": 0,
+   "time": 79.35,
+   "at": "2026-12-09T21:12:44.738Z",
+   "rev": "d7031d45f+changes",
+   "failed": []
+  },
+  "settings-parity.test.ts": {
+   "file": "settings-parity.test.ts",
+   "tests": 4,
+   "failures": 0,
+   "skipped": 0,
+   "time": 0.11,
+   "at": "2026-12-09T21:12:44.738Z",
+   "rev": "d7031d45f+changes",
+   "failed": []
+  }
+ }
+}

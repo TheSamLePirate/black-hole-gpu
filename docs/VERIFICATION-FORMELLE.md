@@ -110,6 +110,42 @@
 - **Ajout d'une nouvelle règle/sonde** → inclure son témoin positif et son témoin négatif (règle 3).
 
 ### 4.3 Avant de commiter / conclure un lot
+
+**D'abord les preuves du comportement** (9 déc. 2026, plan terminé) : le registre `src/verify/explorers.ts` dit quel
+explorateur garde quel code.
+
+```bash
+bun scripts/proof-impact.ts        # ce que le changement touche : explorateurs, suites, tests, e2e
+bun run check:impact               # les explorateurs touchés (≈ 1 à 25 min) — doit passer avant le commit
+bun run check:explore              # tous (≈ 25 min sur le M1 Max) — avant de dire fini un jalon ou un plan
+```
+
+Chaque fichier passé met à jour `docs/progress/verification/explore-last.json`, à commiter avec le lot. Le tableau de bord
+le montre (vue *Proofs & Graphs*), et la session suivante sait ainsi ce qui a été prouvé, sur quelle révision.
+
+**Écrire une preuve nouvelle** :
+
+1. **Un monde.** Le vrai contrôleur dans un état de départ : `tests/verify/flight-world.ts`, `room-world.ts`, ou un
+   monde propre au test.
+2. **Un alphabet d'actions** par les mêmes entrées que le joueur, TARS et `__bh` : les commandes du contrôleur, les
+   outils de TARS, les vrais événements du salon.
+3. **Des invariants** lus sur l'état vivant, avec un identifiant cité entre guillemets (`"FORM-4:SIDE"`) : les piliers
+   et les graphes renvoient à l'explorateur par cet identifiant (`proofRefIssues`).
+4. **Les témoins** : le défaut injecté est vu (positif), l'état sain ne lève rien (négatif). Le run d'avant la correction
+   est le premier témoin positif.
+5. **Une ligne de base datée et motivée** pour ce qui reste, au cliquet : `KNOWN_*`, `*_HOLES`.
+6. **Son entrée dans le registre**, et un domaine de mutation (`scripts/mutate.ts`) pour une loi de commande ou un
+   arbitre.
+
+Pièges déjà rencontrés :
+
+- un état partagé entre fichiers (`fleet.config`, `fleet.free`) fausse l'explorateur suivant : `resetFlights` ;
+- un contrôleur de test est construit sans écran : `headless = false` pour ce qui le demande ;
+- une loi partagée (`formationStep`, employée aussi par le ravitaillement) se change pour tous ses appelants : le
+  `check:explore` complet l'a montré le 9 déc.
+
+**Puis les gardes et le graphe** :
+
 ```bash
 bun scripts/ui-graph.ts --check
 bun scripts/sim-graph.ts --check
@@ -152,16 +188,28 @@ Tout test obsolète (ancienne UI remplacée, jalon terminé dont le contrat est 
 
 ---
 
-## 6. Évolution vers le Cockpit de Preuves (Dashboard & CI)
+## 6. Le tableau de bord des preuves (vue *Proofs & Graphs*, état du 9 déc. 2026)
 
-Tout comme `bun run dashboard` (`http://localhost:4700`) pilote le labo E2E, les outils de preuve convergent vers deux intégrations :
-1. **CI / `bun run check` (`check:proofs`)** : exécution automatique de tous les `--check` de graphes et model-checkers (< 1 s) dans `bun run check` et le hook `pre-push`.
-2. **Onglet « Preuves & Graphes » dans le Dashboard** :
-   - statut temps réel des graphes (`UI`, `Sim`, `Settings`, `Actions`, `E2E`),
-   - compteur d'invariants (`23/23 PASS` aujourd'hui → cible `40+/40+ PASS`),
-   - explorateur des graphes Mermaid générés,
-   - couverture des 401 réglages (Paramètres vs Labo vs interne),
-   - inventaire filtrable des E2E par classe (`gate`, `journey`, `probe-perf`, `tool-media`, `obsolète`).
+`bun run dashboard` (`http://localhost:4700/#proofs`) montre les preuves dans l'ordre de ce qu'elles valent ([E2E.md](E2E.md) §8
+pour le détail et l'API) :
+
+1. **Vue d'ensemble** — d'abord le comportement : les explorateurs du registre et leur dernier résultat (prouvé, à re-prouver
+   parce que le changement les touche ou qu'un commit plus ancien les a prouvés, jamais lancé, en échec), la dernière preuve
+   complète, ceux que le changement touche et le temps pour les prouver. Les boutons lancent `check:impact`, `check:explore`
+   ou `check:proofs` ; le run se suit dans *Live*, et la vue se relit à sa fin. Ensuite les quatre niveaux de preuve comme un
+   processus (explorateurs, banc de mutation, e2e contrats, gardes AST : ce que chacun prouve, sa commande, quand il tourne) et
+   le chemin d'un lot jusqu'au jalon, la couverture des machines et de l'interface, les scores de mutation contre leur seuil,
+   les lignes de base au cliquet et leurs entrées, les contrats e2e et les chiffres de leurs rapports.
+2. **Explorateurs** — chaque explorateur, ses invariants et leur sens (lus dans son en-tête, ses déclarations, le commentaire
+   où il les vérifie), ses échecs, ses gardes ; lançable seul.
+3. **Graphes** — les machines déclarées dessinées sur leur couverture par le vrai code (arête tenue en vert, trou au cliquet en
+   rouge pointillé), l'interface découpée par écran de départ, le guidage (250 paires d'états) en matrice ; un visualiseur qui
+   zoome, déplace, cherche un état et passe en plein écran.
+4. **Inventaire & E2E** — l'inventaire AST et les gardes textuelles (dits pour ce qu'ils sont : pas une preuve du
+   comportement), les piliers, les réglages, les surfaces, les actions, les e2e par classe.
+
+Un explorateur nouveau y apparaît dès son entrée au registre ; une machine nouvelle s'ajoute à `scripts/dashboard/behaviour.ts`
+(`machineTotals`) ; un rapport de contrat nouveau, à sa liste `contracts`.
 
 ---
 
@@ -171,8 +219,12 @@ Tout comme `bun run dashboard` (`http://localhost:4700`) pilote le labo E2E, les
 # Explorateur sur le VRAI code (lots V1–V4) : séquences d'actions réelles depuis six mondes (tests/verify/flight-world.ts : en
 # vol, en mission de guerre, porte-avions en F-35B et F-35C, sur son pont, sur la piste), invariants FLT-1..6 lus sur l'état vivant, raffinement de
 # la machine déclarée du guidage (src/verify/machines/guidance.ts — chaque pas réel est une de ses arêtes), les ordres qui doivent
-# s'engager dans chaque monde, ligne de base datée (vide) et témoins positifs par mutation du code — ~1 min 30
+# s'engager dans chaque monde, ligne de base datée (vide) et témoins positifs par mutation du code.
+# Depuis le 9 déc. 2026 : 31 explorateurs (registre src/verify/explorers.ts), 139 tests, ≈ 25 min sur le M1 Max ; le résultat
+# de chaque fichier gardé dans docs/progress/verification/explore-last.json (scripts/explore.ts, rapport JUnit de bun test)
 bun run check:explore
+bun run check:impact                          # ceux que le changement touche (leurs gardes)
+bun scripts/explore.ts formation-explore aar-law   # des explorateurs nommés ; --plan : ce qui tournerait, et son temps
 # (dont, depuis V5 : la touche Escape sur le vrai ui/keys.ts et le vrai WindowManager — UI-ESC-1..5 : Escape ferme la surface au
 #  premier plan, une à la fois, la pile est exactement les surfaces ouvertes, l'outil intérieur d'abord ; machine
 #  src/verify/machines/escape.ts construite depuis ESCAPE_RULES — ~0,3 s, 246 états à la profondeur 6)

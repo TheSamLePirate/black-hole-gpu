@@ -20,6 +20,29 @@ export interface PromoFilmInfo {
   seconds: number | null;
 }
 
+/** A banner's template made readable: a constant of the file put in (`const SECONDS = Number(process.env.PROMO_S ?? 96)` → 96,
+ *  `const CODE = "LFPG"`), the profile's label dropped (the film's own), any other expression shown « … ». */
+export function resolveBanner(banner: string, src: string): string {
+  const consts = new Map<string, string>();
+  for (const m of src.matchAll(
+    /^const ([A-Z][A-Z0-9_]*) = (?:Number\(process\.env\.\w+ \?\? (\d+(?:\.\d+)?)\)|process\.env\.\w+ \?\? "([^"]*)"|"([^"]*)"|(\d+(?:\.\d+)?));/gm,
+  ))
+    consts.set(m[1]!, m[2] ?? m[3] ?? m[4] ?? m[5] ?? "");
+  return (
+    banner
+      .replace(/,?\s*(?:·|en)\s*\$\{promoLabel\([^}]*\)\}/g, "")
+      .replace(/\$\{([A-Z][A-Z0-9_]*)\}/g, (_all, k: string) => consts.get(k) ?? "…")
+      .replace(/\$\{[^}]*\}/g, "…")
+      // (what stays unknown said once, not at every turn: a lone « … » segment, a duration unknown dropped)
+      .replace(/,?\s*·?\s*~?… s\b/g, "")
+      .replace(/,\s*…(?=\s*(?:·|$))/g, "")
+      .replace(/^…\s*·\s*/, "")
+      .replace(/\s+/g, " ")
+      .replace(/[\s·,]+$/, "")
+      .trim()
+  );
+}
+
 /** The promo e2e and what each films. */
 export function promoFilms(): PromoFilmInfo[] {
   const seen = new Set<string>();
@@ -38,9 +61,9 @@ export function promoFilms(): PromoFilmInfo[] {
       const src = readFileSync(join(dir, f), "utf8");
       const name = f.replace(/^promo-/, "").replace(/\.e2e\.test\.ts$/, "");
       // (the scenario's banner: « Vidéo promo · PV4-7 · ponts de France, … »)
-      const banner = /scenario\(\s*`Vidéo promo · ([^`]*?)(?:, \$\{|`)/.exec(src)?.[1] ?? "";
+      const banner = /scenario\(\s*`Vidéo promo · ([^`]*?)`/.exec(src)?.[1] ?? "";
       const seconds = Number(/PROMO_S \?\? (\d+)/.exec(src)?.[1] ?? Number.NaN);
-      return { file: `promo-${name}`, name, what: banner.replace(/\s+/g, " ").trim(), seconds: Number.isFinite(seconds) ? seconds : null };
+      return { file: `promo-${name}`, name, what: resolveBanner(banner, src), seconds: Number.isFinite(seconds) ? seconds : null };
     });
 }
 

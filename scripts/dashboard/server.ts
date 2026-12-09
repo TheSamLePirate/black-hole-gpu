@@ -14,6 +14,8 @@ import index from "./ui/index.html";
 import { doctor, flightCtl, heat, lab, peek, pollHere, pollMini, pollPc } from "./lab";
 import { promoOffer, promoOutputs } from "./promo";
 import { getProofsSnapshot } from "./proofs";
+import { auditAllE2e } from "../e2e-taxonomy";
+import { behaviourSnapshot } from "./behaviour";
 import { campaigns, e2eReports, report, reportRootOf, safeDir, scenarios, series } from "./reports";
 import { buildReplay, replayText } from "../../tests/flight/lib/replay";
 import { type Timeline, timeline } from "./timeline";
@@ -24,6 +26,8 @@ import {
   FLIGHTS,
   type FlightRequest,
   fileStats,
+  type ProofRequest,
+  startProofRun,
   history,
   liveLines,
   liveRuns,
@@ -76,6 +80,15 @@ function catalogue() {
 }
 
 /** The e2e files: the catalogue's word on each, and their history. */
+// (each e2e's class — gate, journey, functional, probe-perf, tool-media, candidate-archive: scripts/e2e-taxonomy.ts, ~60 ms —,
+// read again once a minute)
+let classes: { at: number; byName: Map<string, string> } | null = null;
+const classOf = (name: string) => {
+  if (!classes || Date.now() - classes.at > 60_000)
+    classes = { at: Date.now(), byName: new Map(auditAllE2e().entries.map((e) => [e.name, e.cls])) };
+  return classes.byName.get(name) ?? "";
+};
+
 function files() {
   const cat = catalogue();
   const stats = fileStats();
@@ -102,6 +115,7 @@ function files() {
     return {
       file: f,
       name: f.replace(/\.e2e\.test\.ts$/, ""),
+      cls: classOf(f.replace(/\.e2e\.test\.ts$/, "")),
       tests,
       comment,
       ...(cat[f] ?? { group: "Uncatalogued", order: 9999, what: comment.slice(0, 140), scenes: "", seconds: "", needs: "" }),
@@ -226,6 +240,12 @@ const server = Bun.serve<{ frames: boolean }>({
     "/api/promo/films": () => json(promoOutputs(history())),
     // (Formal verification cockpit — docs/VERIFICATION-FORMELLE.md)
     "/api/proofs": (req: Req) => guard(async () => json(await getProofsSnapshot(new URL(req.url).searchParams.get("refresh") === "1"))),
+    // (the behaviour's proofs — the explorers, their last results, what the change touches, the coverage, the ratchets, the
+    // contracts —: read from the files at each call, ~0.1 s; a proof run launched from the view, the view told when it ends)
+    "/api/proofs/behaviour": () => guard(async () => json(await behaviourSnapshot(fileStats()))),
+    "/api/proofs/run": {
+      POST: (req: Req) => guard(async () => json(startProofRun(await body<ProofRequest>(req), emit, () => emit({ t: "proofs" })))),
+    },
     // (the reports: one recorded flight — an e2e test's or a scenario's —; a run's recorded tests)
     "/api/report": (req: Req) => {
       const dir = safeDir(new URL(req.url).searchParams.get("dir") ?? "");
@@ -273,7 +293,18 @@ const server = Bun.serve<{ frames: boolean }>({
           return json(await flightCtl(b.where, b.port, b.verb, b.body));
         }),
     },
-    "/api/shots": () => json(shots()),
+    // (the most recent pictures — 14 000 on disk weighed 4.7 MB, the page needs a screenful —; a search reaches all; the count
+    // in a header)
+    "/api/shots": (req: Req) => {
+      const u = new URL(req.url);
+      const q = (u.searchParams.get("q") ?? "").toLowerCase();
+      const limit = Math.max(1, Math.min(20_000, Number(u.searchParams.get("limit") ?? 1500) || 1500));
+      const all = shots();
+      const hit = q ? all.filter((s) => s.path.toLowerCase().includes(q)) : all;
+      return new Response(JSON.stringify(hit.slice(0, limit)), {
+        headers: { "content-type": "application/json", "x-total": String(all.length), "x-matched": String(hit.length) },
+      });
+    },
     "/api/bh": () => json(bhEntries()),
     "/api/docs/:name": (req: Req) => {
       const d = doc(req.params.name);
@@ -373,6 +404,8 @@ const loop = async (fn: () => Promise<unknown>, ms: number) => {
   }
 };
 void loop(pollHere, 4000);
+// (the proofs' inventory and its AST checks, ~3 s, made once at start: the Proofs view opens at once)
+setTimeout(() => void getProofsSnapshot().catch(() => {}), 1500);
 void loop(pollMini, 10_000);
 // (the PC over the internet, and its monitor a PowerShell call: less often)
 void loop(pollPc, 15_000);

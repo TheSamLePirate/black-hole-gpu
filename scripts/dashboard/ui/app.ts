@@ -28,6 +28,8 @@ interface Run {
   report?: string;
   /** what the dashboard asked (its runs: run again, rerun the failed) */
   request?: { files: string[]; where: string } & Record<string, unknown>;
+  /** a proof run's request (scripts/explore.ts: all, the change's, named explorers) — run again by /api/proofs/run */
+  proof?: { mode: "all" | "impact" | "files"; files?: string[] };
   flight?: Record<string, unknown>;
 }
 interface Mac {
@@ -53,6 +55,8 @@ interface Mac {
 interface FileInfo {
   file: string;
   name: string;
+  /** its class (scripts/e2e-taxonomy.ts): gate, journey, functional, probe-perf, tool-media, candidate-archive */
+  cls: string;
   tests: number;
   comment: string;
   group: string;
@@ -74,6 +78,8 @@ interface Shot {
   root: string;
   run: string;
   name: string;
+  /** its folders under the run and its name (runs.ts shotRun) */
+  label?: string;
   path: string;
   mtime: number;
   size: number;
@@ -305,7 +311,7 @@ function revalidate(): Promise<void> {
     const jobs: Promise<boolean>[] = [
       swap(S.history, "/api/history", (v) => (S.history = v)),
       swap(S.files, "/api/files", (v) => (S.files = v)),
-      swap(S.shots, "/api/shots", (v) => (S.shots = v)),
+      S.shots === null ? Promise.resolve(false) : loadShots().then((changed) => changed),
       swap(FL.campaigns, "/api/flight/campaigns", (v) => (FL.campaigns = v)),
       swap(FL.scenarios, "/api/flight/scenarios", (v) => (FL.scenarios = v)),
     ];
@@ -349,7 +355,7 @@ async function refreshReports(runId: string, paintIt = true): Promise<boolean> {
 const load = {
   history: async () => (S.history = await api<Run[]>("/api/history")),
   files: async () => (S.files = await api<FileInfo[]>("/api/files")),
-  shots: async () => (S.shots = await api<Shot[]>("/api/shots")),
+  shots: () => loadShots(),
   bh: async () => (S.bh = await api<BhEntry[]>("/api/bh")),
 };
 
@@ -448,6 +454,10 @@ function onMsg(m: Record<string, unknown>) {
     case "history":
       // (new on disk: what is shown kept, its fresh version fetched behind it, repainted only if it changed)
       void revalidate();
+      break;
+    case "proofs":
+      // (a proof run ended: the explorers' results read again)
+      proofsPage.refresh();
       break;
     case "probe":
       S.probe = (m.state ?? m.probe) as Probe;
@@ -576,8 +586,13 @@ function morph(old: Node, next: Node): Node {
     return old;
   }
   if (!(old instanceof Element) || !(next instanceof Element)) return old;
-  // (a widget that owns its node — the flight's replay, ui/replay.ts —: left as it is while it is the same one)
-  if (old.hasAttribute("data-own") && old.getAttribute("data-own") === next.getAttribute("data-own")) return old;
+  // (a widget that owns its node — the flight's replay, ui/replay.ts, a proof's graph —: left as it is while it is the same
+  // one, replaced whole by another — never patched into it, its listeners and its state its own)
+  if (old.hasAttribute("data-own") || next.hasAttribute("data-own")) {
+    if (old.getAttribute("data-own") === next.getAttribute("data-own")) return old;
+    old.parentNode?.replaceChild(next, old);
+    return next;
+  }
   // (a <details>' open or closed is the user's once shown)
   const mine = (name: string) => name === "open" && old instanceof HTMLDetailsElement;
   for (const a of [...old.attributes]) if (!next.hasAttribute(a.name) && !mine(a.name)) old.removeAttribute(a.name);
@@ -1039,6 +1054,16 @@ function runTable(runs: Run[]) {
 
 // (what a file cannot run without: a paid key, the user's own)
 const NEEDS_KEY = /OPENROUTER|DEEPGRAM|TARS_LIVE/;
+const E2E_CLASSES = ["gate", "journey", "functional", "probe-perf", "tool-media", "candidate-archive"];
+const E2E_CLASS_TEXT: Record<string, string> = {
+  gate: "a gate: a regression it blocks, run before a merge",
+  journey: "a player's journey through the real page",
+  functional: "a function of the game checked end to end",
+  "probe-perf": "a measure (frame times, compiles): not a pass/fail gate",
+  "tool-media": "a tool: films, captures, campaigns",
+  "candidate-archive": "a candidate for the archive: little diagnostic value left",
+};
+let runCls = "";
 function runPage() {
   if (!S.files) {
     load.files().then(schedule);
@@ -1046,8 +1071,11 @@ function runPage() {
   }
   const q = S.filter.toLowerCase();
   const shown = S.files
-    .filter((f) => !q || `${f.name} ${f.what} ${f.group} ${f.scenes} ${f.comment}`.toLowerCase().includes(q))
+    .filter((f) => !q || `${f.name} ${f.what} ${f.group} ${f.scenes} ${f.comment} ${f.cls}`.toLowerCase().includes(q))
+    .filter((f) => !runCls || f.cls === runCls)
     .sort((a, b) => a.order - b.order);
+  const clsCount = new Map<string, number>();
+  for (const f of S.files) clsCount.set(f.cls, (clsCount.get(f.cls) ?? 0) + 1);
   const groups = new Map<string, FileInfo[]>();
   for (const f of shown) groups.set(f.group, [...(groups.get(f.group) ?? []), f]);
   const sel = S.files.filter((f) => S.pick.has(f.name));
@@ -1125,6 +1153,27 @@ function runPage() {
       quick("Shown", () => shown),
       quick("Clear", () => []),
     ),
+    // (the e2e by class — docs/E2E.md: a gate blocks, a journey walks a player's path, a probe measures, a tool films)
+    h(
+      "div",
+      { class: "row", style: { marginBottom: "14px", flexWrap: "wrap", gap: "6px" } },
+      h("span", { class: "muted" }, "Class:"),
+      ...["", ...E2E_CLASSES.filter((c) => clsCount.has(c))].map((c) =>
+        h(
+          "button",
+          {
+            class: `pv-seg${runCls === c ? " on" : ""}`,
+            title: c ? E2E_CLASS_TEXT[c] : "every class",
+            onclick: () => {
+              runCls = c;
+              paint(false);
+            },
+          },
+          c ? `${c} ` : "all ",
+          h("span", { class: "n" }, String(c ? clsCount.get(c) : S.files!.length)),
+        ),
+      ),
+    ),
     h(
       "div",
       { class: "picker" },
@@ -1168,7 +1217,13 @@ function runPage() {
                   title: f.last ? `${f.last.status} ${ago(f.last.at)} on ${f.last.where}` : "never run",
                 }),
                 h("span", { class: "n" }, f.name),
-                h("span", { class: "w" }, f.what || f.comment),
+                h(
+                  "span",
+                  { class: "w" },
+                  f.cls ? h("span", { class: `pv-cls ${f.cls}`, title: E2E_CLASS_TEXT[f.cls] }, f.cls) : null,
+                  " ",
+                  f.what || f.comment,
+                ),
                 h(
                   "span",
                   { class: "row", style: { gap: "4px" } },
@@ -1402,16 +1457,58 @@ function livePage() {
   const id = arg();
   const runs = [...S.live.values()].sort((a, b) => b.run.started - a.run.started);
   const cur = (id && S.live.get(id)) || runs.find((l) => l.run.state === "running") || runs[0];
-  if (!cur)
+  if (!cur) {
+    // (nothing running: what ran last, and what to start)
+    if (!S.history) load.history().then(schedule);
+    const last = (S.history ?? []).slice(0, 8);
     return h(
       "div",
       { class: "page" },
-      h("div", { class: "head" }, h("h1", {}, "Live")),
-      h("div", { class: "card empty" }, "Nothing is running. ", h("a", { href: "#run" }, "Start a run →")),
+      h("div", { class: "head" }, h("div", {}, h("h1", {}, "Live"), h("div", { class: "sub" }, "Nothing is running on the dashboard."))),
+      h(
+        "div",
+        { class: "row", style: { gap: "8px", marginBottom: "16px", flexWrap: "wrap" } },
+        h("a", { class: "btn primary", href: "#run" }, "▶ Run e2e tests"),
+        h("a", { class: "btn", href: "#proofs" }, "✓ Prove the change"),
+        h("a", { class: "btn", href: "#flight" }, "✈ Flight lab"),
+        h("a", { class: "btn", href: "#promo" }, "🎬 Film a promo"),
+      ),
+      h(
+        "div",
+        { class: "card" },
+        h("h3", {}, "Last runs"),
+        last.length
+          ? h(
+              "table",
+              { class: "t" },
+              h(
+                "tbody",
+                {},
+                ...last.map((r) =>
+                  h(
+                    "tr",
+                    { class: "click", onclick: () => (location.hash = `history/${r.id}`), "data-key": r.id },
+                    h("td", {}, vBadge(r)),
+                    h("td", {}, h("b", {}, r.title), h("div", { class: "faint mono", style: { fontSize: "11.5px" } }, r.cmd)),
+                    h("td", { class: "mono" }, `${r.counts.pass} ✓ ${r.counts.fail} ✗`),
+                    h("td", {}, h("span", { class: "badge" }, r.where)),
+                    h("td", { class: "faint" }, ago(r.ended ?? r.started)),
+                  ),
+                ),
+              ),
+            )
+          : h("div", { class: "empty" }, S.history ? "No run yet." : h("span", { class: "spinner" })),
+      ),
     );
+  }
   const r = cur.run;
-  const total =
-    r.request && (r.request as { files: string[] }).files.length ? (r.request as { files: string[] }).files.length : S.files?.length;
+  // (a proof run counts explorers: scripts/explore.ts says how many on its first line)
+  const proofN = r.proof ? Number(/explore: (\d+) explorer/.exec(cur.lines.slice(0, 3).join("\n"))?.[1] ?? 0) : 0;
+  const total = r.proof
+    ? proofN || undefined
+    : r.request && (r.request as { files: string[] }).files.length
+      ? (r.request as { files: string[] }).files.length
+      : S.files?.length;
   const filesDone = [...cur.files.values()].length - (r.state === "running" ? 1 : 0);
   const pct = total ? Math.min(100, (100 * Math.max(0, filesDone)) / total) : r.state === "running" ? 30 : 100;
   return h(
@@ -1609,13 +1706,13 @@ function runDetailPage(id: string) {
       vBadge(r),
       h("span", { class: "badge" }, r.where),
       h("span", { class: "badge" }, r.source),
-      r.request
+      r.request || r.proof
         ? h(
             "button",
             {
               class: "btn",
               onclick: async () => {
-                const nr = await api<Run>("/api/runs", r.request);
+                const nr = r.proof ? await api<Run>("/api/proofs/run", r.proof) : await api<Run>("/api/runs", r.request);
                 liveOf(nr);
                 location.hash = `live/${nr.id}`;
               },
@@ -1808,6 +1905,20 @@ function logViewer(text: string, key: string) {
 // ------------------------------------------------------------------------------------------- captures
 
 let shotQ = "";
+/** the pictures on disk and those the search matches (the API sends the most recent 1 500 of them) */
+const shotCount = { total: 0, matched: 0 };
+let shotTimer: ReturnType<typeof setTimeout> | null = null;
+/** The most recent pictures, the search done by the server (it reaches all of them): true if they changed. */
+async function loadShots(): Promise<boolean> {
+  const r = await fetch(`/api/shots?limit=1500${shotQ ? `&q=${encodeURIComponent(shotQ)}` : ""}`).catch(() => null);
+  if (!r?.ok) return false;
+  const list = (await r.json()) as Shot[];
+  shotCount.total = Number(r.headers.get("x-total") ?? list.length);
+  shotCount.matched = Number(r.headers.get("x-matched") ?? list.length);
+  const changed = JSON.stringify(list.map((s) => s.url)) !== JSON.stringify(S.shots?.map((s) => s.url));
+  S.shots = list;
+  return changed;
+}
 let lightbox: { list: Shot[]; i: number } | null = null;
 function shotsGrid(list: Shot[]) {
   if (!list.length) return h("div", { class: "empty" }, "No pictures.");
@@ -1821,7 +1932,7 @@ function shotsGrid(list: Shot[]) {
           "div",
           { class: "shot", onclick: () => openLightbox(list, i), title: s.path, "data-key": s.url },
           h("img", { src: s.url, loading: "lazy", alt: s.name }),
-          h("div", { class: "cap" }, h("b", {}, s.name), h("br"), `${s.run} · ${ago(s.mtime)}`),
+          h("div", { class: "cap" }, h("b", {}, s.label ?? s.name), h("br"), `${s.run} · ${ago(s.mtime)}`),
         ),
       ),
   );
@@ -1885,7 +1996,9 @@ function capturesPage() {
         h(
           "div",
           { class: "sub" },
-          `${S.shots.length} pictures from every run (remote-results/, flight-results/, the live page's) — ${runs.length} runs shown`,
+          `${shotCount.total} pictures from every run (remote-results/, flight-results/, the live page's) — ${
+            shotQ ? `${shotCount.matched} match` : `the ${S.shots.length} most recent`
+          }, ${runs.length} runs shown${runs.length > 60 ? " (60 first)" : ""}`,
         ),
       ),
       h("span", { class: "grow" }),
@@ -1898,6 +2011,9 @@ function capturesPage() {
         oninput: (e: Event) => {
           shotQ = (e.target as HTMLInputElement).value;
           paint(false);
+          // (the server searches every picture, a moment after the typing stops)
+          if (shotTimer) clearTimeout(shotTimer);
+          shotTimer = setTimeout(() => void loadShots().then(() => paint(false)), 250);
           const i = $("#sq") as HTMLInputElement;
           i.focus();
           i.setSelectionRange(i.value.length, i.value.length);
@@ -5383,6 +5499,11 @@ const proofsPage = createProofsPage({
     toast(`Lancé : ${names.length} E2E sur cette machine`, "ok");
     location.hash = `live/${r.id}`;
   },
+  liveProofs: () =>
+    [...S.live.values()]
+      .filter((l) => l.run.proof)
+      .map((l) => ({ id: l.run.id, title: l.run.title, state: l.run.state, started: l.run.started, counts: l.run.counts })),
+  adopt: (r) => void liveOf(r as Run),
 });
 
 const PAGES: Record<string, () => HTMLElement> = {

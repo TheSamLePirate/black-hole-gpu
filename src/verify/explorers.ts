@@ -1,0 +1,232 @@
+// The explorers' register (docs/PLAN-VERIFICATION-REELLE.md; docs/VERIFICATION-FORMELLE.md §« Les preuves du comportement »): every
+// file of tests/verify/ — the proofs that drive the REAL game's code —, what it proves in a line, and the code it guards. One
+// authority, read by:
+//   - scripts/proof-impact.ts and `bun run check:impact` (the explorers a diff touches: the code it guards changed, or the
+//     explorer itself, or a helper of tests/verify/ it imports);
+//   - scripts/explore.ts (`bun run check:explore`: every explorer, its result kept per file in
+//     docs/progress/verification/explore-last.json);
+//   - the e2e dashboard's « Proofs & Graphs » view (each explorer's last result, run from there);
+//   - tests/verify-register.test.ts: every file of tests/verify/ is here, every entry's file exists, every guard matches code.
+// A new explorer gets its entry in the same lot. A guard is a path's prefix (or a regular expression's source when it starts
+// with « ^ ») under the repository: broad rather than missing — the full check:explore before a milestone catches the rest.
+
+export interface ExplorerEntry {
+  /** its file under tests/verify/ */
+  file: string;
+  /** what it proves, in a line (French, as the plan) */
+  title: string;
+  /** its milestone in PLAN-VERIFICATION-REELLE (V1…V11) */
+  lot: string;
+  /** the code it guards: path prefixes, or « ^… » regular expressions, from the repository's root */
+  guards: string[];
+}
+
+export const EXPLORERS: readonly ExplorerEntry[] = [
+  {
+    file: "flight-explore.test.ts",
+    title: "Le guidage des avions : chaque ordre, ⌫, l'éjection, le changement d'appareil, sur tous les mondes (FLT-1…8, 598/598 arêtes)",
+    lot: "V1–V11",
+    guards: ["src/controller/", "src/game/", "src/pilot.ts", "src/a320/", "src/verify/", "src/war/", "src/fleet.ts", "src/jets.ts"],
+  },
+  {
+    file: "flight-spec.test.ts",
+    title: "La table de l'arbitre suit la spécification déclarée de qui peut voler chaque automatisme",
+    lot: "V4",
+    guards: ["src/controller/guidance.ts", "src/verify/flight-spec.ts", "src/verify/machines/guidance.ts"],
+  },
+  {
+    file: "machine.test.ts",
+    title: "Les machines déclarées, vérifiées pour elles-mêmes : états atteints, événements utiles",
+    lot: "V2b",
+    guards: ["src/verify/machine.ts", "src/verify/machines/"],
+  },
+  {
+    file: "runtime.test.ts",
+    title: "Le moniteur __bh.verify : muet sur un vol sain, il voit le défaut injecté (témoin)",
+    lot: "V3",
+    guards: ["src/verify/runtime.ts", "src/verify/flight-invariants.ts", "src/verify/flight-state.ts", "src/main.ts"],
+  },
+  {
+    file: "ui-escape.test.ts",
+    title: "La touche Escape sur le vrai keys.ts et le vrai WindowManager (UI-ESC-1…5, 28/28 arêtes)",
+    lot: "V5a",
+    guards: ["src/ui/keys.ts", "src/ui/wm/", "src/ui/core/", "src/verify/machines/escape.ts"],
+  },
+  {
+    file: "modes-explore.test.ts",
+    title: "Les modes de jeu sur le vrai planificateur (MODE-1…4, 32/32 arêtes)",
+    lot: "V5b",
+    guards: ["src/game/modes.ts", "src/verify/machines/modes.ts", "src/main.ts"],
+  },
+  {
+    file: "vessel-explore.test.ts",
+    title: "Les vaisseaux (Ranger, Lander, Endurance) : ⌫, tenues, autopilotes, changement de vaisseau",
+    lot: "V6",
+    guards: ["src/controller/", "src/pilot.ts", "src/ship.ts", "src/vessels.ts", "src/fleet.ts"],
+  },
+  {
+    file: "a320-ground-explore.test.ts",
+    title: "L'A320 au sol : repoussage, roulage, reprise après un autre appareil (GRD-1…5)",
+    lot: "V6",
+    guards: ["src/a320/", "src/controller/", "src/fleet.ts"],
+  },
+  {
+    file: "mount-explore.test.ts",
+    title: "Les montures de caméra suivent l'appareil piloté (MNT-1…3)",
+    lot: "V6",
+    guards: ["src/camera/", "src/mounts.ts", "src/controller/", "src/fleet.ts"],
+  },
+  {
+    file: "mission-explore.test.ts",
+    title: "Le moteur des missions : objectifs, échec, fin (MSN-1…7)",
+    lot: "V7",
+    guards: ["src/game/mission.ts", "src/mission.ts", "src/game/"],
+  },
+  {
+    file: "mission-kinds-explore.test.ts",
+    title: "Les autres genres d'objectifs : route basse, formation tenue, éclipse, démonstration (KIND-1…)",
+    lot: "V7",
+    guards: ["src/game/mission.ts", "src/game/"],
+  },
+  {
+    file: "aar-explore.test.ts",
+    title: "Le tuyau du ravitaillement : contact, plein, rupture, déconnexion (AAR-1…8)",
+    lot: "V7",
+    guards: ["src/game/aar.ts", "src/controller/aar.ts"],
+  },
+  {
+    file: "aar-law-explore.test.ts",
+    title: "Le jet derrière le panier, en boucle fermée : sûr, borné, modes, plein (AARL-1…4, 42 vols)",
+    lot: "V7",
+    guards: ["src/controller/aar.ts", "src/game/aar.ts", "src/game/formation.ts"],
+  },
+  {
+    file: "formation-explore.test.ts",
+    title: "La loi de formation sur 2 448 vols : bornée, hors du leader, place atteinte, côté tenu (FORM-1…4)",
+    lot: "V7",
+    guards: ["src/game/formation.ts", "src/game/formations.ts", "src/game/jet.ts"],
+  },
+  {
+    file: "fleet-explore.test.ts",
+    title: "La flotte aérienne : ordres, incarnation, retrait (FLEET-…)",
+    lot: "V7",
+    guards: ["src/controller/airfleet.ts", "src/controller/fleet.ts", "src/controller/wingmen.ts", "src/fleet.ts", "src/game/aijet.ts"],
+  },
+  {
+    file: "combat-explore.test.ts",
+    title: "Le combat : emports bornés, seul le F-35 piloté combat, la fin remet tout (CMB-1…4)",
+    lot: "V7",
+    guards: ["src/game/combat", "src/controller/", "src/war/"],
+  },
+  {
+    file: "crew-explore.test.ts",
+    title: "Les ordres de l'équipage (Crew) sur le vrai exécuteur et les vrais outils (CREW-1…6)",
+    lot: "V8",
+    guards: ["src/ui/crew-exec.ts", "src/net/crewcmd.ts", "src/ai/game-tools.ts", "src/controller/"],
+  },
+  {
+    file: "session-explore.test.ts",
+    title: "L'horloge du salon : aucun menu n'arrête le vol en salon (SES-1/2)",
+    lot: "V8",
+    guards: ["src/game/session.ts", "src/ui/netsession.ts"],
+  },
+  {
+    file: "room-explore.test.ts",
+    title: "Deux programmes dans un salon par le vrai serveur : pilote, console, second pilote (ROOM-1/2/3/5)",
+    lot: "V8",
+    guards: ["src/ui/netsession.ts", "src/net/", "server/", "src/ui/crew-exec.ts"],
+  },
+  {
+    file: "room-form-explore.test.ts",
+    title: "Deux joueurs en vol ensemble : la formation sur Bob, les départs (ROOM-6/7)",
+    lot: "V8",
+    guards: ["src/ui/netsession.ts", "src/net/", "server/", "src/targeting.ts", "src/game/formation.ts"],
+  },
+  {
+    file: "room-dock-explore.test.ts",
+    title: "Deux vaisseaux amarrés en salon : tenu comme les liens le disent, jamais en croix, lâché au départ (RDOCK-1…4)",
+    lot: "V8",
+    guards: ["src/ui/netsession.ts", "src/net/", "server/", "src/controller/docking.ts"],
+  },
+  {
+    file: "settings-parity.test.ts",
+    title: "Les 405 réglages à leurs bornes : ce que l'UI règle, TARS le règle, et seulement cela (PAR-1…4)",
+    lot: "V9",
+    guards: ["src/settings.ts", "src/settings/", "src/ai/settings-tools.ts", "src/ui/settings/", "src/ui/schema.ts"],
+  },
+  {
+    file: "surfaces-parity.test.ts",
+    title: "Les surfaces mesurées dans la page ont chacune leur voie TARS (SURF-1…3)",
+    lot: "V9",
+    guards: ["src/ui/", "src/ai/game-tools.ts", "src/main.ts", "docs/progress/verification/ui-explore.json"],
+  },
+  {
+    file: "activities-explore.test.ts",
+    title: "Les activités sur le vrai contrôleur : une seule à la fois, ⌫ pendant une démonstration (ACT-1/2)",
+    lot: "V10",
+    guards: ["src/controller/activity.ts", "src/controller/", "src/game/"],
+  },
+  {
+    file: "eva-explore.test.ts",
+    title: "Sortir à pied et remonter à bord (EVA), la manette et l'EOTS coupés (EVA-…)",
+    lot: "V10",
+    guards: ["src/controller/", "src/character"],
+  },
+  {
+    file: "protections-explore.test.ts",
+    title: "Les protections volées : Auto-GCAS, enveloppe, sur le vrai contrôleur (44 vols)",
+    lot: "V10",
+    guards: ["src/controller/", "src/game/jet.ts", "src/a320/"],
+  },
+  {
+    file: "pcd-explore.test.ts",
+    title: "L'écran panoramique du F-35 (PCD) sur son vrai code : 22 pages, leurs touches",
+    lot: "V10",
+    guards: ["src/f35/", "src/cockpit/"],
+  },
+  {
+    file: "a320-phases-explore.test.ts",
+    title: "Les phases de vol de l'A320 sur le vrai FMGC : TOGA, remise des gaz, touch-and-go, fin du vol",
+    lot: "V10",
+    guards: ["src/a320/", "src/verify/machines/a320-phases.ts"],
+  },
+  {
+    file: "camera-release-explore.test.ts",
+    title: "⌫ côté caméra : cinématique, voyage, directeur d'aéroport lâchés (CAM-RELEASE)",
+    lot: "V10",
+    guards: ["src/controller/release.ts", "src/camera/", "src/cine/", "src/controller/"],
+  },
+  {
+    file: "craft-guards-explore.test.ts",
+    title: "L'amarrage, le plein à la station et l'anneau réservés aux vaisseaux (DOCK-GUARD)",
+    lot: "V10",
+    guards: ["src/controller/docking.ts", "src/controller/stationkeep.ts", "src/controller/pilotcmd.ts", "src/fleet.ts", "src/vessels.ts"],
+  },
+  {
+    file: "ui-walk-coverage.test.ts",
+    title: "Les 60 transitions de l'interface, marchées par leurs vrais déclencheurs (48/60, trous au cliquet)",
+    lot: "V11",
+    guards: ["src/ui/graph/", "docs/progress/verification/ui-walk.json"],
+  },
+];
+
+/** A guard's test on a path: a prefix, or a regular expression's source when it starts with « ^ ». */
+export const guardMatches = (guard: string, path: string) =>
+  guard.startsWith("^") ? new RegExp(guard).test(path) : path.startsWith(guard);
+
+/**
+ * The explorers a change touches: the code one guards changed, or the explorer itself, or a helper of tests/verify/ (a world, the
+ * explorer's engine) that `importsOf(file)` says it imports. Every explorer when tests/verify/explorer.ts itself changed.
+ */
+export function impactedExplorers(changed: readonly string[], importsOf: (file: string) => readonly string[] = () => []): ExplorerEntry[] {
+  const helpers = changed
+    .filter((f) => f.startsWith("tests/verify/") && !f.endsWith(".test.ts"))
+    .map((f) => f.slice("tests/verify/".length));
+  if (helpers.includes("explorer.ts")) return [...EXPLORERS];
+  return EXPLORERS.filter(
+    (e) =>
+      changed.includes(`tests/verify/${e.file}`) ||
+      e.guards.some((g) => changed.some((f) => guardMatches(g, f))) ||
+      (helpers.length > 0 && importsOf(e.file).some((i) => helpers.includes(i))),
+  );
+}

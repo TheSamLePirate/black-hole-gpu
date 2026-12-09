@@ -46,6 +46,15 @@ export interface Run {
   request?: RunRequest;
   /** a flight-lab campaign's request */
   flight?: FlightRequest;
+  /** a proof run's request (the explorers of tests/verify/: scripts/explore.ts) */
+  proof?: ProofRequest;
+}
+
+/** The behaviour's proofs run from the dashboard (scripts/explore.ts): every explorer, those the change touches, or named ones. */
+export interface ProofRequest {
+  mode: "all" | "impact" | "files";
+  /** explorers by their file's name (mode "files") */
+  files?: string[];
 }
 
 const ENV_ALLOWED = new Set([
@@ -132,6 +141,37 @@ export function startRun(req: RunRequest, emit: Emit): Run {
   return launch(run, args, { ...extra, ...shots, E2E_SUMMARY: join(dir, "summary.json") }, emit);
 }
 
+/**
+ * The explorers run here (scripts/explore.ts — bun test on tests/verify/, its JUnit read and kept in
+ * docs/progress/verification/explore-last.json): an ordinary run of the dashboard, its log streamed to the Live view, kept in
+ * the History. `onEnd`: the proofs' view refreshed once it ended.
+ */
+export function startProofRun(req: ProofRequest, emit: Emit, onEnd?: () => void): Run {
+  const files = (req.files ?? []).filter((f) => /^[\w.-]+$/.test(f));
+  if (req.mode === "files" && !files.length) throw new Error("no explorer named");
+  const args = ["bun", "scripts/explore.ts", ...(req.mode === "impact" ? ["--impact"] : req.mode === "files" ? files : [])];
+  const id = `${stamp()}-proof-${req.mode === "files" ? files[0]!.slice(0, 30) : req.mode}`;
+  mkdirSync(join(DASH, id), { recursive: true });
+  const run: Run = {
+    id,
+    source: "dash",
+    title:
+      req.mode === "all"
+        ? "check:explore — every explorer"
+        : req.mode === "impact"
+          ? "check:impact — the explorers the change touches"
+          : `explore ${files.join(" ")}`,
+    where: "here",
+    cmd: args.join(" "),
+    state: "running",
+    started: Date.now(),
+    counts: { pass: 0, fail: 0, skip: 0, files: 0 },
+    hasLog: true,
+    proof: { mode: req.mode, files },
+  };
+  return launch(run, args, {}, emit, onEnd);
+}
+
 /** Follows a job of the mini's started elsewhere (remote.ts logs -f): streamed and kept like a run of its own. */
 export function attachRun(job: string, emit: Emit): Run {
   if (!/^[\w.-]+$/.test(job)) throw new Error(`not a job id: ${job}`);
@@ -155,7 +195,7 @@ export function attachRun(job: string, emit: Emit): Run {
   return launch(run, args, {}, emit);
 }
 
-function launch(run: Run, args: string[], env: Record<string, string>, emit: Emit): Run {
+function launch(run: Run, args: string[], env: Record<string, string>, emit: Emit, onEnd?: () => void): Run {
   const id = run.id;
   const dir = join(DASH, id);
   const proc = Bun.spawn(args, {
@@ -206,6 +246,7 @@ function launch(run: Run, args: string[], env: Record<string, string>, emit: Emi
     writeFileSync(logPath, `${l.lines.join("\n")}\n`);
     save(run);
     live.delete(id);
+    onEnd?.();
     emit({ t: "run", run });
     emit({ t: "history" });
   });
@@ -380,9 +421,22 @@ export interface Shot {
   root: string;
   run: string;
   name: string;
+  /** what tells it from its run's others: its folders under the run and its name (« ui-walk/01/shots · end.jpg ») */
+  label: string;
   path: string;
   mtime: number;
   size: number;
+}
+
+/** A picture's run — the folder of one run: dash/<id>, e2e-reports/<stamp>/<test>, else the first folder — and its label. */
+export function shotRun(rel: string): { run: string; label: string } {
+  const parts = rel.split("/");
+  const name = parts.pop()!;
+  const n = parts[0] === "dash" ? 2 : parts[0] === "e2e-reports" ? 3 : 1;
+  if (!parts.length) return { run: "(loose)", label: name };
+  const run = parts.slice(0, Math.min(n, parts.length)).join("/");
+  const inner = parts.slice(Math.min(n, parts.length)).join("/");
+  return { run, label: inner ? `${inner} · ${name}` : name };
 }
 
 let shotCache: { at: number; list: Shot[] } | null = null;
@@ -401,7 +455,7 @@ export function shots(): Shot[] {
         list.push({
           url: `/files/${root}/${r.split("/").map(encodeURIComponent).join("/")}`,
           root,
-          run: r.includes("/") ? r.split("/")[0]! : "(loose)",
+          ...shotRun(r),
           name: e.name,
           path: `${root}/${r}`,
           mtime: st.mtimeMs,

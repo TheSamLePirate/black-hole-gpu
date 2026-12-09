@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { App, E2E, stopServer } from "./lib/app";
 import { assertInGame } from "./lib/ui";
 
@@ -55,6 +55,11 @@ describe.skipIf(!E2E)("settings-parity: the Settings' rows, the real key, TARS's
 
   afterAll(() => {
     writeFileSync(`${OUT}/report.json`, JSON.stringify({ rows, errors: app?.cdp.errors ?? [] }, null, 1));
+    // (kept with the proofs, as ui-walk's: the dashboard's Proofs view reads it — scripts/dashboard/behaviour.ts)
+    if (rows.length)
+      try {
+        copyFileSync(`${OUT}/report.json`, "docs/progress/verification/settings-parity.json");
+      } catch {}
     app?.close();
     stopServer();
   });
