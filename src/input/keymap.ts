@@ -570,7 +570,7 @@ export const KEYMAP: KeySection[] = [
       { keys: "I", text: "Details & physical readouts", bind: [scene("i", "details")] },
       {
         keys: "H · ⇧H · F · P",
-        text: "Hide the interface (⇧H everywhere, flying too — PLAN-MENU-HAUT MH2) · fullscreen · save PNG (flying, H F P fly: the toolbar's buttons)",
+        text: "Hide the interface (⇧H everywhere, flying too) · fullscreen · save PNG (flying, H F P fly: the toolbar's buttons)",
         bind: [scene("h", "toggleUi"), codes("system", "KeyH", "toggleUi", on), scene("f", "fullscreen"), scene("p", "png")],
       },
       {

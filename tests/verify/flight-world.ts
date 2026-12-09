@@ -38,19 +38,59 @@ let fordDeck: ReturnType<typeof readDeck> | null = null;
 const FORD_DECK = () =>
   (fordDeck ??= readDeck(new Uint8Array(readFileSync(`${import.meta.dir}/../../assets/carriers/ford.deck.bin`)).buffer));
 
+/**
+ * (V11 lot 5) Edwards' airfields and approaches as the game has them — the repository's tiles (assets/runways, assets/approaches),
+ * served by a fetch stood in for the load alone. Without them the ILS built its runway from the game's own sites; with them — left
+ * in the modules' caches by a file before (a320-published-arrival loads California's) — it flew Edwards' published approach: the
+ * same END_RUNS ended at 508 s instead of 841, the full suite's order changed what the explorer walked. Loaded here, always.
+ */
+export async function loadEdwardsData() {
+  const { fieldsNearAsync, runwaysRetry } = await import("../../src/world/runways");
+  const { approachesRetry, loadApproachTile } = await import("../../src/world/approaches");
+  const real = globalThis.fetch;
+  globalThis.fetch = (async (u: string | URL | Request) => {
+    const url = String(u instanceof Request ? u.url : u);
+    const m = /(runways|approaches)\/v1\/(.+\.json)$/.exec(url);
+    if (!m) return new Response("", { status: 404 });
+    const f = Bun.file(`${import.meta.dir}/../../assets/${m[1]}/v1/${m[2]}`);
+    return (await f.exists()) ? new Response(f) : new Response("", { status: 404 });
+  }) as typeof fetch;
+  try {
+    runwaysRetry();
+    approachesRetry();
+    const near = await fieldsNearAsync(EDWARDS.lat, EDWARDS.lon, 150_000);
+    await loadApproachTile(EDWARDS.lat, EDWARDS.lon);
+    return near.length;
+  } finally {
+    globalThis.fetch = real;
+  }
+}
+
+/** (V11 lot 5) The Ford's deck map gone — as the page's before its fetch answers (« the deck's map still loading ») — and put back. */
+export const fordDeckGone = () => putDeck("ford", undefined as never);
+export const fordDeckBack = () => putDeck("ford", FORD_DECK());
+
 /** An F-35B standing on Edwards' ground, in plane mode — the game's for an aircraft (controller/fleet.ts; F forces it): the test
  *  helper's default, a rocket's, is a state the game never reaches — V11 found the automatic take-off never rotating in it, to
  *  226 m/s on the ground. */
-function onEdwards(): Run {
+function onEdwards(v: "B" | "C" = "B"): Run {
   cleanFleet();
-  applyF35Variant("B");
+  applyF35Variant(v);
   const g = ourGroundPose("earth", EDWARDS.lat, EDWARDS.lon, 0);
   const run = flight({ ...g, landed: g.landed }, false, "f35");
   run.c.onJetStart = () => {};
   run.c.s.flightMode = "plane";
   run.c.s.wind = 0;
+  edwardsField(run.c);
   run.fly(1);
   return run;
+}
+
+/** Edwards selected for the approach (the wheel's « Airfield », approachSelect): with the real tiles (loadEdwardsData) the nearest
+ *  ahead is Victorville, 876 m — over the worlds' ground at Edwards' 702 m, the F-35 fell 170 m at its flare, the gear broken, and the
+ *  A320 never found its runway (V11 lot 5). */
+function edwardsField(c: CameraController) {
+  c.approachSelect({ field: "KEDW" });
 }
 
 /** An F-35 (version `v`) `h` m over `at`, on the ground pose's heading at `speed` m/s, gear up, flown 1 s. (ourGroundPose's
@@ -71,6 +111,7 @@ function airborne(at: { lat: number; lon: number }, h: number, speed: number, v:
   c.gearInit = true;
   // (the page's hook puts a craft chosen where it is not on a runway — main.ts lineUp —; here it stays where it is)
   c.onJetStart = () => {};
+  if (at === EDWARDS) edwardsField(c);
   run.fly(1);
   // (the deck's map: put from the assets — the page's fetch never answers here)
   setDeckGetter(() => new Promise(() => {}));
@@ -357,6 +398,123 @@ function cleanFleet() {
   roomPace.note = "";
 }
 
+/** A mission with the Ford, `ahead` m on our track (steaming 40° off it; `ahead` 0: under us, on `heading`) — its objective to land
+ *  aboard (`land`: the war autopilot's own landing — the carrier's recovery, ils.ts) or a zone a degree north (not reached while
+ *  probed: set on the catapult or the deck, the jet has « landed aboard », a landing objective won at once, the mission over)
+ *  (V11 lot 5). The deck's map put from the assets, as `airborne` does. */
+function missionFord(run: Run, ahead: number, land: boolean, heading?: number) {
+  const { c } = run;
+  const g = c.geoNow()!;
+  setDeckGetter(() => new Promise(() => {}));
+  putDeck("ford", FORD_DECK());
+  c.missionStart({
+    v: 1,
+    id: "vfy-cv",
+    title: "VFY CV",
+    brief: "",
+    start: { lat: g.lat, lon: g.lon, alt: Math.max(g.alt, 0), hdg: g.track / D, speed: 140 },
+    units: [
+      {
+        id: "ford",
+        kind: "carrier",
+        carrier: "ford",
+        at: {
+          lat: g.lat + (ahead * Math.cos(g.track)) / 111_195,
+          lon: g.lon + (ahead * Math.sin(g.track)) / (111_195 * Math.cos(g.lat * D)),
+        },
+        hdg: heading ?? g.track / D + 40,
+      },
+    ],
+    objectives: land
+      ? [{ id: "home", kind: "land", carrier: "ford", text: "home" }]
+      : [{ id: "north", kind: "reach", text: "north", at: { lat: g.lat + 1, lon: g.lon, radius: 500 } }],
+  });
+  c.carrierStep();
+}
+
+/** The coast's sky: the mission's Ford 9 km ahead (`land`: its objective to land aboard), an airliner on the radar, flown 1 s. */
+function coast(run: Run, fuel?: number, land = false): Run {
+  missionFord(run, 9000, land);
+  radarTarget(run);
+  if (fuel !== undefined) fleet.fuel.f35 = fuel;
+  run.fly(1);
+  return run;
+}
+
+/**
+ * (V11 lot 5) Worlds only probed — each action tried from a state reached in them (flight-explore.test.ts PROBES) —, not explored
+ * to depth 2 (each world there is ~440 steps): the Ford 9 km off Edwards (a field for the ILS and a deck for the carrier's orders in
+ * the same sky — the explorer's worlds have one or the other), a mission (the war autopilot's; at sea, its objective to land aboard:
+ * its own landing), an airliner on the radar. The coverage found the orders between the ILS, the carrier and the war autopilot
+ * never tried, for want of such a sky. The B carries 1 t of fuel: with the mission's air-to-air stores, 1.8 t was 585 kg too heavy
+ * to hover over the deck — its deck landing refused.
+ */
+export const PROBE_WORLDS: readonly FlightWorld[] = [
+  {
+    id: "coast-C",
+    text: "an F-35C at 300 m over Edwards, the mission's Ford 9 km ahead (its objective: land aboard), an airliner on the radar",
+    setup: () => coast(airborne(EDWARDS, 300, 140, "C")),
+    live: [],
+  },
+  {
+    id: "coast-B",
+    text: "an F-35B at 300 m over Edwards with 1 t of fuel, the mission's Ford 9 km ahead, an airliner on the radar",
+    setup: () => coast(airborne(EDWARDS, 300, 140, "B"), 1000),
+    live: [],
+  },
+  {
+    id: "coast-deck-B",
+    text: "an F-35B on the take-off lane of the mission's Ford, off Edwards, 1.8 t of fuel, an airliner on the radar",
+    setup: () => {
+      const run = airborne(EDWARDS, 300, 140, "B");
+      missionFord(run, 0, false, 30);
+      const [x, z] = STO_LANE.ford;
+      run.c.carrierLand("ford", { x, z });
+      radarTarget(run);
+      fleet.fuel.f35 = 1800;
+      run.fly(1);
+      return run;
+    },
+    live: [],
+  },
+  {
+    id: "coast-ground-C",
+    text: "an F-35C standing on Edwards' ground, the mission's Ford 9 km ahead, an airliner on the radar",
+    setup: () => coast(onEdwards("C")),
+    live: [],
+  },
+  {
+    id: "coast-ground-B",
+    text: "an F-35B standing on Edwards' ground with 1 t of fuel, the mission's Ford 9 km ahead",
+    setup: () => coast(onEdwards("B"), 1000),
+    live: [],
+  },
+  {
+    id: "sea-war-C",
+    text: "an F-35C at 300 m over the sea, the mission's Ford 9 km ahead — its objective to land aboard —, an airliner on the radar",
+    setup: () => coast(airborne(SEA, 300, 140, "C"), undefined, true),
+    live: [],
+  },
+  {
+    id: "sea-A320",
+    text: "the A320 at 3 000 m over the sea, flown 6 s (no field for its ILS within 150 km)",
+    setup: () => {
+      const run = airborne(SEA, 3000, 200, "B");
+      run.c.switchVessel("a320");
+      run.c.pilot.throttle = 0.6;
+      run.fly(6);
+      return run;
+    },
+    live: [],
+  },
+  {
+    id: "sea-war-B",
+    text: "an F-35B at 300 m over the sea with 1 t of fuel, the mission's Ford 9 km ahead — its objective to land aboard",
+    setup: () => coast(airborne(SEA, 300, 140, "B"), 1000, true),
+    live: [],
+  },
+];
+
 export function teardownWorld(run: Run) {
   if (run.c.mission) run.c.missionAbort();
   run.c.carrierClear?.();
@@ -485,4 +643,28 @@ export const FLIGHT_ACTIONS: readonly ExploreAction<Run>[] = [
   { id: "release", run: ({ c }) => c.releaseAircraft() },
   { id: "switch:a320", run: ({ c }) => c.switchVessel("a320") },
   { id: "switch:f35", run: ({ c }) => c.switchVessel("f35") },
+];
+
+/** (V11 lot 5) Actions only the probes try: the tanker's key — a toggle, without the practice's options (the explorer's « tanker »
+ *  asks the near practice tanker, joined again when given twice: the refuelling's « off » was never asked). */
+export const PROBE_ACTIONS: readonly ExploreAction<Run>[] = [
+  ...FLIGHT_ACTIONS,
+  { id: "aarkey", run: ({ c }) => c.tankerStart() },
+  // (the modes let go — the menu's « Modes off », TARS's jet_mode off, the crew's: jetmodes.ts modesOff)
+  { id: "modesoff", run: ({ c }) => c.modesOff() },
+  // (the A320 taken as the page takes it: its hook lines it up on a runway — main.ts onJetStart, tools.lineUp —, a placement, so a
+  //  new flight, which ends an ejection — piloting.ts newFlight. The worlds' hook leaves the craft where it is: the ejected pilot's
+  //  « another craft of the fleet » was never taken there)
+  {
+    id: "switch:a320:lineup",
+    run: ({ c }) => {
+      const hook = c.onJetStart;
+      c.onJetStart = () => c.newFlight();
+      try {
+        return c.switchVessel("a320");
+      } finally {
+        c.onJetStart = hook;
+      }
+    },
+  },
 ];

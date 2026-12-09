@@ -271,11 +271,19 @@ function modesStep(this: CameraController, inp: PilotInput, f: { h: number; hdg:
  */
 function orbitJet(
   this: CameraController,
+  inp: PilotInput,
   f: { h: number; hdg: number; V: number },
 ): { gamma: number; bank: number; spd: number; acc: number } | null {
   const O = this.orbitMode;
   const g = O ? this.geoNow() : null;
   if (!O || !g) return null;
+  // (the stick's roll takes it back — here, where the orbit flies: modesStep's own test comes after the jet's step has returned
+  //  this law, never reached while it orbits — V11 lot 5: the stick did not end an orbit, held 30 s against it)
+  if (inp.roll !== 0) {
+    this.orbitMode = null;
+    this.onPilotMessage?.(t("Orbit off — the stick"));
+    return null;
+  }
   const m = this.jetModes;
   const p: [number, number] = [(g.lon - O.lon) * D * R_EARTH * Math.cos(O.lat * D), (g.lat - O.lat) * D * R_EARTH];
   const r = Math.hypot(p[0], p[1]);

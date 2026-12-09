@@ -18,11 +18,27 @@ const ON_A320 = GUIDANCE.filter((g) => !g.f35Only).map((g) => g.id);
 /** The orders that are toggles: given again, they let their automation go (intercept.ts icptStart, jetmodes.ts tankerStart
  *  without options, warauto.ts warAutoSet without an argument) — found by the explorer at depth 3, 8 Dec 2026. */
 const TOGGLES: readonly GuidanceId[] = ["icpt", "aar", "warAuto", "rwy"];
+/** The toggles whose « off » is asked before anything can refuse them (warauto.ts warAutoSet: its `want` first; runwaytakeoff.ts:
+ *  the arbiter's refusal cannot refuse the F-35 it flies): given again, always let go — never « refused » (V11 lot 5). */
+const ALWAYS_OFF: readonly GuidanceId[] = ["warAuto", "rwy"];
+/** The automations an « other » order lets go on the F-35: its autopilot key (controller/jet.ts jetToggle: the formation and the
+ *  intercept given back to the holds; a break's, a hold's flying let go with them — NAV's direct-to too, which engages it: the
+ *  coast's probe saw the intercept let go so), and the modes' off (jetmodes.ts modesOff — the menu's « Modes off », TARS's
+ *  jet_mode off, the crew's « ap.mode off » and its « tankerOff »: the orbit and the refuelling; the crew's explorer caught the
+ *  first narrowing, without them). The others — the terrain following, the STOVL, the A320's FMGC keys, a spacecraft's functions
+ *  — let none go: the machine's « or idle » from every state was edges the code never takes (V11 lot 5). */
+const OTHER_LETS_GO: readonly GuidanceId[] = ["form", "icpt", "hold", "break", "orbit", "aar"];
 /** The automations that fly only a jet in the air (the arbiter's `airborne`: refused while rolling, FLT-8), and the orders that
  *  start only from the ground — the runway's run, the B's take-off from the deck (the catapult is not one: it sets the jet on
  *  its shuttle, from the air too — a new flight). From the first, the second can only be refused: the jet is in the air (V11 lot
  *  2: 14 edges the code cannot take, found by the coverage). */
 const AIR_ONLY: readonly GuidanceId[] = GUIDANCE.filter((g) => g.airborne).map((g) => g.id);
+/** The jet under them is in the air: the air-only ones; the B's deck landing — begun in the air (deckland.ts deckLand refuses a
+ *  jet rolling, standing or on a deck) and ended at its touchdown (deckOff), it never flies a jet on the ground —; the formation —
+ *  joined in the air (a room's on the ground places the jet beside its leader, in his air: netsession.ts formation), let go on the
+ *  ground once its placing's grace is over (jet.ts jetStep: « Formation off — on the ground ») (V11 lot 5: nine edges of a
+ *  formation on the ground, no world could reach them — the probes on the runway and the deck were refused). */
+const IN_THE_AIR: readonly GuidanceId[] = [...AIR_ONLY, "deck", "form"];
 const GROUND_STARTS: readonly GuidanceId[] = ["rwy", "sto"];
 /** The orders refused only off the air (besides the A320 and the ejected jet): tankerStart, aeroStart, breakStart, holdStart,
  *  orbitStart, recoverStart ask nothing else. Given while an air-only automation flies — the jet in the air —, they take it: the
@@ -65,7 +81,12 @@ for (const s of states) {
   for (const id of IDS) {
     const may = craft === "f35" || ON_A320.includes(id);
     if (s === `${craft}:${id}` && TOGGLES.includes(id)) {
-      T.push({ from: s, event: `take:${id}`, to: ["=", idle], note: "a toggle: given again, it lets its automation go" });
+      T.push({
+        from: s,
+        event: `take:${id}`,
+        to: ALWAYS_OFF.includes(id) ? [idle] : ["=", idle],
+        note: "a toggle: given again, it lets its automation go",
+      });
       continue;
     }
     // (the war autopilot, its mission's objective a landing, engages its approach at its NEXT step, not as it is given — the « end »
@@ -74,11 +95,14 @@ for (const s of states) {
     // (a figure is an activity too — controller/activity.ts, V10 lot 4: begun, it ended the mission the war autopilot needs; the
     //  war autopilot is refused from a figure — the edge left out, found by the coverage's ratchet, 9 Dec 2026)
     const blocked = s === "f35:aero" && id === "warAuto";
-    const flying = AIR_ONLY.some((a) => s === `${craft}:${a}`);
+    const flying = IN_THE_AIR.some((a) => s === `${craft}:${a}`);
     const own = VARIANT.get(s.slice(s.indexOf(":") + 1) as GuidanceId);
     const otherVersion = !!own && !!VARIANT.get(id) && VARIANT.get(id) !== own;
-    // (and the reverse: the runway's run is never on a deck — the B's deck take-off, from it, only refused)
-    const atSea = (id === "rwy" && CARRIER_OWNED.some((a) => s === `${craft}:${a}`)) || (id === "sto" && s === `${craft}:rwy`);
+    // (and the reverse: the runway's run is never on a deck — the B's deck take-off, from it, only refused —; nor the ILS: it lands
+    //  on a runway, a carrier's recovery is the wires' or the deck's — ils.ts —, so the deck's take-off is only refused under it)
+    const atSea =
+      (id === "rwy" && CARRIER_OWNED.some((a) => s === `${craft}:${a}`)) ||
+      (id === "sto" && (s === `${craft}:rwy` || s === `${craft}:ils`));
     const aloft = (GROUND_STARTS.includes(id) && flying) || otherVersion || atSea;
     const sure = REFUSED_ONLY_ON_GROUND.includes(id) && flying && s !== `${craft}:${id}` && may && !blocked;
     T.push({
@@ -108,7 +132,15 @@ for (const s of states) {
     note: "a moment of flight: the automation flies on, or ends by itself (the war autopilot: begins its landing)",
   });
   T.push({ from: s, event: "release", to: [idle], note: "Backspace: everything let go" });
-  T.push({ from: s, event: "other", to: ["=", idle], note: "the AP, the STOVL, terrain following: may let the automation go" });
+  const apHeld = craft === "f35" && OTHER_LETS_GO.some((a) => s === `f35:${a}`);
+  T.push({
+    from: s,
+    event: "other",
+    to: apHeld ? ["=", idle] : ["="],
+    note: apHeld
+      ? "the autopilot's key, or the modes' off, lets it go; the other orders leave it"
+      : "the AP, NAV, the STOVL, terrain following: they leave it flying",
+  });
   T.push({ from: s, event: "eject", to: craft === "f35" ? ["ejected"] : ["="], note: "the A320 has no ejection seat" });
   T.push({ from: s, event: "switch:a320", to: craft === "a320" ? ["="] : ["a320:idle"], note: "a craft changed carries nothing over" });
   T.push({ from: s, event: "switch:f35", to: craft === "f35" ? ["="] : ["f35:idle"], note: "a craft changed carries nothing over" });

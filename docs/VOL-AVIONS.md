@@ -497,7 +497,8 @@ choisie — « IA23L, IF23L, FF23L » à Edwards ; l'approche s'enclenche à l'I
 branches). Le HUD montre `LNAV · VNAV` et le prochain
 point (magenta). Le manche coupe la NAV.
 
-**Autres modes** (Tab › Navigation › Modes du pilote automatique) : orbite autour d'un point, hippodrome d'attente,
+**Autres modes** (Tab › Navigation › Modes du pilote automatique) : orbite autour d'un point, hippodrome d'attente
+(le **manche en roulis** coupe l'orbite comme l'attente — l'orbite le refusait avant le 9 déc. 2026 : elle tenait contre lui),
 **suivi de terrain** à 100, 150 ou 300 m (il suit le relief, **pas les bâtiments** — le GCAS non plus ; il engage
 seul l'AP et l'auto-manette), ravitaillement en vol, « voler vers… » un point de la carte (sur l'A320 aussi : AP1 et NAV
 engagés vers le point, même sans plan de vol préalable — corrigé le 8 déc. 2026). **⌫** coupe aussi ce qui n'est qu'armé
@@ -1073,7 +1074,9 @@ La loi avion exige le mode `"plane"`, **q > 300 Pa** et aucun maintien.
   plan tel qu'il est au moment de l'appui, `lnavNow` — avant, « NAV armed » était dit et l'avion gardait son cap) ; le changement d'appareil remet aussi la manette au ralenti dans ses deux branches (V4 : la branche « placé par la
   page » la gardait — vu dans l'explorateur, crochet de la page neutre). Compositions voulues (`guidanceComposed`) : l'interception
   de rendez-vous de son propre ravitailleur (`icpt.id === cmb:<tanker>`), l'autopilote de guerre pendant son propre atterrissage
-  (`warAuto.landing` + `ils`/`trap`/`deck`). Prouvé sur le vrai contrôleur par l'explorateur (`bun run check:explore`, FLT-1..6,
+  (`warAuto.landing` + `ils`/`trap`/`deck`) ; son approche refusée — le F-35B trop lourd pour le stationnaire au-dessus du pont,
+  les données du terrain pas encore là — est redemandée toutes les 5 s (depuis le 9 déc. 2026, V11 lot 5 : demandée une seule fois,
+  le refus laissait l'autopilote de guerre voler sans fin). Prouvé sur le vrai contrôleur par l'explorateur (`bun run check:explore`, FLT-1..6,
   **six mondes** depuis V4 : en vol, en mission de guerre, au-dessus du porte-avions en F-35B et en F-35C, sur son pont, sur la piste ; et dans chacun
   les ordres qui doivent s'engager), et la preuve elle-même mesurée par le banc de mutation (`bun scripts/mutate.ts`, §5 sexies
   du plan).

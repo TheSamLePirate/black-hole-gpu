@@ -405,3 +405,14 @@ pas à pas :
 - TRAIN bascule.
 
 **Ouvert** : les recettes de la leçon 4 ne sont pas revolées (inchangées). La capture de la page n'est pas refaite.
+
+## 9 déc. 2026 (après-midi) — Leçon « Autres modes » : le manche coupe l'orbite (V11 lot 5)
+
+Le cours (VOL-AVIONS, « Autres modes ») et sa page disent maintenant que le manche en roulis coupe l'orbite comme l'attente.
+L'explorateur l'a trouvé en volant l'orbite jusqu'à sa fin : le manche tenu 30 s ne la coupait pas. L'orbite vole par sa
+propre loi (`orbitJet`), et le pas du jet rendait cette loi avant d'arriver au test du manche (`modesStep`) : ce test ne
+s'exécutait jamais. Il est maintenant dans `orbitJet`. L'attente et le break, eux, étaient déjà coupés par le manche.
+
+**Vérifié** : l'explorateur (`flight-explore`, la fin « orbit » volée manche tenu : coupée ; avant le correctif, toujours
+engagée après 30 s — le même test, sur l'ancien code). **Ouvert** : aucune recette e2e ne vole l'orbite ; la capture de la
+page n'est pas refaite.

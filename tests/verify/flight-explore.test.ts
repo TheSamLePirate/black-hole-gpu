@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { beforeAll, describe, expect, test } from "bun:test";
 import { Fmgc } from "../../src/a320/fmgc/fmgc";
 import { GUIDANCE } from "../../src/controller/guidance";
 import { setGroundHeights } from "../../src/system/our-surface";
@@ -13,7 +13,19 @@ import type { Run } from "../helpers/flight";
 import { explore, type ExploreSpec } from "./explorer";
 import { GUIDANCE_HOLES } from "./coverage-baseline";
 import { FLIGHT_BASELINE } from "./flight-baseline";
-import { FLIGHT_ACTIONS, type FlightWorld, onEdwardsRocket, realClimb, teardownWorld, WORLDS } from "./flight-world";
+import {
+  FLIGHT_ACTIONS,
+  type FlightWorld,
+  fordDeckBack,
+  fordDeckGone,
+  loadEdwardsData,
+  onEdwardsRocket,
+  PROBE_ACTIONS,
+  PROBE_WORLDS,
+  realClimb,
+  teardownWorld,
+  WORLDS,
+} from "./flight-world";
 
 // The aircraft's automations explored on the REAL controller (docs/PLAN-VERIFICATION-REELLE.md, lots V1 and V4): every sequence
 // of the real actions up to EXPLORE_DEPTH (default 2) from each of the worlds of flight-world.ts (in the air, over the carrier in
@@ -29,6 +41,8 @@ const DEPTH = Number(process.env.EXPLORE_DEPTH ?? 2);
 /** The machine's events each explorer action may be (the formation on an aircraft: its shadowing intercept, or a formation). */
 const EVENTS: Record<string, GuidanceEvent[]> = {
   tanker: ["take:aar"],
+  aarkey: ["take:aar"],
+  modesoff: ["other"],
   ils: ["take:ils"],
   icpt: ["take:icpt"],
   aero: ["take:aero"],
@@ -60,6 +74,7 @@ const EVENTS: Record<string, GuidanceEvent[]> = {
   eject: ["eject"],
   release: ["release"],
   "switch:a320": ["switch:a320"],
+  "switch:a320:lineup": ["switch:a320"],
   "switch:f35": ["switch:f35"],
 };
 
@@ -165,14 +180,29 @@ function spec(
  *  airliner flown down its glideslope to the runway's height found no runway there and went round again, for ever (V11 lot 3:
  *  the A320's ILS; with this ground it lands, 20/20). */
 const edwardsGround = () => setGroundHeights("earth", () => 702);
-const END_RUNS: { world: string; path: string[]; max: number; before?: () => void; prep?: (run: Run) => void }[] = [
+const END_RUNS: {
+  world: string;
+  path: string[];
+  max: number;
+  before?: () => void;
+  prep?: (run: Run) => void;
+  /** after the path, before the flight */
+  after?: (run: Run) => void;
+}[] = [
   { world: "air-B", path: ["break"], max: 60 },
   { world: "air-B", path: ["recover"], max: 60 },
   { world: "air-B", path: ["aero"], max: 180 },
-  // (continuous by design: they end by another order, ⌫, a craft changed, the ground — flown here to show they hold)
-  { world: "air-B", path: ["icpt"], max: 240 },
-  { world: "air-B", path: ["orbit"], max: 120 },
-  { world: "air-B", path: ["hold"], max: 120 },
+  // (continuous by design — lot 3 flew them 240, 120 and 120 s: they hold —, they end by another order, ⌫, a craft changed, the
+  //  ground; and by themselves (V11 lot 5): the intercept its target lost — off the radar, carried on blind 150 s at most —, the
+  //  orbit and the hold by the stick's roll — the pilot's hand, the stick's input of the jet's step)
+  {
+    world: "air-B",
+    path: ["icpt"],
+    max: 240,
+    after: (run) => void run.c.radarSources.delete("vfy"),
+  },
+  { world: "air-B", path: ["orbit"], max: 30, after: (run) => void (run.c.touchInput.roll = 0.5) },
+  { world: "air-B", path: ["hold"], max: 30, after: (run) => void (run.c.touchInput.roll = 0.5) },
   // (the refuelling ends full: the systems fly it all in the « auto » mode — assisted, the pilot pushes the probe in himself)
   {
     world: "air-B",
@@ -191,10 +221,17 @@ const END_RUNS: { world: string; path: string[]; max: number; before?: () => voi
   { world: "carrier-C", path: ["trap"], max: 400 },
   { world: "carrier-B", path: ["deck"], max: 600 },
   { world: "war-land-B", path: ["war"], max: 900, before: edwardsGround },
+  // (V11 lot 5: the war autopilot's mission won — its zone reached —, the fight ended with it, the autopilot let go; and its own
+  //  landing at sea, the carrier's recovery its mission's objective: the C's wires, the B's deck)
+  { world: "war-B", path: ["war"], max: 700 },
+  { world: "sea-war-C", path: ["war"], max: 500 },
+  { world: "sea-war-B", path: ["war"], max: 700 },
 ];
 
+const ALL_WORLDS = [...WORLDS, ...PROBE_WORLDS];
+
 function flyToEnd(e: (typeof END_RUNS)[number], causes: Map<string, string[]>) {
-  const w = WORLDS.find((x) => x.id === e.world)!;
+  const w = ALL_WORLDS.find((x) => x.id === e.world)!;
   const act = new Map(FLIGHT_ACTIONS.map((a) => [a.id, a]));
   const tag = `[end ${e.world}:${e.path.join(",") || "-"}] `;
   e.before?.();
@@ -210,6 +247,7 @@ function flyToEnd(e: (typeof END_RUNS)[number], causes: Map<string, string[]>) {
       if (ev) guidanceEdges.add(edgeKey(b, ev, now));
       else if (!causes.has(`${tag}MCH:guidance ${id}: ${b} → ${now}`)) causes.set(`${tag}MCH:guidance ${id}: ${b} → ${now}`, e.path);
     }
+    e.after?.(run);
     let s = guidanceStateOf(run.c);
     seen.push(s);
     let t = 0;
@@ -237,7 +275,23 @@ function flyToEnd(e: (typeof END_RUNS)[number], causes: Map<string, string[]>) {
  * catapult just launched, the deck take-off off the deck, the wires caught, the deck landing set down. The run re-flown to it for
  * each action; the step judged as the explorer's (the machine's edge, the invariants).
  */
-const PROBES: { world: string; path: string[]; fly: number; expect: string }[] = [
+interface Probe {
+  world: string;
+  path: string[];
+  /** the flight after the path [s] — with `until`, its longest */
+  fly: number;
+  /** flown until this holds (V11 lot 5: a window of a few seconds — the ILS's rollout, the wires' arrest) */
+  until?: (run: Run) => boolean;
+  expect: string;
+  /** the actions tried (by default all the probes') */
+  only?: string[];
+  before?: () => void;
+  /** after the flight, before the actions (and undone after the probe) */
+  prep?: (run: Run) => void;
+  undo?: () => void;
+}
+const climbing = (run: Run) => run.c.rwyRun?.phase === "climb";
+const PROBES: Probe[] = [
   { world: "carrier-C", path: ["cat"], fly: 5, expect: "f35:cat" },
   // (off the bow, the catapult's run still engaged: the air's orders and the wires its own now)
   { world: "carrier-C", path: ["cat"], fly: 9, expect: "f35:cat" },
@@ -246,22 +300,92 @@ const PROBES: { world: string; path: string[]; fly: number; expect: string }[] =
   { world: "deck-B", path: ["sto"], fly: 14, expect: "f35:sto" },
   { world: "carrier-C", path: ["trap"], fly: 112, expect: "f35:trap" },
   { world: "carrier-B", path: ["deck"], fly: 160, expect: "f35:deck" },
+  // (V11 lot 5) the ILS's rollout on Edwards — the jet rolling, the approach still engaged until it stops: the air's orders refused
+  {
+    world: "air-B",
+    path: ["ils"],
+    fly: 900,
+    until: (r) => !!r.c.rolling && r.c.ilsRun?.phase === "rollout",
+    expect: "f35:ils",
+    before: edwardsGround,
+  },
+  // (the wire caught, the jet rolling on the deck, the pass not yet graded: the trap still engaged ~2.5 s)
+  { world: "carrier-C", path: ["trap"], fly: 130, until: (r) => !!r.c.rolling && !!r.c.trapRun, expect: "f35:trap" },
+  // (the tanker's key given again: the refuelling let go)
+  { world: "air-B", path: ["tanker"], fly: 0, expect: "f35:aar", only: ["aarkey", "modesoff"] },
+  // (the modes' off: the orbit let go)
+  { world: "air-B", path: ["orbit"], fly: 0, expect: "f35:orbit", only: ["modesoff"] },
+  // (the ejected pilot takes the A320, the page lining it up)
+  { world: "air-B", path: ["eject"], fly: 0, expect: "ejected", only: ["switch:a320:lineup"] },
+  // (the coast's sky: a field and a deck in reach — the ILS, the carrier's orders and the war autopilot one after the other)
+  { world: "coast-C", path: ["ils"], fly: 0, expect: "f35:ils" },
+  { world: "coast-B", path: ["ils"], fly: 0, expect: "f35:ils" },
+  { world: "coast-B", path: ["deck"], fly: 0, expect: "f35:deck" },
+  { world: "coast-C", path: ["trap"], fly: 0, expect: "f35:trap" },
+  { world: "coast-C", path: ["cat"], fly: 9, expect: "f35:cat" },
+  { world: "coast-C", path: ["icpt"], fly: 0, expect: "f35:icpt" },
+  { world: "coast-C", path: ["war"], fly: 0, expect: "f35:warAuto" },
+  { world: "coast-B", path: ["war"], fly: 0, expect: "f35:warAuto" },
+  { world: "coast-deck-B", path: ["sto"], fly: 8, expect: "f35:sto" },
+  { world: "coast-deck-B", path: ["sto"], fly: 14, expect: "f35:sto" },
+  { world: "coast-deck-B", path: ["war"], fly: 0, expect: "f35:warAuto" },
+  { world: "coast-ground-C", path: ["rwy"], fly: 40, until: climbing, expect: "f35:rwy" },
+  { world: "coast-ground-B", path: ["rwy"], fly: 40, until: climbing, expect: "f35:rwy" },
+  { world: "coast-ground-C", path: ["war"], fly: 0, expect: "f35:warAuto" },
+  { world: "sea-war-C", path: ["war"], fly: 0, expect: "f35:warAuto" },
+  // (the catapult asked under the wires while the deck's map has not come: refused — the page's, until its fetch answers)
+  {
+    world: "coast-C",
+    path: ["trap"],
+    fly: 0,
+    expect: "f35:trap",
+    only: ["cat", "sto"],
+    prep: () => fordDeckGone(),
+    undo: () => fordDeckBack(),
+  },
+  // (the A320's room formation at sea: its ILS has no field — refused, the formation flown on)
+  { world: "sea-A320", path: ["netform"], fly: 0, expect: "a320:form" },
 ];
 
-function probeFrom(p: (typeof PROBES)[number], causes: Map<string, string[]>) {
-  const w = WORLDS.find((x) => x.id === p.world)!;
-  const tag = `[probe ${p.world}:${p.path.join(",")}+${p.fly}s] `;
+/**
+ * Each of the probe's actions tried once from its state. The run is flown to it again only after an action changed the state
+ * (its explorer key — flightKey —, or the guidance): an action refused leaves the state as it was, the next one tried from it
+ * (V11 lot 5: the ILS's rollout is 817 s of flight, 9 s of the machine, re-flown for each of 35 actions it was 5 min).
+ */
+function probeFrom(p: Probe, causes: Map<string, string[]>) {
+  const w = ALL_WORLDS.find((x) => x.id === p.world)!;
+  const tag = `[probe ${p.world}:${p.path.join(",")}+${p.until ? "until" : p.fly}s] `;
   const out: string[] = [];
-  for (const a of FLIGHT_ACTIONS) {
+  const acts = p.only ? PROBE_ACTIONS.filter((a) => p.only!.includes(a.id)) : PROBE_ACTIONS;
+  const reach = (): { run: Run; ok: boolean } => {
+    p.before?.();
     const run = w.setup();
-    try {
-      for (const id of p.path) FLIGHT_ACTIONS.find((x) => x.id === id)!.run(run);
-      run.fly(p.fly);
-      const b = guidanceStateOf(run.c);
-      if (b !== p.expect) {
-        out.push(`${a.id}: not reached (${b})`);
-        continue;
+    for (const id of p.path) PROBE_ACTIONS.find((x) => x.id === id)!.run(run);
+    let t = 0;
+    if (p.until) for (; t < p.fly && !p.until(run); t += 1 / 3) run.fly(1 / 3);
+    else run.fly(p.fly);
+    p.prep?.(run);
+    return { run, ok: (!p.until || p.until(run)) && guidanceStateOf(run.c) === p.expect };
+  };
+  let run: Run | null = null;
+  let key = "";
+  let flights = 0;
+  try {
+    for (const a of acts) {
+      if (!run) {
+        const r = reach();
+        run = r.run;
+        flights++;
+        if (!r.ok) {
+          // (the probe lost its state — a world or a flight changed: said, not passed over)
+          const k = `${tag}not reached: ${guidanceStateOf(run.c)}`;
+          if (!causes.has(k)) causes.set(k, p.path);
+          out.push(`not reached (${guidanceStateOf(run.c)})`);
+          break;
+        }
+        key = flightKey(run.c);
       }
+      const b = guidanceStateOf(run.c);
       const craft = fleet.active;
       a.run(run);
       const now = guidanceStateOf(run.c);
@@ -271,11 +395,18 @@ function probeFrom(p: (typeof PROBES)[number], causes: Map<string, string[]>) {
       for (const v of flightViolations(run.c, { action: a.id, craftBefore: craft }))
         if (!causes.has(`${tag}${v.id} ${a.id}`)) causes.set(`${tag}${v.id} ${a.id}`, [...p.path, v.why]);
       if (now !== b) out.push(`${a.id}→${now}`);
-    } finally {
-      teardownWorld(run);
+      if (now !== b || flightKey(run.c) !== key) {
+        teardownWorld(run);
+        run = null;
+      }
     }
+  } finally {
+    if (run) teardownWorld(run);
+    p.undo?.();
   }
-  console.log(`  probe ${p.world} ${p.path.join(",")} +${p.fly} s (${p.expect}): ${out.join(" · ") || "every action refused"}`);
+  console.log(
+    `  probe ${p.world} ${p.path.join(",")} +${p.until ? "until" : p.fly} s (${p.expect}, ${flights} flights): ${out.join(" · ") || "every action refused"}`,
+  );
 }
 
 const show = (r: ReturnType<typeof explore>, causes: Map<string, string[]>) => {
@@ -285,6 +416,11 @@ const show = (r: ReturnType<typeof explore>, causes: Map<string, string[]>) => {
   for (const [k, p] of [...causes].sort()) console.log(`  ✗ ${k}   (e.g. ${p.join(" → ")})`);
   for (const x of r.thrown.slice(0, 5)) console.log(`  ! threw ${x.path.join(" → ")} : ${x.error}`);
 };
+
+// (Edwards' real airfields and approaches, whatever file ran before — flight-world.ts loadEdwardsData)
+beforeAll(async () => {
+  expect(await loadEdwardsData()).toBeGreaterThan(0);
+});
 
 describe("aircraft automations, explored on the real controller", () => {
   test("no cause beyond the dated baseline, none of the baseline gone unnoticed", () => {
@@ -321,7 +457,7 @@ describe("aircraft automations, explored on the real controller", () => {
     const fresh = [...causes.keys()].filter((k) => !known.has(k)).sort();
     const fixed = [...known].filter((k) => !causes.has(k)).sort();
     expect({ fresh, fixed }).toEqual({ fresh: [], fixed: [] });
-  }, 600_000);
+  }, 900_000);
 
   test("each world's orders engage where they apply (a guard turned too strict is caught too), and ⌫ or the craft changed lets them go", () => {
     const act = new Map(FLIGHT_ACTIONS.map((a) => [a.id, a]));
@@ -364,6 +500,24 @@ describe("aircraft automations, explored on the real controller", () => {
     expect(dead).toEqual([]);
     expect(kept).toEqual([]);
   }, 120_000);
+
+  test("the war autopilot's landing refused is asked again: the B too heavy over the deck, then light enough (V11 lot 5)", () => {
+    // (before: asked once, the refusal left it flying on for ever — controller/warauto.ts; checked failing on that code, 9 Dec)
+    const run = ALL_WORLDS.find((w) => w.id === "sea-war-B")!.setup();
+    try {
+      fleet.fuel.f35 = 1800;
+      expect(run.c.warAutoSet()).toContain("War autopilot on");
+      run.fly(2);
+      expect(run.c.warAuto?.task ?? "").toContain("too heavy");
+      expect(run.c.deckRun ?? null).toBeNull();
+      fleet.fuel.f35 = 1000;
+      run.fly(6);
+      expect(run.c.deckRun ?? null).not.toBeNull();
+      expect(guidanceStateOf(run.c)).toBe("f35:deck");
+    } finally {
+      teardownWorld(run);
+    }
+  });
 
   test("climb-B stands where the real automatic take-off is a second after its lift-off (V11: set, not rolled, for speed)", () => {
     const fig = (run: Run) => {

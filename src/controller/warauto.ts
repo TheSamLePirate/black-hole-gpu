@@ -27,6 +27,8 @@ export interface WarAuto {
   shotAt: number;
   cmAt: number;
   landing: boolean;
+  /** the landing's approach asked again from this time [s of the fight] (refused: asked again 5 s later) */
+  landAt?: number;
   /** shots fired and bombs released (the simulation's tally) */
   shots: number;
   /** followed as a spectator (the in-game director's cuts — main.ts) */
@@ -171,9 +173,14 @@ function warAutoStep(this: CameraController, _dt: number) {
     return fly(enOf(o.at), Math.max(g.alt, 1500), 250);
   }
   if (o.kind === "land") {
-    // (the approach once: the carrier's recovery or the field's ILS — controller/ils.ts)
-    if (!A.landing) {
+    // (the approach: the carrier's recovery or the field's ILS — controller/ils.ts. Refused — the B too heavy to hover over the
+    //  deck, the field's data coming… —, asked again every 5 s: V11 lot 5's probes found it asked once, the refusal leaving the
+    //  war autopilot flying on for ever, its landing never begun. Not asked again while an approach flies, nor while the carrier's
+    //  transit — far: flown to it first — does, nor on the ground)
+    const flying = !!this.ilsRun || !!this.trapRun || !!this.deckRun || !!this.cvTransit;
+    if (!flying && !this.rolling && !this.ourLanded && W.t >= (A.landAt ?? 0)) {
       A.landing = true;
+      A.landAt = W.t + 5;
       const cv = o.carrier ? M.units.get(o.carrier)?.carrier : undefined;
       const said = this.ilsStart(cv ?? undefined);
       A.task = `${t("landing")} — ${said}`;

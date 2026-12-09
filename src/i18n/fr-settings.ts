@@ -1598,8 +1598,8 @@ export default {
   "Game tools (developers: a local build or ?dev) — status, placement, targets, time, performance":
     "Outils de jeu (développeurs : build local ou ?dev) — état, placement, cibles, temps, performances",
   "Details & physical readouts": "Détails et mesures physiques",
-  "Hide the interface · fullscreen · save PNG (flying, these keys fly: the toolbar's buttons)":
-    "Masquer l'interface · plein écran · enregistrer en PNG (en vol, ces touches pilotent : boutons de la barre d'outils)",
+  "Hide the interface (⇧H everywhere, flying too) · fullscreen · save PNG (flying, H F P fly: the toolbar's buttons)":
+    "Masquer l'interface (⇧H partout, en vol aussi) · plein écran · enregistrer en PNG (en vol, H F P pilotent : boutons de la barre d'outils)",
   Esc: "Échap",
   "Closes the panel on top; with nothing open, the pause menu (the time stops): resume, save, load, settings":
     "Ferme le panneau du dessus ; si rien n'est ouvert, le menu pause (le temps s'arrête) : reprendre, sauvegarder, charger, réglages",

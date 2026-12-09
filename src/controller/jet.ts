@@ -254,7 +254,7 @@ function jetStep(this: CameraController, inp: PilotInput, dt: number): { gamma: 
     this.trapJet(inp) ??
     this.ilsJet(inp) ??
     this.formStep(inp, f, dt) ??
-    this.orbitJet(f) ??
+    this.orbitJet(inp, f) ??
     this.assistJet(inp, f, dt, "aim");
   if (fm) {
     cws.pitch = cws.roll = false;

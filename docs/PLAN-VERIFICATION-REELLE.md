@@ -90,7 +90,7 @@ mesure (chaque arête extraite parcourue par l'explorateur ou un e2e `journey`),
 | V8 | Session, salon, Crew (deux contrôleurs dans un même monde) | **commencé 8 déc.** : la formation en salon (`ui/netsession.ts formation`) est une action de l'explorateur de vol (`netform`, une vraie `NetSession`, l'autre pilote une piste simulée 300 m devant) : FLT-1/3/5 et la machine du guidage la jugent sur tous les mondes ; **les ordres de Crew** (8 déc. au soir, §5 quattuordecies : `crew-explore`, CREW-1…6 sur le vrai exécuteur et les vrais outils, F-35B/A320/Ranger ; un « ✓ » rendu pour un mode ou un ILS refusés — corrigé ; NET-4 renvoie à l'explorateur) ; **l'horloge du salon** (une seule règle dans la session, SES-1/2 sur ses 64 états ; NET-2 y renvoie) ; **deux programmes dans un salon par le vrai serveur** (`room-explore`, ROOM-1/2/3/5 : pilote, console, second pilote) ; **deux joueurs en vol ensemble par le serveur** (9 déc. : `room-form-explore`, la formation du pilote sur Bob — le joueur sans écran de `src/net/bot.ts` —, ROOM-6 ; le monde de salon commun `tests/verify/room-world.ts`) ; reste : l'amarrage de deux vaisseaux en salon, deux parties complètes du jeu (le contrôleur n'existe qu'une fois par processus : `fleet` est un module partagé) |
 | V9 | Réglages et actions : graphes extraits des registres (`src/settings.ts`, keymap, `UiActionRegistry`, outils TARS) ; parité UI/`__bh`/TARS vérifiée par appel réel | **en grande partie** (8 déc., §5 duodecies) : les 405 réglages à leurs bornes par le vrai vérificateur de TARS contre le schéma de l'UI (PAR-1..4) — **TARS bornait mal les 15 réglages des panneaux dédiés (un voyage à 5 c accepté) : corrigé**, bornes en un seul module ; les 40 surfaces mesurées contre les voies de TARS (SURF-1..3) ; les touches égales par construction ; reste l'appel réel en page (e2e) |
 | V10 | Retrait des modèles écrits à la main remplacés (sim/war/systems BFS, drapeaux de `current.ts`) ; les gardes textuelles restantes listées comme telles | **lots 1–3 faits 8 déc.** (§5 terdecies ; lot 3 : BFS de la guerre et des manœuvres retirés, renvois aux explorateurs) : les drapeaux du graphe de simulation remplacés par des renvois vérifiés aux explorateurs, 5 obligations non prouvées au cliquet (les gardes spatiaux prouvés par FLT-7, une commande unique `pilotcmd.ts`), S-P1/S-P2/S-P4/S-P6 retirés, les 16 suites étiquetées par nature ; un défaut corrigé (le FMGC de l'A320 gardé à travers un changement d'appareil) ; **lot 4 fait 9 déc.** : les activités explorées sur le vrai contrôleur (`activities-explore`, ACT-1/ACT-2), une seule autorité (`controller/activity.ts`), 26 paires simultanées et ⌫ pendant une démonstration corrigés, BFS A-P1…A-P4 retiré ; suite : BFS des piliers restants (EVA, cartes et roues, avionique), transitions UI |
-| V11 | Couverture des parcours : arêtes du graphe produit parcourues, trous listés | **lot 1 fait 8–9 déc.** (§5 quindecies) : les arêtes des trois machines déclarées que le vrai code parcourt, comptées par leurs explorateurs (`src/verify/coverage.ts`) — Escape 28/28, modes 32/32 (les pas d'environnement n'étaient jugés par rien : jugés), guidage 518/733 (215 trous listés au cliquet, `tests/verify/coverage-baseline.ts`) ; **lot 2 fait 9 déc.** (§5 quindecies) : guidage 523/640, **117 trous** — les mondes au sol en loi d'avion (celui d'avant, en loi de fusée, n'existe pas dans le jeu), un monde juste décollé (`climb-B`), « en l'air » dans l'arbitre (`airborne`, FLT-8 et ses témoins), la machine resserrée sur le code (50 arêtes impossibles) ; **lot 3 fait 9 déc.** : les automatismes volés jusqu'à leur fin (`END_RUNS`, 12 fins, aucun invariant rompu), **106 trous**, `check:explore` 109/109 (le « flake » GRD-5 était une fuite de `fleet.config`) ; **lot 4 fait 9 déc.** : des sondes depuis les états du porte-avions, trois défauts corrigés (les brins et l'appontage vertical acceptés sur le pont, la course de décollage acceptée en mer), la machine connaît les versions du F-35, **85 trous** ; reste : les fins d'automatismes, les ordres pendant la catapulte, l'appontage et l'autopilote de guerre, les e2e `journey` et les transitions de l'UI (V10) dans le même compte |
+| V11 | Couverture des parcours : arêtes du graphe produit parcourues, trous listés | **lot 1 fait 8–9 déc.** (§5 quindecies) : les arêtes des trois machines déclarées que le vrai code parcourt, comptées par leurs explorateurs (`src/verify/coverage.ts`) — Escape 28/28, modes 32/32 (les pas d'environnement n'étaient jugés par rien : jugés), guidage 518/733 (215 trous listés au cliquet, `tests/verify/coverage-baseline.ts`) ; **lot 2 fait 9 déc.** (§5 quindecies) : guidage 523/640, **117 trous** — les mondes au sol en loi d'avion (celui d'avant, en loi de fusée, n'existe pas dans le jeu), un monde juste décollé (`climb-B`), « en l'air » dans l'arbitre (`airborne`, FLT-8 et ses témoins), la machine resserrée sur le code (50 arêtes impossibles) ; **lot 3 fait 9 déc.** : les automatismes volés jusqu'à leur fin (`END_RUNS`, 12 fins, aucun invariant rompu), **106 trous**, `check:explore` 109/109 (le « flake » GRD-5 était une fuite de `fleet.config`) ; **lot 4 fait 9 déc.** : des sondes depuis les états du porte-avions, trois défauts corrigés (les brins et l'appontage vertical acceptés sur le pont, la course de décollage acceptée en mer), la machine connaît les versions du F-35, **85 trous** ; **lot 5 fait 9 déc.** : **598/598, 0 trou** — la machine resserrée sur quatre faits du code, 26 sondes (roulage de l'ILS, arrêt aux brins, ciel côtier), les fins de l'autopilote de guerre ; deux défauts corrigés (le manche ne coupait pas l'orbite ; l'atterrissage refusé de l'autopilote de guerre jamais redemandé) ; reste : le banc de mutation sur les nouvelles gardes, les e2e `journey` et les transitions de l'UI (V10) dans le même compte |
 
 ## 5. Mesures V1 (8 déc. 2026, M1 Max, HEAD `3eeda2312` + V1, `bun test tests/verify/`)
 
@@ -1387,6 +1387,84 @@ les refus pendant l'appontage vertical une fois posé, et le passage de l'appont
 - les refus dans la fenêtre étroite entre le toucher et la fin d'un appontage ;
 - la formation ; `other` ;
 - l'A320 pris après l'éjection.
+
+### V11, lot 5 : le guidage entièrement parcouru, 85 → 0 trou (9 déc. 2026, M1 Max)
+
+**Résultat : 598 arêtes sur 598 parcourues par le vrai code** (`flight-explore`, profondeur 2, tous les mondes, fins et
+sondes). Le cliquet `GUIDANCE_HOLES` est vide : une arête qui cesserait d'être parcourue fait échouer le test.
+
+**La machine resserrée sur quatre faits du code** (chacun cité dans `src/verify/machines/guidance.ts`, gardé par le
+raffinement : un pas réel hors de la machine fait échouer l'explorateur) :
+- **parmi les ordres « autres »** (AP, NAV, suivi de terrain, STOVL, touches du FMGC, fonctions d'un vaisseau, fin des
+  modes), **seules la touche AP et la fin des modes lâchent un automatisme** :
+  - la touche AP lâche la formation, l'interception, l'attente et le break (`jet.ts` `jetToggle` ; le direct-to de NAV
+    l'appelle) ;
+  - la fin des modes (`modesOff` : « Modes coupés » du menu, `jet_mode off` de TARS, `ap.mode off` et `tankerOff` de
+    Crew) lâche l'orbite et le ravitaillement.
+
+  Les « ou rien » depuis les autres états étaient impossibles. Le premier resserrement oubliait la fin des modes ;
+  l'explorateur de Crew l'a attrapé dans la suite complète (« crew:off : f35:orbit → f35:idle », pas réel hors de la
+  machine). La fin des modes est maintenant aussi une action des sondes du guidage ;
+- **l'autopilote de guerre et la course de décollage, redemandés, se coupent toujours** : leur « arrêt » est demandé avant
+  tout refus ;
+- **l'ILS ne se pose jamais sur un pont** (l'appontage est celui des brins ou du pont) : le décollage court n'est que refusé
+  sous lui ;
+- **l'appontage du B et la formation volent toujours en l'air** : l'appontage commence en vol et finit au toucher
+  (`deckOff`) ; la formation se rejoint en l'air et se coupe au sol (« Formation off — on the ground », `jetStep`). Les
+  9 arêtes d'une formation au sol étaient inatteignables : les sondes sur la piste et sur le pont ont été refusées.
+
+**Des sondes nouvelles** (`PROBES`, 6 → 26) :
+- le **roulage après l'ILS** (fenêtre de 817 à 840 s) : les ordres de l'air refusés, la course de décollage acceptée ;
+- l'**arrêt aux brins** (2,5 s entre la prise du brin et la note) : la catapulte acceptée ;
+- le **ciel côtier** (`PROBE_WORLDS`) : le Ford à 9 km d'Edwards, un terrain pour l'ILS et un pont dans le même ciel,
+  une mission. On y essaie les enchaînements ILS ↔ brins ↔ pont ↔ catapulte ↔ autopilote de guerre, au sol et en vol, en
+  B et en C ;
+- **l'A320 en formation de salon au-dessus de la mer** : son ILS refusé, la formation gardée ;
+- la **touche du ravitailleur** redemandée (sans options) : le ravitaillement coupé ;
+- **l'A320 pris par le pilote éjecté**, la page le mettant en piste : un nouveau vol, l'éjection finie ;
+- la **catapulte refusée sous les brins** tant que la carte du pont n'est pas arrivée.
+
+Une sonde ne revole plus son vol pour chaque action : elle le reprend seulement après une action qui a changé l'état (sa
+clé d'explorateur ou le guidage). Le roulage de l'ILS se fait ainsi en 8 vols au lieu de 36. Une sonde qui n'atteint plus
+son état devient une cause, au lieu d'être ignorée.
+
+**Des fins nouvelles** (`END_RUNS`) :
+- l'**autopilote de guerre** jusqu'à sa zone : mission gagnée, combat fini, coupé (469 s) ;
+- son **atterrissage en mer** : les brins (C, 112 s) et le pont (B, 161 s) ;
+- l'**interception**, sa cible perdue (155 s) ;
+- l'**orbite** et l'**attente**, reprises au manche.
+
+**Deux défauts du jeu trouvés et corrigés :**
+- **le manche ne coupait pas l'orbite.** L'orbite vole par sa propre loi (`orbitJet`). Le pas du jet rendait cette loi
+  avant d'arriver au test du manche (`modesStep`), qui ne s'exécutait donc jamais : manche tenu 30 s, l'orbite tenait. Le
+  test est maintenant dans `orbitJet` (« Orbit off — the stick »). Témoin : la même fin sur l'ancien code, « still after 30 s » ;
+- **l'autopilote de guerre ne demandait son atterrissage qu'une fois.** Refusé (le F-35B avec la charge air-air de la
+  mission était trop lourd de 585 kg pour le stationnaire au-dessus du pont), il volait ensuite sans fin, l'atterrissage
+  jamais commencé. Il redemande maintenant toutes les 5 s, sauf pendant une approche, le transit vers le porte-avions ou
+  au sol (`warauto.ts`). Test ciblé (B trop lourd : refusé ; allégé : le pont engagé) ; témoin : il échoue sur l'ancien
+  code (`deckRun` reste vide).
+
+**Une fuite entre fichiers de test, corrigée** : dans la suite complète, les vols ILS n'étaient plus les mêmes (le F-35
+posé à 508 s au lieu de 841, l'A320 jamais posé, la fenêtre de roulage jamais atteinte). `a320-published-arrival` charge
+les vraies tuiles de pistes et d'approches de Californie, qui restent en cache. Lancé après, l'explorateur volait
+l'approche publiée vers Victorville (876 m d'altitude), au-dessus d'un sol plat à 702 m : le F-35 tombait de 170 m à
+l'arrondi, train cassé. Seul, il volait une piste reconstruite à partir des sites du jeu. L'explorateur charge maintenant
+lui-même les tuiles d'Edwards (`loadEdwardsData`), comme le jeu, et ses mondes d'Edwards choisissent KEDW (la roue
+« Terrain », `approachSelect`). Le F-35 se pose sur la 23L (roulage de 656 à 680 s) et l'A320 aussi (911 s), quel que soit
+l'ordre des fichiers.
+
+**En passant** : un texte de la carte des touches ajouté au lot MH2 (⇧H) n'avait pas de français et citait un nom de plan
+(« PLAN-MENU-HAUT MH2 ») ; `i18n.test` l'a vu dans la suite complète. Corrigé.
+
+**Coût** : le test principal passe de ~300 s à ~470–520 s (délai porté à 900 s) ; le fichier, 15 tests, 626 s.
+
+**Ce que ça prouve, et ce qui reste.** Chaque arête de la machine du guidage est prise au moins une fois par le vrai
+contrôleur, et chaque pas réel est une arête de la machine. Ce n'est pas une preuve sur tous les états (la profondeur 2,
+les mondes et les sondes choisis), mais plus aucun ordre ni aucune fin du guidage n'est resté sans être essayé. Restent :
+- le **banc de mutation** sur les gardes ajoutées aux lots 2 à 5 (« en l'air », `releaseAirborne`, les gardes du pont,
+  le manche de l'orbite, l'atterrissage redemandé) : `bun scripts/mutate.ts --domain guidance` ;
+- les **parcours e2e** (`journey`) et les **transitions de l'interface** dans le même compte ;
+- les machines des autres domaines.
 
 ## 6. Décisions de Sam
 
