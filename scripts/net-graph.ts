@@ -14,7 +14,7 @@ if (AS_JSON) {
 }
 
 console.log(
-  `Network & Multiplayer Graph — ${r.machines} coupled machines, BFS: ${r.modelCheck.states} states / ${r.modelCheck.transitions} transitions / ${r.modelCheck.counterexamples.length} counterexamples`,
+  `Network & Multiplayer Graph — ${r.machines} coupled machines; NET-6 by the room explorers: ${r.proofs.map((p) => p.ref.invariant).join(", ")}`,
 );
 console.log("\nInvariant summary (NET-1..NET-6):");
 for (const [inv, s] of Object.entries(r.summary)) {

@@ -2,12 +2,13 @@ import { afterAll, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { CameraController } from "../../src/controls";
 import { NetClient } from "../../src/net/client";
 import { runBot } from "../../src/net/bot";
+import { isNetTarget, netTargetId } from "../../src/targeting";
 import { flightViolations } from "../../src/verify/flight-invariants";
 import { flightKey, guidanceOn } from "../../src/verify/flight-state";
 import type { Run } from "../helpers/flight";
 import { type ExploreAction, type ExploreSpec, exploreAsync } from "./explorer";
 import { FLIGHT_ACTIONS, teardownWorld, WORLDS } from "./flight-world";
-import { type NetSessionT, page, pilotSession, startRooms, until } from "./room-world";
+import { type NetSessionT, netSessionModule, page, pilotSession, startRooms, until } from "./room-world";
 
 // Two players flying together through the REAL room server (docs/PLAN-VERIFICATION-REELLE.md, lot V8): the pilot's game — its real
 // NetSession on the F-35B's controller over Edwards — and Bob, a player without a screen (src/net/bot.ts: the network's own test
@@ -15,6 +16,8 @@ import { type NetSessionT, page, pilotSession, startRooms, until } from "./room-
 // The pilot takes his wing (ui/netsession.ts formation — the room panel's, TARS's), and that mixed with the guidance's orders,
 // Backspace, the ejection, a change of craft, Bob leaving and the pilot leaving, in every order up to the depth. Judged:
 //   ROOM-6:LEADER-PRESENT — a formation on a player flies only on one heard in the room: Bob gone, or we gone, it is let go;
+//   ROOM-7:LINKS-PRESENT — nothing of ours holds on a player not heard in our room (V10 lot 13, the network graph's N-P2/N-P3, a
+//     hand-written model until then): followed (a passenger's, a spectator's), targeted — Bob gone, or we gone;
 //   and the flight's FLT-1…7 (the formation one guidance among the others, the A320's and the ejected jet's guards).
 
 setDefaultTimeout(600_000);
@@ -56,6 +59,9 @@ const pilotAct = (id: string) => {
 };
 const ACTIONS: ExploreAction<W>[] = [
   { id: "form", run: (w) => w.ns.formation(w.bobSlot) },
+  // (the room panel's « follow », TARS's: our craft his puppet; his craft targeted — the target list's, the radar's)
+  { id: "follow", run: (w) => w.ns.setFollow(w.bobSlot) },
+  { id: "target", run: (w) => void (w.run.c.s.target = netTargetId(w.bobSlot)) },
   pilotAct("tanker"),
   pilotAct("ils"),
   pilotAct("release"),
@@ -89,6 +95,8 @@ function spec(causes: Map<string, string[]>, depth = DEPTH): ExploreSpec<W> {
       [
         flightKey(w.run.c),
         w.run.c.form ? `form:${w.run.c.form.slot}` : "-",
+        (w.ns as unknown as { follow: unknown }).follow ? "follow" : "-",
+        isNetTarget(String(w.run.c.s.target)) ? "target" : "-",
         w.pilot.room ? "in" : "out",
         w.bob.net.room ? "bob" : "-",
       ].join("|"),
@@ -102,6 +110,14 @@ function spec(causes: Map<string, string[]>, depth = DEPTH): ExploreSpec<W> {
       if (action.endsWith(":settled") && F && F.slot >= 0) {
         const there = !!w.pilot.room?.members.some((m) => m.slot === F.slot);
         if (!there) out.push({ id: "ROOM-6:LEADER-PRESENT", why: `${act}: on slot ${F.slot}, gone from the room` });
+      }
+      if (action.endsWith(":settled")) {
+        const heard = (slot: number) => !!w.pilot.room?.members.some((m) => m.slot === slot);
+        const fo = (w.ns as unknown as { follow: { slot: number } | null }).follow;
+        if (fo && !heard(fo.slot)) out.push({ id: "ROOM-7:LINKS-PRESENT", why: `${act}: following slot ${fo.slot}, not in the room` });
+        const tg = String(w.run.c.s.target);
+        if (isNetTarget(tg) && !heard(Number(tg.slice(4))))
+          out.push({ id: "ROOM-7:LINKS-PRESENT", why: `${act}: targeting ${tg}, not in the room` });
       }
       for (const x of out) {
         const k = `${x.id} ${act}`;
@@ -147,6 +163,23 @@ describe("V8 — two players flying together, through the real server", () => {
     }
     console.log(`  ${[...causes.keys()].join(" · ") || "nothing seen"}`);
     expect([...causes.keys()].some((k) => k.startsWith("ROOM-6:LEADER-PRESENT "))).toBe(true);
+  });
+
+  test("witness ROOM-7: the follow never let go — a player gone still followed", async () => {
+    const proto = netSessionModule().NetSession.prototype as unknown as { unfollow(): void };
+    const was = proto.unfollow;
+    proto.unfollow = () => {};
+    const causes = new Map<string, string[]>();
+    try {
+      await exploreAsync({
+        ...spec(causes, 2),
+        actions: spec(causes, 2).actions.filter((a) => ["follow", "bob:leave", "pilot:leave"].includes(a.id)),
+      });
+    } finally {
+      proto.unfollow = was;
+    }
+    console.log(`  ${[...causes.keys()].join(" · ") || "nothing seen"}`);
+    expect([...causes.keys()].some((k) => k.startsWith("ROOM-7:LINKS-PRESENT "))).toBe(true);
   });
 
   test("the formation reaches: on Bob's wing, heard through the server", async () => {

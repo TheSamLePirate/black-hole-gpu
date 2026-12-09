@@ -331,7 +331,7 @@ export const PILLAR_GUIDES: PillarGuide[] = [
       { id: "NET-3", desc: "Nettoyage complet à la déconnexion & passation" },
       { id: "NET-4", desc: "Autorité Crew & garde manette : renvois vérifiés à l'explorateur Crew (CREW-2…6, tests/verify/crew-explore)" },
       { id: "NET-5", desc: "Atteignabilité TARS room & coop" },
-      { id: "NET-6", desc: "Model-checker BFS exhaustif : 0 contre-exemple" },
+      { id: "NET-6", desc: "Les liens du salon et la console, explorés par le vrai serveur : SES-1, ROOM-6, ROOM-7, ROOM-1" },
     ],
   },
   {

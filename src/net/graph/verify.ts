@@ -5,7 +5,8 @@
  * executor and controller (tests/verify/crew-explore.test.ts, CREW-1…6) — it checked a file longer than 50 characters before.
  * NET-2 (no menu holds a room's flight) renvoie to the session's explorer (tests/verify/session-explore.test.ts, SES-1) — the rule
  * lives in game/session.ts since V8, main.ts repeated it at five holders before. NET-3/5 are TEXTUAL guards (a line present in the
- * source); NET-6 a hand-written MODEL (its BFS fixes its own transitions).
+ * source); NET-6 (the room's links, the crew console) renvoie since V10 lot 13 to the room explorers (room-form-explore ROOM-6/7,
+ * room-explore ROOM-1) and the session's (SES-1) — a hand-written BFS before, its transitions its own.
  */
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -43,7 +44,7 @@ export type NetInvariantId =
   | "NET-3:DISCONNECT-AND-HANDOVER-CLEANUP"
   | "NET-4:CREW-AUTHORITY-AND-LEVER-GUARD"
   | "NET-5:COOP-AND-MATCH-REACHABILITY"
-  | "NET-6:BFS-MODEL-CHECK-ZERO-COUNTEREXAMPLES";
+  | "NET-6:ROOM-LINKS-EXPLORED";
 
 export interface NetMachineSpec {
   id: string;
@@ -98,81 +99,33 @@ export interface NetViolation {
   message: string;
 }
 
-export interface NetModelCheckResult {
-  states: number;
-  transitions: number;
-  counterexamples: string[];
-}
-
-/**
- * Exhaustive BFS over coupled multiplayer state:
- *   room ∈ { "offline", "joined" }
- *   menuOpen ∈ boolean (Pause / Title / Settings)
- *   clockPaused ∈ boolean
- *   netLink ∈ { "none", "follow", "docked", "match" }
- *   crewConnected ∈ boolean
- *
- * Proves:
- *   N-P1: In a joined room, opening Pause/Title/Settings NEVER freezes the shared room clock
- *   N-P2: When offline, NO netLink (follow/docked/match) can remain dangling
- *   N-P3: Leaving a room cleans up every netLink in 1 atomic transition
- *   N-P4: Crew console can connect/disconnect without corrupting room or flight state
- */
-export function runNetModelCheck(injectBug = false): NetModelCheckResult {
-  type Room = "offline" | "joined";
-  type Link = "none" | "follow" | "docked" | "match";
-  interface S {
-    room: Room;
-    menuOpen: boolean;
-    clockPaused: boolean;
-    netLink: Link;
-    crewConnected: boolean;
-  }
-  const key = (s: S) => `${s.room}|${s.menuOpen ? 1 : 0}|${s.clockPaused ? 1 : 0}|${s.netLink}|${s.crewConnected ? 1 : 0}`;
-  const init: S = { room: "offline", menuOpen: false, clockPaused: false, netLink: "none", crewConnected: false };
-  const visited = new Set<string>([key(init)]);
-  const queue: S[] = [init];
-  const counterexamples: string[] = [];
-  let transitions = 0;
-
-  while (queue.length > 0) {
-    const s = queue.shift()!;
-    if (s.room === "joined" && s.clockPaused) counterexamples.push(`N-P1 violated: room clock frozen in ${key(s)}`);
-    if (s.room === "offline" && s.netLink !== "none") counterexamples.push(`N-P2 violated: dangling netLink while offline in ${key(s)}`);
-
-    const nexts: S[] = [];
-    if (s.room === "offline") {
-      // Join room (always unpauses shared clock)
-      nexts.push({ ...s, room: "joined", clockPaused: false });
-      // Toggle menu locally (may pause offline clock)
-      nexts.push({ ...s, menuOpen: !s.menuOpen, clockPaused: !s.menuOpen });
-    } else {
-      // Toggle menu in room (MUST NOT pause room clock unless bug injected)
-      nexts.push({ ...s, menuOpen: !s.menuOpen, clockPaused: injectBug ? !s.menuOpen : false });
-      // Engage / disengage net links
-      for (const l of ["none", "follow", "docked", "match"] as Link[]) nexts.push({ ...s, netLink: l });
-      // Toggle crew tablet
-      nexts.push({ ...s, crewConnected: !s.crewConnected });
-      // Leave room (atomic cleanup of netLink & crew)
-      nexts.push({ room: "offline", menuOpen: s.menuOpen, clockPaused: s.menuOpen, netLink: "none", crewConnected: false });
-    }
-
-    for (const n of nexts) {
-      transitions++;
-      const k = key(n);
-      if (!visited.has(k)) {
-        visited.add(k);
-        queue.push(n);
-      }
-    }
-  }
-
-  return { states: visited.size, transitions, counterexamples };
-}
+/** NET-6: the room's links and the crew console's comings and goings, explored through the real room server (V10 lot 13, 9 Dec
+ *  2026) — the hand-written BFS of N-P1…N-P4 (its transitions its own) retired:
+ *   N-P1 no menu holds a room's flight → SES-1 (session-explore, also NET-2);
+ *   N-P2/N-P3 nothing of ours holds on a player gone — left by him or by us: the formation (ROOM-6), the follow and the target
+ *         (ROOM-7) — room-form-explore, Bob a real player on the real server;
+ *   N-P4 the crew console comes and goes, the pilot's flight and the orders untouched → ROOM-1 (room-explore, Ann's console).
+ *  (Not explored yet — V8's rest: two spacecraft docked in a room, a network match's end when a player leaves.) */
+export const NET_ROOM_PROOFS: readonly { claim: string; proof: ProofRef }[] = [
+  { claim: "N-P1: in a room no menu holds the flight", proof: NET_SESSION_PROOF },
+  {
+    claim: "N-P2/N-P3: a formation on a player gone is let go",
+    proof: { test: "tests/verify/room-form-explore.test.ts", invariant: "ROOM-6:LEADER-PRESENT" },
+  },
+  {
+    claim: "N-P2/N-P3: no follow nor target left on a player gone, by him or by us",
+    proof: { test: "tests/verify/room-form-explore.test.ts", invariant: "ROOM-7:LINKS-PRESENT" },
+  },
+  {
+    claim: "N-P4: the crew console comes and goes, each order answered once, the flight's invariants held",
+    proof: { test: "tests/verify/room-explore.test.ts", invariant: "ROOM-1:ANSWERED-ONCE" },
+  },
+];
 
 export interface NetVerificationReport {
   machines: number;
-  modelCheck: NetModelCheckResult;
+  /** NET-6's proofs on the real code */
+  proofs: { claim: string; ref: ProofRef; issues: string[] }[];
   violations: NetViolation[];
   summary: Record<NetInvariantId, { pass: boolean; errors: number }>;
 }
@@ -183,11 +136,11 @@ const ALL_INV: NetInvariantId[] = [
   "NET-3:DISCONNECT-AND-HANDOVER-CLEANUP",
   "NET-4:CREW-AUTHORITY-AND-LEVER-GUARD",
   "NET-5:COOP-AND-MATCH-REACHABILITY",
-  "NET-6:BFS-MODEL-CHECK-ZERO-COUNTEREXAMPLES",
+  "NET-6:ROOM-LINKS-EXPLORED",
 ];
 
 export function verifyNetGraph(
-  opts: { repoRoot?: string; injectModelBug?: boolean; crewProofs?: typeof NET_CREW_PROOFS; sessionProof?: ProofRef } = {},
+  opts: { repoRoot?: string; roomProofs?: typeof NET_ROOM_PROOFS; crewProofs?: typeof NET_CREW_PROOFS; sessionProof?: ProofRef } = {},
 ): NetVerificationReport {
   const root = opts.repoRoot ?? resolve(import.meta.dir, "../../..");
   const violations: NetViolation[] = [];
@@ -257,16 +210,20 @@ export function verifyNetGraph(
     });
   }
 
-  // NET-6: BFS Model-Check
-  const modelCheck = runNetModelCheck(!!opts.injectModelBug);
-  for (const cx of modelCheck.counterexamples) {
-    violations.push({ id: `net6-cx:${cx}`, invariant: "NET-6:BFS-MODEL-CHECK-ZERO-COUNTEREXAMPLES", message: cx });
-  }
+  // NET-6: the room's links and the console, explored on the real server (V10 lot 13)
+  const proofs = (opts.roomProofs ?? NET_ROOM_PROOFS).map(({ claim, proof }) => ({
+    claim,
+    ref: proof,
+    issues: proofRefIssues(proof, read),
+  }));
+  for (const p of proofs)
+    for (const i of p.issues)
+      violations.push({ id: `net6-proof:${p.ref.invariant}`, invariant: "NET-6:ROOM-LINKS-EXPLORED", message: `${p.claim}: ${i}` });
 
   const summary = {} as NetVerificationReport["summary"];
   for (const inv of ALL_INV) {
     const errors = violations.filter((v) => v.invariant === inv).length;
     summary[inv] = { pass: errors === 0, errors };
   }
-  return { machines: NET_MACHINES.length, modelCheck, violations, summary };
+  return { machines: NET_MACHINES.length, proofs, violations, summary };
 }

@@ -103,7 +103,7 @@ export const PROOF_SPECS: ProofSpec[] = [
   },
   {
     id: "net-graph",
-    nature: ["declared", "textual", "model", "explorer-ref"],
+    nature: ["declared", "textual", "explorer-ref"],
     label: "Network, Multiplayer & Crew Graph (NET-1..6)",
     script: "scripts/net-graph.ts",
     args: ["--check"],
