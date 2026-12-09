@@ -2134,7 +2134,10 @@ export class Renderer {
       ),
       loading.track("stars", "", stars),
     ]);
-    this.mwTexture = this.skyBuilder.build(bitmap, "log16", this.device.limits.maxTextureDimension2D);
+    // (lightSky: its finest level left out on a small machine — the frames have run meanwhile, the toggle read: skyLight)
+    this.skyBuiltLight = this.skyLight;
+    this.mwTexture = this.skyBuilder.build(bitmap, "log16", this.device.limits.maxTextureDimension2D, this.skyLight ? 1 : 0);
+    bitmap.close();
     this.starLodTexture = lod;
     // (the lens's dust: shown by the glare over white, with the flare — display.wgsl lensDirtGlow)
     await fetch(lensDirtUrl)
@@ -2155,6 +2158,38 @@ export class Renderer {
     if (this.live) this.bindTarget(this.live);
     if (this.offline) this.bindTarget(this.offline.target);
     this.invalidate();
+  }
+
+  /** the lightening lightSky (PLAN-REGLAGES-MACHINES M2, Sam's decision of 9 Dec 2026): the Milky Way's map without its finest level —
+   *  2048×1024 instead of 4096×2048, 21 MiB instead of 85 on the iPad — asked (set each frame), and as built (null: not yet) */
+  private skyLight = false;
+  private skyBuiltLight: boolean | null = null;
+  private skyRemaking = false;
+  /** (lightSky changed once the sky is in) the Milky Way's map made again at the size asked — its file read again, the Service
+   *  Worker's copy —, the old one destroyed once the GPU is done with it */
+  private async remakeSky() {
+    if (this.skyRemaking) return;
+    this.skyRemaking = true;
+    try {
+      while (this.skyBuiltLight !== null && this.skyBuiltLight !== this.skyLight) {
+        const light = this.skyLight;
+        const bitmap = await fetch(milkyWayUrl)
+          .then((r) => r.blob())
+          .then((b) => createImageBitmap(b, { colorSpaceConversion: "none", premultiplyAlpha: "none" }));
+        const old = this.mwTexture;
+        this.mwTexture = this.skyBuilder.build(bitmap, "log16", this.device.limits.maxTextureDimension2D, light ? 1 : 0);
+        bitmap.close();
+        this.skyBuiltLight = light;
+        if (this.live) this.bindTarget(this.live);
+        if (this.offline) this.bindTarget(this.offline.target);
+        this.device.queue.onSubmittedWorkDone().then(() => old.destroy());
+        this.invalidate();
+      }
+    } catch (e) {
+      console.warn("The sky's map not made again:", e);
+    } finally {
+      this.skyRemaking = false;
+    }
   }
 
   /** Loads the solar system's maps in the background, the first time a scene needs them. */
@@ -4623,6 +4658,15 @@ export class Renderer {
     // (the lightening lightCraftMaps — PLAN-REGLAGES-MACHINES M2 —: the aircraft's textures halved on a small machine; only a change
     // reloads them)
     this.ship.setLightMaps(lightOn(s.lightCraftMaps, this.tier));
+    // (lightCraftShadow: the craft's shadow maps at 1024 a side; made again, the tracer's and the walker's views of them bound again)
+    if (this.ship.setLightShadow(lightOn(s.lightCraftShadow, this.tier))) {
+      this.characterViews = null;
+      if (this.live) this.bindTarget(this.live);
+      if (this.offline) this.bindTarget(this.offline.target);
+    }
+    // (lightSky: the Milky Way's map without its finest level; changed once it is in, made again)
+    this.skyLight = lightOn(s.lightSky, this.tier);
+    if (this.skyBuiltLight !== null && this.skyBuiltLight !== this.skyLight) void this.remakeSky();
     this.lightKernels = lightOn(s.lightKernels, this.tier);
     this.lightStillTrace = lightOn(s.lightStillTrace, this.tier);
     // (lightSceneryStream: the scenery's cells prepared two at a time, near meshes first, their idle workers ended; the scene worker's
@@ -4630,6 +4674,10 @@ export class Renderer {
     const stream = lightOn(s.lightSceneryStream, this.tier);
     if (stream !== cellGate.bounded) cellGate.setLimit(stream ? CELL_JOBS_LIGHT : 0);
     this.earthScenery.fetchCacheMiB = stream ? SCENE_FETCH_CACHE_LIGHT_MIB : 0;
+    // (lightSceneryBuild: the scene's build takes its turn at the cells' gate alone — the two never at once)
+    const build = lightOn(s.lightSceneryBuild, this.tier);
+    cellGate.alone = build;
+    this.earthScenery.buildGate = build ? cellGate : null;
     // (lightScenery: the far buildings within 8 km in a 32 MiB pool, the far lamps and cars within 4 km — a small machine's city;
     // the budget only at a change of the toggle: farBudgetMiB stays a lever of measure)
     this.lightScenery = lightOn(s.lightScenery, this.tier);

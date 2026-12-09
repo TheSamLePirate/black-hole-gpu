@@ -23,23 +23,42 @@ export class CellGate {
   private limit = Number.POSITIVE_INFINITY;
   private used = 0;
   private seq = 0;
-  private waiting: { rank: number; seq: number; go: () => void }[] = [];
+  private waiting: { rank: number; seq: number; alone: boolean; go: () => void }[] = [];
+  /** a turn taken alone — the scene's build (lightSceneryBuild) —: no other until it is given back */
+  private aloneHeld = false;
+  /** (lightSceneryBuild, PLAN-REGLAGES-MACHINES M2, Sam's decision of 9 Dec 2026: small machines only) the scene's build and the
+   *  cells never at once: the pools' jobs take their turns here even unbounded, the scene's build its own alone. (On the iPad over
+   *  KLAX, the quick scene in, the full scene's build and the near and far cells starting together took 1.6 GiB of the device's
+   *  memory in ~6 s and iOS closed Safari's GPU process — three runs of three, 9 Dec 2026.) */
+  alone = false;
   /** turns given since the page started, and those that waited for theirs (a gauge) */
   readonly counts = { entered: 0, waited: 0 };
   /** whether the bound is on */
   get bounded() {
     return Number.isFinite(this.limit);
   }
+  /** whether the pools' jobs take their turns here: bounded, or the scene's build alone */
+  get gated() {
+    return this.bounded || this.alone;
+  }
   /** the cells prepared at once at most (Infinity: unbounded — those waiting go at once) */
   setLimit(n: number) {
     this.limit = n > 0 ? n : Number.POSITIVE_INFINITY;
     this.wake();
   }
-  /** a turn: at once if one is free and nobody waits, else in rank order; rejected (« cancelled ») if `signal` aborts first */
-  enter(rank: number, signal: AbortSignal): Promise<void> {
+  private fits(alone: boolean) {
+    return alone ? this.used === 0 : !this.aloneHeld && this.used < this.limit;
+  }
+  private take(alone: boolean) {
+    this.used++;
+    if (alone) this.aloneHeld = true;
+  }
+  /** a turn: at once if one is free and nobody waits, else in rank order; rejected (« cancelled ») if `signal` aborts first.
+   *  `alone`: the turn waits until no other is held, and no other is given until it is back (`leave(true)`). */
+  enter(rank: number, signal: AbortSignal, alone = false): Promise<void> {
     this.counts.entered++;
-    if (this.used < this.limit && !this.waiting.length) {
-      this.used++;
+    if (this.fits(alone) && !this.waiting.length) {
+      this.take(alone);
       return Promise.resolve();
     }
     this.counts.waited++;
@@ -47,6 +66,7 @@ export class CellGate {
       const w = {
         rank,
         seq: this.seq++,
+        alone,
         go: () => {
           signal.removeEventListener("abort", off);
           ok();
@@ -64,19 +84,22 @@ export class CellGate {
       else this.waiting.splice(at, 0, w);
     });
   }
-  /** a turn given back */
-  leave() {
+  /** a turn given back (`alone`: the one taken alone) */
+  leave(alone = false) {
     this.used = Math.max(0, this.used - 1);
+    if (alone) this.aloneHeld = false;
     this.wake();
   }
   private wake() {
-    while (this.used < this.limit && this.waiting.length) {
-      this.used++;
-      this.waiting.shift()!.go();
+    // (in rank order: the first waiting that does not fit — a turn alone while others are held — holds those behind it)
+    while (this.waiting.length && this.fits(this.waiting[0]!.alone)) {
+      const w = this.waiting.shift()!;
+      this.take(w.alone);
+      w.go();
     }
   }
   stats() {
-    return { limit: this.limit, used: this.used, waiting: this.waiting.length, ...this.counts };
+    return { limit: this.limit, used: this.used, waiting: this.waiting.length, alone: this.aloneHeld, ...this.counts };
   }
 }
 /** the game's gate (its bound set by renderer.ts from settings.lightSceneryStream) */
@@ -152,7 +175,7 @@ export class CellWorkers implements CellExecutor {
   }
 
   async run(x: number, y: number, signal: AbortSignal): Promise<{ buf: ArrayBuffer; ms: number }> {
-    const held = !!this.gate?.bounded;
+    const held = !!this.gate?.gated;
     if (held) {
       await this.gate!.enter(this.rank, signal);
       if (signal.aborted) {

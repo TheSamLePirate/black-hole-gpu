@@ -497,6 +497,9 @@ const RAW_MIPS = 9; // box-filtered probe 256×128 … 1×1: the source of the G
 const SPEC_MIPS = 6; // GGX pre-filtered, roughness = level / 5
 const GGX_SAMPLES = [0, 48, 64, 96, 128, 128];
 const SHADOW = 2048;
+/** (the lightening lightCraftShadow — PLAN-REGLAGES-MACHINES M2, Sam's decision of 9 Dec 2026 —) the shadow maps' side on a small
+ *  machine: 2048×1024 for the two, 8 MiB of depth instead of 32 */
+const SHADOW_LIGHT = 1024;
 const STRIDE = 10 * 4; // position, normal, material, ambient occlusion, UV
 
 /** whether the cockpit's t-th triangle (in idx) is glass */
@@ -690,11 +693,45 @@ export class ShipRenderer {
   /** (the lightening lightCraftMaps — PLAN-REGLAGES-MACHINES M2, 9 Dec 2026 —: the traffic's atlas at 1024² a layer, not 2048², and
    *  the F-35's maps without their finest level — a quarter of their memory: on the iPad the atlas was 107–171 MiB of rgba8) */
   private lightMaps = false;
+  private makeShadow(side: number) {
+    return this.device.createTexture({
+      size: [2 * side, side],
+      format: "depth32float",
+      usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
+      label: "ship: shadow maps",
+    });
+  }
+  /** The craft's shadow maps at the small machine's side or not (settings.lightCraftShadow through quality-policy lightOn): made
+   *  again and bound here; true when they changed — the renderer binds `shadowView` again (the tracer's ground shadow, the walker's).
+   *  The map's texel is read from its size (ship.wgsl textureDimensions): a coarser shadow, the same light. */
+  setLightShadow(on: boolean): boolean {
+    const side = on ? SHADOW_LIGHT : SHADOW;
+    if (this.shadowTex.height === side) return false;
+    const old = this.shadowTex;
+    this.shadowTex = this.makeShadow(side);
+    this.bind();
+    this.device.queue.onSubmittedWorkDone().then(() => old.destroy());
+    return true;
+  }
   /** The aircraft's textures halved or not (settings.lightCraftMaps through quality-policy lightOn): those loaded made again. */
   setLightMaps(on: boolean) {
     if (on === this.lightMaps) return;
     this.lightMaps = on;
     if (this.trafficMaps) void this.loadTrafficMaps(this.trafficMapsLayers);
+    if (this.a320Maps) {
+      // (the A320's made again at the size asked: its livery, the traffic's white one and the deck's layers with them)
+      const old = this.a320Maps;
+      this.a320MapsLoading = false;
+      this.a320Livery = "";
+      this.trafficWhite = "";
+      this.deckLayers = false;
+      void this.loadA320Maps().then(() => {
+        if (this.a320Maps !== old) {
+          const gone = [old.albedo, old.normal];
+          this.device.queue.onSubmittedWorkDone().then(() => gone.forEach((t) => t.destroy()));
+        }
+      });
+    }
     if (this.jetMaps) {
       const old = this.jetMaps;
       this.jetMapsLoading = false;
@@ -709,6 +746,22 @@ export class ShipRenderer {
   private a320Mesh: A320Mesh | null = null;
   private a320Maps: { albedo: GPUTexture; normal: GPUTexture } | null = null;
   private a320MapsLoading = false;
+  /** (lightCraftMaps) the A320's maps' finest levels left out — 1 on a small machine: 2048² a layer, not 4096², a quarter of their
+   *  memory (on the iPad its two arrays were 128 MiB) —, as its arrays were made; every write into them skips as many */
+  private a320Skip = 0;
+  /** a KTX2 image written into one of the A320's arrays (its layer, its cell's origin), less the levels the arrays left out */
+  private putA320(
+    tex: GPUTexture,
+    im: { levels: Uint8Array[]; width: number; height: number },
+    layer: number,
+    origin: [number, number] = [0, 0],
+  ) {
+    const k = Math.min(this.a320Skip, im.levels.length - 1);
+    writeLevels(this.device, tex, im.levels.slice(k), im.width >> k, im.height >> k, ktxTarget(this.device), layer, [
+      origin[0] >> k,
+      origin[1] >> k,
+    ]);
+  }
   private a320Livery = "";
   private a320LiveryWant = "kerr";
   /** the flown A320's rig maps and properties this frame (its lamps ride its parts) */
@@ -958,11 +1011,7 @@ export class ShipRenderer {
       maxAnisotropy: 8,
     });
     // (two maps side by side: the flown craft's, the nearest carrier's — ship.wgsl lightClipB)
-    this.shadowTex = d.createTexture({
-      size: [2 * SHADOW, SHADOW],
-      format: "depth32float",
-      usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
-    });
+    this.shadowTex = this.makeShadow(SHADOW);
     const module = (this.module = d.createShaderModule({
       code: this.gisPicturesOn ? shipWGSL : shipWithoutGisPictures(shipWGSL),
       label: "ship",
@@ -1848,7 +1897,7 @@ export class ShipRenderer {
     try {
       const imgs = await Promise.all([a320Deck0, a320Deck1, a320Deck2, a320Deck3].map((u) => ktxLevels(u, target)));
       const tex = this.growA320Albedo(8);
-      imgs.forEach((im, k) => writeLevels(d, tex, im.levels, im.width, im.height, target, 4 + k));
+      imgs.forEach((im, k) => this.putA320(tex, im, 4 + k));
       this.bind();
       this.onLoaded?.();
     } catch (e) {
@@ -1872,7 +1921,7 @@ export class ShipRenderer {
       const W = await ktxLevels(liveryWhite, target);
       if (!this.a320Maps) throw new Error("A320 maps gone");
       const tex = this.growA320Albedo(4);
-      writeLevels(d, tex, W.levels, W.width, W.height, target, 3);
+      this.putA320(tex, W, 3);
       this.trafficWhite = "ok";
       this.bind();
       this.onLoaded?.();
@@ -1921,11 +1970,14 @@ export class ShipRenderer {
           mipLevelCount: mips,
           usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST | GPUTextureUsage.COPY_SRC,
         });
-      const albedo = make(true, a1!.width, a1!.height, a1!.levels.length);
-      const normal = make(false, n0!.width, n0!.height, n0!.levels.length);
-      writeLevels(d, albedo, a1!.levels, a1!.width, a1!.height, target, 1);
-      writeLevels(d, albedo, a2!.levels, a2!.width, a2!.height, target, 2);
-      [n0, n1, n2].forEach((im, k) => writeLevels(d, normal, im!.levels, im!.width, im!.height, target, k));
+      // (lightCraftMaps: their finest level left out — every later write the same, putA320)
+      this.a320Skip = this.lightMaps && a1!.levels.length > 1 && n0!.levels.length > 1 ? 1 : 0;
+      const k = this.a320Skip;
+      const albedo = make(true, a1!.width >> k, a1!.height >> k, a1!.levels.length - k);
+      const normal = make(false, n0!.width >> k, n0!.height >> k, n0!.levels.length - k);
+      this.putA320(albedo, a1!, 1);
+      this.putA320(albedo, a2!, 2);
+      [n0, n1, n2].forEach((im, layer) => this.putA320(normal, im!, layer));
       this.a320Maps = { albedo, normal };
       this.a320Livery = "";
       await this.paintA320();
@@ -1953,8 +2005,8 @@ export class ShipRenderer {
       const [fu, en] = A320_LIVERIES[want]!;
       const [F, E] = await Promise.all([ktxLevels(fu, target), ktxLevels(en, target)]);
       const tex = this.a320Maps.albedo;
-      writeLevels(this.device, tex, F.levels, F.width, F.height, target, 0);
-      writeLevels(this.device, tex, E.levels, E.width, E.height, target, 2, [0, 0]);
+      this.putA320(tex, F, 0);
+      this.putA320(tex, E, 2, [0, 0]);
       // (the array made again meanwhile — the deck's layers added —: painted again)
       this.a320Livery = tex === this.a320Maps.albedo ? want : "";
       this.onLoaded?.();

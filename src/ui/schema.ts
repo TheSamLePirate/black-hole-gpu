@@ -1982,7 +1982,7 @@ export const SCHEMA: ControlDef[] = [
       { value: "on", label: "On" },
       { value: "off", label: "Off" },
     ],
-    help: "The aircraft's textures at half their size — the real traffic's liveries at 1024 pixels a side instead of 2048, the F-35's maps without their finest level —: a quarter of their memory (on the iPad the traffic's were 107 to 171 MB). Sharper only within a few metres of an aircraft. Auto: on a modest device. Changed: the textures loaded are made again.",
+    help: "The aircraft's textures at half their size — the real traffic's liveries at 1024 pixels a side instead of 2048, the F-35's and the A320's maps without their finest level —: a quarter of their memory (on the iPad the traffic's were 107 to 171 MB, the A320's 128). Sharper only within a few metres of an aircraft. Auto: on a modest device. Changed: the textures loaded are made again.",
     keywords: "lightening small machine ipad tablet memory aircraft textures liveries traffic f35 allegement petite machine memoire avions",
   },
   {
@@ -2051,6 +2051,56 @@ export const SCHEMA: ControlDef[] = [
     help: "The far buildings drawn within 8 km instead of 20, in a 32 MB reserve instead of 72; the far street lamps and cars within 4 km instead of 12. The near buildings, forests and streets are kept. Over a dense city this is content left out at a distance, for the memory of a small machine: on the iPad, Los Angeles's scenery took the page past 3 GB. Auto: on a modest device.",
     keywords:
       "lightening small machine ipad tablet memory scenery far buildings lamps cars reach distance city allegement petite machine memoire decor batiments lointains",
+  },
+  {
+    key: "lightSceneryBuild",
+    type: "choice",
+    section: "render",
+    group: "Small machines",
+    label: "Lightening: the scene built on its own",
+    advanced: true,
+    effect: "none",
+    options: [
+      { value: "auto", label: "Auto (small machines)" },
+      { value: "on", label: "On" },
+      { value: "off", label: "Off" },
+    ],
+    help: "The scenery around you — buildings, forests, streets — is built while no cell is being prepared, and the cells wait for it: the two never take memory at the same time. Nothing is left out: the scenery arrives over a longer time. On the iPad over Los Angeles, the full scene and the near and far cells starting together took 1.6 GB in about six seconds and iOS closed the browser's graphics process. Auto: on a modest device.",
+    keywords:
+      "lightening small machine ipad tablet memory scenery build scene cells workers peak arrival allegement petite machine memoire decor construction",
+  },
+  {
+    key: "lightSky",
+    type: "choice",
+    section: "render",
+    group: "Small machines",
+    label: "Lightening: a lighter sky map",
+    advanced: true,
+    effect: "none",
+    options: [
+      { value: "auto", label: "Auto (small machines)" },
+      { value: "on", label: "On" },
+      { value: "off", label: "Off" },
+    ],
+    help: "The Milky Way's map at 2048 × 1024 pixels instead of 4096 × 2048: 21 MB of graphics memory instead of 85. The night sky's band of stars is a little less sharp; the stars themselves are drawn apart and keep their sharpness. Auto: on a modest device. Changed: the map is made again.",
+    keywords:
+      "lightening small machine ipad tablet memory sky milky way map stars night allegement petite machine memoire ciel voie lactee",
+  },
+  {
+    key: "lightCraftShadow",
+    type: "choice",
+    section: "render",
+    group: "Small machines",
+    label: "Lightening: aircraft shadow map",
+    advanced: true,
+    effect: "none",
+    options: [
+      { value: "auto", label: "Auto (small machines)" },
+      { value: "on", label: "On" },
+      { value: "off", label: "Off" },
+    ],
+    help: "The aircraft's and the nearest carrier's shadow maps at 1024 pixels a side instead of 2048: 8 MB of graphics memory instead of 32. The shadows the craft casts on itself and on the ground are a little softer. Auto: on a modest device.",
+    keywords: "lightening small machine ipad tablet memory shadow map aircraft craft carrier allegement petite machine memoire ombre avion",
   },
   {
     key: "temporalReprojection",

@@ -106,6 +106,14 @@ l'état d'une mission ou d'un combat **non sauvé, dit** ; le réseau **« entre
 
 ## Journal
 
+### 2026-12-09 19:00 UTC — M2 : quatre allègements de l'iPad contre la mort du processus GPU à l'arrivée du décor (décision de Sam)
+
+- Contribution : stratégie §7 (borner les workers, préparer sans pic) et §8 (mémoire) ; décision de Sam du 9 déc. : les quatre leviers, petites machines seulement, chacun son réglage.
+- Réalisé : `lightSceneryBuild` (la construction de la scène prend son tour seule à la porte des cellules, `CellGate` tour `alone`, `scenery.ts` `buildGate`) ; `lightSky` (la Voie lactée construite entière puis copiée sans son niveau 4096, `sky.ts`, `renderer.remakeSky`) ; `lightCraftMaps` étendu à l'A320 (`a320Skip`, `putA320`) ; `lightCraftShadow` (cartes d'ombre 2048×1024, refaites et reliées au changement). Réglages, interface (groupe « Small machines »), traduction ; tests `cell-gate` (tour seul, témoin standard) ; recensement VRAM séparé GPU/téléversé (`e693b720a`, `tests/vram-census.test.ts`). BH-API, GRAPHICS-PIPELINE, plan §0 ter tenus.
+- Preuves : **vérifié statiquement** (tsc, Biome, tests unitaires, `check:proofs`, `pipeline-inventory --check`) ; le constat qui les motive est **mesuré** (iPad, réseau local, 3 runs sur 3 : −1,6 Gio en ~6 s, processus GPU 345–364 Mio ; WebGPU 1 330 Mio dont 638 écrits par le GPU). Les gains (−64, −96, −24 Mio, pic étalé) sont lus des descripteurs, **non mesurés sur l'iPad**.
+- Limites : la scène abandonnée rend son tour sans attendre la fin de l'étape du worker ; le processus GPU (≈ 250–345 Mio) ne s'explique pas entièrement par les textures écrites par le GPU (638 Mio dans la page).
+- Suite : servir ce code au mini, refaire le run KLAX de l'iPad (`--vram --until-loss`), puis l'e2e `a320-klax-landing`.
+
 ### 2026-12-09 17:25 UTC — M2 : les données de la Terre tardives sur l'iPad — la file du transcodeur KTX2, et le lien du lab
 
 - Contribution : stratégie §7 (préparer les données avant la frame, ordre des chargements) et §19 (parcours complet d'un vol sur petite machine).

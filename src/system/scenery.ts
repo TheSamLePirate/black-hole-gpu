@@ -238,6 +238,7 @@ export class EarthScenery {
     this.worker?.terminate();
     this.worker = null;
     this.busy = false;
+    this.releaseBuild();
     this.requested = "";
     this.requestedCentre = null;
     // (a new place: its scene asked at once, not after the throttle)
@@ -395,6 +396,7 @@ export class EarthScenery {
         }
         this.progress = null;
         this.busy = false;
+        this.releaseBuild();
         // (drawn, or failed and waiting to be tried again: no longer waited for — the worker kept for the next scene, its
         // network's answers with it: T8m)
         this.wanted = false;
@@ -487,11 +489,12 @@ export class EarthScenery {
         this.retryAt = performance.now() + this.backoff();
         this.reason = "degraded";
         this.busy = false;
+        this.releaseBuild();
         this.worker?.terminate();
         this.worker = null;
         this.onContent?.();
       };
-      this.worker.postMessage({
+      const msg = {
         id,
         lat: c.lat,
         lon: c.lon,
@@ -519,13 +522,15 @@ export class EarthScenery {
         swGate: swControls(),
         ...(notableMeshes && this.surveyedBridges ? { notableMeshes } : {}),
         runways: runwaysAround(c.lat, c.lon),
-      } satisfies SceneryRequest);
+      } satisfies SceneryRequest;
+      this.send(id, msg);
     } catch (e) {
       this.lastError = String(e);
       this.failures++;
       this.retryAt = performance.now() + this.backoff();
       this.reason = "degraded";
       this.busy = false;
+      this.releaseBuild();
     }
   }
   /** The forest's season at the sim's date (UTC ms): the kinds' table rewritten when it moves two days. */
@@ -604,6 +609,39 @@ export class EarthScenery {
   private meshCellsApplied = false;
   /** (PLAN-REGLAGES-MACHINES M2, lightSceneryStream) the scene worker's network cache bound [MiB] (0: its own) — taken at the next scene */
   fetchCacheMiB = 0;
+  /** (PLAN-REGLAGES-MACHINES M2, lightSceneryBuild — renderer.ts, cell-workers.ts cellGate) the gate the scene's build takes its turn
+   *  at alone — no cell prepared meanwhile —; null: built at once, as before */
+  buildGate: { enter(rank: number, signal: AbortSignal, alone: boolean): Promise<void>; leave(alone: boolean): void } | null = null;
+  /** the build's turn: waited for, then held from the request's sending to its answer; given back when the build is given up */
+  private buildTurn: { gate: NonNullable<EarthScenery["buildGate"]>; held: boolean; done: boolean; abort: AbortController } | null = null;
+  private send(id: number, msg: SceneryRequest) {
+    const gate = this.buildGate;
+    if (!gate) return this.worker!.postMessage(msg);
+    const turn = { gate, held: false, done: false, abort: new AbortController() };
+    this.buildTurn = turn;
+    gate.enter(-1, turn.abort.signal, true).then(
+      () => {
+        // (given up, or another asked, while it waited: the turn given back at once)
+        if (turn.done || this.buildTurn !== turn || this.disposed || id !== this.id || !this.worker) {
+          turn.done = true;
+          if (this.buildTurn === turn) this.buildTurn = null;
+          return gate.leave(true);
+        }
+        turn.held = true;
+        this.worker.postMessage(msg);
+      },
+      () => {},
+    );
+  }
+  /** the build's turn given back (its answer in, given up, the worker ended); a turn still waited for, its wait ended */
+  private releaseBuild() {
+    const turn = this.buildTurn;
+    if (!turn || turn.done) return;
+    turn.done = true;
+    this.buildTurn = null;
+    if (turn.held) turn.gate.leave(true);
+    else turn.abort.abort();
+  }
   /** PLAN-J8 J8-8b lot (2): the forest assembled from its prepared cells where they are (renderer.forestCellsOn); changed, the scene made
    *  again */
   forestPrepared = false;
@@ -673,6 +711,8 @@ export class EarthScenery {
   private giveUpBuild() {
     this.worker?.postMessage({ cancel: this.id });
     this.busy = false;
+    // (its turn given back now: the worker drops the scene at its next step, a short while — not waited for)
+    this.releaseBuild();
     this.requested = "";
     this.id++;
     this.attempted = -Infinity;
@@ -973,6 +1013,7 @@ export class EarthScenery {
     this.disposed = true;
     this.worker?.terminate();
     this.worker = null;
+    this.releaseBuild();
     this.id++;
     this.buffer.destroy();
     this.data = null;

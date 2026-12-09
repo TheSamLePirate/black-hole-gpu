@@ -263,6 +263,18 @@ une soumission par passe pour isoler celle qui dure, et la bissection par les le
     donne que le processus entier) : le tas du worker de la scène pendant qu'il construit la scène complète (Overture dans
     1 800 m, OSM, couverture du sol, plans de toits). Prochaine étape : mesurer ce tas sur Chrome (le tas d'un worker par CDP) et
     le borner pour les petites machines.
+- **Les données de la Terre et le réseau local (9 déc., 17:00–18:15 UTC).** Par Internet (127 ms, 25–110 ko/s), les cartes de la
+  Terre arrivaient à ~230 s et le relief après elles ; sur le réseau local du mini (décision de Sam : les deux appareils sur le même
+  réseau), page en 25 s, cartes à 67–77 s, relief complet à 90–107 s. La file du transcodeur KTX2 (`90b5a4d11`, `93d2e48d4`) met
+  les cartes des planètes après celles de la Terre. Mais le processus GPU de Safari est tué 3 fois sur 3, 10–25 s après la scène
+  rapide, quand la scène complète et les cellules proches et lointaines démarrent ensemble : −1,6 Gio de mémoire disponible en ~6 s,
+  processus GPU 345–364 Mio. Recensement WebGPU au kill (`--vram`, désormais séparé en « écrit par le GPU » et téléversé,
+  `e693b720a`) : 1 330 Mio dont 638 écrits par le GPU. Décision de Sam (les quatre, petites machines seulement, chacun son réglage) :
+  - **`lightSceneryBuild`** — la construction de la scène prend son tour seule à la porte des cellules : jamais en même temps qu'elles ;
+  - **`lightSky`** — la carte de la Voie lactée en 2048×1024 (−64 Mio) ;
+  - **`lightCraftMaps` étendu à l'A320** — ses deux tableaux bc7 sans leur niveau 4096 (−96 Mio) ;
+  - **`lightCraftShadow`** — les cartes d'ombre de l'appareil en 2048×1024 pour les deux (−24 Mio).
+  Gains écrits d'après les descripteurs ; **non mesurés sur l'iPad** à l'écriture de ces lignes.
 
 ## 0 quater. Le banc de l'iPad : l'arbre local et le cache du lab (9 décembre 2026, décisions de Sam)
 

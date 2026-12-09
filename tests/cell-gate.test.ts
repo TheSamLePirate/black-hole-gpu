@@ -166,3 +166,62 @@ test("the bound lifted: those waiting go at once", async () => {
   expect(jobsSent()).toBe(3);
   pool.dispose();
 });
+
+// lightSceneryBuild — the scene's build takes its turn alone: it waits for the cells under way, they wait for it; unbounded otherwise.
+test("alone (lightSceneryBuild): the scene's build waits for the cells under way, the cells for it — unbounded otherwise", async () => {
+  FakeWorker.all = [];
+  const { CellGate, CellWorkers } = await import("../src/system/cell-workers");
+  const gate = new CellGate();
+  gate.alone = true;
+  expect(gate.bounded).toBe(false);
+  expect(gate.gated).toBe(true);
+  const pool = new CellWorkers(3, "cell-worker.js", "building", gate, 1);
+  const s = new AbortController().signal;
+  // (two cells under way, unbounded: both at once)
+  void pool.run(0, 0, s).catch(() => {});
+  void pool.run(1, 0, s).catch(() => {});
+  await tick();
+  expect(jobsSent()).toBe(2);
+  // (the scene asks: it waits for both)
+  let built = false;
+  void gate.enter(-1, s, true).then(() => (built = true));
+  await tick();
+  expect(built).toBe(false);
+  // (a third cell asked meanwhile: behind the scene)
+  void pool.run(2, 0, s).catch(() => {});
+  await tick();
+  expect(jobsSent()).toBe(2);
+  const busy = FakeWorker.all.filter((f) => f.jobs().length === 1);
+  const answer = (w: FakeWorker) => w.answer({ id: w.jobs()[0]!.id, buf: new ArrayBuffer(4), ms: 1 });
+  answer(busy[0]!);
+  await tick();
+  expect(built).toBe(false);
+  answer(busy[1]!);
+  await tick();
+  // (the cells done: the scene goes, alone — the third cell still waits)
+  expect(built).toBe(true);
+  expect(gate.stats().alone).toBe(true);
+  expect(jobsSent()).toBe(2);
+  gate.leave(true);
+  await tick();
+  expect(jobsSent()).toBe(3);
+  expect(gate.stats().alone).toBe(false);
+  pool.dispose();
+});
+
+test("alone off (the standard): the cells never take turns, a scene's turn has nothing to wait for", async () => {
+  FakeWorker.all = [];
+  const { CellGate, CellWorkers } = await import("../src/system/cell-workers");
+  const gate = new CellGate();
+  expect(gate.gated).toBe(false);
+  const pool = new CellWorkers(3, "cell-worker.js", "building", gate, 1);
+  const s = new AbortController().signal;
+  void pool.run(0, 0, s).catch(() => {});
+  await tick();
+  expect(gate.stats().entered).toBe(0);
+  let built = false;
+  void gate.enter(-1, s, true).then(() => (built = true));
+  await tick();
+  expect(built).toBe(true);
+  pool.dispose();
+});
