@@ -81,15 +81,19 @@ function withCoiHeaders(req: Request, res: Response): Response {
   return withCoi(res, coiWanted(req.headers.get("cookie"), coiForce));
 }
 
+// (the HTML bundles fetched from this server itself, at its own address — not at the request's host: behind a proxy
+// (tailscale serve, https://<machine>.ts.net:8443 → here) that host is the proxy's TLS port, fetched in clear text it
+// answered « Client sent an HTTP request to an HTTPS server » — the iPad on the tailnet, 9 Dec 2026)
+const self = (path: string) => new URL(path, `http://127.0.0.1:${server.port}`);
 const server = Bun.serve({
   port,
   routes: {
     "/__app": index,
     "/__crew": crew,
-    "/": async (req: Request): Promise<Response> => withCoiHeaders(req, await fetch(new URL("/__app", req.url))),
+    "/": async (req: Request): Promise<Response> => withCoiHeaders(req, await fetch(self("/__app"))),
     "/crew": () => Response.redirect("/crew/", 302),
-    "/crew/": async (req: Request): Promise<Response> => withCoiHeaders(req, await fetch(new URL("/__crew", req.url))),
-    "/crew/index.html": async (req: Request): Promise<Response> => withCoiHeaders(req, await fetch(new URL("/__crew", req.url))),
+    "/crew/": async (req: Request): Promise<Response> => withCoiHeaders(req, await fetch(self("/__crew"))),
+    "/crew/index.html": async (req: Request): Promise<Response> => withCoiHeaders(req, await fetch(self("/__crew"))),
     // Dev only: the page can POST a rendered PNG here (window.__bh.snapshot()) for offline inspection.
     "/__snapshot": {
       POST: async (req) => {
