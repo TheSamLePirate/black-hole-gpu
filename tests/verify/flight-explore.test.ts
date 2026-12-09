@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { Fmgc } from "../../src/a320/fmgc/fmgc";
+import { GUIDANCE } from "../../src/controller/guidance";
 import { CameraController } from "../../src/controls";
 import { fleet } from "../../src/fleet";
 import { coverageOf, edgeKey, explaining } from "../../src/verify/coverage";
@@ -10,7 +11,7 @@ import type { Run } from "../helpers/flight";
 import { explore, type ExploreSpec } from "./explorer";
 import { GUIDANCE_HOLES } from "./coverage-baseline";
 import { FLIGHT_BASELINE } from "./flight-baseline";
-import { FLIGHT_ACTIONS, type FlightWorld, teardownWorld, WORLDS } from "./flight-world";
+import { FLIGHT_ACTIONS, type FlightWorld, onEdwardsRocket, realClimb, teardownWorld, WORLDS } from "./flight-world";
 
 // The aircraft's automations explored on the REAL controller (docs/PLAN-VERIFICATION-REELLE.md, lots V1 and V4): every sequence
 // of the real actions up to EXPLORE_DEPTH (default 2) from each of the worlds of flight-world.ts (in the air, over the carrier in
@@ -238,6 +239,57 @@ describe("aircraft automations, explored on the real controller", () => {
     expect(kept).toEqual([]);
   }, 120_000);
 
+  test("climb-B stands where the real automatic take-off is a second after its lift-off (V11: set, not rolled, for speed)", () => {
+    const fig = (run: Run) => {
+      const c = run.c;
+      const g = c.geoNow()!;
+      const R = c.rwyRun;
+      return {
+        phase: R?.phase,
+        gear: c.gearDown,
+        ab: !!c.jetModes.ab,
+        rolling: !!c.rolling,
+        agl: g.alt - (R?.field ?? g.alt),
+        V: c.airFlight.last?.speed ?? 0,
+        guidance: guidanceStateOf(c),
+      };
+    };
+    const real = realClimb();
+    const a = fig(real);
+    teardownWorld(real);
+    const set = WORLDS.find((w) => w.id === "climb-B")!.setup();
+    const b = fig(set);
+    teardownWorld(set);
+    console.log(`  real ${JSON.stringify(a)}\n  set  ${JSON.stringify(b)}`);
+    expect([b.phase, b.gear, b.ab, b.rolling, b.guidance]).toEqual([a.phase, a.gear, a.ab, a.rolling, a.guidance]);
+    expect(Math.abs(a.agl - b.agl)).toBeLessThan(10);
+    expect(Math.abs(a.V - b.V)).toBeLessThan(15);
+  }, 120_000);
+
+  test("a real roll on the ground lets the air's automations go — the jet's step (FLT-8 — V11: an orbit flew on on the ground)", () => {
+    const act = new Map(FLIGHT_ACTIONS.map((a) => [a.id, a]));
+    const left: string[] = [];
+    for (const id of ["orbit", "hold", "aero", "break", "recover", "tanker"]) {
+      const run = WORLDS.find((w) => w.id === "climb-B")!.setup();
+      try {
+        act.get(id)!.run(run);
+        const c = run.c;
+        // (the wheels on the ground, as the motion sets them at a touchdown — then one step of the jet's)
+        c.rolling = { body: "earth" };
+        const before = flightViolations(c, { action: id }).map((v) => v.id);
+        c.jetStep({ pitch: 0, yaw: 0, roll: 0, tx: 0, ty: 0, tz: 0, throttle: 0 }, 1 / 60);
+        const after = flightViolations(c, { action: id }).map((v) => v.id);
+        console.log(`  ${id}: before the step ${before.join(",") || "clean"} → after ${after.join(",") || "clean"}`);
+        // (the negative witness: the state before the step breaks FLT-8 — the invariant sees it —; the step clears it)
+        expect(before).toContain("FLT-8:AIRBORNE-ONLY");
+        if (after.includes("FLT-8:AIRBORNE-ONLY")) left.push(id);
+      } finally {
+        teardownWorld(run);
+      }
+    }
+    expect(left).toEqual([]);
+  }, 120_000);
+
   test("Backspace says what it let go, and only that (V4: the bench found nothing checked it)", () => {
     const act = new Map(FLIGHT_ACTIONS.map((a) => [a.id, a]));
     const cases: [string, string, string][] = [
@@ -270,6 +322,13 @@ describe("aircraft automations, explored on the real controller", () => {
       ["carrier-C", ["switch:a320", "trap"], "trap"],
       ["air-B", ["switch:a320", "orbit"], "orbit"],
       ["air-B", ["switch:a320", "icpt"], "icpt"],
+      // (V11: an air automation asked on the take-off's roll — the run kept, the order refused)
+      ["runway-B", ["rwy", "tanker"], "aar"],
+      ["runway-B", ["rwy", "aero"], "aero"],
+      ["runway-B", ["rwy", "orbit"], "orbit"],
+      ["runway-B", ["rwy", "hold"], "hold"],
+      ["runway-B", ["rwy", "break"], "break"],
+      ["runway-B", ["rwy", "recover"], "recover"],
     ];
     for (const [wid, path, owner] of cases) {
       const w = WORLDS.find((x) => x.id === wid)!;
@@ -396,6 +455,28 @@ describe("aircraft automations, explored on the real controller", () => {
       expect(fresh.some((k) => k.includes("space:auto"))).toBe(true);
     } finally {
       [P.pilotHoldCmd, P.pilotAutoCmd] = [hold, auto];
+    }
+  }, 600_000);
+
+  test("witnesses of FLT-8 on a jet whose own « in the air » checks are blind (a rocket's flight law): the arbiter's rule taken away is caught, kept it holds (V11)", () => {
+    // (the start functions read « in the air » from the plane's flight law; a jet under a rocket's — the test helper's default,
+    //  never the game's for an aircraft — rolls « in the air » to them: there the arbiter's rule is the only guard left, and
+    //  V11's first worlds, in that law, had six air automations take the take-off run on the runway)
+    const blind: FlightWorld = { id: "runway-B-rocket", text: "", live: [], setup: onEdwardsRocket };
+    const flt8 = () => {
+      const causes = new Map<string, string[]>();
+      explore(spec(causes, { depth: 2 }, blind));
+      return [...causes.keys()].filter((k) => k.startsWith("FLT-8"));
+    };
+    expect(flt8()).toEqual([]);
+    const air = GUIDANCE.filter((g) => g.airborne);
+    for (const g of air) (g as { airborne?: true }).airborne = undefined;
+    try {
+      const fresh = flt8();
+      console.log(`  caught: ${fresh.join(" · ")}`);
+      expect(fresh).toContain("FLT-8:AIRBORNE-ONLY tanker");
+    } finally {
+      for (const g of air) (g as { airborne?: true }).airborne = true;
     }
   }, 600_000);
 

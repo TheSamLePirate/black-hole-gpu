@@ -18,6 +18,17 @@ const ON_A320 = GUIDANCE.filter((g) => !g.f35Only).map((g) => g.id);
 /** The orders that are toggles: given again, they let their automation go (intercept.ts icptStart, jetmodes.ts tankerStart
  *  without options, warauto.ts warAutoSet without an argument) — found by the explorer at depth 3, 8 Dec 2026. */
 const TOGGLES: readonly GuidanceId[] = ["icpt", "aar", "warAuto", "rwy"];
+/** The automations that fly only a jet in the air (the arbiter's `airborne`: refused while rolling, FLT-8), and the orders that
+ *  start only from the ground — the runway's run, the B's take-off from the deck (the catapult is not one: it sets the jet on
+ *  its shuttle, from the air too — a new flight). From the first, the second can only be refused: the jet is in the air (V11 lot
+ *  2: 14 edges the code cannot take, found by the coverage). */
+const AIR_ONLY: readonly GuidanceId[] = GUIDANCE.filter((g) => g.airborne).map((g) => g.id);
+const GROUND_STARTS: readonly GuidanceId[] = ["rwy", "sto"];
+/** The orders refused only off the air (besides the A320 and the ejected jet): tankerStart, aeroStart, breakStart, holdStart,
+ *  orbitStart, recoverStart ask nothing else. Given while an air-only automation flies — the jet in the air —, they take it: the
+ *  machine's « or refused » there was 36 edges the code cannot take (V11 lot 2). Should one of them gain a condition in the air
+ *  (a height for the figures…), the explorer's refinement sees a step outside the machine: widen it then, on purpose. */
+const REFUSED_ONLY_ON_GROUND: readonly GuidanceId[] = ["aar", "aero", "break", "hold", "orbit", "recover"];
 
 export type GuidanceState = `${Craft}:idle` | `${Craft}:${GuidanceId}` | "ejected";
 export type GuidanceEvent = `take:${GuidanceId}` | "end" | "release" | "eject" | "switch:a320" | "switch:f35" | "other";
@@ -56,15 +67,22 @@ for (const s of states) {
     // (a figure is an activity too — controller/activity.ts, V10 lot 4: begun, it ended the mission the war autopilot needs; the
     //  war autopilot is refused from a figure — the edge left out, found by the coverage's ratchet, 9 Dec 2026)
     const blocked = s === "f35:aero" && id === "warAuto";
+    const flying = AIR_ONLY.some((a) => s === `${craft}:${a}`);
+    const aloft = GROUND_STARTS.includes(id) && flying;
+    const sure = REFUSED_ONLY_ON_GROUND.includes(id) && flying && s !== `${craft}:${id}` && may && !blocked;
     T.push({
       from: s,
       event: `take:${id}`,
-      to: may && !blocked ? [`${craft}:${id}` as GuidanceState, "="] : ["="],
+      to: sure ? [`${craft}:${id}` as GuidanceState] : may && !blocked && !aloft ? [`${craft}:${id}` as GuidanceState, "="] : ["="],
       note: blocked
         ? "the war autopilot wants a mission: a figure begun has ended it"
-        : may
-          ? "the last order wins: it alone flies — or it is refused (no runway, no carrier near…) and nothing changes"
-          : "the F-35's: refused on the A320",
+        : aloft
+          ? "a start from the ground, asked of a jet an air automation flies: refused"
+          : sure
+            ? "an order refused only off the air, given in the air: it alone flies"
+            : may
+              ? "the last order wins: it alone flies — or it is refused (no runway, no carrier near…) and nothing changes"
+              : "the F-35's: refused on the A320",
     });
   }
   T.push({

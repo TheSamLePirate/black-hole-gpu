@@ -9,7 +9,7 @@ import { fleet } from "../fleet";
 import { JET, jetCommands, noJetModes } from "../game/jet";
 import { formGrace } from "./formation";
 import { t, tf } from "../i18n";
-import { ejectedRefusal } from "./guidance";
+import { ejectedRefusal, releaseAirborne } from "./guidance";
 import { unitsOf } from "../ui/unitsys";
 import type { PilotInput } from "../pilot";
 import { seaAltitudeOver, solidBody } from "../system/our-surface";
@@ -221,6 +221,11 @@ function jetStep(this: CameraController, inp: PilotInput, dt: number): { gamma: 
     // figures, as just after a placing: taken up again)
     if (this.aar && this.pilot.auto !== "none") this.aarOff(t("Refuelling off — the autopilot"));
     else if (this.aar && this.rolling && f) this.aarOff(t("Refuelling off — on the ground"));
+    // (and every other automation that flies only in the air — the orbit, the hold, the figures, the break, the recovery: V11)
+    if (this.rolling && f) {
+      const gone = releaseAirborne(this);
+      if (gone.length) this.onPilotMessage?.(tf("Off — on the ground: {0}", gone.join(", ")));
+    }
     m.alt = m.hdg = m.spd = null;
     this.jetCws.thr = Number.NaN;
     if (this.jetResume && --this.jetResume.frames <= 0) this.jetResume = null;

@@ -1052,7 +1052,10 @@ La loi avion exige le mode `"plane"`, **q > 300 Pa** et aucun maintien.
   `rwy`, `aar` — rendez-vous en attente compris —, `form`, `icpt`, `warAuto`, `aero`, `orbit`, `hold`, `break`, `recover`) ;
   chaque fonction qui en engage un demande d'abord **`guidanceRefusal(id)`** — qui peut le lancer : pas après l'éjection, pas
   sur un autre appareil que le F-35 pour ceux du F-35 (message de la table, `refusal`), pas sur l'autre version pour ceux du
-  porte-avions (`variant` : `deck`/`sto` au B, `trap`/`cat` au C) —, **avant de rien lire, placer ou changer**, puis, ses
+  porte-avions (`variant` : `deck`/`sto` au B, `trap`/`cat` au C), pas au roulage au sol pour ceux qui ne volent qu'en l'air
+  (`airborne` : `aar`, `icpt`, `aero`, `orbit`, `hold`, `break`, `recover` — depuis le 9 déc. 2026, V11 ; prouvé par
+  FLT-8 ; et, au sol en roulant, le pas du jet les coupe tous, `releaseAirborne`, « Coupé — au sol : … » — avant, seuls
+  la formation, l'interception et le ravitaillement l'étaient) —, **avant de rien lire, placer ou changer**, puis, ses
   conditions tenues, **`takeGuidance(id)`**, qui coupe tous les autres (le dernier ordre gagne). Les maintiens sous eux
   (`jetToggle`, `navToggle`/`routeFlyTo`, `tfStart`) demandent `ejectedRefusal` : rien ne s'engage sur l'avion abandonné. Sur l'A320 restent permis `ils`
   (son APPR, `a320App`, lu par le même propriétaire) et `form` (la formation d'un salon vole tout appareil qui vole) ; `rwy` est

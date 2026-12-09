@@ -12,6 +12,9 @@ export interface GuidanceSpec {
   f35Only: boolean;
   /** the F-35's version it is for */
   variant?: "B" | "C";
+  /** it flies only a jet in the air — never one rolling on the ground (V11: on the automatic take-off's roll, six of them took
+   *  the jet from its run) */
+  airborne?: true;
 }
 
 export const GUIDANCE_SPEC: Readonly<Record<GuidanceId, GuidanceSpec>> = {
@@ -24,14 +27,14 @@ export const GUIDANCE_SPEC: Readonly<Record<GuidanceId, GuidanceSpec>> = {
   cat: { f35Only: true, variant: "C" },
   // (the F-35's automatic take-off run — the A320 has its own, a320To)
   rwy: { f35Only: true },
-  aar: { f35Only: true },
+  aar: { f35Only: true, airborne: true },
   // (a room's formation flies on any craft that flies)
   form: { f35Only: false },
-  icpt: { f35Only: true },
+  icpt: { f35Only: true, airborne: true },
   warAuto: { f35Only: true },
-  aero: { f35Only: true },
-  orbit: { f35Only: true },
-  hold: { f35Only: true },
-  break: { f35Only: true },
-  recover: { f35Only: true },
+  aero: { f35Only: true, airborne: true },
+  orbit: { f35Only: true, airborne: true },
+  hold: { f35Only: true, airborne: true },
+  break: { f35Only: true, airborne: true },
+  recover: { f35Only: true, airborne: true },
 };

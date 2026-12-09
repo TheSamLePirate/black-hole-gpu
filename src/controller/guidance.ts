@@ -45,6 +45,9 @@ export interface GuidanceOwner {
   f35Only: boolean;
   /** the F-35's version it is for: the B's deck (a hover), the C's wires and catapult */
   variant?: "B" | "C";
+  /** it flies only a jet in the air: refused while the jet rolls on the ground (V11 — the explorer's coverage found the take-off
+   *  run handed to a tanker's rendezvous, a loop, an orbit, a hold, a break or a recovery at a few m/s on the runway) */
+  airborne?: true;
   /** what Backspace says it let go */
   label(): string;
   /** the refusal on another craft than the F-35, in the order's own words (f35Only) */
@@ -114,6 +117,7 @@ export const GUIDANCE: readonly GuidanceOwner[] = [
       c.tankerPending = null;
     },
     f35Only: true,
+    airborne: true,
     label: () => t("refuelling"),
     refusal: () => t("Tanker: the F-35's"),
   },
@@ -124,6 +128,7 @@ export const GUIDANCE: readonly GuidanceOwner[] = [
     on: (c) => !!c.icpt,
     off: (c) => c.icptOff(),
     f35Only: true,
+    airborne: true,
     label: () => t("intercept"),
     refusal: () => t("The radar: in the F-35, in the air"),
   },
@@ -140,6 +145,7 @@ export const GUIDANCE: readonly GuidanceOwner[] = [
     on: (c) => !!c.aero,
     off: (c) => c.aeroStop(),
     f35Only: true,
+    airborne: true,
     label: () => t("aerobatics"),
     refusal: () => t("The figures: in the F-35, in the air"),
   },
@@ -148,6 +154,7 @@ export const GUIDANCE: readonly GuidanceOwner[] = [
     on: (c) => !!c.orbitMode,
     off: (c) => void (c.orbitMode = null),
     f35Only: true,
+    airborne: true,
     label: () => t("orbit"),
     refusal: () => t("Orbit: the F-35's — the A320 flies its FCU (a heading) or its MCDU's hold"),
   },
@@ -156,6 +163,7 @@ export const GUIDANCE: readonly GuidanceOwner[] = [
     on: (c) => !!c.holdPat,
     off: (c) => void (c.holdPat = null),
     f35Only: true,
+    airborne: true,
     label: () => t("tactical order"),
     refusal: () => t("Hold: the A320's is its MCDU's (HOLD at a fix of its plan)"),
   },
@@ -164,6 +172,7 @@ export const GUIDANCE: readonly GuidanceOwner[] = [
     on: (c) => !!c.brk,
     off: (c) => void (c.brk = null),
     f35Only: true,
+    airborne: true,
     label: () => t("tactical order"),
     refusal: () => t("Break: F-35 only"),
   },
@@ -175,6 +184,7 @@ export const GUIDANCE: readonly GuidanceOwner[] = [
       c.aimRing = null;
     },
     f35Only: true,
+    airborne: true,
     label: () => t("recovery"),
     refusal: () => t("Recovery: A320 is protected by Airbus flight laws"),
   },
@@ -219,9 +229,13 @@ function guidanceRefusal(this: CameraController, id: GuidanceId): string | null 
   const ej = ejectedRefusal(this);
   if (ej) return ej;
   const g = GUIDANCE.find((x) => x.id === id);
-  if (!g?.f35Only) return null;
-  if (fleet.active !== "f35") return g.refusal?.() ?? t("The F-35's — not the A320's");
-  if (g.variant && f35Variant() !== g.variant) return tf("{0}: the F-35{1}'s", g.label(), g.variant);
+  if (!g) return null;
+  if (g.f35Only) {
+    if (fleet.active !== "f35") return g.refusal?.() ?? t("The F-35's — not the A320's");
+    if (g.variant && f35Variant() !== g.variant) return tf("{0}: the F-35{1}'s", g.label(), g.variant);
+  }
+  // (an air automation on a jet rolling on the ground — the take-off's roll, a landing's: refused, the run it would let go kept)
+  if (g.airborne && this.rolling) return tf("In the air only, not rolling on the ground: {0}", g.label());
   return null;
 }
 
@@ -236,6 +250,19 @@ function takeGuidance(this: CameraController, id: GuidanceId): string | null {
     g.off(this);
   }
   return null;
+}
+
+/** The automations that fly only in the air (`airborne`) let go — the jet rolls on the ground (controller/jet.ts, each step of a
+ *  real roll): what was let go, each said once. Before V11 (9 Dec 2026) only the formation, the intercept and the refuelling were;
+ *  the orbit, the hold, the figures, the break and the recovery flew on — FLT-8, found by the fleet's explorer. */
+export function releaseAirborne(c: CameraController): string[] {
+  const said = new Set<string>();
+  for (const g of GUIDANCE) {
+    if (!g.airborne || !g.on(c)) continue;
+    g.off(c);
+    said.add(g.label());
+  }
+  return [...said];
 }
 
 /** Every automation flying the jet let go (Backspace, a change of craft, an ejection); what was let go, each said once. */

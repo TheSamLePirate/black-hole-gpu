@@ -58,6 +58,8 @@ export default {
   "Deck landing: the F-35's": "Appontage : celui du F-35",
   "Ejected: the jet abandoned flies nothing more for you": "Éjecté : l'avion abandonné ne vole plus rien pour vous",
   "The F-35's — not the A320's": "Celui du F-35 — pas de l'A320",
+  "In the air only, not rolling on the ground: {0}": "En l'air seulement, pas en roulant au sol : {0}",
+  "Off — on the ground: {0}": "Coupé — au sol : {0}",
   "Catapult: the F-35C's": "Catapulte : celle du F-35C",
   "Take-off from the deck: the F-35B's": "Décollage du pont : celui du F-35B",
   "Automatic take-off: the F-35's — the A320's by its own take-off": "Décollage automatique : celui du F-35 — l'A320 a le sien",

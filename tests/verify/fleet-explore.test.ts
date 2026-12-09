@@ -1,5 +1,6 @@
 import { afterAll, describe, expect, test } from "bun:test";
 import type { CameraController } from "../../src/controls";
+import { releaseAirborne } from "../../src/controller/guidance";
 import { fleet } from "../../src/fleet";
 import { damaged, effectsOf } from "../../src/game/damage";
 import { M_METRES } from "../../src/units";
@@ -149,7 +150,12 @@ const ACTIONS: ExploreAction<W>[] = [
   }),
   // (Five on the ground — where a member sent to land ends —; the pilot in the Ranger parked 3 km off: the Earth's air fleet flown
   // from a spacecraft)
-  act("pilot:ground", (c) => void (c.rolling = { body: "earth" })),
+  // (the jet's next step on a real roll lets the air's automations go — controller/jet.ts, releaseAirborne —: the same done here,
+  //  the state set by hand being no step; V11's FLT-8 found an orbit flying on on the ground before the game did it)
+  act("pilot:ground", (c) => {
+    c.rolling = { body: "earth" };
+    releaseAirborne(c);
+  }),
   act("member5:landed", (c) => {
     const w = c.wing?.list.find((x) => x.k === 5);
     if (w) w.jet.gnd = { hdg: 0 };

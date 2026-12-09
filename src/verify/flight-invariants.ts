@@ -109,6 +109,16 @@ export const FLIGHT_INVARIANTS: readonly FlightInvariant[] = [
     },
   },
   {
+    id: "FLT-8:AIRBORNE-ONLY",
+    text: "The refuelling, the intercept, the figures, the orbit, the hold, the break and the recovery never fly a jet rolling on the ground.",
+    check(c) {
+      if (!c.rolling) return null;
+      // (judged by the specification — src/verify/flight-spec.ts —, not by the table's own flags: the V4 lesson of FLT-3)
+      const bad = GUIDANCE_OWNERS.filter((g) => GUIDANCE_SPEC[g.id].airborne && g.on(c)).map((g) => g.id);
+      return bad.length ? `rolling on the ground with ${bad.join(", ")}` : null;
+    },
+  },
+  {
     id: "FLT-6:FINITE",
     text: "The throttle stays within 0…1 and the craft's pose stays finite.",
     check(c) {

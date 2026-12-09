@@ -90,7 +90,7 @@ mesure (chaque arête extraite parcourue par l'explorateur ou un e2e `journey`),
 | V8 | Session, salon, Crew (deux contrôleurs dans un même monde) | **commencé 8 déc.** : la formation en salon (`ui/netsession.ts formation`) est une action de l'explorateur de vol (`netform`, une vraie `NetSession`, l'autre pilote une piste simulée 300 m devant) : FLT-1/3/5 et la machine du guidage la jugent sur tous les mondes ; **les ordres de Crew** (8 déc. au soir, §5 quattuordecies : `crew-explore`, CREW-1…6 sur le vrai exécuteur et les vrais outils, F-35B/A320/Ranger ; un « ✓ » rendu pour un mode ou un ILS refusés — corrigé ; NET-4 renvoie à l'explorateur) ; **l'horloge du salon** (une seule règle dans la session, SES-1/2 sur ses 64 états ; NET-2 y renvoie) ; **deux programmes dans un salon par le vrai serveur** (`room-explore`, ROOM-1/2/3/5 : pilote, console, second pilote) ; **deux joueurs en vol ensemble par le serveur** (9 déc. : `room-form-explore`, la formation du pilote sur Bob — le joueur sans écran de `src/net/bot.ts` —, ROOM-6 ; le monde de salon commun `tests/verify/room-world.ts`) ; reste : l'amarrage de deux vaisseaux en salon, deux parties complètes du jeu (le contrôleur n'existe qu'une fois par processus : `fleet` est un module partagé) |
 | V9 | Réglages et actions : graphes extraits des registres (`src/settings.ts`, keymap, `UiActionRegistry`, outils TARS) ; parité UI/`__bh`/TARS vérifiée par appel réel | **en grande partie** (8 déc., §5 duodecies) : les 405 réglages à leurs bornes par le vrai vérificateur de TARS contre le schéma de l'UI (PAR-1..4) — **TARS bornait mal les 15 réglages des panneaux dédiés (un voyage à 5 c accepté) : corrigé**, bornes en un seul module ; les 40 surfaces mesurées contre les voies de TARS (SURF-1..3) ; les touches égales par construction ; reste l'appel réel en page (e2e) |
 | V10 | Retrait des modèles écrits à la main remplacés (sim/war/systems BFS, drapeaux de `current.ts`) ; les gardes textuelles restantes listées comme telles | **lots 1–3 faits 8 déc.** (§5 terdecies ; lot 3 : BFS de la guerre et des manœuvres retirés, renvois aux explorateurs) : les drapeaux du graphe de simulation remplacés par des renvois vérifiés aux explorateurs, 5 obligations non prouvées au cliquet (les gardes spatiaux prouvés par FLT-7, une commande unique `pilotcmd.ts`), S-P1/S-P2/S-P4/S-P6 retirés, les 16 suites étiquetées par nature ; un défaut corrigé (le FMGC de l'A320 gardé à travers un changement d'appareil) ; **lot 4 fait 9 déc.** : les activités explorées sur le vrai contrôleur (`activities-explore`, ACT-1/ACT-2), une seule autorité (`controller/activity.ts`), 26 paires simultanées et ⌫ pendant une démonstration corrigés, BFS A-P1…A-P4 retiré ; suite : BFS des piliers restants (EVA, cartes et roues, avionique), transitions UI |
-| V11 | Couverture des parcours : arêtes du graphe produit parcourues, trous listés | **lot 1 fait 8–9 déc.** (§5 quindecies) : les arêtes des trois machines déclarées que le vrai code parcourt, comptées par leurs explorateurs (`src/verify/coverage.ts`) — Escape 28/28, modes 32/32 (les pas d'environnement n'étaient jugés par rien : jugés), guidage 518/733 (215 trous listés au cliquet, `tests/verify/coverage-baseline.ts`) ; reste : le guidage par les mondes qui manquent (fins d'automatismes, refus par conditions, autopilote de guerre), les e2e `journey` et les transitions de l'UI (V10) dans le même compte |
+| V11 | Couverture des parcours : arêtes du graphe produit parcourues, trous listés | **lot 1 fait 8–9 déc.** (§5 quindecies) : les arêtes des trois machines déclarées que le vrai code parcourt, comptées par leurs explorateurs (`src/verify/coverage.ts`) — Escape 28/28, modes 32/32 (les pas d'environnement n'étaient jugés par rien : jugés), guidage 518/733 (215 trous listés au cliquet, `tests/verify/coverage-baseline.ts`) ; **lot 2 fait 9 déc.** (§5 quindecies) : guidage 523/640, **117 trous** — les mondes au sol en loi d'avion (celui d'avant, en loi de fusée, n'existe pas dans le jeu), un monde juste décollé (`climb-B`), « en l'air » dans l'arbitre (`airborne`, FLT-8 et ses témoins), la machine resserrée sur le code (50 arêtes impossibles) ; reste : les fins d'automatismes, les ordres pendant la catapulte, l'appontage et l'autopilote de guerre, les e2e `journey` et les transitions de l'UI (V10) dans le même compte |
 
 ## 5. Mesures V1 (8 déc. 2026, M1 Max, HEAD `3eeda2312` + V1, `bun test tests/verify/`)
 
@@ -1222,6 +1222,89 @@ l'arrêt anticipé du banc.
 - compter les e2e `journey` et les transitions de l'UI (V10) dans la même mesure ;
 - produire un fichier de couverture que le tableau de bord lise. Aujourd'hui, la couverture n'est lue que dans les sorties
   des tests.
+
+### V11, lot 2 : les trous du guidage, de 173 à 117 (9 déc. 2026, M1 Max)
+
+**Un monde que le jeu n'atteint jamais.** En cherchant pourquoi « la course de décollage, puis le ravitaillement refusé »
+n'était jamais parcouru, on a trouvé que le monde `runway-B` était un F-35 sous la loi de vol d'une fusée. C'est la valeur
+par défaut de l'aide de test (`tests/helpers/flight.ts`), alors que le jeu met toujours un avion en loi d'avion
+(`controller/fleet.ts`, et la touche F l'impose). Dans ce monde, le décollage automatique ne cabrait jamais : 226 m/s au
+sol, puis la course s'arrêtait. Les fonctions de départ, qui lisent « en l'air » dans la loi d'avion, y étaient aveugles :
+le ravitaillement, les figures, l'orbite, l'attente, le break et le rétablissement prenaient l'avion qui roulait. Les
+mondes au sol sont maintenant en loi d'avion (`onEdwards`). Le décollage décolle à ~10 s et rend la main aux tenues à
+~22 s ; au roulage, les ordres en l'air sont refusés par leurs propres fonctions.
+
+**Une seule autorité pour « en l'air ».** La table de l'arbitre déclare les automatismes qui ne volent qu'en l'air
+(`airborne` : ravitaillement, interception, figures, orbite, attente, break, rétablissement), et `guidanceRefusal` les
+refuse tant que l'avion roule au sol. La spécification déclarée à part (`flight-spec.ts`, la leçon de FLT-3) les nomme
+aussi, et `flight-spec.test` tient les deux ensemble, avec un témoin. L'invariant **FLT-8:AIRBORNE-ONLY** (aucun d'eux ne
+vole un avion qui roule au sol) juge l'état réel. Témoins sur le monde aveugle (`onEdwardsRocket`) : la règle retirée, FLT-8
+voit les six ; la règle gardée, aucun. Dans le jeu, ce n'est pas une correction visible : les fonctions de départ
+refusaient déjà. C'est une garde de plus, à l'endroit où le plan les veut toutes.
+
+**Un monde qui manquait : `climb-B`.** L'avion juste décollé, la course toujours engagée. On le pose dans l'état que le vrai
+décollage atteint une seconde après l'envol, plutôt que de rouler à chaque fois : l'explorateur reconstruit son monde à
+chacun de ses ~440 pas, et le roulage lui coûtait 175 s. Un test tient les deux états ensemble : même phase, train,
+post-combustion et guidage ; 4 contre 9 m, 82 contre 86 m/s. Depuis la course, les six ordres en l'air sont pris, et l'ILS
+aussi.
+
+**La machine resserrée sur le code.** Deux promesses que le code ne peut pas tenir sont retirées, et le raffinement les
+garde : si le code les reprenait un jour, l'explorateur verrait un pas hors de la machine.
+- D'un automatisme qui ne vole qu'en l'air, la course de décollage et le décollage du pont (des départs du sol) ne
+  peuvent qu'être refusés : 14 arêtes.
+- Le ravitaillement, les figures, le break, l'attente, l'orbite et le rétablissement ne sont refusés qu'hors de l'air (en
+  plus de l'A320 et de l'avion éjecté). Demandés pendant qu'un automatisme en l'air vole, ils le prennent : 36 arêtes de
+  refus impossibles.
+
+| Mesure | Avant | Après |
+|---|---|---|
+| Arêtes de la machine | 690 | 640 |
+| Parcourues | 517 | 523 |
+| Trous | 173 | 117 |
+| Mondes | 8 | 9 (`climb-B`) |
+| `flight-explore` | 12 tests | 14/14 (FLT-8, sa relâche au sol et `climb-B` témoins compris), ~170 s |
+
+Une arête revient parmi les trous : l'interception qui finit d'elle-même n'était parcourue que dans le monde en loi de
+fusée.
+
+**Un vrai défaut du jeu, trouvé par FLT-8 dans l'explorateur de la flotte.** Une orbite engagée en l'air continuait de
+voler l'avion une fois au sol. À chaque pas d'un vrai roulage, le pas du jet (`controller/jet.ts`) coupait la formation,
+l'interception et le ravitaillement, mais pas l'orbite, l'attente, les figures, le break ni le rétablissement. Il coupe
+désormais tous les automatismes `airborne` par une seule fonction de l'arbitre, `releaseAirborne`, et le dit (« Coupé —
+au sol : … »). Preuve par le vrai `jetStep` : chacun des six viole FLT-8 avant le pas (témoin), aucun après.
+
+**Des résultats qui dépendaient de l'ordre des fichiers.** Lancés seuls, les explorateurs passaient ; lancés ensemble
+(`bun run check:explore`), le vol de `flight-explore` changeait. La cause : `combat.ts` pose la masse des emports
+(`fleet.payload.f35`), et rien ne la remettait. Le F-35 des mondes suivants volait plus léger ou plus lourd, et quatre
+arêtes d'interception n'étaient parcourues qu'avec ce reste. Une seconde cause : la cadence d'un salon (`clock.ts`,
+`roomPace`). La session la rend à sa prochaine image hors du salon, mais les explorateurs de salon ferment la leur sans
+cette image, et les fichiers suivants vivaient au rythme du salon : le décollage quittait le sol à 7,6 s au lieu de
+10,4 s. Pour la trouver, on a passé chaque fichier lancé avant `flight-explore` devant une petite sonde de décollage ;
+seul `room-form-explore` la changeait. Dans le jeu, ce n'est pas un défaut : la session continue ses images. Les mondes
+partent maintenant d'un état propre (`cleanFleet` : carburant, emports et cadence du salon, au montage et au démontage).
+Chaque fichier suivi de la sonde donne les mêmes chiffres que la sonde seule.
+
+**Non résolu, cerné** : le « flake » connu de `check:explore`, GRD-5 (`a320-ground-explore`). Ce n'est pas le hasard :
+**Bun ne lance pas les fichiers par ordre alphabétique**, et GRD-5 échoue chaque fois que `room-form-explore` est passé
+avant lui. Lancés en paire, il échoue deux fois sur deux ; seul, jamais. Ce que l'enquête a établi :
+- le F-35 repris pendant le repoussage de l'A320 est posé **en l'air** (1,6 m, non posé, train rentré), au lieu d'être
+  posé au sol ;
+- son Auto-GCAS s'arme et ordonne une ressource à pleine poussée (dégagement −22 m) : 0,94 m/s au bout de 2 s ;
+- ni la flotte (`fleet`, comparée entière), ni l'horloge (`clock`), ni le cache du relief du GCAS n'en sont la cause.
+
+Reste à trouver d'où vient la pose de l'appareil repris (`switchVessel`, l'appareil sans pose garée) après un salon.
+Lot à part.
+
+**Les 117 trous qui restent** (`coverage-baseline.ts`) :
+- les fins (17) : il faut voler un automatisme jusqu'à sa fin ;
+- `other` (13) ;
+- les ordres donnés pendant les automatismes du sol ou du pont : catapulte, décollage du pont, appontage, ILS posé,
+  autopilote de guerre (≈ 80) ;
+- la formation (≈ 8) et l'A320 pris après l'éjection (1).
+
+**Suite** : des mondes « fin » (un ILS posé, un ravitaillement plein, une figure achevée, chacun volé jusqu'à sa fin à
+partir d'un état mesuré, comme `climb-B`) ; les ordres pendant la catapulte et l'appontage ; puis les e2e `journey` et
+les transitions de l'UI dans le même compte.
 
 ## 6. Décisions de Sam
 

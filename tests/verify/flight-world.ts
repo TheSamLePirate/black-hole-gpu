@@ -7,6 +7,7 @@
 // the explorer now walks each of these worlds, and each world says the orders that MUST engage in it (`live`): a guard turned
 // too strict is caught as surely as one turned too lax.
 import { readFileSync } from "node:fs";
+import { roomPace } from "../../src/clock";
 import { putDeck, setDeckGetter } from "../../src/controller/carriers";
 import { gcasForget } from "../../src/controller/gcas";
 import type { GuidanceId } from "../../src/controller/guidance";
@@ -37,9 +38,25 @@ let fordDeck: ReturnType<typeof readDeck> | null = null;
 const FORD_DECK = () =>
   (fordDeck ??= readDeck(new Uint8Array(readFileSync(`${import.meta.dir}/../../assets/carriers/ford.deck.bin`)).buffer));
 
+/** An F-35B standing on Edwards' ground, in plane mode — the game's for an aircraft (controller/fleet.ts; F forces it): the test
+ *  helper's default, a rocket's, is a state the game never reaches — V11 found the automatic take-off never rotating in it, to
+ *  226 m/s on the ground. */
+function onEdwards(): Run {
+  cleanFleet();
+  applyF35Variant("B");
+  const g = ourGroundPose("earth", EDWARDS.lat, EDWARDS.lon, 0);
+  const run = flight({ ...g, landed: g.landed }, false, "f35");
+  run.c.onJetStart = () => {};
+  run.c.s.flightMode = "plane";
+  run.c.s.wind = 0;
+  run.fly(1);
+  return run;
+}
+
 /** An F-35 (version `v`) `h` m over `at`, on the ground pose's heading at `speed` m/s, gear up, flown 1 s. (ourGroundPose's
  *  last argument is a time, not a heading: V1's world passed 90 there, its « east » was the pose 90 s later.) */
 function airborne(at: { lat: number; lon: number }, h: number, speed: number, v: "B" | "C"): Run {
+  cleanFleet();
   applyF35Variant(v);
   const g = ourGroundPose("earth", at.lat, at.lon, 0);
   const X = add(g.X, scale(g.up, h / M_METRES));
@@ -265,30 +282,86 @@ export const WORLDS: readonly FlightWorld[] = [
   {
     id: "runway-B",
     text: "an F-35B standing on Edwards' ground",
-    setup: () => {
-      applyF35Variant("B");
-      const g = ourGroundPose("earth", EDWARDS.lat, EDWARDS.lon, 0);
-      const run = flight({ ...g, landed: g.landed }, false, "f35");
-      run.c.onJetStart = () => {};
-      run.fly(1);
-      return run;
-    },
+    setup: onEdwards,
     live: [
       { path: ["rwy"], owner: "rwy" },
       // (the A320's own easy take-off, on the same ground)
       { path: ["switch:a320", "a320to"], owner: "a320To" },
     ],
   },
+  {
+    id: "climb-B",
+    text: "an F-35B on its automatic take-off from Edwards, just off the ground: the run still flying, the air orders now its own (V11)",
+    // (set in the state the real take-off reaches a second after its lift-off — realClimb, measured: its climb phase 11.5 s into
+    //  the run, ~5 m up at ~82 m/s, gear down, full power and reheat — rather than rolled each time: the explorer rebuilds its
+    //  world for each of its ~440 steps, and the roll made it 175 s; flight-explore.test.ts holds the two states together)
+    setup: () => {
+      const run = airborne(EDWARDS, 6, 82, "B");
+      const { c } = run;
+      const g = c.geoNow()!;
+      c.gearDown = true;
+      c.gearExt = 1;
+      c.pilot.throttle = 1;
+      c.pilot.engineNow = 1;
+      if (!c.jetModes.ab) c.jetToggle("ab");
+      c.rwyRun = { phase: "climb", t: 11.5, off: 10.4, hdg: g.track, field: g.alt - 6 };
+      radarTarget(run);
+      return run;
+    },
+    // (V11: before the arbiter's « in the air », these were taken on the roll itself — now only once the jet flies)
+    live: [
+      { path: ["tanker"], owner: "aar" },
+      { path: ["aero"], owner: "aero" },
+      { path: ["orbit"], owner: "orbit" },
+      { path: ["hold"], owner: "hold" },
+      { path: ["break"], owner: "break" },
+      { path: ["recover"], owner: "recover" },
+    ],
+  },
 ];
+
+/** The real automatic take-off from Edwards, flown from the ground to a second after its lift-off (what climb-B stands for). */
+export function realClimb(): Run {
+  const run = onEdwards();
+  run.c.runwayTakeoff();
+  // (standing, the jet is `landed`, not `rolling`: the run's own phase says when the wheels left the ground — 60 s at most)
+  for (let t = 0; t < 60 && run.c.rwyRun?.phase !== "climb"; t += 0.5) run.fly(0.5);
+  run.fly(1);
+  return run;
+}
+
+/** A jet standing on Edwards as the test helper builds it by default — a rocket's flight law, never the game's for an aircraft:
+ *  the start functions' own « in the air » checks are blind there (FLT-8's witnesses). */
+export function onEdwardsRocket(): Run {
+  cleanFleet();
+  applyF35Variant("B");
+  const g = ourGroundPose("earth", EDWARDS.lat, EDWARDS.lon, 0);
+  const run = flight({ ...g, landed: g.landed }, false, "f35");
+  run.c.onJetStart = () => {};
+  run.fly(1);
+  return run;
+}
 
 /** The first world (V1's): the witnesses and the runtime monitor's tests fly it. */
 export const f35World = (): Run => WORLDS[0]!.setup();
+
+/** The globals a world must not inherit (V11: by the order `bun test tests/verify/` ran the files in, flight-explore's jets flew
+ *  differently): the F-35's fuel and its stores' mass (combat.ts sets `payload` — left by combat-explore), and the room's pace
+ *  (clock.ts `roomPace` — a room's session gives it back at its next frame out of the room; the room explorers close theirs
+ *  without one, and the next files' time ran at the room's pace: the take-off lifted at 7.6 s instead of 10.4). */
+function cleanFleet() {
+  delete (fleet.fuel as Record<string, number>).f35;
+  delete (fleet.payload as Record<string, number>).f35;
+  roomPace.cap = Infinity;
+  roomPace.ease = 1;
+  roomPace.note = "";
+}
 
 export function teardownWorld(run: Run) {
   if (run.c.mission) run.c.missionAbort();
   run.c.carrierClear?.();
   setPlatforms("earth", []);
-  delete (fleet.fuel as Record<string, number>).f35;
+  cleanFleet();
   applyF35Variant("B");
   resetFlights();
   gcasForget();

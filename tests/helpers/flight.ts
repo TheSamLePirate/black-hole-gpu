@@ -2,6 +2,7 @@
 // touchdown): a craft put at a pose of our universe, the frames of 1/30 s flown by flyShip (the warp the
 // autopilots ask applies), the pilot's messages kept.
 import { setHomePose } from "../../src/camera";
+import { roomPace } from "../../src/clock";
 import { CameraController } from "../../src/controls";
 import { advanceFrameClock } from "../../src/frameclock";
 import { fleet } from "../../src/fleet";
@@ -104,4 +105,9 @@ export function resetFlights() {
   // (a fight's stores: their mass off the jet)
   fleet.payload.f35 = 0;
   for (const b of ["moon", "earth", "mars"]) setGroundHeights(b, null);
+  // (a room's pace — clock.ts `roomPace` —: a session gives it back at its next frame out of the room; closed without one, it
+  //  ran the next file's time at the room's — V11, 9 Dec 2026: flight-explore's take-off lifted at 7.6 s instead of 10.4)
+  roomPace.cap = Infinity;
+  roomPace.ease = 1;
+  roomPace.note = "";
 }
