@@ -135,6 +135,21 @@ describe.skipIf(!E2E)("an A320 lands at KLAX in real time, its images and its nu
     console.log(`  placed ${placed.agl.toFixed(0)} m over the ground (relief z ${placed.finest})`);
 
     await app.step("held until the data and the kernels are in");
+    // (the iPad: the page's state every 10 s through the hold — the 10th and 11th landings were lost there at t ≈ 185 s with a jump of
+    // the page, nothing saying what it was doing —: the scene, its wait, the cells, WebGPU's memory, the kernels pending)
+    const holdTick = IPAD
+      ? setInterval(() => {
+          void app
+            .js<string>(
+              `(() => { const R = __bh.renderer, sc = R.earthScenery.stats(), cs = __bh.sys.cells.stats(), v = __bh.bench.vram();
+              return "scene " + sc.status + (sc.quick ? "/quick" : "") + " " + (R.earthScenery.pendingWhy() || "").slice(0, 90) + " · relief z" + R.earthTiles.finest
+                + " · cells q" + cs.queued + " r" + cs.running + " done" + cs.done + " · WebGPU " + (v ? Math.round(v.mib) : "?") + " MiB · "
+                + R.compileReport().pending + " kernel(s) pending"; })()`,
+            )
+            .then((l) => console.log(`  hold: ${l}`))
+            .catch(() => {});
+        }, 10_000)
+      : null;
     // (the pause Sam asked: frozen until the place's tiles and scenery are in and every kernel compiled — the landing's images then
     // the game's own, no compile in them)
     // (positive first — 9 Dec 2026, the iPad: nothing asked yet reads as « nothing pending », dataSettled passed with the relief at z 0
@@ -152,6 +167,7 @@ describe.skipIf(!E2E)("an A320 lands at KLAX in real time, its images and its nu
     }
     await app.dataSettled("Los Angeles", { maxMs: 600_000 });
     await app.settled(600_000);
+    if (holdTick) clearInterval(holdTick);
     await app.stepDone(`ready: ${await app.js<string>(`__bh.renderer.compileReport().pending + " kernel(s) pending"`).catch(() => "?")}`);
 
     await app.step("AP1 engaged, the ILS asked");
