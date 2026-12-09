@@ -106,6 +106,22 @@ l'état d'une mission ou d'un combat **non sauvé, dit** ; le réseau **« entre
 
 ## Journal
 
+### 2026-12-09 22:45 UTC — M2 : l'atterrissage de l'A320 à KLAX sur l'iPad — l'approche volée en vue cockpit, perdu au toucher
+
+- **Destination** : §19 (le parcours complet sur petite machine), §8 (mémoire) ; PLAN-REGLAGES-MACHINES M2.
+- **Changements** : `lightSceneryOnce` n'attend que les cellules de rues encore à venir (`CellPool.coming`, `d38cd3a3f`) ;
+  `lightCockpitScreens` (décision de Sam : l'atlas des écrans de l'A320 en 2048², chaque écran réduit à 512², `f373dd469`) ;
+  une face KTX2 de la Terre ratée redemandée avant le repli JPEG (`ece9aa118`) ; outillage de l'e2e iPad : domaine `Network` du pont
+  coupé par défaut (`7daefb1f7`), captures = l'image du jeu (`33b87a9dd`), relevés de vol enrichis (`7e64eb46c`), progrès de l'attente
+  des rues lu par l'e2e (`ac77f67a3`). Témoins unitaires ; BH-API, E2E, IPAD-TESTS, GRAPHICS-PIPELINE, plan, carnet.
+- **Preuve (mesuré, iPad Pro M1, carnet 21:48–22:42)** : vue extérieure, 2ᵉ run de 420 s sans kill, le décor complet prêt à t ≈ 202 s ;
+  `a320-klax-landing`, 6 essais : le 5ᵉ vole toute l'approche (5 min, LOC/G/S, LAND, FLARE à 2 m, captures 300 m et 50 m) et perd le
+  processus GPU au toucher ; les autres le perdent plus tôt (attente des données, capture de la page, début du vol), chaque cause
+  trouvée retirée tour à tour. GPU de l'iPad saturé tout le vol (11–25 images/s).
+- **Limites** : la marge varie d'un essai à l'autre ; la cause du kill au toucher non lue (6ᵉ essai perdu avant) ; les ~140 Mio du
+  processus GPU toujours inexpliqués ; `lightCockpitScreens` réduit la netteté des écrans (non montré en A/B).
+- **Suite** : lire le toucher (relevés enrichis), les ~140 Mio du processus GPU, le suivi du journal système dans l'e2e.
+
 ### 2026-12-09 21:35 UTC — M2 : l'iPad tient KLAX — les cellules une à une, le décor complet construit une fois (décisions de Sam)
 
 - **Destination** : §8 (mémoire, stabilité), §19 (parcours complet : l'atterrissage à KLAX sur petite machine) ; PLAN-REGLAGES-MACHINES
