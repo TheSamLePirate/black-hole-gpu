@@ -110,6 +110,52 @@ function followSyslog() {
     }
   })();
 }
+/**
+ * Safari's processes' memory sampled through the run (pymobiledevice3's sysmon over its tunnel — `sudo pymobiledevice3 remote
+ * tunneld` on kerr-mini, a venv in ~/.venvs/pmd3 —, Sam 9 Dec 2026): each process's physical footprint, the figure jetsam
+ * judges (the GPU process killed over its 300 MB soft limit). One snapshot ~3 s; a line MEM per sample, peaks at the end.
+ * Without the tunnel: said once, nothing sampled. --no-mem: not sampled.
+ */
+const PMD3 = `${process.env.HOME}/.venvs/pmd3/bin/pymobiledevice3`;
+const mem = { last: "", peak: { gpu: 0, content: 0, safari: 0 }, on: false, samples: 0 };
+function followMemory() {
+  mem.on = true;
+  void (async () => {
+    while (mem.on) {
+      const p = Bun.spawn(
+        [PMD3, "developer", "dvt", "sysmon", "process", "single", "--tunnel", "", "-k", "name", "-k", "pid", "-k", "physFootprint"],
+        {
+          stdout: "pipe",
+          stderr: "ignore",
+        },
+      );
+      const out = await new Response(p.stdout).text();
+      try {
+        const rows = JSON.parse(out) as { name?: string; pid?: number; physFootprint?: number }[];
+        const mib = (n?: number) => Math.round((n ?? 0) / 2 ** 20);
+        const of = (re: RegExp) => rows.filter((r) => re.test(r.name ?? "")).map((r) => mib(r.physFootprint));
+        const gpu = Math.max(0, ...of(/^com\.apple\.WebKit\.GPU$/));
+        const contents = of(/^com\.apple\.WebKit\.WebContent$/);
+        const content = Math.max(0, ...contents);
+        const safari = Math.max(0, ...of(/^MobileSafari$/));
+        mem.peak.gpu = Math.max(mem.peak.gpu, gpu);
+        mem.peak.content = Math.max(mem.peak.content, content);
+        mem.peak.safari = Math.max(mem.peak.safari, safari);
+        mem.samples++;
+        mem.last = `GPU process ${gpu} MiB · page ${content} MiB (${contents.length} content process(es): ${contents.join("+")}) · Safari ${safari} MiB`;
+        console.log(
+          `MEM ${clock()} gpu=${gpu} content=${content} contents=${contents.join("+")} safari=${safari} free=${sys.freeLast ? Math.round((sys.freeLast * 16) / 1024) : ""}`,
+        );
+      } catch {
+        if (mem.samples === 0) {
+          say("memory: no snapshot from pymobiledevice3 (its tunnel: sudo pymobiledevice3 remote tunneld on kerr-mini) — not sampled");
+          mem.on = false;
+        }
+      }
+      await Bun.sleep(2000);
+    }
+  })();
+}
 const freeMiB = (pages: number) => (Number.isFinite(pages) ? `${Math.round((pages * 16) / 1024)} MiB` : "?");
 
 /** A WebDriver session on the iPad's Safari: its JavaScript, its URL, its screenshots. */
@@ -459,7 +505,7 @@ async function diag(ipad: IPad) {
           vram: v, pending: pend, frozen: !!window.__ipadFrozen, ap: (() => { try { const m = __bh.camera.jetModes; const g = __bh.camera.geoNow(); return { said: window.__ap ?? null, alt: m && m.alt, spd: m && m.spd, h: g && Math.round(g.alt) }; } catch { return null; } })(), shade: window.__bh && __bh.renderer ? __bh.renderer.shadeDispatched : null, fps: p && p.loopFps, gpuMs: p && p.gpuFrameMs, tier: p && p.tier && p.tier.label, stage: d && d.stage, status: d && d.status,
           events: d && d.events ? d.events.length : 0, last: d && d.events && d.events.length ? d.events[d.events.length - 1] : null };`)
       .catch((e) => ({ lost: String(e).slice(0, 200) }));
-    say(`  ${JSON.stringify(s)}${sys.freeLast ? ` · iPad free ${freeMiB(sys.freeLast)}` : ""}`);
+    say(`  ${JSON.stringify(s)}${sys.freeLast ? ` · iPad free ${freeMiB(sys.freeLast)}` : ""}${mem.last ? ` · ${mem.last}` : ""}`);
     if (!s || typeof s !== "object" || "lost" in s) {
       diagOutcome = "session lost";
       break;
@@ -574,6 +620,7 @@ let ipad: IPad | null = null;
 try {
   if (!argv.includes("--no-clean")) cleanIpad();
   if (!argv.includes("--no-syslog")) followSyslog();
+  if (!argv.includes("--no-mem")) followMemory();
   ipad = await IPad.open();
   // (--repeat <n>: n runs in the one session — Sam, 9 Dec 2026: iPadOS keeps a Safari window for every WebDriver session, closing
   //  its tab is not enough; and a GPU loss on the iPad is random, judged on a series, never on one run)
@@ -593,6 +640,9 @@ try {
   say(`ERROR: ${(e as Error).message}`);
 } finally {
   await ipad?.close();
+  if (mem.samples)
+    say(`MEM-PEAK GPU process ${mem.peak.gpu} MiB · page ${mem.peak.content} MiB · Safari ${mem.peak.safari} MiB (${mem.samples} samples)`);
+  mem.on = false;
   if (sys.kill) {
     say(
       `SYSLOG-SUMMARY the iPad's free memory: least ${freeMiB(sys.freeMin)}, last ${freeMiB(sys.freeLast)}; ${sys.lines.length} kill/limit/exit line(s)`,
