@@ -106,6 +106,14 @@ l'état d'une mission ou d'un combat **non sauvé, dit** ; le réseau **« entre
 
 ## Journal
 
+### 2026-12-09 17:25 UTC — M2 : les données de la Terre tardives sur l'iPad — la file du transcodeur KTX2, et le lien du lab
+
+- Contribution : stratégie §7 (préparer les données avant la frame, ordre des chargements) et §19 (parcours complet d'un vol sur petite machine).
+- Réalisé : `90b5a4d11` — les fichiers du transcodeur KTX2 attendent dans la page, un à la fois, par rang (`KTX_PRIORITY`, `tests/ktx-queue.test.ts`) ; l'e2e `a320-klax-landing` attend le relief à z ≥ 14 et la scène complète avant son maintien (il passait avec « rien de demandé »), replace l'avion si le relief vient tard. `93d2e48d4` — la Terre au rang normal plutôt que devant tout (devant tout, ses six faces retardaient la première image d'environ 35 s). GRAPHICS-PIPELINE parcours n° 0 tenu.
+- Preuves : **mesuré** sur l'iPad (runs `ipad-tiles-prio`, `ipad-earth-diag`, sonde `__diagProbe` qui lit `earthMaps.tier`) : avant la file, cartes de la Terre à 128–148 s ; avec la Terre devant tout, toujours ~230 s (temps de la page) — le relief ne peut démarrer qu'après elles (`eye` nul tant que `earthMaps.tier` est nul), puis 190 → 0 tuiles en ~45 s. Cause dominante : **le lien** — `tailscale ping` mini → iPad 127 ms par une adresse publique (pas le réseau local), débits lus 25–110 ko/s (ciel 3,6 Mo en 144 s) ; la page a mis 102 s à se charger ; étoiles et ISS ont échoué au milieu du corps (« FetchEvent.respondWith … Load failed », Service Worker). Second défaut : processus GPU tué (351 Mo, ActiveSoft 300) à t ≈ 278 s quand la scène lointaine démarre (192 cellules en file), après Artemis et les cartes des planètes chargées.
+- Limites : rang normal (`93d2e48d4`) non mesuré, pas servi par le mini ; aucune reprise d'un fichier coupé au milieu ; un seul essai.
+- Suite : décider avec Sam du lien de test de l'iPad (même réseau que le mini) ; reprise des téléchargements coupés ; la mort du GPU à l'arrivée du lointain après une scène spatiale. (Les entrées 16:45–17:40 de ce jour portent l'heure de Paris, pas UTC.)
+
 ### 2026-12-09 17:40 UTC — M2 : le worker de la scène allège ses allocations, image identique (décision de Sam)
 
 - Contribution : stratégie §7 (préparer les données sans gaspillage) ; décision de Sam du 9 déc. « travail évité, image identique ».
