@@ -146,7 +146,13 @@ async function compressedCube(device: GPUDevice, tier: EarthTier): Promise<GPUTe
   for (const p of faces) p.catch(() => {});
   try {
     for (let f = 0; f < 6; f++) {
-      const k = await faces[f]!;
+      // (a face that failed — a download cut mid-body, the transcoder's error — asked once more before the whole cube goes to the JPEGs:
+      // their rgba8 cube is four times the compressed one's memory, 128 MiB at 2048², and on the iPad over KLAX, 9 Dec 2026, that
+      // fallback's 96 MiB more came as iOS closed Safari's GPU process)
+      const k = await faces[f]!.catch((e) => {
+        console.warn(`Compressed Earth map face ${f} failed, asked again:`, e);
+        return ktxLevels(KTX[tier][f]!, target, KTX_PRIORITY.earth);
+      });
       cube ??= device.createTexture({
         size: [k.width, k.height, 6],
         format: ktxFormat(target),
