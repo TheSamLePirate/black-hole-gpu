@@ -118,6 +118,63 @@ function followSyslog() {
  */
 const PMD3 = `${process.env.HOME}/.venvs/pmd3/bin/pymobiledevice3`;
 const mem = { last: "", peak: { gpu: 0, content: 0, safari: 0 }, on: false, samples: 0, failed: 0 };
+/** Safari's page processes now [MiB of physical footprint, pid], or null without the tunnel. */
+async function pagesWithPids(): Promise<{ mib: number; pid: number }[] | null> {
+  const p = Bun.spawn(
+    [PMD3, "developer", "dvt", "sysmon", "process", "single", "--tunnel", "", "-k", "name", "-k", "pid", "-k", "physFootprint"],
+    { stdout: "pipe", stderr: "ignore" },
+  );
+  try {
+    const rows = JSON.parse(await new Response(p.stdout).text()) as { name?: string; pid?: number; physFootprint?: number }[];
+    return rows
+      .filter((r) => r.name === "com.apple.WebKit.WebContent")
+      .map((r) => ({ mib: Math.round((r.physFootprint ?? 0) / 2 ** 20), pid: r.pid ?? 0 }));
+  } catch {
+    return null;
+  }
+}
+async function pagesNow(): Promise<number[] | null> {
+  return (await pagesWithPids())?.map((p) => p.mib) ?? null;
+}
+/**
+ * --kill-leftover: Safari's page processes of 1 GiB or more stopped before the run — the game's pages the runs before left alive
+ * (a WebDriver window closed on the iPad keeps its page: 1.5–2 GiB for minutes, measured 9 Dec 2026). Authorised by Sam for the
+ * lightenings' A/B (9 Dec 2026): a page process only, never an app; one of his tabs that heavy would be reloaded. Never by default.
+ */
+async function killLeftover() {
+  const pages = await pagesWithPids();
+  if (!pages) return say("kill-leftover: no snapshot (pymobiledevice3's tunnel) — nothing stopped");
+  const big = pages.filter((p) => p.mib >= 1024 && p.pid > 0);
+  for (const p of big)
+    Bun.spawnSync(["xcrun", "devicectl", "device", "process", "terminate", "--device", IPAD_UDID, "--pid", String(p.pid)], {
+      stdout: "ignore",
+      stderr: "ignore",
+    });
+  say(`kill-leftover: ${big.length ? big.map((p) => `page ${p.pid} (${p.mib} MiB)`).join(", ") : "no page of 1 GiB or more"} stopped`);
+  if (big.length) await Bun.sleep(3000);
+}
+/**
+ * Waits until no page of a run before weighs 500 MiB or more (at most --leftover-wait s, 240 by default; 0: not waited). The A/B of
+ * 9 Dec 2026: the last run's game page lived on 1.5–1.8 GiB for minutes into the next run, and the kills followed its size — 7 in 9
+ * with 1.4 GiB or more left, 1 in 9 under 1 GiB —, whatever was measured.
+ */
+async function waitLeftover() {
+  const max = Number(arg("leftover-wait", "240"));
+  if (!(max > 0)) return;
+  const t = Date.now();
+  let first: number[] | null = null;
+  for (;;) {
+    const pages = await pagesNow();
+    if (!pages) return say("leftover: no snapshot (pymobiledevice3's tunnel) — not waited");
+    first ??= pages;
+    const big = pages.filter((m) => m >= 500);
+    const s = Math.round((Date.now() - t) / 1000);
+    if (!big.length)
+      return say(`LEFTOVER none ≥ 500 MiB (pages ${pages.join("+") || "none"} MiB; at first ${first.join("+") || "none"}; waited ${s} s)`);
+    if (s >= max) return say(`LEFTOVER still ${big.join("+")} MiB after ${s} s (at first ${first.join("+")}) — the run goes on with it`);
+    await Bun.sleep(5000);
+  }
+}
 function followMemory() {
   mem.on = true;
   void (async () => {
@@ -274,7 +331,8 @@ class IPad {
         (e) => say(`close: ${what} failed — ${String(e).slice(0, 160)}`),
       );
     const handles = (await step("window handles", this.wd("GET", "/window/handles"))) as string[] | undefined;
-    await step("about:blank", this.wd("POST", "/url", { url: "about:blank" }));
+    // (no about:blank first: Safari kept the game's page in its back-forward cache, 1.5 GiB alive minutes into the next run —
+    //  9 Dec 2026; the window closed, its page goes — pagehide, not persisted, releases the GPU all the same)
     // (every tab of the session's window closed — a page reloaded after a GPU loss may have opened none, but be sure)
     for (const h of handles ?? [null]) {
       if (h) await step("switch", this.wd("POST", "/window", { handle: h }));
@@ -631,6 +689,8 @@ try {
     await Bun.sleep(4000);
   }
   if (!argv.includes("--no-syslog")) followSyslog();
+  if (argv.includes("--kill-leftover")) await killLeftover();
+  await waitLeftover();
   if (!argv.includes("--no-mem")) followMemory();
   ipad = await IPad.open();
   // (--repeat <n>: n runs in the one session — Sam, 9 Dec 2026: iPadOS keeps a Safari window for every WebDriver session, closing
