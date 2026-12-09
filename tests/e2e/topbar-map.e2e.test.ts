@@ -113,12 +113,12 @@ interface Snap {
  * - render-held: the capture (and a render started in the box) keeps the page in its offline render — the camera held, the
  *   modes refused (« An offline render is running: stop it first ») — after its box is closed by Escape; the only way out is
  *   the box opened again and its Close (renderdialog.ts setActive).
- * - more-under-window: the ⋯ menu is drawn at z 45 (style.css .tb-menu), inside the windows' band 40–49
- *   (ui/wm/window-manager.ts): an entry of ⋯ lies under a window in front (the sky's, the music's).
+ * (more-under-window — the ⋯ menu at z 45 inside the windows' band 40–49, an entry under a window in front — was one until
+ *  PLAN-MENU-HAUT MH1, Sam's M3: the bar's menus now over every window (ui/layers.ts). An entry of ⋯ not clickable is now
+ *  an error of this test.)
  */
 const FINDINGS: Record<string, (e: { left: string[]; error?: string }) => boolean> = {
   "render-held": (e) => e.left.includes("render:held"),
-  "more-under-window": (e) => !!e.error && /\.tb-menu \[data-action=.*is not clickable/.test(e.error) && /skp-|mp-|wm-win/.test(e.error),
 };
 const findingsOf = (e: { left: string[]; error?: string }) => Object.keys(FINDINGS).filter((k) => FINDINGS[k]!(e));
 
@@ -410,7 +410,7 @@ describe.skipIf(!E2E)("topbar-map: the top bar measured in the real page, every 
     console.log(`  findings (kept for Sam): ${found.length}\n    ${found.join("\n    ")}`);
     const other = (e: Effect) => ({
       left: e.left.filter((x) => !(x === "render:held" && FINDINGS["render-held"]!(e))),
-      error: e.error && !FINDINGS["more-under-window"]!(e) ? e.error : undefined,
+      error: e.error,
     });
     expect(
       effects

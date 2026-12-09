@@ -523,6 +523,7 @@ is written there, and is not brought back by `remote.ts`. Test: `tests/e2e-emit.
     | a surface's « layer » read as the title's (`ui-explore`, first run) | the field read the stack's FRONT entry, not the surface's own | read the entry the surface added (the last of the stack); measure the thing named, not its neighbour |
     | figures read before the screens were looked at (`ui-explore`, first run: Sam saw the title, the report did not) | the agent's brief asked for the numbers first | the setup's shot (`setup.png`) is looked at before any figure; a brief to an agent asks for it first |
     | a wait missed in silence | `waitFor(…).catch(() => {})` | `app.waitOptional(…)` (guard `e2e-honesty`) |
+    | the bar's handle drawn but « not reachable », `elementsFromPoint` giving only `<html>` (`topbar-states`, 3 runs in 4, 9 Dec) | measured just after the title closed: a menu's View Transition (`ui/menu/router.ts`) lays the browser's `::view-transition` over the whole page while it runs — every point hits `<html>` | before a click or a reachability measure after a menu, wait until `document.getAnimations()` has no `::view-transition` pseudo-element (`topbar-states`' `measure`) |
 
     A file that opens surfaces through `__bh.ui` calls `assertInGame(` — or says in a `// UI-STATE:` header line which menus it
     measures over on purpose (`ui-graph-census`: the title in its stage 1).

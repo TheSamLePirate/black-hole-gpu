@@ -2,6 +2,8 @@
 // Pure TypeScript, zero DOM dependencies: verified statically in Bun and grounded against src/ by
 // scripts/ui-graph.ts. Serves as the living reference before and during the UI overhaul.
 
+import { type BarFamily, Z } from "../layers.ts";
+
 export type TopbarModeId = "ship" | "foot" | "free" | "photo" | "plane" | "space" | "airport" | "studio";
 export type TitleModeId = "foot" | "plane" | "ship" | "airport" | "free" | "space" | "studio";
 export type PauseModeId = "foot" | "plane" | "ship" | "free" | "airport" | "space" | "studio";
@@ -22,14 +24,16 @@ export type AnyModeId = TopbarModeId | TitleModeId | ImplicitModeId;
 
 export type SurfaceKind = "fullscreen" | "modal" | "window" | "drawer" | "popover" | "bar" | "hud" | "overlay" | "wheel" | "embedded";
 
-export type ZTier = "hud" | "chrome" | "panel" | "window" | "popover" | "modal" | "screen" | "alert" | "toast" | "tip";
+export type ZTier = "hud" | "chrome" | "panel" | "window" | "popover" | "bar" | "modal" | "screen" | "alert" | "toast" | "tip";
 
+/** (the windows and popovers under the top bar and its menus, under the modals: Sam's M3, ui/layers.ts Z) */
 export const Z_TIER_RANGE: Record<ZTier, readonly [number, number]> = {
   hud: [1, 2],
   chrome: [3, 35],
   panel: [4, 38],
-  window: [39, 49],
-  popover: [39, 49],
+  window: [39, Z.windowMax],
+  popover: [39, Z.windowMax],
+  bar: [Z.bar, Z.barMenu],
   modal: [50, 59],
   screen: [50, 59],
   alert: [60, 69],
@@ -42,7 +46,8 @@ export const Z_TIER_RANGE_TARGET: Record<ZTier, readonly [number, number]> = {
   chrome: [100, 149],
   panel: [150, 199],
   window: [200, 299],
-  popover: [350, 399],
+  popover: [350, 389],
+  bar: [390, 399],
   modal: [400, 449],
   screen: [500, 549],
   alert: [600, 699],
@@ -224,8 +229,10 @@ export interface TopbarStateSpec {
   bar: "shown" | "hidden";
   /** drawn dimmed (a filter: the pause) */
   dimmed?: boolean;
-  /** its handle drawn (the bar hidden by its button) */
+  /** its handle drawn (the bar hidden by its button, or out under a full screen) — and a click reaches it */
   handle?: boolean;
+  /** the state's family (Sam's M4, ui/layers.ts barFamily): its rule in style.css */
+  family: BarFamily;
   /** its entries a click reaches: all of them, or none (a menu over them) */
   reachable: "all" | "none";
   /** the state cannot be entered from the interface here (why) */

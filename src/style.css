@@ -16,7 +16,12 @@
   --z-chrome: 3;
   --z-panel: 4;
   --z-popover: 40;
+  /* (PLAN-MENU-HAUT MH1, Sam's M3: the windows (40–47) < the top bar and its menus < the modals — ui/layers.ts) */
+  --z-window-max: 47;
+  --z-bar: 48;
+  --z-bar-menu: 49;
   --z-modal: 50;
+  --z-full-handle: 59;
   --z-alert: 60;
   --z-toast: 70;
   --z-tip: 72;
@@ -76,7 +81,7 @@ body.studio {
   background: #000;
 }
 /* (#film-stack: a film's multiple exposure laid over the view — __bh.film.stack, PV5) */
-body.studio > *:not(#view):not(canvas.fl-hud):not(#studio-bar):not(#film-stack):not(script):not(style) {
+body.studio > *:not(#view):not(canvas.fl-hud):not(#studio-bar):not(#film-stack):not(.tb-handle):not(script):not(style) {
   visibility: hidden !important;
 }
 body.studio.studio-nohud > canvas.fl-hud {
@@ -2032,7 +2037,7 @@ body .sp-tooltip, #tip {
    the mode's group, the time, the actions; hidden, a slim handle (TARS in it) at the top brings it back.
    No backdrop blur: always shown, the browser would re-blur the changing image under it every frame */
 #topbar {
-  position: fixed; top: 8px; left: 50%; transform: translateX(-50%); z-index: 30;
+  position: fixed; top: 8px; left: 50%; transform: translateX(-50%); z-index: var(--z-bar);
   display: flex; align-items: center; height: 44px; box-sizing: border-box; padding: 0 6px 0 4px;
   max-width: calc(100vw - 16px); white-space: nowrap;
   font-family: var(--hud-font); color: var(--hud-text);
@@ -2112,7 +2117,7 @@ body .sp-tooltip, #tip {
 .tb-hide { width: 26px; color: var(--hud-dim); }
 .tb-acts { gap: 1px; padding: 0 4px; }
 .tb-menu {
-  position: fixed; z-index: 45; width: 240px; padding: 4px; border-radius: 6px; display: flex; flex-direction: column; gap: 1px;
+  position: fixed; z-index: var(--z-bar-menu); width: 240px; padding: 4px; border-radius: 6px; display: flex; flex-direction: column; gap: 1px;
   background: rgba(8, 13, 24, 0.96); border: 1px solid rgba(160, 210, 255, 0.16); box-shadow: 0 16px 40px rgba(0, 0, 0, 0.6);
   font-family: var(--hud-font); color: var(--hud-text);
 }
@@ -2129,7 +2134,7 @@ body .sp-tooltip, #tip {
 
 /* hidden: the handle — TARS breathing in it, a chevron —, a click brings the bar back */
 .tb-handle {
-  all: unset; box-sizing: border-box; cursor: pointer; position: fixed; top: 0; left: 50%; transform: translateX(-50%); z-index: 30;
+  all: unset; box-sizing: border-box; cursor: pointer; position: fixed; top: 0; left: 50%; transform: translateX(-50%); z-index: var(--z-bar);
   display: inline-flex; align-items: center; gap: 6px; height: 22px; padding: 0 12px; border-radius: 0 0 6px 6px;
   color: rgb(var(--tc)); --tc: 140, 255, 190;
   background: rgba(8, 13, 24, 0.82); border: 1px solid var(--hud-edge); border-top: 0;
@@ -2137,6 +2142,13 @@ body .sp-tooltip, #tip {
 .tb-handle[hidden] { display: none; }
 .tb-handle .tb-ic { width: 14px; height: 14px; color: var(--hud-dim); }
 .tb-handle:hover { background: rgba(14, 24, 40, 0.95); }
+/* ---- the bar by the game state's family (PLAN-MENU-HAUT MH1, Sam's M4 — ui/layers.ts barFamily, set by ui/topbar.ts):
+   one rule each, here only. Full screens (title, replay, airport view, studio): the bar out, its handle shown over them —
+   TARS's alone there —; menus (pause, settings): the bar dimmed, its clicks taken; work views (telescope, photo): active */
+body[data-bar-family="full"] #topbar, body[data-bar-family="full"] .tb-menu, body[data-bar-family="full"] .tp-menu { display: none !important; }
+body[data-bar-family="full"]:not(.hide-ui):not(.benching) .tb-handle { display: inline-flex !important; visibility: visible !important; z-index: var(--z-full-handle); }
+body[data-bar-family="full"] .tb-handle > .tb-ic { display: none; }
+body[data-bar-family="menu"] #topbar, body[data-bar-family="menu"] .tb-handle { filter: saturate(0.6) brightness(0.8); pointer-events: none; }
 /* (the status pill under the bar, opened by the bar's ⓘ — I; shut, the bar says it all) */
 body.has-topbar:not(.topbar-hidden) #hud { top: calc(var(--tb-bottom, 52px) + 8px); }
 body.has-topbar #hud:not(.open) { visibility: hidden; }
@@ -2190,7 +2202,7 @@ body.has-topbar:not(.topbar-hidden) #panel.sp.collapsed { display: none; }
 .tp-rec.on svg { opacity: 1; animation: tp-blink 1s steps(2, start) infinite; }
 @keyframes tp-blink { to { visibility: hidden; } }
 .tp-menu {
-  position: fixed; z-index: 45; width: 190px; max-height: min(60vh, 440px); overflow-y: auto; padding: 4px; border-radius: 6px;
+  position: fixed; z-index: var(--z-bar-menu); width: 190px; max-height: min(60vh, 440px); overflow-y: auto; padding: 4px; border-radius: 6px;
   background: rgba(8, 13, 24, 0.96); border: 1px solid rgba(160, 210, 255, 0.16); box-shadow: 0 16px 40px rgba(0, 0, 0, 0.6);
   display: flex; flex-direction: column; gap: 1px; font-family: var(--hud-font);
 }

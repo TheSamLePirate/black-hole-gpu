@@ -18,6 +18,7 @@ export default {
   More: "Plus",
   "Hide the bar (the handle at the top brings it back)": "Masquer la barre (la poignée en haut la fait revenir)",
   "Show the bar": "Afficher la barre",
+  "TARS (the bar comes back with the game)": "TARS (la barre revient avec le jeu)",
   "Mode: {0}": "Mode : {0}",
   "Esc: back to {0}": "Échap : retour à {0}",
   "V (last view)": "V (dernière vue)",

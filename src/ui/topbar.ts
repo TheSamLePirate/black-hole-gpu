@@ -9,6 +9,7 @@ import { GAME_MODES } from "../game/modes";
 import { t } from "../i18n";
 import { store } from "../util/storage";
 import { el as h } from "./kit";
+import { type BarFamily, barFamily } from "./layers";
 import { TarsOrb } from "./tars/orb";
 
 /** The four modes' line icons (24 × 24). */
@@ -186,6 +187,8 @@ export class TopBar {
   private bottom = -1;
   mode: GameMode = "free";
   hidden = false;
+  /** the family of the game's state (Sam's M4, ui/layers.ts): published as body[data-bar-family], style.css's rules */
+  family: BarFamily = "play";
 
   constructor(d: TopBarDeps) {
     this.el.id = "topbar";
@@ -243,7 +246,8 @@ export class TopBar {
     this.handle.append(this.handleOrb.el, svg('<path d="M7 10l5 5 5-5"/>'));
     this.handle.dataset.tip = t("Show the bar");
     this.handle.dataset.testid = "topbar-handle";
-    this.handle.onclick = () => this.hide(false);
+    // (over a full screen the handle is TARS's alone — the bar comes back with the game —; else it brings the bar back)
+    this.handle.onclick = () => (this.family === "full" ? d.tars() : this.hide(false));
     this.el.append(
       this.tarsBtn,
       tabs,
@@ -262,6 +266,14 @@ export class TopBar {
     document.body.append(this.el, this.handle, this.menu);
     document.body.classList.add("has-topbar");
     this.hide(store.get(HIDDEN_KEY) === "1", false);
+    // (the state's family follows the page's own marks: the body's classes, the settings' dialog appended to it)
+    this.syncFamily();
+    if (typeof MutationObserver !== "undefined")
+      new MutationObserver(() => this.syncFamily()).observe(document.body, {
+        attributes: true,
+        attributeFilter: ["class"],
+        childList: true,
+      });
     this.setMode("free");
     addEventListener("resize", () => {
       this.holdW = 0;
@@ -364,6 +376,21 @@ export class TopBar {
     if (b.dataset.tip !== tip) b.dataset.tip = tip;
   }
 
+  /** The state's family now (M4): a full screen hides the bar and shows its handle (TARS's), a menu dims the bar and
+   *  takes its clicks, a work view keeps it — style.css, body[data-bar-family]. */
+  private syncFamily() {
+    const b = document.body;
+    const f = barFamily(new Set(b.classList), !!b.querySelector(":scope > .pls-root"));
+    if (f === this.family && b.dataset.barFamily === f) return;
+    const wasFull = this.family === "full";
+    this.family = f;
+    b.dataset.barFamily = f;
+    this.menu.hidden = true;
+    this.handle.dataset.tip = f === "full" ? t("TARS (the bar comes back with the game)") : t("Show the bar");
+    // (back from a full screen: measured again at once, its entries where they belong)
+    if (wasFull && !this.hidden) this.fit(true);
+  }
+
   /** Hidden: the handle alone (TARS in it); remembered. */
   hide(on: boolean, save = true) {
     this.hidden = on;
@@ -392,7 +419,7 @@ export class TopBar {
    *  shrank resizes nothing on the bar). */
   fit(now = false) {
     const at = performance.now();
-    if (this.hidden || (!now && at - this.fitAt < (this.dirty ? 500 : 3000))) return;
+    if (this.hidden || this.family === "full" || (!now && at - this.fitAt < (this.dirty ? 500 : 3000))) return;
     this.fitAt = at;
     this.dirty = false;
     const shown = this.items.filter(({ el, secondary }) => !el.classList.contains("tb-off") && !secondary);

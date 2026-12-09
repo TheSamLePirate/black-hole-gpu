@@ -13,6 +13,9 @@ import { assertInGame } from "./lib/ui";
 // states it proves the game back in play (assertInGame).
 // What it learns: passing, the bar's state map (remote-results/topbar-states/report.json → docs/progress/verification/
 // topbar-states.json) is complete and every state is left back to play; failing, which state could not be entered or left.
+// Since PLAN-MENU-HAUT MH1 (Sam's M4): each state's family (body[data-bar-family], ui/layers.ts) and its rule in the page —
+// a full screen: the bar out, its handle shown and reachable; a menu: the bar dimmed, nothing reachable; play and work
+// views: the bar shown, not dimmed, reachable. Failing test 3 names the state and the rule it broke.
 // Done when: every state entered (or its refusal said), measured, left — 0 JS error. Duration: ~3 min.
 
 const OUT = "remote-results/topbar-states";
@@ -24,6 +27,11 @@ interface Measure {
   menus: { title: string | null; pause: string | null; settings: string | null; entry: boolean };
   bar: boolean;
   handle: boolean;
+  /** the handle on top where it is drawn (a click lands on it) */
+  handleReach: boolean;
+  /** what is on top at the handle's centre when it is not the handle */
+  handleOver?: string;
+  family: string;
   dimmed: boolean;
   shown: string[];
   more: string[];
@@ -46,8 +54,12 @@ const MEASURE = `(() => {
     if (top && (top === el || el.contains(top))) reachable.push(key);
   }
   const f = bar ? getComputedStyle(bar).filter : "none";
-  return { flags: [...document.body.classList].sort(), menus: __bh.menu.state(), bar: vis(bar), handle: vis(handle),
-    dimmed: !!f && f !== "none", shown, more, reachable };
+  let handleReach = false, handleOver;
+  if (handle && vis(handle)) { const b = handle.getBoundingClientRect(); const top = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
+    handleReach = !!top && (top === handle || handle.contains(top));
+    if (!handleReach && top) handleOver = top.tagName.toLowerCase() + (top.id ? "#" + top.id : "") + (typeof top.className === "string" && top.className ? "." + top.className.split(" ").join(".") : "") + " z " + getComputedStyle(top).zIndex; }
+  return { flags: [...document.body.classList].sort(), menus: __bh.menu.state(), bar: vis(bar), handle: vis(handle), handleReach, handleOver,
+    family: document.body.dataset.barFamily || "", dimmed: !!f && f !== "none", shown, more, reachable };
 })()`;
 
 describe.skipIf(!E2E)("topbar-states: the top bar in the game's other states, in the real page", () => {
@@ -82,6 +94,12 @@ describe.skipIf(!E2E)("topbar-states: the top bar in the game's other states, in
       refused = `threw: ${String(e).slice(0, 160)}`;
     }
     await frames(8);
+    // (a menu's View Transition — ui/menu/router.ts — lays the browser's ::view-transition over the page while it runs:
+    //  every point then hits <html>, nothing is clickable; measured once it is over — seen 9 Dec 2026, after the title)
+    await app.waitOptional(
+      `!document.getAnimations().some((a) => String(a.effect?.pseudoElement ?? "").startsWith("::view-transition"))`,
+      3_000,
+    );
     const m = (await app.js<Omit<Measure, "state">>(MEASURE)) as Measure;
     m.state = state;
     if (refused) m.refused = refused;
@@ -203,7 +221,7 @@ describe.skipIf(!E2E)("topbar-states: the top bar in the game's other states, in
     await measure("after-airport", none, none);
     for (const m of measures)
       console.log(
-        `  ${m.state.padEnd(17)} bar ${m.bar ? "●" : "○"} handle ${m.handle ? "●" : "○"}${m.dimmed ? " dimmed" : ""} shown ${String(m.shown.length).padStart(2)} reachable ${String(m.reachable.length).padStart(2)} ⋯ ${String(m.more.length).padStart(2)}${m.refused ? `  REFUSED ${m.refused}` : ""}  menus ${JSON.stringify(m.menus)}  flags ${m.flags.filter((f) => !["has-topbar", "piloting"].includes(f)).join(" ")}`,
+        `  ${m.state.padEnd(17)} ${m.family.padEnd(5)} bar ${m.bar ? "●" : "○"} handle ${m.handle ? (m.handleReach ? "●" : `◐ under ${m.handleOver}`) : "○"}${m.dimmed ? " dimmed" : ""} shown ${String(m.shown.length).padStart(2)} reachable ${String(m.reachable.length).padStart(2)} ⋯ ${String(m.more.length).padStart(2)}${m.refused ? `  REFUSED ${m.refused}` : ""}  menus ${JSON.stringify(m.menus)}  flags ${m.flags.filter((f) => !["has-topbar", "piloting"].includes(f)).join(" ")}`,
       );
     writeFileSync(`${OUT}/report.json`, JSON.stringify({ measures, errors: app.cdp.errors }, null, 1));
     await app.stepDone(`${measures.length} états mesurés, ${measures.filter((m) => m.refused).length} refusés`);
@@ -214,5 +232,40 @@ describe.skipIf(!E2E)("topbar-states: the top bar in the game's other states, in
     expect(measures.length).toBe(12);
     expect(app.cdp.errors).toEqual([]);
     await app.stepDone("ok");
+  });
+
+  test("3. each state in its family, the family's rule held in the page (M4)", () => {
+    const FAMILY: Record<string, string> = {
+      play: "play",
+      pause: "menu",
+      settings: "menu",
+      title: "full",
+      "bar-hidden": "play",
+      "interface-hidden": "play",
+      telescope: "work",
+      replay: "full",
+      "phone-upright": "play",
+      "phone-side": "play",
+      airport: "full",
+      "after-airport": "play",
+    };
+    const broken: string[] = [];
+    for (const m of measures) {
+      if (m.family !== FAMILY[m.state]) broken.push(`${m.state}: family ${m.family}, expected ${FAMILY[m.state]}`);
+      if (m.family === "full" && (m.bar || !m.handle || !m.handleReach))
+        broken.push(`${m.state}: full screen — bar ${m.bar}, handle ${m.handle}, reachable ${m.handleReach}`);
+      if (m.state === "bar-hidden" && (m.bar || !m.handle || !m.handleReach))
+        broken.push(`bar-hidden: bar ${m.bar}, handle ${m.handle}, reachable ${m.handleReach} (over it: ${m.handleOver})`);
+      if (m.family === "menu" && (!m.dimmed || m.reachable.length))
+        broken.push(`${m.state}: menu — dimmed ${m.dimmed}, ${m.reachable.length} reachable`);
+      if (
+        (m.family === "play" || m.family === "work") &&
+        m.state !== "bar-hidden" &&
+        !m.refused &&
+        (m.dimmed || !m.bar || !m.reachable.length)
+      )
+        broken.push(`${m.state}: ${m.family} — bar ${m.bar}, dimmed ${m.dimmed}, ${m.reachable.length} reachable`);
+    }
+    expect(broken).toEqual([]);
   });
 });

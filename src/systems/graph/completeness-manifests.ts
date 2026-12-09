@@ -456,6 +456,7 @@ export const UI_ROOT_OWNERS: Record<string, PillarOwner> = {
   "telescope.ts": "ui-graph",
   "timepanel.ts": "settings-graph",
   "topbar.ts": "ui-graph",
+  "layers.ts": "ui-graph",
   "touchflight.ts": "ui-graph",
   "transport.ts": "ui-graph",
   "unitsys.ts": "ui-graph",

@@ -1,7 +1,7 @@
 {
  "source": "tests/e2e/topbar-map.e2e.test.ts (remote-results/topbar-map/report.json)",
- "date": "2026-12-09T02:44Z",
- "commit": "50733af18",
+ "date": "2026-12-09T03:38Z",
+ "commit": "cb98c11db",
  "machine": "M1 Max (this Mac)",
  "states": [
   {
@@ -148,11 +148,11 @@
     "time-clock",
     "time-record",
     "btn-camera",
+    "topbar-atlas",
     "topbar-more",
     "topbar-hide"
    ],
    "more": [
-    "topbar-atlas",
     "topbar-tripod",
     "topbar-skyevents",
     "topbar-observe",
@@ -445,11 +445,11 @@
     "time-clock",
     "time-record",
     "btn-camera",
+    "topbar-atlas",
     "topbar-more",
     "topbar-hide"
    ],
    "more": [
-    "topbar-atlas",
     "topbar-tripod",
     "topbar-skyevents",
     "topbar-observe",
@@ -741,11 +741,11 @@
     "time-clock",
     "time-record",
     "btn-camera",
+    "topbar-atlas",
     "topbar-more",
     "topbar-hide"
    ],
    "more": [
-    "topbar-atlas",
     "topbar-tripod",
     "topbar-skyevents",
     "topbar-observe",
@@ -936,7 +936,7 @@
      ],
      "flags": [],
      "actions": [],
-     "z": 48,
+     "z": 46,
      "escCloses": true,
      "reachable": true,
      "clickCloses": true,
@@ -951,7 +951,7 @@
      ],
      "flags": [],
      "actions": [],
-     "z": 48,
+     "z": 46,
      "escCloses": true,
      "reachable": true,
      "clickCloses": true,
@@ -966,7 +966,7 @@
      ],
      "flags": [],
      "actions": [],
-     "z": 48,
+     "z": 46,
      "escCloses": true,
      "reachable": true,
      "clickCloses": true,
@@ -981,7 +981,7 @@
      ],
      "flags": [],
      "actions": [],
-     "z": 48,
+     "z": 46,
      "escCloses": true,
      "reachable": true,
      "clickCloses": true,
@@ -996,7 +996,7 @@
      ],
      "flags": [],
      "actions": [],
-     "z": 48,
+     "z": 46,
      "escCloses": true,
      "reachable": true,
      "clickCloses": true,
@@ -1011,7 +1011,7 @@
      ],
      "flags": [],
      "actions": [],
-     "z": 48,
+     "z": 46,
      "escCloses": true,
      "reachable": true,
      "clickCloses": true,
@@ -1026,7 +1026,7 @@
      ],
      "flags": [],
      "actions": [],
-     "z": 48,
+     "z": 46,
      "escCloses": true,
      "reachable": true,
      "clickCloses": true,
@@ -1041,7 +1041,7 @@
      ],
      "flags": [],
      "actions": [],
-     "z": 48,
+     "z": 46,
      "escCloses": true,
      "reachable": true,
      "clickCloses": true,
@@ -1056,7 +1056,7 @@
      ],
      "flags": [],
      "actions": [],
-     "z": 48,
+     "z": 46,
      "escCloses": true,
      "reachable": true,
      "clickCloses": true,
@@ -1071,7 +1071,7 @@
      ],
      "flags": [],
      "actions": [],
-     "z": 48,
+     "z": 46,
      "escCloses": true,
      "reachable": true,
      "clickCloses": true,
@@ -1086,7 +1086,7 @@
      ],
      "flags": [],
      "actions": [],
-     "z": 48,
+     "z": 46,
      "escCloses": true,
      "reachable": true,
      "clickCloses": true,
@@ -1101,7 +1101,7 @@
      ],
      "flags": [],
      "actions": [],
-     "z": 48,
+     "z": 46,
      "escCloses": true,
      "reachable": true,
      "clickCloses": true,
@@ -1317,7 +1317,9 @@
      "opened": [],
      "windows": [],
      "flags": [],
-     "actions": [],
+     "actions": [
+      "cycle of 2"
+     ],
      "z": null,
      "escCloses": null,
      "reachable": null,
@@ -1328,7 +1330,9 @@
      "opened": [],
      "windows": [],
      "flags": [],
-     "actions": [],
+     "actions": [
+      "cycle of 2"
+     ],
      "z": null,
      "escCloses": null,
      "reachable": null,
@@ -1339,7 +1343,9 @@
      "opened": [],
      "windows": [],
      "flags": [],
-     "actions": [],
+     "actions": [
+      "cycle of 2"
+     ],
      "z": null,
      "escCloses": null,
      "reachable": null,
@@ -1350,7 +1356,9 @@
      "opened": [],
      "windows": [],
      "flags": [],
-     "actions": [],
+     "actions": [
+      "cycle of 2"
+     ],
      "z": null,
      "escCloses": null,
      "reachable": null,
@@ -1361,7 +1369,9 @@
      "opened": [],
      "windows": [],
      "flags": [],
-     "actions": [],
+     "actions": [
+      "cycle of 2"
+     ],
      "z": null,
      "escCloses": null,
      "reachable": null,
@@ -1372,7 +1382,9 @@
      "opened": [],
      "windows": [],
      "flags": [],
-     "actions": [],
+     "actions": [
+      "cycle of 2"
+     ],
      "z": null,
      "escCloses": null,
      "reachable": null,
@@ -1383,7 +1395,9 @@
      "opened": [],
      "windows": [],
      "flags": [],
-     "actions": [],
+     "actions": [
+      "cycle of 2"
+     ],
      "z": null,
      "escCloses": null,
      "reachable": null,
@@ -1394,7 +1408,9 @@
      "opened": [],
      "windows": [],
      "flags": [],
-     "actions": [],
+     "actions": [
+      "cycle of 2"
+     ],
      "z": null,
      "escCloses": null,
      "reachable": null,
@@ -1405,7 +1421,9 @@
      "opened": [],
      "windows": [],
      "flags": [],
-     "actions": [],
+     "actions": [
+      "cycle of 2"
+     ],
      "z": null,
      "escCloses": null,
      "reachable": null,
@@ -1416,7 +1434,9 @@
      "opened": [],
      "windows": [],
      "flags": [],
-     "actions": [],
+     "actions": [
+      "cycle of 2"
+     ],
      "z": null,
      "escCloses": null,
      "reachable": null,
@@ -1427,7 +1447,9 @@
      "opened": [],
      "windows": [],
      "flags": [],
-     "actions": [],
+     "actions": [
+      "cycle of 2"
+     ],
      "z": null,
      "escCloses": null,
      "reachable": null,
@@ -1438,7 +1460,9 @@
      "opened": [],
      "windows": [],
      "flags": [],
-     "actions": [],
+     "actions": [
+      "cycle of 2"
+     ],
      "z": null,
      "escCloses": null,
      "reachable": null,
@@ -1483,7 +1507,7 @@
      ],
      "flags": [],
      "actions": [],
-     "z": 48,
+     "z": 46,
      "escCloses": true,
      "reachable": true,
      "clickCloses": true,
@@ -1498,7 +1522,7 @@
      ],
      "flags": [],
      "actions": [],
-     "z": 48,
+     "z": 46,
      "escCloses": true,
      "reachable": true,
      "clickCloses": true,
@@ -1513,7 +1537,7 @@
      ],
      "flags": [],
      "actions": [],
-     "z": 48,
+     "z": 46,
      "escCloses": true,
      "reachable": true,
      "clickCloses": true,
@@ -1528,7 +1552,7 @@
      ],
      "flags": [],
      "actions": [],
-     "z": 48,
+     "z": 46,
      "escCloses": true,
      "reachable": true,
      "clickCloses": true,
@@ -1543,7 +1567,7 @@
      ],
      "flags": [],
      "actions": [],
-     "z": 48,
+     "z": 46,
      "escCloses": true,
      "reachable": true,
      "clickCloses": true,
@@ -1558,7 +1582,7 @@
      ],
      "flags": [],
      "actions": [],
-     "z": 48,
+     "z": 46,
      "escCloses": true,
      "reachable": true,
      "clickCloses": true,
@@ -1573,7 +1597,7 @@
      ],
      "flags": [],
      "actions": [],
-     "z": 48,
+     "z": 46,
      "escCloses": true,
      "reachable": true,
      "clickCloses": true,
@@ -1588,7 +1612,7 @@
      ],
      "flags": [],
      "actions": [],
-     "z": 48,
+     "z": 46,
      "escCloses": true,
      "reachable": true,
      "clickCloses": true,
@@ -1603,7 +1627,7 @@
      ],
      "flags": [],
      "actions": [],
-     "z": 48,
+     "z": 46,
      "escCloses": true,
      "reachable": true,
      "clickCloses": true,
@@ -1618,7 +1642,7 @@
      ],
      "flags": [],
      "actions": [],
-     "z": 48,
+     "z": 46,
      "escCloses": true,
      "reachable": true,
      "clickCloses": true,
@@ -1633,7 +1657,7 @@
      ],
      "flags": [],
      "actions": [],
-     "z": 48,
+     "z": 46,
      "escCloses": true,
      "reachable": true,
      "clickCloses": true,
@@ -1648,7 +1672,7 @@
      ],
      "flags": [],
      "actions": [],
-     "z": 48,
+     "z": 46,
      "escCloses": true,
      "reachable": true,
      "clickCloses": true,
@@ -1815,7 +1839,7 @@
   "tb-clock-tau": {
    "id": "tb-clock-tau",
    "testid": "",
-   "label": "Ship τ00:00:10",
+   "label": "Ship τ00:00:09",
    "group": "tb-ship tb-ship-clocks",
    "shown": {
     "ranger": [
@@ -1873,7 +1897,7 @@
   "tb-clock-t": {
    "id": "tb-clock-t",
    "testid": "",
-   "label": "Far t00:00:10",
+   "label": "Far t00:00:09",
    "group": "tb-ship tb-ship-clocks",
    "shown": {
     "ranger": [
@@ -2298,10 +2322,7 @@
     ]
    },
    "inMore": [
-    "ranger/foot/1024",
-    "f35/foot/1024",
-    "a320/ship/1024",
-    "a320/foot/1024"
+    "a320/ship/1024"
    ],
    "effects": {
     "ranger/ship": {
@@ -3164,12 +3185,11 @@
      ],
      "flags": [],
      "actions": [],
-     "z": 48,
+     "z": 46,
      "escCloses": true,
      "reachable": true,
-     "clickCloses": null,
-     "left": [],
-     "error": "Error: .tb-menu [data-action=\"btn-sky\"] is not clickable: button.skp-tile > div.skp-tiles > div.skp-sec > div#sky-pop.wm-win.wm-focused > span.tb-mi-name"
+     "clickCloses": true,
+     "left": []
     },
     "ranger/foot": {
      "opened": [
@@ -3180,12 +3200,11 @@
      ],
      "flags": [],
      "actions": [],
-     "z": 48,
+     "z": 46,
      "escCloses": true,
      "reachable": true,
-     "clickCloses": null,
-     "left": [],
-     "error": "Error: .tb-menu [data-action=\"btn-sky\"] is not clickable: svg > span.skp-ti > button.skp-tile > div.skp-tiles > div.skp-sec"
+     "clickCloses": true,
+     "left": []
     },
     "ranger/free": {
      "opened": [
@@ -3196,12 +3215,11 @@
      ],
      "flags": [],
      "actions": [],
-     "z": 48,
+     "z": 46,
      "escCloses": true,
      "reachable": true,
-     "clickCloses": null,
-     "left": [],
-     "error": "Error: .tb-menu [data-action=\"btn-sky\"] is not clickable: button.skp-tile > div.skp-tiles > div.skp-sec > div#sky-pop.wm-win.wm-focused > span.tb-mi-name"
+     "clickCloses": true,
+     "left": []
     },
     "f35/ship": {
      "opened": [
@@ -3212,12 +3230,11 @@
      ],
      "flags": [],
      "actions": [],
-     "z": 48,
+     "z": 46,
      "escCloses": true,
      "reachable": true,
-     "clickCloses": null,
-     "left": [],
-     "error": "Error: .tb-menu [data-action=\"btn-sky\"] is not clickable: div#sky-pop.wm-win.wm-focused > span.tb-mi-name > button.tb-mi > div.tb-menu > canvas.fl-instr.fl-stc"
+     "clickCloses": true,
+     "left": []
     },
     "f35/foot": {
      "opened": [
@@ -3228,12 +3245,11 @@
      ],
      "flags": [],
      "actions": [],
-     "z": 48,
+     "z": 46,
      "escCloses": true,
      "reachable": true,
-     "clickCloses": null,
-     "left": [],
-     "error": "Error: .tb-menu [data-action=\"btn-sky\"] is not clickable: svg > span.skp-ti > button.skp-tile > div.skp-tiles > div.skp-sec"
+     "clickCloses": true,
+     "left": []
     },
     "f35/free": {
      "opened": [
@@ -3244,12 +3260,11 @@
      ],
      "flags": [],
      "actions": [],
-     "z": 48,
+     "z": 46,
      "escCloses": true,
      "reachable": true,
-     "clickCloses": null,
-     "left": [],
-     "error": "Error: .tb-menu [data-action=\"btn-sky\"] is not clickable: button.skp-tile > div.skp-tiles > div.skp-sec > div#sky-pop.wm-win.wm-focused > span.tb-mi-name"
+     "clickCloses": true,
+     "left": []
     },
     "a320/ship": {
      "opened": [
@@ -3260,12 +3275,11 @@
      ],
      "flags": [],
      "actions": [],
-     "z": 48,
+     "z": 46,
      "escCloses": true,
      "reachable": true,
-     "clickCloses": null,
-     "left": [],
-     "error": "Error: .tb-menu [data-action=\"btn-sky\"] is not clickable: button.skp-tile > div.skp-tiles > div.skp-sec > div#sky-pop.wm-win.wm-focused > span.tb-mi-name"
+     "clickCloses": true,
+     "left": []
     },
     "a320/foot": {
      "opened": [
@@ -3276,12 +3290,11 @@
      ],
      "flags": [],
      "actions": [],
-     "z": 48,
+     "z": 46,
      "escCloses": true,
      "reachable": true,
-     "clickCloses": null,
-     "left": [],
-     "error": "Error: .tb-menu [data-action=\"btn-sky\"] is not clickable: svg > span.skp-ti > button.skp-tile > div.skp-tiles > div.skp-sec"
+     "clickCloses": true,
+     "left": []
     },
     "a320/free": {
      "opened": [
@@ -3292,12 +3305,11 @@
      ],
      "flags": [],
      "actions": [],
-     "z": 48,
+     "z": 46,
      "escCloses": true,
      "reachable": true,
-     "clickCloses": null,
-     "left": [],
-     "error": "Error: .tb-menu [data-action=\"btn-sky\"] is not clickable: button.skp-tile > div.skp-tiles > div.skp-sec > div#sky-pop.wm-win.wm-focused > span.tb-mi-name"
+     "clickCloses": true,
+     "left": []
     }
    }
   },
@@ -3362,12 +3374,11 @@
      ],
      "flags": [],
      "actions": [],
-     "z": 48,
+     "z": 46,
      "escCloses": true,
      "reachable": true,
-     "clickCloses": null,
-     "left": [],
-     "error": "Error: .tb-menu [data-action=\"btn-music\"] is not clickable: div.mp-now > div#music-pop.wm-win.wm-focused > span.tb-mi-name > button.tb-mi > div.tb-menu"
+     "clickCloses": true,
+     "left": []
     },
     "ranger/foot": {
      "opened": [
@@ -3378,12 +3389,11 @@
      ],
      "flags": [],
      "actions": [],
-     "z": 48,
+     "z": 46,
      "escCloses": true,
      "reachable": true,
-     "clickCloses": null,
-     "left": [],
-     "error": "Error: .tb-menu [data-action=\"btn-music\"] is not clickable: h3 > div#music-pop.wm-win.wm-focused > span.tb-mi-name > button.tb-mi > div.tb-menu"
+     "clickCloses": true,
+     "left": []
     },
     "ranger/free": {
      "opened": [
@@ -3394,12 +3404,11 @@
      ],
      "flags": [],
      "actions": [],
-     "z": 48,
+     "z": 46,
      "escCloses": true,
      "reachable": true,
-     "clickCloses": null,
-     "left": [],
-     "error": "Error: .tb-menu [data-action=\"btn-music\"] is not clickable: h3 > div#music-pop.wm-win.wm-focused > span.tb-mi-name > button.tb-mi > div.tb-menu"
+     "clickCloses": true,
+     "left": []
     },
     "ranger/photo": {
      "opened": [
@@ -3410,12 +3419,11 @@
      ],
      "flags": [],
      "actions": [],
-     "z": 48,
+     "z": 46,
      "escCloses": true,
      "reachable": true,
-     "clickCloses": null,
-     "left": [],
-     "error": "Error: .tb-menu [data-action=\"btn-music\"] is not clickable: h3 > div#music-pop.wm-win.wm-focused > span.tb-mi-name > button.tb-mi > div.tb-menu"
+     "clickCloses": true,
+     "left": []
     },
     "f35/ship": {
      "opened": [
@@ -3426,12 +3434,11 @@
      ],
      "flags": [],
      "actions": [],
-     "z": 48,
+     "z": 46,
      "escCloses": true,
      "reachable": true,
-     "clickCloses": null,
-     "left": [],
-     "error": "Error: .tb-menu [data-action=\"btn-music\"] is not clickable: div.mp-bar > div.mp-now > div#music-pop.wm-win.wm-focused > span.tb-mi-name > button.tb-mi"
+     "clickCloses": true,
+     "left": []
     },
     "f35/foot": {
      "opened": [
@@ -3442,12 +3449,11 @@
      ],
      "flags": [],
      "actions": [],
-     "z": 48,
+     "z": 46,
      "escCloses": true,
      "reachable": true,
-     "clickCloses": null,
-     "left": [],
-     "error": "Error: .tb-menu [data-action=\"btn-music\"] is not clickable: h3 > div#music-pop.wm-win.wm-focused > span.tb-mi-name > button.tb-mi > div.tb-menu"
+     "clickCloses": true,
+     "left": []
     },
     "f35/free": {
      "opened": [
@@ -3458,12 +3464,11 @@
      ],
      "flags": [],
      "actions": [],
-     "z": 48,
+     "z": 46,
      "escCloses": true,
      "reachable": true,
-     "clickCloses": null,
-     "left": [],
-     "error": "Error: .tb-menu [data-action=\"btn-music\"] is not clickable: h3 > div#music-pop.wm-win.wm-focused > span.tb-mi-name > button.tb-mi > div.tb-menu"
+     "clickCloses": true,
+     "left": []
     },
     "f35/photo": {
      "opened": [
@@ -3474,12 +3479,11 @@
      ],
      "flags": [],
      "actions": [],
-     "z": 48,
+     "z": 46,
      "escCloses": true,
      "reachable": true,
-     "clickCloses": null,
-     "left": [],
-     "error": "Error: .tb-menu [data-action=\"btn-music\"] is not clickable: h3 > div#music-pop.wm-win.wm-focused > span.tb-mi-name > button.tb-mi > div.tb-menu"
+     "clickCloses": true,
+     "left": []
     },
     "a320/ship": {
      "opened": [
@@ -3490,12 +3494,11 @@
      ],
      "flags": [],
      "actions": [],
-     "z": 48,
+     "z": 46,
      "escCloses": true,
      "reachable": true,
-     "clickCloses": null,
-     "left": [],
-     "error": "Error: .tb-menu [data-action=\"btn-music\"] is not clickable: div.mp-now > div#music-pop.wm-win.wm-focused > span.tb-mi-name > button.tb-mi > div.tb-menu"
+     "clickCloses": true,
+     "left": []
     },
     "a320/foot": {
      "opened": [
@@ -3506,12 +3509,11 @@
      ],
      "flags": [],
      "actions": [],
-     "z": 48,
+     "z": 46,
      "escCloses": true,
      "reachable": true,
-     "clickCloses": null,
-     "left": [],
-     "error": "Error: .tb-menu [data-action=\"btn-music\"] is not clickable: h3 > div#music-pop.wm-win.wm-focused > span.tb-mi-name > button.tb-mi > div.tb-menu"
+     "clickCloses": true,
+     "left": []
     },
     "a320/free": {
      "opened": [
@@ -3522,12 +3524,11 @@
      ],
      "flags": [],
      "actions": [],
-     "z": 48,
+     "z": 46,
      "escCloses": true,
      "reachable": true,
-     "clickCloses": null,
-     "left": [],
-     "error": "Error: .tb-menu [data-action=\"btn-music\"] is not clickable: h3 > div#music-pop.wm-win.wm-focused > span.tb-mi-name > button.tb-mi > div.tb-menu"
+     "clickCloses": true,
+     "left": []
     },
     "a320/photo": {
      "opened": [
@@ -3538,12 +3539,11 @@
      ],
      "flags": [],
      "actions": [],
-     "z": 48,
+     "z": 46,
      "escCloses": true,
      "reachable": true,
-     "clickCloses": null,
-     "left": [],
-     "error": "Error: .tb-menu [data-action=\"btn-music\"] is not clickable: h3 > div#music-pop.wm-win.wm-focused > span.tb-mi-name > button.tb-mi > div.tb-menu"
+     "clickCloses": true,
+     "left": []
     }
    }
   },
@@ -3770,14 +3770,14 @@
       "-piloting"
      ],
      "actions": [],
-     "z": 48,
+     "z": 46,
      "escCloses": true,
      "reachable": true,
      "clickCloses": false,
      "left": [
       "render:held"
      ],
-     "render": 6.1
+     "render": 6.9
     },
     "ranger/foot": {
      "opened": [
@@ -3791,14 +3791,14 @@
       "-piloting"
      ],
      "actions": [],
-     "z": 48,
+     "z": 46,
      "escCloses": true,
      "reachable": true,
      "clickCloses": false,
      "left": [
       "render:held"
      ],
-     "render": 3.4
+     "render": 4.1
     },
     "ranger/free": {
      "opened": [
@@ -3812,14 +3812,14 @@
       "-piloting"
      ],
      "actions": [],
-     "z": 48,
+     "z": 46,
      "escCloses": true,
      "reachable": true,
      "clickCloses": false,
      "left": [
       "render:held"
      ],
-     "render": 3.4
+     "render": 3.1
     },
     "ranger/photo": {
      "opened": [
@@ -3833,14 +3833,14 @@
       "-piloting"
      ],
      "actions": [],
-     "z": 48,
+     "z": 46,
      "escCloses": true,
      "reachable": true,
      "clickCloses": false,
      "left": [
       "render:held"
      ],
-     "render": 3
+     "render": 3.3
     },
     "f35/ship": {
      "opened": [
@@ -3854,14 +3854,14 @@
       "-piloting"
      ],
      "actions": [],
-     "z": 48,
+     "z": 46,
      "escCloses": true,
      "reachable": true,
      "clickCloses": false,
      "left": [
       "render:held"
      ],
-     "render": 29.2
+     "render": 60.1
     },
     "f35/foot": {
      "opened": [
@@ -3875,14 +3875,14 @@
       "-piloting"
      ],
      "actions": [],
-     "z": 48,
+     "z": 46,
      "escCloses": true,
      "reachable": true,
      "clickCloses": false,
      "left": [
       "render:held"
      ],
-     "render": 3.9
+     "render": 4.1
     },
     "f35/free": {
      "opened": [
@@ -3896,14 +3896,14 @@
       "-piloting"
      ],
      "actions": [],
-     "z": 48,
+     "z": 46,
      "escCloses": true,
      "reachable": true,
      "clickCloses": false,
      "left": [
       "render:held"
      ],
-     "render": 4
+     "render": 3.6
     },
     "f35/photo": {
      "opened": [
@@ -3917,14 +3917,14 @@
       "-piloting"
      ],
      "actions": [],
-     "z": 48,
+     "z": 46,
      "escCloses": true,
      "reachable": true,
      "clickCloses": false,
      "left": [
       "render:held"
      ],
-     "render": 4.1
+     "render": 3.7
     },
     "a320/ship": {
      "opened": [
@@ -3938,14 +3938,14 @@
       "-piloting"
      ],
      "actions": [],
-     "z": 48,
+     "z": 46,
      "escCloses": true,
      "reachable": true,
      "clickCloses": false,
      "left": [
       "render:held"
      ],
-     "render": 18.1
+     "render": 18.9
     },
     "a320/foot": {
      "opened": [
@@ -3959,14 +3959,14 @@
       "-piloting"
      ],
      "actions": [],
-     "z": 48,
+     "z": 46,
      "escCloses": true,
      "reachable": true,
      "clickCloses": false,
      "left": [
       "render:held"
      ],
-     "render": 3.8
+     "render": 4.4
     },
     "a320/free": {
      "opened": [
@@ -3980,14 +3980,14 @@
       "-piloting"
      ],
      "actions": [],
-     "z": 48,
+     "z": 46,
      "escCloses": true,
      "reachable": true,
      "clickCloses": false,
      "left": [
       "render:held"
      ],
-     "render": 4.1
+     "render": 3.6
     },
     "a320/photo": {
      "opened": [
@@ -4001,14 +4001,14 @@
       "-piloting"
      ],
      "actions": [],
-     "z": 48,
+     "z": 46,
      "escCloses": true,
      "reachable": true,
      "clickCloses": false,
      "left": [
       "render:held"
      ],
-     "render": 3.7
+     "render": 4.1
     }
    }
   },
@@ -4060,7 +4060,7 @@
      ],
      "flags": [],
      "actions": [],
-     "z": 48,
+     "z": 46,
      "escCloses": true,
      "reachable": true,
      "clickCloses": true,
@@ -4075,7 +4075,7 @@
      ],
      "flags": [],
      "actions": [],
-     "z": 48,
+     "z": 46,
      "escCloses": true,
      "reachable": true,
      "clickCloses": true,
@@ -4090,7 +4090,7 @@
      ],
      "flags": [],
      "actions": [],
-     "z": 48,
+     "z": 46,
      "escCloses": true,
      "reachable": true,
      "clickCloses": true,
@@ -4105,7 +4105,7 @@
      ],
      "flags": [],
      "actions": [],
-     "z": 48,
+     "z": 46,
      "escCloses": true,
      "reachable": true,
      "clickCloses": true,
@@ -4120,7 +4120,7 @@
      ],
      "flags": [],
      "actions": [],
-     "z": 48,
+     "z": 46,
      "escCloses": true,
      "reachable": true,
      "clickCloses": true,
@@ -4135,7 +4135,7 @@
      ],
      "flags": [],
      "actions": [],
-     "z": 48,
+     "z": 46,
      "escCloses": true,
      "reachable": true,
      "clickCloses": true,
@@ -4150,7 +4150,7 @@
      ],
      "flags": [],
      "actions": [],
-     "z": 48,
+     "z": 46,
      "escCloses": true,
      "reachable": true,
      "clickCloses": true,
@@ -4165,7 +4165,7 @@
      ],
      "flags": [],
      "actions": [],
-     "z": 48,
+     "z": 46,
      "escCloses": true,
      "reachable": true,
      "clickCloses": true,
@@ -4180,7 +4180,7 @@
      ],
      "flags": [],
      "actions": [],
-     "z": 48,
+     "z": 46,
      "escCloses": true,
      "reachable": true,
      "clickCloses": true,
@@ -4195,7 +4195,7 @@
      ],
      "flags": [],
      "actions": [],
-     "z": 48,
+     "z": 46,
      "escCloses": true,
      "reachable": true,
      "clickCloses": true,
@@ -4210,7 +4210,7 @@
      ],
      "flags": [],
      "actions": [],
-     "z": 48,
+     "z": 46,
      "escCloses": true,
      "reachable": true,
      "clickCloses": true,
@@ -4225,7 +4225,7 @@
      ],
      "flags": [],
      "actions": [],
-     "z": 48,
+     "z": 46,
      "escCloses": true,
      "reachable": true,
      "clickCloses": true,
@@ -4874,7 +4874,7 @@
      ],
      "flags": [],
      "actions": [],
-     "z": 48,
+     "z": 46,
      "escCloses": true,
      "reachable": true,
      "clickCloses": true,
@@ -4889,7 +4889,7 @@
      ],
      "flags": [],
      "actions": [],
-     "z": 48,
+     "z": 46,
      "escCloses": true,
      "reachable": true,
      "clickCloses": true,
@@ -4904,7 +4904,7 @@
      ],
      "flags": [],
      "actions": [],
-     "z": 48,
+     "z": 46,
      "escCloses": true,
      "reachable": true,
      "clickCloses": true,
@@ -4919,7 +4919,7 @@
      ],
      "flags": [],
      "actions": [],
-     "z": 48,
+     "z": 46,
      "escCloses": true,
      "reachable": true,
      "clickCloses": true,
@@ -4934,7 +4934,7 @@
      ],
      "flags": [],
      "actions": [],
-     "z": 48,
+     "z": 46,
      "escCloses": true,
      "reachable": true,
      "clickCloses": true,
@@ -4949,7 +4949,7 @@
      ],
      "flags": [],
      "actions": [],
-     "z": 48,
+     "z": 46,
      "escCloses": true,
      "reachable": true,
      "clickCloses": true,
@@ -4964,7 +4964,7 @@
      ],
      "flags": [],
      "actions": [],
-     "z": 48,
+     "z": 46,
      "escCloses": true,
      "reachable": true,
      "clickCloses": true,
@@ -4979,7 +4979,7 @@
      ],
      "flags": [],
      "actions": [],
-     "z": 48,
+     "z": 46,
      "escCloses": true,
      "reachable": true,
      "clickCloses": true,
@@ -4994,7 +4994,7 @@
      ],
      "flags": [],
      "actions": [],
-     "z": 48,
+     "z": 46,
      "escCloses": true,
      "reachable": true,
      "clickCloses": true,
@@ -6015,7 +6015,7 @@
      ],
      "flags": [],
      "actions": [],
-     "z": 48,
+     "z": 46,
      "escCloses": true,
      "reachable": true,
      "clickCloses": true,
@@ -6041,7 +6041,7 @@
      ],
      "flags": [],
      "actions": [],
-     "z": 48,
+     "z": 46,
      "escCloses": true,
      "reachable": true,
      "clickCloses": true,

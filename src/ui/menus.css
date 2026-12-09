@@ -273,8 +273,8 @@ body.hud-boot #topbar { animation-delay: 30ms; }
   .en-veil, .en-veil.out { transition-duration: 80ms; }
 }
 
-/* paused: the HUD's clocks and the toolbar dim under the menu */
-body.paused .fl-root, body.paused #topbar { filter: saturate(0.6) brightness(0.8); }
+/* paused: the HUD's clocks dim under the menu (the bar: its family's rule, style.css body[data-bar-family]) */
+body.paused .fl-root { filter: saturate(0.6) brightness(0.8); }
 /* (the pause: the HUD put away under its column and its context — the scene, not the instruments, behind) */
 body:has(.pz-root) .fl-root, body:has(.pz-root) .msn-hud { visibility: hidden; }
 
@@ -282,7 +282,7 @@ body:has(.pz-root) .fl-root, body:has(.pz-root) .msn-hud { visibility: hidden; }
 @keyframes ts-in { from { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .ms-root { animation: none; } }
 /* the title over the scene: the flight's instruments, the tools and the toasts out of sight */
-body.title-open .fl-root, body.title-open .fl-hud, body.title-open #topbar, body.title-open .tb-handle, body.title-open #hud, body.title-open #panel,
+body.title-open .fl-root, body.title-open .fl-hud, body.title-open #hud, body.title-open #panel,
 body.title-open #overlay, body.title-open .sp-toasts, body.title-open #hint, body.title-open .tp-root { display: none !important; }
 
 /* ---------------------------------------------------------------- the mission selector */

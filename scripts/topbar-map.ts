@@ -99,6 +99,8 @@ if (await statesFile.exists()) {
       flags: string[];
       bar: boolean;
       handle: boolean;
+      handleReach?: boolean;
+      family?: string;
       dimmed: boolean;
       shown: string[];
       more: string[];
@@ -110,8 +112,10 @@ if (await statesFile.exists()) {
     state: m.state,
     refused: m.refused,
     flags: m.flags,
+    family: m.family,
     bar: m.bar,
     handle: m.handle,
+    handleReach: m.handleReach,
     dimmed: m.dimmed,
     shown: m.shown.length,
     more: m.more.length,

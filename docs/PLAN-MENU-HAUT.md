@@ -1,6 +1,6 @@
 # Plan — le menu du haut réorganisé (9 déc. 2026)
 
-**État en tête** : plan écrit le 9 déc. 2026, **mode normal**. Les lots MH1 à MH5 sont à faire. Le code fait foi.
+**État en tête** : plan écrit le 9 déc. 2026, **mode normal**. **MH1 fait** (9 déc.) ; MH2 à MH5 à faire. Le code fait foi.
 
 ## 1. D'où il part
 
@@ -48,6 +48,30 @@ huit décisions, M1 à M8 (même document, §6) :
 - Preuve : `topbarStates` révisés (aéroport : `hidden` et `handle` ; réglages : `dimmed`) et remesurés ; un invariant
   « menu de la barre au-dessus de toute fenêtre », mesuré en ouvrant ⋯ par-dessus une fenêtre au premier plan.
 
+**Fait (9 déc. 2026).**
+- Une seule autorité des couches, `src/ui/layers.ts`, lue par le WindowManager, les jetons CSS et les tiers du graphe :
+  - fenêtres en 40–47 ;
+  - barre et poignée en 48 ;
+  - menus de la barre (⋯ et menu de l'heure) en 49 ;
+  - modales en 50.
+- Le panneau caméra (`#cam-pop`) reste une fenêtre : le WindowManager le passe au premier plan.
+- Les familles d'états sont calculées par `barFamily` et publiées sur `body[data-bar-family]`. Chaque famille a une seule
+  règle CSS ; les règles éparses du titre, du rejeu et de la pause sont retirées.
+- Choix fait en cours de lot, à confirmer par Sam : sur un écran plein, la poignée passe au-dessus (couche 59) et ne
+  contient que TARS. Un clic ouvre TARS ; la barre revient avec le jeu. Si le clic ramenait la barre, elle passerait
+  sous le titre ou par-dessus les modales.
+- Constat corrigé : `jet-hud` après la vue aéroport n'est pas un reste. La caméra libre suit encore le dernier avion
+  filmé (`airportStop` garde le spectateur), et c'est son HUD qui s'affiche.
+- Preuves :
+  - `tests/ui-layers.test.ts` vérifie les jetons et les règles CSS, le vrai WindowManager poussé 200 fois au premier
+    plan, l'ordre des tiers et les familles, avec témoins positifs et négatifs ;
+  - l'e2e `topbar-states`, test 3, vérifie la règle de chaque famille dans la vraie page (3/3, stable sur deux passages) ;
+  - dans `topbar-map`, une entrée de ⋯ sous une fenêtre est désormais une erreur ;
+  - `tests/topbar-measured.test.ts` compare la famille et la poignée atteignable.
+- Leçon de mesure : pendant la View Transition d'un menu (`ui/menu/router.ts`), le `::view-transition` du navigateur
+  couvre la page et tout point touche `<html>`. La mesure attend donc la fin de la transition (vu après la fermeture du
+  titre).
+
 ### MH2 — Capture et masquer l'interface (M5, M7)
 
 - Capture : Escape cache la fenêtre ; une puce « Rendu % · ✕ » dans le squelette ; à la fin, l'image est enregistrée et le
@@ -60,6 +84,8 @@ huit décisions, M1 à M8 (même document, §6) :
 
 - La barre fixe de M2 ; Monde ▾ et Image ▾ comme menus de la barre, à la couche de MH1. Les entrées qui ne peuvent pas
   servir sont cachées dans les menus seulement (SIG, événements du ciel…).
+- Le compteur d'images (`.fps-meter`, couche 70, en haut au centre) recouvre la poignée. On le voit sur les captures
+  de MH1, titre et vue aéroport. Il trouve sa place dans le squelette.
 - Plus de repli dans ⋯ selon la largeur : le budget INV-13 de 14 est tenu par construction, et les deux entrées du cliquet
   disparaissent.
 - Preuve : `topbar-map` montre les mêmes éléments du squelette à 1440 et à 1024 px, dans tous les états ; INV-13 sans

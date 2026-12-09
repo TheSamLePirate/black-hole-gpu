@@ -5,6 +5,7 @@
 //   - Exposed on window.__bh.ui.wm for e2e & TARS layout control
 
 import { store } from "../../util/storage";
+import { Z } from "../layers";
 import { escapeLink } from "./escape-link";
 import { applyEdgeResize, clampRect, gridTileRects, snapRect, WM_EDGES, type WmDockZone, type WmRect } from "./geometry";
 
@@ -48,9 +49,10 @@ interface ManagedWin {
 }
 
 const STORE_PREFIX = "kerr.wm.v1:";
-// Window z-index tier: [40..49] in L1 (below modal 50, alert 60, toast 70, tip 72); bumped to [200..299] in L2.
-const Z_BASE = 40;
-const Z_MAX = 49;
+// Window z-index tier: [40..47] (ui/layers.ts — under the top bar 48 and its menus 49, the modals 50, alerts 60, toasts
+// 70, tips 72: Sam's M3, PLAN-MENU-HAUT MH1); bumped to [200..299] in L2.
+const Z_BASE = Z.windowMin;
+const Z_MAX = Z.windowMax;
 
 function topInsetPx(): number {
   if (typeof document === "undefined") return 58;
@@ -65,7 +67,7 @@ function viewport(): { w: number; h: number } {
 
 export class WindowManager {
   private wins = new Map<string, ManagedWin>();
-  private zCursor = Z_BASE;
+  private zCursor: number = Z_BASE;
   private resizeWired = false;
 
   constructor() {

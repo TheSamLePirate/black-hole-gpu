@@ -1,6 +1,6 @@
 /* The flight's replay (S3): its bar at the bottom, the best moments marked on its time line; the trailer's cinema
    bars, its title and end cards, its captions */
-body.replay :is(.fl-root, .fl-hud, #hud, #panel, #overlay, .kh, #cam-pop, #sky-pop, #sky-card, #hint, .fh, .subtitles, #topbar, .tb-handle) { display: none !important; }
+body.replay :is(.fl-root, .fl-hud, #hud, #panel, #overlay, .kh, #cam-pop, #sky-pop, #sky-card, #hint, .fh, .subtitles) { display: none !important; }
 body.replay-photo .rp-bar, body.replay-photo .rp-letter { display: none !important; }
 .rp-bar { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 60; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 12px; width: min(1180px, calc(100vw - 32px)); box-sizing: border-box; }
 .rp-title { margin-right: 4px; }

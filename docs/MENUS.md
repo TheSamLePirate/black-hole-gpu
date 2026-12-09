@@ -52,13 +52,21 @@ The prompts at the foot of each screen follow the device used last (`ui/menu/gly
   (`ESCAPE_RULES`): an inner tool or a key rebinding cancelled first; nothing open → the keymap's Escape opens the pause; the
   OBC console and the cockpit screen keep their own Escape; a full search field is cleared first, an empty one left; else
   **the surface in front closes** — the highest layer, the latest among equals. A surface registered with its element
-  (`onEscape(close, el)`) is at its real z in the page (computed): the windows of the WindowManager (40–49, the one clicked or
+  (`onEscape(close, el)`) is at its real z in the page (computed): the windows of the WindowManager (40–47, the one clicked or
   just opened on top), the Lab (4, under every window), the photo bar (40), the telescope (60, over the modals); one without
   element is at the modals' layer (`--z-modal`, 50: the pause, the screens, the kit's modals), the wheel at `--z-popover`. A
   window is brought to the front when it opens. The real layers were measured by the e2e `ui-explore` (V5c). Before,
   Escape closed in opening order: a window behind the one clicked, a window opened under the pause before the pause. Proved
   by the explorer over the real `keys.ts` and WindowManager (`tests/verify/ui-escape.test.ts`, UI-ESC-1..5 and the declared
   machine `src/verify/machines/escape.ts`).
+- **The layers and the top bar's families** (since 9 Dec 2026 — [PLAN-MENU-HAUT](PLAN-MENU-HAUT.md) MH1, Sam's M3 and M4;
+  one authority, `src/ui/layers.ts`, read by the WindowManager, the CSS tokens and the UI graph's tiers): the windows (40–47)
+  < the top bar and its handle (48) < the bar's menus (⋯, the time's menu: 49) < the modals (50). The bar follows the game
+  state's family (`barFamily`, published as `body[data-bar-family]`, one CSS rule each in `style.css`): a **full screen**
+  (title and mission selector, replay, airport view, studio) puts the bar out and shows its handle over it (59), TARS's
+  alone there — a click opens TARS, the bar comes back with the game —; a **menu** (pause, settings) dims the bar and takes
+  its clicks; a **work view** (telescope, photo) and play keep it active. Held by `tests/ui-layers.test.ts` and measured
+  by the e2e `topbar-states` (test 3) and `topbar-map` (an entry of ⋯ under a window is an error).
 - **The focus** (`focus.ts`): the nearest item in the direction pressed, by the items' geometry.
 - **The actions** (`actions.ts`): one meaning per key for the keyboard and the pad.
 - **The pad** (`ui/padnav.ts`): its buttons sent as those keys while a menu is up — in full on the title, the

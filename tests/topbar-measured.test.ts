@@ -116,6 +116,8 @@ interface StateMeasure {
   refused?: string;
   bar: boolean;
   handle: boolean;
+  handleReach?: boolean;
+  family?: string;
   dimmed: boolean;
   shown: number;
   reachable: number;
@@ -136,6 +138,8 @@ export function topbarStateMismatches(declared: readonly TopbarStateSpec[], meas
     if (!!d.dimmed !== m.dimmed)
       out.push(`${m.state}: graph ${d.dimmed ? "dimmed" : "not dimmed"}, measured ${m.dimmed ? "dimmed" : "not"}`);
     if (!!d.handle !== m.handle) out.push(`${m.state}: graph handle ${!!d.handle}, measured ${m.handle}`);
+    if (d.handle && m.handleReach === false) out.push(`${m.state}: graph handle, measured drawn but not reachable`);
+    if (d.family !== m.family) out.push(`${m.state}: graph family ${d.family}, measured ${m.family}`);
     const reach = m.shown > 0 && m.reachable === m.shown ? "all" : m.reachable === 0 ? "none" : "some";
     if (d.reachable !== reach) out.push(`${m.state}: graph reachable ${d.reachable}, measured ${reach} (${m.reachable}/${m.shown})`);
     if (!!d.refused !== !!m.refused)
@@ -155,8 +159,10 @@ describe("V10 lot 6 — the top bar's states held to the real page's measure", (
     const patch = (s: string, p: Partial<TopbarStateSpec>) => declared.map((x) => (x.state === s ? { ...x, ...p } : x));
     const cases: [string, TopbarStateSpec[]][] = [
       ["bar", patch("replay", { bar: "shown" })],
-      ["dimmed", patch("settings", { dimmed: true })],
+      ["dimmed", patch("telescope", { dimmed: true })],
       ["handle", patch("bar-hidden", { handle: false })],
+      ["family", patch("settings", { family: "play" })],
+      ["handle reached", patch("telescope", { handle: true })],
       ["reachable", patch("pause", { reachable: "all" })],
       ["refused", patch("interface-hidden", { refused: undefined })],
       ["missing", declared.filter((x) => x.state !== "telescope")],
