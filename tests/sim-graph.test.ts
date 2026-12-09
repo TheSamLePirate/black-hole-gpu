@@ -76,4 +76,23 @@ describe("Unified Simulation Systems Graph", () => {
     // (witness: a name nobody writes is caught)
     expect(proofRefIssues({ test: "tests/verify/session-explore.test.ts", invariant: "SES-99" }, r).length).toBe(1);
   });
+
+  test("a reference through a helper of the explorer's folder it imports (9 Dec 2026: flight-explore-lib.ts) — and only one it imports", () => {
+    const files: Record<string, string> = {
+      "tests/verify/x-explore.test.ts": 'import { spec } from "./x-lib";\ntest("x", () => {});\n',
+      "tests/verify/x-lib.ts": 'import { v } from "../../src/verify/x-invariants";\nexport const id = "X-1:HOLDS";\n',
+      "tests/verify/y-lib.ts": 'export const id = "Y-1:ELSEWHERE";\n',
+      "src/verify/x-invariants.ts": 'export const v = "X-2:DEFINED";\n',
+    };
+    const r = (rel: string) => files[rel] ?? null;
+    const T = "tests/verify/x-explore.test.ts";
+    expect(proofRefIssues({ test: T, invariant: "X-1:HOLDS" }, r)).toEqual([]);
+    expect(proofRefIssues({ test: T, invariant: "X-2:DEFINED", definedIn: "src/verify/x-invariants.ts" }, r)).toEqual([]);
+    // (witnesses: an id written only in a helper it does not import; the invariants' module not imported by it nor its helpers)
+    expect(proofRefIssues({ test: T, invariant: "Y-1:ELSEWHERE" }, r)).toEqual([`Invariant "Y-1:ELSEWHERE" not written in ${T}`]);
+    files["tests/verify/x-lib.ts"] = 'export const id = "X-1:HOLDS";\n';
+    expect(proofRefIssues({ test: T, invariant: "X-2:DEFINED", definedIn: "src/verify/x-invariants.ts" }, r)).toEqual([
+      `${T} does not import src/verify/x-invariants.ts`,
+    ]);
+  });
 });

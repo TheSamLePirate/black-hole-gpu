@@ -1,0 +1,37 @@
+{
+ "domain": "craft-guards",
+ "text": "the orders' craft guards and their spacecraft's side: controller/ring.ts ringSet, pilotcmd.ts pilotAutoCmd (its spacecraft half: the aircraft's landing and take-off orders are the guidance's and the crew's), refuel.ts refuelFromDocked (its transfer: tests/propellant.test.ts, a docked assembly)",
+ "date": "2026-12-09T22:14:30.123Z",
+ "commit": "46b273ea4",
+ "dirty": true,
+ "host": "MacBook-Pro-de-olivier",
+ "mutants": 13,
+ "killed": 13,
+ "score": 1,
+ "threshold": 0.9,
+ "verify": [
+  "bun test tests/propellant.test.ts",
+  "bun test tests/verify/craft-guards-explore.test.ts -t every sequence of the docking|endurance-moon"
+ ],
+ "equivalent": [
+  {
+   "id": "comparison-flipped:controller/ring.ts:43:ringSet:rpm > RING.warnRpm",
+   "file": "src/controller/ring.ts",
+   "line": 43,
+   "why": "the comfort's warning in what is said — the ring asked is the same"
+  },
+  {
+   "id": "comparison-flipped:controller/refuel.ts:42:refuelFromDocked:r.kg < 1",
+   "file": "src/controller/refuel.ts",
+   "line": 42,
+   "why": "a strictness flip of the refuel's two bounds — exactly 1 kg moved, a tank at exactly 99.9 % —: ties of continuous measures"
+  },
+  {
+   "id": "comparison-flipped:controller/refuel.ts:43:refuelFromDocked:mine.share > 0.999",
+   "file": "src/controller/refuel.ts",
+   "line": 43,
+   "why": "a strictness flip of the refuel's two bounds — exactly 1 kg moved, a tank at exactly 99.9 % —: ties of continuous measures"
+  }
+ ],
+ "survivors": []
+}

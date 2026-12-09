@@ -62,3 +62,80 @@ describe("the explorers' register", () => {
     });
   });
 });
+
+// An explorer's proof holds while its inputs are those it ran on (9 Dec 2026, the proof map's lot 2 — the pre-push's
+// `explore.ts --fresh` refuses a push otherwise): its guards' files, its test file, its helpers, digested.
+describe("an explorer's proof: fresh while its inputs are the same", () => {
+  const { digestOf, inputsOf, staleness } = require("../scripts/explore") as typeof import("../scripts/explore");
+  const { mkdtempSync, mkdirSync, writeFileSync, rmSync } = require("node:fs") as typeof import("node:fs");
+  const { tmpdir } = require("node:os") as typeof import("node:os");
+  const entry = { file: "x-explore.test.ts", title: "x", lot: "test", guards: ["src/game/"] };
+  const world = () => {
+    const root = mkdtempSync(join(tmpdir(), "kerr-fresh-"));
+    for (const d of ["src/game", "src/ui", "tests/verify"]) mkdirSync(join(root, d), { recursive: true });
+    const put = (f: string, s: string) => writeFileSync(join(root, f), s);
+    put("src/game/law.ts", "export const k = 1;\n");
+    put("src/ui/panel.ts", "export const p = 1;\n");
+    put("tests/verify/x-explore.test.ts", 'import { w } from "./x-world";\n');
+    put("tests/verify/x-world.ts", "export const w = 1;\n");
+    put("tests/verify/other.ts", "export const o = 1;\n");
+    Bun.spawnSync(["git", "init", "-q"], { cwd: root });
+    const files = inputsOf(entry, root);
+    const last = {
+      full: null,
+      files: {
+        [entry.file]: {
+          file: entry.file,
+          tests: 1,
+          failures: 0,
+          skipped: 0,
+          time: 1,
+          at: "",
+          rev: "",
+          failed: [],
+          digest: digestOf(files, root),
+          inputs: files.length,
+        },
+      },
+    };
+    const stale = () => staleness(root, last, [entry]).get(entry.file);
+    return { root, put, files, last, stale };
+  };
+
+  test("its inputs: the guarded files, its test file, the helpers it imports — not the others", () => {
+    const w = world();
+    try {
+      expect(w.files).toEqual(["src/game/law.ts", "tests/verify/x-explore.test.ts", "tests/verify/x-world.ts"]);
+    } finally {
+      rmSync(w.root, { recursive: true, force: true });
+    }
+  });
+
+  test("witnesses: a guarded file, a helper changed, a guarded file added, a failure — stale; the rest changed — fresh", () => {
+    const w = world();
+    try {
+      expect(w.stale()).toBeUndefined();
+      // (negative: what it does not read)
+      w.put("src/ui/panel.ts", "export const p = 2;\n");
+      w.put("tests/verify/other.ts", "export const o = 2;\n");
+      expect(w.stale()).toBeUndefined();
+      // (positive: each of its inputs)
+      w.put("src/game/law.ts", "export const k = 2;\n");
+      expect(w.stale()).toContain("its inputs changed");
+      w.put("src/game/law.ts", "export const k = 1;\n");
+      expect(w.stale()).toBeUndefined();
+      w.put("tests/verify/x-world.ts", "export const w = 2;\n");
+      expect(w.stale()).toContain("its inputs changed");
+      w.put("tests/verify/x-world.ts", "export const w = 1;\n");
+      w.put("src/game/new.ts", "export const n = 1;\n");
+      expect(w.stale()).toContain("its inputs changed");
+      rmSync(join(w.root, "src/game/new.ts"));
+      expect(w.stale()).toBeUndefined();
+      w.last.files[entry.file]!.failures = 1;
+      expect(w.stale()).toContain("failing");
+      expect(staleness(w.root, { full: null, files: {} }, [entry]).get(entry.file)).toBe("never proved");
+    } finally {
+      rmSync(w.root, { recursive: true, force: true });
+    }
+  });
+});

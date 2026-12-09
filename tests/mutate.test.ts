@@ -64,3 +64,32 @@ describe("the mutation bench's escape domain", () => {
     expect(new Set(ms.map((m) => m.id)).size).toBe(ms.length);
   });
 });
+
+// Each explorer is proved by the bench (9 Dec 2026, the proof map's lot 4): a domain whose verification runs it, or a reason.
+describe("every explorer has its mutation domain or a stated reason", () => {
+  const { EXPLORERS } = require("../src/verify/explorers") as typeof import("../src/verify/explorers");
+  const { NO_MUTATION, domainsOf } = require("../scripts/mutate") as typeof import("../scripts/mutate");
+  const holes = (exp: readonly { file: string }[], no: Record<string, string>) =>
+    exp.filter((e) => !domainsOf(e.file).length && !no[e.file]).map((e) => e.file);
+
+  test("none without either; no reason for an explorer a domain proves; no reason for an explorer gone", () => {
+    expect(holes(EXPLORERS, NO_MUTATION)).toEqual([]);
+    expect(Object.keys(NO_MUTATION).filter((f) => domainsOf(f).length)).toEqual([]);
+    expect(Object.keys(NO_MUTATION).filter((f) => !EXPLORERS.some((e) => e.file === f))).toEqual([]);
+  });
+
+  test("witnesses: an explorer added without a domain is seen; the register as it is is clean", () => {
+    expect(holes([...EXPLORERS, { file: "new-explore.test.ts" }], NO_MUTATION)).toEqual(["new-explore.test.ts"]);
+    const { "settings-parity.test.ts": _, ...rest } = NO_MUTATION;
+    expect(holes(EXPLORERS, rest)).toEqual(["settings-parity.test.ts"]);
+  });
+
+  test("each new domain's mutants are real changes at their place, each id once", () => {
+    for (const d of DOMAINS) {
+      const ms = d.mutants(read);
+      expect(ms.length).toBeGreaterThan(0);
+      for (const m of ms) expect(read(m.file).slice(m.start, m.end)).toBe(m.before);
+      expect(new Set(ms.map((m) => m.id)).size).toBe(ms.length);
+    }
+  });
+});

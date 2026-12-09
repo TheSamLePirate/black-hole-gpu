@@ -29,6 +29,13 @@ export const EXPLORERS: readonly ExplorerEntry[] = [
     guards: ["src/controller/", "src/game/", "src/pilot.ts", "src/a320/", "src/verify/", "src/war/", "src/fleet.ts", "src/jets.ts"],
   },
   {
+    // (9 Dec 2026: out of flight-explore — the full run's longest file cut in two, side by side)
+    file: "flight-orders-explore.test.ts",
+    title: "Le guidage des avions : les ordres engagés là où ils valent, ⌫ et ses mots, les gardes V11, les témoins de FLT-1…8",
+    lot: "V1–V11",
+    guards: ["src/controller/", "src/game/", "src/pilot.ts", "src/a320/", "src/verify/", "src/war/", "src/fleet.ts", "src/jets.ts"],
+  },
+  {
     file: "flight-spec.test.ts",
     title: "La table de l'arbitre suit la spécification déclarée de qui peut voler chaque automatisme",
     lot: "V4",
@@ -207,6 +214,12 @@ export const EXPLORERS: readonly ExplorerEntry[] = [
     title: "Les 60 transitions de l'interface, marchées par leurs vrais déclencheurs (48/60, trous au cliquet)",
     lot: "V11",
     guards: ["src/ui/graph/", "docs/progress/verification/ui-walk.json"],
+  },
+  {
+    file: "input-explore.test.ts",
+    title: "Les touches du joueur : réassignées dans tous les ordres, chaque action atteinte, une touche une action (INP-1…5)",
+    lot: "Carte",
+    guards: ["src/input/", "src/ui/controls-screen.ts"],
   },
 ];
 

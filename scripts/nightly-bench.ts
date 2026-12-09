@@ -8,7 +8,14 @@
 //                                                        but J0 — the way launchd runs it checked without the GPU)
 //   bun scripts/nightly-bench.ts install [--dry-now]     (on the mini, over ssh: its own clone ~/kerr-nightly/black-hole-gpu,
 //                                                        its LaunchAgent each night at 03:30; --dry-now: a dry run by launchd now)
-//   bun scripts/nightly-bench.ts fetch [--host kerr-mini]   (here: its history and alerts into docs/perf/nightly-mini.jsonl)
+//   bun scripts/nightly-bench.ts fetch [--host kerr-mini]   (here: its history and alerts into docs/perf/nightly-mini.jsonl, the
+//                                                        contracts' nights into docs/progress/verification/nightly-contracts.jsonl,
+//                                                        their reports into remote-results/nightly-<host>/)
+//   bun scripts/nightly-bench.ts contracts [--only ui-walk,settings-parity]   (the page's contract e2e alone, as each night runs them)
+//
+// After J0, under the same GPU lock, the page's contract e2e (9 Dec 2026, the proof map's lot 5 — VERIFICATION-FORMELLE §4.3):
+// ui-walk, ui-explore, settings-parity, topbar-map, topbar-states, ui-graph-census, each night on main — their verdicts and reports
+// kept (contracts.jsonl, contracts/<name>.json), so that the dashboard's Proofs view says how old each contract's proof is.
 //
 // Its history and alerts: ~/.kerr-lab/nightly/ on the machine that runs it (history.jsonl, alerts.md, progress.log, the runs'
 // j0.json and log).
@@ -106,6 +113,70 @@ function dropGpu() {
       rmSync(GPU_LOCK, { recursive: true, force: true });
   } catch {}
 }
+
+/** The real page's contract e2e (E2E.md class `contract`): each night after J0. `report`: what it leaves (none: its verdict is all). */
+export const CONTRACTS: readonly { name: string; file: string; report: string | null }[] = [
+  { name: "ui-walk", file: "tests/e2e/ui-walk.e2e.test.ts", report: "remote-results/ui-walk/report.json" },
+  { name: "ui-explore", file: "tests/e2e/ui-explore.e2e.test.ts", report: "remote-results/ui-explore/report.json" },
+  { name: "settings-parity", file: "tests/e2e/settings-parity.e2e.test.ts", report: "remote-results/settings-parity/report.json" },
+  { name: "topbar-map", file: "tests/e2e/topbar-map.e2e.test.ts", report: "remote-results/topbar-map/report.json" },
+  { name: "topbar-states", file: "tests/e2e/topbar-states.e2e.test.ts", report: "remote-results/topbar-states/report.json" },
+  { name: "ui-graph-census", file: "tests/e2e/ui-graph-census.e2e.test.ts", report: null },
+];
+
+/** A contract's night: its verdict, its tests' counts, its first failure. */
+export interface ContractNight {
+  at: string;
+  commit: string;
+  host: string;
+  name: string;
+  ok: boolean;
+  pass: number;
+  fail: number;
+  ms: number;
+  note?: string;
+}
+
+/** bun test's last lines read: its counts (« 12 pass », « 1 fail ») and its first failure's line. */
+export function verdictOf(out: string, code: number): { ok: boolean; pass: number; fail: number; note?: string } {
+  const n = (re: RegExp) => Number(out.match(re)?.[1] ?? 0);
+  const pass = n(/^\s*(\d+) pass\b/m);
+  const fail = n(/^\s*(\d+) fail\b/m);
+  const first = out.split("\n").find((l) => /^\(fail\)|^error:/.test(l.trim()));
+  const ok = code === 0 && fail === 0 && pass > 0;
+  return { ok, pass, fail, ...(ok ? {} : { note: (first ?? `exit ${code}, ${pass} pass`).trim().slice(0, 240) }) };
+}
+
+const CONTRACTS_LOG = join(DIR, "contracts.jsonl");
+const CONTRACTS_DIR = join(DIR, "contracts");
+
+/** The contracts run one after the other (a page each, headless), their nights appended; the clone's tracked reports put back —
+ *  ui-walk and settings-parity copy theirs into docs/progress/verification, and the next night's fast-forward must find it clean. */
+async function contracts(commit: string, only: string[] | null) {
+  mkdirSync(CONTRACTS_DIR, { recursive: true });
+  const host = (await $`hostname -s`.nothrow().quiet().text()).trim();
+  for (const c of CONTRACTS.filter((x) => !only || only.includes(x.name))) {
+    say(`contract ${c.name}`);
+    const t0 = Date.now();
+    const p = Bun.spawn(["bun", "test", c.file, "--timeout", "900000"], {
+      cwd: ROOT,
+      env: { ...process.env, E2E: "1", E2E_HEADED: "0" },
+      stdout: "pipe",
+      stderr: "pipe",
+    });
+    const [o, e] = await Promise.all([new Response(p.stdout).text(), new Response(p.stderr).text()]);
+    const code = await p.exited;
+    writeFileSync(join(CONTRACTS_DIR, `${c.name}.log`), o + e);
+    if (c.report && existsSync(join(ROOT, c.report)))
+      writeFileSync(join(CONTRACTS_DIR, `${c.name}.json`), readFileSync(join(ROOT, c.report)));
+    const row: ContractNight = { at: new Date().toISOString(), commit, host, name: c.name, ...verdictOf(o + e, code), ms: Date.now() - t0 };
+    appendFileSync(CONTRACTS_LOG, `${JSON.stringify(row)}\n`);
+    say(`contract ${c.name}: ${row.ok ? "pass" : "FAIL"} ${row.pass}/${row.pass + row.fail} in ${Math.round(row.ms / 1000)} s`);
+    console.log(`nightly contract ${c.name}: ${row.ok ? "pass" : `FAIL — ${row.note}`} (${Math.round(row.ms / 1000)} s)`);
+  }
+  if (ROOT === CLONE) await $`git -C ${ROOT} checkout -- docs/progress/verification`.nothrow().quiet();
+}
+
 const readRows = (file: string): NightRow[] =>
   existsSync(file)
     ? readFileSync(file, "utf8")
@@ -170,6 +241,8 @@ async function run(pull: boolean, dry = false) {
     }
     if (!row.ok) row.note = `J0's flight not measured (exit ${r.exitCode}; ${log})`;
   }
+  // (the contracts, the GPU still held — the machine's warmth does not matter to a verdict)
+  if (held) await contracts(commit, null);
   dropGpu();
   say(row.ok ? `measured: GPU p50 ${row.gpuP50} ms` : `not measured: ${row.note}`);
   const before = readRows(HISTORY);
@@ -257,6 +330,39 @@ async function fetchHistory(host: string) {
   for (const r of [...ours, ...fresh].slice(-7))
     console.log(`  ${r.at.slice(0, 16)} ${r.commit} ${r.ok ? `GPU p50 ${r.gpuP50?.toFixed(2)} ms, p95 ${r.gpuP95?.toFixed(2)}` : r.note}`);
   if (alerts.trim()) console.log(`  alerts:\n${alerts.trim()}`);
+  await fetchContracts(host);
+}
+
+/** The contracts' nights (contracts.jsonl) appended to docs/progress/verification/nightly-contracts.jsonl — what the dashboard reads —,
+ *  their reports copied into remote-results/nightly-<host>/ (not committed: the condensed maps stay a session's to write). */
+export async function fetchContracts(host: string, quiet = false) {
+  const text = await $`ssh -o ConnectTimeout=10 -o BatchMode=yes ${host} ${"cat ~/.kerr-lab/nightly/contracts.jsonl 2>/dev/null"}`
+    .nothrow()
+    .quiet()
+    .text();
+  const theirs = text
+    .split("\n")
+    .filter(Boolean)
+    .map((l) => JSON.parse(l) as ContractNight);
+  const file = join(ROOT, "docs", "progress", "verification", "nightly-contracts.jsonl");
+  const ours = existsSync(file)
+    ? readFileSync(file, "utf8")
+        .split("\n")
+        .filter(Boolean)
+        .map((l) => JSON.parse(l) as ContractNight)
+    : [];
+  const seen = new Set(ours.map((r) => `${r.at} ${r.name}`));
+  const fresh = theirs.filter((r) => !seen.has(`${r.at} ${r.name}`));
+  if (fresh.length) appendFileSync(file, fresh.map((r) => JSON.stringify(r)).join("\n") + "\n");
+  const into = join(ROOT, "remote-results", `nightly-${host.replace(/^kerr-/, "")}`);
+  mkdirSync(into, { recursive: true });
+  await $`scp -q -o ConnectTimeout=10 -o BatchMode=yes ${`${host}:.kerr-lab/nightly/contracts/*.json`} ${into}/`.nothrow().quiet();
+  if (quiet) return fresh.length;
+  console.log(`nightly: ${fresh.length} new contract nights from ${host} into ${file}; reports in ${into}`);
+  const last = new Map([...ours, ...fresh].map((r) => [r.name, r]));
+  for (const r of last.values())
+    console.log(`  ${r.name.padEnd(16)} ${r.ok ? "pass" : "FAIL"} ${r.at.slice(0, 16)} ${r.commit}${r.note ? ` — ${r.note}` : ""}`);
+  return fresh.length;
 }
 
 if (import.meta.main) {
@@ -265,8 +371,20 @@ if (import.meta.main) {
   if (cmd === "run") await run(process.argv.includes("--pull"), process.argv.includes("--dry"));
   else if (cmd === "install") await install(process.argv.includes("--dry-now"));
   else if (cmd === "fetch") await fetchHistory(hostAt > 0 ? process.argv[hostAt + 1]! : "kerr-mini");
-  else {
-    console.error("nightly-bench: run [--pull] [--dry] | install [--dry-now] | fetch [--host kerr-mini]");
+  else if (cmd === "contracts") {
+    const at = process.argv.indexOf("--only");
+    const commit = (await $`git -C ${ROOT} rev-parse --short HEAD`.nothrow().quiet().text()).trim() || "unknown";
+    if (!(await takeGpu(30 * 60_000))) {
+      console.error("nightly-bench contracts: the GPU lock not free in 30 min");
+      process.exit(1);
+    }
+    try {
+      await contracts(commit, at > 0 ? process.argv[at + 1]!.split(",") : null);
+    } finally {
+      dropGpu();
+    }
+  } else {
+    console.error("nightly-bench: run [--pull] [--dry] | install [--dry-now] | fetch [--host kerr-mini] | contracts [--only a,b]");
     process.exit(1);
   }
 }

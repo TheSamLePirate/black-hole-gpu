@@ -5,10 +5,30 @@
 // milliseconds): never stale after a run.
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { changedFiles, estimateOf, type ExploreLast, type FileResult, importsOf, readLast } from "../explore";
-import { EXPLORERS, impactedExplorers } from "../../src/verify/explorers";
+import {
+  COVERAGE,
+  changedFiles,
+  type ExploreCoverage,
+  estimateOf,
+  type ExploreLast,
+  type FileResult,
+  readLast,
+  staleness,
+} from "../explore";
+import { domainsOf, NO_MUTATION } from "../mutate";
+import { mapProblems, proofMap } from "../proof-map";
+import { EXPLORERS } from "../../src/verify/explorers";
+import { DEBT_FILES, type ProofKind } from "../../src/verify/proof-map";
 
 const ROOT = resolve(import.meta.dir, "../..");
+/** a domain's last full run of the bench (docs/progress/verification/mutation-<id>.json), or null */
+const mutationRun = (id: string): { score: number; mutants: number; killed: number; date: string } | null => {
+  try {
+    return JSON.parse(readFileSync(join(ROOT, `docs/progress/verification/mutation-${id}.json`), "utf8"));
+  } catch {
+    return null;
+  }
+};
 const VERIFY = join(ROOT, "tests/verify");
 const PROGRESS = join(ROOT, "docs/progress/verification");
 
@@ -27,6 +47,10 @@ export interface ExplorerRow {
   impacted: boolean;
   /** what makes its last result old: the files touching it changed since it ran, or another commit (empty: it holds now) */
   staleBy: string[];
+  /** the mutation bench's domains whose verification runs it (scripts/mutate.ts domainsOf), each with its last score — null:
+   *  never run —; or why no domain mutates it (NO_MUTATION) */
+  mutation: { domain: string; score: number | null; threshold: number; mutants: number; killed: number; date: string | null }[];
+  noMutation: string | null;
 }
 export interface CoverageRow {
   id: string;
@@ -50,6 +74,8 @@ export interface ContractRow {
   detail: string;
   ok: boolean | null;
   at: number | null;
+  /** its last night on kerr-mini (scripts/nightly-bench.ts: docs/progress/verification/nightly-contracts.jsonl), or none */
+  night: { at: string; ok: boolean; commit: string; host: string; note?: string; nights: number; passed: number } | null;
 }
 /** A declared machine (or the interface's graph) drawn for the view: its edges coloured by what holds them. */
 export interface MachineGraph {
@@ -75,7 +101,19 @@ export interface BehaviourSnap {
   head: string;
   full: ExploreLast["full"];
   explorers: ExplorerRow[];
+  /** what check:impact runs now: the explorers whose inputs changed since their proof, or never proved */
   impact: { changed: string[]; files: string[]; estimate: number };
+  /** the proofs' map (src/verify/proof-map.ts): every file of src/ by what proves it, by folder, the debts, what is wrong */
+  map: {
+    files: number;
+    byKind: Record<ProofKind, number>;
+    dirs: { dir: string; n: number; byKind: Partial<Record<ProofKind, number>>; lf: number; lh: number }[];
+    debts: { file: string; why: string; next: string; since: string }[];
+    ratchet: number;
+    problems: string[];
+  };
+  /** the lines the explorers executed (explore.ts --coverage), over src/ */
+  executed: { at: string; rev: string; lf: number; lh: number; files: number } | null;
   estimateAll: number;
   coverage: CoverageRow[];
   graphs: MachineGraph[];
@@ -165,6 +203,40 @@ export function commentFor(text: string, id: string): string {
   const base = id.split(":")[0]!.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const m = new RegExp(`//\\s*\\(?${base}(?::[A-Z0-9-]+)?\\s*[:—]\\s*([^\\n]+)`).exec(text);
   return m ? m[1]!.replace(/\)\s*$/, "").trim() : "";
+}
+
+/** The proofs' map, summed by folder (src/<folder>/, the root's files together), with the lines the explorers executed. */
+function mapSummary(): BehaviourSnap["map"] {
+  const r = proofMap();
+  const cov = json<ExploreCoverage>(join(ROOT, COVERAGE));
+  const dirs = new Map<string, BehaviourSnap["map"]["dirs"][number]>();
+  for (const c of r.classified) {
+    const p = c.file.split("/");
+    const dir = p.length > 2 ? `${p[0]}/${p[1]}/` : "src/ (racine)";
+    const d = dirs.get(dir) ?? { dir, n: 0, byKind: {}, lf: 0, lh: 0 };
+    d.n++;
+    d.byKind[c.kind] = (d.byKind[c.kind] ?? 0) + 1;
+    const l = cov?.files[c.file];
+    if (l) {
+      d.lf += l.lf;
+      d.lh += l.lh;
+    }
+    dirs.set(dir, d);
+  }
+  return {
+    files: r.files,
+    byKind: r.byKind,
+    dirs: [...dirs.values()].sort((a, b) => b.n - a.n),
+    debts: r.debts.map((d) => ({ file: d.file, why: d.entry?.why ?? "", next: d.entry?.next ?? "", since: d.entry?.since ?? "" })),
+    ratchet: DEBT_FILES,
+    problems: mapProblems(r),
+  };
+}
+function executedSummary(): BehaviourSnap["executed"] {
+  const cov = json<ExploreCoverage>(join(ROOT, COVERAGE));
+  if (!cov) return null;
+  const v = Object.values(cov.files);
+  return { at: cov.at, rev: cov.rev, lf: v.reduce((s, x) => s + x.lf, 0), lh: v.reduce((s, x) => s + x.lh, 0), files: v.length };
 }
 
 /** The dated baselines of tests/verify/ — `KNOWN_…` and `…_HOLES` lists —: their entries (string literals). */
@@ -260,20 +332,11 @@ async function machineTotals(): Promise<MachineInfo[]> {
 export async function behaviourSnapshot(stats?: Map<string, { last?: { status: "pass" | "fail"; at: number } }>): Promise<BehaviourSnap> {
   const last = readLast();
   const changed = changedFiles(null);
-  const impacted = new Set(impactedExplorers(changed, importsOf).map((e) => e.file));
-  // (each changed file, when it changed and the explorers it touches: a result older than one of them is old)
-  const touches = changed.map((f) => ({
-    f,
-    at: mtime(join(ROOT, f)) ?? Date.now(),
-    who: new Set(impactedExplorers([f], importsOf).map((e) => e.file)),
-  }));
-  const staleBy = (file: string, r: FileResult | undefined): string[] => {
-    if (!r) return [];
-    const base = r.rev.replace(/\+changes$/, "");
-    if (head && base !== head) return [`commit ${base} (HEAD ${head})`];
-    const ran = Date.parse(r.at);
-    return touches.filter((t) => t.who.has(file) && t.at > ran).map((t) => t.f);
-  };
+  // (a proof holds while its inputs' digest is the one it ran on — scripts/explore.ts staleness: what check:impact runs and the
+  // pre-push asks)
+  const stale = staleness(ROOT, last);
+  const impacted = new Set(stale.keys());
+  const staleBy = (file: string, r: FileResult | undefined): string[] => (!r || r.failures || !stale.has(file) ? [] : [stale.get(file)!]);
   const head = Bun.spawnSync(["git", "rev-parse", "--short=9", "HEAD"], { cwd: ROOT }).stdout.toString().trim();
   const declared = new Map<string, string>();
   for (const dir of [join(ROOT, "src/verify"), VERIFY])
@@ -304,6 +367,18 @@ export async function behaviourSnapshot(stats?: Map<string, { last?: { status: "
       last: last.files[e.file] ?? null,
       impacted: impacted.has(e.file),
       staleBy: staleBy(e.file, last.files[e.file]),
+      mutation: domainsOf(e.file).map((d) => {
+        const r = mutationRun(d.id);
+        return {
+          domain: d.id,
+          score: r?.score ?? null,
+          threshold: d.threshold,
+          mutants: r?.mutants ?? 0,
+          killed: r?.killed ?? 0,
+          date: r?.date ?? null,
+        };
+      }),
+      noMutation: NO_MUTATION[e.file] ?? null,
     };
   });
   const passed = (file: string) => (last.files[file] ? last.files[file]!.failures === 0 : null);
@@ -432,13 +507,40 @@ export async function behaviourSnapshot(stats?: Map<string, { last?: { status: "
     for (const [k, v] of stats ?? []) if (k.replace(/\.e2e\.test\.ts$/, "").endsWith(name) && v.last) return v.last;
     return null;
   };
+  // (the nights: the last of each contract, and how many of its last seven passed)
+  const nightRows = (() => {
+    try {
+      return readFileSync(join(PROGRESS, "nightly-contracts.jsonl"), "utf8")
+        .split("\n")
+        .filter(Boolean)
+        .map((l) => JSON.parse(l) as { at: string; name: string; ok: boolean; commit: string; host: string; note?: string });
+    } catch {
+      return [];
+    }
+  })();
+  const nightOf = (id: string): ContractRow["night"] => {
+    const mine = nightRows.filter((r) => r.name === id);
+    const r = mine.at(-1);
+    if (!r) return null;
+    const week = mine.slice(-7);
+    return {
+      at: r.at,
+      ok: r.ok,
+      commit: r.commit,
+      host: r.host,
+      note: r.note,
+      nights: week.length,
+      passed: week.filter((x) => x.ok).length,
+    };
+  };
   const contract = (id: string, label: string, report: string, detail: (r: unknown) => [string, boolean]): ContractRow => {
     const p = join(PROGRESS, report);
     const r = json<unknown>(p);
     const l = lastOf(id);
-    if (!r) return { id, label, detail: "aucun rapport gardé", ok: l ? l.status === "pass" : null, at: l?.at ?? null };
+    const night = nightOf(id);
+    if (!r) return { id, label, detail: "aucun rapport gardé", ok: l ? l.status === "pass" : null, at: l?.at ?? null, night };
     const [d, ok] = detail(r);
-    return { id, label, detail: d, ok: l ? l.status === "pass" && ok : ok, at: l?.at ?? mtime(p) };
+    return { id, label, detail: d, ok: l ? l.status === "pass" && ok : ok, at: l?.at ?? mtime(p), night };
   };
   const contracts: ContractRow[] = [
     contract("ui-explore", "Chaque surface de __bh.ui : ouverte, Escape réel, fermée ; paires ; modes", "ui-explore.json", (r) => {
@@ -486,6 +588,8 @@ export async function behaviourSnapshot(stats?: Map<string, { last?: { status: "
       ),
     },
     estimateAll: estimateOf(EXPLORERS, last),
+    map: mapSummary(),
+    executed: executedSummary(),
     coverage,
     graphs,
     baselines,

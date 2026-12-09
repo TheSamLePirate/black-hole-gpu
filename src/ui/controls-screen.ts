@@ -148,8 +148,9 @@ export class ControlsScreen {
     const L = this.listening;
     this.listening = null;
     if (e.key === "Escape") return this.render();
-    const swapped = rebind(L.id, L.usesCode ? { code: e.code } : { key: e.key.length === 1 ? e.key.toLowerCase() : e.key });
-    if (swapped) this.d.toast(`${tr(swapped)} ${tr(T.swapped)}`);
+    const { swapped, refused } = rebind(L.id, L.usesCode ? { code: e.code } : { key: e.key.length === 1 ? e.key.toLowerCase() : e.key });
+    if (refused) this.d.toast(tr(refused));
+    else if (swapped) this.d.toast(`${tr(swapped)} ${tr(T.swapped)}`);
     this.render();
   };
 

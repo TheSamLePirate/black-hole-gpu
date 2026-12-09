@@ -406,6 +406,15 @@ const loop = async (fn: () => Promise<unknown>, ms: number) => {
 void loop(pollHere, 4000);
 // (the proofs' inventory and its AST checks, ~3 s, made once at start: the Proofs view opens at once)
 setTimeout(() => void getProofsSnapshot().catch(() => {}), 1500);
+// (the contracts' nights on kerr-mini brought back — scripts/nightly-bench.ts fetchContracts —, at start then each hour: the Proofs
+//  view says how old each contract's proof is; the mini away, nothing said, the last nights kept)
+const nights = () =>
+  void import("../nightly-bench")
+    .then((m) => m.fetchContracts("kerr-mini", true))
+    .then((n) => n && emit({ t: "proofs" }))
+    .catch(() => {});
+setTimeout(nights, 4000);
+setInterval(nights, 3600_000);
 void loop(pollMini, 10_000);
 // (the PC over the internet, and its monitor a PowerShell call: less often)
 void loop(pollPc, 15_000);

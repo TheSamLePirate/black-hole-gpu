@@ -12,6 +12,7 @@
  *     class — not proofs of the behaviour, and said so.
  */
 import type { BehaviourSnap, ExplorerRow, MachineGraph } from "../behaviour";
+import type { ProofKind as ProofKindName } from "../../../src/verify/proof-map";
 import { graphViewer, type GraphSpec } from "./graph-viewer";
 
 export interface PillarGuide {
@@ -228,14 +229,24 @@ export function createProofsPage(d: ProofsPageDeps): (() => HTMLElement) & { ref
     const invariants = xs.reduce((a, e) => a + e.invariants.length, 0);
     const running = d.liveProofs().some((r) => r.state === "running");
     const impacted = xs.filter((e) => e.impacted);
+    // (side by side on 8 workers — explore.ts --parallel —: the longest file, or the whole spread over the workers)
+    const par = (l: ExplorerRow[]) => {
+      const t = l.map((e) => e.last?.time ?? 50);
+      return Math.max(0, ...t, t.reduce((s, x) => s + x, 0) / 8);
+    };
     const verdict = bad ? "bad" : none || stale ? "warn" : "ok";
     const machines = b.coverage.filter((c) => c.id !== "ui-walk");
     const mWalked = machines.reduce((a, c) => a + c.walked, 0);
     const mTotal = machines.reduce((a, c) => a + c.total, 0);
     const walk = b.coverage.find((c) => c.id === "ui-walk");
     const ratchet = b.baselines.reduce((a, x) => a + x.items.length, 0);
-    const mutOk = inv ? inv.mutation.filter((m) => m.score >= m.threshold).length : 0;
+    // (every domain the explorers name — one never run counts as not proved: the bench's own files list only those run)
+    const doms = new Map(b.explorers.flatMap((e) => e.mutation.map((m) => [m.domain, m] as const)));
+    const mutAll = doms.size;
+    const mutOk = [...doms.values()].filter((m) => m.score !== null && m.score >= m.threshold).length;
+    const mutNever = [...doms.values()].filter((m) => m.score === null).length;
     const contractsOk = b.contracts.filter((c) => c.ok).length;
+    const nights = b.contracts.filter((c) => c.night).length;
 
     return h(
       "div",
@@ -279,17 +290,15 @@ export function createProofsPage(d: ProofsPageDeps): (() => HTMLElement) & { ref
             { class: "pv-impact" },
             impacted.length
               ? [
-                  h("b", {}, `Le changement en cours touche ${impacted.length} explorateur${impacted.length > 1 ? "s" : ""}`),
+                  h("b", {}, `${impacted.length} explorateur${impacted.length > 1 ? "s" : ""} à re-prouver`),
                   h(
                     "span",
                     { class: "sub" },
-                    ` — ${b.impact.changed.length} fichiers modifiés, ≈ ${min(b.impact.estimate)}${
-                      impacted.every((e) => statusOf(e, b.head) === "ok") ? ", déjà prouvé(s) sur cet arbre" : ""
-                    } : `,
+                    ` — leurs entrées ont changé depuis leur preuve (empreinte), ≈ ${min(par(impacted))} ; le pre-push l'exige pour ce qu'on pousse : `,
                   ),
-                  ...impacted.map((e) => chip(e.name, e.title, statusOf(e, b.head) === "ok" ? "" : "acc")),
+                  ...impacted.map((e) => chip(e.name, e.staleBy.join(" ") || e.title, "acc")),
                 ]
-              : h("span", { class: "sub" }, `Le changement en cours (${b.impact.changed.length} fichiers) ne touche aucun explorateur.`),
+              : h("span", { class: "sub" }, "Chaque preuve tient sur le code actuel : ses entrées n'ont pas changé depuis (empreintes)."),
           ),
           h(
             "div",
@@ -297,9 +306,9 @@ export function createProofsPage(d: ProofsPageDeps): (() => HTMLElement) & { ref
             h(
               "button",
               { class: "btn primary", disabled: running || !impacted.length, onclick: () => void prove("impact") },
-              `▶ Prouver le changement${impacted.length ? ` (${impacted.length}, ≈ ${min(b.impact.estimate)})` : ""}`,
+              `▶ Prouver le changement${impacted.length ? ` (${impacted.length}, ≈ ${min(par(impacted))})` : ""}`,
             ),
-            h("button", { class: "btn", disabled: running, onclick: () => void prove("all") }, `▶ Tout prouver (≈ ${min(b.estimateAll)})`),
+            h("button", { class: "btn", disabled: running, onclick: () => void prove("all") }, `▶ Tout prouver (≈ ${min(par(xs))})`),
             h(
               "button",
               { class: "btn", disabled: st.loadingInv, onclick: () => void loadInv(true) },
@@ -345,14 +354,12 @@ export function createProofsPage(d: ProofsPageDeps): (() => HTMLElement) & { ref
           `${b.baselines.length} lignes de base datées — peuvent baisser, jamais monter`,
           ratchet ? "warn" : "ok",
         ),
-        inv
-          ? tile(
-              "Mutation",
-              `${mutOk}/${inv.mutation.length}`,
-              "domaines au-dessus du seuil de 90 %",
-              mutOk === inv.mutation.length ? "ok" : "bad",
-            )
-          : tile("Mutation", "…", "lecture des scores"),
+        tile(
+          "Mutation",
+          `${mutOk}/${mutAll}`,
+          `domaines au-dessus du seuil de 90 %${mutNever ? ` · ${mutNever} jamais passé(s) au banc` : ""}`,
+          mutOk === mutAll ? "ok" : mutNever && mutOk + mutNever === mutAll ? "warn" : "bad",
+        ),
         tile(
           "Contrats e2e",
           `${contractsOk}/${b.contracts.length}`,
@@ -371,7 +378,7 @@ export function createProofsPage(d: ProofsPageDeps): (() => HTMLElement) & { ref
           "La preuve du comportement",
           "Le vrai code piloté dans toutes les suites d'actions, jugé à chaque pas par ses invariants et ses machines.",
           ["bun run check:impact", "avant chaque commit qui touche src/"],
-          ["bun run check:explore", "à la fin d'un jalon (≈ 25 min)"],
+          ["bun run check:explore", "à la fin d'un jalon (≈ 11 min sur 8 cœurs)"],
           verdict,
           `${ok}/${xs.length} prouvés`,
         ),
@@ -379,19 +386,19 @@ export function createProofsPage(d: ProofsPageDeps): (() => HTMLElement) & { ref
           2,
           "Banc de mutation",
           "La preuve des preuves",
-          "Chaque mutant est un défaut plausible écrit dans une copie du code ; l'explorateur du domaine doit le voir.",
-          ["bun scripts/mutate.ts --domain <d>", "la nuit en CI, seuil 90 %"],
+          "Chaque mutant est un défaut plausible écrit dans une copie du code ; l'explorateur du domaine doit le voir. Un domaine par explorateur, ou sa raison.",
+          ["bun scripts/mutate.ts --domain <d>", "la nuit en CI, un job par domaine, seuil 90 %"],
           null,
-          inv ? (mutOk === inv.mutation.length ? "ok" : "bad") : "none",
-          inv ? `${mutOk}/${inv.mutation.length} domaines` : "…",
+          mutOk === mutAll ? "ok" : "warn",
+          `${mutOk}/${mutAll} domaines`,
         ),
         tier(
           3,
           "Contrats e2e",
           "La vraie page",
-          "ui-explore, ui-walk, settings-parity, ui-graph-census : leurs rapports gardés sont relus par des tests unitaires.",
+          "ui-explore, ui-walk, settings-parity, topbar-map, topbar-states, ui-graph-census : leurs rapports gardés sont relus par des tests unitaires ; chaque nuit sur kerr-mini.",
           ["bun run e2e ui-walk", "à chaque refonte d'UI ou de parcours"],
-          null,
+          ["bun scripts/nightly-bench.ts fetch", `les nuits de kerr-mini (${nights}/${b.contracts.length} ramenées)`],
           contractsOk === b.contracts.length ? "ok" : "warn",
           `${contractsOk}/${b.contracts.length} à jour`,
         ),
@@ -414,14 +421,16 @@ export function createProofsPage(d: ProofsPageDeps): (() => HTMLElement) & { ref
           ["proof-impact", "dit quoi prouver"],
           ["check:impact", "les explorateurs touchés"],
           ["Défaut → invariant", "témoins + et −"],
-          ["commit · pre-push", "check:proofs"],
-          ["CI la nuit", "mutation ≥ 90 %"],
+          ["commit · pre-push", "preuves fraîches, carte"],
+          ["La nuit", "mutation · contrats"],
           ["Fin de jalon", "check:explore complet"],
         ].flatMap(([a, s], i) => [
           i ? h("span", { class: "pv-flow-arrow" }, "→") : null,
           h("div", { class: "pv-flow-step" }, h("b", {}, a), h("span", {}, s)),
         ]),
       ),
+      // the proofs' map: every file of src/ by what proves it
+      proofMapSection(b),
       // coverage, mutation · ratchets, contracts
       h(
         "div",
@@ -513,6 +522,7 @@ export function createProofsPage(d: ProofsPageDeps): (() => HTMLElement) & { ref
               h("th", {}, "Contrat"),
               h("th", {}, "Ce que dit son rapport"),
               h("th", {}, "Dernier"),
+              h("th", { title: "chaque nuit sur kerr-mini, sur main (scripts/nightly-bench.ts)" }, "La nuit"),
               h("th", {}, ""),
             ),
           ),
@@ -527,8 +537,153 @@ export function createProofsPage(d: ProofsPageDeps): (() => HTMLElement) & { ref
                 h("td", {}, h("code", {}, c.id), h("div", { class: "sub" }, c.label)),
                 h("td", {}, c.detail),
                 h("td", { class: "sub" }, c.at ? ago(c.at) : "—"),
+                h(
+                  "td",
+                  {},
+                  c.night
+                    ? h(
+                        "span",
+                        {
+                          class: `badge ${c.night.ok ? "ok" : "bad"}`,
+                          title:
+                            `${c.night.host}, ${c.night.at.slice(0, 16)} UTC, main ${c.night.commit} — ${c.night.passed}/${c.night.nights} ` +
+                            `des dernières nuits passées${c.night.note ? `\n${c.night.note}` : ""}`,
+                        },
+                        `${c.night.ok ? "✓" : "✗"} ${ago(Date.parse(c.night.at))} · ${c.night.passed}/${c.night.nights}`,
+                      )
+                    : h("span", { class: "sub", title: "pas encore de nuit ramenée (bun scripts/nightly-bench.ts fetch)" }, "—"),
+                ),
                 h("td", {}, h("button", { class: "btn sm", onclick: () => void d.launchE2e([c.id], false) }, "▶ e2e")),
               ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  const KIND_COLOR: Record<string, string> = {
+    explorer: "var(--ok)",
+    unit: "var(--accent)",
+    e2e: "var(--accent2)",
+    data: "var(--info)",
+    inventory: "var(--faint)",
+    debt: "var(--warn)",
+  };
+  const KIND_TEXT: Record<string, string> = {
+    explorer: "explorateur",
+    unit: "test unitaire",
+    e2e: "e2e (vraie page)",
+    data: "données",
+    inventory: "inventaire",
+    debt: "dette datée",
+  };
+  const kindBar = (byKind: Partial<Record<string, number>>, total: number, tall = false) =>
+    h(
+      "div",
+      { class: `pv-segbar${tall ? " tall" : ""}` },
+      ...Object.keys(KIND_COLOR)
+        .filter((k) => byKind[k])
+        .map((k) =>
+          h("span", {
+            style: { width: `${((byKind[k] ?? 0) / total) * 100}%`, background: KIND_COLOR[k] },
+            title: `${KIND_TEXT[k]} : ${byKind[k]}`,
+          }),
+        ),
+    );
+  /** The proofs' map: what proves each file of src/, by folder; the lines the explorers execute; the debts at the ratchet. */
+  function proofMapSection(b: BehaviourSnap): HTMLElement {
+    const m = b.map;
+    const pct = (n: number, d: number) => (d ? `${Math.round((n / d) * 100)} %` : "—");
+    return h(
+      "div",
+      { class: "card", style: { marginTop: "18px" } },
+      h(
+        "h3",
+        {},
+        `La carte des preuves — ${m.files} fichiers de src/`,
+        h("span", { class: "grow" }),
+        h("code", { class: "sub", style: { textTransform: "none", letterSpacing: 0 } }, "bun scripts/proof-map.ts"),
+      ),
+      kindBar(m.byKind, m.files, true),
+      h(
+        "div",
+        { class: "pv-legend" },
+        ...Object.keys(KIND_COLOR).map((k) =>
+          h(
+            "span",
+            {},
+            h("i", { style: { background: KIND_COLOR[k] } }),
+            `${KIND_TEXT[k]} ${m.byKind[k as ProofKindName] ?? 0} (${pct(m.byKind[k as ProofKindName] ?? 0, m.files)})`,
+          ),
+        ),
+        b.executed
+          ? h(
+              "span",
+              { title: `explore.ts --coverage, ${b.executed.at.slice(0, 16)} ${b.executed.rev}` },
+              h("b", {}, `${pct(b.executed.lh, b.executed.lf)}`),
+              ` des lignes de ${b.executed.files} fichiers exécutées par les explorateurs`,
+            )
+          : h("span", { class: "sub" }, "lignes exécutées : pas encore mesurées (explore.ts --coverage)"),
+      ),
+      m.problems.length
+        ? h("div", { class: "pv-fail" }, h("b", {}, "La carte ne tient pas"), ...m.problems.map((p) => h("div", {}, p)))
+        : null,
+      h(
+        "div",
+        { class: "pv-grid2", style: { marginTop: "10px" } },
+        h(
+          "div",
+          { class: "pv-scroll", style: { maxHeight: "360px" } },
+          h(
+            "table",
+            { class: "t" },
+            h(
+              "thead",
+              {},
+              h(
+                "tr",
+                {},
+                h("th", {}, "Dossier"),
+                h("th", {}, "Fichiers"),
+                h("th", {}, "Prouvés par"),
+                h("th", { title: "lignes exécutées par les explorateurs" }, "Lignes exéc."),
+              ),
+            ),
+            h(
+              "tbody",
+              {},
+              ...m.dirs.map((d) =>
+                h(
+                  "tr",
+                  { "data-key": d.dir },
+                  h("td", {}, h("code", {}, d.dir)),
+                  h("td", { class: "mono" }, String(d.n)),
+                  h("td", { style: { minWidth: "140px" } }, kindBar(d.byKind, d.n)),
+                  h("td", { class: "mono" }, d.lf ? pct(d.lh, d.lf) : "—"),
+                ),
+              ),
+            ),
+          ),
+        ),
+        h(
+          "div",
+          {},
+          h(
+            "div",
+            { class: "pv-cov-top" },
+            h("b", {}, "Dettes datées"),
+            h("span", { class: "grow" }),
+            h("span", { class: `badge ${m.debts.length ? "warn" : "ok"}` }, `${m.debts.length} / ${m.ratchet} au cliquet`),
+          ),
+          ...m.debts.map((d) =>
+            h(
+              "div",
+              { class: "pv-debt" },
+              h("code", {}, d.file),
+              h("span", { class: "sub" }, ` · ${d.since}`),
+              h("div", {}, d.why),
+              h("div", { class: "sub" }, `→ ${d.next}`),
             ),
           ),
         ),
@@ -640,6 +795,22 @@ export function createProofsPage(d: ProofsPageDeps): (() => HTMLElement) & { ref
     );
   }
 
+  /** what proves the explorer itself: its mutation domains' last scores (the bench, at night) — or why none mutates it */
+  function mutationBadges(e: ExplorerRow): (HTMLElement | null)[] {
+    if (!e.mutation.length)
+      return [
+        h("span", { class: "badge", title: e.noMutation ?? "aucun domaine de mutation (tests/mutate.test.ts le refuse)" }, "hors banc"),
+      ];
+    return e.mutation.map((m) => {
+      const cls = m.score === null ? "" : m.score >= m.threshold ? "ok" : "bad";
+      const title =
+        m.score === null
+          ? `domaine « ${m.domain} » : jamais passé au banc (bun scripts/mutate.ts --domain ${m.domain})`
+          : `domaine « ${m.domain} » : ${m.killed}/${m.mutants} mutants vus, seuil ${Math.round(m.threshold * 100)} % — ${m.date?.slice(0, 10)}`;
+      return h("span", { class: `badge ${cls}`, title }, `mut. ${m.domain} ${m.score === null ? "—" : `${Math.round(m.score * 100)} %`}`);
+    });
+  }
+
   function explorerCard(e: ExplorerRow, head: string): HTMLElement {
     const s = statusOf(e, head);
     const open = st.open.has(e.file);
@@ -692,8 +863,9 @@ export function createProofsPage(d: ProofsPageDeps): (() => HTMLElement) & { ref
                 e.last.rev,
               ),
               e.staleBy.length ? h("span", { class: "pv-old", title: e.staleBy.join("\n") }, `${e.staleBy.length} changé(s) depuis`) : null,
+              mutationBadges(e),
             ]
-          : h("span", { class: "sub" }, "jamais lancé depuis le registre"),
+          : [h("span", { class: "sub" }, "jamais lancé depuis le registre"), mutationBadges(e)],
       ),
       h(
         "div",

@@ -9,7 +9,7 @@ test("a binding moved: its new key does it; the key it took swaps back to the ot
   const sas = remappables().find((r) => r.id === "flight:sas::KeyT")!;
   expect(sas).toBeDefined();
   // (V was the ship's next view: it swaps, T now gives the next view)
-  const swapped = rebind(sas.id, { code: "KeyV" });
+  const { swapped } = rebind(sas.id, { code: "KeyV" });
   expect(swapped?.en).toBe("Next view (ship)");
   expect(matchKey(press("KeyV", "v"), true, false, effectiveBindings())?.do).toBe("sas");
   expect(matchKey(press("KeyT", "t"), true, false, effectiveBindings())?.do).toBe("mount");

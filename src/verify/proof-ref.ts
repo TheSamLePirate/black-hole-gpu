@@ -23,13 +23,16 @@ export function proofRefIssues(p: ProofRef, read: (rel: string) => string | null
   const test = read(p.test);
   if (test === null) return [`Explorer not found: ${p.test}`];
   if (!/\btest\(|\bit\(/.test(test)) out.push(`${p.test} runs no test`);
+  // (the test, and the helpers of its folder it imports — flight-explore's worlds and spec in flight-explore-lib.ts, 9 Dec 2026)
+  const dir = p.test.replace(/[^/]+$/, "");
+  const own = [test, ...[...test.matchAll(/from "\.\/([\w.-]+)"/g)].map((m) => read(`${dir}${m[1]}.ts`) ?? "")];
   const where = p.definedIn ?? p.test;
-  const def = p.definedIn ? read(p.definedIn) : test;
-  if (def === null) out.push(`Invariants not found: ${p.definedIn}`);
-  else if (!def.includes(`"${p.invariant}`)) out.push(`Invariant "${p.invariant}" not written in ${where}`);
+  const defs = p.definedIn ? [read(p.definedIn)] : own;
+  if (defs[0] === null) out.push(`Invariants not found: ${p.definedIn}`);
+  else if (!defs.some((d) => d?.includes(`"${p.invariant}`))) out.push(`Invariant "${p.invariant}" not written in ${where}`);
   if (p.definedIn) {
     const mod = p.definedIn.replace(/^src\//, "").replace(/\.ts$/, "");
-    if (!test.includes(`/${mod}"`)) out.push(`${p.test} does not import ${p.definedIn}`);
+    if (!own.some((t) => t.includes(`/${mod}"`))) out.push(`${p.test} does not import ${p.definedIn}`);
   }
   return out;
 }

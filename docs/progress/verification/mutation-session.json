@@ -1,0 +1,17 @@
+{
+ "domain": "session",
+ "text": "who holds the flight: game/session.ts (paused in a room, the refcounted holders, holder)",
+ "date": "2026-12-09T22:07:25.513Z",
+ "commit": "46b273ea4",
+ "dirty": true,
+ "host": "MacBook-Pro-de-olivier",
+ "mutants": 10,
+ "killed": 10,
+ "score": 1,
+ "threshold": 0.9,
+ "verify": [
+  "bun test tests/verify/session-explore.test.ts -t every sequence of menus"
+ ],
+ "equivalent": [],
+ "survivors": []
+}

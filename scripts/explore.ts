@@ -3,20 +3,25 @@
 // the REAL game's code driven through every sequence of its actions, judged by its invariants —, every one or those a change
 // touches, their result kept.
 //
-//   bun run check:explore                      every explorer (≈ 25 min on the M1 Max): the proof before a milestone, a plan's end
-//   bun run check:impact                       the explorers the working tree's change touches (src/verify/explorers.ts guards)
-//   bun scripts/explore.ts --impact --base origin/main      … the change since a ref
+//   bun run check:explore                      every explorer, the files side by side (--parallel): the proof before a milestone
+//   bun run check:impact                       the explorers whose inputs changed since their last proof (below), or never proved
 //   bun scripts/explore.ts formation-explore aar-law        … named ones (a file's name, with or without .test.ts)
 //   bun scripts/explore.ts --plan [--impact …]              what would run, and its time — nothing run
+//   bun scripts/explore.ts --fresh [--base <rev>]           the pre-push's check: the explorers the commits touch are proved on
+//                                                           exactly this code (their inputs' digest), passing — else exit 1
+//   … --coverage                                            the lines the explorers execute, kept (explore-coverage.json)
+//   … --serial                                              one file after another (the old way; a timing's reference)
 //
-// bun test's own output streams as it goes (the dashboard's Live view reads it). Its JUnit report is read after, and each file's
-// result — its tests, failures, time, the revision — is merged into docs/progress/verification/explore-last.json (committed: what
-// the dashboard's « Proofs & Graphs » view and the next session read), the whole run kept in remote-results/proofs/. Exit: bun
-// test's (1 on any failure).
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+// An explorer's inputs: the files its guards take (src/verify/explorers.ts), its test file and the helpers of tests/verify/ it
+// imports. Their digest (sha1 over paths and contents, the repository's files — tracked or new, not ignored) is kept with its
+// result: the proof holds while the digest is the same — on any machine, at the very revision pushed (the pre-push checks a
+// worktree of it). bun test's own output streams as it goes (the dashboard's Live view reads it); its JUnit report is read after,
+// each file's result merged into docs/progress/verification/explore-last.json (committed with the lot), the run kept in
+// remote-results/proofs/. Exit: bun test's (1 on any failure).
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { EXPLORERS, type ExplorerEntry, impactedExplorers } from "../src/verify/explorers";
+import { EXPLORERS, type ExplorerEntry, guardMatches, impactedExplorers } from "../src/verify/explorers";
 
 const ROOT = resolve(import.meta.dir, "..");
 export const LAST = "docs/progress/verification/explore-last.json";
@@ -33,10 +38,13 @@ export interface FileResult {
   rev: string;
   /** the failing tests: their names and the first lines of their message */
   failed: { name: string; message: string }[];
+  /** its inputs' digest when it ran (inputsOf, digestOf), and how many files */
+  digest?: string;
+  inputs?: number;
 }
 export interface ExploreLast {
   /** the last complete run (every explorer) */
-  full: { at: string; rev: string; files: number; tests: number; failures: number; time: number } | null;
+  full: { at: string; rev: string; files: number; tests: number; failures: number; time: number; workers?: number } | null;
   files: Record<string, FileResult>;
 }
 
@@ -50,6 +58,74 @@ export function importsOf(file: string): string[] {
     .map((i) => i.path)
     .filter((s) => s.startsWith("./"))
     .map((s) => `${s.slice(2).replace(/\.ts$/, "")}.ts`);
+}
+
+/** The repository's files a digest reads: tracked or new, not ignored (git's own list). */
+export function listFiles(root = ROOT): string[] {
+  return Bun.spawnSync(
+    ["git", "ls-files", "--cached", "--others", "--exclude-standard", "src", "server", "tests/verify", "docs/progress/verification"],
+    {
+      cwd: root,
+    },
+  )
+    .stdout.toString()
+    .split("\n")
+    .filter((f) => f && existsSync(join(root, f)));
+}
+
+/** The helpers of tests/verify/ an explorer imports, followed through one another (its worlds, the engine). */
+function helpersOf(file: string, root: string): Set<string> {
+  const seen = new Set<string>();
+  const t = new Bun.Transpiler({ loader: "ts" });
+  const walk = (f: string) => {
+    const p = join(root, "tests/verify", f);
+    if (!existsSync(p)) return;
+    for (const i of t.scanImports(readFileSync(p, "utf8"))) {
+      if (!i.path.startsWith("./")) continue;
+      const h = `${i.path.slice(2).replace(/\.ts$/, "")}.ts`;
+      if (seen.has(h)) continue;
+      seen.add(h);
+      walk(h);
+    }
+  };
+  walk(file);
+  return new Set([...seen].map((h) => `tests/verify/${h}`));
+}
+
+/** An explorer's inputs: what its guards take, its test file, its helpers. */
+export function inputsOf(e: ExplorerEntry, root = ROOT, listing = listFiles(root)): string[] {
+  const helpers = helpersOf(e.file, root);
+  return listing.filter((f) => f === `tests/verify/${e.file}` || helpers.has(f) || e.guards.some((g) => guardMatches(g, f))).sort();
+}
+
+/** The inputs' digest: sha1 over each path and its content. */
+export function digestOf(files: readonly string[], root = ROOT): string {
+  const h = new Bun.CryptoHasher("sha1");
+  for (const f of files) {
+    h.update(f);
+    h.update("\0");
+    h.update(readFileSync(join(root, f)));
+    h.update("\0");
+  }
+  return h.digest("hex").slice(0, 16);
+}
+
+/** Why each explorer's last proof does not hold on the code now (none: it holds) — never proved, failing, or its inputs changed. */
+export function staleness(root = ROOT, last = readLast(root), list: readonly ExplorerEntry[] = EXPLORERS): Map<string, string> {
+  const listing = listFiles(root);
+  const out = new Map<string, string>();
+  for (const e of list) {
+    const r = last.files[e.file];
+    if (!r) out.set(e.file, "never proved");
+    else if (r.failures) out.set(e.file, `failing (${r.failures} test(s))`);
+    else if (!r.digest) out.set(e.file, "proved before the digests (9 Dec 2026)");
+    else {
+      const files = inputsOf(e, root, listing);
+      const d = digestOf(files, root);
+      if (d !== r.digest) out.set(e.file, `its inputs changed (${files.length} files now, ${r.inputs ?? "?"} then)`);
+    }
+  }
+  return out;
 }
 
 /** The files changed: the working tree against HEAD (staged, unstaged and new), or since a ref. */
@@ -101,9 +177,9 @@ export function parseJunit(xml: string, at: string, rev: string): FileResult[] {
   return [...out.values()];
 }
 
-export const readLast = (): ExploreLast => {
+export const readLast = (root = ROOT): ExploreLast => {
   try {
-    return JSON.parse(readFileSync(join(ROOT, LAST), "utf8")) as ExploreLast;
+    return JSON.parse(readFileSync(join(root, LAST), "utf8")) as ExploreLast;
   } catch {
     return { full: null, files: {} };
   }
@@ -115,35 +191,101 @@ export const estimateOf = (list: readonly ExplorerEntry[], last = readLast()) =>
 
 const fmt = (s: number) => (s < 90 ? `${Math.round(s)} s` : `${Math.round(s / 60)} min`);
 
+export const COVERAGE = "docs/progress/verification/explore-coverage.json";
+/** The lines the explorers execute, per file of src/ (bun's lcov): found (lf) and hit (lh). */
+export interface ExploreCoverage {
+  at: string;
+  rev: string;
+  files: Record<string, { lf: number; lh: number }>;
+}
+export function parseLcov(text: string): Record<string, { lf: number; lh: number }> {
+  const out: Record<string, { lf: number; lh: number }> = {};
+  let cur: string | null = null;
+  for (const l of text.split("\n")) {
+    if (l.startsWith("SF:")) cur = l.slice(3).replace(/^.*?\b(src\/)/, "$1");
+    else if (cur && l.startsWith("LF:")) out[cur] = { lf: Number(l.slice(3)), lh: out[cur]?.lh ?? 0 };
+    else if (cur && l.startsWith("LH:")) out[cur] = { lf: out[cur]?.lf ?? 0, lh: Number(l.slice(3)) };
+    else if (l === "end_of_record") cur = null;
+  }
+  // (src/ only: the tests' own files are not what is proved)
+  for (const k of Object.keys(out)) if (!k.startsWith("src/")) delete out[k];
+  return out;
+}
+
 if (import.meta.main) {
   const args = process.argv.slice(2);
   const flag = (k: string) => args.includes(k);
   const bi = args.indexOf("--base");
   const base = bi >= 0 ? (args[bi + 1] ?? null) : null;
   const names = args.filter((a, i) => !a.startsWith("--") && !(bi >= 0 && i === bi + 1));
-  const list = names.length ? named(names) : flag("--impact") ? impactedExplorers(changedFiles(base), importsOf) : [...EXPLORERS];
-  const full = !names.length && !flag("--impact");
+
+  // ---- the pre-push's check: the explorers the commits touch, proved on exactly this code
+  if (flag("--fresh")) {
+    const range = base ? `${base}..HEAD` : "HEAD~1..HEAD";
+    const diff = Bun.spawnSync(["git", "diff", "--name-only", range], { cwd: ROOT }).stdout.toString().split("\n").filter(Boolean);
+    const touched = impactedExplorers(diff, importsOf);
+    if (!touched.length) {
+      console.log(`explore --fresh: no explorer guards what ${range} changes`);
+      process.exit(0);
+    }
+    const stale = staleness(ROOT, readLast(), touched);
+    if (!stale.size) {
+      console.log(`explore --fresh: the ${touched.length} explorer(s) ${range} touches are proved on this very code`);
+      process.exit(0);
+    }
+    console.log(`explore --fresh: ${stale.size} of the ${touched.length} explorer(s) ${range} touches not proved on this code:`);
+    for (const [f, why] of stale) console.log(`  ✗ ${f.replace(/\.test\.ts$/, "")} — ${why}`);
+    console.log(
+      `  → bun run check:impact, then commit ${LAST} with the lot (KERR_SKIP_PROOFS=1 git push: an emergency, said aloud — the CI runs them)`,
+    );
+    process.exit(process.env.KERR_SKIP_PROOFS === "1" ? 0 : 1);
+  }
+
   const last = readLast();
+  const stale = flag("--impact") ? staleness(ROOT, last) : null;
+  const list = names.length ? named(names) : stale ? EXPLORERS.filter((e) => stale.has(e.file)) : [...EXPLORERS];
+  const full = !names.length && !flag("--impact");
   console.log(
-    `explore: ${list.length} explorer(s)${full ? " — every one" : ""}, ≈ ${fmt(estimateOf(list, last))} by the last results` +
-      (list.length && list.length <= 12 ? `\n  ${list.map((e) => e.file.replace(/\.test\.ts$/, "")).join(" · ")}` : ""),
+    `explore: ${list.length} explorer(s)${full ? " — every one" : ""}, ≈ ${fmt(estimateOf(list, last))} one after another by the last results` +
+      (list.length && list.length <= 12
+        ? `\n  ${list.map((e) => `${e.file.replace(/\.test\.ts$/, "")}${stale ? ` (${stale.get(e.file)})` : ""}`).join("\n  ")}`
+        : ""),
   );
   if (flag("--plan")) process.exit(0);
   if (!list.length) {
-    console.log("explore: no explorer guards what changed — nothing to run (the full check:explore before a milestone)");
+    console.log("explore: every explorer's proof holds on the code now — nothing to run (the full check:explore before a milestone)");
     process.exit(0);
   }
   // (the register and the folder agree: an explorer not registered would never be selected by a change — said, not run silently)
   const onDisk = readdirSync(join(ROOT, "tests/verify")).filter((f) => f.endsWith(".test.ts"));
   const missing = onDisk.filter((f) => !EXPLORERS.some((e) => e.file === f));
   if (missing.length) console.log(`explore: ⚠ not in src/verify/explorers.ts: ${missing.join(", ")} (tests/verify-register.test.ts fails)`);
+  // (the inputs' digests taken before the run: what the proof is a proof of)
+  const listing = listFiles();
+  const digests = new Map(
+    list.map((e) => {
+      const files = inputsOf(e, ROOT, listing);
+      return [e.file, { digest: digestOf(files), inputs: files.length }] as const;
+    }),
+  );
+  // (side by side, the longest first so that none starts last: --parallel's workers take the files in this order)
+  const order = [...list].sort((a, b) => (last.files[b.file]?.time ?? 50) - (last.files[a.file]?.time ?? 50));
+  const workers = flag("--serial") ? 1 : Math.min(Number(process.env.EXPLORE_WORKERS ?? 8), order.length);
   const junit = join(tmpdir(), `kerr-explore-${process.pid}.xml`);
+  const covDir = join(tmpdir(), `kerr-explore-cov-${process.pid}`);
   const t0 = Date.now();
-  const proc = Bun.spawn(["bun", "test", ...list.map((e) => `tests/verify/${e.file}`), "--reporter=junit", `--reporter-outfile=${junit}`], {
-    cwd: ROOT,
-    stdout: "inherit",
-    stderr: "inherit",
-  });
+  const proc = Bun.spawn(
+    [
+      "bun",
+      "test",
+      ...order.map((e) => `tests/verify/${e.file}`),
+      ...(workers > 1 ? [`--parallel=${workers}`, "--parallel-delay=0"] : []),
+      ...(flag("--coverage") ? ["--coverage", "--coverage-reporter=lcov", `--coverage-dir=${covDir}`] : []),
+      "--reporter=junit",
+      `--reporter-outfile=${junit}`,
+    ],
+    { cwd: ROOT, stdout: "inherit", stderr: "inherit" },
+  );
   const code = await proc.exited;
   const at = new Date().toISOString();
   const rev = Bun.spawnSync(["git", "rev-parse", "--short=9", "HEAD"], { cwd: ROOT }).stdout.toString().trim();
@@ -151,17 +293,24 @@ if (import.meta.main) {
     ? "+changes"
     : "";
   const results = existsSync(junit) ? parseJunit(readFileSync(junit, "utf8"), at, rev + dirty) : [];
+  for (const r of results) Object.assign(r, digests.get(r.file));
   const L = readLast();
   for (const r of results) L.files[r.file] = r;
   const tests = results.reduce((s, r) => s + r.tests, 0);
   const failures = results.reduce((s, r) => s + r.failures, 0);
   const time = Math.round((Date.now() - t0) / 1000);
-  if (full) L.full = { at, rev: rev + dirty, files: results.length, tests, failures, time };
+  if (full) L.full = { at, rev: rev + dirty, files: results.length, tests, failures, time, workers };
   writeFileSync(join(ROOT, LAST), `${JSON.stringify(L, null, 1)}\n`);
+  if (flag("--coverage") && existsSync(join(covDir, "lcov.info"))) {
+    const cov: ExploreCoverage = { at, rev: rev + dirty, files: parseLcov(readFileSync(join(covDir, "lcov.info"), "utf8")) };
+    writeFileSync(join(ROOT, COVERAGE), `${JSON.stringify(cov, null, 1)}\n`);
+    rmSync(covDir, { recursive: true, force: true });
+    console.log(`explore: the lines executed kept in ${COVERAGE} (${Object.keys(cov.files).length} files of src/)`);
+  }
   mkdirSync(join(ROOT, RUNS), { recursive: true });
   writeFileSync(
     join(ROOT, RUNS, `explore-${at.replace(/[:.]/g, "-")}.json`),
-    JSON.stringify({ at, rev: rev + dirty, full, code, results }, null, 1),
+    JSON.stringify({ at, rev: rev + dirty, full, workers, code, results }, null, 1),
   );
   // (each file's result as bun's console prints a test's — `(pass) name [t s]` under its file —: the dashboard's log parser counts
   // them; bun itself prints no passing test when an agent runs it)
@@ -174,7 +323,7 @@ if (import.meta.main) {
       .join("\n")}\n`,
   );
   console.log(
-    `explore: ${results.length} file(s), ${tests} test(s), ${failures} failure(s), ${fmt(time)} — ${code === 0 ? "proved" : "NOT proved"}` +
+    `explore: ${results.length} file(s), ${tests} test(s), ${failures} failure(s), ${fmt(time)} on ${workers} worker(s) — ${code === 0 ? "proved" : "NOT proved"}` +
       results
         .filter((r) => r.failures)
         .map((r) => `\n  ✗ ${r.file}: ${r.failed.map((f) => f.name).join(" · ")}`)

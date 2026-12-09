@@ -44,8 +44,10 @@ export async function groundSimGraph(graph: SimGraph, rootDir = process.cwd()): 
       ["guard", m.guard],
     ] as const) {
       if (!isProved(p)) continue;
-      await load(p.test);
+      const test = await load(p.test);
       if (p.definedIn) await load(p.definedIn);
+      // (the helpers of its folder it imports: proofRefIssues looks there for the invariants' module too)
+      for (const h of test?.matchAll(/from "\.\/([\w.-]+)"/g) ?? []) await load(`${p.test.replace(/[^/]+$/, "")}${h[1]}.ts`);
       for (const detail of proofRefIssues(p, (rel) => cache.get(rel) ?? null))
         issues.push({ kind: "missing-proof", subject: `${m.id}.${what}`, detail });
     }

@@ -7,10 +7,13 @@
 //   git push                                   (.githooks/pre-push runs it: git config core.hooksPath — bun run hooks)
 //   bun scripts/pre-push.ts --rev <sha>        (by hand: one revision, against origin/main)
 //   KERR_SKIP_CHECKS=1 git push                (an emergency: said aloud, the CI still judges)
+//   KERR_SKIP_PROOFS=1 git push                (the proofs' freshness only: an emergency, said aloud — the CI runs them)
 //
 // The unit tests are left to the CI (≈ 8 min on its runner, ≈ 35 min here); this gate is the ≈ 30 s that keeps the
 // CI from going red on format or types (36 red runs in a row, 4–8 November). Exit 1 on any failure, every failing
-// check's whole output printed.
+// check's whole output printed. Since 9 Dec 2026 it also holds CLAUDE.md's « check:impact before the commit »: the explorers
+// the pushed commits touch must be proved on exactly that code (their inputs' digest in explore-last.json, passing —
+// scripts/explore.ts --fresh, ≈ 0.2 s) — and the proofs' map must hold (scripts/proof-map.ts --check).
 import { $ } from "bun";
 import { existsSync, mkdtempSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -112,6 +115,13 @@ async function checkRevision(sha: string, base: string | undefined): Promise<boo
             : []),
           ...(existsSync(join(wt, "scripts/check-repo-size.ts"))
             ? [run({ name: "check-repo-size", cmd: ["bun", "scripts/check-repo-size.ts", ...sizeArgs] }, wt)]
+            : []),
+          // (the behaviour's proofs held on this revision: the explorers its commits touch, proved on its very code)
+          ...(existsSync(join(wt, "scripts/explore.ts")) && process.env.KERR_SKIP_PROOFS !== "1"
+            ? [run({ name: "proofs-fresh", cmd: ["bun", "scripts/explore.ts", "--fresh", ...(base ? ["--base", base] : [])] }, wt)]
+            : []),
+          ...(existsSync(join(wt, "scripts/proof-map.ts"))
+            ? [run({ name: "proof-map", cmd: ["bun", "scripts/proof-map.ts", "--check"] }, wt)]
             : []),
         ])),
       );

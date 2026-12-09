@@ -69,4 +69,62 @@ test("the Ranger docked to the Endurance, half full: REFUEL fills it from the En
   expect(c.propellantOf("endurance")!.share).toBeLessThan(1);
   expect(c.flightInfo().ownFuel).toBeCloseTo(1, 3);
   expect(c.refuelFromDocked()).toMatch(/full/);
+  // (the propellant not counted: the refuel said so, nothing moved — the mutation bench's craft-guards domain)
+  const spent = JSON.stringify(fleet.spent);
+  c.s.fuel = false;
+  expect(c.refuelFromDocked()).toMatch(/not counted/);
+  expect(JSON.stringify(fleet.spent)).toBe(spent);
+  c.s.fuel = true;
+}, 60_000);
+
+test("the Endurance: DOCK to the station far away plans the rendezvous, never a blind docking", () => {
+  setSceneTime(0);
+  const starts = fleetStart(0, "endurance");
+  const s = {
+    ...defaultSettings(),
+    ...presets["Earth: the Endurance, 800 km up"]!,
+    vessel: "endurance" as const,
+    timeSpeed: 1 / M_SECONDS,
+    animate: true,
+    fuel: true,
+    engine: "crew" as const,
+  };
+  const c = new CameraController({} as HTMLCanvasElement, s, () => {}, true);
+  fleet.activePose = () => c.activePoseNow();
+  c.time = 0;
+  c.setPilot(true);
+  c.newFlight();
+  c.flyFrom(starts.endurance);
+  c.settleMount();
+  c.sync();
+  c.flyShip(1 / 30, null as never);
+  c.s.target = "iss";
+  const said = c.pilotAutoCmd("dock").said;
+  console.log(`  dock: ${said} (auto ${c.pilot.auto})`);
+  // (the station thousands of km off: a rendezvous planned and flown — the node autopilot —, or refused and said; never the
+  // docking autopilot engaged straight on a target out of reach)
+  expect(c.pilot.auto).not.toBe("dock");
+  expect(said).toMatch(/Rendezvous|Plan/);
+  // (the Endurance held by the station — its link as a docking writes it —: DOCK refused, said, nothing engaged)
+  const link = {
+    a: "iss" as const,
+    b: "endurance" as const,
+    pa: 0,
+    pb: 0,
+    c: [0, 0, 0] as [number, number, number],
+    ax: [
+      [1, 0, 0],
+      [0, 1, 0],
+      [0, 0, 1],
+    ] as never,
+  };
+  fleet.links.push(link);
+  try {
+    expect(c.docked).toBe(true);
+    const auto = c.pilot.auto;
+    expect(c.pilotAutoCmd("dock").said).toMatch(/UNDOCK/);
+    expect(c.pilot.auto).toBe(auto);
+  } finally {
+    fleet.links.splice(fleet.links.indexOf(link), 1);
+  }
 }, 60_000);

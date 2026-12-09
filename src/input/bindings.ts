@@ -101,15 +101,32 @@ export const bindId = (b: KeyBind) => `${b.layer}:${b.do}:${b.arg ?? ""}:${b.cod
 export const remappable = (b: KeyBind) =>
   (b.code ? b.code.length === 1 : b.key?.length === 1) && !(b.layer === "system" && b.do === "pause") && b.do !== "held";
 
-/** The binding as the player set it (its key, the override's). */
+/** The binding as the player set it (its key, the override's). (The rows of the held flight keys follow the held keys as set:
+ *  effectiveBindings — before 9 Dec 2026 they kept the defaults, a held key moved left its old key swallowing what took it: the
+ *  input explorer's INP-2, T moved to H, SAS on H never fired.) */
 export function effective(b: KeyBind): KeyBind {
   const o = remappable(b) ? overrides[bindId(b)] : undefined;
   if (!o) return b;
   return o.code ? { ...b, code: [o.code], key: undefined } : { ...b, key: [o.key!], code: undefined };
 }
 
+/** A row of held flight keys as set: the keys left where they were keep the row's own rule; the keys moved fly without Shift —
+ *  moved onto a key whose ⇧ is a shortcut (⇧⌫ ejects, ⇧P), the row no longer swallows it (the input explorer, 9 Dec 2026). */
+function heldRow(b: KeyBind): KeyBind[] {
+  const stay: string[] = [];
+  const moved: string[] = [];
+  for (const c of b.code!) {
+    const a = (Object.keys(HELD_DEFAULTS) as HeldAxis[]).find((x) => !x.startsWith("cam") && x !== "tdc" && HELD_DEFAULTS[x] === c);
+    const now = a ? heldCode(a) : c;
+    (now === c ? stay : moved).push(now);
+  }
+  if (!moved.length) return [b];
+  return [...(stay.length ? [{ ...b, code: stay }] : []), { ...b, code: moved, shift: false }];
+}
+
 /** Every binding of the keymap, as the player set them. */
-export const effectiveBindings = () => BINDINGS.map(effective);
+export const effectiveBindings = () =>
+  BINDINGS.flatMap((b) => (b.do === "held" && b.layer === "flight" && b.code ? heldRow(b) : [effective(b)]));
 
 /** The keys bound to a Shift shortcut while flying (⇧P, ⇧L, ⇧Z…), as the player set them: held with Shift, a shortcut —
  *  not the throttle (audit FX-01). */
@@ -183,6 +200,12 @@ export function remappables(): Remappable[] {
       group: free ? "free" : "fly-held",
       now: { code: heldCode(a) },
       def: { code: def },
+      // (a held key flies without Shift: with it, the key is a shortcut's — ⇧K disembarks while K translates up,
+      // controller/piloting.ts reads Shift and the key as a chord. Undefined, a rebind took the two for one key and swapped
+      // them; the input explorer's INP-1, 9 Dec 2026)
+      // (the free camera's held keys move it with Shift or without — main.ts skips the scene's keys for a key of the free
+      // camera whatever the Shift —: they hold the key in both states)
+      shift: free ? undefined : false,
       ctx: context(free ? "held-free" : "held-flight"),
     });
   }
@@ -202,22 +225,121 @@ export function remappables(): Remappable[] {
   return out;
 }
 
-const same = (a: KeyRef, b: KeyRef) => (a.code && a.code === b.code) || (a.key && a.key === b.key);
+/** The physical key a binding's key is: its code, or the code the keyboard types that character with (the browser's layout
+ *  map; QWERTY's letters without it). A binding by letter (« p ») and one by code (KeyP) on the same key were two keys to the
+ *  swap, one key to the keyboard: one of them never fired (the input explorer's INP-1/INP-2, 9 Dec 2026). */
+export function physicalOf(k: KeyRef): string {
+  if (k.code) return k.code;
+  const key = k.key!;
+  for (const [code, letter] of layout) if (letter === key.toUpperCase()) return code;
+  return /^[a-z]$/.test(key) ? `Key${key.toUpperCase()}` : /^\d$/.test(key) ? `Digit${key}` : key === " " ? "Space" : key;
+}
+const same = (a: KeyRef, b: KeyRef) => physicalOf(a) === physicalOf(b);
+/** A key in the form a binding reads (its default's: a code, or a character): a held key given a letter in a swap kept its
+ *  default — it reads codes only (the input explorer, 9 Dec 2026). */
+function asKindOf(def: KeyRef, k: KeyRef): KeyRef {
+  if (def.code) return { code: physicalOf(k) };
+  if (k.key) return k;
+  const c = k.code!;
+  const letter = layout.get(c)?.toLowerCase();
+  return { key: letter ?? (/^Key[A-Z]$/.test(c) ? c.slice(3).toLowerCase() : /^Digit\d$/.test(c) ? c.slice(5) : c === "Space" ? " " : c) };
+}
 const shiftsMeet = (a?: boolean, b?: boolean) => a === undefined || b === undefined || a === b;
 
+/** A key's holder that may stand in the way of a rebind: the player's bindings, and the keymap's own a player cannot move (the
+ *  pause's Escape, the arrows, the throttle's modifiers…). */
+interface Holder {
+  id: string | null;
+  label: Text;
+  key: KeyRef;
+  shift?: boolean;
+  ctx: ("fly" | "foot")[];
+  layer: string;
+}
+function holders(): Holder[] {
+  const out: Holder[] = remappables().map((r) => ({
+    id: r.id,
+    label: r.label,
+    key: r.now,
+    shift: r.shift,
+    ctx: r.ctx,
+    layer: r.id.split(":")[0]!,
+  }));
+  for (const b of BINDINGS) {
+    // (the held keys' rows are the held keys themselves — the player's, above)
+    if (remappable(b) || b.do === "held") continue;
+    for (const k of b.code?.map((code) => ({ code })) ?? b.key!.map((key) => ({ key })))
+      out.push({ id: null, label: actionLabel(b), key: k, shift: b.shift, ctx: context(b.layer), layer: b.layer });
+  }
+  return out;
+}
+/** The keymap's one declared overlap: on foot the character's keys win over the time's (Space jumps, the pause stays Space in
+ *  flight and in the free camera). */
+const overlapAllowed = (a: string, b: string) => [a, b].sort().join("+") === "character+time";
+
+/** What a rebind does: the other binding that took this one's old key, or why it was refused (nothing changed). */
+export interface Rebound {
+  swapped: Text | null;
+  refused: Text | null;
+}
+
 /**
- * Gives a binding a key. Another binding of the same context that had that key gets this one's old key
- * (a swap: nothing is left without a key); returns its label, or null.
+ * Gives a binding a key. Another binding of the same context that had that key gets this one's old key (a swap: nothing is left
+ * without a key). Refused — nothing changes — when the key is held by a binding the player cannot move, or by more than one:
+ * a swap there left a binding that never fires.
  */
-export function rebind(id: string, key: KeyRef): Text | null {
-  const all = remappables();
-  const me = all.find((r) => r.id === id);
-  if (!me) return null;
-  const other = all.find((r) => r.id !== id && same(r.now, key) && r.ctx.some((c) => me.ctx.includes(c)) && shiftsMeet(r.shift, me.shift));
-  set(id, key, me.def);
-  if (other) set(other.id, me.now, other.def);
+export function rebind(id: string, key: KeyRef): Rebound {
+  const me = remappables().find((r) => r.id === id);
+  if (!me) return { swapped: null, refused: { fr: "commande inconnue", en: "unknown command" } };
+  const myLayer = id.split(":")[0]!;
+  const in_way = holders().filter(
+    (h) =>
+      h.id !== id &&
+      same(h.key, key) &&
+      h.ctx.some((c) => me.ctx.includes(c)) &&
+      shiftsMeet(h.shift, me.shift) &&
+      !overlapAllowed(h.layer, myLayer === "held" ? "flight" : myLayer),
+  );
+  const fixed = in_way.find((h) => h.id === null);
+  if (fixed) return { swapped: null, refused: { fr: `touche réservée : ${tr(fixed.label)}`, en: `key reserved: ${tr(fixed.label)}` } };
+  if (in_way.length > 1)
+    return {
+      swapped: null,
+      refused: {
+        fr: `touche prise par ${in_way.map((h) => tr(h.label)).join(" et ")}`,
+        en: `key taken by ${in_way.map((h) => tr(h.label)).join(" and ")}`,
+      },
+    };
+  const other = in_way[0];
+  // (the other takes this one's old key: refused when that key is still another's there — a twin ⇧ binding on the same letter,
+  // a fixed one — the swap would leave the two on one key)
+  if (other) {
+    const otherR = remappables().find((r) => r.id === other.id)!;
+    const blocker = holders().find(
+      (h) =>
+        h.id !== id &&
+        h.id !== other.id &&
+        same(h.key, me.now) &&
+        h.ctx.some((c) => otherR.ctx.includes(c)) &&
+        shiftsMeet(h.shift, otherR.shift) &&
+        !overlapAllowed(h.layer, other.layer === "held" ? "flight" : other.layer),
+    );
+    if (blocker)
+      return {
+        swapped: null,
+        refused: {
+          fr: `${tr(other.label)} ne peut pas prendre l'ancienne touche (${tr(blocker.label)} y est)`,
+          en: `${tr(other.label)} cannot take the old key (${tr(blocker.label)} is on it)`,
+        },
+      };
+  }
+  set(id, asKindOf(me.def, key), me.def);
+  if (other) {
+    const def = remappables().find((r) => r.id === other.id)!.def;
+    set(other.id!, asKindOf(def, me.now), def);
+  }
   save();
-  return other?.label ?? null;
+  return { swapped: other?.label ?? null, refused: null };
 }
 
 function set(id: string, key: KeyRef, def: KeyRef) {

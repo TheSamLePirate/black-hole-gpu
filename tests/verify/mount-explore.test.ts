@@ -1,7 +1,7 @@
 import { afterAll, describe, expect, test } from "bun:test";
 import { CameraController } from "../../src/controls";
 import { fleet } from "../../src/fleet";
-import { MOUNTS, type Mount, mountKeys, setMountVessel } from "../../src/mounts";
+import { MOUNT_KEYS, MOUNTS, type Mount, mountKeys, setMountVessel } from "../../src/mounts";
 import type { Run } from "../helpers/flight";
 import { resetFlights } from "../helpers/flight";
 import { type ExploreAction, explore } from "./explorer";
@@ -14,7 +14,12 @@ import { FLIGHT_ACTIONS, teardownWorld, WORLDS } from "./flight-world";
 //   MNT-1 THE-CRAFT'S  the view kept and the hull's last one are the flown craft's own (mountKeys): never another craft's —
 //                      V6 found the A320's gear view kept on the F-35 (the panel said « Main gear », the image was the chase);
 //   MNT-2 KNOWN        the view is one of the table's (MOUNTS) — what the panel shows has its label;
-//   MNT-3 FINITE       the camera's place on the ship (shipPose) is finite.
+//   MNT-3 FINITE       the camera's place on the ship (shipPose) is finite;
+//   MNT-4 KEYS         the attach points offered are the flown craft's, read from the table (MOUNTS' `only`) — not from
+//                      mountKeys, which a craft change that forgot setMountVessel leaves on the craft left;
+//   MNT-5 STEP         V and ⇧V move to the next and the previous of the craft's attach points, the look recentred.
+// (9 Dec 2026, the mutation bench's mounts domain: 2 of 7 mutants seen — MNT-4, MNT-5, the look and the frame's camera step
+// — stepMount, which keeps the hull's view — added to the world)
 
 const DEPTH = Number(process.env.EXPLORE_DEPTH ?? 2);
 
@@ -35,16 +40,38 @@ const ACTIONS: readonly ExploreAction<Run>[] = [
   { id: "next", run: (run) => run.c.cycleMount(1) },
   { id: "prev", run: (run) => run.c.cycleMount(-1) },
   { id: "reset", run: (run) => run.c.resetShipView() },
+  // (the look turned on the attach point — the mouse's drag)
+  { id: "look", run: (run) => run.c.setLook(40, 12) },
   { id: "switch:a320", run: flightAct("switch:a320").run },
   { id: "switch:f35", run: flightAct("switch:f35").run },
   { id: "eject", run: flightAct("eject").run },
 ];
 
-function check(run: Run): { id: string; why: string }[] {
+interface Before {
+  mount: Mount;
+  keys: Mount[];
+}
+/** the craft's attach points as the table says them */
+const tableKeys = () =>
+  MOUNT_KEYS.filter((m) => {
+    const only = (MOUNTS[m] as { only?: string[] }).only;
+    return !only || only.includes(fleet.active);
+  });
+
+function check(run: Run, action = "", before?: Before): { id: string; why: string }[] {
   const c = run.c;
   const v: { id: string; why: string }[] = [];
   const keys = mountKeys();
   const m = c.s.shipMount as Mount;
+  if (keys.join() !== tableKeys().join()) v.push({ id: "MNT-4:KEYS", why: `${fleet.active} offered [${keys}]` });
+  const d = action === "next" ? 1 : action === "prev" ? -1 : 0;
+  if (d && before) {
+    const n = before.keys.length;
+    const want = before.keys[(before.keys.indexOf(before.mount) + d + n) % n];
+    if (m !== want) v.push({ id: "MNT-5:STEP", why: `${action} from « ${before.mount} »: « ${m} », not « ${want} »` });
+    if (c.s.shipLookYaw !== 0 || c.s.shipLookPitch !== 0)
+      v.push({ id: "MNT-5:STEP", why: `${action}: the look kept (${c.s.shipLookYaw}°, ${c.s.shipLookPitch}°)` });
+  }
   if (!(m in MOUNTS)) v.push({ id: "MNT-2:KNOWN", why: `view « ${m} »` });
   if (!keys.includes(m)) v.push({ id: "MNT-1:THE-CRAFT'S", why: `${fleet.active} keeps « ${m} »` });
   if (!keys.includes(c.hullMount)) v.push({ id: "MNT-1:THE-CRAFT'S", why: `${fleet.active}'s hull view « ${c.hullMount} »` });
@@ -57,10 +84,14 @@ const spec = (world: string, depth: number) => ({
   setup: () => WORLDS.find((w) => w.id === world)!.setup(),
   teardown: (run: Run) => teardownWorld(run),
   actions: ACTIONS,
-  key: (run: Run) => `${fleet.active}|${run.c.s.shipMount}|${run.c.hullMount}|${run.c.ejection ? "out" : "in"}`,
-  check: (run: Run) => check(run),
+  key: (run: Run) =>
+    `${fleet.active}|${run.c.s.shipMount}|${run.c.hullMount}|${run.c.ejection ? "out" : "in"}|${run.c.s.shipLookYaw !== 0}`,
+  before: (run: Run): Before => ({ mount: run.c.s.shipMount as Mount, keys: mountKeys() }),
+  check: (run: Run, action: string, before?: unknown) => check(run, action, before as Before | undefined),
   settle: (run: Run) => {
     run.fly(0.5);
+    // (the frame's camera step after the flight, as lens.ts runs it: the attach point eased, the hull's view kept)
+    run.c.stepMount(1 / 60);
   },
   depth,
 });

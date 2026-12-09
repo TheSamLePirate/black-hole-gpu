@@ -1,0 +1,17 @@
+{
+ "domain": "mounts",
+ "text": "the views aboard: controller/piloting.ts cycleMount, craftMounts (the view kept only if the craft has it)",
+ "date": "2026-12-09T22:09:09.505Z",
+ "commit": "46b273ea4",
+ "dirty": true,
+ "host": "MacBook-Pro-de-olivier",
+ "mutants": 7,
+ "killed": 7,
+ "score": 1,
+ "threshold": 0.9,
+ "verify": [
+  "bun test tests/verify/mount-explore.test.ts -t every chain of view"
+ ],
+ "equivalent": [],
+ "survivors": []
+}

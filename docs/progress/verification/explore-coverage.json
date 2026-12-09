@@ -1,0 +1,2046 @@
+{
+ "at": "2026-12-09T21:57:28.240Z",
+ "rev": "46b273ea4+changes",
+ "files": {
+  "src/a320/aero.ts": {
+   "lf": 155,
+   "lh": 150
+  },
+  "src/a320/du/data.ts": {
+   "lf": 198,
+   "lh": 22
+  },
+  "src/a320/du/nd-data.ts": {
+   "lf": 145,
+   "lh": 11
+  },
+  "src/a320/ecam-acts.ts": {
+   "lf": 63,
+   "lh": 10
+  },
+  "src/a320/ecam/extra.ts": {
+   "lf": 37,
+   "lh": 30
+  },
+  "src/a320/ecam/fwc.ts": {
+   "lf": 68,
+   "lh": 68
+  },
+  "src/a320/ecam/index.ts": {
+   "lf": 543,
+   "lh": 349
+  },
+  "src/a320/ecam/inputs.ts": {
+   "lf": 73,
+   "lh": 56
+  },
+  "src/a320/ecam/logic.ts": {
+   "lf": 4396,
+   "lh": 1661
+  },
+  "src/a320/ecam/messages.ts": {
+   "lf": 6351,
+   "lh": 6351
+  },
+  "src/a320/ecam/proprules.ts": {
+   "lf": 59,
+   "lh": 57
+  },
+  "src/a320/ecam/sd.ts": {
+   "lf": 208,
+   "lh": 154
+  },
+  "src/a320/effects.ts": {
+   "lf": 121,
+   "lh": 8
+  },
+  "src/a320/engine.ts": {
+   "lf": 10,
+   "lh": 10
+  },
+  "src/a320/fadec.ts": {
+   "lf": 212,
+   "lh": 143
+  },
+  "src/a320/failures.ts": {
+   "lf": 275,
+   "lh": 228
+  },
+  "src/a320/fbw.ts": {
+   "lf": 182,
+   "lh": 162
+  },
+  "src/a320/fcs.ts": {
+   "lf": 176,
+   "lh": 148
+  },
+  "src/a320/fdm-data.ts": {
+   "lf": 1167,
+   "lh": 1167
+  },
+  "src/a320/flex.ts": {
+   "lf": 51,
+   "lh": 30
+  },
+  "src/a320/fmgc/fmgc.ts": {
+   "lf": 652,
+   "lh": 480
+  },
+  "src/a320/fmgc/fms.ts": {
+   "lf": 57,
+   "lh": 48
+  },
+  "src/a320/fmgc/vprofile.ts": {
+   "lf": 148,
+   "lh": 101
+  },
+  "src/a320/jsbsim.ts": {
+   "lf": 100,
+   "lh": 60
+  },
+  "src/a320/pose.ts": {
+   "lf": 186,
+   "lh": 56
+  },
+  "src/a320/pushback.ts": {
+   "lf": 160,
+   "lh": 108
+  },
+  "src/a320/rig.ts": {
+   "lf": 213,
+   "lh": 13
+  },
+  "src/a320/services.ts": {
+   "lf": 114,
+   "lh": 85
+  },
+  "src/a320/systems/index.ts": {
+   "lf": 112,
+   "lh": 79
+  },
+  "src/a320/systems/jsbsys.ts": {
+   "lf": 376,
+   "lh": 331
+  },
+  "src/a320/systems/nasal/adirs.ts": {
+   "lf": 273,
+   "lh": 182
+  },
+  "src/a320/systems/nasal/apu.ts": {
+   "lf": 281,
+   "lh": 126
+  },
+  "src/a320/systems/nasal/electrical.ts": {
+   "lf": 46,
+   "lh": 46
+  },
+  "src/a320/systems/nasal/fire.ts": {
+   "lf": 335,
+   "lh": 279
+  },
+  "src/a320/systems/nasal/fuel.ts": {
+   "lf": 53,
+   "lh": 53
+  },
+  "src/a320/systems/nasal/hydraulics.ts": {
+   "lf": 44,
+   "lh": 43
+  },
+  "src/a320/systems/nasal/index.ts": {
+   "lf": 14,
+   "lh": 14
+  },
+  "src/a320/systems/nasal/pneumatics.ts": {
+   "lf": 104,
+   "lh": 103
+  },
+  "src/a320/systems/nasal/util.ts": {
+   "lf": 70,
+   "lh": 61
+  },
+  "src/a320/systems/sysinputs.ts": {
+   "lf": 67,
+   "lh": 59
+  },
+  "src/aero.ts": {
+   "lf": 470,
+   "lh": 440
+  },
+  "src/ai/agent.ts": {
+   "lf": 145,
+   "lh": 13
+  },
+  "src/ai/game-tools.ts": {
+   "lf": 4117,
+   "lh": 1643
+  },
+  "src/ai/knowledge.ts": {
+   "lf": 148,
+   "lh": 104
+  },
+  "src/ai/memory.ts": {
+   "lf": 140,
+   "lh": 8
+  },
+  "src/ai/offline-orders.ts": {
+   "lf": 132,
+   "lh": 31
+  },
+  "src/ai/openrouter.ts": {
+   "lf": 388,
+   "lh": 40
+  },
+  "src/ai/settings-tools.ts": {
+   "lf": 101,
+   "lh": 97
+  },
+  "src/ai/subagents.ts": {
+   "lf": 71,
+   "lh": 24
+  },
+  "src/ai/tars-agent.ts": {
+   "lf": 237,
+   "lh": 51
+  },
+  "src/ai/tars-online.ts": {
+   "lf": 109,
+   "lh": 34
+  },
+  "src/ai/telemetry.ts": {
+   "lf": 264,
+   "lh": 39
+  },
+  "src/ai/tool-groups.ts": {
+   "lf": 61,
+   "lh": 43
+  },
+  "src/ai/tool-schema.ts": {
+   "lf": 78,
+   "lh": 35
+  },
+  "src/ai/triggers.ts": {
+   "lf": 144,
+   "lh": 85
+  },
+  "src/audio/aura-voices.ts": {
+   "lf": 45,
+   "lh": 45
+  },
+  "src/audio/engine.ts": {
+   "lf": 1812,
+   "lh": 162
+  },
+  "src/audio/samples.ts": {
+   "lf": 192,
+   "lh": 24
+  },
+  "src/camera.ts": {
+   "lf": 208,
+   "lh": 120
+  },
+  "src/camera/cinevoyage.ts": {
+   "lf": 179,
+   "lh": 41
+  },
+  "src/camera/optics.ts": {
+   "lf": 46,
+   "lh": 1
+  },
+  "src/camera/skim.ts": {
+   "lf": 125,
+   "lh": 7
+  },
+  "src/camera/speed.ts": {
+   "lf": 8,
+   "lh": 2
+  },
+  "src/camera/subjectcam.ts": {
+   "lf": 253,
+   "lh": 24
+  },
+  "src/camera/voyage.ts": {
+   "lf": 376,
+   "lh": 267
+  },
+  "src/camera/voyager.ts": {
+   "lf": 432,
+   "lh": 207
+  },
+  "src/camshake.ts": {
+   "lf": 69,
+   "lh": 63
+  },
+  "src/cine/airport.ts": {
+   "lf": 544,
+   "lh": 378
+  },
+  "src/cine/brain.ts": {
+   "lf": 276,
+   "lh": 55
+  },
+  "src/cine/follow.ts": {
+   "lf": 301,
+   "lh": 274
+  },
+  "src/cine/rig.ts": {
+   "lf": 51,
+   "lh": 48
+  },
+  "src/clock.ts": {
+   "lf": 46,
+   "lh": 15
+  },
+  "src/contrails.ts": {
+   "lf": 307,
+   "lh": 18
+  },
+  "src/controller/a320.ts": {
+   "lf": 191,
+   "lh": 150
+  },
+  "src/controller/a320ap.ts": {
+   "lf": 404,
+   "lh": 339
+  },
+  "src/controller/a320assist.ts": {
+   "lf": 163,
+   "lh": 53
+  },
+  "src/controller/a320ground.ts": {
+   "lf": 110,
+   "lh": 80
+  },
+  "src/controller/a320tanker.ts": {
+   "lf": 263,
+   "lh": 145
+  },
+  "src/controller/a320taxi.ts": {
+   "lf": 100,
+   "lh": 34
+  },
+  "src/controller/aar.ts": {
+   "lf": 445,
+   "lh": 307
+  },
+  "src/controller/activity.ts": {
+   "lf": 25,
+   "lh": 25
+  },
+  "src/controller/aerobatics.ts": {
+   "lf": 237,
+   "lh": 179
+  },
+  "src/controller/airfleet.ts": {
+   "lf": 460,
+   "lh": 270
+  },
+  "src/controller/airportview.ts": {
+   "lf": 559,
+   "lh": 375
+  },
+  "src/controller/approach.ts": {
+   "lf": 433,
+   "lh": 239
+  },
+  "src/controller/assign.ts": {
+   "lf": 208,
+   "lh": 9
+  },
+  "src/controller/assistlevel.ts": {
+   "lf": 85,
+   "lh": 82
+  },
+  "src/controller/camrig.ts": {
+   "lf": 230,
+   "lh": 197
+  },
+  "src/controller/carriers.ts": {
+   "lf": 443,
+   "lh": 225
+  },
+  "src/controller/challenge.ts": {
+   "lf": 214,
+   "lh": 78
+  },
+  "src/controller/character.ts": {
+   "lf": 802,
+   "lh": 555
+  },
+  "src/controller/cine.ts": {
+   "lf": 123,
+   "lh": 27
+  },
+  "src/controller/combat.ts": {
+   "lf": 979,
+   "lh": 247
+  },
+  "src/controller/computer.ts": {
+   "lf": 1970,
+   "lh": 290
+  },
+  "src/controller/copilot.ts": {
+   "lf": 254,
+   "lh": 84
+  },
+  "src/controller/course.ts": {
+   "lf": 489,
+   "lh": 262
+  },
+  "src/controller/craftpanel.ts": {
+   "lf": 141,
+   "lh": 36
+  },
+  "src/controller/craftsave.ts": {
+   "lf": 120,
+   "lh": 35
+  },
+  "src/controller/damage.ts": {
+   "lf": 216,
+   "lh": 114
+  },
+  "src/controller/deckland.ts": {
+   "lf": 265,
+   "lh": 203
+  },
+  "src/controller/docking.ts": {
+   "lf": 900,
+   "lh": 382
+  },
+  "src/controller/eject.ts": {
+   "lf": 214,
+   "lh": 103
+  },
+  "src/controller/entry-log.ts": {
+   "lf": 115,
+   "lh": 12
+  },
+  "src/controller/entry-record.ts": {
+   "lf": 150,
+   "lh": 46
+  },
+  "src/controller/fcu-acts.ts": {
+   "lf": 159,
+   "lh": 8
+  },
+  "src/controller/fightproxy.ts": {
+   "lf": 95,
+   "lh": 8
+  },
+  "src/controller/fleet.ts": {
+   "lf": 231,
+   "lh": 142
+  },
+  "src/controller/formation.ts": {
+   "lf": 82,
+   "lh": 75
+  },
+  "src/controller/fplan.ts": {
+   "lf": 210,
+   "lh": 132
+  },
+  "src/controller/gcas.ts": {
+   "lf": 139,
+   "lh": 114
+  },
+  "src/controller/guidance.ts": {
+   "lf": 178,
+   "lh": 177
+  },
+  "src/controller/holeendurance.ts": {
+   "lf": 373,
+   "lh": 30
+  },
+  "src/controller/ils.ts": {
+   "lf": 507,
+   "lh": 200
+  },
+  "src/controller/instructor.ts": {
+   "lf": 106,
+   "lh": 100
+  },
+  "src/controller/intercept.ts": {
+   "lf": 106,
+   "lh": 100
+  },
+  "src/controller/jet-ap-acts.ts": {
+   "lf": 10,
+   "lh": 4
+  },
+  "src/controller/jet.ts": {
+   "lf": 238,
+   "lh": 208
+  },
+  "src/controller/jetmodes.ts": {
+   "lf": 232,
+   "lh": 209
+  },
+  "src/controller/journey.ts": {
+   "lf": 127,
+   "lh": 17
+  },
+  "src/controller/jsys-acts.ts": {
+   "lf": 86,
+   "lh": 8
+  },
+  "src/controller/lens.ts": {
+   "lf": 505,
+   "lh": 276
+  },
+  "src/controller/lowthrust.ts": {
+   "lf": 3003,
+   "lh": 671
+  },
+  "src/controller/mission.ts": {
+   "lf": 456,
+   "lh": 144
+  },
+  "src/controller/motion.ts": {
+   "lf": 868,
+   "lh": 563
+  },
+  "src/controller/netcraft.ts": {
+   "lf": 441,
+   "lh": 279
+  },
+  "src/controller/orders.ts": {
+   "lf": 163,
+   "lh": 88
+  },
+  "src/controller/owntrack.ts": {
+   "lf": 43,
+   "lh": 23
+  },
+  "src/controller/phasereports.ts": {
+   "lf": 122,
+   "lh": 12
+  },
+  "src/controller/pilotcmd.ts": {
+   "lf": 54,
+   "lh": 27
+  },
+  "src/controller/piloting.ts": {
+   "lf": 1822,
+   "lh": 1005
+  },
+  "src/controller/plan.ts": {
+   "lf": 1465,
+   "lh": 373
+  },
+  "src/controller/planet.ts": {
+   "lf": 192,
+   "lh": 17
+  },
+  "src/controller/quals.ts": {
+   "lf": 111,
+   "lh": 68
+  },
+  "src/controller/radar.ts": {
+   "lf": 450,
+   "lh": 249
+  },
+  "src/controller/refuel.ts": {
+   "lf": 37,
+   "lh": 16
+  },
+  "src/controller/release.ts": {
+   "lf": 90,
+   "lh": 84
+  },
+  "src/controller/replay.ts": {
+   "lf": 57,
+   "lh": 11
+  },
+  "src/controller/rig.ts": {
+   "lf": 499,
+   "lh": 83
+  },
+  "src/controller/ring.ts": {
+   "lf": 29,
+   "lh": 24
+  },
+  "src/controller/rotation.ts": {
+   "lf": 744,
+   "lh": 183
+  },
+  "src/controller/runwaytakeoff.ts": {
+   "lf": 113,
+   "lh": 106
+  },
+  "src/controller/seatraffic.ts": {
+   "lf": 307,
+   "lh": 54
+  },
+  "src/controller/spaceassist.ts": {
+   "lf": 123,
+   "lh": 94
+  },
+  "src/controller/spacechallenge.ts": {
+   "lf": 98,
+   "lh": 13
+  },
+  "src/controller/spacecourse.ts": {
+   "lf": 141,
+   "lh": 17
+  },
+  "src/controller/spaceguard.ts": {
+   "lf": 60,
+   "lh": 58
+  },
+  "src/controller/spacemission.ts": {
+   "lf": 77,
+   "lh": 13
+  },
+  "src/controller/spacepic.ts": {
+   "lf": 65,
+   "lh": 63
+  },
+  "src/controller/spectator.ts": {
+   "lf": 235,
+   "lh": 169
+  },
+  "src/controller/spi.ts": {
+   "lf": 30,
+   "lh": 5
+  },
+  "src/controller/stationkeep.ts": {
+   "lf": 172,
+   "lh": 74
+  },
+  "src/controller/stovl.ts": {
+   "lf": 110,
+   "lh": 107
+  },
+  "src/controller/systems.ts": {
+   "lf": 87,
+   "lh": 62
+  },
+  "src/controller/tdc.ts": {
+   "lf": 21,
+   "lh": 18
+  },
+  "src/controller/telemetry.ts": {
+   "lf": 552,
+   "lh": 28
+  },
+  "src/controller/texaco.ts": {
+   "lf": 147,
+   "lh": 122
+  },
+  "src/controller/traffic.ts": {
+   "lf": 1045,
+   "lh": 671
+  },
+  "src/controller/trap.ts": {
+   "lf": 304,
+   "lh": 259
+  },
+  "src/controller/travel.ts": {
+   "lf": 67,
+   "lh": 23
+  },
+  "src/controller/util.ts": {
+   "lf": 149,
+   "lh": 109
+  },
+  "src/controller/vessel-hull.ts": {
+   "lf": 28,
+   "lh": 4
+  },
+  "src/controller/walking-ground.ts": {
+   "lf": 99,
+   "lh": 95
+  },
+  "src/controller/warauto.ts": {
+   "lf": 189,
+   "lh": 87
+  },
+  "src/controller/wingmen.ts": {
+   "lf": 1172,
+   "lh": 494
+  },
+  "src/controls.ts": {
+   "lf": 1026,
+   "lh": 660
+  },
+  "src/debug.ts": {
+   "lf": 15,
+   "lh": 7
+  },
+  "src/descent.ts": {
+   "lf": 137,
+   "lh": 77
+  },
+  "src/docking-guidance.ts": {
+   "lf": 9,
+   "lh": 6
+  },
+  "src/eclipse/core.ts": {
+   "lf": 141,
+   "lh": 16
+  },
+  "src/eclipse/details.ts": {
+   "lf": 158,
+   "lh": 12
+  },
+  "src/eclipse/earth-moon.ts": {
+   "lf": 315,
+   "lh": 27
+  },
+  "src/eclipse/moons.ts": {
+   "lf": 99,
+   "lh": 13
+  },
+  "src/eclipse/search.ts": {
+   "lf": 59,
+   "lh": 7
+  },
+  "src/endurance.ts": {
+   "lf": 324,
+   "lh": 33
+  },
+  "src/engine.ts": {
+   "lf": 22,
+   "lh": 20
+  },
+  "src/entry-env.ts": {
+   "lf": 108,
+   "lh": 57
+  },
+  "src/entry.ts": {
+   "lf": 468,
+   "lh": 19
+  },
+  "src/f35/attack-data.ts": {
+   "lf": 100,
+   "lh": 7
+  },
+  "src/f35/cockpit.ts": {
+   "lf": 372,
+   "lh": 27
+  },
+  "src/f35/cruise.ts": {
+   "lf": 22,
+   "lh": 21
+  },
+  "src/f35/engine.ts": {
+   "lf": 28,
+   "lh": 28
+  },
+  "src/f35/fusion.ts": {
+   "lf": 19,
+   "lh": 13
+  },
+  "src/f35/model.ts": {
+   "lf": 347,
+   "lh": 1
+  },
+  "src/f35/pcd-kit.ts": {
+   "lf": 186,
+   "lh": 130
+  },
+  "src/f35/pcd-size.ts": {
+   "lf": 2,
+   "lh": 2
+  },
+  "src/f35/pcd.ts": {
+   "lf": 3990,
+   "lh": 3065
+  },
+  "src/f35/pose.ts": {
+   "lf": 56,
+   "lh": 48
+  },
+  "src/f35/stovl.ts": {
+   "lf": 102,
+   "lh": 88
+  },
+  "src/f35/variant.ts": {
+   "lf": 29,
+   "lh": 29
+  },
+  "src/fc/kepler.ts": {
+   "lf": 181,
+   "lh": 100
+  },
+  "src/fc/kerr-ops.ts": {
+   "lf": 328,
+   "lh": 24
+  },
+  "src/fc/land-ops.ts": {
+   "lf": 141,
+   "lh": 6
+  },
+  "src/fc/ops.ts": {
+   "lf": 260,
+   "lh": 47
+  },
+  "src/fleet.ts": {
+   "lf": 428,
+   "lh": 302
+  },
+  "src/flightair.ts": {
+   "lf": 116,
+   "lh": 116
+  },
+  "src/frameclock.ts": {
+   "lf": 4,
+   "lh": 4
+  },
+  "src/game/aar.ts": {
+   "lf": 193,
+   "lh": 186
+  },
+  "src/game/aerobatics.ts": {
+   "lf": 628,
+   "lh": 280
+  },
+  "src/game/aijet.ts": {
+   "lf": 265,
+   "lh": 238
+  },
+  "src/game/airportfetch.ts": {
+   "lf": 133,
+   "lh": 46
+  },
+  "src/game/airportnet.ts": {
+   "lf": 362,
+   "lh": 16
+  },
+  "src/game/airtypes.ts": {
+   "lf": 165,
+   "lh": 155
+  },
+  "src/game/approach-audio.ts": {
+   "lf": 85,
+   "lh": 54
+  },
+  "src/game/approach-choice.ts": {
+   "lf": 61,
+   "lh": 61
+  },
+  "src/game/approach-plan.ts": {
+   "lf": 183,
+   "lh": 151
+  },
+  "src/game/assign.ts": {
+   "lf": 23,
+   "lh": 0
+  },
+  "src/game/attack.ts": {
+   "lf": 72,
+   "lh": 5
+  },
+  "src/game/bfm.ts": {
+   "lf": 303,
+   "lh": 1
+  },
+  "src/game/callouts.ts": {
+   "lf": 120,
+   "lh": 36
+  },
+  "src/game/carrier.ts": {
+   "lf": 145,
+   "lh": 140
+  },
+  "src/game/challenges.ts": {
+   "lf": 271,
+   "lh": 127
+  },
+  "src/game/combat.ts": {
+   "lf": 1262,
+   "lh": 790
+  },
+  "src/game/coopmissions.ts": {
+   "lf": 72,
+   "lh": 58
+  },
+  "src/game/course.ts": {
+   "lf": 372,
+   "lh": 312
+  },
+  "src/game/craftpanel.ts": {
+   "lf": 132,
+   "lh": 11
+  },
+  "src/game/damage.ts": {
+   "lf": 228,
+   "lh": 110
+  },
+  "src/game/deckland.ts": {
+   "lf": 189,
+   "lh": 177
+  },
+  "src/game/defense.ts": {
+   "lf": 17,
+   "lh": 2
+  },
+  "src/game/eject.ts": {
+   "lf": 212,
+   "lh": 0
+  },
+  "src/game/fleetorders.ts": {
+   "lf": 119,
+   "lh": 68
+  },
+  "src/game/flightpath.ts": {
+   "lf": 243,
+   "lh": 33
+  },
+  "src/game/flightplan.ts": {
+   "lf": 272,
+   "lh": 149
+  },
+  "src/game/formation.ts": {
+   "lf": 135,
+   "lh": 111
+  },
+  "src/game/formations.ts": {
+   "lf": 97,
+   "lh": 96
+  },
+  "src/game/formflow.ts": {
+   "lf": 58,
+   "lh": 40
+  },
+  "src/game/gcas.ts": {
+   "lf": 68,
+   "lh": 66
+  },
+  "src/game/gear-warn.ts": {
+   "lf": 28,
+   "lh": 26
+  },
+  "src/game/geo.ts": {
+   "lf": 29,
+   "lh": 8
+  },
+  "src/game/geocode.ts": {
+   "lf": 158,
+   "lh": 3
+  },
+  "src/game/gpws.ts": {
+   "lf": 47,
+   "lh": 10
+  },
+  "src/game/ground-units.ts": {
+   "lf": 45,
+   "lh": 21
+  },
+  "src/game/gstrain.ts": {
+   "lf": 49,
+   "lh": 32
+  },
+  "src/game/gunsight.ts": {
+   "lf": 75,
+   "lh": 38
+  },
+  "src/game/ils.ts": {
+   "lf": 333,
+   "lh": 220
+  },
+  "src/game/instructor.ts": {
+   "lf": 335,
+   "lh": 332
+  },
+  "src/game/intercept.ts": {
+   "lf": 185,
+   "lh": 158
+  },
+  "src/game/jet.ts": {
+   "lf": 64,
+   "lh": 43
+  },
+  "src/game/jetmodes.ts": {
+   "lf": 36,
+   "lh": 31
+  },
+  "src/game/kepler.ts": {
+   "lf": 47,
+   "lh": 2
+  },
+  "src/game/lessons.ts": {
+   "lf": 335,
+   "lh": 324
+  },
+  "src/game/log.ts": {
+   "lf": 22,
+   "lh": 8
+  },
+  "src/game/missile-models.ts": {
+   "lf": 53,
+   "lh": 20
+  },
+  "src/game/mission.ts": {
+   "lf": 258,
+   "lh": 174
+  },
+  "src/game/missionedit.ts": {
+   "lf": 501,
+   "lh": 10
+  },
+  "src/game/missions.ts": {
+   "lf": 127,
+   "lh": 127
+  },
+  "src/game/mls.ts": {
+   "lf": 41,
+   "lh": 16
+  },
+  "src/game/modes.ts": {
+   "lf": 41,
+   "lh": 40
+  },
+  "src/game/orbit.ts": {
+   "lf": 170,
+   "lh": 24
+  },
+  "src/game/orders.ts": {
+   "lf": 58,
+   "lh": 49
+  },
+  "src/game/out-of-view.ts": {
+   "lf": 41,
+   "lh": 6
+  },
+  "src/game/place.ts": {
+   "lf": 447,
+   "lh": 58
+  },
+  "src/game/procedures.ts": {
+   "lf": 58,
+   "lh": 42
+  },
+  "src/game/propellant.ts": {
+   "lf": 18,
+   "lh": 2
+  },
+  "src/game/quals.ts": {
+   "lf": 10,
+   "lh": 8
+  },
+  "src/game/racetrack.ts": {
+   "lf": 37,
+   "lh": 36
+  },
+  "src/game/radar.ts": {
+   "lf": 171,
+   "lh": 161
+  },
+  "src/game/radio.ts": {
+   "lf": 28,
+   "lh": 13
+  },
+  "src/game/recorder.ts": {
+   "lf": 75,
+   "lh": 33
+  },
+  "src/game/replay.ts": {
+   "lf": 323,
+   "lh": 53
+  },
+  "src/game/report.ts": {
+   "lf": 160,
+   "lh": 13
+  },
+  "src/game/runway-grade.ts": {
+   "lf": 61,
+   "lh": 15
+  },
+  "src/game/rwr.ts": {
+   "lf": 66,
+   "lh": 9
+  },
+  "src/game/scenarios.ts": {
+   "lf": 238,
+   "lh": 238
+  },
+  "src/game/seasim.ts": {
+   "lf": 270,
+   "lh": 22
+  },
+  "src/game/session.ts": {
+   "lf": 26,
+   "lh": 21
+  },
+  "src/game/shiptypes.ts": {
+   "lf": 59,
+   "lh": 26
+  },
+  "src/game/sites.ts": {
+   "lf": 227,
+   "lh": 181
+  },
+  "src/game/spacechallenges.ts": {
+   "lf": 89,
+   "lh": 79
+  },
+  "src/game/spacecourse.ts": {
+   "lf": 549,
+   "lh": 482
+  },
+  "src/game/spaceguard.ts": {
+   "lf": 16,
+   "lh": 16
+  },
+  "src/game/spacemissions.ts": {
+   "lf": 234,
+   "lh": 163
+  },
+  "src/game/systems.ts": {
+   "lf": 236,
+   "lh": 136
+  },
+  "src/game/taxiguide.ts": {
+   "lf": 50,
+   "lh": 1
+  },
+  "src/game/threats.ts": {
+   "lf": 115,
+   "lh": 17
+  },
+  "src/game/trap.ts": {
+   "lf": 429,
+   "lh": 252
+  },
+  "src/game/tuning.ts": {
+   "lf": 13,
+   "lh": 7
+  },
+  "src/game/view-pose.ts": {
+   "lf": 52,
+   "lh": 24
+  },
+  "src/game/wreckfall.ts": {
+   "lf": 102,
+   "lh": 45
+  },
+  "src/gamepad.ts": {
+   "lf": 149,
+   "lh": 82
+  },
+  "src/gear-mesh.ts": {
+   "lf": 135,
+   "lh": 24
+  },
+  "src/gear.ts": {
+   "lf": 212,
+   "lh": 201
+  },
+  "src/geodesic.ts": {
+   "lf": 360,
+   "lh": 28
+  },
+  "src/gyro.ts": {
+   "lf": 125,
+   "lh": 10
+  },
+  "src/i18n.ts": {
+   "lf": 137,
+   "lh": 122
+  },
+  "src/i18n/fr-a320-deck.ts": {
+   "lf": 316,
+   "lh": 316
+  },
+  "src/i18n/fr-a320-ground.ts": {
+   "lf": 44,
+   "lh": 44
+  },
+  "src/i18n/fr-a320.ts": {
+   "lf": 240,
+   "lh": 240
+  },
+  "src/i18n/fr-aar.ts": {
+   "lf": 52,
+   "lh": 52
+  },
+  "src/i18n/fr-aero.ts": {
+   "lf": 126,
+   "lh": 126
+  },
+  "src/i18n/fr-assist.ts": {
+   "lf": 210,
+   "lh": 210
+  },
+  "src/i18n/fr-bodies.ts": {
+   "lf": 44,
+   "lh": 44
+  },
+  "src/i18n/fr-camera.ts": {
+   "lf": 185,
+   "lh": 185
+  },
+  "src/i18n/fr-cockpit.ts": {
+   "lf": 33,
+   "lh": 33
+  },
+  "src/i18n/fr-copilot.ts": {
+   "lf": 131,
+   "lh": 131
+  },
+  "src/i18n/fr-course.ts": {
+   "lf": 252,
+   "lh": 252
+  },
+  "src/i18n/fr-fc.ts": {
+   "lf": 596,
+   "lh": 596
+  },
+  "src/i18n/fr-flight.ts": {
+   "lf": 142,
+   "lh": 142
+  },
+  "src/i18n/fr-giants.ts": {
+   "lf": 19,
+   "lh": 19
+  },
+  "src/i18n/fr-gis.ts": {
+   "lf": 343,
+   "lh": 343
+  },
+  "src/i18n/fr-hud.ts": {
+   "lf": 581,
+   "lh": 581
+  },
+  "src/i18n/fr-instructor.ts": {
+   "lf": 143,
+   "lh": 143
+  },
+  "src/i18n/fr-jetpad.ts": {
+   "lf": 50,
+   "lh": 50
+  },
+  "src/i18n/fr-main.ts": {
+   "lf": 651,
+   "lh": 651
+  },
+  "src/i18n/fr-mission.ts": {
+   "lf": 241,
+   "lh": 241
+  },
+  "src/i18n/fr-modes.ts": {
+   "lf": 471,
+   "lh": 471
+  },
+  "src/i18n/fr-net.ts": {
+   "lf": 245,
+   "lh": 245
+  },
+  "src/i18n/fr-netspace.ts": {
+   "lf": 145,
+   "lh": 145
+  },
+  "src/i18n/fr-obc.ts": {
+   "lf": 184,
+   "lh": 184
+  },
+  "src/i18n/fr-place.ts": {
+   "lf": 96,
+   "lh": 96
+  },
+  "src/i18n/fr-procedures.ts": {
+   "lf": 378,
+   "lh": 378
+  },
+  "src/i18n/fr-pwa.ts": {
+   "lf": 5,
+   "lh": 5
+  },
+  "src/i18n/fr-radar.ts": {
+   "lf": 79,
+   "lh": 79
+  },
+  "src/i18n/fr-radio.ts": {
+   "lf": 8,
+   "lh": 8
+  },
+  "src/i18n/fr-replay.ts": {
+   "lf": 45,
+   "lh": 45
+  },
+  "src/i18n/fr-route.ts": {
+   "lf": 210,
+   "lh": 210
+  },
+  "src/i18n/fr-settings.ts": {
+   "lf": 1729,
+   "lh": 1729
+  },
+  "src/i18n/fr-spacemissions.ts": {
+   "lf": 107,
+   "lh": 107
+  },
+  "src/i18n/fr-spaceschool.ts": {
+   "lf": 246,
+   "lh": 246
+  },
+  "src/i18n/fr-tars.ts": {
+   "lf": 345,
+   "lh": 345
+  },
+  "src/i18n/fr-views.ts": {
+   "lf": 17,
+   "lh": 17
+  },
+  "src/i18n/fr-voices.ts": {
+   "lf": 42,
+   "lh": 42
+  },
+  "src/i18n/fr-war.ts": {
+   "lf": 96,
+   "lh": 96
+  },
+  "src/input/axes.ts": {
+   "lf": 104,
+   "lh": 35
+  },
+  "src/input/bindings.ts": {
+   "lf": 388,
+   "lh": 342
+  },
+  "src/input/devices.ts": {
+   "lf": 63,
+   "lh": 43
+  },
+  "src/input/jetpad.ts": {
+   "lf": 145,
+   "lh": 12
+  },
+  "src/input/keymap.ts": {
+   "lf": 501,
+   "lh": 496
+  },
+  "src/input/profiles.ts": {
+   "lf": 99,
+   "lh": 49
+  },
+  "src/input/spacepad.ts": {
+   "lf": 110,
+   "lh": 7
+  },
+  "src/input/tdc.ts": {
+   "lf": 69,
+   "lh": 60
+  },
+  "src/intro/orb.ts": {
+   "lf": 52,
+   "lh": 7
+  },
+  "src/landing.ts": {
+   "lf": 279,
+   "lh": 27
+  },
+  "src/lens.ts": {
+   "lf": 33,
+   "lh": 25
+  },
+  "src/lenses.ts": {
+   "lf": 26,
+   "lh": 4
+  },
+  "src/lowthrust.ts": {
+   "lf": 81,
+   "lh": 9
+  },
+  "src/maneuver.ts": {
+   "lf": 449,
+   "lh": 24
+  },
+  "src/math/capsule-triangle.ts": {
+   "lf": 49,
+   "lh": 4
+  },
+  "src/math/vec3.ts": {
+   "lf": 13,
+   "lh": 13
+  },
+  "src/metar.ts": {
+   "lf": 181,
+   "lh": 11
+  },
+  "src/mounts.ts": {
+   "lf": 88,
+   "lh": 87
+  },
+  "src/net/bot.ts": {
+   "lf": 107,
+   "lh": 84
+  },
+  "src/net/client.ts": {
+   "lf": 410,
+   "lh": 350
+  },
+  "src/net/clock.ts": {
+   "lf": 25,
+   "lh": 24
+  },
+  "src/net/crewcmd.ts": {
+   "lf": 793,
+   "lh": 630
+  },
+  "src/net/inbound.ts": {
+   "lf": 92,
+   "lh": 49
+  },
+  "src/net/instruments-space.ts": {
+   "lf": 210,
+   "lh": 8
+  },
+  "src/net/lever-guard.ts": {
+   "lf": 31,
+   "lh": 22
+  },
+  "src/net/link16.ts": {
+   "lf": 28,
+   "lh": 3
+  },
+  "src/net/p2p.ts": {
+   "lf": 162,
+   "lh": 13
+  },
+  "src/net/picture.ts": {
+   "lf": 261,
+   "lh": 30
+  },
+  "src/net/proto.ts": {
+   "lf": 144,
+   "lh": 144
+  },
+  "src/net/remote.ts": {
+   "lf": 233,
+   "lh": 214
+  },
+  "src/net/roomboard.ts": {
+   "lf": 67,
+   "lh": 10
+  },
+  "src/net/spacefleet.ts": {
+   "lf": 126,
+   "lh": 46
+  },
+  "src/net/spaceshare.ts": {
+   "lf": 15,
+   "lh": 8
+  },
+  "src/net/transport.ts": {
+   "lf": 70,
+   "lh": 35
+  },
+  "src/obc/bh-rpc.ts": {
+   "lf": 764,
+   "lh": 108
+  },
+  "src/obc/bridge.ts": {
+   "lf": 410,
+   "lh": 18
+  },
+  "src/obc/fb-pull.ts": {
+   "lf": 23,
+   "lh": 8
+  },
+  "src/obc/fb-renderer.ts": {
+   "lf": 339,
+   "lh": 211
+  },
+  "src/obc/held-keys.ts": {
+   "lf": 13,
+   "lh": 6
+  },
+  "src/obc/host-commands.ts": {
+   "lf": 851,
+   "lh": 9
+  },
+  "src/obc/isolation.ts": {
+   "lf": 50,
+   "lh": 9
+  },
+  "src/obc/protocol.ts": {
+   "lf": 210,
+   "lh": 90
+  },
+  "src/obc/runtime.ts": {
+   "lf": 1523,
+   "lh": 385
+  },
+  "src/obc/screen-capture.ts": {
+   "lf": 245,
+   "lh": 27
+  },
+  "src/obc/scripts-catalog.ts": {
+   "lf": 360,
+   "lh": 327
+  },
+  "src/obc/term-buffer.ts": {
+   "lf": 251,
+   "lh": 216
+  },
+  "src/obc/term-mouse.ts": {
+   "lf": 156,
+   "lh": 19
+  },
+  "src/obc/types.ts": {
+   "lf": 21,
+   "lh": 21
+  },
+  "src/openmeteo.ts": {
+   "lf": 258,
+   "lh": 14
+  },
+  "src/physics.ts": {
+   "lf": 347,
+   "lh": 52
+  },
+  "src/pilot.ts": {
+   "lf": 533,
+   "lh": 526
+  },
+  "src/radar/landing.ts": {
+   "lf": 19,
+   "lh": 4
+  },
+  "src/radar/picture.ts": {
+   "lf": 213,
+   "lh": 205
+  },
+  "src/radar/space.ts": {
+   "lf": 62,
+   "lh": 58
+  },
+  "src/radar/symbols.ts": {
+   "lf": 149,
+   "lh": 17
+  },
+  "src/radar/tcas.ts": {
+   "lf": 58,
+   "lh": 58
+  },
+  "src/realweather.ts": {
+   "lf": 63,
+   "lh": 13
+  },
+  "src/settings.ts": {
+   "lf": 1850,
+   "lh": 1848
+  },
+  "src/settings/bounds.ts": {
+   "lf": 16,
+   "lh": 16
+  },
+  "src/shadow.ts": {
+   "lf": 66,
+   "lh": 4
+  },
+  "src/skychart.ts": {
+   "lf": 376,
+   "lh": 65
+  },
+  "src/system/bodies.ts": {
+   "lf": 110,
+   "lh": 110
+  },
+  "src/system/car-shapes.ts": {
+   "lf": 111,
+   "lh": 25
+  },
+  "src/system/collide.ts": {
+   "lf": 249,
+   "lh": 28
+  },
+  "src/system/de440.ts": {
+   "lf": 75,
+   "lh": 9
+  },
+  "src/system/ellipsoid.ts": {
+   "lf": 187,
+   "lh": 123
+  },
+  "src/system/ephemeris-files.ts": {
+   "lf": 5,
+   "lh": 4
+  },
+  "src/system/ephemeris.ts": {
+   "lf": 77,
+   "lh": 15
+  },
+  "src/system/forest.ts": {
+   "lf": 747,
+   "lh": 0
+  },
+  "src/system/geoid-grid.ts": {
+   "lf": 35,
+   "lh": 15
+  },
+  "src/system/geoid.ts": {
+   "lf": 13,
+   "lh": 5
+  },
+  "src/system/geopotential.ts": {
+   "lf": 140,
+   "lh": 133
+  },
+  "src/system/giant-clouds.ts": {
+   "lf": 311,
+   "lh": 58
+  },
+  "src/system/giant-tops.ts": {
+   "lf": 61,
+   "lh": 61
+  },
+  "src/system/giant-winds.ts": {
+   "lf": 13,
+   "lh": 9
+  },
+  "src/system/heights-file.ts": {
+   "lf": 20,
+   "lh": 0
+  },
+  "src/system/iau-data.ts": {
+   "lf": 201,
+   "lh": 201
+  },
+  "src/system/iss-cameras.ts": {
+   "lf": 79,
+   "lh": 62
+  },
+  "src/system/iss-plan.ts": {
+   "lf": 254,
+   "lh": 19
+  },
+  "src/system/iss.ts": {
+   "lf": 247,
+   "lh": 100
+  },
+  "src/system/jwst.ts": {
+   "lf": 96,
+   "lh": 31
+  },
+  "src/system/kerr-orbits.ts": {
+   "lf": 141,
+   "lh": 28
+  },
+  "src/system/lagrange-math.ts": {
+   "lf": 502,
+   "lh": 309
+  },
+  "src/system/lagrange-plan.ts": {
+   "lf": 481,
+   "lh": 17
+  },
+  "src/system/lagrange.ts": {
+   "lf": 565,
+   "lh": 244
+  },
+  "src/system/lambert.ts": {
+   "lf": 157,
+   "lh": 2
+  },
+  "src/system/landscapes.ts": {
+   "lf": 300,
+   "lh": 300
+  },
+  "src/system/local-patch.ts": {
+   "lf": 207,
+   "lh": 20
+  },
+  "src/system/lux-manifest.ts": {
+   "lf": 197,
+   "lh": 72
+  },
+  "src/system/mean-orbit.ts": {
+   "lf": 262,
+   "lh": 14
+  },
+  "src/system/orientation.ts": {
+   "lf": 107,
+   "lh": 104
+  },
+  "src/system/our-coast.ts": {
+   "lf": 123,
+   "lh": 71
+  },
+  "src/system/our-extend.ts": {
+   "lf": 29,
+   "lh": 8
+  },
+  "src/system/our-plan.ts": {
+   "lf": 1256,
+   "lh": 65
+  },
+  "src/system/our-predict.ts": {
+   "lf": 242,
+   "lh": 140
+  },
+  "src/system/our-side.ts": {
+   "lf": 268,
+   "lh": 108
+  },
+  "src/system/our-surface.ts": {
+   "lf": 233,
+   "lh": 200
+  },
+  "src/system/patched.ts": {
+   "lf": 108,
+   "lh": 2
+  },
+  "src/system/plan-client.ts": {
+   "lf": 84,
+   "lh": 38
+  },
+  "src/system/plan-worker.ts": {
+   "lf": 70,
+   "lh": 28
+  },
+  "src/system/refraction-gpu.ts": {
+   "lf": 87,
+   "lh": 23
+  },
+  "src/system/refraction-layered.ts": {
+   "lf": 329,
+   "lh": 3
+  },
+  "src/system/refraction.ts": {
+   "lf": 58,
+   "lh": 17
+  },
+  "src/system/scene-bodies.ts": {
+   "lf": 160,
+   "lh": 18
+  },
+  "src/system/scenery-contact.ts": {
+   "lf": 239,
+   "lh": 26
+  },
+  "src/system/scenery-data.ts": {
+   "lf": 460,
+   "lh": 55
+  },
+  "src/system/scenery-geometry.ts": {
+   "lf": 174,
+   "lh": 13
+  },
+  "src/system/sgp4.ts": {
+   "lf": 296,
+   "lh": 229
+  },
+  "src/system/solar.ts": {
+   "lf": 794,
+   "lh": 763
+  },
+  "src/system/streetlamps.ts": {
+   "lf": 165,
+   "lh": 3
+  },
+  "src/system/timescale.ts": {
+   "lf": 13,
+   "lh": 13
+  },
+  "src/system/traffic.ts": {
+   "lf": 129,
+   "lh": 14
+  },
+  "src/system/wormhole-flight.ts": {
+   "lf": 128,
+   "lh": 8
+  },
+  "src/system/wormhole-map.ts": {
+   "lf": 60,
+   "lh": 4
+  },
+  "src/system/wormhole-predict.ts": {
+   "lf": 143,
+   "lh": 11
+  },
+  "src/targeting.ts": {
+   "lf": 656,
+   "lh": 224
+  },
+  "src/terrain.ts": {
+   "lf": 518,
+   "lh": 180
+  },
+  "src/traffic/attachments.ts": {
+   "lf": 90,
+   "lh": 52
+  },
+  "src/traffic/attitude.ts": {
+   "lf": 17,
+   "lh": 15
+  },
+  "src/traffic/audit.ts": {
+   "lf": 29,
+   "lh": 18
+  },
+  "src/traffic/boeing.ts": {
+   "lf": 71,
+   "lh": 71
+  },
+  "src/traffic/contact.ts": {
+   "lf": 16,
+   "lh": 10
+  },
+  "src/traffic/effect-frame.ts": {
+   "lf": 2,
+   "lh": 0
+  },
+  "src/traffic/events.ts": {
+   "lf": 85,
+   "lh": 81
+  },
+  "src/traffic/experience.ts": {
+   "lf": 39,
+   "lh": 1
+  },
+  "src/traffic/ground-path.ts": {
+   "lf": 135,
+   "lh": 6
+  },
+  "src/traffic/landing.ts": {
+   "lf": 221,
+   "lh": 43
+  },
+  "src/traffic/lights.ts": {
+   "lf": 9,
+   "lh": 0
+  },
+  "src/traffic/livery.ts": {
+   "lf": 174,
+   "lh": 149
+  },
+  "src/traffic/observed-motion.ts": {
+   "lf": 83,
+   "lh": 9
+  },
+  "src/traffic/profile.ts": {
+   "lf": 56,
+   "lh": 20
+  },
+  "src/traffic/rig.ts": {
+   "lf": 42,
+   "lh": 12
+  },
+  "src/traffic/runway-phase.ts": {
+   "lf": 180,
+   "lh": 95
+  },
+  "src/traffic/timeline.ts": {
+   "lf": 22,
+   "lh": 9
+  },
+  "src/ui/clock.ts": {
+   "lf": 8,
+   "lh": 6
+  },
+  "src/ui/crew-exec.ts": {
+   "lf": 527,
+   "lh": 263
+  },
+  "src/ui/crew-feed.ts": {
+   "lf": 508,
+   "lh": 42
+  },
+  "src/ui/crew-space.ts": {
+   "lf": 339,
+   "lh": 19
+  },
+  "src/ui/graph/current.ts": {
+   "lf": 2987,
+   "lh": 2987
+  },
+  "src/ui/hud/alerts.ts": {
+   "lf": 340,
+   "lh": 21
+  },
+  "src/ui/hud/graph.ts": {
+   "lf": 349,
+   "lh": 3
+  },
+  "src/ui/hud/jethud.ts": {
+   "lf": 236,
+   "lh": 8
+  },
+  "src/ui/hud/kindhud.ts": {
+   "lf": 288,
+   "lh": 17
+  },
+  "src/ui/hud/layout.ts": {
+   "lf": 66,
+   "lh": 28
+  },
+  "src/ui/hud/model.ts": {
+   "lf": 25,
+   "lh": 4
+  },
+  "src/ui/hud/safe.ts": {
+   "lf": 25,
+   "lh": 3
+  },
+  "src/ui/hud/symbology.ts": {
+   "lf": 3015,
+   "lh": 45
+  },
+  "src/ui/hudkit.ts": {
+   "lf": 179,
+   "lh": 79
+  },
+  "src/ui/keys.ts": {
+   "lf": 101,
+   "lh": 86
+  },
+  "src/ui/layers.ts": {
+   "lf": 12,
+   "lh": 8
+  },
+  "src/ui/netsession-pure.ts": {
+   "lf": 39,
+   "lh": 12
+  },
+  "src/ui/netsession.ts": {
+   "lf": 1984,
+   "lh": 1255
+  },
+  "src/ui/nettheatre.ts": {
+   "lf": 141,
+   "lh": 77
+  },
+  "src/ui/obc-console.ts": {
+   "lf": 1075,
+   "lh": 47
+  },
+  "src/ui/obc-manager.ts": {
+   "lf": 915,
+   "lh": 21
+  },
+  "src/ui/schema.ts": {
+   "lf": 5707,
+   "lh": 5707
+  },
+  "src/ui/tars/chart.ts": {
+   "lf": 259,
+   "lh": 3
+  },
+  "src/ui/tars/display.ts": {
+   "lf": 146,
+   "lh": 34
+  },
+  "src/ui/tars/orb.ts": {
+   "lf": 150,
+   "lh": 53
+  },
+  "src/ui/unitsys.ts": {
+   "lf": 41,
+   "lh": 41
+  },
+  "src/ui/wm/escape-link.ts": {
+   "lf": 1,
+   "lh": 1
+  },
+  "src/ui/wm/geometry.ts": {
+   "lf": 97,
+   "lh": 1
+  },
+  "src/ui/wm/window-manager.ts": {
+   "lf": 310,
+   "lh": 114
+  },
+  "src/units.ts": {
+   "lf": 7,
+   "lh": 7
+  },
+  "src/util/inflate.ts": {
+   "lf": 4,
+   "lh": 0
+  },
+  "src/util/ip-guard.ts": {
+   "lf": 134,
+   "lh": 100
+  },
+  "src/util/storage.ts": {
+   "lf": 41,
+   "lh": 23
+  },
+  "src/verify/coverage.ts": {
+   "lf": 13,
+   "lh": 13
+  },
+  "src/verify/flight-invariants.ts": {
+   "lf": 104,
+   "lh": 101
+  },
+  "src/verify/flight-spec.ts": {
+   "lf": 17,
+   "lh": 17
+  },
+  "src/verify/flight-state.ts": {
+   "lf": 39,
+   "lh": 34
+  },
+  "src/verify/machine.ts": {
+   "lf": 64,
+   "lh": 64
+  },
+  "src/verify/machines/a320-phases.ts": {
+   "lf": 59,
+   "lh": 59
+  },
+  "src/verify/machines/escape.ts": {
+   "lf": 52,
+   "lh": 52
+  },
+  "src/verify/machines/guidance.ts": {
+   "lf": 113,
+   "lh": 113
+  },
+  "src/verify/machines/modes.ts": {
+   "lf": 33,
+   "lh": 33
+  },
+  "src/verify/runtime.ts": {
+   "lf": 61,
+   "lh": 61
+  },
+  "src/vessels.ts": {
+   "lf": 472,
+   "lh": 467
+  },
+  "src/weather.ts": {
+   "lf": 243,
+   "lh": 64
+  },
+  "src/wind.ts": {
+   "lf": 89,
+   "lh": 82
+  },
+  "src/world/approach-draw.ts": {
+   "lf": 261,
+   "lh": 8
+  },
+  "src/world/approaches.ts": {
+   "lf": 287,
+   "lh": 206
+  },
+  "src/world/fieldsite.ts": {
+   "lf": 48,
+   "lh": 18
+  },
+  "src/world/navdb.ts": {
+   "lf": 155,
+   "lh": 21
+  },
+  "src/world/runwaydraw.ts": {
+   "lf": 107,
+   "lh": 11
+  },
+  "src/world/runways.ts": {
+   "lf": 211,
+   "lh": 179
+  },
+  "src/world/runways3d.ts": {
+   "lf": 117,
+   "lh": 23
+  },
+  "src/wormhole.ts": {
+   "lf": 247,
+   "lh": 148
+  }
+ }
+}

@@ -734,3 +734,6 @@ a.pv-pillar:hover { border-color: var(--accent); text-decoration: none; }
 .pv-matrix td.self { background: repeating-linear-gradient(45deg, var(--bg2), var(--bg2) 3px, var(--panel2) 3px, var(--panel2) 6px); }
 .pv-matrix td.on:hover, .pv-matrix td.hole:hover { outline: 2px solid var(--accent); }
 .pv-matrix tr:hover th.row, .pv-matrix tr:hover td { filter: brightness(1.15); }
+.pv-segbar.tall { height: 16px; border-radius: 6px; }
+.pv-debt { padding: 8px 0; border-top: 1px solid var(--line); font-size: 12.5px; }
+.pv-debt code { font-size: 12px; }

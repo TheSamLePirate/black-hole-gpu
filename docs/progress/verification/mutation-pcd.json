@@ -1,0 +1,24 @@
+{
+ "domain": "pcd",
+ "text": "the F-35's panoramic display: f35/pcd.ts show, keyList, press (the pages, their keys, the portals)",
+ "date": "2026-12-09T22:11:37.276Z",
+ "commit": "46b273ea4",
+ "dirty": true,
+ "host": "MacBook-Pro-de-olivier",
+ "mutants": 11,
+ "killed": 11,
+ "score": 1,
+ "threshold": 0.9,
+ "verify": [
+  "bun test tests/verify/pcd-explore.test.ts -t the pages in every order"
+ ],
+ "equivalent": [
+  {
+   "id": "guard-disabled:f35/pcd.ts:973:press:!K?.act",
+   "file": "src/f35/pcd.ts",
+   "line": 973,
+   "why": "a key unknown or dead pressed: thrown either way — the guard's own Error lists the page's keys, without it K.act() throws a TypeError; TARS and the crew answer « failed » the same (the explorer presses the keys the page lists as active)"
+  }
+ ],
+ "survivors": []
+}

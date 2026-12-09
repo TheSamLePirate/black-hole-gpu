@@ -116,12 +116,28 @@ explorateur garde quel code.
 
 ```bash
 bun scripts/proof-impact.ts        # ce que le changement touche : explorateurs, suites, tests, e2e
-bun run check:impact               # les explorateurs touchés (≈ 1 à 25 min) — doit passer avant le commit
-bun run check:explore              # tous (≈ 25 min sur le M1 Max) — avant de dire fini un jalon ou un plan
+bun run check:impact               # les explorateurs dont le code a changé depuis leur preuve — doit passer avant le commit
+bun run check:explore              # tous, côte à côte sur 8 cœurs (≈ 11 min sur le M1 Max) — avant de dire fini un jalon
+bun scripts/explore.ts --fresh     # ce que le pre-push demande : les explorateurs touchés prouvés sur ce code exact
+bun scripts/proof-map.ts           # la carte des preuves de src/ : chaque fichier, ce qui le prouve ; --check au pre-push
 ```
 
 Chaque fichier passé met à jour `docs/progress/verification/explore-last.json`, à commiter avec le lot. Le tableau de bord
 le montre (vue *Proofs & Graphs*), et la session suivante sait ainsi ce qui a été prouvé, sur quelle révision.
+
+**La preuve vaut pour un code exact (9 déc. 2026).** Chaque résultat garde l'empreinte (sha1) des fichiers que
+l'explorateur lit : ceux de ses gardes, son fichier, ses aides de `tests/verify/` (suivies d'import en import). Un fichier
+de ces entrées changé, ajouté ou retiré : la preuve est à refaire (`staleness`, témoins dans
+`tests/verify-register.test.ts`). Le pre-push lance `explore.ts --fresh --base <ce qui est déjà poussé>` et **refuse le
+push** quand un explorateur touché par les commits poussés n'est pas prouvé sur ce code ; `KERR_SKIP_PROOFS=1` le
+contourne (le dire dans le commit et le journal). `--coverage` écrit aussi `explore-coverage.json` : les lignes de chaque
+fichier de `src/` que les explorateurs exécutent (53,7 % des lignes des 510 fichiers qu'ils chargent, le 9 déc.).
+
+**La carte des preuves** (`src/verify/proof-map.ts`) : chaque fichier de `src/` est classé, dans cet ordre, par la garde
+d'un explorateur, l'import direct d'un test unitaire, ou la plus longue entrée de la carte (e2e, données, inventaire). Ce
+qui ne l'est par rien est une **dette datée** (sa raison, la preuve à écrire), comptée au cliquet (`DEBT_FILES`) : elle
+peut disparaître, aucune ne peut apparaître ; une entrée morte ou une preuve renommée font échouer `--check`. Le 9 déc. :
+1 113 fichiers — explorateur 531, unitaire 411, e2e 126, données 37, inventaire 2, dette 6.
 
 **Écrire une preuve nouvelle** :
 
@@ -134,8 +150,9 @@ le montre (vue *Proofs & Graphs*), et la session suivante sait ainsi ce qui a é
 4. **Les témoins** : le défaut injecté est vu (positif), l'état sain ne lève rien (négatif). Le run d'avant la correction
    est le premier témoin positif.
 5. **Une ligne de base datée et motivée** pour ce qui reste, au cliquet : `KNOWN_*`, `*_HOLES`.
-6. **Son entrée dans le registre**, et un domaine de mutation (`scripts/mutate.ts`) pour une loi de commande ou un
-   arbitre.
+6. **Son entrée dans le registre**, et son domaine de mutation (`scripts/mutate.ts` : la fonction qu'il prouve, sa
+   vérification lancée sur son fichier) — ou sa raison dans `NO_MUTATION` ; `tests/mutate.test.ts` refuse un explorateur
+   sans l'un ni l'autre.
 
 Pièges déjà rencontrés :
 
@@ -201,7 +218,12 @@ pour le détail et l'API) :
    le chemin d'un lot jusqu'au jalon, la couverture des machines et de l'interface, les scores de mutation contre leur seuil,
    les lignes de base au cliquet et leurs entrées, les contrats e2e et les chiffres de leurs rapports.
 2. **Explorateurs** — chaque explorateur, ses invariants et leur sens (lus dans son en-tête, ses déclarations, le commentaire
-   où il les vérifie), ses échecs, ses gardes ; lançable seul.
+   où il les vérifie), ses échecs, ses gardes, ce qui a changé depuis sa preuve, le dernier score de ses domaines de
+   mutation (ou pourquoi il est hors banc) ; lançable seul.
+
+   La vue d'ensemble montre aussi la **carte des preuves** (chaque fichier de `src/` par ce qui le prouve, la couverture des
+   lignes par dossier, les dettes et leur cliquet) et, pour chaque contrat e2e, **sa dernière nuit sur kerr-mini** et combien
+   des sept dernières ont passé (ramenées au démarrage du tableau de bord puis chaque heure).
 3. **Graphes** — les machines déclarées dessinées sur leur couverture par le vrai code (arête tenue en vert, trou au cliquet en
    rouge pointillé), l'interface découpée par écran de départ, le guidage (250 paires d'états) en matrice ; un visualiseur qui
    zoome, déplace, cherche un état et passe en plein écran.
@@ -220,7 +242,9 @@ Un explorateur nouveau y apparaît dès son entrée au registre ; une machine no
 # vol, en mission de guerre, porte-avions en F-35B et F-35C, sur son pont, sur la piste), invariants FLT-1..6 lus sur l'état vivant, raffinement de
 # la machine déclarée du guidage (src/verify/machines/guidance.ts — chaque pas réel est une de ses arêtes), les ordres qui doivent
 # s'engager dans chaque monde, ligne de base datée (vide) et témoins positifs par mutation du code.
-# Depuis le 9 déc. 2026 : 31 explorateurs (registre src/verify/explorers.ts), 139 tests, ≈ 25 min sur le M1 Max ; le résultat
+# Depuis le 9 déc. 2026 (soir) : 33 explorateurs (registre src/verify/explorers.ts), 152 tests, 11 min sur les 8 cœurs du M1 Max
+# (26 min l'un après l'autre ; flight-explore coupé en deux : le test principal 587 s, ses ordres et témoins dans
+# flight-orders-explore 271 s, leur bibliothèque commune flight-explore-lib.ts) ; le résultat
 # de chaque fichier gardé dans docs/progress/verification/explore-last.json (scripts/explore.ts, rapport JUnit de bun test)
 bun run check:explore
 bun run check:impact                          # ceux que le changement touche (leurs gardes)
@@ -234,11 +258,14 @@ EXPLORE_DEPTH=3 bun test tests/verify/flight-explore.test.ts -t baseline   # plu
 # Le banc de mutation (V4, décision D3) : prouve les preuves. Chaque mutant = le vrai code avec un défaut qu'une régression
 # pourrait apporter, écrit dans une copie de l'arbre ; la vérification du domaine doit échouer. Score par domaine, prouvé à 90 %,
 # écrit dans docs/progress/verification/mutation-<domaine>.json et affiché par check:proofs et l'onglet Preuves du Dashboard.
-# La nuit en CI (.github/workflows/mutation.yml, 03:15 UTC) ; jamais en pre-push.
+# La nuit en CI (.github/workflows/mutation.yml, 03:15 UTC, un job par domaine : `mutate.ts --ids`) ; jamais en pre-push.
+# Depuis le 9 déc. 2026 : 21 domaines, un par explorateur (ou sa raison : NO_MUTATION) ; le score de chacun sur sa carte.
 bun scripts/mutate.ts --domain guidance        # 93 mutants, ~8 min sur le M1 Max (4 copies) ; prouvé à 92,5 % le 8 déc.
 bun scripts/mutate.ts --domain escape          # la touche Escape (V5c) : 36 mutants, ~1 min ; 100 % le 8 déc.
 bun test tests/ui-graph-measured.test.ts       # le graphe de l'interface tenu aux mesures de ui-explore (V5d) — < 1 s
 bun scripts/mutate.ts --list                   # les mutants seulement
+# Les contrats e2e, chaque nuit sur kerr-mini après J0 (scripts/nightly-bench.ts) ; leurs nuits ramenées ici :
+bun scripts/nightly-bench.ts fetch             # → docs/progress/verification/nightly-contracts.jsonl, remote-results/nightly-mini/
 # L'interface dans la vraie page (V5c) : chaque surface de __bh.ui, Escape réel, paires, modes — kerr-mini, ~3 min
 bun scripts/remote.ts run --name ui-explore -- E2E=1 bun test tests/e2e/ui-explore.e2e.test.ts --timeout 600000
 bun scripts/mutate.ts --only may: --keep       # un sous-ensemble, la copie gardée pour rejouer un survivant

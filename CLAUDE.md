@@ -83,33 +83,43 @@ tout le système sans régression silencieuse :
 - **Les preuves, et ce qu'elles valent** (plan [PLAN-VERIFICATION-REELLE](docs/PLAN-VERIFICATION-REELLE.md), terminé le 9 déc.) :
   1. **Les explorateurs** (`tests/verify/`, registre `src/verify/explorers.ts`) : le vrai code du jeu, piloté dans toutes
      les suites de ses actions jusqu'à une profondeur, jugé par ses invariants (`src/verify/`) et ses machines déclarées
-     (chaque pas réel est une arête). **C'est la preuve du comportement.** `bun run check:explore` les passe tous
-     (≈ 25 min sur le M1 Max) ; `bun run check:impact` passe ceux que le changement touche (leurs gardes dans le registre).
-     Le résultat de chaque fichier est gardé dans `docs/progress/verification/explore-last.json`.
-  2. **Le banc de mutation** (`bun scripts/mutate.ts --domain <d>`, seuil 90 %, la nuit en CI) : il prouve les preuves.
-     Chaque mutant est un défaut plausible écrit dans une copie du code, et l'explorateur du domaine doit le voir.
-  3. **Les e2e `contract`** de la vraie page : `ui-explore`, `ui-walk`, `settings-parity`, `ui-graph-census`. Leurs
-     rapports copiés dans `docs/progress/verification/` sont relus par des tests unitaires.
+     (chaque pas réel est une arête). **C'est la preuve du comportement.** `bun run check:explore` les passe tous, côte à
+     côte sur 8 cœurs (≈ 11 min sur le M1 Max, borné par flight-explore ; `--serial` : ≈ 26 min) ; `bun run check:impact`
+     passe ceux dont le code a changé depuis leur preuve. Le résultat de chaque fichier est gardé dans
+     `docs/progress/verification/explore-last.json`, avec l'**empreinte** des fichiers qu'il lit (ses gardes, ses aides) :
+     une preuve vaut pour ce code exact, et le tableau de bord dit laquelle est à refaire.
+  2. **Le banc de mutation** (`bun scripts/mutate.ts --domain <d>`, seuil 90 %, la nuit en CI, un job par domaine) : il
+     prouve les preuves. Chaque mutant est un défaut plausible écrit dans une copie du code, et l'explorateur du domaine
+     doit le voir. **Chaque explorateur a son domaine**, ou sa raison écrite (`NO_MUTATION`, `tests/mutate.test.ts`).
+  3. **Les e2e `contract`** de la vraie page : `ui-explore`, `ui-walk`, `settings-parity`, `topbar-map`, `topbar-states`,
+     `ui-graph-census`. Leurs rapports copiés dans `docs/progress/verification/` sont relus par des tests unitaires ; ils
+     tournent **chaque nuit sur kerr-mini** après J0 (`scripts/nightly-bench.ts`), leurs nuits ramenées par le tableau de bord.
   4. **`bun run check:proofs`** (≈ 1 s, dans `bun run check` et le pre-push) : l'inventaire AST et des gardes textuelles.
      Ce n'est pas une preuve du comportement.
+- **La carte des preuves** (`src/verify/proof-map.ts`, `bun scripts/proof-map.ts`) : chaque fichier de `src/` est prouvé par
+  un explorateur, un test unitaire, un e2e, des données ou l'inventaire, ou il est une **dette datée** (sa raison, la preuve
+  à écrire), tenue au cliquet. Un fichier nouveau sans preuve fait échouer `--check` (pre-push).
 - **Fini, pour un lot qui touche `src/`** :
   - `bun scripts/proof-impact.ts` dit quoi prouver ; `bun run check:impact` doit passer avant le commit ;
+  - **le pre-push refuse** un push dont les explorateurs touchés ne sont pas prouvés sur ce code exact (`explore.ts
+    --fresh`, les empreintes) ; `KERR_SKIP_PROOFS=1` le contourne, à dire dans le commit et le journal ;
   - un défaut trouvé devient un invariant, avec son témoin positif (le défaut injecté est vu) et son témoin négatif ;
   - un défaut gardé pour plus tard entre dans une ligne de base datée et motivée, tenue au cliquet (il peut disparaître,
     aucun autre ne peut apparaître) ;
   - le `check:explore` complet passe à la fin d'un jalon ou d'un plan, avant de le dire fini ;
-  - un explorateur nouveau reçoit son entrée dans le registre (`tests/verify-register.test.ts` le vérifie), et une loi de
-    commande nouvelle son domaine de mutation.
+  - un explorateur nouveau reçoit son entrée dans le registre (`tests/verify-register.test.ts` le vérifie) et son domaine
+    de mutation (`tests/mutate.test.ts`) ; un fichier nouveau de `src/`, sa ligne dans la carte des preuves.
 - **Écrire une preuve** : un monde (`tests/verify/flight-world.ts`, `room-world.ts`…), un alphabet d'actions par les
   mêmes entrées que le joueur, TARS et `__bh`, des invariants lus sur l'état vivant, `explore`/`exploreAsync`
   (`tests/verify/explorer.ts`). Méthode et pièges : [VERIFICATION-FORMELLE](docs/VERIFICATION-FORMELLE.md) §4.
 - **Le tableau de bord** (`bun run dashboard`, vue *Proofs & Graphs*) montre :
-  - chaque explorateur et son dernier résultat ;
+  - chaque explorateur, son dernier résultat, s'il tient sur le code courant, ses scores de mutation ;
+  - la carte des preuves de `src/`, la couverture des lignes par les explorateurs, les dettes ;
   - ceux que le changement en cours touche, lançables de là (ou la suite complète) ;
   - la couverture des machines et de l'interface ;
   - les lignes de base au cliquet ;
   - les scores de mutation ;
-  - les e2e contrats.
+  - les e2e contrats et leur dernière nuit sur kerr-mini.
 - **Autres commandes** : pour une refonte de l'UI ou d'un parcours, `bun run e2e ui-graph-census`, `ui-walk` et
   `settings-parity` (headless sur ce Mac).
 - **Discipline des tests & E2E** : classer chaque E2E (`gate`, `contract`, `journey`, `probe-perf`, `tool-media`),

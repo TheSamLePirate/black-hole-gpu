@@ -1,0 +1,17 @@
+{
+ "domain": "input",
+ "text": "the player's keys: input/bindings.ts rebind, heldRow, asKindOf, physicalOf (one key one action, every binding reached)",
+ "date": "2026-12-09T22:07:08.249Z",
+ "commit": "46b273ea4",
+ "dirty": true,
+ "host": "MacBook-Pro-de-olivier",
+ "mutants": 16,
+ "killed": 16,
+ "score": 1,
+ "threshold": 0.9,
+ "verify": [
+  "bun test tests/verify/input-explore.test.ts -t own keys|every sequence of rebinds|the refusals|the swaps|AZERTY"
+ ],
+ "equivalent": [],
+ "survivors": []
+}

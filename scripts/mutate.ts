@@ -67,13 +67,19 @@ const walk = (n: ts.Node, f: (n: ts.Node) => void) => {
   f(n);
   ts.forEachChild(n, (c) => walk(c, f));
 };
-/** a function declaration's node by its name — or a class's method (V8: CrewExec.handle) */
+/** A function or a method by its name — `Class.method` when several classes of the file have one of that name. */
 const fnNamed = (sf: ts.SourceFile, name: string) => {
-  let out: ts.FunctionDeclaration | ts.MethodDeclaration | null = null;
+  type Fn = ts.FunctionDeclaration | ts.MethodDeclaration | ts.GetAccessorDeclaration;
+  let out: Fn | null = null;
+  const [cls, fn] = name.includes(".") ? (name.split(".") as [string, string]) : [null, name];
   walk(sf, (n) => {
-    if ((ts.isFunctionDeclaration(n) || ts.isMethodDeclaration(n)) && n.name?.getText(sf) === name) out ??= n;
+    // (a getter too — session.ts `paused`)
+    const named = ts.isFunctionDeclaration(n) || ts.isMethodDeclaration(n) || ts.isGetAccessorDeclaration(n);
+    if (!(named && n.name?.getText(sf) === fn)) return;
+    if (cls && !(ts.isClassDeclaration(n.parent) && n.parent.name?.getText(sf) === cls)) return;
+    out ??= n;
   });
-  return out as ts.FunctionDeclaration | ts.MethodDeclaration | null;
+  return out as Fn | null;
 };
 
 /** The aircraft's guidance: the arbiter, its table, the start functions' calls to it, Backspace's release. */
@@ -86,12 +92,12 @@ const GUIDANCE_DOMAIN: Domain = {
   verify: [
     // (the table against its specification declared apart — src/verify/flight-spec.ts: two keys)
     ["bun", "test", "tests/verify/flight-spec.test.ts"],
-    ["bun", "test", "tests/verify/flight-explore.test.ts", "-t", "engage where they apply|Backspace says what"],
+    ["bun", "test", "tests/verify/flight-orders-explore.test.ts", "-t", "engage where they apply|Backspace says what"],
     // (V11's guards, each at its state — quick; the explorer below stops before its probes and ends)
     [
       "bun",
       "test",
-      "tests/verify/flight-explore.test.ts",
+      "tests/verify/flight-orders-explore.test.ts",
       "-t",
       "guards at their states|landing refused is asked again|a real roll on the ground",
     ],
@@ -662,6 +668,176 @@ const A320_PHASES_DOMAIN: Domain = {
   },
 };
 
+/** The statements of a function whose text matches `re` — each removed, an `if`'s guard made never true —: the lines that carry
+ *  one rule in a long function (netsession.ts frame: 560 lines, the room's pruning a handful of them). */
+function stmtMutants(read: (file: string) => string, file: string, name: string, re: RegExp): Mutant[] {
+  const out: Mutant[] = [];
+  const sf = src(file, read(file));
+  const f = fnNamed(sf, name);
+  if (!f?.body) throw new Error(`${file}: no function ${name}`);
+  const add = (op: Mutant["op"], node: ts.Node, after: string, tag: string) =>
+    out.push({
+      id: `${op}:${file.replace(/^src\//, "")}:${lineOf(sf, node.getStart(sf))}:${name}:${tag}`,
+      file,
+      line: lineOf(sf, node.getStart(sf)),
+      op,
+      before: node.getText(sf),
+      after,
+      start: node.getStart(sf),
+      end: node.getEnd(),
+    });
+  walk(f.body, (n) => {
+    const own = ts.isExpressionStatement(n) || ts.isIfStatement(n) || ts.isForOfStatement(n);
+    if (!own || !re.test(n.getText(sf))) return;
+    // (the innermost statement that matches: an `if` holding the rule is its guard, the rule's line its statement)
+    if (ts.isIfStatement(n)) add("guard-disabled", n.expression, "false", n.expression.getText(sf).slice(0, 40));
+    else add("statement-removed", n, ";", n.getText(sf).slice(0, 40));
+  });
+  if (!out.length) throw new Error(`${file} ${name}: no statement matches ${re}`);
+  return out;
+}
+
+// ———————————————————————— one domain per explorer (9 Dec 2026, the proof map's lot 4) ————————————————————————
+// Each explorer proves a function of the game: its domain mutates that function and asks the explorer to see each mutant. An
+// explorer without a domain says why in its registry entry (src/verify/explorers.ts `noMutation`).
+
+const MODES_DOMAIN: Domain = {
+  id: "modes",
+  text: "the game's modes: game/modes.ts planMode (every change asked, accepted or refused)",
+  threshold: 0.9,
+  verify: [["bun", "test", "tests/verify/modes-explore.test.ts", "-t", "every change accepted"]],
+  mutants: (read) => stepMutants(read, "src/game/modes.ts", "planMode"),
+};
+
+const VESSELS_DOMAIN: Domain = {
+  id: "vessels",
+  text: "the craft taken and let go: controller/fleet.ts switchVessel, controller/release.ts releaseFlight (Backspace's flight half)",
+  threshold: 0.9,
+  verify: [["bun", "test", "tests/verify/vessel-explore.test.ts", "-t", "every automation engaged|after each automation"]],
+  mutants: (read) => [
+    ...stepMutants(read, "src/controller/fleet.ts", "switchVessel", { words: /toast|say\(|onPilotMessage|onRadio/ }),
+    ...stepMutants(read, "src/controller/release.ts", "releaseFlight"),
+  ],
+};
+
+const MOUNTS_DOMAIN: Domain = {
+  id: "mounts",
+  text: "the views aboard: controller/piloting.ts cycleMount, craftMounts (the view kept only if the craft has it)",
+  threshold: 0.9,
+  verify: [["bun", "test", "tests/verify/mount-explore.test.ts", "-t", "every chain of view"]],
+  mutants: (read) => ["cycleMount", "craftMounts"].flatMap((f) => stepMutants(read, "src/controller/piloting.ts", f)),
+};
+
+const AAR_LAW_DOMAIN: Domain = {
+  id: "aar-law",
+  text: "the refuelling's law in a closed loop: controller/aar.ts aarJet (a law: bounds taken away, terms turned; no strictness flip)",
+  threshold: 0.9,
+  verify: [["bun", "test", "tests/verify/aar-law-explore.test.ts", "-t", "every case of the grid"]],
+  mutants: (read) => stepMutants(read, "src/controller/aar.ts", "aarJet", { flips: false, law: true }),
+};
+
+const COMBAT_DOMAIN: Domain = {
+  id: "combat",
+  text: "the fight: controller/combat.ts combatStart, combatEnd, combatTrigger (the triggers, the weapons' rule, the end)",
+  threshold: 0.9,
+  verify: [["bun", "test", "tests/verify/combat-explore.test.ts", "-t", "the triggers"]],
+  mutants: (read) =>
+    ["combatStart", "combatEnd", "combatTrigger"].flatMap((f) =>
+      stepMutants(read, "src/controller/combat.ts", f, { words: /toast|say\(|onRadio|onPilotMessage|audio|sfx/ }),
+    ),
+};
+
+const SESSION_DOMAIN: Domain = {
+  id: "session",
+  text: "who holds the flight: game/session.ts (paused in a room, the refcounted holders, holder)",
+  threshold: 0.9,
+  verify: [["bun", "test", "tests/verify/session-explore.test.ts", "-t", "every sequence of menus"]],
+  mutants: (read) => ["paused", "holdPause", "holder"].flatMap((f) => stepMutants(read, "src/game/session.ts", f)),
+};
+
+const ROOMS_DOMAIN: Domain = {
+  id: "rooms",
+  text:
+    "the network room's rules: net/crewcmd.ts CrewGate.pass and CrewInbox.pass (each id once, the pace), ui/netsession.ts " +
+    "frame's and letGoOfLeavers' pruning (the links, the follow, a craft held), controller/formation.ts formOff",
+  threshold: 0.9,
+  verify: [
+    // (the quick one first — the orders' gate and pace —, then the formation's and the docking's rooms)
+    ["bun", "test", "tests/verify/room-explore.test.ts", "-t", "every order of Ann"],
+    ["bun", "test", "tests/verify/room-form-explore.test.ts", "-t", "the formation on Bob"],
+    ["bun", "test", "tests/verify/room-dock-explore.test.ts", "-t", "the capture on Bob"],
+  ],
+  mutants: (read) => [
+    ...stepMutants(read, "src/net/crewcmd.ts", "CrewGate.pass", { continuous: /b\.n|ids\.length/ }),
+    ...stepMutants(read, "src/net/crewcmd.ts", "CrewInbox.pass", { continuous: /b\.n/ }),
+    ...stmtMutants(read, "src/ui/netsession.ts", "frame", /this\.links\.delete|this\.unfollow\(\)|netUndock\(\)/),
+    ...stmtMutants(read, "src/ui/netsession.ts", "letGoOfLeavers", /this\.links\.delete|netUndock\(\)/),
+    ...stepMutants(read, "src/controller/formation.ts", "formOff", { words: /toast|say\(|onRadio|onPilotMessage/ }),
+  ],
+};
+
+const PCD_DOMAIN: Domain = {
+  id: "pcd",
+  text: "the F-35's panoramic display: f35/pcd.ts show, keyList, press (the pages, their keys, the portals)",
+  threshold: 0.9,
+  verify: [["bun", "test", "tests/verify/pcd-explore.test.ts", "-t", "the pages in every order"]],
+  equivalent: {
+    "press:!K?.act":
+      "a key unknown or dead pressed: thrown either way — the guard's own Error lists the page's keys, without it K.act() throws a " +
+      "TypeError; TARS and the crew answer « failed » the same (the explorer presses the keys the page lists as active)",
+  },
+  mutants: (read) => ["show", "keyList", "press"].flatMap((f) => stepMutants(read, "src/f35/pcd.ts", f)),
+};
+
+const CAMERA_RELEASE_DOMAIN: Domain = {
+  id: "camera-release",
+  text: "the camera's automations let go: controller/release.ts releaseCamera, controller/spectator.ts startSpectator, stopSpectator",
+  threshold: 0.9,
+  verify: [["bun", "test", "tests/verify/camera-release-explore.test.ts", "-t", "every sequence of the camera"]],
+  mutants: (read) => [
+    ...stepMutants(read, "src/controller/release.ts", "releaseCamera"),
+    ...["startSpectator", "stopSpectator"].flatMap((f) => stepMutants(read, "src/controller/spectator.ts", f, { words: /toast|say\(/ })),
+  ],
+};
+
+const CRAFT_GUARDS_DOMAIN: Domain = {
+  id: "craft-guards",
+  text:
+    "the orders' craft guards and their spacecraft's side: controller/ring.ts ringSet, pilotcmd.ts pilotAutoCmd (its spacecraft " +
+    "half: the aircraft's landing and take-off orders are the guidance's and the crew's), refuel.ts refuelFromDocked (its transfer: " +
+    "tests/propellant.test.ts, a docked assembly)",
+  threshold: 0.9,
+  verify: [
+    ["bun", "test", "tests/propellant.test.ts"],
+    ["bun", "test", "tests/verify/craft-guards-explore.test.ts", "-t", "every sequence of the docking|endurance-moon"],
+  ],
+  equivalent: {
+    "ringSet:rpm > RING.warnRpm": "the comfort's warning in what is said — the ring asked is the same",
+    "comparison-flipped:controller/refuel.ts":
+      "a strictness flip of the refuel's two bounds — exactly 1 kg moved, a tank at exactly 99.9 % —: ties of continuous measures",
+  },
+  mutants: (read) => {
+    // (pilotAutoCmd's first rule — an aircraft's « land » and « take-off » — is not this domain's: out, said in its text)
+    const file = "src/controller/pilotcmd.ts";
+    const sf = src(file, read(file));
+    const first = fnNamed(sf, "pilotAutoCmd")!.body!.statements.find((s) => ts.isIfStatement(s))!;
+    const [a, b] = [first.getStart(sf), first.getEnd()];
+    return [
+      ...stepMutants(read, "src/controller/ring.ts", "ringSet"),
+      ...stepMutants(read, file, "pilotAutoCmd").filter((m) => m.start < a || m.start >= b),
+      ...stepMutants(read, "src/controller/refuel.ts", "refuelFromDocked"),
+    ];
+  },
+};
+
+const INPUT_DOMAIN: Domain = {
+  id: "input",
+  text: "the player's keys: input/bindings.ts rebind, heldRow, asKindOf, physicalOf (one key one action, every binding reached)",
+  threshold: 0.9,
+  verify: [["bun", "test", "tests/verify/input-explore.test.ts", "-t", "own keys|every sequence of rebinds|the refusals|the swaps|AZERTY"]],
+  mutants: (read) => ["rebind", "heldRow", "asKindOf", "physicalOf"].flatMap((f) => stepMutants(read, "src/input/bindings.ts", f)),
+};
+
 export const DOMAINS: Domain[] = [
   GUIDANCE_DOMAIN,
   ESCAPE_DOMAIN,
@@ -673,7 +849,32 @@ export const DOMAINS: Domain[] = [
   EVA_DOMAIN,
   PROTECTIONS_DOMAIN,
   A320_PHASES_DOMAIN,
+  MODES_DOMAIN,
+  VESSELS_DOMAIN,
+  MOUNTS_DOMAIN,
+  AAR_LAW_DOMAIN,
+  COMBAT_DOMAIN,
+  SESSION_DOMAIN,
+  ROOMS_DOMAIN,
+  PCD_DOMAIN,
+  CAMERA_RELEASE_DOMAIN,
+  CRAFT_GUARDS_DOMAIN,
+  INPUT_DOMAIN,
 ];
+
+/** The explorers no domain mutates, and why (tests/mutate-domains.test.ts: every other explorer is in a domain's verify). */
+export const NO_MUTATION: Record<string, string> = {
+  "settings-parity.test.ts":
+    "a census of declarations — each setting in a panel, a schema row, TARS's tool —, not a function's behaviour: its own witnesses " +
+    "take a row out and see the hole",
+  "surfaces-parity.test.ts":
+    "the UI's reach against the page's census (ui-explore.json): a comparison of two inventories, its witnesses inject a missing action",
+  "ui-walk-coverage.test.ts": "it reads the real page's walk (ui-walk.json, an e2e contract): no code of the game runs in it",
+};
+
+/** The domains whose verification runs an explorer's file (a domain may prove several explorers, an explorer be in several). */
+export const domainsOf = (file: string): Domain[] =>
+  DOMAINS.filter((d) => d.verify.some((c) => c.some((a) => a === `tests/verify/${file}`)));
 
 /** The copy of the tree the mutants are written into: the code and the tests copied, the dependencies and the assets linked. */
 function makeCopy(): string {
@@ -703,6 +904,12 @@ async function runVerify(dir: string, cmds: string[][], timeoutMs: number): Prom
     }
   }
   return { ok: true, failed: "", ms: performance.now() - t0 };
+}
+
+if (import.meta.main && process.argv.includes("--ids")) {
+  // (the domains' ids, as JSON — the nightly CI's matrix, .github/workflows/mutation.yml)
+  console.log(JSON.stringify(DOMAINS.map((d) => d.id)));
+  process.exit(0);
 }
 
 if (import.meta.main) {

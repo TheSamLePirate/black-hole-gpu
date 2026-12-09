@@ -1,0 +1,17 @@
+{
+ "domain": "modes",
+ "text": "the game's modes: game/modes.ts planMode (every change asked, accepted or refused)",
+ "date": "2026-12-09T21:59:14.892Z",
+ "commit": "46b273ea4",
+ "dirty": true,
+ "host": "MacBook-Pro-de-olivier",
+ "mutants": 19,
+ "killed": 19,
+ "score": 1,
+ "threshold": 0.9,
+ "verify": [
+  "bun test tests/verify/modes-explore.test.ts -t every change accepted"
+ ],
+ "equivalent": [],
+ "survivors": []
+}

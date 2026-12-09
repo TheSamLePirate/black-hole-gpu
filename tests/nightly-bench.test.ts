@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test";
+import { describe, expect, test } from "bun:test";
 import { baseline, judge, type NightRow } from "../scripts/nightly-bench";
 
 // The nightly bench's verdict (audit 2026-11-10, QA-12): a night's GPU p50 against the median of the last seven measured nights;
@@ -20,4 +20,24 @@ test("the verdict: 20 % slower caught, 5 % and the same not; a night not measure
   expect(judge(night(20), before)).toMatchObject({ regressed: false, over: 0 });
   expect(judge(night(99, false), before).regressed).toBe(false);
   expect(judge(night(99), before.slice(0, 2)).regressed).toBe(false);
+});
+
+// The contracts' nights (9 Dec 2026, the proof map's lot 5): a verdict read from bun test's own lines, never a pass by default.
+describe("a contract's night: its verdict", () => {
+  const { verdictOf, CONTRACTS } = require("../scripts/nightly-bench") as typeof import("../scripts/nightly-bench");
+  test("passed: its counts; failed: its first failure; no test run is not a pass", () => {
+    expect(verdictOf(" 3 pass\n 0 fail\nRan 3 tests", 0)).toEqual({ ok: true, pass: 3, fail: 0 });
+    const bad = verdictOf("(fail) ui-walk > every transition [12.0ms]\n 2 pass\n 1 fail\n", 1);
+    expect(bad.ok).toBe(false);
+    expect(bad.fail).toBe(1);
+    expect(bad.note).toContain("every transition");
+    // (the e2e skipped — E2E unset —, or the runner killed before its counts: never a pass)
+    expect(verdictOf(" 0 pass\n 3 skip\n", 0).ok).toBe(false);
+    expect(verdictOf("", 137).ok).toBe(false);
+  });
+  test("each contract's file exists; the reports are each its own", () => {
+    for (const c of CONTRACTS) expect(require("node:fs").existsSync(`${import.meta.dir}/../${c.file}`)).toBe(true);
+    const reports = CONTRACTS.flatMap((c) => (c.report ? [c.report] : []));
+    expect(new Set(reports).size).toBe(reports.length);
+  });
 });
