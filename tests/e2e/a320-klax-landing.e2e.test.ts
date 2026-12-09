@@ -39,6 +39,12 @@ interface Sample {
   gpuBusy?: number;
   gpuAllocMiB?: number;
   screenFps?: number;
+  /** (the memory's story — the iPad, 9 Dec 2026: Safari's GPU process lost at the touch) the near scene (status, why pending, its
+   *  street cells awaited), the page's WebGPU allocations [MiB, `#vram`], the pipelines made so far, the far cells done */
+  scene?: string;
+  vramMiB?: number | null;
+  pipelines?: number | null;
+  cells?: string;
 }
 
 describe.skipIf(!E2E)("an A320 lands at KLAX in real time, its images and its numbers", () => {
@@ -186,7 +192,10 @@ describe.skipIf(!E2E)("an A320 lands at KLAX in real time, its images and its nu
           agl: pose ? S.heightOverGround("earth", pose.X, __bh.sim.time) : -1, ias: c.a320FmgcIn?.ias ?? 0, gs: g?.gs ?? 0,
           fps: p.loopFps ?? 0, renderFps: p.renderFps ?? 0, gpuMs: p.gpuFrameMs ?? 0, worstMs: p.worstLoopMs ?? 0,
           // (the wheels on the runway: rolling — ourLanded comes only at the stop, 9 Dec 2026 —, or the FMGC's ROLL OUT)
-          frozen: __bh.held() !== null, landed: !!(c.rolling || c.ourLanded || (G && /ROLL/.test(G.vert))), lost: window.__lost ?? null };
+          frozen: __bh.held() !== null, landed: !!(c.rolling || c.ourLanded || (G && /ROLL/.test(G.vert))), lost: window.__lost ?? null,
+          ...(() => { try { const R = __bh.renderer, sc = R.earthScenery.stats(), v = __bh.bench.vram(), pc = R.pipelineCensus(1e12), cs = S.cells.stats();
+            return { scene: sc.status + (sc.quick ? "/quick" : "") + " " + (R.earthScenery.pendingWhy() || "").slice(0, 70), vramMiB: v ? Math.round(v.mib) : null,
+              pipelines: pc ? pc.pipelines : null, cells: "q" + cs.queued + " done" + cs.done }; } catch { return {}; } })() };
       })()`)
         .catch(async (e) => {
           // (the page gone from under the test — the iPad, 9 Dec 2026: Safari's GPU process lost 19 s into the flight, the game reloading
@@ -201,7 +210,7 @@ describe.skipIf(!E2E)("an A320 lands at KLAX in real time, its images and its nu
       const t = Math.round((Date.now() - t0) / 1000);
       const row: Sample = { t, ...s, ...(IPAD ? { gpuBusy: dev.busy, gpuAllocMiB: dev.alloc, screenFps: dev.screen } : {}) };
       samples.push(row);
-      const line = `${t} s ${s.phase} · ${s.agl.toFixed(0)} m over the ground · ${s.ias.toFixed(0)} kt · gs ${s.gs.toFixed(0)} m/s · ${s.fps.toFixed(0)} fps, GPU ${s.gpuMs.toFixed(1)} ms${IPAD ? ` · iPad GPU ${dev.busy} %, ${dev.alloc} MiB, screen ${dev.screen} fps` : ""}`;
+      const line = `${t} s ${s.phase} · ${s.agl.toFixed(0)} m over the ground · ${s.ias.toFixed(0)} kt · gs ${s.gs.toFixed(0)} m/s · ${s.fps.toFixed(0)} fps, GPU ${s.gpuMs.toFixed(1)} ms${IPAD ? ` · iPad GPU ${dev.busy} %, ${dev.alloc} MiB, screen ${dev.screen} fps · WebGPU ${s.vramMiB ?? "?"} MiB, ${s.pipelines ?? "?"} pipelines, cells ${s.cells ?? "?"} · scene ${s.scene ?? "?"}` : ""}`;
       if (line !== last) console.log(`  ${line}`);
       last = line;
       await app.progress(`${t} s · ${s.phase}`, `${s.agl.toFixed(0)} m sol · ${s.fps.toFixed(0)} i/s`);
