@@ -392,3 +392,16 @@ l'épave tirait ses leurres et son canon. La recette de la leçon (la poignée, 
 
 **Vérifié** : l'explorateur du combat (12 états, 100 transitions, 0 cause ; trois témoins positifs), `tars-tools`.
 **Ouvert** : aucun e2e de combat ni de la leçon 15 n'est relancé.
+
+## 9 déc. 2026 — Leçon 4 : l'autopilote à la souris, depuis la barre du haut (PLAN-MENU-HAUT MH4)
+
+La leçon 4 de VOL-AVIONS et sa page illustrée disent maintenant que la barre du haut d'un avion porte ses puces : AP,
+A/THR, TRAIN et NAV. Un clic fait comme la touche, et la puce s'allume quand le système est engagé.
+
+**Vérifié** : l'e2e `topbar-crafts` 3/3 (headless, M1 Max), sur un F-35 en vol au-dessus des Alpes, figé puis avancé
+pas à pas :
+- AP engage les tenues (6 500 m) puis les relâche ;
+- A/THR tient 174 m/s ;
+- TRAIN bascule.
+
+**Ouvert** : les recettes de la leçon 4 ne sont pas revolées (inchangées). La capture de la page n'est pas refaite.

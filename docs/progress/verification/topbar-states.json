@@ -1,7 +1,7 @@
 {
  "source": "tests/e2e/topbar-states.e2e.test.ts",
- "date": "2026-12-09T05:03Z",
- "commit": "5a2023bcc",
+ "date": "2026-12-09T05:25Z",
+ "commit": "c3a20bec8",
  "machine": "M1 Max (this Mac)",
  "states": [
   {

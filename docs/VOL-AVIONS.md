@@ -274,6 +274,12 @@ sur le vrai contrôleur par l'explorateur, FLT-2 ; avant le 8 déc. 2026 ce cour
 - **L'autopilote** : **'** (ù en AZERTY) tient l'altitude et le cap actuels ; **⇧'** l'auto-manette (la vitesse
   actuelle ; Maj / Alt la changent de 10 m/s par seconde). Le manche passe outre ; lâché, la nouvelle altitude ou le
   nouveau cap est tenu.
+- **À la souris** (depuis le 9 déc. 2026, [PLAN-MENU-HAUT](PLAN-MENU-HAUT.md) MH4) : la barre du haut d'un avion
+  porte ses puces, à la place des horloges et du SAS du vaisseau :
+  - **AP** (les tenues), **A/THR** (la vitesse) et **NAV** (le plan de vol) : un clic les engage ou les relâche, comme
+    leurs touches ;
+  - **TRAIN** : un clic sort ou rentre le train, comme G ;
+  - chaque puce s'allume quand elle est engagée.
 
 **Par `__bh`**
 

@@ -87,6 +87,11 @@ The prompts at the foot of each screen follow the device used last (`ui/menu/gly
   - ⋯ keeps the music, the details (I), the OBC console and the mode group's pieces when the window is too narrow.
   - The graph's slots `world` and `image` are held by `tests/topbar-measured.test.ts`: the entry must be measured in that
     menu by `topbar-map`.
+- **The mode's group, one per craft** (since 9 Dec 2026 — PLAN-MENU-HAUT MH4, Sam's M1):
+  - An aircraft's bar carries AP, A/THR, GEAR and NAV, its keys' actions, each lit while engaged.
+  - A spacecraft's bar carries the HUD kind, SAS, hold, autopilot and the relativistic clocks.
+  - A piece its craft does not show is neither on the bar nor in ⋯. The craft is chosen on all three.
+  - Proved by the e2e `topbar-crafts`, and by `topbar-map` (the `crafts` of each chip).
 - **The focus** (`focus.ts`): the nearest item in the direction pressed, by the items' geometry.
 - **The actions** (`actions.ts`): one meaning per key for the keyboard and the pad.
 - **The pad** (`ui/padnav.ts`): its buttons sent as those keys while a menu is up — in full on the title, the

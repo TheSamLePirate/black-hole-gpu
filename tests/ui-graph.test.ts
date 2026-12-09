@@ -12,6 +12,9 @@ import { diffAgainstBaseline, toMermaid, verifyUiGraph } from "../src/ui/graph/v
 //  findings for the top bar's reorganisation, Sam's questions — docs/PLAN-VERIFICATION-REELLE.md §5 terdecies lot 5.)
 // (9 Dec 2026, PLAN-MENU-HAUT MH3, Sam's M2: the world's and the picture's entries in Monde ▾ and Image ▾ — the free camera's
 //  bar down to 8, its baseline entry gone. The ship's, 20 with the flight HUD's pieces, waits for MH4: its group by craft.)
+// (9 Dec 2026, MH4, Sam's M1: one group per craft, INV-13 counted per craft — the clocks are readings, the time's group its
+//  elements —: 15/14 for the Ranger, the F-35 and the A320 alike. One over: the future path (⇧Y) and the HUD's density have
+//  no place in M2's skeleton yet — Sam's question, not hidden.)
 const BASELINE_VIOLATION_IDS = ["inv13:topbar-overloaded:ship"] as const;
 
 describe("UI Reference Graph — current baseline", () => {

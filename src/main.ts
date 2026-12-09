@@ -3857,6 +3857,7 @@ async function main() {
     pathInView: togglePathInView,
     tools: () => toolsWin.toggle(),
     hudKind: () => keyActions.hudKind(new KeyboardEvent("keydown")),
+    key: (a, arg) => keyActions[a]?.(new KeyboardEvent("keydown"), arg),
     execute: () => pilotAuto(camera.transfer || camera.pilot.auto === "transfer" ? "transfer" : "node"),
   });
   flightHud.ground.localPlace = () => {

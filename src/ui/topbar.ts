@@ -479,7 +479,9 @@ export class TopBar {
     if (this.hidden || this.family === "full" || (!now && at - this.fitAt < (this.dirty ? 500 : 3000))) return;
     this.fitAt = at;
     this.dirty = false;
-    const shown = this.items.filter(({ el, secondary, menu }) => !el.classList.contains("tb-off") && !secondary && !menu);
+    // (a piece its craft does not show — a spacecraft's clocks on an aircraft, MH4 — is neither on the bar nor in ⋯)
+    for (const { el } of this.items) if (el.hidden) el.classList.remove("tb-over");
+    const shown = this.items.filter(({ el, secondary, menu }) => !el.classList.contains("tb-off") && !el.hidden && !secondary && !menu);
     const secondaryShown = this.items.filter(({ el, secondary, menu }) => !el.classList.contains("tb-off") && !!secondary && !menu);
     for (const { el } of secondaryShown) el.classList.add("tb-over");
     // (measured at its own width: the held one would read as content)
@@ -551,7 +553,7 @@ export class TopBar {
     this.liveValues = [];
     const which = this.menuFor;
     for (const it of this.items) {
-      if (!it.el.classList.contains("tb-over") || it.el.classList.contains("tb-off")) continue;
+      if (!it.el.classList.contains("tb-over") || it.el.classList.contains("tb-off") || it.el.hidden) continue;
       // (⋯ holds what is in no named menu; a named menu its own entries — those that can serve now: Sam's M6)
       if ((it.menu ?? "more") !== which) continue;
       if (it.available && !it.available()) continue;

@@ -1,7 +1,7 @@
 {
  "source": "tests/e2e/topbar-map.e2e.test.ts (remote-results/topbar-map/report.json)",
- "date": "2026-12-09T05:03Z",
- "commit": "5a2023bcc",
+ "date": "2026-12-09T05:25Z",
+ "commit": "c3a20bec8",
  "machine": "M1 Max (this Mac)",
  "states": [
   {
@@ -343,10 +343,10 @@
     "time-open",
     "time-record",
     "btn-camera",
-    "tb-chip-hudk",
-    "tb-chip-sas",
-    "tb-clock-tau",
-    "tb-clock-t",
+    "tb-chip-ap",
+    "tb-chip-athr",
+    "tb-chip-gear",
+    "tb-chip-nav",
     "tb-craft-btn",
     "tb-plan",
     "tb-path",
@@ -360,8 +360,6 @@
     "topbar-hide"
    ],
    "more": [
-    "tb-clock-ratio",
-    "tb-clock-lost",
     "topbar-gis-flight",
     "topbar-atlas",
     "hud-place",
@@ -391,12 +389,10 @@
     "time-open",
     "time-record",
     "btn-camera",
-    "tb-chip-hudk",
-    "tb-chip-sas",
-    "tb-clock-tau",
-    "tb-clock-t",
-    "tb-clock-ratio",
-    "tb-clock-lost",
+    "tb-chip-ap",
+    "tb-chip-athr",
+    "tb-chip-gear",
+    "tb-chip-nav",
     "tb-craft-btn",
     "tb-plan",
     "tb-path",
@@ -665,10 +661,10 @@
     "time-open",
     "time-record",
     "btn-camera",
-    "tb-chip-hudk",
-    "tb-chip-sas",
-    "tb-clock-tau",
-    "tb-clock-t",
+    "tb-chip-ap",
+    "tb-chip-athr",
+    "tb-chip-gear",
+    "tb-chip-nav",
     "tb-craft-btn",
     "tb-plan",
     "tb-path",
@@ -682,8 +678,6 @@
     "topbar-hide"
    ],
    "more": [
-    "tb-clock-ratio",
-    "tb-clock-lost",
     "topbar-gis-flight",
     "topbar-atlas",
     "hud-place",
@@ -713,12 +707,10 @@
     "time-open",
     "time-record",
     "btn-camera",
-    "tb-chip-hudk",
-    "tb-chip-sas",
-    "tb-clock-tau",
-    "tb-clock-t",
-    "tb-clock-ratio",
-    "tb-clock-lost",
+    "tb-chip-ap",
+    "tb-chip-athr",
+    "tb-chip-gear",
+    "tb-chip-nav",
     "tb-craft-btn",
     "tb-plan",
     "tb-path",
@@ -1772,40 +1764,12 @@
    "shown": {
     "ranger": [
      "ship"
-    ],
-    "f35": [
-     "ship"
-    ],
-    "a320": [
-     "ship"
     ]
    },
    "inMore": [],
    "menu": "",
    "effects": {
     "ranger/ship": {
-     "opened": [],
-     "windows": [],
-     "flags": [],
-     "actions": [],
-     "z": null,
-     "escCloses": null,
-     "reachable": null,
-     "clickCloses": null,
-     "left": []
-    },
-    "f35/ship": {
-     "opened": [],
-     "windows": [],
-     "flags": [],
-     "actions": [],
-     "z": null,
-     "escCloses": null,
-     "reachable": null,
-     "clickCloses": null,
-     "left": []
-    },
-    "a320/ship": {
      "opened": [],
      "windows": [],
      "flags": [],
@@ -1826,40 +1790,12 @@
    "shown": {
     "ranger": [
      "ship"
-    ],
-    "f35": [
-     "ship"
-    ],
-    "a320": [
-     "ship"
     ]
    },
    "inMore": [],
    "menu": "",
    "effects": {
     "ranger/ship": {
-     "opened": [],
-     "windows": [],
-     "flags": [],
-     "actions": [],
-     "z": null,
-     "escCloses": null,
-     "reachable": null,
-     "clickCloses": null,
-     "left": []
-    },
-    "f35/ship": {
-     "opened": [],
-     "windows": [],
-     "flags": [],
-     "actions": [],
-     "z": null,
-     "escCloses": null,
-     "reachable": null,
-     "clickCloses": null,
-     "left": []
-    },
-    "a320/ship": {
      "opened": [],
      "windows": [],
      "flags": [],
@@ -1927,16 +1863,10 @@
   "tb-clock-tau": {
    "id": "tb-clock-tau",
    "testid": "",
-   "label": "Ship τ00:00:07",
+   "label": "Ship τ00:00:06",
    "group": "tb-ship tb-ship-clocks",
    "shown": {
     "ranger": [
-     "ship"
-    ],
-    "f35": [
-     "ship"
-    ],
-    "a320": [
      "ship"
     ]
    },
@@ -1953,44 +1883,16 @@
      "reachable": null,
      "clickCloses": null,
      "left": []
-    },
-    "f35/ship": {
-     "opened": [],
-     "windows": [],
-     "flags": [],
-     "actions": [],
-     "z": null,
-     "escCloses": null,
-     "reachable": null,
-     "clickCloses": null,
-     "left": []
-    },
-    "a320/ship": {
-     "opened": [],
-     "windows": [],
-     "flags": [],
-     "actions": [],
-     "z": null,
-     "escCloses": null,
-     "reachable": null,
-     "clickCloses": null,
-     "left": []
     }
    }
   },
   "tb-clock-t": {
    "id": "tb-clock-t",
    "testid": "",
-   "label": "Far t00:00:07",
+   "label": "Far t00:00:06",
    "group": "tb-ship tb-ship-clocks",
    "shown": {
     "ranger": [
-     "ship"
-    ],
-    "f35": [
-     "ship"
-    ],
-    "a320": [
      "ship"
     ]
    },
@@ -2000,28 +1902,6 @@
    "menu": "",
    "effects": {
     "ranger/ship": {
-     "opened": [],
-     "windows": [],
-     "flags": [],
-     "actions": [],
-     "z": null,
-     "escCloses": null,
-     "reachable": null,
-     "clickCloses": null,
-     "left": []
-    },
-    "f35/ship": {
-     "opened": [],
-     "windows": [],
-     "flags": [],
-     "actions": [],
-     "z": null,
-     "escCloses": null,
-     "reachable": null,
-     "clickCloses": null,
-     "left": []
-    },
-    "a320/ship": {
      "opened": [],
      "windows": [],
      "flags": [],
@@ -2042,44 +1922,14 @@
    "shown": {
     "ranger": [
      "ship"
-    ],
-    "f35": [
-     "ship"
-    ],
-    "a320": [
-     "ship"
     ]
    },
    "inMore": [
-    "ranger/ship/1440",
-    "f35/ship/1440",
-    "a320/ship/1440"
+    "ranger/ship/1440"
    ],
    "menu": "",
    "effects": {
     "ranger/ship": {
-     "opened": [],
-     "windows": [],
-     "flags": [],
-     "actions": [],
-     "z": null,
-     "escCloses": null,
-     "reachable": null,
-     "clickCloses": null,
-     "left": []
-    },
-    "f35/ship": {
-     "opened": [],
-     "windows": [],
-     "flags": [],
-     "actions": [],
-     "z": null,
-     "escCloses": null,
-     "reachable": null,
-     "clickCloses": null,
-     "left": []
-    },
-    "a320/ship": {
      "opened": [],
      "windows": [],
      "flags": [],
@@ -2100,44 +1950,14 @@
    "shown": {
     "ranger": [
      "ship"
-    ],
-    "f35": [
-     "ship"
-    ],
-    "a320": [
-     "ship"
     ]
    },
    "inMore": [
-    "ranger/ship/1440",
-    "f35/ship/1440",
-    "a320/ship/1440"
+    "ranger/ship/1440"
    ],
    "menu": "",
    "effects": {
     "ranger/ship": {
-     "opened": [],
-     "windows": [],
-     "flags": [],
-     "actions": [],
-     "z": null,
-     "escCloses": null,
-     "reachable": null,
-     "clickCloses": null,
-     "left": []
-    },
-    "f35/ship": {
-     "opened": [],
-     "windows": [],
-     "flags": [],
-     "actions": [],
-     "z": null,
-     "escCloses": null,
-     "reachable": null,
-     "clickCloses": null,
-     "left": []
-    },
-    "a320/ship": {
      "opened": [],
      "windows": [],
      "flags": [],
@@ -4243,7 +4063,7 @@
      "reachable": true,
      "clickCloses": false,
      "left": [],
-     "render": 6.5
+     "render": 5.3
     },
     "ranger/foot": {
      "opened": [
@@ -4262,7 +4082,7 @@
      "reachable": true,
      "clickCloses": false,
      "left": [],
-     "render": 5
+     "render": 3.7
     },
     "ranger/free": {
      "opened": [
@@ -4281,7 +4101,7 @@
      "reachable": true,
      "clickCloses": false,
      "left": [],
-     "render": 4
+     "render": 3
     },
     "ranger/photo": {
      "opened": [
@@ -4300,7 +4120,7 @@
      "reachable": true,
      "clickCloses": false,
      "left": [],
-     "render": 3
+     "render": 2.9
     },
     "f35/ship": {
      "opened": [
@@ -4321,7 +4141,7 @@
      "left": [
       "render:running (chip)"
      ],
-     "render": 30.2
+     "render": 43.7
     },
     "f35/foot": {
      "opened": [
@@ -4340,7 +4160,7 @@
      "reachable": true,
      "clickCloses": false,
      "left": [],
-     "render": 4.4
+     "render": 4.2
     },
     "f35/free": {
      "opened": [
@@ -4359,7 +4179,7 @@
      "reachable": true,
      "clickCloses": false,
      "left": [],
-     "render": 3.4
+     "render": 3.9
     },
     "f35/photo": {
      "opened": [
@@ -4399,7 +4219,7 @@
      "left": [
       "render:running (chip)"
      ],
-     "render": 17.6
+     "render": 18.4
     },
     "a320/foot": {
      "opened": [
@@ -4418,7 +4238,7 @@
      "reachable": true,
      "clickCloses": false,
      "left": [],
-     "render": 3.8
+     "render": 3.4
     },
     "a320/free": {
      "opened": [
@@ -4437,7 +4257,7 @@
      "reachable": true,
      "clickCloses": false,
      "left": [],
-     "render": 3.9
+     "render": 4.4
     },
     "a320/photo": {
      "opened": [
@@ -4456,7 +4276,7 @@
      "reachable": true,
      "clickCloses": false,
      "left": [],
-     "render": 3.3
+     "render": 3.1
     }
    }
   },
@@ -6494,6 +6314,166 @@
      "escCloses": true,
      "reachable": true,
      "clickCloses": true,
+     "left": []
+    }
+   }
+  },
+  "tb-chip-ap": {
+   "id": "",
+   "testid": "tb-chip-ap",
+   "label": "The autopilot: the heading and altitude holds — click to engage or release (')",
+   "group": "tb-ship tb-ship-modes",
+   "shown": {
+    "f35": [
+     "ship"
+    ],
+    "a320": [
+     "ship"
+    ]
+   },
+   "inMore": [],
+   "menu": "",
+   "effects": {
+    "f35/ship": {
+     "opened": [],
+     "windows": [],
+     "flags": [],
+     "actions": [],
+     "z": null,
+     "escCloses": null,
+     "reachable": null,
+     "clickCloses": null,
+     "left": []
+    },
+    "a320/ship": {
+     "opened": [],
+     "windows": [],
+     "flags": [],
+     "actions": [],
+     "z": null,
+     "escCloses": null,
+     "reachable": null,
+     "clickCloses": null,
+     "left": []
+    }
+   }
+  },
+  "tb-chip-athr": {
+   "id": "",
+   "testid": "tb-chip-athr",
+   "label": "The autothrottle: the speed held — click to engage or release (⇧')",
+   "group": "tb-ship tb-ship-modes",
+   "shown": {
+    "f35": [
+     "ship"
+    ],
+    "a320": [
+     "ship"
+    ]
+   },
+   "inMore": [],
+   "menu": "",
+   "effects": {
+    "f35/ship": {
+     "opened": [],
+     "windows": [],
+     "flags": [],
+     "actions": [],
+     "z": null,
+     "escCloses": null,
+     "reachable": null,
+     "clickCloses": null,
+     "left": []
+    },
+    "a320/ship": {
+     "opened": [],
+     "windows": [],
+     "flags": [],
+     "actions": [],
+     "z": null,
+     "escCloses": null,
+     "reachable": null,
+     "clickCloses": null,
+     "left": []
+    }
+   }
+  },
+  "tb-chip-gear": {
+   "id": "",
+   "testid": "tb-chip-gear",
+   "label": "The landing gear: down or up (G)",
+   "group": "tb-ship tb-ship-modes",
+   "shown": {
+    "f35": [
+     "ship"
+    ],
+    "a320": [
+     "ship"
+    ]
+   },
+   "inMore": [],
+   "menu": "",
+   "effects": {
+    "f35/ship": {
+     "opened": [],
+     "windows": [],
+     "flags": [],
+     "actions": [],
+     "z": null,
+     "escCloses": null,
+     "reachable": null,
+     "clickCloses": null,
+     "left": []
+    },
+    "a320/ship": {
+     "opened": [],
+     "windows": [],
+     "flags": [],
+     "actions": [],
+     "z": null,
+     "escCloses": null,
+     "reachable": null,
+     "clickCloses": null,
+     "left": []
+    }
+   }
+  },
+  "tb-chip-nav": {
+   "id": "",
+   "testid": "tb-chip-nav",
+   "label": "The flight plan's guidance: the route flown — click to engage or release (⇧M)",
+   "group": "tb-ship tb-ship-modes",
+   "shown": {
+    "f35": [
+     "ship"
+    ],
+    "a320": [
+     "ship"
+    ]
+   },
+   "inMore": [],
+   "menu": "",
+   "effects": {
+    "f35/ship": {
+     "opened": [],
+     "windows": [],
+     "flags": [],
+     "actions": [],
+     "z": null,
+     "escCloses": null,
+     "reachable": null,
+     "clickCloses": null,
+     "left": []
+    },
+    "a320/ship": {
+     "opened": [],
+     "windows": [],
+     "flags": [],
+     "actions": [],
+     "z": null,
+     "escCloses": null,
+     "reachable": null,
+     "clickCloses": null,
      "left": []
     }
    }

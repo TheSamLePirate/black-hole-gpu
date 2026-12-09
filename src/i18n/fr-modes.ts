@@ -42,6 +42,13 @@ export default {
   "The picture: capture, render, multiple exposure, observatory, tripod, the interface hidden":
     "L'image : capture, rendu, multi-exposition, observatoire, trépied, l'interface masquée",
   "Nothing here in this mode": "Rien ici dans ce mode",
+  "The autopilot: the heading and altitude holds — click to engage or release (')":
+    "Le pilote automatique : tenue du cap et de l'altitude — clic pour l'engager ou le relâcher (')",
+  "The autothrottle: the speed held — click to engage or release (⇧')":
+    "L'automanette : la vitesse tenue — clic pour l'engager ou la relâcher (⇧')",
+  "The landing gear: down or up (G)": "Le train d'atterrissage : sorti ou rentré (G)",
+  "The flight plan's guidance: the route flown — click to engage or release (⇧M)":
+    "Le guidage du plan de vol : la route suivie — clic pour l'engager ou le relâcher (⇧M)",
   "Details and physical readouts": "Détails et mesures physiques",
   "Game tools": "Outils de jeu",
   "north-east": "nord-est",

@@ -544,17 +544,28 @@ export function verifyUiGraph(
   const MAX_TOPBAR_PER_MODE = 14;
   for (const m of graph.taxonomies.topbar) {
     // (the resting bar: an entry shown only while something runs — the render's chip, shownWhen — is not counted)
-    // (in a menu — ⋯, Monde ▾, Image ▾ — an entry is not on the bar)
-    const visible = graph.topbar.filter(
-      (tb) => !["more", "world", "image"].includes(tb.slot) && !tb.shownWhen && tb.shownInModes.includes(m),
-    );
-    if (visible.length > MAX_TOPBAR_PER_MODE) {
+    // (in a menu — ⋯, Monde ▾, Image ▾ — an entry is not on the bar; a group is its elements, a reading — the clocks — no
+    //  action; one group per craft — PLAN-MENU-HAUT MH4, Sam's M1 —: counted for each craft, the fullest one reported)
+    let worst = { n: 0, craft: "" };
+    for (const craft of ["ranger", "f35", "a320"] as const) {
+      const visible = graph.topbar.filter(
+        (tb) =>
+          !["more", "world", "image"].includes(tb.slot) &&
+          !tb.shownWhen &&
+          !tb.group &&
+          !tb.readOnly &&
+          (!tb.crafts || tb.crafts.includes(craft)) &&
+          tb.shownInModes.includes(m),
+      );
+      if (visible.length > worst.n) worst = { n: visible.length, craft };
+    }
+    if (worst.n > MAX_TOPBAR_PER_MODE) {
       push({
         id: `inv13:topbar-overloaded:${m}`,
         invariant: "INV-13:TOPBAR-BUDGET-AND-STABILITY",
         severity: "warn",
-        subject: `topbar @ ${m} (${visible.length}/${MAX_TOPBAR_PER_MODE})`,
-        detail: `Topbar shows ${visible.length} actions in mode "${m}" (budget ≤ ${MAX_TOPBAR_PER_MODE}), causing wrap/overflow instability.`,
+        subject: `topbar @ ${m} (${worst.n}/${MAX_TOPBAR_PER_MODE}, ${worst.craft})`,
+        detail: `Topbar shows ${worst.n} actions in mode "${m}" with the ${worst.craft} (budget ≤ ${MAX_TOPBAR_PER_MODE}), causing wrap/overflow instability.`,
       });
     }
   }

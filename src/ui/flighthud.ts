@@ -213,6 +213,8 @@ const GLYPH: Record<string, string> = {
 export interface FlightHudActions {
   /** the game tools' window */
   tools(): void;
+  /** a key's action, as the keyboard runs it (the aircraft's chips — AP, A/THR, gear, NAV —: PLAN-MENU-HAUT MH4) */
+  key?(a: import("../input/keymap").KeyAction, arg?: string): void;
   /** the tactical map's picture (ui/jetmap.ts — PLAN-RADAR-AAA RD15): null away from the Earth's air */
   jetMap?(): import("./jetmap").JetMapData | null;
   /** a track clicked on the tactical map: selected (null: the selection let go) */
@@ -1066,6 +1068,16 @@ export class FlightHud {
         const a = this.lastInfo?.auto;
         if (a && a !== "none") act.auto(a);
       }),
+      // (Sam's M1, PLAN-MENU-HAUT MH4: an aircraft's own chips — the keys' actions, lit as engaged —; the spacecraft's
+      //  HUD kind, SAS, hold, autopilot and relativistic clocks are not shown on an aircraft)
+      chip("ap", "AP", t("The autopilot: the heading and altitude holds — click to engage or release (')"), () =>
+        act.key?.("jetSystem", "ap"),
+      ),
+      chip("athr", "A/THR", t("The autothrottle: the speed held — click to engage or release (⇧')"), () => act.key?.("jetSystem", "athr")),
+      chip("gear", t("GEAR"), t("The landing gear: down or up (G)"), () => act.key?.("gear")),
+      chip("nav", "NAV", t("The flight plan's guidance: the route flown — click to engage or release (⇧M)"), () =>
+        act.key?.("jetSystem", "nav"),
+      ),
     );
     this.bar.clocks.append(
       clock("tau", t("Ship τ"), t("Proper time on the ship since you took the controls")),
@@ -2143,8 +2155,19 @@ export class FlightHud {
       auto = `${AUTO_NAMES[i.auto].toUpperCase()} · ${phase}${Number.isFinite(i.dv) ? ` Δv ${fmtDvC(i.dv)}` : ""}`;
     }
     setChip("auto", i.auto !== "none", auto);
-    // (the F-35: no orbital hold, no rocket autopilot — its own AP modes are in its avionics)
-    M.hold!.hidden = M.auto!.hidden = isAircraft(i.vessel);
+    // (Sam's M1, PLAN-MENU-HAUT MH4: one group per craft — an aircraft's AP, A/THR, gear and NAV; a spacecraft's HUD kind,
+    //  SAS, hold, autopilot and relativistic clocks)
+    const air = isAircraft(i.vessel);
+    M.hold!.hidden = M.auto!.hidden = M.hudk!.hidden = M.sas!.hidden = air;
+    M.ap!.hidden = M.athr!.hidden = M.gear!.hidden = M.nav!.hidden = !air;
+    for (const k of ["tau", "t", "ratio", "lost"]) M[k]!.parentElement!.hidden = air;
+    if (air) {
+      const jm = i.jet?.modes;
+      setChip("ap", !!jm && (jm.alt !== null || jm.hdg !== null), "AP");
+      setChip("athr", !!jm && jm.spd !== null, "A/THR");
+      setChip("gear", i.gear.down, i.gear.down ? t("GEAR DN") : t("GEAR UP"));
+      setChip("nav", !!i.nav?.on, i.nav?.on ? `NAV · ${i.nav.name}` : "NAV");
+    }
     const st = this.start ?? { t: time, tau: i.properTime };
     const dt = time - st.t,
       dtau = i.properTime - st.tau;

@@ -1,6 +1,6 @@
 # Plan — le menu du haut réorganisé (9 déc. 2026)
 
-**État en tête** : plan écrit le 9 déc. 2026, **mode normal**. **MH1, MH2 et MH3 faits** (9 déc.) ; MH4 et MH5 à faire. Le code fait foi.
+**État en tête** : plan écrit le 9 déc. 2026, **mode normal**. **MH1 à MH4 faits** (9 déc.) ; MH5 à faire. Le code fait foi.
 
 ## 1. D'où il part
 
@@ -151,6 +151,24 @@ huit décisions, M1 à M8 (même document, §6) :
   vaisseaux, les horloges, le SAS, la tenue et l'autopilote. Le choix de l'appareil partout.
 - Chaque puce garde un chemin TARS (INV-10) et un `data-testid`.
 - Preuve : `topbar-map` avec `crafts` de chaque puce ; aucune horloge relativiste sur un avion.
+
+**Fait (9 déc. 2026).**
+- **Avions** : le groupe porte les puces AP, A/THR, TRAIN et NAV (`flighthud.ts`). Elles passent par les actions des
+  touches (`act.key` : `jetSystem` ap, athr, nav ; `gear`) et s'allument quand le système est engagé.
+- **Vaisseau** : il garde le type de HUD, le SAS, la tenue, l'autopilote et les horloges. Rien de cela n'apparaît sur
+  un avion. Une pièce cachée par son appareil ne va ni dans la barre ni dans ⋯ (`topbar.ts`).
+- **Choix d'appareil** : présent sur les trois appareils (mesuré depuis MH3).
+- **Graphe** : `crafts` pour chaque puce et horloge, et quatre puces d'avion avec leur chemin TARS (`jet_autopilot`,
+  `controls gear`). INV-13 compte par appareil, sans le groupe de l'heure ni les lectures.
+- **Mesures** :
+  - 15 entrées sur la barre pour chacun des trois appareils, une de plus que le budget de 14. La trajectoire dans la vue
+    (⇧Y) et la densité du HUD n'ont pas de place dans le squelette de M2 : question pour Sam, gardée au cliquet.
+  - `topbar-map` 4/4 (exécuté dans une fenêtre).
+  - nouvel e2e `topbar-crafts` 3/3, en headless forcé. Sur le F-35 en vol, AP engage les tenues (6 500 m) et les
+    relâche, A/THR tient 174 m/s, TRAIN bascule. Le Ranger retrouve son groupe.
+- **Correction** : les e2e de MH1 à MH3 sont notés « headless » dans ce plan et dans le journal, mais la configuration
+  du labo sur ce Mac était revenue à `window`. Ils ont tourné dans une fenêtre. Depuis la consigne de Sam du 9 déc.,
+  les e2e d'ici sont lancés avec `E2E_HEADED=0`.
 
 ### MH5 — le téléphone (M8)
 
