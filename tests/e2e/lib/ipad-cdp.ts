@@ -20,6 +20,11 @@ import type { Cdp } from "./cdp";
 
 const PMD3 = `${process.env.HOME}/.venvs/pmd3/bin/pymobiledevice3`;
 const CDP_TIMEOUT_S = Number(process.env.E2E_CDP_TIMEOUT || 300);
+/** Web Inspector's Network domain on (E2E_IPAD_NETWORK=1): off by default — enabled, WebKit keeps the responses' contents in the
+ *  page's memory for the inspector (its own buffer — its size on the iPad not measured), the Earth's thousands of tiles among them;
+ *  the A320's landing at KLAX lost Safari's GPU process with it on, 9 Dec 2026, where the same page without the bridge held (ipad.ts
+ *  diag). Off: no network events (the page's errors still come by Runtime). */
+const NETWORK = process.env.E2E_IPAD_NETWORK === "1";
 const say = (s: string) => console.log(`ipad: ${s}`);
 
 async function wd(base: string, method: string, path: string, body?: unknown) {
@@ -173,11 +178,13 @@ export async function launchIpad(): Promise<Cdp> {
     });
   await raw("Runtime.enable");
   await raw("Page.enable");
-  await raw("Network.enable").catch(() => {});
+  if (NETWORK) await raw("Network.enable").catch(() => {});
 
   const send = async <T>(method: string, params: object = {}, timeoutS?: number): Promise<T> => {
     // (the iPad's screen is its own)
     if (method.startsWith("Emulation.")) return {} as T;
+    // (the Network domain left off unless asked — NETWORK above)
+    if (!NETWORK && method.startsWith("Network.")) return {} as T;
     if (method === "Page.addScriptToEvaluateOnNewDocument") {
       const src = (params as { source: string }).source;
       onNewDocument.push(src);

@@ -138,6 +138,10 @@ bun scripts/remote.ts run --cpu --name ipad-smoke -- env E2E=1 E2E_DEVICE=ipad \
   du lab sert les données de la Terre) ; `Page.addScriptToEvaluateOnNewDocument` est essayé, et ses scripts sont aussi joués sur
   la page courante, de même origine, avant chaque navigation (ce qu'ils posent dans `localStorage` est en place) — un script qui
   doit tourner au tout début d'une page (sonde d'à-coups) n'y est pas garanti.
+- **Le domaine `Network` de Web Inspector est coupé par défaut** (`E2E_IPAD_NETWORK=1` pour l'activer ; 9 déc. 2026) : activé,
+  WebKit garde pour l'inspecteur le contenu des réponses dans la mémoire de la page — les milliers de tuiles de la Terre — ; à KLAX,
+  l'atterrissage de l'A320 a perdu le processus GPU avec lui, là où la même page sans le pont tenait (`ipad.ts diag`). Ses appels
+  (`Network.*`) ne font alors rien ; les erreurs de la page arrivent toujours par `Runtime`. Taille du tampon non mesurée.
 - **Il faut** : `E2E_URL` en HTTPS (WebGPU), le serveur du lab à jour (§ « Quel code est testé ? »), le tunnel de
   pymobiledevice3 ; `E2E_IPAD_KILL_LEFTOVER=1` (autorisé par Sam, jamais par défaut) arrête avant la session les pages de
   256 Mio ou plus (`E2E_IPAD_KILL_LEFTOVER_MIB`) laissées par les essais précédents.
