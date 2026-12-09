@@ -147,6 +147,19 @@ une soumission par passe pour isoler celle qui dure, et la bissection par les le
   désormais la première hypothèse — une allocation Metal refusée sous pression, qui ferait planter le processus GPU (`Crash`,
   sans jetsam). Rien de prouvé : il faut des séries (5 passages par configuration, les fenêtres fermées et comptées), et
   `destroyBuffer`/`destroyTexture` sont au journal pour l'hypothèse concurrente (un tampon libéré pendant qu'une image le lit).
+- **Les séries (9 déc., 05:00–05:20 UTC, l'iPad redémarré, `ipad.ts diag --repeat`, pilote automatique engagé)** — plusieurs
+  chargements dans le même onglet :
+  - espace seul ×3 : tenu · perdu au démarrage (10 s) · tenu ;
+  - Toulon décor off ×5 : tenu · perdu au démarrage · perdu au démarrage (`createTexture`/`createBuffer` : « Unable to
+    create » — **des allocations refusées**) · tenu · perdu au démarrage ;
+  - Toulon décor complet ×5 : **le 1ᵉʳ tient 150 s** (en vol, pilote automatique, ~60 images/s) · les 4 suivants perdus 18–29 s
+    après le chargement, dès l'arrivée sur Toulon.
+  - **Le premier chargement d'un onglet propre tient, les suivants tombent** : la mémoire GPU d'une page n'est pas rendue tout
+    de suite quand l'onglet change de page, et la page suivante manque d'allocations. Deux conséquences : (1) une série dans
+    un même onglet n'est pas faite d'essais indépendants — il faut un onglet neuf (et donc une fenêtre que iPadOS garde, à
+    fermer) ou un délai mesuré entre deux essais ; (2) **la reprise du jeu par rechargement (`#resume=1`, lot 1) rencontre
+    le même mur** : c'est la « reperte » vue après chaque rechargement. Une reprise sur l'iPad devra d'abord libérer (ou
+    attendre la libération de) la mémoire, ou recharger avec un profil plus léger.
 - **Conclusion provisoire (observée, pas encore prouvée par la correction)** : sur l'iPad, Safari tue son processus GPU quand
   la mémoire disponible ne suffit plus en scène terrestre — ~2 Gio d'allocations WebGPU dans l'essai au lest ; le décor
   (~0,3–0,8 Gio, arrivé d'un coup) fait passer le seuil. Remèdes à mesurer : un budget mémoire par classe de machine (tier `touch` 8 Go), le décor et ses tampons dimensionnés par ce

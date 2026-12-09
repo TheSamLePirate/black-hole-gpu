@@ -346,7 +346,11 @@ const REPORT = `const r = {}; try { for (let i = 0; i < localStorage.length; i++
   let live = null; try { live = window.__bh && __bh.graphicsDiagnostic ? __bh.graphicsDiagnostic() : null; } catch (e) { live = { error: String(e) }; }
   return { stored: r, live };`;
 
+/** The last diag's outcome — held, lost (when), invalid — for a series' summary (--repeat). */
+let diagOutcome = "";
+
 async function diag(ipad: IPad) {
+  diagOutcome = "held";
   // (--direct: the scene's page loaded at once — no title page booting its own device first, then left 1.5 s later)
   const direct = argv.includes("--direct");
   // (--vram: the app's allocation hook on — `#vram` —, its total each poll, its census by label printed at the loss and the end;
@@ -368,6 +372,7 @@ async function diag(ipad: IPad) {
   const watch = Number(arg("watch", "60"));
   const t = Date.now();
   let up = false;
+  let titleRetried = false;
   // biome-ignore lint/suspicious/noExplicitAny: the page's census, printed as it came
   let census: any = null;
   const printCensus = (when: string) => {
@@ -382,13 +387,17 @@ async function diag(ipad: IPad) {
       .js(`const L = document.getElementById("loading"); let p = null; try { p = __bh.game.perf(); } catch {}
         let d = null; try { d = __bh.graphicsDiagnostic(); } catch {} let v = null; try { v = __bh.bench.vram(); } catch {} let pend = null; try { const c = __bh.renderer.compileReport(); pend = Array.isArray(c.pending) ? c.pending.length : c.pending; } catch {}
         return { loading: L ? (L.classList.contains("done") ? "done" : (L.querySelector(".ld-stage")?.textContent || "") + " " + (L.querySelector(".ld-pct")?.textContent || "")) : "done",
-          vram: v, pending: pend, frozen: !!window.__ipadFrozen, shade: window.__bh && __bh.renderer ? __bh.renderer.shadeDispatched : null, fps: p && p.loopFps, gpuMs: p && p.gpuFrameMs, tier: p && p.tier && p.tier.label, stage: d && d.stage, status: d && d.status,
+          vram: v, pending: pend, frozen: !!window.__ipadFrozen, ap: (() => { try { const m = __bh.camera.jetModes; const g = __bh.camera.geoNow(); return { said: window.__ap ?? null, alt: m && m.alt, spd: m && m.spd, h: g && Math.round(g.alt) }; } catch { return null; } })(), shade: window.__bh && __bh.renderer ? __bh.renderer.shadeDispatched : null, fps: p && p.loopFps, gpuMs: p && p.gpuFrameMs, tier: p && p.tier && p.tier.label, stage: d && d.stage, status: d && d.status,
           events: d && d.events ? d.events.length : 0, last: d && d.events && d.events.length ? d.events[d.events.length - 1] : null };`)
       .catch((e) => ({ lost: String(e).slice(0, 200) }));
     say(`  ${JSON.stringify(s)}`);
-    if ("lost" in s) break;
+    if (!s || typeof s !== "object" || "lost" in s) {
+      diagOutcome = "session lost";
+      break;
+    }
     const lostNow = s.status === "failed" || /^device-lost/.test(String(s.last?.kind ?? ""));
     if (lostNow) {
+      diagOutcome = `GPU lost at ${Math.round((Date.now() - t) / 1000)} s`;
       printCensus("before the loss (the last poll's)");
       // (the last WebGPU calls the page made — `#vram` — and the loss's time on the same clock, performance.now)
       if (vramOn) {
@@ -421,8 +430,17 @@ async function diag(ipad: IPad) {
       // (the scene's, not the title's — Sam, 9 Dec 2026: a page reloaded by Safari at the start, its address without the scene,
       //  showed the title and the run measured nothing; said INVALID and stopped)
       const title = await ipad.js(`const n = document.querySelector(".tt-name"); return !!(n && n.offsetParent);`).catch(() => false);
+      // (once, the scene asked again: the first load after a new build is reloaded by the service worker onto the address the app
+      //  had already cleaned of its scene — the title then —; a second title is the run's failure)
+      if (title && !titleRetried) {
+        titleRetried = true;
+        say("the title screen, not the scene (the service worker's reload onto a new build?) — the scene asked again");
+        await ipad.go(sceneHash(scene));
+        continue;
+      }
       if (title) {
         say("INVALID: the title screen is showing, not the scene (the page reloaded without its address?) — nothing measured");
+        diagOutcome = "INVALID (title)";
         await ipad.shot("invalid-title");
         return false;
       }
@@ -486,7 +504,20 @@ let ok = false;
 let ipad: IPad | null = null;
 try {
   ipad = await IPad.open();
-  ok = await run(ipad);
+  // (--repeat <n>: n runs in the one session — Sam, 9 Dec 2026: iPadOS keeps a Safari window for every WebDriver session, closing
+  //  its tab is not enough; and a GPU loss on the iPad is random, judged on a series, never on one run)
+  const repeat = Math.max(1, Number(arg("repeat", "1")));
+  const outcomes: string[] = [];
+  for (let k = 1; k <= repeat; k++) {
+    if (repeat > 1) say(`=== run ${k}/${repeat}`);
+    ok = (await run(ipad)) || ok;
+    if (cmd === "diag") outcomes.push(diagOutcome);
+    if (k < repeat) {
+      await ipad.wd("POST", "/url", { url: "about:blank" }).catch(() => {});
+      await Bun.sleep(5000);
+    }
+  }
+  if (repeat > 1) say(`DIAG-SERIES ${outcomes.map((o, i) => `${i + 1}: ${o}`).join(" · ")}`);
 } catch (e) {
   say(`ERROR: ${(e as Error).message}`);
 } finally {
