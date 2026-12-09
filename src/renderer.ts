@@ -257,7 +257,7 @@ import { RefrTableBuilder } from "./system/refraction-gpu";
 import { LIFT_FADE, liftPolynomial } from "./system/refraction-lift";
 import { type AirState, airOfModel } from "./system/refraction-layered";
 import { gpuDiagnostics } from "./gpu-diagnostics";
-import { lossKind, markReleased, markSimulated, recovers } from "./gpu-loss";
+import { ADAPTER_WAITS, adapterPatiently, lossKind, markReleased, markSimulated, recovers } from "./gpu-loss";
 import { EarthTiles, TILE_REACH } from "./system/earth-tiles";
 import { STREET_CACHE, streetCacheUrl, streetCellComplete } from "./system/street-cells";
 import { HORIZON_BINDINGS, HORIZON_TEXTURE_LIMIT, HorizonMaps } from "./system/horizon-maps";
@@ -2570,7 +2570,15 @@ export class Renderer {
     loading.stage("gpu", t("WebGPU — the graphics device"), { weight: 0.5, indeterminate: true, eta: 0.5 });
     loading.stage("shaders", t("Shaders — geodesics, disk, sky, Ranger"), { weight: 1 });
     gpuDiagnostics.enter("adapter-request");
-    const adapter = await navigator.gpu.requestAdapter({ powerPreference: "high-performance" });
+    // (asked again for ~8 s when none comes: after a loss Safari gave none at once — the iPad, 9 Dec 2026 —; the last try
+    // without the power preference — gpu-loss.ts adapterPatiently)
+    const gpu = navigator.gpu;
+    const adapter = await adapterPatiently(
+      (k) => gpu.requestAdapter(k < ADAPTER_WAITS.length ? { powerPreference: "high-performance" } : {}),
+      ADAPTER_WAITS,
+      undefined,
+      (k, ms) => gpuDiagnostics.record("adapter-retry", `no adapter at try ${k + 1}: again in ${ms} ms`),
+    );
     if (!adapter) throw new Error(t("No WebGPU adapter found."));
     gpuDiagnostics.setContext({
       adapter: {

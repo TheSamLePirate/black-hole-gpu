@@ -108,6 +108,10 @@ import { swappable } from "./util/swappable";
 import { bootMark, bootReport, bootWatchStop } from "./boot-timeline";
 import { Intro, introBuild } from "./intro/intro";
 import { downloadGpuDiagnostic, globalErrorRouter, gpuDiagnostics } from "./gpu-diagnostics";
+import { RELOADS_WINDOW_MS, RESUME_HASH, reloadAllowed } from "./gpu-loss";
+
+/** the times of this tab's recovering reloads after a GPU loss (sessionStorage: this tab only) — gpu-loss.ts */
+const GPU_RELOADS_KEY = "kerr.gpu-reloads";
 import { horizon, isco } from "./physics";
 import { basis, cameraFrame, repPose, setHolePose, setHomePose, switchAnchor } from "./camera";
 import { bodyView, earthGround, earthStart, ourState, referenceBody, saturnDeparture, tiltAway } from "./system/our-side";
@@ -595,7 +599,13 @@ async function main() {
   {
     const p = new URLSearchParams(location.hash.slice(1));
     const sc = p.get("scene");
-    const linked = (sc && presets[sc]) || /[#&](save|s?mission)=/.test(location.hash) || benchPage || (p.get("join") && settings.netMenu);
+    // (`#resume=1`: the page reloaded after a GPU loss it could not recover in place — gpu-loss.ts —: the saved flight at once)
+    const linked =
+      (sc && presets[sc]) ||
+      /[#&](save|s?mission)=/.test(location.hash) ||
+      p.get("resume") === "1" ||
+      benchPage ||
+      (p.get("join") && settings.netMenu);
     if (!linked) {
       titleScreen.open();
       bootMark("title");
@@ -708,6 +718,28 @@ async function main() {
       );
       document.body.classList.add("gpu-lost");
     };
+    // (no new device in the page — Safari after a real loss gives it no adapter any more, the iPad, 9 Dec 2026 —: the page
+    // reloaded on the flight just saved, `#resume=1`, no title; RELOADS_MAX in RELOADS_WINDOW_MS at most — gpu-loss.ts)
+    const reloadToResume = (reason: string): boolean => {
+      if (!saved) return false;
+      const at = Date.now();
+      let earlier: number[] = [];
+      try {
+        earlier = JSON.parse(sessionStorage.getItem(GPU_RELOADS_KEY) ?? "[]") as number[];
+        if (!reloadAllowed(earlier, at)) return false;
+        sessionStorage.setItem(GPU_RELOADS_KEY, JSON.stringify([...earlier.filter((x) => at - x < RELOADS_WINDOW_MS), at]));
+      } catch {
+        // (no session storage: no count to stop a loop — not reloaded)
+        return false;
+      }
+      gpuDiagnostics.record("device-recovery-reload", reason);
+      try {
+        panel.toast(t("Graphics device lost — reloading on your saved flight"));
+      } catch {}
+      history.replaceState(null, "", `${location.pathname}${location.search}#${RESUME_HASH}`);
+      location.reload();
+      return true;
+    };
     if (losses.length > 2) {
       giveUp(why);
       return;
@@ -752,7 +784,7 @@ async function main() {
       panel.toast(inRoom ? t("Graphics device restored — back on the room's hour") : t("Graphics device restored — the flight goes on"));
     } catch (error) {
       gpuDiagnostics.record("device-recovery-failed", error, true);
-      giveUp(`${why}; ${(error as Error).message}`);
+      if (!reloadToResume(`${why}; ${(error as Error).message}`)) giveUp(`${why}; ${(error as Error).message}`);
     } finally {
       document.body.classList.remove("gpu-recovering");
       recovering = false;
@@ -12396,6 +12428,12 @@ async function main() {
         applyPreset(scene && presets[scene] ? scene : "game:artemis");
         const spec = linked;
         void splash.gone.then(() => briefMission(spec, () => airMissions.fly(spec)));
+      } else if (new URLSearchParams(hash.slice(1)).get("resume") === "1" && last) {
+        // (reloaded after a GPU loss — gpu-loss.ts —: the flight saved at the loss, then the address cleaned — a later reload
+        // is an ordinary one)
+        tools.load(last, { quiet: true });
+        history.replaceState(null, "", `${location.pathname}${location.search}`);
+        gpuDiagnostics.record("device-recovery-resumed", "the saved flight resumed after the reload");
       } else if (scene && presets[scene]) applyPreset(scene);
       else if (!pendingLaunch && hash.length <= 1 && last && settings.autosave) tools.load(last, { quiet: true });
     } catch (e) {

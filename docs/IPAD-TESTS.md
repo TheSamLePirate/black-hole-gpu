@@ -59,9 +59,25 @@ D'où le site publié par défaut (HTTPS) — le code de `main` sur GitHub une f
 (comparer `version.json` sur le site à `git rev-parse --short HEAD`). **Il bouge** : un push pendant une
 série de vols change le code sous les vols suivants.
 
-Pour tester l'arbre tel qu'il est ici, il faudrait que le serveur du mini parle HTTPS avec un certificat
-auquel l'iPad fait confiance (`mkcert`, sa racine installée sur l'iPad en profil, `Bun.serve({ tls })`) —
-pas encore en place.
+**Tester l'arbre tel qu'il est (depuis le 9 déc. 2026) : le serveur du lab sur kerr-mini, par Tailscale.** L'iPad
+est sur le même tailnet ; `tailscale serve` donne au mini une adresse HTTPS à certificat reconnu, sans rien installer
+sur l'iPad. Le serveur sert l'arbre synchronisé du job (le worktree d'où on lance), en production, **et les tuiles du
+cache e2e du mini** (`KERR_LAB_EARTH`, `server/lab-earth.ts` : le service worker du jeu, sur une adresse du lab, les lui
+demande d'abord — 1 444 tuiles du disque contre 10 téléchargées sur un vol de Toulon) :
+
+```bash
+# le serveur (détaché ; un nouveau code : remote.ts cancel <id>, libérer le port 3077, relancer)
+bun scripts/remote.ts run --cpu --detach --name ipad-server -- env KERR_LAB_EARTH=/Users/olivierveinand/kerr-lab/earth-data NODE_ENV=production PORT=3077 bun server.ts
+# une fois : l'adresse HTTPS du tailnet sur le port 8443 du mini (le 443 y sert déjà autre chose)
+ssh kerr-mini /usr/local/bin/tailscale serve --bg --https=8443 http://127.0.0.1:3077
+# puis toute commande avec --url
+bun scripts/remote.ts run --cpu -- bun scripts/ipad.ts diag --direct --url https://mac-mini-de-olivier.taile8d75d.ts.net:8443/ --scene game:artemis
+```
+
+`/lab/earth/on` dit si le cache est servi et ses compteurs (`disk`, `fetched`, `refused`). Le serveur se rappelait
+lui-même à l'adresse de la requête : derrière le proxy, « Client sent an HTTP request to an HTTPS server » (corrigé,
+`server.ts` `self`). À la fin de chaque commande, `ipad.ts` vide puis ferme son onglet : un onglet laissé ouvert gardait
+le jeu en mémoire à côté du suivant.
 
 ---
 

@@ -741,7 +741,38 @@ function geopfSlot(url: string, signal: AbortSignal | null): Promise<void> {
     geopfPump();
   });
 }
+// ---- the lab's Earth data (server/lab-earth.ts — PLAN-REGLAGES-MACHINES M2, Sam 9 Dec 2026): a page served from a lab address
+// (a tailnet name, the house's network, this machine) asks its server once whether it serves the lab's tiles (kerr-mini's e2e
+// folder, KERR_LAB_EARTH); if so every tile this worker would fetch is asked there first — the iPad then reads the tiles the e2e
+// downloaded, as Chrome does through DevTools. Never asked from the published sites (github.io, samlepirate.org).
+const LAB_HOST = /\.ts\.net$|^localhost$|^127\.|^10\.|^192\.168\./;
+let labEarthP: Promise<boolean> | null = null;
+function labEarthOn(): Promise<boolean> {
+  labEarthP ??= LAB_HOST.test(self.location.hostname)
+    ? fetch(`${ROOT}lab/earth/on`, { cache: "no-store" }).then(
+        (r) => r.ok,
+        () => false,
+      )
+    : Promise.resolve(false);
+  return labEarthP;
+}
+/** A tile from the lab's folder (or fetched once by the lab's server and kept there), null when there is none to ask. */
+async function fromLab(request: Request): Promise<Response | null> {
+  if (!(await labEarthOn())) return null;
+  const headers = new Headers();
+  const range = request.headers.get("range");
+  if (range) headers.set("range", range);
+  try {
+    const res = await fetch(`${ROOT}lab/earth?u=${encodeURIComponent(request.url)}`, { headers, signal: request.signal });
+    // (refused — not a kept kind — or the server's own fetch failed: the network as ever)
+    if (res.status !== 400 && res.status !== 502) return res;
+  } catch {}
+  return null;
+}
+
 async function networkFetch(request: Request): Promise<Response> {
+  const lab = await fromLab(request);
+  if (lab) return lab;
   if (!request.url.startsWith(GEOPF)) return fetch(request);
   const log = geopfLogOf(request.url);
   const tiles = GEOPF_TILES_APART && geopfBudget(request.url) === "tiles";
@@ -867,7 +898,7 @@ async function rangeTile(request: Request, offset: number, length: number): Prom
   let body: ArrayBuffer;
   let res: Response;
   try {
-    res = await fetch(request);
+    res = (await fromLab(request)) ?? (await fetch(request));
     if (res.status !== 206) return res;
     body = await res.arrayBuffer();
   } catch (e) {

@@ -95,7 +95,17 @@ Ce qui est établi (observé ; perte dans 5 essais sur 6) :
    kerr-mini — `__bh.gpu.lose("browser")` (appareil détruit sans marque, rapporté `destroyed` comme sur l'iPad) **repris**,
    `lose("released")` (la fermeture de la page) **non repris** ; **témoin négatif** : l'ancienne règle remise, l'e2e échoue
    (aucune reprise en 90 s, run `20261209-021427`) ; `gpu-recovery`, `gpu-recovery-hold`, `gpu-startup` (18) inchangés, verts.
-   Sur l'iPad lui-même : à revoir une fois le site publié.
+   **Sur l'iPad (même jour, serveur du lab sur kerr-mini par Tailscale, §0 quater)** : la reprise se déclenche, mais **Safari ne
+   rend plus aucun adaptateur à la page après une vraie perte** (6 demandes sur 8 s, toutes nulles), alors que sur une page
+   saine il en rend à chaque demande, même à côté d'un appareil vivant ou juste après un `destroy()` (sonde `ipad.ts adapters` ;
+   une destruction par la page donne d'ailleurs la même signature, `destroyed` et message vide). **Second lot** : `adapterPatiently`
+   (6 demandes, ~8 s), puis, le vol sauvé, **le rechargement sur `#resume=1`** — le vol repris aussitôt, sans titre, l'adresse
+   nettoyée ; deux tels rechargements en cinq minutes au plus, ensuite la page de rechargement. Preuves : `tests/gpu-loss.test.ts`
+   (11) ; e2e `gpu-loss-reload` (Chrome, `requestAdapter` rendu nul) — rechargé, 400 km retrouvés, `device-recovery-resumed` ;
+   autosauvegarde coupée : pas de rechargement ; **témoin négatif** (le rechargement retiré : l'e2e échoue, aucune nouvelle page
+   en 60 s) ; les 22 e2e de perte et de démarrage verts. **Sur l'iPad** (run `20261209-024940`) : perte → rechargement → F-35
+   repris sur Toulon → perte ~24 s plus tard → rechargement → reperte → abandon propre, la page de rechargement offerte. La
+   chaîne de reprise est complète ; **la perte se reproduit à chaque entrée du sol raster de Toulon** : sa cause est le lot 2.
 2. **Sur la Terre basse, la perte suit de 0,2 à 1,4 s l'entrée en service du noyau `shade`** (ou du dernier noyau du sol) —
    essais 3, 4, 6 —, après des images de plusieurs secondes (essai 6). Hypothèses à départager en M2, par ordre de plausibilité :
    (a) une soumission trop longue tuée par le chien de garde du GPU d'iOS (images de 2–4 s juste avant) ; (b) la mémoire (le sol
@@ -110,6 +120,15 @@ Prochaines étapes (M2, lot 1) : corriger la reprise (une perte que la page n'a 
 déclenche toujours la reprise ; invariant et témoins positif/négatif, règle 3) ; puis départager (a)/(b)/(c) sur l'iPad : le
 recensement des ressources GPU (octets vivants par créateur), les horodatages par passe (`timestamp-query` existe sur l'iPad),
 une soumission par passe pour isoler celle qui dure, et la bissection par les leviers existants (échelle, eau, décor, ombres).
+
+## 0 quater. Le banc de l'iPad : l'arbre local et le cache du lab (9 décembre 2026, décisions de Sam)
+
+Sam : le travail de ce plan se fait **dans un worktree** (`.claude/worktrees/reglages-machines`), ses essais **sur kerr-mini et
+l'iPad** — ce Mac est à la session de vérification formelle. L'iPad est sur le même Tailscale que le mini : le serveur du jeu tourne
+sur le mini (le code du worktree, en production) derrière `tailscale serve` (HTTPS reconnu, port 8443), et **sert à l'iPad le cache
+e2e du mini** (`server/lab-earth.ts`, `KERR_LAB_EARTH` ; le service worker ne le demande que sur une adresse du lab). Plus besoin
+d'attendre Pages, et les essais sur Toulon lisent les tuiles du disque (1 444 contre 10 téléchargées) comme les e2e Chrome.
+Mode d'emploi : [IPAD-TESTS](IPAD-TESTS.md).
 
 Ce que le plan ne remet pas en cause (décisions antérieures) : 60 images/s bornées et soutenues pour le M1 Max, 25 images/s
 régulières (40 ms) pour kerr-mini (13 nov.) ; un palier se juge borné et soutenu, la machine dans l'état d'un jeu prolongé ;
@@ -490,5 +509,5 @@ carnet est la première source de RM2, RM3, RM8 et de la décision D4.
 | Lot | État |
 |---|---|
 | RM0–RM13 | non commencés (4 déc. 2026) |
-| M2 (iPad) | **commencée le 9 déc. 2026** : l'iPad relié et piloté (`ipad.ts diag`), le plantage reproduit 5 fois sur 6, deux constats (§0 ter). **Lot 1 fait** : la reprise après une perte que la page n'a pas demandée (`gpu-loss.ts`, témoins unitaires et e2e). Reste : la cause de la perte (lot 2 : mémoire, horodatages par passe, bissection) |
+| M2 (iPad) | **commencée le 9 déc. 2026** : l'iPad relié et piloté (`ipad.ts diag`), le plantage reproduit 5 fois sur 6, deux constats (§0 ter). **Lot 1 fait** : la reprise après une perte que la page n'a pas demandée, puis le rechargement sur le vol sauvé quand Safari ne rend plus d'adaptateur (`gpu-loss.ts`, témoins unitaires et e2e, vu sur l'iPad). Serveur du lab et cache e2e servis à l'iPad (§0 quater). Reste : la cause de la perte (lot 2 : mémoire, horodatages par passe, bissection) |
 | M1, M3 | non commencées (9 déc. 2026) |

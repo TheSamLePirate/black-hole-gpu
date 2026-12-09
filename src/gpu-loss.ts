@@ -33,3 +33,41 @@ export function lossKind(device: object, reason: string): LossKind {
 }
 /** A loss the game recovers from (a new device, the flight going on): every one but its own release. */
 export const recovers = (kind: LossKind) => kind !== "released";
+
+/**
+ * The last way back, when no new device can be made in the page — Safari after a real loss gives the page no adapter
+ * any more (the iPad, 9 Dec 2026: none in 8 s; on a healthy page it gives them at once, even beside a live device): the
+ * page reloaded with `#resume=1`, the flight saved at the loss resumed at once, no title. At most RELOADS_MAX such
+ * reloads in RELOADS_WINDOW_MS — past that, a device that keeps failing: the reload offered, not forced (no loop).
+ */
+export const RELOADS_MAX = 2;
+export const RELOADS_WINDOW_MS = 5 * 60_000;
+export const RESUME_HASH = "resume=1";
+/** Whether one more recovering reload may happen now, given the times of the earlier ones [ms since the epoch]. */
+export function reloadAllowed(earlier: readonly number[], now: number): boolean {
+  return earlier.filter((t) => now - t < RELOADS_WINDOW_MS).length < RELOADS_MAX;
+}
+
+/** The waits before each new ask for an adapter [ms] (~8 s in all): Safari (the iPad, 9 Dec 2026) gave none at once after a
+ *  loss — the recovery gave up on « No WebGPU adapter found » though the GPU came back. */
+export const ADAPTER_WAITS = [250, 500, 1000, 2000, 4000] as const;
+
+/**
+ * An adapter asked again until one comes (`ask(k)`: the k-th try, 0 first — the last ones may ask with fewer
+ * preferences), waiting `waits[k]` before the try k + 1; null when none came. `said(k, ms)`: each new try, for the
+ * diagnostic.
+ */
+export async function adapterPatiently<A>(
+  ask: (k: number) => Promise<A | null>,
+  waits: readonly number[] = ADAPTER_WAITS,
+  sleep: (ms: number) => Promise<void> = (ms) => new Promise((r) => setTimeout(r, ms)),
+  said: (k: number, ms: number) => void = () => {},
+): Promise<A | null> {
+  for (let k = 0; ; k++) {
+    const a = await ask(k).catch(() => null);
+    if (a) return a;
+    if (k >= waits.length) return null;
+    said(k, waits[k]!);
+    await sleep(waits[k]!);
+  }
+}

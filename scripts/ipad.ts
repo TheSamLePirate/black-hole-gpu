@@ -147,7 +147,11 @@ class IPad {
       say(`  screenshot failed: ${String(e).slice(0, 120)}`);
     }
   }
+  /** The game's tab emptied then closed before the session ends — Sam, 9 Dec 2026: every run left its Safari tab open,
+   *  the game still loaded in it (its memory, its GPU device) beside the next run's, on an 8 GB iPad that loses its GPU. */
   async close() {
+    await this.wd("POST", "/url", { url: "about:blank" }).catch(() => {});
+    await this.wd("DELETE", "/window").catch(() => {});
     await req(this.base, "DELETE", `/session/${this.sid}`).catch(() => {});
     this.drv.kill();
   }
@@ -377,7 +381,38 @@ async function diag(ipad: IPad) {
   return up;
 }
 
-const COMMANDS: Record<string, (ipad: IPad) => Promise<boolean>> = { check, flight, settings, diag };
+/** When Safari gives an adapter (9 Dec 2026: none came for 8 s after a loss, the recovery gave up): on a light page of the
+ *  site (version.json, no game), a sequence of asks — two in a row, one beside a live device, after its destroy, later. */
+async function adapters(ipad: IPad) {
+  await ipad.wd("POST", "/url", { url: `${URL}version.json?ipad=${Date.now()}` });
+  const r = await ipad.wd("POST", "/execute/async", {
+    script: `const done = arguments[arguments.length - 1];
+      (async () => {
+        const out = [];
+        const ask = async (what, o) => { const t = performance.now(); let a = null, e = null;
+          try { a = await navigator.gpu.requestAdapter(o); } catch (x) { e = String(x); }
+          out.push({ what, ok: !!a, ms: Math.round(performance.now() - t), e }); return a; };
+        const a1 = await ask("first");
+        const a2 = await ask("second, the first unused");
+        let d1 = null; try { d1 = await a1.requestDevice(); out.push({ what: "device from the first", ok: !!d1 }); } catch (x) { out.push({ what: "device from the first", ok: false, e: String(x) }); }
+        await ask("beside a live device");
+        let d2 = null; try { d2 = await a2.requestDevice(); out.push({ what: "device from the second, the first live", ok: !!d2 }); } catch (x) { out.push({ what: "device from the second", ok: false, e: String(x) }); }
+        if (d1) { d1.destroy(); const i = await d1.lost; out.push({ what: "first destroyed", reason: i.reason, message: i.message }); }
+        if (d2) d2.destroy();
+        await ask("just after the destroy");
+        let d3 = null; try { d3 = await a1.requestDevice(); out.push({ what: "device again from the used adapter", ok: !!d3 }); } catch (x) { out.push({ what: "device again from the used adapter", ok: false, e: String(x) }); }
+        await new Promise((r) => setTimeout(r, 2000));
+        await ask("2 s later");
+        await ask("2 s later, low-power", { powerPreference: "low-power" });
+        return out;
+      })().then(done, (e) => done([{ error: String(e) }]));`,
+    args: [],
+  });
+  for (const x of r) console.log(`ADAPTER ${JSON.stringify(x)}`);
+  return true;
+}
+
+const COMMANDS: Record<string, (ipad: IPad) => Promise<boolean>> = { check, flight, settings, diag, adapters };
 const run = COMMANDS[cmd ?? ""];
 if (!run) {
   console.error("bun scripts/ipad.ts check | flight | settings [options] — see the header of scripts/ipad.ts");

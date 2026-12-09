@@ -1093,7 +1093,14 @@ Destroys the device on purpose: the page then recovers, with a new generation, a
 (__bh.gpu.lose(), true)
 (__bh.gpu.lose("browser"), true)
 ```
-*Used in:* `tests/e2e/gpu-recovery.e2e.test.ts`, `tests/e2e/gpu-recovery-hold.e2e.test.ts`, `tests/e2e/gpu-loss-browser.e2e.test.ts`.
+When no new device can be made in the page — Safari after a real loss gives it no adapter any more (the iPad, 9 Dec 2026) —,
+the renderer asks for an adapter ~8 s (`gpu-loss.ts adapterPatiently`, each try recorded `adapter-retry`), then, the flight
+saved, the page reloads with **`#resume=1`**: the autosave resumed at once, no title, the address cleaned
+(`device-recovery-reload`, then `device-recovery-resumed` in the new page's diagnostic); two such reloads in five minutes at
+most (sessionStorage `kerr.gpu-reloads`), past that — or nothing saved — the reload offered (`gpu-lost`). A link with
+`#resume=1` opens the last autosave the same way.
+
+*Used in:* `tests/e2e/gpu-recovery.e2e.test.ts`, `tests/e2e/gpu-recovery-hold.e2e.test.ts`, `tests/e2e/gpu-loss-browser.e2e.test.ts`, `tests/e2e/gpu-loss-reload.e2e.test.ts`.
 
 ### `__bh.gpu.lost()` → string | null
 

@@ -6,6 +6,7 @@ import { createRooms, defaultOrigin, type Peer } from "./server/rooms";
 import { createTraffic } from "./server/traffic";
 import { createGisProxy } from "./server/gis-proxy";
 import { pinnedDistroPath } from "./scripts/obc-distro";
+import { labEarth, labEarthStatus } from "./server/lab-earth";
 import { coiWanted, withCoi } from "./src/obc/isolation";
 import { type WispSession, wispClose, wispDrain, wispMessage, wispOpen, wispPolicyFromEnv, wispUpgrade } from "./server/wisp-relay";
 
@@ -91,6 +92,9 @@ const server = Bun.serve({
     "/__app": index,
     "/__crew": crew,
     "/": async (req: Request): Promise<Response> => withCoiHeaders(req, await fetch(self("/__app"))),
+    // (the lab's Earth data for a device without DevTools — the iPad —: on with KERR_LAB_EARTH=<folder> only, server/lab-earth.ts)
+    "/lab/earth/on": () => labEarthStatus(),
+    "/lab/earth": (req: Request) => labEarth(req),
     "/crew": () => Response.redirect("/crew/", 302),
     "/crew/": async (req: Request): Promise<Response> => withCoiHeaders(req, await fetch(self("/__crew"))),
     "/crew/index.html": async (req: Request): Promise<Response> => withCoiHeaders(req, await fetch(self("/__crew"))),

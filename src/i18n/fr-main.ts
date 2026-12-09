@@ -518,6 +518,7 @@ export default {
   "WebGPU — the graphics device": "WebGPU — le périphérique graphique",
   "Shaders — geodesics, disk, sky, Ranger": "Shaders — géodésiques, disque, ciel, Ranger",
   "No WebGPU adapter found.": "Aucun adaptateur WebGPU trouvé.",
+  "Graphics device lost — reloading on your saved flight": "Processeur graphique perdu — rechargement sur votre vol sauvegardé",
   "Could not create a WebGPU canvas context.": "Impossible de créer un contexte de canevas WebGPU.",
   "the GPU was reset": "le GPU a été réinitialisé",
   "Compiling the ray tracer — first image": "Compilation du lancer de rayons — première image",

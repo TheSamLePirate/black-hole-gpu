@@ -106,6 +106,23 @@ l'état d'une mission ou d'un combat **non sauvé, dit** ; le réseau **« entre
 
 ## Journal
 
+### 2026-12-09 01:58 UTC — M2 lot 1 (suite) : le rechargement sur le vol sauvé quand Safari ne rend plus d'adaptateur ; l'iPad branché sur l'arbre local et le cache du lab
+
+- Contribution à la destination : stratégie §19 (reprise GPU, expérience continue) ; PLAN-REGLAGES-MACHINES §0 ter, §0 quater.
+- Réalisé (worktree `reglages-machines`, décision de Sam : essais sur kerr-mini et l'iPad) : `gpu-loss.ts` `adapterPatiently` (6
+  demandes, ~8 s) et `reloadAllowed` ; `main.ts` — sans nouvel appareil possible et le vol sauvé, la page se recharge sur
+  `#resume=1` (vol repris sans titre, adresse nettoyée ; deux fois en cinq minutes au plus). `server/lab-earth.ts` + `src/sw.ts` :
+  le cache e2e du mini servi à l'iPad (service worker, adresses du lab seulement) ; `server.ts` se rappelle à sa propre adresse
+  (derrière `tailscale serve`, « Client sent an HTTP request to an HTTPS server ») ; `ipad.ts` ferme son onglet, sonde
+  `adapters`. BH-API, E2E-CATALOGUE, IPAD-TESTS, plan, carnet tenus.
+- Preuves : **vérifié** — unitaires (`gpu-loss` 11, `lab-earth` 1, gardes e2e et i18n) et `tsc` sur kerr-mini ; e2e `gpu-loss-reload`
+  (nouveau), `gpu-loss-browser`, `gpu-recovery`, `gpu-recovery-hold`, `gpu-startup` : 22/22 sur kerr-mini ; témoin négatif (le
+  rechargement retiré, l'e2e échoue). **Observé sur l'iPad** : perte → rechargement → vol repris → reperte → rechargement → abandon
+  propre ; le cache : 1 444 tuiles du disque, 10 téléchargées.
+- Limites : la cause de la perte sur l'iPad est entière — elle revient à chaque entrée du sol raster de Toulon. Le rechargement
+  coûte la recompilation (en cache : quelques secondes).
+- Suite : M2 lot 2 — trouver la cause (recensement mémoire, horodatages par passe, une soumission par passe, bissection).
+
 ### 2026-12-09 01:22 UTC — M2 lot 1 : le jeu reprend après une perte du GPU que la page n'a pas demandée (le cas de l'iPad)
 
 - Contribution à la destination : stratégie §19 (reprise GPU, expérience continue) ;
