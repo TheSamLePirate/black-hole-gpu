@@ -158,7 +158,8 @@ async function contracts(commit: string, only: string[] | null) {
   for (const c of CONTRACTS.filter((x) => !only || only.includes(x.name))) {
     say(`contract ${c.name}`);
     const t0 = Date.now();
-    const p = Bun.spawn(["bun", "test", c.file, "--timeout", "900000"], {
+    // (the bun running this one: an ssh session's PATH has none — 9 Dec 2026, the first run on kerr-mini)
+    const p = Bun.spawn([process.execPath, "test", c.file, "--timeout", "900000"], {
       cwd: ROOT,
       env: { ...process.env, E2E: "1", E2E_HEADED: "0" },
       stdout: "pipe",
@@ -221,7 +222,7 @@ async function run(pull: boolean, dry = false) {
     const log = join(DIR, "log.txt");
     // (J0's flight, its output kept in log.txt — Bun.spawn: Bun's shell takes no « > file 2>&1 »)
     say("J0 flying");
-    const p = Bun.spawn(["bun", "test", "tests/e2e/probes/j0-reference.e2e.test.ts", "--timeout", "900000"], {
+    const p = Bun.spawn([process.execPath, "test", "tests/e2e/probes/j0-reference.e2e.test.ts", "--timeout", "900000"], {
       cwd: ROOT,
       env: { ...process.env, E2E: "1", E2E_HEADED: "0", J0_PHASES: "flight", J0_MACHINE: "nightly", J0_OUT: out },
       stdout: "pipe",
