@@ -404,6 +404,14 @@ class IPad {
   }
   /** The game's tab emptied then closed before the session ends — Sam, 9 Dec 2026: every run left its Safari tab open,
    *  the game still loaded in it (its memory, its GPU device) beside the next run's, on an 8 GB iPad that loses its GPU. */
+  /** The session's windows closed, the session kept (leftover: what a closed window leaves). */
+  async closeWindow() {
+    const handles = ((await this.wd("GET", "/window/handles").catch(() => [])) as string[]) ?? [];
+    for (const h of handles) {
+      await this.wd("POST", "/window", { handle: h }).catch(() => {});
+      await this.wd("DELETE", "/window").catch((e) => say(`close window: ${String(e).slice(0, 120)}`));
+    }
+  }
   async close() {
     // (each step said when it fails — Sam, 9 Dec 2026: every run left a new Safari window on the iPad)
     const step = (what: string, p: Promise<unknown>) =>
@@ -755,7 +763,59 @@ async function adapters(ipad: IPad) {
   return true;
 }
 
-const COMMANDS: Record<string, (ipad: IPad) => Promise<boolean>> = { check, flight, settings, diag, adapters };
+/**
+ * What the game's page keeps once left (Sam, 9 Dec 2026: « ce que la page garde en cache après fermeture (~1,5 Go) »): the scene
+ * flown --watch s (60), then the tab sent to another page of the site (Safari's back-forward cache may keep the game's), then the
+ * window closed — Safari's page processes sampled every 5 s through each stage (--hold s, 90). A LEFT line a sample: every page
+ * process's footprint [MiB], the game's own told apart by its pid.
+ */
+async function leftover(ipad: IPad) {
+  const hold = Number(arg("hold", "90"));
+  const pages = async () => (await processes().then((ps) => (ps ? safariOf(ps).pages : null))) ?? [];
+  const show = async (stage: string, game: number | null) => {
+    const l = await pages();
+    const g = l.find((p) => p.pid === game);
+    console.log(
+      `LEFT ${clock()} ${stage}: the game's page ${g ? `${g.footprint} MiB` : "gone"} · all pages ${l.map((p) => `${p.pid}:${p.footprint}`).join(" ") || "none"}`,
+    );
+    return g?.footprint ?? 0;
+  };
+  const before = new Set((await pages()).map((p) => p.pid));
+  await ipad.go(`scene=${arg("scene", "game:artemis")}`);
+  await ipad.scene();
+  const ev = arg("eval", "");
+  if (ev) await ipad.js(`return (${ev}, 1)`).catch((e) => say(`eval: ${e}`));
+  // (the game's page: the heaviest process not there before)
+  await Bun.sleep(10_000);
+  const fresh = (await pages()).filter((p) => !before.has(p.pid)).sort((a, b) => b.footprint - a.footprint);
+  const game = fresh[0]?.pid ?? (await pages()).sort((a, b) => b.footprint - a.footprint)[0]?.pid ?? null;
+  say(`the game's page: process ${game}`);
+  const watch = Number(arg("watch", "60"));
+  let flying = 0;
+  for (let t = 0; t < watch; t += 10) {
+    flying = Math.max(flying, await show("flying", game));
+    await Bun.sleep(10_000);
+  }
+  // (left for another page of the site: pagehide — persisted when Safari keeps it — and the game's release)
+  await ipad.wd("POST", "/url", { url: `${URL}version.json?left=${Date.now()}` });
+  let cached = 0;
+  for (let t = 0; t < hold; t += 5) {
+    cached = await show("another page", game);
+    await Bun.sleep(5000);
+  }
+  // (the window closed: what a closed WebDriver window leaves)
+  await ipad.closeWindow();
+  let closed = 0;
+  for (let t = 0; t < hold; t += 5) {
+    closed = await show("window closed", game);
+    await Bun.sleep(5000);
+  }
+  say(
+    `LEFT-SUMMARY the game's page: ${flying} MiB flying · ${cached} MiB ${hold} s after another page · ${closed} MiB ${hold} s after the window closed`,
+  );
+  return true;
+}
+const COMMANDS: Record<string, (ipad: IPad) => Promise<boolean>> = { check, flight, settings, diag, adapters, leftover };
 const run = COMMANDS[cmd ?? ""];
 if (!run) {
   console.error("bun scripts/ipad.ts check | flight | settings [options] — see the header of scripts/ipad.ts");

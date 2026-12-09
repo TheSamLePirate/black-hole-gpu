@@ -64,15 +64,17 @@ export interface Proc {
 /** Every process now, by footprint (heaviest first). */
 export async function processes(): Promise<Proc[] | null> {
   const keys = ["pid", "name", "physFootprint", "memAnonPeak", "memResidentSize", "memCompressed", "cpuUsage", "execName"];
-  const rows = await pmd3Json<Record<string, number & string>[]>([
-    "developer",
-    "dvt",
-    "sysmon",
-    "process",
-    "single",
-    ...TUNNEL,
-    ...keys.flatMap((k) => ["-k", k]),
-  ]);
+  type Row = {
+    pid: number;
+    name: string;
+    physFootprint?: number;
+    memAnonPeak?: number;
+    memResidentSize?: number;
+    memCompressed?: number;
+    cpuUsage?: number;
+    execName?: string;
+  };
+  const rows = await pmd3Json<Row[]>(["developer", "dvt", "sysmon", "process", "single", ...TUNNEL, ...keys.flatMap((k) => ["-k", k])]);
   if (!rows) return null;
   return rows
     .map((r) => ({
@@ -161,7 +163,10 @@ export function stream(args: string[], onLine: (j: unknown) => void): { stop(): 
   const read = async (out: ReadableStream<Uint8Array>) => {
     const dec = new TextDecoder();
     let buf = "";
-    for await (const chunk of out) {
+    const reader = out.getReader();
+    for (;;) {
+      const { done, value: chunk } = await reader.read();
+      if (done) break;
       buf += dec.decode(chunk, { stream: true });
       let i = buf.indexOf("\n");
       while (i >= 0) {
