@@ -1292,8 +1292,9 @@ avant lui. Lancés en paire, il échoue deux fois sur deux ; seul, jamais. Ce qu
 - son Auto-GCAS s'arme et ordonne une ressource à pleine poussée (dégagement −22 m) : 0,94 m/s au bout de 2 s ;
 - ni la flotte (`fleet`, comparée entière), ni l'horloge (`clock`), ni le cache du relief du GCAS n'en sont la cause.
 
-Reste à trouver d'où vient la pose de l'appareil repris (`switchVessel`, l'appareil sans pose garée) après un salon.
-Lot à part.
+Le F-35 sans pose garée hérite de l'état au sol de l'A320 au moment du changement (`switchVessel`, la branche
+`onJetStart`). L'écart existe donc déjà dans le repoussage de l'A320 : posé quand le fichier tourne seul, en roulage après
+le salon. C'est là qu'il faut chercher, dans un lot à part.
 
 **Les 117 trous qui restent** (`coverage-baseline.ts`) :
 - les fins (17) : il faut voler un automatisme jusqu'à sa fin ;
