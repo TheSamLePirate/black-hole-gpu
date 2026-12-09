@@ -121,6 +121,39 @@ déclenche toujours la reprise ; invariant et témoins positif/négatif, règle 
 recensement des ressources GPU (octets vivants par créateur), les horodatages par passe (`timestamp-query` existe sur l'iPad),
 une soumission par passe pour isoler celle qui dure, et la bissection par les leviers existants (échelle, eau, décor, ombres).
 
+**Lot 2 — la cause (9 déc. 2026, 03:00–04:10 UTC, runs `ipad-*` sur kerr-mini, serveur du worktree)** :
+
+- **Ce n'est pas la durée des images** : à basse résolution la perte vient aussi ; l'avion figé sur Toulon à 60 images/s
+  (`ipad-frozen`, images de 45–50 ms puis de 16 ms) perd le GPU ~1,5 s après l'arrivée du décor. Ce n'est pas non plus le vol.
+- **Ce n'est ni un noyau ni une passe du décor** : chacun des leviers (`sceneryTraceOn`, `shadeKernel` off ou compilé seul,
+  `sceneryKernelOn`, `nearCellsOn`, `farBuildingsOn`, `sceneryRasterOn`, arbres proches, imposteurs, ombres) coupé seul : perte
+  2 fois sur 2. **Seul `earthScenery = "off"` la supprime** (2 sur 2, 130 s chacun) : il est le seul à ne pas construire la scène.
+- **Le journal des appels WebGPU** (`#vram`, `__bh.bench.gpuOps`, l'appelant de chaque gros appel anonyme) montre l'arrivée de
+  la scène en ~40 ms : `world forests and OSM scenery` 64 Mio, `far buildings records` 72 Mio, `near mesh cells` 85 + 43 Mio,
+  `scenery raster instances` 32 Mio, voitures, lampadaires, carte d'ombre des arbres 32 Mio — ~340 Mio d'un coup —, puis la
+  perte. Les allocations recensées montent alors à ~1,6–1,9 Gio (les 30 premières lignes : 1,25 Gio). Le journal Safari dit
+  `GPUProcessProxy::gpuProcessExited: reason=Crash`, sans rapport jetsam ni `.ips`.
+- **Témoin positif de la mémoire** (`ipad-ballast-toulon`) : Toulon **sans décor** (base 1 117 Mio recensés, tenait 130 s),
+  plus un lest de 256 Mio effacé par le GPU toutes les 8 s : **perte quand le total recensé passe ~1,9–2,1 Gio**. Dans l'espace,
+  le même lest était monté à 3,8 Gio avant que la session ne meure : la limite porte sur l'empreinte du processus GPU, dont le
+  recensement ne voit pas tout (pipelines compilés — les noyaux spécialisés de la Terre font 50–290 k caractères —, copies de
+  transit des `writeTexture`, surfaces du canevas).
+- **Mais la perte est aléatoire** (04:13–04:35 UTC) : le décor « balanced » perd aussi, à ~1,36 Gio recensés seulement, sous
+  le seuil du lest ; « tous les leviers du décor coupés ensemble » perd une fois (~3 s après l'arrivée de la scène, +16 Mio
+  seulement) et tient 150 s l'autre ; le décor complet, avion figé, perd une fois (`ipad-frozen`) et tient 150 s l'autre
+  (`ipad-destroys`). Les essais « un levier à la fois » (un ou deux passages chacun) ne prouvent donc rien levier par levier ;
+  seul « décor off » a tenu à chaque fois (2 sur 2). Les runs qui ont tenu ont suivi le signalement par Sam des fenêtres Safari
+  accumulées (une par session WebDriver, que iPadOS garde) : **la mémoire libre de tout l'iPad**, pas seulement celle du jeu, est
+  désormais la première hypothèse — une allocation Metal refusée sous pression, qui ferait planter le processus GPU (`Crash`,
+  sans jetsam). Rien de prouvé : il faut des séries (5 passages par configuration, les fenêtres fermées et comptées), et
+  `destroyBuffer`/`destroyTexture` sont au journal pour l'hypothèse concurrente (un tampon libéré pendant qu'une image le lit).
+- **Conclusion provisoire (observée, pas encore prouvée par la correction)** : sur l'iPad, Safari tue son processus GPU quand
+  la mémoire disponible ne suffit plus en scène terrestre — ~2 Gio d'allocations WebGPU dans l'essai au lest ; le décor
+  (~0,3–0,8 Gio, arrivé d'un coup) fait passer le seuil. Remèdes à mesurer : un budget mémoire par classe de machine (tier `touch` 8 Go), le décor et ses tampons dimensionnés par ce
+  budget, les pics des cibles recréées (`rgba16float` 132 Mio, pic 342 Mio : les cibles du redimensionnement de la résolution
+  dynamique, recréées toutes les 3–5 s, vivent avec les anciennes), les orthophotos (101 Mio) et la texture `rgba8unorm-srgb` ×5
+  (107 Mio). Le témoin négatif attendu : le décor allumé sous ce budget, plus de perte en 150 s.
+
 ## 0 quater. Le banc de l'iPad : l'arbre local et le cache du lab (9 décembre 2026, décisions de Sam)
 
 Sam : le travail de ce plan se fait **dans un worktree** (`.claude/worktrees/reglages-machines`), ses essais **sur kerr-mini et

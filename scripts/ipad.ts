@@ -150,9 +150,21 @@ class IPad {
   /** The game's tab emptied then closed before the session ends — Sam, 9 Dec 2026: every run left its Safari tab open,
    *  the game still loaded in it (its memory, its GPU device) beside the next run's, on an 8 GB iPad that loses its GPU. */
   async close() {
-    await this.wd("POST", "/url", { url: "about:blank" }).catch(() => {});
-    await this.wd("DELETE", "/window").catch(() => {});
-    await req(this.base, "DELETE", `/session/${this.sid}`).catch(() => {});
+    // (each step said when it fails — Sam, 9 Dec 2026: every run left a new Safari window on the iPad)
+    const step = (what: string, p: Promise<unknown>) =>
+      p.then(
+        (v) => v,
+        (e) => say(`close: ${what} failed — ${String(e).slice(0, 160)}`),
+      );
+    const handles = (await step("window handles", this.wd("GET", "/window/handles"))) as string[] | undefined;
+    await step("about:blank", this.wd("POST", "/url", { url: "about:blank" }));
+    // (every tab of the session's window closed — a page reloaded after a GPU loss may have opened none, but be sure)
+    for (const h of handles ?? [null]) {
+      if (h) await step("switch", this.wd("POST", "/window", { handle: h }));
+      await step("close window", this.wd("DELETE", "/window"));
+    }
+    await step("end session", req(this.base, "DELETE", `/session/${this.sid}`));
+    say(`closed (${handles?.length ?? "?"} window handle(s))`);
     this.drv.kill();
   }
 }
@@ -370,7 +382,7 @@ async function diag(ipad: IPad) {
       .js(`const L = document.getElementById("loading"); let p = null; try { p = __bh.game.perf(); } catch {}
         let d = null; try { d = __bh.graphicsDiagnostic(); } catch {} let v = null; try { v = __bh.bench.vram(); } catch {} let pend = null; try { const c = __bh.renderer.compileReport(); pend = Array.isArray(c.pending) ? c.pending.length : c.pending; } catch {}
         return { loading: L ? (L.classList.contains("done") ? "done" : (L.querySelector(".ld-stage")?.textContent || "") + " " + (L.querySelector(".ld-pct")?.textContent || "")) : "done",
-          vram: v, pending: pend, frozen: !!window.__ipadFrozen, fps: p && p.loopFps, gpuMs: p && p.gpuFrameMs, tier: p && p.tier && p.tier.label, stage: d && d.stage, status: d && d.status,
+          vram: v, pending: pend, frozen: !!window.__ipadFrozen, shade: window.__bh && __bh.renderer ? __bh.renderer.shadeDispatched : null, fps: p && p.loopFps, gpuMs: p && p.gpuFrameMs, tier: p && p.tier && p.tier.label, stage: d && d.stage, status: d && d.status,
           events: d && d.events ? d.events.length : 0, last: d && d.events && d.events.length ? d.events[d.events.length - 1] : null };`)
       .catch((e) => ({ lost: String(e).slice(0, 200) }));
     say(`  ${JSON.stringify(s)}`);
@@ -378,6 +390,30 @@ async function diag(ipad: IPad) {
     const lostNow = s.status === "failed" || /^device-lost/.test(String(s.last?.kind ?? ""));
     if (lostNow) {
       printCensus("before the loss (the last poll's)");
+      // (the last WebGPU calls the page made — `#vram` — and the loss's time on the same clock, performance.now)
+      if (vramOn) {
+        const o = await ipad
+          .js(`let ops = null; try { ops = __bh.bench.gpuOps(); } catch {} let lostAt = null;
+            try { const d = __bh.graphicsDiagnostic(); const e = d.events.find((x) => /^device-lost/.test(x.kind)); lostAt = e ? e.atMs : null; } catch {}
+            return { ops, lostAt, now: Math.round(performance.now()), diagNow: (() => { try { return __bh.graphicsDiagnostic().elapsedMs; } catch { return null; } })() };`)
+          .catch(() => null);
+        if (o?.ops) {
+          console.log(
+            `DIAG-OPS the last ${o.ops.length} WebGPU calls (page clock now ${o.now} ms; the loss at ${o.lostAt} ms of the diagnostic, whose clock reads ${o.diagNow} now)`,
+          );
+          // (the allocations of 1 MiB or more over the whole log — their churn —, then the last calls)
+          const line = (x: { at: number; op: string; size: number; label: string }) =>
+            console.log(`  ${String(x.at).padStart(7)} ${x.op} ${x.size} ${x.label}`);
+          console.log("DIAG-OPS allocations ≥ 1 MiB");
+          for (const x of o.ops) if (/^create(Buffer|Texture)/.test(x.op) && x.size >= 1 << 20) line(x);
+          // (the rare calls of the whole log — all but the frame's submissions, uniforms and tile uploads)
+          console.log("DIAG-OPS rare calls");
+          for (const x of o.ops)
+            if (x.op !== "submit" && !/writeUniform|^orthophotos$|^earth tiles$/.test(x.label) && !/^write/.test(x.op)) line(x);
+          console.log("DIAG-OPS the last 160");
+          for (const x of o.ops.slice(-160)) line(x);
+        }
+      }
       if (untilLoss) break;
     }
     if (vramOn) census = await ipad.js("try { return __bh.bench.vramCensus(30); } catch { return null; }").catch(() => census);

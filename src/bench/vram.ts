@@ -118,4 +118,99 @@ export function installVramHook() {
       return ds.call(this);
     };
   }
+  installOpLog();
+}
+
+/** One WebGPU call in the log: when [ms since the page's start], what, its label, its size [bytes or texels]. */
+export interface GpuOp {
+  at: number;
+  op: string;
+  label: string;
+  size: number;
+}
+const OPS_MAX = 4000;
+const ops: GpuOp[] = [];
+const note = (op: string, label: string | undefined, size = 0) => {
+  // (the frame's small writes — uniforms — left out; consecutive submissions counted in one entry: the log keeps what is rare)
+  if ((op === "writeBuffer" || op === "writeTexture") && size < 65536) return;
+  const last = ops[ops.length - 1];
+  if (op === "submit" && last?.op === "submit") {
+    last.size++;
+    last.label = `until ${Math.round(performance.now())}`;
+    return;
+  }
+  ops.push({ at: Math.round(performance.now()), op, label: label || "", size: op === "submit" ? 1 : size });
+  if (ops.length > OPS_MAX) ops.shift();
+};
+
+/**
+ * The last OPS_MAX WebGPU calls the page made — allocations, uploads, pipelines, submissions — with `#vram` (PLAN-REGLAGES-MACHINES
+ * M2, 9 Dec 2026: Safari's GPU process crashes on the iPad with no report; the page's JavaScript lives on after the loss, so what it
+ * was sending just before is read here). Null without the hook.
+ */
+export function gpuOps(): GpuOp[] | null {
+  return installed ? ops.slice() : null;
+}
+
+function installOpLog() {
+  const P = GPUDevice.prototype as unknown as Record<string, (...a: unknown[]) => unknown>;
+  const Q = GPUQueue.prototype as unknown as Record<string, (...a: unknown[]) => unknown>;
+  const wrap = (
+    proto: Record<string, (...a: unknown[]) => unknown>,
+    name: string,
+    info: (a: unknown[]) => [string | undefined, number],
+  ) => {
+    const f = proto[name];
+    if (typeof f !== "function") return;
+    proto[name] = function (this: unknown, ...a: unknown[]) {
+      try {
+        const [label, size] = info(a);
+        // (an unlabelled call named by its caller — the stack's first frame out of this file —: the iPad's 1 MiB writes had no name)
+        const who =
+          label ||
+          (name !== "submit" && size >= 65536
+            ? `@${(new Error().stack ?? "")
+                .split("\n")
+                .map((l) => l.trim())
+                .filter((l) => l && l !== "Error")
+                .slice(1, 4)
+                .join(" < ")
+                .replace(/https?:\/\/[^/]+\//g, "")}`
+            : label);
+        note(name, who, size);
+      } catch {}
+      return f.apply(this, a);
+    };
+  };
+  type D = { label?: string; size?: unknown; code?: string };
+  const extent = (s: unknown) => {
+    const e = s as GPUExtent3DDict & number[];
+    return (e.width ?? e[0] ?? 1) * (e.height ?? e[1] ?? 1) * (e.depthOrArrayLayers ?? e[2] ?? 1);
+  };
+  wrap(P, "createTexture", (a) => [(a[0] as D).label, extent((a[0] as D).size)]);
+  wrap(P, "createBuffer", (a) => [(a[0] as D).label, Number((a[0] as D).size)]);
+  wrap(P, "createShaderModule", (a) => [(a[0] as D).label, (a[0] as D).code?.length ?? 0]);
+  for (const n of ["createComputePipeline", "createComputePipelineAsync", "createRenderPipeline", "createRenderPipelineAsync"])
+    wrap(P, n, (a) => [(a[0] as D).label, 0]);
+  wrap(Q, "writeBuffer", (a) => [(a[0] as D).label, (a[2] as ArrayBufferView | ArrayBuffer).byteLength ?? 0]);
+  wrap(Q, "writeTexture", (a) => [
+    ((a[0] as { texture?: D }).texture as D)?.label,
+    (a[1] as ArrayBufferView | ArrayBuffer).byteLength ?? 0,
+  ]);
+  wrap(Q, "copyExternalImageToTexture", (a) => [((a[1] as { texture?: D }).texture as D)?.label, extent(a[2])]);
+  wrap(Q, "submit", (a) => [String((a[0] as unknown[]).length), 0]);
+  // (the destructions too — a buffer freed while a submitted frame still reads it is a suspect of the iPad's crash)
+  const destroyed = (proto: Record<string, (...a: unknown[]) => unknown>, kind: string) => {
+    const f = proto.destroy;
+    if (typeof f !== "function") return;
+    proto.destroy = function (this: { label?: string; size?: number; width?: number; height?: number }) {
+      try {
+        const size = this.size ?? (this.width ?? 0) * (this.height ?? 0);
+        if (size >= 65536) note(`destroy${kind}`, this.label, size);
+      } catch {}
+      return f.apply(this);
+    };
+  };
+  destroyed(GPUBuffer.prototype as unknown as Record<string, (...a: unknown[]) => unknown>, "Buffer");
+  destroyed(GPUTexture.prototype as unknown as Record<string, (...a: unknown[]) => unknown>, "Texture");
 }

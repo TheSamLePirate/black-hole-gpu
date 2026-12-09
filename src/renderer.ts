@@ -4610,7 +4610,11 @@ export class Renderer {
     if (this.treeImpostors && this.sceneryRaster && !this.treeImpostors.ready) void this.treeImpostors.bake();
     this.earthScenery.impostorsOn = this.treeImpostorsOn && !!this.treeImpostors?.ready;
     this.earthScenery.nearGeometryOn = this.nearTreeGeometryOn && !!this.sceneryRaster?.nearTrees.ready;
-    f.set(this.earthScenery.params(), PARAMS.scenery);
+    const scp = this.earthScenery.params();
+    // (a measure lever — the iPad's GPU loss, PLAN-REGLAGES-MACHINES M2 lot 2, 9 Dec 2026: the kernels keep the scenery's code,
+    // their walks through it skipped at run time — P.scenery[0].w and [2].w, every HAS_SCENERY walk's guard)
+    if (!this.sceneryTraceOn) (scp[3] = 0), (scp[11] = 0);
+    f.set(scp, PARAMS.scenery);
     if (!o.probe && this.character?.active && this.character.body === "earth")
       this.character.groundPatch.build(this.character.q, this.character.up(), (q) => this.character!.rawHeight(q), this.earthTiles.stamp);
     const walking = this.character?.active && this.character.ours && this.character.body === "earth" ? this.character.groundPatch : null;
@@ -4821,7 +4825,9 @@ export class Renderer {
     // process) falls while they load, not in the frame they appear (E2E campaign item 5) —, and their bits
     // switched on only once it is there: until then their params stay zero, the kernel without them draws on
     const surfaceAsked = this.earthSurface.active || this.earthSurface.pending;
-    const sceneryAsked = this.earthScenery.active || this.earthScenery.pending;
+    // (sceneryKernelOn false — a measure lever, the iPad's GPU loss, 9 Dec 2026 —: the scenery's data loaded and sent, its kernels' bit
+    // never asked for nor switched on)
+    const sceneryAsked = (this.earthScenery.active || this.earthScenery.pending) && this.sceneryKernelOn;
     const ahead = this.featureKey | (surfaceAsked ? 4096 : 0) | (sceneryAsked ? 8192 : 0);
     if (!o.probe) {
       this.aheadKey = this.firstFrameDoneAt && ahead !== this.featureKey ? ahead : -1;
@@ -4830,7 +4836,11 @@ export class Renderer {
     const surfaceOn = this.earthSurface.active && this.kernelReady(this.featureKey | 4096) && this.rasterReady(this.featureKey | 4096);
     if (surfaceOn) this.featureKey |= 4096;
     else f.fill(0, PARAMS.surface, PARAMS.surface + PARAMS_SIZE.surface);
-    const sceneryOn = this.earthScenery.active && this.kernelReady(this.featureKey | 8192) && this.rasterReady(this.featureKey | 8192);
+    const sceneryOn =
+      this.sceneryKernelOn &&
+      this.earthScenery.active &&
+      this.kernelReady(this.featureKey | 8192) &&
+      this.rasterReady(this.featureKey | 8192);
     if (sceneryOn) this.featureKey |= 8192;
     else f.fill(0, PARAMS.scenery, PARAMS.scenery + PARAMS_SIZE.scenery);
     if (!o.probe) {
@@ -7838,11 +7848,14 @@ export class Renderer {
     // (a rate above 1: the frame's pattern alone, its threads packed — and the pixels it leaves marked for resolve)
     // (the Earth's leftovers' kernel: none on another world's raster — bodyLite takes every pixel)
     const shade =
-      !quality && hint && this.rasterPrimaryOn && !this.rasterShadeLate && !this.bodyRasterNow ? this.traceVariant("shade") : null;
+      !quality && hint && this.rasterPrimaryOn && !this.rasterShadeLate && !this.bodyRasterNow && this.shadeKernel !== "off"
+        ? this.traceVariant("shade")
+        : null;
     // (at every rate since 3 Dec 2026: at 1 its only work the marks of an earlier frame where the raster covers nothing now taken off — a
     // crown's copies in a pan, resolve's two frames' keep — PROBLEMES « Toulon-Hyères : copies en chevrons »; cost not measured)
     const mark = shade ? this.traceVariant("shadeMark") : null;
-    if (shade && hint && (this.rasterRate === 1 || mark)) {
+    this.shadeDispatched = false;
+    if (shade && hint && (this.rasterRate === 1 || mark) && this.shadeKernel === "on") {
       // (the frame's pattern's block — trace.wgsl rasterPixel: 2 × 1, 2 × 2, 4 × 2, 4 × 4 —: a thread a block)
       const bw = this.rasterRate >= 8 ? 4 : this.rasterRate > 1 ? 2 : 1;
       const bh = this.rasterRate >= 16 ? 4 : this.rasterRate > 2 ? 2 : 1;
@@ -7860,6 +7873,7 @@ export class Renderer {
         if (!liteAll) {
           sp.setPipeline(shade);
           sp.dispatchWorkgroups(Math.ceil(sx / 8), Math.ceil(sy / 8));
+          this.shadeDispatched = true;
         }
         if (mark) {
           sp.setPipeline(mark);
@@ -12192,6 +12206,17 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
   }
   /** the trees drawn as raster instances under earthPipeline "raster" (a switch for comparisons: off, the grid walked) */
   sceneryRasterOn = true;
+  /** a measure lever (9 Dec 2026, the iPad's GPU loss): false keeps the scenery's code in the tracer's kernels but skips its
+   *  walks at run time (P.scenery's on words at 0) — the image then wrong */
+  sceneryTraceOn = true;
+  /** a measure lever (9 Dec 2026, the iPad's GPU loss): the raster's leftovers' kernel (C17 `shade`, + `shadeMark`) — "on" as
+   *  ever, "compiled-only" asked for (compiled) but never dispatched, "off" never asked for — the image then wrong */
+  shadeKernel: "on" | "compiled-only" | "off" = "on";
+  /** a measure lever (9 Dec 2026, the iPad's GPU loss): false never asks for the scenery's kernel bit (8192) — its data still
+   *  loaded and sent, its code out of every kernel, the scenery not drawn by the tracer */
+  sceneryKernelOn = true;
+  /** C17's `shade` dispatched at the last frame (not `liteAll`) — what the iPad's bisection reads */
+  shadeDispatched = false;
   /** the trees' proxies' detail (system/scenery-raster.ts SceneryRasterLod; a switch for comparisons) */
   get sceneryRasterLod(): SceneryRasterLod {
     return this.sceneryRaster?.getLod() ?? { ...SCENERY_RASTER_LOD };

@@ -1329,6 +1329,7 @@ The other members tests read:
 | `earthHorizons` | EarthHorizons \| null | H5, the Earth's horizons in 8 directions on the relief cache's levels 4–6 (`system/earth-horizons.ts`; made with the cache): `stats()` — `levels` (each `{ level, published: { i, j, gen } \| null, weight, bakes }`: its window, the cache's generation it was baked from, its weight faded in to 1 over 1.5 s), `baking` (`{ level, row }` or null), `rows` a band, `lastMs` (the band's GPU time, the profiler on), `bands`, `lastBakeMs` (a whole level, first band to publication), `bytes`. Read by the raster's ground (`liteSun`) and the tracer's (`earthGround`) past the shadow cascades; `liteSkip` 1048576 skips the read; the setting `horizonMaps` off: none. `tests/e2e/earth-horizons.e2e.test.ts` |
 | `earthHorizonTable(slot)` | Promise<{ headers, nodes, terrainCache }> | a diagnostic: the Earth's horizons as the tracer reads them — the three levels' headers (8 floats each: the window's reference, nodes a radian, D_bake [m], weight, the cache level) and level `slot`'s (0–2: levels 4–6) 257² node records (8 floats a node: two sine bytes a float, three blocker steps a float, the node's height [m]) |
 | `horizonKeep`, `horizonFarAlpha` | boolean | the horizon's fixes (post.wgsl, docs/progress/HORIZON-FLICKER.md): a pixel of the raster's ground never rebuilt from the tracer's samples in `resolve`; its temporal history longer (α down to 1/16) where it barely moves on the image — switches for comparisons, default true |
+| `sceneryTraceOn`, `sceneryKernelOn`, `shadeKernel`, `shadeDispatched` | boolean, boolean, `"on" \| "compiled-only" \| "off"`, boolean (read) | measure levers of PLAN-REGLAGES-MACHINES M2 (the iPad's GPU loss, 9 Dec 2026), all default on: `sceneryTraceOn` false skips the tracer's walks through the scenery at run time (its params' `[0].w`, `[2].w` zeroed, the kernels unchanged); `sceneryKernelOn` false never asks for the scenery's kernel bit (8192), its data still loaded and sent; `shadeKernel` the Earth's leftovers' kernel (C17 `shade`) — `"compiled-only"` compiled, never dispatched, `"off"` neither; `shadeDispatched` whether it ran in the last frame. Not player settings |
 | `sceneryRasterOn`, `sceneryRasterLod`, `treeMinPx` | boolean, `{ nearM, near, far }`, number | the trees drawn as raster instances under the raster pipeline (default true; off: the forest's grid walked), their proxies' detail (`SCENERY_RASTER_LOD`), the least projected radius [px] of a tree drawn (smaller: the ground's imagery) |
 | `rasterJitter` | `"gauss" \| "halton"` | the raster's sub-pixel jitter: each pixel's own (default) or a frame-wide Halton offset shared by the projection and the rays (worse in motion: kept for comparisons) |
 | `taauOn`, `taauSigma`, `taauNative` | boolean, number, number | the temporal upsampling under the render scale (post.wgsl `taau`; off by default — no better than the display's Catmull–Rom at sparse shading, 2–3 ms more), its kernel's σ [output px], the native result's weight in its history |
@@ -3733,6 +3734,21 @@ estimate as `vram()` (descriptors, not the driver's figure). Null without the ho
 __bh.bench.vramCensus(10)
 ```
 *Used in:* `scripts/ipad.ts diag` (with `--vram`).
+
+### `__bh.bench.gpuOps()` → `{ at, op, label, size }[] | null`
+
+The last 4 000 WebGPU calls the page made, oldest first (9 Dec 2026, PLAN-REGLAGES-MACHINES M2 — Safari's GPU process on the
+iPad crashes with no report, the page lives on: what it sent just before is read here). `at` is `performance.now()` in ms;
+`op` is `createBuffer`, `createTexture`, `createShaderModule`, the pipeline creators, `writeBuffer`, `writeTexture`,
+`copyExternalImageToTexture`, `submit` (consecutive ones merged, `size` = how many), `destroyBuffer`, `destroyTexture`;
+`size` in bytes (texels for a texture, characters for a module). Writes and destructions under 64 KiB are left out. An
+unlabelled call of 64 KiB or more is named by its caller (`@function@chunk:line:col < …`, the stack's three frames). Null
+without the `#vram` hook.
+
+```js
+__bh.bench.gpuOps().filter((o) => o.op.startsWith("destroy"))
+```
+*Used in:* `scripts/ipad.ts diag --vram` (the allocations ≥ 1 MiB, the rare calls, the last 160, printed at the loss).
 
 ---
 
