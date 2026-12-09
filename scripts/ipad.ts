@@ -31,6 +31,7 @@
 import { mkdirSync } from "node:fs";
 import {
   battery,
+  cleanApps,
   crashReports,
   followApps,
   followFps,
@@ -72,20 +73,7 @@ const BREW = "/opt/homebrew/bin";
  * Kept: Tailscale (the run's way to the server) and NordVPN. Only with --clean (Sam uses the iPad meanwhile: 9 Dec 2026, a run stopped his T3 Code, YouTube, Notes — never by default).
  */
 function cleanIpad() {
-  const r = Bun.spawnSync(["xcrun", "devicectl", "device", "info", "processes", "--device", IPAD_UDID], { stderr: "ignore" });
-  const stopped: string[] = [];
-  for (const line of r.stdout.toString().split("\n")) {
-    const m = line.match(/^(\d+)\s+(\/\S.*?)\s*$/);
-    if (!m) continue;
-    const path = m[2]!;
-    // (an app's own executable — not its extensions —: …/Bundle/Application/<id>/<Name>.app/<exe>)
-    if (!/\/Bundle\/Application\/[^/]+\/[^/]+\.app\/[^/]+$/.test(path) || /Tailscale|NordVPN/.test(path)) continue;
-    Bun.spawnSync(["xcrun", "devicectl", "device", "process", "terminate", "--device", IPAD_UDID, "--pid", m[1]!], {
-      stdout: "ignore",
-      stderr: "ignore",
-    });
-    stopped.push(path.split("/").pop()!);
-  }
+  const stopped = cleanApps();
   say(`iPad cleaned: ${stopped.length ? stopped.join(", ") : "no app running"} stopped`);
 }
 

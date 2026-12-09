@@ -142,6 +142,11 @@ bun scripts/remote.ts run --cpu --name ipad-smoke -- env E2E=1 E2E_DEVICE=ipad \
   WebKit garde pour l'inspecteur le contenu des réponses dans la mémoire de la page — les milliers de tuiles de la Terre — ; à KLAX,
   l'atterrissage de l'A320 a perdu le processus GPU avec lui, là où la même page sans le pont tenait (`ipad.ts diag`). Ses appels
   (`Network.*`) ne font alors rien ; les erreurs de la page arrivent toujours par `Runtime`. Taille du tampon non mesurée.
+- **Départ et échec (9 déc. 2026, demande de Sam)** : `E2E_IPAD_CLEAN=1` ferme toutes les apps (Safari compris) avant la session ;
+  `E2E_IPAD_MIN_AVAIL_MIB` attend que la mémoire disponible de l'iPad remonte (5 min au plus ; la mémoire au départ est toujours dite :
+  `ipad: start: …`). Le processus GPU de Safari tué (journal système) fait échouer le test **aussitôt**, avec sa cause (`ipad: LOST …`),
+  au lieu d'attendre des minutes sur une page rechargée. Suivre en direct : `bun scripts/remote.ts logs <id> -f` ; un lancement qui
+  ne part pas (le transfert vers le mini bloqué) est arrêté après 2 min et repris (`remote.ts`).
 - **Il faut** : `E2E_URL` en HTTPS (WebGPU), le serveur du lab à jour (§ « Quel code est testé ? »), le tunnel de
   pymobiledevice3 ; `E2E_IPAD_KILL_LEFTOVER=1` (autorisé par Sam, jamais par défaut) arrête avant la session les pages de
   256 Mio ou plus (`E2E_IPAD_KILL_LEFTOVER_MIB`) laissées par les essais précédents.

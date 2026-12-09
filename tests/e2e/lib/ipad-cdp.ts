@@ -15,7 +15,7 @@
 // lab's server serves the Earth's data). Page.addScriptToEvaluateOnNewDocument is tried, and its scripts are also run on the
 // current page of the same origin before each navigation (what the boot sets there — localStorage — is then in place).
 // docs/IPAD-TESTS.md.
-import { followSyslog, IPAD_UDID, processes, safariOf } from "../../../scripts/ipad-device";
+import { cleanApps, followSyslog, IPAD_UDID, processes, safariOf, systemMemory } from "../../../scripts/ipad-device";
 import type { Cdp } from "./cdp";
 
 const PMD3 = `${process.env.HOME}/.venvs/pmd3/bin/pymobiledevice3`;
@@ -91,12 +91,43 @@ export async function launchIpad(): Promise<Cdp> {
   // (no Fetch interception on the iPad: the Earth's data from the lab's server)
   process.env.E2E_EARTH_DATA ??= "off";
   if (process.env.E2E_IPAD_KILL_LEFTOVER === "1") await killLeftover();
+  // (E2E_IPAD_CLEAN=1: every app stopped first, Safari with them — Sam's leave, 9 Dec 2026 —; E2E_IPAD_MIN_AVAIL_MIB: then waited for
+  // until the device's available memory is back to that much, 5 min at most — after a loss it comes back over minutes: 3.3 to 4.7 GiB
+  // at the start of runs minutes apart, the margin of a whole landing at KLAX; the start's memory said either way)
+  if (process.env.E2E_IPAD_CLEAN === "1") {
+    const stopped = cleanApps();
+    say(`cleaned: ${stopped.length ? stopped.join(", ") : "no app running"} stopped`);
+  }
+  const want = Number(process.env.E2E_IPAD_MIN_AVAIL_MIB || 0);
+  for (let t0 = Date.now(); ; ) {
+    const m = await systemMemory().catch(() => null);
+    if (!m) break;
+    if (m.availMiB >= want || Date.now() - t0 > 300_000) {
+      say(`start: ${m.availMiB} MiB available (est.), ${m.freeMiB} free, ${m.compressedMiB} compressed${want ? ` — ${want} wanted` : ""}`);
+      break;
+    }
+    await Bun.sleep(10_000);
+  }
   // (the iPad's system log through the session — jetsam's kills, Safari's GPU process gone —: a GPU lost in a test said with its
   // cause; the least memory jetsam counted, at the close)
   let least = Number.POSITIVE_INFINITY;
+  // (Safari's GPU process killed — jetsam, or a crash —: the test fails at once with that cause, its calls under way and the next ones
+  // refused; it waited minutes before on a page that had reloaded — Sam, 9 Dec 2026: « dommage les fois où le test dure hyper longtemps
+  // alors qu'il a échoué dès le début »)
+  let killed: string | null = null;
+  let onKilled: (() => void) | null = null;
   const syslog = followSyslog((line, avail) => {
     if (avail !== undefined) least = Math.min(least, avail);
     say(`SYSLOG ${line}`);
+    if (
+      !killed &&
+      (/killing process \d+ \[com\.apple\.WebKit\.GPU\]/.test(line) ||
+        /MobileSafari.*GPUProcessProxy::gpuProcessExited: reason=Crash/.test(line))
+    ) {
+      killed = `the iPad's GPU process was killed (${/killing process/.test(line) ? "jetsam, the device's memory" : "crash"}) — ${line.slice(0, 160)}`;
+      say(`LOST ${killed}`);
+      onKilled?.();
+    }
   });
   const s = await session(4500 + Math.floor(Math.random() * 400));
   const token = `${Date.now()}-${Math.floor(Math.random() * 1e6)}`;
@@ -140,6 +171,7 @@ export async function launchIpad(): Promise<Cdp> {
       pending.delete(k);
     }
   };
+  onKilled = () => failAll(killed ?? "the iPad's GPU process was killed");
   const connect = async (url: string) => {
     ws = new WebSocket(url);
     await new Promise((ok, no) => {
@@ -168,6 +200,7 @@ export async function launchIpad(): Promise<Cdp> {
   const raw = <T>(method: string, params: object = {}, timeoutS = CDP_TIMEOUT_S) =>
     new Promise<T>((ok, fail) => {
       if (gone) return fail(new Error(gone));
+      if (killed) return fail(new Error(killed));
       const k = ++id;
       const timer = setTimeout(() => {
         pending.delete(k);

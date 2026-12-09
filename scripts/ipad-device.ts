@@ -114,6 +114,29 @@ export interface SystemMemory {
   wiredMiB: number;
   cpuLoad: number;
 }
+/**
+ * Every app of the iPad stopped (devicectl; Safari with them), but Tailscale and NordVPN (the run's way to the lab): the GPU's loss is
+ * jetsam's, the device's available memory its limit, what other apps hold counting against the game. Sam's leave since the evening of
+ * 9 Dec 2026 (« full control on iPad »); before, never without asking. The apps stopped, by name.
+ */
+export function cleanApps(): string[] {
+  const r = Bun.spawnSync(["xcrun", "devicectl", "device", "info", "processes", "--device", IPAD_UDID], { stderr: "ignore" });
+  const stopped: string[] = [];
+  for (const line of r.stdout.toString().split("\n")) {
+    const m = line.match(/^(\d+)\s+(\/\S.*?)\s*$/);
+    if (!m) continue;
+    const path = m[2]!;
+    // (an app's own executable — not its extensions —: …/Bundle/Application/<id>/<Name>.app/<exe>)
+    if (!/\/Bundle\/Application\/[^/]+\/[^/]+\.app\/[^/]+$/.test(path) || /Tailscale|NordVPN/.test(path)) continue;
+    Bun.spawnSync(["xcrun", "devicectl", "device", "process", "terminate", "--device", IPAD_UDID, "--pid", m[1]!], {
+      stdout: "ignore",
+      stderr: "ignore",
+    });
+    stopped.push(path.split("/").pop()!);
+  }
+  return stopped;
+}
+
 /** The whole device's memory now (sysmon system). */
 export async function systemMemory(): Promise<SystemMemory | null> {
   const out = await pmd3(["developer", "dvt", "sysmon", "system", ...TUNNEL]);

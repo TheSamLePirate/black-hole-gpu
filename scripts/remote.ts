@@ -233,8 +233,16 @@ async function sync(id?: string) {
       stdout: "pipe",
       stderr: "inherit",
     });
+    // (a transfer that hangs — 9 Dec 2026, twice: the launch stuck after « not pulled », nothing started on the mini, nothing said —:
+    // stopped after 2 min and tried again)
+    const stall = setTimeout(() => {
+      console.error("remote: rsync stalled 2 min — stopped");
+      rs.kill();
+    }, 120_000);
     stats = await new Response(rs.stdout).text();
-    if ((await rs.exited) === 0) break;
+    const code = await rs.exited;
+    clearTimeout(stall);
+    if (code === 0) break;
     if (attempt === 3) die(`rsync failed 3 times — is ${HOST} reachable? (ssh ${HOST} true)`);
     console.error(`remote: rsync cut short, again (${attempt + 1}/3)…`);
     await Bun.sleep(3000);
