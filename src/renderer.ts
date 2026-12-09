@@ -13567,6 +13567,10 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
             this.streetSceneUnlisten?.();
             this.streetSceneUnlisten = streetPool().listen((c) => scene.streetCellArrived(c.x, c.y));
             scene.streetHas = (x, y) => streetPool().has(x, y);
+            scene.streetComing = (x, y) => {
+              const p = streetPool();
+              return p.asked ? p.coming(x, y) : !p.has(x, y);
+            };
           }
           this.streetFar.reachM = this.lightScenery ? LAMP_FAR_REACH_LIGHT_M : LAMP_FAR_REACH_M;
           this.streetFar.update(this.farEye, box, this.earthTiles.nightRoads, performance.now(), {

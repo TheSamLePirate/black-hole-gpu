@@ -1085,7 +1085,8 @@ chaque image touchée, profileur sur chaque image, médianes de 40 images profil
   0, réseau en série dans la scène) ; il nomme les cellules absentes ou incomplètes (`streetMissing`), la scène est
   redemandée quand le pool des rues les rend (`scenery.ts streetCellArrived`, au plus toutes les 20 s) ; **`lightSceneryOnce`**
   (9 déc. 2026, décision de Sam, auto au tier ≤ 1, le standard inchangé) : la scène complète n'est demandée qu'une fois les cellules
-  de rues à 3,7 km de son centre rendues (`STREETS_FIRST_M`, 120 s au plus, `streetsFirstWaiting`), la scène rapide dessinée
+  de rues à 3,7 km de son centre rendues (`STREETS_FIRST_M`, 120 s au plus, `streetsFirstWaiting` ; seules celles que le pool des rues
+veut encore et n'a pas ratées, `CellPool.coming` — à KLAX, 15 cellules jamais voulues tenaient l'attente jusqu'au plafond), la scène rapide dessinée
   en attendant — un seul build au lieu de deux (sur l'iPad à KLAX, le second, l'ancien décor encore tenu, fermait le processus
   GPU : 2 runs sur 2) ; gain non mesuré au moment du lot ;
   `streetCellComplete` (drapeau `CellStreetFlag.Built`) refuse les cellules incomplètes du cache.

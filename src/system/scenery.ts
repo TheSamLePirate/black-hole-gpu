@@ -55,10 +55,12 @@ const STREET_REBUILD_MS = 20_000;
  *  3.54 km) and a margin, as a film's first scene (readiness.ts NEAR_FIRST_M) [m]; and how long it waits for them at most [ms] */
 export const STREETS_FIRST_M = 3700;
 export const STREETS_FIRST_CAP_MS = 120_000;
-/** How many of the street cells about a full scene's centre [° WGS84] the streets' pool has not handed yet (lightSceneryOnce). */
-export function streetsFirstMissing(lat: number, lon: number, has: (x: number, y: number) => boolean): number {
+/** How many of the street cells about a full scene's centre [° WGS84] are still to come from the streets' pool (lightSceneryOnce):
+ *  `coming` — wanted, not handed, not failed (CellPool.coming). A cell the pool does not want never comes: not waited for (on the
+ *  iPad over KLAX, 9 Dec 2026, 15 such cells held the scene to the 120 s cap). */
+export function streetsFirstMissing(lat: number, lon: number, coming: (x: number, y: number) => boolean): number {
   let n = 0;
-  for (const { x, y } of tilesWithin(15, lat, lon, STREETS_FIRST_M)) if (!has(x, y)) n++;
+  for (const { x, y } of tilesWithin(15, lat, lon, STREETS_FIRST_M)) if (coming(x, y)) n++;
   return n;
 }
 /** the quick first scene's box, a share of the reach's (~2 km round its centre at the very far reach), asked while no drawn
@@ -399,8 +401,9 @@ export class EarthScenery {
         this.holdKey = c.key;
         this.holdSince = now;
       }
-      const has = this.streetHas;
-      this.streetsFirstWaiting = now - this.holdSince < STREETS_FIRST_CAP_MS ? (has ? streetsFirstMissing(c.lat, c.lon, has) : 1) : 0;
+      // (the streets' pool not yet made, or not yet asked for any cell: waited for — it asks within seconds of the quick scene)
+      const coming = this.streetComing;
+      this.streetsFirstWaiting = now - this.holdSince < STREETS_FIRST_CAP_MS ? (coming ? streetsFirstMissing(c.lat, c.lon, coming) : 1) : 0;
       if (this.streetsFirstWaiting > 0) return;
     } else this.streetsFirstWaiting = 0;
     if (key !== this.requested) this.failures = 0;
@@ -697,6 +700,9 @@ export class EarthScenery {
   streetHas: ((x: number, y: number) => boolean) | null = null;
   /** (lightSceneryOnce — renderer.ts from settings) a full scene asked only once the street cells about its centre are in */
   streetsFirst = false;
+  /** (lightSceneryOnce) whether a street cell is still to come from the streets' pool (renderer: CellPool.coming, every cell while
+   *  the pool has been asked for none); null: the pool not made yet */
+  streetComing: ((x: number, y: number) => boolean) | null = null;
   /** (lightSceneryOnce) the street cells the next full scene waits for (0: none, or not held) */
   streetsFirstWaiting = 0;
   private holdKey = "";
