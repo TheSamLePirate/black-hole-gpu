@@ -50,8 +50,17 @@ export function sceneryFrame(lat: number, lon: number) {
   };
 }
 export function localPoint(frame: ReturnType<typeof sceneryFrame>, lat: number, lon: number, h: number): Vec3 {
-  const p = geodeticToCart(WGS84_A, WGS84_F, lat * D, lon * D, h).map((v, i) => v - frame.origin[i]!) as Vec3;
-  return [frame.east, frame.north, frame.up].map((v) => v[0] * p[0] + v[1] * p[1] + v[2] * p[2]) as Vec3;
+  // (PLAN-REGLAGES-MACHINES M2, 9 Dec 2026: the same operations in the same order — the same bits — without the two mapped arrays and
+  // their closures: called for every point of every footprint, 95 MiB allocated by a Los Angeles scene's builds)
+  const c = geodeticToCart(WGS84_A, WGS84_F, lat * D, lon * D, h);
+  const o = frame.origin;
+  const p0 = c[0]! - o[0]!,
+    p1 = c[1]! - o[1]!,
+    p2 = c[2]! - o[2]!;
+  const e = frame.east,
+    n = frame.north,
+    u = frame.up;
+  return [e[0] * p0 + e[1] * p1 + e[2] * p2, n[0] * p0 + n[1] * p1 + n[2] * p2, u[0] * p0 + u[1] * p1 + u[2] * p2];
 }
 export function sceneryCentre(lat: number, lon: number) {
   const y = Math.round(lat / 0.005) * 0.005;

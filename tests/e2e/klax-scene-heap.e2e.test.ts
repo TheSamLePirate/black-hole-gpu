@@ -51,15 +51,49 @@ describe.skipIf(!E2E)("the heaps when Los Angeles's scenery arrives (probe)", ()
     await app.waitFor(`__bh.fleet.active === "a320"`, 30_000);
     // (the scene's worker's allocations sampled from its birth — those the garbage collector took back too: the transient heap —, by
     // the function that made them)
+    // (KLAX_HEAP_LIVE=1: only what is still alive, the sampling stopped at the scene worker's first sample over 300 MiB — what fills it
+    // at its peak, uncollected garbage included —, not every allocation of the run)
+    const LIVE = process.env.KLAX_HEAP_LIVE === "1";
     let heapSid = "";
+    let liveDone = false;
     const startSampling = async (sid: string) => {
       heapSid = sid;
       await app.cdp.sendTo(sid, "HeapProfiler.enable");
       await app.cdp.sendTo(sid, "HeapProfiler.startSampling", {
         samplingInterval: 65_536,
-        includeObjectsCollectedByMajorGC: true,
-        includeObjectsCollectedByMinorGC: true,
+        includeObjectsCollectedByMajorGC: !LIVE,
+        includeObjectsCollectedByMinorGC: !LIVE,
       });
+    };
+    type Node = { callFrame: { functionName: string; url: string; lineNumber: number }; selfSize: number; children: Node[] };
+    const report = async (title: string) => {
+      const prof = await app.cdp
+        .sendTo<{ profile: { head: Node } }>(heapSid, "HeapProfiler.stopSampling", {}, 60)
+        .catch((e) => (console.log(`  heap sampling: ${String(e).slice(0, 120)}`), null));
+      if (!prof) return;
+      const by = new Map<string, number>();
+      let total = 0;
+      const walk = (n: Node) => {
+        if (n.selfSize) {
+          const f = n.callFrame;
+          const k = `${f.functionName || "(anonymous)"} ${f.url.split("/").pop()}:${f.lineNumber + 1}`;
+          by.set(k, (by.get(k) ?? 0) + n.selfSize);
+          total += n.selfSize;
+        }
+        for (const c of n.children) walk(c);
+      };
+      walk(prof.profile.head);
+      console.log(`  ALLOC scene worker: ${(total / MiB).toFixed(0)} MiB sampled — ${title}`);
+      for (const [k, v] of [...by].sort((a, b) => b[1] - a[1]).slice(0, 25))
+        console.log(`  ALLOC ${(v / MiB).toFixed(1).padStart(7)} MiB  ${k}`);
+      await Bun.write(
+        `${OUT}/scene-alloc${LIVE ? "-live" : ""}.json`,
+        JSON.stringify(
+          [...by].sort((a, b) => b[1] - a[1]),
+          null,
+          1,
+        ),
+      );
     };
     const already = await attachWorkers(app, /worker/, undefined, async (sid, url) => {
       if (/scenery-worker/.test(url)) await startSampling(sid);
@@ -113,6 +147,17 @@ describe.skipIf(!E2E)("the heaps when Los Angeles's scenery arrives (probe)", ()
           `(() => { const s = __bh.renderer.earthScenery.stats(); return s.status + (s.quick ? "/quick" : "") + " trees " + s.trees + (s.phases ? " " + JSON.stringify(s.phases).slice(0, 200) : ""); })()`,
         )
         .catch((e) => `? ${String(e).slice(0, 80)}`);
+      // (each full scene's bytes hashed once — a record, not a proof: two runs of the same code at the same centre gave the same size
+      // and different hashes, 9 Dec 2026 — the scene is not built bit for bit the same from one run to the next; the rewrites meant to
+      // change nothing are proved by tests/scenery-identical.test.ts)
+      const hash = await app
+        .js<string | null>(`(async () => { const S = __bh.renderer.earthScenery, c = S.contact, st = S.stats();
+          if (!c || st.quick || !/^ready/.test(st.status) || window.__sceneHashed === S.stamp) return null;
+          window.__sceneHashed = S.stamp;
+          const d = await crypto.subtle.digest("SHA-256", c.f.buffer.slice(0));
+          return S.stamp + " " + st.lat.toFixed(4) + "," + st.lon.toFixed(4) + " " + c.f.byteLength + " B " + [...new Uint8Array(d)].slice(0, 12).map((b) => b.toString(16).padStart(2, "0")).join(""); })()`)
+        .catch(() => null);
+      if (hash) console.log(`  SCENE-HASH ${hash}`);
       const heaps = await heapsNow();
       const t = Math.round((Date.now() - t0) / 100) / 10;
       samples.push({ t, scene, heaps });
@@ -120,6 +165,13 @@ describe.skipIf(!E2E)("the heaps when Los Angeles's scenery arrives (probe)", ()
         .map(([k, v]) => `${k} ${v.js.toFixed(0)}+${v.buf.toFixed(0)}`)
         .join(" · ");
       console.log(`  ${t.toFixed(1).padStart(6)} s  ${scene.slice(0, 40).padEnd(40)}  ${line}`);
+      const sw = Object.entries(heaps).find(([k]) => k.startsWith("scenery-worker"))?.[1];
+      if (LIVE && heapSid && !liveDone && sw && sw.js + sw.buf >= 300) {
+        liveDone = true;
+        await report(
+          `alive at ${t.toFixed(1)} s (${(sw.js + sw.buf).toFixed(0)} MiB: JS ${sw.js.toFixed(0)}, buffers ${sw.buf.toFixed(0)})`,
+        );
+      }
       if (placed && !fullAt && /^ready/.test(scene) && !scene.includes("/quick")) fullAt = Date.now();
       if (fullAt && Date.now() - fullAt > 45_000) break;
       await Bun.sleep(400);
@@ -138,37 +190,9 @@ describe.skipIf(!E2E)("the heaps when Los Angeles's scenery arrives (probe)", ()
     }
 
     // (the scene's worker's sampled allocations, by function: what its builds made, kept or not)
-    type Node = { callFrame: { functionName: string; url: string; lineNumber: number }; selfSize: number; children: Node[] };
-    if (heapSid) {
-      const prof = await app.cdp
-        .sendTo<{ profile: { head: Node } }>(heapSid, "HeapProfiler.stopSampling", {}, 60)
-        .catch((e) => (console.log(`  heap sampling: ${String(e).slice(0, 120)}`), null));
-      if (prof) {
-        const by = new Map<string, number>();
-        let total = 0;
-        const walk = (n: Node) => {
-          if (n.selfSize) {
-            const f = n.callFrame;
-            const k = `${f.functionName || "(anonymous)"} ${f.url.split("/").pop()}:${f.lineNumber + 1}`;
-            by.set(k, (by.get(k) ?? 0) + n.selfSize);
-            total += n.selfSize;
-          }
-          for (const c of n.children) walk(c);
-        };
-        walk(prof.profile.head);
-        console.log(`  ALLOC scene worker: ${(total / MiB).toFixed(0)} MiB sampled in all (kept or collected)`);
-        for (const [k, v] of [...by].sort((a, b) => b[1] - a[1]).slice(0, 25))
-          console.log(`  ALLOC ${(v / MiB).toFixed(1).padStart(7)} MiB  ${k}`);
-        await Bun.write(
-          `${OUT}/scene-alloc.json`,
-          JSON.stringify(
-            [...by].sort((a, b) => b[1] - a[1]),
-            null,
-            1,
-          ),
-        );
-      }
-    } else console.log("  heap sampling: the scene's worker never attached");
+    if (!heapSid) console.log("  heap sampling: the scene's worker never attached");
+    else if (!LIVE) await report("in all (kept or collected)");
+    else if (!liveDone) await report("alive at the end (the 300 MiB mark never reached)");
 
     await app.step("witnesses");
     const scenery = (await attachWorkers(app, /scenery-worker/)).at(-1);

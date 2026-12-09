@@ -33,7 +33,9 @@ export function surfaceSegment(a: Vec3, b: Vec3, width: number, kind: number, co
   };
 }
 export function polygonPrimitive(rings: Vec3[][], bottom: number, top: number, kind: number, color: number[]): Primitive | null {
-  const edges: number[] = [];
+  // (PLAN-REGLAGES-MACHINES M2, 9 Dec 2026: the same record, value for value, written once — no edges' array spread into it: a
+  // Los Angeles scene's builds allocated 235 MiB here, every footprint the forest keeps its trees off)
+  let n = 0;
   let x0 = Infinity,
     y0 = Infinity,
     x1 = -Infinity,
@@ -42,18 +44,23 @@ export function polygonPrimitive(rings: Vec3[][], bottom: number, top: number, k
     for (let i = 0; i < ring.length - 1; i++) {
       const a = ring[i]!,
         b = ring[i + 1]!;
-      edges.push(a[0], a[1], b[0], b[1]);
+      n++;
       x0 = Math.min(x0, a[0], b[0]);
       y0 = Math.min(y0, a[1], b[1]);
       x1 = Math.max(x1, a[0], b[0]);
       y1 = Math.max(y1, a[1], b[1]);
     }
-  if (!edges.length) return null;
-  return {
-    min: [x0, y0, bottom],
-    max: [x1, y1, top],
-    data: [bottom, top, edges.length / 4, kind, x0, y0, x1, y1, ...color, (rings[0]?.length ?? 1) - 1, ...edges],
-  };
+  if (!n) return null;
+  const data = [bottom, top, n, kind, x0, y0, x1, y1];
+  for (const c of color) data.push(c);
+  data.push((rings[0]?.length ?? 1) - 1);
+  for (const ring of rings)
+    for (let i = 0; i < ring.length - 1; i++) {
+      const a = ring[i]!,
+        b = ring[i + 1]!;
+      data.push(a[0], a[1], b[0], b[1]);
+    }
+  return { min: [x0, y0, bottom], max: [x1, y1, top], data };
 }
 // Analytic strip footprint, shared by bridge decks and parapets; no per-frame mesh work.
 export function stripPolygon(a: Vec3, b: Vec3, width: number, offset = 0): Vec3[] {
@@ -117,6 +124,7 @@ export interface Decals {
  * rows (each row's edge crossings), segments by their box; a line narrower than half a texel drawn half a texel wide (a path
  * not lost between texels). The palette shared by the grids: `colour` returns an entry's index.
  */
+let decalRank = new Uint8Array(0);
 export function rasterDecals(
   surfaces: Primitive[],
   half: number,
@@ -125,7 +133,10 @@ export function rasterDecals(
 ): Uint8Array {
   const N = Math.round((2 * half) / texel);
   const idx = new Uint8Array(N * N);
-  const rank = new Uint8Array(N * N);
+  // (PLAN-REGLAGES-MACHINES M2: the ranks a scratch kept from one raster to the next, zeroed — the same ranks, one array less a call)
+  if (decalRank.length < N * N) decalRank = new Uint8Array(N * N);
+  const rank = decalRank;
+  rank.fill(0, 0, N * N);
   const cell = (x: number) => (x + half) / texel - 0.5;
   const put = (i: number, j: number, r: number, c: number) => {
     const n = j * N + i;
