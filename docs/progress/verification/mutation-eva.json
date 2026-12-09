@@ -1,0 +1,42 @@
+{
+ "domain": "eva",
+ "text": "going out on foot and back: controller/character.ts (the way out's clearing in prepare, board), airportview.ts airportStart",
+ "date": "2026-12-09T14:13:11.203Z",
+ "commit": "403bdb6eb",
+ "dirty": true,
+ "host": "MacBook-Pro-de-olivier",
+ "mutants": 12,
+ "killed": 12,
+ "score": 1,
+ "threshold": 0.9,
+ "verify": [
+  "bun test tests/verify/eva-explore.test.ts -t every sequence of the ways"
+ ],
+ "equivalent": [
+  {
+   "id": "guard-disabled:controller/character.ts:507:board:!this.c.piloting || !(this.c.ourLanded |",
+   "file": "src/controller/character.ts",
+   "line": 507,
+   "why": "while one walks the craft is set down and flown by nobody: nothing takes it up or away — no way to reach the guard's « yes »"
+  },
+  {
+   "id": "comparison-flipped:controller/character.ts:508:board:this.accessDistance() > 3",
+   "file": "src/controller/character.ts",
+   "line": 508,
+   "why": "a strictness flip of the boarding's bounds (3 m from the hatch, 0.5 m/s): only an exact tie of a continuous measure differs"
+  },
+  {
+   "id": "guard-disabled:controller/character.ts:509:board:(this.c.airInfo?.()?.speed ?? 0) > 0.5",
+   "file": "src/controller/character.ts",
+   "line": 509,
+   "why": "a craft left set down stays still while its pilot walks (going out needs it still — disembark's own guard): the boarding's « moving too fast » has no state to answer in the game's worlds"
+  },
+  {
+   "id": "comparison-flipped:controller/character.ts:509:board:(this.c.airInfo?.()?.speed ?? 0) > 0.5",
+   "file": "src/controller/character.ts",
+   "line": 509,
+   "why": "a strictness flip of the boarding's bounds (3 m from the hatch, 0.5 m/s): only an exact tie of a continuous measure differs"
+  }
+ ],
+ "survivors": []
+}

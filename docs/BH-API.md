@@ -2334,7 +2334,7 @@ The piloted vessel stays in place on the surface; `camera.piloting` can remain t
 | member | meaning |
 |---|---|
 | `start(body, lat=0, lon=0)` | Explore a solid body's geodetic location, degrees north/east; returns null or refusal reason. Earth requires known dry ground. |
-| `disembark()` / `board()` / `toggle()` | Same physical action as the configurable Shift+K key: parked, slow craft, clear dry exit and access within 3 m for boarding. Null on success or reason. |
+| `disembark()` / `board()` / `toggle()` | Same physical action as the configurable Shift+K key: parked, slow craft, clear dry exit and access within 3 m for boarding. Null on success or reason. Every way out stops the airport view and calls `camera.onEva("foot")` (the page lets the EOTS on the gaze, the helmet's and the ISS's view go); every way in closes the craft's telescope and calls `onEva("ship")` — since 9 Dec 2026 (V10), proved by `tests/verify/eva-explore.test.ts`; before, only the menu's action did. |
 | `move(forward, right, seconds=1, run=false)` | Camera-relative input −1…1, at most 10 real seconds; zero stops movement. |
 | `jump()` | Asks a jump, integrated with local gravity; Space invokes this only on foot. Made at once on the ground or within `COYOTE_S` (0.12 s) of walking off an edge; asked in the air, kept `JUMP_BUFFER_S` (0.15 s) and made on landing. In the air the velocity follows the input at `AIR_RESPONSE` (2.5/s) instead of `GROUND_RESPONSE` (14/s). |
 | `orbit(dx, dy)` / `zoom(delta)` | Camera orbit input and wheel distance; `yaw`, `pitch` radians, `distance` metres. |

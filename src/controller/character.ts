@@ -21,6 +21,15 @@ import { capsuleInHull, hullDistance, outOfHull, placeHull, type VesselHull } fr
 import { damp, fbm, Spring3, type V3 } from "../cine/rig";
 import { cartToGeodetic, flatteningOf } from "../system/ellipsoid";
 import { azimuthDeg, localAxes } from "../game/geo";
+import { airportState, airportStop } from "./airportview";
+
+declare module "../controls" {
+  interface CameraController {
+    /** (V10, EVA) the page's part of a change between the craft and on foot — the cockpit's displays (the EOTS on the gaze, the
+     *  helmet's), the ISS's view: called by the character itself, whatever the way out or in (main.ts sets it) */
+    onEva?: ((to: "foot" | "ship") => void) | null;
+  }
+}
 
 /** a jump asked this long before the feet touch down is still made on landing [s] */
 export const JUMP_BUFFER_S = 0.15;
@@ -257,7 +266,15 @@ export class PlanetCharacter {
     }
     this.placeView(this.lastTime, 0);
     this.lastError = null;
-    if (!restoring) this.onEvent("disembarked", body);
+    if (!restoring) {
+      // (EVA — V10: out on foot by any way — the menu's action, the pad's Y, the key, TARS, another player's door, the free
+      //  camera's walk —, the airport view let go HERE, once (on foot and it are exclusive); the page's own by its hook. Before,
+      //  only the menu's action did it — the pad's Y went out with the EOTS still on the gaze. The figures need nothing: a craft
+      //  set down flies none — the arbiter's « in the air » —, and the free camera's walk leaves the craft flying its own)
+      if (airportState()) airportStop();
+      this.c.onEva?.("foot");
+      this.onEvent("disembarked", body);
+    }
     return null;
   }
   start(body: string, lat = 0, lon = 0) {
@@ -491,6 +508,12 @@ export class PlanetCharacter {
     if (this.accessDistance() > 3) return this.fail(t("Come closer to the vessel's hatch (3 m)."));
     if ((this.c.airInfo?.()?.speed ?? 0) > 0.5) return this.fail(t("The vessel is moving too fast."));
     this.stop();
+    // (EVA — V10: aboard by any way, the telescope down — the craft's own, kept up while its pilot walked; the page's part by its
+    //  hook. Before, only the menu's action closed it — the pad's and the key's boarding kept it up in the cockpit. No airport
+    //  view to stop: on foot there is none — EVA-EXCLUSIVE)
+    const v = this.c.viewController();
+    if (v.s.telescope) v.setTelescope(false);
+    this.c.onEva?.("ship");
     this.onEvent("boarded", this.c.s.vessel);
     return null;
   }

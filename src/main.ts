@@ -3703,6 +3703,16 @@ async function main() {
   /** the F-35's flight controls' inputs this frame (the network sends its commands — ui/netsession.ts) */
   /** the F-35's panoramic cockpit display (src/f35/pcd.ts) */
   const jetPcd = new Pcd();
+  // (EVA — V10: the page's part of going out on foot, whatever the way — the character calls it; the controller lets its own go)
+  camera.onEva = (to) => {
+    if (to !== "foot") return;
+    jetPcd.eots.gaze = false;
+    jetPcd.eots.hmd = false;
+    if (renderer.issViewNow) {
+      renderer.issViewNow = null;
+      settings.issView = "off";
+    }
+  };
   /** the display's parts drawn, not yet sent to its texture; when it was last sent [ms] */
   /** its CPU cost each frame it is shown (__bh.pcd.stats): the data, the drawing, the upload */
   const pcdStats = {
@@ -5344,22 +5354,14 @@ async function main() {
         setSpectator(false);
         return null;
       case "board":
-        if (airportState()) airportStop();
-        if (camera.viewController().s.telescope) camera.viewController().setTelescope(false);
+        // (the airport view and the telescope let go by the boarding itself — controller/character.ts board, every way in)
         return camera.character.board();
       case "stopWalking":
         leaveWalk(planned === "ship" ? "ship" : "free");
         return null;
       case "disembark": {
-        if (airportState()) airportStop();
-        if (renderer.issViewNow) {
-          renderer.issViewNow = null;
-          settings.issView = "off";
-        }
-        // EVA-2: Clear cockpit-only EOTS Head Display & aerobatics before stepping out on foot
-        jetPcd.eots.gaze = false;
-        jetPcd.eots.hmd = false;
-        if (camera.aero) camera.aeroStop();
+        // (EVA-2: the airport view, the figures, the EOTS on the gaze and the ISS's view let go by the going out itself —
+        //  controller/character.ts prepare, and camera.onEva —, every way out: the pad's Y and the key too)
         if (camera.spectating) setSpectator(false);
         const err = camera.character.disembark();
         if (!err) touch(), syncButtons();

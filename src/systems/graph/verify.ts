@@ -156,54 +156,42 @@ export function verifyEvaFootGraph(opts: { repoRoot?: string; injectBug?: boolea
 
   const main = read("src/main.ts");
   const ch = read("src/controller/character.ts");
-  const ap = read("src/controller/airportview.ts");
   const modes = read("src/game/modes.ts");
 
   if (!ch.includes("disembark") || !ch.includes("board") || !modes.includes("planMode")) {
     violations.push({ id: "eva1:grounding", invariant: invs[0], message: "character.ts or modes.ts missing disembark/board/planMode." });
   }
-  if (!main.includes("jetPcd.eots.gaze = false") || !main.includes("if (camera.aero) camera.aeroStop()")) {
-    violations.push({ id: "eva2:disembark-clears", invariant: invs[1], message: "disembark must clear EOTS gaze/HMD and aerobatics." });
+  // (V10, 9 Dec 2026: what EVA-2/3/4 looked for in main.ts — the menu's action alone clearing the cockpit and the telescope; the
+  //  pad's Y and the key went out and in without — is done by the character itself, every way, and proved on the real controller
+  //  by tests/verify/eva-explore.test.ts. The page's own part — the EOTS on the gaze, the helmet's, the ISS's view — stays in its
+  //  hook, camera.onEva, which the explorer proves CALLED at every way out: a textual guard of what the hook does, said as such)
+  if (!main.includes("camera.onEva = ") || !main.includes("jetPcd.eots.gaze = false")) {
+    violations.push({
+      id: "eva2:page-hook",
+      invariant: invs[1],
+      message: "main.ts must set camera.onEva, letting the EOTS on the gaze go (textual: the page's part of going out).",
+    });
   }
-  if (!main.includes("camera.viewController().setTelescope(false)")) {
-    violations.push({ id: "eva3:board-clears", invariant: invs[2], message: "board must close active telescope." });
-  }
-  if (!ap.includes("if (c.character.active) c.character.stop()")) {
-    violations.push({ id: "eva4:airport-mutex", invariant: invs[3], message: "airportStart must stop On-Foot walking." });
-  }
-
-  type St = "ship-air" | "ship-landed" | "foot-near-hatch" | "foot-far" | "free" | "foot+airport";
-  const seen = new Set<string>(["ship-landed"]);
-  const q: St[] = ["ship-landed"];
-  let transitions = 0;
-  while (q.length) {
-    const s = q.shift()!;
-    if (s === "foot+airport") violations.push({ id: "eva5:overlap", invariant: invs[4], message: "On-Foot overlapped with Airport View" });
-    const nexts: St[] =
-      s === "ship-landed"
-        ? ["ship-air", "foot-near-hatch", "free"]
-        : s === "ship-air"
-          ? ["ship-landed", "free"]
-          : s === "foot-near-hatch"
-            ? ["ship-landed", "foot-far", "free"]
-            : s === "foot-far"
-              ? ["foot-near-hatch", "free", "ship-landed"]
-              : ["ship-landed", "ship-air", "foot-far"];
-    if (opts.injectBug && s === "foot-far") nexts.push("foot+airport");
-    for (const n of nexts) {
-      transitions++;
-      if (!seen.has(n)) {
-        seen.add(n);
-        q.push(n);
-      }
-    }
-  }
+  // EVA-2…5: the claims the hand-written BFS and the textual guards made, each proved by the explorer on the real controller
+  const EX = "tests/verify/eva-explore.test.ts";
+  const refs: { claim: string; inv: (typeof invs)[number]; proof: ProofRef }[] = [
+    { claim: "out on foot by any way, the page told and the figures let go", inv: invs[1], proof: { test: EX, invariant: "EVA-OUT" } },
+    { claim: "aboard by any way, the page told and the telescope down", inv: invs[2], proof: { test: EX, invariant: "EVA-IN" } },
+    { claim: "never on foot in the airport view", inv: invs[3], proof: { test: EX, invariant: "EVA-EXCLUSIVE" } },
+    { claim: "the ways out and in, explored in every order", inv: invs[4], proof: { test: EX, invariant: "EVA-OUT" } },
+  ];
+  if (opts.injectBug) refs.push({ claim: "a claim nobody proves", inv: invs[4], proof: { test: EX, invariant: "EVA-99:NOWHERE" } });
+  const proofs = refs.map(({ claim, proof }) => ({ claim, ref: proof, issues: proofRefIssues(proof, (r) => read(r) || null) }));
+  refs.forEach((r, k) => {
+    for (const i of proofs[k]!.issues) violations.push({ id: `eva:${r.proof.invariant}`, invariant: r.inv, message: `${r.claim}: ${i}` });
+  });
 
   return {
     pillar: "eva-foot-graph",
     title: "11. Transition Avion / Vaisseau ↔ À pied (EVA) & Retour",
-    bfsStates: seen.size,
-    bfsTransitions: transitions,
+    bfsStates: 0,
+    bfsTransitions: 0,
+    proofs,
     violations,
     summary: summarize(invs, violations),
     mermaid: [

@@ -89,7 +89,7 @@ mesure (chaque arête extraite parcourue par l'explorateur ou un e2e `journey`),
 | V7 | Activités, missions, guerre/formation/AAR à plusieurs appareils (mondes avec scénario) | **en cours** (8 déc., §5 undecies) : le moteur des missions (`missionStep`, MSN-1..7) et le tuyau du ravitaillement (`aarStep`, AAR-1..8) explorés, domaine de mutation `missions` **99,4 %** avec tous les genres d'objectifs ; l'atterrissage de l'autopilote de guerre (monde `war-land-B`, guidage 94,6 %) ; **la flotte** (`fleet-explore`, banc `fleet` **90,7 %** ; la prise d'un ailier du même type n'emporte plus les automatismes — corrigé) ; **la loi de formation** (2 418 vols, banc `formation` **90,9 %** ; la place 4 du V et du losange coupe le leader en ralliant — consigné, ligne de base) ; **le jet derrière le panier** (`aar-law-explore`, 42 vols en boucle fermée ; la nouvelle approche par vent dépasse le panier de 4–5,4 m — consigné, 4 cas au cliquet) ; **le combat** (8 déc. au soir, §5 undecies, quatrième lot : `combat-explore`, CMB-1…3 ; l'A320 pris en plein combat tirait les missiles, leurres et canon du F-35, l'épave éjectée ses leurres et son canon — corrigé, une seule règle `weaponsRefusal` ; WAR-7 renvoie à l'explorateur) |
 | V8 | Session, salon, Crew (deux contrôleurs dans un même monde) | **commencé 8 déc.** : la formation en salon (`ui/netsession.ts formation`) est une action de l'explorateur de vol (`netform`, une vraie `NetSession`, l'autre pilote une piste simulée 300 m devant) : FLT-1/3/5 et la machine du guidage la jugent sur tous les mondes ; **les ordres de Crew** (8 déc. au soir, §5 quattuordecies : `crew-explore`, CREW-1…6 sur le vrai exécuteur et les vrais outils, F-35B/A320/Ranger ; un « ✓ » rendu pour un mode ou un ILS refusés — corrigé ; NET-4 renvoie à l'explorateur) ; **l'horloge du salon** (une seule règle dans la session, SES-1/2 sur ses 64 états ; NET-2 y renvoie) ; **deux programmes dans un salon par le vrai serveur** (`room-explore`, ROOM-1/2/3/5 : pilote, console, second pilote) ; **deux joueurs en vol ensemble par le serveur** (9 déc. : `room-form-explore`, la formation du pilote sur Bob — le joueur sans écran de `src/net/bot.ts` —, ROOM-6 ; le monde de salon commun `tests/verify/room-world.ts`) ; reste : l'amarrage de deux vaisseaux en salon, deux parties complètes du jeu (le contrôleur n'existe qu'une fois par processus : `fleet` est un module partagé) |
 | V9 | Réglages et actions : graphes extraits des registres (`src/settings.ts`, keymap, `UiActionRegistry`, outils TARS) ; parité UI/`__bh`/TARS vérifiée par appel réel | **en grande partie** (8 déc., §5 duodecies) : les 405 réglages à leurs bornes par le vrai vérificateur de TARS contre le schéma de l'UI (PAR-1..4) — **TARS bornait mal les 15 réglages des panneaux dédiés (un voyage à 5 c accepté) : corrigé**, bornes en un seul module ; les 40 surfaces mesurées contre les voies de TARS (SURF-1..3) ; les touches égales par construction ; reste l'appel réel en page (e2e) |
-| V10 | Retrait des modèles écrits à la main remplacés (sim/war/systems BFS, drapeaux de `current.ts`) ; les gardes textuelles restantes listées comme telles | **lots 1–3 faits 8 déc.** (§5 terdecies ; lot 3 : BFS de la guerre et des manœuvres retirés, renvois aux explorateurs) : les drapeaux du graphe de simulation remplacés par des renvois vérifiés aux explorateurs, 5 obligations non prouvées au cliquet (les gardes spatiaux prouvés par FLT-7, une commande unique `pilotcmd.ts`), S-P1/S-P2/S-P4/S-P6 retirés, les 16 suites étiquetées par nature ; un défaut corrigé (le FMGC de l'A320 gardé à travers un changement d'appareil) ; **lot 4 fait 9 déc.** : les activités explorées sur le vrai contrôleur (`activities-explore`, ACT-1/ACT-2), une seule autorité (`controller/activity.ts`), 26 paires simultanées et ⌫ pendant une démonstration corrigés, BFS A-P1…A-P4 retiré ; suite : BFS des piliers restants (EVA, cartes et roues, avionique), transitions UI |
+| V10 | Retrait des modèles écrits à la main remplacés (sim/war/systems BFS, drapeaux de `current.ts`) ; les gardes textuelles restantes listées comme telles | **lots 1–3 faits 8 déc.** (§5 terdecies ; lot 3 : BFS de la guerre et des manœuvres retirés, renvois aux explorateurs) : les drapeaux du graphe de simulation remplacés par des renvois vérifiés aux explorateurs, 5 obligations non prouvées au cliquet (les gardes spatiaux prouvés par FLT-7, une commande unique `pilotcmd.ts`), S-P1/S-P2/S-P4/S-P6 retirés, les 16 suites étiquetées par nature ; un défaut corrigé (le FMGC de l'A320 gardé à travers un changement d'appareil) ; **lot 4 fait 9 déc.** : les activités explorées sur le vrai contrôleur (`activities-explore`, ACT-1/ACT-2), une seule autorité (`controller/activity.ts`), 26 paires simultanées et ⌫ pendant une démonstration corrigés, BFS A-P1…A-P4 retiré ; **lot 7 fait 9 déc.** : l'EVA explorée sur le vrai contrôleur (`eva-explore`, EVA-OUT/IN/EXCLUSIVE), une seule autorité pour sortir et monter (la manette et la touche sortaient sans couper l'EOTS, remontaient télescope levé : corrigé), banc `eva` 100 %, BFS EVA-5 retiré ; suite : BFS des piliers restants (cartes et roues, avionique, protections), transitions UI |
 | V11 | Couverture des parcours : arêtes du graphe produit parcourues, trous listés | **lot 1 fait 8–9 déc.** (§5 quindecies) : les arêtes des trois machines déclarées que le vrai code parcourt, comptées par leurs explorateurs (`src/verify/coverage.ts`) — Escape 28/28, modes 32/32 (les pas d'environnement n'étaient jugés par rien : jugés), guidage 518/733 (215 trous listés au cliquet, `tests/verify/coverage-baseline.ts`) ; **lot 2 fait 9 déc.** (§5 quindecies) : guidage 523/640, **117 trous** — les mondes au sol en loi d'avion (celui d'avant, en loi de fusée, n'existe pas dans le jeu), un monde juste décollé (`climb-B`), « en l'air » dans l'arbitre (`airborne`, FLT-8 et ses témoins), la machine resserrée sur le code (50 arêtes impossibles) ; **lot 3 fait 9 déc.** : les automatismes volés jusqu'à leur fin (`END_RUNS`, 12 fins, aucun invariant rompu), **106 trous**, `check:explore` 109/109 (le « flake » GRD-5 était une fuite de `fleet.config`) ; **lot 4 fait 9 déc.** : des sondes depuis les états du porte-avions, trois défauts corrigés (les brins et l'appontage vertical acceptés sur le pont, la course de décollage acceptée en mer), la machine connaît les versions du F-35, **85 trous** ; **lot 5 fait 9 déc.** : **598/598, 0 trou** — la machine resserrée sur quatre faits du code, 26 sondes (roulage de l'ILS, arrêt aux brins, ciel côtier), les fins de l'autopilote de guerre ; deux défauts corrigés (le manche ne coupait pas l'orbite ; l'atterrissage refusé de l'autopilote de guerre jamais redemandé) ; reste : le banc de mutation sur les nouvelles gardes, les e2e `journey` et les transitions de l'UI (V10) dans le même compte |
 
 ## 5. Mesures V1 (8 déc. 2026, M1 Max, HEAD `3eeda2312` + V1, `bun test tests/verify/`)
@@ -1022,6 +1022,43 @@ une cartographie complète et prouvée, ensuite les questions.
   14. **Le télescope laisse toute la barre active** (21 entrées atteignables), alors que la vue aéroport la cache et que le
       rejeu la retire.
 - **Non mesuré** : la barre dans un salon (réseau), sur l'écran d'entrée et pendant le banc d'essai.
+
+**Lot 7 (9 déc. 2026) : l'EVA explorée sur le vrai contrôleur, une seule autorité pour sortir et monter.**
+
+Le pilier EVA (EVA-2 à EVA-5) cherchait des lignes dans `main.ts` et parcourait un BFS de six états écrits à la main. Or
+seule l'action du menu (et de TARS, de `__bh`) coupait la visée EOTS du regard et du casque avant de sortir, et fermait le
+télescope en remontant. La sortie par le **Y de la manette** ou par la **touche** appelait directement
+`character.disembark()` : on sortait avec l'EOTS encore sur le regard, et on remontait avec le télescope levé.
+
+**Une seule autorité** : le personnage lui-même (`controller/character.ts`) fait, à chaque sortie, ce qui appartient au
+contrôleur (la vue aéroport arrêtée) et prévient la page par un crochet, `camera.onEva("foot" | "ship")`. La page y coupe
+ce qui est à elle (EOTS sur le regard, casque, vue de l'ISS). À chaque montée, le personnage ferme le télescope de
+l'appareil. L'action du menu n'en fait plus rien en double.
+
+**L'explorateur** `tests/verify/eva-explore.test.ts` (profondeur 3, le Ranger posé sur la Lune, le F-35 posé à Edwards ;
+sortir, basculer comme la manette et la touche, monter, finir la marche, s'éloigner et revenir, lever le télescope,
+lancer la vraie vue aéroport sur le vrai KEDW, la voltige) juge :
+- **EVA-OUT** : à pied par n'importe quel chemin, la page et TARS sont prévenus ;
+- **EVA-IN** : à bord par n'importe quel chemin, la page et TARS sont prévenus et le télescope est baissé. La montée
+  réussit près de la trappe et seulement là, et rien ne dit « à bord » quand personne ne marche ;
+- **EVA-EXCLUSIVE** : jamais à pied dans la vue aéroport.
+
+Témoins : le télescope laissé levé à la montée et le crochet jamais appelé sont tous deux attrapés. Le pas de
+l'explorateur est la mise à jour du contrôleur (`update`), comme l'application, et non `fly` : celui-ci n'avance que
+l'appareil, et aucune montée ne pouvait réussir. Le télescope de l'appareil entre dans la clé, sinon les états à pied
+étaient confondus.
+
+**Le banc de mutation** a un domaine `eva` : 12/12 tués, 4 mutants équivalents déclarés (des bornes à égalité exacte ;
+le « posé et à l'arrêt » de la montée, qu'aucun état du jeu ne contredit pendant qu'on marche). Il a d'abord donné
+**35 %** et montré deux faiblesses : l'explorateur ne jugeait ni la montée près de la trappe ni les événements de TARS, et
+deux lignes ajoutées ici étaient mortes. La voltige est refusée au sol et, à pied, il n'y a pas de vue aéroport à arrêter :
+ces deux lignes sont retirées. Le pilier EVA passe à `explorer-ref`.
+
+**Le banc du guidage** sur les gardes V11 (lots 2 à 5) : le premier passage a donné 99/108 (91,7 %). Trois survivants
+n'étaient vus que des sondes, que le banc saute : la règle « en l'air » de l'arbitre (aucun monde à profondeur 2 ne fait
+rouler un jet) et les appels à l'arbitre de la course de décollage et du décollage du pont. Un test rapide, « V11's guards
+at their states » (~10 s), tient chaque garde à son état ; le banc l'exécute et gagne 8 mutants. Résultat : **110/116
+(94,8 %)**, les 6 survivants restants étant ceux déjà connus.
 
 ## 5 quattuordecies. V8 : les ordres de l'équipage sur le vrai contrôleur (8 déc. 2026, M1 Max)
 

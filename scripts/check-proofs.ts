@@ -127,7 +127,7 @@ export const PROOF_SPECS: ProofSpec[] = [
   },
   {
     id: "eva-foot-graph",
-    nature: ["declared", "textual", "model"],
+    nature: ["declared", "textual", "explorer-ref"],
     label: "EVA / On-Foot Round-Trip Graph (EVA-1..5)",
     script: "scripts/system-pillar.ts",
     args: ["--pillar", "eva-foot-graph", "--check"],

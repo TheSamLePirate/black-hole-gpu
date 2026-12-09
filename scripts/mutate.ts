@@ -507,6 +507,65 @@ const ACTIVITIES_DOMAIN: Domain = {
   ],
 };
 
+/** Going out on foot and back aboard (V10, 9 Dec 2026): what the character lets go at each way out and in — the airport view, the
+ *  figures, the page's hook; the telescope —, and the airport view's own stop of the walk. */
+const EVA_DOMAIN: Domain = {
+  id: "eva",
+  text: "going out on foot and back: controller/character.ts (the way out's clearing in prepare, board), airportview.ts airportStart",
+  threshold: 0.9,
+  verify: [["bun", "test", "tests/verify/eva-explore.test.ts", "-t", "every sequence of the ways"]],
+  equivalent: {
+    "comparison-flipped:controller/character.ts":
+      "a strictness flip of the boarding's bounds (3 m from the hatch, 0.5 m/s): only an exact tie of a continuous measure differs",
+    "board:!this.c.piloting":
+      "while one walks the craft is set down and flown by nobody: nothing takes it up or away — no way to reach the guard's « yes »",
+    "board:(this.c.airInfo":
+      "a craft left set down stays still while its pilot walks (going out needs it still — disembark's own guard): the boarding's " +
+      "« moving too fast » has no state to answer in the game's worlds",
+  },
+  mutants(read) {
+    const out: Mutant[] = [];
+    const file = "src/controller/character.ts";
+    const sf = src(file, read(file));
+    const add = (f: string, s: ts.SourceFile, op: Mutant["op"], node: ts.Node, after: string, tag: string) =>
+      out.push({
+        id: `${op}:${f.replace(/^src\//, "")}:${lineOf(s, node.getStart(s))}:${tag}`,
+        file: f,
+        line: lineOf(s, node.getStart(s)),
+        op,
+        before: node.getText(s),
+        after,
+        start: node.getStart(s),
+        end: node.getEnd(),
+      });
+    // (the way out's block of prepare — `if (!restoring) { … onEva("foot") … }`: each statement removed)
+    const prep = fnNamed(sf, "prepare");
+    let block = 0;
+    if (prep?.body)
+      walk(prep.body, (n) => {
+        if (ts.isIfStatement(n) && n.expression.getText(sf) === "!restoring" && n.getText(sf).includes("onEva")) {
+          block++;
+          walk(n.thenStatement, (s) => {
+            if (ts.isExpressionStatement(s) || ts.isIfStatement(s))
+              add(file, sf, "statement-removed", s, ";", `prepare:${s.getText(sf).slice(0, 40)}`);
+          });
+        }
+      });
+    if (block !== 1) throw new Error(`mutate: the way out's block found ${block} times in character.ts prepare`);
+    out.push(...stepMutants(read, file, "board"));
+    // (the airport view stops the walk: its line removed)
+    const ap = "src/controller/airportview.ts";
+    const asf = src(ap, read(ap));
+    const start = fnNamed(asf, "airportStart");
+    if (start?.body)
+      walk(start.body, (n) => {
+        if (ts.isIfStatement(n) && n.expression.getText(asf) === "c.character.active")
+          add(ap, asf, "statement-removed", n, ";", "airportStart:the walk stopped");
+      });
+    return out;
+  },
+};
+
 export const DOMAINS: Domain[] = [
   GUIDANCE_DOMAIN,
   ESCAPE_DOMAIN,
@@ -515,6 +574,7 @@ export const DOMAINS: Domain[] = [
   FORMATION_DOMAIN,
   CREW_DOMAIN,
   ACTIVITIES_DOMAIN,
+  EVA_DOMAIN,
 ];
 
 /** The copy of the tree the mutants are written into: the code and the tests copied, the dependencies and the assets linked. */

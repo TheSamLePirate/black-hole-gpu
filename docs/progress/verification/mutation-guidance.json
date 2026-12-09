@@ -1,74 +1,76 @@
 {
  "domain": "guidance",
  "text": "the aircraft's automations: controller/guidance.ts (arbiter, table), every guidanceRefusal and takeGuidance call, controller/release.ts",
- "date": "2026-12-08T21:42:45.468Z",
- "commit": "48269bd0d",
+ "date": "2026-12-09T14:10:55.126Z",
+ "commit": "403bdb6eb",
  "dirty": true,
  "host": "MacBook-Pro-de-olivier",
- "mutants": 104,
- "killed": 98,
- "score": 0.9423,
+ "mutants": 116,
+ "killed": 110,
+ "score": 0.9483,
  "threshold": 0.9,
  "verify": [
   "bun test tests/verify/flight-spec.test.ts",
   "bun test tests/verify/flight-explore.test.ts -t engage where they apply|Backspace says what",
+  "bun test tests/verify/flight-explore.test.ts -t guards at their states|landing refused is asked again|a real roll on the ground",
   "bun test tests/verify/flight-explore.test.ts -t no cause beyond",
   "bun test tests/verify/runtime.test.ts tests/verify/machine.test.ts",
-  "bun test tests/pilotcmd.test.ts"
+  "bun test tests/pilotcmd.test.ts",
+  "bun test tests/verify/a320-ground-explore.test.ts"
  ],
  "equivalent": [
   {
-   "id": "guard-disabled:controller/guidance.ts:234:takeGuidance:g.id === id || !g.on(this)",
+   "id": "guard-disabled:controller/guidance.ts:248:takeGuidance:g.id === id || !g.on(this)",
    "file": "src/controller/guidance.ts",
-   "line": 234,
+   "line": 248,
    "why": "without it every owner's off() is called — those not engaged (each off() is idempotent: a field set to null, or a stop that returns when nothing runs) and the one taking over (its start writes its own state right after): the same state"
   }
  ],
  "survivors": [
   {
-   "id": "arbiter-call-removed:ui/netsession.ts:2243:may:form",
-   "file": "src/ui/netsession.ts",
-   "line": 2243,
-   "op": "arbiter-call-removed",
-   "before": "c.guidanceRefusal(\"form\")",
-   "after": "null"
+   "id": "guard-disabled:controller/guidance.ts:232:guidanceRefusal:!g",
+   "file": "src/controller/guidance.ts",
+   "line": 232,
+   "op": "guard-disabled",
+   "before": "!g",
+   "after": "false"
   },
   {
-   "id": "arbiter-call-removed:ui/netsession.ts:2266:form",
-   "file": "src/ui/netsession.ts",
-   "line": 2266,
-   "op": "arbiter-call-removed",
-   "before": "c.takeGuidance(\"form\")",
-   "after": "null"
-  },
-  {
-   "id": "statement-removed:controller/release.ts:27:clearAircraftModes:this.a320Taxi = null;",
+   "id": "statement-removed:controller/release.ts:28:clearAircraftModes:this.courseOff();",
    "file": "src/controller/release.ts",
-   "line": 27,
+   "line": 28,
+   "op": "statement-removed",
+   "before": "this.courseOff();",
+   "after": ";"
+  },
+  {
+   "id": "statement-removed:controller/release.ts:30:clearAircraftModes:this.a320Taxi = null;",
+   "file": "src/controller/release.ts",
+   "line": 30,
    "op": "statement-removed",
    "before": "this.a320Taxi = null;",
    "after": ";"
   },
   {
-   "id": "statement-removed:controller/release.ts:28:clearAircraftModes:this.tank320 = null;",
+   "id": "statement-removed:controller/release.ts:31:clearAircraftModes:this.tank320 = null;",
    "file": "src/controller/release.ts",
-   "line": 28,
+   "line": 31,
    "op": "statement-removed",
    "before": "this.tank320 = null;",
    "after": ";"
   },
   {
-   "id": "statement-removed:controller/release.ts:33:clearAircraftModes:this.a320Push?.stop();",
+   "id": "statement-removed:controller/release.ts:52:releaseAircraft:this.courseOff();",
    "file": "src/controller/release.ts",
-   "line": 33,
+   "line": 52,
    "op": "statement-removed",
-   "before": "this.a320Push?.stop();",
+   "before": "this.courseOff();",
    "after": ";"
   },
   {
-   "id": "statement-removed:controller/release.ts:49:releaseAircraft:this.a320Taxi = null;",
+   "id": "statement-removed:controller/release.ts:57:releaseAircraft:this.a320Taxi = null;",
    "file": "src/controller/release.ts",
-   "line": 49,
+   "line": 57,
    "op": "statement-removed",
    "before": "this.a320Taxi = null;",
    "after": ";"
