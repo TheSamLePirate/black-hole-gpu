@@ -168,6 +168,20 @@ une soumission par passe pour isoler celle qui dure, et la bissection par les le
   premier chargement tient » ne tient pas (2 sur 3 en tout). **La cause reste inconnue** : une perte aléatoire du processus GPU
   autour de l'arrivée sur Toulon, ~1,0–1,4 Gio recensés, sans message. Il faut le journal du système de l'iPad au moment du
   plantage (`idevicesyslog` en direct sur le mini, ou `log collect` avec sudo) pour lire ce que WebKit et Metal disent.
+- **LA CAUSE, lue dans le journal système de l'iPad (9 déc., 05:30 UTC, `idevicesyslog` sur kerr-mini — libimobiledevice
+  installé par décision de Sam —, extrait : [ipad-logs/2026-12-09-0530-gpu-process-jetsam.log](progress/reglages-machines/ipad-logs/2026-12-09-0530-gpu-process-jetsam.log))** :
+  ce n'est pas un plantage de WebKit, c'est **jetsam** — le noyau tue le processus GPU de Safari faute de mémoire libre :
+  `memorystatus: killing process 1279 [com.apple.WebKit.GPU] in high band FOREGROUND (100) - memorystatus_available_pages: 39905`,
+  puis `killing_highwater_process … 319971KB`, `exceeded mem limit: ActiveSoft 300 MB`. Deux fois de suite (05:30:54, 05:31:15,
+  320 et 322 Mo d'empreinte), la mémoire libre de l'iPad passée de ~91 000 pages à 05:30:09 à ~40 000–55 000 au moment de la
+  mise à mort. Safari la rapporte comme `reason=Crash` (d'où `destroyed` sans message) ; il n'y a pas de JetsamEvent : les
+  rapports écrits sont des `ExcUserFault_com.apple.WebKit.GPU-….ips`. **Le mécanisme** : le processus GPU de Safari a une
+  limite douce de 300 Mo ; il la dépasse dès la Terre basse ; quand la mémoire libre de tout l'iPad tombe sous le seuil
+  critique, il est la première victime. Ce qui fait tomber la mémoire libre : l'ensemble du jeu (processus GPU + contenu web
+  — tuiles, décor, tas JavaScript — + les autres fenêtres et apps). D'où l'aléa (l'état du reste de l'iPad), l'effet du
+  décor (un gros ajout d'un coup) et les pertes au démarrage (compilations et envois).
+  **Remède** : un budget mémoire du jeu sur l'iPad (classe `touch`), mesuré sur la mémoire libre du système pendant le vol
+  (`memorystatus_available_pages` dans le même journal) — témoin négatif : 5 vols sur 5 sans mise à mort.
 - **Conclusion provisoire (observée, pas encore prouvée par la correction)** : sur l'iPad, Safari tue son processus GPU quand
   la mémoire disponible ne suffit plus en scène terrestre — ~2 Gio d'allocations WebGPU dans l'essai au lest ; le décor
   (~0,3–0,8 Gio, arrivé d'un coup) fait passer le seuil. Remèdes à mesurer : un budget mémoire par classe de machine (tier `touch` 8 Go), le décor et ses tampons dimensionnés par ce
