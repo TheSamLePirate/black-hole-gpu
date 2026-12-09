@@ -11,7 +11,8 @@
 //   diag      the adapter (info, every WebGPU limit, features) and the app's GPU diagnostic report — the
 //             last session's too when it ended unexpectedly (a crash, a lost device) —, as JSON; then,
 //             with --scene <s>, that scene loaded and watched --watch <s> seconds (60), the report re-read;
-//             --direct: the scene loaded at once (no title page first); --eval <js> run once it is up (e.g. "__bh.game.flyAt(43.1, 6.15, 300, 90, 120)")
+//             --direct: the scene loaded at once (no title page first); --eval <js> run once it is up (e.g. "__bh.game.flyAt(43.1, 6.15, 300, 90, 120)");
+//             a `window.__diagProbe = () => ({ … })` the eval sets is read at each poll, its value printed as the line's `probe`
 //
 //   --url <u>     the site (default: the deployed one — WebGPU wants HTTPS: a LAN http:// server has none)
 //   --scene <s>   check's scene (game:artemis)      --site <name>  flight's runway (Bourget)
@@ -652,10 +653,11 @@ async function diag(ipad: IPad) {
   while (Date.now() - t < watch * 1000) {
     const s = await ipad
       .js(`const L = document.getElementById("loading"); let p = null; try { p = __bh.game.perf(); } catch {}
+        let pr; try { pr = typeof window.__diagProbe === "function" ? window.__diagProbe() : undefined; } catch (e) { pr = "probe: " + String(e).slice(0, 120); }
         let d = null; try { d = __bh.graphicsDiagnostic(); } catch {} let v = null; try { v = __bh.bench.vram(); } catch {} let pend = null; try { const c = __bh.renderer.compileReport(); pend = Array.isArray(c.pending) ? c.pending.length : c.pending; } catch {}
         return { loading: L ? (L.classList.contains("done") ? "done" : (L.querySelector(".ld-stage")?.textContent || "") + " " + (L.querySelector(".ld-pct")?.textContent || "")) : "done",
           vram: v, pending: pend, frozen: !!window.__ipadFrozen, ap: (() => { try { const m = __bh.camera.jetModes; const g = __bh.camera.geoNow(); return { said: window.__ap ?? null, alt: m && m.alt, spd: m && m.spd, h: g && Math.round(g.alt) }; } catch { return null; } })(), shade: window.__bh && __bh.renderer ? __bh.renderer.shadeDispatched : null, fps: p && p.loopFps, gpuMs: p && p.gpuFrameMs, tier: p && p.tier && p.tier.label, stage: d && d.stage, status: d && d.status,
-          events: d && d.events ? d.events.length : 0, last: d && d.events && d.events.length ? d.events[d.events.length - 1] : null };`)
+          events: d && d.events ? d.events.length : 0, last: d && d.events && d.events.length ? d.events[d.events.length - 1] : null, probe: pr };`)
       .catch((e) => ({ lost: String(e).slice(0, 200) }));
     say(`  ${JSON.stringify(s)}${sys.freeLast ? ` · iPad free ${freeMiB(sys.freeLast)}` : ""}${mem.last ? ` · ${mem.last}` : ""}`);
     if (!s || typeof s !== "object" || "lost" in s) {

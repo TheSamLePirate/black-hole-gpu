@@ -242,6 +242,27 @@ une soumission par passe pour isoler celle qui dure, et la bissection par les le
     défaut de `server.ts` (la page `/` ; `KERR_PAGE_BFCACHE=1` le retire) : rien de perdu, une page reprise du cache était déjà
     rechargée (`main.ts` `pageshow`). **Limite** : un hébergement qui ne pose pas d'en-têtes (GitHub Pages) n'en bénéficie pas ; la
     piste du ramasse-miettes n'a pas été essayée, `no-store` suffisant.
+- **Une ville dense : l'A320 gelé à 24 km de KLAX (9 déc., 15:57–16:43 UTC)** — sans les nouveaux allègements, le processus GPU de
+  Safari tué 3 fois sur 3 pendant le chargement de Los Angeles. Décision de Sam (« les 2 », pour le réglage des petites machines
+  seulement, le standard inchangé) : deux allègements réglables, auto au tier ≤ 1.
+  - **`lightSceneryStream`** (`297fc4483`) — étaler sans rien retirer : les quatre pools de cellules du jeu préparent 2 cellules à
+    la fois en tout (jusqu'à 7 sans), maillages proches d'abord, un tour tenu jusqu'à la fin réelle du travail, les workers inactifs
+    fermés après 15 s ; le cache réseau du worker de la scène à 32 Mio.
+  - **`lightScenery`** (`dfcd7b245`) — du contenu en moins au loin : bâtiments lointains jusqu'à 8 km (20) dans 32 Mio (72),
+    réverbères et voitures lointains jusqu'à 4 km (12).
+  - **Mesuré** (`ipad.ts diag --vram`, un essai chacun, runs `ipad-klax-stream-on`, `-both`, `-probe`) : avec l'un ou les deux,
+    l'iPad tient les 4 min ; pilote GPU au plus haut 2 789 Mio (stream seul) puis 2 551 (les deux) ; mémoire libre au plus bas
+    928 puis 1 006–1 024 Mio (903 à la mise à mort de référence). **Le bond de la page reste** (1,9 → 3,1–3,2 Gio), et le
+    processus GPU passe toujours de ~220 à ~385 Mo au même instant (au-dessus de sa limite douce de 300 Mo : il survit tant que
+    la mémoire libre reste au-dessus d'environ 900 Mio). Un essai par configuration : la survie n'est pas encore attribuable aux allègements.
+  - **Ce que le bond n'est pas** : ni la mémoire WebGPU (le pilote GPU ne bouge pas au bond ; une sonde de 256 Mio de tampons
+    montre qu'un tampon créé ne compte pas dans la page, écrit il compte une fois — +260 à 430 Mio, −190 détruit) ; ni les
+    cellules (le bond reste avec 2 préparations à la fois ; la sonde de `ipad.ts diag` — `window.__diagProbe`, nouvelle — montre
+    leurs pools au repos à cet instant). **Ce qu'il accompagne** : le passage de la scène rapide à la scène complète du décor
+    (arbres 612 → 3 971), puis +410 Mio passagers à la reconstruction suivante de la scène. Hypothèse, **non mesurée** (iOS ne
+    donne que le processus entier) : le tas du worker de la scène pendant qu'il construit la scène complète (Overture dans
+    1 800 m, OSM, couverture du sol, plans de toits). Prochaine étape : mesurer ce tas sur Chrome (le tas d'un worker par CDP) et
+    le borner pour les petites machines.
 
 ## 0 quater. Le banc de l'iPad : l'arbre local et le cache du lab (9 décembre 2026, décisions de Sam)
 
