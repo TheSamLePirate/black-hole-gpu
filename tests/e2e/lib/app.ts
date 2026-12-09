@@ -192,7 +192,7 @@ const READY_PROBE = `(() => {
     splash: L && !L.classList.contains("done") ? (L.textContent || "").replace(/\\s+/g, " ").trim().slice(0, 90) : null,
     settled: !!r?.tracerSettled, compiling: (r?.compilingNow ?? []).slice(0, 4).map(String), cp: r?.compilesPending ?? 0,
     relief: t?.pending ?? 0, photos: t?.orthoPending ?? 0, failed: t?.failed ?? 0,
-    scenery: sc && (sc.status === "loading" || sc.status === "refreshing") ? String(sc.progress?.step ?? "start") + (sc.progress?.of ? " " + (sc.progress.done ?? 0) + "/" + sc.progress.of : "") : null,
+    scenery: sc && (sc.status === "loading" || sc.status === "refreshing") ? (sc.streetsFirstWaiting && !sc.progress ? (() => { let d = ""; try { d = " — cells " + b.sys.cells.stats().done + "+" + b.sys.streets.stats().done; } catch {} return "waits " + sc.streetsFirstWaiting + " street cells" + d; })() : String(sc.progress?.step ?? "start") + (sc.progress?.of ? " " + (sc.progress.done ?? 0) + "/" + sc.progress.of : "")) : null,
     maps: r?.hdLoadingName ?? null, horizons: hz && hz.state === "baking" ? hz.left ?? 0 : 0,
     fps: document.querySelector(".fps, #fps")?.textContent?.trim()?.slice(0, 24) ?? null,
     err: E && E.hidden === false ? (E.textContent || "").replace(/\\s+/g, " ").trim().slice(0, 200) : null,
