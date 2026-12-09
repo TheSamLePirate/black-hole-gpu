@@ -3274,6 +3274,21 @@ export class ShipRenderer {
   /** The A320's displays' atlas (src/a320/du: 4096², each display a cell — deck.ts screens), mip-mapped: made with
    *  the first picture; bound in the F-35's display's place while the A320 is flown. */
   private duTex: GPUTexture | null = null;
+  /** (lightCockpitScreens — PLAN-REGLAGES-MACHINES M2, small machines only) the displays' atlas's side [px]: 4096, or 2048 (the
+   *  displays at 512² each: 21 MiB with its mips instead of 85); craft-feed.ts makes its DuSet to it */
+  duAtlas = 4096;
+  /** The displays' atlas at 2048² or 4096² (settings.lightCockpitScreens through quality-policy lightOn): a change drops the atlas — the
+   *  next picture makes it again at the new size, the DuSet with it (craft-feed.ts) —, the F-35's display bound meanwhile. */
+  setLightScreens(on: boolean) {
+    const side = on ? 2048 : 4096;
+    if (side === this.duAtlas) return;
+    this.duAtlas = side;
+    const old = this.duTex;
+    if (!old) return;
+    this.duTex = null;
+    this.bind();
+    this.device.queue.onSubmittedWorkDone().then(() => old.destroy());
+  }
   private screenBound: "jet" | "du" = "jet";
   private screenBinding(): GPUTexture {
     this.screenBound = this.vessel === "a320" && this.duTex ? "du" : "jet";
@@ -3297,9 +3312,11 @@ export class ShipRenderer {
     this.displayAt.du = performance.now();
     const fresh = !this.duTex;
     const tex = (this.duTex ??= this.device.createTexture({
-      size: [4096, 4096],
+      label: "ship: the A320's displays",
+      size: [this.duAtlas, this.duAtlas],
       format: "rgba8unorm-srgb",
-      mipLevelCount: 9,
+      // (down to 16², as the 4096² atlas's 9 levels)
+      mipLevelCount: Math.log2(this.duAtlas) - 3,
       usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST | GPUTextureUsage.RENDER_ATTACHMENT,
     }));
     for (const p of parts)

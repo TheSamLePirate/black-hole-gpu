@@ -2137,6 +2137,23 @@ export const SCHEMA: ControlDef[] = [
     keywords: "lightening small machine ipad tablet memory shadow map aircraft craft carrier allegement petite machine memoire ombre avion",
   },
   {
+    key: "lightCockpitScreens",
+    type: "choice",
+    section: "render",
+    group: "Small machines",
+    label: "Lightening: cockpit screens",
+    advanced: true,
+    effect: "none",
+    options: [
+      { value: "auto", label: "Auto (small machines)" },
+      { value: "on", label: "On" },
+      { value: "off", label: "Off" },
+    ],
+    help: "The A320's cockpit screens at 512 pixels each instead of 1024 (drawn at full size, then reduced): 21 MB of graphics memory instead of 85. Their lines and texts are a little softer up close. On the iPad over Los Angeles, the cockpit view left no memory for the landing. Auto: on a modest device.",
+    keywords:
+      "lightening small machine ipad tablet memory cockpit screens displays pfd nd ecam a320 atlas allegement petite machine memoire ecrans cockpit",
+  },
+  {
     key: "temporalReprojection",
     type: "toggle",
     section: "render",

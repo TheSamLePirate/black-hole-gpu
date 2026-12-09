@@ -67,8 +67,18 @@ export function duPowered(P: Props | undefined, name: string): boolean {
 }
 
 export class DuSet {
-  private units: { name: string; d: Display; canvas: OffscreenCanvas; ctx: Ctx; cell: [number, number, number, number]; due: number }[] =
-    [];
+  private units: {
+    name: string;
+    d: Display;
+    canvas: OffscreenCanvas;
+    ctx: Ctx;
+    cell: [number, number, number, number];
+    due: number;
+    /** (lightCockpitScreens) the display's picture brought down to its cell's size — the atlas under 4096² —, null at full size */
+    small: { canvas: OffscreenCanvas; ctx: OffscreenCanvasRenderingContext2D } | null;
+  }[] = [];
+  /** the atlas's side [px]: 4096, or 2048 with lightCockpitScreens (ship.ts updateDu makes it that size) */
+  readonly atlas: number;
   private fontReady = false;
   /** the displays drawn last frame (tests, captures) */
   drawn: string[] = [];
@@ -84,6 +94,19 @@ export class DuSet {
     mcdus?: [Mcdu, Mcdu],
     atlas = 4096,
   ) {
+    this.atlas = atlas;
+    // (lightCockpitScreens — PLAN-REGLAGES-MACHINES M2, Sam's decision of 9 Dec 2026, small machines only —: each display still drawn
+    // on its 1024² canvas, the same lines and texts, then brought down to its cell — 512² in a 2048² atlas — before the copy; the cells'
+    // places the same fractions of the atlas, the deck's UVs unchanged)
+    const k = atlas / 4096;
+    const shrink = (side: number) => {
+      if (k >= 1) return null;
+      const canvas = new OffscreenCanvas(Math.round(side * k), Math.round(side * k));
+      const ctx = canvas.getContext("2d")!;
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = "high";
+      return { canvas, ctx };
+    };
     const make: Record<string, () => Display> = {
       PFD1: () => new Pfd(0),
       PFD2: () => new Pfd(1),
@@ -108,6 +131,7 @@ export class DuSet {
         ctx,
         cell: [Math.round(c[0] * atlas), Math.round(c[1] * atlas), Math.round(c[2] * atlas), Math.round(c[3] * atlas)],
         due: 0,
+        small: shrink(SIZE),
       });
     }
     // (the deck's texts — the FCU's windows, the radios, the clock —: their slots' cell)
@@ -118,8 +142,9 @@ export class DuSet {
         d: new DeckTexts(texts, [3072, 2048]),
         canvas,
         ctx: canvas.getContext("2d")!,
-        cell: [3072, 2048, SIZE, SIZE],
+        cell: [Math.round(3072 * k), Math.round(2048 * k), Math.round(SIZE * k), Math.round(SIZE * k)],
         due: 0,
+        small: shrink(SIZE),
       });
     }
     void loadFont().then(() => (this.fontReady = true));
@@ -157,7 +182,12 @@ export class DuSet {
       }
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       const [x, y, w, h] = u.cell;
-      out.push({ src: u.canvas, x, y, w: Math.min(w, SIZE), h: Math.min(h, SIZE) });
+      if (u.small) {
+        const s = u.small;
+        s.ctx.clearRect(0, 0, s.canvas.width, s.canvas.height);
+        s.ctx.drawImage(u.canvas, 0, 0, s.canvas.width, s.canvas.height);
+        out.push({ src: s.canvas, x, y, w: Math.min(w, s.canvas.width), h: Math.min(h, s.canvas.height) });
+      } else out.push({ src: u.canvas, x, y, w: Math.min(w, SIZE), h: Math.min(h, SIZE) });
       this.drawn.push(u.name);
     }
     return out;

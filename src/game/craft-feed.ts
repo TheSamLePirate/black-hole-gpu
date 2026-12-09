@@ -345,7 +345,9 @@ export class CraftFeed {
             // (its displays — src/a320/du —, drawn while the deck is: three a frame at most, into the atlas)
             const deckMesh = renderer.ship.a320DeckMesh;
             if (renderer.a320Deck && deckMesh && renderer.ship.deckMats) {
-              this.duSet ??= renderer.a320Du = new DuSet(deckMesh.screens, deckMesh.texts, a320Mcdus());
+              // (made again at the atlas's size when lightCockpitScreens changes it — ship.ts setLightScreens)
+              if (this.duSet && this.duSet.atlas !== renderer.ship.duAtlas) this.duSet = null;
+              this.duSet ??= renderer.a320Du = new DuSet(deckMesh.screens, deckMesh.texts, a320Mcdus(), renderer.ship.duAtlas);
               // (a film: the recording's data, every unit drawn each frame — the film's frames far apart in the wall's time)
               const du = film
                 ? film.du

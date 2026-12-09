@@ -4660,6 +4660,8 @@ export class Renderer {
     // (the lightening lightCraftMaps — PLAN-REGLAGES-MACHINES M2 —: the aircraft's textures halved on a small machine; only a change
     // reloads them)
     this.ship.setLightMaps(lightOn(s.lightCraftMaps, this.tier));
+    // (lightCockpitScreens: the A320's displays' atlas at 2048², each display brought down to 512²)
+    this.ship.setLightScreens(lightOn(s.lightCockpitScreens, this.tier));
     // (lightCraftShadow: the craft's shadow maps at 1024 a side; made again, the tracer's and the walker's views of them bound again)
     if (this.ship.setLightShadow(lightOn(s.lightCraftShadow, this.tier))) {
       this.characterViews = null;

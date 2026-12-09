@@ -284,6 +284,10 @@ une soumission par passe pour isoler celle qui dure, et la bissection par les le
   Mesuré ensuite (2 runs) : le flot passe, le kill se déplace au second build complet du décor quand ses cellules de rues arrivent
   (`streetRevision`). Décision de Sam : **`lightSceneryOnce`** (petites machines, son réglage) — la scène complète attend les cellules
   de rues à 3,7 km de son centre (120 s au plus), construite une seule fois ; la scène rapide reste affichée. Non mesuré à l'écriture.
+  Mesuré ensuite : 2 runs de 420 s sans kill en vue extérieure. L'e2e `a320-klax-landing` sur l'iPad (vue cockpit) perd encore le
+  processus GPU (3 essais : le domaine `Network` du pont, puis la capture de la page, puis le début du vol) — WebGPU 1 310 Mio au
+  moment « prêt ». Décisions de Sam (22:20 UTC) : chercher les ~140 Mio du processus GPU, **et** **`lightCockpitScreens`** (petites
+  machines, son réglage) — l'atlas des écrans de l'A320 en 2048² (−64 Mio), chaque écran réduit à 512². Non mesuré à l'écriture.
 
 ## 0 quater. Le banc de l'iPad : l'arbre local et le cache du lab (9 décembre 2026, décisions de Sam)
 
