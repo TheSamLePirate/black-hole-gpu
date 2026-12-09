@@ -188,6 +188,22 @@ une soumission par passe pour isoler celle qui dure, et la bissection par les le
   budget, les pics des cibles recréées (`rgba16float` 132 Mio, pic 342 Mio : les cibles du redimensionnement de la résolution
   dynamique, recréées toutes les 3–5 s, vivent avec les anciennes), les orthophotos (101 Mio) et la texture `rgba8unorm-srgb` ×5
   (107 Mio). Le témoin négatif attendu : le décor allumé sous ce budget, plus de perte en 150 s.
+- **La série A/B des allègements (9 déc., 10:56–11:33 UTC, Paris 11:56–12:33 ; commits `2537a7354` → `4bbc133af`, kerr-mini
+  `ipad-server`)** : Toulon, F-35 au pilote automatique et à l'auto-manette, décor complet, 150 s ; `auto` (les trois allègements
+  au tier 1 de l'iPad) contre `off`, en alternance, chaque essai dans sa session, sans nettoyage (Sam se servait de l'iPad).
+  **Allègements : 1 mise à mort sur 6 ; sans : 5 sur 6.** Avec : page 1 921–2 286 Mio au plus haut, processus GPU 261–472 Mio,
+  mémoire libre au plus bas 901–1 413 Mio (médiane ~1 270) ; sans : page 2 262–2 405 Mio, processus GPU 337–451 Mio, mémoire
+  libre au plus bas 889–902 Mio (le seuil de jetsam, ~59 000 pages, à chaque essai). **Mesuré, mais pas encore la cible de
+  5 sur 5.** Ce qui reste au-dessus : le processus GPU (au-dessus de sa limite douce de 300 Mo dans 5 essais allégés sur 6) ; les
+  mises à mort tombent vers 2 min–2 min 30, quand le jeu de noyaux du vol raster (features 1677722336, 1677730528) compile alors
+  qu'un premier jeu (67109600, dont `main (quality)`, compilé pendant que l'avion est gelé) est encore tenu — **hypothèse, non
+  mesurée** : une vue immobile compile le noyau tracé de raffinement ; sur l'iPad (règle « sur la Terre, le raster »), le prochain
+  allègement à essayer est de ne pas le compiler.
+  **Deux défauts trouvés au passage, corrigés :** (1) les cartes compressées des planètes — `Promise.all` détruisait leur tableau
+  au premier échec pendant que les autres couches y écrivaient encore (20 `writeTexture` dans une texture détruite par essai ;
+  `159d75c1b`, 0 sur 4 essais après) ; (2) la cause de cet échec : le worker KTX2 abandonnait un fichier après 30 s **en tout**,
+  et sur le tailnet une carte encore en route l'était à chaque essai — les planètes retombaient sur leurs JPEG non compressés ;
+  désormais 30 s **sans un octet** (`4bbc133af`, test aux deux témoins ; pas encore revu sur l'iPad).
 
 ## 0 quater. Le banc de l'iPad : l'arbre local et le cache du lab (9 décembre 2026, décisions de Sam)
 
@@ -577,5 +593,8 @@ carnet est la première source de RM2, RM3, RM8 et de la décision D4.
 | Lot | État |
 |---|---|
 | RM0–RM13 | non commencés (4 déc. 2026) |
-| M2 (iPad) | **commencée le 9 déc. 2026** : l'iPad relié et piloté (`ipad.ts diag`), le plantage reproduit 5 fois sur 6, deux constats (§0 ter). **Lot 1 fait** : la reprise après une perte que la page n'a pas demandée, puis le rechargement sur le vol sauvé quand Safari ne rend plus d'adaptateur (`gpu-loss.ts`, témoins unitaires et e2e, vu sur l'iPad). Serveur du lab et cache e2e servis à l'iPad (§0 quater). Reste : la cause de la perte (lot 2 : mémoire, horodatages par passe, bissection) |
+| M2 (iPad) | **commencée le 9 déc. 2026** : l'iPad relié et piloté (`ipad.ts diag`), le plantage reproduit 5 fois sur 6, deux constats (§0 ter). **Lot 1 fait** : la reprise après une perte que la page n'a pas demandée, puis le rechargement sur le vol sauvé quand Safari ne rend plus d'adaptateur (`gpu-loss.ts`, témoins unitaires et e2e, vu sur l'iPad). Serveur du lab et cache e2e servis à l'iPad (§0 quater). Reste : la cause de la perte (lot 2 : mémoire, horodatages par passe, bissection). **Lot 2, 9 déc.** : la cause trouvée (jetsam,
+§0 ter) ; les allègements des petites machines, chacun un réglage (Labo › Rendu › Petites machines : `lightPixelCap`,
+`lightCraftMaps`, `lightKernels`, `auto` = tier ≤ 1), plus les imposteurs paresseux ; série A/B : 1 mise à mort sur 6 allégé,
+5 sur 6 sans (mesuré) ; cible 5 sur 5 pas atteinte : le processus GPU (noyaux) reste à alléger |
 | M1, M3 | non commencées (9 déc. 2026) |
