@@ -895,6 +895,8 @@ export class FlightHud {
     const chip = (key: string, label: string, tip: string, click: () => void) => {
       const c = h("button", "fl-chip") as HTMLButtonElement;
       c.append(h("i"), h("span", "", label));
+      // (every element of the top bar addressable — its map, tests/e2e/topbar-map.e2e.test.ts, V10 lot 5)
+      c.dataset.testid = `tb-chip-${key}`;
       c.dataset.label = label;
       c.dataset.tip = tip;
       c.onclick = click;
@@ -920,11 +922,13 @@ export class FlightHud {
     const planBtn = h("button", "fl-tools fl-planbtn") as HTMLButtonElement;
     planBtn.append(icon("plan"), h("span", "", t("Plan")));
     planBtn.title = t("Flight planner: transfers, rendezvous, manoeuvre nodes");
+    planBtn.dataset.testid = "tb-plan";
     planBtn.onclick = () => this.onPlanner?.();
     this.missionEls.planBtn = planBtn;
     const pathBtn = iconBtn("path", t("Future path in the view (the cyan tube)"), () => act.pathInView(), "fl-pathbtn");
     this.missionEls.pathBtn = pathBtn;
     const dens = iconBtn("density", t("HUD density: full · minimal · clean"), () => this.cycleDensity());
+    dens.dataset.testid = "tb-density";
     // the camera's view on the Ranger: a menu (its attach points, outside: around it, free)
     const viewBox = h("div", "fl-viewbox");
     const viewBtn = h("button", "fl-tools fl-viewbtn") as HTMLButtonElement;
@@ -987,6 +991,7 @@ export class FlightHud {
     // the craft flown: a menu of the fleet — each craft, what it is doing (flown, docked, how far), [ ]
     const craftBox = h("div", "fl-viewbox");
     const craftBtn = h("button", "fl-tools fl-viewbtn fl-craftbtn") as HTMLButtonElement;
+    craftBtn.dataset.testid = "tb-craft-btn";
     const craftName = h("span", "fl-viewname", "");
     craftBtn.append(icon("ship"), craftName, icon("chevron", "fl-ic fl-caret"));
     craftBtn.title = t("The craft flown ([ ]): the Ranger, the Lander, the Endurance");

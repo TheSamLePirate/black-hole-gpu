@@ -95,13 +95,21 @@ export async function groundUiGraph(graph: UiGraph, repoRoot = process.cwd()): P
     }
   }
 
+  // (the bar's elements are built in main.ts and topbar.ts, the ship's groups in the flight HUD, the time's in the transport bar
+  //  — V10 lot 5: the measured bar, tests/e2e/topbar-map.e2e.test.ts —; an id built from a template, `tb-chip-${key}`, is
+  //  grounded by its prefix's template and its key written in the same file)
+  const barTs = [mainTs, topbarTs, indexHtml, (await read("src/ui/flighthud.ts")) ?? "", (await read("src/ui/transport.ts")) ?? ""];
+  const templated = (src: string, domId: string) => {
+    const m = /^(.*-)([a-z0-9]+)$/.exec(domId);
+    return !!m && src.includes(`${m[1]}\${key}`) && src.includes(`"${m[2]}"`);
+  };
   for (const tb of graph.topbar) {
-    const found = mainTs.includes(tb.domId) || topbarTs.includes(tb.domId) || indexHtml.includes(tb.domId);
+    const found = barTs.some((src) => src.includes(tb.domId) || templated(src, tb.domId));
     if (!found) {
       issues.push({
         kind: "missing-topbar-id",
         subject: tb.id,
-        detail: `Topbar DOM id "${tb.domId}" not found in src/main.ts, src/ui/topbar.ts, or index.html.`,
+        detail: `Topbar DOM id "${tb.domId}" not found in src/main.ts, src/ui/topbar.ts, index.html, src/ui/flighthud.ts or src/ui/transport.ts.`,
       });
     }
   }

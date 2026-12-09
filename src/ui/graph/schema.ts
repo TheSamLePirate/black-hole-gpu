@@ -158,6 +158,14 @@ export interface TopbarAction {
   shortcut?: string;
   /** Surface id opened/toggled by this button, if any. */
   opensSurface?: string;
+  /** When it opens its surface only under a condition (measured: the click opened nothing otherwise), that condition. */
+  opensWhen?: string;
+  /** The crafts it shows for, when not every one (measured by tests/e2e/topbar-map.e2e.test.ts: Ranger, F-35, A320). */
+  crafts?: readonly ("ranger" | "f35" | "a320")[];
+  /** A group of the bar, not an element (its domId a class: the time's group, anchored in every mode). */
+  group?: boolean;
+  /** A reading, not an action (the ship's clocks): no automation owed (INV-10). */
+  readOnly?: boolean;
   prio?: number;
   automation: AutomationBinding;
 }

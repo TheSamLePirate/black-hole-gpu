@@ -477,6 +477,7 @@ export function verifyUiGraph(
   }
   for (const tb of graph.topbar) {
     if (tb.opensSurface) continue; // already tracked on surface
+    if (tb.readOnly) continue; // a reading (the ship's clocks), not an action
     if (!tb.automation.bh && !tb.automation.tars) {
       push({
         id: `inv10:dom-only-topbar:${tb.id}`,

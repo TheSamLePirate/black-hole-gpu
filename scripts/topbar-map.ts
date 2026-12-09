@@ -1,0 +1,90 @@
+#!/usr/bin/env bun
+// The top bar's measured map (docs/PLAN-VERIFICATION-REELLE.md V10 lot 5): the e2e topbar-map's report
+// (remote-results/topbar-map/report.json) condensed into docs/progress/verification/topbar-map.json — committed, read by
+// tests/topbar-measured.test.ts, which holds the UI graph's declared bar (src/ui/graph/current.ts) to it, and by the
+// reorganisation's questions to Sam. Usage: bun scripts/topbar-map.ts [--machine NAME]
+import { writeFileSync } from "node:fs";
+
+interface Item {
+  key: string;
+  id: string;
+  testid: string;
+  label: string;
+  group: string;
+  inMore: boolean;
+  shown: boolean;
+}
+interface Effect {
+  key: string;
+  craft: string;
+  mode: string;
+  opened: string[];
+  windows: string[];
+  flags: string[];
+  z: number | null;
+  escCloses: boolean | null;
+  reachable: boolean | null;
+  clickCloses: boolean | null;
+  render?: number;
+  left: string[];
+  error?: string;
+}
+const r = (await Bun.file("remote-results/topbar-map/report.json").json()) as {
+  inventory: { craft: string; mode: string; width: number; refused?: string; items: Item[] }[];
+  effects: Effect[];
+  errors: unknown[];
+};
+const machine = process.argv.includes("--machine") ? process.argv[process.argv.indexOf("--machine") + 1] : "M1 Max (this Mac)";
+const commit = (await Bun.$`git rev-parse --short HEAD`.text()).trim();
+
+const entries: Record<
+  string,
+  {
+    id: string;
+    testid: string;
+    label: string;
+    group: string;
+    /** craft → the modes it is shown in (in the bar or in ⋯) */
+    shown: Record<string, string[]>;
+    /** craft/mode/width where it is in ⋯ */
+    inMore: string[];
+    /** what a click does, per craft/mode */
+    effects: Record<string, Omit<Effect, "key" | "craft" | "mode">>;
+  }
+> = {};
+for (const inv of r.inventory)
+  for (const it of inv.items) {
+    if (!it.shown) continue;
+    const e = (entries[it.key] ??= { id: it.id, testid: it.testid, label: it.label, group: it.group, shown: {}, inMore: [], effects: {} });
+    const ms = (e.shown[inv.craft] ??= []);
+    if (!ms.includes(inv.mode)) ms.push(inv.mode);
+    if (it.inMore) e.inMore.push(`${inv.craft}/${inv.mode}/${inv.width}`);
+  }
+for (const f of r.effects) {
+  const { key, craft, mode, ...rest } = f;
+  if (entries[key]) entries[key]!.effects[`${craft}/${mode}`] = rest;
+}
+const out = {
+  source: "tests/e2e/topbar-map.e2e.test.ts (remote-results/topbar-map/report.json)",
+  date: new Date().toISOString().slice(0, 16) + "Z",
+  commit,
+  machine,
+  states: r.inventory.map((i) => ({
+    craft: i.craft,
+    mode: i.mode,
+    width: i.width,
+    refused: i.refused,
+    bar: i.items.filter((x) => x.shown && !x.inMore).map((x) => x.key),
+    more: i.items.filter((x) => x.inMore).map((x) => x.key),
+  })),
+  entries,
+  errors: r.errors,
+};
+writeFileSync("docs/progress/verification/topbar-map.json", `${JSON.stringify(out, null, 1)}\n`);
+console.log(`topbar-map.json: ${out.states.length} states, ${Object.keys(entries).length} entries, ${r.effects.length} clicks (${commit})`);
+for (const [k, e] of Object.entries(entries))
+  console.log(
+    `  ${k.padEnd(20)} ${e.group.padEnd(22)} ${Object.entries(e.shown)
+      .map(([c, m]) => `${c}:${m.join("+")}`)
+      .join("  ")}`,
+  );

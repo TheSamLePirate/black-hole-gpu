@@ -945,6 +945,57 @@ Aucune ne fait tourner le jeu ; le message final le dit et renvoie à `check:exp
   - La CI (fichiers en parallèle) ne le voit pas. À traiter au prochain lot : rendre ces trois tests indépendants de
     l'horloge murale (relief attendu explicitement, trafic sur l'horloge de la simulation), puis vérifier par trois passages
     de la série complète.
+  - Sous une forte charge CPU (10 processus `yes`), le test au sol passe trois fois sur trois, vitesse nulle. Les explorateurs
+    n'émettent qu'une requête (l'index des pistes). La charge et le réseau sont donc écartés, la cause reste ouverte.
+
+**Lot 5 (9 déc. 2026, M1 Max) : le menu du haut mesuré dans la vraie page.** Décision de Sam du jour : ce travail sert à
+réorganiser les menus, le menu du haut d'abord, avec des règles parfaites pour l'affichage, les fenêtres et les HUD. D'abord
+une cartographie complète et prouvée, ensuite les questions.
+
+- **E2E `topbar-map`** (`contract`, environ 12 min ici).
+  - Trois appareils (Ranger, F-35, A320), chacun dans les 4 modes, à 1440 et à 1024 px : 24 inventaires.
+  - L'inventaire relève chaque élément montré, dans la barre ou dans ⋯.
+  - Chaque entrée reçoit un vrai clic (CDP, en passant par ⋯ s'il le faut), soit 266 clics. Pour chacun : les surfaces
+    `__bh.ui`, les fenêtres du WindowManager et les drapeaux du corps ouverts, la couche, la fermeture par Escape, le
+    bouton encore atteignable, la fermeture par un second clic, et ce qui reste ouvert.
+  - Les entrées qui tournent en boucle (la densité du HUD, l'enregistrement) sont ramenées à leur état de départ.
+  - Résultat : 4/4. Rapport condensé par `scripts/topbar-map.ts` dans `docs/progress/verification/topbar-map.json`
+    (44 entrées).
+- **Rendu adressable.** Chaque élément de la barre porte un identifiant stable : `data-testid` pour les puces `tb-chip-*`,
+  `tb-plan`, `tb-density` et `tb-craft-btn` (`flighthud.ts`). Sans eux, l'inventaire sautait les puces du vaisseau.
+- **Le graphe déclaré corrigé** (`src/ui/graph/current.ts`).
+  - Les 13 pièces du groupe vaisseau ignorées jusque-là sont déclarées, ainsi que les trois éléments de l'heure
+    (`time-open` en vaisseau, `time-clock` ailleurs, `time-record`). La surface de Capture est déclarée ; le SIG et les
+    événements du ciel reçoivent leur condition (`opensWhen`). Schéma : `crafts`, `opensWhen`, `group`, `readOnly`.
+  - L'ancrage dans le code lit aussi `flighthud.ts` et `transport.ts`, gabarits compris.
+  - **`tests/topbar-measured.test.ts`** tient le graphe à la mesure : entrées, modes, appareils, surface ouverte, place dans
+    ⋯. Témoin négatif : 0 écart. Témoins positifs : un mode, un appareil, une surface, la place dans ⋯ ou une entrée
+    manquante faussés sont chacun vus.
+- **INV-13 (budget de 14 actions par mode)** : maintenant que le graphe dit vrai, il dépasse en mode vaisseau (26 déclarées,
+  21 montrées à 1440 px) et en caméra libre (15). Ce sont deux constats inscrits au cliquet (`tests/ui-graph.test.ts`) et
+  laissés à la réorganisation, pas masqués.
+- **Constats pour les questions de réorganisation** (mesurés, non corrigés) :
+  1. **Capture** démarre un rendu hors ligne. Une fois sa fenêtre fermée par Escape, la page reste figée : caméra coupée,
+     modes refusés, et seule la réouverture de la fenêtre permet d'en sortir.
+  2. **Le menu ⋯ est sous les fenêtres** : sa couche, 45, est à l'intérieur de la bande des fenêtres (40 à 49). L'entrée du
+     ciel de ⋯ se retrouve sous la fenêtre du ciel.
+  3. **Le groupe vaisseau est le même sur un avion** : les horloges relativistes (τ du vaisseau, t lointain, τ/t,
+     « Terre + »), la stabilisation et le type de HUD (Atmosphère, Espace, Approche) s'affichent sur le F-35 et l'A320. Le
+     choix de l'appareil manque sur l'A320. La tenue et l'autopilote n'apparaissent que sur le Ranger.
+  4. **L'heure n'est pas le même élément** selon le mode : `time-open` dans la barre de transport en vaisseau, `time-clock`
+     ailleurs.
+  5. **Un bouton affiché qui refuse** : le SIG en caméra libre avec un avion sur Terre (une bulle dit pourquoi), les
+     événements du ciel sans événement.
+  6. **Une modale recouvre la barre** : avec l'heure, l'atlas, le lieu, la météo, les éclipses, les scènes, l'aide ou les
+     réglages ouverts, leur bouton n'est plus atteignable (couche 50, barre à 30). Les fenêtres à 48 (TARS, caméra, outils,
+     ciel, musique) le laissent atteignable, et un second clic les referme.
+  7. **Escape** ne ferme pas les détails du HUD ni la console OBC.
+  8. **Une fenêtre plus étroite montre plus d'entrées** : à 1024 px la barre passe sur deux rangées (31 éléments en mode
+     vaisseau), à 1440 px elle en range davantage dans ⋯.
+  9. **Le budget** : 26 actions déclarées en mode vaisseau, pour 14 prévues.
+- **Reste pour une carte complète** : les états qui changent la barre au-delà de l'appareil et du mode. Ceux qui la cachent
+  (titre, rejeu, banc d'essai, interface masquée, photo sans barre), ceux qui la grisent (la pause), ceux qui la réorganisent
+  (mobile, portrait), le salon et la vue aéroport. Ensuite, la carte croisée avec les touches et TARS (V9).
 
 ## 5 quattuordecies. V8 : les ordres de l'équipage sur le vrai contrôleur (8 déc. 2026, M1 Max)
 

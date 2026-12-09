@@ -1,0 +1,6054 @@
+{
+ "source": "tests/e2e/topbar-map.e2e.test.ts (remote-results/topbar-map/report.json)",
+ "date": "2026-12-09T02:44Z",
+ "commit": "50733af18",
+ "machine": "M1 Max (this Mac)",
+ "states": [
+  {
+   "craft": "ranger",
+   "mode": "ship",
+   "width": 1440,
+   "bar": [
+    "topbar-tars",
+    "mode-ship",
+    "mode-foot",
+    "mode-free",
+    "mode-photo",
+    "time-open",
+    "time-record",
+    "btn-camera",
+    "tb-chip-hudk",
+    "tb-chip-sas",
+    "tb-chip-hold",
+    "tb-chip-auto",
+    "tb-plan",
+    "tb-density",
+    "topbar-gis-flight",
+    "topbar-atlas",
+    "hud-place",
+    "topbar-sound",
+    "topbar-settings",
+    "topbar-more",
+    "topbar-hide"
+   ],
+   "more": [
+    "tb-clock-tau",
+    "tb-clock-t",
+    "tb-clock-ratio",
+    "tb-clock-lost",
+    "tb-path",
+    "btn-scenes",
+    "hud-weather",
+    "hud-eclipses",
+    "btn-sky",
+    "btn-music",
+    "topbar-capture",
+    "btn-render",
+    "btn-info",
+    "btn-help",
+    "btn-tools",
+    "topbar-obc"
+   ]
+  },
+  {
+   "craft": "ranger",
+   "mode": "ship",
+   "width": 1024,
+   "bar": [
+    "topbar-tars",
+    "mode-ship",
+    "mode-foot",
+    "mode-free",
+    "mode-photo",
+    "time-open",
+    "time-record",
+    "btn-camera",
+    "tb-chip-hudk",
+    "tb-chip-sas",
+    "tb-chip-hold",
+    "tb-chip-auto",
+    "tb-clock-tau",
+    "tb-clock-t",
+    "tb-clock-ratio",
+    "tb-clock-lost",
+    "tb-craft-btn",
+    "tb-plan",
+    "tb-path",
+    "tb-density",
+    "topbar-gis-flight",
+    "topbar-atlas",
+    "hud-place",
+    "hud-weather",
+    "hud-eclipses",
+    "topbar-sound",
+    "topbar-capture",
+    "btn-render",
+    "topbar-settings",
+    "topbar-more",
+    "topbar-hide"
+   ],
+   "more": [
+    "btn-scenes",
+    "btn-sky",
+    "btn-music",
+    "btn-info",
+    "btn-help",
+    "btn-tools",
+    "topbar-obc"
+   ]
+  },
+  {
+   "craft": "ranger",
+   "mode": "foot",
+   "width": 1440,
+   "bar": [
+    "topbar-tars",
+    "mode-ship",
+    "mode-foot",
+    "mode-free",
+    "mode-photo",
+    "time-clock",
+    "time-record",
+    "btn-camera",
+    "topbar-atlas",
+    "topbar-multiexposure",
+    "hud-place",
+    "hud-weather",
+    "hud-eclipses",
+    "topbar-sound",
+    "topbar-capture",
+    "btn-render",
+    "topbar-settings",
+    "topbar-more",
+    "topbar-hide"
+   ],
+   "more": [
+    "topbar-tripod",
+    "topbar-skyevents",
+    "topbar-observe",
+    "btn-scenes",
+    "btn-sky",
+    "btn-music",
+    "btn-info",
+    "btn-help",
+    "btn-tools",
+    "topbar-obc"
+   ]
+  },
+  {
+   "craft": "ranger",
+   "mode": "foot",
+   "width": 1024,
+   "bar": [
+    "topbar-tars",
+    "mode-ship",
+    "mode-foot",
+    "mode-free",
+    "mode-photo",
+    "time-clock",
+    "time-record",
+    "btn-camera",
+    "topbar-more",
+    "topbar-hide"
+   ],
+   "more": [
+    "topbar-atlas",
+    "topbar-tripod",
+    "topbar-skyevents",
+    "topbar-observe",
+    "topbar-multiexposure",
+    "hud-place",
+    "btn-scenes",
+    "hud-weather",
+    "hud-eclipses",
+    "btn-sky",
+    "btn-music",
+    "topbar-sound",
+    "topbar-capture",
+    "btn-render",
+    "btn-info",
+    "btn-help",
+    "topbar-settings",
+    "btn-tools",
+    "topbar-obc"
+   ]
+  },
+  {
+   "craft": "ranger",
+   "mode": "free",
+   "width": 1440,
+   "bar": [
+    "topbar-tars",
+    "mode-ship",
+    "mode-foot",
+    "mode-free",
+    "mode-photo",
+    "time-clock",
+    "time-record",
+    "btn-camera",
+    "btn-gis",
+    "topbar-atlas",
+    "topbar-multiexposure",
+    "hud-place",
+    "hud-weather",
+    "hud-eclipses",
+    "topbar-sound",
+    "topbar-capture",
+    "btn-render",
+    "topbar-settings",
+    "topbar-more",
+    "topbar-hide"
+   ],
+   "more": [
+    "topbar-tripod",
+    "topbar-skyevents",
+    "topbar-observe",
+    "btn-scenes",
+    "btn-sky",
+    "btn-music",
+    "btn-info",
+    "btn-help",
+    "btn-tools",
+    "topbar-obc"
+   ]
+  },
+  {
+   "craft": "ranger",
+   "mode": "free",
+   "width": 1024,
+   "bar": [
+    "topbar-tars",
+    "mode-ship",
+    "mode-foot",
+    "mode-free",
+    "mode-photo",
+    "time-clock",
+    "time-record",
+    "btn-camera",
+    "btn-gis",
+    "topbar-atlas",
+    "hud-place",
+    "topbar-settings",
+    "topbar-more",
+    "topbar-hide"
+   ],
+   "more": [
+    "topbar-tripod",
+    "topbar-skyevents",
+    "topbar-observe",
+    "topbar-multiexposure",
+    "btn-scenes",
+    "hud-weather",
+    "hud-eclipses",
+    "btn-sky",
+    "btn-music",
+    "topbar-sound",
+    "topbar-capture",
+    "btn-render",
+    "btn-info",
+    "btn-help",
+    "btn-tools",
+    "topbar-obc"
+   ]
+  },
+  {
+   "craft": "ranger",
+   "mode": "photo",
+   "width": 1440,
+   "bar": [
+    "topbar-tars",
+    "mode-ship",
+    "mode-foot",
+    "mode-free",
+    "mode-photo",
+    "time-clock",
+    "time-record",
+    "btn-camera",
+    "topbar-multiexposure",
+    "topbar-sound",
+    "topbar-capture",
+    "btn-render",
+    "topbar-settings",
+    "topbar-more",
+    "topbar-hide"
+   ],
+   "more": [
+    "topbar-observe",
+    "btn-music",
+    "btn-help"
+   ]
+  },
+  {
+   "craft": "ranger",
+   "mode": "photo",
+   "width": 1024,
+   "bar": [
+    "topbar-tars",
+    "mode-ship",
+    "mode-foot",
+    "mode-free",
+    "mode-photo",
+    "time-clock",
+    "time-record",
+    "btn-camera",
+    "topbar-more",
+    "topbar-hide"
+   ],
+   "more": [
+    "topbar-observe",
+    "topbar-multiexposure",
+    "btn-music",
+    "topbar-sound",
+    "topbar-capture",
+    "btn-render",
+    "btn-help",
+    "topbar-settings"
+   ]
+  },
+  {
+   "craft": "f35",
+   "mode": "ship",
+   "width": 1440,
+   "bar": [
+    "topbar-tars",
+    "mode-ship",
+    "mode-foot",
+    "mode-free",
+    "mode-photo",
+    "time-open",
+    "time-record",
+    "btn-camera",
+    "tb-chip-hudk",
+    "tb-chip-sas",
+    "tb-plan",
+    "tb-density",
+    "topbar-gis-flight",
+    "topbar-atlas",
+    "hud-place",
+    "topbar-sound",
+    "topbar-capture",
+    "btn-render",
+    "topbar-settings",
+    "topbar-more",
+    "topbar-hide"
+   ],
+   "more": [
+    "tb-clock-tau",
+    "tb-clock-t",
+    "tb-clock-ratio",
+    "tb-clock-lost",
+    "tb-path",
+    "btn-scenes",
+    "hud-weather",
+    "hud-eclipses",
+    "btn-sky",
+    "btn-music",
+    "btn-info",
+    "btn-help",
+    "btn-tools",
+    "topbar-obc"
+   ]
+  },
+  {
+   "craft": "f35",
+   "mode": "ship",
+   "width": 1024,
+   "bar": [
+    "topbar-tars",
+    "mode-ship",
+    "mode-foot",
+    "mode-free",
+    "mode-photo",
+    "time-open",
+    "time-record",
+    "btn-camera",
+    "tb-chip-hudk",
+    "tb-chip-sas",
+    "tb-clock-tau",
+    "tb-clock-t",
+    "tb-clock-ratio",
+    "tb-clock-lost",
+    "tb-craft-btn",
+    "tb-plan",
+    "tb-path",
+    "tb-density",
+    "topbar-gis-flight",
+    "topbar-atlas",
+    "hud-place",
+    "hud-weather",
+    "hud-eclipses",
+    "topbar-sound",
+    "topbar-capture",
+    "btn-render",
+    "topbar-settings",
+    "topbar-more",
+    "topbar-hide"
+   ],
+   "more": [
+    "btn-scenes",
+    "btn-sky",
+    "btn-music",
+    "btn-info",
+    "btn-help",
+    "btn-tools",
+    "topbar-obc"
+   ]
+  },
+  {
+   "craft": "f35",
+   "mode": "foot",
+   "width": 1440,
+   "bar": [
+    "topbar-tars",
+    "mode-ship",
+    "mode-foot",
+    "mode-free",
+    "mode-photo",
+    "time-clock",
+    "time-record",
+    "btn-camera",
+    "topbar-atlas",
+    "topbar-multiexposure",
+    "hud-place",
+    "hud-weather",
+    "hud-eclipses",
+    "topbar-sound",
+    "topbar-capture",
+    "btn-render",
+    "topbar-settings",
+    "topbar-more",
+    "topbar-hide"
+   ],
+   "more": [
+    "topbar-tripod",
+    "topbar-skyevents",
+    "topbar-observe",
+    "btn-scenes",
+    "btn-sky",
+    "btn-music",
+    "btn-info",
+    "btn-help",
+    "btn-tools",
+    "topbar-obc"
+   ]
+  },
+  {
+   "craft": "f35",
+   "mode": "foot",
+   "width": 1024,
+   "bar": [
+    "topbar-tars",
+    "mode-ship",
+    "mode-foot",
+    "mode-free",
+    "mode-photo",
+    "time-clock",
+    "time-record",
+    "btn-camera",
+    "topbar-more",
+    "topbar-hide"
+   ],
+   "more": [
+    "topbar-atlas",
+    "topbar-tripod",
+    "topbar-skyevents",
+    "topbar-observe",
+    "topbar-multiexposure",
+    "hud-place",
+    "btn-scenes",
+    "hud-weather",
+    "hud-eclipses",
+    "btn-sky",
+    "btn-music",
+    "topbar-sound",
+    "topbar-capture",
+    "btn-render",
+    "btn-info",
+    "btn-help",
+    "topbar-settings",
+    "btn-tools",
+    "topbar-obc"
+   ]
+  },
+  {
+   "craft": "f35",
+   "mode": "free",
+   "width": 1440,
+   "bar": [
+    "topbar-tars",
+    "mode-ship",
+    "mode-foot",
+    "mode-free",
+    "mode-photo",
+    "time-clock",
+    "time-record",
+    "btn-camera",
+    "btn-gis",
+    "topbar-atlas",
+    "topbar-multiexposure",
+    "hud-place",
+    "hud-weather",
+    "hud-eclipses",
+    "topbar-sound",
+    "topbar-capture",
+    "btn-render",
+    "topbar-settings",
+    "topbar-more",
+    "topbar-hide"
+   ],
+   "more": [
+    "topbar-tripod",
+    "topbar-skyevents",
+    "topbar-observe",
+    "btn-scenes",
+    "btn-sky",
+    "btn-music",
+    "btn-info",
+    "btn-help",
+    "btn-tools",
+    "topbar-obc"
+   ]
+  },
+  {
+   "craft": "f35",
+   "mode": "free",
+   "width": 1024,
+   "bar": [
+    "topbar-tars",
+    "mode-ship",
+    "mode-foot",
+    "mode-free",
+    "mode-photo",
+    "time-clock",
+    "time-record",
+    "btn-camera",
+    "btn-gis",
+    "topbar-atlas",
+    "hud-place",
+    "topbar-settings",
+    "topbar-more",
+    "topbar-hide"
+   ],
+   "more": [
+    "topbar-tripod",
+    "topbar-skyevents",
+    "topbar-observe",
+    "topbar-multiexposure",
+    "btn-scenes",
+    "hud-weather",
+    "hud-eclipses",
+    "btn-sky",
+    "btn-music",
+    "topbar-sound",
+    "topbar-capture",
+    "btn-render",
+    "btn-info",
+    "btn-help",
+    "btn-tools",
+    "topbar-obc"
+   ]
+  },
+  {
+   "craft": "f35",
+   "mode": "photo",
+   "width": 1440,
+   "bar": [
+    "topbar-tars",
+    "mode-ship",
+    "mode-foot",
+    "mode-free",
+    "mode-photo",
+    "time-clock",
+    "time-record",
+    "btn-camera",
+    "topbar-multiexposure",
+    "topbar-sound",
+    "topbar-capture",
+    "btn-render",
+    "topbar-settings",
+    "topbar-more",
+    "topbar-hide"
+   ],
+   "more": [
+    "topbar-observe",
+    "btn-music",
+    "btn-help"
+   ]
+  },
+  {
+   "craft": "f35",
+   "mode": "photo",
+   "width": 1024,
+   "bar": [
+    "topbar-tars",
+    "mode-ship",
+    "mode-foot",
+    "mode-free",
+    "mode-photo",
+    "time-clock",
+    "time-record",
+    "btn-camera",
+    "topbar-more",
+    "topbar-hide"
+   ],
+   "more": [
+    "topbar-observe",
+    "topbar-multiexposure",
+    "btn-music",
+    "topbar-sound",
+    "topbar-capture",
+    "btn-render",
+    "btn-help",
+    "topbar-settings"
+   ]
+  },
+  {
+   "craft": "a320",
+   "mode": "ship",
+   "width": 1440,
+   "bar": [
+    "topbar-tars",
+    "mode-ship",
+    "mode-foot",
+    "mode-free",
+    "mode-photo",
+    "time-open",
+    "time-record",
+    "btn-camera",
+    "tb-chip-hudk",
+    "tb-chip-sas",
+    "tb-plan",
+    "tb-density",
+    "topbar-gis-flight",
+    "topbar-atlas",
+    "hud-place",
+    "hud-weather",
+    "topbar-sound",
+    "topbar-capture",
+    "btn-render",
+    "topbar-settings",
+    "topbar-more",
+    "topbar-hide"
+   ],
+   "more": [
+    "tb-clock-tau",
+    "tb-clock-t",
+    "tb-clock-ratio",
+    "tb-clock-lost",
+    "tb-path",
+    "btn-scenes",
+    "hud-eclipses",
+    "btn-sky",
+    "btn-music",
+    "btn-info",
+    "btn-help",
+    "btn-tools",
+    "topbar-obc"
+   ]
+  },
+  {
+   "craft": "a320",
+   "mode": "ship",
+   "width": 1024,
+   "bar": [
+    "topbar-tars",
+    "mode-ship",
+    "mode-foot",
+    "mode-free",
+    "mode-photo",
+    "time-open",
+    "time-record",
+    "btn-camera",
+    "tb-chip-hudk",
+    "tb-chip-sas",
+    "tb-plan",
+    "tb-density",
+    "topbar-more",
+    "topbar-hide"
+   ],
+   "more": [
+    "tb-clock-tau",
+    "tb-clock-t",
+    "tb-clock-ratio",
+    "tb-clock-lost",
+    "tb-path",
+    "topbar-gis-flight",
+    "topbar-atlas",
+    "hud-place",
+    "btn-scenes",
+    "hud-weather",
+    "hud-eclipses",
+    "btn-sky",
+    "btn-music",
+    "topbar-sound",
+    "topbar-capture",
+    "btn-render",
+    "btn-info",
+    "btn-help",
+    "topbar-settings",
+    "btn-tools",
+    "topbar-obc"
+   ]
+  },
+  {
+   "craft": "a320",
+   "mode": "foot",
+   "width": 1440,
+   "bar": [
+    "topbar-tars",
+    "mode-ship",
+    "mode-foot",
+    "mode-free",
+    "mode-photo",
+    "time-clock",
+    "time-record",
+    "btn-camera",
+    "topbar-atlas",
+    "topbar-multiexposure",
+    "hud-place",
+    "hud-weather",
+    "hud-eclipses",
+    "topbar-sound",
+    "topbar-capture",
+    "btn-render",
+    "topbar-settings",
+    "topbar-more",
+    "topbar-hide"
+   ],
+   "more": [
+    "topbar-tripod",
+    "topbar-skyevents",
+    "topbar-observe",
+    "btn-scenes",
+    "btn-sky",
+    "btn-music",
+    "btn-info",
+    "btn-help",
+    "btn-tools",
+    "topbar-obc"
+   ]
+  },
+  {
+   "craft": "a320",
+   "mode": "foot",
+   "width": 1024,
+   "bar": [
+    "topbar-tars",
+    "mode-ship",
+    "mode-foot",
+    "mode-free",
+    "mode-photo",
+    "time-clock",
+    "time-record",
+    "btn-camera",
+    "topbar-more",
+    "topbar-hide"
+   ],
+   "more": [
+    "topbar-atlas",
+    "topbar-tripod",
+    "topbar-skyevents",
+    "topbar-observe",
+    "topbar-multiexposure",
+    "hud-place",
+    "btn-scenes",
+    "hud-weather",
+    "hud-eclipses",
+    "btn-sky",
+    "btn-music",
+    "topbar-sound",
+    "topbar-capture",
+    "btn-render",
+    "btn-info",
+    "btn-help",
+    "topbar-settings",
+    "btn-tools",
+    "topbar-obc"
+   ]
+  },
+  {
+   "craft": "a320",
+   "mode": "free",
+   "width": 1440,
+   "bar": [
+    "topbar-tars",
+    "mode-ship",
+    "mode-foot",
+    "mode-free",
+    "mode-photo",
+    "time-clock",
+    "time-record",
+    "btn-camera",
+    "btn-gis",
+    "topbar-atlas",
+    "topbar-multiexposure",
+    "hud-place",
+    "hud-weather",
+    "hud-eclipses",
+    "topbar-sound",
+    "topbar-capture",
+    "btn-render",
+    "topbar-settings",
+    "topbar-more",
+    "topbar-hide"
+   ],
+   "more": [
+    "topbar-tripod",
+    "topbar-skyevents",
+    "topbar-observe",
+    "btn-scenes",
+    "btn-sky",
+    "btn-music",
+    "btn-info",
+    "btn-help",
+    "btn-tools",
+    "topbar-obc"
+   ]
+  },
+  {
+   "craft": "a320",
+   "mode": "free",
+   "width": 1024,
+   "bar": [
+    "topbar-tars",
+    "mode-ship",
+    "mode-foot",
+    "mode-free",
+    "mode-photo",
+    "time-clock",
+    "time-record",
+    "btn-camera",
+    "btn-gis",
+    "topbar-atlas",
+    "hud-place",
+    "topbar-settings",
+    "topbar-more",
+    "topbar-hide"
+   ],
+   "more": [
+    "topbar-tripod",
+    "topbar-skyevents",
+    "topbar-observe",
+    "topbar-multiexposure",
+    "btn-scenes",
+    "hud-weather",
+    "hud-eclipses",
+    "btn-sky",
+    "btn-music",
+    "topbar-sound",
+    "topbar-capture",
+    "btn-render",
+    "btn-info",
+    "btn-help",
+    "btn-tools",
+    "topbar-obc"
+   ]
+  },
+  {
+   "craft": "a320",
+   "mode": "photo",
+   "width": 1440,
+   "bar": [
+    "topbar-tars",
+    "mode-ship",
+    "mode-foot",
+    "mode-free",
+    "mode-photo",
+    "time-clock",
+    "time-record",
+    "btn-camera",
+    "topbar-multiexposure",
+    "topbar-sound",
+    "topbar-capture",
+    "btn-render",
+    "topbar-settings",
+    "topbar-more",
+    "topbar-hide"
+   ],
+   "more": [
+    "topbar-observe",
+    "btn-music",
+    "btn-help"
+   ]
+  },
+  {
+   "craft": "a320",
+   "mode": "photo",
+   "width": 1024,
+   "bar": [
+    "topbar-tars",
+    "mode-ship",
+    "mode-foot",
+    "mode-free",
+    "mode-photo",
+    "time-clock",
+    "time-record",
+    "btn-camera",
+    "topbar-more",
+    "topbar-hide"
+   ],
+   "more": [
+    "topbar-observe",
+    "topbar-multiexposure",
+    "btn-music",
+    "topbar-sound",
+    "topbar-capture",
+    "btn-render",
+    "btn-help",
+    "topbar-settings"
+   ]
+  }
+ ],
+ "entries": {
+  "topbar-tars": {
+   "id": "",
+   "testid": "topbar-tars",
+   "label": "TARS: ask him anything, or ask him to do it (F6: tap to write, hold to speak)",
+   "group": "bar",
+   "shown": {
+    "ranger": [
+     "ship",
+     "foot",
+     "free",
+     "photo"
+    ],
+    "f35": [
+     "ship",
+     "foot",
+     "free",
+     "photo"
+    ],
+    "a320": [
+     "ship",
+     "foot",
+     "free",
+     "photo"
+    ]
+   },
+   "inMore": [],
+   "effects": {
+    "ranger/ship": {
+     "opened": [
+      "tars-panel"
+     ],
+     "windows": [
+      "tars-panel"
+     ],
+     "flags": [],
+     "actions": [],
+     "z": 48,
+     "escCloses": true,
+     "reachable": true,
+     "clickCloses": true,
+     "left": []
+    },
+    "ranger/foot": {
+     "opened": [
+      "tars-panel"
+     ],
+     "windows": [
+      "tars-panel"
+     ],
+     "flags": [],
+     "actions": [],
+     "z": 48,
+     "escCloses": true,
+     "reachable": true,
+     "clickCloses": true,
+     "left": []
+    },
+    "ranger/free": {
+     "opened": [
+      "tars-panel"
+     ],
+     "windows": [
+      "tars-panel"
+     ],
+     "flags": [],
+     "actions": [],
+     "z": 48,
+     "escCloses": true,
+     "reachable": true,
+     "clickCloses": true,
+     "left": []
+    },
+    "ranger/photo": {
+     "opened": [
+      "tars-panel"
+     ],
+     "windows": [
+      "tars-panel"
+     ],
+     "flags": [],
+     "actions": [],
+     "z": 48,
+     "escCloses": true,
+     "reachable": true,
+     "clickCloses": true,
+     "left": []
+    },
+    "f35/ship": {
+     "opened": [
+      "tars-panel"
+     ],
+     "windows": [
+      "tars-panel"
+     ],
+     "flags": [],
+     "actions": [],
+     "z": 48,
+     "escCloses": true,
+     "reachable": true,
+     "clickCloses": true,
+     "left": []
+    },
+    "f35/foot": {
+     "opened": [
+      "tars-panel"
+     ],
+     "windows": [
+      "tars-panel"
+     ],
+     "flags": [],
+     "actions": [],
+     "z": 48,
+     "escCloses": true,
+     "reachable": true,
+     "clickCloses": true,
+     "left": []
+    },
+    "f35/free": {
+     "opened": [
+      "tars-panel"
+     ],
+     "windows": [
+      "tars-panel"
+     ],
+     "flags": [],
+     "actions": [],
+     "z": 48,
+     "escCloses": true,
+     "reachable": true,
+     "clickCloses": true,
+     "left": []
+    },
+    "f35/photo": {
+     "opened": [
+      "tars-panel"
+     ],
+     "windows": [
+      "tars-panel"
+     ],
+     "flags": [],
+     "actions": [],
+     "z": 48,
+     "escCloses": true,
+     "reachable": true,
+     "clickCloses": true,
+     "left": []
+    },
+    "a320/ship": {
+     "opened": [
+      "tars-panel"
+     ],
+     "windows": [
+      "tars-panel"
+     ],
+     "flags": [],
+     "actions": [],
+     "z": 48,
+     "escCloses": true,
+     "reachable": true,
+     "clickCloses": true,
+     "left": []
+    },
+    "a320/foot": {
+     "opened": [
+      "tars-panel"
+     ],
+     "windows": [
+      "tars-panel"
+     ],
+     "flags": [],
+     "actions": [],
+     "z": 48,
+     "escCloses": true,
+     "reachable": true,
+     "clickCloses": true,
+     "left": []
+    },
+    "a320/free": {
+     "opened": [
+      "tars-panel"
+     ],
+     "windows": [
+      "tars-panel"
+     ],
+     "flags": [],
+     "actions": [],
+     "z": 48,
+     "escCloses": true,
+     "reachable": true,
+     "clickCloses": true,
+     "left": []
+    },
+    "a320/photo": {
+     "opened": [
+      "tars-panel"
+     ],
+     "windows": [
+      "tars-panel"
+     ],
+     "flags": [],
+     "actions": [],
+     "z": 48,
+     "escCloses": true,
+     "reachable": true,
+     "clickCloses": true,
+     "left": []
+    }
+   }
+  },
+  "mode-ship": {
+   "id": "",
+   "testid": "mode-ship",
+   "label": "Ship: fly the craft — its HUD, its autopilots, its views (F1)",
+   "group": "tb-modes",
+   "shown": {
+    "ranger": [
+     "ship",
+     "foot",
+     "free",
+     "photo"
+    ],
+    "f35": [
+     "ship",
+     "foot",
+     "free",
+     "photo"
+    ],
+    "a320": [
+     "ship",
+     "foot",
+     "free",
+     "photo"
+    ]
+   },
+   "inMore": [],
+   "effects": {}
+  },
+  "mode-foot": {
+   "id": "",
+   "testid": "mode-foot",
+   "label": "On foot: out of the landed craft, or set down on the world under the camera (F2)",
+   "group": "tb-modes",
+   "shown": {
+    "ranger": [
+     "ship",
+     "foot",
+     "free",
+     "photo"
+    ],
+    "f35": [
+     "ship",
+     "foot",
+     "free",
+     "photo"
+    ],
+    "a320": [
+     "ship",
+     "foot",
+     "free",
+     "photo"
+    ]
+   },
+   "inMore": [],
+   "effects": {}
+  },
+  "mode-free": {
+   "id": "",
+   "testid": "mode-free",
+   "label": "Free camera: anywhere in the system — the ship, if one flies, flies on (F3)",
+   "group": "tb-modes",
+   "shown": {
+    "ranger": [
+     "ship",
+     "foot",
+     "free",
+     "photo"
+    ],
+    "f35": [
+     "ship",
+     "foot",
+     "free",
+     "photo"
+    ],
+    "a320": [
+     "ship",
+     "foot",
+     "free",
+     "photo"
+    ]
+   },
+   "inMore": [],
+   "effects": {}
+  },
+  "mode-photo": {
+   "id": "btn-photo",
+   "testid": "mode-photo",
+   "label": "Photo: the view alone — the lens, the exposure, renders and videos (F4)",
+   "group": "tb-modes",
+   "shown": {
+    "ranger": [
+     "ship",
+     "foot",
+     "free",
+     "photo"
+    ],
+    "f35": [
+     "ship",
+     "foot",
+     "free",
+     "photo"
+    ],
+    "a320": [
+     "ship",
+     "foot",
+     "free",
+     "photo"
+    ]
+   },
+   "inMore": [],
+   "effects": {}
+  },
+  "time-open": {
+   "id": "",
+   "testid": "time-open",
+   "label": "Date and time: now, the start of the scene, a date chosen",
+   "group": "tb-time",
+   "shown": {
+    "ranger": [
+     "ship"
+    ],
+    "f35": [
+     "ship"
+    ],
+    "a320": [
+     "ship"
+    ]
+   },
+   "inMore": [],
+   "effects": {
+    "ranger/ship": {
+     "opened": [
+      "time-panel"
+     ],
+     "windows": [
+      "modal:time-panel"
+     ],
+     "flags": [],
+     "actions": [],
+     "z": 50,
+     "escCloses": true,
+     "reachable": false,
+     "clickCloses": null,
+     "left": []
+    },
+    "f35/ship": {
+     "opened": [
+      "time-panel"
+     ],
+     "windows": [
+      "modal:time-panel"
+     ],
+     "flags": [],
+     "actions": [],
+     "z": 50,
+     "escCloses": true,
+     "reachable": false,
+     "clickCloses": null,
+     "left": []
+    },
+    "a320/ship": {
+     "opened": [
+      "time-panel"
+     ],
+     "windows": [
+      "modal:time-panel"
+     ],
+     "flags": [],
+     "actions": [],
+     "z": 50,
+     "escCloses": true,
+     "reachable": false,
+     "clickCloses": null,
+     "left": []
+    }
+   }
+  },
+  "time-record": {
+   "id": "",
+   "testid": "time-record",
+   "label": "Record what you see, live — then Render › Video films it at the quality you choo",
+   "group": "tb-time",
+   "shown": {
+    "ranger": [
+     "ship",
+     "foot",
+     "free",
+     "photo"
+    ],
+    "f35": [
+     "ship",
+     "foot",
+     "free",
+     "photo"
+    ],
+    "a320": [
+     "ship",
+     "foot",
+     "free",
+     "photo"
+    ]
+   },
+   "inMore": [],
+   "effects": {
+    "ranger/ship": {
+     "opened": [],
+     "windows": [],
+     "flags": [],
+     "actions": [],
+     "z": null,
+     "escCloses": null,
+     "reachable": null,
+     "clickCloses": null,
+     "left": []
+    },
+    "ranger/foot": {
+     "opened": [],
+     "windows": [],
+     "flags": [],
+     "actions": [],
+     "z": null,
+     "escCloses": null,
+     "reachable": null,
+     "clickCloses": null,
+     "left": []
+    },
+    "ranger/free": {
+     "opened": [],
+     "windows": [],
+     "flags": [],
+     "actions": [],
+     "z": null,
+     "escCloses": null,
+     "reachable": null,
+     "clickCloses": null,
+     "left": []
+    },
+    "ranger/photo": {
+     "opened": [],
+     "windows": [],
+     "flags": [],
+     "actions": [],
+     "z": null,
+     "escCloses": null,
+     "reachable": null,
+     "clickCloses": null,
+     "left": []
+    },
+    "f35/ship": {
+     "opened": [],
+     "windows": [],
+     "flags": [],
+     "actions": [],
+     "z": null,
+     "escCloses": null,
+     "reachable": null,
+     "clickCloses": null,
+     "left": []
+    },
+    "f35/foot": {
+     "opened": [],
+     "windows": [],
+     "flags": [],
+     "actions": [],
+     "z": null,
+     "escCloses": null,
+     "reachable": null,
+     "clickCloses": null,
+     "left": []
+    },
+    "f35/free": {
+     "opened": [],
+     "windows": [],
+     "flags": [],
+     "actions": [],
+     "z": null,
+     "escCloses": null,
+     "reachable": null,
+     "clickCloses": null,
+     "left": []
+    },
+    "f35/photo": {
+     "opened": [],
+     "windows": [],
+     "flags": [],
+     "actions": [],
+     "z": null,
+     "escCloses": null,
+     "reachable": null,
+     "clickCloses": null,
+     "left": []
+    },
+    "a320/ship": {
+     "opened": [],
+     "windows": [],
+     "flags": [],
+     "actions": [],
+     "z": null,
+     "escCloses": null,
+     "reachable": null,
+     "clickCloses": null,
+     "left": []
+    },
+    "a320/foot": {
+     "opened": [],
+     "windows": [],
+     "flags": [],
+     "actions": [],
+     "z": null,
+     "escCloses": null,
+     "reachable": null,
+     "clickCloses": null,
+     "left": []
+    },
+    "a320/free": {
+     "opened": [],
+     "windows": [],
+     "flags": [],
+     "actions": [],
+     "z": null,
+     "escCloses": null,
+     "reachable": null,
+     "clickCloses": null,
+     "left": []
+    },
+    "a320/photo": {
+     "opened": [],
+     "windows": [],
+     "flags": [],
+     "actions": [],
+     "z": null,
+     "escCloses": null,
+     "reachable": null,
+     "clickCloses": null,
+     "left": []
+    }
+   }
+  },
+  "btn-camera": {
+   "id": "btn-camera",
+   "testid": "",
+   "label": "Camera — placement, look at the target, lens & telescope, target, cinematics",
+   "group": "tb-invariant",
+   "shown": {
+    "ranger": [
+     "ship",
+     "foot",
+     "free",
+     "photo"
+    ],
+    "f35": [
+     "ship",
+     "foot",
+     "free",
+     "photo"
+    ],
+    "a320": [
+     "ship",
+     "foot",
+     "free",
+     "photo"
+    ]
+   },
+   "inMore": [],
+   "effects": {
+    "ranger/ship": {
+     "opened": [
+      "camera-panel"
+     ],
+     "windows": [
+      "camera-panel"
+     ],
+     "flags": [],
+     "actions": [],
+     "z": 48,
+     "escCloses": true,
+     "reachable": true,
+     "clickCloses": true,
+     "left": []
+    },
+    "ranger/foot": {
+     "opened": [
+      "camera-panel"
+     ],
+     "windows": [
+      "camera-panel"
+     ],
+     "flags": [],
+     "actions": [],
+     "z": 48,
+     "escCloses": true,
+     "reachable": true,
+     "clickCloses": true,
+     "left": []
+    },
+    "ranger/free": {
+     "opened": [
+      "camera-panel"
+     ],
+     "windows": [
+      "camera-panel"
+     ],
+     "flags": [],
+     "actions": [],
+     "z": 48,
+     "escCloses": true,
+     "reachable": true,
+     "clickCloses": true,
+     "left": []
+    },
+    "ranger/photo": {
+     "opened": [
+      "camera-panel"
+     ],
+     "windows": [
+      "camera-panel"
+     ],
+     "flags": [],
+     "actions": [],
+     "z": 48,
+     "escCloses": true,
+     "reachable": true,
+     "clickCloses": true,
+     "left": []
+    },
+    "f35/ship": {
+     "opened": [
+      "camera-panel"
+     ],
+     "windows": [
+      "camera-panel"
+     ],
+     "flags": [],
+     "actions": [],
+     "z": 48,
+     "escCloses": true,
+     "reachable": true,
+     "clickCloses": true,
+     "left": []
+    },
+    "f35/foot": {
+     "opened": [
+      "camera-panel"
+     ],
+     "windows": [
+      "camera-panel"
+     ],
+     "flags": [],
+     "actions": [],
+     "z": 48,
+     "escCloses": true,
+     "reachable": true,
+     "clickCloses": true,
+     "left": []
+    },
+    "f35/free": {
+     "opened": [
+      "camera-panel"
+     ],
+     "windows": [
+      "camera-panel"
+     ],
+     "flags": [],
+     "actions": [],
+     "z": 48,
+     "escCloses": true,
+     "reachable": true,
+     "clickCloses": true,
+     "left": []
+    },
+    "f35/photo": {
+     "opened": [
+      "camera-panel"
+     ],
+     "windows": [
+      "camera-panel"
+     ],
+     "flags": [],
+     "actions": [],
+     "z": 48,
+     "escCloses": true,
+     "reachable": true,
+     "clickCloses": true,
+     "left": []
+    },
+    "a320/ship": {
+     "opened": [
+      "camera-panel"
+     ],
+     "windows": [
+      "camera-panel"
+     ],
+     "flags": [],
+     "actions": [],
+     "z": 48,
+     "escCloses": true,
+     "reachable": true,
+     "clickCloses": true,
+     "left": []
+    },
+    "a320/foot": {
+     "opened": [
+      "camera-panel"
+     ],
+     "windows": [
+      "camera-panel"
+     ],
+     "flags": [],
+     "actions": [],
+     "z": 48,
+     "escCloses": true,
+     "reachable": true,
+     "clickCloses": true,
+     "left": []
+    },
+    "a320/free": {
+     "opened": [
+      "camera-panel"
+     ],
+     "windows": [
+      "camera-panel"
+     ],
+     "flags": [],
+     "actions": [],
+     "z": 48,
+     "escCloses": true,
+     "reachable": true,
+     "clickCloses": true,
+     "left": []
+    },
+    "a320/photo": {
+     "opened": [
+      "camera-panel"
+     ],
+     "windows": [
+      "camera-panel"
+     ],
+     "flags": [],
+     "actions": [],
+     "z": 48,
+     "escCloses": true,
+     "reachable": true,
+     "clickCloses": true,
+     "left": []
+    }
+   }
+  },
+  "tb-chip-hudk": {
+   "id": "",
+   "testid": "tb-chip-hudk",
+   "label": "The ship's HUD: Atmosphere, Space or Approach, chosen by the flight — click: the",
+   "group": "tb-ship tb-ship-modes",
+   "shown": {
+    "ranger": [
+     "ship"
+    ],
+    "f35": [
+     "ship"
+    ],
+    "a320": [
+     "ship"
+    ]
+   },
+   "inMore": [],
+   "effects": {
+    "ranger/ship": {
+     "opened": [],
+     "windows": [],
+     "flags": [],
+     "actions": [],
+     "z": null,
+     "escCloses": null,
+     "reachable": null,
+     "clickCloses": null,
+     "left": []
+    },
+    "f35/ship": {
+     "opened": [],
+     "windows": [],
+     "flags": [],
+     "actions": [],
+     "z": null,
+     "escCloses": null,
+     "reachable": null,
+     "clickCloses": null,
+     "left": []
+    },
+    "a320/ship": {
+     "opened": [],
+     "windows": [],
+     "flags": [],
+     "actions": [],
+     "z": null,
+     "escCloses": null,
+     "reachable": null,
+     "clickCloses": null,
+     "left": []
+    }
+   }
+  },
+  "tb-chip-sas": {
+   "id": "",
+   "testid": "tb-chip-sas",
+   "label": "Holds the attitude, damps any rotation — click to toggle",
+   "group": "tb-ship tb-ship-modes",
+   "shown": {
+    "ranger": [
+     "ship"
+    ],
+    "f35": [
+     "ship"
+    ],
+    "a320": [
+     "ship"
+    ]
+   },
+   "inMore": [],
+   "effects": {
+    "ranger/ship": {
+     "opened": [],
+     "windows": [],
+     "flags": [],
+     "actions": [],
+     "z": null,
+     "escCloses": null,
+     "reachable": null,
+     "clickCloses": null,
+     "left": []
+    },
+    "f35/ship": {
+     "opened": [],
+     "windows": [],
+     "flags": [],
+     "actions": [],
+     "z": null,
+     "escCloses": null,
+     "reachable": null,
+     "clickCloses": null,
+     "left": []
+    },
+    "a320/ship": {
+     "opened": [],
+     "windows": [],
+     "flags": [],
+     "actions": [],
+     "z": null,
+     "escCloses": null,
+     "reachable": null,
+     "clickCloses": null,
+     "left": []
+    }
+   }
+  },
+  "tb-chip-hold": {
+   "id": "",
+   "testid": "tb-chip-hold",
+   "label": "The direction the nose is held along — click to release it",
+   "group": "tb-ship tb-ship-modes",
+   "shown": {
+    "ranger": [
+     "ship"
+    ]
+   },
+   "inMore": [],
+   "effects": {
+    "ranger/ship": {
+     "opened": [],
+     "windows": [],
+     "flags": [],
+     "actions": [],
+     "z": null,
+     "escCloses": null,
+     "reachable": null,
+     "clickCloses": null,
+     "left": []
+    }
+   }
+  },
+  "tb-chip-auto": {
+   "id": "",
+   "testid": "tb-chip-auto",
+   "label": "What the autopilot flies — click to hand the controls back",
+   "group": "tb-ship tb-ship-modes",
+   "shown": {
+    "ranger": [
+     "ship"
+    ]
+   },
+   "inMore": [],
+   "effects": {
+    "ranger/ship": {
+     "opened": [],
+     "windows": [],
+     "flags": [],
+     "actions": [],
+     "z": null,
+     "escCloses": null,
+     "reachable": null,
+     "clickCloses": null,
+     "left": []
+    }
+   }
+  },
+  "tb-clock-tau": {
+   "id": "tb-clock-tau",
+   "testid": "",
+   "label": "Ship τ00:00:10",
+   "group": "tb-ship tb-ship-clocks",
+   "shown": {
+    "ranger": [
+     "ship"
+    ],
+    "f35": [
+     "ship"
+    ],
+    "a320": [
+     "ship"
+    ]
+   },
+   "inMore": [
+    "ranger/ship/1440",
+    "f35/ship/1440",
+    "a320/ship/1440",
+    "a320/ship/1024"
+   ],
+   "effects": {
+    "ranger/ship": {
+     "opened": [],
+     "windows": [],
+     "flags": [],
+     "actions": [],
+     "z": null,
+     "escCloses": null,
+     "reachable": null,
+     "clickCloses": null,
+     "left": []
+    },
+    "f35/ship": {
+     "opened": [],
+     "windows": [],
+     "flags": [],
+     "actions": [],
+     "z": null,
+     "escCloses": null,
+     "reachable": null,
+     "clickCloses": null,
+     "left": []
+    },
+    "a320/ship": {
+     "opened": [],
+     "windows": [],
+     "flags": [],
+     "actions": [],
+     "z": null,
+     "escCloses": null,
+     "reachable": null,
+     "clickCloses": null,
+     "left": []
+    }
+   }
+  },
+  "tb-clock-t": {
+   "id": "tb-clock-t",
+   "testid": "",
+   "label": "Far t00:00:10",
+   "group": "tb-ship tb-ship-clocks",
+   "shown": {
+    "ranger": [
+     "ship"
+    ],
+    "f35": [
+     "ship"
+    ],
+    "a320": [
+     "ship"
+    ]
+   },
+   "inMore": [
+    "ranger/ship/1440",
+    "f35/ship/1440",
+    "a320/ship/1440",
+    "a320/ship/1024"
+   ],
+   "effects": {
+    "ranger/ship": {
+     "opened": [],
+     "windows": [],
+     "flags": [],
+     "actions": [],
+     "z": null,
+     "escCloses": null,
+     "reachable": null,
+     "clickCloses": null,
+     "left": []
+    },
+    "f35/ship": {
+     "opened": [],
+     "windows": [],
+     "flags": [],
+     "actions": [],
+     "z": null,
+     "escCloses": null,
+     "reachable": null,
+     "clickCloses": null,
+     "left": []
+    },
+    "a320/ship": {
+     "opened": [],
+     "windows": [],
+     "flags": [],
+     "actions": [],
+     "z": null,
+     "escCloses": null,
+     "reachable": null,
+     "clickCloses": null,
+     "left": []
+    }
+   }
+  },
+  "tb-clock-ratio": {
+   "id": "tb-clock-ratio",
+   "testid": "",
+   "label": "τ / t1.0000",
+   "group": "tb-ship tb-ship-clocks",
+   "shown": {
+    "ranger": [
+     "ship"
+    ],
+    "f35": [
+     "ship"
+    ],
+    "a320": [
+     "ship"
+    ]
+   },
+   "inMore": [
+    "ranger/ship/1440",
+    "f35/ship/1440",
+    "a320/ship/1440",
+    "a320/ship/1024"
+   ],
+   "effects": {
+    "ranger/ship": {
+     "opened": [],
+     "windows": [],
+     "flags": [],
+     "actions": [],
+     "z": null,
+     "escCloses": null,
+     "reachable": null,
+     "clickCloses": null,
+     "left": []
+    },
+    "f35/ship": {
+     "opened": [],
+     "windows": [],
+     "flags": [],
+     "actions": [],
+     "z": null,
+     "escCloses": null,
+     "reachable": null,
+     "clickCloses": null,
+     "left": []
+    },
+    "a320/ship": {
+     "opened": [],
+     "windows": [],
+     "flags": [],
+     "actions": [],
+     "z": null,
+     "escCloses": null,
+     "reachable": null,
+     "clickCloses": null,
+     "left": []
+    }
+   }
+  },
+  "tb-clock-lost": {
+   "id": "tb-clock-lost",
+   "testid": "",
+   "label": "Earth +00:00:00",
+   "group": "tb-ship tb-ship-clocks",
+   "shown": {
+    "ranger": [
+     "ship"
+    ],
+    "f35": [
+     "ship"
+    ],
+    "a320": [
+     "ship"
+    ]
+   },
+   "inMore": [
+    "ranger/ship/1440",
+    "f35/ship/1440",
+    "a320/ship/1440",
+    "a320/ship/1024"
+   ],
+   "effects": {
+    "ranger/ship": {
+     "opened": [],
+     "windows": [],
+     "flags": [],
+     "actions": [],
+     "z": null,
+     "escCloses": null,
+     "reachable": null,
+     "clickCloses": null,
+     "left": []
+    },
+    "f35/ship": {
+     "opened": [],
+     "windows": [],
+     "flags": [],
+     "actions": [],
+     "z": null,
+     "escCloses": null,
+     "reachable": null,
+     "clickCloses": null,
+     "left": []
+    },
+    "a320/ship": {
+     "opened": [],
+     "windows": [],
+     "flags": [],
+     "actions": [],
+     "z": null,
+     "escCloses": null,
+     "reachable": null,
+     "clickCloses": null,
+     "left": []
+    }
+   }
+  },
+  "tb-plan": {
+   "id": "",
+   "testid": "tb-plan",
+   "label": "Plan",
+   "group": "tb-ship tb-ship-acts",
+   "shown": {
+    "ranger": [
+     "ship"
+    ],
+    "f35": [
+     "ship"
+    ],
+    "a320": [
+     "ship"
+    ]
+   },
+   "inMore": [],
+   "effects": {
+    "ranger/ship": {
+     "opened": [],
+     "windows": [],
+     "flags": [
+      "+map-open"
+     ],
+     "actions": [],
+     "z": 50,
+     "escCloses": null,
+     "reachable": null,
+     "clickCloses": null,
+     "left": []
+    },
+    "f35/ship": {
+     "opened": [],
+     "windows": [],
+     "flags": [
+      "+map-open"
+     ],
+     "actions": [],
+     "z": 50,
+     "escCloses": null,
+     "reachable": null,
+     "clickCloses": null,
+     "left": []
+    },
+    "a320/ship": {
+     "opened": [],
+     "windows": [],
+     "flags": [
+      "+map-open"
+     ],
+     "actions": [],
+     "z": 50,
+     "escCloses": null,
+     "reachable": null,
+     "clickCloses": null,
+     "left": []
+    }
+   }
+  },
+  "tb-path": {
+   "id": "tb-path",
+   "testid": "",
+   "label": "",
+   "group": "tb-ship tb-ship-acts",
+   "shown": {
+    "ranger": [
+     "ship"
+    ],
+    "f35": [
+     "ship"
+    ],
+    "a320": [
+     "ship"
+    ]
+   },
+   "inMore": [
+    "ranger/ship/1440",
+    "f35/ship/1440",
+    "a320/ship/1440",
+    "a320/ship/1024"
+   ],
+   "effects": {
+    "ranger/ship": {
+     "opened": [],
+     "windows": [],
+     "flags": [],
+     "actions": [],
+     "z": null,
+     "escCloses": null,
+     "reachable": null,
+     "clickCloses": null,
+     "left": []
+    },
+    "f35/ship": {
+     "opened": [],
+     "windows": [],
+     "flags": [],
+     "actions": [],
+     "z": null,
+     "escCloses": null,
+     "reachable": null,
+     "clickCloses": null,
+     "left": []
+    },
+    "a320/ship": {
+     "opened": [],
+     "windows": [],
+     "flags": [],
+     "actions": [],
+     "z": null,
+     "escCloses": null,
+     "reachable": null,
+     "clickCloses": null,
+     "left": []
+    }
+   }
+  },
+  "tb-density": {
+   "id": "",
+   "testid": "tb-density",
+   "label": "",
+   "group": "tb-ship tb-ship-acts",
+   "shown": {
+    "ranger": [
+     "ship"
+    ],
+    "f35": [
+     "ship"
+    ],
+    "a320": [
+     "ship"
+    ]
+   },
+   "inMore": [],
+   "effects": {
+    "ranger/ship": {
+     "opened": [],
+     "windows": [],
+     "flags": [],
+     "actions": [
+      "cycle of 3"
+     ],
+     "z": null,
+     "escCloses": null,
+     "reachable": null,
+     "clickCloses": null,
+     "left": []
+    },
+    "f35/ship": {
+     "opened": [],
+     "windows": [],
+     "flags": [],
+     "actions": [
+      "cycle of 3"
+     ],
+     "z": null,
+     "escCloses": null,
+     "reachable": null,
+     "clickCloses": null,
+     "left": []
+    },
+    "a320/ship": {
+     "opened": [],
+     "windows": [],
+     "flags": [],
+     "actions": [
+      "cycle of 3"
+     ],
+     "z": null,
+     "escCloses": null,
+     "reachable": null,
+     "clickCloses": null,
+     "left": []
+    }
+   }
+  },
+  "topbar-gis-flight": {
+   "id": "btn-gis-flight",
+   "testid": "topbar-gis-flight",
+   "label": "GIS data: the GIS project's layers drawn in flight too (each layer's ✈ chooses)",
+   "group": "tb-acts",
+   "shown": {
+    "ranger": [
+     "ship"
+    ],
+    "f35": [
+     "ship"
+    ],
+    "a320": [
+     "ship"
+    ]
+   },
+   "inMore": [
+    "a320/ship/1024"
+   ],
+   "effects": {
+    "ranger/ship": {
+     "opened": [],
+     "windows": [],
+     "flags": [],
+     "actions": [],
+     "z": null,
+     "escCloses": null,
+     "reachable": null,
+     "clickCloses": null,
+     "left": []
+    },
+    "f35/ship": {
+     "opened": [],
+     "windows": [],
+     "flags": [],
+     "actions": [],
+     "z": null,
+     "escCloses": null,
+     "reachable": null,
+     "clickCloses": null,
+     "left": []
+    },
+    "a320/ship": {
+     "opened": [],
+     "windows": [],
+     "flags": [],
+     "actions": [],
+     "z": null,
+     "escCloses": null,
+     "reachable": null,
+     "clickCloses": null,
+     "left": []
+    }
+   }
+  },
+  "topbar-atlas": {
+   "id": "btn-atlas",
+   "testid": "topbar-atlas",
+   "label": "Atlas: the Earth, the Moon and Mars — destinations, addresses; go there",
+   "group": "tb-acts",
+   "shown": {
+    "ranger": [
+     "ship",
+     "foot",
+     "free"
+    ],
+    "f35": [
+     "ship",
+     "foot",
+     "free"
+    ],
+    "a320": [
+     "ship",
+     "foot",
+     "free"
+    ]
+   },
+   "inMore": [
+    "ranger/foot/1024",
+    "f35/foot/1024",
+    "a320/ship/1024",
+    "a320/foot/1024"
+   ],
+   "effects": {
+    "ranger/ship": {
+     "opened": [
+      "atlas"
+     ],
+     "windows": [
+      "modal:atlas"
+     ],
+     "flags": [],
+     "actions": [],
+     "z": 50,
+     "escCloses": true,
+     "reachable": false,
+     "clickCloses": null,
+     "left": []
+    },
+    "ranger/foot": {
+     "opened": [
+      "atlas"
+     ],
+     "windows": [
+      "modal:atlas"
+     ],
+     "flags": [],
+     "actions": [],
+     "z": 50,
+     "escCloses": true,
+     "reachable": false,
+     "clickCloses": null,
+     "left": []
+    },
+    "ranger/free": {
+     "opened": [
+      "atlas"
+     ],
+     "windows": [
+      "modal:atlas"
+     ],
+     "flags": [],
+     "actions": [],
+     "z": 50,
+     "escCloses": true,
+     "reachable": false,
+     "clickCloses": null,
+     "left": []
+    },
+    "f35/ship": {
+     "opened": [
+      "atlas"
+     ],
+     "windows": [
+      "modal:atlas"
+     ],
+     "flags": [],
+     "actions": [],
+     "z": 50,
+     "escCloses": true,
+     "reachable": false,
+     "clickCloses": null,
+     "left": []
+    },
+    "f35/foot": {
+     "opened": [
+      "atlas"
+     ],
+     "windows": [
+      "modal:atlas"
+     ],
+     "flags": [],
+     "actions": [],
+     "z": 50,
+     "escCloses": true,
+     "reachable": false,
+     "clickCloses": null,
+     "left": []
+    },
+    "f35/free": {
+     "opened": [
+      "atlas"
+     ],
+     "windows": [
+      "modal:atlas"
+     ],
+     "flags": [],
+     "actions": [],
+     "z": 50,
+     "escCloses": true,
+     "reachable": false,
+     "clickCloses": null,
+     "left": []
+    },
+    "a320/ship": {
+     "opened": [
+      "atlas"
+     ],
+     "windows": [
+      "modal:atlas"
+     ],
+     "flags": [],
+     "actions": [],
+     "z": 50,
+     "escCloses": true,
+     "reachable": false,
+     "clickCloses": null,
+     "left": []
+    },
+    "a320/foot": {
+     "opened": [
+      "atlas"
+     ],
+     "windows": [
+      "modal:atlas"
+     ],
+     "flags": [],
+     "actions": [],
+     "z": 50,
+     "escCloses": true,
+     "reachable": false,
+     "clickCloses": null,
+     "left": []
+    },
+    "a320/free": {
+     "opened": [
+      "atlas"
+     ],
+     "windows": [
+      "modal:atlas"
+     ],
+     "flags": [],
+     "actions": [],
+     "z": 50,
+     "escCloses": true,
+     "reachable": false,
+     "clickCloses": null,
+     "left": []
+    }
+   }
+  },
+  "hud-place": {
+   "id": "btn-place",
+   "testid": "hud-place",
+   "label": "Place: in orbit, on a ground, on foot, beside a body",
+   "group": "tb-acts",
+   "shown": {
+    "ranger": [
+     "ship",
+     "foot",
+     "free"
+    ],
+    "f35": [
+     "ship",
+     "foot",
+     "free"
+    ],
+    "a320": [
+     "ship",
+     "foot",
+     "free"
+    ]
+   },
+   "inMore": [
+    "ranger/foot/1024",
+    "f35/foot/1024",
+    "a320/ship/1024",
+    "a320/foot/1024"
+   ],
+   "effects": {
+    "ranger/ship": {
+     "opened": [
+      "place-panel"
+     ],
+     "windows": [
+      "modal:place-panel"
+     ],
+     "flags": [],
+     "actions": [],
+     "z": 50,
+     "escCloses": true,
+     "reachable": false,
+     "clickCloses": null,
+     "left": []
+    },
+    "ranger/foot": {
+     "opened": [
+      "place-panel"
+     ],
+     "windows": [
+      "modal:place-panel"
+     ],
+     "flags": [],
+     "actions": [],
+     "z": 50,
+     "escCloses": true,
+     "reachable": false,
+     "clickCloses": null,
+     "left": []
+    },
+    "ranger/free": {
+     "opened": [
+      "place-panel"
+     ],
+     "windows": [
+      "modal:place-panel"
+     ],
+     "flags": [],
+     "actions": [],
+     "z": 50,
+     "escCloses": true,
+     "reachable": false,
+     "clickCloses": null,
+     "left": []
+    },
+    "f35/ship": {
+     "opened": [
+      "place-panel"
+     ],
+     "windows": [
+      "modal:place-panel"
+     ],
+     "flags": [],
+     "actions": [],
+     "z": 50,
+     "escCloses": true,
+     "reachable": false,
+     "clickCloses": null,
+     "left": []
+    },
+    "f35/foot": {
+     "opened": [
+      "place-panel"
+     ],
+     "windows": [
+      "modal:place-panel"
+     ],
+     "flags": [],
+     "actions": [],
+     "z": 50,
+     "escCloses": true,
+     "reachable": false,
+     "clickCloses": null,
+     "left": []
+    },
+    "f35/free": {
+     "opened": [
+      "place-panel"
+     ],
+     "windows": [
+      "modal:place-panel"
+     ],
+     "flags": [],
+     "actions": [],
+     "z": 50,
+     "escCloses": true,
+     "reachable": false,
+     "clickCloses": null,
+     "left": []
+    },
+    "a320/ship": {
+     "opened": [
+      "place-panel"
+     ],
+     "windows": [
+      "modal:place-panel"
+     ],
+     "flags": [],
+     "actions": [],
+     "z": 50,
+     "escCloses": true,
+     "reachable": false,
+     "clickCloses": null,
+     "left": []
+    },
+    "a320/foot": {
+     "opened": [
+      "place-panel"
+     ],
+     "windows": [
+      "modal:place-panel"
+     ],
+     "flags": [],
+     "actions": [],
+     "z": 50,
+     "escCloses": true,
+     "reachable": false,
+     "clickCloses": null,
+     "left": []
+    },
+    "a320/free": {
+     "opened": [
+      "place-panel"
+     ],
+     "windows": [
+      "modal:place-panel"
+     ],
+     "flags": [],
+     "actions": [],
+     "z": 50,
+     "escCloses": true,
+     "reachable": false,
+     "clickCloses": null,
+     "left": []
+    }
+   }
+  },
+  "btn-scenes": {
+   "id": "btn-scenes",
+   "testid": "",
+   "label": "Scenes",
+   "group": "tb-acts",
+   "shown": {
+    "ranger": [
+     "ship",
+     "foot",
+     "free"
+    ],
+    "f35": [
+     "ship",
+     "foot",
+     "free"
+    ],
+    "a320": [
+     "ship",
+     "foot",
+     "free"
+    ]
+   },
+   "inMore": [
+    "ranger/ship/1440",
+    "ranger/ship/1024",
+    "ranger/foot/1440",
+    "ranger/foot/1024",
+    "ranger/free/1440",
+    "ranger/free/1024",
+    "f35/ship/1440",
+    "f35/ship/1024",
+    "f35/foot/1440",
+    "f35/foot/1024",
+    "f35/free/1440",
+    "f35/free/1024",
+    "a320/ship/1440",
+    "a320/ship/1024",
+    "a320/foot/1440",
+    "a320/foot/1024",
+    "a320/free/1440",
+    "a320/free/1024"
+   ],
+   "effects": {
+    "ranger/ship": {
+     "opened": [
+      "scenes"
+     ],
+     "windows": [],
+     "flags": [],
+     "actions": [],
+     "z": 50,
+     "escCloses": true,
+     "reachable": false,
+     "clickCloses": null,
+     "left": []
+    },
+    "ranger/foot": {
+     "opened": [
+      "scenes"
+     ],
+     "windows": [],
+     "flags": [],
+     "actions": [],
+     "z": 50,
+     "escCloses": true,
+     "reachable": false,
+     "clickCloses": null,
+     "left": []
+    },
+    "ranger/free": {
+     "opened": [
+      "scenes"
+     ],
+     "windows": [],
+     "flags": [],
+     "actions": [],
+     "z": 50,
+     "escCloses": true,
+     "reachable": false,
+     "clickCloses": null,
+     "left": []
+    },
+    "f35/ship": {
+     "opened": [
+      "scenes"
+     ],
+     "windows": [],
+     "flags": [],
+     "actions": [],
+     "z": 50,
+     "escCloses": true,
+     "reachable": false,
+     "clickCloses": null,
+     "left": []
+    },
+    "f35/foot": {
+     "opened": [
+      "scenes"
+     ],
+     "windows": [],
+     "flags": [],
+     "actions": [],
+     "z": 50,
+     "escCloses": true,
+     "reachable": false,
+     "clickCloses": null,
+     "left": []
+    },
+    "f35/free": {
+     "opened": [
+      "scenes"
+     ],
+     "windows": [],
+     "flags": [],
+     "actions": [],
+     "z": 50,
+     "escCloses": true,
+     "reachable": false,
+     "clickCloses": null,
+     "left": []
+    },
+    "a320/ship": {
+     "opened": [
+      "scenes"
+     ],
+     "windows": [],
+     "flags": [],
+     "actions": [],
+     "z": 50,
+     "escCloses": true,
+     "reachable": false,
+     "clickCloses": null,
+     "left": []
+    },
+    "a320/foot": {
+     "opened": [
+      "scenes"
+     ],
+     "windows": [],
+     "flags": [],
+     "actions": [],
+     "z": 50,
+     "escCloses": true,
+     "reachable": false,
+     "clickCloses": null,
+     "left": []
+    },
+    "a320/free": {
+     "opened": [
+      "scenes"
+     ],
+     "windows": [],
+     "flags": [],
+     "actions": [],
+     "z": 50,
+     "escCloses": true,
+     "reachable": false,
+     "clickCloses": null,
+     "left": []
+    }
+   }
+  },
+  "hud-weather": {
+   "id": "btn-weather",
+   "testid": "hud-weather",
+   "label": "The weather",
+   "group": "tb-acts",
+   "shown": {
+    "ranger": [
+     "ship",
+     "foot",
+     "free"
+    ],
+    "f35": [
+     "ship",
+     "foot",
+     "free"
+    ],
+    "a320": [
+     "ship",
+     "foot",
+     "free"
+    ]
+   },
+   "inMore": [
+    "ranger/ship/1440",
+    "ranger/foot/1024",
+    "ranger/free/1024",
+    "f35/ship/1440",
+    "f35/foot/1024",
+    "f35/free/1024",
+    "a320/ship/1024",
+    "a320/foot/1024",
+    "a320/free/1024"
+   ],
+   "effects": {
+    "ranger/ship": {
+     "opened": [
+      "weather-panel"
+     ],
+     "windows": [
+      "modal:weather-panel"
+     ],
+     "flags": [],
+     "actions": [],
+     "z": 50,
+     "escCloses": true,
+     "reachable": false,
+     "clickCloses": null,
+     "left": []
+    },
+    "ranger/foot": {
+     "opened": [
+      "weather-panel"
+     ],
+     "windows": [
+      "modal:weather-panel"
+     ],
+     "flags": [],
+     "actions": [],
+     "z": 50,
+     "escCloses": true,
+     "reachable": false,
+     "clickCloses": null,
+     "left": []
+    },
+    "ranger/free": {
+     "opened": [
+      "weather-panel"
+     ],
+     "windows": [
+      "modal:weather-panel"
+     ],
+     "flags": [],
+     "actions": [],
+     "z": 50,
+     "escCloses": true,
+     "reachable": false,
+     "clickCloses": null,
+     "left": []
+    },
+    "f35/ship": {
+     "opened": [
+      "weather-panel"
+     ],
+     "windows": [
+      "modal:weather-panel"
+     ],
+     "flags": [],
+     "actions": [],
+     "z": 50,
+     "escCloses": true,
+     "reachable": false,
+     "clickCloses": null,
+     "left": []
+    },
+    "f35/foot": {
+     "opened": [
+      "weather-panel"
+     ],
+     "windows": [
+      "modal:weather-panel"
+     ],
+     "flags": [],
+     "actions": [],
+     "z": 50,
+     "escCloses": true,
+     "reachable": false,
+     "clickCloses": null,
+     "left": []
+    },
+    "f35/free": {
+     "opened": [
+      "weather-panel"
+     ],
+     "windows": [
+      "modal:weather-panel"
+     ],
+     "flags": [],
+     "actions": [],
+     "z": 50,
+     "escCloses": true,
+     "reachable": false,
+     "clickCloses": null,
+     "left": []
+    },
+    "a320/ship": {
+     "opened": [
+      "weather-panel"
+     ],
+     "windows": [
+      "modal:weather-panel"
+     ],
+     "flags": [],
+     "actions": [],
+     "z": 50,
+     "escCloses": true,
+     "reachable": false,
+     "clickCloses": null,
+     "left": []
+    },
+    "a320/foot": {
+     "opened": [
+      "weather-panel"
+     ],
+     "windows": [
+      "modal:weather-panel"
+     ],
+     "flags": [],
+     "actions": [],
+     "z": 50,
+     "escCloses": true,
+     "reachable": false,
+     "clickCloses": null,
+     "left": []
+    },
+    "a320/free": {
+     "opened": [
+      "weather-panel"
+     ],
+     "windows": [
+      "modal:weather-panel"
+     ],
+     "flags": [],
+     "actions": [],
+     "z": 50,
+     "escCloses": true,
+     "reachable": false,
+     "clickCloses": null,
+     "left": []
+    }
+   }
+  },
+  "hud-eclipses": {
+   "id": "btn-eclipses",
+   "testid": "hud-eclipses",
+   "label": "Eclipses",
+   "group": "tb-acts",
+   "shown": {
+    "ranger": [
+     "ship",
+     "foot",
+     "free"
+    ],
+    "f35": [
+     "ship",
+     "foot",
+     "free"
+    ],
+    "a320": [
+     "ship",
+     "foot",
+     "free"
+    ]
+   },
+   "inMore": [
+    "ranger/ship/1440",
+    "ranger/foot/1024",
+    "ranger/free/1024",
+    "f35/ship/1440",
+    "f35/foot/1024",
+    "f35/free/1024",
+    "a320/ship/1440",
+    "a320/ship/1024",
+    "a320/foot/1024",
+    "a320/free/1024"
+   ],
+   "effects": {
+    "ranger/ship": {
+     "opened": [
+      "eclipses"
+     ],
+     "windows": [
+      "modal:eclipses"
+     ],
+     "flags": [],
+     "actions": [],
+     "z": 50,
+     "escCloses": true,
+     "reachable": false,
+     "clickCloses": null,
+     "left": []
+    },
+    "ranger/foot": {
+     "opened": [
+      "eclipses"
+     ],
+     "windows": [
+      "modal:eclipses"
+     ],
+     "flags": [],
+     "actions": [],
+     "z": 50,
+     "escCloses": true,
+     "reachable": false,
+     "clickCloses": null,
+     "left": []
+    },
+    "ranger/free": {
+     "opened": [
+      "eclipses"
+     ],
+     "windows": [
+      "modal:eclipses"
+     ],
+     "flags": [],
+     "actions": [],
+     "z": 50,
+     "escCloses": true,
+     "reachable": false,
+     "clickCloses": null,
+     "left": []
+    },
+    "f35/ship": {
+     "opened": [
+      "eclipses"
+     ],
+     "windows": [
+      "modal:eclipses"
+     ],
+     "flags": [],
+     "actions": [],
+     "z": 50,
+     "escCloses": true,
+     "reachable": false,
+     "clickCloses": null,
+     "left": []
+    },
+    "f35/foot": {
+     "opened": [
+      "eclipses"
+     ],
+     "windows": [
+      "modal:eclipses"
+     ],
+     "flags": [],
+     "actions": [],
+     "z": 50,
+     "escCloses": true,
+     "reachable": false,
+     "clickCloses": null,
+     "left": []
+    },
+    "f35/free": {
+     "opened": [
+      "eclipses"
+     ],
+     "windows": [
+      "modal:eclipses"
+     ],
+     "flags": [],
+     "actions": [],
+     "z": 50,
+     "escCloses": true,
+     "reachable": false,
+     "clickCloses": null,
+     "left": []
+    },
+    "a320/ship": {
+     "opened": [
+      "eclipses"
+     ],
+     "windows": [
+      "modal:eclipses"
+     ],
+     "flags": [],
+     "actions": [],
+     "z": 50,
+     "escCloses": true,
+     "reachable": false,
+     "clickCloses": null,
+     "left": []
+    },
+    "a320/foot": {
+     "opened": [
+      "eclipses"
+     ],
+     "windows": [
+      "modal:eclipses"
+     ],
+     "flags": [],
+     "actions": [],
+     "z": 50,
+     "escCloses": true,
+     "reachable": false,
+     "clickCloses": null,
+     "left": []
+    },
+    "a320/free": {
+     "opened": [
+      "eclipses"
+     ],
+     "windows": [
+      "modal:eclipses"
+     ],
+     "flags": [],
+     "actions": [],
+     "z": 50,
+     "escCloses": true,
+     "reachable": false,
+     "clickCloses": null,
+     "left": []
+    }
+   }
+  },
+  "btn-sky": {
+   "id": "btn-sky",
+   "testid": "",
+   "label": "Sky chart",
+   "group": "tb-acts",
+   "shown": {
+    "ranger": [
+     "ship",
+     "foot",
+     "free"
+    ],
+    "f35": [
+     "ship",
+     "foot",
+     "free"
+    ],
+    "a320": [
+     "ship",
+     "foot",
+     "free"
+    ]
+   },
+   "inMore": [
+    "ranger/ship/1440",
+    "ranger/ship/1024",
+    "ranger/foot/1440",
+    "ranger/foot/1024",
+    "ranger/free/1440",
+    "ranger/free/1024",
+    "f35/ship/1440",
+    "f35/ship/1024",
+    "f35/foot/1440",
+    "f35/foot/1024",
+    "f35/free/1440",
+    "f35/free/1024",
+    "a320/ship/1440",
+    "a320/ship/1024",
+    "a320/foot/1440",
+    "a320/foot/1024",
+    "a320/free/1440",
+    "a320/free/1024"
+   ],
+   "effects": {
+    "ranger/ship": {
+     "opened": [
+      "sky-panel"
+     ],
+     "windows": [
+      "sky-panel"
+     ],
+     "flags": [],
+     "actions": [],
+     "z": 48,
+     "escCloses": true,
+     "reachable": true,
+     "clickCloses": null,
+     "left": [],
+     "error": "Error: .tb-menu [data-action=\"btn-sky\"] is not clickable: button.skp-tile > div.skp-tiles > div.skp-sec > div#sky-pop.wm-win.wm-focused > span.tb-mi-name"
+    },
+    "ranger/foot": {
+     "opened": [
+      "sky-panel"
+     ],
+     "windows": [
+      "sky-panel"
+     ],
+     "flags": [],
+     "actions": [],
+     "z": 48,
+     "escCloses": true,
+     "reachable": true,
+     "clickCloses": null,
+     "left": [],
+     "error": "Error: .tb-menu [data-action=\"btn-sky\"] is not clickable: svg > span.skp-ti > button.skp-tile > div.skp-tiles > div.skp-sec"
+    },
+    "ranger/free": {
+     "opened": [
+      "sky-panel"
+     ],
+     "windows": [
+      "sky-panel"
+     ],
+     "flags": [],
+     "actions": [],
+     "z": 48,
+     "escCloses": true,
+     "reachable": true,
+     "clickCloses": null,
+     "left": [],
+     "error": "Error: .tb-menu [data-action=\"btn-sky\"] is not clickable: button.skp-tile > div.skp-tiles > div.skp-sec > div#sky-pop.wm-win.wm-focused > span.tb-mi-name"
+    },
+    "f35/ship": {
+     "opened": [
+      "sky-panel"
+     ],
+     "windows": [
+      "sky-panel"
+     ],
+     "flags": [],
+     "actions": [],
+     "z": 48,
+     "escCloses": true,
+     "reachable": true,
+     "clickCloses": null,
+     "left": [],
+     "error": "Error: .tb-menu [data-action=\"btn-sky\"] is not clickable: div#sky-pop.wm-win.wm-focused > span.tb-mi-name > button.tb-mi > div.tb-menu > canvas.fl-instr.fl-stc"
+    },
+    "f35/foot": {
+     "opened": [
+      "sky-panel"
+     ],
+     "windows": [
+      "sky-panel"
+     ],
+     "flags": [],
+     "actions": [],
+     "z": 48,
+     "escCloses": true,
+     "reachable": true,
+     "clickCloses": null,
+     "left": [],
+     "error": "Error: .tb-menu [data-action=\"btn-sky\"] is not clickable: svg > span.skp-ti > button.skp-tile > div.skp-tiles > div.skp-sec"
+    },
+    "f35/free": {
+     "opened": [
+      "sky-panel"
+     ],
+     "windows": [
+      "sky-panel"
+     ],
+     "flags": [],
+     "actions": [],
+     "z": 48,
+     "escCloses": true,
+     "reachable": true,
+     "clickCloses": null,
+     "left": [],
+     "error": "Error: .tb-menu [data-action=\"btn-sky\"] is not clickable: button.skp-tile > div.skp-tiles > div.skp-sec > div#sky-pop.wm-win.wm-focused > span.tb-mi-name"
+    },
+    "a320/ship": {
+     "opened": [
+      "sky-panel"
+     ],
+     "windows": [
+      "sky-panel"
+     ],
+     "flags": [],
+     "actions": [],
+     "z": 48,
+     "escCloses": true,
+     "reachable": true,
+     "clickCloses": null,
+     "left": [],
+     "error": "Error: .tb-menu [data-action=\"btn-sky\"] is not clickable: button.skp-tile > div.skp-tiles > div.skp-sec > div#sky-pop.wm-win.wm-focused > span.tb-mi-name"
+    },
+    "a320/foot": {
+     "opened": [
+      "sky-panel"
+     ],
+     "windows": [
+      "sky-panel"
+     ],
+     "flags": [],
+     "actions": [],
+     "z": 48,
+     "escCloses": true,
+     "reachable": true,
+     "clickCloses": null,
+     "left": [],
+     "error": "Error: .tb-menu [data-action=\"btn-sky\"] is not clickable: svg > span.skp-ti > button.skp-tile > div.skp-tiles > div.skp-sec"
+    },
+    "a320/free": {
+     "opened": [
+      "sky-panel"
+     ],
+     "windows": [
+      "sky-panel"
+     ],
+     "flags": [],
+     "actions": [],
+     "z": 48,
+     "escCloses": true,
+     "reachable": true,
+     "clickCloses": null,
+     "left": [],
+     "error": "Error: .tb-menu [data-action=\"btn-sky\"] is not clickable: button.skp-tile > div.skp-tiles > div.skp-sec > div#sky-pop.wm-win.wm-focused > span.tb-mi-name"
+    }
+   }
+  },
+  "btn-music": {
+   "id": "btn-music",
+   "testid": "",
+   "label": "Music",
+   "group": "tb-acts",
+   "shown": {
+    "ranger": [
+     "ship",
+     "foot",
+     "free",
+     "photo"
+    ],
+    "f35": [
+     "ship",
+     "foot",
+     "free",
+     "photo"
+    ],
+    "a320": [
+     "ship",
+     "foot",
+     "free",
+     "photo"
+    ]
+   },
+   "inMore": [
+    "ranger/ship/1440",
+    "ranger/ship/1024",
+    "ranger/foot/1440",
+    "ranger/foot/1024",
+    "ranger/free/1440",
+    "ranger/free/1024",
+    "ranger/photo/1440",
+    "ranger/photo/1024",
+    "f35/ship/1440",
+    "f35/ship/1024",
+    "f35/foot/1440",
+    "f35/foot/1024",
+    "f35/free/1440",
+    "f35/free/1024",
+    "f35/photo/1440",
+    "f35/photo/1024",
+    "a320/ship/1440",
+    "a320/ship/1024",
+    "a320/foot/1440",
+    "a320/foot/1024",
+    "a320/free/1440",
+    "a320/free/1024",
+    "a320/photo/1440",
+    "a320/photo/1024"
+   ],
+   "effects": {
+    "ranger/ship": {
+     "opened": [
+      "music-panel"
+     ],
+     "windows": [
+      "music-panel"
+     ],
+     "flags": [],
+     "actions": [],
+     "z": 48,
+     "escCloses": true,
+     "reachable": true,
+     "clickCloses": null,
+     "left": [],
+     "error": "Error: .tb-menu [data-action=\"btn-music\"] is not clickable: div.mp-now > div#music-pop.wm-win.wm-focused > span.tb-mi-name > button.tb-mi > div.tb-menu"
+    },
+    "ranger/foot": {
+     "opened": [
+      "music-panel"
+     ],
+     "windows": [
+      "music-panel"
+     ],
+     "flags": [],
+     "actions": [],
+     "z": 48,
+     "escCloses": true,
+     "reachable": true,
+     "clickCloses": null,
+     "left": [],
+     "error": "Error: .tb-menu [data-action=\"btn-music\"] is not clickable: h3 > div#music-pop.wm-win.wm-focused > span.tb-mi-name > button.tb-mi > div.tb-menu"
+    },
+    "ranger/free": {
+     "opened": [
+      "music-panel"
+     ],
+     "windows": [
+      "music-panel"
+     ],
+     "flags": [],
+     "actions": [],
+     "z": 48,
+     "escCloses": true,
+     "reachable": true,
+     "clickCloses": null,
+     "left": [],
+     "error": "Error: .tb-menu [data-action=\"btn-music\"] is not clickable: h3 > div#music-pop.wm-win.wm-focused > span.tb-mi-name > button.tb-mi > div.tb-menu"
+    },
+    "ranger/photo": {
+     "opened": [
+      "music-panel"
+     ],
+     "windows": [
+      "music-panel"
+     ],
+     "flags": [],
+     "actions": [],
+     "z": 48,
+     "escCloses": true,
+     "reachable": true,
+     "clickCloses": null,
+     "left": [],
+     "error": "Error: .tb-menu [data-action=\"btn-music\"] is not clickable: h3 > div#music-pop.wm-win.wm-focused > span.tb-mi-name > button.tb-mi > div.tb-menu"
+    },
+    "f35/ship": {
+     "opened": [
+      "music-panel"
+     ],
+     "windows": [
+      "music-panel"
+     ],
+     "flags": [],
+     "actions": [],
+     "z": 48,
+     "escCloses": true,
+     "reachable": true,
+     "clickCloses": null,
+     "left": [],
+     "error": "Error: .tb-menu [data-action=\"btn-music\"] is not clickable: div.mp-bar > div.mp-now > div#music-pop.wm-win.wm-focused > span.tb-mi-name > button.tb-mi"
+    },
+    "f35/foot": {
+     "opened": [
+      "music-panel"
+     ],
+     "windows": [
+      "music-panel"
+     ],
+     "flags": [],
+     "actions": [],
+     "z": 48,
+     "escCloses": true,
+     "reachable": true,
+     "clickCloses": null,
+     "left": [],
+     "error": "Error: .tb-menu [data-action=\"btn-music\"] is not clickable: h3 > div#music-pop.wm-win.wm-focused > span.tb-mi-name > button.tb-mi > div.tb-menu"
+    },
+    "f35/free": {
+     "opened": [
+      "music-panel"
+     ],
+     "windows": [
+      "music-panel"
+     ],
+     "flags": [],
+     "actions": [],
+     "z": 48,
+     "escCloses": true,
+     "reachable": true,
+     "clickCloses": null,
+     "left": [],
+     "error": "Error: .tb-menu [data-action=\"btn-music\"] is not clickable: h3 > div#music-pop.wm-win.wm-focused > span.tb-mi-name > button.tb-mi > div.tb-menu"
+    },
+    "f35/photo": {
+     "opened": [
+      "music-panel"
+     ],
+     "windows": [
+      "music-panel"
+     ],
+     "flags": [],
+     "actions": [],
+     "z": 48,
+     "escCloses": true,
+     "reachable": true,
+     "clickCloses": null,
+     "left": [],
+     "error": "Error: .tb-menu [data-action=\"btn-music\"] is not clickable: h3 > div#music-pop.wm-win.wm-focused > span.tb-mi-name > button.tb-mi > div.tb-menu"
+    },
+    "a320/ship": {
+     "opened": [
+      "music-panel"
+     ],
+     "windows": [
+      "music-panel"
+     ],
+     "flags": [],
+     "actions": [],
+     "z": 48,
+     "escCloses": true,
+     "reachable": true,
+     "clickCloses": null,
+     "left": [],
+     "error": "Error: .tb-menu [data-action=\"btn-music\"] is not clickable: div.mp-now > div#music-pop.wm-win.wm-focused > span.tb-mi-name > button.tb-mi > div.tb-menu"
+    },
+    "a320/foot": {
+     "opened": [
+      "music-panel"
+     ],
+     "windows": [
+      "music-panel"
+     ],
+     "flags": [],
+     "actions": [],
+     "z": 48,
+     "escCloses": true,
+     "reachable": true,
+     "clickCloses": null,
+     "left": [],
+     "error": "Error: .tb-menu [data-action=\"btn-music\"] is not clickable: h3 > div#music-pop.wm-win.wm-focused > span.tb-mi-name > button.tb-mi > div.tb-menu"
+    },
+    "a320/free": {
+     "opened": [
+      "music-panel"
+     ],
+     "windows": [
+      "music-panel"
+     ],
+     "flags": [],
+     "actions": [],
+     "z": 48,
+     "escCloses": true,
+     "reachable": true,
+     "clickCloses": null,
+     "left": [],
+     "error": "Error: .tb-menu [data-action=\"btn-music\"] is not clickable: h3 > div#music-pop.wm-win.wm-focused > span.tb-mi-name > button.tb-mi > div.tb-menu"
+    },
+    "a320/photo": {
+     "opened": [
+      "music-panel"
+     ],
+     "windows": [
+      "music-panel"
+     ],
+     "flags": [],
+     "actions": [],
+     "z": 48,
+     "escCloses": true,
+     "reachable": true,
+     "clickCloses": null,
+     "left": [],
+     "error": "Error: .tb-menu [data-action=\"btn-music\"] is not clickable: h3 > div#music-pop.wm-win.wm-focused > span.tb-mi-name > button.tb-mi > div.tb-menu"
+    }
+   }
+  },
+  "topbar-sound": {
+   "id": "btn-sound",
+   "testid": "topbar-sound",
+   "label": "Sound on / off",
+   "group": "tb-acts",
+   "shown": {
+    "ranger": [
+     "ship",
+     "foot",
+     "free",
+     "photo"
+    ],
+    "f35": [
+     "ship",
+     "foot",
+     "free",
+     "photo"
+    ],
+    "a320": [
+     "ship",
+     "foot",
+     "free",
+     "photo"
+    ]
+   },
+   "inMore": [
+    "ranger/foot/1024",
+    "ranger/free/1024",
+    "ranger/photo/1024",
+    "f35/foot/1024",
+    "f35/free/1024",
+    "f35/photo/1024",
+    "a320/ship/1024",
+    "a320/foot/1024",
+    "a320/free/1024",
+    "a320/photo/1024"
+   ],
+   "effects": {
+    "ranger/ship": {
+     "opened": [],
+     "windows": [],
+     "flags": [],
+     "actions": [],
+     "z": null,
+     "escCloses": null,
+     "reachable": null,
+     "clickCloses": null,
+     "left": []
+    },
+    "ranger/foot": {
+     "opened": [],
+     "windows": [],
+     "flags": [],
+     "actions": [],
+     "z": null,
+     "escCloses": null,
+     "reachable": null,
+     "clickCloses": null,
+     "left": []
+    },
+    "ranger/free": {
+     "opened": [],
+     "windows": [],
+     "flags": [],
+     "actions": [],
+     "z": null,
+     "escCloses": null,
+     "reachable": null,
+     "clickCloses": null,
+     "left": []
+    },
+    "ranger/photo": {
+     "opened": [],
+     "windows": [],
+     "flags": [],
+     "actions": [],
+     "z": null,
+     "escCloses": null,
+     "reachable": null,
+     "clickCloses": null,
+     "left": []
+    },
+    "f35/ship": {
+     "opened": [],
+     "windows": [],
+     "flags": [],
+     "actions": [],
+     "z": null,
+     "escCloses": null,
+     "reachable": null,
+     "clickCloses": null,
+     "left": []
+    },
+    "f35/foot": {
+     "opened": [],
+     "windows": [],
+     "flags": [],
+     "actions": [],
+     "z": null,
+     "escCloses": null,
+     "reachable": null,
+     "clickCloses": null,
+     "left": []
+    },
+    "f35/free": {
+     "opened": [],
+     "windows": [],
+     "flags": [],
+     "actions": [],
+     "z": null,
+     "escCloses": null,
+     "reachable": null,
+     "clickCloses": null,
+     "left": []
+    },
+    "f35/photo": {
+     "opened": [],
+     "windows": [],
+     "flags": [],
+     "actions": [],
+     "z": null,
+     "escCloses": null,
+     "reachable": null,
+     "clickCloses": null,
+     "left": []
+    },
+    "a320/ship": {
+     "opened": [],
+     "windows": [],
+     "flags": [],
+     "actions": [],
+     "z": null,
+     "escCloses": null,
+     "reachable": null,
+     "clickCloses": null,
+     "left": []
+    },
+    "a320/foot": {
+     "opened": [],
+     "windows": [],
+     "flags": [],
+     "actions": [],
+     "z": null,
+     "escCloses": null,
+     "reachable": null,
+     "clickCloses": null,
+     "left": []
+    },
+    "a320/free": {
+     "opened": [],
+     "windows": [],
+     "flags": [],
+     "actions": [],
+     "z": null,
+     "escCloses": null,
+     "reachable": null,
+     "clickCloses": null,
+     "left": []
+    },
+    "a320/photo": {
+     "opened": [],
+     "windows": [],
+     "flags": [],
+     "actions": [],
+     "z": null,
+     "escCloses": null,
+     "reachable": null,
+     "clickCloses": null,
+     "left": []
+    }
+   }
+  },
+  "topbar-capture": {
+   "id": "btn-capture",
+   "testid": "topbar-capture",
+   "label": "Capture: this view rendered offline, saved as a PNG once converged",
+   "group": "tb-acts",
+   "shown": {
+    "ranger": [
+     "ship",
+     "foot",
+     "free",
+     "photo"
+    ],
+    "f35": [
+     "ship",
+     "foot",
+     "free",
+     "photo"
+    ],
+    "a320": [
+     "ship",
+     "foot",
+     "free",
+     "photo"
+    ]
+   },
+   "inMore": [
+    "ranger/ship/1440",
+    "ranger/foot/1024",
+    "ranger/free/1024",
+    "ranger/photo/1024",
+    "f35/foot/1024",
+    "f35/free/1024",
+    "f35/photo/1024",
+    "a320/ship/1024",
+    "a320/foot/1024",
+    "a320/free/1024",
+    "a320/photo/1024"
+   ],
+   "effects": {
+    "ranger/ship": {
+     "opened": [
+      "render-dialog"
+     ],
+     "windows": [
+      "render-dialog"
+     ],
+     "flags": [
+      "+offline",
+      "-piloting"
+     ],
+     "actions": [],
+     "z": 48,
+     "escCloses": true,
+     "reachable": true,
+     "clickCloses": false,
+     "left": [
+      "render:held"
+     ],
+     "render": 6.1
+    },
+    "ranger/foot": {
+     "opened": [
+      "render-dialog"
+     ],
+     "windows": [
+      "render-dialog"
+     ],
+     "flags": [
+      "+offline",
+      "-piloting"
+     ],
+     "actions": [],
+     "z": 48,
+     "escCloses": true,
+     "reachable": true,
+     "clickCloses": false,
+     "left": [
+      "render:held"
+     ],
+     "render": 3.4
+    },
+    "ranger/free": {
+     "opened": [
+      "render-dialog"
+     ],
+     "windows": [
+      "render-dialog"
+     ],
+     "flags": [
+      "+offline",
+      "-piloting"
+     ],
+     "actions": [],
+     "z": 48,
+     "escCloses": true,
+     "reachable": true,
+     "clickCloses": false,
+     "left": [
+      "render:held"
+     ],
+     "render": 3.4
+    },
+    "ranger/photo": {
+     "opened": [
+      "render-dialog"
+     ],
+     "windows": [
+      "render-dialog"
+     ],
+     "flags": [
+      "+offline",
+      "-piloting"
+     ],
+     "actions": [],
+     "z": 48,
+     "escCloses": true,
+     "reachable": true,
+     "clickCloses": false,
+     "left": [
+      "render:held"
+     ],
+     "render": 3
+    },
+    "f35/ship": {
+     "opened": [
+      "render-dialog"
+     ],
+     "windows": [
+      "render-dialog"
+     ],
+     "flags": [
+      "+offline",
+      "-piloting"
+     ],
+     "actions": [],
+     "z": 48,
+     "escCloses": true,
+     "reachable": true,
+     "clickCloses": false,
+     "left": [
+      "render:held"
+     ],
+     "render": 29.2
+    },
+    "f35/foot": {
+     "opened": [
+      "render-dialog"
+     ],
+     "windows": [
+      "render-dialog"
+     ],
+     "flags": [
+      "+offline",
+      "-piloting"
+     ],
+     "actions": [],
+     "z": 48,
+     "escCloses": true,
+     "reachable": true,
+     "clickCloses": false,
+     "left": [
+      "render:held"
+     ],
+     "render": 3.9
+    },
+    "f35/free": {
+     "opened": [
+      "render-dialog"
+     ],
+     "windows": [
+      "render-dialog"
+     ],
+     "flags": [
+      "+offline",
+      "-piloting"
+     ],
+     "actions": [],
+     "z": 48,
+     "escCloses": true,
+     "reachable": true,
+     "clickCloses": false,
+     "left": [
+      "render:held"
+     ],
+     "render": 4
+    },
+    "f35/photo": {
+     "opened": [
+      "render-dialog"
+     ],
+     "windows": [
+      "render-dialog"
+     ],
+     "flags": [
+      "+offline",
+      "-piloting"
+     ],
+     "actions": [],
+     "z": 48,
+     "escCloses": true,
+     "reachable": true,
+     "clickCloses": false,
+     "left": [
+      "render:held"
+     ],
+     "render": 4.1
+    },
+    "a320/ship": {
+     "opened": [
+      "render-dialog"
+     ],
+     "windows": [
+      "render-dialog"
+     ],
+     "flags": [
+      "+offline",
+      "-piloting"
+     ],
+     "actions": [],
+     "z": 48,
+     "escCloses": true,
+     "reachable": true,
+     "clickCloses": false,
+     "left": [
+      "render:held"
+     ],
+     "render": 18.1
+    },
+    "a320/foot": {
+     "opened": [
+      "render-dialog"
+     ],
+     "windows": [
+      "render-dialog"
+     ],
+     "flags": [
+      "+offline",
+      "-piloting"
+     ],
+     "actions": [],
+     "z": 48,
+     "escCloses": true,
+     "reachable": true,
+     "clickCloses": false,
+     "left": [
+      "render:held"
+     ],
+     "render": 3.8
+    },
+    "a320/free": {
+     "opened": [
+      "render-dialog"
+     ],
+     "windows": [
+      "render-dialog"
+     ],
+     "flags": [
+      "+offline",
+      "-piloting"
+     ],
+     "actions": [],
+     "z": 48,
+     "escCloses": true,
+     "reachable": true,
+     "clickCloses": false,
+     "left": [
+      "render:held"
+     ],
+     "render": 4.1
+    },
+    "a320/photo": {
+     "opened": [
+      "render-dialog"
+     ],
+     "windows": [
+      "render-dialog"
+     ],
+     "flags": [
+      "+offline",
+      "-piloting"
+     ],
+     "actions": [],
+     "z": 48,
+     "escCloses": true,
+     "reachable": true,
+     "clickCloses": false,
+     "left": [
+      "render:held"
+     ],
+     "render": 3.7
+    }
+   }
+  },
+  "btn-render": {
+   "id": "btn-render",
+   "testid": "",
+   "label": "Offline render: a picture or a video",
+   "group": "tb-acts",
+   "shown": {
+    "ranger": [
+     "ship",
+     "foot",
+     "free",
+     "photo"
+    ],
+    "f35": [
+     "ship",
+     "foot",
+     "free",
+     "photo"
+    ],
+    "a320": [
+     "ship",
+     "foot",
+     "free",
+     "photo"
+    ]
+   },
+   "inMore": [
+    "ranger/ship/1440",
+    "ranger/foot/1024",
+    "ranger/free/1024",
+    "ranger/photo/1024",
+    "f35/foot/1024",
+    "f35/free/1024",
+    "f35/photo/1024",
+    "a320/ship/1024",
+    "a320/foot/1024",
+    "a320/free/1024",
+    "a320/photo/1024"
+   ],
+   "effects": {
+    "ranger/ship": {
+     "opened": [
+      "render-dialog"
+     ],
+     "windows": [
+      "render-dialog"
+     ],
+     "flags": [],
+     "actions": [],
+     "z": 48,
+     "escCloses": true,
+     "reachable": true,
+     "clickCloses": true,
+     "left": []
+    },
+    "ranger/foot": {
+     "opened": [
+      "render-dialog"
+     ],
+     "windows": [
+      "render-dialog"
+     ],
+     "flags": [],
+     "actions": [],
+     "z": 48,
+     "escCloses": true,
+     "reachable": true,
+     "clickCloses": true,
+     "left": []
+    },
+    "ranger/free": {
+     "opened": [
+      "render-dialog"
+     ],
+     "windows": [
+      "render-dialog"
+     ],
+     "flags": [],
+     "actions": [],
+     "z": 48,
+     "escCloses": true,
+     "reachable": true,
+     "clickCloses": true,
+     "left": []
+    },
+    "ranger/photo": {
+     "opened": [
+      "render-dialog"
+     ],
+     "windows": [
+      "render-dialog"
+     ],
+     "flags": [],
+     "actions": [],
+     "z": 48,
+     "escCloses": true,
+     "reachable": true,
+     "clickCloses": true,
+     "left": []
+    },
+    "f35/ship": {
+     "opened": [
+      "render-dialog"
+     ],
+     "windows": [
+      "render-dialog"
+     ],
+     "flags": [],
+     "actions": [],
+     "z": 48,
+     "escCloses": true,
+     "reachable": true,
+     "clickCloses": true,
+     "left": []
+    },
+    "f35/foot": {
+     "opened": [
+      "render-dialog"
+     ],
+     "windows": [
+      "render-dialog"
+     ],
+     "flags": [],
+     "actions": [],
+     "z": 48,
+     "escCloses": true,
+     "reachable": true,
+     "clickCloses": true,
+     "left": []
+    },
+    "f35/free": {
+     "opened": [
+      "render-dialog"
+     ],
+     "windows": [
+      "render-dialog"
+     ],
+     "flags": [],
+     "actions": [],
+     "z": 48,
+     "escCloses": true,
+     "reachable": true,
+     "clickCloses": true,
+     "left": []
+    },
+    "f35/photo": {
+     "opened": [
+      "render-dialog"
+     ],
+     "windows": [
+      "render-dialog"
+     ],
+     "flags": [],
+     "actions": [],
+     "z": 48,
+     "escCloses": true,
+     "reachable": true,
+     "clickCloses": true,
+     "left": []
+    },
+    "a320/ship": {
+     "opened": [
+      "render-dialog"
+     ],
+     "windows": [
+      "render-dialog"
+     ],
+     "flags": [],
+     "actions": [],
+     "z": 48,
+     "escCloses": true,
+     "reachable": true,
+     "clickCloses": true,
+     "left": []
+    },
+    "a320/foot": {
+     "opened": [
+      "render-dialog"
+     ],
+     "windows": [
+      "render-dialog"
+     ],
+     "flags": [],
+     "actions": [],
+     "z": 48,
+     "escCloses": true,
+     "reachable": true,
+     "clickCloses": true,
+     "left": []
+    },
+    "a320/free": {
+     "opened": [
+      "render-dialog"
+     ],
+     "windows": [
+      "render-dialog"
+     ],
+     "flags": [],
+     "actions": [],
+     "z": 48,
+     "escCloses": true,
+     "reachable": true,
+     "clickCloses": true,
+     "left": []
+    },
+    "a320/photo": {
+     "opened": [
+      "render-dialog"
+     ],
+     "windows": [
+      "render-dialog"
+     ],
+     "flags": [],
+     "actions": [],
+     "z": 48,
+     "escCloses": true,
+     "reachable": true,
+     "clickCloses": true,
+     "left": []
+    }
+   }
+  },
+  "btn-info": {
+   "id": "btn-info",
+   "testid": "",
+   "label": "Details and physical readouts",
+   "group": "tb-acts",
+   "shown": {
+    "ranger": [
+     "ship",
+     "foot",
+     "free"
+    ],
+    "f35": [
+     "ship",
+     "foot",
+     "free"
+    ],
+    "a320": [
+     "ship",
+     "foot",
+     "free"
+    ]
+   },
+   "inMore": [
+    "ranger/ship/1440",
+    "ranger/ship/1024",
+    "ranger/foot/1440",
+    "ranger/foot/1024",
+    "ranger/free/1440",
+    "ranger/free/1024",
+    "f35/ship/1440",
+    "f35/ship/1024",
+    "f35/foot/1440",
+    "f35/foot/1024",
+    "f35/free/1440",
+    "f35/free/1024",
+    "a320/ship/1440",
+    "a320/ship/1024",
+    "a320/foot/1440",
+    "a320/foot/1024",
+    "a320/free/1440",
+    "a320/free/1024"
+   ],
+   "effects": {
+    "ranger/ship": {
+     "opened": [
+      "hud-details"
+     ],
+     "windows": [],
+     "flags": [],
+     "actions": [],
+     "z": null,
+     "escCloses": false,
+     "reachable": true,
+     "clickCloses": null,
+     "left": []
+    },
+    "ranger/foot": {
+     "opened": [
+      "hud-details"
+     ],
+     "windows": [],
+     "flags": [],
+     "actions": [],
+     "z": null,
+     "escCloses": false,
+     "reachable": true,
+     "clickCloses": null,
+     "left": []
+    },
+    "ranger/free": {
+     "opened": [
+      "hud-details"
+     ],
+     "windows": [],
+     "flags": [],
+     "actions": [],
+     "z": null,
+     "escCloses": false,
+     "reachable": true,
+     "clickCloses": null,
+     "left": []
+    },
+    "f35/ship": {
+     "opened": [
+      "hud-details"
+     ],
+     "windows": [],
+     "flags": [],
+     "actions": [],
+     "z": null,
+     "escCloses": false,
+     "reachable": true,
+     "clickCloses": null,
+     "left": []
+    },
+    "f35/foot": {
+     "opened": [
+      "hud-details"
+     ],
+     "windows": [],
+     "flags": [],
+     "actions": [],
+     "z": null,
+     "escCloses": false,
+     "reachable": true,
+     "clickCloses": null,
+     "left": []
+    },
+    "f35/free": {
+     "opened": [
+      "hud-details"
+     ],
+     "windows": [],
+     "flags": [],
+     "actions": [],
+     "z": null,
+     "escCloses": false,
+     "reachable": true,
+     "clickCloses": null,
+     "left": []
+    },
+    "a320/ship": {
+     "opened": [
+      "hud-details"
+     ],
+     "windows": [],
+     "flags": [],
+     "actions": [],
+     "z": null,
+     "escCloses": false,
+     "reachable": true,
+     "clickCloses": null,
+     "left": []
+    },
+    "a320/foot": {
+     "opened": [
+      "hud-details"
+     ],
+     "windows": [],
+     "flags": [],
+     "actions": [],
+     "z": null,
+     "escCloses": false,
+     "reachable": true,
+     "clickCloses": null,
+     "left": []
+    },
+    "a320/free": {
+     "opened": [
+      "hud-details"
+     ],
+     "windows": [],
+     "flags": [],
+     "actions": [],
+     "z": null,
+     "escCloses": false,
+     "reachable": true,
+     "clickCloses": null,
+     "left": []
+    }
+   }
+  },
+  "btn-help": {
+   "id": "btn-help",
+   "testid": "",
+   "label": "Keyboard & mouse",
+   "group": "tb-acts",
+   "shown": {
+    "ranger": [
+     "ship",
+     "foot",
+     "free",
+     "photo"
+    ],
+    "f35": [
+     "ship",
+     "foot",
+     "free",
+     "photo"
+    ],
+    "a320": [
+     "ship",
+     "foot",
+     "free",
+     "photo"
+    ]
+   },
+   "inMore": [
+    "ranger/ship/1440",
+    "ranger/ship/1024",
+    "ranger/foot/1440",
+    "ranger/foot/1024",
+    "ranger/free/1440",
+    "ranger/free/1024",
+    "ranger/photo/1440",
+    "ranger/photo/1024",
+    "f35/ship/1440",
+    "f35/ship/1024",
+    "f35/foot/1440",
+    "f35/foot/1024",
+    "f35/free/1440",
+    "f35/free/1024",
+    "f35/photo/1440",
+    "f35/photo/1024",
+    "a320/ship/1440",
+    "a320/ship/1024",
+    "a320/foot/1440",
+    "a320/foot/1024",
+    "a320/free/1440",
+    "a320/free/1024",
+    "a320/photo/1440",
+    "a320/photo/1024"
+   ],
+   "effects": {
+    "ranger/ship": {
+     "opened": [
+      "help-shortcuts"
+     ],
+     "windows": [
+      "modal:help"
+     ],
+     "flags": [],
+     "actions": [],
+     "z": 50,
+     "escCloses": true,
+     "reachable": false,
+     "clickCloses": null,
+     "left": []
+    },
+    "ranger/foot": {
+     "opened": [
+      "help-shortcuts"
+     ],
+     "windows": [
+      "modal:help"
+     ],
+     "flags": [],
+     "actions": [],
+     "z": 50,
+     "escCloses": true,
+     "reachable": false,
+     "clickCloses": null,
+     "left": []
+    },
+    "ranger/free": {
+     "opened": [
+      "help-shortcuts"
+     ],
+     "windows": [
+      "modal:help"
+     ],
+     "flags": [],
+     "actions": [],
+     "z": 50,
+     "escCloses": true,
+     "reachable": false,
+     "clickCloses": null,
+     "left": []
+    },
+    "ranger/photo": {
+     "opened": [
+      "help-shortcuts"
+     ],
+     "windows": [
+      "modal:help"
+     ],
+     "flags": [],
+     "actions": [],
+     "z": 50,
+     "escCloses": true,
+     "reachable": false,
+     "clickCloses": null,
+     "left": []
+    },
+    "f35/ship": {
+     "opened": [
+      "help-shortcuts"
+     ],
+     "windows": [
+      "modal:help"
+     ],
+     "flags": [],
+     "actions": [],
+     "z": 50,
+     "escCloses": true,
+     "reachable": false,
+     "clickCloses": null,
+     "left": []
+    },
+    "f35/foot": {
+     "opened": [
+      "help-shortcuts"
+     ],
+     "windows": [
+      "modal:help"
+     ],
+     "flags": [],
+     "actions": [],
+     "z": 50,
+     "escCloses": true,
+     "reachable": false,
+     "clickCloses": null,
+     "left": []
+    },
+    "f35/free": {
+     "opened": [
+      "help-shortcuts"
+     ],
+     "windows": [
+      "modal:help"
+     ],
+     "flags": [],
+     "actions": [],
+     "z": 50,
+     "escCloses": true,
+     "reachable": false,
+     "clickCloses": null,
+     "left": []
+    },
+    "f35/photo": {
+     "opened": [
+      "help-shortcuts"
+     ],
+     "windows": [
+      "modal:help"
+     ],
+     "flags": [],
+     "actions": [],
+     "z": 50,
+     "escCloses": true,
+     "reachable": false,
+     "clickCloses": null,
+     "left": []
+    },
+    "a320/ship": {
+     "opened": [
+      "help-shortcuts"
+     ],
+     "windows": [
+      "modal:help"
+     ],
+     "flags": [],
+     "actions": [],
+     "z": 50,
+     "escCloses": true,
+     "reachable": false,
+     "clickCloses": null,
+     "left": []
+    },
+    "a320/foot": {
+     "opened": [
+      "help-shortcuts"
+     ],
+     "windows": [
+      "modal:help"
+     ],
+     "flags": [],
+     "actions": [],
+     "z": 50,
+     "escCloses": true,
+     "reachable": false,
+     "clickCloses": null,
+     "left": []
+    },
+    "a320/free": {
+     "opened": [
+      "help-shortcuts"
+     ],
+     "windows": [
+      "modal:help"
+     ],
+     "flags": [],
+     "actions": [],
+     "z": 50,
+     "escCloses": true,
+     "reachable": false,
+     "clickCloses": null,
+     "left": []
+    },
+    "a320/photo": {
+     "opened": [
+      "help-shortcuts"
+     ],
+     "windows": [
+      "modal:help"
+     ],
+     "flags": [],
+     "actions": [],
+     "z": 50,
+     "escCloses": true,
+     "reachable": false,
+     "clickCloses": null,
+     "left": []
+    }
+   }
+  },
+  "topbar-settings": {
+   "id": "btn-settings",
+   "testid": "topbar-settings",
+   "label": "Settings",
+   "group": "tb-acts",
+   "shown": {
+    "ranger": [
+     "ship",
+     "foot",
+     "free",
+     "photo"
+    ],
+    "f35": [
+     "ship",
+     "foot",
+     "free",
+     "photo"
+    ],
+    "a320": [
+     "ship",
+     "foot",
+     "free",
+     "photo"
+    ]
+   },
+   "inMore": [
+    "ranger/foot/1024",
+    "ranger/photo/1024",
+    "f35/foot/1024",
+    "f35/photo/1024",
+    "a320/ship/1024",
+    "a320/foot/1024",
+    "a320/photo/1024"
+   ],
+   "effects": {
+    "ranger/ship": {
+     "opened": [
+      "player-settings"
+     ],
+     "windows": [],
+     "flags": [],
+     "actions": [],
+     "z": 50,
+     "escCloses": true,
+     "reachable": false,
+     "clickCloses": null,
+     "left": []
+    },
+    "ranger/foot": {
+     "opened": [
+      "player-settings"
+     ],
+     "windows": [],
+     "flags": [],
+     "actions": [],
+     "z": 50,
+     "escCloses": true,
+     "reachable": false,
+     "clickCloses": null,
+     "left": []
+    },
+    "ranger/free": {
+     "opened": [
+      "player-settings"
+     ],
+     "windows": [],
+     "flags": [],
+     "actions": [],
+     "z": 50,
+     "escCloses": true,
+     "reachable": false,
+     "clickCloses": null,
+     "left": []
+    },
+    "ranger/photo": {
+     "opened": [
+      "player-settings"
+     ],
+     "windows": [],
+     "flags": [],
+     "actions": [],
+     "z": 50,
+     "escCloses": true,
+     "reachable": false,
+     "clickCloses": null,
+     "left": []
+    },
+    "f35/ship": {
+     "opened": [
+      "player-settings"
+     ],
+     "windows": [],
+     "flags": [],
+     "actions": [],
+     "z": 50,
+     "escCloses": true,
+     "reachable": false,
+     "clickCloses": null,
+     "left": []
+    },
+    "f35/foot": {
+     "opened": [
+      "player-settings"
+     ],
+     "windows": [],
+     "flags": [],
+     "actions": [],
+     "z": 50,
+     "escCloses": true,
+     "reachable": false,
+     "clickCloses": null,
+     "left": []
+    },
+    "f35/free": {
+     "opened": [
+      "player-settings"
+     ],
+     "windows": [],
+     "flags": [],
+     "actions": [],
+     "z": 50,
+     "escCloses": true,
+     "reachable": false,
+     "clickCloses": null,
+     "left": []
+    },
+    "f35/photo": {
+     "opened": [
+      "player-settings"
+     ],
+     "windows": [],
+     "flags": [],
+     "actions": [],
+     "z": 50,
+     "escCloses": true,
+     "reachable": false,
+     "clickCloses": null,
+     "left": []
+    },
+    "a320/ship": {
+     "opened": [
+      "player-settings"
+     ],
+     "windows": [],
+     "flags": [],
+     "actions": [],
+     "z": 50,
+     "escCloses": true,
+     "reachable": false,
+     "clickCloses": null,
+     "left": []
+    },
+    "a320/foot": {
+     "opened": [
+      "player-settings"
+     ],
+     "windows": [],
+     "flags": [],
+     "actions": [],
+     "z": 50,
+     "escCloses": true,
+     "reachable": false,
+     "clickCloses": null,
+     "left": []
+    },
+    "a320/free": {
+     "opened": [
+      "player-settings"
+     ],
+     "windows": [],
+     "flags": [],
+     "actions": [],
+     "z": 50,
+     "escCloses": true,
+     "reachable": false,
+     "clickCloses": null,
+     "left": []
+    },
+    "a320/photo": {
+     "opened": [
+      "player-settings"
+     ],
+     "windows": [],
+     "flags": [],
+     "actions": [],
+     "z": 50,
+     "escCloses": true,
+     "reachable": false,
+     "clickCloses": null,
+     "left": []
+    }
+   }
+  },
+  "btn-tools": {
+   "id": "btn-tools",
+   "testid": "",
+   "label": "Game tools",
+   "group": "tb-acts",
+   "shown": {
+    "ranger": [
+     "ship",
+     "foot",
+     "free"
+    ],
+    "f35": [
+     "ship",
+     "foot",
+     "free"
+    ],
+    "a320": [
+     "ship",
+     "foot",
+     "free"
+    ]
+   },
+   "inMore": [
+    "ranger/ship/1440",
+    "ranger/ship/1024",
+    "ranger/foot/1440",
+    "ranger/foot/1024",
+    "ranger/free/1440",
+    "ranger/free/1024",
+    "f35/ship/1440",
+    "f35/ship/1024",
+    "f35/foot/1440",
+    "f35/foot/1024",
+    "f35/free/1440",
+    "f35/free/1024",
+    "a320/ship/1440",
+    "a320/ship/1024",
+    "a320/foot/1440",
+    "a320/foot/1024",
+    "a320/free/1440",
+    "a320/free/1024"
+   ],
+   "effects": {
+    "ranger/ship": {
+     "opened": [
+      "gametools"
+     ],
+     "windows": [
+      "gametools"
+     ],
+     "flags": [],
+     "actions": [],
+     "z": 48,
+     "escCloses": true,
+     "reachable": true,
+     "clickCloses": true,
+     "left": []
+    },
+    "ranger/foot": {
+     "opened": [
+      "gametools"
+     ],
+     "windows": [
+      "gametools"
+     ],
+     "flags": [],
+     "actions": [],
+     "z": 48,
+     "escCloses": true,
+     "reachable": true,
+     "clickCloses": true,
+     "left": []
+    },
+    "ranger/free": {
+     "opened": [
+      "gametools"
+     ],
+     "windows": [
+      "gametools"
+     ],
+     "flags": [],
+     "actions": [],
+     "z": 48,
+     "escCloses": true,
+     "reachable": true,
+     "clickCloses": true,
+     "left": []
+    },
+    "f35/ship": {
+     "opened": [
+      "gametools"
+     ],
+     "windows": [
+      "gametools"
+     ],
+     "flags": [],
+     "actions": [],
+     "z": 48,
+     "escCloses": true,
+     "reachable": true,
+     "clickCloses": true,
+     "left": []
+    },
+    "f35/foot": {
+     "opened": [
+      "gametools"
+     ],
+     "windows": [
+      "gametools"
+     ],
+     "flags": [],
+     "actions": [],
+     "z": 48,
+     "escCloses": true,
+     "reachable": true,
+     "clickCloses": true,
+     "left": []
+    },
+    "f35/free": {
+     "opened": [
+      "gametools"
+     ],
+     "windows": [
+      "gametools"
+     ],
+     "flags": [],
+     "actions": [],
+     "z": 48,
+     "escCloses": true,
+     "reachable": true,
+     "clickCloses": true,
+     "left": []
+    },
+    "a320/ship": {
+     "opened": [
+      "gametools"
+     ],
+     "windows": [
+      "gametools"
+     ],
+     "flags": [],
+     "actions": [],
+     "z": 48,
+     "escCloses": true,
+     "reachable": true,
+     "clickCloses": true,
+     "left": []
+    },
+    "a320/foot": {
+     "opened": [
+      "gametools"
+     ],
+     "windows": [
+      "gametools"
+     ],
+     "flags": [],
+     "actions": [],
+     "z": 48,
+     "escCloses": true,
+     "reachable": true,
+     "clickCloses": true,
+     "left": []
+    },
+    "a320/free": {
+     "opened": [
+      "gametools"
+     ],
+     "windows": [
+      "gametools"
+     ],
+     "flags": [],
+     "actions": [],
+     "z": 48,
+     "escCloses": true,
+     "reachable": true,
+     "clickCloses": true,
+     "left": []
+    }
+   }
+  },
+  "topbar-obc": {
+   "id": "btn-obc",
+   "testid": "topbar-obc",
+   "label": "Linux OBC",
+   "group": "tb-acts",
+   "shown": {
+    "ranger": [
+     "ship",
+     "foot",
+     "free"
+    ],
+    "f35": [
+     "ship",
+     "foot",
+     "free"
+    ],
+    "a320": [
+     "ship",
+     "foot",
+     "free"
+    ]
+   },
+   "inMore": [
+    "ranger/ship/1440",
+    "ranger/ship/1024",
+    "ranger/foot/1440",
+    "ranger/foot/1024",
+    "ranger/free/1440",
+    "ranger/free/1024",
+    "f35/ship/1440",
+    "f35/ship/1024",
+    "f35/foot/1440",
+    "f35/foot/1024",
+    "f35/free/1440",
+    "f35/free/1024",
+    "a320/ship/1440",
+    "a320/ship/1024",
+    "a320/foot/1440",
+    "a320/foot/1024",
+    "a320/free/1440",
+    "a320/free/1024"
+   ],
+   "effects": {
+    "ranger/ship": {
+     "opened": [
+      "obc-console"
+     ],
+     "windows": [
+      "obc-console"
+     ],
+     "flags": [],
+     "actions": [],
+     "z": null,
+     "escCloses": false,
+     "reachable": true,
+     "clickCloses": true,
+     "left": []
+    },
+    "ranger/foot": {
+     "opened": [
+      "obc-console"
+     ],
+     "windows": [
+      "obc-console"
+     ],
+     "flags": [],
+     "actions": [],
+     "z": null,
+     "escCloses": false,
+     "reachable": true,
+     "clickCloses": true,
+     "left": []
+    },
+    "ranger/free": {
+     "opened": [
+      "obc-console"
+     ],
+     "windows": [
+      "obc-console"
+     ],
+     "flags": [],
+     "actions": [],
+     "z": null,
+     "escCloses": false,
+     "reachable": true,
+     "clickCloses": true,
+     "left": []
+    },
+    "f35/ship": {
+     "opened": [
+      "obc-console"
+     ],
+     "windows": [
+      "obc-console"
+     ],
+     "flags": [],
+     "actions": [],
+     "z": null,
+     "escCloses": false,
+     "reachable": true,
+     "clickCloses": true,
+     "left": []
+    },
+    "f35/foot": {
+     "opened": [
+      "obc-console"
+     ],
+     "windows": [
+      "obc-console"
+     ],
+     "flags": [],
+     "actions": [],
+     "z": null,
+     "escCloses": false,
+     "reachable": true,
+     "clickCloses": true,
+     "left": []
+    },
+    "f35/free": {
+     "opened": [
+      "obc-console"
+     ],
+     "windows": [
+      "obc-console"
+     ],
+     "flags": [],
+     "actions": [],
+     "z": null,
+     "escCloses": false,
+     "reachable": true,
+     "clickCloses": true,
+     "left": []
+    },
+    "a320/ship": {
+     "opened": [
+      "obc-console"
+     ],
+     "windows": [
+      "obc-console"
+     ],
+     "flags": [],
+     "actions": [],
+     "z": null,
+     "escCloses": false,
+     "reachable": true,
+     "clickCloses": true,
+     "left": []
+    },
+    "a320/foot": {
+     "opened": [
+      "obc-console"
+     ],
+     "windows": [
+      "obc-console"
+     ],
+     "flags": [],
+     "actions": [],
+     "z": null,
+     "escCloses": false,
+     "reachable": true,
+     "clickCloses": true,
+     "left": []
+    },
+    "a320/free": {
+     "opened": [
+      "obc-console"
+     ],
+     "windows": [
+      "obc-console"
+     ],
+     "flags": [],
+     "actions": [],
+     "z": null,
+     "escCloses": false,
+     "reachable": true,
+     "clickCloses": true,
+     "left": []
+    }
+   }
+  },
+  "topbar-more": {
+   "id": "",
+   "testid": "topbar-more",
+   "label": "More",
+   "group": "bar",
+   "shown": {
+    "ranger": [
+     "ship",
+     "foot",
+     "free",
+     "photo"
+    ],
+    "f35": [
+     "ship",
+     "foot",
+     "free",
+     "photo"
+    ],
+    "a320": [
+     "ship",
+     "foot",
+     "free",
+     "photo"
+    ]
+   },
+   "inMore": [],
+   "effects": {}
+  },
+  "topbar-hide": {
+   "id": "",
+   "testid": "topbar-hide",
+   "label": "Hide the bar (the handle at the top brings it back)",
+   "group": "bar",
+   "shown": {
+    "ranger": [
+     "ship",
+     "foot",
+     "free",
+     "photo"
+    ],
+    "f35": [
+     "ship",
+     "foot",
+     "free",
+     "photo"
+    ],
+    "a320": [
+     "ship",
+     "foot",
+     "free",
+     "photo"
+    ]
+   },
+   "inMore": [],
+   "effects": {}
+  },
+  "tb-craft-btn": {
+   "id": "",
+   "testid": "tb-craft-btn",
+   "label": "Ranger",
+   "group": "tb-ship tb-ship-acts",
+   "shown": {
+    "ranger": [
+     "ship"
+    ],
+    "f35": [
+     "ship"
+    ]
+   },
+   "inMore": [],
+   "effects": {}
+  },
+  "time-clock": {
+   "id": "",
+   "testid": "time-clock",
+   "label": "Date and time: now, the start of the scene, a date chosen",
+   "group": "tb-time",
+   "shown": {
+    "ranger": [
+     "foot",
+     "free",
+     "photo"
+    ],
+    "f35": [
+     "foot",
+     "free",
+     "photo"
+    ],
+    "a320": [
+     "foot",
+     "free",
+     "photo"
+    ]
+   },
+   "inMore": [],
+   "effects": {
+    "ranger/foot": {
+     "opened": [
+      "time-panel"
+     ],
+     "windows": [
+      "modal:time-panel"
+     ],
+     "flags": [],
+     "actions": [],
+     "z": 50,
+     "escCloses": true,
+     "reachable": false,
+     "clickCloses": null,
+     "left": []
+    },
+    "ranger/free": {
+     "opened": [
+      "time-panel"
+     ],
+     "windows": [
+      "modal:time-panel"
+     ],
+     "flags": [],
+     "actions": [],
+     "z": 50,
+     "escCloses": true,
+     "reachable": false,
+     "clickCloses": null,
+     "left": []
+    },
+    "ranger/photo": {
+     "opened": [
+      "time-panel"
+     ],
+     "windows": [
+      "modal:time-panel"
+     ],
+     "flags": [],
+     "actions": [],
+     "z": 50,
+     "escCloses": true,
+     "reachable": false,
+     "clickCloses": null,
+     "left": []
+    },
+    "f35/foot": {
+     "opened": [
+      "time-panel"
+     ],
+     "windows": [
+      "modal:time-panel"
+     ],
+     "flags": [],
+     "actions": [],
+     "z": 50,
+     "escCloses": true,
+     "reachable": false,
+     "clickCloses": null,
+     "left": []
+    },
+    "f35/free": {
+     "opened": [
+      "time-panel"
+     ],
+     "windows": [
+      "modal:time-panel"
+     ],
+     "flags": [],
+     "actions": [],
+     "z": 50,
+     "escCloses": true,
+     "reachable": false,
+     "clickCloses": null,
+     "left": []
+    },
+    "f35/photo": {
+     "opened": [
+      "time-panel"
+     ],
+     "windows": [
+      "modal:time-panel"
+     ],
+     "flags": [],
+     "actions": [],
+     "z": 50,
+     "escCloses": true,
+     "reachable": false,
+     "clickCloses": null,
+     "left": []
+    },
+    "a320/foot": {
+     "opened": [
+      "time-panel"
+     ],
+     "windows": [
+      "modal:time-panel"
+     ],
+     "flags": [],
+     "actions": [],
+     "z": 50,
+     "escCloses": true,
+     "reachable": false,
+     "clickCloses": null,
+     "left": []
+    },
+    "a320/free": {
+     "opened": [
+      "time-panel"
+     ],
+     "windows": [
+      "modal:time-panel"
+     ],
+     "flags": [],
+     "actions": [],
+     "z": 50,
+     "escCloses": true,
+     "reachable": false,
+     "clickCloses": null,
+     "left": []
+    },
+    "a320/photo": {
+     "opened": [
+      "time-panel"
+     ],
+     "windows": [
+      "modal:time-panel"
+     ],
+     "flags": [],
+     "actions": [],
+     "z": 50,
+     "escCloses": true,
+     "reachable": false,
+     "clickCloses": null,
+     "left": []
+    }
+   }
+  },
+  "topbar-tripod": {
+   "id": "btn-tripod",
+   "testid": "topbar-tripod",
+   "label": "Tripod: the camera set down on the ground — on foot, where you stand, looking th",
+   "group": "tb-acts",
+   "shown": {
+    "ranger": [
+     "foot",
+     "free"
+    ],
+    "f35": [
+     "foot",
+     "free"
+    ],
+    "a320": [
+     "foot",
+     "free"
+    ]
+   },
+   "inMore": [
+    "ranger/foot/1440",
+    "ranger/foot/1024",
+    "ranger/free/1440",
+    "ranger/free/1024",
+    "f35/foot/1440",
+    "f35/foot/1024",
+    "f35/free/1440",
+    "f35/free/1024",
+    "a320/foot/1440",
+    "a320/foot/1024",
+    "a320/free/1440",
+    "a320/free/1024"
+   ],
+   "effects": {
+    "ranger/foot": {
+     "opened": [],
+     "windows": [],
+     "flags": [
+      "+piloting",
+      "-on-foot"
+     ],
+     "actions": [],
+     "z": null,
+     "escCloses": null,
+     "reachable": null,
+     "clickCloses": null,
+     "left": []
+    },
+    "ranger/free": {
+     "opened": [],
+     "windows": [],
+     "flags": [],
+     "actions": [],
+     "z": null,
+     "escCloses": null,
+     "reachable": null,
+     "clickCloses": null,
+     "left": []
+    },
+    "f35/foot": {
+     "opened": [],
+     "windows": [],
+     "flags": [
+      "+piloting",
+      "-on-foot"
+     ],
+     "actions": [],
+     "z": null,
+     "escCloses": null,
+     "reachable": null,
+     "clickCloses": null,
+     "left": []
+    },
+    "f35/free": {
+     "opened": [],
+     "windows": [],
+     "flags": [],
+     "actions": [],
+     "z": null,
+     "escCloses": null,
+     "reachable": null,
+     "clickCloses": null,
+     "left": []
+    },
+    "a320/foot": {
+     "opened": [],
+     "windows": [],
+     "flags": [
+      "+piloting",
+      "-on-foot"
+     ],
+     "actions": [],
+     "z": null,
+     "escCloses": null,
+     "reachable": null,
+     "clickCloses": null,
+     "left": []
+    },
+    "a320/free": {
+     "opened": [],
+     "windows": [],
+     "flags": [],
+     "actions": [],
+     "z": null,
+     "escCloses": null,
+     "reachable": null,
+     "clickCloses": null,
+     "left": []
+    }
+   }
+  },
+  "topbar-skyevents": {
+   "id": "btn-skyevents",
+   "testid": "topbar-skyevents",
+   "label": "The sky's events from here: trails, analemma, the Moon, the ISS, eclipses — go t",
+   "group": "tb-acts",
+   "shown": {
+    "ranger": [
+     "foot",
+     "free"
+    ],
+    "f35": [
+     "foot",
+     "free"
+    ],
+    "a320": [
+     "foot",
+     "free"
+    ]
+   },
+   "inMore": [
+    "ranger/foot/1440",
+    "ranger/foot/1024",
+    "ranger/free/1440",
+    "ranger/free/1024",
+    "f35/foot/1440",
+    "f35/foot/1024",
+    "f35/free/1440",
+    "f35/free/1024",
+    "a320/foot/1440",
+    "a320/foot/1024",
+    "a320/free/1440",
+    "a320/free/1024"
+   ],
+   "effects": {
+    "ranger/foot": {
+     "opened": [],
+     "windows": [],
+     "flags": [],
+     "actions": [],
+     "z": null,
+     "escCloses": null,
+     "reachable": null,
+     "clickCloses": null,
+     "left": []
+    },
+    "ranger/free": {
+     "opened": [],
+     "windows": [],
+     "flags": [],
+     "actions": [],
+     "z": null,
+     "escCloses": null,
+     "reachable": null,
+     "clickCloses": null,
+     "left": []
+    },
+    "f35/foot": {
+     "opened": [],
+     "windows": [],
+     "flags": [],
+     "actions": [],
+     "z": null,
+     "escCloses": null,
+     "reachable": null,
+     "clickCloses": null,
+     "left": []
+    },
+    "f35/free": {
+     "opened": [],
+     "windows": [],
+     "flags": [],
+     "actions": [],
+     "z": null,
+     "escCloses": null,
+     "reachable": null,
+     "clickCloses": null,
+     "left": []
+    },
+    "a320/foot": {
+     "opened": [],
+     "windows": [],
+     "flags": [],
+     "actions": [],
+     "z": null,
+     "escCloses": null,
+     "reachable": null,
+     "clickCloses": null,
+     "left": []
+    },
+    "a320/free": {
+     "opened": [],
+     "windows": [],
+     "flags": [],
+     "actions": [],
+     "z": null,
+     "escCloses": null,
+     "reachable": null,
+     "clickCloses": null,
+     "left": []
+    }
+   }
+  },
+  "topbar-observe": {
+   "id": "btn-observe",
+   "testid": "topbar-observe",
+   "label": "The observatory: what to see from here and when — the telescope taken to it",
+   "group": "tb-acts",
+   "shown": {
+    "ranger": [
+     "foot",
+     "free",
+     "photo"
+    ],
+    "f35": [
+     "foot",
+     "free",
+     "photo"
+    ],
+    "a320": [
+     "foot",
+     "free",
+     "photo"
+    ]
+   },
+   "inMore": [
+    "ranger/foot/1440",
+    "ranger/foot/1024",
+    "ranger/free/1440",
+    "ranger/free/1024",
+    "ranger/photo/1440",
+    "ranger/photo/1024",
+    "f35/foot/1440",
+    "f35/foot/1024",
+    "f35/free/1440",
+    "f35/free/1024",
+    "f35/photo/1440",
+    "f35/photo/1024",
+    "a320/foot/1440",
+    "a320/foot/1024",
+    "a320/free/1440",
+    "a320/free/1024",
+    "a320/photo/1440",
+    "a320/photo/1024"
+   ],
+   "effects": {
+    "ranger/foot": {
+     "opened": [
+      "observe-panel",
+      "telescope-ui"
+     ],
+     "windows": [],
+     "flags": [
+      "+telescope-open"
+     ],
+     "actions": [],
+     "z": 60,
+     "escCloses": false,
+     "reachable": true,
+     "clickCloses": false,
+     "left": []
+    },
+    "ranger/free": {
+     "opened": [
+      "observe-panel",
+      "telescope-ui"
+     ],
+     "windows": [],
+     "flags": [
+      "+telescope-open"
+     ],
+     "actions": [],
+     "z": 60,
+     "escCloses": false,
+     "reachable": true,
+     "clickCloses": false,
+     "left": []
+    },
+    "ranger/photo": {
+     "opened": [
+      "observe-panel",
+      "telescope-ui"
+     ],
+     "windows": [],
+     "flags": [
+      "+telescope-open"
+     ],
+     "actions": [],
+     "z": 60,
+     "escCloses": false,
+     "reachable": true,
+     "clickCloses": false,
+     "left": []
+    },
+    "f35/foot": {
+     "opened": [
+      "observe-panel",
+      "telescope-ui"
+     ],
+     "windows": [],
+     "flags": [
+      "+telescope-open"
+     ],
+     "actions": [],
+     "z": 60,
+     "escCloses": false,
+     "reachable": true,
+     "clickCloses": false,
+     "left": []
+    },
+    "f35/free": {
+     "opened": [
+      "observe-panel",
+      "telescope-ui"
+     ],
+     "windows": [],
+     "flags": [
+      "+telescope-open"
+     ],
+     "actions": [],
+     "z": 60,
+     "escCloses": false,
+     "reachable": true,
+     "clickCloses": false,
+     "left": []
+    },
+    "f35/photo": {
+     "opened": [
+      "observe-panel",
+      "telescope-ui"
+     ],
+     "windows": [],
+     "flags": [
+      "+telescope-open"
+     ],
+     "actions": [],
+     "z": 60,
+     "escCloses": false,
+     "reachable": true,
+     "clickCloses": false,
+     "left": []
+    },
+    "a320/foot": {
+     "opened": [
+      "observe-panel",
+      "telescope-ui"
+     ],
+     "windows": [],
+     "flags": [
+      "+telescope-open"
+     ],
+     "actions": [],
+     "z": 60,
+     "escCloses": false,
+     "reachable": true,
+     "clickCloses": false,
+     "left": []
+    },
+    "a320/free": {
+     "opened": [
+      "observe-panel",
+      "telescope-ui"
+     ],
+     "windows": [],
+     "flags": [
+      "+telescope-open"
+     ],
+     "actions": [],
+     "z": 60,
+     "escCloses": false,
+     "reachable": true,
+     "clickCloses": false,
+     "left": []
+    },
+    "a320/photo": {
+     "opened": [
+      "observe-panel",
+      "telescope-ui"
+     ],
+     "windows": [],
+     "flags": [
+      "+telescope-open"
+     ],
+     "actions": [],
+     "z": 60,
+     "escCloses": false,
+     "reachable": true,
+     "clickCloses": false,
+     "left": []
+    }
+   }
+  },
+  "topbar-multiexposure": {
+   "id": "btn-multiexposure",
+   "testid": "topbar-multiexposure",
+   "label": "Multiple exposure from this view: an analemma, star trails, the Moon's way, an e",
+   "group": "tb-acts",
+   "shown": {
+    "ranger": [
+     "foot",
+     "free",
+     "photo"
+    ],
+    "f35": [
+     "foot",
+     "free",
+     "photo"
+    ],
+    "a320": [
+     "foot",
+     "free",
+     "photo"
+    ]
+   },
+   "inMore": [
+    "ranger/foot/1024",
+    "ranger/free/1024",
+    "ranger/photo/1024",
+    "f35/foot/1024",
+    "f35/free/1024",
+    "f35/photo/1024",
+    "a320/foot/1024",
+    "a320/free/1024",
+    "a320/photo/1024"
+   ],
+   "effects": {
+    "ranger/foot": {
+     "opened": [
+      "multi-exposure"
+     ],
+     "windows": [
+      "modal:multi-exposure"
+     ],
+     "flags": [],
+     "actions": [],
+     "z": 50,
+     "escCloses": true,
+     "reachable": false,
+     "clickCloses": null,
+     "left": []
+    },
+    "ranger/free": {
+     "opened": [
+      "multi-exposure"
+     ],
+     "windows": [
+      "modal:multi-exposure"
+     ],
+     "flags": [],
+     "actions": [],
+     "z": 50,
+     "escCloses": true,
+     "reachable": false,
+     "clickCloses": null,
+     "left": []
+    },
+    "ranger/photo": {
+     "opened": [
+      "multi-exposure"
+     ],
+     "windows": [
+      "modal:multi-exposure"
+     ],
+     "flags": [],
+     "actions": [],
+     "z": 50,
+     "escCloses": true,
+     "reachable": false,
+     "clickCloses": null,
+     "left": []
+    },
+    "f35/foot": {
+     "opened": [
+      "multi-exposure"
+     ],
+     "windows": [
+      "modal:multi-exposure"
+     ],
+     "flags": [],
+     "actions": [],
+     "z": 50,
+     "escCloses": true,
+     "reachable": false,
+     "clickCloses": null,
+     "left": []
+    },
+    "f35/free": {
+     "opened": [
+      "multi-exposure"
+     ],
+     "windows": [
+      "modal:multi-exposure"
+     ],
+     "flags": [],
+     "actions": [],
+     "z": 50,
+     "escCloses": true,
+     "reachable": false,
+     "clickCloses": null,
+     "left": []
+    },
+    "f35/photo": {
+     "opened": [
+      "multi-exposure"
+     ],
+     "windows": [
+      "modal:multi-exposure"
+     ],
+     "flags": [],
+     "actions": [],
+     "z": 50,
+     "escCloses": true,
+     "reachable": false,
+     "clickCloses": null,
+     "left": []
+    },
+    "a320/foot": {
+     "opened": [
+      "multi-exposure"
+     ],
+     "windows": [
+      "modal:multi-exposure"
+     ],
+     "flags": [],
+     "actions": [],
+     "z": 50,
+     "escCloses": true,
+     "reachable": false,
+     "clickCloses": null,
+     "left": []
+    },
+    "a320/free": {
+     "opened": [
+      "multi-exposure"
+     ],
+     "windows": [
+      "modal:multi-exposure"
+     ],
+     "flags": [],
+     "actions": [],
+     "z": 50,
+     "escCloses": true,
+     "reachable": false,
+     "clickCloses": null,
+     "left": []
+    },
+    "a320/photo": {
+     "opened": [
+      "multi-exposure"
+     ],
+     "windows": [
+      "modal:multi-exposure"
+     ],
+     "flags": [],
+     "actions": [],
+     "z": 50,
+     "escCloses": true,
+     "reachable": false,
+     "clickCloses": null,
+     "left": []
+    }
+   }
+  },
+  "btn-gis": {
+   "id": "btn-gis",
+   "testid": "btn-gis",
+   "label": "GIS viewer — WMS, WMTS, XYZ and KML layers over the Earth (the free camera witho",
+   "group": "tb-free",
+   "shown": {
+    "ranger": [
+     "free"
+    ],
+    "f35": [
+     "free"
+    ],
+    "a320": [
+     "free"
+    ]
+   },
+   "inMore": [],
+   "effects": {
+    "ranger/free": {
+     "opened": [
+      "gis-panel"
+     ],
+     "windows": [
+      "gis-panel"
+     ],
+     "flags": [],
+     "actions": [],
+     "z": 48,
+     "escCloses": true,
+     "reachable": true,
+     "clickCloses": true,
+     "left": []
+    },
+    "f35/free": {
+     "opened": [],
+     "windows": [],
+     "flags": [],
+     "actions": [],
+     "z": null,
+     "escCloses": null,
+     "reachable": null,
+     "clickCloses": null,
+     "left": []
+    },
+    "a320/free": {
+     "opened": [
+      "gis-panel"
+     ],
+     "windows": [
+      "gis-panel"
+     ],
+     "flags": [],
+     "actions": [],
+     "z": 48,
+     "escCloses": true,
+     "reachable": true,
+     "clickCloses": true,
+     "left": []
+    }
+   }
+  }
+ },
+ "errors": []
+}

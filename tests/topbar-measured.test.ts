@@ -1,0 +1,109 @@
+import { describe, expect, test } from "bun:test";
+import { CURRENT_UI_GRAPH } from "../src/ui/graph/current";
+import type { TopbarAction } from "../src/ui/graph/schema";
+
+// The top bar of the UI graph (src/ui/graph/current.ts, written by hand) held to what the real page measured
+// (docs/PLAN-VERIFICATION-REELLE.md V10 lot 5, Sam 9 Dec 2026: the map before the reorganisation): the e2e topbar-map —
+// the Ranger, the F-35 and the A320, each of the four modes, at 1440 and 1024 px, every entry clicked — condensed by
+// scripts/topbar-map.ts into docs/progress/verification/topbar-map.json. A graph that says what the bar does not show or do
+// fails. Refresh: bun run e2e topbar-map && bun scripts/topbar-map.ts.
+
+interface Measured {
+  states: { craft: string; mode: string; width: number; bar: string[]; more: string[] }[];
+  entries: Record<
+    string,
+    {
+      id: string;
+      testid: string;
+      group: string;
+      shown: Record<string, string[]>;
+      effects: Record<string, { opened: string[]; windows: string[] }>;
+    }
+  >;
+}
+const map = (await Bun.file(`${import.meta.dir}/../docs/progress/verification/topbar-map.json`).json()) as Measured;
+
+/** The bar's own chrome — the modes' tabs (the graph's modes), ⋯ and the hide button —: not actions of the graph. */
+const CHROME = /^(mode-(ship|foot|free|photo)|topbar-more|topbar-hide)$/;
+const MODES = ["ship", "foot", "free", "photo"];
+
+/** What the graph says of the bar that the page did not show or do. */
+export function topbarMismatches(declared: readonly TopbarAction[], m: Measured): string[] {
+  const out: string[] = [];
+  const keyOf = (d: TopbarAction) =>
+    Object.keys(m.entries).find((k) => k === d.domId || m.entries[k]!.id === d.domId || m.entries[k]!.testid === d.domId);
+  // (every element measured is declared)
+  for (const k of Object.keys(m.entries)) {
+    if (CHROME.test(k)) continue;
+    const e = m.entries[k]!;
+    if (!declared.some((d) => d.domId === k || d.domId === e.id || d.domId === e.testid)) out.push(`${k}: on the bar, not in the graph`);
+  }
+  const crafts = [...new Set(m.states.map((s) => s.craft))];
+  for (const d of declared) {
+    // (a group — the time's —: its elements measured, in every mode it says)
+    if (d.group) {
+      const modes = new Set(
+        Object.values(m.entries)
+          .filter((e) => e.group.split(" ").includes(d.domId))
+          .flatMap((e) => Object.values(e.shown).flat()),
+      );
+      for (const mo of d.shownInModes)
+        if (!modes.has(mo)) out.push(`${d.id}: group declared in ${mo}, none of its elements measured there`);
+      continue;
+    }
+    const k = keyOf(d);
+    if (!k) {
+      out.push(`${d.id} (${d.domId}): in the graph, never on the bar`);
+      continue;
+    }
+    const e = m.entries[k]!;
+    // (its modes: the union over the crafts it shows for)
+    const shownCrafts = crafts.filter((c) => e.shown[c]?.length);
+    const modes = new Set(shownCrafts.flatMap((c) => e.shown[c]!));
+    for (const mo of MODES) {
+      const decl = (d.shownInModes as readonly string[]).includes(mo);
+      if (decl !== modes.has(mo))
+        out.push(`${d.id}: graph ${decl ? "shows" : "hides"} it in ${mo}, measured ${modes.has(mo) ? "shown" : "hidden"}`);
+    }
+    // (its crafts: those declared, or all of them)
+    const want = d.crafts ? [...d.crafts] : crafts;
+    if (want.join() !== shownCrafts.join()) out.push(`${d.id}: graph crafts [${want}], measured [${shownCrafts}]`);
+    // (what a click opens: the surface declared — or nothing —, unless under a condition the graph names)
+    for (const [where, f] of Object.entries(e.effects)) {
+      const opened = f.opened;
+      if (d.opensSurface && !opened.includes(d.opensSurface) && !d.opensWhen)
+        out.push(`${d.id} @ ${where}: graph opens ${d.opensSurface}, measured [${opened}]`);
+      if (!d.opensSurface && opened.length) out.push(`${d.id} @ ${where}: graph opens nothing, measured [${opened}]`);
+    }
+    // (slot « more »: always in ⋯ — the bar's secondary actions)
+    const states = m.states.filter((s) => s.bar.includes(k) || s.more.includes(k));
+    const always = states.length > 0 && states.every((s) => s.more.includes(k));
+    if ((d.slot === "more") !== always)
+      out.push(`${d.id}: graph slot "${d.slot}", measured ${always ? "always in ⋯" : "in the bar in some states"}`);
+  }
+  return out;
+}
+
+describe("V10 lot 5 — the top bar of the UI graph held to the real page's measure", () => {
+  test("the map is whole: 3 crafts × 4 modes × 2 widths, none refused", () => {
+    expect(map.states.length).toBe(24);
+    expect(new Set(map.states.map((s) => s.craft))).toEqual(new Set(["ranger", "f35", "a320"]));
+  });
+
+  test("negative witness: the graph as written says only what the bar shows and does", () => {
+    expect(topbarMismatches(CURRENT_UI_GRAPH.topbar, map)).toEqual([]);
+  });
+
+  test("positive witnesses: a graph that lies is caught — a mode, a craft, a surface, the ⋯ slot, a missing entry", () => {
+    const tb = CURRENT_UI_GRAPH.topbar;
+    const patch = (id: string, p: Partial<TopbarAction>) => tb.map((t) => (t.id === id ? { ...t, ...p } : t));
+    const cases: [string, TopbarAction[]][] = [
+      ["mode", patch("tb-chip-sas", { shownInModes: ["ship", "free"] })],
+      ["craft", patch("tb-craft", { crafts: undefined })],
+      ["surface", patch("tb-render", { opensSurface: "atlas" })],
+      ["slot", patch("tb-music", { slot: "acts" })],
+      ["missing", tb.filter((t) => t.id !== "tb-density")],
+    ];
+    for (const [what, g] of cases) expect([what, topbarMismatches(g, map).length > 0]).toEqual([what, true]);
+  });
+});
