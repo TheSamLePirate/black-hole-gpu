@@ -116,6 +116,46 @@ Vérifier : `bun scripts/remote.ts run --cpu -- bun scripts/ipad.ts check` → `
 
 ---
 
+## L'iPad lui-même : apps, processus, mémoire, GPU (9 décembre 2026)
+
+Le WebDriver de Safari ne voit que la page. Ce que l'iPad sait de lui-même se lit depuis kerr-mini par
+**pymobiledevice3** (`~/.venvs/pmd3`, accès root accordé par Sam le 9 déc.) et `xcrun devicectl` ;
+[scripts/ipad-device.ts](../scripts/ipad-device.ts) en fait des fonctions typées et une ligne de commande, **en lecture seule** :
+
+```sh
+bun scripts/remote.ts run --cpu -- bun scripts/ipad-device.ts state     # mémoire, GPU, batterie, Safari, apps, processus
+bun scripts/remote.ts run --cpu -- bun scripts/ipad-device.ts watch 60  # 60 s : GPU, cadence de l'écran, états des apps
+bun scripts/remote.ts run --cpu -- bun scripts/ipad-device.ts tabs      # les onglets ouverts de Safari (Web Inspector)
+bun scripts/remote.ts run --cpu -- bun scripts/ipad-device.ts crashes   # les rapports de plantage de WebKit et de jetsam
+```
+
+| outil | ce qu'il donne | sert à |
+|---|---|---|
+| `developer dvt sysmon process single` | chaque processus : empreinte physique (ce que juge jetsam), pic, résident, compressé, CPU | la page, le processus GPU de Safari, les pages laissées |
+| `developer dvt sysmon system` | la mémoire de tout l'iPad en pages de 16 Kio : libre, compressée, swap, câblée ; la charge CPU | la marge avant jetsam (seuil vu : ~900 Mio libres) |
+| `developer dvt graphics` | ~1/s : occupation du GPU, mémoire allouée par son pilote (les ressources WebGPU), cadence de Core Animation, reprises du GPU | le coût GPU réel, hors de la page |
+| `developer dvt fps` | ~1/s : la cadence de l'écran | les images qui arrivent vraiment à l'écran |
+| `developer dvt notifications` | les changements d'état des apps (Running, Suspended, Terminated) | voir Sam ouvrir une app, Safari passer en arrière-plan |
+| `developer dvt proclist`, `kill`, `pkill`, `launch` | les processus avec leur bundle ; arrêter, lancer | `--clean`, `--kill-leftover` (sur demande seulement) |
+| `developer dvt memlimitoff <pid>` | lève la limite de jetsam d'un processus | levier de diagnostic, jamais dans une mesure |
+| `developer dvt condition` | simule un réseau lent | les chargements sur réseau faible |
+| `developer dvt screenshot` | l'écran de l'iPad, sans passer par Safari | une capture qui ne charge pas la page |
+| `webinspector opened-tabs`, `js-shell`, `cdp` | les onglets de Safari ; du JavaScript dans un onglet ouvert ; un serveur CDP | les pages laissées par les runs ; la console |
+| `diagnostics battery single` | température de la batterie, charge, en charge ou non | l'état thermique d'un essai |
+| `crash ls` / `pull` / `watch` | les rapports (`ExcUserFault_com.apple.WebKit.GPU-….ips`, `cpu_resource`) | la trace d'une mise à mort |
+| `power-assertion PreventUserIdleSystemSleep` | l'iPad tenu éveillé | un essai long sans verrouillage |
+| `idevicesyslog` (libimobiledevice) | le journal système en direct | jetsam, limites mémoire, sorties du processus GPU (`--no-syslog` le coupe) |
+
+**Pièges vus le 9 déc.** : le service DVT n'accepte qu'une nouvelle connexion à la fois (deux lancées ensemble, la seconde
+échoue ; un flux continu à côté d'un relevé ponctuel va bien) — `ipad-device.ts` les met en file. Sans le tunnel
+(`sudo ~/.venvs/pmd3/bin/pymobiledevice3 remote tunneld`, à relancer après un redémarrage du mini), rien de DVT ne répond.
+**Une fenêtre WebDriver fermée sur l'iPad garde sa page** : 1,5 à 2 Gio vivants des minutes durant (et, passée par
+`about:blank`, dans le cache de navigation de Safari) — c'est elle qui faisait tuer le processus GPU de l'essai suivant.
+`ipad.ts` l'attend (`LEFTOVER`, `--leftover-wait`) et, avec `--kill-leftover` (autorisé par Sam, jamais par défaut), arrête les
+processus de page de 1 Gio ou plus avant l'essai.
+
+---
+
 ## Les limites du WebDriver de Safari sur iOS
 
 - **Une session à la fois**, et l'iPad garde une session finie une à deux minutes.
