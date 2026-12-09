@@ -102,6 +102,10 @@ export function resetFlights() {
   // (the crafts other tests left parked — fleet.free: the Endurance, the Lander… — not carried into the next file's flights: injected
   // into the heavy-sea carrier qualification alone, they changed its grades — 13 Nov 2026; not that test's whole failure in the suite)
   for (const k of Object.keys(fleet.free)) delete (fleet.free as Record<string, unknown>)[k];
+  // (and each craft's gear, flaps and brakes kept when it was left — fleet.config, audit FX-14 —: V11, 9 Dec 2026, the F-35 left gear
+  //  up by room-form-explore came back so in a320-ground's turn, in the air an instant, its Auto-GCAS armed and pulled up at full
+  //  power — GRD-5 failing whenever that file ran before, the « check:explore » flake)
+  for (const k of Object.keys(fleet.config)) delete (fleet.config as Record<string, unknown>)[k];
   // (a fight's stores: their mass off the jet)
   fleet.payload.f35 = 0;
   for (const b of ["moon", "earth", "mars"]) setGroundHeights(b, null);

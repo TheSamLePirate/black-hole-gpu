@@ -1284,7 +1284,7 @@ seul `room-form-explore` la changeait. Dans le jeu, ce n'est pas un défaut : la
 partent maintenant d'un état propre (`cleanFleet` : carburant, emports et cadence du salon, au montage et au démontage).
 Chaque fichier suivi de la sonde donne les mêmes chiffres que la sonde seule.
 
-**Non résolu, cerné** : le « flake » connu de `check:explore`, GRD-5 (`a320-ground-explore`). Ce n'est pas le hasard :
+**Le « flake » connu de `check:explore`, GRD-5 (`a320-ground-explore`).** Ce n'est pas le hasard :
 **Bun ne lance pas les fichiers par ordre alphabétique**, et GRD-5 échoue chaque fois que `room-form-explore` est passé
 avant lui. Lancés en paire, il échoue deux fois sur deux ; seul, jamais. Ce que l'enquête a établi :
 - le F-35 repris pendant le repoussage de l'A320 est posé **en l'air** (1,6 m, non posé, train rentré), au lieu d'être
@@ -1292,9 +1292,12 @@ avant lui. Lancés en paire, il échoue deux fois sur deux ; seul, jamais. Ce qu
 - son Auto-GCAS s'arme et ordonne une ressource à pleine poussée (dégagement −22 m) : 0,94 m/s au bout de 2 s ;
 - ni la flotte (`fleet`, comparée entière), ni l'horloge (`clock`), ni le cache du relief du GCAS n'en sont la cause.
 
-Le F-35 sans pose garée hérite de l'état au sol de l'A320 au moment du changement (`switchVessel`, la branche
-`onJetStart`). L'écart existe donc déjà dans le repoussage de l'A320 : posé quand le fichier tourne seul, en roulage après
-le salon. C'est là qu'il faut chercher, dans un lot à part.
+**Résolu ensuite, le même jour.** Le repoussage de l'A320 est identique seul et après le salon : l'écart naît au
+changement d'appareil. `fleet.config` garde, pour chaque appareil quitté, son train, ses volets et ses freins (audit
+FX-14). `room-form-explore` avait laissé le F-35 train rentré. Repris dans le tour de GRD-5, il revenait ainsi : un
+instant en l'air, train rentré, son Auto-GCAS s'armait et tirait. `resetFlights` vide maintenant `fleet.config`, comme
+les poses garées. GRD-5 passe après `room-form-explore`, deux fois sur deux, alors qu'il échouait à chaque fois avant.
+Dans le jeu, ce n'est pas un défaut : la page pose le F-35 repris sur une piste (`onJetStart`), le test l'en dispense.
 
 **Les 117 trous qui restent** (`coverage-baseline.ts`) :
 - les fins (17) : il faut voler un automatisme jusqu'à sa fin ;
