@@ -254,7 +254,11 @@ async function runContracts(commit: string, only: string[] | null) {
     say(`contract ${c.name}: ${row.ok ? "pass" : "FAIL"} ${row.pass}/${row.pass + row.fail} in ${Math.round(row.ms / 1000)} s`);
     console.log(`nightly contract ${c.name}: ${row.ok ? "pass" : `FAIL — ${row.note}`} (${Math.round(row.ms / 1000)} s)`);
   }
-  if (ROOT === CLONE) await $`git -C ${ROOT} checkout -- docs/progress/verification`.nothrow().quiet();
+  // (and the reports a contract copies there that the repository does not track — settings-parity.json —: removed)
+  if (ROOT === CLONE) {
+    await $`git -C ${ROOT} checkout -- docs/progress/verification`.nothrow().quiet();
+    await $`git -C ${ROOT} clean -fq -- docs/progress/verification`.nothrow().quiet();
+  }
 }
 
 const readRows = (file: string): NightRow[] =>

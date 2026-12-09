@@ -711,13 +711,26 @@ const MODES_DOMAIN: Domain = {
 
 const VESSELS_DOMAIN: Domain = {
   id: "vessels",
-  text: "the craft taken and let go: controller/fleet.ts switchVessel, controller/release.ts releaseFlight (Backspace's flight half)",
+  text:
+    "the spacecraft taken and let go: controller/fleet.ts switchVessel (its spacecraft half — the F-35's and the A320's, put on " +
+    "a runway by the page's hook, is flown by flight-explore's worlds, out of this domain), controller/release.ts releaseFlight",
   threshold: 0.9,
   verify: [["bun", "test", "tests/verify/vessel-explore.test.ts", "-t", "every automation engaged|after each automation"]],
-  mutants: (read) => [
-    ...stepMutants(read, "src/controller/fleet.ts", "switchVessel", { words: /toast|say\(|onPilotMessage|onRadio/ }),
-    ...stepMutants(read, "src/controller/release.ts", "releaseFlight"),
-  ],
+  mutants: (read) => {
+    // (switchVessel's aircraft branch — `if (!to && isAircraft(id) && this.onJetStart) { … }` —: out, said in the text)
+    const file = "src/controller/fleet.ts";
+    const sf = src(file, read(file));
+    const jet = fnNamed(sf, "switchVessel")!.body!.statements.find(
+      (s) => ts.isIfStatement(s) && s.expression.getText(sf).includes("isAircraft(id)"),
+    )!;
+    const [a, b] = [jet.getStart(sf), jet.getEnd()];
+    return [
+      ...stepMutants(read, file, "switchVessel", { words: /toast|say\(|onPilotMessage|onRadio/ }).filter(
+        (m) => m.start < a || m.start >= b,
+      ),
+      ...stepMutants(read, "src/controller/release.ts", "releaseFlight"),
+    ];
+  },
 };
 
 const MOUNTS_DOMAIN: Domain = {
@@ -794,6 +807,11 @@ const CAMERA_RELEASE_DOMAIN: Domain = {
   text: "the camera's automations let go: controller/release.ts releaseCamera, controller/spectator.ts startSpectator, stopSpectator",
   threshold: 0.9,
   verify: [["bun", "test", "tests/verify/camera-release-explore.test.ts", "-t", "every sequence of the camera"]],
+  equivalent: {
+    "comparison-flipped:controller/spectator.ts":
+      "startSpectator's two `i < 3` loops turned `i <= 3`: a fourth component written (NaN), never read — the positions are built " +
+      "from [0, 1, 2], the glide's and the offset's distances too",
+  },
   mutants: (read) => [
     ...stepMutants(read, "src/controller/release.ts", "releaseCamera"),
     ...["startSpectator", "stopSpectator"].flatMap((f) => stepMutants(read, "src/controller/spectator.ts", f, { words: /toast|say\(/ })),
@@ -879,7 +897,8 @@ export const domainsOf = (file: string): Domain[] =>
 /** The copy of the tree the mutants are written into: the code and the tests copied, the dependencies and the assets linked. */
 function makeCopy(): string {
   const dir = mkdtempSync(join(tmpdir(), "kerr-mutate-"));
-  for (const p of ["src", "tests", "scripts", "data", "package.json", "tsconfig.json", "bunfig.toml", "index.html"])
+  // (server/: the rooms' explorers run the real server — 9 Dec 2026, the rooms domain's first run found it missing)
+  for (const p of ["src", "server", "tests", "scripts", "data", "package.json", "tsconfig.json", "bunfig.toml", "index.html"])
     if (existsSync(join(ROOT, p))) cpSync(join(ROOT, p), join(dir, p), { recursive: true });
   // (docs linked too: TARS's knowledge imports its pages — src/ai/knowledge.ts —, and the crew's domain builds his tools)
   for (const p of ["node_modules", "assets", "docs"]) if (existsSync(join(ROOT, p))) symlinkSync(join(ROOT, p), join(dir, p));

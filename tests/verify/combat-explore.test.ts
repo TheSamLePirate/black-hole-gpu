@@ -20,6 +20,12 @@ import { FLIGHT_ACTIONS, teardownWorld, WORLDS } from "./flight-world";
 //   CMB-3:END-RESETS — the fight ended: no fight, no radar source of it, no stores' mass, no war autopilot, intercept, EOTS point,
 //     damage nor fight's camera mount left (the war graph's WAR-7, a textual guard before);
 //   and the flight's FLT-1…7.
+// And what each trigger does (9 Dec 2026, the mutation bench's combat domain: 11 of 46 mutants seen — the triggers' own effects
+// never judged, the states the end resets never reached), from the fight's coupled states — the war autopilot, an intercept, an
+// EOTS point, the target's camera, a hit taken —, depth 2:
+//   CMB-5:TRIGGERS — « weapon » selects the next carried weapon in the order AIM-9X, AIM-120, JDAM, JSM; a missile away spends
+//     exactly one of its kind and says so (a launch event), never an AIM-120 without a lock; a countermeasure spends one flare
+//     and is drawn (cmOut); and CMB-3 then sees each coupled state reset, the gun and the radar's sweep too.
 // (An AIM-120 without a lock is refused twice — combatTrigger's message, CombatWorld.launch's « no target for the seeker » —:
 //  game/combat's own tests, no invariant here.)
 
@@ -69,7 +75,41 @@ function fight(r: Run) {
     lock: W.lock,
     weapon: C.weapon,
     gunBurst: r.c.gunBurst,
+    events: C.events.filter((e) => e.kind === "launch").length,
+    cm: C.cmOut.length,
+    run: C.status === "run",
   };
+}
+/** the next carried weapon after `w` in combatTrigger's order (none carried: `w`) */
+const ORDER = ["aim9x", "aim120", "jdam", "jsm"] as const;
+const nextCarried = (w: string, stores: Record<string, number>) => {
+  for (let k = 1; k <= ORDER.length; k++) {
+    const x = ORDER[(ORDER.indexOf(w as never) + k) % ORDER.length]!;
+    if (stores[x]! > 0) return x;
+  }
+  return w;
+};
+/** CMB-5, right after a trigger pulled from the F-35 flying in a running fight */
+function triggers(r: Run, act: string, b: Before): string[] {
+  const F = fight(r);
+  const B = b.fight;
+  if (!F || !B || !B.run || !b.flies || !flies(r) || r.c.weaponsRefusal()) return [];
+  const why: string[] = [];
+  if (act === "weapon" && F.weapon !== nextCarried(B.weapon, B.stores as never))
+    why.push(`weapon ${B.weapon} → ${F.weapon}, not ${nextCarried(B.weapon, B.stores as never)}`);
+  if (act === "fire" && B.weapon !== "jdam") {
+    const k = B.weapon as "aim9x" | "aim120" | "jsm";
+    const away = F.missiles - B.missiles;
+    const spent = B.stores[k] - F.stores[k];
+    if (away !== spent || F.events - B.events !== away) why.push(`fire ${k}: ${away} away, ${spent} spent, ${F.events - B.events} said`);
+    if (k === "aim120" && B.lock === null && away) why.push("an AIM-120 away without a lock");
+    if (B.stores[k] <= 0 && away) why.push(`a ${k} away with none left`);
+  }
+  if (act === "cm") {
+    const spent = B.stores.flares - F.stores.flares;
+    if (spent !== F.cm - B.cm || spent > 1) why.push(`countermeasure: ${spent} spent, ${F.cm - B.cm} drawn`);
+  }
+  return why;
 }
 type Fight = NonNullable<ReturnType<typeof fight>>;
 const flies = (r: Run) => fleet.active === "f35" && !r.c.ejection;
@@ -102,11 +142,15 @@ function check(r: Run, action: string, b?: Before): { id: string; why: string }[
   }
   // CMB-4: only the F-35 has an ejection seat — out of anything else, the key ejects nobody
   if (act === "eject" && b && b.craft !== "f35" && !b.ejected && r.c.ejection) fail("CMB-4:NO-SEAT", `ejected from the ${b.craft}`);
+  if (b && !settled) for (const w of triggers(r, act, b)) fail("CMB-5:TRIGGERS", w);
   if (act === "end" && b?.fight) {
     const c = r.c;
     const left = [
       c.combat && "combat",
       c.radarSources.has("cmb") && "radar source",
+      c.radarSweep && "radar sweep",
+      c.gunBurst && `gun burst ${c.gunBurst}`,
+      c.craftDamage && "damage",
       fleet.payload.f35 && `payload ${fleet.payload.f35}`,
       c.warAuto && "warAuto",
       c.icpt && "intercept",
@@ -154,7 +198,66 @@ const spec = (causes: Map<string, string[]>, depth = DEPTH): ExploreSpec<Run> =>
   };
 };
 
+/** the fight's coupled states, set as their own keys and tools set them (CMB-3's « end » from each) */
+const COUPLED: ExploreAction<Run>[] = [
+  { id: "war", run: ({ c }) => c.warAutoSet() },
+  { id: "icpt", run: ({ c }) => c.icptStart() },
+  {
+    id: "eots-point",
+    run: ({ c }) => {
+      const g = c.geoNow();
+      if (g) c.eotsPoint = { lat: g.lat + 0.01, lon: g.lon, h: 0 };
+    },
+  },
+  { id: "view:target", run: ({ c }) => void (c.s.shipMount = "target") },
+  { id: "hit", run: ({ c }) => c.damageHit("wingL", 0.3) },
+];
+
 describe("V7 — a fight, explored on the real controller", () => {
+  test("the triggers' effects, and the end from each of the fight's coupled states, depth 2 (CMB-5, CMB-3)", () => {
+    const causes = new Map<string, string[]>();
+    const s = spec(causes, 2);
+    const keep = new Set(["fire", "lock", "weapon", "cm", "gun", "end"]);
+    // (the coupled states in the key: « end » tried from each)
+    const key = (x: Run) =>
+      `${s.key(x)}|${[x.c.icpt, x.c.eotsPoint, x.c.s.shipMount === "target", x.c.craftDamage].map((v) => (v ? 1 : 0)).join("")}`;
+    const r = explore({ ...s, key, actions: [...s.actions.filter((a) => keep.has(a.id)), ...COUPLED] });
+    // (each coupled state reached — the intercept, the EOTS point, the target's view, a hit: the key's last four digits —, so
+    //  that « end » is tried from it; the war autopilot is a mission's, refused in a fight alone: « War autopilot: in a mission »)
+    const flags = [...r.reached.keys()].map((k) => k.slice(-4));
+    for (let i = 0; i < 4; i++) expect(flags.some((f) => f[i] === "1")).toBe(true);
+    console.log(
+      `  ${r.states} states, ${r.transitions} transitions, ${Math.round(r.ms)} ms; ${causes.size} cause(s)` +
+        r.counterexamples.map((x) => `\n    [${x.when}] ${x.invariant}: ${x.why}  ← ${x.path.join(" › ")}`).join(""),
+    );
+    expect(r.thrown).toEqual([]);
+    expect([...causes.keys()]).toEqual([]);
+  });
+
+  test("witness CMB-5: the weapon key that keeps the weapon — and a countermeasure not drawn — are seen", () => {
+    const P = CameraController.prototype;
+    const real = P.combatTrigger;
+    P.combatTrigger = function (this: CameraController, what) {
+      if (what === "weapon") return "kept";
+      if (what === "cm" && this.combat) {
+        const said = real.call(this, what);
+        this.combat.cmOut.pop();
+        return said;
+      }
+      return real.call(this, what);
+    };
+    const causes = new Map<string, string[]>();
+    try {
+      const s = spec(causes, 1);
+      explore({ ...s, actions: s.actions.filter((a) => a.id === "weapon" || a.id === "cm") });
+    } finally {
+      P.combatTrigger = real;
+    }
+    const seen = [...causes.keys()].filter((k) => k.startsWith("CMB-5"));
+    expect(seen.some((k) => k.endsWith(" weapon"))).toBe(true);
+    expect(seen.some((k) => k.endsWith(" cm"))).toBe(true);
+  });
+
   test(`the triggers, the ejection, Backspace, a change of craft and the end, up to depth ${DEPTH}`, () => {
     const causes = new Map<string, string[]>();
     const r = explore(spec(causes));

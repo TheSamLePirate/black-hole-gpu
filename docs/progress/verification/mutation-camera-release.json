@@ -1,0 +1,55 @@
+{
+ "domain": "camera-release",
+ "text": "the camera's automations let go: controller/release.ts releaseCamera, controller/spectator.ts startSpectator, stopSpectator",
+ "date": "2026-12-09T23:53:51.238Z",
+ "commit": "1b22d65d8",
+ "dirty": true,
+ "host": "MacBook-Pro-de-olivier",
+ "mutants": 36,
+ "killed": 33,
+ "score": 0.9167,
+ "threshold": 0.9,
+ "verify": [
+  "bun test tests/verify/camera-release-explore.test.ts -t every sequence of the camera"
+ ],
+ "equivalent": [
+  {
+   "id": "comparison-flipped:controller/spectator.ts:68:startSpectator:i < 3",
+   "file": "src/controller/spectator.ts",
+   "line": 68,
+   "why": "startSpectator's two `i < 3` loops turned `i <= 3`: a fourth component written (NaN), never read — the positions are built from [0, 1, 2], the glide's and the offset's distances too"
+  },
+  {
+   "id": "comparison-flipped:controller/spectator.ts:78:startSpectator:i < 3",
+   "file": "src/controller/spectator.ts",
+   "line": 78,
+   "why": "startSpectator's two `i < 3` loops turned `i <= 3`: a fourth component written (NaN), never read — the positions are built from [0, 1, 2], the glide's and the offset's distances too"
+  }
+ ],
+ "survivors": [
+  {
+   "id": "statement-removed:controller/spectator.ts:72:startSpectator:setHolePose(view, X, w.fwd, w.up, [0, 0,",
+   "file": "src/controller/spectator.ts",
+   "line": 72,
+   "op": "statement-removed",
+   "before": "setHolePose(view, X, w.fwd, w.up, [0, 0, 0]);",
+   "after": ";"
+  },
+  {
+   "id": "statement-removed:controller/spectator.ts:74:startSpectator:sp.sync();",
+   "file": "src/controller/spectator.ts",
+   "line": 74,
+   "op": "statement-removed",
+   "before": "sp.sync();",
+   "after": ";"
+  },
+  {
+   "id": "guard-disabled:controller/spectator.ts:109:stopSpectator:!nav || !w || !w.ours",
+   "file": "src/controller/spectator.ts",
+   "line": 109,
+   "op": "guard-disabled",
+   "before": "!nav || !w || !w.ours",
+   "after": "false"
+  }
+ ]
+}

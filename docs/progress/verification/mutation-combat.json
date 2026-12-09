@@ -1,0 +1,210 @@
+{
+ "domain": "combat",
+ "text": "the fight: controller/combat.ts combatStart, combatEnd, combatTrigger (the triggers, the weapons' rule, the end)",
+ "date": "2026-12-09T23:08:05.983Z",
+ "commit": "387af4be5",
+ "dirty": true,
+ "host": "MacBook-Pro-de-olivier",
+ "mutants": 46,
+ "killed": 22,
+ "score": 0.4783,
+ "threshold": 0.9,
+ "verify": [
+  "bun test tests/verify/combat-explore.test.ts -t the triggers"
+ ],
+ "equivalent": [],
+ "survivors": [
+  {
+   "id": "guard-disabled:controller/combat.ts:149:combatStart:!def.mission",
+   "file": "src/controller/combat.ts",
+   "line": 149,
+   "op": "guard-disabled",
+   "before": "!def.mission",
+   "after": "false"
+  },
+  {
+   "id": "statement-removed:controller/combat.ts:149:combatStart:takeActivity(this, \"combat\");",
+   "file": "src/controller/combat.ts",
+   "line": 149,
+   "op": "statement-removed",
+   "before": "takeActivity(this, \"combat\");",
+   "after": ";"
+  },
+  {
+   "id": "statement-removed:controller/combat.ts:153:combatStart:world.geo = { lat: def.anchor.lat, lon: ",
+   "file": "src/controller/combat.ts",
+   "line": 153,
+   "op": "statement-removed",
+   "before": "world.geo = { lat: def.anchor.lat, lon: def.anchor.lon };",
+   "after": ";"
+  },
+  {
+   "id": "statement-removed:controller/combat.ts:156:combatStart:world.opts = net\n    ? optsOf(net.rules)",
+   "file": "src/controller/combat.ts",
+   "line": 156,
+   "op": "statement-removed",
+   "before": "world.opts = net\n    ? optsOf(net.rules)\n    : { infinite: s.f35InfiniteAmmo, invulnerable: s.f35Invulnerable, skill: s.f35AiSkill, enemyMissiles: s.f35EnemyMis",
+   "after": ";"
+  },
+  {
+   "id": "guard-disabled:controller/combat.ts:160:combatStart:net && !net.host",
+   "file": "src/controller/combat.ts",
+   "line": 160,
+   "op": "guard-disabled",
+   "before": "net && !net.host",
+   "after": "false"
+  },
+  {
+   "id": "statement-removed:controller/combat.ts:160:combatStart:world.markRemote();",
+   "file": "src/controller/combat.ts",
+   "line": 160,
+   "op": "statement-removed",
+   "before": "world.markRemote();",
+   "after": ";"
+  },
+  {
+   "id": "statement-removed:controller/combat.ts:180:combatStart:fleet.payload.f35 = loadoutMass(L);",
+   "file": "src/controller/combat.ts",
+   "line": 180,
+   "op": "statement-removed",
+   "before": "fleet.payload.f35 = loadoutMass(L);",
+   "after": ";"
+  },
+  {
+   "id": "guard-disabled:controller/combat.ts:185:combatStart:!C || !P",
+   "file": "src/controller/combat.ts",
+   "line": 185,
+   "op": "guard-disabled",
+   "before": "!C || !P",
+   "after": "false"
+  },
+  {
+   "id": "comparison-flipped:controller/combat.ts:194:combatStart:q.peer < 0",
+   "file": "src/controller/combat.ts",
+   "line": 194,
+   "op": "comparison-flipped",
+   "before": "<",
+   "after": "<="
+  },
+  {
+   "id": "statement-removed:controller/combat.ts:215:combatStart:this.radarSweep = true;",
+   "file": "src/controller/combat.ts",
+   "line": 215,
+   "op": "statement-removed",
+   "before": "this.radarSweep = true;",
+   "after": ";"
+  },
+  {
+   "id": "statement-removed:controller/combat.ts:220:combatEnd:this.gunBurst = 0;",
+   "file": "src/controller/combat.ts",
+   "line": 220,
+   "op": "statement-removed",
+   "before": "this.gunBurst = 0;",
+   "after": ";"
+  },
+  {
+   "id": "statement-removed:controller/combat.ts:222:combatEnd:this.radarSweep = false;",
+   "file": "src/controller/combat.ts",
+   "line": 222,
+   "op": "statement-removed",
+   "before": "this.radarSweep = false;",
+   "after": ";"
+  },
+  {
+   "id": "guard-disabled:controller/combat.ts:225:combatEnd:this.warAuto",
+   "file": "src/controller/combat.ts",
+   "line": 225,
+   "op": "guard-disabled",
+   "before": "this.warAuto",
+   "after": "false"
+  },
+  {
+   "id": "statement-removed:controller/combat.ts:225:combatEnd:this.warAutoSet(false);",
+   "file": "src/controller/combat.ts",
+   "line": 225,
+   "op": "statement-removed",
+   "before": "this.warAutoSet(false);",
+   "after": ";"
+  },
+  {
+   "id": "guard-disabled:controller/combat.ts:293:combatTrigger:!C || C.status !== \"run\"",
+   "file": "src/controller/combat.ts",
+   "line": 293,
+   "op": "guard-disabled",
+   "before": "!C || C.status !== \"run\"",
+   "after": "false"
+  },
+  {
+   "id": "guard-disabled:controller/combat.ts:297:combatTrigger:!P",
+   "file": "src/controller/combat.ts",
+   "line": 297,
+   "op": "guard-disabled",
+   "before": "!P",
+   "after": "false"
+  },
+  {
+   "id": "guard-disabled:controller/combat.ts:301:combatTrigger:this.radarFix()",
+   "file": "src/controller/combat.ts",
+   "line": 301,
+   "op": "guard-disabled",
+   "before": "this.radarFix()",
+   "after": "false"
+  },
+  {
+   "id": "comparison-flipped:controller/combat.ts:315:combatTrigger:k <= order.length",
+   "file": "src/controller/combat.ts",
+   "line": 315,
+   "op": "comparison-flipped",
+   "before": "<=",
+   "after": "<"
+  },
+  {
+   "id": "guard-disabled:controller/combat.ts:330:combatTrigger:C.weapon === \"jdam\"",
+   "file": "src/controller/combat.ts",
+   "line": 330,
+   "op": "guard-disabled",
+   "before": "C.weapon === \"jdam\"",
+   "after": "false"
+  },
+  {
+   "id": "guard-disabled:controller/combat.ts:353:combatTrigger:W.stores[kind] <= 0",
+   "file": "src/controller/combat.ts",
+   "line": 353,
+   "op": "guard-disabled",
+   "before": "W.stores[kind] <= 0",
+   "after": "false"
+  },
+  {
+   "id": "comparison-flipped:controller/combat.ts:353:combatTrigger:W.stores[kind] <= 0",
+   "file": "src/controller/combat.ts",
+   "line": 353,
+   "op": "comparison-flipped",
+   "before": "<=",
+   "after": "<"
+  },
+  {
+   "id": "guard-disabled:controller/combat.ts:354:combatTrigger:kind === \"aim120\" && W.lock === null",
+   "file": "src/controller/combat.ts",
+   "line": 354,
+   "op": "guard-disabled",
+   "before": "kind === \"aim120\" && W.lock === null",
+   "after": "false"
+  },
+  {
+   "id": "guard-disabled:controller/combat.ts:355:combatTrigger:kind === \"jsm\" && W.target(W.lock)?.kind",
+   "file": "src/controller/combat.ts",
+   "line": 355,
+   "op": "guard-disabled",
+   "before": "kind === \"jsm\" && W.target(W.lock)?.kind !== \"ship\"",
+   "after": "false"
+  },
+  {
+   "id": "statement-removed:controller/combat.ts:358:combatTrigger:C.events.push({ kind: \"launch\", who: \"bl",
+   "file": "src/controller/combat.ts",
+   "line": 358,
+   "op": "statement-removed",
+   "before": "C.events.push({ kind: \"launch\", who: \"blue\", missile: kind, id: m.id });",
+   "after": ";"
+  }
+ ]
+}

@@ -1,0 +1,314 @@
+{
+ "domain": "vessels",
+ "text": "the spacecraft taken and let go: controller/fleet.ts switchVessel (its spacecraft half — the F-35's and the A320's, put on a runway by the page's hook, is flown by flight-explore's worlds, out of this domain), controller/release.ts releaseFlight",
+ "date": "2026-12-09T23:45:42.731Z",
+ "commit": "1b22d65d8",
+ "dirty": true,
+ "host": "MacBook-Pro-de-olivier",
+ "mutants": 60,
+ "killed": 23,
+ "score": 0.3833,
+ "threshold": 0.9,
+ "verify": [
+  "bun test tests/verify/vessel-explore.test.ts -t every automation engaged|after each automation"
+ ],
+ "equivalent": [],
+ "survivors": [
+  {
+   "id": "guard-disabled:controller/fleet.ts:159:switchVessel:id === fleet.active",
+   "file": "src/controller/fleet.ts",
+   "line": 159,
+   "op": "guard-disabled",
+   "before": "id === fleet.active",
+   "after": "false"
+  },
+  {
+   "id": "guard-disabled:controller/fleet.ts:164:switchVessel:!nav",
+   "file": "src/controller/fleet.ts",
+   "line": 164,
+   "op": "guard-disabled",
+   "before": "!nav",
+   "after": "false"
+  },
+  {
+   "id": "guard-disabled:controller/fleet.ts:202:switchVessel:!to",
+   "file": "src/controller/fleet.ts",
+   "line": 202,
+   "op": "guard-disabled",
+   "before": "!to",
+   "after": "false"
+  },
+  {
+   "id": "guard-disabled:controller/fleet.ts:212:switchVessel:v !== \"iss\"",
+   "file": "src/controller/fleet.ts",
+   "line": 212,
+   "op": "guard-disabled",
+   "before": "v !== \"iss\"",
+   "after": "false"
+  },
+  {
+   "id": "statement-removed:controller/fleet.ts:212:switchVessel:delete fleet.free[v];",
+   "file": "src/controller/fleet.ts",
+   "line": 212,
+   "op": "statement-removed",
+   "before": "delete fleet.free[v];",
+   "after": ";"
+  },
+  {
+   "id": "statement-removed:controller/fleet.ts:217:switchVessel:this.craftMounts(id);",
+   "file": "src/controller/fleet.ts",
+   "line": 217,
+   "op": "statement-removed",
+   "before": "this.craftMounts(id);",
+   "after": ";"
+  },
+  {
+   "id": "statement-removed:controller/fleet.ts:218:switchVessel:applyConfig(this, fleet.config[id]);",
+   "file": "src/controller/fleet.ts",
+   "line": 218,
+   "op": "statement-removed",
+   "before": "applyConfig(this, fleet.config[id]);",
+   "after": ";"
+  },
+  {
+   "id": "statement-removed:controller/fleet.ts:219:switchVessel:delete fleet.config[id];",
+   "file": "src/controller/fleet.ts",
+   "line": 219,
+   "op": "statement-removed",
+   "before": "delete fleet.config[id];",
+   "after": ";"
+  },
+  {
+   "id": "statement-removed:controller/fleet.ts:220:switchVessel:this.clearAircraftModes();",
+   "file": "src/controller/fleet.ts",
+   "line": 220,
+   "op": "statement-removed",
+   "before": "this.clearAircraftModes();",
+   "after": ";"
+  },
+  {
+   "id": "statement-removed:controller/fleet.ts:221:switchVessel:this.airFlight.reset(id);",
+   "file": "src/controller/fleet.ts",
+   "line": 221,
+   "op": "statement-removed",
+   "before": "this.airFlight.reset(id);",
+   "after": ";"
+  },
+  {
+   "id": "statement-removed:controller/fleet.ts:222:switchVessel:this.pilot.newFlight();",
+   "file": "src/controller/fleet.ts",
+   "line": 222,
+   "op": "statement-removed",
+   "before": "this.pilot.newFlight();",
+   "after": ";"
+  },
+  {
+   "id": "statement-removed:controller/fleet.ts:223:switchVessel:this.rcsMode = \"rotate\";",
+   "file": "src/controller/fleet.ts",
+   "line": 223,
+   "op": "statement-removed",
+   "before": "this.rcsMode = \"rotate\";",
+   "after": ";"
+  },
+  {
+   "id": "statement-removed:controller/fleet.ts:225:switchVessel:this.guardTook = null;",
+   "file": "src/controller/fleet.ts",
+   "line": 225,
+   "op": "statement-removed",
+   "before": "this.guardTook = null;",
+   "after": ";"
+  },
+  {
+   "id": "statement-removed:controller/fleet.ts:226:switchVessel:this.entryRun = null;",
+   "file": "src/controller/fleet.ts",
+   "line": 226,
+   "op": "statement-removed",
+   "before": "this.entryRun = null;",
+   "after": ";"
+  },
+  {
+   "id": "statement-removed:controller/fleet.ts:227:switchVessel:this.pilot.throttle = 0;",
+   "file": "src/controller/fleet.ts",
+   "line": 227,
+   "op": "statement-removed",
+   "before": "this.pilot.throttle = 0;",
+   "after": ";"
+  },
+  {
+   "id": "statement-removed:controller/fleet.ts:228:switchVessel:this.pilot.omega = [0, 0, 0];",
+   "file": "src/controller/fleet.ts",
+   "line": 228,
+   "op": "statement-removed",
+   "before": "this.pilot.omega = [0, 0, 0];",
+   "after": ";"
+  },
+  {
+   "id": "statement-removed:controller/fleet.ts:232:switchVessel:this.recovering = null;",
+   "file": "src/controller/fleet.ts",
+   "line": 232,
+   "op": "statement-removed",
+   "before": "this.recovering = null;",
+   "after": ";"
+  },
+  {
+   "id": "statement-removed:controller/fleet.ts:239:switchVessel:this.outside.dist = VESSELS[id].viewDist",
+   "file": "src/controller/fleet.ts",
+   "line": 239,
+   "op": "statement-removed",
+   "before": "this.outside.dist = VESSELS[id].viewDist;",
+   "after": ";"
+  },
+  {
+   "id": "statement-removed:controller/fleet.ts:240:switchVessel:this.settleMount();",
+   "file": "src/controller/fleet.ts",
+   "line": 240,
+   "op": "statement-removed",
+   "before": "this.settleMount();",
+   "after": ";"
+  },
+  {
+   "id": "statement-removed:controller/fleet.ts:243:switchVessel:this.ourLanded = null;",
+   "file": "src/controller/fleet.ts",
+   "line": 243,
+   "op": "statement-removed",
+   "before": "this.ourLanded = null;",
+   "after": ";"
+  },
+  {
+   "id": "statement-removed:controller/fleet.ts:244:switchVessel:this.rolling = null;",
+   "file": "src/controller/fleet.ts",
+   "line": 244,
+   "op": "statement-removed",
+   "before": "this.rolling = null;",
+   "after": ";"
+  },
+  {
+   "id": "statement-removed:controller/fleet.ts:246:switchVessel:this.local = null;",
+   "file": "src/controller/fleet.ts",
+   "line": 246,
+   "op": "statement-removed",
+   "before": "this.local = null;",
+   "after": ";"
+  },
+  {
+   "id": "comparison-flipped:controller/fleet.ts:249:switchVessel:fleet.flownAssembly().length > 1",
+   "file": "src/controller/fleet.ts",
+   "line": 249,
+   "op": "comparison-flipped",
+   "before": ">",
+   "after": ">="
+  },
+  {
+   "id": "guard-disabled:controller/fleet.ts:253:switchVessel:leftOn",
+   "file": "src/controller/fleet.ts",
+   "line": 253,
+   "op": "guard-disabled",
+   "before": "leftOn",
+   "after": "false"
+  },
+  {
+   "id": "statement-removed:controller/fleet.ts:254:switchVessel:this.setOurLanded({ body: leftOn, q: toB",
+   "file": "src/controller/fleet.ts",
+   "line": 254,
+   "op": "statement-removed",
+   "before": "this.setOurLanded({ body: leftOn, q: toBodyFixed(leftOn, to.X, t) });",
+   "after": ";"
+  },
+  {
+   "id": "statement-removed:controller/fleet.ts:255:switchVessel:this.groundChanged();",
+   "file": "src/controller/fleet.ts",
+   "line": 255,
+   "op": "statement-removed",
+   "before": "this.groundChanged();",
+   "after": ";"
+  },
+  {
+   "id": "guard-disabled:controller/fleet.ts:257:switchVessel:to.w && Math.hypot(...to.w) > 0",
+   "file": "src/controller/fleet.ts",
+   "line": 257,
+   "op": "guard-disabled",
+   "before": "to.w && Math.hypot(...to.w) > 0",
+   "after": "false"
+  },
+  {
+   "id": "comparison-flipped:controller/fleet.ts:257:switchVessel:Math.hypot(...to.w) > 0",
+   "file": "src/controller/fleet.ts",
+   "line": 257,
+   "op": "comparison-flipped",
+   "before": ">",
+   "after": ">="
+  },
+  {
+   "id": "statement-removed:controller/fleet.ts:257:switchVessel:this.pilot.omega = to.ax.map((a) => -dot",
+   "file": "src/controller/fleet.ts",
+   "line": 257,
+   "op": "statement-removed",
+   "before": "this.pilot.omega = to.ax.map((a) => -dot3(to.w!, a) * timeRate(s)) as Vec3;",
+   "after": ";"
+  },
+  {
+   "id": "statement-removed:controller/fleet.ts:259:switchVessel:this.carryCommit(before, Math.max(1.2, v",
+   "file": "src/controller/fleet.ts",
+   "line": 259,
+   "op": "statement-removed",
+   "before": "this.carryCommit(before, Math.max(1.2, viewBlend(s).time * 1.5));",
+   "after": ";"
+  },
+  {
+   "id": "guard-disabled:controller/fleet.ts:261:switchVessel:fleet.flownAssembly().includes(s.target ",
+   "file": "src/controller/fleet.ts",
+   "line": 261,
+   "op": "guard-disabled",
+   "before": "fleet.flownAssembly().includes(s.target as VesselId)",
+   "after": "false"
+  },
+  {
+   "id": "statement-removed:controller/fleet.ts:261:switchVessel:this.selectTarget(nav.ref as Body);",
+   "file": "src/controller/fleet.ts",
+   "line": 261,
+   "op": "statement-removed",
+   "before": "this.selectTarget(nav.ref as Body);",
+   "after": ";"
+  },
+  {
+   "id": "comparison-flipped:controller/fleet.ts:268:switchVessel:fleet.flownAssembly().length > 1",
+   "file": "src/controller/fleet.ts",
+   "line": 268,
+   "op": "comparison-flipped",
+   "before": ">",
+   "after": ">="
+  },
+  {
+   "id": "statement-removed:controller/release.ts:102:releaseFlight:let_.push(t(\"the hold\"));",
+   "file": "src/controller/release.ts",
+   "line": 102,
+   "op": "statement-removed",
+   "before": "let_.push(t(\"the hold\"));",
+   "after": ";"
+  },
+  {
+   "id": "statement-removed:controller/release.ts:107:releaseFlight:let_.push(t(\"autopilot\"));",
+   "file": "src/controller/release.ts",
+   "line": 107,
+   "op": "statement-removed",
+   "before": "let_.push(t(\"autopilot\"));",
+   "after": ";"
+  },
+  {
+   "id": "statement-removed:controller/release.ts:111:releaseFlight:let_.push(t(\"recovery\"));",
+   "file": "src/controller/release.ts",
+   "line": 111,
+   "op": "statement-removed",
+   "before": "let_.push(t(\"recovery\"));",
+   "after": ";"
+  },
+  {
+   "id": "statement-removed:controller/release.ts:113:releaseFlight:this.recovering = null;",
+   "file": "src/controller/release.ts",
+   "line": 113,
+   "op": "statement-removed",
+   "before": "this.recovering = null;",
+   "after": ";"
+  }
+ ]
+}

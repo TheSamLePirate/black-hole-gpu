@@ -167,14 +167,14 @@
   },
   "vessel-explore.test.ts": {
    "file": "vessel-explore.test.ts",
-   "tests": 3,
+   "tests": 4,
    "failures": 0,
    "skipped": 0,
-   "time": 57.71,
-   "at": "2026-12-09T22:29:45.897Z",
-   "rev": "46b273ea4+changes",
+   "time": 61.47,
+   "at": "2026-12-09T23:55:38.690Z",
+   "rev": "1b22d65d8+changes",
    "failed": [],
-   "digest": "cd3ccf31c1656deb",
+   "digest": "72f407ec12fa5505",
    "inputs": 98
   },
   "eva-explore.test.ts": {
@@ -215,14 +215,14 @@
   },
   "combat-explore.test.ts": {
    "file": "combat-explore.test.ts",
-   "tests": 6,
+   "tests": 8,
    "failures": 0,
    "skipped": 0,
-   "time": 84.09,
-   "at": "2026-12-09T22:29:45.897Z",
-   "rev": "46b273ea4+changes",
+   "time": 100.87,
+   "at": "2026-12-09T23:55:38.690Z",
+   "rev": "1b22d65d8+changes",
    "failed": [],
-   "digest": "4d866706a232e17e",
+   "digest": "42a9208fda05183c",
    "inputs": 97
   },
   "crew-explore.test.ts": {
@@ -239,14 +239,14 @@
   },
   "camera-release-explore.test.ts": {
    "file": "camera-release-explore.test.ts",
-   "tests": 2,
+   "tests": 3,
    "failures": 0,
    "skipped": 0,
-   "time": 34.31,
-   "at": "2026-12-09T22:29:45.897Z",
-   "rev": "46b273ea4+changes",
+   "time": 49.65,
+   "at": "2026-12-09T23:55:38.690Z",
+   "rev": "1b22d65d8+changes",
    "failed": [],
-   "digest": "02d7835bc43d7d79",
+   "digest": "8a3eadfc967e7480",
    "inputs": 110
   },
   "aar-law-explore.test.ts": {
