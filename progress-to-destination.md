@@ -106,6 +106,21 @@ l'état d'une mission ou d'un combat **non sauvé, dit** ; le réseau **« entre
 
 ## Journal
 
+### 2026-12-09 21:35 UTC — M2 : l'iPad tient KLAX — les cellules une à une, le décor complet construit une fois (décisions de Sam)
+
+- **Destination** : §8 (mémoire, stabilité), §19 (parcours complet : l'atterrissage à KLAX sur petite machine) ; PLAN-REGLAGES-MACHINES
+  M2. Deux allègements, petites machines seulement, chacun son réglage (UI Labo « Small machines », graphe des réglages).
+- **Changements** : `lightCellsFlow` (`1e0479857`) — `cellGate` à une cellule et 250 ms entre deux (`setSpacing`) ; `lightSceneryOnce`
+  (`fa4657c44`) — `scenery.ts` ne demande la scène complète qu'une fois les cellules de rues à 3,7 km de son centre rendues
+  (`streetsFirstMissing`, 120 s au plus), la scène rapide dessinée en attendant ; témoins unitaires (`cell-gate.test.ts`,
+  `scenery-once.test.ts`) ; BH-API, GRAPHICS-PIPELINE, plan §0 ter, carnet.
+- **Preuve (mesuré, iPad Pro M1, réseau local, carnet `machines.md` 21:16–21:28)** : avec `lightCellsFlow`, le flot des cellules
+  lointaines passe mais le kill se déplace au second build complet du décor (clé `streetRevision`, 2 runs sur 2) ; avec
+  `lightSceneryOnce`, **un seul build et pas de kill en 420 s** (mémoire disponible au plus bas 1 141 Mio) — un seul essai.
+- **Limites** : un essai ; le décor complet arrive ≈ 100 s plus tard (15 cellules de rues jamais préparées ont tenu l'attente jusqu'au
+  plafond) ; le processus GPU reste au-dessus de ses 300 Mo (cause de sa croissance non départagée) ; images non vérifiées (`--no-shots`).
+- **Suite** : n'attendre que les cellules que le pool des rues prépare ; 2ᵉ essai ; `a320-klax-landing` sur l'iPad avec captures.
+
 ### 2026-12-09 21:10 UTC — M2 : ce qui fait grossir le processus GPU de Safari sur l'iPad — le recensement des pipelines, quatre runs
 
 - **Destination** : §8 (mémoire, stabilité) et §20 sur les petites machines ; PLAN-REGLAGES-MACHINES M2. Comprendre le kill de
