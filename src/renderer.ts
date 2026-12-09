@@ -1169,6 +1169,8 @@ export class Renderer {
   /** the sea's significant height about the camera [m] (the ships' motion — controller/seatraffic.ts) */
   seaHs = 1;
   private earthWant: EarthTier | null = null;
+  /** the Earth's maps asked light (lightEarthMaps — the night's lights at 1024², the relief map at half its width) */
+  private earthLight = false;
   /** the finest Earth tier this GPU's memory held (lowered when one ran out) */
   private earthCap: EarthTier | "none" = "high";
   /** the Earth maps' latest request (an older one landing late is dropped) */
@@ -2217,6 +2219,7 @@ export class Renderer {
   /** Loads the Earth's maps of a tier in the background (the ones it has kept till they are in). */
   private requestEarthMaps(tier: EarthTier) {
     this.earthWant = tier;
+    const light = this.earthLight;
     const token = ++this.earthJob;
     const first = !this.earthMaps.tier;
     if (first) loading.stage("earth", t("The Earth — day, night, clouds and relief"), { weight: 3 });
@@ -2235,7 +2238,7 @@ export class Renderer {
           this.waterIn = true;
         })
         .catch((e) => console.warn("The sea's water map unavailable:", e));
-    const job = Promise.all([loadEarthMaps(this.device, tier, fetcher), geoidJob]).then(([maps, geoid]) => {
+    const job = Promise.all([loadEarthMaps(this.device, tier, fetcher, light), geoidJob]).then(([maps, geoid]) => {
       if (geoid && !this.geoidIn) {
         this.device.queue.writeBuffer(this.bodyBuf, TABLE_GEOID * 16, geoidTable(geoid));
         this.geoidIn = true;
@@ -4218,7 +4221,11 @@ export class Renderer {
       // (the tier's texture cap — plan §3.5: the live view only, exports keep their choice — and the
       // memory's: quality-policy.ts)
       want = earthMapQuality(want, automaticQuality(s), t !== this.live, this.tier, this.earthCap);
-      if (want !== have) {
+      // (lightEarthMaps: the night's lights and the relief map lighter on a small machine; changed, the maps made again)
+      const light = lightOn(s.lightEarthMaps, this.tier);
+      const relight = !!want && want === have && light !== this.earthLight;
+      this.earthLight = light;
+      if (want !== have || relight) {
         if (want) this.requestEarthMaps(want);
         else this.releaseEarthMaps();
       }

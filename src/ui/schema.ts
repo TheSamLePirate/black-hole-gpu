@@ -2154,6 +2154,23 @@ export const SCHEMA: ControlDef[] = [
       "lightening small machine ipad tablet memory cockpit screens displays pfd nd ecam a320 atlas allegement petite machine memoire ecrans cockpit",
   },
   {
+    key: "lightEarthMaps",
+    type: "choice",
+    section: "render",
+    group: "Small machines",
+    label: "Lightening: Earth's night and relief maps",
+    advanced: true,
+    effect: "none",
+    options: [
+      { value: "auto", label: "Auto (small machines)" },
+      { value: "on", label: "On" },
+      { value: "off", label: "Off" },
+    ],
+    help: "The whole Earth's night lights at 1024 pixels a face instead of 2048, and its relief map at half its width: about 27 MB of graphics memory instead of 107. The cities' lights seen from orbit and the far relief are a little softer; the ground near you comes from its own tiles. Auto: on a modest device.",
+    keywords:
+      "lightening small machine ipad tablet memory earth night lights city relief elevation map allegement petite machine memoire terre nuit lumieres relief carte",
+  },
+  {
     key: "temporalReprojection",
     type: "toggle",
     section: "render",

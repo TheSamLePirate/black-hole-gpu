@@ -288,6 +288,12 @@ une soumission par passe pour isoler celle qui dure, et la bissection par les le
   processus GPU (3 essais : le domaine `Network` du pont, puis la capture de la page, puis le début du vol) — WebGPU 1 310 Mio au
   moment « prêt ». Décisions de Sam (22:20 UTC) : chercher les ~140 Mio du processus GPU, **et** **`lightCockpitScreens`** (petites
   machines, son réglage) — l'atlas des écrans de l'A320 en 2048² (−64 Mio), chaque écran réduit à 512². Non mesuré à l'écriture.
+  10 déc. 2026 (UTC ~23:50) : l'e2e suit la mémoire de Safari (`ipad: MEM`). Au 10ᵉ essai, le processus GPU est tué (jetsam) pendant
+  l'attente des données, **la page à 2,56–2,73 Gio** et le processus GPU à ~400 Mio : la page (WebGPU ~1,25 Gio + ~1,35 Gio hors
+  WebGPU : tas JS des workers, décodages…) est la vraie charge, le processus GPU la victime désignée (au-dessus de sa limite douce de
+  300 Mo). L'estimation « disponible » de `systemMemory` surestime de ~1,1 Gio ce que jetsam compte (2 051 contre 911 au kill).
+  Allègement suivant, dans la règle de Sam (petites machines, son réglage) : **`lightEarthMaps`** — lumières de nuit 1024², relief à
+  demi-largeur (≈ −80 Mio). Non mesuré à l'écriture.
 
 ## 0 quater. Le banc de l'iPad : l'arbre local et le cache du lab (9 décembre 2026, décisions de Sam)
 

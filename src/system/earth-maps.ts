@@ -169,6 +169,10 @@ async function compressedCube(device: GPUDevice, tier: EarthTier): Promise<GPUTe
   }
 }
 const NIGHT_SIZE = 2048;
+/** (lightEarthMaps — PLAN-REGLAGES-MACHINES M2, 10 Dec 2026 —: the night's lights at 1024² a face, 16 MiB of rg8 with mips instead
+ *  of 64; the relief map at half its width, 2048 × 1024 on the iPad's tier, 11 MiB of rg16float instead of 43. The tracer reads
+ *  their sizes — textureDimensions —, the ground's heights on the CPU stay whole) */
+const NIGHT_SIZE_LIGHT = 1024;
 
 /** The Earth's heights [m] as the tracer has them (its elev map: their texels), W × H equirectangular. */
 export type EarthHeights = HeightMap;
@@ -180,6 +184,8 @@ export interface EarthMaps {
   /** the heights on the CPU (the ground the ship stands on): null for the placeholder */
   heights: EarthHeights | null;
   tier: EarthTier | null;
+  /** made light (lightEarthMaps): the night's lights at 1024², the relief map at half its width */
+  light?: boolean;
 }
 
 const PACK = /* wgsl */ `
@@ -325,12 +331,24 @@ async function upload(device: GPUDevice, url: string, format: GPUTextureFormat =
   return t;
 }
 
-export async function loadEarthMaps(device: GPUDevice, tier: EarthTier, fetcher?: (url: string) => Promise<Response>): Promise<EarthMaps> {
+export async function loadEarthMaps(
+  device: GPUDevice,
+  tier: EarthTier,
+  fetcher?: (url: string) => Promise<Response>,
+  light = false,
+): Promise<EarthMaps> {
   if (fetcher) get = fetcher;
   const set = SETS[tier];
   const pk = new Packer(device);
   const usage = GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_DST | GPUTextureUsage.COPY_SRC;
-  const night = device.createTexture({ size: [NIGHT_SIZE, NIGHT_SIZE, 6], format: "rg8unorm", mipLevelCount: levels(NIGHT_SIZE), usage });
+  const nightSize = light ? NIGHT_SIZE_LIGHT : NIGHT_SIZE;
+  const night = device.createTexture({
+    size: [nightSize, nightSize, 6],
+    format: "rg8unorm",
+    mipLevelCount: levels(nightSize),
+    usage,
+    label: `the Earth's night lights ${nightSize}²`,
+  });
   let cube = await compressedCube(device, tier);
   if (!cube) {
     cube = device.createTexture({
@@ -356,7 +374,14 @@ export async function loadEarthMaps(device: GPUDevice, tier: EarthTier, fetcher?
     lights.destroy();
   }
   const [heights, o] = await Promise.all([loadHeights(set.relief, get), upload(device, set.ocean, "r8unorm")]);
-  const elev = device.createTexture({ size: [set.w, set.w / 2], format: "rg16float", mipLevelCount: levels(set.w), usage });
+  const w = light ? set.w / 2 : set.w;
+  const elev = device.createTexture({
+    size: [w, w / 2],
+    format: "rg16float",
+    mipLevelCount: levels(w),
+    usage,
+    label: `the Earth's relief map ${w}×${w / 2}`,
+  });
   const whole = device.createTexture({
     size: [heights.W, heights.H],
     format: "r16sint",
@@ -368,5 +393,5 @@ export async function loadEarthMaps(device: GPUDevice, tier: EarthTier, fetcher?
   whole.destroy();
   o.destroy();
   await device.queue.onSubmittedWorkDone();
-  return { cube, night, elev, heights, tier };
+  return { cube, night, elev, heights, tier, light };
 }
