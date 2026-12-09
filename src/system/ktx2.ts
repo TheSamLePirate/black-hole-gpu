@@ -57,7 +57,9 @@ function release() {
  *  it is sent them — on the iPad the Earth's six faces were each sent behind every planet's map (its faces asked one after the other,
  *  the planets' all at once): the Earth's maps came at 148 s, its relief and scenery asked only then, the A320 over KLAX waiting on a
  *  bare Earth. The files now wait on the page and go one at a time, the lowest rank first, in their order within a rank. */
-export const KTX_PRIORITY = { earth: 0, normal: 1, planets: 2 } as const;
+// (the Earth at the normal rank, not before it: first, its six faces — ~35 s of transcoding on the iPad — held the first image back
+// 35 s, what it waits on asked before them — measured 9 Dec 2026, run ipad-tiles-prio; behind it and before the planets, their order)
+export const KTX_PRIORITY = { earth: 1, normal: 1, planets: 2 } as const;
 const queued: { msg: KtxRequest; rank: number; seq: number }[] = [];
 let inFlight = false;
 let seq = 0;
