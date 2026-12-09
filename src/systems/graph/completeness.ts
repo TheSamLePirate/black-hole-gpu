@@ -696,6 +696,11 @@ export function verifyCompletenessGraph(opts: { repoRoot?: string; injectBug?: b
   const clearAirBlock = releaseSrc.slice(releaseSrc.indexOf("function clearAircraftModes"), releaseSrc.indexOf("function releaseAircraft"));
   const releaseCtlIdx = mainSrc.indexOf("const releaseControls =");
   const releaseCtlBlock = releaseCtlIdx >= 0 ? mainSrc.slice(releaseCtlIdx, releaseCtlIdx + 1200) : "";
+  // (Backspace's camera part — the cinematics, the voyages, the travel, the director: controller/release.ts releaseCamera since
+  //  V10 lot 12, called by releaseControls; what it does is proved by tests/verify/camera-release-explore, CAM-RELEASE)
+  const camIdx = releaseSrc.indexOf("function releaseCamera");
+  const releaseCamBlock =
+    camIdx >= 0 && releaseCtlBlock.includes(".releaseCamera()") ? releaseSrc.slice(camIdx, releaseSrc.indexOf("\n}\n", camIdx)) : "";
 
   // (since V4 release.ts lets every guidance owner go through the arbiter's table — controller/guidance.ts releaseGuidance —: a
   // state the table reads, `(c) => !!c.<prop>`, is let go by both; what they DO is proved by the explorer, FLT-2 and FLT-4)
@@ -707,7 +712,7 @@ export function verifyCompletenessGraph(opts: { repoRoot?: string; injectBug?: b
   for (const [prop, spec] of allStateSpecs) {
     if (spec.clearsOnBackspace) {
       const inReleaseAir = releaseAirBlock.includes(`this.${prop}`) || tableOf(prop);
-      const inReleaseCtl = releaseCtlBlock.includes(`.${prop}`);
+      const inReleaseCtl = releaseCtlBlock.includes(`.${prop}`) || releaseCamBlock.includes(`.${prop}`);
       if (!inReleaseAir && !inReleaseCtl) {
         violations.push({
           id: `meta-7:backspace-missing:${prop}`,

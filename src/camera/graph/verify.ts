@@ -10,6 +10,7 @@ import { resolve } from "node:path";
 import { AIRPORT_MODES } from "../../cine/airport";
 import { SHOTS } from "../../cine/brain";
 import { MOUNT_KEYS } from "../../mounts";
+import { type ProofRef, proofRefIssues } from "../../verify/proof-ref";
 import { canDriverOverrideFov, clampFovForOptics, FOV_MIN_TELE, focalMmToFov, fovToFocalMm, type OpticsMode } from "../optics";
 
 export type PoseDriverId =
@@ -136,6 +137,8 @@ export interface CameraVerificationReport {
   airportModesCount: number;
   bfsStates: number;
   bfsTransitions: number;
+  /** CAM-6's proofs on the real code (V10 lot 12) */
+  proofs: { claim: string; ref: ProofRef; issues: string[] }[];
   violations: CameraViolation[];
   summary: Record<CameraInvariantId, { pass: boolean; errors: number; warns: number }>;
 }
@@ -157,89 +160,27 @@ export interface VerifyCameraInput {
   repoRoot?: string;
   drivers?: readonly PoseDriverSpec[];
   skipFileGrounding?: boolean;
+  /** CAM-6's proofs (the witness: one nobody writes) */
+  returnProofs?: readonly { claim: string; proof: ProofRef }[];
 }
 
-/** Finite-state BFS over (PoseDriver × OpticsMode × MementoActive). */
-function bfsCameraStates(drivers: readonly PoseDriverSpec[]): {
-  states: number;
-  transitions: number;
-  reachableDrivers: Set<PoseDriverId>;
-  deadEnds: string[];
-} {
-  type State = { driver: PoseDriverId; optics: OpticsMode; memento: boolean };
-  const keyOf = (s: State) => `${s.driver}|${s.optics}|${s.memento ? 1 : 0}`;
-  const driverMap = new Map(drivers.map((d) => [d.id, d]));
-
-  const init: State = { driver: "free-rig", optics: "normal", memento: false };
-  const seen = new Set<string>([keyOf(init)]);
-  const queue: State[] = [init];
-  const reachableDrivers = new Set<PoseDriverId>([init.driver]);
-  const adj = new Map<string, string[]>();
-  let transitions = 0;
-
-  while (queue.length > 0) {
-    const cur = queue.shift()!;
-    const ck = keyOf(cur);
-    const nexts: State[] = [];
-
-    // Transition 1: Switch active PoseDriver (mutual exclusion: replaces cur.driver, never stacks)
-    for (const d of drivers) {
-      if (d.id === cur.driver) continue;
-      // Entering a driver that disallows telescope cleanly resets optics to normal
-      const nextOptics: OpticsMode = cur.optics === "telescope" && !d.allowsTelescope ? "normal" : cur.optics;
-      nexts.push({ driver: d.id, optics: nextOptics, memento: cur.memento });
-    }
-
-    // Transition 2: Switch optics mode (only telescope if active driver allows it)
-    const spec = driverMap.get(cur.driver);
-    for (const o of OPTICS_MODES) {
-      if (o === cur.optics) continue;
-      if (o === "telescope" && spec && !spec.allowsTelescope) continue;
-      nexts.push({ driver: cur.driver, optics: o, memento: cur.memento });
-    }
-
-    // Transition 3: Capture / restore CameraMemento (Photo, Multi-Exposure, Studio, ISS)
-    nexts.push({ driver: cur.driver, optics: cur.optics, memento: !cur.memento });
-
-    const targets: string[] = [];
-    for (const n of nexts) {
-      const nk = keyOf(n);
-      targets.push(nk);
-      transitions++;
-      if (!seen.has(nk)) {
-        seen.add(nk);
-        reachableDrivers.add(n.driver);
-        queue.push(n);
-      }
-    }
-    adj.set(ck, targets);
-  }
-
-  // Reverse BFS from nominal state to guarantee every state can return to nominal
-  const rev = new Map<string, string[]>();
-  for (const [u, vs] of adj) {
-    for (const v of vs) {
-      const list = rev.get(v) ?? [];
-      list.push(u);
-      rev.set(v, list);
-    }
-  }
-  const nominalKey = keyOf(init);
-  const canReturn = new Set<string>([nominalKey]);
-  const rq = [nominalKey];
-  while (rq.length > 0) {
-    const u = rq.shift()!;
-    for (const prev of rev.get(u) ?? []) {
-      if (!canReturn.has(prev)) {
-        canReturn.add(prev);
-        rq.push(prev);
-      }
-    }
-  }
-  const deadEnds = [...seen].filter((k) => !canReturn.has(k));
-
-  return { states: seen.size, transitions, reachableDrivers, deadEnds };
-}
+/** CAM-6, the camera's states reachable and each back to the nominal one: the hand-written BFS over (driver × optics × memento)
+ *  retired at V10 lot 12, 9 Dec 2026 — its transitions were its own. Each part proved where the code runs: the craft's mounts
+ *  explored on the real controller (mount-explore), every camera automation let go by Backspace (camera-release-explore), the
+ *  game's four modes there and back on the real planner and in the page (modes-explore, ui-explore), the telescope lowered on
+ *  boarding (eva-explore). */
+export const CAMERA_RETURN_PROOFS: readonly { claim: string; proof: ProofRef }[] = [
+  {
+    claim: "the craft's views (19 mounts) known, finite, the craft's own",
+    proof: { test: "tests/verify/mount-explore.test.ts", invariant: "MNT-1:THE-CRAFT" },
+  },
+  {
+    claim: "every camera automation let go by Backspace",
+    proof: { test: "tests/verify/camera-release-explore.test.ts", invariant: "CAM-RELEASE" },
+  },
+  { claim: "the four modes there and back, as declared", proof: { test: "tests/verify/modes-explore.test.ts", invariant: "MODE-1" } },
+  { claim: "the telescope lowered when the walker boards", proof: { test: "tests/verify/eva-explore.test.ts", invariant: "EVA-IN" } },
+];
 
 export function verifyCameraGraph(input: VerifyCameraInput = {}): CameraVerificationReport {
   const repoRoot = input.repoRoot ?? resolve(import.meta.dir, "../../..");
@@ -379,28 +320,21 @@ export function verifyCameraGraph(input: VerifyCameraInput = {}): CameraVerifica
     });
   }
 
-  // CAM-6: BFS-REACHABILITY-AND-RETURN
-  const bfs = bfsCameraStates(drivers);
-  for (const d of drivers) {
-    if (!bfs.reachableDrivers.has(d.id)) {
+  // CAM-6: REACHABILITY-AND-RETURN — named proofs on the real code (V10 lot 12), the BFS model retired
+  const proofs = (input.returnProofs ?? CAMERA_RETURN_PROOFS).map(({ claim, proof }) => ({
+    claim,
+    ref: proof,
+    issues: proofRefIssues(proof, read),
+  }));
+  for (const p of proofs)
+    for (const i of p.issues)
       violations.push({
-        id: `cam6:unreachable-driver:${d.id}`,
+        id: `cam6:proof:${p.ref.invariant}`,
         invariant: "CAM-6:BFS-REACHABILITY-AND-RETURN",
         severity: "error",
-        subject: d.id,
-        message: `PoseDriver "${d.id}" is unreachable in camera BFS.`,
+        subject: p.ref.test,
+        message: `${p.claim}: ${i}`,
       });
-    }
-  }
-  for (const dead of bfs.deadEnds) {
-    violations.push({
-      id: `cam6:dead-end:${dead}`,
-      invariant: "CAM-6:BFS-REACHABILITY-AND-RETURN",
-      severity: "error",
-      subject: dead,
-      message: `Camera state "${dead}" cannot return to nominal (free-rig, normal, memento=false).`,
-    });
-  }
 
   // CAM-7: CAMERA-PANEL-COHERENCE (tabbed layout + toggleTelescope hook + Director shot control)
   if (!input.skipFileGrounding) {
@@ -521,8 +455,9 @@ export function verifyCameraGraph(input: VerifyCameraInput = {}): CameraVerifica
     mountsCount: MOUNT_KEYS.length,
     directorShotsCount: SHOTS.length,
     airportModesCount: AIRPORT_MODES.length,
-    bfsStates: bfs.states,
-    bfsTransitions: bfs.transitions,
+    bfsStates: 0,
+    bfsTransitions: 0,
+    proofs,
     violations,
     summary,
   };

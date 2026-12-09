@@ -18,13 +18,14 @@ describe("Formal Verification Pillar 0 (AST Meta-Completeness: Code <= Graph)", 
     expect(rep.stats.controllerFiles).toBeGreaterThanOrEqual(89);
     expect(rep.stats.controllerStateProps).toBeGreaterThanOrEqual(86);
     expect(rep.stats.inputListeners).toBeGreaterThanOrEqual(50);
-  });
+    // (the AST of ~90 files: ~2 s alone, 6.7 s seen with the other files in parallel and the GPU busy — 9 Dec 2026)
+  }, 30_000);
 
   test("positive witness (règle 3): injected unowned controller & state prop are caught by META-1 & META-2", () => {
     const rep = verifyCompletenessGraph({ injectBug: true });
     expect(rep.violations.some((v) => v.invariant.startsWith("META-1"))).toBe(true);
     expect(rep.violations.some((v) => v.invariant.startsWith("META-2"))).toBe(true);
-  });
+  }, 30_000);
 });
 
 describe("Formal Verification Pillars 10–15 (Maneuvers, EVA, Maps/Wheels, F-35, A320, Avoidance)", () => {

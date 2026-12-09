@@ -63,8 +63,8 @@ export const PROOF_SPECS: ProofSpec[] = [
   },
   {
     id: "sim-graph",
-    nature: ["declared", "textual", "explorer-ref", "model"],
-    label: "Sim Graph (19 machines, SYS-2/3 by explorers, 4 unproved)",
+    nature: ["declared", "textual", "explorer-ref", "measured"],
+    label: "Sim Graph (19 machines, SYS-2/3 by explorers, 0 unproved)",
     script: "scripts/sim-graph.ts",
     args: ["--check"],
     required: true,
@@ -111,7 +111,7 @@ export const PROOF_SPECS: ProofSpec[] = [
   },
   {
     id: "camera-graph",
-    nature: ["declared", "inventory", "textual", "model"],
+    nature: ["declared", "inventory", "textual", "explorer-ref"],
     label: "Unified Camera Graph (8 drivers, 19 mounts, CAM-1..10)",
     script: "scripts/camera-graph.ts",
     args: ["--check"],

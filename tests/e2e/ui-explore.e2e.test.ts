@@ -103,6 +103,7 @@ describe.skipIf(!E2E)("ui-explore: every surface of __bh.ui and the modes, in th
       "Par paires : Escape ferme celle de devant",
       "Modes : effets réels",
       "La carte : chaque onglet, Escape",
+      "Caméras de l'ISS : jamais sur le vaisseau",
     ]);
     app.estimate(120);
     await app.step("Caméra libre sur la Terre");
@@ -303,5 +304,34 @@ describe.skipIf(!E2E)("ui-explore: every surface of __bh.ui and the modes, in th
     }).toEqual({ "MAP-TABS": [], "MAP-ESCAPE": [], "MAP-3D": "orbit" });
     expect(app.cdp.errors).toEqual([]);
     await app.stepDone(`${maps.filter((m) => m.available).length}/4 onglets montrés ici, Escape ✓ depuis chacun`);
+  }, 120_000);
+
+  test("5. an ISS camera is the free camera's: refused from the ship's view, let go when the ship's view comes back", async () => {
+    // (V10 lot 12 — the simulation graph's S-P3, a hand-written model until then: main.ts issCameraView refuses a ship flown,
+    //  runModeStep's stopSpectator lets the camera go — the page's code, measured here)
+    await app.step("Caméras de l'ISS : jamais sur le vaisseau");
+    await app.js(`__bh.mode.set("ship")`);
+    await app.waitOptional(`__bh.mode.get() === "ship"`, 10_000);
+    const fromShip = await app.js<string | null>(`__bh.issCamera("sen-nadir")`);
+    const shipAfterRefusal = await app.js<string>(`__bh.settings.issView`);
+    await app.js(`__bh.mode.set("free")`);
+    await app.waitOptional(`__bh.mode.get() === "free"`, 10_000);
+    const fromFree = await app.js<string | null>(`__bh.issCamera("sen-nadir")`);
+    await frames(3);
+    const onFree = await app.js<string>(`__bh.settings.issView`);
+    await app.shot(`${OUT}/iss-camera.png`);
+    await app.js(`__bh.mode.set("ship")`);
+    await app.waitOptional(`__bh.mode.get() === "ship"`, 10_000);
+    await frames(3);
+    const backOnShip = await app.js<string>(`__bh.settings.issView`);
+    console.log(
+      `  ISS camera: from the ship « ${fromShip} » (${shipAfterRefusal}); from the free camera ${fromFree ?? "ok"} (${onFree}); ship again: ${backOnShip}`,
+    );
+    expect({
+      "ISS-SHIP": { refusedOnShip: !!fromShip && shipAfterRefusal === "off", backOnShip },
+      reached: { fromFree, onFree },
+    }).toEqual({ "ISS-SHIP": { refusedOnShip: true, backOnShip: "off" }, reached: { fromFree: null, onFree: "sen-nadir" } });
+    expect(app.cdp.errors).toEqual([]);
+    await app.stepDone(`refusée depuis le vaisseau, rendue au retour du vaisseau`);
   }, 120_000);
 });

@@ -6,6 +6,7 @@
 // after the key — and it said « In the air — by hand ».
 // (Its methods, out of controls.ts: installed on its prototype — `this` the controller.)
 import type { CameraController } from "../controls";
+import { airportState, airportStop } from "./airportview";
 import { fleet } from "../fleet";
 import { t } from "../i18n";
 import { lessonFlying } from "./course";
@@ -17,6 +18,7 @@ declare module "../controls" {
     releaseAircraft: typeof releaseAircraft;
     clearAircraftModes: typeof clearAircraftModes;
     releaseFlight: typeof releaseFlight;
+    releaseCamera: typeof releaseCamera;
   }
 }
 
@@ -112,6 +114,21 @@ function releaseFlight(this: CameraController): string[] {
   return [...new Set([...let_, ...this.releaseAircraft()])];
 }
 
+/** Backspace's camera part — the camera's automations let go: the cinematics (the controller's and the view's — the spectator's),
+ *  the cinematic voyage, the relativistic voyage, the free camera's travel, the airport's director. Out of main.ts releaseControls
+ *  since 9 Dec 2026 (V10 lot 12: there no explorer could run it), and the travel with them — before, a travel of the free camera
+ *  under way flew on after the key. A view chosen (a mount, an ISS camera) is no automation: it stays. */
+function releaseCamera(this: CameraController): void {
+  if (this.cinematic) this.setCinematic(null);
+  const vc = this.viewController();
+  if (vc !== this && vc.cinematic) vc.setCinematic(null);
+  if (vc.cineVoyage) vc.stopCineVoyage();
+  if (vc.voyage) vc.endVoyage(false);
+  if (vc.travel) vc.travel = null;
+  if (this !== vc && this.travel) this.travel = null;
+  if (airportState()) airportStop();
+}
+
 export function installRelease(C: { prototype: CameraController }) {
-  Object.assign(C.prototype, { releaseAircraft, clearAircraftModes, releaseFlight });
+  Object.assign(C.prototype, { releaseAircraft, clearAircraftModes, releaseFlight, releaseCamera });
 }

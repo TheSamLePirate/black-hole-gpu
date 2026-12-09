@@ -50,6 +50,9 @@ const ACTIONS: ExploreAction<Run>[] = [
   pilot("release"),
   pilot("switch:a320"),
   pilot("switch:f35"),
+  // (a spacecraft taken in the fight — V10 lot 12, the simulation graph's « nothing explores combat or ejection with a spacecraft
+  //  flown »: its triggers spend nothing, its ejection none — CMB-2, CMB-4)
+  { id: "switch:ranger", run: ({ c }) => c.switchVessel("ranger") },
   { id: "end", run: ({ c }) => c.combat && c.combatEnd() },
 ];
 
@@ -74,6 +77,7 @@ const flies = (r: Run) => fleet.active === "f35" && !r.c.ejection;
 interface Before {
   craft: string;
   flies: boolean;
+  ejected: boolean;
   fight: Fight | null;
   broken: string[];
 }
@@ -96,6 +100,8 @@ function check(r: Run, action: string, b?: Before): { id: string; why: string }[
     if (F.missiles > B.missiles || F.bombs > B.bombs) fail("CMB-2:ONLY-THE-JET-FIGHTS", `a weapon away from the ${fleet.active}`);
     if (settled && F.firing) fail("CMB-2:ONLY-THE-JET-FIGHTS", `the gun firing from the ${fleet.active}`);
   }
+  // CMB-4: only the F-35 has an ejection seat — out of anything else, the key ejects nobody
+  if (act === "eject" && b && b.craft !== "f35" && !b.ejected && r.c.ejection) fail("CMB-4:NO-SEAT", `ejected from the ${b.craft}`);
   if (act === "end" && b?.fight) {
     const c = r.c;
     const left = [
@@ -131,6 +137,7 @@ const spec = (causes: Map<string, string[]>, depth = DEPTH): ExploreSpec<Run> =>
     before: (r): Before => ({
       craft: fleet.active,
       flies: flies(r),
+      ejected: !!r.c.ejection,
       fight: fight(r),
       broken: flightViolations(r.c, { action: "-" }).map((x) => x.id),
     }),
@@ -191,6 +198,21 @@ describe("V7 — a fight, explored on the real controller", () => {
       swap(CameraController.prototype, "weaponsRefusal", () => null),
       "CMB-2:ONLY-THE-JET-FIGHTS",
     ));
+  test("witness CMB-4: the seat's craft check let go — the Ranger's pilot ejected", () => {
+    const was = CameraController.prototype.eject;
+    witness(
+      swap(CameraController.prototype, "eject", function (this: CameraController) {
+        const craft = fleet.active;
+        fleet.active = "f35";
+        try {
+          return was.call(this);
+        } finally {
+          fleet.active = craft;
+        }
+      }),
+      "CMB-4:NO-SEAT",
+    );
+  });
   test("witness CMB-3: the fight's end leaving its radar source", () => {
     const was = CameraController.prototype.combatEnd;
     witness(

@@ -1636,6 +1636,16 @@
   },
   {
    "a": "scenes",
+   "b": "mission-editor",
+   "front": "mission-editor",
+   "closed": [
+    "mission-editor"
+   ],
+   "za": 50,
+   "zb": 50
+  },
+  {
+   "a": "scenes",
    "b": "photo-mode",
    "front": "scenes",
    "closed": [

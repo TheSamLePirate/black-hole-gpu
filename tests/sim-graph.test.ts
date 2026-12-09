@@ -1,20 +1,16 @@
 import { describe, expect, test } from "bun:test";
 import { CURRENT_SIM_GRAPH } from "../src/sim/graph/current";
 import { groundSimGraph } from "../src/sim/graph/grounding";
-import { runSimModelCheck } from "../src/sim/graph/model-check";
+import { proofRefIssues } from "../src/verify/proof-ref";
 import type { SimGraph, SimMachine } from "../src/sim/graph/schema";
 import { diffSimBaseline, verifySimGraph } from "../src/sim/graph/verify";
 
 // Ratchet (V10, 8 Dec 2026 — docs/PLAN-VERIFICATION-REELLE.md §5 terdecies). Until V10 every machine set its own
 // `clearedOnRelease` / `resetOnVesselSwitch` / `craftGuarded` to true and the ratchet read 0: a count of flags, not of proofs.
-// Now each obligation names the explorer that proves it on the real controller; these are the ones none proves yet.
-const SIM_BASELINE_VIOLATION_IDS = [
-  "sys2:release-unproved:cam-spectator-free",
-  "sys2:release-unproved:cam-airport-iss",
-
-  "sys3:guard-unproved:sc-docking-ring",
-  "sys3:guard-unproved:cc-combat-war-eject",
-] as const;
+// Now each obligation names the explorer that proves it on the real controller; these are the ones none proves yet — none since
+// V10 lot 12 (9 Dec 2026): Backspace's camera part (camera-release-explore, CAM-RELEASE), the docking kept to the spacecraft
+// (craft-guards-explore, DOCK-GUARD), combat and the ejection with a spacecraft flown (combat-explore, CMB-2/CMB-4).
+const SIM_BASELINE_VIOLATION_IDS = [] as const;
 
 describe("Unified Simulation Systems Graph", () => {
   test("100% grounded in real source files, code anchors and the explorers its proofs name", async () => {
@@ -65,18 +61,19 @@ describe("Unified Simulation Systems Graph", () => {
     expect(await groundSimGraph(CURRENT_SIM_GRAPH)).toEqual(await groundSimGraph(CURRENT_SIM_GRAPH));
   });
 
-  // (what is left of the hand-written model — a MODEL, not the code: S-P1, S-P2, S-P6 retired at V10, proved by the explorers)
-  test("hand-written model: S-P3 and S-P5 hold over every state it reaches", () => {
-    const mc = runSimModelCheck();
-    expect(mc.statesExplored).toBeGreaterThan(40);
-    expect(mc.counterexamples).toEqual([]);
-    expect(mc.properties).toEqual({ "S-P3": true, "S-P5": true });
-  });
-
-  test("positive witnesses (règle 3): injected ISS-camera leak & room-pause bug are caught", () => {
-    const b1 = runSimModelCheck({ injectIssLeakBug: true });
-    expect(b1.properties["S-P3"]).toBe(false);
-    const b2 = runSimModelCheck({ injectRoomPauseBug: true });
-    expect(b2.properties["S-P5"]).toBe(false);
+  // (the hand-written model's last two — S-P1, S-P2, S-P6 retired at V10 lot 1 — retired at lot 12, 9 Dec 2026: S-P3 measured in the
+  //  real page, S-P5 explored on the real session)
+  test("S-P3 and S-P5 name the proofs that hold them where the code runs", async () => {
+    const read = async (rel: string) => {
+      const f = Bun.file(`${import.meta.dir}/../${rel}`);
+      return (await f.exists()) ? await f.text() : null;
+    };
+    const texts = new Map<string, string | null>();
+    for (const rel of ["tests/e2e/ui-explore.e2e.test.ts", "tests/verify/session-explore.test.ts"]) texts.set(rel, await read(rel));
+    const r = (rel: string) => texts.get(rel) ?? null;
+    expect(proofRefIssues({ test: "tests/e2e/ui-explore.e2e.test.ts", invariant: "ISS-SHIP" }, r)).toEqual([]);
+    expect(proofRefIssues({ test: "tests/verify/session-explore.test.ts", invariant: "SES-1" }, r)).toEqual([]);
+    // (witness: a name nobody writes is caught)
+    expect(proofRefIssues({ test: "tests/verify/session-explore.test.ts", invariant: "SES-99" }, r).length).toBe(1);
   });
 });

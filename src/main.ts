@@ -4324,12 +4324,9 @@ async function main() {
     // (the flight's part — the hold, the autopilot, the recoveries, an aircraft's own modes: controller/release.ts, every
     // craft, proved by the explorer — tests/verify/vessel-explore.test.ts, V6)
     const let_ = camera.releaseFlight();
-    if (camera.cinematic) camera.setCinematic(null);
-    const vc = camera.viewController();
-    if (vc !== camera && vc.cinematic) vc.setCinematic(null);
-    if (vc.cineVoyage) vc.stopCineVoyage();
-    if (vc.voyage) vc.endVoyage(false);
-    if (airportState()) airportStop();
+    // (the camera's part — the cinematics, the voyages, the travel, the airport's director: controller/release.ts, proved by the
+    // explorer — tests/verify/camera-release-explore.test.ts, V10 lot 12)
+    camera.releaseCamera();
     if (let_.length) panel.toast(tf("You have the controls — {0} off", let_.join(", ")));
   };
   // the controls screen (ui/controls-screen.ts): from the pause menu, back to it

@@ -24,7 +24,9 @@ describe("Camera Formal Graph (Pilier 9 — CAM-1..CAM-8)", () => {
   test("negative witness: real Camera graph passes all 8 invariants with 0 violations", () => {
     const rep = verifyCameraGraph();
     expect(rep.violations).toEqual([]);
-    expect(rep.bfsStates).toBeGreaterThanOrEqual(30);
+    // (CAM-6: its proofs on the real code named and real — the BFS model retired, V10 lot 12)
+    expect(rep.proofs.length).toBeGreaterThanOrEqual(4);
+    expect(rep.proofs.flatMap((p) => p.issues)).toEqual([]);
     expect(cameraGraphToMermaid()).toContain("flowchart LR");
   });
 
@@ -34,5 +36,12 @@ describe("Camera Formal Graph (Pilier 9 — CAM-1..CAM-8)", () => {
     const ids = rep.violations.map((v) => v.id);
     expect(ids.some((id) => id.startsWith("cam1:dup-driver:"))).toBe(true);
     expect(ids.some((id) => id.startsWith("cam1:non-reversible:"))).toBe(true);
+  });
+
+  test("positive witness (règle 3): CAM-6 naming a proof nobody writes is caught", () => {
+    const rep = verifyCameraGraph({
+      returnProofs: [{ claim: "nowhere", proof: { test: "tests/verify/mount-explore.test.ts", invariant: "MNT-99:NOWHERE" } }],
+    });
+    expect(rep.violations.some((v) => v.id === "cam6:proof:MNT-99:NOWHERE")).toBe(true);
   });
 });

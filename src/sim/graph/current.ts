@@ -267,7 +267,8 @@ export const CURRENT_SIM_GRAPH: SimGraph = {
       crafts: ["ranger", "lander", "endurance"],
       mustClearOnRelease: false,
       mustResetOnVesselSwitch: false,
-      guard: { unproved: "docking, refuelling at the station and the Endurance ring: no explorer yet" },
+      // (V10 lot 12: the docking and station-keeping orders, the ring's turn and the refuelling refused on both aircraft)
+      guard: { test: "tests/verify/craft-guards-explore.test.ts", invariant: "DOCK-GUARD" },
       tarsReachable: true,
       bhReachable: true,
     },
@@ -312,9 +313,8 @@ export const CURRENT_SIM_GRAPH: SimGraph = {
       states: ["orbit", "follow", "free", "tripod", "fall", "spectatorFollow", "spectatorFree", "voyage", "cineVoyage", "cinematic"],
       crafts: "all",
       mustClearOnRelease: true,
-      release: {
-        unproved: "Backspace with the free camera, spectator or a voyage: no explorer yet (the hand-written S-P1 never read the code)",
-      },
+      // (V10 lot 12: Backspace's camera part out of main.ts into controller/release.ts releaseCamera — the travel let go with it)
+      release: { test: "tests/verify/camera-release-explore.test.ts", invariant: "CAM-RELEASE" },
       mustResetOnVesselSwitch: false,
       tarsReachable: true,
       bhReachable: true,
@@ -328,9 +328,8 @@ export const CURRENT_SIM_GRAPH: SimGraph = {
       states: ["off", "airportAuto", "airportCinema", "airportShot", "issNadir", "issHorizon", "issDocking", "issHarmony"],
       crafts: "none",
       mustClearOnRelease: true,
-      release: {
-        unproved: "Backspace in the airport director or an ISS camera: no explorer yet (the hand-written S-P1 never read the code)",
-      },
+      // (V10 lot 12: the director let go by releaseCamera; an ISS camera is a view chosen, not an automation — kept, as a mount is)
+      release: { test: "tests/verify/camera-release-explore.test.ts", invariant: "CAM-RELEASE" },
       mustResetOnVesselSwitch: false,
       tarsReachable: true,
       bhReachable: true,
@@ -379,10 +378,8 @@ export const CURRENT_SIM_GRAPH: SimGraph = {
         definedIn: "src/verify/flight-invariants.ts",
       },
       mustResetOnVesselSwitch: false,
-      guard: {
-        unproved:
-          "FLT-3 keeps refuelling off the A320 and FLT-5 proves nothing flies an ejected jet; nothing explores combat or ejection with a spacecraft flown",
-      },
+      // (V10 lot 12: the Ranger taken in the fight — its triggers spend nothing, CMB-2; its ejection none, CMB-4)
+      guard: { test: "tests/verify/combat-explore.test.ts", invariant: "CMB-4:NO-SEAT" },
       tarsReachable: true,
       bhReachable: true,
     },

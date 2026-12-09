@@ -178,19 +178,20 @@ export const PILLAR_GUIDES: PillarGuide[] = [
     id: "sim-graph",
     title: "3. Graphe Simulation, Appareils & Systèmes",
     shortTitle: "Simulation",
-    metrics: "19 automates · 30/34 obligations prouvées par les explorateurs · 4 non prouvées",
+    metrics: "19 automates · 34/34 obligations prouvées par les explorateurs",
     mermaid: SIM_MERMAID,
     whatItProves:
       "F-35B/C, A320, Ranger, Lander, Endurance, Caméras, Combat, EVA, Salon multijoueur, OBC et TARS sont cohérents et réversibles.",
     howItWorks:
-      "19 automates déclarés et ancrés dans le code ; SYS-2/SYS-3 renvoient aux explorateurs qui les prouvent sur le vrai contrôleur (FLT-2/3/4/7, VSL-1/2) — V10, 8 déc. ; S-P3/S-P5 restent un modèle écrit à la main ; SYS-4…11 sans règle.",
+      "19 automates déclarés et ancrés dans le code ; SYS-2/SYS-3 renvoient aux explorateurs qui les prouvent sur le vrai contrôleur (FLT-2/3/4/7, VSL-1/2, CAM-RELEASE, DOCK-GUARD, CMB-4) — V10, 8–9 déc. ; S-P3 mesurée dans la vraie page (ISS-SHIP), S-P5 explorée sur la vraie session (SES-1) ; SYS-4…11 sans règle.",
     properties: [
-      "Backspace coupe les automatismes des avions et des vaisseaux — FLT-2, VSL-1 (explorateurs) ; caméras libres et aéroport/ISS : non prouvé",
+      "Backspace coupe les automatismes des avions, des vaisseaux et de la caméra (cinématiques, voyages, réalisateur d'aéroport) — FLT-2, VSL-1, CAM-RELEASE",
       "Changer d'appareil n'emporte rien — FLT-4, VSL-2, FLEET-3",
       "Chaque appareil ses fonctions seulement — FLT-3 (F-35/A320), FLT-7 (rien d'un vaisseau sur un avion)",
       "Rien ne pilote un avion abandonné — FLT-5",
-      "S-P3 (modèle) : la caméra du vaisseau ne garde pas une caméra ISS",
-      "S-P5 (modèle) : en salon, une pause de menu ne fige pas la simulation",
+      "Amarrage, anneau et ravitaillement réservés aux vaisseaux — DOCK-GUARD ; combat et éjection jamais d'un vaisseau — CMB-2, CMB-4",
+      "S-P3 : la caméra du vaisseau ne garde pas une caméra ISS — ISS-SHIP (vraie page)",
+      "S-P5 : en salon, une pause de menu ne fige pas la simulation — SES-1 (vraie session)",
     ],
     invariants: [
       { id: "SYS-1", desc: "Intégrité des 19 automates et grounding 100 %" },
@@ -355,7 +356,10 @@ export const PILLAR_GUIDES: PillarGuide[] = [
       { id: "CAM-3", desc: "Bijection unique fovToFocalMm ↔ focalMmToFov et bornes [0.02°,20°]/[1°,150°]" },
       { id: "CAM-4", desc: "Conservation sidérale (rig.star, northUp) dans viewHold/viewBack" },
       { id: "CAM-5", desc: "Grounding 100 % des 19 mounts, 6 plans Réalisateur et 20 modes Aéroport" },
-      { id: "CAM-6", desc: "Model-checker BFS exhaustif : 0 impasse, retour garanti" },
+      {
+        id: "CAM-6",
+        desc: "Retour garanti, prouvé sur le vrai code : montures (MNT-1), ⌫ (CAM-RELEASE), modes (MODE-1), télescope (EVA-IN)",
+      },
       { id: "CAM-7", desc: "Cohérence CameraPanel (toggleTelescope, cineShot, 4 onglets)" },
       { id: "CAM-8", desc: "Parité automatisation __bh & TARS camera" },
       { id: "CAM-9", desc: "Mode Aéroport : Esc → Pause (jamais quitter) & exclusion stricte À pied" },
