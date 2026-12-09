@@ -106,6 +106,22 @@ l'état d'une mission ou d'un combat **non sauvé, dit** ; le réseau **« entre
 
 ## Journal
 
+### 2026-12-09 04:40 UTC — M2 lot 2 (en cours) : la cause de la perte du GPU sur l'iPad cernée, pas encore prouvée
+
+- **Destination** : §8 (mémoire, profil par machine), [PLAN-REGLAGES-MACHINES](docs/PLAN-REGLAGES-MACHINES.md) M2 — le jeu
+  sur une petite machine. Commit local `eb8859f29` (worktree, **non poussé**, consigne de Sam).
+- **Fait** : le journal des appels WebGPU (`__bh.bench.gpuOps`, `#vram` : 4 000 appels, l'appelant de chaque gros appel
+  anonyme, les destructions) ; trois leviers de mesure du renderer (`sceneryTraceOn`, `sceneryKernelOn`, `shadeKernel`) ;
+  `ipad.ts diag` imprime les allocations, les appels rares et la fermeture étape par étape. BH-API tenue.
+- **Observé** (§0 ter du plan) : la perte suit l'arrivée du décor (~340 Mio en 40 ms), avion figé à 60 images/s comme en vol ;
+  le lest sur Toulon sans décor perd vers ~2 Gio recensés. Mais **la perte est aléatoire** : la même configuration perd puis
+  tient 150 s ; seul « décor off » a tenu à chaque fois (2/2). Première hypothèse : la mémoire disponible de l'iPad. Les
+  fenêtres Safari laissées par chaque session WebDriver sont à vérifier.
+- **Non fait** : aucune correction, aucune série de 5 passages, pas de `pipeline-inventory --write` (aucune passe changée).
+  Le dernier essai a échoué à l'ouverture de la session (`Failed to parse JSON` : iPad indisponible).
+- **Prochaine étape** : séries de 5 passages par configuration, les fenêtres Safari fermées et comptées ; puis un budget
+  mémoire du tier `touch` (décor et tampons, pics des cibles recréées) et son témoin négatif (décor allumé, 0 perte sur 5).
+
 ### 2026-12-09 01:58 UTC — M2 lot 1 (suite) : le rechargement sur le vol sauvé quand Safari ne rend plus d'adaptateur ; l'iPad branché sur l'arbre local et le cache du lab
 
 - Contribution à la destination : stratégie §19 (reprise GPU, expérience continue) ; PLAN-REGLAGES-MACHINES §0 ter, §0 quater.
