@@ -1,6 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import { Fmgc } from "../../src/a320/fmgc/fmgc";
 import { GUIDANCE } from "../../src/controller/guidance";
+import { setGroundHeights } from "../../src/system/our-surface";
+import { VESSELS } from "../../src/vessels";
 import { CameraController } from "../../src/controls";
 import { fleet } from "../../src/fleet";
 import { coverageOf, edgeKey, explaining } from "../../src/verify/coverage";
@@ -154,6 +156,82 @@ function spec(
   };
 }
 
+/**
+ * (V11 lot 3) The automations flown to their end: an order from its world, then the flight in steps of 1/3 s — each change of the
+ * guidance judged against the machine's « end » and each step against the invariants — until it ends or `max` seconds. The
+ * explorer's depth-2 moment (1/3 s) never reaches an end: these are the machine's « end » edges, counted in the same coverage.
+ */
+/** Edwards' ground at its field's height (KEDW, 702 m): the worlds have no relief — the ground on the ellipsoid —, and an
+ *  airliner flown down its glideslope to the runway's height found no runway there and went round again, for ever (V11 lot 3:
+ *  the A320's ILS; with this ground it lands, 20/20). */
+const edwardsGround = () => setGroundHeights("earth", () => 702);
+const END_RUNS: { world: string; path: string[]; max: number; before?: () => void; prep?: (run: Run) => void }[] = [
+  { world: "air-B", path: ["break"], max: 60 },
+  { world: "air-B", path: ["recover"], max: 60 },
+  { world: "air-B", path: ["aero"], max: 180 },
+  // (continuous by design: they end by another order, ⌫, a craft changed, the ground — flown here to show they hold)
+  { world: "air-B", path: ["icpt"], max: 240 },
+  { world: "air-B", path: ["orbit"], max: 120 },
+  { world: "air-B", path: ["hold"], max: 120 },
+  // (the refuelling ends full: the systems fly it all in the « auto » mode — assisted, the pilot pushes the probe in himself)
+  {
+    world: "air-B",
+    path: ["tanker"],
+    max: 600,
+    prep: (run) => {
+      run.c.s.f35AarMode = "auto";
+      fleet.fuel.f35 = (VESSELS.f35.fuelKg ?? 6000) - 400;
+    },
+  },
+  { world: "air-B", path: ["ils"], max: 900, before: edwardsGround },
+  { world: "air-A320", path: ["ils"], max: 1200, before: edwardsGround },
+  { world: "climb-B", path: [], max: 60 },
+  { world: "carrier-C", path: ["cat"], max: 60 },
+  { world: "deck-B", path: ["sto"], max: 60 },
+  { world: "carrier-C", path: ["trap"], max: 400 },
+  { world: "carrier-B", path: ["deck"], max: 600 },
+  { world: "war-land-B", path: ["war"], max: 900, before: edwardsGround },
+];
+
+function flyToEnd(e: (typeof END_RUNS)[number], causes: Map<string, string[]>) {
+  const w = WORLDS.find((x) => x.id === e.world)!;
+  const act = new Map(FLIGHT_ACTIONS.map((a) => [a.id, a]));
+  const tag = `[end ${e.world}:${e.path.join(",") || "-"}] `;
+  e.before?.();
+  const run = w.setup();
+  e.prep?.(run);
+  const seen: string[] = [];
+  try {
+    for (const id of e.path) {
+      const b = guidanceStateOf(run.c);
+      act.get(id)!.run(run);
+      const now = guidanceStateOf(run.c);
+      const ev = explaining(GUIDANCE_MACHINE, b as GuidanceState, EVENTS[id]!, now as GuidanceState)[0];
+      if (ev) guidanceEdges.add(edgeKey(b, ev, now));
+      else if (!causes.has(`${tag}MCH:guidance ${id}: ${b} → ${now}`)) causes.set(`${tag}MCH:guidance ${id}: ${b} → ${now}`, e.path);
+    }
+    let s = guidanceStateOf(run.c);
+    seen.push(s);
+    let t = 0;
+    for (; t < e.max && !s.endsWith(":idle") && s !== "ejected"; t += 1 / 3) {
+      run.fly(1 / 3);
+      for (const v of flightViolations(run.c, { action: "end" }))
+        if (!causes.has(`${tag}${v.id}`)) causes.set(`${tag}${v.id}`, [...e.path, `${t.toFixed(0)} s: ${v.why}`]);
+      const now = guidanceStateOf(run.c);
+      if (now === s) continue;
+      if (GUIDANCE_MACHINE.allows(s as GuidanceState, "end", now as GuidanceState)) guidanceEdges.add(edgeKey(s, "end", now));
+      else if (!causes.has(`${tag}MCH:guidance end: ${s} → ${now}`)) causes.set(`${tag}MCH:guidance end: ${s} → ${now}`, e.path);
+      seen.push(`${now} (${t.toFixed(0)} s)`);
+      s = now;
+    }
+    console.log(
+      `  end ${e.world} ${e.path.join(",") || "(engaged)"}: ${seen.join(" → ")}${s.endsWith(":idle") ? "" : `  — still after ${e.max} s`}`,
+    );
+  } finally {
+    teardownWorld(run);
+  }
+}
+
 const show = (r: ReturnType<typeof explore>, causes: Map<string, string[]>) => {
   console.log(
     `  explored: ${r.states} states, ${r.transitions} transitions, ${r.replays} replays, ${(r.ms / 1000).toFixed(1)} s, depth ${DEPTH}`,
@@ -174,6 +252,7 @@ describe("aircraft automations, explored on the real controller", () => {
       // (the mutation bench — scripts/mutate.ts — asks only whether a cause is found: the first world with one is enough)
       if (process.env.EXPLORE_BAIL && (causes.size || r.thrown.length)) break;
     }
+    if (!process.env.EXPLORE_BAIL) for (const e of END_RUNS) flyToEnd(e, causes);
     console.log(`  machine: ${GUIDANCE_MACHINE.states.length} states, ${machineSeen.size} distinct real steps inside it`);
     // (V11: the machine's edges walked by the real code, the holes listed — all the worlds explored, not a bench's bail)
     if (!process.env.EXPLORE_BAIL) {

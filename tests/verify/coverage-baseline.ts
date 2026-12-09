@@ -5,25 +5,16 @@
 // the plane's flight law, a world just off the ground on the automatic take-off — climb-B —, the air orders refused on the roll by
 // the arbiter; « f35:icpt --end--> f35:idle » back among the holes: only the runway world under a rocket's law, a state the game
 // never reaches for an aircraft, walked it; then 523 of 640 — the machine narrowed to the code: from an air-only automation, the
-// runway's run and the deck take-off only refused, the six orders refused only off the air never refused). A ratchet: a hole
+// runway's run and the deck take-off only refused, the six orders refused only off the air never refused; V11 lot 3: 534 of 640 —
+// the automations flown to their end, END_RUNS: break, recovery, figures, refuelling (auto), ILS of both crafts on Edwards'
+// ground, take-off run, catapult, deck take-off, wires, deck landing). A ratchet: a hole
 // walked must leave this list (else the test fails), an edge walked before and lost fails too. Generated from the test's own
 // listing, grouped by event; why each family is a hole is in the plan (§5 quindecies).
 export const GUIDANCE_HOLES: readonly string[] = [
-  // end (17)
+  // end (6)
   "f35:icpt --end--> f35:idle",
-  "a320:ils --end--> a320:idle",
-  "f35:aar --end--> f35:idle",
-  "f35:aero --end--> f35:idle",
-  "f35:break --end--> f35:idle",
-  "f35:cat --end--> f35:idle",
-  "f35:deck --end--> f35:idle",
   "f35:hold --end--> f35:idle",
-  "f35:ils --end--> f35:idle",
   "f35:orbit --end--> f35:idle",
-  "f35:recover --end--> f35:idle",
-  "f35:rwy --end--> f35:idle",
-  "f35:sto --end--> f35:idle",
-  "f35:trap --end--> f35:idle",
   "f35:warAuto --end--> f35:deck",
   "f35:warAuto --end--> f35:idle",
   "f35:warAuto --end--> f35:trap",
