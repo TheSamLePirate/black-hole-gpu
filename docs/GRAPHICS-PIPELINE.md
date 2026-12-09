@@ -1581,7 +1581,11 @@ traceur rencontre la grille de sol que ses pieds touchent. Mesuré le 15 nov. 20
 à échelle fixe 115,8), le raster — levier de mesure `renderer.walkRasterOn` — 67,3 ms (chaque pixel, à échelle fixe 67,8), son image nette ;
 le contact des pieds en raster reste à vérifier.
 
-Le mode photo laisse converger la vue fixe sur le noyau de qualité (`rasterHold`, `main.ts:8660`) ; un PNG repasse le display dans sa
+Le mode photo laisse converger la vue fixe sur le noyau de qualité (`rasterHold`, `main.ts:8660`) ; **hors du mode photo, avec
+l'allègement `lightStillTrace` (9 déc. 2026, auto au tier ≤ 1), une vue fixe près de la Terre est tenue comme sous le raster même
+avant qu'il soit prêt** (`renderer.ts` `rasterHeld` : `rasterEligibleNow || (lightStillTrace && nearEarthNow)`) — ni raffinement
+tracé ni compilation du noyau `q` ; sur l'iPad, l'avion gelé au départ compilait `main (quality)` (features 67109600), un second jeu de
+noyaux dans le processus GPU de Safari quand celui du vol arrivait (coût mémoire mesuré par l'A/B qui suit, PLAN-REGLAGES-MACHINES §0 ter) ; un PNG repasse le display dans sa
 propre soumission (`renderDisplayed`) ; **depuis le 4 déc. 2026, `encodePost` n'y repasse que pour une cible hors ligne** — la vue
 vivante l'a eu dans sa frame : repassé, il reprojetait l'historique temporel une seconde fois du mouvement de l'image et doublait le flou
 de mouvement, et l'historique sali traînait sur les images suivantes (les films promo HDR10, un `exportHDR` par image : étoiles en

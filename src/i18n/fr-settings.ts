@@ -814,6 +814,9 @@ export default {
   "Lightening: compiled kernels kept": "Allègement : noyaux compilés gardés",
   "The ray tracer's compiled kernels kept for two sets of features instead of four (12 specialised modules instead of 32). On the iPad the browser's graphics process grew by ~100 MB with each set — 190 to 440 MB from space to a low flight over the scenery — and iOS closed it past 300 MB. Going back to a set let go compiles it again. Auto: on a modest device.":
     "Les noyaux compilés du lancer de rayons gardés pour deux jeux de fonctions au lieu de quatre (12 modules spécialisés au lieu de 32). Sur l'iPad, le processus graphique du navigateur grossissait d'environ 100 Mo par jeu — de 190 à 440 Mo de l'espace à un vol bas au-dessus du décor — et iOS le fermait passé 300 Mo. Revenir à un jeu abandonné le recompile. Auto : sur un appareil modeste.",
+  "Lightening: no traced refinement near the Earth": "Allègement : pas de raffinement tracé près de la Terre",
+  "Near the Earth, a still view — the game paused, the aircraft frozen — keeps the flight's realtime image instead of refining a traced one: the ray tracer's quality kernel is not compiled. On the iPad it was a second set of kernels in the browser's graphics process, which iOS closed past 300 MB once the flight's own set compiled. The photo mode still refines. Auto: on a modest device.":
+    "Près de la Terre, une vue immobile — le jeu en pause, l'appareil gelé — garde l'image temps réel du vol au lieu d'affiner une image tracée : le noyau de qualité du lancer de rayons n'est pas compilé. Sur l'iPad, c'était un second jeu de noyaux dans le processus graphique du navigateur, qu'iOS fermait passé 300 Mo une fois celui du vol compilé. Le mode photo affine toujours. Auto : sur un appareil modeste.",
   "Temporal reprojection": "Reprojection temporelle",
   Sharpening: "Netteté",
   "Motion blur": "Flou de mouvement",

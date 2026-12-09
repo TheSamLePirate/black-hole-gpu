@@ -2002,6 +2002,23 @@ export const SCHEMA: ControlDef[] = [
     keywords: "lightening small machine ipad tablet memory kernels shaders compile cache allegement petite machine memoire noyaux",
   },
   {
+    key: "lightStillTrace",
+    type: "choice",
+    section: "render",
+    group: "Small machines",
+    label: "Lightening: no traced refinement near the Earth",
+    advanced: true,
+    effect: "none",
+    options: [
+      { value: "auto", label: "Auto (small machines)" },
+      { value: "on", label: "On" },
+      { value: "off", label: "Off" },
+    ],
+    help: "Near the Earth, a still view — the game paused, the aircraft frozen — keeps the flight's realtime image instead of refining a traced one: the ray tracer's quality kernel is not compiled. On the iPad it was a second set of kernels in the browser's graphics process, which iOS closed past 300 MB once the flight's own set compiled. The photo mode still refines. Auto: on a modest device.",
+    keywords:
+      "lightening small machine ipad tablet memory still pause refinement quality kernel traced allegement petite machine memoire raffinement",
+  },
+  {
     key: "temporalReprojection",
     type: "toggle",
     section: "render",

@@ -4615,6 +4615,7 @@ export class Renderer {
     // reloads them)
     this.ship.setLightMaps(lightOn(s.lightCraftMaps, this.tier));
     this.lightKernels = lightOn(s.lightKernels, this.tier);
+    this.lightStillTrace = lightOn(s.lightStillTrace, this.tier);
     // (Q7 L8: the detail scans drawn when asked and in)
     this.earthScenery.detailOn = s.earthDetail && !!this.detail?.ready;
     // (V2c: the impostors baked the first time the forest is drawn; drawn once ready — treeImpostorsOn the A/B)
@@ -7486,6 +7487,10 @@ export class Renderer {
    *  modules, not 32 — on the iPad Safari's GPU process grew ~100 MiB with each key's set compiled, 190 → 442 MiB from space to
    *  Toulon's scenery, and jetsam killed it over its 300 MB soft limit; a key gone back to is compiled again) */
   lightKernels = false;
+  /** (the lightening lightStillTrace — PLAN-REGLAGES-MACHINES M2, 9 Dec 2026 —: near the Earth a still view held on the realtime frames
+   *  as the raster holds it, the quality kernel never compiled — on the iPad, frozen at the start, it was a second kernel set in
+   *  Safari's GPU process when the flight's compiled, and jetsam killed it; the photo mode clears rasterHold and refines) */
+  lightStillTrace = false;
   /** how many keys' variants are kept (four in play; a measuring bench that goes back and forth between many tunings keeps
    *  them all: each compiled once — tests/e2e/raster-shade-ablation.e2e.test.ts) */
   variantCacheMax = 4;
@@ -13894,7 +13899,7 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
     // (the raster drawing the near Earth, held — the camera still, the game paused —: realtime frames go on, the image the
     // flight's, its kernels the same — no other key, nothing to compile —; the tracer refines in the photo mode alone)
     // (wanted and eligible — the near Earth, the raster chosen —: held before its kernels are in too, a pause at the load)
-    const rasterHeld = this.rasterHold && this.rasterEligibleNow;
+    const rasterHeld = this.rasterHold && (this.rasterEligibleNow || (this.lightStillTrace && this.nearEarthNow));
     // (the general quality kernel — every feature, the later scenes' fallback — only once the general
     // realtime one is in: two kernels this size compiling side by side are minutes on a slow D3D12 driver,
     // 5 min each on an RX 5700 XT; the still view does not wait for it, below; not while the raster holds the view —
