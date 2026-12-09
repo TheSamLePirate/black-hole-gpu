@@ -394,11 +394,13 @@ export class EarthScenery {
       return;
     // (lightSceneryOnce: a full scene asked once its street cells are in — made without them, it was made whole again when they came,
     // the old one still held: on the iPad over KLAX, that second build closed Safari's GPU process, two runs of two, 9 Dec 2026; the
-    // quick scene drawn meanwhile; 120 s at most for a place, then made as it stands. A film's focus prepares its own cells.)
+    // quick scene drawn meanwhile; 120 s at most, then made as it stands. A film's focus prepares its own cells. The 120 s counted from
+    // the hold's start, not from each centre: in flight the centre moves every few seconds — counted per centre, the iPad's approach
+    // to KLAX, 9 Dec 2026, held the full scene the whole way, the quick one drawn 5 min.)
     if (this.streetsFirst && !quick && !F && this.cellRoads) {
       const now = performance.now();
-      if (this.holdKey !== c.key) {
-        this.holdKey = c.key;
+      if (!this.holding) {
+        this.holding = true;
         this.holdSince = now;
       }
       // (the streets' pool not yet made, or not yet asked for any cell: waited for — it asks within seconds of the quick scene)
@@ -406,6 +408,8 @@ export class EarthScenery {
       this.streetsFirstWaiting = now - this.holdSince < STREETS_FIRST_CAP_MS ? (coming ? streetsFirstMissing(c.lat, c.lon, coming) : 1) : 0;
       if (this.streetsFirstWaiting > 0) return;
     } else this.streetsFirstWaiting = 0;
+    // (a scene asked now: the next hold counts afresh)
+    this.holding = false;
     if (key !== this.requested) this.failures = 0;
     this.requested = key;
     this.requestedCentre = c;
@@ -705,7 +709,8 @@ export class EarthScenery {
   streetComing: ((x: number, y: number) => boolean) | null = null;
   /** (lightSceneryOnce) the street cells the next full scene waits for (0: none, or not held) */
   streetsFirstWaiting = 0;
-  private holdKey = "";
+  /** (lightSceneryOnce) a full scene held for its street cells, since `holdSince` [ms] — until a scene is asked */
+  private holding = false;
   private holdSince = 0;
   /** (PLAN-RENDU-VIDEO-AAA RV8) the clock the streets' rebuilds keep their rhythm by [ms]: the wall's (performance.now) as the game
    *  plays; a film's (frameclock.ts frameNow — one step a frame) while one is captured — renderer.ts sets it. On the wall, a film's
