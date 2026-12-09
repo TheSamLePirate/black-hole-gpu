@@ -1478,7 +1478,14 @@ export class Renderer {
     }
     // (V2c — the trees' impostors: bound where the device takes one more sampled texture than the deferred ground's light kernel;
     // their texture made now, empty, baked when the forest is first drawn)
-    if (device.limits.maxSampledTexturesPerShaderStage >= IMPOSTOR_TEXTURE_LIMIT) this.treeImpostors = new TreeImpostors(device);
+    if (device.limits.maxSampledTexturesPerShaderStage >= IMPOSTOR_TEXTURE_LIMIT) {
+      this.treeImpostors = new TreeImpostors(device);
+      // (a placeholder until their first bake — 9 Dec 2026, the iPad's memory —: the bind groups holding it made again then)
+      this.treeImpostors.onTexture = () => {
+        if (this.live) this.bindTarget(this.live);
+        if (this.offline) this.bindTarget(this.offline.target);
+      };
+    }
     this.gtaoBound = device.limits.maxSampledTexturesPerShaderStage >= GTAO_TEXTURE_LIMIT;
     if (this.gtaoBound) {
       this.gtao = new Gtao(device);
@@ -4607,7 +4614,8 @@ export class Renderer {
     // (Q7 L8: the detail scans drawn when asked and in)
     this.earthScenery.detailOn = s.earthDetail && !!this.detail?.ready;
     // (V2c: the impostors baked the first time the forest is drawn; drawn once ready — treeImpostorsOn the A/B)
-    if (this.treeImpostors && this.sceneryRaster && !this.treeImpostors.ready) void this.treeImpostors.bake();
+    // (only once a scene is there: the scenery off, no 37 MiB array made — 9 Dec 2026, the iPad)
+    if (this.treeImpostors && this.sceneryRaster && !this.treeImpostors.ready && this.earthScenery.active) void this.treeImpostors.bake();
     this.earthScenery.impostorsOn = this.treeImpostorsOn && !!this.treeImpostors?.ready;
     this.earthScenery.nearGeometryOn = this.nearTreeGeometryOn && !!this.sceneryRaster?.nearTrees.ready;
     const scp = this.earthScenery.params();
