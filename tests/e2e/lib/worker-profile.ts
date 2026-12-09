@@ -23,7 +23,14 @@ const INTERVAL_US = 250;
  * is let go — a scene's worker made again within a measure is profiled whole (16 Nov 2026: the scenery's worker replaced after a
  * placing, its old session gone at the profile's stop).
  */
-export async function attachWorkers(app: App, match: RegExp, profile?: RegExp): Promise<WorkerSession[]> {
+export async function attachWorkers(
+  app: App,
+  match: RegExp,
+  profile?: RegExp,
+  /** (9 Dec 2026, PLAN-REGLAGES-MACHINES M2) called for each new worker before its first line runs — its heap sampled from its birth,
+   *  say; the workers then held at their start (waitForDebuggerOnStart) as with `profile`. Taken at the first call only. */
+  atBirth?: (sessionId: string, url: string) => Promise<void>,
+): Promise<WorkerSession[]> {
   let list = seen.get(app);
   if (!list) {
     const l: WorkerSession[] = [];
@@ -46,6 +53,7 @@ export async function attachWorkers(app: App, match: RegExp, profile?: RegExp): 
           await app.cdp.sendTo(sid, "Profiler.setSamplingInterval", { interval: INTERVAL_US }).catch(() => {});
           await app.cdp.sendTo(sid, "Profiler.start").catch(() => {});
         }
+        if (atBirth) await atBirth(sid, t.url).catch(() => {});
         await app.cdp.sendTo(sid, "Runtime.runIfWaitingForDebugger").catch(() => {});
       })();
     });
@@ -53,7 +61,7 @@ export async function attachWorkers(app: App, match: RegExp, profile?: RegExp): 
       const i = l.findIndex((w) => w.sessionId === String(p.sessionId));
       if (i >= 0) l.splice(i, 1);
     });
-    await app.cdp.send("Target.setAutoAttach", { autoAttach: true, waitForDebuggerOnStart: !!profile, flatten: true });
+    await app.cdp.send("Target.setAutoAttach", { autoAttach: true, waitForDebuggerOnStart: !!profile || !!atBirth, flatten: true });
   }
   for (let i = 0; i < 30 && !list.some((w) => match.test(w.url)); i++) await Bun.sleep(100);
   const newest = new Map<string, WorkerSession>();
