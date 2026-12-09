@@ -275,6 +275,12 @@ une soumission par passe pour isoler celle qui dure, et la bissection par les le
   - **`lightCraftMaps` étendu à l'A320** — ses deux tableaux bc7 sans leur niveau 4096 (−96 Mio) ;
   - **`lightCraftShadow`** — les cartes d'ombre de l'appareil en 2048×1024 pour les deux (−24 Mio).
   Gains écrits d'après les descripteurs ; **non mesurés sur l'iPad** à l'écriture de ces lignes.
+- **9 déc. 2026, 21:30 UTC — le flot des cellules.** Mesuré ensuite (carnet `machines.md` 19:10–21:04) : les quatre allègements
+  baissent le pic WebGPU de 184 Mio, mais l'iPad est encore tué ; le processus GPU de Safari prend ~140 Mio à la première arrivée du
+  décor et les garde (ni les buffers, ni les cibles, ni des pipelines recréés ne le font bouger : tout cela compte dans la page) ; sans
+  les couches des cellules, pas de kill en 330 s (2 runs), avec leur flot (15 cellules en 5 s) la mémoire disponible perd 500 Mio et
+  iOS le ferme. Décision de Sam : **`lightCellsFlow`** (petites machines, son réglage) — les cellules préparées une à une, 250 ms entre
+  deux (`cellGate` `setLimit(1)`, `setSpacing(250)`) ; rien de retiré, la ville lointaine arrive plus lentement. Non mesuré à l'écriture.
 
 ## 0 quater. Le banc de l'iPad : l'arbre local et le cache du lab (9 décembre 2026, décisions de Sam)
 

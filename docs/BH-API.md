@@ -2646,8 +2646,10 @@ no roof planned), put in the prepared cache (Cache Storage `kerr-cells-v1`) and 
 - `got()` → the cells handed since `clear()`: `{ key: "x/y", bytes, cached, ms }` (`cached`: from the prepared cache, no worker;
   `ms`: the worker's time, fetch and decoding).
 - `clear()` — `got()` emptied.
-- `gate()` → `{ limit, used, waiting, alone, entered, waited }` — the bound shared by the game's four cell pools (near meshes, buildings,
-  forests, streets: `cell-workers.ts` `cellGate`, PLAN-REGLAGES-MACHINES M2, 9 Dec 2026). `limit` Infinity in the standard; 2 with
+- `gate()` → `{ limit, used, waiting, alone, spacingMs, entered, waited }` — the bound shared by the game's four cell pools (near meshes, buildings,
+  forests, streets: `cell-workers.ts` `cellGate`, PLAN-REGLAGES-MACHINES M2, 9 Dec 2026). With `settings.lightCellsFlow` on (auto: tier ≤ 1,
+  Sam's decision of 9 Dec 2026) `limit` is 1 and `spacingMs` 250: a cell's turn given back, the next waits 250 ms (the scene's turn alone
+  is not held by the pause); `spacingMs` 0 otherwise. `limit` Infinity in the standard; 2 with
   `settings.lightSceneryStream` on (auto: tier ≤ 1) — the jobs then wait their turn, near meshes first, a turn held until the worker
   has ended its job (a cancelled one's decode included), the idle cell workers ended after 15 s (`CELL_WORKER_IDLE_MS`); `used` the
   turns taken now, `waiting` those queued, `entered`/`waited` since the page started. `alone` (9 Dec 2026): the scene's build holds

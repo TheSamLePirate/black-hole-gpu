@@ -2070,6 +2070,23 @@ export const SCHEMA: ControlDef[] = [
       "lightening small machine ipad tablet memory scenery build scene cells workers peak arrival allegement petite machine memoire decor construction",
   },
   {
+    key: "lightCellsFlow",
+    type: "choice",
+    section: "render",
+    group: "Small machines",
+    label: "Lightening: the city's cells one at a time",
+    advanced: true,
+    effect: "none",
+    options: [
+      { value: "auto", label: "Auto (small machines)" },
+      { value: "on", label: "On" },
+      { value: "off", label: "Off" },
+    ],
+    help: "The scenery's cells — the far buildings, the streets, the near buildings' shapes — are prepared one at a time with a short pause between two, instead of two at once: the memory they take while being prepared never piles up. Nothing is left out: a dense city's far buildings appear more slowly. On the iPad over Los Angeles, without the cells the browser held for five minutes; with their flow it was closed. Auto: on a modest device.",
+    keywords:
+      "lightening small machine ipad tablet memory scenery cells far buildings streets flow pace one at a time allegement petite machine memoire cellules flot",
+  },
+  {
     key: "lightSky",
     type: "choice",
     section: "render",

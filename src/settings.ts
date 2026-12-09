@@ -362,6 +362,7 @@ export interface Settings {
   lightSceneryStream: LightToggle; // the scenery's cells prepared two at a time (near meshes first), idle cell workers ended, the scene's network cache 32 MiB
   lightScenery: LightToggle; // the far buildings within 8 km (20) in a 32 MiB pool (72), the far lamps and cars within 4 km (12): content left out
   lightSceneryBuild: LightToggle; // the scene's build and the scenery's cells never at once: the scene waits for the cells under way, they wait for it
+  lightCellsFlow: LightToggle; // the scenery's cells prepared one at a time, 250 ms apart: the far city arrives more slowly, nothing left out
   lightSky: LightToggle; // the Milky Way's map at 2048×1024 (4096×2048): 21 MiB of rgba16float instead of 85
   lightCraftShadow: LightToggle; // the craft's shadow maps at 2048×1024 for the two (4096×2048): 8 MiB of depth instead of 32
   earthGrass: "off" | "balanced";
@@ -791,6 +792,7 @@ export function defaultSettings(): Settings {
     lightSceneryStream: "auto",
     lightScenery: "auto",
     lightSceneryBuild: "auto",
+    lightCellsFlow: "auto",
     lightSky: "auto",
     lightCraftShadow: "auto",
     earthGrass: "balanced",
@@ -2249,6 +2251,7 @@ export const SETTING_KIND: Record<keyof Settings, SettingKind> = {
   lightSceneryStream: "pref",
   lightScenery: "pref",
   lightSceneryBuild: "pref",
+  lightCellsFlow: "pref",
   lightSky: "pref",
   lightCraftShadow: "pref",
   earthGrass: "pref",

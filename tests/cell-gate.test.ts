@@ -225,3 +225,47 @@ test("alone off (the standard): the cells never take turns, a scene's turn has n
   expect(built).toBe(true);
   pool.dispose();
 });
+
+// lightCellsFlow (9 Dec 2026, Sam's decision, small machines only): one cell at a time and a pause after each — positive witness: the
+// next waits out the pause, then goes; negative: without the pause the next goes as soon as a turn is back.
+test("flow (lightCellsFlow): one at a time, the next waits out the pause after a turn is given back", async () => {
+  const { CellGate } = await import("../src/system/cell-workers");
+  const gate = new CellGate();
+  gate.setLimit(1);
+  gate.setSpacing(60);
+  expect(gate.stats().spacingMs).toBe(60);
+  const s = new AbortController().signal;
+  await gate.enter(1, s);
+  let second = false;
+  void gate.enter(1, s).then(() => (second = true));
+  await tick();
+  expect(second).toBe(false);
+  const t0 = performance.now();
+  gate.leave();
+  await tick();
+  expect(second).toBe(false);
+  while (!second && performance.now() - t0 < 1000) await new Promise((r) => setTimeout(r, 10));
+  expect(second).toBe(true);
+  expect(performance.now() - t0).toBeGreaterThanOrEqual(55);
+  // (the scene's turn alone is not held by the pause: only the cells' turns are spaced)
+  gate.leave();
+  let built = false;
+  void gate.enter(-1, s, true).then(() => (built = true));
+  await tick();
+  expect(built).toBe(true);
+});
+
+test("flow off: no pause — the next goes as soon as a turn is back", async () => {
+  const { CellGate } = await import("../src/system/cell-workers");
+  const gate = new CellGate();
+  gate.setLimit(1);
+  gate.setSpacing(60);
+  gate.setSpacing(0);
+  const s = new AbortController().signal;
+  await gate.enter(1, s);
+  let second = false;
+  void gate.enter(1, s).then(() => (second = true));
+  gate.leave();
+  await tick();
+  expect(second).toBe(true);
+});

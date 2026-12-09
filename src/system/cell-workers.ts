@@ -31,6 +31,12 @@ export class CellGate {
    *  KLAX, the quick scene in, the full scene's build and the near and far cells starting together took 1.6 GiB of the device's
    *  memory in ~6 s and iOS closed Safari's GPU process — three runs of three, 9 Dec 2026.) */
   alone = false;
+  /** (lightCellsFlow, PLAN-REGLAGES-MACHINES M2, Sam's decision of 9 Dec 2026: small machines only) a pause after each turn given back
+   *  before the next one is given [ms; 0: none]. (On the iPad over KLAX, without the cells' layers the GPU process held 330 s, twice;
+   *  with the far cells' flow — 15 cells in 5 s — the device's available memory fell by 500 MiB and iOS closed it.) */
+  private spacing = 0;
+  private coolUntil = 0;
+  private coolTimer: ReturnType<typeof setTimeout> | null = null;
   /** turns given since the page started, and those that waited for theirs (a gauge) */
   readonly counts = { entered: 0, waited: 0 };
   /** whether the bound is on */
@@ -46,8 +52,20 @@ export class CellGate {
     this.limit = n > 0 ? n : Number.POSITIVE_INFINITY;
     this.wake();
   }
+  /** the pause after each turn given back before the next is given [ms; 0: none] (lightCellsFlow) */
+  setSpacing(ms: number) {
+    this.spacing = Math.max(0, ms);
+    if (!this.spacing) this.coolUntil = 0;
+    this.wake();
+  }
+  get spacingMs() {
+    return this.spacing;
+  }
+  private cooling() {
+    return this.spacing > 0 && performance.now() < this.coolUntil;
+  }
   private fits(alone: boolean) {
-    return alone ? this.used === 0 : !this.aloneHeld && this.used < this.limit;
+    return alone ? this.used === 0 : !this.aloneHeld && this.used < this.limit && !this.cooling();
   }
   private take(alone: boolean) {
     this.used++;
@@ -88,6 +106,7 @@ export class CellGate {
   leave(alone = false) {
     this.used = Math.max(0, this.used - 1);
     if (alone) this.aloneHeld = false;
+    else if (this.spacing > 0) this.coolUntil = performance.now() + this.spacing;
     this.wake();
   }
   private wake() {
@@ -97,9 +116,25 @@ export class CellGate {
       this.take(w.alone);
       w.go();
     }
+    // (cooling, someone waiting: woken again when the pause ends)
+    if (this.waiting.length && this.cooling() && !this.coolTimer)
+      this.coolTimer = setTimeout(
+        () => {
+          this.coolTimer = null;
+          this.wake();
+        },
+        Math.max(1, this.coolUntil - performance.now()),
+      );
   }
   stats() {
-    return { limit: this.limit, used: this.used, waiting: this.waiting.length, alone: this.aloneHeld, ...this.counts };
+    return {
+      limit: this.limit,
+      used: this.used,
+      waiting: this.waiting.length,
+      alone: this.aloneHeld,
+      spacingMs: this.spacing,
+      ...this.counts,
+    };
   }
 }
 /** the game's gate (its bound set by renderer.ts from settings.lightSceneryStream) */
@@ -109,6 +144,9 @@ export const cellGate = new CellGate();
 export const CELL_WORKER_IDLE_MS = 15_000;
 /** the cells prepared at once by the game's pools on a small machine (lightSceneryStream): unbounded, up to 3 + 2 + 2 (+ 2 forests) */
 export const CELL_JOBS_LIGHT = 2;
+/** lightCellsFlow: the cells prepared at once by the game's pools, and the pause after each before the next [ms] */
+export const CELL_JOBS_FLOW = 1;
+export const CELL_FLOW_SPACING_MS = 250;
 /** the scene worker's network cache on a small machine (lightSceneryStream) [MiB]: 96 else on the iPad (Safari gives no deviceMemory) */
 export const SCENE_FETCH_CACHE_LIGHT_MIB = 32;
 

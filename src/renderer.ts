@@ -274,6 +274,8 @@ import { type BuildingTint, NEAR_REGION_BYTES, NearMeshes } from "./system/near-
 import { setNearBuildingsContact } from "./system/scenery-contact";
 import type { EyeState } from "./system/building-layer";
 import {
+  CELL_FLOW_SPACING_MS,
+  CELL_JOBS_FLOW,
   CELL_JOBS_LIGHT,
   cellGate,
   cellPool,
@@ -4672,7 +4674,11 @@ export class Renderer {
     // (lightSceneryStream: the scenery's cells prepared two at a time, near meshes first, their idle workers ended; the scene worker's
     // network cache at 32 MiB — a small machine's arrival over a dense city spread out)
     const stream = lightOn(s.lightSceneryStream, this.tier);
-    if (stream !== cellGate.bounded) cellGate.setLimit(stream ? CELL_JOBS_LIGHT : 0);
+    // (lightCellsFlow: the cells one at a time, 250 ms apart — on top of lightSceneryStream's bound or alone)
+    const flow = lightOn(s.lightCellsFlow, this.tier);
+    const cellLimit = flow ? CELL_JOBS_FLOW : stream ? CELL_JOBS_LIGHT : 0;
+    if (cellLimit !== (cellGate.bounded ? cellGate.stats().limit : 0)) cellGate.setLimit(cellLimit);
+    if ((flow ? CELL_FLOW_SPACING_MS : 0) !== cellGate.spacingMs) cellGate.setSpacing(flow ? CELL_FLOW_SPACING_MS : 0);
     this.earthScenery.fetchCacheMiB = stream ? SCENE_FETCH_CACHE_LIGHT_MIB : 0;
     // (lightSceneryBuild: the scene's build takes its turn at the cells' gate alone — the two never at once)
     const build = lightOn(s.lightSceneryBuild, this.tier);
