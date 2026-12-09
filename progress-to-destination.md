@@ -128,7 +128,7 @@ l'état d'une mission ou d'un combat **non sauvé, dit** ; le réseau **« entre
 - **Vérifié** (M1 Max, headless) :
   - e2e `topbar-capture` (nouveau) 5/5 :
     - puce à 9 %, reprise seule 3,8 s après Escape, PNG relevé, ✕, ⇧H en vol ;
-    - F-35 en vol : convergence en 71,5 s, reprise 0,5 s après Escape.
+    - F-35 piloté, posé sur sa piste : convergence en 71,5 s, reprise 0,5 s après Escape.
   - e2e `topbar-states` 3/3 et `topbar-map` 4/4 (0 constat) ;
   - tests `ui-*`, `topbar-measured` et `keymap` ; les gardes e2e ; `check:proofs` et `tsc`.
 - **Ouvert** : dans la carte, la première capture du F-35 et de l'A320 en mode vaisseau tournait encore 5 s après

@@ -137,7 +137,7 @@ describe.skipIf(!E2E)("topbar-capture: the capture goes on behind the game, the 
     await app.stepDone("⇧H et l'entrée masquent, ⇧H ramène");
   }, 60_000);
 
-  test("5. the F-35 flying: a longer capture, converged, Escape — the game resumes by itself too", async () => {
+  test("5. the F-35 (piloted, on its runway): a longer capture, converged, Escape — the game resumes by itself too", async () => {
     // (topbar-map, 9 Dec: the first capture of the F-35 and of the A320 in the ship mode — 31 s and 18 s to converge — still
     //  ran 5 s after Escape. Its timeline after Escape: the render, its convergence, the PNG, the chip — every 250 ms)
     await app.step("F-35 : capture longue, Escape, reprise seule");

@@ -101,7 +101,7 @@ huit décisions, M1 à M8 (même document, §6) :
   - e2e `topbar-states` 3/3 ;
   - e2e `topbar-map`, dont le constat « render-held » est devenu une erreur.
   - Mesures (M1 Max, headless, 9 déc.) :
-    - `topbar-capture` 5/5 : la puce affiche 9 % ; le jeu reprend seul 3,8 s après Escape. Sur le F-35 en vol, le rendu
+    - `topbar-capture` 5/5 : la puce affiche 9 % ; le jeu reprend seul 3,8 s après Escape. Sur le F-35 piloté (posé sur sa piste), le rendu
       converge en 71,5 s, la puce passe à « Render ✔ », le PNG est enregistré et le jeu reprend 0,5 s après Escape.
     - `topbar-map` 4/4, sans constat restant.
 - **Ouvert** : dans `topbar-map`, la première capture du F-35 et de l'A320 en mode vaisseau (31 s et 18 s de
