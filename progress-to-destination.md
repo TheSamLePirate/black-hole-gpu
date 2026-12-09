@@ -106,6 +106,14 @@ l'état d'une mission ou d'un combat **non sauvé, dit** ; le réseau **« entre
 
 ## Journal
 
+### 2026-12-09 17:00 UTC — M2 : le pic de mémoire d'une ville dense mesuré par tas (Chrome)
+
+- Contribution : stratégie §7 (préparer les données hors de l'image, borner les workers) et §8 (mémoire) ; un outil de mesure qui passe la règle 3.
+- Réalisé : e2e sonde `klax-scene-heap` (`d865f28c2`) — chaque tas JavaScript (page, chaque worker) et les allocations du worker de la scène par fonction ; `worker-profile.ts` `attachWorkers(…, atBirth)`.
+- Preuves : **mesuré** (kerr-mini, Chrome, runs `klax-heap2`/`-3`, témoins A/A et +107 Mio vus) : le worker de la scène porte le pic, ~370–393 Mio à la construction de la scène complète, 46 Mio après ; ses allocations : tuiles vectorielles 351 Mio, plans des toits ~600, empreintes (`houseGrid`) ~440, `rasterDecals` 217.
+- Limites : Chrome, pas l'iPad (rapport JavaScriptCore/V8 non mesuré) ; aucun levier appliqué à ce worker.
+- Suite : décision de Sam sur le levier (travail évité sans perte, ou scène plus petite sur les petites machines).
+
 ### 2026-12-09 16:45 UTC — M2 : une ville dense sur l'iPad (KLAX) — deux allègements du décor, le bond de mémoire localisé
 
 - Contribution : stratégie §8 (mémoire par machine) et §7 (préparer les données avant la frame, borner les workers) ; PLAN-REGLAGES-MACHINES §0 ter ; décision de Sam du 9 déc. (« les 2 », petites machines seulement).
