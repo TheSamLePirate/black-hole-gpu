@@ -67,6 +67,14 @@ The prompts at the foot of each screen follow the device used last (`ui/menu/gly
   alone there — a click opens TARS, the bar comes back with the game —; a **menu** (pause, settings) dims the bar and takes
   its clicks; a **work view** (telescope, photo) and play keep it active. Held by `tests/ui-layers.test.ts` and measured
   by the e2e `topbar-states` (test 3) and `topbar-map` (an entry of ⋯ under a window is an error).
+- **What runs behind the game, and the interface hidden** (since 9 Dec 2026 — PLAN-MENU-HAUT MH2, Sam's M5 and M7):
+  - Escape closes the offline render's box, and the render goes on. Its chip stays in the bar's status slot
+    (`topBar.statusSlot`), showing « Render n % · ✕ ». A click on it opens the box again; ✕ stops the render and returns
+    to the game.
+  - A capture that has converged saves its PNG, then the game resumes by itself (`renderdialog.ts finishCapture`).
+  - « Hide the interface » is a bar entry (`btn-hide`, in ⋯ until Image ▾, MH3). Its key is ⇧H, in the system layer,
+    which flies nothing: H stays the RCS while a craft flies. TARS has the same action: `interface { ui: "hide" | "show" }`.
+  - Proved by the e2e `topbar-capture` and by `topbar-states` (the interface hidden while flying).
 - **The focus** (`focus.ts`): the nearest item in the direction pressed, by the items' geometry.
 - **The actions** (`actions.ts`): one meaning per key for the keyboard and the pad.
 - **The pad** (`ui/padnav.ts`): its buttons sent as those keys while a menu is up — in full on the title, the

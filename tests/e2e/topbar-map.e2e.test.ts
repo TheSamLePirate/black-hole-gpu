@@ -110,16 +110,15 @@ interface Snap {
 /**
  * What this map found in the game and keeps as findings for Sam's reorganisation questions (9 Dec 2026), not failures:
  * each one a rule of the layers or of the surfaces to decide, listed with what was measured.
- * - render-held: the capture (and a render started in the box) keeps the page in its offline render — the camera held, the
- *   modes refused (« An offline render is running: stop it first ») — after its box is closed by Escape; the only way out is
- *   the box opened again and its Close (renderdialog.ts setActive).
+ * (render-held — the capture kept the page in its offline render after its box was closed by Escape, the only way out the
+ *  box opened again and its Close — was one until PLAN-MENU-HAUT MH2, Sam's M5: the box closed, a converged capture ends
+ *  by itself, a render still running keeps its chip in the bar. A render still holding the page once the box is closed and
+ *  the capture converged is now an error of this test — tests/e2e/topbar-capture.e2e.test.ts proves the chip itself.)
  * (more-under-window — the ⋯ menu at z 45 inside the windows' band 40–49, an entry under a window in front — was one until
  *  PLAN-MENU-HAUT MH1, Sam's M3: the bar's menus now over every window (ui/layers.ts). An entry of ⋯ not clickable is now
  *  an error of this test.)
  */
-const FINDINGS: Record<string, (e: { left: string[]; error?: string }) => boolean> = {
-  "render-held": (e) => e.left.includes("render:held"),
-};
+const FINDINGS: Record<string, (e: { left: string[]; error?: string }) => boolean> = {};
 const findingsOf = (e: { left: string[]; error?: string }) => Object.keys(FINDINGS).filter((k) => FINDINGS[k]!(e));
 
 /** The entries that cycle through states, and how many: clicked round. */
@@ -139,19 +138,33 @@ describe.skipIf(!E2E)("topbar-map: the top bar measured in the real page, every 
   /** Back to the baseline: Escape while the stack has entries (5 at most), then what is still open closed by the API. */
   async function clean(after: string): Promise<string[]> {
     const held: string[] = [];
-    // (a render left holding the page — the box closed, the render on —: stopped by the box's own Close, as a player must)
-    if (await app.js<boolean>(`document.body.classList.contains("offline")`)) {
-      held.push("render:held");
-      if (!(await app.js<boolean>(`__bh.ui.state().openSurfaces.includes("render-dialog")`))) await app.js(`__bh.ui.open("render-dialog")`);
-      await frames(2);
-      await app.click("#r-stop");
-      await app.waitOptional(`!document.body.classList.contains("offline")`, 5_000);
+    // (the bar's « Hide the interface » — Sam's M7 — hides the bar too: brought back by its key, ⇧H, as a player would)
+    if (await app.js<boolean>(`document.body.classList.contains("hide-ui")`)) {
+      await app.press("KeyH", "H", { shift: true });
+      await frames();
+      if (await app.js<boolean>(`document.body.classList.contains("hide-ui")`)) held.push("hide-ui:stuck");
     }
     for (let i = 0; i < 5; i++) {
       const s = await snap();
       if (!s.esc.length) break;
       await app.press("Escape");
       await frames();
+    }
+    // (Sam's M5: the box closed, a converged capture ends by itself — its PNG saved —; a render still running keeps its
+    //  chip in the bar, stopped by its ✕ as a player would. Still holding the page with no chip: an error)
+    if (await app.js<boolean>(`document.body.classList.contains("offline")`)) {
+      await app.waitOptional(`!document.body.classList.contains("offline")`, 5_000);
+      if (await app.js<boolean>(`document.body.classList.contains("offline")`)) {
+        const chip = await app.js<boolean>(`!document.querySelector("#tb-render-open")?.parentElement?.hidden`);
+        held.push(chip ? "render:running (chip)" : "render:held");
+        // (what the render said then — converged or not, the chip's words: seen twice on 9 Dec, F-35 and A320 ship, not
+        //  reproduced by topbar-capture's F-35, which resumed 0.5 s after Escape)
+        console.log(
+          `  render still on 5 s after Escape (${after}): ${JSON.stringify(await app.js(`({ done: !!__bh.renderer.offlineState?.done, progress: __bh.renderer.offlineState?.progress ?? null, chip: document.querySelector("#tb-render-open")?.textContent ?? "" })`))}`,
+        );
+        if (chip) await app.click("[data-testid=tb-render-stop]");
+        await app.waitOptional(`!document.body.classList.contains("offline")`, 5_000);
+      }
     }
     // (a surface that leaves by a transition — the scenes' backdrop — given its time)
     const was = JSON.stringify(base.open);
@@ -409,7 +422,8 @@ describe.skipIf(!E2E)("topbar-map: the top bar measured in the real page, every 
     const found = effects.flatMap((e) => findingsOf(e).map((f) => `${f}: ${e.craft}/${e.mode}/${e.key}`));
     console.log(`  findings (kept for Sam): ${found.length}\n    ${found.join("\n    ")}`);
     const other = (e: Effect) => ({
-      left: e.left.filter((x) => !(x === "render:held" && FINDINGS["render-held"]!(e))),
+      // (a capture not converged in its 60 s, its chip in the bar — M5 as designed —: not a leftover)
+      left: e.left.filter((x) => x !== "render:running (chip)"),
       error: e.error,
     });
     expect(

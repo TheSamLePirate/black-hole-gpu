@@ -53,7 +53,8 @@ export function topbarMismatches(declared: readonly TopbarAction[], m: Measured)
     }
     const k = keyOf(d);
     if (!k) {
-      out.push(`${d.id} (${d.domId}): in the graph, never on the bar`);
+      // (an entry on the bar only while something runs — the render's chip —: its own e2e proves it, not the resting map)
+      if (!d.shownWhen) out.push(`${d.id} (${d.domId}): in the graph, never on the bar`);
       continue;
     }
     const e = m.entries[k]!;
@@ -164,7 +165,8 @@ describe("V10 lot 6 — the top bar's states held to the real page's measure", (
       ["family", patch("settings", { family: "play" })],
       ["handle reached", patch("telescope", { handle: true })],
       ["reachable", patch("pause", { reachable: "all" })],
-      ["refused", patch("interface-hidden", { refused: undefined })],
+      // (since MH2 the interface is hidden flying: a refusal declared where the page enters it is caught)
+      ["refused", patch("interface-hidden", { refused: "a refusal the page does not make" })],
       ["missing", declared.filter((x) => x.state !== "telescope")],
     ];
     for (const [what, g] of cases) expect([what, topbarStateMismatches(g, statesMap.states).length > 0]).toEqual([what, true]);

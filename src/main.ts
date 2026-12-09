@@ -2370,7 +2370,7 @@ async function main() {
   // -------------------------------------------------------------------- toolbar & keys
   const toggleUi = () => {
     // (hidden: nothing on screen says how to come back — a word, before it goes)
-    if (!document.body.classList.contains("hide-ui")) panel.toast(t("H: the interface back"));
+    if (!document.body.classList.contains("hide-ui")) panel.toast(t("⇧H: the interface back"));
     document.body.classList.toggle("hide-ui");
   };
   const fullscreen = () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen());
@@ -6451,7 +6451,30 @@ async function main() {
     setTimeout(() => URL.revokeObjectURL(url), 10000);
   }
 
+  // (PLAN-MENU-HAUT MH2, Sam's M5: a render running with its box closed — Escape — keeps a chip in the bar's skeleton:
+  //  its progress, a click opens the box again, ✕ stops it; a capture saved ends by itself, the game resumes)
+  const renderChip = Object.assign(document.createElement("div"), { className: "tb-render", hidden: true });
+  const renderChipOpen = Object.assign(document.createElement("button"), { type: "button", id: "tb-render-open" });
+  renderChipOpen.dataset.testid = "tb-render-open";
+  renderChipOpen.dataset.tip = t("The render goes on: open its box");
+  renderChipOpen.onclick = () => renderDialog.toggle(true);
+  const renderChipStop = Object.assign(document.createElement("button"), {
+    type: "button",
+    id: "tb-render-stop",
+    className: "tb-render-stop",
+    textContent: "✕",
+  });
+  renderChipStop.dataset.testid = "tb-render-stop";
+  renderChipStop.dataset.tip = t("Stop the render: back to the game");
+  renderChipStop.setAttribute("aria-label", t("Stop the render: back to the game"));
+  renderChipStop.onclick = () => renderDialog.stop();
+  renderChip.append(renderChipOpen, renderChipStop);
+  topBar.statusSlot.append(renderChip);
   const renderDialog = setupRenderDialog({
+    onProgress: (p) => {
+      renderChip.hidden = !p.active || p.boxShown;
+      renderChipOpen.textContent = p.video ? t("Video") : p.done ? `${t("Render")} ✔` : `${t("Render")} ${Math.floor(p.progress * 100)} %`;
+    },
     renderer,
     camera,
     // (what the view shows: a spectator's when one is out)
@@ -8728,6 +8751,18 @@ async function main() {
       run: () => toggleSound(),
       prio: 3,
       testid: "topbar-sound",
+    });
+    // (Sam's M7, PLAN-MENU-HAUT MH2: the interface hidden from the bar, always reachable — its menu Image ▾ comes with MH3,
+    //  in ⋯ until then — and by ⇧H, which flies nothing; H stays a flight key while a craft flies)
+    topBar.add({
+      id: "btn-hide",
+      label: t("Hide the interface (⇧H brings it back)"),
+      icon: TB_ICONS.hideUi,
+      key: "⇧H",
+      run: () => toggleUi(),
+      prio: 9,
+      secondary: true,
+      testid: "topbar-hide-ui",
     });
     topBar.add({
       id: "btn-capture",

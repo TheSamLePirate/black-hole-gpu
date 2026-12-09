@@ -131,6 +131,8 @@ interface DialogDeps {
   /** a file's name before its extension; `size`: the image's (a video's: its own, not the window's it is named after) */
   fileStem: (size?: readonly [number, number]) => string;
   onActiveChange: (active: boolean) => void;
+  /** (PLAN-MENU-HAUT MH2, Sam's M5) the render's state for the bar's chip: running with its box closed, its progress */
+  onProgress?: (p: RenderProgress) => void;
   camera: CameraController;
   /** the director's cameras: whether they can film (a ship flown), and set — how to put the view back */
   director?: { available(): boolean; set(): () => void };
@@ -155,6 +157,15 @@ interface DialogDeps {
 }
 
 /** A video asked (the dialog's, the photo bar's, TARS's): what is not given, the dialog's fields. */
+/** A render's state as the bar's chip shows it (main.ts): on, its box shown, done, 0…1, a video. */
+export interface RenderProgress {
+  active: boolean;
+  boxShown: boolean;
+  done: boolean;
+  progress: number;
+  video: boolean;
+}
+
 export interface VideoJob {
   shot: Shot;
   /** its length [s] (a take: its own) */
@@ -688,6 +699,17 @@ export function setupRenderDialog(d: DialogDeps) {
   let active = false;
   /** the offline render paused (its button: Resume) */
   let offPaused = false;
+  /** the render's last status (update): done, progress — for the bar's chip */
+  let lastDone = false;
+  let lastProgress = 0;
+  /** a capture's picture being saved (its encode reads the converged render: the render ends after it) */
+  let saving: Promise<void> | null = null;
+  const report = () => d.onProgress?.({ active, boxShown: !panel.hidden, done: lastDone, progress: lastProgress, video: !!video });
+  /** (Sam's M5) a capture converged and saved, its box closed: the game resumes by itself — the render ended */
+  const finishCapture = () =>
+    void saving?.then(() => {
+      if (active && lastDone && autoSaved && panel.hidden && !video) btnStop.click();
+    });
   const setActive = (a: boolean) => {
     active = a;
     btnPause.disabled = !a;
@@ -696,7 +718,9 @@ export function setupRenderDialog(d: DialogDeps) {
     for (const b of exports) b.disabled = !a;
     for (const el of [resSel, wIn, hIn, sppSel, intSel, noiseSel, shutterIn]) el.disabled = a;
     if (!a) syncSize();
+    if (!a) (lastDone = false), (lastProgress = 0), (saving = null);
     d.onActiveChange(a);
+    report();
   };
 
   const options = (): OfflineOptions => {
@@ -1282,6 +1306,9 @@ export function setupRenderDialog(d: DialogDeps) {
       syncSize();
       if (!video) fillShots();
     }
+    // (the box closed — Escape, ✕ —: the render goes on, its chip in the bar; a capture already saved ends now)
+    if (!visible) finishCapture();
+    report();
   }
 
   setActive(false);
@@ -1332,8 +1359,13 @@ export function setupRenderDialog(d: DialogDeps) {
       // (a capture converged: saved once)
       if (st.done && autoSave && !autoSaved && !video) {
         autoSaved = true;
-        void saveAs(autoSave);
+        saving = saveAs(autoSave);
+        finishCapture();
       }
+      const was = `${lastDone} ${Math.floor(lastProgress * 100)}`;
+      lastDone = st.done;
+      lastProgress = st.progress;
+      if (was !== `${lastDone} ${Math.floor(lastProgress * 100)}`) report();
       btnPause.disabled = !!st.error;
       if (st.error) {
         status.textContent = `⚠ ${st.error}`;

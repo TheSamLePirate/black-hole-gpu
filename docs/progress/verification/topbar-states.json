@@ -1,7 +1,7 @@
 {
  "source": "tests/e2e/topbar-states.e2e.test.ts",
- "date": "2026-12-09T03:38Z",
- "commit": "cb98c11db",
+ "date": "2026-12-09T04:19Z",
+ "commit": "3f4beb094",
  "machine": "M1 Max (this Mac)",
  "states": [
   {
@@ -16,7 +16,7 @@
    "handleReach": false,
    "dimmed": false,
    "shown": 21,
-   "more": 16,
+   "more": 17,
    "reachable": 21
   },
   {
@@ -32,7 +32,7 @@
    "handleReach": false,
    "dimmed": true,
    "shown": 21,
-   "more": 16,
+   "more": 17,
    "reachable": 0
   },
   {
@@ -47,7 +47,7 @@
    "handleReach": false,
    "dimmed": true,
    "shown": 21,
-   "more": 16,
+   "more": 17,
    "reachable": 0
   },
   {
@@ -63,7 +63,7 @@
    "handleReach": true,
    "dimmed": false,
    "shown": 0,
-   "more": 16,
+   "more": 17,
    "reachable": 0
   },
   {
@@ -79,24 +79,24 @@
    "handleReach": true,
    "dimmed": false,
    "shown": 0,
-   "more": 16,
+   "more": 17,
    "reachable": 0
   },
   {
    "state": "interface-hidden",
-   "refused": "H is a flight key while a craft flies (even in the free camera); btn-hide has no element",
    "flags": [
     "has-topbar",
+    "hide-ui",
     "piloting"
    ],
    "family": "play",
-   "bar": true,
+   "bar": false,
    "handle": false,
    "handleReach": false,
    "dimmed": false,
-   "shown": 20,
-   "more": 10,
-   "reachable": 20
+   "shown": 0,
+   "more": 17,
+   "reachable": 0
   },
   {
    "state": "telescope",
@@ -111,7 +111,7 @@
    "handleReach": false,
    "dimmed": false,
    "shown": 21,
-   "more": 16,
+   "more": 17,
    "reachable": 21
   },
   {
@@ -126,7 +126,7 @@
    "handleReach": true,
    "dimmed": false,
    "shown": 0,
-   "more": 16,
+   "more": 17,
    "reachable": 0
   },
   {
@@ -143,7 +143,7 @@
    "handleReach": false,
    "dimmed": false,
    "shown": 29,
-   "more": 7,
+   "more": 8,
    "reachable": 29
   },
   {
@@ -159,7 +159,7 @@
    "handleReach": false,
    "dimmed": false,
    "shown": 30,
-   "more": 7,
+   "more": 8,
    "reachable": 30
   },
   {
@@ -176,7 +176,7 @@
    "handleReach": true,
    "dimmed": false,
    "shown": 0,
-   "more": 10,
+   "more": 11,
    "reachable": 0
   },
   {
@@ -192,7 +192,7 @@
    "handleReach": false,
    "dimmed": false,
    "shown": 20,
-   "more": 10,
+   "more": 11,
    "reachable": 20
   }
  ],

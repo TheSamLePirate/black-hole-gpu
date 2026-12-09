@@ -34,6 +34,8 @@ const MODE_TIPS: Record<GameMode, () => string> = {
 };
 /** The bar's own actions' icons (24 × 24, stroked with the text's colour; `f`: filled). */
 export const TB_ICONS = {
+  /** an eye struck through: the interface hidden (Sam's M7) */
+  hideUi: '<path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6z"/><circle cx="12" cy="12" r="2.6"/><path d="M4 20L20 4"/>',
   gis: '<path d="M3 7l6-3 6 3 6-3v13l-6 3-6-3-6 3z"/><path d="M9 4v13M15 7v13" opacity=".6"/>',
   place: '<path d="M12 21s-6-5.6-6-10.5a6 6 0 0 1 12 0C18 15.4 12 21 12 21z"/><circle cx="12" cy="10.5" r="2.2"/>',
   weather: '<path d="M7 17h10a4 4 0 0 0 .6-7.96A5.5 5.5 0 0 0 7.1 9.6 3.75 3.75 0 0 0 7 17z"/><path d="M9 20l-1 2M13 20l-1 2M17 20l-1 2"/>',
@@ -159,6 +161,8 @@ export class TopBar {
   readonly invariantSlot = h("div", "tb-group tb-invariant");
   /** the time: the transport bar */
   readonly time = h("div", "tb-group tb-time");
+  /** what runs on behind the game, in the skeleton (PLAN-MENU-HAUT MH2, Sam's M5): the offline render's chip */
+  readonly statusSlot = h("div", "tb-group tb-status");
   readonly orb = new TarsOrb(24);
   private handleOrb = new TarsOrb(16);
   private tabs = new Map<GameMode, HTMLButtonElement>();
@@ -253,6 +257,7 @@ export class TopBar {
       tabs,
       this.time,
       this.invariantSlot,
+      this.statusSlot,
       this.shipModes,
       this.freeSlot,
       this.context,

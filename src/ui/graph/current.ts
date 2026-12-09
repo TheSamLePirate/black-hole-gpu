@@ -1940,13 +1940,8 @@ export const CURRENT_UI_GRAPH: UiGraph = {
     { state: "settings", family: "menu", bar: "shown", dimmed: true, reachable: "none" },
     { state: "title", family: "full", bar: "hidden", handle: true, reachable: "none", note: "the handle over it: TARS's" },
     { state: "bar-hidden", family: "play", bar: "hidden", handle: true, reachable: "none" },
-    {
-      state: "interface-hidden",
-      family: "play",
-      bar: "shown",
-      reachable: "all",
-      refused: "H is a flight key while a craft flies, even in the free camera; btn-hide has no element (MH2, M7)",
-    },
+    // (since MH2, Sam's M7: ⇧H hides it flying too — the system's layer; the bar and its handle out with the rest)
+    { state: "interface-hidden", family: "play", bar: "hidden", reachable: "none" },
     { state: "telescope", family: "work", bar: "shown", reachable: "all" },
     { state: "replay", family: "full", bar: "hidden", handle: true, reachable: "none", note: "the handle over it: TARS's" },
     {
@@ -2296,6 +2291,40 @@ export const CURRENT_UI_GRAPH: UiGraph = {
       opensSurface: "render-dialog",
       prio: 3,
       automation: { bh: "__bh.snapshot", tars: "interface.screenshot" },
+    },
+    // (Sam's M5, PLAN-MENU-HAUT MH2: a render running with its box closed keeps its chip in the skeleton)
+    {
+      id: "tb-render-open",
+      domId: "tb-render-open",
+      label: "Render n % — its box opened again",
+      slot: "status",
+      shownInModes: ALL4,
+      semanticModes: ALL4,
+      shownWhen: "an offline render running, its box closed (tests/e2e/topbar-capture.e2e.test.ts)",
+      opensSurface: "render-dialog",
+      automation: { bh: null, tars: "interface.open:render" },
+    },
+    {
+      id: "tb-render-stop",
+      domId: "tb-render-stop",
+      label: "✕ — the render stopped, back to the game",
+      slot: "status",
+      shownInModes: ALL4,
+      semanticModes: ALL4,
+      shownWhen: "an offline render running, its box closed (tests/e2e/topbar-capture.e2e.test.ts)",
+      automation: { bh: null, tars: "capture stop" },
+    },
+    // (Sam's M7: the interface hidden from the bar — in ⋯ until Image ▾ (MH3) — and by ⇧H, which flies nothing)
+    {
+      id: "tb-hide-ui",
+      domId: "btn-hide",
+      label: "Hide the interface (⇧H)",
+      slot: "more",
+      shownInModes: ALL4,
+      semanticModes: ALL4,
+      shortcut: "⇧H",
+      prio: 9,
+      automation: { bh: null, tars: "interface ui" },
     },
     {
       id: "tb-render",

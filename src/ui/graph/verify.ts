@@ -543,7 +543,8 @@ export function verifyUiGraph(
   // INV-13: TOPBAR-BUDGET-AND-STABILITY (UX rule: at most 14 direct topbar actions visible in any single mode; slot="more" lives in ⋯)
   const MAX_TOPBAR_PER_MODE = 14;
   for (const m of graph.taxonomies.topbar) {
-    const visible = graph.topbar.filter((tb) => tb.slot !== "more" && tb.shownInModes.includes(m));
+    // (the resting bar: an entry shown only while something runs — the render's chip, shownWhen — is not counted)
+    const visible = graph.topbar.filter((tb) => tb.slot !== "more" && !tb.shownWhen && tb.shownInModes.includes(m));
     if (visible.length > MAX_TOPBAR_PER_MODE) {
       push({
         id: `inv13:topbar-overloaded:${m}`,

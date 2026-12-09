@@ -1,6 +1,6 @@
 # Plan — le menu du haut réorganisé (9 déc. 2026)
 
-**État en tête** : plan écrit le 9 déc. 2026, **mode normal**. **MH1 fait** (9 déc.) ; MH2 à MH5 à faire. Le code fait foi.
+**État en tête** : plan écrit le 9 déc. 2026, **mode normal**. **MH1 et MH2 faits** (9 déc.) ; MH3 à MH5 à faire. Le code fait foi.
 
 ## 1. D'où il part
 
@@ -79,6 +79,34 @@ huit décisions, M1 à M8 (même document, §6) :
 - « Masquer l'interface » : une entrée de menu et une touche qui ne vole pas, à choisir parmi les touches libres
   (`src/input/keymap.ts`) et à déclarer dans les raccourcis.
 - Preuve : `topbar-map` relève « render:held » à 0 ; `topbar-states` « interface-hidden » entré en vol.
+
+**Fait (9 déc. 2026).**
+- **Capture** :
+  - `renderdialog.ts` publie l'état du rendu (`onProgress`).
+  - La puce « Rendu n % · ✕ » se place dans un emplacement d'état du squelette, `topBar.statusSlot`. Un clic sur la puce
+    rouvre la fenêtre ; ✕ arrête le rendu.
+  - Une capture convergée et sa fenêtre fermée : le PNG est enregistré, puis le jeu reprend seul (`finishCapture`).
+- **Masquer l'interface** :
+  - ⇧H, dans la couche système, ne pilote rien ; H reste au RCS (sans Maj).
+  - F9, proposé par Sam, est déjà le chargement rapide : ⇧H retenu.
+  - L'entrée `btn-hide` est dans ⋯ jusqu'à Image ▾ (MH3). TARS a la même action : `interface { ui }`.
+- **Graphe** :
+  - nouvel emplacement `status` ;
+  - nouveau champ `shownWhen`, pour une entrée présente seulement pendant qu'une chose tourne, prouvée par son e2e et hors
+    du budget INV-13 au repos ;
+  - nouvelles entrées `tb-render-open`, `tb-render-stop` et `tb-hide-ui` ;
+  - l'état « interface cachée » n'est plus refusé.
+- **Preuves** :
+  - e2e `topbar-capture` 4/4 : puce à 9 %, reprise seule 3,8 s après Escape, PNG relevé, ✕, ⇧H en vol ;
+  - e2e `topbar-states` 3/3 ;
+  - e2e `topbar-map`, dont le constat « render-held » est devenu une erreur.
+  - Mesures (M1 Max, headless, 9 déc.) :
+    - `topbar-capture` 5/5 : la puce affiche 9 % ; le jeu reprend seul 3,8 s après Escape. Sur le F-35 en vol, le rendu
+      converge en 71,5 s, la puce passe à « Render ✔ », le PNG est enregistré et le jeu reprend 0,5 s après Escape.
+    - `topbar-map` 4/4, sans constat restant.
+- **Ouvert** : dans `topbar-map`, la première capture du F-35 et de l'A320 en mode vaisseau (31 s et 18 s de
+  convergence) tournait encore 5 s après Escape ; la puce était présente et ✕ l'a arrêtée. Ce n'est pas reproduit par
+  `topbar-capture` sur le F-35, et la cause n'est pas établie. La carte note maintenant l'état du rendu quand cela arrive.
 
 ### MH3 — le squelette et les menus Monde, Image, Son (M2, M6)
 

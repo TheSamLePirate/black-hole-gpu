@@ -1781,9 +1781,18 @@ export function gameTools(h: GameHost): Tool[] {
         hudKind: { type: "string", enum: ["auto", "atmo", "space", "approach"] },
         hudViews: { type: "string", enum: ["chaseDorsal", "outside", "all"] },
         screenshot: { type: "boolean" },
+        ui: {
+          type: "string",
+          enum: ["show", "hide"],
+          description: "The whole interface (the bar, the HUD, the panels): hidden for a clean view, shown back — ⇧H.",
+        },
       },
       run: act(async (a) => {
         if (a.close) h.close();
+        if (a.ui !== undefined) {
+          const hidden = typeof document !== "undefined" && document.body.classList.contains("hide-ui");
+          if ((a.ui === "hide") !== hidden) h.key("toggleUi");
+        }
         if (a.open !== undefined) h.open(a.open as Panel);
         if (a.map !== undefined || a.mapTab !== undefined) h.map((a.map as boolean) ?? true, a.mapTab as never);
         if (a.mapZoom !== undefined) {

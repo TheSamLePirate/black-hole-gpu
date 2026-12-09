@@ -80,7 +80,7 @@ describe.skipIf(!E2E)("topbar-states: the top bar in the game's other states, in
       await frames();
     }
     await app.js(`(__bh.mode.hideBar(false), 1)`);
-    if (await app.js<boolean>(`document.body.classList.contains("hide-ui")`)) await app.press("KeyH", "h");
+    if (await app.js<boolean>(`document.body.classList.contains("hide-ui")`)) await app.press("KeyH", "H", { shift: true });
     await frames();
     await assertInGame(app, `after ${after}`);
   }
@@ -157,20 +157,14 @@ describe.skipIf(!E2E)("topbar-states: the top bar in the game's other states, in
     await measure(
       "interface-hidden",
       async () => {
-        await app.js(`(__bh.mode.set("free"), 1)`);
-        await app.waitOptional(`document.body.dataset.mode === "free"`, 8_000);
-        await app.press("KeyH", "h");
+        // (flying the Ranger, ship mode: ⇧H — the system's layer, it flies nothing; H stays the RCS — PLAN-MENU-HAUT MH2,
+        //  Sam's M7. Until MH2 the interface could not be hidden while a craft flew: H flew, btn-hide had no element)
+        await app.press("KeyH", "H", { shift: true });
         await frames(4);
-        // (a craft flying, H is a flight key even in the free camera — keymap.ts, the scene's layer cut —; the actions' button
-        //  btn-hide has no element on the page: the interface cannot be hidden from it while a craft flies — a finding)
-        return (await app.js<boolean>(`document.body.classList.contains("hide-ui")`))
-          ? undefined
-          : "H is a flight key while a craft flies (even in the free camera); btn-hide has no element";
+        return (await app.js<boolean>(`document.body.classList.contains("hide-ui")`)) ? undefined : "⇧H did not hide the interface";
       },
       async () => {
-        if (await app.js<boolean>(`document.body.classList.contains("hide-ui")`)) await app.press("KeyH", "h");
-        await app.js(`(__bh.mode.set("ship"), 1)`);
-        await app.waitOptional(`document.body.dataset.mode === "ship"`, 8_000);
+        if (await app.js<boolean>(`document.body.classList.contains("hide-ui")`)) await app.press("KeyH", "H", { shift: true });
       },
     );
     await measure(
@@ -260,7 +254,7 @@ describe.skipIf(!E2E)("topbar-states: the top bar in the game's other states, in
         broken.push(`${m.state}: menu — dimmed ${m.dimmed}, ${m.reachable.length} reachable`);
       if (
         (m.family === "play" || m.family === "work") &&
-        m.state !== "bar-hidden" &&
+        !["bar-hidden", "interface-hidden"].includes(m.state) &&
         !m.refused &&
         (m.dimmed || !m.bar || !m.reachable.length)
       )

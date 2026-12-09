@@ -36,7 +36,7 @@ export default {
     "Artemis II · 400 km au-dessus de la Terre, la Lune en cible. O : le planificateur → Retour libre → PLANIFIER → EXÉCUTER (carte M : la trajectoire)",
   "2067 · Kennedy Space Center. U: take off to orbit · then Saturn — the wormhole waits 0.7 AU behind it (map M, a click: target · 0: approach)":
     "2067 · Kennedy Space Center. U : décollage vers l'orbite · puis Saturne — le trou de ver attend 0,7 UA derrière elle (carte M, un clic : cible · 0 : approche)",
-  "H: the interface back": "H : réafficher l'interface",
+  "⇧H: the interface back": "⇧H : réafficher l'interface",
   "Ranger: {0}": "Ranger : {0}",
   "Ranger off": "Ranger retiré",
   "Cinematic mode: the liquid surface is on the wormhole's throat — turn the wormhole on, or pick “Cinematic: the liquid wormhole”":

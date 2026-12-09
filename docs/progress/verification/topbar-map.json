@@ -1,7 +1,7 @@
 {
  "source": "tests/e2e/topbar-map.e2e.test.ts (remote-results/topbar-map/report.json)",
- "date": "2026-12-09T03:38Z",
- "commit": "cb98c11db",
+ "date": "2026-12-09T04:19Z",
+ "commit": "3f4beb094",
  "machine": "M1 Max (this Mac)",
  "states": [
   {
@@ -42,6 +42,7 @@
     "hud-eclipses",
     "btn-sky",
     "btn-music",
+    "topbar-hide-ui",
     "topbar-capture",
     "btn-render",
     "btn-info",
@@ -91,6 +92,7 @@
     "btn-scenes",
     "btn-sky",
     "btn-music",
+    "topbar-hide-ui",
     "btn-info",
     "btn-help",
     "btn-tools",
@@ -129,6 +131,7 @@
     "btn-scenes",
     "btn-sky",
     "btn-music",
+    "topbar-hide-ui",
     "btn-info",
     "btn-help",
     "btn-tools",
@@ -164,6 +167,7 @@
     "btn-sky",
     "btn-music",
     "topbar-sound",
+    "topbar-hide-ui",
     "topbar-capture",
     "btn-render",
     "btn-info",
@@ -206,6 +210,7 @@
     "btn-scenes",
     "btn-sky",
     "btn-music",
+    "topbar-hide-ui",
     "btn-info",
     "btn-help",
     "btn-tools",
@@ -243,6 +248,7 @@
     "btn-sky",
     "btn-music",
     "topbar-sound",
+    "topbar-hide-ui",
     "topbar-capture",
     "btn-render",
     "btn-info",
@@ -275,6 +281,7 @@
    "more": [
     "topbar-observe",
     "btn-music",
+    "topbar-hide-ui",
     "btn-help"
    ]
   },
@@ -299,6 +306,7 @@
     "topbar-multiexposure",
     "btn-music",
     "topbar-sound",
+    "topbar-hide-ui",
     "topbar-capture",
     "btn-render",
     "btn-help",
@@ -343,6 +351,7 @@
     "hud-eclipses",
     "btn-sky",
     "btn-music",
+    "topbar-hide-ui",
     "btn-info",
     "btn-help",
     "btn-tools",
@@ -388,6 +397,7 @@
     "btn-scenes",
     "btn-sky",
     "btn-music",
+    "topbar-hide-ui",
     "btn-info",
     "btn-help",
     "btn-tools",
@@ -426,6 +436,7 @@
     "btn-scenes",
     "btn-sky",
     "btn-music",
+    "topbar-hide-ui",
     "btn-info",
     "btn-help",
     "btn-tools",
@@ -461,6 +472,7 @@
     "btn-sky",
     "btn-music",
     "topbar-sound",
+    "topbar-hide-ui",
     "topbar-capture",
     "btn-render",
     "btn-info",
@@ -503,6 +515,7 @@
     "btn-scenes",
     "btn-sky",
     "btn-music",
+    "topbar-hide-ui",
     "btn-info",
     "btn-help",
     "btn-tools",
@@ -540,6 +553,7 @@
     "btn-sky",
     "btn-music",
     "topbar-sound",
+    "topbar-hide-ui",
     "topbar-capture",
     "btn-render",
     "btn-info",
@@ -572,6 +586,7 @@
    "more": [
     "topbar-observe",
     "btn-music",
+    "topbar-hide-ui",
     "btn-help"
    ]
   },
@@ -596,6 +611,7 @@
     "topbar-multiexposure",
     "btn-music",
     "topbar-sound",
+    "topbar-hide-ui",
     "topbar-capture",
     "btn-render",
     "btn-help",
@@ -640,6 +656,7 @@
     "hud-eclipses",
     "btn-sky",
     "btn-music",
+    "topbar-hide-ui",
     "btn-info",
     "btn-help",
     "btn-tools",
@@ -681,6 +698,7 @@
     "btn-sky",
     "btn-music",
     "topbar-sound",
+    "topbar-hide-ui",
     "topbar-capture",
     "btn-render",
     "btn-info",
@@ -722,6 +740,7 @@
     "btn-scenes",
     "btn-sky",
     "btn-music",
+    "topbar-hide-ui",
     "btn-info",
     "btn-help",
     "btn-tools",
@@ -757,6 +776,7 @@
     "btn-sky",
     "btn-music",
     "topbar-sound",
+    "topbar-hide-ui",
     "topbar-capture",
     "btn-render",
     "btn-info",
@@ -799,6 +819,7 @@
     "btn-scenes",
     "btn-sky",
     "btn-music",
+    "topbar-hide-ui",
     "btn-info",
     "btn-help",
     "btn-tools",
@@ -836,6 +857,7 @@
     "btn-sky",
     "btn-music",
     "topbar-sound",
+    "topbar-hide-ui",
     "topbar-capture",
     "btn-render",
     "btn-info",
@@ -868,6 +890,7 @@
    "more": [
     "topbar-observe",
     "btn-music",
+    "topbar-hide-ui",
     "btn-help"
    ]
   },
@@ -892,6 +915,7 @@
     "topbar-multiexposure",
     "btn-music",
     "topbar-sound",
+    "topbar-hide-ui",
     "topbar-capture",
     "btn-render",
     "btn-help",
@@ -3719,6 +3743,216 @@
     }
    }
   },
+  "topbar-hide-ui": {
+   "id": "btn-hide",
+   "testid": "topbar-hide-ui",
+   "label": "Hide the interface (⇧H brings it back)",
+   "group": "tb-acts",
+   "shown": {
+    "ranger": [
+     "ship",
+     "foot",
+     "free",
+     "photo"
+    ],
+    "f35": [
+     "ship",
+     "foot",
+     "free",
+     "photo"
+    ],
+    "a320": [
+     "ship",
+     "foot",
+     "free",
+     "photo"
+    ]
+   },
+   "inMore": [
+    "ranger/ship/1440",
+    "ranger/ship/1024",
+    "ranger/foot/1440",
+    "ranger/foot/1024",
+    "ranger/free/1440",
+    "ranger/free/1024",
+    "ranger/photo/1440",
+    "ranger/photo/1024",
+    "f35/ship/1440",
+    "f35/ship/1024",
+    "f35/foot/1440",
+    "f35/foot/1024",
+    "f35/free/1440",
+    "f35/free/1024",
+    "f35/photo/1440",
+    "f35/photo/1024",
+    "a320/ship/1440",
+    "a320/ship/1024",
+    "a320/foot/1440",
+    "a320/foot/1024",
+    "a320/free/1440",
+    "a320/free/1024",
+    "a320/photo/1440",
+    "a320/photo/1024"
+   ],
+   "effects": {
+    "ranger/ship": {
+     "opened": [],
+     "windows": [],
+     "flags": [
+      "+hide-ui"
+     ],
+     "actions": [],
+     "z": null,
+     "escCloses": null,
+     "reachable": null,
+     "clickCloses": null,
+     "left": []
+    },
+    "ranger/foot": {
+     "opened": [],
+     "windows": [],
+     "flags": [
+      "+hide-ui"
+     ],
+     "actions": [],
+     "z": null,
+     "escCloses": null,
+     "reachable": null,
+     "clickCloses": null,
+     "left": []
+    },
+    "ranger/free": {
+     "opened": [],
+     "windows": [],
+     "flags": [
+      "+hide-ui"
+     ],
+     "actions": [],
+     "z": null,
+     "escCloses": null,
+     "reachable": null,
+     "clickCloses": null,
+     "left": []
+    },
+    "ranger/photo": {
+     "opened": [],
+     "windows": [],
+     "flags": [
+      "+hide-ui"
+     ],
+     "actions": [],
+     "z": null,
+     "escCloses": null,
+     "reachable": null,
+     "clickCloses": null,
+     "left": []
+    },
+    "f35/ship": {
+     "opened": [],
+     "windows": [],
+     "flags": [
+      "+hide-ui"
+     ],
+     "actions": [],
+     "z": null,
+     "escCloses": null,
+     "reachable": null,
+     "clickCloses": null,
+     "left": []
+    },
+    "f35/foot": {
+     "opened": [],
+     "windows": [],
+     "flags": [
+      "+hide-ui"
+     ],
+     "actions": [],
+     "z": null,
+     "escCloses": null,
+     "reachable": null,
+     "clickCloses": null,
+     "left": []
+    },
+    "f35/free": {
+     "opened": [],
+     "windows": [],
+     "flags": [
+      "+hide-ui"
+     ],
+     "actions": [],
+     "z": null,
+     "escCloses": null,
+     "reachable": null,
+     "clickCloses": null,
+     "left": []
+    },
+    "f35/photo": {
+     "opened": [],
+     "windows": [],
+     "flags": [
+      "+hide-ui"
+     ],
+     "actions": [],
+     "z": null,
+     "escCloses": null,
+     "reachable": null,
+     "clickCloses": null,
+     "left": []
+    },
+    "a320/ship": {
+     "opened": [],
+     "windows": [],
+     "flags": [
+      "+hide-ui"
+     ],
+     "actions": [],
+     "z": null,
+     "escCloses": null,
+     "reachable": null,
+     "clickCloses": null,
+     "left": []
+    },
+    "a320/foot": {
+     "opened": [],
+     "windows": [],
+     "flags": [
+      "+hide-ui"
+     ],
+     "actions": [],
+     "z": null,
+     "escCloses": null,
+     "reachable": null,
+     "clickCloses": null,
+     "left": []
+    },
+    "a320/free": {
+     "opened": [],
+     "windows": [],
+     "flags": [
+      "+hide-ui"
+     ],
+     "actions": [],
+     "z": null,
+     "escCloses": null,
+     "reachable": null,
+     "clickCloses": null,
+     "left": []
+    },
+    "a320/photo": {
+     "opened": [],
+     "windows": [],
+     "flags": [
+      "+hide-ui"
+     ],
+     "actions": [],
+     "z": null,
+     "escCloses": null,
+     "reachable": null,
+     "clickCloses": null,
+     "left": []
+    }
+   }
+  },
   "topbar-capture": {
    "id": "btn-capture",
    "testid": "topbar-capture",
@@ -3774,10 +4008,8 @@
      "escCloses": true,
      "reachable": true,
      "clickCloses": false,
-     "left": [
-      "render:held"
-     ],
-     "render": 6.9
+     "left": [],
+     "render": 6.2
     },
     "ranger/foot": {
      "opened": [
@@ -3795,10 +4027,8 @@
      "escCloses": true,
      "reachable": true,
      "clickCloses": false,
-     "left": [
-      "render:held"
-     ],
-     "render": 4.1
+     "left": [],
+     "render": 5.1
     },
     "ranger/free": {
      "opened": [
@@ -3816,10 +4046,8 @@
      "escCloses": true,
      "reachable": true,
      "clickCloses": false,
-     "left": [
-      "render:held"
-     ],
-     "render": 3.1
+     "left": [],
+     "render": 3.6
     },
     "ranger/photo": {
      "opened": [
@@ -3837,10 +4065,8 @@
      "escCloses": true,
      "reachable": true,
      "clickCloses": false,
-     "left": [
-      "render:held"
-     ],
-     "render": 3.3
+     "left": [],
+     "render": 3.8
     },
     "f35/ship": {
      "opened": [
@@ -3859,9 +4085,9 @@
      "reachable": true,
      "clickCloses": false,
      "left": [
-      "render:held"
+      "render:running (chip)"
      ],
-     "render": 60.1
+     "render": 31.3
     },
     "f35/foot": {
      "opened": [
@@ -3879,10 +4105,8 @@
      "escCloses": true,
      "reachable": true,
      "clickCloses": false,
-     "left": [
-      "render:held"
-     ],
-     "render": 4.1
+     "left": [],
+     "render": 3.6
     },
     "f35/free": {
      "opened": [
@@ -3900,10 +4124,8 @@
      "escCloses": true,
      "reachable": true,
      "clickCloses": false,
-     "left": [
-      "render:held"
-     ],
-     "render": 3.6
+     "left": [],
+     "render": 3.5
     },
     "f35/photo": {
      "opened": [
@@ -3921,10 +4143,8 @@
      "escCloses": true,
      "reachable": true,
      "clickCloses": false,
-     "left": [
-      "render:held"
-     ],
-     "render": 3.7
+     "left": [],
+     "render": 3.1
     },
     "a320/ship": {
      "opened": [
@@ -3943,9 +4163,9 @@
      "reachable": true,
      "clickCloses": false,
      "left": [
-      "render:held"
+      "render:running (chip)"
      ],
-     "render": 18.9
+     "render": 18.1
     },
     "a320/foot": {
      "opened": [
@@ -3963,10 +4183,8 @@
      "escCloses": true,
      "reachable": true,
      "clickCloses": false,
-     "left": [
-      "render:held"
-     ],
-     "render": 4.4
+     "left": [],
+     "render": 3.8
     },
     "a320/free": {
      "opened": [
@@ -3984,10 +4202,8 @@
      "escCloses": true,
      "reachable": true,
      "clickCloses": false,
-     "left": [
-      "render:held"
-     ],
-     "render": 3.6
+     "left": [],
+     "render": 3.9
     },
     "a320/photo": {
      "opened": [
@@ -4005,10 +4221,8 @@
      "escCloses": true,
      "reachable": true,
      "clickCloses": false,
-     "left": [
-      "render:held"
-     ],
-     "render": 4.1
+     "left": [],
+     "render": 3.3
     }
    }
   },
