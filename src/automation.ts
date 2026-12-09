@@ -45,7 +45,7 @@ import type { GameTools } from "./game/tools";
 import { BENCH_SCENES, estimateSeconds, type KerrBench } from "./bench/runner";
 import { BENCH_ITEMS } from "./bench/suites";
 import type { BenchMode, SuiteId } from "./bench/report";
-import { vram } from "./bench/vram";
+import { vram, vramCensus } from "./bench/vram";
 import type { Mission } from "./mission";
 import type { CockpitScreens } from "./ui/cockpitscreens";
 import type { SoundDirector } from "./audio/director";
@@ -587,6 +587,8 @@ export function installBh(c: BhContext) {
         items: BENCH_ITEMS.map((i) => `${i.suite}/${i.id} (${i.depth})`),
         estimate: (mode: BenchMode, suites: SuiteId[]) => estimateSeconds(mode, suites),
         vram,
+        /** the live GPU allocations by label, largest first (`#vram` in the address, or the bench page) */
+        vramCensus,
       },
       settings,
       renderer,

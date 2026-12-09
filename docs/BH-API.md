@@ -3721,6 +3721,19 @@ await app.js(`__bh.bench.vram()?.peakMiB ?? null`);
 ```
 *Used in:* `scripts/bench.ts` (`__bh.bench.vram()?.peakMiB` printed after the run)
 
+The hook is installed on the bench page or with **`#vram`** in the address (e.g. `#scene=game:artemis&vram`).
+
+### `__bh.bench.vramCensus(top = 40)` → `{ label, kind, n, mib, peakMiB }[] | null`
+
+The live allocations by label (unlabelled ones by kind and format or usage), largest first: how many live, their MiB now
+and at their most (9 Dec 2026, PLAN-REGLAGES-MACHINES M1/M2 — what fills the iPad's GPU memory before it is lost). The same
+estimate as `vram()` (descriptors, not the driver's figure). Null without the hook.
+
+```js
+__bh.bench.vramCensus(10)
+```
+*Used in:* `scripts/ipad.ts diag` (with `--vram`).
+
 ---
 
 

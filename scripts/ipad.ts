@@ -337,7 +337,12 @@ const REPORT = `const r = {}; try { for (let i = 0; i < localStorage.length; i++
 async function diag(ipad: IPad) {
   // (--direct: the scene's page loaded at once — no title page booting its own device first, then left 1.5 s later)
   const direct = argv.includes("--direct");
-  await ipad.go(direct ? `scene=${arg("scene", "game:artemis")}` : "");
+  // (--vram: the app's allocation hook on — `#vram` —, its total each poll, its census by label printed at the loss and the end;
+  //  --until-loss: stop at the first GPU loss — no reload chain)
+  const vramOn = argv.includes("--vram");
+  const untilLoss = argv.includes("--until-loss");
+  const sceneHash = (s: string) => `scene=${s}${vramOn ? "&vram" : ""}`;
+  await ipad.go(direct ? sceneHash(arg("scene", "game:artemis")) : "");
   say(`loaded ${URL}${direct ? " (the scene at once)" : ""}`);
   // (before the app boots: the report left by the last session, untouched)
   await Bun.sleep(1500);
@@ -347,10 +352,18 @@ async function diag(ipad: IPad) {
   console.log(`DIAG-ADAPTER ${JSON.stringify(adapter)}`);
   const scene = arg("scene", "");
   if (!scene) return true;
-  if (!direct) await ipad.go(`scene=${scene}`);
+  if (!direct) await ipad.go(sceneHash(scene));
   const watch = Number(arg("watch", "60"));
   const t = Date.now();
   let up = false;
+  // biome-ignore lint/suspicious/noExplicitAny: the page's census, printed as it came
+  let census: any = null;
+  const printCensus = (when: string) => {
+    if (!census) return;
+    console.log(`DIAG-CENSUS ${when}`);
+    for (const e of census as { label: string; kind: string; n: number; mib: number; peakMiB: number }[])
+      console.log(`  ${e.mib.toFixed(1).padStart(8)} MiB (peak ${e.peakMiB.toFixed(1)}) ×${e.n} ${e.kind} ${e.label}`);
+  };
   await ipad.watchErrors().catch(() => {});
   while (Date.now() - t < watch * 1000) {
     const s = await ipad
@@ -362,7 +375,21 @@ async function diag(ipad: IPad) {
       .catch((e) => ({ lost: String(e).slice(0, 200) }));
     say(`  ${JSON.stringify(s)}`);
     if ("lost" in s) break;
+    const lostNow = s.status === "failed" || /^device-lost/.test(String(s.last?.kind ?? ""));
+    if (lostNow) {
+      printCensus("before the loss (the last poll's)");
+      if (untilLoss) break;
+    }
+    if (vramOn) census = await ipad.js("try { return __bh.bench.vramCensus(30); } catch { return null; }").catch(() => census);
     if (!up && s.loading === "done") {
+      // (the scene's, not the title's — Sam, 9 Dec 2026: a page reloaded by Safari at the start, its address without the scene,
+      //  showed the title and the run measured nothing; said INVALID and stopped)
+      const title = await ipad.js(`const n = document.querySelector(".tt-name"); return !!(n && n.offsetParent);`).catch(() => false);
+      if (title) {
+        say("INVALID: the title screen is showing, not the scene (the page reloaded without its address?) — nothing measured");
+        await ipad.shot("invalid-title");
+        return false;
+      }
       up = true;
       await ipad.shot(scene.replace(/[^a-z0-9]+/gi, "-"));
       // (--eval <js>: run once the scene is up — a place, a craft, a setting —, its answer printed)
@@ -376,6 +403,7 @@ async function diag(ipad: IPad) {
     await ipad.errors().catch(() => {});
     await Bun.sleep(5000);
   }
+  printCensus("at the end");
   const after = await ipad.js(REPORT).catch((e) => ({ error: String(e) }));
   console.log(`DIAG-AFTER ${JSON.stringify(after)}`);
   return up;
