@@ -162,7 +162,8 @@ l'état d'une mission ou d'un combat **non sauvé, dit** ; le réseau **« entre
   - ACTV-2 renvoie à ACT-1, ACTV-3 à FLT-2, ACTV-5 à ACT-2. Le BFS A-P1…A-P4 est retiré.
   - META-12 lit la table. La machine du guidage perd l'arête « figure → autopilote de guerre », devenue impossible :
     517/690, 173 trous.
-  - Nouveau domaine `activities` dans le banc de mutation.
+  - Nouveau domaine `activities` dans le banc de mutation : 9/10, puis **8/8 = 100 %** une fois retirée une
+    composition qui ne changeait rien au jeu (le survivant).
 - **État de preuve** : implémenté et vérifié statiquement et par tests.
   - Explorateur des activités : 6/6. Ses trois témoins de mutation (ACT-1, ACT-2, FLT-2) voient chacun leur défaut ; le
     passage nominal (26 états, 0 cause) sert de témoin négatif.

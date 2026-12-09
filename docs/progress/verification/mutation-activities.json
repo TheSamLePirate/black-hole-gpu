@@ -1,0 +1,17 @@
+{
+ "domain": "activities",
+ "text": "the activities' one authority: controller/activity.ts (takeActivity, leaveActivities, the compositions), course.ts lessonFlying",
+ "date": "2026-12-09T01:26:34.298Z",
+ "commit": "9c6aee42b",
+ "dirty": true,
+ "host": "MacBook-Pro-de-olivier",
+ "mutants": 8,
+ "killed": 8,
+ "score": 1,
+ "threshold": 0.9,
+ "verify": [
+  "bun test tests/verify/activities-explore.test.ts -t begun in every order|the starts reach|compositions by design"
+ ],
+ "equivalent": [],
+ "survivors": []
+}

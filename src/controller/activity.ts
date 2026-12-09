@@ -46,16 +46,12 @@ function partOf(c: CameraController, id: ActivityId, o: ActivityPart): boolean {
   return false;
 }
 
-/** Part of another one under way, by design (read from the activity's own state). */
-export function activityComposed(c: CameraController, id: ActivityId): boolean {
-  if (id === "aero") return partOf(c, id, { fig: c.aero?.id ?? c.aeroPending?.id });
-  if (id === "qual") return partOf(c, id, { ofMission: c.qual?.ofMission });
-  return false;
-}
-
-/** The activities under way, those composed into another left out (at most one: ACT-1). */
-export function activitiesOn(c: CameraController): ActivityId[] {
-  return ACTIVITIES.filter((a) => a.on(c) && !activityComposed(c, a.id)).map((a) => a.id);
+/** Part of another one under way, by design, read from the activity's own state: a figure lesson's figure, kept when the
+ *  lesson begins after it (the page begins the figure first). (A mission's qualification needs no such reading: any other
+ *  start ends the mission first — it comes before in the table —, the qualification then a part of nothing. The mutation
+ *  bench found that reading changed no behaviour, 9 Dec 2026: taken out.) */
+function activityComposed(c: CameraController, id: ActivityId): boolean {
+  return id === "aero" && partOf(c, id, { fig: c.aero?.id ?? c.aeroPending?.id });
 }
 
 /** `id` begun: every other activity ended — the last one begun wins —, but those composed into one under way (a lesson's

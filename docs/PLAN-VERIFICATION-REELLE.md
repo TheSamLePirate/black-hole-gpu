@@ -924,9 +924,27 @@ Aucune ne fait tourner le jeu ; le message final le dit et renvoie à `check:exp
   - 24 fichiers de tests unitaires (leçons, voltige, défis, qualifications, missions, combat, espace, TARS, guerre,
     équipage, graphe) : 158/158.
   - `activities-graph --check` : 0 violation. `tsc` : vert.
+  - **Banc de mutation `activities`** : 9/10 au premier passage. Le survivant, la composition « qualification d'une
+    mission » relue depuis l'état, ne changeait rien au jeu : toute autre activité arrête d'abord la mission. Elle est
+    retirée, avec `activitiesOn` qui n'avait pas d'appelant. Résultat : **8/8 = 100 %**
+    (`docs/progress/verification/mutation-activities.json`).
 - **Non vérifié.**
   - Aucun e2e ne lance deux activités à la suite dans la vraie page, ni ⌫ pendant une démonstration de l'école.
   - Les activités spatiales sont dans la table, mais l'explorateur ne les lance pas : il lui faudrait un monde de vaisseau.
+- **Problème ouvert, antérieur à ce lot : `bun run check:explore` n'est pas stable en série.** Les 20 fichiers enchaînés
+  dans un même processus (M1 Max) échouent sur 3 tests : la ligne de base GRD-1/GRD-5 de `a320-ground-explore`, la grille
+  `aar-law-explore` (`assisted/left/6000/windy/pull-back` dépasse le panier de 4 m) et le cliquet de couverture de
+  `flight-explore` (511 arêtes au lieu de 517).
+  - Les mêmes 3 échecs apparaissent sur HEAD sans ce lot (`034a2db40`, copie de travail à part). Chacun passe seul et par
+    paires.
+  - Le préfixe exact (8 fichiers, puis le sol) échoue une fois sur quatre. Retirer n'importe lequel des 8 fichiers le fait
+    passer. Ce n'est donc pas une fuite d'un fichier précis : le résultat dépend du temps réel, c'est-à-dire de la charge.
+  - Hypothèse pour le sol, **non démontrée**. Le test neutralise `onJetStart`, si bien que le F-35 naît à la pose de l'A320
+    en plein repoussage (≈ 0,85 m/s) et doit s'arrêter en 2 s. L'arrêt dépend du sol chargé, et le relief arrive de façon
+    asynchrone. Le trafic tient aussi un budget de temps réel par image (`traffic.ts`).
+  - La CI (fichiers en parallèle) ne le voit pas. À traiter au prochain lot : rendre ces trois tests indépendants de
+    l'horloge murale (relief attendu explicitement, trafic sur l'horloge de la simulation), puis vérifier par trois passages
+    de la série complète.
 
 ## 5 quattuordecies. V8 : les ordres de l'équipage sur le vrai contrôleur (8 déc. 2026, M1 Max)
 
