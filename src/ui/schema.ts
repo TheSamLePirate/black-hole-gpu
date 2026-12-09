@@ -2087,6 +2087,23 @@ export const SCHEMA: ControlDef[] = [
       "lightening small machine ipad tablet memory scenery cells far buildings streets flow pace one at a time allegement petite machine memoire cellules flot",
   },
   {
+    key: "lightSceneryOnce",
+    type: "choice",
+    section: "render",
+    group: "Small machines",
+    label: "Lightening: the full scenery built once",
+    advanced: true,
+    effect: "none",
+    options: [
+      { value: "auto", label: "Auto (small machines)" },
+      { value: "on", label: "On" },
+      { value: "off", label: "Off" },
+    ],
+    help: "The full scenery around you waits until the streets around it are prepared (two minutes at most), then is built once with them; the quick first scenery stays shown meanwhile. Without it, the full scenery is built first, then built whole again when its streets arrive, the old one still held. Nothing is left out: the full scenery arrives later. On the iPad over Los Angeles, that second build closed the browser's graphics process. Auto: on a modest device.",
+    keywords:
+      "lightening small machine ipad tablet memory scenery full scene build once streets wait rebuild allegement petite machine memoire decor complet une fois rues",
+  },
+  {
     key: "lightSky",
     type: "choice",
     section: "render",

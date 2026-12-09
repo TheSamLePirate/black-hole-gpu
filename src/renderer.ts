@@ -4679,6 +4679,8 @@ export class Renderer {
     const cellLimit = flow ? CELL_JOBS_FLOW : stream ? CELL_JOBS_LIGHT : 0;
     if (cellLimit !== (cellGate.bounded ? cellGate.stats().limit : 0)) cellGate.setLimit(cellLimit);
     if ((flow ? CELL_FLOW_SPACING_MS : 0) !== cellGate.spacingMs) cellGate.setSpacing(flow ? CELL_FLOW_SPACING_MS : 0);
+    // (lightSceneryOnce: the full scene asked once its street cells are in — built once, not again when they come)
+    this.earthScenery.streetsFirst = lightOn(s.lightSceneryOnce, this.tier);
     this.earthScenery.fetchCacheMiB = stream ? SCENE_FETCH_CACHE_LIGHT_MIB : 0;
     // (lightSceneryBuild: the scene's build takes its turn at the cells' gate alone — the two never at once)
     const build = lightOn(s.lightSceneryBuild, this.tier);

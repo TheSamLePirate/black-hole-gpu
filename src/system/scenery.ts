@@ -9,6 +9,7 @@ import { cartToGeodetic, geodeticToCart, WGS84_A, WGS84_F } from "./ellipsoid";
 import { EARTH_RUNWAYS, runwayLevelMovesSince, runwayLevelsRev } from "../game/sites";
 import { GRADE_REACH, type GradeRunway, RUNWAY_GRADE } from "../game/runway-grade";
 import { geoidN } from "./geoid-grid";
+import { tilesWithin } from "./ign-canopy";
 import { PIECE_M, TRAFFIC_REACH_M, trafficRunwayMask } from "./traffic";
 import {
   D,
@@ -49,6 +50,17 @@ export function sceneryShader(code: string, supported: boolean) {
 const CENTRE_HOLD_M = 1500;
 /** (review A3) a scene made again for the street cells it lacked at most this often [ms] */
 const STREET_REBUILD_MS = 20_000;
+/** (lightSceneryOnce, PLAN-REGLAGES-MACHINES M2, Sam's decision of 9 Dec 2026: small machines only) the street cells a full scene
+ *  waits for about its centre: within its roads' reach (scenery-worker.ts CELL_ROAD_REACH_M, a square of ±2.5 km — its corners at
+ *  3.54 km) and a margin, as a film's first scene (readiness.ts NEAR_FIRST_M) [m]; and how long it waits for them at most [ms] */
+export const STREETS_FIRST_M = 3700;
+export const STREETS_FIRST_CAP_MS = 120_000;
+/** How many of the street cells about a full scene's centre [° WGS84] the streets' pool has not handed yet (lightSceneryOnce). */
+export function streetsFirstMissing(lat: number, lon: number, has: (x: number, y: number) => boolean): number {
+  let n = 0;
+  for (const { x, y } of tilesWithin(15, lat, lon, STREETS_FIRST_M)) if (!has(x, y)) n++;
+  return n;
+}
 /** the quick first scene's box, a share of the reach's (~2 km round its centre at the very far reach), asked while no drawn
  *  scene covers the camera — the camera outside the square, or none drawn: a first arrival, a jump —:
  *  the near buildings, roads and trees in a fraction of the full scene's time, the full one right after; not when a flight
@@ -378,6 +390,19 @@ export class EarthScenery {
       performance.now() - this.attempted < 3000
     )
       return;
+    // (lightSceneryOnce: a full scene asked once its street cells are in — made without them, it was made whole again when they came,
+    // the old one still held: on the iPad over KLAX, that second build closed Safari's GPU process, two runs of two, 9 Dec 2026; the
+    // quick scene drawn meanwhile; 120 s at most for a place, then made as it stands. A film's focus prepares its own cells.)
+    if (this.streetsFirst && !quick && !F && this.cellRoads) {
+      const now = performance.now();
+      if (this.holdKey !== c.key) {
+        this.holdKey = c.key;
+        this.holdSince = now;
+      }
+      const has = this.streetHas;
+      this.streetsFirstWaiting = now - this.holdSince < STREETS_FIRST_CAP_MS ? (has ? streetsFirstMissing(c.lat, c.lon, has) : 1) : 0;
+      if (this.streetsFirstWaiting > 0) return;
+    } else this.streetsFirstWaiting = 0;
     if (key !== this.requested) this.failures = 0;
     this.requested = key;
     this.requestedCentre = c;
@@ -670,6 +695,12 @@ export class EarthScenery {
   private streetRebuiltAt = -Infinity;
   /** whether the streets' pool has handed a cell already (renderer: CellPool.has) */
   streetHas: ((x: number, y: number) => boolean) | null = null;
+  /** (lightSceneryOnce — renderer.ts from settings) a full scene asked only once the street cells about its centre are in */
+  streetsFirst = false;
+  /** (lightSceneryOnce) the street cells the next full scene waits for (0: none, or not held) */
+  streetsFirstWaiting = 0;
+  private holdKey = "";
+  private holdSince = 0;
   /** (PLAN-RENDU-VIDEO-AAA RV8) the clock the streets' rebuilds keep their rhythm by [ms]: the wall's (performance.now) as the game
    *  plays; a film's (frameclock.ts frameNow — one step a frame) while one is captured — renderer.ts sets it. On the wall, a film's
    *  frame of 20–30 s made each frame a street revision, so a new full scene (~30 s with Luxembourg-ville's forests), its frames held
@@ -814,6 +845,8 @@ export class EarthScenery {
     const P = this.progress;
     if (this.busy)
       return `building a ${kind(this.requested)} scene (${P?.step ?? "?"}${P?.of ? ` ${P.done ?? 0}/${P.of}` : ""}, ${((performance.now() - this.attempted) / 1000).toFixed(1)} s)`;
+    if (this.wanted && this.streetsFirstWaiting > 0)
+      return `the full scene waits for ${this.streetsFirstWaiting} street cell(s) (lightSceneryOnce, ${((performance.now() - this.holdSince) / 1000).toFixed(0)} s)`;
     if (this.wanted)
       return `a new scene wanted (${this.applied ? `${kind(this.applied)} drawn` : "none drawn"}, next ${this.fastFlight() ? "quick" : "full"}, ${this.lastError ? `error: ${this.lastError}` : `last asked ${((performance.now() - this.attempted) / 1000).toFixed(1)} s ago`})`;
     return this.pending ? "just drawn" : "";
@@ -923,6 +956,8 @@ export class EarthScenery {
       /** (review A3) the street cells the drawn scene wanted and lacked, still awaited; the scene's street revision (bumped as they come) */
       streetMissing: this.streetMissing.size,
       streetRevision: this.streetRevision,
+      /** (lightSceneryOnce) the street cells the next full scene waits for */
+      streetsFirstWaiting: this.streetsFirstWaiting,
       /** (PLAN-J8 J8-RP RP9) the catenary masts */
       catenaryMasts: d?.catenaryMasts ?? 0,
       keptReachM: d?.keptReachM ?? 0,

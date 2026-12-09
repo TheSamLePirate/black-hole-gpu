@@ -1083,7 +1083,11 @@ chaque image touchée, profileur sur chaque image, médianes de 40 images profil
   (+1 ligne dans chaque noyau) au profit du seul test de genre dans `liteMaterial`. Coût GPU **non mesuré**.
 - **Chargement** : le worker du décor ne prépare plus de cellule « rue » lui-même (e633d82b : bâtiments absents, génération
   0, réseau en série dans la scène) ; il nomme les cellules absentes ou incomplètes (`streetMissing`), la scène est
-  redemandée quand le pool des rues les rend (`scenery.ts streetCellArrived`, au plus toutes les 20 s) ;
+  redemandée quand le pool des rues les rend (`scenery.ts streetCellArrived`, au plus toutes les 20 s) ; **`lightSceneryOnce`**
+  (9 déc. 2026, décision de Sam, auto au tier ≤ 1, le standard inchangé) : la scène complète n'est demandée qu'une fois les cellules
+  de rues à 3,7 km de son centre rendues (`STREETS_FIRST_M`, 120 s au plus, `streetsFirstWaiting`), la scène rapide dessinée
+  en attendant — un seul build au lieu de deux (sur l'iPad à KLAX, le second, l'ancien décor encore tenu, fermait le processus
+  GPU : 2 runs sur 2) ; gain non mesuré au moment du lot ;
   `streetCellComplete` (drapeau `CellStreetFlag.Built`) refuse les cellules incomplètes du cache.
 - **CPU, routes des tabliers** : le bit `ROAD_ON_BRIDGE` (32768, `road-markings.ts`) écarte leurs segments de l'exclusion
   des arbres, des décalques et du contact « exclu » ; un tablier n'exclut les arbres que si son intrados est à moins de

@@ -281,6 +281,9 @@ une soumission par passe pour isoler celle qui dure, et la bissection par les le
   les couches des cellules, pas de kill en 330 s (2 runs), avec leur flot (15 cellules en 5 s) la mémoire disponible perd 500 Mio et
   iOS le ferme. Décision de Sam : **`lightCellsFlow`** (petites machines, son réglage) — les cellules préparées une à une, 250 ms entre
   deux (`cellGate` `setLimit(1)`, `setSpacing(250)`) ; rien de retiré, la ville lointaine arrive plus lentement. Non mesuré à l'écriture.
+  Mesuré ensuite (2 runs) : le flot passe, le kill se déplace au second build complet du décor quand ses cellules de rues arrivent
+  (`streetRevision`). Décision de Sam : **`lightSceneryOnce`** (petites machines, son réglage) — la scène complète attend les cellules
+  de rues à 3,7 km de son centre (120 s au plus), construite une seule fois ; la scène rapide reste affichée. Non mesuré à l'écriture.
 
 ## 0 quater. Le banc de l'iPad : l'arbre local et le cache du lab (9 décembre 2026, décisions de Sam)
 
