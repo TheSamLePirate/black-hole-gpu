@@ -6638,9 +6638,13 @@ async function main() {
     // (with the dynamic resolution — the Game quality turns it on, any quality may —, the image within
     // the hardware tier's pixel budget, then its scale; without it the ratio asked for: the still image
     // is the point)
-    const ratio = dynamicResolutionOn(settings)
-      ? cappedRatio(settings.pixelRatio, canvas.clientWidth, canvas.clientHeight, renderer.tier.capMpx)
-      : settings.pixelRatio;
+    // (on a modest machine — tier ≤ 1: a tablet, a phone, an integrated GPU — the budget is a ceiling always: 9 Dec 2026, the
+    // iPad's first resize, dynamic resolution not yet on, made its targets at the canvas's full 4.06 Mpx — 210 MiB of buffers,
+    // the page's peak — before the game's 0.9; its memory is what jetsam judges — PLAN-REGLAGES-MACHINES M2)
+    const ratio =
+      dynamicResolutionOn(settings) || renderer.tier.level <= 1
+        ? cappedRatio(settings.pixelRatio, canvas.clientWidth, canvas.clientHeight, renderer.tier.capMpx)
+        : settings.pixelRatio;
     // (the canvas at the display's size; the image rendered at its scale of it — upscaled by the display
     // pass, not by the browser: R10. A film's: its own size × its ratio)
     const w = studioFrame ? Math.round(studioFrame.width * studioFrame.ratio) : Math.round(canvas.clientWidth * ratio);
