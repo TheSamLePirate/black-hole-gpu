@@ -3656,7 +3656,7 @@ Kerr Score. The screen of the bench is at `…/#bench`. Times in the report are 
 | `items` | `string[]` | the suites' items as `"suite/id (depth)"` (36) |
 | `item(id, mode?)` | `(id: string, mode: BenchMode = "quick") => Promise<SceneReport>` | one suite item by its id, at a depth |
 | `estimate(mode, suites)` | `(mode: BenchMode, suites: SuiteId[]) => number` | the run's estimated wall time [s] (shown before the start) |
-| `vram()` | `() => {mib, peakMiB} \| null` | the GPU memory measured (MiB); null when not measured |
+| `vram()` | `() => {mib, peakMiB, gpuWrittenMiB} \| null` | the GPU memory measured (MiB), of it the textures the GPU writes; null when not measured |
 
 `BenchMode` is `"quick" | "standard" | "complete" | "full"` (deeper = more warm-up and more sweeps). `SuiteId` is
 `"core" | "worlds" | "vessels" | "weather" | "flights"`. `run` measures the core scenes only unless `suites` is given
@@ -3718,10 +3718,13 @@ at the deep depths, and the items. The screen shows it before a run starts.
 await app.js(`Math.round(__bh.bench.estimate("quick", ["core"]))`);
 ```
 
-### `__bh.bench.vram` → `() => { mib: number; peakMiB: number } \| null`
+### `__bh.bench.vram` → `() => { mib: number; peakMiB: number; gpuWrittenMiB: number } \| null`
 
 The GPU memory the app has allocated (its buffers and textures, MiB), and its peak since the start. Null when the
 allocation hook is not installed (no GPU device, or not measured yet). `scripts/bench.ts` reads it once after the run.
+`gpuWrittenMiB` (9 Dec 2026): of `mib`, the textures the GPU writes itself (usage `RENDER_ATTACHMENT` or `STORAGE_BINDING`),
+never uploaded by the page — on the iPad the suspects of the GPU process's own memory. In `vramCensus`, such a texture's
+label ends in « · gpu », and an unlabelled one is named by its format, its size and its caller (`texture rgba16float 1366×1024 @f@chunk…`).
 
 ```js
 await app.js(`__bh.bench.vram()?.peakMiB ?? null`);

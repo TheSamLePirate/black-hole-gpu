@@ -694,7 +694,7 @@ async function diag(ipad: IPad) {
       }
       if (untilLoss) break;
     }
-    if (vramOn) census = await ipad.js("try { return __bh.bench.vramCensus(30); } catch { return null; }").catch(() => census);
+    if (vramOn) census = await ipad.js("try { return __bh.bench.vramCensus(60); } catch { return null; }").catch(() => census);
     if (!up && s.loading === "done") {
       // (the scene's, not the title's — Sam, 9 Dec 2026: a page reloaded by Safari at the start, its address without the scene,
       //  showed the title and the run measured nothing; said INVALID and stopped)

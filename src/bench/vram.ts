@@ -33,11 +33,15 @@ const BYTES: Record<string, number> = {
 
 let total = 0;
 let peak = 0;
+/** (of `total`) the textures the GPU writes itself — render attachments, storage —, never uploaded by the page */
+let gpuWritten = 0;
 let installed = false;
 
-/** The page's GPU allocations now and at their peak [MiB] (null: the hook not installed). */
-export function vram(): { mib: number; peakMiB: number } | null {
-  return installed ? { mib: total / 2 ** 20, peakMiB: peak / 2 ** 20 } : null;
+/** The page's GPU allocations now and at their peak [MiB], and of them the textures the GPU writes (render targets, storage:
+ *  `gpuWrittenMiB` — on the iPad, 9 Dec 2026, the suspects of the GPU process's own memory, a buffer or texture the page writes
+ *  counting in the page's) (null: the hook not installed). */
+export function vram(): { mib: number; peakMiB: number; gpuWrittenMiB: number } | null {
+  return installed ? { mib: total / 2 ** 20, peakMiB: peak / 2 ** 20, gpuWrittenMiB: gpuWritten / 2 ** 20 } : null;
 }
 
 /** One kind of allocation in the census: its label (or, unlabelled, its kind and format/usage), how many live, their bytes. */
@@ -68,10 +72,11 @@ export function vramCensus(top = 40): VramEntry[] | null {
 export function installVramHook() {
   if (installed || typeof GPUDevice === "undefined") return;
   installed = true;
-  const live = new WeakMap<object, { n: number; key: string }>();
-  const add = (o: object, n: number, kind: "texture" | "buffer", key: string) => {
-    live.set(o, { n, key });
+  const live = new WeakMap<object, { n: number; key: string; gpu: boolean }>();
+  const add = (o: object, n: number, kind: "texture" | "buffer", key: string, gpu = false) => {
+    live.set(o, { n, key, gpu });
     total += n;
+    if (gpu) gpuWritten += n;
     peak = Math.max(peak, total);
     let e = byLabel.get(key);
     if (!e) byLabel.set(key, (e = { label: key, kind, n: 0, mib: 0, peakMiB: 0, bytes: 0, peakBytes: 0 }));
@@ -89,11 +94,15 @@ export function installVramHook() {
       h = s.height ?? s[1] ?? 1,
       l = s.depthOrArrayLayers ?? s[2] ?? 1;
     const mips = (d.mipLevelCount ?? 1) > 1 ? 4 / 3 : 1;
+    // (written by the GPU — a render attachment, a storage texture —: marked « gpu »; an unlabelled one named by its size and its
+    // caller, the 18 rgba16float of the iPad's census, 9 Dec 2026, told apart)
+    const gpu = (d.usage & (GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.STORAGE_BINDING)) !== 0;
     add(
       t,
       w * h * l * (BYTES[d.format] ?? 4) * mips * Math.max(1, d.sampleCount ?? 1),
       "texture",
-      d.label || `texture ${d.format}${l > 1 ? ` ×${l}` : ""}`,
+      `${d.label || `texture ${d.format} ${w}×${h}${l > 1 ? `×${l}` : ""} ${callerOf()}`}${gpu ? " · gpu" : ""}`,
+      gpu,
     );
     return t;
   };
@@ -109,6 +118,7 @@ export function installVramHook() {
       const a = live.get(this);
       if (a !== undefined) {
         total -= a.n;
+        if (a.gpu) gpuWritten -= a.n;
         live.delete(this);
         const e = byLabel.get(a.key);
         if (e) {
@@ -141,6 +151,12 @@ const stackOf = () =>
     .slice(2, 6)
     .join(" < ")
     .replace(/https?:\/\/[^/]+\//g, "")}`;
+/** (in the census's createTexture) its caller: past stackOf's own frames, the census's wrapper's and the op log's, wrapped over
+ *  it (installOpLog) */
+const callerOf = () => {
+  const f = stackOf().slice(1).split(" < ");
+  return `@${f[1] ?? f[0] ?? ""}`;
+};
 const ops: GpuOp[] = [];
 const note = (op: string, label: string | undefined, size = 0) => {
   // (the frame's small writes — uniforms — left out; consecutive submissions counted in one entry: the log keeps what is rare)
