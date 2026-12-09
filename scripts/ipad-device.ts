@@ -101,7 +101,11 @@ export function safariOf(ps: Proc[]) {
 
 export interface SystemMemory {
   totalMiB: number;
+  /** the free pages alone (iOS keeps them low: 32 MiB seen in a flight) */
   freeMiB: number;
+  /** free + inactive + purgeable + speculative pages — an estimate of what jetsam counts as available (its
+   *  memorystatus_available_pages, which the syslog gives exactly near the limits; ~900 MiB at the kills seen) */
+  availMiB: number;
   /** what the compressor holds (its pages) */
   compressedMiB: number;
   swapMiB: number;
@@ -116,6 +120,7 @@ export async function systemMemory(): Promise<SystemMemory | null> {
   return {
     totalMiB: Math.round(v("physMemSize") * PAGE_MIB),
     freeMiB: Math.round(v("vmFreeCount") * PAGE_MIB),
+    availMiB: Math.round((v("vmFreeCount") + v("vmInactiveCount") + v("vmPurgeableCount") + v("vmSpeculativeCount")) * PAGE_MIB),
     compressedMiB: Math.round(v("vmCompressorPageCount") * PAGE_MIB),
     swapMiB: MiB(v("__vmSwapUsage")),
     wiredMiB: Math.round(v("vmWireCount") * PAGE_MIB),
@@ -262,7 +267,7 @@ if (import.meta.main) {
     const sys = s.system;
     console.log(
       sys
-        ? `memory: ${sys.freeMiB} MiB free of ${sys.totalMiB}, ${sys.compressedMiB} compressed, ${sys.swapMiB} swapped, ${sys.wiredMiB} wired; CPU ${sys.cpuLoad} %`
+        ? `memory: ${sys.availMiB} MiB available (est.), ${sys.freeMiB} free of ${sys.totalMiB}, ${sys.compressedMiB} compressed, ${sys.swapMiB} swapped, ${sys.wiredMiB} wired; CPU ${sys.cpuLoad} %`
         : "memory: no snapshot (the tunnel: sudo pymobiledevice3 remote tunneld)",
     );
     if (s.gpu)

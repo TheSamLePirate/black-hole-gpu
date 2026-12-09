@@ -18,9 +18,26 @@
 //   --inc <deg>   flight's orbit inclination (52: over Paris; ≥ the site's latitude)
 //   --max-min <m> flight's cap (60)                 --out <dir>    the screenshots (remote-results/ipad-<time>)
 //   --no-shots    no screenshots (a full-resolution one is 3180 × 2384: memory the iPad's Safari may lack)
+//   the iPad's own view (scripts/ipad-device.ts, pymobiledevice3 on kerr-mini): DEVICE before/after, GPU (load, the driver's
+//   allocations, the screen's fps), APP (the apps' state changes), MEM (Safari's processes, the device's available memory),
+//   SYSLOG (jetsam), CRASH-NEW — --no-device, --no-mem, --no-syslog turn them off
+//   --kill-leftover     Safari's page processes ≥ 1 GiB (the pages earlier runs left) stopped first — opt-in, authorised by Sam
+//   --leftover-wait <s> waits up to s seconds for those pages to go (240; 0: not waited)
+//   --clean             every app stopped first (never without asking Sam: he uses the iPad meanwhile)
 //
 // Ends 0 on success, 1 otherwise; prints the page's errors as they come.
 import { mkdirSync } from "node:fs";
+import {
+  battery,
+  crashReports,
+  followApps,
+  followFps,
+  followGpu,
+  PMD3 as PMD3_PATH,
+  processes,
+  safariOf,
+  systemMemory,
+} from "./ipad-device";
 
 const argv = process.argv.slice(2);
 const cmd = argv[0];
@@ -116,22 +133,86 @@ function followSyslog() {
  * judges (the GPU process killed over its 300 MB soft limit). One snapshot ~3 s; a line MEM per sample, peaks at the end.
  * Without the tunnel: said once, nothing sampled. --no-mem: not sampled.
  */
-const PMD3 = `${process.env.HOME}/.venvs/pmd3/bin/pymobiledevice3`;
-const mem = { last: "", peak: { gpu: 0, content: 0, safari: 0 }, on: false, samples: 0, failed: 0 };
+const PMD3 = PMD3_PATH;
+const mem = {
+  last: "",
+  peak: { gpu: 0, content: 0, safari: 0 },
+  on: false,
+  samples: 0,
+  failed: 0,
+  free: undefined as number | undefined,
+  freeMin: Number.POSITIVE_INFINITY,
+  swap: undefined as number | undefined,
+};
+/**
+ * The iPad's own view of the run (scripts/ipad-device.ts — 9 Dec 2026, Sam: « l'outil parfait pour faire des e2e sur l'iPad »):
+ * the GPU's load and its driver's allocations and the screen's frame rate (DVT graphics, fps — a GPU line every ~5 s), the apps'
+ * state changes (an APP line each: Sam opening an app, Safari sent to the background), the iPad kept awake (a power assertion);
+ * before and after, its state (DEVICE) and the crash reports new since the start (CRASH-NEW). --no-device: none of it.
+ */
+const dev = {
+  stops: [] as { stop(): void }[],
+  n: 0,
+  fps: [] as number[],
+  util: [] as number[],
+  allocPeak: 0,
+  recoveries: -1,
+  crashes: null as string[] | null,
+  wake: null as ReturnType<typeof Bun.spawn> | null,
+};
+async function deviceLine(when: string) {
+  const [sm, bat, ps] = [await systemMemory(), await battery(), await processes()];
+  const s = ps ? safariOf(ps) : null;
+  const apps = ps ? ps.filter((p) => p.app && /\.app\/[^/]+$/.test(p.exec)).map((p) => p.exec.split("/").pop()) : [];
+  say(
+    `DEVICE ${when}: ${sm ? `${sm.availMiB} MiB available (est.), ${sm.freeMiB} free, ${sm.compressedMiB} compressed, ${sm.swapMiB} swapped` : "memory ?"} · ${
+      bat ? `battery ${bat.tempC.toFixed(1)} °C ${bat.charge} %` : "battery ?"
+    } · ${s ? `Safari pages ${s.pages.map((p) => p.footprint).join("+") || "none"} MiB, GPU process ${s.gpu.map((p) => p.footprint).join("+") || "none"} MiB` : "Safari ?"} · apps ${apps.join(", ") || "none"}`,
+  );
+}
+async function followDevice() {
+  dev.crashes = await crashReports();
+  await deviceLine("before");
+  dev.wake = Bun.spawn([PMD3, "power-assertion", "PreventUserIdleSystemSleep", "kerr-e2e", "3600"], {
+    stdout: "ignore",
+    stderr: "ignore",
+  });
+  let fps = 0;
+  dev.stops.push(
+    followFps((x) => {
+      fps = x;
+      dev.fps.push(x);
+    }),
+    followGpu((g) => {
+      dev.util.push(g.util);
+      dev.allocPeak = Math.max(dev.allocPeak, g.allocMiB);
+      if (dev.recoveries < 0) dev.recoveries = g.recoveries;
+      else if (g.recoveries > dev.recoveries) say(`GPU-RECOVERY the iPad's GPU reset (${g.recoveries} since boot)`);
+      if (dev.n++ % 5 === 0) console.log(`GPU ${clock()} busy=${g.util}% alloc=${g.allocMiB} screen=${fps}fps`);
+    }),
+    followApps((e) => {
+      if (e.app) console.log(`APP ${clock()} ${e.app} ${e.pid} ${e.state}`);
+    }),
+  );
+}
+async function endDevice() {
+  for (const s of dev.stops) s.stop();
+  dev.wake?.kill();
+  if (dev.util.length) {
+    const avg = (a: number[]) => Math.round(a.reduce((x, y) => x + y, 0) / a.length);
+    const sorted = [...dev.fps].sort((a, b) => a - b);
+    say(
+      `GPU-PEAK the driver's allocations ${dev.allocPeak} MiB · busy ${avg(dev.util)} % on average · screen ${dev.fps.length ? `${avg(dev.fps)} fps on average, 5th percentile ${sorted[Math.floor(sorted.length * 0.05)]}` : "?"} (${dev.util.length} samples)`,
+    );
+  }
+  await deviceLine("after");
+  const now = await crashReports();
+  if (now && dev.crashes) for (const c of now.filter((c) => !dev.crashes!.includes(c))) say(`CRASH-NEW ${c}`);
+}
 /** Safari's page processes now [MiB of physical footprint, pid], or null without the tunnel. */
 async function pagesWithPids(): Promise<{ mib: number; pid: number }[] | null> {
-  const p = Bun.spawn(
-    [PMD3, "developer", "dvt", "sysmon", "process", "single", "--tunnel", "", "-k", "name", "-k", "pid", "-k", "physFootprint"],
-    { stdout: "pipe", stderr: "ignore" },
-  );
-  try {
-    const rows = JSON.parse(await new Response(p.stdout).text()) as { name?: string; pid?: number; physFootprint?: number }[];
-    return rows
-      .filter((r) => r.name === "com.apple.WebKit.WebContent")
-      .map((r) => ({ mib: Math.round((r.physFootprint ?? 0) / 2 ** 20), pid: r.pid ?? 0 }));
-  } catch {
-    return null;
-  }
+  const ps = await processes();
+  return ps ? safariOf(ps).pages.map((p) => ({ mib: p.footprint, pid: p.pid })) : null;
 }
 async function pagesNow(): Promise<number[] | null> {
   return (await pagesWithPids())?.map((p) => p.mib) ?? null;
@@ -178,32 +259,32 @@ async function waitLeftover() {
 function followMemory() {
   mem.on = true;
   void (async () => {
+    let k = 0;
     while (mem.on) {
-      const p = Bun.spawn(
-        [PMD3, "developer", "dvt", "sysmon", "process", "single", "--tunnel", "", "-k", "name", "-k", "pid", "-k", "physFootprint"],
-        {
-          stdout: "pipe",
-          stderr: "ignore",
-        },
-      );
-      const out = await new Response(p.stdout).text();
-      try {
-        const rows = JSON.parse(out) as { name?: string; pid?: number; physFootprint?: number }[];
-        const mib = (n?: number) => Math.round((n ?? 0) / 2 ** 20);
-        const of = (re: RegExp) => rows.filter((r) => re.test(r.name ?? "")).map((r) => mib(r.physFootprint));
-        const gpu = Math.max(0, ...of(/^com\.apple\.WebKit\.GPU$/));
-        const contents = of(/^com\.apple\.WebKit\.WebContent$/);
+      const ps = await processes();
+      // (the whole device's free memory every other sample — sysmon system; the syslog's memorystatus lines come only near the
+      //  limits)
+      const sm = k++ % 2 === 0 ? await systemMemory() : null;
+      if (sm) {
+        mem.free = sm.availMiB;
+        mem.freeMin = Math.min(mem.freeMin, sm.availMiB);
+        mem.swap = sm.swapMiB;
+      }
+      if (ps) {
+        const s = safariOf(ps);
+        const gpu = Math.max(0, ...s.gpu.map((p) => p.footprint));
+        const contents = s.pages.map((p) => p.footprint);
         const content = Math.max(0, ...contents);
-        const safari = Math.max(0, ...of(/^MobileSafari$/));
+        const safari = Math.max(0, ...s.safari.map((p) => p.footprint));
         mem.peak.gpu = Math.max(mem.peak.gpu, gpu);
         mem.peak.content = Math.max(mem.peak.content, content);
         mem.peak.safari = Math.max(mem.peak.safari, safari);
         mem.samples++;
         mem.last = `GPU process ${gpu} MiB · page ${content} MiB (${contents.length} content process(es): ${contents.join("+")}) · Safari ${safari} MiB`;
         console.log(
-          `MEM ${clock()} gpu=${gpu} content=${content} contents=${contents.join("+")} safari=${safari} free=${sys.freeLast ? Math.round((sys.freeLast * 16) / 1024) : ""}`,
+          `MEM ${clock()} gpu=${gpu} content=${content} contents=${contents.join("+")} safari=${safari} avail=${mem.free ?? ""} swap=${mem.swap ?? ""}`,
         );
-      } catch {
+      } else {
         // (a first snapshot can fail while the tunnel wakes: 9 Dec 2026 — given up only after 3 failures in a row before any sample)
         if (mem.samples === 0 && ++mem.failed >= 3) {
           say("memory: no snapshot from pymobiledevice3 (its tunnel: sudo pymobiledevice3 remote tunneld on kerr-mini) — not sampled");
@@ -691,6 +772,7 @@ try {
   if (!argv.includes("--no-syslog")) followSyslog();
   if (argv.includes("--kill-leftover")) await killLeftover();
   await waitLeftover();
+  if (!argv.includes("--no-device")) await followDevice();
   if (!argv.includes("--no-mem")) followMemory();
   ipad = await IPad.open();
   // (--repeat <n>: n runs in the one session — Sam, 9 Dec 2026: iPadOS keeps a Safari window for every WebDriver session, closing
@@ -714,6 +796,11 @@ try {
   if (mem.samples)
     say(`MEM-PEAK GPU process ${mem.peak.gpu} MiB · page ${mem.peak.content} MiB · Safari ${mem.peak.safari} MiB (${mem.samples} samples)`);
   mem.on = false;
+  if (Number.isFinite(mem.freeMin))
+    say(
+      `MEM-FREE the iPad's available memory at least ${mem.freeMin} MiB (estimate: free + inactive + purgeable pages, sysmon; jetsam's own count in the SYSLOG lines)`,
+    );
+  if (!argv.includes("--no-device")) await endDevice();
   if (sys.kill) {
     say(
       `SYSLOG-SUMMARY the iPad's free memory: least ${freeMiB(sys.freeMin)}, last ${freeMiB(sys.freeLast)}; ${sys.lines.length} kill/limit/exit line(s)`,

@@ -204,6 +204,19 @@ une soumission par passe pour isoler celle qui dure, et la bissection par les le
   `159d75c1b`, 0 sur 4 essais après) ; (2) la cause de cet échec : le worker KTX2 abandonnait un fichier après 30 s **en tout**,
   et sur le tailnet une carte encore en route l'était à chaque essai — les planètes retombaient sur leurs JPEG non compressés ;
   désormais 30 s **sans un octet** (`4bbc133af`, test aux deux témoins ; pas encore revu sur l'iPad).
+- **Cette série était biaisée par le banc (trouvé le 9 déc., 12:00 UTC)** : une fenêtre WebDriver fermée sur l'iPad garde sa
+  page — 1,3 à 1,8 Gio vivants des minutes durant, dans le cache de navigation quand `close()` passait par `about:blank` — et
+  les mises à mort suivaient cette page restante (7 sur 9 avec 1,4 Gio ou plus restés, 1 sur 9 sous 1 Gio). Le même jour,
+  `lightStillTrace` (`ddb0d8526`, pas de noyau `main (quality)` compilé quand l'avion est gelé, vérifié dans les journaux) n'a rien
+  changé sur une série encore biaisée (1 sur 4 allégé, 3 sur 4 sans) : **son gain mémoire n'est pas mesuré**.
+- **La série équitable (9 déc., 12:58–13:28 UTC ; `e2b50f4d4`)** : chaque essai précédé de `--kill-leftover` (les pages
+  Safari ≥ 1 Gio arrêtées, autorisé par Sam ; 1,3 à 1,6 Gio arrêtés avant 7 essais sur 8), 4 + 4 en alternance, même scène.
+  **8 essais sur 8 sans mise à mort, avec et sans allègements** — la cible « 5 sur 5 » atteinte sur un iPad propre, sans
+  allègement nécessaire sur cette scène. Les allègements gardent de la marge : processus GPU au plus haut 214–331 Mio (3 sur 4
+  sous sa limite douce de 300 Mo) contre 235–350 Mio (1 sur 4) ; page 1 966–2 483 Mio contre 2 237–2 436 Mio. **Conclusion** : le
+  jeu tient sur l'iPad seul ; ce qui le faisait tomber, c'était une seconde page du jeu dans Safari — chez un joueur, un
+  deuxième onglet du jeu ou une page gardée en cache aurait le même effet. Suite : mesurer ce qui reste de la page dans le cache
+  de navigation (le jeu y garde ~1,5 Gio après `pagehide`, le GPU libéré), et un parcours plus long que 150 s.
 
 ## 0 quater. Le banc de l'iPad : l'arbre local et le cache du lab (9 décembre 2026, décisions de Sam)
 
@@ -595,6 +608,7 @@ carnet est la première source de RM2, RM3, RM8 et de la décision D4.
 | RM0–RM13 | non commencés (4 déc. 2026) |
 | M2 (iPad) | **commencée le 9 déc. 2026** : l'iPad relié et piloté (`ipad.ts diag`), le plantage reproduit 5 fois sur 6, deux constats (§0 ter). **Lot 1 fait** : la reprise après une perte que la page n'a pas demandée, puis le rechargement sur le vol sauvé quand Safari ne rend plus d'adaptateur (`gpu-loss.ts`, témoins unitaires et e2e, vu sur l'iPad). Serveur du lab et cache e2e servis à l'iPad (§0 quater). Reste : la cause de la perte (lot 2 : mémoire, horodatages par passe, bissection). **Lot 2, 9 déc.** : la cause trouvée (jetsam,
 §0 ter) ; les allègements des petites machines, chacun un réglage (Labo › Rendu › Petites machines : `lightPixelCap`,
-`lightCraftMaps`, `lightKernels`, `auto` = tier ≤ 1), plus les imposteurs paresseux ; série A/B : 1 mise à mort sur 6 allégé,
-5 sur 6 sans (mesuré) ; cible 5 sur 5 pas atteinte : le processus GPU (noyaux) reste à alléger |
+`lightCraftMaps`, `lightKernels`, `lightStillTrace`, `auto` = tier ≤ 1), plus les imposteurs paresseux ; première série A/B
+biaisée par les pages que le banc laissait vivantes ; **série équitable : 8 sur 8 sans mise à mort, avec et sans allègements**
+(ceux-ci gardent le processus GPU sous 300 Mo 3 fois sur 4) ; outils de l'iPad (`ipad-device.ts`) |
 | M1, M3 | non commencées (9 déc. 2026) |

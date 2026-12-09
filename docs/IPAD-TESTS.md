@@ -140,7 +140,7 @@ bun scripts/remote.ts run --cpu -- bun scripts/ipad-device.ts crashes   # les ra
 | `developer dvt memlimitoff <pid>` | lève la limite de jetsam d'un processus | levier de diagnostic, jamais dans une mesure |
 | `developer dvt condition` | simule un réseau lent | les chargements sur réseau faible |
 | `developer dvt screenshot` | l'écran de l'iPad, sans passer par Safari | une capture qui ne charge pas la page |
-| `webinspector opened-tabs`, `js-shell`, `cdp` | les onglets de Safari ; du JavaScript dans un onglet ouvert ; un serveur CDP | les pages laissées par les runs ; la console |
+| `webinspector opened-tabs`, `js-shell`, `cdp` | les onglets de Safari ; du JavaScript dans un onglet ouvert ; **un pont CDP** (`cdp --port p` : `http://127.0.0.1:p/json` liste les onglets) | vu le 9 déc. sur la page du jeu, à côté d'une session WebDriver vivante : `Runtime.evaluate`, `Runtime/Page/Network.enable` et leurs évènements, `Input.dispatchMouseEvent` accepté (effet non vérifié), `Page.captureScreenshot` en pleine résolution ; la fenêtre `about:blank` d'une session finie ne répond pas. Les pages laissées en cache n'y sont pas (ce ne sont plus des onglets) |
 | `diagnostics battery single` | température de la batterie, charge, en charge ou non | l'état thermique d'un essai |
 | `crash ls` / `pull` / `watch` | les rapports (`ExcUserFault_com.apple.WebKit.GPU-….ips`, `cpu_resource`) | la trace d'une mise à mort |
 | `power-assertion PreventUserIdleSystemSleep` | l'iPad tenu éveillé | un essai long sans verrouillage |
