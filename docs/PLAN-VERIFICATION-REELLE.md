@@ -1,7 +1,7 @@
 # Plan — Vérification réelle : les graphes sont le code, les preuves explorent le vrai jeu
 
-**État (8 décembre 2026)** : ouvert à la demande de Sam (« tout doit être vérifiable et dans de vrais graphes, 100 % AST ;
-si c'est possible, il faut le faire »). **V0 à V5d faits le 8 déc.** ; V6, V7, V9 et V10 en cours (D1–D3 acceptées par Sam, §6) ; suite : V8, V11. Mode normal.
+**État (9 décembre 2026)** : ouvert à la demande de Sam (« tout doit être vérifiable et dans de vrais graphes, 100 % AST ;
+si c'est possible, il faut le faire »). **V0 à V5d faits le 8 déc. ; V6 à V11 faits le 8–9 déc. — le plan est terminé** (D1–D3 acceptées par Sam, §6). Ce qui reste consigné au cliquet, daté : 3 croisements de la formation, 1 dépassement du panier, 12 transitions de l'interface non marchées (§5 undecies, §5 quindecies). Mode normal.
 Le code fait foi ; ce plan dit où il va.
 
 Références : [VERIFICATION-FORMELLE.md](VERIFICATION-FORMELLE.md) (le processus permanent, requalifié au §0 de ce plan),
@@ -86,11 +86,11 @@ mesure (chaque arête extraite parcourue par l'explorateur ou un e2e `journey`),
 | **V5c** | L'e2e `ui-explore` (contract) : chaque surface de `__bh.ui` ouverte, fermée par la vraie touche Escape puis par son action, sa couche réelle ; par paires, Escape ferme celle que le navigateur dessine devant ; les modes par `__bh.mode` contre `MODE_STEP_EFFECTS` ; **ce qu'il a fait corriger** : la couche réelle (z calculé) décide d'Escape pour toute surface inscrite avec son élément (Labo 4, photo 40, assistance visuelle 48, replay et télescope 60), le tiroir du télescope a sa propre entrée, `help-shortcuts`/`hud-details`/caméra/ciel/observer dans le registre, MissionSelect revient d'où il a été ouvert ; les pièges d'écriture de l'e2e consignés (E2E.md règle 17) et gardés (`tests/e2e-ui-guard.test.ts`, `assertInGame`) ; domaine de mutation `escape` | **fait 8 déc.** (§5 nonies) |
 | **V5d** | `src/ui/graph/current.ts` (écrit à la main) **tenu aux mesures** de la vraie page : `tests/ui-graph-measured.test.ts` compare, pour chaque surface de `__bh.ui`, son z et son Escape aux mesures de `ui-explore` (`docs/progress/verification/ui-explore.json`), et la présence dans le registre ; un écart corrigé (`observe-panel` : z 60, le tiroir du télescope). **Pas retiré** : le recensement, le tableau de bord et ses tests le lisent ; ses transitions (59), encore déclaratives, vont à V10 | **fait 8 déc.** (tenu aux mesures) ; retrait des transitions : V10 |
 | V6 | Modes de jeu et montures de caméra (déclarées, explorées) ; A320 et vaisseaux dans l'explorateur (mondes A320 au sol/en vol, Ranger/Lander/Endurance) | **fait 8 déc.** (hors e2e) : monde `air-A320` (8 déc. : ⌫ désarme NAV/LOC/APPR, « voler vers » arme vraiment la NAV) ; **les vaisseaux** (8 déc., §5 decies : ⌫ en `releaseFlight` dans le contrôleur, le changement de vaisseau ne garde plus l'autopilote) ; **l'A320 au sol** (8 déc. au soir : `a320-ground-explore`, GRD-1…5 ; le repoussage poussait l'A320 repris après un tour en F-35 — corrigé) ; **les montures de caméra** (8 déc. au soir : `mount-explore`, MNT-1…3 ; une vue de l'A320 gardée sur le F-35, et la position de l'A320 repris après une demi-seconde de F-35 devenue NaN — corrigés) |
-| V7 | Activités, missions, guerre/formation/AAR à plusieurs appareils (mondes avec scénario) | **en cours** (8 déc., §5 undecies) : le moteur des missions (`missionStep`, MSN-1..7) et le tuyau du ravitaillement (`aarStep`, AAR-1..8) explorés, domaine de mutation `missions` **99,4 %** avec tous les genres d'objectifs ; l'atterrissage de l'autopilote de guerre (monde `war-land-B`, guidage 94,6 %) ; **la flotte** (`fleet-explore`, banc `fleet` **90,7 %** ; la prise d'un ailier du même type n'emporte plus les automatismes — corrigé) ; **la loi de formation** (2 418 vols, banc `formation` **90,9 %** ; la place 4 du V et du losange coupe le leader en ralliant — consigné, ligne de base) ; **le jet derrière le panier** (`aar-law-explore`, 42 vols en boucle fermée ; la nouvelle approche par vent dépasse le panier de 4–5,4 m — consigné, 4 cas au cliquet) ; **le combat** (8 déc. au soir, §5 undecies, quatrième lot : `combat-explore`, CMB-1…3 ; l'A320 pris en plein combat tirait les missiles, leurres et canon du F-35, l'épave éjectée ses leurres et son canon — corrigé, une seule règle `weaponsRefusal` ; WAR-7 renvoie à l'explorateur) |
-| V8 | Session, salon, Crew (deux contrôleurs dans un même monde) | **commencé 8 déc.** : la formation en salon (`ui/netsession.ts formation`) est une action de l'explorateur de vol (`netform`, une vraie `NetSession`, l'autre pilote une piste simulée 300 m devant) : FLT-1/3/5 et la machine du guidage la jugent sur tous les mondes ; **les ordres de Crew** (8 déc. au soir, §5 quattuordecies : `crew-explore`, CREW-1…6 sur le vrai exécuteur et les vrais outils, F-35B/A320/Ranger ; un « ✓ » rendu pour un mode ou un ILS refusés — corrigé ; NET-4 renvoie à l'explorateur) ; **l'horloge du salon** (une seule règle dans la session, SES-1/2 sur ses 64 états ; NET-2 y renvoie) ; **deux programmes dans un salon par le vrai serveur** (`room-explore`, ROOM-1/2/3/5 : pilote, console, second pilote) ; **deux joueurs en vol ensemble par le serveur** (9 déc. : `room-form-explore`, la formation du pilote sur Bob — le joueur sans écran de `src/net/bot.ts` —, ROOM-6 ; le monde de salon commun `tests/verify/room-world.ts`) ; reste : l'amarrage de deux vaisseaux en salon, deux parties complètes du jeu (le contrôleur n'existe qu'une fois par processus : `fleet` est un module partagé) |
-| V9 | Réglages et actions : graphes extraits des registres (`src/settings.ts`, keymap, `UiActionRegistry`, outils TARS) ; parité UI/`__bh`/TARS vérifiée par appel réel | **en grande partie** (8 déc., §5 duodecies) : les 405 réglages à leurs bornes par le vrai vérificateur de TARS contre le schéma de l'UI (PAR-1..4) — **TARS bornait mal les 15 réglages des panneaux dédiés (un voyage à 5 c accepté) : corrigé**, bornes en un seul module ; les 40 surfaces mesurées contre les voies de TARS (SURF-1..3) ; les touches égales par construction ; reste l'appel réel en page (e2e) |
+| V7 | Activités, missions, guerre/formation/AAR à plusieurs appareils (mondes avec scénario) | **fait 9 déc.** (8–9 déc., §5 undecies) : le moteur des missions (`missionStep`, MSN-1..7) et le tuyau du ravitaillement (`aarStep`, AAR-1..8) explorés, domaine de mutation `missions` **99,4 %** avec tous les genres d'objectifs ; l'atterrissage de l'autopilote de guerre (monde `war-land-B`, guidage 94,6 %) ; **la flotte** (`fleet-explore`, banc `fleet` **90,7 %** ; la prise d'un ailier du même type n'emporte plus les automatismes — corrigé) ; **la loi de formation** (2 448 vols, banc `formation` **91,9 %** ; la place dans l'axe rejointe par le côté, sa hauteur gardée devant elle — 9 déc., croisements 11 → 3, FORM-4) ; **le jet derrière le panier** (`aar-law-explore`, 42 vols en boucle fermée ; la visée ralentie avant le pré-contact, 1,5 m au plus devant la pointe — 9 déc., dépassements 4 → 1, e2e `aar` 3/3) ; **le combat** (8 déc. au soir, §5 undecies, quatrième lot : `combat-explore`, CMB-1…3 ; l'A320 pris en plein combat tirait les missiles, leurres et canon du F-35, l'épave éjectée ses leurres et son canon — corrigé, une seule règle `weaponsRefusal` ; WAR-7 renvoie à l'explorateur) |
+| V8 | Session, salon, Crew (deux contrôleurs dans un même monde) | **fait 9 déc.** : la formation en salon (`ui/netsession.ts formation`) est une action de l'explorateur de vol (`netform`, une vraie `NetSession`, l'autre pilote une piste simulée 300 m devant) : FLT-1/3/5 et la machine du guidage la jugent sur tous les mondes ; **les ordres de Crew** (8 déc. au soir, §5 quattuordecies : `crew-explore`, CREW-1…6 sur le vrai exécuteur et les vrais outils, F-35B/A320/Ranger ; un « ✓ » rendu pour un mode ou un ILS refusés — corrigé ; NET-4 renvoie à l'explorateur) ; **l'horloge du salon** (une seule règle dans la session, SES-1/2 sur ses 64 états ; NET-2 y renvoie) ; **deux programmes dans un salon par le vrai serveur** (`room-explore`, ROOM-1/2/3/5 : pilote, console, second pilote) ; **deux joueurs en vol ensemble par le serveur** (9 déc. : `room-form-explore`, la formation du pilote sur Bob — le joueur sans écran de `src/net/bot.ts` —, ROOM-6 ; le monde de salon commun `tests/verify/room-world.ts`) ; **l'amarrage de deux vaisseaux en salon** (9 déc. au soir, §5 quattuordecies : `room-dock-explore`, RDOCK-1…4, Bob en Endurance ; tenu au vaisseau d'un joueur parti, liens gardés hors du salon, chacun l'invité de l'autre — corrigés) ; **deux parties complètes du jeu** : l'e2e `net-dock` (deux vraies pages, 6/6 avec ces corrections) — les explorateurs gardent le bot, le contrôleur n'existant qu'une fois par processus ; **la fin d'un match quand son hôte part** (il tournait sans fin chez les autres — corrigé, `hostGone`) |
+| V9 | Réglages et actions : graphes extraits des registres (`src/settings.ts`, keymap, `UiActionRegistry`, outils TARS) ; parité UI/`__bh`/TARS vérifiée par appel réel | **fait 9 déc.** (8–9 déc., §5 duodecies) : les 405 réglages à leurs bornes par le vrai vérificateur de TARS contre le schéma de l'UI (PAR-1..4) — **TARS bornait mal les 15 réglages des panneaux dédiés (un voyage à 5 c accepté) : corrigé**, bornes en un seul module ; les 40 surfaces mesurées contre les voies de TARS (SURF-1..3) ; les touches égales par construction ; **l'appel réel en page** (9 déc. au soir : e2e `settings-parity`, PV-1..3 sur 166 lignes des Paramètres — la touche, l'outil de TARS, `__bh` ; le panneau ouvert ne suivait pas un réglage changé par TARS, 155 lignes — corrigé) |
 | V10 | Retrait des modèles écrits à la main remplacés (sim/war/systems BFS, drapeaux de `current.ts`) ; les gardes textuelles restantes listées comme telles | **lots 1–3 faits 8 déc.** (§5 terdecies ; lot 3 : BFS de la guerre et des manœuvres retirés, renvois aux explorateurs) : les drapeaux du graphe de simulation remplacés par des renvois vérifiés aux explorateurs, 5 obligations non prouvées au cliquet (les gardes spatiaux prouvés par FLT-7, une commande unique `pilotcmd.ts`), S-P1/S-P2/S-P4/S-P6 retirés, les 16 suites étiquetées par nature ; un défaut corrigé (le FMGC de l'A320 gardé à travers un changement d'appareil) ; **lot 4 fait 9 déc.** : les activités explorées sur le vrai contrôleur (`activities-explore`, ACT-1/ACT-2), une seule autorité (`controller/activity.ts`), 26 paires simultanées et ⌫ pendant une démonstration corrigés, BFS A-P1…A-P4 retiré ; **lot 7 fait 9 déc.** : l'EVA explorée sur le vrai contrôleur (`eva-explore`, EVA-OUT/IN/EXCLUSIVE), une seule autorité pour sortir et monter (la manette et la touche sortaient sans couper l'EOTS, remontaient télescope levé : corrigé), banc `eva` 100 %, BFS EVA-5 retiré ; **lot 8 fait 9 déc.** : les protections volées (`protections-explore`, 44 vols : Auto-GCAS du F-35, stationnaire automatique du Lander) contre leur armement déclaré, banc `protections` 100 %, matrice AVD-5 retirée ; **lot 9 fait 9 déc.** : le PCD du F-35 exploré sur son vrai code (`pcd-explore`, 22 pages, leurs touches, la sortie de l'EOTS sur la tête), BFS F35-5 retiré ; **lot 10 fait 9 déc.** : les phases de l'A320 explorées sur le vrai FMGC (`a320-phases-explore`, machine `a320-phases`, 40 changements de phase), 3 défauts corrigés (remise des gaz relancée à chaque image manettes sur TOGA, atterrissage hors approche gardé en phase de vol, TOGA refusé en phase de remise des gaz), banc `a320-phases` 100 %, BFS A320-5 retiré ; **lot 11 fait 9 déc.** : les cartes et les roues tenues à la vraie page (`ui-explore`, la carte plein écran devenue surface de `__bh.ui`, ses 4 onglets, MAP-TABS/MAP-ESCAPE), 3 défauts corrigés (l'onglet tactique hors de portée de TARS, ⌫ pris par la carte, un refus d'ouverture rendu « ok »), BFS MAP-5 retiré ; le graphe UI cible reste un modèle par nature (la cible de la réorganisation) ; **lot 12 fait 9 déc.** : le graphe de simulation sans obligation ouverte (⌫ de la caméra passé dans le contrôleur et exploré — le voyage de la caméra libre survivait à ⌫ : corrigé —, l'amarrage gardé aux vaisseaux, le Ranger au combat) ni modèle (S-P3 mesurée dans la page, S-P5 = SES-1), BFS CAM-6 retiré ; **lot 13 fait 9 déc.** : le BFS du réseau (N-P1…N-P4) retiré pour SES-1, ROOM-6, ROOM-1 et le nouveau ROOM-7 (le suivi et la cible d'un joueur parti, sur le vrai serveur) — **V10 terminé** : plus aucun modèle écrit à la main sauf la cible UI (par nature) |
-| V11 | Couverture des parcours : arêtes du graphe produit parcourues, trous listés | **lot 1 fait 8–9 déc.** (§5 quindecies) : les arêtes des trois machines déclarées que le vrai code parcourt, comptées par leurs explorateurs (`src/verify/coverage.ts`) — Escape 28/28, modes 32/32 (les pas d'environnement n'étaient jugés par rien : jugés), guidage 518/733 (215 trous listés au cliquet, `tests/verify/coverage-baseline.ts`) ; **lot 2 fait 9 déc.** (§5 quindecies) : guidage 523/640, **117 trous** — les mondes au sol en loi d'avion (celui d'avant, en loi de fusée, n'existe pas dans le jeu), un monde juste décollé (`climb-B`), « en l'air » dans l'arbitre (`airborne`, FLT-8 et ses témoins), la machine resserrée sur le code (50 arêtes impossibles) ; **lot 3 fait 9 déc.** : les automatismes volés jusqu'à leur fin (`END_RUNS`, 12 fins, aucun invariant rompu), **106 trous**, `check:explore` 109/109 (le « flake » GRD-5 était une fuite de `fleet.config`) ; **lot 4 fait 9 déc.** : des sondes depuis les états du porte-avions, trois défauts corrigés (les brins et l'appontage vertical acceptés sur le pont, la course de décollage acceptée en mer), la machine connaît les versions du F-35, **85 trous** ; **lot 5 fait 9 déc.** : **598/598, 0 trou** — la machine resserrée sur quatre faits du code, 26 sondes (roulage de l'ILS, arrêt aux brins, ciel côtier), les fins de l'autopilote de guerre ; deux défauts corrigés (le manche ne coupait pas l'orbite ; l'atterrissage refusé de l'autopilote de guerre jamais redemandé) ; reste : le banc de mutation sur les nouvelles gardes, les e2e `journey` et les transitions de l'UI (V10) dans le même compte |
+| V11 | Couverture des parcours : arêtes du graphe produit parcourues, trous listés | **fait 9 déc.** — **dernier lot** (9 déc. au soir, §5 quindecies) : les 60 transitions de l'interface marchées par leurs vrais déclencheurs dans la page (e2e `ui-walk`, **48/60**, 12 trous datés et motivés, `ui-walk-coverage`) ; les parcours e2e jugés contre la même machine par `__bh.verify` (V3) ; **lot 1 fait 8–9 déc.** (§5 quindecies) : les arêtes des trois machines déclarées que le vrai code parcourt, comptées par leurs explorateurs (`src/verify/coverage.ts`) — Escape 28/28, modes 32/32 (les pas d'environnement n'étaient jugés par rien : jugés), guidage 518/733 (215 trous listés au cliquet, `tests/verify/coverage-baseline.ts`) ; **lot 2 fait 9 déc.** (§5 quindecies) : guidage 523/640, **117 trous** — les mondes au sol en loi d'avion (celui d'avant, en loi de fusée, n'existe pas dans le jeu), un monde juste décollé (`climb-B`), « en l'air » dans l'arbitre (`airborne`, FLT-8 et ses témoins), la machine resserrée sur le code (50 arêtes impossibles) ; **lot 3 fait 9 déc.** : les automatismes volés jusqu'à leur fin (`END_RUNS`, 12 fins, aucun invariant rompu), **106 trous**, `check:explore` 109/109 (le « flake » GRD-5 était une fuite de `fleet.config`) ; **lot 4 fait 9 déc.** : des sondes depuis les états du porte-avions, trois défauts corrigés (les brins et l'appontage vertical acceptés sur le pont, la course de décollage acceptée en mer), la machine connaît les versions du F-35, **85 trous** ; **lot 5 fait 9 déc.** : **598/598, 0 trou** — la machine resserrée sur quatre faits du code, 26 sondes (roulage de l'ILS, arrêt aux brins, ciel côtier), les fins de l'autopilote de guerre ; deux défauts corrigés (le manche ne coupait pas l'orbite ; l'atterrissage refusé de l'autopilote de guerre jamais redemandé) ; banc du guidage 94,8 % avec ces gardes (V10 lot 7) |
 
 ## 5. Mesures V1 (8 déc. 2026, M1 Max, HEAD `3eeda2312` + V1, `bun test tests/verify/`)
 
@@ -720,6 +720,51 @@ l'éjection, à ⌫, au changement d'appareil et à la fin du combat. Profondeur
   - les matchs en salon ;
   - les autres scénarios.
 
+### Cinquième lot : les deux défauts consignés de la formation et du panier, corrigés (9 déc. 2026, au soir, M1 Max)
+
+**La loi de formation** (`game/formation.ts formationStep`). Une place dans l'axe du leader (la quatrième du V et du
+losange, la file), rejointe depuis l'avant de la place :
+
+- l'ailier glisse d'abord sur le côté où il est, hors de la portée des ailes du leader, et ne revient dans l'axe qu'une fois
+  derrière la place ;
+- il garde sa hauteur tant qu'il est devant la place, et ne rejoint le niveau de la place qu'en passant derrière elle.
+
+La règle de hauteur est une option de `FormGains`, `keepHeight`, active par défaut. Le ravitaillement, qui vole
+`formationStep` jusqu'au panier, la coupe. Le `check:explore` complet l'a montré : avec la hauteur gardée, le jet automatique,
+côté droit et par vent, restait sous le tuyau sans jamais le toucher (AARL-4, deux cas). Un test du banc vérifie les deux
+comportements.
+
+Avant, il reculait dans l'axe même. **Croisements : 11 → 3**, les trois de la place 4 serrée du losange dépassée par
+l'arrière (0,2 à 2,1 m), toujours au cliquet (`KNOWN_CROSSINGS`).
+
+Le banc de vols est enrichi, et c'est lui qui a fait voir et tenir la règle de hauteur :
+
+- **des départs « empilés »**, à 40 m au-dessus et au-dessous du leader, pour les places dans l'axe : la file, rejointe
+  depuis le dessus, passait par sa dérive (0,6 à 1,5 m) avant la règle de hauteur ;
+- **FORM-4:SIDE** : près du leader et franchement devant la place, l'ailier ne traverse pas sa trajectoire ;
+- **un biais de l'ailier** (-0,15 m/s² de poussée, un avion un peu plus lourd, comme l'`AiJet` du jeu) ;
+- **FORM-3** tenu à 0,25 m pour les places serrées (au lieu de 0,5 m ; la mesure reste dessous).
+
+**2 448 vols, 0 violation hors ligne de base.** Banc `formation` : **91,9 % (34/37)**. Les essais intermédiaires
+(86,1 %, 81,0 %, 86,5 %) ont fait retirer les seuils non vérifiables de la première règle de hauteur, et resserrer FORM-3.
+Survivants :
+
+- les deux marges de la traversée (inchangées) ;
+- l'intégrateur vertical : le banc n'a pas de biais vertical. Un biais de pente faisait toucher la place 4 serrée du
+  losange.
+
+**Le jet derrière le panier** (`controller/aar.ts aarJet`) :
+
+- en automatique, la visée ralentit avant de s'arrêter au pré-contact, au plus √(2 × 0,4 × reste) + 0,3 m/s : le jet, qui
+  ne freine qu'à la manette, s'arrête avec elle ;
+- en assisté, la visée libre va au plus 1,5 m devant la pointe (2,5 m avant). Ce changement a corrigé un cas que la seule
+  première correction faisait apparaître, `auto/right/fair/pull-back` à 4,4 m.
+
+**Dépassements : 4 → 1** (`auto/left/6000/windy/pull-back`, 4,3 m, au cliquet `KNOWN_OVERSHOOTS`). 42 vols, 36 menés au
+bout. L'e2e `aar` : **3/3** (headless, M1 Max ; contact 139 s avant la fin, 5 947 kg à bord, aucun avis de résolution).
+
+VOL-AVIONS (leçons 9 et 12, et sa référence de l'AAR) et le compte rendu des examens sont à jour.
+
 ## 5 duodecies. V9 : la parité des réglages et des actions (8 déc. 2026, M1 Max)
 
 **Les réglages** (`tests/verify/settings-parity.test.ts`). L'UI règle par les contrôles du schéma (`ui/schema.ts`), TARS par
@@ -756,10 +801,35 @@ Le clavier, les manettes et le `key` de TARS exécutent une même table, `main.t
 vérificateur de types garantit qu'elle couvre toutes les actions. Un test n'y apprendrait rien. Les gardes ACT-3/ACT-4 de
 `check:proofs` restent ce qu'elles sont : des gardes textuelles (V10 les listera).
 
+**La parité par appel réel dans la page (9 déc. 2026, au soir, M1 Max, headless).** L'e2e `settings-parity` (`contract`)
+ouvre les Paramètres du joueur et prend chaque ligne de chacun de ses 9 onglets :
+
+1. la ligne est changée par la vraie touche → (CDP, ligne focalisée) ;
+2. la valeur obtenue est renvoyée à l'outil de TARS, `set_settings`, la fonction même qu'appelle l'agent
+   (`__bh.tars.tools()`) ;
+3. TARS rend la valeur d'avant ;
+4. `__bh.settings` et la ligne ouverte (son `aria-valuetext`, ce que voient un joueur et un lecteur d'écran) sont lus à
+   chaque pas.
+
+Ce qui est jugé :
+
+- **PV-1** : ce que la ligne règle, TARS l'accepte tel quel ;
+- **PV-2** : ce que TARS règle est l'état ;
+- **PV-3** : le panneau ouvert montre ce que TARS a réglé.
+
+**198 lignes, 166 sondées** (les autres sont désactivées dans cet état), 163 bougées par la touche. **PV-1 et PV-2 : 0
+écart.**
+
+**Ce qu'il a fait corriger** : PV-3 échouait sur **155 lignes**. Le panneau ne redessinait une ligne que lorsqu'il la
+changeait lui-même. Un réglage changé sous le panneau ouvert (par TARS, le Labo, `__bh` ou un préréglage) y gardait son
+ancienne valeur. Désormais, chaque ligne affichée compare à chaque image la valeur qu'elle a dessinée à l'état, et se
+redessine seulement si elle a changé (`ui/settings/player.ts`). Après correction : **0 écart, 0 erreur JS**. Le run d'avant
+la correction sert de témoin positif : le défaut était réel et la sonde l'a vu.
+
 **Pas ici** :
 
-- la parité par appel réel dans la page (`__bh` contre l'UI contre TARS sur un même réglage, observée) : c'est l'e2e
-  `ui-explore` à étendre ;
+- ~~la parité par appel réel dans la page~~ : faite ci-dessus, pour les Paramètres du joueur. Le Labo (réglages experts)
+  n'a pas de lignes à touche : TARS en règle chaque clé (PAR-1..4), et sa vue est un panneau de contrôle à part ;
 - les actions métier hors réglages (vol, missions) : leur cohérence est celle des explorateurs V1–V7 ;
 - les outils TARS qui ne règlent ni n'ouvrent rien (lecture, attente).
 
@@ -1345,6 +1415,65 @@ Le monde de salon est commun aux deux explorateurs (`tests/verify/room-world.ts`
 fois par processus (`fleet` est un module partagé). L'autre joueur est donc le bot du réseau, et non une seconde partie
 complète du jeu.
 
+**Deux vaisseaux amarrés en salon (9 déc. 2026, au soir, M1 Max).** `tests/verify/room-dock-explore.test.ts` relie, par le
+vrai serveur, le jeu du pilote — sa vraie `NetSession` sur le contrôleur du Ranger, 3 km au-dessus d'Edwards — à Bob, le bot
+du réseau, qui vole maintenant une Endurance (`runBot({ kind })`, une option ajoutée au bot). Les actions :
+
+- la capture sur l'Endurance de Bob : `camera.netCapture`, ce qu'appelle `dockCheck` quand les anneaux se rencontrent dans
+  ses termes. La géométrie de l'approche n'est pas ce qui est exploré ici, c'est la tenue de compte du salon après elle ;
+- le désamarrage (`camera.undock`, la touche U), ⌫ (`releaseFlight`), un changement de vaisseau (`switchVessel("lander")`) ;
+- l'amarrage de Bob sur notre Ranger et son désamarrage, par les événements qu'envoie une page ;
+- le départ de Bob, notre départ du salon.
+
+Ce qui est jugé, après un moment volé :
+
+- **RDOCK-1:AGREE** : le contrôleur est tenu au vaisseau de Bob (`netDocked`) exactement quand les liens de la session disent
+  que nous sommes son invité ;
+- **RDOCK-2:PRESENT** : rien n'est amarré à un joueur qu'on n'entend plus dans le salon, ou depuis lui. Le vaisseau qu'un
+  joueur absent a laissé au monde (emplacement 200 et plus, R7) compte comme présent : on peut s'y amarrer ;
+- **RDOCK-3:NO-CYCLE** : jamais chacun l'invité de l'autre (un seul assemblage, piloté par l'un des deux : le plus léger
+  s'accroche, `netGuest`) ;
+- **RDOCK-4:CRAFT** : tenu au vaisseau de Bob seulement en pilotant le vaisseau qui s'est amarré.
+
+**Profondeur 2 : 6 états, 40 transitions, ~34 s, 0 cause.**
+
+**Ce qu'il a fait corriger** (`ui/netsession.ts`) :
+
+- Bob parti, notre vaisseau restait tenu au sien et porté 3 s sur ses derniers échantillons, alors que le lien était déjà
+  retiré. Il est lâché dès que la session ne l'entend plus.
+- Hors du salon, le contrôleur restait tenu et les liens étaient gardés. Ils sont maintenant lâchés avec le salon, comme
+  les passagers.
+- Un amarrage reçu sur un vaisseau déjà amarré au sien faisait de chacun l'invité de l'autre. Il est refusé.
+- La purge des liens retirait aussi un lien vers le vaisseau d'un joueur absent, alors que le contrôleur y restait tenu.
+  Ce vaisseau compte maintenant comme présent.
+- Un emplacement repris par un autre appareil lâche ce qui était amarré avec l'ancien.
+
+**Témoins** :
+
+- la purge des liens neutralisée (`Map.delete` sans effet sur eux) : un lien vers un joueur parti est vu (RDOCK-2) ;
+- un amarrage croisé écrit dans les liens est vu (RDOCK-3) ;
+- un tenu d'un autre vaisseau est vu (RDOCK-4).
+
+**Deux parties complètes** : l'e2e `net-dock` fait jouer deux vraies pages dans un salon, Ana et Ben, avec leur Endurance et
+leur Ranger. Il passe **6/6** avec ces corrections (M1 Max, headless) : capture, nouvel arrivant informé, assemblage porté,
+désamarrage, approche de l'autopilote, rebond, et l'Endurance d'Ana partie sur laquelle Ben s'amarre. Les explorateurs
+gardent le bot, parce que le contrôleur n'existe qu'une fois par processus ; deux parties complètes sont du ressort des
+e2e, qui en ont. Le graphe réseau renvoie à RDOCK-2 (`NET_ROOM_PROOFS`).
+
+**La fin d'un match quand un joueur part (9 déc. 2026).** Seul l'hôte appelle la fin d'un match : le temps écoulé, le score
+atteint, tous arrivés (`ui/netmatch.ts`, `m.host === me`).
+
+- Un pilote qui quitte une course ou un atterrissage : sa ligne reste sans résultat, et la limite de temps termine le
+  match. C'est borné (`ScoreSheet.over`).
+- **L'hôte qui part** : personne n'appelait plus la fin, et le match tournait sans fin sur les autres pages. **Corrigé** :
+  une décision pure, `hostGone` (`ui/netmatch-pure.ts`), appelée en tête du pas du match. L'hôte parti, chaque page encore
+  dans le match le termine sur sa propre feuille et le dit.
+
+Ce qui est vérifié : la décision, avec ses témoins (`tests/netmatch-pure.test.ts`) : l'hôte présent, l'hôte parti, l'hôte
+lui-même, le combat libre sans hôte, le salon encore inconnu. L'appel en tête du pas est gardé par le texte. Ce n'est pas
+exploré : `NetMatch` demande une page, et un match à deux pages dont l'hôte part est l'affaire d'un e2e réseau
+(`net-battle`, à étendre).
+
 **Décidé par Sam (9 déc. 2026).**
 
 - **Un « tout lâcher » pour l'équipage sur un avion** (« Non, c'est pas voulu »). `sp.release` appartenait à la famille
@@ -1657,6 +1786,70 @@ les mondes et les sondes choisis), mais plus aucun ordre ni aucune fin du guidag
   le manche de l'orbite, l'atterrissage redemandé) : `bun scripts/mutate.ts --domain guidance` ;
 - les **parcours e2e** (`journey`) et les **transitions de l'interface** dans le même compte ;
 - les machines des autres domaines.
+
+### Dernier lot : les transitions de l'interface par leurs vrais déclencheurs (9 déc. 2026, au soir, M1 Max, headless)
+
+**La marche.** L'e2e `ui-walk` (`contract`) prend chacune des **60 transitions** du graphe de l'interface
+(`src/ui/graph/current.ts`). Chacune a sa recette dans le test, et une transition sans recette fait échouer la marche : le
+graphe et la marche bougent ensemble. Pour chaque transition :
+
+- son départ est atteint : le jeu ; le titre et ses écrans (Plus, À pied, Vaisseau, Avion) ; la pause par la vraie touche
+  Escape ; les Paramètres ; un panneau ; la roue du F-35 ;
+- son déclencheur est actionné comme le fait un joueur. Un bouton est cliqué par la souris (CDP), à son centre dont on a
+  vérifié qu'il reçoit le clic ; un bouton de la barre du haut est cherché dans son menu, ouvert d'abord. Une touche est
+  pressée. Un tiroir de la pause est ouvert, puis son entrée. Un secteur de la roue est pointé puis cliqué, au besoin dans
+  sa sous-roue ;
+- son arrivée est cherchée : l'ancre DOM de la surface affichée, ou le registre et les menus qui la disent ouverte.
+
+Un échec ne lève rien : chaque issue est consignée, parcourue ou trou avec sa raison. Le rapport est copié dans
+`docs/progress/verification/ui-walk.json`.
+
+**Le compte.** `tests/verify/ui-walk-coverage.test.ts` lit le rapport, compte les transitions parcourues et tient les trous
+à une ligne de base datée (`UI_WALK_HOLES`, `tests/verify/coverage-baseline.ts`) :
+
+- une transition du graphe absente de la marche, ou une transition parcourue qui devient un trou, échoue ;
+- un trou parcouru doit sortir de la ligne de base.
+
+Témoins : une transition parcourue retirée, une transition manquante sont vues ; la marche telle quelle passe.
+
+**Mesuré : 48/60 transitions parcourues par leur vrai déclencheur, 0 erreur JS.** Les 12 trous, par raison :
+
+- **le départ de la marche** :
+  - l'intro : c'est le démarrage à froid, et la marche démarre dans une scène ;
+  - le banc : son déclencheur lance une mesure GPU ;
+  - l'aperçu vidéo : il faut qu'un rendu finisse ;
+- **non offert dans cet état** (l'Artemis est dans l'espace) :
+  - le SIG et les événements du ciel : la barre du haut ne les offre qu'au-dessus de la Terre ;
+  - « vivre l'événement » : il faut être sur la Terre ;
+  - le panneau de l'heure : son affichage est sous le canvas dans cet état ;
+- **non atteint comme le dit le graphe** :
+  - « mode:plane » vers les défis : l'onglet Défis du titre ne montre pas de panneau de défis ;
+  - l'aéroport : le bouton ouvre d'abord l'écran de lancement de l'aéroport ;
+  - Tab maintenu : la roue n'est pas vue à 500 ms ;
+  - deux entrées de la roue du F-35 à deux niveaux (Flotte › Gestion de flotte…, Leçons et défis › Vues d'exception) :
+    la marche ne descend que d'un niveau.
+
+Ces derniers sont des écarts entre le graphe et la page ou des limites de la marche, consignés, pas des défauts corrigés.
+
+**Les parcours e2e dans le même compte.** Leurs pas sont jugés contre la même machine du guidage, image par image, par le
+moniteur `__bh.verify` (V3, `verifyClean` dans les 12 e2e `journey`) : chaque pas réel doit en être une arête. Compter en
+plus les arêtes qu'ils parcourent n'apporterait rien : le vrai code les parcourt déjà toutes, **598/598**, dans les
+explorateurs. Le compte commun de V11 est donc :
+
+| machine | arêtes parcourues |
+|---|---|
+| Escape | 28/28 |
+| modes | 32/32 |
+| guidage | 598/598 |
+| phases de l’A320 (V10, lot 10) | toutes celles qui changent la phase (A320-PHASES-COVERED) |
+| transitions de l'interface | **48/60**, 12 trous datés |
+
+**Fait.**
+
+- ~~le banc de mutation sur les gardes des lots 2 à 5~~ : banc du guidage à 94,8 % avec ces gardes (V10, lot 7) ;
+- ~~les parcours e2e et les transitions de l'interface dans le même compte~~ : ci-dessus ;
+- ~~les machines des autres domaines~~ : les phases de l'A320 (V10, lot 10). Les autres domaines sont jugés par leurs
+  invariants dans les explorateurs (V7, V8, V10), sans machine déclarée.
 
 ## 6. Décisions de Sam
 

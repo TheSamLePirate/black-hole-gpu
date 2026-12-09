@@ -127,6 +127,10 @@ export class PlayerSettings {
   private router: MenuRouter | null = null;
   private unInput: (() => void) | null = null;
   private unLang: (() => void) | null = null;
+  /** each row shown: what it drew, drawn again when the setting is no longer that — TARS's set_settings, the Lab, __bh, a
+   *  preset changed it under the open panel (V9, the settings-parity e2e's PV-3: before 9 Dec 2026 the row kept its old value) */
+  private rowsShown = new Map<HTMLElement, () => void>();
+  private follow = 0;
   private tab: PlayerTab = "game";
   private query = "";
   private onBack: (() => void) | null = null;
@@ -161,6 +165,16 @@ export class PlayerSettings {
     });
     // (the language changed — here, by its row —: these settings drawn again in it)
     this.unLang = onLangChange(() => this.router?.refresh());
+    // (the rows follow the settings, whoever changed them: checked once a frame, drawn again only when changed)
+    const tick = () => {
+      if (!this.root) return;
+      // (a row of a screen left: forgotten — the rows of a screen being built are in the page by the next frame)
+      for (const [b, check] of this.rowsShown)
+        if (b.isConnected) check();
+        else this.rowsShown.delete(b);
+      this.follow = requestAnimationFrame(tick);
+    };
+    this.follow = requestAnimationFrame(tick);
   }
 
   /** Opened on the Offline tab's adding of a zone, on the position now (the pause's « Keep this zone offline »). */
@@ -198,6 +212,8 @@ export class PlayerSettings {
     this.unInput = null;
     this.unLang?.();
     this.unLang = null;
+    cancelAnimationFrame(this.follow);
+    this.rowsShown.clear();
     const r = this.router;
     this.router = null;
     r?.close(true);
@@ -409,7 +425,11 @@ export class PlayerSettings {
       val,
     );
     const enabled = () => !d?.enabled || d.enabled(this.d.settings);
+    // (what the row drew: the setting's value — the quality's preset, the language)
+    const now = () => (k === "@quality" ? this.d.quality() : k === "@language" ? languageLabel() : d ? this.d.settings[d.key] : null);
+    let drawn: unknown = Symbol("none");
     const render = () => {
+      drawn = now();
       val.replaceChildren(...this.valueNodes(k));
       b.setAttribute("aria-valuetext", val.textContent ?? "");
       const on = enabled();
@@ -447,6 +467,9 @@ export class PlayerSettings {
     b.addEventListener("focus", () => this.explain(explain, k));
     b.addEventListener("pointerenter", () => this.explain(explain, k));
     render();
+    this.rowsShown.set(b, () => {
+      if (!sameValue(drawn, now())) render();
+    });
     return b;
   }
 

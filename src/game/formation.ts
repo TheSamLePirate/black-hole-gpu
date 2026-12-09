@@ -112,6 +112,9 @@ export interface FormGains {
   vA?: number;
   vC?: number;
   vU?: number;
+  /** a slot on his axis joined from ahead of it: its height kept until behind it (the formation's rejoin — default on); the
+   *  refuelling's approach behind the basket (controller/aar.ts) is no rejoin: off — it climbed short of the hose otherwise */
+  keepHeight?: boolean;
 }
 
 /**
@@ -142,9 +145,20 @@ export function formationStep(
   const wide = Math.abs(slot.right) >= FORM.keepOut;
   const g = wide ? clamp((FORM.keepOut + 6 - side * lat) / 10, 0, 1) : 0;
   const back = slot.back + (Math.max(slot.back, FORM.crossBack) - slot.back) * g;
-  const across = g >= 1 && -dot(d, fwd) < FORM.crossBack - 8 ? here * Math.max(FORM.keepOut + 6, here * lat) : slot.right;
+  // (a slot on his axis — the vic's and the diamond's fourth, behind and under him —, joined from ahead of it: slid back on the
+  // side we are, out of his wings' reach, and in on his axis only once behind it — never back through his airframe. Before
+  // 9 Dec 2026 it slid back on the axis itself: from ahead, above or through his turn, the boxes crossed by up to 2.4 m —
+  // V7's formation explorer, 11 cases; 3 left, the diamond's tight slot overshot from behind)
+  const ahead = dot(d, fwd) + slot.back;
+  const gN = wide ? 0 : clamp((ahead - 2) / 8, 0, 1);
+  const out = here * Math.max(FORM.keepOut + 6, here * lat);
+  const across = g >= 1 && -dot(d, fwd) < FORM.crossBack - 8 ? out : gN > 0 ? slot.right + (out - slot.right) * gN : slot.right;
+  // (and its height kept while ahead of it: brought to the slot's level only as we come behind it — not down or up through
+  // his airframe while the slide out builds; from 40 m over him, a trail's slot was reached through his tail, V7's « stack »
+  // starts)
+  const upT = k.keepHeight === false ? slot.up : slot.up + (dot(d, up) - slot.up) * gN;
   // (the slot, the error to it, the velocity relative to the leader's)
-  const S = [0, 1, 2].map((k) => L.p[k]! + right[k]! * across - fwd[k]! * back + up[k]! * slot.up);
+  const S = [0, 1, 2].map((k) => L.p[k]! + right[k]! * across - fwd[k]! * back + up[k]! * upT);
   const e = sub(S, o.p);
   const aL = L.a ?? [0, 0, 0];
   // (the slot turns with him: its velocity his plus ω × r — in his right turn, the slot on his right slower, a

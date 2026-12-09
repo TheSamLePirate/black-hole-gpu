@@ -132,6 +132,9 @@ uniform of the flown craft's), the crafts of the players gone kept in the room's
 - **The HUD**: the hit marker (four ticks; a kill: thick and red), the score bar (the mode, the clock, the
   scores or the teams'), the big words (the countdown, *GO*, *shot down by … — back in 4 s*), the end's
   ranking; a newcomer told of the match running.
+- **The host leaves**: only the host calls a match's end (time, score, everyone finished). Since 9 Dec 2026, his leaving the
+  room ends it on every page still in it, each on its own sheet (« The match's host left: the match is over »); before, it ran
+  for ever there (V8, `netmatch-pure.ts hostGone`). A pilot leaving a race or a landing: the time limit ends it.
 
 - **The free fight** (in a room, in the F-35, no match running, nor a mission, a lesson or a challenge of one's
   own; the setting *Free fight in a room*, on by default): weapons live — the air-to-air stores, the gun —,
@@ -257,7 +260,10 @@ Decided (PLAN-VAISSEAUX N6): one room clock, no pace following the proper time �
   the autopilot brings you onto his free port as onto the station's. At the capture the lighter craft latches
   onto the heavier (at one mass the later comer): it is **held** by his — its place his composed with the
   ports', its cameras and screens kept —; he flies the assembly and sees you on his port, rigid. **UNDOCK** (or
-  a push): the springs part you at 5 cm/s.
+  a push): the springs part you at 5 cm/s. He leaves the room, or you do: you are let go at once (since 9 Dec 2026 — before,
+  held 3 s more on his last samples, and out of the room the link kept); docked to the craft of a player away (the persistent
+  world, below), you stay. A docking onto a craft already docked onto yours is refused: one assembly, flown by one of the two
+  (V8's room docking explorer, `tests/verify/room-dock-explore.test.ts`).
 - **Contacts**: a craft striking another's hull bounces off it; the other gets its share of the blow (by their
   masses). (The mid-air collisions of the fights stay in the Earth's air.)
 - **The persistent world**: the room keeps each one's craft as he left it — parked where it stood, or on its

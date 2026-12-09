@@ -1,0 +1,557 @@
+{
+ "walks": [
+  {
+   "id": "t-intro-title",
+   "from": "intro",
+   "to": "title",
+   "trigger": "intro.lift",
+   "reached": false,
+   "fired": null,
+   "shown": false,
+   "why": "the intro is the cold start's — this walk boots into a scene (every boot e2e walks it)"
+  },
+  {
+   "id": "t-title-game",
+   "from": "title",
+   "to": "game",
+   "trigger": "launch/continue",
+   "reached": true,
+   "fired": "click [data-testid=\"title-continue\"]",
+   "shown": true
+  },
+  {
+   "id": "t-title-settings",
+   "from": "title",
+   "to": "player-settings",
+   "trigger": "title-settings",
+   "reached": true,
+   "fired": "click [data-testid=\"title-settings\"]",
+   "shown": true
+  },
+  {
+   "id": "t-title-scenes",
+   "from": "title",
+   "to": "scenes",
+   "trigger": "more-scenes",
+   "reached": true,
+   "fired": "click [data-testid=\"title-act-more-scenes\"]",
+   "shown": true
+  },
+  {
+   "id": "t-title-editor",
+   "from": "title",
+   "to": "mission-editor",
+   "trigger": "more-editor",
+   "reached": true,
+   "fired": "click [data-testid=\"title-act-more-editor\"]",
+   "shown": true
+  },
+  {
+   "id": "t-title-net",
+   "from": "title",
+   "to": "net-panel",
+   "trigger": "more-network",
+   "reached": true,
+   "fired": "click [data-testid=\"title-act-more-network\"]",
+   "shown": true
+  },
+  {
+   "id": "t-title-controls",
+   "from": "title",
+   "to": "controls-screen",
+   "trigger": "more-controls",
+   "reached": true,
+   "fired": "click [data-testid=\"title-act-more-controls\"]",
+   "shown": true
+  },
+  {
+   "id": "t-title-bench",
+   "from": "title",
+   "to": "bench-screen",
+   "trigger": "title-bench-go",
+   "reached": false,
+   "fired": null,
+   "shown": false,
+   "why": "its trigger starts a GPU benchmark run (the bench e2e's)"
+  },
+  {
+   "id": "t-title-atlas",
+   "from": "title",
+   "to": "atlas",
+   "trigger": "title-foot-atlas",
+   "reached": true,
+   "fired": "click [data-testid=\"title-foot-atlas\"]",
+   "shown": true
+  },
+  {
+   "id": "t-title-missions",
+   "from": "title",
+   "to": "mission-select",
+   "trigger": "ship-missions",
+   "reached": true,
+   "fired": "click [data-testid=\"title-act-ship-missions\"]",
+   "shown": true
+  },
+  {
+   "id": "t-title-spacemissions",
+   "from": "title",
+   "to": "space-missions",
+   "trigger": "ship-campaign",
+   "reached": true,
+   "fired": "click [data-testid=\"title-act-ship-campaign\"]",
+   "shown": true
+  },
+  {
+   "id": "t-title-spacechallenges",
+   "from": "title",
+   "to": "space-challenges",
+   "trigger": "ship-challenges",
+   "reached": true,
+   "fired": "click [data-testid=\"title-act-ship-challenges\"]",
+   "shown": true
+  },
+  {
+   "id": "t-title-school",
+   "from": "title",
+   "to": "flight-school",
+   "trigger": "ship-school",
+   "reached": true,
+   "fired": "click [data-testid=\"title-act-ship-school\"]",
+   "shown": true
+  },
+  {
+   "id": "t-title-challenges",
+   "from": "title",
+   "to": "challenge-panel",
+   "trigger": "mode:plane",
+   "reached": true,
+   "fired": "click [data-testid=\"title-tab-challenges\"]",
+   "shown": false,
+   "why": "« challenge-panel » (challenge-panel) not up after click [data-testid=\"title-tab-challenges\"]"
+  },
+  {
+   "id": "t-game-pause",
+   "from": "game",
+   "to": "pause",
+   "trigger": "Escape",
+   "reached": true,
+   "fired": "key Escape",
+   "shown": true
+  },
+  {
+   "id": "t-pause-title",
+   "from": "pause",
+   "to": "title",
+   "trigger": "pause-title",
+   "reached": true,
+   "fired": "click [data-testid=\"pause-title\"]",
+   "shown": true
+  },
+  {
+   "id": "t-pause-settings",
+   "from": "pause",
+   "to": "player-settings",
+   "trigger": "pause-settings",
+   "reached": true,
+   "fired": "drawer pause-group-settings › pause-settings",
+   "shown": true
+  },
+  {
+   "id": "t-pause-controls",
+   "from": "pause",
+   "to": "controls-screen",
+   "trigger": "pause-controls",
+   "reached": true,
+   "fired": "drawer pause-group-settings › pause-controls",
+   "shown": true
+  },
+  {
+   "id": "t-pause-net",
+   "from": "pause",
+   "to": "net-panel",
+   "trigger": "pause-network",
+   "reached": true,
+   "fired": "click [data-testid=\"pause-network\"]",
+   "shown": true
+  },
+  {
+   "id": "t-settings-lab",
+   "from": "player-settings",
+   "to": "lab-panel",
+   "trigger": "settings-lab",
+   "reached": true,
+   "fired": "click [data-testid=\"settings-lab\"]",
+   "shown": true
+  },
+  {
+   "id": "t-settings-controls",
+   "from": "player-settings",
+   "to": "controls-screen",
+   "trigger": "settings-keys",
+   "reached": true,
+   "fired": "click [data-testid=\"settings-keys\"]",
+   "shown": true
+  },
+  {
+   "id": "t-settings-pads",
+   "from": "player-settings",
+   "to": "pads-screen",
+   "trigger": "settings-pads",
+   "reached": true,
+   "fired": "click [data-testid=\"settings-pads\"]",
+   "shown": true
+  },
+  {
+   "id": "t-game-tars",
+   "from": "game",
+   "to": "tars-panel",
+   "trigger": "F6 / topbar-tars",
+   "reached": true,
+   "fired": "click [data-testid=\"topbar-tars\"]",
+   "shown": true
+  },
+  {
+   "id": "t-game-visual-assist",
+   "from": "game",
+   "to": "visual-assist",
+   "trigger": "settings.visualAssist / __bh.ui.open('visual-assist')",
+   "reached": true,
+   "fired": "js __bh.ui.open(\"visual-assist\")",
+   "shown": true
+  },
+  {
+   "id": "t-game-camera",
+   "from": "game",
+   "to": "camera-panel",
+   "trigger": "V / btn-camera",
+   "reached": true,
+   "fired": "click #btn-camera",
+   "shown": true
+  },
+  {
+   "id": "t-game-gis",
+   "from": "game",
+   "to": "gis-panel",
+   "trigger": "btn-gis",
+   "reached": true,
+   "fired": null,
+   "shown": false,
+   "why": "{\"click\":\"#btn-gis\"}: Error: .tb-menu [data-action=\"btn-gis\"] is not clickable: (absent)"
+  },
+  {
+   "id": "t-game-atlas",
+   "from": "game",
+   "to": "atlas",
+   "trigger": "F8 / btn-atlas",
+   "reached": true,
+   "fired": "click #btn-atlas",
+   "shown": true
+  },
+  {
+   "id": "t-game-skyevents",
+   "from": "game",
+   "to": "sky-events",
+   "trigger": "⇧F8 / btn-skyevents",
+   "reached": true,
+   "fired": null,
+   "shown": false,
+   "why": "{\"click\":\"#btn-skyevents\"}: Error: .tb-menu [data-action=\"btn-skyevents\"] is not clickable: (absent)"
+  },
+  {
+   "id": "t-skyevents-live",
+   "from": "sky-events",
+   "to": "live-capture",
+   "trigger": "Live it",
+   "reached": false,
+   "fired": null,
+   "shown": false,
+   "why": "the sky's events refuse the free camera in space: stand on the Earth first"
+  },
+  {
+   "id": "t-game-observe",
+   "from": "game",
+   "to": "observe-panel",
+   "trigger": "⇧Y / btn-observe",
+   "reached": true,
+   "fired": "click #btn-observe",
+   "shown": true
+  },
+  {
+   "id": "t-game-multiexp",
+   "from": "game",
+   "to": "multi-exposure",
+   "trigger": "btn-multiexposure",
+   "reached": true,
+   "fired": "click #btn-multiexposure",
+   "shown": true
+  },
+  {
+   "id": "t-game-place",
+   "from": "game",
+   "to": "place-panel",
+   "trigger": "btn-place",
+   "reached": true,
+   "fired": "click #btn-place",
+   "shown": true
+  },
+  {
+   "id": "t-game-scenes",
+   "from": "game",
+   "to": "scenes",
+   "trigger": "btn-scenes",
+   "reached": true,
+   "fired": "click #btn-scenes",
+   "shown": true
+  },
+  {
+   "id": "t-game-weather",
+   "from": "game",
+   "to": "weather-panel",
+   "trigger": "btn-weather",
+   "reached": true,
+   "fired": "click #btn-weather",
+   "shown": true
+  },
+  {
+   "id": "t-game-eclipses",
+   "from": "game",
+   "to": "eclipses",
+   "trigger": "btn-eclipses",
+   "reached": true,
+   "fired": "click #btn-eclipses",
+   "shown": true
+  },
+  {
+   "id": "t-game-sky",
+   "from": "game",
+   "to": "sky-panel",
+   "trigger": "N / btn-sky",
+   "reached": true,
+   "fired": "click #btn-sky",
+   "shown": true
+  },
+  {
+   "id": "t-game-music",
+   "from": "game",
+   "to": "music-panel",
+   "trigger": "btn-music",
+   "reached": true,
+   "fired": "click #btn-music",
+   "shown": true
+  },
+  {
+   "id": "t-game-render",
+   "from": "game",
+   "to": "render-dialog",
+   "trigger": "btn-render",
+   "reached": true,
+   "fired": "click #btn-render",
+   "shown": true
+  },
+  {
+   "id": "t-render-preview",
+   "from": "render-dialog",
+   "to": "video-preview",
+   "trigger": "render finish",
+   "reached": false,
+   "fired": null,
+   "shown": false,
+   "why": "its « to » comes when a render finishes (the Studio's e2e)"
+  },
+  {
+   "id": "t-game-help",
+   "from": "game",
+   "to": "help-shortcuts",
+   "trigger": "? / btn-help",
+   "reached": true,
+   "fired": "click #btn-help",
+   "shown": true
+  },
+  {
+   "id": "t-game-settings",
+   "from": "game",
+   "to": "player-settings",
+   "trigger": "btn-settings",
+   "reached": true,
+   "fired": "click #btn-settings",
+   "shown": true
+  },
+  {
+   "id": "t-game-tools",
+   "from": "game",
+   "to": "gametools",
+   "trigger": "F10 / btn-tools",
+   "reached": true,
+   "fired": "key F10",
+   "shown": true
+  },
+  {
+   "id": "t-game-obc",
+   "from": "game",
+   "to": "obc-console",
+   "trigger": "F11 / btn-obc",
+   "reached": true,
+   "fired": "key F11",
+   "shown": true
+  },
+  {
+   "id": "t-game-time",
+   "from": "game",
+   "to": "time-panel",
+   "trigger": "time-open",
+   "reached": true,
+   "fired": null,
+   "shown": false,
+   "why": "{\"click\":\"[data-testid=\\\"time-open\\\"]\"}: Error: [data-testid=\"time-open\"] is not clickable: canvas#view > body.has-topbar.piloting > html.intro-short"
+  },
+  {
+   "id": "t-game-warp",
+   "from": "game",
+   "to": "transport-menu",
+   "trigger": "warp readout",
+   "reached": true,
+   "fired": "click .tp-warp",
+   "shown": true
+  },
+  {
+   "id": "t-game-photo",
+   "from": "game",
+   "to": "photo-mode",
+   "trigger": "F4 / mode-photo",
+   "reached": true,
+   "fired": "key F4",
+   "shown": true
+  },
+  {
+   "id": "t-game-telescope",
+   "from": "game",
+   "to": "telescope-ui",
+   "trigger": "Y",
+   "reached": true,
+   "fired": "key KeyY",
+   "shown": true
+  },
+  {
+   "id": "t-game-fc",
+   "from": "game",
+   "to": "flight-computer",
+   "trigger": "M / O",
+   "reached": true,
+   "fired": "key KeyO",
+   "shown": true
+  },
+  {
+   "id": "t-game-map",
+   "from": "game",
+   "to": "map-view",
+   "trigger": "M",
+   "reached": true,
+   "fired": "key KeyM",
+   "shown": true
+  },
+  {
+   "id": "t-pause-views",
+   "from": "pause",
+   "to": "views-exception",
+   "trigger": "pause-views",
+   "reached": true,
+   "fired": "drawer pause-group-world › pause-views",
+   "shown": true
+  },
+  {
+   "id": "t-challenges-brief",
+   "from": "challenge-panel",
+   "to": "mission-brief",
+   "trigger": "Briefing",
+   "reached": true,
+   "fired": "click « Briefing »",
+   "shown": true
+  },
+  {
+   "id": "t-game-wheel",
+   "from": "game",
+   "to": "radial-wheel",
+   "trigger": "Tab hold / F13",
+   "reached": true,
+   "fired": "held Tab",
+   "shown": false,
+   "why": "« radial-wheel » (rw-root) not up after held Tab"
+  },
+  {
+   "id": "t-wheel-hub",
+   "from": "radial-wheel",
+   "to": "flight-hub",
+   "trigger": "Prepare a flight",
+   "reached": true,
+   "fired": "wheel › Navigation ▸ › Prepare a flight",
+   "shown": true
+  },
+  {
+   "id": "t-wheel-route",
+   "from": "radial-wheel",
+   "to": "route-panel",
+   "trigger": "⇧O / Flight plan",
+   "reached": true,
+   "fired": "wheel › Navigation ▸ › Flight plan",
+   "shown": true
+  },
+  {
+   "id": "t-wheel-fleet",
+   "from": "radial-wheel",
+   "to": "fleet-panel",
+   "trigger": "Fleet",
+   "reached": true,
+   "fired": null,
+   "shown": false,
+   "why": "no {\"wheel\":\"Fleet management\"} on the screen"
+  },
+  {
+   "id": "t-wheel-missionmap",
+   "from": "radial-wheel",
+   "to": "mission-map",
+   "trigger": "Mission map",
+   "reached": true,
+   "fired": "wheel › Navigation ▸ › Mission map",
+   "shown": true
+  },
+  {
+   "id": "t-wheel-missionplan",
+   "from": "radial-wheel",
+   "to": "mission-plan",
+   "trigger": "⇧O / Mission plan",
+   "reached": true,
+   "fired": "wheel › Flight computer ▸ › Mission plan⇧O",
+   "shown": true
+  },
+  {
+   "id": "t-wheel-replay",
+   "from": "radial-wheel",
+   "to": "replay-bar",
+   "trigger": "Replay",
+   "reached": true,
+   "fired": "wheel › Camera ▸ › Replay",
+   "shown": true
+  },
+  {
+   "id": "t-wheel-views",
+   "from": "radial-wheel",
+   "to": "views-exception",
+   "trigger": "F-35 wheel › Views of exception",
+   "reached": true,
+   "fired": null,
+   "shown": false,
+   "why": "no {\"wheel\":\"Views of exception\"} on the screen"
+  },
+  {
+   "id": "t-title-airport",
+   "from": "title",
+   "to": "airport-ui",
+   "trigger": "mode:airport",
+   "reached": true,
+   "fired": "click [data-testid=\"title-mode-airport\"]",
+   "shown": false,
+   "why": "« airport-ui » (airport-ui) not up after click [data-testid=\"title-mode-airport\"]"
+  }
+ ],
+ "errors": []
+}

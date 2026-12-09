@@ -377,7 +377,10 @@ function aarJet(
       A.mode = "assisted";
       this.onPilotMessage?.(t("Refuelling: assisted — the throttle is yours"));
     } else {
-      const rate = Math.abs(A.d) < 8 ? 1.1 : 3;
+      // (the aim slowed before it stops — at most √(2·a·what is left): the jet, braking on its throttle alone in the last
+      // metres, follows it to a stop. Before 9 Dec 2026 it walked in at 3 m/s and stopped dead at pre-contact: a re-approach
+      // in the wind passed it by ~10 m, the probe 4–5.4 m past the basket — V7's AAR explorer)
+      const rate = Math.min(Math.abs(A.d) < 8 ? 1.1 : 3, Math.sqrt(2 * AIM_STOP * Math.abs(want - A.d)) + 0.3);
       A.d += clamp(want - A.d, -rate * dt, rate * dt);
     }
   }
@@ -391,7 +394,9 @@ function aarJet(
     if (!A.arrived) A.d = Math.max(AAR.astern, A.d - 3 * dt);
     const now = S.phase === "contact" ? -S.takeup : curGap.along;
     const dMin = S.phase === "contact" ? -(AAR.whip + 1) : -2.5;
-    const ahead = S.phase === "contact" ? 1.5 : 2.5;
+    // (the aim at most 1.5 m ahead of the tip, free as in contact: 2.5 m free before 9 Dec 2026 — the jet, braking on its
+    // throttle, passed it by 2–3.6 m more: the probe 4.4–6.1 m past the basket on a re-approach after a pull-back, V7's explorer)
+    const ahead = 1.5;
     A.d = clamp(A.d - inp.throttle * 1.4 * dt, Math.max(dMin, now - ahead), Math.min(60, now + 1.5));
     // (after a breakaway: back out whatever is asked)
     if (S.phase === "breakaway") A.d = Math.max(A.d, AAR.backOff + 3);
@@ -456,7 +461,16 @@ function aarJet(
   // ground — a PI on the closing speed asked, its integral the tanker's pace —, no air brake
   const close = Math.abs(A.d) < 15;
   const led = close ? { ...slot, right: slot.right + clamp(lead[0]!, -2, 2) * (1.8 / K.wC) } : slot;
-  const F = formationStep(o, f.V, L, led, close ? undefined : A.mem, dt, close ? { wC: K.wC, vC: 3, wU: K.wU, vU: K.vU } : { vA: 12 });
+  // (no rejoin's height kept: the approach behind the basket is flown straight to it — formation.ts keepHeight)
+  const F = formationStep(
+    o,
+    f.V,
+    L,
+    led,
+    close ? undefined : A.mem,
+    dt,
+    close ? { wC: K.wC, vC: 3, wU: K.wU, vU: K.vU, keepHeight: false } : { vA: 12, keepHeight: false },
+  );
   let { gamma, spd, brake, acc } = F;
   let thr: number | undefined;
   if (close) {
@@ -484,6 +498,8 @@ function aarJet(
 /** The last metres' laws (aarJet): across, the formation's natural frequency [rad/s]; up, its closing rate [1/s],
  *  vertical velocity damping [s], and at most [m/s]; along, the closing speed asked per metre off [1/s] and at most —
  *  the last metres' [m/s] —, the throttle per m/s of its error and its integral's [1/s]; the tip's trim's rate [1/s]. */
+/** The aim's walk-in slowed to stop as the jet can — on its throttle alone, ~0.8 m/s² at idle: half of it [m/s²]. */
+const AIM_STOP = 0.4;
 export const AAR_LAW = { wC: 0.6, wU: 0.55, kDz: 1.6, vU: 2.5, kA: 0.35, vA: 2.5, vNear: 1.4, kTp: 0.25, kTi: 0.035, kT: 0.05 };
 
 /** Where the autopilot wants the probe (auto): pre-contact, then through the basket, then the hose held in its range;

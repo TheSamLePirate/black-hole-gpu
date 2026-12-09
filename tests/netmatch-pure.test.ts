@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { setLang } from "../src/i18n";
 import { geodeticToCart, WGS84_A, WGS84_F } from "../src/system/ellipsoid";
-import { enuOffset, fmtClock, rankingLine } from "../src/ui/netmatch-pure";
+import { enuOffset, fmtClock, hostGone, rankingLine } from "../src/ui/netmatch-pure";
 
 // The match's decisions out of src/ui/netmatch.ts (audit 2026-11-10, QA-10): its clock, the ranking's lines by mode, a crash's place
 // brought into the fight's frame — the same code, now tested.
@@ -41,4 +41,22 @@ test("a place 500 m north and 40 m up of us, on the WGS84 Earth: east 0, north 5
   expect(n).toBeCloseTo(500, 0);
   expect(u).toBeGreaterThan(39.9);
   expect(u).toBeLessThan(40.05);
+});
+
+test("a match whose host left the room is over for the others (V8): never for the host, the free fight, an unknown roster", () => {
+  const m = { host: 1 };
+  const room = [{ slot: 1 }, { slot: 2 }, { slot: 3 }];
+  // (the host there: running)
+  expect(hostGone(m, room, 2)).toBe(false);
+  // (the host gone: over for those still in it — before 9 Dec 2026 no one called its end, the match ran for ever)
+  expect(hostGone(m, [{ slot: 2 }, { slot: 3 }], 2)).toBe(true);
+  expect(hostGone(m, [{ slot: 2 }, { slot: 3 }], 3)).toBe(true);
+  // (the host himself: his own end; the free fight has none; the roster not known yet: nothing decided)
+  expect(hostGone(m, [{ slot: 2 }], 1)).toBe(false);
+  expect(hostGone({ host: -1 }, [{ slot: 2 }], 2)).toBe(false);
+  expect(hostGone(m, [], 2)).toBe(false);
+  // (netmatch.ts's run calls it before anything else: the match left on the host's leaving)
+  const src = require("node:fs").readFileSync(`${import.meta.dir}/../src/ui/netmatch.ts`, "utf8") as string;
+  const run = src.slice(src.indexOf("private run("), src.indexOf("private run(") + 600);
+  expect(run).toContain("hostGone(m, net.room?.members ?? [], me)");
 });

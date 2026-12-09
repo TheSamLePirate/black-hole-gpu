@@ -21,3 +21,30 @@
 // walked must leave this list (else the test fails), an edge walked before and lost fails too. Generated from the test's own
 // listing, grouped by event; why each family is a hole is in the plan (§5 quindecies).
 export const GUIDANCE_HOLES: readonly string[] = [];
+
+// The UI graph's transitions the e2e ui-walk does not walk by their real trigger (docs/PLAN-VERIFICATION-REELLE.md V11 — counted
+// by tests/verify/ui-walk-coverage.test.ts from docs/progress/verification/ui-walk.json). 9 Dec 2026, M1 Max, headless: 48 of 60
+// walked. The holes, by their reason:
+//   - the walk's own start: the intro (a cold start; it boots into a scene), the bench (its trigger starts a GPU run), the render's
+//     preview (a render must finish);
+//   - not offered in its state: the GIS and the sky's events (the top bar offers them over the Earth, the scene is in space), the
+//     sky's « live it » (stand on the Earth first), the time panel (its readout under the canvas in this state);
+//   - not reached as the graph says: the title's « mode:plane » to the challenges (its Challenges tab shows no challenge panel),
+//     the title's airport (its button opens the airport's launch screen first), the Tab held (the wheel not seen at 500 ms), and two
+//     of the F-35 wheel's entries two levels down (Fleet › Fleet management…, Lessons & challenges › Views of exception: the
+//     walk looks one level down).
+// A ratchet: a hole may be walked one day (then taken out of here), no walked transition may become one.
+export const UI_WALK_HOLES: ReadonlySet<string> = new Set([
+  "t-intro-title",
+  "t-title-bench",
+  "t-render-preview",
+  "t-game-gis",
+  "t-game-skyevents",
+  "t-skyevents-live",
+  "t-game-time",
+  "t-title-challenges",
+  "t-title-airport",
+  "t-game-wheel",
+  "t-wheel-fleet",
+  "t-wheel-views",
+]);

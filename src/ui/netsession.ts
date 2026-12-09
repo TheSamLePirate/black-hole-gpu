@@ -420,6 +420,11 @@ export class NetSession {
       this.slotDevice.clear();
       this.slotCut.clear();
       this.rosterSeen = null;
+      // (docked to another's craft, or one docked to ours: let go with the room — before 9 Dec 2026 our craft stayed held to
+      // his, carried on his last samples, and the links kept; V8's room docking explorer, RDOCK-1/2)
+      if (this.d.camera.netDocked) this.d.camera.netUndock();
+      if (this.links.size) this.links.clear();
+      if (this.aboard.size) this.aboard.clear();
       return;
     }
     this.roomDelayStep();
@@ -712,6 +717,10 @@ export class NetSession {
           if (e.to === net.room?.slot && !(ev as unknown as { again?: unknown }).again)
             this.d.toast(tf("{0} is aboard", this.nameOf(from)));
         } else if (e.kind === "dock" && typeof e.to === "number") {
+          // (one assembly, flown by one of the two: a docking onto a craft already docked onto his not taken — the lighter
+          // latches, both pages agree (controller/docking.ts netGuest); a race or a stray event made each the other's guest
+          // before 9 Dec 2026: V8's RDOCK-3)
+          if (this.links.get(e.to)?.host === from) return;
           const d = ev as unknown as { port: number; ownPort: number; c: Vec3; ax: [Vec3, Vec3, Vec3] };
           this.links.set(from, { host: e.to, port: d.port, ownPort: d.ownPort, c: d.c, ax: d.ax });
           if (e.to === net.room?.slot && !(ev as unknown as { again?: unknown }).again)
@@ -932,8 +941,13 @@ export class NetSession {
         }
     if (isNetTarget(this.d.settings.target) && !net.room.members.some((m) => netTargetId(m.slot) === this.d.settings.target))
       this.d.settings.target = "earth";
-    for (const [g, l] of this.links)
-      if (!net.room.members.some((m) => m.slot === g) || !net.room.members.some((m) => m.slot === l.host)) this.links.delete(g);
+    // (a craft there: a player's in the room, or one the world keeps of a player away — its slot from 200, R7 —, docked to)
+    const there = (slot: number) => net.room!.members.some((m) => m.slot === slot) || this.awayNames.has(slot);
+    for (const [g, l] of this.links) if (!there(g) || !there(l.host)) this.links.delete(g);
+    // (held to the craft of a player gone: let go — before 9 Dec 2026 carried 3 s on his last samples, the link already dropped,
+    // and a link to a craft away dropped while held to it; V8's RDOCK-1/2)
+    const ND = c.netDocked;
+    if (ND && !there(Number(String(ND.id).slice(4)))) c.netUndock();
     for (const [p, q] of this.aboard)
       if (!net.room.members.some((m) => m.slot === p) || !net.room.members.some((m) => m.slot === q)) this.aboard.delete(p);
     // (a spectator, an instruments screen: the first pilot followed — the instruments in his cockpit)
@@ -1826,6 +1840,9 @@ export class NetSession {
     const fresh = members.some((m) => m.slot !== mine && !m.cut && (this.slotDevice.get(m.slot) !== m.device || this.slotCut.has(m.slot)));
     this.slotCut = new Set(members.filter((m) => m.cut).map((m) => m.slot));
     const drop = (slot: number) => {
+      // (his slot another device's now: what was docked with him is not with the newcomer — V8)
+      for (const [g, l] of this.links) if (g === slot || l.host === slot) this.links.delete(g);
+      if (slot !== mine && this.d.camera.netDocked?.id === `net:${slot}`) this.d.camera.netUndock();
       this.tel.delete(slot);
       this.handed.delete(slot);
       if (slot !== mine) this.spaceTel.delete(slot);

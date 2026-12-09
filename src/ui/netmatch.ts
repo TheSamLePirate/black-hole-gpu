@@ -16,7 +16,7 @@ import { proxyGone } from "../controller/fightproxy";
 import { crashView, FALL_CAP, fallStep, startFall } from "../game/wreckfall";
 import { geodeticNormal, WGS84_A, WGS84_F } from "../system/ellipsoid";
 import { heightOverGround } from "../system/our-surface";
-import { enuOffset, fmtClock, rankingLine } from "./netmatch-pure";
+import { enuOffset, fmtClock, hostGone, rankingLine } from "./netmatch-pure";
 import { M_METRES } from "../units";
 import { fleet } from "../fleet";
 import type { GameTools } from "../game/tools";
@@ -734,6 +734,12 @@ export class NetMatch {
     const m = this.match!;
     const C = this.d.camera.combat;
     const me = this.me;
+    // (its host gone — he left the room —: no one would call its end; over here, on our sheet)
+    if (hostGone(m, net.room?.members ?? [], me)) {
+      this.d.toast(t("The match's host left: the match is over"));
+      this.finish(this.rankingLines());
+      return;
+    }
     if (C?.net && C.last) {
       const W = C.world;
       const P = C.last;

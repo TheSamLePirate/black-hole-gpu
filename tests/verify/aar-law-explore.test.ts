@@ -31,12 +31,9 @@ const AARL_FREE = 4;
  * to fail (it does not on the CI's x64 runner — floating point differs). Formerly: a listed one no longer
  * failing must leave the list.
  */
-const KNOWN_OVERSHOOTS = new Set([
-  "auto/right/6000/windy/pull-back",
-  "auto/left/6000/windy/none",
-  "auto/left/6000/windy/pull-back",
-  "assisted/right/6000/windy/pull-back",
-]);
+// (9 Dec 2026, V10 lot 14: the aim's walk-in slowed to stop as the jet can — controller/aar.ts AIM_STOP — and the assisted aim at
+// most 1.5 m ahead of the tip free: 3 of the 4 gone; left, the windy left-side pull-back's re-approach, 4.3 m)
+const KNOWN_OVERSHOOTS = new Set(["auto/left/6000/windy/pull-back"]);
 const AARL_NEAR = 18;
 const AARL_T = 420;
 const DT = 1 / 30;

@@ -522,8 +522,8 @@ pousse le tuyau : le carburant passe (feu vert, `FUEL FLOW`) tant qu'il est enfo
 - **Assisté** (par défaut aux autres niveaux) : les systèmes tiennent la pointe sur l'axe et l'amènent au pré-contact ;
   **arrivé** là (ou dès que vous touchez aux gaz), la distance est à vous : **gaz + / ↑** avance la visée (1,4 m/s
   plein débattement), **gaz − / ↓** la recule, lâchés elle est tenue. Libre, la visée ne va jamais à plus de 2,5 m
-  au-delà du panier, ni à plus de 2,5 m devant la pointe (1,5 m derrière elle) : on ne fonce pas à travers le panier
-  vers l'aile.
+  au-delà du panier, ni à plus de 1,5 m devant la pointe (1,5 m derrière elle ; 2,5 m devant avant le 9 déc. 2026) : on ne
+  fonce pas à travers le panier vers l'aile.
   Le manche décale la ligne (±2 m), lâché elle revient. Le HUD l'écrit sous le carburant, avec **les touches que vous
   avez réglées** (⇧ et Alt par défaut) : `⇧ / ↑ TO CLOSE` (autorisé), `⇧ / ↑ PUSH IN` (verrouillé), `Alt / ↓ TO BACK
   OUT` (plein, départ), `Alt / ↓ BACK OFF` (breakaway) — en français `POUR ENTRER`, `POUSSER`, `POUR RECULER`,
@@ -543,9 +543,11 @@ verrouille aussi sans le « cleared contact », comme un vrai : l'autorisation e
 jet** (modes automatique, assisté, manuel) est exploré en boucle fermée depuis le 8 déc. au soir
 (`tests/verify/aar-law-explore.test.ts`, 42 vols). En automatique, la manette fait passer en assisté et le manche à fond en
 manuel. En manuel, les tenues d'altitude, de cap et de vitesse posées par la loi restent engagées : manche lâché, le jet
-garde sa vitesse et peut dériver vers le ravitailleur. **Défaut connu** : par vent, la nouvelle approche après une rupture
-ou une déconnexion peut faire passer la sonde 4 à 5 m au-delà du panier. Reculez à la manette jusqu'à la position d'attente
-avant de repartir.
+garde sa vitesse et peut dériver vers le ravitailleur. **Corrigé le 9 déc. 2026** : par vent, la nouvelle approche après
+une rupture ou une déconnexion faisait passer la sonde 4 à 6 m au-delà du panier. La visée en automatique ralentit
+maintenant avant de s'arrêter au pré-contact, et la visée en assisté reste à 1,5 m au plus devant la pointe. **Il reste un
+cas** : par vent, côté gauche, après avoir reculé à la manette en contact (4,3 m). Reculez à la manette jusqu'à la position
+d'attente avant de repartir.
 
 **Par `__bh`** : `c.nav` (le plan), `c.tfStart(150)`, `c.orbitStart({…})`, `c.tankerStart({ near: true })`,
 `c.modesOff()` ; TARS fait la même chose par ses outils `jet_mode` et `approach`.
@@ -756,6 +758,12 @@ l'A320.
   transpondeur en veille), vos ailiers et les appareils de la flotte ne déclenchent ni « Traffic, traffic » ni RA, même en
   se rapprochant pendant une jonction ou un échange ; ils restent affichés par la liaison de données. Les autres avions restent
   surveillés.
+- **Une place dans votre axe se rejoint par le côté** (la quatrième du V et du losange, juste derrière vous et un peu
+  dessous ; la file) : l'ailier arrivé devant elle, au-dessus ou au-dessous de vous, s'écarte d'abord sur le côté où il est
+  et garde sa hauteur ; il ne rejoint le niveau et l'axe de sa place qu'en passant derrière elle (depuis le 9 déc. 2026).
+  Avant, il reculait dans l'axe même, et depuis 40 m au-dessus de vous il redescendait à travers votre avion. **Il
+  reste un cas** : la place 4 serrée du losange, dépassée par l'arrière, en virage, peut encore toucher votre avion de 0,2 à
+  2,1 m.
 
 **Par `__bh`** : `__bh.camera.fleetAdd("a320")`, `__bh.camera.fleetMembers()`, `__bh.camera.possess(k)` ([BH-API](BH-API.md)) ;
 e2e : `war-fleet.e2e.test.ts`.
@@ -1125,14 +1133,16 @@ La loi avion exige le mode `"plane"`, **q > 300 Pa** et aucun maintien.
   d97a6ee4) :
   - **Visée** : la pointe à `d` m derrière le panier sur l'axe du tuyau (verrouillé : derrière le point de rencontre). Auto
     (`aimDistance`) : pré-contact 5 m ; tentative après 1,5 s stable, autorisé, ravitailleur hors virage, visée **−2,5 m**
-    (au-delà du panier), `d` mené à 1,1 m/s sous 8 m (3 m/s plus loin) ; **abandon** (retour 5 m, nouvel essai à +3 s) si
+    (au-delà du panier), `d` mené à 1,1 m/s sous 8 m (3 m/s plus loin), et au plus √(2 × 0,4 × reste) + 0,3 m/s depuis le
+    9 déc. 2026 (la visée ralentit pour que le jet, qui ne freine qu'à la manette, s'arrête avec elle) ; **abandon**
+    (retour 5 m, nouvel essai à +3 s) si
     l'écart à l'axe dépasse 1,2 m **ou** si la pointe passe le plan du panier de plus de 0,6 m sans verrouiller
     (`along < −0,6`) ; verrouillé −2,7 m ; plein 6 m ; breakaway 19 m ; départ 30 m. Libre, la visée jamais plus de 3 m
     devant la pointe.
   - **Assisté** : les systèmes ramènent `d` au pré-contact à 3 m/s jusqu'à `arrived` (pré-contact atteint à 5 cm près,
     ou manette touchée) ; ensuite la manette déplace `d` à 1,4 m/s (plein débattement), bornée autour de `a`, la
     position de la pointe sur l'axe (libre : son écart au panier ; verrouillé : −enfoncement) — libre
-    [max(−2,5 ; a − 2,5) ; a + 1,5] m, verrouillé [max(−7,5 ; a − 1,5) ; a + 1,5] m, 60 m au plus ; après un
+    [max(−2,5 ; a − 1,5) ; a + 1,5] m (a − 2,5 avant le 9 déc. 2026), verrouillé [max(−7,5 ; a − 1,5) ; a + 1,5] m, 60 m au plus ; après un
     breakaway ≥ 18 m. Le manche décale la ligne (0,8 m/s en roulis, 0,6 m/s en tangage, ±2 m,
     retour à 0,4/s lâché). En auto, la manette passe en assisté, le manche au-delà de 0,5 en manuel.
   - **Décalage de la pointe** : l'assiette **et la dérive (lacet)** de l'avion par rapport au ravitailleur, lissées sur

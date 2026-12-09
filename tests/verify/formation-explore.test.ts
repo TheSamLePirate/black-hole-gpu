@@ -40,10 +40,17 @@ const vel = (P: Plane) => [
   P.V * Math.sin(P.gam),
 ];
 const pos = (P: Plane) => [P.x, P.y, R + P.z];
-function fly(P: Plane, bank: number, gamma: number, spd: number, dt: number) {
+/** A craft's own steady errors (the wingman's: heavier, its engine a little weaker, its trim off — what the game's AiJet has
+ *  and the integrators are for; 9 Dec 2026: without them the law's integrators were never needed here, two mutants survived) */
+interface Bias {
+  acc: number;
+  gam: number;
+}
+const WING_BIAS: Bias = { acc: -0.15, gam: 0 };
+function fly(P: Plane, bank: number, gamma: number, spd: number, dt: number, bias?: Bias) {
   P.phi += (bank - P.phi) * Math.min(1, dt / 0.5);
-  P.gam += (gamma - P.gam) * Math.min(1, dt / 1);
-  const want = Math.min(3, Math.max(-3, 0.25 * (spd - P.V)));
+  P.gam += (gamma + (bias?.gam ?? 0) - P.gam) * Math.min(1, dt / 1);
+  const want = Math.min(3, Math.max(-3, 0.25 * (spd - P.V))) + (bias?.acc ?? 0);
   P.acc += (want - P.acc) * Math.min(1, dt / 0.6);
   P.V += P.acc * dt;
   P.psi += ((G * Math.tan(P.phi)) / P.V) * dt;
@@ -53,7 +60,7 @@ function fly(P: Plane, bank: number, gamma: number, spd: number, dt: number) {
   P.z += v[2]! * dt;
 }
 
-type Plan = "straight" | "turn" | "cross" | "drift";
+type Plan = "straight" | "turn" | "cross" | "drift" | "stack";
 interface Case {
   slot: FormSlot;
   name: string;
@@ -76,7 +83,9 @@ function flyCase(c: Case): { id: string; why: string }[] {
     y: c.dist * Math.cos(b),
     z: 3000 + c.dz,
     // (a drift: 0.5° toward him — 1.9 m/s; on his right, a heading north of east —; a crossing: level and parallel; else 10° his way)
-    psi: (90 + (c.plan === "drift" ? (c.bearing < 0 ? -0.5 : 0.5) : c.plan === "cross" ? 0 : c.bearing > 0 ? -10 : 10)) * D,
+    psi:
+      (90 + (c.plan === "drift" ? (c.bearing < 0 ? -0.5 : 0.5) : c.plan === "cross" || c.plan === "stack" ? 0 : c.bearing > 0 ? -10 : 10)) *
+      D,
     V: 220,
     phi: 0,
     gam: 0,
@@ -94,6 +103,8 @@ function flyCase(c: Case): { id: string; why: string }[] {
   let nearest = Number.POSITIVE_INFINITY;
   let nearestCentre = Number.POSITIVE_INFINITY;
   let last = Number.POSITIVE_INFINITY;
+  const axis = Math.abs(c.slot.right) < FORM.keepOut;
+  let side0 = 0;
   for (let k = 0; k * DT < T; k++) {
     const t = k * DT;
     fly(L, turn(t), 0, 220, DT);
@@ -122,7 +133,7 @@ function flyCase(c: Case): { id: string; why: string }[] {
         id: "FORM-1:BOUNDED",
         why: `t ${t.toFixed(1)} s: bank ${(o.bank / D).toFixed(1)}°, γ ${(o.gamma / D).toFixed(1)}°, spd ${o.spd.toFixed(0)}, brake ${o.brake.toFixed(2)}, i ${mem.iA.toFixed(1)}/${mem.iU.toFixed(1)}`,
       });
-    fly(W, o.bank, o.gamma, o.spd, DT);
+    fly(W, o.bank, o.gamma, o.spd, DT, WING_BIAS);
     // (the two airframes' boxes, in the leader's frame — an F-35's span 10.7 m, length 15.7 m, height 4.4 m —: how far from
     // touching, the largest of the three gaps; < 0 the boxes cross)
     const dx = W.x - L.x;
@@ -134,6 +145,16 @@ function flyCase(c: Case): { id: string; why: string }[] {
     // (within his wings' reach as the law itself bounds it — FORM.keepOut across, keepAlong along, keepUp up)
     if (t > 2 && Math.abs(across) < FORM.keepOut && Math.abs(along) < FORM.keepAlong && Math.abs(W.z - L.z) < FORM.keepUp)
       nearestCentre = Math.min(nearestCentre, Math.abs(across));
+    // FORM-4 (a slot on his axis joined from ahead of it: slid out on the side we are, never across his track while ahead of it)
+    if (axis && along > -c.slot.back + 10 && Math.abs(along) < FORM.keepAlong && Math.abs(across) > 2) {
+      const sd = Math.sign(across);
+      if (side0 === 0) side0 = sd;
+      else if (sd !== side0 && !v.some((x) => x.id === "FORM-4:SIDE"))
+        v.push({
+          id: "FORM-4:SIDE",
+          why: `t ${t.toFixed(1)} s: across his track to ${across.toFixed(1)} m, ${(along + c.slot.back).toFixed(0)} m ahead of the slot`,
+        });
+    }
     if (turn(t)) worstTurn = Math.max(worstTurn, o.dist);
     if (t >= T - 1) last = Math.min(last, o.dist);
   }
@@ -145,7 +166,8 @@ function flyCase(c: Case): { id: string; why: string }[] {
     v.push({ id: "FORM-2:CLEAR", why: `crossing within his wings' reach, ${nearestCentre.toFixed(1)} m across` });
   // (a close formation's slot held to half a metre — its steady errors integrated away —; any slot within 5 m)
   // (measured 8 Dec 2026: every close slot held under 0.2 m — its integrators take the wind's and the loops' steady errors away)
-  const tol = far <= 150 && c.plan !== "turn" ? 0.5 : 5;
+  // (9 Dec 2026: half a metre let the law without its integrators pass — two mutants survived; 0.25 m, the measure still under it)
+  const tol = far <= 150 && c.plan !== "turn" ? 0.25 : 5;
   if (last > tol) v.push({ id: "FORM-3:REACHED", why: `${last.toFixed(1)} m from the slot at the end (tolerance ${tol} m)` });
   // (held through the turn: the close formations' places only — a tactical one 300 m to 3 km off cannot keep up through a 25°
   // turn, its outside place needing 25 to 60 m/s more; a real flight re-forms after it, which the end's « reached » judges)
@@ -177,6 +199,10 @@ function cases(): Case[] {
         // (a drift: 11.5 m abreast on his slot's side — just outside his wingtip — drifting toward him: pushed out of his reach)
         if (Math.abs(slot.right) >= FORM.keepOut)
           out.push({ slot, name: `${id}/${place}/${sp}`, bearing: slot.right > 0 ? -90 : 90, dist: 11.5, dz: 0, plan: "drift" });
+        // (a stack: a slot on his axis joined from right over or under him, 40 m, level and parallel — 9 Dec 2026: the rejoin
+        // slides out to the side while ahead of the slot, never back down through his airframe)
+        if (Math.abs(slot.right) < FORM.keepOut)
+          for (const dz of [-40, 40]) out.push({ slot, name: `${id}/${place}/${sp}`, bearing: 0, dist: 0, dz, plan: "stack" });
       }
   return out;
 }
@@ -207,22 +233,15 @@ function edges(): { id: string; why: string }[] {
 }
 
 /** Known, dated (8 Dec 2026, V7): the fourth place of the vic and the diamond — right behind and a few metres under him —,
- *  rejoined from ahead or above, or through his turn: the boxes cross by up to 2.4 m. The law's keep-out pushes across only, and
- *  a slot on his axis has no side; an along push tried in the law did not help (the autothrottle's ±3 m/s² and its 0.6 s lag
- *  come too late) — a law to redesign, a decision for later (PLAN-VERIFICATION-REELLE §5 undecies). Held as a ratchet: these
- *  cases may stop crossing, none other may start. */
+ *  rejoined from ahead or above, or through his turn: the boxes crossed by up to 2.4 m, 11 cases. 9 Dec 2026 (V7, fifth lot): a
+ *  slot on his axis joined from ahead of it is slid back on the side we are, in on his axis only once behind it — 8 cases gone,
+ *  none new. Left: the diamond's tight slot (24 m back, 4.5 m under) overshot by ~8 m from behind, and the lateral loop too slow
+ *  to clear it (an approach from below and a predicted overshoot tried: both worse). Held as a ratchet: these cases may stop
+ *  crossing, none other may start. */
 const KNOWN_CROSSINGS = new Set([
-  "vic/4/tight 180 300 above turn",
-  "vic/4/normal 180 300 above turn",
-  "vic/4/wide 180 300 above turn",
-  "diamond/4/tight -135 300 above straight",
   "diamond/4/tight 0 300 below turn",
   "diamond/4/tight 0 300 above turn",
   "diamond/4/tight 45 300 below straight",
-  "diamond/4/tight 135 300 above straight",
-  "diamond/4/tight 180 300 above turn",
-  "diamond/4/normal 180 300 above turn",
-  "diamond/4/wide 180 300 above turn",
 ]);
 const caseKey = (c: Case) => `${c.name} ${c.bearing} ${c.dist} ${c.dz > 0 ? "above" : "below"} ${c.plan}`;
 
@@ -255,6 +274,18 @@ describe("the formation law, explored in a closed loop on the real formationStep
     for (const x of v) console.log(`  ✗ ${x}`);
     expect(v).toEqual([]);
   }, 300_000);
+
+  test("every place on his axis, from 40 m over him ahead of it: the rejoin keeps its height, the refuelling's approach does not (keepHeight)", () => {
+    // (the refuelling flies formationStep to the basket — controller/aar.ts, keepHeight off —: its slot's height asked as is; 9 Dec
+    // 2026, the rejoin's height kept there too left the jet short of the hose, check:explore's AARL-4)
+    const slot = formationSlot("vic", 4, "normal");
+    const L = { p: [0, 0, R + 3000], v: [220, 0, 0] };
+    const o = { p: [10, 0, R + 3040], v: [220, 0, 0] };
+    const kept = formationStep(o, 220, L, slot, { iA: 0, iU: 0 }, DT);
+    const flown = formationStep(o, 220, L, slot, { iA: 0, iU: 0 }, DT, { keepHeight: false });
+    expect(Math.abs(kept.gamma)).toBeLessThan(0.2 * D);
+    expect(flown.gamma).toBeLessThan(-1 * D);
+  });
 
   test("positive witness: the keep-out taken away, or the bank unbounded, is caught (FORM-2, FORM-1)", () => {
     const some = cases().filter((c) => c.name.startsWith("fingertip/2/") || c.name.startsWith("echelonL/2/tight"));

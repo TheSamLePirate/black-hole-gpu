@@ -167,6 +167,7 @@ export default {
   "No match here": "Pas de match ici",
   "Under way": "En cours",
   "The one who started it ends it.": "Celui qui l'a lancé y met fin.",
+  "The match's host left: the match is over": "L'hôte du match est parti : le match est terminé",
   "Matches are started by the pilots: spectators and screens follow them.":
     "Les matchs sont lancés par les pilotes : spectateurs et écrans les suivent.",
   Mode: "Mode",

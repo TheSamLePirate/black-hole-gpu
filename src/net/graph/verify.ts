@@ -117,6 +117,11 @@ export const NET_ROOM_PROOFS: readonly { claim: string; proof: ProofRef }[] = [
     proof: { test: "tests/verify/room-form-explore.test.ts", invariant: "ROOM-7:LINKS-PRESENT" },
   },
   {
+    claim:
+      "N-P2/N-P3: two spacecraft docked in a room — held exactly as the links say, never each the other's guest, let go with a player gone",
+    proof: { test: "tests/verify/room-dock-explore.test.ts", invariant: "RDOCK-2:PRESENT" },
+  },
+  {
     claim: "N-P4: the crew console comes and goes, each order answered once, the flight's invariants held",
     proof: { test: "tests/verify/room-explore.test.ts", invariant: "ROOM-1:ANSWERED-ONCE" },
   },

@@ -131,6 +131,10 @@ d'un autre (une uniforme de l'engin piloté), les engins des joueurs partis gard
 - **Le HUD** : le marqueur de coup (quatre traits ; une victoire : épais et rouge), la barre de score (le
   mode, le chrono, les scores ou ceux des équipes), les grands mots (le compte à rebours, *GO*, *abattu par …
   — retour dans 4 s*), le classement final ; un arrivant est informé du match en cours.
+- **L'hôte part** : seul l'hôte appelle la fin d'un match (le temps, le score, tous arrivés). Depuis le 9 déc. 2026, son départ
+  de la salle le termine sur chaque page qui y est encore, chacune sur sa feuille (« L'hôte du match est parti : le match est
+  terminé ») ; avant, il y tournait sans fin (V8, `netmatch-pure.ts hostGone`). Un pilote qui quitte une course ou un
+  atterrissage : la limite de temps la termine.
 
 Mesuré sur kerr-mini (`tests/e2e/net-battle`, `net-coop`) : l'AIM-120 tiré à 15 km vu dans le casque de la
 cible à 15 km, la victoire sur les deux feuilles ; les drones de l'hôte dans le monde de l'invité à un mètre
@@ -269,7 +273,10 @@ date en salle.
   le plus léger s'accroche au plus lourd (à masse égale, le dernier arrivé) : il est **tenu** par l'autre — sa
   place celle de l'hôte composée avec celle des ports, ses caméras et ses écrans gardés — ; l'hôte pilote
   l'assemblage et vous voit sur son port, rigide. **DÉSAMARRER** (ou une poussée) : les ressorts vous écartent à
-  5 cm/s.
+  5 cm/s. Il quitte la salle, ou vous la quittez : vous êtes lâché aussitôt (depuis le 9 déc. 2026 ; avant, tenu 3 s de plus
+  sur ses derniers échantillons, et hors de la salle le lien gardé) ; amarré à l'engin d'un joueur absent (le monde
+  persistant, ci-dessous), vous restez. Un amarrage sur un engin déjà amarré au vôtre est refusé : un seul assemblage, piloté
+  par l'un des deux (l'explorateur d'amarrage en salon de V8, `tests/verify/room-dock-explore.test.ts`).
 - **Les contacts** : un engin qui heurte la coque d'un autre rebondit ; l'autre reçoit sa part du choc (selon
   leurs masses). (Les collisions en vol des combats restent dans l'air terrestre.)
 - **Le monde persistant** : la salle garde l'engin de chacun tel qu'il l'a laissé — garé là où il était, ou

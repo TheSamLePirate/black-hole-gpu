@@ -432,3 +432,23 @@ L'explorateur des phases (`a320-phases-explore`) a trouvé trois défauts :
 **Vérifié** : l'explorateur et trois tests ciblés sur le vrai `Fmgc`, qui échouent sur l'ancien code ; les 185 tests A320
 (dont les vols ILS et l'approche) passent. **Ouvert** : aucune recette e2e ne vole une remise des gaz de l'A320 ni un
 touch-and-go ; la page illustrée ne décrit pas ce détail et n'a pas changé.
+
+## 9 déc. 2026 (soir) — Leçons 9 et 12 : la nouvelle approche du panier et le ralliement d'une place dans l'axe (V7, cinquième lot)
+
+Le cours (VOL-AVIONS) dit maintenant :
+- **leçon 9, le ravitaillement** : en assisté, la visée libre ne va plus qu'à 1,5 m devant la pointe (2,5 m avant). La
+  visée automatique ralentit avant de s'arrêter au pré-contact. Le « défaut connu » de la nouvelle approche par vent est
+  corrigé, sauf un cas : côté gauche, après avoir reculé à la manette en contact, 4,3 m au-delà du panier ;
+- **leçon 12, la flotte** : une place dans votre axe (la quatrième du V et du losange, la file) se rejoint par le côté.
+  L'ailier ne descend pas, et ne monte pas, à travers votre avion. Il reste un cas : la place 4 serrée du losange,
+  dépassée par l'arrière, peut encore toucher votre avion.
+
+**Vérifié** :
+- l'explorateur du jet derrière le panier (`aar-law-explore`) : 42 vols, 36 menés au bout ; des 4 dépassements consignés,
+  il n'en reste qu'un, 4,3 m ;
+- l'explorateur de la loi de formation (`formation-explore`) : 2 448 vols, dont les nouveaux départs « empilés » à 40 m
+  au-dessus et au-dessous du leader ; des 11 croisements consignés, il en reste 3 (0,2 à 2,1 m) ; aucun nouveau ;
+- l'e2e `aar` (headless, M1 Max) : 3/3 ; contact 139 s avant la fin, 5 947 kg à bord, aucun avis de résolution.
+
+**Ouvert** : aucune recette e2e ne vole un ralliement de patrouille à la place 4 ; les pages illustrées ne décrivent pas
+ce détail et n'ont pas changé.

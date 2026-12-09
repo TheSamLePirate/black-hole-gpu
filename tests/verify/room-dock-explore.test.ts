@@ -1,0 +1,266 @@
+import { afterAll, describe, expect, setDefaultTimeout, test } from "bun:test";
+import { netDock } from "../../src/controller/docking";
+import type { DockInfo } from "../../src/controls";
+import { fleet } from "../../src/fleet";
+import { NetClient } from "../../src/net/client";
+import { runBot } from "../../src/net/bot";
+import { VESSELS } from "../../src/vessels";
+import { overPlace, type Run } from "../helpers/flight";
+import { type ExploreAction, type ExploreSpec, exploreAsync } from "./explorer";
+import { teardownWorld } from "./flight-world";
+import { type NetSessionT, page, pilotSession, startRooms, until } from "./room-world";
+
+// Two spacecraft docked together in a room, through the REAL room server (docs/PLAN-VERIFICATION-REELLE.md, lot V8 — « l'amarrage
+// de deux vaisseaux en salon »): the pilot's game — its real NetSession on the Ranger's controller, 3 km over Edwards — and Bob, a
+// player without a screen (src/net/bot.ts) flying an Endurance on his 3 km circle there, on server/rooms.ts. The capture is the
+// controller's own (camera.netCapture — what dockCheck calls when the rings meet within its terms: the docking's geometry is not
+// what is explored here, the room's bookkeeping after it is); the letting go the U key's (camera.undock), Backspace's
+// (releaseFlight), a change of craft (switchVessel); Bob's own docking onto our Ranger and his undocking (the room events a page
+// sends); Bob leaving, the pilot leaving — in every order up to the depth. Judged after a moment flown:
+//   RDOCK-1:AGREE    the controller held to Bob's craft (netDocked) exactly when the session's links say we are his guest;
+//   RDOCK-2:PRESENT  nothing docked to or from a player not heard in our room — Bob gone, or we gone;
+//   RDOCK-3:NO-CYCLE never each the other's guest (one assembly flown by one of the two: netGuest — the lighter latches);
+//   RDOCK-4:CRAFT    held to Bob's only while flying the craft that docked (another craft taken: let go).
+
+setDefaultTimeout(600_000);
+// (depth 2: 6 states, 40 transitions, ~36 s on the M1 Max — every pair of the eight actions, the server's round trips in each)
+const DEPTH = Number(process.env.EXPLORE_DEPTH ?? 2);
+const { url, stop } = startRooms("dock");
+afterAll(stop);
+
+const EDWARDS = { lat: 34.905, lon: -117.884 };
+
+interface W {
+  run: Run;
+  ns: NetSessionT;
+  pilot: NetClient;
+  bob: Awaited<ReturnType<typeof runBot>>;
+  bobSlot: number;
+  /** the craft that docked (RDOCK-4) */
+  docked: string | null;
+}
+
+let devices = 0;
+async function setup(): Promise<W> {
+  // (the Ranger hovering 3 km over Edwards: Bob's circle within reach)
+  const run = overPlace("earth", EDWARDS.lat, EDWARDS.lon, 3, true, "ranger");
+  const id = ++devices;
+  const pilot = new NetClient({ url, build: "test", id: { device: `pid-${id}`, name: "Pia", colour: "#ff8800" } });
+  const { code } = await pilot.create(`DOCK${id}`, run.c.nowTime());
+  const bob = await runBot({ url, room: code, name: `Bob${id}`, kind: "endurance" });
+  const bobSlot = bob.net.room!.slot;
+  if (!(await until(() => pilot.room?.members.length === 2 && pilot.clock.synced && !!pilot.remotes.track(bobSlot), 3000)))
+    throw new Error("Bob not heard in the room");
+  const ns = pilotSession(run, pilot);
+  return { run, ns, pilot, bob, bobSlot, docked: null };
+}
+async function teardown(w: W) {
+  if (w.run.c.netDocked) w.run.c.netDocked = null;
+  w.bob.stop();
+  w.pilot.close();
+  teardownWorld(w.run);
+}
+
+/** The capture on Bob's Endurance, its first free port, our Ranger's own: what dockCheck's terms met call. */
+function capture(w: W): string | null {
+  const c = w.run.c;
+  const id = `net:${w.bobSlot}` as const;
+  const N = netDock.targets().find((q) => q.id === id);
+  if (!N) return "Bob's craft not in the targets";
+  if (c.docked) return "already docked";
+  const own = VESSELS[fleet.active].ports;
+  const port = VESSELS[N.kind].ports.findIndex((_, k) => !N.used.has(k));
+  const P = N.pose(c.nowTime());
+  if (!own.length || port < 0 || !P) return "no port";
+  const g = {
+    target: id,
+    kind: N.kind,
+    title: N.title,
+    port,
+    name: VESSELS[N.kind].ports[port]!.name,
+    own: fleet.active,
+    ownPort: 0,
+    A: P.ax,
+    lateral: 0.02,
+    angle: 1,
+    spin: 0.1,
+  } as unknown as DockInfo;
+  c.netCapture(g, 0.1);
+  if (c.netDocked) w.docked = fleet.active;
+  return null;
+}
+
+const mySlot = (w: W) => w.pilot.room?.slot ?? -1;
+const linksOf = (w: W) => (w.ns as unknown as { links: Map<number, { host: number }> }).links;
+/** a room event of Bob's heard by the pilot's session (its frames run meanwhile, as the page's loop) — or not, within 400 ms */
+const heard = (w: W, f: () => boolean) =>
+  until(() => {
+    page(() => w.ns.frame(0));
+    return f();
+  }, 400);
+const ACTIONS: ExploreAction<W>[] = [
+  { id: "dock", run: (w) => capture(w) },
+  { id: "undock", run: (w) => w.run.c.undock() },
+  { id: "release", run: (w) => w.run.c.releaseFlight() },
+  { id: "switch:lander", run: (w) => w.run.c.switchVessel("lander") },
+  // (Bob docks his Endurance onto our Ranger's hatch — the event his page sends on its capture —, and lets go)
+  {
+    id: "bob:dock",
+    run: (w) => (
+      w.bob.net.event({
+        kind: "dock",
+        to: mySlot(w),
+        port: 0,
+        ownPort: 0,
+        c: [0, 0, -8],
+        ax: [
+          [1, 0, 0],
+          [0, 1, 0],
+          [0, 0, 1],
+        ],
+      } as never),
+      heard(w, () => linksOf(w).get(w.bobSlot)?.host === mySlot(w))
+    ),
+  },
+  {
+    id: "bob:undock",
+    run: (w) => (w.bob.net.event({ kind: "undock", to: mySlot(w) } as never), heard(w, () => !linksOf(w).has(w.bobSlot))),
+  },
+  { id: "bob:leave", run: (w) => (w.bob.stop(), until(() => w.pilot.room?.members.length === 1, 1500)) },
+  {
+    id: "pilot:leave",
+    run: (w) => {
+      w.pilot.leave();
+      page(() => w.ns.frame(1 / 60));
+    },
+  },
+];
+
+/** What the room's bookkeeping says now, judged. */
+export function dockViolations(w: W, act: string): { id: string; why: string }[] {
+  const out: { id: string; why: string }[] = [];
+  const c = w.run.c;
+  const me = mySlot(w);
+  const links = (w.ns as unknown as { links: Map<number, { host: number }> }).links;
+  // (a craft there: a member's, or one the world keeps of a player away — docked to, as the session counts it)
+  const heard = (slot: number) =>
+    !!w.pilot.room?.members.some((m) => m.slot === slot) || (w.ns as unknown as { awayNames: Map<number, unknown> }).awayNames.has(slot);
+  const held = c.netDocked ? Number(String(c.netDocked.id).slice(4)) : null;
+  const told = me >= 0 ? (links.get(me)?.host ?? null) : null;
+  if (held !== told)
+    out.push({ id: "RDOCK-1:AGREE", why: `${act}: the controller held to ${held ?? "none"}, the links say ${told ?? "none"}` });
+  if (held !== null && !heard(held)) out.push({ id: "RDOCK-2:PRESENT", why: `${act}: held to slot ${held}, not in the room` });
+  for (const [g, l] of links)
+    if (!heard(g) || !heard(l.host)) out.push({ id: "RDOCK-2:PRESENT", why: `${act}: link ${g} → ${l.host}, one not in the room` });
+  for (const [g, l] of links)
+    if (links.get(l.host)?.host === g) out.push({ id: "RDOCK-3:NO-CYCLE", why: `${act}: ${g} and ${l.host} each the other's guest` });
+  if (held !== null && w.docked !== fleet.active)
+    out.push({ id: "RDOCK-4:CRAFT", why: `${act}: flying the ${fleet.active}, held by the ${w.docked}'s capture` });
+  return out;
+}
+
+function spec(causes: Map<string, string[]>, depth = DEPTH): ExploreSpec<W> {
+  let path: string[] = [];
+  return {
+    setup: () => {
+      path = [];
+      return setup();
+    },
+    teardown,
+    actions: ACTIONS.map((a) => ({ id: a.id, run: (w: W) => (path.push(a.id), a.run(w)) })),
+    key: (w) => {
+      const links = (w.ns as unknown as { links: Map<number, { host: number }> }).links;
+      return [
+        fleet.active,
+        w.run.c.netDocked ? "held" : "-",
+        [...links].map(([g, l]) => `${g}>${l.host}`).join(","),
+        w.pilot.room ? "in" : "out",
+        w.bob.net.room ? "bob" : "-",
+      ].join("|");
+    },
+    check: (w, action) => {
+      if (!action.endsWith(":settled")) return [];
+      const out = dockViolations(w, action.replace(/:settled$/, ""));
+      for (const x of out) {
+        const k = `${x.id} ${action.replace(/:settled$/, "")}`;
+        if (!causes.has(k)) causes.set(k, [...path]);
+      }
+      return out;
+    },
+    settle: (w) => {
+      w.run.fly(1 / 3);
+      page(() => w.ns.frame(1 / 3));
+    },
+    depth,
+  };
+}
+
+describe("V8 — two spacecraft docked in a room, through the real server", () => {
+  test(`the capture on Bob's Endurance, the letting go, Backspace, a change of craft, Bob's docking, the leaves — depth ${DEPTH}`, async () => {
+    const causes = new Map<string, string[]>();
+    const r = await exploreAsync(spec(causes));
+    console.log(
+      `  ${r.states} states, ${r.transitions} transitions, ${Math.round(r.ms)} ms; ${causes.size} cause(s)` +
+        [...causes].map(([k, p]) => `\n    ${k}  ← ${p.join(" › ")}`).join(""),
+    );
+    expect(r.thrown.map((x) => `${x.error} ← ${x.path.join(" ")}`)).toEqual([]);
+    expect([...causes.keys()]).toEqual([]);
+  });
+
+  test("the capture reaches: held to Bob's Endurance, the room told", async () => {
+    const w = await setup();
+    try {
+      page(() => w.ns.frame(1 / 60));
+      expect(capture(w)).toBeNull();
+      expect(w.run.c.netDocked?.id).toBe(`net:${w.bobSlot}`);
+      w.run.fly(1 / 3);
+      page(() => w.ns.frame(1 / 3));
+      expect(dockViolations(w, "dock")).toEqual([]);
+      expect((w.ns as unknown as { links: Map<number, { host: number }> }).links.get(mySlot(w))?.host).toBe(w.bobSlot);
+    } finally {
+      await teardown(w);
+    }
+  });
+
+  test("witness RDOCK-3 and RDOCK-4: each the other's guest, and held after another craft taken, are seen", async () => {
+    const w = await setup();
+    try {
+      page(() => w.ns.frame(1 / 60));
+      expect(capture(w)).toBeNull();
+      // (Bob's docking onto ours written straight into the links — what the event's guard refuses)
+      linksOf(w).set(w.bobSlot, { host: mySlot(w) } as never);
+      expect(dockViolations(w, "inject").map((x) => x.id)).toContain("RDOCK-3:NO-CYCLE");
+      linksOf(w).delete(w.bobSlot);
+      w.docked = "lander";
+      expect(dockViolations(w, "inject").map((x) => x.id)).toEqual(["RDOCK-4:CRAFT"]);
+    } finally {
+      await teardown(w);
+    }
+  });
+
+  test("witness RDOCK-2: the room's pruning of the links removed — a link to a player gone is seen", async () => {
+    const causes = new Map<string, string[]>();
+    // (the links map never shrinks: Map.delete on it a no-op)
+    const was = Map.prototype.delete;
+    const keep = new WeakSet<Map<unknown, unknown>>();
+    Map.prototype.delete = function (this: Map<unknown, unknown>, k: unknown) {
+      return keep.has(this) ? false : was.call(this, k);
+    };
+    try {
+      const s = spec(causes, 2);
+      await exploreAsync({
+        ...s,
+        setup: async () => {
+          const w = await s.setup();
+          keep.add((w.ns as unknown as { links: Map<unknown, unknown> }).links);
+          return w;
+        },
+        actions: s.actions.filter((a) => ["dock", "bob:dock", "bob:leave", "pilot:leave"].includes(a.id)),
+      });
+    } finally {
+      Map.prototype.delete = was;
+    }
+    console.log(`  ${[...causes.keys()].join(" · ") || "nothing seen"}`);
+    expect([...causes.keys()].some((k) => k.startsWith("RDOCK-2:PRESENT "))).toBe(true);
+  });
+});

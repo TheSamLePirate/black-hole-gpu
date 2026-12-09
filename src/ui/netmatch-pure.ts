@@ -6,6 +6,15 @@ import type { MatchMode, PilotScore } from "../game/match";
 import { t, tf } from "../i18n";
 import { geodeticNormal, WGS84_A, WGS84_F } from "../system/ellipsoid";
 
+/**
+ * A match whose host left the room (V8, 9 Dec 2026): only its host calls its end — the time out, the score, everyone finished —,
+ * and gone, no one would: the match ran for ever on the others' pages. Over for each page still in it, on its own sheet. Never for
+ * the host himself, nor the free fight (no host: −1), nor while the roster is not known yet (no member at all).
+ */
+export function hostGone(m: { host: number }, members: readonly { slot: number }[], me: number): boolean {
+  return m.host >= 0 && m.host !== me && members.length > 0 && !members.some((x) => x.slot === m.host);
+}
+
 /** A clock's figure: minutes and seconds, never negative ("2:05"). */
 export const fmtClock = (s: number) => `${Math.floor(Math.max(0, s) / 60)}:${String(Math.floor(Math.max(0, s) % 60)).padStart(2, "0")}`;
 
