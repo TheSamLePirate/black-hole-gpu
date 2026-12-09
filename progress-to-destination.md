@@ -106,6 +106,14 @@ l'état d'une mission ou d'un combat **non sauvé, dit** ; le réseau **« entre
 
 ## Journal
 
+### 2026-12-09 17:40 UTC — M2 : le worker de la scène allège ses allocations, image identique (décision de Sam)
+
+- Contribution : stratégie §7 (préparer les données sans gaspillage) ; décision de Sam du 9 déc. « travail évité, image identique ».
+- Réalisé : `7aa60df59` — `localPoint` sans tableaux intermédiaires, `polygonPrimitive` sans tableau d'arêtes recopié, rangs de `rasterDecals` réutilisés ; `tests/scenery-identical.test.ts` (mêmes bits que le code remplacé sur 80 000 points et 3 000 polygones, témoin négatif d'un ulp) ; sonde `KLAX_HEAP_LIVE=1`.
+- Preuves : **mesuré** (kerr-mini, Chrome, KLAX) : allocations du worker de la scène −9 % (3,90–3,92 → 3,57 Gio) ; **pic inchangé** (351–412 Mio). Au pic, le vivant est éparpillé (aucune fonction au-delà de 27 Mio). Trouvaille : la scène complète au même centre n'a pas le même hachage d'un run à l'autre (même code, même taille).
+- Limites : aucun gain de pic, ni sur Chrome ni sur l'iPad (non remesuré là) ; la non-reproductibilité de la scène reste à expliquer.
+- Suite : l'e2e `a320-klax-landing` sur l'iPad avec les deux allègements (en cours) ; un levier sans perte sur le pic demanderait une refonte des données de la scène.
+
 ### 2026-12-09 17:00 UTC — M2 : le pic de mémoire d'une ville dense mesuré par tas (Chrome)
 
 - Contribution : stratégie §7 (préparer les données hors de l'image, borner les workers) et §8 (mémoire) ; un outil de mesure qui passe la règle 3.
