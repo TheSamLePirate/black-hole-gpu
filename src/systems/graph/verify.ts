@@ -242,30 +242,66 @@ export function verifyMapsWheelsGraph(opts: { repoRoot?: string; injectBug?: boo
   if (!wheel.includes("onEscape") && !read("src/ui/atlas.ts").includes("onEscape")) {
     violations.push({ id: "map4:escape", invariant: invs[3], message: "Map/Wheel missing onEscape registration." });
   }
+  // (a textual guard, said as such: the map open does not take Backspace — it cuts every automation, everywhere — V10 lot 11)
+  if (/e\.key === "Backspace"[^\n]*this\.mapView/.test(read("src/ui/flighthud.ts")))
+    violations.push({ id: "map4:backspace", invariant: invs[3], message: "The map view takes Backspace from the automations' cut." });
 
-  type MS = "none" | "jetmap" | "map3d" | "atlas" | "fc" | "airportmap" | "wheel" | "stuck";
-  const seen = new Set<string>(["none"]);
-  const q: MS[] = ["none"];
-  let transitions = 0;
-  while (q.length) {
-    const s = q.shift()!;
-    if (s === "stuck") violations.push({ id: "map5:stuck", invariant: invs[4], message: "Map/Wheel stuck state" });
-    const nexts: MS[] = s === "none" ? ["jetmap", "map3d", "atlas", "fc", "airportmap", "wheel"] : ["none"];
-    if (opts.injectBug && s === "wheel") nexts.push("stuck");
-    for (const n of nexts) {
-      transitions++;
-      if (!seen.has(n)) {
-        seen.add(n);
-        q.push(n);
-      }
-    }
+  // MAP-5: the hand-written BFS of eight named states (« stuck » reachable only by its own injection) retired at V10 lot 11, 9 Dec
+  // 2026: the maps and the wheel held to the real page — the e2e ui-explore (class contract) opens the full-screen map (now a
+  // surface of __bh.ui), the wheel and the atlas by their actions, clicks each of the map's four tabs, closes each by the real
+  // Escape, two surfaces at a time; its report is committed (docs/progress/verification/ui-explore.json) and read here.
+  const UX = "tests/e2e/ui-explore.e2e.test.ts";
+  const refs: { claim: string; inv: (typeof invs)[number]; proof: ProofRef }[] = [
+    {
+      claim: "the map's tab clicked is the one shown (or the 3D one where it is not available)",
+      inv: invs[4],
+      proof: { test: UX, invariant: "MAP-TABS" },
+    },
+    { claim: "from every tab, one Escape closes the map, nothing left open", inv: invs[3], proof: { test: UX, invariant: "MAP-ESCAPE" } },
+    {
+      claim: "the map's tactical tab reachable by TARS as by the UI",
+      inv: invs[2],
+      proof: { test: "tests/verify/surfaces-parity.test.ts", invariant: "SURF-2" },
+    },
+  ];
+  if (opts.injectBug) refs.push({ claim: "a claim nobody proves", inv: invs[4], proof: { test: UX, invariant: "MAP-99:NOWHERE" } });
+  const proofs = refs.map(({ claim, proof }) => ({ claim, ref: proof, issues: proofRefIssues(proof, (r) => read(r) || null) }));
+  refs.forEach((r, k) => {
+    for (const i of proofs[k]!.issues) violations.push({ id: `map:${r.proof.invariant}`, invariant: r.inv, message: `${r.claim}: ${i}` });
+  });
+  // (measured: the last run's report — each surface opened, closed by Escape and by its action; each tab)
+  type Probe = { id: string; opened: boolean; closedByEscape: boolean; closedByAction: boolean; leak: string[] };
+  type MapRun = { tab: string; shown: string | null; closedByEscape: boolean; leak: string[] };
+  let report: { probes: Probe[]; maps?: MapRun[] } = { probes: [] };
+  try {
+    report = JSON.parse(read("docs/progress/verification/ui-explore.json") || "{}");
+  } catch {}
+  for (const id of ["map-view", "radial-wheel", "atlas"]) {
+    const p = report.probes?.find((x) => x.id === id);
+    if (!p || !p.opened || !p.closedByEscape || !p.closedByAction || p.leak.length)
+      violations.push({
+        id: `map4:measured:${id}`,
+        invariant: invs[3],
+        message: `${id}: not measured opened, closed by Escape and by its action`,
+      });
+  }
+  const tabs = report.maps ?? [];
+  for (const tab of ["orbit", "globe", "map", "tac"]) {
+    const m = tabs.find((x) => x.tab === tab);
+    if (!m || !m.closedByEscape || m.leak.length || !(m.shown === tab || m.shown === "orbit"))
+      violations.push({
+        id: `map5:measured:${tab}`,
+        invariant: invs[4],
+        message: `the map's tab ${tab}: not measured shown and closed by Escape`,
+      });
   }
 
   return {
     pillar: "maps-wheels-graph",
     title: "12. Cartes Tactiques (6 moteurs) & Roues Radiales",
-    bfsStates: seen.size,
-    bfsTransitions: transitions,
+    bfsStates: 0,
+    bfsTransitions: 0,
+    proofs,
     violations,
     summary: summarize(invs, violations),
     mermaid: [

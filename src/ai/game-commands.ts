@@ -297,7 +297,7 @@ export const GAME_COMMANDS: GameCommand[] = [
     tool: "interface",
     fixed: { map: true },
     args: [{ param: "mapTab" }],
-    desc: { fr: "La carte (orbit, globe, map)", en: "The map (orbit, globe, map)" },
+    desc: { fr: "La carte (orbit, globe, map, tac)", en: "The map (orbit, globe, map, tac)" },
   },
   { name: "closemap", tool: "interface", fixed: { map: false }, desc: { fr: "Fermer la carte", en: "Close the map" } },
   { name: "panel", tool: "interface", args: [{ param: "open" }], desc: { fr: "Ouvrir un panneau", en: "Open a panel" } },

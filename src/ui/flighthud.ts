@@ -1421,8 +1421,9 @@ export class FlightHud {
     addEventListener(
       "keydown",
       (e: KeyboardEvent) => {
-        // Delete / Backspace: the selected node (map view or planner open)
-        if ((e.key === "Delete" || e.key === "Backspace") && this.mapView && this.lastInfo?.plan?.nodes.length) {
+        // Delete: the selected node (map view or planner open). Not Backspace: it cuts every automation, everywhere (CLAUDE.md's
+        // rule — before 9 Dec 2026 the map open over a plan took it for the node and the automations ran on: V10 lot 11)
+        if (e.key === "Delete" && this.mapView && this.lastInfo?.plan?.nodes.length) {
           const t = e.target as HTMLElement | null;
           if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA")) return;
           e.preventDefault();
@@ -1471,6 +1472,7 @@ export class FlightHud {
     ] as const) {
       const b = h("button", "", label) as HTMLButtonElement;
       b.dataset.tip = tip;
+      b.dataset.testid = `map-tab-${id}`;
       b.onclick = () => this.setMapTab(id);
       this.tabBtns[id] = b;
       tabs.append(b);

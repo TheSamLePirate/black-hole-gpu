@@ -9906,7 +9906,7 @@ async function main() {
         if (!settings.netMenu) return t("The network's menu is off (Settings › Network)");
         return netPanel.showCrew() ?? "Join or create a room to share the crew console.";
       }
-      const map = (tab?: "orbit" | "globe" | "map") => {
+      const map = (tab?: "orbit" | "globe" | "map" | "tac") => {
         if (!flightHud.mapView) flightHud.toggleMapView();
         if (tab) flightHud.setMapTab(tab);
       };
@@ -9915,7 +9915,7 @@ async function main() {
         return "character HUD";
       }
       if (name.startsWith("map_")) {
-        map(name === "map_3d" ? "orbit" : name === "map_globe" ? "globe" : "map");
+        map(name === "map_3d" ? "orbit" : name === "map_globe" ? "globe" : name === "map_tactical" ? "tac" : "map");
         return `map: ${name.slice(4)}`;
       }
       const pages: Partial<Record<string, import("./ui/tablet").TabletPage>> = {
@@ -10271,7 +10271,7 @@ async function main() {
 
   // Unified UI Action Registry & side-effect tracer (Lot L0 — exposed on __bh.ui and used by TARS).
   const uiRegistry = new UiActionRegistry(() => ({ mode: gameMode(), held: !session.runs }));
-  const regDomSurface = (id: string, sel: string, open: (arg?: unknown) => void, close?: () => void) =>
+  const regDomSurface = (id: string, sel: string, open: (arg?: unknown) => string | null | undefined | void, close?: () => void) =>
     uiRegistry.registerSurface({
       id,
       isOpen: () => !!document.querySelector(sel),
@@ -10361,7 +10361,7 @@ async function main() {
   );
   regDomSurface("time-panel", '[data-testid="time-panel"]', () => timePanel.open());
   regDomSurface("weather-panel", '[data-testid="weather-panel"]', () => weatherPanel.open());
-  regDomSurface("sky-events", '[data-testid="sky-events"]', () => void skyEvents.open());
+  regDomSurface("sky-events", '[data-testid="sky-events"]', () => skyEvents.open());
   regDomSurface("eclipses", '[data-testid="eclipses"]', () => eclipses.open());
   // (the targets: the observe page, or — since the telescope took them — its targets' drawer; closed by its own way, V5c)
   regDomSurface(
@@ -10373,6 +10373,18 @@ async function main() {
   regDomSurface("multi-exposure", '[data-testid="multi-exposure"]', () => openMultiExposure());
   regDomSurface("place-panel", '[data-testid="place-panel"]', () => placePanel.open());
   regDomSurface("flight-hub", '[data-testid="flight-hub"]', () => flightHub.open());
+  // (the full-screen map, M — its four tabs: the system in 3D, the globe, the planisphere, the tactical map. Not in the registry
+  //  before 9 Dec 2026: its Escape, its layer and its close were measured by nothing — V10 lot 11)
+  regDomSurface(
+    "map-view",
+    "body.map-open",
+    () => {
+      if (!flightHud.mapView) flightHud.toggleMapView();
+    },
+    () => {
+      if (flightHud.mapView) flightHud.toggleMapView();
+    },
+  );
   regDomSurface("route-panel", '[data-testid="route-panel"]', () => routePanel.open());
   regDomSurface(
     "fleet-panel",

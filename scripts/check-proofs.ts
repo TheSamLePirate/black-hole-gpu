@@ -135,7 +135,7 @@ export const PROOF_SPECS: ProofSpec[] = [
   },
   {
     id: "maps-wheels-graph",
-    nature: ["declared", "textual", "model"],
+    nature: ["declared", "textual", "measured"],
     label: "Tactical Maps (6) & Radial Wheels Graph (MAP-1..5)",
     script: "scripts/system-pillar.ts",
     args: ["--pillar", "maps-wheels-graph", "--check"],

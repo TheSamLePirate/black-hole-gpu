@@ -74,4 +74,14 @@ describe("UiActionRegistry (Lot L0)", () => {
     expect(calls).toBe(0);
     expect(reg.trace().length).toBe(3);
   });
+
+  test("a surface that refuses to open says why: not ok, its reason — not « ok » with nothing open (V10 lot 11)", () => {
+    const reg = new UiActionRegistry();
+    let open = false;
+    reg.registerSurface({ id: "sky", isOpen: () => open, open: () => "Stand on the Earth first", close: () => (open = false) });
+    const r = reg.open("sky", undefined, "tars");
+    expect([r.ok, r.refused, r.after.openSurfaces]).toEqual([false, "Stand on the Earth first", []]);
+    reg.registerSurface({ id: "ok", isOpen: () => open, open: () => void (open = true), close: () => (open = false) });
+    expect(reg.open("ok").ok).toBe(true);
+  });
 });

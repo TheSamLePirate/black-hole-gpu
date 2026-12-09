@@ -26,7 +26,8 @@ export interface UiActionSpec {
   /** Return a non-null refusal message to block execution cleanly. */
   guard?: () => string | null;
   effects?: UiActionEffects;
-  run: (arg?: unknown) => void;
+  /** a string returned: the action refused there, with that reason (the surface that would not open says why) */
+  run: (arg?: unknown) => string | null | undefined | void;
 }
 
 export interface UiTraceEntry {
@@ -49,7 +50,8 @@ export interface UiDispatchResult {
 export interface UiSurfaceHandle {
   id: string;
   isOpen: () => boolean;
-  open: (arg?: unknown) => void;
+  /** a string returned: not opened, with that reason (the sky's events off the Earth…) */
+  open: (arg?: unknown) => string | null | undefined | void;
   close: () => void;
   /** the selector of its element when open — the verification reads its real layer (z) there (V5c) */
   sel?: string;
@@ -155,7 +157,14 @@ export class UiActionRegistry {
       this.pushTrace(entry);
       return { ok: false, refused: reason, before, after: before };
     }
-    spec.run(arg);
+    // (a refusal said by the action itself — before 9 Dec 2026 dropped: the sky's events refused off the Earth answered « ok » to
+    //  __bh and TARS, nothing open — the e2e ui-explore saw it never opened, V10 lot 11)
+    const said = spec.run(arg);
+    if (typeof said === "string" && said) {
+      const after = this.state();
+      this.pushTrace({ t: Date.now(), id, source, ok: false, refused: said, before, after });
+      return { ok: false, refused: said, before, after };
+    }
     const after = this.state();
     this.pushTrace({ t: Date.now(), id, source, ok: true, before, after });
     return { ok: true, before, after };

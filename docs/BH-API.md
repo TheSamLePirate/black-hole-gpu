@@ -989,7 +989,7 @@ Astronomical telescope controller (`src/telescope/controller.ts`): `open()`, `cl
 
 | member | what it is |
 |---|---|
-| `open(id, arg?)`, `close(id)`, `toggle(id, arg?)` | open, close, or toggle any of the 39 registered interactive UI surfaces with explicit guard & before/after snapshot |
+| `open(id, arg?)`, `close(id)`, `toggle(id, arg?)` | open, close, or toggle any of the 42 registered interactive UI surfaces with explicit guard & before/after snapshot. Since 9 Dec 2026: `map-view` (the full-screen map, M) is one of them; a surface that refuses to open says why — `{ ok: false, refused }` (the sky's events off the Earth, a replay without a tape), no longer `ok` with nothing open (V10 lot 11) |
 | `dispatch(actionId, arg?, source?)` | run a registered UI/topbar action (`topbar.gisFlight`, `topbar.tripod`, `topbar.sound`, `topbar.capture`, `surface.open:*`, etc.) and record a `UiTraceEntry` |
 | `state()` | `{ mode, held, openSurfaces }` live UI snapshot |
 | `list()`, `listSurfaces()`, `trace()`, `clearTrace()` | inspect registered actions/surfaces and bounded side-effect ring buffer (200 entries) |

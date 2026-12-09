@@ -995,6 +995,24 @@ export const CURRENT_UI_GRAPH: UiGraph = {
       mapEngine: "map3d",
     },
     {
+      id: "map-view",
+      label: "Full-screen Map (M): 3D, Globe, Planisphere, Tactical",
+      file: "src/ui/flighthud.ts",
+      domAnchor: "map-open",
+      kind: "fullscreen",
+      screenZone: "fullscreen",
+      // (the HUD's map panel made full screen by classes — body.map-open —: no layer of its own; Escape's 50 by default)
+      zIndex: null,
+      expectedTier: "hud",
+      windowing: FIXED_NONE,
+      escape: "stack",
+      modesAllowed: "all",
+      userFacing: true,
+      automation: { bh: "__bh.ui", tars: "interface.map" },
+      mapEngine: "map3d",
+      note: "V10 lot 11: registered in __bh.ui; its four tabs clicked and closed by Escape in the e2e ui-explore.",
+    },
+    {
       id: "flight-computer",
       label: "Flight Computer & Tablet (Map View)",
       file: "src/ui/fc/computer.ts",
@@ -2821,6 +2839,8 @@ export const CURRENT_UI_GRAPH: UiGraph = {
       returnTo: "game",
     },
     { id: "t-game-fc", from: "game", to: "flight-computer", trigger: "M / O", triggerKind: "shortcut", reversible: true, returnTo: "game" },
+    // (the full-screen map, M — a surface of __bh.ui since V10 lot 11; Escape closes it from each of its four tabs)
+    { id: "t-game-map", from: "game", to: "map-view", trigger: "M", triggerKind: "shortcut", reversible: true, returnTo: "game" },
     {
       id: "t-wheel-hub",
       from: "radial-wheel",

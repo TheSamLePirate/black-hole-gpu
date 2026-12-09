@@ -60,6 +60,7 @@ describe.skipIf(!E2E)("ui-explore: every surface of __bh.ui and the modes, in th
   const probes: Probe[] = [];
   const pairs: { a: string; b: string; front: string; closed: string[]; za: number | null; zb: number | null }[] = [];
   const modes: { from: string; to: GameMode; refused?: string; diff: string[] }[] = [];
+  const maps: { tab: string; shown: string | null; available: boolean; closedByEscape: boolean; leak: string[] }[] = [];
   let baseline: string[] = [];
 
   const snap = () => app.js<Snap>("__vx.snap()");
@@ -101,6 +102,7 @@ describe.skipIf(!E2E)("ui-explore: every surface of __bh.ui and the modes, in th
       "Chaque surface : ouvrir, Escape, fermer",
       "Par paires : Escape ferme celle de devant",
       "Modes : effets réels",
+      "La carte : chaque onglet, Escape",
     ]);
     app.estimate(120);
     await app.step("Caméra libre sur la Terre");
@@ -117,7 +119,7 @@ describe.skipIf(!E2E)("ui-explore: every surface of __bh.ui and the modes, in th
   }, 180_000);
 
   afterAll(() => {
-    writeFileSync(`${OUT}/report.json`, JSON.stringify({ probes, pairs, modes, errors: app?.cdp.errors ?? [] }, null, 1));
+    writeFileSync(`${OUT}/report.json`, JSON.stringify({ probes, pairs, modes, maps, errors: app?.cdp.errors ?? [] }, null, 1));
     app?.close();
     stopServer();
   });
@@ -268,4 +270,38 @@ describe.skipIf(!E2E)("ui-explore: every surface of __bh.ui and the modes, in th
     expect(app.cdp.errors).toEqual([]);
     await app.stepDone(`${modes.length} changements de mode, ${modes.filter((m) => m.diff.length).length} écart(s)`);
   }, 180_000);
+
+  test("4. the map view (M): each of its four tabs clicked for real, shown, and Escape closes the map from it", async () => {
+    // (V10 lot 11 — the maps' pillar held to the page: the tab the player clicks is the one shown, or — not available here: the
+    //  tactical map needs a jet's picture, the ground tabs a world — the 3D one, said; from every tab one Escape closes the map,
+    //  nothing left open behind)
+    await app.step("La carte : chaque onglet, Escape");
+    await app.js(`__bh.mode.set("ship")`);
+    await app.waitOptional(`__bh.mode.get() === "ship"`, 10_000);
+    await frames(3);
+    const shownTab = `(() => { for (const t of ["orbit", "globe", "map", "tac"]) if (document.querySelector('[data-testid="map-tab-' + t + '"]')?.classList.contains("on")) return t; return null; })()`;
+    for (const tab of ["orbit", "globe", "map", "tac"]) {
+      await app.progress(tab);
+      await app.js(`__bh.ui.open("map-view")`);
+      await frames(3);
+      await app.click(`[data-testid="map-tab-${tab}"]`);
+      await frames(3);
+      const shown = await app.js<string | null>(shownTab);
+      if (tab === "tac" || tab === "globe") await app.shot(`${OUT}/map-${tab}.png`);
+      await app.press("Escape");
+      await frames(3);
+      const closedByEscape = !(await snap()).open.includes("map-view");
+      const leak = await clean(`map-${tab}`);
+      maps.push({ tab, shown, available: shown === tab, closedByEscape, leak });
+      console.log(`  map ${tab}: shown ${shown}, Escape ${closedByEscape ? "✓" : "✗"}${leak.length ? `, LEFT OPEN ${leak}` : ""}`);
+    }
+    const judged = maps.map((m) => ({ tab: m.tab, ok: m.shown === m.tab || m.shown === "orbit" }));
+    expect({
+      "MAP-TABS": judged.filter((m) => !m.ok).map((m) => m.tab),
+      "MAP-ESCAPE": maps.filter((m) => !m.closedByEscape || m.leak.length).map((m) => `${m.tab}: ${m.leak}`),
+      "MAP-3D": maps.find((m) => m.tab === "orbit")?.shown,
+    }).toEqual({ "MAP-TABS": [], "MAP-ESCAPE": [], "MAP-3D": "orbit" });
+    expect(app.cdp.errors).toEqual([]);
+    await app.stepDone(`${maps.filter((m) => m.available).length}/4 onglets montrés ici, Escape ✓ depuis chacun`);
+  }, 120_000);
 });

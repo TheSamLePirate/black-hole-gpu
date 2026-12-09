@@ -128,7 +128,7 @@ export interface GameHost {
   /** the flight's replay (S3): opened, its trailer, the trailer as a video, closed; a camera held — why not, or null */
   replay?(what: "open" | "trailer" | "video" | "close", shot?: string): string | null;
   skyGoTo(kind: "constellation" | "star", index: number): void;
-  map(on: boolean, tab?: "orbit" | "globe" | "map"): void;
+  map(on: boolean, tab?: "orbit" | "globe" | "map" | "tac"): void;
   localMap?: { state(): unknown; zoom(value: number): number };
   hudDensity(n: 0 | 1 | 2): void;
   open(panel: Panel): void;
@@ -367,6 +367,7 @@ export const SCREENS = [
   "map_3d",
   "map_globe",
   "map_planisphere",
+  "map_tactical",
   "telemetry",
   "crew_console",
   "character",
@@ -1770,7 +1771,8 @@ export function gameTools(h: GameHost): Tool[] {
         open: { type: "string", enum: PANELS },
         close: { type: "boolean" },
         map: { type: "boolean" },
-        mapTab: { type: "string", enum: ["orbit", "globe", "map"] },
+        // (tac: the tactical map about the craft — before 9 Dec 2026 out of TARS's reach, its tab the UI's only: V10 lot 11)
+        mapTab: { type: "string", enum: ["orbit", "globe", "map", "tac"] },
         mapZoom: {
           type: "number",
           minimum: 0,
@@ -3822,7 +3824,7 @@ export function gameTools(h: GameHost): Tool[] {
     {
       name: "show_screen",
       description:
-        "Open a real screen of the game for the pilot: crew_console (the lightweight crew page's sharing link and QR for phones/tablets, without the simulator); the map (map_3d, map_globe, map_planisphere), the tablet's pages (telemetry: the flight's curves; approach_chart; flight_computer; ship; log), the last flight_report, the hub's live graph (hub_graph: the burn, climb, entry, glide, descent, approach or docking — the optimum, its corridor, what was flown, the craft now) and the entry corridor (entry_corridor), or a page on a cockpit display (cockpit_pfd, cockpit_orbit, cockpit_nav, cockpit_systems, cockpit_docking, cockpit_plan, cockpit_clocks, cockpit_log, cockpit_approach, cockpit_landing; slot 0–7 the display, default 0).",
+        "Open a real screen of the game for the pilot: crew_console (the lightweight crew page's sharing link and QR for phones/tablets, without the simulator); the map (map_3d, map_globe, map_planisphere, map_tactical — the tactical map about the craft), the tablet's pages (telemetry: the flight's curves; approach_chart; flight_computer; ship; log), the last flight_report, the hub's live graph (hub_graph: the burn, climb, entry, glide, descent, approach or docking — the optimum, its corridor, what was flown, the craft now) and the entry corridor (entry_corridor), or a page on a cockpit display (cockpit_pfd, cockpit_orbit, cockpit_nav, cockpit_systems, cockpit_docking, cockpit_plan, cockpit_clocks, cockpit_log, cockpit_approach, cockpit_landing; slot 0–7 the display, default 0).",
       params: { screen: { type: "string", enum: SCREENS }, slot: { type: "number", minimum: 0, maximum: 7, integer: true } },
       required: ["screen"],
       run: act((a) => {

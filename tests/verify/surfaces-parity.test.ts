@@ -14,7 +14,13 @@ import { SCHEMA_BY_KEY } from "../../src/ui/schema";
 // input/keymap.ts BINDINGS —, and the keyboard, the pads and TARS's `key` run one table, main.ts `keyActions:
 // Record<KeyAction, …>`: equal by construction, which the type checker holds — nothing for a test to learn.)
 
-type Way = { panel: (typeof PANELS)[number] } | { camera: "telescope" | "replay" } | { setting: string } | { out: string };
+type Way =
+  | { panel: (typeof PANELS)[number] }
+  | { camera: "telescope" | "replay" }
+  | { setting: string }
+  /** the interface tool's own parameter (its `map`: the full-screen map and its tabs) */
+  | { interface: "map" }
+  | { out: string };
 
 /** Each measured surface's way for TARS. */
 export const TARS_WAY: Record<string, Way> = {
@@ -30,6 +36,7 @@ export const TARS_WAY: Record<string, Way> = {
   "gis-panel": { panel: "gis" },
   "help-shortcuts": { panel: "help" },
   "hud-details": { panel: "hud" },
+  "map-view": { interface: "map" },
   "lab-panel": {
     out: "the Lab, an expert's panel: TARS sets each of its settings by set_settings (tests/verify/settings-parity.test.ts) without opening it",
   },
@@ -74,6 +81,8 @@ const measured: string[] = (await Bun.file(`${import.meta.dir}/../../docs/progre
 // (the camera tool's own parameters, read from its declaration — not assumed)
 const gameTools = await Bun.file(`${import.meta.dir}/../../src/ai/game-tools.ts`).text();
 const cameraParams = new Set([...gameTools.matchAll(/^\s{8}(telescope|replay):\s*\{/gm)].map((m) => m[1]!));
+// (the interface tool's map and its tabs — the four the page has, the tactical one among them since V10 lot 11)
+const interfaceMap = /^\s{8}map:\s*\{\s*type:\s*"boolean"/m.test(gameTools) && /mapTab:[^\n]*"tac"/.test(gameTools);
 
 function judge(ways: Record<string, Way>, panels: readonly string[]) {
   const v: string[] = [];
@@ -86,6 +95,7 @@ function judge(ways: Record<string, Way>, panels: readonly string[]) {
     if ("panel" in w && !panels.includes(w.panel)) v.push(`SURF-2 ${id}: panel « ${w.panel} » not in TARS's interface.open`);
     if ("camera" in w && !cameraParams.has(w.camera)) v.push(`SURF-2 ${id}: the camera tool has no « ${w.camera} »`);
     if ("setting" in w && !SCHEMA_BY_KEY.has(w.setting as never)) v.push(`SURF-2 ${id}: setting « ${w.setting} » not in the schema`);
+    if ("interface" in w && !interfaceMap) v.push(`SURF-2 ${id}: the interface tool has no map with its four tabs`);
   }
   const reached = new Set(Object.values(ways).flatMap((w) => ("panel" in w ? [w.panel] : [])));
   for (const p of panels) if (!reached.has(p as never) && !NOT_A_SURFACE[p]) v.push(`SURF-3 « ${p} »: TARS opens it, no surface measured`);
