@@ -361,7 +361,7 @@ import { solarWindFor } from "./system/solar-wind";
 import { AU_M, C_MPS } from "./units";
 import { windFrom } from "./wind";
 import { weatherAt, weatherGpu, weatherHere, windFromAt, type WeatherState } from "./weather";
-import { pipelinesFailed, pipelinesPending, trackPipelines } from "./gpu-pipelines";
+import { type PipelineCensus, pipelineCensus, pipelinesFailed, pipelinesPending, trackPipelines } from "./gpu-pipelines";
 import { StudioAccumulator } from "./studio/accumulate";
 
 /** Venus's ground's mean albedo (a weathered basalt under its clouds — P8 V1; its coarse map's 0.689 its clouds') */
@@ -11948,6 +11948,14 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
     const queued = this.variantQueue.pending;
     if (queued > 0) compiling.push(`${queued} queued`);
     return { complete: compiling.length === 0, compiling, standIns: [...this.standInsNow], failed: pipelinesFailed(this.device) };
+  }
+  /**
+   * PLAN-REGLAGES-MACHINES M2 (9 Dec 2026) — every pipeline and shader module the device made since its creation (gpu-pipelines.ts):
+   * counts, WGSL size, time, and the last 1 500 with when [ms, the page's clock] and their label; `since`: the log from then on. Read
+   * against Safari's GPU process on the iPad, which grows when the scenery appears.
+   */
+  pipelineCensus(since = 0): PipelineCensus | null {
+    return pipelineCensus(this.device, since);
   }
   get compilingNow(): string[] {
     const out = [...this.compiling.keys()];
