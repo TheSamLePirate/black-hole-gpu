@@ -106,6 +106,25 @@ l'état d'une mission ou d'un combat **non sauvé, dit** ; le réseau **« entre
 
 ## Journal
 
+### 2026-12-09 01:10 UTC — Pipeline par machine : le plan réorienté (deux pipelines), l'iPad relié, son plantage reproduit
+
+- Contribution à la destination : stratégie §8 (profils par machine), §19 (reprise GPU, expérience continue) ;
+  [PLAN-REGLAGES-MACHINES](docs/PLAN-REGLAGES-MACHINES.md) §0 bis (demande de Sam du 9 déc. : cartographier et mesurer 100 % du
+  pipeline sur trois machines, faire tourner l'iPad puis un pipeline allégé, rechercher les améliorations du principal ; deux
+  pipelines à la fin) et §0 ter (premiers relevés de l'iPad).
+- Réalisé : le plan réorienté (phases M1–M3, questions Q16–Q18 dont la Terre tracée restante : orbite > 100 km et marcheur) ;
+  `scripts/ipad.ts diag` (adaptateur, rapport GPU du jeu y compris d'une session plantée, scène relevée toutes les 5 s,
+  `--direct`, `--eval`) ; [IPAD-TESTS](docs/IPAD-TESTS.md) tenu ; carnet (machines, compilations, temps d'image).
+- Preuves : **observé** sur l'iPad Pro M1 (Safari 27.2, site publié `034a2db`), six essais : l'espace tient (24–28 images/s,
+  mesuré) ; sur la Terre basse, GPU perdu 0,2–1,4 s après l'entrée du noyau `shade`, 5 essais sur 6 ; raison `destroyed` sans
+  message, **le jeu ne reprend pas** (il la prend pour sa propre libération : image figée, barre du haut transparente, vu par Sam).
+  Aucun e2e Chrome, aucun test unitaire touché ; `ipad.ts` passé à Biome et tsc.
+- Limites : la cause de la perte (chien de garde du GPU d'iOS, mémoire, compilateur Metal) n'est pas départagée ; rien n'est
+  corrigé dans le jeu ; les essais de perte au démarrage après une page de titre peuvent être un artefact du test.
+- Suite : M2 lot 1 — la reprise après une perte non demandée (invariant + témoins, règle 3), puis la bissection sur l'iPad
+  (recensement des ressources GPU, horodatages par passe, une soumission par passe) ; M1 — l'outil de cartographie (coût,
+  taille, mémoire, liaisons par passe ; coût de l'addition).
+
 ### 2026-12-09 00:52 UTC — Vérification réelle V10 (lot 4) : les activités explorées sur le vrai contrôleur, une seule autorité
 
 - **Contribution** : V10 du [plan](docs/PLAN-VERIFICATION-REELLE.md), §5 terdecies, lot 4. Le graphe des activités ne

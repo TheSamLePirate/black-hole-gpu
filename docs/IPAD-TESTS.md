@@ -18,6 +18,10 @@ bun scripts/remote.ts run --cpu --name ipad-check -- bun scripts/ipad.ts check
 bun scripts/remote.ts run --cpu --name ipad-flight -- bun scripts/ipad.ts flight --site Bourget --no-shots
 # les réglages de l'app, son niveau de rendu et l'écran, en JSON (à comparer avec Chrome)
 bun scripts/remote.ts run --cpu --name ipad-settings -- bun scripts/ipad.ts settings
+# le diagnostic GPU : l'adaptateur, le rapport du jeu (et celui d'une session plantée), puis une scène surveillée toutes
+# les 5 s (images/s, GPU, compilations, pertes) — ici le F-35 sur Toulon, gelé tant que les noyaux compilent (~2 min)
+bun scripts/remote.ts run --cpu --name ipad-diag -- bun scripts/ipad.ts diag --direct --scene game:artemis --watch 120 \
+  --eval '(__bh.settings.showFps = true, __bh.settings.vessel = "f35", __bh.refresh(), setTimeout(() => (__bh.game.flyAt(43.08, 6.10, 1500, 90, 170), __bh.freeze(true)), 4000), "ok")'
 ```
 
 **`--cpu`** : c'est l'iPad qui dessine, pas le mini — le job n'attend pas le verrou GPU du mini (une e2e
@@ -38,6 +42,7 @@ celui du script : 0 si `check` n'a vu aucune erreur de page, si `flight` s'est a
 | `check [--scene game:artemis]` | ouvre le site, vérifie `navigator.gpu` et le contexte sécurisé, attend l'app, charge la scène, attend que l'écran de chargement se lève, compte les images sur 5 s, lit le `perf()` de l'app | aucune erreur de page |
 | `flight [--site Bourget] [--inc 52] [--max-min 60]` | la scène, le relief de la Terre chargé, une orbite de 400 km inclinée pour passer au-dessus du site (par défaut : sa latitude + 3°), l'autopilote de rentrée vers sa piste ; un relevé toutes les 10 s, chaque seconde sous 400 m, toutes les 2 s sur la piste ; une capture à chaque phase | arrêté sur la piste |
 | `settings` | la scène, puis `__bh.settings` (ses valeurs simples), le niveau de rendu, l'écran — une ligne JSON | toujours |
+| `diag [--scene s] [--direct] [--watch 60] [--eval js]` | lit le rapport GPU laissé par la dernière session (`DIAG-STORED`, `previousIncompleteSession` si elle a planté) et l'adaptateur ; avec `--scene`, charge la scène (`--direct` : sans passer par le titre) et la relève toutes les 5 s pendant `--watch` s (images/s, GPU ms, compilations en attente, dernier événement du rapport, erreurs de la page) ; `--eval` est lancé une fois la scène levée ; à la fin, le rapport complet (`DIAG-AFTER`) | la scène s'est levée |
 
 Options communes : `--url <site>` (par défaut le site publié, `https://thesamlepirate.github.io/black-hole-gpu/`),
 `--out <dossier>`, `--no-shots`. Les pistes : celles de `src/game/sites.ts` (Kennedy, Edwards, Kourou,
@@ -119,6 +124,17 @@ Vérifier : `bun scripts/remote.ts run --cpu -- bun scripts/ipad.ts check` → `
 - Les messages de l'autopilote suivent la langue de la page : *Touchdown* en anglais, *Toucher* en français.
 
 ---
+
+## Le 9 décembre 2026 : le GPU perdu, sans reprise
+
+iOS 27.2.1, Safari 27.2, site publié `034a2db`. Six essais `diag` ([PLAN-REGLAGES-MACHINES](PLAN-REGLAGES-MACHINES.md) §0 ter) :
+l'espace tient (24–28 images/s) quand il démarre seul ; **sur la Terre basse (Toulon), le GPU est perdu 0,2 à 1,4 s après
+l'entrée en service du noyau d'ombrage du sol `shade`**, après des images de 2 à 4 s. Safari donne la raison `destroyed` sans
+message ; le jeu la prend pour sa propre libération et **ne reprend pas** : l'image se fige, la barre du haut devient
+transparente, la boucle tourne à 60 images/s sur un appareil mort. Un avion placé par `flyAt` plane pendant les compilations
+(30 s à froid) : le geler (`__bh.freeze(true)`) jusqu'à `__bh.renderer.compileReport().pending == 0`, sinon il se pose dur.
+La Remote Automation était coupée ce jour-là (rallumée par Sam) ; juste après une session, l'iPad se dit parfois « not paired »
+quelques secondes : `ipad.ts` redemande.
 
 ## Ce que ça a montré (2026-10-04, le site publié)
 

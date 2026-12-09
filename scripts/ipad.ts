@@ -8,6 +8,10 @@
 //   flight    a whole return flown live: orbit → the entry autopilot → a runway, every 10 s (1 s in the last
 //             400 m, 2 s on the runway), a screenshot at each phase; ends 0 stopped on the runway (~15 min)
 //   settings  the app's settings, its tier and the screen, as JSON (to diff against another browser)
+//   diag      the adapter (info, every WebGPU limit, features) and the app's GPU diagnostic report — the
+//             last session's too when it ended unexpectedly (a crash, a lost device) —, as JSON; then,
+//             with --scene <s>, that scene loaded and watched --watch <s> seconds (60), the report re-read;
+//             --direct: the scene loaded at once (no title page first); --eval <js> run once it is up (e.g. "__bh.game.flyAt(43.1, 6.15, 300, 90, 120)")
 //
 //   --url <u>     the site (default: the deployed one — WebGPU wants HTTPS: a LAN http:// server has none)
 //   --scene <s>   check's scene (game:artemis)      --site <name>  flight's runway (Bourget)
@@ -78,7 +82,8 @@ class IPad {
           await Bun.sleep(1000);
           continue;
         }
-        if (!/already paired/.test(String(e)) || k >= 24) {
+        // (and, just after a session, the iPad may call itself "not paired" for a while: asked again too)
+        if (!/already paired|not paired/.test(String(e)) || k >= 24) {
           drv.kill();
           throw e;
         }
@@ -310,7 +315,69 @@ async function flight(ipad: IPad) {
   }
 }
 
-const COMMANDS: Record<string, (ipad: IPad) => Promise<boolean>> = { check, flight, settings };
+/** The adapter as Safari gives it, and the app's own GPU diagnostic (gpu-diagnostics.ts, kept in localStorage). */
+const ADAPTER = `const done = arguments[arguments.length - 1];
+  (async () => {
+    const a = navigator.gpu && (await navigator.gpu.requestAdapter({ powerPreference: "high-performance" }));
+    if (!a) return done({ adapter: null });
+    const limits = {}; for (const k in a.limits) limits[k] = a.limits[k];
+    const info = a.info ? { vendor: a.info.vendor, architecture: a.info.architecture, device: a.info.device, description: a.info.description } : null;
+    done({ info, features: [...a.features].sort(), limits, isFallback: !!a.isFallbackAdapter,
+      ua: navigator.userAgent, mem: navigator.deviceMemory ?? null, cores: navigator.hardwareConcurrency,
+      screen: { w: screen.width, h: screen.height, dpr: devicePixelRatio, inner: [innerWidth, innerHeight] } });
+  })().catch((e) => done({ error: String(e) }));`;
+const REPORT = `const r = {}; try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.endsWith("kerr.gpu-diagnostic.v1")) r[k] = JSON.parse(localStorage.getItem(k)); } } catch {}
+  let live = null; try { live = window.__bh && __bh.graphicsDiagnostic ? __bh.graphicsDiagnostic() : null; } catch (e) { live = { error: String(e) }; }
+  return { stored: r, live };`;
+
+async function diag(ipad: IPad) {
+  // (--direct: the scene's page loaded at once — no title page booting its own device first, then left 1.5 s later)
+  const direct = argv.includes("--direct");
+  await ipad.go(direct ? `scene=${arg("scene", "game:artemis")}` : "");
+  say(`loaded ${URL}${direct ? " (the scene at once)" : ""}`);
+  // (before the app boots: the report left by the last session, untouched)
+  await Bun.sleep(1500);
+  const before = await ipad.js(REPORT).catch((e) => ({ error: String(e) }));
+  console.log(`DIAG-STORED ${JSON.stringify(before)}`);
+  const adapter = await ipad.wd("POST", "/execute/async", { script: ADAPTER, args: [] });
+  console.log(`DIAG-ADAPTER ${JSON.stringify(adapter)}`);
+  const scene = arg("scene", "");
+  if (!scene) return true;
+  if (!direct) await ipad.go(`scene=${scene}`);
+  const watch = Number(arg("watch", "60"));
+  const t = Date.now();
+  let up = false;
+  await ipad.watchErrors().catch(() => {});
+  while (Date.now() - t < watch * 1000) {
+    const s = await ipad
+      .js(`const L = document.getElementById("loading"); let p = null; try { p = __bh.game.perf(); } catch {}
+        let d = null; try { d = __bh.graphicsDiagnostic(); } catch {} let v = null; try { v = __bh.bench.vram(); } catch {} let pend = null; try { const c = __bh.renderer.compileReport(); pend = Array.isArray(c.pending) ? c.pending.length : c.pending; } catch {}
+        return { loading: L ? (L.classList.contains("done") ? "done" : (L.querySelector(".ld-stage")?.textContent || "") + " " + (L.querySelector(".ld-pct")?.textContent || "")) : "done",
+          vram: v, pending: pend, frozen: !!window.__ipadFrozen, fps: p && p.loopFps, gpuMs: p && p.gpuFrameMs, tier: p && p.tier && p.tier.label, stage: d && d.stage, status: d && d.status,
+          events: d && d.events ? d.events.length : 0, last: d && d.events && d.events.length ? d.events[d.events.length - 1] : null };`)
+      .catch((e) => ({ lost: String(e).slice(0, 200) }));
+    say(`  ${JSON.stringify(s)}`);
+    if ("lost" in s) break;
+    if (!up && s.loading === "done") {
+      up = true;
+      await ipad.shot(scene.replace(/[^a-z0-9]+/gi, "-"));
+      // (--eval <js>: run once the scene is up — a place, a craft, a setting —, its answer printed)
+      const js = arg("eval", "");
+      if (js) {
+        say(`  eval: ${JSON.stringify(await ipad.js(`return (${js});`).catch((e) => String(e).slice(0, 300)))}`);
+        await Bun.sleep(8000);
+        await ipad.shot("after-eval");
+      }
+    }
+    await ipad.errors().catch(() => {});
+    await Bun.sleep(5000);
+  }
+  const after = await ipad.js(REPORT).catch((e) => ({ error: String(e) }));
+  console.log(`DIAG-AFTER ${JSON.stringify(after)}`);
+  return up;
+}
+
+const COMMANDS: Record<string, (ipad: IPad) => Promise<boolean>> = { check, flight, settings, diag };
 const run = COMMANDS[cmd ?? ""];
 if (!run) {
   console.error("bun scripts/ipad.ts check | flight | settings [options] — see the header of scripts/ipad.ts");

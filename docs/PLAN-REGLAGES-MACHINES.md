@@ -1,6 +1,8 @@
 # PLAN-REGLAGES-MACHINES — le bon réglage pour chaque machine et chaque lieu, des compilations prévues, des films vrais
 
-**Écrit le 4 décembre 2026 (04:45 UTC), à la demande de Sam. État : plan seulement, aucun lot commencé.**
+**Écrit le 4 décembre 2026 (04:45 UTC), à la demande de Sam. Réorienté le 9 décembre 2026 (§0 bis) : le pipeline par machine,
+deux pipelines à la fin (grosse machine, petite machine), l'iPad dans le lab. État : phase M0 (l'iPad) commencée le 9 déc.,
+premiers relevés au §0 ter ; RM0–RM13 non commencés.**
 **Mode : à choisir par Sam (question Q0). Sans mention, mode normal.**
 
 Références : [stratégie](ANALYSE-STRATEGIE-RENDU-2026-11-03.md) §8 (contrat de performances), §19 (expérience continue), §24
@@ -29,6 +31,77 @@ Décisions prises à l'écriture du plan :
 | D2 | Qui juge la qualité | **Les métriques, puis l'œil de Sam.** Les métriques automatiques éliminent les mauvais candidats. Sam tranche les derniers en A/B à l'aveugle. Ses votes calent ensuite les seuils des métriques. |
 | D3 | Ce que veut dire « la promo reflète le vrai jeu » | **Les réglages réels, filmés image par image.** Un film « M1 Max » ou « kerr-mini » est tourné image par image avec exactement le profil que le joueur a sur cette machine dans chaque environnement, à la cadence du jeu. Le carton dit la machine et le profil, et un film témoin en temps réel l'accompagne. |
 | D4 | Que montrer pendant une longue attente (compilation, téléchargement) | **Pas encore décidé.** Sam répondra sur des données : quand on saura mesurer et prédire les longues attentes des parcours réels. « Sûrement un mélange » des rails dans le moteur, des vidéos pré-rendues et d'un secours. Question Q11, lot RM11. |
+
+## 0 bis. La demande du 9 décembre 2026 : un pipeline par classe de machine
+
+> « Le jeu est beau, performant sur les ordis les plus puissants ; sur d'autres, c'est lent, et sur plein d'autres (Windows,
+> iPad) ça crashe à cause du GPU. J'ai un iPad M1 branché à kerr-mini, on va l'inclure dans les machines. […] Il faut mesurer
+> les coûts de chaque shader, leurs tailles, la mémoire utilisée, le nombre de textures/buffers […] et le coût de l'addition des
+> shaders. […] À la fin, il y aura deux pipelines graphiques : machine haut de gamme / petite machine, chacun avec ses réglages.
+> Sur Terre, c'est la Terre raster (jamais tracée), sauf s'il y a une raison que je ne comprends pas. »
+
+Ce que cela change au plan : il ne s'agit plus seulement de **choisir des réglages** (RM0–RM7) dans un pipeline fixe, mais
+d'**avoir deux pipelines** — le pipeline principal (haut de gamme) et un pipeline allégé (petite machine : iPad, iGPU,
+Windows modestes) — dont le contenu sera décidé **sur des mesures**, puis de régler chacun par machine et par environnement
+(RM5–RM7 s'appliquent alors à chacun). Le pipeline actuel a été construit passe après passe, chacune ajoutée tant que le M1 Max
+la tenait, sans optimisation croisée : la mesure du coût de leur **addition** (et pas seulement de chacune seule) est au cœur
+du travail. Trois phases, dans l'ordre de Sam :
+
+| Phase | Ce qu'elle produit | Machines | Lots existants repris |
+|---|---|---|---|
+| **M1 — Cartographier et mesurer 100 % du pipeline** | Pour chaque passe et chaque pipeline : coût GPU (par passe, par image, par environnement), taille du code (WGSL, noyaux spécialisés), temps de compilation à froid/à chaud, **mémoire** (chaque texture et buffer vivants : nombre, format, octets, qui l'a créé), nombre de liaisons (textures, buffers, échantillonneurs par étage), soumissions et passes par image ; puis le **coût de l'addition** : retrait passe par passe depuis l'image complète et ajout passe par passe depuis un minimum (marginal contre cumulé, les paires qui interagissent), et le **coût de présence** d'un code (Apple paie les registres d'un noyau pour le code qu'il contient, même non exécuté). | ce Mac (M1 Max), kerr-mini, iPad | RM0, RM2, RM8 ; GRAPHICS-PIPELINE §3–§5, `pipeline-inventory --sizes`, `gpuprof`, `vram.ts` |
+| **M2 — Faire tourner le jeu sur l'iPad, puis le pipeline allégé** | La cause du plantage (§0 ter), sa correction ; la reprise du jeu après une perte du GPU ; puis la définition du **pipeline allégé** à partir des fiches de M1 (ce qu'on retire, ce qu'on remplace par une version plus légère, ce qu'on amortit), son contrat (même monde, mêmes données, mêmes contrats WGS84 et de sol), sa sélection au démarrage (classe de machine), ses tests | iPad d'abord, puis kerr-pc (Windows), un iGPU si disponible | RM7 (sélection), RM10 (moins de noyaux) |
+| **M3 — Recherche de pointe sur le pipeline principal** | Un état de l'art daté (sources primaires) et, pour chaque piste, son gain maximal lu dans les fiches de M1 (règle 1) avant tout lot : fusion de passes qui relisent les mêmes cibles, tables partagées (air, lumière), demi-précision (`shader-f16`, offert par le M1 Max comme par l'iPad) contre la pression de registres, classification de l'écran par tuiles et lancements indirects (déjà décidés le 13 nov.), compilation et spécialisation (constantes surchargeables contre bits de clé), mémoire (formats, ASTC/BC partout, alias de cibles), qualité (stabilité temporelle, sondes RM3). Chaque piste devient un lot mesuré A/B, jamais une promesse. | ce Mac, kerr-mini | RM3, RM10 ; stratégie §8, §18 |
+
+**À la fin** : deux pipelines, « haut de gamme » et « petite machine », chacun avec ses profils par environnement (§4), choisis
+par la classe de machine (D1 reste : appliqués d'office en mode Jeu automatique, proposés sur une machine inconnue).
+
+**La Terre tracée (question de Sam).** État du code (GRAPHICS-PIPELINE §5.1, relu le 9 déc.) : près du sol, la Terre est raster
+(le repli tracé du vol bas a été retiré, décision du 15 nov.) ; **restent tracés** (1) la Terre **au-dessus de 100 km** (orbite :
+le noyau `main` fait tout), (2) **le marcheur sur la Terre** (`terrainRasterEligible` : `!walking` — 54,8 ms tracé sur kerr-mini à
+Chamonix le 15 nov.), et (3) en raster, `main` dessine encore **le ciel** (et le loin) à chaque image. M1 mesure ce que coûte ce
+reste (y compris le coût de présence du code du sol tracé dans les noyaux raster) ; la question Q16 (§6) demande à Sam si
+l'orbite et le marcheur doivent passer au raster. La transition espace → orbite → atterrissage n'impose pas le tracé : le raster
+couvre déjà la rentrée jusqu'à 100 km ; c'est un choix de bascule, à mesurer.
+
+## 0 ter. L'iPad : premiers relevés (9 décembre 2026, 00:44–01:05 UTC ; les noms des runs sont à l'heure de Paris)
+
+Machine : iPad Pro 12,9" M1 (`iPad13,8`, 8 Go, GPU M1 8 cœurs — le même GPU que kerr-mini), iOS 27.2.1, Safari 27.2, branché en
+USB au mini, piloté par `safaridriver` (`scripts/ipad.ts`, nouvelle commande `diag`, [IPAD-TESTS](IPAD-TESTS.md)). Site publié
+`a1b2741`/`034a2db` (le rapport du jeu dit `034a2db`). Adaptateur : 44 textures échantillonnées et 44 buffers de stockage par
+étage, textures 16 384, buffers 1 Gio, `shader-f16`, `timestamp-query`, ASTC et BC ; **pas de `subgroups`**. Canevas du jeu
+1123 × 802 (palier « apple · 8 GB · touch »). Six essais `diag` (runs `20261209-014712` à `-020305`, `remote-results/`) :
+
+| Essai | Scénario | Ce qui s'est passé |
+|---|---|---|
+| 1 | titre → Artemis à froid, 150 s | **tient** : 24–28 images/s, GPU 25–30 ms ; `main` compilé en 23,5 s avant la première image, `env` 10 s |
+| 2 | titre → Artemis (à chaud) → Ranger à 400 m sur Toulon | **GPU perdu ~10 s après le démarrage, dans l'espace, avant la mise en vol** |
+| 3 | titre → Artemis → Ranger à 400 m sur Toulon | les noyaux du sol raster compilés un à un (`main` Terre 15,9 s, `shade` 18,1 s ; des images à 0,4–1,4 image/s pendant ce temps) ; **GPU perdu 1,1 s après l'arrivée de `shade`** |
+| 4 | titre → Artemis → F-35 à 600 m sur Toulon (images/s affichées) | 13 images/s, 75 ms au crépuscule de Toulon ; **GPU perdu 1,4 s après `discs`** ; train du F-35 cédé (il planait pendant les compilations) |
+| 5 | titre → Artemis (puis F-35 gelé) | **GPU perdu 250 ms après la première image d'Artemis** (images de 398, 112, 39, 70 ms) ; le message « problème GPU, téléchargez le diagnostic » vu par Sam |
+| 6 | Artemis chargé directement (sans titre) → F-35 gelé à 1 500 m sur Toulon | Terre à 18–25 ms par image, puis 50–60 ms, **deux images de 4,2 s et 2,3 s**, **GPU perdu 160 ms après l'arrivée de `shade`** (`features 1677730528`) |
+
+Ce qui est établi (observé ; perte dans 5 essais sur 6) :
+
+1. **La perte est rapportée par Safari avec la raison `destroyed` et sans message.** Le jeu prend cette raison pour sa propre
+   libération de la page (`renderer.ts`, `lost.then` : `"destroyed"` → `"released"`, `onLost` non appelé) : **il ne reprend
+   pas**. Il continue à 60 images/s sur un appareil mort (GPU 0 ms, `createTexture`/`createShaderModule` refusés) : **l'image se
+   fige et la barre du haut devient transparente** (vu par Sam). C'est un défaut du jeu, indépendant de la cause de la perte :
+   la reprise après perte (PLAN-MONDE M2) n'est jamais déclenchée sur Safari.
+2. **Sur la Terre basse, la perte suit de 0,2 à 1,4 s l'entrée en service du noyau `shade`** (ou du dernier noyau du sol) —
+   essais 3, 4, 6 —, après des images de plusieurs secondes (essai 6). Hypothèses à départager en M2, par ordre de plausibilité :
+   (a) une soumission trop longue tuée par le chien de garde du GPU d'iOS (images de 2–4 s juste avant) ; (b) la mémoire (le sol
+   raster, l'eau, les tuiles IGN et le décor alloués d'un coup ; iOS tue le processus GPU de Safari bien avant 8 Go) ; (c) un
+   défaut du compilateur Metal d'iOS sur ce noyau. **Aucune n'est prouvée.**
+3. **Une perte au démarrage dans l'espace** (essais 2 et 5), chaque fois qu'une page de titre venait d'être quittée 1,5 s plus
+   tôt : possiblement un artefact du test (deux appareils WebGPU l'un après l'autre) ; en chargement direct (essai 6), l'espace a
+   tenu. À refaire plusieurs fois en chargement direct avant d'en conclure.
+4. Compilations sur l'iPad à froid : `main` 23,5 s (espace) et 15,9 s (Terre), `shade` 18,1 s, `env` 10–11 s ; à chaud 0,2–0,5 s.
+
+Prochaines étapes (M2, lot 1) : corriger la reprise (une perte que la page n'a pas demandée — drapeau posé par `release()` —
+déclenche toujours la reprise ; invariant et témoins positif/négatif, règle 3) ; puis départager (a)/(b)/(c) sur l'iPad : le
+recensement des ressources GPU (octets vivants par créateur), les horodatages par passe (`timestamp-query` existe sur l'iPad),
+une soumission par passe pour isoler celle qui dure, et la bissection par les leviers existants (échelle, eau, décor, ombres).
 
 Ce que le plan ne remet pas en cause (décisions antérieures) : 60 images/s bornées et soutenues pour le M1 Max, 25 images/s
 régulières (40 ms) pour kerr-mini (13 nov.) ; un palier se juge borné et soutenu, la machine dans l'état d'un jeu prolongé ;
@@ -106,7 +179,7 @@ obturateur, posemètre, l'ordre des scènes).
 | ce Mac | M1 Max | HDR (les mesures de couleur y passent par `hdrMap` : les faire sur le mini) | 60 images/s bornées, soutenues | chauffe (un vol « frais » à 100 °C ne vaut rien) ; à garder calme pendant une mesure |
 | kerr-mini | M1, 8 cœurs GPU | 50 Hz, SDR | 25 images/s régulières (40 ms) | machine des A/B, des e2e (depuis le 1er déc.) et du banc de nuit ; rend aussi les films promo |
 | kerr-pc | RTX 5070 Ti, Windows (D3D12) | — | non fixée | compilations ~3,4× plus lentes que le proxy ; pas de gain de cache Dawn |
-| iPad | M1 | tactile | non fixée | [IPAD-TESTS](IPAD-TESTS.md) |
+| iPad | iPad Pro M1 (`iPad13,8`, 8 Go, GPU M1 8 cœurs), Safari 27.2 / iOS 27.2.1, branché à kerr-mini | tactile, 60 Hz, canevas 1123 × 802 | non fixée (Q17) | [IPAD-TESTS](IPAD-TESTS.md) ; **perd le GPU sur la Terre basse et ne reprend pas** (§0 ter, 9 déc.) |
 
 Hors lab, [WEBGPU-MATERIELS](WEBGPU-MATERIELS.md) : une seule limite décide des fonctions (`maxSampledTexturesPerShaderStage`,
 16 ou 48 sous Chrome) ; le reste est la puissance du GPU, de 440 à 3 805 au Kerr Score.
@@ -354,6 +427,9 @@ kerr-pc.
 | Q13 | RM12 | La bande-annonce publique montre-t-elle le mini, le M1 Max, ou les deux côte à côte ? | Sam |
 | Q14 | RM13 | Quand ajouter kerr-pc, l'iPad, d'autres ordinateurs ? Avec quelle cible pour le PC ? | Sam |
 | Q15 | RM3/RM12 | Les profils doivent-ils aussi couvrir le HDR (l'écran de ce Mac) ? Les mesures de couleur restent sur le SDR du mini. | Sam |
+| Q16 | M1/M3 | La Terre **au-dessus de 100 km** (orbite) et **le marcheur** passent-ils au raster, pour qu'il n'y ait plus de Terre tracée ? (Le ciel resterait dessiné par `main`.) | Sam, sur les mesures de M1 |
+| Q17 | M2 | La cible de l'iPad (et du pipeline allégé) : 30 images/s régulières ? 25 comme le mini ? Le plancher de résolution interne de la petite machine ? | Sam, sur les mesures de M1/M2 |
+| Q18 | M2 | Qu'est-ce qui est **intouchable** dans le pipeline allégé (le monde contient la même chose) et qu'est-ce qui peut y être remplacé par une version plus simple (eau, nuages, ombres, décor lointain) ? | Sam, sur les fiches de M1 |
 
 ---
 
@@ -406,3 +482,5 @@ carnet est la première source de RM2, RM3, RM8 et de la décision D4.
 | Lot | État |
 |---|---|
 | RM0–RM13 | non commencés (4 déc. 2026) |
+| M2 (iPad) | **commencée le 9 déc. 2026** : l'iPad relié et piloté (`ipad.ts diag`), le plantage reproduit 5 fois sur 6, deux constats (§0 ter) ; rien corrigé encore |
+| M1, M3 | non commencées (9 déc. 2026) |

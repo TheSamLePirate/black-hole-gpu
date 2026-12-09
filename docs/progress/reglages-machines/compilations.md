@@ -5,3 +5,4 @@ On y note : un noyau ou un pipeline compilé : clé, sorte, durée, à froid ou 
 
 | Date (UTC) | Machine | Commit | Source | État | Ce qui a été vu |
 |---|---|---|---|---|---|
+| 2026-12-09 00:49 | iPad Pro M1, Safari 27.2 | 034a2db40 (site publié) | `ipad.ts diag`, run `20261209-014712` (Artemis) et `-015447` (Ranger sur Toulon) | mesuré | **À froid sur l'iPad** : Artemis `main` (features 67109600) 23,5 s avant la première image, `env` 10,0 s, `aerial` 2,0 s, trois pipelines des nuages et du ciel 5,4 s ; Terre basse (features 1677722336) `main` 15,9 s, `shade` 18,1 s, `env` 10,9 s, `shadeWater` 4,9 s, `shadeLite*` 3,9–4,4 s, `clouds` 3,9 s — ~90 s de compilations en file, l'image à 0,4–1,4 image/s par moments. **À chaud** (relance) : 0,2–0,5 s chacun, sauf `shadeWaterOpen` 4,3 s et `discs` 4,7 s (clés nouvelles). Un avion placé pendant ce temps plane : le geler |
