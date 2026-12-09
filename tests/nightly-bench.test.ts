@@ -41,3 +41,11 @@ describe("a contract's night: its verdict", () => {
     expect(new Set(reports).size).toBe(reports.length);
   });
 });
+
+test("a Git LFS pointer read (the night's clone has pointers, made real for the e2e); any other text is not one", () => {
+  const { lfsPointer } = require("../scripts/nightly-bench") as typeof import("../scripts/nightly-bench");
+  const oid = "a".repeat(64);
+  expect(lfsPointer(`version https://git-lfs.github.com/spec/v1\noid sha256:${oid}\nsize 1234\n`)).toEqual({ oid, size: 1234 });
+  expect(lfsPointer("export const x = 1;\n")).toBeNull();
+  expect(lfsPointer(`version https://git-lfs.github.com/spec/v1\noid sha256:short\nsize 1\n`)).toBeNull();
+});

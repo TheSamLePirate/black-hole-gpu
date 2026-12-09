@@ -24,7 +24,7 @@
 // consent (TCC), a dialog no one saw; ssh has the access, launchd not. Its own clone outside ~/Documents since, the remote runner's
 // GPU lock taken while J0 flies — the other sessions' night jobs on the same GPU —, each step written to progress.log.)
 
-import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { $ } from "bun";
@@ -152,10 +152,87 @@ const BUN_PATH = `${dirname(process.execPath)}:${process.env.PATH ?? "/usr/bin:/
 const CONTRACTS_LOG = join(DIR, "contracts.jsonl");
 const CONTRACTS_DIR = join(DIR, "contracts");
 
+const LFS_CACHE = join(DIR, "lfs");
+/** A Git LFS pointer's object id and size (null: not a pointer). */
+export function lfsPointer(text: string): { oid: string; size: number } | null {
+  if (!text.startsWith("version https://git-lfs.github.com/spec/v1")) return null;
+  const oid = text.match(/^oid sha256:([0-9a-f]{64})$/m)?.[1];
+  const size = Number(text.match(/^size (\d+)$/m)?.[1]);
+  return oid && Number.isFinite(size) ? { oid, size } : null;
+}
+
+/**
+ * The clone's LFS files made real for the e2e (9 Dec 2026: the mini has no git-lfs, its clone holds pointers — the first night's
+ * topbar-states failed on « bad a320.bin »): each object fetched once from the public repository's LFS batch API into
+ * ~/.kerr-lab/nightly/lfs/<oid> (its sha-256 checked), copied in place. The paths written: put back as pointers after.
+ */
+async function lfsReal(): Promise<string[]> {
+  mkdirSync(LFS_CACHE, { recursive: true });
+  const files = (await $`git -C ${ROOT} ls-files -z`.quiet().text()).split("\0").filter(Boolean);
+  const want = new Map<string, { oid: string; size: number; paths: string[] }>();
+  for (const f of files) {
+    const p = join(ROOT, f);
+    try {
+      if (statSync(p).size > 400) continue;
+      const ptr = lfsPointer(readFileSync(p, "utf8"));
+      if (!ptr) continue;
+      const w = want.get(ptr.oid) ?? { ...ptr, paths: [] };
+      w.paths.push(f);
+      want.set(ptr.oid, w);
+    } catch {}
+  }
+  const missing = [...want.values()].filter((w) => !existsSync(join(LFS_CACHE, w.oid)));
+  const url = (await $`git -C ${ROOT} remote get-url origin`.quiet().text())
+    .trim()
+    .replace(/\/?$/, "")
+    .replace(/(\.git)?$/, ".git");
+  let got = 0;
+  for (let i = 0; i < missing.length; i += 100) {
+    const batch = missing.slice(i, i + 100);
+    const r = await fetch(`${url}/info/lfs/objects/batch`, {
+      method: "POST",
+      headers: { Accept: "application/vnd.git-lfs+json", "Content-Type": "application/vnd.git-lfs+json" },
+      body: JSON.stringify({ operation: "download", transfers: ["basic"], objects: batch.map(({ oid, size }) => ({ oid, size })) }),
+    });
+    if (!r.ok) throw new Error(`LFS batch: HTTP ${r.status}`);
+    const j = (await r.json()) as {
+      objects: { oid: string; actions?: { download?: { href: string; header?: Record<string, string> } } }[];
+    };
+    for (const o of j.objects) {
+      const d = o.actions?.download;
+      if (!d) continue;
+      const body = new Uint8Array(await (await fetch(d.href, { headers: d.header })).arrayBuffer());
+      const sha = new Bun.CryptoHasher("sha256").update(body).digest("hex");
+      if (sha !== o.oid) throw new Error(`LFS ${o.oid}: its content's sha-256 is ${sha}`);
+      writeFileSync(join(LFS_CACHE, o.oid), body);
+      got++;
+    }
+  }
+  const written: string[] = [];
+  for (const w of want.values())
+    if (existsSync(join(LFS_CACHE, w.oid)))
+      for (const f of w.paths) {
+        writeFileSync(join(ROOT, f), readFileSync(join(LFS_CACHE, w.oid)));
+        written.push(f);
+      }
+  say(`LFS: ${want.size} objects, ${got} fetched, ${written.length} files made real`);
+  return written;
+}
+
 /** The contracts run one after the other (a page each, headless), their nights appended; the clone's tracked reports put back —
  *  ui-walk and settings-parity copy theirs into docs/progress/verification, and the next night's fast-forward must find it clean. */
 async function contracts(commit: string, only: string[] | null) {
   mkdirSync(CONTRACTS_DIR, { recursive: true });
+  // (the night's clone: its LFS files real for the page — the A320's model, the textures —, its pointers put back at the end)
+  const real = ROOT === CLONE ? await lfsReal().catch((e) => (say(`LFS: ${e}`), [] as string[])) : [];
+  try {
+    await runContracts(commit, only);
+  } finally {
+    for (let i = 0; i < real.length; i += 200) await $`git -C ${ROOT} checkout -- ${real.slice(i, i + 200)}`.nothrow().quiet();
+  }
+}
+
+async function runContracts(commit: string, only: string[] | null) {
   const host = (await $`hostname -s`.nothrow().quiet().text()).trim();
   for (const c of CONTRACTS.filter((x) => !only || only.includes(x.name))) {
     say(`contract ${c.name}`);
