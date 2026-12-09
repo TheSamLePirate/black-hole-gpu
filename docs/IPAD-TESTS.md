@@ -116,6 +116,34 @@ Vérifier : `bun scripts/remote.ts run --cpu -- bun scripts/ipad.ts check` → `
 
 ---
 
+## Nos e2e sur l'iPad : `E2E_DEVICE=ipad` (9 décembre 2026)
+
+Les e2e Chrome tournent sur l'iPad sans changer une ligne de test : [tests/e2e/lib/ipad-cdp.ts](../tests/e2e/lib/ipad-cdp.ts)
+rend le même objet `Cdp` que Chrome (`lib/cdp.ts` `launch` lui passe la main). Le WebDriver de Safari ouvre une session et une
+page légère du site marquée d'un jeton ; le pont DevTools de Web Inspector (`pymobiledevice3 webinspector cdp`) sert cet onglet ;
+il est retrouvé par son jeton et conduit comme la page de Chrome. Sur kerr-mini (l'iPad y est branché) :
+
+```sh
+bun scripts/remote.ts run --cpu --name ipad-smoke -- env E2E=1 E2E_DEVICE=ipad \
+  E2E_URL=https://mac-mini-de-olivier.taile8d75d.ts.net:8443/ E2E_IPAD_KILL_LEFTOVER=1 \
+  bun test tests/e2e/smoke.e2e.test.ts --timeout 600000
+```
+
+- **Vu le 9 déc.** : `smoke` **17 sur 17** sur l'iPad (vraies touches par `Input.dispatchKeyEvent`, vrais clics par
+  `Input.dispatchMouseEvent` — la roue radiale, le menu pause, les sauvegardes, les réglages par clic —, le Kerr Bench), 113 s.
+- **Ce que le pont fait** : `Page.navigate`, `Runtime.evaluate`, les évènements `Runtime`/`Page`/`Network` (les erreurs de la
+  page vues dès le chargement, sans crochet), `Input.*`, `Page.captureScreenshot` (pleine résolution, 3180 px de large).
+- **Ce qu'il ne fait pas** (le pilote le dit ou le contourne) : `Emulation.*` (ignoré : l'écran de l'iPad, 1590 × 1106 px CSS
+  en 2×) ; `offline`/`throttle` (lèvent une erreur) ; l'interception `Fetch` (le pilote met `E2E_EARTH_DATA=off` : le serveur
+  du lab sert les données de la Terre) ; `Page.addScriptToEvaluateOnNewDocument` est essayé, et ses scripts sont aussi joués sur
+  la page courante, de même origine, avant chaque navigation (ce qu'ils posent dans `localStorage` est en place) — un script qui
+  doit tourner au tout début d'une page (sonde d'à-coups) n'y est pas garanti.
+- **Il faut** : `E2E_URL` en HTTPS (WebGPU), le serveur du lab à jour (§ « Quel code est testé ? »), le tunnel de
+  pymobiledevice3 ; `E2E_IPAD_KILL_LEFTOVER=1` (autorisé par Sam, jamais par défaut) arrête avant la session les pages de
+  1 Gio ou plus laissées par les essais précédents.
+
+---
+
 ## L'iPad lui-même : apps, processus, mémoire, GPU (9 décembre 2026)
 
 Le WebDriver de Safari ne voit que la page. Ce que l'iPad sait de lui-même se lit depuis kerr-mini par

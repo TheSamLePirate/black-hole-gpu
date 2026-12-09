@@ -1,0 +1,216 @@
+// The e2e on a real iPad (E2E_DEVICE=ipad — PLAN-REGLAGES-MACHINES M2, 9 Dec 2026, Sam: « un pilote iPad qui ouvre la page par
+// WebDriver puis la conduit par CDP, pour lancer nos e2e sur l'iPad »): the same `Cdp` the tests get from Chrome (lib/cdp.ts), its
+// page a tab of the iPad's Safari.
+//
+//  1. Safari's WebDriver (safaridriver, on the Mac the iPad is plugged into — kerr-mini) opens a session and a light page of the
+//     site marked with a token (version.json?ipadcdp=<token>);
+//  2. pymobiledevice3's Web Inspector bridge (`webinspector cdp`) serves that tab over the DevTools protocol; the tab is found by
+//     its token and driven as Chrome's page is: Page.navigate, Runtime.evaluate, the console's events, the screenshots;
+//  3. at the close, the session ended; with E2E_IPAD_KILL_LEFTOVER=1 (authorised by Sam, never by default) Safari's page processes
+//     of 1 GiB or more stopped before the session — the pages earlier runs left alive (a closed WebDriver window keeps its page).
+//
+// Needs: E2E_URL (the lab's HTTPS address — WebGPU wants it: https://mac-mini-de-olivier.taile8d75d.ts.net:8443/), the tunnel
+// `sudo pymobiledevice3 remote tunneld` for the memory reads. Not the iPad's: Emulation (its screen is its own, 1590 × 1106 CSS
+// px at 2×), the network's emulation (offline, throttle — they throw), Fetch's interception (so E2E_EARTH_DATA is set off: the
+// lab's server serves the Earth's data). Page.addScriptToEvaluateOnNewDocument is tried, and its scripts are also run on the
+// current page of the same origin before each navigation (what the boot sets there — localStorage — is then in place).
+// docs/IPAD-TESTS.md.
+import { safariOf, processes, IPAD_UDID } from "../../../scripts/ipad-device";
+import type { Cdp } from "./cdp";
+
+const PMD3 = `${process.env.HOME}/.venvs/pmd3/bin/pymobiledevice3`;
+const CDP_TIMEOUT_S = Number(process.env.E2E_CDP_TIMEOUT || 300);
+const say = (s: string) => console.log(`ipad: ${s}`);
+
+async function wd(base: string, method: string, path: string, body?: unknown) {
+  const r = await fetch(base + path, {
+    method,
+    headers: { "content-type": "application/json" },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  // biome-ignore lint/suspicious/noExplicitAny: WebDriver's values
+  const j = (await r.json()) as { value: any };
+  if (!r.ok) throw new Error(`WebDriver ${method} ${path}: ${JSON.stringify(j.value).slice(0, 300)}`);
+  return j.value;
+}
+
+/** The pages earlier runs left (Safari page processes ≥ 1 GiB) stopped — E2E_IPAD_KILL_LEFTOVER=1 only. */
+async function killLeftover() {
+  const ps = await processes();
+  if (!ps) return say("leftover: no snapshot (the tunnel?) — nothing stopped");
+  const big = safariOf(ps).pages.filter((p) => p.footprint >= 1024);
+  for (const p of big)
+    Bun.spawnSync(["xcrun", "devicectl", "device", "process", "terminate", "--device", IPAD_UDID, "--pid", String(p.pid)], {
+      stdout: "ignore",
+      stderr: "ignore",
+    });
+  say(`leftover: ${big.map((p) => `page ${p.pid} (${p.footprint} MiB)`).join(", ") || "none ≥ 1 GiB"} stopped`);
+  if (big.length) await Bun.sleep(3000);
+}
+
+/** A WebDriver session on the iPad (the last one lingers a while: asked again for up to 2 min). */
+async function session(port: number) {
+  const drv = Bun.spawn(["safaridriver", "-p", String(port)], { stdout: "ignore", stderr: "ignore" });
+  const base = `http://127.0.0.1:${port}`;
+  for (let i = 0; i < 50; i++) {
+    if (
+      await fetch(`${base}/status`).then(
+        (r) => r.ok,
+        () => false,
+      )
+    )
+      break;
+    await Bun.sleep(100);
+  }
+  const caps = { capabilities: { alwaysMatch: { platformName: "iOS", "safari:deviceType": "iPad" } } };
+  for (let k = 0; ; k++) {
+    try {
+      const s = await wd(base, "POST", "/session", caps);
+      say(`session on ${s.capabilities?.["safari:deviceName"] ?? "the iPad"} (Safari ${s.capabilities?.browserVersion})`);
+      return { drv, base, sid: s.sessionId as string };
+    } catch (e) {
+      const again = /could not be used|already paired|not paired|timed out while connecting/.test(String(e));
+      if (!again || k >= 30) {
+        drv.kill();
+        throw e;
+      }
+      await Bun.sleep(k < 10 ? 1000 : 5000);
+    }
+  }
+}
+
+export async function launchIpad(): Promise<Cdp> {
+  const site = process.env.E2E_URL;
+  if (!site) throw new Error("E2E_DEVICE=ipad needs E2E_URL: the lab's HTTPS address the iPad loads (WebGPU wants HTTPS)");
+  // (no Fetch interception on the iPad: the Earth's data from the lab's server)
+  process.env.E2E_EARTH_DATA ??= "off";
+  if (process.env.E2E_IPAD_KILL_LEFTOVER === "1") await killLeftover();
+  const s = await session(4500 + Math.floor(Math.random() * 400));
+  const token = `${Date.now()}-${Math.floor(Math.random() * 1e6)}`;
+  await wd(s.base, "POST", `/session/${s.sid}/url`, { url: `${site}version.json?ipadcdp=${token}` });
+
+  // the Web Inspector's DevTools bridge, the tab found by its token
+  const port = 9400 + Math.floor(Math.random() * 400);
+  const bridge = Bun.spawn([PMD3, "webinspector", "cdp", "--port", String(port)], { stdout: "ignore", stderr: "ignore" });
+  type Target = { id: string; url: string; webSocketDebuggerUrl: string };
+  const find = async (by: (t: Target) => boolean) => {
+    for (let i = 0; i < 60; i++) {
+      const l = await fetch(`http://127.0.0.1:${port}/json`)
+        .then((r) => r.json() as Promise<Target[]>)
+        .catch(() => [] as Target[]);
+      const t = l.find(by);
+      if (t) return t;
+      await Bun.sleep(500);
+    }
+    return null;
+  };
+  const target = await find((t) => t.url.includes(`ipadcdp=${token}`));
+  if (!target) {
+    bridge.kill();
+    await wd(s.base, "DELETE", `/session/${s.sid}`).catch(() => {});
+    s.drv.kill();
+    throw new Error("the iPad's tab never showed in Web Inspector's bridge (pymobiledevice3 webinspector cdp)");
+  }
+  say(`tab ${target.id} driven over CDP (bridge :${port})`);
+
+  const errors: string[] = [];
+  const listeners = new Map<string, Set<(params: Record<string, unknown>, sessionId?: string) => void>>();
+  const pending = new Map<number, { ok: (v: unknown) => void; fail: (e: Error) => void; timer: Timer }>();
+  const onNewDocument: string[] = [];
+  let id = 0;
+  let gone: string | null = null;
+  let ws: WebSocket;
+  const failAll = (why: string) => {
+    for (const [k, p] of pending) {
+      clearTimeout(p.timer);
+      p.fail(new Error(why));
+      pending.delete(k);
+    }
+  };
+  const connect = async (url: string) => {
+    ws = new WebSocket(url);
+    await new Promise((ok, no) => {
+      ws.onopen = ok;
+      ws.onerror = () => no(new Error("the bridge refused the tab"));
+    });
+    ws.onclose = () => failAll("the iPad's DevTools connection closed");
+    ws.onmessage = (m) => {
+      const d = JSON.parse(String(m.data));
+      if (d.method) for (const fn of listeners.get(d.method) ?? []) fn(d.params, d.sessionId);
+      if (d.id) {
+        const p = pending.get(d.id);
+        if (p) {
+          clearTimeout(p.timer);
+          pending.delete(d.id);
+          if (d.error) p.fail(new Error(`${d.error.message} (the iPad's bridge)`));
+          else p.ok(d.result ?? d);
+        }
+      } else if (d.method === "Runtime.exceptionThrown")
+        errors.push(d.params.exceptionDetails?.exception?.description ?? d.params.exceptionDetails?.text);
+      else if (d.method === "Runtime.consoleAPICalled" && d.params.type === "error")
+        errors.push(d.params.args.map((a: { value?: unknown; description?: string }) => a.value ?? a.description).join(" "));
+    };
+  };
+  await connect(target.webSocketDebuggerUrl);
+  const raw = <T>(method: string, params: object = {}, timeoutS = CDP_TIMEOUT_S) =>
+    new Promise<T>((ok, fail) => {
+      if (gone) return fail(new Error(gone));
+      const k = ++id;
+      const timer = setTimeout(() => {
+        pending.delete(k);
+        fail(new Error(`DevTools ${method} unanswered after ${timeoutS} s on the iPad`));
+      }, timeoutS * 1000);
+      pending.set(k, { ok: ok as (v: unknown) => void, fail, timer });
+      ws.send(JSON.stringify({ id: k, method, params }));
+    });
+  await raw("Runtime.enable");
+  await raw("Page.enable");
+  await raw("Network.enable").catch(() => {});
+
+  const send = async <T>(method: string, params: object = {}, timeoutS?: number): Promise<T> => {
+    // (the iPad's screen is its own)
+    if (method.startsWith("Emulation.")) return {} as T;
+    if (method === "Page.addScriptToEvaluateOnNewDocument") {
+      const src = (params as { source: string }).source;
+      onNewDocument.push(src);
+      return raw<T>(method, params, 10).catch(() => ({ identifier: `ipad-${onNewDocument.length}` }) as T);
+    }
+    if (method === "Page.navigate") {
+      // (the boot's scripts run on the page there now, same origin: what they set — localStorage — is in place for the next)
+      for (const src of onNewDocument) await raw("Runtime.evaluate", { expression: src }, 10).catch(() => {});
+    }
+    return raw<T>(method, params, timeoutS);
+  };
+  const close = () => {
+    if (gone) return;
+    gone = "closed";
+    try {
+      ws.close();
+    } catch {}
+    bridge.kill();
+    // (the window closed, the session ended — its page may live on a while: E2E_IPAD_KILL_LEFTOVER at the next launch)
+    void (async () => {
+      await wd(s.base, "DELETE", `/session/${s.sid}/window`).catch(() => {});
+      await wd(s.base, "DELETE", `/session/${s.sid}`).catch(() => {});
+      s.drv.kill();
+    })();
+  };
+  process.on("exit", close);
+  const unsupported = (what: string) => () =>
+    Promise.reject(new Error(`${what}: not on the iPad (Web Inspector's bridge has no network emulation)`));
+  return {
+    send,
+    sendTo: () => Promise.reject(new Error("sendTo: no attached targets on the iPad")),
+    errors,
+    port,
+    on: (method, fn) => {
+      if (!listeners.has(method)) listeners.set(method, new Set());
+      listeners.get(method)!.add(fn);
+      return () => listeners.get(method)?.delete(fn);
+    },
+    offline: unsupported("offline"),
+    throttle: unsupported("throttle"),
+    quit: async () => close(),
+    close,
+  };
+}

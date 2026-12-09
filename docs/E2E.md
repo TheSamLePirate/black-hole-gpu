@@ -302,6 +302,7 @@ page** — a unit test, faster, for autopilot logic.
 | `E2E_URL=http://localhost:3000/` | use a server already running instead of starting one (e.g. the dev server — but its bundles can be stale, see §7) |
 | `E2E_HEADED=1` / `0` / `window` | full screen / headless / visible window, whatever the Mac's config says |
 | `E2E_HOLD=<s>` | Chrome kept open `<s>` s at close |
+| `E2E_DEVICE=ipad` | the page is a tab of the real iPad's Safari (on kerr-mini, with `E2E_URL` in HTTPS), driven over Web Inspector's DevTools bridge — `lib/ipad-cdp.ts`, [IPAD-TESTS](IPAD-TESTS.md) « Nos e2e sur l'iPad »; `smoke` 17/17 there on 9 Dec 2026. No `Emulation`, no `offline`/`throttle`, no `Fetch` (`E2E_EARTH_DATA` off). `E2E_IPAD_KILL_LEFTOVER=1`: the pages earlier runs left (≥ 1 GiB) stopped first (Sam's leave, never by default) |
 | `E2E_BANNER=0` | no banner (the file, the test, what it proves) on a Chrome one sees |
 | `E2E_CDP_TIMEOUT=<s>` | a DevTools call fails after this (300 s): nothing waits forever |
 | `E2E_HITCH=1` (`E2E_HITCH_DIR=<dir>`) | the hitch probe in every page booted (`lib/hitch-probe.ts`, PLAN-J7 J7-0): each gap between two frames over 50 ms and its cause — a compile, the main thread, a collection, tiles, the log, the view, the GPU device, the GPU — appended as it comes to `remote-results/hitches/<test>.jsonl`, the frames counted every 600 (`kind: "sum"`). Its witnesses: `hitch-probe.e2e.test.ts` |
