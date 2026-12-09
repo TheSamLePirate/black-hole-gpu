@@ -147,6 +147,12 @@ export async function launchIpad(): Promise<Cdp> {
         dump(true);
         if (process.env.E2E_IPAD_CLEAN === "1") say(`after the loss: ${cleanApps().join(", ") || "no app"} stopped`);
       }, 5000);
+      // (a wait that swallows the refused calls and polls on — the 10th KLAX landing's, 10 Dec 2026, 90 s after the loss —: the run
+      //  ended 30 s after the loss whatever it does, its cause said)
+      setTimeout(() => {
+        say(`ended 30 s after the loss: ${killed}`);
+        process.exit(1);
+      }, 30_000).unref?.();
     }
   });
   const mem = { on: MEM, last: "", t0: Date.now(), peak: { gpu: 0, page: 0 }, least: Number.POSITIVE_INFINITY, avail: 0 };
@@ -300,6 +306,7 @@ export async function launchIpad(): Promise<Cdp> {
     Promise.reject(new Error(`${what}: not on the iPad (Web Inspector's bridge has no network emulation)`));
   return {
     send,
+    fatal: () => killed,
     sendTo: () => Promise.reject(new Error("sendTo: no attached targets on the iPad")),
     errors,
     port,

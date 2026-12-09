@@ -257,7 +257,12 @@ export function followSyslog(on: (line: string, availMiB?: number) => void): { s
       const ls = (rest + dec.decode(value, { stream: true })).split("\n");
       rest = ls.pop() ?? "";
       for (const l of ls) {
-        if (/WebKit|memorystatus|jetsam|AGX|IOGPU|Metal|GPU|EXC_RESOURCE|ReportCrash|SpringBoard.*Safari/i.test(l)) {
+        // (the processes' own lines — the kernel, WebKit's, Safari's, the crash reporter's —; not the services that only relay their
+        //  states, nor the sandbox's refusals, nor our own DVT reads: 400 lines of those filled 4 s, the 10th KLAX landing)
+        if (
+          /^\S+ +\d+ [\d:.]+ (kernel|com\.apple\.WebKit\.(GPU|WebContent)|MobileSafari|ReportCrash|osanalyticshelper)\b/.test(l) &&
+          !/Sandbox|DTServiceHub|ResourceLoader|WebLoaderStrategy|NetworkResourceLoader|AudioNode|AudioParam/.test(l)
+        ) {
           ring.push(l.slice(0, 400));
           if (ring.length > RING) ring.shift();
         }

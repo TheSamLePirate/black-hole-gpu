@@ -567,6 +567,9 @@ export class App {
           }
         } catch (e) {
           last = e;
+          // (the page's GPU gone for good — the iPad's GPU process killed —: no retry, the cause at once)
+          const fatal = this.cdp.fatal?.();
+          if (fatal) throw new Error(fatal);
         }
         if (Date.now() - t0 >= 10_000 && Date.now() - shown >= 2_000) {
           shown = Date.now();
