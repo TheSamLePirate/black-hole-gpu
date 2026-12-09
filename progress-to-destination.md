@@ -106,6 +106,24 @@ l'état d'une mission ou d'un combat **non sauvé, dit** ; le réseau **« entre
 
 ## Journal
 
+### 2026-12-09 21:10 UTC — M2 : ce qui fait grossir le processus GPU de Safari sur l'iPad — le recensement des pipelines, quatre runs
+
+- **Destination** : §8 (mémoire, stabilité) et §20 sur les petites machines ; PLAN-REGLAGES-MACHINES M2. Comprendre le kill de
+  l'iPad à KLAX avant d'ajouter un allègement.
+- **Changements** : `src/gpu-pipelines.ts` compte aussi chaque pipeline (synchrone ou non) et module de shader créés, avec date,
+  durée, libellé et taille du WGSL ; `__bh.renderer.pipelineCensus(since)` (`8937d70c9`, témoins unitaires positif et négatif dans
+  `tests/gpu-pipelines.test.ts`). BH-API et GRAPHICS-PIPELINE tenus. Sam donne le contrôle de l'iPad (apps fermables avant un run).
+- **Preuve (mesuré, iPad Pro M1, un essai par variante, carnet `machines.md` 20:21–21:04)** :
+  - une sonde synthétique (256 Mio de buffers écrits, 128 Mio de cibles rendues, 30 pipelines) ne fait pas bouger le processus GPU :
+    tout compte dans le processus de la page ;
+  - à la première arrivée du décor, le processus GPU passe de ~235 à ~375 Mio (3 runs sur 3) et y reste, que le décor soit dessiné,
+    supprimé, ou son raster recréé deux fois ;
+  - sans les couches des cellules, pas de kill en 330 s (2 runs) ; avec elles, tué pendant leur flot.
+- **Limites** : la cause exacte de la croissance (première compilation de ce WGSL, ou envois et précalcul à la création du décor) n'est
+  pas départagée ; un essai par variante. Deux runs invalides (session WebDriver refusée après `--clean`, puis coupée par un toucher).
+- **Suite** : départager compilation et envois ; un allègement des petites machines qui étale le flot des cellules (toggle, décision
+  de Sam).
+
 ### 2026-12-09 19:00 UTC — M2 : quatre allègements de l'iPad contre la mort du processus GPU à l'arrivée du décor (décision de Sam)
 
 - Contribution : stratégie §7 (borner les workers, préparer sans pic) et §8 (mémoire) ; décision de Sam du 9 déc. : les quatre leviers, petites machines seulement, chacun son réglage.

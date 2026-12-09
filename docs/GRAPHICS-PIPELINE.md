@@ -93,8 +93,14 @@ d'un film (redessin de la même scène, `converge(1)`, jusqu'à complétude, pla
 (`exportRGBA(shown)` : sortie du suréchantillonnage temporel à la taille de la toile, un `renderDisplayed` de plus par image) et
 compose `canvas.fl-hud` en 2D. Pendant un film la toile est à la taille du film × son ratio quelle que soit la fenêtre (`main.ts`
 `studioFrame`) et l'échelle de rendu tenue à 1 : les cibles sont refaites au départ et à la fin. Aucune passe ajoutée. Les pipelines créés en synchrone (`createComputePipeline`) ne
-sont pas comptés : ils bloquent la soumission et n'arrivent jamais en retard. Non mesuré ; témoins unitaires seulement
+sont pas comptés dans les compilations en cours : ils bloquent la soumission et n'arrivent jamais en retard. Non mesuré ; témoins unitaires seulement
 (`tests/gpu-pipelines.test.ts`), le témoin dans le navigateur reste à faire avant que le Studio ne s'y fie.
+**Le recensement de ce qui a été fait (9 déc. 2026 UTC, `8937d70c9`, PLAN-REGLAGES-MACHINES M2)** : le même enveloppeur compte aussi
+chaque pipeline (synchrone ou non, calcul ou rendu) et chaque module de shader créés depuis la naissance du device, avec leur date,
+leur durée (l'appel synchrone, ou la compilation jusqu'à son règlement), leur libellé et la taille du WGSL : `renderer.pipelineCensus(since)`
+→ `{ pipelines, shaders, shaderKiB, ms, log }` (les 1 500 derniers). Sur l'iPad, il se lit contre la mémoire du processus GPU de Safari
+(`ipad.ts diag`, lignes MEM), qui monte de ~232 à ~380 Mo à l'arrivée du décor. Témoins unitaires (positif et négatif) ; le chiffre iPad
+s'écrit au carnet quand il est mesuré.
 **Les enregistrements (RV7, 4 déc.)** : `src/studio/rec-session.ts` garde, après chaque `renderer.frame`, ce que le renderer a dessiné du
 vol (champs `ship*`, `combatOthers`, `seaWakes`, `shake`, `combatGlares`, `eotsHeat`, `shipFocus`, horloge de l'eau, exposition) ;
 filmés, ces champs sont posés par la source du Studio à chaque image et `sim.applyRender` n'est pas appelé (`recs.play`). Aucune passe,
