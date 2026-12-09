@@ -209,6 +209,41 @@ export function followApps(on: (e: { kind: string; app?: string; pid?: number; s
       });
   });
 }
+/**
+ * The iPad's system log (idevicesyslog, libimobiledevice): its memory lines — jetsam's kills, a WebKit process over its limit,
+ * Safari's GPU process or a page gone — each to `on`, with jetsam's own count of the available memory when a line has it [MiB].
+ */
+export function followSyslog(on: (line: string, availMiB?: number) => void): { stop(): void } {
+  let p: ReturnType<typeof Bun.spawn>;
+  try {
+    p = Bun.spawn(["/opt/homebrew/bin/idevicesyslog", "-u", IPAD_UDID], { stdout: "pipe", stderr: "ignore" });
+  } catch {
+    return { stop() {} };
+  }
+  void (async () => {
+    const dec = new TextDecoder();
+    const reader = (p.stdout as ReadableStream<Uint8Array>).getReader();
+    let rest = "";
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      const ls = (rest + dec.decode(value, { stream: true })).split("\n");
+      rest = ls.pop() ?? "";
+      for (const l of ls) {
+        if (
+          !/memorystatus: (killing process|killing_highwater|.*WebKit.*exceeded mem limit)|gpuProcessExited|WebProcessProxy::didClose/.test(
+            l,
+          )
+        )
+          continue;
+        const pages = l.match(/memorystatus_available_pages:? (\d+)/);
+        on(l.slice(0, 240), pages ? Math.round(Number(pages[1]) * PAGE_MIB) : undefined);
+      }
+    }
+  })();
+  return { stop: () => p.kill() };
+}
+
 /** One GPU sample now (the stream's first). */
 export async function gpuNow(ms = 15_000): Promise<GpuSample | null> {
   return new Promise((done) => {

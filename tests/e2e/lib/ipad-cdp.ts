@@ -15,7 +15,7 @@
 // lab's server serves the Earth's data). Page.addScriptToEvaluateOnNewDocument is tried, and its scripts are also run on the
 // current page of the same origin before each navigation (what the boot sets there — localStorage — is then in place).
 // docs/IPAD-TESTS.md.
-import { safariOf, processes, IPAD_UDID } from "../../../scripts/ipad-device";
+import { followSyslog, IPAD_UDID, processes, safariOf } from "../../../scripts/ipad-device";
 import type { Cdp } from "./cdp";
 
 const PMD3 = `${process.env.HOME}/.venvs/pmd3/bin/pymobiledevice3`;
@@ -86,6 +86,13 @@ export async function launchIpad(): Promise<Cdp> {
   // (no Fetch interception on the iPad: the Earth's data from the lab's server)
   process.env.E2E_EARTH_DATA ??= "off";
   if (process.env.E2E_IPAD_KILL_LEFTOVER === "1") await killLeftover();
+  // (the iPad's system log through the session — jetsam's kills, Safari's GPU process gone —: a GPU lost in a test said with its
+  // cause; the least memory jetsam counted, at the close)
+  let least = Number.POSITIVE_INFINITY;
+  const syslog = followSyslog((line, avail) => {
+    if (avail !== undefined) least = Math.min(least, avail);
+    say(`SYSLOG ${line}`);
+  });
   const s = await session(4500 + Math.floor(Math.random() * 400));
   const token = `${Date.now()}-${Math.floor(Math.random() * 1e6)}`;
   await wd(s.base, "POST", `/session/${s.sid}/url`, { url: `${site}version.json?ipadcdp=${token}` });
@@ -183,6 +190,8 @@ export async function launchIpad(): Promise<Cdp> {
     return raw<T>(method, params, timeoutS);
   };
   const close = () => {
+    syslog.stop();
+    if (Number.isFinite(least)) say(`the iPad's available memory (jetsam's count) at least ${least} MiB`);
     if (gone) return;
     gone = "closed";
     try {
