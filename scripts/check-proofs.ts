@@ -159,7 +159,7 @@ export const PROOF_SPECS: ProofSpec[] = [
   },
   {
     id: "avoidance-protections-graph",
-    nature: ["declared", "textual", "model"],
+    nature: ["declared", "textual", "explorer-ref"],
     label: "Avoidance & Protections: GCAS/TCAS/aFloor/SpaceGuard (AVD-1..5)",
     script: "scripts/system-pillar.ts",
     args: ["--pillar", "avoidance-protections-graph", "--check"],

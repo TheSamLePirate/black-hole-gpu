@@ -566,6 +566,37 @@ const EVA_DOMAIN: Domain = {
   },
 };
 
+/** The protections (V10 lot 8, 9 Dec 2026): the F-35's Auto-GCAS arming (gcas.ts gcasArmed), a spacecraft's ground protection's
+ *  (spaceguard.ts — its `armed` and its refusals), each against the flights of tests/verify/protections-explore. */
+const PROTECTIONS_DOMAIN: Domain = {
+  id: "protections",
+  text: "the protections' arming: controller/gcas.ts gcasArmed, controller/spaceguard.ts spaceGuardStep's « armed » and its gates",
+  threshold: 0.9,
+  verify: [["bun", "test", "tests/verify/protections-explore.test.ts", "-t", "PROT-GCAS|PROT-GROUND"]],
+  mutants(read) {
+    const out: Mutant[] = [...stepMutants(read, "src/controller/gcas.ts", "gcasArmed")];
+    const file = "src/controller/spaceguard.ts";
+    const sf = src(file, read(file));
+    const f = fnNamed(sf, "spaceGuardStep");
+    if (f?.body)
+      walk(f.body, (n) => {
+        if (ts.isVariableDeclaration(n) && n.name.getText(sf) === "armed" && n.initializer)
+          for (const after of ["true", "false"])
+            out.push({
+              id: `rule-disabled:controller/spaceguard.ts:${lineOf(sf, n.initializer.getStart(sf))}:spaceGuardStep:armed→${after}`,
+              file,
+              line: lineOf(sf, n.initializer.getStart(sf)),
+              op: "rule-disabled",
+              before: n.initializer.getText(sf),
+              after,
+              start: n.initializer.getStart(sf),
+              end: n.initializer.getEnd(),
+            });
+      });
+    return out;
+  },
+};
+
 export const DOMAINS: Domain[] = [
   GUIDANCE_DOMAIN,
   ESCAPE_DOMAIN,
@@ -575,6 +606,7 @@ export const DOMAINS: Domain[] = [
   CREW_DOMAIN,
   ACTIVITIES_DOMAIN,
   EVA_DOMAIN,
+  PROTECTIONS_DOMAIN,
 ];
 
 /** The copy of the tree the mutants are written into: the code and the tests copied, the dependencies and the assets linked. */

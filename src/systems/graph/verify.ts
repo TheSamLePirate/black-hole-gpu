@@ -501,71 +501,29 @@ export function verifyAvoidanceProtectionsGraph(opts: { repoRoot?: string; injec
     }
   }
 
-  // AVD-5: Exhaustive 120-state matrix (3 crafts x 4 assist levels x 2 settingOn x 5 phases)
-  type CraftKind = "f35" | "a320" | "spacecraft";
-  type AssistKind = "beginner" | "assisted" | "realistic" | "manual";
-  type PhaseKind = "cruise" | "approach" | "aar" | "docking" | "ground";
-  const crafts: CraftKind[] = ["f35", "a320", "spacecraft"];
-  const levels: AssistKind[] = ["beginner", "assisted", "realistic", "manual"];
-  const phases: PhaseKind[] = ["cruise", "approach", "aar", "docking", "ground"];
-  const evalProtections = (craft: CraftKind, level: AssistKind, settingOn: boolean, phase: PhaseKind) => ({
-    gcasActive: craft === "f35" && phase === "cruise" && level !== "manual" && (settingOn || level === "assisted" || level === "beginner"),
-    spaceGuardArmed:
-      craft === "spacecraft" &&
-      phase !== "ground" &&
-      phase !== "docking" &&
-      (level === "assisted" || level === "beginner" || (level === "realistic" && settingOn)),
-    a320AlphaFloor: craft === "a320" && phase !== "ground",
-    tcasTaOnly: phase === "aar",
+  // AVD-5: the 120-state matrix written by hand (its answer given by its own formulas) retired at V10 lot 8, 9 Dec 2026: the
+  // protections FLOWN on the real controller — the F-35 diving at the ground (level × setting × law × gear, 32 dives), the Lander
+  // falling at the Moon (level × setting) — and judged against their arming declared apart (tests/verify/protections-explore).
+  // AVD-1 and AVD-4 keep their textual lists of inhibitions (said as such) and refer to the same flights.
+  const PX = "tests/verify/protections-explore.test.ts";
+  const refs: { claim: string; inv: (typeof invs)[number]; proof: ProofRef }[] = [
+    { claim: "the F-35's Auto-GCAS armed exactly as declared", inv: invs[0], proof: { test: PX, invariant: "PROT-GCAS" } },
+    { claim: "a spacecraft's ground protection armed exactly as declared", inv: invs[3], proof: { test: PX, invariant: "PROT-GROUND" } },
+    { claim: "no protection of one craft on another, none in the manual level", inv: invs[4], proof: { test: PX, invariant: "PROT-GCAS" } },
+    { claim: "the spacecraft's protection by level and setting, flown", inv: invs[4], proof: { test: PX, invariant: "PROT-GROUND" } },
+  ];
+  if (opts.injectBug) refs.push({ claim: "a claim nobody proves", inv: invs[4], proof: { test: PX, invariant: "PROT-99:NOWHERE" } });
+  const proofs = refs.map(({ claim, proof }) => ({ claim, ref: proof, issues: proofRefIssues(proof, (r) => read(r) || null) }));
+  refs.forEach((r, k) => {
+    for (const i of proofs[k]!.issues) violations.push({ id: `avd:${r.proof.invariant}`, invariant: r.inv, message: `${r.claim}: ${i}` });
   });
-  let states = 0;
-  let transitions = 0;
-  for (const craft of crafts) {
-    for (const level of levels) {
-      for (const settingOn of [true, false]) {
-        for (const phase of phases) {
-          states++;
-          transitions += 2;
-          const { gcasActive, spaceGuardArmed, a320AlphaFloor, tcasTaOnly } = evalProtections(craft, level, settingOn, phase);
-
-          if (gcasActive && (phase === "aar" || phase === "approach" || phase === "ground")) {
-            violations.push({
-              id: `avd-5:gcas-conflict:${craft}:${phase}`,
-              invariant: invs[4],
-              message: `Auto-GCAS/ACAS must not arm in ${phase}.`,
-            });
-          }
-          if (spaceGuardArmed && (craft !== "spacecraft" || level === "manual")) {
-            violations.push({
-              id: `avd-5:sg-conflict:${craft}:${level}`,
-              invariant: invs[4],
-              message: `SpaceGuard must not arm on ${craft} in ${level}.`,
-            });
-          }
-          if (a320AlphaFloor && craft !== "a320") {
-            violations.push({
-              id: `avd-5:a320-leak:${craft}`,
-              invariant: invs[4],
-              message: "A320 Alpha-Floor leaked to non-A320.",
-            });
-          }
-          if (opts.injectBug && craft === "f35" && phase === "aar" && level === "realistic" && settingOn && tcasTaOnly) {
-            violations.push({
-              id: "avd-5:injected-aar-gcas-conflict",
-              invariant: invs[4],
-              message: "Injected bug: Auto-ACAS fired during AAR tanker proximity",
-            });
-          }
-        }
-      }
-    }
-  }
 
   return {
     pillar: "avoidance-protections-graph",
     title: "15. Systèmes d'évitement & protections (GCAS/ACAS, TCAS, α-Floor, SpaceGuard)",
-    bfsStates: states,
-    bfsTransitions: transitions,
+    bfsStates: 0,
+    bfsTransitions: 0,
+    proofs,
     violations,
     summary: summarize(invs, violations),
     mermaid: [

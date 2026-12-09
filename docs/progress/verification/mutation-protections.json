@@ -1,0 +1,17 @@
+{
+ "domain": "protections",
+ "text": "the protections' arming: controller/gcas.ts gcasArmed, controller/spaceguard.ts spaceGuardStep's « armed » and its gates",
+ "date": "2026-12-09T14:27:05.142Z",
+ "commit": "c475a8cf0",
+ "dirty": true,
+ "host": "MacBook-Pro-de-olivier",
+ "mutants": 6,
+ "killed": 6,
+ "score": 1,
+ "threshold": 0.9,
+ "verify": [
+  "bun test tests/verify/protections-explore.test.ts -t PROT-GCAS|PROT-GROUND"
+ ],
+ "equivalent": [],
+ "survivors": []
+}
