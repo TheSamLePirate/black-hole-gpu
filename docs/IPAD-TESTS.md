@@ -147,6 +147,10 @@ bun scripts/remote.ts run --cpu --name ipad-smoke -- env E2E=1 E2E_DEVICE=ipad \
   `ipad: start: …`). Le processus GPU de Safari tué (journal système) fait échouer le test **aussitôt**, avec sa cause (`ipad: LOST …`),
   au lieu d'attendre des minutes sur une page rechargée. Suivre en direct : `bun scripts/remote.ts logs <id> -f` ; un lancement qui
   ne part pas (le transfert vers le mini bloqué) est arrêté après 2 min et repris (`remote.ts`).
+- **La mémoire suivie pendant tout le test (10 déc. 2026)** : une ligne `ipad: MEM <s> s: GPU process … MiB · page … MiB · … MiB
+  available` toutes les ~5 s (`E2E_IPAD_MEM_MS`), la dernière recopiée dans le message `LOST`, les pics à la fermeture
+  (`ipad: MEM-PEAK`) ; `E2E_IPAD_MEM=0` la coupe. Le 8ᵉ atterrissage à KLAX avait été tué l'avion encore gelé, sans dire quel
+  processus avait grossi.
 - **Il faut** : `E2E_URL` en HTTPS (WebGPU), le serveur du lab à jour (§ « Quel code est testé ? »), le tunnel de
   pymobiledevice3 ; `E2E_IPAD_KILL_LEFTOVER=1` (autorisé par Sam, jamais par défaut) arrête avant la session les pages de
   256 Mio ou plus (`E2E_IPAD_KILL_LEFTOVER_MIB`) laissées par les essais précédents.

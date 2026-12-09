@@ -25,6 +25,11 @@ const CDP_TIMEOUT_S = Number(process.env.E2E_CDP_TIMEOUT || 300);
  *  the A320's landing at KLAX lost Safari's GPU process with it on, 9 Dec 2026, where the same page without the bridge held (ipad.ts
  *  diag). Off: no network events (the page's errors still come by Runtime). */
 const NETWORK = process.env.E2E_IPAD_NETWORK === "1";
+/** Safari's memory followed through the session (E2E_IPAD_MEM=0 to leave it off): a line `ipad: MEM` every ~5 s — its GPU process, the
+ *  page, the device's available memory —, the last one said with a loss, the peaks at the close. The 8th landing at KLAX (10 Dec 2026)
+ *  was killed with the A320 still frozen, nothing saying which process had grown; ipad.ts diag's MEM lines, now in the e2e too. */
+const MEM = process.env.E2E_IPAD_MEM !== "0";
+const MEM_EVERY_MS = Number(process.env.E2E_IPAD_MEM_MS || 5000);
 const say = (s: string) => console.log(`ipad: ${s}`);
 
 async function wd(base: string, method: string, path: string, body?: unknown) {
@@ -124,11 +129,35 @@ export async function launchIpad(): Promise<Cdp> {
       (/killing process \d+ \[com\.apple\.WebKit\.GPU\]/.test(line) ||
         /MobileSafari.*GPUProcessProxy::gpuProcessExited: reason=Crash/.test(line))
     ) {
-      killed = `the iPad's GPU process was killed (${/killing process/.test(line) ? "jetsam, the device's memory" : "crash"}) — ${line.slice(0, 160)}`;
+      killed = `the iPad's GPU process was killed (${/killing process/.test(line) ? "jetsam, the device's memory" : "crash"}) — ${line.slice(0, 160)}${mem.last ? ` — last MEM ${mem.last}` : ""}`;
       say(`LOST ${killed}`);
       onKilled?.();
     }
   });
+  const mem = { on: MEM, last: "", t0: Date.now(), peak: { gpu: 0, page: 0 }, least: Number.POSITIVE_INFINITY, avail: 0 };
+  if (mem.on)
+    void (async () => {
+      for (let k = 0; mem.on; k++) {
+        const t = Date.now();
+        const ps = await processes().catch(() => null);
+        const sm = k % 2 === 0 ? await systemMemory().catch(() => null) : null;
+        if (sm) {
+          mem.avail = sm.availMiB;
+          mem.least = Math.min(mem.least, sm.availMiB);
+        }
+        if (ps && mem.on) {
+          const sf = safariOf(ps);
+          const gpu = Math.max(0, ...sf.gpu.map((p) => p.footprint));
+          const pages = sf.pages.map((p) => p.footprint);
+          const page = Math.max(0, ...pages);
+          mem.peak.gpu = Math.max(mem.peak.gpu, gpu);
+          mem.peak.page = Math.max(mem.peak.page, page);
+          mem.last = `${Math.round((t - mem.t0) / 1000)} s: GPU process ${gpu} MiB · page ${page} MiB (${pages.join("+") || "none"}) · ${mem.avail} MiB available`;
+          say(`MEM ${mem.last}`);
+        }
+        await Bun.sleep(Math.max(500, MEM_EVERY_MS - (Date.now() - t)));
+      }
+    })();
   const s = await session(4500 + Math.floor(Math.random() * 400));
   const token = `${Date.now()}-${Math.floor(Math.random() * 1e6)}`;
   await wd(s.base, "POST", `/session/${s.sid}/url`, { url: `${site}version.json?ipadcdp=${token}` });
@@ -231,6 +260,12 @@ export async function launchIpad(): Promise<Cdp> {
   };
   const close = () => {
     syslog.stop();
+    if (mem.on) {
+      mem.on = false;
+      say(
+        `MEM-PEAK GPU process ${mem.peak.gpu} MiB · page ${mem.peak.page} MiB · least available (sampled) ${Number.isFinite(mem.least) ? mem.least : "?"} MiB`,
+      );
+    }
     if (Number.isFinite(least)) say(`the iPad's available memory (jetsam's count) at least ${least} MiB`);
     if (gone) return;
     gone = "closed";
