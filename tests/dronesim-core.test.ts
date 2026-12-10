@@ -28,7 +28,7 @@ function fixture(over: Partial<Airframe> = {}): Airframe {
     mass: 0.6,
     inertia: [2e-3, 2e-3, 3.5e-3],
     rotors: quadX(0.22, 0.01),
-    motor: { kv: 1900, rm: 0.08, i0: 1.2, jRotor: 1.5e-5, iMax: 0 },
+    motor: { kv: 1900, rm: 0.08, i0: 1.2, jRotor: 1.5e-5, iMax: 0, accelMax: 0, decelMax: 0 },
     prop: { diameter: 0.127, ct: [0.12, -0.05, -0.08], cp: [0.06, -0.01, -0.04] },
     battery: { cells: 6, capacityAh: 1.2, r0: 0.08, r1: 0.02, c1: 500, ocv: [3.3, 3.7, 3.8, 3.9, 4.2], mass: 0.2 },
     dragAreas: [0.006, 0.008, 0.015],

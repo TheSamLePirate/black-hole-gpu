@@ -89,7 +89,7 @@ export function airframeProblems(af: Airframe): string[] {
   if (spin !== 0) bad.push("rotor spins (half each way)");
   const m = af.motor;
   for (const k of ["kv", "rm", "jRotor"] as const) if (!finitePos(m[k])) bad.push(`motor.${k}`);
-  if (!(m.i0 >= 0) || !(m.iMax >= 0)) bad.push("motor.i0/iMax");
+  if (!(m.i0 >= 0) || !(m.iMax >= 0) || !(m.accelMax >= 0) || !(m.decelMax >= 0)) bad.push("motor.i0/iMax/accel");
   if (!finitePos(af.prop.diameter) || !(af.prop.ct[0] > 0) || !(af.prop.cp[0] > 0)) bad.push("prop");
   const b = af.battery;
   if (!(Number.isInteger(b.cells) && b.cells >= 1) || !finitePos(b.capacityAh) || !(b.r0 >= 0) || !(b.r1 >= 0) || !(b.c1 >= 0))

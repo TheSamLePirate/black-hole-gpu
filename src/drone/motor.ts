@@ -7,8 +7,11 @@
 //   the shaft torque τ = Kt·(I − I0·sgn ω), the rotor J·dω/dt = τ − Q_prop(ω)
 //   the battery draws u·I (power conserved across the ESC)
 //
-// Nothing here sets « a time constant »: the spool-up time comes out of J, Rm, Kt and the prop's load (≈ 30–50 ms for a 5″,
-// the « up to 50 ms or more » of the research, annex §3) — tests/dronesim-core.test.ts measures it.
+// Nothing here sets « a time constant »: the spool-up time comes out of J, Rm, Kt, the prop's load and the ESC's limits. The
+// motor alone is fast (≈ 7 ms for a 5″, CONSTANTES-5POUCES M23); the bench's response is the ESC's: its rotor acceleration is
+// bounded (M19, measured: +8.2·10⁴ / −3.6·10⁴ rad/s² for a 2207 on a 5″ triblade, 6S), which `accelMax`/`decelMax` hold —
+// the current then follows from the torque that acceleration needs. The bench's apparent dead time (M15–M18, 12–39 ms) is not
+// modelled: it cannot be told from the bench's own command timing; a lever to measure (DS1).
 //
 // The winding's back-EMF term is integrated implicitly (unconditionally stable whatever the step), the rest explicitly.
 // Pure: no state outside its arguments.
@@ -25,6 +28,9 @@ export interface MotorSpec {
   jRotor: number;
   /** the ESC's current limit [A] (0: none) */
   iMax: number;
+  /** the ESC's bounds on the rotor's acceleration and deceleration [rad/s²] (0: none) */
+  accelMax: number;
+  decelMax: number;
 }
 
 /** The torque/back-EMF constant [N·m/A] from KV [rpm/V]. */
@@ -67,6 +73,13 @@ export function stepMotor(
     // the ESC limits the current: the torque is then fixed, the step explicit
     current = current > 0 ? iLim : -iLim;
     next = w + (dt * (kt * (current - (w > 0 ? m.i0 : 0)) - qLoad)) / m.jRotor;
+  }
+  // the ESC's ramp: the rotor's speed changes no faster than it allows; the winding's current is then the one that torque needs
+  const up = m.accelMax > 0 ? m.accelMax * dt : Number.POSITIVE_INFINITY;
+  const down = m.decelMax > 0 ? m.decelMax * dt : Number.POSITIVE_INFINITY;
+  if (next - w > up || w - next > down) {
+    next = next - w > up ? w + up : w - down;
+    current = ((m.jRotor * (next - w)) / dt + qLoad + dqdw * (next - w)) / kt + (w > 0 ? m.i0 : 0);
   }
   if (!(next > 0)) next = 0;
   out.omega = next;
