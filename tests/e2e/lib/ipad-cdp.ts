@@ -104,11 +104,22 @@ export async function launchIpad(): Promise<Cdp> {
     say(`cleaned: ${stopped.length ? stopped.join(", ") : "no app running"} stopped`);
   }
   const want = Number(process.env.E2E_IPAD_MIN_AVAIL_MIB || 0);
+  // (not back after E2E_IPAD_MIN_AVAIL_WAIT_S — 480 s —: the test fails at once, saying so — the 9th, 11th and 13th KLAX landings,
+  //  10 Dec 2026, went on from 3.2–3.5 GiB, the 4.3 asked, and were lost before the approach, minutes spent on a run lost before it
+  //  began —; E2E_IPAD_MIN_AVAIL_GO=1 goes on anyway)
+  const waitMs = Number(process.env.E2E_IPAD_MIN_AVAIL_WAIT_S || 480) * 1000;
   for (let t0 = Date.now(); ; ) {
     const m = await systemMemory().catch(() => null);
     if (!m) break;
-    if (m.availMiB >= want || Date.now() - t0 > 300_000) {
-      say(`start: ${m.availMiB} MiB available (est.), ${m.freeMiB} free, ${m.compressedMiB} compressed${want ? ` — ${want} wanted` : ""}`);
+    const short = m.availMiB < want;
+    if (!short || Date.now() - t0 > waitMs) {
+      say(
+        `start: ${m.availMiB} MiB available (est.), ${m.freeMiB} free, ${m.compressedMiB} compressed${want ? ` — ${want} wanted` : ""}${short ? ` — not back after ${Math.round((Date.now() - t0) / 1000)} s` : ""}`,
+      );
+      if (short && process.env.E2E_IPAD_MIN_AVAIL_GO !== "1")
+        throw new Error(
+          `the iPad's memory not back: ${m.availMiB} MiB available (est.), ${want} wanted (E2E_IPAD_MIN_AVAIL_MIB) — the test not run; E2E_IPAD_MIN_AVAIL_GO=1 runs it anyway`,
+        );
       break;
     }
     await Bun.sleep(10_000);
@@ -120,6 +131,14 @@ export async function launchIpad(): Promise<Cdp> {
   // refused; it waited minutes before on a page that had reloaded — Sam, 9 Dec 2026: « dommage les fois où le test dure hyper longtemps
   // alors qu'il a échoué dès le début »)
   let killed: string | null = null;
+  // (the GPU process lost, the page lives on with a new one — the game reloaded: 2.1–2.8 GiB and the GPU at 77 % after the KLAX
+  //  landings, 10 Dec 2026, the next run's memory short —: with E2E_IPAD_CLEAN=1 Safari stopped, once, 5 s on or at the close)
+  let cleanedAfter = false;
+  const afterLoss = () => {
+    if (!killed || cleanedAfter || process.env.E2E_IPAD_CLEAN !== "1") return;
+    cleanedAfter = true;
+    say(`after the loss: ${cleanApps().join(", ") || "no app"} stopped`);
+  };
   let onKilled: (() => void) | null = null;
   const syslog = followSyslog((line, avail) => {
     if (avail !== undefined) least = Math.min(least, avail);
@@ -141,11 +160,10 @@ export async function launchIpad(): Promise<Cdp> {
           () => {},
         );
       dump(false);
-      // (the GPU process lost, the page lives on with a new one — the game reloaded: 2.1 GiB and the GPU at 77 % after the 9th KLAX
-      //  landing, 10 Dec 2026, the next run's memory short —: with E2E_IPAD_CLEAN=1 Safari stopped once the log is kept)
+      // (Safari stopped once the log is kept — afterLoss)
       setTimeout(() => {
         dump(true);
-        if (process.env.E2E_IPAD_CLEAN === "1") say(`after the loss: ${cleanApps().join(", ") || "no app"} stopped`);
+        afterLoss();
       }, 5000);
       // (a wait that swallows the refused calls and polls on — the 10th KLAX landing's, 10 Dec 2026, 90 s after the loss —: the run
       //  ended 30 s after the loss whatever it does, its cause said)
@@ -281,6 +299,9 @@ export async function launchIpad(): Promise<Cdp> {
   };
   const close = () => {
     syslog.stop();
+    // (the test ended within the 5 s: Safari stopped now — the 13th KLAX landing's ended at once, the reloaded game left running,
+    //  2.8 GiB, the next run's start short)
+    afterLoss();
     if (mem.on) {
       mem.on = false;
       say(

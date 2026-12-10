@@ -151,6 +151,12 @@ bun scripts/remote.ts run --cpu --name ipad-smoke -- env E2E=1 E2E_DEVICE=ipad \
   available` toutes les ~5 s (`E2E_IPAD_MEM_MS`), la dernière recopiée dans le message `LOST`, les pics à la fermeture
   (`ipad: MEM-PEAK`) ; `E2E_IPAD_MEM=0` la coupe. Le 8ᵉ atterrissage à KLAX avait été tué l'avion encore gelé, sans dire quel
   processus avait grossi.
+- **Après une perte et au départ (10 déc. 2026)** : la page continue avec un nouveau processus GPU (le jeu rechargé, 2,1–2,8 Gio) ;
+  avec `E2E_IPAD_CLEAN=1`, Safari est fermé après la perte (5 s plus tard ou à la fermeture du test). Une attente qui avale les appels
+  refusés s'arrête sur la perte (`Cdp.fatal`), le run au plus 30 s après. Les dernières lignes du journal système du noyau, de WebKit
+  et de Safari sont gardées dans `remote-results/ipad-syslog-*.txt`. La mémoire pas revenue à `E2E_IPAD_MIN_AVAIL_MIB` après
+  `E2E_IPAD_MIN_AVAIL_WAIT_S` (480 s) : le test échoue aussitôt, sans tourner (`E2E_IPAD_MIN_AVAIL_GO=1` le lance quand même).
+  L'estimation « disponible » surestime de ~1,1 Gio ce que compte jetsam (2 051 contre 911 au kill, 10ᵉ atterrissage).
 - **Il faut** : `E2E_URL` en HTTPS (WebGPU), le serveur du lab à jour (§ « Quel code est testé ? »), le tunnel de
   pymobiledevice3 ; `E2E_IPAD_KILL_LEFTOVER=1` (autorisé par Sam, jamais par défaut) arrête avant la session les pages de
   256 Mio ou plus (`E2E_IPAD_KILL_LEFTOVER_MIB`) laissées par les essais précédents.
