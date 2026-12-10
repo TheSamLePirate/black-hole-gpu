@@ -111,7 +111,7 @@ son feu vert.
 
 ## Journal
 
-### 2026-12-10 13:45 UTC — Plan : piloter un drone, le meilleur simulateur de drone sur la vraie Terre (branche `drone-sim`)
+### 2026-12-10 12:33 UTC — Plan : piloter un drone, le meilleur simulateur de drone sur la vraie Terre (branche `drone-sim`)
 
 - Contribution à la destination : un nouvel appareil conçu selon les pratiques de la stratégie (§19.3 temps simulé sous l'image,
   §19.4 contact comme service du monde, §19.5 latence), et un usage nouveau du rendu au ras du sol (§19.7 préchargement).
