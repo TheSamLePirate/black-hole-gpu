@@ -89,7 +89,7 @@ déjà un pair, WebFPV, dont la physique est « encore en chantier ».
 | L'enregistreur et le replay, le Studio (films) | `game/recorder.ts`, `game/replay.ts`, `src/studio/` | Les replays longs, les fantômes, les films |
 | Le réseau : 4 pilotes par salle, échantillons binaires de 104 octets à 30 Hz, interpolation de Hermite, sortes `KINDS` | `src/net/proto.ts`, `net/remote.ts` | Une sorte `drone` ; son visuel (tours des moteurs, châssis, nacelle) ; les courses de salle (DS11) |
 | La console Crew (instruments à 4 Hz par blocs optionnels) | `src/crew/`, événement `instruments` | Un bloc drone (batterie, mode, armé) ; pas de poste dédié (DS-S5) |
-| Le quadricoptère générique (748 triangles, sans marque) et les vues du drone (nacelle, autour, poursuite, tour) | `sig-drone` : `gis/drone-model.ts`, `gis/drone-session.ts` | Le modèle du drone photo, mis à l'échelle par châssis ; les autres familles ont leur forme (DS2, DS8). **Il n'est pas encore sur `main`** : repris au merge de `sig-drone`, ou porté |
+| Le quadricoptère générique (748 triangles, sans marque) et les vues du drone (nacelle, autour, poursuite, tour) | `sig-drone` : `gis/drone-model.ts`, `gis/drone-session.ts` | Le modèle du drone photo, mis à l'échelle par châssis ; les autres familles ont leur forme (DS2, DS8). **Il n'est pas encore sur `main`** : repris au merge de `sig-drone`, sans collision de noms ni de chemins (§4.8) |
 | Les preuves : explorateurs (`tests/verify/`), banc de mutation par domaine, carte des preuves, graphe Simulation & Systèmes | `src/verify/`, `src/sim/graph/` | Un explorateur `drone-explore`, un domaine de mutation `drone`, le drone dans le graphe (DS12) |
 
 ## 4. Architecture : qui possède quoi
@@ -182,6 +182,47 @@ Le champ FPV large charge plus de tuiles et de bâtiments qu'une vue d'avion : s
 contrôleur, export d'un journal façon blackbox. TARS : l'outil `drone` avec les mêmes actions (régler, armer, changer de mode,
 décoller du lieu dit), jamais le pilotage aux manches. Parité TARS / `__bh` prouvée comme pour le drone rejoué (D5 de PLAN-DRONE-AAA).
 
+### 4.8 Cohabiter avec le drone rejoué du SIG (le merge de `sig-drone`)
+
+> Sam, 10 déc. 2026 : « Il faudra s'assurer qu'il n'y ait pas de collision entre drone du SIG et drone sim, car ensuite on mergera
+> les deux. »
+
+Les deux branches seront mergées. `sig-drone` ([PLAN-DRONE-AAA](PLAN-DRONE-AAA.md)) a déjà pris des noms et touché des fichiers
+communs ; relevé sur `sig-drone` à `88580eb44` (79 fichiers, base `69f2d5c02`). **Règle : le simulateur ne reprend aucun nom du drone
+rejoué pour autre chose, ne passe par aucun de ses chemins, et chacun des deux ignore l'état de l'autre.** Le vocabulaire : le
+*drone rejoué* (SIG, une trace lue) et le *drone piloté* (le simulateur, un appareil).
+
+| Ce que `sig-drone` possède déjà | Ce que fait le simulateur |
+|---|---|
+| Le code `src/gis/drone-model.ts`, `drone-package.ts`, `drone-session.ts`, `track*.ts`, `photo.ts` ; les types `DroneSession`, `DroneManifest`, `DronePackage`, `DronePhoto`, `DroneScan`, `DroneShot`, `DroneCamera`, `DroneFlight`, `DroneError`, les constantes `DRONE_MESH`, `DRONE_FORMAT`, `DRONE_VERSION`, `DRONE_MANIFEST`, `DRONE_LIMITS` | Il vit dans `src/drone/`. Ses types se nomment par ce qu'ils sont (`Airframe`, `Motor`, `Prop`, `Battery`, `FcState`, `Rates`, `DroneSim`…), jamais `Drone` + un nom de la liste ; aucune constante `DRONE_*` |
+| Le sujet de caméra `drn:<objet>` (`droneSubject`, `droneFeature`) ; `subjectcam.ts` donne à `drn:` en vue `aboard` l'objectif de la nacelle, `rig.ts` une distance mini de 2,5 m | Le drone piloté est un appareil (`VesselId` `drone`) : la caméra le suit comme le F-35, jamais par un sujet `drn:`. **Le préfixe `drn:` reste aux drones rejoués** |
+| Les vues de lecture (`TrackView`) : `gimbal`, `around`, `chase`, `tower`, `director` | Les mêmes noms pour les mêmes vues (§4.4), plus `fpv`. L'objectif de la nacelle et la distance mini sortent au merge dans une fonction commune lue par les deux, au lieu d'un test sur `drn:` et d'une copie |
+| Le maillage du quadricoptère, `DRONE_MESH` (748 triangles), et sa clé de débogage `drone-model` | Au merge, le maillage monte dans un module partagé que le SIG importe ; la clé `drone-model` reste au drone rejoué, le drone piloté prend `drone-craft` |
+| Le paquet `kerr-drone` (`kerr-drone.json`, format et version) | Le journal façon blackbox a son propre format, `kerr-dronelog`, refusé par le lecteur de paquets (et l'inverse). Le rejouer dans le SIG sera un export explicite, à décider plus tard |
+| `__bh.gis.track` et `__bh.gis.photo` ; l'outil TARS `gis` (ses ops `track`, `photo`, `show`) | `__bh.drone` et un outil TARS `drone`, nouveaux. Les deux descriptions disent de quel drone elles parlent (« le drone piloté », « le vol d'un drone rejoué »), pour que TARS ne les confonde pas ; un test de TARS le vérifie (DS12) |
+| L'explorateur `track-play-explore` (TRK-1…8), la machine `track-play`, le domaine de mutation `track` | L'explorateur `drone-explore`, la machine `drone-fc`, le domaine `drone` ; les invariants se nomment **DSIM-1…7** (pas `DRN-`, trop proche du sujet `drn:`) |
+| Les e2e `drone-photos`, `drone-play`, `drone-scan`, `drone-track` ; les tests `tests/gis-drone-*.test.ts` ; les données `tests/fixtures/drone/` | Le préfixe `dronesim-` partout : `tests/e2e/dronesim-*.e2e.test.ts`, `tests/dronesim-*.test.ts`, `tests/fixtures/dronesim/` |
+| Les traductions `fr-gis.ts`, où « the drone » est le drone rejoué | Un fichier `fr-drone.ts`. La table est indexée par le texte anglais : une clé déjà traduite ailleurs garde sa traduction, et une clé au sens différent s'écrit autrement (« the flown drone », « the quad ») |
+| Les docs : PLAN-DRONE-AAA, le manuel du joueur du SIG (D7) | PLAN-DRONE-SIM-AAA et VOL-DRONES (le cours et la référence du vol). Chaque document renvoie à l'autre : piloter, c'est VOL-DRONES ; rejouer son vol, c'est le SIG |
+
+**L'ordre de merge.** `sig-drone` touche des fichiers communs : `main.ts` (+428 lignes), `renderer.ts`, `camera/subjectcam.ts`,
+`controller/rig.ts`, `ai/game-tools.ts`, `verify/explorers.ts`, `scripts/mutate.ts`, `i18n/fr-settings.ts`,
+`systems/graph/completeness*.ts` et `ui/graph/current.ts`. Le simulateur les touchera aussi à partir de DS2. Donc :
+- DS0 et DS1 ne touchent que `src/drone/` et leurs tests : aucun conflit possible ;
+- **`sig-drone` est mergé dans `main` avant DS2**, puis `drone-sim` reprend `main` (merge) avant d'écrire une ligne de DS2 ;
+- si Sam préfère l'ordre inverse, la même règle vaut à l'envers : la branche qui arrive en second reprend l'autre avant de toucher un
+  fichier commun.
+
+**Les deux drones ensemble, en jeu** (prouvé par DSIM-5, et par TRK-3 et TRK-5 côté SIG) :
+- un vol rejoué pendant que l'on pilote est le cas « un appareil est piloté » du SIG, sans exception : le drone rejoué vole dans
+  l'espace aérien, la caméra reste sur le drone piloté ;
+- le drone rejoué est un fantôme : le drone piloté ne le heurte pas (comme un fantôme de course). Les objets 3D du SIG, eux, sont des
+  obstacles (§4.5) ;
+- armer, piloter, casser ou relancer le drone piloté ne change rien à la lecture ; arrêter, chercher ou masquer une lecture ne change
+  rien au drone piloté ;
+- ⌫ garde son sens en vol : relâcher les commandes et couper les automatismes du drone piloté (DSIM-3). Ce que ⌫ fait à une lecture
+  en cours pendant ce temps se décide au merge, puis se prouve par un témoin.
+
 ## 5. Les modèles physiques (recherche, annexe §3)
 
 - **Corps rigide** : poussée Σ k_η ω², couple de lacet Σ ±k_m ω², équations d'Euler ; c'est la structure de RotorPy et de Swift
@@ -265,7 +306,7 @@ tenues dans le même lot, journal et carnet des réglages.
 |---|---|---|
 | **DS0 · Le cœur pur** | `airframe`, `motor`, `prop`, `battery`, `aero` (traînées), `dynamics` ; les rates de Betaflight au bit près ; les constantes du 5″ établies sur sources citées | Tests unitaires : les cinq rates contre des vecteurs tirés du code de Betaflight ; stationnaire à la poussée égale au poids ; chute libre et vitesse limite ; conservation sans forces ; aucun `NaN` sur entrées extrêmes |
 | **DS1 · Le contrôleur de vol** | PID, filtres, mixeur avec airmode, modes Acro/Angle/Horizon/Acro Trainer/turtle/contrôle de départ, règles d'armement ; la machine déclarée ; un banc de validation hors jeu (Betaflight SITL, journaux blackbox publics NeuroBEM si leur licence le permet) | Réponse indicielle (montée, dépassement) et spectre comparés au SITL et aux journaux, écarts écrits ; pas de 1/2/4/8 kHz mesurés (coût, réponse) |
-| **DS2 · Le drone dans le jeu** | `VesselId` `drone`, `flight.ts`, sol et décollage, vues FPV, poursuite, autour, tour ; le modèle 3D par famille ; OSD de base ; relance en une touche | e2e : décoller, voler, se poser sur un relief réel ; coût CPU mesuré sur les deux Macs ; tuiles au ras du sol à 30 m/s mesurées |
+| **DS2 · Le drone dans le jeu** | **Avant tout : `sig-drone` mergé dans `main`, puis `main` repris dans `drone-sim` (§4.8).** `VesselId` `drone`, `flight.ts`, sol et décollage, vues FPV, poursuite, autour, tour ; le modèle 3D par famille ; OSD de base ; relance en une touche | e2e : décoller, voler, se poser sur un relief réel ; un vol rejoué du SIG pendant le vol, les deux drones indépendants ; coût CPU mesuré sur les deux Macs ; tuiles au ras du sol à 30 m/s mesurées |
 | **DS3 · Les radiocommandes** | Profils EdgeTX et génériques, assistant de calibration, modes 1–4, AUX ; dispositions manette et clavier | e2e avec une radio simulée (fausse manette, comme les HOTAS) ; essai de Sam avec sa vraie radio |
 | **DS4 · Collisions et dégâts** | Jeu de collisions local, réponse, dégâts d'hélices, turtle, batterie vide | e2e : entre des arbres, contre un mur, sous un pont, retourné puis turtle ; témoins positifs (une collision manquée injectée est vue) |
 | **DS5 · L'air** | Traînée des rotors, perte de poussée selon J, effet de sol, sillage, propwash et VRS émergents ; vent et turbulence (Dryden), sous le vent des obstacles | Les effets mesurés contre la littérature (VRS ≤ 20 % de perte, NASA) ; propwash visible dans le gyro en descente, absent en air calme et en montée |
@@ -278,15 +319,16 @@ tenues dans le même lot, journal et carnet des réglages.
 | **DS12 · Preuves et fin** | Explorateur `drone-explore`, domaine de mutation `drone`, graphe Simulation & Systèmes, parité TARS/`__bh` ; docs (BH-API, VOL-DRONES, E2E-CATALOGUE, carte des docs) ; le gros e2e du parcours (§10) sur les deux Macs ; un film du Studio | `check:explore` complet passé ; mutation ≥ 90 % ; parcours montré à Sam |
 
 **Les invariants de l'explorateur** (`drone-explore`, sur le vrai code, toutes les suites d'actions jusqu'à une profondeur) :
-- **DRN-1 BORNÉ** : aucun `NaN`, vitesses, régimes, tensions et angles dans leurs bornes, quelle que soit l'entrée ;
-- **DRN-2 ARMEMENT** : on n'arme ni gaz levés, ni en mode tenue (comme Betaflight), ni retourné hors turtle ; désarmé, aucun moteur ne
+- **DSIM-1 BORNÉ** : aucun `NaN`, vitesses, régimes, tensions et angles dans leurs bornes, quelle que soit l'entrée ;
+- **DSIM-2 ARMEMENT** : on n'arme ni gaz levés, ni en mode tenue (comme Betaflight), ni retourné hors turtle ; désarmé, aucun moteur ne
   tourne ;
-- **DRN-3 ⌫** : tout relâcher coupe 100 % des automatismes (tenues, contrôle de départ, turtle) et le dit ; le mode du pilote reste ;
-- **DRN-4 MODES** : chaque pas est une arête de la machine déclarée ;
-- **DRN-5 ISOLATION** : changer d'appareil ne laisse rien du drone (aucune variable, aucun mode, aucun son), et le drone ne reçoit
-  aucune commande d'avion ;
-- **DRN-6 RÉGLAGES** : un réglage changé en vol est pris au pas suivant, les rates affichés sont ceux qui volent ;
-- **DRN-7 RÉSEAU** : l'échantillon envoyé est la pose et le visuel du drone, bornés.
+- **DSIM-3 ⌫** : tout relâcher coupe 100 % des automatismes (tenues, contrôle de départ, turtle) et le dit ; le mode du pilote reste ;
+- **DSIM-4 MODES** : chaque pas est une arête de la machine déclarée ;
+- **DSIM-5 ISOLATION** : changer d'appareil ne laisse rien du drone (aucune variable, aucun mode, aucun son), et le drone ne reçoit
+  aucune commande d'avion. Le drone piloté et un drone rejoué du SIG ne partagent aucun état : les actions de l'un, dont la lecture,
+  laissent l'autre identique, et la caméra n'est jamais sur un sujet `drn:` quand elle suit le drone piloté (§4.8) ;
+- **DSIM-6 RÉGLAGES** : un réglage changé en vol est pris au pas suivant, les rates affichés sont ceux qui volent ;
+- **DSIM-7 RÉSEAU** : l'échantillon envoyé est la pose et le visuel du drone, bornés.
 
 ## 10. Le parcours de référence et les budgets
 
@@ -322,7 +364,7 @@ tenues dans le même lot, journal et carnet des réglages.
 | Q4 | **Un pas de 2 kHz, levier 1–8 kHz mesuré en DS1** | Betaflight 1–8 kHz, SITL ≤ 2,5 ms ; le coût se mesure |
 | Q5 | **Aucun nom de marque** dans l'interface ni les préréglages | Règle du projet |
 | Q6 | **Pas d'accélération du temps en vol** | Un drone vole en temps réel ; ×4 fausserait le contrôleur |
-| Q7 | **Branche `drone-sim` partie de `main`** ; le modèle 3D et les vues du drone repris au merge de `sig-drone` | Le simulateur ne dépend pas du SIG |
+| Q7 | **Branche `drone-sim` partie de `main`** ; le modèle 3D et les vues du drone repris au merge de `sig-drone`, qui passe avant DS2 ; aucune collision de noms (§4.8) | Le simulateur ne dépend pas du SIG ; les deux branches seront mergées (Sam) |
 | Q8 | **Champ FPV par réglage, sans fisheye** (image propre, DS-S6), borné par le coût mesuré | Les caméras réelles vont à 155° en fisheye ; une vue rectiligne très large étire les bords |
 
 ### 11.3 Questions à Sam : toutes tranchées le 10 déc. 2026

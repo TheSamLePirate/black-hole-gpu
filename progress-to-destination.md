@@ -119,7 +119,11 @@ son feu vert.
   - [docs/PLAN-DRONE-SIM-AAA.md](docs/PLAN-DRONE-SIM-AAA.md) : décisions de Sam (quatre familles, contrôleur à nous fidèle à
     Betaflight, drone photo stabilisé lent/normal/sport + ATTI sans mode « intelligent », pilote abstrait, vol libre et courses,
     image FPV propre, aucune couche réglementaire, réglages complets, FPV 5″ d'abord) ; architecture `src/drone/` ; modèles
-    physiques ; modes ; entrées ; lots DS0–DS12 ; invariants DRN-1…7 ; parcours et budgets proposés ;
+    physiques ; modes ; entrées ; lots DS0–DS12 ; invariants DSIM-1…7 ; parcours et budgets proposés ;
+    §4.8, la cohabitation avec le drone rejoué de `sig-drone` (demande de Sam : aucune collision au merge) : les noms déjà pris
+    là-bas (types `Drone*`, sujet de caméra `drn:`, paquet `kerr-drone`, e2e `drone-*`, domaine `track`) et ceux du simulateur
+    (`src/drone/`, préfixe `dronesim-`, `kerr-dronelog`, `drone-craft`, invariants renommés DSIM), l'ordre de merge (`sig-drone`
+    dans `main` avant DS2), les deux drones ensemble en jeu ;
   - [docs/analyse-drone-sim/RECHERCHE-SIMULATEURS-2026-12-10.md](docs/analyse-drone-sim/RECHERCHE-SIMULATEURS-2026-12-10.md) : la
     recherche web sourcée (Uncrashed, Liftoff, VelociDrone, TRYP ; Betaflight `master`, ArduPilot, PX4 ; RotorPy, Swift, NeuroBEM,
     NASA VRS ; radios EdgeTX et Gamepad API ; validation par blackbox) ;
