@@ -133,13 +133,15 @@ Un paquet KMZ + manifeste est fabriqué par l'atelier, un dépôt à part sur ce
   - explorateur `track-play-explore` : actions « hide » (`__bh`) et « tars:show », invariant TRK-8:HIDDEN et son témoin positif
     (une trace cachée encore donnée à la lecture : vu), 2 978 états, 0 violation ;
   - `check:impact` passé (4 explorateurs), `check:proofs`, `proof-map --check`, `tsc`, Biome ;
-  - mutation `track` relancée sur ce code (77 mutants ; son score dans un commit suivant, mis ici en ajout).
+  - mutation `track` relancée sur ce code (77 mutants ; son score dans un commit suivant, mis ici en ajout). **Ajout (10 déc.,
+    12:50 UTC) : 77/77 tués = 100 %** (seuil 90 %), `docs/progress/verification/mutation-track.json`.
   - e2e `drone-photos`, nouvelle étape 3b en vrais clics (« Toutes ses photos » décochée → 0 cadre, une photo recochée → 1 et la
     case du groupe partielle, tout → 3), passé sur kerr-mini en plein écran : 117 contrôles, 0 échec. Sa mesure de profondeur
     corrigée au passage : pixel « caché » sous 4 niveaux au lieu de 20 (le bleu de la mire à 14 niveaux du ciel sur l'écran SDR du
     mini lisait 21,6 % caché devant la tour ; corrigé : 0,03 % devant, 11,7 % derrière, autour de sa colonne) ;
   - essayé par Sam dans le jeu : « ça marche bien ».
-- Non vérifié : coût non mesuré (le filtre est un `Set.has` par objet) ; la mutation `track` relancée tournait encore au commit.
+- Non vérifié : coût non mesuré (le filtre est un `Set.has` par objet) ; la mutation `track` relancée tournait encore au commit
+  (finie depuis : 100 %, ci-dessus).
 - Le plan a désormais un §0 : ce qui est fait, l'état actuel, ce qui reste (demande de Sam).
 - Suite : les budgets, puis D7.
 
