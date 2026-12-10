@@ -9,9 +9,11 @@ import type { BuildingPick, BuildingSelection } from "./buildings";
 import type { DrapeTarget, ImportOptions, WmsOptions, XyzOptions } from "./model";
 import { tileRequest } from "./tiles";
 import type { AnimRow } from "./models3d";
+import type { TrackPlayback, TrackPlayRow } from "./track-playback";
 import { addFromCatalogue, catalogueSource, GIS_CATALOGUE } from "./catalogue";
 import { GIS_SAMPLES } from "./samples";
 import type { GisService } from "./service";
+import { trackGaps } from "./track";
 import { fieldsOf, type LayerStyle } from "./style";
 
 export interface GisPanelLike {
@@ -42,6 +44,21 @@ export function gisApi(
     marks(): number;
     drape?: () => Record<string, unknown> | null;
     models?: () => Record<string, unknown> | null;
+    /** (PLAN-DRONE-AAA D1) the lines at their height: shown this frame, segments and curtain vertices, frames drawn */
+    lines?: () => Record<string, unknown> | null;
+    /** (PLAN-DRONE-AAA D1) the geoid's height N [m] at a place, null before its map (a KML track's heights need it) */
+    geoid?: (lat: number, lon: number) => number | null;
+    /** (PLAN-DRONE-AAA D2) the tracks' playbacks — the one authority of ▶ (the layer's row, the card, TARS) */
+    playback?: TrackPlayback;
+    /** (PLAN-DRONE-AAA D3) the photos: their poses, « voir depuis », the overlay's opacity and curtain, their frames' distances */
+    photos?: {
+      list(): unknown[];
+      view(id: string, o?: { opacity?: number; wipe?: number }): string | null;
+      set(o: { opacity?: number; wipe?: number }): string | null;
+      close(): void;
+      frame(id: string, m: number): string | null;
+      state(): { viewing: string | null; opacity: number; wipe: number; box: unknown; drawn: number };
+    };
     camera?: () => { p0: number[]; right: number[]; up: number[]; fwd: number[] } | null;
     /** (a measuring lever) the models made in their worker (true) or on the page's thread */
     modelsWorker?: (on?: boolean) => boolean;
@@ -152,6 +169,30 @@ export function gisApi(
       marks: o.marks(),
       drape: o.drape?.() ?? null,
       models: o.models?.() ?? null,
+      lines: o.lines?.() ?? null,
+      // (PLAN-DRONE-AAA D1) the timed tracks shown: each one's feature, name, samples, length [s], quality, start (UTC), whether
+      // its package is private; a track not made yet (its KML's heights waiting for the geoid): null
+      tracks: g.trackFeatures().map((f) => {
+        const geoid = o.geoid;
+        const N = geoid ? (lat: number, lon: number) => geoid(lat, lon) ?? Number.NaN : null;
+        const T = g.trackOf(f.id, N && Number.isFinite(N(0, 0)) ? N : null);
+        const sid = f.layerId.split("/")[0]!;
+        return {
+          id: f.id,
+          name: f.name,
+          track: T
+            ? {
+                n: T.n,
+                seconds: T.t[T.n - 1]!,
+                quality: T.quality,
+                start: Number.isFinite(T.start) ? new Date(T.start).toISOString() : null,
+                vfov: T.vfov ?? null,
+                gaps: T.t.length > 1 ? trackGaps(T) : [],
+              }
+            : null,
+          private: g.droneOf(sid)?.private ?? null,
+        };
+      }),
       building: buildingRow(),
       buildingTints: o.buildingTints?.() ?? null,
       joins: o.joins ? [...o.joins.joins.values()].map((J) => joinRow(J)) : [],
@@ -260,7 +301,10 @@ export function gisApi(
     /** (E4) every source as `add` reports it: its format read into GeoJSON, its import's options, its credit */
     sources: () => [...g.sources.keys()].map(sourceRow),
     layers: (sourceId?: string) => [...g.layers.keys()].filter((id) => !sourceId || g.layers.get(id)!.sourceId === sourceId).map(layerRow),
-    show: (layerId: string, on = true) => g.setVisible(layerId, on),
+    /** a layer, one feature (a document's object: a drone package's track, a photo, a scan) or several features, shown or hidden */
+    show: (id: string | string[], on = true) => g.show(id, on),
+    /** the features hidden one by one (their own switch off) */
+    hiddenFeatures: () => [...g.hiddenFeatures],
     opacity: (layerId: string, v: number) => g.setOpacity(layerId, v),
     move: (layerId: string, by: number) => g.move(layerId, by),
     /** (E1) the layers of the order, top first (hidden ones keep their place); set whole when given (ids, top first) */
@@ -346,7 +390,14 @@ export function gisApi(
       return g.drapeTarget(layerId);
     },
     find: (q: string, max = 50) =>
-      g.search(q, max).map((f) => ({ id: f.id, name: f.name, layer: f.layerId, type: f.geom?.type ?? null, at: g.anchorOf(f) })),
+      g.search(q, max).map((f) => ({
+        id: f.id,
+        name: f.name,
+        layer: f.layerId,
+        type: f.geom?.type ?? null,
+        at: g.anchorOf(f),
+        shown: g.featureShown(f.id),
+      })),
     select: (featureId: string | null) => g.select(featureId),
     /** « Aller à »: the free camera framed on a source, a layer or a feature — why not, or null */
     goto: (id: string) => g.goto(id),
@@ -363,6 +414,54 @@ export function gisApi(
      *  row, or why not */
     animate: (featureId: string, patch: Record<string, unknown> & { restart?: boolean; reset?: boolean }) =>
       o.animate?.(featureId, patch) ?? "no 3D objects here",
+    /** (PLAN-DRONE-AAA D2) a timed track's playback — the drone flown again along it, the camera on it —, the same authority as the
+     *  layer's ▶ and TARS. A row: its state (idle, preparing, playing, paused, ended, refused), time, settings, the drone's pose; a
+     *  string: why not. */
+    track: {
+      /** the timed tracks shown, each one's playback */
+      list: (): TrackPlayRow[] => {
+        const P = o.playback;
+        if (!P) return [];
+        return g.trackFeatures().flatMap((f) => {
+          const r = P.row(f.id);
+          return r ? [r] : [];
+        });
+      },
+      /** the playback shown (null: none) */
+      active: (): TrackPlayRow | null => (o.playback?.active ? o.playback.row(o.playback.active) : null),
+      /** ▶ on a track (its feature; none: the first shown): prepared, then played, the camera on its drone in the view chosen */
+      play: (featureId?: string): TrackPlayRow | string => {
+        const P = o.playback;
+        if (!P) return "no playback here";
+        const id = featureId ?? g.trackFeatures()[0]?.id;
+        return id ? P.play(id) : "no timed track shown";
+      },
+      /** ⏸ */
+      pause: (): TrackPlayRow | null => o.playback?.pause() ?? null,
+      /** stopped (as ⌫): the camera left where it is */
+      stop: (): void => o.playback?.stop(),
+      /** the time dragged to t [s] (the active playback, or a track's) */
+      seek: (t: number, featureId?: string): TrackPlayRow | string =>
+        o.playback?.seek(t, featureId ?? o.playback.active ?? g.trackFeatures()[0]?.id) ?? "no playback here",
+      /** settings: speed (0.25, 0.5, 1, 2, 4, 8), loop, view (gimbal, around, chase, tower, director), flightTime (the scene's date
+       *  follows the flight), t [s] — kept with the project */
+      set: (patch: Record<string, unknown>, featureId?: string): TrackPlayRow | string =>
+        o.playback?.set(patch, featureId ?? o.playback.active ?? g.trackFeatures()[0]?.id) ?? "no playback here",
+    },
+    /** (PLAN-DRONE-AAA D3) the photos (KML PhotoOverlays, a drone package's): `list()` each one's pose (its package's or its KML's,
+     *  over the ellipsoid), its frame's distance, whether its picture is read; `view(id, { opacity, wipe })` « voir depuis la photo »
+     *  — the free camera at its pose with its field, the photo over the view —, `set({ opacity, wipe })`, `close()` (the player's
+     *  field back); `frame(id, m)` its frame's distance ahead (2…500 m); `state()` the one seen from, its overlay's box, the frames
+     *  drawn. Why not, or null. */
+    photos: {
+      list: () => o.photos?.list() ?? [],
+      // (null is the success: not `?? "…"`, which made it a refusal — e2e drone-photos, 10 Dec 2026)
+      view: (id: string, opts?: { opacity?: number; wipe?: number }) => (o.photos ? o.photos.view(id, opts) : "no photos here"),
+      set: (opts: { opacity?: number; wipe?: number }) => (o.photos ? o.photos.set(opts) : "no photos here"),
+      close: () => o.photos?.close(),
+      frame: (id: string, m: number) => (o.photos ? o.photos.frame(id, m) : "no photos here"),
+      state: () => o.photos?.state() ?? null,
+    },
     /** the free camera at a place looking at another (each with its height over the ground [m]): why not, or null */
     look: (from: { lat: number; lon: number; agl: number }, aim: { lat: number; lon: number; agl: number }) => g.look(from, aim),
     /** the features shown near a place (a click), nearest first */

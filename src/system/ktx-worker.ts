@@ -11,7 +11,9 @@ installNetActivity("ktx");
 export type KtxTarget = "bc7" | "astc" | "rgba";
 export interface KtxRequest {
   id: number;
+  /** the file by its URL, or its bytes (a GIS object's picture read from its KMZ — PLAN-DRONE-AAA D4) */
   url: string;
+  bytes?: Uint8Array;
   target: KtxTarget;
   wasm: string;
 }
@@ -41,9 +43,12 @@ async function handle(q: KtxRequest) {
     const m = await mod;
     const [name, num] = FORMAT[q.target];
     const format = m.transcoder_texture_format?.[name]?.value ?? num;
-    const response = await fetch(q.url, { signal: AbortSignal.timeout(30_000) });
-    if (!response.ok) throw new Error(`KTX2 HTTP ${response.status}: ${q.url}`);
-    const data = new Uint8Array(await response.arrayBuffer());
+    let data = q.bytes;
+    if (!data) {
+      const response = await fetch(q.url, { signal: AbortSignal.timeout(30_000) });
+      if (!response.ok) throw new Error(`KTX2 HTTP ${response.status}: ${q.url}`);
+      data = new Uint8Array(await response.arrayBuffer());
+    }
     const f = new m.KTX2File(data);
     try {
       if (!f.isValid() || !f.startTranscoding()) throw new Error(`not a valid KTX2 file: ${q.url}`);

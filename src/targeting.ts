@@ -51,7 +51,7 @@ export const netTargets: {
 
 /** Anything else that flies or sails, as a target (docs/PLAN-CAMERA-AAA.md CAM8): "trf:<icao>" an airliner of the
  *  traffic, "ais:<mmsi>" a ship at sea, "wing:<k>" a wingman, "ejc:me" the pilot ejected (W5), "cbt:<id>" a fight's aircraft and "msl:<id>" its missile in flight (W6's films) — a Body at run time, as another player's craft is */
-export const isSubject = (b: Body | string) => typeof b === "string" && /^(trf|ais|wing|ejc|cbt|msl):/.test(b);
+export const isSubject = (b: Body | string) => typeof b === "string" && /^(trf|ais|wing|ejc|cbt|msl|drn):/.test(b);
 /** Any craft one can follow with the camera: the fleet's, the station, JWST, another player's, the traffic's, a ship */
 export const isCraftLike = (b: Body | string) => isCraft(b as Body) || b === "iss" || b === "jwst" || isNetTarget(b) || isSubject(b);
 /** A Lagrange libration point target ("lag:<secondary>:<1..5>") */
@@ -62,7 +62,20 @@ export const isLagrangeTarget = (b: Body | string) => isLagrangeId(b);
  */
 export const craftSubjects: {
   list: () => Body[];
-  state: (id: Body, t: number) => { pos: Vec3; vel: Vec3; ax: [Vec3, Vec3, Vec3]; radius: number; length: number } | null;
+  state: (
+    id: Body,
+    t: number,
+  ) => {
+    pos: Vec3;
+    vel: Vec3;
+    ax: [Vec3, Vec3, Vec3];
+    radius: number;
+    length: number;
+    /** the length the views about it frame it as at least [m] (default 5) — a small drone (PLAN-DRONE-AAA D2) */
+    minLength?: number;
+    /** its own camera — a drone's gimbal (D2) —: its axes (left, up, nose — home), its vertical field [°] for its picture's shape */
+    eye?: { ax: [Vec3, Vec3, Vec3]; vfov: number; aspect: number };
+  } | null;
   name: (id: Body) => string;
 } = { list: () => [], state: () => null, name: (id) => String(id) };
 

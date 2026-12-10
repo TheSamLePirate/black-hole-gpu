@@ -81,6 +81,25 @@ export function ktxLevels(url: string, target: KtxTarget): Promise<{ width: numb
   });
 }
 
+/** A KTX2 file's levels from its bytes (PLAN-DRONE-AAA D4: a scan's picture read from its KMZ), transcoded for the target. */
+export function ktxLevelsOf(
+  bytes: Uint8Array,
+  target: KtxTarget,
+  name = "a GIS picture",
+): Promise<{ width: number; height: number; levels: Uint8Array[] }> {
+  clearTimeout(idle);
+  const w = getWorker();
+  if (!w) return Promise.reject(new Error("no KTX2 worker"));
+  const id = next++;
+  return new Promise((resolve, reject) => {
+    waiting.set(id, (r) => (r.error ? reject(new Error(r.error)) : resolve({ width: r.width!, height: r.height!, levels: r.levels! })));
+    const copy = bytes.slice();
+    w.postMessage({ id, url: name, bytes: copy, target, wasm: new URL("basis_transcoder.wasm", location.href).href } satisfies KtxRequest, [
+      copy.buffer,
+    ]);
+  });
+}
+
 /** Writes transcoded levels into a texture's layer (block-compressed rows: 16 bytes per 4 × 4 block). */
 export function writeLevels(
   device: GPUDevice,

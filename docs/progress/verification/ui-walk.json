@@ -239,6 +239,16 @@
    "why": "{\"click\":\"#btn-gis\"}: Error: .tb-menu [data-action=\"btn-gis\"] is not clickable: (absent)"
   },
   {
+   "id": "t-gis-photo-view",
+   "from": "gis-panel",
+   "to": "photo-view",
+   "trigger": "gis-photo-view",
+   "reached": false,
+   "fired": null,
+   "shown": false,
+   "why": "from the GIS panel with a photo imported (PLAN-DRONE-AAA D3) — walked by its real click in e2e drone-photos"
+  },
+  {
    "id": "t-game-atlas",
    "from": "game",
    "to": "atlas",

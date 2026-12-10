@@ -327,6 +327,7 @@ fn envSH(@builtin(local_invocation_id) lid: vec3u) {
 @group(0) @binding(26) var trafficAlbedo: texture_2d_array<f32>; // the airliners' paint (sRGB; a layer each)
 @group(0) @binding(45) var sunMap: texture_depth_2d; // the relief and the buildings seen from the Sun (renderer sunDepth — sceneSun)
 @group(0) @binding(44) var gisAlbedo: texture_2d_array<f32>; // the GIS objects' pictures (sRGB; a layer each — ship.ts gisPicture)
+@group(0) @binding(46) var gisKtx: texture_2d_array<f32>; // their GPU-compressed pictures, 1024² (KTX2 — ship.ts gisKtxPicture)
 // the A320 (docs/PLAN-A320.md — scripts/build-a320-maps.py): its colour (sRGB) and normal maps, three layers — 0 the
 // livery's fuselage, 1 the static elements, 2 an atlas of 2048² cells (the livery's engines, the gear / the placards)
 @group(0) @binding(27) var a320Albedo: texture_2d_array<f32>;
@@ -559,7 +560,7 @@ fn trafficPart(v: VIn, ii: u32) -> mat4x4f {
 // 0 still), the group's map now in the instance records from its instance's flags.w (ship.ts GIS_NODE_AT, gis/animation.ts
 // instanceMaps), the frame before's GIS_NODES records further (ship.ts writePrevPoses — motionVert)
 const GIS_NODES = 192u;
-fn isGisMat(m: f32) -> bool { return abs(m - 90.0) < 0.5 || (m > 198.5 && m < 775.5); }
+fn isGisMat(m: f32) -> bool { return abs(m - 90.0) < 0.5 || (m > 198.5 && m < 775.5) || (m > 799.5 && m < 1951.5); }
 fn gisGroup(v: VIn) -> u32 { return select(0u, u32(max(v.ao, 0.0) * 0.125), isGisMat(v.mat)); }
 fn gisAnimated(v: VIn, ii: u32) -> bool { return gisGroup(v) > 0u && inst[ii].flags.w > 0.5; }
 fn gisNodeMap(v: VIn, ii: u32, before: bool) -> mat4x4f {
@@ -1110,13 +1111,23 @@ fn gisWrap(x: f32, mode: u32) -> f32 {
   return x;
 }
 
-/** A GIS picture's texel (sRGB → linear, its alpha as is): k its material less 200 — its layer + 64 × its addressing —, the UV's
- *  derivatives given (read where the control flow is not uniform). */
-fn gisTexel(k: u32, uv: vec2f, dx: vec2f, dy: vec2f) -> vec4f {
+/** A GIS picture's texel (sRGB → linear, its alpha as is) by its material `part`: 200 + its layer + 64 × its addressing (the 512²
+ *  array, binding 44), or 800 + its layer + 128 × its addressing (the GPU-compressed 1024² array, binding 46 — a drone scan's KTX2,
+ *  PLAN-DRONE-AAA D4); the UV's derivatives given (read where the control flow is not uniform). */
+fn gisTexel(part: u32, uv: vec2f, dx: vec2f, dy: vec2f) -> vec4f {
+  if (part >= 800u) {
+    let k = part - 800u;
+    let w = k / 128u;
+    let guv = vec2f(gisWrap(uv.x, w / 3u), gisWrap(uv.y, w % 3u));
+    return textureSampleGrad(gisKtx, mapSamp, guv, i32(k % 128u), dx, dy);
+  }
+  let k = part - 200u;
   let w = k / 64u;
   let guv = vec2f(gisWrap(uv.x, w / 3u), gisWrap(uv.y, w % 3u));
   return textureSampleGrad(gisAlbedo, mapSamp, guv, i32(k % 64u), dx, dy);
 }
+/** a GIS object's picture material: the 512² array's or the compressed one's */
+fn gisPicMat(part: u32) -> bool { return (part >= 200u && part < 776u) || (part >= 800u && part < 1952u); }
 
 // (PLAN-GIS-VIEWER-AAA G4-3D, transparency) A GIS object's alpha word, in its vertices' ambient occlusion float (model-mesh.ts
 // alphaWord — 1 or less: opaque, the AO itself then): 2 + c, masked (glTF MASK: kept where its picture's alpha ≥ c, the cut-off over
@@ -1142,7 +1153,7 @@ fn gisCut(mat: f32, word: f32, uv: vec2f, px: vec2f) -> bool {
   if (word < 1.5) { return false; }
   let part = u32(mat + 0.5);
   var a = 1.0;
-  if (part >= 200u && part < 776u) { a = gisTexel(part - 200u, uv, dx, dy).a; }
+  if (gisPicMat(part)) { a = gisTexel(part, uv, dx, dy).a; }
   return !gisKeep(word, a, px);
 }
 
@@ -1558,8 +1569,8 @@ fn fs(in: VOut, @builtin(front_facing) front: bool) -> @location(0) vec4f {
         rough = 0.7;
         coat = 0.0;
       }
-      if (part >= 200u && part < 776u) {
-        let t = gisTexel(part - 200u, in.uv, duvx, duvy);
+      if (gisPicMat(part)) {
+        let t = gisTexel(part, in.uv, duvx, duvy);
         // (cut or faded: G4-3D's transparency — the pre-pass cut the same pixels, depthCutFs)
         if (!gisKeep(in.ao, t.a, in.clip.xy)) { discard; }
         albedo = t.rgb;

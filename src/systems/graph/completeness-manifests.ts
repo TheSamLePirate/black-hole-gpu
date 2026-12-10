@@ -391,6 +391,7 @@ export const UI_ROOT_OWNERS: Record<string, PillarOwner> = {
   "foothud.ts": "eva-foot-graph",
   "gametools.ts": "ui-graph",
   "gis-panel.ts": "maps-wheels-graph",
+  "photo-view.ts": "maps-wheels-graph",
   "gpu-tip.ts": "ui-graph",
   "groundtrack.ts": "maps-wheels-graph",
   "hudkit.ts": "ui-graph",
