@@ -304,8 +304,14 @@ Mode normal : un e2e par lot, headless sur ce Mac, une seule charge IGN à la fo
 > le drone, axes de la nacelle, champ du drone, regard libre au glisser, rendu en rechoisissant la vue. ⌫ arrête la lecture aussi
 > sans appareil (`stopCinematic`). Rideau de sa propre trace coupé en vue Nacelle. e2e `drone-play` passé en fenêtre sur le
 > M1 Max (25 contrôles ; caméra à 0,09 cm et 0,006° de la nacelle).
-> **Pas encore** : le modèle du quadricoptère (D2d) — sans lui, les vues autour, poursuite et tour visent un drone invisible,
-> leur cadrage n'est pas vérifié — ; le réalisateur (D2c, retiré de la liste des vues d'ici là) ; le vol avec un appareil piloté
+> **Fait — D2d (10 déc.)** : le quadricoptère générique (`src/gis/drone-model.ts`, 748 triangles, aucune marque ; disques
+> d'hélice tramés, statiques : un flou ne se voit pas tourner) dessiné à la pose de la lecture (`gis:drone-model`), caché à la
+> nacelle. Vues autour (plancher de la monture abaissé de 50 m à 2,5 m pour un `drn:`), poursuite et tour vérifiées par
+> l'e2e : drone dans l'image, cadré, dessiné (A/B par le levier `ship.debugSkip "drone-model"` : 25–27 % des pixels de sa boîte
+> changés, 0–1,7 % à côté). Le rideau de la trace
+> coupé pendant toute lecture (il couvrait la poursuite et la tour). ⌫ rend aussi le mode de rotation d'avant (« autour » le
+> met en orbite). La tour garde son champ minimal de 2° : le drone y fait ~20 px à 260 m.
+> **Pas encore** : le réalisateur (D2c, retiré de la liste des vues d'ici là) ; le vol avec un appareil piloté
 > (S12) ; « heure du vol » non vérifiée par e2e ; le temps de préparation non mesuré ; la lecture d'un GPX importé (il perd ses
 > temps) ; un KML `gx:MultiTrack` hors paquet ne joue que son premier morceau.
 

@@ -4,6 +4,7 @@ import { readDronePackage } from "../../src/gis/drone-package";
 import { trackPose } from "../../src/gis/track";
 import { unzip } from "../../src/gis/zip";
 import { App, E2E, stopServer } from "./lib/app";
+import { readPng } from "./lib/png";
 
 // contract — A drone's flight played again in the GIS (docs/PLAN-DRONE-AAA.md D2, first part): the workshop's synthetic package
 // (tests/fixtures/drone/concorde.kmz: Place de la Concorde, 125 s, a gap 75–80 s) imported, its track's ▶ in its layer's row clicked
@@ -46,7 +47,51 @@ test.skipIf(!E2E)(
     const pkg = readDronePackage(await unzip(kmz));
     const T = pkg.tracks[0]!;
     const app = await App.boot({ width: 1440, height: 900, hash: HASH, tiles: true });
-    app.steps(["1 · démarrage", "2 · ▶", "3 · la vue de la nacelle", "4 · regard libre", "5 · vitesse, fin, boucle", "6 · ⌫"]);
+    app.steps([
+      "1 · démarrage",
+      "2 · ▶",
+      "3 · la vue de la nacelle",
+      "4 · regard libre",
+      "5 · vitesse, fin, boucle",
+      "6 · les vues autour du drone",
+      "7 · ⌫",
+    ]);
+    /** the drone's place on the screen (CSS px) and its span there [px] — the GIS camera's own projection */
+    const droneOnScreen = () =>
+      app.js<{ x: number; y: number; fx: number; fy: number; px: number; dist: number } | null>(`(() => {
+      __bh.touch();
+      const F = __bh.gis.camera(), r = __bh.gis.track.active(), q = r && r.pose;
+      if (!F || !q) return null;
+      const A = 6378137, f = 1 / 298.257223563, e2 = f * (2 - f), D = Math.PI / 180;
+      const la = q.lat * D, lo = q.lon * D, s = Math.sin(la), c = Math.cos(la), N = A / Math.sqrt(1 - e2 * s * s);
+      const P = [(N + q.h) * c * Math.cos(lo), (N + q.h) * c * Math.sin(lo), (N * (1 - e2) + q.h) * s];
+      const d = [P[0] - F.p0[0], P[1] - F.p0[1], P[2] - F.p0[2]];
+      const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+      const x = dot(d, F.right), y = dot(d, F.up), z = dot(d, F.fwd);
+      if (z <= 0) return null;
+      const cv = [...document.querySelectorAll("canvas")].sort((a, b) => b.clientWidth * b.clientHeight - a.clientWidth * a.clientHeight)[0];
+      const R = cv.getBoundingClientRect(), tan = Math.tan((__bh.settings.fov * D) / 2), aspect = cv.width / cv.height;
+      const fx = 0.5 + x / z / (tan * aspect) / 2, fy = 0.5 - y / z / tan / 2;
+      return { x: R.left + fx * R.width, y: R.top + fy * R.height, fx, fy, px: (0.42 / z / tan / 2) * R.height, dist: Math.hypot(...d) };
+    })()`);
+    /** pixels changed (sum of channels > 60) between two shots in a box of half-size h [CSS px] about (x, y): their share */
+    const changedIn = async (a: string, b: string, x0: number, y0: number, h: number) => {
+      const A = readPng(new Uint8Array(await Bun.file(a).arrayBuffer())),
+        B = readPng(new Uint8Array(await Bun.file(b).arrayBuffer()));
+      const s = A.width / (await app.js<number>("innerWidth"));
+      let n = 0,
+        k = 0;
+      for (let y = Math.round((y0 - h) * s); y <= Math.round((y0 + h) * s); y++)
+        for (let x = Math.round((x0 - h) * s); x <= Math.round((x0 + h) * s); x++) {
+          if (x < 0 || y < 0 || x >= A.width || y >= A.height) continue;
+          const i = (y * A.width + x) * A.channels;
+          n++;
+          const d =
+            Math.abs(A.data[i]! - B.data[i]!) + Math.abs(A.data[i + 1]! - B.data[i + 1]!) + Math.abs(A.data[i + 2]! - B.data[i + 2]!);
+          if (d > 60) k++;
+        }
+      return n ? k / n : 0;
+    };
     type Row = {
       id: string;
       state: string;
@@ -185,7 +230,47 @@ test.skipIf(!E2E)(
       await app.stepDone("vitesse, fin, boucle", problems.length === 0);
 
       // ---------------------------------------------------------------- 6
-      await app.step("6 · ⌫");
+      // ---------------------------------------------------------------- 6
+      await app.step("6 · les vues autour du drone");
+      // (paused over the orbit: the drone over the pale square, a dark craft against it)
+      await app.js("(__bh.gis.track.seek(40), __bh.gis.track.pause())");
+      for (const v of ["chase", "around", "tower"] as const) {
+        await app.js(`__bh.gis.track.set({ view: '${v}' })`);
+        await frames(30);
+        await app.settled(30_000);
+        const p = await droneOnScreen();
+        const file = `${OUT}/6-${v}.png`;
+        await app.shot(file);
+        const inView = !!p && p.fx > 0.08 && p.fx < 0.92 && p.fy > 0.08 && p.fy < 0.92;
+        check(inView, `${v}: the drone in the view (${p ? `${p.fx.toFixed(2)}, ${p.fy.toFixed(2)}` : "behind"})`);
+        if (!p) continue;
+        console.log(`  ${v}: the drone ${p.dist.toFixed(1)} m away, ${p.px.toFixed(0)} px across`);
+        check(p.px >= 25, `${v}: framed, ${p.px.toFixed(0)} px across (≥ 25)`);
+        // (A/B: the same paused instant, the drone's model left out — the lever `ship.debugSkip` "drone-model"; the camera follows the
+        // subject's pose, not the mesh: it stays —; the pixels changed in its box, and in the same box beside it — the witness: none)
+        await app.js(`(__bh.renderer.ship.debugSkip.add("drone-model"), true)`);
+        await frames(30);
+        await app.settled(30_000);
+        const fileB = `${OUT}/6-${v}-without.png`;
+        await app.shot(fileB);
+        await app.js(`(__bh.renderer.ship.debugSkip.delete("drone-model"), true)`);
+        const h = Math.max(4, 0.3 * p.px);
+        const inside = await changedIn(file, fileB, p.x, p.y, h);
+        const beside = await changedIn(file, fileB, p.x + 4 * h, p.y, h);
+        console.log(
+          `  ${v}: pixels changed without the model ${(100 * inside).toFixed(1)} % in its box, ${(100 * beside).toFixed(1)} % beside`,
+        );
+        check(
+          inside > 0.05 && inside > 5 * beside,
+          `${v}: the drone drawn there (A/B ${(100 * inside).toFixed(1)} % changed in its box, ${(100 * beside).toFixed(1)} % beside)`,
+        );
+      }
+      // (the measure's witness is in each shot: the ring about the drone's box, the same pixels' test where no craft is)
+      await app.js("(__bh.gis.track.set({ view: 'gimbal' }), __bh.gis.track.play())");
+      await app.stepDone("vues", problems.length === 0);
+
+      // ---------------------------------------------------------------- 7
+      await app.step("7 · ⌫");
       const C6 = await cam();
       await app.press("Backspace");
       await frames(2);

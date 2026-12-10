@@ -57,6 +57,7 @@ import { GisPanel } from "./ui/gis-panel";
 import { DrapeAtlas } from "./gis/drape-atlas";
 import { GisModels } from "./gis/models3d";
 import { droneSubject, TrackPlayback } from "./gis/track-playback";
+import { droneModel } from "./gis/drone-model";
 import { prepareRoute } from "./studio/readiness";
 import type { TrackView } from "./gis/track-play";
 import { workerWork } from "./gis/model-work";
@@ -7931,7 +7932,7 @@ async function main() {
   // the GIS tracks' playbacks (gis/track-playback.ts, PLAN-DRONE-AAA D2): ▶ in a track's layer, `__bh.gis.track`, TARS — one
   // authority; the drone published as the camera's subject `drn:<feature>`, the camera put on it in the view chosen (not while a
   // craft is flown: the drone flies in the airspace, the camera stays with the craft — Sam's S12)
-  let trackCamWas: { target: Target; view: typeof settings.subjectView } | null = null;
+  let trackCamWas: { target: Target; view: typeof settings.subjectView; rot: View } | null = null;
   const trackCamera = (featureId: string | null, want: TrackView) => {
     const C = camera.viewController();
     if (featureId === null) {
@@ -7939,6 +7940,8 @@ async function main() {
       if (trackCamWas && String(settings.target).startsWith("drn:")) {
         settings.subjectView = trackCamWas.view === "aboard" ? "around" : trackCamWas.view;
         C.selectTarget(trackCamWas.target, { focus: false });
+        // (« around » put the view in orbit about the drone: the view it had before given back — else it orbits the Earth from there)
+        if (view() !== trackCamWas.rot) setView(trackCamWas.rot, false);
       }
       trackCamWas = null;
       refreshGui();
@@ -7946,7 +7949,7 @@ async function main() {
     }
     if (C.piloting) return;
     const id = droneSubject(featureId) as Target;
-    if (!trackCamWas && settings.target !== id) trackCamWas = { target: settings.target, view: settings.subjectView };
+    if (!trackCamWas && settings.target !== id) trackCamWas = { target: settings.target, view: settings.subjectView, rot: view() };
     C.onCut?.();
     camera.setSpectatorFollow(false);
     C.subject.yaw = C.subject.pitch = 0;
@@ -8019,8 +8022,34 @@ async function main() {
           }) as ReturnType<NonNullable<typeof sim.viewObjects>>)
         : [];
     gisMask(E && b === "earth" ? gisModels.masks : []);
+    // (PLAN-DRONE-AAA D2: the drone of a track played — gis/drone-model.ts, made once —, at the playback's pose on its own axes; not
+    // drawn when the camera is at its own gimbal — it would stand in the lens)
+    const dn = E && b === "earth" ? droneNow() : null;
+    // (a measuring lever: `ship.debugSkip` "drone-model" leaves it out — the e2e drone-play's A/B of its pixels)
+    if (
+      E &&
+      dn &&
+      !renderer.ship.debugSkip.has("drone-model") &&
+      !(settings.subjectView === "aboard" && String(settings.target) === droneSubject(dn.id))
+    ) {
+      if (!renderer.ship.hasDynamic(DRONE_MESH)) {
+        const m = droneModel();
+        renderer.ship.setDynamicMesh(DRONE_MESH, m.verts, m.idx);
+      }
+      const P = dn.pose;
+      const toCam = (v: readonly number[]) => E.toCam(E.toHome(v as Vec3));
+      out.push({
+        id: DRONE_MESH as (typeof out)[number]["id"],
+        rel: toCam([P.p[0] - E.p0[0]!, P.p[1] - E.p0[1]!, P.p[2] - E.p0[2]!]),
+        axes: [toCam(P.ax[0]), toCam(P.ax[1]), toCam(P.ax[2])],
+        hidden: false,
+        far: true,
+      } as (typeof out)[number]);
+    }
     return out;
   };
+  /** the drone's mesh key (a GIS object's: its dithered rotors drawn by the GIS objects' cut passes) */
+  const DRONE_MESH = "gis:drone-model";
   // (G5: the game's building selected in the view — its J8 cell's record, then its BD TOPO tile read again through the Service
   // Worker for its cleabs, RNB ids and attributes; tinted amber wherever its near cell is drawn, until let go)
   const buildingDeps = {
@@ -8231,8 +8260,11 @@ async function main() {
     const pass = renderer.gisLines();
     // (D2: the camera at a played drone's gimbal sits on its own track: its curtain — a sheet from the eye down to the ground all
     // along the way — would tint the whole view, left out; the lines faded within 30 m of the eye — the track one flies along)
-    const aboard = settings.subjectView === "aboard" && String(settings.target).startsWith("drn:") && !!trackPlayback.pose();
-    const nVeil = aboard ? 0 : packed.nVeil;
+    // (and while a drone plays, whatever the view: the curtain from its way to the ground filled the chase's and the tower's views —
+    // e2e drone-play, 10 Dec —; its line stays)
+    const playing = !!trackPlayback.pose();
+    const aboard = playing && settings.subjectView === "aboard" && String(settings.target).startsWith("drn:");
+    const nVeil = playing ? 0 : packed.nVeil;
     pass.frame = { right: C.right, up: C.up, fwd: C.fwd, fov: settings.fov, ...packed, nVeil, fadeNear: aboard ? 30 : 0 };
     renderer.gisLinesShown = packed.nSegs > 0 || nVeil > 0;
   };

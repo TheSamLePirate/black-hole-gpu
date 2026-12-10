@@ -109,9 +109,26 @@ l'état d'une mission ou d'un combat **non sauvé, dit** ; le réseau **« entre
 - les photos en cartes postales et « voir depuis la photo » ;
 - les scans ODM.
 
-Un paquet KMZ + manifeste est fabriqué par l'atelier, un dépôt à part sur ce Mac (T0–T5), et lu par le SIG (D0–D7). Décisions S1–S12 de Sam prises ; le drone est un sujet de la caméra (nacelle, autour, poursuite, réalisateur), un modèle générique fait dans le code, ▶ autorisé en vol. **Fait le 10 déc. : D0 (lecteurs purs), T0 (paquet synthétique de l'atelier), D1 (trace 3D, passe `gis lines`, e2e passé en fenêtre, coût sous le bruit sur M1 Max), D2a (▶ dans le calque, le drone sujet `drn:`, vue Nacelle, e2e `drone-play` passé).** Suivant : D2d le modèle du drone, puis les vues extérieures et le réalisateur.
+Un paquet KMZ + manifeste est fabriqué par l'atelier, un dépôt à part sur ce Mac (T0–T5), et lu par le SIG (D0–D7). Décisions S1–S12 de Sam prises ; le drone est un sujet de la caméra (nacelle, autour, poursuite, réalisateur), un modèle générique fait dans le code, ▶ autorisé en vol. **Fait le 10 déc. : D0 (lecteurs purs), T0 (paquet synthétique de l'atelier), D1 (trace 3D, passe `gis lines`, e2e passé en fenêtre, coût sous le bruit sur M1 Max), D2a (▶ dans le calque, le drone sujet `drn:`, vue Nacelle, e2e `drone-play` passé), D2d (le modèle du drone, vues autour/poursuite/tour vérifiées par A/B).** Suivant : le réalisateur (D2c), le vol avec un appareil (S12), puis D3 photos.
 
 ## Journal
+
+### 2026-12-10 02:16 UTC — D2d : le drone vu du dehors (branche `sig-drone`)
+
+- **Contribution** : un contenu fait dans le code et dessiné par le socle existant (la passe de l'appareil, matériau 90,
+  découpe tramée des objets SIG), sans fichier ni dépendance ; les vues de sujet du jeu réutilisées pour un engin de 0,35 m
+  (§19 « expérience complète »). PLAN-DRONE-AAA D2, S8 et S10.
+- **Changements** : `src/gis/drone-model.ts` (quadricoptère générique, 748 triangles, disques d'hélice tramés), `src/main.ts`
+  (instance `gis:drone-model` à la pose de la lecture, cachée à la nacelle, levier `ship.debugSkip "drone-model"` ; rideau
+  coupé pendant toute lecture ; ⌫ rend le mode de rotation d'avant), `src/controller/rig.ts` (plancher « autour » 2,5 m pour un
+  `drn:`, 50 m pour les autres) ; tests `gis-drone-model` (4), e2e `drone-play` étape 6 ; docs GRAPHICS-PIPELINE E12a et F1d,
+  BH-API, E2E-CATALOGUE, plan.
+- **Preuve** : **observé et mesuré** : e2e `drone-play` passé en fenêtre sur le M1 Max (run 10, 34 contrôles, 271 s) — en
+  poursuite, autour (à 2,9 m) et tour (à 258 m, champ minimal 2°) le drone au centre de l'image, et son A/B : 25–27 % des
+  pixels de sa boîte changés sans le modèle, 0–1,7 % à côté. Les runs 7–9 ont échoué et l'ont dit : le plancher de 50 m
+  (drone à 8 px), le rideau qui couvrait la vue, ⌫ qui laissait l'orbite autour de la Terre (1,26 km/s), puis une mesure par
+  pixels sombres trop fragile, remplacée par l'A/B.
+- **Non fait** : coût du modèle (non mesuré), réalisateur, vol avec un appareil (S12), hélices qui tournent (disques statiques).
 
 ### 2026-12-10 01:55 UTC — D2a : rejouer le vol d'un drone, la caméra à sa nacelle (branche `sig-drone`)
 

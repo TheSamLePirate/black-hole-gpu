@@ -219,7 +219,8 @@ function rigStep(this: CameraController, dt: number, move: number[], fast: boole
     R.dolly = 0;
     R.yawOff = R.pitchOff = 0;
     const d = Math.hypot(...rel);
-    R.alt = Math.max(d - ref.R, 50 / mR);
+    // (no nearer than 50 m — a drone of a GIS track played — PLAN-DRONE-AAA D2 —, 0.35 m across: 2.5 m, else it is a speck)
+    R.alt = Math.max(d - ref.R, (String(ref.id).startsWith("drn:") ? 2.5 : 50) / mR);
     R.az = (Math.atan2(rel[1], rel[0]) * 180) / Math.PI;
     R.el = (Math.asin(clamp(rel[2] / d, -1, 1)) * 180) / Math.PI;
     // (a scene's tripod — a cut — on the ground place it was given, body-fixed: from the camera's place it stood where the
