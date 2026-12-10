@@ -109,9 +109,23 @@ l'état d'une mission ou d'un combat **non sauvé, dit** ; le réseau **« entre
 - les photos en cartes postales et « voir depuis la photo » ;
 - les scans ODM.
 
-Un paquet KMZ + manifeste est fabriqué par l'atelier, un dépôt à part sur ce Mac (T0–T5), et lu par le SIG (D0–D7). Décisions S1–S12 de Sam prises ; le drone est un sujet de la caméra (nacelle, autour, poursuite, réalisateur), un modèle générique fait dans le code, ▶ autorisé en vol. **Fait le 10 déc. : D0 (lecteurs purs), T0 (paquet synthétique de l'atelier), D1 (trace 3D, passe `gis lines`, e2e passé en fenêtre, coût sous le bruit sur M1 Max), D2a (▶ dans le calque, le drone sujet `drn:`, vue Nacelle, e2e `drone-play` passé), D2d (le modèle du drone, vues autour/poursuite/tour vérifiées par A/B).** Suivant : le réalisateur (D2c), le vol avec un appareil (S12), puis D3 photos.
+Un paquet KMZ + manifeste est fabriqué par l'atelier, un dépôt à part sur ce Mac (T0–T5), et lu par le SIG (D0–D7). Décisions S1–S12 de Sam prises ; le drone est un sujet de la caméra (nacelle, autour, poursuite, réalisateur), un modèle générique fait dans le code, ▶ autorisé en vol. **Fait le 10 déc. : D0 (lecteurs purs), T0 (paquet synthétique de l'atelier), D1 (trace 3D, passe `gis lines`, e2e passé en fenêtre, coût sous le bruit sur M1 Max), D2a (▶ dans le calque, le drone sujet `drn:`, vue Nacelle, e2e `drone-play` passé), D2d (le modèle du drone, vues autour/poursuite/tour vérifiées par A/B), D2c (réalisateur), S12 (le drone vole pendant qu'on pilote), pales visibles.** Suivant : D3, les photos en cartes postales.
 
 ## Journal
+
+### 2026-12-10 02:47 UTC — D2c et S12 : le réalisateur, le drone dans l'espace aérien, ses pales (branche `sig-drone`)
+
+- **Contribution** : la lecture d'un vol de drone complète du côté caméra (S8–S12) ; une dérive de la caméra trouvée et prouvée
+  par l'e2e, gardée par un test unitaire (§19 « confort caméra »). PLAN-DRONE-AAA D2.
+- **Changements** : `src/gis/track-play.ts` (`directorShot`, `directorCut` — le rythme de coupe du replay), `track-playback.ts`
+  (coupes, `shot`/`cuts` dans la ligne, `rate` de la pose : 0 en pause), `src/main.ts` (vitesse du sujet × `rate`), `api.ts`
+  (`set`/`seek` sans lecture active : la première trace), `drone-model.ts` (pales visibles, Sam : « pas d'hélices »), TARS
+  (`view` director) ; tests (11 de l'automate et du réalisateur, 4 du modèle), e2e `drone-play` étapes 8–9 ; docs.
+- **Preuve** : **observé et mesuré** : e2e `drone-play` run 12 passé en fenêtre sur le M1 Max, 43 contrôles, 470 s —
+  réalisateur gimbal → poursuite → autour ; en F-35 sur ses maintiens à 2,2 km avec « données SIG », le drone 42 m le long de
+  sa trace, l'avion intact ; l'A/B « autour » revenu à 3,2 % à côté (16 % au run 11, la dérive en pause). Run 11 a échoué et
+  l'a dit (la dérive, `set` sans lecture active, la lecture du retour de `gis.flight`).
+- **Non fait** : « heure du vol » par e2e, coût du modèle, temps de préparation, explorateur (D6).
 
 ### 2026-12-10 02:16 UTC — D2d : le drone vu du dehors (branche `sig-drone`)
 

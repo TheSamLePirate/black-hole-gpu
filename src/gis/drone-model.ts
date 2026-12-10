@@ -19,8 +19,10 @@ const ROTOR = col(30, 31, 33);
 const GIMBAL = col(36, 37, 40);
 const LENS = col(8, 9, 14);
 const LIGHT = col(200, 40, 30);
-/** the rotors' blur: 35 % of their pixels kept by the dither (ship.wgsl gisKeep: word 4 + coverage) */
-const ROTOR_WORD = 4.35;
+/** the rotors' blur over their blades: 25 % of their pixels kept by the dither (ship.wgsl gisKeep: word 4 + coverage) */
+const ROTOR_WORD = 4.25;
+/** a blade's colour: a matt dark grey, lighter than the motors (Sam, 10 Dec: « pas d'hélices » — the dithered discs alone read as none) */
+const BLADE = col(52, 54, 58);
 
 const add = (a: V3, b: V3): V3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
 const scale = (a: V3, s: number): V3 => [a[0] * s, a[1] * s, a[2] * s];
@@ -132,7 +134,7 @@ export function droneModel(): { verts: Float32Array; idx: Uint32Array; tris: num
     [0.13, -0.004, -0.105],
     [-0.13, -0.004, -0.105],
   ];
-  for (const m of motors) {
+  motors.forEach((m, k) => {
     const root: V3 = [Math.sign(m[0]) * 0.035, m[1] * 0.5, m[2] * 0.45];
     const d: V3 = [m[0] - root[0], m[1] - root[1], m[2] - root[2]];
     const L = Math.hypot(...d);
@@ -143,10 +145,20 @@ export function droneModel(): { verts: Float32Array; idx: Uint32Array; tris: num
     // the motor's bell, its rotor's hub, the rotor's blur disc
     cylinder(add(m, [0, -0.008, 0]), [0, 1, 0], 0.016, 0.026, 12, MOTOR);
     cylinder(add(m, [0, 0.018, 0]), [0, 1, 0], 0.006, 0.006, 8, MOTOR);
-    disc(add(m, [0, 0.022, 0]), 0.078, 24, ROTOR, ROTOR_WORD);
+    // its two blades — seen, at an angle of their own on each rotor (not four propellers in step) —: thin, tapered in two parts
+    const a = ((20 + 47 * k) * Math.PI) / 180;
+    for (const sg of [1, -1]) {
+      const dir: V3 = [sg * Math.cos(a), 0, sg * Math.sin(a)];
+      const across: V3 = [-dir[2], 0, dir[0]];
+      const hub = add(m, [0, 0.021, 0]);
+      box(add(hub, scale(dir, 0.028)), scale(dir, 0.021), scale(across, 0.009), [0, 0.0016, 0], BLADE);
+      box(add(hub, scale(dir, 0.062)), scale(dir, 0.0135), scale(across, 0.0055), [0, 0.0012, 0], BLADE);
+    }
+    // the blur of their turning over them
+    disc(add(m, [0, 0.024, 0]), 0.078, 24, ROTOR, ROTOR_WORD);
     // the front ones' feet
     if (m[2] > 0) box(add(m, [0, -0.032, 0]), [0.004, 0, 0], [0, 0.018, 0], [0, 0, 0.005], ARM);
-  }
+  });
   // the gimbal under the nose: its yoke, its camera, its lens looking ahead
   box([0, -0.035, 0.094], [0.022, 0, 0], [0, 0.006, 0], [0, 0, 0.014], GIMBAL);
   box([0, -0.056, 0.1], [0.018, 0, 0], [0, 0.016, 0], [0, 0, 0.016], GIMBAL);

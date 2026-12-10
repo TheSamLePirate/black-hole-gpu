@@ -311,9 +311,18 @@ Mode normal : un e2e par lot, headless sur ce Mac, une seule charge IGN à la fo
 > changés, 0–1,7 % à côté). Le rideau de la trace
 > coupé pendant toute lecture (il couvrait la poursuite et la tour). ⌫ rend aussi le mode de rotation d'avant (« autour » le
 > met en orbite). La tour garde son champ minimal de 2° : le drone y fait ~20 px à 260 m.
-> **Pas encore** : le réalisateur (D2c, retiré de la liste des vues d'ici là) ; le vol avec un appareil piloté
-> (S12) ; « heure du vol » non vérifiée par e2e ; le temps de préparation non mesuré ; la lecture d'un GPX importé (il perd ses
-> temps) ; un KML `gx:MultiTrack` hors paquet ne joue que son premier morceau.
+> **Fait — pales, D2c et S12 (10 déc.)** : Sam, en voyant les captures : « pas d'hélices » — deux pales visibles par rotor, à un
+> angle propre à chacun, sous un disque de flou à 25 % (940 triangles en tout). **Réalisateur** : les plans du replay
+> (`game/replay.ts`) sont ceux d'un avion, à 24–35 m — un drone de 0,35 m y fait quelques pixels — ; il coupe donc entre les
+> vues du drone (nacelle, poursuite, autour, tour) selon les 3 s à venir (nadir, virage > 30°, > 6 m/s, montée > 5 m, sinon
+> chacune à son tour, jamais deux fois la même), au rythme du replay (`cutLength`, 3,2–5 s du vol). **S12** : ▶ en F-35 avec
+> « données SIG » : le drone vole sur sa trace (42 m en 6 s), la caméra reste à l'avion, ses maintiens et son vol intacts.
+> **Trouvé par l'e2e** : en pause, le sujet portait la vitesse de la trace et la monture « autour » dérivait à ~6 m/s (sa
+> vitesse est maintenant celle de la trace × la vitesse de lecture, 0 en pause ; test unitaire) ; `set`/`seek` sans lecture
+> active répondaient « no track » (ils vont maintenant à la première trace). e2e `drone-play` run 12 : 43 contrôles.
+> **Pas encore** : « heure du vol » non vérifiée par e2e ; le temps de préparation non mesuré ; le coût du modèle non mesuré ;
+> la lecture d'un GPX importé (il perd ses temps) ; un KML `gx:MultiTrack` hors paquet ne joue que son premier morceau ; le
+> drone n'a ni collision ni place au radar (voulu, S12).
 
 ### D3 · Les photos en cartes postales
 

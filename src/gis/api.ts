@@ -422,11 +422,12 @@ export function gisApi(
       /** stopped (as ⌫): the camera left where it is */
       stop: (): void => o.playback?.stop(),
       /** the time dragged to t [s] (the active playback, or a track's) */
-      seek: (t: number, featureId?: string): TrackPlayRow | string => o.playback?.seek(t, featureId) ?? "no playback here",
+      seek: (t: number, featureId?: string): TrackPlayRow | string =>
+        o.playback?.seek(t, featureId ?? o.playback.active ?? g.trackFeatures()[0]?.id) ?? "no playback here",
       /** settings: speed (0.25, 0.5, 1, 2, 4, 8), loop, view (gimbal, around, chase, tower, director), flightTime (the scene's date
        *  follows the flight), t [s] — kept with the project */
       set: (patch: Record<string, unknown>, featureId?: string): TrackPlayRow | string =>
-        o.playback?.set(patch, featureId) ?? "no playback here",
+        o.playback?.set(patch, featureId ?? o.playback.active ?? g.trackFeatures()[0]?.id) ?? "no playback here",
     },
     /** the free camera at a place looking at another (each with its height over the ground [m]): why not, or null */
     look: (from: { lat: number; lon: number; agl: number }, aim: { lat: number; lon: number; agl: number }) => g.look(from, aim),

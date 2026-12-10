@@ -59,7 +59,7 @@ import { GisModels } from "./gis/models3d";
 import { droneSubject, TrackPlayback } from "./gis/track-playback";
 import { droneModel } from "./gis/drone-model";
 import { prepareRoute } from "./studio/readiness";
-import type { TrackView } from "./gis/track-play";
+import type { DroneShot } from "./gis/track-play";
 import { workerWork } from "./gis/model-work";
 import { BuildingJoins } from "./gis/building-join";
 import { BuildingKeep } from "./gis/building-keep";
@@ -3012,7 +3012,8 @@ async function main() {
       const P = d.pose;
       const X = fromBodyFixed("earth", [P.p[0] / M_METRES, P.p[1] / M_METRES, P.p[2] / M_METRES], t);
       const g = groundVelocity("earth", X, t);
-      const v = home(P.v);
+      // (its velocity as it moves now: the track's × the playback's rate — 0 paused: still)
+      const v = home(P.v).map((x) => x * d.rate);
       const len = 0.35;
       return {
         pos: X,
@@ -7933,7 +7934,7 @@ async function main() {
   // authority; the drone published as the camera's subject `drn:<feature>`, the camera put on it in the view chosen (not while a
   // craft is flown: the drone flies in the airspace, the camera stays with the craft — Sam's S12)
   let trackCamWas: { target: Target; view: typeof settings.subjectView; rot: View } | null = null;
-  const trackCamera = (featureId: string | null, want: TrackView) => {
+  const trackCamera = (featureId: string | null, want: DroneShot) => {
     const C = camera.viewController();
     if (featureId === null) {
       // (stopped: the camera left where it stands, on what it looked at before)
@@ -7954,7 +7955,7 @@ async function main() {
     camera.setSpectatorFollow(false);
     C.subject.yaw = C.subject.pitch = 0;
     C.subject.tower = null;
-    settings.subjectView = want === "gimbal" ? "aboard" : want === "director" ? "chase" : want;
+    settings.subjectView = want === "gimbal" ? "aboard" : want;
     if (want === "around" && view() !== "orbit") setView("orbit", false);
     C.selectTarget(id, { focus: want === "around", frame: want === "around" });
     refreshGui();

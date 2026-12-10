@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { makeTrack, trackPose } from "../src/gis/track";
-import { TRACK_PLAY_DEFAULT, type TrackPlayStep, TrackPlayer, trackPlayPatch } from "../src/gis/track-play";
+import { directorShot, TRACK_PLAY_DEFAULT, type TrackPlayStep, TrackPlayer, trackPlayPatch } from "../src/gis/track-play";
+import { TrackPlayback } from "../src/gis/track-playback";
 import { TRACK_PLAY_MACHINE } from "../src/verify/machines/track-play";
 
 // PLAN-DRONE-AAA D2: the playback's automaton (gis/track-play.ts) — its clock (game's dt, at most 0.25 s a step, its speed, once or
@@ -139,4 +140,119 @@ test("the settings checked: speeds of the list, known views, a time within the f
   expect(TRACK_PLAY_DEFAULT.flightTime).toBe(false);
   // (a kept time beyond a shorter flight: clamped)
   expect(new TrackPlayer(flight(), { t: 99 }).set.t).toBe(20);
+});
+
+// ---------------------------------------------------------------- the director (D2c)
+
+/** a 60 s flight: 20 s hovering with the gimbal at the horizon, 10 s a fast straight leg, 10 s a turn, 10 s a climb, 10 s nadir */
+function scripted() {
+  const t = Array.from({ length: 61 }, (_, i) => i);
+  const lat: number[] = [],
+    lon: number[] = [],
+    h: number[] = [],
+    yaw: number[] = [],
+    camPitch: number[] = [];
+  let x = 0,
+    hh = 100,
+    y = 0;
+  for (const s of t) {
+    const fast = s >= 20 && s < 30,
+      turn = s >= 30 && s < 40,
+      climb = s >= 40 && s < 50;
+    if (fast) x += 10;
+    if (turn) y += 12;
+    if (climb) hh += 3;
+    lat.push(48.86);
+    lon.push(2.32 + x / 73_000);
+    h.push(hh);
+    yaw.push(90 + y);
+    camPitch.push(s >= 50 ? -89 : -15);
+  }
+  return makeTrack({
+    id: "d",
+    name: "director",
+    start: 0,
+    t,
+    lat,
+    lon,
+    h,
+    yaw,
+    pitch: t.map(() => 0),
+    roll: t.map(() => 0),
+    camYaw: yaw,
+    camPitch,
+    camRoll: t.map(() => 0),
+    source: "kerr-drone",
+    heights: "exact",
+  });
+}
+
+test("the director: the shot by what the next 3 s hold — fast: chase, turning: around, climbing: tower, nadir: gimbal", () => {
+  const T = scripted();
+  expect(directorShot(T, 22, null, 0)).toBe("chase");
+  expect(directorShot(T, 32, null, 0)).toBe("around");
+  expect(directorShot(T, 42, null, 0)).toBe("tower");
+  expect(directorShot(T, 52, null, 0)).toBe("gimbal");
+  // (hovering: each in turn; never the same twice)
+  expect([0, 1, 2, 3].map((k) => directorShot(T, 5, null, k))).toEqual(["gimbal", "chase", "around", "tower"]);
+  expect(directorShot(T, 22, "chase", 0)).not.toBe("chase");
+});
+
+test("the director's cuts: every 3.2–5 s of the flight, each to another of the drone's views; dragged back: at once", async () => {
+  const T = scripted();
+  const views: string[] = [];
+  const P = new TrackPlayback({
+    trackOf: () => T,
+    kept: () => ({ view: "director" }),
+    keep: () => {},
+    prepare: async () => null,
+    camera: (id, v) => {
+      if (id) views.push(v);
+    },
+    sceneDate: () => {},
+  });
+  P.play("f");
+  await Promise.resolve();
+  await Promise.resolve();
+  expect(P.row("f")!.state).toBe("playing");
+  const times: number[] = [];
+  for (let i = 0; i < 60 * 10; i++) {
+    const n = views.length;
+    P.frame(0.1);
+    if (views.length > n) times.push(P.row("f")!.t);
+  }
+  expect(views.length).toBeGreaterThanOrEqual(12);
+  for (let i = 1; i < views.length; i++) expect(views[i]).not.toBe(views[i - 1]);
+  for (const v of views) expect(["gimbal", "chase", "around", "tower"]).toContain(v);
+  for (let i = 1; i < times.length; i++) {
+    expect(times[i]! - times[i - 1]!).toBeGreaterThanOrEqual(3.2 - 0.11);
+    expect(times[i]! - times[i - 1]!).toBeLessThanOrEqual(5 + 0.11);
+  }
+  expect(P.row("f")!.shot).toBe(views.at(-1) as never);
+  // (the time dragged back before the last cut: cut there at the next frame; set by `t`: at once)
+  const n = views.length;
+  P.seek(1);
+  P.frame(0);
+  expect(views.length).toBe(n + 1);
+  P.set({ t: 30 });
+  expect(views.length).toBe(n + 2);
+});
+
+test("a paused drone stands still: the rate its velocity is scaled by is 0 paused, its speed playing (run 11's drift, 10 Dec)", async () => {
+  const T = scripted();
+  const P = new TrackPlayback({
+    trackOf: () => T,
+    kept: () => ({ speed: 4 }),
+    keep: () => {},
+    prepare: async () => null,
+    camera: () => {},
+    sceneDate: () => {},
+  });
+  P.play("f");
+  expect(P.pose()?.rate).toBe(0);
+  await Promise.resolve();
+  await Promise.resolve();
+  expect(P.pose()?.rate).toBe(4);
+  P.pause();
+  expect(P.pose()?.rate).toBe(0);
 });

@@ -55,6 +55,8 @@ test.skipIf(!E2E)(
       "5 · vitesse, fin, boucle",
       "6 · les vues autour du drone",
       "7 · ⌫",
+      "8 · le réalisateur",
+      "9 · avec un appareil (S12)",
     ]);
     /** the drone's place on the screen (CSS px) and its span there [px] — the GIS camera's own projection */
     const droneOnScreen = () =>
@@ -292,7 +294,80 @@ test.skipIf(!E2E)(
       check(fovBack !== null, `the player's field given back (${fov0.toFixed(1)}°)`);
       await app.shot(`${OUT}/6-after.png`);
       await app.stepDone("⌫", problems.length === 0);
-      void OB;
+
+      // ---------------------------------------------------------------- 8
+      await app.step("8 · le réalisateur");
+      // (the director cuts between the drone's views by what it does: 3.2–5 s of the flight each, never the same twice)
+      await app.js("(__bh.gis.track.set({ view: 'director', speed: 2, loop: true }), __bh.gis.track.seek(0), __bh.gis.track.play())");
+      await app.waitOptional("(__bh.touch(), __bh.gis.track.active()?.state === 'playing')", 60_000);
+      const shots: string[] = [];
+      const t8 = performance.now();
+      while (performance.now() - t8 < 14_000) {
+        const r = await active();
+        const s = (r as unknown as { shot: string | null } | null)?.shot ?? null;
+        if (s && s !== shots.at(-1)) {
+          shots.push(s);
+          await app.shot(`${OUT}/8-director-${shots.length}-${s}.png`);
+        }
+        await Bun.sleep(250);
+      }
+      const sv = await app.js<string>("__bh.settings.subjectView");
+      console.log(`  director: ${shots.join(" → ")} (the camera's view now: ${sv})`);
+      check(shots.length >= 3, `the director cut at least twice in 28 s of the flight (${shots.length} shots)`);
+      check(
+        shots.every((s, i) => i === 0 || s !== shots[i - 1]) && shots.every((s) => ["gimbal", "chase", "around", "tower"].includes(s)),
+        "each cut to another of the drone's views",
+      );
+      check(
+        sv === ({ gimbal: "aboard", chase: "chase", around: "around", tower: "tower" } as Record<string, string>)[shots.at(-1) ?? ""],
+        `the camera in the director's shot (${sv})`,
+      );
+      await app.js("(__bh.gis.track.stop(), __bh.gis.track.set({ view: 'gimbal', speed: 1, loop: false }))");
+      await app.stepDone("réalisateur", problems.length === 0);
+
+      // ---------------------------------------------------------------- 9
+      await app.step("9 · avec un appareil (S12)");
+      // (E2E-VOLS: the craft changed first, placed after, the holds set after the placing and checked)
+      check((await app.js<boolean>("__bh.gis.flight(true).on")) === true, "« GIS data » in flight on");
+      await app.js(`(() => { __bh.freeze(true); Object.assign(__bh.settings, { ship: true, vessel: "f35", flightMode: "plane", wind: 0 });
+        for (let i = 0; i < 5; i++) __bh.step(1 / 30); return 1; })()`);
+      await app.waitFor(`__bh.fleet.active === "f35"`, 30_000);
+      const placed = await app.js<{ alt: number | null; spd: number | null }>(`(() => {
+        __bh.game.flyAt(${OB.lat - 0.02}, ${OB.lon}, 600, 0, 150);
+        for (let i = 0; i < 10; i++) __bh.step(1 / 30);
+        const c = __bh.camera;
+        c.apSet({ ap: true, athr: true, alt: Math.round(c.geoNow().alt), spd: 150 });
+        for (let i = 0; i < 5; i++) __bh.step(1 / 30);
+        return { alt: c.jetModes.alt, spd: c.jetModes.spd }; })()`);
+      check(
+        placed.alt !== null && placed.spd !== null,
+        `the F-35 flying 2.2 km south, its altitude and speed held (${JSON.stringify(placed)})`,
+      );
+      await app.js("(__bh.refresh(), __bh.camera.viewReset(), __bh.freeze(false), 1)");
+      const r9 = await app.js<{ state: string } | string>(
+        "(__bh.gis.track.set({ loop: true }), __bh.gis.track.seek(20), __bh.gis.track.play())",
+      );
+      check(typeof r9 !== "string", `▶ while flying (${typeof r9 === "string" ? r9 : r9.state})`);
+      await app.waitOptional("(__bh.touch(), __bh.gis.track.active()?.state === 'playing')", 60_000);
+      const a9 = await active();
+      const w9 = performance.now();
+      await Bun.sleep(3000);
+      const b9 = await active();
+      const dt9 = (performance.now() - w9) / 1000;
+      const moved9 = a9?.pose && b9?.pose ? Math.hypot((b9.pose.lat - a9.pose.lat) * 111_000, (b9.pose.lon - a9.pose.lon) * 73_000) : 0;
+      console.log(`  S12: the drone ${moved9.toFixed(1)} m along its track in ${dt9.toFixed(1)} s (t ${a9?.t} → ${b9?.t})`);
+      check(b9?.state === "playing" && (b9?.t ?? 0) - (a9?.t ?? 0) > 0.5 * dt9, "the drone flies on its track while the craft flies");
+      check(moved9 > 3, `the drone's place moving (${moved9.toFixed(1)} m)`);
+      const c9 = await app.js<{ ship: boolean; active: string; target: string; failure: unknown; lines: boolean }>(`(() => ({
+        ship: !!__bh.settings.ship, active: __bh.fleet.active, target: String(__bh.settings.target),
+        failure: __bh.camera.airFlight?.failure ?? null, lines: !!__bh.gis.state().lines?.shown }))()`);
+      check(
+        c9.ship && c9.active === "f35" && !c9.target.startsWith("drn:") && !c9.failure,
+        `the craft flown as before: the camera with it, no failure (${JSON.stringify(c9)})`,
+      );
+      await app.shot(`${OUT}/9-f35.png`);
+      await app.js("(__bh.gis.track.stop(), __bh.freeze(true), 1)");
+      await app.stepDone("avec un appareil", problems.length === 0);
     } finally {
       await app.quit();
     }

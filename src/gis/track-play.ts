@@ -10,14 +10,43 @@
 // « Heure du vol » (Sam's S4, off by default): the scene's date follows the playback — the game sets it to the flight's start plus
 // the playback's time each frame (main.ts); the player only keeps the choice.
 
-import { type Track, type TrackPose, trackDuration, trackPose } from "./track";
+import { cutLength } from "../game/replay";
+import { enuAxes, type Track, type TrackPose, trackDuration, trackPose } from "./track";
 
 export type TrackPlayState = "idle" | "preparing" | "playing" | "paused" | "ended" | "refused";
 export type TrackPlayEvent = "play" | "ready" | "refuse" | "pause" | "stop" | "seek" | "step";
 /** the camera's view on the drone (S8): its gimbal's camera; around, chase, tower about it; the director's cuts */
 export type TrackView = "gimbal" | "around" | "chase" | "tower" | "director";
-/** the views offered (the director's — D2c — not yet: until it is made, not offered) */
-export const TRACK_VIEWS: readonly TrackView[] = ["gimbal", "around", "chase", "tower"];
+export const TRACK_VIEWS: readonly TrackView[] = ["gimbal", "around", "chase", "tower", "director"];
+/** a shot the director cuts to: one of the drone's own views */
+export type DroneShot = Exclude<TrackView, "director">;
+const SHOTS: readonly DroneShot[] = ["gimbal", "chase", "around", "tower"];
+
+/**
+ * The director's next shot at the flight's time t (D2c): the drone's own views — the flight replay's shots (game/replay.ts) are
+ * an aircraft's, 24–35 m off: a 0.35 m drone a few pixels there —, chosen by what the next 3 s hold: the gimbal looking down (a
+ * nadir pass — the drone's own picture), a turn (> 30° in 3 s: around it), speed (> 6 m/s over the ground: the chase), a climb or a
+ * descent (> 5 m: the tower, from the ground), else each in turn; never the same twice.
+ */
+export function directorShot(T: Track, t: number, prev: DroneShot | null, k: number): DroneShot {
+  const D = trackDuration(T);
+  const a = trackPose(T, t),
+    b = trackPose(T, Math.min(t + 3, D));
+  const [e, n] = enuAxes(a.lat, a.lon);
+  const gs = Math.hypot(e[0] * a.v[0] + e[1] * a.v[1] + e[2] * a.v[2], n[0] * a.v[0] + n[1] * a.v[1] + n[2] * a.v[2]);
+  const turn = Math.abs(((((b.yaw - a.yaw) % 360) + 540) % 360) - 180);
+  let want: DroneShot;
+  if (a.camPitch < -60) want = "gimbal";
+  else if (turn > 30) want = "around";
+  else if (gs > 6) want = "chase";
+  else if (Math.abs(b.h - a.h) > 5) want = "tower";
+  else want = SHOTS[k % SHOTS.length]!;
+  if (want === prev) want = SHOTS[(SHOTS.indexOf(want) + 1) % SHOTS.length]!;
+  return want;
+}
+
+/** a director's cut's length [s of the flight]: the flight replay's rhythm (3.2–5 s, a little different each time) */
+export const directorCut = (k: number) => cutLength(k);
 export const TRACK_SPEEDS: readonly number[] = [0.25, 0.5, 1, 2, 4, 8];
 
 /** what the player keeps with the project, per track */

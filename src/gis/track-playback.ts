@@ -11,7 +11,15 @@ const enuHorizontal = (q: TrackPose): [number, number] => {
   const [e, n] = enuAxes(q.lat, q.lon);
   return [e[0] * q.v[0] + e[1] * q.v[1] + e[2] * q.v[2], n[0] * q.v[0] + n[1] * q.v[1] + n[2] * q.v[2]];
 };
-import { type TrackPlayKept, TrackPlayer, type TrackPlayState, trackPlayPatch, type TrackView } from "./track-play";
+import {
+  type DroneShot,
+  directorCut,
+  directorShot,
+  type TrackPlayKept,
+  TrackPlayer,
+  type TrackPlayState,
+  trackPlayPatch,
+} from "./track-play";
 
 /** the camera's subject id of a track's drone */
 export const droneSubject = (featureId: string) => `drn:${featureId}`;
@@ -26,8 +34,8 @@ export interface TrackPlaybackDeps {
   keep: (featureId: string, k: TrackPlayKept) => void;
   /** the scene near the track made ready (its ground, its cells); resolves with what is still missing (null: all ready) */
   prepare: (track: Track) => Promise<string | null>;
-  /** the camera put on the drone in the view chosen (▶), or let go (stopped): main.ts */
-  camera: (featureId: string | null, view: TrackView) => void;
+  /** the camera put on the drone in a view (▶, a view chosen, the director's cut), or let go (stopped): main.ts */
+  camera: (featureId: string | null, view: DroneShot) => void;
   /** the scene's date set (« heure du vol », UTC ms) */
   sceneDate: (ms: number) => void;
   /** the ground's height over the ellipsoid at a place [m] (null: not known) — the drone's height over it, the card's line */
@@ -45,6 +53,10 @@ export interface TrackPlayRow {
   settings: TrackPlayKept;
   /** what the preparation left missing when it gave up waiting (played all the same) */
   missing: string | null;
+  /** the view the camera is in now (the director's cut when it directs; null: not shown) */
+  shot: DroneShot | null;
+  /** the director's cuts so far this playback */
+  cuts: number;
   /** the drone's pose now (shown: preparing, playing, paused, ended) */
   pose: {
     lat: number;
@@ -66,6 +78,25 @@ export class TrackPlayback {
   /** the track shown (its drone published), or null */
   active: string | null = null;
   private missing: string | null = null;
+  /** the director (D2c): its shot now, its cuts made, the flight's time of its next cut and of its last */
+  private dir: { shot: DroneShot | null; k: number; next: number; at: number } = { shot: null, k: 0, next: 0, at: 0 };
+  /** the camera put on the drone: in the view chosen, or the director's shot (a cut now when `cut`) */
+  private aim(featureId: string, p: TrackPlayer, cut = false) {
+    if (p.set.view !== "director") {
+      this.dir.shot = null;
+      this.d.camera(featureId, p.set.view);
+      return;
+    }
+    const t = p.set.t;
+    if (cut || this.dir.shot === null || t >= this.dir.next || t < this.dir.at) {
+      const prev = this.dir.shot;
+      this.dir.shot = directorShot(p.track, t, prev, this.dir.k);
+      this.dir.next = t + directorCut(this.dir.k);
+      this.dir.at = t;
+      this.dir.k++;
+      this.d.camera(featureId, this.dir.shot);
+    }
+  }
   /** a preparation under way: its generation (a ▶ again, a stop: the older one's outcome dropped) */
   private gen = 0;
   /** the frames since the time was last kept (kept every 2 s of play, and at each change) */
@@ -108,7 +139,8 @@ export class TrackPlayback {
     if (was !== "paused") {
       this.missing = null;
       const g = ++this.gen;
-      this.d.camera(featureId, p.set.view);
+      this.dir = { shot: null, k: 0, next: 0, at: 0 };
+      this.aim(featureId, p);
       void this.d
         .prepare(p.track)
         .then((missing) => {
@@ -174,7 +206,9 @@ export class TrackPlayback {
     // (a view chosen — the same one again too —: the camera put back in it, the head's turn given back — « rendre à la nacelle »)
     const viewChanged = v.view !== undefined;
     Object.assign(p.set, v);
-    if (viewChanged && this.active === featureId) this.d.camera(featureId, p.set.view);
+    if (viewChanged && this.active === featureId) this.aim(featureId, p, true);
+    // (the time dragged in a directed playback: the director cuts there)
+    else if (v.t !== undefined && this.active === featureId && p.set.view === "director") this.aim(featureId, p, true);
     this.keep(featureId, p);
     this.told();
     return this.row(featureId)!;
@@ -191,16 +225,20 @@ export class TrackPlayback {
     }
     const was = p.state;
     p.step(dt);
+    // (the director's cut when its time comes — the time dragged back before its last: at once)
+    if (p.set.view === "director" && p.active && p.state !== "preparing") this.aim(id, p);
     if (p.set.flightTime && p.active) this.d.sceneDate(p.date);
     if (p.state !== was || ++this.sinceKept > 120) this.keep(id, p);
     if (p.state !== was) this.told();
   }
   /** The drone shown now: its feature, its pose (null: none) */
-  pose(): { id: string; pose: TrackPose; track: Track } | null {
+  /** The drone shown now: its feature, its pose, and how fast its time runs against the game's (its speed playing, else 0 — a
+   *  paused drone stands still: its velocity is the track's × this, else the camera about it drifts with a velocity it does not have) */
+  pose(): { id: string; pose: TrackPose; track: Track; rate: number } | null {
     const id = this.active;
     const p = id ? this.players.get(id) : null;
     if (!id || !p?.active) return null;
-    return { id, pose: p.pose(), track: p.track };
+    return { id, pose: p.pose(), track: p.track, rate: p.state === "playing" ? p.set.speed : 0 };
   }
   /** a track's row (its player made if it is one); null: not a track */
   row(featureId: string): TrackPlayRow | null {
@@ -217,6 +255,8 @@ export class TrackPlayback {
       duration: p.duration,
       settings: { ...p.set },
       missing: this.active === featureId ? this.missing : null,
+      shot: shown ? (p.set.view === "director" ? this.dir.shot : p.set.view) : null,
+      cuts: this.active === featureId ? this.dir.k : 0,
       pose: q
         ? {
             lat: +q.lat.toFixed(7),

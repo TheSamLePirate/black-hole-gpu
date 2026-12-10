@@ -54,8 +54,13 @@ test("its size: a small quadcopter's (span ≈ 0.42 m between rotor tips, under 
   expect(lens).toBeGreaterThan(0.1);
 });
 
-test("the rotors' discs dithered (word 4.35), everything else opaque (word 1)", () => {
+test("the rotors' blur discs dithered (word 4.25), everything else opaque (word 1) — the blades among them", () => {
   const words = new Set<number>();
   for (let i = 0; i < V.length; i += 10) words.add(Math.round(V[i + 7]! * 100) / 100);
-  expect([...words].sort()).toEqual([1, 4.35]);
+  expect([...words].sort()).toEqual([1, 4.25]);
+  // (Sam, 10 Dec: « pas d'hélices » — eight opaque blades reaching out to 7.5 cm from their hubs, above the motors)
+  let far = 0;
+  for (let i = 0; i < V.length; i += 10)
+    if (V[i + 7] === 1 && V[i + 1]! > 0.018 && Math.abs(Math.abs(V[i]!) - 0.125) < 0.08 && Math.abs(V[i + 2]!) > 0.03) far++;
+  expect(far).toBeGreaterThan(8 * 8);
 });
