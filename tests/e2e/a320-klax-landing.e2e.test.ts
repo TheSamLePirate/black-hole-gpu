@@ -144,7 +144,7 @@ describe.skipIf(!E2E)("an A320 lands at KLAX in real time, its images and its nu
               `(() => { const R = __bh.renderer, sc = R.earthScenery.stats(), cs = __bh.sys.cells.stats(), v = __bh.bench.vram();
               return "scene " + sc.status + (sc.quick ? "/quick" : "") + " " + (R.earthScenery.pendingWhy() || "").slice(0, 90) + " · relief z" + R.earthTiles.finest
                 + " · cells q" + cs.queued + " r" + cs.running + " done" + cs.done + " · WebGPU " + (v ? Math.round(v.mib) : "?") + " MiB · "
-                + R.compileReport().pending + " kernel(s) pending"; })()`,
+                + R.compileReport().pending + " kernel(s) pending · scenery workers ended " + (sc.workersEnded ?? "?"); })()`,
             )
             .then((l) => console.log(`  hold: ${l}`))
             .catch(() => {});
