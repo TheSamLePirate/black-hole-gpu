@@ -33,6 +33,7 @@ audit est un constat daté. En cas de désaccord, vérifier dans le code et corr
 | Le visualiseur SIG (WMS, WMTS, XYZ, KML en caméra libre ; proxy `/gis-proxy`) | [PLAN-GIS-VIEWER-AAA.md](PLAN-GIS-VIEWER-AAA.md) (§9 : l'avancement) | `src/gis/*`, `src/ui/gis-panel.ts`, `server/gis-proxy.ts`, [BH-API.md](BH-API.md) `__bh.gis`, [TARS.md](TARS.md) (outil `gis`) |
 | Faire des vidéos promotionnelles (clips par thème, bande-annonce), filmer n'importe quel e2e | [VIDEOS-PROMO.md](VIDEOS-PROMO.md) (réglages, lancement, sorties), [PLAN-VIDEOS-PROMO.md](PLAN-VIDEOS-PROMO.md) | le réalisateur des e2e `tests/e2e/lib/director.ts`, `lib/page-film.ts`, [E2E.md](E2E.md) (filmer un vol, le tableau de bord) |
 | Toucher à la Terre, au relief, aux tuiles | [systemes/03-univers-ephemerides.md](systemes/03-univers-ephemerides.md), CLAUDE.md « The Earth is WGS84 » | [ANALYSE-IGN-LIDAR.md](ANALYSE-IGN-LIDAR.md), [DATA-SOURCES-MONDE.md](DATA-SOURCES-MONDE.md), [FORETS-BATIMENTS-WORLDWIDE.md](FORETS-BATIMENTS-WORLDWIDE.md), [PLAN-LUXEMBOURG-AAA.md](PLAN-LUXEMBOURG-AAA.md) |
+| Vérifier le Canigou depuis Marseille et calculer son alignement solaire | [progress/canigou-marseille/README.md](progress/canigou-marseille/README.md) (constat daté, calculs et captures ; silhouette non reproduite) | `scripts/media/canigou-marseille.e2e.test.ts`, `tests/e2e/lib/canigou-marseille.ts` |
 | Améliorer les ponts et les routes, leur continuité et leurs supports | [PLAN-PONT-ROUTES-AAA.md](PLAN-PONT-ROUTES-AAA.md) | [J8 §3 bis](PLAN-J8-BATIMENTS.md#3-bis-j8-rp--les-routes-et-les-ponts-aaa), [détails en vol bas](PLAN-DETAILS-VOL-BAS-FABLEFLIGHT.md), [GRAPHICS-PIPELINE.md](GRAPHICS-PIPELINE.md) ; plans historiques confrontés au code |
 | Toucher à TARS | [TARS.md](TARS.md), [systemes/10-tars-agent.md](systemes/10-tars-agent.md) | [PLAN-TARS-AGENT.md](PLAN-TARS-AGENT.md) |
 | Savoir ce qui est cassé | [PROBLEMES-A-REGLER.md](PROBLEMES-A-REGLER.md) (à jour), [l'audit du 10 nov.](audit-2026-11-10/README.md) (230 constats par domaine, à reproduire avant correction), [l'audit du 24 nov.](AUDIT-2026-11-24.md) (le code depuis `d5a28dea` : J9, ponts, Lagrange/JWST, OBC/Wisp), [ERRORS-TO-FIX.md](ERRORS-TO-FIX.md) (18 oct.) | les sections « Pièges et limites » de `systemes/`, « Limites » de VOL-AVIONS / VOL-VAISSEAUX |
@@ -133,7 +134,9 @@ Les plans terminés restent comme historique des décisions. Avant de reprendre 
 [PLAN-AURORES-MAGNETOSPHERES](PLAN-AURORES-MAGNETOSPHERES.md), [PLAN-CAPTEURS-CAMERA-SECONDAIRE](PLAN-CAPTEURS-CAMERA-SECONDAIRE.md)
 (rien d'implémenté), [PLAN-PLANETES-AAA](PLAN-PLANETES-AAA.md), [PLAN-AVIATION-AAA](PLAN-AVIATION-AAA.md),
 [PLAN-IMAGE-VIPER11](PLAN-IMAGE-VIPER11.md), [PLAN-SERVICES-SERVEUR-AAA](PLAN-SERVICES-SERVEUR-AAA.md) et
-[PLAN-LINUX-OBC](PLAN-LINUX-OBC.md) (l'ordinateur de bord Linux embarqué AAA, nov. 2026). Abandonné : PLAN-ELECTRON (pas de fichier). Les autres sont terminés ou absorbés ; leur état figure en tête.
+[PLAN-LINUX-OBC](PLAN-LINUX-OBC.md) (l'ordinateur de bord Linux embarqué AAA, nov. 2026), [PLAN-DRONE-AAA](PLAN-DRONE-AAA.md)
+(les vols, photos et scans d'un drone dans le SIG, avec l'atelier hors dépôt ; plan du 10 déc. 2026, branche `sig-drone`, rien
+d'implémenté). Abandonné : PLAN-ELECTRON (pas de fichier). Les autres sont terminés ou absorbés ; leur état figure en tête.
 
 ### 2.7 Suivi, journaux, historique
 

@@ -297,7 +297,7 @@ export const CURRENT_UI_GRAPH: UiGraph = {
       modesAllowed: ["free"],
       userFacing: true,
       automation: { bh: "__bh.gis", tars: "interface.open:gis" },
-      note: "WindowManager and project persistence. Eiffel Tower and Cranes of the World appear on first use; the project keeps hide and remove. gis-examples, __bh.gis.example and TARS use the same importer. Crane cards expose provenance and playback, even when selected while their models load.",
+      note: "WindowManager and project persistence. Eiffel Tower and Cranes of the World appear on first use; the project keeps hide and remove. gis-examples, __bh.gis.example and TARS use the same importer. Crane cards expose provenance and playback, even when selected while their models load. Each feature of a document (a drone package's track, photos, scans) has its own switch, and a layer's photos / 3D objects / tracks one switch together; the same action is __bh.gis.show(id | ids) and TARS show (id | ids), kept with the project (tests/gis-feature-switch.test.ts, track-play-explore TRK-8).",
     },
     {
       id: "obc-console",
@@ -1064,6 +1064,23 @@ export const CURRENT_UI_GRAPH: UiGraph = {
         stateDeps: ["mode:photo"],
         userControl: { collapsible: false, hideable: true, settingKey: null },
       },
+    },
+    {
+      // (PLAN-DRONE-AAA D3: « Voir depuis la photo » — a GIS photo over the view, the free camera at its pose; its bar: opacity,
+      // curtain, ✕; Escape closes it, the field before given back)
+      id: "photo-view",
+      label: "Photo Seen From (GIS)",
+      file: "src/ui/photo-view.ts",
+      domAnchor: "photo-view",
+      kind: "overlay",
+      screenZone: "fullscreen",
+      zIndex: 47,
+      expectedTier: "popover",
+      windowing: FIXED_NONE,
+      escape: "stack",
+      modesAllowed: ["free"],
+      userFacing: true,
+      automation: { bh: "__bh.gis.photos.view", tars: "gis.photo" },
     },
     {
       id: "airport-ui",
@@ -2680,6 +2697,15 @@ export const CURRENT_UI_GRAPH: UiGraph = {
       returnTo: "game",
     },
     { id: "t-game-gis", from: "game", to: "gis-panel", trigger: "btn-gis", triggerKind: "button", reversible: true, returnTo: "game" },
+    {
+      id: "t-gis-photo-view",
+      from: "gis-panel",
+      to: "photo-view",
+      trigger: "gis-photo-view",
+      triggerKind: "button",
+      reversible: true,
+      returnTo: "gis-panel",
+    },
     { id: "t-game-atlas", from: "game", to: "atlas", trigger: "F8 / btn-atlas", triggerKind: "button", reversible: true, returnTo: "game" },
     {
       id: "t-game-skyevents",

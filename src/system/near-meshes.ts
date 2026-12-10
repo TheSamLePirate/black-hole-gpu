@@ -716,12 +716,16 @@ export class NearMeshes {
       return;
     }
     // (the buildings under an imported object — building-masks.ts: their footprint box's centre in a mask —, left out)
-    const centres = new Float32Array(2 * h.buildings);
+    // (and its box's half-sides: a drone scan masks by overlap — building-masks.ts)
+    const centres = new Float32Array(2 * h.buildings),
+      axes = new Float32Array(4 * h.buildings);
     for (let r = 0; r < h.buildings; r++) {
       centres[2 * r] = (boxes[4 * r]! + boxes[4 * r + 2]!) / 2;
       centres[2 * r + 1] = (boxes[4 * r + 1]! + boxes[4 * r + 3]!) / 2;
+      axes[4 * r] = (boxes[4 * r + 2]! - boxes[4 * r]!) / 2;
+      axes[4 * r + 3] = (boxes[4 * r + 3]! - boxes[4 * r + 1]!) / 2;
     }
-    const masked = maskedBuildings({ lat: h.originLat, lon: h.originLon }, centres);
+    const masked = maskedBuildings({ lat: h.originLat, lon: h.originLon }, centres, undefined, axes);
     const arrays = nearCellArrays(c.buf, vert, (rank) => grounds[rank]!, rec.length ? rec : null, masked)!;
     // (its records, their heights set on the relief: the region's and the walker's contacts')
     const records = nearCellRecords(c.buf, arrays.grounds);

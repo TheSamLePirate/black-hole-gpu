@@ -25,9 +25,17 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 - Suite : prochaine étape proposée, distincte du travail réalisé.
 ```
 
-## État courant (tenu à jour à chaque lot — dernière mise à jour : 7 déc. 17:15 UTC)
+## État courant (tenu à jour à chaque lot — dernière mise à jour : 7 déc. 19:29 UTC)
 
 **Vérification réelle (8 déc.)** : l'audit du 8 déc. montre que les 16 piliers de `check:proofs` sont un inventaire AST, des gardes textuelles et des modèles écrits à la main ; deux mutations réelles du vrai code passaient. Lot **V1** livré : explorateur sur le vrai contrôleur (`bun run check:explore`, 3/3, ~11 s), invariants FLT-1..6, **51 défauts réels du guidage avion trouvés** et tenus dans une ligne de base datée ; Backspace, garde A320 et changement d'appareil tiennent. **V2 livré** (D1–D3 acceptées) : un arbitre unique (`controller/guidance.ts`) dans 18 fonctions de départ, le dernier ordre gagne, refus après éjection, **les 51 défauts corrigés** (0 cause aux profondeurs 2 et 3). **V2b** : `defineMachine` (D2) et machine du guidage, raffinement vérifié sur le vrai code (202 pas réels). **V3** : `__bh.verify` surveille les invariants à chaque image (Labo › Vérification, témoin), `verifyClean` dans les 12 e2e de parcours ; e2e `verify-monitor` 3/3 sur kerr-mini. **V4** : banc de mutation `scripts/mutate.ts` (90 %, la nuit en CI) — **guidage avion prouvé à 92,5 %** (86/93, 33 % au premier passage) ; il a fait corriger la catapulte (A320, avion abandonné), les brins au B, la manette gardée au changement d'appareil, l'AP/NAV/suivi de terrain après l'éjection. **V5a** : la touche Escape prouvée sur le vrai `keys.ts` et le vrai WindowManager (246 états, 0 contre-exemple) ; elle ferme maintenant la surface au premier plan (avant : l'ordre d'ouverture, une fenêtre derrière celle cliquée, une fenêtre sous la pause). **V5b** : les modes explorés sur le vrai planificateur (0 contre-exemple). **V5c** : l'interface explorée dans la vraie page (40 surfaces, 165 paires, modes ; 9 défauts corrigés, erreurs d'écriture des e2e gardées) ; banc `escape` 100 %, guidage 93,5 %. **V5d** : le graphe de l'interface tenu aux mesures. **V6** : A320 en vol et vaisseaux prouvés (⌫, changement d'appareil). **V7** : le moteur des missions (tous les genres d'objectifs) et le tuyau du ravitaillement explorés sur le vrai code, banc `missions` 99,4 % ; guidage 94,6 % (atterrissage de l'autopilote de guerre) ; **la flotte** prouvée (banc `fleet` 90,7 %) — la prise d'un ailier du même type n'emporte plus les automatismes ; **la loi de formation** (2 418 vols, banc 90,9 % ; la place 4 du V et du losange coupe le leader en ralliant : consigné). **V9** : parité des 405 réglages et des 40 surfaces entre l'UI et TARS (TARS acceptait un voyage à 5 c : corrigé). **V10** (lot 1) : le graphe de simulation renvoie aux explorateurs au lieu de drapeaux posés à `true` (5 obligations non prouvées, nommées, au cliquet ; les gardes spatiaux prouvés, une seule commande `pilotcmd.ts` ; les BFS écrits à la main de la guerre et des manœuvres remplacés par des renvois aux explorateurs — le hub et le HUD posaient un autopilote de vaisseau sur l’avion) ; les 16 suites de `check:proofs` étiquetées par nature ; l’A320 repris ne revole plus sur l’AP laissé (FMGC gardé au changement d’appareil : corrigé). **V7** : le jet derrière le panier exploré (42 vols ; par vent, la nouvelle approche dépasse le panier de 4–5 m : consigné). **V6** : l’A320 au sol exploré (le repoussage poussait l’A320 repris : corrigé). **V6 fait** (hors e2e) : les montures de caméra explorées, un A320 repris sans position corrigé. **V8** : les ordres de Crew explorés sur le vrai exécuteur (CREW-1…6 ; deux « ✓ » mensongers corrigés, banc `crew` 100 %) ; en salon, aucun menu n'arrête le vol — une seule règle dans la session, explorée sur ses 64 états ; NET-2/NET-4 renvoient aux explorateurs ; deux programmes dans un salon par le vrai serveur (pilote, console, second pilote : ROOM-1/2/3/5). **V7** : le combat exploré (l'A320 pris en plein combat et l'épave éjectée tiraient encore : corrigé ; WAR-7 renvoie à l'explorateur). **V8** : deux joueurs en vol ensemble par le serveur (ROOM-6). **V11** (lot 1) : les arêtes parcourues par le vrai code — Escape 28/28, modes 32/32, guidage 518/733 (215 trous listés). **V10** (lot 4) : les activités explorées sur le vrai contrôleur — une seule autorité (`controller/activity.ts`, le dernier choix l'emporte) ; 26 paires simultanées et ⌫ pendant une démonstration de leçon corrigés ; BFS A-P1…A-P4 retiré. **V10** (lot 5) : le menu du haut mesuré dans la vraie page (3 appareils × 4 modes × 2 largeurs, 266 clics), le graphe tenu à la mesure, 9 constats pour la réorganisation décidée par Sam ; **lot 6** : la barre dans 12 autres états du jeu, tenue à la mesure (14 constats en tout). Sam a tranché la réorganisation (M1–M8) : [PLAN-MENU-HAUT](docs/PLAN-MENU-HAUT.md), lots MH1–MH5. **MH1** (couches et familles d'états) , **MH2** (capture qui continue, ⇧H) , **MH3** (squelette, Monde ▾, Image ▾) **MH4** (groupe par appareil) et **MH5** (téléphone sur une rangée) faits et mesurés ; questions ouvertes à Sam. **V11 lots 2–5** : trous du guidage 173 → **0** (598/598 arêtes parcourues par le vrai code ; fins des automatismes, sondes du porte-avions, du roulage et du ciel côtier : cinq défauts corrigés, dont le manche qui ne coupait pas l'orbite et l'atterrissage de l'autopilote de guerre jamais redemandé), « en l'air » dans l'arbitre (FLT-8), l'orbite et les autres automatismes en l'air coupés au sol (défaut corrigé), deux fuites d'état entre explorateurs corrigées. **V10 lot 7** : l'EVA explorée sur le vrai contrôleur (la manette sortait sans couper l'EOTS : corrigé ; banc `eva` 100 %), banc du guidage 94,8 % avec les gardes V11 ; **lot 8** : les protections volées (44 vols, banc 100 %) ; **lot 9** : le PCD du F-35 exploré (22 pages, leurs touches) ; **lot 10** : les phases de l'A320 sur le vrai FMGC (3 défauts de remise des gaz et de fin de vol corrigés, banc 100 %) ; **lot 11** : les cartes et roues tenues à la vraie page (3 défauts corrigés) ; **lot 12** : la simulation sans obligation ouverte ni modèle, la caméra sans BFS (⌫ coupe aussi le voyage de la caméra libre) ; **lot 13** : le réseau sans BFS — **V10 terminé**. **9 déc. au soir : V7, V8, V9 et V11 terminés, le plan est terminé** : formation (croisements 11 → 3, banc 91,9 %) et panier (dépassements 4 → 1) corrigés ; amarrage en salon exploré (RDOCK-1…4) et fin d'un match dont l'hôte part ; parité réelle des réglages dans la page (166 lignes ; le panneau ouvert suit TARS) ; 48/60 transitions de l'interface marchées par leurs vrais déclencheurs, 12 trous datés. [Plan](docs/PLAN-VERIFICATION-REELLE.md). **9 déc. 21:16 UTC** : le processus est écrit dans CLAUDE.md/AGENTS.md (`check:impact` avant chaque commit qui touche `src/`) ; `check:explore` complet 31/31, 139 tests, 26 min ; le tableau de bord (vue *Proofs & Graphs*) montre explorateurs, invariants, couverture, cliquets, mutation et graphes, et lance les preuves. **9 déc. 22:32 UTC** : chaque fichier de `src/` a sa preuve dans une carte (6 dettes datées au cliquet) ; le pre-push refuse un explorateur touché non prouvé sur ce code exact ; `check:explore` en 11 min sur 8 cœurs (flight-explore coupé en deux) ; un domaine de mutation par explorateur (6 explorateurs renforcés de 8–75 % à 100 %) ; les contrats e2e chaque nuit sur kerr-mini. **10 déc. 00:12 UTC** : les 6 contrats passent sur kerr-mini (le clone de nuit reçoit les fichiers Git LFS) ; banc sur tous les domaines nouveaux : 17/21 au seuil, `combat` 48 %, `vessels` 38 %, `rooms` 44 % sous le seuil (trous nommés), `aar-law` la nuit en CI.
+
+**Canigou depuis Marseille (7 déc.)** : dates 2027 et sonde média WGS84/EGM2008 livrées. Silhouette non identifiée ; **absence de tuiles fines confirmée** : z7 / 901 m depuis Marseille, sommet échantillonné à 2 403 m contre 2 774 m localement. Table atmosphérique ≈1 019 m publiée ; ce relief trop grossier invalide la prémisse du test optique. Meilleur centrage calculé : 31 octobre vers 17:33 à Marseille. [Captures et limites](docs/progress/canigou-marseille/README.md).
+
+**Promo effets de la Terre (7 déc.)** : `promo-earth-effects`, six plans / 76 s. Attente des tables corrigée après l’échec du premier tournage : préparation `touch()` + `converge(8)` sans avancer le film, diagnostic détaillé, plafond de 60 s conservé. **Aperçu HDR10 passé sur kerr-mini**, 3 s / 72 images / six plans (`20261207-143734-effects-air-check`, PROMO_WAIT=0). Témoins de préparation vérifiés ; arcs partiels et mirages vus, qualité finale et film 76 s avec données attendues à revoir.
+
+**Promo paysages mondiaux (7 déc.)** : `promo-landscape-earth`, douze lieux sur six continents, 120 s par défaut, trois clés par plan pour arcs et montées douces ; profil `promo-earth` conservé. Typage, courbes et Soleil calculé contrôlés, 18 tests et preuves formelles réussis ; film et cadrages non observés.
+
+**Promo paysages (7 déc.)** : `promo-landscape`, douze plans France/USA, caméra libre uniquement terrestre, réglages de `promo-earth`, 96 s par défaut. Outil implémenté et contrôles rapides réussis ; cadrages et film non encore observés. Voir [le lancement](docs/VIDEOS-PROMO.md#4-lancer).
 
 Un écran pour savoir où on en est (décision de Sam, 13 novembre 2026). Chaque session met à jour **ses lignes** à chaque lot ; le détail et
 les preuves restent dans les entrées datées du journal, dessous. Ce qui est fermé quitte le tableau « En cours » pour la ligne « Fermé récemment ».
@@ -107,8 +115,9 @@ l'état d'une mission ou d'un combat **non sauvé, dit** ; le réseau **« entre
 
 **Drone pilotable (10 déc., branche `drone-sim`)** : [PLAN-DRONE-SIM-AAA](docs/PLAN-DRONE-SIM-AAA.md) — un appareil de plus (FPV 5″,
 whoop/cinewhoop, longue portée, drone photo stabilisé), contrôleur fidèle à Betaflight écrit par nous, physique en pas fixes de
-l'ordre du kHz sur la vraie Terre. Plan et recherche seulement ; décisions DS-S1…S14 de Sam prises. Suivant : DS0 (le cœur pur), sur
-son feu vert.
+l'ordre du kHz sur la vraie Terre. Décisions DS-S1…S19 de Sam prises. DS0 fait ; DS1 fait sauf les capteurs (le contrôleur de
+Betaflight au bit près, égal au SITL, boucle à 8 kHz par défaut). `main` (avec `sig-drone`) repris dans `drone-sim` ; suivant : les
+capteurs, puis DS2.
 
 ## Journal
 
@@ -191,6 +200,230 @@ son feu vert.
   tranchées par Sam le même jour (DS-S10…S13 : vol libre sans retour ni atterrissage automatiques, pas de vue « à vue », drones hors
   du mode guerre, 4 pilotes par salle au plus).
 - Suite : DS0, le cœur pur (châssis, moteur, hélice, batterie, dynamique, rates au bit près), sur le feu vert de Sam.
+**Drone dans le SIG (10 déc., branche `sig-drone`)** : [PLAN-DRONE-AAA](docs/PLAN-DRONE-AAA.md). Il couvre :
+- la trace 3D d'un vol, avec un ▶ dans son calque SIG qui mène la caméra du jeu le long de la trace, avec l'attitude ;
+- les photos en cartes postales et « voir depuis la photo » ;
+- les scans ODM.
+
+Un paquet KMZ + manifeste est fabriqué par l'atelier, un dépôt à part sur ce Mac (T0–T5), et lu par le SIG (D0–D7). Décisions S1–S12 de Sam prises ; le drone est un sujet de la caméra (nacelle, autour, poursuite, réalisateur), un modèle générique fait dans le code, ▶ autorisé en vol. **Fait le 10 déc. : D0 (lecteurs purs), T0 (paquet synthétique de l'atelier), D1 (trace 3D, passe `gis lines`, e2e passé en fenêtre, coût sous le bruit sur M1 Max), D2a (▶ dans le calque, le drone sujet `drn:`, vue Nacelle, e2e `drone-play` passé), D2d (le modèle du drone, vues autour/poursuite/tour vérifiées par A/B), D2c (réalisateur), S12 (le drone vole pendant qu'on pilote), pales visibles, D3 (photos en cartes postales, « voir depuis », e2e `drone-photos` à la tour Eiffel passé), D4 (scan d'ODM : images KTX2 compressées, masquage par l'emprise, e2e `drone-scan` passé sur les deux Macs et sur un vrai scan de Sam), T1/T5/T3 dans l'atelier (vraie trace, paquet en une commande, vraies photos), D5 (parité TARS / `__bh`), D6 (explorateur TRK-1…7 sur `gis/drone-session.ts`, cinq défauts trouvés et corrigés, mutation `track` 100 %), une case par objet du KMZ dans l'explorateur SIG (demande de Sam, TRK-8).** Suivant : budgets (scan 8,4 ms net mesuré contre 1,5 ms visé), puis D7.
+
+## Journal
+
+### 2026-12-10 11:20 UTC — SIG : chaque objet d'un KMZ affiché ou caché à part (branche `sig-drone`)
+
+- Contribution à la destination : lisibilité de l'expérience SIG/drone (§19), une action unique par le panneau, `__bh` et TARS
+  (VERIFICATION-FORMELLE §3.2). Demande de Sam en essayant le jeu : « Permettre d'afficher/cacher chaque objet dans le kmz… avec tout
+  affiché, c'est très touffu ».
+- Réalisé :
+  - `GisService.hiddenFeatures`, `setFeatureVisible` / `setFeaturesVisible`, `featureShown`, `show(id | ids)` ; le filtre unique
+    `shownFeatures` les écarte (lignes, cadres de photos, objets 3D, traces à jouer) ; `trackOf` ne donne plus une trace cachée
+    (▶ refusé, une lecture en cours s'arrête à l'image suivante, motif « its track gone or hidden ») ; gardé avec le projet
+    (`GisProject.hiddenFeatures`), oublié avec sa source ;
+  - l'explorateur SIG : une case sur chaque ligne d'objet, une case « Toutes ses photos / objets 3D / traces » par sorte d'objet
+    d'une couche (partielle quand une partie est cachée), des icônes par sorte (photo, objet 3D, trace) ;
+  - `__bh.gis.show(featureId | ids, on)`, `__bh.gis.hiddenFeatures()`, `find` dit `shown` ; TARS `show` avec `id` ou `ids` ;
+  - BH-API, graphe de l'UI (nœud `gis-panel`), traductions FR.
+- Preuves :
+  - `tests/gis-feature-switch.test.ts` (4 tests : dessiné ou non, par sorte, gardé au rechargement, oublié au retrait, parité
+    panneau / `__bh` / TARS) ;
+  - explorateur `track-play-explore` : actions « hide » (`__bh`) et « tars:show », invariant TRK-8:HIDDEN et son témoin positif
+    (une trace cachée encore donnée à la lecture : vu), 2 978 états, 0 violation ;
+  - `check:impact` passé (4 explorateurs), `check:proofs`, `proof-map --check`, `tsc`, Biome ;
+  - mutation `track` relancée sur ce code (77 mutants ; son score dans un commit suivant, mis ici en ajout). **Ajout (10 déc.,
+    12:50 UTC) : 77/77 tués = 100 %** (seuil 90 %), `docs/progress/verification/mutation-track.json`.
+  - e2e `drone-photos`, nouvelle étape 3b en vrais clics (« Toutes ses photos » décochée → 0 cadre, une photo recochée → 1 et la
+    case du groupe partielle, tout → 3), passé sur kerr-mini en plein écran : 117 contrôles, 0 échec. Sa mesure de profondeur
+    corrigée au passage : pixel « caché » sous 4 niveaux au lieu de 20 (le bleu de la mire à 14 niveaux du ciel sur l'écran SDR du
+    mini lisait 21,6 % caché devant la tour ; corrigé : 0,03 % devant, 11,7 % derrière, autour de sa colonne) ;
+  - essayé par Sam dans le jeu : « ça marche bien ».
+- Non vérifié : coût non mesuré (le filtre est un `Set.has` par objet) ; la mutation `track` relancée tournait encore au commit
+  (finie depuis : 100 %, ci-dessus).
+- Le plan a désormais un §0 : ce qui est fait, l'état actuel, ce qui reste (demande de Sam).
+- Suite : les budgets, puis D7.
+
+### 2026-12-10 08:25 UTC — Drone T1/T5/T3, D5, D6 : la vraie chaîne de l'atelier, la parité TARS / `__bh`, l'explorateur de la lecture (branche `sig-drone`)
+
+- **Contribution** : §19 (parcours complet, fonctions produit accessibles à TARS), VERIFICATION-FORMELLE (un système nouveau
+  cartographié et prouvé) ; [PLAN-DRONE-AAA](docs/PLAN-DRONE-AAA.md) T1, T5, T3, D4 (photos), D5, D6.
+- **Atelier** (dépôt à part, `2360cf9`…`90e992c` et ce lot) : la trace d'un vrai journal sur le datum du jeu (dérive par
+  plafonds et ancrages sûrs), le paquet en une commande relu bit pour bit par le lecteur du jeu, les photos posées par la trace.
+  Le contrat gagne `uncertaintyM` (facultatif : la place d'une photo en mètres ; 1,5 m pour la télémétrie).
+- **Jeu** : `src/gis/drone-session.ts` (nouveau : le propriétaire de la lecture avec la caméra et l'horloge du jeu derrière une
+  interface — `main.ts` l'utilise) ; `track-playback.ts` (un arrêt non demandé dit pourquoi : `why`) ; `drone-package.ts`
+  (`uncertaintyM`) ; `main.ts` (pendant « voir depuis la photo », ni les cadres des autres photos ni le rideau de la trace) ;
+  tests `tests/gis-drone-tars.test.ts` (D5), `tests/verify/track-play-explore.test.ts` (D6, registre et domaine de mutation
+  `track`), `tests/scan-ray.test.ts` ; e2e `drone-scan` (étape 8 : portée le long de l'axe jusqu'au scan, limite de la
+  télémétrie par l'angle et la place, témoin croisé entre poses distinctes), `drone-photos` (l'exemple des grues retiré),
+  `drone-play` (coupe et vue lues ensemble). Docs : BH-API, E2E-CATALOGUE, plan.
+- **Défauts trouvés et corrigés** : par l'explorateur — la vue laissée « à bord » de la Lune après ⌫ ; la lecture poursuivie le
+  SIG caché (drone toujours publié) ; poursuivie la caméra mise ailleurs ; la date de la scène non rendue après « heure du vol »
+  (le plan l'exigeait, rien ne le faisait) ; aux captures — le rideau orange de la trace sur la vue comparée à la photo.
+- **Preuve** :
+  - **mesuré**, e2e `drone-scan` en fenêtre sur le M1 Max avec le vrai paquet du 11 juin : passé ; photos SfM 0,38–0,70° (limite 1°),
+    photos de télémétrie à 10–18 m du scan 2,6–3,6° (limites 5,6–9,1°), deux photos à 7,4 et 5,2 m d'un toit dites et non
+    comparées, témoin croisé 8/8. L'écart de télémétrie est vertical et du même signe : cohérent avec les +1,26 m du scan de juin
+    (deux saisons), pas imputé à la trace.
+  - **vérifié** : e2e `drone-photos` et `drone-play` passés en fenêtre ; parité TARS / `__bh` 4/4 (témoin injecté vu) ;
+    explorateur profondeur 4 : 1 245 états, 0 violation TRK-1…7, 31 arêtes de la machine faites, 13 déclarées hors de portée de
+    l'autorité ; 6 témoins positifs vus ; `check:proofs`, `proof-map --check`, `pipeline-inventory --check`, `tsc` passés.
+  - **mesuré au passage** (non budgété, voir le carnet) : le scan réel 8,4–9,2 ms net sur le M1 Max, passe de l'appareil allumée
+    comprise.
+- **Aussi corrigé** (explorateur renforcé après un premier banc de mutation à 54,5 %) : ▶ sur une lecture en cours la
+  re-préparait, et l'échec de cette préparation la lâchait encore « en lecture » ; ▶ ne prépare plus que ce qui repart et remet
+  la caméra sur le drone. **Banc de mutation `track` : 76/76 = 100 %** (`docs/progress/verification/mutation-track.json`) ;
+  `check:impact` passé.
+- **Limites** : « heure du vol » rendue mais non vérifiée par e2e ; la fiche ne montre pas encore la raison d'un arrêt ; la
+  calibration du champ des photos (47,7°) non faite.
+- **Suivant** : les budgets (séparer la passe de l'appareil du scan ; 1,5 ms visé), puis D7 (manuel, grand e2e du parcours).
+
+### 2026-12-10 06:50 UTC — D4 : un scan masque les bâtiments du jeu par chevauchement (décision de Sam, branche `sig-drone`)
+
+- **Contribution** : PLAN-DRONE-AAA D4 ; la responsabilité du masquage reste à `building-masks.ts`, un seul lecteur de plus (la
+  boîte des bâtiments, déjà dans les fiches proches et lointaines).
+- **Changements** : `src/system/building-masks.ts` (`overlap`, `OVERLAP_SHARE` 30 % de 5 × 5 points), `near-meshes.ts` (boîte
+  est-nord), `building-far.ts` (boîte orientée de la fiche), `gis/models3d.ts` (`maskOverlap`), `main.ts` ; tests
+  `building-masks.test.ts` (témoins : moitié dedans → retiré ; même bâtiment sous un objet ordinaire → gardé ; voisin qui touche →
+  gardé ; boîte orientée tournée), `gis-scan.test.ts` ; GRAPHICS-PIPELINE, plan.
+- **Preuve** : **observé** — e2e `drone-scan` sur le vrai scan (run `20261210-063526`) : 6 bâtiments retirés (5 avant), le bâtiment
+  gris au bord de la maison parti ; photos toujours sous 1°. Tests unitaires, `check:impact`, `check:proofs`, `biome ci`.
+  **Non valable** : le coût de ce run (+33 ms), mesuré pendant un calcul de l'atelier sur ce Mac — non retenu.
+- **Suivant** : T1, la vraie trace (en cours).
+
+### 2026-12-10 06:21 UTC — D4 : les photos du drone sur son scan, alignées à moins de 1° (branche `sig-drone`)
+
+- **Contribution** : PLAN-DRONE-AAA D3 + D4 (le raffinement SfM de T3) ; l'outil d'alignement de D3 devient une mesure
+  (§19 « expérience complète » : la réalité contre le jeu, sur un même datum).
+- **Changements** : atelier `photo-odm.ts` (+ test d'attitude contre `attitudeAxes` du jeu), `scan-odm --photos N` (`6ac5c04`) ;
+  jeu : `tests/e2e/lib/photo-align.ts`, `tests/photo-align.test.ts` (témoins A/A, décalage connu, bruit), étape 8 de
+  `tests/e2e/drone-scan.e2e.test.ts` ; plan D4, E2E-CATALOGUE. Aucun fichier de `src/` changé.
+- **Preuve** : **mesuré** — e2e `drone-scan` en fenêtre sur le M1 Max avec le vrai scan de Sam et trois de ses images posées par
+  OpenSfM (run `20261210-061347`, identique à `-060622`) : écarts 0,68°, 0,38°, 0,17° ; corrélation propre 0,13–0,23 contre
+  0,08–0,12 pour les autres poses (le témoin négatif sur les données réelles). Lieu jamais affiché ni commité ; paquet privé dans
+  l'atelier.
+- **Limites** : trois photos d'un seul site ; le seuil de corrélation (0,1) posé après avoir vu ces données, le témoin des autres
+  poses le complète ; les traits des autres photos et le panneau SIG restent dans l'image comparée (le panneau exclu). Défauts
+  du scan lui-même (textures de deux saisons, arbres, un toit voisin) : de la reconstruction ODM, à voir dans l'atelier.
+
+### 2026-12-10 05:53 UTC — D4 : le scan d'ODM d'un drone dans le SIG, images compressées sur le GPU (branche `sig-drone`)
+
+- **Contribution** : PLAN-DRONE-AAA D4 (et T4 dans l'atelier) ; §7 (une responsabilité par module : l'atelier prépare
+  géoréférencement, sol, niveaux et KTX2 hors du jeu — « préparer les données avant la frame » —, le jeu réutilise ses modèles
+  SIG, ses niveaux de détail et son KTX2) ; §18 (meshoptimizer et glTF Transform dans la chaîne d'assets, Basis/KTX2 consolidé :
+  aucun doublon installé dans le jeu).
+- **Changements** : jeu — `gltf.ts` (`KHR_texture_basisu`), `ktx2.ts` + `ktx-worker.ts` (transcodage d'octets donnés),
+  `ship.ts` + `ship.wgsl` (tableau compressé `gisKtx`, liaison 46, matériaux 800…1951, `gisPictureStats.ktx`), `model-mesh.ts`,
+  `models3d.ts` (images KTX2, emprise du manifeste, **un scan masque bien que placé en altitude absolue**), `service.ts`
+  (`scanFootprint`), `drone-package.ts` (erreurs par niveau), `main.ts` ; tests `tests/gis-scan.test.ts` (orientation des faces,
+  masques — témoins positif et négatif), `ship-gis-pictures.test.ts` ; donnée d'essai `tests/fixtures/drone/eiffel-scan.kmz`
+  (synthétique, lieu public) ; e2e `tests/e2e/drone-scan.e2e.test.ts`. Atelier (dépôt à part) : `scan-odm.ts`, `scan.ts`,
+  `utm.ts`, `glb.ts` (`cd36d4a`, `b91d70b`). Docs : plan, BH-API, GRAPHICS-PIPELINE (E12a, §4.2, annexe), E2E-CATALOGUE, carnet
+  (coûts). `tests/gis-photo.test.ts` reformaté (Biome, commité ainsi avec D3).
+- **Preuve** : **observé et mesuré** — e2e `drone-scan` passé en fenêtre sur le M1 Max (synthétique `20261210-054057` ; vrai
+  scan `-054544`) et plein écran sur kerr-mini (`-064017`), tout chargé et vérifié avant chaque vue : A/B du dessus 99,5 / 99,4 %
+  changé dans l'emprise, ≤ 0,06 % hors ; croix du toit à 0,01–0,02 m ; bâtiment J8 retiré puis rendu ; pied stable (écart temporel
+  0,01–0,02 sur 60 images) ; BC7 ; vrai scan : 32 images 42,7 Mio, 5 bâtiments du jeu retirés, 0,01 % changé hors de l'emprise.
+  Coûts : carnet `couts-reglages` (+2,2 à +3,2 ms M1 Max, +5,6 et +6,4 ms kerr-mini, vrai scan +3,3 à +8,2 ms — passe allumée
+  comprise, non séparée). `check-wgsl` 97/97, tsc, `biome ci`, 246 tests SIG, `check:impact` (4 explorateurs), `check:proofs`,
+  `proof-map --check`, `pipeline-inventory --check`.
+- **Trois défauts trouvés par l'e2e et corrigés** : faces à l'envers (atelier : le passage aux axes glTF est une rotation, le
+  retournement des triangles était faux) ; un objet placé en altitude absolue ne masquait rien (le scan) ; l'A/B qui cachait le
+  scan laissait revenir le bâtiment du jeu à son rythme (16,9 % sur kerr-mini) — l'A/B coupe maintenant la passe, masques gardés.
+- **Limites** : le jeu dessine le niveau 0 et fait ses propres niveaux (pas de fondu entre ceux du paquet) ; option « éclairé »
+  non faite ; images en 1024² ; le vrai scan n'est pas passé sur kerr-mini (paquet privé) ; un bâtiment du jeu au bord du vrai
+  scan reste visible (son centre hors de l'emprise) ; la part du coût due à la passe allumée seule non mesurée. **Suivant** : D5.
+
+### 2026-12-10 04:10 UTC — D3 : les photos du drone en cartes postales, deux défauts de profondeur de D1 corrigés (branche `sig-drone`)
+
+- **Contribution** : PLAN-DRONE-AAA D3 ; la passe `gis lines` (F1d, GRAPHICS-PIPELINE) dessine des photos et juge enfin juste
+  la profondeur devant les objets SIG 3D — une responsabilité commune (la distance de l'appareil, déjà calculée par « ship:
+  motion ») réutilisée plutôt qu'une profondeur de plus.
+- **Changements** : `src/gis/photo.ts`, `kml.ts` (`PhotoOverlay`), `service.ts` (`photoOf`), `lines-pass.ts` + `gis-lines.wgsl`
+  (photos, liaisons 6–9, `seen()` corrigé), `renderer.ts` (la distance de l'appareil passée), `ui/photo-view.ts`, `gis-panel.ts`
+  (fiche), `api.ts` (`__bh.gis.photos`), `game-tools.ts` (TARS `gis photo`), i18n, graphe UI (`photo-view`, sa transition, Échap) ;
+  e2e `tests/e2e/drone-photos.e2e.test.ts` ; docs BH-API, GRAPHICS-PIPELINE, E2E-CATALOGUE, plan, carnet (attentes).
+- **Preuve** : **observé et mesuré** — e2e `drone-photos` passé en fenêtre sur le M1 Max (run `20261210-035647`, 109 contrôles,
+  645 s ; repassé `20261210-042020`, 509 s, après la surface `photo-view` mise au z 47 et son Échap pris au niveau des modales), tout chargé et vérifié avant chaque vue (orthophotos z 18, portée ×2, cellules J8 toutes là, la tour dessinée) :
+  cadres 96–99 % dessinés dans leur quad, < 0,35 % hors, mire dans le bon sens ; cadre à 150 m devant la tour 0,2 % non changé
+  (1,1 % avant la correction des pixels partiels, 3,8 % — le panneau compté — au premier essai), à 260 m caché sur 14 % autour de
+  la colonne de la tour ; « voir depuis » : caméra à < 1 mm, axes à 0,006°, champ 52° ; alignement A/A 0,16 % de pixels
+  différents, décalé de 2° 15,8 % ; Échap rend le champ. `drone-play` repassé (43 contrôles) avec le nouveau `seen()`.
+  `check-wgsl` 97/97, tsc, tests unitaires touchés, `pipeline-inventory --check`, graphe UI.
+- **Limites** : coût des photos et de la recherche 5 × 5 de `seen()` non mesurés ; pas de transition de l'Atlas, ni vignettes ni
+  cône 2D ; `check:proofs` échoue sur les scores de mutation `combat` et `vessels` du 9 déc. (hors de ce lot). Le décor de Paris
+  aux détails élevés est refait 1–2 fois par vue (31–126 s) : antérieur à ce jour (agent, historique git), cause probable la clé
+  de scène (`sr`/`lv`) — carnet attentes-parcours. **Suivant** : D4, le scan d'ODM.
+
+### 2026-12-10 02:47 UTC — D2c et S12 : le réalisateur, le drone dans l'espace aérien, ses pales (branche `sig-drone`)
+
+- **Contribution** : la lecture d'un vol de drone complète du côté caméra (S8–S12) ; une dérive de la caméra trouvée et prouvée
+  par l'e2e, gardée par un test unitaire (§19 « confort caméra »). PLAN-DRONE-AAA D2.
+- **Changements** : `src/gis/track-play.ts` (`directorShot`, `directorCut` — le rythme de coupe du replay), `track-playback.ts`
+  (coupes, `shot`/`cuts` dans la ligne, `rate` de la pose : 0 en pause), `src/main.ts` (vitesse du sujet × `rate`), `api.ts`
+  (`set`/`seek` sans lecture active : la première trace), `drone-model.ts` (pales visibles, Sam : « pas d'hélices »), TARS
+  (`view` director) ; tests (11 de l'automate et du réalisateur, 4 du modèle), e2e `drone-play` étapes 8–9 ; docs.
+- **Preuve** : **observé et mesuré** : e2e `drone-play` run 12 passé en fenêtre sur le M1 Max, 43 contrôles, 470 s —
+  réalisateur gimbal → poursuite → autour ; en F-35 sur ses maintiens à 2,2 km avec « données SIG », le drone 42 m le long de
+  sa trace, l'avion intact ; l'A/B « autour » revenu à 3,2 % à côté (16 % au run 11, la dérive en pause). Run 11 a échoué et
+  l'a dit (la dérive, `set` sans lecture active, la lecture du retour de `gis.flight`).
+- **Non fait** : « heure du vol » par e2e, coût du modèle, temps de préparation, explorateur (D6).
+
+### 2026-12-10 02:16 UTC — D2d : le drone vu du dehors (branche `sig-drone`)
+
+- **Contribution** : un contenu fait dans le code et dessiné par le socle existant (la passe de l'appareil, matériau 90,
+  découpe tramée des objets SIG), sans fichier ni dépendance ; les vues de sujet du jeu réutilisées pour un engin de 0,35 m
+  (§19 « expérience complète »). PLAN-DRONE-AAA D2, S8 et S10.
+- **Changements** : `src/gis/drone-model.ts` (quadricoptère générique, 748 triangles, disques d'hélice tramés), `src/main.ts`
+  (instance `gis:drone-model` à la pose de la lecture, cachée à la nacelle, levier `ship.debugSkip "drone-model"` ; rideau
+  coupé pendant toute lecture ; ⌫ rend le mode de rotation d'avant), `src/controller/rig.ts` (plancher « autour » 2,5 m pour un
+  `drn:`, 50 m pour les autres) ; tests `gis-drone-model` (4), e2e `drone-play` étape 6 ; docs GRAPHICS-PIPELINE E12a et F1d,
+  BH-API, E2E-CATALOGUE, plan.
+- **Preuve** : **observé et mesuré** : e2e `drone-play` passé en fenêtre sur le M1 Max (run 10, 34 contrôles, 271 s) — en
+  poursuite, autour (à 2,9 m) et tour (à 258 m, champ minimal 2°) le drone au centre de l'image, et son A/B : 25–27 % des
+  pixels de sa boîte changés sans le modèle, 0–1,7 % à côté. Les runs 7–9 ont échoué et l'ont dit : le plancher de 50 m
+  (drone à 8 px), le rideau qui couvrait la vue, ⌫ qui laissait l'orbite autour de la Terre (1,26 km/s), puis une mesure par
+  pixels sombres trop fragile, remplacée par l'A/B.
+- **Non fait** : coût du modèle (non mesuré), réalisateur, vol avec un appareil (S12), hélices qui tournent (disques statiques).
+
+### 2026-12-10 01:55 UTC — D2a : rejouer le vol d'un drone, la caméra à sa nacelle (branche `sig-drone`)
+
+- **Contribution** : une fonction produit tenue par une seule autorité pour l'interface, `__bh` et TARS, avec son automate
+  déclaré (§19 « parcours complets », vérification formelle) ; la caméra posée par le sujet comme pour le trafic, sans
+  `filmEye` ni historique coupé. PLAN-DRONE-AAA D2 (première partie).
+- **Changements** : `src/gis/track-play.ts` (automate, horloge), `src/verify/machines/track-play.ts` (machine),
+  `src/gis/track-playback.ts` (autorité, réglages gardés), `src/gis/api.ts` (`__bh.gis.track`), `src/ai/game-tools.ts` (TARS
+  `gis` `track`), `src/ui/gis-panel.ts` (▶ sur la source et le calque, commandes de la fiche), `src/main.ts` (sujet `drn:`,
+  étape « drone playback » avant la caméra, ⌫, rideau coupé en vue Nacelle), `src/camera/subjectcam.ts` (vue Nacelle :
+  axes et champ de la nacelle, taille minimale), `src/targeting.ts`, `src/input/keymap.ts`, i18n ; docs BH-API,
+  GRAPHICS-PIPELINE F1d, E2E-CATALOGUE, plan.
+- **Preuve** : vérifié statiquement (tsc, Biome, inventaire) ; 7 tests de l'automate (pas contrôlés contre la machine, témoin
+  négatif), 326 unitaires et 66 explorateurs touchés (`check:impact`) au vert ; **observé et mesuré** : e2e `drone-play`
+  (contract) passé en fenêtre sur le M1 Max, 25 contrôles — caméra à 0,02–0,09 cm et ≤ 0,006° de la nacelle à 12, 47 et
+  100 s, champ 48,80° vertical (69,8° en largeur), trou dit, regard libre 10,7° puis rendu, ×4 mesuré ×3,68–3,89, fin,
+  boucle, ⌫ (caméra immobile à 1 mm, champ du joueur rendu), rideau coupé puis rendu.
+- **Non fait** : modèle du drone, vues extérieures vérifiées, réalisateur, vol avec un appareil (S12), « heure du vol » par
+  e2e, temps de préparation (non mesuré), GPX importé, explorateur `track-play-explore` (D6).
+- **Suivant** : D2d — le quadricoptère générique dessiné à la pose de la lecture, puis autour/poursuite/tour cadrés par e2e.
+
+### 2026-12-10 01:15 UTC — D1 : la trace d'un vol de drone en 3D dans le SIG (branche `sig-drone`)
+
+- **Contribution** : un objet SIG nouveau dans le socle raster (§7, §19 « monde vivant ») : une petite passe post-affichage,
+  testée contre la profondeur de la scène, sans historique temporel, rien encodé quand elle ne sert pas. PLAN-DRONE-AAA D1.
+- **Changements** :
+  - `src/gis/lines.ts`, `lines-pass.ts`, `src/shaders/gis-lines.wgsl` : segments de largeur en pixels avec un bord sombre,
+    rideaux jusqu'au sol, cachés derrière la scène (`sceneDepth`) et sur l'appareil ; `renderer.ts` les encode après `gis drape` ;
+  - `src/gis/kml.ts`, `model.ts`, `service.ts` : `gx:Track` et `gx:MultiTrack` dessinés comme lignes, chaque trace reliée à son
+    vol du paquet (ou à son `gx:Track`) ; `api.ts` : `__bh.gis.state()` dit `lines` et `tracks` (trous) ;
+  - `src/gis/track.ts`, `track-read.ts` : trous seulement aux coupures explicites pour KML et GPX, dérivée non uniforme ;
+  - atelier (dépôt à part) : `gx:MultiTrack` par vol troué, Douglas–Peucker temporel (SED), orbite d'essai adoucie ;
+  - docs : GRAPHICS-PIPELINE F1d, BH-API, E2E-CATALOGUE, PLAN-DRONE-AAA (encadrés « Fait »), carnet des coûts.
+- **Preuve** : vérifié statiquement (tsc, Biome, `check-wgsl` 97/97, `pipeline-inventory --check`) ; 222 tests unitaires du SIG ;
+  **observé et mesuré** : e2e `drone-track` (contract) passé en fenêtre sur le M1 Max — trace vue à ≥ 7/8 points, ombre ≥ 6/8,
+  cachée derrière un bloc de 87 m, caché → aucune passe ; coût des traits et rideaux sous le bruit (−0,50 / +0,10 ms).
+  Atelier : 4 tests, écart de la trace relue par le jeu ≤ 0,49 m.
+- **Non fait** : kerr-mini, A/A SIG fermé contre `main`, repères de temps, points de décollage/atterrissage, couleur par attribut,
+  lignes dans les rendus Studio hors ligne (comme le drape), GPX horodaté importé (perd ses temps en GeoJSON). Explorateur : D6.
+- **Suivant** : D2 — ▶ dans le calque (`TrackPlay`), le drone sujet `drn:` (nacelle, autour, poursuite, tour, réalisateur), son
+  modèle générique.
 
 ### 2026-12-10 00:12 UTC — Le banc sur tous les domaines nouveaux, les contrats de nuit verts sur kerr-mini
 
@@ -229,6 +462,36 @@ Observé (kerr-mini) : les six contrats.
 **Limites.** Restent sous le seuil de 90 % : `combat` (48 %), `vessels` (38 %) et `rooms` (44 %). La CI de nuit les montrera en rouge
 jusqu'à ce que leurs explorateurs voient ce qu'ils gardent. `aar-law` n'a pas encore de score. Les dettes de la carte et les
 pistes de renforcement sont dans les fichiers `mutation-<domaine>.json` (survivants).
+
+### 2026-12-10 00:01 UTC — Plan : les vols, photos et scans d'un drone dans le SIG (branche `sig-drone`)
+
+- **Contribution à la destination** : du contenu réel préparé avant la frame, sans second système.
+  - Ce plan étend le SIG (PLAN-GIS-VIEWER-AAA) : la lecture d'une trace est un automate du SIG, à côté des animations d'objets.
+  - La caméra est posée par le chemin existant de `filmEye`.
+  - Sections de la stratégie concernées : §19.9 (replay visuel), §19.13 (parcours), §18 (meshoptimizer, KTX2 existant), §7.16 (préparer le contenu).
+- **Réalisé** :
+  - [docs/PLAN-DRONE-AAA.md](docs/PLAN-DRONE-AAA.md) : analyse du code et des données, contrat du paquet `kerr-drone` v1, lots T0–T5 de l'atelier et D0–D7 du jeu, budgets, décisions ;
+  - la ligne dans la carte des docs ;
+  - aucun fichier de `src/` ni de test changé.
+  - Révisé le même jour selon Sam : pas de vidéo du drone, ▶ dans le calque SIG et non dans le lecteur de replay, l'atelier dans un dépôt git local à part sans données du drone, l'heure du vol en option, la bande de sol et Draco traités dans l'atelier.
+- **Preuves** : documenté, aucune mesure de rendu, aucun e2e.
+  - Faits du jeu lus dans le code :
+    - le lecteur glTF refuse Draco (`gis/gltf.ts:113`) ;
+    - les images des objets sont réduites à 512² (`ship.ts:438`) ;
+    - `gx:Track` et `PhotoOverlay` ne sont pas dessinés (`gis/kml.ts:135–138`) ;
+    - `filmEye` pose la caméra sans remettre l'historique temporel à zéro (`main.ts:10665`, `controller/rig.ts:238`) ;
+    - les animations SIG ont leur ▶ dans la fiche (`gis/anim-play.ts`, `ui/gis-panel.ts:2343`) ;
+    - `prepareRoute` est déjà utilisé hors du Studio.
+  - Faits du drone mesurés dans l'atelier (9–10 déc., ce Mac) :
+    - la règle de hauteur, contre le LiDAR HD ;
+    - le champ 69,8° × 42,9°, calibré par OpenSfM ;
+    - le GLB d'ODM : Draco, `CESIUM_RTC`, 32 textures 2048², 251 418 triangles ;
+    - le DSM ≈ +1,0 m au-dessus du LiDAR.
+- **Limites / transitions restantes** :
+  - les budgets du §8 du plan sont des objectifs ;
+  - le rendu des lignes en altitude se choisit par la mesure à l'ouverture de D1 ;
+  - aucune donnée réelle n'entre dans le dépôt public : données d'essai synthétiques.
+- **Suite** : réponses de Sam aux questions ouvertes (§9.2), puis T0 + D0.
 
 ### 2026-12-09 22:32 UTC — La preuve dans la gestion du projet : carte, fraîcheur au pre-push, suite parallèle, un domaine de mutation par explorateur, contrats de nuit
 
@@ -1473,6 +1736,22 @@ mission dans le monde de l'explorateur, V7).
 - Limites / transitions restantes · Aucune correction du jeu dans ce lot : les 51 causes sont des défauts constatés, pas corrigés. L'accessibilité de chaque cause depuis l'UI n'est pas vérifiée (V3). Explorateur limité au F-35 en vol, sans mission/combat (`warAuto` absent de l'alphabet), A320 et vaisseaux seulement par changement d'appareil. Les gardes textuelles et modèles écrits à la main restent en place jusqu'à leur remplacement domaine par domaine (V10). Pas d'e2e lancé, aucun coût de rendu concerné.
 - Suite · V2 après la décision D1 de Sam (« le dernier ordre l'emporte » + refus après éjection) : un arbitre unique du guidage, puis l'union discriminée, les 51 causes sorties de la ligne de base, VOL-AVIONS et cours à jour.
 
+### 2026-12-07 19:29 UTC — Canigou : tuiles fines absentes depuis Marseille, vérifiées
+
+- Contribution à la destination · §19, couverture utile du relief visible et diagnostic avant modification du transport atmosphérique.
+- Réalisé · Après la remarque de Sam, branche média `CANIGOU_PROBE=1` : comparaison du même sommet et des mêmes empreintes depuis Marseille, puis en vue locale. Aucun changement de streaming produit.
+- Preuves · kerr-mini `20261207-202441-canigou-tiles`, sonde passée, 143 s : à une empreinte de 12 m, seulement z7 / 901 m de résolution effective depuis Marseille, hauteur 2 403 m ; près du massif, z14 pondéré, 12,46 m effectifs, hauteur 2 774 m. [JSON et compte rendu](docs/progress/canigou-marseille/README.md). Le déficit de 371 m dépasse l'émergence modélisée de 241 m ; le point à 2 403 m reste sous l'horizon dans le même modèle. L'attente pré-compilation ajoutée au média est désormais observée en navigateur.
+- Limites · Pas d'absence totale de relief : des tuiles grossières sont publiées. Cache raster GPU final non relu, profil complet et occultation non prouvés. Le passage de la sonde de données ne transforme pas l'échec optique précédent en réussite. Typage et Biome passent ; pas de gain revendiqué.
+- Suite · Préserver les crêtes lointaines dans les données/LOD du regard avant de retenter la silhouette réfractée.
+
+### 2026-12-07 19:21 UTC — Canigou depuis Marseille : calcul et preuve optique séparés
+
+- Contribution à la destination · §19, qualité du paysage terrestre et validation du transport atmosphérique existant R4, sans nouveau chemin de rendu.
+- Réalisé · Calcul WGS84 + géoïde, alignements 2027, outil média `canigou-marseille`, tests ciblés. Caméra exacte `film.eye`, vrai canevas 1280×720, ancrage terrestre réappliqué après chaque changement de date. [Compte rendu, captures et chiffres](docs/progress/canigou-marseille/README.md).
+- Preuves · kerr-mini `20261207-201653-canigou-view` : table 1 018,91 m contre CPU 1 018,74 m, 0 erreur GPU ; 93 s pour le test. **Échec optique** : contraste on/off 5 %, seuil 20 %, silhouette non identifiée ; A/A 0,34 %. Calcul ponctuel et table ne prouvent pas le profil montagneux dessiné. Typage, Biome, deux tests unitaires, preuves formelles et inventaire contrôlés.
+- Limites · Pas de correctif produit, pas de gain revendiqué. La résolution/couverture du relief à 253 km est une hypothèse non démontrée ; sensibilité de la sonde de silhouette à valider indépendamment. Attente de compilation avant préparation d'air ajoutée après le run, non relancée en navigateur.
+- Suite · Lire la hauteur/profondeur effectivement consommée au massif et isoler la chaîne relief → relèvement → occultation avant toute promesse visuelle.
+
 ### 2026-12-07 18:25 UTC — Budget CPU A320 mesuré après la suite parallèle
 
 - Contribution à la destination · Vérification de l’expérience complète (§19) et séparation des preuves fonctionnelles et des mesures. Le run Pages `47881030469` sur `da5319c9c` échouait sur un seul chronométrage A320, 571,6 µs pour un seuil de 500 µs, pendant la suite parallèle (3 553 tests passés).
@@ -1495,12 +1774,46 @@ mission dans le monde de l'explorateur, V7).
 - Preuves · Construction déterministe, 183 tests unitaires SIG, TypeScript, Biome, preuves formelles et inventaire graphique. Les témoins unitaires distinguent le câble relié d’un crochet décalé et le masque du pied du masque sous la flèche. E2E `gis-anim` sur kerr-mini, `20261207-145906-cranes-of-the-world` (2/2), puis `20261207-150734-cranes-world-footprints` (1/1 ciblé après les ajustements de repère et de masque, cinq sites capturés, zéro erreur JS).
 - Limites · Les dimensions de repli, les orientations sans source et les cycles restent illustratifs. Le TK 16 représente sa famille d’époque. Le coût GPU propre aux modèles et le rendu des autres sites n’ont pas été mesurés. Un essai local des captures a atteint son délai d’attente du décor à Bremerton. L’essai final sur kerr-mini a capturé les cinq sites.
 
+### 2026-12-07 13:42 UTC — Débloquer la préparation de l’air de promo-earth-effects
+
+- Contribution à la destination : fiabilité du tournage et vérifiabilité des effets terrestres (§19, R2/R6) ; aucun changement du rendu produit ni de ses contrats.
+- Cause : échec envoyé par Sam, run `20261207-142905-dash-142905`, 60 s avant l’image 0. Le prédicat global ne disait pas quelle table manquait. Les constructeurs CPU avancent par tranches dans `renderer.writeParams` ; une scène figée/convergée peut ne plus y passer. Diagnostic sur le mini : transmittance publiée, réfraction à 128 lignes hautes et 974/4 096 entrées du limbe au premier relevé.
+- Réalisé : le média demande `__bh.touch()` et huit images non filmées par `converge(8)` pendant l’attente, sans pas de simulation. **Plafond final toujours 60 s**, état de chaque table et des constructeurs journalisé et conservé ; erreur détaillée. `earthEffectAirReady` vérifie activation, publication, profil et hauteur du mirage. Témoins positif/négatif ajoutés (table incomplète/désactivée, mauvais profil, hauteur périmée). Aucun nouveau système du jeu ni graphe de production modifié. Référence vidéo, leçon E2E, plan et carnets mis à jour.
+- Preuves : **aperçu HDR10 PASS sur kerr-mini**, run `20261207-143734-effects-air-check`, 3 s / 72 images / six plans, 18 captures, 0 dérive de réglage, 0 erreur JS/GPU. Réfraction publiée au compteur de film 0 ; `warmSea@30.0` et `inversion@30.0` publiés. `cuts.json › renderMs` : médiane 897 ms, p95 1 085 ms, max 1 381 ms ; test 100,6 s. Source locale : `remote-results/20261207-143734-effects-air-check/`, log `remote-results/effects-air-check.log`, captures examinées et montrées dans T3. Cinq tests unitaires du média PASS, TypeScript ciblé, Biome, preuves formelles (0 violation), inventaire du pipeline réussis. Les changements UI d’une autre session signalés par `proof-impact` sont hors de ce correctif.
+- Limites : aperçu avec **PROMO_WAIT=0**, plusieurs données de décor encore manquantes ; pas de final de 76 s ni de gain de performance revendiqué. Arcs partiels sur les images, exposition et qualité des mirages à revoir au rythme du film ; cette réussite valide le déblocage et les six captures, pas leur qualité promotionnelle finale. L’avertissement de pull distant n’est pas la cause : le code de l’arbre a été envoyé par rsync, aucun stash/commit distant fait.
+- Suite : refaire le film complet avec `PROMO_WAIT=1` et juger la qualité des plans avant publication.
+
 ### 2026-12-07 13:42 UTC — Grues à tour OpenStreetMap dans le SIG
 
 - Contribution à la destination · G4-3D et stratégie §§7.16, 19.11 et 20. Le contenu géoréférencé est préparé hors image, puis chargé par le SIG sur le sol WGS84 avec le moteur d’animation existant.
 - Réalisé · [KMZ](assets/gis-samples/osm-tower-cranes.kmz) hors ligne et [extrait OSM](assets/gis-samples/osm-tower-cranes.json) ODbL du 7 déc. à 13:33:21 UTC. 349 objets (311 nœuds, 37 chemins, 1 relation), tous porteurs des deux tags demandés. Un modèle GLB dérivé du témoin `gis-anim`, cycle de 48 s, déclenché à 450 m, placé et dimensionné à partir des attributs disponibles. `building_mask=off` préserve les bâtiments sous la flèche. L’exemple suit les chemins existants du panneau, de `__bh.gis` et de TARS.
 - Preuves · L’API OSM confirme le nœud de Hirtshals à 41 m de hauteur et 60 m de portée. Le KMZ de 42 916 octets est reproductible depuis l’extrait local. Les 182 tests unitaires SIG passent, le typage TypeScript réussit, les graphes ne signalent aucune violation et l’inventaire du pipeline est régénéré. E2E `gis-anim`, kerr-mini, run `20261207-143920-gis-osm-cranes` sur `f97639cfe` + lot local, 2/2 (témoin des poses, ouverture à Hirtshals, dimensions, animation et pause), 0 erreur JS.
 - Limites et suite · Centres de boîtes englobantes pour les chemins et relations. Dimensions de repli explicites, modèle et mouvement illustratifs. L’extrait s’actualise avec `bun scripts/build-gis-cranes.ts --refresh`. Coût GPU dédié et rendu des 349 sites non mesurés. Vérification visuelle limitée à Hirtshals et au témoin de Chamonix.
+
+### 2026-12-07 12:56 UTC — Promo earth effects : montrer l’optique atmosphérique existante
+
+- Contribution à la destination : contenu de présentation de l’expérience terrestre (§19) et réutilisation des contrats de réfraction/météo R2/R6 ; aucune passe, ressource, API, action ni réglage du produit ajouté ou modifié.
+- Étudié : `scripts/media/sky-showcase.e2e.test.ts`, `tests/e2e/sunset-sun-rays.e2e.test.ts`, `mirage-sun`, `mirage-tables`, `refraction-wgs84`, la fiche R6, `trace.wgsl` (`rainbowPhase`, pluie éclairée, `airBend`, `mirageTrue`), `renderer.updateMirage/weatherParams`, `weatherHere` et `film.eye`/`FilmClock`. Points retenus : pluie à base haute et ciel fragmenté pour éclairer l’arc ; profils de mirage illustratifs, appliqués au Soleil ; table à attendre au profil **et** à la hauteur MSL de l’œil ; la source météo composée ne doit pas être remplacée par une grille de prévision ni fondue pendant le début du plan.
+- Réalisé : `scripts/media/promo-earth-effects.e2e.test.ts`, recettes dans `tests/e2e/lib/promo-earth-effects.ts`, six plans / 76 s (Tarifa et Atlantique au large de Biarritz). Dates résolues par les éphémérides du jeu, intervalle solaire conservé quand `PROMO_S` change, pré-roll nul ; ciel à sous-échantillonnage ×1, flou et reflets d’objectif coupés. Trois gros plans à 2°, 30 m MSL, exposition mesurée puis tenue, profils via `settings.mirage`, sans surcharge de shader forçant la pluie au soleil. Attente des tables, suivi des réglages et de la météo, contrôles JS/GPU ; 18 images prévues et index `effects.json`. Catalogue, référence et plan des vidéos mis à jour.
+- Preuves : TypeScript ciblé incluant le média et Biome ; quatre nouveaux tests (`tests/promo-earth-effects.test.ts`) du solveur (bracket traversé et refus d’une fenêtre impossible), des orientations d’arc-en-ciel et des conditions de mer/mirages ; avec le réalisateur et les contrôles de bannière, **22 PASS / 1 SKIP préexistant / 0 échec**, puis catalogue **3 PASS**. `check:proofs` : 0 violation ; `proof-impact` : aucun graphe signalé ; `pipeline-inventory --check` et `git diff --check` réussis. Horaires solaires calculés, pas observés à l’image.
+- Limites : aucun E2E navigateur ni encodage de ce nouveau film, les deux Macs du labo étant occupés par les films de paysages au contrôle. Visibilité des arcs, rayons, déformations, saturation et qualité cinématique non observées ; coûts non mesurés. Pas de mirage du terrain ni de nouvelle ondulation thermique générale : ces phénomènes ne sont pas livrés par ce lot. Un film qui passe prouve sa préparation et sa capture, pas une détection optique des phénomènes.
+- Suite : lancer `PROMO_S=12 PROMO_WAIT=1 bun run e2e promo-earth-effects` une fois le labo libre ; examiner les 18 images puis les mouvements à la cadence réelle avant un final HDR.
+
+### 2026-12-07 12:40 UTC — Promo landscape earth : paysages du monde
+
+- Contribution à la destination : présentation de l’expérience terrestre (§19) par de nouveaux parcours média, sans changement du renderer, des réglages communs ni des contrats caméra du jeu.
+- Réalisé : `scripts/media/promo-landscape-earth.e2e.test.ts`, outil `tool-media` distinct de `promo-landscape` ; douze lieux sur six continents (Lofoten, Dolomites, Santorin, Wadi Rum, Namib, Rio, Torres del Paine, lac Moraine, Ha Long, Fuji, Everest, Milford Sound). 120 s par défaut, dix secondes par lieu, arcs/approches/montées à trois clés, champ variant de deux degrés. Même profil que `promo-earth`, aucune image spatiale, 36 images de contrôle et `landscapes.json` conservés. Catalogue et `VIDEOS-PROMO.md` mis à jour avec commandes et sources géographiques.
+- Preuves : contrôles rapides Biome et TypeScript ciblé incluant le média ; 18/18 tests existants du réalisateur et du catalogue, `check:proofs` (0 violation), `proof-impact` (aucun graphe impacté), `pipeline-inventory --check`. Échantillonnage hors navigateur de 241 poses par parcours via `pathAt` : valeurs finies, hauteurs et champs dans les bornes prévues. Éphémérides du jeu : les douze dates donnent un Soleil entre 3 et 30° ; heures de Wadi Rum, Namib et Fuji ajustées avant tournage pour sortir du crépuscule. Hauteur solaire assertée au départ de chaque plan. Ce sont des contrôles calculés, pas des observations du rendu.
+- Limites : aucun E2E navigateur ni encodage lancé ; dégagement du relief, ombres locales, qualité des données mondiales et beauté des compositions non observés ; coûts de tournage non mesurés. Les abandons d’attente de données sont signalés, sans rendre le film bloquant sur ce critère comme `promo-earth`.
+- Suite : filmer avec `PROMO_WAIT=1`, examiner les 36 images en pleine définition et les mouvements à la cadence du film, ajuster seulement les plans dont le rendu le demande.
+
+### 2026-12-07 12:20 UTC — Promo landscape : douze paysages terrestres
+
+- Contribution à la destination : contenu de présentation de l’expérience terrestre (§19), réutilisant le réalisateur et le profil de `promo-earth` ; aucun changement du renderer ni gain de performance revendiqué.
+- Réalisé : `scripts/media/promo-landscape.e2e.test.ts`, outil `tool-media`, douze plans lents France/USA, sans plan spatial ni appareil visible ; 96 s par défaut, mêmes réglages `PROMO_*`, douze images médianes et index `landscapes.json`. Référence et commande dans `docs/VIDEOS-PROMO.md`, entrée dans `docs/E2E-CATALOGUE.md`.
+- Preuves : Biome du fichier, typecheck du dépôt et typecheck ciblé incluant le nouveau média (hors du `tsconfig.json` habituel), 18/18 tests existants du réalisateur et du catalogue, `check:proofs` (0 violation), `proof-impact` (aucun graphe impacté) et `pipeline-inventory --check` réussis. Les contrats caméra du jeu restent inchangés : seuls de nouveaux parcours média consomment `path`/`film.eye`.
+- Limites : aucun tournage E2E lancé, cadrages, reliefs, lumière et continuité des données non observés ; temps de production non mesuré. Les attentes de données abandonnées sont signalées sans bloquer, comme dans `promo-earth`.
+- Suite : filmer avec `PROMO_WAIT=1`, regarder les douze images à pleine définition et les mouvements au rythme du film avant de choisir un final.
 
 ### 2026-12-07 01:43 UTC — CI : traduction du refus d'appontage F-35
 

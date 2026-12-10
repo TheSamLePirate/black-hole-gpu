@@ -32,7 +32,9 @@ export const GUIDANCE_HOLES: readonly string[] = [];
 //   - not reached as the graph says: the title's « mode:plane » to the challenges (its Challenges tab shows no challenge panel),
 //     the title's airport (its button opens the airport's launch screen first), the Tab held (the wheel not seen at 500 ms), and two
 //     of the F-35 wheel's entries two levels down (Fleet › Fleet management…, Lessons & challenges › Views of exception: the
-//     walk looks one level down).
+//     walk looks one level down);
+//   - (10 Dec 2026, PLAN-DRONE-AAA D3) the GIS's « Voir depuis la photo »: from the GIS panel (itself a hole here) with a photo
+//     imported — walked by its real click in e2e drone-photos.
 // A ratchet: a hole may be walked one day (then taken out of here), no walked transition may become one.
 export const UI_WALK_HOLES: ReadonlySet<string> = new Set([
   "t-intro-title",
@@ -47,4 +49,5 @@ export const UI_WALK_HOLES: ReadonlySet<string> = new Set([
   "t-game-wheel",
   "t-wheel-fleet",
   "t-wheel-views",
+  "t-gis-photo-view",
 ]);

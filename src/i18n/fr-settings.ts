@@ -1603,7 +1603,8 @@ export default {
   Esc: "Échap",
   "Closes the panel on top; with nothing open, the pause menu (the time stops): resume, save, load, settings":
     "Ferme le panneau du dessus ; si rien n'est ouvert, le menu pause (le temps s'arrête) : reprendre, sauvegarder, charger, réglages",
-  "Stops a cinematic (flying: releases the controls)": "Arrête une cinématique (en vol : relâche les commandes)",
+  "Stops a cinematic or a drone's flight played (flying: releases the controls)":
+    "Arrête une cinématique ou le vol d’un drone rejoué (en vol : relâche les commandes)",
   "Quick save · quick load": "Sauvegarde rapide · chargement rapide",
   "Undo · redo": "Annuler · rétablir",
   "This sheet": "Cette fiche",

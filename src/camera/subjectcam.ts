@@ -43,6 +43,10 @@ export interface SubjectPose {
   ax: [Vec3, Vec3, Vec3];
   length: number;
   kind: "air" | "sea" | "space";
+  /** framed by the views about it as at least this long [m] (default 5) */
+  minLength?: number;
+  /** its own camera (a drone's gimbal — PLAN-DRONE-AAA D2): the aboard view looks through it, with its field */
+  eye?: { ax: [Vec3, Vec3, Vec3]; vfov: number; aspect: number };
 }
 
 const sub = (a: Vec3, b: Vec3): Vec3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
@@ -60,7 +64,15 @@ export function subjectPose(s: Settings, b: Body, t: number): SubjectPose | null
   if (isSubject(b)) {
     const st = craftSubjects.state(b, t);
     if (!st) return null;
-    return { X: st.pos, V: st.vel, ax: st.ax, length: st.length, kind: String(b).startsWith("ais:") ? "sea" : "air" };
+    return {
+      X: st.pos,
+      V: st.vel,
+      ax: st.ax,
+      length: st.length,
+      kind: String(b).startsWith("ais:") ? "sea" : "air",
+      minLength: st.minLength,
+      eye: st.eye,
+    };
   }
   if (isCraft(b)) {
     const p = fleet.pose(b, t);
@@ -114,7 +126,9 @@ function subjectLook(this: CameraController, dyaw: number, dpitch: number) {
 function subjectStep(this: CameraController, dt: number): boolean {
   // (the airport's view: its director places the eye — controller/airportview.ts)
   if (this.s.subjectView === "airport" && airportState()) return airportStep(this, dt);
-  if (!this.subjectActive() || (this.s.subjectView !== "tower" && !(this.s.issView !== "off" && this.s.target === "iss"))) {
+  // (a drone's gimbal — PLAN-DRONE-AAA D2 —: its own field, kept as the tower's and the ISS cameras' are)
+  const ownLens = this.s.subjectView === "aboard" && String(this.s.target).startsWith("drn:");
+  if (!this.subjectActive() || (this.s.subjectView !== "tower" && !ownLens && !(this.s.issView !== "off" && this.s.target === "iss"))) {
     // (the lens given back when the tower is left)
     if (this.subject.fov0 !== null) {
       this.fovTarget = this.subject.fov0;
@@ -137,7 +151,7 @@ function subjectStep(this: CameraController, dt: number): boolean {
   if (!P) return false;
   const L = this.subject;
   const [left, up, nose] = P.ax;
-  const lenM = Math.max(P.length, 5);
+  const lenM = Math.max(P.length, P.minLength ?? 5);
   const turn = (f: Vec3, u: Vec3, yaw: number, pitch: number): { f: Vec3; u: Vec3 } => {
     // (the head turned: about the craft's up by the yaw, then about its right by the pitch)
     const a = (yaw * Math.PI) / 180,
@@ -164,6 +178,19 @@ function subjectStep(this: CameraController, dt: number): boolean {
     if (L.fov0 === null) L.fov0 = s.fov;
     const aspect = typeof innerWidth === "number" && innerHeight > 0 ? innerWidth / innerHeight : 16 / 9;
     this.fovTarget = (2 * Math.atan(Math.tan((fr.fovDeg * Math.PI) / 360) / aspect) * 180) / Math.PI;
+    L.q = null;
+  } else if (s.subjectView === "aboard" && P.eye) {
+    // (a drone's gimbal — PLAN-DRONE-AAA D2, Sam's S8/S9/S11 —: the eye at the camera under its body, looking along the camera's
+    // line of sight with the picture's up; the drag turns the head about it (free look), a view chosen again gives it back; the
+    // field the drone's — its picture's width kept, the window's shape setting the vertical —, the player's given back on leaving)
+    X = comb(P.X, P.ax, [0, -0.08, 0.1]);
+    const h = turn(P.eye.ax[2], P.eye.ax[1], L.yaw, L.pitch);
+    fwd = h.f;
+    upV = h.u;
+    if (L.fov0 === null) L.fov0 = s.fov;
+    const aspect = typeof innerWidth === "number" && innerHeight > 0 ? innerWidth / innerHeight : 16 / 9;
+    const halfW = Math.atan(Math.tan((P.eye.vfov * Math.PI) / 360) * P.eye.aspect);
+    this.fovTarget = (2 * Math.atan(Math.tan(halfW) / aspect) * 180) / Math.PI;
     L.q = null;
   } else if (s.subjectView === "aboard") {
     // the eye: an aircraft's cockpit (ahead, a little up), a ship's bridge (aft of the middle, high), a spacecraft's nose

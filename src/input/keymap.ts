@@ -578,7 +578,11 @@ export const KEYMAP: KeySection[] = [
         text: "Closes the panel on top; with nothing open, the pause menu (the time stops): resume, save, load, settings",
         bind: [codes("system", "Escape", "pause")],
       },
-      { keys: "⌫ Backspace", text: "Stops a cinematic (flying: releases the controls)", bind: [scene("Backspace", "stopCinematic")] },
+      {
+        keys: "⌫ Backspace",
+        text: "Stops a cinematic or a drone's flight played (flying: releases the controls)",
+        bind: [scene("Backspace", "stopCinematic")],
+      },
       { keys: "F5 · F9", text: "Quick save · quick load", bind: [codes("system", "F5", "quickSave"), codes("system", "F9", "quickLoad")] },
       { keys: "⌘Z · ⇧⌘Z", text: "Undo · redo" },
       { keys: "?", text: "This sheet", bind: [scene("?", "help")] },

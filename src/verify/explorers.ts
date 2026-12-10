@@ -221,6 +221,21 @@ export const EXPLORERS: readonly ExplorerEntry[] = [
     lot: "Carte",
     guards: ["src/input/", "src/ui/controls-screen.ts"],
   },
+  {
+    // (PLAN-DRONE-AAA D6, 10 Dec 2026)
+    file: "track-play-explore.test.ts",
+    title:
+      "Le vol d'un drone rejoué : ▶, ⏸, glisser, vitesse, vues, heure du vol, ⌫, appareil pris, SIG caché, calque retiré — par le calque, __bh et TARS (TRK-1…7)",
+    lot: "PLAN-DRONE-AAA D6",
+    guards: [
+      "src/gis/drone-session.ts",
+      "src/gis/track-playback.ts",
+      "src/gis/track-play.ts",
+      "src/gis/track.ts",
+      "src/gis/api.ts",
+      "src/verify/machines/track-play.ts",
+    ],
+  },
 ];
 
 /** A guard's test on a path: a prefix, or a regular expression's source when it starts with « ^ ». */

@@ -22,9 +22,20 @@ export const VERTEX_COLOUR_MATERIAL = 199;
 export const PICTURE_MATERIAL = 200;
 /** the GIS array's layers (ship.ts GIS_PICTURE_LAYERS) */
 const PICTURE_LAYERS = 64;
-/** A picture's material: its layer and its addressing along u, v. */
+/** (PLAN-DRONE-AAA D4) a GPU-compressed picture's material (a KTX2 — a drone scan's): 800 + its layer in the compressed array
+ *  (ship.ts gisKtxPicture, 1024², BC7 or ASTC) + 128 × its addressing: 800…1951. Its layer comes as KTX_LAYER_BASE + layer. */
+export const KTX_MATERIAL = 800;
+export const KTX_LAYERS = 128;
+export const KTX_LAYER_BASE = 1000;
+/** A picture's material: its layer (≥ KTX_LAYER_BASE: the compressed array's) and its addressing along u, v. */
 export function pictureMaterial(layer: number, wrap: readonly number[] = [0, 0]): number {
-  return PICTURE_MATERIAL + layer + PICTURE_LAYERS * (3 * (wrap[0] ?? 0) + (wrap[1] ?? 0));
+  const w = 3 * (wrap[0] ?? 0) + (wrap[1] ?? 0);
+  if (layer >= KTX_LAYER_BASE) return KTX_MATERIAL + (layer - KTX_LAYER_BASE) + KTX_LAYERS * w;
+  return PICTURE_MATERIAL + layer + PICTURE_LAYERS * w;
+}
+/** Is a vertex's material a GIS object's: a flat colour (90), vertex colours (199), a picture (200…775), a compressed one (800…1951). */
+export function isGisMaterial(m: number): boolean {
+  return Math.round(m) === 90 || (m > 198.5 && m < 775.5) || (m > 799.5 && m < 1951.5);
 }
 /**
  * (G4-3D, transparency) A material's alpha word — the vertices' ambient occlusion float of a flat colour or a picture (ship.wgsl

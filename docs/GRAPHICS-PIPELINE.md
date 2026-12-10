@@ -66,6 +66,26 @@ n'est ajouté ; seul le contenu du décor change.
 
 ### Films image par image : la boucle tenue, l'horloge du film (2 décembre 2026, PLAN-VIDEOS-PROMO PV0) — code, mesuré sur kerr-mini
 
+**Sonde Canigou, 7 décembre 2026** (`3eeda2312` + outil média local) : kerr-mini, run
+`20261207-201653-canigou-view`, 1280×720 natif, champ exact 2° (`film.eye`), air 8 °C / 1 022 hPa / RH 0,425,
+œil 162 m MSL. Table R4 publiée : relèvement à 252,8 km / 2 784,66 m = **1 018,91 m** (CPU **1 018,74 m**).
+Le sol relevé ne produit pas de silhouette identifiable ; le critère optique du média échoue. Accord de table ≠ preuve
+d'occultation du massif. Aucun pipeline modifié, aucun coût de passe mesuré. [Captures et limites](progress/canigou-marseille/README.md).
+Sonde de couverture suivante, même machine/arbre, `20261207-202441-canigou-tiles` : à l'emplacement du sommet,
+`earthTiles.heightAt(q, 12, true)` ne trouve que z7 depuis Marseille (résolution 901 m, h MSL 2 403 m), contre z14 pondéré
+en vue locale (résolution 12,46 m, h 2 774 m). Les tuiles fines manquent donc depuis Marseille. La portée géométrique des
+anneaux ne garantit pas la conservation de la crête ; hauteur interpolée du cache GPU non relue. [Mesures](progress/canigou-marseille/tile-profile.json).
+
+**Préparation des tables d’air, 7 décembre 2026** (`f97639cfe` + correction non commitée de `promo-earth-effects`) :
+les constructeurs de réfraction/transmittance avancent par tranches dans `writeParams`. Pendant un film figé, demander
+une image sans invalider une scène convergée peut ne plus les faire avancer. Le média demande maintenant `touch()` et
+`film.converge(8)` pendant cette préparation (plafond 60 s), sans pas de simulation ni capture. Aucune passe ni ressource ajoutée.
+Source : échec `20261207-142905-dash-142905`, puis aperçu `20261207-143734-effects-air-check` sur **kerr-mini** :
+réfraction publiée après un premier relevé à 974/4 096 entrées du limbe, compteur du film toujours à 0 ; six plans / 72 images,
+3 s HDR10 720p24, ratio 1, raster 1, ombrage every, sous-échantillonnage 1. `cuts.json › renderMs` : médiane **897 ms**,
+p95 **1 085 ms**, maximum **1 381 ms**. **PROMO_WAIT=0**, décor encore incomplet : mesure de cet aperçu technique seulement,
+aucune comparaison ni promesse de cadence ou de qualité finale. Le film complet de 76 s avec attente des données reste à faire.
+
 Pour les vidéos promotionnelles (`__bh.film`, mode promo du réalisateur des e2e), la boucle (`main.ts`, `filmHold`) ne dessine
 **que les images demandées** : `frame()` avance la simulation de 1/fps s puis laisse passer une seule image. Aucune image de
 convergence ne passe sur la scène figée, si bien que l'image capturée est bien celle du pas, avec son mouvement. Pendant un film :
@@ -1371,7 +1391,7 @@ R reconstruction/sortie, S ombres/sondes amorties, Z hors budget (diagnostic, ch
 | E3 | `resolve` | `resolve` | toujours | → **`hdr` mip 0** rgba16f | R |
 | E4 | `denoise` ×4 | `atrous` | convergence ≥ 2 spp ou offline | `hdr` ↔ `denoise` | R |
 | E9 | `occlusion depth` | `occlusion` | toujours ; **avant le temporel depuis J1-5** (12 nov. : l'appareil s'y teste et s'y écrit) | `moments`, `stamps`, nuages → **`sceneDepth`** f32 → l'appareil, tous les composites | R |
-| E12a | `ship: shadow map`, `ship: shading (MSAA)` (**4 à 5 ms sur kerr-mini pour son MSAA 4×**, mesuré le 14 nov. par `SHIP_MSAA` 1 contre 4 — PROBLEMES), `ship: own mask`, **`ship: motion`**, **`ship: into the scene`**, `ship: hull distance`, `ship: thrusters and plasma` | `ship.wgsl` (`ship.ts` `encodeShip`, `encodeCompose` ; `renderer.ts` `encodeShipNow`) | **PLAN-J1 J1-5 (12 nov.)** : image vivante, `renderer.shipInScene` (allumé), les pipelines de la composition compilées (async, sinon E12) | comme E12 — **et, depuis PLAN-J3 J3-2 (13 nov.), la coque (`fs`), les traînées (`trailFs`), les flammes (`plumeFs`), le halo des feux (`lampFs`, transmittance seule) et les verrières (`fsJetGlass`) vus à travers l'air de leur distance** : la table aérienne du traceur (`aerialTex`, liaisons 41–43 de `ship.wgsl`, `shipAir` : c × T + L × alpha, au-delà de 50 m), sa portée et l'échelle en `sh[12]` (écrites par `keyLight` dans `envBuf` + 7, recopiées par `envSH`), `S.air.z` 1 quand la table est écrite cette image (`renderer.shipAirAllowed`) ; les traînées sans leur ancien `exp(−d/120 km)` —, puis `ship: motion` (hors cockpit : les maillages opaques une fois, une seule échantillon, la pose d'avant par clé d'instance — `motionVs/motionFs` → boîte `rgba32float` : px vers l'image d'avant, z 1 / 2 sans historique + 4 × instance, distance [M]) ; `ship: into the scene` (`composeColor`, `composeSurface`, sur la boîte) : où l'image de l'appareil est opaque (alpha 1 et surface du mouvement), sa couleur → **`hdr`** (avant le temporel), sa distance → `sceneDepth` (min), les étoiles splattées dessous effacées (`stars`) ; son mouvement (w 1 : l'appareil ; z 1, ou 2 depuis le cockpit — sous son masque, sans historique) → `terrain raster motion` ou, sans visibilité de la Terre, **`craft motion`** (cible du renderer) ; son identité (objet 2²⁰ − 1 − instance, génération `ship.craftGen`) → `terrain raster identity`  (copiée entière dans `resolved`, puis ces pixels effacés à 0 ; masque **`ship: in the scene`** effacé puis 1 là — lu là où l'appareil cache quelque chose : pluie, rayures de la verrière, cartes en surimpression, et pour épargner l'appareil de la brume de chaleur et de la profondeur de champ) ; poids de la frame ≥ 0,5 à ses pixels dans `temporal`/`taau` (`CRAFT_ALPHA` : déjà antialiasé par le MSAA, sans gigue — l'historique à 0,9 le ramollissait, −19 % de netteté mesurée). **Depuis le 25 nov. 2026** : les maillages du trafic (avions simples, navires, A320 gréé) dessinés à leur **niveau de détail** (`src/ship-lod.ts`, meshoptimizer par matériau et par pièce mobile, bords verrouillés, fait dans le worker CPU ; le plus grossier dont l'erreur reste sous `ship.lodPx` = 0,5 px là où il est ; jamais l'appareil piloté) — la même liste `draws` pour la profondeur préalable, l'ombrage, le mouvement et la carte d'ombre ; l'A320 du trafic dessiné gréé seulement si sa demi-longueur couvre 6 % de la demi-hauteur de l'image (`renderer.trafficRigShare`), sinon l'avion simple. **Depuis le 25 nov. 2026 aussi les structures des rampes d'approche** (maillages faits par le jeu, `ship.setDynamicMesh`, une instance par extrémité dotée d'un ILS). **Depuis le 5 déc. 2026 les objets 3D du SIG** (PLAN-GIS-VIEWER-AAA G4-3D : modèles KML/glTF/COLLADA et polygones extrudés, `src/gis/models3d.ts`, clés `gis:<objet>`, matériau 90 en couleur plate, **199** pour les couleurs de sommets glTF (RVB linéaire dans l'UV et le flottant de l'AO : les octets empaquetés du 90 rayaient une face en s'interpolant), ou **200 + couche + 64 × adressage** pour une image (`gisAlbedo`, liaison 44 ; 200…775 ; l'adressage glTF par axe — répété par l'échantillonneur, bloqué ou en miroir replié dans `gisWrap` —, la teinte du matériau cuite dans la couche ; un matériau double face redessiné dos à dos, une échelle négative retournée) ; les objets au sol (volumes extrudés, modèles) refaits sur le sol plus fin (`groundStamp`, 2 s après ; un modèle sans relire son fichier), leur pied descendu jusqu'au sol à sa place, 3 m dessous (la jupe `SKIRT_M` des bâtiments J8 : le relief dessiné diffère du relief du jeu de −0,5 à +1,3 m, mesuré par e2e le 5 déc.) ; 24 instances à 20 km au plus (la portée où la passe de l'appareil dessine les autres, `renderer.craftsShown` ; elle en dessine 40 en tout, `MAX_INST`), caméra libre sans appareil, par `sim.viewObjects`. **Depuis le 5 déc. 2026 au soir (G4-3D, 4ᵉ lot)** : un matériau double face ne redessine dos à dos que ses pièces ouvertes — une pièce (triangles joints par une arête, sommets soudés par leur position) fermée à 5 % d'arêtes libres près est dessinée une fois (`model-mesh.ts` `closedTriangles`, `CLOSED_OPEN_SHARE`) : la tour Eiffel de l'exemple, 545 000 triangles double face, en dessine 559 000 au lieu de 1,09 million ; **les bâtiments J8 sous un objet posé au sol sont retirés** (`system/building-masks.ts` : le contour au sol de l'objet — enveloppe convexe d'un modèle, anneaux d'une extrusion —, un bâtiment dont le centre de l'emprise y tombe : ses triangles proches dégénérés dans `nearCellArrays`, hors des contacts du marcheur et de l'index du miroir de l'eau, ses mots lointains — mur, toit, côtés — à 0 dans `building-far.ts` `put`) ; un changement de contour remet les cellules touchées (`renderer.remaskBuildings` : évincées puis redemandées au cache des pools, rien de relu) ; aucun masque en vol (`sim.viewObjects` vide) ; **le sursol des niveaux lointains (I6 : le modèle de surface de l'IGN sur le relief, z ≤ 13 — la vraie tour y est, en treillis) coupé sous les mêmes contours** (`building-masks.ts` `overgroundCut` : un texel dont le centre ou un coin tombe dans un contour, ou celui du centre d'un contour plus petit qu'un texel ; appliqué dans `earth-tiles.ts` `writeHeights`, le seul endroit où le sursol s'ajoute au sol ; à un changement de contours, les tuiles dessinées qui ont un sursol sous l'ancien ou le nouveau reposées depuis leurs hauteurs gardées, `remaskOverground` — sur le chemin empaqueté, une tuile sans son image gardée laissée telle quelle ; le sol CPU, `pubData`, garde son sursol) : sans lui, vu du Trocadéro, un bloc sombre et flou de ce sursol autour du deuxième étage une fois les boîtes J8 retirées (e2e gis-eiffel, 5 déc.) ; **les maillages `gis:` à leur niveau de détail** comme ceux du trafic (`ship.ts` `setDynamicMesh` → `lodsFor`, meshoptimizer dans le worker CPU, `ship.lodPx`) : la tour de l'exemple dessinée en 262 110 triangles du Trocadéro au lieu de 559 000 (e2e, kerr-mini) ; **sur un appareil de 16 textures échantillonnées par étage** (le minimum WebGPU : le SwiftShader de la CI, dont le pipeline de la coque a refusé la 17ᵉ, la liaison 44, du 5 déc. 17 h 27 UTC à son correctif), `ship.wgsl` compilé sans la liaison 44 (`ship.ts` `shipWithoutGisPictures`, `gisPicturesOn`) : les objets en couleur moyenne de leurs images. **Depuis le 5 déc. 2026 au soir (G4-3D, 5ᵉ lot), les objets SIG projettent leurs ombres** : comptés parmi les lanceurs de la seconde moitié de la carte d'ombre de la passe comme le trafic (`ship.ts` → `ship-casters.ts` `shadowGroup`, genre « craft » : celui que la vue regarde à moins de 4 km et ceux autour ; levier de mesure `ship.gisCast`) — ombrés par leurs propres pièces (le treillis sur ses étages) et leur ombre sur le sol raster et tracé (`trace.wgsl` `shipShadow`, `Params.seafft[3]`). **Depuis le 5 déc. 2026 au soir (G4-3D, 7ᵉ lot), ils reçoivent l'ombre du décor** : `ship.wgsl` `sceneSun` lit sur leurs pixels la carte du relief et des bâtiments vue du Soleil (`sunDepth` de C6c, liaison 45 `sunMap`, les deux cascades et leur fondu comme `sunShadowFarAt` du sol raster ; 3 × 3 texels, portée au pas des texels allongée sur une face rasante), là où la lumière clé est ce Soleil ; les axes de la Terre sur le repère C de la passe (`sim.ts` → `renderer.earthAxesCam`, `controller/netcraft.ts` `earthView`) et les lignes `TABLE_SUN` de l'image en cours dans l'uniforme (`S.sunAx`, `S.sunT` — `ship.ts` `setSceneSun`, rien quand la carte n'a pas été dessinée cette image) ; bit 4 de `flags.z` de l'instance ; levier de mesure `ship.gisSceneShadow`. Sur un appareil de 16 textures, la variante sans liaison 44 perd aussi la 45 (carte lue claire). **Coût mesuré** (kerr-mini, 5 déc., e2e `gis-eiffel`, vue figée du Trocadéro, dix états en miroir, image GPU p50) : l'ombre du décor sur la tour **+1,5 ms** au run `20261205-203935` (52,0 contre 50,5 ms, 1,5 aux deux passages), **−0,6 ms** au run `20261205-210018` (50,1 contre 50,7) : **sous le bruit de ces postes**, pas d'écart établi. Ce run donne aussi : drapé du contour +0,4, ombres propres +2,8, tour +6,7, couche cachée 41,0 ms — un état de la machine plus rapide que le run `-194648` (55,3 ms cachée) ; les écarts des deux runs diffèrent (drapé 2,9 contre 0,4, ombres 0,9 contre 2,8) : ces petits postes sont à ±2 ms d'un run à l'autre, seul l'écart à l'intérieur d'un run compte. **Sous un objet posé, les réverbères et les éoliennes du décor sont retirés aussi** : la requête de la scène porte les contours (`SceneryRequest.masks`, la scène refaite quand ils changent — `gm<révision>` dans sa clé —, ~30 s sur kerr-mini à Paris, l'ancienne dessinée jusque-là), le worker saute les réverbères de rue et les éoliennes d'Overture/OSM dedans (`lampsMasked`, `turbinesMasked` : les deux éoliennes du 2ᵉ étage de la vraie tour plantées au sol entre ses piliers) ; les réverbères lointains (`street-far.ts`) enterrés à −10 km, leurs cellules remises au changement. **Coût de la tour de l'exemple, mesuré** (kerr-mini, 5 déc., e2e `gis-eiffel` run `20261205-194648`, ciel clair, vue figée du Trocadéro, 1440×900, quatre états en ordre miroir, image GPU p50) : couche cachée 55,3 ms ; tour sans ombres 63,4 (**+8,1 ms la tour**, 262 110 triangles à son niveau de détail, MSAA 4×) ; avec ses ombres 64,3 (**+0,9 ms**) ; sélectionnée 67,2 (**+2,9 ms le drapé** de son contour, `gis drape`). Le premier relevé (+10 ms, couche montrée et sélectionnée contre cachée, 597601623 + lot) est périmé : il mêlait tour et drapé ; le poste `gis drape` de ~9 ms lu alors était un horodatage d'Apple chevauché (l'écart d'image : 2,9 ms). **Coût de la liaison 44 et du cas des images pour les autres appareils : rien de mesurable** — A/B kerr-mini, 5 déc., `ab-commit` 782783e05 (A, sans) contre f790a9fd8 (B), `traffic-cost` final à SFO (13 avions), A B B A : `ship: shading (MSAA)` 63,28 / 63,01 contre 62,58 / 63,40 ms (horodatages d'Apple chevauchés : comparables entre eux seulement), image GPU p50 85 / 84 contre 85 / 84,9 ms ; le repli d'adressage et le cas 199, ajoutés après, non mesurés ; le coût des objets eux-mêmes non mesuré). **Transparences des objets SIG (G4-3D, 5 déc. 2026 UTC)** : un matériau MASK ou BLEND (glTF ; transparence COLLADA) porte son « mot d'alpha » dans le flottant d'occlusion de ses sommets (`model-mesh.ts alphaWord` : 1 opaque, 2 + seuil masqué, 4 + alpha fondu) ; `fs` coupe ses pixels (`gisKeep` : le seuil sur l'alpha de l'image, comparé comme glTF le fait ; le fondu par un tramage ordonné — bruit à gradient entrelacé décalé chaque image par `S.air.y` — que l'historique de la scène moyenne, sans tri ni mélange) ; **les maillages qui en portent un** (`Mesh.cut`, posé par `setDynamicMesh`) passent la profondeur préalable, la carte d'ombre et `ship: motion` par **trois pipelines à part** (`depthCutVs/Fs`, `shadowCutVs/Fs`, `motionCutVs/Fs` : matériau, mot et UV portés, `gisCut` ; liaisons 0, 12, 16, 44, plus 1 pour l'ombre et 30 pour le mouvement), les autres maillages gardant leurs passes sans fragment ni `discard` ; **compilées en asynchrone au premier tel maillage** (`cutPipesFor`), dessinés opaques d'ici là ; levier de mesure `ship.debugSkip` `"gis-cut"`. Vu par e2e `gis-alpha` (kerr-mini) ; **coût non mesuré**. **Animations glTF des objets SIG (G4-3D, 5 déc. 2026 UTC)** : les sommets restent au repos dans leur tampon ; chacun porte son **groupe de pose** (le nœud animé le plus proche au-dessus de son maillage, 0 immobile, 64 au plus par modèle) dans les huitièmes du flottant d'AO (`model-mesh.ts` : AO = 8 × groupe + mot d'alpha ou bleu ; `ship.wgsl` `gisGroup`, `jetAo` le retire) ; la carte de chaque groupe (global animé × global au repos inversé, ramené au repère de l'instance — `gis/animation.ts` `instanceMaps`) évaluée sur le CPU chaque image (`models3d.ts`, `gis/anim-play.ts`) et écrite dans **`instBuf` après les poses du trafic** (`GIS_NODE_AT`, 192 enregistrements partagés, puis 192 pour l'image d'avant — `writePrevPoses`, par clé d'instance) ; `flags.w` de l'instance donne le premier ; `shipPos` (profondeur, ombrage, ombre, découpe), la normale par les cofacteurs (`gisNormal`), `motionVert` la place d'avant par la carte d'avant (le mouvement propre des pièces dans `ship: motion`). Un maillage animé n'a pas de niveaux de détail (la simplification souderait des pièces qui se séparent) ; ses bornes couvrent la portée de ses pièces sur ses clips (`animReach`, 48 instants par clip, +5 %). Aucune passe ni pipeline nouveaux. Leviers de mesure `ship.debugSkip` `"gis-anim"` (au repos), `"gis-anim-motion"` (sans leur mouvement propre). **Coût non mesuré** | M/S |
+| E12a | `ship: shadow map`, `ship: shading (MSAA)` (**4 à 5 ms sur kerr-mini pour son MSAA 4×**, mesuré le 14 nov. par `SHIP_MSAA` 1 contre 4 — PROBLEMES), `ship: own mask`, **`ship: motion`**, **`ship: into the scene`**, `ship: hull distance`, `ship: thrusters and plasma` | `ship.wgsl` (`ship.ts` `encodeShip`, `encodeCompose` ; `renderer.ts` `encodeShipNow`) | **PLAN-J1 J1-5 (12 nov.)** : image vivante, `renderer.shipInScene` (allumé), les pipelines de la composition compilées (async, sinon E12) | comme E12 — **et, depuis PLAN-J3 J3-2 (13 nov.), la coque (`fs`), les traînées (`trailFs`), les flammes (`plumeFs`), le halo des feux (`lampFs`, transmittance seule) et les verrières (`fsJetGlass`) vus à travers l'air de leur distance** : la table aérienne du traceur (`aerialTex`, liaisons 41–43 de `ship.wgsl`, `shipAir` : c × T + L × alpha, au-delà de 50 m), sa portée et l'échelle en `sh[12]` (écrites par `keyLight` dans `envBuf` + 7, recopiées par `envSH`), `S.air.z` 1 quand la table est écrite cette image (`renderer.shipAirAllowed`) ; les traînées sans leur ancien `exp(−d/120 km)` —, puis `ship: motion` (hors cockpit : les maillages opaques une fois, une seule échantillon, la pose d'avant par clé d'instance — `motionVs/motionFs` → boîte `rgba32float` : px vers l'image d'avant, z 1 / 2 sans historique + 4 × instance, distance [M]) ; `ship: into the scene` (`composeColor`, `composeSurface`, sur la boîte) : où l'image de l'appareil est opaque (alpha 1 et surface du mouvement), sa couleur → **`hdr`** (avant le temporel), sa distance → `sceneDepth` (min), les étoiles splattées dessous effacées (`stars`) ; son mouvement (w 1 : l'appareil ; z 1, ou 2 depuis le cockpit — sous son masque, sans historique) → `terrain raster motion` ou, sans visibilité de la Terre, **`craft motion`** (cible du renderer) ; son identité (objet 2²⁰ − 1 − instance, génération `ship.craftGen`) → `terrain raster identity`  (copiée entière dans `resolved`, puis ces pixels effacés à 0 ; masque **`ship: in the scene`** effacé puis 1 là — lu là où l'appareil cache quelque chose : pluie, rayures de la verrière, cartes en surimpression, et pour épargner l'appareil de la brume de chaleur et de la profondeur de champ) ; poids de la frame ≥ 0,5 à ses pixels dans `temporal`/`taau` (`CRAFT_ALPHA` : déjà antialiasé par le MSAA, sans gigue — l'historique à 0,9 le ramollissait, −19 % de netteté mesurée). **Depuis le 25 nov. 2026** : les maillages du trafic (avions simples, navires, A320 gréé) dessinés à leur **niveau de détail** (`src/ship-lod.ts`, meshoptimizer par matériau et par pièce mobile, bords verrouillés, fait dans le worker CPU ; le plus grossier dont l'erreur reste sous `ship.lodPx` = 0,5 px là où il est ; jamais l'appareil piloté) — la même liste `draws` pour la profondeur préalable, l'ombrage, le mouvement et la carte d'ombre ; l'A320 du trafic dessiné gréé seulement si sa demi-longueur couvre 6 % de la demi-hauteur de l'image (`renderer.trafficRigShare`), sinon l'avion simple. **Depuis le 25 nov. 2026 aussi les structures des rampes d'approche** (maillages faits par le jeu, `ship.setDynamicMesh`, une instance par extrémité dotée d'un ILS). **Depuis le 5 déc. 2026 les objets 3D du SIG** (PLAN-GIS-VIEWER-AAA G4-3D : modèles KML/glTF/COLLADA et polygones extrudés, `src/gis/models3d.ts`, clés `gis:<objet>`, matériau 90 en couleur plate, **199** pour les couleurs de sommets glTF (RVB linéaire dans l'UV et le flottant de l'AO : les octets empaquetés du 90 rayaient une face en s'interpolant), ou **200 + couche + 64 × adressage** pour une image (`gisAlbedo`, liaison 44 ; 200…775 ; l'adressage glTF par axe — répété par l'échantillonneur, bloqué ou en miroir replié dans `gisWrap` —, la teinte du matériau cuite dans la couche ; un matériau double face redessiné dos à dos, une échelle négative retournée) ; les objets au sol (volumes extrudés, modèles) refaits sur le sol plus fin (`groundStamp`, 2 s après ; un modèle sans relire son fichier), leur pied descendu jusqu'au sol à sa place, 3 m dessous (la jupe `SKIRT_M` des bâtiments J8 : le relief dessiné diffère du relief du jeu de −0,5 à +1,3 m, mesuré par e2e le 5 déc.) ; 24 instances à 20 km au plus (la portée où la passe de l'appareil dessine les autres, `renderer.craftsShown` ; elle en dessine 40 en tout, `MAX_INST`), caméra libre sans appareil, par `sim.viewObjects`. **Depuis le 5 déc. 2026 au soir (G4-3D, 4ᵉ lot)** : un matériau double face ne redessine dos à dos que ses pièces ouvertes — une pièce (triangles joints par une arête, sommets soudés par leur position) fermée à 5 % d'arêtes libres près est dessinée une fois (`model-mesh.ts` `closedTriangles`, `CLOSED_OPEN_SHARE`) : la tour Eiffel de l'exemple, 545 000 triangles double face, en dessine 559 000 au lieu de 1,09 million ; **les bâtiments J8 sous un objet posé au sol sont retirés** (`system/building-masks.ts` : le contour au sol de l'objet — enveloppe convexe d'un modèle, anneaux d'une extrusion —, un bâtiment dont le centre de l'emprise y tombe : ses triangles proches dégénérés dans `nearCellArrays`, hors des contacts du marcheur et de l'index du miroir de l'eau, ses mots lointains — mur, toit, côtés — à 0 dans `building-far.ts` `put`) ; un changement de contour remet les cellules touchées (`renderer.remaskBuildings` : évincées puis redemandées au cache des pools, rien de relu) ; aucun masque en vol (`sim.viewObjects` vide) ; **le sursol des niveaux lointains (I6 : le modèle de surface de l'IGN sur le relief, z ≤ 13 — la vraie tour y est, en treillis) coupé sous les mêmes contours** (`building-masks.ts` `overgroundCut` : un texel dont le centre ou un coin tombe dans un contour, ou celui du centre d'un contour plus petit qu'un texel ; appliqué dans `earth-tiles.ts` `writeHeights`, le seul endroit où le sursol s'ajoute au sol ; à un changement de contours, les tuiles dessinées qui ont un sursol sous l'ancien ou le nouveau reposées depuis leurs hauteurs gardées, `remaskOverground` — sur le chemin empaqueté, une tuile sans son image gardée laissée telle quelle ; le sol CPU, `pubData`, garde son sursol) : sans lui, vu du Trocadéro, un bloc sombre et flou de ce sursol autour du deuxième étage une fois les boîtes J8 retirées (e2e gis-eiffel, 5 déc.) ; **les maillages `gis:` à leur niveau de détail** comme ceux du trafic (`ship.ts` `setDynamicMesh` → `lodsFor`, meshoptimizer dans le worker CPU, `ship.lodPx`) : la tour de l'exemple dessinée en 262 110 triangles du Trocadéro au lieu de 559 000 (e2e, kerr-mini) ; **sur un appareil de 16 textures échantillonnées par étage** (le minimum WebGPU : le SwiftShader de la CI, dont le pipeline de la coque a refusé la 17ᵉ, la liaison 44, du 5 déc. 17 h 27 UTC à son correctif), `ship.wgsl` compilé sans la liaison 44 (`ship.ts` `shipWithoutGisPictures`, `gisPicturesOn`) : les objets en couleur moyenne de leurs images. **Depuis le 5 déc. 2026 au soir (G4-3D, 5ᵉ lot), les objets SIG projettent leurs ombres** : comptés parmi les lanceurs de la seconde moitié de la carte d'ombre de la passe comme le trafic (`ship.ts` → `ship-casters.ts` `shadowGroup`, genre « craft » : celui que la vue regarde à moins de 4 km et ceux autour ; levier de mesure `ship.gisCast`) — ombrés par leurs propres pièces (le treillis sur ses étages) et leur ombre sur le sol raster et tracé (`trace.wgsl` `shipShadow`, `Params.seafft[3]`). **Depuis le 5 déc. 2026 au soir (G4-3D, 7ᵉ lot), ils reçoivent l'ombre du décor** : `ship.wgsl` `sceneSun` lit sur leurs pixels la carte du relief et des bâtiments vue du Soleil (`sunDepth` de C6c, liaison 45 `sunMap`, les deux cascades et leur fondu comme `sunShadowFarAt` du sol raster ; 3 × 3 texels, portée au pas des texels allongée sur une face rasante), là où la lumière clé est ce Soleil ; les axes de la Terre sur le repère C de la passe (`sim.ts` → `renderer.earthAxesCam`, `controller/netcraft.ts` `earthView`) et les lignes `TABLE_SUN` de l'image en cours dans l'uniforme (`S.sunAx`, `S.sunT` — `ship.ts` `setSceneSun`, rien quand la carte n'a pas été dessinée cette image) ; bit 4 de `flags.z` de l'instance ; levier de mesure `ship.gisSceneShadow`. Sur un appareil de 16 textures, la variante sans liaison 44 perd aussi la 45 (carte lue claire). **Coût mesuré** (kerr-mini, 5 déc., e2e `gis-eiffel`, vue figée du Trocadéro, dix états en miroir, image GPU p50) : l'ombre du décor sur la tour **+1,5 ms** au run `20261205-203935` (52,0 contre 50,5 ms, 1,5 aux deux passages), **−0,6 ms** au run `20261205-210018` (50,1 contre 50,7) : **sous le bruit de ces postes**, pas d'écart établi. Ce run donne aussi : drapé du contour +0,4, ombres propres +2,8, tour +6,7, couche cachée 41,0 ms — un état de la machine plus rapide que le run `-194648` (55,3 ms cachée) ; les écarts des deux runs diffèrent (drapé 2,9 contre 0,4, ombres 0,9 contre 2,8) : ces petits postes sont à ±2 ms d'un run à l'autre, seul l'écart à l'intérieur d'un run compte. **Sous un objet posé, les réverbères et les éoliennes du décor sont retirés aussi** : la requête de la scène porte les contours (`SceneryRequest.masks`, la scène refaite quand ils changent — `gm<révision>` dans sa clé —, ~30 s sur kerr-mini à Paris, l'ancienne dessinée jusque-là), le worker saute les réverbères de rue et les éoliennes d'Overture/OSM dedans (`lampsMasked`, `turbinesMasked` : les deux éoliennes du 2ᵉ étage de la vraie tour plantées au sol entre ses piliers) ; les réverbères lointains (`street-far.ts`) enterrés à −10 km, leurs cellules remises au changement. **Coût de la tour de l'exemple, mesuré** (kerr-mini, 5 déc., e2e `gis-eiffel` run `20261205-194648`, ciel clair, vue figée du Trocadéro, 1440×900, quatre états en ordre miroir, image GPU p50) : couche cachée 55,3 ms ; tour sans ombres 63,4 (**+8,1 ms la tour**, 262 110 triangles à son niveau de détail, MSAA 4×) ; avec ses ombres 64,3 (**+0,9 ms**) ; sélectionnée 67,2 (**+2,9 ms le drapé** de son contour, `gis drape`). Le premier relevé (+10 ms, couche montrée et sélectionnée contre cachée, 597601623 + lot) est périmé : il mêlait tour et drapé ; le poste `gis drape` de ~9 ms lu alors était un horodatage d'Apple chevauché (l'écart d'image : 2,9 ms). **Coût de la liaison 44 et du cas des images pour les autres appareils : rien de mesurable** — A/B kerr-mini, 5 déc., `ab-commit` 782783e05 (A, sans) contre f790a9fd8 (B), `traffic-cost` final à SFO (13 avions), A B B A : `ship: shading (MSAA)` 63,28 / 63,01 contre 62,58 / 63,40 ms (horodatages d'Apple chevauchés : comparables entre eux seulement), image GPU p50 85 / 84 contre 85 / 84,9 ms ; le repli d'adressage et le cas 199, ajoutés après, non mesurés ; le coût des objets eux-mêmes non mesuré). **Transparences des objets SIG (G4-3D, 5 déc. 2026 UTC)** : un matériau MASK ou BLEND (glTF ; transparence COLLADA) porte son « mot d'alpha » dans le flottant d'occlusion de ses sommets (`model-mesh.ts alphaWord` : 1 opaque, 2 + seuil masqué, 4 + alpha fondu) ; `fs` coupe ses pixels (`gisKeep` : le seuil sur l'alpha de l'image, comparé comme glTF le fait ; le fondu par un tramage ordonné — bruit à gradient entrelacé décalé chaque image par `S.air.y` — que l'historique de la scène moyenne, sans tri ni mélange) ; **les maillages qui en portent un** (`Mesh.cut`, posé par `setDynamicMesh`) passent la profondeur préalable, la carte d'ombre et `ship: motion` par **trois pipelines à part** (`depthCutVs/Fs`, `shadowCutVs/Fs`, `motionCutVs/Fs` : matériau, mot et UV portés, `gisCut` ; liaisons 0, 12, 16, 44, plus 1 pour l'ombre et 30 pour le mouvement), les autres maillages gardant leurs passes sans fragment ni `discard` ; **compilées en asynchrone au premier tel maillage** (`cutPipesFor`), dessinés opaques d'ici là ; levier de mesure `ship.debugSkip` `"gis-cut"`. Vu par e2e `gis-alpha` (kerr-mini) ; **coût non mesuré**. **Animations glTF des objets SIG (G4-3D, 5 déc. 2026 UTC)** : les sommets restent au repos dans leur tampon ; chacun porte son **groupe de pose** (le nœud animé le plus proche au-dessus de son maillage, 0 immobile, 64 au plus par modèle) dans les huitièmes du flottant d'AO (`model-mesh.ts` : AO = 8 × groupe + mot d'alpha ou bleu ; `ship.wgsl` `gisGroup`, `jetAo` le retire) ; la carte de chaque groupe (global animé × global au repos inversé, ramené au repère de l'instance — `gis/animation.ts` `instanceMaps`) évaluée sur le CPU chaque image (`models3d.ts`, `gis/anim-play.ts`) et écrite dans **`instBuf` après les poses du trafic** (`GIS_NODE_AT`, 192 enregistrements partagés, puis 192 pour l'image d'avant — `writePrevPoses`, par clé d'instance) ; `flags.w` de l'instance donne le premier ; `shipPos` (profondeur, ombrage, ombre, découpe), la normale par les cofacteurs (`gisNormal`), `motionVert` la place d'avant par la carte d'avant (le mouvement propre des pièces dans `ship: motion`). Un maillage animé n'a pas de niveaux de détail (la simplification souderait des pièces qui se séparent) ; ses bornes couvrent la portée de ses pièces sur ses clips (`animReach`, 48 instants par clip, +5 %). Aucune passe ni pipeline nouveaux. Leviers de mesure `ship.debugSkip` `"gis-anim"` (au repos), `"gis-anim-motion"` (sans leur mouvement propre). **Coût non mesuré**. **Depuis le 10 déc. 2026 (PLAN-DRONE-AAA D2, branche `sig-drone`), le drone d'une trace rejouée** : `gis:drone-model`, un quadricoptère générique fait dans le code (`src/gis/drone-model.ts`, 940 triangles, matériau 90 en couleur plate, deux pales opaques par rotor sous un disque de flou au mot d'alpha 4,25 — tramé, donc par les pipelines de découpe), une instance posée à la pose de la lecture par `sim.viewObjects` (avec ou sans appareil, le SIG montré) ; non dessiné quand la caméra est à sa nacelle ; levier de mesure `ship.debugSkip` `"drone-model"`. Vu par e2e `drone-play` (poursuite, autour, tour : A/B de ses pixels). **Coût non mesuré**. **Depuis le 10 déc. 2026 (PLAN-DRONE-AAA D4), les scans de drone** : un modèle SIG comme les autres (son niveau 0, ses niveaux de détail faits par `ship-lod.ts`), ses images KTX2 dans le tableau compressé (liaison 46, matériaux 800…1951 — §4.2), non éclairé ; il masque les bâtiments J8 sous l'**emprise de son manifeste** (`service.scanFootprint`) bien qu'il soit placé en altitude absolue (`models3d.ts`, `scan`), **par chevauchement** (décision de Sam, 10 déc. : un bâtiment proche ou lointain dont 30 % de la boîte — 5 × 5 points, la boîte est-nord des proches, la boîte orientée des fiches lointaines — tombe dans l'emprise sort aussi, son centre dehors ou non ; `building-masks.ts` `OVERLAP_SHARE`, les autres objets SIG gardant la règle du centre). Aucune passe ni pipeline nouveaux. **Coût mesuré** (e2e `drone-scan`, image GPU médiane, profileur coupé, montré/caché ×4, le bâtiment J8 remplacé déduit, caméra libre sans autre objet — l'allumage de la passe compris) : scan synthétique, 3 074 triangles à 137 m, +2,2 à +3,2 ms sur le M1 Max (runs `20261210-050655`, `-051446`, `-054057`), +5,6 et +6,4 ms sur kerr-mini (`20261210-063316`, `-064017`) ; un vrai scan d'ODM, 86 954 triangles à 186 m et 32 images, +3,3 à +8,2 ms sur le M1 Max (trois runs) | M/S |
 | E5 | `temporal` (2 sites : temps réel et passage de relais, temps additionnés) | `temporal` | live, reprojection (un pixel de maillage mobile : par son mouvement — `terrain raster motion`, liaison 49, J1-2 ; un pixel qu'un mobile couvrait à l'image d'avant et plus maintenant, ou une voiture ramenée par sa boucle — z 2 — : sans historique, `motion, the frame before`, liaison 50 ; **un pixel de l'appareil — w 1, J1-5 — : neuf, entier, sans albédo du sol, voisinage 3 × 3 au pixel ; au passage de relais, lui et ceux qu'il couvrait : l'image de la frame** ; **rejet par identité** — `renderer.identityReject`, **allumé par défaut depuis le 12 nov. (piste (b) de Sam)** — : un pixel **mobile** (l'appareil, une voiture : mouvement z 1) dont le mot d'identité n'est dans aucun des 3 × 3 autour de son historique dans `identity, the frame before` (liaisons 51, 52) : sans historique ; le décor immobile garde le sien, sauf à l'image où une **nouvelle publication du décor** est dessinée (génération changée, `TA.pFwd.w`) : ce qui apparaît ou disparaît voit le poids de son historique coupé au quart (compte `idRejects`, 8 mots, liaison 53, `renderer.identityRejects()`)), historique valide ; **J2-0 (12 nov.)** : avec `renderer.stageProbe` (diagnostic éteint par défaut), une copie non chronométrée de `hdr` mip 0 juste avant la passe → `stage probe: shade` (rgba16f W×H, créée à la demande ; lue par `renderer.sceneStages()` avec `hist[idx]` et `taau.out` : l'image avant/après le temporel et après la TAAU, dans une soumission) | `hdr`, historique → `hist`, `alb` | R |
 | E6 | `taau` | `taau`, **à la taille de la toile** | toile > cible × 1,01 ; un pixel de maillage mobile reprojeté par son mouvement (`terrain raster motion`, liaison 49, J1-2) ; désoccultation par le mouvement de l'image d'avant (liaison 50) ; **l'appareil (w 1, J1-5) : ses 3 × 3 pixels internes pris comme échantillons de la frame, à leur centre (sans gigue)** ; rejet par identité comme `temporal` (éteint par défaut) | → `taau.out` → display | R |
 | E7 | `stars` | `stars` | étoiles splattées (sinon copie hist→hdr) | → `hdr` | R |
@@ -1409,6 +1429,7 @@ propre. Coût non mesuré.
 |---|---|---|---|---|---|
 | F1 | `display` | `display.wgsl` `vs`/`fs` (rendu) | toujours | `hdr`/`taau.out`, bloom, vaisseau, DOF, flare → toile (tone map, Purkinje, HDR étendu) | R |
 | F1b | `gis drape` | `gis-drape.wgsl` `vs`/`fs` (rendu, plein écran ; `src/gis/drape-pass.ts`) | **PLAN-GIS-VIEWER-AAA G2 (5 déc. 2026)** : une couche SIG montrée (image ou lignes/surfaces), caméra libre sans appareil — **ou, depuis V1 (6 déc.), avec un appareil quand « données SIG » est allumé (`settings.gisFlight`), les couches dont le ✈ est coupé exclues** —, image vivante seulement (ni rendu hors ligne ni Studio) ; rien créé avant la première couche, rien encodé sans elle | `sceneDepth` (stockage), distance du raster de la Terre (r = sol, rgba32float ; absente : la profondeur seule), `gis drape atlas` (rgba8unorm 1024² × 9 couches, 36 Mio, prémultiplié ; **depuis G5 lot 4 (5 déc. 2026) un par cible** — `gis drape atlas ground` toujours, `… roofs` et `… decks` créés à la première couche drapée sur les toits ou les tabliers, 36 Mio chacun ; liaisons 3, 5, 6, une texture vide de 1 × 1 à la place d'un atlas absent) ; **depuis V1 (6 déc. 2026), liaison 7 : l'image de l'appareil piloté pour l'affichage (`ship.ts` `resolved`, rgba16float à la taille de la cible) et sa boîte (uniforme `craft`), liaison 8 : son masque des pixels composés dans la scène (`ship: in the scene`, rgba8unorm, r 1)** — dans la boîte, rien sur un pixel du masque (la cabine vue de l'intérieur y est, sa profondeur à 0 : le drapé la couvrait), ailleurs le drapé multiplié par 1 − l'alpha de l'image : l'appareil composé après l'historique (vue extérieure pendant la compilation de sa composition, verrière, bords) reste au-dessus → toile, mélange prémultiplié, après `display` donc après tout passage temporel (traits nets, aucune trace dans un historique) ; non éclairé (une carte) ; caché où la profondeur de la scène est plus proche que le sol (bâtiment, arbre, appareil) ; **depuis G5 lot 4, chaque pixel classé par le code du raster** (a de la visibilité, au texel le plus proche) : sol, arbre, nuage → l'atlas du sol ; maillage d'un bâtiment (62) → l'atlas des toits là où sa face regarde le ciel (normale refaite des points des texels voisins, |n·vertical| ≥ 0,4), rien sur ses murs ; maillage d'un pont (63) → l'atlas des tabliers de même ; boîte d'un pont (61, tablier tracé) → les tabliers où la scène est plus proche que le sol, à sa distance, le sol ailleurs ; éolienne, pylône → rien. **Le sol ne se drape plus sur les bâtiments** (r y est la distance du maillage : le test de profondeur ne les cachait pas, défaut de G2) ; point de sol en longitude/latitude **par différences** avec la caméra (`gis/drape-math.ts`, flottants tenus au centimètre à 300 m, 6 cm à 10 km — `tests/gis-drape.test.ts`) ; niveau de l'atlas choisi par les dérivées écran, **bornées depuis le 5 déc. à 4 × l'empreinte calculée** (distance × angle du pixel / incidence : à une silhouette les dérivées prenaient un niveau grossier, couleur répandue le long des crêtes — e2e gis-formats) ; **depuis PLAN-GIS-LUNE-MARS-AAA LM2/LM6 (6 déc. 2026), Terre, Lune et Mars** : rayon équatorial du corps en `u.jit.z`, repli sur `sceneDepth` dès que `!rasterPrimaryOn` (orbite ou monde tracé), et projection azimutale équidistante polaire (`u.jit.w = ±1`) au-delà de ±80° (pôle Sud lunaire / Shackleton, calottes martiennes). **Coût non mesuré** (horodatages d'Apple chevauchés : passe non isolable ; un coup d'œil de 60 images, 18,7 contre 18,3 ms, n'est pas une mesure) | Z |
+| F1d | `gis lines` | `gis-lines.wgsl` `segVs`/`segFs` (segments en quads instanciés, 6 sommets chacun) puis `veilVs`/`veilFs` (rideaux, triangles) — `src/gis/lines-pass.ts`, données `src/gis/lines.ts` | **PLAN-DRONE-AAA D1 (10 déc. 2026, branche `sig-drone`)** : une trace horodatée du SIG montrée (`gx:Track` d'un paquet de drone ou d'un KML), sur la Terre, la carte du géoïde chargée, mêmes conditions que `gis drape` (SIG non caché, ni replay ni écran titre) ; image vivante seulement ; rien créé avant la première trace, rien encodé sans elle (`renderer.gisLinesShown`) | `sceneDepth` (stockage, la distance × `lastMPerM` : fragment caché derrière la scène à 0,3 % + 0,5 m), l'image de l'appareil composée après l'historique et son masque (comme `gis drape`, liaisons 2–3) ; segments relatifs à la caméra (soustraits en double sur le CPU chaque image : `packLines`, 48 o chacun) et sommets de rideau (32 o) dans deux tampons de stockage agrandis par doublement (≥ 4 Kio) → toile, mélange prémultiplié, après `gis drape` ; largeur en pixels quelle que soit la distance, bord sombre de 1 px, non éclairé, sRGB → linéaire sur une toile HDR. Trace synthétique de la Concorde : ~200 segments. **D2 (10 déc.)** : pendant la lecture d'une trace, rideaux non encodés (`nVeil` 0) — en vue Nacelle, la caméra sur sa propre trace, le rideau du sol à l'œil teintait toute l'image ; en poursuite et en tour il couvrait la moitié de la vue —, et à la nacelle les traits fondus à moins de 30 m de l'œil (`fadeNear`) (e2e `drone-play`, témoin : rideau de nouveau dessiné à l'arrêt). **D3 (10 déc.) : les photos** — `photoVs`/`photoFs` (un quad instancié par photo, `instance_index`), dessinées avant les rideaux et les traits : chaque `PhotoOverlay` / photo de paquet à moins de 3 km (16 au plus, `MAX_PHOTOS`), son image en cadre à sa distance devant le point de prise (20 m par défaut ; `__bh.gis.photos.frame`), non éclairée, testée en profondeur comme les traits (`seen()`), sRGB → linéaire sur toile HDR ; son cadre blanc et ses 4 rayons sont des traits ordinaires. Liaisons 6–8 (`photoTex` 2D rgba8 par photo — `copyExternalImageToTexture` à sa première vue, libérée après 120 images sans tirage —, `photoSamp` linéaire, `photoQ` 5 vec4f par photo : 4 coins relatifs à la caméra + opacité) ; rien créé sans photo. Levier de mesure `renderer.gisLines().levers.photos` (e2e `drone-photos` : A/B du cadre, témoin de profondeur derrière la tour). Coût non mesuré. **Correctif (10 déc.)** : sur les pixels de l'appareil composés dans la scène (`ship: in the scene` à 1 — l'appareil piloté, un objet SIG 3D comme la tour Eiffel), `seen()` rendait 0 : un trait ou une photo **devant** la tour était caché par elle. Leur distance étant déjà dans `sceneDepth` (« into the scene », min), le test de profondeur suffit : 1 là. Ses pixels partiels (alpha < 1, hors scène — presque tout le treillis de la tour) n'ont pas de profondeur : `seen()` y lit la distance de l'appareil dans la cible de **`ship: motion`** (`box.mot`, w = distance / `mPerM`, liaison 9 `craftDist`, la plus proche à 2 px près, `misc.y` 1 quand elle est fournie) ; un fragment plus proche est vu entier, sinon voilé par l'alpha ; aucune distance trouvée (verre de la verrière, absent de cette passe) : le voile par l'alpha, comme avant (e2e `drone-photos`, étape 5 : cadre à 150 m devant la tour, rien caché ; à 260 m derrière, caché autour de sa colonne). Coût de la recherche 5 × 5 (pixels partiels de l'appareil seulement) non mesuré. **Coût mesuré (M1 Max, 10 déc. 2026, `sig-drone` avant commit D1, e2e `drone-track` en fenêtre 1440×900, temps d'image médian de 60 images `frameTelemetry`, profileur coupé, A/B alterné ×5) : traits + rideaux −0,50 ms puis +0,10 ms sur deux runs, sous le bruit ; drape (ombre) + cette passe vide 1,4–2,2 ms.** Le temps de passe du profileur n'a pas de sens ici (horodatages d'Apple chevauchés, profileur ≈ +10 ms). kerr-mini non mesuré | Z |
 | F1c | `deep sky` | `deep-sky.wgsl` `vsDeepSky`/`fsDeepSky` (rendu, plein écran ; `src/telescope/deep-sky-pass.ts`) | **Télescope AAA ciel profond (6 déc. 2026)** : `s.telescope` actif ET couche ciel profond allumée avec au moins une découpe chargée (`opacity > 0.001`) ; zéro pipeline compilé avant premier usage, zéro passe encodée hors télescope ou couche éteinte | `moments` (profondeur tracée ≥ 1e8 M), `sceneDepth` (profondeur raster), `ship`/`shipScene` (masque vaisseau), découpes TAN WCS `primaryTex` + `fallbackTex` (`rgba8unorm`, 512²–1024², CDS HiPS2FITS) → toile / cible d'export, après `display` et avant `encodeChart` (constellations et réticule restent lisibles dessus) ; matrices projectives calculées en float64 sur CPU (zéro annulation à 0,02°, dé-réfraction et dé-aberration, roulis arbitraire), mélange `fade` (alpha linéaire) ou `screen` (astrophoto), rideau A/B optionnel. **Coût non mesuré** | Z |
 | F2 | `terrain raster inspector` | `terrain-raster.ts:937` | `earthTerrainRasterView ≠ off` (diagnostic) | distance, `sceneDepth` → toile | Z |
 | F3 | cartes du ciel / magnétosphère (non chronométrées) | `overlay.wgsl` | carte active | `moments` → toile | Z |
@@ -1522,7 +1543,14 @@ soumettre (`renderer.ts:10842`).
   listes 32 Mio, tsm), `Ship` (env, SH, ombre 4096×2048, `resolved` W×H, panaches demi-résolution, MSAA ; **depuis le 5 déc. 2026 le
   tableau des images des objets SIG** `gisMaps` — PLAN-GIS-VIEWER-AAA G4-3D, `ship.ts gisPicture` : `rgba8unorm-srgb` 512² mipmappé, une
   couche par image lisible (clé : la source et son chemin ; une image introuvable n'en prend pas — depuis le 5 déc., 6ᵉ lot —, ses fichiers distants gardés avec le projet pour le hors ligne), 4 couches à la première puis doublé jusqu'à 64 — ≈ 1,4 Mio la couche, 89 Mio au plus,
-  calculé, non mesuré ; liaison 44 de `ship.wgsl`, lue par les matériaux 200…775 ; blanc 1×1 sans objet SIG), personnage,
+  calculé, non mesuré ; liaison 44 de `ship.wgsl`, lue par les matériaux 200…775 ; blanc 1×1 sans objet SIG ; **depuis le 10 déc. 2026
+  (PLAN-DRONE-AAA D4, branche `sig-drone`) son pendant compressé** `gisKtx` — `ship.ts gisKtxPicture` : une image KTX2 de 1024² ou plus
+  (les scans de drone, `KHR_texture_basisu`) transcodée hors du fil (`ktx-worker`) en BC7 ou ASTC 4×4 sRGB, ses premiers niveaux
+  sautés jusqu'à 1024², 1 couche à la première puis doublé jusqu'à 128, borné à 160 Mio (`GIS_KTX_BUDGET`) ; ≈ 1,3 Mio la couche avec
+  ses mips (mesuré par `gisPictureStats`, e2e `drone-scan`) ; liaison 46 de `ship.wgsl`, lue par les matériaux 800…1951
+  (`KTX_MATERIAL` + couche + 128 × adressage) ; blanc 1×1 sans image compressée ; une image plus petite ou non carrée, ou un appareil
+  sans BC7 ni ASTC, passe par le tableau 512² ; sur un appareil de moins de 18 textures échantillonnées par étage, les images des
+  objets SIG sont coupées toutes deux, `gisPicturesOn`), personnage,
   station, **JWST (paresseux depuis le 24 nov. 2026 : maillage 107 384 sommets / 98 879 triangles ≈ 3,8 Mo, ombre depth32
   2048² 16 Mio seulement quand il est grand à l'image, boîte MSAA à sa taille — tout libéré loin ; `src/jwst.ts`)**,
   Endurance, cartes en surimpression.
@@ -2017,9 +2045,9 @@ Paris jusqu'à `earthSettled` » chronométré par étape.
 
 <!-- pipeline-inventory:begin (bun scripts/pipeline-inventory.ts --write) -->
 
-_Généré le 2026-12-07T17:26:56Z sur `55b8299e3` (arbre de travail). Ne pas éditer à la main : relancer l'outil._
+_Généré le 2026-12-10T13:38:31Z sur `3ce88a774` (arbre de travail). Ne pas éditer à la main : relancer l'outil._
 
-**143 sites de création de pipeline** (97 rendu, 46 calcul, dont 74 asynchrones) et 51 `createShaderModule` dans 37 fichiers ; **52 programmes WGSL** (19 fichiers .wgsl, 33 chaînes dans le TypeScript) ; **71 libellés de passes** du profileur GPU (+ 13 sites à libellé dynamique).
+**144 sites de création de pipeline** (98 rendu, 46 calcul, dont 74 asynchrones) et 52 `createShaderModule` dans 38 fichiers ; **53 programmes WGSL** (20 fichiers .wgsl, 33 chaînes dans le TypeScript) ; **72 libellés de passes** du profileur GPU (+ 13 sites à libellé dynamique).
 
 #### A.1 Sites de création de pipeline, par fichier
 
@@ -2050,6 +2078,7 @@ _Généré le 2026-12-07T17:26:56Z sur `55b8299e3` (arbre de travail). Ne pas é
 | `src/crew/draw/earth.ts` | 1 | 0 | 1 | 0 |
 | `src/frame-probes.ts` | 0 | 1 | 1 | 0 |
 | `src/gis/drape-pass.ts` | 1 | 0 | 1 | 0 |
+| `src/gis/lines-pass.ts` | 1 | 0 | 1 | 0 |
 | `src/noise3d.ts` | 1 | 0 | 1 | 0 |
 | `src/sea/fft-gpu.ts` | 0 | 1 | 1 | 0 |
 | `src/system/bc-encode.ts` | 0 | 1 | 1 | 0 |
@@ -2087,51 +2116,52 @@ _Généré le 2026-12-07T17:26:56Z sur `55b8299e3` (arbre de travail). Ne pas é
 | `src/endurance.ts:185` | render | — | `compVs`, `compFs` |
 | `src/frame-probes.ts:86` | compute | `sharpness probe` | `main` |
 | `src/gis/drape-pass.ts:99` | render | `gis drape` | `vs`, `fs` |
+| `src/gis/lines-pass.ts:73` | render | `gis lines` | `$` |
 | `src/jwst.ts:105` | render async | — | — |
 | `src/jwst.ts:106` | render async | — | — |
 | `src/jwst.ts:107` | render async | — | — |
 | `src/mipgen.ts:31` | render | — | — |
 | `src/mipgen.ts:40` | render async | `mips` | — |
 | `src/noise3d.ts:110` | render | — | `vs`, `fs` |
-| `src/renderer.ts:1795` | compute async | — | `main` |
-| `src/renderer.ts:1800` | compute async | — | `lut` |
-| `src/renderer.ts:1824` | compute async | — | `env` |
-| `src/renderer.ts:1977` | render async | — | `vs`, `fs` |
-| `src/renderer.ts:1985` | compute async | — | — |
-| `src/renderer.ts:2023` | compute async | — | — |
-| `src/renderer.ts:7202` | compute async | — | `ep` |
-| `src/renderer.ts:7918` | compute | — | — |
-| `src/renderer.ts:8988` | compute | — | — |
-| `src/renderer.ts:11472` | compute async | `clouds` | `cloudShadow` |
-| `src/renderer.ts:11554` | compute async | `sky ambient write` | `cloudLightVolume` |
-| `src/renderer.ts:11636` | compute async | — | `skyAmbient` |
-| `src/renderer.ts:14462` | compute async | — | `probe` |
+| `src/renderer.ts:1797` | compute async | — | `main` |
+| `src/renderer.ts:1802` | compute async | — | `lut` |
+| `src/renderer.ts:1826` | compute async | — | `env` |
+| `src/renderer.ts:1979` | render async | — | `vs`, `fs` |
+| `src/renderer.ts:1987` | compute async | — | — |
+| `src/renderer.ts:2025` | compute async | — | — |
+| `src/renderer.ts:7220` | compute async | — | `ep` |
+| `src/renderer.ts:7936` | compute | — | — |
+| `src/renderer.ts:9006` | compute | — | — |
+| `src/renderer.ts:11500` | compute async | `clouds` | `cloudShadow` |
+| `src/renderer.ts:11582` | compute async | `sky ambient write` | `cloudLightVolume` |
+| `src/renderer.ts:11664` | compute async | — | `skyAmbient` |
+| `src/renderer.ts:14521` | compute async | — | `probe` |
 | `src/sea/fft-gpu.ts:131` | compute | — | — |
-| `src/ship.ts:954` | compute | — | `vs` |
-| `src/ship.ts:974` | render | — | `fsJetGlass` |
-| `src/ship.ts:1002` | render | — | `fs` |
-| `src/ship.ts:1015` | render | — | `fs` |
-| `src/ship.ts:1025` | render | — | `mirrorVs`, `fs` |
-| `src/ship.ts:1033` | render | — | `shadowVs` |
-| `src/ship.ts:1049` | render | — | `plumeVs`, `plumeFs` |
-| `src/ship.ts:1061` | render | — | `glowVs`, `glowFs` |
-| `src/ship.ts:1068` | render | — | `sheathVs`, `sheathFs` |
-| `src/ship.ts:1077` | render | — | `trailVs`, `trailFs` |
-| `src/ship.ts:1097` | render | — | `lampVs`, `lampFs` |
-| `src/ship.ts:1116` | render | — | `distVs`, `distFs` |
-| `src/ship.ts:1123` | render | — | `hullDepthVs`, `hullDepthFs` |
-| `src/ship.ts:1134` | render | — | `fsCabin` |
-| `src/ship.ts:1142` | render | — | `ctlVs`, `fsCabin` |
-| `src/ship.ts:1150` | render | — | `fsCabinGlass` |
-| `src/ship.ts:1172` | render | — | `depthVs`, `ownMaskFs` |
-| `src/ship.ts:1179` | render | — | `depthVs`, `hullDepthFs` |
-| `src/ship.ts:1187` | render | `ship: the frame before` | `compVs`, `compFs` |
-| `src/ship.ts:1216` | render async | — | `motionVs`, `motionFs` |
-| `src/ship.ts:1223` | compute async | — | `composeColor` |
-| `src/ship.ts:1224` | compute async | — | `composeSurface` |
-| `src/ship.ts:1317` | render async | — | `depthCutVs`, `depthCutFs` |
-| `src/ship.ts:1325` | render async | — | `shadowCutVs`, `shadowCutFs` |
-| `src/ship.ts:1332` | render async | — | `motionCutVs`, `motionCutFs` |
+| `src/ship.ts:971` | compute | — | `vs` |
+| `src/ship.ts:991` | render | — | `fsJetGlass` |
+| `src/ship.ts:1019` | render | — | `fs` |
+| `src/ship.ts:1032` | render | — | `fs` |
+| `src/ship.ts:1042` | render | — | `mirrorVs`, `fs` |
+| `src/ship.ts:1050` | render | — | `shadowVs` |
+| `src/ship.ts:1066` | render | — | `plumeVs`, `plumeFs` |
+| `src/ship.ts:1078` | render | — | `glowVs`, `glowFs` |
+| `src/ship.ts:1085` | render | — | `sheathVs`, `sheathFs` |
+| `src/ship.ts:1094` | render | — | `trailVs`, `trailFs` |
+| `src/ship.ts:1114` | render | — | `lampVs`, `lampFs` |
+| `src/ship.ts:1133` | render | — | `distVs`, `distFs` |
+| `src/ship.ts:1140` | render | — | `hullDepthVs`, `hullDepthFs` |
+| `src/ship.ts:1151` | render | — | `fsCabin` |
+| `src/ship.ts:1159` | render | — | `ctlVs`, `fsCabin` |
+| `src/ship.ts:1167` | render | — | `fsCabinGlass` |
+| `src/ship.ts:1189` | render | — | `depthVs`, `ownMaskFs` |
+| `src/ship.ts:1196` | render | — | `depthVs`, `hullDepthFs` |
+| `src/ship.ts:1204` | render | `ship: the frame before` | `compVs`, `compFs` |
+| `src/ship.ts:1233` | render async | — | `motionVs`, `motionFs` |
+| `src/ship.ts:1240` | compute async | — | `composeColor` |
+| `src/ship.ts:1241` | compute async | — | `composeSurface` |
+| `src/ship.ts:1334` | render async | — | `depthCutVs`, `depthCutFs` |
+| `src/ship.ts:1342` | render async | — | `shadowCutVs`, `shadowCutFs` |
+| `src/ship.ts:1349` | render async | — | `motionCutVs`, `motionCutFs` |
 | `src/sky.ts:134` | compute | — | `decode` |
 | `src/sky.ts:135` | compute | — | `down` |
 | `src/station.ts:89` | render | — | — |
@@ -2218,7 +2248,7 @@ _Généré le 2026-12-07T17:26:56Z sur `55b8299e3` (arbre de travail). Ne pas é
 | source | lignes | points d'entrée |
 |---|---:|---|
 | `src/shaders/trace.wgsl` | 18728 | 18 entrées : cloudLightVolume, aerial, lut, main, shade, shadeMark, shadeLiteFinish, shadeWaterFinish, shadeLiteLight, shadeLite, skyFill, shadeWater, clouds, skyAmbient, cloudShadow, env, probe, shadeStars |
-| `src/shaders/ship.wgsl` | 3100 | 40 entrées : envCopy, envDown, envGGX, envSH, ctlVs, depthVs, depthCutVs, depthCutFs, shadowCutVs, shadowCutFs, vs, mirrorVs, shadowVs, fs, hullDepthVs, hullDepthFs, ownMaskFs, plumeVs, plumeFs, glowVs, glowFs, distVs, distFs, sheathVs, sheathFs, trailVs, trailFs, lampVs, lampFs, compVs, compFs, fsCabin, fsCabinGlass, fsJetGlass, motionVs, motionCutVs, motionCutFs, motionFs, composeColor, composeSurface |
+| `src/shaders/ship.wgsl` | 3111 | 40 entrées : envCopy, envDown, envGGX, envSH, ctlVs, depthVs, depthCutVs, depthCutFs, shadowCutVs, shadowCutFs, vs, mirrorVs, shadowVs, fs, hullDepthVs, hullDepthFs, ownMaskFs, plumeVs, plumeFs, glowVs, glowFs, distVs, distFs, sheathVs, sheathFs, trailVs, trailFs, lampVs, lampFs, compVs, compFs, fsCabin, fsCabinGlass, fsJetGlass, motionVs, motionCutVs, motionCutFs, motionFs, composeColor, composeSurface |
 | `src/shaders/post.wgsl` | 1396 | 18 entrées : gatherH, atrous, beamH, beamV, polgrid, resolve, down, downShip, dof, flareMeter, up, meter, stars, motionBlur, temporal, occlusion, cloudTemporal, taau |
 | `src/system/scenery-raster.ts:208` | 1212 | 31 entrées : cull, cullBoxes, clampBoxes, shadowVs, shadowFs, proxyVs, proxyFs, boxVs, boxFs, bridgeMarkFs, boxMarkVs, boxShadowVs, meshShadowVs, meshVs, meshFs, boxSolidVs, benchCull, benchQuadVs, benchVs, benchShadowVs, farCull, farVs, farQuadVs, farFs, farLampCull, farLampVs, farCarCull, farCarVs, nearCellVs, nearCellShadowVs, farShadowVs |
 | `src/shaders/display.wgsl` | 949 | vs (v), fs (f) |
@@ -2231,6 +2261,7 @@ _Généré le 2026-12-07T17:26:56Z sur `55b8299e3` (arbre de travail). Ne pas é
 | `src/shaders/jwst.wgsl` | 250 | vs (v), shadowVs (v), fs (f), compVs (v), compFs (f) |
 | `src/shaders/seafft.wgsl` | 232 | rowsSpec (c), colsAssemble (c), mip (c), foamWorld (c) |
 | `src/shaders/deep-sky.wgsl` | 230 | vsDeepSky (v), fsDeepSky (f) |
+| `src/shaders/gis-lines.wgsl` | 228 | segVs (v), segFs (f), veilVs (v), veilFs (f), photoVs (v), photoFs (f) |
 | `src/shaders/station.wgsl` | 223 | vs (v), shadowVs (v), fs (f), compVs (v), compFs (f) |
 | `src/vegetation/tree-near.ts:37` | 188 | nearTreeVs (v), nearTreeFs (f), nearTreeShadowVs (v), nearTreeShadowFs (f), nearProxyVs (v), nearProxyFs (f) |
 | `src/system/giant-tile.ts:45` | 175 | seed (c) |
@@ -2264,9 +2295,9 @@ _Généré le 2026-12-07T17:26:56Z sur `55b8299e3` (arbre de travail). Ne pas é
 | `src/system/earth-tiles.ts:423` | 18 | vs (v), fs (f) |
 | `src/system/thermal-view.ts:138` | 18 | fullVs (v), insetFs (f) |
 | `src/vegetation/tree-impostors.ts:136` | 17 | down (c) |
-| `src/renderer.ts:7923` | 16 | main (c) |
+| `src/renderer.ts:7941` | 16 | main (c) |
 | `src/system/earth-tiles.ts:1498` | 14 | main (c) |
-| `src/renderer.ts:8992` | 10 | main (c) |
+| `src/renderer.ts:9010` | 10 | main (c) |
 | `src/system/terrain-cache.ts:165` | 9 | main (c) |
 | `src/system/earth-tiles.ts:1488` | 8 | main (c) |
 
@@ -2278,66 +2309,67 @@ _Généré le 2026-12-07T17:26:56Z sur `55b8299e3` (arbre de travail). Ne pas é
 | `character shadow on traced terrain` | `src/character-renderer.ts:956` | 1 |
 | `grass: shade, footprints, blades` | `src/character-renderer.ts:972` | 1 |
 | `low cover: clumps` | `src/character-renderer.ts:998` | 1 |
-| `post` | `src/renderer.ts:1425` | 1 |
-| `deep sky` | `src/renderer.ts:3069` | 1 |
-| `gather` | `src/renderer.ts:3579` | 1 |
-| `resolve` | `src/renderer.ts:3596` | 1 |
-| `bloom down …` | `src/renderer.ts:3619` | 1 |
-| `bloom up …` | `src/renderer.ts:3643` | 1 |
-| `ship probe: trace` | `src/renderer.ts:6239` | 1 |
-| `planet probe` | `src/renderer.ts:6298` | 1 |
-| `cockpit mask` | `src/renderer.ts:7504` | 1 |
-| `sea fft` | `src/renderer.ts:7553` | 1 |
-| `far-field LUT` | `src/renderer.ts:7569` | 1 |
-| `terrain surface cache` | `src/renderer.ts:7599` | 1 |
-| `earth horizons` | `src/renderer.ts:7615` | 1 |
-| `earth shore` | `src/renderer.ts:7627` | 1 |
-| `aerial perspective` | `src/renderer.ts:7674` | 1 |
-| `clouds (half)` | `src/renderer.ts:7724` | 1 |
-| `sky (waiting)` | `src/renderer.ts:7747` | 1 |
-| `trace (discs)` | `src/renderer.ts:7804` | 1 |
-| `stars (raster)` | `src/renderer.ts:7812` | 1 |
-| `earth water: tiles` | `src/renderer.ts:7969` | 1 |
-| `body lite (raster)` | `src/renderer.ts:7992` | 1 |
-| `earth lite (raster)` | `src/renderer.ts:8015` | 1 |
-| `earth lite: light` | `src/renderer.ts:8024` | 1 |
-| `earth lite: finishing` | `src/renderer.ts:8034` | 1 |
-| `earth water (raster)` | `src/renderer.ts:8048` | 1 |
-| `earth water open (raster)` | `src/renderer.ts:8069` | 1 |
-| `earth water: finishing` | `src/renderer.ts:8080` | 1 |
-| `beam` | `src/renderer.ts:8138` | 1 |
-| `temporal` | `src/renderer.ts:8729` | 2 |
-| `taau` | `src/renderer.ts:8906` | 1 |
-| `stars` | `src/renderer.ts:8947` | 1 |
-| `motion blur` | `src/renderer.ts:9080` | 1 |
-| `occlusion depth` | `src/renderer.ts:9113` | 1 |
-| `denoise` | `src/renderer.ts:9145` | 1 |
-| `polarization` | `src/renderer.ts:9264` | 1 |
-| `traffic lamps` | `src/renderer.ts:9354` | 1 |
-| `depth of field` | `src/renderer.ts:9381` | 1 |
-| `lens flare meter` | `src/renderer.ts:9391` | 1 |
-| `light meter` | `src/renderer.ts:9415` | 1 |
-| `display` | `src/renderer.ts:10989` | 2 |
-| `clouds' shadow map` | `src/renderer.ts:11504` | 1 |
-| `clouds' light volume` | `src/renderer.ts:11585` | 1 |
-| `sky ambient` | `src/renderer.ts:11667` | 1 |
-| `clouds' history` | `src/renderer.ts:12446` | 1 |
-| `body raster heights` | `src/renderer.ts:13168` | 1 |
-| `scenery raster cull` | `src/renderer.ts:13453` | 1 |
-| `ground occlusion` | `src/renderer.ts:13497` | 1 |
-| `trees' shadow map` | `src/renderer.ts:13502` | 1 |
-| `horizon bake` | `src/renderer.ts:13793` | 1 |
-| `gis drape` | `src/renderer.ts:13981` | 1 |
-| `ship probe: mips` | `src/ship.ts:2387` | 1 |
-| `ship probe: GGX` | `src/ship.ts:2399` | 1 |
-| `ship probe: SH` | `src/ship.ts:2406` | 1 |
-| `ship: shadow map` | `src/ship.ts:3468` | 1 |
-| `ship: shading (MSAA)` | `src/ship.ts:3498` | 1 |
-| `ship: own mask` | `src/ship.ts:3751` | 1 |
-| `ship: hull distance` | `src/ship.ts:3783` | 1 |
-| `ship: thrusters and plasma` | `src/ship.ts:3801` | 1 |
-| `ship: motion` | `src/ship.ts:3949` | 1 |
-| `ship: into the scene` | `src/ship.ts:4016` | 1 |
+| `post` | `src/renderer.ts:1427` | 1 |
+| `deep sky` | `src/renderer.ts:3087` | 1 |
+| `gather` | `src/renderer.ts:3597` | 1 |
+| `resolve` | `src/renderer.ts:3614` | 1 |
+| `bloom down …` | `src/renderer.ts:3637` | 1 |
+| `bloom up …` | `src/renderer.ts:3661` | 1 |
+| `ship probe: trace` | `src/renderer.ts:6257` | 1 |
+| `planet probe` | `src/renderer.ts:6316` | 1 |
+| `cockpit mask` | `src/renderer.ts:7522` | 1 |
+| `sea fft` | `src/renderer.ts:7571` | 1 |
+| `far-field LUT` | `src/renderer.ts:7587` | 1 |
+| `terrain surface cache` | `src/renderer.ts:7617` | 1 |
+| `earth horizons` | `src/renderer.ts:7633` | 1 |
+| `earth shore` | `src/renderer.ts:7645` | 1 |
+| `aerial perspective` | `src/renderer.ts:7692` | 1 |
+| `clouds (half)` | `src/renderer.ts:7742` | 1 |
+| `sky (waiting)` | `src/renderer.ts:7765` | 1 |
+| `trace (discs)` | `src/renderer.ts:7822` | 1 |
+| `stars (raster)` | `src/renderer.ts:7830` | 1 |
+| `earth water: tiles` | `src/renderer.ts:7987` | 1 |
+| `body lite (raster)` | `src/renderer.ts:8010` | 1 |
+| `earth lite (raster)` | `src/renderer.ts:8033` | 1 |
+| `earth lite: light` | `src/renderer.ts:8042` | 1 |
+| `earth lite: finishing` | `src/renderer.ts:8052` | 1 |
+| `earth water (raster)` | `src/renderer.ts:8066` | 1 |
+| `earth water open (raster)` | `src/renderer.ts:8087` | 1 |
+| `earth water: finishing` | `src/renderer.ts:8098` | 1 |
+| `beam` | `src/renderer.ts:8156` | 1 |
+| `temporal` | `src/renderer.ts:8747` | 2 |
+| `taau` | `src/renderer.ts:8924` | 1 |
+| `stars` | `src/renderer.ts:8965` | 1 |
+| `motion blur` | `src/renderer.ts:9098` | 1 |
+| `occlusion depth` | `src/renderer.ts:9131` | 1 |
+| `denoise` | `src/renderer.ts:9163` | 1 |
+| `polarization` | `src/renderer.ts:9282` | 1 |
+| `traffic lamps` | `src/renderer.ts:9372` | 1 |
+| `depth of field` | `src/renderer.ts:9399` | 1 |
+| `lens flare meter` | `src/renderer.ts:9409` | 1 |
+| `light meter` | `src/renderer.ts:9433` | 1 |
+| `display` | `src/renderer.ts:11007` | 2 |
+| `clouds' shadow map` | `src/renderer.ts:11532` | 1 |
+| `clouds' light volume` | `src/renderer.ts:11613` | 1 |
+| `sky ambient` | `src/renderer.ts:11695` | 1 |
+| `clouds' history` | `src/renderer.ts:12474` | 1 |
+| `body raster heights` | `src/renderer.ts:13196` | 1 |
+| `scenery raster cull` | `src/renderer.ts:13481` | 1 |
+| `ground occlusion` | `src/renderer.ts:13525` | 1 |
+| `trees' shadow map` | `src/renderer.ts:13530` | 1 |
+| `horizon bake` | `src/renderer.ts:13828` | 1 |
+| `gis drape` | `src/renderer.ts:14016` | 1 |
+| `gis lines` | `src/renderer.ts:14035` | 1 |
+| `ship probe: mips` | `src/ship.ts:2494` | 1 |
+| `ship probe: GGX` | `src/ship.ts:2506` | 1 |
+| `ship probe: SH` | `src/ship.ts:2513` | 1 |
+| `ship: shadow map` | `src/ship.ts:3575` | 1 |
+| `ship: shading (MSAA)` | `src/ship.ts:3605` | 1 |
+| `ship: own mask` | `src/ship.ts:3858` | 1 |
+| `ship: hull distance` | `src/ship.ts:3890` | 1 |
+| `ship: thrusters and plasma` | `src/ship.ts:3908` | 1 |
+| `ship: motion` | `src/ship.ts:4056` | 1 |
+| `ship: into the scene` | `src/ship.ts:4123` | 1 |
 | `studio accumulate` | `src/studio/accumulate.ts:132` | 1 |
 | `studio accumulate: resolve` | `src/studio/accumulate.ts:153` | 1 |
 | `terrain raster visibility` | `src/system/terrain-raster.ts:1187` | 1 |
@@ -2349,18 +2381,18 @@ _Généré le 2026-12-07T17:26:56Z sur `55b8299e3` (arbre de travail). Ne pas é
 Libellés dynamiques (calculés à l'exécution) :
 
 - `src/gpuprof.ts:66` — `label`
-- `src/renderer.ts:7796` — `label`
-- `src/renderer.ts:7904` — `label`
-- `src/renderer.ts:7905` — `label`
-- `src/renderer.ts:9279` — `label`
-- `src/renderer.ts:12358` — `label`
-- `src/renderer.ts:13174` — `label`
-- `src/renderer.ts:13205` — `label`
-- `src/renderer.ts:13482` — `label`
-- `src/renderer.ts:13528` — `label`
-- `src/renderer.ts:14611` — `label`
-- `src/renderer.ts:14621` — `label`
-- `src/ship.ts:904` — `label`
+- `src/renderer.ts:7814` — `label`
+- `src/renderer.ts:7922` — `label`
+- `src/renderer.ts:7923` — `label`
+- `src/renderer.ts:9297` — `label`
+- `src/renderer.ts:12386` — `label`
+- `src/renderer.ts:13202` — `label`
+- `src/renderer.ts:13233` — `label`
+- `src/renderer.ts:13510` — `label`
+- `src/renderer.ts:13556` — `label`
+- `src/renderer.ts:14670` — `label`
+- `src/renderer.ts:14680` — `label`
+- `src/ship.ts:921` — `label`
 
 #### A.3b Passes jamais chronométrées (ni libellé du profileur, ni horodatage transmis)
 
@@ -2382,14 +2414,14 @@ Leur coût n'apparaît que dans l'intervalle de complétion de la frame (ou d'un
 | render pass | `src/meshbox.ts:192` |
 | render pass | `src/mipgen.ts:69` |
 | render pass | `src/noise3d.ts:124` |
-| render pass | `src/renderer.ts:5846` |
-| compute pass | `src/renderer.ts:9007` |
-| compute pass | `src/renderer.ts:14481` |
+| render pass | `src/renderer.ts:5864` |
+| compute pass | `src/renderer.ts:9025` |
+| compute pass | `src/renderer.ts:14540` |
 | compute pass | `src/sea/fft-gpu.ts:275` |
 | compute pass | `src/sea/fft-gpu.ts:279` |
-| render pass | `src/ship.ts:3903` |
-| render pass | `src/ship.ts:3916` |
-| render pass | `src/ship.ts:3986` |
+| render pass | `src/ship.ts:4010` |
+| render pass | `src/ship.ts:4023` |
+| render pass | `src/ship.ts:4093` |
 | compute pass | `src/sky.ts:166` |
 | station: shadow map | `src/station.ts:213` |
 | station | `src/station.ts:243` |

@@ -45,6 +45,11 @@ import { GisFetchError, gisFetch, probeFetch, viaAccess } from "./net";
 import type { GisStore } from "./store";
 import { featureInfoRequest } from "./tiles";
 import { isGlb } from "./gltf";
+import { type DroneManifest, type DronePackage, type DroneScan, isDronePackage, readDronePackage } from "./drone-package";
+import type { Track } from "./track";
+import type { TrackPlayKept } from "./track-play";
+import { type PhotoPose, poseOfDronePhoto, poseOfKmlPhoto } from "./photo";
+import { type GeoidN, tracksFromKml } from "./track-read";
 import { cleanStyle, type LayerStyle, legendOf, passes, type StyleLegend, styled } from "./style";
 import { ellipsoidArea, pathLength } from "./measure";
 import {
@@ -277,6 +282,8 @@ export class GisService {
       opacity: this.globalOpacity,
       buildings: this.buildings,
       animations: this.animations,
+      trackPlays: this.trackPlays,
+      hiddenFeatures: [...this.hiddenFeatures],
       views: this.views,
       introducedExamples: [...this.introducedExamples],
     };
@@ -292,6 +299,16 @@ export class GisService {
     if (was === JSON.stringify(k)) return;
     if (k) this.animations[featureId] = { ...k };
     else delete this.animations[featureId];
+    void this.save();
+  }
+  /** (PLAN-DRONE-AAA D2) the tracks' playbacks as the player set them (gis/track-play.ts TrackPlayKept), by feature */
+  trackPlays: Record<string, TrackPlayKept> = {};
+  /** (D2) a track's playback settings kept with the project (null: the defaults again); the time kept at a tenth of a second */
+  keepTrackPlay(featureId: string, k: TrackPlayKept | null) {
+    const v = k ? { ...k, t: Math.round(k.t * 10) / 10 } : null;
+    if (JSON.stringify(this.trackPlays[featureId] ?? null) === JSON.stringify(v)) return;
+    if (v) this.trackPlays[featureId] = v;
+    else delete this.trackPlays[featureId];
     void this.save();
   }
   /** (G5, 5th lot) the game's building selected and the layers joined, kept with the project (gis/building-keep.ts) */
@@ -330,6 +347,8 @@ export class GisService {
     for (const l of p.layers) this.layers.set(l.id, l);
     if (p.buildings) this.buildings = { selected: p.buildings.selected ?? null, joins: p.buildings.joins ?? [] };
     if (p.animations && typeof p.animations === "object") this.animations = { ...p.animations };
+    if (p.trackPlays && typeof p.trackPlays === "object") this.trackPlays = { ...p.trackPlays };
+    if (Array.isArray(p.hiddenFeatures)) this.hiddenFeatures = new Set(p.hiddenFeatures.filter((x) => typeof x === "string"));
     if (Array.isArray(p.views))
       this.views = p.views.filter((v) => v && typeof v.name === "string" && v.f && Number.isFinite(v.f.lat) && Number.isFinite(v.f.aimLat));
     this.order = p.order.filter((id) => this.layers.has(id));
@@ -1075,7 +1094,145 @@ export class GisService {
       s.notes.push("a .gltf alone: its external buffers and pictures are not reachable (a GLB, a KMZ or its URL holds them)");
   }
 
+  // ---- (PLAN-DRONE-AAA D1) timed tracks: the drone packages' exact ones (kerr-drone.json), else the KML's gx:Track read again
+  /** each source's tracks' origin: its drone package read (its flights in its KML's order), or its KML's text */
+  private trackSrc = new Map<string, { pkg?: DronePackage; kml?: string; read?: Map<number, Track> }>();
+  /** the tracks made, by `<feature id>:<k>` (k: the track's number in its document) */
+  private trackMade = new Map<string, Track | null>();
+
+  /** The features of the shown layers that hold a timed track (gx:Track), on the body shown. */
+  trackFeatures(): GisFeature[] {
+    return [...this.shownFeatures()].filter((f) => !!f.track?.length);
+  }
+
+  /** (PLAN-DRONE-AAA D3) the photos shown (KML PhotoOverlays, a drone package's) */
+  photoFeatures(): GisFeature[] {
+    return [...this.shownFeatures()].filter((f) => !!f.photo);
+  }
+
+  /**
+   * (D3) A photo's pose: its drone package's (the manifest's photo of its id: exact), else its KML's — its camera's height over the
+   * sea + N (`geoid`: null until its map is in), over the ground (`ground`) for a relative one. null: not a photo, or not placed yet.
+   */
+  photoOf(featureId: string, geoid: GeoidN | null, ground: (lat: number, lon: number) => number | null): PhotoPose | null {
+    const f = this.features.get(featureId);
+    const ph = f?.photo;
+    if (!f || !ph) return null;
+    const pkg = this.trackSrc.get(f.layerId.split("/")[0]!)?.pkg;
+    const m = pkg && f.srcId ? pkg.manifest.photos.find((x) => x.id === f.srcId) : undefined;
+    if (m) return poseOfDronePhoto(m, ph.href);
+    let h: number | null;
+    if (ph.altMode === "absolute") h = geoid ? ph.alt + geoid(ph.lat, ph.lon) : null;
+    else {
+      const g = ground(ph.lat, ph.lon);
+      h = g === null ? null : g + (ph.altMode === "relativeToGround" ? ph.alt : 0);
+    }
+    return h === null ? null : poseOfKmlPhoto(ph, f.name, h);
+  }
+
+  /** (PLAN-DRONE-AAA D4) A drone scan's manifest entry, for the feature of its KML Model (the Placemark of its id); null: none. */
+  scanOf(featureId: string): DroneScan | null {
+    const f = this.features.get(featureId);
+    if (!f?.srcId) return null;
+    return this.trackSrc.get(f.layerId.split("/")[0]!)?.pkg?.manifest.scans.find((x) => x.id === f.srcId) ?? null;
+  }
+  private scanFeet = new Map<string, Promise<[number, number][][] | null>>();
+  /**
+   * (D4) A drone scan's footprint — its package's GeoJSON, each polygon's outer ring (lon, lat [°]): the pieces it stands on, as the
+   * workshop drew them (T4) —, the buildings, lamps and turbines it masks; null: not a package's scan, or none given (its mesh's
+   * hull then).
+   */
+  scanFootprint(featureId: string): Promise<[number, number][][] | null> {
+    const had = this.scanFeet.get(featureId);
+    if (had) return had;
+    const p = (async () => {
+      const f = this.features.get(featureId);
+      const href = (f as (GisFeature & { model?: { href: string } }) | undefined)?.model?.href;
+      const s = this.scanOf(featureId);
+      if (!f || !s?.footprint || !href?.startsWith("kmz:")) return null;
+      const sid = f.layerId.split("/")[0]!;
+      const b = await this.resourceBytes(`kmz:${href.slice(4, href.indexOf(":", 4))}:${s.footprint}`, sid);
+      if (!b) return null;
+      try {
+        const j = JSON.parse(new TextDecoder().decode(b)) as { features?: { geometry?: { type: string; coordinates: unknown } }[] };
+        const out: [number, number][][] = [];
+        for (const ft of j.features ?? []) {
+          const g = ft.geometry;
+          const polys = g?.type === "Polygon" ? [g.coordinates] : g?.type === "MultiPolygon" ? (g.coordinates as unknown[]) : [];
+          for (const poly of polys as number[][][][]) {
+            const ring = poly[0]
+              ?.filter((c) => Number.isFinite(c[0]) && Number.isFinite(c[1]))
+              .map((c) => [c[0]!, c[1]!] as [number, number]);
+            if (ring && ring.length >= 3) out.push(ring);
+          }
+        }
+        return out.length ? out : null;
+      } catch {
+        return null;
+      }
+    })();
+    this.scanFeet.set(featureId, p);
+    return p;
+  }
+
+  /** A drone package's manifest for a source (null: none — a KML or GPX track). */
+  droneOf(sourceId: string): DroneManifest | null {
+    return this.trackSrc.get(sourceId)?.pkg?.manifest ?? null;
+  }
+
+  /**
+   * A feature's track (its first, or its k-th gx:Track): from its source's drone package — the flight of the same number, its name
+   * and its first place checked against the KML's —, else read from its KML (its heights over the sea need the geoid: null until
+   * its map is in, `geoid`). null: none, or not joined (said in its source's notes).
+   */
+  trackOf(featureId: string, geoid: GeoidN | null, k = 0): Track | null {
+    const f = this.features.get(featureId);
+    const n = f?.track?.[k];
+    // (a track hidden by its own switch: none — not played, its playback stopped at its next frame)
+    if (!f || n === undefined || this.hiddenFeatures.has(featureId)) return null;
+    const key = `${featureId}:${k}`;
+    if (this.trackMade.has(key)) return this.trackMade.get(key)!;
+    const sid = f.layerId.split("/")[0]!;
+    const src = this.trackSrc.get(sid);
+    if (!src) return null;
+    let T: Track | null = null;
+    if (src.pkg) {
+      // (a flight is a Placemark — one gx:Track, or a gx:MultiTrack of its pieces between gaps —: the package's flights in the
+      // order of the source's track Placemarks; the whole flight, gaps and all, whichever piece is asked)
+      const rank = [...this.features.values()].filter((x) => x.track?.length && x.layerId.split("/")[0] === sid).indexOf(f);
+      T = src.pkg.tracks[rank] ?? null;
+      // (the KML's line and the package's flight must be the same: its first place within 1 m)
+      const g = f.geom?.type === "Multi" ? f.geom.g[0] : f.geom;
+      const first = g?.type === "LineString" ? g.c[0] : undefined;
+      if (T && first) {
+        const dLat = (T.lat[0]! - first[1]!) * 111_320,
+          dLon = (T.lon[0]! - first[0]!) * 111_320 * Math.cos((first[1]! * Math.PI) / 180);
+        if (Math.hypot(dLat, dLon) > 1) {
+          this.noteOn(sid, `track ${n + 1}: the KML's line and the package's flight differ — not played`);
+          T = null;
+        }
+      }
+    } else if (src.kml) {
+      if (!geoid) return null;
+      // (the document's tracks read once, by their numbers)
+      src.read ??= (() => {
+        const r = tracksFromKml(src.kml, geoid);
+        for (const note of r.notes) this.noteOn(sid, note);
+        return new Map(r.tracks.map((t) => [Number(t.id.slice(4)), t]));
+      })();
+      T = src.read.get(n) ?? null;
+    }
+    this.trackMade.set(key, T);
+    return T;
+  }
+
+  private dropTracks(sourceId: string) {
+    this.trackSrc.delete(sourceId);
+    for (const k of [...this.trackMade.keys()]) if (k.startsWith(`${sourceId}/`)) this.trackMade.delete(k);
+  }
+
   private dropLayers(s: GisSource) {
+    this.dropTracks(s.id);
     for (const [id, l] of this.layers) if (l.sourceId === s.id) this.layers.delete(id);
     for (const [id, f] of this.features) if (f.layerId.startsWith(`${s.id}/`)) this.features.delete(id);
     for (const [id, L] of this.links) if (L.sourceId === s.id) this.links.delete(id);
@@ -1110,6 +1267,12 @@ export class GisService {
     const r = parseKml(doc, s.id, { resolve });
     this.take(s, r, !!o.keepSettings);
     this.addLinks(s.id, r.links, 0);
+    // (PLAN-DRONE-AAA D1: its gx:Tracks read when first played — a drone package's come from its manifest, set by readKmz)
+    if (r.features.some((f) => f.track?.length)) {
+      const cur = this.trackSrc.get(s.id);
+      this.trackSrc.set(s.id, { pkg: cur?.pkg, kml: doc });
+      for (const k of [...this.trackMade.keys()]) if (k.startsWith(`${s.id}/`)) this.trackMade.delete(k);
+    }
   }
 
   /** A KMZ: its archive read (hostile: zip.ts's guards), its main KML with its entries (icons, overlays, linked KML). */
@@ -1117,8 +1280,12 @@ export class GisService {
     const files = await unzip(bytes);
     const main = kmzMain(files.keys());
     if (!main) throw new ZipError("a KMZ without a KML document");
+    // (PLAN-DRONE-AAA D0/D1: a drone's package — its manifest read as hostile, the whole archive refused on a flaw)
+    const pkg = isDronePackage(files.keys()) ? readDronePackage(files) : null;
     if (!keepSettings) this.dropLayers(s);
     else this.dropArchives(s.id);
+    this.dropTracks(s.id);
+    if (pkg) this.trackSrc.set(s.id, { pkg });
     this.archives.set(s.id, files);
     const base = /^https?:/.test(s.url) ? s.url : "";
     this.readKml(s, new TextDecoder().decode(files.get(main)!), { keepSettings: true, resolve: this.kmzResolver(s.id, main, base) });
@@ -1279,6 +1446,7 @@ export class GisService {
     if (!s) return false;
     this.dropLayers(s);
     this.sources.delete(sourceId);
+    for (const id of [...this.hiddenFeatures]) if (id.startsWith(`${sourceId}/`)) this.hiddenFeatures.delete(id);
     const sb = s.body ?? "earth";
     if (sourceId === sketchSourceOf(sb)) {
       this.sketches[sb] = [];
@@ -1316,6 +1484,45 @@ export class GisService {
       this.emit("changed");
     }
     return true;
+  }
+
+  /** Features hidden one by one — a document's objects (a drone package's track, photos, scans; a KML's placemarks) — by their
+   *  switch in the explorer, `__bh.gis.show` or TARS's show; kept with the project (their ids are stable for the same file). */
+  hiddenFeatures = new Set<string>();
+
+  /** Whether a feature is drawn on `body`: its own switch on, its layer shown. */
+  featureShown(featureId: string, body: GisBody = this.body): boolean {
+    const f = this.features.get(featureId);
+    return !!f && !this.hiddenFeatures.has(featureId) && this.shown(f.layerId, body);
+  }
+
+  /** A feature shown or hidden by its own switch; shown, its layer and groups are switched on too (as a layer turned on turns on
+   *  its groups). A track hidden is not played (its playback stops at its next frame: gis/track-playback.ts). */
+  setFeatureVisible(featureId: string, on: boolean) {
+    return this.setFeaturesVisible([featureId], on);
+  }
+
+  /** Features shown or hidden together (« all the photos » of a document): false if one is not a feature (none changed). */
+  setFeaturesVisible(featureIds: readonly string[], on: boolean) {
+    const fs = featureIds.map((id) => this.features.get(id));
+    if (!fs.length || fs.some((f) => !f)) return false;
+    for (const f of fs as GisFeature[]) {
+      if (on) this.hiddenFeatures.delete(f.id);
+      else this.hiddenFeatures.add(f.id);
+      if (on && !this.layers.get(f.layerId)?.visible) this.setVisible(f.layerId, true, false);
+      const s = this.sources.get(this.layers.get(f.layerId)?.sourceId ?? "");
+      if (s) s.rev++;
+    }
+    this.rev++;
+    void this.save();
+    this.emit("changed");
+    return true;
+  }
+
+  /** A layer, a feature or several features shown or hidden (`__bh.gis.show`, TARS's show: the explorer's switches, one action). */
+  show(id: string | readonly string[], on: boolean) {
+    if (typeof id !== "string") return this.setFeaturesVisible(id, on);
+    return this.layers.has(id) ? this.setVisible(id, on) : this.setFeatureVisible(id, on);
   }
 
   setOpacity(layerId: string, opacity: number) {
@@ -1514,7 +1721,7 @@ export class GisService {
   /** The features of the vector layers shown on `body` (active body by default). */
   *shownFeatures(box?: LonLatBox, body: GisBody = this.body): Generator<GisFeature> {
     for (const f of this.features.values()) {
-      if (!f.geom || !this.shown(f.layerId, body)) continue;
+      if (!f.geom || this.hiddenFeatures.has(f.id) || !this.shown(f.layerId, body)) continue;
       if (box && f.box && !boxesMeet(box, f.box)) continue;
       if (!this.keeps(f)) continue;
       yield this.styledFeature(f);
