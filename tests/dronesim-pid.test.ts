@@ -105,7 +105,8 @@ function replay(s: Scenario): { samples: number[][]; hash: number } {
     }
     const d = pid.step({ setpoint, feedforward: ff, rcDeflection: defl, maxRcRate, gyro, attitude, modes });
     const thr = F(F(0.3) + F(F(0.125) * (Math.trunc(i / 100) % 5)));
-    pid.updateThrottle(thr, thr);
+    pid.updateThrottle(thr);
+    pid.dynLpfDTermUpdate(thr);
     for (const ax of d as PidAxis[]) for (const t of [ax.P, ax.I, ax.D, ax.F, ax.Sum]) hashF(t);
     if (i % 10 === 9) samples.push([i, ...d.flatMap((ax) => [ax.P, ax.I, ax.D, ax.F, ax.Sum])]);
   }

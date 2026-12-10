@@ -409,8 +409,8 @@ export class PidController {
     this.antiGravityEnabled = on;
   }
 
-  /** What the mixer feeds back after its loop: TPA, anti-gravity and the D-term's dynamic low-pass, from the throttle [0, 1]. */
-  updateThrottle(throttle: number, dynLpfThrottle: number): void {
+  /** What the mixer feeds back after its loop (mixTable): anti-gravity and TPA from the throttle [0, 1]. */
+  updateThrottle(throttle: number): void {
     // pidUpdateAntiGravityThrottleFilter
     const thr = f(throttle);
     const inv = f(1 - thr);
@@ -428,7 +428,10 @@ export class PidController {
       if (!this.p.tpaLowAlways && !this.tpaLowFaded) this.tpaLowFaded = true;
     } else rate = f(this.tpaLowMultiplier * f(this.tpaLowBreakpoint - arg));
     this.tpaFactor = f(1 - rate);
-    // dynLpfDTermUpdate
+  }
+
+  /** dynLpfDTermUpdate: the D-term's first low-pass retuned to the throttle (the mixer calls it on a quantised throttle). */
+  dynLpfDTermUpdate(dynLpfThrottle: number): void {
     if (this.dynLpf !== "none" && this.dtermLpf1.kind !== "none") {
       const p = this.p;
       let cutoff: number;
