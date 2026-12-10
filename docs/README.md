@@ -106,6 +106,7 @@ Anglais et français (`.fr.md`) quand les deux existent. Ils décrivent les touc
 | [PLAN-REGLAGES-MACHINES.md](PLAN-REGLAGES-MACHINES.md) | Plan daté (4 déc. 2026, non commencé) : les meilleurs réglages par machine et par environnement (banc de coût, sondes de qualité, votes de Sam, optimiseur, profils dans le jeu), compilations et chargements anticipés, carte des attentes, films promo au profil réel ; ses questions Q0–Q15. Son carnet [progress/reglages-machines/](progress/reglages-machines/README.md) : chaque session y note ce qu'elle voit d'utile au plan (CLAUDE.md, section temporaire) |
 | [VIDEOS-PROMO.md](VIDEOS-PROMO.md) | Guide (3 déc. 2026) : filmer le jeu — les films promo image par image et n'importe quel e2e en temps réel, leurs réglages de rendu (`PROMO_*`, HDR10), le lancement en ligne de commande et depuis le tableau de bord, ce qui sort |
 | [IPAD-TESTS.md](IPAD-TESTS.md) | L'iPad branché au mini |
+| [progress/reglages-machines/ipad-runs.md](progress/reglages-machines/ipad-runs.md) | Registre des essais sur l'iPad (généré par `bun scripts/ipad-runs.ts --write`) : issues par test, chaque e2e avec son étape atteinte, sa mémoire, sa cause ; notes à la main dans `ipad-runs-notes.json` |
 | [THERMAL.md](THERMAL.md) | Le service thermique : à vérifier avant toute mesure |
 | [PERFORMANCE.md](PERFORMANCE.md) | Analyse de performance (27 sept., complétée), profileurs, Kerr Bench |
 | [perf/](perf/audit-plan.md), [benchmark-analyse/](benchmark-analyse/README.md), `bench-result-externes/` | Mesures et analyses de bench datées |

@@ -1,0 +1,20 @@
+{
+  "20261209-141454-ipad-smoke": "premier e2e sur l'iPad (pilote WebDriver + pont Web Inspector)",
+  "20261209-154738-ipad-klax": "1er KLAX, vue extérieure : la page rechargée en vol (« __bh » introuvable)",
+  "20261209-155228-ipad-klax2": "KLAX vue extérieure : page rechargée en vol",
+  "20261209-174420-ipad-klax3": "KLAX vue extérieure : descendu à 2 m, échec d'une assertion (le relief arrivé sous l'avion pendant l'arrondi)",
+  "20261209-225622-ipad-a320-klax": "vue cockpit ; domaine Network du pont actif : tué pendant l'attente des données",
+  "20261209-230235-ipad-a320-klax2": "Network coupé : attente passée, tué pendant la capture de la page (snapshotRect 3180×2384)",
+  "20261209-230829-ipad-a320-klax3": "captures par exportRGBA : tué au début du vol, WebGPU 1 310 Mio (atlas des écrans 85 Mio)",
+  "20261209-231705-ipad-a320-klax4": "lightCockpitScreens ; le cube de la Terre arrivé en JPEG rgba8 (128 Mio) : tué à la capture « prêt »",
+  "20261209-232407-ipad-a320-klax5": "face KTX2 redemandée : l'approche entière volée (LOC/G/S, LAND, FLARE jusqu'à 2 m), tué au toucher",
+  "20261209-233945-ipad-a320-klax6": "perdu pendant l'attente des données (journal système non suivi) ; annulé",
+  "20261209-234809-ipad-a320-klax7": "perdu 73 s dans l'approche : l'attente de lightSceneryOnce repartait à chaque recentrage (corrigé a9d2462d7)",
+  "20261210-000428-ipad-a320-klax8": "départ 3,76 Gio : tué 1,5 s après l'attente des données, l'avion encore gelé",
+  "20261210-001613-ipad-a320-klax9": "mémoire suivie ; départ 3,38 Gio : processus GPU 377 Mio puis plantage sans ligne jetsam",
+  "20261210-002907-ipad-a320-klax10": "départ 4,10 Gio : jetsam à t = 184 s pendant l'attente, page 2,69 Gio — la page est la charge",
+  "20261210-004729-ipad-a320-klax11": "lightEarthMaps (≈ −90 Mio de page) : même perte à t ≈ 190 s pendant l'attente",
+  "20261210-005730-ipad-a320-klax12": "départ 4,73 Gio : attente passée ; la scène complète monte la page 2,50 → 2,75 Gio, tué au début de l'approche",
+  "20261210-010433-ipad-a320-klax13": "lightSceneryWorker ; départ 3,24 Gio (le jeu rechargé du run 12 laissé dans Safari) : tué à 59 s, non probant",
+  "20261210-011231-ipad-a320-klax14": "lightSceneryWorker, Safari fermé avant ; attente de 4,3 Gio au départ (8 min au plus)"
+}

@@ -160,6 +160,12 @@ bun scripts/remote.ts run --cpu --name ipad-smoke -- env E2E=1 E2E_DEVICE=ipad \
 - **Il faut** : `E2E_URL` en HTTPS (WebGPU), le serveur du lab à jour (§ « Quel code est testé ? »), le tunnel de
   pymobiledevice3 ; `E2E_IPAD_KILL_LEFTOVER=1` (autorisé par Sam, jamais par défaut) arrête avant la session les pages de
   256 Mio ou plus (`E2E_IPAD_KILL_LEFTOVER_MIB`) laissées par les essais précédents.
+- **Le registre des essais (10 déc. 2026, demande de Sam : « voir si on avance… combien de tests se passent mal »)** :
+  `bun scripts/ipad-runs.ts --write` relit tous les runs iPad rapatriés (`remote-results/`) et écrit
+  [progress/reglages-machines/ipad-runs.md](progress/reglages-machines/ipad-runs.md) — issues par test (réussi, GPU perdu, mémoire pas
+  revenue, échec, annulé), puis chaque e2e : commit, mémoire au départ, étape la plus avancée, hauteur la plus basse d'un vol, pics de
+  la page et du processus GPU, cause — et ses données `ipad-runs.jsonl`. Une note par run, à la main, dans `ipad-runs-notes.json`.
+  **Après chaque run iPad** : sa note, puis `--write`.
 
 ---
 
