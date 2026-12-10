@@ -69,6 +69,9 @@ import { setBuildingMasks } from "./system/building-masks";
 import { drapeGeo } from "./gis/drape-math";
 import type { GisDrapePass } from "./gis/drape-pass";
 import { cssRgb, type LineMade, makeLine, packLines } from "./gis/lines";
+import { MAX_PHOTOS } from "./gis/lines-pass";
+import { photoFrame } from "./gis/photo";
+import { PhotoView } from "./ui/photo-view";
 import { gisTileRules } from "./gis/sw-rules";
 import { activeGisBody, bodyView as bodyViewOf } from "./controller/netcraft";
 import { azAltAt } from "./eclipse/earth-moon";
@@ -7993,6 +7996,66 @@ async function main() {
   });
   droneNow = () => trackPlayback.pose();
   droneStop = () => trackPlayback.stop();
+  // the GIS photos (PLAN-DRONE-AAA D3): their frames' distances as the player set them, the photos drawn last frame, and « voir depuis
+  // la photo » — the free camera at its pose with its field, the photo over the view (ui/photo-view.ts); closed, the player's field back
+  const photoDist = new Map<string, number>();
+  let gisPhotosDrawn = 0;
+  let photoFov0: number | null = null;
+  const photoView = new PhotoView(() => {
+    if (photoFov0 !== null) {
+      settings.fov = photoFov0;
+      camera.viewController().setFov(photoFov0);
+      photoFov0 = null;
+    }
+    refreshGui();
+  });
+  const photoGeoid = () => (geoidMap() ? (lat: number, lon: number) => geoidN((lat * Math.PI) / 180, (lon * Math.PI) / 180) : null);
+  const photoGround = (lat: number, lon: number) => groundRelief("earth", bodyFixedOf("earth", lat, lon, 0));
+  /** « Voir depuis la photo »: why not, or null. */
+  const photoLook = (id: string, o: { opacity?: number; wipe?: number } = {}): string | null => {
+    const f = gis.features.get(id);
+    if (!f?.photo) return "not a photo";
+    if (gisHidden()) return gisOpenWhy() ?? "the GIS hidden";
+    const P = gis.photoOf(id, photoGeoid(), photoGround);
+    if (!P) return "not placed yet (the geoid's map)";
+    const bm = gis.image(f, f.photo.href);
+    if (!bm) return "its picture not read yet";
+    // (a drone played: stopped — one camera)
+    if (trackPlayback.active) trackPlayback.stop();
+    // (the field: the photo's whole picture in the window — its height where the window is wider, its width where it is narrower)
+    const D = Math.PI / 180;
+    const aw = innerWidth / Math.max(1, innerHeight);
+    const vf = aw > P.aspect ? P.vfov : (2 * Math.atan((Math.tan((P.vfov * D) / 2) * P.aspect) / aw)) / D;
+    if (photoFov0 === null) photoFov0 = settings.fov;
+    if (!placeEye(P.lat, P.lon, P.h, P.yaw, P.pitch, vf, P.roll)) return "the camera could not be placed";
+    photoView.show(id, bm, o);
+    return null;
+  };
+  const photoRows = () =>
+    gis.photoFeatures().map((f) => {
+      const P = gis.photoOf(f.id, photoGeoid(), photoGround);
+      return {
+        id: f.id,
+        name: f.name,
+        pose: P
+          ? {
+              lat: +P.lat.toFixed(7),
+              lon: +P.lon.toFixed(7),
+              h: +P.h.toFixed(2),
+              yaw: +P.yaw.toFixed(2),
+              pitch: +P.pitch.toFixed(2),
+              roll: +P.roll.toFixed(2),
+              vfov: +P.vfov.toFixed(3),
+              aspect: +P.aspect.toFixed(4),
+              source: P.source,
+              time: P.time ?? null,
+              notes: P.notes,
+            }
+          : null,
+        frame: photoDist.get(f.id) ?? P?.near ?? null,
+        picture: !!gis.image(f, f.photo!.href),
+      };
+    });
   gis.on((e) => {
     if (e === "changed") trackPlayback.prune((id) => !!gis.features.get(id)?.track?.length);
   });
@@ -8086,6 +8149,15 @@ async function main() {
       set: (id, p) => gisModels.animate(id, p),
     },
     tracks: trackPlayback,
+    photos: {
+      view: (id) => photoLook(id),
+      frameOf: (id) => photoDist.get(id) ?? gis.photoOf(id, photoGeoid(), photoGround)?.near ?? null,
+      frame: (id, m) => {
+        if (!(m >= 2 && m <= 500)) return "frame: 2…500 m";
+        photoDist.set(id, m);
+        return null;
+      },
+    },
   });
   let gisMarkCount = 0;
   const gisHandle = gisApi(gis, gisPanel, {
@@ -8123,6 +8195,19 @@ async function main() {
     // (PLAN-DRONE-AAA D1: the lines at their height — shown this frame, the last frame's segments and curtain vertices, frames drawn)
     lines: () => ({ shown: renderer.gisLinesShown, ...renderer.gisLines().stats }),
     playback: trackPlayback,
+    photos: {
+      list: () => photoRows(),
+      view: (id, o) => photoLook(id, o),
+      set: (o) => (photoView.id ? (photoView.set(o), null) : "no photo seen from"),
+      close: () => photoView.close(),
+      frame: (id, m) => {
+        if (!gis.features.get(id)?.photo) return "not a photo";
+        if (!(m >= 2 && m <= 500)) return "frame: 2…500 m";
+        photoDist.set(id, m);
+        return null;
+      },
+      state: () => ({ viewing: photoView.id, opacity: photoView.opacity, wipe: photoView.wipe, box: photoView.box, drawn: gisPhotosDrawn }),
+    },
     geoid: (lat, lon) => (geoidMap() ? geoidN((lat * Math.PI) / 180, (lon * Math.PI) / 180) : null),
     camera: () => gisCamera(camera.viewController()),
     modelsWorker: (on) => gisModels.modelsWorker(on),
@@ -8224,7 +8309,8 @@ async function main() {
     const C =
       gisHidden() || replay.active || titleScreen.isOpen || !gis.layers.size || gis.body !== "earth" || !geoidMap() ? null : gisCamera(vc);
     const feats = C && C.body === "earth" ? gis.trackFeatures() : [];
-    if (!C || !feats.length) {
+    const photoFeats = C && C.body === "earth" ? gis.photoFeatures() : [];
+    if (!C || (!feats.length && !photoFeats.length)) {
       renderer.gisLinesShown = false;
       return;
     }
@@ -8257,6 +8343,38 @@ async function main() {
       made.push(...c.made);
     }
     for (const id of gisLineCache.keys()) if (!feats.some((f) => f.id === id)) gisLineCache.delete(id);
+    // (PLAN-DRONE-AAA D3: the photos' frames — each picture standing at its distance ahead of where it was taken, unlit, its own
+    // colours —, a thin white line round each and from its camera to its corners; the 16 nearest within 3 km; the one seen from left out)
+    const photos: { key: string; corners: [number, number, number][]; opacity: number; bitmap: ImageBitmap }[] = [];
+    const near = photoFeats
+      .flatMap((f) => {
+        const P = f.id === photoView.id ? null : gis.photoOf(f.id, (lat, lon) => N(lat, lon), groundAt);
+        return P ? [{ f, P, d: Math.hypot(P.p[0] - C.p0[0], P.p[1] - C.p0[1], P.p[2] - C.p0[2]) }] : [];
+      })
+      .filter((x) => x.d < 3000)
+      .sort((a, b) => a.d - b.d)
+      .slice(0, MAX_PHOTOS);
+    for (const { f, P } of near) {
+      const cs = photoFrame(P, photoDist.get(f.id) ?? P.near);
+      const line = (key: string, pts: readonly (readonly number[])[], width: number): LineMade => ({
+        key,
+        X: Float64Array.from(pts.flat()),
+        feet: null,
+        rgb: [0.95, 0.95, 0.95],
+        width,
+      });
+      made.push(line(`${f.id}:frame`, [...cs, cs[0]], 1.5));
+      cs.forEach((c, j) => made.push(line(`${f.id}:ray${j}`, [P.p, c], 1)));
+      const bm = gis.image(f, f.photo!.href);
+      if (bm)
+        photos.push({
+          key: `${f.id}|${f.photo!.href}`,
+          corners: cs.map((c) => [c[0] - C.p0[0], c[1] - C.p0[1], c[2] - C.p0[2]]),
+          opacity: 1,
+          bitmap: bm,
+        });
+    }
+    gisPhotosDrawn = photos.length;
     const packed = packLines(made, C.p0);
     const pass = renderer.gisLines();
     // (D2: the camera at a played drone's gimbal sits on its own track: its curtain — a sheet from the eye down to the ground all
@@ -8266,8 +8384,8 @@ async function main() {
     const playing = !!trackPlayback.pose();
     const aboard = playing && settings.subjectView === "aboard" && String(settings.target).startsWith("drn:");
     const nVeil = playing ? 0 : packed.nVeil;
-    pass.frame = { right: C.right, up: C.up, fwd: C.fwd, fov: settings.fov, ...packed, nVeil, fadeNear: aboard ? 30 : 0 };
-    renderer.gisLinesShown = packed.nSegs > 0 || nVeil > 0;
+    pass.frame = { right: C.right, up: C.up, fwd: C.fwd, fov: settings.fov, ...packed, nVeil, fadeNear: aboard ? 30 : 0, photos };
+    renderer.gisLinesShown = packed.nSegs > 0 || nVeil > 0 || photos.length > 0;
   };
   // a click on the view's ground while the explorer is open (not a drag): the shown features there, else the queryable WMS layers
   // asked (GetFeatureInfo) — PLAN-GIS-VIEWER-AAA G2
@@ -10676,6 +10794,54 @@ async function main() {
     }),
   );
   // the automation handle (devtools, tests, scripts): debug/bh.ts
+  /**
+   * The free camera set at a place — its height over the ellipsoid [m], its heading, pitch and roll [°], its vertical field [°] — as a
+   * cut, nothing of its own left to move it (`__bh.film.eye` — PLAN-VIDEOS-PROMO PV1 —, and a photo's « voir depuis » — PLAN-DRONE-AAA
+   * D3). False: not placed (a craft flown and the spectator refused).
+   */
+  function placeEye(lat: number, lon: number, hM: number, heading: number, pitch: number, fov?: number, roll = 0, body = "earth") {
+    // (a craft flown: the spectator out, the craft flying on; none — `settings.ship` off —: the main camera is the free one, set
+    // itself. The spectator asked for anyway refused there and the eye was never placed: the solar system's film kept every world
+    // far and still, 3 Dec 2026; the craft kept flown instead, the spectator's voyage to Mars saw it twice — its near ground and,
+    // ~4 000 km off, its globe: docs/PROBLEMES-A-REGLER.md SPECTATEUR-VOYAGE-DOUBLE)
+    if (camera.piloting && !camera.spectating) {
+      setSpectator(true);
+      if (!camera.spectating) return false;
+    }
+    // (the free camera's follow of the craft let go — it kept its own offset to the jet and took only the look from here: the orbit's
+    // eye stayed 39 m off while 40 → 25 m were asked, its look aimed at a place the jet was not, the jet sliding out of the frame and
+    // back — Sam saw it vanish, 2 Dec 2026)
+    releaseFollow();
+    const vc = camera.viewController();
+    const time = vc.viewTime();
+    const v = bodyView(time, { body, at: [lat, lon], altKm: hM / 1e3, heading });
+    const a = (pitch * Math.PI) / 180;
+    const fwd = v.fwd.map((f, i) => f * Math.cos(a) + v.up[i]! * Math.sin(a)) as Vec3;
+    const up0 = v.up.map((u, i) => u * Math.cos(a) - v.fwd[i]! * Math.sin(a)) as Vec3;
+    // (rolled about the look: `roll` [°], positive the camera banked right — as a craft in a right turn: the horizon rising on the
+    // right of the picture)
+    const r = (roll * Math.PI) / 180;
+    const right = [fwd[1]! * up0[2]! - fwd[2]! * up0[1]!, fwd[2]! * up0[0]! - fwd[0]! * up0[2]!, fwd[0]! * up0[1]! - fwd[1]! * up0[0]!];
+    const up = up0.map((u, i) => u * Math.cos(r) + right[i]! * Math.sin(r)) as Vec3;
+    vc.s.target = body as Target;
+    // (nothing of the view's own left to move it after the placing: a turn under way, a drag's momentum, the roll's levelling)
+    vc.rig.turn = null;
+    vc.vYaw = vc.vPitch = vc.vAz = vc.vInc = 0;
+    vc.leveling = false;
+    vc.setCinematic(null);
+    vc.s.lookAt = false;
+    vc.s.telescope = false;
+    vc.setRotation("free");
+    vc.rig.cut = true;
+    vc.rigPlace(true, v.X, fwd, up, groundVelocity(body, v.X, time));
+    vc.rig.key = "";
+    if (fov) {
+      vc.s.fov = fov;
+      vc.setFov(fov);
+    }
+    touch();
+    return true;
+  }
   installBh({
     boot: () => bootReport(firstFrame ? firstFrameAt : null),
     intro: () => splash.status(),
@@ -10862,49 +11028,8 @@ async function main() {
     filmSubjects: () => subjectsEcef(),
     // (PV5: on another of ours too — `body`, its latitude and east longitude on its own axes, `hM` over its figure: the solar system's
     // film — the Moon, Mars, the giants up close)
-    filmEye: (lat: number, lon: number, hM: number, heading: number, pitch: number, fov?: number, roll = 0, body = "earth") => {
-      // (a craft flown: the spectator out, the craft flying on; none — `settings.ship` off —: the main camera is the free one, set
-      // itself. The spectator asked for anyway refused there and the eye was never placed: the solar system's film kept every world
-      // far and still, 3 Dec 2026; the craft kept flown instead, the spectator's voyage to Mars saw it twice — its near ground and,
-      // ~4 000 km off, its globe: docs/PROBLEMES-A-REGLER.md SPECTATEUR-VOYAGE-DOUBLE)
-      if (camera.piloting && !camera.spectating) {
-        setSpectator(true);
-        if (!camera.spectating) return false;
-      }
-      // (the free camera's follow of the craft let go — it kept its own offset to the jet and took only the look from here: the orbit's
-      // eye stayed 39 m off while 40 → 25 m were asked, its look aimed at a place the jet was not, the jet sliding out of the frame and
-      // back — Sam saw it vanish, 2 Dec 2026)
-      releaseFollow();
-      const vc = camera.viewController();
-      const time = vc.viewTime();
-      const v = bodyView(time, { body, at: [lat, lon], altKm: hM / 1e3, heading });
-      const a = (pitch * Math.PI) / 180;
-      const fwd = v.fwd.map((f, i) => f * Math.cos(a) + v.up[i]! * Math.sin(a)) as Vec3;
-      const up0 = v.up.map((u, i) => u * Math.cos(a) - v.fwd[i]! * Math.sin(a)) as Vec3;
-      // (rolled about the look: `roll` [°], positive the camera banked right — as a craft in a right turn: the horizon rising on the
-      // right of the picture)
-      const r = (roll * Math.PI) / 180;
-      const right = [fwd[1]! * up0[2]! - fwd[2]! * up0[1]!, fwd[2]! * up0[0]! - fwd[0]! * up0[2]!, fwd[0]! * up0[1]! - fwd[1]! * up0[0]!];
-      const up = up0.map((u, i) => u * Math.cos(r) + right[i]! * Math.sin(r)) as Vec3;
-      vc.s.target = body as Target;
-      // (nothing of the view's own left to move it after the placing: a turn under way, a drag's momentum, the roll's levelling)
-      vc.rig.turn = null;
-      vc.vYaw = vc.vPitch = vc.vAz = vc.vInc = 0;
-      vc.leveling = false;
-      vc.setCinematic(null);
-      vc.s.lookAt = false;
-      vc.s.telescope = false;
-      vc.setRotation("free");
-      vc.rig.cut = true;
-      vc.rigPlace(true, v.X, fwd, up, groundVelocity(body, v.X, time));
-      vc.rig.key = "";
-      if (fov) {
-        vc.s.fov = fov;
-        vc.setFov(fov);
-      }
-      touch();
-      return true;
-    },
+    filmEye: (lat: number, lon: number, hM: number, heading: number, pitch: number, fov?: number, roll = 0, body = "earth") =>
+      placeEye(lat, lon, hM, heading, pitch, fov, roll, body),
     viewAt: (
       lat: number,
       lon: number,

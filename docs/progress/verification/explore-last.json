@@ -27,10 +27,10 @@
    "failures": 0,
    "skipped": 0,
    "time": 0,
-   "at": "2026-12-09T22:29:45.897Z",
-   "rev": "46b273ea4+changes",
+   "at": "2026-12-10T04:28:49.607Z",
+   "rev": "56e49b54e+changes",
    "failed": [],
-   "digest": "434eb50222db4ab2",
+   "digest": "8d28da4323b1133e",
    "inputs": 9
   },
   "machine.test.ts": {
@@ -135,11 +135,11 @@
    "failures": 0,
    "skipped": 0,
    "time": 0,
-   "at": "2026-12-10T02:48:23.175Z",
-   "rev": "45181b823+changes",
+   "at": "2026-12-10T04:28:49.607Z",
+   "rev": "56e49b54e+changes",
    "failed": [],
-   "digest": "f224a21656756b11",
-   "inputs": 204
+   "digest": "ea2c54878ad4e435",
+   "inputs": 205
   },
   "a320-ground-explore.test.ts": {
    "file": "a320-ground-explore.test.ts",
@@ -230,11 +230,11 @@
    "tests": 20,
    "failures": 0,
    "skipped": 0,
-   "time": 32.25,
-   "at": "2026-12-10T02:48:23.175Z",
-   "rev": "45181b823+changes",
+   "time": 31.17,
+   "at": "2026-12-10T04:08:41.101Z",
+   "rev": "56e49b54e+changes",
    "failed": [],
-   "digest": "7753068a52c5b3c6",
+   "digest": "99860cbd2e62cb4a",
    "inputs": 98
   },
   "camera-release-explore.test.ts": {
@@ -278,11 +278,11 @@
    "tests": 1,
    "failures": 0,
    "skipped": 0,
-   "time": 579.61,
-   "at": "2026-12-10T02:26:02.268Z",
-   "rev": "76fe45651+changes",
+   "time": 477.46,
+   "at": "2026-12-10T04:19:16.772Z",
+   "rev": "56e49b54e+changes",
    "failed": [],
-   "digest": "52fa285d1af23130",
+   "digest": "ccb77daddc0373eb",
    "inputs": 306
   },
   "modes-explore.test.ts": {
@@ -290,11 +290,11 @@
    "tests": 3,
    "failures": 0,
    "skipped": 0,
-   "time": 0.07,
-   "at": "2026-12-10T02:48:23.175Z",
-   "rev": "45181b823+changes",
+   "time": 0.05,
+   "at": "2026-12-10T04:08:41.101Z",
+   "rev": "56e49b54e+changes",
    "failed": [],
-   "digest": "76e8c80e2df81428",
+   "digest": "01da13fd9911e8f6",
    "inputs": 5
   },
   "protections-explore.test.ts": {
@@ -350,11 +350,11 @@
    "tests": 4,
    "failures": 0,
    "skipped": 0,
-   "time": 0.34,
-   "at": "2026-12-10T02:48:23.175Z",
-   "rev": "45181b823+changes",
+   "time": 0.24,
+   "at": "2026-12-10T04:08:41.101Z",
+   "rev": "56e49b54e+changes",
    "failed": [],
-   "digest": "00b91ce2f5e33116",
+   "digest": "3215e86d0dc6862f",
    "inputs": 6
   },
   "room-explore.test.ts": {

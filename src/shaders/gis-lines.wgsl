@@ -14,7 +14,8 @@ struct U {
   img: vec4f,
   /** the flown craft's box in the depth's pixels (x, y, w, h; w 0: none) */
   craft: vec4f,
-  /** x: lines faded within this distance of the eye [m] (0: none) — the track one plays through */
+  /** x: lines faded within this distance of the eye [m] (0: none) — the track one plays through; y: 1 when `craftDist` holds the
+   *  craft's distances this frame */
   misc: vec4f,
 }
 
@@ -24,6 +25,9 @@ struct U {
 @group(0) @binding(3) var craftIn: texture_2d<f32>;
 @group(0) @binding(4) var<storage, read> seg: array<f32>;
 @group(0) @binding(5) var<storage, read> veil: array<f32>;
+/** the craft's motion pass over its box (ship.ts « ship: motion », single-sampled): w its distance in units of `u.img.z` metres
+ *  where it covers the pixel's centre, 0 elsewhere */
+@group(0) @binding(9) var craftDist: texture_2d<f32>;
 
 const NEAR = 0.05;
 
@@ -53,8 +57,31 @@ fn seen(px: vec2f, dist: f32) -> f32 {
   let cr = u.craft;
   let qf = vec2f(q);
   if (cr.z > 0.0 && all(qf >= cr.xy) && all(qf < cr.xy + cr.zw)) {
+    // (the craft's pixels composed into the scene — the flown craft, a GIS 3D object as the Eiffel Tower — carry their distance in
+    // `depth` already, judged above: a line or a photo before them is seen, one behind them not. 0 there hid whatever stood in front
+    // of the tower — e2e drone-photos, 10 Dec 2026. Its pixels not in the scene — glass, a blur — veil by their alpha.)
+    // (its pixels only partly covered — a thin member's edge, the tower's lattice nearly all of it — are not in the scene and carry
+    // no depth there: the craft's distance read from its motion pass about the pixel (its nearest within 2 px — a sub-pixel member
+    // covers a centre now and then); a fragment nearer than it is seen whole. None found — the canopy's glass, not in that pass —:
+    // veiled by the alpha as before. The tower's lattice showed through a frame standing before it — e2e drone-photos, 10 Dec 2026.)
     let inScene = textureLoad(craftIn, vec2i(q), 0).r > 0.5;
-    keep = select(1.0 - clamp(textureLoad(craftImg, vec2i(q), 0).a, 0.0, 1.0), 0.0, inScene);
+    let a = clamp(textureLoad(craftImg, vec2i(q), 0).a, 0.0, 1.0);
+    var before = inScene;
+    if (!inScene && a > 0.0 && u.misc.y > 0.5) {
+      let b = vec2i(qf - cr.xy);
+      let dim = vec2i(textureDimensions(craftDist));
+      var cd = 1e30;
+      for (var dy = -2; dy <= 2; dy++) {
+        for (var dx = -2; dx <= 2; dx++) {
+          let w = textureLoad(craftDist, clamp(b + vec2i(dx, dy), vec2i(0), dim - 1), 0).w;
+          if (w > 0.0) {
+            cd = min(cd, w * u.img.z);
+          }
+        }
+      }
+      before = cd < 1e29 && dist < cd * 0.997 - 0.5;
+    }
+    keep = select(1.0 - a, 1.0, before);
   }
   if (u.misc.x > 0.0) {
     keep *= smoothstep(0.25 * u.misc.x, u.misc.x, dist);
@@ -160,4 +187,41 @@ struct VeilOut {
   }
   let rgb = select(i.col, toLinear(i.col), u.img.w > 0.5);
   return vec4f(rgb * alpha, alpha);
+}
+
+// ---------------------------------------------------------------- the photos' frames (PLAN-DRONE-AAA D3)
+// A photo standing ahead of where it was taken: its picture on a quad (its four corners relative to the camera, photoQ[5k…5k+3]; its
+// opacity photoQ[5k+4].x), unlit — the photo's own colours —, hidden by the scene's depth and kept off the craft like the lines.
+
+@group(0) @binding(6) var photoTex: texture_2d<f32>;
+@group(0) @binding(7) var photoSamp: sampler;
+@group(0) @binding(8) var<storage, read> photoQ: array<vec4f>;
+
+struct PhotoOut {
+  @builtin(position) pos: vec4f,
+  @location(0) cam: vec3f,
+  @location(1) uv: vec2f,
+  @location(2) @interpolate(flat) k: u32,
+}
+
+@vertex fn photoVs(@builtin(vertex_index) vi: u32, @builtin(instance_index) k: u32) -> PhotoOut {
+  var out: PhotoOut;
+  let corner = array<u32, 6>(0u, 1u, 2u, 0u, 2u, 3u)[vi];
+  let uv = array<vec2f, 4>(vec2f(0.0, 0.0), vec2f(1.0, 0.0), vec2f(1.0, 1.0), vec2f(0.0, 1.0))[corner];
+  let c = toCam(photoQ[5u * k + corner].xyz);
+  out.pos = clipOf(c);
+  out.cam = c;
+  out.uv = uv;
+  out.k = k;
+  return out;
+}
+
+@fragment fn photoFs(i: PhotoOut) -> @location(0) vec4f {
+  let a = photoQ[5u * i.k + 4u].x * seen(i.pos.xy, length(i.cam));
+  if (a <= 0.002) {
+    discard;
+  }
+  var rgb = textureSample(photoTex, photoSamp, i.uv).rgb;
+  rgb = select(rgb, toLinear(rgb), u.img.w > 0.5);
+  return vec4f(rgb * a, a);
 }

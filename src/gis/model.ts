@@ -101,6 +101,28 @@ export interface Region {
 }
 
 /** A KML GroundOverlay (§11.4): an image on the ground over a box (rotated about its centre) or a quad. */
+/**
+ * (PLAN-DRONE-AAA D3) A photo as KML's PhotoOverlay gives it: its picture, the camera that took it — place, its height as the
+ * altitude mode says, heading [°] clockwise from north, tilt [°] 0 straight down … 90 the horizon, roll [°] —, its fields from the
+ * centre [°] (left and bottom negative), where its frame stands ahead [m], when.
+ */
+export interface GisPhoto {
+  href: string;
+  lat: number;
+  lon: number;
+  alt: number;
+  altMode: AltitudeMode;
+  heading: number;
+  tilt: number;
+  roll: number;
+  left: number;
+  right: number;
+  bottom: number;
+  top: number;
+  near: number;
+  when?: string;
+}
+
 export interface GroundOverlay {
   /** the image: a URL (http/https) or a KMZ entry (`kmz:<archive>:<path>`) */
   href: string;
@@ -172,6 +194,8 @@ export interface GisFeature {
   /** (PLAN-DRONE-AAA D1) a timed track's (gx:Track's) numbers in its document's order: its line drawn at its height, played (the
    *  service's `tracks` hold the tracks themselves) */
   track?: number[];
+  /** (PLAN-DRONE-AAA D3) a KML PhotoOverlay's camera and picture: its frame drawn ahead of where it was taken, « voir depuis » */
+  photo?: GisPhoto;
 }
 
 export interface GisSource {

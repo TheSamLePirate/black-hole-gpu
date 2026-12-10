@@ -14034,7 +14034,13 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
         this.hdrActive,
         () => this.prof.pass("gis lines").timestampWrites,
         (s.ship || this.craftsShown) && this.ship.ready && !this.debugSkipShip
-          ? { tex: this.ship.target(t.hdr).resolved, mask: this.ship.target(t.hdr).scene, rect: this.ship.rectFor(t.hdr) }
+          ? {
+              tex: this.ship.target(t.hdr).resolved,
+              mask: this.ship.target(t.hdr).scene,
+              rect: this.ship.rectFor(t.hdr),
+              // (its distances where it is only partly drawn: a line before the tower's lattice seen — D3, 10 Dec 2026)
+              dist: this.ship.target(t.hdr).box?.mot ?? null,
+            }
           : null,
       );
     this.encodeTerrainRasterInspector(enc, t, outTex, s);

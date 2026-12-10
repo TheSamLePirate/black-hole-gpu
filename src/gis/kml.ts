@@ -8,7 +8,7 @@
 // dropped. Pure.
 
 import { boxOf, boxUnion, type LonLatBox } from "./crs";
-import type { AltitudeMode, FeatureStyle, Geometry, GisFeature, GisLayer, GroundOverlay, Region } from "./model";
+import type { AltitudeMode, FeatureStyle, Geometry, GisFeature, GisLayer, GisPhoto, GroundOverlay, Region } from "./model";
 import { attr, child, kids, parseXml, text, unescapeXml, type XmlNode } from "./xml";
 
 /** A NetworkLink: its folder (filled when its document is read), what it points to, the Regions it lies in. */
@@ -132,7 +132,6 @@ const merge = (a: FeatureStyle, b: FeatureStyle): FeatureStyle => {
 };
 
 const NOT_DRAWN: Record<string, string> = {
-  PhotoOverlay: "photo overlays",
   ScreenOverlay: "screen overlays",
   Tour: "tours",
 };
@@ -348,6 +347,32 @@ export function parseKml(src: string, sourceId: string, o: KmlOptions = {}): Kml
         features.push(f);
         layer.box = boxUnion(layer.box, f.box);
         count++;
+      } else if (c.local === "PhotoOverlay") {
+        // (PLAN-DRONE-AAA D3: its camera's place as a point, the photo with it — its frame and « voir depuis » the game's)
+        if (features.length >= maxFeatures) continue;
+        const ph = photoOf(c, resolve);
+        if (!ph) {
+          note("photo overlays without a picture or a camera");
+          continue;
+        }
+        const f: GisFeature = {
+          id: `${layer.id}#${features.length}`,
+          layerId: layer.id,
+          srcId: attr(c, "id"),
+          name: text(child(c, "name")),
+          description: description(c),
+          props: {},
+          geom: { type: "Point", c: [ph.lon, ph.lat, ph.alt] },
+          alt: ph.altMode,
+          style: {},
+          box: boxOf([[ph.lon, ph.lat]]),
+          photo: ph,
+        };
+        if (child(c, "ImagePyramid")) note("photo overlays' image pyramids: their base picture only");
+        if (text(child(c, "shape")) && text(child(c, "shape")) !== "rectangle") note("photo overlays not rectangular: drawn flat");
+        features.push(f);
+        layer.box = boxUnion(layer.box, f.box);
+        count++;
       } else if (c.local === "Folder" || c.local === "Document") {
         const rg = within(c, regions);
         const sub = folder(c, layer, rg);
@@ -419,6 +444,46 @@ export function parseKml(src: string, sourceId: string, o: KmlOptions = {}): Kml
   layers.unshift(top);
   walk(doc, top, {}, rg0);
   return { title, layers, features, links, notes: [...notes].map(([k, n]) => (n > 1 ? `${k} ×${n}` : k)) };
+}
+
+/**
+ * (PLAN-DRONE-AAA D3) A PhotoOverlay read: its picture, its Camera (or, wanting one, its Point looking straight ahead level), its
+ * ViewVolume (wanting one: 60° across, 4:3), its time; null without a picture or a place.
+ */
+export function photoOf(c: XmlNode, resolve: (h: string) => string = (h) => h): GisPhoto | null {
+  const href = text(child(child(c, "Icon"), "href"));
+  const src = href ? resolve(href) : "";
+  if (!src) return null;
+  const num = (p: XmlNode | undefined, k: string, d: number) => {
+    const s = text(child(p, k));
+    const v = s === "" ? Number.NaN : Number(s);
+    return Number.isFinite(v) ? v : d;
+  };
+  const cam = child(c, "Camera");
+  const pt = kmlCoords(text(child(child(c, "Point"), "coordinates")))[0];
+  const lat = cam ? num(cam, "latitude", Number.NaN) : (pt?.[1] ?? Number.NaN);
+  const lon = cam ? num(cam, "longitude", Number.NaN) : (pt?.[0] ?? Number.NaN);
+  if (!Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) return null;
+  const mode = text(child(cam ?? child(c, "Point"), "altitudeMode"));
+  const altMode: AltitudeMode = mode === "absolute" ? "absolute" : mode === "relativeToGround" ? "relativeToGround" : "clampToGround";
+  const vv = child(c, "ViewVolume");
+  const half = (k: string, d: number) => Math.max(-89, Math.min(89, num(vv, k, d)));
+  return {
+    href: src,
+    lat,
+    lon,
+    alt: cam ? num(cam, "altitude", 0) : (pt?.[2] ?? 0),
+    altMode,
+    heading: cam ? num(cam, "heading", 0) : 0,
+    tilt: cam ? num(cam, "tilt", 90) : 90,
+    roll: cam ? num(cam, "roll", 0) : 0,
+    left: half("leftFov", -30),
+    right: half("rightFov", 30),
+    bottom: half("bottomFov", -22.5),
+    top: half("topFov", 22.5),
+    near: Math.max(1, num(vv, "near", 20)),
+    when: text(child(child(c, "TimeStamp"), "when")) || undefined,
+  };
 }
 
 /** A GroundOverlay read: its image, its box or quad, its rotation, alpha and order; null without an image or a place. */

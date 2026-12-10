@@ -109,9 +109,30 @@ l'état d'une mission ou d'un combat **non sauvé, dit** ; le réseau **« entre
 - les photos en cartes postales et « voir depuis la photo » ;
 - les scans ODM.
 
-Un paquet KMZ + manifeste est fabriqué par l'atelier, un dépôt à part sur ce Mac (T0–T5), et lu par le SIG (D0–D7). Décisions S1–S12 de Sam prises ; le drone est un sujet de la caméra (nacelle, autour, poursuite, réalisateur), un modèle générique fait dans le code, ▶ autorisé en vol. **Fait le 10 déc. : D0 (lecteurs purs), T0 (paquet synthétique de l'atelier), D1 (trace 3D, passe `gis lines`, e2e passé en fenêtre, coût sous le bruit sur M1 Max), D2a (▶ dans le calque, le drone sujet `drn:`, vue Nacelle, e2e `drone-play` passé), D2d (le modèle du drone, vues autour/poursuite/tour vérifiées par A/B), D2c (réalisateur), S12 (le drone vole pendant qu'on pilote), pales visibles.** Suivant : D3, les photos en cartes postales.
+Un paquet KMZ + manifeste est fabriqué par l'atelier, un dépôt à part sur ce Mac (T0–T5), et lu par le SIG (D0–D7). Décisions S1–S12 de Sam prises ; le drone est un sujet de la caméra (nacelle, autour, poursuite, réalisateur), un modèle générique fait dans le code, ▶ autorisé en vol. **Fait le 10 déc. : D0 (lecteurs purs), T0 (paquet synthétique de l'atelier), D1 (trace 3D, passe `gis lines`, e2e passé en fenêtre, coût sous le bruit sur M1 Max), D2a (▶ dans le calque, le drone sujet `drn:`, vue Nacelle, e2e `drone-play` passé), D2d (le modèle du drone, vues autour/poursuite/tour vérifiées par A/B), D2c (réalisateur), S12 (le drone vole pendant qu'on pilote), pales visibles, D3 (photos en cartes postales, « voir depuis », e2e `drone-photos` à la tour Eiffel passé).** Suivant : D4, le scan d'ODM.
 
 ## Journal
+
+### 2026-12-10 04:10 UTC — D3 : les photos du drone en cartes postales, deux défauts de profondeur de D1 corrigés (branche `sig-drone`)
+
+- **Contribution** : PLAN-DRONE-AAA D3 ; la passe `gis lines` (F1d, GRAPHICS-PIPELINE) dessine des photos et juge enfin juste
+  la profondeur devant les objets SIG 3D — une responsabilité commune (la distance de l'appareil, déjà calculée par « ship:
+  motion ») réutilisée plutôt qu'une profondeur de plus.
+- **Changements** : `src/gis/photo.ts`, `kml.ts` (`PhotoOverlay`), `service.ts` (`photoOf`), `lines-pass.ts` + `gis-lines.wgsl`
+  (photos, liaisons 6–9, `seen()` corrigé), `renderer.ts` (la distance de l'appareil passée), `ui/photo-view.ts`, `gis-panel.ts`
+  (fiche), `api.ts` (`__bh.gis.photos`), `game-tools.ts` (TARS `gis photo`), i18n, graphe UI (`photo-view`, sa transition, Échap) ;
+  e2e `tests/e2e/drone-photos.e2e.test.ts` ; docs BH-API, GRAPHICS-PIPELINE, E2E-CATALOGUE, plan, carnet (attentes).
+- **Preuve** : **observé et mesuré** — e2e `drone-photos` passé en fenêtre sur le M1 Max (run `20261210-035647`, 109 contrôles,
+  645 s ; repassé `20261210-042020`, 509 s, après la surface `photo-view` mise au z 47 et son Échap pris au niveau des modales), tout chargé et vérifié avant chaque vue (orthophotos z 18, portée ×2, cellules J8 toutes là, la tour dessinée) :
+  cadres 96–99 % dessinés dans leur quad, < 0,35 % hors, mire dans le bon sens ; cadre à 150 m devant la tour 0,2 % non changé
+  (1,1 % avant la correction des pixels partiels, 3,8 % — le panneau compté — au premier essai), à 260 m caché sur 14 % autour de
+  la colonne de la tour ; « voir depuis » : caméra à < 1 mm, axes à 0,006°, champ 52° ; alignement A/A 0,16 % de pixels
+  différents, décalé de 2° 15,8 % ; Échap rend le champ. `drone-play` repassé (43 contrôles) avec le nouveau `seen()`.
+  `check-wgsl` 97/97, tsc, tests unitaires touchés, `pipeline-inventory --check`, graphe UI.
+- **Limites** : coût des photos et de la recherche 5 × 5 de `seen()` non mesurés ; pas de transition de l'Atlas, ni vignettes ni
+  cône 2D ; `check:proofs` échoue sur les scores de mutation `combat` et `vessels` du 9 déc. (hors de ce lot). Le décor de Paris
+  aux détails élevés est refait 1–2 fois par vue (31–126 s) : antérieur à ce jour (agent, historique git), cause probable la clé
+  de scène (`sr`/`lv`) — carnet attentes-parcours. **Suivant** : D4, le scan d'ODM.
 
 ### 2026-12-10 02:47 UTC — D2c et S12 : le réalisateur, le drone dans l'espace aérien, ses pales (branche `sig-drone`)
 

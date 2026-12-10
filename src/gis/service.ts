@@ -48,6 +48,7 @@ import { isGlb } from "./gltf";
 import { type DroneManifest, type DronePackage, isDronePackage, readDronePackage } from "./drone-package";
 import type { Track } from "./track";
 import type { TrackPlayKept } from "./track-play";
+import { type PhotoPose, poseOfDronePhoto, poseOfKmlPhoto } from "./photo";
 import { type GeoidN, tracksFromKml } from "./track-read";
 import { cleanStyle, type LayerStyle, legendOf, passes, type StyleLegend, styled } from "./style";
 import { ellipsoidArea, pathLength } from "./measure";
@@ -1100,6 +1101,31 @@ export class GisService {
   /** The features of the shown layers that hold a timed track (gx:Track), on the body shown. */
   trackFeatures(): GisFeature[] {
     return [...this.shownFeatures()].filter((f) => !!f.track?.length);
+  }
+
+  /** (PLAN-DRONE-AAA D3) the photos shown (KML PhotoOverlays, a drone package's) */
+  photoFeatures(): GisFeature[] {
+    return [...this.shownFeatures()].filter((f) => !!f.photo);
+  }
+
+  /**
+   * (D3) A photo's pose: its drone package's (the manifest's photo of its id: exact), else its KML's — its camera's height over the
+   * sea + N (`geoid`: null until its map is in), over the ground (`ground`) for a relative one. null: not a photo, or not placed yet.
+   */
+  photoOf(featureId: string, geoid: GeoidN | null, ground: (lat: number, lon: number) => number | null): PhotoPose | null {
+    const f = this.features.get(featureId);
+    const ph = f?.photo;
+    if (!f || !ph) return null;
+    const pkg = this.trackSrc.get(f.layerId.split("/")[0]!)?.pkg;
+    const m = pkg && f.srcId ? pkg.manifest.photos.find((x) => x.id === f.srcId) : undefined;
+    if (m) return poseOfDronePhoto(m, ph.href);
+    let h: number | null;
+    if (ph.altMode === "absolute") h = geoid ? ph.alt + geoid(ph.lat, ph.lon) : null;
+    else {
+      const g = ground(ph.lat, ph.lon);
+      h = g === null ? null : g + (ph.altMode === "relativeToGround" ? ph.alt : 0);
+    }
+    return h === null ? null : poseOfKmlPhoto(ph, f.name, h);
   }
 
   /** A drone package's manifest for a source (null: none — a KML or GPX track). */

@@ -65,6 +65,12 @@ export interface GisPanelHost {
   };
   /** (PLAN-DRONE-AAA D2) the timed tracks' playbacks: ▶ in the layer's row, the controls in the track's card */
   tracks?: Pick<TrackPlayback, "row" | "play" | "pause" | "stop" | "seek" | "set" | "listen" | "active">;
+  /** (PLAN-DRONE-AAA D3) a photo: « voir depuis la photo » (why not, or null), its frame's distance ahead [m] (null: not placed) */
+  photos?: {
+    view(featureId: string): string | null;
+    frameOf(featureId: string): number | null;
+    frame(featureId: string, m: number): string | null;
+  };
 }
 
 /** a playback's time, m:ss */
@@ -2329,6 +2335,7 @@ export class GisPanel {
     }
     this.renderAnimation(f);
     this.renderTrack(f);
+    this.renderPhoto(f);
     if (src) this.card.append(el("p", "gis-src-line", tf("Source: {0}", src.title)));
     if (f.geom) this.card.append(button({ label: t("Go to"), kind: "primary", testid: "gis-card-goto", onClick: () => this.goto(f.id) }));
   }
@@ -2391,6 +2398,46 @@ export class GisPanel {
     setTimeout(() => URL.revokeObjectURL(url), 10_000);
     this.lastExport = { name: x.name, bytes: new TextEncoder().encode(x.text).length };
     this.say(tf("{0} exported", x.name));
+  }
+
+  /** (PLAN-DRONE-AAA D3) a photo's card: « voir depuis la photo » — the camera at its pose, the photo over the view — and its frame's
+   *  distance in the scene */
+  private renderPhoto(f: GisFeature) {
+    const P = this.host.photos;
+    if (!P || !f.photo) return;
+    const box = h("div", { class: "gis-anim gis-photo" });
+    box.dataset.testid = "gis-card-photo";
+    const m0 = P.frameOf(f.id);
+    const dist = h("input", {
+      type: "range",
+      min: "2",
+      max: "200",
+      step: "1",
+      value: String(Math.round(m0 ?? 20)),
+      title: t("The photo's frame: its distance ahead"),
+    }) as HTMLInputElement;
+    dist.dataset.testid = "gis-photo-frame";
+    const lab = el("span", "gis-n", "");
+    const show = () => (lab.textContent = tf("Frame at {0} m", dist.value));
+    show();
+    dist.oninput = () => {
+      const why = P.frame(f.id, Number(dist.value));
+      if (why) this.host.toast(why);
+      show();
+    };
+    box.append(
+      button({
+        label: t("View from the photo"),
+        kind: "primary",
+        testid: "gis-photo-view",
+        onClick: () => {
+          const why = P.view(f.id);
+          if (why) this.host.toast(why);
+        },
+      }),
+      h("label", { class: "gis-row" }, lab, dist),
+    );
+    this.card.append(box);
   }
 
   /** (PLAN-DRONE-AAA D2) a timed track's playback in its card: ▶/⏸, from the start, stop, its time dragged, speed, loop, the view,

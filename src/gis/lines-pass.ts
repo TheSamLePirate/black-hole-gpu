@@ -21,7 +21,13 @@ export interface LinesFrame {
   nVeil: number;
   /** lines faded within this distance of the eye [m] (0: none) */
   fadeNear: number;
+  /** (PLAN-DRONE-AAA D3) the photos' frames: each its picture (`key` names it: its texture made once), its corners top-left,
+   *  top-right, bottom-right, bottom-left relative to the camera [m], its opacity */
+  photos?: { key: string; corners: readonly (readonly [number, number, number])[]; opacity: number; bitmap: ImageBitmap }[];
 }
+
+/** the photos drawn at most a frame */
+export const MAX_PHOTOS = 16;
 
 const U_FLOATS = 7 * 4;
 
@@ -32,11 +38,15 @@ export class GisLinesPass {
   private veilBuf: GPUBuffer | null = null;
   private noTex: GPUTexture | null = null;
   private pipes = new Map<string, GPURenderPipeline>();
+  /** (D3) the photos' pictures on the GPU, by key, with the frame they were last drawn at (dropped 120 frames unused) */
+  private photoTex = new Map<string, { tex: GPUTexture; at: number }>();
+  private photoBuf: GPUBuffer | null = null;
+  private sampler: GPUSampler | null = null;
   frame: LinesFrame | null = null;
-  /** measuring levers: the curtains, the lines drawn (both by default) */
-  levers = { veil: true, segs: true };
-  /** frames drawn, the last one's segments and curtain vertices (the pass's measure) */
-  stats = { drawn: 0, segs: 0, veil: 0 };
+  /** measuring levers: the curtains, the lines, the photos drawn (all by default) */
+  levers = { veil: true, segs: true, photos: true };
+  /** frames drawn, the last one's segments, curtain vertices and photos (the pass's measure), the photos' pictures held */
+  stats = { drawn: 0, segs: 0, veil: 0, photos: 0, pictures: 0 };
   constructor(private device: GPUDevice) {}
 
   private ensure() {
@@ -56,17 +66,17 @@ export class GisLinesPass {
     return this.device.createBuffer({ label, size, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
   }
 
-  private pipe(format: GPUTextureFormat, kind: "seg" | "veil") {
+  private pipe(format: GPUTextureFormat, kind: "seg" | "veil" | "photo") {
     const key = `${kind}:${format}`;
     let p = this.pipes.get(key);
     if (!p) {
       p = this.device.createRenderPipeline({
         label: `gis lines ${kind}`,
         layout: "auto",
-        vertex: { module: this.module!, entryPoint: kind === "seg" ? "segVs" : "veilVs" },
+        vertex: { module: this.module!, entryPoint: `${kind}Vs` },
         fragment: {
           module: this.module!,
-          entryPoint: kind === "seg" ? "segFs" : "veilFs",
+          entryPoint: `${kind}Fs`,
           targets: [
             {
               format,
@@ -100,10 +110,17 @@ export class GisLinesPass {
     mPerM: number,
     hdr: boolean,
     stamp?: () => GPURenderPassTimestampWrites | undefined,
-    craft?: { tex: GPUTexture; mask: GPUTexture; rect: readonly [number, number, number, number] } | null,
+    craft?: {
+      tex: GPUTexture;
+      mask: GPUTexture;
+      rect: readonly [number, number, number, number];
+      /** its motion pass's target over its box (w: its distance), when drawn this frame */
+      dist?: GPUTexture | null;
+    } | null,
   ) {
     const F = this.frame;
-    if (!F || (!F.nSegs && !F.nVeil)) return;
+    const photos = this.levers.photos ? (F?.photos ?? []).slice(0, MAX_PHOTOS) : [];
+    if (!F || (!F.nSegs && !F.nVeil && !photos.length)) return;
     this.ensure();
     const d = this.device;
     const u = new Float32Array(U_FLOATS);
@@ -114,7 +131,8 @@ export class GisLinesPass {
     u.set([(tan * outW) / outH, tan, outW, outH], 12);
     u.set([depthW, depthH, mPerM, hdr ? 1 : 0], 16);
     u.set(craft ? craft.rect : [0, 0, 0, 0], 20);
-    u.set([F.fadeNear, 0, 0, 0], 24);
+    u.set([F.fadeNear, craft?.dist ? 1 : 0, 0, 0], 24);
+    const distView = (craft?.dist ?? this.noTex!).createView();
     d.queue.writeBuffer(this.ubuf!, 0, u);
     this.segBuf = this.buffer(this.segBuf, Math.max(16, F.nSegs * 48), "gis lines segments");
     this.veilBuf = this.buffer(this.veilBuf, Math.max(16, F.nVeil * 32), "gis lines curtains");
@@ -133,9 +151,62 @@ export class GisLinesPass {
           { binding: 1, resource: { buffer: depth } },
           { binding: 2, resource: (craft?.tex ?? this.noTex!).createView() },
           { binding: 3, resource: (craft?.mask ?? this.noTex!).createView() },
+          { binding: 9, resource: distView },
           extra,
         ],
       });
+    // (the photos first — their frames' edges, lines, over them —, each its picture: made on the GPU at its first showing)
+    if (photos.length) {
+      const q = new Float32Array(photos.length * 20);
+      photos.forEach((ph, k) => {
+        ph.corners.forEach((c, j) => q.set(c, 20 * k + 4 * j));
+        q[20 * k + 16] = ph.opacity;
+      });
+      this.photoBuf = this.buffer(this.photoBuf, q.byteLength, "gis lines photos");
+      d.queue.writeBuffer(this.photoBuf, 0, q);
+      this.sampler ??= d.createSampler({
+        magFilter: "linear",
+        minFilter: "linear",
+        addressModeU: "clamp-to-edge",
+        addressModeV: "clamp-to-edge",
+      });
+      const p = this.pipe(format, "photo");
+      pass.setPipeline(p);
+      photos.forEach((ph, k) => {
+        let T = this.photoTex.get(ph.key);
+        if (!T) {
+          const w = ph.bitmap.width,
+            h = ph.bitmap.height;
+          const tex = d.createTexture({
+            label: `gis photo ${ph.key}`,
+            size: [w, h],
+            format: "rgba8unorm",
+            usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST | GPUTextureUsage.RENDER_ATTACHMENT,
+          });
+          d.queue.copyExternalImageToTexture({ source: ph.bitmap }, { texture: tex }, [w, h]);
+          T = { tex, at: 0 };
+          this.photoTex.set(ph.key, T);
+        }
+        T.at = this.stats.drawn;
+        pass.setBindGroup(
+          0,
+          d.createBindGroup({
+            layout: p.getBindGroupLayout(0),
+            entries: [
+              { binding: 0, resource: { buffer: this.ubuf! } },
+              { binding: 1, resource: { buffer: depth } },
+              { binding: 2, resource: (craft?.tex ?? this.noTex!).createView() },
+              { binding: 3, resource: (craft?.mask ?? this.noTex!).createView() },
+              { binding: 9, resource: distView },
+              { binding: 6, resource: T.tex.createView() },
+              { binding: 7, resource: this.sampler! },
+              { binding: 8, resource: { buffer: this.photoBuf! } },
+            ],
+          }),
+        );
+        pass.draw(6, 1, 0, k);
+      });
+    }
     // (the curtains first: the lines over them)
     if (F.nVeil && this.levers.veil) {
       const p = this.pipe(format, "veil");
@@ -153,6 +224,14 @@ export class GisLinesPass {
     this.stats.drawn++;
     this.stats.segs = F.nSegs;
     this.stats.veil = F.nVeil;
+    this.stats.photos = photos.length;
+    // (a photo's picture not drawn for 120 frames: freed)
+    for (const [k, T] of this.photoTex)
+      if (this.stats.drawn - T.at > 120) {
+        T.tex.destroy();
+        this.photoTex.delete(k);
+      }
+    this.stats.pictures = this.photoTex.size;
   }
 
   /** The GPU's resources dropped (the device lost, the lines off for good). */
@@ -161,7 +240,11 @@ export class GisLinesPass {
     this.segBuf?.destroy();
     this.veilBuf?.destroy();
     this.noTex?.destroy();
-    this.ubuf = this.segBuf = this.veilBuf = null;
+    this.photoBuf?.destroy();
+    for (const T of this.photoTex.values()) T.tex.destroy();
+    this.photoTex.clear();
+    this.sampler = null;
+    this.ubuf = this.segBuf = this.veilBuf = this.photoBuf = null;
     this.noTex = null;
     this.pipes.clear();
     this.module = null;

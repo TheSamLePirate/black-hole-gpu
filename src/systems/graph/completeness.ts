@@ -336,6 +336,7 @@ export const ESCAPE_HANDLER_OWNERS: Record<string, PillarOwner> = {
   "src/ui/flighthud.ts": "ui-graph",
   "src/ui/gametools.ts": "ui-graph",
   "src/ui/gis-panel.ts": "maps-wheels-graph",
+  "src/ui/photo-view.ts": "maps-wheels-graph",
   "src/ui/keys.ts": "actions-graph",
   "src/ui/kit/index.ts": "ui-graph",
   "src/ui/livecapture.ts": "ui-graph",

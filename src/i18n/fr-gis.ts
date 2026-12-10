@@ -363,4 +363,9 @@ export default {
   "Stop: the camera stays where it is": "Arrêter : la caméra reste où elle est",
   "Loop: from the start again at its end": "En boucle : reprend au début à la fin",
   "The flight's time: the scene's date and the Sun follow the flight": "Heure du vol : la date de la scène et le Soleil suivent le vol",
+  "View from the photo": "Voir depuis la photo",
+  "The photo's frame: its distance ahead": "Le cadre de la photo : sa distance devant",
+  "Frame at {0} m": "Cadre à {0} m",
+  Curtain: "Rideau",
+  "Back to the camera before": "Revenir à la caméra d'avant",
 };

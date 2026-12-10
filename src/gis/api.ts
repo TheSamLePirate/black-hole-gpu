@@ -50,6 +50,15 @@ export function gisApi(
     geoid?: (lat: number, lon: number) => number | null;
     /** (PLAN-DRONE-AAA D2) the tracks' playbacks — the one authority of ▶ (the layer's row, the card, TARS) */
     playback?: TrackPlayback;
+    /** (PLAN-DRONE-AAA D3) the photos: their poses, « voir depuis », the overlay's opacity and curtain, their frames' distances */
+    photos?: {
+      list(): unknown[];
+      view(id: string, o?: { opacity?: number; wipe?: number }): string | null;
+      set(o: { opacity?: number; wipe?: number }): string | null;
+      close(): void;
+      frame(id: string, m: number): string | null;
+      state(): { viewing: string | null; opacity: number; wipe: number; box: unknown; drawn: number };
+    };
     camera?: () => { p0: number[]; right: number[]; up: number[]; fwd: number[] } | null;
     /** (a measuring lever) the models made in their worker (true) or on the page's thread */
     modelsWorker?: (on?: boolean) => boolean;
@@ -428,6 +437,20 @@ export function gisApi(
        *  follows the flight), t [s] — kept with the project */
       set: (patch: Record<string, unknown>, featureId?: string): TrackPlayRow | string =>
         o.playback?.set(patch, featureId ?? o.playback.active ?? g.trackFeatures()[0]?.id) ?? "no playback here",
+    },
+    /** (PLAN-DRONE-AAA D3) the photos (KML PhotoOverlays, a drone package's): `list()` each one's pose (its package's or its KML's,
+     *  over the ellipsoid), its frame's distance, whether its picture is read; `view(id, { opacity, wipe })` « voir depuis la photo »
+     *  — the free camera at its pose with its field, the photo over the view —, `set({ opacity, wipe })`, `close()` (the player's
+     *  field back); `frame(id, m)` its frame's distance ahead (2…500 m); `state()` the one seen from, its overlay's box, the frames
+     *  drawn. Why not, or null. */
+    photos: {
+      list: () => o.photos?.list() ?? [],
+      // (null is the success: not `?? "…"`, which made it a refusal — e2e drone-photos, 10 Dec 2026)
+      view: (id: string, opts?: { opacity?: number; wipe?: number }) => (o.photos ? o.photos.view(id, opts) : "no photos here"),
+      set: (opts: { opacity?: number; wipe?: number }) => (o.photos ? o.photos.set(opts) : "no photos here"),
+      close: () => o.photos?.close(),
+      frame: (id: string, m: number) => (o.photos ? o.photos.frame(id, m) : "no photos here"),
+      state: () => o.photos?.state() ?? null,
     },
     /** the free camera at a place looking at another (each with its height over the ground [m]): why not, or null */
     look: (from: { lat: number; lon: number; agl: number }, aim: { lat: number; lon: number; agl: number }) => g.look(from, aim),

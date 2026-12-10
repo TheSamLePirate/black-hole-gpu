@@ -92,6 +92,10 @@ const R: Record<string, Recipe> = {
   "t-game-visual-assist": { reach: "game", fire: [{ js: `__bh.ui.open("visual-assist")` }] },
   "t-game-camera": { reach: "game", fire: [{ click: "#btn-camera" }] },
   "t-game-gis": { reach: "game", fire: [{ click: "#btn-gis" }] },
+  "t-gis-photo-view": {
+    reach: { hole: "from the GIS panel with a photo imported (PLAN-DRONE-AAA D3) — walked by its real click in e2e drone-photos" },
+    fire: [],
+  },
   "t-game-atlas": { reach: "game", fire: [{ click: "#btn-atlas" }] },
   "t-game-skyevents": { reach: "game", fire: [{ click: "#btn-skyevents" }] },
   "t-skyevents-live": { reach: { hole: "the sky's events refuse the free camera in space: stand on the Earth first" }, fire: [] },

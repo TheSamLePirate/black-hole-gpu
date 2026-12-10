@@ -347,6 +347,18 @@ Mode normal : un e2e par lot, headless sur ce Mac, une seule charge IGN à la fo
   - fondu à 50 % ;
   - cadre caché derrière la crête.
 
+> **Fait (10 déc., branche `sig-drone`)** : `gis/photo.ts` (pose d'une photo : celle du manifeste du paquet, sinon celle du
+> `PhotoOverlay` KML — absolu + N, tilt − 90, ViewVolume rendu symétrique —, son cadre), `PhotoOverlay` lu par `kml.ts`, les cadres
+> dessinés par la passe `gis lines` (16 au plus à moins de 3 km, non éclairés, testés en profondeur ; trait blanc et rayons),
+> « Voir depuis la photo » (`ui/photo-view.ts` : caméra libre à la pose, champ de la photo, fondu et rideau, Échap), la distance du
+> cadre dans la fiche, `__bh.gis.photos`, l'action TARS `gis photo`. **Deux défauts de profondeur de D1 trouvés et corrigés** : un
+> trait ou une photo devant un objet SIG 3D (la tour Eiffel) en était caché — ses pixels dans la scène, puis ses pixels partiels
+> (la distance lue dans « ship: motion »). e2e `drone-photos` (tour Eiffel, détails élevés, tout chargé avant chaque vue) passé en
+> fenêtre sur le M1 Max, 109 contrôles. **Écarts au plan** : la crête devient la tour Eiffel (Sam) ; la caméra va à la pose d'un
+> coup, sans la transition de l'Atlas ; ni vignettes dans l'explorateur ni cône sur la carte 2D ; l'arrêt de la lecture sur une
+> photo prise pendant le vol n'est pas fait ; image non réduite à 2048 px (les photos d'essai font 640 × 480). Coût du dessin des
+> photos non mesuré.
+
 ### D4 · Le scan d'ODM
 
 - Le lecteur glTF accepte **`KHR_texture_basisu`** par le décodeur KTX2 existant.
