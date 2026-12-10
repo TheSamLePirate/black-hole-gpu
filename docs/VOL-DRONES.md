@@ -97,7 +97,7 @@ n'est dans le jeu.
 
 | Mode | Effet |
 |---|---|
-| Angle | Le drone se remet à plat, 60° au plus. |
+| Angle | Le drone se remet à plat, 60° au plus. Manche avant au bout, hauteur tenue, il plafonne vers 17,5 m/s : sa traînée égale alors la poussée de 60° d'inclinaison (e2e `drone-flight`). |
 | Horizon | Angle au centre des manches, Acro au bout. |
 | Acro | Les rates seulement. |
 | Turtle | Le retournement après une chute (crash flip). |
@@ -171,4 +171,9 @@ vaisseaux) :
   tant qu'un autre appareil est piloté.
 - **Pas de radiocommande** : les profils EdgeTX arrivent en DS3.
 - **Pas de collision** avec les bâtiments ni les arbres : il touche seulement le relief (DS4).
-- **Coût CPU et GPU non mesurés.**
+- **Le coût du vol** (contrôleur et physique à 8 kHz, dans la page) a été mesuré par l'e2e `drone-flight` le 10 déc. : 0,4 à 0,6 ms
+  par image en médiane sur le M1 Max, 0,5 ms (1,2 ms au 95ᵉ centile) sur kerr-mini. **Le coût GPU de son modèle n'est pas mesuré.**
+- **La vitesse au-delà de 9 m/s est une estimation.** La traînée linéaire des rotors (0,4 s⁻¹) a été identifiée sous 9 m/s, et la
+  traînée de la cellule n'est pas publiée pour un 5″ ([CONSTANTES](analyse-drone-sim/CONSTANTES-5POUCES-2026-12-10.md) A11, A16).
+- **Pas de voix d'avion sur le drone.** Les hauteurs radio, les alarmes et Houston se taisent ; TARS commente encore son vrai
+  décollage.

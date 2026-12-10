@@ -36,6 +36,9 @@ export interface CalloutInput {
   gpws?: { pullUp: boolean; sinkRate: boolean; heights: boolean };
   /** the TCAS (PLAN-RADAR-AAA RD4 — radar/tcas.ts): a traffic advisory now, a resolution advisory's sense */
   tcas?: { ta: boolean; ra: "climb" | "descend" | null };
+  /** a drone flown (PLAN-DRONE-SIM-AAA): none of an aircraft's voice — its pilot reads its OSD (the e2e drone-flight heard « Ten »
+   *  as it climbed off the runway, 10 Dec) */
+  drone?: boolean;
 }
 
 /** The radio heights called going down [m]. */
@@ -114,6 +117,11 @@ export class Callouts {
   }
 
   update(i: CalloutInput): VoiceLine[] {
+    // (a drone: nothing said, all armed again for the craft after it)
+    if (i.drone) {
+      this.reset();
+      return [];
+    }
     const out: VoiceLine[] = [];
     // the warnings: each said as it comes, once while it lasts
     const now = new Set(

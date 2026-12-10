@@ -114,3 +114,15 @@ test("the TCAS (PLAN-RADAR-AAA RD4): traffic once, the RA's order, again when it
   expect(say({ ta: true, ra: null })).toEqual(["tcas-clear"]);
   expect(say({ ta: false, ra: null })).toEqual([]);
 });
+
+test("a drone flown (PLAN-DRONE-SIM-AAA): none of an aircraft's voice — heights, warnings; the craft after it armed again", () => {
+  const c = new Callouts();
+  const pull = { id: "pullup", level: "warning" } as CalloutInput["alerts"][number];
+  // (the drone down through 20 and 10 m, sinking fast, a warning up: nothing)
+  expect(descend(c, () => 20, { drone: true, alerts: [pull] }, 40)).toEqual([]);
+  // (the witness: the same without the drone flag — the heights and the warning said)
+  const said = descend(new Callouts(), () => 20, { alerts: [pull] }, 40);
+  expect(said).toContain("h-10");
+  // (then an aircraft: its heights armed, said)
+  expect(descend(c, nominal)).toContain("h-10");
+});

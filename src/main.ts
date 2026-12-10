@@ -12559,6 +12559,7 @@ async function main() {
             alerts: flightHud.alerts,
             now: performance.now(),
             auto: camera.pilot.auto,
+            drone: fleet.active === "drone",
             gpws: gpwsOf(info, groundAlertsOf(settings.vessel, settings.groundAlerts)),
             tcas:
               settings.tcas === false
