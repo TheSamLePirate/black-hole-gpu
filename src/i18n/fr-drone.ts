@@ -5,4 +5,23 @@ export default {
     "Le drone vole selon les modes de sa radio (Angle le remet à plat) : pas de retour au vol stable",
   "The drone flies on the Earth only": "Le drone ne vole que sur la Terre",
   "The drone waits for the ground to load": "Le drone attend que le sol soit chargé",
+  // (the OSD — ui/drone-osd.ts, DS2e —: its few words; Betaflight's codes — ACRO, ANGL, THROTTLE, BOOTGRACE… — stay as they are)
+  "ARM DISABLED": "ARMEMENT REFUSÉ",
+  DISARMED: "DÉSARMÉ",
+  "LOW BATTERY": "BATTERIE FAIBLE",
+  // (its keys — DS2e —: F, U, ⇧X)
+  "F · U · ⇧X (drone)": "F · U · ⇧X (drone)",
+  "No drone flown": "Aucun drone piloté",
+  "Drone disarmed": "Drone désarmé",
+  "Drone armed": "Drone armé",
+  "Arm switch on — not armed: {0}": "Interrupteur d'armement levé — pas armé : {0}",
+  "Flight mode: {0}": "Mode de vol : {0}",
+  "Angle (it levels itself)": "Angle (il se remet à plat)",
+  Horizon: "Horizon",
+  Acro: "Acro",
+  "Drone set down again: disarmed, a fresh pack": "Drone reposé : désarmé, batterie neuve",
+  "Not on the drone: a spacecraft's function": "Pas sur le drone : une fonction de vaisseau",
+  "Not on the drone: a jet's function": "Pas sur le drone : une fonction d'avion",
+  "The drone: its flight mode (Angle → Horizon → Acro) · arm · disarm (the throttle low, past its 5 s boot grace) · set down again where it was set down (disarmed, a fresh pack)":
+    "Le drone : son mode de vol (Angle → Horizon → Acro) · armer · désarmer (gaz en bas, passé ses 5 s de démarrage) · le reposer là où il a été posé (désarmé, batterie neuve)",
 };

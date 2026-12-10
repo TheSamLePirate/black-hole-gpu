@@ -31,6 +31,17 @@ export const ARMING_DISABLED = {
 } as const;
 export type ArmingDisabledName = keyof typeof ARMING_DISABLED;
 
+/** The firmware's short names of these flags (armingDisableFlagNames: what its OSD and CLI show). */
+export const ARMING_DISABLED_NAMES: Readonly<Record<ArmingDisabledName, string>> = {
+  RX_FAILSAFE: "RXLOSS",
+  NOT_DISARMED: "NOT_DISARMED",
+  THROTTLE: "THROTTLE",
+  ANGLE: "ANGLE",
+  BOOT_GRACE_TIME: "BOOTGRACE",
+  CRASHFLIP: "CRASHFLIP",
+  ARM_SWITCH: "ARMSWITCH",
+};
+
 export interface ArmingConfig {
   /** imu small_angle [°]: no arming tilted further (25) */
   smallAngleDeg: number;
@@ -295,6 +306,15 @@ export class Arming {
     this.armed = true;
     this.justArmed = true;
     pid?.resetAcroTrainer();
+  }
+
+  /** The sim's relaunch (not the firmware's): disarmed at once, as by the switch — no loop armed on the new place, whatever
+   *  the radio's next frame says (controller/droneflight.ts droneRelaunch). */
+  relaunchDisarm(): void {
+    // (its switches' last frame — read before the new one, as the firmware does — forgotten too: with its arm still set, the next
+    // frame armed it again, a few ms of motors on the new place — the e2e drone-model, 10 Dec)
+    this.sw = { ...this.sw, arm: false, crashflip: false };
+    this.disarm("switch");
   }
 
   /** core.c disarm */

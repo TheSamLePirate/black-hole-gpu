@@ -1,0 +1,162 @@
+// The flown drone's OSD (PLAN-DRONE-SIM-AAA DS2e): what an FPV pilot reads over his camera's picture, in the place and the
+// short words of Betaflight's on-screen display — the spacecraft's HUD is not drawn while the drone is flown:
+//  - top left the pack (its voltage, a cell's, the charge drawn), top right the throttle;
+//  - top middle the flight mode (ACRO, ANGL, HOR, TURTLE — airmode written AIR in acro, as Betaflight does);
+//  - the middle: in the FPV view, the crosshair and the artificial horizon (its roll, its pitch at the lens's scale);
+//  - under the mode: DISARMED, or why it will not arm (Betaflight's flag names, the lowest first), or LOW BATTERY;
+//  - bottom left the time armed, bottom right the height over its take-off and the speed across the ground.
+// The pure part (`osdModel`) is the words; `DroneOsd` writes them into its DOM ten times a second at most, its horizon each frame.
+
+import { ARMING_DISABLED_NAMES } from "../drone/fc/arming";
+import { t } from "../i18n";
+import { el as h } from "./kit";
+import type { Units } from "./unitsys";
+
+/** What the OSD reads of the drone (controller/droneflight.ts droneOsdState). */
+export interface DroneOsdState {
+  armed: boolean;
+  /** the modes the controller flies in */
+  angle: boolean;
+  horizon: boolean;
+  airmode: boolean;
+  crashFlip: boolean;
+  /** why it will not arm: the arming-disabled flags set, lowest bit first (drone/fc/arming.ts reasons()) */
+  reasons: readonly string[];
+  /** the pack: its voltage [V], its cells, the charge drawn [mAh] */
+  voltage: number;
+  cells: number;
+  usedMah: number;
+  /** the throttle stick [0, 1] */
+  throttle: number;
+  /** its height over where it took off [m], its speed across the ground [m/s] */
+  heightM: number;
+  groundMs: number;
+  /** the time armed [s] */
+  armedS: number;
+  /** its roll and pitch [°] (right wing down, nose up: positive) */
+  rollDeg: number;
+  pitchDeg: number;
+}
+
+/** Betaflight's names of the arming-disabled flags the sim raises (armingDisableFlagNames, the OSD's warning). */
+export const ARMING_NAMES: Readonly<Record<string, string>> = ARMING_DISABLED_NAMES;
+
+/** A cell's voltage under which the OSD warns (Betaflight's vbat_warning_cell_voltage: 3.5 V). */
+export const LOW_CELL_V = 3.5;
+
+export interface OsdModel {
+  mode: string;
+  battery: string;
+  cell: string;
+  mah: string;
+  throttle: string;
+  /** the middle's line: null nothing to say */
+  warning: string | null;
+  /** the warning's weight: an alarm (blinking) or a plain status */
+  alarm: boolean;
+  time: string;
+  height: string;
+  speed: string;
+}
+
+/** The OSD's words for a state, in the units shown (ui/unitsys.ts: metric unless imperial). Pure (tests/drone-osd.test.ts). */
+export function osdModel(st: DroneOsdState, u: Units): OsdModel {
+  const cell = st.cells > 0 ? st.voltage / st.cells : 0;
+  const mode = st.crashFlip ? "TURTLE" : st.angle ? "ANGL" : st.horizon ? "HOR" : st.airmode ? "AIR" : "ACRO";
+  let warning: string | null = null;
+  let alarm = false;
+  if (!st.armed) {
+    const why = st.reasons[0];
+    warning = why ? `${t("ARM DISABLED")} ${ARMING_NAMES[why] ?? why}` : t("DISARMED");
+    alarm = !!why;
+  } else if (cell > 0 && cell < LOW_CELL_V) {
+    warning = t("LOW BATTERY");
+    alarm = true;
+  }
+  const s = Math.max(0, Math.floor(st.armedS));
+  return {
+    mode,
+    battery: `${st.voltage.toFixed(1)}V`,
+    cell: `${cell.toFixed(2)}V`,
+    mah: `${Math.round(st.usedMah)}MAH`,
+    throttle: `THR ${Math.round(Math.max(0, Math.min(1, st.throttle)) * 100)}`,
+    warning,
+    alarm,
+    time: `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`,
+    height: `${u.alt(st.heightM).toFixed(Math.abs(u.alt(st.heightM)) < 100 ? 1 : 0)}${u.altName}`,
+    speed: `${Math.round(u.spd(st.groundMs))}${u.spdName}`,
+  };
+}
+
+/** The artificial horizon's line in the FPV view: its turn [°] (against the roll) and its drop [share of the half-height] for the
+ *  pitch seen through a lens of vertical field `fovDeg`, its up-tilt `tiltDeg` raising the horizon. Pure. */
+export function horizonLine(rollDeg: number, pitchDeg: number, fovDeg: number, tiltDeg: number): { turn: number; drop: number } {
+  const d = Math.PI / 180;
+  // (the horizon seen from a camera tilted up by `tilt` on a frame pitched by `pitch`: the line at −(pitch + tilt) off the axis)
+  const a = -(pitchDeg + tiltDeg) * d;
+  const drop = -Math.tan(a) / Math.tan((fovDeg * d) / 2);
+  return { turn: -rollDeg, drop };
+}
+
+export class DroneOsd {
+  readonly root = h("div", "dosd");
+  private cells: Record<keyof OsdModel, HTMLElement> = {} as Record<keyof OsdModel, HTMLElement>;
+  private warn = h("div", "dosd-warn");
+  private cross = h("div", "dosd-cross");
+  private horizon = h("div", "dosd-horizon");
+  private at = 0;
+  shown = false;
+
+  constructor() {
+    this.root.dataset.testid = "drone-osd";
+    this.root.hidden = true;
+    const corner = (cls: string, keys: (keyof OsdModel)[]) => {
+      const c = h("div", `dosd-c ${cls}`);
+      for (const k of keys) {
+        const e = h("span", `dosd-${k}`);
+        this.cells[k] = e;
+        c.append(e);
+      }
+      this.root.append(c);
+    };
+    corner("dosd-tl", ["battery", "cell", "mah"]);
+    corner("dosd-tm", ["mode"]);
+    corner("dosd-tr", ["throttle"]);
+    corner("dosd-bl", ["time"]);
+    corner("dosd-br", ["height", "speed"]);
+    this.warn.dataset.testid = "drone-osd-warn";
+    this.cross.textContent = "─┼─";
+    this.root.append(this.horizon, this.cross, this.warn);
+    document.body.append(this.root);
+  }
+
+  show(on: boolean) {
+    if (on === this.shown) return;
+    this.shown = on;
+    this.root.hidden = !on;
+  }
+
+  /** Its words (ten times a second at most) and, in the FPV view, its horizon (each call). `fpv`: the lens's vertical field and
+   *  up-tilt [°], or null outside the FPV view (no crosshair nor horizon then). */
+  update(now: number, st: DroneOsdState, u: Units, fpv: { fovDeg: number; tiltDeg: number } | null) {
+    if (!this.shown) return;
+    this.horizon.hidden = this.cross.hidden = !fpv;
+    if (fpv) {
+      const L = horizonLine(st.rollDeg, st.pitchDeg, fpv.fovDeg, fpv.tiltDeg);
+      const off = Math.abs(L.drop) > 1.2;
+      this.horizon.hidden = off;
+      if (!off) this.horizon.style.transform = `translateY(${(L.drop * 50).toFixed(2)}vh) rotate(${L.turn.toFixed(2)}deg)`;
+    }
+    if (now - this.at < 100) return;
+    this.at = now;
+    const m = osdModel(st, u);
+    for (const k of Object.keys(this.cells) as (keyof OsdModel)[]) {
+      const v = String(m[k] ?? "");
+      if (this.cells[k].textContent !== v) this.cells[k].textContent = v;
+    }
+    const w = m.warning ?? "";
+    if (this.warn.textContent !== w) this.warn.textContent = w;
+    this.warn.classList.toggle("alarm", m.alarm);
+    this.warn.hidden = !m.warning;
+  }
+}

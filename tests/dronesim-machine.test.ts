@@ -66,6 +66,15 @@ function walk(): Step[] {
         if (fr < 20) link = fr >= 5;
         t += 4000;
         const from = droneArmState(a);
+        // (the sim's relaunch, now and then — DS2e: the arm switch off, disarmed at once; the next frame must not arm it again —
+        // the link lost too: the relaunch is the game's, not the radio's)
+        if (fr >= 20 && r >= 76 && r < 80) {
+          sw.arm = false;
+          sw.crashflip = false;
+          a.relaunchDisarm();
+          steps.push({ from, event: "relaunch", to: droneArmState(a), frame: fr, cfg });
+          continue;
+        }
         a.onRx({ timeUs: t, receiving: link, throttle: rcUsToNorm(thr), switches: { ...sw }, cosTilt: upright ? 1 : -1 }, null);
         steps.push({ from, event: link ? "rx" : "lost", to: droneArmState(a), frame: fr, cfg });
       }

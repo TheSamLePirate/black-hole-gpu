@@ -13,7 +13,7 @@ import type { Arming } from "../../drone/fc/arming";
 import { defineMachine, type Transition } from "../machine";
 
 export type DroneArmState = "blocked" | "ready" | "armed" | "flying" | "launch" | "turtle";
-export type DroneArmEvent = "rx" | "lost";
+export type DroneArmEvent = "rx" | "lost" | "relaunch";
 
 /** The abstract state of an Arming. */
 export function droneArmState(a: Arming): DroneArmState {
@@ -58,6 +58,14 @@ const T: Transition<DroneArmState, DroneArmEvent>[] = [
   { from: "flying", event: "lost", to: ["="] },
   { from: "launch", event: "lost", to: ["="] },
   { from: "turtle", event: "lost", to: ["="] },
+  // (the sim's relaunch — DS2e, ⇧X: its arm switch off and the drone disarmed at once, its switches' last frame forgotten — not
+  // the firmware's: a disarmed drone stays as it is, an armed one is disarmed, never re-armed by the frame after)
+  { from: "blocked", event: "relaunch", to: ["="], note: "nothing to disarm" },
+  { from: "ready", event: "relaunch", to: ["="], note: "nothing to disarm" },
+  { from: "armed", event: "relaunch", to: [...DISARMED], note: "disarmed at once" },
+  { from: "flying", event: "relaunch", to: [...DISARMED], note: "disarmed at once" },
+  { from: "launch", event: "relaunch", to: [...DISARMED], note: "disarmed at once" },
+  { from: "turtle", event: "relaunch", to: [...DISARMED], note: "disarmed at once" },
 ];
 
 export const DRONE_ARM_MACHINE = defineMachine<DroneArmState, DroneArmEvent>({
@@ -65,6 +73,6 @@ export const DRONE_ARM_MACHINE = defineMachine<DroneArmState, DroneArmEvent>({
   text: "the flown drone's arming and armed states (drone/fc/arming.ts, Betaflight's rules) — one RX frame per step",
   initial: "blocked",
   states: ["blocked", "ready", "armed", "flying", "launch", "turtle"],
-  events: ["rx", "lost"],
+  events: ["rx", "lost", "relaunch"],
   transitions: T,
 });

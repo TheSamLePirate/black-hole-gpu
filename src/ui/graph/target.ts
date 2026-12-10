@@ -244,6 +244,23 @@ export const TARGET_UI_GRAPH: UiGraph = {
       automation: { bh: "__bh.ui.state", tars: "ui.state" },
     },
     {
+      // (the flown drone's OSD — PLAN-DRONE-SIM-AAA DS2e —: in place of the flight HUD while the drone is flown)
+      id: "drone-osd",
+      label: "Drone OSD",
+      file: "src/ui/drone-osd.ts",
+      domAnchor: "drone-osd",
+      kind: "hud",
+      screenZone: "fullscreen",
+      zIndex: 100,
+      expectedTier: "chrome",
+      windowing: SCREEN_NONE,
+      escape: "n/a",
+      modesAllowed: FLIGHT_MODES,
+      userFacing: false,
+      passiveChrome: true,
+      automation: { bh: "__bh.ui.state", tars: "ui.state" },
+    },
+    {
       id: "airport-ui",
       label: "Airport Broadcast UI",
       file: "src/ui/airportui.ts",

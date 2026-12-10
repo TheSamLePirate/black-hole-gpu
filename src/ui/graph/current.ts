@@ -1184,6 +1184,23 @@ export const CURRENT_UI_GRAPH: UiGraph = {
       note: "L2: aligned to var(--z-modal, 50).",
     },
     {
+      // (the flown drone's OSD — PLAN-DRONE-SIM-AAA DS2e —: in place of the flight HUD while the drone is flown)
+      id: "drone-osd",
+      label: "Drone OSD (Betaflight's on-screen display)",
+      file: "src/ui/drone-osd.ts",
+      domAnchor: "drone-osd",
+      kind: "hud",
+      screenZone: "fullscreen",
+      zIndex: 23,
+      expectedTier: "chrome",
+      windowing: FIXED_NONE,
+      escape: "n/a",
+      modesAllowed: ["plane", "ship"],
+      userFacing: false,
+      passiveChrome: true,
+      automation: { bh: "__bh.mode.get", tars: null },
+    },
+    {
       id: "foot-hud",
       label: "On-Foot HUD (Compass + Minimap)",
       file: "src/ui/foothud.ts",

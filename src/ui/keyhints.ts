@@ -102,6 +102,14 @@ const HINTS = {
     [`${key("KeyG", "G")} · ${key("KeyP", "P")}`, { fr: "train · volets", en: "gear · flaps" }],
     [tr({ fr: "Échap", en: "Esc" }), { fr: "pause", en: "pause" }],
   ],
+  // (the drone — PLAN-DRONE-SIM-AAA DS2e —: its radio's switches on the keyboard, its throttle held, its views)
+  drone: (): Hint[] => [
+    [key("KeyU", "U"), { fr: "armer · désarmer (gaz en bas)", en: "arm · disarm (throttle low)" }],
+    [key("KeyF", "F"), { fr: "mode : Angle · Horizon · Acro", en: "mode: Angle · Horizon · Acro" }],
+    [`⇧${key("KeyX", "X")}`, { fr: "relancer : reposé, batterie neuve", en: "relaunch: set down again, a fresh pack" }],
+    ["V", { fr: "vue : FPV · poursuite · autour…", en: "view: FPV · chase · around…" }],
+    [tr({ fr: "Échap", en: "Esc" }), { fr: "pause", en: "pause" }],
+  ],
   jetFight: (): Hint[] => [
     [tr({ fr: "Espace", en: "Space" }), { fr: "canon (maintenu)", en: "gun (held)" }],
     [tr({ fr: "Entrée", en: "Enter" }), { fr: "tirer l'arme choisie", en: "fire the weapon chosen" }],
@@ -117,7 +125,8 @@ const HINTS = {
 } satisfies Record<string, () => Hint[]>;
 
 /** The hints for a phase (none for an offline render); `jet` the F-35 flown (in a fight or not), the A320. */
-export function hintsFor(p: FlightPhase, jet: "plane" | "fight" | "airliner" | null = null): Hint[] {
+export function hintsFor(p: FlightPhase, jet: "plane" | "fight" | "airliner" | "drone" | null = null): Hint[] {
+  if (jet === "drone" && (p.mode === "flight" || p.mode === "landed")) return HINTS.drone();
   if (jet === "airliner" && (p.mode === "flight" || p.mode === "landed"))
     return p.mode === "landed" ? HINTS.airlinerLanded() : HINTS.airlinerAir();
   if (jet && (p.mode === "flight" || p.mode === "landed"))
@@ -156,7 +165,7 @@ export class KeyHints {
   }
 
   /** The frame's phase (null: nothing to show — hints off, a menu open, the interface hidden). */
-  update(p: FlightPhase | null, now: number, jet: "plane" | "fight" | "airliner" | null = null) {
+  update(p: FlightPhase | null, now: number, jet: "plane" | "fight" | "airliner" | "drone" | null = null) {
     const hints = p ? hintsFor(p, jet) : [];
     const sig = hints.map(([k, t]) => k + t.en).join("|") + (p?.mode === "flight" ? "f" : "");
     if (sig !== this.sig) {

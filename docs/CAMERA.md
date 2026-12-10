@@ -70,8 +70,10 @@ and the A320, 112 states at depth 3).
 - **Around**: the drag turns the camera about the vertical, starting from behind the drone's way. The wheel sets the distance,
   0.4 m at the least (`aroundMinM`).
 - **The fly-by** keeps a fifth of a craft's distances: the camera stands 12 m off at the least.
-- **The FPV view** (« Cockpit ») is at the model's lens, tilted up by the airframe's camera angle (`drone/model.ts`). Its own
-  field comes with the OSD (DS2e).
+- **The FPV view** (« Cockpit ») is at the model's lens, tilted up by the airframe's camera angle (`drone/model.ts`). It has the
+  airframe's own field, 110° across, rectilinear: 83.5° high at 16:10. That field goes to the view pose's `fov`
+  (`camera.droneLens`), and the player's `settings.fov` is kept for the other views. The flight HUD is hidden then, since it
+  projects with `settings.fov`. The drone's OSD (`ui/drone-osd.ts`) draws its artificial horizon at the lens's scale.
 - **The other mounts** stay on the drone's frame and roll with it.
 - These views are set on the drone's pose as drawn, not on its flight's state: paused, the flight is not posed again.
 - `camera.droneViewRoll()` gives the camera's roll off the local horizon. Proved by `tests/dronesim-views.test.ts` and by the

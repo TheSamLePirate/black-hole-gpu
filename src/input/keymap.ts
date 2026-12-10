@@ -419,6 +419,10 @@ export const KEYMAP: KeySection[] = [
         text: "Entry & landing: from orbit the deorbit burn for a site (the flight computer's LAND tab chooses it), the guided entry, the glide and the landing",
         bind: [fly("KeyG", "auto", { arg: "entry", shift: true })],
       },
+      {
+        keys: "F · U · ⇧X (drone)",
+        text: "The drone: its flight mode (Angle → Horizon → Acro) · arm · disarm (the throttle low, past its 5 s boot grace) · set down again where it was set down (disarmed, a fresh pack)",
+      },
       { keys: "⇧Y", text: "The future path in the view", bind: [fly("KeyY", "pathInView", on)] },
       {
         keys: "\\",

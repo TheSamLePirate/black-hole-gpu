@@ -43,6 +43,7 @@ import { G_PER_M, planVoyage } from "./camera/voyage";
 import { analyse as analyseCam, CamProbe, type CamAnalyseOptions } from "./camera/metrics";
 import { CharacterHud } from "./ui/characterhud";
 import { FootHud, type CompassMark } from "./ui/foothud";
+import { DroneOsd } from "./ui/drone-osd";
 import { AtlasPage, type AtlasAction, type AtlasPlace } from "./ui/atlas";
 import { GisService } from "./gis/service";
 import { GIS_SAMPLES, sampleBytes } from "./gis/samples";
@@ -3944,6 +3945,8 @@ async function main() {
       : null;
   };
   let localMapAt = 0;
+  // the flown drone's OSD (ui/drone-osd.ts, PLAN-DRONE-SIM-AAA DS2e): in place of the flight HUD while the drone is flown
+  const droneOsd = new DroneOsd();
   // the on-foot HUD (ui/foothud.ts, PLAN-MODES-AAA M5): the compass, the place, the minimap
   const footHud = new FootHud({
     place: () => camera.character.place(),
@@ -4586,9 +4589,23 @@ async function main() {
   // the keyboard: input/keymap.ts says which key does what (and draws the help); here, what it does
   /** An aircraft flown (the F-35, the A320): a rocket's functions (orbital holds, roll alignment, the orbital
    *  autopilots, the antigravity) are not its own — said, not done. */
+  // (a spacecraft's function asked of a craft that has none: the F-35, the A320 — and the drone, flown by its own controller:
+  // no holds, no orbital autopilots, no antigravity — PLAN-DRONE-SIM-AAA DS2e)
   const jetOnly = () => {
-    if (!camera.piloting || !isAircraft(fleet.active)) return false;
-    panel.toast(fleet.active === "f35" ? t("Not on the F-35: a spacecraft's function") : t("Not on the A320: a spacecraft's function"));
+    if (!camera.piloting || isSpacecraft(fleet.active)) return false;
+    panel.toast(
+      fleet.active === "f35"
+        ? t("Not on the F-35: a spacecraft's function")
+        : fleet.active === "a320"
+          ? t("Not on the A320: a spacecraft's function")
+          : t("Not on the drone: a spacecraft's function"),
+    );
+    return true;
+  };
+  // (the drone's own keys — DS2e —: F its flight mode, U its arm switch, ⇧X its relaunch; none of the other crafts' there)
+  const droneKey = (what: "arm" | "mode" | "relaunch") => {
+    if (!camera.piloting || fleet.active !== "drone") return false;
+    panel.toast(camera.droneSystem(what));
     return true;
   };
   const keyActions: Record<KeyAction, (e: KeyboardEvent, arg?: string) => void> = {
@@ -4641,7 +4658,10 @@ async function main() {
     },
     hold: (_, h) => (jetOnly() ? undefined : pilotHold(h as Hold)),
     // (the F-35: its own take-off and landing; the orbital autopilots are a rocket's)
-    auto: (_, a) => (a !== "takeoff" && a !== "land" && jetOnly() ? undefined : pilotAuto(a as Auto)),
+    auto: (_, a) =>
+      (a === "takeoff" && droneKey("arm")) || (a !== "takeoff" && a !== "land" && jetOnly()) || fleet.active === "drone"
+        ? undefined
+        : pilotAuto(a as Auto),
     map: () => flightHud.toggleMapView(),
     mount: (e) => {
       // (the views' cycle goes through the spectator: after the last of the ship's, before its first — the craft's own
@@ -4659,6 +4679,7 @@ async function main() {
     assist: () => toggleAssist(),
     vessel: (_, d) => camera.cycleVessel(d === "1" ? 1 : -1), // (the craft flown: KSP's [ ])
     flightMode: () => {
+      if (droneKey("mode")) return;
       // the flight law in the air: rocket → plane → the sci-fi flight computer
       const V = VESSELS[fleet.active];
       if (!V.flies) panel.toast(tf("The {0} is no aircraft: it flies as a rocket", V.name));
@@ -4710,6 +4731,8 @@ async function main() {
     // (the A320's pushback — controller/a320ground.ts)
     pushback: () => panel.toast(fleet.active === "a320" ? camera.a320PushCmd("cycle") : t("Pushback: the A320's")),
     jetSystem: (_, a) =>
+      (a === "recover" && droneKey("relaunch")) ||
+      (fleet.active === "drone" && camera.piloting && (panel.toast(t("Not on the drone: a jet's function")), true)) ||
       panel.toast(
         fleet.active === "a320" && (a === "ab" || a === "stovl")
           ? a === "ab"
@@ -12224,9 +12247,11 @@ async function main() {
     // view's pose; the renderer still reads the settings — the render session moves it onto viewPose —, __bh and the tests read these)
     frameNo++;
     const drawn = camera.viewSettings();
+    // (the GoPro's lens, else the flown drone's FPV camera — its airframe's field, DS2e: the flight HUD, which projects with the
+    // player's field, is not shown then)
     const lensFov = lensNow
       ? goproRenderFov(canvas.width / Math.max(canvas.height * goproRowShare(canvas.width / Math.max(canvas.height, 1)), 1))
-      : undefined;
+      : camera.droneLens(canvas.width / Math.max(canvas.height, 1))?.fovDeg;
     simState = frameGuard.run(
       "the frame's state",
       () => {
@@ -12420,8 +12445,16 @@ async function main() {
     applyTuning(settings);
     cpuProf.time("game tools window", () => toolsWin.tick());
     persistence.tick(dt);
-    const hudVisible = (pil && !replay.active) || (camera.character.active && flightHud.mapView);
+    // (the drone flown: its OSD in place of the flight HUD — the spacecraft's panels, its wheel and its target mean nothing to
+    // it; the map still opens over it)
+    const droneFlown = pil && !replay.active && fleet.active === "drone";
+    const hudVisible = (pil && !replay.active && (!droneFlown || flightHud.mapView)) || (camera.character.active && flightHud.mapView);
     if (flightHud.visible !== hudVisible) flightHud.show(hudVisible);
+    droneOsd.show(droneFlown && !flightHud.mapView);
+    if (droneOsd.shown) {
+      const st = camera.droneOsdState();
+      if (st) droneOsd.update(now, st, unitsFor(settings), camera.droneLens(canvas.width / Math.max(canvas.height, 1)));
+    }
     flightHud.setNavballVisible(settings.showNavball);
     syncMode(now);
     topBar.fit();
@@ -12465,7 +12498,15 @@ async function main() {
         ? phaseWatch.current
         : null,
       now,
-      fleet.active === "a320" ? "airliner" : isAircraft(fleet.active) ? (camera.combat?.status === "run" ? "fight" : "plane") : null,
+      fleet.active === "drone"
+        ? "drone"
+        : fleet.active === "a320"
+          ? "airliner"
+          : isAircraft(fleet.active)
+            ? camera.combat?.status === "run"
+              ? "fight"
+              : "plane"
+            : null,
     );
     const wantVa =
       settings.visualAssist &&
@@ -12487,7 +12528,8 @@ async function main() {
         // (drawn with the image: on the loop's turns that rendered one — the markers then match the view
         // shown, not a pose one or two frames ahead of it)
         // (the benchmark measures the image alone: the HUD hidden and not drawn)
-        if ((st || !flightHud.drawn) && !bench.running)
+        // (not while the drone is flown without the map: the HUD hidden, its OSD instead — not drawn for nothing)
+        if ((st || !flightHud.drawn) && !bench.running && (fleet.active !== "drone" || flightHud.mapView))
           cpuProf.time(
             "flight HUD (total)",
             () => (

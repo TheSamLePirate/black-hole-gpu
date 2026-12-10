@@ -2757,6 +2757,25 @@ body.mobile.portrait .tf-right { right: calc(14px + env(safe-area-inset-right));
 
 /* ---- the on-foot HUD (ui/foothud.ts, PLAN-MODES-AAA M5): the compass under the top bar, the place bottom left,
    the minimap bottom right */
+/* the flown drone's OSD (ui/drone-osd.ts, PLAN-DRONE-SIM-AAA DS2e): Betaflight's white characters with a dark edge, over the picture */
+.dosd { position: fixed; inset: 0; pointer-events: none; z-index: 23; font: 700 clamp(13px, 1.9vh, 20px) / 1.25 var(--hud-font); color: #f4f6f8; letter-spacing: 0.06em; text-shadow: 0 0 2px #000, 0 0 2px #000, 1px 1px 0 #000; }
+.dosd[hidden], .hide-ui .dosd, .map-open .dosd, body.photo .dosd { display: none; }
+.dosd-c { position: absolute; display: flex; flex-direction: column; gap: 2px; }
+.dosd-tl { left: 5vw; top: calc(var(--tb-bottom, 52px) + 4vh); }
+.dosd-tm { left: 50%; transform: translateX(-50%); top: calc(var(--tb-bottom, 52px) + 4vh); }
+.dosd-tr { right: 5vw; top: calc(var(--tb-bottom, 52px) + 4vh); text-align: right; }
+/* (the bottom corners over the data's credits — they stand at the bottom right, three lines —; the e2e drone-model saw the speed under them) */
+.dosd-bl { left: 5vw; bottom: calc(6vh + 72px); }
+.dosd-br { right: 5vw; bottom: calc(6vh + 72px); text-align: right; }
+body.topbar-hidden .dosd-tl, body.topbar-hidden .dosd-tm, body.topbar-hidden .dosd-tr { top: 4vh; }
+.dosd-cross { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); opacity: 0.9; }
+.dosd-horizon { position: absolute; left: 30%; width: 40%; top: 50%; height: 0; border-top: 2px dashed rgba(244, 246, 248, 0.85); filter: drop-shadow(0 0 1px #000); }
+/* (the warning under the mode, out of the middle: in the chase views the drone stands below the middle — the e2e saw it covered) */
+.dosd-warn { position: absolute; left: 50%; top: calc(var(--tb-bottom, 52px) + 4vh + 2.6em); transform: translateX(-50%); white-space: nowrap; }
+body.topbar-hidden .dosd-warn { top: calc(4vh + 2.6em); }
+.dosd-warn.alarm { animation: dosd-blink 1s steps(1) infinite; }
+.dosd [hidden] { display: none; }
+@keyframes dosd-blink { 50% { opacity: 0.15; } }
 .fh { position: fixed; inset: 0; pointer-events: none; z-index: 23; font-family: var(--hud-font); color: var(--hud-text); }
 .fh[hidden], .hide-ui .fh, .map-open .fh, body.photo .fh { display: none; }
 .fh-compass { position: absolute; top: calc(var(--tb-bottom, 52px) + 10px); left: 50%; transform: translateX(-50%); width: min(560px, calc(100vw - 32px)); height: 58px; }

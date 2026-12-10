@@ -18,6 +18,9 @@ import { idleRadio, type Radio } from "../drone/fc/controller";
 import { DroneFlight, type GroundProbe, type Placement } from "../drone/flight";
 import { cameraFrame } from "../camera";
 import { ourLook } from "../targeting";
+import type { DroneOsdState } from "../ui/drone-osd";
+import { ARMING_DISABLED_NAMES } from "../drone/fc/arming";
+import { freshBattery } from "../drone/battery";
 import { shipPose } from "./carriers";
 import { clamp } from "./util";
 import type { CameraController } from "../controls";
@@ -34,11 +37,16 @@ declare module "../controls" {
   }
 }
 
-/** The drone flown: its flight, its radio (the switches the player set), its outside views' state. */
+/** The drone flown: its flight, its radio (the switches the player set), its outside views' state, its OSD's figures. */
 export interface DroneRun {
   flight: DroneFlight;
   radio: Radio;
   view: DroneViewState;
+  /** the time armed [s] (the OSD's timer) and its height when set down [m over the ellipsoid] (its height over its take-off) */
+  armedS: number;
+  homeH: number;
+  /** where it was set down: its relaunch's place */
+  home: Placement;
 }
 
 /** The outside views' state (DS2d): the drone's way across the ground, smoothed — the chase's and the orbit's heading. */
@@ -196,15 +204,24 @@ function droneStart(this: CameraController, at?: Placement): string | null {
     place = placementAhead(qm, fe);
   }
   const prev = this.droneRun;
-  if (prev) prev.flight.place(place);
-  else {
+  if (prev) {
+    prev.flight.place(place);
+    prev.home = place;
+  } else {
     const radio = idleRadio();
     // (Angle by default: the drone levels itself — the player's own choice after, DS2e)
     radio.switches.angle = true;
     const flight = new DroneFlight(FPV5_FREESTYLE, earthGround, place);
     // (the views' heading: its nose's at the start)
     const [f0, , u0] = flight.localAxes();
-    this.droneRun = { flight, radio, view: { h: droneHeading(f0, u0, [0, 0, 0]) ?? [0, 1], axes: flight.localAxes() } };
+    this.droneRun = {
+      flight,
+      radio,
+      view: { h: droneHeading(f0, u0, [0, 0, 0]) ?? [0, 1], axes: flight.localAxes() },
+      armedS: 0,
+      homeH: flight.geodetic().h,
+      home: place,
+    };
   }
   this.pilot.throttle = 0;
   this.pilot.omega = [0, 0, 0];
@@ -214,6 +231,59 @@ function droneStart(this: CameraController, at?: Placement): string | null {
   this.local = null;
   this.dronePose(nav.t);
   return null;
+}
+
+declare module "../controls" {
+  interface CameraController {
+    droneSystem: typeof droneSystem;
+  }
+}
+
+/** The drone's switches and its relaunch, from the keys (F, U, ⇧X — main.ts) and the other entries: what to say. */
+function droneSystem(this: CameraController, what: "arm" | "mode" | "relaunch"): string {
+  const R = this.droneRun;
+  if (!R) return t("No drone flown");
+  const sw = R.radio.switches;
+  if (what === "arm") {
+    const on = this.droneArm();
+    if (!on) return t("Drone disarmed");
+    // (Betaflight decides at its next loop: why it would not — the throttle up, tilted, its boot grace —, said now)
+    const why = R.flight.fc.arming.reasons().filter((r) => r !== "ARM_SWITCH");
+    return why.length ? tf("Arm switch on — not armed: {0}", why.map((r) => ARMING_DISABLED_NAMES[r]).join(", ")) : t("Drone armed");
+  }
+  if (what === "mode") {
+    // (Angle → Horizon → Acro → Angle: Betaflight's boxes, Horizon taking over Angle)
+    const next = sw.angle ? "horizon" : sw.horizon ? "acro" : "angle";
+    sw.angle = next === "angle";
+    sw.horizon = next === "horizon";
+    return tf("Flight mode: {0}", next === "angle" ? t("Angle (it levels itself)") : next === "horizon" ? t("Horizon") : t("Acro"));
+  }
+  return this.droneRelaunch();
+}
+
+declare module "../controls" {
+  interface CameraController {
+    droneRelaunch: typeof droneRelaunch;
+  }
+}
+
+/** Set down again where it was set down: disarmed (its switch off), upright and still, a fresh pack, the timer at 0. */
+function droneRelaunch(this: CameraController): string {
+  const R = this.droneRun;
+  if (!R) return t("No drone flown");
+  R.radio.switches.arm = false;
+  R.radio.switches.crashflip = false;
+  const F = R.flight;
+  F.fc.arming.relaunchDisarm();
+  F.place(R.home);
+  F.state.battery = freshBattery(F.af.battery);
+  R.armedS = 0;
+  R.homeH = F.geodetic().h;
+  const [f0, , u0] = F.localAxes();
+  R.view.h = droneHeading(f0, u0, [0, 0, 0]) ?? R.view.h;
+  this.pilot.throttle = 0;
+  this.dronePose(this.nowTime());
+  return t("Drone set down again: disarmed, a fresh pack");
 }
 
 /** The drone left (another craft flown): its flight dropped — chosen again, it is set down anew (DS2e: where it was). */
@@ -256,6 +326,57 @@ function droneViewRoll(this: CameraController): number | null {
   const d = ourLook(s, cam, homeOf(this.nowTime())(R.flight.anchor.u));
   const x = d[0] * cam.right[0] + d[1] * cam.right[1] + d[2] * cam.right[2];
   return (Math.asin(clamp(Math.abs(x) / (Math.hypot(...d) || 1), 0, 1)) * 180) / Math.PI;
+}
+
+declare module "../controls" {
+  interface CameraController {
+    droneOsdState: typeof droneOsdState;
+    droneLens: typeof droneLens;
+  }
+}
+
+/** What the OSD reads (ui/drone-osd.ts): its controller's state, its pack, its throttle, its height over its take-off, its speed
+ *  across the ground, the time armed, its roll and pitch as posed. Null without the drone. */
+function droneOsdState(this: CameraController): DroneOsdState | null {
+  const R = this.droneRun;
+  if (!R) return null;
+  const F = R.flight;
+  const A = F.fc.arming;
+  const B = F.state.battery;
+  const [f, l, u] = R.view.axes;
+  const v = F.state.v;
+  const d = 180 / Math.PI;
+  return {
+    armed: A.armed,
+    angle: A.angleMode,
+    horizon: A.horizonMode,
+    airmode: F.fc.config.arming.airmode,
+    crashFlip: A.crashFlip,
+    reasons: A.reasons(),
+    voltage: B.voltage,
+    cells: F.af.battery.cells,
+    usedMah: B.usedMah,
+    throttle: this.pilot.throttle,
+    heightM: F.geodetic().h - R.homeH,
+    groundMs: Math.hypot(v[0]!, v[1]!),
+    armedS: R.armedS,
+    // (nose up, right wing down: positive)
+    rollDeg: Math.atan2(l[2], u[2]) * d,
+    pitchDeg: Math.asin(clamp(f[2], -1, 1)) * d,
+  };
+}
+
+/**
+ * The FPV camera's lens while its view is shown (the « cockpit » mount, DS2e): its vertical field [°] for a picture of this
+ * aspect (width / height) from the airframe's horizontal field — rectilinear, no fisheye (DS-S6, Q8) —, and its up-tilt. Null
+ * outside the FPV view, or without the drone: the player's own field then.
+ */
+function droneLens(this: CameraController, aspect: number): { fovDeg: number; tiltDeg: number } | null {
+  const R = this.droneRun;
+  if (!R || !this.s.ship || this.s.shipMount !== "cockpit") return null;
+  const cam = R.flight.af.camera;
+  const half = Math.tan((cam.fovDeg * Math.PI) / 360) / Math.max(aspect, 0.1);
+  return { fovDeg: (2 * Math.atan(half) * 180) / Math.PI, tiltDeg: cam.tiltDeg };
 }
 
 /** The camera onto the drone at time `tt` (its craft's pose: the views about it). */
@@ -306,6 +427,7 @@ function droneStep(this: CameraController, dt: number, pad: ReturnType<GamepadIn
   if (s.animate) this.pilot.throttle = clamp(this.pilot.throttle + inp.throttle * DRONE_THROTTLE_RATE * dt, 0, 1);
   radioFromInput(inp, this.pilot.throttle, R.radio);
   R.flight.advance(sec, R.radio);
+  if (R.flight.fc.arming.armed) R.armedS += sec;
   // (the outside views' heading eased on the flight's time: still in a pause)
   const [fl, , ul] = R.flight.localAxes();
   easeHeading(R.view, droneHeading(fl, ul, R.flight.state.v), sec);
@@ -324,5 +446,17 @@ declare module "../controls" {
 
 /** Puts these methods on the controller's prototype (controls.ts, once). */
 export function installDroneFlight(C: { prototype: CameraController }) {
-  Object.assign(C.prototype, { droneStart, droneStep, droneArm, droneAngle, droneLeave, dronePose, droneViewRoll });
+  Object.assign(C.prototype, {
+    droneStart,
+    droneStep,
+    droneArm,
+    droneAngle,
+    droneLeave,
+    dronePose,
+    droneViewRoll,
+    droneOsdState,
+    droneLens,
+    droneSystem,
+    droneRelaunch,
+  });
 }

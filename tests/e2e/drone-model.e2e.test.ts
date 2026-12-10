@@ -13,7 +13,8 @@ import { readPng } from "./lib/png";
 //   - set down from a landed jet, nobody clears its « lift-off » (Houston silent for a drone; the game told it stands);
 //   - armed in Angle and climbed a few metres, paused: seen in the air, its props' blur drawn; the FPV view from its lens.
 // Steps: 1 boot · 2 the drone set down · 3 the views on the ground · 4 in the air · 5 banked 60°: the chase and the orbit level
-// (DS2d), the view fixed on its frame rolled.
+// (DS2d), the view fixed on its frame rolled · 6 its keys (DS2e): F its mode, ⇧X its relaunch — its OSD in place of the flight HUD
+// throughout, U arming it, the FPV view at the airframe's own field.
 // Shots in remote-results/drone-model/. Duration: ~2–3 min on this Mac (Le Bourget from the e2e cache).
 // Done when: the four steps' checks said and none failed.
 afterAll(stopServer);
@@ -31,7 +32,39 @@ test.skipIf(!E2E)(
       return ok;
     };
     const app = await App.boot({ width: 1280, height: 800, hash: "scene=game:artemis", tiles: true });
-    app.steps(["1 · démarrage", "2 · le drone posé", "3 · les vues au sol", "4 · en l'air", "5 · incliné : les vues de niveau"]);
+    app.steps([
+      "1 · démarrage",
+      "2 · le drone posé",
+      "3 · les vues au sol",
+      "4 · en l'air",
+      "5 · incliné : les vues de niveau",
+      "6 · les touches : mode, relance",
+    ]);
+    /** the OSD as drawn (DS2e): shown, the flight HUD's state, its words */
+    const osd = () =>
+      app.js<{
+        shown: boolean;
+        hud: boolean;
+        mode: string;
+        battery: string;
+        throttle: string;
+        height: string;
+        warn: string;
+        horizon: boolean;
+        covered: string[];
+      }>(`(() => {
+        const r = document.querySelector("[data-testid=drone-osd]"), q = (s) => (r.querySelector(s)?.textContent ?? "");
+        const w = r.querySelector("[data-testid=drone-osd-warn]"), hz = r.querySelector(".dosd-horizon");
+        // (its words under the data's credits — the « © » lines at the bottom —: none may be)
+        const credits = [...document.querySelectorAll("body *")].filter((e) => e.children.length === 0 && (e.textContent ?? "").includes("©")
+          && !r.contains(e) && e.getBoundingClientRect().width > 0).map((e) => e.getBoundingClientRect());
+        const covered = [...r.querySelectorAll(".dosd-c span")].filter((s) => {
+          const b = s.getBoundingClientRect();
+          return b.width > 0 && credits.some((c) => b.left < c.right && b.right > c.left && b.top < c.bottom && b.bottom > c.top);
+        }).map((s) => s.className);
+        return { shown: !r.hidden && getComputedStyle(r).display !== "none", hud: __bh.flight.hud.visible, mode: q(".dosd-mode"),
+          battery: q(".dosd-battery"), throttle: q(".dosd-throttle"), height: q(".dosd-height"), warn: w.hidden ? "" : w.textContent,
+          horizon: !hz.hidden, covered }; })()`);
     /** the share of pixels changed (sum of channels > 60) between two shots, over the whole picture and its central half */
     const changed = async (a: string, b: string) => {
       const A = readPng(new Uint8Array(await Bun.file(a).arrayBuffer())),
@@ -71,6 +104,9 @@ test.skipIf(!E2E)(
     };
     /** the A/B of the drone's pixels in a view: with, without the hull, with again (the same shot twice: the negative witness) */
     const ab = async (name: string) => {
+      // (the OSD out of the A/B: its warning blinks — the drone's pixels alone compared)
+      await app.js(`(document.querySelector("[data-testid=drone-osd]").style.visibility = "hidden", true)`);
+      await frames(2);
       await app.shot(`${OUT}/${name}.png`);
       await app.js(`(__bh.renderer.ship.debugSkip.add("hull"), __bh.touch(), true)`);
       await frames(8);
@@ -80,6 +116,7 @@ test.skipIf(!E2E)(
       await app.shot(`${OUT}/${name}-bis.png`);
       const seen = await changed(`${OUT}/${name}.png`, `${OUT}/${name}-sans.png`);
       const same = await changed(`${OUT}/${name}.png`, `${OUT}/${name}-bis.png`);
+      await app.js(`(document.querySelector("[data-testid=drone-osd]").style.visibility = "", true)`);
       console.log(
         `  ${name}: ${(100 * seen).toFixed(2)} % of the centre changed without the hull, ${(100 * same).toFixed(3)} % shot again`,
       );
@@ -118,6 +155,14 @@ test.skipIf(!E2E)(
       const span = st.lo && st.hi ? st.hi[0]! - st.lo[0]! : 0;
       check(Math.abs(span - 0.286) < 0.01, `its mesh the 5″ frame's (${span.toFixed(3)} m across)`);
       check(!!st.lo && Math.abs(st.lo[1]! + 0.025) < 0.002, `its underside at the contact depth (${st.lo?.[1]?.toFixed(4)} m)`);
+      // (DS2e: its OSD in place of the flight HUD — Betaflight's words: the mode, the pack, why it will not arm yet)
+      await frames(10);
+      const osd0 = await osd();
+      console.log(`  OSD: ${JSON.stringify(osd0)}`);
+      check(osd0.shown && !osd0.hud, `its OSD shown, the flight HUD hidden (${JSON.stringify({ osd: osd0.shown, hud: osd0.hud })})`);
+      check(osd0.mode === "ANGL", `the OSD's mode: Angle (${osd0.mode})`);
+      check(/^2[45]\.\dV$/.test(osd0.battery), `a full 6S pack (${osd0.battery})`);
+      check(/BOOTGRACE|DISARMED|DÉSARMÉ/.test(osd0.warn), `not armed, said (${osd0.warn})`);
       await app.stepDone("posé", problems.length === 0);
 
       // ---------------------------------------------------------------- 3
@@ -136,13 +181,15 @@ test.skipIf(!E2E)(
 
       // ---------------------------------------------------------------- 4
       await app.step("4 · en l'air");
-      const air = await app.js<{ armed: boolean; h: number; why: string[] }>(`(() => {
-      __bh.game.pause(false);
-      const c = __bh.camera, R = c.droneRun;
-      c.droneAngle(true); c.pilot.throttle = 0;
+      await app.js(`(() => { __bh.game.pause(false);
+      const c = __bh.camera; c.droneAngle(true); c.pilot.throttle = 0;
       // (Betaflight's arming: the throttle low, then the switch, past its boot grace — 5 s of its own time: none ran while paused)
-      for (let i = 0; i < 180; i++) __bh.step(1 / 30);
-      c.droneArm(true);
+      for (let i = 0; i < 180; i++) __bh.step(1 / 30); return 1; })()`);
+      // (the arm switch by its key — U, the real keyboard —, DS2e)
+      await app.press("KeyU", "u");
+      await frames(6);
+      const air = await app.js<{ armed: boolean; h: number; why: string[] }>(`(() => {
+      const c = __bh.camera, R = c.droneRun;
       for (let i = 0; i < 30; i++) __bh.step(1 / 30);
       // (a 5″ lifts some eight times its weight: a short push, then about its hover)
       c.pilot.throttle = 0.45;
@@ -161,6 +208,27 @@ test.skipIf(!E2E)(
       await view("quarter");
       await app.shot(`${OUT}/air-quarter.png`);
       await view("cockpit");
+      // (DS2e: the FPV camera's own field — the airframe's 110° across, rectilinear — while the player's is kept; the OSD's horizon)
+      const lens = await app.js<{ fov: number; mine: number; aspect: number }>(`(() => { const p = __bh.viewPose();
+        return { fov: p.fov, mine: __bh.settings.fov, aspect: p.width / p.height }; })()`);
+      const want = (2 * Math.atan(Math.tan((55 * Math.PI) / 180) / lens.aspect) * 180) / Math.PI;
+      check(
+        Math.abs(lens.fov - want) < 0.01,
+        `the FPV view's field: ${lens.fov.toFixed(2)}° (110° across at ${lens.aspect.toFixed(2)}: ${want.toFixed(2)}°), the player's ${lens.mine}° kept`,
+      );
+      const osd1 = await osd();
+      console.log(`  OSD: ${JSON.stringify(osd1)}`);
+      check(osd1.warn === "" && osd1.horizon, `armed: no warning, the horizon drawn in the FPV view (${JSON.stringify(osd1)})`);
+      check(
+        /^THR \d+$/.test(osd1.throttle) && /M$|FT$/.test(osd1.height),
+        `the throttle and the height shown (${osd1.throttle}, ${osd1.height})`,
+      );
+      check(osd1.covered.length === 0, `none of its words under the data's credits (${osd1.covered.join(", ") || "none"})`);
+      // (the witness: the bottom right corner put back where it stood before 10 Dec — 6vh up — is seen under them)
+      await app.js(`(document.querySelector(".dosd-br").style.bottom = "6vh", true)`);
+      const was = (await osd()).covered;
+      await app.js(`(document.querySelector(".dosd-br").style.bottom = "", true)`);
+      check(was.length > 0, `the witness: at its old place, under the credits (${was.join(", ") || "none seen"})`);
       await app.shot(`${OUT}/air-fpv.png`);
       await app.stepDone("en l'air", problems.length === 0);
 
@@ -185,6 +253,39 @@ test.skipIf(!E2E)(
         else check(deg < 0.5, `${m}: level on the horizon, the drone banked 60° in it (${deg.toFixed(2)}° of roll)`);
       }
       await app.stepDone("vues de niveau", problems.length === 0);
+
+      // ---------------------------------------------------------------- 6
+      // (DS2e: its keys on the real keyboard — F its flight mode, ⇧X its relaunch —, read on its OSD and its flight)
+      await app.step("6 · les touches : mode, relance");
+      await app.js(`(__bh.game.pause(false), __bh.touch(), true)`);
+      await view("cockpit");
+      await app.press("KeyF", "f");
+      await frames(10);
+      const m1 = (await osd()).mode;
+      await app.press("KeyF", "f");
+      await frames(10);
+      const m2 = (await osd()).mode;
+      check(m1 === "HOR" && (m2 === "AIR" || m2 === "ACRO"), `F: Angle → Horizon → Acro on the OSD (${m1}, ${m2})`);
+      await app.press("KeyF", "f");
+      await app.press("KeyX", "X", { shift: true });
+      await frames(20);
+      const back = await app.js<{
+        h: number;
+        armed: boolean;
+        landed: boolean;
+        mah: number;
+        t: number;
+      }>(`(() => { const R = __bh.camera.droneRun;
+        return { h: R.flight.heightOverGround(), armed: R.flight.fc.arming.armed, landed: __bh.camera.flightInfo().landed,
+          mah: R.flight.state.battery.usedMah, t: R.armedS }; })()`);
+      const osd2 = await osd();
+      console.log(`  after ⇧X: ${JSON.stringify(back)} · OSD ${JSON.stringify(osd2)}`);
+      check(back.h < 0.045 && !back.armed && back.landed, `⇧X: set down again, disarmed, on the ground (${back.h.toFixed(3)} m)`);
+      check(back.mah < 1 && back.t === 0, `a fresh pack, its timer at 0 (${back.mah.toFixed(2)} mAh)`);
+      check(/DISARMED|DÉSARMÉ|ARM/.test(osd2.warn) && osd2.mode === "ANGL", `the OSD: ${osd2.mode}, « ${osd2.warn} »`);
+      await view("chase");
+      await app.shot(`${OUT}/relaunch-chase.png`);
+      await app.stepDone("touches", problems.length === 0);
       check(app.cdp.errors.length === 0, `no page errors (${app.cdp.errors.slice(0, 3).join(" | ")})`);
     } finally {
       app.close();

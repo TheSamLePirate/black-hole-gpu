@@ -2445,6 +2445,22 @@ An unknown name is not checked: it is stored, and nothing flies it.
 `tests/flight/scenarios/helpers.ts:41`, `tests/flight/scenarios/gargantua.ts:259`, `tests/flight/scenarios/missions.ts:25`,
 `tests/flight/scenarios/dock.ts:28`, `tests/flight/scenarios/orbit.ts:235`.
 
+#### The drone's members — `__bh.camera` for the flown drone (PLAN-DRONE-SIM-AAA, branch `drone-sim`)
+
+The flown drone (`__bh.settings.vessel = "drone"`, set down 3 m ahead of the camera on the Earth's relief), flown by its own
+Betaflight controller (`controller/droneflight.ts`). The minimal `__bh.drone` is to come (DS2f). Used by
+`tests/e2e/drone-model.e2e.test.ts`.
+
+| member | signature | meaning, units, pitfalls |
+|---|---|---|
+| `droneRun` | `DroneRun \| null` | The drone flown. `flight` (`drone/flight.ts`: `position()`, `geodetic()`, `heightOverGround()`, `localAxes()`, `onGround`, `state` — `battery.usedMah` among it —, `fc.arming` — `armed`, `reasons()`, `angleMode`, `horizonMode`), `radio` (its switches), `view` (the views' smoothed heading and its last posed axes), `armedS`, `homeH`, `home`. Null without the drone. |
+| `droneSystem(what)` | `("arm" \| "mode" \| "relaunch") → string` | The keys' actions, saying what was done. `"arm"`: the arm switch flipped; on with arming refused, it says why (`BOOTGRACE`, `THROTTLE`…). `"mode"`: Angle → Horizon → Acro. `"relaunch"`: set down again where it was set down, disarmed at once, a fresh pack, the timer at 0. Keys: U, F, ⇧X. |
+| `droneArm(on?)` · `droneAngle(on?)` | `(boolean?) → boolean` | The arm and Angle switches, set or flipped. Betaflight arms at its next RX frame, once the throttle is low and its 5 s boot grace has passed; that grace runs on the drone's time, not while paused. |
+| `droneOsdState()` | `→ DroneOsdState \| null` | What the OSD reads (`ui/drone-osd.ts`): armed, the modes, the reasons it will not arm, the pack (V, cells, mAh), the throttle, the height over its take-off [m], the ground speed [m/s], the time armed [s], the roll and pitch [°]. |
+| `droneLens(aspect)` | `(number) → { fovDeg, tiltDeg } \| null` | The FPV camera's vertical field for a picture of that aspect, from the airframe's 110° across, and its up-tilt. Null outside the FPV (« cockpit ») view. The view pose's `fov` takes it then (`__bh.viewPose().fov`), while the player's `settings.fov` is kept. |
+| `droneViewRoll()` | `→ number \| null` [°] | The real camera's roll off the local horizon (the local up as the camera sees it); 0 for a level view. The chase and the orbit keep 0 whatever the drone's attitude. |
+| `dronePose(t)` | `(t: M) → void` | Poses the camera's craft on the drone's flight at scene time t. A test that moves `flight.state` while paused calls it: paused, the flight step does not pose it. |
+
 #### The aircraft's members — `__bh.camera` for jets (F-35, A320)
 
 The members flight tests use most, beyond the tables above (file counts in tests/ and scripts/, 6 Nov 2026). How the
