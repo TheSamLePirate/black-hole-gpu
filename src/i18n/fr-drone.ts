@@ -12,6 +12,30 @@ export default {
   // (its keys — DS2e —: F, U, ⇧X)
   "F · U · ⇧X (drone)": "F · U · ⇧X (drone)",
   "No drone flown": "Aucun drone piloté",
+  // (its pad and its radio — DS3)
+  "Drone: stick mode": "Drone : mode des manches",
+  "Mode 1": "Mode 1",
+  "Mode 2": "Mode 2",
+  "Mode 3": "Mode 3",
+  "Mode 4": "Mode 4",
+  "Left: pitch and yaw · right: throttle and roll": "Gauche : tangage et lacet · droite : gaz et roulis",
+  "Left: throttle and yaw · right: pitch and roll — the most common":
+    "Gauche : gaz et lacet · droite : tangage et roulis — le plus courant",
+  "Left: pitch and roll · right: throttle and yaw": "Gauche : tangage et roulis · droite : gaz et lacet",
+  "Left: throttle and roll · right: pitch and yaw": "Gauche : gaz et roulis · droite : tangage et lacet",
+  "Which of a game pad's sticks flies what on the FPV drone, as a radio's modes. A radio's own mode is set on the radio: its channels are already its sticks' functions.":
+    "Quel manche d'une manette fait quoi sur le drone FPV, comme les modes d'une radio. Le mode d'une radio se règle sur la radio : ses voies sont déjà les fonctions de ses manches.",
+  "Drone: throttle on the pad": "Drone : gaz à la manette",
+  "Right trigger": "Gâchette droite",
+  "Released: no throttle; pressed fully: full throttle": "Relâchée : pas de gaz ; enfoncée : plein gaz",
+  "Its stick": "Son manche",
+  "As a radio's: down no throttle, up full — the pad's spring holds it at half":
+    "Comme une radio : en bas pas de gaz, en haut plein gaz — le ressort de la manette le tient à moitié",
+  "Where a game pad's throttle is for the FPV drone: its right trigger, or the throttle's stick of the stick mode.":
+    "Où sont les gaz du drone FPV sur une manette : la gâchette droite, ou le manche des gaz du mode choisi.",
+  "On your radio: its arm switch": "Sur votre radio : son interrupteur d'armement",
+  "On your radio: its flight mode switch": "Sur votre radio : son interrupteur de mode",
+  "No radio plugged in": "Aucune radio branchée",
   "Drone FPV": "Drone FPV",
   "A 5-inch FPV quad, 650 g, flown by its own Betaflight controller — chosen, it waits on the ground 3 m before the camera, disarmed (U arms it)":
     "Un quadricoptère FPV de 5 pouces, 650 g, piloté par son propre contrôleur Betaflight — choisi, il attend au sol 3 m devant la caméra, désarmé (U l'arme)",

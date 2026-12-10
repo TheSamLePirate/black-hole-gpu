@@ -3360,9 +3360,9 @@ export function gameTools(h: GameHost): Tool[] {
     {
       name: "drone",
       description:
-        "The drone the pilot flies (an FPV quad flown by its own Betaflight flight controller, on the real Earth) — not a drone's flight played again from a file (that one is gis's track). state: its airframe, armed or not and why Betaflight will not arm (BOOTGRACE: its 5 s after power-up, THROTTLE: the throttle not at zero, ANGLE: tilted too far…), its mode asked and flown (angle: it levels itself; horizon; acro: rates only; turtle: flipping itself back over), on the ground or not, where it is (WGS84), its height over the ground and over its take-off, its speed, attitude, motors, pack (V, per cell, mAh used), the time armed. fly: the pilot takes the drone, set down on the ground before the camera (the Earth only, its ground loaded; a craft flown first). arm (on optional: true or false; flipped when omitted): its arm switch — Betaflight then arms it or says why not. disarm: the switch off. mode (mode optional: angle, horizon or acro; the next one when omitted). relaunch: set down again where it was set down — disarmed, a fresh pack, its timer at 0 (after a crash). Never its sticks: the pilot flies it.",
+        "The drone the pilot flies (an FPV quad flown by its own Betaflight flight controller, on the real Earth) — not a drone's flight played again from a file (that one is gis's track). state: its airframe, armed or not and why Betaflight will not arm (BOOTGRACE: its 5 s after power-up, THROTTLE: the throttle not at zero, ANGLE: tilted too far…), its mode asked and flown (angle: it levels itself; horizon; acro: rates only; turtle: flipping itself back over), on the ground or not, where it is (WGS84), its height over the ground and over its take-off, its speed, attitude, motors, pack (V, per cell, mAh used), the time armed. fly: the pilot takes the drone, set down on the ground before the camera (the Earth only, its ground loaded; a craft flown first). arm (on optional: true or false; flipped when omitted): its arm switch — Betaflight then arms it or says why not. disarm: the switch off. mode (mode optional: angle, horizon or acro; the next one when omitted). relaunch: set down again where it was set down — disarmed, a fresh pack, its timer at 0 (after a crash). radio: the FPV radio plugged in by USB (EdgeTX) — its name, calibrated by the pilot or as it comes (AETR, AUX1 arm, AUX2 mode, AUX3 turtle), each function's channel and reading in µs, its switches' ranges and which are on; when a radio is in, its switches own arm and mode (arm and mode then say to use the radio). Calibrating it is the pilot's, in Settings → Controllers. Never its sticks: the pilot flies it.",
       params: {
-        action: { type: "string", enum: ["state", "fly", "arm", "disarm", "mode", "relaunch"] },
+        action: { type: "string", enum: ["state", "fly", "arm", "disarm", "mode", "relaunch", "radio"] },
         on: { type: "boolean" },
         mode: { type: "string", enum: ["angle", "horizon", "acro"] },
       },
@@ -3378,6 +3378,7 @@ export function gameTools(h: GameHost): Tool[] {
         if (a.action === "arm") return D.arm(a.on as boolean | undefined);
         if (a.action === "disarm") return D.arm(false);
         if (a.action === "mode") return D.mode(a.mode as DroneMode | undefined);
+        if (a.action === "radio") return D.radio() ?? { radio: false, said: t("No radio plugged in") };
         return D.relaunch();
       }),
     },

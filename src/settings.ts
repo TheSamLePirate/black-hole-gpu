@@ -626,6 +626,10 @@ export interface Settings {
   tarsBudget: number; // what his own initiatives may cost an hour [USD] (B1)
   haptics: number; // the controllers' vibrations, 0 (none) … 1
   dynamicResolution: boolean; // lower the render scale when the GPU cannot keep the frame budget
+  /** the drone on a game pad (input/dronepad.ts — PLAN-DRONE-SIM-AAA DS3): its stick mode, as a radio's; its throttle on the
+   *  right trigger or on its stick (a radio's channels are its own: its mode is set on the radio) */
+  droneStickMode: "1" | "2" | "3" | "4";
+  droneThrottle: "trigger" | "stick";
 }
 
 export function defaultSettings(): Settings {
@@ -1035,6 +1039,8 @@ export function defaultSettings(): Settings {
     radioVoiceEn: "aura-2-orpheus-en",
     tarsBudget: 0.05,
     haptics: 0.6,
+    droneStickMode: "2",
+    droneThrottle: "trigger",
     dynamicResolution: false,
   };
 }
@@ -2484,6 +2490,8 @@ export const SETTING_KIND: Record<keyof Settings, SettingKind> = {
   tarsBudget: "pref",
   haptics: "pref",
   dynamicResolution: "pref",
+  droneStickMode: "pref",
+  droneThrottle: "pref",
 };
 
 /** The settings of these kinds. */

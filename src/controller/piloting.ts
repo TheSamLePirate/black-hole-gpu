@@ -988,6 +988,8 @@ function pilotInput(this: CameraController, pad: ReturnType<GamepadInput["poll"]
     i.yaw = clamp(i.yaw + SP.yaw, -1, 1);
     i.roll = clamp(i.roll + SP.roll, -1, 1);
     i.throttle = clamp(i.throttle + SP.throttle, -1, 1);
+  } else if (this.dronePadOut) {
+    // (the drone's pad — input/dronepad.ts —: its sticks are read by the drone's own frame, droneStep; not the general layout)
   } else if (pad && !this.padControls.flightOwned(pad.id)) {
     // left stick: pitch (pull back = nose up) and yaw; LB/RB: roll; RT/LT: throttle — the built-in mapping (a
     // player's own profile for this pad flies it instead: PLAN-HOTAS)

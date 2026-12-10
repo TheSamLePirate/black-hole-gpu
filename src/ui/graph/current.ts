@@ -208,7 +208,7 @@ export const CURRENT_UI_GRAPH: UiGraph = {
       modesAllowed: "all",
       userFacing: true,
       automation: { bh: "__bh.ui", tars: "interface.open:pads" },
-      note: "Back button hardcoded to ControlsScreen even when opened from PlayerSettings.",
+      note: "Back button hardcoded to ControlsScreen even when opened from PlayerSettings. An FPV radio selected shows its channels and its calibration wizard (ui/radio-panel.ts, DS3c); Escape stops the wizard first, then closes; the pads and the radio fly nothing while open (suspended). Radio state: __bh.drone.radio(), TARS drone:radio.",
     },
     {
       id: "topbar",

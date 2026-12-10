@@ -59,13 +59,14 @@ const T: Transition<DroneArmState, DroneArmEvent>[] = [
   { from: "launch", event: "lost", to: ["="] },
   { from: "turtle", event: "lost", to: ["="] },
   // (the sim's relaunch — DS2e, ⇧X: its arm switch off and the drone disarmed at once, its switches' last frame forgotten — not
-  // the firmware's: a disarmed drone stays as it is, an armed one is disarmed, never re-armed by the frame after)
+  // the firmware's: a disarmed drone stays as it is, an armed one is disarmed, never re-armed by the frame after; and blocked by
+  // ARMSWITCH, as at a power-up with the switch on, until the switch is seen off — DS3: a radio's AUX left on)
   { from: "blocked", event: "relaunch", to: ["="], note: "nothing to disarm" },
-  { from: "ready", event: "relaunch", to: ["="], note: "nothing to disarm" },
-  { from: "armed", event: "relaunch", to: [...DISARMED], note: "disarmed at once" },
-  { from: "flying", event: "relaunch", to: [...DISARMED], note: "disarmed at once" },
-  { from: "launch", event: "relaunch", to: [...DISARMED], note: "disarmed at once" },
-  { from: "turtle", event: "relaunch", to: [...DISARMED], note: "disarmed at once" },
+  { from: "ready", event: "relaunch", to: ["blocked"], note: "ARMSWITCH until the switch is seen off" },
+  { from: "armed", event: "relaunch", to: ["blocked"], note: "disarmed at once, ARMSWITCH" },
+  { from: "flying", event: "relaunch", to: ["blocked"], note: "disarmed at once, ARMSWITCH" },
+  { from: "launch", event: "relaunch", to: ["blocked"], note: "disarmed at once, ARMSWITCH" },
+  { from: "turtle", event: "relaunch", to: ["blocked"], note: "disarmed at once, ARMSWITCH" },
 ];
 
 export const DRONE_ARM_MACHINE = defineMachine<DroneArmState, DroneArmEvent>({

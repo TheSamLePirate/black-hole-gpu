@@ -4,6 +4,8 @@ import type { AarTaHold, TcasAdvisory } from "./radar/tcas";
 import type { MlsReading } from "./game/mls";
 import { JetPad, type JetPadOut } from "./input/jetpad";
 import { SpacePad, type SpacePadOut } from "./input/spacepad";
+import { DronePad, type DronePadOut } from "./input/dronepad";
+import type { RadioRead } from "./input/radio";
 import { Autothrottle, type JetModes, noJetModes } from "./game/jet";
 import { CineBrain } from "./cine/brain";
 import { Follow } from "./cine/follow";
@@ -1429,6 +1431,11 @@ export class CameraController {
    *  flown with it), its actions and the wheel it drives (the page's) */
   readonly spacePad = new SpacePad();
   spacePadOut: SpacePadOut | null = null;
+  /** the drone's pad layout (input/dronepad.ts — PLAN-DRONE-SIM-AAA DS3): its frame's output (null: not flown with it) */
+  readonly dronePad = new DronePad();
+  dronePadOut: DronePadOut | null = null;
+  /** the FPV radio plugged in, read through its profile (input/radios.ts — the page's): null without one */
+  radioRead?: () => RadioRead | null;
   onSpacePadAction?: (action: string, arg?: string) => void;
   padWheel?: { isOpen(): boolean; aim(v: [number, number] | null): void };
   /** the replay's spacecraft moments (X7): the fleet's links last frame (null: none yet), the engine lit */

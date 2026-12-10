@@ -14,6 +14,7 @@ import { canDriverOverrideFov } from "../camera/optics";
 import { freeCameraKeys } from "../input/bindings";
 import { fleet } from "../fleet";
 import { isAircraft, isSpacecraft } from "../vessels";
+import type { StickMode } from "../input/dronepad";
 import { JETPAD } from "../input/jetpad";
 import { shipToCamera } from "../mounts";
 
@@ -221,7 +222,22 @@ function advanceMethod(this: CameraController, dt: number, time?: number): boole
   if (spacePadOn && this.spacePad.wheel && !this.padWheel?.isOpen()) this.spacePad.wheelClosed();
   this.spacePadOut = spacePadOn ? this.spacePad.step(pad!, dt) : null;
   if (!spacePadOn) this.spacePad.reset();
+  // (the drone flown with a pad — its own layout, input/dronepad.ts (DS3): the FPV simulators' sticks by the stick mode, the throttle
+  // on the trigger or its stick; A arms, X its mode, Y relaunches)
+  const dronePadOn =
+    !!pad?.axes &&
+    fleet.active === "drone" &&
+    this.piloting &&
+    !this.spectator &&
+    !this.character.active &&
+    this.outsideView() !== "free" &&
+    !this.padControls.flightOwned(pad.id);
+  this.dronePadOut = dronePadOn
+    ? this.dronePad.step(pad!.axes!, pad!.values ?? [], Number(s.droneStickMode) as StickMode, s.droneThrottle)
+    : null;
+  if (!dronePadOn) this.dronePad.reset();
   if (this.jetPadOut) for (const a of this.jetPadOut.actions) this.onJetPadAction?.(a.action, a.arg);
+  else if (this.dronePadOut) for (const a of this.dronePadOut.pressed) this.onPilotMessage?.(this.droneSystem(a));
   else if (this.spacePadOut) {
     for (const a of this.spacePadOut.actions) this.onSpacePadAction?.(a.action, a.arg);
     if (this.spacePad.wheel) this.padWheel?.aim(this.spacePadOut.wheelAim);

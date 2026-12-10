@@ -315,6 +315,9 @@ export class Arming {
     // frame armed it again, a few ms of motors on the new place — the e2e drone-model, 10 Dec)
     this.sw = { ...this.sw, arm: false, crashflip: false };
     this.disarm("switch");
+    // (and, as at a power-up with the arm switch on, Betaflight's ARMSWITCH: a radio's switch left on must be switched off, then on
+    // again — set down anew, it would have armed at the next frame: DS3, a radio's AUX)
+    this.flags |= ARMING_DISABLED.ARM_SWITCH;
   }
 
   /** core.c disarm */

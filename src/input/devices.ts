@@ -9,6 +9,7 @@ import { store } from "../util/storage";
 import { type Commands, type DeviceSnapshot, deviceModel, pressedEdges, type Profile, readCommands } from "./axes";
 import type { KeyAction } from "./keymap";
 import { presetFor } from "./profiles";
+import { isRadio } from "./radio";
 
 const STORE = "kerr.pads";
 
@@ -78,7 +79,12 @@ export class PadControls {
   constructor(private list: () => readonly Gamepad[] = () => sharedPad().list()) {
     // (a device with a profile is claimed: the pad path leaves it — not a standard pad: its camera, its menus
     // stay the pad path's; a profile of the player's for it flies it instead of the built-in mapping)
-    sharedPad().claimed = (g) => g.mapping !== "standard" && this.profileOf(snapshotDevices([g])[0]!) !== null;
+    // (and an FPV radio — input/radios.ts reads it, DS3)
+    sharedPad().claimed = (g) => {
+      if (g.mapping === "standard") return false;
+      const d = snapshotDevices([g])[0]!;
+      return isRadio(d) || this.profileOf(d) !== null;
+    };
   }
 
   /** A standard pad flown through the player's own profile (its id): the pad path's flight mapping skipped. */
@@ -91,8 +97,9 @@ export class PadControls {
     this.own = storedProfiles();
   }
 
-  /** A device's profile: the player's for its model, else its known one, else none. */
+  /** A device's profile: the player's for its model, else its known one, else none — never an FPV radio's (input/radios.ts). */
   profileOf(d: DeviceSnapshot): Profile | null {
+    if (isRadio(d)) return null;
     return this.own.get(d.model) ?? this.presetFor(d);
   }
 

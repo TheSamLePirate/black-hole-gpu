@@ -61,6 +61,61 @@ __bh.drone.relaunch();
 - Armer en pause : le démarrage ne passe pas.
 - Confondre ce drone avec le drone rejoué du SIG.
 
+## Leçon 1 — Brancher sa radio, la calibrer, voler en Acro
+
+**But.** Piloter le drone avec sa vraie radiocommande (EdgeTX, branchée en USB) : la calibrer une fois, l'armer et changer de mode
+par ses interrupteurs, voler en Acro. Ou, sans radio, avec une manette de jeu.
+
+**À comprendre.**
+
+- Une radio EdgeTX branchée en USB est un joystick pour le navigateur (identifiants 1209:4f54). Le jeu la reconnaît comme une
+  **radio FPV** : elle ne pilote que le drone, jamais un avion ni un vaisseau.
+- **Le mode des manches (1 à 4) se règle sur la radio** : ses voies sont déjà les fonctions (roulis, tangage, gaz, lacet). Le
+  réglage « Drone : mode des manches » du jeu ne sert qu'aux manettes de jeu.
+- **Sans calibration**, le jeu la lit comme elle vient : AETR (voie 1 roulis, 2 tangage, 3 gaz, 4 lacet), AUX1 (voie 5) en haut
+  arme, AUX2 (voie 6) à trois positions — en bas Angle, au milieu Horizon, en haut Acro —, AUX3 (voie 7) en haut le turtle. Si sa
+  radio est câblée autrement (TAER, une voie inversée), il faut la calibrer.
+- Ses interrupteurs sont lus comme les plages de l'onglet **Modes** de Betaflight : une fonction est active tant que sa voie est
+  dans sa plage en µs (1000 à 2000 µs pour la course entière de la voie).
+- Branchée, **la radio possède l'armement et le mode** : U et F disent alors « Sur votre radio : son interrupteur ».
+- Pendant que l'écran des manettes est ouvert, ni la radio ni les manettes ne pilotent.
+
+**La calibration (Paramètres → Commandes → Manettes, choisir la radio, « Calibrer la radio »).** Chaque étape attend le geste,
+« Suivant » ne s'allume qu'une fois le geste vu, et l'écran dit ce qu'il a appris (« Gaz : CH1 (inversée) ») :
+
+1. Manches au centre, gaz en bas, interrupteurs au repos (désarmé).
+2. Les deux manches font le tour de leur course, deux ou trois fois.
+3. Gaz à fond, tenus. 4. Roulis à fond à droite. 5. Tangage à fond en avant. 6. Lacet à fond à droite.
+7. L'interrupteur d'armement sur « armé ».
+8. L'interrupteur de mode par toutes ses positions (Angle, Horizon, Acro) — ou « Passer ».
+9. L'interrupteur du turtle — ou « Passer ».
+
+Le profil est gardé dans le navigateur pour ce modèle de radio. « Profil d'origine » l'oublie. Échap arrête une calibration en
+cours avant de fermer l'écran.
+
+**En vol.** Attendre la fin des 5 s de démarrage, gaz en bas, puis basculer AUX1 : armé. AUX2 en haut : Acro. En Acro, le manche
+de tangage commande une vitesse de rotation, pas un angle : le drone garde l'assiette qu'on lui laisse. Nez à 75–80° vers le bas,
+gaz autour de 60 %, il file à 30 m/s au ras du sol (l'e2e `drone-radio` le vole à 6 m au-dessus de la piste du Bourget).
+
+**À la manette de jeu.** Mode 2 par défaut : manche gauche gaz (vertical) et lacet, manche droit tangage et roulis. Les gaz sont
+la **gâchette droite** par défaut (relâchée : 0, enfoncée : plein gaz), ou le manche des gaz (en bas 0, en haut plein gaz ; le
+ressort le tient à moitié) : réglage « Drone : gaz à la manette ». **A** arme ou désarme, **X** change de mode, **Y** relance.
+
+**Par `__bh`.**
+
+```js
+__bh.drone.radio();   // null sans radio ; sinon son nom, calibrée ou non, chaque fonction sur sa voie en µs, ce qu'elle commande
+```
+
+**Réussi quand.** `__bh.drone.radio().calibrated` est vrai, chaque fonction est sur sa voie (`channels`) et, au repos, la radio
+lit roulis 0, gaz 0, désarmé (`read`).
+
+**Erreurs.**
+
+- Chercher le mode 1–4 dans le jeu pour une radio : il est sur la radio.
+- Armer gaz levés : Betaflight refuse (`THROTTLE`).
+- Lâcher le tangage en Acro : le drone garde son assiette et continue de piquer.
+
 ---
 
 # Partie II — La référence
@@ -107,9 +162,22 @@ comme dans Betaflight. La relance vide l'image gardée des interrupteurs (`Armin
 
 ## 4. Les commandes
 
-- **Les manches.** Ce sont les entrées de vol du jeu (clavier, manette, profils, tactile), les mêmes que pour tout appareil
+- **Les manches.** Ce sont les entrées de vol du jeu (clavier, profils, tactile), les mêmes que pour tout appareil
   (`radioFromInput`). Roulis à droite +, tangage en avant (nez en bas) +, lacet à droite +. Les gaz vont de 0 à 1, ramenés
   sur [−1, 1].
+- **La manette de jeu** (DS3, `input/dronepad.ts`) : ses manches selon le mode 1–4 (`settings.droneStickMode`, « 2 » par défaut),
+  une dérive de 5 % ignorée ; ses gaz la gâchette droite ou le manche des gaz (`settings.droneThrottle`, `"trigger"` par défaut) —
+  relâchés, les gaz reviennent aux touches ; A arme, X change de mode, Y relance (`droneSystem`). Le chemin générique des manettes
+  est sauté tant que le drone est piloté à la manette (`dronePadOut`).
+- **La radio** (DS3, `input/radio.ts`, `radio-cal.ts`, `radios.ts`) : reconnue par ses identifiants USB (EdgeTX 1209:4f54) ou son
+  nom (Safari ne donne que le nom), réservée au drone (`devices.ts` `claimed` ; ni manette ni HOTAS ne la lit). Lue chaque image
+  par son profil : celui du joueur (`kerr.radios` dans le navigateur, par modèle), sinon son préréglage (AETR, AUX1 arme 1700–2100,
+  AUX2 Angle 900–1300 · Horizon 1300–1700, AUX3 turtle 1700–2100). Ses manches calibrés comme les `rcData` de Betaflight (bas,
+  centre, haut appris, inversion), sans zone morte ni courbe : les taux et la zone morte de Betaflight les façonnent
+  (`drone/fc/rc.ts`). Ses interrupteurs : une plage en µs par fonction, deux plages d'une même boîte en OU. Branchée, elle remplace
+  les manches des autres entrées et possède les interrupteurs qu'elle porte (`DroneRun.radioOwns`). Son assistant :
+  `ui/radio-panel.ts` dans l'écran des manettes (`ui/pads-screen.ts`), qui la suspend (`RadioControls.suspended`) tant qu'il est
+  ouvert.
 
 **Les touches propres au drone** (DS2e ; ce sont les actions existantes du jeu, car les chiffres 1 à 7 sont les tenues des
 vaisseaux) :
@@ -144,7 +212,8 @@ vaisseaux) :
 ## 6. Piloter depuis `__bh` et TARS
 
 `__bh.drone` ([BH-API](BH-API.md)) et l'outil TARS `drone` sont les mêmes actions : `state`, `fly`, `arm`, `disarm`, `mode`,
-`relaunch`. Ils ne touchent jamais les manches. La parité est prouvée par `tests/dronesim-api.test.ts`, avec un témoin.
+`relaunch`, `radio` (l'état de la radio branchée ; sa calibration reste au pilote, dans l'écran des manettes). Ils ne touchent
+jamais les manches. La parité est prouvée par `tests/dronesim-api.test.ts`, avec un témoin.
 
 **Les preuves du drone dans le jeu.**
 
@@ -169,7 +238,9 @@ vaisseaux) :
   ses moteurs arrêtés, car personne ne tient ses manches. Sa batterie, son chronomètre et son point de décollage restent. Repris à moins de 20 km de la
   caméra (`DRONE_KEEP_M`), on le retrouve là où il est ; plus loin, il est reposé devant la caméra. **Garé, il n'est pas dessiné**
   tant qu'un autre appareil est piloté.
-- **Pas de radiocommande** : les profils EdgeTX arrivent en DS3.
+- **La radiocommande (DS3)** : vérifiée avec une radio EdgeTX simulée (l'e2e `drone-radio`), **pas encore avec une vraie radio**
+  (l'essai de Sam reste à faire). Safari n'est pas vérifié (une régression de 2024 ignorait certains joysticks). Pas de bip de
+  la radio ni du drone (beeper) simulé. Une seule radio lue à la fois (la première branchée).
 - **Pas de collision** avec les bâtiments ni les arbres : il touche seulement le relief (DS4).
 - **Le coût du vol** (contrôleur et physique à 8 kHz, dans la page) a été mesuré par l'e2e `drone-flight` le 10 déc. : 0,4 à 0,6 ms
   par image en médiane sur le M1 Max, 0,5 ms (1,2 ms au 95ᵉ centile) sur kerr-mini. **Le coût GPU de son modèle n'est pas mesuré.**

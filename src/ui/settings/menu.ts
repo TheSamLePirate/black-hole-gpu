@@ -264,6 +264,7 @@ export const PLAYER_MENU: PlayerGroup[] = [
   { tab: "audio", title: { fr: "L'oreille de TARS", en: "TARS's ear" }, keys: ["tarsEar", "tarsEarLang", "tarsTalkMode"] },
   // ---- controls (and the controls' own screens: ui/settings/player.ts)
   { tab: "controls", title: { fr: "Retours", en: "Feedback" }, keys: ["haptics"] },
+  { tab: "controls", title: { fr: "Drone FPV", en: "FPV drone" }, keys: ["droneStickMode", "droneThrottle"] },
   // ---- accessibility
   { tab: "access", title: { fr: "Lisibilité", en: "Legibility" }, keys: ["uiScale", "hudPalette", "subtitles"] },
   { tab: "access", title: { fr: "Mouvement", en: "Motion" }, keys: ["reduceMotion"] },

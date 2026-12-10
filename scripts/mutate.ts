@@ -766,12 +766,16 @@ const DRONE_DOMAIN: Domain = {
   id: "drone",
   text:
     "the flown drone in the game (PLAN-DRONE-SIM-AAA DS2f): controller/droneflight.ts — taken, parked, taken back, armed, its " +
-    "modes, relaunched, its OSD's and lens's answers —, drone/api.ts — __bh.drone and TARS's tool —, ⌫'s part (release.ts)",
+    "modes, relaunched, its OSD's and lens's answers —, drone/api.ts — __bh.drone and TARS's tool —, ⌫'s part (release.ts); " +
+    "DS3: its radio (input/radio.ts — the preset, the channels read, the switch ranges —, radio-cal.ts — the calibration wizard —, " +
+    "radios.ts — the radio found, its profile kept), its game pad (input/dronepad.ts) and droneStep's merging of them",
   threshold: 0.9,
   verify: [
     ["bun", "test", "tests/verify/drone-explore.test.ts", "-t", "DSIM-1"],
     // (what the explorer's Earth cannot show: the Moon refused, the ground not in yet, a drone left 33 km away set down anew)
     ["bun", "test", "tests/dronesim-game.test.ts", "tests/dronesim-api.test.ts"],
+    // (DS3: the radio, its wizard, the pad — their unit witnesses, the radio flying the real controller)
+    ["bun", "test", "tests/dronesim-radio.test.ts"],
   ],
   equivalent: {
     "droneStart:this.pilot.throttle = 0":
@@ -780,6 +784,21 @@ const DRONE_DOMAIN: Domain = {
     "droneStart:this.pilot.omega = [0, 0, 0]": "as the throttle: switchVessel's pilot.newFlight() sets omega to 0 after droneStart",
     "droneStart:Math.hypot(p[0] - qm[0]":
       "the keep's bound against a continuous distance: a flip changes only a drone parked exactly 20 000 m away",
+    // (DS3: ties of continuous readings — a stick, a channel's move, a switch's spread — where both sides of the tie give the same)
+    "stickValue:raw >= c.mid": "at raw = mid both branches give 0: the tie changes nothing",
+    "RadioCalibration.observe:Math.abs(p - us) < 150":
+      "a mode position exactly 150 µs from one already seen: a tie of a continuous reading, the switch's positions are ≥ 250 µs apart",
+    // (the comparison only, by its line: the guard-disabled mutant of the same condition is a real defect, counted — a line moved
+    // makes this one counted again, the safe side)
+    "comparison-flipped:input/radio-cal.ts:80:RadioCalibration.moved:Math.abs(by) >= MOVED":
+      "a channel moved exactly half its travel: a tie of a continuous reading",
+    "RadioCalibration.moved:Math.abs(by) > Math.abs(best.by)":
+      "two channels moved by exactly the same amount: a tie of continuous readings (which one is the player's move is undecidable)",
+    "RadioCalibration.canNext:(this.hi[i] ?? l) - l > 1.2": "a travel of exactly 1.2: a tie of continuous readings",
+    "RadioCalibration.next:m.by < 0": "m.by is ±0.5 at least (moved()): never 0, so < and <= agree",
+    "RadioCalibration.next:m.by > 0": "m.by is ±0.5 at least (moved()): never 0, so > and >= agree",
+    "DronePad.step:(buttons[Number(i)] ?? 0) > 0.5": "A, X and Y are digital (0 or 1 in the standard mapping): never exactly 0.5",
+    "DronePad.step:b > 0.5": "A, X and Y are digital (0 or 1 in the standard mapping): never exactly 0.5",
   },
   mutants: (read) => [
     ...[
@@ -800,6 +819,20 @@ const DRONE_DOMAIN: Domain = {
       stepMutants(read, "src/controller/droneflight.ts", f, { words: /onPilotMessage/ }),
     ),
     ...stepMutants(read, "src/controller/release.ts", "releaseFlight").filter((m) => /crashflip|turtle|D\b|D\?/.test(m.before)),
+    // (DS3: the radio and the pad)
+    ...["readRadio", "stickValue", "throttleValue", "radioPreset", "radioChannels"].flatMap((f) =>
+      stepMutants(read, "src/input/radio.ts", f),
+    ),
+    ...["observe", "moved", "canNext", "next", "skip", "profile"].flatMap((f) =>
+      stepMutants(read, "src/input/radio-cal.ts", `RadioCalibration.${f}`, { words: /why|seen/ }),
+    ),
+    ...stepMutants(read, "src/input/dronepad.ts", "DronePad.step"),
+    ...["find", "read", "save", "forget"].flatMap((f) => stepMutants(read, "src/input/radios.ts", `RadioControls.${f}`)),
+    ...stepMutants(read, "src/input/radios.ts", "storedRadios"),
+    ...stepMutants(read, "src/drone/api.ts", "radio"),
+    ...stepMutants(read, "src/controller/droneflight.ts", "droneStep").filter((m) =>
+      /dronePadOut|RR\b|RR\.|padThr|radioOwns|\bD\./.test(m.before),
+    ),
   ],
 };
 

@@ -21,11 +21,14 @@ import {
 } from "../input/axes";
 import { remappables } from "../input/bindings";
 import { forgetProfile, type PadControls, saveProfile, snapshotDevices, storedProfiles } from "../input/devices";
+import { isRadio } from "../input/radio";
+import type { RadioControls } from "../input/radios";
 import type { KeyAction } from "../input/keymap";
 import { spaceTemplate, standardTemplate } from "../input/profiles";
 import { sharedPad } from "../gamepad";
 import { onEscape } from "./keys";
 import { button, el, h } from "./kit";
+import { RadioPanel } from "./radio-panel";
 
 const T = {
   title: { fr: "Manettes", en: "Controllers" },
@@ -34,6 +37,7 @@ const T = {
     en: "No controller or HOTAS: plug one in, then press a button (the browser shows them only then).",
   },
   builtin: { fr: "mapping intégré", en: "built-in mapping" },
+  radio: { fr: "radio FPV (drone)", en: "FPV radio (drone)" },
   own: { fr: "mon profil", en: "my profile" },
   known: { fr: "profil connu", en: "known profile" },
   noProfile: { fr: "aucun profil", en: "no profile" },
@@ -97,6 +101,8 @@ function buttonCommands(): { key: string; label: string; make: (src: Source) => 
 
 export interface PadsDeps {
   pads: PadControls;
+  /** the FPV radios (DS3c): a radio selected shows its channels and its calibration, not a HOTAS profile */
+  radios?: RadioControls;
   back(): void;
   toast(text: string): void;
 }
@@ -121,8 +127,11 @@ export class PadsScreen {
   private calib: { lo: number[]; hi: number[] } | null = null;
   private shownModels = "";
   private backOverride: (() => void) | null = null;
+  private radio: RadioPanel | null = null;
 
-  constructor(private d: PadsDeps) {}
+  constructor(private d: PadsDeps) {
+    if (d.radios) this.radio = new RadioPanel(d.radios, { rerender: () => this.render(), toast: (t) => d.toast(t) });
+  }
 
   get isOpen() {
     return !!this.root;
@@ -144,6 +153,7 @@ export class PadsScreen {
     this.root = h("div", { class: "k-modal" }, frame);
     document.body.append(this.root);
     this.unEscape = onEscape(() => {
+      if (this.radio?.escape()) return;
       if (this.listening) {
         this.listening = null;
         this.render();
@@ -152,6 +162,7 @@ export class PadsScreen {
     this.shownModels = "";
     // (nothing flown from the devices while they are being set)
     this.d.pads.suspended = true;
+    if (this.d.radios) this.d.radios.suspended = true;
     this.tick();
   }
 
@@ -160,11 +171,13 @@ export class PadsScreen {
     cancelAnimationFrame(this.raf);
     this.listening = null;
     this.calib = null;
+    if (this.radio) this.radio.cal = null;
     this.unEscape?.();
     this.unEscape = null;
     this.root.remove();
     this.root = null;
     this.d.pads.suspended = false;
+    if (this.d.radios) this.d.radios.suspended = false;
     const onBack = this.backOverride;
     this.backOverride = null;
     if (back) (onBack ?? this.d.back)();
@@ -205,6 +218,7 @@ export class PadsScreen {
     const dev = devs.find((d) => d.model === this.selected) ?? null;
     if (dev) {
       this.drawLive(dev);
+      if (this.radio && isRadio(dev)) this.radio.tick(dev);
       if (this.calib)
         dev.axes.forEach((v, i) => {
           this.calib!.lo[i] = Math.min(this.calib!.lo[i] ?? v, v);
@@ -264,14 +278,16 @@ export class PadsScreen {
       ...(devs.length
         ? devs.map((dv) => {
             const { p, own } = this.profile(dv);
-            const tag = own ? tr(T.own) : p ? tr(T.known) : dv.standard ? tr(T.builtin) : tr(T.noProfile);
+            const tag = isRadio(dv) ? tr(T.radio) : own ? tr(T.own) : p ? tr(T.known) : dv.standard ? tr(T.builtin) : tr(T.noProfile);
             const b = h(
               "button",
               { class: `ps-dev${dv.model === this.selected ? " on" : ""}`, type: "button", "data-testid": `pads-dev-${dv.model}` },
               el("b", "", dv.name),
-              el("small", "", `${dv.model} · ${p?.name && !own ? p.name : tag}`),
+              // (a radio: no pad profile reads it — devices.ts claimed —, its own tag)
+              el("small", "", `${dv.model} · ${p?.name && !own && !isRadio(dv) ? p.name : tag}`),
             );
             b.addEventListener("click", () => {
+              if (this.radio && dv.model !== this.selected) this.radio.cal = null;
               this.selected = dv.model;
               this.render();
             });
@@ -281,6 +297,8 @@ export class PadsScreen {
     );
     const dev = devs.find((d) => d.model === this.selected);
     if (!dev) return this.editor.replaceChildren();
+    // (a radio: its channels and its calibration — ui/radio-panel.ts)
+    if (this.radio && isRadio(dev)) return this.editor.replaceChildren(...this.radio.render(dev));
     const { p, own } = this.profile(dev);
     const head = h("div", { class: "ps-head" }, el("b", "", p?.name ?? dev.name));
     // (the spacecraft's six degrees of freedom: the docking's layout as the player's profile — PLAN-VAISSEAUX X5)

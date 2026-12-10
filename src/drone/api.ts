@@ -3,6 +3,8 @@
 // pilot flies it (DS-S9). Not the GIS's replayed drone (`__bh.gis.track`, gis/track-playback.ts): this one is flown.
 import type { CameraController } from "../controls";
 import { t } from "../i18n";
+import { type RadioChannel, radioChannels, readRadio } from "../input/radio";
+import type { RadioControls } from "../input/radios";
 import { ARMING_DISABLED_NAMES } from "./fc/arming";
 
 /** The drone's flight modes, as Betaflight names its boxes (Horizon takes over Angle; neither: Acro). */
@@ -55,13 +57,26 @@ export interface DroneApi {
   mode(m?: DroneMode): string;
   /** set down again where it was set down: disarmed, a fresh pack, the timer at 0 */
   relaunch(): string;
+  /** the FPV radio plugged in (null: none): its name, calibrated or as it comes, each function's channel read now in µs */
+  radio(): DroneRadioState | null;
+}
+
+/** An FPV radio as the game reads it (input/radio.ts): its profile's channels, read now. */
+export interface DroneRadioState {
+  name: string;
+  model: string;
+  /** calibrated by the player (the controllers' screen), else its preset (AETR, AUX1 arm, AUX2 mode, AUX3 turtle) */
+  calibrated: boolean;
+  channels: RadioChannel[];
+  /** what it commands now: the sticks (−1…1, the throttle 0…1) and the switches it owns */
+  read: { roll: number; pitch: number; yaw: number; throttle: number; switches: Record<string, boolean | undefined> };
 }
 
 /**
  * The handle over the controller (`taken`: the page told the craft changed — its panels, its URL — main.ts). The actions are the
  * controller's own (`switchVessel`, `droneSystem`, `droneSetMode`), the ones the craft's choice and the keys call: no second path.
  */
-export function droneApi(c: CameraController, taken: () => void = () => {}): DroneApi {
+export function droneApi(c: CameraController, taken: () => void = () => {}, radios?: RadioControls): DroneApi {
   const flown = () => c.flownDrone();
   const NOT_FLOWN = () => t("No drone flown");
   return {
@@ -135,6 +150,19 @@ export function droneApi(c: CameraController, taken: () => void = () => {}): Dro
     relaunch() {
       if (!flown()) return NOT_FLOWN();
       return c.droneSystem("relaunch");
+    },
+    radio() {
+      const f = radios?.find();
+      if (!f) return null;
+      // (its reading through its profile, even while its screen holds it from the drone — RadioControls.suspended)
+      const r = readRadio(f.d, f.p);
+      return {
+        name: f.d.name,
+        model: f.d.model,
+        calibrated: f.p.calibrated,
+        channels: radioChannels(f.d, f.p),
+        read: { roll: r.roll, pitch: r.pitch, yaw: r.yaw, throttle: r.throttle, switches: { ...r.switches } },
+      };
     },
   };
 }

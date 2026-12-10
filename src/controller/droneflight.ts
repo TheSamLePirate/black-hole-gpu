@@ -48,6 +48,10 @@ export interface DroneRun {
   homeH: number;
   /** where it was set down: its relaunch's place */
   home: Placement;
+  /** the pad's throttle last frame (its absolute throttle taken while held or moved — DS3) */
+  padThr?: number;
+  /** the switches a radio's AUX channels hold now (their keys say so — DS3) */
+  radioOwns?: readonly string[];
 }
 
 /** The outside views' state (DS2d): the drone's way across the ground, smoothed — the chase's and the orbit's heading. */
@@ -271,12 +275,18 @@ function droneSystem(this: CameraController, what: "arm" | "mode" | "relaunch"):
   const R = flownRun(this);
   if (!R) return t("No drone flown");
   const sw = R.radio.switches;
+  // (a switch a radio's AUX holds: its own — flipped here, the radio's next frame would set it back)
+  const owns = R.radioOwns ?? [];
   if (what === "arm") {
+    if (owns.includes("arm")) return t("On your radio: its arm switch");
     this.droneArm();
     return this.droneArmSay();
   }
   // (Angle → Horizon → Acro → Angle: Betaflight's boxes, Horizon taking over Angle)
-  if (what === "mode") return this.droneSetMode(sw.angle ? "horizon" : sw.horizon ? "acro" : "angle");
+  if (what === "mode") {
+    if (owns.includes("angle") || owns.includes("horizon")) return t("On your radio: its flight mode switch");
+    return this.droneSetMode(sw.angle ? "horizon" : sw.horizon ? "acro" : "angle");
+  }
   return this.droneRelaunch();
 }
 
@@ -484,6 +494,28 @@ function droneStep(this: CameraController, dt: number, pad: ReturnType<GamepadIn
   if (Object.values(inp).some((x) => x !== 0)) this.activity = performance.now();
   // (the throttle moved by the player's own time, not the warp's)
   if (s.animate) this.pilot.throttle = clamp(this.pilot.throttle + inp.throttle * DRONE_THROTTLE_RATE * dt, 0, 1);
+  // (a game pad — input/dronepad.ts —: its sticks added; its throttle absolute, taken while held or moved: a trigger let go gives
+  // the throttle back to the keys at 0)
+  const D = this.dronePadOut;
+  if (D) {
+    inp.roll = clamp(inp.roll + D.roll, -1, 1);
+    // (pilotInput's pitch: + nose up; the pad's: + forward)
+    inp.pitch = clamp(inp.pitch - D.pitch, -1, 1);
+    inp.yaw = clamp(inp.yaw + D.yaw, -1, 1);
+    if (D.throttle > 0 || D.throttle !== R.padThr) this.pilot.throttle = D.throttle;
+    R.padThr = D.throttle;
+  }
+  // (an FPV radio — input/radio.ts —: its sticks and its throttle are the drone's, as Betaflight sees them; the switches its AUX
+  // ranges hold are its own — the keys for them say so)
+  const RR = this.radioRead?.() ?? null;
+  if (RR) {
+    inp.roll = RR.roll;
+    inp.pitch = -RR.pitch;
+    inp.yaw = RR.yaw;
+    this.pilot.throttle = RR.throttle;
+    Object.assign(R.radio.switches, RR.switches);
+  }
+  R.radioOwns = RR ? Object.keys(RR.switches) : [];
   radioFromInput(inp, this.pilot.throttle, R.radio);
   R.flight.advance(sec, R.radio);
   if (R.flight.fc.arming.armed) R.armedS += sec;

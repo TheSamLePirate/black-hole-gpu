@@ -36,6 +36,9 @@ export interface PadState {
   id: string;
   /** every button held now (the standard mapping's order: the F-35's own layout reads them — input/jetpad.ts) */
   held?: boolean[];
+  /** the raw axes and the buttons' values (the triggers' travel) — the drone's layout reads them (input/dronepad.ts) */
+  axes?: number[];
+  values?: number[];
 }
 
 const BUTTONS: Partial<Record<number, PadAction>> = {
@@ -228,7 +231,18 @@ export class GamepadInput {
     const zoom = (b(12) ? 1 : 0) - (b(13) ? 1 : 0);
     const move: PadState["move"] = [ly ? -ly : 0, lx, up, roll]; // (no −0: stick up is forward)
     const active = actions.length > 0 || zoom !== 0 || move.some((x) => x !== 0) || rx !== 0 || ry !== 0;
-    return { move, look: [rx, ry ? -ry : 0], zoom, fast: b(10), actions, active, id: p.id, held: p.buttons.map((x) => x.pressed) };
+    return {
+      move,
+      look: [rx, ry ? -ry : 0],
+      zoom,
+      fast: b(10),
+      actions,
+      active,
+      id: p.id,
+      held: p.buttons.map((x) => x.pressed),
+      axes: [...p.axes],
+      values: p.buttons.map((x) => x.value || (x.pressed ? 1 : 0)),
+    };
   }
 
   /** A short rumble, if the pad can (Chrome, Edge, Safari). */

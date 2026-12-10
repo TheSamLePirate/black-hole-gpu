@@ -52,6 +52,7 @@ import { atlasGis } from "./gis/atlas-layers";
 import { bodyFigure, type GisBody } from "./gis/body";
 import { gisApi } from "./gis/api";
 import { droneApi } from "./drone/api";
+import { RadioControls } from "./input/radios";
 import { TelescopeController } from "./telescope/controller";
 import { gisMarks } from "./gis/marks";
 import type { Framing as GisFraming } from "./gis/frame";
@@ -4443,7 +4444,14 @@ async function main() {
     if (firstFrame) panel.toast(t("The menus are in this language now; the HUD and the panels already built follow at the next load"));
   });
   // the controllers screen (ui/pads-screen.ts — PLAN-HOTAS H4): from the controls screen, back to it
-  const padsScreen = new PadsScreen({ pads: camera.padControls, back: () => controlsScreen.open(), toast: (t) => panel.toast(t) });
+  // (an FPV radio plugged in — input/radios.ts, DS3 —: its calibration the controllers' screen's, its reading the drone's below)
+  const radios = new RadioControls();
+  const padsScreen = new PadsScreen({
+    pads: camera.padControls,
+    radios,
+    back: () => controlsScreen.open(),
+    toast: (t) => panel.toast(t),
+  });
   // (made at its first opening: the game's tools are built further down)
   let pauseMenu: PauseMenu | null = null;
   const makePauseMenu = () =>
@@ -8180,11 +8188,17 @@ async function main() {
     },
   });
   let gisMarkCount = 0;
+  // (the FPV radio read each frame while the drone is flown, its sticks and AUX switches the drone's)
+  camera.radioRead = () => (fleet.active === "drone" ? radios.read() : null);
   // (the flown drone's handle — drone/api.ts, PLAN-DRONE-SIM-AAA DS2f —: __bh.drone and TARS's drone tool; its actions the keys')
-  const droneHandle = droneApi(camera, () => {
-    refreshGui();
-    scheduleUrlSave();
-  });
+  const droneHandle = droneApi(
+    camera,
+    () => {
+      refreshGui();
+      scheduleUrlSave();
+    },
+    radios,
+  );
   const gisHandle = gisApi(gis, gisPanel, {
     why: gisWhy,
     openWhy: gisOpenWhy,
