@@ -407,8 +407,10 @@ Mode normal : un e2e par lot, headless sur ce Mac, une seule charge IGN à la fo
 > - **Le vrai scan de Sam** (ODM, son lieu gardé privé ; paquet dans l'atelier, hors de git) passé sur le M1 Max (run
 >   `20261210-054544`) : 86 954 triangles dessinés à 186 m (182 088 au niveau 0), 32 images BC7, 42,7 Mio ; 42,3 % changé dans
 >   l'emprise (le sol rogné y laisse celui du jeu), 0,01 % hors ; 6 morceaux d'emprise, 5 bâtiments du jeu retirés ; pied 0,40
->   (mur 0,48). Un bâtiment du jeu reste visible au bord de la maison : son centre hors des morceaux de l'emprise (le scan n'a là
->   que du sol rogné) — dit, non jugé.
+>   (mur 0,48). Un bâtiment du jeu restait visible au bord de la maison (son centre hors des morceaux de l'emprise) : **le
+>   masquage d'un scan est maintenant par chevauchement** (Sam, 10 déc. : 30 % de la boîte d'un bâtiment dans l'emprise suffit ;
+>   `building-masks.ts`, témoins dans `tests/building-masks.test.ts`) — 6 bâtiments retirés, le bâtiment gris parti (run
+>   `20261210-063526`).
 > - **Coût** (image GPU médiane, profileur coupé, montré/caché alternés ×4, le bâtiment remplacé déduit) : synthétique +2,2 à
 >   +3,2 ms sur le M1 Max (trois passages), +5,6 et +6,4 ms sur kerr-mini (deux) ; vrai scan +3,3 à +8,2 ms sur le M1 Max (trois).
 >   Ces écarts mêlent le scan et l'allumage de la passe de l'appareil, sans autre objet en caméra libre ; non séparés, bruit de

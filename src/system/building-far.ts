@@ -264,12 +264,22 @@ export class BuildingFar {
     // nothing drawn of them)
     let words = recordWords(c.buf);
     const f32 = new Float32Array(words.buffer, words.byteOffset, words.length);
-    const centres = new Float32Array(2 * h.count);
+    // (and its oriented box's half-sides — bytes 20, 22 [dm], its heading at 24 (0 … π over 0 … 65535): a drone scan masks by overlap)
+    const centres = new Float32Array(2 * h.count),
+      axes = new Float32Array(4 * h.count);
     for (let i = 0; i < h.count; i++) {
       centres[2 * i] = f32[i * RECORD_WORDS]!;
       centres[2 * i + 1] = f32[i * RECORD_WORDS + 1]!;
+      const sides = words[i * RECORD_WORDS + 5]!,
+        hl = (sides & 0xffff) / 10,
+        hw = (sides >>> 16) / 10;
+      const a = ((words[i * RECORD_WORDS + 6]! & 0xffff) / 65535) * Math.PI;
+      axes[4 * i] = hl * Math.cos(a);
+      axes[4 * i + 1] = hl * Math.sin(a);
+      axes[4 * i + 2] = -hw * Math.sin(a);
+      axes[4 * i + 3] = hw * Math.cos(a);
     }
-    const masked = maskedBuildings({ lat: h.originLat, lon: h.originLon }, centres);
+    const masked = maskedBuildings({ lat: h.originLat, lon: h.originLon }, centres, undefined, axes);
     if (masked) {
       words = words.slice();
       for (let i = 0; i < h.count; i++) if (masked[i]) words.fill(0, i * RECORD_WORDS + 3, i * RECORD_WORDS + 6);

@@ -224,6 +224,8 @@ export class GisModels {
   /** the outlines of the objects standing on the ground among those drawn: the game's buildings under them left out
    *  (system/building-masks.ts) — at the last frame */
   masks: [number, number][][] = [];
+  /** (PLAN-DRONE-AAA D4) beside `masks`: which mask by overlap — a drone scan's footprint (building-masks.ts) */
+  maskOverlap: boolean[] = [];
 
   /** (G4-3D, animations) the animated objects' players by feature, their maps at their time, their last frame's time [ms] */
   private players = new Map<string, { p: AnimPlayer; nodes: Float32Array | null; at: number; drawn: boolean; posed: number }>();
@@ -567,13 +569,18 @@ export class GisModels {
     // (the objects standing on the ground among those drawn: their outlines mask the game's buildings under them — a drone scan too,
     // though placed by its absolute height: it stands on the ground it was made from)
     this.masks = [];
+    this.maskOverlap = [];
     for (const n of near) {
       const s = this.states.get(n.key);
       if (s?.state !== "ready" || (s.h === undefined && !s.scan) || !out.some((o) => o.id === n.key)) continue;
       if (n.f.props.building_mask === "foot") {
-        if (s.footMask && s.footMask.length >= 3) this.masks.push(s.footMask);
+        if (s.footMask && s.footMask.length >= 3) {
+          this.masks.push(s.footMask);
+          this.maskOverlap.push(false);
+        }
       } else if (n.f.props.building_mask !== "off" && s.rings) {
         this.masks.push(...s.rings);
+        this.maskOverlap.push(...s.rings.map(() => !!s.scan));
       }
     }
     return out;

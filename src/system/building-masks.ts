@@ -3,16 +3,23 @@
 // an extruded polygon's rings), as places [°]. A building of the J8 cells — near (near-meshes.ts, the mesh cells) and far
 // (building-far.ts, the records) — whose footprint's centre falls inside one is not drawn, nor met by the walker, nor mirrored by
 // the water. The rule is the centre's: a neighbour whose wall only touches the outline stays (a hull drawn round a model's foot
-// may reach past its walls by a metre). The masks change: the cells they touch, before and after, are put again (their records
-// and meshes are the cache's: nothing read again).
+// may reach past its walls by a metre). A drone scan's footprint (PLAN-DRONE-AAA D4, Sam's decision of 10 Dec 2026) masks by
+// overlap too: a building with OVERLAP_SHARE of its footprint inside goes, its centre outside or not — the scan's footprint is what
+// stands, measured (a building beside a scanned house, its centre a metre past the outline, stood in the scan). The masks change:
+// the cells they touch, before and after, are put again (their records and meshes are the cache's: nothing read again).
 
 import { cellOf, CELL_Z, fromCell } from "./building-cells";
 
-/** a mask: its outline (lon, lat [°], not closed), its box */
+/** a mask: its outline (lon, lat [°], not closed), its box; `overlap`: a building partly inside goes too (a drone scan's) */
 export interface BuildingMask {
   ring: [number, number][];
   box: { w: number; s: number; e: number; n: number };
+  overlap?: boolean;
 }
+
+/** the share of a building's footprint inside an overlap mask that takes it out (of 5 × 5 points over its box) */
+export const OVERLAP_SHARE = 0.3;
+const OVERLAP_STEPS = [-0.8, -0.4, 0, 0.4, 0.8];
 
 let masks: BuildingMask[] = [];
 let revision = 0;
@@ -23,13 +30,13 @@ export function buildingMasks(): { masks: readonly BuildingMask[]; revision: num
   return { masks, revision };
 }
 
-/** Sets the masks (outlines [lon, lat][]): the revision moved and the cells touched (the old masks' and the new ones') returned —
- *  `${z}/${x}/${y}` keys at CELL_Z — when they changed, null when the same. */
-export function setBuildingMasks(rings: readonly (readonly [number, number][])[]): Set<string> | null {
-  const k = rings.map((r) => r.map((p) => `${p[0].toFixed(7)},${p[1].toFixed(7)}`).join(";")).join("|");
+/** Sets the masks (outlines [lon, lat][]; `overlap[i]`: ring i masks by overlap — a scan's): the revision moved and the cells
+ *  touched (the old masks' and the new ones') returned — `${z}/${x}/${y}` keys at CELL_Z — when they changed, null when the same. */
+export function setBuildingMasks(rings: readonly (readonly [number, number][])[], overlap: readonly boolean[] = []): Set<string> | null {
+  const k = rings.map((r, i) => `${overlap[i] ? "o" : ""}${r.map((p) => `${p[0].toFixed(7)},${p[1].toFixed(7)}`).join(";")}`).join("|");
   if (k === key) return null;
   key = k;
-  const next = masksOf(rings);
+  const next = masksOf(rings, overlap);
   const touched = new Set<string>();
   for (const m of [...masks, ...next]) for (const c of cellsUnder(m)) touched.add(c);
   masks = next;
@@ -38,10 +45,11 @@ export function setBuildingMasks(rings: readonly (readonly [number, number][])[]
 }
 
 /** Masks of outlines ([lon, lat][], at least three points) — their boxes made (the scenery's worker's, from its request) */
-export function masksOf(rings: readonly (readonly (readonly [number, number])[])[]): BuildingMask[] {
+export function masksOf(rings: readonly (readonly (readonly [number, number])[])[], overlap: readonly boolean[] = []): BuildingMask[] {
   return rings
-    .filter((r) => r.length >= 3)
-    .map((r) => {
+    .map((r, i) => ({ r, o: !!overlap[i] }))
+    .filter(({ r }) => r.length >= 3)
+    .map(({ r, o }) => {
       let w = Infinity,
         s = Infinity,
         e = -Infinity,
@@ -52,7 +60,7 @@ export function masksOf(rings: readonly (readonly (readonly [number, number])[])
         s = Math.min(s, lat);
         n = Math.max(n, lat);
       }
-      return { ring: r.map((p) => [p[0], p[1]] as [number, number]), box: { w, s, e, n } };
+      return { ring: r.map((p) => [p[0], p[1]] as [number, number]), box: { w, s, e, n }, ...(o ? { overlap: true } : {}) };
     });
 }
 
@@ -83,22 +91,50 @@ export function maskedAt(lat: number, lon: number, list: readonly BuildingMask[]
   return false;
 }
 
-/** A cell's buildings masked: each building's footprint centre (east, north [m] in the cell's frame — `centres`, two a building,
- *  NaN: none) tested; null when none is (the cell drawn whole). */
+/**
+ * A cell's buildings masked: each building's footprint centre (east, north [m] in the cell's frame — `centres`, two a building,
+ * NaN: none) tested; with `axes` (four a building: its box's half-sides as east, north vectors [m] — the long one, then the short
+ * one), a building OVERLAP_SHARE inside an overlap mask too. Null when none is (the cell drawn whole).
+ */
 export function maskedBuildings(
   origin: { lat: number; lon: number },
   centres: ArrayLike<number>,
   list: readonly BuildingMask[] = masks,
+  axes?: ArrayLike<number>,
 ): Uint8Array | null {
   if (!list.length) return null;
   const n = centres.length / 2;
+  const over = axes ? list.filter((m) => m.overlap) : [];
   let out: Uint8Array | null = null;
   for (let r = 0; r < n; r++) {
     const e = centres[2 * r]!,
       no = centres[2 * r + 1]!;
     if (!Number.isFinite(e) || !Number.isFinite(no)) continue;
     const p = fromCell(origin, e, no);
-    if (!maskedAt(p.lat, p.lon, list)) continue;
+    let hit = maskedAt(p.lat, p.lon, list);
+    if (!hit && over.length && axes) {
+      const ae = axes[4 * r]!,
+        an = axes[4 * r + 1]!,
+        be = axes[4 * r + 2]!,
+        bn = axes[4 * r + 3]!;
+      // (only near an overlap mask's box: the building's reach about its centre)
+      const reach = Math.hypot(ae, an) + Math.hypot(be, bn);
+      const dLat = reach / 111_000,
+        dLon = reach / (111_000 * Math.max(0.01, Math.cos((p.lat * Math.PI) / 180)));
+      const near = over.filter(
+        (m) => p.lat + dLat >= m.box.s && p.lat - dLat <= m.box.n && p.lon + dLon >= m.box.w && p.lon - dLon <= m.box.e,
+      );
+      if (near.length && Number.isFinite(ae + an + be + bn)) {
+        let inside = 0;
+        for (const u of OVERLAP_STEPS)
+          for (const v of OVERLAP_STEPS) {
+            const q = fromCell(origin, e + u * ae + v * be, no + u * an + v * bn);
+            if (maskedAt(q.lat, q.lon, near)) inside++;
+          }
+        hit = inside >= OVERLAP_SHARE * OVERLAP_STEPS.length ** 2;
+      }
+    }
+    if (!hit) continue;
     out ??= new Uint8Array(n);
     out[r] = 1;
   }

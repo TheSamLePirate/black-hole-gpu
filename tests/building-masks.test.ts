@@ -117,3 +117,44 @@ test("the far levels' overground cut under a mask: the tower's texels, none else
   const z9 = overgroundCut(9, Math.floor(x / 16), Math.floor(y / 16), 256);
   expect(z9?.reduce((s, v) => s + v, 0)).toBeGreaterThanOrEqual(1);
 });
+
+// PLAN-DRONE-AAA D4 (Sam, 10 Dec 2026): a drone scan's footprint masks by overlap — a building with OVERLAP_SHARE of its box inside
+// goes though its centre is outside; a plain object's mask keeps the centre's rule (the negative witness); a neighbour touching it
+// by a metre stays.
+test("a scan's mask by overlap: half inside goes, a touching neighbour stays; a plain mask keeps the centre's rule", () => {
+  // (a 20 m square scan footprint about C)
+  const scan = [at(-10, -10), at(10, -10), at(10, 10), at(-10, 10)];
+  // three buildings 10 m × 6 m (half-sides 5, 3), east-west: centre 11.5 E (6.5…16.5 E: 35 % inside, two of its five sample
+  // columns), 14.5 E (9.5…19.5 E: half a metre in, none of its columns), and one at the middle
+  const centres = [11.5, 0, 14.5, 0, 0, 0];
+  const axes = [5, 0, 0, 3, 5, 0, 0, 3, 5, 0, 0, 3];
+  setBuildingMasks([scan], [true]);
+  const m = maskedBuildings(C, centres, undefined, axes);
+  expect(m ? [...m] : null).toEqual([1, 0, 1]);
+  // (the same outline as a plain object's: only the centre's)
+  setBuildingMasks([scan], [false]);
+  expect([...maskedBuildings(C, centres, undefined, axes)!]).toEqual([0, 0, 1]);
+  // (without the boxes' sides — a caller that has none —: the centre's rule)
+  setBuildingMasks([scan], [true]);
+  expect([...maskedBuildings(C, centres)!]).toEqual([0, 0, 1]);
+});
+
+test("a scan's mask by overlap: an oriented box (a far record's heading) turned with it", () => {
+  const scan = [at(-10, -10), at(10, -10), at(10, 10), at(-10, 10)];
+  setBuildingMasks([scan], [true]);
+  // (a 20 m × 4 m building, its centre (11, 11) just past the square's north-east corner: along the diagonal toward C it reaches in —
+  // two of its five rows —; turned across it, it does not)
+  const a = Math.PI / 4,
+    hl = 10,
+    hw = 2;
+  const along = [hl * Math.cos(a), hl * Math.sin(a), -hw * Math.sin(a), hw * Math.cos(a)];
+  const across = [
+    hl * Math.cos(a + Math.PI / 2),
+    hl * Math.sin(a + Math.PI / 2),
+    -hw * Math.sin(a + Math.PI / 2),
+    hw * Math.cos(a + Math.PI / 2),
+  ];
+  const c = [11, 11];
+  expect(maskedBuildings(C, c, undefined, along)).not.toBeNull();
+  expect(maskedBuildings(C, c, undefined, across)).toBeNull();
+});

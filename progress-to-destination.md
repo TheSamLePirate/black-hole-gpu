@@ -113,6 +113,19 @@ Un paquet KMZ + manifeste est fabriqué par l'atelier, un dépôt à part sur ce
 
 ## Journal
 
+### 2026-12-10 06:50 UTC — D4 : un scan masque les bâtiments du jeu par chevauchement (décision de Sam, branche `sig-drone`)
+
+- **Contribution** : PLAN-DRONE-AAA D4 ; la responsabilité du masquage reste à `building-masks.ts`, un seul lecteur de plus (la
+  boîte des bâtiments, déjà dans les fiches proches et lointaines).
+- **Changements** : `src/system/building-masks.ts` (`overlap`, `OVERLAP_SHARE` 30 % de 5 × 5 points), `near-meshes.ts` (boîte
+  est-nord), `building-far.ts` (boîte orientée de la fiche), `gis/models3d.ts` (`maskOverlap`), `main.ts` ; tests
+  `building-masks.test.ts` (témoins : moitié dedans → retiré ; même bâtiment sous un objet ordinaire → gardé ; voisin qui touche →
+  gardé ; boîte orientée tournée), `gis-scan.test.ts` ; GRAPHICS-PIPELINE, plan.
+- **Preuve** : **observé** — e2e `drone-scan` sur le vrai scan (run `20261210-063526`) : 6 bâtiments retirés (5 avant), le bâtiment
+  gris au bord de la maison parti ; photos toujours sous 1°. Tests unitaires, `check:impact`, `check:proofs`, `biome ci`.
+  **Non valable** : le coût de ce run (+33 ms), mesuré pendant un calcul de l'atelier sur ce Mac — non retenu.
+- **Suivant** : T1, la vraie trace (en cours).
+
 ### 2026-12-10 06:21 UTC — D4 : les photos du drone sur son scan, alignées à moins de 1° (branche `sig-drone`)
 
 - **Contribution** : PLAN-DRONE-AAA D3 + D4 (le raffinement SfM de T3) ; l'outil d'alignement de D3 devient une mesure

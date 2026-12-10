@@ -8062,8 +8062,8 @@ async function main() {
   });
   // (the game's buildings under the objects standing on the ground left out — system/building-masks.ts —, their cells put again
   // when the outlines change; none while no object is drawn)
-  const gisMask = (rings: [number, number][][]) => {
-    const touched = setBuildingMasks(rings);
+  const gisMask = (rings: [number, number][][], overlap: boolean[] = []) => {
+    const touched = setBuildingMasks(rings, overlap);
     if (touched) renderer.remaskBuildings(touched);
   };
   sim.viewObjects = (vc) => {
@@ -8086,7 +8086,7 @@ async function main() {
             paused: session.paused || !settings.animate,
           }) as ReturnType<NonNullable<typeof sim.viewObjects>>)
         : [];
-    gisMask(E && b === "earth" ? gisModels.masks : []);
+    gisMask(E && b === "earth" ? gisModels.masks : [], E && b === "earth" ? gisModels.maskOverlap : []);
     // (PLAN-DRONE-AAA D2: the drone of a track played — gis/drone-model.ts, made once —, at the playback's pose on its own axes; not
     // drawn when the camera is at its own gimbal — it would stand in the lens)
     const dn = E && b === "earth" ? droneNow() : null;

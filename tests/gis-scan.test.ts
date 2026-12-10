@@ -108,6 +108,8 @@ describe("the synthetic scan", () => {
       for (let k = 0; k < 200 && !made.size; k++) await new Promise((r) => setTimeout(r, 10));
       expect(models.stats.made).toBe(1);
       expect(models.instances(V)).toHaveLength(1);
+      // (a scan's masks by overlap — building-masks.ts, Sam's decision of 10 Dec 2026 —; another object's by their centres)
+      expect(models.maskOverlap).toEqual(models.masks.map(() => asScan));
       return models.masks;
     };
     const masks = await masksOf(true);
