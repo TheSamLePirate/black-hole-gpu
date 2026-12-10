@@ -67,6 +67,8 @@ export interface DroneScan {
   /** when its pictures were taken (ISO 8601) */
   date?: string;
   triangles?: number;
+  /** (D4) each level's geometric error against the finest [m] — the level drawn chosen by its error's size on the screen */
+  errors?: number[];
 }
 
 export interface DroneManifest {
@@ -123,6 +125,13 @@ function id(o: Obj, at: string, seen: Set<string>): string {
 }
 function place(o: Obj, at: string): { lat: number; lon: number; h: number } {
   return { lat: num(o, "lat", at, -90, 90)!, lon: num(o, "lon", at, -180, 180)!, h: num(o, "h", at, -12_000, 100_000)! };
+}
+/** a scan's levels' errors: one a level, metres, growing (none: none said) */
+function errorsOf(v: unknown, n: number, at: string): number[] | undefined {
+  if (v === undefined) return undefined;
+  if (!Array.isArray(v) || v.length !== n || v.some((e, i) => typeof e !== "number" || !(e >= 0 && e <= 1000) || (i > 0 && e < v[i - 1])))
+    throw new DroneError(`${at}.errors: ${n} errors [m], one a level, growing`);
+  return v as number[];
 }
 function list(o: Obj, k: string, max: number): unknown[] {
   const v = o[k] ?? [];
@@ -213,6 +222,7 @@ export function readDroneManifest(json: unknown): DroneManifest {
       footprint: file(s, "footprint", at, /\.(geo)?json$/i, true),
       date: s.date === undefined ? undefined : time(s, "date", at),
       triangles: num(s, "triangles", at, 0, 1e8, true),
+      errors: errorsOf(s.errors, lods.length, at),
     };
   });
   return {

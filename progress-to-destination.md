@@ -109,9 +109,37 @@ l'état d'une mission ou d'un combat **non sauvé, dit** ; le réseau **« entre
 - les photos en cartes postales et « voir depuis la photo » ;
 - les scans ODM.
 
-Un paquet KMZ + manifeste est fabriqué par l'atelier, un dépôt à part sur ce Mac (T0–T5), et lu par le SIG (D0–D7). Décisions S1–S12 de Sam prises ; le drone est un sujet de la caméra (nacelle, autour, poursuite, réalisateur), un modèle générique fait dans le code, ▶ autorisé en vol. **Fait le 10 déc. : D0 (lecteurs purs), T0 (paquet synthétique de l'atelier), D1 (trace 3D, passe `gis lines`, e2e passé en fenêtre, coût sous le bruit sur M1 Max), D2a (▶ dans le calque, le drone sujet `drn:`, vue Nacelle, e2e `drone-play` passé), D2d (le modèle du drone, vues autour/poursuite/tour vérifiées par A/B), D2c (réalisateur), S12 (le drone vole pendant qu'on pilote), pales visibles, D3 (photos en cartes postales, « voir depuis », e2e `drone-photos` à la tour Eiffel passé).** Suivant : D4, le scan d'ODM.
+Un paquet KMZ + manifeste est fabriqué par l'atelier, un dépôt à part sur ce Mac (T0–T5), et lu par le SIG (D0–D7). Décisions S1–S12 de Sam prises ; le drone est un sujet de la caméra (nacelle, autour, poursuite, réalisateur), un modèle générique fait dans le code, ▶ autorisé en vol. **Fait le 10 déc. : D0 (lecteurs purs), T0 (paquet synthétique de l'atelier), D1 (trace 3D, passe `gis lines`, e2e passé en fenêtre, coût sous le bruit sur M1 Max), D2a (▶ dans le calque, le drone sujet `drn:`, vue Nacelle, e2e `drone-play` passé), D2d (le modèle du drone, vues autour/poursuite/tour vérifiées par A/B), D2c (réalisateur), S12 (le drone vole pendant qu'on pilote), pales visibles, D3 (photos en cartes postales, « voir depuis », e2e `drone-photos` à la tour Eiffel passé), D4 (scan d'ODM : images KTX2 compressées, masquage par l'emprise, e2e `drone-scan` passé sur les deux Macs et sur un vrai scan de Sam).** Suivant : D5, TARS et `__bh`.
 
 ## Journal
+
+### 2026-12-10 05:53 UTC — D4 : le scan d'ODM d'un drone dans le SIG, images compressées sur le GPU (branche `sig-drone`)
+
+- **Contribution** : PLAN-DRONE-AAA D4 (et T4 dans l'atelier) ; §7 (une responsabilité par module : l'atelier prépare
+  géoréférencement, sol, niveaux et KTX2 hors du jeu — « préparer les données avant la frame » —, le jeu réutilise ses modèles
+  SIG, ses niveaux de détail et son KTX2) ; §18 (meshoptimizer et glTF Transform dans la chaîne d'assets, Basis/KTX2 consolidé :
+  aucun doublon installé dans le jeu).
+- **Changements** : jeu — `gltf.ts` (`KHR_texture_basisu`), `ktx2.ts` + `ktx-worker.ts` (transcodage d'octets donnés),
+  `ship.ts` + `ship.wgsl` (tableau compressé `gisKtx`, liaison 46, matériaux 800…1951, `gisPictureStats.ktx`), `model-mesh.ts`,
+  `models3d.ts` (images KTX2, emprise du manifeste, **un scan masque bien que placé en altitude absolue**), `service.ts`
+  (`scanFootprint`), `drone-package.ts` (erreurs par niveau), `main.ts` ; tests `tests/gis-scan.test.ts` (orientation des faces,
+  masques — témoins positif et négatif), `ship-gis-pictures.test.ts` ; donnée d'essai `tests/fixtures/drone/eiffel-scan.kmz`
+  (synthétique, lieu public) ; e2e `tests/e2e/drone-scan.e2e.test.ts`. Atelier (dépôt à part) : `scan-odm.ts`, `scan.ts`,
+  `utm.ts`, `glb.ts` (`cd36d4a`, `b91d70b`). Docs : plan, BH-API, GRAPHICS-PIPELINE (E12a, §4.2, annexe), E2E-CATALOGUE, carnet
+  (coûts). `tests/gis-photo.test.ts` reformaté (Biome, commité ainsi avec D3).
+- **Preuve** : **observé et mesuré** — e2e `drone-scan` passé en fenêtre sur le M1 Max (synthétique `20261210-054057` ; vrai
+  scan `-054544`) et plein écran sur kerr-mini (`-064017`), tout chargé et vérifié avant chaque vue : A/B du dessus 99,5 / 99,4 %
+  changé dans l'emprise, ≤ 0,06 % hors ; croix du toit à 0,01–0,02 m ; bâtiment J8 retiré puis rendu ; pied stable (écart temporel
+  0,01–0,02 sur 60 images) ; BC7 ; vrai scan : 32 images 42,7 Mio, 5 bâtiments du jeu retirés, 0,01 % changé hors de l'emprise.
+  Coûts : carnet `couts-reglages` (+2,2 à +3,2 ms M1 Max, +5,6 et +6,4 ms kerr-mini, vrai scan +3,3 à +8,2 ms — passe allumée
+  comprise, non séparée). `check-wgsl` 97/97, tsc, `biome ci`, 246 tests SIG, `check:impact` (4 explorateurs), `check:proofs`,
+  `proof-map --check`, `pipeline-inventory --check`.
+- **Trois défauts trouvés par l'e2e et corrigés** : faces à l'envers (atelier : le passage aux axes glTF est une rotation, le
+  retournement des triangles était faux) ; un objet placé en altitude absolue ne masquait rien (le scan) ; l'A/B qui cachait le
+  scan laissait revenir le bâtiment du jeu à son rythme (16,9 % sur kerr-mini) — l'A/B coupe maintenant la passe, masques gardés.
+- **Limites** : le jeu dessine le niveau 0 et fait ses propres niveaux (pas de fondu entre ceux du paquet) ; option « éclairé »
+  non faite ; images en 1024² ; le vrai scan n'est pas passé sur kerr-mini (paquet privé) ; un bâtiment du jeu au bord du vrai
+  scan reste visible (son centre hors de l'emprise) ; la part du coût due à la passe allumée seule non mesurée. **Suivant** : D5.
 
 ### 2026-12-10 04:10 UTC — D3 : les photos du drone en cartes postales, deux défauts de profondeur de D1 corrigés (branche `sig-drone`)
 

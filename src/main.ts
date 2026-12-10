@@ -7921,6 +7921,7 @@ async function main() {
       setDynamicMesh: (k, v, i, reach) => renderer.ship.setDynamicMesh(k, v, i, reach),
       dropDynamic: (k) => renderer.ship.dropDynamic(k),
       picture: (k, make) => renderer.ship.gisPicture(k, make),
+      pictureKtx: (k, read) => renderer.ship.gisKtxPicture(k, read),
     },
     {
       ground: (lat, lon, b = gis.body) => groundRelief(b, bodyFixedOf(b, lat, lon, 0)),

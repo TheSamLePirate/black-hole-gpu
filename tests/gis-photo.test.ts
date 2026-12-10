@@ -57,7 +57,14 @@ test("its frame: the field's corners at the distance, the picture upright — to
   expect(dot(sub(tl, bl), up)).toBeGreaterThan(0);
   // (its centre on the line of sight, 30 m ahead; its width / height the picture's)
   const c = [0, 1, 2].map((k) => (tl[k]! + br[k]!) / 2);
-  expect(len(sub(c, P.p.map((x, k) => x + 30 * nose[k]!)))).toBeLessThan(1e-6);
+  expect(
+    len(
+      sub(
+        c,
+        P.p.map((x, k) => x + 30 * nose[k]!),
+      ),
+    ),
+  ).toBeLessThan(1e-6);
   expect(len(sub(tr, tl)) / len(sub(tl, bl))).toBeCloseTo(4 / 3, 9);
   // (the nose 20° under the level, its heading 300°)
   const [E, N, U] = [
@@ -66,12 +73,26 @@ test("its frame: the field's corners at the distance, the picture upright — to
     [Math.cos(48.858 * D) * Math.cos(2.2945 * D), Math.cos(48.858 * D) * Math.sin(2.2945 * D), Math.sin(48.858 * D)],
   ];
   expect(Math.asin(dot(nose, U)) / D).toBeCloseTo(-20, 9);
-  expect(((Math.atan2(dot(nose, E), dot(nose, N)) / D + 360) % 360)).toBeCloseTo(300, 9);
+  expect((Math.atan2(dot(nose, E), dot(nose, N)) / D + 360) % 360).toBeCloseTo(300, 9);
 });
 
 test("an off-centre field: drawn centred, said", () => {
   const P = poseOfKmlPhoto(
-    { href: "a", lat: 1, lon: 1, alt: 0, altMode: "absolute", heading: 0, tilt: 90, roll: 0, left: -20, right: 40, bottom: -20, top: 20, near: 10 },
+    {
+      href: "a",
+      lat: 1,
+      lon: 1,
+      alt: 0,
+      altMode: "absolute",
+      heading: 0,
+      tilt: 90,
+      roll: 0,
+      left: -20,
+      right: 40,
+      bottom: -20,
+      top: 20,
+      near: 10,
+    },
     "n",
     0,
   );

@@ -45,7 +45,7 @@ import { GisFetchError, gisFetch, probeFetch, viaAccess } from "./net";
 import type { GisStore } from "./store";
 import { featureInfoRequest } from "./tiles";
 import { isGlb } from "./gltf";
-import { type DroneManifest, type DronePackage, isDronePackage, readDronePackage } from "./drone-package";
+import { type DroneManifest, type DronePackage, type DroneScan, isDronePackage, readDronePackage } from "./drone-package";
 import type { Track } from "./track";
 import type { TrackPlayKept } from "./track-play";
 import { type PhotoPose, poseOfDronePhoto, poseOfKmlPhoto } from "./photo";
@@ -1126,6 +1126,51 @@ export class GisService {
       h = g === null ? null : g + (ph.altMode === "relativeToGround" ? ph.alt : 0);
     }
     return h === null ? null : poseOfKmlPhoto(ph, f.name, h);
+  }
+
+  /** (PLAN-DRONE-AAA D4) A drone scan's manifest entry, for the feature of its KML Model (the Placemark of its id); null: none. */
+  scanOf(featureId: string): DroneScan | null {
+    const f = this.features.get(featureId);
+    if (!f?.srcId) return null;
+    return this.trackSrc.get(f.layerId.split("/")[0]!)?.pkg?.manifest.scans.find((x) => x.id === f.srcId) ?? null;
+  }
+  private scanFeet = new Map<string, Promise<[number, number][][] | null>>();
+  /**
+   * (D4) A drone scan's footprint — its package's GeoJSON, each polygon's outer ring (lon, lat [°]): the pieces it stands on, as the
+   * workshop drew them (T4) —, the buildings, lamps and turbines it masks; null: not a package's scan, or none given (its mesh's
+   * hull then).
+   */
+  scanFootprint(featureId: string): Promise<[number, number][][] | null> {
+    const had = this.scanFeet.get(featureId);
+    if (had) return had;
+    const p = (async () => {
+      const f = this.features.get(featureId);
+      const href = (f as (GisFeature & { model?: { href: string } }) | undefined)?.model?.href;
+      const s = this.scanOf(featureId);
+      if (!f || !s?.footprint || !href?.startsWith("kmz:")) return null;
+      const sid = f.layerId.split("/")[0]!;
+      const b = await this.resourceBytes(`kmz:${href.slice(4, href.indexOf(":", 4))}:${s.footprint}`, sid);
+      if (!b) return null;
+      try {
+        const j = JSON.parse(new TextDecoder().decode(b)) as { features?: { geometry?: { type: string; coordinates: unknown } }[] };
+        const out: [number, number][][] = [];
+        for (const ft of j.features ?? []) {
+          const g = ft.geometry;
+          const polys = g?.type === "Polygon" ? [g.coordinates] : g?.type === "MultiPolygon" ? (g.coordinates as unknown[]) : [];
+          for (const poly of polys as number[][][][]) {
+            const ring = poly[0]
+              ?.filter((c) => Number.isFinite(c[0]) && Number.isFinite(c[1]))
+              .map((c) => [c[0]!, c[1]!] as [number, number]);
+            if (ring && ring.length >= 3) out.push(ring);
+          }
+        }
+        return out.length ? out : null;
+      } catch {
+        return null;
+      }
+    })();
+    this.scanFeet.set(featureId, p);
+    return p;
   }
 
   /** A drone package's manifest for a source (null: none — a KML or GPX track). */

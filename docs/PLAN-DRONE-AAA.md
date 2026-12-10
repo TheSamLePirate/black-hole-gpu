@@ -1,7 +1,7 @@
 # Un drone dans le SIG : rejouer ses vols, poser ses photos, charger ses scans
 
 **Analyse et plan du 10 décembre 2026 UTC, révisés le même jour après les précisions et décisions de Sam (§9.1) · état : en cours —
-D0, T0 et D1 faits le 10 déc. (encadré « Fait » de chaque lot) · branche `sig-drone` · mode normal par défaut (Sam choisit).** Lecture statique de `main` (HEAD `1b22d65d8`) et de
+D0 à D4 faits le 10 déc., avec T0 et T4 dans l'atelier (encadré « Fait » de chaque lot) · branche `sig-drone` · mode normal par défaut (Sam choisit).** Lecture statique de `main` (HEAD `1b22d65d8`) et de
 l'atelier `~/Documents/DEV/drone-black-hole`, un dépôt git **à part** (local, sans données du drone). C'est là que les données
 réelles ont été lues et mesurées les 9 et 10 décembre. Ce document est le livrable de la session : aucune ligne de `src/` n'a changé.
 
@@ -373,6 +373,47 @@ Mode normal : un e2e par lot, headless sur ce Mac, une seule charge IGN à la fo
   - bâtiment générique masqué ;
   - aucun scintillement au raccord, en vue rasante et en mouvement (60 images, écart temporel mesuré) ;
   - mémoire GPU et coût relevés sur les deux Macs.
+
+> **Fait (10 déc., branche `sig-drone`)** — avec T4 dans l'atelier (`cd36d4a`, `b91d70b`).
+> - **Atelier (T4)** : `tools/package/scan-odm.ts` lit le GLB d'ODM (Draco décodé par glTF Transform, `CESIUM_RTC` + UTM), passe
+>   chaque sommet en WGS84 (`utm.ts`, Krüger à l'ordre 6, < 0,1 mm contre PROJ), le recale sur le sol nu LiDAR (le biais : le mode
+>   des écarts près du sol, 1,02 m sur le vrai site), rogne la bande de sol (< 0,3 m), le passe en est-nord-haut autour de son
+>   origine, fait 3 niveaux par meshoptimizer, ses images en KTX2 UASTC 1024², son emprise (cellules de 1 m tenues, élargies d'un
+>   mètre, une enveloppe convexe par morceau). Un scan synthétique sur un lieu public (`scan.ts` : un bâtiment BD TOPO du
+>   Champ-de-Mars refait en maillage scanné, croix orange au milieu du toit) est la donnée d'essai du dépôt
+>   (`tests/fixtures/drone/eiffel-scan.kmz`). **Défaut trouvé par l'e2e et corrigé** : le passage aux axes glTF retournait les
+>   triangles alors que c'est une rotation — toutes les faces à l'envers, le toit sombre et sa croix invisible ; un test
+>   d'orientation de chaque côté (atelier, `tests/gis-scan.test.ts`).
+> - **Jeu** : `gltf.ts` accepte `KHR_texture_basisu` (images `.ktx2`) ; un **tableau d'images compressées** à part (`ship.ts`
+>   `gisKtxPicture`, liaison 46 `gisKtx` : 1024², BC7 ou ASTC sRGB transcodé hors du fil, 128 couches et 160 Mio au plus ;
+>   matériaux 800…1951) ; le masquage par l'**emprise du manifeste** (`service.scanFootprint`), pas l'enveloppe du maillage — et
+>   **un scan masque bien qu'il soit placé en altitude absolue** (défaut trouvé par l'e2e : seuls les objets posés au sol
+>   masquaient ; témoins positif et négatif dans `tests/gis-scan.test.ts`) ; `drone-package.ts` lit les erreurs par niveau ;
+>   Draco toujours refusé, la raison dite (« décode-le d'abord — glTF Transform, un scan par l'atelier »).
+> - **Écarts au plan** :
+>   - le jeu dessine le niveau 0 du paquet et fait **ses propres niveaux de détail** (`ship-lod.ts`, déjà là pour tout maillage
+>     SIG, choisis sous 0,5 px) : pas de fondu tramé entre les niveaux du paquet, qui restent pour Google Earth et les autres
+>     lecteurs ;
+>   - l'option « éclairé » n'est pas faite (non éclairé seulement) ; l'ombre portée est celle de tout objet SIG, non vérifiée
+>     à part pour le scan ;
+>   - images en 1024² (pas 2048²).
+> - **e2e `drone-scan`** (près de la tour Eiffel, détails élevés, tout chargé avant chaque vue, exemples du SIG retirés) passé sur
+>   les deux Macs avec le scan synthétique — M1 Max en fenêtre (run `20261210-054057`), kerr-mini plein écran
+>   (`20261210-064017-drone-scan-mini2`) :
+>   - A/B vu du dessus (la passe de l'appareil coupée, mêmes masques) : 99,5 / 99,4 % changé dans l'emprise, 0,04 / 0,06 % hors ;
+>   - croix du toit à 0,02 / 0,01 m de sa place ; 1 bâtiment J8 retiré dessous, rendu quand le scan est caché ;
+>   - pied en vue rasante : écart temporel 0,01 / 0,02 sur 60 images (mur 0,05 / 0,06) ;
+>   - images BC7, 1,3 Mio ; aucune erreur de page.
+> - **Le vrai scan de Sam** (ODM, son lieu gardé privé ; paquet dans l'atelier, hors de git) passé sur le M1 Max (run
+>   `20261210-054544`) : 86 954 triangles dessinés à 186 m (182 088 au niveau 0), 32 images BC7, 42,7 Mio ; 42,3 % changé dans
+>   l'emprise (le sol rogné y laisse celui du jeu), 0,01 % hors ; 6 morceaux d'emprise, 5 bâtiments du jeu retirés ; pied 0,40
+>   (mur 0,48). Un bâtiment du jeu reste visible au bord de la maison : son centre hors des morceaux de l'emprise (le scan n'a là
+>   que du sol rogné) — dit, non jugé.
+> - **Coût** (image GPU médiane, profileur coupé, montré/caché alternés ×4, le bâtiment remplacé déduit) : synthétique +2,2 à
+>   +3,2 ms sur le M1 Max (trois passages), +5,6 et +6,4 ms sur kerr-mini (deux) ; vrai scan +3,3 à +8,2 ms sur le M1 Max (trois).
+>   Ces écarts mêlent le scan et l'allumage de la passe de l'appareil, sans autre objet en caméra libre ; non séparés, bruit de
+>   plusieurs ms d'un passage à l'autre. La mémoire GPU des images est celle de `gisPictureStats` ; le reste non mesuré.
+>   Le vrai scan n'a pas été passé sur kerr-mini (le paquet ne quitte pas ce Mac).
 
 ### D5 · TARS et `__bh`
 

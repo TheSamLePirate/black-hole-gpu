@@ -53,7 +53,8 @@ const A320_REST = restA320();
 import { PCD_H, PCD_W } from "./f35/pcd-size";
 import type { PcdRect } from "./f35/pcd";
 import { MipGen } from "./mipgen";
-import { ktxLevels, ktxTarget, writeLevels } from "./system/ktx2";
+import { ktxFormat, ktxLevels, ktxLevelsOf, ktxTarget, writeLevels } from "./system/ktx2";
+import { isGisMaterial, KTX_LAYER_BASE, KTX_LAYERS } from "./gis/model-mesh";
 
 import { shipToCamera, type M3, type Mount, type MountPose } from "./mounts";
 import { controlMesh, MAX_CONTROLS, POSE_VEC4, poseData } from "./cockpit/controls";
@@ -437,6 +438,10 @@ const MAX_INST = 40;
 /** the GIS objects' pictures (gisPicture): their size [px] and how many (ship.wgsl material 200 + layer, < 264) */
 export const GIS_PICTURE_PX = 512;
 export const GIS_PICTURE_LAYERS = 64;
+/** (PLAN-DRONE-AAA D4) the GIS objects' GPU-compressed pictures (gisKtxPicture: a drone scan's KTX2): their size [px], at most
+ *  model-mesh KTX_LAYERS of them, their bytes on the GPU at most (the plan's §8: 64 MiB a scan — this two and a half) */
+export const GIS_KTX_PX = 1024;
+export const GIS_KTX_BUDGET = 160 * 2 ** 20;
 /** ship.wgsl's Ship: up to the gear's hinges 512 bytes, then the cabin's light (S.cab, S.scr: 1 + 8 × 3 vec4s) */
 /** where the lamps start in it (S.lampN) */
 const LAMPS_AT = 512 + 16 + 8 * 3 * 16;
@@ -600,6 +605,11 @@ interface ShipTargetRes {
 export function shipWithoutGisPictures(src: string): string {
   const decl = /^@group\(0\) @binding\(44\) var gisAlbedo: texture_2d_array<f32>;.*$/m;
   const use = /textureSampleGrad\(gisAlbedo, [^;]*\)/;
+  const ktxDecl = /^@group\(0\) @binding\(46\) var gisKtx: texture_2d_array<f32>;.*$/m;
+  const ktxUse = /textureSampleGrad\(gisKtx, [^;]*\)/;
+  if (!ktxDecl.test(src) || !ktxUse.test(src)) throw new Error("ship.wgsl: the GIS compressed pictures' binding or sampling not found");
+  src = src.replace(ktxDecl, "").replace(ktxUse, "vec4f(1.0)");
+  if (src.includes("gisKtx")) throw new Error("ship.wgsl: gisKtx read elsewhere");
   const sunDecl = /^@group\(0\) @binding\(45\) var sunMap: texture_depth_2d;.*$/m;
   const sunDims = /textureDimensions\(sunMap\)/;
   const sunUse = /textureLoad\(sunMap, [^;]*\), 0\)/;
@@ -666,11 +676,18 @@ export class ShipRenderer {
   /** the GIS objects' pictures (PLAN-GIS-VIEWER-AAA G4-3D): a layer each of GIS_PICTURE_PX², mipmapped, sRGB — ship.wgsl material
    *  200 + layer; made at the first, grown by doubling to GIS_PICTURE_LAYERS; their layers by the picture's key */
   private gisMaps: GPUTexture | null = null;
-  /** the GIS pictures' array bound (ship.wgsl binding 44): the hull's fragment stage reads 17 textures with it — a device of 16 a
-   *  stage (the WebGPU minimum: the CI's software adapter, 5 Dec 2026 — its pipeline refused, the page stopped) has it left out */
+  /** the GIS pictures' arrays bound (ship.wgsl bindings 44 and 46 — the compressed one since PLAN-DRONE-AAA D4): the hull's fragment
+   *  stage reads 18 textures with them — a device of fewer a stage (16, the WebGPU minimum: the CI's software adapter, 5 Dec 2026 —
+   *  its pipeline refused, the page stopped) has them left out */
   get gisPicturesOn() {
-    return this.device.limits.maxSampledTexturesPerShaderStage > 16;
+    return this.device.limits.maxSampledTexturesPerShaderStage >= 18;
   }
+  /** (D4) the GPU-compressed GIS pictures' array (BC7 or ASTC by the device, sRGB, GIS_KTX_PX², mipmapped): made at the first,
+   *  grown by doubling to KTX_LAYERS; its pictures by key, its next layer, its bytes */
+  private gisKtxMaps: GPUTexture | null = null;
+  private gisKtxPictures = new Map<string, Promise<number | null>>();
+  private gisKtxNext = 0;
+  private gisKtxBytes = 0;
   /** each picture's key → its layer (null: unreadable — its object drawn in its material's colour), as a promise: a second ask
    *  of the key waits on the first */
   private gisPictures = new Map<string, Promise<number | null>>();
@@ -1265,7 +1282,7 @@ export class ShipRenderer {
     if (key.startsWith("gis:"))
       for (let i = 0; i < verts.length; i += 10) {
         const m = verts[i + 6]!;
-        const gis = Math.round(m) === 90 || (m > 198.5 && m < 775.5);
+        const gis = isGisMaterial(m);
         if (gis && verts[i + 7]! >= 8) moving = true;
         // (a vertex colour's 199: its AO the colour's blue, never a word)
         if (!mesh.cut && gis && m > 199.5 - 110 && Math.round(m) !== 199 && verts[i + 7]! % 8 > 1.5) {
@@ -1353,7 +1370,7 @@ export class ShipRenderer {
     if (!this.shipEntries) return null;
     if (this.cutBinds?.gen === this.bindGen) return this.cutBinds;
     const pick = (keep: number[]) => this.shipEntries!.filter((e) => keep.includes(e.binding));
-    const pics = this.gisPicturesOn ? [16, 44] : [];
+    const pics = this.gisPicturesOn ? [16, 44, 46] : [];
     this.cutBinds = {
       gen: this.bindGen,
       depth: this.device.createBindGroup({ layout: P.depth.getBindGroupLayout(0), entries: pick([0, 12, ...pics]) }),
@@ -1441,9 +1458,94 @@ export class ShipRenderer {
     }
     return layer;
   }
-  /** the GIS pictures held: layers used and allocated */
+  /** the GIS pictures held: layers used and allocated; (D4) the compressed ones: their layers used and allocated, their bytes */
   get gisPictureStats() {
-    return { used: this.gisNextLayer, layers: this.gisMaps?.depthOrArrayLayers ?? 0 };
+    return {
+      used: this.gisNextLayer,
+      layers: this.gisMaps?.depthOrArrayLayers ?? 0,
+      ktx: {
+        used: this.gisKtxNext,
+        layers: this.gisKtxMaps?.depthOrArrayLayers ?? 0,
+        bytes: this.gisKtxBytes,
+        format: this.gisKtxMaps?.format ?? null,
+      },
+    };
+  }
+
+  /**
+   * (PLAN-DRONE-AAA D4) A GIS object's KTX2 picture — a drone scan's —, transcoded off the thread (system/ktx2.ts) to the device's
+   * compressed format and written into the compressed array at GIS_KTX_PX² (a larger picture: its first levels skipped; a smaller or
+   * an oblong one, or a device without BC7 or ASTC: through the 512² array, its RGBA level ≤ 512 there). Its layer as model-mesh
+   * reads it — KTX_LAYER_BASE + layer, or the 512² array's —, the same for the same key; null when it cannot be read, or past the
+   * array's layers or its budget (GIS_KTX_BUDGET).
+   */
+  async gisKtxPicture(key: string, read: () => Promise<Uint8Array | null>): Promise<number | null> {
+    if (!this.gisPicturesOn) return null;
+    const had = this.gisKtxPictures.get(key);
+    if (had !== undefined) return had;
+    const p = (async () => {
+      const bytes = await read();
+      if (!bytes) return null;
+      const d = this.device;
+      const compressed = ktxTarget(d);
+      const fits = async (target: typeof compressed) => {
+        try {
+          return await ktxLevelsOf(bytes, target, key);
+        } catch {
+          return null;
+        }
+      };
+      let r = compressed === "rgba" ? null : await fits(compressed);
+      const skip = r ? Math.log2(r.width / GIS_KTX_PX) : -1;
+      if (!r || r.width !== r.height || !Number.isInteger(skip) || skip < 0 || r.levels.length <= skip) {
+        // (the 512² way: its RGBA levels, the first ≤ GIS_PICTURE_PX)
+        r = await fits("rgba");
+        if (!r) return null;
+        const R = r;
+        const l = R.levels.findIndex((_, k) => Math.max(1, R.width >> k) <= GIS_PICTURE_PX && Math.max(1, R.height >> k) <= GIS_PICTURE_PX);
+        if (l < 0) return null;
+        const w = Math.max(1, R.width >> l),
+          h = Math.max(1, R.height >> l);
+        const px = R.levels[l]!;
+        return this.gisPicture(`${key}#rgba`, () =>
+          createImageBitmap(new ImageData(new Uint8ClampedArray(px.buffer as ArrayBuffer, px.byteOffset, w * h * 4), w, h)),
+        );
+      }
+      const levels = r.levels.slice(skip);
+      const size = levels.reduce((s, x) => s + x.byteLength, 0);
+      if (this.gisKtxNext >= KTX_LAYERS || this.gisKtxBytes + size > GIS_KTX_BUDGET) return null;
+      const layer = this.gisKtxNext++;
+      this.gisKtxBytes += size;
+      const format = ktxFormat(compressed);
+      const mips = Math.log2(GIS_KTX_PX) + 1;
+      const want = Math.min(KTX_LAYERS, Math.max(4, 2 ** Math.ceil(Math.log2(layer + 1))));
+      if (!this.gisKtxMaps || this.gisKtxMaps.depthOrArrayLayers < want) {
+        const t = d.createTexture({
+          label: "ship: GIS compressed pictures",
+          size: [GIS_KTX_PX, GIS_KTX_PX, want],
+          format,
+          mipLevelCount: mips,
+          usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST | GPUTextureUsage.COPY_SRC,
+        });
+        const old = this.gisKtxMaps;
+        if (old) {
+          const e = d.createCommandEncoder();
+          for (let l = 0; l < mips; l++) {
+            // (a level under a block: its whole block)
+            const w = Math.max(4, Math.ceil((GIS_KTX_PX >> l) / 4) * 4);
+            e.copyTextureToTexture({ texture: old, mipLevel: l }, { texture: t, mipLevel: l }, [w, w, old.depthOrArrayLayers]);
+          }
+          d.queue.submit([e.finish()]);
+          void d.queue.onSubmittedWorkDone().then(() => old.destroy());
+        }
+        this.gisKtxMaps = t;
+        this.bind();
+      }
+      writeLevels(d, this.gisKtxMaps, levels, GIS_KTX_PX, GIS_KTX_PX, compressed, layer);
+      return KTX_LAYER_BASE + layer;
+    })();
+    this.gisKtxPictures.set(key, p);
+    return p;
   }
 
   has(id: ShipMeshId) {
@@ -2308,6 +2410,11 @@ export class ShipRenderer {
               resource: (
                 this.sunMap ?? d.createTexture({ size: [1, 1], format: "depth32float", usage: GPUTextureUsage.TEXTURE_BINDING })
               ).createView(),
+            },
+            // (D4: the compressed pictures — white until the first)
+            {
+              binding: 46,
+              resource: (this.gisKtxMaps ?? dummyArray([255, 255, 255, 255], "rgba8unorm-srgb")).createView({ dimension: "2d-array" }),
             },
           ]
         : []),

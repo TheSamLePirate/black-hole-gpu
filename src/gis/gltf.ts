@@ -109,9 +109,13 @@ export async function readGltf(
   }
   const asset = obj(json.asset);
   if (!String(asset.version ?? "").startsWith("2")) throw new MeshError(`glTF version ${String(asset.version ?? "?")} (2 is read)`);
+  // (KHR_texture_basisu — PLAN-DRONE-AAA D4 —: its KTX2 pictures transcoded for the GPU, system/ktx2.ts; Draco and meshopt refused
+  // with what to do — a drone scan decoded by the workshop, S6)
   for (const e of arr<string>(json.extensionsRequired))
-    if (e !== "KHR_materials_unlit" && e !== "KHR_mesh_quantization" && e !== "KHR_texture_transform")
-      throw new MeshError(`${e} not read (${/draco|meshopt/i.test(e) ? "compressed geometry" : "a required extension"})`);
+    if (e !== "KHR_materials_unlit" && e !== "KHR_mesh_quantization" && e !== "KHR_texture_transform" && e !== "KHR_texture_basisu")
+      throw new MeshError(
+        `${e} not read (${/draco|meshopt/i.test(e) ? "compressed geometry: decode it first — glTF Transform, a drone scan through the workshop" : "a required extension"})`,
+      );
   const B = new MeshBuilder();
 
   // the buffers
@@ -164,7 +168,11 @@ export async function readGltf(
     if (typeof im.uri === "string") {
       if (im.uri.startsWith("data:"))
         B.images.push({ bytes: fromBase64(im.uri.slice(im.uri.indexOf(",") + 1)), mime: im.uri.slice(5, im.uri.indexOf(";")) });
-      else B.images.push({ ref: o.resolve ? o.resolve(im.uri) : im.uri });
+      else
+        B.images.push({
+          ref: o.resolve ? o.resolve(im.uri) : im.uri,
+          ...(im.mimeType === "image/ktx2" || /\.ktx2$/i.test(im.uri) ? { mime: "image/ktx2" } : {}),
+        });
     } else if (im.bufferView !== undefined)
       B.images.push({ bytes: view(Number(im.bufferView)).b.slice(), mime: String(im.mimeType ?? "image/png") });
     else B.images.push({});
@@ -178,7 +186,8 @@ export async function readGltf(
     const f = arr<number>(pbr.baseColorFactor);
     const t = obj(pbr.baseColorTexture);
     const tex = t.index !== undefined ? obj(textures[Number(t.index)]) : {};
-    const src = tex.source;
+    // (a KTX2 picture: its source in KHR_texture_basisu — the plain source, when given too, a fallback for readers without it)
+    const src = obj(obj(tex.extensions).KHR_texture_basisu).source ?? tex.source;
     const smp = tex.sampler !== undefined ? obj(samplers[Number(tex.sampler)]) : {};
     const wrap: [number, number] = [wrapOf(smp.wrapS ?? 10497), wrapOf(smp.wrapT ?? 10497)];
     if (t.texCoord) B.notes.add("pictures on a second texture coordinate set (the first used)");

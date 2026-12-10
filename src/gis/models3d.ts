@@ -11,7 +11,7 @@ import { convexHull } from "../system/building-masks";
 import { geodeticToCart } from "../system/ellipsoid";
 import { bodyFigure, type GisBody } from "./body";
 import type { GisMesh, ModelPose } from "./mesh";
-import { extrudedVerts, FOOT_SKIRT_M, footOnGround, SHIP_FLOATS, type ShipVertsCore } from "./model-mesh";
+import { extrudedVerts, FOOT_SKIRT_M, footOnGround, isGisMaterial, SHIP_FLOATS, type ShipVertsCore } from "./model-mesh";
 import { inlineGltfBuffers } from "./gltf";
 import { inlineWork, type ModelWork } from "./model-work";
 import type { GisAnimKept, GisFeature } from "./model";
@@ -29,7 +29,12 @@ export interface ModelMeshes {
   dropDynamic?(key: string): void;
   /** a picture into the craft's pass (ship.ts gisPicture): its layer, null when full */
   picture?(key: string, make: () => Promise<ImageBitmap | null>): Promise<number | null>;
+  /** (PLAN-DRONE-AAA D4) a KTX2 picture into its GPU-compressed array (ship.ts gisKtxPicture): its layer as model-mesh reads it */
+  pictureKtx?(key: string, read: () => Promise<Uint8Array | null>): Promise<number | null>;
 }
+/** a KTX2 file's first bytes (« «KTX 20» ») */
+const isKtx2 = (b: Uint8Array | null | undefined) =>
+  !!b && b.length > 12 && b[0] === 0xab && b[1] === 0x4b && b[5] === 0x32 && b[6] === 0x30;
 
 /** what they ask of the world (the same ground and geoid as the marks') */
 export interface ModelGround {
@@ -123,6 +128,8 @@ type State =
       rings?: [number, number][][];
       /** An explicit foot-only mask can leave the buildings below a cantilever visible. */
       footMask?: [number, number][];
+      /** (PLAN-DRONE-AAA D4) a drone scan: placed by its absolute height, yet standing on the ground — its footprint masks */
+      scan?: boolean;
       /** its height over its anchor at its top [m], under it at its foot */
       top?: number;
       low?: number;
@@ -283,6 +290,15 @@ export class GisModels {
         const im = mt.image !== undefined ? mesh.images[mt.image] : undefined;
         if (!im || !this.meshes.picture) return Promise.resolve(null);
         const white = mt.colour.slice(0, 3).every((c) => c > 0.995);
+        // (a KTX2 — a drone scan's, KHR_texture_basisu —: GPU-compressed as it is, its colour factor not baked in, said)
+        if ((im.mime === "image/ktx2" || isKtx2(im.bytes)) && this.meshes.pictureKtx) {
+          if (!white) this.g.noteOn(sourceId, "models: a KTX2 picture's colour factor not applied");
+          const P = this.meshes.pictureKtx(im.ref ? `${sourceId}:${im.ref}` : `${key}:${mt.image}`, () => bytesOf(mt.image!));
+          return P.then((l) => {
+            if (l === null) missing.add(im.ref ? im.ref.slice(im.ref.lastIndexOf(":") + 1) : `#${mt.image}`);
+            return l;
+          });
+        }
         const tint = white
           ? ""
           : `#${mt.colour
@@ -319,6 +335,7 @@ export class GisModels {
       let h: number | undefined;
       let rings: [number, number][][] | undefined;
       let footMask: [number, number][] | undefined;
+      let scan = false;
       let reach: { lo: Vec3; hi: Vec3 } | undefined;
       const model = (f as GisFeature & { model?: FeatureModel }).model;
       let src = prev?.state === "ready" ? prev.src : undefined;
@@ -353,6 +370,13 @@ export class GisModels {
         for (let i = 0; i + 1 < o.length; i += 2) hull.push([o[i]!, o[i + 1]!]);
         const toPlace = ([e, n]: [number, number]): [number, number] => [a.lon + e / (fig.a * k) / D, a.lat + n / fig.a / D];
         rings = [hull.map(toPlace)];
+        // (PLAN-DRONE-AAA D4: a drone scan's own footprint — its pieces, as the workshop drew them —, not its mesh's hull: an ODM site
+        // in six pieces masked every building between them)
+        const scanFeet = await this.g.scanFootprint(f.id);
+        if (scanFeet) {
+          rings = scanFeet;
+          scan = true;
+        }
         if (standing && f.props.building_mask === "foot") {
           const feet = Array.from(core.foot, (i): [number, number] => [-verts[i * SHIP_FLOATS]!, verts[i * SHIP_FLOATS + 2]!]);
           footMask = convexHull(feet).map(toPlace);
@@ -365,7 +389,7 @@ export class GisModels {
           const boxes: ({ lo: number[]; hi: number[] } | null)[] = A.groups.map(() => null);
           for (let i = 0; i < verts.length; i += 10) {
             const m = verts[i + 6]!;
-            const grp = Math.round(m) === 90 || (m > 198.5 && m < 775.5) ? Math.floor(verts[i + 7]! / 8) : 0;
+            const grp = isGisMaterial(m) ? Math.floor(verts[i + 7]! / 8) : 0;
             if (grp < 1 || grp > boxes.length) continue;
             const b = (boxes[grp - 1] ??= { lo: [Infinity, Infinity, Infinity], hi: [-Infinity, -Infinity, -Infinity] });
             for (let c = 0; c < 3; c++) (b.lo[c] = Math.min(b.lo[c]!, verts[i + c]!)), (b.hi[c] = Math.max(b.hi[c]!, verts[i + c]!));
@@ -395,7 +419,7 @@ export class GisModels {
       }
       this.meshes.setDynamicMesh(key, verts, idx, reach);
       if (reach) r = Math.max(r, Math.hypot(...reach.lo), Math.hypot(...reach.hi));
-      this.states.set(key, { state: "ready", key, r, stamp, at: now, h, src, rings, footMask, top, low, anim });
+      this.states.set(key, { state: "ready", key, r, stamp, at: now, h, src, rings, footMask, scan, top, low, anim });
       this.stats.made++;
     } catch (e) {
       this.states.set(key, { state: "error", why: (e as Error).message });
@@ -540,11 +564,12 @@ export class GisModels {
     }
     this.stats.drawn = out.length;
     this.placed = near.filter((n) => out.some((o) => o.id === n.key)).map((n) => ({ id: n.f.id, lat: n.a.lat, lon: n.a.lon, h: n.a.h }));
-    // (the objects standing on the ground among those drawn: their outlines mask the game's buildings under them)
+    // (the objects standing on the ground among those drawn: their outlines mask the game's buildings under them — a drone scan too,
+    // though placed by its absolute height: it stands on the ground it was made from)
     this.masks = [];
     for (const n of near) {
       const s = this.states.get(n.key);
-      if (s?.state !== "ready" || s.h === undefined || !out.some((o) => o.id === n.key)) continue;
+      if (s?.state !== "ready" || (s.h === undefined && !s.scan) || !out.some((o) => o.id === n.key)) continue;
       if (n.f.props.building_mask === "foot") {
         if (s.footMask && s.footMask.length >= 3) this.masks.push(s.footMask);
       } else if (n.f.props.building_mask !== "off" && s.rings) {
