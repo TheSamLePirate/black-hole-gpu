@@ -24,7 +24,8 @@ import { defaultFeedforwardConfig, defaultRxConfig, type FeedforwardConfig, RcPr
 
 /** Everything the flight controller is configured with: Betaflight's defaults unless a preset says otherwise. */
 export interface FcConfig {
-  /** the PID loop's period [µs]: 1000, 500, 250, 125 for 1, 2, 4, 8 kHz (Q4: 2 kHz by default) */
+  /** the PID loop's period [µs]: 1000, 500, 250, 125 for 1, 2, 4, 8 kHz (Q4, Sam 10 Dec: 8 kHz by default as a modern
+   *  flight controller runs, 4 kHz the lighter setting; the response depends on it — docs/analyse-drone-sim/BANC-SITL-DS1) */
   looptimeUs: number;
   /** the radio's frame period [µs] (4000: a 250 Hz link) */
   rxPeriodUs: number;
@@ -39,7 +40,7 @@ export interface FcConfig {
 
 export function defaultFcConfig(): FcConfig {
   return {
-    looptimeUs: 500,
+    looptimeUs: 125,
     rxPeriodUs: 4000,
     rates: defaultRatesProfile(),
     pid: defaultPidProfile(),

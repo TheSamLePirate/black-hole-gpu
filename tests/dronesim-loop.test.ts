@@ -44,7 +44,7 @@ interface Step {
 }
 
 /** A half-stick step on one axis from a hover: the filtered gyro's 10–90 % rise [ms], overshoot, ±5 % settling [ms]. */
-function stepResponse(axis: 0 | 1 | 2, looptimeUs = 500): Step {
+function stepResponse(axis: 0 | 1 | 2, looptimeUs = 125): Step {
   const cfg = defaultFcConfig();
   cfg.looptimeUs = looptimeUs;
   const { s, r } = hovering(cfg);

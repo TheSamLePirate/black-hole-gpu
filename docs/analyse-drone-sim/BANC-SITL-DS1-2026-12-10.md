@@ -83,8 +83,8 @@ moyenne ≈ 3,7 (l'autre fil travaillait) : **chiffres indicatifs**.
 
 Le coût reste minime à toutes les cadences : 0,25 % d'une image à 2 kHz, 0,8 % à 8 kHz. La réponse, elle, change avec la
 cadence. Les gains par défaut de Betaflight et ses filtres dépendant de la période, le dépassement baisse quand la boucle
-accélère. Les contrôleurs récents tournent à 4 ou 8 kHz. **Question ouverte à Sam (Q4)** : garder 2 kHz par défaut, ou passer
-à 4 ou 8 kHz pour coller au matériel réel, pour 34 à 99 µs de plus par image.
+accélère. Les contrôleurs récents tournent à 4 ou 8 kHz. **Décision de Sam (10 déc., DS-S19)** : 4–8 kHz — 8 kHz par défaut
+(`defaultFcConfig().looptimeUs` 125), 4 kHz la cadence allégée.
 
 ## 6. Ce qui n'est pas validé ici
 

@@ -41,6 +41,7 @@ du jeu a été lu sur `main` et sur `sig-drone` ([PLAN-DRONE-AAA](PLAN-DRONE-AAA
 | DS-S16 | **Betaflight SITL hors du dépôt** : cloné et compilé dans `~/Documents/DEV/betaflight-sitl` (GPL), seulement comme banc de comparaison ; seuls des nombres (vecteurs, écarts) entrent au dépôt. |
 | DS-S17 | **Aucune donnée FPV réelle chez Sam** (ni radio, ni journaux blackbox) : la validation de DS1 se fait contre le SITL et des journaux publics à licence compatible ; la radio, par une fausse manette dans les e2e. |
 | DS-S18 | **DS0 et DS1 d'abord, sans push**, puis montrés à Sam ; pendant ce temps, le fil « Rejouer les vols DJI » merge `sig-drone` dans `main` (§4.8). |
+| DS-S19 | **Cadence de boucle 4–8 kHz** (Sam, 10 déc., après le banc de DS1) : **8 kHz par défaut** (un contrôleur récent), **4 kHz** la cadence allégée ; 1 et 2 kHz ne sont plus offerts au joueur. Coût mesuré 75 / 140 µs par image à 60 i/s sur le M1 Max (indicatif) ; à mesurer sur kerr-mini et l'iPad. Remplace la valeur de Q4. |
 
 **État (10 déc., 14 h UTC)** : **DS0 fait** — le cœur pur (moteur, hélice, batterie, traînées, corps rigide, `src/drone/*.ts`), le
 préréglage 5″ sur constantes sourcées ([CONSTANTES-5POUCES](analyse-drone-sim/CONSTANTES-5POUCES-2026-12-10.md)). **DS1 fait, sauf
@@ -49,7 +50,7 @@ PID, mixeur, gyro et filtre RPM, manches et feedforward, armement et modes : `sr
 contrôleur assemblé (`fc/controller.ts`) en boucle fermée sur le 5″ ; la machine déclarée de l'armement (`src/verify/machines/drone.ts`,
 raffinée par le vrai code) ; le banc SITL : même physique, mêmes manches, **dépassements égaux à 0,2 point près, écart RMS ≤ 2 %
 de la cible, une boucle de retard au SITL** ([BANC-SITL-DS1](analyse-drone-sim/BANC-SITL-DS1-2026-12-10.md)) ; le levier 1/2/4/8 kHz
-mesuré (41,5 µs par image à 2 kHz, 140 µs à 8 kHz ; le dépassement baisse avec la cadence — Q4 rouverte pour Sam). Reste à DS1 :
+mesuré (41,5 µs par image à 2 kHz, 140 µs à 8 kHz ; le dépassement baisse avec la cadence) — **Sam : 8 kHz par défaut, 4 kHz allégé (DS-S19)**. Reste à DS1 :
 le bruit du gyro et les vibrations du cadre (sources à établir), les journaux publics. Non poussé (DS-S18) ; DS2 attend `sig-drone`
 dans `main` (§4.8).
 
@@ -386,7 +387,7 @@ tenues dans le même lot, journal et carnet des réglages.
 | Q1 | **Un appareil `drone`, quatre familles par préréglage** | Un seul appareil de plus pour le réseau, le graphe et les preuves |
 | Q2 | **⌫ coupe les automatismes (tenues, contrôle de départ, turtle), pas le mode de vol du pilote** | La loi de vol reste, comme celle du F-35 ; couper l'auto-stabilisation en plein vol jetterait le drone |
 | Q3 | **Le crash ne met pas en pause ; relance en une touche** | L'usage de tous les simulateurs FPV |
-| Q4 | **Un pas de 2 kHz, levier 1–8 kHz mesuré en DS1** | Betaflight 1–8 kHz, SITL ≤ 2,5 ms ; le coût se mesure. **Mesuré le 10 déc.** ([BANC-SITL-DS1](analyse-drone-sim/BANC-SITL-DS1-2026-12-10.md) §5) : 25,6 / 41,5 / 75,3 / 140 µs par image à 60 i/s pour 1 / 2 / 4 / 8 kHz (M1 Max, indicatif) ; dépassement roulis 24,9 → 13,9 % — à redécider par Sam |
+| Q4 | **Un pas de 2 kHz, levier 1–8 kHz mesuré en DS1** | Betaflight 1–8 kHz, SITL ≤ 2,5 ms ; le coût se mesure. **Mesuré le 10 déc.** ([BANC-SITL-DS1](analyse-drone-sim/BANC-SITL-DS1-2026-12-10.md) §5) : 25,6 / 41,5 / 75,3 / 140 µs par image à 60 i/s pour 1 / 2 / 4 / 8 kHz (M1 Max, indicatif) ; dépassement roulis 24,9 → 13,9 % — **décidé par Sam (DS-S19) : 8 kHz par défaut, 4 kHz allégé** |
 | Q5 | **Aucun nom de marque** dans l'interface ni les préréglages | Règle du projet |
 | Q6 | **Pas d'accélération du temps en vol** | Un drone vole en temps réel ; ×4 fausserait le contrôleur |
 | Q7 | **Branche `drone-sim` partie de `main`** ; le modèle 3D et les vues du drone repris au merge de `sig-drone`, qui passe avant DS2 ; aucune collision de noms (§4.8) | Le simulateur ne dépend pas du SIG ; les deux branches seront mergées (Sam) |
