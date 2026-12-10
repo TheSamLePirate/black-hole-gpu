@@ -27,6 +27,10 @@ du jeu a été lu sur `main` et sur `sig-drone` ([PLAN-DRONE-AAA](PLAN-DRONE-AAA
 | DS-S7 | **Aucune couche réglementaire** (plafond de 120 m, zones, classes) : rien d'affiché ni de bloqué. |
 | DS-S8 | **Réglages complets** : rates, moteurs, hélices, batterie, châssis, PID ; préréglages modifiables. |
 | DS-S9 | **Premier jalon : le FPV 5″ acro**, le cœur qui fait la réputation d'un simulateur ; les autres familles réutilisent son moteur. |
+| DS-S10 | **Le drone photo vole libre** : ni retour automatique au point de départ, ni atterrissage forcé à batterie vide. La batterie qui se vide affaiblit les moteurs ; c'est au pilote de rentrer. |
+| DS-S11 | **Pas de vue « à vue »** (la caméra posée au point de décollage). |
+| DS-S12 | **Les drones restent hors du mode guerre.** |
+| DS-S13 | **4 pilotes par salle au plus**, courses comprises. |
 
 ## 1. Conclusion
 
@@ -141,7 +145,8 @@ déjà un pair, WebFPV, dont la physique est « encore en chantier ».
 | **FPV** : la caméra du drone, inclinée de 0 à 60° (réglage), champ réglable, image propre, OSD | FPV et whoop |
 | **Nacelle** : la caméra 3 axes du drone photo, son inclinaison commandée par une molette ou un axe | Drone photo |
 | **Poursuite, autour, tour** (celles du drone rejoué de `sig-drone`) | Toutes les familles, replays, films |
-| **À vue** : la caméra posée au point de décollage, qui suit le drone (comme le mode LOS des simulateurs FPV) | Apprendre, voler à vue |
+
+Pas de vue « à vue » depuis le point de décollage (DS-S11).
 
 Le champ FPV large charge plus de tuiles et de bâtiments qu'une vue d'avion : son coût se mesure dès DS2, au ras du sol à 30 m/s.
 
@@ -233,8 +238,8 @@ Les modes à GPS de Betaflight (GPS Rescue, AltHold, PosHold) ne servent pas au 
 | **ATTI** (choisi par le pilote) | Il se remet à plat et tient l'altitude, sans tenir sa place : il dérive avec le vent |
 | **Tenue d'altitude** | Ce qui reste quand le GPS manque (ATTI automatique, comme les drones réels) |
 
-Pas de suivi, de vol programmé ni de prise de vue automatique (DS-S3). **À confirmer par Sam** : le retour au point de départ et
-l'atterrissage forcé à batterie vide (§11.3).
+Pas de suivi, de vol programmé ni de prise de vue automatique (DS-S3), ni de retour au point de départ ou d'atterrissage forcé
+(DS-S10) : le drone photo vole libre, sa batterie vide le fait descendre faute de puissance.
 
 ## 8. Les entrées (recherche, annexe §5)
 
@@ -260,7 +265,7 @@ tenues dans le même lot, journal et carnet des réglages.
 |---|---|---|
 | **DS0 · Le cœur pur** | `airframe`, `motor`, `prop`, `battery`, `aero` (traînées), `dynamics` ; les rates de Betaflight au bit près ; les constantes du 5″ établies sur sources citées | Tests unitaires : les cinq rates contre des vecteurs tirés du code de Betaflight ; stationnaire à la poussée égale au poids ; chute libre et vitesse limite ; conservation sans forces ; aucun `NaN` sur entrées extrêmes |
 | **DS1 · Le contrôleur de vol** | PID, filtres, mixeur avec airmode, modes Acro/Angle/Horizon/Acro Trainer/turtle/contrôle de départ, règles d'armement ; la machine déclarée ; un banc de validation hors jeu (Betaflight SITL, journaux blackbox publics NeuroBEM si leur licence le permet) | Réponse indicielle (montée, dépassement) et spectre comparés au SITL et aux journaux, écarts écrits ; pas de 1/2/4/8 kHz mesurés (coût, réponse) |
-| **DS2 · Le drone dans le jeu** | `VesselId` `drone`, `flight.ts`, sol et décollage, vues FPV, poursuite, autour, à vue ; le modèle 3D par famille ; OSD de base ; relance en une touche | e2e : décoller, voler, se poser sur un relief réel ; coût CPU mesuré sur les deux Macs ; tuiles au ras du sol à 30 m/s mesurées |
+| **DS2 · Le drone dans le jeu** | `VesselId` `drone`, `flight.ts`, sol et décollage, vues FPV, poursuite, autour, tour ; le modèle 3D par famille ; OSD de base ; relance en une touche | e2e : décoller, voler, se poser sur un relief réel ; coût CPU mesuré sur les deux Macs ; tuiles au ras du sol à 30 m/s mesurées |
 | **DS3 · Les radiocommandes** | Profils EdgeTX et génériques, assistant de calibration, modes 1–4, AUX ; dispositions manette et clavier | e2e avec une radio simulée (fausse manette, comme les HOTAS) ; essai de Sam avec sa vraie radio |
 | **DS4 · Collisions et dégâts** | Jeu de collisions local, réponse, dégâts d'hélices, turtle, batterie vide | e2e : entre des arbres, contre un mur, sous un pont, retourné puis turtle ; témoins positifs (une collision manquée injectée est vue) |
 | **DS5 · L'air** | Traînée des rotors, perte de poussée selon J, effet de sol, sillage, propwash et VRS émergents ; vent et turbulence (Dryden), sous le vent des obstacles | Les effets mesurés contre la littérature (VRS ≤ 20 % de perte, NASA) ; propwash visible dans le gyro en descente, absent en air calme et en montée |
@@ -269,7 +274,7 @@ tenues dans le même lot, journal et carnet des réglages.
 | **DS8 · Whoop, cinewhoop, longue portée** | Conduits, petits châssis, caméra basse ; 7″, autonomie, OSD de retour | Chaque famille volée par son e2e ; ses constantes sourcées |
 | **DS9 · Le son** | Les moteurs par leur régime, le propwash entendu, les chocs, l'hélice abîmée | Écoute A/B et spectres |
 | **DS10 · Courses, spots, formation** | Portes et chronométrage (juge des défis), spots sur la vraie Terre (lieux publics), fantômes, classements locaux ; leçons **sans arrêter le vol** et défis notés ; cours VOL-DRONES (partie I) et page `apprendre-drones.html`, son e2e qui vole les recettes | Un circuit volé trois tours avec fantôme ; les leçons volées par leur e2e |
-| **DS11 · Réseau** | Sorte `drone`, visuel (tours des moteurs, châssis, nacelle), drones des autres vus et entendus ; courses de salle (compte à rebours, portes jugées chez chacun et confirmées, résultats) ; bloc drone de la console Crew | e2e à deux pages : une course à deux ; 4 pilotes par salle, relevé seulement sur mesure |
+| **DS11 · Réseau** | Sorte `drone`, visuel (tours des moteurs, châssis, nacelle), drones des autres vus et entendus ; courses de salle (compte à rebours, portes jugées chez chacun et confirmées, résultats) ; bloc drone de la console Crew | e2e à deux pages : une course à deux ; 4 pilotes par salle au plus (DS-S13) |
 | **DS12 · Preuves et fin** | Explorateur `drone-explore`, domaine de mutation `drone`, graphe Simulation & Systèmes, parité TARS/`__bh` ; docs (BH-API, VOL-DRONES, E2E-CATALOGUE, carte des docs) ; le gros e2e du parcours (§10) sur les deux Macs ; un film du Studio | `check:explore` complet passé ; mutation ≥ 90 % ; parcours montré à Sam |
 
 **Les invariants de l'explorateur** (`drone-explore`, sur le vrai code, toutes les suites d'actions jusqu'à une profondeur) :
@@ -320,13 +325,10 @@ tenues dans le même lot, journal et carnet des réglages.
 | Q7 | **Branche `drone-sim` partie de `main`** ; le modèle 3D et les vues du drone repris au merge de `sig-drone` | Le simulateur ne dépend pas du SIG |
 | Q8 | **Champ FPV par réglage, sans fisheye** (image propre, DS-S6), borné par le coût mesuré | Les caméras réelles vont à 155° en fisheye ; une vue rectiligne très large étire les bords |
 
-### 11.3 Questions ouvertes à Sam
+### 11.3 Questions à Sam : toutes tranchées le 10 déc. 2026
 
-1. Le drone photo garde-t-il **le retour au point de départ** et **l'atterrissage forcé à batterie vide** (des automatismes de sécurité,
-   pas des modes « intelligents ») ?
-2. **Le mode « à vue »** (la caméra au point de décollage) : le garder, sachant que le pilote est abstrait ?
-3. **Les drones dans la guerre** (cibles, reconnaissance) : hors plan pour l'instant ?
-4. **Relever les 4 pilotes par salle** pour les courses (VelociDrone en accepte 10) : quand le besoin viendra, sur mesure ?
+Retour au point de départ et atterrissage forcé : non, vol libre (DS-S10) ; vue « à vue » : non (DS-S11) ; drones hors du mode
+guerre : oui (DS-S12) ; pilotes par salle : 4 au plus (DS-S13).
 
 ## 12. Limites et précautions
 

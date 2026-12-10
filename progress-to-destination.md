@@ -106,7 +106,7 @@ l'état d'une mission ou d'un combat **non sauvé, dit** ; le réseau **« entre
 
 **Drone pilotable (10 déc., branche `drone-sim`)** : [PLAN-DRONE-SIM-AAA](docs/PLAN-DRONE-SIM-AAA.md) — un appareil de plus (FPV 5″,
 whoop/cinewhoop, longue portée, drone photo stabilisé), contrôleur fidèle à Betaflight écrit par nous, physique en pas fixes de
-l'ordre du kHz sur la vraie Terre. Plan et recherche seulement ; décisions DS-S1…S9 de Sam prises. Suivant : DS0 (le cœur pur), sur
+l'ordre du kHz sur la vraie Terre. Plan et recherche seulement ; décisions DS-S1…S13 de Sam prises. Suivant : DS0 (le cœur pur), sur
 son feu vert.
 
 ## Journal
@@ -126,8 +126,9 @@ son feu vert.
   - la carte des docs.
 - Preuves : lecture statique du code (`vessels.ts`, `controller/motion.ts`, `pilot.ts`, `system/scenery-contact.ts`, `input/`,
   `net/proto.ts`, `crew/`, `game/challenges.ts`) ; aucune mesure ; les budgets du plan sont des objectifs.
-- Limites : aucune ligne de code ; les constantes des moteurs FPV et des 7″ restent à sourcer ; quatre questions ouvertes à Sam
-  (§11.3 du plan).
+- Limites : aucune ligne de code ; les constantes des moteurs FPV et des 7″ restent à sourcer. Les quatre questions ouvertes ont été
+  tranchées par Sam le même jour (DS-S10…S13 : vol libre sans retour ni atterrissage automatiques, pas de vue « à vue », drones hors
+  du mode guerre, 4 pilotes par salle au plus).
 - Suite : DS0, le cœur pur (châssis, moteur, hélice, batterie, dynamique, rates au bit près), sur le feu vert de Sam.
 
 ### 2026-12-10 00:12 UTC — Le banc sur tous les domaines nouveaux, les contrats de nuit verts sur kerr-mini
