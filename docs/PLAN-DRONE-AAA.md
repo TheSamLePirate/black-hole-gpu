@@ -95,7 +95,7 @@ Ordre décidé par Sam : les budgets, puis D7. Les manques des lots se prennent 
 5. **À confirmer par Sam :**
    - la photo projetée sur le relief et sur le scan (lue comme un oui, pas commencée) ;
    - ranger le paquet en dossiers Trace / Photos / Scan dans l'atelier (une case de couche par dossier, en plus de la case par objet) ;
-   - le push et le merge de `sig-drone`.
+   - ~~le push et le merge de `sig-drone`~~ : **fait le 10 déc.** à la demande de Sam (merge `d0f48fe66` dans `main`, poussé).
 6. **Le drone pilotable arrive ensuite** (`docs/PLAN-DRONE-SIM-AAA.md` §4.8, sur la branche `drone-sim` : pas encore ici) ; les deux
    branches seront mergées, sans collision (Sam, 10 déc.). Ce qu'il faut tenir ici :
    - **`sig-drone` est mergé dans `main` avant DS2**, le premier lot du simulateur qui touche les fichiers communs (`main.ts`, la

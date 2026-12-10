@@ -112,7 +112,7 @@ l'état d'une mission ou d'un combat **non sauvé, dit** ; le réseau **« entre
 
 **Parcours joueur (5 déc.)** — [Contre-analyse et inventaire](docs/analyse-parcours-joueur/CONTRE-ANALYSE.md). Priorité proposée au secours Ranger–Endurance, à la visibilité des aurores et au retour au poste en A320. Lecture statique.
 
-**Drone dans le SIG (10 déc., branche `sig-drone`)** : [PLAN-DRONE-AAA](docs/PLAN-DRONE-AAA.md). Il couvre :
+**Drone dans le SIG (10 déc., `sig-drone` mergé dans `main` et poussé le 10 déc., `d0f48fe66`)** : [PLAN-DRONE-AAA](docs/PLAN-DRONE-AAA.md). Il couvre :
 - la trace 3D d'un vol, avec un ▶ dans son calque SIG qui mène la caméra du jeu le long de la trace, avec l'attitude ;
 - les photos en cartes postales et « voir depuis la photo » ;
 - les scans ODM.
@@ -120,6 +120,28 @@ l'état d'une mission ou d'un combat **non sauvé, dit** ; le réseau **« entre
 Un paquet KMZ + manifeste est fabriqué par l'atelier, un dépôt à part sur ce Mac (T0–T5), et lu par le SIG (D0–D7). Décisions S1–S12 de Sam prises ; le drone est un sujet de la caméra (nacelle, autour, poursuite, réalisateur), un modèle générique fait dans le code, ▶ autorisé en vol. **Fait le 10 déc. : D0 (lecteurs purs), T0 (paquet synthétique de l'atelier), D1 (trace 3D, passe `gis lines`, e2e passé en fenêtre, coût sous le bruit sur M1 Max), D2a (▶ dans le calque, le drone sujet `drn:`, vue Nacelle, e2e `drone-play` passé), D2d (le modèle du drone, vues autour/poursuite/tour vérifiées par A/B), D2c (réalisateur), S12 (le drone vole pendant qu'on pilote), pales visibles, D3 (photos en cartes postales, « voir depuis », e2e `drone-photos` à la tour Eiffel passé), D4 (scan d'ODM : images KTX2 compressées, masquage par l'emprise, e2e `drone-scan` passé sur les deux Macs et sur un vrai scan de Sam), T1/T5/T3 dans l'atelier (vraie trace, paquet en une commande, vraies photos), D5 (parité TARS / `__bh`), D6 (explorateur TRK-1…7 sur `gis/drone-session.ts`, cinq défauts trouvés et corrigés, mutation `track` 100 %), une case par objet du KMZ dans l'explorateur SIG (demande de Sam, TRK-8).** Suivant : budgets (scan 8,4 ms net mesuré contre 1,5 ms visé), puis D7.
 
 ## Journal
+
+### 2026-12-10 14:55 UTC — `sig-drone` dans `main` : le drone du SIG livré ; la limite de temps de `flight-explore` relevée
+
+- **Contribution à la destination** : le drone rejoué du SIG (PLAN-DRONE-AAA D0–D6, T1/T3/T5, une case par objet du KMZ) entre dans
+  le jeu publié ; la CI tenue verte.
+- **Fait** (demande de Sam : « prépare le merge de drone sig vers main », puis « commiter d'abord », pousser, une CI surveillée) :
+  - `main` (`50d6178a1`) fusionné dans `sig-drone` (`d33f25450`), le seul conflit dans le journal ; mutation `track` 77/77
+    (`50e24bb0c`) ;
+  - les notes du 7 déc. laissées non commitées dans le dossier principal (Canigou, promo, carnet, contrats de nuit) commitées
+    telles quelles (`3ce88a774`) ; leurs scripts, tests et `docs/progress/canigou-marseille/` restent non suivis (la carte des docs
+    et le journal y renvoient déjà) ;
+  - `sig-drone` mergé dans `main` (`d0f48fe66`), l'annexe générée de GRAPHICS-PIPELINE régénérée ; poussé ;
+  - la CI (run `48558735914`) en échec sur un seul test : `flight-explore` arrêté à sa limite de 900 s (1 156 s). Il prenait déjà
+    801 s et 813 s sur le runner (89–90 % de la limite) ; l'explorateur `track-play`, nouveau dans la suite parallèle, l'a fait
+    déborder. Limite portée à 1 800 s, raison datée dans le test (`tests/verify/flight-explore.test.ts`) : la limite garde d'un
+    blocage, ce n'est pas un budget.
+- **Preuves** : sur la tête de `sig-drone` fusionnée : pre-push complet ; `check:explore` complet 34 fichiers, 164 tests, 0 échec
+  (11 min, M1 Max, `067f278eb`) ; suite unitaire sur kerr-mini 3 887 pass, 2 échecs hors branche (`verify-register` demande un
+  checkout git, absent de la copie distante ; `net-activity` : une course sur le mini chargé, 3/3 ici). Le pre-push repassé au push
+  de `d0f48fe66`. `flight-explore` reprouvé sur le test modifié (`check:impact`).
+- **Limites / suite** : la vraie cure est de partager les mondes de `flight-explore` entre deux fichiers, son cliquet de couverture
+  additionné ; à faire. La CI de ce correctif est à revoir (surveillée).
 
 ### 2026-12-10 11:20 UTC — SIG : chaque objet d'un KMZ affiché ou caché à part (branche `sig-drone`)
 
