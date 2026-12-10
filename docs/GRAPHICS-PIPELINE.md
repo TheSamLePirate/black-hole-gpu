@@ -66,6 +66,26 @@ n'est ajouté ; seul le contenu du décor change.
 
 ### Films image par image : la boucle tenue, l'horloge du film (2 décembre 2026, PLAN-VIDEOS-PROMO PV0) — code, mesuré sur kerr-mini
 
+**Sonde Canigou, 7 décembre 2026** (`3eeda2312` + outil média local) : kerr-mini, run
+`20261207-201653-canigou-view`, 1280×720 natif, champ exact 2° (`film.eye`), air 8 °C / 1 022 hPa / RH 0,425,
+œil 162 m MSL. Table R4 publiée : relèvement à 252,8 km / 2 784,66 m = **1 018,91 m** (CPU **1 018,74 m**).
+Le sol relevé ne produit pas de silhouette identifiable ; le critère optique du média échoue. Accord de table ≠ preuve
+d'occultation du massif. Aucun pipeline modifié, aucun coût de passe mesuré. [Captures et limites](progress/canigou-marseille/README.md).
+Sonde de couverture suivante, même machine/arbre, `20261207-202441-canigou-tiles` : à l'emplacement du sommet,
+`earthTiles.heightAt(q, 12, true)` ne trouve que z7 depuis Marseille (résolution 901 m, h MSL 2 403 m), contre z14 pondéré
+en vue locale (résolution 12,46 m, h 2 774 m). Les tuiles fines manquent donc depuis Marseille. La portée géométrique des
+anneaux ne garantit pas la conservation de la crête ; hauteur interpolée du cache GPU non relue. [Mesures](progress/canigou-marseille/tile-profile.json).
+
+**Préparation des tables d’air, 7 décembre 2026** (`f97639cfe` + correction non commitée de `promo-earth-effects`) :
+les constructeurs de réfraction/transmittance avancent par tranches dans `writeParams`. Pendant un film figé, demander
+une image sans invalider une scène convergée peut ne plus les faire avancer. Le média demande maintenant `touch()` et
+`film.converge(8)` pendant cette préparation (plafond 60 s), sans pas de simulation ni capture. Aucune passe ni ressource ajoutée.
+Source : échec `20261207-142905-dash-142905`, puis aperçu `20261207-143734-effects-air-check` sur **kerr-mini** :
+réfraction publiée après un premier relevé à 974/4 096 entrées du limbe, compteur du film toujours à 0 ; six plans / 72 images,
+3 s HDR10 720p24, ratio 1, raster 1, ombrage every, sous-échantillonnage 1. `cuts.json › renderMs` : médiane **897 ms**,
+p95 **1 085 ms**, maximum **1 381 ms**. **PROMO_WAIT=0**, décor encore incomplet : mesure de cet aperçu technique seulement,
+aucune comparaison ni promesse de cadence ou de qualité finale. Le film complet de 76 s avec attente des données reste à faire.
+
 Pour les vidéos promotionnelles (`__bh.film`, mode promo du réalisateur des e2e), la boucle (`main.ts`, `filmHold`) ne dessine
 **que les images demandées** : `frame()` avance la simulation de 1/fps s puis laisse passer une seule image. Aucune image de
 convergence ne passe sur la scène figée, si bien que l'image capturée est bien celle du pas, avec son mouvement. Pendant un film :
@@ -2017,7 +2037,7 @@ Paris jusqu'à `earthSettled` » chronométré par étape.
 
 <!-- pipeline-inventory:begin (bun scripts/pipeline-inventory.ts --write) -->
 
-_Généré le 2026-12-07T17:26:56Z sur `55b8299e3` (arbre de travail). Ne pas éditer à la main : relancer l'outil._
+_Généré le 2026-12-07T19:28:46Z sur `3eeda2312` (arbre de travail). Ne pas éditer à la main : relancer l'outil._
 
 **143 sites de création de pipeline** (97 rendu, 46 calcul, dont 74 asynchrones) et 51 `createShaderModule` dans 37 fichiers ; **52 programmes WGSL** (19 fichiers .wgsl, 33 chaînes dans le TypeScript) ; **71 libellés de passes** du profileur GPU (+ 13 sites à libellé dynamique).
 

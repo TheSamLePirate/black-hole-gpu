@@ -55,6 +55,48 @@ Un film temps réel n'applique que les réglages donnés : les autres restent ce
 
 ## 4. Lancer
 
+**Paysages terrestres (7 décembre 2026)** : `promo-landscape` (`scripts/media/promo-landscape.e2e.test.ts`),
+basé sur les réglages de `promo-earth`, propose douze plans lents de caméra libre, sans appareil visible et sans plan spatial :
+Étretat, les Calanques d’En-Vau, le lac d’Annecy, le Mont Blanc, Paris, Nice, Yosemite, le Grand Canyon, Monument Valley,
+le Golden Gate, Manhattan et Chicago. Durée par défaut : **96 s**, huit secondes par lieu ; `PROMO_S` répartit la durée
+en douze plans à nombres entiers d’images. Chaque lieu a sa date et ses nuages ; temps à ×1. Les options `PROMO_*`
+sont celles de `promo-earth`, sans modification du profil commun. Plans implémentés, cadrages et rendu **pas encore vérifiés en jeu**.
+
+```bash
+PROMO_WAIT=1 bun run e2e promo-landscape
+PROMO_RES=1080 PROMO_HDR=1 PROMO_PIXEL_RATIO=2 PROMO_SCALE=1 PROMO_WAIT=1 bun run e2e --remote promo-landscape
+```
+
+Sortie : `remote-results/promo-landscape/`, film et `cuts.json`, douze `landscape-01.png`…`landscape-12.png`
+prises au milieu des plans, et `landscapes.json` (lieu → numéro d’image). Les attentes de données abandonnées sont
+rapportées ; comme dans `promo-earth`, leur absence n’est pas un critère bloquant du film. Pour juger la beauté,
+vérifier ces images à pleine définition et les mouvements au rythme du film avant de retenir un final.
+
+**Paysages du monde (7 décembre 2026)** : `promo-landscape-earth`
+(`scripts/media/promo-landscape-earth.e2e.test.ts`) garde le profil de `promo-earth` et les vues uniquement terrestres.
+Douze lieux, **120 s par défaut**, dix secondes par lieu : Lofoten, Tre Cime dans les Dolomites, Oia à Santorin,
+Wadi Rum, Sossusvlei dans le Namib, Rio/Pain de Sucre, Torres del Paine/lac Pehoé, lac Moraine dans les Rocheuses,
+baie d’Ha Long, Fuji depuis Kawaguchi, Everest et Milford Sound/Mitre Peak. Les parcours ont trois clés,
+des arcs et montées progressives, un sujet tenu et une variation de champ limitée à deux degrés ; horloge à ×1.
+Le Soleil est vérifié à 3–30° de hauteur au départ par les éphémérides du jeu, sans présumer des ombres du relief local.
+`PROMO_S` permet un aperçu plus court ; le rythme cinématique prévu est celui des 120 s.
+
+```bash
+PROMO_WAIT=1 bun run e2e promo-landscape-earth
+PROMO_RES=1080 PROMO_HDR=1 PROMO_PIXEL_RATIO=2 PROMO_SCALE=1 PROMO_WAIT=1 bun run e2e --remote promo-landscape-earth
+```
+
+Sortie distincte : `remote-results/promo-landscape-earth/` ; trois images par lieu aux 10 %, 50 % et 90 % du plan
+(`landscape-01-1.png`…`landscape-12-3.png`) et leur index `landscapes.json`, pour examiner la progression du cadrage.
+Les coordonnées de visée de plusieurs reliefs ont été recoupées :
+[Olstinden](https://www.mindat.org/feature-9143617.html),
+[Cuernos del Paine](https://en.wikipedia.org/wiki/Cuernos_del_Paine),
+[lac Moraine](https://toponymes.rncan.gc.ca/search-place-names/unique?id=IALHP&wbdisable=true),
+[Ti Tốp](https://en.wikipedia.org/wiki/Ti_T%E1%BB%91p_Island) et
+[Mitre Peak](https://en.wikipedia.org/wiki/Mitre_Peak).
+Le relief, les données disponibles, la lumière et la beauté des compositions restent **à vérifier en jeu** ;
+ces coordonnées ne constituent pas une preuve de visibilité ni de dégagement des parcours.
+
 **En ligne de commande** (`scripts/e2e.ts` transmet `PROMO_*` et `E2E_RECORD` à kerr-mini depuis le 3 déc. 2026 ; avant, aucune
 variable du tableau de bord n'y arrivait) :
 
@@ -341,3 +383,62 @@ orbite basse au-dessus de chaque lieu à chaque saut d'horloge), des plans `path
 - **L'attente des données depuis l'orbite** : sans scène proche (au-dessus de 12 km), ni la couche lointaine ni les cellules ne sont
   dessinées, et `readiness` ne les attend plus ; il les cite dans ses `notes`. Avant ce correctif, les deux plans en orbite
   attendaient environ 3,7 s par image des cellules « hors borne » qui ne viennent jamais, soit 26 des 86 minutes du final.
+
+## 13. Arc-en-ciel, coucher réfracté et mirages (7 décembre 2026)
+
+`scripts/media/promo-earth-effects.e2e.test.ts`, recettes dans `tests/e2e/lib/promo-earth-effects.ts` :
+**76 secondes**, six plans, caméra libre uniquement terrestre, aucun appareil visible.
+
+| Plan | Durée | Recette réutilisée |
+|---|---|---|
+| Arc-en-ciel large sur le détroit de Gibraltar | 12 s | `sky-showcase` : Tarifa, 400 m MSL, Soleil à ~8,6° dans le dos ; pluie 0,7, couche haute et fragmentée (2 000–4 500 m, couverture 0,5), travelling de quelques dizaines de mètres |
+| Couleurs sur le bord de l’averse | 10 s | seconde longitude du même secteur, visée décalée de 34° vers une branche de l’arc, champ de 36° |
+| Rayons crépusculaires entre les cumulus | 12 s | `sky-showcase` et `sunset-sun-rays` : couche fragmentée de 1 500–3 200 m ; Soleil de 4° à 1,5°, glissé lent au-dessus du détroit |
+| Le disque solaire réfracté | 14 s | `refraction-wgs84` et `mirage-sun` : au large de Biarritz, 30 m MSL, champ de 2°, Soleil de +0,2° à −0,65° ; modèle atmosphérique ordinaire |
+| Soleil en oméga sur mer chaude | 14 s | `mirage-sun` / R6 : `settings.mirage = "warmSea"`, même œil à 30 m et même champ, Soleil de −0,39° à −0,56° dans la zone du repli |
+| Soleil étagé dans une inversion | 14 s | `mirage-tables` / R6 : `settings.mirage = "inversion"`, œil et champ constants, Soleil de −0,29° à −0,5° |
+
+Les heures sont résolues par les éphémérides du jeu, dans une fenêtre de coucher bornée ; une fenêtre qui ne croise pas
+l’élévation demandée échoue. Le warp donne chaque intervalle solaire complet même si `PROMO_S` raccourcit le film.
+Aucun pré-roll ne consomme le début du phénomène. Les gros plans restent fixes pour conserver la table de mirage du
+même œil et permettre de lire les déformations du disque. Leur exposition est mesurée puis tenue à −1,5 EV de la mesure,
+avec bloom coupé. Le sous-échantillonnage du ciel est imposé à ×1, les reflets d’objectif et le flou de mouvement coupés ;
+les autres réglages `PROMO_*` sont ceux de `promo-earth`.
+
+La météo est **composée pour le film**, pas téléchargée comme une observation : une `WeatherState` de source `preset`
+est injectée par la même entrée `weatherReal` que `sky-showcase`. Cette source évite une grille de prévision qui changerait
+la couche voulue. Une image de coupure par temps clair précède son installation pour éviter le fondu de météo de 20 s.
+Le shader garde ses vrais masques de pluie et ses vraies ombres : aucun `TUNE_GSKIP` ne force l’arc-en-ciel partout.
+
+Les mirages sont les **profils illustratifs** déjà proposés par les réglages du jeu, avec dispersion par couleur.
+Le film attend leur publication (`mirageNow`) au profil **et à la hauteur MSL de l’œil**, puis contrôle les tables,
+le raster, la météo, la réfraction, les erreurs JS/GPU et la stabilité des réglages. Le code étudié dessine ici les
+**mirages du Soleil** ; les mirages du terrain restent un chantier distinct (R6, suite). L’ondulation thermique générale
+de l’air n’est pas ajoutée : `heatHaze` appartient actuellement à l’échappement des jets.
+
+```bash
+PROMO_WAIT=1 bun run e2e promo-earth-effects
+PROMO_S=12 PROMO_WAIT=1 bun run e2e promo-earth-effects # aperçu des six phénomènes, intervalles solaires conservés
+PROMO_HDR=1 PROMO_PIXEL_RATIO=2 PROMO_SCALE=1 PROMO_WAIT=1 bun run e2e --remote promo-earth-effects
+```
+
+Sortie : `remote-results/promo-earth-effects/`, `film.mp4` ou `film-hdr.mp4`, `cuts.json`, `effects.json`
+(plans, dates, warp, profils et télémétrie), et 18 images nommées par effet, aux 10/50/90 % de chaque plan.
+Les délais de données abandonnés sont rapportés comme dans `promo-earth`. **Un film réussi prouve la préparation
+et la capture ; il ne prouve pas à lui seul que l’arc-en-ciel est visible ou que la silhouette est belle.**
+Il faut examiner les images à pleine définition et les mouvements à la cadence du film.
+
+**Correction de l’attente (7 décembre, 13:42 UTC)** : le run `20261207-142905-dash-142905` a échoué avant l’image 0,
+après 60 s sur le prédicat global des tables. Les constructeurs CPU avancent par tranches dans `writeParams` ; une scène
+figée/convergée peut ne plus le rappeler. La préparation demande désormais `touch()` et un lot de huit images `converge(8)`,
+sans pas de simulation ni image capturée, jusqu’à publication. Le plafond reste **60 s**. Chaque condition et les positions
+des constructeurs sont journalisées, le dernier état gardé dans `<effet>-air-wait.json`, et une erreur les détaille.
+`earthEffectAirReady` refuse aussi les tables désactivées et celles d’un autre profil ou d’une autre hauteur (témoins unitaires).
+
+**Aperçu HDR10 réussi sur kerr-mini** : run `20261207-143734-effects-air-check`, 3 s / 72 images, les six plans et leurs
+18 captures, aucun écart de réglage, aucune erreur JS/GPU. Diagnostic : transmittance prête, réfraction encore à 974/4 096
+entrées du limbe au premier relevé ; ensuite publiée à `10133` / `15.0` / `0.50`, compteur de film toujours à 0.
+Profils `warmSea@30.0` et `inversion@30.0` publiés. **PROMO_WAIT=0** pour cet aperçu : plusieurs données du décor étaient
+encore manquantes ; ce n’est ni le final de 76 s ni une validation finale de qualité. Les arcs sont partiels sur les images
+examinées et les expositions des mirages restent à juger au rythme normal. L’avertissement de `git pull` du clone distant
+n’a pas empêché l’envoi par rsync ni l’exécution du code courant ; aucun stash ni changement du clone distant effectué.
