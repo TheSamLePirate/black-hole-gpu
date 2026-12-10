@@ -109,7 +109,7 @@ l'état d'une mission ou d'un combat **non sauvé, dit** ; le réseau **« entre
 - les photos en cartes postales et « voir depuis la photo » ;
 - les scans ODM.
 
-Un paquet KMZ + manifeste est fabriqué par l'atelier, un dépôt à part sur ce Mac (T0–T5), et lu par le SIG (D0–D7). Plan seulement, rien d'implémenté. Décisions S1–S7 de Sam prises, Q1–Q11 ouvertes.
+Un paquet KMZ + manifeste est fabriqué par l'atelier, un dépôt à part sur ce Mac (T0–T5), et lu par le SIG (D0–D7). Plan seulement, rien d'implémenté. Décisions S1–S12 de Sam prises ; le drone est un sujet de la caméra (nacelle, autour, poursuite, réalisateur), un modèle générique fait dans le code, ▶ autorisé en vol. GO donné : T0 + D0 en cours.
 
 ## Journal
 

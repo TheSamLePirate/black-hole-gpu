@@ -41,13 +41,13 @@ Trois sortes d'objets SIG nouvelles suffisent :
 
 | Objet | Format porteur | Ce que le joueur en fait |
 |---|---|---|
-| **Trace** | KML `gx:Track` (temps, position, angles), **ou toute trace GPX horodatée** | La voir en 3D à sa hauteur, avec rideau et ombre au sol. **▶ dans son calque** : la caméra du jeu suit la trace avec l'attitude de la caméra du drone, au temps du vol (pause, ⏮, vitesse, position dans le temps). |
+| **Trace** | KML `gx:Track` (temps, position, angles), **ou toute trace GPX horodatée** | La voir en 3D à sa hauteur, avec rideau et ombre au sol. **▶ dans son calque** : le drone (un modèle générique) revole sa trace avec son attitude. Pause, ⏮, vitesse et barre de temps. Plusieurs vues :<ul><li>sa nacelle, avec son champ et le regard libre ;</li><li>autour, poursuite, tour, réalisateur.</li></ul>En vol, il passe dans l'espace aérien du joueur. |
 | **Photo** | KML `PhotoOverlay` (caméra, champ, image) | Une carte postale dans la scène, avec son cadre et sa pyramide de visée. **« Voir depuis la photo »** : la caméra prend la pose et le champ de la photo, la photo se fond sur le rendu. |
 | **Scan** | `Model` KML → GLB en repère local est-nord-haut, sans Draco, textures KTX2, niveaux de détail | Le maillage d'OpenDroneMap posé sur le relief, à la bonne hauteur, masquant les bâtiments génériques du jeu sous lui |
 
 **La lecture est un comportement du calque, pas un mode de jeu.**
 - Elle se range à côté des animations d'objets SIG : un automate de plus dans `src/gis/`, ses réglages gardés avec le projet, son horloge avancée par celle du jeu.
-- Elle place la caméra libre par le chemin qui existe déjà pour les films : `filmEye`, pose géodésique, sans amortissement, appelée à chaque image.
+- Elle publie le drone comme un **sujet de la caméra** (`drn:`), comme le trafic. Les vues de sujet existantes le suivent : autour, poursuite, à bord avec le regard libre, tour. Il y ajoute sa vue de nacelle, sur le modèle des caméras de l'ISS, et un réalisateur repris des fonctions pures du replay.
 
 **L'atelier fabrique un paquet KMZ**, que Google Earth ouvre aussi (contrôle indépendant). Il porte un manifeste `kerr-drone.json` avec les hauteurs ellipsoïdales exactes et leur provenance. Le jeu lit aussi une trace KML ou GPX venue d'ailleurs, avec un statut de précision moindre.
 
@@ -103,9 +103,9 @@ L'atelier reprojette donc chaque sommet (T4).
 | Import, projet gardé | SIG : URL, fichiers glissés, KMZ lu comme hostile (`gis/zip.ts`), projet en IndexedDB « kerr-gis » (`gis/store.ts`), ressources gardées hors ligne | sorte « paquet drone » (manifeste) |
 | Trace | <ul><li>GPX → GeoJSON (`gis/gpx.ts`) **posé au sol**, `ele` et `time` gardés en attributs texte ;</li><li>KML `gx:Track` **noté « non dessiné »** (`gis/kml.ts:138`) ;</li><li>lignes drapées au sol par `gis drape` (F1b) ;</li><li>marques à leur hauteur (`gis/marks.ts`) ;</li><li>extrusion seulement des polygones (`model-mesh.ts:325`).</li></ul>Les traînées (`contrails.ts`, `ship.wgsl` `trailVs`) sont des rubans face à la caméra, mais **seulement avec un appareil piloté**. | **lignes à leur hauteur** ; le temps par point ; le rideau d'une ligne |
 | Lecture dans un calque | **Animations des objets SIG** (`gis/anim-play.ts`, `ui/gis-panel.ts:2343`) : ▶/⏸, ⏮, clip, mode (boucle, une fois, aller-retour), déclencheur (toujours, proche, sélectionné, à la demande), vitesse −10…10, temps. Réglages gardés avec le projet (`GisAnimKept`), horloge avancée par celle du jeu, arrêtée en pause, pas d'au plus 0,25 s. `__bh` et TARS les pilotent. | une lecture de **trace** sur le même modèle, qui mène la caméra |
-| Placer la caméra à chaque image | **`__bh.filmEye(lat, lon, hM, cap, tangage, champ, roulis, corps)`** (`main.ts:10665`, BH-API `film.eye`) :<ul><li>pose géodésique, h ellipsoïdale, roulis ;</li><li>`rig.cut` : pas de virage amorti vers la nouvelle visée. L'historique temporel n'est **pas** remis à zéro (`controller/rig.ts:238`), donc l'appel à chaque image est sain, et les films promo le font déjà ;</li><li>avec un appareil piloté, passe d'abord en spectateur.</li></ul>`settings.fov` est le **champ vertical** (`settings.ts:198`). | une monture nommée « suivre la trace » : ses refus, sa sortie, le champ du joueur rendu |
+| Placer la caméra à chaque image | **`__bh.filmEye(lat, lon, hM, cap, tangage, champ, roulis, corps)`** (`main.ts:10665`, BH-API `film.eye`) :<ul><li>pose géodésique, h ellipsoïdale, roulis ;</li><li>`rig.cut` : pas de virage amorti vers la nouvelle visée. L'historique temporel n'est **pas** remis à zéro (`controller/rig.ts:238`), donc l'appel à chaque image est sain, et les films promo le font déjà ;</li><li>avec un appareil piloté, passe d'abord en spectateur.</li></ul>`settings.fov` est le **champ vertical** (`settings.ts:198`). | (après la dernière analyse : la lecture passe par les vues de sujet, pas par `filmEye` ; voir D2) |
 | Préparer les données d'un trajet | `studio/readiness.ts` `prepareRoute(track, tell, signal, near)`, `studio/route.ts` `trackOf`/`routeCells`, `__bh.sys.flightReady({ track })`. Déjà utilisés hors du Studio (`renderdialog.ts:1101`). | les appeler avec la trace avant ▶ |
-| Plans extérieurs | `camera/subjectcam.ts:59` `subjectPose` (poursuite, autour, tour) sur les sujets de `targeting.ts:52–67` | un sujet `drn:` si Sam veut voir le drone de l'extérieur (§9) |
+| Vues sur un engin (sujets) | `camera/subjectcam.ts` :<ul><li>autour, poursuite, **à bord (le glisser tourne la tête : `subjectLook`)**, tour, groupe ;</li><li>sujets publiés par `craftSubjects` (`main.ts:2993` : `trf:`, `msl:`, `bmb:`, `ejc:`…) ;</li><li>fenêtre Caméra « Caméra sur… » (`ui/camerapanel.ts:861`).</li></ul>Une caméra d'engin avec sa propre visée et son champ, champ du joueur gardé puis rendu : les caméras de l'ISS (`issCameraFrame`, `subjectcam.ts:150`). Un réalisateur sur une bande connue d'avance : fonctions pures de `game/replay.ts` (`directorShot`, `shotPose`). | le sujet `drn:` et ses axes de caméra ; une taille minimale par sorte d'engin (`lenM = max(longueur, 5 m)`) ; le réalisateur sur un sujet |
 | Objets 3D | glTF/GLB et COLLADA lus dans un worker, posés sur le WGS84, ombres portées et reçues, transparences, animations, sélection, masquage des bâtiments J8 et du mobilier sous l'objet (`gis/models3d.ts`, passe de l'appareil E12a). Un GLB glissé seul est posé au centre de la vue (`service.ts` `addModelFile`), son géoréférencement non lu. | **Draco**, `CESIUM_RTC`, **textures > 512²**, niveaux de détail, conflit avec le sol. Le paquet passe par un `Model` KML (`Location`, `Orientation`), qui existe. |
 | Photo | KML `PhotoOverlay` **noté « non dessiné »** (`gis/kml.ts:135`) | le rendu et « voir depuis la photo » |
 | Textures compressées | `system/ktx2.ts` + worker : KTX2 → BC7/ASTC, sinon RGBA8 ; les textures du F-35 en KTX2 | `KHR_texture_basisu` dans le glTF du SIG |
@@ -241,26 +241,43 @@ Mode normal : un e2e par lot, headless sur ce Mac, une seule charge IGN à la fo
   - `idle → preparing → playing ⇄ paused → ended`, plus `refused` ;
   - une seule autorité, appelée par le calque, `__bh.gis.track` et TARS ;
   - réglages gardés avec le projet (temps, vitesse, boucle, point de vue).
-- **La caméra.** À chaque image, la caméra libre est posée par le chemin de `filmEye` (une fonction commune, pas une copie) :
-  - position et attitude de la caméra de l'échantillon ;
-  - champ vertical du mode de prise (42,9° en 16:9 pour l'exemple A), ou celui du joueur (§9).
+- **Le drone devient un sujet de la caméra** (révision après la dernière analyse, S8–S12).
+  - La pose du drone à l'instant de la lecture est publiée comme un sujet **`drn:<calque>`** dans `craftSubjects` (`main.ts:2993`), comme le trafic `trf:`, les missiles `msl:` ou le pilote éjecté `ejc:`. Elle comprend : place, vitesse, axes du drone, longueur 0,35 m, et **axes de sa caméra**.
+  - Le drone entre ainsi dans la liste des cibles et dans la fenêtre Caméra (« Caméra sur… », `ui/camerapanel.ts:861`).
+  - La caméra n'est pas posée par `filmEye` : ce sont les vues de sujet (`camera/subjectcam.ts`) qui la placent.
+- **Les vues** (S8), choisies dans la fenêtre Caméra :
+  - **Nacelle.** La vue « à bord » du drone prend la ligne de visée de la nacelle et son champ, sur le modèle des caméras de l'ISS (`issCameraFrame` : monture, visée, champ sur les axes de l'engin, champ du joueur gardé dans `fov0` et rendu en sortant). **Le glisser tourne le regard** (`subjectLook`, déjà là : S9), et un clic sur la vue le rend à la nacelle.
+  - **Autour, poursuite, tour.** Les vues existantes, avec une **taille minimale par sorte d'engin**. Aujourd'hui `lenM = max(longueur, 5 m)` cadre un drone de 0,35 m comme un engin de 5 m : trop loin.
+  - **Réalisateur.** La trace étant connue d'avance, les fonctions pures du replay du vol (`game/replay.ts` : `startShot`, `shotPose`, `directorShot` ; poursuite, orbite, passage) servent sur une `FlightTape` remplie par la trace. Seules ces fonctions sont reprises : ni le lecteur `ReplayPlayer`, ni son interface.
+- **Le modèle du drone** (S10).
+  - Un quadricoptère générique **fait dans le code** (`src/gis/drone-model.ts`, maillage du SIG) : corps, quatre bras, moteurs, nacelle et caméra, patins, et des disques d'hélice flous en transparence tramée (G4-3D) qui tournent. Environ 3 000 triangles, aucune marque, aucun fichier à télécharger.
+  - Dessiné par la passe de l'appareil comme un objet SIG **mobile** : son ancre et ses axes viennent de la lecture à chaque image. Il est éclairé et ombré, et compte dans les 24 objets SIG proches.
+- **Avec un appareil piloté** (S12), ▶ est autorisé : le drone vole dans l'espace aérien, sur sa trace, la caméra restant à l'appareil. Il suffit que le SIG en vol (`gisFlight`) et le ✈ du calque soient allumés. Le spectateur peut le prendre comme sujet, comme le trafic. Il n'a pas de collision, ni de place au radar ou au TCAS.
+- **Le champ** est celui du drone dans la vue Nacelle (S11) : vertical du mode de prise, 42,9° en 16:9 pour l'exemple A. Celui du joueur est rendu en quittant la vue.
+- **L'horloge de la lecture.**
+  - Avec « heure du vol » allumée : la lecture *est* l'heure de la scène moins le début du vol. Le Soleil avance avec elle, et ×4 avance aussi la scène.
+  - Éteinte : la lecture a sa propre horloge, avancée par celle du jeu.
 
-  Le champ et la pose d'avant sont rendus à la fin, si le joueur le choisit (§9).
+  Dans les deux cas, la pose publiée est celle de l'instant que l'image montre (le décalage d'une image déjà corrigé pour le trafic : `subjectStep`, `frameEnd`).
 - **Interpolation :**
   - position : Hermite sur les vitesses du journal ;
   - attitude : quaternions continus (squad), sans à-coup aux échantillons ;
   - **trou** de plus de 0,5 s : coupe franche, jamais une ligne inventée.
 - **Préparation avant ▶** : `prepareRoute` sur la trace (cellules, scène proche), annoncée dans la ligne d'état avec ce qui manque. Pour quelques kilomètres de vol de drone, la préparation est locale, mais son temps se mesure (RV8 a vu 133 s pour 10 s de F-35 rapide sur Paris).
-- **Refus et sorties :**
-  - ▶ est refusé avec un appareil piloté, sauf si Sam veut le spectateur (§9) ;
+- **▶ en caméra seule** démarre la lecture et met la caméra sur le drone, dans la dernière vue choisie (Nacelle la première fois).
+- **Sorties :**
   - ⌫ arrête la lecture et laisse la caméra libre à sa pose ;
   - Escape ferme d'abord la fenêtre au premier plan (V5a) ;
-  - prendre un appareil arrête la lecture ;
-  - souris et clavier : §9.
+  - prendre un appareil ne l'arrête pas : le drone continue dans l'espace aérien (S12) ;
+  - quitter la cible, retirer le calque ou cacher le SIG l'arrête.
 - **Passage :**
-  - e2e `drone-play` : la vue à 3 instants de la trace d'essai, pose lue par `__bh` égale à l'échantillon (1 cm, 0,05°) ;
-  - ⏸, glisser le temps, ×4, fin ;
-  - ⌫ en lecture : caméra immobile, aucun appareil touché ;
+  - e2e `drone-play` :
+    - vue Nacelle à 3 instants de la trace d'essai, pose lue par `__bh` égale à l'échantillon (1 cm, 0,05°) ;
+    - regard libre au glisser, puis rendu à la nacelle ;
+    - poursuite, autour, réalisateur : le drone dans l'image, cadré (son rectangle mesuré) ;
+    - ⏸, glisser le temps, ×4, fin ;
+    - ⌫ en lecture : caméra immobile, aucun appareil touché ;
+    - en F-35 avec le SIG en vol : le drone vole sur sa trace, l'avion inchangé ;
   - unitaires d'interpolation et du trou.
 
 ### D3 · Les photos en cartes postales
@@ -311,12 +328,12 @@ Mode normal : un e2e par lot, headless sur ce Mac, une seule charge IGN à la fo
 ### D6 · Les preuves
 
 - **Explorateur `tests/verify/track-play-explore.test.ts`**, sur le vrai `TrackPlay` et le vrai chemin de pose. Son alphabet est fait des entrées du joueur, de TARS et de `__bh` : charger, ▶, ⏸, glisser, vitesse, point de vue, ⌫, Escape, changer de mode, prendre un appareil, retirer le calque. Ses invariants :
-  - TRK-1 : en lecture, la pose de la caméra est l'échantillon interpolé ;
+  - TRK-1 : en lecture, le sujet `drn:` est l'échantillon interpolé. En vue Nacelle sans regard libre, la caméra est la sienne ;
   - TRK-2 : ⌫ arrête toute lecture, et la caméra reste à sa pose ;
-  - TRK-3 : aucun appareil, aucun temps simulé, aucun réglage du joueur n'est changé ; l'heure et le champ sont rendus selon l'option ;
+  - TRK-3 : la lecture ne change aucun appareil, ni le temps simulé hors de l'option « heure du vol », ni les réglages du joueur. Le champ est rendu en quittant la Nacelle, et l'heure en fin de lecture ;
   - TRK-4 : la recherche reste bornée, et un trou n'est jamais interpolé ;
-  - TRK-5 : prendre un appareil, quitter le SIG ou retirer le calque arrête la lecture ;
-  - TRK-6 : SIG fermé = aucune passe.
+  - TRK-5 : retirer le calque ou cacher le SIG arrête la lecture ; prendre un appareil ne touche ni la lecture ni l'appareil ;
+  - TRK-6 : SIG fermé = aucune passe, aucun sujet `drn:`.
 - Inscriptions :
   - registre `src/verify/explorers.ts` ;
   - domaine de mutation `track` (90 %) ;
@@ -375,19 +392,21 @@ Chaque lot écrit son coût mesuré (GRAPHICS-PIPELINE §8).
 | S5 | **La bande de sol du scan est rognée dans l'atelier** (T4) : le jeu ne change pas son sol différé. |
 | S6 | **Draco est décodé dans l'atelier** (T4) : le jeu continue de le refuser avec sa raison, « convertir avec l'atelier ». |
 | S7 | **Les modifications de `black-hole-gpu` se font sur la branche `sig-drone`.** |
+| S8 | **Deux sortes de vues pendant ▶** : la caméra de la nacelle, et le drone vu avec sa position et son attitude, avec les vues de caméra habituelles d'un avion (autour, poursuite, réalisateur…). |
+| S9 | **Regard libre** pendant la lecture. |
+| S10 | **Voir le drone de l'extérieur : oui**, avec un modèle simple mais réaliste, peu coûteux. |
+| S11 | **Le champ du drone** dans la vue de la nacelle. |
+| S12 | **▶ autorisé avec un appareil piloté** : le drone vole dans l'espace aérien. |
 
-### 9.2 Questions encore ouvertes (propositions)
+### 9.2 Points tranchés par défaut (à dire à Sam, révisables)
 
-| # | Question | Proposition |
+| # | Choix | Pourquoi |
 |---|---|---|
-| Q1 | Le point de vue pendant ▶ | **La caméra de la nacelle** (ce que le drone filmait) par défaut ; au choix dans la fiche : « le drone » (son attitude, caméra fixe vers l'avant, roulis compris) |
-| Q2 | Le joueur bouge la souris pendant la lecture | **Le regard se libère autour de la trace** (comme un passager) et un clic sur ⟲ le rend à la nacelle ; ⌫ arrête tout |
-| Q3 | Voir le drone de l'extérieur (poursuite, autour) | **Plus tard** : demande un modèle de drone générique sans marque ; la caméra de la nacelle d'abord |
-| Q5 | Le champ pendant la lecture | **Celui de la caméra du drone** (42,9° vertical), rendu à la fin ; option « mon champ » |
-| Q6 | ▶ avec un appareil piloté (SIG en vol) | **Refusé avec sa raison** (comme ce qui déplace la caméra libre en vol aujourd'hui) |
-| Q7 | Données d'essai dans le dépôt public | **Synthétiques sur un lieu public** ; les vrais vols seulement sur ce Mac |
-| Q8 | Rendu des lignes en altitude | Passe **`gis lines`** après `display`, confirmée par la mesure à l'ouverture de D1 |
-| Q11 | Ordre des lots | T0 → D0 → T1 + D1 → D2 → T3 + D3 → T4 + D4 → D5 → D6/D7. La trace et ▶ d'abord : ils portent toute la chaîne des datums et du temps. |
+| Q7 | Données d'essai **synthétiques sur un lieu public** ; les vrais vols seulement sur ce Mac | dépôt public |
+| Q8 | Lignes en altitude par une passe **`gis lines`** après `display`, confirmée par la mesure à l'ouverture de D1 | traits nets, largeur en pixels, SIG fermé = 0 |
+| Q11 | Ordre : T0 → D0 → T1 + D1 → D2 → T3 + D3 → T4 + D4 → D5 → D6/D7 | la trace et ▶ portent toute la chaîne des datums et du temps |
+| Q12 | Le drone sans collision, ni radar, ni TCAS | c'est un replay visuel, pas un trafic simulé |
+| Q13 | Le modèle du drone fait dans le code, sans fichier ni marque | aucune licence ni téléchargement, coût borné |
 
 ## 10. Limites et précautions
 
