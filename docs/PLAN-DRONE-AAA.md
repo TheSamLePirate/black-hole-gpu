@@ -414,6 +414,15 @@ Mode normal : un e2e par lot, headless sur ce Mac, une seule charge IGN à la fo
 >   Ces écarts mêlent le scan et l'allumage de la passe de l'appareil, sans autre objet en caméra libre ; non séparés, bruit de
 >   plusieurs ms d'un passage à l'autre. La mémoire GPU des images est celle de `gisPictureStats` ; le reste non mesuré.
 >   Le vrai scan n'a pas été passé sur kerr-mini (le paquet ne quitte pas ce Mac).
+> - **Photos du même endroit (10 déc., à la demande de Sam)** : l'atelier pose les images de la reconstruction par OpenSfM
+>   (`photo-odm.ts`, `scan-odm --photos N`, `6ac5c04` : images non distordues, centre −Rᵀt et attitude depuis la rotation de la
+>   vue, hauteurs sur le datum du scan — le raffinement SfM de T3, source `sfm`). e2e `drone-scan` étape 8 sur le vrai scan et
+>   trois de ses photos (run `20261210-061347`, repassé à l'identique après `-060622`) : « voir depuis la photo » tombe sur le scan
+>   à **0,68°, 0,38° et 0,17°** (corrélation des gradients sur tous les décalages, `tests/e2e/lib/photo-align.ts`, témoins A/A,
+>   décalage connu et bruit dans `tests/photo-align.test.ts`) ; chaque photo plus semblable à la vue sous elle (0,13–0,23) qu'à
+>   celles des deux autres (0,08–0,12). La chaîne entière — pose SfM, UTM → WGS84, biais LiDAR, N EGM2008, origine du scan, caméra
+>   du jeu — tient donc sous 1°. Défauts propres au scan vus au rideau : textures de deux vidéos (janvier, juin) en patchwork,
+>   arbres en blocs, un toit voisin mal reconstruit.
 
 ### D5 · TARS et `__bh`
 

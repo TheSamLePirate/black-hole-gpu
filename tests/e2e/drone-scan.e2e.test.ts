@@ -3,6 +3,7 @@ import { mkdirSync } from "node:fs";
 import { readDronePackage } from "../../src/gis/drone-package";
 import { unzip } from "../../src/gis/zip";
 import { App, E2E, stopServer } from "./lib/app";
+import { alignGrids, type Grid, gridOf } from "./lib/photo-align";
 import { type Pixels, readPng } from "./lib/png";
 
 // contract — A drone's scan in the GIS (docs/PLAN-DRONE-AAA.md D4): a kerr-drone package's scan — by default the workshop's synthetic
@@ -18,7 +19,11 @@ import { type Pixels, readPng } from "./lib/png";
 //     above (no z-fighting with the game's ground);
 //   - its cost: the frame's GPU time with it and without (its layer hidden — the buildings it replaces back: a net cost), its pictures'
 //     and the ship's bytes.
-// Steps: 1 boot · 2 import · 3 all in · 4 posed · 5 masking · 6 its foot · 7 cost · 8 errors.
+//   - its photos, when its package has some (a real one: the reconstruction's own pictures, posed by it — the workshop's
+//     photo-odm.ts): « voir depuis la photo » on the scan; the photo against the view under it, their gradients' correlation over
+//     every shift (lib/photo-align.ts, its witnesses in tests/photo-align.test.ts): the best shift, in degrees, is the
+//     misalignment of the photo's pose, the scan's place and the game's datum together.
+// Steps: 1 boot · 2 import · 3 all in · 4 posed · 5 masking · 6 its foot · 7 cost · 8 photos · 9 errors.
 // Shots in remote-results/drone-scan/. Each failed check is collected (the test goes on) and said at the end.
 // One IGN-heavy e2e at a time across the two Macs. Duration: ~6–10 min on this Mac.
 // Done when: the eight steps said.
@@ -110,7 +115,17 @@ test.skipIf(!E2E)(
         `footprint ${outer.length} piece(s) over ${span.toFixed(0)} m`,
     );
     const app = await App.boot({ width: 1440, height: 900, hash: HASH, tiles: true });
-    app.steps(["1 · démarrage", "2 · l'import", "3 · tout chargé", "4 · posé", "5 · masquage", "6 · son pied", "7 · coût", "8 · erreurs"]);
+    app.steps([
+      "1 · démarrage",
+      "2 · l'import",
+      "3 · tout chargé",
+      "4 · posé",
+      "5 · masquage",
+      "6 · son pied",
+      "7 · coût",
+      "8 · les photos",
+      "9 · erreurs",
+    ]);
     const cam = () =>
       app.js<Cam>(`(() => { __bh.touch(); const F = __bh.gis.camera();
         const c = [...document.querySelectorAll("canvas")].sort((a, b) => b.clientWidth * b.clientHeight - a.clientWidth * a.clientHeight)[0];
@@ -418,7 +433,72 @@ test.skipIf(!E2E)(
       await app.stepDone(`net ${dScan.toFixed(2)} ms`, problems.length === 0);
 
       // ---------------------------------------------------------------- 8
-      await app.step("8 · erreurs");
+      await app.step("8 · les photos");
+      const shots8: { name: string; dx: number; dy: number; deg: number; r: number; r0: number; cross?: number }[] = [];
+      const grids8: { a: Grid; b: Grid }[] = [];
+      if (!pkg.manifest.photos.length) console.log("  (no photo in this package: the step passed by)");
+      else {
+        type Row = { id: string; name: string; pose: { vfov: number } | null; picture: boolean };
+        const rows = await app.js<Row[]>("__bh.gis.photos.list()");
+        check(rows.length === pkg.manifest.photos.length, `its ${pkg.manifest.photos.length} photos listed (${rows.length})`);
+        for (const [i, row] of rows.entries()) {
+          const tag = `photo ${i + 1}`;
+          check(
+            (await app.js<string | null>(`__bh.gis.photos.view(${JSON.stringify(row.id)}, { opacity: 0, wipe: 1 })`)) === null,
+            `seen from ${tag}`,
+          );
+          await allIn(`seen from ${tag}`);
+          await freezeShot(`${OUT}/8-${i + 1}-rendu.png`);
+          await app.js("__bh.gis.photos.set({ opacity: 1 })");
+          await freezeShot(`${OUT}/8-${i + 1}-photo.png`);
+          await app.js("__bh.gis.photos.set({ opacity: 1, wipe: 0.5 })");
+          await freezeShot(`${OUT}/8-${i + 1}-rideau.png`);
+          const box = (await app.js<{ box: Rect | null }>("__bh.gis.photos.state()")).box;
+          const bar =
+            await app.js<Rect | null>(`(() => { const b = document.querySelector('[data-testid="photo-view-close"]')?.parentElement?.getBoundingClientRect();
+            return b ? { x: b.left - 4, y: b.top - 4, w: b.width + 8, h: b.height + 8 } : null; })()`);
+          const over = [...(await domRects()), ...(bar ? [bar] : [])];
+          const Rn = await png(`${OUT}/8-${i + 1}-rendu.png`),
+            Ph = await png(`${OUT}/8-${i + 1}-photo.png`);
+          const iw = await app.js<number>("innerWidth");
+          if (!box || !row.pose) {
+            check(false, `${tag}: its box on the screen and its pose (${JSON.stringify(box)})`);
+            continue;
+          }
+          const step = 4;
+          const skip = (x: number, y: number) => over.some((r) => inRect(r, x, y));
+          const a = gridOf(Ph, box, Ph.width / iw, step, skip),
+            b = gridOf(Rn, box, Rn.width / iw, step, skip);
+          const al = alignGrids(a, b, 15);
+          grids8.push({ a, b });
+          const deg = (Math.hypot(al.dx, al.dy) * step * row.pose.vfov) / box.h;
+          shots8.push({ name: row.name, dx: al.dx * step, dy: al.dy * step, deg, r: al.r, r0: al.r0 });
+          console.log(
+            `  ${tag}: the view under it against the photo — best shift ${al.dx * step}, ${al.dy * step} px (${deg.toFixed(2)}°), correlation ${al.r.toFixed(3)} there, ${al.r0.toFixed(3)} unshifted`,
+          );
+          // (a real photo against a mesh's render correlates low — its gravel, leaves and light the mesh has not: 0.13–0.23 on a
+          // real scan, 10 Dec 2026 —; the witness that it means something is the next check, against the other poses' views)
+          check(al.r > 0.1, `${tag}: the view under it like the photo (correlation ${al.r.toFixed(3)})`);
+          check(deg < 1, `${tag}: within 1° of it (${deg.toFixed(2)}°)`);
+          await app.js("__bh.gis.photos.close()");
+        }
+        // (the negative witness on the real data: each photo against the views under the other photos — the same place, other
+        // poses —: less alike than against its own)
+        if (grids8.length >= 2)
+          for (const [i, g] of grids8.entries()) {
+            const cross = Math.max(...grids8.filter((_, j) => j !== i).map((o) => alignGrids(g.a, o.b, 15).r));
+            shots8[i]!.cross = cross;
+            check(
+              shots8[i]!.r > cross,
+              `photo ${i + 1}: more like the view under it than the others' (${shots8[i]!.r.toFixed(3)} > ${cross.toFixed(3)})`,
+            );
+          }
+      }
+      await Bun.write(`${OUT}/photos.json`, JSON.stringify(shots8, null, 1));
+      await app.stepDone(`${shots8.length} photo(s)`, problems.length === 0);
+
+      // ---------------------------------------------------------------- 9
+      await app.step("9 · erreurs");
       const errs = await app.js<string[]>("(__bh.errors?.() ?? []).map(String)").catch(() => [] as string[]);
       check(!errs.length, `no page error (${errs.slice(0, 3).join(" | ")})`);
       await app.stepDone("fin", problems.length === 0);

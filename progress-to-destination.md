@@ -113,6 +113,21 @@ Un paquet KMZ + manifeste est fabriqué par l'atelier, un dépôt à part sur ce
 
 ## Journal
 
+### 2026-12-10 06:21 UTC — D4 : les photos du drone sur son scan, alignées à moins de 1° (branche `sig-drone`)
+
+- **Contribution** : PLAN-DRONE-AAA D3 + D4 (le raffinement SfM de T3) ; l'outil d'alignement de D3 devient une mesure
+  (§19 « expérience complète » : la réalité contre le jeu, sur un même datum).
+- **Changements** : atelier `photo-odm.ts` (+ test d'attitude contre `attitudeAxes` du jeu), `scan-odm --photos N` (`6ac5c04`) ;
+  jeu : `tests/e2e/lib/photo-align.ts`, `tests/photo-align.test.ts` (témoins A/A, décalage connu, bruit), étape 8 de
+  `tests/e2e/drone-scan.e2e.test.ts` ; plan D4, E2E-CATALOGUE. Aucun fichier de `src/` changé.
+- **Preuve** : **mesuré** — e2e `drone-scan` en fenêtre sur le M1 Max avec le vrai scan de Sam et trois de ses images posées par
+  OpenSfM (run `20261210-061347`, identique à `-060622`) : écarts 0,68°, 0,38°, 0,17° ; corrélation propre 0,13–0,23 contre
+  0,08–0,12 pour les autres poses (le témoin négatif sur les données réelles). Lieu jamais affiché ni commité ; paquet privé dans
+  l'atelier.
+- **Limites** : trois photos d'un seul site ; le seuil de corrélation (0,1) posé après avoir vu ces données, le témoin des autres
+  poses le complète ; les traits des autres photos et le panneau SIG restent dans l'image comparée (le panneau exclu). Défauts
+  du scan lui-même (textures de deux saisons, arbres, un toit voisin) : de la reconstruction ODM, à voir dans l'atelier.
+
 ### 2026-12-10 05:53 UTC — D4 : le scan d'ODM d'un drone dans le SIG, images compressées sur le GPU (branche `sig-drone`)
 
 - **Contribution** : PLAN-DRONE-AAA D4 (et T4 dans l'atelier) ; §7 (une responsabilité par module : l'atelier prépare
