@@ -36,6 +36,7 @@ function fixture(over: Partial<Airframe> = {}): Airframe {
     auxCurrent: 0.5,
     camera: { tiltDeg: 30, fovDeg: 110 },
     radius: 0.12,
+    frameBelow: 0.02,
     sources: {},
     ...over,
   };

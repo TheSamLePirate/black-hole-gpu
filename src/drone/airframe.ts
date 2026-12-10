@@ -51,6 +51,8 @@ export interface Airframe {
   camera: CameraSpec;
   /** the collision sphere's radius [m] (DS4) */
   radius: number;
+  /** how far the frame's underside sits below the centre of mass [m]: the contact points' depth (flight.ts) */
+  frameBelow: number;
   /** where each number comes from: a key per field, the source's row in the constants' annex */
   sources: Readonly<Record<string, string>>;
 }
@@ -97,5 +99,6 @@ export function airframeProblems(af: Airframe): string[] {
   if (b.ocv.length < 2 || b.ocv.some((v, i) => !finitePos(v) || (i > 0 && v < b.ocv[i - 1]!))) bad.push("battery.ocv (rising)");
   if (af.dragAreas.some((v) => !(v >= 0)) || !(af.rotorDrag >= 0) || !(af.auxCurrent >= 0)) bad.push("drag/aux");
   if (!finitePos(af.radius)) bad.push("radius");
+  if (!finitePos(af.frameBelow)) bad.push("frameBelow");
   return bad;
 }

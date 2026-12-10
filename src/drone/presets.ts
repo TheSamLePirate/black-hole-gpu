@@ -98,6 +98,9 @@ export const FPV5_FREESTYLE: Airframe = {
   camera: { tiltDeg: 30, fovDeg: 110 },
   // the bounding sphere: half the motor-to-motor diagonal plus a prop's radius (A8, P1) — derived
   radius: 0.225 / 2 + D_5 / 2,
+  // the frame's underside below the centre of mass: ESTIMATED (« à établir » from the 3D model, DS2) — a 5″ with its pack on top
+  // carries its centre of mass some 2–3 cm above the bottom plate
+  frameBelow: 0.025,
   sources: {
     mass: "§7 (A9 range, 482–492 g itemised)",
     inertia: "A1/A2 scaled to 0.65 kg; bounds §4",
@@ -116,6 +119,7 @@ export const FPV5_FREESTYLE: Airframe = {
     rotorDrag: "A2, A3, A10, A11",
     camera: "plan §6 (tilt); Q8 (field)",
     radius: "A8, P1 (derived)",
+    frameBelow: "estimated (à établir: the 3D model)",
   },
 };
 
