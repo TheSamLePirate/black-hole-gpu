@@ -126,8 +126,15 @@ ont été lues en extraits de recherche, pas page par page ; l'état actuel des 
    - le domaine Memory de Web Inspector par le pont (catégories JavaScript/Page), si le pont le transmet ;
    - les tas des workers (déjà mesurés sous Chrome : le worker de la scène monte à 400–590 Mio pendant un build) ;
    - le jeu dans le simulateur iOS du mini, avec `footprint`/`vmmap`, pour une répartition (chiffres indicatifs).
-3. **Moins de command encoders par image sur iOS** (bug 303203) : regrouper les passes d'une image dans un seul encodeur, puis mesurer
-   la pente du processus GPU, l'avion gelé. Gain plafonné par la fuite : ~100–250 Mio sur un vol de 5 min. Non mesuré.
+3. **Moins de command encoders sur iOS** (bug 303203). Lecture du code (10 déc., statique) :
+   - **l'image elle-même n'en crée qu'un**, avec une seule soumission (`frame`, `src/renderer.ts:13960`) ;
+   - les encodeurs en plus viennent **des chargements** : mips des tuiles et des images de la Terre (`earth-tiles.ts:1537`, `1566`,
+     `3772`), arbres proches (`tree-near.ts`), raster du décor (`scenery-raster.ts`), une vingtaine de sites dans le renderer ;
+   - ils sont donc concentrés pendant l'arrivée des données, au moment même où le processus GPU grossit.
+   
+   À faire : compter les encodeurs par seconde à l'exécution (comme `pipelineCensus`), puis regrouper les envois de chargement d'une
+   image dans l'encodeur de l'image, et mesurer la pente du processus GPU, l'avion gelé. Gain plafonné par la fuite elle-même :
+   ~100–250 Mio sur un vol de 5 min. Non mesuré.
 4. **Lisser les bonds** plutôt que baisser la moyenne :
    - la construction de la scène complète en morceaux (le pic du worker) ;
    - la file des cellules, qui fait passer les rues proches avant les bâtiments lointains (aujourd'hui les 39 cellules de rues
