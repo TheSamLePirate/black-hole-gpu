@@ -225,7 +225,9 @@ export class DroneFlight {
     this.anchor = anchorAt(p.lat, p.lon, g);
     this.env.g = normalGravity(p.lat, g);
     const s = this.state;
-    s.p.set([0, 0, this.af.frameBelow + SAG_M]);
+    // (at rest on its contact points: they share the weight, sunk by SAG_M — set above them, as before 10 Dec, it fell 4 mm and
+    // spent its first frame off the ground: the game read that as a lift-off, e2e drone-model)
+    s.p.set([0, 0, this.af.frameBelow - SAG_M]);
     s.v.fill(0);
     s.w.fill(0);
     s.rotor.fill(0);
@@ -236,6 +238,8 @@ export class DroneFlight {
     s.q.set([Math.cos(yaw / 2), 0, 0, Math.sin(yaw / 2)]);
     this.refreshGround();
     this.acc = 0;
+    // (on the ground from its placing when the ground is known, before its first step)
+    this.onGround = this.ground.known;
   }
 
   /** The ground's plane under the drone from three probes (the frame's start). */

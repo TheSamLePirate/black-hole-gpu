@@ -5,13 +5,13 @@
 // UV —, its alpha word in the ao slot) on the drone's own axes: x its left, y its up, z its nose [m]. A few hundred triangles: drawn as
 // a GIS object (gis:drone-model) at the playback's pose, lit and shadowed with the scene.
 
-type V3 = [number, number, number];
+// (its primitives the drones' common kit — drone/mesh-kit.ts, PLAN-DRONE-SIM-AAA DS2c —, its triangles unchanged by the move)
+
+import { add, col, cross, MeshKit, scale, unit, type V3 } from "../drone/mesh-kit";
 
 /** the model's length [m] (its diagonal span between rotor tips is ≈ 0.42 m) */
 export const DRONE_MODEL_LENGTH = 0.35;
 
-/** an sRGB colour as material 90 reads it: (r + 256 g, b / 255) */
-const col = (r: number, g: number, b: number): [number, number] => [r + 256 * g, b / 255];
 const BODY = col(58, 61, 66);
 const ARM = col(46, 48, 52);
 const MOTOR = col(24, 24, 26);
@@ -24,101 +24,11 @@ const ROTOR_WORD = 4.25;
 /** a blade's colour: a matt dark grey, lighter than the motors (Sam, 10 Dec: « pas d'hélices » — the dithered discs alone read as none) */
 const BLADE = col(52, 54, 58);
 
-const add = (a: V3, b: V3): V3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
-const scale = (a: V3, s: number): V3 => [a[0] * s, a[1] * s, a[2] * s];
-const cross = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
-const dot = (a: V3, b: V3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-const unit = (a: V3): V3 => scale(a, 1 / (Math.hypot(...a) || 1));
-
 export function droneModel(): { verts: Float32Array; idx: Uint32Array; tris: number } {
-  const v: number[] = [];
-  const ix: number[] = [];
-  /** a quad (its four corners in order), its normal, its colour, its alpha word (1: opaque) — wound to face its normal */
-  const quad = (q: V3[], n: V3, c: [number, number], word = 1) => {
-    const b = v.length / 10;
-    for (const p of q) v.push(p[0], p[1], p[2], n[0], n[1], n[2], 90, word, c[0], c[1]);
-    const ok =
-      dot(
-        cross(
-          [q[1]![0] - q[0]![0], q[1]![1] - q[0]![1], q[1]![2] - q[0]![2]],
-          [q[2]![0] - q[0]![0], q[2]![1] - q[0]![1], q[2]![2] - q[0]![2]],
-        ),
-        n,
-      ) > 0;
-    if (ok) ix.push(b, b + 1, b + 2, b, b + 2, b + 3);
-    else ix.push(b, b + 2, b + 1, b, b + 3, b + 2);
-  };
-  /** a box: its centre and its three half-axes (any orientation) */
-  const box = (c: V3, a: V3, b: V3, d: V3, colour: [number, number]) => {
-    for (const [u, s, t] of [
-      [a, b, d],
-      [b, d, a],
-      [d, a, b],
-    ] as [V3, V3, V3][])
-      for (const sg of [1, -1]) {
-        const f = add(c, scale(u, sg));
-        quad(
-          [add(add(f, s), t), add(add(f, s), scale(t, -1)), add(add(f, scale(s, -1)), scale(t, -1)), add(add(f, scale(s, -1)), t)],
-          unit(scale(u, sg)),
-          colour,
-        );
-      }
-  };
-  /** a cylinder along `ax` (unit): its base's centre, radius, height, sides; its top capped (the bottom too when asked) */
-  const cylinder = (base: V3, ax: V3, r: number, h: number, n: number, colour: [number, number], bottom = true) => {
-    const e1 = unit(cross(ax, Math.abs(ax[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0]));
-    const e2 = cross(ax, e1);
-    const ring = (k: number): V3 => {
-      const a = (2 * Math.PI * k) / n;
-      return add(scale(e1, r * Math.cos(a)), scale(e2, r * Math.sin(a)));
-    };
-    const top = add(base, scale(ax, h));
-    for (let k = 0; k < n; k++) {
-      const p = ring(k),
-        q = ring(k + 1);
-      quad([add(base, p), add(base, q), add(top, q), add(top, p)], unit(add(p, q)), colour);
-    }
-    for (const [c0, nn] of bottom
-      ? ([
-          [top, ax],
-          [base, scale(ax, -1)],
-        ] as [V3, V3][])
-      : ([[top, ax]] as [V3, V3][])) {
-      const b = v.length / 10;
-      v.push(c0[0], c0[1], c0[2], nn[0], nn[1], nn[2], 90, 1, colour[0], colour[1]);
-      for (let k = 0; k < n; k++) {
-        const p = add(c0, ring(k));
-        v.push(p[0], p[1], p[2], nn[0], nn[1], nn[2], 90, 1, colour[0], colour[1]);
-      }
-      for (let k = 0; k < n; k++) {
-        const i0 = b + 1 + k,
-          i1 = b + 1 + ((k + 1) % n);
-        const d = dot(cross(scale(ring(k), 1), ring(k + 1)), nn) > 0;
-        if (d) ix.push(b, i0, i1);
-        else ix.push(b, i1, i0);
-      }
-    }
-  };
-  /** a flat disc (both faces) at `c`, normal up, its alpha word */
-  const disc = (c: V3, r: number, n: number, colour: [number, number], word: number) => {
-    for (const nn of [
-      [0, 1, 0],
-      [0, -1, 0],
-    ] as V3[]) {
-      const b = v.length / 10;
-      v.push(c[0], c[1], c[2], nn[0], nn[1], nn[2], 90, word, colour[0], colour[1]);
-      for (let k = 0; k < n; k++) {
-        const a = (2 * Math.PI * k) / n;
-        v.push(c[0] + r * Math.cos(a), c[1], c[2] + r * Math.sin(a), nn[0], nn[1], nn[2], 90, word, colour[0], colour[1]);
-      }
-      for (let k = 0; k < n; k++) {
-        const i0 = b + 1 + k,
-          i1 = b + 1 + ((k + 1) % n);
-        if (nn[1] > 0) ix.push(b, i1, i0);
-        else ix.push(b, i0, i1);
-      }
-    }
-  };
+  const K = new MeshKit();
+  const box = K.box.bind(K),
+    cylinder = K.cylinder.bind(K),
+    disc = K.disc.bind(K);
 
   // the body: a long box, its top a little narrower (a second, flatter box over it), a rounded-ish nose
   box([0, 0, 0], [0.045, 0, 0], [0, 0.026, 0], [0, 0, 0.095], BODY);
@@ -165,5 +75,5 @@ export function droneModel(): { verts: Float32Array; idx: Uint32Array; tris: num
   cylinder([0, -0.056, 0.115], [0, 0, 1], 0.009, 0.004, 14, LENS);
   // the rear feet
   for (const sx of [1, -1]) box([sx * 0.03, -0.038, -0.07], [0.004, 0, 0], [0, 0.012, 0], [0, 0, 0.004], ARM);
-  return { verts: new Float32Array(v), idx: new Uint32Array(ix), tris: ix.length / 3 };
+  return K.done();
 }

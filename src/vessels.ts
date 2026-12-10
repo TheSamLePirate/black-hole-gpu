@@ -11,6 +11,7 @@ import type { VesselAero } from "./aero";
 import { F135, type TurbofanDef } from "./f35/engine";
 import { CFM56_PAIR } from "./a320/engine";
 import { FPV5_FREESTYLE } from "./drone/presets";
+import { droneMesh } from "./drone/model";
 // (the A320's JSBSim aerodynamics registered: VesselAero.model "a320")
 import "./a320/aero";
 
@@ -35,10 +36,10 @@ export const SPACECRAFT: SpacecraftId[] = ["ranger", "lander", "endurance"];
 function droneDef(): VesselDef {
   const af = FPV5_FREESTYLE;
   const k = (i: number) => Math.sqrt(af.inertia[i]! / af.mass);
-  const tilt = (af.camera.tiltDeg * Math.PI) / 180;
-  // (the FPV camera at the frame's nose, a little up, tilted up by the airframe's camera angle)
-  const fpvEye: V3 = [0, 0.03, 0.06];
-  const fpvAim: V3 = [0, 0.03 + 10 * Math.sin(tilt), 0.06 + 10 * Math.cos(tilt)];
+  // (the FPV camera at its model's lens — drone/model.ts, DS2c —, looking up by the airframe's camera angle)
+  const { eye, look } = droneMesh(af).layout;
+  const fpvEye: V3 = [eye[0], eye[1], eye[2]];
+  const fpvAim: V3 = [eye[0] + 10 * look[0], eye[1] + 10 * look[1], eye[2] + 10 * look[2]];
   return {
     id: "drone",
     name: "Drone",

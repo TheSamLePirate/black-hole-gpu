@@ -79,7 +79,8 @@ import { pickLod } from "./ship-lod";
 import { cabinHitOf } from "./cockpit/pick";
 import { MAX_SEGMENTS, SEG_FLOATS } from "./contrails";
 import { VESSELS, type JetDef, type VesselId } from "./vessels";
-import { droneModel } from "./gis/drone-model";
+import { droneMesh } from "./drone/model";
+import { FPV5_FREESTYLE } from "./drone/presets";
 import a320Url from "../assets/traffic/a320.bin";
 import a320MapUrl from "../assets/traffic/a320.jpg";
 import { trafficMatrices, TRAFFIC_PARTS, type TrafficPose } from "./traffic/rig";
@@ -1668,11 +1669,11 @@ export class ShipRenderer {
   private async loadVessel(id: VesselId) {
     if (id === "f35") return this.loadJet();
     if (id === "a320") return this.loadA320();
-    // (the piloted drone — PLAN-DRONE-SIM-AAA DS2b —: the quad made in the code — gis/drone-model.ts, the replayed drone's —, its
-    // rotors' dithered discs; its own per family in DS2c. Each craft named: an unknown one had fallen through to the Endurance's
-    // 64 m mesh)
+    // (the piloted drone — PLAN-DRONE-SIM-AAA DS2b, DS2c —: its family's model made from its airframe — drone/model.ts: the X frame
+    // of a 5″, its props' dithered blur; the airframe chosen by a setting in DS6 —. Each craft named: an unknown one had fallen
+    // through to the Endurance's 64 m mesh)
     if (id === "drone") {
-      const m = droneModel();
+      const m = droneMesh(FPV5_FREESTYLE);
       this.setDynamicMesh("drone", m.verts, m.idx);
       return;
     }

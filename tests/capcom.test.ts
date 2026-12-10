@@ -34,6 +34,19 @@ function fly(frames: Partial<CapcomInput>[]) {
   return { c, out };
 }
 
+test("a drone: neither Houston nor the tower — its set-down read as a lift-off said nothing (e2e drone-model, 10 Dec)", () => {
+  const frames: Partial<CapcomInput>[] = [
+    { mode: "landed", stage: "ground" },
+    { mode: "flight", stage: "air" },
+    { stage: "orbit", lightS: 0.002 },
+  ];
+  // (the positive witness: the same moments with a craft of the game said)
+  expect(fly(frames).out.map((x) => x.id)).toEqual(["liftoff", "orbit"]);
+  expect(fly(frames.map((f) => ({ ...f, drone: true }))).out).toEqual([]);
+  // (a drone flown between two frames of another craft: no lift-off straddling the switch)
+  expect(fly([{ mode: "landed", stage: "ground" }, { drone: true }, { mode: "flight", stage: "air" }]).out).toEqual([]);
+});
+
 test("lift-off, a good orbit, the escape: Houston's, with the light's delay", () => {
   const { out } = fly([
     { mode: "landed", stage: "ground" },

@@ -30,7 +30,16 @@ describe("the drone on the Earth", () => {
 
   test("put on flat ground, it rests on its frame: its height, its place, its heading", () => {
     const d = new DroneFlight(af, flat(120), { ...PARIS, heading: 90 * DEG });
+    // (on the ground from its placing, before any step, and at every step after: set at its rest, it neither drops nor hops — set
+    // 2 mm above its rest before 10 Dec, it fell and spent its first steps off the ground)
+    expect(d.onGround).toBe(true);
     const r = idleRadio();
+    const z0 = d.state.p[2]!;
+    for (let i = 0; i < 8; i++) {
+      d.advance(1 / 240, r);
+      expect(d.onGround).toBe(true);
+    }
+    expect(Math.abs(d.state.p[2]! - z0)).toBeLessThan(2e-4);
     for (let i = 0; i < 180; i++) d.advance(1 / 60, r);
     expect(d.onGround).toBe(true);
     expect(d.heightOverGround()!).toBeGreaterThan(af.frameBelow - 0.004);
@@ -129,6 +138,7 @@ describe("the drone on the Earth", () => {
     let known = false;
     const d = new DroneFlight(af, () => (known ? 10 : null), PARIS);
     expect(d.ground.known).toBe(false);
+    expect(d.onGround).toBe(false);
     for (let i = 0; i < 30; i++) d.advance(1 / 60, idleRadio());
     expect(d.state.v[2]!).toBeLessThan(-4);
     expect([...d.state.p, ...d.state.q].every(Number.isFinite)).toBe(true);

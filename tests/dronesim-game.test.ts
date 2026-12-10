@@ -110,9 +110,13 @@ describe("the drone flown by the game's frame", () => {
   test("disarmed, the throttle up does nothing; armed (switch, throttle low, after the boot grace) it climbs", () => {
     const run = droneAtEdwards();
     const c = run.c;
+    // (the game told it stands on the ground — its frame's contact —, though the controller's `landed` is the jet's business: set
+    // down from a landed craft, it had read as a lift-off, Houston and TARS clearing it — e2e drone-model, 10 Dec)
+    expect(c.flightInfo().landed).toBe(true);
     c.pilot.throttle = 0.7;
     run.fly(1);
     expect(craftGeo(run).h).toBeLessThan(GROUND_M + 0.1);
+    expect(c.flightInfo().landed).toBe(true);
     // (Betaflight's boot grace: 5 s from its start)
     c.pilot.throttle = 0;
     run.fly(5);
@@ -122,6 +126,9 @@ describe("the drone flown by the game's frame", () => {
     c.pilot.throttle = 0.7;
     run.fly(1.5);
     expect(craftGeo(run).h).toBeGreaterThan(GROUND_M + 3);
+    // (off the ground: in flight)
+    expect(c.flightInfo().landed).toBe(false);
+    expect(c.flightInfo().landedOn).toBe(null);
   });
 
   test("another craft taken: the drone dropped; chosen again, set down anew", () => {

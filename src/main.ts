@@ -12554,6 +12554,7 @@ async function main() {
                 failed: !!camera.airFlight.failure,
                 lightS: earthLight.s,
                 warp: settings.timeSpeed * Msec,
+                drone: fleet.active === "drone",
               }),
             );
           for (let k = capcomDue.length - 1; k >= 0; k--) if (capcomDue[k]!.at <= wall) voice.say(capcomDue.splice(k, 1)[0]!.line);

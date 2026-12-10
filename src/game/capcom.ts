@@ -40,6 +40,8 @@ export interface CapcomInput {
   /** the light's time from the Earth [s] and the flight's time per wall second (the warp) */
   lightS: number;
   warp: number;
+  /** a drone flown (PLAN-DRONE-SIM-AAA): no mission control nor tower for it — its pilot's own OSD says what it needs */
+  drone?: boolean;
 }
 
 /** A line and when it arrives [wall ms]. */
@@ -73,6 +75,12 @@ export class Capcom {
   }
 
   update(i: CapcomInput): Timed[] {
+    // (a drone: nothing said — its set-down on a runway read as a lift-off had Houston clear it, e2e drone-model, 10 Dec —; flown
+    // again from another craft, its history dropped: no moment straddles the switch)
+    if (i.drone) {
+      this.reset();
+      return [];
+    }
     const p = this.prev;
     this.prev = i;
     if (!p) return [];
