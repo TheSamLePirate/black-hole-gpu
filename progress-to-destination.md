@@ -106,7 +106,7 @@ l'état d'une mission ou d'un combat **non sauvé, dit** ; le réseau **« entre
 
 **Drone pilotable (10 déc., branche `drone-sim`)** : [PLAN-DRONE-SIM-AAA](docs/PLAN-DRONE-SIM-AAA.md) — un appareil de plus (FPV 5″,
 whoop/cinewhoop, longue portée, drone photo stabilisé), contrôleur fidèle à Betaflight écrit par nous, physique en pas fixes de
-l'ordre du kHz sur la vraie Terre. Plan et recherche seulement ; décisions DS-S1…S13 de Sam prises. Suivant : DS0 (le cœur pur), sur
+l'ordre du kHz sur la vraie Terre. Plan et recherche seulement ; décisions DS-S1…S14 de Sam prises. Suivant : DS0 (le cœur pur), sur
 son feu vert.
 
 ## Journal
@@ -123,7 +123,8 @@ son feu vert.
     §4.8, la cohabitation avec le drone rejoué de `sig-drone` (demande de Sam : aucune collision au merge) : les noms déjà pris
     là-bas (types `Drone*`, sujet de caméra `drn:`, paquet `kerr-drone`, e2e `drone-*`, domaine `track`) et ceux du simulateur
     (`src/drone/`, préfixe `dronesim-`, `kerr-dronelog`, `drone-craft`, invariants renommés DSIM), l'ordre de merge (`sig-drone`
-    dans `main` avant DS2), les deux drones ensemble en jeu ;
+    dans `main` avant DS2), les deux drones ensemble en jeu ; DS-S14 (Sam) : le drone se rend par le raster de la Terre, jamais
+    par le traceur ;
   - [docs/analyse-drone-sim/RECHERCHE-SIMULATEURS-2026-12-10.md](docs/analyse-drone-sim/RECHERCHE-SIMULATEURS-2026-12-10.md) : la
     recherche web sourcée (Uncrashed, Liftoff, VelociDrone, TRYP ; Betaflight `master`, ArduPilot, PX4 ; RotorPy, Swift, NeuroBEM,
     NASA VRS ; radios EdgeTX et Gamepad API ; validation par blackbox) ;

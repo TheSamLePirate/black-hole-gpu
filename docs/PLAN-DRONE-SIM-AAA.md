@@ -31,6 +31,7 @@ du jeu a été lu sur `main` et sur `sig-drone` ([PLAN-DRONE-AAA](PLAN-DRONE-AAA
 | DS-S11 | **Pas de vue « à vue »** (la caméra posée au point de décollage). |
 | DS-S12 | **Les drones restent hors du mode guerre.** |
 | DS-S13 | **4 pilotes par salle au plus**, courses comprises. |
+| DS-S14 | **Le drone se rend par le raster de la Terre, jamais par le traceur.** Il vole au ras du sol, des bâtiments et des arbres : c'est la chaîne raster (`TerrainRaster`, le sol différé, les bâtiments, la végétation, l'eau ; `earthRasterScale`, `earthRasterShading`) qui le dessine, comme le F-35 et l'A320 près du sol. Le traceur (Kerr, Dneg) reste aux trous noirs et à l'espace : aucune image traceur du drone, aucun noyau du traceur modifié pour lui, ses e2e et ses captures en raster. Ses coûts entrent dans les familles de budget du raster (GRAPHICS-PIPELINE). |
 
 ## 1. Conclusion
 
@@ -149,6 +150,10 @@ déjà un pair, WebFPV, dont la physique est « encore en chantier ».
 Pas de vue « à vue » depuis le point de décollage (DS-S11).
 
 Le champ FPV large charge plus de tuiles et de bâtiments qu'une vue d'avion : son coût se mesure dès DS2, au ras du sol à 30 m/s.
+
+**Toutes ces vues passent par le raster de la Terre (DS-S14)**, au profil du jeu près du sol. Le traceur ne dessine jamais le drone.
+Le modèle 3D du drone est une passe de l'appareil du raster, comme celui du drone rejoué de `sig-drone`. Le Studio filme le drone en
+raster.
 
 ### 4.5 Les collisions : un jeu local, testé à chaque pas
 
