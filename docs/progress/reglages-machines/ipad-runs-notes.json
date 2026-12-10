@@ -16,5 +16,5 @@
   "20261210-004729-ipad-a320-klax11": "lightEarthMaps (≈ −90 Mio de page) : même perte à t ≈ 190 s pendant l'attente",
   "20261210-005730-ipad-a320-klax12": "départ 4,73 Gio : attente passée ; la scène complète monte la page 2,50 → 2,75 Gio, tué au début de l'approche",
   "20261210-010433-ipad-a320-klax13": "lightSceneryWorker ; départ 3,24 Gio (le jeu rechargé du run 12 laissé dans Safari) : tué à 59 s, non probant",
-  "20261210-011231-ipad-a320-klax14": "lightSceneryWorker, Safari fermé avant ; attente de 4,3 Gio au départ (8 min au plus)"
+  "20261210-011231-ipad-a320-klax14": "lightSceneryWorker ; non lancé : la mémoire restée à 3,25 Gio en 8 min, aucune app ouverte — mémoire « wired » 1 426 Mio (~990 avant les pertes), mediaanalysisd 196 Mio"
 }

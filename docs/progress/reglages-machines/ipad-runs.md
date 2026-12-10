@@ -12,7 +12,7 @@ relancer le script (les runs non rapatriés n'y sont pas).
 | test | réussi | tenu (diag) | GPU perdu | mémoire pas revenue | échec | annulé | en cours | total |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
 | ipad.ts diag game:artemis |  | 80 | 24 |  | 22 |  |  | 126 |
-| a320-klax-landing |  |  | 13 |  | 2 | 1 | 1 | 17 |
+| a320-klax-landing |  |  | 13 | 1 | 2 | 1 |  | 17 |
 | ipad.ts leftover game:artemis |  | 4 |  |  |  | 1 |  | 5 |
 | ipad.ts adapters |  | 3 |  |  |  |  |  | 3 |
 | smoke | 1 |  |  |  |  |  |  | 1 |
@@ -41,4 +41,4 @@ GPU : les pics relevés (Mio). Plus bas : la hauteur la plus basse d'un vol (m).
 | 15 | 2026-12-09 23:47 | a320-klax-landing | `f341bfe9a` | 3508 | 3/3 · held until the data and the kernels are in | **GPU perdu** | — | 2724 | 409 | lightEarthMaps (≈ −90 Mio de page) : même perte à t ≈ 190 s pendant l'attente |
 | 16 | 2026-12-09 23:57 | a320-klax-landing | `dcf9b09e0` | 4731 | 5/5 · the approach and the landing, real time | **GPU perdu** | — | 2859 | 401 | départ 4,73 Gio : attente passée ; la scène complète monte la page 2,50 → 2,75 Gio, tué au début de l'approche |
 | 17 | 2026-12-10 00:04 | a320-klax-landing | `e36756299` | 3236 | 2/2 · placed east of KLAX, frozen | **GPU perdu** | — | 2085 | 271 | lightSceneryWorker ; départ 3,24 Gio (le jeu rechargé du run 12 laissé dans Safari) : tué à 59 s, non probant |
-| 18 | 2026-12-10 00:12 | a320-klax-landing | `0e2c02b90` | — | — | **en cours** | — | — | — | lightSceneryWorker, Safari fermé avant ; attente de 4,3 Gio au départ (8 min au plus) |
+| 18 | 2026-12-10 00:12 | a320-klax-landing | `0e2c02b90` | 3251 | — | **mémoire pas revenue** | — | — | — | lightSceneryWorker ; non lancé : la mémoire restée à 3,25 Gio en 8 min, aucune app ouverte — mémoire « wired » 1 426 Mio (~990 avant les pertes), mediaanalysisd 196 Mio |
