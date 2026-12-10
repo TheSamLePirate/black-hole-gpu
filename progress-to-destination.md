@@ -104,7 +104,44 @@ l'état d'une mission ou d'un combat **non sauvé, dit** ; le réseau **« entre
 
 **Parcours joueur (5 déc.)** — [Contre-analyse et inventaire](docs/analyse-parcours-joueur/CONTRE-ANALYSE.md). Priorité proposée au secours Ranger–Endurance, à la visibilité des aurores et au retour au poste en A320. Lecture statique.
 
+**Drone dans le SIG (10 déc., branche `sig-drone`)** : [PLAN-DRONE-AAA](docs/PLAN-DRONE-AAA.md). Il couvre :
+- la trace 3D d'un vol, avec un ▶ dans son calque SIG qui mène la caméra du jeu le long de la trace, avec l'attitude ;
+- les photos en cartes postales et « voir depuis la photo » ;
+- les scans ODM.
+
+Un paquet KMZ + manifeste est fabriqué par l'atelier, un dépôt à part sur ce Mac (T0–T5), et lu par le SIG (D0–D7). Plan seulement, rien d'implémenté. Décisions S1–S7 de Sam prises, Q1–Q11 ouvertes.
+
 ## Journal
+
+### 2026-12-10 00:01 UTC — Plan : les vols, photos et scans d'un drone dans le SIG (branche `sig-drone`)
+
+- **Contribution à la destination** : du contenu réel préparé avant la frame, sans second système.
+  - Ce plan étend le SIG (PLAN-GIS-VIEWER-AAA) : la lecture d'une trace est un automate du SIG, à côté des animations d'objets.
+  - La caméra est posée par le chemin existant de `filmEye`.
+  - Sections de la stratégie concernées : §19.9 (replay visuel), §19.13 (parcours), §18 (meshoptimizer, KTX2 existant), §7.16 (préparer le contenu).
+- **Réalisé** :
+  - [docs/PLAN-DRONE-AAA.md](docs/PLAN-DRONE-AAA.md) : analyse du code et des données, contrat du paquet `kerr-drone` v1, lots T0–T5 de l'atelier et D0–D7 du jeu, budgets, décisions ;
+  - la ligne dans la carte des docs ;
+  - aucun fichier de `src/` ni de test changé.
+  - Révisé le même jour selon Sam : pas de vidéo du drone, ▶ dans le calque SIG et non dans le lecteur de replay, l'atelier dans un dépôt git local à part sans données du drone, l'heure du vol en option, la bande de sol et Draco traités dans l'atelier.
+- **Preuves** : documenté, aucune mesure de rendu, aucun e2e.
+  - Faits du jeu lus dans le code :
+    - le lecteur glTF refuse Draco (`gis/gltf.ts:113`) ;
+    - les images des objets sont réduites à 512² (`ship.ts:438`) ;
+    - `gx:Track` et `PhotoOverlay` ne sont pas dessinés (`gis/kml.ts:135–138`) ;
+    - `filmEye` pose la caméra sans remettre l'historique temporel à zéro (`main.ts:10665`, `controller/rig.ts:238`) ;
+    - les animations SIG ont leur ▶ dans la fiche (`gis/anim-play.ts`, `ui/gis-panel.ts:2343`) ;
+    - `prepareRoute` est déjà utilisé hors du Studio.
+  - Faits du drone mesurés dans l'atelier (9–10 déc., ce Mac) :
+    - la règle de hauteur, contre le LiDAR HD ;
+    - le champ 69,8° × 42,9°, calibré par OpenSfM ;
+    - le GLB d'ODM : Draco, `CESIUM_RTC`, 32 textures 2048², 251 418 triangles ;
+    - le DSM ≈ +1,0 m au-dessus du LiDAR.
+- **Limites / transitions restantes** :
+  - les budgets du §8 du plan sont des objectifs ;
+  - le rendu des lignes en altitude se choisit par la mesure à l'ouverture de D1 ;
+  - aucune donnée réelle n'entre dans le dépôt public : données d'essai synthétiques.
+- **Suite** : réponses de Sam aux questions ouvertes (§9.2), puis T0 + D0.
 
 ### 2026-12-09 22:32 UTC — La preuve dans la gestion du projet : carte, fraîcheur au pre-push, suite parallèle, un domaine de mutation par explorateur, contrats de nuit
 

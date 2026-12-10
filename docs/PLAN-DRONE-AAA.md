@@ -1,0 +1,413 @@
+# Un drone dans le SIG : rejouer ses vols, poser ses photos, charger ses scans
+
+**Analyse et plan du 10 décembre 2026 UTC, révisés le même jour après les précisions et décisions de Sam (§9.1) · état : proposé,
+rien d'implémenté dans le jeu · branche `sig-drone` · mode normal par défaut (Sam choisit).** Lecture statique de `main` (HEAD `1b22d65d8`) et de
+l'atelier `~/Documents/DEV/drone-black-hole`, un dépôt git **à part** (local, sans données du drone). C'est là que les données
+réelles ont été lues et mesurées les 9 et 10 décembre. Ce document est le livrable de la session : aucune ligne de `src/` n'a changé.
+
+> Sam, 10 déc. 2026 : « Étudie/analyse comment créer un process/pipeline pour :
+> – afficher une trace d'un vol dans le jeu (en 3D SIG) et pouvoir "rejouer le vol en jeu" vue de la "caméra" du drone ;
+> – pouvoir importer une photo du drone dans le jeu et l'avoir dans le cadre 3D comme une carte postale placée au bon endroit (SIG) ;
+> – pouvoir importer un ODM glb d'un vol du drone.
+> Les outils d'un côté dans drone-black-hole, de l'autre l'intégration dans black-hole-gpu. Tout d'abord analyse, puis prépare un
+> plan AAA en respectant les règles du projet et la qualité AAA. »
+>
+> Puis, après la première version : « Quand je dis "rejouer le vol" je veux juste dire placer la caméra du jeu le long de la trace
+> du vol 3D avec l'attitude et rejouer le vol dans le jeu, pas la vidéo du drone. Un bouton play dans le calque SIG pour la lecture,
+> on passe pas par le lecteur de replay. Pour l'instant l'atelier, on le garde à part (tu feras un git init dedans, n'inclus pas les
+> données drones). Donc pas de "vidéo réelle synchronisée et superposée au rendu". »
+>
+> (Le même jour : « le splat, ça prend trop de temps et c'est trop complexe » — les splats gaussiens sortent du périmètre.)
+
+**Ce que la révision a retiré :**
+- la vidéo du drone (proxy, synchronisation, vignette, superposition) ;
+- le passage par le lecteur de replay du vol (`ui/replay.ts`).
+
+**Ce dépôt est public.** Ce plan ne cite aucun lieu ni aucune coordonnée des vols de Sam. Les données réelles (journaux,
+photos, scans) restent dans l'atelier, hors de git même là. Le dépôt du jeu ne reçoit que des données d'essai synthétiques,
+sur un lieu public.
+
+## 1. Conclusion
+
+**Oui, et presque tout se branche sur le SIG existant** ([PLAN-GIS-VIEWER-AAA](PLAN-GIS-VIEWER-AAA.md)). Le jeu sait déjà :
+- importer GPX, KML/KMZ, GeoJSON et glTF ;
+- garder un projet de couches hors ligne ;
+- draper au sol ;
+- poser des objets 3D texturés, ombrés et sélectionnables ;
+- animer ces objets par un bouton ▶/⏸ dans leur fiche ;
+- afficher les couches en vol.
+
+Trois sortes d'objets SIG nouvelles suffisent :
+
+| Objet | Format porteur | Ce que le joueur en fait |
+|---|---|---|
+| **Trace** | KML `gx:Track` (temps, position, angles), **ou toute trace GPX horodatée** | La voir en 3D à sa hauteur, avec rideau et ombre au sol. **▶ dans son calque** : la caméra du jeu suit la trace avec l'attitude de la caméra du drone, au temps du vol (pause, ⏮, vitesse, position dans le temps). |
+| **Photo** | KML `PhotoOverlay` (caméra, champ, image) | Une carte postale dans la scène, avec son cadre et sa pyramide de visée. **« Voir depuis la photo »** : la caméra prend la pose et le champ de la photo, la photo se fond sur le rendu. |
+| **Scan** | `Model` KML → GLB en repère local est-nord-haut, sans Draco, textures KTX2, niveaux de détail | Le maillage d'OpenDroneMap posé sur le relief, à la bonne hauteur, masquant les bâtiments génériques du jeu sous lui |
+
+**La lecture est un comportement du calque, pas un mode de jeu.**
+- Elle se range à côté des animations d'objets SIG : un automate de plus dans `src/gis/`, ses réglages gardés avec le projet, son horloge avancée par celle du jeu.
+- Elle place la caméra libre par le chemin qui existe déjà pour les films : `filmEye`, pose géodésique, sans amortissement, appelée à chaque image.
+
+**L'atelier fabrique un paquet KMZ**, que Google Earth ouvre aussi (contrôle indépendant). Il porte un manifeste `kerr-drone.json` avec les hauteurs ellipsoïdales exactes et leur provenance. Le jeu lit aussi une trace KML ou GPX venue d'ailleurs, avec un statut de précision moindre.
+
+**Première livraison conseillée.** Un vol d'orbite de l'exemple A, de bout en bout :
+- la trace en 3D ;
+- ▶ depuis la caméra du drone ;
+- trois photos ;
+- le scan ODM du même site.
+
+Le parcours tourne d'abord sur des données d'essai synthétiques (e2e), puis avec les vraies données de l'atelier sur ce Mac, sans rien commiter.
+
+## 2. Ce que le drone donne (mesuré dans l'atelier, 9–10 déc. 2026)
+
+Détails : `drone-black-hole/docs/ANALYSE-DJI-AIR3S-2026-12-09.md` et `OPENDRONEMAP-2026-12-09.md`.
+
+| Source | Contenu | Cadence, temps | Exactitude mesurée / limite |
+|---|---|---|---|
+| Journal `FlightRecord` v14 (RC 2, chiffré, clé DJI Open API) | **tout le vol** : position, `height` barométrique, `vpsHeight`, vitesses, attitude du drone, nacelle (mode, angles), manches, batterie, point de départ | **10 Hz** (vérifié), **UTC** | 104/104 journaux déchiffrés. En mode `YawFollow`, le lacet de la nacelle suit le cap (−16° contre −17,1°). **Source principale de la trace.** |
+| Piste `djmd` du MP4 (`dvtm_Air3s.proto`) | position, hauteur, attitude du drone et de la nacelle | 50 Hz, **seulement pendant une vidéo** | **le lacet du drone est son cap** (route GPS − lacet : médiane ≤ 2° sur 5 vidéos). Sert à vérifier l'interpolation du journal, pas à la lecture. |
+| XMP `drone-dji` des photos | position, `RelativeAltitude`, angles du vol et de la nacelle, focale | une par photo, **heure locale** | décalage du lacet nacelle propre à chaque vol (−93° à +75°) : recalé par le journal à la même seconde (T3) |
+| ODM, exemple A (2 orbites, 196 images, 41 min 30 s) | GLB texturé, orthophoto, DSM, nuage dense | — | voir ci-dessous |
+
+**Hauteur (la règle, vérifiée contre le LiDAR HD) :**
+- La hauteur sur l'ellipsoïde est le sol au décollage plus la hauteur barométrique : `max(H,0) + N` (IGN, EGM2008) + `osd.height`.
+- Avec cette règle, le sol LiDAR sous le drone se retrouve à −0,2…−0,1 m (médiane, vols bas).
+- L'altitude « absolue » DJI s'écarte du sol de −70 à +43 m selon le vol : jamais utilisée.
+- La dérive barométrique va jusqu'à −3 m en 14 min, et se recale avec `vpsHeight` quand les capteurs du dessous voient le sol.
+- **Même convention que le jeu.** Le jeu prend l'altitude NGF-IGN69 pour le niveau de la mer et y ajoute EGM2008 au pas de 15′ (`geoid.ts`), sans grille RAF20. L'atelier fait exactement de même. Les hauteurs du paquet et le sol du jeu tombent ensemble, même là où cette convention s'écarte du vrai ellipsoïde de quelques décimètres. Le manifeste dit la convention employée.
+
+**Optique mesurée** (calibration OpenSfM de l'exemple A, prise 4K 16:9) : focale normalisée 0,7162, soit un **champ horizontal de 69,8° et vertical de 42,9°**.
+
+**Le GLB d'ODM tel qu'il sort** (mesuré le 10 déc.) :
+
+| Propriété | Valeur mesurée | Conséquence dans le jeu |
+|---|---|---|
+| Géométrie | **`KHR_draco_mesh_compression` requise** | le jeu la refuse avec sa raison (`gis/gltf.ts:113`) |
+| Taille | 192 559 sommets, 251 418 triangles, 3,9 Mo | sous les plafonds du maillage SIG (4 M sommets) |
+| Repère | `CESIUM_RTC` (centre relatif), UTM 31N, décalage dans `odm_georeferencing/coords.txt` | à placer sommet par sommet sur le WGS84 |
+| Textures | 32 JPEG 2048² | le jeu les réduit à **512²** (`GIS_PICTURE_PX`, `ship.ts:438`) : quatre fois moins de détail par axe |
+| Matériaux | `KHR_materials_unlit` | déjà lu |
+| Hauteur | DSM au sol nu ≈ **+1,0 m** au-dessus du LiDAR HD (mode ; p05 +0,57 m) | à recaler sur le LiDAR |
+
+**Le piège du repère UTM.** Poser ce GLB comme un objet rigide orienté au nord le tournerait d'environ 0,8° :
+- à 1,2° du méridien central de la zone, vers 44° N, la convergence des méridiens vaut environ 0,8° (Δλ·sin φ) ;
+- le facteur d'échelle s'écarte de 1 de 4·10⁻⁴.
+
+L'atelier reprojette donc chaque sommet (T4).
+
+## 3. Ce que le jeu a déjà (lu dans le code, 10 déc. 2026)
+
+| Besoin | Existant | Manque |
+|---|---|---|
+| Import, projet gardé | SIG : URL, fichiers glissés, KMZ lu comme hostile (`gis/zip.ts`), projet en IndexedDB « kerr-gis » (`gis/store.ts`), ressources gardées hors ligne | sorte « paquet drone » (manifeste) |
+| Trace | <ul><li>GPX → GeoJSON (`gis/gpx.ts`) **posé au sol**, `ele` et `time` gardés en attributs texte ;</li><li>KML `gx:Track` **noté « non dessiné »** (`gis/kml.ts:138`) ;</li><li>lignes drapées au sol par `gis drape` (F1b) ;</li><li>marques à leur hauteur (`gis/marks.ts`) ;</li><li>extrusion seulement des polygones (`model-mesh.ts:325`).</li></ul>Les traînées (`contrails.ts`, `ship.wgsl` `trailVs`) sont des rubans face à la caméra, mais **seulement avec un appareil piloté**. | **lignes à leur hauteur** ; le temps par point ; le rideau d'une ligne |
+| Lecture dans un calque | **Animations des objets SIG** (`gis/anim-play.ts`, `ui/gis-panel.ts:2343`) : ▶/⏸, ⏮, clip, mode (boucle, une fois, aller-retour), déclencheur (toujours, proche, sélectionné, à la demande), vitesse −10…10, temps. Réglages gardés avec le projet (`GisAnimKept`), horloge avancée par celle du jeu, arrêtée en pause, pas d'au plus 0,25 s. `__bh` et TARS les pilotent. | une lecture de **trace** sur le même modèle, qui mène la caméra |
+| Placer la caméra à chaque image | **`__bh.filmEye(lat, lon, hM, cap, tangage, champ, roulis, corps)`** (`main.ts:10665`, BH-API `film.eye`) :<ul><li>pose géodésique, h ellipsoïdale, roulis ;</li><li>`rig.cut` : pas de virage amorti vers la nouvelle visée. L'historique temporel n'est **pas** remis à zéro (`controller/rig.ts:238`), donc l'appel à chaque image est sain, et les films promo le font déjà ;</li><li>avec un appareil piloté, passe d'abord en spectateur.</li></ul>`settings.fov` est le **champ vertical** (`settings.ts:198`). | une monture nommée « suivre la trace » : ses refus, sa sortie, le champ du joueur rendu |
+| Préparer les données d'un trajet | `studio/readiness.ts` `prepareRoute(track, tell, signal, near)`, `studio/route.ts` `trackOf`/`routeCells`, `__bh.sys.flightReady({ track })`. Déjà utilisés hors du Studio (`renderdialog.ts:1101`). | les appeler avec la trace avant ▶ |
+| Plans extérieurs | `camera/subjectcam.ts:59` `subjectPose` (poursuite, autour, tour) sur les sujets de `targeting.ts:52–67` | un sujet `drn:` si Sam veut voir le drone de l'extérieur (§9) |
+| Objets 3D | glTF/GLB et COLLADA lus dans un worker, posés sur le WGS84, ombres portées et reçues, transparences, animations, sélection, masquage des bâtiments J8 et du mobilier sous l'objet (`gis/models3d.ts`, passe de l'appareil E12a). Un GLB glissé seul est posé au centre de la vue (`service.ts` `addModelFile`), son géoréférencement non lu. | **Draco**, `CESIUM_RTC`, **textures > 512²**, niveaux de détail, conflit avec le sol. Le paquet passe par un `Model` KML (`Location`, `Orientation`), qui existe. |
+| Photo | KML `PhotoOverlay` **noté « non dessiné »** (`gis/kml.ts:135`) | le rendu et « voir depuis la photo » |
+| Textures compressées | `system/ktx2.ts` + worker : KTX2 → BC7/ASTC, sinon RGBA8 ; les textures du F-35 en KTX2 | `KHR_texture_basisu` dans le glTF du SIG |
+| Preuves | `src/gis/` prouvé par e2e (`proof-map.ts:47`) ; aucun explorateur SIG | un explorateur de la lecture (⌫ coupe les automatismes de la caméra) |
+
+## 4. Architecture : qui possède quoi
+
+```
+ atelier (dépôt à part, Bun + ExifTool + Docker ODM)                  jeu (black-hole-gpu)
+ ───────────────────────────────────────────────────                 ──────────────────────────────────────────────────
+ journal 10 Hz ─── T1 trace fusionnée ─┐                              GisService (sources, projet, hors ligne)
+ XMP photos  ───── T3 photos posées ───┼─ T5 paquet KMZ + manifeste ─▶ ├─ lecteur du paquet (gis/drone-package.ts, pur)
+ ODM GLB     ───── T4 scan ENU/KTX2 ───┘    (relu par --check)        ├─ Trace → lignes 3D, carte 2D, table (temps, hauteur…)
+ sol LiDAR (cache e2e) : hauteurs, recalages                          │     └─ TrackPlay (automate, à côté d'AnimPlayer)
+                                                                      │           └─▶ caméra libre (chemin de filmEye)
+                                                                      ├─ Photo → cadre + pyramide (passe de l'appareil)
+                                                                      └─ Scan  → maillage SIG + LOD + KTX2 + masque
+                                                    toute trace GPX/KML horodatée d'ailleurs ─▶ même Trace (précision dite)
+```
+
+**Principes :**
+- **L'atelier fait le travail lourd et incertain**, hors ligne, avec ses rapports :
+  - déchiffrer, fusionner ;
+  - recaler hauteurs et caps ;
+  - reprojeter, décimer, compresser.
+
+  Le jeu ne voit jamais la clé DJI, ni un journal chiffré, ni une altitude DJI.
+- **Le jeu lit un contrat fermé, versionné, borné.** Un paquet invalide est refusé avec sa raison, jamais lu à moitié.
+- **Le SIG possède les données et l'horloge de lecture ; la caméra possède sa pose ; le renderer possède ses ressources.**
+  - La lecture ne touche ni à un appareil, ni à la simulation, ni au temps simulé.
+  - Elle ne change l'heure de la scène que si l'option « heure du vol » est allumée (éteinte par défaut, S4), et la rend en sortant.
+- **SIG fermé = zéro** : aucune passe, aucune liaison, aucune clé de noyau en plus.
+
+## 5. Le contrat du paquet (`kerr-drone`, version 1)
+
+Un KMZ aux limites du lecteur du jeu : au plus 10 000 entrées, 256 Mio décompressés, chemins confinés.
+
+| Entrée | Contenu |
+|---|---|
+| `doc.kml` | Un `Folder` par vol, contenant :<ul><li>`gx:Track` : `when` en UTC, `gx:coord` lon lat H, `gx:angles` cap/tangage/roulis de la **caméra** ;</li><li>`ExtendedData`/`gx:SimpleArrayData` : hauteur sur le sol, vitesse, attitude du drone ;</li><li>un `PhotoOverlay` par photo ;</li><li>un `Placemark` `Model` par scan.</li></ul>H est écrit **h − N(EGM2008)** : le jeu, qui lit l'absolu KML avec N2008, retrouve h exactement ; Google Earth est à quelques décimètres près. |
+| `kerr-drone.json` | Le manifeste :<ul><li>version ;</li><li>provenance : outil, commit de l'atelier, fichiers sources ;</li><li>**datums** et convention de hauteur, sol au décollage et sa source, recalage de dérive appliqué ;</li><li>base de temps UTC ;</li><li>champ de la caméra par mode ;</li><li>incertitudes par objet ;</li><li>emprise ;</li><li>drapeau `private`.</li></ul> |
+| `track/<vol>.bin` | Échantillons à 10 Hz en Float64 little-endian : t, lat, lon, h, vitesses est/nord/haut, attitude du drone, attitude de la caméra. Le KML en garde une version simplifiée (≤ 0,2 m d'écart) pour l'interopérabilité. |
+| `photos/<id>.jpg` | La photo réduite à 4096 px, EXIF de série retirés ; vignette 256 px |
+| `scans/<id>/lod{0,1,2}.glb`, `footprint.geojson` | Maillage en repère est-nord-haut autour d'une origine (lat, lon, h ellipsoïdale) ; sans Draco ; `KHR_materials_unlit` ; textures KTX2. Emprise au sol pour le masquage. |
+
+**Qualité visée, mesurée par l'atelier et écrite dans le manifeste :**
+
+| Grandeur | Cible | Mesure |
+|---|---|---|
+| Position horizontale de la trace | ≤ 2 m | GNSS ; contrôle au décollage et à l'atterrissage contre le point du journal |
+| Hauteur de la trace | ≤ 0,5 m | sol LiDAR via `vpsHeight` aux phases basses ; dérive répartie entre décollage et atterrissage |
+| Interpolation du journal 10 Hz | ≤ 0,3 m, ≤ 1° | contre la piste `djmd` 50 Hz des vidéos du même vol |
+| Cap de la caméra | ≤ 2° | route GPS ; photos : ≤ 3° (télémétrie), ≤ 0,3° (raffinées par SfM) |
+| Scan, en plan / en hauteur | ≤ 0,5 m / ≤ 0,2 m après recalage | sol nu LiDAR (`odm-vs-lidar.ts`) |
+
+## 6. L'atelier (`drone-black-hole`, dépôt à part) : lots T0–T5
+
+**Le dépôt de l'atelier est fait le 10 déc.**
+- Local, sans dépôt distant, premier commit `52c5ac0` : outils et analyses seulement.
+- `.gitignore` exclut `data/`, `odm/`, `report/`, `vendor/`, `.env` et les médias (`*.MP4`, `*.SRT`, `*.JPG`, `*.glb`, …).
+- Les deux lieux qui étaient des valeurs par défaut dans `ground-check.ts` et `report.ts` sont passés dans `.env`.
+
+Chaque lot a son test (`bun test`) et sa page de résultats pour T3 Code. Rien n'est écrit sur le drone ni sur la RC 2.
+
+| Lot | Contenu | Critère de passage |
+|---|---|---|
+| **T0 · Schéma** | `tools/package/schema.ts` : types et validation du manifeste (mêmes plafonds que le jeu) ; un générateur de paquet **synthétique** (trajet fictif sur un lieu public) pour les essais du jeu | Écrire → relire → réécrire, identique à l'octet ; 10 paquets malformés refusés avec leur raison |
+| **T1 · Trace** | Depuis le journal 10 Hz :<ul><li>hauteur par la règle du §2, dérive recalée par `vpsHeight` et répartie entre décollage et atterrissage ;</li><li>attitude de la caméra : lacet et tangage de la nacelle, roulis 0 (stabilisée) ; attitude du drone gardée à part ;</li><li>trous (perte GNSS, coupure) gardés comme trous ;</li><li>contrôle de l'interpolation contre la piste `djmd` 50 Hz là où une vidéo existe.</li></ul> | Sur 8 vols d'un même site : écart au sol LiDAR (médiane, p95) avant/après recalage ; écart d'interpolation contre `djmd` publié |
+| **T3 · Photos** | XMP + image du journal à la même seconde.<ul><li>Pose : position de la trace, angles de la nacelle du journal.</li><li>Raffinement facultatif : la pose OpenSfM si la photo est dans une reconstruction ODM.</li><li>Sortie : `PhotoOverlay`, champ par la focale et le format.</li></ul> | Écart télémétrie contre SfM (médiane, p95) sur les photos d'une reconstruction |
+| **T4 · Scan** | <ul><li>GLB d'ODM → décodé (`glb-undraco.ts`) ;</li><li>`CESIUM_RTC` + UTM → WGS84 → est-nord-haut **par sommet** (inverse UTM écrit et testé sur points IGN) ;</li><li>recalage vertical sur le sol nu LiDAR ;</li><li>**bande de sol rognée** (S5) : les triangles à moins de ~0,3 m du sol LiDAR retirés, avec un bord en pente douce, le scan se posant alors sur le relief du jeu ;</li><li>**meshoptimizer** pour 3 niveaux de détail ;</li><li>textures réatlasées puis KTX2 ;</li><li>emprise.</li></ul> | Écart vertical au sol nu ≤ 0,2 m (médiane) ; emprise contre l'orthophoto IGN ; triangles et Mo par niveau publiés |
+| **T5 · Paquet et rapport** | `bun tools/package.ts <vol> [--photos] [--scan]` → KMZ + manifeste. `--check` relit comme le jeu. Une page T3 Code par paquet : carte, hauteurs et dérives, poses des photos, écarts du scan. | Le paquet s'ouvre dans Google Earth, avec la trace, les photos et le modèle aux bonnes places |
+
+(L'ancien T2, la vidéo proxy, est retiré par la révision.)
+
+## 7. Le jeu : lots D0–D8
+
+Chaque lot suit les règles de `CLAUDE.md` :
+- graphes UI et simulation, carte des preuves ;
+- interface, `__bh` et TARS pour chaque action ;
+- `GRAPHICS-PIPELINE.md` pour toute passe ;
+- BH-API, E2E-CATALOGUE, le journal ;
+- les coûts dans le carnet des réglages.
+
+Mode normal : un e2e par lot, headless sur ce Mac, une seule charge IGN à la fois entre les deux Macs.
+
+### D0 · Le lecteur du paquet, et les traces horodatées d'ailleurs (pur)
+
+- `src/gis/drone-package.ts` : manifeste validé, échantillons `Float64Array`, refus avec raison.
+- **Sans manifeste**, une trace reste lisible :
+  - KML `gx:Track` : temps, position, angles s'ils y sont ;
+  - **GPX avec `time`** : `ele` au-dessus de la mer + N = h. Un GPX sans `ele` est posé au sol.
+
+  Sans angles, la caméra regarde le long de la route, inclinée selon la pente. Le statut dit « hauteur et attitude approchées ». Une randonnée ou un vol exporté par un autre outil devient ainsi rejouable de la même façon.
+- Données d'essai : le paquet synthétique de T0 et un GPX horodaté, dans `tests/fixtures/drone/`.
+- **Passage :** `bun test` :
+  - relecture exacte ;
+  - 10 paquets hostiles refusés ;
+  - un `gx:Track` tiers et un GPX horodaté lus.
+
+### D1 · La trace en 3D
+
+- Une sorte d'objet `track` du SIG, faite de :
+  - sa ligne **à sa hauteur** ;
+  - un **rideau** vertical jusqu'au sol, facultatif ;
+  - son **ombre** drapée au sol, par la passe F1b existante ;
+  - des repères de temps ;
+  - les points de décollage et d'atterrissage.
+- Couleur par attribut (hauteur, vitesse, temps) par les styles E2. Sur la carte 2D de l'Atlas, la table attributaire, la recherche et le cadrage : les chemins des lignes d'aujourd'hui.
+- **Rendu proposé** : une petite passe **`gis lines`** après `display`, comme `gis drape` (traits nets, hors de tout historique temporel).
+  - Segments relatifs à la caméra, en différences en double comme `drape-math.ts`, élargis à l'écran.
+  - Testés contre `sceneDepth` : cachés derrière une crête, un bâtiment ou le scan.
+  - Rideau semi-transparent dans la même passe.
+  - Simplification par erreur projetée.
+- **Alternative** : un ruban maillé dans la passe de l'appareil (`setDynamicMesh`, comme les structures des rampes d'approche). Plus simple, mais sa largeur se compte en mètres et non en pixels, et le trait passe par le temporel. Le choix se mesure à l'ouverture du lot (règle 1 : écrire d'abord ce que coûte le poste).
+- **Passage :**
+  - e2e `drone-track` : la trace d'essai à sa hauteur, cachée derrière la crête, son ombre sous elle (±1 px au nadir) ;
+  - A/A SIG fermé contre `main` ;
+  - coût de la passe relevé sur les deux Macs.
+
+### D2 · ▶ dans le calque : la lecture (`TrackPlay`)
+
+- **L'interface.**
+  - Un bouton **▶/⏸ sur la ligne du calque de la trace**, à côté de ✈ (`gis-flight-btn`).
+  - Dans sa fiche, le même jeu de commandes que les animations SIG (`renderAnimation`) :
+    - ⏮ ;
+    - vitesse ×0,25…×8 ;
+    - une barre de temps à glisser ;
+    - une fois ou en boucle ;
+    - le point de vue (§9) ;
+    - l'interrupteur **« heure du vol »** (S4, éteint par défaut).
+  - Une ligne d'état : temps du vol, hauteur sur le sol, vitesse, en unités du joueur (`unitsFor`).
+- **L'automate**, déclaré par `defineMachine` dans `src/gis/track-play.ts`, à côté d'`anim-play.ts` et sur ses règles d'horloge (pas d'au plus 0,25 s, arrêtée quand le jeu est en pause) :
+  - `idle → preparing → playing ⇄ paused → ended`, plus `refused` ;
+  - une seule autorité, appelée par le calque, `__bh.gis.track` et TARS ;
+  - réglages gardés avec le projet (temps, vitesse, boucle, point de vue).
+- **La caméra.** À chaque image, la caméra libre est posée par le chemin de `filmEye` (une fonction commune, pas une copie) :
+  - position et attitude de la caméra de l'échantillon ;
+  - champ vertical du mode de prise (42,9° en 16:9 pour l'exemple A), ou celui du joueur (§9).
+
+  Le champ et la pose d'avant sont rendus à la fin, si le joueur le choisit (§9).
+- **Interpolation :**
+  - position : Hermite sur les vitesses du journal ;
+  - attitude : quaternions continus (squad), sans à-coup aux échantillons ;
+  - **trou** de plus de 0,5 s : coupe franche, jamais une ligne inventée.
+- **Préparation avant ▶** : `prepareRoute` sur la trace (cellules, scène proche), annoncée dans la ligne d'état avec ce qui manque. Pour quelques kilomètres de vol de drone, la préparation est locale, mais son temps se mesure (RV8 a vu 133 s pour 10 s de F-35 rapide sur Paris).
+- **Refus et sorties :**
+  - ▶ est refusé avec un appareil piloté, sauf si Sam veut le spectateur (§9) ;
+  - ⌫ arrête la lecture et laisse la caméra libre à sa pose ;
+  - Escape ferme d'abord la fenêtre au premier plan (V5a) ;
+  - prendre un appareil arrête la lecture ;
+  - souris et clavier : §9.
+- **Passage :**
+  - e2e `drone-play` : la vue à 3 instants de la trace d'essai, pose lue par `__bh` égale à l'échantillon (1 cm, 0,05°) ;
+  - ⏸, glisser le temps, ×4, fin ;
+  - ⌫ en lecture : caméra immobile, aucun appareil touché ;
+  - unitaires d'interpolation et du trou.
+
+### D3 · Les photos en cartes postales
+
+- `PhotoOverlay` dessiné :
+  - un cadre texturé à une distance réglable devant le point de prise ;
+  - les arêtes de la pyramide de visée ;
+  - le point de prise.
+
+  On le choisit dans la vue, dans l'explorateur (vignettes) ou sur la carte 2D (cône de visée). Le cadre passe par la passe de l'appareil, non éclairé, image en 2048 px (voir la limite de D4).
+- **« Voir depuis la photo »** :
+  - la caméra libre va à la pose de la photo (transition de l'Atlas) ;
+  - son champ devient celui de la photo ;
+  - la photo se fond sur le rendu, avec opacité et rideau glissant.
+
+  C'est aussi l'outil d'alignement entre la réalité et le jeu.
+- **Témoins de l'outil d'alignement (règle 3)** : l'écart des contours entre la photo et le rendu, mesuré en pixels. Témoin positif : une pose décalée de 2°, vue. Témoin négatif : une A/A, nulle.
+- Une photo prise pendant un vol tracé a son repère sur la trace, et la lecture peut s'y arrêter.
+- **Plus tard (sur décision de Sam)** : la photo projetée sur le relief et le scan, une seconde sorte de drapé.
+- **Passage :** e2e `drone-photos` :
+  - trois photos d'essai à leur place ;
+  - « voir depuis » : pose et champ égaux au manifeste ;
+  - fondu à 50 % ;
+  - cadre caché derrière la crête.
+
+### D4 · Le scan d'ODM
+
+- Le lecteur glTF accepte **`KHR_texture_basisu`** par le décodeur KTX2 existant.
+- Les images des scans et des photos sortent de la limite de 512² : un tableau par scan, de 1024² ou 2048² compressés, borné par un budget mémoire écrit (§8).
+- **Niveaux de détail** par erreur projetée, avec un fondu tramé comme les transparences G4-3D.
+- **Masquage** des bâtiments J8, des arbres et du mobilier sous l'emprise (le mécanisme existe pour les objets SIG).
+- **Conflit avec le sol du jeu** : la bande de sol est rognée par l'atelier (S5). Le jeu ne touche pas son sol différé. Si un raccord se voit malgré cela, une priorité de profondeur dans l'emprise sera proposée à Sam, mesure à l'appui.
+- **Non éclairé par défaut**, la lumière étant cuite dans ses photos ; option « éclairé ». Il projette son ombre.
+- **Draco** : décodé par l'atelier (S6) ; le jeu continue de le refuser avec sa raison, « convertir avec l'atelier ».
+- **Passage :** e2e `drone-scan` :
+  - scan d'essai posé ;
+  - bâtiment générique masqué ;
+  - aucun scintillement au raccord, en vue rasante et en mouvement (60 images, écart temporel mesuré) ;
+  - mémoire GPU et coût relevés sur les deux Macs.
+
+### D5 · TARS et `__bh`
+
+- **TARS** : « rejoue le vol du 11 juin », « pause », « deux fois plus vite », « va à la photo 3 », « montre le scan ». Les mêmes actions que le calque, avec leurs refus dits.
+- **`__bh.gis.track`** : `play`, `pause`, `seek`, `speed`, `view`, `state`. Les photos et le scan passent par les membres existants de `__bh.gis`. BH-API est tenu.
+- **Filmer** : le Studio enregistre déjà la caméra libre (RV12). Une lecture enregistrée par ● se filme donc sans code nouveau ; c'est vérifié une fois dans l'e2e de D7.
+- **Passage :** `tests/tars-tools.test.ts` ; parité calque / TARS / `__bh` (VERIFICATION-FORMELLE §3.2).
+
+### D6 · Les preuves
+
+- **Explorateur `tests/verify/track-play-explore.test.ts`**, sur le vrai `TrackPlay` et le vrai chemin de pose. Son alphabet est fait des entrées du joueur, de TARS et de `__bh` : charger, ▶, ⏸, glisser, vitesse, point de vue, ⌫, Escape, changer de mode, prendre un appareil, retirer le calque. Ses invariants :
+  - TRK-1 : en lecture, la pose de la caméra est l'échantillon interpolé ;
+  - TRK-2 : ⌫ arrête toute lecture, et la caméra reste à sa pose ;
+  - TRK-3 : aucun appareil, aucun temps simulé, aucun réglage du joueur n'est changé ; l'heure et le champ sont rendus selon l'option ;
+  - TRK-4 : la recherche reste bornée, et un trou n'est jamais interpolé ;
+  - TRK-5 : prendre un appareil, quitter le SIG ou retirer le calque arrête la lecture ;
+  - TRK-6 : SIG fermé = aucune passe.
+- Inscriptions :
+  - registre `src/verify/explorers.ts` ;
+  - domaine de mutation `track` (90 %) ;
+  - fichiers dans `proof-map.ts`.
+- Fichiers que la fonction touche (relevé du 10 déc.) :
+
+  | Domaine | Fichiers |
+  |---|---|
+  | Réglages | `settings.ts`, `ui/schema.ts`, `ui/settings/menu.ts` (ou `LAB_ONLY`), `settings/graph/verify.ts` |
+  | Actions | `automation.ts` + BH-API, `ai/game-tools.ts`, `ui/core/actions.ts`, `input/keymap.ts` si une touche est ajoutée |
+  | Interface | `ui/gis-panel.ts`, `ui/graph/current.ts`, `tests/verify/surfaces-parity.test.ts` |
+  | Simulation et modes | `sim/graph/current.ts`, `game/modes.ts` |
+  | Preuves | `verify/proof-map.ts`, `verify/explorers.ts`, `tests/verify-register.test.ts`, `tests/mutate.test.ts` |
+- E2E `contract` : `drone-play` (données synthétiques). E2E `journey` (D7) : avec les vraies données de l'atelier, sur ce Mac seulement, jamais commitées.
+
+### D7 · Finir
+
+- Docs :
+  - manuel du joueur (SIG, FR et EN) ;
+  - BH-API ;
+  - GRAPHICS-PIPELINE (passes, budgets, mesures) ;
+  - E2E-CATALOGUE ;
+  - la carte des docs.
+- Le gros e2e du parcours du §8, montré à Sam en captures et graphiques, un film du Studio inclus.
+- Le journal et le carnet des réglages.
+
+## 8. Le parcours de référence et les budgets
+
+| Étape | Condition observable |
+|---|---|
+| Glisser le paquet sur le SIG | Fiche d'import :<ul><li>ce qui est lu (vol, photos, scan) ;</li><li>datums ;</li><li>incertitudes ;</li><li>ce qui est ignoré.</li></ul>Le projet est relu hors ligne après un rechargement. |
+| Cadrer le vol | Trace, rideau, ombre et photos visibles ; trace cachée derrière le relief ; scan posé sans scintillement |
+| ▶ dans le calque | Préparation annoncée, puis lecture sans attente de tuile visible ; la caméra suit la trace, sans à-coup aux échantillons ni aux virages |
+| ⏸, glisser, ×4, fin | La pose suit le temps choisi ; la fin rend la caméra au joueur |
+| Voir depuis une photo | Pose et champ exacts ; fondu |
+| ⌫, Escape, prendre un avion | Lecture arrêtée, caméra libre à sa pose, l'avion pris comme d'habitude |
+
+**Budgets (objectifs proposés, à mesurer, pas des résultats) :**
+- SIG fermé : **0** (A/A).
+- Trace et photos montrées : **≤ 0,3 ms** sur le M1 Max, ≤ 0,6 ms sur kerr-mini. La lecture elle-même est du CPU, quelques µs par image.
+- Un scan de 250 000 triangles : **≤ 1,5 ms** sur le M1 Max dans la passe de l'appareil.
+- Textures : ≤ 64 Mio par scan, compressées.
+
+Chaque lot écrit son coût mesuré (GRAPHICS-PIPELINE §8).
+
+## 9. Décisions
+
+### 9.1 Décisions de Sam (10 déc. 2026)
+
+| # | Décision |
+|---|---|
+| S1 | **La lecture = la caméra du jeu le long de la trace 3D, avec l'attitude.** Pas la vidéo du drone : ni proxy, ni synchronisation, ni superposition. |
+| S2 | **Un bouton ▶ dans le calque SIG**, sans passer par le lecteur de replay du vol. |
+| S3 | **L'atelier reste à part, sur ce Mac** : un dépôt git local, sans les données du drone (fait : `52c5ac0`). |
+| S4 | **L'heure de la scène prise à celle du vol : une option**, un interrupteur dans la fiche de la trace, éteint par défaut ; l'heure d'avant est rendue à la fin. |
+| S5 | **La bande de sol du scan est rognée dans l'atelier** (T4) : le jeu ne change pas son sol différé. |
+| S6 | **Draco est décodé dans l'atelier** (T4) : le jeu continue de le refuser avec sa raison, « convertir avec l'atelier ». |
+| S7 | **Les modifications de `black-hole-gpu` se font sur la branche `sig-drone`.** |
+
+### 9.2 Questions encore ouvertes (propositions)
+
+| # | Question | Proposition |
+|---|---|---|
+| Q1 | Le point de vue pendant ▶ | **La caméra de la nacelle** (ce que le drone filmait) par défaut ; au choix dans la fiche : « le drone » (son attitude, caméra fixe vers l'avant, roulis compris) |
+| Q2 | Le joueur bouge la souris pendant la lecture | **Le regard se libère autour de la trace** (comme un passager) et un clic sur ⟲ le rend à la nacelle ; ⌫ arrête tout |
+| Q3 | Voir le drone de l'extérieur (poursuite, autour) | **Plus tard** : demande un modèle de drone générique sans marque ; la caméra de la nacelle d'abord |
+| Q5 | Le champ pendant la lecture | **Celui de la caméra du drone** (42,9° vertical), rendu à la fin ; option « mon champ » |
+| Q6 | ▶ avec un appareil piloté (SIG en vol) | **Refusé avec sa raison** (comme ce qui déplace la caméra libre en vol aujourd'hui) |
+| Q7 | Données d'essai dans le dépôt public | **Synthétiques sur un lieu public** ; les vrais vols seulement sur ce Mac |
+| Q8 | Rendu des lignes en altitude | Passe **`gis lines`** après `display`, confirmée par la mesure à l'ouverture de D1 |
+| Q11 | Ordre des lots | T0 → D0 → T1 + D1 → D2 → T3 + D3 → T4 + D4 → D5 → D6/D7. La trace et ▶ d'abord : ils portent toute la chaîne des datums et du temps. |
+
+## 10. Limites et précautions
+
+- **Vie privée.**
+  - Une trace révèle des lieux de vie, une photo des personnes et des propriétés. Le manifeste porte `private`.
+  - Le jeu n'envoie jamais un paquet à un service (proxy SIG, TARS distant).
+  - L'export d'une couche privée demande confirmation.
+- **Aucune marque DJI dans l'interface.** La clé DJI Open API ne quitte pas l'atelier.
+- **Les saisons.** Le scan, les photos et l'orthophoto IGN ont chacun leur date. La fiche la dit, et le fondu des photos montre l'écart sans le corriger.
+- **Distorsion.** Le jeu rend en perspective pure ; la distorsion résiduelle de l'optique (k1 = 0,065) laisse quelques pixels d'écart aux bords du fondu d'une photo. Un redressement par l'atelier existe (`undistort_frames.py`), à prendre si D3 le montre.
+- **Pas de modèle de vol du drone.** Ce plan **rejoue** des vols, il ne les **simule** pas : c'est le « replay visuel » de [§19.9 de la stratégie](ANALYSE-STRATEGIE-RENDU-2026-11-03.md#199-sauvegarde-checkpoint-et-replay--trois-fidélités-distinctes). Piloter un drone serait un appareil de plus, avec toute sa vérification.
+
+## 11. Contribution à la destination
+
+Ce plan ajoute du contenu réel et vérifiable sans second système, selon les pratiques de la destination WebGPU AAA :
+- les données sont préparées avant la frame (atelier, workers, KTX2, niveaux de détail) ;
+- les datums restent explicites (ellipsoïde, EGM2008, provenance) ;
+- une seule autorité par responsabilité : le SIG possède la lecture, la caméra sa pose ;
+- chaque passe nouvelle a son budget et sa mesure, et le SIG fermé coûte zéro.
+
+« Voir depuis la photo » donne au projet une comparaison directe entre la réalité et le rendu, à la pose exacte (relief,
+bâtiments, lumière). C'est le jugement humain que demande le §19.13 de l'[analyse stratégique](ANALYSE-STRATEGIE-RENDU-2026-11-03.md),
+hors de tout score d'image.
