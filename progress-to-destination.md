@@ -106,6 +106,28 @@ l'état d'une mission ou d'un combat **non sauvé, dit** ; le réseau **« entre
 
 ## Journal
 
+### 2026-12-10 00:25 UTC — M2 : KLAX sur l'iPad — la page de Safari est la charge, deux allègements, l'e2e iPad outillé, un registre des essais
+
+- **Destination** : §19 (parcours complet sur petite machine), §8 (mémoire) ; PLAN-REGLAGES-MACHINES M2.
+- **Changements** : l'e2e iPad suit la mémoire de Safari (`ipad: MEM` toutes les ~5 s, `6eede2777`), garde le journal système à la
+  perte (`4149730b8`, `a3cf8a58f`), arrête les attentes et le run sur une perte (`Cdp.fatal`), ferme Safari après une perte
+  (`e569b7f0b`, `0e2c02b90`), refuse de tourner si la mémoire de l'iPad n'est pas revenue (`0e2c02b90`) ; `remote.ts` reprend le suivi
+  d'un run quand le lien tombe (`d0ea8ae2c`) ; l'atterrissage écrit l'état de l'attente toutes les 10 s (`dcf9b09e0`). Deux allègements
+  des petites machines, chacun son réglage (règle de Sam) : **`lightEarthMaps`** (lumières de nuit 1024², relief à demi-largeur,
+  `f341bfe9a`) et **`lightSceneryWorker`** (le worker de la scène arrêté après chaque scène, `7160717ad`, témoins). **Registre des essais
+  iPad** (demande de Sam) : `bun scripts/ipad-runs.ts --write` → [ipad-runs.md](docs/progress/reglages-machines/ipad-runs.md)
+  (`82bf7d243`, témoins).
+- **Preuve (mesuré, iPad Pro M1, carnet 23:16–00:20 UTC)** : 7 essais de plus (18 au total pour KLAX : 0 réussi, 14 GPU perdu, 1 mémoire
+  pas revenue). Le processus GPU est la victime désignée (au-dessus de sa limite douce de 300 Mo), **la page est la charge** :
+  2,5–2,86 Gio, dont WebGPU ~1,17–1,25 Gio. `lightEarthMaps` baisse la page de ~90 Mio. Avec 4,7 Gio au départ, l'attente des données
+  passe ; la scène complète monte ensuite la page de ~250 Mio, et le processus GPU est tué à l'entrée en approche. L'estimation
+  « disponible » surestime de ~1,1 Gio le compte de jetsam.
+- **Limites** : `lightSceneryWorker` non mesuré (l'essai suivant n'a pas pu partir) ; après une douzaine de pertes, l'iPad ne revient plus
+  au-dessus de 3,25 Gio, même sans aucune app ouverte (mémoire « wired » 1,43 Gio contre ~0,99 plus tôt) : un redémarrage de l'iPad est à
+  demander à Sam. Les ~1,35 Gio de la page hors WebGPU ne sont pas encore répartis.
+- **Suite** : redémarrer l'iPad, mesurer `lightSceneryWorker` ; répartir la page hors WebGPU (workers, tas) ; ranger la file des cellules
+  pour que les rues proches passent avant les bâtiments lointains.
+
 ### 2026-12-09 22:45 UTC — M2 : l'atterrissage de l'A320 à KLAX sur l'iPad — l'approche volée en vue cockpit, perdu au toucher
 
 - **Destination** : §19 (le parcours complet sur petite machine), §8 (mémoire) ; PLAN-REGLAGES-MACHINES M2.
