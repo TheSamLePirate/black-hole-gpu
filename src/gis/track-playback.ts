@@ -131,7 +131,7 @@ export class TrackPlayback {
   /** ▶ on a track: its preparation, then its playback; the camera on its drone. A string: refused (why). */
   play(featureId: string): TrackPlayRow | string {
     const p = this.player(featureId);
-    if (!p) return "not a timed track (or the geoid not loaded yet)";
+    if (!p) return "not a timed track shown (hidden by its switch, or the geoid not loaded yet)";
     if (this.active && this.active !== featureId) this.stop();
     p.play();
     this.active = featureId;
@@ -225,9 +225,9 @@ export class TrackPlayback {
     const id = this.active;
     const p = id ? this.players.get(id) : null;
     if (!id || !p) return;
-    // (its track gone — the layer removed —: stopped)
+    // (its track gone — the layer removed, the track hidden by its own switch —: stopped)
     if (this.d.trackOf(id) !== p.track) {
-      this.stop("its track gone");
+      this.stop("its track gone or hidden");
       return;
     }
     const was = p.state;

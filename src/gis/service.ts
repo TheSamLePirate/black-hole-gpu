@@ -283,6 +283,7 @@ export class GisService {
       buildings: this.buildings,
       animations: this.animations,
       trackPlays: this.trackPlays,
+      hiddenFeatures: [...this.hiddenFeatures],
       views: this.views,
       introducedExamples: [...this.introducedExamples],
     };
@@ -347,6 +348,7 @@ export class GisService {
     if (p.buildings) this.buildings = { selected: p.buildings.selected ?? null, joins: p.buildings.joins ?? [] };
     if (p.animations && typeof p.animations === "object") this.animations = { ...p.animations };
     if (p.trackPlays && typeof p.trackPlays === "object") this.trackPlays = { ...p.trackPlays };
+    if (Array.isArray(p.hiddenFeatures)) this.hiddenFeatures = new Set(p.hiddenFeatures.filter((x) => typeof x === "string"));
     if (Array.isArray(p.views))
       this.views = p.views.filter((v) => v && typeof v.name === "string" && v.f && Number.isFinite(v.f.lat) && Number.isFinite(v.f.aimLat));
     this.order = p.order.filter((id) => this.layers.has(id));
@@ -1186,7 +1188,8 @@ export class GisService {
   trackOf(featureId: string, geoid: GeoidN | null, k = 0): Track | null {
     const f = this.features.get(featureId);
     const n = f?.track?.[k];
-    if (!f || n === undefined) return null;
+    // (a track hidden by its own switch: none — not played, its playback stopped at its next frame)
+    if (!f || n === undefined || this.hiddenFeatures.has(featureId)) return null;
     const key = `${featureId}:${k}`;
     if (this.trackMade.has(key)) return this.trackMade.get(key)!;
     const sid = f.layerId.split("/")[0]!;
@@ -1443,6 +1446,7 @@ export class GisService {
     if (!s) return false;
     this.dropLayers(s);
     this.sources.delete(sourceId);
+    for (const id of [...this.hiddenFeatures]) if (id.startsWith(`${sourceId}/`)) this.hiddenFeatures.delete(id);
     const sb = s.body ?? "earth";
     if (sourceId === sketchSourceOf(sb)) {
       this.sketches[sb] = [];
@@ -1480,6 +1484,45 @@ export class GisService {
       this.emit("changed");
     }
     return true;
+  }
+
+  /** Features hidden one by one — a document's objects (a drone package's track, photos, scans; a KML's placemarks) — by their
+   *  switch in the explorer, `__bh.gis.show` or TARS's show; kept with the project (their ids are stable for the same file). */
+  hiddenFeatures = new Set<string>();
+
+  /** Whether a feature is drawn on `body`: its own switch on, its layer shown. */
+  featureShown(featureId: string, body: GisBody = this.body): boolean {
+    const f = this.features.get(featureId);
+    return !!f && !this.hiddenFeatures.has(featureId) && this.shown(f.layerId, body);
+  }
+
+  /** A feature shown or hidden by its own switch; shown, its layer and groups are switched on too (as a layer turned on turns on
+   *  its groups). A track hidden is not played (its playback stops at its next frame: gis/track-playback.ts). */
+  setFeatureVisible(featureId: string, on: boolean) {
+    return this.setFeaturesVisible([featureId], on);
+  }
+
+  /** Features shown or hidden together (« all the photos » of a document): false if one is not a feature (none changed). */
+  setFeaturesVisible(featureIds: readonly string[], on: boolean) {
+    const fs = featureIds.map((id) => this.features.get(id));
+    if (!fs.length || fs.some((f) => !f)) return false;
+    for (const f of fs as GisFeature[]) {
+      if (on) this.hiddenFeatures.delete(f.id);
+      else this.hiddenFeatures.add(f.id);
+      if (on && !this.layers.get(f.layerId)?.visible) this.setVisible(f.layerId, true, false);
+      const s = this.sources.get(this.layers.get(f.layerId)?.sourceId ?? "");
+      if (s) s.rev++;
+    }
+    this.rev++;
+    void this.save();
+    this.emit("changed");
+    return true;
+  }
+
+  /** A layer, a feature or several features shown or hidden (`__bh.gis.show`, TARS's show: the explorer's switches, one action). */
+  show(id: string | readonly string[], on: boolean) {
+    if (typeof id !== "string") return this.setFeaturesVisible(id, on);
+    return this.layers.has(id) ? this.setVisible(id, on) : this.setFeatureVisible(id, on);
   }
 
   setOpacity(layerId: string, opacity: number) {
@@ -1678,7 +1721,7 @@ export class GisService {
   /** The features of the vector layers shown on `body` (active body by default). */
   *shownFeatures(box?: LonLatBox, body: GisBody = this.body): Generator<GisFeature> {
     for (const f of this.features.values()) {
-      if (!f.geom || !this.shown(f.layerId, body)) continue;
+      if (!f.geom || this.hiddenFeatures.has(f.id) || !this.shown(f.layerId, body)) continue;
       if (box && f.box && !boxesMeet(box, f.box)) continue;
       if (!this.keeps(f)) continue;
       yield this.styledFeature(f);

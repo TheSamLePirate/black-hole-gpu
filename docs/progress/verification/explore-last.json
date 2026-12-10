@@ -27,10 +27,10 @@
    "failures": 0,
    "skipped": 0,
    "time": 0,
-   "at": "2026-12-10T04:28:49.607Z",
-   "rev": "56e49b54e+changes",
+   "at": "2026-12-10T11:18:28.879Z",
+   "rev": "21e772421+changes",
    "failed": [],
-   "digest": "8d28da4323b1133e",
+   "digest": "53788c803048b78c",
    "inputs": 9
   },
   "machine.test.ts": {
@@ -135,10 +135,10 @@
    "failures": 0,
    "skipped": 0,
    "time": 0,
-   "at": "2026-12-10T08:32:59.454Z",
-   "rev": "5fb06063d+changes",
+   "at": "2026-12-10T11:18:28.879Z",
+   "rev": "21e772421+changes",
    "failed": [],
-   "digest": "1a8c1c56ad84cc2a",
+   "digest": "7f032c1d95cb11b8",
    "inputs": 205
   },
   "a320-ground-explore.test.ts": {
@@ -230,11 +230,11 @@
    "tests": 20,
    "failures": 0,
    "skipped": 0,
-   "time": 31.17,
-   "at": "2026-12-10T04:08:41.101Z",
-   "rev": "56e49b54e+changes",
+   "time": 31.13,
+   "at": "2026-12-10T11:18:28.879Z",
+   "rev": "21e772421+changes",
    "failed": [],
-   "digest": "99860cbd2e62cb4a",
+   "digest": "a2c49439c719f60a",
    "inputs": 98
   },
   "camera-release-explore.test.ts": {
@@ -407,14 +407,14 @@
   },
   "track-play-explore.test.ts": {
    "file": "track-play-explore.test.ts",
-   "tests": 7,
+   "tests": 8,
    "failures": 0,
    "skipped": 0,
-   "time": 69.62,
-   "at": "2026-12-10T09:24:51.706Z",
-   "rev": "5fb06063d+changes",
+   "time": 95.01,
+   "at": "2026-12-10T11:18:28.879Z",
+   "rev": "21e772421+changes",
    "failed": [],
-   "digest": "0360ddd438e044b3",
+   "digest": "ae2cb1839850c2d3",
    "inputs": 8
   }
  }

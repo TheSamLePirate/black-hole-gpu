@@ -297,7 +297,7 @@ export const CURRENT_UI_GRAPH: UiGraph = {
       modesAllowed: ["free"],
       userFacing: true,
       automation: { bh: "__bh.gis", tars: "interface.open:gis" },
-      note: "WindowManager and project persistence. Eiffel Tower and Cranes of the World appear on first use; the project keeps hide and remove. gis-examples, __bh.gis.example and TARS use the same importer. Crane cards expose provenance and playback, even when selected while their models load.",
+      note: "WindowManager and project persistence. Eiffel Tower and Cranes of the World appear on first use; the project keeps hide and remove. gis-examples, __bh.gis.example and TARS use the same importer. Crane cards expose provenance and playback, even when selected while their models load. Each feature of a document (a drone package's track, photos, scans) has its own switch, and a layer's photos / 3D objects / tracks one switch together; the same action is __bh.gis.show(id | ids) and TARS show (id | ids), kept with the project (tests/gis-feature-switch.test.ts, track-play-explore TRK-8).",
     },
     {
       id: "obc-console",

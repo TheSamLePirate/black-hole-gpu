@@ -301,7 +301,10 @@ export function gisApi(
     /** (E4) every source as `add` reports it: its format read into GeoJSON, its import's options, its credit */
     sources: () => [...g.sources.keys()].map(sourceRow),
     layers: (sourceId?: string) => [...g.layers.keys()].filter((id) => !sourceId || g.layers.get(id)!.sourceId === sourceId).map(layerRow),
-    show: (layerId: string, on = true) => g.setVisible(layerId, on),
+    /** a layer, one feature (a document's object: a drone package's track, a photo, a scan) or several features, shown or hidden */
+    show: (id: string | string[], on = true) => g.show(id, on),
+    /** the features hidden one by one (their own switch off) */
+    hiddenFeatures: () => [...g.hiddenFeatures],
     opacity: (layerId: string, v: number) => g.setOpacity(layerId, v),
     move: (layerId: string, by: number) => g.move(layerId, by),
     /** (E1) the layers of the order, top first (hidden ones keep their place); set whole when given (ids, top first) */
@@ -387,7 +390,14 @@ export function gisApi(
       return g.drapeTarget(layerId);
     },
     find: (q: string, max = 50) =>
-      g.search(q, max).map((f) => ({ id: f.id, name: f.name, layer: f.layerId, type: f.geom?.type ?? null, at: g.anchorOf(f) })),
+      g.search(q, max).map((f) => ({
+        id: f.id,
+        name: f.name,
+        layer: f.layerId,
+        type: f.geom?.type ?? null,
+        at: g.anchorOf(f),
+        shown: g.featureShown(f.id),
+      })),
     select: (featureId: string | null) => g.select(featureId),
     /** « Aller à »: the free camera framed on a source, a layer or a feature — why not, or null */
     goto: (id: string) => g.goto(id),

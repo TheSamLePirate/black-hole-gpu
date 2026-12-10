@@ -1,9 +1,11 @@
 # Un drone dans le SIG : rejouer ses vols, poser ses photos, charger ses scans
 
 **Analyse et plan du 10 décembre 2026 UTC, révisés le même jour après les précisions et décisions de Sam (§9.1) · état : en cours —
-D0 à D6 faits le 10 déc., avec T0, T1, T3, T4 et T5 dans l'atelier ; restent les budgets et D7 (encadré « Fait » de chaque lot) · branche `sig-drone` · mode normal par défaut (Sam choisit).** Lecture statique de `main` (HEAD `1b22d65d8`) et de
-l'atelier `~/Documents/DEV/drone-black-hole`, un dépôt git **à part** (local, sans données du drone). C'est là que les données
-réelles ont été lues et mesurées les 9 et 10 décembre. Ce document est le livrable de la session : aucune ligne de `src/` n'a changé.
+D0 à D6 faits le 10 déc., avec T0, T1, T3, T4 et T5 dans l'atelier, et une case par objet du KMZ ; restent les budgets, D7 et
+les manques listés au §0 · branche `sig-drone`, non poussée · mode normal par défaut (Sam choisit).** **L'état d'ensemble —
+fait, actuel, à faire — est au [§0](#0-état-au-10-décembre-2026-soir)** ; chaque lot garde son encadré « Fait ». L'analyse
+d'origine est une lecture statique de `main` (HEAD `1b22d65d8`) et de l'atelier `~/Documents/DEV/drone-black-hole`, un dépôt git
+**à part** (local, sans données du drone). C'est là que les données réelles ont été lues et mesurées les 9 et 10 décembre.
 
 > Sam, 10 déc. 2026 : « Étudie/analyse comment créer un process/pipeline pour :
 > – afficher une trace d'un vol dans le jeu (en 3D SIG) et pouvoir "rejouer le vol en jeu" vue de la "caméra" du drone ;
@@ -26,6 +28,74 @@ réelles ont été lues et mesurées les 9 et 10 décembre. Ce document est le l
 **Ce dépôt est public.** Ce plan ne cite aucun lieu ni aucune coordonnée des vols de Sam. Les données réelles (journaux,
 photos, scans) restent dans l'atelier, hors de git même là. Le dépôt du jeu ne reçoit que des données d'essai synthétiques,
 sur un lieu public.
+
+## 0. État au 10 décembre 2026 (soir)
+
+### 0.1 Ce qui est fait
+
+| Lot | Ce que le joueur a | Commit(s) | Preuve |
+|---|---|---|---|
+| D0 | Lecteurs purs des traces horodatées (KML `gx:Track`, GPX) et du paquet `kerr-drone` v1 | `e10eeb487` | tests unitaires |
+| D1 | La trace en 3D à sa hauteur, son rideau et son ombre, cachée derrière le relief (passe `gis lines`) | `b7c818a42` | e2e en fenêtre ; coût sous le bruit sur le M1 Max |
+| D2a | ▶ dans le calque : le drone sujet `drn:`, la caméra à sa nacelle, son champ, le regard libre | `76fe45651` | e2e `drone-play` |
+| D2d | Le drone vu de dehors : quadricoptère générique (748 triangles, sans marque), vues autour, poursuite, tour | `45181b823` | A/B |
+| D2c + S12 | Le réalisateur ; le drone vole dans l'espace aérien pendant qu'on pilote ; pales visibles | `56e49b54e` | e2e `drone-play` |
+| D3 | Les photos en cartes postales, « voir depuis la photo » avec fondu et rideau | `98b297c62` | e2e `drone-photos` (tour Eiffel, détails élevés) |
+| D4 | Le scan ODM : KTX2 compressé, niveaux de détail du jeu, bâtiments du jeu masqués par recouvrement (30 %) | `92f39e3cd`, `297a4cb43`, `5fb06063d` | e2e `drone-scan` sur les deux Macs et sur un vrai scan de Sam |
+| D5 | Parité TARS / `__bh` : rejoue, pause, vitesse, va à la photo, montre le scan | `21e772421` | `tests/gis-drone-tars.test.ts` |
+| D6 | La lecture a un propriétaire (`gis/drone-session.ts`) : caméra rendue, « heure du vol » rendue, arrêts pour leurs seules raisons ; cinq défauts trouvés et corrigés | `21e772421` | explorateur `track-play-explore` (TRK-1…7), mutation `track` 76/76 |
+| Hors lot | **Une case par objet du KMZ** dans l'explorateur (trace, chaque photo, scan) et une case par sorte (« Toutes ses photos / objets 3D / traces ») ; même action par `__bh.gis.show(id \| ids)` et TARS ; gardé avec le projet ; une trace cachée ne se joue pas | le commit qui suit `21e772421` | `tests/gis-feature-switch.test.ts`, TRK-8 et son témoin, e2e `drone-photos` étape 3b en vrais clics (0 → 1 → 3 cadres), passé sur kerr-mini (117 contrôles) ; essayé par Sam dans le jeu (« ça marche bien ») |
+| Atelier T0–T5 | Paquet synthétique (Concorde, tour Eiffel) ; vraie trace d'un vol (temps GNSS, hauteur sol IGN + baro corrigée) ; photos posées (SfM et télémétrie) ; scans ODM convertis ; paquet en une commande (`make.ts`) ; `uncertaintyM` des photos | atelier `e207479` → `a863740` | témoins de l'atelier ; paquet de juin relu par le jeu |
+
+### 0.2 L'état actuel
+
+- **Branche** `sig-drone` (worktree `black-hole-gpu-sig-drone`), 12 commits sur `main`, **non poussée** (Sam attend avant le push et
+  le merge). Le pre-push bloquerait de toute façon sur les scores de mutation `combat` (< 90 %) et `vessels` (38 %), hors de ce plan.
+- **Preuves tenues :**
+  - e2e `drone-scan`, `drone-photos`, `drone-play` passés ;
+  - explorateur `track-play-explore` : 2 978 états, 0 violation ;
+  - `drone-photos` passé aussi sur kerr-mini (sa première fois là, 10 déc.) après une correction de sa mesure de profondeur : un pixel
+    « caché » est celui qui ne bouge pas de plus de 4 niveaux avec ou sans la photo. Avec le seuil de 20, le bleu de la mire devant
+    le ciel, à 14 niveaux de lui sur l'écran SDR du mini, comptait comme caché (21,6 % lu pour 0 %) ;
+  - `check:impact`, `check:proofs`, `proof-map --check`, `pipeline-inventory --check`, `tsc` et Biome passent.
+- **Mesuré sur les vraies données de juin** (privées, dans l'atelier) :
+  - photos du scan (SfM) à 0,38–0,70° du rendu ;
+  - photos de télémétrie à 2,6–3,6°, toutes dans le même sens vertical, à rapprocher des +1,26 m du scan de juin, fait de deux saisons.
+- **Mesuré en passant, non budgété :** le vrai scan coûte 8,4–9,2 ms net sur le M1 Max, activation de la passe de l'appareil comprise.
+
+### 0.3 Ce qui reste à faire
+
+Ordre décidé par Sam : les budgets, puis D7. Les manques des lots se prennent au passage.
+
+1. **Budgets (§8)** — aucun n'est encore mesuré contre son objectif :
+   - le scan : séparer l'activation de la passe de l'appareil du coût du scan (`debugSkipShip`, même vue sans l'objet), puis viser
+     ≤ 1,5 ms sur le M1 Max (8,4 ms net mesuré aujourd'hui) ;
+   - SIG fermé : 0 par un A/A contre `main` (seul « caché → aucune passe » est vérifié) ;
+   - trace et photos montrées : ≤ 0,3 ms sur le M1 Max, ≤ 0,6 ms sur kerr-mini ;
+   - coûts jamais mesurés : le modèle du drone, le dessin des photos, le temps de préparation avant ▶ ;
+   - une économie possible à mesurer : les traits dessinés dans la passe du drape (drape + passe vide : 1,4–2,2 ms) ;
+   - les chiffres dans GRAPHICS-PIPELINE et le carnet des réglages.
+2. **D7 · Finir :**
+   - la **fiche d'import** (§8, première étape) : ce qui est lu, les datums, les incertitudes, ce qui est ignoré — elle n'existe pas ;
+   - le **gros e2e du parcours** du §8 (importer, cadrer, ▶, ⏸ / glisser / ×4, voir depuis une photo, ⌫ / Échap / prendre un avion),
+     en captures et graphiques, avec un film du Studio ;
+   - le manuel du joueur du SIG (FR et EN), GRAPHICS-PIPELINE, E2E-CATALOGUE, la carte des docs.
+3. **Manques des lots faits :**
+   - vie privée (§10) : l'export d'une couche marquée `private` ne demande pas encore confirmation ;
+   - la lecture : le motif d'un arrêt (`why`) n'est pas affiché dans la fiche ; « heure du vol » sans e2e ; un GPX perd ses temps ;
+     un `gx:MultiTrack` hors paquet ne joue que son premier morceau ;
+   - la trace (D1) : repères de temps, points de décollage et d'atterrissage, couleur par attribut, simplification par erreur projetée ;
+   - les photos (D3) : transition de la caméra (elle saute à la pose), vignettes dans l'explorateur, cône sur la carte 2D, arrêt de la
+     lecture sur une photo prise pendant le vol, images réduites à 2048 px ;
+   - le scan (D4) : l'option « éclairé », l'ombre du scan vérifiée à part.
+4. **Données et réglages, dans l'atelier :**
+   - refaire le scan ODM sur une seule saison (Docker, jamais en même temps que le jeu) : il dira si l'écart vertical des photos de
+     télémétrie vient du scan ;
+   - calibrer le champ des photos (47,7°, non mesuré) ; mesurer la distorsion résiduelle de l'optique.
+5. **À confirmer par Sam :**
+   - la photo projetée sur le relief et sur le scan (lue comme un oui, pas commencée) ;
+   - ranger le paquet en dossiers Trace / Photos / Scan dans l'atelier (une case de couche par dossier, en plus de la case par objet) ;
+   - le push et le merge de `sig-drone`.
 
 ## 1. Conclusion
 
@@ -533,6 +603,12 @@ Mode normal : un e2e par lot, headless sur ce Mac, une seule charge IGN à la fo
 > après « heure du vol » ; ▶ sur une lecture en cours la re-préparait, et l'échec de cette préparation la lâchait encore « en
 > lecture » — ▶ ne prépare plus que ce qui repart, et remet la caméra sur le drone. Une lecture arrêtée sans le joueur dit pourquoi
 > (`why`). e2e `drone-play` repassé. **Pas encore** : la fiche n'affiche pas cette raison ; « heure du vol » non vérifiée par e2e.
+
+> **Fait (10 déc. 2026, hors lots, demande de Sam en essayant le jeu) : chaque objet d'un KMZ affiché ou caché à part.** Dans
+> l'explorateur SIG, chaque objet d'une couche ouverte a sa case (trace, chaque photo, le scan), et une case par sorte (« Toutes ses
+> photos / objets 3D / traces ») les bascule ensemble. Même action par `__bh.gis.show(id | ids)` et TARS `show`. Gardé avec le
+> projet. Une trace cachée ne se joue pas, et sa lecture s'arrête. Preuves : `tests/gis-feature-switch.test.ts`, TRK-8 dans
+> `track-play-explore` avec son témoin.
 
 ### D7 · Finir
 

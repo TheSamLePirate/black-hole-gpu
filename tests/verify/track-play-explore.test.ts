@@ -31,6 +31,8 @@ import { type ExploreAction, exploreAsync } from "./explorer";
 //   TRK-6:GIS-HIDDEN — the GIS hidden: no drone published;
 //   TRK-7:KEPT — the settings kept with the project (speed, view, loop, « heure du vol ») are the playback's, its time kept
 //          whenever it stands still; each order's setting taken, a refused one changing nothing;
+//   TRK-8:HIDDEN — the track hidden by its own switch in the explorer (`__bh.gis.show`, TARS's show, the panel's checkbox): not
+//          among the tracks shown, ▶ on it plays nothing, playing it stops at the next frame (said); the switch the same everywhere;
 //   TRK-MACHINE — every step the player takes is an edge of the declared machine (src/verify/machines/track-play.ts).
 
 const DEPTH = Math.max(4, Number(process.env.EXPLORE_DEPTH ?? 4));
@@ -95,6 +97,8 @@ interface W {
   S: DroneSession;
   api: ReturnType<typeof gisApi>;
   tars: (a: Record<string, unknown>) => Promise<unknown>;
+  /** TARS's `gis` tool, any action */
+  tarsGis: (a: Record<string, unknown>) => Promise<unknown>;
   sid: string;
   fid: string;
   fid2: string;
@@ -195,7 +199,8 @@ async function setup(): Promise<W> {
   w.api = gisApi(g, { isOpen: false, show() {}, hide() {} }, { why: () => null, marks: () => 0, playback: w.S.playback });
   const host = { gis: w.api, log: () => [], camera: {}, settings: {}, tools: {} } as unknown as GameHost;
   const tool = gameTools(host).find((t) => t.name === "gis")!;
-  w.tars = (a) => tool.run({ action: "track", ...a }, new AbortController().signal) as Promise<unknown>;
+  w.tarsGis = (a) => tool.run(a, new AbortController().signal) as Promise<unknown>;
+  w.tars = (a) => w.tarsGis({ action: "track", ...a });
   return w;
 }
 
@@ -263,6 +268,10 @@ const ACTIONS: ExploreAction<W>[] = [
       w.removed = true;
     },
   },
+  // the track's own switch in the explorer (a document's objects shown or hidden one by one): hidden by `__bh.gis.show`, shown
+  // again by TARS's show — the panel's checkbox calls the service's same member
+  { id: "hide", run: (w) => void (!w.removed && w.api.show(w.fid, false)) },
+  { id: "tars:show", run: async (w) => void (!w.removed && (await w.tarsGis({ action: "show", id: w.fid, on: true }))) },
   { id: "frames", run: (w) => frames(w) },
   // the scene's preparation: all in, given up with what is missing, failed; the oldest of two answering late
   { id: "prep:ready", run: async (w) => void (w.pending.splice(0).forEach((p) => settle(p, true)), await flush()) },
@@ -410,8 +419,8 @@ function check(w: W, act: string, before?: unknown): { id: string; why: string }
   if (action === "frames" && b?.active && !P.active) {
     const r = b.active === w.fid ? row : P.row(b.active);
     const off = !b.craft && b.aimed === droneSubject(b.active) && b.target !== b.aimed;
-    if (!hidden && !off && !(w.removed && b.active === w.fid))
-      v.push({ id: "TRK-5:STOPS", why: `stopped by a frame for nothing (${r?.why ?? "no reason"})` });
+    const gone = b.active === w.fid && (w.removed || w.g.hiddenFeatures.has(w.fid));
+    if (!hidden && !off && !gone) v.push({ id: "TRK-5:STOPS", why: `stopped by a frame for nothing (${r?.why ?? "no reason"})` });
     else if (r?.state === "idle" && !r.why) v.push({ id: "TRK-5:STOPS", why: "stopped by a frame without saying why" });
   }
   if (action === "⌫" && b?.active) {
@@ -420,6 +429,21 @@ function check(w: W, act: string, before?: unknown): { id: string; why: string }
   }
   if (action === "frames" && P.active && !w.ship && w.cam.aimed === droneSubject(P.active) && w.cam.target !== w.cam.aimed)
     v.push({ id: "TRK-5:STOPS", why: `the camera taken off the drone (on ${w.cam.target}), still played` });
+  // TRK-8: the track hidden by its own switch — not among the tracks shown, ▶ on it plays nothing, playing it stops at the next
+  // frame (said); shown again, ▶ plays it; its switch kept with the project, the same through __bh and TARS
+  const trackHidden = !w.removed && w.g.hiddenFeatures.has(w.fid);
+  if (!w.removed) {
+    const listed = w.g.trackFeatures().some((f) => f.id === w.fid);
+    if (listed === trackHidden) v.push({ id: "TRK-8:HIDDEN", why: `hidden ${trackHidden}, among the tracks shown ${listed}` });
+    if (w.api.hiddenFeatures().includes(w.fid) !== trackHidden)
+      v.push({ id: "TRK-8:HIDDEN", why: `__bh says hidden ${!trackHidden}, the switch ${trackHidden}` });
+  }
+  if (action === "hide" && !w.removed && !trackHidden) v.push({ id: "TRK-8:HIDDEN", why: "hidden by __bh, still shown" });
+  if (action === "tars:show" && !w.removed && trackHidden) v.push({ id: "TRK-8:HIDDEN", why: "shown by TARS, still hidden" });
+  if (trackHidden && /^(▶|tars:play)/.test(action) && action !== "▶2" && b?.active !== w.fid && P.active === w.fid)
+    v.push({ id: "TRK-8:HIDDEN", why: `${action}: a track hidden played` });
+  if (action === "frames" && trackHidden && (P.active === w.fid || now?.id === w.fid))
+    v.push({ id: "TRK-8:HIDDEN", why: `a frame with the track hidden: still ${P.active}, ${now?.id ?? "nothing"} published` });
   return v;
 }
 
@@ -447,6 +471,7 @@ const spec = (depth = DEPTH) => ({
       // (what the last preparation left: the playback's own, hidden while it is not shown)
       (w.S.playback as unknown as { missing: string | null }).missing,
       w.playerDate === DATE0,
+      w.g.hiddenFeatures.has(w.fid),
     ].join("|");
   },
   before: (w: W) => {
@@ -494,6 +519,7 @@ describe("PLAN-DRONE-AAA D6 — a drone's flight played, on the real playback, i
       "TRK-5": by("TRK-5:STOPS"),
       "TRK-6": by("TRK-6:GIS-HIDDEN"),
       "TRK-7": by("TRK-7:KEPT"),
+      "TRK-8": by("TRK-8:HIDDEN"),
       deep: [...new Set(deep)],
       "TRK-MACHINE": [...new Set(badSteps)],
       // (every edge of the machine made by the authority, or declared out of its reach)
@@ -508,6 +534,7 @@ describe("PLAN-DRONE-AAA D6 — a drone's flight played, on the real playback, i
       "TRK-5": [],
       "TRK-6": [],
       "TRK-7": [],
+      "TRK-8": [],
       deep: [],
       "TRK-MACHINE": [],
       "TRK-COVERED": [],
@@ -556,6 +583,27 @@ describe("PLAN-DRONE-AAA D6 — a drone's flight played, on the real playback, i
           () =>
             function (this: DroneSession, dt: unknown) {
               this.playback.frame(dt as number);
+            },
+        ),
+      ),
+    ).toBe(true);
+  }, 120_000);
+  test("witness TRK-8: a hidden track still given to its playback", async () => {
+    const G = GisService.prototype as unknown as Record<string, (...a: unknown[]) => unknown>;
+    expect(
+      await sees("TRK-8:HIDDEN", 3, () =>
+        swap(
+          G,
+          "trackOf",
+          (was) =>
+            function (this: GisService, id: unknown, ...rest: unknown[]) {
+              const h = this.hiddenFeatures;
+              this.hiddenFeatures = new Set();
+              try {
+                return was.call(this, id, ...rest);
+              } finally {
+                this.hiddenFeatures = h;
+              }
             },
         ),
       ),

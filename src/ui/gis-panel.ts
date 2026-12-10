@@ -1895,6 +1895,29 @@ export class GisPanel {
         const r = cl && this.layerRow(cl, depth + 1);
         if (r) wrap.append(r);
       }
+      // (a document's objects by kind — its photos, its 3D objects, its tracks —: those of a kind shown or hidden at once)
+      const own = [...this.g.features.values()].filter((f) => f.layerId === l.id);
+      for (const [label, of, testid] of [
+        [t("All its photos"), (f: GisFeature) => !!f.photo, "photos"],
+        [t("All its 3D objects"), (f: GisFeature) => !!f.model, "models"],
+        [t("All its tracks"), (f: GisFeature) => !!f.track?.length, "tracks"],
+      ] as const) {
+        const fs = own.filter(of);
+        if (fs.length < 2) continue;
+        const on = fs.filter((f) => !this.g.hiddenFeatures.has(f.id)).length;
+        const all = h("input", { type: "checkbox", title: t("Shown"), "data-testid": `gis-kind-vis-${testid}` }) as HTMLInputElement;
+        all.checked = on === fs.length;
+        all.indeterminate = on > 0 && on < fs.length;
+        all.onchange = () =>
+          this.g.setFeaturesVisible(
+            fs.map((f) => f.id),
+            all.checked,
+          );
+        const row = el("div", "gis-row gis-kind");
+        row.style.paddingLeft = `${(depth + 1) * 12 + 18}px`;
+        row.append(all, el("span", "gis-name", label), el("small", "gis-n", `${on}/${fs.length}`));
+        wrap.append(row);
+      }
       // the layer's own features (a folder's), at most 300 listed
       let n = 0;
       for (const f of this.g.features.values()) {
@@ -2164,8 +2187,27 @@ export class GisPanel {
     const row = el("div", `gis-row gis-feat${f.id === this.g.selected ? " on" : ""}`);
     row.style.paddingLeft = `${depth * 12 + 18}px`;
     row.dataset.testid = "gis-feature";
-    const kind =
-      f.geom?.type === "Point" ? "•" : f.geom?.type === "LineString" ? "∿" : f.geom?.type === "Polygon" ? "▱" : f.geom ? "◇" : "∅";
+    // (its own switch: a document's objects — a drone package's track, photos, scans — shown or hidden one by one)
+    const vis = h("input", { type: "checkbox", title: t("Shown"), "data-testid": "gis-feature-vis" }) as HTMLInputElement;
+    vis.checked = !this.g.hiddenFeatures.has(f.id);
+    if (!vis.checked) row.classList.add("off");
+    vis.onchange = () => this.g.setFeatureVisible(f.id, vis.checked);
+    row.append(vis);
+    const kind = f.photo
+      ? "▣"
+      : f.model
+        ? "⬢"
+        : f.track?.length
+          ? "✈"
+          : f.geom?.type === "Point"
+            ? "•"
+            : f.geom?.type === "LineString"
+              ? "∿"
+              : f.geom?.type === "Polygon"
+                ? "▱"
+                : f.geom
+                  ? "◇"
+                  : "∅";
     const name = el("button", "gis-name gis-pick", `${kind} ${f.name || t("(unnamed)")}`);
     name.type = "button";
     name.onclick = () => this.g.select(f.id);

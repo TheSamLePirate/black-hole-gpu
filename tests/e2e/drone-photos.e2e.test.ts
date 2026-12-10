@@ -23,8 +23,11 @@ import { type Pixels, readPng, writePng } from "./lib/png";
 //   - the alignment's witnesses: the game's view shot at e1's pose made a photo (a KML PhotoOverlay, its pose the KML's — over the
 //     sea + N, tilt, ViewVolume —) seen from: the view under it ≈ the picture (A/A); the same picture with its heading 2° off: the
 //     view under it visibly not (positive);
+//   - one box per object (Sam, 10 Dec: « afficher/cacher chaque objet dans le kmz »): in the explorer, by real clicks, « Toutes ses
+//     photos » off — no frame drawn —, one photo's own box on — its frame alone, the kind's box partly on —, all on again;
 //   - Escape: the photo off, the player's field back.
-// Steps: 1 boot · 2 import · 3 all in · 4 the frames · 5 behind the tower · 6 « voir depuis » · 7 alignment · 8 Escape.
+// Steps: 1 boot · 2 import · 3 all in · 3b one box per object · 4 the frames · 5 behind the tower · 6 « voir depuis » · 7 alignment ·
+// 8 Escape.
 // Shots in remote-results/drone-photos/. Each failed check is collected (the test goes on) and said at the end.
 // One IGN-heavy e2e at a time across the two Macs (Paris's tiles). Duration: ~5–8 min on this Mac (Paris from the e2e cache).
 // Done when: the eight steps' checks said.
@@ -239,11 +242,16 @@ test.skipIf(!E2E)(
       for (let y = 2; y < C.ih - 2; y += 2)
         for (let x = 2; x < C.iw - 2; x += 2) {
           if (edge(x, y) || over.some((r) => inRect(r, x, y))) continue;
-          const ch = differs(a, b, Math.round(x * s), Math.round(y * s));
+          const X = Math.round(x * s),
+            Y = Math.round(y * s);
+          const ch = differs(a, b, X, Y);
           if (inQuad(q4, x, y)) {
             inN++;
             if (ch) inD++;
-            else {
+            // (hidden: the same pixel with the photo and without — the view frozen, what stands before the frame drawn alike, within
+            // 2 levels on the mini —; « changed » keeps its 20 levels. The test card's blue over the sky moved 9–20 levels only on
+            // kerr-mini's SDR, 10 Dec 2026: counted hidden at 20, the frame before the tower read 21.6 % hidden though all of it shows)
+            if (!differs(a, b, X, Y, 4)) {
               keptN++;
               sx += x;
               sy += y;
@@ -331,6 +339,54 @@ test.skipIf(!E2E)(
       check(st3.drawn === 3, `the three frames drawn (${st3.drawn})`);
       await freezeShot(`${OUT}/3-overview.png`);
       await app.stepDone("tout chargé", problems.length === 0);
+
+      // ---------------------------------------------------------------- 3b
+      await app.step("3b · une case par objet");
+      // (Sam, 10 Dec: « afficher/cacher chaque objet dans le kmz ». In the explorer, by real clicks: the package's layer unfolded,
+      // « Toutes ses photos » off — no frame drawn —, e2's own box on — its frame alone —, « Toutes ses photos » on — the three)
+      check((await app.js<string | null>("__bh.gis.open()")) === null, "the GIS explorer opened");
+      const p2 = rows.find((r) => r.name === pkg.manifest.photos.find((m) => m.id === "e2")?.name)!;
+      const lay = await app.js<{ id: string; name: string }>(
+        `(() => { const id = __bh.gis.find("", 200).find((f) => f.id === ${JSON.stringify(p2.id)}).layer; const l = __bh.gis.layers().find((x) => x.id === id); return { id: l.id, name: l.name || l.id }; })()`,
+      );
+      const layerSel = `[data-testid=${JSON.stringify(`gis-layer-${lay.name}`)}]`;
+      const srcSel = `[data-testid=${JSON.stringify(`gis-source-${lay.id.split("/")[0]}`)}]`;
+      const kindSel = '[data-testid="gis-kind-vis-photos"]';
+      const there = (sel: string) => app.js<boolean>(`!!document.querySelector(${JSON.stringify(sel)})`);
+      // (the explorer's layers tab, the package's source unfolded, then its layer)
+      await app.click('[data-testid="gis-tab-layers"]');
+      if (!(await there(layerSel))) await app.click(`${srcSel} .gis-src-head .gis-fold`);
+      if (!(await there(kindSel))) await app.click(`${layerSel} .gis-fold`);
+      const drawnNow = async (n: number, what: string) => {
+        await app.waitOptional(`__bh.gis.photos.state().drawn === ${n}`, 5_000);
+        const d = (await app.js<{ drawn: number }>("__bh.gis.photos.state()")).drawn;
+        check(d === n, `${what}: ${n} frame(s) drawn (${d})`);
+      };
+      await app.click(kindSel);
+      await drawnNow(0, "« Toutes ses photos » off");
+      check(
+        (await app.js<string[]>("__bh.gis.hiddenFeatures()")).length === 3,
+        "the three photos hidden, said by __bh.gis.hiddenFeatures()",
+      );
+      await freezeShot(`${OUT}/3b-photos-cachees.png`);
+      // (e2's own box: its row found by its name, a real click on its checkbox)
+      await app.js(
+        `(() => { for (const r of document.querySelectorAll('[data-testid="gis-feature"]')) if (r.textContent.includes(${JSON.stringify(p2.name)})) r.dataset.e2e = "p2"; return 1; })()`,
+      );
+      await app.click('[data-e2e="p2"] [data-testid="gis-feature-vis"]');
+      await drawnNow(1, "e2's own box on");
+      const ind = await app.js<boolean>(`document.querySelector('${kindSel}').indeterminate`);
+      check(ind, `« Toutes ses photos » partly on (indeterminate ${ind})`);
+      await freezeShot(`${OUT}/3b-une-photo.png`);
+      await app.click(kindSel);
+      await drawnNow(3, "« Toutes ses photos » on");
+      check((await app.js<string[]>("__bh.gis.hiddenFeatures()")).length === 0, "none hidden any more");
+      // (the explorer left as it was found — open since step 1, the package folded —: the later views' shots and the photo's card
+      // count on it; unfolded, it stood taller over the view — the mini, 10 Dec: the frame's depth judged under it)
+      await app.click(`${layerSel} .gis-fold`);
+      await app.click(`${srcSel} .gis-src-head .gis-fold`);
+      check(!(await there(layerSel)), "the package folded again");
+      await app.stepDone("une case par objet", problems.length === 0);
 
       // ---------------------------------------------------------------- 4
       await app.step("4 · les cadres");

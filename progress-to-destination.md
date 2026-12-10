@@ -109,9 +109,39 @@ l'état d'une mission ou d'un combat **non sauvé, dit** ; le réseau **« entre
 - les photos en cartes postales et « voir depuis la photo » ;
 - les scans ODM.
 
-Un paquet KMZ + manifeste est fabriqué par l'atelier, un dépôt à part sur ce Mac (T0–T5), et lu par le SIG (D0–D7). Décisions S1–S12 de Sam prises ; le drone est un sujet de la caméra (nacelle, autour, poursuite, réalisateur), un modèle générique fait dans le code, ▶ autorisé en vol. **Fait le 10 déc. : D0 (lecteurs purs), T0 (paquet synthétique de l'atelier), D1 (trace 3D, passe `gis lines`, e2e passé en fenêtre, coût sous le bruit sur M1 Max), D2a (▶ dans le calque, le drone sujet `drn:`, vue Nacelle, e2e `drone-play` passé), D2d (le modèle du drone, vues autour/poursuite/tour vérifiées par A/B), D2c (réalisateur), S12 (le drone vole pendant qu'on pilote), pales visibles, D3 (photos en cartes postales, « voir depuis », e2e `drone-photos` à la tour Eiffel passé), D4 (scan d'ODM : images KTX2 compressées, masquage par l'emprise, e2e `drone-scan` passé sur les deux Macs et sur un vrai scan de Sam), T1/T5/T3 dans l'atelier (vraie trace, paquet en une commande, vraies photos), D5 (parité TARS / `__bh`), D6 (explorateur TRK-1…7 sur `gis/drone-session.ts`, cinq défauts trouvés et corrigés, mutation `track` 100 %).** Suivant : budgets (scan 8,4 ms net mesuré contre 1,5 ms visé), puis D7.
+Un paquet KMZ + manifeste est fabriqué par l'atelier, un dépôt à part sur ce Mac (T0–T5), et lu par le SIG (D0–D7). Décisions S1–S12 de Sam prises ; le drone est un sujet de la caméra (nacelle, autour, poursuite, réalisateur), un modèle générique fait dans le code, ▶ autorisé en vol. **Fait le 10 déc. : D0 (lecteurs purs), T0 (paquet synthétique de l'atelier), D1 (trace 3D, passe `gis lines`, e2e passé en fenêtre, coût sous le bruit sur M1 Max), D2a (▶ dans le calque, le drone sujet `drn:`, vue Nacelle, e2e `drone-play` passé), D2d (le modèle du drone, vues autour/poursuite/tour vérifiées par A/B), D2c (réalisateur), S12 (le drone vole pendant qu'on pilote), pales visibles, D3 (photos en cartes postales, « voir depuis », e2e `drone-photos` à la tour Eiffel passé), D4 (scan d'ODM : images KTX2 compressées, masquage par l'emprise, e2e `drone-scan` passé sur les deux Macs et sur un vrai scan de Sam), T1/T5/T3 dans l'atelier (vraie trace, paquet en une commande, vraies photos), D5 (parité TARS / `__bh`), D6 (explorateur TRK-1…7 sur `gis/drone-session.ts`, cinq défauts trouvés et corrigés, mutation `track` 100 %), une case par objet du KMZ dans l'explorateur SIG (demande de Sam, TRK-8).** Suivant : budgets (scan 8,4 ms net mesuré contre 1,5 ms visé), puis D7.
 
 ## Journal
+
+### 2026-12-10 11:20 UTC — SIG : chaque objet d'un KMZ affiché ou caché à part (branche `sig-drone`)
+
+- Contribution à la destination : lisibilité de l'expérience SIG/drone (§19), une action unique par le panneau, `__bh` et TARS
+  (VERIFICATION-FORMELLE §3.2). Demande de Sam en essayant le jeu : « Permettre d'afficher/cacher chaque objet dans le kmz… avec tout
+  affiché, c'est très touffu ».
+- Réalisé :
+  - `GisService.hiddenFeatures`, `setFeatureVisible` / `setFeaturesVisible`, `featureShown`, `show(id | ids)` ; le filtre unique
+    `shownFeatures` les écarte (lignes, cadres de photos, objets 3D, traces à jouer) ; `trackOf` ne donne plus une trace cachée
+    (▶ refusé, une lecture en cours s'arrête à l'image suivante, motif « its track gone or hidden ») ; gardé avec le projet
+    (`GisProject.hiddenFeatures`), oublié avec sa source ;
+  - l'explorateur SIG : une case sur chaque ligne d'objet, une case « Toutes ses photos / objets 3D / traces » par sorte d'objet
+    d'une couche (partielle quand une partie est cachée), des icônes par sorte (photo, objet 3D, trace) ;
+  - `__bh.gis.show(featureId | ids, on)`, `__bh.gis.hiddenFeatures()`, `find` dit `shown` ; TARS `show` avec `id` ou `ids` ;
+  - BH-API, graphe de l'UI (nœud `gis-panel`), traductions FR.
+- Preuves :
+  - `tests/gis-feature-switch.test.ts` (4 tests : dessiné ou non, par sorte, gardé au rechargement, oublié au retrait, parité
+    panneau / `__bh` / TARS) ;
+  - explorateur `track-play-explore` : actions « hide » (`__bh`) et « tars:show », invariant TRK-8:HIDDEN et son témoin positif
+    (une trace cachée encore donnée à la lecture : vu), 2 978 états, 0 violation ;
+  - `check:impact` passé (4 explorateurs), `check:proofs`, `proof-map --check`, `tsc`, Biome ;
+  - mutation `track` relancée sur ce code (77 mutants ; son score dans un commit suivant, mis ici en ajout).
+  - e2e `drone-photos`, nouvelle étape 3b en vrais clics (« Toutes ses photos » décochée → 0 cadre, une photo recochée → 1 et la
+    case du groupe partielle, tout → 3), passé sur kerr-mini en plein écran : 117 contrôles, 0 échec. Sa mesure de profondeur
+    corrigée au passage : pixel « caché » sous 4 niveaux au lieu de 20 (le bleu de la mire à 14 niveaux du ciel sur l'écran SDR du
+    mini lisait 21,6 % caché devant la tour ; corrigé : 0,03 % devant, 11,7 % derrière, autour de sa colonne) ;
+  - essayé par Sam dans le jeu : « ça marche bien ».
+- Non vérifié : coût non mesuré (le filtre est un `Set.has` par objet) ; la mutation `track` relancée tournait encore au commit.
+- Le plan a désormais un §0 : ce qui est fait, l'état actuel, ce qui reste (demande de Sam).
+- Suite : les budgets, puis D7.
 
 ### 2026-12-10 08:25 UTC — Drone T1/T5/T3, D5, D6 : la vraie chaîne de l'atelier, la parité TARS / `__bh`, l'explorateur de la lecture (branche `sig-drone`)
 
