@@ -104,7 +104,31 @@ l'état d'une mission ou d'un combat **non sauvé, dit** ; le réseau **« entre
 
 **Parcours joueur (5 déc.)** — [Contre-analyse et inventaire](docs/analyse-parcours-joueur/CONTRE-ANALYSE.md). Priorité proposée au secours Ranger–Endurance, à la visibilité des aurores et au retour au poste en A320. Lecture statique.
 
+**Drone pilotable (10 déc., branche `drone-sim`)** : [PLAN-DRONE-SIM-AAA](docs/PLAN-DRONE-SIM-AAA.md) — un appareil de plus (FPV 5″,
+whoop/cinewhoop, longue portée, drone photo stabilisé), contrôleur fidèle à Betaflight écrit par nous, physique en pas fixes de
+l'ordre du kHz sur la vraie Terre. Plan et recherche seulement ; décisions DS-S1…S9 de Sam prises. Suivant : DS0 (le cœur pur), sur
+son feu vert.
+
 ## Journal
+
+### 2026-12-10 13:45 UTC — Plan : piloter un drone, le meilleur simulateur de drone sur la vraie Terre (branche `drone-sim`)
+
+- Contribution à la destination : un nouvel appareil conçu selon les pratiques de la stratégie (§19.3 temps simulé sous l'image,
+  §19.4 contact comme service du monde, §19.5 latence), et un usage nouveau du rendu au ras du sol (§19.7 préchargement).
+- Réalisé (documentation seulement) :
+  - [docs/PLAN-DRONE-SIM-AAA.md](docs/PLAN-DRONE-SIM-AAA.md) : décisions de Sam (quatre familles, contrôleur à nous fidèle à
+    Betaflight, drone photo stabilisé lent/normal/sport + ATTI sans mode « intelligent », pilote abstrait, vol libre et courses,
+    image FPV propre, aucune couche réglementaire, réglages complets, FPV 5″ d'abord) ; architecture `src/drone/` ; modèles
+    physiques ; modes ; entrées ; lots DS0–DS12 ; invariants DRN-1…7 ; parcours et budgets proposés ;
+  - [docs/analyse-drone-sim/RECHERCHE-SIMULATEURS-2026-12-10.md](docs/analyse-drone-sim/RECHERCHE-SIMULATEURS-2026-12-10.md) : la
+    recherche web sourcée (Uncrashed, Liftoff, VelociDrone, TRYP ; Betaflight `master`, ArduPilot, PX4 ; RotorPy, Swift, NeuroBEM,
+    NASA VRS ; radios EdgeTX et Gamepad API ; validation par blackbox) ;
+  - la carte des docs.
+- Preuves : lecture statique du code (`vessels.ts`, `controller/motion.ts`, `pilot.ts`, `system/scenery-contact.ts`, `input/`,
+  `net/proto.ts`, `crew/`, `game/challenges.ts`) ; aucune mesure ; les budgets du plan sont des objectifs.
+- Limites : aucune ligne de code ; les constantes des moteurs FPV et des 7″ restent à sourcer ; quatre questions ouvertes à Sam
+  (§11.3 du plan).
+- Suite : DS0, le cœur pur (châssis, moteur, hélice, batterie, dynamique, rates au bit près), sur le feu vert de Sam.
 
 ### 2026-12-10 00:12 UTC — Le banc sur tous les domaines nouveaux, les contrats de nuit verts sur kerr-mini
 

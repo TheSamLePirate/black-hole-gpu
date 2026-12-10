@@ -1,0 +1,348 @@
+# Piloter un drone : le meilleur simulateur de drone, sur la vraie Terre
+
+**Analyse, recherche et plan du 10 décembre 2026 UTC · état : plan, aucune ligne de `src/` écrite · branche `drone-sim` (partie de
+`main` à `50d6178a1`), non poussée · mode normal par défaut (Sam choisit).** La recherche complète, sourcée lien par lien, est en
+annexe : [analyse-drone-sim/RECHERCHE-SIMULATEURS-2026-12-10.md](analyse-drone-sim/RECHERCHE-SIMULATEURS-2026-12-10.md). Le code
+du jeu a été lu sur `main` et sur `sig-drone` ([PLAN-DRONE-AAA](PLAN-DRONE-AAA.md), le drone rejoué du SIG).
+
+> Sam, 10 déc. 2026 : « On va créer un nouveau plan : simulation vol drone (stabilisé, FPV, voltige…). Le meilleur simulateur de
+> drone (meilleur que Uncrashed) avec les différents modes de vol, les meilleures pratiques pour la sim de drone. Donc on ajoute en
+> plus du F-35, de l'A320 et des vaisseaux, un drone. Toutes les fonctionnalités, crew, réseau. Analyse, fais des recherches, pose-moi
+> des questions et crée un plan pour cette feature AAA. Pour l'instant, fais seulement une analyse profonde et des recherches et un
+> plan. »
+>
+> Puis : « Faudra des réglages des rates, des moteurs… » et « Pas besoin de tous les modes intelligents DJI, un mode stabilisé (avec
+> différentes vitesses) c'est suffisant, pas de mode IA ou "intelligents". »
+
+## 0. Les décisions de Sam (10 déc. 2026)
+
+| # | Décision |
+|---|---|
+| DS-S1 | **Quatre familles dès la première version jouable** : le drone photo stabilisé, le tiny whoop / cinewhoop, le FPV 5″ freestyle et course, le FPV longue portée. |
+| DS-S2 | **Le contrôleur de vol est le nôtre, fidèle à Betaflight et validé** : rates, PID, filtres, mixeur et modes écrits en TypeScript d'après le code et la doc de Betaflight, comparés hors du jeu à Betaflight SITL et à des journaux blackbox réels. Aucun code GPL dans le jeu. |
+| DS-S3 | **Le drone photo : un mode stabilisé à plusieurs vitesses** (lente, normale, sport), en position GPS par défaut, **et un mode ATTI au choix** (il se remet à plat, tient l'altitude, dérive avec le vent). **Aucun mode « intelligent »** : ni suivi, ni vols programmés, ni plans de vol automatiques. |
+| DS-S4 | **Le pilote est abstrait** : on vole le drone sans personnage dans le monde ; aucune perte de lien, aucune portée radio. |
+| DS-S5 | **À plusieurs : vol libre et courses** (portes, tours chronométrés, fantômes, classement de salle). Pas de poste Crew dédié (cadreur, directeur de course) dans ce plan. |
+| DS-S6 | **Image FPV propre** : la vue du jeu à la place de la caméra, inclinée, avec un OSD ; ni déformation fisheye, ni latence vidéo simulée, ni effets analogiques. |
+| DS-S7 | **Aucune couche réglementaire** (plafond de 120 m, zones, classes) : rien d'affiché ni de bloqué. |
+| DS-S8 | **Réglages complets** : rates, moteurs, hélices, batterie, châssis, PID ; préréglages modifiables. |
+| DS-S9 | **Premier jalon : le FPV 5″ acro**, le cœur qui fait la réputation d'un simulateur ; les autres familles réutilisent son moteur. |
+
+## 1. Conclusion
+
+**Oui, et le jeu peut faire mieux que les meilleurs simulateurs FPV sur ce qu'aucun n'offre : la vraie Terre.** La recherche (annexe
+§1) n'a trouvé aucun simulateur qui réunisse une Terre réelle à l'échelle (relief, bâtiments, forêts, eau, météo réelle, heure et
+soleil vrais) et un drone FPV acro fidèle à Betaflight. Les meilleurs (Uncrashed, Liftoff, VelociDrone, TRYP) volent dans des cartes
+fermées, des « spots » scannés ou des pistes. Ici, on décolle de n'importe où : la Mach Loop galloise, un parc de Paris, un col des
+Alpes, une vallée de Californie. Et tout cela dans un navigateur, sans installation.
+
+**Mais la réputation d'un simulateur de drone se joue d'abord sur le « feel ».** C'est ce que les pilotes jugent et ce que la
+recherche classe en tête (annexe §10). Le plan met donc d'abord le moteur de vol au niveau des meilleurs, avant les cartes et les
+courses :
+
+1. **Pas « flottant »** : masse, inerties, poussée quadratique, traînée du corps et des rotors, chute libre justes. C'est la plainte la
+   plus répétée contre Uncrashed et Liftoff.
+2. **Betaflight exact** : les cinq sortes de rates au bit près, la courbe des gaz, l'airmode, Angle et Horizon, le turtle, la boucle
+   PID avec feedforward, TPA, anti-gravity et I-term relax. Liftoff 2.0, Uncrashed 3.0 et TRYP y ont tous convergé en 2026.
+3. **La traînée des rotors, la perte de poussée en vol rapide, le retard des moteurs**, qui dominent dès qu'on va vite.
+4. **Le propwash et l'état d'anneau tourbillonnaire qui naissent de l'aérodynamique**, pas d'un interrupteur. Liftoff l'a appris à
+   ses dépens : un contrôleur parfait dans un air parfait les efface (annexe §3).
+5. **Une latence d'entrée basse et constante** : la physique et le contrôleur en pas fixes de l'ordre du kHz, l'entrée lue au moment
+   de l'image.
+6. **Les radiocommandes en vrai** : profils par identifiant USB, calibration, modes 1 à 4, interrupteurs AUX pour armer, changer de
+   mode, retourner le drone.
+7. **Les collisions justes** : la deuxième plainte la plus répétée. Avec dégâts d'hélices et retournement (turtle).
+
+Le plan ajoute un appareil de plus à côté du F-35, de l'A320 et des vaisseaux, avec tout ce que le projet exige d'un appareil :
+réglages dans l'interface, actions par l'interface, `__bh` et TARS, état borné et prouvé par un explorateur, ⌫ qui coupe les
+automatismes, réseau, documentation et cours de pilotage.
+
+## 2. Ce que font les meilleurs (recherche, annexe §1)
+
+| Simulateur | Ce qui est loué | Ce qui est reproché | Ce qu'on en retient |
+|---|---|---|---|
+| **Uncrashed** (Luminite, 2021 → « Physics 3.0 » oct. 2026) | Les images, les décors urbains, les poursuites de voitures, l'éditeur, les replays (30 min, 0,25–8×, export) | « Flottant », chute trop lente ; collisions imprévisibles ; pas de réglage PID avant oct. 2026 ; affaissement batterie seulement en option ; aucun parcours de formation | Le niveau d'image et les replays à égaler ; la chute et les collisions à battre |
+| **Liftoff** (LuGus, 2018 → 2.0 déc. 2026) | Le plus grand catalogue de drones et de pistes ; physique mesurée en soufflerie ; rates Betaflight ; éditeur de pistes à splines | « Flottant » ; collisions ; tutoriels qui mettent le vol en pause ; propwash ajouté artificiellement (42 % par défaut) | Le propwash doit naître de l'air ; ne jamais arrêter le vol pour enseigner |
+| **VelociDrone** | La physique de course jugée la plus réaliste ; lobbies de 10 ; chronométrage RotorHazard | Images « atroces », peu de drones, tutoriels pauvres | La précision de course et le multijoueur stable |
+| **TRYP FPV** | Spots réels scannés (dont la tour Eiffel) ; propwash et VRS par hélice ; batterie avec courant et affaissement ; import de la config Betaflight ; enregistrement blackbox (bêta nov. 2026) | Optimisation ; drones un peu lourds | La validation par blackbox et l'import Betaflight |
+| **DJI Flight Simulator / Virtual Flight** | La formation aux drones photo et à l'Avata | Fermés, liés à la marque | Les vitesses et limites des modes N/S/C (sans marque chez nous) |
+
+**Le constat commun** : en 2026, tous convergent vers Betaflight (rates Actual par défaut, courbe des gaz), vers la batterie qui
+s'affaisse, les dégâts d'hélices et le turtle. Les reproches restent les mêmes : flottant, collisions, formation. Le navigateur a
+déjà un pair, WebFPV, dont la physique est « encore en chantier ».
+
+## 3. Ce que le jeu a déjà (lu dans le code, 10 déc. 2026)
+
+| Ce qui existe | Où | Ce que le drone en fait |
+|---|---|---|
+| Le registre des appareils : `VesselId`, `VesselDef` (masse, inerties, moteurs, montures de caméra, aéro), `switchVessel` au pas suivant | `src/vessels.ts`, `controller/fleet.ts` | Un appareil `drone` de plus, son châssis choisi par réglage (comme `f35Variant`) |
+| Le vol = la pose de la caméra, intégrée par `flyHome` en sous-pas (Verlet, 4 ms près du sol, `subCap`) ; l'attitude par une consigne de vitesse angulaire `pilot.omega` à la cadence de l'image | `controller/motion.ts`, `pilot.ts` | **Insuffisant pour un drone** : son attitude est son vol. Il lui faut sa propre dynamique à 6 degrés de liberté et son contrôleur en pas fixes rapides (§4.2) ; la caméra reçoit sa pose |
+| Le sol de contact au niveau des tuiles de contact, quelle que soit la caméra ; WGS84, géoïde | `heightOverGround`, `earthHeightSampler`, PLAN-J2 | Le sol du drone, le décollage, l'atterrissage, l'effet de sol |
+| **Les collisions du marcheur** : capsules contre troncs, houppiers et bâtiments (polygones, ponts, toits), et les bâtiments maillés proches | `system/scenery-contact.ts` (`at`, `collisionLines`), `setNearBuildingsContact` | Le jeu de collisions local du drone (§4.5), interrogé à chaque image, testé à chaque sous-pas |
+| Le vent : loi de puissance, turbulence de Dryden, rafales ; la météo réelle | `wind.ts`, `weather.ts`, `realweather.ts` | Le vent du drone ; la turbulence à reprendre près des obstacles (DS5) |
+| Les périphériques : toutes les manettes et HOTAS à la fois, profils par modèle, calibration, zone morte, courbe, levier absolu | `input/axes.ts`, `devices.ts`, `profiles.ts`, `ui/pads-screen.ts` | **Aucun profil de radiocommande** : à ajouter (EdgeTX 1209:4F54…), avec ses interrupteurs AUX et ses modes 1–4 (DS3) |
+| Les défis du F-35 : portes franchies dans leur cadre, temps, pénalités, médailles ; le juge des figures de voltige | `game/challenges.ts`, `controller/challenge.ts`, `game/aerobatics.ts` | Les portes et le chronométrage des courses ; le juge pour les figures acro (DS10) |
+| L'enregistreur et le replay, le Studio (films) | `game/recorder.ts`, `game/replay.ts`, `src/studio/` | Les replays longs, les fantômes, les films |
+| Le réseau : 4 pilotes par salle, échantillons binaires de 104 octets à 30 Hz, interpolation de Hermite, sortes `KINDS` | `src/net/proto.ts`, `net/remote.ts` | Une sorte `drone` ; son visuel (tours des moteurs, châssis, nacelle) ; les courses de salle (DS11) |
+| La console Crew (instruments à 4 Hz par blocs optionnels) | `src/crew/`, événement `instruments` | Un bloc drone (batterie, mode, armé) ; pas de poste dédié (DS-S5) |
+| Le quadricoptère générique (748 triangles, sans marque) et les vues du drone (nacelle, autour, poursuite, tour) | `sig-drone` : `gis/drone-model.ts`, `gis/drone-session.ts` | Le modèle du drone photo, mis à l'échelle par châssis ; les autres familles ont leur forme (DS2, DS8). **Il n'est pas encore sur `main`** : repris au merge de `sig-drone`, ou porté |
+| Les preuves : explorateurs (`tests/verify/`), banc de mutation par domaine, carte des preuves, graphe Simulation & Systèmes | `src/verify/`, `src/sim/graph/` | Un explorateur `drone-explore`, un domaine de mutation `drone`, le drone dans le graphe (DS12) |
+
+## 4. Architecture : qui possède quoi
+
+### 4.1 Un domaine `src/drone/`, pur autant que possible
+
+| Module | Responsabilité |
+|---|---|
+| `airframe.ts` | Le châssis : masse, inerties, bras, hélices (diamètre, pas, pales), moteurs (KV, résistance, courant à vide, constante de temps), batterie (cellules, capacité, résistance interne), aire projetée, caméra (inclinaison, champ), conduits (whoop). Les préréglages des quatre familles. **Pur.** |
+| `motor.ts`, `prop.ts` | Le moteur : tension, courant, couple, vitesse avec son retard, sa puissance plafonnée. L'hélice : poussée et couple par CT et CQ selon le rapport d'avancement (perte de poussée en vol rapide, en descente). **Purs.** |
+| `battery.ts` | La batterie : tension à vide selon la charge, affaissement sous courant (modèle de Thévenin), capacité consommée. **Pur.** |
+| `aero.ts` | Traînée du corps par aire projetée selon l'incidence, traînée des rotors linéaire en vitesse, effet de sol, sillage et VRS, gain des conduits. **Pur.** |
+| `dynamics.ts` | Le corps rigide : quaternion, vitesses angulaires (équations d'Euler), forces et couples sommés, intégration en pas fixes ; repère local est-nord-haut ancré près du drone, gravité selon la normale WGS84, réancré quand il s'éloigne. **Pur.** |
+| `fc/rates.ts` | Les cinq formules de rates de Betaflight, au bit près ; la courbe des gaz (milieu, expo). **Pur.** |
+| `fc/pid.ts`, `fc/filters.ts`, `fc/mixer.ts` | La boucle PID de Betaflight (P, I, D, feedforward, TPA, anti-gravity, I-term relax, limite de somme), ses filtres (gyro et D-term), le mixeur avec l'airmode. **Purs.** |
+| `fc/modes.ts` | L'automate des modes : désarmé, armé, Acro, Angle, Horizon, Acro Trainer, turtle, contrôle de départ ; les règles d'armement. Pour le drone photo : position GPS (lente, normale, sport), ATTI, tenue d'altitude. **Machine déclarée** (`src/verify/machines/drone.ts`). |
+| `gimbal.ts` | La nacelle 3 axes du drone photo : plages, vitesse, stabilisation. **Pur.** |
+| `sensors.ts` | Bruit du gyro, bruit et dérive GNSS (la tenue de position qui flotte d'un mètre), baromètre. **Pur.** |
+| `flight.ts` | **Le propriétaire du vol du drone** : il lit les commandes, avance contrôleur et dynamique en pas fixes, consulte le jeu de collisions, publie la pose. Un seul propriétaire, comme `DroneSession` pour la lecture d'une trace. |
+| `colliders.ts` | Le jeu de collisions local (§4.5). |
+| `osd.ts` | L'OSD FPV (Betaflight) et le HUD du drone photo. |
+
+### 4.2 Le temps : un pas fixe rapide sous l'image
+
+- **Contrôleur et dynamique à 2 kHz en pas fixes**, avec un accumulateur sous chaque image (≈ 33 pas à 60 images/s).
+  Betaflight tourne de 1 à 8 kHz. Betaflight SITL recommande un pas de physique de 2,5 ms au plus. Flightmare sépare la physique
+  (jusqu'à 200 kHz) du rendu. Le pas est un levier mesuré : 1, 2, 4 ou 8 kHz, son coût et son effet sur la réponse jugés en DS1.
+- **L'entrée est lue au moment de l'image** (Gamepad API ; Chromium interroge à 4 ms, environ 2 ms de retard moyen) et tenue sur les
+  pas de l'image. Aucune latence ajoutée (DS-S6).
+- **La présentation** prend la pose du dernier pas : aucun retard d'un pas ajouté par une interpolation.
+- **Pause, gel, `__bh.step`** : le drone suit le temps de scène comme les autres appareils (§19.3 de la stratégie) ; l'accélération
+  du temps est refusée en vol (un drone ne vole pas à ×4).
+- **Surcharge** : si une image manque, les pas sont plafonnés (pas de spirale de rattrapage) et l'écart est compté.
+
+### 4.3 L'appareil dans le jeu
+
+- **Un `VesselId` `drone` et un réglage de châssis** (`settings.droneAirframe` : un préréglage ou un châssis du joueur), comme le
+  F-35B/C par `f35Variant`. Un seul appareil, quatre familles : le réseau, le graphe et les preuves n'ont qu'un appareil de plus.
+- **Le choix** : par le même sélecteur d'appareil que les autres. **Décollage là où l'on est** : le drone posé au sol devant la
+  caméra (sur un sol libre, `clearStand`), ou sur une porte de départ de course.
+- **La pose** du drone est donnée à la caméra et à la flotte comme celle de l'appareil volé ; `flyHome` et `pilot.step` ne
+  s'appliquent pas à lui (le contrôle est le sien : `isPlane`, `jetStep`, `keepKey` refusés, comme le veut VERIFICATION-FORMELLE §3.3).
+- **⌫ (tout relâcher)** — point tranché par défaut (§11.2) : il coupe les automatismes du drone photo (tenue de position, tenue
+  d'altitude), le contrôle de départ et le turtle ; il **ne change pas** le mode de vol choisi par le pilote (Acro, Angle, Horizon :
+  c'est la loi de l'appareil, comme la loi de vol du F-35 reste). Le drone photo passe alors en ATTI et le dit.
+- **Le crash** ne met pas la partie en pause (au contraire du F-35 en solo) : un drone se relance en une touche, comme dans tous les
+  simulateurs FPV. Hélices cassées, drone retourné : le turtle, ou la relance.
+
+### 4.4 Les vues
+
+| Vue | Pour |
+|---|---|
+| **FPV** : la caméra du drone, inclinée de 0 à 60° (réglage), champ réglable, image propre, OSD | FPV et whoop |
+| **Nacelle** : la caméra 3 axes du drone photo, son inclinaison commandée par une molette ou un axe | Drone photo |
+| **Poursuite, autour, tour** (celles du drone rejoué de `sig-drone`) | Toutes les familles, replays, films |
+| **À vue** : la caméra posée au point de décollage, qui suit le drone (comme le mode LOS des simulateurs FPV) | Apprendre, voler à vue |
+
+Le champ FPV large charge plus de tuiles et de bâtiments qu'une vue d'avion : son coût se mesure dès DS2, au ras du sol à 30 m/s.
+
+### 4.5 Les collisions : un jeu local, testé à chaque pas
+
+- **À chaque image**, `colliders.ts` rassemble ce que le drone peut toucher avant l'image suivante (sa vitesse × l'image + une marge) :
+  le sol de contact en petite grille, les troncs et houppiers (`SceneryContact`), les polygones de bâtiments et leurs toits, les
+  bâtiments maillés proches (`nearBuildings`), les objets SIG, les autres appareils proches.
+- **À chaque pas de 0,5 ms**, la sphère du drone (et ses quatre hélices, des disques) est testée contre ce jeu seulement.
+- **La réponse** : restitution et frottement par matière (sol, béton, branche, eau qui noie), dégâts selon l'énergie de l'impact :
+  hélice abîmée (poussée réduite, vibration injectée dans le gyro), hélice cassée, drone retourné. Le turtle (moteurs inversés) le
+  remet à l'endroit s'il lui reste des hélices.
+- **Ce qui manque au monde** : aucun intérieur de bâtiment. Le whoop vole dehors (parcs, ruelles, forêts, sous les ponts). Des
+  troncs procéduraux ne coïncident avec le dessin qu'à leur précision (le réglage « hitboxes » du marcheur les montre).
+
+### 4.6 Les réglages (DS-S8)
+
+| Réglage | Où | Contenu |
+|---|---|---|
+| **Rates** | Paramètres (joueur) | Sorte (Actual par défaut, Betaflight, Quick, KISS, Raceflight), centre, maximum et expo par axe ; courbe des gaz (milieu, expo) ; la courbe tracée en direct |
+| **Châssis** | Paramètres | Préréglage, masse, moteurs (KV), hélices, batterie (cellules, capacité), caméra (inclinaison, champ) |
+| **Contrôleur** | Labo (expert) | PID par axe, feedforward, TPA, anti-gravity, I-term relax, filtres, airmode, limites d'angle (Angle, Horizon, Acro Trainer) |
+| **Radiocommande** | Paramètres → Manettes | Mode 1–4, calibration, interrupteurs AUX (armer, mode, turtle, bip) |
+| **Drone photo** | Paramètres | Vitesse (lente, normale, sport), ATTI, inclinaison de la nacelle |
+
+- Chaque préréglage est modifiable ; les châssis du joueur sont gardés par profil et s'exportent ou s'importent en JSON.
+- **Import d'un `diff` Betaflight** (CLI) pour les rates, les PID et les filtres, comme TRYP (DS6) : le joueur retrouve son drone.
+- Tout réglage apparaît dans Paramètres ou Labo et dans le graphe de vérification (CLAUDE.md, VERIFICATION-FORMELLE §3.1).
+
+### 4.7 TARS et `__bh`
+
+`__bh.drone` : armer, désarmer, mode, châssis, rates, état (pose, vitesses, moteurs, batterie, mode, dégâts), télémétrie au pas du
+contrôleur, export d'un journal façon blackbox. TARS : l'outil `drone` avec les mêmes actions (régler, armer, changer de mode,
+décoller du lieu dit), jamais le pilotage aux manches. Parité TARS / `__bh` prouvée comme pour le drone rejoué (D5 de PLAN-DRONE-AAA).
+
+## 5. Les modèles physiques (recherche, annexe §3)
+
+- **Corps rigide** : poussée Σ k_η ω², couple de lacet Σ ±k_m ω², équations d'Euler ; c'est la structure de RotorPy et de Swift
+  (le drone de l'université de Zurich qui a battu des champions, Nature 2023 : 870 g, ≈ 35 N de poussée statique, rapport 4,1).
+- **Moteur** : premier ordre ω̇ = (ω_c − ω)/τ_m (RotorS : 1/80 s à la montée) ; tension, courant, puissance plafonnée (Liftoff 6.0).
+  Un 5″ met « jusqu'à 50 ms ou plus » à atteindre son plein régime (Oscar Liang). Les constantes viennent de bancs de poussée publics ;
+  la recherche n'a trouvé aucune base ouverte de moteurs FPV : **à établir en DS0** sur des sources citées.
+- **Hélice** : CT et CP selon le rapport d'avancement J (base de l'UIUC, des centaines de petites hélices) ; la perte de poussée en vol
+  rapide et en descente.
+- **Traînée des rotors**, linéaire en vitesse (battement des pales, traînée induite) : dominante dès que le drone va vite (Faessler,
+  Franchi, Scaramuzza) ; **traînée du corps** par aire projetée selon l'incidence (Liftoff l'échantillonne sur 42 angles).
+- **Effet de sol** (gym-pybullet-drones) ; **VRS** : jusqu'à 20 % de poussée perdue en descente, avec des fluctuations qui croissent
+  avec la vitesse de chute (NASA, Veismann 2021 ; modèle temps réel de Johnson).
+- **Propwash** : les hélices qui retraversent leur propre sillage en descente et en virage serré ; il naît du modèle de sillage et de
+  la turbulence, le PID le combat (D-term). **Aucun interrupteur « propwash ».**
+- **Batterie** : modèle à boîte grise de Bauersfeld & Scaramuzza, tension à 1,3 % près ; affaissement actif par défaut.
+- **Bruit des capteurs** : gyro bruité, filtré comme le fait Betaflight ; vibrations des hélices abîmées.
+- **Modèles appris** (NeuroBEM : erreur moitié moindre) : hors de ce plan ; un résidu appris pourra s'ajouter si la validation le
+  demande.
+
+## 6. Les familles et leurs préréglages
+
+| Famille | Ce qui la distingue | Ce qu'on sait de source |
+|---|---|---|
+| **FPV 5″ freestyle / course** | Acro, airmode, rates rapides, caméra inclinée 20–35° (freestyle) ou 35–60° (course) | Rates par style (Oscar Liang) : freestyle centre 100–200 °/s, max 800–1000 °/s, expo 0,5–0,7 ; course 150–250 / 600–800 / 0,4–0,6 |
+| **Tiny whoop / cinewhoop** | Conduits autour des hélices, petits et légers, très sensibles au propwash, caméra 10–25° | Whoop : 250 / 1100 / 0,55 (Oscar Liang) ; expo des gaz 0,6–0,8 |
+| **FPV longue portée (7″)** | Grandes hélices, autonomie, vols de vallées et de montagnes ; OSD de retour (flèche, distance) | Masses et autonomies **à sourcer en DS8** |
+| **Drone photo** | Gaz centrés (le manche = vitesse de montée), position GPS, ATTI, nacelle 3 axes | Classe 250 g (Mini 4 Pro, manuel DJI) : normal 12 m/s et 30° d'assiette, sport 16 m/s, inclinaison max 35°, montée/descente 5/5/3 m/s (S/N/C), stationnaire ±0,1 m (vision) ou ±0,5 m (GNSS) |
+
+Les valeurs non sourcées d'un préréglage s'écrivent « à établir » ; aucune n'est inventée. Les préréglages n'ont **aucun nom de
+marque** (règle du projet : « drone photo 250 g », pas « Mini »).
+
+## 7. Les modes de vol (recherche, annexe §2)
+
+### 7.1 FPV (Betaflight, `master` du 8 déc. 2026)
+
+| Mode | Ce qu'il fait | Valeur par défaut de Betaflight |
+|---|---|---|
+| **Acro** (rate) | Les manches commandent la vitesse de rotation | ±1998 °/s au plus |
+| **Angle** | Les manches commandent l'assiette | 60° (`angle_limit`) |
+| **Horizon** | Se remet à plat au centre, laisse retourner manches à fond | `horizon_limit_degrees` 135, délai 500 ms |
+| **Airmode** | Garde l'autorité des PID à gaz nuls | — |
+| **Acro Trainer** | Acro borné en angle | 20° |
+| **Turtle** (retournement) | Moteurs inversés pour se remettre à l'endroit | — |
+| **Contrôle de départ** | Départ de course | tangage seul, gaz 20 %, gain 40 |
+
+Les modes à GPS de Betaflight (GPS Rescue, AltHold, PosHold) ne servent pas au FPV ici (DS-S3 les réserve au drone photo).
+
+### 7.2 Drone photo
+
+| Mode | Ce qu'il fait |
+|---|---|
+| **Position, lente / normale / sport** | Les manches commandent une vitesse ; lâchés, il freine et reste sur place ; l'altitude tenue ; le manche des gaz est une vitesse de montée. Les limites par vitesse : §6 |
+| **ATTI** (choisi par le pilote) | Il se remet à plat et tient l'altitude, sans tenir sa place : il dérive avec le vent |
+| **Tenue d'altitude** | Ce qui reste quand le GPS manque (ATTI automatique, comme les drones réels) |
+
+Pas de suivi, de vol programmé ni de prise de vue automatique (DS-S3). **À confirmer par Sam** : le retour au point de départ et
+l'atterrissage forcé à batterie vide (§11.3).
+
+## 8. Les entrées (recherche, annexe §5)
+
+- **Radiocommandes EdgeTX** (RadioMaster, Jumper, TBS…) en joystick USB : 1209:4F54, 8 axes et 24 boutons en mode classique, voies
+  CH1–8 en axes ; l'ordre des axes change selon l'API (DirectInput, Multimedia). **Profil par identifiant + assistant de calibration**
+  : les manches à leurs butées et au centre, le manche des gaz non centré détecté, les interrupteurs AUX lus par seuils.
+- **Modes 1–4** au choix ; mode 2 par défaut.
+- **Liens sans fil** (ExpressLRS en Bluetooth ou WiFi) : vus comme des manettes ; leur cadence moindre (≈ 100–150 Hz) est dite.
+- **La radio FPV de DJI** se vend compatible avec les simulateurs ; sa détection varie : un profil si elle répond.
+- **Manette de jeu** : la disposition des simulateurs (gauche gaz et lacet, droite tangage et roulis), le gaz par la gâchette ou le
+  stick ; **clavier** : surtout pour le drone photo (gaz centrés).
+- **Safari** : une régression de 2024 ignorait certains joysticks ; son état actuel n'est pas confirmé (à vérifier en DS3).
+- La Gamepad API ne garantit pas l'ordre des axes d'un périphérique inconnu (`mapping == ""`) : le profil et la calibration sont
+  obligatoires, comme pour les HOTAS.
+
+## 9. Les lots
+
+Chaque lot suit les règles AAA du projet : tests unitaires, explorateur et preuves dans le même lot, e2e en fenêtre quand Sam regarde
+(`E2E_HEADED=1`), captures et graphiques montrés dans T3, références du code (BH-API, VOL-DRONES, E2E-CATALOGUE, GRAPHICS-PIPELINE)
+tenues dans le même lot, journal et carnet des réglages.
+
+| Lot | Contenu | Fini quand |
+|---|---|---|
+| **DS0 · Le cœur pur** | `airframe`, `motor`, `prop`, `battery`, `aero` (traînées), `dynamics` ; les rates de Betaflight au bit près ; les constantes du 5″ établies sur sources citées | Tests unitaires : les cinq rates contre des vecteurs tirés du code de Betaflight ; stationnaire à la poussée égale au poids ; chute libre et vitesse limite ; conservation sans forces ; aucun `NaN` sur entrées extrêmes |
+| **DS1 · Le contrôleur de vol** | PID, filtres, mixeur avec airmode, modes Acro/Angle/Horizon/Acro Trainer/turtle/contrôle de départ, règles d'armement ; la machine déclarée ; un banc de validation hors jeu (Betaflight SITL, journaux blackbox publics NeuroBEM si leur licence le permet) | Réponse indicielle (montée, dépassement) et spectre comparés au SITL et aux journaux, écarts écrits ; pas de 1/2/4/8 kHz mesurés (coût, réponse) |
+| **DS2 · Le drone dans le jeu** | `VesselId` `drone`, `flight.ts`, sol et décollage, vues FPV, poursuite, autour, à vue ; le modèle 3D par famille ; OSD de base ; relance en une touche | e2e : décoller, voler, se poser sur un relief réel ; coût CPU mesuré sur les deux Macs ; tuiles au ras du sol à 30 m/s mesurées |
+| **DS3 · Les radiocommandes** | Profils EdgeTX et génériques, assistant de calibration, modes 1–4, AUX ; dispositions manette et clavier | e2e avec une radio simulée (fausse manette, comme les HOTAS) ; essai de Sam avec sa vraie radio |
+| **DS4 · Collisions et dégâts** | Jeu de collisions local, réponse, dégâts d'hélices, turtle, batterie vide | e2e : entre des arbres, contre un mur, sous un pont, retourné puis turtle ; témoins positifs (une collision manquée injectée est vue) |
+| **DS5 · L'air** | Traînée des rotors, perte de poussée selon J, effet de sol, sillage, propwash et VRS émergents ; vent et turbulence (Dryden), sous le vent des obstacles | Les effets mesurés contre la littérature (VRS ≤ 20 % de perte, NASA) ; propwash visible dans le gyro en descente, absent en air calme et en montée |
+| **DS6 · Réglages et préréglages** | Éditeur de rates avec courbe, constructeur de châssis, PID au Labo, préréglages, profils, export et import, `diff` Betaflight | Parité réglages (UI ↔ code ↔ graphe), `settings-parity` passé ; import d'un `diff` réel |
+| **DS7 · Le drone photo** | Position lente/normale/sport, ATTI, tenue d'altitude, gaz centrés, nacelle 3 axes, bruit GNSS, HUD | Vitesses, assiettes, montées et freinages contre la classe 250 g (§6) ; **contre les vols réels de Sam** (journaux de l'atelier, restés privés : seuls des écarts chiffrés entrent au dépôt) |
+| **DS8 · Whoop, cinewhoop, longue portée** | Conduits, petits châssis, caméra basse ; 7″, autonomie, OSD de retour | Chaque famille volée par son e2e ; ses constantes sourcées |
+| **DS9 · Le son** | Les moteurs par leur régime, le propwash entendu, les chocs, l'hélice abîmée | Écoute A/B et spectres |
+| **DS10 · Courses, spots, formation** | Portes et chronométrage (juge des défis), spots sur la vraie Terre (lieux publics), fantômes, classements locaux ; leçons **sans arrêter le vol** et défis notés ; cours VOL-DRONES (partie I) et page `apprendre-drones.html`, son e2e qui vole les recettes | Un circuit volé trois tours avec fantôme ; les leçons volées par leur e2e |
+| **DS11 · Réseau** | Sorte `drone`, visuel (tours des moteurs, châssis, nacelle), drones des autres vus et entendus ; courses de salle (compte à rebours, portes jugées chez chacun et confirmées, résultats) ; bloc drone de la console Crew | e2e à deux pages : une course à deux ; 4 pilotes par salle, relevé seulement sur mesure |
+| **DS12 · Preuves et fin** | Explorateur `drone-explore`, domaine de mutation `drone`, graphe Simulation & Systèmes, parité TARS/`__bh` ; docs (BH-API, VOL-DRONES, E2E-CATALOGUE, carte des docs) ; le gros e2e du parcours (§10) sur les deux Macs ; un film du Studio | `check:explore` complet passé ; mutation ≥ 90 % ; parcours montré à Sam |
+
+**Les invariants de l'explorateur** (`drone-explore`, sur le vrai code, toutes les suites d'actions jusqu'à une profondeur) :
+- **DRN-1 BORNÉ** : aucun `NaN`, vitesses, régimes, tensions et angles dans leurs bornes, quelle que soit l'entrée ;
+- **DRN-2 ARMEMENT** : on n'arme ni gaz levés, ni en mode tenue (comme Betaflight), ni retourné hors turtle ; désarmé, aucun moteur ne
+  tourne ;
+- **DRN-3 ⌫** : tout relâcher coupe 100 % des automatismes (tenues, contrôle de départ, turtle) et le dit ; le mode du pilote reste ;
+- **DRN-4 MODES** : chaque pas est une arête de la machine déclarée ;
+- **DRN-5 ISOLATION** : changer d'appareil ne laisse rien du drone (aucune variable, aucun mode, aucun son), et le drone ne reçoit
+  aucune commande d'avion ;
+- **DRN-6 RÉGLAGES** : un réglage changé en vol est pris au pas suivant, les rates affichés sont ceux qui volent ;
+- **DRN-7 RÉSEAU** : l'échantillon envoyé est la pose et le visuel du drone, bornés.
+
+## 10. Le parcours de référence et les budgets
+
+| Étape | Condition observable |
+|---|---|
+| Choisir « FPV 5″ freestyle », brancher sa radio | Radio reconnue ou calibrée en moins d'une minute ; mode 2 ; AUX d'armement affecté |
+| Armer et décoller dans un vrai lieu (un parc, une vallée) | Refus dit si gaz levés ; décollage sans à-coup ; image fluide au ras du sol |
+| Voler en acro, changer ses rates en vol | La courbe affichée est celle qui vole ; aucun saut au changement |
+| Plonger le long d'un bâtiment, tourner serré | Propwash ressenti en sortie de plongée, absent en montée |
+| Toucher une branche, se retourner, turtle | Hélice abîmée dite et sentie ; retournement par turtle |
+| Trois tours de course avec fantôme | Portes jugées justes, temps au centième, fantôme fidèle |
+| Changer pour le drone photo, cadrer à la nacelle, passer en ATTI | Le drone dérive au vent en ATTI, tient sa place en position |
+| ⌫ | Tenues coupées, dites ; le mode du pilote gardé |
+
+**Budgets (objectifs proposés, à mesurer, pas des résultats)** :
+- dynamique, contrôleur et collisions d'un drone : **≤ 0,5 ms** de CPU par image sur le M1 Max, ≤ 1 ms sur kerr-mini ;
+- entrée → pose : **une image au plus**, aucune file ajoutée ;
+- les drones des autres : interpolation seule, sans physique ;
+- l'image au ras du sol à 30 m/s, champ FPV large : la cible des 60 images/s du M1 Max et des 25 du mini, sans tuile manquante visible
+  (le préchargement du corridor, §19.7 de la stratégie).
+
+## 11. Décisions
+
+### 11.1 Décisions de Sam : §0
+
+### 11.2 Points tranchés par défaut (à dire à Sam, révisables)
+
+| # | Choix | Pourquoi |
+|---|---|---|
+| Q1 | **Un appareil `drone`, quatre familles par préréglage** | Un seul appareil de plus pour le réseau, le graphe et les preuves |
+| Q2 | **⌫ coupe les automatismes (tenues, contrôle de départ, turtle), pas le mode de vol du pilote** | La loi de vol reste, comme celle du F-35 ; couper l'auto-stabilisation en plein vol jetterait le drone |
+| Q3 | **Le crash ne met pas en pause ; relance en une touche** | L'usage de tous les simulateurs FPV |
+| Q4 | **Un pas de 2 kHz, levier 1–8 kHz mesuré en DS1** | Betaflight 1–8 kHz, SITL ≤ 2,5 ms ; le coût se mesure |
+| Q5 | **Aucun nom de marque** dans l'interface ni les préréglages | Règle du projet |
+| Q6 | **Pas d'accélération du temps en vol** | Un drone vole en temps réel ; ×4 fausserait le contrôleur |
+| Q7 | **Branche `drone-sim` partie de `main`** ; le modèle 3D et les vues du drone repris au merge de `sig-drone` | Le simulateur ne dépend pas du SIG |
+| Q8 | **Champ FPV par réglage, sans fisheye** (image propre, DS-S6), borné par le coût mesuré | Les caméras réelles vont à 155° en fisheye ; une vue rectiligne très large étire les bords |
+
+### 11.3 Questions ouvertes à Sam
+
+1. Le drone photo garde-t-il **le retour au point de départ** et **l'atterrissage forcé à batterie vide** (des automatismes de sécurité,
+   pas des modes « intelligents ») ?
+2. **Le mode « à vue »** (la caméra au point de décollage) : le garder, sachant que le pilote est abstrait ?
+3. **Les drones dans la guerre** (cibles, reconnaissance) : hors plan pour l'instant ?
+4. **Relever les 4 pilotes par salle** pour les courses (VelociDrone en accepte 10) : quand le besoin viendra, sur mesure ?
+
+## 12. Limites et précautions
+
+- **Aucun code GPL dans le jeu** (DS-S2) : Betaflight est lu, ses formules et son comportement reproduits et testés ; SITL ne sert
+  qu'au banc de validation, hors du dépôt distribué.
+- **Pas de modèle « exact »** : la fidélité se prouve par écarts chiffrés (réponse indicielle, spectres, vitesses), avec leurs sources.
+- **Pas d'intérieurs** : le whoop vole dehors.
+- **La Gamepad API** n'ordonne pas les axes d'un périphérique inconnu, et Safari a eu des régressions : calibration obligatoire.
+- **Les vols réels de Sam restent privés** (dépôt public) : seuls des écarts chiffrés, sans lieu ni coordonnée, entrent au dépôt.
+- **Les constantes non sourcées** (moteurs FPV, longue portée) sont à établir ; aucune n'est inventée.
+
+## 13. Contribution à la destination
+
+- Un appareil de plus, construit selon les pratiques de la destination : **une responsabilité unique** (le vol du drone possède sa
+  dynamique et son contrôleur, la caméra sa pose, le monde son sol et ses obstacles) ; **le temps simulé séparé de l'image** (pas
+  fixes sous l'image, §19.3) ; **le contact comme service du monde** (§19.4) ; **la latence comme budget** (§19.5).
+- **Le monde réel devient un terrain de jeu FPV** : ce que le rendu raster au ras du sol, les bâtiments, les forêts et la météo ont
+  gagné sert un usage nouveau, exigeant pour le streaming au ras du sol et à grande vitesse.
+- **Tout se prouve** : explorateur, machine déclarée, mutation, parité TARS/`__bh`, e2e, validation contre des données réelles.
