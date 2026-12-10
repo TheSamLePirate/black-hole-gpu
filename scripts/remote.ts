@@ -279,7 +279,24 @@ async function fetch(id: string) {
 }
 
 async function follow(id: string) {
-  const { code } = await runner(["follow", id]);
+  // (the link dropped — ssh's 255 — while the run goes on: followed again from the log's byte reached, 10 times at most — the iPad's
+  //  e2e, 10 Dec 2026, waiting minutes in silence for the device's memory, lost its follow twice, the run itself still going)
+  let from = 0,
+    code = 255;
+  for (let k = 0; k <= 10; k++) {
+    if (k) console.error(`remote: the link to ${HOST} dropped — ${id} followed again from byte ${from} (${k}/10)`);
+    const p = Bun.spawn(sh(`${RUNNER} 'follow' '${id}' '--from' '${from}'`), { stdin: "ignore", stdout: "pipe", stderr: "inherit" });
+    const reader = (p.stdout as ReadableStream<Uint8Array>).getReader();
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      from += value.byteLength;
+      process.stdout.write(value);
+    }
+    code = await p.exited;
+    if (code !== 255) break;
+    await Bun.sleep(3000);
+  }
   await fetch(id);
   console.error(`remote: ${id} ended, exit ${code}`);
   return code;
