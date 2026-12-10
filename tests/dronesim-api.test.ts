@@ -1,0 +1,176 @@
+// PLAN-DRONE-SIM-AAA DS2f (§4.7): the flown drone's one handle — `__bh.drone` (drone/api.ts) — and TARS's `drone` tool are the
+// same actions (VERIFICATION-FORMELLE §3.2: one action through the keys, `__bh` and TARS). The real CameraController flown by its
+// frame (tests/helpers/flight.ts), an F-35 standing at Edwards on a flat ground: the same script played twice, once through
+// `__bh.drone`, once through TARS's tool; each step says the same and leaves the drone in the same state. Never its sticks.
+import { afterAll, afterEach, describe, expect, test } from "bun:test";
+import { type GameHost, gameTools } from "../src/ai/game-tools";
+import { type DroneApi, type DroneApiState, droneApi } from "../src/drone/api";
+import { fleet } from "../src/fleet";
+import { ourGroundPose } from "../src/game/place";
+import { setGroundRelief } from "../src/system/our-surface";
+import { flight, resetFlights, type Run } from "./helpers/flight";
+
+const EDWARDS = { lat: 34.905, lon: -117.884 };
+const GROUND_M = 702;
+
+afterEach(() => resetFlights());
+afterAll(() => setGroundRelief("earth", null));
+
+function f35AtEdwards(): Run {
+  setGroundRelief("earth", () => GROUND_M);
+  const g = ourGroundPose("earth", EDWARDS.lat, EDWARDS.lon, 0);
+  const run = flight({ ...g, landed: g.landed }, false, "f35");
+  run.c.onJetStart = () => {};
+  run.fly(0.2);
+  return run;
+}
+
+/** what both ways must agree on after a step (the flight's continuous figures aside: its gyro is noisy) */
+const facts = (s: DroneApiState | null) =>
+  s && {
+    flown: s.flown,
+    armed: s.armed,
+    mode: s.mode,
+    flying: s.flying,
+    armingDisabled: s.armingDisabled,
+    onGround: s.onGround,
+    battery: Math.round(s.battery.usedMah),
+    armedS: Math.round(s.armedS * 10),
+  };
+
+type Step = { tars: Record<string, unknown>; bh: (d: DroneApi) => unknown; fly?: number; throttle?: number };
+
+/** « prends le drone », « arme », « passe en acro », « relance »… — each as TARS says it and as __bh calls it */
+const SCRIPT: Step[] = [
+  { tars: { action: "arm" }, bh: (d) => d.arm() },
+  { tars: { action: "mode", mode: "acro" }, bh: (d) => d.mode("acro") },
+  { tars: { action: "fly" }, bh: (d) => d.fly(), fly: 0.2 },
+  { tars: { action: "arm", on: true }, bh: (d) => d.arm(true), fly: 0.3 },
+  { tars: { action: "disarm" }, bh: (d) => d.arm(false), fly: 5 },
+  { tars: { action: "arm" }, bh: (d) => d.arm(), fly: 0.5 },
+  // (the throttle up once armed — up before its next frame, Betaflight would refuse: THROTTLE)
+  { tars: { action: "mode" }, bh: (d) => d.mode(), fly: 1, throttle: 0.7 },
+  // (back to Angle — not the cycle's next from Horizon, Acro: a tool that dropped its mode would be seen)
+  { tars: { action: "mode", mode: "angle" }, bh: (d) => d.mode("angle"), fly: 0.5 },
+  { tars: { action: "arm", on: true }, bh: (d) => d.arm(true) },
+  { tars: { action: "relaunch" }, bh: (d) => d.relaunch(), fly: 0.3 },
+  { tars: { action: "fly" }, bh: (d) => d.fly() },
+];
+
+async function play(way: "tars" | "bh" | "tars-without-mode") {
+  const run = f35AtEdwards();
+  const d = droneApi(run.c);
+  const tool = gameTools({ drone: d, log: () => [] } as unknown as GameHost).find((t) => t.name === "drone")!;
+  const out: { said: unknown; state: ReturnType<typeof facts> }[] = [];
+  for (const s of SCRIPT) {
+    const said =
+      way === "bh"
+        ? (s.bh(d) ?? null)
+        : await tool.run(way === "tars" ? { ...s.tars } : { ...s.tars, mode: undefined }, new AbortController().signal);
+    if (s.throttle !== undefined) run.c.pilot.throttle = s.throttle;
+    if (s.fly) run.fly(s.fly);
+    out.push({
+      said: typeof said === "object" && said && "error" in said ? (said as { error: unknown }).error : said,
+      state: facts(d.state()),
+    });
+  }
+  return { out, run, d };
+}
+
+describe("__bh.drone and TARS's drone tool (DS2f)", () => {
+  test("the same script both ways: each step says the same and leaves the same drone", async () => {
+    const A = await play("tars");
+    resetFlights();
+    const B = await play("bh");
+    // (TARS's « fly » answers with the state taken — __bh's with null: compared as done or not)
+    const norm = (r: { said: unknown; state: unknown }, i: number) => ({
+      said: SCRIPT[i]!.tars.action === "fly" ? (typeof r.said === "string" ? r.said : null) : r.said,
+      state: r.state,
+    });
+    expect(A.out.map(norm)).toEqual(B.out.map(norm));
+    // (the witness: a tool that loses its `mode` — the cycle's next taken instead — is seen)
+    resetFlights();
+    const W = await play("tars-without-mode");
+    expect(W.out.map(norm)).not.toEqual(B.out.map(norm));
+  });
+
+  test("what each step does: refused while the jet is flown, taken, held by the boot grace, armed, its modes, relaunched", async () => {
+    const { out, run, d } = await play("bh");
+    const said = out.map((o) => o.said);
+    // (no drone yet: refused, nothing changed — the jet still flown)
+    expect(said[0]).toBe("No drone flown");
+    expect(said[1]).toBe("No drone flown");
+    expect(out[1]!.state).toBe(null);
+    // (taken: set down on the ground before the camera, disarmed, Angle by default)
+    expect(said[2]).toBe(null);
+    expect(out[2]!.state).toMatchObject({ flown: true, armed: false, onGround: true, mode: "angle" });
+    // (armed in its boot grace: Betaflight says why not)
+    expect(said[3]).toMatch(/BOOTGRACE/);
+    expect(out[3]!.state!.armed).toBe(false);
+    expect(said[4]).toBe("Drone disarmed");
+    // (past the grace, its throttle low: armed; then the throttle up, it flies)
+    expect(said[5]).toBe("Drone armed");
+    expect(out[5]!.state!.armed).toBe(true);
+    expect(said[6]).toMatch(/Horizon/);
+    expect(out[6]!.state).toMatchObject({ mode: "horizon", flying: "horizon", onGround: false });
+    expect(out[7]!.state).toMatchObject({ mode: "angle", flying: "angle" });
+    // (already armed: said as it stands)
+    expect(said[8]).toBe("Drone armed");
+    // (relaunched: down again, disarmed, a fresh pack, its timer at 0)
+    expect(said[9]).toMatch(/set down again/);
+    expect(out[9]!.state).toMatchObject({ armed: false, onGround: true, battery: 0, armedS: 0 });
+    // (taken again while flown: nothing to do)
+    expect(said[10]).toBe(null);
+    expect(fleet.active).toBe("drone");
+    const s = d.state()!;
+    expect(s.airframe).toMatchObject({ id: "fpv5-freestyle", family: "fpv5", cells: 6, loopHz: 8000 });
+    expect(s.h).toBeGreaterThan(GROUND_M - 1);
+    expect(s.agl!).toBeLessThan(0.1);
+    expect(s.motorsRpm).toHaveLength(4);
+    expect(run.c.flownDrone()).toBe(true);
+  });
+
+  test("its state and actions while another craft is flown: the drone left is dropped, its actions refused", async () => {
+    const run = f35AtEdwards();
+    const d = droneApi(run.c);
+    expect(d.fly()).toBe(null);
+    run.c.s.vessel = "f35";
+    run.fly(0.2);
+    expect(fleet.active).toBe("f35");
+    expect(d.state()).toBe(null);
+    expect([d.arm(true), d.mode("acro"), d.relaunch()]).toEqual(["No drone flown", "No drone flown", "No drone flown"]);
+  });
+
+  test("the tool names the flown drone, not the GIS's replayed one — and has no stick", () => {
+    const tools = gameTools({ log: () => [] } as unknown as GameHost);
+    const drone = tools.find((t) => t.name === "drone")!;
+    const gis = tools.find((t) => t.name === "gis")!;
+    expect(drone.description).toMatch(/the pilot flies/);
+    expect(drone.description).toMatch(/not a drone's flight played again/);
+    expect(gis.description).toMatch(/A drone's flight played again/);
+    const params = Object.keys(drone.params ?? {});
+    expect(params.some((p) => /roll|pitch|yaw|throttle|stick/.test(p))).toBe(false);
+  });
+});
+
+describe("⌫ on the drone (DSIM-3)", () => {
+  test("its turtle switched off and said; its mode and its arm switch, the pilot's own, kept", async () => {
+    const run = f35AtEdwards();
+    const d = droneApi(run.c);
+    expect(d.fly()).toBe(null);
+    run.fly(5);
+    d.arm(true);
+    d.mode("acro");
+    const sw = run.c.droneRun!.radio.switches;
+    sw.crashflip = true;
+    run.fly(0.2);
+    expect(run.c.releaseFlight()).toEqual(["turtle"]);
+    expect(sw.crashflip).toBe(false);
+    expect(d.state()).toMatchObject({ mode: "acro" });
+    expect(sw.arm).toBe(true);
+    // (the witness: nothing on — nothing said, nothing changed)
+    expect(run.c.releaseFlight()).toEqual([]);
+    expect(d.state()).toMatchObject({ mode: "acro" });
+    expect(sw.arm).toBe(true);
+  });
+});

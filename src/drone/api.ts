@@ -1,0 +1,139 @@
+// The piloted drone's one handle (PLAN-DRONE-SIM-AAA DS2f, §4.7): what `__bh.drone` and TARS's `drone` tool both are — the
+// same actions as the player's keys (U arm, F mode, ⇧X relaunch — main.ts), the same state as its OSD. Never its sticks: the
+// pilot flies it (DS-S9). Not the GIS's replayed drone (`__bh.gis.track`, gis/track-playback.ts): this one is flown.
+import type { CameraController } from "../controls";
+import { t } from "../i18n";
+import { ARMING_DISABLED_NAMES } from "./fc/arming";
+
+/** The drone's flight modes, as Betaflight names its boxes (Horizon takes over Angle; neither: Acro). */
+export const DRONE_MODES = ["angle", "horizon", "acro"] as const;
+export type DroneMode = (typeof DRONE_MODES)[number];
+
+/** The flown drone's state: what its OSD shows and more, in SI units (metres, m/s, V, mAh, s, degrees). */
+export interface DroneApiState {
+  /** the drone is the craft flown */
+  flown: boolean;
+  airframe: { id: string; family: string; massKg: number; cells: number; loopHz: number };
+  armed: boolean;
+  /** the mode its switches ask (Betaflight's boxes) and the mode its controller flies (turtle: the crash flip) */
+  mode: DroneMode;
+  flying: DroneMode | "turtle";
+  /** why it will not arm, by Betaflight's names (BOOTGRACE, THROTTLE, ANGLE…) — empty when it may */
+  armingDisabled: string[];
+  onGround: boolean;
+  /** geodetic WGS84: latitude, longitude [°], height over the ellipsoid [m] */
+  lat: number;
+  lon: number;
+  h: number;
+  /** its height over the ground under it [m] (null: the ground not known) and over its take-off [m] */
+  agl: number | null;
+  heightOverHomeM: number;
+  /** speed across the ground [m/s], climb rate [m/s] (local up) */
+  groundMs: number;
+  climbMs: number;
+  /** attitude off the local horizon: roll (right wing down positive), pitch (nose up positive), heading from north [°] */
+  rollDeg: number;
+  pitchDeg: number;
+  headingDeg: number;
+  /** the throttle stick 0…1 */
+  throttle: number;
+  /** the four motors' speeds [rpm] */
+  motorsRpm: number[];
+  battery: { voltage: number; cellV: number; usedMah: number; capacityMah: number };
+  /** the time armed [s] (the OSD's timer) */
+  armedS: number;
+}
+
+/** The handle: its state, the drone flown here, its arm switch, its mode, its relaunch. Each action says what it did. */
+export interface DroneApi {
+  state(): DroneApiState | null;
+  /** fly the drone: set down on the Earth's ground before the camera (null: done; else why not) */
+  fly(): string | null;
+  /** the arm switch on or off (Betaflight then arms, or says why not); flipped when not given */
+  arm(on?: boolean): string;
+  /** the flight mode set; the next of Angle → Horizon → Acro when not given */
+  mode(m?: DroneMode): string;
+  /** set down again where it was set down: disarmed, a fresh pack, the timer at 0 */
+  relaunch(): string;
+}
+
+/**
+ * The handle over the controller (`taken`: the page told the craft changed — its panels, its URL — main.ts). The actions are the
+ * controller's own (`switchVessel`, `droneSystem`, `droneSetMode`), the ones the craft's choice and the keys call: no second path.
+ */
+export function droneApi(c: CameraController, taken: () => void = () => {}): DroneApi {
+  const flown = () => c.flownDrone();
+  const NOT_FLOWN = () => t("No drone flown");
+  return {
+    state() {
+      const R = c.droneRun;
+      if (!R) return null;
+      const F = R.flight;
+      const A = F.fc.arming;
+      const B = F.state.battery;
+      const [f, l, u] = R.view.axes;
+      const g = F.geodetic();
+      const v = F.state.v;
+      const d = 180 / Math.PI;
+      const sw = R.radio.switches;
+      const mode: DroneMode = sw.angle ? "angle" : sw.horizon ? "horizon" : "acro";
+      return {
+        flown: flown(),
+        airframe: {
+          id: F.af.id,
+          family: F.af.family,
+          massKg: F.af.mass,
+          cells: F.af.battery.cells,
+          loopHz: Math.round(1 / F.dt),
+        },
+        armed: A.armed,
+        mode,
+        flying: A.crashFlip ? "turtle" : A.angleMode ? "angle" : A.horizonMode ? "horizon" : "acro",
+        armingDisabled: A.reasons().map((r) => ARMING_DISABLED_NAMES[r]),
+        onGround: F.onGround,
+        lat: g.lat,
+        lon: g.lon,
+        h: g.h,
+        agl: F.heightOverGround(),
+        heightOverHomeM: g.h - R.homeH,
+        groundMs: Math.hypot(v[0]!, v[1]!),
+        climbMs: v[2]!,
+        rollDeg: Math.atan2(l[2], u[2]) * d,
+        pitchDeg: Math.asin(Math.max(-1, Math.min(1, f[2]))) * d,
+        headingDeg: (((Math.atan2(f[0], f[1]) * d) % 360) + 360) % 360,
+        throttle: c.pilot.throttle,
+        motorsRpm: Array.from(F.state.rotor, (w) => (w * 60) / (2 * Math.PI)),
+        battery: {
+          voltage: B.voltage,
+          cellV: B.voltage / F.af.battery.cells,
+          usedMah: B.usedMah,
+          capacityMah: F.af.battery.capacityAh * 1000,
+        },
+        armedS: R.armedS,
+      };
+    },
+    fly() {
+      if (!c.piloting) return t("Fly a craft first: the drone is taken from the pilot's seat");
+      if (c.flownDrone()) return null;
+      // (the craft's own choice — settings.vessel set by it, the drone set down before the camera, or why not)
+      const why = c.switchVessel("drone");
+      if (!why) taken();
+      return why;
+    },
+    arm(on) {
+      if (!flown()) return NOT_FLOWN();
+      // (set: its switch put there — already there, said as it stands; flipped: the key's own action)
+      if (on === undefined) return c.droneSystem("arm");
+      c.droneArm(on);
+      return c.droneArmSay();
+    },
+    mode(m) {
+      if (!flown()) return NOT_FLOWN();
+      return m ? c.droneSetMode(m) : c.droneSystem("mode");
+    },
+    relaunch() {
+      if (!flown()) return NOT_FLOWN();
+      return c.droneSystem("relaunch");
+    },
+  };
+}

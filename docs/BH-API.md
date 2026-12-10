@@ -1410,6 +1410,22 @@ __bh.netLight.reset(); /* … a flight … */ __bh.netLight.stats().stallShare
 
 Restarts the time in each state and the `since` counts.
 
+### `__bh.drone` → `DroneApi` (object, `src/drone/api.ts`)
+
+The drone the pilot flies ([PLAN-DRONE-SIM-AAA](PLAN-DRONE-SIM-AAA.md) DS2f, branch `drone-sim`, 10 Dec 2026): an FPV quad flown by
+its own Betaflight flight controller on the WGS84 Earth. The same actions as its keys (U arm, F mode, ⇧X relaunch) and TARS's
+`drone` tool, on the controller's own methods (`camera.droneSystem`, `droneSetMode`, `switchVessel`): one path. Never its sticks.
+Not the GIS's replayed drone (`__bh.gis.track`). Each action returns what the game says (in the player's language). Proved by
+`tests/dronesim-api.test.ts` (the same script through `__bh.drone` and TARS, with its witness).
+
+| Member | Returns | What |
+|---|---|---|
+| `__bh.drone.state()` | `DroneApiState \| null` | Null without the drone. `flown` (it is the craft flown); `airframe` {`id`, `family`, `massKg`, `cells`, `loopHz` — 8000 by default}; `armed`; `mode` its switches ask (`angle`, `horizon`, `acro`) and `flying` its controller flies (`turtle`: the crash flip); `armingDisabled`: Betaflight's names of what keeps it from arming (`BOOTGRACE` — its 5 s after power-up, on the drone's time, none while paused —, `THROTTLE`, `ANGLE`, `ARMSWITCH`…); `onGround`; `lat`, `lon` [° WGS84], `h` [m over the ellipsoid]; `agl` [m over the ground under it, null unknown], `heightOverHomeM` [m over its take-off]; `groundMs`, `climbMs` [m/s]; `rollDeg`, `pitchDeg`, `headingDeg` [°, off the local horizon, heading from north]; `throttle` 0…1; `motorsRpm` [4]; `battery` {`voltage`, `cellV` [V], `usedMah`, `capacityMah`}; `armedS` [s]. |
+| `__bh.drone.fly()` | `string \| null` | The drone taken by the pilot: set down on the Earth's ground 3 m before the camera (`settings.vessel` becomes `"drone"`). Null: done (or already flown); else why not — no craft flown, not on the Earth, its ground not loaded. |
+| `__bh.drone.arm(on?)` | `string` | Its arm switch put on or off (flipped when omitted). On: « Drone armed », or why Betaflight will not (« … not armed: BOOTGRACE »), decided at its next loop. Raising the throttle in the same frame as arming makes it refuse (`THROTTLE`), as Betaflight does. |
+| `__bh.drone.mode(m?)` | `string` | Its flight mode set: `"angle"` (it levels itself), `"horizon"`, `"acro"`; the next of Angle → Horizon → Acro when omitted (key F). |
+| `__bh.drone.relaunch()` | `string` | Set down again where it was set down: disarmed at once, upright and still, a fresh pack, its timer at 0 (key ⇧X). |
+
 ### `__bh.gis` → `GisApi` (object, `src/gis/api.ts`)
 
 (6 Dec 2026) `show(layerId, true)` turns the layer's groups on too (their switches only, as QGIS does): before, a layer turned on under a hidden group stayed unseen.
@@ -2448,13 +2464,15 @@ An unknown name is not checked: it is stored, and nothing flies it.
 #### The drone's members — `__bh.camera` for the flown drone (PLAN-DRONE-SIM-AAA, branch `drone-sim`)
 
 The flown drone (`__bh.settings.vessel = "drone"`, set down 3 m ahead of the camera on the Earth's relief), flown by its own
-Betaflight controller (`controller/droneflight.ts`). The minimal `__bh.drone` is to come (DS2f). Used by
+Betaflight controller (`controller/droneflight.ts`). Its handle for scripts and TARS is `__bh.drone` (above); these are the
+controller's own. Used by
 `tests/e2e/drone-model.e2e.test.ts`.
 
 | member | signature | meaning, units, pitfalls |
 |---|---|---|
 | `droneRun` | `DroneRun \| null` | The drone flown. `flight` (`drone/flight.ts`: `position()`, `geodetic()`, `heightOverGround()`, `localAxes()`, `onGround`, `state` — `battery.usedMah` among it —, `fc.arming` — `armed`, `reasons()`, `angleMode`, `horizonMode`), `radio` (its switches), `view` (the views' smoothed heading and its last posed axes), `armedS`, `homeH`, `home`. Null without the drone. |
 | `droneSystem(what)` | `("arm" \| "mode" \| "relaunch") → string` | The keys' actions, saying what was done. `"arm"`: the arm switch flipped; on with arming refused, it says why (`BOOTGRACE`, `THROTTLE`…). `"mode"`: Angle → Horizon → Acro. `"relaunch"`: set down again where it was set down, disarmed at once, a fresh pack, the timer at 0. Keys: U, F, ⇧X. |
+| `droneSetMode(m)` · `droneArmSay()` · `flownDrone()` | `string` · `string` · `boolean` | The mode set (`"angle"`, `"horizon"`, `"acro"`); what the arm switch's place means now (disarmed, armed, or why not); the drone is the craft flown. `__bh.drone` calls them. |
 | `droneArm(on?)` · `droneAngle(on?)` | `(boolean?) → boolean` | The arm and Angle switches, set or flipped. Betaflight arms at its next RX frame, once the throttle is low and its 5 s boot grace has passed; that grace runs on the drone's time, not while paused. |
 | `droneOsdState()` | `→ DroneOsdState \| null` | What the OSD reads (`ui/drone-osd.ts`): armed, the modes, the reasons it will not arm, the pack (V, cells, mAh), the throttle, the height over its take-off [m], the ground speed [m/s], the time armed [s], the roll and pitch [°]. |
 | `droneLens(aspect)` | `(number) → { fovDeg, tiltDeg } \| null` | The FPV camera's vertical field for a picture of that aspect, from the airframe's 110° across, and its up-tilt. Null outside the FPV (« cockpit ») view. The view pose's `fov` takes it then (`__bh.viewPose().fov`), while the player's `settings.fov` is kept. |

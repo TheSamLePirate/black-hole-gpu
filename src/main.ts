@@ -51,6 +51,7 @@ import { idbStore } from "./gis/store";
 import { atlasGis } from "./gis/atlas-layers";
 import { bodyFigure, type GisBody } from "./gis/body";
 import { gisApi } from "./gis/api";
+import { droneApi } from "./drone/api";
 import { TelescopeController } from "./telescope/controller";
 import { gisMarks } from "./gis/marks";
 import type { Framing as GisFraming } from "./gis/frame";
@@ -8179,6 +8180,11 @@ async function main() {
     },
   });
   let gisMarkCount = 0;
+  // (the flown drone's handle — drone/api.ts, PLAN-DRONE-SIM-AAA DS2f —: __bh.drone and TARS's drone tool; its actions the keys')
+  const droneHandle = droneApi(camera, () => {
+    refreshGui();
+    scheduleUrlSave();
+  });
   const gisHandle = gisApi(gis, gisPanel, {
     why: gisWhy,
     openWhy: gisOpenWhy,
@@ -10025,6 +10031,7 @@ async function main() {
       },
     },
     gis: gisHandle,
+    drone: droneHandle,
     telescopeApi: telescopeHandle,
     atlas: {
       search: async (q, body) => {
@@ -11079,6 +11086,7 @@ async function main() {
     pwa,
     netLight,
     gis: gisHandle,
+    drone: droneHandle,
     telescope: telescopeHandle,
     // (an itinerary: its stops voyaged to in turn, through the wormhole where one lies beyond it; null: begun)
     tour: (stops: Target[], hold?: number) => startTour(stops, hold),

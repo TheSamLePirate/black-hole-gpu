@@ -17,6 +17,7 @@ import { FPV5_FREESTYLE } from "../drone/presets";
 import { idleRadio, type Radio } from "../drone/fc/controller";
 import { DroneFlight, type GroundProbe, type Placement } from "../drone/flight";
 import { cameraFrame } from "../camera";
+import { fleet } from "../fleet";
 import { ourLook } from "../targeting";
 import type { DroneOsdState } from "../ui/drone-osd";
 import { ARMING_DISABLED_NAMES } from "../drone/fc/arming";
@@ -236,29 +237,49 @@ function droneStart(this: CameraController, at?: Placement): string | null {
 declare module "../controls" {
   interface CameraController {
     droneSystem: typeof droneSystem;
+    droneSetMode: typeof droneSetMode;
+    droneArmSay: typeof droneArmSay;
+    flownDrone: typeof flownDrone;
   }
 }
 
-/** The drone's switches and its relaunch, from the keys (F, U, ⇧X — main.ts) and the other entries: what to say. */
+/** The drone is the craft flown (its run kept, the pilot at its sticks). */
+function flownDrone(this: CameraController): boolean {
+  return !!this.droneRun && fleet.active === "drone";
+}
+
+/** The drone's switches and its relaunch, from the keys (F, U, ⇧X — main.ts) and the other entries (drone/api.ts: __bh.drone,
+ *  TARS): what to say. */
 function droneSystem(this: CameraController, what: "arm" | "mode" | "relaunch"): string {
   const R = this.droneRun;
   if (!R) return t("No drone flown");
   const sw = R.radio.switches;
   if (what === "arm") {
-    const on = this.droneArm();
-    if (!on) return t("Drone disarmed");
-    // (Betaflight decides at its next loop: why it would not — the throttle up, tilted, its boot grace —, said now)
-    const why = R.flight.fc.arming.reasons().filter((r) => r !== "ARM_SWITCH");
-    return why.length ? tf("Arm switch on — not armed: {0}", why.map((r) => ARMING_DISABLED_NAMES[r]).join(", ")) : t("Drone armed");
+    this.droneArm();
+    return this.droneArmSay();
   }
-  if (what === "mode") {
-    // (Angle → Horizon → Acro → Angle: Betaflight's boxes, Horizon taking over Angle)
-    const next = sw.angle ? "horizon" : sw.horizon ? "acro" : "angle";
-    sw.angle = next === "angle";
-    sw.horizon = next === "horizon";
-    return tf("Flight mode: {0}", next === "angle" ? t("Angle (it levels itself)") : next === "horizon" ? t("Horizon") : t("Acro"));
-  }
+  // (Angle → Horizon → Acro → Angle: Betaflight's boxes, Horizon taking over Angle)
+  if (what === "mode") return this.droneSetMode(sw.angle ? "horizon" : sw.horizon ? "acro" : "angle");
   return this.droneRelaunch();
+}
+
+/** What the arm switch's place means: disarmed; or on, armed — or why Betaflight will not arm. */
+function droneArmSay(this: CameraController): string {
+  const R = this.droneRun;
+  if (!R) return t("No drone flown");
+  if (!R.radio.switches.arm) return t("Drone disarmed");
+  // (Betaflight decides at its next loop: why it would not — the throttle up, tilted, its boot grace —, said now)
+  const why = R.flight.fc.arming.reasons().filter((r) => r !== "ARM_SWITCH");
+  return why.length ? tf("Arm switch on — not armed: {0}", why.map((r) => ARMING_DISABLED_NAMES[r]).join(", ")) : t("Drone armed");
+}
+
+/** The flight mode's switches set (Betaflight's boxes: Angle, Horizon; neither: Acro). */
+function droneSetMode(this: CameraController, m: "angle" | "horizon" | "acro"): string {
+  const R = this.droneRun;
+  if (!R) return t("No drone flown");
+  R.radio.switches.angle = m === "angle";
+  R.radio.switches.horizon = m === "horizon";
+  return tf("Flight mode: {0}", m === "angle" ? t("Angle (it levels itself)") : m === "horizon" ? t("Horizon") : t("Acro"));
 }
 
 declare module "../controls" {
@@ -457,6 +478,9 @@ export function installDroneFlight(C: { prototype: CameraController }) {
     droneOsdState,
     droneLens,
     droneSystem,
+    droneSetMode,
+    droneArmSay,
+    flownDrone,
     droneRelaunch,
   });
 }

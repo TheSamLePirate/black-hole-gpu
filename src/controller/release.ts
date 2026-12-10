@@ -111,6 +111,13 @@ function releaseFlight(this: CameraController): string[] {
     let_.push(t("recovery"));
   }
   this.recovering = null;
+  // (the drone — PLAN-DRONE-SIM-AAA DSIM-3 —: its turtle (the crash flip, Betaflight's motors reversed to flip it back over)
+  // switched off; its flight mode is the pilot's own and stays, as its arm switch)
+  const D = this.droneRun;
+  if (D?.radio.switches.crashflip) {
+    D.radio.switches.crashflip = false;
+    let_.push(t("turtle"));
+  }
   return [...new Set([...let_, ...this.releaseAircraft()])];
 }
 

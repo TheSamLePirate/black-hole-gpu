@@ -58,7 +58,7 @@ import { BODY_NAMES } from "../targeting";
 import { GARGANTUA_SYSTEM } from "../system/bodies";
 import { SOLAR_BODIES, solarBody } from "../system/solar";
 import { lagrangeIdsFor, lagrangeName, lagrangeStability, lagrangeStabilityText, resolveLagrangeName } from "../system/lagrange";
-import { FRENCH, lang as uiLang, tr, type Text } from "../i18n";
+import { FRENCH, lang as uiLang, t, tr, type Text } from "../i18n";
 import { sayResolved } from "../controller/approach";
 import { unitsFor } from "../ui/unitsys";
 import { findSettings, checkSetting } from "./settings-tools";
@@ -86,6 +86,7 @@ import { CHANNELS, type RecKey } from "../game/recorder";
 import { ORDER_IDS, type OrderId } from "../game/orders";
 import { FORMATION_IDS } from "../game/formations";
 import type { ImportOptions, WmsOptions, XyzOptions } from "../gis/model";
+import type { DroneMode } from "../drone/api";
 
 export const UNDO_SAVE = "Before TARS";
 
@@ -302,6 +303,8 @@ export interface GameHost {
   };
   /** the GIS viewer (gis/api.ts — docs/PLAN-GIS-VIEWER-AAA.md): the same actions as its explorer's */
   gis?: import("../gis/api").GisApi;
+  /** the flown drone (drone/api.ts — PLAN-DRONE-SIM-AAA): its state, taken, armed, its mode, relaunched — never its sticks */
+  drone?: import("../drone/api").DroneApi;
   telescopeApi?: import("../telescope/controller").TelescopeApi;
   /** the sky's events from where one stands on the Earth (ui/skyevents.ts): listed, taken a way, the page opened */
   skyEvents?: {
@@ -3349,6 +3352,30 @@ export function gameTools(h: GameHost): Tool[] {
           level: a.level as number | undefined,
           mute: a.mute as boolean | undefined,
         });
+      }),
+    },
+    {
+      name: "drone",
+      description:
+        "The drone the pilot flies (an FPV quad flown by its own Betaflight flight controller, on the real Earth) — not a drone's flight played again from a file (that one is gis's track). state: its airframe, armed or not and why Betaflight will not arm (BOOTGRACE: its 5 s after power-up, THROTTLE: the throttle not at zero, ANGLE: tilted too far…), its mode asked and flown (angle: it levels itself; horizon; acro: rates only; turtle: flipping itself back over), on the ground or not, where it is (WGS84), its height over the ground and over its take-off, its speed, attitude, motors, pack (V, per cell, mAh used), the time armed. fly: the pilot takes the drone, set down on the ground before the camera (the Earth only, its ground loaded; a craft flown first). arm (on optional: true or false; flipped when omitted): its arm switch — Betaflight then arms it or says why not. disarm: the switch off. mode (mode optional: angle, horizon or acro; the next one when omitted). relaunch: set down again where it was set down — disarmed, a fresh pack, its timer at 0 (after a crash). Never its sticks: the pilot flies it.",
+      params: {
+        action: { type: "string", enum: ["state", "fly", "arm", "disarm", "mode", "relaunch"] },
+        on: { type: "boolean" },
+        mode: { type: "string", enum: ["angle", "horizon", "acro"] },
+      },
+      required: ["action"],
+      run: act((a) => {
+        const D = h.drone;
+        if (!D) return { error: "not available" };
+        if (a.action === "state") return D.state() ?? { flown: false, said: t("No drone flown") };
+        if (a.action === "fly") {
+          const why = D.fly();
+          return why ? { error: why } : (D.state() ?? "done");
+        }
+        if (a.action === "arm") return D.arm(a.on as boolean | undefined);
+        if (a.action === "disarm") return D.arm(false);
+        if (a.action === "mode") return D.mode(a.mode as DroneMode | undefined);
+        return D.relaunch();
       }),
     },
     {

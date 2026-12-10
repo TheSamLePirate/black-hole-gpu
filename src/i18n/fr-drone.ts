@@ -12,6 +12,9 @@ export default {
   // (its keys — DS2e —: F, U, ⇧X)
   "F · U · ⇧X (drone)": "F · U · ⇧X (drone)",
   "No drone flown": "Aucun drone piloté",
+  turtle: "le retournement (turtle)",
+  "Fly a craft first: the drone is taken from the pilot's seat":
+    "Pilotez d'abord un appareil : le drone se prend depuis le poste du pilote",
   "Drone disarmed": "Drone désarmé",
   "Drone armed": "Drone armé",
   "Arm switch on — not armed: {0}": "Interrupteur d'armement levé — pas armé : {0}",

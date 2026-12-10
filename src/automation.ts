@@ -262,6 +262,8 @@ export interface BhContext {
   pwa: Pwa;
   /** the GIS viewer (gis/api.ts — docs/PLAN-GIS-VIEWER-AAA.md): its project, its explorer, its actions */
   gis: import("./gis/api").GisApi;
+  /** the flown drone (drone/api.ts — PLAN-DRONE-SIM-AAA DS2f): its state, taken, armed, its mode, relaunched; TARS's drone tool */
+  drone: import("./drone/api").DroneApi;
   /** the AAA deep-sky telescope (telescope/controller.ts) */
   telescope: import("./telescope/controller").TelescopeApi;
   /** the network's light (ui/net-light.ts): its counts now, the time in each state since reset() */
@@ -1218,6 +1220,7 @@ export function installBh(c: BhContext) {
       /** the offline cache: ready(), stats(), clearTiles(), update(), waiting */
       pwa: c.pwa,
       gis: c.gis,
+      drone: c.drone,
       telescope: c.telescope,
       /** the network's light: stats() — in flight now by kind, requests, failures, 429s, MB, seconds in each state and the
        *  share of the time data was asked with nothing in flight (stallShare) since reset() */
