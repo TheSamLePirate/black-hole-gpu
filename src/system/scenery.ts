@@ -432,6 +432,14 @@ export class EarthScenery {
         // (drawn, or failed and waiting to be tried again: no longer waited for — the worker kept for the next scene, its
         // network's answers with it: T8m)
         this.wanted = false;
+        // (lightSceneryWorker: the worker ended once its scene is handed — its heap given back at once: a full scene's build left
+        //  ~250 MiB more in Safari's page on the iPad, 10 Dec 2026, the GPU process killed at the approach's start —; made again for
+        //  the next scene, its network's answers read again from the browser's cache)
+        if (this.endWorker) {
+          this.worker?.terminate();
+          this.worker = null;
+          this.workersEnded++;
+        }
         const r = e.data;
         if (r.workerMs) this.lastMs[this.requested.endsWith(":q") ? "quick" : "full"] = r.workerMs;
         if (r.error || !r.buffer || r.buffer.byteLength > this.budget()) {
@@ -704,6 +712,10 @@ export class EarthScenery {
   streetHas: ((x: number, y: number) => boolean) | null = null;
   /** (lightSceneryOnce — renderer.ts from settings) a full scene asked only once the street cells about its centre are in */
   streetsFirst = false;
+  /** (lightSceneryWorker — renderer.ts from settings) the scene's worker ended once each scene is handed, made again for the next */
+  endWorker = false;
+  /** the workers ended so (lightSceneryWorker) */
+  workersEnded = 0;
   /** (lightSceneryOnce) whether a street cell is still to come from the streets' pool (renderer: CellPool.coming, every cell while
    *  the pool has been asked for none); null: the pool not made yet */
   streetComing: ((x: number, y: number) => boolean) | null = null;
@@ -969,6 +981,8 @@ export class EarthScenery {
       streetRevision: this.streetRevision,
       /** (lightSceneryOnce) the street cells the next full scene waits for */
       streetsFirstWaiting: this.streetsFirstWaiting,
+      /** (lightSceneryWorker) the scene's workers ended once their scene was handed */
+      workersEnded: this.workersEnded,
       /** (PLAN-J8 J8-RP RP9) the catenary masts */
       catenaryMasts: d?.catenaryMasts ?? 0,
       keptReachM: d?.keptReachM ?? 0,

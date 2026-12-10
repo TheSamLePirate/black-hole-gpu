@@ -1088,7 +1088,11 @@ chaque image touchée, profileur sur chaque image, médianes de 40 images profil
   de rues à 3,7 km de son centre rendues (`STREETS_FIRST_M`, 120 s au plus, `streetsFirstWaiting` ; seules celles que le pool des rues
 veut encore et n'a pas ratées, `CellPool.coming` — à KLAX, 15 cellules jamais voulues tenaient l'attente jusqu'au plafond), la scène rapide dessinée
   en attendant — un seul build au lieu de deux (sur l'iPad à KLAX, le second, l'ancien décor encore tenu, fermait le processus
-  GPU : 2 runs sur 2) ; gain non mesuré au moment du lot ;
+  GPU : 2 runs sur 2) ; gain non mesuré au moment du lot ; **`lightSceneryWorker`** (10 déc. 2026, petites machines, auto au
+  tier ≤ 1, son réglage) : le worker de la scène (`scenery-worker.js`) arrêté dès sa scène rendue, son tas rendu, refait pour la
+  suivante (ses réponses réseau relues dans le cache du navigateur ; `stats().workersEnded`) — sur l'iPad à KLAX, la scène complète
+  laissait ~250 Mio de plus dans la page de Safari (2,50 → 2,75 Gio, pic 2,86), le processus GPU tué au début de l'approche ; gain non
+  mesuré au moment du lot ;
   `streetCellComplete` (drapeau `CellStreetFlag.Built`) refuse les cellules incomplètes du cache.
 - **CPU, routes des tabliers** : le bit `ROAD_ON_BRIDGE` (32768, `road-markings.ts`) écarte leurs segments de l'exclusion
   des arbres, des décalques et du contact « exclu » ; un tablier n'exclut les arbres que si son intrados est à moins de

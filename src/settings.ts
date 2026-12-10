@@ -368,6 +368,7 @@ export interface Settings {
   lightCraftShadow: LightToggle; // the craft's shadow maps at 2048×1024 for the two (4096×2048): 8 MiB of depth instead of 32
   lightCockpitScreens: LightToggle; // the A320's displays' atlas at 2048² (4096²), each display at 512²: 21 MiB instead of 85
   lightEarthMaps: LightToggle; // the Earth's night lights at 1024² a face (2048²), its relief map at half its width: ~27 MiB instead of ~107
+  lightSceneryWorker: LightToggle; // the scene's worker ended once each scene is handed (its heap given back), made again for the next
   earthGrass: "off" | "balanced";
   earthStreetLamps: boolean; // Q8 L10: the streets' lamps along the town streets (plausible places, not the real ones) and their pools of light at night in place of the streets' even wash
   earthDetail: boolean; // Q7 L8 / VIPER B3: the ground's detail scans near (grass, soil, gravel, rock, asphalt; CC0 ambientCG) over the photographs, their hue kept
@@ -801,6 +802,7 @@ export function defaultSettings(): Settings {
     lightCraftShadow: "auto",
     lightCockpitScreens: "auto",
     lightEarthMaps: "auto",
+    lightSceneryWorker: "auto",
     earthGrass: "balanced",
     earthLowCover: false,
     earthDetail: true,
@@ -2263,6 +2265,7 @@ export const SETTING_KIND: Record<keyof Settings, SettingKind> = {
   lightCraftShadow: "pref",
   lightCockpitScreens: "pref",
   lightEarthMaps: "pref",
+  lightSceneryWorker: "pref",
   earthGrass: "pref",
   earthLowCover: "pref",
   earthDetail: "pref",

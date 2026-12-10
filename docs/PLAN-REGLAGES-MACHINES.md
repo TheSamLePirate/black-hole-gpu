@@ -293,7 +293,10 @@ une soumission par passe pour isoler celle qui dure, et la bissection par les le
   WebGPU : tas JS des workers, décodages…) est la vraie charge, le processus GPU la victime désignée (au-dessus de sa limite douce de
   300 Mo). L'estimation « disponible » de `systemMemory` surestime de ~1,1 Gio ce que jetsam compte (2 051 contre 911 au kill).
   Allègement suivant, dans la règle de Sam (petites machines, son réglage) : **`lightEarthMaps`** — lumières de nuit 1024², relief à
-  demi-largeur (≈ −80 Mio). Non mesuré à l'écriture.
+  demi-largeur (≈ −80 Mio). Mesuré au 11ᵉ essai : la page ~90 Mio plus basse au même moment, toujours tuée à t ≈ 190 s. Au 12ᵉ
+  (départ 4,7 Gio), l'attente passe ; la scène complète fait monter la page de 2,50 à 2,75 Gio (pic 2,86, WebGPU stable à 1 166 Mio) :
+  tué au début de l'approche. Allègement suivant : **`lightSceneryWorker`** — le worker de la scène arrêté dès sa scène rendue (son
+  tas rendu), refait pour la suivante. Non mesuré à l'écriture.
 
 ## 0 quater. Le banc de l'iPad : l'arbre local et le cache du lab (9 décembre 2026, décisions de Sam)
 

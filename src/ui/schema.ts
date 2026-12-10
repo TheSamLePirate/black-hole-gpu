@@ -2171,6 +2171,23 @@ export const SCHEMA: ControlDef[] = [
       "lightening small machine ipad tablet memory earth night lights city relief elevation map allegement petite machine memoire terre nuit lumieres relief carte",
   },
   {
+    key: "lightSceneryWorker",
+    type: "choice",
+    section: "render",
+    group: "Small machines",
+    label: "Lightening: scenery's worker ended after each scene",
+    advanced: true,
+    effect: "none",
+    options: [
+      { value: "auto", label: "Auto (small machines)" },
+      { value: "on", label: "On" },
+      { value: "off", label: "Off" },
+    ],
+    help: "The background task that prepares the buildings, streets and forests around you is ended once each scene is ready, and started again for the next one: the memory its work used is given back at once. The next scene reads its map data again from the browser's cache. On the iPad over Los Angeles, a full scene left a quarter of a gigabyte more in the page. Auto: on a modest device.",
+    keywords:
+      "lightening small machine ipad tablet memory scenery worker buildings streets forests heap allegement petite machine memoire decor travailleur batiments rues forets",
+  },
+  {
     key: "temporalReprojection",
     type: "toggle",
     section: "render",
