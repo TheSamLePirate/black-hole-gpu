@@ -39,8 +39,9 @@ import { blendCurve, blendPose } from "../cine/follow";
 import type { V3 } from "../cine/rig";
 import { upOf, viewBlend } from "./camrig";
 import { fleet } from "../fleet";
+import { droneMountPose } from "./droneflight";
 import { fuelOn, loadShare } from "../engine";
-import { isPlane, isSpacecraft, VESSELS, type VesselId } from "../vessels";
+import { aroundMinM, isPlane, isSpacecraft, VESSELS, type VesselId } from "../vessels";
 import { fuelFlow } from "../f35/engine";
 import type { GamepadInput } from "../gamepad";
 import { mouth } from "../wormhole";
@@ -640,15 +641,17 @@ function flybyStep(this: CameraController, dt: number) {
   const v = Math.hypot(...vRel) * c;
   const dtSec = s.animate ? timeRate(s) * dt * 4.925490947e-6 * s.massSolar : 0;
   F.E = lin(F.E, 1, vRel, -c * dtSec);
-  const D = clamp(v * 3.5, 60, 2500);
-  if (v * dtSec > 0.3 * D) F.E = toLocal([0, 7, -45]);
+  // (the drone's — a 0.3 m craft at 10–30 m/s —: a fifth of the distances, the camera 12 m off it at the least — DS2d)
+  const sc = fleet.active === "drone" ? 0.2 : 1;
+  const D = clamp(v * 3.5, 60 * sc, 2500);
+  if (v * dtSec > 0.3 * D) F.E = toLocal([0, 7 * sc, -45 * sc]);
   else if (v > 1) {
     const vh = lin(vRel, c / v, vRel, 0);
     if (Math.hypot(...F.E) > 1.6 * D || dot3(F.E, vh) < -0.9 * D) {
       let side = cross(vh, ax[1]);
       if (Math.hypot(...side) < 0.2) side = cross(vh, ax[0]);
       side = normalize(side);
-      F.E = lin(lin(vh, D, side, 0.15 * D + 15), 1, ax[1], 0.05 * D + 5);
+      F.E = lin(lin(vh, D, side, 0.15 * D + 15 * sc), 1, ax[1], 0.05 * D + 5 * sc);
     }
   }
   F.eye = toShip(F.E);
@@ -670,6 +673,12 @@ function mountTarget(this: CameraController): MountPose {
   const d = Math.PI / 180;
   const A = this.shipAim;
   const V = VESSELS[fleet.active];
+  // (the drone flown — DS2d —: its chase and its orbit on the world's horizon, its chase easing on its way; a quad flips and
+  // rolls through 360°, and a view fixed to its frame would roll with it)
+  if (fleet.active === "drone" && this.droneRun && !A) {
+    if (v === "around") return droneMountPose(this.droneRun, "around", o, V.viewDist);
+    if (!v && this.s.shipMount === "chase") return droneMountPose(this.droneRun, "chase", o, V.viewDist);
+  }
   if (v === "around") {
     const c: Vec3 = V.centre;
     // (locked on the target: behind the ship on the target's line, the drag an offset from it)
@@ -809,15 +818,19 @@ function stepMount(this: CameraController, dt: number) {
         p0 = A ? Math.asin(clamp(-A[1], -1, 1)) * deg : 0;
       // (from a mount on the hull: out to a view of the whole ship, the same side of it)
       const fromOutside = !!(MOUNTS[prevMount as Mount] as { outside?: string } | undefined)?.outside;
-      this.outside.dist = clamp(fromOutside ? l : Math.max(l, VESSELS[fleet.active].viewDist), 12, 2e6);
+      this.outside.dist = clamp(fromOutside ? l : Math.max(l, VESSELS[fleet.active].viewDist), aroundMinM(fleet.active), 2e6);
       this.outside.yaw = wrapDeg(Math.atan2(e[0], -e[2]) * deg - y0);
       this.outside.pitch = clamp(Math.asin(clamp(e[1] / l, -1, 1)) * deg - p0, -85, 85);
     }
     if (v) this.setLookRaw(0, 0);
   }
-  // (the hull views softened by the rig — controller/camrig.ts —, the others as they are)
-  const to = this.camRigStep(this.mountTarget(), dt);
-  let pose: MountPose | null = this.softMount() ? to : null;
+  // (the hull views softened by the rig — controller/camrig.ts —, the others as they are; the drone's level views — its chase
+  // and orbit, DS2d — eased on the world's horizon by their own heading: the rig, which follows on the craft's axes, rolled
+  // them with a quad's flips)
+  const v0 = this.outsideView();
+  const droneLevel = fleet.active === "drone" && !!this.droneRun && (v0 === "around" || (!v0 && s.shipMount === "chase"));
+  const to = droneLevel ? this.mountTarget() : this.camRigStep(this.mountTarget(), dt);
+  let pose: MountPose | null = this.softMount() && !droneLevel ? to : null;
   if (this.mountAnim) {
     // (the blend between two views — its curve and time the settings' —: the eye swung round the craft, the
     // look slerped — never through the hull, never flipping between views that look opposite ways)

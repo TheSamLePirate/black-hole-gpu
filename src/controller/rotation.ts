@@ -35,7 +35,7 @@ import { lensesOf } from "../lenses";
 import { shipToCamera } from "../mounts";
 import { goproLook } from "../lens";
 import { fleet } from "../fleet";
-import type { VesselId } from "../vessels";
+import { aroundMinM, type VesselId } from "../vessels";
 import { ellOfR, mouth, sceneClock, sphericalFrame, toMouth } from "../wormhole";
 import { repToHomeVec } from "../system/our-side";
 import { issAxes, issTrack, m34unapply, partTransforms, station, stationAngles } from "../system/iss";
@@ -974,8 +974,8 @@ function zoomStep(this: CameraController, dy: number, alt: boolean) {
     return;
   }
   if (!alt && this.piloting && !this.cinematic && this.outsideView() === "around") {
-    // outside, around the ship: the wheel sets the camera's distance (12 m … 2 000 km)
-    this.outside.dist = clamp(this.outside.dist * Math.exp(dy * 0.0015), 12, 2e6);
+    // outside, around the ship: the wheel sets the camera's distance (12 m — the drone's 0.4 m — … 2 000 km)
+    this.outside.dist = clamp(this.outside.dist * Math.exp(dy * 0.0015), aroundMinM(fleet.active), 2e6);
   } else if (!alt && this.piloting && !this.cinematic && this.outsideView() === "director") {
     // the director's view: the wheel sets its shots' distances (a third … ten times)
     this.cineZoom = clamp(this.cineZoom * Math.exp(dy * 0.0015), 0.35, 10);

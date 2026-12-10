@@ -62,6 +62,21 @@ the A320's gear on the F-35 — goes back to the chase (since 8 Dec 2026, PLAN-V
 panel saying « Main gear » over the chase's image). Proved by `tests/verify/mount-explore.test.ts` (MNT-1…3, the F-35
 and the A320, 112 states at depth 3).
 
+**The flown drone's views** (PLAN-DRONE-SIM-AAA DS2d, `controller/droneflight.ts`). A quad rolls and flips through 360°, so its
+**chase** and its **orbit** (« Around ») keep the world's horizon whatever its attitude.
+- **Chase**: the camera sits 1.3 m behind the drone along its way across the ground and 0.45 m above it, and aims 2.5 m ahead.
+  The wheel scales the distance. The drone's way is eased over 0.3 s (`DRONE_CHASE_LAG_S`), and the camera's up is the local
+  vertical.
+- **Around**: the drag turns the camera about the vertical, starting from behind the drone's way. The wheel sets the distance,
+  0.4 m at the least (`aroundMinM`).
+- **The fly-by** keeps a fifth of a craft's distances: the camera stands 12 m off at the least.
+- **The FPV view** (« Cockpit ») is at the model's lens, tilted up by the airframe's camera angle (`drone/model.ts`). Its own
+  field comes with the OSD (DS2e).
+- **The other mounts** stay on the drone's frame and roll with it.
+- These views are set on the drone's pose as drawn, not on its flight's state: paused, the flight is not posed again.
+- `camera.droneViewRoll()` gives the camera's roll off the local horizon. Proved by `tests/dronesim-views.test.ts` and by the
+  e2e `drone-model`, step 5: banked 60°, the chase and the orbit roll 0.00° and the fixed view 60.0°.
+
 ## The camera on any craft
 
 Target a craft — the fleet's, the ISS, an airliner of the traffic, a ship at sea, a wingman, another player's —

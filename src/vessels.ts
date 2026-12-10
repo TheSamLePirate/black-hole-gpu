@@ -30,6 +30,8 @@ export type SpacecraftId = Exclude<VesselId, AircraftId | DroneCraftId>;
 export const isSpacecraft = (id: VesselId): id is SpacecraftId => !isAircraft(id) && !isDroneCraft(id);
 /** The craft that fly as aeroplanes in the air (the plane law by default, a runway's take-off and landing). */
 export const isPlane = (id: VesselId) => id === "ranger" || isAircraft(id);
+/** The orbit about a craft (the « around » view): its least distance [m] — a spacecraft's 12 m, the drone's 0.4 m (DS2d). */
+export const aroundMinM = (id: VesselId) => (id === "drone" ? 0.4 : 12);
 export const SPACECRAFT: SpacecraftId[] = ["ranger", "lander", "endurance"];
 
 /** The flown drone's ship-frame figures from its airframe (x left, y up, z nose; body FLU: forward = z, left = x, up = y). */

@@ -17,6 +17,7 @@ import { FPV5_FREESTYLE } from "../drone/presets";
 import { idleRadio, type Radio } from "../drone/fc/controller";
 import { DroneFlight, type GroundProbe, type Placement } from "../drone/flight";
 import { cameraFrame } from "../camera";
+import { ourLook } from "../targeting";
 import { shipPose } from "./carriers";
 import { clamp } from "./util";
 import type { CameraController } from "../controls";
@@ -33,10 +34,97 @@ declare module "../controls" {
   }
 }
 
-/** The drone flown: its flight and its radio (the switches the player set). */
+/** The drone flown: its flight, its radio (the switches the player set), its outside views' state. */
 export interface DroneRun {
   flight: DroneFlight;
   radio: Radio;
+  view: DroneViewState;
+}
+
+/** The outside views' state (DS2d): the drone's way across the ground, smoothed — the chase's and the orbit's heading. */
+export interface DroneViewState {
+  /** a unit vector on the local horizontal (east, north) */
+  h: [number, number];
+  /** the drone's axes (forward, left, up; local east, north, up) as its craft was last posed — the views are set on the craft
+   *  drawn, not on a flight state moved since (paused, the flight is not posed again) */
+  axes: [Vec3, Vec3, Vec3];
+}
+
+/** The chase's lag on the drone's turns [s]: the heading eased with this time constant (a third-person FPV view's feel). */
+export const DRONE_CHASE_LAG_S = 0.3;
+/** The chase behind the drone along its way, above it, aiming ahead of it [m] — at the drone's own view distance (the wheel's). */
+export const DRONE_CHASE = { back: 1.3, up: 0.45, ahead: 2.5 };
+/** Over this speed across the ground [m/s] the views follow the drone's way, under it its nose. */
+const WAY_MS = 3;
+
+/**
+ * Where the drone is heading across the ground (local east, north; unit): its way when it moves over WAY_MS, else its nose's
+ * horizontal part, else its top's (nose straight up or down: the top leans the way it goes); null: none to read.
+ */
+export function droneHeading(f: ArrayLike<number>, u: ArrayLike<number>, v: ArrayLike<number>): [number, number] | null {
+  for (const [w, min] of [
+    [v, WAY_MS],
+    [f, 0.2],
+    [u, 0.2],
+  ] as [ArrayLike<number>, number][]) {
+    const n = Math.hypot(w[0]!, w[1]!);
+    if (n > min) return [w[0]! / n, w[1]! / n];
+  }
+  return null;
+}
+
+/** The smoothed heading turned towards the drone's by a share of the angle between them (eased over `sec` of the flight's time). */
+export function easeHeading(st: Pick<DroneViewState, "h">, want: [number, number] | null, sec: number) {
+  if (!want || !(sec > 0)) return;
+  const [a, b] = st.h;
+  const ang = Math.atan2(a * want[1] - b * want[0], a * want[0] + b * want[1]);
+  const turn = ang * (1 - Math.exp(-sec / DRONE_CHASE_LAG_S));
+  const c = Math.cos(turn),
+    s = Math.sin(turn);
+  st.h = [a * c - b * s, a * s + b * c];
+}
+
+/**
+ * The drone's outside views on the world's horizon (DS2d): its chase — behind it along its eased way, above it, the horizon
+ * level whatever its roll or flips —, and the orbit about it (the drag's yaw and pitch about the world's up from behind its way,
+ * the wheel's distance). On the craft's axes (x left, y up, z nose), as every mount; `up` the world's.
+ */
+export function droneMountPose(
+  R: DroneRun,
+  view: "chase" | "around",
+  o: { yaw: number; pitch: number; dist: number },
+  viewDist: number,
+): { eye: Vec3; aim: Vec3; up: Vec3 } {
+  const [f, l, u] = R.view.axes;
+  const toCraft = (w: Vec3): Vec3 => [
+    w[0] * l[0] + w[1] * l[1] + w[2] * l[2],
+    w[2] * u[2] + w[0] * u[0] + w[1] * u[1],
+    w[0] * f[0] + w[1] * f[1] + w[2] * f[2],
+  ];
+  const [hx, hy] = R.view.h;
+  const up = toCraft([0, 0, 1]);
+  if (view === "chase") {
+    const k = o.dist / viewDist;
+    const c = DRONE_CHASE;
+    return {
+      eye: toCraft([-hx * c.back * k, -hy * c.back * k, c.up * k]),
+      aim: toCraft([hx * c.ahead, hy * c.ahead, 0]),
+      up,
+    };
+  }
+  const d = Math.PI / 180;
+  const yaw = o.yaw * d,
+    pitch = Math.max(-88, Math.min(88, o.pitch)) * d;
+  // (its left across the way: U × H)
+  const sx = -hy,
+    sy = hx;
+  const cp = Math.cos(pitch);
+  const dir: Vec3 = [
+    -hx * Math.cos(yaw) * cp + sx * Math.sin(yaw) * cp,
+    -hy * Math.cos(yaw) * cp + sy * Math.sin(yaw) * cp,
+    Math.sin(pitch),
+  ];
+  return { eye: toCraft([dir[0] * o.dist, dir[1] * o.dist, dir[2] * o.dist]), aim: [0, 0, 0], up };
 }
 
 /** The throttle's travel per second at full key or trigger [0–1 per s]: from idle to full in 1.25 s. */
@@ -113,7 +201,10 @@ function droneStart(this: CameraController, at?: Placement): string | null {
     const radio = idleRadio();
     // (Angle by default: the drone levels itself — the player's own choice after, DS2e)
     radio.switches.angle = true;
-    this.droneRun = { flight: new DroneFlight(FPV5_FREESTYLE, earthGround, place), radio };
+    const flight = new DroneFlight(FPV5_FREESTYLE, earthGround, place);
+    // (the views' heading: its nose's at the start)
+    const [f0, , u0] = flight.localAxes();
+    this.droneRun = { flight, radio, view: { h: droneHeading(f0, u0, [0, 0, 0]) ?? [0, 1], axes: flight.localAxes() } };
   }
   this.pilot.throttle = 0;
   this.pilot.omega = [0, 0, 0];
@@ -149,7 +240,22 @@ function droneAngle(this: CameraController, on?: boolean): boolean {
 declare module "../controls" {
   interface CameraController {
     dronePose: typeof dronePose;
+    droneViewRoll: typeof droneViewRoll;
   }
+}
+
+/**
+ * The camera's roll off the world's horizon at the drone [°] (DS2d's measure — tests, e2e): the local up — the ellipsoid's normal
+ * at its anchor — as the camera sees it, its share across the camera's right; 0 a level view. Null without the drone.
+ */
+function droneViewRoll(this: CameraController): number | null {
+  const R = this.droneRun;
+  if (!R) return null;
+  const s = this.s;
+  const cam = cameraFrame(s);
+  const d = ourLook(s, cam, homeOf(this.nowTime())(R.flight.anchor.u));
+  const x = d[0] * cam.right[0] + d[1] * cam.right[1] + d[2] * cam.right[2];
+  return (Math.asin(clamp(Math.abs(x) / (Math.hypot(...d) || 1), 0, 1)) * 180) / Math.PI;
 }
 
 /** The camera onto the drone at time `tt` (its craft's pose: the views about it). */
@@ -159,6 +265,7 @@ function dronePose(this: CameraController, tt: number) {
   const F = R.flight;
   const p = F.position();
   const [fwd, , up] = F.axes();
+  R.view.axes = F.localAxes();
   const home = homeOf(tt);
   const X = fromBodyFixed("earth", [p[0] / M_METRES, p[1] / M_METRES, p[2] / M_METRES], tt);
   const v = home(F.velocity());
@@ -199,6 +306,9 @@ function droneStep(this: CameraController, dt: number, pad: ReturnType<GamepadIn
   if (s.animate) this.pilot.throttle = clamp(this.pilot.throttle + inp.throttle * DRONE_THROTTLE_RATE * dt, 0, 1);
   radioFromInput(inp, this.pilot.throttle, R.radio);
   R.flight.advance(sec, R.radio);
+  // (the outside views' heading eased on the flight's time: still in a pause)
+  const [fl, , ul] = R.flight.localAxes();
+  easeHeading(R.view, droneHeading(fl, ul, R.flight.state.v), sec);
   const t1 = this.nowTime() + simDt;
   this.properTime += simDt;
   this.shipTime = t1;
@@ -214,5 +324,5 @@ declare module "../controls" {
 
 /** Puts these methods on the controller's prototype (controls.ts, once). */
 export function installDroneFlight(C: { prototype: CameraController }) {
-  Object.assign(C.prototype, { droneStart, droneStep, droneArm, droneAngle, droneLeave, dronePose });
+  Object.assign(C.prototype, { droneStart, droneStep, droneArm, droneAngle, droneLeave, dronePose, droneViewRoll });
 }

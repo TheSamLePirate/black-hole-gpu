@@ -12,7 +12,8 @@ import { readPng } from "./lib/png";
 //     camera still;
 //   - set down from a landed jet, nobody clears its « lift-off » (Houston silent for a drone; the game told it stands);
 //   - armed in Angle and climbed a few metres, paused: seen in the air, its props' blur drawn; the FPV view from its lens.
-// Steps: 1 boot · 2 the drone set down · 3 the views on the ground · 4 in the air.
+// Steps: 1 boot · 2 the drone set down · 3 the views on the ground · 4 in the air · 5 banked 60°: the chase and the orbit level
+// (DS2d), the view fixed on its frame rolled.
 // Shots in remote-results/drone-model/. Duration: ~2–3 min on this Mac (Le Bourget from the e2e cache).
 // Done when: the four steps' checks said and none failed.
 afterAll(stopServer);
@@ -30,7 +31,7 @@ test.skipIf(!E2E)(
       return ok;
     };
     const app = await App.boot({ width: 1280, height: 800, hash: "scene=game:artemis", tiles: true });
-    app.steps(["1 · démarrage", "2 · le drone posé", "3 · les vues au sol", "4 · en l'air"]);
+    app.steps(["1 · démarrage", "2 · le drone posé", "3 · les vues au sol", "4 · en l'air", "5 · incliné : les vues de niveau"]);
     /** the share of pixels changed (sum of channels > 60) between two shots, over the whole picture and its central half */
     const changed = async (a: string, b: string) => {
       const A = readPng(new Uint8Array(await Bun.file(a).arrayBuffer())),
@@ -162,6 +163,28 @@ test.skipIf(!E2E)(
       await view("cockpit");
       await app.shot(`${OUT}/air-fpv.png`);
       await app.stepDone("en l'air", problems.length === 0);
+
+      // ---------------------------------------------------------------- 5
+      // (DS2d: banked 60° — set on its attitude, the game paused: the views placed from it each frame —, the chase and the orbit
+      // level on the world's horizon, the view fixed on its frame — its nose looking back — rolled with it)
+      await app.step("5 · incliné : les vues de niveau");
+      await app.js(`(() => { const st = __bh.camera.droneRun.flight.state, a = (60 * Math.PI) / 360;
+        const [w, x, y, z] = [st.q[0], st.q[1], st.q[2], st.q[3]], bw = Math.cos(a), bx = Math.sin(a);
+        st.q.set([w * bw - x * bx, w * bx + x * bw, y * bw + z * bx, z * bw - y * bx]); st.w.fill(0);
+        // (paused, the flight step does not run: the craft posed again by hand — the views are set on the craft drawn)
+        __bh.camera.dronePose(__bh.camera.nowTime()); __bh.touch(); return 1; })()`);
+      /** the camera's roll off the world's horizon [°]: the local up as the camera sees it (camera.droneViewRoll) */
+      const roll = () => app.js<number>(`(__bh.touch(), __bh.camera.droneViewRoll())`);
+      for (const m of ["chase", "around", "rear"]) {
+        await view(m);
+        // (past the views' blend, 1.2 s)
+        await frames(90);
+        const deg = await roll();
+        await app.shot(`${OUT}/bank-${m}.png`);
+        if (m === "rear") check(deg > 50, `${m}: fixed on its frame, rolled with it (${deg.toFixed(1)}°)`);
+        else check(deg < 0.5, `${m}: level on the horizon, the drone banked 60° in it (${deg.toFixed(2)}° of roll)`);
+      }
+      await app.stepDone("vues de niveau", problems.length === 0);
       check(app.cdp.errors.length === 0, `no page errors (${app.cdp.errors.slice(0, 3).join(" | ")})`);
     } finally {
       app.close();

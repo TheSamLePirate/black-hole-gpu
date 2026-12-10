@@ -428,13 +428,20 @@ export class DroneFlight {
     return cartToGeodetic(WGS84_A, WGS84_F, this.position());
   }
 
-  /** The body's axes (FLU) as ECEF vectors: forward, left, up. */
-  axes(): [Vec3, Vec3, Vec3] {
+  /** The body's axes (FLU) in the local frame (east, north, up at the anchor): forward, left, up. */
+  localAxes(): [Vec3, Vec3, Vec3] {
     const q = this.state.q;
     const [w, x, y, z] = [q[0]!, q[1]!, q[2]!, q[3]!];
-    const f: Vec3 = [1 - 2 * (y * y + z * z), 2 * (x * y + w * z), 2 * (x * z - w * y)];
-    const l: Vec3 = [2 * (x * y - w * z), 1 - 2 * (x * x + z * z), 2 * (y * z + w * x)];
-    const u: Vec3 = [2 * (x * z + w * y), 2 * (y * z - w * x), 1 - 2 * (x * x + y * y)];
+    return [
+      [1 - 2 * (y * y + z * z), 2 * (x * y + w * z), 2 * (x * z - w * y)],
+      [2 * (x * y - w * z), 1 - 2 * (x * x + z * z), 2 * (y * z + w * x)],
+      [2 * (x * z + w * y), 2 * (y * z - w * x), 1 - 2 * (x * x + y * y)],
+    ];
+  }
+
+  /** The body's axes (FLU) as ECEF vectors: forward, left, up. */
+  axes(): [Vec3, Vec3, Vec3] {
+    const [f, l, u] = this.localAxes();
     return [dirToEcef(this.anchor, f), dirToEcef(this.anchor, l), dirToEcef(this.anchor, u)];
   }
 
