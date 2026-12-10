@@ -687,9 +687,11 @@ function stmtMutants(read: (file: string) => string, file: string, name: string,
       end: node.getEnd(),
     });
   walk(f.body, (n) => {
+    // (an `if` by its own branch only — not its `else if` chain: frame's 40 event kinds were all taken for the rule, 9 Dec 2026)
+    const text = ts.isIfStatement(n) ? n.thenStatement.getText(sf) : n.getText(sf);
     const own = ts.isExpressionStatement(n) || ts.isIfStatement(n) || ts.isForOfStatement(n);
-    if (!own || !re.test(n.getText(sf))) return;
-    // (the innermost statement that matches: an `if` holding the rule is its guard, the rule's line its statement)
+    if (!own || !re.test(text)) return;
+    // (an `if` holding the rule: its guard; the rule's line: its statement)
     if (ts.isIfStatement(n)) add("guard-disabled", n.expression, "false", n.expression.getText(sf).slice(0, 40));
     else add("statement-removed", n, ";", n.getText(sf).slice(0, 40));
   });
@@ -774,6 +776,17 @@ const ROOMS_DOMAIN: Domain = {
     "the network room's rules: net/crewcmd.ts CrewGate.pass and CrewInbox.pass (each id once, the pace), ui/netsession.ts " +
     "frame's and letGoOfLeavers' pruning (the links, the follow, a craft held), controller/formation.ts formOff",
   threshold: 0.9,
+  equivalent: {
+    // (each pair: the links pruned twice — frame on every frame, letGoOfLeavers when a member goes —, the craft let go twice; one
+    //  alone keeps RDOCK-1/2. The witness RDOCK-2 takes both away — Map.delete a no-op on the links — and is seen.)
+    "netsession.ts:946:frame":
+      "frame's pruning of the links of a player gone: letGoOfLeavers prunes them too when the room's members change (RDOCK-2's " +
+      "witness, both taken away, is seen)",
+    "netsession.ts:950:frame": "frame's letting go of a craft held to a player gone: letGoOfLeavers lets it go too (RDOCK-1's own run)",
+    "netsession.ts:1844:letGoOfLeavers":
+      "letGoOfLeavers' pruning: frame prunes the links of a player gone on the next frame (RDOCK-2's witness, both away, is seen)",
+    "netsession.ts:1845:letGoOfLeavers": "letGoOfLeavers' letting go of the craft held: frame lets it go on the next frame",
+  },
   verify: [
     // (the quick one first — the orders' gate and pace —, then the formation's and the docking's rooms)
     ["bun", "test", "tests/verify/room-explore.test.ts", "-t", "every order of Ann"],
