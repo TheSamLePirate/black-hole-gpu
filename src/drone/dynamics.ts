@@ -54,6 +54,9 @@ export interface SimState {
   /** the last step's body-frame acceleration felt by an accelerometer (specific force) [m/s²] */
   accel: Float64Array;
   battery: BatteryState;
+  /** the motors spin backwards (DShot's reversed direction, set by the flight controller with the motors stopped: the
+   *  turtle mode) — each rotor's thrust, reaction torque and momentum change sign, its prop keeps `prop.reverse` of them */
+  reversed: boolean;
   /** simulated time [s] and steps taken */
   t: number;
   steps: number;
@@ -71,6 +74,7 @@ export function newSimState(af: Airframe, soc = 1): SimState {
     thrust: new Float64Array(n),
     accel: new Float64Array(3),
     battery: freshBattery(af.battery, soc),
+    reversed: false,
     t: 0,
     steps: 0,
   };
@@ -155,16 +159,20 @@ export function stepDynamics(af: Airframe, s: SimState, duty: ArrayLike<number>,
   const rho = env.rho;
   const kRd = af.rotorDrag;
   const jr = af.motor.jRotor;
+  // spun backwards, the prop blows along −z: the inflow, the thrust, the spin's sense all change sign (rev = 1 forwards)
+  const sgn = s.reversed ? -1 : 1;
+  const rev = s.reversed ? af.prop.reverse : 1;
   for (let i = 0; i < af.rotors.length; i++) {
     const r = af.rotors[i]!;
+    const dir = sgn * r.dir;
     // the hub's velocity through the air: v + ω × r
     const hx = bx + (wy * r.z - wz * r.y);
     const hy = by + (wz * r.x - wx * r.z);
     const hz2 = bz + (wx * r.y - wy * r.x);
-    propForces(af.prop, s.rotor[i]!, hz2, rho, pOut);
-    const thrust = pOut.thrust;
+    propForces(af.prop, s.rotor[i]!, sgn * hz2, rho, pOut);
+    const thrust = sgn * rev * pOut.thrust;
     const u = duty[i] ?? 0;
-    stepMotor(af.motor, s.rotor[i]!, Number.isFinite(u) ? u : 0, vBat, pOut.torque, pOut.dqdw, dt, mOut);
+    stepMotor(af.motor, s.rotor[i]!, Number.isFinite(u) ? u : 0, vBat, rev * pOut.torque, rev * pOut.dqdw, dt, mOut);
     const c = -kRd * (s.rotor[i]! > 0 ? s.rotor[i]! : 0);
     const fx = c * hx;
     const fy = c * hy;
@@ -174,11 +182,11 @@ export function stepDynamics(af: Airframe, s: SimState, duty: ArrayLike<number>,
     fB[2]! += fz;
     tB[0]! += r.y * fz - r.z * fy;
     tB[1]! += r.z * fx - r.x * fz;
-    tB[2]! += r.x * fy - r.y * fx - r.dir * mOut.torque;
+    tB[2]! += r.x * fy - r.y * fx - dir * mOut.torque;
     s.rotor[i] = mOut.omega;
     s.current[i] = mOut.current;
     s.thrust[i] = thrust;
-    hz += r.dir * jr * mOut.omega;
+    hz += dir * jr * mOut.omega;
     iBat += (u > 0 ? (u < 1 ? u : 1) : 0) * mOut.current;
   }
   addBodyDrag(af.dragAreas, bx, by, bz, rho, fB);

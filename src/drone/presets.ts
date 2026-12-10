@@ -58,6 +58,8 @@ export const FPV5_FREESTYLE: Airframe = {
     diameter: D_5,
     ct: [CT0_5, CT0_5 * CT_FIT[1], CT0_5 * CT_FIT[2]],
     cp: [CP0_5, CP0_5 * CP_FIT[1], CP0_5 * CP_FIT[2]],
+    // spun backwards (turtle mode): half its thrust and torque — ESTIMATED, not sourced (« à établir »: a reversed-prop bench)
+    reverse: 0.5,
   },
   battery: {
     cells: 6,
@@ -108,6 +110,7 @@ export const FPV5_FREESTYLE: Airframe = {
     "prop.ct0": "P3 → CT0 at ρ 1.225",
     "prop.cp0": "P11 → CP0 at ρ 1.225",
     "prop.J": "P21–P24 (UIUC low-Re), fitted",
+    "prop.reverse": "estimated (à établir)",
     battery: "B1 (6S 1300, 1208 mAh measured, 6.1 mΩ/cell); B6, B9 polarisation; B13 OCV (estimated table)",
     dragAreas: "A13, A14 (estimated)",
     rotorDrag: "A2, A3, A10, A11",

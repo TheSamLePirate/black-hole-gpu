@@ -17,6 +17,9 @@ export interface PropSpec {
   ct: readonly [number, number, number];
   /** C_P(J) = cp[0] + cp[1]·J + cp[2]·J² */
   cp: readonly [number, number, number];
+  /** spun backwards (DShot's reversed direction: the turtle mode), the share of thrust and torque the prop keeps — its
+   *  cambered blades then run trailing edge first */
+  reverse: number;
 }
 
 const TWO_PI = 2 * Math.PI;

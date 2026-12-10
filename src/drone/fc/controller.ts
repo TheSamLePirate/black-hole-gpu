@@ -1,0 +1,209 @@
+// The flight controller assembled (PLAN-DRONE-SIM-AAA §4.2, DS1): Betaflight's modules, each ported to the bit (rates, rc,
+// gyro, pid, mixer — their tests replay the firmware's own vectors), run in the firmware's order at its loop rate, and the
+// simulated drone they fly. Pure; no clock but the sim's.
+//
+// One loop (core.c taskMainPidLoop at the PID rate, gyro and PID at the same rate: pid_process_denom 1):
+//   due tasks first — an RX frame (taskUpdateRxMain: rc.onPacket = processRx's refresh rate + updateRcCommands, then the
+//   arming's processRx, processRxModes, updateArmingStatus) and the attitude (TASK_ATTITUDE, 100 Hz);
+//   then taskFiltering (the motors' DShot telemetry, gyroFiltering), subTaskRcCommand (processRcCommand), subTaskPidController,
+//   subTaskMotorUpdate (mixTable → the ESCs' duty).
+// The physics then steps one loop period with that duty (DroneSim.step): the gyro of the next loop reads the rates it led to.
+//
+// Declared, not modelled here: the gyro's noise and the frame's vibration (sensors, later in DS1), the estimator (imu.ts),
+// the failsafe's stages while armed (arming.ts), the DShot telemetry's own latency (the rotor speeds are read at the loop).
+
+import type { Airframe } from "../airframe";
+import { defaultEnv, type SimEnv, type SimState, newSimState, stepDynamics } from "../dynamics";
+import { Arming, type ArmingConfig, defaultArmingConfig, noSwitches, type Switches } from "./arming";
+import { defaultGyroConfig, Gyro, type GyroConfig } from "./gyro";
+import { type Attitude, attitudeOf, newAttitude } from "./imu";
+import { defaultMixerConfig, dutyOf, Mixer, type MixerConfig } from "./mixer";
+import { defaultPidProfile, PidController, type PidProfile } from "./pid";
+import { defaultRatesProfile, type RatesProfile } from "./rates";
+import { defaultFeedforwardConfig, defaultRxConfig, type FeedforwardConfig, RcProcessor, type RxConfig } from "./rc";
+
+/** Everything the flight controller is configured with: Betaflight's defaults unless a preset says otherwise. */
+export interface FcConfig {
+  /** the PID loop's period [µs]: 1000, 500, 250, 125 for 1, 2, 4, 8 kHz (Q4: 2 kHz by default) */
+  looptimeUs: number;
+  /** the radio's frame period [µs] (4000: a 250 Hz link) */
+  rxPeriodUs: number;
+  rates: RatesProfile;
+  pid: PidProfile;
+  mixer: MixerConfig;
+  gyro: GyroConfig;
+  rx: RxConfig;
+  feedforward: FeedforwardConfig;
+  arming: ArmingConfig;
+}
+
+export function defaultFcConfig(): FcConfig {
+  return {
+    looptimeUs: 500,
+    rxPeriodUs: 4000,
+    rates: defaultRatesProfile(),
+    pid: defaultPidProfile(),
+    mixer: defaultMixerConfig(),
+    gyro: defaultGyroConfig(),
+    rx: defaultRxConfig(),
+    feedforward: defaultFeedforwardConfig(),
+    arming: defaultArmingConfig(),
+  };
+}
+
+/** The pilot's radio: four sticks normalised [-1, 1] (roll right, pitch forward, yaw right, throttle up +), the switches, the
+ *  link. */
+export interface Radio {
+  roll: number;
+  pitch: number;
+  yaw: number;
+  throttle: number;
+  switches: Switches;
+  /** the link is up (false: frames lost) */
+  link: boolean;
+}
+
+export function idleRadio(): Radio {
+  return { roll: 0, pitch: 0, yaw: 0, throttle: -1, switches: noSwitches(), link: true };
+}
+
+const ATTITUDE_PERIOD_US = 10_000;
+const DEG = 180 / Math.PI;
+
+/** Betaflight's flight controller for one quad. */
+export class FlightController {
+  readonly config: FcConfig;
+  readonly rc: RcProcessor;
+  readonly gyro: Gyro;
+  readonly pid: PidController;
+  readonly mixer: Mixer;
+  readonly arming: Arming;
+  readonly attitude: Attitude = newAttitude();
+  /** the ESCs' duty after the last loop [0, 1] */
+  readonly duty = new Float64Array(4);
+  /** the controller's clock [µs] (an integer: the loop's period added each loop) */
+  timeUs = 0;
+  loops = 0;
+
+  private nextRxUs = 0;
+  private nextAttitudeUs = 0;
+  private readonly rates = new Float64Array(3);
+  private readonly att = new Int32Array(2);
+  private readonly modes = { angle: false, horizon: false, acroTrainer: false, launchControl: false };
+
+  constructor(config: FcConfig = defaultFcConfig()) {
+    this.config = config;
+    const lt = config.looptimeUs;
+    this.rc = new RcProcessor(config.rates, config.rx, config.feedforward, lt);
+    this.gyro = new Gyro(config.gyro, lt);
+    this.pid = new PidController(config.pid, lt);
+    this.mixer = new Mixer(config.mixer, lt);
+    this.arming = new Arming(config.arming);
+    this.mixer.onDynLpf = (t) => {
+      this.gyro.dynLpfGyroUpdate(t);
+      this.pid.dynLpfDTermUpdate(t);
+    };
+  }
+
+  /** One PID loop over the drone's state (read only: its rates, attitude, rotors); the duty is left in `duty`. */
+  loop(s: SimState, radio: Radio): Float64Array {
+    const t = this.timeUs;
+    if (t >= this.nextAttitudeUs) {
+      attitudeOf(s.q, this.attitude);
+      this.nextAttitudeUs += ATTITUDE_PERIOD_US;
+    }
+    if (t >= this.nextRxUs) {
+      if (radio.link) this.rc.onPacket(t, radio.roll, radio.pitch, radio.yaw, radio.throttle);
+      this.arming.onRx(
+        {
+          timeUs: t,
+          receiving: radio.link,
+          throttle: radio.throttle,
+          switches: radio.switches,
+          cosTilt: this.attitude.cosTilt,
+        },
+        this.pid,
+      );
+      this.nextRxUs += this.config.rxPeriodUs;
+    }
+    const a = this.arming;
+    // taskFiltering: the motors' telemetry, the gyro
+    this.gyro.updateMotors(s.rotor);
+    this.rates[0] = s.w[0]! * DEG;
+    this.rates[1] = s.w[1]! * DEG;
+    this.rates[2] = s.w[2]! * DEG;
+    this.gyro.step(this.rates);
+    // subTaskRcCommand
+    this.rc.process(a.horizonMode);
+    // subTaskPidController
+    this.att[0] = this.attitude.roll;
+    this.att[1] = this.attitude.pitch;
+    this.modes.angle = a.angleMode;
+    this.modes.horizon = a.horizonMode;
+    this.modes.acroTrainer = a.acroTrainer;
+    this.modes.launchControl = a.launchControlActive;
+    const pid = this.pid.step({
+      setpoint: this.rc.setpoint,
+      feedforward: this.rc.feedforward,
+      rcDeflection: this.rc.rcDeflection,
+      maxRcRate: this.rc.maxRcRate,
+      gyro: this.gyro.gyroADCf,
+      attitude: this.att,
+      modes: this.modes,
+    });
+    // subTaskMotorUpdate
+    const motor = this.mixer.step(
+      {
+        pid,
+        rcThrottle: this.rc.rcCommand[3]!,
+        armed: a.armed,
+        airmode: this.config.arming.airmode,
+        launchControl: a.launchControlActive,
+        launchControlPitchOnly: this.config.pid.launchControlMode === "pitchonly",
+        crashFlip: a.crashFlip,
+        rcDeflection: this.rc.rcDeflection,
+        gyro: this.gyro.gyroADCf,
+        cosTilt: this.attitude.cosTilt,
+        minMotorHz: this.gyro.minMotorHz,
+        throttleRaised: a.throttleRaised,
+        timeUs: t,
+      },
+      this.pid,
+    );
+    for (let m = 0; m < 4; m++) this.duty[m] = dutyOf(motor[m]!);
+    this.timeUs = t + this.config.looptimeUs;
+    this.loops++;
+    return this.duty;
+  }
+}
+
+/** A flown drone: its physics and its flight controller, stepped together at the loop's rate. */
+export class DroneSim {
+  readonly af: Airframe;
+  readonly env: SimEnv;
+  readonly state: SimState;
+  readonly fc: FlightController;
+  readonly dt: number;
+
+  constructor(af: Airframe, config: FcConfig = defaultFcConfig(), env: SimEnv = defaultEnv()) {
+    this.af = af;
+    this.env = env;
+    this.state = newSimState(af);
+    this.fc = new FlightController(config);
+    this.dt = config.looptimeUs * 1e-6;
+  }
+
+  /** One loop: the controller reads the drone, the drone flies the loop's period. */
+  step(radio: Radio): void {
+    const duty = this.fc.loop(this.state, radio);
+    // the ESCs' direction follows the crash flip (set while the motors are stopped: at arming, at disarming)
+    this.state.reversed = this.fc.arming.crashFlip;
+    stepDynamics(this.af, this.state, duty, this.env, this.dt);
+  }
+
+  /** `seconds` of flight with this radio (a whole number of loops). */
+  run(seconds: number, radio: Radio): void {
+    const n = Math.round(seconds / this.dt);
+    for (let i = 0; i < n; i++) this.step(radio);
+  }
+}
