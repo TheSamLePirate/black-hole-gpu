@@ -11,6 +11,7 @@ import type { DragAreas } from "./aero";
 import type { BatterySpec } from "./battery";
 import type { MotorSpec } from "./motor";
 import type { PropSpec } from "./prop";
+import type { ImuSpec } from "./sensors";
 
 export type AirframeFamily = "fpv5" | "whoop" | "longrange" | "photo";
 
@@ -53,6 +54,8 @@ export interface Airframe {
   radius: number;
   /** how far the frame's underside sits below the centre of mass [m]: the contact points' depth (flight.ts) */
   frameBelow: number;
+  /** its flight controller's gyro chip and the frame's vibration (sensors.ts) */
+  imu: ImuSpec;
   /** where each number comes from: a key per field, the source's row in the constants' annex */
   sources: Readonly<Record<string, string>>;
 }

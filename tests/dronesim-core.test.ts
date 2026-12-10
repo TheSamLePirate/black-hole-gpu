@@ -18,6 +18,7 @@ import {
 } from "../src/drone/dynamics";
 import { ktOf, type MotorOut, stepMotor, steadyOmega } from "../src/drone/motor";
 import { type PropOut, propForces, staticKq, staticKt } from "../src/drone/prop";
+import { CLEAN_5IN_IMU } from "../src/drone/sensors";
 
 const DT = 0.0005;
 
@@ -37,6 +38,7 @@ function fixture(over: Partial<Airframe> = {}): Airframe {
     camera: { tiltDeg: 30, fovDeg: 110 },
     radius: 0.12,
     frameBelow: 0.02,
+    imu: CLEAN_5IN_IMU,
     sources: {},
     ...over,
   };

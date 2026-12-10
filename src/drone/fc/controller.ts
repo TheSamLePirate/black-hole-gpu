@@ -9,11 +9,13 @@
 //   subTaskMotorUpdate (mixTable → the ESCs' duty).
 // The physics then steps one loop period with that duty (DroneSim.step): the gyro of the next loop reads the rates it led to.
 //
-// Declared, not modelled here: the gyro's noise and the frame's vibration (sensors, later in DS1), the estimator (imu.ts),
+// The gyro the controller reads is given by its owner (DroneSim, DroneFlight: the chip's noise and the frame's vibration,
+// sensors.ts), else the true rates. Declared, not modelled here: the estimator (imu.ts),
 // the failsafe's stages while armed (arming.ts), the DShot telemetry's own latency (the rotor speeds are read at the loop).
 
 import type { Airframe } from "../airframe";
 import { defaultEnv, type SimEnv, type SimState, newSimState, stepDynamics } from "../dynamics";
+import { GyroSensor } from "../sensors";
 import { Arming, type ArmingConfig, defaultArmingConfig, noSwitches, type Switches } from "./arming";
 import { defaultGyroConfig, Gyro, type GyroConfig } from "./gyro";
 import { type Attitude, attitudeOf, newAttitude } from "./imu";
@@ -106,8 +108,9 @@ export class FlightController {
     };
   }
 
-  /** One PID loop over the drone's state (read only: its rates, attitude, rotors); the duty is left in `duty`. */
-  loop(s: SimState, radio: Radio): Float64Array {
+  /** One PID loop over the drone's state (read only: its rates, attitude, rotors); the duty is left in `duty`. `gyroDps`: the
+   *  gyro as its chip reads it (sensors.ts) — absent, the true rates. */
+  loop(s: SimState, radio: Radio, gyroDps?: ArrayLike<number>): Float64Array {
     const t = this.timeUs;
     if (t >= this.nextAttitudeUs) {
       attitudeOf(s.q, this.attitude);
@@ -130,10 +133,13 @@ export class FlightController {
     const a = this.arming;
     // taskFiltering: the motors' telemetry, the gyro
     this.gyro.updateMotors(s.rotor);
-    this.rates[0] = s.w[0]! * DEG;
-    this.rates[1] = s.w[1]! * DEG;
-    this.rates[2] = s.w[2]! * DEG;
-    this.gyro.step(this.rates);
+    if (gyroDps) this.gyro.step(gyroDps);
+    else {
+      this.rates[0] = s.w[0]! * DEG;
+      this.rates[1] = s.w[1]! * DEG;
+      this.rates[2] = s.w[2]! * DEG;
+      this.gyro.step(this.rates);
+    }
     // subTaskRcCommand
     this.rc.process(a.horizonMode);
     // subTaskPidController
@@ -185,18 +191,22 @@ export class DroneSim {
   readonly state: SimState;
   readonly fc: FlightController;
   readonly dt: number;
+  /** the gyro as its chip and frame make it (null: the true rates — the SITL bench's, a noiseless test's) */
+  readonly sensor: GyroSensor | null;
 
-  constructor(af: Airframe, config: FcConfig = defaultFcConfig(), env: SimEnv = defaultEnv()) {
+  constructor(af: Airframe, config: FcConfig = defaultFcConfig(), env: SimEnv = defaultEnv(), sensors = true, seed = 1) {
     this.af = af;
     this.env = env;
     this.state = newSimState(af);
     this.fc = new FlightController(config);
     this.dt = config.looptimeUs * 1e-6;
+    this.sensor = sensors ? new GyroSensor(af.imu, 1e6 / config.looptimeUs, seed) : null;
   }
 
   /** One loop: the controller reads the drone, the drone flies the loop's period. */
   step(radio: Radio): void {
-    const duty = this.fc.loop(this.state, radio);
+    const g = this.sensor ? this.sensor.sample(this.state, this.dt) : undefined;
+    const duty = this.fc.loop(this.state, radio, g);
     // the ESCs' direction follows the crash flip (set while the motors are stopped: at arming, at disarming)
     this.state.reversed = this.fc.arming.crashFlip;
     stepDynamics(this.af, this.state, duty, this.env, this.dt);

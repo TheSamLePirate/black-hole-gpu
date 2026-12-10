@@ -15,8 +15,8 @@ const DEG = 180 / Math.PI;
 const HOVER = -0.535;
 
 /** Booted on a hand (the weight held), past the boot grace, armed: ready to fly. */
-function armed(cfg: FcConfig = defaultFcConfig()): { s: DroneSim; r: Radio } {
-  const s = new DroneSim(af, cfg);
+function armed(cfg: FcConfig = defaultFcConfig(), sensors = true): { s: DroneSim; r: Radio } {
+  const s = new DroneSim(af, cfg, undefined, sensors);
   s.env.extForce = Float64Array.of(0, 0, af.mass * s.env.g);
   const r = idleRadio();
   s.run(5.2, r);
@@ -26,8 +26,8 @@ function armed(cfg: FcConfig = defaultFcConfig()): { s: DroneSim; r: Radio } {
 }
 
 /** Armed, at hover throttle, released from the hand, settled. */
-function hovering(cfg?: FcConfig): { s: DroneSim; r: Radio } {
-  const { s, r } = armed(cfg);
+function hovering(cfg?: FcConfig, sensors = true): { s: DroneSim; r: Radio } {
+  const { s, r } = armed(cfg, sensors);
   r.throttle = HOVER;
   s.run(0.3, r);
   s.env.extForce = undefined;
@@ -43,11 +43,12 @@ interface Step {
   final: number;
 }
 
-/** A half-stick step on one axis from a hover: the filtered gyro's 10–90 % rise [ms], overshoot, ±5 % settling [ms]. */
+/** A half-stick step on one axis from a hover: the filtered gyro's 10–90 % rise [ms], overshoot, ±5 % settling [ms]. The
+ *  controller's own response: the gyro noiseless (the noisy flight has its tests — dronesim-sensors). */
 function stepResponse(axis: 0 | 1 | 2, looptimeUs = 125): Step {
   const cfg = defaultFcConfig();
   cfg.looptimeUs = looptimeUs;
-  const { s, r } = hovering(cfg);
+  const { s, r } = hovering(cfg, false);
   const key = (["roll", "pitch", "yaw"] as const)[axis];
   r[key] = 0.5;
   const n = Math.round(0.25 / s.dt);
@@ -90,7 +91,11 @@ describe("arming", () => {
     r.switches.arm = true;
     s.run(0.05, r);
     expect(s.fc.arming.armed).toBe(true);
-    for (const d of s.fc.duty) expect(d).toBeCloseTo(0.055, 2);
+    // (at the DShot idle, 5.5 %, give or take what the PID makes of the gyro's noise)
+    for (const d of s.fc.duty) {
+      expect(d).toBeGreaterThanOrEqual(0.055);
+      expect(d).toBeLessThan(0.075);
+    }
   });
 
   test("tilted past the small angle (25°) or with the throttle up: refused, and the switch must be cycled", () => {

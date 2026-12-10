@@ -26,6 +26,7 @@ import { cartToGeodetic, geodeticToCart, WGS84_A, WGS84_F } from "../system/elli
 import type { Airframe } from "./airframe";
 import { defaultEnv, newSimState, type SimEnv, type SimState, stepDynamics } from "./dynamics";
 import { defaultFcConfig, type FcConfig, FlightController, type Radio } from "./fc/controller";
+import { GyroSensor } from "./sensors";
 
 /** The ground's height over the WGS84 ellipsoid [m] at a geodetic latitude and longitude [rad] (null: not known yet). */
 export type GroundProbe = (lat: number, lon: number) => number | null;
@@ -171,6 +172,8 @@ export interface FlightEvents {
 export class DroneFlight {
   readonly af: Airframe;
   readonly fc: FlightController;
+  /** the gyro as its chip and frame make it */
+  readonly sensor: GyroSensor;
   readonly state: SimState;
   readonly env: SimEnv;
   readonly dt: number;
@@ -198,6 +201,7 @@ export class DroneFlight {
     this.af = af;
     this.probe = probe;
     this.fc = new FlightController(config);
+    this.sensor = new GyroSensor(af.imu, 1e6 / config.looptimeUs);
     this.state = newSimState(af);
     this.env = defaultEnv();
     this.env.extForce = this.fW;
@@ -282,7 +286,7 @@ export class DroneFlight {
   /** One loop: the controller reads the drone, the ground pushes, the physics steps. */
   step(radio: Radio): void {
     const s = this.state;
-    const duty = this.fc.loop(s, radio);
+    const duty = this.fc.loop(s, radio, this.sensor.sample(s, this.dt));
     s.reversed = this.fc.arming.crashFlip;
     this.contact();
     stepDynamics(this.af, s, duty, this.env, this.dt);
@@ -408,6 +412,11 @@ export class DroneFlight {
   /** The drone's centre of mass, ECEF [m]. */
   position(): Vec3 {
     return toEcef(this.anchor, this.state.p);
+  }
+
+  /** The velocity of its centre of mass over the ground (the Earth's frame), ECEF [m/s]. */
+  velocity(): Vec3 {
+    return dirToEcef(this.anchor, this.state.v);
   }
 
   /** Its geodetic place [rad] and height over the ellipsoid [m]. */

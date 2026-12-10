@@ -19,10 +19,10 @@ const REPS = Number(arg("--reps", "7"));
 const OUT = arg("--out", "drone-loop-bench.json");
 const HOVER = -0.535;
 
-function hovering(looptimeUs: number) {
+function hovering(looptimeUs: number, sensors: boolean) {
   const cfg = defaultFcConfig();
   cfg.looptimeUs = looptimeUs;
-  const s = new DroneSim(af, cfg);
+  const s = new DroneSim(af, cfg, undefined, sensors);
   s.env.extForce = Float64Array.of(0, 0, af.mass * s.env.g);
   const r = idleRadio();
   s.run(5.2, r);
@@ -35,8 +35,9 @@ function hovering(looptimeUs: number) {
   return { s, r };
 }
 
+// (the steps: the controller's own response, the gyro noiseless; the cost: with the gyro's noise and vibration, as flown)
 function step(looptimeUs: number, axis: 0 | 1 | 2) {
-  const { s, r } = hovering(looptimeUs);
+  const { s, r } = hovering(looptimeUs, false);
   r[(["roll", "pitch", "yaw"] as const)[axis]] = 0.5;
   const n = Math.round(0.3 / s.dt);
   const y: number[] = [];
@@ -66,7 +67,7 @@ function step(looptimeUs: number, axis: 0 | 1 | 2) {
 function cost(looptimeUs: number): { usPerSimSecond: number; usPer60fpsFrame: number; usPerLoop: number } {
   const runs: number[] = [];
   for (let k = 0; k < REPS + 1; k++) {
-    const { s, r } = hovering(looptimeUs);
+    const { s, r } = hovering(looptimeUs, true);
     const n = Math.round(10 / s.dt);
     const t0 = performance.now();
     for (let i = 0; i < n; i++) {

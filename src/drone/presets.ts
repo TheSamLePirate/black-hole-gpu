@@ -5,6 +5,7 @@
 // (hover, thrust-to-weight, the bench's full-throttle point, the spool-up) from the model itself.
 
 import { type Airframe, quadX } from "./airframe";
+import { CLEAN_5IN_IMU } from "./sensors";
 
 /** A per-cell open-circuit voltage table resampled at evenly spaced states of charge from (soc %, volts) pairs. */
 export function resampleOcv(pairs: readonly (readonly [number, number])[], n: number): number[] {
@@ -101,6 +102,8 @@ export const FPV5_FREESTYLE: Airframe = {
   // the frame's underside below the centre of mass: ESTIMATED (« à établir » from the 3D model, DS2) — a 5″ with its pack on top
   // carries its centre of mass some 2–3 cm above the bottom plate
   frameBelow: 0.025,
+  // ICM-42688-P (datasheet) and a clean frame's vibration (one public log, estimated scaling): sensors.ts, CAPTEURS-2026-12-10
+  imu: CLEAN_5IN_IMU,
   sources: {
     mass: "§7 (A9 range, 482–492 g itemised)",
     inertia: "A1/A2 scaled to 0.65 kg; bounds §4",
@@ -120,6 +123,7 @@ export const FPV5_FREESTYLE: Airframe = {
     camera: "plan §6 (tilt); Q8 (field)",
     radius: "A8, P1 (derived)",
     frameBelow: "estimated (à établir: the 3D model)",
+    imu: "CAPTEURS-2026-12-10 (noise: TDK datasheet; vibration: one public log, scaling estimated)",
   },
 };
 
