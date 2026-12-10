@@ -261,7 +261,7 @@ import { fleet, fleetSpinStart, fleetStart } from "./fleet";
 import { recorder } from "./game/recorder";
 import { shownSpeed } from "./ui/hud/model";
 import { CockpitScreens, tabAt } from "./ui/cockpitscreens";
-import { isAircraft, type SpacecraftId, VESSEL_IDS, VESSELS } from "./vessels";
+import { isAircraft, isSpacecraft, type SpacecraftId, VESSEL_IDS, VESSELS } from "./vessels";
 import { FlightHud } from "./ui/flighthud";
 import { AUTO_NAMES, type Auto, type Hold } from "./pilot";
 import { Mission } from "./mission";
@@ -2326,7 +2326,7 @@ async function main() {
     // where the scene puts it — or, "fleet", where the fleet's start has it
     camera.craftMounts(settings.vessel);
     const starts = pose === "fleetSpin" ? fleetSpinStart(sim.time) : fleetStart(sim.time, settings.vessel);
-    if ((pose === "fleet" || pose === "fleetSpin") && settings.ship && !isAircraft(settings.vessel))
+    if ((pose === "fleet" || pose === "fleetSpin") && settings.ship && isSpacecraft(settings.vessel))
       camera.flyFrom(starts[settings.vessel]);
     // (by Gargantua, the Ranger beside the Endurance: 150 m off its fore port — controller/holeendurance.ts)
     if (pose === "enduranceHole" && settings.ship) {
@@ -3593,7 +3593,7 @@ async function main() {
   function pilotSas() {
     camera.pilot.sas = !camera.pilot.sas;
     // (a spacecraft's level that imposes it: said so — Settings › Spacecraft)
-    const lv = isAircraft(fleet.active) ? "realistic" : settings.spaceAssist;
+    const lv = isSpacecraft(fleet.active) ? settings.spaceAssist : "realistic";
     if (lv === "manual") return panel.toast(t("Manual assistance: no SAS — the turn kept until stopped by hand (Settings › Spacecraft)"));
     if (lv === "assisted" || lv === "beginner") return panel.toast(t("SAS always on at this assistance (Settings › Spacecraft)"));
     panel.toast(camera.pilot.sas ? t("SAS on") : t("SAS off"));
@@ -5771,7 +5771,7 @@ async function main() {
     const hole = cameraFrame(settings).region === "hole";
     const near = hole ? new Set(camera.holeCrafts(camera.viewTime()).map((q) => q.id)) : null;
     const vessels = VESSEL_IDS.filter(
-      (v) => !isAircraft(v) && (!near || v === fleet.active || fleet.assembly(fleet.active).includes(v) || near.has(v)),
+      (v) => isSpacecraft(v) && (!near || v === fleet.active || fleet.assembly(fleet.active).includes(v) || near.has(v)),
     ).map((id) => ({ id, name: VESSELS[id].name }));
     const flipSetting = (k: "navLights" | "landingLights") => {
       settings[k] = !settings[k];

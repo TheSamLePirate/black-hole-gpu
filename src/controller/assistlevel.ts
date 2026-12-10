@@ -5,7 +5,7 @@
 // rolled level, the nose to a gentle climb, a safe speed —, the holds then left on.
 // (Its methods, out of controls.ts: installed on its prototype — `this` the controller.)
 import { fleet } from "../fleet";
-import { isAircraft } from "../vessels";
+import { isAircraft, isSpacecraft } from "../vessels";
 import { t } from "../i18n";
 import type { PilotInput } from "../pilot";
 import type { Settings } from "../settings";
@@ -37,9 +37,9 @@ declare module "../controls" {
 function assistLevel(this: CameraController): AssistLevel {
   return fleet.active === "f35"
     ? (this.s.f35Assist ?? "realistic")
-    : isAircraft(fleet.active)
-      ? "realistic"
-      : (this.s.spaceAssist ?? "realistic");
+    : isSpacecraft(fleet.active)
+      ? (this.s.spaceAssist ?? "realistic")
+      : "realistic";
 }
 
 /** The jet's flight path now [rad] (over the ground's — the air's is near it). */
@@ -53,7 +53,9 @@ function gammaNow(c: CameraController): number {
 function recoverStart(this: CameraController): string {
   // (spacecraft use spaceRecoverStart even in atmosphere; the A320 Airbus FBW protections, never F-35 jetModes: the arbiter's
   // table, controller/guidance.ts)
-  if (!isAircraft(fleet.active)) return this.spaceRecoverStart();
+  if (isSpacecraft(fleet.active)) return this.spaceRecoverStart();
+  // (the flown drone: its own flight modes on its radio — Acro, Angle, Horizon —, no recovery of the aircraft's)
+  if (!isAircraft(fleet.active)) return t("The drone flies by its radio's modes (Angle levels it): no stable-flight recovery");
   const no = this.guidanceRefusal("recover");
   if (no) return no;
   if (!this.jetFigures()) return t("Recovery: in the air, flown as a plane");

@@ -40,7 +40,7 @@ import type { V3 } from "../cine/rig";
 import { upOf, viewBlend } from "./camrig";
 import { fleet } from "../fleet";
 import { fuelOn, loadShare } from "../engine";
-import { isAircraft, isPlane, VESSELS, type VesselId } from "../vessels";
+import { isPlane, isSpacecraft, VESSELS, type VesselId } from "../vessels";
 import { fuelFlow } from "../f35/engine";
 import type { GamepadInput } from "../gamepad";
 import { mouth } from "../wormhole";
@@ -1053,6 +1053,9 @@ function flyShip(this: CameraController, dt: number, pad: ReturnType<GamepadInpu
       this.onPilotMessage?.(why);
     }
   }
+  // (the drone: its own flight — Betaflight's controller, its physics in fixed steps —, not the craft's laws below;
+  // controller/droneflight.ts)
+  if (fleet.active === "drone") return this.droneStep(dt, pad);
   // (the autopilot off, or no ceiling of its last frame — done holding the warp: the pilot's own wish
   // back, the rails holding it where they must; then this frame's ceilings)
   if (this.hubWarpLimit === null || this.pilot.auto === "none") this.releaseHubWarp();
@@ -1556,7 +1559,7 @@ function flyShip(this: CameraController, dt: number, pad: ReturnType<GamepadInpu
     // (the F-35's tanks never empty, the setting on)
     if (e.sigma > 0 && !(fleet.active === "f35" && s.f35InfiniteFuel))
       fleet.fuel[fleet.active] = Math.max(0, left - fuelFlow(TF, thrust, dry, e.sigma, e.mach) * dTau * Msec);
-  } else if (fuelOn(s) && !(!isAircraft(fleet.active) && s.spaceInfinitePropellant))
+  } else if (fuelOn(s) && !(isSpacecraft(fleet.active) && s.spaceInfinitePropellant))
     this.spent += (w / Math.max(this.pressureThrust(), 0.05)) * (this.jetModes.ab ? JET.abFlow / JET.abThrust : 1);
   if (burn && this.nodeBurning) this.nodeDone = Math.max(this.nodeDone + along(burn.dir), 0);
   this.dockCheck();

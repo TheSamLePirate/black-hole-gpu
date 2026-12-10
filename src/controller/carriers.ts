@@ -493,7 +493,7 @@ function carrierLand(
 
 /** The flown craft — not the camera: the views' camera set about it (piloting.ts shipMatrix) — at X, its nose and
  *  top along fwd and up (home axes), moving at V. */
-function shipPose(c: CameraController, X: Vec3, fwd: Vec3, up: Vec3, V: Vec3) {
+export function shipPose(c: CameraController, X: Vec3, fwd: Vec3, up: Vec3, V: Vec3) {
   // (the craft's axes: x its left, y its top, z its nose; the camera's, rows of S on them)
   const ax = [cross3(up, fwd), up, fwd];
   const S = c.shipMatrix();

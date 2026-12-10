@@ -13,7 +13,7 @@ import { TELE_MIN, clamp } from "./util";
 import { canDriverOverrideFov } from "../camera/optics";
 import { freeCameraKeys } from "../input/bindings";
 import { fleet } from "../fleet";
-import { isAircraft } from "../vessels";
+import { isAircraft, isSpacecraft } from "../vessels";
 import { JETPAD } from "../input/jetpad";
 import { shipToCamera } from "../mounts";
 
@@ -211,7 +211,7 @@ function advanceMethod(this: CameraController, dt: number, time?: number): boole
   const spacePadOn =
     !!pad &&
     !!pad.held &&
-    !isAircraft(fleet.active) &&
+    isSpacecraft(fleet.active) &&
     this.piloting &&
     !this.spectator &&
     !this.character.active &&

@@ -46,7 +46,7 @@ import type { Settings } from "../settings";
 import { netRadar } from "./hud/symbology";
 import { C_MPS, M_METRES, M_SECONDS } from "../units";
 import { vesselHulls } from "../system/collide";
-import { dockedFrame, isAircraft, type VesselId, VESSELS } from "../vessels";
+import { dockedFrame, isSpacecraft, type VesselId, VESSELS } from "../vessels";
 import { awayWords } from "../game/out-of-view";
 import type { NetPanel } from "./netpanel";
 import { formationLabel, formSlotFor } from "../controller/formation";
@@ -89,7 +89,7 @@ type Vec3 = [number, number, number];
 const AWAY_SLOT = 200;
 
 /** a craft's door off its side [m] (controller/character.ts accessOffset) */
-const ACCESS: Record<VesselId, number> = { ranger: 9, lander: 13, endurance: 75, f35: 8, a320: 12 };
+const ACCESS: Record<VesselId, number> = { ranger: 9, lander: 13, endurance: 75, f35: 8, a320: 12, drone: 1 };
 
 export interface NetTag {
   slot: number;
@@ -1026,7 +1026,7 @@ export class NetSession {
                 v[0] * fix.N[0] + v[1] * fix.N[1] + v[2] * fix.N[2],
                 v[0] * fix.U[0] + v[1] * fix.U[1] + v[2] * fix.U[2],
               ] as Vec3,
-              rcs: isAircraft(s.id) ? 0.005 : 20,
+              rcs: isSpacecraft(s.id) ? 20 : 0.005,
               kind: s.state.flags & 1 ? ("ground" as const) : ("air" as const),
               iff: "friend" as const,
               name: this.nameOf(s.slot),

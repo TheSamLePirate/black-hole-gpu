@@ -31,7 +31,7 @@ import { alertsOf } from "../ui/hud/alerts";
 import type { NetSession } from "../ui/netsession";
 import type { TaxiGuide } from "../ui/taxiguide";
 import { M_SECONDS } from "../units";
-import { isAircraft, VESSELS } from "../vessels";
+import { isSpacecraft, VESSELS } from "../vessels";
 import { dateOf } from "./tools";
 import type { Session } from "./session";
 import type { RangerStatus } from "./status";
@@ -145,7 +145,7 @@ export class CraftFeed {
           systems: camera.systemsInfo(),
           ticks: camera.sysTicks,
           rcs: camera.rcsMode ?? "rotate",
-          met: !isAircraft(fleet.active) && Number.isFinite(camera.metT0) ? sim.time * M_SECONDS - camera.metT0 : null,
+          met: isSpacecraft(fleet.active) && Number.isFinite(camera.metT0) ? sim.time * M_SECONDS - camera.metT0 : null,
         })
       ) {
         renderer.ship.updateScreens(cockpitScreens.canvas);

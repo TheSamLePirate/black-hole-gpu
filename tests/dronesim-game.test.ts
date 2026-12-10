@@ -1,0 +1,150 @@
+// The piloted drone in the game (PLAN-DRONE-SIM-AAA DS2b): chosen as a craft, set down on the Earth's ground before the
+// camera, flown by the controller's own frame (flyShip → droneStep), the camera on it — the craft's pose. The real
+// CameraController, as tests/helpers/flight.ts flies it; a flat ground put for the Earth's relief.
+import { afterAll, afterEach, describe, expect, test } from "bun:test";
+import { DRONE_AHEAD_M, placementAhead, radioFromInput } from "../src/controller/droneflight";
+import { idleRadio } from "../src/drone/fc/controller";
+import { fleet } from "../src/fleet";
+import { ourGroundPose } from "../src/game/place";
+import { dot } from "../src/math/vec3";
+import { cartToGeodetic, geodeticToCart, WGS84_A, WGS84_F } from "../src/system/ellipsoid";
+import { setGroundRelief, toBodyFixed } from "../src/system/our-surface";
+import { M_METRES } from "../src/units";
+import { flight, resetFlights, type Run } from "./helpers/flight";
+
+const EDWARDS = { lat: 34.905, lon: -117.884 };
+const GROUND_M = 702;
+
+afterEach(() => resetFlights());
+afterAll(() => setGroundRelief("earth", null));
+
+describe("the sticks → Betaflight's radio", () => {
+  test("roll right, pitch forward (nose down), yaw right positive; the throttle [0, 1] onto [−1, 1]", () => {
+    const r = radioFromInput({ pitch: 1, yaw: 0.5, roll: -0.25, tx: 0, ty: 0, tz: 0, throttle: 0 }, 0.75, idleRadio());
+    // (pilotInput's pitch +1: the nose up — the stick pulled back: Betaflight's pitch channel low)
+    expect(r.pitch).toBe(-1);
+    expect(r.yaw).toBe(0.5);
+    expect(r.roll).toBe(-0.25);
+    expect(r.throttle).toBeCloseTo(0.5, 12);
+    expect(radioFromInput({ pitch: 0, yaw: 0, roll: 0, tx: 0, ty: 0, tz: 0, throttle: 0 }, -3, idleRadio()).throttle).toBe(-1);
+  });
+});
+
+describe("set down before the camera", () => {
+  test("3 m along the look's horizontal part, its nose that way (north-east: heading 45°)", () => {
+    const lat = (48.85 * Math.PI) / 180,
+      lon = (2.35 * Math.PI) / 180;
+    const p = geodeticToCart(WGS84_A, WGS84_F, lat, lon, 35);
+    const sl = Math.sin(lat),
+      cl = Math.cos(lat),
+      so = Math.sin(lon),
+      co = Math.cos(lon);
+    const E = [-so, co, 0];
+    const N = [-sl * co, -sl * so, cl];
+    const U = [cl * co, cl * so, sl];
+    // (looking north-east and 30° down: only the horizontal part counts)
+    const dir = [0, 1, 2].map((i) => (E[i]! + N[i]!) * Math.SQRT1_2 * Math.cos(0.52) - U[i]! * Math.sin(0.52)) as [number, number, number];
+    const pl = placementAhead(p, dir);
+    expect((pl.heading * 180) / Math.PI).toBeCloseTo(45, 6);
+    const a = geodeticToCart(WGS84_A, WGS84_F, lat, lon, 0);
+    const b = geodeticToCart(WGS84_A, WGS84_F, pl.lat, pl.lon, 0);
+    expect(Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2])).toBeCloseTo(DRONE_AHEAD_M, 2);
+  });
+});
+
+/** An F-35 standing at Edwards, a flat ground at 702 m over the ellipsoid: the drone then chosen. */
+function droneAtEdwards(): Run {
+  setGroundRelief("earth", () => GROUND_M);
+  const g = ourGroundPose("earth", EDWARDS.lat, EDWARDS.lon, 0);
+  const run = flight({ ...g, landed: g.landed }, false, "f35");
+  run.c.onJetStart = () => {};
+  run.fly(0.2);
+  run.c.s.vessel = "drone";
+  run.fly(0.2);
+  return run;
+}
+
+/** The camera's craft (the flown one's pose) as a geodetic place [m over the ellipsoid]. */
+function craftGeo(run: Run) {
+  const P = run.c.activePoseNow()!;
+  const q = toBodyFixed("earth", P.X, run.c.nowTime());
+  return cartToGeodetic(WGS84_A, WGS84_F, [q[0] * M_METRES, q[1] * M_METRES, q[2] * M_METRES]);
+}
+
+describe("the drone flown by the game's frame", () => {
+  test("chosen: flown, set on the ground (its centre a frame's height over it), the camera's craft where the flight is", () => {
+    const run = droneAtEdwards();
+    expect(fleet.active).toBe("drone");
+    const R = run.c.droneRun!;
+    expect(R).toBeTruthy();
+    expect(R.flight.ground.known).toBe(true);
+    // (standing: its centre over the ground by its frame's depth under it and the contact's sag)
+    expect(R.flight.heightOverGround()!).toBeGreaterThan(0.02);
+    expect(R.flight.heightOverGround()!).toBeLessThan(0.04);
+    // (the camera's craft — its pose, which the views are set from — is the flight's centre, to a centimetre)
+    const geo = craftGeo(run);
+    const f = R.flight.geodetic();
+    expect(Math.abs(geo.h - f.h)).toBeLessThan(0.01);
+    expect(Math.abs(geo.lat - f.lat) * WGS84_A).toBeLessThan(0.01);
+    expect(geo.h).toBeGreaterThan(GROUND_M);
+    expect(geo.h).toBeLessThan(GROUND_M + 0.1);
+  });
+
+  test("the craft's top is the drone's up, its nose its forward (the camera's mounts set from them)", () => {
+    const run = droneAtEdwards();
+    const P = run.c.activePoseNow()!;
+    const [fwdE, , upE] = run.c.droneRun!.flight.axes();
+    // (both in the Earth's own axes: the home ones brought back)
+    const t = run.c.nowTime();
+    const O = toBodyFixed("earth", [0, 0, 0], t);
+    const back = (v: number[]) => {
+      const w = toBodyFixed("earth", v as [number, number, number], t);
+      return [w[0] - O[0], w[1] - O[1], w[2] - O[2]];
+    };
+    const up = back(P.ax[1]);
+    const fwd = back(P.ax[2]);
+    expect(dot(up as [number, number, number], upE)).toBeGreaterThan(0.9999);
+    expect(dot(fwd as [number, number, number], fwdE)).toBeGreaterThan(0.9999);
+  });
+
+  test("disarmed, the throttle up does nothing; armed (switch, throttle low, after the boot grace) it climbs", () => {
+    const run = droneAtEdwards();
+    const c = run.c;
+    c.pilot.throttle = 0.7;
+    run.fly(1);
+    expect(craftGeo(run).h).toBeLessThan(GROUND_M + 0.1);
+    // (Betaflight's boot grace: 5 s from its start)
+    c.pilot.throttle = 0;
+    run.fly(5);
+    c.droneArm(true);
+    run.fly(0.5);
+    expect(c.droneRun!.flight.fc.arming.armed).toBe(true);
+    c.pilot.throttle = 0.7;
+    run.fly(1.5);
+    expect(craftGeo(run).h).toBeGreaterThan(GROUND_M + 3);
+  });
+
+  test("another craft taken: the drone dropped; chosen again, set down anew", () => {
+    const run = droneAtEdwards();
+    expect(run.c.droneRun).toBeTruthy();
+    run.c.s.vessel = "f35";
+    run.fly(0.2);
+    expect(fleet.active).toBe("f35");
+    expect(run.c.droneRun ?? null).toBe(null);
+    run.c.s.vessel = "drone";
+    run.fly(0.2);
+    expect(fleet.active).toBe("drone");
+    expect(run.c.droneRun!.flight.ground.known).toBe(true);
+  });
+
+  test("the Earth's ground not read yet: refused, said, the craft kept", () => {
+    setGroundRelief("earth", null);
+    const g = ourGroundPose("earth", EDWARDS.lat, EDWARDS.lon, 0);
+    const run = flight({ ...g, landed: g.landed }, false, "f35");
+    run.c.onJetStart = () => {};
+    run.c.s.vessel = "drone";
+    run.fly(0.2);
+    expect(fleet.active).toBe("f35");
+    expect(run.msgs.some((m) => /ground to load/.test(m))).toBe(true);
+  });
+});

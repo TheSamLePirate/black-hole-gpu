@@ -20,6 +20,7 @@ const WALL: Record<string, { n: number; why: string }> = {
   "controller/rig.ts": { n: 3, why: "the interface (the camera rig's activity)" },
   "controller/fleet.ts": { n: 1, why: "the interface (the last activity)" },
   "controller/piloting.ts": { n: 4, why: "the interface (the last activity) and the space picture's display" },
+  "controller/droneflight.ts": { n: 1, why: "the interface (the last activity)" },
   "controller/computer.ts": { n: 1, why: "the display (the flames' last firing, pilot.ts fired.at)" },
   "controller/docking.ts": { n: 2, why: "the network (another's host craft carried on from its last sample)" },
   "controller/wingmen.ts": {

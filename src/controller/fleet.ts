@@ -10,10 +10,11 @@ import { fleet, type Pose } from "../fleet";
 import { dockedFrame, isAircraft, isPlane, VESSEL_IDS, VESSELS, type VesselId } from "../vessels";
 import { mouth } from "../wormhole";
 import { repToHomeVec } from "../system/our-side";
-import { toBodyFixed } from "../system/our-surface";
+import { reliefKnown, toBodyFixed } from "../system/our-surface";
 import { cockpitHull } from "../system/collide";
 import { M_METRES } from "../units";
-import { tf } from "../i18n";
+import { t as t_, tf } from "../i18n";
+
 import { dot as dot3, lin, sub as sub3 } from "../math/vec3";
 
 import { viewBlend } from "./camrig";
@@ -164,12 +165,18 @@ function switchVessel(this: CameraController, id: VesselId): string | null {
   if (!nav) return this.holeSwitch(id);
   const t = nav.t;
   const to = fleet.pose(id, t);
+  // (the drone: set down on the Earth's ground before the camera — controller/droneflight.ts —, its ground read first)
+  const drone = !to && id === "drone";
+  if (drone && nav.ref !== "earth") return t_("The drone flies on the Earth only");
+  if (drone && !reliefKnown("earth")) return t_("The drone waits for the ground to load");
   // (the F-35 is where it is flown: chosen, it is put on a runway — the nearest — by the page's hook)
-  if (!to && isAircraft(id) && this.onJetStart) {
-    // (the craft left — its assembly with it — coasts where it is, as any craft left: it can be flown again)
+  if (!to && ((isAircraft(id) && this.onJetStart) || drone)) {
+    // (the craft left — its assembly with it — coasts where it is, as any craft left: it can be flown again; the drone
+    // left is dropped — chosen again, set down anew)
     const old = fleet.active;
     const me = this.activePoseNow();
-    if (me && !fleet.assembly(old).includes("iss")) fleet.setFree(old, me, t, this.coastCom(), this.groundBody());
+    if (old === "drone") this.droneLeave();
+    else if (me && !fleet.assembly(old).includes("iss")) fleet.setFree(old, me, t, this.coastCom(), this.groundBody());
     // (each craft its own gear, flaps and brakes — audit FX-14)
     fleet.config[old] = captureConfig(this);
     fleet.active = id;
@@ -177,7 +184,8 @@ function switchVessel(this: CameraController, id: VesselId): string | null {
     this.craftMounts(id);
     applyConfig(this, fleet.config[id]);
     delete fleet.config[id];
-    this.onJetStart();
+    if (drone) this.droneStart();
+    else this.onJetStart?.();
     this.clearAircraftModes();
     this.airFlight.reset(id);
     this.pilot.newFlight();
@@ -205,8 +213,9 @@ function switchVessel(this: CameraController, id: VesselId): string | null {
   // (the view carried from the craft left to the new one: no cut — controller/camrig.ts)
   const before = this.viewWorld();
   const group = fleet.assembly(old);
-  // (the craft left: its assembly coasts as it — unless the new one or the station holds it)
-  if (me && !group.includes(id) && !group.includes("iss")) fleet.setFree(old, me, t, this.coastCom(), this.groundBody());
+  // (the craft left: its assembly coasts as it — unless the new one or the station holds it; the drone, dropped)
+  if (old === "drone") this.droneLeave();
+  else if (me && !group.includes(id) && !group.includes("iss")) fleet.setFree(old, me, t, this.coastCom(), this.groundBody());
   // (the new one left on a ground — the F-35 on its runway —: found there at rest, not in the air)
   const leftOn = fleet.free[id]?.ground?.body;
   for (const v of fleet.assembly(id)) if (v !== "iss") delete fleet.free[v];

@@ -79,6 +79,7 @@ import { pickLod } from "./ship-lod";
 import { cabinHitOf } from "./cockpit/pick";
 import { MAX_SEGMENTS, SEG_FLOATS } from "./contrails";
 import { VESSELS, type JetDef, type VesselId } from "./vessels";
+import { droneModel } from "./gis/drone-model";
 import a320Url from "../assets/traffic/a320.bin";
 import a320MapUrl from "../assets/traffic/a320.jpg";
 import { trafficMatrices, TRAFFIC_PARTS, type TrafficPose } from "./traffic/rig";
@@ -1279,7 +1280,7 @@ export class ShipRenderer {
     // (G4-3D, animations: the word under its pose group's eighths — ship.wgsl jetAo; a moving part's vertices: no levels of detail,
     // their simplification would weld parts that move apart)
     let moving = false;
-    if (key.startsWith("gis:"))
+    if (key.startsWith("gis:") || key === "drone")
       for (let i = 0; i < verts.length; i += 10) {
         const m = verts[i + 6]!;
         const gis = isGisMaterial(m);
@@ -1667,8 +1668,17 @@ export class ShipRenderer {
   private async loadVessel(id: VesselId) {
     if (id === "f35") return this.loadJet();
     if (id === "a320") return this.loadA320();
+    // (the piloted drone — PLAN-DRONE-SIM-AAA DS2b —: the quad made in the code — gis/drone-model.ts, the replayed drone's —, its
+    // rotors' dithered discs; its own per family in DS2c. Each craft named: an unknown one had fallen through to the Endurance's
+    // 64 m mesh)
+    if (id === "drone") {
+      const m = droneModel();
+      this.setDynamicMesh("drone", m.verts, m.idx);
+      return;
+    }
     const d = this.device;
-    const url = id === "ranger" ? rangerUrl : id === "lander" ? landerUrl : enduranceUrl;
+    const url = id === "ranger" ? rangerUrl : id === "lander" ? landerUrl : id === "endurance" ? enduranceUrl : null;
+    if (!url) throw new Error(`no mesh for ${id}`);
     const buf = await this.getter(url).then(inflated);
     const magic = new TextDecoder().decode(new Uint8Array(buf, 0, 4));
     const u32 = new Uint32Array(buf, 0, 4);

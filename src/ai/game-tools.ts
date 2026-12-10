@@ -17,7 +17,7 @@ import { parseCoords } from "../game/geocode";
 // Every result is short, and carries what the game said (its toasts) since the call.
 
 import { fleet } from "../fleet";
-import { isAircraft, VESSELS } from "../vessels";
+import { isAircraft, isSpacecraft, VESSELS } from "../vessels";
 import { ISS_CAMERA_IDS, type IssCameraId } from "../system/iss-cameras";
 import { apEngage, apNav, apSelect } from "../controller/jet-ap-acts";
 import { type Airfield, fieldByCode } from "../world/runways";
@@ -1326,7 +1326,7 @@ export function gameTools(h: GameHost): Tool[] {
           h.changed(["flightMode"]);
         }
         if (a.antigrav !== undefined && settings.antigrav !== a.antigrav) h.key("antigrav");
-        if (a.rcsMode !== undefined && !isAircraft(fleet.active)) camera.rcsMode = a.rcsMode as "rotate" | "translate";
+        if (a.rcsMode !== undefined && isSpacecraft(fleet.active)) camera.rcsMode = a.rcsMode as "rotate" | "translate";
         if (a.ringRpm !== undefined && VESSELS[fleet.active]?.ring) camera.ringRpm = Math.max(0, Math.min(10, a.ringRpm as number));
         if (fleet.active === "a320") {
           if (a.autobrake !== undefined && camera.a320)

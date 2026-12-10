@@ -1,6 +1,6 @@
 # Piloter un drone : le meilleur simulateur de drone, sur la vraie Terre
 
-**Analyse, recherche et plan du 10 décembre 2026 UTC · état : DS0 fait, DS1 fait sauf les capteurs (bruit, vibrations), le 10 déc. (§0.1) · branche
+**Analyse, recherche et plan du 10 décembre 2026 UTC · état : DS0 et DS1 faits, DS2a fait, DS2b en cours, le 10 déc. (§0.1) · branche
 `drone-sim` (partie de `main` à `50d6178a1`), non poussée · mode normal (Sam, 10 déc.).** La recherche complète, sourcée lien par lien, est en
 annexe : [analyse-drone-sim/RECHERCHE-SIMULATEURS-2026-12-10.md](analyse-drone-sim/RECHERCHE-SIMULATEURS-2026-12-10.md). Le code
 du jeu a été lu sur `main` et sur `sig-drone` ([PLAN-DRONE-AAA](PLAN-DRONE-AAA.md), le drone rejoué du SIG).
@@ -50,9 +50,26 @@ PID, mixeur, gyro et filtre RPM, manches et feedforward, armement et modes : `sr
 contrôleur assemblé (`fc/controller.ts`) en boucle fermée sur le 5″ ; la machine déclarée de l'armement (`src/verify/machines/drone.ts`,
 raffinée par le vrai code) ; le banc SITL : même physique, mêmes manches, **dépassements égaux à 0,2 point près, écart RMS ≤ 2 %
 de la cible, une boucle de retard au SITL** ([BANC-SITL-DS1](analyse-drone-sim/BANC-SITL-DS1-2026-12-10.md)) ; le levier 1/2/4/8 kHz
-mesuré (41,5 µs par image à 2 kHz, 140 µs à 8 kHz ; le dépassement baisse avec la cadence) — **Sam : 8 kHz par défaut, 4 kHz allégé (DS-S19)**. Reste à DS1 :
-le bruit du gyro et les vibrations du cadre (sources à établir), les journaux publics. Non poussé (DS-S18) ; DS2 attend `sig-drone`
-dans `main` (§4.8).
+mesuré (41,5 µs par image à 2 kHz, 140 µs à 8 kHz ; le dépassement baisse avec la cadence) — **Sam : 8 kHz par défaut, 4 kHz allégé (DS-S19)**. **Capteurs
+faits** (`src/drone/sensors.ts`, [CAPTEURS](analyse-drone-sim/CAPTEURS-2026-12-10.md)) : bruit blanc de l'ICM-42688-P et son filtre de
+puce de 258 Hz (fiche TDK, code de Betaflight) ; raies de balourd 1×/2×/3× par moteur et fond large bande, ajustés sur un journal
+blackbox public (estimés) ; après toute la chaîne de Betaflight, **0,78 / 0,76 / 0,56 °/s au-dessus de 80 Hz** en stationnaire, dans la
+fourchette du journal (0,4–1,1) ; sans filtre RPM, 1,45 / 1,53 / 3,30 (témoin). Pas de journal NeuroBEM à gyro brut (licence non dite,
+gyro filtré). Non poussé (DS-S18).
+
+**DS2 en lots** (10 déc., après le merge de `main` dans `drone-sim`, `d5b5dd608`) :
+
+| Lot | Contenu | État |
+|---|---|---|
+| DS2a | `src/drone/flight.ts` : le vol sur la Terre WGS84 — repère est-nord-haut ancré sous le drone et déplacé sans saut au-delà de 500 m, gravité normale de Somigliana, pas fixes de la boucle plafonnés à 0,1 s par image, sol en plan ajusté par trois sondes chaque image, contact ressort-amortisseur et frottement à point d'accroche (μ 0,6) | fait (`f7d832ec1`) ; 157 µs par image à 8 kHz (M1 Max, indicatif) |
+| DS2b | L'appareil `drone` : `VesselId`, sa fiche, `settings.vessel`, la flotte (posé au sol devant la caméra), coques et réseau ; la pose donnée à la caméra depuis `DroneFlight` (ECEF → repère du jeu), `flyHome` et `pilot.step` court-circuités ; les manches → `Radio` | fait, sauf l'offre au joueur : l'appareil déclaré (`VesselId`, fiche `droneDef`, coques, réseau, couleurs, audit `!isAircraft` → `isSpacecraft`) ; piloté (`controller/droneflight.ts` : `flyShip` → `droneStep`, `pilotInput` → radio, caméra posée à la fin de l'image ; posé 3 m devant la caméra par `switchVessel`, refusé hors de la Terre ou sans relief) ; maillage du quad de `sig-drone` (`ship.ts`). Prouvé par `tests/dronesim-game.test.ts` (le vrai contrôleur). Pas encore dans `VESSEL_IDS` (modèle et vues d'abord) ; armement par touche en DS2e |
+| DS2c | Le modèle 3D par famille : le quadricoptère de `sig-drone` monté dans un module commun, mis à l'échelle du châssis, dessiné par la passe de l'appareil (raster, DS-S14) | à faire |
+| DS2d | Les vues : FPV (inclinaison, champ), poursuite, autour, tour | à faire |
+| DS2e | L'OSD de base (tension, armé, mode, temps de vol, refus d'armement) et la relance en une touche | à faire |
+| DS2f | Graphes et preuves (appareil, réglages, actions), `__bh.drone` minimal, VOL-DRONES, BH-API ; les e2e du jalon (décoller, voler, se poser sur un relief réel ; un vol rejoué du SIG en même temps) ; coût CPU sur les deux Macs ; tuiles au ras du sol à 30 m/s | à faire |
+
+Le drone vole comme un appareil, jamais comme le marcheur : le marcheur passe par le traceur (Sam, 10 déc.), le drone reste au
+pipeline raster de la Terre (DS-S14).
 
 ## 1. Conclusion
 

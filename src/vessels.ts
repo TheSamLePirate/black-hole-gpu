@@ -10,19 +10,87 @@ import type { V3 } from "./mounts";
 import type { VesselAero } from "./aero";
 import { F135, type TurbofanDef } from "./f35/engine";
 import { CFM56_PAIR } from "./a320/engine";
+import { FPV5_FREESTYLE } from "./drone/presets";
 // (the A320's JSBSim aerodynamics registered: VesselAero.model "a320")
 import "./a320/aero";
 
-export type VesselId = "ranger" | "lander" | "endurance" | "f35" | "a320";
+export type VesselId = "ranger" | "lander" | "endurance" | "f35" | "a320" | "drone";
+/** the craft offered to the player (the flown drone joins them once it flies in the game: PLAN-DRONE-SIM-AAA DS2b) */
 export const VESSEL_IDS: VesselId[] = ["ranger", "lander", "endurance", "f35", "a320"];
 /** The aircraft: only where they are flown — put on a runway when chosen (controller/fleet.ts). */
 export type AircraftId = "f35" | "a320";
 export const isAircraft = (id: VesselId): id is AircraftId => id === "f35" || id === "a320";
+/** The flown drone (PLAN-DRONE-SIM-AAA): neither a spacecraft nor an aeroplane — its own flight (src/drone/flight.ts), its own
+ *  controller (Betaflight's), put on the ground where it is chosen. */
+export type DroneCraftId = "drone";
+export const isDroneCraft = (id: VesselId): id is DroneCraftId => id === "drone";
 /** The spacecraft: the fleet near the Earth, always somewhere (fleet.ts fleetStart). */
-export type SpacecraftId = Exclude<VesselId, AircraftId>;
+export type SpacecraftId = Exclude<VesselId, AircraftId | DroneCraftId>;
+export const isSpacecraft = (id: VesselId): id is SpacecraftId => !isAircraft(id) && !isDroneCraft(id);
 /** The craft that fly as aeroplanes in the air (the plane law by default, a runway's take-off and landing). */
 export const isPlane = (id: VesselId) => id === "ranger" || isAircraft(id);
 export const SPACECRAFT: SpacecraftId[] = ["ranger", "lander", "endurance"];
+
+/** The flown drone's ship-frame figures from its airframe (x left, y up, z nose; body FLU: forward = z, left = x, up = y). */
+function droneDef(): VesselDef {
+  const af = FPV5_FREESTYLE;
+  const k = (i: number) => Math.sqrt(af.inertia[i]! / af.mass);
+  const tilt = (af.camera.tiltDeg * Math.PI) / 180;
+  // (the FPV camera at the frame's nose, a little up, tilted up by the airframe's camera angle)
+  const fpvEye: V3 = [0, 0.03, 0.06];
+  const fpvAim: V3 = [0, 0.03 + 10 * Math.sin(tilt), 0.06 + 10 * Math.cos(tilt)];
+  return {
+    id: "drone",
+    name: "Drone",
+    mass: af.mass,
+    // (no rocket engine nor aerodynamics of the generic model: its own flight — src/drone/flight.ts — reads none of these)
+    accel: 1,
+    slThrust: 1,
+    spool: 0.03,
+    gyr: k(2),
+    rg: [k(1), k(2), k(0)],
+    tank: [0, 0, 0],
+    agility: 1,
+    com: [0, 0, 0],
+    centre: [0, 0, 0],
+    viewDist: 1.2,
+    ports: [],
+    lands: false,
+    jets: [],
+    flame: 0,
+    flies: false,
+    aero: {
+      area: [af.dragAreas[1], af.dragAreas[2], af.dragAreas[0]],
+      cdA0: af.dragAreas[0],
+      cp: [
+        [0, 0, 0],
+        [0, 0, 0],
+        [0, 0, 0],
+      ],
+      cw: [0, 0, 0],
+      curve: [0.8, 0.8, 0.8],
+      damp: [1, 1, 1],
+      len: 2 * af.radius,
+      noseR: 0.05,
+      shield: null,
+      hull: { tMax: 400, cap: 1e3, eps: 0.9 },
+      pMax: 3e5,
+      gMax: 30,
+      ctrl: [0, 0, 0],
+    },
+    mounts: {
+      cockpit: { eye: fpvEye, aim: fpvAim },
+      cabin: { eye: fpvEye, aim: fpvAim },
+      quarter: { eye: [0.6, 0.35, -0.8], aim: [-0.1, 0, 0.3] },
+      chase: { eye: [0, 0.45, -1.4], aim: [0, 0.05, 0.6] },
+      dorsal: { eye: [0, 0.25, -0.2], aim: [0, 0.15, 3] },
+      wing: { eye: [-0.35, 0.1, -0.3], aim: [0, 0, 1] },
+      belly: { eye: [0, -0.1, -0.2], aim: [0, -0.05, 3] },
+      rear: { eye: [0, 0.1, 0.5], aim: [0, 0.05, -1] },
+      dock: { eye: fpvEye, aim: fpvAim },
+    },
+  };
+}
 
 /** A docking port: the centre of its ring and the axis out of it (ship frame). */
 export interface Port {
@@ -620,6 +688,7 @@ export const VESSELS: Record<VesselId, VesselDef> = {
       dock: { eye: [0.45, 3.22, 16.193], aim: [0.45, -6.13, 60.193] },
     },
   },
+  drone: droneDef(),
 };
 
 /** The ship frame's axes of a vessel docked on another: its ring on the other's, its port's axis against

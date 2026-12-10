@@ -16,7 +16,7 @@ import { cartToGeodetic, flatteningOf } from "../system/ellipsoid";
 import { SOLAR_BODIES, solarBody, solarState } from "../system/solar";
 import { jwstTrack } from "../system/jwst";
 import { C_MPS, M_METRES, M_SECONDS } from "../units";
-import { isAircraft, VESSELS, type VesselId } from "../vessels";
+import { isAircraft, isSpacecraft, VESSELS, type VesselId } from "../vessels";
 import type { Info } from "./flighthud";
 import { LPD } from "../controller/lowthrust";
 
@@ -200,8 +200,8 @@ export function crewSpace(
   }));
   out.burn = i.plan?.burning && nodes[0] ? { left: r1(Math.hypot(...nodes[0].dv) * C_MPS) } : null;
   {
-    const dv = isAircraft(id) ? Number.NaN : c.fcBudget().dv;
-    const prop = isAircraft(id) ? null : (c.propellantOf(id)?.share ?? null);
+    const dv = isSpacecraft(id) ? c.fcBudget().dv : Number.NaN;
+    const prop = isSpacecraft(id) ? (c.propellantOf(id)?.share ?? null) : null;
     out.budget = { dv: Number.isFinite(dv) ? Math.round(dv) : null, prop: prop === null ? null : r3(prop) };
   }
   const tg = status?.target;

@@ -92,6 +92,7 @@ export const CONTROLLER_OWNERSHIP: Record<string, PillarOwner> = {
   "craftsave.ts": "sim-graph",
   "damage.ts": "war-graph",
   "deckland.ts": "maneuvers-graph",
+  "droneflight.ts": "sim-graph",
   "docking.ts": "maneuvers-graph",
   "eject.ts": "f35-avionics-graph",
   "entry-log.ts": "sim-graph",
@@ -171,6 +172,9 @@ export interface ControllerStateSpec {
 /** Explicit 1-to-1 registry of EVERY `declare module "../controls"` state property in `src/controller/`. */
 export const CONTROLLER_STATE_REGISTRY: Record<string, ControllerStateSpec> = {
   ringRpm: { owner: "sim-graph", kind: "telemetry-cache" },
+  // (the piloted drone's flight — PLAN-DRONE-SIM-AAA DS2b —: the craft's own state, as its pose; dropped when another is flown)
+  droneRun: { owner: "sim-graph", kind: "world-pool" },
+  droneWhy: { owner: "sim-graph", kind: "telemetry-cache" },
   spiIn: { owner: "war-graph", kind: "world-pool" },
   spiOut: { owner: "war-graph", kind: "telemetry-cache" },
   hoverSecPrev: { owner: "ui-graph", kind: "telemetry-cache" },

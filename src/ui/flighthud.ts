@@ -23,7 +23,7 @@ import type { Settings, Target } from "../settings";
 import type { CameraController } from "../controls";
 import { AUTO_NAMES, HOLD_NAMES, type Auto, type Hold } from "../pilot";
 import { MOUNT_KEYS, MOUNTS, mountKeys, type Mount } from "../mounts";
-import { isAircraft, VESSEL_IDS, VESSELS, type VesselId } from "../vessels";
+import { isAircraft, isSpacecraft, VESSEL_IDS, VESSELS, type VesselId } from "../vessels";
 import { fleet } from "../fleet";
 import { bodyCentre, BODY_NAMES, starOrbitRadius } from "../targeting";
 import { EARTH_IRRADIANCE, type PlanetProbe } from "../system/planet-probe";
@@ -2842,7 +2842,7 @@ export class FlightHud {
     // the assisted autopilot's director: where it would point the nose, its top, its throttle, its thrusters
     if (i.director) this.drawDirector(ctx, i, W, H, dpr, tanH, asp);
     // (the F-35's helmet: its own boxed figures — the game's tapes left out)
-    if (this.density < 2 && !helmet && !isAircraft(i.vessel)) {
+    if (this.density < 2 && !helmet && isSpacecraft(i.vessel)) {
       // each tape in the free band between the panels above and below it on its side (a phone: between
       // the mission bar and the touch controls, smaller)
       const phone = isMobile();
@@ -2886,7 +2886,7 @@ export class FlightHud {
     const show =
       !!A &&
       !parked &&
-      !isAircraft(i.vessel) &&
+      isSpacecraft(i.vessel) &&
       (A.inAir || A.mode === "sf" || A.margins.shield > 0.4 || A.margins.hull > 0.4) &&
       this.density < 2;
     this.airData.hidden = !show;
@@ -3369,7 +3369,7 @@ export class FlightHud {
     const st = i.status;
     if (!st) return;
     // (the F-35: its height and speed — an orbit, its impact and its dials mean nothing to a fighter)
-    const o = isAircraft(i.vessel) ? null : st.orbit;
+    const o = isSpacecraft(i.vessel) ? st.orbit : null;
     const { ctx, dpr, W, reg } = this.instr(this.stCanvas, o ? (st.next ? 192 : 174) : 70);
     const S = (v: number) => v * dpr;
     const km = (x: number) =>

@@ -16,7 +16,7 @@ import { toU, type Auto, type Director } from "../pilot";
 import type { ManeuverNode } from "../maneuver";
 import { shipToCamera } from "../mounts";
 import { fleet } from "../fleet";
-import { isAircraft, VESSELS } from "../vessels";
+import { isSpacecraft, VESSELS } from "../vessels";
 import { sphericalFrame } from "../wormhole";
 import { OUR_BODIES, repToHomeVec } from "../system/our-side";
 import { groundVelocity } from "../system/our-surface";
@@ -363,9 +363,9 @@ function flightInfo(this: CameraController): FlightInfo {
           : this.pilot.throttle,
     // (the SAS flown: the level's when it imposes one)
     sas: this.spaceRate ? this.spaceRate.law === "damped" : this.pilot.sas,
-    spaceAssist: isAircraft(fleet.active) ? undefined : this.assistLevel(),
+    spaceAssist: isSpacecraft(fleet.active) ? this.assistLevel() : undefined,
     spaceDrift: this.spaceDrift,
-    rcsTranslate: this.rcsMode === "translate" && !isAircraft(fleet.active),
+    rcsTranslate: this.rcsMode === "translate" && isSpacecraft(fleet.active),
     spaceGuard: this.spaceGuard ?? null,
     ring: this.ringInfo(),
     craftPanel: null,
@@ -393,7 +393,7 @@ function flightInfo(this: CameraController): FlightInfo {
       normal: C(normal),
       antinormal: C(normal && lin(normal, -1, normal, 0)),
       // (the F-35 flown: no planet to aim at — its targets are its radar's)
-      target: isAircraft(fleet.active) ? null : C(this.targetDir(cam)),
+      target: isSpacecraft(fleet.active) ? C(this.targetDir(cam)) : null,
       burn: C(this.pilot.burn),
       maneuver: C(this.maneuverDir(cam)),
       // velocity relative to the target (approach, docking)

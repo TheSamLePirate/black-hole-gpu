@@ -37,6 +37,7 @@ import frSpaceSchool from "./i18n/fr-spaceschool";
 import frA320 from "./i18n/fr-a320";
 import frA320Deck from "./i18n/fr-a320-deck";
 import frA320Ground from "./i18n/fr-a320-ground";
+import frDrone from "./i18n/fr-drone";
 import frObc from "./i18n/fr-obc";
 import frGis from "./i18n/fr-gis";
 
@@ -147,6 +148,7 @@ addFrench(frSpaceSchool);
 addFrench(frA320);
 addFrench(frA320Deck);
 addFrench(frA320Ground);
+addFrench(frDrone);
 addFrench(frSpaceMissions);
 addFrench(frNetSpace);
 addFrench(frCockpit);
