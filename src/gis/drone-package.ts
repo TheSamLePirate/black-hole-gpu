@@ -53,7 +53,11 @@ export interface DronePhoto {
   aspect: number;
   /** its pose from the flight's telemetry, or a reconstruction's (structure from motion) */
   source: "telemetry" | "sfm";
+  /** its angles' uncertainty [°] */
   uncertaintyDeg?: number;
+  /** (10 Dec 2026) its place's uncertainty [m]: at a few metres from what it shows, the place weighs more than the angles (e2e
+   *  drone-scan: 1.3 m at 12 m is 6°) */
+  uncertaintyM?: number;
 }
 
 export interface DroneScan {
@@ -205,6 +209,7 @@ export function readDroneManifest(json: unknown): DroneManifest {
       aspect: num(p, "aspect", at, 0.2, 5)!,
       source: p.source,
       uncertaintyDeg: num(p, "uncertaintyDeg", at, 0, 180, true),
+      uncertaintyM: num(p, "uncertaintyM", at, 0, 1000, true),
     };
   });
   const scans = list(json, "scans", DRONE_LIMITS.scans).map((s, i): DroneScan => {

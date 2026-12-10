@@ -1,7 +1,7 @@
 # Un drone dans le SIG : rejouer ses vols, poser ses photos, charger ses scans
 
 **Analyse et plan du 10 décembre 2026 UTC, révisés le même jour après les précisions et décisions de Sam (§9.1) · état : en cours —
-D0 à D4 faits le 10 déc., avec T0 et T4 dans l'atelier (encadré « Fait » de chaque lot) · branche `sig-drone` · mode normal par défaut (Sam choisit).** Lecture statique de `main` (HEAD `1b22d65d8`) et de
+D0 à D6 faits le 10 déc., avec T0, T1, T3, T4 et T5 dans l'atelier ; restent les budgets et D7 (encadré « Fait » de chaque lot) · branche `sig-drone` · mode normal par défaut (Sam choisit).** Lecture statique de `main` (HEAD `1b22d65d8`) et de
 l'atelier `~/Documents/DEV/drone-black-hole`, un dépôt git **à part** (local, sans données du drone). C'est là que les données
 réelles ont été lues et mesurées les 9 et 10 décembre. Ce document est le livrable de la session : aucune ligne de `src/` n'a changé.
 
@@ -148,7 +148,7 @@ Un KMZ aux limites du lecteur du jeu : au plus 10 000 entrées, 256 Mio décompr
 | `doc.kml` | Un `Folder` par vol, contenant :<ul><li>`gx:Track` : `when` en UTC, `gx:coord` lon lat H, `gx:angles` cap/tangage/roulis de la **caméra** ;</li><li>`ExtendedData`/`gx:SimpleArrayData` : hauteur sur le sol, vitesse, attitude du drone ;</li><li>un `PhotoOverlay` par photo ;</li><li>un `Placemark` `Model` par scan.</li></ul>H est écrit **h − N(EGM2008)** : le jeu, qui lit l'absolu KML avec N2008, retrouve h exactement ; Google Earth est à quelques décimètres près. |
 | `kerr-drone.json` | Le manifeste :<ul><li>version ;</li><li>provenance : outil, commit de l'atelier, fichiers sources ;</li><li>**datums** et convention de hauteur, sol au décollage et sa source, recalage de dérive appliqué ;</li><li>base de temps UTC ;</li><li>champ de la caméra par mode ;</li><li>incertitudes par objet ;</li><li>emprise ;</li><li>drapeau `private`.</li></ul> |
 | `track/<vol>.bin` | Échantillons à 10 Hz en Float64 little-endian : t, lat, lon, h, vitesses est/nord/haut, attitude du drone, attitude de la caméra. Le KML en garde une version simplifiée (≤ 0,2 m d'écart) pour l'interopérabilité. |
-| `photos/<id>.jpg` | La photo réduite à 4096 px, EXIF de série retirés ; vignette 256 px |
+| `photos/<id>.jpg` | La photo réduite à 4096 px, EXIF de série retirés ; vignette 256 px. Sa pose au manifeste : place, angles, champ, source (`telemetry`, `sfm`), et ses incertitudes facultatives — `uncertaintyDeg` (angles) et, depuis le 10 déc., `uncertaintyM` (place, en mètres : à quelques mètres de ce qu'elle montre, la place pèse plus que les angles) |
 | `scans/<id>/lod{0,1,2}.glb`, `footprint.geojson` | Maillage en repère est-nord-haut autour d'une origine (lat, lon, h ellipsoïdale) ; sans Draco ; `KHR_materials_unlit` ; textures KTX2. Emprise au sol pour le masquage. |
 
 **Qualité visée, mesurée par l'atelier et écrite dans le manifeste :**
@@ -179,6 +179,38 @@ Chaque lot a son test (`bun test`) et sa page de résultats pour T3 Code. Rien n
 | **T5 · Paquet et rapport** | `bun tools/package.ts <vol> [--photos] [--scan]` → KMZ + manifeste. `--check` relit comme le jeu. Une page T3 Code par paquet : carte, hauteurs et dérives, poses des photos, écarts du scan. | Le paquet s'ouvre dans Google Earth, avec la trace, les photos et le modèle aux bonnes places |
 
 (L'ancien T2, la vidéo proxy, est retiré par la révision.)
+
+> **Fait — T1, T5, T3 (10 déc., atelier `2360cf9`, `6443643`, `0ba1d40`, `90e992c` ; ordre décidé par Sam)** :
+> - **T1** (`tools/package/track-log.ts`) : la trace d'un vrai journal sur le datum du jeu. Les images avant l'heure GNSS (1970) et
+>   celles à des heures du vol (une en 2034) écartées ; un fix perdu reste un trou. Hauteur = sol IGN au décollage + N + hauteur
+>   barométrique − dérive. **La dérive** : la hauteur captée par le dessous (`vpsHeight`) n'est lue que vivante (une valeur répétée
+>   plus d'une demi-seconde est tenue hors de portée : 22,9 m lus à 158 m) ; ce qu'elle voit n'est jamais sous le sol nu, donc une
+>   fenêtre de 20 s ne donne qu'un **plafond** de la dérive (son 25ᵉ centile ; au-dessus d'arbres et de toits elle en lit la cime,
+>   5–10 m) ; ancrages sûrs : le décollage au sol, les touchers (capteur < 0,8 m), l'atterrissage ; un plafond n'abaisse la ligne sûre
+>   que s'il passe dessous de plus d'1 m ; sans ancrage sûr (fix pris en l'air, 27 m haut, le 19 janv.), les plafonds eux-mêmes.
+>   Lacet caméra = lacet nacelle − le **décalage propre au vol** (−36,5°, +53,7°, −50,7°, +67,9° : constant dans un vol, la piste
+>   vidéo l'atteste à 1–3°). Témoins : 7 tests synthétiques (canopée lue en plafond, fix en l'air, heure aberrante, plafond sous la
+>   ligne de moins d'1 m sans effet).
+> - **Mesuré sur 12 vrais vols d'un même site** : toucher au sol contre le LiDAR après recalage ≤ 8 cm sur 10 vols (la plupart < 1 cm),
+>   0,36 m et 1,8 m sur deux (3,2 m avant : un toucher sur une surface plus haute, vraisemblablement) ; avant, jusqu'à 9,3 m.
+>   **Contre la piste `djmd` des vidéos** (50 Hz, horloge calée par les positions) : position 4–9 cm (p50), variations de hauteur
+>   < 1 cm, cap 0,2–0,3°, lacet caméra 0,4–2,6°. **Contre la reconstruction ODM des deux vidéos** (196 images ; l'horloge des
+>   sous-titres SRT est décalée du journal de −0,32 s et +1,02 s — 8–10° de lacet sur une orbite à 18°/s —, recalée par la piste
+>   `djmd` image par image) : position 0,6 m (p95 0,8–0,9), hauteur −0,30 m (janv.) et +1,26 m (juin), lacet caméra −4,2° et
+>   −0,6°. La reconstruction elle-même n'est pas tournée (SfM contre `djmd` à la même image : 1,9° et 0,4°). L'écart de 1,26 m de
+>   juin, la trace calée au décollage et au toucher sur le LiDAR, est attribué au modèle ODM (deux vols, deux saisons) — à revoir avec
+>   le scan d'une seule saison.
+> - **T5** (`tools/package/make.ts`) : `bun tools/package/make.ts <journal> [--photos-from <carte>] [--scan <projet ODM> --photos N]
+>   --check` → `out/packages/<vol>.kmz` (privé), son rapport JSON et sa page (la trace sur son propre plan est-nord, sans fond de
+>   carte : rien du lieu envoyé ; hauteurs, contrôles). `--check` relit le paquet avec le lecteur du jeu, colonne par colonne, bit
+>   pour bit (témoin : une valeur changée après coup est refusée). Le vol du 11 juin 2026 : 516 s, 4 825 échantillons, 62 725
+>   valeurs relues identiques, scan et 10 photos, 31 Mo.
+> - **T3** (`tools/package/photo-log.ts`) : les photos du vol (XMP, lues sur la carte du drone en lecture seule) posées par sa
+>   trace — heure affinée dans sa seconde par la position, pose par l'interpolation du jeu, décalage de nacelle retiré, champ par le
+>   24 mm équivalent (47,7° de haut en 16:9, non calibré). 7 photos du 11 juin : XMP et trace d'accord à 7 cm et 6 mm (cohérence
+>   d'horloge seulement : DJI contre DJI). Leur juste mesure est dans le jeu, contre le scan (D4, e2e `drone-scan`, étape 8).
+> - **Pas fait** : T3 contre une reconstruction (aucune photo de ces vols n'est dans l'exemple ODM) ; la calibration du champ des
+>   photos ; la distorsion résiduelle des photos (non mesurée).
 
 ## 7. Le jeu : lots D0–D8
 
@@ -425,6 +457,20 @@ Mode normal : un e2e par lot, headless sur ce Mac, une seule charge IGN à la fo
 >   celles des deux autres (0,08–0,12). La chaîne entière — pose SfM, UTM → WGS84, biais LiDAR, N EGM2008, origine du scan, caméra
 >   du jeu — tient donc sous 1°. Défauts propres au scan vus au rideau : textures de deux vidéos (janvier, juin) en patchwork,
 >   arbres en blocs, un toit voisin mal reconstruit.
+>
+> **Les photos du vol contre le scan (10 déc., paquet T5 du 11 juin : 7 photos posées par la télémétrie, 3 par la reconstruction)**.
+> Trois corrections d'abord, vues aux captures : les cadres des autres photos (images et rayons) et le rideau orange de la trace
+> étaient dessinés dans la vue comparée — retirés pendant « voir depuis la photo » (main.ts) — ; le choix des photos comparées ne
+> regardait que l'origine du scan à 4 m — c'est désormais la portée le long de l'axe jusqu'au maillage fin (`tests/e2e/lib/scan-ray.ts`,
+> témoins `tests/scan-ray.test.ts`) — ; le témoin croisé opposait deux vues d'une même descente (3,6 m, même axe) — il n'oppose plus
+> que des poses à plus de 5 m ou 15°. **Le contrat gagne `uncertaintyM`** (facultatif, la place de la photo en mètres ; l'atelier
+> écrit 1,5 m pour la télémétrie : GNSS sans RTK, trace contre ODM 0,6 m en plan et 1,26 m en hauteur) : à 12 m du toit, 1,3 m
+> d'écart vaut 6°, l'angle seul ne juge pas une photo prise de près. **Résultats** (run du 10 déc., e2e `drone-scan` passé) : SfM
+> 0,38–0,70° (limite 1°) ; télémétrie, photos à 10–18 m du scan, 2,6–3,6° pour des limites √(3² + atan(1,5/portée)²) de 5,6–9,1° ;
+> deux photos à 7,4 et 5,2 m d'un toit dites et non comparées ; chaque photo plus semblable à sa vue qu'à celles des autres poses
+> (8/8). L'écart des photos de télémétrie est **vertical et du même signe** sur les cinq (le rendu voit de plus haut) : cohérent
+> avec les +1,26 m du scan de juin contre la trace ; à revoir avec le scan d'une seule saison (accordé par Sam). Non fait : la
+> calibration du champ des photos (47,7° non mesuré).
 
 ### D5 · TARS et `__bh`
 
@@ -432,6 +478,19 @@ Mode normal : un e2e par lot, headless sur ce Mac, une seule charge IGN à la fo
 - **`__bh.gis.track`** : `play`, `pause`, `seek`, `speed`, `view`, `state`. Les photos et le scan passent par les membres existants de `__bh.gis`. BH-API est tenu.
 - **Filmer** : le Studio enregistre déjà la caméra libre (RV12). Une lecture enregistrée par ● se filme donc sans code nouveau ; c'est vérifié une fois dans l'e2e de D7.
 - **Passage :** `tests/tars-tools.test.ts` ; parité calque / TARS / `__bh` (VERIFICATION-FORMELLE §3.2).
+
+> **Fait — D5 (10 déc.)** : les actions étaient déjà là depuis D2–D4 — TARS `gis` `track` (`track_op` list, play, pause, stop, seek,
+> set : `speed`, `view`, `loop`, `flight_time`, `t`), `photo` (`photo_op` list, view, set, close, frame), `find` + `goto` pour
+> « montre le scan » ; `__bh.gis.track` (`list`, `active` — l'état —, `play`, `pause`, `stop`, `seek`, `set` — vitesse et point de
+> vue passent par `set`, pas par des membres à part : une seule porte, vérifiée une fois) et `__bh.gis.photos`. Le lot ajoute leur
+> **preuve de parité**, `tests/gis-drone-tars.test.ts` (plutôt qu'un ajout à `tars-tools.test.ts`, qui ne monte pas de SIG) : deux
+> mondes jumeaux, chacun le vrai `GisService` avec le paquet synthétique de l'atelier et le scan d'exemple, la vraie `TrackPlayback`
+> derrière le vrai `gisApi` ; l'un mené par l'outil `gis` de TARS, l'autre par `__bh.gis`. Après chaque ordre (rejouer, ×2, pause,
+> glisser à 30 s, vue poursuite en boucle, ▶, ×4 à l'heure du vol, ⌫) les deux lectures sont identiques — état, temps, réglages, la
+> caméra posée et la date de la scène, les réglages gardés au projet ; chaque refus (piste inconnue, vitesse 3, vue inconnue) est dit
+> par TARS mot pour mot comme `__bh` le dit ; « va à la photo 3 » et « montre le scan » font les mêmes appels (cadrage identique).
+> Témoin négatif injecté : `flight_time` mal transmis par TARS → le test échoue. **Reste à D6** : Escape, ⌫, le calque retiré et
+> l'appareil pris, sur le vrai chemin de `main.ts` (l'explorateur). Le Studio qui filme une lecture : à l'e2e de D7.
 
 ### D6 · Les preuves
 
@@ -456,6 +515,24 @@ Mode normal : un e2e par lot, headless sur ce Mac, une seule charge IGN à la fo
   | Simulation et modes | `sim/graph/current.ts`, `game/modes.ts` |
   | Preuves | `verify/proof-map.ts`, `verify/explorers.ts`, `tests/verify-register.test.ts`, `tests/mutate.test.ts` |
 - E2E `contract` : `drone-play` (données synthétiques). E2E `journey` (D7) : avec les vraies données de l'atelier, sur ce Mac seulement, jamais commitées.
+
+> **Fait — D6 (10 déc.)** : la lecture a désormais **un propriétaire**, `src/gis/drone-session.ts` : la `TrackPlayback`, la caméra
+> mise sur le drone et rendue, « heure du vol » et sa date rendue, les arrêts (SIG caché, caméra sortie du drone), le drone publié ou
+> non ; `main.ts` lui donne la caméra et l'horloge du jeu derrière une interface. **L'explorateur
+> `tests/verify/track-play-explore.test.ts`** mène ce vrai code avec le vrai `GisService` (le paquet synthétique et une seconde
+> trace KML), `__bh.gis` et l'outil `gis` de TARS : ▶ (calque, TARS, scène déjà prête, l'autre trace), ⏸, glisser (120 s, 77 s dans
+> un trou, la fin), ×4, une vitesse refusée, les vues, « heure du vol », ⌫, regarder ailleurs, une date du joueur, prendre et ranger
+> un appareil, le SIG en vol, retirer le calque, des images, et la préparation (prête, partielle, en échec, une ancienne répondant
+> en retard). Profondeur 4 (2 804 états, ~50 s) et trois chemins plus longs (une seconde lecture après une première). Invariants
+> TRK-1…7 (pose publiée, caméra sur le drone, une seule lecture, préparation à elle ; ⌫ et tout arrêt rendant cible et mode ; rien
+> d'autre possédé, la date suivant le vol puis rendue ; temps borné, trous ; arrêts pour leurs raisons seules, dites dans la ligne ;
+> SIG caché = aucun drone ; réglages et temps gardés au projet), la machine (27 arêtes faites, 17 déclarées hors de portée de
+> l'autorité, au cliquet), 6 témoins positifs. **Banc de mutation `track` : 76/76 = 100 %** (les lignes du réalisateur, testées à
+> part, et 11 mutants équivalents écartés avec leur raison). **Défauts trouvés et corrigés** : la vue laissée « à bord » de la Lune
+> après ⌫ ; la lecture poursuivie le SIG caché (drone toujours publié) ou la caméra mise ailleurs ; la date de la scène non rendue
+> après « heure du vol » ; ▶ sur une lecture en cours la re-préparait, et l'échec de cette préparation la lâchait encore « en
+> lecture » — ▶ ne prépare plus que ce qui repart, et remet la caméra sur le drone. Une lecture arrêtée sans le joueur dit pourquoi
+> (`why`). e2e `drone-play` repassé. **Pas encore** : la fiche n'affiche pas cette raison ; « heure du vol » non vérifiée par e2e.
 
 ### D7 · Finir
 

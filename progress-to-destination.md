@@ -109,9 +109,44 @@ l'état d'une mission ou d'un combat **non sauvé, dit** ; le réseau **« entre
 - les photos en cartes postales et « voir depuis la photo » ;
 - les scans ODM.
 
-Un paquet KMZ + manifeste est fabriqué par l'atelier, un dépôt à part sur ce Mac (T0–T5), et lu par le SIG (D0–D7). Décisions S1–S12 de Sam prises ; le drone est un sujet de la caméra (nacelle, autour, poursuite, réalisateur), un modèle générique fait dans le code, ▶ autorisé en vol. **Fait le 10 déc. : D0 (lecteurs purs), T0 (paquet synthétique de l'atelier), D1 (trace 3D, passe `gis lines`, e2e passé en fenêtre, coût sous le bruit sur M1 Max), D2a (▶ dans le calque, le drone sujet `drn:`, vue Nacelle, e2e `drone-play` passé), D2d (le modèle du drone, vues autour/poursuite/tour vérifiées par A/B), D2c (réalisateur), S12 (le drone vole pendant qu'on pilote), pales visibles, D3 (photos en cartes postales, « voir depuis », e2e `drone-photos` à la tour Eiffel passé), D4 (scan d'ODM : images KTX2 compressées, masquage par l'emprise, e2e `drone-scan` passé sur les deux Macs et sur un vrai scan de Sam).** Suivant : D5, TARS et `__bh`.
+Un paquet KMZ + manifeste est fabriqué par l'atelier, un dépôt à part sur ce Mac (T0–T5), et lu par le SIG (D0–D7). Décisions S1–S12 de Sam prises ; le drone est un sujet de la caméra (nacelle, autour, poursuite, réalisateur), un modèle générique fait dans le code, ▶ autorisé en vol. **Fait le 10 déc. : D0 (lecteurs purs), T0 (paquet synthétique de l'atelier), D1 (trace 3D, passe `gis lines`, e2e passé en fenêtre, coût sous le bruit sur M1 Max), D2a (▶ dans le calque, le drone sujet `drn:`, vue Nacelle, e2e `drone-play` passé), D2d (le modèle du drone, vues autour/poursuite/tour vérifiées par A/B), D2c (réalisateur), S12 (le drone vole pendant qu'on pilote), pales visibles, D3 (photos en cartes postales, « voir depuis », e2e `drone-photos` à la tour Eiffel passé), D4 (scan d'ODM : images KTX2 compressées, masquage par l'emprise, e2e `drone-scan` passé sur les deux Macs et sur un vrai scan de Sam), T1/T5/T3 dans l'atelier (vraie trace, paquet en une commande, vraies photos), D5 (parité TARS / `__bh`), D6 (explorateur TRK-1…7 sur `gis/drone-session.ts`, cinq défauts trouvés et corrigés, mutation `track` 100 %).** Suivant : budgets (scan 8,4 ms net mesuré contre 1,5 ms visé), puis D7.
 
 ## Journal
+
+### 2026-12-10 08:25 UTC — Drone T1/T5/T3, D5, D6 : la vraie chaîne de l'atelier, la parité TARS / `__bh`, l'explorateur de la lecture (branche `sig-drone`)
+
+- **Contribution** : §19 (parcours complet, fonctions produit accessibles à TARS), VERIFICATION-FORMELLE (un système nouveau
+  cartographié et prouvé) ; [PLAN-DRONE-AAA](docs/PLAN-DRONE-AAA.md) T1, T5, T3, D4 (photos), D5, D6.
+- **Atelier** (dépôt à part, `2360cf9`…`90e992c` et ce lot) : la trace d'un vrai journal sur le datum du jeu (dérive par
+  plafonds et ancrages sûrs), le paquet en une commande relu bit pour bit par le lecteur du jeu, les photos posées par la trace.
+  Le contrat gagne `uncertaintyM` (facultatif : la place d'une photo en mètres ; 1,5 m pour la télémétrie).
+- **Jeu** : `src/gis/drone-session.ts` (nouveau : le propriétaire de la lecture avec la caméra et l'horloge du jeu derrière une
+  interface — `main.ts` l'utilise) ; `track-playback.ts` (un arrêt non demandé dit pourquoi : `why`) ; `drone-package.ts`
+  (`uncertaintyM`) ; `main.ts` (pendant « voir depuis la photo », ni les cadres des autres photos ni le rideau de la trace) ;
+  tests `tests/gis-drone-tars.test.ts` (D5), `tests/verify/track-play-explore.test.ts` (D6, registre et domaine de mutation
+  `track`), `tests/scan-ray.test.ts` ; e2e `drone-scan` (étape 8 : portée le long de l'axe jusqu'au scan, limite de la
+  télémétrie par l'angle et la place, témoin croisé entre poses distinctes), `drone-photos` (l'exemple des grues retiré),
+  `drone-play` (coupe et vue lues ensemble). Docs : BH-API, E2E-CATALOGUE, plan.
+- **Défauts trouvés et corrigés** : par l'explorateur — la vue laissée « à bord » de la Lune après ⌫ ; la lecture poursuivie le
+  SIG caché (drone toujours publié) ; poursuivie la caméra mise ailleurs ; la date de la scène non rendue après « heure du vol »
+  (le plan l'exigeait, rien ne le faisait) ; aux captures — le rideau orange de la trace sur la vue comparée à la photo.
+- **Preuve** :
+  - **mesuré**, e2e `drone-scan` en fenêtre sur le M1 Max avec le vrai paquet du 11 juin : passé ; photos SfM 0,38–0,70° (limite 1°),
+    photos de télémétrie à 10–18 m du scan 2,6–3,6° (limites 5,6–9,1°), deux photos à 7,4 et 5,2 m d'un toit dites et non
+    comparées, témoin croisé 8/8. L'écart de télémétrie est vertical et du même signe : cohérent avec les +1,26 m du scan de juin
+    (deux saisons), pas imputé à la trace.
+  - **vérifié** : e2e `drone-photos` et `drone-play` passés en fenêtre ; parité TARS / `__bh` 4/4 (témoin injecté vu) ;
+    explorateur profondeur 4 : 1 245 états, 0 violation TRK-1…7, 31 arêtes de la machine faites, 13 déclarées hors de portée de
+    l'autorité ; 6 témoins positifs vus ; `check:proofs`, `proof-map --check`, `pipeline-inventory --check`, `tsc` passés.
+  - **mesuré au passage** (non budgété, voir le carnet) : le scan réel 8,4–9,2 ms net sur le M1 Max, passe de l'appareil allumée
+    comprise.
+- **Aussi corrigé** (explorateur renforcé après un premier banc de mutation à 54,5 %) : ▶ sur une lecture en cours la
+  re-préparait, et l'échec de cette préparation la lâchait encore « en lecture » ; ▶ ne prépare plus que ce qui repart et remet
+  la caméra sur le drone. **Banc de mutation `track` : 76/76 = 100 %** (`docs/progress/verification/mutation-track.json`) ;
+  `check:impact` passé.
+- **Limites** : « heure du vol » rendue mais non vérifiée par e2e ; la fiche ne montre pas encore la raison d'un arrêt ; la
+  calibration du champ des photos (47,7°) non faite.
+- **Suivant** : les budgets (séparer la passe de l'appareil du scan ; 1,5 ms visé), puis D7 (manuel, grand e2e du parcours).
 
 ### 2026-12-10 06:50 UTC — D4 : un scan masque les bâtiments du jeu par chevauchement (décision de Sam, branche `sig-drone`)
 

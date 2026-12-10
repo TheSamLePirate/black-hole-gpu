@@ -56,10 +56,11 @@ import type { Framing as GisFraming } from "./gis/frame";
 import { GisPanel } from "./ui/gis-panel";
 import { DrapeAtlas } from "./gis/drape-atlas";
 import { GisModels } from "./gis/models3d";
-import { droneSubject, TrackPlayback } from "./gis/track-playback";
+import { type DroneCamera, DroneSession } from "./gis/drone-session";
+import { droneSubject, type TrackPlayback } from "./gis/track-playback";
 import { droneModel } from "./gis/drone-model";
 import { prepareRoute } from "./studio/readiness";
-import type { DroneShot } from "./gis/track-play";
+
 import { workerWork } from "./gis/model-work";
 import { BuildingJoins } from "./gis/building-join";
 import { BuildingKeep } from "./gis/building-keep";
@@ -7937,32 +7938,25 @@ async function main() {
   // the GIS tracks' playbacks (gis/track-playback.ts, PLAN-DRONE-AAA D2): ▶ in a track's layer, `__bh.gis.track`, TARS — one
   // authority; the drone published as the camera's subject `drn:<feature>`, the camera put on it in the view chosen (not while a
   // craft is flown: the drone flies in the airspace, the camera stays with the craft — Sam's S12)
-  let trackCamWas: { target: Target; view: typeof settings.subjectView; rot: View } | null = null;
-  const trackCamera = (featureId: string | null, want: DroneShot) => {
-    const C = camera.viewController();
-    if (featureId === null) {
-      // (stopped: the camera left where it stands, on what it looked at before)
-      if (trackCamWas && String(settings.target).startsWith("drn:")) {
-        settings.subjectView = trackCamWas.view === "aboard" ? "around" : trackCamWas.view;
-        C.selectTarget(trackCamWas.target, { focus: false });
-        // (« around » put the view in orbit about the drone: the view it had before given back — else it orbits the Earth from there)
-        if (view() !== trackCamWas.rot) setView(trackCamWas.rot, false);
-      }
-      trackCamWas = null;
-      refreshGui();
-      return;
-    }
-    if (C.piloting) return;
-    const id = droneSubject(featureId) as Target;
-    if (!trackCamWas && settings.target !== id) trackCamWas = { target: settings.target, view: settings.subjectView, rot: view() };
-    C.onCut?.();
-    camera.setSpectatorFollow(false);
-    C.subject.yaw = C.subject.pitch = 0;
-    C.subject.tower = null;
-    settings.subjectView = want === "gimbal" ? "aboard" : want;
-    if (want === "around" && view() !== "orbit") setView("orbit", false);
-    C.selectTarget(id, { focus: want === "around", frame: want === "around" });
-    refreshGui();
+  // (PLAN-DRONE-AAA D6: the camera's moves, « heure du vol » and its date given back, the stops — the GIS hidden, the camera taken off
+  // the drone — are the session's, gis/drone-session.ts, proved by tests/verify/track-play-explore.test.ts; here the game's camera
+  // and clock behind its interface)
+  const droneCamera: DroneCamera = {
+    target: () => String(settings.target),
+    subjectView: () => settings.subjectView,
+    setSubjectView: (v) => void (settings.subjectView = v as typeof settings.subjectView),
+    mode: () => view(),
+    setMode: (m) => setView(m as View, false),
+    piloting: () => camera.viewController().piloting,
+    select: (t, o) => camera.viewController().selectTarget(t as Target, o),
+    cut: () => {
+      const C = camera.viewController();
+      C.onCut?.();
+      camera.setSpectatorFollow(false);
+      C.subject.yaw = C.subject.pitch = 0;
+      C.subject.tower = null;
+    },
+    refresh: () => refreshGui(),
   };
   /** the scene near a track made ready before ▶ (studio/readiness.ts prepareRoute: its building cells), given up after 45 s */
   const prepareTrack = async (T: import("./gis/track").Track): Promise<string | null> => {
@@ -7982,21 +7976,22 @@ async function main() {
       clearTimeout(bound);
     }
   };
-  const trackPlayback = new TrackPlayback({
+  const droneSession = new DroneSession({
     trackOf: (id) => gis.trackOf(id, geoidMap() ? (lat, lon) => geoidN((lat * Math.PI) / 180, (lon * Math.PI) / 180) : null),
     kept: (id) => gis.trackPlays[id],
     keep: (id, k) => gis.keepTrackPlay(id, k),
     prepare: (T) => prepareTrack(T),
-    camera: (id, view) => trackCamera(id, view),
+    camera: droneCamera,
     ground: (lat, lon) => groundRelief("earth", bodyFixedOf("earth", lat, lon, 0)),
-    // (« heure du vol », S4: the scene's date set to the flight's — again only when it is a second or more off: the scene's own clock
-    // runs between, a jump each time the speed leaves it behind)
-    sceneDate: (ms) => {
-      if (Math.abs(utcOf(sim.time) - ms) >= 1000) tools.setDate(new Date(ms).toISOString());
-    },
+    // (« SIG fermé = zéro »: a craft without « GIS data », no layer, the GIS on another body — nothing played, no drone published)
+    hidden: () => gisHidden() || !gis.layers.size || gis.body !== "earth",
+    // (« heure du vol », S4: the scene's date the flight's, given back when the playback stops)
+    dateNow: () => utcOf(sim.time),
+    setDate: (ms) => tools.setDate(new Date(ms).toISOString()),
   });
-  droneNow = () => trackPlayback.pose();
-  droneStop = () => trackPlayback.stop();
+  const trackPlayback = droneSession.playback;
+  droneNow = () => droneSession.now();
+  droneStop = () => droneSession.stop();
   // the GIS photos (PLAN-DRONE-AAA D3): their frames' distances as the player set them, the photos drawn last frame, and « voir depuis
   // la photo » — the free camera at its pose with its field, the photo over the view (ui/photo-view.ts); closed, the player's field back
   const photoDist = new Map<string, number>();
@@ -8345,9 +8340,11 @@ async function main() {
     }
     for (const id of gisLineCache.keys()) if (!feats.some((f) => f.id === id)) gisLineCache.delete(id);
     // (PLAN-DRONE-AAA D3: the photos' frames — each picture standing at its distance ahead of where it was taken, unlit, its own
-    // colours —, a thin white line round each and from its camera to its corners; the 16 nearest within 3 km; the one seen from left out)
+    // colours —, a thin white line round each and from its camera to its corners; the 16 nearest within 3 km. Seen from a photo,
+    // none: the others' frames stood in the very view compared with it — ten photos of one house, their pictures and rays over it
+    // (e2e drone-scan, 10 Dec 2026))
     const photos: { key: string; corners: [number, number, number][]; opacity: number; bitmap: ImageBitmap }[] = [];
-    const near = photoFeats
+    const near = (photoView.id ? [] : photoFeats)
       .flatMap((f) => {
         const P = f.id === photoView.id ? null : gis.photoOf(f.id, (lat, lon) => N(lat, lon), groundAt);
         return P ? [{ f, P, d: Math.hypot(P.p[0] - C.p0[0], P.p[1] - C.p0[1], P.p[2] - C.p0[2]) }] : [];
@@ -8384,7 +8381,8 @@ async function main() {
     // e2e drone-play, 10 Dec —; its line stays)
     const playing = !!trackPlayback.pose();
     const aboard = playing && settings.subjectView === "aboard" && String(settings.target).startsWith("drn:");
-    const nVeil = playing ? 0 : packed.nVeil;
+    // (and while seen from a photo: its veil stood orange over the view compared with the picture — e2e drone-scan, 10 Dec 2026)
+    const nVeil = playing || photoView.id ? 0 : packed.nVeil;
     pass.frame = { right: C.right, up: C.up, fwd: C.fwd, fov: settings.fov, ...packed, nVeil, fadeNear: aboard ? 30 : 0, photos };
     renderer.gisLinesShown = packed.nSegs > 0 || nVeil > 0 || photos.length > 0;
   };
@@ -11830,7 +11828,7 @@ async function main() {
     // (a GIS track played — PLAN-DRONE-AAA D2 —: its clock stepped by the game's before the camera is placed, the drone's pose the
     // one of the instant this frame shows; stopped with the game's time)
     frameGuard.run("drone playback", () =>
-      trackPlayback.frame(session.paused || session.frozen || !settings.animate || replay.active ? 0 : dt),
+      droneSession.frame(session.paused || session.frozen || !settings.animate || replay.active ? 0 : dt),
     );
     frameGuard.run("flight", () => {
       if (session.runs) {

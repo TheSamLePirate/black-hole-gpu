@@ -1,0 +1,78 @@
+{
+ "domain": "track",
+ "text": "a drone's flight played (PLAN-DRONE-AAA D6): gis/drone-session.ts — the stops, the camera put on the drone and given back, « heure du vol » —, gis/track-playback.ts — ▶, ⏸, ⌫, the time dragged, the settings, the frame, the pose published, the layers pruned (the director's cuts are track-play's, unit-tested: out)",
+ "date": "2026-12-10T09:23:11.851Z",
+ "commit": "5fb06063d",
+ "dirty": true,
+ "host": "MacBook-Pro-de-olivier",
+ "mutants": 76,
+ "killed": 76,
+ "score": 1,
+ "threshold": 0.9,
+ "verify": [
+  "bun test tests/verify/track-play-explore.test.ts -t TRK-1…6 and the machine"
+ ],
+ "equivalent": [
+  {
+   "id": "statement-removed:gis/drone-session.ts:94:DroneSession.aim:this.viewSet = null;",
+   "file": "src/gis/drone-session.ts",
+   "line": 94,
+   "why": "read only at a release that has a « was » — set by an aim of the same playback, which sets viewSet below it"
+  },
+  {
+   "id": "comparison-flipped:gis/drone-session.ts:120:DroneSession.sceneDate:Math.abs(now - ms) >= 1000",
+   "file": "src/gis/drone-session.ts",
+   "line": 120,
+   "why": "sceneDate's « a second or more off »: a date exactly 1 s off set now or at the next frame"
+  },
+  {
+   "id": "statement-removed:gis/track-playback.ts:160:TrackPlayback.play:this.keep(featureId, p);",
+   "file": "src/gis/track-playback.ts",
+   "line": 160,
+   "why": "the refusal's keep: a refusal changes neither its settings nor its time"
+  },
+  {
+   "id": "statement-removed:gis/track-playback.ts:183:TrackPlayback.stop:this.gen++;",
+   "file": "src/gis/track-playback.ts",
+   "line": 183,
+   "why": "an older preparation's outcome reaching an idle player changes nothing (ready, refuse act on « preparing »); a new ▶ that prepares bumps the generation itself"
+  },
+  {
+   "id": "guard-disabled:gis/track-playback.ts:194:TrackPlayback.release:this.active === null",
+   "file": "src/gis/track-playback.ts",
+   "line": 194,
+   "why": "a release with nothing active: the session's aim(null) finds no « was », no date to give back"
+  },
+  {
+   "id": "guard-disabled:gis/track-playback.ts:229:TrackPlayback.frame:this.d.trackOf(id) !== p.track",
+   "file": "src/gis/track-playback.ts",
+   "line": 229,
+   "why": "a track gone is stopped at once by the GIS's change (prune — TRK-5 checks it at the removal); this guard is for a track's object changed under it, which the GIS's cache never does"
+  },
+  {
+   "id": "statement-removed:gis/track-playback.ts:230:TrackPlayback.frame:this.stop(\"its track gone\");",
+   "file": "src/gis/track-playback.ts",
+   "line": 230,
+   "why": "as the guard above"
+  },
+  {
+   "id": "guard-disabled:gis/track-playback.ts:239:TrackPlayback.frame:p.state !== was",
+   "file": "src/gis/track-playback.ts",
+   "line": 239,
+   "why": "it guards `told()` alone (its twin with `sinceKept` is out, a save's cadence)"
+  },
+  {
+   "id": "guard-disabled:gis/track-playback.ts:284:TrackPlayback.prune:!exists(id)",
+   "file": "src/gis/track-playback.ts",
+   "line": 284,
+   "why": "the players of tracks gone dropped: memory only — player() asks trackOf first"
+  },
+  {
+   "id": "statement-removed:gis/track-playback.ts:284:TrackPlayback.prune:this.players.delete(id);",
+   "file": "src/gis/track-playback.ts",
+   "line": 284,
+   "why": "as the guard above"
+  }
+ ],
+ "survivors": []
+}

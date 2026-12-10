@@ -760,6 +760,52 @@ const COMBAT_DOMAIN: Domain = {
     ),
 };
 
+const TRACK_DOMAIN: Domain = {
+  id: "track",
+  text:
+    "a drone's flight played (PLAN-DRONE-AAA D6): gis/drone-session.ts — the stops, the camera put on the drone and given back, " +
+    "« heure du vol » —, gis/track-playback.ts — ▶, ⏸, ⌫, the time dragged, the settings, the frame, the pose published, the layers " +
+    "pruned (the director's cuts are track-play's, unit-tested: out)",
+  threshold: 0.9,
+  verify: [["bun", "test", "tests/verify/track-play-explore.test.ts", "-t", "TRK-1…6 and the machine"]],
+  equivalent: {
+    "DroneSession.aim:this.viewSet = null":
+      "read only at a release that has a « was » — set by an aim of the same playback, which sets viewSet below it",
+    "comparison-flipped:gis/drone-session.ts": "sceneDate's « a second or more off »: a date exactly 1 s off set now or at the next frame",
+    "TrackPlayback.play:this.keep(featureId, p)": "the refusal's keep: a refusal changes neither its settings nor its time",
+    "TrackPlayback.stop:this.gen++":
+      "an older preparation's outcome reaching an idle player changes nothing (ready, refuse act on « preparing »); a new ▶ " +
+      "that prepares bumps the generation itself",
+    "TrackPlayback.frame:p.state !== was": "it guards `told()` alone (its twin with `sinceKept` is out, a save's cadence)",
+    "TrackPlayback.release:this.active === null":
+      "a release with nothing active: the session's aim(null) finds no « was », no date to give back",
+    "TrackPlayback.frame:this.d.trackOf(id) !== p.track":
+      "a track gone is stopped at once by the GIS's change (prune — TRK-5 checks it at the removal); this guard is for a " +
+      "track's object changed under it, which the GIS's cache never does",
+    'TrackPlayback.frame:this.stop("its track gone")': "as the guard above",
+    "TrackPlayback.prune:!exists(id)": "the players of tracks gone dropped: memory only — player() asks trackOf first",
+    "TrackPlayback.prune:this.players.delete(id)": "as the guard above",
+  },
+  // (out, as words: `told()` and `refresh()` tell the interface, `cut()` the camera's spectator and head — no state of the playback —;
+  // the time kept every 120 frames — `sinceKept` — a save's cadence; the director's lines — its cuts, track-play's, unit-tested)
+  mutants: (read) => {
+    const file = "src/gis/track-playback.ts";
+    const director = new Set(
+      read(file)
+        .split("\n")
+        .flatMap((l, i) => (/director|this\.dir\b/.test(l) ? [i + 1] : [])),
+    );
+    return [
+      ...["DroneSession.now", "DroneSession.stop", "DroneSession.frame", "DroneSession.aim", "DroneSession.sceneDate"].flatMap((f) =>
+        stepMutants(read, "src/gis/drone-session.ts", f, { words: /refresh\(\)|cut\(\)/ }),
+      ),
+      ...["play", "pause", "stop", "release", "seek", "set", "frame", "pose", "prune"]
+        .flatMap((f) => stepMutants(read, file, `TrackPlayback.${f}`, { words: /told\(\)/ }))
+        .filter((m) => !director.has(Number(/track-playback\.ts:(\d+):/.exec(m.id)?.[1]))),
+    ].filter((m) => !/sinceKept/.test(m.id));
+  },
+};
+
 const SESSION_DOMAIN: Domain = {
   id: "session",
   text: "who holds the flight: game/session.ts (paused in a room, the refcounted holders, holder)",
@@ -878,6 +924,7 @@ export const DOMAINS: Domain[] = [
   CAMERA_RELEASE_DOMAIN,
   CRAFT_GUARDS_DOMAIN,
   INPUT_DOMAIN,
+  TRACK_DOMAIN,
 ];
 
 /** The explorers no domain mutates, and why (tests/mutate-domains.test.ts: every other explorer is in a domain's verify). */

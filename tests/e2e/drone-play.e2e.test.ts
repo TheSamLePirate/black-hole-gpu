@@ -301,10 +301,21 @@ test.skipIf(!E2E)(
       await app.js("(__bh.gis.track.set({ view: 'director', speed: 2, loop: true }), __bh.gis.track.seek(0), __bh.gis.track.play())");
       await app.waitOptional("(__bh.touch(), __bh.gis.track.active()?.state === 'playing')", 60_000);
       const shots: string[] = [];
+      // (the director's shot and the camera's view read together, in one call: read apart, a cut fell between them — run of
+      // 10 Dec 2026, « around » read, then « chase » —; every sample's pair must agree)
+      const VIEW_OF: Record<string, string> = { gimbal: "aboard", chase: "chase", around: "around", tower: "tower" };
+      const off: string[] = [];
+      let samples = 0;
       const t8 = performance.now();
       while (performance.now() - t8 < 14_000) {
-        const r = await active();
-        const s = (r as unknown as { shot: string | null } | null)?.shot ?? null;
+        const pair = await app.js<{ shot: string | null; sv: string } | null>(
+          "(r => r && { shot: r.shot, sv: __bh.settings.subjectView })(__bh.gis.track.active())",
+        );
+        const s = pair?.shot ?? null;
+        if (pair && s) {
+          samples++;
+          if (pair.sv !== VIEW_OF[s]) off.push(`${s}/${pair.sv}`);
+        }
         if (s && s !== shots.at(-1)) {
           shots.push(s);
           await app.shot(`${OUT}/8-director-${shots.length}-${s}.png`);
@@ -312,16 +323,20 @@ test.skipIf(!E2E)(
         await Bun.sleep(250);
       }
       const sv = await app.js<string>("__bh.settings.subjectView");
-      console.log(`  director: ${shots.join(" → ")} (the camera's view now: ${sv})`);
+      const end8 = await app.js<{ state: string; why: string | null } | null>(
+        "(r => r && { state: r.state, why: r.why })(__bh.gis.track.list()[0])",
+      );
+      console.log(`  director: ${shots.join(" → ")} (the camera's view now: ${sv}; the playback ${JSON.stringify(end8)})`);
       check(shots.length >= 3, `the director cut at least twice in 28 s of the flight (${shots.length} shots)`);
       check(
         shots.every((s, i) => i === 0 || s !== shots[i - 1]) && shots.every((s) => ["gimbal", "chase", "around", "tower"].includes(s)),
         "each cut to another of the drone's views",
       );
       check(
-        sv === ({ gimbal: "aboard", chase: "chase", around: "around", tower: "tower" } as Record<string, string>)[shots.at(-1) ?? ""],
-        `the camera in the director's shot (${sv})`,
+        samples >= Math.max(3, shots.length) && off.length === 0,
+        `the camera in the director's shot at every sample (${samples} samples${off.length ? `, off: ${off.join(", ")}` : ""})`,
       );
+      check(end8?.state === "playing" && !end8.why, `the playback still on, stopped by nothing (${JSON.stringify(end8)})`);
       await app.js("(__bh.gis.track.stop(), __bh.gis.track.set({ view: 'gimbal', speed: 1, loop: false }))");
       await app.stepDone("réalisateur", problems.length === 0);
 

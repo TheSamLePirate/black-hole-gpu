@@ -2,6 +2,7 @@ import { afterAll, expect, test } from "bun:test";
 import { mkdirSync } from "node:fs";
 import { readDronePackage } from "../../src/gis/drone-package";
 import { unzip } from "../../src/gis/zip";
+import { axisOf, enuOf, photoRange, scanMesh } from "./lib/scan-ray";
 import { App, E2E, stopServer } from "./lib/app";
 import { alignGrids, type Grid, gridOf } from "./lib/photo-align";
 import { type Pixels, readPng } from "./lib/png";
@@ -434,8 +435,25 @@ test.skipIf(!E2E)(
 
       // ---------------------------------------------------------------- 8
       await app.step("8 · les photos");
-      const shots8: { name: string; dx: number; dy: number; deg: number; r: number; r0: number; cross?: number }[] = [];
-      const grids8: { a: Grid; b: Grid }[] = [];
+      const shots8: {
+        name: string;
+        source: string;
+        dx: number;
+        dy: number;
+        deg: number;
+        r: number;
+        r0: number;
+        cross?: number;
+        range: number;
+        limit: number;
+      }[] = [];
+      // (what a photo looks at: the range along its axis to the scan's finest mesh — tests/e2e/lib/scan-ray.ts —; its axis missing
+      // the scan, or meeting it within NEAR_M, not compared: there its place weighs more than its angles, and the scan's texels are
+      // larger than the photo's — run of 10 Dec 2026: photos 6 and 7 of a descent to a roof, 7.4 and 5.2 m from it, correlated
+      // 0.07 and 0.04 against 0.3–0.4 from 12–18 m)
+      const NEAR_M = 8;
+      const mesh = pkg.manifest.photos.length ? await scanMesh(files, S) : null;
+      const grids8: { a: Grid; b: Grid; M: (typeof pkg.manifest.photos)[number] }[] = [];
       if (!pkg.manifest.photos.length) console.log("  (no photo in this package: the step passed by)");
       else {
         type Row = { id: string; name: string; pose: { vfov: number } | null; picture: boolean };
@@ -443,6 +461,19 @@ test.skipIf(!E2E)(
         check(rows.length === pkg.manifest.photos.length, `its ${pkg.manifest.photos.length} photos listed (${rows.length})`);
         for (const [i, row] of rows.entries()) {
           const tag = `photo ${i + 1}`;
+          const M = pkg.manifest.photos.find((p) => p.name === row.name);
+          if (!M || !mesh) {
+            check(false, `${tag}: its manifest's photo (${row.name})`);
+            continue;
+          }
+          // (a photo of the flight looking elsewhere — the valley, the sky —, or too near: said, not compared with the scan)
+          const range = photoRange(mesh, S, M);
+          if (range === null || range < NEAR_M) {
+            console.log(
+              `  ${tag} (${M.source}): ${range === null ? "its axis misses the scan" : `the scan ${range.toFixed(1)} m ahead, within ${NEAR_M} m`} — not compared`,
+            );
+            continue;
+          }
           check(
             (await app.js<string | null>(`__bh.gis.photos.view(${JSON.stringify(row.id)}, { opacity: 0, wipe: 1 })`)) === null,
             `seen from ${tag}`,
@@ -470,29 +501,44 @@ test.skipIf(!E2E)(
           const a = gridOf(Ph, box, Ph.width / iw, step, skip),
             b = gridOf(Rn, box, Rn.width / iw, step, skip);
           const al = alignGrids(a, b, 15);
-          grids8.push({ a, b });
+          grids8.push({ a, b, M });
           const deg = (Math.hypot(al.dx, al.dy) * step * row.pose.vfov) / box.h;
-          shots8.push({ name: row.name, dx: al.dx * step, dy: al.dy * step, deg, r: al.r, r0: al.r0 });
+          const source = M.source;
+          // (posed by the reconstruction the scan came from: within 1°; by the flight's telemetry — GNSS, barometer, gimbal —: its
+          // angles' uncertainty and its place's seen from the scan's range, together — the manifest's uncertaintyDeg and uncertaintyM
+          // (10 Dec 2026: 1.3 m in height, the June scan's own against the track, is 6° at 12 m))
+          const limit = source === "telemetry" ? Math.hypot(M.uncertaintyDeg ?? 3, Math.atan((M.uncertaintyM ?? 0) / range) / D) : 1;
+          shots8.push({ name: row.name, source, dx: al.dx * step, dy: al.dy * step, deg, r: al.r, r0: al.r0, range, limit });
           console.log(
-            `  ${tag}: the view under it against the photo — best shift ${al.dx * step}, ${al.dy * step} px (${deg.toFixed(2)}°), correlation ${al.r.toFixed(3)} there, ${al.r0.toFixed(3)} unshifted`,
+            `  ${tag} (${source}, the scan ${range.toFixed(1)} m ahead): the view under it against the photo — best shift ${al.dx * step}, ${al.dy * step} px (${deg.toFixed(2)}°), correlation ${al.r.toFixed(3)} there, ${al.r0.toFixed(3)} unshifted`,
           );
           // (a real photo against a mesh's render correlates low — its gravel, leaves and light the mesh has not: 0.13–0.23 on a
           // real scan, 10 Dec 2026 —; the witness that it means something is the next check, against the other poses' views)
           check(al.r > 0.1, `${tag}: the view under it like the photo (correlation ${al.r.toFixed(3)})`);
-          check(deg < 1, `${tag}: within 1° of it (${deg.toFixed(2)}°)`);
+          check(deg < limit, `${tag}: within ${limit.toFixed(2)}° of it (${deg.toFixed(2)}°)`);
           await app.js("__bh.gis.photos.close()");
         }
         // (the negative witness on the real data: each photo against the views under the other photos — the same place, other
-        // poses —: less alike than against its own)
-        if (grids8.length >= 2)
-          for (const [i, g] of grids8.entries()) {
-            const cross = Math.max(...grids8.filter((_, j) => j !== i).map((o) => alignGrids(g.a, o.b, 15).r));
-            shots8[i]!.cross = cross;
-            check(
-              shots8[i]!.r > cross,
-              `photo ${i + 1}: more like the view under it than the others' (${shots8[i]!.r.toFixed(3)} > ${cross.toFixed(3)})`,
-            );
-          }
+        // poses: more than 5 m away or their axes 15° apart; two shots of one descent, 3.6 m apart on one axis, are one view —:
+        // less alike than against its own)
+        const apart = (p: (typeof grids8)[number]["M"], q: (typeof grids8)[number]["M"]) => {
+          const d = enuOf(p, q);
+          const u = axisOf(p.yaw, p.pitch),
+            v = axisOf(q.yaw, q.pitch);
+          const cos = u[0] * v[0] + u[1] * v[1] + u[2] * v[2];
+          return Math.hypot(...d) > 5 || Math.acos(Math.min(1, cos)) / D > 15;
+        };
+        for (const [i, g] of grids8.entries()) {
+          const others = grids8.filter((o, j) => j !== i && apart(g.M, o.M));
+          if (!others.length) continue;
+          const rs = others.map((o) => ({ name: o.M.name, r: alignGrids(g.a, o.b, 15).r }));
+          const top = rs.reduce((x, y) => (y.r > x.r ? y : x));
+          shots8[i]!.cross = top.r;
+          check(
+            shots8[i]!.r > top.r,
+            `${shots8[i]!.name}: more like the view under it than the others' (${shots8[i]!.r.toFixed(3)} > ${top.r.toFixed(3)}, ${top.name}'s)`,
+          );
+        }
       }
       await Bun.write(`${OUT}/photos.json`, JSON.stringify(shots8, null, 1));
       await app.stepDone(`${shots8.length} photo(s)`, problems.length === 0);

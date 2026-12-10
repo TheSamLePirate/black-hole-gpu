@@ -133,10 +133,15 @@ export class TrackPlayback {
     const p = this.player(featureId);
     if (!p) return "not a timed track (or the geoid not loaded yet)";
     if (this.active && this.active !== featureId) this.stop();
-    const was = p.state;
     p.play();
     this.active = featureId;
-    if (was !== "paused") {
+    // (prepared only when it starts again — idle, ended, refused —: ▶ on one playing re-prepared it while it played, and that
+    // preparation's failure let it go still « playing » — the explorer, 10 Dec 2026; paused or playing, ▶ puts the camera back on
+    // the drone, else a ▶ after the camera was taken elsewhere was stopped at the next frame)
+    if (p.state !== "preparing") {
+      if (p.set.view === "director" && this.dir.shot) this.d.camera(featureId, this.dir.shot);
+      else this.aim(featureId, p, true);
+    } else {
       this.missing = null;
       const g = ++this.gen;
       this.dir = { shot: null, k: 0, next: 0, at: 0 };
@@ -172,16 +177,18 @@ export class TrackPlayback {
     return this.row(id);
   }
   /** Stopped (⌫, the layer removed, the GIS hidden, the camera taken off the drone): the camera left where it is. */
-  stop(): void {
+  stop(why: string | null = null): void {
     const id = this.active;
     const p = id ? this.players.get(id) : null;
     this.gen++;
     if (id && p) {
       p.stop();
+      // (a stop the player did not ask — the GIS hidden, the camera taken off the drone, its layer removed —: said in its row)
+      p.why = why;
       this.keep(id, p);
     }
     this.release();
-    if (id) this.told();
+    this.told();
   }
   private release() {
     if (this.active === null) return;
@@ -220,7 +227,7 @@ export class TrackPlayback {
     if (!id || !p) return;
     // (its track gone — the layer removed —: stopped)
     if (this.d.trackOf(id) !== p.track) {
-      this.stop();
+      this.stop("its track gone");
       return;
     }
     const was = p.state;
@@ -275,6 +282,6 @@ export class TrackPlayback {
   /** players of tracks no longer there dropped (the layers changed) */
   prune(exists: (featureId: string) => boolean) {
     for (const id of [...this.players.keys()]) if (!exists(id)) this.players.delete(id);
-    if (this.active && !exists(this.active)) this.stop();
+    if (this.active && !exists(this.active)) this.stop("its layer removed");
   }
 }

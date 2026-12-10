@@ -135,10 +135,10 @@
    "failures": 0,
    "skipped": 0,
    "time": 0,
-   "at": "2026-12-10T06:50:23.767Z",
-   "rev": "297a4cb43+changes",
+   "at": "2026-12-10T08:32:59.454Z",
+   "rev": "5fb06063d+changes",
    "failed": [],
-   "digest": "c142c42c03e950d5",
+   "digest": "1a8c1c56ad84cc2a",
    "inputs": 205
   },
   "a320-ground-explore.test.ts": {
@@ -278,11 +278,11 @@
    "tests": 1,
    "failures": 0,
    "skipped": 0,
-   "time": 477.46,
-   "at": "2026-12-10T04:19:16.772Z",
-   "rev": "56e49b54e+changes",
+   "time": 473.15,
+   "at": "2026-12-10T08:32:59.454Z",
+   "rev": "5fb06063d+changes",
    "failed": [],
-   "digest": "ccb77daddc0373eb",
+   "digest": "e6c166f9800addc1",
    "inputs": 306
   },
   "modes-explore.test.ts": {
@@ -290,11 +290,11 @@
    "tests": 3,
    "failures": 0,
    "skipped": 0,
-   "time": 0.02,
-   "at": "2026-12-10T06:50:23.767Z",
-   "rev": "297a4cb43+changes",
+   "time": 0.08,
+   "at": "2026-12-10T08:32:59.454Z",
+   "rev": "5fb06063d+changes",
    "failed": [],
-   "digest": "bff61274dd05ec52",
+   "digest": "505062985d57aef3",
    "inputs": 5
   },
   "protections-explore.test.ts": {
@@ -350,11 +350,11 @@
    "tests": 4,
    "failures": 0,
    "skipped": 0,
-   "time": 0.22,
-   "at": "2026-12-10T06:50:23.767Z",
-   "rev": "297a4cb43+changes",
+   "time": 0.54,
+   "at": "2026-12-10T08:32:59.454Z",
+   "rev": "5fb06063d+changes",
    "failed": [],
-   "digest": "a3a1c445823a1b45",
+   "digest": "afbf71259ecbf376",
    "inputs": 6
   },
   "room-explore.test.ts": {
@@ -398,12 +398,24 @@
    "tests": 15,
    "failures": 0,
    "skipped": 0,
-   "time": 253.95,
-   "at": "2026-12-10T02:26:02.268Z",
-   "rev": "76fe45651+changes",
+   "time": 173.63,
+   "at": "2026-12-10T08:32:59.454Z",
+   "rev": "5fb06063d+changes",
    "failed": [],
-   "digest": "4c5ec9c7af146a56",
+   "digest": "469996824fc37483",
    "inputs": 305
+  },
+  "track-play-explore.test.ts": {
+   "file": "track-play-explore.test.ts",
+   "tests": 7,
+   "failures": 0,
+   "skipped": 0,
+   "time": 69.62,
+   "at": "2026-12-10T09:24:51.706Z",
+   "rev": "5fb06063d+changes",
+   "failed": [],
+   "digest": "0360ddd438e044b3",
+   "inputs": 8
   }
  }
 }
