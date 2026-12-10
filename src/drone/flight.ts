@@ -232,6 +232,9 @@ export class DroneFlight {
     s.w.fill(0);
     s.rotor.fill(0);
     s.reversed = false;
+    // (its motors stopped: the controller's last command to them too — a drone parked kept it, read as motors commanded while
+    // disarmed until its next loop: drone-explore's deep path, 10 Dec 2026)
+    this.fc.duty.fill(0);
     this.stick.fill(null);
     // heading clockwise from north: the body's nose (x) at that azimuth — a rotation about up by (90° − heading)
     const yaw = Math.PI / 2 - p.heading;

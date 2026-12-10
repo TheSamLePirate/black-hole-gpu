@@ -38,11 +38,11 @@
    "tests": 3,
    "failures": 0,
    "skipped": 0,
-   "time": 0.02,
-   "at": "2026-12-10T18:44:38.055Z",
-   "rev": "fa0a6385b+changes",
+   "time": 0.01,
+   "at": "2026-12-10T20:11:49.946Z",
+   "rev": "39306e54f+changes",
    "failed": [],
-   "digest": "54da77a37a1b24bb",
+   "digest": "b640bbcc9d6d2c14",
    "inputs": 8
   },
   "mission-explore.test.ts": {
@@ -62,11 +62,11 @@
    "tests": 3,
    "failures": 0,
    "skipped": 0,
-   "time": 36.87,
-   "at": "2026-12-10T19:01:07.325Z",
-   "rev": "55940f166+changes",
+   "time": 53.86,
+   "at": "2026-12-10T20:11:49.946Z",
+   "rev": "39306e54f+changes",
    "failed": [],
-   "digest": "7f50a119aa96f291",
+   "digest": "8fd43ee825efb368",
    "inputs": 109
   },
   "session-explore.test.ts": {
@@ -135,10 +135,10 @@
    "failures": 0,
    "skipped": 0,
    "time": 0,
-   "at": "2026-12-10T19:01:07.325Z",
-   "rev": "55940f166+changes",
+   "at": "2026-12-10T19:14:18.522Z",
+   "rev": "39306e54f+changes",
    "failed": [],
-   "digest": "797bd5130176dd9f",
+   "digest": "2cd2f2ac2fcab4b3",
    "inputs": 206
   },
   "a320-ground-explore.test.ts": {
@@ -146,11 +146,11 @@
    "tests": 4,
    "failures": 0,
    "skipped": 0,
-   "time": 21.36,
-   "at": "2026-12-10T19:01:07.325Z",
-   "rev": "55940f166+changes",
+   "time": 29.98,
+   "at": "2026-12-10T20:11:49.946Z",
+   "rev": "39306e54f+changes",
    "failed": [],
-   "digest": "1f6e6d0c88f9127c",
+   "digest": "d23bf679e1f2cf65",
    "inputs": 178
   },
   "a320-phases-explore.test.ts": {
@@ -170,11 +170,11 @@
    "tests": 4,
    "failures": 0,
    "skipped": 0,
-   "time": 36.32,
-   "at": "2026-12-10T19:01:07.325Z",
-   "rev": "55940f166+changes",
+   "time": 56.6,
+   "at": "2026-12-10T20:11:49.946Z",
+   "rev": "39306e54f+changes",
    "failed": [],
-   "digest": "e049896ff67c89cb",
+   "digest": "c74130b8bb389117",
    "inputs": 99
   },
   "eva-explore.test.ts": {
@@ -182,11 +182,11 @@
    "tests": 3,
    "failures": 0,
    "skipped": 0,
-   "time": 3.23,
-   "at": "2026-12-10T19:01:07.325Z",
-   "rev": "55940f166+changes",
+   "time": 3.65,
+   "at": "2026-12-10T20:11:49.946Z",
+   "rev": "39306e54f+changes",
    "failed": [],
-   "digest": "fd08dfe15bf4e950",
+   "digest": "fbcf6a1895225d12",
    "inputs": 99
   },
   "activities-explore.test.ts": {
@@ -194,11 +194,11 @@
    "tests": 6,
    "failures": 0,
    "skipped": 0,
-   "time": 23.96,
-   "at": "2026-12-10T19:01:07.325Z",
-   "rev": "55940f166+changes",
+   "time": 35.33,
+   "at": "2026-12-10T20:11:49.946Z",
+   "rev": "39306e54f+changes",
    "failed": [],
-   "digest": "c0953f5e3e2308ef",
+   "digest": "a931b8669d9bf250",
    "inputs": 204
   },
   "pcd-explore.test.ts": {
@@ -218,11 +218,11 @@
    "tests": 8,
    "failures": 0,
    "skipped": 0,
-   "time": 67.02,
-   "at": "2026-12-10T19:01:07.325Z",
-   "rev": "55940f166+changes",
+   "time": 93.4,
+   "at": "2026-12-10T20:11:49.946Z",
+   "rev": "39306e54f+changes",
    "failed": [],
-   "digest": "acc356bbe452c684",
+   "digest": "e2320db721cc3e53",
    "inputs": 98
   },
   "crew-explore.test.ts": {
@@ -230,11 +230,11 @@
    "tests": 20,
    "failures": 0,
    "skipped": 0,
-   "time": 39.93,
-   "at": "2026-12-10T19:01:07.325Z",
-   "rev": "55940f166+changes",
+   "time": 68.7,
+   "at": "2026-12-10T20:11:49.946Z",
+   "rev": "39306e54f+changes",
    "failed": [],
-   "digest": "fb09c4b7c1e4837d",
+   "digest": "56146021bf1f6971",
    "inputs": 99
   },
   "camera-release-explore.test.ts": {
@@ -242,11 +242,11 @@
    "tests": 3,
    "failures": 0,
    "skipped": 0,
-   "time": 27.2,
-   "at": "2026-12-10T19:01:07.325Z",
-   "rev": "55940f166+changes",
+   "time": 39.88,
+   "at": "2026-12-10T20:11:49.946Z",
+   "rev": "39306e54f+changes",
    "failed": [],
-   "digest": "496f86eb6132e531",
+   "digest": "19cc590b3d0502e4",
    "inputs": 111
   },
   "aar-law-explore.test.ts": {
@@ -278,11 +278,11 @@
    "tests": 1,
    "failures": 0,
    "skipped": 0,
-   "time": 492.9,
-   "at": "2026-12-10T19:01:07.325Z",
-   "rev": "55940f166+changes",
+   "time": 548.15,
+   "at": "2026-12-10T20:11:49.946Z",
+   "rev": "39306e54f+changes",
    "failed": [],
-   "digest": "eb4d18b56782e011",
+   "digest": "76fdedce510c77d8",
    "inputs": 308
   },
   "modes-explore.test.ts": {
@@ -302,11 +302,11 @@
    "tests": 3,
    "failures": 0,
    "skipped": 0,
-   "time": 11.41,
-   "at": "2026-12-10T19:01:07.325Z",
-   "rev": "55940f166+changes",
+   "time": 15.21,
+   "at": "2026-12-10T20:11:49.946Z",
+   "rev": "39306e54f+changes",
    "failed": [],
-   "digest": "6578fcc783f516a0",
+   "digest": "18e33837a42ef444",
    "inputs": 178
   },
   "fleet-explore.test.ts": {
@@ -374,11 +374,11 @@
    "tests": 4,
    "failures": 0,
    "skipped": 0,
-   "time": 0.16,
-   "at": "2026-12-10T15:10:20.336Z",
-   "rev": "f7d832ec1+changes",
+   "time": 0.14,
+   "at": "2026-12-10T19:14:18.522Z",
+   "rev": "39306e54f+changes",
    "failed": [],
-   "digest": "5def799bc01ae9ae",
+   "digest": "83bfcd32a32fc990",
    "inputs": 11
   },
   "input-explore.test.ts": {
@@ -398,11 +398,11 @@
    "tests": 15,
    "failures": 0,
    "skipped": 0,
-   "time": 188.41,
-   "at": "2026-12-10T19:01:07.325Z",
-   "rev": "55940f166+changes",
+   "time": 208.74,
+   "at": "2026-12-10T20:11:49.946Z",
+   "rev": "39306e54f+changes",
    "failed": [],
-   "digest": "e9ab65e070315638",
+   "digest": "6d2753ca35f4e940",
    "inputs": 307
   },
   "track-play-explore.test.ts": {
@@ -416,6 +416,18 @@
    "failed": [],
    "digest": "ae2cb1839850c2d3",
    "inputs": 8
+  },
+  "drone-explore.test.ts": {
+   "file": "drone-explore.test.ts",
+   "tests": 5,
+   "failures": 0,
+   "skipped": 0,
+   "time": 61.48,
+   "at": "2026-12-10T20:11:49.946Z",
+   "rev": "39306e54f+changes",
+   "failed": [],
+   "digest": "43faee40aef11877",
+   "inputs": 17
   }
  }
 }

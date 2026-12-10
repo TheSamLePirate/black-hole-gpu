@@ -91,8 +91,9 @@ export function droneApi(c: CameraController, taken: () => void = () => {}): Dro
         flying: A.crashFlip ? "turtle" : A.angleMode ? "angle" : A.horizonMode ? "horizon" : "acro",
         armingDisabled: A.reasons().map((r) => ARMING_DISABLED_NAMES[r]),
         onGround: F.onGround,
-        lat: g.lat,
-        lon: g.lon,
+        // (geodetic() in radians)
+        lat: g.lat * d,
+        lon: g.lon * d,
         h: g.h,
         agl: F.heightOverGround(),
         heightOverHomeM: g.h - R.homeH,

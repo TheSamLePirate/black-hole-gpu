@@ -382,10 +382,11 @@ function flightInfo(this: CameraController): FlightInfo {
     properTime: this.properTime,
     // (the drone flown — PLAN-DRONE-SIM-AAA —: landed while its frame touches the ground, its own contact — drone/flight.ts —, the
     // controller's `landed` left to the craft it flies: set down on a runway from a landed jet, it had read as a lift-off)
-    landed: this.landed || !!this.droneRun?.flight.onGround,
+    // (only the drone flown: one left parked on the ground — DS2f — says nothing of the craft flown)
+    landed: this.landed || (this.flownDrone() && !!this.droneRun?.flight.onGround),
     /** the body landed on */
     landedOn:
-      this.landed || this.droneRun?.flight.onGround
+      this.landed || (this.flownDrone() && this.droneRun?.flight.onGround)
         ? (this.nearestBody(blToCartesian(cam.r, cam.theta, cam.phi), this.nowTime()) ?? null)
         : null,
     // directions in camera coordinates, and the ship's axes

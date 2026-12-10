@@ -12,6 +12,9 @@ export default {
   // (its keys — DS2e —: F, U, ⇧X)
   "F · U · ⇧X (drone)": "F · U · ⇧X (drone)",
   "No drone flown": "Aucun drone piloté",
+  "Drone FPV": "Drone FPV",
+  "A 5-inch FPV quad, 650 g, flown by its own Betaflight controller — chosen, it waits on the ground 3 m before the camera, disarmed (U arms it)":
+    "Un quadricoptère FPV de 5 pouces, 650 g, piloté par son propre contrôleur Betaflight — choisi, il attend au sol 3 m devant la caméra, désarmé (U l'arme)",
   turtle: "le retournement (turtle)",
   "Fly a craft first: the drone is taken from the pilot's seat":
     "Pilotez d'abord un appareil : le drone se prend depuis le poste du pilote",

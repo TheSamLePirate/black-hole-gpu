@@ -10,7 +10,7 @@ import { dot } from "../src/math/vec3";
 import { cartToGeodetic, geodeticToCart, WGS84_A, WGS84_F } from "../src/system/ellipsoid";
 import { setGroundRelief, toBodyFixed } from "../src/system/our-surface";
 import { M_METRES } from "../src/units";
-import { flight, resetFlights, type Run } from "./helpers/flight";
+import { flight, overPlace, resetFlights, type Run, TRANQUILITY } from "./helpers/flight";
 
 const EDWARDS = { lat: 34.905, lon: -117.884 };
 const GROUND_M = 702;
@@ -131,17 +131,86 @@ describe("the drone flown by the game's frame", () => {
     expect(c.flightInfo().landedOn).toBe(null);
   });
 
-  test("another craft taken: the drone dropped; chosen again, set down anew", () => {
+  test("another craft taken in flight: the drone parked — disarmed, set down under it, its pack kept; chosen again, taken there", () => {
     const run = droneAtEdwards();
-    expect(run.c.droneRun).toBeTruthy();
-    run.c.s.vessel = "f35";
+    const c = run.c;
+    run.fly(5);
+    c.droneArm(true);
+    run.fly(0.5);
+    c.pilot.throttle = 0.7;
+    run.fly(1.5);
+    const F = c.droneRun!.flight;
+    expect(F.onGround).toBe(false);
+    const used = F.state.battery.usedMah;
+    expect(used).toBeGreaterThan(0);
+    c.s.vessel = "f35";
     run.fly(0.2);
     expect(fleet.active).toBe("f35");
-    expect(run.c.droneRun ?? null).toBe(null);
-    run.c.s.vessel = "drone";
+    // (parked: the same run, disarmed at once, on the ground under where it flew)
+    expect(c.droneRun!.flight).toBe(F);
+    expect(F.fc.arming.armed).toBe(false);
+    expect(F.onGround).toBe(true);
+    const at = F.position();
+    // (the craft flown answers for itself: the drone parked gives neither its ground contact nor its lens nor its OSD)
+    expect(c.flightInfo().landed).toBe(c.landed);
+    expect(c.droneOsdState()).toBe(null);
+    c.s.shipMount = "cockpit";
+    expect(c.droneLens(16 / 10)).toBe(null);
+    expect(c.droneSystem("arm")).toBe("No drone flown");
+    c.s.vessel = "drone";
     run.fly(0.2);
     expect(fleet.active).toBe("drone");
-    expect(run.c.droneRun!.flight.ground.known).toBe(true);
+    const p = F.position();
+    expect(c.droneRun!.flight).toBe(F);
+    expect(Math.hypot(p[0] - at[0], p[1] - at[1], p[2] - at[2])).toBeLessThan(0.05);
+    expect(F.state.battery.usedMah).toBeCloseTo(used, 6);
+    expect(F.fc.arming.armed).toBe(false);
+  });
+
+  test("a drone left farther than 20 km: chosen again, set down anew before the camera (the witness of the one kept)", () => {
+    const run = droneAtEdwards();
+    const c = run.c;
+    const F = c.droneRun!.flight;
+    c.s.vessel = "f35";
+    run.fly(0.2);
+    // (the parked drone carried 0.3° north — 33 km — while the jet is flown)
+    const g = F.geodetic();
+    F.place({ lat: g.lat + (0.3 * Math.PI) / 180, lon: g.lon, heading: 0 });
+    const far = F.position();
+    const first = c.droneRun!.home;
+    // (the jet rolled on along the runway meanwhile, and the ground there made finer: the new take-off place, its own height)
+    c.pilot.throttle = 0.7;
+    run.fly(8);
+    c.pilot.throttle = 0;
+    run.fly(1);
+    setGroundRelief("earth", () => GROUND_M + 5);
+    c.s.vessel = "drone";
+    run.fly(0.2);
+    expect(fleet.active).toBe("drone");
+    const p = F.position();
+    expect(Math.hypot(p[0] - far[0], p[1] - far[1], p[2] - far[2])).toBeGreaterThan(20_000);
+    expect(F.ground.known).toBe(true);
+    // (its take-off place the new one: its height over it 0, relaunched there — not at the far one, nor the first)
+    expect(c.droneRun!.home).not.toEqual(first);
+    expect(Math.abs(c.droneOsdState()!.heightM)).toBeLessThan(0.01);
+    c.droneRelaunch();
+    const q = F.position();
+    expect(Math.hypot(q[0] - p[0], q[1] - p[1], q[2] - p[2])).toBeLessThan(0.05);
+  });
+
+  test("relaunched after the ground was refined under it: its height over its take-off 0 again; its views' heading its nose's", () => {
+    const run = droneAtEdwards();
+    const c = run.c;
+    const R = c.droneRun!;
+    // (the relief made finer under the runway — a tile loaded — : 8 m higher there)
+    setGroundRelief("earth", () => GROUND_M + 8);
+    // (the chase's heading turned round — as after flying back the way it came)
+    R.view.h = [-R.view.h[0], -R.view.h[1]];
+    c.droneRelaunch();
+    expect(Math.abs(c.droneOsdState()!.heightM)).toBeLessThan(0.01);
+    const [f] = R.flight.localAxes();
+    const n = Math.hypot(f[0], f[1]);
+    expect((R.view.h[0] * f[0] + R.view.h[1] * f[1]) / n).toBeGreaterThan(0.999);
   });
 
   test("the Earth's ground not read yet: refused, said, the craft kept", () => {
@@ -153,5 +222,34 @@ describe("the drone flown by the game's frame", () => {
     run.fly(0.2);
     expect(fleet.active).toBe("f35");
     expect(run.msgs.some((m) => /ground to load/.test(m))).toBe(true);
+  });
+
+  test("on the Moon: refused, said, the craft kept", () => {
+    const run = overPlace("moon", TRANQUILITY.lat, TRANQUILITY.lon, 2, true, "ranger");
+    run.c.s.vessel = "drone";
+    run.fly(0.2);
+    expect(fleet.active).toBe("ranger");
+    expect(run.c.droneRun ?? null).toBe(null);
+    expect(run.msgs.some((m) => /Earth only/.test(m))).toBe(true);
+  });
+
+  test("flown as the drone from the start on the Moon: refused there, said, nothing set down", () => {
+    const run = overPlace("moon", TRANQUILITY.lat, TRANQUILITY.lon, 2, false, "drone");
+    run.fly(0.2);
+    expect(run.c.droneRun ?? null).toBe(null);
+    expect(run.msgs.some((m) => /Earth only/.test(m))).toBe(true);
+  });
+
+  test("flown as the drone from the start, its ground not in yet — then another craft taken: nothing to park, no throw", () => {
+    setGroundRelief("earth", null);
+    const g = ourGroundPose("earth", EDWARDS.lat, EDWARDS.lon, 0);
+    const run = flight({ ...g, landed: g.landed }, false, "drone");
+    run.c.onJetStart = () => {};
+    run.fly(0.2);
+    expect(run.c.droneRun ?? null).toBe(null);
+    expect(run.msgs.some((m) => /ground to load/.test(m))).toBe(true);
+    run.c.s.vessel = "f35";
+    run.fly(0.2);
+    expect(fleet.active).toBe("f35");
   });
 });

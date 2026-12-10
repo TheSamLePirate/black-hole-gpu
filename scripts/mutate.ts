@@ -762,6 +762,47 @@ const COMBAT_DOMAIN: Domain = {
     ),
 };
 
+const DRONE_DOMAIN: Domain = {
+  id: "drone",
+  text:
+    "the flown drone in the game (PLAN-DRONE-SIM-AAA DS2f): controller/droneflight.ts — taken, parked, taken back, armed, its " +
+    "modes, relaunched, its OSD's and lens's answers —, drone/api.ts — __bh.drone and TARS's tool —, ⌫'s part (release.ts)",
+  threshold: 0.9,
+  verify: [
+    ["bun", "test", "tests/verify/drone-explore.test.ts", "-t", "DSIM-1"],
+    // (what the explorer's Earth cannot show: the Moon refused, the ground not in yet, a drone left 33 km away set down anew)
+    ["bun", "test", "tests/dronesim-game.test.ts", "tests/dronesim-api.test.ts"],
+  ],
+  equivalent: {
+    "droneStart:this.pilot.throttle = 0":
+      "taken through switchVessel, which sets the throttle to idle after droneStart; at a flight's first frame (droneStep's), " +
+      "the throttle is the new flight's",
+    "droneStart:this.pilot.omega = [0, 0, 0]": "as the throttle: switchVessel's pilot.newFlight() sets omega to 0 after droneStart",
+    "droneStart:Math.hypot(p[0] - qm[0]":
+      "the keep's bound against a continuous distance: a flip changes only a drone parked exactly 20 000 m away",
+  },
+  mutants: (read) => [
+    ...[
+      "droneStart",
+      "droneSetDown",
+      "droneLeave",
+      "droneSystem",
+      "droneArmSay",
+      "droneSetMode",
+      "droneRelaunch",
+      "droneArm",
+      "flownRun",
+      "flownDrone",
+      "droneOsdState",
+      "droneLens",
+    ].flatMap((f) =>
+      // (out, as words: what is only said — the pilot's messages)
+      stepMutants(read, "src/controller/droneflight.ts", f, { words: /onPilotMessage/ }),
+    ),
+    ...stepMutants(read, "src/controller/release.ts", "releaseFlight").filter((m) => /crashflip|turtle|D\b|D\?/.test(m.before)),
+  ],
+};
+
 const TRACK_DOMAIN: Domain = {
   id: "track",
   text:
@@ -938,6 +979,7 @@ export const DOMAINS: Domain[] = [
   CRAFT_GUARDS_DOMAIN,
   INPUT_DOMAIN,
   TRACK_DOMAIN,
+  DRONE_DOMAIN,
 ];
 
 /** The explorers no domain mutates, and why (tests/mutate-domains.test.ts: every other explorer is in a domain's verify). */

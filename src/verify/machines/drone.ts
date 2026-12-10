@@ -76,3 +76,74 @@ export const DRONE_ARM_MACHINE = defineMachine<DroneArmState, DroneArmEvent>({
   events: ["rx", "lost", "relaunch"],
   transitions: T,
 });
+
+/**
+ * The flown drone in the game (PLAN-DRONE-SIM-AAA DS2f): what the pilot's entries — the keys (U, F, ⇧X, ⌫), the craft's choice,
+ * `__bh.drone`, TARS's `drone` tool — do to it, each followed by a moment of its flight. Its states: none (never taken), parked
+ * (left for another craft: disarmed, on the ground), disarmed, armed on the ground, airborne (armed, off the ground). The time it
+ * flies may lift or land it whatever the entry (« = » or the other of armed / air): the abstraction does not see the throttle's
+ * level at each loop. tests/verify/drone-explore.test.ts walks the real controller through every order of them.
+ */
+export type DroneCraftState = "none" | "parked" | "disarmed" | "armed" | "air";
+export type DroneCraftEvent =
+  | "take"
+  | "jet"
+  | "arm"
+  | "disarm"
+  | "mode"
+  | "acro"
+  | "relaunch"
+  | "release"
+  | "thrUp"
+  | "thrIdle"
+  | "wait"
+  | "turtle"
+  | "camArm"
+  | "fwd";
+
+const FLOWN = ["disarmed", "armed", "air"] as const;
+/** the entries that leave the switches as they are: the flight goes on under them */
+const PASSING: DroneCraftEvent[] = ["mode", "acro", "release", "thrUp", "thrIdle", "wait", "turtle", "fwd"];
+
+export const DRONE_CRAFT_MACHINE = defineMachine<DroneCraftState, DroneCraftEvent>({
+  id: "drone-craft",
+  text:
+    "the flown drone in the game (controller/droneflight.ts, drone/api.ts): taken, parked, armed, flown, relaunched — by the keys, " +
+    "the craft's choice, __bh.drone and TARS",
+  initial: "none",
+  states: ["none", "parked", "disarmed", "armed", "air"],
+  events: ["take", "jet", "arm", "disarm", "mode", "acro", "relaunch", "release", "thrUp", "thrIdle", "wait", "turtle", "camArm", "fwd"],
+  transitions: [
+    { from: "none", event: "take", to: ["disarmed"], note: "set down before the camera, disarmed" },
+    { from: "parked", event: "take", to: ["disarmed"], note: "taken back where it stands (or set down anew if far)" },
+    { from: "*", event: "take", to: ["="], note: "already flown" },
+    ...FLOWN.map((from) => ({ from, event: "jet" as const, to: ["parked" as const], note: "parked: disarmed at once, set down" })),
+    { from: "*", event: "jet", to: ["="] },
+    {
+      from: "disarmed",
+      event: "arm",
+      to: ["=", "armed"],
+      note:
+        "Betaflight arms at its next loop, or refuses (BOOTGRACE, THROTTLE…); never airborne in the same step — the throttle up, " +
+        "it refuses (THROTTLE); down, it does not lift",
+    },
+    { from: "armed", event: "arm", to: ["disarmed"], note: "the switch flipped off" },
+    { from: "air", event: "arm", to: ["disarmed"], note: "the switch flipped off: it falls" },
+    { from: "*", event: "arm", to: ["="], note: "no drone flown: refused" },
+    // (the arm switch set on — `__bh.camera.droneArm(true)` —: as U from disarmed; on already, the flight goes on under it)
+    { from: "disarmed", event: "camArm", to: ["=", "armed"], note: "as arm: armed at its next loop, or refused" },
+    { from: "armed", event: "camArm", to: ["=", "air"], note: "on already" },
+    { from: "air", event: "camArm", to: ["=", "armed"], note: "on already" },
+    { from: "*", event: "camArm", to: ["="], note: "no drone flown: refused" },
+    { from: "armed", event: "disarm", to: ["disarmed"] },
+    { from: "air", event: "disarm", to: ["disarmed"] },
+    { from: "*", event: "disarm", to: ["="] },
+    ...FLOWN.map((from) => ({ from, event: "relaunch" as const, to: ["disarmed" as const], note: "set down again, disarmed at once" })),
+    { from: "*", event: "relaunch", to: ["="], note: "no drone flown: refused" },
+    ...PASSING.flatMap((event) => [
+      { from: "armed" as const, event, to: ["=" as const, "air" as const], note: "the throttle up lifts it" },
+      { from: "air" as const, event, to: ["=" as const, "armed" as const], note: "the throttle down sets it on the ground" },
+      { from: "*" as const, event, to: ["=" as const] },
+    ]),
+  ],
+});

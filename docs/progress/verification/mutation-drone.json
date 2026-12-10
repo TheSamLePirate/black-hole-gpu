@@ -1,0 +1,37 @@
+{
+ "domain": "drone",
+ "text": "the flown drone in the game (PLAN-DRONE-SIM-AAA DS2f): controller/droneflight.ts — taken, parked, taken back, armed, its modes, relaunched, its OSD's and lens's answers —, drone/api.ts — __bh.drone and TARS's tool —, ⌫'s part (release.ts)",
+ "date": "2026-12-10T20:01:56.365Z",
+ "commit": "39306e54f",
+ "dirty": true,
+ "host": "MacBook-Pro-de-olivier",
+ "mutants": 45,
+ "killed": 45,
+ "score": 1,
+ "threshold": 0.9,
+ "verify": [
+  "bun test tests/verify/drone-explore.test.ts -t DSIM-1",
+  "bun test tests/dronesim-game.test.ts tests/dronesim-api.test.ts"
+ ],
+ "equivalent": [
+  {
+   "id": "comparison-flipped:controller/droneflight.ts:205:droneStart:Math.hypot(p[0] - qm[0], p[1] - qm[1], p",
+   "file": "src/controller/droneflight.ts",
+   "line": 205,
+   "why": "the keep's bound against a continuous distance: a flip changes only a drone parked exactly 20 000 m away"
+  },
+  {
+   "id": "statement-removed:controller/droneflight.ts:214:droneStart:this.pilot.throttle = 0;",
+   "file": "src/controller/droneflight.ts",
+   "line": 214,
+   "why": "taken through switchVessel, which sets the throttle to idle after droneStart; at a flight's first frame (droneStep's), the throttle is the new flight's"
+  },
+  {
+   "id": "statement-removed:controller/droneflight.ts:215:droneStart:this.pilot.omega = [0, 0, 0];",
+   "file": "src/controller/droneflight.ts",
+   "line": 215,
+   "why": "as the throttle: switchVessel's pilot.newFlight() sets omega to 0 after droneStart"
+  }
+ ],
+ "survivors": []
+}

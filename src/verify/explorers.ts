@@ -236,6 +236,21 @@ export const EXPLORERS: readonly ExplorerEntry[] = [
       "src/verify/machines/track-play.ts",
     ],
   },
+  {
+    // (PLAN-DRONE-SIM-AAA DS2f, 10 Dec 2026)
+    file: "drone-explore.test.ts",
+    title:
+      "Le drone piloté : pris, garé, repris, armé, ses modes, relancé, ⌫, les gaz, le temps — par le choix de l'appareil, les touches, __bh et TARS (DSIM-1…5, R)",
+    lot: "PLAN-DRONE-SIM-AAA DS2f",
+    guards: [
+      "src/controller/droneflight.ts",
+      "src/drone/api.ts",
+      "src/drone/flight.ts",
+      "src/drone/fc/",
+      "src/controller/release.ts",
+      "src/verify/machines/drone.ts",
+    ],
+  },
 ];
 
 /** A guard's test on a path: a prefix, or a regular expression's source when it starts with « ^ ». */

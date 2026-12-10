@@ -1423,8 +1423,11 @@ export function gameTools(h: GameHost): Tool[] {
     {
       name: "set_craft",
       description:
-        "The ship on or off (off: the free camera), and the craft flown: ranger, lander, endurance (the spacecraft), f35, a320 (the aircraft).",
-      params: { ship: { type: "boolean" }, vessel: { type: "string", enum: ["ranger", "lander", "endurance", "f35", "a320"] } },
+        "The ship on or off (off: the free camera), and the craft flown: ranger, lander, endurance (the spacecraft), f35, a320 (the aircraft), drone (the FPV quad — the drone tool arms it, sets its mode, relaunches it).",
+      params: {
+        ship: { type: "boolean" },
+        vessel: { type: "string", enum: ["ranger", "lander", "endurance", "f35", "a320", "drone"] },
+      },
       run: act((a) => {
         if (a.ship !== undefined && settings.ship !== a.ship) h.key("ship");
         if (a.vessel !== undefined && settings.vessel !== a.vessel) {

@@ -1,0 +1,405 @@
+import { afterAll, describe, expect, test } from "bun:test";
+import { type GameHost, gameTools } from "../../src/ai/game-tools";
+import { DRONE_KEEP_M } from "../../src/controller/droneflight";
+import { droneApi } from "../../src/drone/api";
+import { fleet } from "../../src/fleet";
+import { ourGroundPose } from "../../src/game/place";
+import { fromBodyFixed, setGroundRelief } from "../../src/system/our-surface";
+import { M_METRES } from "../../src/units";
+import { coverageOf, edgeKey } from "../../src/verify/coverage";
+import { DRONE_CRAFT_MACHINE, type DroneCraftEvent, type DroneCraftState } from "../../src/verify/machines/drone";
+import { flight, resetFlights, type Run } from "../helpers/flight";
+import { type ExploreAction, explore } from "./explorer";
+
+// The flown drone, explored on the REAL code (docs/PLAN-DRONE-SIM-AAA.md DS2f): the game's controller flown by its frame
+// (tests/helpers/flight.ts), an F-35 standing at Edwards on a flat ground (702 m over the ellipsoid), the drone taken from its seat
+// — and every order of the pilot's entries up to the depth: `__bh.drone.fly()` (TARS's « prends le drone »), the craft's choice
+// (settings.vessel: the jet again), the keys' actions U and F (the controller's droneSystem, as main.ts calls it), the controller's
+// own members `__bh.camera.droneArm`, `droneSetMode`, `droneRelaunch` (BH-API), TARS's `drone` tool, ⌫ (releaseFlight), the
+// throttle, the key W held (pitch down), the crash flip's switch (Betaflight's BOXCRASHFLIP, the radio's AUX), the time. Each entry
+// is followed by 0.3 s of its flight (8 kHz, Betaflight's loop); paths beyond the depth are replayed too (DEEP_PATHS). Judged by:
+//   DSIM-1:BOUNDED — no NaN; its speed, its motors' speeds, its pack's voltage within their bounds, whatever the entries;
+//   DSIM-2:ARMING — armed only with its switch on, never by an entry made with the throttle up (Betaflight's THROTTLE), never parked;
+//          disarmed through a whole step, its motors commanded nothing; the arm switch's answer says what it is;
+//   DSIM-3:BACKSPACE — ⌫ leaves no automatism on (the turtle off, said) and keeps the pilot's own choices (the mode, the arm switch);
+//   DSIM-4:MACHINE — every step is an edge of the declared machine (src/verify/machines/drone.ts DRONE_CRAFT_MACHINE);
+//   DSIM-5:ISOLATION — another craft flown: the drone parked (disarmed, its arm and turtle switches off, on the ground), none of its
+//          entries, OSD, lens or ground contact answers for the craft flown — an entry for it answers « No drone flown » and changes
+//          nothing —; taken back near enough, where it stood; flown, the craft left's ground (a jet landed, rolling) not its own;
+//   DSIM-M:MODES — F cycles Angle → Horizon → Acro → Angle; Acro set clears both;
+//   DSIM-R:RELAUNCH — relaunched (or taken): the camera's craft at once the drone, paused or not; relaunched: disarmed, on the ground
+//          where it was set down, a fresh pack, its timer and its height over its take-off at 0, the throttle at idle, the turtle off,
+//          the views' heading its nose's.
+
+// (5: taken, the boot grace passed, armed, the throttle up — airborne — and one entry more there)
+const DEPTH = Math.max(5, Number(process.env.EXPLORE_DEPTH ?? 5));
+/** The machine's edges the walk does not take within its depth, each with why (held at the ratchet: one may go, none may come). */
+const LANDING =
+  "a landing: within the depth the drone, lifted by the throttle, is never brought down in one step (0.3 s) — its descent and its " +
+  "contact are proved by tests/dronesim-flight.test.ts and tests/dronesim-game.test.ts";
+const LIFT =
+  "a lift-off by an entry other than the throttle's: armed on the ground with the throttle up is never a state reached — the " +
+  "throttle raised while armed lifts it within that step, raised before the arming makes Betaflight refuse (THROTTLE)";
+const DEEP_PATHS: DroneCraftEvent[][] = [
+  // (flown forward, parked where it stood, taken back there — not set down anew before the jet)
+  ["take", "wait", "camArm", "thrUp", "fwd", "fwd", "jet", "take", "wait"],
+  // (the turtle switched on in flight, ⌫, relaunched, the modes cycled round)
+  ["take", "wait", "arm", "thrUp", "wait", "turtle", "release", "relaunch", "mode", "mode", "mode"],
+  // (parked: every entry for it refused, nothing changed)
+  ["take", "jet", "arm", "mode", "acro", "relaunch", "camArm", "take", "jet"],
+  // (flown away, relaunched: back where it was set down, the camera with it)
+  ["take", "wait", "arm", "thrUp", "fwd", "fwd", "relaunch", "wait"],
+];
+const EDWARDS = { lat: 34.905, lon: -117.884 };
+const GROUND_M = 702;
+const STEP_S = 0.3;
+
+afterAll(() => {
+  resetFlights();
+  setGroundRelief("earth", null);
+});
+
+interface W {
+  run: Run;
+  d: ReturnType<typeof droneApi>;
+  tars: (a: Record<string, unknown>) => unknown;
+  /** what the last entry said (and a second answer it gave) */
+  said: unknown;
+  said2?: unknown;
+}
+
+const R = (w: W) => w.run.c.droneRun ?? null;
+
+function stateOf(w: W): DroneCraftState {
+  const r = R(w);
+  if (!r) return "none";
+  if (fleet.active !== "drone") return "parked";
+  if (!r.flight.fc.arming.armed) return "disarmed";
+  return r.flight.onGround ? "armed" : "air";
+}
+
+/** the entries: each as the player, the keys, __bh or TARS make it — the same actions (drone/api.ts, the controller) behind them */
+const ACTIONS: readonly (ExploreAction<W> & { id: DroneCraftEvent })[] = [
+  { id: "take", run: (w) => (w.said = w.d.fly()) },
+  // (the craft's choice, as the Settings' segmented control and TARS's set_craft write it: taken at the next frame)
+  { id: "jet", run: (w) => (w.run.c.s.vessel = "f35") },
+  // (the key U and F — main.ts droneKey —: the controller's droneSystem, `__bh.camera.droneSystem`)
+  { id: "arm", run: (w) => (w.said = w.run.c.droneSystem("arm")) },
+  { id: "mode", run: (w) => (w.said = w.run.c.droneSystem("mode")) },
+  { id: "disarm", run: (w) => (w.said = w.tars({ action: "disarm" })) },
+  // (the controller's members — BH-API —: whatever is flown)
+  { id: "acro", run: (w) => (w.said = w.run.c.droneSetMode("acro")) },
+  { id: "relaunch", run: (w) => (w.said = w.run.c.droneRelaunch()) },
+  {
+    id: "camArm",
+    run: (w) => {
+      w.said = w.run.c.droneArm(true);
+      // (and what its switch now means — `__bh.camera.droneArmSay()`)
+      w.said2 = w.run.c.droneArmSay();
+    },
+  },
+  { id: "release", run: (w) => (w.said = w.run.c.releaseFlight()) },
+  { id: "thrUp", run: (w) => (w.run.c.pilot.throttle = 0.7) },
+  { id: "thrIdle", run: (w) => (w.run.c.pilot.throttle = 0) },
+  // (Betaflight's boot grace — 5 s on the drone's time — passed)
+  { id: "wait", run: (w) => w.run.fly(5) },
+  // (the crash flip's switch — Betaflight's BOXCRASHFLIP, an AUX of the radio (DS3) —: the turtle at the next arming)
+  { id: "turtle", run: (w) => void (fleet.active === "drone" && w.run.c.droneRun && (w.run.c.droneRun.radio.switches.crashflip = true)) },
+  // (the key W held a second — pitch down: in Angle, it tilts forward and runs)
+  {
+    id: "fwd",
+    run: (w) => {
+      w.run.c.codes.add("KeyW");
+      w.run.fly(1);
+      w.run.c.codes.delete("KeyW");
+    },
+  },
+];
+
+interface Snap {
+  state: DroneCraftState;
+  armed: boolean;
+  throttle: number;
+  sw: { arm: boolean; angle: boolean; horizon: boolean; crashflip: boolean } | null;
+  at: number[] | null;
+  home: number[] | null;
+  usedMah: number;
+}
+function snap(w: W): Snap {
+  const r = R(w);
+  const sw = r?.radio.switches;
+  return {
+    state: stateOf(w),
+    armed: !!r?.flight.fc.arming.armed,
+    throttle: w.run.c.pilot.throttle,
+    sw: sw ? { arm: sw.arm, angle: sw.angle, horizon: sw.horizon, crashflip: sw.crashflip } : null,
+    at: r ? Array.from(r.flight.position()) : null,
+    home: r ? [r.home.lat, r.home.lon] : null,
+    usedMah: r?.flight.state.battery.usedMah ?? 0,
+  };
+}
+
+const dist = (a: ArrayLike<number>, b: ArrayLike<number>) => Math.hypot(a[0]! - b[0]!, a[1]! - b[1]!, a[2]! - b[2]!);
+const fin = (xs: ArrayLike<number>) => Array.from(xs).every(Number.isFinite);
+const NONE = "No drone flown";
+
+function check(w: W, told: string, before?: unknown): { id: string; why: string }[] {
+  const out: { id: string; why: string }[] = [];
+  // (the check after the moment flown is told « <action>:settled »: the machine judges the step once flown — a craft's choice is
+  // taken at the next frame)
+  const settled = told.endsWith(":settled");
+  const action = told.replace(/:settled$/, "");
+  const b = before as Snap | undefined;
+  const c = w.run.c;
+  const r = R(w);
+  const now = stateOf(w);
+  const flown = !!r && fleet.active === "drone";
+  if (r) {
+    const F = r.flight;
+    const s = F.state;
+    // DSIM-1
+    if (!fin(s.p) || !fin(s.v) || !fin(s.q) || !fin(s.w) || !fin(s.rotor))
+      out.push({ id: "DSIM-1:BOUNDED", why: "a NaN in the drone's state" });
+    const v = Math.hypot(s.v[0]!, s.v[1]!, s.v[2]!);
+    if (v > 60) out.push({ id: "DSIM-1:BOUNDED", why: `speed ${v.toFixed(1)} m/s` });
+    const kvMax = (F.af.motor.kv * F.af.battery.cells * 4.35 * 2 * Math.PI) / 60;
+    for (const w_ of s.rotor) if (w_ < -kvMax || w_ > kvMax) out.push({ id: "DSIM-1:BOUNDED", why: `a rotor at ${w_.toFixed(0)} rad/s` });
+    const cellV = s.battery.voltage / F.af.battery.cells;
+    if (!(cellV >= 2.8 && cellV <= 4.35)) out.push({ id: "DSIM-1:BOUNDED", why: `a cell at ${cellV.toFixed(2)} V` });
+    // DSIM-2
+    const A = F.fc.arming;
+    // (Betaflight disarms at its next loops — the step once flown is judged)
+    if (settled && A.armed && !r.radio.switches.arm) out.push({ id: "DSIM-2:ARMING", why: "armed with its switch off" });
+    if (A.armed && fleet.active !== "drone") out.push({ id: "DSIM-2:ARMING", why: "armed while parked" });
+    if (b && !b.armed && A.armed && b.throttle > 0 && action !== "thrIdle")
+      out.push({ id: "DSIM-2:ARMING", why: `armed by « ${action} » with the throttle at ${b.throttle}` });
+    if (b && !b.armed && !A.armed && Array.from(F.fc.duty).some((x) => x > 0))
+      out.push({ id: "DSIM-2:ARMING", why: "disarmed, its motors commanded" });
+    if (!settled && flown && action === "arm") {
+      const on = r.radio.switches.arm;
+      const ok = on ? w.said === "Drone armed" || String(w.said).startsWith("Arm switch on — not armed: ") : w.said === "Drone disarmed";
+      if (!ok) out.push({ id: "DSIM-2:ARMING", why: `the switch ${on ? "on" : "off"}, said « ${w.said} »` });
+    }
+  }
+  // DSIM-3
+  if (action === "release" && b?.sw && r) {
+    const sw = r.radio.switches;
+    if (sw.crashflip) out.push({ id: "DSIM-3:BACKSPACE", why: "the turtle left on" });
+    if (sw.arm !== b.sw.arm || sw.angle !== b.sw.angle || sw.horizon !== b.sw.horizon)
+      out.push({ id: "DSIM-3:BACKSPACE", why: "⌫ changed the pilot's mode or arm switch" });
+    if (!settled && (w.said as string[]).includes("turtle") !== b.sw.crashflip)
+      out.push({ id: "DSIM-3:BACKSPACE", why: `the turtle ${b.sw.crashflip ? "cut but not said" : "said but not on"}` });
+  }
+  // DSIM-4
+  if (b && settled) {
+    const allowed = DRONE_CRAFT_MACHINE.next(b.state, action as DroneCraftEvent);
+    if (!allowed.includes(now)) out.push({ id: "DSIM-4:MACHINE", why: `${b.state} --${action}--> ${now} is not an edge` });
+  }
+  // DSIM-5
+  if (r && !flown) {
+    if (c.flownDrone()) out.push({ id: "DSIM-5:ISOLATION", why: "flownDrone() with another craft flown" });
+    if (c.droneOsdState() !== null) out.push({ id: "DSIM-5:ISOLATION", why: "the OSD's state given while parked" });
+    if (c.droneLens(1.6) !== null) out.push({ id: "DSIM-5:ISOLATION", why: "the FPV lens given while parked" });
+    if (c.flightInfo().landed !== c.landed)
+      out.push({ id: "DSIM-5:ISOLATION", why: "the parked drone's contact read as the craft flown's" });
+    if (settled && !r.flight.onGround) out.push({ id: "DSIM-5:ISOLATION", why: "parked off the ground" });
+    if (r.radio.switches.arm || r.radio.switches.crashflip) out.push({ id: "DSIM-5:ISOLATION", why: "parked, a switch left on" });
+    if (w.d.state()?.flown) out.push({ id: "DSIM-5:ISOLATION", why: "__bh.drone says it flown" });
+  }
+  // (an entry for the drone with none flown: refused, said, nothing changed)
+  if (!settled && b && (b.state === "none" || b.state === "parked") && ["arm", "mode", "acro", "relaunch", "camArm"].includes(action)) {
+    const want = action === "camArm" ? false : NONE;
+    if (w.said !== want) out.push({ id: "DSIM-5:ISOLATION", why: `« ${action} » with no drone flown said « ${w.said} »` });
+    if (action === "camArm" && w.said2 !== NONE)
+      out.push({ id: "DSIM-5:ISOLATION", why: `its arm switch's meaning with no drone flown: « ${w.said2} »` });
+    const sw = r?.radio.switches;
+    if (b.sw && sw && (sw.arm !== b.sw.arm || sw.angle !== b.sw.angle || sw.horizon !== b.sw.horizon || sw.crashflip !== b.sw.crashflip))
+      out.push({ id: "DSIM-5:ISOLATION", why: `« ${action} » with no drone flown changed its switches` });
+  }
+  if (flown && (c.ourLanded !== null || c.rolling !== null || c.landed || c.local !== null))
+    out.push({ id: "DSIM-5:ISOLATION", why: "the craft left's ground carried to the drone" });
+  if (settled && action === "take" && b?.state === "parked" && r && b.at && flown) {
+    const moved = dist(b.at, r.flight.position());
+    // (0.3 s flown after: disarmed on the ground, it stays)
+    if (moved > 0.05 && moved < DRONE_KEEP_M)
+      out.push({ id: "DSIM-5:ISOLATION", why: `taken back ${moved.toFixed(2)} m off where parked` });
+  }
+  // DSIM-M
+  if (!settled && flown && b?.sw && (action === "mode" || action === "acro")) {
+    const sw = r!.radio.switches;
+    const was = b.sw.angle ? "angle" : b.sw.horizon ? "horizon" : "acro";
+    const is = sw.angle && !sw.horizon ? "angle" : sw.horizon && !sw.angle ? "horizon" : !sw.angle && !sw.horizon ? "acro" : "both";
+    const want = action === "acro" ? "acro" : ({ angle: "horizon", horizon: "acro", acro: "angle" } as const)[was];
+    if (is !== want) out.push({ id: "DSIM-M:MODES", why: `« ${action} » from ${was}: ${is}, not ${want}` });
+  }
+  // DSIM-R
+  if (!settled && flown && (action === "relaunch" || (action === "take" && b?.state !== "air"))) {
+    // (the camera's craft the drone at once: paused, no frame would pose it)
+    const P = c.activePoseNow();
+    const p = r!.flight.position();
+    const X = fromBodyFixed("earth", [p[0]! / M_METRES, p[1]! / M_METRES, p[2]! / M_METRES], c.nowTime());
+    const off = P ? dist(P.X, X) * M_METRES : Number.POSITIVE_INFINITY;
+    if (off > 0.01) out.push({ id: "DSIM-R:RELAUNCH", why: `« ${action} »: the camera's craft ${off.toFixed(3)} m off the drone` });
+  }
+  if (action === "relaunch" && b && b.state !== "none" && b.state !== "parked" && r) {
+    const F = r.flight;
+    if (F.fc.arming.armed) out.push({ id: "DSIM-R:RELAUNCH", why: "armed after the relaunch" });
+    if (!F.onGround) out.push({ id: "DSIM-R:RELAUNCH", why: "off the ground after the relaunch" });
+    if (F.state.battery.usedMah > 0.5) out.push({ id: "DSIM-R:RELAUNCH", why: `${F.state.battery.usedMah.toFixed(2)} mAh used` });
+    if (r.armedS !== 0) out.push({ id: "DSIM-R:RELAUNCH", why: "its timer not at 0" });
+    if (b.home && (r.home.lat !== b.home[0] || r.home.lon !== b.home[1]))
+      out.push({ id: "DSIM-R:RELAUNCH", why: "set down elsewhere than where it was set down" });
+    if (!settled) {
+      if (r.radio.switches.crashflip) out.push({ id: "DSIM-R:RELAUNCH", why: "its turtle switch left on" });
+      if (c.pilot.throttle !== 0) out.push({ id: "DSIM-R:RELAUNCH", why: `the throttle at ${c.pilot.throttle}` });
+      const hh = F.geodetic().h - r.homeH;
+      if (Math.abs(hh) > 0.01) out.push({ id: "DSIM-R:RELAUNCH", why: `${hh.toFixed(2)} m over its take-off` });
+      const [f] = F.localAxes();
+      const n = Math.hypot(f[0], f[1]) || 1;
+      if ((r.view.h[0] * f[0] + r.view.h[1] * f[1]) / n < 0.999)
+        out.push({ id: "DSIM-R:RELAUNCH", why: "the views' heading not its nose's" });
+    }
+  }
+  return out;
+}
+
+function setup(): W {
+  resetFlights();
+  setGroundRelief("earth", () => GROUND_M);
+  const g = ourGroundPose("earth", EDWARDS.lat, EDWARDS.lon, 0);
+  const run = flight({ ...g, landed: g.landed }, false, "f35");
+  run.c.onJetStart = () => {};
+  run.fly(0.2);
+  const d = droneApi(run.c);
+  const tool = gameTools({ drone: d, log: () => [] } as unknown as GameHost).find((t) => t.name === "drone")!;
+  // (TARS's tool is asynchronous by its `act` wrapper; its work is synchronous — the promise is its answer only)
+  const tars = (a: Record<string, unknown>) => tool.run(a, new AbortController().signal);
+  return { run, d, tars, said: null };
+}
+
+const steps: { from: DroneCraftState; event: DroneCraftEvent; to: DroneCraftState }[] = [];
+const judge = (w: W, action: string, before: unknown) => {
+  const b = before as Snap | undefined;
+  if (b && action.endsWith(":settled"))
+    steps.push({ from: b.state, event: action.replace(/:settled$/, "") as DroneCraftEvent, to: stateOf(w) });
+  return check(w, action, before);
+};
+
+describe("the flown drone explored (DS2f)", () => {
+  test("DSIM-1…5, M and R over every order of the pilot's entries, each step an edge of the machine", () => {
+    const report = explore<W>({
+      setup,
+      actions: ACTIONS,
+      depth: DEPTH,
+      key: (w) => {
+        const r = R(w);
+        const sw = r?.radio.switches;
+        return [
+          stateOf(w),
+          w.run.c.pilot.throttle > 0 ? "thr" : "idle",
+          sw ? (sw.angle ? "ang" : sw.horizon ? "hor" : "acro") : "-",
+          sw?.arm ? "sw" : "-",
+          sw?.crashflip ? "flip" : "-",
+          r ? (r.flight.fc.arming.reasons().includes("BOOT_GRACE_TIME") ? "grace" : "booted") : "-",
+        ].join("|");
+      },
+      before: (w) => snap(w),
+      check: judge,
+      settle: (w) => w.run.fly(STEP_S),
+    });
+    expect(report.thrown).toEqual([]);
+    expect(report.counterexamples).toEqual([]);
+    // (the drone flown, armed, airborne, parked and taken back: reached within the depth)
+    const states = new Set([...report.reached.keys()].map((k) => k.split("|")[0]));
+    expect([...states].sort()).toEqual(["air", "armed", "disarmed", "none", "parked"].sort());
+    console.log(`  drone: ${report.states} states, ${report.transitions} transitions, ${Math.round(report.ms)} ms`);
+  }, 900_000);
+
+  test("DSIM-1…5, M and R along the deep paths (beyond the depth)", () => {
+    const bad: string[] = [];
+    for (const path of DEEP_PATHS) {
+      const w = setup();
+      let movedAway = 0;
+      for (const id of path) {
+        const a = ACTIONS.find((x) => x.id === id)!;
+        const b = snap(w);
+        a.run(w);
+        for (const x of judge(w, id, b)) bad.push(`${x.id} ${x.why} ← ${path.join(" ")}`);
+        w.run.fly(STEP_S);
+        for (const x of judge(w, `${id}:settled`, b)) bad.push(`${x.id} ${x.why} ← ${path.join(" ")} (settled)`);
+        if (id === "fwd" && b.at && R(w)) movedAway = Math.max(movedAway, dist(b.at, R(w)!.flight.position()));
+      }
+      // (the key W flew it: the take-back's and the relaunch's checks above judged a drone that moved)
+      if (path.includes("fwd") && movedAway < 3) bad.push(`W held moved it only ${movedAway.toFixed(2)} m ← ${path.join(" ")}`);
+    }
+    expect(bad).toEqual([]);
+  }, 300_000);
+
+  test("the machine's edges the walk took (its coverage, listed)", () => {
+    const cov = coverageOf(DRONE_CRAFT_MACHINE, new Set(steps.map((s) => edgeKey(s.from, s.event, s.to))));
+    console.log(`  drone-craft: ${cov.covered.length}/${cov.total} edges taken; holes: ${cov.holes.join(", ")}`);
+    expect(cov.strays).toEqual([]);
+    expect(cov.holes).toEqual(Object.keys(DRONE_CRAFT_UNTAKEN).sort());
+  });
+});
+
+export const DRONE_CRAFT_UNTAKEN: Record<string, string> = {
+  "air --acro--> armed": LANDING,
+  "air --camArm--> armed": LANDING,
+  "air --fwd--> armed": LANDING,
+  "armed --camArm--> air": LIFT,
+  "armed --fwd--> air": LIFT,
+  "air --mode--> armed": LANDING,
+  "air --release--> armed": LANDING,
+  "air --thrIdle--> armed": LANDING,
+  "air --thrUp--> armed": LANDING,
+  "air --turtle--> armed": LANDING,
+  "air --wait--> armed": LANDING,
+  "armed --acro--> air": LIFT,
+  "armed --mode--> air": LIFT,
+  "armed --release--> air": LIFT,
+  "armed --thrIdle--> air": LIFT,
+  "armed --turtle--> air": LIFT,
+  "armed --wait--> air": LIFT,
+  "armed --thrUp--> armed": "the throttle at 0.7 lifts the 5″ within the step (0.3 s): it never stays on the ground",
+};
+
+describe("the explorer's witnesses (rule 3)", () => {
+  test("a ⌫ that changes the mode, a relaunch left armed, a step the machine forbids, a wrong answer: each seen", () => {
+    const w = setup();
+    w.d.fly();
+    w.run.fly(5.2);
+    w.run.c.droneArm(true);
+    w.run.fly(0.3);
+    const b = snap(w);
+    // (⌫ that would change the mode)
+    w.said = [];
+    w.run.c.droneRun!.radio.switches.angle = !b.sw!.angle;
+    expect(check(w, "release", b).map((x) => x.id)).toContain("DSIM-3:BACKSPACE");
+    w.run.c.droneRun!.radio.switches.angle = b.sw!.angle;
+    // (a relaunch that leaves it armed: the state said armed)
+    expect(check(w, "relaunch", { ...b, state: "armed" }).map((x) => x.id)).toContain("DSIM-R:RELAUNCH");
+    // (the arm switch on, said « disarmed »)
+    w.said = "Drone disarmed";
+    expect(check(w, "arm", b).map((x) => x.id)).toContain("DSIM-2:ARMING");
+    // (a mode that did not cycle)
+    expect(check(w, "mode", b).map((x) => x.id)).toContain("DSIM-M:MODES");
+    // (a step the machine forbids)
+    expect(DRONE_CRAFT_MACHINE.next("parked", "take")).toEqual(["disarmed"]);
+    expect(check(w, "take:settled", { ...snap(w), state: "none" }).map((x) => x.id)).toContain("DSIM-4:MACHINE");
+    // (parked with its switch left on)
+    w.run.c.s.vessel = "f35";
+    w.run.fly(0.3);
+    w.run.c.droneRun!.radio.switches.arm = true;
+    expect(check(w, "wait", snap(w)).map((x) => x.id)).toContain("DSIM-5:ISOLATION");
+  });
+
+  test("the negative witness: a quiet world (no entry) breaks nothing", () => {
+    const w = setup();
+    for (let i = 0; i < 3; i++) {
+      const b = snap(w);
+      w.run.fly(STEP_S);
+      expect(check(w, "thrIdle", b)).toEqual([]);
+    }
+  });
+});

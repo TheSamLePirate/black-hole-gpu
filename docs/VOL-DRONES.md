@@ -32,8 +32,8 @@ Pour les avions : [VOL-AVIONS.md](VOL-AVIONS.md) ; pour les vaisseaux : [VOL-VAI
 
 **Au clavier.**
 
-1. Prendre le drone : le demander à TARS (« prends le drone »), ou `__bh.drone.fly()`. Il n'est pas encore offert dans les menus
-   des appareils : ce sera le lot suivant de DS2f (`VESSEL_IDS`).
+1. Prendre le drone : **Drone FPV** dans le choix de l'appareil (Paramètres), le demander à TARS (« prends le drone »), ou
+   `__bh.drone.fly()`.
 2. Attendre que « ARM DISABLED BOOTGRACE » disparaisse, gaz en bas.
 3. **U** : l'interrupteur d'armement. L'OSD perd « DISARMED », le chronomètre part.
 4. Monter les gaz doucement : vers 30 %, il décolle. La hauteur au-dessus du décollage s'affiche en bas à droite.
@@ -146,12 +146,29 @@ vaisseaux) :
 `__bh.drone` ([BH-API](BH-API.md)) et l'outil TARS `drone` sont les mêmes actions : `state`, `fly`, `arm`, `disarm`, `mode`,
 `relaunch`. Ils ne touchent jamais les manches. La parité est prouvée par `tests/dronesim-api.test.ts`, avec un témoin.
 
+**Les preuves du drone dans le jeu.**
+
+- **L'explorateur** `tests/verify/drone-explore.test.ts` mène le vrai contrôleur à travers toutes les suites des entrées du
+  pilote, jusqu'à la profondeur 5. Ces entrées sont :
+  - la prise, le choix de l'appareil ;
+  - les touches U et F, ⌫, `__bh.drone`, les membres `__bh.camera.drone*`, TARS ;
+  - les gaz, la touche W, l'interrupteur turtle, le temps.
+
+  Il les juge par les invariants DSIM-1 (borné), 2 (armement), 3 (⌫), 4 (la machine `drone-craft`), 5 (isolement), M (modes) et
+  R (relance), et rejoue aussi des chemins plus profonds.
+- **Le domaine de mutation `drone`** vérifie que ces preuves voient les défauts plausibles.
+- **La machine de l'armement**, boucle par boucle (`drone-arming`), est prouvée par `tests/dronesim-machine.test.ts`.
+
 ## 7. Limites (10 déc. 2026)
 
 - **Un seul châssis offert**, le 5″. Le whoop, la longue portée et le drone photo viennent en DS8.
-- **Pas encore dans `VESSEL_IDS`** : il n'apparaît ni dans la roue des appareils, ni sur la carte, ni dans les sauvegardes de
-  flotte.
-- **Repris à zéro** : quitté pour un autre appareil puis repris, il est reposé devant la caméra.
+- **Offert dans le choix de l'appareil** (Paramètres, `set_craft`), mais hors de `VESSEL_IDS` : la liste des appareils qui restent
+  dans la flotte, en roue libre, amarrés, sur la carte et dans la sauvegarde. Il n'est donc ni dans la roue des vaisseaux, ni dans
+  le cycle `[` `]`, ni sur la carte, ni dans les sauvegardes de flotte.
+- **Quitté pour un autre appareil, il est garé** (DS2f). Il est désarmé à l'instant et posé au repos sur le sol sous lui,
+  ses moteurs arrêtés, car personne ne tient ses manches. Sa batterie, son chronomètre et son point de décollage restent. Repris à moins de 20 km de la
+  caméra (`DRONE_KEEP_M`), on le retrouve là où il est ; plus loin, il est reposé devant la caméra. **Garé, il n'est pas dessiné**
+  tant qu'un autre appareil est piloté.
 - **Pas de radiocommande** : les profils EdgeTX arrivent en DS3.
 - **Pas de collision** avec les bâtiments ni les arbres : il touche seulement le relief (DS4).
 - **Coût CPU et GPU non mesurés.**

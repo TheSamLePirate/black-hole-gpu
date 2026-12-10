@@ -2783,6 +2783,11 @@ export const SCHEMA: ControlDef[] = [
         label: "A320",
         hint: "The Airbus A320-214: 65 t, an airliner for the Earth's air — chosen, it waits lined up on the nearest runway",
       },
+      {
+        value: "drone",
+        label: "Drone FPV",
+        hint: "A 5-inch FPV quad, 650 g, flown by its own Betaflight controller — chosen, it waits on the ground 3 m before the camera, disarmed (U arms it)",
+      },
     ],
     help: "The craft flown ([ and ] in flight). The others coast on Kepler orbits where they were left, or stay docked: docked craft fly together — the one flown pushes the others, their masses added. Lander: “Endurance Lander from Interstellar” by Crusty Bread (Sketchfab), CC BY 4.0, modified. Endurance: “Interstellar | Endurance” by devPilot (Sketchfab), CC BY 4.0, modified. F-35B: “F-35A Lightning II” by shangus930 (Sketchfab), CC BY 4.0, modified. A320: FlightGear's A320-family (Josh Davidson, Jonathan Redpath and its authors), GPL v2, modified.",
     keywords: "vessel craft ranger lander endurance switch fleet ship",

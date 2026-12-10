@@ -188,26 +188,51 @@ export function placementAhead(p: Vec3, dir: Vec3, ahead = DRONE_AHEAD_M): Place
   };
 }
 
-/** The drone set on the ground before the camera (the Earth only, its relief read); what to say if not. */
-function droneStart(this: CameraController, at?: Placement): string | null {
+/**
+ * The drone taken (the craft's choice — fleet.ts switchVessel —, or the flight's first frame — droneStep): on the Earth only, its
+ * relief read; what to say if not. A drone left (parked, DS2f) within DRONE_KEEP_M of the camera is taken where it stands — its
+ * pack, its timer, its take-off place kept —; else, or none yet, it is set down on the ground before the camera.
+ */
+function droneStart(this: CameraController): string | null {
   const s = this.s;
   const nav = this.ourNav(cameraFrame(s));
   if (!nav || nav.ref !== "earth") return t("The drone flies on the Earth only");
   if (!reliefKnown("earth")) return t("The drone waits for the ground to load");
-  let place = at;
-  if (!place) {
-    const q = toBodyFixed("earth", nav.X, nav.t);
-    const qm: Vec3 = [q[0] * M_METRES, q[1] * M_METRES, q[2] * M_METRES];
+  const q = toBodyFixed("earth", nav.X, nav.t);
+  const qm: Vec3 = [q[0] * M_METRES, q[1] * M_METRES, q[2] * M_METRES];
+  const prev = this.droneRun;
+  const p = prev?.flight.position();
+  if (!p || Math.hypot(p[0] - qm[0], p[1] - qm[1], p[2] - qm[2]) > DRONE_KEEP_M) {
     const ax = this.camAxesHome();
     const A = bodyAxes(solarBody("earth")!, nav.t);
     const f = ax?.[2] ?? [0, 0, 1];
     const fe: Vec3 = [0, 1, 2].map((k) => f[0] * A[k]![0]! + f[1] * A[k]![1]! + f[2] * A[k]![2]!) as Vec3;
-    place = placementAhead(qm, fe);
+    this.droneSetDown(placementAhead(qm, fe));
   }
+  // (the craft left's ground — a jet landed — not the drone's; its rolling is let go by switchVessel's settleMount, and a planet's
+  // own frame — `local` — is Gargantua's planets' only: never the Earth's)
+  this.pilot.throttle = 0;
+  this.pilot.omega = [0, 0, 0];
+  this.ourLanded = null;
+  this.landed = false;
+  this.dronePose(nav.t);
+  return null;
+}
+
+declare module "../controls" {
+  interface CameraController {
+    droneSetDown: typeof droneSetDown;
+  }
+}
+
+/** The drone set down at a place, disarmed on the ground: its flight made the first time (Angle by default), else placed there;
+ *  its take-off place and height that place's. */
+function droneSetDown(this: CameraController, place: Placement) {
   const prev = this.droneRun;
   if (prev) {
     prev.flight.place(place);
     prev.home = place;
+    prev.homeH = prev.flight.geodetic().h;
   } else {
     const radio = idleRadio();
     // (Angle by default: the drone levels itself — the player's own choice after, DS2e)
@@ -224,14 +249,6 @@ function droneStart(this: CameraController, at?: Placement): string | null {
       home: place,
     };
   }
-  this.pilot.throttle = 0;
-  this.pilot.omega = [0, 0, 0];
-  this.ourLanded = null;
-  this.rolling = null;
-  this.landed = false;
-  this.local = null;
-  this.dronePose(nav.t);
-  return null;
 }
 
 declare module "../controls" {
@@ -251,7 +268,7 @@ function flownDrone(this: CameraController): boolean {
 /** The drone's switches and its relaunch, from the keys (F, U, ⇧X — main.ts) and the other entries (drone/api.ts: __bh.drone,
  *  TARS): what to say. */
 function droneSystem(this: CameraController, what: "arm" | "mode" | "relaunch"): string {
-  const R = this.droneRun;
+  const R = flownRun(this);
   if (!R) return t("No drone flown");
   const sw = R.radio.switches;
   if (what === "arm") {
@@ -265,7 +282,7 @@ function droneSystem(this: CameraController, what: "arm" | "mode" | "relaunch"):
 
 /** What the arm switch's place means: disarmed; or on, armed — or why Betaflight will not arm. */
 function droneArmSay(this: CameraController): string {
-  const R = this.droneRun;
+  const R = flownRun(this);
   if (!R) return t("No drone flown");
   if (!R.radio.switches.arm) return t("Drone disarmed");
   // (Betaflight decides at its next loop: why it would not — the throttle up, tilted, its boot grace —, said now)
@@ -275,7 +292,7 @@ function droneArmSay(this: CameraController): string {
 
 /** The flight mode's switches set (Betaflight's boxes: Angle, Horizon; neither: Acro). */
 function droneSetMode(this: CameraController, m: "angle" | "horizon" | "acro"): string {
-  const R = this.droneRun;
+  const R = flownRun(this);
   if (!R) return t("No drone flown");
   R.radio.switches.angle = m === "angle";
   R.radio.switches.horizon = m === "horizon";
@@ -290,7 +307,7 @@ declare module "../controls" {
 
 /** Set down again where it was set down: disarmed (its switch off), upright and still, a fresh pack, the timer at 0. */
 function droneRelaunch(this: CameraController): string {
-  const R = this.droneRun;
+  const R = flownRun(this);
   if (!R) return t("No drone flown");
   R.radio.switches.arm = false;
   R.radio.switches.crashflip = false;
@@ -307,14 +324,35 @@ function droneRelaunch(this: CameraController): string {
   return t("Drone set down again: disarmed, a fresh pack");
 }
 
-/** The drone left (another craft flown): its flight dropped — chosen again, it is set down anew (DS2e: where it was). */
+/** The drone's run while it is the craft flown (a drone left — parked — answers none of the pilot's entries, views or lens). */
+function flownRun(c: CameraController): DroneRun | null {
+  return c.droneRun && fleet.active === "drone" ? c.droneRun : null;
+}
+
+/** How far from the camera a drone left is taken back where it stands [m]; farther, it is set down anew before the camera. */
+export const DRONE_KEEP_M = 20_000;
+
+/**
+ * The drone left (another craft flown — DS2f): parked where it is. Disarmed at once (its arm and turtle switches off), set down on
+ * the ground under it, at rest, its motors stopped — a drone left does not fly on: no one holds its sticks. Its pack, its timer and
+ * its take-off place are kept; chosen again near enough (DRONE_KEEP_M), it is taken there.
+ */
 function droneLeave(this: CameraController) {
-  this.droneRun = null;
+  const R = this.droneRun;
+  if (!R) return;
+  const F = R.flight;
+  R.radio.switches.arm = false;
+  R.radio.switches.crashflip = false;
+  F.fc.arming.relaunchDisarm();
+  // (geodetic() in radians, as a placement; on the ground already, set at rest there — its props stopped)
+  const g = F.geodetic();
+  const [f] = F.localAxes();
+  F.place({ lat: g.lat, lon: g.lon, heading: Math.atan2(f[0], f[1]) });
 }
 
 /** The arm switch (Betaflight's BOXARM): set, or flipped; the controller's own rules then arm it or say why not. */
 function droneArm(this: CameraController, on?: boolean): boolean {
-  const R = this.droneRun;
+  const R = flownRun(this);
   if (!R) return false;
   R.radio.switches.arm = on ?? !R.radio.switches.arm;
   return R.radio.switches.arm;
@@ -322,7 +360,7 @@ function droneArm(this: CameraController, on?: boolean): boolean {
 
 /** The Angle switch (BOXANGLE: the drone levels itself), set or flipped; off: Acro. */
 function droneAngle(this: CameraController, on?: boolean): boolean {
-  const R = this.droneRun;
+  const R = flownRun(this);
   if (!R) return false;
   R.radio.switches.angle = on ?? !R.radio.switches.angle;
   return R.radio.switches.angle;
@@ -340,7 +378,7 @@ declare module "../controls" {
  * at its anchor — as the camera sees it, its share across the camera's right; 0 a level view. Null without the drone.
  */
 function droneViewRoll(this: CameraController): number | null {
-  const R = this.droneRun;
+  const R = flownRun(this);
   if (!R) return null;
   const s = this.s;
   const cam = cameraFrame(s);
@@ -359,7 +397,7 @@ declare module "../controls" {
 /** What the OSD reads (ui/drone-osd.ts): its controller's state, its pack, its throttle, its height over its take-off, its speed
  *  across the ground, the time armed, its roll and pitch as posed. Null without the drone. */
 function droneOsdState(this: CameraController): DroneOsdState | null {
-  const R = this.droneRun;
+  const R = flownRun(this);
   if (!R) return null;
   const F = R.flight;
   const A = F.fc.arming;
@@ -393,7 +431,7 @@ function droneOsdState(this: CameraController): DroneOsdState | null {
  * outside the FPV view, or without the drone: the player's own field then.
  */
 function droneLens(this: CameraController, aspect: number): { fovDeg: number; tiltDeg: number } | null {
-  const R = this.droneRun;
+  const R = flownRun(this);
   if (!R || !this.s.ship || this.s.shipMount !== "cockpit") return null;
   const cam = R.flight.af.camera;
   const half = Math.tan((cam.fovDeg * Math.PI) / 360) / Math.max(aspect, 0.1);
@@ -478,6 +516,7 @@ export function installDroneFlight(C: { prototype: CameraController }) {
     droneOsdState,
     droneLens,
     droneSystem,
+    droneSetDown,
     droneSetMode,
     droneArmSay,
     flownDrone,

@@ -130,14 +130,19 @@ describe("__bh.drone and TARS's drone tool (DS2f)", () => {
     expect(run.c.flownDrone()).toBe(true);
   });
 
-  test("its state and actions while another craft is flown: the drone left is dropped, its actions refused", async () => {
+  test("its state and actions while another craft is flown: the drone left parked (not flown, disarmed, on the ground, where WGS84 says), its actions refused", async () => {
     const run = f35AtEdwards();
     const d = droneApi(run.c);
     expect(d.fly()).toBe(null);
     run.c.s.vessel = "f35";
     run.fly(0.2);
     expect(fleet.active).toBe("f35");
-    expect(d.state()).toBe(null);
+    expect(d.state()).toMatchObject({ flown: false, armed: false, onGround: true });
+    // (its place in degrees and over the ellipsoid: Edwards, its ground 702 m)
+    const s = d.state()!;
+    expect(s.lat).toBeCloseTo(EDWARDS.lat, 2);
+    expect(s.lon).toBeCloseTo(EDWARDS.lon, 2);
+    expect(s.h).toBeCloseTo(GROUND_M, 0);
     expect([d.arm(true), d.mode("acro"), d.relaunch()]).toEqual(["No drone flown", "No drone flown", "No drone flown"]);
   });
 
@@ -172,5 +177,22 @@ describe("⌫ on the drone (DSIM-3)", () => {
     expect(run.c.releaseFlight()).toEqual([]);
     expect(d.state()).toMatchObject({ mode: "acro" });
     expect(sw.arm).toBe(true);
+  });
+});
+
+describe("the drone offered to the player (DS2f)", () => {
+  test("in the craft's choice (Settings) and TARS's set_craft; chosen there, it is flown", async () => {
+    const { SCHEMA_BY_KEY } = await import("../src/ui/schema");
+    const opts = (SCHEMA_BY_KEY.get("vessel") as unknown as { options: { value: string }[] }).options.map((o) => o.value);
+    expect(opts).toContain("drone");
+    const run = f35AtEdwards();
+    const settings = run.c.s;
+    const host = { settings, changed: () => {}, key: () => {}, log: () => [] } as unknown as GameHost;
+    const craft = gameTools(host).find((t) => t.name === "set_craft")!;
+    expect((craft.params!.vessel as unknown as { enum: string[] }).enum).toContain("drone");
+    await craft.run({ vessel: "drone" }, new AbortController().signal);
+    run.fly(0.2);
+    expect(fleet.active).toBe("drone");
+    expect(run.c.flownDrone()).toBe(true);
   });
 });
