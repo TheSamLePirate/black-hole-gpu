@@ -295,6 +295,20 @@ Mode normal : un e2e par lot, headless sur ce Mac, une seule charge IGN à la fo
     - en F-35 avec le SIG en vol : le drone vole sur sa trace, l'avion inchangé ;
   - unitaires d'interpolation et du trou.
 
+> **Fait — première partie, D2a (10 déc.)** : l'automate `TrackPlayer` (`src/gis/track-play.ts`) et sa machine déclarée
+> (`src/verify/machines/track-play.ts`, chaque pas des tests contrôlé contre elle, témoin négatif) ; l'autorité `TrackPlayback`
+> (`src/gis/track-playback.ts`) appelée par le ▶ — sur la ligne de la source et sur celle du calque, la source repliée ne
+> montrant pas ses calques —, la fiche (⏮, ⏹, temps à glisser, vitesse, vue, ↻, ☀ « heure du vol », ligne d'état en unités du
+> joueur), `__bh.gis.track` et TARS (`gis` `track`) ; réglages gardés avec le projet. Le drone sujet `drn:<entité>` (pose exacte
+> de la lecture, pas extrapolée ; taille minimale 1,2 m pour les vues autour de lui) ; la vue **Nacelle** (S8, S9, S11) : œil sous
+> le drone, axes de la nacelle, champ du drone, regard libre au glisser, rendu en rechoisissant la vue. ⌫ arrête la lecture aussi
+> sans appareil (`stopCinematic`). Rideau de sa propre trace coupé en vue Nacelle. e2e `drone-play` passé en fenêtre sur le
+> M1 Max (25 contrôles ; caméra à 0,09 cm et 0,006° de la nacelle).
+> **Pas encore** : le modèle du quadricoptère (D2d) — sans lui, les vues autour, poursuite et tour visent un drone invisible,
+> leur cadrage n'est pas vérifié — ; le réalisateur (D2c, retiré de la liste des vues d'ici là) ; le vol avec un appareil piloté
+> (S12) ; « heure du vol » non vérifiée par e2e ; le temps de préparation non mesuré ; la lecture d'un GPX importé (il perd ses
+> temps) ; un KML `gx:MultiTrack` hors paquet ne joue que son premier morceau.
+
 ### D3 · Les photos en cartes postales
 
 - `PhotoOverlay` dessiné :

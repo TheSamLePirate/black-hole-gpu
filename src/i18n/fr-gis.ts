@@ -350,4 +350,17 @@ export default {
     "Données SIG : les couches du projet SIG dessinées aussi en vol (le ✈ de chaque couche choisit)",
   "GIS data shown in flight": "Données SIG montrées en vol",
   "GIS data hidden in flight": "Données SIG cachées en vol",
+  // (PLAN-DRONE-AAA D2: a drone flight played)
+  "Gimbal camera": "Caméra de la nacelle",
+  "Pause the flight": "Mettre le vol en pause",
+  "Play the flight: the camera on the drone": "Rejouer le vol : la caméra sur le drone",
+  "preparing the scene…": "préparation de la scène…",
+  ended: "terminé",
+  "The flight's time: drag": "Le temps du vol : glisser",
+  "over the ground": "sol",
+  "gap in the record": "trou dans l’enregistrement",
+  "Play: the camera on the drone": "Lire : la caméra sur le drone",
+  "Stop: the camera stays where it is": "Arrêter : la caméra reste où elle est",
+  "Loop: from the start again at its end": "En boucle : reprend au début à la fin",
+  "The flight's time: the scene's date and the Sun follow the flight": "Heure du vol : la date de la scène et le Soleil suivent le vol",
 };

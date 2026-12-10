@@ -109,9 +109,29 @@ l'état d'une mission ou d'un combat **non sauvé, dit** ; le réseau **« entre
 - les photos en cartes postales et « voir depuis la photo » ;
 - les scans ODM.
 
-Un paquet KMZ + manifeste est fabriqué par l'atelier, un dépôt à part sur ce Mac (T0–T5), et lu par le SIG (D0–D7). Décisions S1–S12 de Sam prises ; le drone est un sujet de la caméra (nacelle, autour, poursuite, réalisateur), un modèle générique fait dans le code, ▶ autorisé en vol. **Fait le 10 déc. : D0 (lecteurs purs), T0 (paquet synthétique de l'atelier), D1 (trace 3D, passe `gis lines`, e2e passé en fenêtre, coût sous le bruit sur M1 Max).** Suivant : D2, la lecture ▶ et le drone sujet de la caméra.
+Un paquet KMZ + manifeste est fabriqué par l'atelier, un dépôt à part sur ce Mac (T0–T5), et lu par le SIG (D0–D7). Décisions S1–S12 de Sam prises ; le drone est un sujet de la caméra (nacelle, autour, poursuite, réalisateur), un modèle générique fait dans le code, ▶ autorisé en vol. **Fait le 10 déc. : D0 (lecteurs purs), T0 (paquet synthétique de l'atelier), D1 (trace 3D, passe `gis lines`, e2e passé en fenêtre, coût sous le bruit sur M1 Max), D2a (▶ dans le calque, le drone sujet `drn:`, vue Nacelle, e2e `drone-play` passé).** Suivant : D2d le modèle du drone, puis les vues extérieures et le réalisateur.
 
 ## Journal
+
+### 2026-12-10 01:55 UTC — D2a : rejouer le vol d'un drone, la caméra à sa nacelle (branche `sig-drone`)
+
+- **Contribution** : une fonction produit tenue par une seule autorité pour l'interface, `__bh` et TARS, avec son automate
+  déclaré (§19 « parcours complets », vérification formelle) ; la caméra posée par le sujet comme pour le trafic, sans
+  `filmEye` ni historique coupé. PLAN-DRONE-AAA D2 (première partie).
+- **Changements** : `src/gis/track-play.ts` (automate, horloge), `src/verify/machines/track-play.ts` (machine),
+  `src/gis/track-playback.ts` (autorité, réglages gardés), `src/gis/api.ts` (`__bh.gis.track`), `src/ai/game-tools.ts` (TARS
+  `gis` `track`), `src/ui/gis-panel.ts` (▶ sur la source et le calque, commandes de la fiche), `src/main.ts` (sujet `drn:`,
+  étape « drone playback » avant la caméra, ⌫, rideau coupé en vue Nacelle), `src/camera/subjectcam.ts` (vue Nacelle :
+  axes et champ de la nacelle, taille minimale), `src/targeting.ts`, `src/input/keymap.ts`, i18n ; docs BH-API,
+  GRAPHICS-PIPELINE F1d, E2E-CATALOGUE, plan.
+- **Preuve** : vérifié statiquement (tsc, Biome, inventaire) ; 7 tests de l'automate (pas contrôlés contre la machine, témoin
+  négatif), 326 unitaires et 66 explorateurs touchés (`check:impact`) au vert ; **observé et mesuré** : e2e `drone-play`
+  (contract) passé en fenêtre sur le M1 Max, 25 contrôles — caméra à 0,02–0,09 cm et ≤ 0,006° de la nacelle à 12, 47 et
+  100 s, champ 48,80° vertical (69,8° en largeur), trou dit, regard libre 10,7° puis rendu, ×4 mesuré ×3,68–3,89, fin,
+  boucle, ⌫ (caméra immobile à 1 mm, champ du joueur rendu), rideau coupé puis rendu.
+- **Non fait** : modèle du drone, vues extérieures vérifiées, réalisateur, vol avec un appareil (S12), « heure du vol » par
+  e2e, temps de préparation (non mesuré), GPX importé, explorateur `track-play-explore` (D6).
+- **Suivant** : D2d — le quadricoptère générique dessiné à la pose de la lecture, puis autour/poursuite/tour cadrés par e2e.
 
 ### 2026-12-10 01:15 UTC — D1 : la trace d'un vol de drone en 3D dans le SIG (branche `sig-drone`)
 

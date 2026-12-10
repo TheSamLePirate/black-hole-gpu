@@ -9,6 +9,7 @@ import type { BuildingPick, BuildingSelection } from "./buildings";
 import type { DrapeTarget, ImportOptions, WmsOptions, XyzOptions } from "./model";
 import { tileRequest } from "./tiles";
 import type { AnimRow } from "./models3d";
+import type { TrackPlayback, TrackPlayRow } from "./track-playback";
 import { addFromCatalogue, catalogueSource, GIS_CATALOGUE } from "./catalogue";
 import { GIS_SAMPLES } from "./samples";
 import type { GisService } from "./service";
@@ -47,6 +48,8 @@ export function gisApi(
     lines?: () => Record<string, unknown> | null;
     /** (PLAN-DRONE-AAA D1) the geoid's height N [m] at a place, null before its map (a KML track's heights need it) */
     geoid?: (lat: number, lon: number) => number | null;
+    /** (PLAN-DRONE-AAA D2) the tracks' playbacks — the one authority of ▶ (the layer's row, the card, TARS) */
+    playback?: TrackPlayback;
     camera?: () => { p0: number[]; right: number[]; up: number[]; fwd: number[] } | null;
     /** (a measuring lever) the models made in their worker (true) or on the page's thread */
     modelsWorker?: (on?: boolean) => boolean;
@@ -392,6 +395,39 @@ export function gisApi(
      *  row, or why not */
     animate: (featureId: string, patch: Record<string, unknown> & { restart?: boolean; reset?: boolean }) =>
       o.animate?.(featureId, patch) ?? "no 3D objects here",
+    /** (PLAN-DRONE-AAA D2) a timed track's playback — the drone flown again along it, the camera on it —, the same authority as the
+     *  layer's ▶ and TARS. A row: its state (idle, preparing, playing, paused, ended, refused), time, settings, the drone's pose; a
+     *  string: why not. */
+    track: {
+      /** the timed tracks shown, each one's playback */
+      list: (): TrackPlayRow[] => {
+        const P = o.playback;
+        if (!P) return [];
+        return g.trackFeatures().flatMap((f) => {
+          const r = P.row(f.id);
+          return r ? [r] : [];
+        });
+      },
+      /** the playback shown (null: none) */
+      active: (): TrackPlayRow | null => (o.playback?.active ? o.playback.row(o.playback.active) : null),
+      /** ▶ on a track (its feature; none: the first shown): prepared, then played, the camera on its drone in the view chosen */
+      play: (featureId?: string): TrackPlayRow | string => {
+        const P = o.playback;
+        if (!P) return "no playback here";
+        const id = featureId ?? g.trackFeatures()[0]?.id;
+        return id ? P.play(id) : "no timed track shown";
+      },
+      /** ⏸ */
+      pause: (): TrackPlayRow | null => o.playback?.pause() ?? null,
+      /** stopped (as ⌫): the camera left where it is */
+      stop: (): void => o.playback?.stop(),
+      /** the time dragged to t [s] (the active playback, or a track's) */
+      seek: (t: number, featureId?: string): TrackPlayRow | string => o.playback?.seek(t, featureId) ?? "no playback here",
+      /** settings: speed (0.25, 0.5, 1, 2, 4, 8), loop, view (gimbal, around, chase, tower, director), flightTime (the scene's date
+       *  follows the flight), t [s] — kept with the project */
+      set: (patch: Record<string, unknown>, featureId?: string): TrackPlayRow | string =>
+        o.playback?.set(patch, featureId) ?? "no playback here",
+    },
     /** the free camera at a place looking at another (each with its height over the ground [m]): why not, or null */
     look: (from: { lat: number; lon: number; agl: number }, aim: { lat: number; lon: number; agl: number }) => g.look(from, aim),
     /** the features shown near a place (a click), nearest first */

@@ -23,6 +23,8 @@ import { GIS_SAMPLES, sampleBytes } from "../gis/samples";
 import { FILTER_OPS, type FilterOp, fieldsOf, type LayerStyle, toHex } from "../gis/style";
 import type { GisService } from "../gis/service";
 import type { AnimRow } from "../gis/models3d";
+import type { TrackPlayback, TrackPlayRow } from "../gis/track-playback";
+import { TRACK_SPEEDS, TRACK_VIEWS, type TrackView } from "../gis/track-play";
 import { geocode, parseCoords } from "../game/geocode";
 import { button, el, h } from "./kit";
 import { onEscape } from "./keys";
@@ -61,7 +63,20 @@ export interface GisPanelHost {
     of(featureId: string): AnimRow | null;
     set(featureId: string, patch: Record<string, unknown> & { restart?: boolean; reset?: boolean }): AnimRow | string;
   };
+  /** (PLAN-DRONE-AAA D2) the timed tracks' playbacks: ▶ in the layer's row, the controls in the track's card */
+  tracks?: Pick<TrackPlayback, "row" | "play" | "pause" | "stop" | "seek" | "set" | "listen" | "active">;
 }
+
+/** a playback's time, m:ss */
+const clockOf = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+const TRACK_VIEW_LABEL = (v: TrackView) =>
+  ({
+    gimbal: t("Gimbal camera"),
+    around: t("Around"),
+    chase: t("Chase"),
+    tower: t("Tower"),
+    director: t("Director"),
+  })[v];
 
 const JOIN_STATES: JoinState[] = ["ok", "ambiguous", "missing", "stale", "nocell", "unsourced"];
 const joinStateLabel = (s: JoinState) =>
@@ -374,6 +389,12 @@ export class GisPanel {
     });
     host.buildings?.listen(() => {
       if (!this.root.hidden) this.renderCard();
+    });
+    // (PLAN-DRONE-AAA D2: a playback started, paused, ended — the layer's ▶ and the card's controls)
+    host.tracks?.listen(() => {
+      if (this.root.hidden) return;
+      this.renderCard();
+      this.renderPane();
     });
     host.joins?.listen(() => {
       if (this.root.hidden) return;
@@ -1546,6 +1567,28 @@ export class GisPanel {
     return l.visible && l.children.some((c) => this.anyShown(c));
   }
 
+  /** (PLAN-DRONE-AAA D2) the ▶/⏸ of the first timed track whose layer `mine` accepts — the drone flown again along it, the camera on
+   *  it in the view chosen —; null: none there */
+  private trackPlayButton(mine: (layerId: string) => boolean): HTMLElement | null {
+    const T = this.host.tracks;
+    const f0 = T ? this.g.trackFeatures().find((f) => mine(f.layerId)) : undefined;
+    const r = f0 && T ? T.row(f0.id) : null;
+    if (!T || !f0 || !r) return null;
+    const on = T.active === f0.id && (r.state === "playing" || r.state === "preparing");
+    const b = button({
+      label: on ? "⏸" : "▶",
+      title: on ? t("Pause the flight") : t("Play the flight: the camera on the drone"),
+      testid: "gis-track-play-btn",
+      onClick: () => {
+        const out = on ? T.pause() : T.play(f0.id);
+        if (typeof out === "string") this.host.toast(out);
+      },
+    });
+    if (on) b.classList.add("on");
+    b.setAttribute("aria-pressed", String(on));
+    return b;
+  }
+
   private sourceRow(s: GisSource) {
     const open = this.openFolders.has(s.id);
     const box = el("div", `gis-src gis-${s.state}`);
@@ -1593,6 +1636,8 @@ export class GisPanel {
       el("span", "gis-name", s.title),
       all.length > 1 ? el("small", "gis-n", String(all.length)) : "",
       s.access === "proxy" ? el("span", "gis-tag", t("proxy")) : "",
+      // (a drone's package, a KML with timed tracks: its first flight's ▶ on its own row, folded or not)
+      this.trackPlayButton((id) => this.g.layers.get(id)?.sourceId === s.id) ?? "",
       opt,
       copy,
       button({ label: "⌖", title: t("Go to (frame it)"), testid: "gis-src-goto", onClick: () => this.goto(s.id) }),
@@ -1755,6 +1800,14 @@ export class GisPanel {
         b.classList.add(l.flight === false ? "off" : "on");
         b.setAttribute("aria-pressed", String(l.flight !== false));
         tools.append(b);
+      }
+      {
+        // (its first track: in the layer itself or in a folder under it)
+        const b = this.trackPlayButton((id) => {
+          for (let p = this.g.layers.get(id); p; p = p.parent ? this.g.layers.get(p.parent) : undefined) if (p.id === l.id) return true;
+          return false;
+        });
+        if (b) tools.append(b);
       }
       if (!l.image && l.features !== undefined && this.g.orderOf(l.id) === l.id) {
         const b = button({
@@ -2275,6 +2328,7 @@ export class GisPanel {
       }
     }
     this.renderAnimation(f);
+    this.renderTrack(f);
     if (src) this.card.append(el("p", "gis-src-line", tf("Source: {0}", src.title)));
     if (f.geom) this.card.append(button({ label: t("Go to"), kind: "primary", testid: "gis-card-goto", onClick: () => this.goto(f.id) }));
   }
@@ -2337,6 +2391,116 @@ export class GisPanel {
     setTimeout(() => URL.revokeObjectURL(url), 10_000);
     this.lastExport = { name: x.name, bytes: new TextEncoder().encode(x.text).length };
     this.say(tf("{0} exported", x.name));
+  }
+
+  /** (PLAN-DRONE-AAA D2) a timed track's playback in its card: ▶/⏸, from the start, stop, its time dragged, speed, loop, the view,
+   *  « heure du vol »; a line of its state — time, height over the ground, speed in the player's units — kept fresh while shown */
+  private renderTrack(f: GisFeature) {
+    const T = this.host.tracks;
+    const r0 = T?.row(f.id);
+    if (!T || !r0) return;
+    const U = unitsOf(this.host.units?.());
+    const box = h("div", { class: "gis-anim gis-track" });
+    box.dataset.testid = "gis-card-track";
+    const fail = (out: TrackPlayRow | string | null) => {
+      if (typeof out === "string") this.host.toast(out);
+    };
+    const stateName = (r: TrackPlayRow) =>
+      ({
+        idle: t("stopped"),
+        preparing: t("preparing the scene…"),
+        playing: t("playing"),
+        paused: t("paused"),
+        ended: t("ended"),
+        refused: t("refused"),
+      })[r.state];
+    const line = el("p", "gis-desc", "");
+    line.dataset.testid = "gis-track-line";
+    const info = el("p", "gis-n", "");
+    info.dataset.testid = "gis-track-info";
+    const time = h("input", {
+      type: "range",
+      min: "0",
+      max: String(r0.duration),
+      step: "0.1",
+      class: "gis-track-time",
+      title: t("The flight's time: drag"),
+    }) as HTMLInputElement;
+    time.dataset.testid = "gis-track-time";
+    let dragging = false;
+    time.oninput = () => {
+      dragging = true;
+      fail(T.seek(Number(time.value), f.id));
+    };
+    time.onchange = () => (dragging = false);
+    const fresh = () => {
+      const r = T.row(f.id);
+      if (!r) return;
+      line.textContent = `${t("Flight")} · ${clockOf(r.t)} / ${clockOf(r.duration)} · ${stateName(r)}${r.why ? ` — ${r.why}` : ""}`;
+      const p = r.pose;
+      info.textContent = p
+        ? `${p.agl !== null ? `${t("over the ground")} ${U.fAlt(p.agl)} · ` : ""}${U.fSpd(p.gs)}${p.gap ? ` · ${t("gap in the record")}` : ""}${r.missing ? ` · ${r.missing}` : ""}`
+        : "";
+      if (!dragging) time.value = String(r.t);
+    };
+    fresh();
+    // (kept fresh while the card shows it — its time, its height, its speed —, stopped once the card is made again)
+    const tick = setInterval(() => (box.isConnected ? fresh() : clearInterval(tick)), 250);
+    const r = r0;
+    const on = r.state === "playing" || r.state === "preparing";
+    const pick = (cls: string, title: string, opts: [string, string][], cur: string, set: (v: string) => void) => {
+      const sel = h("select", { class: cls, title }) as HTMLSelectElement;
+      for (const [v, label] of opts) {
+        const o = h("option", { value: v }, label) as HTMLOptionElement;
+        o.selected = v === cur;
+        sel.append(o);
+      }
+      sel.dataset.testid = cls;
+      sel.onchange = () => set(sel.value);
+      return sel;
+    };
+    const toggle = (label: string, title: string, testid: string, value: boolean, key: "loop" | "flightTime") => {
+      const b = button({ label, title, testid, onClick: () => fail(T.set({ [key]: !value }, f.id)) });
+      b.classList.add(value ? "on" : "off");
+      b.setAttribute("aria-pressed", String(value));
+      return b;
+    };
+    box.append(
+      line,
+      button({
+        label: on ? "⏸" : "▶",
+        title: on ? t("Pause") : t("Play: the camera on the drone"),
+        testid: "gis-track-card-play",
+        onClick: () => fail(on && T.active === f.id ? T.pause() : T.play(f.id)),
+      }),
+      button({ label: "⏮", title: t("From the start"), testid: "gis-track-restart", onClick: () => fail(T.seek(0, f.id)) }),
+      button({ label: "⏹", title: t("Stop: the camera stays where it is"), testid: "gis-track-stop", onClick: () => T.stop() }),
+      time,
+      pick(
+        "gis-track-speed",
+        t("Speed"),
+        TRACK_SPEEDS.map((s) => [String(s), `×${s}`] as [string, string]),
+        String(r.settings.speed),
+        (v) => fail(T.set({ speed: Number(v) }, f.id)),
+      ),
+      pick(
+        "gis-track-view",
+        t("The camera's view"),
+        TRACK_VIEWS.map((v) => [v, TRACK_VIEW_LABEL(v)] as [string, string]),
+        r.settings.view,
+        (v) => fail(T.set({ view: v }, f.id)),
+      ),
+      toggle("↻", t("Loop: from the start again at its end"), "gis-track-loop", r.settings.loop, "loop"),
+      toggle(
+        "☀",
+        t("The flight's time: the scene's date and the Sun follow the flight"),
+        "gis-track-flighttime",
+        r.settings.flightTime,
+        "flightTime",
+      ),
+      info,
+    );
+    this.card.append(box);
   }
 
   /** (G4-3D, animations) an animated object's controls in its card: play or pause, from the start, its clip, mode and trigger */

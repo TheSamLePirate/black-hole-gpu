@@ -254,6 +254,8 @@ export interface GisProject {
   buildings?: GisBuildingsKept;
   /** (G4-3D, animations) the 3D objects' animations as the player set them, by feature */
   animations?: Record<string, GisAnimKept>;
+  /** (PLAN-DRONE-AAA D2) the tracks' playbacks as the player set them (time, speed, loop, view, « heure du vol »), by feature */
+  trackPlays?: Record<string, import("./track-play").TrackPlayKept>;
   /** Shipped examples already introduced to this project, including ones later removed by the player. */
   introducedExamples?: string[];
 }

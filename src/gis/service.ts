@@ -47,6 +47,7 @@ import { featureInfoRequest } from "./tiles";
 import { isGlb } from "./gltf";
 import { type DroneManifest, type DronePackage, isDronePackage, readDronePackage } from "./drone-package";
 import type { Track } from "./track";
+import type { TrackPlayKept } from "./track-play";
 import { type GeoidN, tracksFromKml } from "./track-read";
 import { cleanStyle, type LayerStyle, legendOf, passes, type StyleLegend, styled } from "./style";
 import { ellipsoidArea, pathLength } from "./measure";
@@ -280,6 +281,7 @@ export class GisService {
       opacity: this.globalOpacity,
       buildings: this.buildings,
       animations: this.animations,
+      trackPlays: this.trackPlays,
       views: this.views,
       introducedExamples: [...this.introducedExamples],
     };
@@ -295,6 +297,16 @@ export class GisService {
     if (was === JSON.stringify(k)) return;
     if (k) this.animations[featureId] = { ...k };
     else delete this.animations[featureId];
+    void this.save();
+  }
+  /** (PLAN-DRONE-AAA D2) the tracks' playbacks as the player set them (gis/track-play.ts TrackPlayKept), by feature */
+  trackPlays: Record<string, TrackPlayKept> = {};
+  /** (D2) a track's playback settings kept with the project (null: the defaults again); the time kept at a tenth of a second */
+  keepTrackPlay(featureId: string, k: TrackPlayKept | null) {
+    const v = k ? { ...k, t: Math.round(k.t * 10) / 10 } : null;
+    if (JSON.stringify(this.trackPlays[featureId] ?? null) === JSON.stringify(v)) return;
+    if (v) this.trackPlays[featureId] = v;
+    else delete this.trackPlays[featureId];
     void this.save();
   }
   /** (G5, 5th lot) the game's building selected and the layers joined, kept with the project (gis/building-keep.ts) */
@@ -333,6 +345,7 @@ export class GisService {
     for (const l of p.layers) this.layers.set(l.id, l);
     if (p.buildings) this.buildings = { selected: p.buildings.selected ?? null, joins: p.buildings.joins ?? [] };
     if (p.animations && typeof p.animations === "object") this.animations = { ...p.animations };
+    if (p.trackPlays && typeof p.trackPlays === "object") this.trackPlays = { ...p.trackPlays };
     if (Array.isArray(p.views))
       this.views = p.views.filter((v) => v && typeof v.name === "string" && v.f && Number.isFinite(v.f.lat) && Number.isFinite(v.f.aimLat));
     this.order = p.order.filter((id) => this.layers.has(id));
