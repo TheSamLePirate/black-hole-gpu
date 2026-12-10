@@ -1,7 +1,7 @@
 # Piloter un drone : le meilleur simulateur de drone, sur la vraie Terre
 
-**Analyse, recherche et plan du 10 décembre 2026 UTC · état : plan, aucune ligne de `src/` écrite · branche `drone-sim` (partie de
-`main` à `50d6178a1`), non poussée · mode normal par défaut (Sam choisit).** La recherche complète, sourcée lien par lien, est en
+**Analyse, recherche et plan du 10 décembre 2026 UTC · état : exécution commencée le 10 déc. (DS0 en cours, §0.1) · branche
+`drone-sim` (partie de `main` à `50d6178a1`), non poussée · mode normal (Sam, 10 déc.).** La recherche complète, sourcée lien par lien, est en
 annexe : [analyse-drone-sim/RECHERCHE-SIMULATEURS-2026-12-10.md](analyse-drone-sim/RECHERCHE-SIMULATEURS-2026-12-10.md). Le code
 du jeu a été lu sur `main` et sur `sig-drone` ([PLAN-DRONE-AAA](PLAN-DRONE-AAA.md), le drone rejoué du SIG).
 
@@ -32,6 +32,19 @@ du jeu a été lu sur `main` et sur `sig-drone` ([PLAN-DRONE-AAA](PLAN-DRONE-AAA
 | DS-S12 | **Les drones restent hors du mode guerre.** |
 | DS-S13 | **4 pilotes par salle au plus**, courses comprises. |
 | DS-S14 | **Le drone se rend par le raster de la Terre, jamais par le traceur.** Il vole au ras du sol, des bâtiments et des arbres : c'est la chaîne raster (`TerrainRaster`, le sol différé, les bâtiments, la végétation, l'eau ; `earthRasterScale`, `earthRasterShading`) qui le dessine, comme le F-35 et l'A320 près du sol. Le traceur (Kerr, Dneg) reste aux trous noirs et à l'espace : aucune image traceur du drone, aucun noyau du traceur modifié pour lui, ses e2e et ses captures en raster. Ses coûts entrent dans les familles de budget du raster (GRAPHICS-PIPELINE). |
+
+### 0.1 Exécution : les réponses de Sam (10 déc. 2026, 13:00 UTC) et l'état
+
+| # | Décision |
+|---|---|
+| DS-S15 | **Mode normal** : chaque lot vérifié au fil de l'eau (tests, explorateur, e2e ciblés, captures et graphiques montrés dans T3). |
+| DS-S16 | **Betaflight SITL hors du dépôt** : cloné et compilé dans `~/Documents/DEV/betaflight-sitl` (GPL), seulement comme banc de comparaison ; seuls des nombres (vecteurs, écarts) entrent au dépôt. |
+| DS-S17 | **Aucune donnée FPV réelle chez Sam** (ni radio, ni journaux blackbox) : la validation de DS1 se fait contre le SITL et des journaux publics à licence compatible ; la radio, par une fausse manette dans les e2e. |
+| DS-S18 | **DS0 et DS1 d'abord, sans push**, puis montrés à Sam ; pendant ce temps, le fil « Rejouer les vols DJI » merge `sig-drone` dans `main` (§4.8). |
+
+**État (10 déc.)** : DS0 en cours. Fait : les rates et la courbe des gaz au bit près (`src/drone/fc/rates.ts`, 1 800+ vecteurs tirés
+du code de Betaflight `e1187fde5`, `tests/dronesim-rates.test.ts`) ; le cœur pur (moteur, hélice, batterie, traînées, corps rigide,
+`src/drone/*.ts`, `tests/dronesim-core.test.ts`). Reste à DS0 : le préréglage 5″ sur constantes sourcées.
 
 ## 1. Conclusion
 
