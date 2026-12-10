@@ -37,8 +37,10 @@ export interface Track extends TrackColumns {
   start: number;
   n: number;
   quality: TrackQuality;
-  /** a step longer than this is a gap [s] */
+  /** a step longer than this is a gap [s] (Infinity: only the file's own breaks) */
   gapS: number;
+  /** 1 where the step after a sample is a gap (its length over `gapS`, or a break the file says: a GPX's trkseg) */
+  cut: Uint8Array;
   /** the camera's vertical field [°] and picture's width/height, when known */
   vfov?: number;
   aspect?: number;
@@ -186,6 +188,11 @@ export interface TrackInput {
   heights: TrackQuality["heights"];
   vfov?: number;
   aspect?: number;
+  /** a step longer than this is a gap [s] (default: max(0.5 s, 3 × the usual step) — right for a regular record, the workshop's;
+   *  a simplified or sparse file's steps are irregular by nature: Infinity there, its gaps said by `breaks`) */
+  gapS?: number;
+  /** the samples (input indices) after which the file says the track breaks (a GPX's trkseg ends) */
+  breaks?: readonly number[];
   t: ArrayLike<number>;
   lat: ArrayLike<number>;
   lon: ArrayLike<number>;
@@ -245,8 +252,16 @@ export function makeTrack(o: TrackInput): Track {
     h = col(o.h);
   const t0 = t[0]!;
   for (let j = 0; j < n; j++) t[j]! -= t0;
-  const gapS = Math.max(0.5, 3 * medianStep(t, n));
-  const cut = (j: number) => t[j + 1]! - t[j]! > gapS;
+  const gapS = o.gapS ?? Math.max(0.5, 3 * medianStep(t, n));
+  // (a gap after kept sample j: its step over gapS, or a break the file says after an input sample between this one and the next)
+  const breaks = new Set(o.breaks ?? []);
+  const cutA = new Uint8Array(n);
+  for (let j = 0; j + 1 < n; j++) {
+    let b = t[j + 1]! - t[j]! > gapS;
+    for (let i = keep[j]!; !b && i < keep[j + 1]!; i++) b = breaks.has(i);
+    cutA[j] = b ? 1 : 0;
+  }
+  const cut = (j: number) => cutA[j] === 1;
   // places
   const X = new Float64Array(3 * n);
   for (let j = 0; j < n; j++) X.set(geodeticToCart(WGS84_A, WGS84_F, lat[j]! * D, lon[j]! * D, h[j]!), 3 * j);
@@ -267,8 +282,18 @@ export function makeTrack(o: TrackInput): Track {
       const a = j > 0 && !cut(j - 1) ? j - 1 : j;
       const b = j < n - 1 && !cut(j) ? j + 1 : j;
       if (a === b) continue;
-      const dt = t[b]! - t[a]!;
-      const d: V3 = [0, 1, 2].map((k) => (X[3 * b + k]! - X[3 * a + k]!) / dt) as V3;
+      // (inside: the derivative of the parabola through the three samples — their steps unequal, a simplified KML's or a GPX's: the
+      // plain central difference was 1 m off on an easing climb, 10 Dec 2026 —; at an end, the one-sided difference)
+      const d: V3 =
+        a < j && j < b
+          ? ([0, 1, 2].map((k) => {
+              const h1 = t[j]! - t[a]!,
+                h2 = t[b]! - t[j]!;
+              const s1 = (X[3 * j + k]! - X[3 * a + k]!) / h1,
+                s2 = (X[3 * b + k]! - X[3 * j + k]!) / h2;
+              return (h2 * s1 + h1 * s2) / (h1 + h2);
+            }) as V3)
+          : ([0, 1, 2].map((k) => (X[3 * b + k]! - X[3 * a + k]!) / (t[b]! - t[a]!)) as V3);
       const [E, N, U] = enuAxes(lat[j]!, lon[j]!);
       ve[j] = d[0] * E[0] + d[1] * E[1] + d[2] * E[2];
       vn[j] = d[0] * N[0] + d[1] * N[1] + d[2] * N[2];
@@ -314,6 +339,7 @@ export function makeTrack(o: TrackInput): Track {
     n,
     quality: { heights: o.heights, attitude: hasAtt, camera: hasCam },
     gapS,
+    cut: cutA,
     vfov: o.vfov,
     aspect: o.aspect,
     source: o.source,
@@ -359,7 +385,7 @@ export function sampleBefore(T: Track, t: number): number {
 /** The gaps: where a step is longer than `gapS` ([from, to] in the track's seconds). */
 export function trackGaps(T: Track): [number, number][] {
   const out: [number, number][] = [];
-  for (let i = 0; i + 1 < T.n; i++) if (T.t[i + 1]! - T.t[i]! > T.gapS) out.push([T.t[i]!, T.t[i + 1]!]);
+  for (let i = 0; i + 1 < T.n; i++) if (T.cut[i]) out.push([T.t[i]!, T.t[i + 1]!]);
   return out;
 }
 
@@ -395,7 +421,7 @@ export function trackPose(T: Track, t: number): TrackPose {
   const i = sampleBefore(T, tt);
   const j = Math.min(i + 1, T.n - 1);
   const dt = T.t[j]! - T.t[i]!;
-  const gap = j > i && dt > T.gapS;
+  const gap = j > i && T.cut[i] === 1;
   const u = j === i || gap ? 0 : (tt - T.t[i]!) / dt;
   let p: V3, v: V3;
   if (u === 0) {

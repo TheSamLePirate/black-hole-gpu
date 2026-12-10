@@ -1,7 +1,7 @@
 # Un drone dans le SIG : rejouer ses vols, poser ses photos, charger ses scans
 
-**Analyse et plan du 10 décembre 2026 UTC, révisés le même jour après les précisions et décisions de Sam (§9.1) · état : proposé,
-rien d'implémenté dans le jeu · branche `sig-drone` · mode normal par défaut (Sam choisit).** Lecture statique de `main` (HEAD `1b22d65d8`) et de
+**Analyse et plan du 10 décembre 2026 UTC, révisés le même jour après les précisions et décisions de Sam (§9.1) · état : en cours —
+D0, T0 et D1 faits le 10 déc. (encadré « Fait » de chaque lot) · branche `sig-drone` · mode normal par défaut (Sam choisit).** Lecture statique de `main` (HEAD `1b22d65d8`) et de
 l'atelier `~/Documents/DEV/drone-black-hole`, un dépôt git **à part** (local, sans données du drone). C'est là que les données
 réelles ont été lues et mesurées les 9 et 10 décembre. Ce document est le livrable de la session : aucune ligne de `src/` n'a changé.
 
@@ -205,6 +205,11 @@ Mode normal : un e2e par lot, headless sur ce Mac, une seule charge IGN à la fo
   - 10 paquets hostiles refusés ;
   - un `gx:Track` tiers et un GPX horodaté lus.
 
+> **Fait (10 déc., `e10eeb487`)** : `src/gis/track.ts` (Hermite sur ECEF, dérivée d'une parabole non uniforme, attitudes par
+> squad, trous tenus), `track-read.ts` (GPX, KML), `drone-package.ts` (manifeste strict, 14 paquets hostiles refusés). Les trous
+> d'un KML ou d'un GPX viennent de leurs coupures explicites (`gx:MultiTrack`, fin de `trkseg`), jamais de l'écart médian.
+> **Limite** : un GPX importé par le SIG est rangé en GeoJSON et perd ses temps ; sa lecture (▶) est un sous-lot de D2.
+
 ### D1 · La trace en 3D
 
 - Une sorte d'objet `track` du SIG, faite de :
@@ -224,6 +229,16 @@ Mode normal : un e2e par lot, headless sur ce Mac, une seule charge IGN à la fo
   - e2e `drone-track` : la trace d'essai à sa hauteur, cachée derrière la crête, son ombre sous elle (±1 px au nadir) ;
   - A/A SIG fermé contre `main` ;
   - coût de la passe relevé sur les deux Macs.
+
+> **Fait (10 déc.)** : la passe **`gis lines`** retenue (F1d de GRAPHICS-PIPELINE) : segments instanciés de largeur en pixels
+> (3 px par défaut, bornés à 1,5–8) avec un bord sombre de 1 px, rideaux en triangles, testés contre `sceneDepth` et masqués sur
+> l'appareil ; l'ombre drapée par F1b ; rien encodé quand aucune trace n'est montrée. L'atelier écrit un `gx:MultiTrack` par
+> vol troué et simplifie par Douglas–Peucker temporel (SED, 0,2 m ; écart relu par le jeu ≤ 0,5 m). e2e `drone-track` passé
+> **en fenêtre sur le M1 Max** : trace vue à ≥ 7/8 points de l'orbite, ombre à ≥ 6/8, cachée derrière un bloc de 87 m, coût
+> des traits et rideaux **sous le bruit** (−0,50 et +0,10 ms sur deux runs, A/B alterné ×5, profileur coupé).
+> **Non fait** : le coût sur kerr-mini, l'A/A SIG fermé contre `main` (seul « caché → aucune passe » est vérifié), les repères
+> de temps, les points de décollage et d'atterrissage, la couleur par attribut, la simplification par erreur projetée.
+> Drape + passe vide coûtent 1,4–2,2 ms : dessiner les traits dans la passe du drape est une économie possible, à mesurer.
 
 ### D2 · ▶ dans le calque : la lecture (`TrackPlay`)
 

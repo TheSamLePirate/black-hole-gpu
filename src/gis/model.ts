@@ -169,6 +169,9 @@ export interface GisFeature {
   regions?: Region[];
   /** a KML Model (G4-3D): its file (a URL or `kmz:<archive>:<path>`), its pose; its place the geometry's point */
   model?: { href: string; pose: ModelPose };
+  /** (PLAN-DRONE-AAA D1) a timed track's (gx:Track's) numbers in its document's order: its line drawn at its height, played (the
+   *  service's `tracks` hold the tracks themselves) */
+  track?: number[];
 }
 
 export interface GisSource {

@@ -33,7 +33,11 @@ export function tracksFromGpx(src: string, geoidN: GeoidN): TrackRead {
   const notes: string[] = [];
   kids(gpx, "trk").forEach((trk, k) => {
     const name = text(child(trk, "name")) || `track ${k + 1}`;
-    const pts = kids(trk, "trkseg").flatMap((s) => kids(s, "trkpt"));
+    const segs = kids(trk, "trkseg").map((s) => kids(s, "trkpt"));
+    const pts = segs.flat();
+    // (where a segment ends, the track breaks: a pause, a lost signal — never bridged; within one, a sparse step is no gap)
+    const ends = new Set<XmlNode>(segs.filter((s) => s.length).map((s) => s[s.length - 1]!));
+    const breaks: number[] = [];
     const t: number[] = [],
       lat: number[] = [],
       lon: number[] = [],
@@ -41,6 +45,7 @@ export function tracksFromGpx(src: string, geoidN: GeoidN): TrackRead {
     let untimed = 0,
       noEle = 0;
     for (const p of pts) {
+      if (ends.has(p) && t.length) breaks.push(t.length - 1 + (Number.isFinite(timeOf(text(child(p, "time")))) ? 1 : 0));
       const la = Number(attr(p, "lat")),
         lo = Number(attr(p, "lon"));
       const tm = timeOf(text(child(p, "time")));
@@ -72,6 +77,8 @@ export function tracksFromGpx(src: string, geoidN: GeoidN): TrackRead {
           start: t0,
           source: "gpx",
           heights: onGround ? "ground" : "sea",
+          gapS: Number.POSITIVE_INFINITY,
+          breaks,
           t: t.map((x) => (x - t0) / 1000),
           lat,
           lon,
@@ -95,14 +102,16 @@ export function tracksFromKml(src: string, geoidN: GeoidN): TrackRead {
   const root = parseXml(src);
   const tracks: Track[] = [];
   const notes: string[] = [];
-  // (each with its Placemark's name and, inside a gx:MultiTrack, the mode it gives its tracks)
-  const all: { x: XmlNode; name: string; outer: string }[] = [];
+  // (every gx:Track in the document's order — the numbers the KML reader gives them, gis/kml.ts `track`: the id `kml-<k>` joins
+  // them —, each with its Placemark's name and, inside a gx:MultiTrack, the mode it gives its tracks)
+  const named = new Map<XmlNode, { name: string; outer: string }>();
   for (const pm of descendants(root, "Placemark")) {
     const name = text(child(pm, "name"));
     for (const m of descendants(pm, "MultiTrack"))
-      for (const x of kids(m, "Track")) all.push({ x, name, outer: text(child(m, "altitudeMode")) });
-    for (const x of kids(pm, "Track")) all.push({ x, name, outer: "" });
+      for (const x of kids(m, "Track")) named.set(x, { name, outer: text(child(m, "altitudeMode")) });
+    for (const x of descendants(pm, "Track")) if (!named.has(x)) named.set(x, { name, outer: "" });
   }
+  const all = descendants(root, "Track").map((x) => ({ x, ...(named.get(x) ?? { name: "", outer: "" }) }));
   all.forEach(({ x, name: pmName, outer }, k) => {
     const name = pmName || `track ${k + 1}`;
     const mode = text(child(x, "altitudeMode")) || outer;
@@ -137,6 +146,8 @@ export function tracksFromKml(src: string, geoidN: GeoidN): TrackRead {
           start: t0,
           source: "kml",
           heights,
+          // (a KML's samples are often simplified — irregular by nature —: its gaps are its gx:MultiTrack's pieces, never a long step)
+          gapS: Number.POSITIVE_INFINITY,
           t: idx.map((i) => (whens[i]! - t0) / 1000),
           lat,
           lon,

@@ -292,6 +292,16 @@ describe("timed tracks of other tools", () => {
     expect(P.pitch).toBeCloseTo(-5, 6);
     expect(P.roll).toBeCloseTo(3, 6);
   });
+  test("GPX: a new segment breaks the track; a long step inside one (a sparse recording) is no gap", () => {
+    const pt = (lat: number, s: number) =>
+      `<trkpt lat="${lat}" lon="6.87"><ele>1000</ele><time>2026-06-11T16:00:${String(s).padStart(2, "0")}Z</time></trkpt>`;
+    const gpx = `<gpx><trk><name>w</name><trkseg>${pt(45.9, 0)}${pt(45.9001, 1)}${pt(45.9002, 2)}${pt(45.9012, 30)}</trkseg>
+      <trkseg>${pt(45.902, 40)}${pt(45.9021, 41)}</trkseg></trk></gpx>`;
+    const T = tracksFromGpx(gpx, N).tracks[0]!;
+    expect(trackGaps(T)).toEqual([[30, 40]]);
+    expect(trackPose(T, 15).gap).toBe(false);
+    expect(trackPose(T, 35).gap).toBe(true);
+  });
   test("KML gx:Track with times and places of other counts: not read, said", () => {
     const kml = `<kml><Placemark><name>x</name><gx:Track><when>2026-06-11T16:00:00Z</when><gx:coord>6 45 0</gx:coord><gx:coord>6 45 0</gx:coord></gx:Track></Placemark></kml>`;
     const r = tracksFromKml(kml, N);

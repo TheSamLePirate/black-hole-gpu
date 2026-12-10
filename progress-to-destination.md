@@ -109,9 +109,30 @@ l'état d'une mission ou d'un combat **non sauvé, dit** ; le réseau **« entre
 - les photos en cartes postales et « voir depuis la photo » ;
 - les scans ODM.
 
-Un paquet KMZ + manifeste est fabriqué par l'atelier, un dépôt à part sur ce Mac (T0–T5), et lu par le SIG (D0–D7). Plan seulement, rien d'implémenté. Décisions S1–S12 de Sam prises ; le drone est un sujet de la caméra (nacelle, autour, poursuite, réalisateur), un modèle générique fait dans le code, ▶ autorisé en vol. GO donné : T0 + D0 en cours.
+Un paquet KMZ + manifeste est fabriqué par l'atelier, un dépôt à part sur ce Mac (T0–T5), et lu par le SIG (D0–D7). Décisions S1–S12 de Sam prises ; le drone est un sujet de la caméra (nacelle, autour, poursuite, réalisateur), un modèle générique fait dans le code, ▶ autorisé en vol. **Fait le 10 déc. : D0 (lecteurs purs), T0 (paquet synthétique de l'atelier), D1 (trace 3D, passe `gis lines`, e2e passé en fenêtre, coût sous le bruit sur M1 Max).** Suivant : D2, la lecture ▶ et le drone sujet de la caméra.
 
 ## Journal
+
+### 2026-12-10 01:15 UTC — D1 : la trace d'un vol de drone en 3D dans le SIG (branche `sig-drone`)
+
+- **Contribution** : un objet SIG nouveau dans le socle raster (§7, §19 « monde vivant ») : une petite passe post-affichage,
+  testée contre la profondeur de la scène, sans historique temporel, rien encodé quand elle ne sert pas. PLAN-DRONE-AAA D1.
+- **Changements** :
+  - `src/gis/lines.ts`, `lines-pass.ts`, `src/shaders/gis-lines.wgsl` : segments de largeur en pixels avec un bord sombre,
+    rideaux jusqu'au sol, cachés derrière la scène (`sceneDepth`) et sur l'appareil ; `renderer.ts` les encode après `gis drape` ;
+  - `src/gis/kml.ts`, `model.ts`, `service.ts` : `gx:Track` et `gx:MultiTrack` dessinés comme lignes, chaque trace reliée à son
+    vol du paquet (ou à son `gx:Track`) ; `api.ts` : `__bh.gis.state()` dit `lines` et `tracks` (trous) ;
+  - `src/gis/track.ts`, `track-read.ts` : trous seulement aux coupures explicites pour KML et GPX, dérivée non uniforme ;
+  - atelier (dépôt à part) : `gx:MultiTrack` par vol troué, Douglas–Peucker temporel (SED), orbite d'essai adoucie ;
+  - docs : GRAPHICS-PIPELINE F1d, BH-API, E2E-CATALOGUE, PLAN-DRONE-AAA (encadrés « Fait »), carnet des coûts.
+- **Preuve** : vérifié statiquement (tsc, Biome, `check-wgsl` 97/97, `pipeline-inventory --check`) ; 222 tests unitaires du SIG ;
+  **observé et mesuré** : e2e `drone-track` (contract) passé en fenêtre sur le M1 Max — trace vue à ≥ 7/8 points, ombre ≥ 6/8,
+  cachée derrière un bloc de 87 m, caché → aucune passe ; coût des traits et rideaux sous le bruit (−0,50 / +0,10 ms).
+  Atelier : 4 tests, écart de la trace relue par le jeu ≤ 0,49 m.
+- **Non fait** : kerr-mini, A/A SIG fermé contre `main`, repères de temps, points de décollage/atterrissage, couleur par attribut,
+  lignes dans les rendus Studio hors ligne (comme le drape), GPX horodaté importé (perd ses temps en GeoJSON). Explorateur : D6.
+- **Suivant** : D2 — ▶ dans le calque (`TrackPlay`), le drone sujet `drn:` (nacelle, autour, poursuite, tour, réalisateur), son
+  modèle générique.
 
 ### 2026-12-10 00:01 UTC — Plan : les vols, photos et scans d'un drone dans le SIG (branche `sig-drone`)
 

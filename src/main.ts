@@ -64,6 +64,7 @@ import { bdtopoUrl } from "./system/bdtopo";
 import { setBuildingMasks } from "./system/building-masks";
 import { drapeGeo } from "./gis/drape-math";
 import type { GisDrapePass } from "./gis/drape-pass";
+import { cssRgb, type LineMade, makeLine, packLines } from "./gis/lines";
 import { gisTileRules } from "./gis/sw-rules";
 import { activeGisBody, bodyView as bodyViewOf } from "./controller/netcraft";
 import { azAltAt } from "./eclipse/earth-moon";
@@ -7977,6 +7978,9 @@ async function main() {
       // (the models' worker: jobs done there, on the thread for want of it — G4-3D, 8th lot)
       work: { ...gisModels.workStats },
     }),
+    // (PLAN-DRONE-AAA D1: the lines at their height — shown this frame, the last frame's segments and curtain vertices, frames drawn)
+    lines: () => ({ shown: renderer.gisLinesShown, ...renderer.gisLines().stats }),
+    geoid: (lat, lon) => (geoidMap() ? geoidN((lat * Math.PI) / 180, (lon * Math.PI) / 180) : null),
     camera: () => gisCamera(camera.viewController()),
     modelsWorker: (on) => gisModels.modelsWorker(on),
     animations: (id) => gisModels.animations(id),
@@ -8069,6 +8073,54 @@ async function main() {
     };
     renderer.gisDrapeShown = true;
   };
+  // (PLAN-DRONE-AAA D1) the timed tracks' lines at their height and their curtains: made once per feature (body-fixed, double) — again
+  // when the project changes, the geoid comes in, or every 2 s for finer ground under the curtains —, given relative to the camera
+  // each frame (gis/lines.ts); none on another body, none before the geoid's map (their heights are over the sea)
+  const gisLineCache = new Map<string, { rev: number; at: number; made: LineMade[] }>();
+  const gisLinesFrame = (vc: ReturnType<typeof camera.viewController>) => {
+    const C =
+      gisHidden() || replay.active || titleScreen.isOpen || !gis.layers.size || gis.body !== "earth" || !geoidMap() ? null : gisCamera(vc);
+    const feats = C && C.body === "earth" ? gis.trackFeatures() : [];
+    if (!C || !feats.length) {
+      renderer.gisLinesShown = false;
+      return;
+    }
+    const now = performance.now();
+    const made: LineMade[] = [];
+    const N = (lat: number, lon: number) => geoidN((lat * Math.PI) / 180, (lon * Math.PI) / 180);
+    const groundAt = (lat: number, lon: number) => groundRelief("earth", bodyFixedOf("earth", lat, lon, 0));
+    for (const f of feats) {
+      let c = gisLineCache.get(f.id);
+      if (!c || c.rev !== gis.rev || now - c.at > 2000) {
+        const sf = gis.styledFeature(f);
+        const rgb = cssRgb(sf.style.line, [1, 0.69, 0.13]);
+        const width = Math.max(1.5, Math.min(8, sf.style.lineWidth ?? 3));
+        const lines = f.geom?.type === "Multi" ? f.geom.g : f.geom ? [f.geom] : [];
+        const out: LineMade[] = [];
+        lines.forEach((g, k) => {
+          if (g.type !== "LineString" || g.c.length < 2 || f.alt === "clampToGround") return;
+          const pts = g.c.map((p): [number, number, number] => {
+            const lon = p[0]!,
+              lat = p[1]!,
+              a = p[2] ?? 0;
+            const h = f.alt === "relativeToGround" ? groundAt(lat, lon) + a : f.alt === "ellipsoid" ? a : a + N(lat, lon);
+            return [lon, lat, h];
+          });
+          out.push(makeLine({ key: `${f.id}:${k}`, pts, rgb, width, ground: pts.map(([lon, lat]) => groundAt(lat, lon)) }));
+        });
+        c = { rev: gis.rev, at: now, made: out };
+        gisLineCache.set(f.id, c);
+      }
+      made.push(...c.made);
+    }
+    for (const id of gisLineCache.keys()) if (!feats.some((f) => f.id === id)) gisLineCache.delete(id);
+    const packed = packLines(made, C.p0);
+    const pass = renderer.gisLines();
+    pass.frame = { right: C.right, up: C.up, fwd: C.fwd, fov: settings.fov, ...packed, fadeNear: gisLinesFadeNear };
+    renderer.gisLinesShown = packed.nSegs > 0 || packed.nVeil > 0;
+  };
+  /** (D2) lines faded within this distance of the eye [m] — the track one plays through (0: none) */
+  const gisLinesFadeNear = 0;
   // a click on the view's ground while the explorer is open (not a drag): the shown features there, else the queryable WMS layers
   // asked (GetFeatureInfo) — PLAN-GIS-VIEWER-AAA G2
   {
@@ -11687,6 +11739,7 @@ async function main() {
         }
       }
       gisDrapeFrame(vc);
+      gisLinesFrame(vc);
       // (the airport view's tags over its aircraft — ui/airportui.ts, PLAN-AEROPORT-AAA AAA-3)
       if (airportState())
         for (const m of viewOverlay.trafficMarks) if (!m.id.startsWith("sea:") && !m.id.startsWith("gis:")) m.tag = airportUi.tagOf(m.id);

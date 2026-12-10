@@ -135,8 +135,6 @@ const NOT_DRAWN: Record<string, string> = {
   PhotoOverlay: "photo overlays",
   ScreenOverlay: "screen overlays",
   Tour: "tours",
-  Track: "tracks (gx:Track)",
-  MultiTrack: "tracks (gx:MultiTrack)",
 };
 
 /** A KML document read into layers and features, for a source `sourceId`. Throws on a document that is not KML. */
@@ -177,9 +175,11 @@ export function parseKml(src: string, sourceId: string, o: KmlOptions = {}): Kml
   const doc = child(root, "Document") ?? child(root, "Folder") ?? root;
   const title = text(child(doc, "name")) || "KML";
 
+  // (the gx:Tracks met so far, in the document's order — each one's number in `GisFeature.track`)
+  let trackCount = 0;
   const geometry = (
     x: XmlNode,
-    f: { alt: AltitudeMode; extrude?: boolean; tessellate?: boolean; model?: GisFeature["model"] },
+    f: { alt: AltitudeMode; extrude?: boolean; tessellate?: boolean; model?: GisFeature["model"]; track?: number[] },
   ): Geometry | null => {
     // (gx:altitudeMode's local name is the same)
     const mode = text(child(x, "altitudeMode"));
@@ -240,6 +240,23 @@ export function parseKml(src: string, sourceId: string, o: KmlOptions = {}): Kml
       }
       case "MultiGeometry": {
         const g = x.children.map((c) => geometry(c, f)).filter((q): q is Geometry => !!q);
+        return g.length ? { type: "Multi", g } : null;
+      }
+      case "Track": {
+        // (a timed track — gx:Track, PLAN-DRONE-AAA D1 —: its places as a line at its altitude; its times and angles read by
+        // gis/track-read.ts, the track numbered in the document's order so the service can join them — `trackCount`)
+        const k = trackCount++;
+        const c = kids(x, "coord")
+          .map((q) => text(q).split(/\s+/).map(Number))
+          .filter((q) => q.length >= 2 && Number.isFinite(q[0]) && Number.isFinite(q[1]))
+          .map((q) => (Number.isFinite(q[2]) ? [q[0]!, q[1]!, q[2]!] : [q[0]!, q[1]!]));
+        (f.track ??= []).push(k);
+        return c.length >= 2 ? { type: "LineString", c } : null;
+      }
+      case "MultiTrack": {
+        const g = kids(x, "Track")
+          .map((c) => geometry(c, f))
+          .filter((q): q is Geometry => !!q);
         return g.length ? { type: "Multi", g } : null;
       }
       default:
@@ -369,7 +386,8 @@ export function parseKml(src: string, sourceId: string, o: KmlOptions = {}): Kml
         }
         const g = c.children.find((q) => GEOMS.has(q.local));
         if (g) f.geom = geometry(g, f);
-        if (f.geom && f.alt !== "clampToGround" && f.geom.type !== "Point") note("lines and areas over the ground: drawn on it");
+        if (f.geom && f.alt !== "clampToGround" && f.geom.type !== "Point" && !f.track)
+          note("lines and areas over the ground: drawn on it");
         f.box = f.geom ? boxOf(points(f.geom)) : null;
         features.push(f);
         layer.box = boxUnion(layer.box, f.box);

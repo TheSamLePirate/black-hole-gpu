@@ -1,6 +1,7 @@
 import { type EotsAsk, type EotsTarget, eotsAxes, type HotSpot, MESH_MAX, ThermalView } from "./system/thermal-view";
 import { TrafficLightRenderer, type TrafficLamp } from "./traffic/light-renderer";
 import { GisDrapePass } from "./gis/drape-pass";
+import { GisLinesPass } from "./gis/lines-pass";
 import { DeepSkyPass, type DeepSkyRenderParams } from "./telescope/deep-sky-pass";
 import { holeFleet } from "./holefleet";
 import { alsEnds } from "./world/approach-lights";
@@ -11081,6 +11082,16 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
     this.gisDrapeP ??= new GisDrapePass(this.device);
     return this.gisDrapeP;
   }
+  /**
+   * The GIS lines at their height (gis/lines-pass.ts — PLAN-DRONE-AAA D1): the timed tracks' lines and curtains over the output after
+   * the drape. Made at the page's first ask (`gisLines()`), encoded only while `gisLinesShown`.
+   */
+  private gisLinesP: GisLinesPass | null = null;
+  gisLinesShown = false;
+  gisLines(): GisLinesPass {
+    this.gisLinesP ??= new GisLinesPass(this.device);
+    return this.gisLinesP;
+  }
   /** an overlay drawn over a still image changed (the GIS drape's picture): the next frame draws it again */
   overlayChanged() {
     this.chartDirty = true;
@@ -14004,6 +14015,24 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
         // (the profiler's row asked only when the pass is encoded: an unwritten one would read as a time)
         () => this.prof.pass("gis drape").timestampWrites,
         // (V1, the GIS in flight: the craft drawn after the history kept over the drape)
+        (s.ship || this.craftsShown) && this.ship.ready && !this.debugSkipShip
+          ? { tex: this.ship.target(t.hdr).resolved, mask: this.ship.target(t.hdr).scene, rect: this.ship.rectFor(t.hdr) }
+          : null,
+      );
+    // (the GIS lines at their height — the timed tracks, PLAN-DRONE-AAA D1 —: over the drape, hidden by the scene's depth, off the craft)
+    if (this.gisLinesShown && this.gisLinesP)
+      this.gisLinesP.encode(
+        enc,
+        outTex.createView(),
+        outTex.format,
+        outTex.width,
+        outTex.height,
+        t.sceneDepth,
+        t.width,
+        t.height,
+        this.lastMPerM,
+        this.hdrActive,
+        () => this.prof.pass("gis lines").timestampWrites,
         (s.ship || this.craftsShown) && this.ship.ready && !this.debugSkipShip
           ? { tex: this.ship.target(t.hdr).resolved, mask: this.ship.target(t.hdr).scene, rect: this.ship.rectFor(t.hdr) }
           : null,

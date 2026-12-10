@@ -45,6 +45,9 @@ import { GisFetchError, gisFetch, probeFetch, viaAccess } from "./net";
 import type { GisStore } from "./store";
 import { featureInfoRequest } from "./tiles";
 import { isGlb } from "./gltf";
+import { type DroneManifest, type DronePackage, isDronePackage, readDronePackage } from "./drone-package";
+import type { Track } from "./track";
+import { type GeoidN, tracksFromKml } from "./track-read";
 import { cleanStyle, type LayerStyle, legendOf, passes, type StyleLegend, styled } from "./style";
 import { ellipsoidArea, pathLength } from "./measure";
 import {
@@ -1075,7 +1078,74 @@ export class GisService {
       s.notes.push("a .gltf alone: its external buffers and pictures are not reachable (a GLB, a KMZ or its URL holds them)");
   }
 
+  // ---- (PLAN-DRONE-AAA D1) timed tracks: the drone packages' exact ones (kerr-drone.json), else the KML's gx:Track read again
+  /** each source's tracks' origin: its drone package read (its flights in its KML's order), or its KML's text */
+  private trackSrc = new Map<string, { pkg?: DronePackage; kml?: string; read?: Map<number, Track> }>();
+  /** the tracks made, by `<feature id>:<k>` (k: the track's number in its document) */
+  private trackMade = new Map<string, Track | null>();
+
+  /** The features of the shown layers that hold a timed track (gx:Track), on the body shown. */
+  trackFeatures(): GisFeature[] {
+    return [...this.shownFeatures()].filter((f) => !!f.track?.length);
+  }
+
+  /** A drone package's manifest for a source (null: none — a KML or GPX track). */
+  droneOf(sourceId: string): DroneManifest | null {
+    return this.trackSrc.get(sourceId)?.pkg?.manifest ?? null;
+  }
+
+  /**
+   * A feature's track (its first, or its k-th gx:Track): from its source's drone package — the flight of the same number, its name
+   * and its first place checked against the KML's —, else read from its KML (its heights over the sea need the geoid: null until
+   * its map is in, `geoid`). null: none, or not joined (said in its source's notes).
+   */
+  trackOf(featureId: string, geoid: GeoidN | null, k = 0): Track | null {
+    const f = this.features.get(featureId);
+    const n = f?.track?.[k];
+    if (!f || n === undefined) return null;
+    const key = `${featureId}:${k}`;
+    if (this.trackMade.has(key)) return this.trackMade.get(key)!;
+    const sid = f.layerId.split("/")[0]!;
+    const src = this.trackSrc.get(sid);
+    if (!src) return null;
+    let T: Track | null = null;
+    if (src.pkg) {
+      // (a flight is a Placemark — one gx:Track, or a gx:MultiTrack of its pieces between gaps —: the package's flights in the
+      // order of the source's track Placemarks; the whole flight, gaps and all, whichever piece is asked)
+      const rank = [...this.features.values()].filter((x) => x.track?.length && x.layerId.split("/")[0] === sid).indexOf(f);
+      T = src.pkg.tracks[rank] ?? null;
+      // (the KML's line and the package's flight must be the same: its first place within 1 m)
+      const g = f.geom?.type === "Multi" ? f.geom.g[0] : f.geom;
+      const first = g?.type === "LineString" ? g.c[0] : undefined;
+      if (T && first) {
+        const dLat = (T.lat[0]! - first[1]!) * 111_320,
+          dLon = (T.lon[0]! - first[0]!) * 111_320 * Math.cos((first[1]! * Math.PI) / 180);
+        if (Math.hypot(dLat, dLon) > 1) {
+          this.noteOn(sid, `track ${n + 1}: the KML's line and the package's flight differ — not played`);
+          T = null;
+        }
+      }
+    } else if (src.kml) {
+      if (!geoid) return null;
+      // (the document's tracks read once, by their numbers)
+      src.read ??= (() => {
+        const r = tracksFromKml(src.kml, geoid);
+        for (const note of r.notes) this.noteOn(sid, note);
+        return new Map(r.tracks.map((t) => [Number(t.id.slice(4)), t]));
+      })();
+      T = src.read.get(n) ?? null;
+    }
+    this.trackMade.set(key, T);
+    return T;
+  }
+
+  private dropTracks(sourceId: string) {
+    this.trackSrc.delete(sourceId);
+    for (const k of [...this.trackMade.keys()]) if (k.startsWith(`${sourceId}/`)) this.trackMade.delete(k);
+  }
+
   private dropLayers(s: GisSource) {
+    this.dropTracks(s.id);
     for (const [id, l] of this.layers) if (l.sourceId === s.id) this.layers.delete(id);
     for (const [id, f] of this.features) if (f.layerId.startsWith(`${s.id}/`)) this.features.delete(id);
     for (const [id, L] of this.links) if (L.sourceId === s.id) this.links.delete(id);
@@ -1110,6 +1180,12 @@ export class GisService {
     const r = parseKml(doc, s.id, { resolve });
     this.take(s, r, !!o.keepSettings);
     this.addLinks(s.id, r.links, 0);
+    // (PLAN-DRONE-AAA D1: its gx:Tracks read when first played — a drone package's come from its manifest, set by readKmz)
+    if (r.features.some((f) => f.track?.length)) {
+      const cur = this.trackSrc.get(s.id);
+      this.trackSrc.set(s.id, { pkg: cur?.pkg, kml: doc });
+      for (const k of [...this.trackMade.keys()]) if (k.startsWith(`${s.id}/`)) this.trackMade.delete(k);
+    }
   }
 
   /** A KMZ: its archive read (hostile: zip.ts's guards), its main KML with its entries (icons, overlays, linked KML). */
@@ -1117,8 +1193,12 @@ export class GisService {
     const files = await unzip(bytes);
     const main = kmzMain(files.keys());
     if (!main) throw new ZipError("a KMZ without a KML document");
+    // (PLAN-DRONE-AAA D0/D1: a drone's package — its manifest read as hostile, the whole archive refused on a flaw)
+    const pkg = isDronePackage(files.keys()) ? readDronePackage(files) : null;
     if (!keepSettings) this.dropLayers(s);
     else this.dropArchives(s.id);
+    this.dropTracks(s.id);
+    if (pkg) this.trackSrc.set(s.id, { pkg });
     this.archives.set(s.id, files);
     const base = /^https?:/.test(s.url) ? s.url : "";
     this.readKml(s, new TextDecoder().decode(files.get(main)!), { keepSettings: true, resolve: this.kmzResolver(s.id, main, base) });

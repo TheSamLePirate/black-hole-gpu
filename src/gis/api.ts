@@ -12,6 +12,7 @@ import type { AnimRow } from "./models3d";
 import { addFromCatalogue, catalogueSource, GIS_CATALOGUE } from "./catalogue";
 import { GIS_SAMPLES } from "./samples";
 import type { GisService } from "./service";
+import { trackGaps } from "./track";
 import { fieldsOf, type LayerStyle } from "./style";
 
 export interface GisPanelLike {
@@ -42,6 +43,10 @@ export function gisApi(
     marks(): number;
     drape?: () => Record<string, unknown> | null;
     models?: () => Record<string, unknown> | null;
+    /** (PLAN-DRONE-AAA D1) the lines at their height: shown this frame, segments and curtain vertices, frames drawn */
+    lines?: () => Record<string, unknown> | null;
+    /** (PLAN-DRONE-AAA D1) the geoid's height N [m] at a place, null before its map (a KML track's heights need it) */
+    geoid?: (lat: number, lon: number) => number | null;
     camera?: () => { p0: number[]; right: number[]; up: number[]; fwd: number[] } | null;
     /** (a measuring lever) the models made in their worker (true) or on the page's thread */
     modelsWorker?: (on?: boolean) => boolean;
@@ -152,6 +157,30 @@ export function gisApi(
       marks: o.marks(),
       drape: o.drape?.() ?? null,
       models: o.models?.() ?? null,
+      lines: o.lines?.() ?? null,
+      // (PLAN-DRONE-AAA D1) the timed tracks shown: each one's feature, name, samples, length [s], quality, start (UTC), whether
+      // its package is private; a track not made yet (its KML's heights waiting for the geoid): null
+      tracks: g.trackFeatures().map((f) => {
+        const geoid = o.geoid;
+        const N = geoid ? (lat: number, lon: number) => geoid(lat, lon) ?? Number.NaN : null;
+        const T = g.trackOf(f.id, N && Number.isFinite(N(0, 0)) ? N : null);
+        const sid = f.layerId.split("/")[0]!;
+        return {
+          id: f.id,
+          name: f.name,
+          track: T
+            ? {
+                n: T.n,
+                seconds: T.t[T.n - 1]!,
+                quality: T.quality,
+                start: Number.isFinite(T.start) ? new Date(T.start).toISOString() : null,
+                vfov: T.vfov ?? null,
+                gaps: T.t.length > 1 ? trackGaps(T) : [],
+              }
+            : null,
+          private: g.droneOf(sid)?.private ?? null,
+        };
+      }),
       building: buildingRow(),
       buildingTints: o.buildingTints?.() ?? null,
       joins: o.joins ? [...o.joins.joins.values()].map((J) => joinRow(J)) : [],
