@@ -96,6 +96,14 @@ Ordre décidé par Sam : les budgets, puis D7. Les manques des lots se prennent 
    - la photo projetée sur le relief et sur le scan (lue comme un oui, pas commencée) ;
    - ranger le paquet en dossiers Trace / Photos / Scan dans l'atelier (une case de couche par dossier, en plus de la case par objet) ;
    - le push et le merge de `sig-drone`.
+6. **Le drone pilotable arrive ensuite** (`docs/PLAN-DRONE-SIM-AAA.md` §4.8, sur la branche `drone-sim` : pas encore ici) ; les deux
+   branches seront mergées, sans collision (Sam, 10 déc.). Ce qu'il faut tenir ici :
+   - **`sig-drone` est mergé dans `main` avant DS2**, le premier lot du simulateur qui touche les fichiers communs (`main.ts`, la
+     caméra, le renderer, TARS, le registre des preuves) ;
+   - D7 ne prend aucun nom réservé au simulateur : le dossier `src/drone/`, le préfixe `dronesim-` (tests, e2e, données),
+     `__bh.drone` et l'outil TARS `drone`, le format `kerr-dronelog`, la clé de débogage `drone-craft`, les invariants `DSIM-*`,
+     le cours VOL-DRONES ;
+   - le sujet de caméra `drn:` reste celui des drones rejoués : le drone piloté est un appareil et ne passe jamais par lui.
 
 ## 1. Conclusion
 
