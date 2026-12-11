@@ -2778,10 +2778,10 @@ body.topbar-hidden .dosd-tm { top: max(30vh, 150px); }
 body.topbar-hidden .dosd-warn { top: calc(max(30vh, 150px) + 2.2em); }
 .dosd-warn.alarm { animation: dosd-blink 1s steps(1) infinite; }
 /* (DS10: the race's timing, top middle under the bar — its clock large, its line under) */
-.dosd-rc { left: 50%; transform: translateX(-50%); top: calc(var(--tb-bottom, 52px) + 4vh); text-align: center; align-items: center; }
+/* (DS10b, 11 Dec 2026: low in the middle, above the way home — at the top the pilot's messages, the lessons' steps, covered it) */
+.dosd-rc { left: 50%; transform: translateX(-50%); bottom: calc(6vh + 120px); text-align: center; align-items: center; }
 .dosd-race { font-size: 1.45em; font-variant-numeric: tabular-nums; white-space: pre; }
 .dosd-raceSub { opacity: 0.9; white-space: nowrap; }
-body.topbar-hidden .dosd-rc { top: 4vh; }
 .dosd-home { position: absolute; left: 50%; bottom: calc(6vh + 72px); transform: translateX(-50%); display: flex; align-items: center; gap: 0.4em; }
 .dosd-arrow { display: inline-block; font-size: 1.3em; line-height: 1; }
 .dosd [hidden] { display: none; }

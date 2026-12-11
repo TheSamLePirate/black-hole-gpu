@@ -61,6 +61,22 @@ export function gateMesh(w: number, h: number, agl: number, look: GateLook): Mes
   return K.done();
 }
 
+/** (DS10b) A landing pad's model: a flat square 2r a side, its border orange, a white cross at its centre — y up, its origin on the
+ *  ground at its centre. */
+export function padMesh(r: number): MeshOut {
+  const K = new MeshKit();
+  const th = 0.02,
+    b = 0.12;
+  K.box([0, th / 2, 0], [r, 0, 0], [0, th / 2, 0], [0, 0, r], LEG_GREY);
+  for (const s of [1, -1]) {
+    K.box([s * (r - b / 2), th + 0.005, 0], [b / 2, 0, 0], [0, 0.005, 0], [0, 0, r], ORANGE);
+    K.box([0, th + 0.005, s * (r - b / 2)], [r, 0, 0], [0, 0.005, 0], [0, 0, b / 2], ORANGE);
+  }
+  K.box([0, th + 0.006, 0], [0.6 * r, 0, 0], [0, 0.005, 0], [0, 0, 0.08], WHITE);
+  K.box([0, th + 0.006, 0], [0.08, 0, 0], [0, 0.005, 0], [0, 0, 0.6 * r], WHITE);
+  return K.done();
+}
+
 /** The ghost's model: the flown drone's own, every pixel dithered (ship.wgsl gisKeep: word 4 + coverage — 45 % kept). */
 export function ghostMesh(af: Airframe): MeshOut {
   const m = droneMesh(af);

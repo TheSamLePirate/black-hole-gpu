@@ -230,6 +230,24 @@ describe("the race's judge", () => {
     expect([l1.best, l2.best]).toEqual([true, false]);
   });
 
+  test("open (a lesson's slalom): its gates once, its last the line — one lap, done there", () => {
+    const J = new RaceJudge(square(), 1, true);
+    const G = J.gates;
+    const pass = (i: number, t: number) => J.step(t - 0.25, add(G[i]!.c, G[i]!.n, -0.1), t, G[i]!.c);
+    expect(pass(0, 1).map((e) => e.kind)).toEqual(["start"]);
+    expect(pass(1, 4).map((e) => e.kind)).toEqual(["gate"]);
+    expect(pass(2, 8).map((e) => e.kind)).toEqual(["lap", "finish"]);
+    expect(J.laps).toEqual([7]);
+    expect(J.status).toBe("done");
+    // (closed, the same gates: the third a gate, the lap back through the first)
+    const K = new RaceJudge(square(), 1);
+    const p = (i: number, t: number) => K.step(t - 0.25, add(K.gates[i]!.c, K.gates[i]!.n, -0.1), t, K.gates[i]!.c);
+    p(0, 1);
+    p(1, 4);
+    expect(p(2, 8).map((e) => e.kind)).toEqual(["gate"]);
+    expect(p(0, 12).map((e) => e.kind)).toEqual(["lap", "finish"]);
+  });
+
   test("one gate: each pass a lap", () => {
     const g = gateFrame(gateAt(0, 0, 90), 10);
     const J = new RaceJudge([g], 2);

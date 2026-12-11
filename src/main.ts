@@ -7370,6 +7370,16 @@ async function main() {
       const said = droneHandle.race(id);
       return demo ? `${said} — ${droneHandle.demo(true)}` : said;
     },
+    // (DS10b: a lesson from the panel — flown where the drone is; no craft flown: one parked beside Le Bourget's strip first)
+    droneLesson: (id) => {
+      if (!camera.piloting) {
+        const a = courseAside(courseById("bourget")!);
+        tools.parkAt("earth", a.lat, a.lon, a.hdg);
+      }
+      const why = droneHandle.fly();
+      if (why) return why;
+      return droneHandle.lesson(id);
+    },
   };
   const challengePanel = new ChallengePanel(challengeHost);
   // a mission (ui/airmission.ts — PLAN-AVIATION-AAA P1): its words said and shown, its objectives on screen, its debrief

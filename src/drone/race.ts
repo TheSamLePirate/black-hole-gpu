@@ -43,6 +43,8 @@ export interface RaceCourse {
   laps: number;
   par: number;
   start: { lat: number; lon: number; hdg: number };
+  /** (DS10b) flown once, its first gate to its last — a lesson's slalom —; else its laps back through the first */
+  open?: boolean;
 }
 
 /** A gate's frame on the Earth: its centre, the way through, its right, its up (ECEF [m], unit axes), its size and its centre's
@@ -144,6 +146,8 @@ export class RaceJudge {
   constructor(
     readonly gates: readonly GateFrame[],
     readonly lapCount: number,
+    /** its gates flown once, the last its line (one lap) */
+    readonly open = false,
   ) {}
 
   /** The drone from `a` at `t0` to `b` at `t1` (ECEF [m], [s]): what happened, in order (at most one gate a step). */
@@ -160,7 +164,8 @@ export class RaceJudge {
       this.next = 1 % N;
       return [{ kind: "start", t }];
     }
-    if (this.next !== 0) {
+    // (open: its last gate the line)
+    if (this.next !== 0 && !(this.open && this.next === N - 1)) {
       const split = t - this.lapT;
       this.splits.push(split);
       const ev: RaceEvent = { kind: "gate", gate: this.next, t, split };

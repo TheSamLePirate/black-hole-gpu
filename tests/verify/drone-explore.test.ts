@@ -1,6 +1,7 @@
 import { afterAll, describe, expect, test } from "bun:test";
 import { type GameHost, gameTools } from "../../src/ai/game-tools";
 import { chaseScale, DRONE_KEEP_M, DRONE_WORLD, droneExtraSolids, GIMBAL_MAX_DEG, GIMBAL_MIN_DEG } from "../../src/controller/droneflight";
+import { isLessonCourse, raceBoards } from "../../src/controller/dronerace";
 import { courseById } from "../../src/drone/courses";
 import { t } from "../../src/i18n";
 import { hasGps } from "../../src/drone/airframe";
@@ -1055,6 +1056,120 @@ describe("the drone's race explored (DS10, DSIM-RACE)", () => {
     expect(raceCheck(w, "stop:settled").map((x) => x.why)).toContain("stop:settled: the gates still solid without a race");
     droneExtraSolids.delete(R(w)!.flight);
     expect(raceCheck(w, "stop:settled")).toEqual([]);
+  });
+});
+
+// DSIM-LESSON (DS10b) — the lessons, whatever the order of their entries (one begun, another by TARS, the graded one, left, a race,
+// the relaunch, the jet taken, armed, the time):
+//   DSIM-LESSON:BOUND — its step within its steps; marks only once done, then 0…100, the sum of their parts;
+//   DSIM-LESSON:PARITY — __bh's lesson, the controller's and the OSD's one and the same;
+//   DSIM-LESSON:RELAUNCH — relaunched in a lesson: at its first step again, not done;
+//   DSIM-LESSON:ISOLATION — no lesson without the drone flown; a lesson's course only with its lesson; a lesson and a race never
+//          together; no lesson's lap on the board.
+const LESSON_ACTIONS: readonly ExploreAction<W>[] = [
+  { id: "take", run: (w) => (w.said = w.d.fly()) },
+  { id: "hover", run: (w) => (w.said = w.d.lesson("hover")) },
+  { id: "square", run: (w) => (w.said = w.tars({ action: "lesson", lesson: "square" })) },
+  { id: "land", run: (w) => (w.said = w.d.lesson("land")) },
+  { id: "stop", run: (w) => (w.said = w.d.lesson(null)) },
+  { id: "race", run: (w) => (w.said = w.d.race("bourget")) },
+  { id: "relaunch", run: (w) => (w.said = w.run.c.droneRelaunch()) },
+  { id: "jet", run: (w) => (w.said = w.run.c.switchVessel("f35")) },
+  { id: "arm", run: (w) => (w.said = w.run.c.droneSystem("arm")) },
+  { id: "fly", run: (w) => w.run.fly(7) },
+];
+
+function lessonCheck(w: W, told: string): { id: string; why: string }[] {
+  const out: { id: string; why: string }[] = [];
+  if (!told.endsWith(":settled")) return out;
+  const bad = (id: string, why: string) => out.push({ id, why: `${told}: ${why}` });
+  const c = w.run.c;
+  const L = c.droneLessonState();
+  const race = c.droneRace ?? null;
+  const flownNow = fleet.active === "drone" && !!c.droneRun;
+  if (L && !flownNow) bad("DSIM-LESSON:ISOLATION", "a lesson without the drone flown");
+  if (race && isLessonCourse(race.course.id) && race.course.id !== `lesson:${L?.id}`)
+    bad("DSIM-LESSON:ISOLATION", `the course ${race.course.id} without its lesson`);
+  if (L && race && !isLessonCourse(race.course.id)) bad("DSIM-LESSON:ISOLATION", "a lesson and a race together");
+  if (Object.keys(raceBoards()).some(isLessonCourse)) bad("DSIM-LESSON:ISOLATION", "a lesson's lap on the board");
+  if (!L) return out;
+  if (JSON.stringify(w.d.state()?.lesson ?? null) !== JSON.stringify(L)) bad("DSIM-LESSON:PARITY", "__bh's lesson not the controller's");
+  const osd = c.droneOsdState()?.lesson;
+  if (!osd || osd.step !== L.step || osd.steps !== L.steps || osd.done !== L.done || osd.marks !== L.marks)
+    bad("DSIM-LESSON:PARITY", "the OSD's lesson not the controller's");
+  if (!(L.step >= 1 && L.step <= L.steps)) bad("DSIM-LESSON:BOUND", `step ${L.step}/${L.steps}`);
+  if (L.done !== (L.marks !== null)) bad("DSIM-LESSON:BOUND", `marks ${L.marks} while ${L.done ? "done" : "flown"}`);
+  if (L.marks !== null) {
+    const sum = Object.values(L.parts ?? {}).reduce((a, b) => a + b, 0);
+    if (!(L.marks >= 0 && L.marks <= 100 && Number.isInteger(L.marks) && sum === L.marks))
+      bad("DSIM-LESSON:BOUND", `marks ${L.marks} (parts ${sum})`);
+  }
+  if (told === "relaunch:settled" && w.said !== t("No drone flown") && (L.step !== 1 || L.done))
+    bad("DSIM-LESSON:RELAUNCH", `step ${L.step}${L.done ? " done" : ""} after a relaunch`);
+  return out;
+}
+
+describe("the drone's lessons explored (DS10b, DSIM-LESSON)", () => {
+  test("DSIM-LESSON over every order of its entries: the lessons, TARS's, left, a race, the relaunch, the jet, armed, the time", () => {
+    const report = explore<W>({
+      setup,
+      actions: LESSON_ACTIONS,
+      depth: 5,
+      key: (w) => {
+        const L = w.run.c.droneLessonState();
+        const r = w.run.c.droneRace;
+        return [stateOf(w), L ? `${L.id}:${L.step}:${L.done}` : "-", r ? r.course.id : "-"].join("|");
+      },
+      check: lessonCheck,
+      settle: (w) => {
+        w.run.fly(STEP_S);
+        w.run.c.dronePadOut = PAD0;
+      },
+    });
+    expect(report.thrown).toEqual([]);
+    expect(report.counterexamples).toEqual([]);
+    console.log(`  lesson: ${report.states} states, ${report.transitions} transitions, ${Math.round(report.ms)} ms`);
+  }, 900_000);
+
+  test("its witnesses: a step past its count, marks unsummed, __bh's and the OSD's apart, a lesson kept with the jet, a course left alone, a relaunch that keeps the step — each seen", () => {
+    const w = setup();
+    w.d.fly();
+    w.run.fly(STEP_S);
+    w.d.lesson("square");
+    w.run.fly(STEP_S);
+    expect(lessonCheck(w, "square:settled")).toEqual([]);
+    const st = w.run.c.droneLessonState.bind(w.run.c);
+    w.run.c.droneLessonState = () => ({ ...st()!, step: 3 });
+    expect(lessonCheck(w, "square:settled").map((x) => x.why)).toContain("square:settled: step 3/2");
+    w.run.c.droneLessonState = () => ({ ...st()!, done: true, marks: 80, parts: { time: 40, clean: 30 } });
+    expect(lessonCheck(w, "square:settled").some((x) => x.why.includes("marks 80 (parts 70)"))).toBe(true);
+    w.run.c.droneLessonState = st;
+    const state = w.d.state;
+    w.d.state = () => ({ ...state()!, lesson: { ...st()!, step: 2 } });
+    expect(lessonCheck(w, "square:settled").map((x) => x.why)).toContain("square:settled: __bh's lesson not the controller's");
+    w.d.state = state;
+    const osd = w.run.c.droneOsdState.bind(w.run.c);
+    w.run.c.droneOsdState = () => ({ ...osd()!, lesson: { ...st()!, step: 2 } });
+    expect(lessonCheck(w, "square:settled").map((x) => x.why)).toContain("square:settled: the OSD's lesson not the controller's");
+    w.run.c.droneOsdState = osd;
+    // (a relaunch that keeps the step: seen)
+    w.run.c.droneLesson!.run.step = 1;
+    w.said = "";
+    expect(lessonCheck(w, "relaunch:settled").some((x) => x.id === "DSIM-LESSON:RELAUNCH")).toBe(true);
+    w.run.c.droneLesson!.run.step = 0;
+    // (its course left without it: seen)
+    const L = w.run.c.droneLesson;
+    w.run.c.droneLesson = null;
+    expect(lessonCheck(w, "stop:settled").map((x) => x.why)).toContain("stop:settled: the course lesson:square without its lesson");
+    w.run.c.droneLesson = L;
+    // (kept with the jet: seen)
+    const stop = w.run.c.droneLessonStop.bind(w.run.c);
+    w.run.c.droneLessonStop = () => "kept";
+    w.run.c.switchVessel("f35");
+    expect(lessonCheck(w, "jet:settled").map((x) => x.why)).toContain("jet:settled: a lesson without the drone flown");
+    w.run.c.droneLessonStop = stop;
+    w.run.c.droneLesson = null;
+    w.run.c.droneRace = null;
   });
 });
 

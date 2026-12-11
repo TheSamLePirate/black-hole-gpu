@@ -13,6 +13,7 @@ import { deleteProfile, exportProfiles, importProfiles, type ProfileStore, readP
 import { TUNING_DEFAULTS, tuningFrom } from "./tuning";
 import { droneCraftPending, GIMBAL_MAX_DEG, GIMBAL_MIN_DEG, homeDistance, homeWay } from "../controller/droneflight";
 import { hasGps } from "./airframe";
+import { type DroneLessonState, droneLessons } from "../controller/dronelesson";
 import { type DroneRaceState, raceCourses } from "../controller/dronerace";
 import { PHOTO_MODES, type PhotoMode } from "./photo";
 import type { Anchor } from "./flight";
@@ -83,6 +84,8 @@ export interface DroneApiState {
   /** (DS10) the race flown — its course, status, lap, the lap's clock, the best, the gate to pass, the demonstration, the ghost's
    *  place, the laps flown — null: no race */
   race: DroneRaceState | null;
+  /** (DS10b) the lesson flown — its id, title, step (1…) of its steps, what it asks now, done, its marks and their parts — null: none */
+  lesson: DroneLessonState | null;
 }
 
 /** The handle: its state, the drone flown here, its arm switch, its mode, its relaunch. Each action says what it did. */
@@ -125,6 +128,10 @@ export interface DroneApi {
   /** (DS10) the race's demonstration on or off (flipped when not given): the course flown through the sticks, a stick touched or ⌫
    *  hands it back */
   demo(on?: boolean): string;
+  /** (DS10b) the lessons: id, title, brief, mode, steps, graded (a challenge marked on its touch), the best marks kept */
+  lessons(): ReturnType<typeof droneLessons>;
+  /** (DS10b) a lesson begun where the drone is (set down there, disarmed, a fresh pack; its gates or pad round it), or left (null) */
+  lesson(id: string | null): string;
 }
 
 /** A solid near the drone (DS4): its kind, its material, its centre's offset from the drone [m: east, north], its bottom and top
@@ -238,6 +245,14 @@ export function droneApi(
       if (!flown()) return NOT_FLOWN();
       return c.droneRaceDemo(on);
     },
+    lessons() {
+      return droneLessons();
+    },
+    lesson(id) {
+      if (id === null) return c.droneLessonStop();
+      if (!flown()) return NOT_FLOWN();
+      return c.droneLessonStart(id);
+    },
     state() {
       const R = c.droneRun;
       if (!R) return null;
@@ -306,6 +321,7 @@ export function droneApi(
           : null,
         home: hasGps(F.af) ? homeWay(R) : null,
         race: c.droneRaceState(),
+        lesson: c.droneLessonState(),
       };
     },
     gimbal(deg) {

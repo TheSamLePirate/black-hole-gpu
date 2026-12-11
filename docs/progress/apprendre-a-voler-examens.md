@@ -452,3 +452,18 @@ Le cours (VOL-AVIONS) dit maintenant :
 
 **Ouvert** : aucune recette e2e ne vole un ralliement de patrouille à la place 4 ; les pages illustrées ne décrivent pas
 ce détail et n'ont pas changé.
+
+## 11 déc. 2026 — Le cours des drones : la page illustrée et la leçon 8 (PLAN-DRONE-SIM-AAA DS10b, branche `drone-sim`)
+
+- **Nouveau** : [apprendre-drones.html](../apprendre-drones.html), la version illustrée de la partie I de
+  [VOL-DRONES](../VOL-DRONES.md) (leçons 0 à 8), écrite depuis ce texte ; ses captures viennent des e2e des lots DS2 à DS10
+  (`docs/progress/drone-sim/`) et, pour la leçon 8, de l'e2e `drone-lessons` (`docs/progress/apprendre/drones-*.jpg`).
+- **Revolé** : les recettes de la leçon 8 par l'e2e `drone-lessons` (M1 Max sans fenêtre, une manette Xbox simulée tenue par un
+  pouce de test) : tenir sa place (100/100), se poser sur la cible (95/100), le premier flip (99/100) ; 27 contrôles.
+- **Corrigé en route** : la leçon 3 donnait A/D pour tenir sa place contre le vent — c'est le lacet ; le roulis est Q/E (A/E sur
+  AZERTY). La leçon 7 et le §5 plaçaient la ligne de course de l'OSD en haut : elle est en bas au centre depuis ce lot.
+- **Ouvert** : les recettes des leçons 0 à 7 ne sont pas revolées par un e2e de ce cours (leurs e2e de lot les ont volées : `drone-flight`,
+  `drone-radio`, `drone-crash`, `drone-air`, `drone-tune`, `drone-photo`, `drone-families`, `drone-race`) ; le carré et le slalom
+  ne sont volés que par les tests unitaires du jeu (`dronesim-lesson-game` : le carré) ; aucun examen par un LLM élève n'a encore
+  été fait sur ce cours.
+

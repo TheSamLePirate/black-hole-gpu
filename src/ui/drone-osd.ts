@@ -61,6 +61,9 @@ export interface DroneOsdState {
     gates: number;
     demo: boolean;
   };
+  /** (DS10b) the lesson flown (controller/dronelesson.ts): its step (1…) of its steps, what it asks now, done and its marks out of
+   *  100 — absent: none */
+  lesson?: { step: number; steps: number; say: string; done: boolean; marks: number | null };
 }
 
 /** (DS7) a photo mode's OSD letters (a camera drone's own: C, N, S, ATTI) */
@@ -113,6 +116,14 @@ export function raceOsd(r: NonNullable<DroneOsdState["race"]>): { race: string; 
   };
 }
 
+/** (DS10b) A lesson on the OSD, in the race's place: its step of its steps and what it asks (its course's gate to pass after it),
+ *  then its marks. Pure. */
+export function lessonOsd(l: NonNullable<DroneOsdState["lesson"]>, r?: DroneOsdState["race"]): { race: string; raceSub: string } {
+  if (l.done) return { race: `${t("LESSON")} ${l.marks ?? 0}/100`, raceSub: "" };
+  const gate = r && r.status === "run" ? `${t("GATE")} ${r.gate === 0 ? r.gates : r.gate}/${r.gates}` : "";
+  return { race: `${t("LESSON")} ${l.step}/${l.steps}`, raceSub: [l.say, gate].filter(Boolean).join(" · ") };
+}
+
 /** (DS8) A distance on the OSD: metres (or feet) under a kilometre, then kilometres (or nautical miles) with two digits. Pure. */
 export function osdDistance(m: number, u: Units): string {
   return m < 1000 ? `${Math.round(u.alt(m))}${u.altName}` : `${u.dist(m).toFixed(2)}${u.distName}`;
@@ -162,7 +173,7 @@ export function osdModel(st: DroneOsdState, u: Units): OsdModel {
     homeDist: st.home ? osdDistance(st.home.distM, u) : "",
     // (within 2 m of home, no way to point: Betaflight's arrow needs the home some metres off)
     homeTurn: st.home && st.home.distM >= 2 ? st.home.relDeg : null,
-    ...(st.race ? raceOsd(st.race) : { race: "", raceSub: "" }),
+    ...(st.lesson ? lessonOsd(st.lesson, st.race) : st.race ? raceOsd(st.race) : { race: "", raceSub: "" }),
   };
 }
 

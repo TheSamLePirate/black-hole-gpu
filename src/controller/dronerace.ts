@@ -68,7 +68,12 @@ export interface DroneRaceRun {
   byDemo: boolean;
   /** the demonstration's throttle last frame [0, 1] (given to the pilot's when it lets go: no drop) */
   demoThr?: number;
+  /** the gates missed so far (a lesson's marks read them) */
+  misses: number;
 }
+
+/** A lesson's course (DS10b, controller/dronelesson.ts): its laps off the board, its ghost not kept. */
+export const isLessonCourse = (id: string) => id.startsWith("lesson:");
 
 const BOARD_KEY = "kerr.droneRaces";
 /** a stick past this off its centre takes the controls back from the demonstration */
@@ -92,7 +97,7 @@ function freshRace(course: RaceCourse, prev?: DroneRaceRun | null): DroneRaceRun
   return {
     course,
     frames: prev?.frames ?? null,
-    judge: new RaceJudge(prev?.frames ?? [], course.laps),
+    judge: new RaceJudge(prev?.frames ?? [], course.laps, course.open),
     t: 0,
     prev: null,
     demo: prev?.demo ?? null,
@@ -102,7 +107,14 @@ function freshRace(course: RaceCourse, prev?: DroneRaceRun | null): DroneRaceRun
     last: null,
     delta: null,
     byDemo: false,
+    misses: 0,
   };
+}
+
+/** (DS10b) A course of the caller's set out where the drone is — a lesson's —, the clock waiting for its first gate. */
+export function startCourse(c: CameraController, course: RaceCourse): void {
+  // (its gates' solids: the flight's own, read from the race now — droneRaceStep)
+  c.droneRace = freshRace(course);
 }
 
 /** The gates on the ground: each gate's frame over the ground's height under it (the world's — earthGround —); null while one is
@@ -129,6 +141,8 @@ function droneRaceStart(this: CameraController, id: string): string {
   const R = flown(this);
   if (!R) return t("Fly the drone first: a race is flown with it");
   const D = Math.PI / 180;
+  // (DS10b: a lesson flown let go — a race is not one)
+  if (this.droneLesson) this.droneLessonStop();
   R.home = { lat: course.start.lat * D, lon: course.start.lon * D, heading: course.start.hdg * D };
   this.droneRace = freshRace(course);
   // (the relaunch puts it there: disarmed, a fresh pack, its timer at 0 — and starts the race again: droneRaceReset)
@@ -237,7 +251,7 @@ export function droneRaceStep(c: CameraController, D: DroneRun, sec: number): vo
     const f = frameCourse(R.course);
     if (f && R.judge.status === "wait") {
       R.frames = f;
-      R.judge = new RaceJudge(f, R.course.laps);
+      R.judge = new RaceJudge(f, R.course.laps, R.course.open);
     }
   }
   const F = D.flight;
@@ -261,6 +275,7 @@ function onEvent(c: CameraController, R: DroneRaceRun, D: DroneRun, e: RaceEvent
     return;
   }
   if (e.kind === "miss") {
+    R.misses++;
     say(missSaid(e, R.frames![e.gate]!, N));
     return;
   }
@@ -271,13 +286,13 @@ function onEvent(c: CameraController, R: DroneRaceRun, D: DroneRun, e: RaceEvent
     // (the lap's ghost: its tape closed at the line; the fastest lap flown here kept)
     const tape = R.rec?.finish(e.time, e.time, p, q);
     R.rec = R.judge.status === "run" ? new GhostRecorder(R.course.id, R.frames![0]!.c) : null;
-    if (tape && (!R.ghost || e.time < R.ghost.lap)) {
+    if (tape && !isLessonCourse(R.course.id) && (!R.ghost || e.time < R.ghost.lap)) {
       R.ghost = tape;
       store.set(ghostKey(R.course.id), encodeTape(tape));
     }
     let rank = 0;
     // (the demonstration's laps — and a lap the demonstration flew part of — not on the board)
-    if (!R.byDemo) {
+    if (!R.byDemo && !isLessonCourse(R.course.id)) {
       const all = raceBoards();
       const r = boardEnter(all[R.course.id] ?? [], { lap: e.time, at: new Date().toISOString(), craft: c.s.dronePreset });
       rank = r.rank;

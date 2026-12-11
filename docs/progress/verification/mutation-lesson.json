@@ -1,0 +1,32 @@
+{
+ "domain": "lesson",
+ "text": "the drone's lessons (PLAN-DRONE-SIM-AAA DS10b): drone/lessons.ts — each step judged on the live samples, held as it asks, the marks from what it read —, controller/dronelesson.ts — begun where the drone is, its gates or pad round it, judged each frame, the best kept, ⇧X, left —, the OSD's lesson line, __bh's lesson; its own domain (drone-explore's DS10b part)",
+ "date": "2026-12-11T12:24:20.835Z",
+ "commit": "6e5a46193",
+ "dirty": true,
+ "host": "MacBook-Pro-de-olivier",
+ "mutants": 84,
+ "killed": 84,
+ "score": 1,
+ "threshold": 0.9,
+ "verify": [
+  "bun test tests/dronesim-lessons.test.ts",
+  "bun test tests/dronesim-lesson-game.test.ts",
+  "bun test tests/verify/drone-explore.test.ts -t DS10b"
+ ],
+ "equivalent": [
+  {
+   "id": "comparison-flipped:controller/dronelesson.ts:150:say:e.marks <= (best[L.lesson.id] ?? -1)",
+   "file": "src/controller/dronelesson.ts",
+   "line": 150,
+   "why": "a tie with the best kept: the same marks saved again and « best » said — no state differs, only the word"
+  },
+  {
+   "id": "guard-disabled:controller/dronelesson.ts:222:droneLessonObjects:!E",
+   "file": "src/controller/dronelesson.ts",
+   "line": 222,
+   "why": "called only by sim.ts in the Earth's views (earthOthers, and the drone flown — on the Earth alone): earthView is never null there"
+  }
+ ],
+ "survivors": []
+}

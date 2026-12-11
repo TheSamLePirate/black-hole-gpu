@@ -25,7 +25,8 @@ Pour les avions : [VOL-AVIONS.md](VOL-AVIONS.md) ; pour les vaisseaux : [VOL-VAI
 **À comprendre.**
 
 - Le drone se prend depuis le poste d'un appareil piloté sur la Terre : il est posé au sol, 3 m devant la caméra, désarmé, en
-  mode Angle (il se remet à plat seul).
+  mode Angle (il se remet à plat seul). Pris depuis le siège d'un avion, il est posé 12 m devant, au-delà de son nez, ou à 9, 6
+  puis 3 m si un mur du monde se trouve là (`DRONE_CLEAR_STEPS`).
 - Comme un vrai contrôleur Betaflight, il refuse de s'armer pendant ses 5 s de démarrage (`BOOTGRACE`), gaz levés (`THROTTLE`) ou
   trop penché (`ANGLE`). L'OSD l'écrit au milieu de l'écran : « ARM DISABLED » suivi du nom du refus.
 - Ses 5 s de démarrage comptent sur le temps du drone : en pause, elles ne passent pas.
@@ -188,7 +189,8 @@ descente sans tomber dans son propre sillage.
 **Au clavier.**
 
 1. Paramètres → Vent « modéré » ; armer, monter à 10 m et lâcher les manches : le drone dérive dans le vent.
-2. Le tenir : W/S, A/D (ou Z/S, Q/D sur AZERTY) contre le vent, juste ce qu'il faut.
+2. Le tenir : tangage W/S et roulis Q/E (Z/S et A/E sur AZERTY) contre le vent, juste ce qu'il faut — A/D (Q/D) sont le lacet
+   (`input/bindings.ts` ; corrigé le 11 déc. 2026 : la leçon disait A/D).
 3. Descendre droit, gaz coupés, puis les remettre : il secoue, il perd de la portance. Recommencer en avançant : il ne secoue plus.
 4. Se poser lentement : les derniers centimètres, il flotte.
 
@@ -362,7 +364,7 @@ tient à 3 m dans une pièce sans GPS.
   VelociDrone ou Liftoff. L'instant du passage est lu entre deux images, là où la trajectoire perce le plan de la porte : le
   temps est juste **au centième**, quelle que soit la cadence.
 - **Les portes sont solides** : un poteau heurté fait rebondir le drone et peut abîmer une hélice, comme un arbre.
-- **L'OSD** montre en haut au centre le tour et son chrono (`TOUR 2/3  12.34`), et en dessous la porte à passer, le meilleur tour
+- **L'OSD** montre en bas au centre (au-dessus du chemin du retour) le tour et son chrono (`TOUR 2/3  12.34`), et en dessous la porte à passer, le meilleur tour
   et l'écart du dernier tour au meilleur (`+0.54`). Chaque tour est annoncé, avec sa médaille (or au temps de référence du
   circuit, argent à +15 %, bronze à +35 %) et son rang au classement.
 - **Le fantôme** : le meilleur tour jamais volé sur ce circuit, rejoué en drone translucide contre le chrono du tour en cours.
@@ -393,6 +395,52 @@ TARS : outil `drone`, actions `races`, `race` (`course`), `race_stop`, `demo` (`
 - Couper le virage vers une porte prise de biais : elle est manquée de peu, et le demi-tour coûte plus que l'alignement.
 - Oublier qu'une porte haute se prend en montant avant, pas en piquant dessous au dernier moment.
 - Croire qu'un tour de la démonstration compte au classement : seuls les vôtres.
+
+## Leçon 8 — Les leçons en vol et le défi noté
+
+**But.** Apprendre les gestes de base **en volant**, sans arrêter le vol : chaque étape est dite et affichée, jugée sur le vol
+lui-même, la suivante dite dès que la précédente est faite ; à la fin, une note sur 100 et ses parts.
+
+**À comprendre.**
+
+- **Les leçons** : menu → « Défis et courses » → **Leçons de drone** → « Voler ». La leçon se vole **là où est le drone** : il y
+  est reposé, désarmé, batterie neuve, et ses portes ou sa cible sont posées autour de lui, face à son nez. Sans appareil piloté,
+  un appareil est d'abord garé à côté de la piste du Bourget.
+- **L'OSD** montre en bas au centre `LEÇON 2/5` et, en dessous, ce que l'étape demande (et la porte à passer quand la leçon en a) ;
+  à la fin `LEÇON 87/100`. Chaque étape est aussi annoncée en message.
+- **Les cinq leçons** (les seuils des notes sont des choix du jeu, **estimés**) :
+
+| Leçon | Mode | Étapes | La note |
+|---|---|---|---|
+| **Décoller et tenir sa place** (`hover`) | Angle | armer en Angle ; monter à 2 m (tenu 2 s) ; tenir sa place à 1,5 m du départ et 0,7 m de la hauteur, 8 s ; se poser ; désarmer | 60 pour la place (l'écart quadratique moyen pendant les 8 s : plein à 0,3 m, nul à 1,5 m), 40 pour le toucher (la vitesse de descente au contact : plein à 0,5 m/s, nul à 2 m/s) |
+| **Le carré** (`square`) | Angle | armer et décoller ; quatre portes en carré de 12 m autour du départ, dans l'ordre, retour par la première | 70 pour le temps (plein à 14 s, nul à 45 s), 30 pour la propreté (une porte manquée ôte 10, un choc 20) |
+| **Le slalom en Horizon** (`slalom`) | Horizon | passer en Horizon (F), armer, décoller ; cinq portes en zigzag droit devant, à 3 m de part et d'autre de l'axe, une seule fois (la dernière est l'arrivée) | 70 pour le temps (plein à 9 s, nul à 30 s), 30 pour la propreté |
+| **Le premier flip** (`flip`) | Acro | armer, monter à 10 m (tenu 1 s) ; passer en Acro ; un tonneau complet (330° de roulis comptés) ; revenir à plat (roulis et tangage sous 12°, tenu 1 s) | 40 pour la vitesse du tonneau (plein en 0,6 s, nul en 2,5 s), 40 pour la hauteur perdue (pleine sous 1 m, nulle à 6 m), 20 pour le retour à plat (plein en 0,8 s, nul en 4 s) |
+| **Se poser sur la cible** (`land`, **défi noté**) | Angle | armer et décoller ; se poser sur la cible, 12 m devant | 50 pour la précision (plein à 0,3 m du centre, nul à 4 m), 30 pour la douceur (comme ci-dessus), 20 pour l'immobilité au contact (plein sous 0,3 m/s de glissade, nul à 2 m/s) |
+
+- **La meilleure note** de chaque leçon est gardée dans le navigateur et montrée sur sa carte.
+- **Les portes d'une leçon** sont jugées comme celles d'une course (dans leur cadre, dans l'ordre, au centième), mais ses tours ne
+  vont ni au classement ni au fantôme.
+- **⇧X recommence la leçon** à sa première étape, le drone reposé où elle a commencé. Une course commencée, un autre appareil pris,
+  ou « Quitter la leçon » y mettent fin.
+
+**Par `__bh` et TARS.**
+
+```js
+__bh.drone.lessons();         // id, titre, consigne, mode, étapes, noté ou non, meilleure note
+__bh.drone.lesson("hover");   // commencer (le drone pris d'abord : __bh.drone.fly()) ; null pour quitter
+__bh.drone.state().lesson;    // id, title, step/steps, say (ce que l'étape demande), done, marks, parts
+```
+
+TARS : outil `drone`, actions `lessons`, `lesson` (`lesson`), `lesson_stop`. TARS ne tient jamais les manches : c'est vous qui volez.
+
+**Réussi quand.** Les cinq leçons finies ; « Se poser sur la cible » au-dessus de 80.
+
+**Erreurs.**
+
+- Monter trop haut à l'étape « Montez à 2 m » : l'étape attend la hauteur à 0,5 m près, tenue 2 s.
+- Descendre vite sur la cible : la douceur compte autant que la précision ; un drone qui glisse au contact perd l'immobilité.
+- Faire le flip trop bas : la hauteur perdue se paie, et le sol aussi.
 
 ---
 
@@ -609,9 +657,10 @@ vaisseaux) :
   sa distance au point de départ (sur l'ellipsoïde), sa vitesse verticale et l'angle de sa nacelle ; son horizon est celui de la
   nacelle, à plat. **Le chemin du retour (DS8)**, pour un drone à GPS (le 7″, les drones photo : `airframe.ts hasGps`) : en bas au
   centre, une flèche tournée vers le point de départ depuis le nez et la distance (mètres sous le kilomètre, puis kilomètres ;
-  `homeWay`, lu sur l'ellipsoïde là où est le drone) ; pas de flèche à moins de 2 m. **La course (DS10)** : en haut au centre, le
+  `homeWay`, lu sur l'ellipsoïde là où est le drone) ; pas de flèche à moins de 2 m. **La course (DS10)** : en bas au centre, au-dessus du chemin du retour (en haut jusqu'au 11 déc. : les messages du pilote la couvraient), le
   tour et son chrono au centième (`raceOsd`), dessous la porte à passer (ou la ligne), le meilleur tour, l'écart du dernier, DÉMO
-  quand la démonstration vole ; avant la ligne « VERS LA PORTE DE DÉPART », à la fin « ARRIVÉE » et le dernier tour.
+  quand la démonstration vole ; avant la ligne « VERS LA PORTE DE DÉPART », à la fin « ARRIVÉE » et le dernier tour. **La leçon
+  (DS10b)**, à la même place (`lessonOsd`) : « LEÇON 2/5 », dessous ce que l'étape demande et la porte à passer ; à la fin la note.
 - **Les vues** ([CAMERA.md](CAMERA.md)).
   - FPV : à la lentille, avec son champ propre, relevée de l'inclinaison réglée (`droneLensPose` ; DS7 : avant, la vue gardait
     les 30° du 5″ quel que soit le réglage, seul `droneLens` le disait).
@@ -625,7 +674,7 @@ vaisseaux) :
 `__bh.drone` ([BH-API](BH-API.md)) et l'outil TARS `drone` sont les mêmes actions : `state`, `fly`, `arm`, `disarm`, `mode`,
 `relaunch`, `radio` (l'état de la radio branchée ; sa calibration reste au pilote, dans l'écran des manettes) ; DS7 : `state().photo`,
 `mode` aux modes du drone photo (`slow`, `normal`, `sport`, `atti`), `gimbal` ; DS8 : `state().home` (le chemin du retour d'un drone
-à GPS) ; DS10 : `races`, `race(id | null)`, `demo(on?)`, `state().race`. Ils ne touchent jamais les manches (la démonstration
+à GPS) ; DS10 : `races`, `race(id | null)`, `demo(on?)`, `state().race` ; DS10b : `lessons`, `lesson(id | null)`, `state().lesson`. Ils ne touchent jamais les manches (la démonstration
 est une fonction du jeu qu'ils allument, comme un bouton). La parité est prouvée par `tests/dronesim-api.test.ts`, avec un témoin.
 
 **Les courses (DS10).** Le juge (`src/drone/race.ts`) : chaque porte un cadre sur l'ellipsoïde WGS84 (son centre à la hauteur du
@@ -659,8 +708,10 @@ touches aient laissé ; rendue sans avoir armé, elle laisse les gaz du pilote t
   Il les juge par les invariants DSIM-1 (borné), 2 (armement), 3 (⌫), 4 (la machine `drone-craft`), 5 (isolement), M (modes) et
   R (relance), et rejoue aussi des chemins plus profonds. **DSIM-RACE (DS10)** : ses propres entrées (les circuits, quitter, la
   démonstration, un manche, ⌫, ⇧X, le jet) jugées par RACE:BOUND, PARITY, DEMO, RELAUNCH, ISOLATION, et un chemin profond jusqu'à
-  l'arrivée des trois tours.
-- **Le domaine de mutation `race`** (DS10) prouve ces preuves des courses.
+  l'arrivée des trois tours. **DSIM-LESSON (DS10b)** : les leçons (une, celle de TARS, le défi, quitter, une course, ⇧X, le
+  jet) jugées par LESSON:BOUND (l'étape dans ses étapes, la note seulement à la fin, 0…100, somme de ses parts), PARITY,
+  RELAUNCH et ISOLATION (pas de leçon sans le drone ; un parcours de leçon seulement avec sa leçon ; jamais une leçon et une course).
+- **Le domaine de mutation `race`** (DS10) prouve ces preuves des courses ; **le domaine `lesson`** (DS10b) celles des leçons.
 - **Le domaine de mutation `drone`** vérifie que ces preuves voient les défauts plausibles.
 - **La machine de l'armement**, boucle par boucle (`drone-arming`), est prouvée par `tests/dronesim-machine.test.ts`.
 

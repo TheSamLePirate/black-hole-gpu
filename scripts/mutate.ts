@@ -793,6 +793,8 @@ const DRONE_DOMAIN: Domain = {
     ["bun", "test", "tests/verify/drone-explore.test.ts", "-t", "DS8"],
     ["bun", "test", "tests/dronesim-air.test.ts", "tests/dronesim-air-flight.test.ts", "tests/dronesim-colliders.test.ts"],
     ["bun", "test", "tests/verify/drone-explore.test.ts", "-t", "DSIM-1"],
+    // (DS10b: taken from an aircraft's seat, set down past its nose — DRONE_CLEAR_STEPS; the explorer's courtyard sees its walls)
+    ["bun", "test", "tests/dronesim-lesson-game.test.ts", "-t", "listed with their mode"],
     // (what the explorer's Earth cannot show: the Moon refused, the ground not in yet, a drone left 33 km away set down anew)
     ["bun", "test", "tests/dronesim-game.test.ts", "tests/dronesim-api.test.ts"],
     // (DS3: the radio, its wizard, the pad — their unit witnesses, the radio flying the real controller)
@@ -886,6 +888,7 @@ const DRONE_DOMAIN: Domain = {
   mutants: (read) => [
     ...[
       "droneStart",
+      "droneInSolid",
       "droneSetDown",
       "droneLeave",
       "droneSystem",
@@ -1092,6 +1095,45 @@ const RACE_DOMAIN: Domain = {
     ]),
 };
 
+/** (DS10b) The drone's lessons: drone/lessons.ts's run, controller/dronelesson.ts in the game, the OSD's lesson, __bh's. */
+const LESSON_DOMAIN: Domain = {
+  id: "lesson",
+  text:
+    "the drone's lessons (PLAN-DRONE-SIM-AAA DS10b): drone/lessons.ts — each step judged on the live samples, held as it asks, the " +
+    "marks from what it read —, controller/dronelesson.ts — begun where the drone is, its gates or pad round it, judged each frame, " +
+    "the best kept, ⇧X, left —, the OSD's lesson line, __bh's lesson; its own domain (drone-explore's DS10b part)",
+  threshold: 0.9,
+  verify: [
+    ["bun", "test", "tests/dronesim-lessons.test.ts"],
+    ["bun", "test", "tests/dronesim-lesson-game.test.ts"],
+    ["bun", "test", "tests/verify/drone-explore.test.ts", "-t", "DS10b"],
+  ],
+  equivalent: {
+    "say:e.marks <=": "a tie with the best kept: the same marks saved again and « best » said — no state differs, only the word",
+    "droneLessonObjects:!E":
+      "called only by sim.ts in the Earth's views (earthOthers, and the drone flown — on the Earth alone): earthView is never null there",
+  },
+  mutants: (read) =>
+    numbered([
+      // (continuous: a held time against its hold, a roll rate against its threshold)
+      ...stepMutants(read, "src/drone/lessons.ts", "LessonRun.stepWith", { continuous: /holdS|rollRateDps\) > 200|dt > 0/ }),
+      ...stepMutants(read, "src/drone/lessons.ts", "lessonGates"),
+      ...[
+        "droneLessonStart",
+        "droneLessonStop",
+        "droneLessonStep",
+        "say",
+        "droneLessonState",
+        "droneLessonReset",
+        "droneLessons",
+        "droneLessonObjects",
+      ].flatMap((f) => stepMutants(read, "src/controller/dronelesson.ts", f, { continuous: /sec > 0/ })),
+      ...stepMutants(read, "src/controller/dronerace.ts", "startCourse"),
+      ...stepMutants(read, "src/ui/drone-osd.ts", "lessonOsd"),
+      ...stepMutants(read, "src/drone/api.ts", "lesson"),
+    ]),
+};
+
 const TRACK_DOMAIN: Domain = {
   id: "track",
   text:
@@ -1270,6 +1312,7 @@ export const DOMAINS: Domain[] = [
   TRACK_DOMAIN,
   DRONE_DOMAIN,
   RACE_DOMAIN,
+  LESSON_DOMAIN,
 ];
 
 /** The explorers no domain mutates, and why (tests/mutate-domains.test.ts: every other explorer is in a domain's verify). */

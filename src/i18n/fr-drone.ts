@@ -274,4 +274,16 @@ export default {
   Demonstration: "Démonstration",
   Race: "Courir",
   "Leave the race": "Quitter la course",
+  // (DS10b: the lessons)
+  LESSON: "LEÇON",
+  "Drone lessons": "Leçons de drone",
+  "{0} steps": "{0} étapes",
+  graded: "noté",
+  "Leave the lesson": "Quitter la leçon",
+  "No such lesson: {0}": "Pas de leçon {0}",
+  "Fly the drone first: a lesson is flown with it": "Prenez d'abord le drone : une leçon se vole avec lui",
+  "The lessons fly an FPV drone, not a photo drone": "Les leçons se volent avec un drone FPV, pas un drone photo",
+  "No lesson": "Aucune leçon",
+  "Lesson left: {0}": "Leçon quittée : {0}",
+  "{0}: {1}/100": "{0} : {1}/100",
 };

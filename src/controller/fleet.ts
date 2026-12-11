@@ -184,7 +184,7 @@ function switchVessel(this: CameraController, id: VesselId): string | null {
     this.craftMounts(id);
     applyConfig(this, fleet.config[id]);
     delete fleet.config[id];
-    if (drone) this.droneStart();
+    if (drone) this.droneStart(old);
     else this.onJetStart?.();
     this.clearAircraftModes();
     this.airFlight.reset(id);

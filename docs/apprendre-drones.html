@@ -1,0 +1,613 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Apprendre à piloter — drones</title>
+<meta name="description" content="Le cours de pilotage des drones du jeu (FPV 5″, whoop, cinewhoop, 7″, drones photo) : l'armement, la radio, l'Acro, les chocs et la tortue, l'air, les réglages de Betaflight, le drone photo, les courses, au clavier, à la manette, à la radio et par __bh.">
+<style>
+:root{--bg:#f6f7f9;--fg:#15181d;--muted:#5b6370;--card:#fff;--line:#d9dde3;--accent:#1f6feb;--ok:#1a8f4c;--warn:#b7791f;--bad:#c62828;--hud:#18a957;--sky:#6fa8dc;--ground:#a0744a;--mag:#c2185b;--cyan:#0097a7;--code:#eef1f5;--radius:10px}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1216;--fg:#e6e9ee;--muted:#9aa4b2;--card:#171b21;--line:#2a313b;--accent:#58a6ff;--ok:#3fb950;--warn:#d29922;--bad:#f85149;--hud:#3fd07a;--sky:#3d6f9e;--ground:#7a5634;--mag:#f06292;--cyan:#4dd0e1;--code:#1d232b}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.wrap{display:grid;grid-template-columns:250px minmax(0,1fr);max-width:1240px;margin:0 auto;gap:32px;padding:0 16px}
+nav.toc{position:sticky;top:0;align-self:start;max-height:100vh;overflow:auto;padding:24px 0;font-size:14px}
+nav.toc a{display:block;color:var(--muted);text-decoration:none;padding:3px 0}
+nav.toc a:hover{color:var(--accent)}
+nav.toc b{display:block;margin:14px 0 4px;color:var(--fg)}
+main{padding:24px 0 80px;min-width:0}
+h1{font-size:34px;line-height:1.2;margin:8px 0 6px}
+h2{font-size:24px;margin:56px 0 8px;padding-top:12px;border-top:1px solid var(--line)}
+h3{font-size:18px;margin:24px 0 6px}
+p,li{max-width:76ch}
+.lead{font-size:18px;color:var(--muted);max-width:72ch}
+a{color:var(--accent)}
+code,kbd,pre{font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+code{background:var(--code);padding:1px 5px;border-radius:5px;font-size:.88em}
+pre{background:var(--code);padding:14px 16px;border-radius:var(--radius);overflow:auto;font-size:13px;line-height:1.5}
+kbd{display:inline-block;min-width:1.7em;text-align:center;padding:1px 6px;border:1px solid var(--line);border-bottom-width:3px;border-radius:6px;background:var(--card);font-size:.85em;font-weight:600}
+.k-az{font-size:.75em;color:var(--muted)}
+figure{margin:18px 0;background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:12px}
+figure img{width:100%;height:auto;border-radius:6px;display:block}
+figure svg{width:100%;height:auto;display:block}
+figcaption{font-size:13px;color:var(--muted);margin-top:8px}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px}
+table{border-collapse:collapse;width:100%;margin:12px 0;font-size:14px;background:var(--card);border-radius:var(--radius);overflow:hidden}
+th,td{border-bottom:1px solid var(--line);padding:7px 10px;text-align:left;vertical-align:top}
+th{background:var(--code);font-weight:600}
+.box{border-left:4px solid var(--accent);background:var(--card);padding:10px 16px;border-radius:0 var(--radius) var(--radius) 0;margin:14px 0}
+.box.ok{border-color:var(--ok)}.box.warn{border-color:var(--warn)}.box.bad{border-color:var(--bad)}
+.box b:first-child{display:block;margin-bottom:2px}
+details{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:8px 14px;margin:12px 0}
+details summary{cursor:pointer;font-weight:600}
+.steps{counter-reset:s;list-style:none;padding:0}
+.steps li{counter-increment:s;position:relative;padding:6px 0 6px 40px}
+.steps li::before{content:counter(s);position:absolute;left:0;top:6px;width:28px;height:28px;border-radius:50%;background:var(--accent);color:#fff;font-weight:700;display:grid;place-items:center;font-size:14px}
+.tag{display:inline-block;font-size:12px;padding:1px 8px;border-radius:99px;background:var(--code);color:var(--muted);margin-right:4px}
+svg text{font-family:system-ui,sans-serif;fill:var(--fg)}
+.sv-muted{fill:var(--muted)} .st-line{stroke:var(--fg)} .st-muted{stroke:var(--muted)}
+@media (max-width:860px){.wrap{grid-template-columns:1fr}nav.toc{position:static;max-height:none;padding:16px 0 0;border-bottom:1px solid var(--line)}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<nav class="toc">
+  <b>Apprendre à piloter</b>
+  <a href="#intro">Ce cours</a>
+  <a href="#methode">Pour un humain, pour un LLM</a>
+  <b>Les leçons</b>
+  <a href="#conventions">Les conventions</a>
+  <a href="#l0">0 · Armer, décoller, relancer</a>
+  <a href="#l1">1 · La radio, l’Acro</a>
+  <a href="#l2">2 · Chocs, hélices, tortue</a>
+  <a href="#l3">3 · Le vent, le sol, le propwash</a>
+  <a href="#l4">4 · Régler son drone</a>
+  <a href="#l5">5 · Le drone photo</a>
+  <a href="#l6">6 · Whoop, cinewhoop, 7″</a>
+  <a href="#l7">7 · Les courses</a>
+  <a href="#l8">8 · En vol, le défi noté</a>
+  <b>Aide-mémoire</b>
+  <a href="#touches">Les touches</a>
+  <a href="#modes">Les modes</a>
+  <a href="#chiffres">Les chiffres</a>
+  <b>Plus loin</b>
+  <a href="VOL-DRONES.md">VOL-DRONES.md (la référence)</a>
+  <a href="apprendre-avions.html">Apprendre : avions</a>
+  <a href="apprendre-vaisseaux.html">Apprendre : vaisseaux</a>
+  <a href="E2E-VOLS.md">E2E-VOLS.md (les tests de vol)</a>
+</nav>
+<main>
+
+<section id="intro">
+<span class="tag">Cours</span><span class="tag">FPV 5″ · whoop · cinewhoop · 7″ · drones photo</span><span class="tag">11 décembre 2026</span>
+<h1>Apprendre à piloter un drone</h1>
+<p class="lead">Un cours progressif pour piloter les drones du jeu : un quadricoptère FPV de 5″ en freestyle, dont le contrôleur de vol reproduit Betaflight au bit près et qui vole sur la vraie Terre (WGS84), puis ses cousins — le tiny whoop, le cinewhoop, le longue portée 7″ — et deux drones photo stabilisés. Une leçon par geste : armer et décoller, brancher sa radio et voler en Acro, survivre aux chocs et se retourner en tortue, voler avec l’air, régler ses rates comme dans Betaflight, filmer au drone photo, courir entre des portes. Chaque leçon donne les touches, les chiffres, les erreurs, et les mêmes gestes en code pour un LLM.</p>
+<figure><img src="progress/drone-sim/ds2f-en-avant.jpg" alt="Le drone FPV 5 pouces en vol au-dessus d'une piste, vue poursuite" loading="lazy"><figcaption>Le 5″ en Angle au-dessus d’une piste, vue poursuite : l’OSD à la manière de Betaflight — la tension du pack et par élément, les mAh, le mode (ANGL), les gaz (THR 26), la hauteur au-dessus du décollage (15,6 m) et la vitesse sol (13 m/s) — capture du jeu (DS2f).</figcaption></figure>
+<p>Le texte de référence, avec chaque source dans le code, est <a href="VOL-DRONES.md">VOL-DRONES.md</a> : sa partie I est ce cours, sa partie II la référence de l’appareil, de la physique, du contrôleur, des commandes, de l’OSD, des vues et des limites. Les recettes de la partie I sont celles que l’e2e <code>drone-model</code> et <code>tests/dronesim-api.test.ts</code> volent ; les captures, prises dans l’interface en anglais (LAP, GATE, BEST, les messages), viennent des lots DS2 à DS10. L’e2e qui volera les recettes de cette page, leçon par leçon, viendra avec <a href="PLAN-DRONE-SIM-AAA.md">PLAN-DRONE-SIM-AAA</a> DS10. Le code fait foi.</p>
+<div class="box warn"><b>Ce n’est pas le drone du SIG</b>Ce drone se pilote. Le drone d’un vol rejoué depuis un fichier relève du SIG (<code>__bh.gis.track</code>, PLAN-DRONE-AAA) : ne pas les confondre.</div>
+</section>
+
+<section id="methode">
+<h2>Pour un humain, pour un LLM</h2>
+<div class="grid2">
+<div><h3>Au clavier, à la manette, à la radio</h3><p>Le drone se pilote au clavier, à une manette de jeu (une manette Xbox convient telle quelle : c’est l’entrée de référence de l’essai de Sam) ou à une vraie radiocommande EdgeTX branchée en USB. Ses touches propres sont des actions existantes du jeu — <kbd>U</kbd> (décollage auto) arme, <kbd>F</kbd> (mode de vol) change de mode, <kbd>⇧</kbd><kbd>X</kbd> (récupération) relance —, car les chiffres 1 à 7 sont les tenues des vaisseaux. Les touches sont des positions physiques : QWERTY d’abord, AZERTY entre parenthèses.</p></div>
+<div><h3>Par <code>__bh</code> et TARS</h3><p><code>__bh.drone</code> et l’outil TARS <code>drone</code> sont les mêmes actions : <code>state</code>, <code>fly</code>, <code>arm</code>, <code>disarm</code>, <code>mode</code>, <code>relaunch</code>, <code>radio</code> ; puis <code>gimbal</code> (drone photo), <code>races</code>, <code>race</code>, <code>demo</code> (courses). <b>Ils ne touchent jamais les manches</b> : les gaz se posent par <code>__bh.camera.pilot.throttle</code>. Deux règles évitent la moitié des échecs : <b>les 5 s de démarrage comptent sur le temps du drone</b> (en pause, elles ne passent pas), et <b>les gaz se lèvent après l’armement</b>, pas dans la même image (sinon Betaflight refuse : <code>THROTTLE</code>). La parité est prouvée par <code>tests/dronesim-api.test.ts</code>, avec un témoin.</p></div>
+</div>
+<details><summary>Le gabarit de lecture d’état</summary>
+<pre>const d = __bh.drone, lire = () =&gt; {
+  const s = d.state();                    // armé, mode, hauteurs, vitesse, attitude, batterie…
+  return { arme: s.armed, auSol: s.onGround, hauteurM: s.heightOverHomeM, solM: s.agl,
+    roulisDeg: s.rollDeg, helices: s.props, chocs: s.hits, mAh: s.battery.usedMah,
+    reglages: s.tuning, enAttente: s.tuningPending,
+    photo: s.photo, retour: s.home, course: s.race };   // null quand ils ne s'appliquent pas
+};
+lire();</pre></details>
+</section>
+
+<section id="conventions">
+<h2>Les conventions</h2>
+<table><tr><th>Sujet</th><th>Convention</th></tr>
+<tr><td>Les modes</td><td><b>Angle</b> : le drone se remet à plat, 60° au plus. <b>Horizon</b> : Angle au centre des manches, Acro au bout. <b>Acro</b> : les rates seulement — le manche demande une vitesse de rotation. <b>Turtle</b> : le retournement après une chute (crash flip). <kbd>F</kbd> : Angle → Horizon → Acro ; l’OSD écrit ANGL, HOR, AIR ou ACRO en haut</td></tr>
+<tr><td>Les manches de Betaflight</td><td>Roulis à droite +, tangage en avant (nez en bas) +, lacet à droite + ; les gaz de 0 à 1, ramenés sur [−1, 1]. Ce sont les entrées de vol du jeu (clavier, profils, tactile), les mêmes que pour tout appareil. Le contrôleur est Betaflight réécrit en TypeScript (rates, PID, feedforward, mixeur, filtres, armement), égal au SITL à 2 % RMS près ; aucun code GPL n’est dans le jeu</td></tr>
+<tr><td>Le mode des manches</td><td>À la manette, <b>mode 2</b> par défaut (réglage « Drone : mode des manches », 1 à 4) : manche gauche gaz (vertical) et lacet, manche droit tangage et roulis. Une radio porte son mode elle-même : ses voies sont déjà les fonctions</td></tr>
+<tr><td>L’OSD</td><td>Fait à la manière de Betaflight, il remplace le HUD de vol tant que le drone est piloté : le mode ; la tension du pack et par élément, les mAh consommés, les gaz ; la hauteur au-dessus du décollage, la vitesse sol, le temps armé ; les alertes (« ARM DISABLED » et le nom du refus, « DISARMED », « LOW BATTERY » sous 3,5 V par élément) ; l’horizon artificiel. Ses unités sont celles du joueur</td></tr>
+<tr><td>La Terre</td><td>Le drone vole dans un repère est-nord-haut ancré sous lui ; la gravité est la gravité normale du lieu, le sol vient du relief WGS84 du jeu. Les positions et les hauteurs sont géodésiques</td></tr>
+<tr><td>Le temps</td><td>Le vol avance en pas fixes de la boucle (8 kHz par défaut) sous chaque image. L’accélération du temps est tenue à ×4 au plus, comme pour les avions</td></tr>
+<tr><td>Les vues</td><td><b>FPV</b> : à la lentille, relevée de l’inclinaison réglée (30° par défaut), champ de 110° en largeur, rectiligne. <b>Poursuite et orbite</b> : de niveau sur l’horizon du lieu, à la taille du drone. <b>Passage</b> : à un cinquième des distances. <b>Drone photo</b> : la caméra de sa nacelle, à l’horizon</td></tr>
+<tr><td>Quitter le drone</td><td>Pour un autre appareil, il est <b>garé</b> : désarmé à l’instant, posé au repos sur le sol sous lui, moteurs arrêtés ; sa batterie, son chronomètre et son point de décollage restent. Repris à moins de 20 km de la caméra, on le retrouve là où il est ; plus loin, il est reposé devant la caméra. Garé, il n’est pas dessiné. Il n’est pas de la flotte : ni dans la roue des vaisseaux, ni dans le cycle <kbd>[</kbd> <kbd>]</kbd>, ni sur la carte, ni dans les sauvegardes de flotte</td></tr>
+<tr><td>Les voix</td><td>Pas de voix d’avion sur le drone : les hauteurs radio, les alarmes et Houston se taisent</td></tr>
+</table>
+<div class="grid2">
+<figure>
+<svg viewBox="0 0 640 270" role="img" aria-label="Angle et Acro : ce que demande le manche">
+<defs><marker id="a1" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="context-stroke"/></marker></defs>
+<g font-size="13" font-weight="700"><text x="20" y="24">Angle : le manche demande un angle</text><text x="340" y="24">Acro : il demande une rotation</text></g>
+<line x1="320" y1="40" x2="320" y2="230" class="st-muted" stroke-dasharray="4 4"/>
+<line x1="20" y1="150" x2="300" y2="150" class="st-muted" stroke-dasharray="5 5"/>
+<g class="st-line" stroke-width="4" fill="none">
+<g transform="translate(65 115)"><line x1="-26" y1="0" x2="26" y2="0"/><line x1="-26" y1="-6" x2="-14" y2="-6" stroke="var(--accent)"/><line x1="14" y1="-6" x2="26" y2="-6" stroke="var(--accent)"/></g>
+<g transform="translate(160 115) rotate(30)"><line x1="-26" y1="0" x2="26" y2="0"/><line x1="-26" y1="-6" x2="-14" y2="-6" stroke="var(--accent)"/><line x1="14" y1="-6" x2="26" y2="-6" stroke="var(--accent)"/></g>
+<g transform="translate(255 115) rotate(60)"><line x1="-26" y1="0" x2="26" y2="0"/><line x1="-26" y1="-6" x2="-14" y2="-6" stroke="var(--accent)"/><line x1="14" y1="-6" x2="26" y2="-6" stroke="var(--accent)"/></g>
+</g>
+<g font-size="12" text-anchor="middle"><text x="65" y="178">manche au centre</text><text x="65" y="194" class="sv-muted">à plat</text>
+<text x="160" y="178">à moitié</text><text x="160" y="194" class="sv-muted">penché</text>
+<text x="255" y="178">au bout</text><text x="255" y="194" class="sv-muted">60° au plus</text></g>
+<text x="20" y="226" font-size="12" style="fill:var(--ok)">lâché : il revient à plat</text>
+<g class="st-line" stroke-width="4" fill="none">
+<g transform="translate(380 115)"><line x1="-22" y1="0" x2="22" y2="0"/><line x1="-22" y1="-6" x2="-12" y2="-6" stroke="var(--accent)"/><line x1="12" y1="-6" x2="22" y2="-6" stroke="var(--accent)"/></g>
+<g transform="translate(450 115) rotate(40)"><line x1="-22" y1="0" x2="22" y2="0"/><line x1="-22" y1="-6" x2="-12" y2="-6" stroke="var(--accent)"/><line x1="12" y1="-6" x2="22" y2="-6" stroke="var(--accent)"/></g>
+<g transform="translate(520 115) rotate(80)"><line x1="-22" y1="0" x2="22" y2="0"/><line x1="-22" y1="-6" x2="-12" y2="-6" stroke="var(--accent)"/><line x1="12" y1="-6" x2="22" y2="-6" stroke="var(--accent)"/></g>
+<g transform="translate(595 115) rotate(80)"><line x1="-22" y1="0" x2="22" y2="0"/><line x1="-22" y1="-6" x2="-12" y2="-6" stroke="var(--accent)"/><line x1="12" y1="-6" x2="22" y2="-6" stroke="var(--accent)"/></g>
+</g>
+<path d="M375 72 Q450 52 520 72" fill="none" stroke="var(--warn)" stroke-width="2.5" marker-end="url(#a1)"/>
+<g font-size="12" text-anchor="middle"><text x="450" y="50" style="fill:var(--warn)">manche tenu : il tourne</text>
+<text x="450" y="178">670 °/s manche à fond</text><text x="450" y="194" class="sv-muted">(rates par défaut)</text>
+<text x="595" y="178">lâché</text><text x="595" y="194" class="sv-muted">assiette gardée</text></g>
+<text x="340" y="226" font-size="12" style="fill:var(--bad)">lâché : il garde son assiette, et continue de piquer</text>
+<text x="20" y="258" font-size="12" class="sv-muted">Horizon : Angle au centre des manches, Acro au bout. Profil vu de côté, le nez à droite (schéma).</text>
+</svg>
+<figcaption>Angle et Acro : en Angle, la position du manche est un angle et le drone se remet à plat ; en Acro, c’est une vitesse de rotation (les rates) et le drone garde l’assiette qu’on lui laisse.</figcaption></figure>
+<figure>
+<svg viewBox="0 0 640 270" role="img" aria-label="Le mode 2 des manches">
+<defs><marker id="a2" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="context-stroke"/></marker></defs>
+<rect x="90" y="50" width="160" height="160" rx="18" fill="var(--card)" class="st-line" stroke-width="2"/>
+<rect x="390" y="50" width="160" height="160" rx="18" fill="var(--card)" class="st-line" stroke-width="2"/>
+<g stroke="var(--accent)" stroke-width="3" fill="none">
+<path d="M170 130 V68" marker-end="url(#a2)"/><path d="M170 130 V192" marker-end="url(#a2)" stroke="var(--muted)"/>
+<path d="M170 130 H108" marker-end="url(#a2)" stroke="var(--ok)"/><path d="M170 130 H232" marker-end="url(#a2)" stroke="var(--ok)"/>
+<path d="M470 130 V68" marker-end="url(#a2)" stroke="var(--warn)"/><path d="M470 130 V192" marker-end="url(#a2)" stroke="var(--warn)"/>
+<path d="M470 130 H408" marker-end="url(#a2)" stroke="var(--mag)"/><path d="M470 130 H532" marker-end="url(#a2)" stroke="var(--mag)"/>
+</g>
+<circle cx="170" cy="130" r="9" fill="var(--fg)"/><circle cx="470" cy="130" r="9" fill="var(--fg)"/>
+<g font-size="12" text-anchor="middle">
+<text x="170" y="40" style="fill:var(--accent)">gaz : plein en haut</text><text x="170" y="228" class="sv-muted">gaz 0 en bas</text>
+<text x="50" y="126" style="fill:var(--ok)">lacet</text><text x="50" y="142" style="fill:var(--ok)">à gauche</text><text x="290" y="126" style="fill:var(--ok)">lacet</text><text x="290" y="142" style="fill:var(--ok)">à droite</text>
+<text x="470" y="40" style="fill:var(--warn)">tangage : en avant (nez en bas)</text><text x="470" y="228" style="fill:var(--warn)">en arrière</text>
+<text x="355" y="126" style="fill:var(--mag)">roulis</text><text x="355" y="142" style="fill:var(--mag)">à gauche</text><text x="590" y="126" style="fill:var(--mag)">roulis</text><text x="590" y="142" style="fill:var(--mag)">à droite</text>
+<text x="170" y="256" font-weight="700">manche gauche</text><text x="470" y="256" font-weight="700">manche droit</text></g>
+</svg>
+<figcaption>Le mode 2 (schéma), celui de la manette par défaut. À la manette, les gaz sont par défaut la <b>gâchette droite</b> (relâchée : 0, enfoncée : plein gaz) ; le réglage « Drone : gaz à la manette » les met au manche des gaz (en bas 0, en haut plein gaz ; le ressort le tient à moitié).</figcaption></figure>
+</div>
+</section>
+
+<section id="l0">
+<h2>Leçon 0 — Prendre le drone, l’armer, décoller, le relancer</h2>
+<p><b>But.</b> Prendre le drone, l’armer, le faire monter de quelques mètres en Angle, changer de mode, puis le reposer après une chute.</p>
+<ul>
+<li>Le drone se prend depuis le poste d’un appareil piloté sur la Terre : il est posé au sol, <b>3 m devant la caméra</b>, désarmé, en mode Angle (il se remet à plat seul).</li>
+<li>Comme un vrai contrôleur Betaflight, il <b>refuse de s’armer</b> pendant ses 5 s de démarrage (<code>BOOTGRACE</code>), gaz levés (<code>THROTTLE</code>) ou trop penché (<code>ANGLE</code>). L’OSD l’écrit au milieu de l’écran : « ARM DISABLED » suivi du nom du refus.</li>
+<li>Ses 5 s de démarrage comptent sur le temps du drone : en pause, elles ne passent pas.</li>
+<li>Les gaz <b>restent où on les laisse</b> : la touche les fait monter ou descendre, de 0 à 100 % en 1,25 s.</li>
+</ul>
+<figure>
+<svg viewBox="0 0 660 230" role="img" aria-label="La séquence d'armement et ses refus">
+<defs><marker id="a3" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="var(--accent)"/></marker></defs>
+<g fill="var(--card)" stroke="var(--accent)" stroke-width="2"><rect x="10" y="20" width="140" height="70" rx="10"/><rect x="175" y="20" width="140" height="70" rx="10"/><rect x="340" y="20" width="140" height="70" rx="10"/><rect x="505" y="20" width="145" height="70" rx="10" stroke="var(--ok)"/></g>
+<path d="M150 55H172M315 55H337M480 55H502" stroke="var(--accent)" stroke-width="2" fill="none" marker-end="url(#a3)"/>
+<g font-size="12" text-anchor="middle">
+<text x="80" y="44" font-weight="700">prendre le drone</text><text x="80" y="62" class="sv-muted">posé 3 m devant,</text><text x="80" y="78" class="sv-muted">désarmé, Angle</text>
+<text x="245" y="44" font-weight="700">5 s de démarrage</text><text x="245" y="62" class="sv-muted">ARM DISABLED</text><text x="245" y="78" class="sv-muted">BOOTGRACE</text>
+<text x="410" y="44" font-weight="700">gaz en bas, U</text><text x="410" y="62" class="sv-muted">DISARMED s’efface,</text><text x="410" y="78" class="sv-muted">le chrono part</text>
+<text x="577" y="44" font-weight="700" style="fill:var(--ok)">gaz vers 30 %</text><text x="577" y="62" class="sv-muted">il décolle ; la hauteur</text><text x="577" y="78" class="sv-muted">en bas à droite</text></g>
+<g font-size="12"><text x="10" y="130" font-weight="700" style="fill:var(--bad)">Les refus de Betaflight (l’OSD : « ARM DISABLED » + le nom)</text>
+<text x="10" y="154"><tspan font-weight="700">BOOTGRACE</tspan> — les 5 s de démarrage ne sont pas passées (en pause, elles ne passent pas)</text>
+<text x="10" y="176"><tspan font-weight="700">THROTTLE</tspan> — les gaz sont levés (les lever seulement après l’armement)</text>
+<text x="10" y="198"><tspan font-weight="700">ANGLE</tspan> — trop penché, ou à l’envers (sauf en tortue, leçon 2)</text>
+<text x="10" y="222" class="sv-muted">⇧X relance : reposé là où il avait été posé, désarmé, batterie neuve, chrono à 0.</text></g>
+</svg>
+<figcaption>L’armement (schéma) : chaque case attend la précédente ; les noms des refus sont ceux de Betaflight.</figcaption></figure>
+<h3>Au clavier</h3>
+<ol class="steps">
+<li>Prendre le drone : <b>Drone FPV</b> dans le choix de l’appareil (Paramètres), le demander à TARS (« prends le drone »), ou <code>__bh.drone.fly()</code>.</li>
+<li>Attendre que « ARM DISABLED BOOTGRACE » disparaisse, gaz en bas.</li>
+<li><kbd>U</kbd> : l’interrupteur d’armement. L’OSD perd « DISARMED », le chronomètre part.</li>
+<li>Monter les gaz doucement : vers <b>30 %</b>, il décolle. La hauteur au-dessus du décollage s’affiche en bas à droite.</li>
+<li><kbd>F</kbd> : Angle → Horizon → Acro (ANGL, HOR, AIR ou ACRO en haut de l’OSD).</li>
+<li><kbd>⇧</kbd><kbd>X</kbd> : la relance. Le drone est reposé à l’endroit où il avait été posé, désarmé, avec une batterie neuve et le chronomètre à 0.</li>
+</ol>
+<p><b>Ce que vous devez voir.</b> Armé, « DISARMED » disparaît et le temps armé court en bas à gauche ; en l’air, la hauteur grandit en bas à droite, le mode reste écrit en haut. Après la relance : « DISARMED », 0 mAh, chrono à 00:00.</p>
+<div class="grid2">
+<figure><img src="progress/drone-sim/ds2f-stationnaire.jpg" alt="Le drone en stationnaire au-dessus d'une piste, en Angle, gaz 30" loading="lazy"><figcaption>En stationnaire au-dessus d’une piste, vue poursuite : ANGL, THR 30, 12,3 m au-dessus du décollage, 0 m/s, 5 s armé. À gauche, l’aide des touches du drone.</figcaption></figure>
+<figure><img src="progress/drone-sim/ds2f-pose.jpg" alt="Le drone posé et désarmé sur la piste" loading="lazy"><figcaption>Reposé sur la piste et désarmé (« Drone disarmed ») : « DISARMED », THR 0, 0,0 m.</figcaption></figure>
+</div>
+<figure><img src="progress/drone-sim/ds2e-relaunch-chase.jpg" alt="Après la relance, le drone posé sous le nez de l'avion" loading="lazy"><figcaption>Après <kbd>⇧</kbd><kbd>X</kbd> : reposé là où il avait été posé — ici sous le nez de l’appareil d’où il a été pris —, ANGL, « DISARMED », 0 mAh, chrono à 00:00.</figcaption></figure>
+<details open><summary>Par <code>__bh</code></summary>
+<pre>__bh.drone.fly();             // null : pris ; sinon la raison
+// … 5 s de vol du drone (pas en pause) …
+__bh.drone.arm(true);         // "Drone armed", ou pourquoi pas
+__bh.camera.pilot.throttle = 0.5; // les gaz, APRÈS l'armement (levés dans la même image : THROTTLE)
+__bh.drone.state();           // armé, mode, hauteurs, vitesse, attitude, batterie…
+__bh.drone.mode("acro");
+__bh.drone.relaunch();</pre></details>
+<div class="box ok"><b>Réussi quand</b><code>state().armed</code> est vrai, <code>onGround</code> faux, <code>heightOverHomeM</code> augmente ; après la relance : désarmé, au sol, <code>battery.usedMah</code> à 0.</div>
+<div class="box warn"><b>Erreurs</b>Lever les gaz avant que l’armement soit pris : Betaflight refuse (<code>THROTTLE</code>) · armer en pause : le démarrage ne passe pas · confondre ce drone avec le drone rejoué du SIG.</div>
+</section>
+
+<section id="l1">
+<h2>Leçon 1 — Brancher sa radio, la calibrer, voler en Acro</h2>
+<p><b>But.</b> Piloter le drone avec sa vraie radiocommande (EdgeTX, branchée en USB) : la calibrer une fois, l’armer et changer de mode par ses interrupteurs, voler en Acro. Ou, sans radio, avec une manette de jeu.</p>
+<ul>
+<li>Une radio EdgeTX branchée en USB est un joystick pour le navigateur (identifiants 1209:4f54). Le jeu la reconnaît comme une <b>radio FPV</b> : elle ne pilote que le drone, jamais un avion ni un vaisseau.</li>
+<li><b>Le mode des manches (1 à 4) se règle sur la radio</b> : ses voies sont déjà les fonctions (roulis, tangage, gaz, lacet). Le réglage « Drone : mode des manches » du jeu ne sert qu’aux manettes de jeu.</li>
+<li><b>Sans calibration</b>, le jeu la lit comme elle vient : AETR (voie 1 roulis, 2 tangage, 3 gaz, 4 lacet), AUX1 (voie 5) en haut arme, AUX2 (voie 6) à trois positions — en bas Angle, au milieu Horizon, en haut Acro —, AUX3 (voie 7) en haut le turtle. Câblée autrement (TAER, une voie inversée), il faut la calibrer.</li>
+<li>Ses interrupteurs sont lus comme les plages de l’onglet <b>Modes</b> de Betaflight : une fonction est active tant que sa voie est dans sa plage en µs (1000 à 2000 µs pour la course entière de la voie).</li>
+<li>Branchée, <b>la radio possède l’armement et le mode</b> : <kbd>U</kbd> et <kbd>F</kbd> disent alors « Sur votre radio : son interrupteur ».</li>
+<li>Pendant que l’écran des manettes est ouvert, ni la radio ni les manettes ne pilotent.</li>
+</ul>
+<h3>La calibration</h3>
+<p>Paramètres → Commandes → Manettes, choisir la radio, « Calibrer la radio ». Chaque étape attend le geste, « Suivant » ne s’allume qu’une fois le geste vu, et l’écran dit ce qu’il a appris (« Gaz : CH1 (inversée) »).</p>
+<ol class="steps">
+<li>Manches au centre, gaz en bas, interrupteurs au repos (désarmé).</li>
+<li>Les deux manches font le tour de leur course, deux ou trois fois.</li>
+<li>Gaz à fond, tenus.</li>
+<li>Roulis à fond à droite.</li>
+<li>Tangage à fond en avant.</li>
+<li>Lacet à fond à droite.</li>
+<li>L’interrupteur d’armement sur « armé ».</li>
+<li>L’interrupteur de mode par toutes ses positions (Angle, Horizon, Acro) — ou « Passer ».</li>
+<li>L’interrupteur du turtle — ou « Passer ».</li>
+</ol>
+<p>Le profil est gardé dans le navigateur pour ce modèle de radio. « Profil d’origine » l’oublie. <kbd>Échap</kbd> arrête une calibration en cours avant de fermer l’écran.</p>
+<div class="grid2">
+<figure><img src="progress/drone-sim/ds3-assistant.jpg" alt="L'assistant de calibration de la radio, étape 9 sur 9" loading="lazy"><figcaption>L’assistant, étape 9 sur 9 : « Flip the turtle mode switch, then Next — or Skip » ; l’étape d’avant a appris le mode (CH6, trois positions). Radio EdgeTX simulée.</figcaption></figure>
+<figure><img src="progress/drone-sim/ds3-calibree.jpg" alt="La radio calibrée dans l'écran des manettes" loading="lazy"><figcaption>La radio calibrée : chaque fonction sur sa voie, en µs, ses interrupteurs avec leur plage (Arm CH5 [1700–2100], Angle CH6 [900–1250], Turtle CH7 [1700–2100]…) ; « Radio calibrated: the drone reads it so ».</figcaption></figure>
+</div>
+<h3>En vol</h3>
+<p>Attendre la fin des 5 s de démarrage, gaz en bas, puis basculer AUX1 : armé. AUX2 en haut : Acro. En Acro, le manche de tangage commande une <b>vitesse de rotation</b>, pas un angle : le drone garde l’assiette qu’on lui laisse. Nez à <b>75–80° vers le bas</b>, gaz autour de <b>60 %</b>, il file à <b>30 m/s</b> au ras du sol (l’e2e <code>drone-radio</code> le vole à 6 m au-dessus de la piste du Bourget).</p>
+<div class="grid2">
+<figure><img src="progress/drone-sim/ds3-acro-30ms.jpg" alt="Le drone en Acro à 31 m/s au ras de la piste, vue poursuite" loading="lazy"><figcaption>En Acro (AIR), vue poursuite : THR 65, 5,9 m, 31 m/s au ras de la piste, le drone nez bas.</figcaption></figure>
+<figure><img src="progress/drone-sim/ds3-acro-30ms-fpv.jpg" alt="La même passe en vue FPV" loading="lazy"><figcaption>La même passe en FPV : la ligne d’axe file sous la caméra, 6,0 m, 31 m/s.</figcaption></figure>
+</div>
+<h3>À la manette de jeu</h3>
+<p>Mode 2 par défaut : manche gauche gaz (vertical) et lacet, manche droit tangage et roulis. Les gaz sont la <b>gâchette droite</b> par défaut, ou le manche des gaz (réglage « Drone : gaz à la manette »). <b>A</b> arme ou désarme, <b>X</b> change de mode, <b>Y</b> relance, <b>B</b> la tortue. Une manette Xbox convient telle quelle ; c’est l’entrée de référence de l’essai de Sam, volée par l’e2e <code>drone-pad</code>. Le manche droit pilote le drone ; il ne tourne jamais le regard (la vue reste derrière le drone).</p>
+<figure><img src="progress/drone-sim/ds3-xbox-en-vol.jpg" alt="Le drone volé à la manette Xbox au-dessus d'une piste" loading="lazy"><figcaption>À la manette Xbox, gâchette droite pour les gaz : ANGL, THR 25, 3,9 m, la vue poursuite derrière le drone.</figcaption></figure>
+<details open><summary>Par <code>__bh</code></summary>
+<pre>__bh.drone.radio();   // null sans radio ; sinon son nom, calibrée ou non, chaque fonction sur sa voie en µs, ce qu'elle commande</pre></details>
+<div class="box ok"><b>Réussi quand</b><code>__bh.drone.radio().calibrated</code> est vrai, chaque fonction est sur sa voie (<code>channels</code>) et, au repos, la radio lit roulis 0, gaz 0, désarmé (<code>read</code>).</div>
+<div class="box warn"><b>Erreurs</b>Chercher le mode 1–4 dans le jeu pour une radio : il est sur la radio · armer gaz levés : Betaflight refuse (<code>THROTTLE</code>) · lâcher le tangage en Acro : le drone garde son assiette et continue de piquer.</div>
+<div class="box"><b>Vérifié avec une radio simulée</b>La radiocommande a été vérifiée avec une radio EdgeTX simulée (l’e2e <code>drone-radio</code>), <b>jamais avec une vraie radio</b> ; Safari n’est pas vérifié. Une seule radio est lue à la fois (la première branchée) ; pas de bip simulé.</div>
+</section>
+
+<section id="l2">
+<h2>Leçon 2 — Les chocs, les hélices, la tortue</h2>
+<p><b>But.</b> Savoir ce que le drone touche, ce qu’un choc lui fait, et le remettre à l’endroit sans le relancer.</p>
+<ul>
+<li>Le drone heurte ce que le jeu dessine près du sol : les troncs et les houppiers des arbres, les bâtiments (leurs murs, leurs toits), les tabliers des ponts — les mêmes formes que celles où marche l’astronaute. Il passe sous un pont ; il se pose sur un toit comme sur le sol. Il ne heurte <b>pas</b> les objets SIG, les autres appareils, l’eau (il se pose sur une rivière comme sur le sol) ni les intérieurs.</li>
+<li>Un choc d’une hélice au-delà d’une vitesse <b>l’abîme</b> (sa poussée réduite, le drone vibre et tire) ; au double, il la <b>casse</b> (plus de poussée de ce côté). Les seuils, <b>estimés</b> : 4 m/s contre un mur, un tronc ou le sol, 2 m/s dans le feuillage. L’OSD l’écrit (« HÉLICE ABÎMÉE », « HÉLICE CASSÉE » qui clignote) et le pilote est prévenu une fois.</li>
+<li>À l’envers, il repose sur son dos. Comme Betaflight, il refuse de s’armer ainsi (<code>ANGLE</code>), sauf en <b>tortue</b> : les moteurs tournent à l’envers et le manche de roulis ou de tangage fait basculer le drone sur un côté.</li>
+<li>Une batterie <b>vide</b> ne le porte plus : un dernier sursaut, puis il redescend. Rien ne le pose de force.</li>
+</ul>
+<h3>Au clavier</h3>
+<ol class="steps">
+<li>Après un choc, à l’envers : <kbd>G</kbd> (la tortue), puis <kbd>U</kbd> (armer).</li>
+<li>Tenir <kbd>E</kbd> (roulis à droite ; à gauche, la touche à sa gauche : <kbd>A</kbd> sur AZERTY, <kbd>Q</kbd> sur QWERTY) : il bascule et retombe sur ses pieds.</li>
+<li><kbd>G</kbd> de nouveau : la tortue s’arrête, il est désarmé ; <kbd>U</kbd> pour repartir.</li>
+<li>Hélices cassées : <kbd>⇧</kbd><kbd>X</kbd> le repose là où il a été posé, avec des hélices neuves.</li>
+</ol>
+<p>À la manette : <b>B</b> la tortue. À la radio : son interrupteur AUX3. <kbd>⌫</kbd> coupe aussi la tortue (le mode de vol et l’interrupteur d’armement restent : ce sont des choix du pilote).</p>
+<p><b>Ce que vous devez voir.</b> En tortue, l’OSD écrit TURTLE ; une fois retombé sur ses pieds et la tortue coupée, le message dit qu’il est désarmé et que <kbd>U</kbd> le réarme ; le mode revient (ANGL) avec « DISARMED ».</p>
+<div class="grid2">
+<figure><img src="progress/drone-sim/ds4-tortue-avant.jpg" alt="Le drone à l'envers sur une pelouse, en tortue et armé" loading="lazy"><figcaption>À l’envers sur une pelouse : <kbd>G</kbd> puis <kbd>U</kbd> — « Turtle on: arm, then the roll or pitch stick flips it over », « Drone armed », TURTLE à l’OSD.</figcaption></figure>
+<figure><img src="progress/drone-sim/ds4-tortue-apres.jpg" alt="Le drone retombé sur ses pieds, désarmé" loading="lazy"><figcaption>Retombé sur ses pieds, <kbd>G</kbd> de nouveau : « Turtle off: disarmed, U arms it again », ANGL, « DISARMED ».</figcaption></figure>
+</div>
+<div class="grid2">
+<figure><img src="progress/drone-sim/ds4-arbre.jpg" alt="Le drone posé sous un arbre, deux hélices abîmées" loading="lazy"><figcaption>Sous un arbre, après un passage dans le feuillage : « DISARMED · PROP DAMAGED ×2 ».</figcaption></figure>
+<figure><img src="progress/drone-sim/ds4-mur.jpg" alt="Le drone couché après un choc contre un bâtiment" loading="lazy"><figcaption>Après un choc contre un bâtiment, couché : « ARM DISABLED ANGLE · PROP DAMAGED ×3 » et « A prop broke off: ⇧X sets the drone down again with new props ».</figcaption></figure>
+</div>
+<figure><img src="progress/drone-sim/ds4-sous-le-pont.jpg" alt="Le drone sous le tablier d'un pont au-dessus d'une rivière" loading="lazy"><figcaption>Sous le tablier d’un pont, au-dessus de la rivière, entre les piles : ANGL, 6,5 m.</figcaption></figure>
+<details open><summary>Par <code>__bh</code></summary>
+<pre>__bh.drone.solids(30);    // les arbres, bâtiments et tabliers à 30 m, le plus proche d'abord
+__bh.drone.state().props; // la santé de chaque hélice : 1 neuve, moins abîmée, 0 cassée
+__bh.drone.state().hits;  // ses chocs : combien, le dernier (matière, vitesse, hélice), hélices abîmées et cassées
+__bh.drone.turtle(true);  // la tortue (la touche G)</pre></details>
+<div class="box ok"><b>Réussi quand</b>Après la tortue, <code>state().rollDeg</code> est proche de 0 et <code>onGround</code> vrai ; après <kbd>⇧</kbd><kbd>X</kbd>, <code>props</code> vaut <code>[1, 1, 1, 1]</code>.</div>
+<div class="box warn"><b>Erreurs</b>
+Croire qu’il faut doser la tortue au clavier : une touche est un manche tenu à fond, et le jeu règle la tortue comme l’édition « race pro » de Betaflight (<code>crashflip_rate</code> 30) — sa puissance baisse à mesure qu’il tourne et se coupe une fois à l’endroit. Tenir <kbd>E</kbd> jusqu’à ce qu’il soit retombé sur ses pieds suffit (avec l’autre défaut de Betaflight, <code>crashflip_rate</code> 0, un manche tenu le faisait tourner sans fin, jusqu’à 11 000 °/s) · lever la tortue alors qu’il est armé : il faut désarmer puis réarmer (Betaflight ne bascule qu’à l’armement) · compter sur la tortue avec deux hélices cassées du même côté : elle a besoin d’hélices pour pousser.</div>
+</section>
+
+<section id="l3">
+<h2>Leçon 3 — L’air : le vent, le coussin du sol, le propwash</h2>
+<p><b>But.</b> Sentir ce que l’air fait au drone et voler avec : tenir sa place dans le vent, se poser sur le coussin du sol, sortir d’une descente sans tomber dans son propre sillage.</p>
+<ul>
+<li><b>Le vent</b> est celui du jeu, le même que pour les avions (Paramètres → Vent, ou la météo réelle) : un vent moyen qui croît avec la hauteur, la turbulence de Dryden et ses rafales. Le drone n’a pas de GPS qui le retienne : en Angle, manches au neutre, <b>il part avec le vent</b>, presque à sa vitesse (≈ 53 m en 6 s dans un vent de 8 m/s). Il faut l’incliner contre le vent pour tenir sa place. Par vent nul et beau temps, l’air est immobile.</li>
+<li><b>Le coussin du sol.</b> Près d’une surface — le sol, un toit, un tablier sous l’hélice —, chaque hélice pousse plus fort, d’autant plus qu’elle est près : ≈ +14 % à une demi-longueur d’hélice du sol, presque rien à cinq rayons (≈ 32 cm sur le 5″). Le drone « flotte » au moment de se poser : il faut moins de gaz, et il s’assoit plus doucement. Penché près du sol, ses hélices basses poussent plus que les hautes : le coussin le redresse. Le coussin s’efface avec la vitesse.</li>
+<li><b>L’anneau tourbillonnaire et le propwash.</b> Une descente verticale à la vitesse de son propre souffle (≈ 7 m/s pour le 5″ en stationnaire) fait entrer les hélices dans leur sillage : elles perdent jusqu’à 20 % de poussée (le maximum mesuré par la NASA) et chacune tremble à sa façon. Le contrôleur corrige sans cesse : <b>le drone secoue en roulis et en tangage</b>. En montée et en stationnaire, rien. Avancer en descendant (≥ 7 m/s de côté) sort les hélices du sillage.</li>
+</ul>
+<figure>
+<svg viewBox="0 0 660 250" role="img" aria-label="Le coussin du sol et l'anneau tourbillonnaire">
+<defs><marker id="a4" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="context-stroke"/></marker></defs>
+<line x1="10" y1="200" x2="300" y2="200" class="st-line" stroke-width="2"/>
+<g class="st-line" stroke-width="4"><line x1="110" y1="178" x2="190" y2="178"/></g>
+<g stroke="var(--accent)" stroke-width="4"><line x1="104" y1="172" x2="128" y2="172"/><line x1="172" y1="172" x2="196" y2="172"/></g>
+<g stroke="var(--ok)" stroke-width="2" fill="none"><path d="M116 182 V196 M184 182 V196" marker-end="url(#a4)"/><path d="M116 198 Q100 200 80 196 M184 198 Q200 200 220 196"/></g>
+<g font-size="12"><text x="10" y="24" font-weight="700">Le coussin du sol</text>
+<text x="10" y="46">≈ +14 % de poussée à une demi-longueur</text><text x="10" y="62">d’hélice du sol</text>
+<text x="10" y="86" class="sv-muted">presque rien à cinq rayons (≈ 32 cm sur le 5″)</text>
+<text x="10" y="106" class="sv-muted">il « flotte » en se posant : moins de gaz</text>
+<text x="10" y="226" class="sv-muted">sol, toit ou tablier sous l’hélice</text></g>
+<line x1="330" y1="10" x2="330" y2="240" class="st-muted" stroke-dasharray="4 4"/>
+<g transform="translate(420 70)"><line x1="-36" y1="0" x2="36" y2="0" class="st-line" stroke-width="4"/><line x1="-42" y1="-6" x2="-20" y2="-6" stroke="var(--accent)" stroke-width="4"/><line x1="20" y1="-6" x2="42" y2="-6" stroke="var(--accent)" stroke-width="4"/></g>
+<g stroke="var(--bad)" stroke-width="2" fill="none"><ellipse cx="390" cy="96" rx="14" ry="9"/><ellipse cx="450" cy="96" rx="14" ry="9"/><ellipse cx="390" cy="124" rx="11" ry="7" stroke-opacity=".6"/><ellipse cx="450" cy="124" rx="11" ry="7" stroke-opacity=".6"/></g>
+<path d="M420 140 V210" stroke="var(--bad)" stroke-width="3" fill="none" marker-end="url(#a4)"/>
+<path d="M540 70 L640 150" stroke="var(--ok)" stroke-width="3" fill="none" marker-end="url(#a4)"/>
+<g transform="translate(540 70) rotate(15)"><line x1="-30" y1="0" x2="30" y2="0" class="st-line" stroke-width="4"/><line x1="-36" y1="-6" x2="-18" y2="-6" stroke="var(--accent)" stroke-width="4"/><line x1="18" y1="-6" x2="36" y2="-6" stroke="var(--accent)" stroke-width="4"/></g>
+<g font-size="12"><text x="345" y="24" font-weight="700">L’anneau tourbillonnaire, le propwash</text>
+<text x="345" y="228" style="fill:var(--bad)">droit vers le bas ≈ 7 m/s : son sillage,</text><text x="345" y="244" style="fill:var(--bad)">jusqu’à −20 % de poussée, il secoue</text>
+<text x="520" y="178" style="fill:var(--ok)">en avançant (≥ 7 m/s</text><text x="520" y="194" style="fill:var(--ok)">de côté) : sorti du sillage</text></g>
+</svg>
+<figcaption>Ce que l’air fait aux hélices (schéma) : près d’une surface, chaque hélice pousse plus fort ; dans une descente verticale à la vitesse de son souffle, elle tombe dans son propre sillage. Les lois et leurs parts estimées sont dans la référence (VOL-DRONES §2).</figcaption></figure>
+<h3>Au clavier</h3>
+<ol class="steps">
+<li>Paramètres → Vent « modéré » ; armer, monter à 10 m et lâcher les manches : le drone dérive dans le vent.</li>
+<li>Le tenir : tangage <kbd>W</kbd>/<kbd>S</kbd> et roulis <kbd>Q</kbd>/<kbd>E</kbd> <span class="k-az">(Z/S, A/E)</span> contre le vent, juste ce qu’il faut — <kbd>A</kbd>/<kbd>D</kbd> sont le lacet.</li>
+<li>Descendre droit, gaz coupés, puis les remettre : il secoue, il perd de la portance. Recommencer en avançant : il ne secoue plus.</li>
+<li>Se poser lentement : les derniers centimètres, il flotte.</li>
+</ol>
+<div class="grid2">
+<figure><img src="progress/drone-sim/ds5-air-calme.jpg" alt="Le drone en stationnaire au-dessus de l'axe de piste par air calme" loading="lazy"><figcaption>Air calme, manches au neutre : 9,7 m, 0 m/s, toujours au-dessus de l’axe de la piste.</figcaption></figure>
+<figure><img src="progress/drone-sim/ds5-vent.jpg" alt="Le drone emporté par le vent hors de la piste" loading="lazy"><figcaption>Dans le vent, manches au neutre : emporté hors de la piste, 10,1 m, 10 m/s de vitesse sol après 30 s armé.</figcaption></figure>
+</div>
+<details open><summary>Par <code>__bh</code></summary>
+<pre>__bh.camera.windNow;      // le vent où est le drone : { speed: m/s, from: ° d'où il vient } ; null par air calme
+__bh.drone.state().agl;   // sa hauteur au-dessus du sol (m) : le coussin agit sous ≈ 0,3 m</pre></details>
+<div class="box ok"><b>Réussi quand</b>Dans un vent modéré, le drone tient sa place à quelques mètres près ; il sort d’une descente en avançant sans secousse.</div>
+<div class="box warn"><b>Erreurs</b>Croire que le drone « dérive » d’un défaut : il n’a pas de tenue de position (c’est un FPV), le vent l’emporte · descendre verticalement vite et remettre les gaz au dernier moment : il traverse son sillage, perd de la poussée et secoue au moment où il en a besoin.</div>
+</section>
+
+<section id="l4">
+<h2>Leçon 4 — Régler son drone : rates, gaz, châssis, contrôleur</h2>
+<p><b>But.</b> Régler la réponse du drone à ses manches, sa courbe des gaz, son châssis et, pour l’expert, son contrôleur, et savoir quand chaque réglage est pris.</p>
+<ul>
+<li>Les <b>rates</b> changent un manche en vitesse de rotation. Ce sont ceux de Betaflight : cinq sortes (Actual par défaut, Betaflight, Quick, KISS, RaceFlight) et trois nombres par axe, les mêmes que dans le configurateur (<code>roll_rc_rate</code>, <code>roll_srate</code>, <code>roll_expo</code>). En Actual : le centre × 10 °/s, le maximum × 10 °/s, l’expo en %. Le défaut, <b>7 / 67 / 0</b>, donne <b>670 °/s</b> manche à fond. Freestyle : souvent 800 à 1 000 °/s.</li>
+<li><b>La courbe tracée</b> à droite des réglages est celle que le contrôleur vole : chaque sorte borne ses nombres comme Betaflight (en Actual, 200 au plus), et la courbe le montre. Ses chiffres sont écrits en dessous (°/s au centre et à fond, par axe).</li>
+<li><b>Le châssis</b> part du 5″ (650 g). Sa batterie, ses moteurs et sa masse se règlent ; les lois d’échelle sont dans la référence, et la plupart sont <b>estimées</b>.</li>
+<li><b>Retrouver son drone.</b> Paramètres → Commandes → « Drone : profils et Betaflight » : garder ses réglages sous un nom et les reprendre ; <b>coller le <code>diff</code> de son vrai drone</b> (la commande <code>diff</code> ou <code>diff all</code> de la CLI de Betaflight) — ses rates, PID, filtres et sa boucle deviennent ceux du drone du jeu, ce que le diff ne nomme pas revient au défaut de Betaflight, le châssis reste ; l’écran dit ce qu’il a pris, ce que le jeu ne modélise pas et ce qu’il a borné. L’inverse : écrire les réglages en diff, à coller dans la CLI. Les profils s’exportent et s’importent en JSON.</li>
+<li>Paramètres <b>met le jeu en pause</b> : un réglage changé l’écran ouvert est pris à la reprise, à l’image suivante. La courbe, elle, montre déjà ce qui volera.</li>
+</ul>
+<table><tr><th>Réglage</th><th>Pris (comme Betaflight)</th></tr>
+<tr><td>Les rates, la courbe des gaz, les gains du contrôleur</td><td><b>à l’image suivante, en vol</b>, sans désarmer (les intégrateurs et les filtres gardés)</td></tr>
+<tr><td>Le châssis (masse, batterie, KV), la boucle (8 ou 4 kHz), les filtres</td><td><b>à la prochaine relance</b> (<kbd>⇧</kbd><kbd>X</kbd>) ou quand on reprend le drone garé — un drone neuf, comme un « save and reboot » de Betaflight ; le pilote en est prévenu</td></tr>
+<tr><td>La caméra FPV (inclinaison, champ)</td><td>tout de suite</td></tr>
+</table>
+<p><b>Au clavier, à la manette.</b> Paramètres → Commandes → « Drone : rates et gaz » et « Drone : châssis et caméra » ; <kbd>←</kbd> <kbd>→</kbd> change la valeur de la ligne choisie. Le contrôleur (PID, feedforward, D max, forces d’Angle et d’Horizon, TPA, anti-gravité, filtres, boucle) est au <b>Labo</b>, section Jeu, case « avancé ».</p>
+<div class="grid2">
+<figure><img src="progress/drone-sim/ds6-rates-courbe.jpg" alt="Les réglages des rates et leur courbe" loading="lazy"><figcaption>Paramètres → Commandes, « Drone : rates et gaz » : le maximum du roulis à 85 en Actual ; la courbe dit 850 °/s à fond et 109 °/s au centre pour le roulis, 670 et 100 °/s pour le tangage et le lacet restés au défaut.</figcaption></figure>
+<figure><img src="progress/drone-sim/ds6-diff-betaflight.jpg" alt="L'écran des profils et du diff de Betaflight" loading="lazy"><figcaption>« Drone : profils et Betaflight » : un profil gardé (« Mon freestyle ») et un diff collé — 19 réglages pris, 1 non modélisé (<code>debug_mode</code>), 0 borné.</figcaption></figure>
+</div>
+<details open><summary>Par <code>__bh</code> et TARS</summary>
+<pre>__bh.settings.droneRollRate = 90;      // le maximum du roulis (Actual : 900 °/s), pris à l'image suivante
+__bh.drone.state().tuning;             // { ratesType, maxRateDps: [r, t, l], loopKhz, massG } : ce qui vole
+__bh.drone.state().tuningPending;      // vrai : un réglage du châssis attend la relance
+__bh.drone.importDiff(texte);          // le diff de Betaflight collé : { said, taken, unknown, clamped, rejected }
+__bh.drone.profile("save", "Freestyle"); // garder ; "load" pour reprendre, "delete" pour oublier</pre>
+<p>TARS règle les mêmes clés par <code>set_settings</code> (« mets les rates du roulis à 900 °/s »).</p></details>
+<div class="box ok"><b>Réussi quand</b>La courbe affichée et <code>state().tuning.maxRateDps</code> disent la même vitesse ; après <kbd>⇧</kbd><kbd>X</kbd>, <code>tuningPending</code> est faux.</div>
+<div class="box warn"><b>Erreurs</b>Monter le maximum en Actual au-delà de 200 : la sorte le borne (2 000 °/s), comme Betaflight · changer la masse en vol et s’étonner que rien ne change : le châssis attend la relance.</div>
+</section>
+
+<section id="l5">
+<h2>Leçon 5 — Le drone photo : vitesses, tenues, nacelle</h2>
+<p><b>But.</b> Voler un drone photo : le choisir, monter, filmer en avançant, s’arrêter net, cadrer avec la nacelle.</p>
+<ul>
+<li><b>Le choisir</b> : Paramètres → Commandes → « Drone » : « Drone photo 250 g » ou « Drone photo 720 g » (<code>settings.dronePreset</code>). Comme un châssis, le choix est pris à la <b>relance</b> (<kbd>⇧</kbd><kbd>X</kbd>) ou quand on reprend le drone garé. Les rates, le PID et le châssis du FPV ne s’appliquent pas à lui : il a les siens.</li>
+<li><b>Les manches demandent des vitesses, pas des angles.</b> Le manche droit en avant : une vitesse vers l’avant (15 m/s à fond en normal pour le 720 g) ; sur le côté : une vitesse latérale (9,4 m/s). <b>Lâchés, il freine et reste sur place</b> (environ 2 s et 12 m depuis 9 m/s), et le GNSS le fait errer d’un demi-mètre au plus.</li>
+<li><b>Les gaz sont centrés.</b> Le manche gauche en haut : une montée (6 m/s en normal), en bas : une descente ; <b>au centre, il tient sa hauteur.</b> Au clavier, les touches des gaz tenues montent ou descendent ; relâchées, il tient.</li>
+<li><b>Le lacet</b> : une vitesse de rotation (60 °/s à fond en normal), douce au centre.</li>
+<li><b>Les modes</b> (<kbd>F</kbd>) : lent, normal, sport, puis <b>ATTI</b> : il se remet à plat et tient sa hauteur, mais pas sa place — le manche demande une inclinaison et <b>il dérive avec le vent</b>. Pas de mode tortue (<kbd>G</kbd> est refusé), pas de retour automatique, pas d’atterrissage forcé : batterie vide, c’est au pilote de rentrer.</li>
+<li><b>La nacelle</b> : la vue « cockpit » est la caméra de sa nacelle à 3 axes, <b>à l’horizon</b> quoi que fasse le drone. Elle se baisse et se relève de −90° (droit vers le sol) à +60°, à 100 °/s : <kbd>⇟</kbd> / <kbd>⇞</kbd> (PageDown / PageUp), ou les gâchettes de la manette (RT baisse, LT relève).</li>
+<li>Ces lois viennent des <b>104 vols du drone de 720 g de Sam</b> (vitesses, montées, freinages, courbes des manches) et de la fiche du 250 g. Le 250 g reprend les formes de courbes du 720 g (<b>estimé</b>).</li>
+</ul>
+<table><tr><th>Mode</th><th>En avant</th><th>Vertical</th><th>Lacet</th></tr>
+<tr><td>lent</td><td>5 m/s</td><td>3 m/s</td><td>25 °/s</td></tr>
+<tr><td>normal</td><td>15 m/s à fond pour le 720 g (latéral 9,4)</td><td>montée 6 m/s</td><td>60 °/s</td></tr>
+<tr><td>sport</td><td>19 m/s</td><td>10 m/s</td><td>100 °/s</td></tr>
+<tr><td>ATTI</td><td colspan="3">le manche demande l’inclinaison (30° à fond) ; la hauteur tenue, pas la place</td></tr>
+</table>
+<p><b>À la manette.</b> A arme ; manche gauche : gaz centrés (monter, descendre) et lacet ; manche droit : avancer, aller de côté ; RT / LT : la nacelle ; X : le mode ; Y : la relance.</p>
+<p><b>Ce que vous devez voir.</b> L’OSD du drone photo : son mode en lettres (C, N, S, ATTI), sa batterie en %, sa tension, sa distance au point de départ, sa vitesse verticale et l’angle de sa nacelle ; son horizon est celui de la nacelle, à plat.</p>
+<figure><img src="progress/drone-sim/ds7-parametres-drone.jpg" alt="Le choix du drone dans les Paramètres" loading="lazy"><figcaption>Paramètres → Commandes, « Drone » : « Photo drone 720 g » choisi, pris à la prochaine relance (⇧X) ; dessous, le mode des manches (Mode 2) et les gaz à la manette (gâchette droite).</figcaption></figure>
+<div class="grid2">
+<figure><img src="progress/drone-sim/ds7-nacelle-en-vol.jpg" alt="La vue de la nacelle à 15 m/s au-dessus d'une piste" loading="lazy"><figcaption>La vue de la nacelle à 15 m/s en normal (N) : l’image reste de niveau pendant que le drone penche ; 99 %, 16,4 V, D 109 m, VS −0,0, GIMBAL −30°, 24,6 m.</figcaption></figure>
+<figure><img src="progress/drone-sim/ds7-poursuite.jpg" alt="Le drone photo de 720 g arrêté au-dessus de la piste, vue poursuite" loading="lazy"><figcaption>Le 720 g en poursuite, manches lâchés : arrêté sur place à 24,6 m, 0 m/s, à 133 m du départ.</figcaption></figure>
+</div>
+<details open><summary>Par <code>__bh</code> et TARS</summary>
+<pre>__bh.settings.dronePreset = "photo-720"; // pris à la relance
+__bh.drone.relaunch();
+__bh.drone.state().photo;     // { mode, gimbalDeg, holdingPlace, holdingHeight, homeM } — null pour le FPV
+__bh.drone.mode("sport");     // slow, normal, sport, atti
+__bh.drone.gimbal(-30);       // la nacelle à −30°</pre></details>
+<div class="box ok"><b>Réussi quand</b>Les manches lâchés, <code>state().photo.holdingPlace</code> et <code>holdingHeight</code> sont vrais et <code>groundMs</code> retombe sous 0,5 m/s ; la vue reste à l’horizon pendant que le drone penche (<code>__bh.camera.droneViewRoll()</code> ≈ 0).</div>
+<div class="box warn"><b>Erreurs</b>Chercher les gaz à la gâchette comme sur le FPV : sur le drone photo, la gâchette tourne la nacelle ; les gaz sont au manche gauche, centré · changer le préréglage en vol : il attend la relance (<kbd>⇧</kbd><kbd>X</kbd>) · en ATTI par vent fort : il dérive ; repasser en normal le fait tenir là où il est. <kbd>⌫</kbd> lâche ses tenues, son mode reste ; il retient la place où il est à la mise à jour suivante.</div>
+<div class="box"><b>Ses limites</b>Ses boucles sont réglées sur les vols de Sam, pas tirées de son firmware ; pas d’évitement d’obstacles, pas de limites d’altitude ni de zones, pas de vol programmé ni de retour automatique ; la nacelle n’a ni roulis réglable ni lacet propre (elle suit le nez).</div>
+</section>
+
+<section id="l6">
+<h2>Leçon 6 — Le whoop, le cinewhoop et le 7″</h2>
+<p><b>But.</b> Changer de drone FPV : le minuscule whoop pour l’intérieur et les arbres, le cinewhoop pour filmer de près, le 7″ pour aller loin et revenir.</p>
+<ul>
+<li><b>Les choisir</b> : Paramètres → Commandes → « Drone » : « Tiny whoop 65 mm », « Cinewhoop 3″ », « Longue portée 7″ ». Pris à la <b>relance</b> (<kbd>⇧</kbd><kbd>X</kbd>, ou Y à la manette), comme un châssis.</li>
+<li><b>Ce sont des drones FPV</b> : le même contrôleur de Betaflight, les mêmes modes (Acro, Angle, Horizon), <b>vos rates, vos gains, votre boucle et votre caméra</b> — un pilote qui change de drone garde sa radio et ses réglages. Les lignes du châssis de Paramètres (masse à vide, pack, KV) sont celles du 5″ : le whoop, le cinewhoop et le 7″ volent <b>tels que construits</b>.</li>
+<li><b>Le whoop</b> (25 g, 1S) : quatre minutes de batterie, des moteurs lents à répondre ; les rates qu’on lui donne d’ordinaire sont plus vifs au centre (250 / 1 100 / 0,55) et sa caméra peu inclinée (10–15°) : à régler soi-même.</li>
+<li><b>Le cinewhoop</b> (286 g, 4S) : poussée sept fois son poids, une dizaine de minutes de vol ; ses conduits sont dessinés mais ne changent pas sa poussée (κ = 1).</li>
+<li><b>Le 7″</b> (895 g, 6S Li-ion) : une demi-heure en stationnaire selon le jeu — les bancs disent plutôt 18 min : <b>le jeu est trop optimiste</b>. Il a un <b>GPS</b> : son OSD montre <b>le chemin du retour</b>, une flèche tournée vers le point de départ depuis le nez et la distance, comme les éléments « home » de Betaflight (pas de flèche à moins de 2 m). Le whoop et le 5″ n’en ont pas ; pas de retour automatique (GPS Rescue) : le pilote rentre.</li>
+<li><b>La poursuite</b> se met à la taille du drone : un whoop est suivi de près (un tiers des distances du 5″), un 7″ de plus loin.</li>
+</ul>
+<div class="grid2">
+<figure><img src="progress/drone-sim/ds8-whoop-poursuite.jpg" alt="Le tiny whoop en vol au-dessus d'une piste" loading="lazy"><figcaption>Le tiny whoop en poursuite, suivi de près : un seul élément (4,0 V), THR 47, 2,9 m.</figcaption></figure>
+<figure><img src="progress/drone-sim/ds8-cinewhoop-poursuite.jpg" alt="Le cinewhoop en vol au-dessus d'une piste" loading="lazy"><figcaption>Le cinewhoop et ses conduits : 4S (16,6 V), THR 29, 3,0 m.</figcaption></figure>
+</div>
+<div class="grid2">
+<figure><img src="progress/drone-sim/ds8-7pouces-poursuite.jpg" alt="Le 7 pouces en vol, la flèche du retour en bas de l'OSD" loading="lazy"><figcaption>Le 7″ en poursuite, suivi de plus loin : en bas au centre, la flèche du retour et 19 m.</figcaption></figure>
+<figure><img src="progress/drone-sim/ds8-7pouces-osd-retour.jpg" alt="La vue FPV du 7 pouces, la flèche du retour vers le départ" loading="lazy"><figcaption>Le 7″ en FPV, à 12 m : la flèche du retour pointe vers le point de départ, derrière lui, à 99 m.</figcaption></figure>
+</div>
+<details open><summary>Par <code>__bh</code> et TARS</summary>
+<pre>__bh.settings.dronePreset = "longrange-7"; // whoop-65, cinewhoop-3, longrange-7 ; pris à la relance
+__bh.drone.relaunch();
+__bh.drone.state().home;     // { distM, relDeg } — la distance et la direction du retour (0 devant, 90 à droite) ; null sans GPS</pre></details>
+<div class="box ok"><b>Réussi quand</b>Le 7″ envoyé loin, la flèche de l’OSD pointe vers le départ quand on tourne et la distance grandit ; le whoop tient à 3 m dans une pièce sans GPS.</div>
+<div class="box warn"><b>Erreurs</b>Chercher à alléger le whoop par la masse à vide de Paramètres : ces lignes sont celles du 5″ · croire l’autonomie du 7″ : le modèle sous-estime sa puissance au stationnaire (à établir, DS8).</div>
+</section>
+
+<section id="l7">
+<h2>Leçon 7 — Les courses : portes, tours, fantôme</h2>
+<p><b>But.</b> Voler un circuit de portes sur un vrai lieu, trois tours chronométrés au centième, contre son fantôme.</p>
+<ul>
+<li><b>Les circuits</b> : menu → « Défis et courses » → <b>Courses de drone</b>. Deux circuits pour commencer : <b>la piste du Bourget</b> (six portes de 2 m sur la piste 07/25, une porte haute de 4 m au retour) et <b>le Champ-de-Mars</b> (cinq portes de course de 1,5 m sur les pelouses, la tour Eiffel au départ). « <b>Courir</b> » prend le drone (depuis le siège de l’appareil piloté ; sans appareil, un appareil est garé à côté du circuit) et le pose <b>derrière la porte de départ</b>, désarmé, batterie neuve.</li>
+<li><b>Le chrono part à la ligne</b> : la porte de départ (en damier) est aussi l’arrivée. On l’arme, on décolle, on passe la ligne.</li>
+<li><b>Les portes se passent dans l’ordre, dans leur cadre, dans leur sens.</b> La prochaine est <b>verte</b>. Passée à côté (ou au-dessus), elle est dite <b>manquée</b> — « à droite de 0,4 m » — et reste à passer : on fait demi-tour pour elle. L’instant du passage est lu entre deux images, là où la trajectoire perce le plan de la porte : le temps est juste <b>au centième</b>, quelle que soit la cadence.</li>
+<li><b>Les portes sont solides</b> : un poteau heurté fait rebondir le drone et peut abîmer une hélice, comme un arbre.</li>
+<li><b>L’OSD</b> montre en bas au centre le tour et son chrono (<code>TOUR 2/3  12.34</code>), et en dessous la porte à passer, le meilleur tour et l’écart du dernier tour au meilleur (<code>+0.54</code>). Chaque tour est annoncé, avec sa <b>médaille</b> (or au temps de référence du circuit, argent à +15 %, bronze à +35 %) et son rang au classement.</li>
+<li><b>Le fantôme</b> : le meilleur tour jamais volé sur ce circuit, rejoué en drone translucide contre le chrono du tour en cours. Plus rapide que lui, il devient le nouveau fantôme.</li>
+<li><b>Le classement local</b> : les dix meilleurs tours du circuit, gardés dans le navigateur, avec le drone qui les a volés ; le podium est sur la carte du circuit.</li>
+<li><b>La démonstration</b> (« Démonstration » sur la carte) : le jeu vole le circuit pour vous, <b>par les mêmes manches et interrupteurs que les vôtres</b> (Angle, l’armement), une ligne prudente — ses tours (50 s au Bourget) donnent un premier fantôme et ne vont pas au classement. <b>Touchez un manche, ou <kbd>⌫</kbd>, et vous avez la main</b>, les gaz où elle les tenait. Pas pour un drone photo.</li>
+<li><kbd>⇧</kbd><kbd>X</kbd> <b>recommence la course</b> : le drone reposé derrière la porte de départ, le chrono en attente, le fantôme gardé.</li>
+</ul>
+<figure>
+<svg viewBox="0 0 660 240" role="img" aria-label="Une porte passée, une porte manquée">
+<defs><marker id="a5" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="context-stroke"/></marker></defs>
+<line x1="330" y1="20" x2="330" y2="225" class="st-muted" stroke-dasharray="3 5"/>
+<line x1="330" y1="70" x2="330" y2="150" stroke="var(--ok)" stroke-width="8"/>
+<circle cx="330" cy="70" r="7" fill="var(--card)" class="st-line" stroke-width="2"/><circle cx="330" cy="150" r="7" fill="var(--card)" class="st-line" stroke-width="2"/>
+<path d="M40 130 Q200 120 330 110 Q460 100 620 80" fill="none" stroke="var(--ok)" stroke-width="3" marker-end="url(#a5)"/>
+<circle cx="330" cy="110" r="5" fill="var(--ok)"/>
+<path d="M40 210 Q200 200 330 190 Q440 182 520 190" fill="none" stroke="var(--bad)" stroke-width="2.5" stroke-dasharray="7 5" marker-end="url(#a5)"/>
+<path d="M520 190 Q600 196 600 160 Q600 130 470 130" fill="none" stroke="var(--bad)" stroke-width="1.5" stroke-dasharray="3 4" marker-end="url(#a5)"/>
+<g font-size="12"><text x="340" y="60" style="fill:var(--ok)">la prochaine porte : verte</text>
+<text x="40" y="112" style="fill:var(--ok)">passée : le plan percé vers l’avant, dans le cadre ;</text><text x="40" y="96" style="fill:var(--ok)">l’instant lu entre deux images, au centième</text>
+<text x="40" y="232" style="fill:var(--bad)">manquée (« à droite de 0,4 m ») : toujours à passer, demi-tour</text>
+<text x="340" y="218" class="sv-muted">le plan de la porte</text>
+<text x="560" y="40" class="sv-muted">le sens de</text><text x="560" y="56" class="sv-muted">la porte →</text></g>
+</svg>
+<figcaption>Une porte vue de dessus (schéma) : elle se passe dans l’ordre, dans son cadre, dans son sens. Les portes sont posées sur l’ellipsoïde WGS84 (VOL-DRONES §6).</figcaption></figure>
+<figure><img src="progress/drone-sim/ds10-ecran-courses.jpg" alt="L'écran Défis et courses, les deux circuits de drone" loading="lazy"><figcaption>« Défis et courses » → Courses de drone : la piste du Bourget (3 tours, 6 portes, or à 26 s) et le Champ-de-Mars (3 tours, 5 portes, or à 21 s), chacun avec « Démonstration » et « Courir ».</figcaption></figure>
+<div class="grid2">
+<figure><img src="progress/drone-sim/ds10-depart-fpv.jpg" alt="Derrière la porte de départ au Bourget, en FPV" loading="lazy"><figcaption>Posé derrière la ligne au Bourget, en FPV : la première porte en vert devant ; « ARM DISABLED BOOTGRACE » tant que le démarrage court.</figcaption></figure>
+<figure><img src="progress/drone-sim/ds10-tour1-fpv-portes.jpg" alt="Le premier tour de la démonstration en FPV" loading="lazy"><figcaption>La démonstration, tour 1, en FPV : « LAP 1/3 9.08 », dessous « GATE 3/6 · DEMO ».</figcaption></figure>
+</div>
+<div class="grid2">
+<figure><img src="progress/drone-sim/ds10-tour2-fantome-poursuite.jpg" alt="Le deuxième tour avec le fantôme translucide" loading="lazy"><figcaption>Tour 2 en poursuite, avec le fantôme translucide du meilleur tour : « LAP 2/3 11.42 », « GATE 3/6 · BEST 48.38 · DEMO » ; la porte suivante verte au loin.</figcaption></figure>
+<figure><img src="progress/drone-sim/ds10-arrivee-osd.jpg" alt="L'arrivée de la démonstration au Bourget, la porte en damier" loading="lazy"><figcaption>L’arrivée par la porte en damier : « Lap 3: 48.34 (−0.04) », « Finished: 2:25.16 — best lap 48.34 ».</figcaption></figure>
+</div>
+<figure><img src="progress/drone-sim/ds10-champ-de-mars-poursuite.jpg" alt="La démonstration au Champ-de-Mars, vue poursuite" loading="lazy"><figcaption>Le Champ-de-Mars en démonstration, vue poursuite, sur les pelouses : « Lap 1: 37.80 », « GATE 2/5 · BEST 37.80 · DEMO ».</figcaption></figure>
+<details open><summary>Par <code>__bh</code> et TARS</summary>
+<pre>__bh.drone.races();          // les circuits : id, titre, lieu, tours, portes, temps de référence, meilleur tour, classement
+__bh.drone.race("bourget");  // courir (le drone pris d'abord : __bh.drone.fly()) ; null pour quitter
+__bh.drone.demo(true);       // la démonstration ; false, ou un manche, ou ⌫, pour reprendre la main
+__bh.drone.state().race;     // status (wait, run, done), lap/laps, clock, best, last, delta, gate/gates, demo, ghost, lapTimes</pre>
+<p>TARS : outil <code>drone</code>, actions <code>races</code>, <code>race</code> (<code>course</code>), <code>race_stop</code>, <code>demo</code> (<code>on</code>).</p></details>
+<div class="box ok"><b>Réussi quand</b>Trois tours sans porte manquée ; le dernier sous le fantôme ; une médaille.</div>
+<div class="box warn"><b>Erreurs</b>Couper le virage vers une porte prise de biais : elle est manquée de peu, et le demi-tour coûte plus que l’alignement · oublier qu’une porte haute se prend en montant avant, pas en piquant dessous au dernier moment · croire qu’un tour de la démonstration compte au classement : seuls les vôtres.</div>
+<div class="box"><b>Les temps de référence sont estimés</b>26 s au Bourget, 21 s au Champ-de-Mars : un pilote à 12 m/s de moyenne. Les médailles se règlent sur eux.</div>
+</section>
+
+<section id="l8">
+<h2>Leçon 8 — Les leçons en vol et le défi noté</h2>
+<p class="lead">Apprendre les gestes de base <b>en volant</b>, sans arrêter le vol : chaque étape est dite et affichée, jugée sur le vol lui-même, la suivante dite dès que la précédente est faite ; à la fin, une note sur 100 et ses parts.</p>
+<h3>À comprendre</h3>
+<ul>
+<li><b>Les leçons</b> : menu → « Défis et courses » → <b>Leçons de drone</b> → « Voler ». La leçon se vole <b>là où est le drone</b> : il y est reposé, désarmé, batterie neuve, et ses portes ou sa cible sont posées autour de lui, face à son nez. Sans appareil piloté, un appareil est d’abord garé à côté de la piste du Bourget. Pris depuis le siège d’un avion, le drone est posé 12 m devant, au-delà de son nez (ou moins loin, 9, 6 ou 3 m, si un mur se trouve là).</li>
+<li><b>L’OSD</b> montre en bas au centre <code>LEÇON 2/5</code> et, en dessous, ce que l’étape demande (et la porte à passer quand la leçon en a) ; à la fin <code>LEÇON 87/100</code>. Chaque étape est aussi annoncée en message.</li>
+<li><b>La meilleure note</b> de chaque leçon est gardée dans le navigateur et montrée sur sa carte.</li>
+<li><b>Les portes d’une leçon</b> sont jugées comme celles d’une course (dans leur cadre, dans l’ordre, au centième), mais ses tours ne vont ni au classement ni au fantôme.</li>
+<li><kbd>⇧</kbd><kbd>X</kbd> <b>recommence la leçon</b> à sa première étape, le drone reposé où elle a commencé. Une course commencée, un autre appareil pris, ou « Quitter la leçon » y mettent fin.</li>
+</ul>
+<table>
+<tr><th>Leçon</th><th>Mode</th><th>Étapes</th><th>La note (seuils estimés, des choix du jeu)</th></tr>
+<tr><td><b>Décoller et tenir sa place</b> (<code>hover</code>)</td><td>Angle</td><td>armer en Angle ; monter à 2 m (tenu 2 s) ; tenir sa place à 1,5 m du départ et 0,7 m de la hauteur, 8 s ; se poser ; désarmer</td><td>60 pour la place (l’écart quadratique moyen des 8 s : plein à 0,3 m, nul à 1,5 m), 40 pour le toucher (plein à 0,5 m/s de descente, nul à 2 m/s)</td></tr>
+<tr><td><b>Le carré</b> (<code>square</code>)</td><td>Angle</td><td>armer et décoller ; quatre portes en carré de 12 m autour du départ, dans l’ordre, retour par la première</td><td>70 pour le temps (plein à 14 s, nul à 45 s), 30 pour la propreté (une porte manquée ôte 10, un choc 20)</td></tr>
+<tr><td><b>Le slalom en Horizon</b> (<code>slalom</code>)</td><td>Horizon</td><td>passer en Horizon (<kbd>F</kbd>), armer, décoller ; cinq portes en zigzag droit devant, à 3 m de part et d’autre, une seule fois (la dernière est l’arrivée)</td><td>70 pour le temps (plein à 9 s, nul à 30 s), 30 pour la propreté</td></tr>
+<tr><td><b>Le premier flip</b> (<code>flip</code>)</td><td>Acro</td><td>armer, monter à 10 m (tenu 1 s) ; passer en Acro ; un tonneau complet (330° de roulis comptés) ; revenir à plat (roulis et tangage sous 12°, tenu 1 s)</td><td>40 pour la vitesse du tonneau (plein en 0,6 s, nul en 2,5 s), 40 pour la hauteur perdue (pleine sous 1 m, nulle à 6 m), 20 pour le retour à plat (plein en 0,8 s, nul en 4 s)</td></tr>
+<tr><td><b>Se poser sur la cible</b> (<code>land</code>, défi noté)</td><td>Angle</td><td>armer et décoller ; se poser sur la cible, 12 m devant</td><td>50 pour la précision (plein à 0,3 m du centre, nul à 4 m), 30 pour la douceur, 20 pour l’immobilité au contact (plein sous 0,3 m/s de glissade, nul à 2 m/s)</td></tr>
+</table>
+<h3>La recette, à la manette (comme l’e2e la vole)</h3>
+<ol class="steps">
+<li>« Défis et courses » → Leçons de drone → <b>Décoller et tenir sa place</b> → Voler. Le drone est posé, désarmé ; l’OSD dit <code>LESSON 1/5</code> (<code>LEÇON 1/5</code> en français) : « Armez (U, ou A à la manette), en Angle ».</li>
+<li>En Angle (<kbd>F</kbd> jusqu’à <code>ANGL</code>), <b>A</b> arme : l’étape suivante est dite aussitôt, « Montez à 2 m ».</li>
+<li>La gâchette droite (les gaz) jusqu’à 2 m, puis juste ce qu’il faut pour y rester : 2 s tenues, puis la place 8 s. Sans vent, le drone en Angle tient sa place manches au neutre.</li>
+<li>Les gaz relâchés doucement : une descente d’environ 0,35 m/s, le contact noté. Puis <b>A</b> désarme : la note.</li>
+<li><b>Se poser sur la cible</b> : armer, monter à 2,5 m, le manche droit vers la cible (12 m devant), s’arrêter au-dessus, descendre de même.</li>
+<li><b>Le premier flip</b> : monter à 10 m ou plus, passer en Acro, un peu de gaz, le manche de roulis à fond le temps d’un tour, puis le neutre et l’Angle pour revenir à plat.</li>
+</ol>
+<div class="grid2">
+<figure><img src="progress/apprendre/drones-ecran-lecons.jpg" alt="Les cartes des leçons de drone" loading="lazy"><figcaption>« Défis et courses » → Leçons de drone : chaque leçon, son mode, ses étapes, sa meilleure note (e2e <code>drone-lessons</code>).</figcaption></figure>
+<figure><img src="progress/apprendre/drones-tenir-sa-place.jpg" alt="Tenir sa place à 2 m en FPV au Bourget" loading="lazy"><figcaption>« Tenir sa place » en FPV à 2,2 m au-dessus de la piste du Bourget, 0 m/s : la consigne dite et sur l’OSD.</figcaption></figure>
+</div>
+<div class="grid2">
+<figure><img src="progress/apprendre/drones-la-cible.jpg" alt="La cible orange et blanche 12 m devant le drone" loading="lazy"><figcaption>Le défi noté : la cible (bordure orange, croix blanche) posée 12 m devant le drone, en poursuite ; <code>LESSON 1/2</code>, « Arm and take off ».</figcaption></figure>
+<figure><img src="progress/apprendre/drones-flip.jpg" alt="Le drone après son tonneau en Acro" loading="lazy"><figcaption>Le premier flip en poursuite : à 13,6 m, le tour fait ; « Level: roll and pitch centred » demande le retour à plat.</figcaption></figure>
+</div>
+<details open><summary>Par <code>__bh</code> et TARS</summary>
+<pre>__bh.drone.lessons();         // id, titre, consigne, mode, étapes, noté ou non, meilleure note
+__bh.drone.lesson("hover");   // commencer (le drone pris d'abord : __bh.drone.fly()) ; null pour quitter
+__bh.drone.state().lesson;    // id, title, step/steps, say (ce que l'étape demande), done, marks, parts</pre>
+<p>TARS : outil <code>drone</code>, actions <code>lessons</code>, <code>lesson</code> (<code>lesson</code>), <code>lesson_stop</code>. TARS ne tient jamais les manches : c’est vous qui volez.</p></details>
+<div class="box ok"><b>Réussi quand</b>Les cinq leçons finies ; « Se poser sur la cible » au-dessus de 80. (Le pilote de test de l’e2e, sans vent : 100, 95 et 99 sur les trois qu’il vole.)</div>
+<div class="box warn"><b>Erreurs</b>Monter trop haut à « Montez à 2 m » : l’étape attend la hauteur à 0,5 m près, tenue 2 s · descendre vite sur la cible : la douceur compte autant que la précision, et un drone qui glisse au contact perd l’immobilité · faire le flip trop bas : la hauteur perdue se paie, et le sol aussi.</div>
+</section>
+
+<section id="touches">
+<h2>Aide-mémoire — les touches</h2>
+<table>
+<tr><th>Action</th><th>Clavier</th><th>Manette Xbox</th><th>Radio (sans calibration)</th></tr>
+<tr><td>Armer, désarmer</td><td><kbd>U</kbd></td><td>A</td><td>AUX1 (voie 5) en haut</td></tr>
+<tr><td>Changer de mode</td><td><kbd>F</kbd> : Angle → Horizon → Acro ; drone photo : ses modes</td><td>X</td><td>AUX2 (voie 6) : bas Angle, milieu Horizon, haut Acro</td></tr>
+<tr><td>Relancer (ou recommencer la course)</td><td><kbd>⇧</kbd><kbd>X</kbd></td><td>Y</td><td>—</td></tr>
+<tr><td>La tortue</td><td><kbd>G</kbd> (refusée sur le drone photo)</td><td>B</td><td>AUX3 (voie 7) en haut</td></tr>
+<tr><td>Couper la tortue · reprendre la main à la démonstration · lâcher les tenues du drone photo</td><td><kbd>⌫</kbd></td><td>un manche (démonstration)</td><td>un manche (démonstration)</td></tr>
+<tr><td>Les gaz (FPV)</td><td><kbd>⇧</kbd> gauche monte, <kbd>⌥</kbd> gauche descend : ils restent où on les laisse (0 à 100 % en 1,25 s)</td><td>gâchette droite (défaut) ou manche des gaz</td><td>voie 3</td></tr>
+<tr><td>Les gaz (drone photo, centrés)</td><td>les touches des gaz tenues : monter, descendre ; relâchées, la hauteur tenue</td><td>manche gauche, centré</td><td>manche des gaz autour de son milieu</td></tr>
+<tr><td>Roulis</td><td><kbd>E</kbd> à droite · <kbd>Q</kbd> <span class="k-az">(A)</span> à gauche</td><td>manche droit</td><td>voie 1</td></tr>
+<tr><td>Tenir sa place contre le vent (leçon 3)</td><td><kbd>W</kbd>/<kbd>S</kbd>, <kbd>Q</kbd>/<kbd>E</kbd> <span class="k-az">(Z/S, A/E)</span></td><td>manche droit (tangage, roulis)</td><td>voies 1 et 2</td></tr>
+<tr><td>Lacet</td><td><kbd>A</kbd>/<kbd>D</kbd> <span class="k-az">(Q/D)</span></td><td>manche gauche</td><td>voie 4</td></tr>
+<tr><td>La nacelle (drone photo)</td><td><kbd>⇟</kbd> baisse · <kbd>⇞</kbd> relève</td><td>RT baisse · LT relève</td><td>—</td></tr>
+</table>
+<p>Au clavier, les manches sont les touches de vol du jeu, les mêmes que pour tout appareil (leur carte : <a href="apprendre-avions.html#clavier">le clavier d’Apprendre : avions</a>). À la manette, une dérive de 5 % des manches est ignorée ; le manche droit ne tourne jamais le regard. Branchée, la radio possède l’armement et le mode : <kbd>U</kbd> et <kbd>F</kbd> renvoient à ses interrupteurs. Les fonctions des vaisseaux et les autres touches système des avions sont refusées sur le drone.</p>
+</section>
+
+<section id="modes">
+<h2>Aide-mémoire — les modes</h2>
+<table>
+<tr><th>Mode</th><th>OSD</th><th>Ce que fait le manche</th><th>Lâché</th></tr>
+<tr><td>Angle (FPV)</td><td>ANGL</td><td>un angle, 60° au plus</td><td>il revient à plat (et part avec le vent)</td></tr>
+<tr><td>Horizon (FPV)</td><td>HOR</td><td>Angle au centre, Acro au bout</td><td>il revient à plat</td></tr>
+<tr><td>Acro (FPV)</td><td>AIR ou ACRO</td><td>une vitesse de rotation (les rates : 670 °/s à fond par défaut)</td><td>il garde son assiette</td></tr>
+<tr><td>Turtle (FPV)</td><td>TURTLE</td><td>roulis ou tangage : le fait basculer sur un côté</td><td>—</td></tr>
+<tr><td>Lent · normal · sport (photo)</td><td>C · N · S</td><td>une vitesse (avant, côté, verticale, lacet)</td><td>il freine, tient sa place et sa hauteur</td></tr>
+<tr><td>ATTI (photo)</td><td>ATTI</td><td>une inclinaison (30° à fond)</td><td>à plat, la hauteur tenue ; il dérive avec le vent</td></tr>
+</table>
+<p>En Angle, manche avant au bout et hauteur tenue, le 5″ plafonnait vers 17,5 m/s (e2e <code>drone-flight</code>, 10 déc., avant le modèle de l’hélice en translation de DS7 — non remesuré).</p>
+</section>
+
+<section id="chiffres">
+<h2>Aide-mémoire — les chiffres</h2>
+<table>
+<tr><th>Préréglage</th><th>Famille</th><th>Masse</th><th>Batterie</th><th>Hélices, moteurs</th><th>Boucle</th><th>GPS</th></tr>
+<tr><td><code>fpv5-freestyle</code></td><td>FPV 5″ (le défaut)</td><td>0,65 kg tout compris</td><td>6S, 1 208 mAh</td><td>5″, 1 790 kV</td><td>8 kHz (4 kHz en option)</td><td>non</td></tr>
+<tr><td><code>whoop-65</code></td><td>tiny whoop, conduits</td><td>0,025 kg</td><td>1S LiHV, 306 mAh</td><td>31 mm tripales, 25 000 kV</td><td>celle du pilote</td><td>non</td></tr>
+<tr><td><code>cinewhoop-3</code></td><td>cinewhoop, conduits</td><td>0,286 kg</td><td>4S, 841 mAh</td><td>3″ tripales, 3 850 kV</td><td>celle du pilote</td><td>non</td></tr>
+<tr><td><code>longrange-7</code></td><td>longue portée</td><td>0,895 kg</td><td>6S1P Li-ion 21700, 3,92 Ah</td><td>7″ tripales, 1 300 kV</td><td>celle du pilote</td><td>oui</td></tr>
+<tr><td><code>photo-250</code></td><td>drone photo, classe C0</td><td>0,249 kg</td><td>2S Li-ion, 2 590 mAh</td><td>6″ bipales (6030), 1 720 kV <b>estimés</b></td><td>4 kHz</td><td>oui</td></tr>
+<tr><td><code>photo-720</code></td><td>drone photo, classe C1</td><td>0,724 kg</td><td>4S Li-ion, 4 285 mAh</td><td>8,7″ bipales, 666 kV <b>estimés</b></td><td>4 kHz</td><td>oui</td></tr>
+</table>
+<table>
+<tr><th>Repère</th><th>Valeur</th></tr>
+<tr><td>Démarrage avant l’armement</td><td>5 s du temps du drone (<code>BOOTGRACE</code>)</td></tr>
+<tr><td>Gaz au clavier</td><td>0 à 100 % en 1,25 s ; le 5″ décolle vers 30 %</td></tr>
+<tr><td>Rates par défaut (Actual)</td><td>7 / 67 / 0 → 670 °/s à fond ; 200 au plus (2 000 °/s)</td></tr>
+<tr><td>Caméra FPV</td><td>relevée de 30°, 110° de champ en largeur, rectiligne</td></tr>
+<tr><td>Alerte de batterie</td><td>« LOW BATTERY » sous 3,5 V par élément</td></tr>
+<tr><td>Hélice abîmée, cassée (estimés)</td><td>4 m/s contre un mur, un tronc ou le sol ; 2 m/s dans le feuillage ; au double, cassée</td></tr>
+<tr><td>Coussin du sol (5″)</td><td>≈ +14 % à une demi-longueur d’hélice ; presque rien à cinq rayons (≈ 32 cm)</td></tr>
+<tr><td>Anneau tourbillonnaire (5″)</td><td>descente verticale ≈ 7 m/s ; jusqu’à −20 % de poussée ; en sortir : ≥ 7 m/s de côté</td></tr>
+<tr><td>Autonomie</td><td>whoop ≈ 4 min ; cinewhoop une dizaine de minutes ; 7″ 30 min en stationnaire selon le jeu, 18 selon les bancs (le jeu est trop optimiste)</td></tr>
+<tr><td>Drone garé, retrouvé</td><td>à moins de 20 km de la caméra</td></tr>
+<tr><td>Accélération du temps</td><td>×4 au plus</td></tr>
+<tr><td>Courses</td><td>3 tours ; or au temps de référence (26 s au Bourget, 21 s au Champ-de-Mars, <b>estimés</b>), argent +15 %, bronze +35 % ; dix meilleurs tours gardés</td></tr>
+</table>
+<p>Le détail, les sources et les limites : <a href="VOL-DRONES.md">VOL-DRONES.md</a> (partie II) · les tests de vol : <a href="E2E-VOLS.md">E2E-VOLS.md</a> · les autres cours : <a href="apprendre-avions.html">avions</a>, <a href="apprendre-vaisseaux.html">vaisseaux</a>.</p>
+</section>
+
+</main>
+</div>
+</body>
+</html>

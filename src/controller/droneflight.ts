@@ -35,9 +35,11 @@ import { ARMING_DISABLED_NAMES } from "../drone/fc/arming";
 import { freshBattery } from "../drone/battery";
 import { shipPose } from "./carriers";
 import { clamp } from "./util";
+import { droneLessonReset, droneLessonStep } from "./dronelesson";
 import { droneRaceFly, droneRaceReset, droneRaceStep } from "./dronerace";
-import type { Collider } from "../drone/colliders";
+import { type Collider, newContact, sphereContact } from "../drone/colliders";
 import type { CameraController } from "../controls";
+import { isAircraft, type VesselId } from "../vessels";
 
 declare module "../controls" {
   interface CameraController {
@@ -245,6 +247,20 @@ export function droneMountPose(
 export const DRONE_THROTTLE_RATE = 0.8;
 /** How far ahead of the camera the drone is set down [m]. */
 export const DRONE_AHEAD_M = 3;
+/** (DS10b, 11 Dec 2026) Taken from an aircraft's seat: set down this far ahead [m] — past its nose: 3 m from the F-35's cockpit was
+ *  under it, the drone's camera inside the jet once up (the e2e drone-lessons' shot). */
+export const DRONE_CLEAR_M = 12;
+
+/** (DS10b) The set-down distances tried from an aircraft's seat, the farthest first: the first whose place is not inside the world's
+ *  solids (a wall 12 m off — the explorer's courtyard — set it down inside, 11 Dec 2026); the camera's own 3 m last. */
+export const DRONE_CLEAR_STEPS = [DRONE_CLEAR_M, 9, 6, DRONE_AHEAD_M] as const;
+
+/** The drone's centre inside one of the world's solids (DS4's, DRONE_WORLD) at its place. */
+export function droneInSolid(F: DroneFlight): boolean {
+  const p = F.state.p,
+    k = newContact();
+  return worldColliders(F.anchor, p, 2, DRONE_WORLD).some((x) => sphereContact(x, p[0]!, p[1]!, p[2]!, 1e-3, k));
+}
 
 /**
  * The player's flight entries (pilotInput's: keys, pad, controllers' profiles, touch — the same as every craft's) as
@@ -300,9 +316,10 @@ export function placementAhead(p: Vec3, dir: Vec3, ahead = DRONE_AHEAD_M): Place
 /**
  * The drone taken (the craft's choice — fleet.ts switchVessel —, or the flight's first frame — droneStep): on the Earth only, its
  * relief read; what to say if not. A drone left (parked, DS2f) within DRONE_KEEP_M of the camera is taken where it stands — its
- * pack, its timer, its take-off place kept —; else, or none yet, it is set down on the ground before the camera.
+ * pack, its timer, its take-off place kept —; else, or none yet, it is set down on the ground before the camera — past the nose of
+ * the aircraft `from` whose seat it is taken from.
  */
-function droneStart(this: CameraController): string | null {
+function droneStart(this: CameraController, from?: VesselId): string | null {
   const s = this.s;
   const nav = this.ourNav(cameraFrame(s));
   if (!nav || nav.ref !== "earth") return t("The drone flies on the Earth only");
@@ -316,7 +333,11 @@ function droneStart(this: CameraController): string | null {
     const A = bodyAxes(solarBody("earth")!, nav.t);
     const f = ax?.[2] ?? [0, 0, 1];
     const fe: Vec3 = [0, 1, 2].map((k) => f[0] * A[k]![0]! + f[1] * A[k]![1]! + f[2] * A[k]![2]!) as Vec3;
-    this.droneSetDown(placementAhead(qm, fe));
+    // (from an aircraft's seat: past its nose — the farthest of DRONE_CLEAR_STEPS out of the world's solids —, else 3 m ahead)
+    for (const d of from && isAircraft(from) ? DRONE_CLEAR_STEPS : [DRONE_AHEAD_M]) {
+      this.droneSetDown(placementAhead(qm, fe, d));
+      if (!droneInSolid(this.droneRun!.flight)) break;
+    }
   } else if (prev && droneCraftPending(prev, s)) {
     // (DS6: taken where it was left, its airframe, loop or filters set since: made anew there — its take-off place kept)
     const g = prev.flight.geodetic();
@@ -535,6 +556,8 @@ function droneRelaunch(this: CameraController): string {
   this.dronePose(this.nowTime());
   // (DS10: a race's start again — the judge waiting at its line)
   droneRaceReset(this);
+  // (DS10b: a lesson begun again)
+  droneLessonReset(this);
   return remade
     ? t("Drone set down again with its new settings: disarmed, a fresh pack")
     : t("Drone set down again: disarmed, a fresh pack");
@@ -565,6 +588,7 @@ function droneLeave(this: CameraController) {
   const [f] = F.localAxes();
   F.place({ lat: g.lat, lon: g.lon, heading: Math.atan2(f[0], f[1]) });
   // (DS10: its race left with it — nothing of the drone stays with the craft taken: DSIM-5)
+  if (this.droneLesson) this.droneLessonStop();
   if (this.droneRace) this.droneRaceStop();
 }
 
@@ -688,6 +712,7 @@ function droneOsdState(this: CameraController): DroneOsdState | null {
     home: hasGps(F.af) ? homeWay(R) : undefined,
     // (DS10: the race flown — its lap, its clock, the best)
     race: this.droneRaceState() ?? undefined,
+    lesson: this.droneLessonState() ?? undefined,
   };
 }
 
@@ -825,6 +850,8 @@ function droneStep(this: CameraController, dt: number, pad: ReturnType<GamepadIn
   R.flight.advance(sec, R.radio);
   // (DS10: the race's judge fed the frame's move)
   droneRaceStep(this, R, sec);
+  // (DS10b: the lesson's steps judged on the frame flown)
+  droneLessonStep(this, R, sec);
   // (DS4: a prop broken or chipped by a strike, said once — the relaunch's new props reset the count)
   const H = R.flight.hits;
   const said = (R.saidProps ??= { broken: 0, chipped: 0 });

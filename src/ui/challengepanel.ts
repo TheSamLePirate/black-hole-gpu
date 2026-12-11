@@ -21,6 +21,7 @@ import { AIR_MISSIONS } from "../game/airmissions";
 import { briefMission, flyMission } from "./airmission";
 import type { MissionSpec } from "../game/mission";
 import { dropMission, myMissions } from "./missioneditor";
+import { droneLessons } from "../controller/dronelesson";
 import { raceCourses } from "../controller/dronerace";
 import { raceTime } from "../drone/race";
 
@@ -33,6 +34,8 @@ export interface ChallengeHost {
   /** (DS10) a drone race begun on a course — the drone taken, set down behind its start gate —, its demonstration flying it or not:
    *  what was done or why not */
   droneRace?(id: string, demo: boolean): string;
+  /** (DS10b) a drone lesson begun — the drone taken, set down where it is —: what was done or why not */
+  droneLesson?(id: string): string;
 }
 
 const MEDAL: Record<string, string> = { gold: "🥇", silver: "🥈", bronze: "🥉" };
@@ -88,6 +91,45 @@ export class ChallengePanel {
       );
   }
 
+  /** (DS10b) The drone lessons' cards: each one's brief, its mode, its best marks (a graded challenge's medal), flown; the lesson
+   *  left. */
+  private droneLessonCards(root: HTMLElement) {
+    const go = this.host.droneLesson!;
+    root.append(h("h4", "chp-h", t("Drone lessons")));
+    for (const l of droneLessons()) {
+      const card = h("div", "chp-card chp-lesson");
+      card.dataset.testid = `chp-lesson-${l.id}`;
+      card.append(
+        h("b", "chp-name", l.title),
+        h("p", "chp-brief", l.brief),
+        h("span", "chp-par", `${l.mode.toUpperCase()} · ${tf("{0} steps", l.steps)}${l.graded ? ` · ${t("graded")}` : ""}`),
+        h("span", "chp-best", l.best !== null ? `${t("best")} ${l.best}/100` : t("not flown")),
+        button({
+          label: t("Fly"),
+          kind: "primary",
+          testid: `chp-lesson-go-${l.id}`,
+          onClick: () => {
+            this.host.toast(go(l.id));
+            this.close?.();
+          },
+        }),
+      );
+      root.append(card);
+    }
+    if (this.host.camera.droneLesson)
+      root.append(
+        button({
+          label: t("Leave the lesson"),
+          kind: "danger",
+          testid: "chp-lesson-stop",
+          onClick: () => {
+            this.host.toast(this.host.camera.droneLessonStop());
+            this.close?.();
+          },
+        }),
+      );
+  }
+
   open() {
     if (this.close) return;
     const root = h("div", "chp");
@@ -101,6 +143,8 @@ export class ChallengePanel {
     this.close = m.close;
     // (DS10: the drone's races — a course on a real place, laps timed to the hundredth, the local board, the demonstration)
     if (this.host.droneRace) this.droneRaces(root);
+    // (DS10b: the drone's lessons, flown where it is without a pause, and its graded challenge)
+    if (this.host.droneLesson) this.droneLessonCards(root);
     root.append(h("h4", "chp-h", t("F-35B")));
     const B = bests();
     for (const d of CHALLENGES) {

@@ -372,6 +372,8 @@ describe("a drone race in the game (DS10)", () => {
     const m = run.msgs.find((x) => /missed/.test(x))!;
     expect(m).toMatch(/^Gate 2\/6 missed · \d+\.\d m right — turn back for it$/);
     expect(d.state()!.race!.gate).toBe(1);
+    // (counted: the lessons' clean mark reads it — DS10b, controller/dronelesson.ts)
+    expect(run.c.droneRace!.misses).toBe(1);
   }, 60_000);
 
   test("a photo drone races, its demonstration refused; leaving the drone ends its race", () => {
