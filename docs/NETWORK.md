@@ -108,9 +108,17 @@ uniform of the flown craft's), the crafts of the players gone kept in the room's
 - **A match** (the room panel, a pilot: the mode, what is flown, the rules — infinite ammunition,
   invulnerable, friendly fire, enemy missiles, the time, the kill limit): **everyone for himself**, **two teams**
   (blue and red, dealt in turn), **together against the aggressors** (the four fights), a **gate race**, a
-  **landing contest**. An 8 s countdown on the room's clock, then each pilot put at his start: the arena's ring
+  **landing contest**, a **drone race** (PLAN-DRONE-SIM-AAA DS11: a drone course — Le Bourget's strip, the Champ-de-Mars).
+  An 8 s countdown on the room's clock, then each pilot put at his start: the arena's ring
   of 8 km over Rogers Dry Lake facing its middle, the teams abreast 15 km apart, the fight's start abreast,
-  the race in echelon (60 m right, 40 m back), the landing in trail 2.5 km apart.
+  the race in echelon (60 m right, 40 m back), the landing in trail 2.5 km apart, the drones set down abreast on the course
+  (2 m apart, disarmed, a fresh pack). A drone race's time is its pilot's from his start gate, judged on his page; the
+  others confirm it (its laps the course's, their sum the total), else it counts as not finished; the demonstration's
+  laps do not count.
+- **The drone in a room** (DS11): sent as the others' craft are — the sample's kind `drone` (6), its airframe, its four
+  rotors over their hover, its props, its propwash and armed (`F_ARMED`) in the bytes an aeroplane's surfaces use —,
+  drawn with its own airframe's model, its rotors heard where it is (the nearest spinning within 300 m), never boarded;
+  4 pilots a room, drones included. A page that does not know the drone refuses its samples.
 - **In the fight**: the others in your world where the network puts them — team-mates blue, never locked,
   never hurt unless friendly fire —; **your shots judged by you** (a hit on another sent to him, his damage
   his); the host's aggressors going after the nearest pilot, run on his world, sent to the others with their

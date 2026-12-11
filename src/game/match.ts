@@ -6,8 +6,11 @@
 
 import { CHALLENGES, type ChallengeDef } from "./challenges";
 import { SCENARIOS, type Scenario } from "./scenarios";
+import { courseById } from "../drone/courses";
+import type { RaceCourse } from "../drone/race";
 
-export type MatchMode = "coop" | "ffa" | "teams" | "race" | "landing" | "free";
+/** (PLAN-DRONE-SIM-AAA DS11: "drone" — a drone race of the room, each pilot's drone on the course's gates) */
+export type MatchMode = "coop" | "ffa" | "teams" | "race" | "landing" | "free" | "drone";
 
 export interface MatchRules {
   /** stores never spent */
@@ -89,6 +92,26 @@ export const scenarioOf = (m: Pick<Match, "mode" | "def">): Scenario | null =>
 
 export const challengeOf = (m: Pick<Match, "mode" | "def">): ChallengeDef | null =>
   m.mode === "race" || m.mode === "landing" ? (CHALLENGES.find((c) => c.id === m.def) ?? null) : null;
+
+/** (DS11) A drone race's course (drone/courses.ts). */
+export function droneCourseOf(m: Pick<Match, "mode" | "def">): RaceCourse | null {
+  return m.mode === "drone" ? courseById(m.def) : null;
+}
+
+/** (DS11) A drone race's start lane [m to the right of the course's start]: the room's four pilots abreast, 2 m apart, the first in
+ *  the middle (each set down disarmed there, the same gates ahead). */
+export function droneLane(i: number): number {
+  return [0, 2, -2, 4][i] ?? 2 * i;
+}
+
+/** (DS11) A drone race's result told by a pilot, confirmed by the others: its laps the course's, each a time, their sum the total
+ *  said (to the hundredth). Pure. */
+export function confirmDroneResult(course: RaceCourse, value: number, laps: unknown): boolean {
+  if (!Array.isArray(laps) || laps.length !== course.laps) return false;
+  if (!laps.every((x) => typeof x === "number" && Number.isFinite(x) && x > 0)) return false;
+  const sum = (laps as number[]).reduce((a, b) => a + b, 0);
+  return Number.isFinite(value) && Math.abs(sum - value) < 0.01;
+}
 
 /** The courses a race may fly, the landings a contest may: from the challenges. */
 export const RACES = () => CHALLENGES.filter((c) => c.kind === "gates");
@@ -226,7 +249,7 @@ export class ScoreSheet {
   ranking(): PilotScore[] {
     const R = [...this.rows.values()];
     const m = this.match.mode;
-    if (m === "race") return R.sort((a, b) => (a.result ?? Infinity) - (b.result ?? Infinity));
+    if (m === "race" || m === "drone") return R.sort((a, b) => (a.result ?? Infinity) - (b.result ?? Infinity));
     if (m === "landing") return R.sort((a, b) => (b.result ?? -1) - (a.result ?? -1));
     if (m === "coop") return R.sort((a, b) => b.ai - a.ai || b.hits - a.hits);
     return R.sort((a, b) => b.kills - a.kills || a.deaths - b.deaths);
@@ -244,7 +267,7 @@ export class ScoreSheet {
       if (aiLeft === 0) return { why: "cleared" };
       return T > (scenarioOf(m)?.limit ?? 600) ? { why: "time" } : null;
     }
-    if (m.mode === "race" || m.mode === "landing") {
+    if (m.mode === "race" || m.mode === "landing" || m.mode === "drone") {
       const all = [...this.rows.values()].every((r) => r.result !== null);
       if (all) return { why: "done" };
       // (the last given two minutes after the first finished — a race's, a landing's limit otherwise)

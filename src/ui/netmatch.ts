@@ -16,14 +16,17 @@ import { proxyGone } from "../controller/fightproxy";
 import { crashView, FALL_CAP, fallStep, startFall } from "../game/wreckfall";
 import { geodeticNormal, WGS84_A, WGS84_F } from "../system/ellipsoid";
 import { heightOverGround } from "../system/our-surface";
-import { enuOffset, fmtClock, hostGone, rankingLine } from "./netmatch-pure";
+import { DNF_S, enuOffset, fmtClock, hostGone, rankingLine } from "./netmatch-pure";
 import { M_METRES } from "../units";
 import { fleet } from "../fleet";
 import type { GameTools } from "../game/tools";
 import {
   challengeOf,
+  confirmDroneResult,
   DEFAULT_RULES,
   dealTeams,
+  droneCourseOf,
+  droneLane,
   FREE_FIGHT,
   FREE_RULES,
   LANDINGS,
@@ -37,6 +40,7 @@ import {
   spawnOf,
 } from "../game/match";
 import { SCENARIOS } from "../game/scenarios";
+import { DRONE_COURSES } from "../drone/courses";
 import { t, tf, tr } from "../i18n";
 import { VESSELS } from "../vessels";
 import { button, el as h } from "./kit";
@@ -51,6 +55,9 @@ export interface NetMatchDeps {
   toast(s: string): void;
   /** a collision another found with our craft (main.ts: ours destroyed too) */
   collide(slot: number, name: string): void;
+  /** (DS11) our drone taken for a drone race's course (main.ts: the panel's own way — a craft parked beside it if none is flown);
+   *  what to say if it cannot. The drone is flown a frame after: set down on the course, in its lane, by run(). */
+  droneRace?(id: string, lane: number): string | null;
 }
 
 type Client = NonNullable<NetPanel["net"]>;
@@ -86,6 +93,7 @@ const MODE_ABOUT: Record<MatchMode, () => string> = {
   teams: () => t("Two teams of two, in F-35s: the team with the most kills"),
   race: () => t("Through the gates, each in his craft: the best time wins"),
   landing: () => t("Each lands on the runway: the best graded landing wins"),
+  drone: () => t("Through the gates, each his drone: the best total time wins"),
   free: () => t("In a room, in F-35s, no match: every craft a target, friendly fire on"),
 };
 
@@ -95,6 +103,7 @@ const MODE_NAMES: Record<MatchMode, () => string> = {
   teams: () => t("Two teams"),
   race: () => t("Gate race"),
   landing: () => t("Landing contest"),
+  drone: () => t("Drone race"),
   free: () => t("Free fight"),
 };
 
@@ -128,6 +137,9 @@ export class NetMatch {
   private downSent = false;
   private respawns = 0;
   private resultSent = false;
+  /** (DS11) our drone race asked, waiting for the drone to be flown (taken at a frame after it is asked): its lane, until when
+   *  [the room's s] — then begun on the course, or not finished */
+  private droneWait: { lane: number; until: number } | null = null;
   private feed: { text: string; at: number; colour: string }[] = [];
   private root = h("div", "nm");
   private bar = h("div", "nm-bar");
@@ -204,7 +216,7 @@ export class NetMatch {
       pilots,
       teams: mode === "teams" ? dealTeams(pilots) : {},
     };
-    if (!scenarioOf(m) && !challengeOf(m)) return t("No such fight or course");
+    if (!scenarioOf(m) && !challengeOf(m) && !droneCourseOf(m)) return t("No such fight or course");
     net.event({ kind: "match", m });
     this.begin(m);
     return tf("{0} — in 8 s", MODE_NAMES[mode]());
@@ -250,6 +262,7 @@ export class NetMatch {
     this.down.clear();
     this.falling.clear();
     this.d.session.hidden.clear();
+    this.droneWait = null;
     this.root.hidden = true;
   }
 
@@ -335,10 +348,15 @@ export class NetMatch {
         // (dropped where he is: his place here — each page's world its own anchor)
         if (W) W.addDecoys(this.fromHere(from, ev.p as V3, ev.p as V3), ev.v as V3, ev.up as V3);
         return;
-      case "result":
-        this.sheet?.apply({ kind: "result", slot: from, value: Number(ev.value), medal: (ev.medal as string) ?? null });
-        this.addFeed(tf("{0} — {1}", this.nameOf(from), String(ev.text ?? "")), this.colourOf(from));
+      case "result": {
+        // (DS11: a drone race's time confirmed — its laps the course's, their sum the total —, else not finished)
+        const dc = this.match ? droneCourseOf(this.match) : null;
+        const ok = !dc || Number(ev.value) >= DNF_S || confirmDroneResult(dc, Number(ev.value), ev.laps);
+        const value = ok ? Number(ev.value) : DNF_S;
+        this.sheet?.apply({ kind: "result", slot: from, value, medal: (ev.medal as string) ?? null });
+        this.addFeed(tf("{0} — {1}", this.nameOf(from), ok ? String(ev.text ?? "") : t("not confirmed")), this.colourOf(from));
         return;
+      }
     }
   }
 
@@ -455,6 +473,7 @@ export class NetMatch {
     this.d.session.hidden.clear();
     this.respawns = 0;
     this.resultSent = false;
+    this.droneWait = null;
     this.announced.clear();
     this.prevDamage = 0;
     this.feed = [];
@@ -469,7 +488,8 @@ export class NetMatch {
   private titleOf(m: Match) {
     const sc = scenarioOf(m);
     const ch = challengeOf(m);
-    return sc ? tr(sc.title) : ch ? tr(ch.title) : m.def;
+    const dc = droneCourseOf(m);
+    return sc ? tr(sc.title) : ch ? tr(ch.title) : dc ? tr(dc.title) : m.def;
   }
 
   /** Our part begun: the craft at its start, the fight or the judge running. */
@@ -480,6 +500,18 @@ export class NetMatch {
     if (i < 0 || this.net?.room?.role !== "pilot") return;
     const T = this.d.tools;
     const C = this.d.camera;
+    // (DS11: a drone race — each his drone set down on its course, his lane abreast of the others; the clock his own from the start
+    // gate, judged on his page)
+    if (m.mode === "drone") {
+      C.challengeAbort();
+      // (null: taken — not « none here »: a ?? read the success as a refusal, e2e drone-room 11 Dec 2026)
+      const why = this.d.droneRace ? this.d.droneRace(m.def, droneLane(i)) : t("No drone here");
+      if (why) this.d.toast(why);
+      // (the drone is taken at a frame after it is asked: set down on the course once it is flown — run(); 15 s at most)
+      else this.droneWait = { lane: droneLane(i), until: (this.net?.roomNow() ?? 0) + 15 };
+      this.flash(t("GO"), 1500);
+      return;
+    }
     if (fleet.active !== "f35") T.set("vessel", "f35");
     C.nav.on = { l: false, v: false };
     C.challengeAbort();
@@ -547,7 +579,8 @@ export class NetMatch {
     this.d.panel.closePanel();
     const list = h("ol", "nm-rank");
     for (const r of this.final ?? []) {
-      const li = h("li", r.slot === this.me ? "me" : "");
+      // (« nm-me », the match's own: the mission editor's bare `.me` — a 100vh grid — stretched our row down the screen, 11 Dec 2026)
+      const li = h("li", r.slot === this.me ? "nm-me" : "");
       const dot = h("i", "nm-dot");
       dot.style.background = this.colourOf(r.slot);
       li.append(dot, h("b", "", r.name), h("span", "", r.line));
@@ -722,6 +755,7 @@ export class NetMatch {
     this.down.clear();
     this.falling.clear();
     this.d.session.hidden.clear();
+    this.droneWait = null;
     this.root.hidden = true;
   }
 
@@ -868,7 +902,30 @@ export class NetMatch {
       net.event({ kind: "result", value: v, medal: ch.result?.medal ?? null, text });
       this.sheet?.apply({ kind: "result", slot: me, value: v, medal: ch.result?.medal ?? null });
     }
-    if (!C?.net && m.host === me && this.sheet && challengeOf(m) && this.sheet.over(now)) this.end();
+    // (DS11: a drone race's result: its total once its judge is done; left — the race or the drone —, or a lap the demonstration's:
+    // not finished)
+    const dc = droneCourseOf(m);
+    const W = this.droneWait;
+    if (dc && W) {
+      if (this.d.camera.flownDrone()) {
+        this.droneWait = null;
+        this.d.camera.droneRaceStart(dc.id, W.lane);
+      } else if (now > W.until) this.droneWait = null;
+    }
+    if (dc && this.begun && !this.resultSent && !this.droneWait) {
+      const r = this.d.camera.droneRace;
+      const mine = r?.course.id === dc.id ? r : null;
+      const done = mine?.judge.status === "done";
+      if (done || !mine || mine.byDemo) {
+        this.resultSent = true;
+        const laps = done && !mine!.byDemo ? mine!.judge.laps.slice() : [];
+        const total = laps.length ? laps.reduce((a, b) => a + b, 0) : DNF_S;
+        const text = laps.length ? tf("{0} s · {1} laps", total.toFixed(2), laps.length) : t("not finished");
+        net.event({ kind: "result", value: total, medal: null, text, laps });
+        this.sheet?.apply({ kind: "result", slot: me, value: total, medal: null });
+      }
+    }
+    if (!C?.net && m.host === me && this.sheet && (challengeOf(m) || dc) && this.sheet.over(now)) this.end();
   }
 
   /** Shot down: our craft out of control — the controls cut (the stick, the throttle, the autopilot: its place is the
@@ -1046,7 +1103,7 @@ export class NetMatch {
     const F = this.form;
     const mode = h("select", "netp-in");
     mode.dataset.testid = "nm-mode";
-    for (const k of ["coop", "ffa", "teams", "race", "landing"] as MatchMode[]) {
+    for (const k of ["coop", "ffa", "teams", "race", "landing", "drone"] as MatchMode[]) {
       const o = h("option", "", MODE_NAMES[k]());
       o.value = k;
       o.selected = k === F.mode;
@@ -1064,7 +1121,9 @@ export class NetMatch {
             ? RACES().map((c) => [c.id, tr(c.title)])
             : k === "landing"
               ? LANDINGS().map((c) => [c.id, tr(c.title)])
-              : [["arena", t("Arena — Rogers Dry Lake")]];
+              : k === "drone"
+                ? DRONE_COURSES.map((c) => [c.id, tr(c.title)])
+                : [["arena", t("Arena — Rogers Dry Lake")]];
       for (const [id, name] of list) {
         const o = h("option", "", name);
         o.value = id!;

@@ -45,6 +45,11 @@ pour ce qu'un ancien pilote n'envoie pas.
   quand les réservoirs ne le prennent pas), l'écart de la sonde au panier le long du tuyau et hors de son axe, la vitesse
   de rapprochement, le tuyau enfoncé contre sa plage de transfert et son dégagement, les feux du pod, les contacts et les
   ratés, la distance au ravitailleur ;
+- `drone` (PLAN-DRONE-SIM-AAA DS11, le drone piloté — `ui/crew-feed.ts droneInstrument`, lu borné par `net/instruments.ts`
+  `readDroneBlock`) : ce que montre son OSD — armé ou pourquoi non (les refus de Betaflight), le mode (ACRO, ANGL, HOR, TURTLE, le
+  mode d'un drone photo), la batterie (tension, éléments, mAh, % d'un drone photo), les gaz, la hauteur au-dessus du décollage et
+  la vitesse sol, le temps armé, les hélices, la distance au décollage, la course (tour, porte, chrono) ; dessiné en carte
+  **DRONE** de la vue des systèmes (`crew/draw/drone.ts` : la batterie verte, orange sous 3,5 V par élément, rouge sous 3,3 V) ;
 - **l'image tactique du pilote** (`pic`, PLAN-RADAR-AAA RD5 — [RADAR.fr.md](RADAR.fr.md)), quatre fois par seconde :
   - chaque piste, la vérité et ce qu'en tiennent ses capteurs, en lignes compactes avec un dictionnaire des noms ;
   - d'abord le verrou, la sélection, les hostiles, les missiles et les leurres ; le reste à tour de rôle ;

@@ -18,12 +18,17 @@ export function hostGone(m: { host: number }, members: readonly { slot: number }
 /** A clock's figure: minutes and seconds, never negative ("2:05"). */
 export const fmtClock = (s: number) => `${Math.floor(Math.max(0, s) / 60)}:${String(Math.floor(Math.max(0, s) % 60)).padStart(2, "0")}`;
 
+/** A race not finished, as a result sent (a time past any) [s]. */
+export const DNF_S = 99_999;
+
 /** A pilot's line in the ranking: a race's time, a landing's score, the coop's downed, else kills, deaths and hits. */
 export function rankingLine(mode: MatchMode, r: PilotScore): string {
   if (mode === "race")
     return r.result === null || !Number.isFinite(r.result)
       ? t("not finished")
       : `${r.result.toFixed(1)} s${r.medal ? ` · ${r.medal}` : ""}`;
+  // (DS11: a drone race to the hundredth, as its judge times it; 99 999 s the match's « did not finish »)
+  if (mode === "drone") return r.result === null || !(r.result < DNF_S) ? t("not finished") : `${r.result.toFixed(2)} s`;
   if (mode === "landing") return r.result === null ? t("not landed") : `${Math.round(r.result)}/100${r.medal ? ` · ${r.medal}` : ""}`;
   if (mode === "coop") return tf("{0} downed · {1} hits", r.ai, r.hits);
   return tf("{0} kills · {1} deaths · {2} hits", r.kills, r.deaths, r.hits);

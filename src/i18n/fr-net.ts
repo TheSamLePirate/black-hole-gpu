@@ -81,6 +81,13 @@ export default {
   "Two teams": "Deux équipes",
   "Gate race": "Course de portes",
   "Landing contest": "Concours d'atterrissage",
+  // (DS11: a room's drone race)
+  "Drone race": "Course de drones",
+  "Through the gates, each his drone: the best total time wins":
+    "À travers les portes, chacun son drone : le meilleur temps total l'emporte",
+  "not confirmed": "non confirmé",
+  "{0} s · {1} laps": "{0} s · {1} tours",
+  "No drone here": "Pas de drone ici",
   "the aggressors": "les agresseurs",
   "Only a pilot starts a match": "Seul un pilote lance un match",
   "No such fight or course": "Aucun combat ni parcours de ce nom",

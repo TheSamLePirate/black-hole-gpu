@@ -17,6 +17,12 @@ import { mapToRest } from "../system/local-patch";
 import { mouth, sphericalFrame } from "../wormhole";
 import { C_MPS, M_METRES, M_SECONDS } from "../units";
 import { VESSEL_IDS, type VesselId } from "../vessels";
+import type { DroneVisual } from "../net/proto";
+import { AIRFRAME_PRESETS, FPV5_FREESTYLE } from "../drone/presets";
+import type { Airframe } from "../drone/airframe";
+import type { ShipMeshId } from "../ship";
+import { droneVoice, type RotorVoice } from "../audio/drone-voice";
+import { hoverOmegaOf } from "./droneflight";
 import type { CameraController } from "../controls";
 
 type Vec3 = [number, number, number];
@@ -87,10 +93,11 @@ function netOwnWalker(
 }
 
 /** the network's kinds (src/net/proto.ts KINDS) → the craft */
-const KIND_IDS: (VesselId | "walker")[] = ["ranger", "lander", "endurance", "f35", "walker", "a320"];
+const KIND_IDS: (VesselId | "walker")[] = ["ranger", "lander", "endurance", "f35", "walker", "a320", "drone"];
+/** (DS11: the drone a craft of the room's as the others are — out of the fleet's VESSEL_IDS, never parked in it, flown by its pilot) */
 export const kindOf = (k: number): VesselId | null => {
   const id = KIND_IDS[k];
-  return id && id !== "walker" && VESSEL_IDS.includes(id) ? id : null;
+  return id && id !== "walker" && (VESSEL_IDS.includes(id) || id === "drone") ? id : null;
 };
 export const kindIndex = (id: VesselId) => Math.max(0, KIND_IDS.indexOf(id));
 
@@ -421,6 +428,28 @@ function netOwnState(this: CameraController): NetOwnState | null {
   };
 }
 
+/** (DS11) A drone's airframe from its sample's index (an index this page does not know: the 5″'s). */
+export function droneAirframeOf(D: DroneVisual | undefined): Airframe {
+  return AIRFRAME_PRESETS[D?.preset ?? 0] ?? FPV5_FREESTYLE;
+}
+/** (DS11) Another's drone's model: its airframe's (ship.ts setDynamicMesh, made once by the session — ui/netsession.ts) */
+export const droneMeshKey = (af: Airframe) => `drone:${af.id}` as ShipMeshId;
+
+/** (DS11) Another's drone's rotors heard (audio/drone-voice.ts) from its sample: its rotors over its airframe's hover, its props, its
+ *  wash on each. Pure (tests). */
+export function otherDroneVoice(D: DroneVisual): RotorVoice[] {
+  const af = droneAirframeOf(D);
+  const hover = hoverOmegaOf(af);
+  return droneVoice({
+    omega: D.rotors.map((r) => r * hover),
+    health: D.health,
+    wash: [D.wash, D.wash, D.wash, D.wash],
+    id: af.id,
+    diameter: af.prop.diameter,
+    hoverOmega: hover,
+  });
+}
+
 export interface NetShip {
   slot: number;
   /** Gargantua's side (R8: the hole's map — rel/axes on the camera's axes, no home frame) or ours */
@@ -436,6 +465,10 @@ export interface NetShip {
   axesHome: [Vec3, Vec3, Vec3];
   dist: number;
   ghost: boolean;
+  /** (DS11) its model when not its kind's (another's drone: its airframe's) */
+  mesh?: ShipMeshId;
+  /** (DS11) a drone's rotors, props and wash (its sound, the Crew's) */
+  drone?: DroneVisual;
   jet?: F35Pose;
   /** its engines: throttle 0–1, afterburner (1: dry), the air about it 0–1 */
   thrust: { throttle: number; boost: number; air: number };
@@ -558,6 +591,7 @@ function netShips(
       axesHome,
       dist,
       ghost: s.ghost,
+      ...(id === "drone" ? { mesh: droneMeshKey(droneAirframeOf(V.drone)), drone: V.drone } : {}),
       jet,
       thrust: { throttle: V.throttle, boost: Math.max(1, V.boost), air: Math.min(1, Math.max(0, Math.exp(-Math.max(h, 0) / 8500))) },
       state: s,

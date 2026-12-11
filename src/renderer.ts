@@ -9789,6 +9789,8 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
     /** its place [M] and axes (left, top, nose) in the home frame: placed from the camera, wherever it is */
     X: Vec3;
     axesHome: [Vec3, Vec3, Vec3];
+    /** (DS11) its model when not its kind's: another's drone, its airframe's (controller/netcraft.ts droneMeshKey) */
+    mesh?: ShipMeshId;
     jet?: F35Pose;
     thrust?: { throttle: number; boost: number; air: number };
   }[] = [];
@@ -9840,7 +9842,7 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
       return this.netOthers
         .filter((o) => o.side === "hole")
         .map((o) => ({
-          id: o.id,
+          id: o.mesh ?? o.id,
           S: [0, 1, 2].map((k) => [o.axes[0][k]!, o.axes[1][k]!, o.axes[2][k]!]) as [Vec3, Vec3, Vec3],
           t: [o.rel[0] + eye[0], o.rel[1] + eye[1], o.rel[2] + eye[2]] as Vec3,
           shadow: Math.hypot(...o.rel) < vesselHulls[o.id].radius + vesselHulls[s.vessel].radius + 60,
@@ -9870,7 +9872,7 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
         const sep = Math.hypot(...t.map((c, k) => c - eye[k]!));
         this.netShipsCam.push({ slot: o.slot, at: t, dist: Math.hypot(...t) });
         return {
-          id: o.id,
+          id: o.mesh ?? o.id,
           S: [0, 1, 2].map((k) => [a[0][k]!, a[1][k]!, a[2][k]!]) as [Vec3, Vec3, Vec3],
           t,
           shadow: sep < vesselHulls[o.id].radius + vesselHulls[s.vessel].radius + 60,

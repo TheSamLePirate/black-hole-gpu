@@ -22,8 +22,10 @@ import type { CameraController } from "../controls";
 import type { CarrierSpawn } from "../game/carrier";
 import {
   axesQuat,
+  droneAirframeOf,
   kindIndex,
   kindOf,
+  otherDroneVoice,
   NET_BODIES,
   NET_COAST,
   netDockPose,
@@ -33,6 +35,8 @@ import {
   quatAxes,
 } from "../controller/netcraft";
 import { netDock } from "../controller/docking";
+import { F_ARMED } from "../net/proto";
+import { droneMesh } from "../drone/model";
 import { bankAccel, formationBank } from "../game/formation";
 import { BODY_NAMES, type Body, isNetTarget, netTargetId, netTargets } from "../targeting";
 import { fleet } from "../fleet";
@@ -403,6 +407,7 @@ export class NetSession {
       if (this.tags.length) this.tags = [];
       if (this.ships.length) this.ships = [];
       sound.othersFrame(null);
+      sound.otherDroneFrame(null);
       roomCraft.list = () => [];
       if (netFrame.ships.length) netFrame.ships = [];
       if (netRadar.contacts.length) netRadar.contacts = [];
@@ -989,17 +994,31 @@ export class NetSession {
           X: [...s.X] as [number, number, number],
         }));
     // (another's engine heard — N6: the nearest firing within 3 km, at its place)
-    const loud = this.ships.filter((s) => !s.ghost && s.dist < 3000 && s.thrust.throttle > 0.05).sort((p, q) => p.dist - q.dist)[0];
+    const loud = this.ships
+      .filter((s) => !s.ghost && s.id !== "drone" && s.dist < 3000 && s.thrust.throttle > 0.05)
+      .sort((p, q) => p.dist - q.dist)[0];
     sound.othersFrame(loud ? { at: loud.rel as [number, number, number], throttle: loud.thrust.throttle, air: loud.thrust.air } : null);
+    // (DS11: another's drone heard — the nearest spinning within 300 m: its rotors' voices from its sample, at its place)
+    const buzz = this.ships
+      .filter((s) => !s.ghost && s.id === "drone" && s.drone && s.dist < 300 && s.state.flags & F_ARMED)
+      .sort((p, q) => p.dist - q.dist)[0];
+    sound.otherDroneFrame(buzz?.drone ? { at: buzz.rel as [number, number, number], rotors: otherDroneVoice(buzz.drone) } : null);
     // (his state read straight — the craft placed even when ours is far from the Earth: a spectator in orbit)
     const fstate = this.follow ? (states.find((s) => s.slot === this.follow!.slot) ?? null) : null;
     this.puppetFrame(followed, fstate);
+    // (DS11: another's drone's model, its airframe's — made once)
+    for (const s of this.ships)
+      if (s.mesh && s.id === "drone" && !R.ship.hasDynamic(s.mesh)) {
+        const m = droneMesh(droneAirframeOf(s.drone));
+        R.ship.setDynamicMesh(s.mesh, m.verts, m.idx);
+      }
     R.netOthers = this.ships
       .filter((s) => !s.ghost && s.dist < 60_000)
       .map((s) => ({
         slot: s.slot,
         side: s.side,
         id: s.id,
+        mesh: s.mesh,
         rel: s.rel,
         axes: s.axes,
         X: s.X,
@@ -1239,13 +1258,21 @@ export class NetSession {
     const cmd = (k: number) => (J ? clamp(0.55 * J.torque[k]! + 0.75 * J.rates[k]!, -1, 1) : 0);
     const boost = th?.boost ?? 1;
     this.lastCoast = coast ? { t: st, body: own.body, p: own.p, v: own.v } : null;
+    // (DS11: the drone flown — its rotors, its props, armed, its sticks as the commands)
+    const dn = fleet.active === "drone" ? c.droneNet() : null;
     net.sendCraft({
       // (stamped with our scene's time: the pose's)
       t: this.d.sceneTime(),
       frame: own.frame,
       body: own.body,
       kind: kindIndex(fleet.active),
-      flags: (onGnd ? 1 : 0) | (parked ? 2 : 0) | (this.d.settings.navLights ? 4 : 0) | (boost > 1.01 ? 8 : 0) | (coast ? NET_COAST : 0),
+      flags:
+        (onGnd ? 1 : 0) |
+        (parked ? 2 : 0) |
+        (this.d.settings.navLights ? 4 : 0) |
+        (boost > 1.01 ? 8 : 0) |
+        (coast ? NET_COAST : 0) |
+        (dn?.armed ? F_ARMED : 0),
       p: own.p,
       v: own.v,
       q: axesQuat(own.fwd, own.up, own.right),
@@ -1255,7 +1282,7 @@ export class NetSession {
       // (coasting: none — the others reckon its pulls with the game's own model)
       a: onGnd || coast ? [0, 0, 0] : this.acc,
       vis: {
-        throttle: th?.throttle ?? 0,
+        throttle: dn ? dn.sticks.throttle : (th?.throttle ?? 0),
         boost,
         gear: c.gearExt,
         flaps: c.airFlight.cfg.flaps ?? 0,
@@ -1263,14 +1290,15 @@ export class NetSession {
         stovl: J?.stovl ?? 0,
         fan: c.stovl?.on ? 1 : 0,
         nozzle: J?.nozzle ?? 0,
-        pitch: cmd(0),
-        yaw: cmd(1),
-        roll: cmd(2),
+        pitch: dn ? dn.sticks.pitch : cmd(0),
+        yaw: dn ? dn.sticks.yaw : cmd(1),
+        roll: dn ? dn.sticks.roll : cmd(2),
         steer: J?.steer ?? 0,
         comp: J ? (J.comp[0] + J.comp[1] + J.comp[2]) / 3 : 0,
         alpha: ((L?.out.alpha ?? 0) * 180) / Math.PI,
         cl: L?.out.cl ?? 0,
         mach: L?.out.mach ?? 0,
+        ...(dn ? { drone: dn.drone } : {}),
       },
     });
     this.sent++;
@@ -1787,7 +1815,8 @@ export class NetSession {
       if (m.slot === net.room.slot) continue;
       const s = net.remotes.track(m.slot)?.at(now);
       const id = s && !s.ghost ? kindOf(s.kind) : null;
-      if (!s || !id) continue;
+      // (DS11: a drone is not boarded)
+      if (!s || !id || id === "drone") continue;
       const ax = quatAxes(s.q);
       const off = ACCESS[id];
       const dist = (o: number) => Math.hypot(...[0, 1, 2].map((k) => ch.q[k]! - (s.p[k]! + ax.right[k]! * o)));

@@ -1,0 +1,27 @@
+{
+ "domain": "dronenet",
+ "text": "the drone in the room (PLAN-DRONE-SIM-AAA DS11): its block on the wire (net/proto.ts — its airframe, rotors, props, wash), read between samples (net/remote.ts), what the flown drone sends (controller/droneflight.ts droneNetOf), another's drone's model and voice (controller/netcraft.ts), a room's drone race (game/match.ts — its course, lanes, results confirmed; the lane at the start), the crew's drone block (net/instruments.ts, ui/crew-feed.ts, crew/draw/drone.ts); with drone-explore's DSIM-7",
+ "date": "2026-12-11T15:14:33.049Z",
+ "commit": "c1f06c86d",
+ "dirty": true,
+ "host": "MacBook-Pro-de-olivier",
+ "mutants": 64,
+ "killed": 64,
+ "score": 1,
+ "threshold": 0.9,
+ "verify": [
+  "bun test tests/dronesim-net.test.ts tests/dronesim-crew.test.ts tests/net-core.test.ts",
+  "bun test tests/verify/drone-explore.test.ts -t DSIM-7",
+  "bun test tests/dronesim-race-game.test.ts -t no drone flown|begun: the drone set down|the controller's own guards",
+  "bun test tests/dronesim-lesson-game.test.ts -t a race begun or the drone left ends it"
+ ],
+ "equivalent": [
+  {
+   "id": "comparison-flipped:game/match.ts:113:confirmDroneResult:Math.abs(sum - value) < 0.01",
+   "file": "src/game/match.ts",
+   "line": 113,
+   "why": "a total exactly 0.01 s off its laps' sum, confirmed or not: a time told to the hundredth (its laps summed in floats) never sits on that edge"
+  }
+ ],
+ "survivors": []
+}

@@ -467,3 +467,14 @@ ce détail et n'ont pas changé.
   ne sont volés que par les tests unitaires du jeu (`dronesim-lesson-game` : le carré) ; aucun examen par un LLM élève n'a encore
   été fait sur ce cours.
 
+
+## 11 déc. 2026 — Le cours des drones : la leçon 9, à plusieurs (PLAN-DRONE-SIM-AAA DS11, branche `drone-sim`)
+
+- **Nouveau** : la leçon 9 de [VOL-DRONES](../VOL-DRONES.md) et de [apprendre-drones.html](../apprendre-drones.html) — le drone
+  dans une salle (vu avec son modèle, entendu), la course de drones de salle (le panneau, le compte à rebours, les couloirs, les
+  temps confirmés, le classement), la carte DRONE de la console Crew.
+- **Revolé** : sa recette « à deux » par l'e2e `drone-room` (deux pages, une manette Xbox simulée par page tenue par un pilote de
+  test) : passé, en fenêtres visibles sur le M1 Max (run `20261211-145211`) — Ben 225,60 s, Ana 230,13 s, les deux temps
+  confirmés, le même classement chez les deux.
+- **Ouvert** : la carte Crew n'est vue que par ses tests unitaires (aucun e2e avec un écran d'équipage suivant un drone) ; les
+  captures de la leçon 9 ne sont pas encore dans la page illustrée.

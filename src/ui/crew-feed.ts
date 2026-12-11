@@ -2,7 +2,8 @@
 import { jsysState } from "../controller/jsys-acts";
 import { fcuState } from "../controller/fcu-acts";
 import type { CameraController } from "../controls";
-import type { InstrumentSnapshot } from "../net/instruments";
+import type { InstrumentDrone, InstrumentSnapshot } from "../net/instruments";
+import type { DroneOsdState } from "./drone-osd";
 import type { RangerStatus } from "../game/status";
 import type { Info } from "./flighthud";
 import { crewSpace } from "./crew-space";
@@ -293,6 +294,29 @@ function tracksOf(c: CameraController, here: { lat: number; lon: number; alt: nu
   return out.sort((a, b) => rank(a) - rank(b)).slice(0, 48);
 }
 
+/** (DS11) The flown drone for the crew: its OSD's state (ui/drone-osd.ts — what its pilot reads), its airframe. Pure (tests). */
+export function droneInstrument(o: DroneOsdState, airframe: string): InstrumentDrone {
+  const r = o.race;
+  return {
+    airframe,
+    armed: o.armed,
+    // (Betaflight's words, as its OSD's: the turtle first; a photo drone's own mode)
+    mode: o.crashFlip ? "TURTLE" : o.photo ? o.photo.mode.toUpperCase() : o.angle ? "ANGL" : o.horizon ? "HOR" : "ACRO",
+    why: o.armed ? [] : o.reasons.slice(0, 4),
+    voltage: o.voltage,
+    cells: o.cells,
+    usedMah: o.usedMah,
+    pct: o.photo ? o.photo.batteryPct : null,
+    throttle: o.throttle,
+    heightM: o.heightM,
+    groundMs: o.groundMs,
+    armedS: o.armedS,
+    props: o.props ? Array.from(o.props) : [1, 1, 1, 1],
+    homeM: o.home?.distM ?? o.photo?.homeM ?? null,
+    race: r ? { status: r.status, lap: r.lap, laps: r.laps, clock: r.clock, gate: r.gate, gates: r.gates } : null,
+  };
+}
+
 /**
  * A snapshot brought under the room's limit on an event (RD1: the server drops a longer one silently): its heaviest
  * optional parts lightened, then let go one after the other — the real traffic halved, the bodies, the paths, the other
@@ -322,6 +346,12 @@ export function fitSnapshot(s: InstrumentSnapshot, max = 16_384 - 600): { data: 
     cut.push(name);
   }
   return { data, cut };
+}
+
+function droneCrew(c: CameraController): InstrumentDrone | null {
+  const o = c.droneOsdState();
+  const R = c.droneRun;
+  return o && R ? droneInstrument(o, R.flight.af.id) : null;
 }
 
 export function crewSnapshot(
@@ -533,6 +563,8 @@ export function crewSnapshot(
     arms: fleet.active === "f35" ? armsOf(c) : null,
     // (the refuelling behind TEXACO: its phase, the way it is flown, the fuel given, the gap to the basket)
     aar: fleet.active === "f35" ? c.aarCrew() : null,
+    // (DS11: the drone flown — its OSD's, for the crew)
+    ...(fleet.active === "drone" ? { drone: droneCrew(c) } : {}),
     // (the A320's FCU and FMA — PLAN-CREW-COCKPIT CK2: the crew's FCU, its windows and lamps as the pilot's)
     ...(fleet.active === "a320" ? { fcu: fcuState(c) } : {}),
     // (an aircraft's systems — CK3: the A320's ECAM, the damage by zones)

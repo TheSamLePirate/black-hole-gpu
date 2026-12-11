@@ -442,6 +442,52 @@ TARS : outil `drone`, actions `lessons`, `lesson` (`lesson`), `lesson_stop`. TAR
 - Descendre vite sur la cible : la douceur compte autant que la précision ; un drone qui glisse au contact perd l'immobilité.
 - Faire le flip trop bas : la hauteur perdue se paie, et le sol aussi.
 
+## Leçon 9 — À plusieurs : la salle, la course de drones
+
+**But.** Voler avec les autres pilotes d'une salle, les voir et les entendre, et courir contre eux.
+
+**Le drone dans une salle (DS11).**
+
+- Dans une salle (menu → « En réseau »), votre drone est envoyé aux autres comme leurs appareils le sont : sa position, son
+  attitude, armé ou non, le régime de ses quatre moteurs, l'état de ses hélices et son châssis (5″, whoop, cinewhoop, 7″, photo).
+- Les autres le voient avec **son propre modèle** (un whoop reste un whoop chez eux) et l'**entendent** à moins de 300 m : la même
+  voix que le vôtre (le bourdonnement des pales, le sifflement des moteurs), placée là où il est.
+- Les salles comptent **4 pilotes au plus**, drones compris.
+- On ne monte pas dans le drone d'un autre (« Monter à bord » ne le propose pas).
+
+**La course de salle.**
+
+1. Un pilote ouvre le panneau de la salle, onglet **Match** : mode « Course de drones », un parcours (la piste du Bourget,
+   le Champ-de-Mars), puis « Lancer ».
+2. Un compte à rebours de 8 s tourne sur l'horloge de la salle, la même pour tous.
+3. À « GO », chaque page prend son drone et le pose sur le parcours, désarmé, une batterie neuve. Le premier pilote est au milieu,
+   les autres à 2 m de part et d'autre.
+4. Chacun arme et vole ses tours. Son chrono part à la ligne de départ, comme en course seule, et sa propre page juge ses portes.
+5. Chaque page envoie son temps et ses tours. Les autres pages le **confirment** : il faut le bon nombre de tours, chacun un vrai
+   temps, et leur somme égale au total annoncé. Un temps qui ne se confirme pas compte comme « pas arrivé ».
+6. Quand tout le monde a fini, ou au bout du temps du match (5 min), le classement s'affiche chez tous : le meilleur total d'abord.
+
+Les tours volés par la démonstration ne comptent pas en salle : un pilote qui la lance n'est « pas arrivé ».
+
+**La console Crew.** Un écran d'équipage qui suit un pilote de drone voit une carte **DRONE** dans la vue des systèmes : armé ou
+pourquoi non, le mode, la batterie (verte, orange sous 3,5 V par élément, rouge sous 3,3 V), la consommation, la hauteur et la
+vitesse, le temps armé, la distance au décollage, la course (tour, porte, chrono), les hélices et les gaz.
+
+**Par `__bh` et TARS.**
+
+```js
+__bh.net.match.start("drone", "bourget");   // une course de drones pour la salle (un pilote la lance)
+__bh.net.match.phase;                       // "countdown", "run", "over"
+__bh.camera.droneNet();                     // ce que la salle reçoit du drone : châssis, moteurs, hélices, armé, manches
+```
+
+**Réussi quand.** Une course à deux finie, les deux temps confirmés et le même classement sur les deux pages.
+
+**Erreurs.**
+
+- Lancer la démonstration pendant une course de salle : vos tours ne comptent pas.
+- Croire qu'on vole la même course au même instant : chacun part quand il passe la ligne ; c'est son total qui compte.
+
 ---
 
 # Partie II — La référence
@@ -711,7 +757,18 @@ touches aient laissé ; rendue sans avoir armé, elle laisse les gaz du pilote t
   l'arrivée des trois tours. **DSIM-LESSON (DS10b)** : les leçons (une, celle de TARS, le défi, quitter, une course, ⇧X, le
   jet) jugées par LESSON:BOUND (l'étape dans ses étapes, la note seulement à la fin, 0…100, somme de ses parts), PARITY,
   RELAUNCH et ISOLATION (pas de leçon sans le drone ; un parcours de leçon seulement avec sa leçon ; jamais une leçon et une course).
-- **Le domaine de mutation `race`** (DS10) prouve ces preuves des courses ; **le domaine `lesson`** (DS10b) celles des leçons.
+  **DSIM-7:NET (DS11)** : à chaque état, ce que la salle reçoit du drone (`droneNet`, `netOwnState`) : rien tant qu'il n'est pas
+  piloté ; piloté, sa place celle du drone (à 5 cm près, pas celle du jet d'où il a été pris), armé comme son contrôleur, son
+  châssis le sien, ses moteurs et ses hélices ceux de son vol, dans les bornes du fil, et relu du fil comme un drone. Il a vu la
+  moyenne signée du propwash (négative la moitié du temps) avant qu'elle ne parte.
+- **Le domaine de mutation `race`** (DS10) prouve ces preuves des courses ; **le domaine `lesson`** (DS10b) celles des leçons ;
+  **le domaine `dronenet`** (DS11) celles du réseau : le bloc du fil, sa lecture entre deux échantillons, ce que le drone envoie,
+  le modèle et la voix du drone d'un autre, la course de salle (parcours, couloirs, résultats confirmés), la carte Crew.
+- **La salle (DS11)** : `__bh.net.match.start("drone", id)` lance une course de drones (le mode `"drone"` de `game/match.ts`,
+  `droneCourseOf`, `droneLane`, `confirmDroneResult`) ; `__bh.camera.droneNet()` rend ce que la salle reçoit (son châssis, ses moteurs
+  sur leur stationnaire, ses hélices, son propwash, armé, ses manches) ; l'échantillon de 104 octets porte la sorte `drone` (6) et
+  ce bloc à la place des gouvernes d'un avion (`net/proto.ts` `DroneVisual`, le drapeau `F_ARMED`) ; la console Crew lit le bloc
+  `drone` des instruments (`net/instruments.ts` `InstrumentDrone`, `crew/draw/drone.ts`).
 - **Le domaine de mutation `drone`** vérifie que ces preuves voient les défauts plausibles.
 - **La machine de l'armement**, boucle par boucle (`drone-arming`), est prouvée par `tests/dronesim-machine.test.ts`.
 
@@ -758,3 +815,8 @@ touches aient laissé ; rendue sans avoir armé, elle laisse les gaz du pilote t
   journal blackbox réel de descente.
 - **Pas de voix d'avion sur le drone.** Les hauteurs radio, les alarmes et Houston se taisent ; TARS commente encore son vrai
   décollage.
+- **En salle (DS11, 11 déc.)** : le drone d'un autre n'a pas de collision avec le vôtre (ils se traversent), et ses hélices
+  ne tournent pas sur son modèle (le disque flou est le même à tout régime) : seuls le son et la console disent ses moteurs. La
+  nacelle d'un drone photo n'est pas envoyée. Une seule voix de drone des autres à la fois : le plus proche qui tourne, à moins de
+  300 m. Une page qui ne connaît pas encore le drone refuse ses échantillons (il n'y est pas dessiné). Les temps de course sont
+  confirmés par leur cohérence (tours, somme), **pas** rejoués : une page modifiée pourrait annoncer un faux temps cohérent.

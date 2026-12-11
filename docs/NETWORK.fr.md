@@ -115,10 +115,18 @@ d'un autre (une uniforme de l'engin piloté), les engins des joueurs partis gard
 - **Un match** (le panneau de la salle, un pilote : le mode, ce qu'on vole, les règles — munitions infinies,
   invulnérable, tir ami, missiles ennemis, la durée, la limite de victoires) : **chacun pour soi**, **deux
   équipes** (bleus et rouges, distribués à tour de rôle), **ensemble contre les agresseurs** (les quatre
-  combats), une **course de portes**, un **concours d'atterrissage**. Un compte à rebours de 8 s sur l'horloge
+  combats), une **course de portes**, un **concours d'atterrissage**, une **course de drones** (PLAN-DRONE-SIM-AAA DS11 :
+  un parcours de drone — la piste du Bourget, le Champ-de-Mars). Un compte à rebours de 8 s sur l'horloge
   de la salle, puis chaque pilote placé à son départ : le cercle de 8 km de l'arène au-dessus du lac Rogers,
   face au centre, les équipes de front à 15 km l'une de l'autre, le départ du combat de front, la course en
-  échelon (60 m à droite, 40 m en arrière), l'atterrissage en file à 2,5 km.
+  échelon (60 m à droite, 40 m en arrière), l'atterrissage en file à 2,5 km, les drones posés côte à côte sur le
+  parcours (à 2 m, désarmés, une batterie neuve). Le temps d'une course de drones est celui de son pilote depuis sa ligne
+  de départ, jugé sur sa page ; les autres le confirment (ses tours ceux du parcours, leur somme le total), sinon il compte
+  « pas arrivé » ; les tours de la démonstration ne comptent pas.
+- **Le drone dans une salle** (DS11) : envoyé comme les appareils des autres — la sorte `drone` (6) de l'échantillon, son
+  châssis, ses quatre moteurs sur leur stationnaire, ses hélices, son propwash et armé (`F_ARMED`) dans les octets des gouvernes
+  d'un avion —, dessiné avec le modèle de son châssis, ses moteurs entendus là où il est (le plus proche qui tourne, à moins de
+  300 m), jamais pris à bord ; 4 pilotes par salle, drones compris. Une page qui ne connaît pas le drone refuse ses échantillons.
 - **En combat** : les autres dans votre monde, là où le réseau les place — les équipiers en bleu, jamais
   verrouillés, jamais touchés sans tir ami — ; **vos tirs jugés chez vous** (un coup sur un autre lui est
   envoyé, ses dégâts sont les siens) ; les agresseurs de l'hôte visent le pilote le plus proche, tournent sur

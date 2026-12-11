@@ -4,6 +4,7 @@
 import { C, clamp, D, deg360, dur, fmt, type Pen, TAU, type Rect } from "./kit";
 import type { Scene } from "./scene";
 import { drawAar } from "./aar";
+import { drawDrone } from "./drone";
 import { L } from "../lang";
 
 const ok = (x: number | null | undefined): x is number => typeof x === "number" && Number.isFinite(x);
@@ -186,6 +187,9 @@ export function drawSystems(p: Pen, r: Rect, sc: Scene) {
   const aar = snap?.aar;
   if (aar)
     cards.push({ title: L("RAVITAILLEMENT EN VOL", "AIR REFUELLING"), h: 190, draw: (q) => drawAar(p, { ...q, y: q.y + 14 }, aar, u) });
+  // (DS11: the drone flown — its OSD's, for the crew)
+  const drone = snap?.drone;
+  if (drone) cards.push({ title: "DRONE", h: 190, draw: (q) => drawDrone(p, { ...q, y: q.y + 14 }, drone, u) });
   // the configuration
   cards.push({
     title: "CONFIGURATION",

@@ -127,8 +127,11 @@ export const FRAME_INERTIAL = 1;
 /** the bodies a sample can name (index on the wire; 255: another) */
 export const BODIES = ["earth", "moon", "sun", "mercury", "venus", "mars", "jupiter", "saturn", "uranus", "neptune"] as const;
 /** the crafts' kinds (vessels.ts VesselId) — and a player on foot (R5: his place, his heading, his speed) */
-export const KINDS = ["ranger", "lander", "endurance", "f35", "walker", "a320"] as const;
+export const KINDS = ["ranger", "lander", "endurance", "f35", "walker", "a320", "drone"] as const;
 export const WALKER = 4;
+/** (PLAN-DRONE-SIM-AAA DS11) the flown drone: its visual the drone's block (`Visual.drone`) — a page that does not know it refuses
+ *  its samples (`decodeCraft`: its kind past its KINDS), it is not drawn there */
+export const DRONE = 6;
 
 /** flags of a sample */
 export const F_GROUND = 1,
@@ -136,7 +139,21 @@ export const F_GROUND = 1,
   F_LIGHTS = 4,
   F_AFTERBURNER = 8,
   F_DESTROYED = 16,
-  F_PLASMA = 32;
+  F_PLASMA = 32,
+  /** (DS11) a drone armed: its motors spinning */
+  F_ARMED = 64;
+
+/**
+ * (DS11) What a drone shows besides its pose, carried in the bytes an aeroplane's surfaces use (a drone has none): its airframe (the
+ * index of drone/presets.ts AIRFRAME_PRESETS — its model, its sound), each rotor's speed over its hover's (0–6.5, 1e-4 steps: its
+ * props' pitch heard), each prop's health (0–1 in fifteenths), its propwash's noise (0–5.1).
+ */
+export interface DroneVisual {
+  preset: number;
+  rotors: [number, number, number, number];
+  health: [number, number, number, number];
+  wash: number;
+}
 
 /** what a craft shows besides its pose (enough to pose an F-35 and draw its plume and its vapour) */
 export interface Visual {
@@ -162,6 +179,8 @@ export interface Visual {
   alpha: number;
   cl: number;
   mach: number;
+  /** (DS11) a drone's — its kind DRONE; its throttle, pitch, roll and yaw its sticks', its other fields 0 */
+  drone?: DroneVisual;
 }
 
 export interface CraftSample {
@@ -230,7 +249,32 @@ export function encodeCraft(s: CraftSample): ArrayBuffer {
   d.setInt8(100, i8(V.yaw, 127));
   d.setInt8(101, i8(V.steer, 127));
   d.setUint8(102, u8(V.comp, 510));
+  if (s.kind === DRONE) encodeDrone(d, V.drone);
   return b;
+}
+
+/** (DS11) A drone's block over the surfaces' bytes: 86–89 and 94–97 its rotors (u16), 90 its airframe, 98–99 its props' health (a
+ *  nibble each), 101 its propwash; 91, 102 and the surfaces' others 0. */
+const ROTOR_AT = [86, 88, 94, 96] as const;
+function encodeDrone(d: DataView, D: DroneVisual | undefined) {
+  for (const o of [86, 87, 88, 89, 90, 91, 94, 95, 96, 97, 98, 99, 101, 102]) d.setUint8(o, 0);
+  if (!D) return;
+  ROTOR_AT.forEach((o, k) => d.setUint16(o, Math.round(clamp(D.rotors[k]! * 1e4, 0, 65535)), true));
+  d.setUint8(90, Math.round(clamp(D.preset, 0, 255)));
+  const h = D.health.map((x) => Math.round(clamp(x * 15, 0, 15)));
+  d.setUint8(98, h[0]! | (h[1]! << 4));
+  d.setUint8(99, h[2]! | (h[3]! << 4));
+  d.setUint8(101, u8(D.wash, 50));
+}
+
+function readDrone(d: DataView): DroneVisual {
+  const nib = (o: number, hi: boolean) => ((d.getUint8(o) >> (hi ? 4 : 0)) & 15) / 15;
+  return {
+    preset: d.getUint8(90),
+    rotors: ROTOR_AT.map((o) => d.getUint16(o, true) / 1e4) as [number, number, number, number],
+    health: [nib(98, false), nib(98, true), nib(99, false), nib(99, true)],
+    wash: d.getUint8(101) / 50,
+  };
 }
 
 /** The bounds a sample must keep (audit NET-07): a place within ~70 AU [m], a speed under light's [m/s], rates and
@@ -268,7 +312,7 @@ function readCraft(buf: Uint8Array): CraftSample {
   const f3 = (o: number): [number, number, number] => [d.getFloat32(o, true), d.getFloat32(o + 4, true), d.getFloat32(o + 8, true)];
   const q = [0, 1, 2, 3].map((k) => d.getInt16(52 + 2 * k, true) / 32767) as [number, number, number, number];
   const n = Math.hypot(...q) || 1;
-  return {
+  const s: CraftSample = {
     slot: d.getUint8(1),
     seq: d.getUint16(2, true),
     t: d.getFloat64(4, true),
@@ -300,6 +344,10 @@ function readCraft(buf: Uint8Array): CraftSample {
       comp: d.getUint8(102) / 510,
     },
   };
+  // (DS11: a drone's block, its surfaces' bytes not surfaces)
+  if (s.kind === DRONE)
+    s.vis = { ...emptyVisual(), throttle: s.vis.throttle, pitch: s.vis.pitch, roll: s.vis.roll, yaw: s.vis.yaw, drone: readDrone(d) };
+  return s;
 }
 
 export const emptyVisual = (): Visual => ({

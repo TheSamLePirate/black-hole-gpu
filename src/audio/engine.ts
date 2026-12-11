@@ -773,25 +773,17 @@ export class SoundEngine {
    * whine (a square at the windings' switching, band-passed), its broadband (noise band-passed about 2.5 × the blade rate), and an
    * imbalance's beat (a gain swung once a turn by a sine). audio/drone-voice.ts sets them every frame.
    */
-  private droneV: {
-    rotors: {
-      toneOsc: OscillatorNode;
-      toneLP: BiquadFilterNode;
-      tone: GainNode;
-      whineOsc: OscillatorNode;
-      whineBP: BiquadFilterNode;
-      whine: GainNode;
-      noiseBP: BiquadFilterNode;
-      noise: GainNode;
-      am: GainNode;
-      lfo: OscillatorNode;
-      lfoDepth: GainNode;
-    }[];
-  } | null = null;
+  private droneV: { rotors: RotorNodes[] } | null = null;
   private buildDrone() {
+    const rotors = this.rotorNodes(this.busses.engine);
+    this.droneV = { rotors };
+    if (this.engSpace) this.engSpace.detune.push(...rotors.flatMap((r) => [r.toneOsc.detune, r.whineOsc.detune]));
+  }
+
+  /** (DS9, DS11) A drone's four rotors' voices into a node. */
+  private rotorNodes(bus: AudioNode): RotorNodes[] {
     const ctx = this.ctx!;
-    const bus = this.busses.engine;
-    const rotors = [0, 1, 2, 3].map((i) => {
+    return [0, 1, 2, 3].map((i) => {
       const am = ctx.createGain();
       am.gain.value = 1;
       am.connect(bus);
@@ -835,8 +827,69 @@ export class SoundEngine {
         .connect(am);
       return { toneOsc, toneLP, tone, whineOsc, whineBP, whine, noiseBP, noise, am, lfo, lfoDepth };
     });
-    this.droneV = { rotors };
-    if (this.engSpace) this.engSpace.detune.push(...rotors.flatMap((r) => [r.toneOsc.detune, r.whineOsc.detune]));
+  }
+
+  /** (DS9, DS11) A drone's rotors set from their voices this frame (`on` 0 silences them). */
+  private voiceRotors(
+    rotors: RotorNodes[],
+    voices: readonly RotorVoice[] | null,
+    on: number,
+    set: (p: AudioParam, v: number, tau?: number) => void,
+  ) {
+    rotors.forEach((n, i) => {
+      const v = voices?.[i];
+      const o = v ? on : 0;
+      const f = v?.bpfHz ?? 0;
+      if (f > 1) {
+        set(n.toneOsc.frequency, f, 0.03);
+        set(n.toneLP.frequency, 4 * f, 0.05);
+        set(n.noiseBP.frequency, Math.max(80, v!.noiseHz), 0.05);
+      }
+      if (v && v.motorHz > 1) {
+        set(n.whineOsc.frequency, v.motorHz, 0.03);
+        set(n.whineBP.frequency, v.motorHz, 0.05);
+      }
+      set(n.tone.gain, o * 0.07 * Math.min(v?.tone ?? 0, 3), 0.03);
+      set(n.whine.gain, o * 0.03 * Math.min(v?.whine ?? 0, 3), 0.03);
+      set(n.noise.gain, o * 0.1 * Math.min(v?.noise ?? 0, 4), 0.03);
+      const depth = o * (v?.wobble ?? 0);
+      if (v && v.revHz > 1) set(n.lfo.frequency, v.revHz, 0.03);
+      set(n.am.gain, 1 - depth / 2, 0.05);
+      set(n.lfoDepth.gain, depth / 2, 0.05);
+    });
+  }
+
+  /** (DS11) another pilot's drone: its rotors placed where it is (a panner into the listener's bus — not the flown craft's engine) */
+  private otherDrone: { rotors: RotorNodes[]; p: PannerNode } | null = null;
+  /** how loud another's drone is heard now (its rotors' tone, 0…: the e2e's, the tests') */
+  otherDroneLevel = 0;
+  /** (DS11) Another's drone heard this frame (null: none spinning near): its place in the camera's frame [m: x right, y up, z into
+   *  the view], its rotors' voices (audio/drone-voice.ts from its sample — controller/netcraft.ts otherDroneVoice). */
+  otherDroneFrame(o: { at: [number, number, number]; rotors: readonly RotorVoice[] } | null) {
+    this.tape?.rec("otherDroneFrame", [o]);
+    if (!this.running || !this.enabled || !this.ctx) return;
+    if (!this.otherDrone && !o) return;
+    const ctx = this.ctx;
+    if (!this.otherDrone) {
+      const p = new PannerNode(ctx, {
+        panningModel: this.hrtf ? "HRTF" : "equalpower",
+        distanceModel: "inverse",
+        refDistance: 3,
+        rolloffFactor: 1,
+      });
+      p.connect(this.busses.listener);
+      this.otherDrone = { rotors: this.rotorNodes(p), p };
+    }
+    const V = this.otherDrone;
+    const t = ctx.currentTime;
+    const set = (q: AudioParam, v: number, tau = 0.06) => q.setTargetAtTime(Math.min(Math.max(v, q.minValue), q.maxValue), t, tau);
+    this.voiceRotors(V.rotors, o?.rotors ?? null, o ? 1 : 0, set);
+    this.otherDroneLevel = o ? o.rotors.reduce((s, r) => s + Math.min(r.tone, 3), 0) : 0;
+    if (o) {
+      set(V.p.positionX, o.at[0], 0.05);
+      set(V.p.positionY, o.at[1], 0.05);
+      set(V.p.positionZ, -o.at[2], 0.05);
+    }
   }
 
   /** (DS9) A drone's strike on the world: a burst coloured by what it hit, as loud as it hit (speed [m/s] into it). */
@@ -1428,30 +1481,7 @@ export class SoundEngine {
     }
     // (DS9: the flown drone's rotors — audio/drone-voice.ts —; silent when none is flown)
     const DV = this.droneV;
-    if (DV) {
-      const dr = s.drone ?? null;
-      DV.rotors.forEach((n, i) => {
-        const v = dr?.[i];
-        const on = v ? live : 0;
-        const f = v?.bpfHz ?? 0;
-        if (f > 1) {
-          set(n.toneOsc.frequency, f, 0.03);
-          set(n.toneLP.frequency, 4 * f, 0.05);
-          set(n.noiseBP.frequency, Math.max(80, v!.noiseHz), 0.05);
-        }
-        if (v && v.motorHz > 1) {
-          set(n.whineOsc.frequency, v.motorHz, 0.03);
-          set(n.whineBP.frequency, v.motorHz, 0.05);
-        }
-        set(n.tone.gain, on * 0.07 * Math.min(v?.tone ?? 0, 3), 0.03);
-        set(n.whine.gain, on * 0.03 * Math.min(v?.whine ?? 0, 3), 0.03);
-        set(n.noise.gain, on * 0.1 * Math.min(v?.noise ?? 0, 4), 0.03);
-        const depth = on * (v?.wobble ?? 0);
-        if (v && v.revHz > 1) set(n.lfo.frequency, v.revHz, 0.03);
-        set(n.am.gain, 1 - depth / 2, 0.05);
-        set(n.lfoDepth.gain, depth / 2, 0.05);
-      });
-    }
+    if (DV) this.voiceRotors(DV.rotors, s.drone ?? null, live, set);
     // main engine: granular (its worklet's controls), else the filtered noises
     const th = clamp(jet || s.drone ? 0 : s.throttle) * live;
     const e = this.eng;
@@ -2348,6 +2378,21 @@ function playThrough(ctx: BaseAudioContext, samples: Float32Array, sampleRate: n
 }
 
 /** A voice's chain of effects: where its sound goes in, and its letting go. */
+/** (DS9) A rotor's voice: its blades' tone, its motor's whine, its broadband, its imbalance's beat. */
+interface RotorNodes {
+  toneOsc: OscillatorNode;
+  toneLP: BiquadFilterNode;
+  tone: GainNode;
+  whineOsc: OscillatorNode;
+  whineBP: BiquadFilterNode;
+  whine: GainNode;
+  noiseBP: BiquadFilterNode;
+  noise: GainNode;
+  am: GainNode;
+  lfo: OscillatorNode;
+  lfoDepth: GainNode;
+}
+
 interface VoiceChain {
   input: AudioNode;
   release: () => void;

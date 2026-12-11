@@ -6,7 +6,7 @@
 // drawn (their models — drone/gate-model.ts —, the next one lit) and solid for the drone.
 // (Its methods, out of controls.ts: installed on its prototype — `this` the controller.)
 import type { CameraController } from "../controls";
-import { courseById, DRONE_COURSES } from "../drone/courses";
+import { courseById, DRONE_COURSES, placeCourse } from "../drone/courses";
 import { type GateLook, gateColliders, gateMesh, ghostMesh } from "../drone/gate-model";
 import type { DroneFlight } from "../drone/flight";
 import {
@@ -135,7 +135,7 @@ function flown(c: CameraController): DroneRun | null {
 }
 
 /** A race begun on a course: the drone set down behind its start gate (disarmed, a fresh pack), the clock waiting for its line. */
-function droneRaceStart(this: CameraController, id: string): string {
+function droneRaceStart(this: CameraController, id: string, lane = 0): string {
   const course = courseById(id);
   if (!course) return tf("No such course: {0}", id);
   const R = flown(this);
@@ -143,7 +143,9 @@ function droneRaceStart(this: CameraController, id: string): string {
   const D = Math.PI / 180;
   // (DS10b: a lesson flown let go — a race is not one)
   if (this.droneLesson) this.droneLessonStop();
-  R.home = { lat: course.start.lat * D, lon: course.start.lon * D, heading: course.start.hdg * D };
+  // (DS11: a room's race — its pilots abreast, `lane` metres to the start's right: game/match.ts droneLane)
+  const at = lane ? placeCourse(course.start, course.start.hdg, [], { along: 0, across: lane }).start : course.start;
+  R.home = { lat: at.lat * D, lon: at.lon * D, heading: course.start.hdg * D };
   this.droneRace = freshRace(course);
   // (the relaunch puts it there: disarmed, a fresh pack, its timer at 0 — and starts the race again: droneRaceReset)
   this.droneRelaunch();

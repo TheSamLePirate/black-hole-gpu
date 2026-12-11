@@ -7767,6 +7767,18 @@ async function main() {
     session: netSession,
     toast: (s) => panel.toast(s),
     collide: (slot, name) => collide(slot, name),
+    // (DS11: a room's drone race — as the panel's: a craft parked beside its course if none is flown, the drone taken from its seat —,
+    // our lane abreast of the others)
+    droneRace: (id, lane) => {
+      const c = courseById(id);
+      if (!c) return tf("No such course: {0}", id);
+      if (!camera.piloting) {
+        const a = courseAside(c);
+        tools.parkAt("earth", a.lat, a.lon, a.hdg);
+      }
+      // (the drone taken — at a frame after: NetMatch sets it down in its lane once it is flown)
+      return droneHandle.fly();
+    },
   });
   /** the other craft we went through (said with our loss: his side goes down too) */
   let collidedWith: number | null = null;

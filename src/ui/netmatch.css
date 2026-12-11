@@ -30,7 +30,7 @@
 .nm-rank { margin: 0 0 14px; padding: 0; list-style: none; counter-reset: r; display: flex; flex-direction: column; gap: 4px; }
 .nm-rank li { counter-increment: r; display: flex; gap: 10px; align-items: center; padding: 6px 10px; border: 1px solid rgba(160, 210, 255, 0.08); border-radius: 3px; background: rgba(255, 255, 255, 0.04); font: 500 13px/1.2 var(--mono); }
 .nm-rank li::before { content: counter(r); width: 1.4em; color: #ffb35c; font-weight: 700; }
-.nm-rank li.me { border-color: rgba(111, 210, 255, 0.7); }
+.nm-rank li.nm-me { border-color: rgba(111, 210, 255, 0.7); }
 .nm-rank b { min-width: 7em; }
 .nm-rank span { margin-left: auto; color: rgba(176, 196, 222, 0.85); }
 .nm-dot { width: 10px; height: 10px; border-radius: 50%; flex: none; }

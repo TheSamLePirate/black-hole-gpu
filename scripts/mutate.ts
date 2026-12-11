@@ -1134,6 +1134,45 @@ const LESSON_DOMAIN: Domain = {
     ]),
 };
 
+const DRONENET_DOMAIN: Domain = {
+  id: "dronenet",
+  text:
+    "the drone in the room (PLAN-DRONE-SIM-AAA DS11): its block on the wire (net/proto.ts — its airframe, rotors, props, wash), read " +
+    "between samples (net/remote.ts), what the flown drone sends (controller/droneflight.ts droneNetOf), another's drone's model and " +
+    "voice (controller/netcraft.ts), a room's drone race (game/match.ts — its course, lanes, results confirmed; the lane at the start), " +
+    "the crew's drone block (net/instruments.ts, ui/crew-feed.ts, crew/draw/drone.ts); with drone-explore's DSIM-7",
+  threshold: 0.9,
+  verify: [
+    ["bun", "test", "tests/dronesim-net.test.ts", "tests/dronesim-crew.test.ts", "tests/net-core.test.ts"],
+    ["bun", "test", "tests/verify/drone-explore.test.ts", "-t", "DSIM-7"],
+    // (droneRaceStart's guards and its set-down — DS10a's own witnesses —; a race begun ending a lesson — DS10b's)
+    ["bun", "test", "tests/dronesim-race-game.test.ts", "-t", "no drone flown|begun: the drone set down|the controller's own guards"],
+    ["bun", "test", "tests/dronesim-lesson-game.test.ts", "-t", "a race begun or the drone left ends it"],
+  ],
+  equivalent: {
+    "confirmDroneResult:Math.abs(sum - value) < 0.01":
+      "a total exactly 0.01 s off its laps' sum, confirmed or not: a time told to the hundredth (its laps summed in floats) never sits " +
+      "on that edge",
+  },
+  mutants: (read) =>
+    numbered([
+      ...stepMutants(read, "src/net/proto.ts", "encodeDrone"),
+      ...stepMutants(read, "src/net/proto.ts", "readDrone"),
+      ...stepMutants(read, "src/net/remote.ts", "mixVisual"),
+      ...stepMutants(read, "src/controller/droneflight.ts", "droneNetOf"),
+      ...stepMutants(read, "src/controller/droneflight.ts", "droneNet"),
+      ...stepMutants(read, "src/controller/netcraft.ts", "droneAirframeOf"),
+      ...stepMutants(read, "src/controller/netcraft.ts", "otherDroneVoice"),
+      ...["droneCourseOf", "droneLane", "confirmDroneResult"].flatMap((f) => stepMutants(read, "src/game/match.ts", f)),
+      ...stepMutants(read, "src/controller/dronerace.ts", "droneRaceStart"),
+      ...stepMutants(read, "src/net/instruments.ts", "readDroneBlock"),
+      ...stepMutants(read, "src/ui/crew-feed.ts", "droneInstrument"),
+      ...stepMutants(read, "src/ui/crew-feed.ts", "droneCrew"),
+      ...stepMutants(read, "src/crew/draw/drone.ts", "cellColour"),
+      ...stepMutants(read, "src/crew/draw/drone.ts", "drawDrone", { continuous: /y > r\.y|y \+ \d+ < r\.y/ }),
+    ]),
+};
+
 const TRACK_DOMAIN: Domain = {
   id: "track",
   text:
@@ -1313,6 +1352,7 @@ export const DOMAINS: Domain[] = [
   DRONE_DOMAIN,
   RACE_DOMAIN,
   LESSON_DOMAIN,
+  DRONENET_DOMAIN,
 ];
 
 /** The explorers no domain mutates, and why (tests/mutate-domains.test.ts: every other explorer is in a domain's verify). */

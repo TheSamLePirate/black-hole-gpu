@@ -32,6 +32,8 @@ import { fleet } from "../fleet";
 import { ourLook } from "../targeting";
 import type { DroneOsdState } from "../ui/drone-osd";
 import { ARMING_DISABLED_NAMES } from "../drone/fc/arming";
+import { AIRFRAME_PRESETS } from "../drone/presets";
+import type { DroneVisual } from "../net/proto";
 import { freshBattery } from "../drone/battery";
 import { shipPose } from "./carriers";
 import { clamp } from "./util";
@@ -634,7 +636,41 @@ declare module "../controls" {
     droneOsdState: typeof droneOsdState;
     droneLens: typeof droneLens;
     droneSound: typeof droneSound;
+    droneNet: typeof droneNet;
   }
+}
+
+/** (DS11) What the room sees of a drone: its airframe's index, its rotors over their hover, its props, its wash; armed; its sticks as
+ *  the samples carry a craft's commands (pitch nose up +, the radio's forward +: turned). Pure (tests). */
+export function droneNetOf(R: DroneRun): {
+  drone: DroneVisual;
+  armed: boolean;
+  sticks: { throttle: number; pitch: number; roll: number; yaw: number };
+} {
+  const F = R.flight;
+  const hover = hoverOmegaOf(F.af);
+  const at = AIRFRAME_PRESETS.findIndex((a) => a.id === F.af.id);
+  const w = F.state.air.noise;
+  let wash = 0;
+  // (its rotors' propwash as their voices hear it — audio/drone-voice.ts: a wobble's rise, not its fall —, the mean of the four; the
+  // signed mean, sent first, was below 0 half the time: DSIM-7, 11 Dec 2026)
+  for (let i = 0; i < w.length; i++) wash += Math.max(0, w[i]!) / w.length;
+  return {
+    drone: {
+      preset: Math.max(0, at),
+      rotors: [0, 1, 2, 3].map((i) => Math.max(0, F.state.rotor[i] ?? 0) / hover) as [number, number, number, number],
+      health: [0, 1, 2, 3].map((i) => F.state.propHealth[i] ?? 1) as [number, number, number, number],
+      wash,
+    },
+    armed: F.fc.arming.armed,
+    sticks: { throttle: (R.radio.throttle + 1) / 2, pitch: -R.radio.pitch, roll: R.radio.roll, yaw: R.radio.yaw },
+  };
+}
+
+/** (DS11) The flown drone as the room sees it (ui/netsession.ts's sample); null without it flown. */
+function droneNet(this: CameraController) {
+  const R = flownRun(this);
+  return R ? droneNetOf(R) : null;
 }
 
 /** (DS9) An airframe's hover rotor speed [rad/s] at sea level (each rotor a quarter of its weight). */
@@ -918,6 +954,7 @@ export function installDroneFlight(C: { prototype: CameraController }) {
     droneOsdState,
     droneLens,
     droneSound,
+    droneNet,
     droneSystem,
     droneSetDown,
     droneSetMode,

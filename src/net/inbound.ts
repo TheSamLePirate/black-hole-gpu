@@ -12,8 +12,12 @@
 // dropped, not half-read (the version question: docs/PLAN-RESEAU-DURCISSEMENT.md §4, decision 3).
 
 import type { NetEvent } from "./proto";
+import type { MatchMode } from "../game/match";
 
-const MATCH_MODES = ["coop", "ffa", "teams", "race", "landing", "free"] as const;
+/** every mode a match may have (game/match.ts MatchMode — the record makes a mode added there one to add here: a drone race's
+ *  « drone », left out, had every other page drop the match it was asked to, 11 Dec 2026, e2e drone-room) */
+const MODES_OF: Record<MatchMode, true> = { coop: true, ffa: true, teams: true, race: true, landing: true, free: true, drone: true };
+const MATCH_MODES = Object.keys(MODES_OF);
 const SKILLS = ["easy", "normal", "ace"] as const;
 
 /** a slot of a room (the members' 0…199; the away crafts' from 200 never send) */

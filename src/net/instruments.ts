@@ -120,6 +120,27 @@ export interface InstrumentTraffic {
  *  not taking it); the probe's gap to the basket along the hose and off it [m], the closing speed [m/s], the hose
  *  pushed in [m] (locked) and its flow range and breakaway [m]; the pod's lights; the contacts and the misses; the
  *  tanker's distance [m]. */
+/** (PLAN-DRONE-SIM-AAA DS11) The flown drone for the crew (its OSD's — ui/drone-osd.ts DroneOsdState): its airframe, armed, its mode
+ *  (Betaflight's word: ACRO, ANGL, HOR — a photo drone's own), why it will not arm, its pack (voltage, cells, drawn, a photo drone's
+ *  %), its throttle, its height over its take-off and its speed, its time armed, its props, its way home, its race. */
+export interface InstrumentDrone {
+  airframe: string;
+  armed: boolean;
+  mode: string;
+  why: string[];
+  voltage: number;
+  cells: number;
+  usedMah: number;
+  pct: number | null;
+  throttle: number;
+  heightM: number;
+  groundMs: number;
+  armedS: number;
+  props: number[];
+  homeM: number | null;
+  race: { status: "wait" | "run" | "done"; lap: number; laps: number; clock: number; gate: number; gates: number } | null;
+}
+
 export interface InstrumentAar {
   stage: "join" | "hose";
   phase: string;
@@ -203,6 +224,8 @@ export interface InstrumentSnapshot extends InstrumentSpace {
   sun?: { lat: number; lon: number } | null;
   /** the air-to-air refuelling engaged (absent: none, or an older pilot) */
   aar?: InstrumentAar | null;
+  /** (DS11) the flown drone (absent: another craft, or an older pilot) */
+  drone?: InstrumentDrone | null;
   /** the A320's FCU and FMA (PLAN-CREW-COCKPIT CK2 — controller/fcu-acts.ts): its windows, lamps and modes; absent: not the A320 */
   fcu?: FcuState | null;
   /** an aircraft's systems (PLAN-CREW-COCKPIT CK3): the A320's ECAM — its E/WD's warnings and procedures, its memos, the STATUS page,
@@ -388,6 +411,40 @@ function readAar(x: unknown): InstrumentAar | null {
     contacts: Math.max(0, Math.round(num(x.contacts) ?? 0)),
     misses: Math.max(0, Math.round(num(x.misses) ?? 0)),
     dist: opt(x.dist),
+  };
+}
+
+const RACE_STATUS = new Set(["wait", "run", "done"]);
+/** (DS11) The drone's block read: its numbers finite and bounded, its words capped. */
+function readDroneBlock(x: unknown): InstrumentDrone | null {
+  if (!record(x) || !finite(x.voltage) || !finite(x.heightM)) return null;
+  const box = (v: unknown, lo: number, hi: number, d = 0) => Math.min(hi, Math.max(lo, num(v) ?? d));
+  const r = record(x.race) && RACE_STATUS.has(x.race.status as string) ? x.race : null;
+  return {
+    airframe: label(x.airframe, 24),
+    armed: x.armed === true,
+    mode: label(x.mode, 12),
+    why: Array.isArray(x.why) ? x.why.slice(0, 4).map((w) => label(w, 24)) : [],
+    voltage: box(x.voltage, 0, 60),
+    cells: Math.round(box(x.cells, 1, 12, 4)),
+    usedMah: box(x.usedMah, 0, 1e5),
+    pct: finite(x.pct) ? box(x.pct, 0, 100) : null,
+    throttle: box(x.throttle, 0, 1),
+    heightM: box(x.heightM, -1e4, 1e5),
+    groundMs: box(x.groundMs, 0, 500),
+    armedS: box(x.armedS, 0, 1e6),
+    props: Array.isArray(x.props) ? x.props.slice(0, 8).map((h) => box(h, 0, 1, 1)) : [],
+    homeM: finite(x.homeM) ? box(x.homeM, 0, 1e7) : null,
+    race: r
+      ? {
+          status: r.status as "wait" | "run" | "done",
+          lap: Math.round(box(r.lap, 0, 99)),
+          laps: Math.round(box(r.laps, 1, 99, 1)),
+          clock: box(r.clock, 0, 1e5),
+          gate: Math.round(box(r.gate, 0, 99)),
+          gates: Math.round(box(r.gates, 1, 99, 1)),
+        }
+      : null,
   };
 }
 
@@ -666,6 +723,7 @@ export function readInstruments(x: unknown): InstrumentSnapshot | null {
         }
       : null,
     ...(x.aar !== undefined ? { aar: readAar(x.aar) } : {}),
+    ...(x.drone !== undefined ? { drone: readDroneBlock(x.drone) } : {}),
     sun: place(x.sun) ? { lat: (x.sun as { lat: number }).lat, lon: (x.sun as { lon: number }).lon } : null,
     caps:
       record(x.caps) && Array.isArray(x.caps.fam)

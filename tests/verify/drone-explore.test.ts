@@ -8,7 +8,10 @@ import { hasGps } from "../../src/drone/airframe";
 import { droneApi } from "../../src/drone/api";
 import { deepestContact, newContact, sphereContact } from "../../src/drone/colliders";
 import { collisionSpheres } from "../../src/drone/flight";
-import { FPV5_FREESTYLE } from "../../src/drone/presets";
+import { AIRFRAME_PRESETS, FPV5_FREESTYLE } from "../../src/drone/presets";
+import { hoverOmegaOf } from "../../src/controller/droneflight";
+import { kindIndex, kindOf } from "../../src/controller/netcraft";
+import { decodeCraft, emptyVisual, encodeCraft, F_ARMED } from "../../src/net/proto";
 import { PidController } from "../../src/drone/fc/pid";
 import { maxRate } from "../../src/drone/fc/rates";
 import { airframeOf, fcConfigOf, presetOf, TUNING_NUMBERS, tuningChanges, tuningFrom } from "../../src/drone/tuning";
@@ -47,7 +50,11 @@ import { type ExploreAction, explore } from "./explorer";
 //          the views' heading its nose's;
 //   DSIM-C:COLLIDE (DS4) — the world's solids (a packed scene: the drone starts in a courtyard closed by 30 m-thick walls, the game's
 //          own scene contact — scenery-contact.ts, drone/world-colliders.ts) are never gone through: its centre never inside a wall,
-//          whatever it flies into; its props' health in [0, 1], all new after a relaunch.
+//          whatever it flies into; its props' health in [0, 1], all new after a relaunch;
+//   DSIM-7:NET (DS11) — what the room is sent of the drone (controller/droneflight.ts droneNet, controller/netcraft.ts netOwnState):
+//          nothing while it is not flown; flown, its place the drone's (within 5 cm — not the jet's it was taken from), armed as its
+//          controller is, its airframe its own, its rotors over their hover and its props its flight's, within the wire's bounds, and
+//          read back from the wire (net/proto.ts) as the drone.
 
 // (5: taken, the boot grace passed, armed, the throttle up — airborne — and one entry more there)
 const DEPTH = Math.max(5, Number(process.env.EXPLORE_DEPTH ?? 5));
@@ -339,6 +346,61 @@ function check(w: W, told: string, before?: unknown): { id: string; why: string 
     if (settled && action === "relaunch" && flown && F.state.propHealth.some((h) => h !== 1))
       out.push({ id: "DSIM-C:COLLIDE", why: "relaunched with a damaged prop" });
   }
+  // DSIM-7 (DS11)
+  out.push(...netCheck(c, flown));
+  return out;
+}
+
+/** DSIM-7:NET — what the room is sent of the drone: nothing unless it is flown; flown, its place the drone's (not the jet's), armed as
+ *  its controller is, its airframe its own, its rotors over their hover and its props as its flight's, within the wire's bounds — and
+ *  read back from the wire as the drone, its rotors within their step. */
+function netCheck(c: Run["c"], flown: boolean): { id: string; why: string }[] {
+  const out: { id: string; why: string }[] = [];
+  const bad = (why: string) => out.push({ id: "DSIM-7:NET", why });
+  const N = c.droneNet();
+  const R_ = c.droneRun;
+  if (!flown) {
+    if (N) bad("a drone's visual sent while it is not flown");
+    return out;
+  }
+  if (!N || !R_) return bad("the drone flown, nothing to send"), out;
+  const F = R_.flight;
+  if (N.armed !== F.fc.arming.armed) bad(`sent ${N.armed ? "armed" : "disarmed"}, its controller ${F.fc.arming.armed ? "armed" : "not"}`);
+  if (AIRFRAME_PRESETS[N.drone.preset]?.id !== F.af.id) bad(`its airframe sent as ${N.drone.preset}, flown ${F.af.id}`);
+  const own = c.netOwnState();
+  const p = F.position();
+  const off = own ? Math.hypot(own.p[0] - p[0], own.p[1] - p[1], own.p[2] - p[2]) : Infinity;
+  if (!own || own.frame !== 0 || own.body !== 0 || !(off < 0.05)) bad(`its place sent ${off.toFixed(2)} m from the drone`);
+  const hover = hoverOmegaOf(F.af);
+  N.drone.rotors.forEach((x, i) => {
+    if (!(x >= 0 && x <= 6.5535)) bad(`rotor ${i} sent at ${x} of its hover`);
+    if (Math.abs(x - Math.max(0, F.state.rotor[i] ?? 0) / hover) > 1e-9)
+      bad(`rotor ${i} sent ${x}, its flight's ${F.state.rotor[i]! / hover}`);
+  });
+  N.drone.health.forEach((h, i) => {
+    if (h !== F.state.propHealth[i]) bad(`prop ${i} sent ${h}, its flight's ${F.state.propHealth[i]}`);
+  });
+  if (!(N.drone.wash >= 0 && Number.isFinite(N.drone.wash))) bad(`its wash ${N.drone.wash}`);
+  if (!(N.sticks.throttle >= 0 && N.sticks.throttle <= 1)) bad(`its throttle ${N.sticks.throttle}`);
+  const s = decodeCraft(
+    encodeCraft({
+      slot: 0,
+      seq: 0,
+      t: 1,
+      frame: 0,
+      body: 0,
+      kind: kindIndex("drone"),
+      flags: N.armed ? F_ARMED : 0,
+      p: (own?.p ?? [0, 0, 0]) as [number, number, number],
+      v: [0, 0, 0],
+      q: [0, 0, 0, 1],
+      w: [0, 0, 0],
+      a: [0, 0, 0],
+      vis: { ...emptyVisual(), ...N.sticks, drone: N.drone },
+    }),
+  );
+  if (!s || kindOf(s.kind) !== "drone" || !s.vis.drone) bad("its sample not read back as a drone");
+  else if (s.vis.drone.rotors.some((x, i) => Math.abs(x - Math.min(6.5535, N.drone.rotors[i]!)) > 0.5e-4)) bad("its rotors not read back");
   return out;
 }
 
@@ -1233,6 +1295,60 @@ describe("the explorer's witnesses (rule 3)", () => {
     v.run.c.codes.delete("KeyW");
     expect(bad).toEqual([]);
     expect(v.run.c.droneRun!.flight.hits.count).toBeGreaterThan(0);
+  });
+
+  test("DSIM-7's witnesses: a sample off the drone — its place the jet's, its arming, its airframe, a rotor, sent parked — seen; as sent, none", () => {
+    const w = setup();
+    w.d.fly();
+    w.run.fly(5.2);
+    w.run.c.droneArm(true);
+    w.run.fly(0.3);
+    w.run.c.pilot.throttle = 0.6;
+    w.run.fly(0.6);
+    const c = w.run.c;
+    const ids = () =>
+      check(w, "wait:settled")
+        .filter((x) => x.id === "DSIM-7:NET")
+        .map((x) => x.why);
+    // (as sent: nothing)
+    expect(ids()).toEqual([]);
+    const real = c.droneNet.bind(c);
+    const realOwn = c.netOwnState.bind(c);
+    try {
+      // (each defect injected alone, seen)
+      c.droneNet = () => ({ ...real()!, armed: !real()!.armed });
+      expect(ids().join(" ")).toContain("sent disarmed");
+      c.droneNet = () => ({ ...real()!, drone: { ...real()!.drone, preset: 1 } });
+      expect(ids().join(" ")).toContain("its airframe sent as 1");
+      c.droneNet = () => ({ ...real()!, drone: { ...real()!.drone, rotors: [0, 0, 0, 0] } });
+      expect(ids().join(" ")).toContain("rotor 0 sent 0");
+      c.droneNet = () => ({ ...real()!, drone: { ...real()!.drone, health: [1, 1, 0.5, 1] } });
+      expect(ids().join(" ")).toContain("prop 2 sent 0.5");
+      c.droneNet = () => ({ ...real()!, sticks: { ...real()!.sticks, throttle: 1.5 } });
+      expect(ids().join(" ")).toContain("its throttle 1.5");
+      c.droneNet = real;
+      // (its place the jet's: 12 m off)
+      c.netOwnState = () => {
+        const o = realOwn()!;
+        return { ...o, p: [o.p[0] + 12, o.p[1], o.p[2]] };
+      };
+      expect(ids().join(" ")).toContain("its place sent 12.00 m from the drone");
+      c.netOwnState = realOwn;
+      expect(ids()).toEqual([]);
+      // (parked: nothing may be sent)
+      w.run.c.s.vessel = "f35";
+      w.run.fly(0.3);
+      expect(check(w, "jet:settled").filter((x) => x.id === "DSIM-7:NET")).toEqual([]);
+      c.droneNet = () => ({
+        drone: { preset: 0, rotors: [0, 0, 0, 0], health: [1, 1, 1, 1], wash: 0 },
+        armed: false,
+        sticks: { throttle: 0, pitch: 0, roll: 0, yaw: 0 },
+      });
+      expect(check(w, "jet:settled").map((x) => x.why)).toContain("a drone's visual sent while it is not flown");
+    } finally {
+      c.droneNet = real;
+      c.netOwnState = realOwn;
+    }
   });
 
   test("the negative witness: a quiet world (no entry) breaks nothing", () => {

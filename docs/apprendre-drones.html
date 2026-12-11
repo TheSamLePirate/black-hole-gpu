@@ -66,6 +66,7 @@ svg text{font-family:system-ui,sans-serif;fill:var(--fg)}
   <a href="#l6">6 · Whoop, cinewhoop, 7″</a>
   <a href="#l7">7 · Les courses</a>
   <a href="#l8">8 · En vol, le défi noté</a>
+  <a href="#l9">9 · À plusieurs</a>
   <b>Aide-mémoire</b>
   <a href="#touches">Les touches</a>
   <a href="#modes">Les modes</a>
@@ -543,6 +544,32 @@ __bh.drone.state().lesson;    // id, title, step/steps, say (ce que l'étape dem
 <p>TARS : outil <code>drone</code>, actions <code>lessons</code>, <code>lesson</code> (<code>lesson</code>), <code>lesson_stop</code>. TARS ne tient jamais les manches : c’est vous qui volez.</p></details>
 <div class="box ok"><b>Réussi quand</b>Les cinq leçons finies ; « Se poser sur la cible » au-dessus de 80. (Le pilote de test de l’e2e, sans vent : 100, 95 et 99 sur les trois qu’il vole.)</div>
 <div class="box warn"><b>Erreurs</b>Monter trop haut à « Montez à 2 m » : l’étape attend la hauteur à 0,5 m près, tenue 2 s · descendre vite sur la cible : la douceur compte autant que la précision, et un drone qui glisse au contact perd l’immobilité · faire le flip trop bas : la hauteur perdue se paie, et le sol aussi.</div>
+</section>
+
+<section id="l9">
+<h2>Leçon 9 — À plusieurs : la salle, la course de drones</h2>
+<p class="lead">Voler avec les autres pilotes d’une salle : les voir, les entendre, courir contre eux.</p>
+<h3>À comprendre</h3>
+<ul>
+<li><b>Le drone dans une salle</b> (menu → « En réseau ») : votre drone est envoyé aux autres comme leurs appareils le sont — sa place, son attitude, armé ou non, le régime de ses quatre moteurs, ses hélices et son châssis. Ils le voient avec <b>son propre modèle</b> (un whoop reste un whoop) et l’<b>entendent</b> à moins de 300 m, la même voix que le vôtre, placée là où il est.</li>
+<li><b>4 pilotes par salle</b> au plus, drones compris. On ne monte pas dans le drone d’un autre.</li>
+<li><b>La course de salle</b> : un pilote ouvre le panneau de la salle, onglet <b>Match</b>, mode « Course de drones », un parcours (la piste du Bourget, le Champ-de-Mars), « Lancer ». Un compte à rebours de 8 s sur l’horloge de la salle, puis chaque page pose son drone sur le parcours, désarmé, une batterie neuve : le premier pilote au milieu, les autres à 2 m de part et d’autre.</li>
+<li><b>Chacun son chrono</b> : il part à sa ligne de départ, comme en course seule, et sa propre page juge ses portes. Son temps et ses tours sont envoyés ; les autres pages le <b>confirment</b> (le bon nombre de tours, chacun un vrai temps, leur somme égale au total). Un temps qui ne se confirme pas compte « pas arrivé », comme les tours volés par la démonstration.</li>
+<li><b>La console Crew</b> d’un équipier qui suit un pilote de drone montre une carte <b>DRONE</b> : armé ou pourquoi non, le mode, la batterie (verte, orange sous 3,5 V par élément, rouge sous 3,3 V), la hauteur et la vitesse, le temps armé, la course, les hélices et les gaz.</li>
+</ul>
+<h3>La recette, à deux (comme l’e2e la vole)</h3>
+<ol class="steps">
+<li>Ana, un appareil au Bourget, ouvre « En réseau » et crée une salle ; Ben la rejoint par son code.</li>
+<li>Ana : onglet <b>Match</b> → mode « Course de drones » → « La piste du Bourget » → « Lancer le match ». Le compte à rebours tourne chez les deux.</li>
+<li>À « GO », chacun trouve son drone posé sur la ligne, l’autre drone 2 m à côté. En Angle, <b>A</b> arme.</li>
+<li>Chacun vole ses trois tours. Quand les deux ont fini, le classement s’affiche chez les deux : le meilleur total d’abord.</li>
+</ol>
+<details open><summary>Par <code>__bh</code></summary>
+<pre>__bh.net.match.start("drone", "bourget");   // une course de drones pour la salle (un pilote la lance)
+__bh.net.match.phase;                       // "countdown", "run", "over"
+__bh.camera.droneNet();                     // ce que la salle reçoit du drone : châssis, moteurs, hélices, armé, manches</pre></details>
+<div class="box ok"><b>Réussi quand</b>Une course à deux finie, les deux temps confirmés et le même classement sur les deux pages.</div>
+<div class="box warn"><b>Erreurs</b>Lancer la démonstration pendant une course de salle : vos tours ne comptent pas · croire qu’on part tous au même instant : chacun part quand il passe la ligne, c’est son total qui compte.</div>
 </section>
 
 <section id="touches">

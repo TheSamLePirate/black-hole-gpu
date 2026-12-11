@@ -1294,7 +1294,7 @@ export class ShipRenderer {
     // (G4-3D, animations: the word under its pose group's eighths — ship.wgsl jetAo; a moving part's vertices: no levels of detail,
     // their simplification would weld parts that move apart)
     let moving = false;
-    if (key.startsWith("gis:") || key === "drone")
+    if (key.startsWith("gis:") || key === "drone" || key.startsWith("drone:"))
       for (let i = 0; i < verts.length; i += 10) {
         const m = verts[i + 6]!;
         const gis = isGisMaterial(m);
@@ -2973,7 +2973,9 @@ export class ShipRenderer {
         this.instData.set(rec, (parts + A320_LIVERY_REC) * INST_FLOATS);
         if (i === 0 && this.flown) this.a320Now = { mats, props: R?.props ?? A320_REST.props };
         if (i > 0 && it.thrust) lit.push({ id: "a320", R: it.R, t: it.t, thrust: it.thrust, exit: null });
-      } else if (i > 0 && it.thrust && !isTraffic(it.id)) lit.push({ id: it.id, R: it.R, t: it.t, thrust: it.thrust, exit: null });
+      } else if (i > 0 && it.thrust && !isTraffic(it.id) && VESSELS[it.id as VesselId])
+        // (a craft's own jets: a mesh of the game's own — another's drone, `drone:<airframe>` — has none: DS11, 11 Dec 2026)
+        lit.push({ id: it.id as VesselId, R: it.R, t: it.t, thrust: it.thrust, exit: null });
       // (a missile: its fins' record — their deflections, the hinge's station and roll —, its motor's plume)
       const shape = MISSILE_SHAPES[it.id as MissileMeshId];
       if (shape) {

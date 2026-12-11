@@ -26,6 +26,8 @@ const GOOD: Record<string, Record<string, unknown>[]> = {
   match: [
     { kind: "match", m: match() },
     { kind: "match", m: { ...match(), mode: "teams", teams: { 0: 0, 1: 1 } } },
+    // (DS11: a drone race — its course a drone's)
+    { kind: "match", m: { ...match(), mode: "drone", def: "bourget" } },
   ],
   matchEnd: [{ kind: "matchEnd", id: "0-12", ranking: [{ slot: 0, name: "Ana", line: "3 kills" }] }, { kind: "matchEnd" }],
   cs: [

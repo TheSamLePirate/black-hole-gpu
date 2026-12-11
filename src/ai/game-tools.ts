@@ -3396,7 +3396,7 @@ export function gameTools(h: GameHost): Tool[] {
         lesson: { type: "string", description: "lesson: the lesson's id (lessons lists them: hover, square, slalom, flip, land)" },
         on: { type: "boolean" },
         mode: { type: "string", enum: ["angle", "horizon", "acro", "slow", "normal", "sport", "atti"] },
-        deg: { type: "number", description: "gimbal: a photo drone's camera tilt [°], −90 (down) to 60 (up)" },
+        deg: { type: "number", minimum: -90, maximum: 60, description: "gimbal: a photo drone's camera tilt [°], −90 (down) to 60 (up)" },
         name: { type: "string", description: "profile_*: the profile's name" },
         text: { type: "string", description: "import_diff: the Betaflight CLI diff's text" },
       },
