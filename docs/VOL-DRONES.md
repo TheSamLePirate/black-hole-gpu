@@ -526,6 +526,11 @@ l'ont, **sauf le tiny whoop** : sa carte n'a pas de baromètre. Les drones photo
 Armé au sol avec l'interrupteur déjà mis, il n'engage qu'une fois les gaz montés : l'OSD dit alors « ALT HOLD : MONTEZ LES GAZ
 POUR L'ENGAGER ». Gaz à zéro, Betaflight ne bouge rien : on ne peut pas poser le drone à zéro sous ALT HOLD. On le coupe d'abord.
 
+**À la Parrot Flypad** (ou tout manche de gaz qui revient au centre) : armer manche gauche en bas (A), **R1** pour ALT HOLD, puis
+lâcher le manche — au centre, ALT HOLD s'engage au sol et le drone y reste ; pousser pour monter (5 m/s au plus), lâcher pour tenir.
+Engagé en pleine montée, il dépasse sa hauteur de ce que sa vitesse l'emporte (≈ 13 m à 17 m/s), puis y revient à 5 m/s : c'est
+la loi de Betaflight. Le stationnaire de chaque châssis est réglé par le jeu (`hoverPwmOf`) : le manche centré est le stationnaire.
+
 **La carte tactique (DS13).** À droite de l'OSD, au milieu, une carte ronde : le sol (OpenStreetMap, assombri), le drone au
 centre, **cap en haut** (le N tourne autour), sa **trace** colorée par sa hauteur au-dessus du décollage (verte au sol, jaune puis
 rouge vers 120 m, bleue sous le point de départ), son point de départ **H**, les portes d'une course ou d'une leçon (la prochaine
@@ -664,7 +669,7 @@ réécrite d'après ses nombres et son comportement, sans code copié. Une tâch
 | Partie | Loi et nombres |
 |---|---|
 | Engagement (`Arming.onRx`) | armé, l'interrupteur `altHold`, une altitude lue (un baromètre : `hasBaro`, tous sauf le tiny whoop), les gaz montés depuis l'armement ; force Angle (le drapeau de la boucle précédente, comme Betaflight) |
-| Stationnaire | capturé des gaz à l'engagement (`hover_throttle` 0 dans le jeu), borné 1 100–1 700 µs |
+| Stationnaire | `ap_hover_throttle` réglé pour chaque châssis comme le ferait son constructeur (`hoverPwmOf` : le gaz du mixeur de Betaflight qui donne aux moteurs le rapport cyclique d'un stationnaire, `hoverDuty`, à 3,8 V par élément ; en µs de la voie des gaz, centre de la zone morte : 1 234 µs pour le 5″) ; à 0 (une configuration donnée sans lui), capturé des gaz à l'engagement, borné 1 100–1 700 µs. Avant (DS13, premier jet) il était toujours capturé : engagé manche centré (la Flypad, 50 %), le drone montait sans fin |
 | Consigne | le manche des gaz hors d'une zone morte de 20 % autour du stationnaire : ±`alt_hold_climb_rate` 5 m/s ; rien gaz à zéro (« throttle low ») |
 | Régulateur | P 30 × 0,018, I 30 × 0,005 (borné à 150 µs, relâché ×0,1 au-delà de 2 m d'écart), D 30 × 0,03 (renforcé au-delà de 5 m/s), A 30 × 0,006, F 30 × 0,02 ; P borné à ±vmax·D ; divisé par cos(inclinaison) (0,5 au plus) |
 | Sortie | 1 100–1 900 µs, ramenée sur `min_check` 1 050 ; remplace les gaz du mixeur après le launch control (`MixerInput.autopilotThrottle`) |

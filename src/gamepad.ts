@@ -7,6 +7,8 @@
 //   D-pad ◀ ▶  previous / next target   ▲ ▼  closer / farther
 //   View  run / pause time            Menu  settings
 
+import { FLYPAD_ID, flypadLink } from "./input/flypad";
+
 /** Discrete actions (edge-triggered buttons), handled by the app. */
 export type PadAction =
   | "focus"
@@ -191,17 +193,29 @@ export class GamepadInput {
    *  it, not read here as a pad too. */
   claimed: (g: Gamepad) => boolean = () => false;
 
-  /** Every pad the browser exposes, plus the WebHID ones. */
+  /** Every pad the browser exposes, plus the WebHID ones and the Flypad shared by Flypad Studio (input/flypad.ts — when linked). */
   list(): Gamepad[] {
     const native = typeof navigator !== "undefined" && navigator.getGamepads ? [...navigator.getGamepads()] : [];
-    return [...native.filter((p): p is Gamepad => !!p && p.connected), ...(this.hid.pads as unknown as Gamepad[])];
+    const fly = flypadLink.read();
+    return [
+      ...native.filter((p): p is Gamepad => !!p && p.connected),
+      ...(this.hid.pads as unknown as Gamepad[]),
+      ...(fly ? [fly as unknown as Gamepad] : []),
+    ];
   }
 
   /** The first connected pad with the standard mapping (or any pad), or null — the ones read through a
    *  profile left out (a HOTAS once read here as a pad, its axes at random). */
   private pad(): Gamepad | null {
     const pads = this.list().filter((p) => !this.claimed(p));
-    const pad = pads.find((p) => p.index === this.index) ?? pads.find((p) => p.mapping === "standard") ?? pads[0] ?? null;
+    // (the Flypad first while it is linked: the player turned it on — an Xbox pad left on beside it had taken its place, e2e
+    // flypad 11 Dec 2026)
+    const pad =
+      pads.find((p) => p.id === FLYPAD_ID) ??
+      pads.find((p) => p.index === this.index) ??
+      pads.find((p) => p.mapping === "standard") ??
+      pads[0] ??
+      null;
     this.index = pad ? pad.index : -1;
     return pad;
   }

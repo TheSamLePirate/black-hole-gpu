@@ -4673,6 +4673,17 @@ export const SCHEMA: ControlDef[] = [
     help: "Where a game pad's throttle is for the FPV drone: its right trigger, or the throttle's stick of the stick mode.",
     keywords: "drone fpv throttle trigger stick gamepad",
   },
+  // (the Parrot Flypad — input/flypad.ts: Sam's, 11 Dec 2026)
+  {
+    key: "flypad",
+    type: "toggle",
+    section: "game",
+    group: "Controllers",
+    label: "Parrot Flypad (Flypad Studio)",
+    effect: "none",
+    help: "Reads the Parrot Flypad shared by the Flypad Studio app (macOS) on this computer or the local network, as a game pad: its sticks, A, B, 1 (X), 2 (Y), L1 / R1 (LB / RB), L2 / R2 (LT / RT, pressed or not), Start (Menu). Its address: ws://localhost:4747/ws, or the one set by __bh.flypad.connect(url). On the drone its throttle is its left stick.",
+    keywords: "flypad parrot controller gamepad bluetooth flypad studio websocket pad",
+  },
   // (DS13: the drone's tactical map — ui/drone-map.ts)
   {
     key: "droneMap",

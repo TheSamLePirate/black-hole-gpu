@@ -195,6 +195,14 @@ export default {
   "⇞ · ⇟ · F (photo drone)": "⇞ · ⇟ · F (drone photo)",
   // (DS13: ALT HOLD, the pad's layout, the tactical map)
   "T · M (drone)": "T · M (drone)",
+  // (the Parrot Flypad — input/flypad.ts)
+  Controllers: "Manettes",
+  "Parrot Flypad (Flypad Studio)": "Parrot Flypad (Flypad Studio)",
+  "Reads the Parrot Flypad shared by the Flypad Studio app (macOS) on this computer or the local network, as a game pad: its sticks, A, B, 1 (X), 2 (Y), L1 / R1 (LB / RB), L2 / R2 (LT / RT, pressed or not), Start (Menu). Its address: ws://localhost:4747/ws, or the one set by __bh.flypad.connect(url). On the drone its throttle is its left stick.":
+    "Lit la manette Parrot Flypad partagée par l'app Flypad Studio (macOS) sur cet ordinateur ou le réseau local, comme une manette de jeu : ses manches, A, B, 1 (X), 2 (Y), L1 / R1 (LB / RB), L2 / R2 (LT / RT, enfoncés ou non), Start (Menu). Son adresse : ws://localhost:4747/ws, ou celle donnée par __bh.flypad.connect(url). Sur le drone, ses gaz sont son manche gauche.",
+  "Flypad connected: a game pad": "Flypad connectée : une manette de jeu",
+  "Flypad: Flypad Studio has lost the pad": "Flypad : Flypad Studio a perdu la manette",
+  "Flypad: Flypad Studio no longer answers": "Flypad : Flypad Studio ne répond plus",
   "The FPV drone: its ALT HOLD (Betaflight's — on, armed, the throttle raised once: the height held, the throttle stick climbs or descends about its middle; no barometer on the tiny whoop) · its tactical map full screen (its trace coloured by its height, its home, a race's gates)":
     "Le drone FPV : son ALT HOLD (celui de Betaflight — activé, armé, les gaz montés une fois : la hauteur tenue, le manche des gaz monte ou descend autour de son milieu ; pas de baromètre sur le tiny whoop) · sa carte tactique en plein écran (sa trace colorée par sa hauteur, son point de départ, les portes d'une course)",
   "Pad (drone)": "Manette (drone)",

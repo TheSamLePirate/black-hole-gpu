@@ -637,6 +637,8 @@ export interface Settings extends DroneTuning {
    *  edge [m], one of DRONE_MAP_RANGES (the pad's D-pad ← →) */
   droneMap: boolean;
   droneMapRange: number;
+  /** the Parrot Flypad as a pad, read from Flypad Studio on the network (input/flypad.ts; its address kept in the browser) */
+  flypad: boolean;
 }
 
 export function defaultSettings(): Settings {
@@ -1050,6 +1052,7 @@ export function defaultSettings(): Settings {
     droneThrottle: "trigger",
     droneMap: true,
     droneMapRange: 200,
+    flypad: false,
     ...TUNING_DEFAULTS,
     dynamicResolution: false,
   };
@@ -2504,6 +2507,7 @@ export const SETTING_KIND: Record<keyof Settings, SettingKind> = {
   droneThrottle: "pref",
   droneMap: "pref",
   droneMapRange: "pref",
+  flypad: "pref",
   // (DS6: the pilot's own drone — kept across scenes, never in a save, as a radio's profile is)
   droneRatesType: "pref",
   droneLoopKhz: "pref",

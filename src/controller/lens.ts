@@ -12,6 +12,7 @@ import type { CameraController } from "../controls";
 import { TELE_MIN, clamp } from "./util";
 import { canDriverOverrideFov } from "../camera/optics";
 import { isDroneAction } from "../input/dronepad";
+import { FLYPAD_ID } from "../input/flypad";
 import { freeCameraKeys } from "../input/bindings";
 import { fleet } from "../fleet";
 import { isAircraft, isSpacecraft } from "../vessels";
@@ -234,7 +235,13 @@ function advanceMethod(this: CameraController, dt: number, time?: number): boole
     this.outsideView() !== "free" &&
     !this.padControls.flightOwned(pad.id);
   this.dronePadOut = dronePadOn
-    ? this.dronePad.step(pad!.axes!, pad!.values ?? [], Number(s.droneStickMode) as StickMode, s.droneThrottle)
+    ? this.dronePad.step(
+        pad!.axes!,
+        pad!.values ?? [],
+        Number(s.droneStickMode) as StickMode,
+        // (the Flypad's L2 / R2 are buttons, no travel: its throttle is its stick — input/flypad.ts)
+        pad!.id === FLYPAD_ID ? "stick" : s.droneThrottle,
+      )
     : null;
   if (!dronePadOn) this.dronePad.reset();
   if (this.jetPadOut) for (const a of this.jetPadOut.actions) this.onJetPadAction?.(a.action, a.arg);

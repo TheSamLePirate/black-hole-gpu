@@ -4,6 +4,7 @@
 // loop and filters at the next relaunch or take, said once; the camera at once. The real controller (tests/helpers/flight.ts).
 import { afterAll, afterEach, describe, expect, test } from "bun:test";
 import { droneApi } from "../src/drone/api";
+import { hoverPwmOf } from "../src/drone/fc/controller";
 import { PidController } from "../src/drone/fc/pid";
 import { maxRate } from "../src/drone/fc/rates";
 import { airframeOf, fcConfigOf, TUNING_DEFAULTS, tuningFrom } from "../src/drone/tuning";
@@ -122,7 +123,10 @@ describe("DSIM-6: the airframe, loop and filters at the next relaunch", () => {
     expect(F1).not.toBe(F0);
     expect(F1.af.mass).toBeCloseTo(0.6 + 0.209, 9);
     expect(F1.af).toEqual(airframeOf(tuningFrom(run.c.s)));
-    expect(F1.fc.config).toEqual(fcConfigOf(tuningFrom(run.c.s)));
+    // (DS13: its ALT HOLD hover throttle set for the new airframe — the heavier, the higher)
+    const cfg = fcConfigOf(tuningFrom(run.c.s));
+    expect(F1.fc.config).toEqual({ ...cfg, altHold: { ...cfg.altHold, hoverThrottle: hoverPwmOf(F1.af, cfg) } });
+    expect(F1.fc.config.altHold.hoverThrottle).toBeGreaterThan(F0.fc.config.altHold.hoverThrottle);
     expect(F1.dt).toBeCloseTo(1 / 4000, 12);
     expect(F1.fc.arming.armed).toBe(false);
     expect(d.state()!.tuningPending).toBe(false);

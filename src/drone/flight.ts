@@ -39,7 +39,7 @@ import { type Airframe, hasBaro } from "./airframe";
 import { AltitudeEstimator } from "./altitude";
 import { boxHit, type Collider, deepestContact, floorUnder, MATERIALS, type Material, newContact } from "./colliders";
 import { defaultEnv, newSimState, type SimEnv, type SimState, stepDynamics } from "./dynamics";
-import { type FcConfig, FlightController, gameFcConfig, idleRadio, type Radio } from "./fc/controller";
+import { type FcConfig, FlightController, gameFcConfig, hoverPwmOf, idleRadio, type Radio } from "./fc/controller";
 import { PHOTO_NAV_HZ, type PhotoPilot } from "./photo";
 import { GyroSensor } from "./sensors";
 
@@ -320,9 +320,13 @@ export class DroneFlight {
   constructor(af: Airframe, probe: GroundProbe, place: Placement, config: FcConfig = gameFcConfig()) {
     this.af = af;
     this.probe = probe;
-    this.fc = new FlightController(config);
+    // (DS13: ALT HOLD's hover throttle set for this airframe — a centred stick engaged it at half throttle and climbed on)
+    const baro = hasBaro(af);
+    const cfg =
+      baro && !config.altHold.hoverThrottle ? { ...config, altHold: { ...config.altHold, hoverThrottle: hoverPwmOf(af, config) } } : config;
+    this.fc = new FlightController(cfg);
     this.sensor = new GyroSensor(af.imu, 1e6 / config.looptimeUs);
-    this.baro = hasBaro(af) ? new AltitudeEstimator() : null;
+    this.baro = baro ? new AltitudeEstimator() : null;
     this.state = newSimState(af);
     this.env = defaultEnv();
     this.env.extForce = this.fW;

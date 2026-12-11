@@ -15,7 +15,7 @@
 
 import type { Airframe } from "../airframe";
 import { AltHold, type AltHoldConfig, ALTHOLD_TASK_HZ, defaultAltHoldConfig } from "./althold";
-import { defaultEnv, type SimEnv, type SimState, newSimState, stepDynamics } from "../dynamics";
+import { defaultEnv, hoverDuty, type SimEnv, type SimState, newSimState, stepDynamics } from "../dynamics";
 import { GyroSensor } from "../sensors";
 import { Arming, type ArmingConfig, defaultArmingConfig, noSwitches, type Switches } from "./arming";
 import { defaultGyroConfig, Gyro, type GyroConfig } from "./gyro";
@@ -278,4 +278,49 @@ export class DroneSim {
     const n = Math.round(seconds / this.dt);
     for (let i = 0; i < n; i++) this.step(radio);
   }
+}
+
+/**
+ * (DS13) An airframe's hover throttle as ALT HOLD reads it (ap_hover_throttle [µs]): the mixer's throttle that gives its motors the
+ * duty of a still hover (dynamics.ts hoverDuty) at a pack of `cellV` volts per cell, found by bisection through Betaflight's own
+ * mixer (no PID, level), in the throttle channel's µs (1000 + 1000 × the throttle): Betaflight reads the same value as the centre of
+ * the stick's deadband (the channel's) and as its output's base — the channel's units keep a stick held at the real hover inside the
+ * deadband (the output's, 1272 µs for the 5″, put it under: a slow descent asked, 11 Dec 2026), the integral takes the output's
+ * few µs. Betaflight leaves it to the pilot (1275 µs by default, « set it to your quad's hover »): the game sets it for each
+ * airframe as its builder would — a centred stick (the Flypad, a pad's stick) engaged ALT HOLD at half throttle and climbed on.
+ */
+export function hoverPwmOf(af: Airframe, config: FcConfig, env: SimEnv = defaultEnv(), cellV = 3.8): number {
+  const target = hoverDuty(af, env, cellV * af.battery.cells).duty;
+  const pid = [0, 1, 2].map(() => ({ P: 0, I: 0, D: 0, F: 0, Sum: 0 }));
+  const dutyAt = (t: number) => {
+    const m = new Mixer(config.mixer, config.looptimeUs);
+    const out = m.step(
+      {
+        pid,
+        rcThrottle: t,
+        armed: true,
+        airmode: config.arming.airmode,
+        launchControl: false,
+        launchControlPitchOnly: false,
+        crashFlip: false,
+        rcDeflection: [0, 0, 0],
+        gyro: [0, 0, 0],
+        cosTilt: 1,
+        minMotorHz: 1e6,
+        throttleRaised: true,
+        timeUs: 0,
+        autopilotThrottle: t,
+      },
+      null,
+    );
+    return dutyOf(out[0]!);
+  };
+  let lo = 0,
+    hi = 1;
+  for (let i = 0; i < 30; i++) {
+    const mid = (lo + hi) / 2;
+    if (dutyAt(mid) < target) lo = mid;
+    else hi = mid;
+  }
+  return Math.round(1000 + ((lo + hi) / 2) * 1000);
 }

@@ -479,6 +479,17 @@ ce détail et n'ont pas changé.
 - **Ouvert** : la carte Crew n'est vue que par ses tests unitaires (aucun e2e avec un écran d'équipage suivant un drone) ; les
   captures de la leçon 9 ne sont pas encore dans la page illustrée.
 
+## 11 déc. 2026 — La leçon 10 à la Parrot Flypad ; ALT HOLD qui tient à manche centré (branche `drone-sim`)
+
+- **Nouveau** : le geste de la leçon 10 de [VOL-DRONES](../VOL-DRONES.md) à la Flypad (ou tout manche de gaz qui revient au
+  centre) — armer manche en bas (A), R1 pour ALT HOLD, lâcher le manche : il s'engage au sol et le drone y reste ; pousser pour
+  monter, lâcher pour tenir.
+- **Revolé** : par l'e2e `flypad` sur kerr-mini (run `20261211-200309-flypad`, 15 contrôles) — engagé au sol il reste (0,1 m),
+  le manche monte à 3,7 m/s (≤ 5), lâché il tient 9,7 → 9,6 m en 3 s.
+- **Corrigé** : avant ce lot, ALT HOLD engagé manche centré montait sans fin (le stationnaire pris à 50 % des gaz) ; la recette de
+  DS13 à la manette Xbox (gâchette tenue) n'en dépendait pas.
+- **Ouvert** : la page illustrée `apprendre-drones.html` n'a pas de capture à la Flypad.
+
 ## 11 déc. 2026 — Le cours des drones : la leçon 10, ALT HOLD et la carte ; toute la manette (PLAN-DRONE-SIM-AAA DS13, branche `drone-sim`)
 
 - **Nouveau** : la leçon 10 de [VOL-DRONES](../VOL-DRONES.md) et de [apprendre-drones.html](../apprendre-drones.html) — ALT HOLD

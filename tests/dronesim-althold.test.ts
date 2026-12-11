@@ -7,7 +7,7 @@ import { afterAll, afterEach, describe, expect, test } from "bun:test";
 import { AltitudeEstimator, GAME_BARO } from "../src/drone/altitude";
 import { hasBaro } from "../src/drone/airframe";
 import { droneApi } from "../src/drone/api";
-import { idleRadio, type Radio } from "../src/drone/fc/controller";
+import { gameFcConfig, hoverPwmOf, idleRadio, type Radio } from "../src/drone/fc/controller";
 import { AltHold, altHoldStickThrottle, defaultAltHoldConfig } from "../src/drone/fc/althold";
 import { DroneFlight } from "../src/drone/flight";
 import { AIRFRAME_PRESETS, CINEWHOOP_3, FPV5_FREESTYLE, LONGRANGE_7, WHOOP_65 } from "../src/drone/presets";
@@ -559,5 +559,55 @@ describe("ALT HOLD's switch in the game (mutation witnesses)", () => {
     const n0 = R.trail!.length;
     run.fly(1);
     expect(R.trail!.length - n0).toBeLessThanOrEqual(11);
+  });
+});
+
+describe("ALT HOLD's hover throttle set for each airframe (the Flypad's centred stick — DS13)", () => {
+  test("engaged climbing at 55 % throttle (a centred stick): it overshoots, then comes back to its height and holds it", () => {
+    for (const af of [FPV5_FREESTYLE, CINEWHOOP_3, LONGRANGE_7]) {
+      const d = new DroneFlight(af, () => 80, { lat: 48.85 * DEG, lon: 2.3 * DEG, heading: 0 });
+      const r = idleRadio();
+      r.switches.angle = true;
+      const fly = (s: number) => {
+        for (let i = 0; i < s * 60; i++) d.advance(1 / 60, r);
+      };
+      fly(6);
+      r.switches.arm = true;
+      fly(0.3);
+      r.throttle = 0.1;
+      fly(1.2);
+      const h0 = d.heightOverGround()!;
+      r.switches.altHold = true;
+      fly(0.05);
+      // (the stick let go to its centre — the pad's spring: the channel at the hover, as controller/droneflight.ts writes it)
+      const m = (gameFcConfig().rx.mincheck - 1500) / 500;
+      r.throttle = m + altHoldStickThrottle(0, d.fc.altHold.hover01(), 20, 0) * (1 - m);
+      fly(14);
+      const { lo, hi } = band(d, r, 4);
+      expect(d.fc.arming.altHoldMode).toBe(true);
+      expect(lo).toBeGreaterThan(h0 - 2);
+      expect(hi).toBeLessThan(h0 + 2);
+    }
+  });
+
+  test("hoverPwmOf: within ALT HOLD's bounds, heavier higher; DroneFlight sets it only where a barometer is", () => {
+    const c = gameFcConfig();
+    const h5 = hoverPwmOf(FPV5_FREESTYLE, c);
+    expect(h5).toBeGreaterThan(1150);
+    expect(h5).toBeLessThan(1500);
+    expect(hoverPwmOf({ ...FPV5_FREESTYLE, mass: FPV5_FREESTYLE.mass * 1.3 }, c)).toBeGreaterThan(h5);
+    const d = new DroneFlight(FPV5_FREESTYLE, () => 80, { lat: 0, lon: 0, heading: 0 });
+    expect(d.fc.altHold.hoverPwm()).toBe(h5);
+    expect(d.fc.altHold.c.hoverThrottle).toBe(h5);
+    // (a hover throttle given is kept)
+    const k = new DroneFlight(
+      FPV5_FREESTYLE,
+      () => 80,
+      { lat: 0, lon: 0, heading: 0 },
+      { ...c, altHold: { ...c.altHold, hoverThrottle: 1300 } },
+    );
+    expect(k.fc.altHold.c.hoverThrottle).toBe(1300);
+    const w = new DroneFlight(WHOOP_65, () => 80, { lat: 0, lon: 0, heading: 0 });
+    expect(w.fc.altHold.c.hoverThrottle).toBe(0);
   });
 });

@@ -916,146 +916,172 @@ const DRONE_DOMAIN: Domain = {
     "comparison-flipped:drone/flight.ts:495:DroneFlight.followGround:s.v[2]! < 0":
       "< → <= differs only at a vertical speed of exactly 0, which it sets to 0",
   },
-  mutants: (read) => [
-    ...[
-      "droneStart",
-      "droneInSolid",
-      "droneSetDown",
-      "droneLeave",
-      "droneSystem",
-      "droneArmSay",
-      "droneSetMode",
-      "droneRelaunch",
-      "droneArm",
-      "flownRun",
-      "flownDrone",
-      "droneOsdState",
-      "droneLens",
-    ].flatMap((f) =>
-      // (out, as words: what is only said — the pilot's messages)
-      stepMutants(read, "src/controller/droneflight.ts", f, { words: /onPilotMessage/ }),
+  mutants: (read) =>
+    numbered(
+      distinct([
+        ...[
+          "droneStart",
+          "droneInSolid",
+          "droneSetDown",
+          "droneLeave",
+          "droneSystem",
+          "droneArmSay",
+          "droneSetMode",
+          "droneRelaunch",
+          "droneArm",
+          "flownRun",
+          "flownDrone",
+          "droneOsdState",
+          "droneLens",
+        ].flatMap((f) =>
+          // (out, as words: what is only said — the pilot's messages)
+          stepMutants(read, "src/controller/droneflight.ts", f, { words: /onPilotMessage/ }),
+        ),
+        ...stepMutants(read, "src/controller/release.ts", "releaseFlight").filter((m) => /crashflip|turtle|D\b|D\?/.test(m.before)),
+        // (DS3: the radio and the pad)
+        ...["readRadio", "stickValue", "throttleValue", "radioPreset", "radioChannels"].flatMap((f) =>
+          stepMutants(read, "src/input/radio.ts", f),
+        ),
+        ...["observe", "moved", "canNext", "next", "skip", "profile"].flatMap((f) =>
+          stepMutants(read, "src/input/radio-cal.ts", `RadioCalibration.${f}`, { words: /why|seen/ }),
+        ),
+        ...stepMutants(read, "src/input/dronepad.ts", "DronePad.step"),
+        ...["find", "read", "save", "forget"].flatMap((f) => stepMutants(read, "src/input/radios.ts", `RadioControls.${f}`)),
+        ...stepMutants(read, "src/input/radios.ts", "storedRadios"),
+        ...stepMutants(read, "src/drone/api.ts", "radio"),
+        // (DS4: the collisions, the props, the pack past empty, the turtle and the solids. The shapes' comparisons are all against
+        // continuous measures — distances, depths, heights, a point's side of an edge —: no strictness flips, a flip changes only an
+        // exact tie (the oracle of tests/dronesim-colliders.test.ts judges every contact, ties left out). The same for the response's
+        // depth, normal, force and speed bounds, the rims' tilt, the pack's charge and time constant, a deck's 2 m: not `prop >= 0`)
+        ...["sphereContact", "vertical", "deepestContact", "prism", "frameMap"].flatMap((f) =>
+          stepMutants(read, "src/drone/colliders.ts", f, { flips: false }),
+        ),
+        ...["DroneFlight.collide", "DroneFlight.strike", "rimPoints", "collisionSpheres"].flatMap((f) =>
+          stepMutants(read, "src/drone/flight.ts", f, { continuous: /depth|K\.nz|fn < 0|vt > |speed|L > / }),
+        ),
+        ...stepMutants(read, "src/drone/world-colliders.ts", "worldColliders"),
+        ...["cellOcv", "stepBattery"].flatMap((f) => stepMutants(read, "src/drone/battery.ts", f, { continuous: /soc|tau/ })),
+        ...stepMutants(read, "src/drone/api.ts", "turtle"),
+        ...stepMutants(read, "src/drone/api.ts", "solids", { continuous: /F\.ground\.h/ }),
+        ...stepMutants(read, "src/drone/fc/controller.ts", "gameFcConfig"),
+        // (DS-S20: the pad's right stick the drone's, never the look)
+        ...stepMutants(read, "src/controller/lens.ts", "advanceMethod").filter((m) => /look = undefined/.test(m.before)),
+        ...stepMutants(read, "src/controller/droneflight.ts", "droneStep").filter((m) =>
+          /dronePadOut|RR\b|RR\.|padThr|radioOwns|\bD\./.test(m.before),
+        ),
+        // (DS5: the air. Its laws against continuous measures — a height, a descent's share of vh, a speed —: no strictness flips; each
+        // bound taken away and each sum's term turned instead (law). The rotors' gaps, the floors under their hubs, the game's wind)
+        ...["groundGain", "fade", "ringFactor", "washSigma", "ringLag", "inducedVh", "uniform", "rotorAir"].flatMap((f) =>
+          stepMutants(read, "src/drone/air.ts", f, { flips: false, law: true }),
+        ),
+        ...stepMutants(read, "src/drone/colliders.ts", "floorUnder", { flips: false }),
+        ...stepMutants(read, "src/drone/flight.ts", "DroneFlight.groundGaps", { flips: false, law: true }),
+        ...stepMutants(read, "src/drone/flight.ts", "DroneFlight.advance", { law: true }).filter((m) => /floor/.test(m.before)),
+        ...stepMutants(read, "src/drone/dynamics.ts", "stepDynamics", { law: true }).filter((m) => /rotorAir|\bair\b/.test(m.before)),
+        ...stepMutants(read, "src/controller/droneflight.ts", "droneWind", { law: true }),
+        // (DS6: the settings. The table — its readers and writers, its clamp, the airframe's laws (a sum's term turned) —, Betaflight's
+        // diff read and written, the profiles kept and checked, the handle's acts, the settings taken in flight or at the relaunch)
+        ...["readOf", "tuningOf", "clampTuning", "fcConfigOf", "tuningChanges", "tuningFrom", "nominalMahOf"].flatMap((f) =>
+          stepMutants(read, "src/drone/tuning.ts", f),
+        ),
+        ...stepMutants(read, "src/drone/tuning.ts", "airframeOf", { law: true }),
+        ...["readDiff", "writeDiff"].flatMap((f) => stepMutants(read, "src/drone/bf-diff.ts", f)),
+        ...["checkTuning", "profileName", "readProfiles", "saveProfile", "deleteProfile", "exportProfiles", "importProfiles"].flatMap((f) =>
+          stepMutants(read, "src/drone/profiles.ts", f),
+        ),
+        ...["profiles", "profile", "importDiff", "exportDiff", "importProfiles", "resetTuning"].flatMap((f) =>
+          stepMutants(read, "src/drone/api.ts", f),
+        ),
+        ...["makeDroneFlight", "droneCraftPending", "droneRemake", "droneRetune"].flatMap((f) =>
+          stepMutants(read, "src/controller/droneflight.ts", f, { words: /onPilotMessage/ }),
+        ),
+        ...stepMutants(read, "src/drone/fc/controller.ts", "FlightController.retune"),
+        // (DS7: the photo drone. Its pilot's laws against continuous measures — speeds, tilts, heights —: no strictness flips, each
+        // bound taken away and each sum's term turned (law); its sticks' curves, its controller, its modes, its gimbal, its lens, its
+        // place in the flight (DroneFlight.step's pilot), ⌫'s part, the preset chosen; Glauert's edgewise inflow)
+        ...["PhotoPilot.update", "PhotoPilot.release", "PhotoPilot.limits"].flatMap((f) =>
+          stepMutants(read, "src/drone/photo.ts", f, { flips: false, law: true }),
+        ),
+        ...["stickCurve", "photoFcConfig"].flatMap((f) => stepMutants(read, "src/drone/photo.ts", f)),
+        ...stepMutants(read, "src/drone/prop.ts", "edgewiseInflow", { flips: false, law: true }),
+        ...stepMutants(read, "src/drone/dynamics.ts", "stepDynamics", { law: true }).filter((m) =>
+          /edgewise|kt0|disk|\bvh\b/.test(m.before),
+        ),
+        ...stepMutants(read, "src/drone/flight.ts", "DroneFlight.step").filter((m) => /nav|every|navRadio|\br = /.test(m.before)),
+        ...stepMutants(read, "src/drone/flight.ts", "DroneFlight.place").filter((m) => /nav/.test(m.before)),
+        // (DS12: the ground revised under it — set on it once known, carried standing, set on top in the air — and its wait before)
+        // (DS13: Betaflight's ALT HOLD — its law (continuous: no flips, each term turned), its engagement and Angle in the arming, its
+        // task in the controller, its throttle in the mixer —, the barometer's estimate, the pad's stick under it, its switch (droneSystem,
+        // ⌫, __bh), the tactical map's geometry and trace)
+        ...stepMutants(read, "src/drone/fc/althold.ts", "AltHold.update", { flips: false, law: true }),
+        ...["AltHold.hoverPwm", "AltHold.hover01", "altHoldStickThrottle"].flatMap((f) => stepMutants(read, "src/drone/fc/althold.ts", f)),
+        ...stepMutants(read, "src/drone/fc/arming.ts", "Arming.onRx").filter((m) => /altHold|altitudeAvailable/.test(m.before)),
+        ...stepMutants(read, "src/drone/fc/controller.ts", "FlightController.loop").filter((m) =>
+          /altHold|altitude|nextAltUs/.test(m.before),
+        ),
+        ...stepMutants(read, "src/drone/fc/mixer.ts", "Mixer.step").filter((m) => /autopilotThrottle/.test(m.before)),
+        // (the hover each airframe's ALT HOLD is given — in the throttle channel's µs, found through the mixer — and its setting at the
+        // flight's start; the bisection's own `<` against a continuous duty is a tie only, and its 30 halvings made 31 move the
+        // throttle by < 1e-9 of its range — the same µs once rounded. Its setting in DroneFlight's constructor, a conditional
+        // expression no mutant here reaches, is witnessed by tests/dronesim-althold.test.ts « DroneFlight sets it »)
+        ...stepMutants(read, "src/drone/fc/controller.ts", "hoverPwmOf", { continuous: /dutyAt\(mid\)|i < 30/, law: true }),
+        ...stepMutants(read, "src/drone/altitude.ts", "AltitudeEstimator.step", { flips: false, law: true }),
+        ...stepMutants(read, "src/drone/airframe.ts", "hasBaro"),
+        ...stepMutants(read, "src/drone/flight.ts", "DroneFlight.step").filter((m) => /baro/.test(m.before)),
+        ...stepMutants(read, "src/controller/droneflight.ts", "droneSystem").filter((m) => /altHold|althold|hasBaro/.test(m.before)),
+        ...stepMutants(read, "src/controller/droneflight.ts", "droneStep").filter((m) =>
+          /altHold|traceS|addTracePoint|TRACE/.test(m.before),
+        ),
+        ...["droneMapData", "droneRelaunch"].flatMap((f) =>
+          stepMutants(read, "src/controller/droneflight.ts", f).filter((m) => f === "droneMapData" || /trail/.test(m.before)),
+        ),
+        ...stepMutants(read, "src/controller/release.ts", "releaseFlight").filter((m) => /altHold/.test(m.before)),
+        ...stepMutants(read, "src/drone/api.ts", "altHold"),
+        ...["stepRange", "heightColour", "droneMapAt", "droneMapScale", "addTracePoint", "mapDistance"].flatMap((f) =>
+          stepMutants(read, "src/ui/drone-map.ts", f),
+        ),
+        ...stepMutants(read, "src/drone/flight.ts", "DroneFlight.followGround", { continuous: /deep|dz/ }),
+        ...["DroneFlight.step", "DroneFlight.place"].flatMap((f) =>
+          stepMutants(read, "src/drone/flight.ts", f).filter((m) => /seated/.test(m.before)),
+        ),
+        ...stepMutants(read, "src/drone/flight.ts", "DroneFlight.advance").filter((m) => /\bwas\b|G0|followGround/.test(m.before)),
+        // (the preset's own reader; airframeOf, fcConfigOf, tuningChanges, tuningFrom and checkTuning — their DS7 lines among them — are
+        // DS6's above)
+        ...stepMutants(read, "src/drone/tuning.ts", "presetOf"),
+        ...["dronePhotoMode", "homeDistance", "droneLensPose"].flatMap((f) => stepMutants(read, "src/controller/droneflight.ts", f)),
+        ...stepMutants(read, "src/controller/droneflight.ts", "droneStep").filter(
+          (m) => /photo|climb|gimbal|GIMBAL/.test(m.before) && !/dronePadOut|RR\b|RR\.|padThr|radioOwns|\bD\./.test(m.before),
+        ),
+        ...stepMutants(read, "src/controller/release.ts", "releaseFlight").filter((m) => /nav/.test(m.before)),
+        ...["gimbal", "mode"].flatMap((f) => stepMutants(read, "src/drone/api.ts", f)),
+        // (DS8: the pack's voltage solved with its motors (a law: each term turned), the way home, the chase's size — continuous, their
+        // bounds' strictness the same value on either side: no flips —, the OSD's way home and its distance's words. hasGps, the OSD's
+        // ternaries and __bh's field give no mutant: their unit tests and DSIM-F:HOME hold them)
+        ...stepMutants(read, "src/drone/dynamics.ts", "packVoltage", { flips: false, law: true }),
+        ...stepMutants(read, "src/controller/droneflight.ts", "homeWay", { flips: false, law: true }),
+        ...stepMutants(read, "src/controller/droneflight.ts", "droneOsdState").filter((m) => /home|hasGps/.test(m.before)),
+        ...stepMutants(read, "src/ui/drone-osd.ts", "osdDistance"),
+        // (DS9: the drone's voice — its frequencies and levels, continuous: no flips, each sum's term turned —, the sound read in the
+        // game (its rotors, its strikes heard once), the director handing it to the engine with the rocket silent. The engine's Web
+        // Audio graph itself: out (no Web Audio in bun) — the e2e drone-sound reads its spectrum)
+        ...["droneVoice", "mainBpf"].flatMap((f) => stepMutants(read, "src/audio/drone-voice.ts", f, { flips: false, law: true })),
+        ...stepMutants(read, "src/controller/droneflight.ts", "droneSound"),
+        ...stepMutants(read, "src/audio/director.ts", "SoundDirector.update").filter((m) => /drone/.test(m.before)),
+      ]),
     ),
-    ...stepMutants(read, "src/controller/release.ts", "releaseFlight").filter((m) => /crashflip|turtle|D\b|D\?/.test(m.before)),
-    // (DS3: the radio and the pad)
-    ...["readRadio", "stickValue", "throttleValue", "radioPreset", "radioChannels"].flatMap((f) =>
-      stepMutants(read, "src/input/radio.ts", f),
-    ),
-    ...["observe", "moved", "canNext", "next", "skip", "profile"].flatMap((f) =>
-      stepMutants(read, "src/input/radio-cal.ts", `RadioCalibration.${f}`, { words: /why|seen/ }),
-    ),
-    ...stepMutants(read, "src/input/dronepad.ts", "DronePad.step"),
-    ...["find", "read", "save", "forget"].flatMap((f) => stepMutants(read, "src/input/radios.ts", `RadioControls.${f}`)),
-    ...stepMutants(read, "src/input/radios.ts", "storedRadios"),
-    ...stepMutants(read, "src/drone/api.ts", "radio"),
-    // (DS4: the collisions, the props, the pack past empty, the turtle and the solids. The shapes' comparisons are all against
-    // continuous measures — distances, depths, heights, a point's side of an edge —: no strictness flips, a flip changes only an
-    // exact tie (the oracle of tests/dronesim-colliders.test.ts judges every contact, ties left out). The same for the response's
-    // depth, normal, force and speed bounds, the rims' tilt, the pack's charge and time constant, a deck's 2 m: not `prop >= 0`)
-    ...["sphereContact", "vertical", "deepestContact", "prism", "frameMap"].flatMap((f) =>
-      stepMutants(read, "src/drone/colliders.ts", f, { flips: false }),
-    ),
-    ...["DroneFlight.collide", "DroneFlight.strike", "rimPoints", "collisionSpheres"].flatMap((f) =>
-      stepMutants(read, "src/drone/flight.ts", f, { continuous: /depth|K\.nz|fn < 0|vt > |speed|L > / }),
-    ),
-    ...stepMutants(read, "src/drone/world-colliders.ts", "worldColliders"),
-    ...["cellOcv", "stepBattery"].flatMap((f) => stepMutants(read, "src/drone/battery.ts", f, { continuous: /soc|tau/ })),
-    ...stepMutants(read, "src/drone/api.ts", "turtle"),
-    ...stepMutants(read, "src/drone/api.ts", "solids", { continuous: /F\.ground\.h/ }),
-    ...stepMutants(read, "src/drone/fc/controller.ts", "gameFcConfig"),
-    // (DS-S20: the pad's right stick the drone's, never the look)
-    ...stepMutants(read, "src/controller/lens.ts", "advanceMethod").filter((m) => /look = undefined/.test(m.before)),
-    ...stepMutants(read, "src/controller/droneflight.ts", "droneStep").filter((m) =>
-      /dronePadOut|RR\b|RR\.|padThr|radioOwns|\bD\./.test(m.before),
-    ),
-    // (DS5: the air. Its laws against continuous measures — a height, a descent's share of vh, a speed —: no strictness flips; each
-    // bound taken away and each sum's term turned instead (law). The rotors' gaps, the floors under their hubs, the game's wind)
-    ...["groundGain", "fade", "ringFactor", "washSigma", "ringLag", "inducedVh", "uniform", "rotorAir"].flatMap((f) =>
-      stepMutants(read, "src/drone/air.ts", f, { flips: false, law: true }),
-    ),
-    ...stepMutants(read, "src/drone/colliders.ts", "floorUnder", { flips: false }),
-    ...stepMutants(read, "src/drone/flight.ts", "DroneFlight.groundGaps", { flips: false, law: true }),
-    ...stepMutants(read, "src/drone/flight.ts", "DroneFlight.advance", { law: true }).filter((m) => /floor/.test(m.before)),
-    ...stepMutants(read, "src/drone/dynamics.ts", "stepDynamics", { law: true }).filter((m) => /rotorAir|\bair\b/.test(m.before)),
-    ...stepMutants(read, "src/controller/droneflight.ts", "droneWind", { law: true }),
-    // (DS6: the settings. The table — its readers and writers, its clamp, the airframe's laws (a sum's term turned) —, Betaflight's
-    // diff read and written, the profiles kept and checked, the handle's acts, the settings taken in flight or at the relaunch)
-    ...["readOf", "tuningOf", "clampTuning", "fcConfigOf", "tuningChanges", "tuningFrom", "nominalMahOf"].flatMap((f) =>
-      stepMutants(read, "src/drone/tuning.ts", f),
-    ),
-    ...stepMutants(read, "src/drone/tuning.ts", "airframeOf", { law: true }),
-    ...["readDiff", "writeDiff"].flatMap((f) => stepMutants(read, "src/drone/bf-diff.ts", f)),
-    ...["checkTuning", "profileName", "readProfiles", "saveProfile", "deleteProfile", "exportProfiles", "importProfiles"].flatMap((f) =>
-      stepMutants(read, "src/drone/profiles.ts", f),
-    ),
-    ...["profiles", "profile", "importDiff", "exportDiff", "importProfiles", "resetTuning"].flatMap((f) =>
-      stepMutants(read, "src/drone/api.ts", f),
-    ),
-    ...["makeDroneFlight", "droneCraftPending", "droneRemake", "droneRetune"].flatMap((f) =>
-      stepMutants(read, "src/controller/droneflight.ts", f, { words: /onPilotMessage/ }),
-    ),
-    ...stepMutants(read, "src/drone/fc/controller.ts", "FlightController.retune"),
-    // (DS7: the photo drone. Its pilot's laws against continuous measures — speeds, tilts, heights —: no strictness flips, each
-    // bound taken away and each sum's term turned (law); its sticks' curves, its controller, its modes, its gimbal, its lens, its
-    // place in the flight (DroneFlight.step's pilot), ⌫'s part, the preset chosen; Glauert's edgewise inflow)
-    ...["PhotoPilot.update", "PhotoPilot.release", "PhotoPilot.limits"].flatMap((f) =>
-      stepMutants(read, "src/drone/photo.ts", f, { flips: false, law: true }),
-    ),
-    ...["stickCurve", "photoFcConfig"].flatMap((f) => stepMutants(read, "src/drone/photo.ts", f)),
-    ...stepMutants(read, "src/drone/prop.ts", "edgewiseInflow", { flips: false, law: true }),
-    ...stepMutants(read, "src/drone/dynamics.ts", "stepDynamics", { law: true }).filter((m) => /edgewise|kt0|disk|\bvh\b/.test(m.before)),
-    ...stepMutants(read, "src/drone/flight.ts", "DroneFlight.step").filter((m) => /nav|every|navRadio|\br = /.test(m.before)),
-    ...stepMutants(read, "src/drone/flight.ts", "DroneFlight.place").filter((m) => /nav/.test(m.before)),
-    // (DS12: the ground revised under it — set on it once known, carried standing, set on top in the air — and its wait before)
-    // (DS13: Betaflight's ALT HOLD — its law (continuous: no flips, each term turned), its engagement and Angle in the arming, its
-    // task in the controller, its throttle in the mixer —, the barometer's estimate, the pad's stick under it, its switch (droneSystem,
-    // ⌫, __bh), the tactical map's geometry and trace)
-    ...stepMutants(read, "src/drone/fc/althold.ts", "AltHold.update", { flips: false, law: true }),
-    ...["AltHold.hoverPwm", "AltHold.hover01", "altHoldStickThrottle"].flatMap((f) => stepMutants(read, "src/drone/fc/althold.ts", f)),
-    ...stepMutants(read, "src/drone/fc/arming.ts", "Arming.onRx").filter((m) => /altHold|altitudeAvailable/.test(m.before)),
-    ...stepMutants(read, "src/drone/fc/controller.ts", "FlightController.loop").filter((m) => /altHold|altitude|nextAltUs/.test(m.before)),
-    ...stepMutants(read, "src/drone/fc/mixer.ts", "Mixer.step").filter((m) => /autopilotThrottle/.test(m.before)),
-    ...stepMutants(read, "src/drone/altitude.ts", "AltitudeEstimator.step", { flips: false, law: true }),
-    ...stepMutants(read, "src/drone/airframe.ts", "hasBaro"),
-    ...stepMutants(read, "src/drone/flight.ts", "DroneFlight.step").filter((m) => /baro/.test(m.before)),
-    ...stepMutants(read, "src/controller/droneflight.ts", "droneSystem").filter((m) => /altHold|althold|hasBaro/.test(m.before)),
-    ...stepMutants(read, "src/controller/droneflight.ts", "droneStep").filter((m) => /altHold|traceS|addTracePoint|TRACE/.test(m.before)),
-    ...["droneMapData", "droneRelaunch"].flatMap((f) =>
-      stepMutants(read, "src/controller/droneflight.ts", f).filter((m) => f === "droneMapData" || /trail/.test(m.before)),
-    ),
-    ...stepMutants(read, "src/controller/release.ts", "releaseFlight").filter((m) => /altHold/.test(m.before)),
-    ...stepMutants(read, "src/drone/api.ts", "altHold"),
-    ...["stepRange", "heightColour", "droneMapAt", "droneMapScale", "addTracePoint", "mapDistance"].flatMap((f) =>
-      stepMutants(read, "src/ui/drone-map.ts", f),
-    ),
-    ...stepMutants(read, "src/drone/flight.ts", "DroneFlight.followGround", { continuous: /deep|dz/ }),
-    ...["DroneFlight.step", "DroneFlight.place"].flatMap((f) =>
-      stepMutants(read, "src/drone/flight.ts", f).filter((m) => /seated/.test(m.before)),
-    ),
-    ...stepMutants(read, "src/drone/flight.ts", "DroneFlight.advance").filter((m) => /\bwas\b|G0|followGround/.test(m.before)),
-    // (the preset's own reader; airframeOf, fcConfigOf, tuningChanges, tuningFrom and checkTuning — their DS7 lines among them — are
-    // DS6's above)
-    ...stepMutants(read, "src/drone/tuning.ts", "presetOf"),
-    ...["dronePhotoMode", "homeDistance", "droneLensPose"].flatMap((f) => stepMutants(read, "src/controller/droneflight.ts", f)),
-    ...stepMutants(read, "src/controller/droneflight.ts", "droneStep").filter(
-      (m) => /photo|climb|gimbal|GIMBAL/.test(m.before) && !/dronePadOut|RR\b|RR\.|padThr|radioOwns|\bD\./.test(m.before),
-    ),
-    ...stepMutants(read, "src/controller/release.ts", "releaseFlight").filter((m) => /nav/.test(m.before)),
-    ...["gimbal", "mode"].flatMap((f) => stepMutants(read, "src/drone/api.ts", f)),
-    // (DS8: the pack's voltage solved with its motors (a law: each term turned), the way home, the chase's size — continuous, their
-    // bounds' strictness the same value on either side: no flips —, the OSD's way home and its distance's words. hasGps, the OSD's
-    // ternaries and __bh's field give no mutant: their unit tests and DSIM-F:HOME hold them)
-    ...stepMutants(read, "src/drone/dynamics.ts", "packVoltage", { flips: false, law: true }),
-    ...stepMutants(read, "src/controller/droneflight.ts", "homeWay", { flips: false, law: true }),
-    ...stepMutants(read, "src/controller/droneflight.ts", "droneOsdState").filter((m) => /home|hasGps/.test(m.before)),
-    ...stepMutants(read, "src/ui/drone-osd.ts", "osdDistance"),
-    // (DS9: the drone's voice — its frequencies and levels, continuous: no flips, each sum's term turned —, the sound read in the
-    // game (its rotors, its strikes heard once), the director handing it to the engine with the rocket silent. The engine's Web
-    // Audio graph itself: out (no Web Audio in bun) — the e2e drone-sound reads its spectrum)
-    ...["droneVoice", "mainBpf"].flatMap((f) => stepMutants(read, "src/audio/drone-voice.ts", f, { flips: false, law: true })),
-    ...stepMutants(read, "src/controller/droneflight.ts", "droneSound"),
-    ...stepMutants(read, "src/audio/director.ts", "SoundDirector.update").filter((m) => /drone/.test(m.before)),
-  ],
 };
+
+/** The same mutant listed twice — two filters of one function both taking it (DS13's ALT HOLD lines matched by an earlier lot's
+ *  filter too) — run once: the same file, place and change. */
+function distinct(ms: Mutant[]): Mutant[] {
+  const seen = new Set<string>();
+  return ms.filter((m) => {
+    const k = `${m.file}:${m.start}:${m.end}:${m.after}`;
+    if (seen.has(k)) return false;
+    seen.add(k);
+    return true;
+  });
+}
 
 /** Mutants whose id repeats (the same text mutated at two places of one line) told apart: #2, #3 after the first. */
 function numbered(ms: Mutant[]): Mutant[] {

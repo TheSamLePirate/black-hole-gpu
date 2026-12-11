@@ -45,6 +45,7 @@ import { CharacterHud } from "./ui/characterhud";
 import { FootHud, type CompassMark } from "./ui/foothud";
 import { DroneOsd } from "./ui/drone-osd";
 import { mapDistance, stepRange } from "./ui/drone-map";
+import { flypadApi, flypadLink, flypadUrl, type FlypadStatus } from "./input/flypad";
 import { AtlasPage, type AtlasAction, type AtlasPlace } from "./ui/atlas";
 import { GisService } from "./gis/service";
 import { GIS_SAMPLES, sampleBytes } from "./gis/samples";
@@ -4626,6 +4627,8 @@ async function main() {
   };
   // (DS13: the drone's tactical map full screen — M while the drone is flown; its corner's map is the setting droneMap)
   let droneMapBig = false;
+  // (the Parrot Flypad's link — input/flypad.ts —: its state said when it changes)
+  let flypadSaid: FlypadStatus = "off";
   const droneMapStep = (n: number) => {
     settings.droneMapRange = stepRange(settings.droneMapRange, n);
     panel.toast(tf("Map range: {0}", mapDistance(settings.droneMapRange, unitsFor(settings))));
@@ -11213,6 +11216,14 @@ async function main() {
     netLight,
     gis: gisHandle,
     drone: droneHandle,
+    // (the Parrot Flypad read from Flypad Studio — input/flypad.ts)
+    flypad: flypadApi({
+      on: () => settings.flypad,
+      set: (on) => {
+        settings.flypad = on;
+        refreshGui();
+      },
+    }),
     telescope: telescopeHandle,
     // (an itinerary: its stops voyaged to in turn, through the wormhole where one lies beyond it; null: begun)
     tour: (stops: Target[], hold?: number) => startTour(stops, hold),
@@ -12581,6 +12592,15 @@ async function main() {
     persistence.tick(dt);
     // (the drone flown: its OSD in place of the flight HUD — the spacecraft's panels, its wheel and its target mean nothing to
     // it; the map still opens over it)
+    // (the Parrot Flypad: linked while its setting is on — its socket opened once, retried; its state said when it changes)
+    flypadLink.set(settings.flypad ? flypadUrl() : null);
+    const fpNow = flypadLink.status;
+    if (fpNow !== flypadSaid) {
+      if (fpNow === "connected") panel.toast(t("Flypad connected: a game pad"));
+      else if (flypadSaid === "connected" && fpNow !== "off")
+        panel.toast(fpNow === "server" ? t("Flypad: Flypad Studio has lost the pad") : t("Flypad: Flypad Studio no longer answers"));
+      flypadSaid = fpNow;
+    }
     const droneFlown = pil && !replay.active && fleet.active === "drone";
     const hudVisible = (pil && !replay.active && (!droneFlown || flightHud.mapView)) || (camera.character.active && flightHud.mapView);
     if (flightHud.visible !== hudVisible) flightHud.show(hudVisible);

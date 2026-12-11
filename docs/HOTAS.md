@@ -12,7 +12,8 @@ Le jeu lit tous les périphériques branchés en même temps : une manette Xbox 
 | `src/input/haptics.ts` | les vibrations : le fond continu (`hapticMix`), les impulsions, l'envoi à chaque périphérique qui sait vibrer |
 | `src/input/jetpad.ts` | pur : la disposition d'une manette standard pour les avions — de chasseur pour le F-35 (sticks, tête, zoom, palonnier, appuis brefs et longs), d'avion de ligne pour l'A320 (audit FX-07) |
 | `src/ui/pads-screen.ts` | l'écran « Manettes et HOTAS » : les périphériques en direct, l'affectation par détection, les réglages des axes, la calibration |
-| `src/gamepad.ts` | la manette standard (son mapping intégré : le vol, la caméra, les menus) ; elle laisse aux profils les périphériques réclamés |
+| `src/gamepad.ts` | la manette standard (son mapping intégré : le vol, la caméra, les menus) ; elle laisse aux profils les périphériques réclamés ; elle liste aussi la manette WebHID et le Flypad (ci-dessous) |
+| `src/input/flypad.ts` | la Parrot Flypad lue par le réseau depuis Flypad Studio : son lien WebSocket (relancé de 0,25 à 4 s), sa manette virtuelle au mapping standard, ses appuis brefs tenus 60 ms |
 | `src/controller/piloting.ts` | `pilotInput` : le clavier, le tactile, la manette et les profils additionnés ; la reprise du levier |
 
 ## Le chemin d'une entrée
@@ -32,6 +33,29 @@ manette standard, F-35 piloté (non réclamée) → JetPad.step (lens.ts) → co
 - **Le modèle** : Chrome donne « Nom (Vendor: 044f Product: b10a) », Firefox « 044f-b10a-Nom », Safari le nom seul. Le modèle est `fournisseur:produit` (ou le nom). Le profil du joueur est gardé sous ce modèle.
 - **Réclamé** : un périphérique sans mapping standard qui a un profil n'est plus lu comme une manette par `gamepad.ts`. Auparavant, un HOTAS était lu comme une manette, avec ses axes affectés au hasard. La manette standard n'est jamais réclamée (elle garde sa caméra et ses menus). Si le joueur lui crée un profil, ce profil pilote le vol à la place du mapping intégré.
 - **Plusieurs sources sur une commande** (la torsion du manche et le palonnier, par exemple) : leurs valeurs s'additionnent, puis sont bornées.
+
+## La Parrot Flypad (Flypad Studio)
+
+La Flypad est une manette Bluetooth LE que le navigateur ne sait pas lire. L'app macOS **Flypad Studio** de Sam
+(`~/Documents/DEV/physicIA/flypad-studio`) la lit et la partage sur le réseau local : `ws://HÔTE:4747/ws`, un état JSON par trame
+(≈ 16 par seconde, la cadence de la manette), ses deux manches dans [−1, 1] (y vers le haut, sa calibration appliquée), ses neuf
+boutons, les appuis de la trame, son lien, sa batterie (protocole 1, son README).
+
+- **L'activer** : Paramètres → Commandes → « Manettes réseau » → *Parrot Flypad (Flypad Studio)* (`settings.flypad`, éteint par
+  défaut : une connexion tentée sur chaque page échouerait pour tout le monde). Adresse : `ws://localhost:4747/ws`, ou celle donnée
+  par `__bh.flypad.connect(url)` (gardée dans le navigateur, `kerr.flypad.url`, comme le profil d'une radio).
+- **Sa disposition** sur le mapping standard : manche gauche → axes 0, 1 ; manche droit → 2, 3 ; A → A, B → B, 1 → X, 2 → Y, L1 → LB,
+  R1 → RB, L2 → LT, R2 → RT (des boutons : 0 ou 1), Start → Menu. Ni croix, ni View, ni clic des manches.
+- **Partout dans le jeu** : `gamepad.ts` la liste avec les manettes du navigateur ; reliée, elle est **lue en premier** (le joueur
+  l'a choisie : une manette Xbox restée allumée à côté prenait sa place). Les avions, les vaisseaux, les menus et le drone la lisent
+  comme une manette Xbox.
+- **Sur le drone**, ses gaz sont son **manche gauche** (L2 / R2 n'ont pas de course) : au centre, la moitié des gaz — avec ALT HOLD
+  (R1), la hauteur tenue.
+- **Son état** : une annonce quand elle se connecte, quand Flypad Studio perd la manette, quand le serveur ne répond plus ;
+  `__bh.flypad.state()` (`status` : `off`, `connecting`, `server`, `connected` ; `link`, `battery`, `states`, `axes`, `pressed`).
+- **Preuves** : `tests/flypad.test.ts` (un faux Flypad Studio en WebSocket Bun : le protocole, la disposition, les appuis brefs, la
+  manette perdue, trop vieille, le serveur perdu et retrouvé, la préférence sur une Xbox et son témoin) ; l'e2e `flypad` (le vrai
+  Flypad Studio de Sam lu en direct, puis un faux qui fait voler le drone).
 
 ## Un axe
 
