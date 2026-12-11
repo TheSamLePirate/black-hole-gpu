@@ -2777,6 +2777,8 @@ body.topbar-hidden .dosd-tm { top: max(30vh, 150px); }
 .dosd-warn { position: absolute; left: 50%; top: calc(max(30vh, calc(var(--tb-bottom, 52px) + 150px)) + 2.2em); transform: translateX(-50%); white-space: nowrap; }
 body.topbar-hidden .dosd-warn { top: calc(max(30vh, 150px) + 2.2em); }
 .dosd-warn.alarm { animation: dosd-blink 1s steps(1) infinite; }
+.dosd-home { position: absolute; left: 50%; bottom: calc(6vh + 72px); transform: translateX(-50%); display: flex; align-items: center; gap: 0.4em; }
+.dosd-arrow { display: inline-block; font-size: 1.3em; line-height: 1; }
 .dosd [hidden] { display: none; }
 @keyframes dosd-blink { 50% { opacity: 0.15; } }
 .fh { position: fixed; inset: 0; pointer-events: none; z-index: 23; font-family: var(--hud-font); color: var(--hud-text); }

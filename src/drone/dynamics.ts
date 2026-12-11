@@ -19,8 +19,8 @@
 import { addBodyDrag } from "./aero";
 import { type AirState, newAirState, rotorAir } from "./air";
 import type { Airframe } from "./airframe";
-import { freshBattery, stepBattery, type BatteryState } from "./battery";
-import { dutyFor, type MotorOut, stepMotor } from "./motor";
+import { cellOcv, freshBattery, stepBattery, type BatteryState } from "./battery";
+import { dutyFor, ktOf, type MotorOut, stepMotor } from "./motor";
 import { edgewiseInflow, type PropOut, propForces, staticKq, staticKt } from "./prop";
 
 /** The air and gravity around the drone, and what the world pushes on it (contacts, DS4). */
@@ -105,6 +105,30 @@ const K2 = new Float64Array(3);
 const K3 = new Float64Array(3);
 const K4 = new Float64Array(3);
 
+/**
+ * (DS8) The pack's terminal voltage for this step, solved with the motors' draw it feeds: V = E − V_rc − r0·(I_aux + Σ uᵢ·Iᵢ),
+ * each winding's current Iᵢ = (uᵢ·V − Kₑ·ωᵢ)/R_m at its rotor's speed now (a step moves it little: the rotor's inertia over the
+ * step outweighs the back-EMF's damping). Linear in V: V = (E − V_rc − r0·I_aux + r0·Σ uᵢ·Kₑ·ωᵢ/R_m) / (1 + r0·Σ uᵢ²/R_m).
+ * The last step's voltage, used before, closed a loop of gain r0·Σuᵢ²/R_m — 1.45 for the 5″ at full throttle, 3.5 for the 7″'s
+ * Li-ion pack —: past 1 the voltage swung between full and nothing each step (the 7″ drew 237 A at full stick). Not below 0.
+ */
+export function packVoltage(af: Airframe, s: SimState, duty: ArrayLike<number>): number {
+  const b = af.battery;
+  const m = af.motor;
+  const ke = ktOf(m.kv);
+  let su2 = 0;
+  let sEmf = 0;
+  for (let i = 0; i < af.rotors.length; i++) {
+    const d = duty[i] ?? 0;
+    const u = d > 0 ? (d < 1 ? d : 1) : 0;
+    su2 += u * u;
+    sEmf += u * ke * (s.rotor[i]! > 0 ? s.rotor[i]! : 0);
+  }
+  const g = b.r0 / m.rm;
+  const v = (b.cells * cellOcv(b, s.battery.soc) - s.battery.vRc - b.r0 * af.auxCurrent + g * sEmf) / (1 + g * su2);
+  return v > 0 ? v : 0;
+}
+
 /** The body rates' bound [rad/s] (≈ 11 500 °/s: six times a gyro's 2 000 °/s full scale; only a numerical guard). */
 export const RATE_BOUND = 200;
 
@@ -165,7 +189,7 @@ export function stepDynamics(af: Airframe, s: SimState, duty: ArrayLike<number>,
   tB.fill(0);
   let hz = 0;
   let iBat = af.auxCurrent;
-  const vBat = s.battery.voltage;
+  const vBat = packVoltage(af, s, duty);
   const rho = env.rho;
   const kRd = af.rotorDrag;
   const kt0 = staticKt(af.prop, rho);

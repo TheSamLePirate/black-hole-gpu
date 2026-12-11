@@ -47,8 +47,17 @@ export default {
   "Photo drone 720 g": "Drone photo 720 g",
   "Stabilised, faster and heavier: as its owner's 104 flights measured":
     "Stabilisé, plus rapide et plus lourd : tel que l'ont mesuré les 104 vols de son propriétaire",
-  "The drone flown. A photo drone flies its own airframe and controller (the FPV's rates and airframe do not apply to it). Taken at the next relaunch (⇧X).":
-    "Le drone piloté. Un drone photo vole son propre châssis et son contrôleur (les rates et le châssis du FPV ne s'appliquent pas à lui). Pris à la relance suivante (⇧X).",
+  "The drone flown. The FPV drones fly your rates, gains, loop and camera; the airframe rows (dry mass, pack, KV) are the 5″'s — a whoop, a cinewhoop and a 7″ fly as built. A photo drone flies its own airframe and controller. Taken at the next relaunch (⇧X).":
+    "Le drone piloté. Les drones FPV volent vos rates, gains, boucle et caméra ; les lignes du châssis (masse à vide, pack, KV) sont celles du 5″ — un whoop, un cinewhoop et un 7″ volent tels que construits. Un drone photo vole son propre châssis et son contrôleur. Pris à la relance suivante (⇧X).",
+  "Tiny whoop 65 mm": "Tiny whoop 65 mm",
+  "25 g, 1S, ducted props: indoors and between the trees; its camera usually tilted 10–15°":
+    "25 g, 1S, hélices carénées : en intérieur et entre les arbres ; sa caméra d'ordinaire inclinée de 10 à 15°",
+  "Cinewhoop 3″": "Cinewhoop 3″",
+  "286 g, 4S, ducted props: smooth flights close to people and buildings; camera 10–25°":
+    "286 g, 4S, hélices carénées : des vols doux près des gens et des bâtiments ; caméra à 10–25°",
+  "Long range 7″": "Longue portée 7″",
+  "895 g, 6S Li-ion: half an hour in the air, kilometres out; its OSD points the way home (GPS)":
+    "895 g, 6S Li-ion : une demi-heure en l'air, à des kilomètres ; son OSD montre le chemin du retour (GPS)",
   "A photo drone has no turtle mode: ⇧X sets it down again": "Un drone photo n'a pas de mode tortue : ⇧X le repose",
   "Not on an FPV drone: a photo drone's mode": "Pas sur un drone FPV : un mode de drone photo",
   "Slow (position, gentle)": "Lent (position, en douceur)",

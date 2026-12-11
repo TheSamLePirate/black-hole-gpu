@@ -19,9 +19,9 @@ import { idleRadio, type Radio } from "../drone/fc/controller";
 import { airframeOf, clampTuning, type DroneTuning, fcConfigOf, TUNING_NUMBERS, tuningChanges, tuningFrom } from "../drone/tuning";
 import { PHOTO_LAWS, PHOTO_MODES, type PhotoMode, PhotoPilot } from "../drone/photo";
 import { droneMesh } from "../drone/model";
-import type { Airframe } from "../drone/airframe";
+import { type Airframe, hasGps } from "../drone/airframe";
 import type { MountPose } from "../mounts";
-import { DroneFlight, type GroundProbe, type Placement } from "../drone/flight";
+import { anchorAt, DroneFlight, type GroundProbe, type Placement } from "../drone/flight";
 import { type WorldSources, worldColliders } from "../drone/world-colliders";
 import type { DroneAction } from "../input/dronepad";
 import { nearBuildingsSolids, sceneryContact } from "../system/scenery-contact";
@@ -145,6 +145,13 @@ export interface DroneViewState {
 export const DRONE_CHASE_LAG_S = 0.3;
 /** The chase behind the drone along its way, above it, aiming ahead of it [m] — at the drone's own view distance (the wheel's). */
 export const DRONE_CHASE = { back: 1.3, up: 0.45, ahead: 2.5 };
+/** (DS8) The chase's size about a drone: its distances (DRONE_CHASE, set for the 5″) scaled by its bounding radius over the 5″'s
+ *  — a 65 mm whoop seen from 0.4 m, a 7″ from 1.8 m —, within a third and three times. */
+export function chaseScale(af: Pick<Airframe, "radius">): number {
+  const k = af.radius / FPV5_RADIUS;
+  return k > 1 / 3 ? (k < 3 ? k : 3) : 1 / 3;
+}
+const FPV5_RADIUS = 0.225 / 2 + 0.127 / 2;
 /** Over this speed across the ground [m/s] the views follow the drone's way, under it its nose. */
 const WAY_MS = 3;
 
@@ -195,11 +202,12 @@ export function droneMountPose(
   const [hx, hy] = R.view.h;
   const up = toCraft([0, 0, 1]);
   if (view === "chase") {
-    const k = o.dist / viewDist;
+    const sz = chaseScale(R.flight.af);
+    const k = (o.dist / viewDist) * sz;
     const c = DRONE_CHASE;
     return {
       eye: toCraft([-hx * c.back * k, -hy * c.back * k, c.up * k]),
-      aim: toCraft([hx * c.ahead, hy * c.ahead, 0]),
+      aim: toCraft([hx * c.ahead * sz, hy * c.ahead * sz, 0]),
       up,
     };
   }
@@ -432,6 +440,28 @@ export function homeDistance(R: DroneRun): number {
   return Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]);
 }
 
+/**
+ * (DS8) The way home, read where the drone is: its distance across the ground to its take-off [m] (on the ellipsoid, at its own
+ * height) and where that lies from its nose [°, clockwise: 0 ahead, 90 on the right, ±180 behind] — Betaflight's home direction,
+ * relative to the craft's heading. Its nose straight up or down: its top's way, as the views read it.
+ */
+export function homeWay(R: DroneRun): { distM: number; relDeg: number } {
+  const p = R.flight.position();
+  const g = R.flight.geodetic();
+  const q = geodeticToCart(WGS84_A, WGS84_F, R.home.lat, R.home.lon, g.h);
+  const A = anchorAt(g.lat, g.lon, g.h);
+  const d = [q[0] - p[0], q[1] - p[1], q[2] - p[2]];
+  const he = d[0]! * A.e[0] + d[1]! * A.e[1] + d[2]! * A.e[2];
+  const hn = d[0]! * A.n[0] + d[1]! * A.n[1] + d[2]! * A.n[2];
+  const [f, , u] = R.flight.axes();
+  const w = Math.abs(f[0] * A.u[0] + f[1] * A.u[1] + f[2] * A.u[2]) > 0.98 ? u : f;
+  const fe = w[0] * A.e[0] + w[1] * A.e[1] + w[2] * A.e[2];
+  const fn = w[0] * A.n[0] + w[1] * A.n[1] + w[2] * A.n[2];
+  // (bearings clockwise from north: home's minus the nose's)
+  const rel = ((Math.atan2(he, hn) - Math.atan2(fe, fn)) * 180) / Math.PI;
+  return { distM: Math.hypot(he, hn), relDeg: ((((rel + 180) % 360) + 360) % 360) - 180 };
+}
+
 /** (DS7) A photo drone's mode set: what to say (an FPV drone: that it has none). */
 function dronePhotoMode(this: CameraController, m: PhotoMode): string {
   const R = flownRun(this);
@@ -603,6 +633,8 @@ function droneOsdState(this: CameraController): DroneOsdState | null {
     rollDeg: Math.atan2(l[2], u[2]) * d,
     pitchDeg: Math.asin(clamp(f[2], -1, 1)) * d,
     props: F.state.propHealth,
+    // (DS8: a GPS's way home — the long range's, the photo drones' —; none on a 5″ or a whoop)
+    home: hasGps(F.af) ? homeWay(R) : undefined,
   };
 }
 

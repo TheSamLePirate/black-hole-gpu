@@ -76,6 +76,12 @@ export function quadX(diagonal: number, height = 0, stretch = 1): RotorSpec[] {
   ];
 }
 
+/** (DS8) Whether its family flies with a satellite receiver: the long range (its OSD's way home) and the photo drones (their
+ *  place held) — a 5″ freestyle and a whoop fly without (Betaflight's OSD shows the way home only with a GPS fix). */
+export function hasGps(af: Pick<Airframe, "family">): boolean {
+  return af.family === "longrange" || af.family === "photo";
+}
+
 const finitePos = (v: number) => Number.isFinite(v) && v > 0;
 
 /** The reasons an airframe cannot fly (empty: it can). Guards the player's own airframes (DS6) and the presets' tests. */

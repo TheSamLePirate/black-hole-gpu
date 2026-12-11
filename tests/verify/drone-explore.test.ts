@@ -1,6 +1,7 @@
 import { afterAll, describe, expect, test } from "bun:test";
 import { type GameHost, gameTools } from "../../src/ai/game-tools";
-import { DRONE_KEEP_M, DRONE_WORLD, GIMBAL_MAX_DEG, GIMBAL_MIN_DEG } from "../../src/controller/droneflight";
+import { chaseScale, DRONE_KEEP_M, DRONE_WORLD, GIMBAL_MAX_DEG, GIMBAL_MIN_DEG } from "../../src/controller/droneflight";
+import { hasGps } from "../../src/drone/airframe";
 import { droneApi } from "../../src/drone/api";
 import { deepestContact, newContact, sphereContact } from "../../src/drone/colliders";
 import { collisionSpheres } from "../../src/drone/flight";
@@ -711,6 +712,136 @@ describe("the photo drone explored (DS7, DSIM-P)", () => {
     // (its pilot gone from a photo drone: seen)
     r.flight.nav = null;
     expect(photoCheck(w, "take:settled").map((x) => x.why)).toContain("take:settled: made from photo-720, its pilot absent");
+  });
+});
+
+// ---------------------------------------------------------------------------------------------------------------------------- DS8
+// DSIM-F:FAMILY — the whoops and the long range (dronePreset → whoop-65, cinewhoop-3, longrange-7), whatever the order of their
+// entries (the preset cycled, the relaunch, armed, the throttle up and down, ⌫, the modes): it flies the airframe it was made from —
+// an FPV's, no photo pilot —; its pack's voltage within [0, its cells' full], its current finite (the pack solved with the motors,
+// dynamics.ts packVoltage: the 7″'s swung to 0 V and 237 A); the way home (DSIM-F:HOME) given by __bh and the OSD exactly when its
+// family has a GPS — the 7″ —, its distance finite and ≥ 0, its direction within ±180°, the OSD's the same; its chase at its size.
+
+const FAMILIES = ["whoop-65", "cinewhoop-3", "longrange-7", "fpv5-freestyle"] as const;
+const FAMILY_ACTIONS: readonly ExploreAction<W>[] = [
+  { id: "take", run: (w) => (w.said = w.d.fly()) },
+  {
+    id: "preset",
+    run: (w) => {
+      const i = FAMILIES.indexOf(w.run.c.s.dronePreset as (typeof FAMILIES)[number]);
+      w.run.c.s.dronePreset = FAMILIES[(i + 1) % FAMILIES.length]!;
+    },
+  },
+  { id: "relaunch", run: (w) => (w.said = w.run.c.droneRelaunch()) },
+  { id: "arm", run: (w) => (w.said = w.run.c.droneSystem("arm")) },
+  { id: "thrUp", run: (w) => (w.run.c.pilot.throttle = 0.8) },
+  { id: "thrDown", run: (w) => (w.run.c.pilot.throttle = 0) },
+  { id: "mode", run: (w) => (w.said = w.run.c.droneSystem("mode")) },
+  { id: "release", run: (w) => (w.said = w.run.c.releaseFlight()) },
+];
+
+function familyCheck(w: W, told: string): { id: string; why: string }[] {
+  const out: { id: string; why: string }[] = [];
+  const r = R(w);
+  if (!r || fleet.active !== "drone" || !told.endsWith(":settled")) return out;
+  const bad = (id: string, why: string) => out.push({ id, why: `${told}: ${why}` });
+  const F = r.flight;
+  const want = airframeOf(r.craft);
+  if (F.af.id !== want.id || F.af.mass !== want.mass) bad("DSIM-F:FAMILY", `flies ${F.af.id}, made from ${r.craft.dronePreset}`);
+  if (F.nav) bad("DSIM-F:FAMILY", "a photo pilot on an FPV drone");
+  const B = F.state.battery;
+  const full = F.af.battery.cells * 4.4;
+  if (!(B.voltage >= 0 && B.voltage <= full) || !Number.isFinite(B.current)) {
+    bad("DSIM-F:FAMILY", `its pack at ${B.voltage.toFixed(2)} V, ${B.current.toFixed(1)} A`);
+  }
+  const st = w.d.state()!;
+  const gps = hasGps(F.af);
+  if ((st.home !== null) !== gps) bad("DSIM-F:HOME", `the way home ${st.home ? "given" : "absent"} on ${F.af.family}`);
+  const osd = w.run.c.droneOsdState()!;
+  if (!!osd.home !== gps) bad("DSIM-F:HOME", `the OSD's way home ${osd.home ? "shown" : "absent"} on ${F.af.family}`);
+  if (st.home) {
+    const h = st.home;
+    if (!(h.distM >= 0 && Number.isFinite(h.distM)) || !(Math.abs(h.relDeg) <= 180)) {
+      bad("DSIM-F:HOME", `home ${h.distM} m, ${h.relDeg}°`);
+    }
+    if (osd.home && (osd.home.distM !== h.distM || osd.home.relDeg !== h.relDeg)) bad("DSIM-F:HOME", "the OSD's way home not __bh's");
+  }
+  if (Math.abs(chaseScale(F.af) - Math.min(3, Math.max(1 / 3, F.af.radius / FPV5_FREESTYLE.radius))) > 1e-12) {
+    bad("DSIM-F:FAMILY", "its chase not at its size");
+  }
+  return out;
+}
+
+describe("the whoops and the long range explored (DS8, DSIM-F)", () => {
+  test("DSIM-F over every order of their entries: the preset, the relaunch, arming, the throttle, the modes, ⌫", () => {
+    const report = explore<W>({
+      setup: () => {
+        const w = setup();
+        w.run.c.s.dronePreset = "longrange-7";
+        return w;
+      },
+      actions: FAMILY_ACTIONS,
+      depth: 5,
+      key: (w) => {
+        const r = R(w);
+        const F = r?.flight;
+        return [
+          stateOf(w),
+          w.run.c.s.dronePreset,
+          r?.craft.dronePreset ?? "-",
+          Math.round(w.run.c.pilot.throttle * 10),
+          F && !F.onGround ? "air" : "ground",
+        ].join("|");
+      },
+      check: familyCheck,
+      settle: (w) => w.run.fly(STEP_S),
+    });
+    expect(report.thrown).toEqual([]);
+    expect(report.counterexamples).toEqual([]);
+    console.log(`  families: ${report.states} states, ${report.transitions} transitions, ${Math.round(report.ms)} ms`);
+  }, 900_000);
+
+  test("its witnesses: a way home on a whoop, none on the 7″, an OSD that says another, a pack at 0 V swinging — each seen", () => {
+    const w = setup();
+    w.run.c.s.dronePreset = "longrange-7";
+    w.d.fly();
+    w.run.fly(STEP_S);
+    const r = R(w)!;
+    expect(r.flight.af.id).toBe("longrange-7");
+    expect(familyCheck(w, "take:settled")).toEqual([]);
+    // (the OSD's way home not __bh's: seen)
+    const osd = w.run.c.droneOsdState.bind(w.run.c);
+    w.run.c.droneOsdState = () => {
+      const o = osd()!;
+      return { ...o, home: { distM: (o.home?.distM ?? 0) + 5, relDeg: 0 } };
+    };
+    expect(familyCheck(w, "take:settled").map((x) => x.why)).toContain("take:settled: the OSD's way home not __bh's");
+    // (none shown on the 7″: seen)
+    w.run.c.droneOsdState = () => ({ ...osd()!, home: undefined });
+    expect(familyCheck(w, "take:settled").map((x) => x.why)).toContain("take:settled: the OSD's way home absent on longrange");
+    w.run.c.droneOsdState = osd;
+    // (a pack swung past its cells' full: seen)
+    const v = r.flight.state.battery.voltage;
+    r.flight.state.battery.voltage = 40;
+    expect(familyCheck(w, "take:settled").some((x) => x.why.startsWith("take:settled: its pack at 40.00 V"))).toBe(true);
+    r.flight.state.battery.voltage = v;
+    // (a whoop given a way home: seen)
+    w.run.c.s.dronePreset = "whoop-65";
+    w.run.c.droneRelaunch();
+    w.run.fly(STEP_S);
+    expect(R(w)!.flight.af.id).toBe("whoop-65");
+    expect(familyCheck(w, "relaunch:settled")).toEqual([]);
+    const state = w.d.state;
+    w.d.state = () => ({ ...state()!, home: { distM: 3, relDeg: 0 } });
+    expect(familyCheck(w, "relaunch:settled").map((x) => x.why)).toContain("relaunch:settled: the way home given on whoop");
+    w.d.state = state;
+    // (flying another airframe than its preset's: seen)
+    const fam = R(w)!.flight.af;
+    const flown = R(w)!.flight as { af: typeof fam };
+    flown.af = { ...fam, id: "cinewhoop-3" };
+    expect(familyCheck(w, "relaunch:settled").map((x) => x.why)).toContain("relaunch:settled: flies cinewhoop-3, made from whoop-65");
+    flown.af = fam;
+    expect(familyCheck(w, "relaunch:settled")).toEqual([]);
   });
 });
 

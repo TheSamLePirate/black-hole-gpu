@@ -779,6 +779,17 @@ const DRONE_DOMAIN: Domain = {
     // (DS7: the photo drone — its laws against its owner's flights, in the game, explored: seconds each)
     ["bun", "test", "tests/dronesim-photo.test.ts", "tests/dronesim-photo-game.test.ts"],
     ["bun", "test", "tests/verify/drone-explore.test.ts", "-t", "photo drone explored"],
+    // (DS8: the whoops and the 7″ — their annex's checks, the pack solved with the motors, the way home, their chase, in the game,
+    // explored)
+    [
+      "bun",
+      "test",
+      "tests/dronesim-presets-ds8.test.ts",
+      "tests/dronesim-home.test.ts",
+      "tests/dronesim-families-game.test.ts",
+      "tests/drone-osd.test.ts",
+    ],
+    ["bun", "test", "tests/verify/drone-explore.test.ts", "-t", "DS8"],
     ["bun", "test", "tests/dronesim-air.test.ts", "tests/dronesim-air-flight.test.ts", "tests/dronesim-colliders.test.ts"],
     ["bun", "test", "tests/verify/drone-explore.test.ts", "-t", "DSIM-1"],
     // (what the explorer's Earth cannot show: the Moon refused, the ground not in yet, a drone left 33 km away set down anew)
@@ -858,6 +869,11 @@ const DRONE_DOMAIN: Domain = {
     "DroneFlight.place:this.navK = 0":
       "the phase of the pilot's 100 Hz updates after a placing: its first at the first step or within 10 ms — the same sticks, on the ground",
     "droneLensPose:R.lensOf = af": "a cache: without it the lens's eye is read from the model at each call — the same eye",
+    // (DS8: the way home's east components — the local east has no vertical part, its third term 0 whatever its sign —, and its
+    // wrap — rel ± 180 differ by 360, one turn of the modulo)
+    "homeWay:d[0]! * A.e[0] + d[1]! * A.e[1] + d[2]": "the east axis's third component is 0: its term's sign changes nothing",
+    "homeWay:w[0] * A.e[0] + w[1] * A.e[1] + w[2]": "the east axis's third component is 0: its term's sign changes nothing",
+    "homeWay:rel + 180": "rel − 180 and rel + 180 differ by 360°: the same angle after the modulo",
     "drone/api.ts:306:mode:!flown()":
       "every way on refuses a drone not flown itself (droneSystem, droneSetMode, dronePhotoMode: « No drone flown ») — the guard says it first, the same words",
     // (DS6: droneRetune's shortcut and the loop's part — the rates and gains do not depend on the loop's rate)
@@ -963,6 +979,13 @@ const DRONE_DOMAIN: Domain = {
     ),
     ...stepMutants(read, "src/controller/release.ts", "releaseFlight").filter((m) => /nav/.test(m.before)),
     ...["gimbal", "mode"].flatMap((f) => stepMutants(read, "src/drone/api.ts", f)),
+    // (DS8: the pack's voltage solved with its motors (a law: each term turned), the way home, the chase's size — continuous, their
+    // bounds' strictness the same value on either side: no flips —, the OSD's way home and its distance's words. hasGps, the OSD's
+    // ternaries and __bh's field give no mutant: their unit tests and DSIM-F:HOME hold them)
+    ...stepMutants(read, "src/drone/dynamics.ts", "packVoltage", { flips: false, law: true }),
+    ...stepMutants(read, "src/controller/droneflight.ts", "homeWay", { flips: false, law: true }),
+    ...stepMutants(read, "src/controller/droneflight.ts", "droneOsdState").filter((m) => /home|hasGps/.test(m.before)),
+    ...stepMutants(read, "src/ui/drone-osd.ts", "osdDistance"),
   ],
 };
 

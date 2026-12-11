@@ -11,7 +11,8 @@ import { ARMING_DISABLED_NAMES } from "./fc/arming";
 import { readDiff, writeDiff } from "./bf-diff";
 import { deleteProfile, exportProfiles, importProfiles, type ProfileStore, readProfiles, saveProfile } from "./profiles";
 import { TUNING_DEFAULTS, tuningFrom } from "./tuning";
-import { droneCraftPending, GIMBAL_MAX_DEG, GIMBAL_MIN_DEG, homeDistance } from "../controller/droneflight";
+import { droneCraftPending, GIMBAL_MAX_DEG, GIMBAL_MIN_DEG, homeDistance, homeWay } from "../controller/droneflight";
+import { hasGps } from "./airframe";
 import { PHOTO_MODES, type PhotoMode } from "./photo";
 import type { Anchor } from "./flight";
 
@@ -75,6 +76,9 @@ export interface DroneApiState {
   /** (DS7) a photo drone's: its mode (slow, normal, sport, ATTI), its gimbal's tilt [°], whether it holds its place and its height
    *  now, its distance from its take-off [m] — null: an FPV */
   photo: { mode: PhotoMode; gimbalDeg: number; holdingPlace: boolean; holdingHeight: boolean; homeM: number } | null;
+  /** (DS8) the way home its OSD shows — a drone with a GPS (the long range, the photo drones) —: its distance across the ground
+   *  [m] and where it lies from the nose [°, clockwise, 0 ahead] — null: no GPS (the 5″, the whoops) */
+  home: { distM: number; relDeg: number } | null;
 }
 
 /** The handle: its state, the drone flown here, its arm switch, its mode, its relaunch. Each action says what it did. */
@@ -277,6 +281,7 @@ export function droneApi(
               homeM: homeDistance(R),
             }
           : null,
+        home: hasGps(F.af) ? homeWay(R) : null,
       };
     },
     gimbal(deg) {

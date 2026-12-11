@@ -23,7 +23,7 @@ import type { Airframe } from "./airframe";
 import { type FcConfig, gameFcConfig } from "./fc/controller";
 import { clampRatesProfile, RATES_TYPES, type RatesType } from "./fc/rates";
 import { photoFcConfig } from "./photo";
-import { FPV5_FREESTYLE, PHOTO_250, PHOTO_720 } from "./presets";
+import { CINEWHOOP_3, FPV5_FREESTYLE, LONGRANGE_7, PHOTO_250, PHOTO_720, WHOOP_65 } from "./presets";
 
 /** When a setting is taken (see the header). */
 export type TuningPart = "rates" | "gains" | "craft" | "view";
@@ -100,10 +100,20 @@ export const DRONE_LOOP_KHZ: readonly DroneLoopKhz[] = ["8", "4"];
 
 /** (DS7) The drone flown: its preset (presets.ts) — the FPV 5″ (its airframe the settings' scaling of it), or a photo drone (its
  *  own airframe and controller: the FPV's rates, gains and airframe numbers are not its own). Taken at the next relaunch. */
-export type DronePresetId = "fpv5-freestyle" | "photo-250" | "photo-720";
-export const DRONE_PRESET_IDS: readonly DronePresetId[] = ["fpv5-freestyle", "photo-250", "photo-720"];
+export type DronePresetId = "fpv5-freestyle" | "whoop-65" | "cinewhoop-3" | "longrange-7" | "photo-250" | "photo-720";
+export const DRONE_PRESET_IDS: readonly DronePresetId[] = [
+  "fpv5-freestyle",
+  "whoop-65",
+  "cinewhoop-3",
+  "longrange-7",
+  "photo-250",
+  "photo-720",
+];
 const PRESETS: Readonly<Record<DronePresetId, Airframe>> = {
   "fpv5-freestyle": FPV5_FREESTYLE,
+  "whoop-65": WHOOP_65,
+  "cinewhoop-3": CINEWHOOP_3,
+  "longrange-7": LONGRANGE_7,
   "photo-250": PHOTO_250,
   "photo-720": PHOTO_720,
 };
@@ -552,6 +562,8 @@ export function airframeOf(t: DroneTuning, base: Airframe = FPV5_FREESTYLE): Air
   const p = presetOf(t.dronePreset);
   if (p.family === "photo") return p;
   const v = (k: TuningNumberKey) => clampTuning(k, t[k]);
+  // (DS8: a whoop, a cinewhoop, a 7″ fly as built — the dry mass, pack and KV rows are the 5″'s —; the camera is the pilot's)
+  if (p !== base && p.id !== base.id) return { ...p, camera: { tiltDeg: v("droneCamTilt"), fovDeg: v("droneFov") } };
   const b = base.battery;
   const nominal0 = nominalMahOf(base);
   const cells = v("droneCells");

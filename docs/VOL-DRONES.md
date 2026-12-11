@@ -307,6 +307,43 @@ __bh.drone.gimbal(-30);       // la nacelle à −30°
 - Changer le préréglage en vol : il attend la relance (⇧X).
 - En ATTI par vent fort : il dérive ; repasser en normal le fait tenir là où il est.
 
+## Leçon 6 — Le whoop, le cinewhoop et le 7″
+
+**But.** Changer de drone FPV : le minuscule whoop pour l'intérieur et les arbres, le cinewhoop pour filmer de près, le 7″ pour
+aller loin et revenir.
+
+**À comprendre.**
+
+- **Les choisir** : Paramètres → Commandes → « Drone » : « Tiny whoop 65 mm », « Cinewhoop 3″ », « Longue portée 7″ ». Pris à la
+  **relance** (⇧X, ou Y à la manette), comme un châssis.
+- **Ce sont des drones FPV** : le même contrôleur de Betaflight, les mêmes modes (Acro, Angle, Horizon), **vos rates, vos gains,
+  votre boucle et votre caméra** — un pilote qui change de drone garde sa radio et ses réglages. Les lignes du châssis de
+  Paramètres (masse à vide, pack, KV) sont celles du 5″ : le whoop, le cinewhoop et le 7″ volent **tels que construits**.
+- **Le whoop** (25 g, 1S) : quatre minutes de batterie, des moteurs lents à répondre ; les rates qu'on lui donne d'ordinaire sont
+  plus vifs au centre (250 / 1 100 / 0,55) et sa caméra peu inclinée (10–15°) : à régler soi-même.
+- **Le cinewhoop** (286 g, 4S) : poussée sept fois son poids, une dizaine de minutes de vol ; ses conduits sont dessinés mais ne
+  changent pas sa poussée (les mesures publiées ne montrent pas de gain à sa vitesse d'hélice : κ = 1).
+- **Le 7″** (895 g, 6S Li-ion) : une demi-heure en stationnaire selon le jeu (les bancs disent plutôt 18 min : le jeu est trop
+  optimiste, voir la référence). Il a un **GPS** : son OSD montre **le chemin du retour**, une flèche tournée vers le point de
+  départ depuis le nez et la distance, comme les éléments « home » de Betaflight. Le whoop et le 5″ n'en ont pas.
+- **La poursuite** se met à la taille du drone : un whoop est suivi de près (un tiers des distances du 5″), un 7″ de plus loin.
+
+**Par `__bh` et TARS.**
+
+```js
+__bh.settings.dronePreset = "longrange-7"; // whoop-65, cinewhoop-3, longrange-7 ; pris à la relance
+__bh.drone.relaunch();
+__bh.drone.state().home;     // { distM, relDeg } — la distance et la direction du retour (0 devant, 90 à droite) ; null sans GPS
+```
+
+**Réussi quand.** Le 7″ envoyé loin, la flèche de l'OSD pointe vers le départ quand on tourne et la distance grandit ; le whoop
+tient à 3 m dans une pièce sans GPS.
+
+**Erreurs.**
+
+- Chercher à alléger le whoop par la masse à vide de Paramètres : ces lignes sont celles du 5″.
+- Croire l'autonomie du 7″ : le modèle sous-estime sa puissance au stationnaire (à établir, DS8).
+
 ---
 
 # Partie II — La référence
@@ -316,6 +353,9 @@ __bh.drone.gimbal(-30);       // la nacelle à −30°
 | Préréglage | Famille | Masse | Batterie | Hélices | Boucle |
 |---|---|---|---|---|---|
 | `fpv5-freestyle` (`src/drone/presets.ts`) | FPV 5″ | 0,65 kg tout compris | 6S, 1 208 mAh | 5″, moteurs 1 790 kV | 8 kHz (4 kHz en option, DS-S19) |
+| `whoop-65` (DS8) | tiny whoop, conduits | 0,025 kg | 1S LiHV, 306 mAh | 31 mm tripales, moteurs 25 000 kV | celle du pilote |
+| `cinewhoop-3` (DS8) | cinewhoop, conduits | 0,286 kg | 4S, 841 mAh | 3″ tripales, moteurs 3 850 kV | celle du pilote |
+| `longrange-7` (DS8) | longue portée, GPS | 0,895 kg | 6S1P Li-ion 21700, 3,92 Ah | 7″ tripales, moteurs 1 300 kV | celle du pilote |
 | `photo-250` (DS7) | drone photo, classe C0 | 0,249 kg | 2S Li-ion, 2 590 mAh | 6″ bipales (6030), moteurs 1 720 kV **estimés** | 4 kHz |
 | `photo-720` (DS7) | drone photo, classe C1 | 0,724 kg | 4S Li-ion, 4 285 mAh | 8,7″ bipales, moteurs 666 kV **estimés** | 4 kHz |
 
@@ -323,6 +363,16 @@ Les constantes des drones photo, ce qui est mesuré, dérivé ou estimé : [CONS
 §6 (hélices de substitution UIUC ; le CT réel des hélices DJI, le KV, les inerties et la géométrie des moyeux restent à établir). Le
 choix : `settings.dronePreset` (`drone/tuning.ts presetOf`), pris à la relance ; un drone photo vole son propre châssis et son propre
 contrôleur.
+
+Les whoops et le 7″ (DS8) : [CONSTANTES-DS8](analyse-drone-sim/CONSTANTES-DS8-2026-12-11.md) §8 (bancs de moteurs et d'hélices,
+batteries mesurées ; inerties, traînées et inerties de rotor **estimées**). Ils volent les réglages FPV du pilote ; les lignes du
+châssis de Paramètres restent celles du 5″ (`airframeOf`). Leurs écarts connus (§9 de l'annexe, tests `dronesim-presets-ds8`) :
+- le whoop consomme 3,7 A en stationnaire (le banc : 3,78 A ; 4 min de pack) grâce à un courant à vide **effectif** (1,21 A) qui
+  ferme le banc — sa poussée à fond en est sous-estimée (3,4 fois son poids, 4,05 avec le courant à vide physique) ;
+- le 7″ tient 30 min en stationnaire où les bancs disent 18 : son CT pris aux hauts régimes surestime la poussée au bas régime du
+  stationnaire (à établir : CT selon le régime) ; sa traînée est une **estimation** réduite (0,010 m², 0,159 s⁻¹), celle de
+  l'annexe le faisant croiser penché de 43° ; le plafond de courant de ses éléments (45 A) n'est pas modélisé ;
+- les conduits : κ = 1 (aucun gain de poussée), dessinés seulement.
 
 - **Modèle.** Il est fait depuis le châssis (`src/drone/model.ts`, DS2c) : un châssis en X de 1 784 triangles, dessiné par le
   raster de la Terre (DS-S14), jamais par le traceur.
@@ -358,6 +408,10 @@ contrôleur.
   avec elle. J est lu à la vitesse axiale moins cette baisse. Avant, une hélice penchée dans sa course perdait sa poussée comme
   une hélice qui monte : deux fois la puissance du stationnaire à 13 m/s pour le 720 g, contre 1,04 fois mesuré ; ce n'est plus
   le cas (1,13 fois). Pour tous les drones, le 5″ compris : ses vitesses de pointe en ont changé.
+- **La tension du pack (DS8, `dynamics.ts packVoltage`)** est résolue avec le courant des moteurs qu'elle alimente, à chaque pas :
+  V = (E − V_rc − r0·I_aux + r0·Σ uᵢ·Kₑ·ωᵢ/R_m) / (1 + r0·Σ uᵢ²/R_m). Avant, la tension du pas précédent fermait une boucle de
+  gain r0·Σuᵢ²/R_m — 1,45 pour le 5″ à plein gaz, 3,5 pour le pack Li-ion du 7″ — : au-delà de 1, elle oscillait entre pleine et
+  nulle (le 7″ tirait 237 A à plein manche). Le 5″ n'en change presque pas (4,62 A en stationnaire contre 4,59).
 
 ## 3. Le contrôleur
 
@@ -488,19 +542,23 @@ vaisseaux) :
 
   Ses unités sont celles du joueur. **Le drone photo (DS7)** : son mode en lettres (C, N, S, ATTI), sa batterie en %, sa tension,
   sa distance au point de départ (sur l'ellipsoïde), sa vitesse verticale et l'angle de sa nacelle ; son horizon est celui de la
-  nacelle, à plat.
+  nacelle, à plat. **Le chemin du retour (DS8)**, pour un drone à GPS (le 7″, les drones photo : `airframe.ts hasGps`) : en bas au
+  centre, une flèche tournée vers le point de départ depuis le nez et la distance (mètres sous le kilomètre, puis kilomètres ;
+  `homeWay`, lu sur l'ellipsoïde là où est le drone) ; pas de flèche à moins de 2 m.
 - **Les vues** ([CAMERA.md](CAMERA.md)).
   - FPV : à la lentille, avec son champ propre, relevée de l'inclinaison réglée (`droneLensPose` ; DS7 : avant, la vue gardait
     les 30° du 5″ quel que soit le réglage, seul `droneLens` le disait).
   - Drone photo : la caméra de la nacelle, à l'horizon (son haut est celui du monde), au cap du nez, à l'angle de la nacelle.
-  - Poursuite et orbite : de niveau sur l'horizon du lieu, quelles que soient les figures du drone (DS2d).
+  - Poursuite et orbite : de niveau sur l'horizon du lieu, quelles que soient les figures du drone (DS2d). La poursuite à la taille
+    du drone (DS8, `chaseScale`) : les distances du 5″ multipliées par son rayon sur celui du 5″, entre un tiers et trois fois.
   - Passage : à un cinquième des distances.
 
 ## 6. Piloter depuis `__bh` et TARS
 
 `__bh.drone` ([BH-API](BH-API.md)) et l'outil TARS `drone` sont les mêmes actions : `state`, `fly`, `arm`, `disarm`, `mode`,
 `relaunch`, `radio` (l'état de la radio branchée ; sa calibration reste au pilote, dans l'écran des manettes) ; DS7 : `state().photo`,
-`mode` aux modes du drone photo (`slow`, `normal`, `sport`, `atti`), `gimbal`. Ils ne touchent jamais les manches. La parité est prouvée par `tests/dronesim-api.test.ts`, avec un témoin.
+`mode` aux modes du drone photo (`slow`, `normal`, `sport`, `atti`), `gimbal` ; DS8 : `state().home` (le chemin du retour d'un drone
+à GPS). Ils ne touchent jamais les manches. La parité est prouvée par `tests/dronesim-api.test.ts`, avec un témoin.
 
 **Les preuves du drone dans le jeu.**
 
@@ -517,7 +575,8 @@ vaisseaux) :
 
 ## 7. Limites (10 déc. 2026)
 
-- **Trois châssis offerts** depuis DS7 : le 5″ et les deux drones photo. Le whoop et la longue portée viennent en DS8.
+- **Six châssis offerts** depuis DS8 : le 5″, le tiny whoop, le cinewhoop, le 7″ et les deux drones photo. Pas de retour
+  automatique (GPS Rescue) sur le 7″ : son OSD montre le chemin, le pilote rentre.
 - **Le drone photo (DS7, 11 déc.)** : ses boucles sont réglées sur les vols de Sam, pas tirées de son firmware ; le 250 g reprend
   les formes de courbes du 720 g (**estimé**) ; pas d'évitement d'obstacles, pas de limites d'altitude ni de zones (GEO), pas de
   vol programmé (DS-S3) ni de retour automatique (DS-S10) ; la nacelle n'a ni roulis réglable ni lacet propre (elle suit le nez) ;

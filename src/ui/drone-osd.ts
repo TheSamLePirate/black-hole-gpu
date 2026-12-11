@@ -42,6 +42,9 @@ export interface DroneOsdState {
   /** (DS7) a photo drone's: its mode, its climb [m/s], its gimbal's tilt [°], its distance from its take-off [m], its pack [%]
    *  (its camera on its gimbal: the horizon held level) — absent: an FPV's */
   photo?: { mode: PhotoMode; climbMs: number; gimbalDeg: number; homeM: number; batteryPct: number };
+  /** (DS8) the way home of a drone with a GPS (drone/airframe.ts hasGps): its distance across the ground [m], and where it lies
+   *  from the nose [°, clockwise: 90 on the right] — Betaflight's home direction and distance; absent without a GPS */
+  home?: { distM: number; relDeg: number };
 }
 
 /** (DS7) a photo mode's OSD letters (a camera drone's own: C, N, S, ATTI) */
@@ -66,6 +69,14 @@ export interface OsdModel {
   time: string;
   height: string;
   speed: string;
+  /** (DS8) the way home: its distance ("" without a GPS) and its arrow's turn from straight up [°] (null: none drawn) */
+  homeDist: string;
+  homeTurn: number | null;
+}
+
+/** (DS8) A distance on the OSD: metres (or feet) under a kilometre, then kilometres (or nautical miles) with two digits. Pure. */
+export function osdDistance(m: number, u: Units): string {
+  return m < 1000 ? `${Math.round(u.alt(m))}${u.altName}` : `${u.dist(m).toFixed(2)}${u.distName}`;
 }
 
 /** The OSD's words for a state, in the units shown (ui/unitsys.ts: metric unless imperial). Pure (tests/drone-osd.test.ts). */
@@ -109,6 +120,9 @@ export function osdModel(st: DroneOsdState, u: Units): OsdModel {
     time: `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`,
     height: `${u.alt(st.heightM).toFixed(Math.abs(u.alt(st.heightM)) < 100 ? 1 : 0)}${u.altName}`,
     speed: `${Math.round(u.spd(st.groundMs))}${u.spdName}`,
+    homeDist: st.home ? osdDistance(st.home.distM, u) : "",
+    // (within 2 m of home, no way to point: Betaflight's arrow needs the home some metres off)
+    homeTurn: st.home && st.home.distM >= 2 ? st.home.relDeg : null,
   };
 }
 
@@ -128,6 +142,9 @@ export class DroneOsd {
   private warn = h("div", "dosd-warn");
   private cross = h("div", "dosd-cross");
   private horizon = h("div", "dosd-horizon");
+  private home = h("div", "dosd-home");
+  private homeArrow = h("span", "dosd-arrow");
+  private homeDist = h("span", "dosd-homedist");
   private at = 0;
   shown = false;
 
@@ -151,7 +168,10 @@ export class DroneOsd {
     corner("dosd-br", ["height", "speed"]);
     this.warn.dataset.testid = "drone-osd-warn";
     this.cross.textContent = "─┼─";
-    this.root.append(this.horizon, this.cross, this.warn);
+    this.homeArrow.textContent = "↑";
+    this.home.dataset.testid = "drone-osd-home";
+    this.home.append(this.homeArrow, this.homeDist);
+    this.root.append(this.horizon, this.cross, this.warn, this.home);
     document.body.append(this.root);
   }
 
@@ -184,5 +204,10 @@ export class DroneOsd {
     if (this.warn.textContent !== w) this.warn.textContent = w;
     this.warn.classList.toggle("alarm", m.alarm);
     this.warn.hidden = !m.warning;
+    // (DS8: the way home — an arrow turned from straight ahead, its distance)
+    this.home.hidden = !m.homeDist;
+    this.homeArrow.hidden = m.homeTurn === null;
+    if (m.homeTurn !== null) this.homeArrow.style.transform = `rotate(${m.homeTurn.toFixed(0)}deg)`;
+    if (this.homeDist.textContent !== m.homeDist) this.homeDist.textContent = m.homeDist;
   }
 }

@@ -167,10 +167,30 @@ function droneSchema(): ControlDef[] {
         label: "Photo drone 250 g",
         hint: "Stabilised: the sticks ask speeds, it holds its place and height; a 3-axis gimbal",
       },
+      {
+        value: "whoop-65",
+        label: "Tiny whoop 65 mm",
+        hint: "25 g, 1S, ducted props: indoors and between the trees; its camera usually tilted 10–15°",
+      },
+      {
+        value: "cinewhoop-3",
+        label: "Cinewhoop 3″",
+        hint: "286 g, 4S, ducted props: smooth flights close to people and buildings; camera 10–25°",
+      },
+      {
+        value: "longrange-7",
+        label: "Long range 7″",
+        hint: "895 g, 6S Li-ion: half an hour in the air, kilometres out; its OSD points the way home (GPS)",
+      },
+      {
+        value: "photo-250",
+        label: "Photo drone 250 g",
+        hint: "Stabilised: the sticks ask speeds, it holds its place and height; a 3-axis gimbal",
+      },
       { value: "photo-720", label: "Photo drone 720 g", hint: "Stabilised, faster and heavier: as its owner's 104 flights measured" },
     ],
-    help: "The drone flown. A photo drone flies its own airframe and controller (the FPV's rates and airframe do not apply to it). Taken at the next relaunch (⇧X).",
-    keywords: "drone fpv photo camera gimbal stabilised preset 250 720",
+    help: "The drone flown. The FPV drones fly your rates, gains, loop and camera; the airframe rows (dry mass, pack, KV) are the 5″'s — a whoop, a cinewhoop and a 7″ fly as built. A photo drone flies its own airframe and controller. Taken at the next relaunch (⇧X).",
+    keywords: "drone fpv photo camera gimbal stabilised preset 250 720 whoop cinewhoop long range 7",
   };
   return [preset, kinds, ...rows.filter((r) => r.group === "Drone rates"), loop, ...rows.filter((r) => r.group !== "Drone rates")];
 }
