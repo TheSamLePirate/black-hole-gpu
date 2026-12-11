@@ -49,6 +49,8 @@ test("the server's own sources followed by its workflow and copied into its imag
 });
 
 test("witnesses: a value import is followed, a type import is not (the image needs only what runs)", () => {
-  const seen = scanner.scanImports('import { a } from "./value";\nimport type { B } from "./typed";\nimport { type C, d } from "./mixed";\n');
+  const seen = scanner.scanImports(
+    'import { a } from "./value";\nimport type { B } from "./typed";\nimport { type C, d } from "./mixed";\n',
+  );
   expect(seen.map((x) => x.path).sort()).toEqual(["./mixed", "./value"]);
 });
