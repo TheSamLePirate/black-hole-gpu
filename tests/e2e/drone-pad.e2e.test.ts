@@ -11,9 +11,13 @@ import { App, E2E, stopServer } from "./lib/app";
 //   - lifted by the trigger (a test's thumb in the page: a PI on the height, the trigger only), sent forward by the right stick,
 //     turned by the left stick's yaw: its speed and heading;
 //   - X through Angle → Horizon → Acro → Angle; set down by the trigger released, disarmed by A; B the turtle on and off; Y relaunched;
+//   - (DS13, Sam's layout of 11 Dec) RB its ALT HOLD — engaged in the air (ALTH on the OSD), the trigger let go and the height held,
+//     the left stick up climbing —; its tactical map in the OSD's corner, M full screen and back; the D-pad ← → its range, ↑ its
+//     camera's tilt; L3 the map hidden and shown; LB the next view; View ⌫ — ALT HOLD cut and said (R3's photo is a download: not
+//     pressed here; its toast and its PNG are the game's export, tests/dronesim-althold.test.ts holds its button);
 //   - mode 1 (the player's setting): the pitch on the left stick, the right stick's Y no longer the pitch.
-// Steps: 1 boot · 2 taken, armed · 3 flown · 4 the buttons · 5 mode 1. Shots in remote-results/drone-pad/.
-// Duration: ~2 min on this Mac (Le Bourget from the e2e cache). Done when: the five steps' checks said and none failed.
+// Steps: 1 boot · 2 taken, armed · 3 flown · 3b ALT HOLD, the map · 4 the buttons · 5 mode 1. Shots in remote-results/drone-pad/.
+// Duration: ~3 min on this Mac (Le Bourget from the e2e cache). Done when: the six steps' checks said and none failed.
 afterAll(stopServer);
 
 const OUT = "remote-results/drone-pad";
@@ -57,7 +61,7 @@ test.skipIf(!E2E)(
       return ok;
     };
     const app = await App.boot({ width: 1280, height: 800, hash: "scene=game:artemis", tiles: true });
-    app.steps(["1 · démarrage", "2 · pris, armé", "3 · en vol", "4 · les boutons", "5 · mode 1"]);
+    app.steps(["1 · démarrage", "2 · pris, armé", "3 · en vol", "3b · ALT HOLD, carte", "4 · les boutons", "5 · mode 1"]);
     const state = () => app.js<St>("(__bh.touch(), __bh.drone.state())");
     const frames = (n = 4) =>
       app.js(
@@ -143,14 +147,117 @@ test.skipIf(!E2E)(
       await app.shot(`${OUT}/en-vol.png`);
       // (the left stick's X right for 2 s: yaw right — its heading turns clockwise)
       await app.waitOptional("(__bh.touch(), window.__th.n >= 300)", 5_000);
+      // (its heading read in the page every 50 ms and its steps added: at Betaflight's default rates the stick at 0.7 turns it
+      // ~340 °/s — two seconds are nearly two turns, read once modulo 360° it looked turned the wrong way: 11 Dec 2026)
       const h0 = (await state()).headingDeg;
+      await app.js(`(() => { const Y = (window.__yaw = { sum: 0, last: __bh.drone.state().headingDeg });
+        clearInterval(window.__yawT);
+        window.__yawT = setInterval(() => { const h = __bh.drone.state().headingDeg; Y.sum += ((h - Y.last + 540) % 360) - 180; Y.last = h; }, 50);
+        return 1; })()`);
       await app.js("(window.__axes({ 0: 0.7 }), true)");
       await app.waitOptional("(__bh.touch(), window.__th.n >= 400)", 10_000);
       await app.js("(window.__axes({ 0: 0 }), true)");
-      const turned = (((((await state()).headingDeg - h0) % 360) + 540) % 360) - 180;
+      await Bun.sleep(200);
+      const turned = await app.js<number>("(clearInterval(window.__yawT), window.__yaw.sum)");
       check(turned > 30, `the left stick right: its heading turned ${turned.toFixed(0)}° clockwise (from ${h0.toFixed(0)}°)`);
       check(s3a.flown, "flown all along");
       await app.stepDone(`${s3b.groundMs.toFixed(1)} m/s, cap +${turned.toFixed(0)}°`, problems.length === 0);
+
+      // ---------------------------------------------------------------- 3b
+      await app.step("3b · ALT HOLD, carte");
+      // (up to 8 m by the thumb, then RB: ALT HOLD engaged — the thumb off, the trigger let go: the height its own)
+      await app.js("(window.__th.target = 8, true)");
+      await app.waitOptional(
+        "(__bh.touch(), Math.abs((__bh.drone.state().agl ?? 0) - 8) < 0.8 && Math.abs(__bh.drone.state().climbMs) < 0.5)",
+        15_000,
+      );
+      await app.js(`(() => { __bh.settings.shipMount = "cockpit"; __bh.refresh(); __bh.touch(); return 1; })()`);
+      await tap(5);
+      const held = await app.waitOptional("(__bh.touch(), __bh.drone.state().altHold?.flying)", 3_000);
+      await app.js("(clearInterval(window.__thT), window.__trigger(0), true)");
+      const osdMode = await app.js<string>(`document.querySelector('[data-testid="drone-osd-mode"]')?.textContent ?? ""`);
+      check(
+        held !== null && osdMode.includes("ALTH"),
+        `RB: ALT HOLD flying (${JSON.stringify(((await state()) as never as { altHold: unknown }).altHold)}), the OSD « ${osdMode} »`,
+      );
+      const hA = (await state()).agl ?? 0;
+      let lo = hA,
+        hi = hA;
+      for (let k = 0; k < 20; k++) {
+        await Bun.sleep(250);
+        const a = (await state()).agl ?? 0;
+        lo = Math.min(lo, a);
+        hi = Math.max(hi, a);
+      }
+      check(
+        hi - lo < 2 && lo > 4,
+        `the trigger let go, 5 s: the height held ${lo.toFixed(1)}–${hi.toFixed(1)} m (engaged at ${hA.toFixed(1)} m)`,
+      );
+      // (the left stick up — its Y −: the throttle's stick, centred by its spring — for 1.5 s: a climb)
+      await app.js("(window.__axes({ 1: -0.9 }), true)");
+      await Bun.sleep(1500);
+      const climb = (await state()).climbMs;
+      await app.js("(window.__axes({ 1: 0 }), true)");
+      check(climb > 1.5 && climb < 6, `the left stick up: climbing at ${climb.toFixed(1)} m/s (≤ 5 m/s asked)`);
+      // (the map in the OSD's corner — the setting's default —, M full screen and back)
+      const mapShown = () =>
+        app.js<{ shown: boolean; big: boolean; w: number }>(`(() => { const m = document.querySelector('[data-testid="drone-map"]');
+        const r = m?.getBoundingClientRect(); return { shown: !!m && !m.hidden && (r?.width ?? 0) > 0, big: !!m?.classList.contains("big"), w: Math.round(r?.width ?? 0) }; })()`);
+      const map0 = await mapShown();
+      check(map0.shown && !map0.big, `the tactical map in the OSD's corner (${map0.w} px)`);
+      await Bun.sleep(1500);
+      await app.shot(`${OUT}/alt-hold-carte.png`);
+      await app.press("KeyM", "m");
+      await frames();
+      const map1 = await mapShown();
+      check(map1.shown && map1.big && map1.w > map0.w, `M: full screen (${map1.w} px)`);
+      await Bun.sleep(1200);
+      await app.shot(`${OUT}/carte-plein-ecran.png`);
+      await app.press("KeyM", "m");
+      await frames();
+      check(!(await mapShown()).big, "M again: back in its corner");
+      // (the D-pad: ← zoom − — the range farther —, → zoom + — closer — (Sam's « zoom − / + »); ↑ the FPV camera's tilt +5°)
+      const r0 = await app.js<number>("__bh.settings.droneMapRange");
+      await tap(14);
+      const r1 = await app.js<number>("__bh.settings.droneMapRange");
+      await tap(15);
+      await tap(15);
+      const r2 = await app.js<number>("__bh.settings.droneMapRange");
+      check(r0 === 200 && r1 === 500 && r2 === 100, `the D-pad ← → : its range ${r0} → ${r1} → ${r2} m`);
+      const t0 = await app.js<number>("__bh.settings.droneCamTilt");
+      await tap(12);
+      const t1 = await app.js<number>("__bh.settings.droneCamTilt");
+      await tap(13);
+      check(
+        t1 === Math.min(60, t0 + 5) && (await app.js<number>("__bh.settings.droneCamTilt")) === t0,
+        `the D-pad ↑ ↓: the camera's tilt ${t0}° → ${t1}° → ${t0}°`,
+      );
+      // (L3: hidden, shown)
+      await tap(10);
+      const off = await mapShown();
+      await tap(10);
+      check(!off.shown && (await mapShown()).shown, "L3: the map hidden, then shown");
+      // (LB: the next view)
+      const v0 = await app.js<string>("__bh.settings.shipMount");
+      await tap(4);
+      const v1 = await app.js<string>("__bh.settings.shipMount");
+      check(v1 !== v0 && !(await app.js<boolean>("__bh.camera.spectating")), `LB: the view ${v0} → ${v1}`);
+      // (View: ⌫ — ALT HOLD cut, said; the thumb back on the trigger for the landing)
+      await tap(8);
+      check(
+        (await sw()).altHold === false && !((await state()) as never as { altHold: { flying: boolean } }).altHold.flying,
+        "View (⌫): ALT HOLD cut",
+      );
+      await app.js(`(() => { window.__th.target = 4; window.__th.i = 0; const T = window.__th;
+        window.__thT = setInterval(() => { const s = __bh.drone.state(); if (!s || !s.armed) return; const e = T.target - (s.agl ?? 0);
+          T.i = Math.max(-0.25, Math.min(0.35, T.i + e * 0.002)); T.n++; window.__trigger(Math.max(0.01, Math.min(1, 0.3 + T.i + 0.06 * e - 0.08 * s.climbMs))); }, 20);
+        return 1; })()`);
+      await Bun.sleep(1500);
+      await app.js(`(() => { __bh.settings.shipMount = "chase"; __bh.refresh(); __bh.touch(); return 1; })()`);
+      await app.stepDone(
+        `ALTH ${lo.toFixed(1)}–${hi.toFixed(1)} m, montée ${climb.toFixed(1)} m/s, carte ${r0}→${r2} m`,
+        problems.length === 0,
+      );
 
       // ---------------------------------------------------------------- 4
       await app.step("4 · les boutons");

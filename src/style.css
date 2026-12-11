@@ -2785,6 +2785,15 @@ body.topbar-hidden .dosd-warn { top: calc(max(30vh, 150px) + 2.2em); }
 .dosd-home { position: absolute; left: 50%; bottom: calc(6vh + 72px); transform: translateX(-50%); display: flex; align-items: center; gap: 0.4em; }
 .dosd-arrow { display: inline-block; font-size: 1.3em; line-height: 1; }
 .dosd [hidden] { display: none; }
+/* (DS13) the tactical map: right middle, under the throttle; full screen on M — its corner's frame then the screen's middle */
+.dosd-map { position: absolute; right: 5vw; top: 50%; transform: translateY(-50%); width: clamp(150px, 19vh, 240px); aspect-ratio: 1; border-radius: 50%; overflow: hidden; border: 1.5px solid rgba(95, 210, 255, 0.55); box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.55), 0 4px 18px rgba(0, 0, 0, 0.45); background: #05090e; }
+.dosd-map canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.dosd-map-range { position: absolute; left: 0; right: 0; bottom: 12%; text-align: center; font-size: 0.62em; opacity: 0.9; }
+.dosd-map-credit { display: none; position: absolute; right: 8px; bottom: 6px; font: 500 10px var(--hud-font); letter-spacing: 0; opacity: 0.75; text-shadow: none; }
+/* (its bottom over the data's credits — three lines at the bottom right: they covered its own credit, e2e drone-pad 11 Dec 2026) */
+.dosd-map.big { right: auto; left: 50%; top: calc(var(--tb-bottom, 52px) + 2vh); bottom: 92px; transform: translateX(-50%); height: auto; aspect-ratio: auto; width: min(92vw, calc(100vh - var(--tb-bottom, 52px) - 2vh - 92px)); border-radius: 14px; }
+.dosd-map.big .dosd-map-range { bottom: 8px; left: 10px; right: auto; text-align: left; font-size: 0.8em; }
+.dosd-map.big .dosd-map-credit { display: block; }
 @keyframes dosd-blink { 50% { opacity: 0.15; } }
 .fh { position: fixed; inset: 0; pointer-events: none; z-index: 23; font-family: var(--hud-font); color: var(--hud-text); }
 .fh[hidden], .hide-ui .fh, .map-open .fh, body.photo .fh { display: none; }

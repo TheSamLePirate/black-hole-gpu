@@ -100,11 +100,12 @@ export type DroneCraftEvent =
   | "wait"
   | "turtle"
   | "camArm"
-  | "fwd";
+  | "fwd"
+  | "althold";
 
 const FLOWN = ["disarmed", "armed", "air"] as const;
 /** the entries that leave the switches as they are: the flight goes on under them */
-const PASSING: DroneCraftEvent[] = ["mode", "acro", "release", "thrUp", "thrIdle", "wait", "turtle", "fwd"];
+const PASSING: DroneCraftEvent[] = ["mode", "acro", "release", "thrUp", "thrIdle", "wait", "turtle", "fwd", "althold"];
 
 export const DRONE_CRAFT_MACHINE = defineMachine<DroneCraftState, DroneCraftEvent>({
   id: "drone-craft",
@@ -113,7 +114,24 @@ export const DRONE_CRAFT_MACHINE = defineMachine<DroneCraftState, DroneCraftEven
     "the craft's choice, __bh.drone and TARS",
   initial: "none",
   states: ["none", "parked", "disarmed", "armed", "air"],
-  events: ["take", "jet", "arm", "disarm", "mode", "acro", "relaunch", "release", "thrUp", "thrIdle", "wait", "turtle", "camArm", "fwd"],
+  // (DS13: althold — its ALT HOLD switch, the key T, the pad's RB, __bh.drone.altHold, TARS's althold —: a switch, the flight on under it)
+  events: [
+    "take",
+    "jet",
+    "arm",
+    "disarm",
+    "mode",
+    "acro",
+    "relaunch",
+    "release",
+    "thrUp",
+    "thrIdle",
+    "wait",
+    "turtle",
+    "camArm",
+    "fwd",
+    "althold",
+  ],
   transitions: [
     { from: "none", event: "take", to: ["disarmed"], note: "set down before the camera, disarmed" },
     { from: "parked", event: "take", to: ["disarmed"], note: "taken back where it stands (or set down anew if far)" },

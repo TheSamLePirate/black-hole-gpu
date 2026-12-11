@@ -44,6 +44,7 @@ import { analyse as analyseCam, CamProbe, type CamAnalyseOptions } from "./camer
 import { CharacterHud } from "./ui/characterhud";
 import { FootHud, type CompassMark } from "./ui/foothud";
 import { DroneOsd } from "./ui/drone-osd";
+import { mapDistance, stepRange } from "./ui/drone-map";
 import { AtlasPage, type AtlasAction, type AtlasPlace } from "./ui/atlas";
 import { GisService } from "./gis/service";
 import { GIS_SAMPLES, sampleBytes } from "./gis/samples";
@@ -55,7 +56,7 @@ import { droneApi } from "./drone/api";
 import { courseAside, courseById } from "./drone/courses";
 import { DRONE_WORLD } from "./controller/droneflight";
 import { worldColliders } from "./drone/world-colliders";
-import type { DroneAction } from "./input/dronepad";
+import type { DroneAction, DronePadGameAction } from "./input/dronepad";
 import { RadioControls } from "./input/radios";
 import { TelescopeController } from "./telescope/controller";
 import { gisMarks } from "./gis/marks";
@@ -4623,6 +4624,61 @@ async function main() {
     panel.toast(camera.droneSystem(what));
     return true;
   };
+  // (DS13: the drone's tactical map full screen — M while the drone is flown; its corner's map is the setting droneMap)
+  let droneMapBig = false;
+  const droneMapStep = (n: number) => {
+    settings.droneMapRange = stepRange(settings.droneMapRange, n);
+    panel.toast(tf("Map range: {0}", mapDistance(settings.droneMapRange, unitsFor(settings))));
+    refreshGui();
+  };
+  // (DS13: the pad's buttons that are the game's, not the drone's radio — input/dronepad.ts DRONE_PAD_BUTTONS, Sam's layout of
+  // 11 Dec 2026: LB the next view, View ⌫, Menu the pause, L3 the map, R3 a photo, the D-pad the camera's tilt and the map's range)
+  camera.onDronePadAction = (a: DronePadGameAction) => {
+    if (renderer.offlineActive || !camera.piloting || fleet.active !== "drone") return;
+    const photo = !!camera.droneRun?.flight.nav;
+    switch (a) {
+      case "view": {
+        // (the drone's own views, the spectator left out: FPV → chase → around → …)
+        const keys = mountKeys();
+        const i = keys.indexOf(settings.shipMount as Mount);
+        setMount(keys[(i + 1) % keys.length]!);
+        break;
+      }
+      case "release":
+        releaseControls();
+        break;
+      case "pause":
+        (pauseMenu ??= makePauseMenu()).open();
+        break;
+      case "map":
+        settings.droneMap = !settings.droneMap;
+        if (!settings.droneMap) droneMapBig = false;
+        panel.toast(settings.droneMap ? t("Tactical map shown") : t("Tactical map hidden"));
+        refreshGui();
+        break;
+      case "mapOut":
+        droneMapStep(1);
+        break;
+      case "mapIn":
+        droneMapStep(-1);
+        break;
+      case "photo":
+        void savePNG();
+        panel.toast(t("Photo taken: the view saved as a PNG"));
+        break;
+      case "tiltUp":
+      case "tiltDown":
+        // (a photo drone's gimbal straight ahead or straight down — the API's own action; an FPV camera's tilt ±5° — its setting)
+        if (photo) panel.toast(droneHandle.gimbal(a === "tiltUp" ? 0 : -90));
+        else {
+          settings.droneCamTilt = Math.max(0, Math.min(60, settings.droneCamTilt + (a === "tiltUp" ? 5 : -5)));
+          panel.toast(tf("FPV camera tilt: {0}°", settings.droneCamTilt));
+          refreshGui();
+        }
+        break;
+    }
+    touch();
+  };
   const keyActions: Record<KeyAction, (e: KeyboardEvent, arg?: string) => void> = {
     // (W14g — the PCD without a mouse: a portal picked in turn, its page stepped — F16, F17, ⇧F17)
     pcdPortal: () => {
@@ -4665,7 +4721,8 @@ async function main() {
       camera.pilot.precision = !camera.pilot.precision;
       panel.toast(camera.pilot.precision ? t("Precision controls") : t("Normal controls"));
     },
-    sas: () => pilotSas(),
+    // (DS13: T on the drone its ALT HOLD switch — Betaflight's; the stability assist a spacecraft's)
+    sas: () => droneKey("althold") || pilotSas(),
     roll: () => (jetOnly() ? undefined : pilotRoll()),
     resetShipView: () => {
       panel.toast(camera.resetShipView()); // (the camera back to the attach points)
@@ -4677,7 +4734,14 @@ async function main() {
       (a === "takeoff" && droneKey("arm")) || (a !== "takeoff" && a !== "land" && jetOnly()) || fleet.active === "drone"
         ? undefined
         : pilotAuto(a as Auto),
-    map: () => flightHud.toggleMapView(),
+    // (DS13: the drone flown, its tactical map full screen — the flight's map still in the top bar's menu)
+    map: () => {
+      if (camera.piloting && fleet.active === "drone" && !flightHud.mapView) {
+        droneMapBig = !droneMapBig;
+        if (droneMapBig) settings.droneMap = true;
+        refreshGui();
+      } else flightHud.toggleMapView();
+    },
     mount: (e) => {
       // (the views' cycle goes through the spectator: after the last of the ship's, before its first — the craft's own
       // views alone, as the pad's D-pad: audit FX-08, the A320's window, gear and fin views met on every craft before)
@@ -12527,6 +12591,10 @@ async function main() {
     if (droneOsd.shown) {
       const st = camera.droneOsdState();
       if (st) droneOsd.update(now, st, unitsFor(settings), camera.droneLens(canvas.width / Math.max(canvas.height, 1)));
+      // (DS13: its tactical map — the room's drones added)
+      droneOsd.map.set(settings.droneMap, droneMapBig);
+      const md = settings.droneMap ? camera.droneMapData() : null;
+      if (md) droneOsd.map.update(now, { ...md, others: netSession.roomDrones() }, unitsFor(settings), settings.droneMapRange);
     }
     flightHud.setNavballVisible(settings.showNavball);
     syncMode(now);

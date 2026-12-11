@@ -118,6 +118,11 @@ function releaseFlight(this: CameraController): string[] {
     D.radio.switches.crashflip = false;
     let_.push(t("turtle"));
   }
+  // (DS13: ALT HOLD — an automatism: its switch off, said; the throttle left where it flew, the pilot's again)
+  if (D?.radio.switches.altHold && !D.radioOwns?.includes("altHold")) {
+    D.radio.switches.altHold = false;
+    let_.push(t("altitude hold"));
+  }
   // (DS7: a photo drone's holds — its place, its height, its loops' memory — let go; its mode stays, and it holds again where it
   // is at its next update: nothing of a hold of before is kept)
   const nav = D?.flight.nav;

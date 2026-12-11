@@ -67,6 +67,7 @@ svg text{font-family:system-ui,sans-serif;fill:var(--fg)}
   <a href="#l7">7 · Les courses</a>
   <a href="#l8">8 · En vol, le défi noté</a>
   <a href="#l9">9 · À plusieurs</a>
+  <a href="#l10">10 · ALT HOLD, la carte</a>
   <b>Aide-mémoire</b>
   <a href="#touches">Les touches</a>
   <a href="#modes">Les modes</a>
@@ -572,6 +573,35 @@ __bh.camera.droneNet();                     // ce que la salle reçoit du drone 
 <div class="box warn"><b>Erreurs</b>Lancer la démonstration pendant une course de salle : vos tours ne comptent pas · croire qu’on part tous au même instant : chacun part quand il passe la ligne, c’est son total qui compte.</div>
 </section>
 
+<section id="l10">
+<h2>Leçon 10 — Tenir l’altitude (ALT HOLD) et lire la carte tactique</h2>
+<p class="lead">Laisser le drone FPV tenir sa hauteur pendant qu’on soigne sa trajectoire ; voir où l’on est et par où l’on est passé.</p>
+<h3>À comprendre</h3>
+<ul>
+<li><b>ALT HOLD</b> est le mode de Betaflight : le contrôleur lit son <b>baromètre</b> et prend la main sur les gaz pour tenir la hauteur où il a été engagé. Il force <b>Angle</b>. Tous les FPV l’ont, <b>sauf le tiny whoop</b> (pas de baromètre sur sa carte). Les drones photo tiennent déjà leur hauteur seuls.</li>
+<li><b>Le manche des gaz centré</b> tient la hauteur ; poussé, le drone monte (5 m/s au bout) ; tiré, il descend. Une zone morte de 20 % autour du centre ne bouge rien. À la manette, c’est le manche gauche, que son ressort recentre.</li>
+<li>Armé au sol l’interrupteur déjà mis, il n’engage qu’une fois les gaz montés (« ALT HOLD : MONTEZ LES GAZ POUR L’ENGAGER »). Gaz à zéro, rien ne bouge : on le coupe pour se poser.</li>
+<li><b>La carte tactique</b>, à droite de l’OSD : le sol (OpenStreetMap, assombri), le drone au centre, <b>cap en haut</b>, sa <b>trace</b> colorée par sa hauteur (verte au sol, jaune puis rouge vers 120 m, bleue sous le départ), le départ <b>H</b>, les portes d’une course (la prochaine en jaune), les drones de la salle. La trace s’efface à la relance.</li>
+</ul>
+<h3>La recette</h3>
+<ol class="steps">
+<li>Décoller en Angle et monter vers 8 m.</li>
+<li><kbd>T</kbd> au clavier, <b>RB</b> à la manette : l’OSD affiche <b>ALTH</b>.</li>
+<li>Lâcher les gaz (la gâchette) : la hauteur reste. Pousser le manche gauche : il monte ; le relâcher : il tient la nouvelle.</li>
+<li><kbd>M</kbd> ouvre la carte en plein écran, <kbd>M</kbd> la ramène. Croix ← → : sa portée (50 m à 2 km). L3 : la masquer.</li>
+<li><kbd>T</kbd> / RB, ou <kbd>⌫</kbd> / View : ALT HOLD coupé, les gaz reviennent.</li>
+</ol>
+<details open><summary>Par <code>__bh</code> et TARS</summary>
+<pre>__bh.drone.altHold(true);          // l’interrupteur ALT HOLD (sans argument : basculé) — TARS : drone, action althold
+__bh.drone.state().altHold;        // { baro, switch, flying, targetH, climbMs }
+__bh.camera.droneMapData();        // ce que la carte dessine : le drone, sa trace, son départ, les portes
+__bh.settings.droneMapRange = 500; // 50, 100, 200, 500, 1000 ou 2000 m</pre></details>
+<figure><img src="progress/drone-sim/ds13-alt-hold-carte.jpg" alt="La vue FPV sous ALT HOLD, ALTH sur l'OSD, la carte ronde à droite" loading="lazy"><figcaption>ALT HOLD au Bourget, en FPV (e2e <code>drone-pad</code>, 11 déc.) : <b>ALTH</b> au milieu, la gâchette lâchée, 14,8 m au-dessus du départ ; la carte tactique à droite, portée 200 m.</figcaption></figure>
+<figure><img src="progress/drone-sim/ds13-carte-plein-ecran.jpg" alt="La carte tactique en plein écran, la trace verte depuis H" loading="lazy"><figcaption>M : la carte en plein écran, cap en haut — le drone au centre, sa trace verte depuis son départ H, la piste et les routes d'OpenStreetMap.</figcaption></figure>
+<div class="box ok"><b>Réussi quand</b>ALT HOLD engagé à 8–10 m, la hauteur reste à ±1 m sans toucher aux gaz ; manche au bout, il monte à 4–5 m/s ; relâché, il tient sa nouvelle hauteur.</div>
+<div class="box warn"><b>Erreurs</b>Chercher ALT HOLD sur le tiny whoop · vouloir se poser gaz à zéro sous ALT HOLD · l’engager gaz très bas : le « stationnaire » est borné à 1 100 µs, il descend un peu avant de se reprendre.</div>
+</section>
+
 <section id="touches">
 <h2>Aide-mémoire — les touches</h2>
 <table>
@@ -586,7 +616,13 @@ __bh.camera.droneNet();                     // ce que la salle reçoit du drone 
 <tr><td>Roulis</td><td><kbd>E</kbd> à droite · <kbd>Q</kbd> <span class="k-az">(A)</span> à gauche</td><td>manche droit</td><td>voie 1</td></tr>
 <tr><td>Tenir sa place contre le vent (leçon 3)</td><td><kbd>W</kbd>/<kbd>S</kbd>, <kbd>Q</kbd>/<kbd>E</kbd> <span class="k-az">(Z/S, A/E)</span></td><td>manche droit (tangage, roulis)</td><td>voies 1 et 2</td></tr>
 <tr><td>Lacet</td><td><kbd>A</kbd>/<kbd>D</kbd> <span class="k-az">(Q/D)</span></td><td>manche gauche</td><td>voie 4</td></tr>
-<tr><td>La nacelle (drone photo)</td><td><kbd>⇟</kbd> baisse · <kbd>⇞</kbd> relève</td><td>RT baisse · LT relève</td><td>—</td></tr>
+<tr><td>La nacelle (drone photo)</td><td><kbd>⇟</kbd> baisse · <kbd>⇞</kbd> relève</td><td>RT baisse · LT relève · croix ↑ à l’horizontale, ↓ droit en bas</td><td>—</td></tr>
+<tr><td>ALT HOLD (FPV, leçon 10)</td><td><kbd>T</kbd></td><td>RB (drone photo : mode suivant)</td><td>son interrupteur s’il le porte</td></tr>
+<tr><td>La carte tactique</td><td><kbd>M</kbd> plein écran</td><td>L3 affichée ou masquée · croix ← → sa portée</td><td>—</td></tr>
+<tr><td>La vue suivante</td><td><kbd>V</kbd></td><td>LB</td><td>—</td></tr>
+<tr><td>L’inclinaison de la caméra FPV</td><td>Paramètres</td><td>croix ↑ ↓ (±5°)</td><td>—</td></tr>
+<tr><td>Une photo de la vue (PNG)</td><td>—</td><td>R3</td><td>—</td></tr>
+<tr><td>⌫ · la pause</td><td><kbd>⌫</kbd> · <kbd>Échap</kbd></td><td>View · Menu</td><td>—</td></tr>
 </table>
 <p>Au clavier, les manches sont les touches de vol du jeu, les mêmes que pour tout appareil (leur carte : <a href="apprendre-avions.html#clavier">le clavier d’Apprendre : avions</a>). À la manette, une dérive de 5 % des manches est ignorée ; le manche droit ne tourne jamais le regard. Branchée, la radio possède l’armement et le mode : <kbd>U</kbd> et <kbd>F</kbd> renvoient à ses interrupteurs. Les fonctions des vaisseaux et les autres touches système des avions sont refusées sur le drone.</p>
 </section>
@@ -598,6 +634,7 @@ __bh.camera.droneNet();                     // ce que la salle reçoit du drone 
 <tr><td>Angle (FPV)</td><td>ANGL</td><td>un angle, 60° au plus</td><td>il revient à plat (et part avec le vent)</td></tr>
 <tr><td>Horizon (FPV)</td><td>HOR</td><td>Angle au centre, Acro au bout</td><td>il revient à plat</td></tr>
 <tr><td>Acro (FPV)</td><td>AIR ou ACRO</td><td>une vitesse de rotation (les rates : 670 °/s à fond par défaut)</td><td>il garde son assiette</td></tr>
+<tr><td>ALT HOLD (FPV)</td><td>ALTH</td><td>les gaz : monter ou descendre (5 m/s au bout) ; les autres manches comme en Angle</td><td>la hauteur tenue, à plat</td></tr>
 <tr><td>Turtle (FPV)</td><td>TURTLE</td><td>roulis ou tangage : le fait basculer sur un côté</td><td>—</td></tr>
 <tr><td>Lent · normal · sport (photo)</td><td>C · N · S</td><td>une vitesse (avant, côté, verticale, lacet)</td><td>il freine, tient sa place et sa hauteur</td></tr>
 <tr><td>ATTI (photo)</td><td>ATTI</td><td>une inclinaison (30° à fond)</td><td>à plat, la hauteur tenue ; il dérive avec le vent</td></tr>

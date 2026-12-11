@@ -93,10 +93,12 @@ export interface Switches {
   crashflip: boolean;
   /** BOXLAUNCHCONTROL */
   launchControl: boolean;
+  /** BOXALTHOLD (DS13: Betaflight's altitude hold — fc/althold.ts) */
+  altHold: boolean;
 }
 
 export function noSwitches(): Switches {
-  return { arm: false, angle: false, horizon: false, acroTrainer: false, crashflip: false, launchControl: false };
+  return { arm: false, angle: false, horizon: false, acroTrainer: false, crashflip: false, launchControl: false, altHold: false };
 }
 
 export type LaunchState = "disabled" | "active" | "triggered";
@@ -113,6 +115,8 @@ export interface RxFrame {
   switches: Switches;
   /** the tilt's cosine (getCosTiltAngle) */
   cosTilt: number;
+  /** (DS13) an altitude known — a barometer (isAltitudeAvailable): absent, none */
+  altitudeAvailable?: boolean;
 }
 
 const rcUsToNorm = (us: number) => f(f(f(us - 1500) * 2) / 1000);
@@ -131,6 +135,8 @@ export class Arming {
   angleMode = false;
   horizonMode = false;
   acroTrainer = false;
+  /** (DS13) ALT_HOLD_MODE: armed, its switch on, an altitude known, the throttle raised since arming (core.c) */
+  altHoldMode = false;
   /** what processRx gives the PID: stabilisation on, iTerm held at zero */
   stabilisation = true;
   itermReset = true;
@@ -156,6 +162,7 @@ export class Arming {
   private throttle = -1;
   private cosTilt = 1;
   private receiving = false;
+  private altitudeAvailable = false;
 
   constructor(config: ArmingConfig = defaultArmingConfig()) {
     this.c = config;
@@ -171,6 +178,11 @@ export class Arming {
   /** isLaunchControlActive */
   get launchControlActive(): boolean {
     return this.launch === "active";
+  }
+
+  /** (DS13) the throttle below min_check at the last frame (the altitude hold reads it) */
+  get throttleIsLow(): boolean {
+    return this.throttleLow();
   }
 
   /** rc_controls.c calculateThrottleStatus (no 3D): below min_check is low */
@@ -195,6 +207,7 @@ export class Arming {
     this.throttle = frame.throttle;
     this.cosTilt = frame.cosTilt;
     this.receiving = frame.receiving;
+    this.altitudeAvailable = frame.altitudeAvailable === true;
     this.updateLink(frame.timeUs);
     this.processRx(pid);
     this.processRxModes(frame.timeUs, pid);
@@ -273,7 +286,8 @@ export class Arming {
     // updateActivatedModes
     this.sw = { ...this.incoming };
     let canUseHorizon = true;
-    if (this.sw.angle) {
+    // (ALT HOLD makes Angle — its flag of the frame before, as core.c reads it before setting it below)
+    if (this.sw.angle || this.altHoldMode) {
       canUseHorizon = false;
       this.angleMode = true;
     } else {
@@ -290,6 +304,8 @@ export class Arming {
       if (this.sw.acroTrainer) pid?.resetAcroTrainer();
       this.acroTrainer = this.sw.acroTrainer;
     }
+    // (DS13: ALT_HOLD_MODE — core.c: armed, its switch, an altitude, the throttle raised since arming)
+    this.altHoldMode = this.armed && this.sw.altHold && this.altitudeAvailable && this.throttleRaised;
   }
 
   /** core.c canUseLaunchControl (switch arming, quad, no 3D; airmode or no motor_stop; Acro only) */

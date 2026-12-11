@@ -9,7 +9,7 @@
 //   bun scripts/mutate.ts --domain guidance    one domain
 //   bun scripts/mutate.ts --list               the mutants only, nothing run
 //   bun scripts/mutate.ts --max 10             the first 10 of each domain (a quick look; the score then says « partial »)
-//   bun scripts/mutate.ts --only release       the mutants whose id contains « release »
+//   bun scripts/mutate.ts --only release       the mutants whose id contains « release » (« a|b »: either — one run, one unmutated pass)
 //   bun scripts/mutate.ts --keep               the copy kept (its path printed) to replay a survivor by hand
 //   bun scripts/mutate.ts --jobs 4             4 copies, 4 mutants at once (default: half the cores, 4 at most)
 //
@@ -774,7 +774,9 @@ const DRONE_DOMAIN: Domain = {
     "past empty (battery.ts), the turtle and the solids on __bh.drone",
   threshold: 0.9,
   verify: [
-    // (the quick ones first — a mutant they kill costs seconds, not the explorer's minute: DS6's settings, DS5's air)
+    // (the quick ones first — a mutant they kill costs seconds, not the explorer's minute: DS13's ALT HOLD, its barometer, the pad's
+    // layout and the tactical map; DS6's settings, DS5's air)
+    ["bun", "test", "tests/dronesim-althold.test.ts"],
     ["bun", "test", "tests/dronesim-tuning.test.ts", "tests/dronesim-diff.test.ts", "tests/dronesim-tune-game.test.ts"],
     // (DS12: its ground revised under it)
     ["bun", "test", "tests/dronesim-flight.test.ts"],
@@ -886,6 +888,20 @@ const DRONE_DOMAIN: Domain = {
       "nothing changed: no part is in the set, nothing is retuned or said, and R.tuned is set to settings equal to it — the shortcut only",
     "droneRetune:live.droneLoopKhz = R.craft.droneLoopKhz":
       "retune takes only the rate profile and the PID profile from fcConfigOf(live); the loop sets looptimeUs alone, which retune never reads",
+    // (DS13: ALT HOLD's engagement sets throttleOut and valid at the end of the same run; the barometer's noise and drift are zero-mean
+    // and symmetric — their sign is the same law; a stepRange index past the table reads NaN, never nearer; a splice of 0 removes none)
+    "althold.ts:127:AltHold.update:this.throttleOut = 0":
+      "engaged, the same run ends by writing throttleOut: its reset at engagement is overwritten before it is read",
+    "althold.ts:132:AltHold.update:this.valid = false":
+      "engaged, the same run ends by setting valid: its reset at engagement is overwritten before it is read",
+    "sign-flipped:drone/altitude.ts:55:AltitudeEstimator.step:this.drift * k + this.spec.driftM":
+      "the drift's innovation is a standard normal draw times σ: its sign flipped is the same Gauss-Markov law",
+    "sign-flipped:drone/altitude.ts:56:AltitudeEstimator.step:heightM + this.drift":
+      "the reading's drift and noise are zero-mean, symmetric: subtracted they are the same law (the drift witness sees it gone, not turned)",
+    "comparison-flipped:ui/drone-map.ts:66:stepRange:k < DRONE_MAP_RANGES.length":
+      "the index past the table reads undefined: its distance NaN is never nearer, the step kept",
+    "comparison-flipped:ui/drone-map.ts:59:addTracePoint:trail.length > TRACE_MAX":
+      "at exactly TRACE_MAX the splice removes length − TRACE_MAX = 0 points: nothing",
     // (DS12: followGround's set-down of a drone that waited for its ground — while it waits step() runs no contact nor dynamics)
     "DroneFlight.followGround:s.v.fill(0)":
       "while it waits nothing moves: step() returns before the dynamics, and place() zeroed its velocity — it is 0 already",
@@ -990,6 +1006,27 @@ const DRONE_DOMAIN: Domain = {
     ...stepMutants(read, "src/drone/flight.ts", "DroneFlight.step").filter((m) => /nav|every|navRadio|\br = /.test(m.before)),
     ...stepMutants(read, "src/drone/flight.ts", "DroneFlight.place").filter((m) => /nav/.test(m.before)),
     // (DS12: the ground revised under it — set on it once known, carried standing, set on top in the air — and its wait before)
+    // (DS13: Betaflight's ALT HOLD — its law (continuous: no flips, each term turned), its engagement and Angle in the arming, its
+    // task in the controller, its throttle in the mixer —, the barometer's estimate, the pad's stick under it, its switch (droneSystem,
+    // ⌫, __bh), the tactical map's geometry and trace)
+    ...stepMutants(read, "src/drone/fc/althold.ts", "AltHold.update", { flips: false, law: true }),
+    ...["AltHold.hoverPwm", "AltHold.hover01", "altHoldStickThrottle"].flatMap((f) => stepMutants(read, "src/drone/fc/althold.ts", f)),
+    ...stepMutants(read, "src/drone/fc/arming.ts", "Arming.onRx").filter((m) => /altHold|altitudeAvailable/.test(m.before)),
+    ...stepMutants(read, "src/drone/fc/controller.ts", "FlightController.loop").filter((m) => /altHold|altitude|nextAltUs/.test(m.before)),
+    ...stepMutants(read, "src/drone/fc/mixer.ts", "Mixer.step").filter((m) => /autopilotThrottle/.test(m.before)),
+    ...stepMutants(read, "src/drone/altitude.ts", "AltitudeEstimator.step", { flips: false, law: true }),
+    ...stepMutants(read, "src/drone/airframe.ts", "hasBaro"),
+    ...stepMutants(read, "src/drone/flight.ts", "DroneFlight.step").filter((m) => /baro/.test(m.before)),
+    ...stepMutants(read, "src/controller/droneflight.ts", "droneSystem").filter((m) => /altHold|althold|hasBaro/.test(m.before)),
+    ...stepMutants(read, "src/controller/droneflight.ts", "droneStep").filter((m) => /altHold|traceS|addTracePoint|TRACE/.test(m.before)),
+    ...["droneMapData", "droneRelaunch"].flatMap((f) =>
+      stepMutants(read, "src/controller/droneflight.ts", f).filter((m) => f === "droneMapData" || /trail/.test(m.before)),
+    ),
+    ...stepMutants(read, "src/controller/release.ts", "releaseFlight").filter((m) => /altHold/.test(m.before)),
+    ...stepMutants(read, "src/drone/api.ts", "altHold"),
+    ...["stepRange", "heightColour", "droneMapAt", "droneMapScale", "addTracePoint", "mapDistance"].flatMap((f) =>
+      stepMutants(read, "src/ui/drone-map.ts", f),
+    ),
     ...stepMutants(read, "src/drone/flight.ts", "DroneFlight.followGround", { continuous: /deep|dz/ }),
     ...["DroneFlight.step", "DroneFlight.place"].flatMap((f) =>
       stepMutants(read, "src/drone/flight.ts", f).filter((m) => /seated/.test(m.before)),
@@ -1445,7 +1482,7 @@ if (import.meta.main) {
   for (const d of domains) {
     const eqOf = (m: Mutant) => Object.entries(d.equivalent ?? {}).find(([k]) => m.id.includes(k))?.[1];
     const equivalent = d.mutants(read).filter((m) => eqOf(m) !== undefined);
-    let ms = d.mutants(read).filter((m) => eqOf(m) === undefined && (!only || m.id.includes(only)));
+    let ms = d.mutants(read).filter((m) => eqOf(m) === undefined && (!only || only.split("|").some((o) => m.id.includes(o))));
     const all = ms.length;
     ms = ms.slice(0, max);
     console.log(`\n${d.id} — ${d.text}: ${ms.length}${ms.length < all ? ` of ${all}` : ""} mutants, threshold ${d.threshold * 100} %`);

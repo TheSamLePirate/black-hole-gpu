@@ -106,6 +106,8 @@ export const CONTROLS_CLASS_INTERNAL: Record<string, PillarOwner> = {
   padFrame: "actions-graph",
   padControls: "actions-graph",
   onPadKeyAction: "actions-graph",
+  // (DS13: the drone pad's game buttons — view, ⌫, pause, map, photo, tilt — main.ts)
+  onDronePadAction: "actions-graph",
   leverWas: "sim-graph",
   leverSet: "sim-graph",
   toeBrake: "sim-graph",
@@ -393,6 +395,8 @@ export const UI_ROOT_OWNERS: Record<string, PillarOwner> = {
   "flighthud.ts": "ui-graph",
   "foothud.ts": "eva-foot-graph",
   "drone-osd.ts": "ui-graph",
+  // (DS13: the drone's tactical map, inside its OSD)
+  "drone-map.ts": "ui-graph",
   "gametools.ts": "ui-graph",
   "gis-panel.ts": "maps-wheels-graph",
   "photo-view.ts": "maps-wheels-graph",

@@ -633,6 +633,10 @@ export interface Settings extends DroneTuning {
    *  right trigger or on its stick (a radio's channels are its own: its mode is set on the radio) */
   droneStickMode: "1" | "2" | "3" | "4";
   droneThrottle: "trigger" | "stick";
+  /** (DS13) the drone's tactical map in a corner of its OSD (ui/drone-map.ts — the pad's L3), its range: the centre to the nearer
+   *  edge [m], one of DRONE_MAP_RANGES (the pad's D-pad ← →) */
+  droneMap: boolean;
+  droneMapRange: number;
 }
 
 export function defaultSettings(): Settings {
@@ -1044,6 +1048,8 @@ export function defaultSettings(): Settings {
     haptics: 0.6,
     droneStickMode: "2",
     droneThrottle: "trigger",
+    droneMap: true,
+    droneMapRange: 200,
     ...TUNING_DEFAULTS,
     dynamicResolution: false,
   };
@@ -2496,6 +2502,8 @@ export const SETTING_KIND: Record<keyof Settings, SettingKind> = {
   dynamicResolution: "pref",
   droneStickMode: "pref",
   droneThrottle: "pref",
+  droneMap: "pref",
+  droneMapRange: "pref",
   // (DS6: the pilot's own drone — kept across scenes, never in a save, as a radio's profile is)
   droneRatesType: "pref",
   droneLoopKhz: "pref",

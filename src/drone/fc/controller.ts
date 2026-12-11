@@ -14,6 +14,7 @@
 // the failsafe's stages while armed (arming.ts), the DShot telemetry's own latency (the rotor speeds are read at the loop).
 
 import type { Airframe } from "../airframe";
+import { AltHold, type AltHoldConfig, ALTHOLD_TASK_HZ, defaultAltHoldConfig } from "./althold";
 import { defaultEnv, type SimEnv, type SimState, newSimState, stepDynamics } from "../dynamics";
 import { GyroSensor } from "../sensors";
 import { Arming, type ArmingConfig, defaultArmingConfig, noSwitches, type Switches } from "./arming";
@@ -38,6 +39,8 @@ export interface FcConfig {
   rx: RxConfig;
   feedforward: FeedforwardConfig;
   arming: ArmingConfig;
+  /** (DS13) the altitude hold's */
+  altHold: AltHoldConfig;
 }
 
 export function defaultFcConfig(): FcConfig {
@@ -51,6 +54,7 @@ export function defaultFcConfig(): FcConfig {
     rx: defaultRxConfig(),
     feedforward: defaultFeedforwardConfig(),
     arming: defaultArmingConfig(),
+    altHold: defaultAltHoldConfig(),
   };
 }
 
@@ -83,6 +87,15 @@ export function idleRadio(): Radio {
 }
 
 const ATTITUDE_PERIOD_US = 10_000;
+const ALTHOLD_PERIOD_US = 1e6 / ALTHOLD_TASK_HZ;
+
+/** (DS13) The altitude the controller is given by its owner (a barometer fused with the accelerometer — drone/altitude.ts): its
+ *  estimate [cm], vertical speed [cm/s] and acceleration [cm/s²], up +. */
+export interface AltitudeSample {
+  altCm: number;
+  velCmS: number;
+  accCmS2: number;
+}
 const DEG = 180 / Math.PI;
 
 /** Betaflight's flight controller for one quad. */
@@ -93,6 +106,9 @@ export class FlightController {
   readonly pid: PidController;
   readonly mixer: Mixer;
   readonly arming: Arming;
+  /** (DS13) its altitude hold, and the altitude its owner gives it each loop (null: no barometer — ALT HOLD unavailable) */
+  readonly altHold: AltHold;
+  altitude: AltitudeSample | null = null;
   readonly attitude: Attitude = newAttitude();
   /** the ESCs' duty after the last loop [0, 1] */
   readonly duty = new Float64Array(4);
@@ -102,6 +118,7 @@ export class FlightController {
 
   private nextRxUs = 0;
   private nextAttitudeUs = 0;
+  private nextAltUs = 0;
   private readonly rates = new Float64Array(3);
   private readonly att = new Int32Array(2);
   private readonly modes = { angle: false, horizon: false, acroTrainer: false, launchControl: false };
@@ -114,6 +131,7 @@ export class FlightController {
     this.pid = new PidController(config.pid, lt);
     this.mixer = new Mixer(config.mixer, lt);
     this.arming = new Arming(config.arming);
+    this.altHold = new AltHold(config.altHold);
     this.mixer.onDynLpf = (t) => {
       this.gyro.dynLpfGyroUpdate(t);
       this.pid.dynLpfDTermUpdate(t);
@@ -152,6 +170,7 @@ export class FlightController {
           throttle: radio.throttle,
           switches: radio.switches,
           cosTilt: this.attitude.cosTilt,
+          altitudeAvailable: this.altitude !== null,
         },
         this.pid,
       );
@@ -169,6 +188,20 @@ export class FlightController {
     }
     // subTaskRcCommand
     this.rc.process(a.horizonMode);
+    // (DS13) TASK_ALTHOLD, 100 Hz: the altitude hold's throttle
+    if (t >= this.nextAltUs) {
+      const h = this.altitude;
+      this.altHold.update(a.altHoldMode && h !== null, {
+        rcThrottle: this.rc.rcCommand[3]!,
+        throttleLow: a.throttleIsLow,
+        altCm: h?.altCm ?? 0,
+        velCmS: h?.velCmS ?? 0,
+        accCmS2: h?.accCmS2 ?? 0,
+        cosTilt: this.attitude.cosTilt,
+        dtS: ALTHOLD_PERIOD_US * 1e-6,
+      });
+      this.nextAltUs += ALTHOLD_PERIOD_US;
+    }
     // subTaskPidController
     this.att[0] = this.attitude.roll;
     this.att[1] = this.attitude.pitch;
@@ -201,6 +234,7 @@ export class FlightController {
         minMotorHz: this.gyro.minMotorHz,
         throttleRaised: a.throttleRaised,
         timeUs: t,
+        autopilotThrottle: a.altHoldMode && this.altHold.valid ? this.altHold.throttleOut : null,
       },
       this.pid,
     );

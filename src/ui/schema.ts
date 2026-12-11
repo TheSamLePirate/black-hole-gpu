@@ -6,7 +6,7 @@ import { AGENT_MODELS } from "../ai/openrouter";
 import { AURA_VOICES, type AuraVoice } from "../audio/aura-voices";
 import { voiceHint } from "../i18n/fr-voices";
 import { FORMATION_IDS, FORMATIONS } from "../game/formations";
-import { TUNING_NUMBERS } from "../drone/tuning";
+import { DRONE_PRESET_IDS, type DronePresetId, TUNING_NUMBERS } from "../drone/tuning";
 
 /** What a setting affects: a re-trace, only the final resolve, nothing, or the canvas size. */
 export type Effect = "scene" | "display" | "none" | "resize";
@@ -156,44 +156,38 @@ function droneSchema(): ControlDef[] {
     label: "Drone",
     style: "select",
     effect: "none",
-    options: [
-      {
-        value: "fpv5-freestyle",
-        label: "FPV 5″ freestyle",
-        hint: "Betaflight's controller: Acro, Angle, Horizon; the rates and airframe below",
-      },
-      {
-        value: "photo-250",
-        label: "Photo drone 250 g",
-        hint: "Stabilised: the sticks ask speeds, it holds its place and height; a 3-axis gimbal",
-      },
-      {
-        value: "whoop-65",
-        label: "Tiny whoop 65 mm",
-        hint: "25 g, 1S, ducted props: indoors and between the trees; its camera usually tilted 10–15°",
-      },
-      {
-        value: "cinewhoop-3",
-        label: "Cinewhoop 3″",
-        hint: "286 g, 4S, ducted props: smooth flights close to people and buildings; camera 10–25°",
-      },
-      {
-        value: "longrange-7",
-        label: "Long range 7″",
-        hint: "895 g, 6S Li-ion: half an hour in the air, kilometres out; its OSD points the way home (GPS)",
-      },
-      {
-        value: "photo-250",
-        label: "Photo drone 250 g",
-        hint: "Stabilised: the sticks ask speeds, it holds its place and height; a 3-axis gimbal",
-      },
-      { value: "photo-720", label: "Photo drone 720 g", hint: "Stabilised, faster and heavier: as its owner's 104 flights measured" },
-    ],
+    // (DS13: one option a preset, in the presets' own order — a list written by hand had the 250 g twice: 11 Dec 2026)
+    options: DRONE_PRESET_IDS.map((value) => ({ value, ...DRONE_PRESET_TEXT[value] })),
     help: "The drone flown. The FPV drones fly your rates, gains, loop and camera; the airframe rows (dry mass, pack, KV) are the 5″'s — a whoop, a cinewhoop and a 7″ fly as built. A photo drone flies its own airframe and controller. Taken at the next relaunch (⇧X).",
     keywords: "drone fpv photo camera gimbal stabilised preset 250 720 whoop cinewhoop long range 7",
   };
   return [preset, kinds, ...rows.filter((r) => r.group === "Drone rates"), loop, ...rows.filter((r) => r.group !== "Drone rates")];
 }
+
+/** (DS13) Each drone preset's name and hint in the settings' list (the keys: the presets' ids — tests/dronesim-althold.test.ts). */
+export const DRONE_PRESET_TEXT: Record<DronePresetId, { label: string; hint: string }> = {
+  "fpv5-freestyle": {
+    label: "FPV 5″ freestyle",
+    hint: "Betaflight's controller: Acro, Angle, Horizon, ALT HOLD; the rates and airframe below",
+  },
+  "whoop-65": {
+    label: "Tiny whoop 65 mm",
+    hint: "25 g, 1S, ducted props: indoors and between the trees; its camera usually tilted 10–15°; no barometer (no ALT HOLD)",
+  },
+  "cinewhoop-3": {
+    label: "Cinewhoop 3″",
+    hint: "286 g, 4S, ducted props: smooth flights close to people and buildings; camera 10–25°",
+  },
+  "longrange-7": {
+    label: "Long range 7″",
+    hint: "895 g, 6S Li-ion: half an hour in the air, kilometres out; its OSD points the way home (GPS)",
+  },
+  "photo-250": {
+    label: "Photo drone 250 g",
+    hint: "Stabilised: the sticks ask speeds, it holds its place and height; a 3-axis gimbal",
+  },
+  "photo-720": { label: "Photo drone 720 g", hint: "Stabilised, faster and heavier: as its owner's 104 flights measured" },
+};
 
 const diskOn = (s: Settings) => s.disk;
 const jetOn = (s: Settings) => s.jet;
@@ -4678,6 +4672,36 @@ export const SCHEMA: ControlDef[] = [
     ],
     help: "Where a game pad's throttle is for the FPV drone: its right trigger, or the throttle's stick of the stick mode.",
     keywords: "drone fpv throttle trigger stick gamepad",
+  },
+  // (DS13: the drone's tactical map — ui/drone-map.ts)
+  {
+    key: "droneMap",
+    type: "toggle",
+    section: "game",
+    group: "Drone map",
+    label: "Drone: tactical map",
+    effect: "none",
+    help: "A small map in a corner of the drone's OSD: the ground (OpenStreetMap) under the drone, heading up, its trace coloured by its height over its take-off, its home, a race's gates, the room's other drones. M opens it full screen; the pad's L3 shows or hides it.",
+    keywords: "drone map tactical minimap trace track osd home gates",
+  },
+  {
+    key: "droneMapRange",
+    type: "choice",
+    section: "game",
+    group: "Drone map",
+    label: "Drone: map range",
+    style: "segmented",
+    effect: "none",
+    options: [
+      { value: 50, label: "50 m" },
+      { value: 100, label: "100 m" },
+      { value: 200, label: "200 m" },
+      { value: 500, label: "500 m" },
+      { value: 1000, label: "1 km" },
+      { value: 2000, label: "2 km" },
+    ],
+    help: "The map's range: from the drone at its centre to its nearer edge. The pad's D-pad ← and → step it.",
+    keywords: "drone map range zoom scale",
   },
   ...droneSchema(),
   {

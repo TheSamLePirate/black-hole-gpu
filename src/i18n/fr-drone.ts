@@ -39,8 +39,8 @@ export default {
   ...axesFr(),
   // (DS7: the drone flown — the FPV or a photo drone)
   "FPV 5″ freestyle": "FPV 5″ freestyle",
-  "Betaflight's controller: Acro, Angle, Horizon; the rates and airframe below":
-    "Le contrôleur de Betaflight : Acro, Angle, Horizon ; les rates et le châssis ci-dessous",
+  "Betaflight's controller: Acro, Angle, Horizon, ALT HOLD; the rates and airframe below":
+    "Le contrôleur de Betaflight : Acro, Angle, Horizon, ALT HOLD ; les rates et le châssis ci-dessous",
   "Photo drone 250 g": "Drone photo 250 g",
   "Stabilised: the sticks ask speeds, it holds its place and height; a 3-axis gimbal":
     "Stabilisé : les manches demandent des vitesses, il tient sa place et sa hauteur ; une nacelle 3 axes",
@@ -50,8 +50,8 @@ export default {
   "The drone flown. The FPV drones fly your rates, gains, loop and camera; the airframe rows (dry mass, pack, KV) are the 5″'s — a whoop, a cinewhoop and a 7″ fly as built. A photo drone flies its own airframe and controller. Taken at the next relaunch (⇧X).":
     "Le drone piloté. Les drones FPV volent vos rates, gains, boucle et caméra ; les lignes du châssis (masse à vide, pack, KV) sont celles du 5″ — un whoop, un cinewhoop et un 7″ volent tels que construits. Un drone photo vole son propre châssis et son contrôleur. Pris à la relance suivante (⇧X).",
   "Tiny whoop 65 mm": "Tiny whoop 65 mm",
-  "25 g, 1S, ducted props: indoors and between the trees; its camera usually tilted 10–15°":
-    "25 g, 1S, hélices carénées : en intérieur et entre les arbres ; sa caméra d'ordinaire inclinée de 10 à 15°",
+  "25 g, 1S, ducted props: indoors and between the trees; its camera usually tilted 10–15°; no barometer (no ALT HOLD)":
+    "25 g, 1S, hélices carénées : en intérieur et entre les arbres ; sa caméra d'ordinaire inclinée de 10 à 15° ; pas de baromètre (pas d'ALT HOLD)",
   "Cinewhoop 3″": "Cinewhoop 3″",
   "286 g, 4S, ducted props: smooth flights close to people and buildings; camera 10–25°":
     "286 g, 4S, hélices carénées : des vols doux près des gens et des bâtiments ; caméra à 10–25°",
@@ -193,6 +193,43 @@ export default {
   "The drone: its flight mode (Angle → Horizon → Acro) · arm · disarm (the throttle low, past its 5 s boot grace) · its turtle (upside down: on, arm, the roll or pitch stick flips it over) · set down again where it was set down (disarmed, a fresh pack, new props)":
     "Le drone : son mode de vol (Angle → Horizon → Acro) · armer · désarmer (gaz en bas, passé ses 5 s de démarrage) · sa tortue (à l'envers : l'activer, armer, le manche de roulis ou de tangage le retourne) · le reposer là où il a été posé (désarmé, batterie et hélices neuves)",
   "⇞ · ⇟ · F (photo drone)": "⇞ · ⇟ · F (drone photo)",
+  // (DS13: ALT HOLD, the pad's layout, the tactical map)
+  "T · M (drone)": "T · M (drone)",
+  "The FPV drone: its ALT HOLD (Betaflight's — on, armed, the throttle raised once: the height held, the throttle stick climbs or descends about its middle; no barometer on the tiny whoop) · its tactical map full screen (its trace coloured by its height, its home, a race's gates)":
+    "Le drone FPV : son ALT HOLD (celui de Betaflight — activé, armé, les gaz montés une fois : la hauteur tenue, le manche des gaz monte ou descend autour de son milieu ; pas de baromètre sur le tiny whoop) · sa carte tactique en plein écran (sa trace colorée par sa hauteur, son point de départ, les portes d'une course)",
+  "Pad (drone)": "Manette (drone)",
+  "A arm · B turtle · X mode · Y set down again · RT throttle (photo drone: gimbal down; LT up) · RB ALT HOLD (photo drone: next mode) · LB next view · D-pad ↑ ↓ the FPV camera's tilt ±5° (photo drone: gimbal level · down) · D-pad ← → the map's range · L3 the map · R3 a photo · View ⌫ · Menu pause":
+    "A armer · B tortue · X mode · Y reposer · RT gaz (drone photo : nacelle vers le bas ; LT vers le haut) · RB ALT HOLD (drone photo : mode suivant) · LB vue suivante · croix ↑ ↓ inclinaison de la caméra FPV ±5° (drone photo : nacelle à l'horizontale · vers le bas) · croix ← → portée de la carte · L3 la carte · R3 une photo · View ⌫ · Menu pause",
+  "A photo drone holds its height itself: no ALT HOLD switch": "Un drone photo tient sa hauteur tout seul : pas d'interrupteur ALT HOLD",
+  "ALT HOLD off": "ALT HOLD coupé",
+  "ALT HOLD on": "ALT HOLD activé",
+  "ALT HOLD off: the throttle is yours again": "ALT HOLD coupé : les gaz sont de nouveau à vous",
+  "ALT HOLD on: the height held once in the air": "ALT HOLD activé : la hauteur sera tenue une fois en l'air",
+  "ALT HOLD: THROTTLE UP TO ENGAGE": "ALT HOLD : MONTEZ LES GAZ POUR L'ENGAGER",
+  "ALT HOLD: the height held — the left stick climbs or descends":
+    "ALT HOLD : la hauteur tenue — le manche gauche fait monter ou descendre",
+  "No barometer on this drone's board: no ALT HOLD": "Pas de baromètre sur la carte de ce drone : pas d'ALT HOLD",
+  "On your radio: its ALT HOLD switch": "Sur votre radio : son interrupteur ALT HOLD",
+  "Photo taken: the view saved as a PNG": "Photo prise : la vue enregistrée en PNG",
+  "Tactical map hidden": "Carte tactique masquée",
+  "Tactical map shown": "Carte tactique affichée",
+  "altitude hold": "tenue d'altitude",
+  "Map range: {0}": "Portée de la carte : {0}",
+  "FPV camera tilt: {0}°": "Inclinaison de la caméra FPV : {0}°",
+  RANGE: "PORTÉE",
+  "Drone map": "Carte du drone",
+  "Drone: tactical map": "Drone : carte tactique",
+  "A small map in a corner of the drone's OSD: the ground (OpenStreetMap) under the drone, heading up, its trace coloured by its height over its take-off, its home, a race's gates, the room's other drones. M opens it full screen; the pad's L3 shows or hides it.":
+    "Une petite carte dans un coin de l'OSD du drone : le sol (OpenStreetMap) sous le drone, cap en haut, sa trace colorée par sa hauteur au-dessus de son décollage, son point de départ, les portes d'une course, les autres drones du salon. M l'ouvre en plein écran ; L3 sur la manette l'affiche ou la masque.",
+  "Drone: map range": "Drone : portée de la carte",
+  "The map's range: from the drone at its centre to its nearer edge. The pad's D-pad ← and → step it.":
+    "La portée de la carte : du drone en son centre à son bord le plus proche. Les flèches ← et → de la croix de la manette la changent.",
+  "50 m": "50 m",
+  "100 m": "100 m",
+  "200 m": "200 m",
+  "500 m": "500 m",
+  "1 km": "1 km",
+  "2 km": "2 km",
   "The photo drone: its gimbal up · down (−90° to +60°, the pad's LT · RT) · its mode (slow → normal → sport → ATTI); its throttle centred — held, it climbs or descends; let go, it holds its height":
     "Le drone photo : sa nacelle vers le haut · le bas (−90° à +60°, LT · RT à la manette) · son mode (lent → normal → sport → ATTI) ; ses gaz centrés — tenus, il monte ou descend ; lâchés, il tient sa hauteur",
   "PROP BROKEN": "HÉLICE CASSÉE",

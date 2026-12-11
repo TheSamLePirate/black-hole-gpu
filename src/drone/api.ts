@@ -12,7 +12,7 @@ import { readDiff, writeDiff } from "./bf-diff";
 import { deleteProfile, exportProfiles, importProfiles, type ProfileStore, readProfiles, saveProfile } from "./profiles";
 import { TUNING_DEFAULTS, tuningFrom } from "./tuning";
 import { droneCraftPending, GIMBAL_MAX_DEG, GIMBAL_MIN_DEG, homeDistance, homeWay } from "../controller/droneflight";
-import { hasGps } from "./airframe";
+import { hasBaro, hasGps } from "./airframe";
 import { type DroneLessonState, droneLessons } from "../controller/dronelesson";
 import { type DroneRaceState, raceCourses } from "../controller/dronerace";
 import { PHOTO_MODES, type PhotoMode } from "./photo";
@@ -75,6 +75,9 @@ export interface DroneApiState {
    *  next relaunch (⇧X) */
   tuning: { ratesType: string; maxRateDps: [number, number, number]; loopKhz: number; massG: number };
   tuningPending: boolean;
+  /** (DS13) its ALT HOLD (Betaflight's): a barometer on its board (none on the tiny whoop), its switch on, the mode flown (the switch
+   *  on, armed, the throttle raised since), the height held [m over the ellipsoid] and the climb asked [m/s] — null: a photo drone */
+  altHold: { baro: boolean; switch: boolean; flying: boolean; targetH: number | null; climbMs: number } | null;
   /** (DS7) a photo drone's: its mode (slow, normal, sport, ATTI), its gimbal's tilt [°], whether it holds its place and its height
    *  now, its distance from its take-off [m] — null: an FPV */
   photo: { mode: PhotoMode; gimbalDeg: number; holdingPlace: boolean; holdingHeight: boolean; homeM: number } | null;
@@ -105,6 +108,9 @@ export interface DroneApi {
   radio(): DroneRadioState | null;
   /** (DS4) its turtle's switch on or off (flipped when not given): on, then armed upside down, the sticks lever it over (key G) */
   turtle(on?: boolean): string;
+  /** (DS13) its ALT HOLD switch on or off (flipped when not given): on, armed, the throttle raised, its height held — the throttle
+   *  stick climbs or descends about its middle (key T, the pad's RB); an FPV drone with a barometer */
+  altHold(on?: boolean): string;
   /** (DS4) the world's solids within `reach` [m] of it (trees, buildings, bridge decks — what it collides with), the nearest first */
   solids(reach?: number): DroneSolid[];
   /** (DS6) the player's drone profiles' names (their settings kept in the browser) */
@@ -310,6 +316,16 @@ export function droneApi(
           massG: Math.round(F.af.mass * 1000),
         },
         tuningPending: droneCraftPending(R, c.s),
+        altHold: F.nav
+          ? null
+          : {
+              baro: hasBaro(F.af),
+              switch: sw.altHold,
+              flying: A.altHoldMode,
+              // (its barometer's height: the anchor's plus the local up — drone/flight.ts —, over the ellipsoid)
+              targetH: A.altHoldMode ? F.fc.altHold.targetCm / 100 : null,
+              climbMs: A.altHoldMode ? F.fc.altHold.targetVelCmS / 100 : 0,
+            },
         photo: F.nav
           ? {
               mode: F.nav.mode,
@@ -361,6 +377,13 @@ export function droneApi(
       if (!flown() || !R) return NOT_FLOWN();
       if (on !== undefined && R.radio.switches.crashflip === on) return on ? t("Turtle on") : t("Turtle off");
       return c.droneSystem("turtle");
+    },
+    altHold(on?: boolean) {
+      const R = c.droneRun;
+      if (!flown() || !R) return NOT_FLOWN();
+      if (R.flight.nav) return t("A photo drone holds its height itself: no ALT HOLD switch");
+      if (on !== undefined && R.radio.switches.altHold === on) return on ? t("ALT HOLD on") : t("ALT HOLD off");
+      return c.droneSystem("althold");
     },
     solids(reach = 30) {
       const R = c.droneRun;

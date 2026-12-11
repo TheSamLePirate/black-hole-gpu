@@ -12,6 +12,7 @@ import type { PhotoMode } from "../drone/photo";
 import { t } from "../i18n";
 import { gapSign, raceTime } from "../drone/race";
 import { el as h } from "./kit";
+import { DroneMap } from "./drone-map";
 import type { Units } from "./unitsys";
 
 /** What the OSD reads of the drone (controller/droneflight.ts droneOsdState). */
@@ -20,6 +21,9 @@ export interface DroneOsdState {
   /** the modes the controller flies in */
   angle: boolean;
   horizon: boolean;
+  /** (DS13) ALT HOLD flying the throttle (ALTH on Betaflight's OSD); its switch on, waiting to engage (in the air) */
+  altHold?: boolean;
+  altHoldArmed?: boolean;
   airmode: boolean;
   crashFlip: boolean;
   /** why it will not arm: the arming-disabled flags set, lowest bit first (drone/fc/arming.ts reasons()) */
@@ -132,7 +136,7 @@ export function osdDistance(m: number, u: Units): string {
 /** The OSD's words for a state, in the units shown (ui/unitsys.ts: metric unless imperial). Pure (tests/drone-osd.test.ts). */
 export function osdModel(st: DroneOsdState, u: Units): OsdModel {
   const cell = st.cells > 0 ? st.voltage / st.cells : 0;
-  const mode = st.crashFlip ? "TURTLE" : st.angle ? "ANGL" : st.horizon ? "HOR" : st.airmode ? "AIR" : "ACRO";
+  const mode = st.crashFlip ? "TURTLE" : st.altHold ? "ALTH" : st.angle ? "ANGL" : st.horizon ? "HOR" : st.airmode ? "AIR" : "ACRO";
   let warning: string | null = null;
   let alarm = false;
   if (!st.armed) {
@@ -142,6 +146,9 @@ export function osdModel(st: DroneOsdState, u: Units): OsdModel {
   } else if (cell > 0 && cell < LOW_CELL_V) {
     warning = t("LOW BATTERY");
     alarm = true;
+  } else if (st.altHoldArmed) {
+    // (DS13: its switch on, not engaged yet — Betaflight waits for the throttle raised since arming)
+    warning = t("ALT HOLD: THROTTLE UP TO ENGAGE");
   }
   // (DS4: a prop broken off, or chipped — the sim's own word, Betaflight has none: said after the arming's, an alarm when broken)
   const props = st.props ? Array.from(st.props) : [];
@@ -198,6 +205,8 @@ export class DroneOsd {
   private homeDist = h("span", "dosd-homedist");
   private at = 0;
   shown = false;
+  /** (DS13) its tactical map: in its right middle, full screen on M (ui/drone-map.ts) */
+  readonly map: DroneMap;
 
   constructor() {
     this.root.dataset.testid = "drone-osd";
@@ -226,6 +235,7 @@ export class DroneOsd {
     this.home.dataset.testid = "drone-osd-home";
     this.home.append(this.homeArrow, this.homeDist);
     this.root.append(this.horizon, this.cross, this.warn, this.home);
+    this.map = new DroneMap(this.root);
     document.body.append(this.root);
   }
 

@@ -73,6 +73,7 @@ import { sound } from "../audio/engine";
 import { NetTheatre } from "./nettheatre";
 import { roomCraft } from "../net/spacefleet";
 import { unitsFor } from "./unitsys";
+import { cartToGeodetic, WGS84_A, WGS84_F } from "../system/ellipsoid";
 import { formatAge, keplerOf, parkedAt, pertOf, steady } from "./netsession-pure";
 import {
   isSpaceOrder,
@@ -262,6 +263,17 @@ export class NetSession {
   ships: NetShip[] = [];
   /** the slots not shown now (shot down in a match, waiting to fly again — ui/netmatch.ts) */
   hidden = new Map<number, boolean>();
+
+  /** (DS13) The room's other drones over the Earth within `reachM` [m] for the drone's tactical map: where [° geodetic], who. */
+  roomDrones(reachM = 5000): { lat: number; lon: number; name: string }[] {
+    const D = 180 / Math.PI;
+    return this.ships
+      .filter((s) => !s.ghost && s.id === "drone" && s.dist < reachM && s.state.frame === 0 && s.state.body === 0)
+      .map((s) => {
+        const g = cartToGeodetic(WGS84_A, WGS84_F, s.state.p as Vec3);
+        return { lat: g.lat * D, lon: g.lon * D, name: this.nameOf(s.slot) };
+      });
+  }
   /**
    * The player followed (docs/PLAN-RESEAU.md R4): our craft his puppet — every view on him, his surfaces, his
    * flame, his instruments (his telemetry) —; why: a spectator's choice, a match's kill cam. Null: none.

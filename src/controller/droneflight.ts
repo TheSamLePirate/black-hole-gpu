@@ -31,7 +31,9 @@ import { cameraFrame } from "../camera";
 import { fleet } from "../fleet";
 import { ourLook } from "../targeting";
 import type { DroneOsdState } from "../ui/drone-osd";
+import { addTracePoint, type DroneMapData, type DroneTracePoint, TRACE_EVERY_S } from "../ui/drone-map";
 import { ARMING_DISABLED_NAMES } from "../drone/fc/arming";
+import { altHoldStickThrottle } from "../drone/fc/althold";
 import { AIRFRAME_PRESETS } from "../drone/presets";
 import type { DroneVisual } from "../net/proto";
 import { freshBattery } from "../drone/battery";
@@ -82,6 +84,9 @@ export interface DroneRun {
    *  were made with (taken at its next relaunch or take: `droneCraftPending`) */
   tuned: DroneTuning;
   craft: DroneTuning;
+  /** (DS13) its trace on the tactical map since it was set down (ui/drone-map.ts), the flight's time since its last point [s] */
+  trail?: DroneTracePoint[];
+  traceS?: number;
 }
 
 /** (DS6) A drone's flight made from the settings at a place: its airframe, its controller (drone/tuning.ts), the world's solids. */
@@ -372,6 +377,8 @@ function droneSetDown(this: CameraController, place: Placement) {
     else prev.flight.place(place);
     prev.home = place;
     prev.homeH = prev.flight.geodetic().h;
+    // (DS13: its trace begun again where it is set down)
+    prev.trail = [];
   } else {
     const radio = idleRadio();
     // (Angle by default: the drone levels itself — the player's own choice after, DS2e)
@@ -448,6 +455,18 @@ function droneSystem(this: CameraController, what: DroneAction): string {
     return R.flight.fc.arming.armed
       ? t("Turtle on: disarm, then arm again to flip it")
       : t("Turtle on: arm, then the roll or pitch stick flips it over");
+  }
+  // (DS13: Betaflight's ALT HOLD switch — fc/althold.ts: the height held, the left stick (centred) climbing or descending; a photo
+  // drone always holds its height: its next mode, as the pad's RB says)
+  if (what === "althold") {
+    if (R.flight.nav) return this.droneSystem("mode");
+    if (!R.flight.baro) return t("No barometer on this drone's board: no ALT HOLD");
+    if (owns.includes("altHold")) return t("On your radio: its ALT HOLD switch");
+    sw.altHold = !sw.altHold;
+    if (!sw.altHold) return t("ALT HOLD off: the throttle is yours again");
+    return R.flight.fc.arming.armed && R.flight.fc.arming.throttleRaised
+      ? t("ALT HOLD: the height held — the left stick climbs or descends")
+      : t("ALT HOLD on: the height held once in the air");
   }
   return this.droneRelaunch();
 }
@@ -552,6 +571,8 @@ function droneRelaunch(this: CameraController): string {
   F.state.battery = freshBattery(F.af.battery);
   R.armedS = 0;
   R.homeH = F.geodetic().h;
+  // (DS13: its trace on the map begun again)
+  R.trail = [];
   const [f0, , u0] = F.localAxes();
   R.view.h = droneHeading(f0, u0, [0, 0, 0]) ?? R.view.h;
   this.pilot.throttle = 0;
@@ -631,8 +652,28 @@ function droneViewRoll(this: CameraController): number | null {
   return (Math.asin(clamp(Math.abs(x) / (Math.hypot(...d) || 1), 0, 1)) * 180) / Math.PI;
 }
 
+/** (DS13) What the tactical map draws (ui/drone-map.ts): the drone [°], its heading (the views' — eased: the map turns smoothly, a
+ *  flip does not spin it), its trace, its home, a race's gates and the next one. The room's drones are main.ts's. Null without it. */
+function droneMapData(this: CameraController): DroneMapData | null {
+  const R = flownRun(this);
+  if (!R) return null;
+  const D = 180 / Math.PI;
+  const g = R.flight.geodetic();
+  const race = this.droneRace;
+  return {
+    lat: g.lat * D,
+    lon: g.lon * D,
+    hdg: Math.atan2(R.view.h[0]!, R.view.h[1]!),
+    trail: R.trail ?? [],
+    home: { lat: R.home.lat * D, lon: R.home.lon * D },
+    gates: race ? race.course.gates.map((G, k) => ({ lat: G.lat, lon: G.lon, hdg: G.hdg, w: G.w, next: k === race.judge.next })) : [],
+    others: [],
+  };
+}
+
 declare module "../controls" {
   interface CameraController {
+    droneMapData: typeof droneMapData;
     droneOsdState: typeof droneOsdState;
     droneLens: typeof droneLens;
     droneSound: typeof droneSound;
@@ -729,6 +770,8 @@ function droneOsdState(this: CameraController): DroneOsdState | null {
     armed: A.armed,
     angle: A.angleMode,
     horizon: A.horizonMode,
+    altHold: A.altHoldMode,
+    altHoldArmed: R.radio.switches.altHold && !A.altHoldMode,
     airmode: F.fc.config.arming.airmode,
     crashFlip: A.crashFlip,
     reasons: A.reasons(),
@@ -877,6 +920,15 @@ function droneStep(this: CameraController, dt: number, pad: ReturnType<GamepadIn
     Object.assign(R.radio.switches, RR.switches);
   }
   R.radioOwns = RR ? Object.keys(RR.switches) : [];
+  // (DS13: ALT HOLD flying — Sam's choice: the height by a centred stick, the pad's left one or the keys' throttle; the channel it
+  // makes is the controller's input, read by Betaflight's own law. A radio's throttle stick is its own, as Betaflight's)
+  const FC = R.flight.fc;
+  if (!photo && !RR && R.radio.switches.altHold && FC.arming.altHoldMode) {
+    const r = altHoldStickThrottle(clamp(inp.throttle + (D?.climb ?? 0), -1, 1), FC.altHold.hover01(), FC.altHold.c.deadband, 0);
+    // (the channel's rcCommand back to the stick: rc.ts maps min_check…2000 µs onto 0…1)
+    const m = (FC.config.rx.mincheck - 1500) / 500;
+    this.pilot.throttle = clamp((m + r * (1 - m) + 1) / 2, 0, 1);
+  }
   radioFromInput(inp, photo ? (clamp(climb, -1, 1) + 1) / 2 : this.pilot.throttle, R.radio);
   if (photo && s.animate) R.gimbalDeg = clamp((R.gimbalDeg ?? 0) + clamp(gimbal, -1, 1) * GIMBAL_DPS * dt, GIMBAL_MIN_DEG, GIMBAL_MAX_DEG);
   // (DS10: a race's demonstration flying the sticks — a stick touched gives them back)
@@ -897,6 +949,13 @@ function droneStep(this: CameraController, dt: number, pad: ReturnType<GamepadIn
   said.broken = H.broken;
   said.chipped = H.chipped;
   if (R.flight.fc.arming.armed) R.armedS += sec;
+  // (DS13: its trace on the tactical map, ten points a second of flight at most — a hover adds none)
+  R.traceS = (R.traceS ?? TRACE_EVERY_S) + sec;
+  if (R.traceS >= TRACE_EVERY_S) {
+    R.traceS = 0;
+    const g = R.flight.geodetic();
+    addTracePoint((R.trail ??= []), { lat: (g.lat * 180) / Math.PI, lon: (g.lon * 180) / Math.PI, h: g.h - R.homeH });
+  }
   // (the outside views' heading eased on the flight's time: still in a pause)
   const [fl, , ul] = R.flight.localAxes();
   easeHeading(R.view, droneHeading(fl, ul, R.flight.state.v), sec);
@@ -952,6 +1011,7 @@ export function installDroneFlight(C: { prototype: CameraController }) {
     dronePose,
     droneViewRoll,
     droneOsdState,
+    droneMapData,
     droneLens,
     droneSound,
     droneNet,

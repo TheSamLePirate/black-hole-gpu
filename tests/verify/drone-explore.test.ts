@@ -153,6 +153,8 @@ const ACTIONS: readonly (ExploreAction<W> & { id: DroneCraftEvent })[] = [
   // (the crash flip's switch — Betaflight's BOXCRASHFLIP, an AUX of the radio (DS3) —: the turtle at the next arming; the key G, the
   // pad's B — main.ts droneKey, DS4 —: the controller's droneSystem)
   { id: "turtle", run: (w) => (w.said = w.run.c.droneSystem("turtle")) },
+  // (DS13: its ALT HOLD switch — the key T, the pad's RB — main.ts droneKey —: the controller's droneSystem)
+  { id: "althold", run: (w) => (w.said = w.run.c.droneSystem("althold")) },
   // (the key W held a second — pitch down: in Angle, it tilts forward and runs)
   {
     id: "fwd",
@@ -168,7 +170,7 @@ interface Snap {
   state: DroneCraftState;
   armed: boolean;
   throttle: number;
-  sw: { arm: boolean; angle: boolean; horizon: boolean; crashflip: boolean } | null;
+  sw: { arm: boolean; angle: boolean; horizon: boolean; crashflip: boolean; altHold: boolean } | null;
   at: number[] | null;
   home: number[] | null;
   usedMah: number;
@@ -197,7 +199,7 @@ function snap(w: W): Snap {
     state: stateOf(w),
     armed: !!r?.flight.fc.arming.armed,
     throttle: w.run.c.pilot.throttle,
-    sw: sw ? { arm: sw.arm, angle: sw.angle, horizon: sw.horizon, crashflip: sw.crashflip } : null,
+    sw: sw ? { arm: sw.arm, angle: sw.angle, horizon: sw.horizon, crashflip: sw.crashflip, altHold: sw.altHold } : null,
     at: r ? Array.from(r.flight.position()) : null,
     home: r ? [r.home.lat, r.home.lon] : null,
     usedMah: r?.flight.state.battery.usedMah ?? 0,
@@ -241,6 +243,21 @@ function check(w: W, told: string, before?: unknown): { id: string; why: string 
       out.push({ id: "DSIM-2:ARMING", why: `armed by « ${action} » with the throttle at ${b.throttle}` });
     if (b && !b.armed && !A.armed && Array.from(F.fc.duty).some((x) => x > 0))
       out.push({ id: "DSIM-2:ARMING", why: "disarmed, its motors commanded" });
+    // DSIM-H (DS13): ALT HOLD flies only armed, its switch on, its barometer read, the throttle raised since the arming — in Angle —;
+    // its throttle the mixer's only then; its switch answered for what it is
+    if (A.altHoldMode) {
+      if (!A.armed || !r.radio.switches.altHold || F.fc.altitude === null || !A.throttleRaised)
+        out.push({ id: "DSIM-H:ALTHOLD", why: "ALT HOLD flying unarmed, its switch off, no barometer or the throttle never raised" });
+      if (!A.angleMode) out.push({ id: "DSIM-H:ALTHOLD", why: "ALT HOLD flying outside Angle" });
+    }
+    if (!settled && flown && action === "althold" && b?.sw) {
+      const on = r.radio.switches.altHold;
+      if (on === b.sw.altHold) out.push({ id: "DSIM-H:ALTHOLD", why: "its switch did not flip" });
+      const want = on
+        ? ["ALT HOLD on: the height held once in the air", "ALT HOLD: the height held — the left stick climbs or descends"]
+        : ["ALT HOLD off: the throttle is yours again"];
+      if (!want.includes(w.said as string)) out.push({ id: "DSIM-H:ALTHOLD", why: `the switch ${on ? "on" : "off"}, said « ${w.said} »` });
+    }
     if (!settled && flown && action === "arm") {
       const on = r.radio.switches.arm;
       const ok = on ? w.said === "Drone armed" || String(w.said).startsWith("Arm switch on — not armed: ") : w.said === "Drone disarmed";
@@ -251,6 +268,10 @@ function check(w: W, told: string, before?: unknown): { id: string; why: string 
   if (action === "release" && b?.sw && r) {
     const sw = r.radio.switches;
     if (sw.crashflip) out.push({ id: "DSIM-3:BACKSPACE", why: "the turtle left on" });
+    // (DS13: ALT HOLD an automatism — ⌫ cuts it and says so)
+    if (sw.altHold) out.push({ id: "DSIM-3:BACKSPACE", why: "ALT HOLD left on" });
+    if (!settled && (w.said as string[]).includes("altitude hold") !== b.sw.altHold)
+      out.push({ id: "DSIM-3:BACKSPACE", why: `ALT HOLD ${b.sw.altHold ? "cut but not said" : "said but not on"}` });
     if (sw.arm !== b.sw.arm || sw.angle !== b.sw.angle || sw.horizon !== b.sw.horizon)
       out.push({ id: "DSIM-3:BACKSPACE", why: "⌫ changed the pilot's mode or arm switch" });
     if (!settled && (w.said as string[]).includes("turtle") !== b.sw.crashflip)
@@ -277,14 +298,22 @@ function check(w: W, told: string, before?: unknown): { id: string; why: string 
     !settled &&
     b &&
     (b.state === "none" || b.state === "parked") &&
-    ["arm", "mode", "acro", "relaunch", "camArm", "turtle"].includes(action)
+    ["arm", "mode", "acro", "relaunch", "camArm", "turtle", "althold"].includes(action)
   ) {
     const want = action === "camArm" ? false : NONE;
     if (w.said !== want) out.push({ id: "DSIM-5:ISOLATION", why: `« ${action} » with no drone flown said « ${w.said} »` });
     if (action === "camArm" && w.said2 !== NONE)
       out.push({ id: "DSIM-5:ISOLATION", why: `its arm switch's meaning with no drone flown: « ${w.said2} »` });
     const sw = r?.radio.switches;
-    if (b.sw && sw && (sw.arm !== b.sw.arm || sw.angle !== b.sw.angle || sw.horizon !== b.sw.horizon || sw.crashflip !== b.sw.crashflip))
+    if (
+      b.sw &&
+      sw &&
+      (sw.arm !== b.sw.arm ||
+        sw.angle !== b.sw.angle ||
+        sw.horizon !== b.sw.horizon ||
+        sw.crashflip !== b.sw.crashflip ||
+        sw.altHold !== b.sw.altHold)
+    )
       out.push({ id: "DSIM-5:ISOLATION", why: `« ${action} » with no drone flown changed its switches` });
   }
   if (flown && (c.ourLanded !== null || c.rolling !== null || c.landed || c.local !== null))
@@ -487,6 +516,7 @@ describe("the flown drone explored (DS2f)", () => {
 
 export const DRONE_CRAFT_UNTAKEN: Record<string, string> = {
   "air --acro--> armed": LANDING,
+  "air --althold--> armed": LANDING,
   "air --camArm--> armed": LANDING,
   "air --fwd--> armed": LANDING,
   "armed --camArm--> air": LIFT,
@@ -498,6 +528,7 @@ export const DRONE_CRAFT_UNTAKEN: Record<string, string> = {
   "air --turtle--> armed": LANDING,
   "air --wait--> armed": LANDING,
   "armed --acro--> air": LIFT,
+  "armed --althold--> air": LIFT,
   "armed --mode--> air": LIFT,
   "armed --release--> air": LIFT,
   "armed --thrIdle--> air": LIFT,
@@ -1281,6 +1312,22 @@ describe("the explorer's witnesses (rule 3)", () => {
     // (a step the machine forbids)
     expect(DRONE_CRAFT_MACHINE.next("parked", "take")).toEqual(["disarmed"]);
     expect(check(w, "take:settled", { ...snap(w), state: "none" }).map((x) => x.id)).toContain("DSIM-4:MACHINE");
+    // (DSIM-H: ALT HOLD flying with its switch off — the frame's flag forced —, its switch flipped but said otherwise, ⌫ that leaves it
+    // on or cuts it unsaid)
+    const A = w.run.c.droneRun!.flight.fc.arming;
+    A.altHoldMode = true;
+    expect(check(w, "wait", b).map((x) => x.id)).toContain("DSIM-H:ALTHOLD");
+    A.altHoldMode = false;
+    expect(check(w, "wait", b).map((x) => x.id)).not.toContain("DSIM-H:ALTHOLD");
+    w.run.c.droneRun!.radio.switches.altHold = true;
+    w.said = "ALT HOLD off: the throttle is yours again";
+    expect(check(w, "althold", b).map((x) => x.id)).toContain("DSIM-H:ALTHOLD");
+    w.said = "ALT HOLD on: the height held once in the air";
+    expect(check(w, "althold", b).map((x) => x.id)).not.toContain("DSIM-H:ALTHOLD");
+    w.said = [];
+    expect(check(w, "release", b).map((x) => x.why)).toContain("ALT HOLD left on");
+    w.run.c.droneRun!.radio.switches.altHold = false;
+    expect(check(w, "release", { ...b, sw: { ...b.sw!, altHold: true } }).map((x) => x.why)).toContain("ALT HOLD cut but not said");
     // (parked with its switch left on)
     w.run.c.s.vessel = "f35";
     w.run.fly(0.3);

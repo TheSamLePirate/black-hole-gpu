@@ -478,3 +478,15 @@ ce détail et n'ont pas changé.
   confirmés, le même classement chez les deux.
 - **Ouvert** : la carte Crew n'est vue que par ses tests unitaires (aucun e2e avec un écran d'équipage suivant un drone) ; les
   captures de la leçon 9 ne sont pas encore dans la page illustrée.
+
+## 11 déc. 2026 — Le cours des drones : la leçon 10, ALT HOLD et la carte ; toute la manette (PLAN-DRONE-SIM-AAA DS13, branche `drone-sim`)
+
+- **Nouveau** : la leçon 10 de [VOL-DRONES](../VOL-DRONES.md) et de [apprendre-drones.html](../apprendre-drones.html) — ALT HOLD
+  de Betaflight sur les FPV (T, RB ; le manche des gaz centré tient la hauteur), la carte tactique de l'OSD (M plein écran, L3, la
+  croix ← →) ; le tableau de toute la manette en leçon 1 ; l'aide-mémoire des touches et des modes (ALTH).
+- **Revolé** : sa recette par l'e2e `drone-pad` étendu (étape 3b), en fenêtre visible sur le M1 Max (run `20261211-174426`,
+  30 contrôles) — ALT HOLD engagé à 7,4 m, la hauteur tenue 7,2–7,9 m 5 s la gâchette lâchée, le manche gauche montant à 4,1 m/s ;
+  la carte dans son coin (225 px), plein écran sur M (1 050 px) et retour ; la croix ← → 200 → 500 → 100 m ; ↑ ↓ 30° → 35° → 30° ;
+  L3, LB, View (ALT HOLD coupé). Les nombres de « réussi quand » (±1 m 10 s, 4–5 m/s) : `tests/dronesim-althold.test.ts`.
+- **Ouvert** : R3 (la photo, un téléchargement) n'est pas pressé par l'e2e ; T et M au clavier ne sont volés que par M (T par
+  l'explorateur, `droneSystem`).

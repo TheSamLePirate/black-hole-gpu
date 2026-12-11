@@ -301,7 +301,17 @@ export function droneInstrument(o: DroneOsdState, airframe: string): InstrumentD
     airframe,
     armed: o.armed,
     // (Betaflight's words, as its OSD's: the turtle first; a photo drone's own mode)
-    mode: o.crashFlip ? "TURTLE" : o.photo ? o.photo.mode.toUpperCase() : o.angle ? "ANGL" : o.horizon ? "HOR" : "ACRO",
+    mode: o.crashFlip
+      ? "TURTLE"
+      : o.photo
+        ? o.photo.mode.toUpperCase()
+        : o.altHold
+          ? "ALTH"
+          : o.angle
+            ? "ANGL"
+            : o.horizon
+              ? "HOR"
+              : "ACRO",
     why: o.armed ? [] : o.reasons.slice(0, 4),
     voltage: o.voltage,
     cells: o.cells,

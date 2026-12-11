@@ -35,7 +35,8 @@
 
 import type { Vec3 } from "../physics";
 import { cartToGeodetic, geodeticToCart, WGS84_A, WGS84_F } from "../system/ellipsoid";
-import type { Airframe } from "./airframe";
+import { type Airframe, hasBaro } from "./airframe";
+import { AltitudeEstimator } from "./altitude";
 import { boxHit, type Collider, deepestContact, floorUnder, MATERIALS, type Material, newContact } from "./colliders";
 import { defaultEnv, newSimState, type SimEnv, type SimState, stepDynamics } from "./dynamics";
 import { type FcConfig, FlightController, gameFcConfig, idleRadio, type Radio } from "./fc/controller";
@@ -253,6 +254,8 @@ export class DroneFlight {
   readonly fc: FlightController;
   /** the gyro as its chip and frame make it */
   readonly sensor: GyroSensor;
+  /** (DS13) its barometer fused with the accelerometer — the controller's altitude (ALT HOLD); null: a board without one */
+  readonly baro: AltitudeEstimator | null;
   readonly state: SimState;
   readonly env: SimEnv;
   readonly dt: number;
@@ -319,6 +322,7 @@ export class DroneFlight {
     this.probe = probe;
     this.fc = new FlightController(config);
     this.sensor = new GyroSensor(af.imu, 1e6 / config.looptimeUs);
+    this.baro = hasBaro(af) ? new AltitudeEstimator() : null;
     this.state = newSimState(af);
     this.env = defaultEnv();
     this.env.extForce = this.fW;
@@ -380,6 +384,8 @@ export class DroneFlight {
     // (a photo drone's pilot: its place and height held let go — set down elsewhere, nothing to hold —, updated at its next step)
     this.nav?.release();
     this.navK = 0;
+    // (DS13: its barometer's estimate started afresh where it is set down — `baro` is made before the constructor's placing)
+    this.baro?.reset();
   }
 
   /** The ground's plane under the drone from three probes (the frame's start). */
@@ -511,6 +517,8 @@ export class DroneFlight {
       this.navRadio.switches.arm = radio.switches.arm;
       r = this.navRadio;
     }
+    // (DS13: its barometer's height over the ellipsoid — the anchor's height and the local up: a new anchor changes neither)
+    if (this.baro) this.fc.altitude = this.baro.step(this.dt, this.anchor.h + s.p[2]!, s.v[2]!);
     const duty = this.fc.loop(s, r, this.sensor.sample(s, this.dt));
     s.reversed = this.fc.arming.crashFlip;
     // (DS12: its ground not known since it was set down — it waits there, nothing moves)

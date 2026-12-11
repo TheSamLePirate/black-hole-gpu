@@ -11,6 +11,7 @@ import { mouth } from "../wormhole";
 import type { CameraController } from "../controls";
 import { TELE_MIN, clamp } from "./util";
 import { canDriverOverrideFov } from "../camera/optics";
+import { isDroneAction } from "../input/dronepad";
 import { freeCameraKeys } from "../input/bindings";
 import { fleet } from "../fleet";
 import { isAircraft, isSpacecraft } from "../vessels";
@@ -237,7 +238,10 @@ function advanceMethod(this: CameraController, dt: number, time?: number): boole
     : null;
   if (!dronePadOn) this.dronePad.reset();
   if (this.jetPadOut) for (const a of this.jetPadOut.actions) this.onJetPadAction?.(a.action, a.arg);
-  else if (this.dronePadOut) for (const a of this.dronePadOut.pressed) this.onPilotMessage?.(this.droneSystem(a));
+  else if (this.dronePadOut)
+    for (const a of this.dronePadOut.pressed)
+      if (isDroneAction(a)) this.onPilotMessage?.(this.droneSystem(a));
+      else this.onDronePadAction?.(a);
   else if (this.spacePadOut) {
     for (const a of this.spacePadOut.actions) this.onSpacePadAction?.(a.action, a.arg);
     if (this.spacePad.wheel) this.padWheel?.aim(this.spacePadOut.wheelAim);

@@ -82,6 +82,12 @@ export function hasGps(af: Pick<Airframe, "family">): boolean {
   return af.family === "longrange" || af.family === "photo";
 }
 
+/** (DS13) Whether its flight controller carries a barometer — Betaflight's altitude for ALT HOLD: a 5″'s, a cinewhoop's, a 7″'s
+ *  and the photo drones' boards do; a tiny whoop's all-in-one 1S board (under 50 g) does not. */
+export function hasBaro(af: Pick<Airframe, "family" | "mass">): boolean {
+  return af.family !== "whoop" || af.mass > 0.05;
+}
+
 const finitePos = (v: number) => Number.isFinite(v) && v > 0;
 
 /** The reasons an airframe cannot fly (empty: it can). Guards the player's own airframes (DS6) and the presets' tests. */

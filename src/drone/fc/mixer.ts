@@ -132,6 +132,8 @@ export interface MixerInput {
   throttleRaised: boolean;
   /** the loop's time [µs] (the dynamic low-pass's holdoff) */
   timeUs: number;
+  /** (DS13) the altitude hold's throttle [0, 1] while it flies it (getAutopilotThrottle; null: the pilot's) */
+  autopilotThrottle?: number | null;
 }
 
 /** Betaflight's mixer for one quad; holds the motor outputs of the last loop. */
@@ -267,6 +269,9 @@ export class Mixer {
       this.mix[i] = v;
     }
     if (inp.launchControl) this.throttle = 0;
+    // (DS13: ALT_HOLD_MODE with a valid autopilot throttle replaces it — after the pilot's curve, limit, boost and linearisation,
+    // as mixer.c does)
+    if (inp.autopilotThrottle != null) this.throttle = inp.autopilotThrottle;
     this.motorMixRange = f(mixMax - mixMin);
     switch (c.mixerType) {
       case "linear":

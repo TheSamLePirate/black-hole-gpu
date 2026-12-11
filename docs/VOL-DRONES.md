@@ -101,9 +101,28 @@ gaz autour de 60 %, il file à 30 m/s au ras du sol (l'e2e `drone-radio` le vole
 
 **À la manette de jeu.** Mode 2 par défaut : manche gauche gaz (vertical) et lacet, manche droit tangage et roulis. Les gaz sont
 la **gâchette droite** par défaut (relâchée : 0, enfoncée : plein gaz), ou le manche des gaz (en bas 0, en haut plein gaz ; le
-ressort le tient à moitié) : réglage « Drone : gaz à la manette ». **A** arme ou désarme, **X** change de mode, **Y** relance,
-**B** la tortue. Une manette Xbox convient telle quelle ; c'est l'entrée de référence de l'essai de Sam (DS-S20), volée par l'e2e
-`drone-pad`. Le manche droit pilote le drone ; il ne tourne jamais le regard (la vue reste derrière le drone).
+ressort le tient à moitié) : réglage « Drone : gaz à la manette ». Une manette Xbox convient telle quelle ; c'est l'entrée de
+référence de l'essai de Sam (DS-S20), volée par l'e2e `drone-pad`. Le manche droit pilote le drone ; il ne tourne jamais le regard
+(la vue reste derrière le drone). Tous ses boutons servent (DS13, disposition choisie par Sam le 11 déc.) :
+
+| Bouton | Drone FPV | Drone photo |
+|---|---|---|
+| **A** | armer / désarmer | armer / désarmer |
+| **B** | la tortue | — |
+| **X** | le mode (Angle → Horizon → Acro) | le mode (lent → normal → sport → ATTI) |
+| **Y** | relancer (reposer) | relancer |
+| **RT** | les gaz | la nacelle vers le bas |
+| **LT** | — | la nacelle vers le haut |
+| **RB** | ALT HOLD (leçon 10) | le mode suivant |
+| **LB** | la vue suivante (FPV → poursuite → autour…) | la vue suivante |
+| **Croix ↑ ↓** | l'inclinaison de la caméra FPV ±5° | la nacelle à l'horizontale · droit vers le bas |
+| **Croix ← →** | la portée de la carte tactique | la portée de la carte |
+| **L3** (clic du manche gauche) | la carte tactique affichée ou masquée | idem |
+| **R3** (clic du manche droit) | une photo (la vue enregistrée en PNG) | idem |
+| **View** (⧉) | ⌫ : coupe les automatismes | idem |
+| **Menu** (≡) | la pause | la pause |
+
+Le bouton Xbox reste au système.
 
 **Par `__bh`.**
 
@@ -488,6 +507,55 @@ __bh.camera.droneNet();                     // ce que la salle reçoit du drone 
 - Lancer la démonstration pendant une course de salle : vos tours ne comptent pas.
 - Croire qu'on vole la même course au même instant : chacun part quand il passe la ligne ; c'est son total qui compte.
 
+## Leçon 10 — Tenir l'altitude (ALT HOLD) et lire la carte tactique
+
+**But.** Laisser le drone FPV tenir sa hauteur pendant qu'on soigne sa trajectoire ; voir où l'on est et par où l'on est passé.
+
+**ALT HOLD (DS13).** C'est le mode de Betaflight (version de développement, `alt_hold.c`) : le contrôleur lit son baromètre et
+prend la main sur les gaz pour tenir la hauteur où il a été engagé. Il force **Angle** (le drone se remet à plat). Tous les FPV
+l'ont, **sauf le tiny whoop** : sa carte n'a pas de baromètre. Les drones photo tiennent déjà leur hauteur seuls.
+
+1. Décoller en Angle et monter à la hauteur voulue (5 à 20 m pour commencer).
+2. **T** au clavier, **RB** à la manette : ALT HOLD s'engage. L'OSD affiche **ALTH** à la place du mode.
+3. Manche des gaz **au centre** : la hauteur est tenue. À la manette, c'est le manche gauche, que son ressort ramène au centre ;
+   au clavier, les touches des gaz relâchées. Les gaz au moment de l'engagement deviennent le « stationnaire » du contrôleur.
+4. Manche poussé : le drone monte, jusqu'à 5 m/s manche au bout ; tiré : il descend. Une zone morte de 20 % autour du centre ne
+   bouge rien.
+5. **T** / **RB** encore : ALT HOLD coupé, les gaz reviennent au pilote. **⌫** (ou View à la manette) le coupe aussi et le dit.
+
+Armé au sol avec l'interrupteur déjà mis, il n'engage qu'une fois les gaz montés : l'OSD dit alors « ALT HOLD : MONTEZ LES GAZ
+POUR L'ENGAGER ». Gaz à zéro, Betaflight ne bouge rien : on ne peut pas poser le drone à zéro sous ALT HOLD. On le coupe d'abord.
+
+**La carte tactique (DS13).** À droite de l'OSD, au milieu, une carte ronde : le sol (OpenStreetMap, assombri), le drone au
+centre, **cap en haut** (le N tourne autour), sa **trace** colorée par sa hauteur au-dessus du décollage (verte au sol, jaune puis
+rouge vers 120 m, bleue sous le point de départ), son point de départ **H**, les portes d'une course ou d'une leçon (la prochaine
+en jaune), les autres drones de la salle (en rose, leur nom). La trace s'efface à la relance.
+
+- **M** l'ouvre en plein écran (M encore la ramène dans son coin). La carte générale du vol reste dans le menu de la barre du haut.
+- **L3** l'affiche ou la masque ; réglage « Drone : carte tactique ».
+- **Croix ← →** : sa portée (← zoom arrière, → zoom avant), de 50 m à 2 km du centre au bord le plus proche ; réglage « Drone :
+  portée de la carte ».
+
+**Par `__bh` et TARS.**
+
+```js
+__bh.drone.altHold(true);          // l'interrupteur ALT HOLD (sans argument : basculé)
+__bh.drone.state().altHold;        // { baro, switch, flying, targetH, climbMs } — null sur un drone photo
+__bh.camera.droneMapData();        // ce que la carte dessine : le drone, sa trace, son départ, les portes
+__bh.settings.droneMap = true;     // la carte dans l'OSD ; droneMapRange : 50, 100, 200, 500, 1000 ou 2000 m
+```
+
+TARS : l'outil `drone`, action `althold` (`on` facultatif) ; la carte par `set_settings` (`droneMap`, `droneMapRange`).
+
+**Réussi quand.** ALT HOLD engagé à 10 m, la hauteur reste à ±1 m pendant 10 s sans toucher aux gaz ; manche au bout, le drone
+monte à 4–5 m/s ; relâché, il tient sa nouvelle hauteur (`tests/dronesim-althold.test.ts`, sur le 5″, le cinewhoop et le 7″).
+
+**Erreurs.**
+
+- Chercher ALT HOLD sur le tiny whoop : pas de baromètre, le jeu le dit.
+- Vouloir se poser gaz à zéro sous ALT HOLD : rien ne bouge. Couper ALT HOLD, puis descendre.
+- Engager ALT HOLD avec les gaz très bas : ce « stationnaire » est borné à 1 100 µs, le drone descend un peu avant de se reprendre.
+
 ---
 
 # Partie II — La référence
@@ -590,6 +658,23 @@ n'est dans le jeu.
 **L'armement.** Les noms des refus sont ceux de Betaflight (`ARMING_DISABLED_NAMES`). L'interrupteur est lu une boucle en retard,
 comme dans Betaflight. La relance vide l'image gardée des interrupteurs (`Arming.relaunchDisarm`).
 
+**ALT HOLD (DS13, `src/drone/fc/althold.ts`).** La loi de Betaflight (branche de développement : `alt_hold.c`, `autopilot.c`),
+réécrite d'après ses nombres et son comportement, sans code copié. Une tâche à 100 Hz :
+
+| Partie | Loi et nombres |
+|---|---|
+| Engagement (`Arming.onRx`) | armé, l'interrupteur `altHold`, une altitude lue (un baromètre : `hasBaro`, tous sauf le tiny whoop), les gaz montés depuis l'armement ; force Angle (le drapeau de la boucle précédente, comme Betaflight) |
+| Stationnaire | capturé des gaz à l'engagement (`hover_throttle` 0 dans le jeu), borné 1 100–1 700 µs |
+| Consigne | le manche des gaz hors d'une zone morte de 20 % autour du stationnaire : ±`alt_hold_climb_rate` 5 m/s ; rien gaz à zéro (« throttle low ») |
+| Régulateur | P 30 × 0,018, I 30 × 0,005 (borné à 150 µs, relâché ×0,1 au-delà de 2 m d'écart), D 30 × 0,03 (renforcé au-delà de 5 m/s), A 30 × 0,006, F 30 × 0,02 ; P borné à ±vmax·D ; divisé par cos(inclinaison) (0,5 au plus) |
+| Sortie | 1 100–1 900 µs, ramenée sur `min_check` 1 050 ; remplace les gaz du mixeur après le launch control (`MixerInput.autopilotThrottle`) |
+
+**Le baromètre (`src/drone/altitude.ts`).** La hauteur vraie (l'ancre plus la verticale locale, sur l'ellipsoïde), plus un bruit
+de 0,15 m et une dérive de Gauss-Markov de 0,3 m (60 s), fusionnée à 100 Hz avec l'accélération verticale par un filtre α-β
+(α 0,08, β 0,004) : **estimé** (pas de journal blackbox de baromètre). **La manette (choix de Sam, DS-S21)** : sous ALT HOLD, son
+manche de gaz centré (ou les touches) est traduit en la voie des gaz que Betaflight lit — au centre le stationnaire, au bout plein
+gaz, en bas juste au-dessus de `min_check` (`altHoldStickThrottle`) ; la radio garde son propre manche.
+
 **Les réglages (DS6, `src/drone/tuning.ts`).** Une seule table porte chaque réglage du drone : sa clé de jeu, son nom dans la CLI
 de Betaflight, sa plage (celle de `cli/settings.c`) et son défaut (celui de Betaflight et du préréglage 5″). Les réglages du jeu
 (`settings.ts`), leurs contrôles (`ui/schema.ts droneSchema` : Paramètres, Labo, TARS, recherche, parité), la configuration du
@@ -635,7 +720,10 @@ leurs bandes. ⌫ lâche ses tenues (`PhotoPilot.release`) et le dit (« positio
   sur [−1, 1].
 - **La manette de jeu** (DS3, `input/dronepad.ts`) : ses manches selon le mode 1–4 (`settings.droneStickMode`, « 2 » par défaut),
   une dérive de 5 % ignorée ; ses gaz la gâchette droite ou le manche des gaz (`settings.droneThrottle`, `"trigger"` par défaut) —
-  relâchés, les gaz reviennent aux touches ; A arme, X change de mode, Y relance, B la tortue (`droneSystem`). Le chemin générique
+  relâchés, les gaz reviennent aux touches ; ses boutons (DS13, `DRONE_PAD_BUTTONS`) : A arme, X change de mode, Y relance, B la
+  tortue, RB ALT HOLD (`droneSystem`) ; LB la vue suivante sans le spectateur, View ⌫, Menu la pause, L3 la carte, R3 une photo
+  (`savePNG`), croix ↑ ↓ l'inclinaison FPV ±5° (`droneCamTilt`, 0–60°) ou la nacelle à 0° / −90° (`__bh.drone.gimbal`), croix ← →
+  la portée de la carte (`camera.onDronePadAction`, `main.ts`) ; le tableau est en leçon 1. Le chemin générique
   des manettes est sauté tant que le drone est piloté à la manette (`dronePadOut`), le regard du manche droit compris (`lens.ts` ;
   avant le 11 déc., ce manche tournait aussi la vue de poursuite vers le ciel — vu par l'e2e `drone-pad`, prouvé par
   `tests/dronesim-radio.test.ts` avec son témoin).
@@ -662,11 +750,13 @@ vaisseaux) :
 | **U** (décollage auto) | Armer ou désarmer. |
 | **F** (mode de vol) | Angle → Horizon → Acro. |
 | **⇧X** (récupération) | La relance. |
+| **T** (SAS) | ALT HOLD (DS13) ; refusé sur le tiny whoop, le mode suivant sur un drone photo (RB). |
+| **M** (carte) | La carte tactique en plein écran (DS13) ; la carte du vol reste au menu de la barre. |
 
 - **Ce qui est refusé.** Les fonctions des vaisseaux (`jetOnly`) et les autres touches système des avions sont refusées sur le
   drone.
-- **⌫** coupe le turtle (DSIM-3). Le mode de vol et l'interrupteur d'armement restent, car ce sont des choix du pilote. C'est prouvé
-  par `tests/dronesim-api.test.ts`.
+- **⌫** coupe le turtle et ALT HOLD (DSIM-3 ; « altitude hold » dit depuis DS13). Le mode de vol et l'interrupteur d'armement
+  restent, car ce sont des choix du pilote. C'est prouvé par `tests/dronesim-api.test.ts` et l'explorateur.
 
 - **Les chocs (DS4, §4.5 du plan).** Une fois par image, `drone/world-colliders.ts` rassemble ce que le drone peut toucher avant
   l'image suivante (sa taille, sa vitesse × l'image, un mètre) : les arbres et les feuilles des bâtiments et ponts de la scène
@@ -697,8 +787,15 @@ vaisseaux) :
   - le mode ;
   - la tension du pack et par élément, les mAh consommés, les gaz ;
   - la hauteur au-dessus du décollage, la vitesse sol, le temps armé ;
-  - les alertes : « ARM DISABLED » avec le nom du refus, « DISARMED », « LOW BATTERY » sous 3,5 V par élément ;
-  - l'horizon artificiel, à l'échelle de la lentille.
+  - les alertes : « ARM DISABLED » avec le nom du refus, « DISARMED », « LOW BATTERY » sous 3,5 V par élément, « ALT HOLD :
+    MONTEZ LES GAZ POUR L'ENGAGER » (DS13) ; le mode **ALTH** sous ALT HOLD ;
+  - l'horizon artificiel, à l'échelle de la lentille ;
+  - **la carte tactique (DS13, `src/ui/drone-map.ts`)** : un disque à droite au milieu (plein écran sur M), toile 2D redessinée
+    15 fois par seconde (30 en plein écran) — aucune passe GPU — : les tuiles OpenStreetMap de la console Crew (`crew/draw/tiles.ts`)
+    tournées cap en haut et assombries (`night`), la trace (10 points/s de vol au plus, un point seulement après 0,3 m au sol ou 1 m
+    de hauteur, 6 000 au plus : `addTracePoint`) colorée par la hauteur sur le décollage (`heightColour`), le départ, les portes
+    (`droneRace`, la prochaine en jaune), les drones de la salle (`NetSession.roomDrones`, sur l'ellipsoïde), le nord, la portée
+    (`DRONE_MAP_RANGES` 50 m–2 km, `settings.droneMapRange`) ; `settings.droneMap` l'affiche.
 
   Ses unités sont celles du joueur. **Le drone photo (DS7)** : son mode en lettres (C, N, S, ATTI), sa batterie en %, sa tension,
   sa distance au point de départ (sur l'ellipsoïde), sa vitesse verticale et l'angle de sa nacelle ; son horizon est celui de la
@@ -721,7 +818,8 @@ vaisseaux) :
 `__bh.drone` ([BH-API](BH-API.md)) et l'outil TARS `drone` sont les mêmes actions : `state`, `fly`, `arm`, `disarm`, `mode`,
 `relaunch`, `radio` (l'état de la radio branchée ; sa calibration reste au pilote, dans l'écran des manettes) ; DS7 : `state().photo`,
 `mode` aux modes du drone photo (`slow`, `normal`, `sport`, `atti`), `gimbal` ; DS8 : `state().home` (le chemin du retour d'un drone
-à GPS) ; DS10 : `races`, `race(id | null)`, `demo(on?)`, `state().race` ; DS10b : `lessons`, `lesson(id | null)`, `state().lesson`. Ils ne touchent jamais les manches (la démonstration
+à GPS) ; DS10 : `races`, `race(id | null)`, `demo(on?)`, `state().race` ; DS10b : `lessons`, `lesson(id | null)`, `state().lesson` ;
+DS13 : `altHold(on?)` (TARS : `althold`), `state().altHold`, `__bh.camera.droneMapData()`. Ils ne touchent jamais les manches (la démonstration
 est une fonction du jeu qu'ils allument, comme un bouton). La parité est prouvée par `tests/dronesim-api.test.ts`, avec un témoin.
 
 **Les courses (DS10).** Le juge (`src/drone/race.ts`) : chaque porte un cadre sur l'ellipsoïde WGS84 (son centre à la hauteur du
@@ -753,7 +851,9 @@ touches aient laissé ; rendue sans avoir armé, elle laisse les gaz du pilote t
   - les gaz, la touche W, l'interrupteur turtle, le temps.
 
   Il les juge par les invariants DSIM-1 (borné), 2 (armement), 3 (⌫), 4 (la machine `drone-craft`), 5 (isolement), M (modes) et
-  R (relance), et rejoue aussi des chemins plus profonds. **DSIM-RACE (DS10)** : ses propres entrées (les circuits, quitter, la
+  R (relance), et rejoue aussi des chemins plus profonds. **DSIM-H (DS13)** : l'interrupteur ALT HOLD (T, RB, `__bh`, TARS) est
+  une entrée de l'alphabet ; ALT HOLD ne vole qu'armé, interrupteur mis, baromètre lu, gaz montés depuis l'armement, et en Angle ;
+  l'interrupteur basculé dit ce qu'il est ; ⌫ le coupe et le dit (DSIM-3). **DSIM-RACE (DS10)** : ses propres entrées (les circuits, quitter, la
   démonstration, un manche, ⌫, ⇧X, le jet) jugées par RACE:BOUND, PARITY, DEMO, RELAUNCH, ISOLATION, et un chemin profond jusqu'à
   l'arrivée des trois tours. **DSIM-LESSON (DS10b)** : les leçons (une, celle de TARS, le défi, quitter, une course, ⇧X, le
   jet) jugées par LESSON:BOUND (l'étape dans ses étapes, la note seulement à la fin, 0…100, somme de ses parts), PARITY,
@@ -779,6 +879,13 @@ touches aient laissé ; rendue sans avoir armé, elle laisse les gaz du pilote t
   d'un drone qui n'est pas piloté (DSIM-7). `bun test tests/sim-graph.test.ts` exige que chaque preuve nommée existe.
 
 ## 7. Limites (10 déc. 2026)
+
+- **ALT HOLD (DS13, 11 déc.)** : la loi et ses nombres sont ceux de Betaflight ; son baromètre (bruit, dérive, filtre) est
+  **estimé** et non comparé à un journal réel ; ses gains ne sont pas des réglages du jeu (ceux de Betaflight par défaut) ; pas de
+  tenue de position (GPS) ni de POS HOLD ; une radio garde son manche de gaz (pas de traduction centrée). La carte tactique a
+  besoin d'internet (tuiles OSM ; hors ligne, un fond sombre et la trace seule). La photo de R3 est l'export PNG du jeu (un
+  téléchargement du navigateur), non pressée par l'e2e `drone-pad` (qui vole le reste de la manette, ALT HOLD et la carte : run
+  `20261211-174426`, 30 contrôles).
 
 - **Six châssis offerts** depuis DS8 : le 5″, le tiny whoop, le cinewhoop, le 7″ et les deux drones photo. Pas de retour
   automatique (GPS Rescue) sur le 7″ : son OSD montre le chemin, le pilote rentre.

@@ -451,7 +451,9 @@ describe.skipIf(!E2E)("ui-graph-census: exhaustive live DOM, menus, modes & side
       }),
     );
 
-    await app.js(`(() => { __bh.game.set("vessel", "f35b"); __bh.flight.hub.open(); })()`);
+    await app.js(
+      `(() => { __bh.game.set("vessel", "f35"); /* (the F-35: « f35b » is no craft — drawn as the Endurance before 10 Dec, refused by the renderer since DS2c) */ __bh.flight.hub.open(); })()`,
+    );
     await app.waitFor(`!!document.querySelector('[data-testid="fhb-go"]')`, 5_000);
     await app.js(`document.querySelector('[data-testid="fhb-go"]').click()`);
     await app.waitFor(

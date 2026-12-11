@@ -424,6 +424,14 @@ export const KEYMAP: KeySection[] = [
         text: "The drone: its flight mode (Angle → Horizon → Acro) · arm · disarm (the throttle low, past its 5 s boot grace) · its turtle (upside down: on, arm, the roll or pitch stick flips it over) · set down again where it was set down (disarmed, a fresh pack, new props)",
       },
       {
+        keys: "T · M (drone)",
+        text: "The FPV drone: its ALT HOLD (Betaflight's — on, armed, the throttle raised once: the height held, the throttle stick climbs or descends about its middle; no barometer on the tiny whoop) · its tactical map full screen (its trace coloured by its height, its home, a race's gates)",
+      },
+      {
+        keys: "Pad (drone)",
+        text: "A arm · B turtle · X mode · Y set down again · RT throttle (photo drone: gimbal down; LT up) · RB ALT HOLD (photo drone: next mode) · LB next view · D-pad ↑ ↓ the FPV camera's tilt ±5° (photo drone: gimbal level · down) · D-pad ← → the map's range · L3 the map · R3 a photo · View ⌫ · Menu pause",
+      },
+      {
         keys: "⇞ · ⇟ · F (photo drone)",
         text: "The photo drone: its gimbal up · down (−90° to +60°, the pad's LT · RT) · its mode (slow → normal → sport → ATTI); its throttle centred — held, it climbs or descends; let go, it holds its height",
       },
